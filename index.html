@@ -443,15 +443,188 @@ body.panel-open #legend{right:402px}
 
 <style id="css-tech">
 /* @@SLOT css-tech: package tech puts its CSS here */
-.tc .tch{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.tc.qd{border-color:#c9a45c88;border-style:dashed;background:#c9a45c0a}
-.tc .tcu{color:#d9c48c}.tc .tcok{color:var(--good)}.tc .tcw{color:#d9a05a}
-.tc .tcr{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.tc .tcr button{width:auto;margin:0;padding:3px 10px}
-.tq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px;padding:8px;border:1px solid #c9a45c44;border-radius:6px;background:#00000026;font-size:13px}
-.tq .tqi{padding:2px 8px;border-radius:10px;background:#c9a45c22;border:1px solid #c9a45c55}
-h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
-.tera{font:600 12px Spectral,serif;letter-spacing:.06em;text-transform:uppercase;color:#bfa776;margin:10px 0 2px}
 .opts button small.bsd{opacity:.85;font-weight:400}
+/* research screen: a drawn tree (js-tech: ttRender) */
+#scrBody>aside#tech{padding:0;overflow:hidden}
+#tech .tt{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+#tech .tt-head{flex:none;display:flex;align-items:center;gap:10px 20px;padding:9px 18px 8px;background:linear-gradient(180deg,#0000,#0003);border-bottom:1px solid #c9a24f55;box-shadow:0 1px 0 #000a}
+#tech .tt-st{display:flex;align-items:center;gap:10px;min-width:0}
+#tech .tt-st .ic-ring{flex:none}
+#tech .tt-st b{display:block;font:700 22px/1 Spectral,serif;color:#f3dfae;text-shadow:0 1px 0 #000}
+#tech .tt-st b small{font-size:14px;color:var(--dim);margin-left:1px}
+#tech .tt-st>div>span{display:block;font:600 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--label);margin-top:3px;white-space:nowrap}
+#tech .tt-st>div>span em{font-style:normal;color:var(--good);letter-spacing:0}
+#tech .tt-donut{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--brassHi);background:radial-gradient(circle,#16232c 58%,#0000 60%),conic-gradient(var(--brassHi) var(--p),#ffffff14 0);box-shadow:0 0 0 1px #1a1208,0 0 0 2px #c9a24f88,0 2px 6px #0008}
+#tech .tt-eras{display:flex;gap:4px;align-items:flex-end;margin-left:auto}
+#tech .te{width:44px;text-align:center;font:700 10px Inter,sans-serif;color:var(--dim)}
+#tech .te span{display:block;font:700 13px Spectral,serif;color:var(--dim)}
+#tech .te em{display:none}
+#tech .te-b{height:6px;border-radius:3px;background:#0008;box-shadow:0 0 0 1px #6b512688;overflow:hidden;margin-top:3px}
+#tech .te-b i{display:block;height:100%;background:linear-gradient(90deg,var(--brass),var(--brassHi))}
+#tech .te.past span,#tech .te.past em{color:#cbb98f}
+#tech .te.now span{color:var(--brassHi);text-shadow:0 0 8px #e3c27a88}
+#tech .te.now .te-b{box-shadow:0 0 0 1px var(--brassHi),0 0 8px #e3c27a66}
+#tech .tt-uni{display:flex;align-items:center;gap:9px;padding:6px 14px 6px 10px;min-height:44px;text-align:left}
+#tech .tt-uni b{display:block;font:700 13px Inter,sans-serif}
+#tech .tt-uni small{display:block;font-size:11.5px;opacity:.85;font-weight:500}
+#tech .tt-ban{flex:none;display:flex;align-items:center;gap:8px;padding:6px 18px;font-size:12.5px;border-bottom:1px solid #0008}
+#tech .tt-ban.warn{color:var(--warn);background:#e3a55a14}#tech .tt-ban.good{color:var(--good);background:#86d68f12}
+/* queue strip */
+#tech .tt-q{flex:none;display:flex;align-items:stretch;gap:10px;padding:9px 18px;background:#0000002e;border-bottom:1px solid #c9a24f66;box-shadow:0 1px 0 #000,0 4px 10px #0006;position:relative;z-index:2}
+#tech .tq-h{flex:none;display:flex;flex-direction:column;justify-content:center;padding-right:4px}
+#tech .tq-h b{font:700 15px Spectral,serif;color:#f3dfae}#tech .tq-h span{font-size:11px;color:var(--dim)}
+#tech .tq-row{flex:1;display:grid;grid-template-columns:1.45fr repeat(4,1fr);gap:7px;min-width:0}
+#tech .tq-c{position:relative;display:flex;align-items:center;gap:6px;min-width:0;height:48px;padding:3px 18px 3px 5px;border-radius:4px;background:linear-gradient(180deg,#1f2f3a,#15212a);box-shadow:inset 0 0 0 1px #c9a24f55,inset 0 1px 0 #ffffff12;cursor:pointer}
+#tech .tq-c:hover{box-shadow:inset 0 0 0 1px var(--brassHi),0 0 10px #e3c27a33}
+#tech .tq-c.cur{background:linear-gradient(180deg,#3a3320,#231e12);box-shadow:inset 0 0 0 1px var(--brassHi),0 0 12px #e3c27a2e}
+#tech .tq-c.empty{cursor:default;background:repeating-linear-gradient(135deg,#ffffff06 0 6px,#0000 6px 12px);box-shadow:inset 0 0 0 1px #c9a24f33;padding-right:6px}
+#tech .tq-c.empty.cur{box-shadow:inset 0 0 0 1px var(--warn);animation:ttIdle 1.6s ease-in-out infinite alternate}
+@keyframes ttIdle{to{box-shadow:inset 0 0 0 1px var(--warn),0 0 12px #e3a55a55}}
+#tech .tq-i{flex:none;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font:700 11px Inter,sans-serif;color:var(--inkD);background:linear-gradient(180deg,var(--brassHi),var(--brass));box-shadow:0 0 0 1px #1a1208}
+#tech .tq-c.empty .tq-i{background:#0006;color:var(--dim);box-shadow:0 0 0 1px #c9a24f44}
+#tech .tq-m{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--cc);background:radial-gradient(circle at 40% 35%,#2a3c48,#0c141a);box-shadow:0 0 0 1.5px var(--cc),0 0 0 2.5px #0009}
+#tech .tq-b{display:flex;flex-direction:column;min-width:0;flex:1}
+#tech .tq-b b{font:600 12px/1.1 Inter,sans-serif;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tech .tq-b small{font-size:11px;color:var(--dim);white-space:nowrap}
+#tech .tq-c.cur .tq-b small{color:var(--acc)}
+#tech .tq-bar{display:block;height:4px;border-radius:2px;margin-top:3px;background:#0009;overflow:hidden}
+#tech .tq-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brass),var(--brassHi));box-shadow:0 0 6px var(--brassHi)}
+#tech .tq-e{display:flex;flex-direction:column;font-size:12px;color:var(--dim);min-width:0;white-space:nowrap;overflow:hidden}
+#tech .tq-e small{font-size:10.5px;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+#tech .tq-x,#tech .tn-x,#tech .tn-p{position:absolute;padding:0;min-height:0;display:grid;place-items:center;border-radius:50%;line-height:1}
+#tech .tq-x{right:3px;top:3px;width:16px;height:16px;opacity:.55}#tech .tq-c:hover .tq-x{opacity:1}
+/* the tree viewport */
+#tech .tt-vw{flex:1;position:relative;min-height:0}
+#tech .tt-vp{position:absolute;inset:0;overflow:auto;cursor:grab;background:radial-gradient(ellipse at 50% 0%,#1d2c3655,#0000 70%);scrollbar-width:thin;overscroll-behavior:contain}
+#tech .tt-vp.grab{cursor:grabbing;user-select:none}#tech .tt-vp.grab .tn{pointer-events:none}
+#tech .tt-map{position:relative}
+#tech .tt-ruler{position:sticky;top:0;height:58px;z-index:5;background:linear-gradient(180deg,#121c23,#0f171d);box-shadow:0 1px 0 #c9a24f88,0 2px 0 #000,0 6px 12px #0008}
+#tech .tt-corner{position:sticky;left:0;width:46px;height:58px;z-index:2;background:linear-gradient(180deg,#121c23,#0f171d);box-shadow:1px 0 0 #c9a24f55}
+#tech .tt-era{position:absolute;top:0;height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;border-left:1px solid #c9a24f44;color:var(--dim)}
+#tech .tt-era b{font:700 22px Spectral,serif;color:#cbb98f;min-width:26px;text-align:center}
+#tech .tt-era span{display:flex;flex-direction:column;font:700 11px Inter,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--label);white-space:nowrap}
+#tech .tt-era span i{font:500 12px Spectral,serif;font-style:normal;letter-spacing:.04em;color:var(--dim);text-transform:none}
+#tech .tt-era.now{background:linear-gradient(180deg,#e3c27a1c,#0000)}#tech .tt-era.now b{color:var(--brassHi);text-shadow:0 0 10px #e3c27a99}
+#tech .tt-tl{position:absolute;left:0;right:0;bottom:0;height:16px;border-top:1px solid #c9a24f33;background:#0004}
+#tech .tt-tk{position:absolute;bottom:0;width:0;height:5px;border-left:1px solid #c9a24f66}#tech .tt-tk.big{height:9px;border-color:#c9a24faa}
+#tech .tt-past{position:absolute;bottom:0;height:3px;background:linear-gradient(90deg,#c9a24f22,var(--brass));}
+#tech .tt-nowk{position:absolute;bottom:0;width:0;height:16px;border-left:2px solid var(--brassHi);box-shadow:0 0 6px var(--brassHi)}
+#tech .tt-nowk::before{content:'';position:absolute;left:-6px;top:-1px;border:5px solid transparent;border-top:6px solid var(--brassHi)}
+#tech .tt-nowk span{position:absolute;bottom:1px;left:6px;font:700 10px Inter,sans-serif;color:var(--brassHi);background:#0f171d;padding:0 3px;border-radius:2px}
+#tech .tt-now{position:absolute;width:0;border-left:1.5px dashed #f4dea066;z-index:1;pointer-events:none}
+#tech .tt-col{position:absolute;top:0;z-index:0;border-left:1px solid #c9a24f1c}
+#tech .tt-col.odd{background:#ffffff05}
+#tech .tt-lane{position:absolute;left:0;background:linear-gradient(90deg,color-mix(in srgb,var(--cc) 10%,#0000),#0000 40%);border-top:1px solid color-mix(in srgb,var(--cc) 30%,#0000);border-bottom:1px solid #0008}
+#tech .tt-lab{position:sticky;left:0;z-index:4;width:46px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--cc);background:linear-gradient(90deg,#101a20,#16232cee);box-shadow:inset -3px 0 0 color-mix(in srgb,var(--cc) 70%,#000),1px 0 0 #000}
+#tech .tt-lab span{writing-mode:vertical-rl;transform:rotate(180deg);font:700 12px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#e8dcc0}
+#tech .tt-lab em{font:600 10.5px Inter,sans-serif;font-style:normal;color:var(--dim)}
+/* connectors */
+#tech .tt-edges{position:absolute;left:0;top:0;z-index:1;pointer-events:none;overflow:visible}
+#tech path.e{fill:none;stroke-width:2;stroke:#7b8a92;opacity:.55;transition:opacity .15s,stroke-width .15s}
+#tech path.e-lock{opacity:.3;stroke-width:1.6}
+#tech path.e-half{stroke:color-mix(in srgb,var(--cc) 55%,#555);opacity:.6;stroke-dasharray:6 4}
+#tech path.e-open{stroke:var(--cc);opacity:.95;stroke-width:2.4;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--cc) 60%,#0000))}
+#tech path.e-done{stroke:#c9a24f;opacity:.75;stroke-width:2.4}
+#tech path.e-line{stroke:var(--brassHi);opacity:1;stroke-width:2.6;stroke-dasharray:8 6;animation:ttFlow 1.1s linear infinite}
+@keyframes ttFlow{to{stroke-dashoffset:-14}}
+#tech .tt-map.hov path.e{opacity:.12}
+#tech .tt-map.hov path.e.hl{opacity:1;stroke-width:3.2;stroke-dasharray:none;animation:none}
+#tech .tt-map.hov path.e.hl-a{stroke:var(--brassHi)}#tech .tt-map.hov path.e.hl-d{stroke:#9fd0ff}
+#tech .tt-map.hov .tn:not(.hl){opacity:.38;filter:saturate(.5)}
+#tech .tt-map.hov .tn.hl-a{box-shadow:0 0 0 2px var(--brassHi),0 4px 12px #000b}
+#tech .tt-map.hov .tn.hl-d{box-shadow:0 0 0 2px #9fd0ff,0 4px 12px #000b}
+/* nodes */
+#tech .tn{position:absolute;z-index:3;width:198px;height:64px;display:flex;align-items:center;gap:9px;padding:0 9px 0 8px;border-radius:6px;cursor:pointer;color:var(--ink);
+  background:linear-gradient(180deg,#22343f,#172530 60%,#121d25);box-shadow:0 0 0 1px #000,0 0 0 2px #5e6b6e,0 4px 10px #000a,inset 0 1px 0 #ffffff14;transition:box-shadow .15s,opacity .15s,transform .12s}
+#tech .tn:hover{transform:translateY(-1px)}
+#tech .tn:focus-visible{outline:2px solid var(--brassHi);outline-offset:3px}
+#tech .tn-med{position:relative;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--cc);background:radial-gradient(circle at 38% 32%,#2e4350,#0b1217 75%);box-shadow:0 0 0 2px var(--cc),0 0 0 3px #000c,inset 0 2px 4px #0009}
+#tech .tn-mi{display:grid;place-items:center;filter:drop-shadow(0 1px 0 #000)}
+#tech .tn-ring{position:absolute;inset:-5px;width:54px;height:54px;transform:rotate(-90deg)}
+#tech .tn-ring circle{fill:none;stroke:#0009;stroke-width:3.5}
+#tech .tn-ring circle.pr{stroke:var(--brassHi);stroke-linecap:round;filter:drop-shadow(0 0 3px var(--brassHi))}
+#tech .tn-lk,#tech .tn-ck{position:absolute;right:-4px;bottom:-3px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 1px #000}
+#tech .tn-lk{background:#2a3238;color:#aab3b8}#tech .tn-ck{background:linear-gradient(180deg,#9fe0a6,#4f9a5a);color:#0d230f}
+#tech .tn-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+#tech .tn-n{font:700 13.5px/1.12 Spectral,serif;letter-spacing:.01em;color:#f1e4c4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-right:12px}
+#tech .tn-m{display:flex;align-items:center;justify-content:space-between;gap:4px;font:500 11px Inter,sans-serif;color:var(--dim);white-space:nowrap}
+#tech .tn-c{display:flex;align-items:center;gap:3px}#tech .tn-c .ic{color:var(--acc)}
+#tech .tn-c em{font-style:normal;margin-left:3px;padding-left:5px;border-left:1px solid #ffffff22}
+#tech .tn-ok{display:flex;align-items:center;gap:3px;color:#5b3f12;font-weight:700}
+#tech .tn-u{display:flex;gap:2px}
+#tech .tn-ui{width:19px;height:19px;border-radius:3px;display:grid;place-items:center;font:700 9.5px Inter,sans-serif;font-style:normal;color:#e8d6a6;background:#0007;box-shadow:inset 0 0 0 1px #c9a24f55}
+#tech .tn-bar{position:absolute;left:8px;right:8px;bottom:-1px;height:4px;border-radius:2px;background:#000c;overflow:hidden}
+#tech .tn-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brass),var(--brassHi));box-shadow:0 0 6px var(--brassHi)}
+#tech .tn-q{position:absolute;left:-8px;top:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;font:800 11px Inter,sans-serif;color:var(--inkD);background:linear-gradient(180deg,var(--brassHi),var(--brass));box-shadow:0 0 0 1px #1a1208,0 2px 4px #000a}
+#tech .tn-x,#tech .tn-p{right:5px;top:5px;width:18px;height:18px;opacity:0;transition:opacity .12s}
+#tech .tn:hover .tn-x,#tech .tn:hover .tn-p,#tech .tn:focus-within .tn-x,#tech .tn:focus-within .tn-p{opacity:1}
+/* node states */
+#tech .tn.s-open{box-shadow:0 0 0 1px #000,0 0 0 2px var(--cc),0 0 14px color-mix(in srgb,var(--cc) 35%,#0000),0 4px 10px #000a,inset 0 1px 0 #ffffff1c;background:linear-gradient(180deg,#273d4a,#1a2a35 60%,#14212a)}
+#tech .tn.s-open:hover{box-shadow:0 0 0 1px #000,0 0 0 2px #fff6,0 0 0 4px var(--cc),0 0 20px color-mix(in srgb,var(--cc) 55%,#0000),0 6px 14px #000b}
+#tech .tn.s-locked{background:linear-gradient(180deg,#1a242b,#131b21);box-shadow:0 0 0 1px #000,0 0 0 2px #3b4549,0 3px 8px #0008}
+#tech .tn.s-locked .tn-med{filter:grayscale(.75) brightness(.7)}
+#tech .tn.s-locked .tn-n{color:#a9a495}
+#tech .tn.s-locked .tn-ui{opacity:.6}
+#tech .tn.s-done{background:linear-gradient(180deg,#dcc58b,#bf9d58 55%,#9c7a3c);color:var(--inkD);box-shadow:0 0 0 1px #3a2a10,0 0 0 2px #f8e7b4aa,0 4px 10px #000a,inset 0 1px 0 #fff9}
+#tech .tn.s-done .tn-n{color:#2b1f10;text-shadow:0 1px 0 #fff6}
+#tech .tn.s-done .tn-med{box-shadow:0 0 0 2px #7a5a22,0 0 0 3px #f8e7b4,inset 0 2px 4px #0009}
+#tech .tn.s-done .tn-ui{background:#2b1f1022;box-shadow:inset 0 0 0 1px #7a5a2266;color:#4a3618}
+#tech .tn.s-cur{background:linear-gradient(180deg,#3e3620,#2a2414 60%,#1f1a0e);box-shadow:0 0 0 1px #000,0 0 0 2px var(--brassHi),0 0 18px #e3c27a66,0 4px 10px #000a;animation:ttPulse 1.8s ease-in-out infinite}
+@keyframes ttPulse{50%{box-shadow:0 0 0 1px #000,0 0 0 2px var(--brassHi),0 0 30px #f4dea0aa,0 4px 10px #000a}}
+#tech .tn.s-cur .tn-c,#tech .tn.s-cur .tn-c em{color:var(--acc)}
+#tech .tn.s-queued{background:linear-gradient(180deg,#2c3236,#1d2428);box-shadow:0 0 0 1px #000,0 0 0 2px #c9a24f,0 4px 10px #000a}
+#tech .tn.s-queued::after{content:'';position:absolute;inset:-5px;border-radius:9px;border:1px dashed #e3c27a99;pointer-events:none}
+#tech .tn.flash{animation:ttFlash .9s ease-out 2}
+@keyframes ttFlash{40%{box-shadow:0 0 0 3px #fff,0 0 30px #fffa}}
+#tech .tt-map.far .tn-m,#tech .tt-map.far .tn-x,#tech .tt-map.far .tn-p{display:none}
+#tech .tt-map.far .tn-n{font-size:16px}
+/* legend and zoom */
+#tech .tt-leg{position:absolute;left:54px;bottom:10px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 12px;border-radius:4px;background:#0f171de8;box-shadow:0 0 0 1px #c9a24f66,0 4px 10px #0009;font:500 11px Inter,sans-serif;color:var(--dim);pointer-events:none}
+#tech .lg{display:flex;align-items:center;gap:5px}
+#tech .lg i{width:14px;height:10px;border-radius:2px;background:#1b2730;box-shadow:0 0 0 1px #000,0 0 0 2px #5e6b6e}
+#tech .lg.s-done i{background:linear-gradient(180deg,#f3e2ae,#b48d42);box-shadow:0 0 0 1px #3a2a10}
+#tech .lg.s-cur i{background:#3e3620;box-shadow:0 0 0 1px #000,0 0 0 2px var(--brassHi),0 0 6px var(--brassHi)}
+#tech .lg.s-queued i{background:#2c3236;box-shadow:0 0 0 1px #000,0 0 0 2px #c9a24f}
+#tech .lg.s-open i{background:#273d4a;box-shadow:0 0 0 1px #000,0 0 0 2px #7cc796}
+#tech .lg.s-locked i{background:#151d22;box-shadow:0 0 0 1px #000,0 0 0 2px #3b4549}
+#tech .lg-h{opacity:.75;border-left:1px solid #ffffff22;padding-left:12px}
+#tech .tt-zm{position:absolute;right:16px;bottom:10px;z-index:6;display:flex;align-items:center;gap:3px;padding:4px;border-radius:4px;background:#0f171de8;box-shadow:0 0 0 1px #c9a24f66,0 4px 10px #0009}
+#tech .tt-zm button{width:30px;height:28px;min-height:0;padding:0;display:grid;place-items:center}
+#tech .tt-zm span{min-width:42px;text-align:center;font:600 11.5px Inter,sans-serif;color:var(--acc)}
+/* phones: one category at a time as a vertical timeline */
+#tech .tt-pv{cursor:auto;padding:10px 12px 24px}
+#tech .tt-pv .tabs{position:sticky;top:-10px;z-index:4;margin:-10px -12px 10px;padding:8px 8px 0;background:#13202a;flex-wrap:nowrap;overflow-x:auto}
+#tech .tt-pv .tab{padding:7px 10px;flex:none}
+#tech .tp-list{position:relative;padding-left:18px}
+#tech .tp-list::before{content:'';position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:linear-gradient(180deg,var(--cc),#0000);opacity:.5}
+#tech .tp-era{position:relative;display:flex;align-items:baseline;gap:8px;margin:14px 0 8px;font:700 11px Inter,sans-serif;letter-spacing:.11em;text-transform:uppercase;color:var(--label)}
+#tech .tp-era::before{content:'';position:absolute;left:-17px;top:3px;width:9px;height:9px;transform:rotate(45deg);background:linear-gradient(135deg,var(--brassHi),var(--brass));box-shadow:0 0 0 1px #1a1208}
+#tech .tp-era b{font:700 18px Spectral,serif;color:#cbb98f;letter-spacing:0}#tech .tp-era i{font-style:normal;color:var(--dim);letter-spacing:.04em}
+#tech .tp-era.now b{color:var(--brassHi)}
+#tech .tp-it{position:relative;margin:0 0 14px}
+#tech .tp-it::before{content:'';position:absolute;left:-13px;top:31px;width:12px;height:2px;background:var(--cc);opacity:.6}
+#tech .tp-it .tn{position:relative;width:100%;height:64px}
+#tech .tp-it .tn-x,#tech .tp-it .tn-p{opacity:1;width:26px;height:26px;right:8px;top:19px}
+#tech .tp-it .tn-n{padding-right:30px}
+#tech .tp-it .tn-m{padding-right:30px}
+#tech .tp-rel{display:flex;flex-direction:column;gap:4px;margin:6px 0 0 4px;font:600 10px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+#tech .tp-rel>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#tech .tp-rel>div>span{min-width:58px}
+#tech .tp-ch{min-height:0;padding:3px 8px;border-radius:10px;font:600 11px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);background:#0006;border:1px solid color-mix(in srgb,var(--cc) 60%,#0000);box-shadow:none}
+#tech .tp-ch.ok{color:var(--good)}#tech .tp-ch.no{color:#f0a196}
+@media(max-width:1180px){#tech .tq-c:not(.cur) .tq-m{display:none}#tech .tt-eras .te{width:30px}#tech .tt-head{gap:8px 14px}#tech .tt-st>div>span{letter-spacing:.04em}#tech .tt-uni small{display:none}}
+@media(max-width:960px) and (min-width:761px){#tech .tt-eras{display:none}}
+@media(max-width:760px){
+ #tech .tt-head{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 10px;gap:8px 10px}
+ #tech .tt-st b{font-size:18px}#tech .tt-st .ic-ring,#tech .tt-donut{display:none}
+ #tech .tt-st>div>span{font-size:9.5px;letter-spacing:.04em}#tech .tt-st>div>span em{display:none}
+ #tech .tt-eras{grid-column:1/-1;margin-left:0;justify-content:space-between}#tech .te{flex:1;width:auto}#tech .te span{display:inline;margin-right:4px}
+ #tech .tt-uni{grid-column:1/-1;justify-content:center;min-height:40px}#tech .tt-uni small{display:inline;margin-left:6px}#tech .tt-uni>span{display:flex;align-items:baseline;flex-wrap:wrap}
+ #tech .tt-q{padding:7px 10px;overflow-x:auto;scrollbar-width:none}#tech .tq-h{display:none}
+ #tech .tt-pv .tab{padding:7px 9px;letter-spacing:.03em}#tech .tt-pv .tab .ic{display:none}
+ #tech .tq-row{display:flex}#tech .tq-c{flex:none;width:150px}#tech .tq-c.cur{width:190px}
+}
+@media(prefers-reduced-motion:reduce){#tech .tn.s-cur,#tech path.e-line,#tech .tq-c.empty.cur{animation:none}}
 </style>
 
 
@@ -887,7 +1060,8 @@ function techWeeksLeft(n,k){const r=Math.max(.1,rpWeek(n)),x=TK[k];if(!x||hasT(n
   const line=[n.cur,...(n.rq||[])].filter(Boolean),i=line.indexOf(k);
   const L=i<0?[k]:line.slice(0,i+1),bank=i<0?0:(n.rp||0),y0=date.getFullYear()+date.getMonth()/12;
   // costs fall as the era arrives, so look ahead week by week (a rough guide: research rate held steady)
-  for(let w=0;w<=1560;w++){let need=-bank-w*r;for(const q of L)need+=techCost(n,TK[q],y0+w/52);if(need<=0)return w}return 1560}
+  // what is still needed only falls week by week, so search for the first week it is met
+  const need=w=>{let v=-bank-w*r;for(const q of L)v+=techCost(n,TK[q],y0+w/52);return v};if(need(1560)>0)return 1560;let lo=0,hi=1560;while(lo<hi){const m=(lo+hi)>>1;if(need(m)<=0)hi=m;else lo=m+1}return lo}
 // prerequisites still missing for k, in an order that can be studied (earliest first)
 function techPath(n,k){const out=[],line=[n.cur,...(n.rq||[])];const go=q=>{if(hasT(n,q)||line.includes(q)||out.includes(q))return;for(const r of TK[q].req)go(r);out.push(q)};go(k);return out}
 function queueWhy(n,k){const x=TK[k];if(!x)return'Unknown';if(hasT(n,k))return'Already discovered';if(n.cur===k||(n.rq||[]).includes(k))return'Already chosen';
@@ -921,20 +1095,7 @@ function researchTick(n){n.tech=n.tech||{};n.rq=n.rq||[];{const r=rpWeek(n);n.rp
     else if(n.idw===1)toast('Your scholars are idle. Open Research to choose a field, or queue up to four.')}}else if(n.id===player)n.idw=0}
 const uniCost=n=>Math.max(400,Math.round((n.gdp||0)*3/10)*10),uniGain=n=>Math.round(rpWeek(n)*10),uniWait=n=>Math.max(0,(n.uw??-99)+13-week);
 function fundUni(n){if(uniWait(n)||n.treas<uniCost(n))return false;n.treas-=uniCost(n);n.rp=(n.rp||0)+uniGain(n);n.uw=week;return true}
-function techPanel(){const m=$('tech');if(player<0){m.innerHTML='<h2>Research</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.tech=n.tech||{};n.rq=n.rq||[];
-  const done=TECH.filter(x=>hasT(n,x.k)).length,line=[n.cur,...n.rq].filter(Boolean);
-  const card=x=>{const s=techState(n,x.k),cost=techCost(n,x),wk=techWeeksLeft(n,x.k),pct=s==='cur'?clamp((n.rp||0)/cost,0,1)*100:0,why=s==='open'||s==='locked'?queueWhy(n,x.k):'',u=techUnlockText(x),ah=techAhead(x);
-    return`<div class="tc ${s==='done'?'done':s==='cur'?'cur':s==='queued'?'qd':s==='open'?'':'lock'}"><div class="tch"><b>${x.n}</b><span class="sm">${s==='done'?'Discovered':s==='cur'?'Studying':s==='queued'?`Queued #${line.indexOf(x.k)+1}`:cost+' research'}</span></div><div class="sm">${x.d}</div>${u?`<div class="sm tcu">Opens: ${u}</div>`:''}${x.req.length&&s!=='done'?`<div class="sm">Needs ${x.req.map(r=>`<span class="${hasT(n,r)?'tcok':''}">${TK[r].n}</span>`).join(', ')}</div>`:''}${ah&&s!=='done'?`<div class="sm tcw">Ahead of its time: +${Math.round(ah*100)}% cost until ${TECH_ERAS[x.era].y}</div>`:''}
-    ${s==='cur'?`<div class="bar"><i style="width:${pct}%;background:var(--gold)"></i></div>`:''}${s==='cur'||s==='queued'?`<div class="tcr"><span class="sm">About ${wk} weeks${s==='queued'?' from now':' left'}</span><button data-uq="${x.k}">Remove</button></div>`:''}${s==='open'||s==='locked'?`<button data-t="${x.k}" ${why?`disabled title="${esc(why)}"`:''}>${why||(s==='open'&&!n.cur?'Research this':techPath(n,x.k).length>1?`Queue with ${techPath(n,x.k).length-1} earlier`:'Add to queue')}</button>`:''}</div>`};
-  m.innerHTML=`<button class="x" id="tx">Close</button><h2>Research</h2><div class="sm">${done} of ${TECH.length} discovered · ${rpWeek(n).toFixed(1)} research a week${rpBonus(n)>0?` (+${Math.round(rpBonus(n)*100)}% from discoveries and universities)`:''} · ${f0(n.rp||0)} banked</div>${techLead(n)>0&&done<TECH.length?`<div class="sm tcw" style="margin-top:4px">Ahead of the age by ${techLead(n).toFixed(1)} discoveries: pioneering alone, every discovery costs ${Math.round((1.25**techLead(n)-1)*100)}% more until the age catches up.</div>`:''}${done>=TECH.length?`<div class="sm" style="color:var(--good);margin-top:6px">Every discovery is yours. Your academies now publish learned papers: research turns into prestige (+${(rpWeek(n)/400).toFixed(2)} a week, ${f0(n.sci||0)} so far).</div>`:''}
-  <div class="tq"><b>Queue</b> <span class="sm">${line.length}/${RQMAX+1}</span>${line.length?line.map((k,i)=>`<span class="tqi">${i+1}. ${TK[k].n} <span class="sm">${techWeeksLeft(n,k)} wk</span></span>`).join(''):'<span class="sm"> Empty. Choose a field below: four more can wait behind it, and missing prerequisites are queued for you.</span>'}</div>
-  <button id="uni" style="width:100%;margin:8px 0" ${uniWait(n)||n.treas<uniCost(n)?'disabled':''}>${uniWait(n)?`Universities funded · again in ${uniWait(n)} wk`:`Fund the universities · ${money(uniCost(n))} for +${uniGain(n)} research`}</button>`+
-  TECH_CATS.map(c=>`<h3 class="tcat">${c.n} <span class="sm">· ${c.d} · ${TECH.filter(x=>x.cat===c.k&&hasT(n,x.k)).length}/${TECH.filter(x=>x.cat===c.k).length}</span></h3>`+
-    [1,2,3,4,5].map(e=>{const L=TECH.filter(x=>x.cat===c.k&&x.era===e).sort((a,b)=>a.col-b.col||a.row-b.row);return L.length?`<div class="tera">${TECH_ERAS[e].y} · ${TECH_ERAS[e].n}</div>`+L.map(card).join(''):''}).join('')).join('');
-  $('tx').onclick=()=>m.style.display='none';
-  $('uni').onclick=()=>{if(fundUni(n)){toast(`Grants flow to the universities: +${uniGain(n)} research.`);ui();techPanel()}};
-  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(queueTech(n,b.dataset.t)){tutDo('tech');techPanel()}});
-  m.querySelectorAll('[data-uq]').forEach(b=>b.onclick=()=>{unqueueTech(n,b.dataset.uq);techPanel()})}
+function techPanel(){ttRender()} // the tree screen lives in the js-tech slot
 
 /* ---------- policies ---------- */
 // each law group has three options; `def` is the option in force when a nation has never changed it; `req` lists technologies an option needs
@@ -2960,6 +3121,201 @@ function aiSvc(n,mine){if(n.q.length>=slots(n)||R()>.1)return;const c=[];
     if(can(t,'port')){let l=t.b.fish||0;for(const b of IND)l+=t.b[b]||0;if(l>=3)c.push([t,'port',l/2])}
     if(can(t,'exchange'))c.push([t,'exchange',5])}
   if(!c.length)return;c.sort((a,b)=>b[2]-a[2]);build(n,c[0][0],c[0][1])}
+/* ---------- research screen: a drawn technology tree ----------
+   Desktop: three category lanes stacked as bands, era columns along a ruler, nodes placed by (col,row), prerequisite
+   curves drawn behind them; pannable (drag, wheel, trackpad), zoomable (Ctrl+wheel, buttons). One combined tree rather
+   than category tabs, because a third of the links cross categories (the cotton gin feeds vulcanised rubber, the steam
+   press feeds trade unions); tabs would cut those links. Phones: one category at a time as a vertical timeline, each card
+   listing its prerequisites (✓/✗) and what it leads to as tappable chips. Re-rendered on change; numbers refresh weekly. */
+const TT={z:0,lane:'',drag:null,moved:0,sig:'',hov:'',L:null};
+const TTG={lw:46,cw:232,nw:198,nh:64,rh:76,rul:58,pad:14,gap:8};
+const TT_COL={production:'#e49a5c',society:'#7cc796',statecraft:'#7eaee9'};
+const TT_IC={rotation:'wheat',loom:'b-textile',saw:'b-log',pumps:'pickaxe',fert:'fertilizer',gin:'cotton',trawler:'b-fish',bessemer:'steel',vulcan:'rubber',parts:'gear',drill:'b-oil',reaper:'harvest',organic:'flask',dynamo:'bolt',turbine:'b-power',electric:'electricity',combust:'b-autos',assembly:'machinery',
+  school:'school',press:'book',medicine:'heart',university:'b-university',sanit:'drop',unions:'ig-workers',canning:'canned',hospital:'b-hospital',refrig:'winter',massmedia:'scroll',
+  joint:'coin',civil:'scales',bank:'bank',canal:'bridge',gauge:'train',steamship:'ship',tele:'tower',dynamite:'fire',exchange:'b-exchange',customs:'handshake'};
+const TT_ROM=['','I','II','III','IV','V','VI','VII'];
+const ttIc=x=>x.icon||TT_IC[x.k]||((x.unlocks&&x.unlocks.buildings&&x.unlocks.buildings[0])?'b-'+x.unlocks.buildings[0]:'tc-'+x.cat);
+const ttCol=x=>TT_COL[x.cat]||'#d4b06a';
+const ttCat=k=>TECH_CATS.find(c=>c.k===k)||{k,n:k,d:''};
+const ttPhoneMode=()=>matchMedia('(max-width:760px)').matches;
+const ttLine=n=>[n.cur,...(n.rq||[])].filter(Boolean);
+const ttWk=w=>w>=1560?'30+ yrs':w<1?'this week':w===1?'1 wk':w+' wk';
+// a production method's name from the methods data (global PMG) when that exists; tolerant of its shape
+function ttPmName(q){try{if(typeof PMG!=='undefined'&&PMG){const f=(o,d)=>{if(!o||typeof o!=='object'||d>4)return null;if(o.k===q.k&&(o.n||o.name))return o.n||o.name;for(const v of Object.values(o)){const r=f(v,d+1);if(r)return r}return null};const r=f(PMG[q.b]||PMG,0);if(r)return r}}catch(e){}return q.k}
+// what a discovery opens, with an icon each: buildings, laws, decisions and (when present) production methods
+function ttUnl(x){const out=[];
+  for(const u of techUnlockList(x)){if(u.type==='building')out.push({ic:'b-'+u.key,t:'Building',n:u.name});
+    else if(u.type==='law')out.push({ic:'law-'+u.key.split(':')[0],t:'Law',n:u.name});
+    else{const d=typeof DCS!=='undefined'&&DCS.find(q=>q.k===u.key);out.push({ic:(d&&d.icon)||'scroll',t:'Decision',n:u.name})}}
+  for(const q of (x.unlocks&&x.unlocks.pms)||[])out.push({ic:'b-'+q.b,t:'Method',n:(B[q.b]?B[q.b].n+': ':'')+ttPmName(q)});
+  return out}
+// tree geometry (data-driven: only the columns that hold a discovery take space)
+function ttLayout(){if(TT.L)return TT.L;
+  const cols=[...new Set(TECH.map(x=>x.col))].sort((a,b)=>a-b),cx={};cols.forEach((c,i)=>cx[c]=TTG.lw+i*TTG.cw);
+  let y=TTG.rul+6;const lanes=TECH_CATS.map(c=>{const rows=1+Math.max(0,...TECH.filter(x=>x.cat===c.k).map(x=>x.row||0)),h=TTG.pad*2+(rows-1)*TTG.rh+TTG.nh,L={...c,y,h,rows};y+=h+TTG.gap;return L});
+  const pos={};for(const x of TECH){const l=lanes.find(l=>l.k===x.cat)||lanes[0];pos[x.k]={x:cx[x.col]+(TTG.cw-TTG.nw)/2,y:l.y+TTG.pad+(x.row||0)*TTG.rh}}
+  const eras=[];for(let e=1;e<TECH_ERAS.length;e++){const cs=cols.filter(c=>TECH.some(x=>x.col===c&&x.era===e));if(cs.length)eras.push({e,...TECH_ERAS[e],x:cx[cs[0]],w:cs.length*TTG.cw})}
+  return TT.L={cx,lanes,pos,eras,W:TTG.lw+cols.length*TTG.cw+14,H:y-TTG.gap+54}}
+function ttYearX(L,yr){const E=L.eras;for(let i=E.length-1;i>=0;i--)if(yr>=E[i].y){const nx=E[i+1]?E[i+1].y:E[i].y+16;return E[i].x+Math.min(1,(yr-E[i].y)/(nx-E[i].y))*E[i].w}return E[0].x}
+function ttTicks(L){let h='';const last=L.eras[L.eras.length-1],end=last.y+16;for(let y=L.eras[0].y;y<=end;y+=2)h+=`<i class="tt-tk${y%10===0?' big':''}" style="left:${ttYearX(L,y)}px"></i>`;return h}
+const ttEraNow=()=>{const y=date.getFullYear();let e=1;for(let i=1;i<TECH_ERAS.length;i++)if(y>=TECH_ERAS[i].y)e=i;return e};
+// one node card
+function ttNode(n,x,line,L){const s=techState(n,x.k),p=L&&L.pos[x.k],cost=techCost(n,x),qi=line.indexOf(x.k),pct=s==='cur'?clamp((n.rp||0)/cost,0,1):0;
+  const un=ttUnl(x),ui4=un.slice(0,4).map(u=>`<i class="tn-ui">${icon(u.ic,14)}</i>`).join('')+(un.length>4?`<i class="tn-ui tn-more">+${un.length-4}</i>`:'');
+  const meta=s==='done'?`<span class="tn-ok">${icon('check',12)}Discovered</span>`:`<span class="tn-c">${icon('rp',12)}<span data-tc="${x.k}">${f0(cost)}</span><em data-tw="${x.k}">${ttWk(techWeeksLeft(n,x.k))}</em></span>`;
+  const ring=s==='cur'?`<svg class="tn-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="pr" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${(pct*100).toFixed(1)} 100"/></svg>`:'';
+  const btn=s==='cur'||s==='queued'?`<button type="button" class="tn-x" data-tu="${x.k}" aria-label="Remove ${esc(x.n)} from the queue" data-tip="<b>Remove from the queue</b>Anything queued that needs it is removed too.">${icon('close',11)}</button>`
+    :s!=='done'?`<button type="button" class="tn-p" data-tq="${x.k}" aria-label="Add ${esc(x.n)} to the queue" data-tip="<b>Add to the queue</b>Goes to the end of the queue, with any missing prerequisites first.">${icon('plus',12)}</button>`:'';
+  const stl={done:'Discovered',cur:'Being studied',queued:'Queued, number '+qi,open:'Ready to study',locked:'Locked'}[s];
+  return`<div class="tn s-${s}" data-tk="${x.k}" tabindex="0" role="button" aria-label="${esc(x.n)}: ${stl}" data-tip="${esc(x.n)}" style="--cc:${ttCol(x)};${p?`left:${p.x}px;top:${p.y}px`:''}">
+   <div class="tn-med">${ring}<span class="tn-mi">${icon(ttIc(x),21)}</span>${s==='locked'?`<span class="tn-lk">${icon('lock',10)}</span>`:''}${s==='done'?`<span class="tn-ck">${icon('check',10)}</span>`:''}</div>
+   <div class="tn-b"><b class="tn-n">${esc(x.n)}</b><div class="tn-m">${meta}<span class="tn-u">${ui4}</span></div></div>
+   ${s==='cur'?`<div class="tn-bar"><i data-tb="${x.k}" style="width:${(pct*100).toFixed(1)}%"></i></div>`:''}${qi>0?`<span class="tn-q">${qi}</span>`:''}${s==='cur'?`<span class="tn-q tn-now">${icon('rp',11)}</span>`:''}${btn}</div>`}
+// the full tooltip for one node (built fresh on hover)
+function ttTip(n,x){const s=techState(n,x.k),c=techCost(n,x),wk=techWeeksLeft(n,x.k),line=ttLine(n),path=techPath(n,x.k),why=queueWhy(n,x.k),col=ttCol(x),ah=techAhead(x);
+  const st={done:'<span style="color:var(--good)">Discovered</span>',cur:'<span style="color:var(--brassHi)">Being studied</span>',queued:`<span style="color:var(--brassHi)">Queued, number ${line.indexOf(x.k)}</span>`,open:'<span style="color:var(--good)">Ready to study</span>',locked:'<span style="color:var(--dim)">Locked</span>'}[s];
+  let h=`<b>${esc(x.n)}</b><span style="color:${col};font-weight:600">${esc(ttCat(x.cat).n)} · Era ${TT_ROM[x.era]} · from ${TECH_ERAS[x.era].y}</span> · ${st}<div style="margin:5px 0">${esc(x.d)}</div>`;
+  const fx=Object.entries(x.mul||{}).map(([b,v])=>`${B[b]?esc(B[b].n):b} <span style="color:var(--good)">+${Math.round(v*100)}%</span>`);
+  if(fx.length)h+=`<div><span class="sm">Output:</span> ${fx.join(', ')}</div>`;
+  const un=ttUnl(x);if(un.length)h+=`<div style="margin-top:3px"><span class="sm">Opens:</span><br>${un.map(u=>`${icon(u.ic,14)} ${esc(u.n)} <span class="sm">${u.t.toLowerCase()}</span>`).join('<br>')}</div>`;
+  if(x.req.length)h+=`<div style="margin-top:3px"><span class="sm">Needs:</span> ${x.req.map(r=>hasT(n,r)?`<span style="color:var(--good)">✓ ${esc(TK[r].n)}</span>`:`<span style="color:var(--bad)">✗ ${esc(TK[r].n)}</span>`).join(', ')}</div>`;
+  const nx=TECH.filter(y=>y.req.includes(x.k));if(nx.length)h+=`<div><span class="sm">Leads to:</span> ${nx.map(y=>esc(y.n)).join(', ')}</div>`;
+  if(s!=='done'){h+=`<div style="margin-top:5px">${icon('rp',14)} <b style="font:inherit;color:var(--acc)">${f0(c)}</b> research · about ${ttWk(wk)}${s==='cur'||s==='queued'?' from now':''} at ${rpWeek(n).toFixed(1)} a week</div>`;
+    if(ah>0)h+=`<div style="color:var(--warn)">Ahead of its time: +${Math.round(ah*100)}% cost until ${TECH_ERAS[x.era].y}.</div>`;
+    if(s==='open'||s==='locked')h+=why?`<div style="color:var(--warn);margin-top:4px">${esc(why)}</div>`:`<div class="sm" style="margin-top:4px">Click: study ${path.length>1?`it now, with its ${path.length-1} missing prerequisite${path.length>2?'s':''} first`:'it now'} (banked points are kept). Shift-click or +: add to the end of the queue.</div>`;
+    else if(s==='queued')h+=`<div class="sm" style="margin-top:4px">Click: study it now. × removes it.</div>`}
+  return h}
+// header: research rate, banked points, discoveries, era progress, the universities grant
+function ttHead(n){const done=TECH.filter(x=>hasT(n,x.k)).length,rp=rpWeek(n),bon=rpBonus(n),en=ttEraNow(),uw=uniWait(n),uc=uniCost(n);
+  const eras=[];for(let e=1;e<TECH_ERAS.length;e++){const L=TECH.filter(x=>x.era===e);if(!L.length)continue;const g=L.filter(x=>hasT(n,x.k)).length;
+    eras.push(`<div class="te ${e===en?'now':''} ${e<en?'past':''}" data-tip="<b>Era ${TT_ROM[e]} · ${TECH_ERAS[e].n}</b>From ${TECH_ERAS[e].y}. ${g} of ${L.length} discovered.${e>en?'<br>Studying these before their era costs 10% more for each year early.':''}"><span>${TT_ROM[e]}</span><div class="te-b"><i style="width:${g/L.length*100}%"></i></div><em>${g}/${L.length}</em></div>`)}
+  const dp=done/TECH.length;
+  return`<div class="tt-head">
+   <div class="tt-st" data-tip="<b>Research a week</b>${rp.toFixed(1)} a week, from output and population${bon>0?`, +${Math.round(bon*100)}% from discoveries, universities, laws and modifiers`:''}.">${ringIcon('rp',42)}<div><b id="ttRp">${rp.toFixed(1)}</b><span>research a week${bon>0?` <em>+${Math.round(bon*100)}%</em>`:''}</span></div></div>
+   <div class="tt-st" data-tip="<b>Banked research</b>Points earned and not yet spent. They carry over when you switch fields, so changing course loses nothing.">${ringIcon('flask',42)}<div><b id="ttBank">${f0(n.rp||0)}</b><span>points banked</span></div></div>
+   <div class="tt-st" data-tip="<b>Discoveries</b>${done} of ${TECH.length} discovered.">${`<i class="tt-donut" style="--p:${(dp*100).toFixed(1)}%">${icon('star',18)}</i>`}<div><b>${done}<small>/${TECH.length}</small></b><span>discoveries</span></div></div>
+   <div class="tt-eras">${eras.join('')}</div>
+   <button type="button" id="uni" class="${uw||n.treas<uc?'':'pri'} tt-uni" ${uw||n.treas<uc?'disabled':''} data-tip="<b>Fund the universities</b>A one-off grant: ${money(uc)} for +${uniGain(n)} research points now (ten weeks' worth). Once every 13 weeks.${n.treas<uc&&!uw?'<br><span style=&quot;color:var(--bad)&quot;>Not enough in the treasury.</span>':''}">${icon('b-university',20)}<span><b>${uw?'Universities funded':'Fund the universities'}</b><small>${uw?`again in ${uw} wk`:`${money(uc)} → +${uniGain(n)} research`}</small></span></button></div>
+  ${techLead(n)>0&&done<TECH.length?`<div class="tt-ban warn">${icon('warning',16)}Ahead of the age by ${techLead(n).toFixed(1)} discoveries: pioneering alone, every discovery costs ${Math.round((1.25**techLead(n)-1)*100)}% more until the age catches up.</div>`:''}
+  ${done>=TECH.length?`<div class="tt-ban good">${icon('star',16)}Every discovery is yours. Your academies now publish learned papers: research turns into prestige (+${(rpWeek(n)/400).toFixed(2)} a week, ${f0(n.sci||0)} so far).</div>`:''}`}
+// queue strip: the current study and the four that follow
+function ttQueue(n,line){let h='';
+  for(let i=0;i<=RQMAX;i++){const k=line[i],x=k&&TK[k];
+    if(!x){h+=`<div class="tq-c empty ${i?'':'cur'}"><span class="tq-i">${i?i:icon('rp',12)}</span><span class="tq-e">${i?'Empty slot':'Nothing being studied'}<small>${i?'Shift-click to queue':'Click a bright field below'}</small></span></div>`;continue}
+    const cost=techCost(n,x),pct=i?0:clamp((n.rp||0)/cost,0,1);
+    h+=`<div class="tq-c ${i?'':'cur'}" data-go="${k}" style="--cc:${ttCol(x)}" data-tip="${esc(`<b>${esc(x.n)}</b>${i?`Number ${i} in the queue`:'Being studied'} · ${f0(cost)} research · about ${ttWk(techWeeksLeft(n,k))}${i?' from now':' left'}.<br><span class="sm">Click to find it in the tree.</span>`)}">
+      <span class="tq-i">${i?i:icon('rp',12)}</span><span class="tq-m">${icon(ttIc(x),18)}</span><span class="tq-b"><b>${esc(x.n)}</b><small>${i?'in ':''}<span data-qw="${k}">${ttWk(techWeeksLeft(n,k))}</span>${i?'':' left'}</small>${i?'':`<span class="tq-bar"><i data-tb="${k}" style="width:${(pct*100).toFixed(1)}%"></i></span>`}</span>
+      <button type="button" class="tq-x" data-tu="${k}" aria-label="Remove ${esc(x.n)}" data-tip="<b>Remove</b>Anything queued that needs it is removed too.">${icon('close',11)}</button></div>`}
+  return`<div class="tt-q"><div class="tq-h"><b>Studies</b><span>${line.length}/${RQMAX+1}</span></div><div class="tq-row">${h}</div></div>`}
+// the tree itself
+function ttMap(n,line){const L=ttLayout(),yr=date.getFullYear()+date.getMonth()/12,nx=ttYearX(L,yr);let h='';
+  // era stripes and ruler
+  h+=`<div class="tt-ruler" style="width:${L.W}px"><div class="tt-corner"></div>${L.eras.map(e=>`<div class="tt-era ${e.e===ttEraNow()?'now':''}" style="left:${e.x}px;width:${e.w}px"><b>${TT_ROM[e.e]}</b><span>${esc(e.n)}<i>${e.y}</i></span></div>`).join('')}<div class="tt-tl">${ttTicks(L)}<div class="tt-past" style="left:${L.eras[0].x}px;width:${Math.max(0,nx-L.eras[0].x)}px"></div><div class="tt-nowk" style="left:${nx}px"><span>${date.getFullYear()}</span></div></div></div>`;
+  h+=L.eras.map((e,i)=>`<div class="tt-col ${i%2?'odd':''}" style="left:${e.x}px;width:${e.w}px;height:${L.H}px"></div>`).join('');
+  h+=L.lanes.map(l=>{const all=TECH.filter(x=>x.cat===l.k),g=all.filter(x=>hasT(n,x.k)).length;
+    return`<div class="tt-lane" style="top:${l.y}px;height:${l.h}px;width:${L.W}px;--cc:${TT_COL[l.k]||'#d4b06a'}"><div class="tt-lab" data-tip="<b>${esc(l.n)}</b>${esc(l.d)}. ${g} of ${all.length} discovered.">${icon('tc-'+l.k,20)}<span>${esc(l.n)}</span><em>${g}/${all.length}</em></div></div>`}).join('');
+  h+=`<div class="tt-now" style="left:${nx}px;top:${TTG.rul}px;height:${L.H-TTG.rul}px"></div>`;
+  // connectors: ports spread along each node's edge
+  const P=L.pos,ins={},outs={};for(const x of TECH)for(const r of x.req){(ins[x.k]=ins[x.k]||[]).push(r);(outs[r]=outs[r]||[]).push(x.k)}
+  const port=(arr,k)=>{const i=arr.indexOf(k),c=arr.length;return(i-(c-1)/2)*Math.min(12,40/Math.max(1,c))};
+  for(const k in ins)ins[k].sort((a,b)=>P[a].y-P[b].y);for(const k in outs)outs[k].sort((a,b)=>P[a].y-P[b].y);
+  let e='';for(const x of TECH)for(const r of x.req){const a=P[r],b=P[x.k];if(!a||!b)continue;
+    const x1=a.x+TTG.nw,y1=a.y+TTG.nh/2+port(outs[r],x.k),x2=b.x-2,y2=b.y+TTG.nh/2+port(ins[x.k],r),dx=Math.max(36,(x2-x1)*.5);
+    const sx=techState(n,x.k),sr=hasT(n,r),cl=sx==='done'?'done':sx==='cur'||sx==='queued'?'line':sx==='open'?'open':sr?'half':'lock';
+    e+=`<path class="e e-${cl}" data-f="${r}" data-t="${x.k}" style="--cc:${ttCol(x)}" d="M${x1} ${y1}C${x1+dx} ${y1} ${x2-dx} ${y2} ${x2} ${y2}"/>`}
+  h+=`<svg class="tt-edges" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}" aria-hidden="true">${e}</svg>`;
+  h+=TECH.map(x=>ttNode(n,x,line,L)).join('');
+  return`<div class="tt-map" style="width:${L.W}px;height:${L.H}px">${h}</div>`}
+// phones: one category at a time, era by era, with prerequisites as chips
+function ttPhone(n,line){const c=TT.lane||'production';
+  const tabs=tabsHTML(TECH_CATS.map(k=>{const all=TECH.filter(x=>x.cat===k.k);return[k.k,k.n,'tc-'+k.k,`${all.filter(x=>hasT(n,x.k)).length}/${all.length}`]}),c,'tl');
+  const chip=(k,ok)=>{const y=TK[k];return`<button type="button" class="tp-ch ${ok===true?'ok':ok===false?'no':''}" data-go="${k}" style="--cc:${ttCol(y)}">${ok===true?'✓ ':ok===false?'✗ ':''}${esc(y.n)}</button>`};
+  let h='';for(let e=1;e<TECH_ERAS.length;e++){const L=TECH.filter(x=>x.cat===c&&x.era===e).sort((a,b)=>a.col-b.col||a.row-b.row);if(!L.length)continue;
+    h+=`<div class="tp-era ${e===ttEraNow()?'now':''}"><b>${TT_ROM[e]}</b><span>${esc(TECH_ERAS[e].n)}</span><i>${TECH_ERAS[e].y}</i></div>`;
+    h+=L.map(x=>{const nx=TECH.filter(y=>y.req.includes(x.k));
+      return`<div class="tp-it" style="--cc:${ttCol(x)}">${ttNode(n,x,line,null)}${x.req.length||nx.length?`<div class="tp-rel">${x.req.length?`<div><span>Needs</span>${x.req.map(r=>chip(r,hasT(n,r))).join('')}</div>`:''}${nx.length?`<div><span>Leads to</span>${nx.map(y=>chip(y.k,null)).join('')}</div>`:''}</div>`:''}</div>`}).join('')}
+  return tabs+`<div class="tp-list" style="--cc:${TT_COL[c]||'#d4b06a'}">${h}</div>`}
+const ttSig=n=>[ttLine(n).join(),techN(n),techLead(n)>0,uniWait(n)>0,n.treas>=uniCost(n),ttPhoneMode(),ttEraNow()].join('|');
+function ttRender(){const m=$('tech');if(player<0){m.innerHTML='<h2>Research</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.tech=n.tech||{};n.rq=n.rq||[];
+  // fresh = the screen is being opened (the old tree is not on show), so size and centre it
+  const old=m.querySelector('.tt-vp'),fresh=m.style.display==='block'&&(!old||!old.clientHeight),sx=old?old.scrollLeft:0,sy=old?old.scrollTop:0,phone=ttPhoneMode(),line=ttLine(n);
+  if(fresh||!TT.lane)TT.lane=(n.cur&&TK[n.cur]&&TK[n.cur].cat)||TT.lane||'production';
+  TT.sig=ttSig(n);TT.hov='';
+  m.innerHTML=`<h2>Research</h2><div class="tt${phone?' tt-phone':''}">${ttHead(n)}${techN(n)>=TECH.length?'':ttQueue(n,line)}<div class="tt-vw">${phone?`<div class="tt-vp tt-pv">${ttPhone(n,line)}</div>`
+    :`<div class="tt-vp">${ttMap(n,line)}</div><div class="tt-leg"><span class="lg s-done"><i></i>Discovered</span><span class="lg s-cur"><i></i>Studying</span><span class="lg s-queued"><i></i>Queued</span><span class="lg s-open"><i></i>Available</span><span class="lg s-locked"><i></i>Locked</span><span class="lg-h">Drag to pan · Ctrl + wheel to zoom</span></div>
+     <div class="tt-zm"><button type="button" data-zm="-" aria-label="Zoom out" data-tip="<b>Zoom out</b>Ctrl + wheel also zooms.">${icon('minus',14)}</button><span id="ttZ">100%</span><button type="button" data-zm="+" aria-label="Zoom in" data-tip="<b>Zoom in</b>">${icon('plus',14)}</button><button type="button" data-zm="fit" aria-label="Show the whole tree" data-tip="<b>Whole tree</b>Zoom out to see every discovery.">${icon('map',14)}</button><button type="button" data-zm="cur" aria-label="Find current study" data-tip="<b>Current study</b>Centre the tree on what your scholars are studying.">${icon('lens',14)}</button></div>`}</div></div>`;
+  const vp=m.querySelector('.tt-vp');
+  if(!phone){if(TT.z)ttZoom(TT.z,null,true);if(!fresh){vp.scrollLeft=sx;vp.scrollTop=sy}}else if(!fresh)vp.scrollTop=sy;
+  // on opening, the frame becomes visible a moment later (the shell syncs it): size and centre then
+  if(fresh){TT.pend=1;setTimeout(()=>{const vp=m.querySelector('.tt-vp');if(!TT.pend||!vp||!vp.clientHeight)return;TT.pend=0;
+    if(!vp.classList.contains('tt-pv')){ttZoom(TT.z||(vp.clientHeight>=560?1:.86),null,true);ttFocus(ttFocusKey(n),false)}
+    else if(n.cur&&TK[n.cur].cat===TT.lane)ttFocus(n.cur,false)},0)}}
+const ttFocusKey=n=>n.cur||(n.rq||[])[0]||(TECH.filter(x=>techOpen(n,x)).sort((a,b)=>a.col-b.col)[0]||{}).k||TECH[TECH.length-1].k;
+// centre a node in the viewport (and flash it)
+function ttFocus(k,flash=true){const m=$('tech'),vp=m.querySelector('.tt-vp'),el=k&&vp&&vp.querySelector(`.tn[data-tk="${k}"]`);if(!el)return;
+  const r=el.getBoundingClientRect(),v=vp.getBoundingClientRect();
+  if(ttPhoneMode())vp.scrollTop+=r.top-v.top-v.height/2+r.height/2;
+  else{vp.scrollLeft+=r.left-v.left-v.width/2+r.width/2;vp.scrollTop+=r.top-v.top-v.height/2+r.height/2}
+  if(flash){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
+// zoom around a point of the viewport (clientX/Y), keeping that point still
+function ttZoom(z,at,quiet){const m=$('tech'),vp=m.querySelector('.tt-vp'),map=vp&&vp.querySelector('.tt-map');if(!map)return;const L=ttLayout();
+  const lo=Math.max(.3,Math.min(.7,Math.min(vp.clientWidth/L.W,vp.clientHeight/L.H)));z=clamp(z,lo,1.4);
+  const v=vp.getBoundingClientRect(),ax=at?at[0]-v.left:vp.clientWidth/2,ay=at?at[1]-v.top:vp.clientHeight/2,old=quiet?z:TT.z;
+  const px=(vp.scrollLeft+ax)/old,py=(vp.scrollTop+ay)/old;TT.z=z;map.style.zoom=z;map.classList.toggle('far',z<.62);
+  if(!quiet){vp.scrollLeft=px*z-ax;vp.scrollTop=py*z-ay}const zl=$('ttZ');if(zl)zl.textContent=Math.round(z*100)+'%'}
+// study now: the field (with missing prerequisites first) goes to the front; whatever was being studied follows it
+function techNow(n,k){if(n.cur===k||hasT(n,k))return'';const line=ttLine(n),path=techPath(n,k);
+  if(!line.includes(k)&&path.length+line.length>RQMAX+1)return queueWhy(n,k)||`The queue is full: remove a field first (${RQMAX+1} at most)`;
+  const anc=new Set([k]),up=q=>{for(const r of TK[q].req)if(!hasT(n,r)&&!anc.has(r)){anc.add(r);up(r)}};up(k);
+  const want=line.includes(k)?[...line.filter(q=>anc.has(q)),...line.filter(q=>!anc.has(q))]:[...path,...line],out=[];
+  while(want.length){const i=want.findIndex(q=>TK[q].req.every(r=>hasT(n,r)||out.includes(r)));if(i<0)break;out.push(want.splice(i,1)[0])}
+  if(want.length)return'Cannot order the queue';n.cur=out[0]||null;n.rq=out.slice(1);n.idw=0;return''}
+function ttAct(k,append){const n=NAT[player];if(!n||!TK[k]||hasT(n,k))return;let why='';
+  if(append){if(ttLine(n).includes(k))return;why=queueWhy(n,k);if(!why)queueTech(n,k)}else why=techNow(n,k);
+  if(why){toast(`${TK[k].n}: ${why}.`);return}
+  tutDo('tech');ui();ttRender()}
+// weekly: refresh numbers in place; re-render only when the queue, discoveries or layout mode changed
+function ttLive(){const m=$('tech');if(m.style.display!=='block'||player<0||!m.querySelector('.tt'))return;const n=NAT[player];
+  if(ttSig(n)!==TT.sig){ttRender();return}
+  const set=(sel,v)=>{for(const el of m.querySelectorAll(sel))if(el.textContent!==v)el.textContent=v};
+  set('#ttRp',rpWeek(n).toFixed(1));set('#ttBank',f0(n.rp||0));
+  if(n.cur&&TK[n.cur]){const p=clamp((n.rp||0)/techCost(n,TK[n.cur]),0,1)*100;for(const el of m.querySelectorAll(`[data-tb="${n.cur}"]`))el.style.width=p.toFixed(1)+'%';const pr=m.querySelector('.tn.s-cur .pr');if(pr)pr.setAttribute('stroke-dasharray',p.toFixed(1)+' 100')}
+  for(const el of m.querySelectorAll('[data-tw]'))set(`[data-tw="${el.dataset.tw}"]`,ttWk(techWeeksLeft(n,el.dataset.tw)));
+  for(const el of m.querySelectorAll('[data-tc]')){const v=f0(techCost(n,TK[el.dataset.tc]));if(el.textContent!==v)el.textContent=v}
+  for(const el of m.querySelectorAll('[data-qw]'))el.textContent=ttWk(techWeeksLeft(n,el.dataset.qw));
+  const u=$('uni');if(u&&uniWait(n)){const s=u.querySelector('small');if(s)s.textContent=`again in ${uniWait(n)} wk`}}
+{const u0=ui;ui=function(){u0();ttLive()}}
+// hover: light up the whole prerequisite chain and everything it leads to
+function ttHi(k){if(TT.hov===k)return;TT.hov=k;const map=$('tech').querySelector('.tt-map');if(!map)return;
+  for(const el of map.querySelectorAll('.hl'))el.classList.remove('hl','hl-a','hl-d','hl-s');map.classList.toggle('hov',!!k);if(!k)return;
+  const A=new Set(),D=new Set(),up=q=>{for(const r of TK[q].req)if(!A.has(r)){A.add(r);up(r)}},dn=q=>{for(const y of TECH)if(y.req.includes(q)&&!D.has(y.k)){D.add(y.k);dn(y.k)}};up(k);dn(k);
+  for(const el of map.querySelectorAll('.tn')){const q=el.dataset.tk;if(q===k)el.classList.add('hl','hl-s');else if(A.has(q))el.classList.add('hl','hl-a');else if(D.has(q))el.classList.add('hl','hl-d')}
+  for(const el of map.querySelectorAll('path.e')){const f=el.dataset.f,t=el.dataset.t;if(A.has(f)&&(t===k||A.has(t)))el.classList.add('hl','hl-a');else if((f===k||D.has(f))&&D.has(t))el.classList.add('hl','hl-d')}}
+// events, bound once on the #tech aside (its contents are re-rendered)
+{const m=$('tech'),tipFresh=e=>{const el=e.target.closest&&e.target.closest('.tn[data-tk]');if(el&&player>=0&&!e.target.closest('button'))el.dataset.tip=ttTip(NAT[player],TK[el.dataset.tk])};
+  for(const ev of['mouseover','focusin','touchstart'])m.addEventListener(ev,tipFresh,{capture:true,passive:true});
+  m.addEventListener('mouseover',e=>{const el=e.target.closest('.tt-map .tn');ttHi(el?el.dataset.tk:'')});
+  m.addEventListener('mouseleave',()=>ttHi(''));
+  m.addEventListener('click',e=>{if(TT.moved)return;const t=e.target;let b;
+    if(b=t.closest('[data-zm]')){const z=b.dataset.zm;if(z==='cur')ttFocus(ttFocusKey(NAT[player]));else if(z==='fit'){ttZoom(.01);const vp=m.querySelector('.tt-vp');vp.scrollLeft=0;vp.scrollTop=0}else ttZoom(TT.z*(z==='+'?1.2:1/1.2));return}
+    if(b=t.closest('[data-tl]')){TT.lane=b.dataset.tl;ttRender();m.querySelector('.tt-vp').scrollTop=0;return}
+    if(b=t.closest('[data-tu]')){unqueueTech(NAT[player],b.dataset.tu);ui();ttRender();return}
+    if(b=t.closest('[data-tq]')){ttAct(b.dataset.tq,true);return}
+    if(b=t.closest('[data-go]')){const k=b.dataset.go;if(ttPhoneMode()&&TK[k]&&TK[k].cat!==TT.lane){TT.lane=TK[k].cat;ttRender()}ttFocus(k);return}
+    if(b=t.closest('#uni')){const n=NAT[player];if(fundUni(n)){toast(`Grants flow to the universities: +${uniGain(n)} research.`);ui();ttRender()}return}
+    if(b=t.closest('.tn[data-tk]'))ttAct(b.dataset.tk,e.shiftKey)});
+  m.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('.tn[data-tk]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ttAct(el.dataset.tk,e.shiftKey)}});
+  // drag to pan (mouse and pen; touch scrolls natively)
+  m.addEventListener('pointerdown',e=>{const vp=e.target.closest('.tt-vp');if(!vp||e.pointerType==='touch'||e.button!==0||e.target.closest('button'))return;TT.drag={x:e.clientX,y:e.clientY,sl:vp.scrollLeft,st:vp.scrollTop,vp,id:e.pointerId,on:false};TT.moved=0});
+  m.addEventListener('pointermove',e=>{const d=TT.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(!d.on&&Math.hypot(dx,dy)>5){d.on=true;try{d.vp.setPointerCapture(d.id)}catch(_){}d.vp.classList.add('grab');ttHi('')}
+    if(d.on){d.vp.scrollLeft=d.sl-dx;d.vp.scrollTop=d.st-dy}});
+  const end=()=>{const d=TT.drag;if(!d)return;TT.drag=null;if(d.on){d.vp.classList.remove('grab');TT.moved=1;setTimeout(()=>TT.moved=0,0)}};
+  m.addEventListener('pointerup',end);m.addEventListener('pointercancel',end);
+  m.addEventListener('wheel',e=>{const vp=e.target.closest('.tt-vp');if(!vp||vp.classList.contains('tt-pv'))return;
+    if(e.ctrlKey){e.preventDefault();ttZoom(TT.z*Math.exp(-e.deltaY*.0025),[e.clientX,e.clientY]);return}
+    if(!e.shiftKey&&Math.abs(e.deltaX)<1&&vp.scrollHeight<=vp.clientHeight+1){e.preventDefault();vp.scrollLeft+=e.deltaY}},{passive:false});
+  matchMedia('(max-width:760px)').addEventListener('change',()=>{if(m.style.display==='block')ttRender()})}
 
 
 
