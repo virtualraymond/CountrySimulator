@@ -4904,7 +4904,7 @@ function notice(kind,html,o){o=o||{};const k=kind==='good'?'pos':kind==='bad'?'n
 function emptyState(ic,text,o){o=o||{};return`<div class="empty">${icon(ic,48)}<div>${text}</div>${o.action||''}</div>`}
 // painted art: set ART_OK to true when the art/ folder ships next to index.html; until then only the fallback is drawn
 // (a start-up probe would log a 404 on every load). A missing file still falls back through onerror.
-var ART_OK=false;
+var ART_OK=true; // art/ ships beside index.html (painted Codex set)
 function artImg(name,w,h,o){o=o||{};if(ART_OK!==true)return o.fallback||'';return`<img class="art ${o.cls||''}" src="art/${name}.webp" width="${w}" height="${h}" loading="lazy" decoding="async" alt="" data-fb="${esc(o.fallback||'')}" onerror="this.outerHTML=this.dataset.fb||''">`}
 // the colour tokens as RGB for the canvas map (read once, after the stylesheet applies)
 var VLC;
