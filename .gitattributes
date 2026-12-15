@@ -1,0 +1,3 @@
+# keep the CRLF line endings master stores (no conversion either way)
+index.html -text
+NOTES-PHASE-A.md -text
