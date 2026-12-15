@@ -1878,7 +1878,14 @@ body.wk-on #screen.open{width:auto;right:12px}body.wk-on.panel-open #screen.open
 }
 
 /* room on the rail for the Encyclopedia button in short windows */
-@media (max-height:900px) and (min-width:761px){.rail-sys{gap:5px;padding-top:8px}.rail-sys .rs{width:31px;height:31px}.rail-sys .rs .ic{width:16px;height:16px}}
+@media (max-height:900px) and (min-width:761px){.rail-sys{display:grid;grid-template-columns:repeat(2,30px);justify-content:center;gap:6px;padding-top:9px}.rail-sys .rs{width:30px;height:30px}.rail-sys .rs .ic{width:16px;height:16px}}
+/* the map card shows the same filling ring while it waits to lock */
+#tip .tp-mr{position:absolute;top:4px;right:4px;width:18px;height:18px;display:grid;place-items:center;color:#c9a24f;pointer-events:none}
+#tip .tp-mr .tp-pg{width:9px;height:9px}
+#tip:has(>.tp-mr)>b:first-child{padding-right:18px}
+.tp-pin .tp-nx{cursor:pointer;border-radius:3px}.tp-pin .tp-nx:hover{background:#c9a24f26;box-shadow:inset 0 0 0 1px #c9a24f66}
+.wk-bar .wk-from{width:auto;height:30px;border-radius:15px;padding:0 12px 0 8px;display:inline-flex;gap:5px;font-size:12.5px;white-space:nowrap;margin-left:auto;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.wk-bar .wk-from[hidden]{display:none}
 /* ---- end css-tips ---- */
 /* @@SLOT css-tut: package tut puts its CSS here */
 /* ---- end css-tut ---- */
@@ -6742,22 +6749,45 @@ function tpDeco(el,same){const tp=tpWikiFor(el),touch=performance.now()-tipTouch
 function tpLockNow(){clearTimeout(TP.lockT);const el=TP.src;if(!TIPX.classList.contains('show')||!el||!el.isConnected||el!==tipEl)return;
   const lv=tpLevelOf(el);tpClose(lv+1);if(TP.st.length>=TP_MAX)return;
   const p=document.createElement('div');p.className='tp-pin '+[...TIPX.classList].filter(c=>c!=='show'&&c!=='tp-touch').join(' ');p.setAttribute('role','dialog');p.setAttribute('aria-label','Pinned tooltip');
-  p.innerHTML=TIPX.innerHTML;p.style.left=TIPX.style.left;p.style.top=TIPX.style.top;tpPinOn(p);TPS.appendChild(p);
-  TP.st.push({el:p,src:el,at:performance.now()});document.body.classList.add('tp-has');
+  p.innerHTML=TIPX.innerHTML;p.style.left=TIPX.style.left;p.style.top=TIPX.style.top;tpPinOn(p);tpEnrich(p);TPS.appendChild(p);
+  TP.st.push({el:p,src:el,at:performance.now(),raw:tpRaw(el)});document.body.classList.add('tp-has');
   TIPX.classList.remove('show');TP.src=null;clearTimeout(tipTm);tipEl=null}
+// the tooltip's own content for a source, as the shell builds it (no footer, no pin)
+function tpRaw(el){try{return(typeof gtHTML==='function'?gtHTML(el):'')||el.dataset.tip||''}catch(e){return''}}
+// a pinned copy gets hover sources for what it names: buildings, nations, goods (the live #rtip is left as it is)
+function tpEnrich(p){try{
+  const free=x=>!x.closest('[data-tip],[data-wiki],[data-good],[data-gt],[data-bchip],[data-bpage],[data-sbld],[data-tk],[data-ps],.tp-ft,a,button');
+  for(const u of p.querySelectorAll('svg.ic use')){const m=/^#i-b-(\w+)$/.exec(u.getAttribute('href')||'');if(!m||!B[m[1]])continue;const k=m[1],sv=u.closest('svg');
+    const host=sv.closest('.gt-b')||sv.parentElement||sv;if(!host||host===p||!free(host))continue;host.classList.add('tp-nx');host.dataset.wiki='bld:'+k;host.dataset.tip=wkBTip(k)}
+  for(const r of p.querySelectorAll('.gt-n:not(.none)')){if(!free(r))continue;const s=r.querySelector('span'),tx=s?s.textContent.trim():'';
+    const n=/^You\b/.test(tx)&&player>=0?NAT[player]:NAT.find(x=>!x.dead&&x.short===tx);if(!n)continue;r.classList.add('tp-nx');r.dataset.wiki='nat:'+n.id;r.dataset.tip=tpNatTip(n)}
+  }catch(e){console.warn('tips enrich',e)}}
+function tpNatTip(n){const a=typeof archOf==='function'?archOf(n):null,P=wkP(),rk=[...NAT].filter(x=>!x.dead).sort((x,y)=>prestige(y)-prestige(x)).indexOf(n)+1;
+  return`<b>${esc(n.name)}</b>${a?esc(a.n)+' · ':''}prestige rank ${rk} · ${mineOf(n).length} states${P&&n!==P&&typeof relOf==='function'?` · relations ${Math.round(relOf(n))}`:''}<br><span class='sm'>Click for its page.</span>`}
+// pinned tips follow the live figures (the outliner and top bar rewrite data-tip each week); a level is left alone while the pointer is in it
+setInterval(()=>{if(!TP.st.length)return;const i=TP.st.length-1,s=TP.st[i];if(s.map||!s.src||!s.src.isConnected||s.el.contains(TP.tg))return;
+  const raw=tpRaw(s.src);if(!raw||raw===s.raw)return;s.raw=raw;const ft=s.el.querySelector('.tp-ft'),pb=s.el.querySelector(':scope>.tp-pb');
+  s.el.innerHTML=raw;if(ft)s.el.appendChild(ft);else if(pb)s.el.appendChild(pb);tpPinOn(s.el);tpEnrich(s.el)},1000);
 function tpPinOn(p){let b=p.querySelector('.tp-pb');if(!b){const ft=p.querySelector('.tp-ft');(ft||p).insertAdjacentHTML('beforeend',`<button type="button" class="tp-pb${ft?' tp-pbf':''}"></button>`);b=p.querySelector('.tp-pb')}
   b.innerHTML=tpPinSvg();b.setAttribute('aria-label','Unpin and close');b.removeAttribute('tabindex')}
 // the map's own hover card (#tip) locks the same way
 function tpMapWatch(e){const mt=$('tip');if(e.target!==cv||!mt||mt.style.display!=='block'||TP.st.length||drag){clearTimeout(TP.mapT);TP.mapT=0;return}
-  if(!TP.mapT||Math.hypot(TP.mx-TP.mapA[0],TP.my-TP.mapA[1])>6){clearTimeout(TP.mapT);TP.mapA=[TP.mx,TP.my];TP.mapT=setTimeout(tpLockMap,TP_LOCK)}}
+  let rs=0;if(!TP.mapT||Math.hypot(TP.mx-TP.mapA[0],TP.my-TP.mapA[1])>6){clearTimeout(TP.mapT);TP.mapA=[TP.mx,TP.my];TP.mapT0=performance.now();TP.mapT=setTimeout(tpLockMap,TP_LOCK);rs=1}
+  // the ring round the pin fills while the card waits to lock (the map rewrites the card when the state changes, so put it back)
+  let r=mt.querySelector(':scope>.tp-mr');if(!r){mt.insertAdjacentHTML('beforeend','<span class="tp-mr" aria-hidden="true"></span>');r=mt.querySelector(':scope>.tp-mr');rs=1}
+  if(rs){r.innerHTML=tpRingSvg()+tpPinSvg();const rf=r.querySelector('.tp-rf');if(rf)rf.style.animationDelay=-Math.round(performance.now()-TP.mapT0)+'ms'}}
 function tpLockMap(){TP.mapT=0;const mt=$('tip');if(!mt||mt.style.display!=='block'||TP.st.length||drag||TP.tg!==cv)return;const t=mt._t;
   const p=document.createElement('div');p.className='tp-pin tp-map';p.setAttribute('role','dialog');p.setAttribute('aria-label','Pinned state card');
-  p.innerHTML=mt.innerHTML+(t?`<div class="tp-ft">${t.owner===player&&player>=0&&typeof sbldRender==='function'?`<span class="tp-wl" data-sbld="${t.id}">${icon('build',13)}Buildings here</span>`:''}<span class="tp-wl" data-wiki="basics:sol">${icon('book',13)}Learn more<i>Living standard</i></span></div>`:'');
+  const wt=t&&(t.unr||0)>.3?'basics:unrest':'basics:sol';
+  p.innerHTML=mt.innerHTML;{const r=p.querySelector('.tp-mr');if(r)r.remove()}p.insertAdjacentHTML('beforeend',t?`<div class="tp-ft">${t.owner===player&&player>=0&&typeof sbldRender==='function'?`<span class="tp-wl" data-sbld="${t.id}">${icon('build',13)}Buildings here</span>`:''}<span class="tp-wl" data-wiki="${wt}">${icon('book',13)}Learn more<i>${esc(wikiTitle(wt))}</i></span></div>`:'');
   p.style.left=mt.style.left;p.style.top=mt.style.top;tpPinOn(p);TPS.appendChild(p);TP.st.push({el:p,src:cv,map:[TP.mx,TP.my],at:performance.now()});document.body.classList.add('tp-has','tp-maplock')}
 // which level the pointer keeps open: inside a pin, or on the thing that opened it
 function tpKeep(tg){for(let i=TP.st.length-1;i>=0;i--){const s=TP.st[i];if(tg&&tg.nodeType===1&&s.el.contains(tg))return i;
     if(s.map){if(tg===cv&&Math.hypot(TP.mx-s.map[0],TP.my-s.map[1])<32)return i}else if(tg&&tg.nodeType===1&&s.src&&s.src.isConnected&&s.src.contains(tg))return i}return-1}
-function tpTrack(){if(!TP.st.length)return;const k=tpKeep(TP.tg);if(k>=TP.st.length-1){clearTimeout(TP.closeT);TP.closeT=0;return}
+function tpTrack(){if(!TP.st.length)return;const k=tpKeep(TP.tg);if(k>=TP.st.length-1){clearTimeout(TP.closeT);TP.closeT=0;TP.mapD=null;return}
+  // a pinned map card closes at once when the pointer moves on across the map, unless it is heading for the card
+  const top=TP.st[TP.st.length-1];if(top.map&&TP.tg===cv){const b=top.el.getBoundingClientRect(),d=Math.hypot(Math.max(b.left-TP.mx,0,TP.mx-b.right),Math.max(b.top-TP.my,0,TP.my-b.bottom)),away=TP.mapD!=null&&d>=TP.mapD-.5;
+    TP.mapD=d;if(away){clearTimeout(TP.closeT);TP.closeT=0;TP.mapD=null;tpClose(k+1);return}}else TP.mapD=null;
   if(!TP.closeT)TP.closeT=setTimeout(()=>{TP.closeT=0;tpClose(tpKeep(TP.tg)+1)},TP_GRACE)}
 document.addEventListener('mousemove',e=>{TP.mx=e.clientX;TP.my=e.clientY;TP.tg=e.target;
   if(TP.src&&TIPX.classList.contains('show')&&!TIPX.classList.contains('tp-touch')&&Math.hypot(TP.mx-TP.ax,TP.my-TP.ay)>6){TP.ax=TP.mx;TP.ay=TP.my;TP.t0=performance.now();
@@ -6781,9 +6811,13 @@ const WK_ARCH={mar:'merchant',ind:'forge',brd:'granary',pla:'planter',min:'bulli
 const wkP=()=>player>=0&&NAT[player]?NAT[player]:null;
 function wikiLink(id,label,o){o=o||{};return`<a href="#" class="wk-l" data-wiki="${esc(id)}">${o.icon||''}${label}</a>`}
 const wl=(id,label)=>wikiLink(id,label);
-const wkG=(g,amt)=>G[g]?`<a href="#" class="wk-l" data-wiki="good:${g}">${goodIcon(g,15)}${esc(G[g][0])}</a>${amt!=null?` <b>${typeof amt==='number'?wkN(amt):amt}</b>`:''}`:'';
-const wkB=k=>B[k]?`<a href="#" class="wk-l" data-wiki="bld:${k}">${bIcon(k,15)} ${esc(B[k].n)}</a>`:'';
-const wkT=k=>TK[k]?`<a href="#" class="wk-l" data-wiki="tech:${k}">${icon('tc-'+(TK[k].cat||'production'),14)} ${esc(TK[k].n)}</a>`:esc(k);
+const wkG=(g,amt)=>G[g]?`<a href="#" class="wk-l" data-wiki="good:${g}" data-good="${g}">${goodIcon(g,15)}${esc(G[g][0])}</a>${amt!=null?` <b>${typeof amt==='number'?wkN(amt):amt}</b>`:''}`:'';
+// short hover text for building and discovery links (the link itself opens the page)
+function wkBTip(k){const d=B[k];if(!d)return'';const o=Object.keys(d.out||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()),i=Object.keys(d.in||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase());
+  return`<b>${esc(d.n)}</b>${d.sd?esc(d.sd)+' ':''}${!d.sd&&o.length?`Makes ${o.join(', ')}${i.length?` from ${i.join(', ')}`:''}. `:''}<br><span class='sm'>Click for its page.</span>`}
+function wkTTip(k){const x=TK[k];if(!x)return'';return`<b>${esc(x.n)}</b>${esc(x.d||'')}<br><span class='sm'>Click for its page.</span>`}
+const wkB=k=>B[k]?`<a href="#" class="wk-l" data-wiki="bld:${k}" data-tip="${esc(wkBTip(k))}">${bIcon(k,15)} ${esc(B[k].n)}</a>`:'';
+const wkT=k=>TK[k]?`<a href="#" class="wk-l" data-wiki="tech:${k}" data-tip="${esc(wkTTip(k))}">${icon('tc-'+(TK[k].cat||'production'),14)} ${esc(TK[k].n)}</a>`:esc(k);
 const wkLaw=(c,o)=>PK[c]?`<a href="#" class="wk-l" data-wiki="law:${c}">${icon('law-'+c,14)} ${esc(o?lawName(c,o):PK[c].n)}</a>`:'';
 const wkN=v=>{v=+v;return!isFinite(v)?'—':Math.abs(v)>=100?f0(v):Math.abs(v)>=10?v.toFixed(1).replace(/\.0$/,''):(+v.toFixed(2)).toString()};
 const wkM=v=>money(Math.round(v));
@@ -6873,7 +6907,7 @@ const WKB=[
   <p>Every state has a <b>living standard</b> from 0 to 20. Each week it moves a tenth of the way toward a target that is the sum of these parts:</p>
   <table class="wk-tb"><tr><th>Part</th><th>How it is worked out</th></tr>
   <tr><td>Basic needs met</td><td>3, plus up to 7 as the exchange fills the basic needs (grain, fish, cloth, furniture, oil, rubber)</td></tr>
-  <tr><td>Jobs for workers</td><td>up to 3, for the share of the workforce in paid work</td></tr>
+  <tr><td>Jobs for workers</td><td>up to 3: the share of workers with paid work, scaled by how well basic needs are met</td></tr>
   <tr><td>Wages</td><td>−0.8 to +1.5: output per worker in the state against the continent's average</td></tr>
   <tr><td>Luxuries</td><td>up to 1.2 where living standard is above 9 and luxuries are on sale</td></tr>
   <tr><td>Railways</td><td>+1.2 a level</td></tr>
@@ -6908,7 +6942,7 @@ const WKB=[
   ${P?wkYou('Your groups now',GRP.map(g=>{const v=(P.gm||{})[g.k]||0;return`${g.n}: <b style="color:${moodCol(v)}">${moodOf(v)}</b> (${v>=0?'+':'−'}${Math.abs(v)}), clout ${wkPct((P.clout||{})[g.k]||0)}`}).join(' · ')):''}`}},
  {k:'research',t:'Research',ic:'research',s:'Research per week, what a discovery costs, and the queue',kw:'research discovery technology tech queue scholars university cost era frontier',h:()=>{const P=wkP();return`
   <p>Your scholars earn <b>research</b> every week:</p>
-  <div class="wk-f">research a week = (1 + 0.045 × output<sup>0.75</sup> + people ÷ 3,000,000) × (1 + bonuses)<br><span class="sm">Bonuses: the steam press +10%, public schooling +5%, research universities +5% and +6% per university level, education and press laws, and the Royal Observatory (+25%).</span></div>
+  <div class="wk-f">research a week = (1 + 0.045 × output<sup>0.75</sup> + people ÷ 3,000,000) × 1.25 with the Royal Observatory × (1 + bonuses)<br><span class="sm">Bonuses: the steam press +10%, public schooling +5%, research universities +5% and +6% per university level, and education and press laws.</span></div>
   <p>A discovery's <b>cost</b> starts at its listed price and grows:</p>
   <ul><li>with every discovery you have made since 1836 (the more you know, the dearer the next);</li>
   <li>by 10% for every year it is ahead of its era;</li>
@@ -6978,7 +7012,7 @@ function wkPm(){if(WKPM)return WKPM;const mk={},us={},byT={},byL={};for(const g 
   return WKPM={mk,us,byT,byL}}
 function wkLawRule(spec){const[c,v]=String(spec).split(':');if(!PK[c]||!v)return esc(spec);if(v[0]==='!')return`not under ${wkLaw(c,v.slice(1))}`;return v.split('|').map(o=>wkLaw(c,o)).join(' or ')}
 function wkReq(o){const r=o&&o.req;if(!r)return'';const L=[];for(const x of[].concat(r.tech||[]))L.push(wkT(x));if(r.law)L.push(wkLawRule(r.law));if(r.arch&&typeof ARK!=='undefined'&&ARK[r.arch])L.push(`${esc(ARK[r.arch].n)} only`);if(r.geo)L.push('highland states');return L.join(' · ')}
-const wkGoods=(m,sign)=>Object.entries(m||{}).filter(([g,q])=>G[g]&&+q).map(([g,q])=>`<span class="wk-q">${goodIcon(g,15)}<a href="#" class="wk-l" data-wiki="good:${g}">${esc(G[g][0])}</a> <b>${sign&&+q>0?'+':''}${wkN(q)}</b></span>`).join(' ');
+const wkGoods=(m,sign)=>Object.entries(m||{}).filter(([g,q])=>G[g]&&+q).map(([g,q])=>`<span class="wk-q">${goodIcon(g,15)}<a href="#" class="wk-l" data-wiki="good:${g}" data-good="${g}">${esc(G[g][0])}</a> <b>${sign&&+q>0?'+':''}${wkN(q)}</b></span>`).join(' ');
 const wkRole=g=>NEED[g]?['need','heart','Basic need','tn-pos']:LUX[g]?['lux','star','Luxury','tn-fame']:CONS[g]?['cons','construction','Building material','tn-info']:['ind','factory','Industrial input','tn-neutral'];
 function wkGood(g){const P=wkP(),base=G[g][1],p=isFinite(price[g])?price[g]:base,cat=typeof gcat==='function'?gcat(g):'raw',catN=((typeof GCATS!=='undefined'?GCATS:[]).find(x=>x[0]===cat)||[0,'Goods'])[1],ro=wkRole(g),S0=wkPm();
   const s=lastS[g]||0,d=lastD[g]||0;
@@ -7014,8 +7048,8 @@ function wkBld(k){const d=B[k],P=wkP(),gs=typeof PMG!=='undefined'?PMG[k]:null,b
 // who runs it, and where you could build it next (payback at today's prices)
 function wkBldWorld(k){const P=wkP(),by=NAT.filter(n=>!n.dead).map(n=>[n,lvls(n,k)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),tot=by.reduce((a,x)=>a+x[1],0);let h='';
   h+=wkH4('globe','Across Aurelith')+(by.length?`<p>${tot} level${tot>1?'s':''} in all. ${by.slice(0,6).map(([n,v])=>`${flag(n,16)}${esc(n.short)} <b>${v}</b>`).join(' · ')}${by.length>6?' …':''}</p>`:'<p>Nobody has built one yet.</p>');
-  if(P&&!B[k].svc&&k!=='rail'&&typeof estProfit==='function'){const L=[];for(const t of mineOf(P)){const why=canBuild(P,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;let e=null;try{e=estProfit(P,t,k)}catch(er){}if(!e)continue;const pb=e.p>.05?costOf(P,k,t)/e.p:Infinity;L.push([t,e,pb,why])}
-    L.sort((a,b)=>a[2]-b[2]);h+=wkH4('build','Where you could build it')+(L.length?`<table class="wk-tb"><tr><th>State</th><th class="n">Profit a week</th><th class="n">Pays back</th><th>Note</th></tr>${L.slice(0,6).map(([t,e,pb,why])=>`<tr><td>${esc(t.name)}${t.b[k]?` <span style="color:var(--dim)">· has ${t.b[k]}</span>`:''}</td><td class="n" style="color:${e.p>0?'var(--pos)':'var(--neg)'}">${e.p>=0?'+':'−'}${wkM(Math.abs(e.p))}</td><td class="n">${pb<Infinity?`~${Math.round(pb)} wk`:'never'}</td><td>${why?esc(why):e.free===false?'short of workers':''}</td></tr>`).join('')}</table><p class="sm" style="color:var(--dim)">At today's prices, with your methods. Build it from a state's panel or its Buildings screen.</p>`:'<p>None of your states can build it now.</p>')}
+  if(P&&!B[k].svc&&k!=='rail'&&typeof estProfit==='function'){const L=[];for(const t of mineOf(P)){const why=canBuild(P,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;let e=null;try{e=estProfit(P,t,k)}catch(er){}if(!e)continue;const pb=e.p>.05?costOf(P,k,t)/e.p:Infinity;L.push([t,e,pb,why,typeof glutWarn==='function'&&e.uf<glutWarn(P)])}
+    L.sort((a,b)=>(a[4]-b[4])||a[2]-b[2]);h+=wkH4('build','Where you could build it')+(L.length?`<table class="wk-tb"><tr><th>State</th><th class="n">Profit a week</th><th class="n">Pays back</th><th>Note</th></tr>${L.slice(0,6).map(([t,e,pb,why,gl])=>`<tr><td>${esc(t.name)}${t.b[k]?` <span style="color:var(--dim)">· has ${t.b[k]}</span>`:''}</td><td class="n" style="color:${e.p>0?'var(--pos)':'var(--neg)'}">${e.p>=0?'+':'−'}${wkM(Math.abs(e.p))}</td><td class="n">${pb<Infinity?`~${Math.round(pb)} wk`:'never'}</td><td>${gl?`<span style="color:var(--neg)">${icon('demand',12)} Glutted market: would run about ${Math.round(e.uf*100)}% of the time</span>${why||e.free===false?'<br>':''}`:''}${why?esc(why):e.free===false?'short of workers':''}</td></tr>`).join('')}</table><p class="sm" style="color:var(--dim)">At today's prices, with your methods. Build it from a state's panel or its Buildings screen.</p>`:'<p>None of your states can build it now.</p>')}
   return h}
 function wkPmPage(k){const gs=PMG[k],P=wkP(),lv=P?lvls(P,k):0;let cur=null;try{cur=P&&typeof recipeN==='function'?recipeN(P,k):null}catch(e){}const sel={};for(const[g,o]of Object.entries((cur&&cur.sel)||{}))sel[g]=o&&o.k||o;
   return wkHead(typeof bArt==='function'?bArt(k,96):bIcon(k,64),`${esc(B[k].n)}: methods`,`${gs.length} choice${gs.length>1?'s':''} · ${wl('bld:'+k,'the building')} · ${wl('basics:pms','how methods work')}`,'')+
@@ -7093,12 +7127,15 @@ function wkCrumb(){const id=WK.cur;if(id==='home')return'<b>Contents</b>';const 
 function wkRender(){const m=$('wiki');if(!m)return;
   if(!m.querySelector('.wk')){m.innerHTML=`<h2>Encyclopedia</h2><div class="wk"><nav class="wk-side" aria-label="Encyclopedia topics"><label class="wk-sr"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input id="wkQ" type="search" placeholder="Search: prices, steel, unrest…" autocomplete="off" spellcheck="false" aria-label="Search the encyclopedia"></label>
      <button type="button" class="wk-tg" id="wkTg" aria-expanded="false">${icon('book',15)}Topics</button><div class="wk-nav" id="wkNav"></div></nav>
-     <article class="wk-main"><div class="wk-bar"><button type="button" id="wkBk" aria-label="Back" data-tip="Back">‹</button><button type="button" id="wkFw" aria-label="Forward" data-tip="Forward">›</button><div class="wk-cr" id="wkCr"></div></div><div class="wk-pg" id="wkPg" tabindex="-1"></div></article></div>`;
+     <article class="wk-main"><div class="wk-bar"><button type="button" id="wkBk" aria-label="Back" data-tip="Back">‹</button><button type="button" id="wkFw" aria-label="Forward" data-tip="Forward">›</button><div class="wk-cr" id="wkCr"></div><button type="button" class="wk-from" id="wkFrom" hidden></button></div><div class="wk-pg" id="wkPg" tabindex="-1"></div></article></div>`;
     const q=$('wkQ');q.addEventListener('input',()=>{WK.q=q.value;m.querySelector('.wk').classList.toggle('q-on',!!WK.q.trim());$('wkNav').innerHTML=wkNavHTML();$('wkNav').scrollTop=0});
     q.addEventListener('keydown',e=>{if(e.key==='Enter'){const a=$('wkNav').querySelector('[data-wiki]:not([data-wiki="home"])');if(a&&WK.q.trim()){e.preventDefault();openWiki(a.dataset.wiki)}}
       else if(e.key==='Escape'){e.stopPropagation();if(q.value){q.value='';WK.q='';m.querySelector('.wk').classList.remove('q-on');$('wkNav').innerHTML=wkNavHTML()}else q.blur()}});
     $('wkBk').onclick=()=>{if(!WK.back.length)return;WK.fwd.push(WK.cur);WK.cur=WK.back.pop();wkDraw()};
     $('wkFw').onclick=()=>{if(!WK.fwd.length)return;WK.back.push(WK.cur);WK.cur=WK.fwd.pop();wkDraw()};
+    $('wkFrom').onclick=()=>{const f=WK.from;WK.from=null;if(!f)return;
+      if(f.bp){const u=f.under;if(u&&u.scr&&SCR[u.scr])openScreen(u.scr);else closeScreen('wiki');if(typeof openBldPage==='function')openBldPage(f.bp[0],f.bp[1])}
+      else if(f.scr&&SCR[f.scr])openScreen(f.scr)};
     $('wkTg').onclick=()=>{const w=m.querySelector('.wk'),on=w.classList.toggle('side-on');$('wkTg').setAttribute('aria-expanded',on)};
     m.addEventListener('click',e=>{const c=e.target.closest('[data-wkc]');if(c){WK.open[c.dataset.wkc]=!(c.getAttribute('aria-expanded')==='true');if(!WK.open[c.dataset.wkc]&&WK.cur.startsWith(c.dataset.wkc+':'))WK.open[c.dataset.wkc]=0;$('wkNav').innerHTML=wkNavHTML();return}
       const c2=e.target.closest('[data-wkc2]');if(c2){e.preventDefault();WK.open[c2.dataset.wkc2]=1;WK.q='';$('wkQ').value='';m.querySelector('.wk').classList.add('side-on');m.querySelector('.wk').classList.remove('q-on');$('wkNav').innerHTML=wkNavHTML();return}
@@ -7108,15 +7145,19 @@ function wkRender(){const m=$('wiki');if(!m)return;
 function wkDraw(){const m=$('wiki');if(!m||!$('wkPg'))return;const w=m.querySelector('.wk');
   $('wkPg').innerHTML=wkHTML(WK.cur)+`<div class="wk-ft">${player>=0?`Live figures as of ${esc($('date')?$('date').textContent:'')}. `:''}Hover over goods, buildings and discoveries for their cards; hold still to pin them.</div>`;$('wkPg').scrollTop=0;
   $('wkNav').innerHTML=wkNavHTML();$('wkCr').innerHTML=wkCrumb();$('wkBk').disabled=!WK.back.length;$('wkFw').disabled=!WK.fwd.length;
+  {const fb=$('wkFrom');if(fb){fb.hidden=!WK.from;if(WK.from){fb.innerHTML=`‹ Back to ${esc(WK.from.t)}`;fb.dataset.tip=`<b>Back to ${esc(WK.from.t)}</b>Close the encyclopedia and return where you were.`}}}
   if(innerWidth<=760&&w)w.classList.remove('side-on');
   const on=$('wkNav').querySelector('.wk-li.on');if(on&&!WK.q.trim()){const nr=$('wkNav').getBoundingClientRect(),r=on.getBoundingClientRect();if(r.top<nr.top||r.bottom>nr.bottom)$('wkNav').scrollTop+=r.top-nr.top-nr.height/3}}
-function openWiki(topic){const id=wkResolve(topic);tpClose(0);if(typeof tipHide==='function')tipHide();{const mt=document.getElementById('tip');if(mt){mt.style.display='none';mt._t=null}}if(typeof BP!=='undefined'&&BP.open&&typeof closeBldPage==='function')closeBldPage();
-  const open=$('wiki')&&$('wiki').style.display==='block';if(id!==WK.cur){WK.back.push(WK.cur);if(WK.back.length>60)WK.back.shift();WK.fwd=[];WK.cur=id}
+function openWiki(topic){const id=wkResolve(topic);tpClose(0);if(typeof tipHide==='function')tipHide();{const mt=document.getElementById('tip');if(mt){mt.style.display='none';mt._t=null}}
+  const open=$('wiki')&&$('wiki').style.display==='block';
+  // remember where the player came from, so the encyclopedia can offer the way back
+  if(!open){WK.from=null;const so=scrOpen();if(so&&so!=='wiki'&&SCR[so])WK.from={scr:so,t:($('scrT')&&$('scrT').textContent.trim())||SCR[so][2]};}
+  if(typeof BP!=='undefined'&&BP.open&&B[BP.k]){if(!open)WK.from={bp:[BP.home??BP.sid,BP.k],t:B[BP.k].n+(BP.sid!=null&&S[BP.sid]?' in '+S[BP.sid].name:''),under:WK.from};if(typeof closeBldPage==='function')closeBldPage()}if(id!==WK.cur){WK.back.push(WK.cur);if(WK.back.length>60)WK.back.shift();WK.fwd=[];WK.cur=id}
   if(!open)openScreen('wiki');else wkDraw();return id}
 // the screen, the rail button, the band's book button, data-wiki links anywhere
 {const a=document.createElement('aside');a.id='wiki';$('scrBody').appendChild(a);if(!SIDE.includes('wiki'))SIDE.push('wiki');
  SCR.wiki=['bWiki','book','Encyclopedia',()=>wkRender()];
- new MutationObserver(()=>{scrSync();document.body.classList.toggle('wk-on',a.style.display==='block');wkBand()}).observe(a,{attributes:true,attributeFilter:['style']});
+ new MutationObserver(()=>{scrSync();document.body.classList.toggle('wk-on',a.style.display==='block');if(a.style.display!=='block')WK.from=null;wkBand()}).observe(a,{attributes:true,attributeFilter:['style']});
  const b=document.createElement('button');b.id='bWiki';b.className='rs';b.dataset.ic='book';b.setAttribute('aria-label','Encyclopedia');
  b.innerHTML=`<span class="rb-ic">${icon('book',18)}</span><span class="rs-l">Encyclopedia</span>`;b.dataset.tip=b.dataset.tip0='<b>Encyclopedia</b>How everything in the game works, with a page for every good, building, method, law and discovery';
  const h=$('bHelp');if(h)h.before(b);else($('railSys')||$('ctrl')).appendChild(b);
