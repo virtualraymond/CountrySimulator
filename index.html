@@ -1755,7 +1755,7 @@ const TECH_LAYOUT={cols:10,colsPerEra:2,eras:TECH_ERAS.slice(1),cats:TECH_CATS.m
   scheme:'x = tech.col (0..9, era e covers columns 2e-2 and 2e-1); y = category band (TECH_CATS order) + tech.row. Edges run from each key in tech.req to the tech. (cat,col,row) is unique.'};
 const hasT=(n,k)=>!!(n&&n.tech&&n.tech[k]);
 // output bonus of a building type from discoveries; with a state, also from that state's port and levee
-function techMul(n,b,t){let v=0;if(n&&n.tech)for(const k in n.tech){const m=TK[k]&&TK[k].mul;if(m&&m[b])v+=m[b]}
+function techMul(n,b,t){let v=0; // ports and levees (techs no longer carry output multipliers: production methods replaced them)
   if(t&&t.b){const p=t.b.port||0;if(p){const sv=svcOf(t,'port');if(b==='fish')v+=.12*p*sv;else if(IND.includes(b))v+=.05*p*sv}if(b==='farm'&&t.b.levee)v+=.1*svcOf(t,'levee')}return v}
 const techOpen=(n,x)=>!hasT(n,x.k)&&x.req.every(r=>hasT(n,r));
 const TECH_ERA_PEN=.1; // each year a discovery is ahead of its era makes it 10% dearer
@@ -1792,7 +1792,7 @@ function aiTechScore(n,x){let s=1;for(const u of x.unlocks.pms||[])s+=lvls(n,u.b
     parts:5,dynamo:5,electric:3+lvls(n,'power'),assembly:1+lvls(n,'autos')*2,combust:3,canning:2+lvls(n,'fish')*.4,vulcan:1+lvls(n,'autos'),reaper:2,fert:3,drill:2+ST.filter(t=>t.owner===n.id&&t.res.oil).length};
   s+=g[x.k]||0;return s/Math.pow(techCost(n,x),.7)}
 function aiPickTech(n){if(ARCHAI&&n.arch)return aiResearchPick(n);const o=TECH.filter(x=>techOpen(n,x));if(!o.length)return null;let best=null,bs=-1;for(const x of o){const s=aiTechScore(n,x)*(.75+R()*.5);if(s>bs){bs=s;best=x}}return best.k}
-function techDone(n,x){n.tech[x.k]=1;PMV++;n._tmw=-1;(n.tw||(n.tw={}))[x.k]=week;
+function techDone(n,x){n.tech[x.k]=1;PMV++;(n.tw||(n.tw={}))[x.k]=week;
   if(x.k==='drill'){let f=0;for(const t of ST)if(t.owner===n.id&&t.res.oil&&t.res.oil.disc<t.res.oil.tot){f+=t.res.oil.tot-t.res.oil.disc;t.res.oil.disc=t.res.oil.tot}if(f&&n.id===player)toast(`Drilling crews found ${f} oil field${f>1?'s':''} in your lands.`);dirtyO=1}
   if(n.id===player){const u=techUnlockText(x);toast(`Breakthrough: ${x.n}. ${x.d}${u?' Opens: '+u+'.':''}`);if(typeof sfx==='function')sfx('done')}
   else if(player>=0&&R()<.25)toast(`${n.short} has mastered ${x.n.toLowerCase()}.`)}
@@ -3758,7 +3758,6 @@ const pvMul=n=>(hasT(n,'joint')?2:1)*(n&&S[n.cap]&&S[n.cap].owner===n.id&&S[n.ca
 // output from each trade pact
 const pactRate=n=>.04+(hasT(n,'tele')?.02:0)+(hasT(n,'steamship')?.005:0)+(hasT(n,'customs')?.015:0)+(n?Math.min(.015,svcLv(n,'port')*.003):0);
 // inputs a discovery saves: vulcanised tyres last, so motor works need less rubber
-const inMul=(n,k,g)=>1; // input savings now come from production methods
 // living standard in one state from hospitals there and from unions softening long hours
 const techSol=(n,t)=>(t.b.hospital||0)*.6*svcOf(t,'hospital')+(n&&hasT(n,'unions')&&pol(n,'lab')==='long'?.25:0);
 // weekly pop growth from medicine, sanitation and hospitals
@@ -3842,8 +3841,6 @@ function ttNode(n,x,line,L){const s=techState(n,x.k),p=L&&L.pos[x.k],cost=techCo
 function ttTip(n,x){const s=techState(n,x.k),c=techCost(n,x),wk=techWeeksLeft(n,x.k),line=ttLine(n),path=techPath(n,x.k),why=queueWhy(n,x.k),col=ttCol(x),ah=techAhead(x);
   const st={done:'<span style="color:var(--good)">Discovered</span>',cur:'<span style="color:var(--brassHi)">Being studied</span>',queued:`<span style="color:var(--brassHi)">Queued, number ${line.indexOf(x.k)}</span>`,open:'<span style="color:var(--good)">Ready to study</span>',locked:'<span style="color:var(--dim)">Locked</span>'}[s];
   let h=`<b>${esc(x.n)}</b><span style="color:${col};font-weight:600">${esc(ttCat(x.cat).n)} · Era ${TT_ROM[x.era]} · from ${TECH_ERAS[x.era].y}</span> · ${st}<div style="margin:5px 0">${esc(x.d)}</div>`;
-  const fx=Object.entries(x.mul||{}).map(([b,v])=>`${B[b]?esc(B[b].n):b} <span style="color:var(--good)">+${Math.round(v*100)}%</span>`);
-  if(fx.length)h+=`<div><span class="sm">Output:</span> ${fx.join(', ')}</div>`;
   const un=ttUnl(x);if(un.length)h+=`<div style="margin-top:3px"><span class="sm">Opens:</span><br>${un.map(u=>`${icon(u.ic,14)} ${esc(u.n)} <span class="sm">${u.t.toLowerCase()}</span>`).join('<br>')}</div>`;
   if(x.req.length)h+=`<div style="margin-top:3px"><span class="sm">Needs:</span> ${x.req.map(r=>hasT(n,r)?`<span style="color:var(--good)">✓ ${esc(TK[r].n)}</span>`:`<span style="color:var(--bad)">✗ ${esc(TK[r].n)}</span>`).join(', ')}</div>`;
   const nx=TECH.filter(y=>y.req.includes(x.k));if(nx.length)h+=`<div><span class="sm">Leads to:</span> ${nx.map(y=>esc(y.n)).join(', ')}</div>`;
@@ -4625,7 +4622,7 @@ $('market').addEventListener('keydown',e=>{const t=e.target.closest&&e.target.cl
 /* ---- one good in detail (state-panel side) ---- */
 let goodCur=null;
 function goodTechs(g,makes,uses){const ks=new Set([...makes,...uses]),L=[];
-  for(const x of TECH){const why=[];for(const k of makes)if(x.mul&&x.mul[k])why.push(`${B[k].n.toLowerCase()} +${Math.round(x.mul[k]*100)}%`);
+  for(const x of TECH){const why=[];
     for(const k of ks)if(B[k].tech===x.k||((x.unlocks||{}).buildings||[]).includes(k))why.push('unlocks '+B[k].n.toLowerCase());
     for(const p of(x.unlocks||{}).pms||[])if(ks.has(p.b)){const pm=window.PMG&&PMG[p.b]?[].concat(...Object.values(PMG[p.b]).map(v=>Array.isArray(v)?v:(v&&v.o)||[])).find(q=>q&&q.k===p.k):null;why.push((pm&&pm.n?pm.n:'new method')+' for '+B[p.b].n.toLowerCase())}
     if(why.length)L.push([x,[...new Set(why)]])}
@@ -5414,16 +5411,16 @@ const PMG={
    the polytechnic and the merchant bank house are service methods (svc). ARCH_WAGE: how dear each archetype's owners reckon labour
    when they choose methods (multiplies pmWage): cheap hands keep the Teeming Empire and the unemancipated planters on labour-heavy
    ways, dear hands push the Counting-House and the Lyceum to automate first. ARCH_PMPREF: methods an archetype's owners lean to
-   (a bonus of 6% of a level's sales per preferred option in the chooser); ARCH_OWN: ownership preference where the law allows. */
+   (a bonus of 6% of a level's sales per preferred option in the chooser, and 10% for the archetype's own method); ARCH_OWN: ownership preference where the law allows. */
 const ARCH_PM=[
- {b:'fish',g:'base',k:'schooner',n:'Deep-water schooners',d:'Timber-built schooners of the Admiralty yards follow the fish to the far banks under sail: more catch than decked smacks, and not a ton of coal. Merchant Admiralty only.',req:{arch:'mar'},in:{timber:.6},out:{fish:4.2},emp:1.125,icon:'ship'},
- {b:'steel',g:'base',k:'rolling',n:'Puddling and rolling',d:'Big puddling furnaces feed steam rolling mills: a seventh more steel than the old hearths for more coal and more hands. Forge Kingdom only.',req:{arch:'ind'},in:{iron:3,coal:3},out:{steel:4},emp:1.14,icon:'anvil'},
+ {b:'fish',g:'base',k:'schooner',n:'Deep-water schooners',d:'Timber-built schooners of the Admiralty yards follow the fish to the far banks under sail: more catch than decked smacks with fewer hands, and not a ton of coal. Merchant Admiralty only.',req:{arch:'mar'},in:{timber:.3},out:{fish:4.2},emp:.8,icon:'ship'},
+ {b:'steel',g:'base',k:'rolling',n:'Puddling and rolling',d:'Big puddling furnaces feed steam rolling mills: a tenth more steel than plain puddling for a little more coal, and fewer hands at the furnaces. Forge Kingdom only.',req:{arch:'ind'},in:{iron:3,coal:2.3},out:{steel:3.9},emp:.85,icon:'anvil'},
  {b:'farm',g:'base',k:'bonanza',n:'Bonanza estates',d:'Vast wheat estates worked by reaper gangs: nearly as much grain as threshing engines without any machinery. Granary Crown only.',req:{arch:'brd',tech:'reaper'},in:{tools:.3},out:{grain:5.5},emp:.7,icon:'wheat'},
- {b:'textile',g:'base',k:'calico',n:'Calico printing',d:'Home-grown cotton printed in bright patterns: more cloth from the same bales, for a little sulphur. Planters\u2019 Republic only.',req:{arch:'pla',tech:'gin'},in:{cotton:3,sulfur:.3},out:{cloth:4.6},emp:1,icon:'cloth'},
- {b:'gold',g:'base',k:'csluice',n:'Company sluice works',d:'The mining company dams the creeks and washes the gravels from the first year: half again the gold, choked rivers downstream. Bullion State only; not under Smoke abatement.',req:{arch:'min',law:'air:!clean'},in:{tools:.2,timber:.4},out:{gold:1.5},emp:1,fx:{sol:-.04},icon:'drop'},
- {b:'university',g:'base',k:'poly',n:'Polytechnic institute',d:'Engineering schools with workshops and drawing offices: research from this university +45%. Lyceum Realm only.',req:{arch:'sch',tech:'parts'},in:{furniture:.3,tools:.1},out:{},emp:1.5,fx:{svc:1.45},icon:'gear'},
- {b:'log',g:'base',k:'drive',n:'Spring log drives',d:'Frontier crews float the winter\u2019s cut down the rivers on the spring flood: more timber than axe gangs and nothing to buy, though the river sets the pace (a slow winter is counted in). Frontier Union only.',req:{arch:'fro'},in:{},out:{timber:5.1},emp:1.125,icon:'drop'},
- {b:'textile',g:'base',k:'putout',n:'Putting-out workshops',d:'Merchants put cotton out to cottage weavers: less cloth and half again the hands, and engines add nothing. It pays only where labour is cheap. Teeming Empire only.',req:{arch:'pop'},in:{cotton:3},out:{cloth:3.6},emp:1.5,noBoost:1,icon:'migration'},
+ {b:'textile',g:'base',k:'calico',n:'Calico printing',d:'Home-grown cotton printed in bright patterns: a fifth more cloth from the same bales and fewer hands, for a little sulphur. Planters\u2019 Republic only.',req:{arch:'pla',tech:'gin'},in:{cotton:3,sulfur:.2},out:{cloth:4.8},emp:.85,icon:'cloth'},
+ {b:'gold',g:'base',k:'csluice',n:'Company sluice works',d:'The mining company dams the creeks and washes the gravels from the first year: half again the gold with fewer hands, choked rivers downstream. Bullion State only; not under Smoke abatement.',req:{arch:'min',law:'air:!clean'},in:{tools:.2,timber:.3},out:{gold:1.55},emp:.6,fx:{sol:-.04},icon:'drop'},
+ {b:'university',g:'base',k:'poly',n:'Polytechnic institute',d:'Engineering schools with workshops and drawing offices: research from this university +50%. Lyceum Realm only.',req:{arch:'sch',tech:'parts'},in:{furniture:.3,tools:.1},out:{},emp:1.2,fx:{svc:1.5},icon:'gear'},
+ {b:'log',g:'base',k:'drive',n:'Spring log drives',d:'Frontier crews float the winter\u2019s cut down the rivers on the spring flood: more timber than axe gangs and nothing to buy, though the river sets the pace (a slow winter is counted in). Frontier Union only.',req:{arch:'fro'},in:{},out:{timber:5.1},emp:.85,icon:'drop'},
+ {b:'textile',g:'base',k:'putout',n:'Putting-out workshops',d:'Merchants put cotton out to cottage weavers, who waste little of it: less cloth from fewer bales, for more hands, and engines add nothing. It pays where cotton is dear and labour cheap. Teeming Empire only.',req:{arch:'pop'},in:{cotton:2.5},out:{cloth:3.4},emp:1.4,noBoost:1,icon:'migration'},
  {b:'exchange',g:'base',k:'merchbank',n:'Merchant bank house',d:'The old banking families run the floor from their counting-houses: the exchange\u2019s effects +35%. Counting-House Republic only.',req:{arch:'city'},in:{furniture:.1},out:{},emp:1.33,fx:{svc:1.35},icon:'bank'}];
 const ARCH_WAGE={pop:-.2,pla:-.12,city:.12,sch:.08};
 const ARCH_PMPREF={mar:['fish.grounds.distant','port.bunker.coal','port.customs.free','port.customs.bonded','cannery.line.*'],
@@ -5508,7 +5505,7 @@ function pmWage(n){let j=0,st=0,sh=0;for(const t of ST)if(t.owner===n.id){j+=t.j
 // the archetype's wage stance (ARCH_WAGE; the planters' cheap gang labour ends with emancipation) and any 'wage' modifier
 const pmStance=n=>{const a=n&&ARCH_WAGE[n.arch];return Math.max(.3,1+(a&&!(n.arch==='pla'&&n.emancip)?a:0)+modSum(n,null,'wage'))};
 // preferred methods: the share of a level's sales the archetype's owners add for each preferred option in a selection
-function pmPref(n,k,sel){const P=n&&ARCH_PMPREF[n.arch];if(!P)return 0;let v=0;for(const g in sel){const o=sel[g];if(!o)continue;if(P.includes(k+'.'+g+'.'+o.k)||P.includes('*.'+g+'.'+o.k)||P.includes(k+'.'+g+'.*')&&o!==PMX[k].g[g].o[0])v+=.06}return v}
+function pmPref(n,k,sel){const P=n&&ARCH_PMPREF[n.arch];if(!P)return 0;let v=0;for(const g in sel){const o=sel[g];if(!o)continue;if(o.req&&o.req.arch===n.arch)v+=.1;if(P.includes(k+'.'+g+'.'+o.k)||P.includes('*.'+g+'.'+o.k)||P.includes(k+'.'+g+'.*')&&o!==PMX[k].g[g].o[0])v+=.06}return v}
 // what a level of a service building's extra strength is worth, and a level of railway infrastructure (rough, for scoring only)
 function pmSvcVal(n,k){const sg=Math.max(1,n.gdp||0)/Math.max(1,n.states||1);
   return k==='port'?.05*sg*.5:k==='university'?.06*rpBase(n)*3:k==='hospital'?6:k==='exchange'?.05*(n.gdp||0)*(n.tax||.2)+2:k==='levee'?3:0}
@@ -5519,7 +5516,7 @@ function pmCtx(n,k){const L=lvls(n,k),sg=Math.max(1,n.gdp||0)/Math.max(1,n.state
 function pmScore(n,k,r,cur,x){let v=0;const L=Math.max(1,x.L);
   /* a glutted good sells no more for being made faster: what can sell is capped at what the type sells today (util), while the method's
      inputs and crew are reckoned per level as usual. An upgrade into a glut is then judged on the labour it saves against the inputs it adds. */
-  for(const g in r.out){const u=util[g]??1,q=(g==='gold'||u>=.97)?r.out[g]:Math.min(r.out[g],(cur.out[g]||0)*u/.95),sl=g==='gold'?1:Math.min(1,Math.sqrt(((lastD[g]||0)+1)/((lastS[g]||0)+1)));v+=q*price[g]*tp(n,g)*sl}
+  for(const g in r.out){const u=util[g]??1,q=(g==='gold'||u>=.97)?r.out[g]:Math.min(r.out[g],(cur.out[g]||0)*u/.95),sl=g==='gold'?1:Math.min(1,Math.sqrt(((lastD[g]||0)+1)/((lastS[g]||0)+1)));v+=q*pOut(n,g)*sl}
   // new demand is judged as if half the continent's works of this type follow suit: nobody upgrades into a good the exchange cannot supply (capacity, not throttled sales, is what could be sold)
   for(const g in r.in){const dd=Math.max(0,(r.in[g]-(cur.in[g]||0))*Math.max(L,.5*(x.W||0)));let fq=1;
     if(dd>0&&!x.free){const s0=Math.max(lastS[g]||0,.9*(CAP[g]||0));if(s0<Math.max(1,.25*dd))return-1e9;const av=Math.min(avail[g]??1,(s0+.5)/((lastD[g]||0)+dd+.5));fq=1/Math.max(.09,av*av)}
@@ -5527,7 +5524,7 @@ function pmScore(n,k,r,cur,x){let v=0;const L=Math.max(1,x.L);
   v-=x.w*r.emp*(LABX||2.1);v+=10*r.fx.sol;if(B[k].svc)v+=(r.fx.svc-1)*x.sv;if(k==='rail')v+=r.fx.infra*x.rv;
   return v*L-(x.hot?2*r.fx.smoke*x.hot:0)}
 // a level's weekly sales at today's prices (the scale of the preference bonus)
-const pmRev=(n,r)=>{let v=0;for(const g in r.out)v+=r.out[g]*price[g]*tp(n,g);return Math.max(1,v)};
+const pmRev=(n,r)=>{let v=0;for(const g in r.out)v+=r.out[g]*pOut(n,g);return Math.max(1,v)};
 // ownership by law (and the archetype's leaning, ARCH_OWN): state-run under State enterprise, joint-stock once known, else private proprietors
 function pmOwnAI(n,k){const G0=pmGrp(k,'own');if(!G0)return null;const o=PMX[k].o.own,p=[...(ARCH_OWN[n.arch]||[]),...(pol(n,'eco')==='state'?['state','coop']:['joint','priv','state'])],cur=pmPick(n,null,k,'own');
   // a leaning to state-run works waits until the treasury can buy the owners out comfortably (the buy-out is 15% of the works' cost)
@@ -5787,7 +5784,7 @@ const ARCH=[
   traits:[
    {id:'staple',name:'Staple Crops',icon:'leaf',desc:'Cotton and rubber plantations +20%; each state holds 30% more of them.',fx:{out_cotton:.2,out_rubber:.2,cap_cotton:.3,cap_rubber:.3}},
    {id:'wharves',name:'Export Wharves',icon:'coin',desc:'Your cotton and rubber fetch 25% more; 2% of export value reaches the treasury each week.',fx:{price_cotton:.25,price_rubber:.25,export:.02}},
-   {id:'gang',name:'Gang Labour',icon:'warning',where:'plantation',desc:'Plantation states: living standard −0.25 and unrest never below 10% (output −4%). Research −5% nation-wide.',fx:{sol:-.25,unrest_min:.1},natFx:{research:-.05},natName:'Gang Labour (research)',natDesc:'Research −5% while bonded labour lasts on the plantations.'}],
+   {id:'gang',name:'Gang Labour',icon:'warning',where:'plantation',desc:'Plantation states: living standard −0.2 and unrest never below 10% (output −4%). Research −5% nation-wide.',fx:{sol:-.2,unrest_min:.1},natFx:{research:-.05},natName:'Gang Labour (research)',natDesc:'Research −5% while bonded labour lasts on the plantations.'}],
   laws:{land:'encl',eco:'free',trade:'free',lab:'long',bank:'land',edu:'church',press:'censor'},
   tech:['loom','gin'],treas:100,start:{allCotton:1,rubberTop:1},
   amb:['corner','chest','abroad','gdp'],
@@ -5806,7 +5803,7 @@ const ARCH=[
   traits:[
    {id:'shafts',name:'Deep Shafts',icon:'pickaxe',desc:'Coal, iron, gold and sulphur mines +15%; richer gold, coal and iron seams.',fx:{out_coal:.15,out_iron:.15,out_gold:.15,out_sulfur:.15,cap_gold:.3,cap_coal:.15,cap_iron:.15}},
    {id:'hardmoney',name:'Hard Money',icon:'bank',desc:'70% of gold value goes to the treasury; you borrow 5 points cheaper; panics cost you 40% less; loans you offer are 50% larger.',fx:{gold:.2,loan_rate:-.05,panic:-.4,lend:.5}},
-   {id:'company',name:'Company Towns',icon:'warning',desc:'Living standard −0.1; factories −5%.',fx:{sol:-.1,out_ind:-.05}}],
+   {id:'company',name:'Company Towns',icon:'warning',desc:'Living standard −0.1; factories −3%.',fx:{sol:-.1,out_ind:-.03}}],
   laws:{eco:'free',bank:'free',land:'crown',trade:'mid',air:'dirty'},
   tech:['joint'],treas:400,start:{mines:['coal','iron','gold','sulfur'],maxMines:3},
   amb:['gold','coal','chest','bank'],
@@ -5843,7 +5840,7 @@ const ARCH=[
   how:'Grow outward, then fill in: buy every province you border, survey for hidden wealth and settle it before rivals do.',
   traits:[
    {id:'horizon',name:'Manifest Horizon',icon:'flag',desc:'Provinces cost 50% less; your claims need less standing and rivals need more against you; new states settle faster for 5 years.',fx:{land_cost:-.5,claim:.25,claim_def:.15}},
-   {id:'homestead',name:'Homesteads',icon:'leaf',desc:'Towns grow faster; 50% more migrants arrive; each state holds 15% more farms and 25% more logging camps.',fx:{growth:.00009,mig_in:.5,cap_farm:.15,cap_log:.25}},
+   {id:'homestead',name:'Homesteads',icon:'leaf',desc:'Towns grow faster; 40% more migrants arrive; each state holds 15% more farms and 25% more logging camps.',fx:{growth:.00007,mig_in:.4,cap_farm:.15,cap_log:.25}},
    {id:'rough',name:'Rough and Ready',icon:'warning',desc:'Railways cost 15% more; living standard −0.15; research −5%.',fx:{cost_rail:.15,sol:-.15,research:-.05}}],
   laws:{land:'crown',mig:'open',eco:'free',air:'dirty',trade:'mid'},
   tech:['saw'],treas:300,start:{popTop:2,each:{farm:1,log:1}},
@@ -5863,7 +5860,7 @@ const ARCH=[
   traits:[
    {id:'hands',name:'Countless Hands',icon:'migration',desc:'One more builder crew; construction 10% faster; textile mills and furniture works +10%.',fx:{slots:1,build_speed:.1,out_textile:.1,out_furn:.1}},
    {id:'mandarin',name:'Mandarin Bureaucracy',icon:'crown',desc:'Tax income +6%; state administration costs 15% more; research −10%.',fx:{tax:.06,admin:.15,research:-.1}},
-   {id:'crowded',name:'Crowded Provinces',icon:'warning',desc:'Living standard −0.15; towns grow a little faster.',fx:{sol:-.15,growth:.00005}}],
+   {id:'crowded',name:'Crowded Provinces',icon:'warning',desc:'Living standard −0.1; towns grow a little faster.',fx:{sol:-.1,growth:.00005}}],
   laws:{lab:'long',mig:'closed',press:'censor',edu:'church',eco:'mid'},
   tech:['civil'],treas:-100,start:{cap:{textile:1},grainMin:4},
   amb:['gdp','first','rail','land'],
@@ -6030,10 +6027,11 @@ function archInit(){assignArch();
   for(const n of NAT){const A=archOf(n);for(const k of A.tech)n.tech[k]=1;n.t0=A.tech.length;
     for(const c in A.laws)if(lawOk(n,c,A.laws[c]))n.pol[c]=A.laws[c];
     archStart(n,A);n.treas+=A.treas}
-  // catch-up for small powers: treasury in inverse proportion to population, and one more builder crew below 70% of the mean
+  // catch-up for small powers: treasury in inverse proportion to population, and one more builder crew below 75% of the mean
+  // population or for a realm with no coast (no fisheries, canneries or ports to grow on)
   const pp=NAT.map(n=>ST.reduce((a,t)=>a+(t.owner===n.id?t.pop:0),0)),mx=Math.max(...pp),mp=pp.reduce((a,b)=>a+b,0)/pp.length;
   for(const n of NAT){const q=pp[n.id]/mx;n.treas+=Math.round(1500*(1-q)/10)*10;
-    if(pp[n.id]<.7*mp)addMod(n,{id:'smallrealm',name:'Compact Realm',icon:'construction',desc:'A small realm runs its works with fewer layers of officials.',fx:{slots:1,build_speed:.05}})}
+    if(pp[n.id]<.75*mp||!ST.some(t=>t.owner===n.id&&t.coast))addMod(n,{id:'smallrealm',name:'Compact Realm',icon:'construction',desc:'A small realm runs its works with fewer layers of officials.',fx:{slots:1,build_speed:.05}})}
   for(const n of NAT)archTraits(n)}
 // after the opening market is primed: every nation's starting marks for ambitions and the end screen
 function archBase(){for(const n of NAT){n.s0=ST.filter(t=>t.owner===n.id).length;n.g0=n.gdp||1;n.r0=realOf(n)||1;n.p0=n.pop||1}}
@@ -6072,7 +6070,6 @@ function archFxText(k,v){const pc=x=>(x>0?'+':'−')+Math.round(Math.abs(x)*1000
   return null}
 
 // one row of the ambitions panel
-const ambRow=n=>a=>{const d=n.amb[a.k];let v=0;try{v=clamp(a.v(n)||0,0,1)}catch(e){}return`<div class="row" style="grid-template-columns:1fr auto"><div><div style="display:flex;justify-content:space-between;gap:8px"><span>${d?'✓ ':''}${a.n}</span><span class="sm">${d?'Done':`+${a.p} prestige${a.m?' · '+money(a.m):''}`}</span></div><div class="sm">${a.d}</div><div class="bar"><i style="width:${(d?1:v)*100}%;background:${d?'var(--good)':'var(--gold)'}"></i></div></div></div>`};
 /* ---------- archetype in the interface: nation-pick cards, My nation, top bar, diplomacy, decisions ---------- */
 const archTraitMod=tr=>({id:'arch_'+tr.id,name:tr.name,icon:tr.icon,desc:tr.desc,until:null,fx:{...tr.fx,...(tr.natFx||{})}});
 const archPips=A=>`<span class="archpips" data-tip="&lt;b&gt;Learning curve&lt;/b&gt;${['','Gentle: its strengths work from the first year','Takes some care','Demanding: its strengths come late or need managing'][A.diff]}">${[1,2,3].map(i=>`<i class="${i<=A.diff?'on':''}"></i>`).join('')}</span>`;
@@ -6214,9 +6211,9 @@ function aiUni(n,A){if(uniWait(n)||n.treas<aiReserve(n)*1.5+uniCost(n))return;co
 
 /* laws: a rough weekly value (£k) of each option for this economy, plus the archetype's prior (10 a point) and how the interest
    groups would take it; the AI campaigns for the clearest gain, one campaign at a time, under the same rules as the player */
-function lawCtx(n){let ind=0,farm=0,all=0,coast=0,smoky=0,va=0;for(const t of ST){if(t.owner!==n.id)continue;let k=0;
-    for(const b in t.b){const l=t.b[b]||0;if(b==='rail'||B[b].svc)continue;all+=l;if(b!=='farm')ind+=l;if(IND.includes(b))k+=l;if(b==='farm'||b==='cotton'||b==='rubber')farm+=l}
-    va+=t.gdp||0;if(t.coast)coast+=t.gdp||0;if(k>=12)smoky+=t.pop}
+function lawCtx(n){let ind=0,farm=0,all=0,coast=0,smoky=0,va=0;for(const t of ST){if(t.owner!==n.id)continue;
+    for(const b in t.b){const l=t.b[b]||0;if(b==='rail'||B[b].svc)continue;all+=l;if(b!=='farm')ind+=l;if(b==='farm'||b==='cotton'||b==='rubber')farm+=l}
+    va+=t.gdp||0;if(t.coast)coast+=t.gdp||0;if(pmSmoke(t)>=12)smoky+=t.pop} // smoke by the state's methods (motors and smoke fx), as the air law reckons it
   const g=Math.max(50,n.gdp||0),sol=n.sol||8;
   return{g,sol,nf:all?ind/all:0,ind:all?IND.reduce((a,b)=>a+lvls(n,b),0)/all:0,farm:all?farm/all:0,coast:coast/Math.max(1,va),smoky:smoky/Math.max(1,n.pop||1),
     sw:sol<6?.018:sol<8?.012:.01,tx:(n.tax||.2)*1.1,rp:rpWeek(n)*8/g,pop:(n.pop||0)/100,unr:mineOf(n).reduce((a,t)=>Math.max(a,t.unr||0),0)}}
@@ -6352,7 +6349,7 @@ function claimMulP(o,P){const A=archOf(o),d=A?A.ai.dip:'rival';if(['trader','pro
 const claimRel=o=>{const A=archOf(o);return A&&(A.ai.dip==='expander'||A.ai.dip==='rival')?35:20};
 /* save and load: archetype and its state (modifiers are saved by the sim; decisions by the journal) */
 function natSave(){return NAT.map(n=>({a:n.arch,t0:n.t0||0,p0:Math.round(n.p0||0),em:n.emancip||0,gx:n.gex||0,cv:n.conv||0,cg:n.cgk||null,tw:n.tw||null,nv:n.nvw||0,vp:n.nvp||0,fz:n.freeze||0,ms:n.ms||null,lw:n._lw??null,ls:n._ls??null,px:n._plx||0,pw:n._plw??null,sp:n._spw??null,ay:n.ay||null}))}
-function natLoad(o){for(const n of NAT){n._tmw=-1;n._axw=-1}if(Array.isArray(o)){o.forEach((d,i)=>{const n=NAT[i];if(!n||!d)return;if(ARK[d.a])n.arch=d.a;n.t0=d.t0||0;n.p0=d.p0||n.pop||1;n.emancip=d.em||0;n.gex=d.gx||0;n.conv=d.cv||0;n.cgk=d.cg||undefined;n.tw=d.tw||undefined;n.nvw=d.nv||0;n.nvp=d.vp||0;if(n.nvp){NAVCO_EV._c=n.nvp;J_EVQ.push(NAVCO_EV)}n.freeze=d.fz||0;n.ms=d.ms||undefined;if(d.lw!=null)n._lw=d.lw;if(d.ls!=null)n._ls=d.ls;n._plx=d.px||0;if(d.pw!=null)n._plw=d.pw;if(d.sp!=null)n._spw=d.sp;n.ay=d.ay||undefined;const A=archOf(n);if(A){n.tp=A.tp;n.name=A.kind+n.short}});return}
+function natLoad(o){for(const n of NAT)n._axw=-1;if(Array.isArray(o)){o.forEach((d,i)=>{const n=NAT[i];if(!n||!d)return;if(ARK[d.a])n.arch=d.a;n.t0=d.t0||0;n.p0=d.p0||0;n.emancip=d.em||0;n.gex=d.gx||0;n.conv=d.cv||0;n.cgk=d.cg||undefined;n.tw=d.tw||undefined;n.nvw=d.nv||0;n.nvp=d.vp||0;if(n.nvp){NAVCO_EV._c=n.nvp;J_EVQ.push(NAVCO_EV)}n.freeze=d.fz||0;n.ms=d.ms||undefined;if(d.lw!=null)n._lw=d.lw;if(d.ls!=null)n._ls=d.ls;n._plx=d.px||0;if(d.pw!=null)n._plw=d.pw;if(d.sp!=null)n._spw=d.sp;n.ay=d.ay||undefined;const A=archOf(n);if(A){n.tp=A.tp;n.name=A.kind+n.short}});return}
   // a save from before archetypes: the same map gives the same archetypes; traits apply, starting bonuses do not
   for(const n of NAT){const A=archOf(n);if(!A)continue;n.tp=A.tp;n.t0=0;n.p0=n.p0||n.pop||1;if(!(n.mods||[]).some(m=>m.id.startsWith('arch_')))archTraits(n)}}
 
@@ -6360,7 +6357,7 @@ function natLoad(o){for(const n of NAT){n._tmw=-1;n._axw=-1}if(Array.isArray(o))
 
 
 // read-only hooks for testing in the browser console and the balance league (tools/mk_league.py)
-window.__nat={ARCH,ARK,ARCH_PM,CHAIN,archOf,aiReserve,prestige,techN,decisionsFor,lvls,abroadLv,shareOf,pOut,modSum,lawOk,TECH,TK,AMB,POL,B,DCK,GK,get week(){return week},get player(){return player},setPlayer:k=>{player=k},start:k=>start(k),estProfit,canBuild,costOf,payLimit,chainBonus,glutCut,slots,BK,mineOf,jobless};
+window.__nat={ARCH,ARK,ARCH_PM,CHAIN,archOf,aiReserve,prestige,techN,decisionsFor,lvls,abroadLv,shareOf,pOut,modSum,lawOk,TECH,TK,AMB,POL,B,DCK,GK,get week(){return week},get player(){return player},setPlayer:k=>{player=k},start:k=>start(k),estProfit,canBuild,costOf,payLimit,chainBonus,glutCut,slots,BK,mineOf,jobless,pmPick,PMX,ARCH_PMPREF};
 
 /* ---------- saving ---------- */
 const SAVE='ledger-of-nations-save-v1';
@@ -6379,7 +6376,7 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   jourLoad(o.jr);natLoad(o.nt);
   PMV++;if(!o.na.some(d=>d&&'pm' in d))for(const n of NAT){n._pmw=pmWage(n);for(const k of BK)pmChoose(n,k,{force:1,free:1})} // saves from before production methods: owners pick at once, without retooling
   for(const n of NAT){pmIgCalc(n);pmRho(n)}for(const g of GK)PEND[g]=0;for(const n of NAT)if(!n.dead&&n._pend)for(const g in n._pend)PEND[g]+=n._pend[g];for(const t of ST)t._pmo=t.owner;
-  for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
+  for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.p0=n.p0||n.pop||1;n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
   ended=date.getFullYear()>=1900;
   player=o.player;const n=NAT[player];$('intro').style.display='none';$('tax').value=String(n.tax);dirtyO=1;
   const c=S[n.cap];V.x=c.lx;V.y=c.ly;V.z=2;clampV();select(null);toast(`Welcome back. ${n.name}, ${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}.`);ui();draw();return true}
