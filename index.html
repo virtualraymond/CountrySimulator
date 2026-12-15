@@ -8618,7 +8618,7 @@ function tutHintPlace(){const el=$('tutHint');if(!el||!SCN.hint)return;const h=T
   if(!side){ar.style.display='none';const ph=vw<=760,rail=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--railW'))||84;
     x=ph?8:rail+14;y=Math.max(8,vh-H-((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lensH'))||46)+22))}
   el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px'}
-function tutHintCheck(weekly){if(weekly&&player>=0&&!HS.seen.depfull)try{tutDep0(NAT[player])}catch(e){}
+function tutHintCheck(weekly){if(ended&&SCN.hint){tutHintHide();return}if(weekly&&player>=0&&!HS.seen.depfull)try{tutDep0(NAT[player])}catch(e){}
   if(SCN.hint){const h=TUT_HK[SCN.hint.k];
     if(h&&h.dom){let c=false;try{c=h.when(NAT[player])}catch(e){}if(!c){tutHintHide();return}}
     // a decision on screen comes first: an open hint about the economy steps aside for the event hint
