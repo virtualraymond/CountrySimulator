@@ -7292,7 +7292,8 @@ function svMetaOf(o,id,kind,name){const m=o.mt&&typeof o.mt==='object'?o.mt:{},n
 const svDateS=ms=>{const d=new Date(ms);return`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`};
 async function svWrite(o,meta){const str=JSON.stringify(o),pk=await svPack(str);meta.sz=pk.n;await svPut(meta,{id:meta.id,z:pk.z,b:pk.b});SV.list=null;return meta}
 // ---- actions
-function svSnap(){const o=snapshotSave();if(!o){svNote('warn','Start or load a game first.');return null}return o}
+const svScen=()=>typeof scenActive==='function'&&scenActive(); // practice worlds (tut package) are never saved
+function svSnap(){if(svScen()){svNote('info','Practice worlds are not saved. Your own game is safe.');return null}const o=snapshotSave();if(!o){svNote('warn','Start or load a game first.');return null}return o}
 function svDefName(){const n=NAT[player];return n?`${n.name}, ${svDateS(date.getTime())}`:'Saved game'}
 function svSaveNew(name){const o=svSnap();if(!o)return Promise.resolve(null);const th=svThumb();
   return svAll().then(a=>{if(a.filter(m=>m.kind==='manual').length>=SV_MANUAL){svNote('warn',`All ${SV_MANUAL} save slots are in use. Overwrite one, or delete one first.`);return null}
@@ -7311,7 +7312,7 @@ function svDelGame(cid){if(!cid)return Promise.resolve();return svAll().then(a=>
   .then(r=>{svNote('info',`${r.length} autosave${r.length===1?'':'s'} deleted.`);svRedraw()}).catch(e=>svFail(e,'Deleting'))}
 function svList(){return(SV.dbOk?svAll().catch(()=>[]):Promise.resolve([])).then(a=>(SV.list=a))}
 // automatic saves: every new year (first week of January) and, if chosen, every N months; the last 5 are kept plus the first of each decade
-function svAutoTick(){if(player<0)return;if(ended){if(!SV.endDone){SV.endDone=1;svEndSave()}return}const y=date.getFullYear(),mi=y*12+date.getMonth();if(SV.ly==null){SV.ly=y;SV.lm=mi;return}
+function svAutoTick(){if(player<0||svScen())return;if(ended){if(!SV.endDone){SV.endDone=1;svEndSave()}return}const y=date.getFullYear(),mi=y*12+date.getMonth();if(SV.ly==null){SV.ly=y;SV.lm=mi;return}
   let why='';if(y!==SV.ly){SV.ly=y;if(SVO.year)why='year'}if(!why&&SVO.months&&mi-SV.lm>=SVO.months)why='months';if(!why)return;SV.lm=mi;
   if(!SV.dbOk)return;const o=snapshotSave();if(!o)return;const m=svMetaOf(o,svId(),'auto',`Autosave, ${svDateS(o.date)}`);m.th=svThumb();
   SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svPrune(o.cid)).then(()=>svRedraw()).catch(e=>{if(!SV.af){SV.af=1;svFail(e,'An autosave')}})}
@@ -7320,11 +7321,11 @@ function svPrune(cid,roll=SV_ROLL){return svAll().then(a=>{const au=a.filter(m=>
   for(const m of au){const k=Math.floor(m.y/10);if(!dec[k]||m.d<dec[k].d)dec[k]=m}for(const k in dec)keep.add(dec[k].id);
   return Promise.all(au.filter(m=>!keep.has(m.id)).map(m=>svDelDB(m.id)))})}
 // the game reached its end (1900): one autosave that is never rolled away
-function svEndSave(){if(!SV.dbOk)return;const o=snapshotSave();if(!o)return;const m=svMetaOf(o,'end-'+o.cid,'auto',`End of the game, ${new Date(o.date).getFullYear()}`);m.keep=1;m.th=svThumb();
+function svEndSave(){if(!SV.dbOk||svScen())return;const o=snapshotSave();if(!o)return;const m=svMetaOf(o,'end-'+o.cid,'auto',`End of the game, ${new Date(o.date).getFullYear()}`);m.keep=1;m.th=svThumb();
   SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svRedraw()).catch(e=>svFail(e,'The end-of-game save'))}
 {const e0=endGame;endGame=function(){const r=e0.apply(this,arguments);try{if(!SV.endDone){SV.endDone=1;svEndSave()}}catch(e){console.error(e)}return r}} // tick() stops before svAutoTick in the final week
 // starting a new nation replaces "where you left off": first keep that game as an autosave, and thin out the old game's autosaves
-function svKeepResume(){if(!SV.dbOk)return;const raw=store.get();if(!raw)return;let o=null;try{o=JSON.parse(raw)}catch(e){return}if(!o||svCheck(o))return;
+function svKeepResume(){if(!SV.dbOk||svScen())return;const raw=store.get();if(!raw)return;let o=null;try{o=JSON.parse(raw)}catch(e){return}if(!o||svCheck(o))return;
   const cid=String(o.cid||'').replace(/[^\w-]/g,'').slice(0,24)||svId();o.cid=cid;const m=svMetaOf(o,'pre-'+cid,'auto','Before starting a new game');
   SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svPrune(cid,1)).then(()=>svRedraw()).catch(e=>svFail(e,'Keeping your last game'))}
 // loading
