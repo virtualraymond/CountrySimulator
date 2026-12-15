@@ -96,3 +96,23 @@ The file has marker comments, one per package:
 - Commit your work in your worktree: `git add -A && git commit -m "<package>: <summary>"` (never commit test-ff.html).
 - Your final message: branch name (`git branch --show-current`), commit hash, what you built, what you tested and how,
   known gaps. Be honest about anything untested.
+
+## CONTENT CONTRACT (fixed keys shared by the tech, politics and journal packages)
+Technologies (TECH keys). The 21 existing keys stay (saves depend on them): rotation pumps loom saw school trawler fert
+gauge bessemer parts bank drill canning dynamo combust sanit tele organic turbine reaper refrig.
+New keys (package tech adds them; other packages may gate on them with hasT(n,key)):
+press joint gin steamship university civil medicine dynamite exchange canal unions vulcan electric hospital assembly
+massmedia customs.
+Each TECH entry gains: cat ('production'|'society'|'statecraft'), era (1..5), and optional unlocks
+{buildings:[...], laws:[...], decisions:[...]} (descriptive, used by the tree UI).
+Gates other packages rely on:
+- Laws: law group 'press' needs tech press for its 'free' option; group 'edu' option 'public' needs school, option
+  'compulsory' needs school+civil; group 'bank' option 'central' needs bank; labour option 'acts' (Factory acts) needs
+  unions; economy option 'state' (State enterprise) needs civil.
+- Decisions: 'canal' needs canal; 'pass' (blast a mountain railway pass) needs dynamite; 'wire' (national telegraph)
+  needs tele; 'line' (subsidised steamship line) needs steamship; 'bourse' (open the stock exchange) needs exchange;
+  'vaccinate' needs medicine.
+- New buildings (package tech adds to B with tech gating and real effects): port (tech steamship), university (tech
+  university), hospital (tech hospital), exchange (tech exchange); levee (no tech; built via the river-flood event or the
+  'levees' decision; only in states with farms).
+Law groups (POL keys): existing eco lab trade spend land air mig; package pol adds edu bank press.
