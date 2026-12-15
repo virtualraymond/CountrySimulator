@@ -106,6 +106,23 @@ button.on{background:linear-gradient(#e2c17a,#b48d45);color:#1d160b;border-color
 
 <style id="css-journal">
 /* @@SLOT css-journal: package journal puts its CSS here */
+#jour.jfb{position:fixed;left:12px;top:calc(var(--topH,70px) + 8px);width:430px;max-height:calc(100% - 150px);overflow:auto;background:linear-gradient(180deg,#2a241ef7,#191512f4);border:1px solid var(--line);outline:1px solid #000a;box-shadow:inset 0 0 0 3px #1a1511,inset 0 0 0 4px #c9a45c55,0 14px 34px #000c;border-radius:8px;padding:16px;z-index:4;display:none;scrollbar-width:thin}
+#jour.jfb h2{font:700 24px Spectral,serif;margin:0 0 8px;color:#f0deb2}
+#jour h3{font:600 12px Inter;color:var(--gold);margin:16px 0 6px;letter-spacing:.09em;text-transform:uppercase}
+@media(max-width:760px){#jour.jfb{left:8px;right:8px;width:auto;top:calc(var(--topH,80px) + 8px)!important;bottom:calc(var(--ctrlH,48px) + 20px);max-height:none}}
+.jtabs{display:flex;gap:4px;margin:4px 0 8px}.jtabs button{flex:1 1 0;min-height:34px;padding:5px 4px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jent,.jdec{border:1px solid #ffffff1c;border-radius:7px;padding:10px 11px;margin:8px 0;background:#0000002e;font-size:13px}
+.jent{border-left:3px solid var(--gold)}.jdec.running{border-color:var(--gold);background:#c9a45c12}.jdec.locked,.jdec.cooldown{opacity:.62}
+.jhd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.jhd b{font:700 16px/1.2 Spectral,serif;color:#f0deb2;flex:1}.jhd .ic{flex:none;color:var(--acc)}
+.jdesc{color:var(--ink);opacity:.88;margin-bottom:6px;line-height:1.4}.jfx{color:var(--acc);margin:4px 0;line-height:1.4}
+.jg{margin:6px 0}.jg span{display:block;line-height:1.3}.jg.ok span{color:var(--good)}
+.jtime{height:3px;background:#ffffff12;border-radius:2px;margin:8px 0 4px;overflow:hidden}.jtime i{display:block;height:100%;background:linear-gradient(90deg,#e2685a,#c9a45c)}
+.jrw{color:var(--good);margin-top:6px;line-height:1.35}.jpn{color:var(--bad);margin-top:3px;line-height:1.35}.jrw b,.jpn b{font-weight:600}
+.jhint{margin-top:6px;font-style:italic}.jwhy{color:#d9a05a}.jempty{font-size:13px;color:var(--dim);padding:12px;border:1px dashed #ffffff22;border-radius:7px;line-height:1.45}
+.jdec select{width:100%;margin-top:6px}.jdec button{width:100%;margin-top:6px}
+.jmods{display:grid;gap:4px}.jm{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 7px;border-radius:6px;background:#00000026;border-left:3px solid var(--good);font-size:13px}
+@media(max-width:760px){.jtabs{flex-wrap:wrap}.jtabs button{flex:1 1 40%}}
+.jm.bad{border-left-color:var(--bad)}.jm b{display:block;font-weight:600}.jm .sm{display:block;line-height:1.3}.jm .ic{color:var(--acc)}.jm.bad .ic{color:var(--bad)}
 </style>
 
 
@@ -662,87 +679,87 @@ function dipPanel(){const m=$('dip');if(player<0){m.innerHTML='<h2>Diplomacy</h2
 /* ---------- decisions: events that pause the game and ask the player to choose ---------- */
 const pickOwn=f=>{const c=ST.filter(t=>t.owner===player&&(!f||f(t)));return c.length?c[Math.floor(R()*c.length)]:null};
 const PEV=[
- {need:()=>pickOwn(t=>(t.b.farm||0)>=2),t:'The river breaks its banks',d:t=>`Spring rains have swollen the river above ${t.name}. Engineers say the old banks will not hold another season.`,a:[
-   {l:'Raise new levees',x:'−£300k · the valley is safe',c:300,f:n=>{n.treas-=300;toast('The new levees hold. The valley farms are safe.')}},
-   {l:'Trust to the old banks',x:'Living standard −1 there · people −1% there',f:(n,t)=>{t.sol=Math.max(0,t.sol-1);t.pop*=.99}}]},
+ {need:()=>pickOwn(t=>(t.b.farm||0)>=2&&!jLevee(t)),t:'The river breaks its banks',d:t=>`Spring rains have swollen the river above ${t.name}. Engineers say the old banks will not hold another season.`,a:[
+   {l:'Raise new levees',x:'−£300k · levees are built there: the river will never flood it again'+(B.levee?'':' · '+modText(JMS('levee'))),c:300,f:(n,t)=>{n.treas-=300;jBuildLevee(t);toast(`The new levees hold. The farms of ${t.name} are safe for good.`)}},
+   {l:'Trust to the old banks',x:'The banks give way. '+modText(JMS('flood'))+' there · people −1% there',f:(n,t)=>{jAdd(t,JMS('flood'));t.pop*=.99}}]},
  {need:()=>date.getFullYear()>=1855?pickOwn(t=>(t.b.steel||0)+(t.b.tools||0)+(t.b.machine||0)>=2):null,t:'The engineers\' guild',d:t=>`The engineers of ${t.name} ask the crown to found a polytechnic where the sons of mechanics may learn mathematics and drawing.`,a:[
-   {l:'Found the polytechnic',x:'−£450k · +research · +4 prestige',c:450,f:n=>{n.treas-=450;n.rp=(n.rp||0)+40+rpWeek(n)*6;n.pp=(n.pp||0)+4}},
-   {l:'Apprenticeship serves well enough',x:'Nothing happens',f:()=>{}}]},
+   {l:'Found the polytechnic',x:'−£450k · +4 prestige · '+modText(JMS('poly')),c:450,f:n=>{n.treas-=450;n.rp=(n.rp||0)+20+rpWeek(n)*3;n.pp=(n.pp||0)+4;jAdd(n,JMS('poly'))}},
+   {l:'Apprenticeship serves well enough',x:modText(JMS('appr')),f:n=>jAdd(n,JMS('appr'))}]},
  {need:()=>pickOwn(t=>t.id===NAT[player].cap),t:'A comet in the sky',d:()=>`A bright comet hangs over Aurelith each night. Preachers cry doom, and the astronomers want to sail south to observe it.`,a:[
-   {l:'Fund the expedition',x:'−£150k · +5 prestige · +research',c:150,f:n=>{n.treas-=150;n.pp=(n.pp||0)+5;n.rp=(n.rp||0)+15+rpWeek(n)*2}},
-   {l:'Calm the preachers',x:'Nothing happens',f:()=>{}}]},
+   {l:'Fund the expedition',x:'−£150k · +5 prestige · '+modText(JMS('comet')),c:150,f:n=>{n.treas-=150;n.pp=(n.pp||0)+5;jAdd(n,JMS('comet'))}},
+   {l:'Calm the preachers',x:modText(JMS('revival')),f:n=>jAdd(n,JMS('revival'))}]},
  {need:()=>date.getFullYear()>=1845?pickOwn(t=>t.pop>=600):null,t:'The temperance league',d:t=>`The temperance league has filled the square of ${t.name}, demanding that the gin shops be shut for the sake of working families.`,a:[
-   {l:'Shut the gin shops',x:'Unrest there eases · living standard −0.3 there (grumbling)',f:(n,t)=>{t.unr=Math.max(0,(t.unr||0)-.15);t.sol=Math.max(0,t.sol-.3)}},
-   {l:'Tax the spirits instead',x:'+£250k · living standard −0.2 there',f:(n,t)=>{n.treas+=250;t.sol=Math.max(0,t.sol-.2)}},
-   {l:'A man may drink as he likes',x:'Living standard +0.2 there',f:(n,t)=>{t.sol=Math.min(20,t.sol+.2)}}]},
+   {l:'Shut the gin shops',x:'Unrest there falls by 15 points · '+modText(JMS('temper'))+' there',f:(n,t)=>{t.unr=Math.max(0,(t.unr||0)-.15);jAdd(t,JMS('temper'))}},
+   {l:'Tax the spirits instead',x:'+£250k now · '+modText(JMS('spirits')),f:(n,t)=>{n.treas+=250;jAdd(n,JMS('spirits'))}},
+   {l:'A man may drink as he likes',x:modText(JMS('gin'))+' there',f:(n,t)=>jAdd(t,JMS('gin'))}]},
  {need:()=>pickOwn(t=>(t.b.coal||0)>=2),t:'Fire in the coal seam',d:t=>`A fire has caught deep in the coal seams under ${t.name}. Smoke rises from the fields and the pits stand idle.`,a:[
-   {l:'Flood the workings',x:'−£250k · the fire is out',c:250,f:n=>{n.treas-=250;toast('The flooded seams are pumped dry and the pits reopen.')}},
-   {l:'Seal the shafts and wait',x:'Living standard −0.8 there · unrest rises there',f:(n,t)=>{t.sol=Math.max(0,t.sol-.8);t.unr=Math.min(1,(t.unr||0)+.1)}}]},
+   {l:'Flood the workings',x:'−£250k · the fire is out, but '+modText(JMS('pumped')),c:250,f:(n,t)=>{n.treas-=250;jAdd(t,JMS('pumped'));toast(`The seams under ${t.name} are flooded. The pits reopen once they are pumped dry.`)}},
+   {l:'Seal the shafts and wait',x:'Costs nothing now · '+modText(JMS('seam'))+' there',f:(n,t)=>jAdd(t,JMS('seam'))}]},
  {need:()=>hasT(NAT[player],'combust')?pickOwn(t=>t.id===NAT[player].cap):null,t:'The motor carriage',d:t=>`A pair of engineers in ${t.name} have built a carriage that runs without horses, and they seek backers for a company.`,a:[
-   {l:'Back the company',x:'−£400k · +8 prestige · +research',c:400,f:n=>{n.treas-=400;n.pp=(n.pp||0)+8;n.rp=(n.rp||0)+40+rpWeek(n)*5;toast('The motor carriage company opens its first showroom.')}},
+   {l:'Back the company',x:'−£400k · +8 prestige · a motor works is built in the capital at no further cost · '+modText(JMS('motorco')),c:400,f:(n,t)=>{n.treas-=400;n.pp=(n.pp||0)+8;jAdd(n,JMS('motorco'));const w=wkOf(n,'autos');n.q.push({s:t.id,k:'autos',left:w,tot:w,pv:1});toast('The motor carriage company opens its first showroom, and its works rise in the capital.')}},
    {l:'A rich man\'s toy',x:'Nothing happens',f:()=>{}}]},
  {need:()=>date.getFullYear()>=1870?pickOwn(t=>(t.b.farm||0)>=4):null,t:'Grain from the new lands',d:t=>`Steamships unload cheap grain from across the sea, and the farmers of ${t.name} cannot match its price.`,a:[
-   {l:'A duty on foreign grain',x:'Living standard +1 there · −0.3 in all your other states (dearer bread)',f:(n,t)=>{for(const u of ST)if(u.owner===player)u.sol=u!==t?Math.max(0,u.sol-.3):Math.min(20,u.sol+1)}},
-   {l:'Cheap bread for all',x:'Living standard +0.3 in all your other states · −1.5 there · people −2% there',f:(n,t)=>{for(const u of ST)if(u.owner===player)u.sol=u!==t?Math.min(20,u.sol+.3):Math.max(0,u.sol-1.5);t.pop*=.98}}]},
+   {l:'A duty on foreign grain',x:modText(JMS('protect'))+' there · '+modText(JMS('gduty')),f:(n,t)=>{jAdd(t,JMS('protect'));jAdd(n,JMS('gduty'))}},
+   {l:'Cheap bread for all',x:modText(JMS('cheap'))+' · '+modText(JMS('ruined'))+' there',f:(n,t)=>{jAdd(n,JMS('cheap'));jAdd(t,JMS('ruined'))}}]},
  {need:()=>date.getFullYear()>=1865?pickOwn(t=>t.id===NAT[player].cap):null,t:'The school boards',d:()=>`Reformers want a schoolroom in every parish of the realm, paid for from the treasury.`,a:[
-   {l:'Schools for every child',x:'−£600k · living standard +0.4 in all your states · +research',c:600,f:n=>{n.treas-=600;for(const u of ST)if(u.owner===player)u.sol=Math.min(20,u.sol+.4);n.rp=(n.rp||0)+30+rpWeek(n)*4}},
-   {l:'Leave it to the churches',x:'Living standard −0.2 in all your states',f:()=>{for(const u of ST)if(u.owner===player)u.sol=Math.max(0,u.sol-.2)}}]},
+   {l:'Schools for every child',x:'−£600k · '+modText(JMS('schools')),c:600,f:n=>{n.treas-=600;jAdd(n,JMS('schools'))}},
+   {l:'Leave it to the churches',x:modText(JMS('church')),f:n=>jAdd(n,JMS('church'))}]},
  {need:()=>pickOwn(t=>Object.values(t.res).some(r=>r.tot>r.disc)),t:'A lucky find',d:t=>{const k=Object.keys(t.res).sort((a,b)=>(t.res[b].tot-t.res[b].disc)-(t.res[a].tot-t.res[a].disc))[0];return`Prospectors in ${t.name} swear they have made a rich new find of ${G[k][0].toLowerCase()}, and men are already flocking to stake claims.`},a:[
-   {l:'Let the rush run',x:'Hidden deposits there revealed · people +3% · living standard −0.6 there (rough camps)',f:(n,t)=>{for(const r of Object.values(t.res))r.disc=r.tot;t.prospected=1;t.pop*=1.03;t.sol=Math.max(0,t.sol-.6);dirtyO=1}},
-   {l:'Survey and license the claims',x:'−£180k · hidden deposits there revealed, orderly camps',c:180,f:(n,t)=>{n.treas-=180;for(const r of Object.values(t.res))r.disc=r.tot;t.prospected=1;dirtyO=1}}]},
+   {l:'Let the rush run',x:'Hidden deposits there revealed · people +3% · '+modText(JMS('rush'))+' there',f:(n,t)=>{for(const r of Object.values(t.res))r.disc=r.tot;t.prospected=1;t.pop*=1.03;jAdd(t,JMS('rush'));dirtyO=1}},
+   {l:'Survey and license the claims',x:'−£180k · hidden deposits there revealed · '+modText(JMS('claims'))+' there',c:180,f:(n,t)=>{n.treas-=180;for(const r of Object.values(t.res))r.disc=r.tot;t.prospected=1;jAdd(t,JMS('claims'));dirtyO=1}}]},
  {need:()=>{const n=NAT[player];return pickOwn(t=>!canBuild(n,t,'rail')||['All builders busy','Not enough money'].includes(canBuild(n,t,'rail')))},t:'Railway promoters',d:t=>`A syndicate of promoters offers to lay a line through ${t.name} with their own capital, if the government grants them a charter and stands behind their shares.`,a:[
    {l:'Grant the charter',x:'A railway level built there at no cost to you · 1 chance in 3 the shares crash later: −£300k',f:(n,t)=>{const w=wkOf(n,'rail');n.q.push({s:t.id,k:'rail',left:w,tot:w,pv:1});if(R()<1/3)n.bubble=week+26+Math.floor(R()*52)}},
    {l:'Refuse: railways are state business',x:'Nothing happens',f:()=>{}}]},
  {need:()=>pickOwn(t=>t.jobs>0),t:'Dock and mill workers strike',d:t=>`Workers in ${t.name} have downed tools over wages and the price of bread.`,a:[
-   {l:'Meet their demands',x:'−£150k · living standard +1.5 there',c:150,f:(n,t)=>{n.treas-=150;t.sol=Math.min(20,t.sol+1.5)}},
-   {l:'Send in the constabulary',x:'Living standard −2.5 there',f:(n,t)=>{t.sol=Math.max(0,t.sol-2.5)}}]},
+   {l:'Meet their demands',x:'−£150k · '+modText(JMS('wage'))+' there',c:150,f:(n,t)=>{n.treas-=150;jAdd(t,JMS('wage'))}},
+   {l:'Send in the constabulary',x:'The strike is broken, but '+modText(JMS('strike'))+' there',f:(n,t)=>jAdd(t,JMS('strike'))}]},
  {need:()=>pickOwn(),t:'An inventor seeks a patron',d:t=>`A tinkerer from ${t.name} claims a machine that will change everything, if only someone pays for the workshop.`,a:[
-   {l:'Fund the workshop',x:'−£250k · +research',c:250,f:n=>{n.treas-=250;n.rp=(n.rp||0)+60+rpWeek(n)*8;toast('The workshop hums. Your scholars are inspired.')}},
+   {l:'Fund the workshop',x:'−£250k · +research now · '+modText(JMS('patent')),c:250,f:n=>{n.treas-=250;n.rp=(n.rp||0)+30+rpWeek(n)*4;jAdd(n,JMS('patent'));toast('The workshop hums. Your scholars are inspired.')}},
    {l:'Show him the door',x:'Nothing happens',f:()=>{}}]},
  {need:()=>pickOwn(t=>t.res.grain),t:'Blight in the fields',d:t=>`Potato blight has struck ${t.name}. Families are going hungry.`,a:[
-   {l:'Buy grain abroad',x:'−£200k',c:200,f:n=>{n.treas-=200}},
-   {l:'Let the market settle it',x:'People −4% and living standard −2 there',f:(n,t)=>{t.pop*=.96;t.sol=Math.max(0,t.sol-2)}}]},
+   {l:'Buy grain abroad',x:'−£200k · nobody starves · '+modText(JMS('kitchen'))+' there',c:200,f:(n,t)=>{n.treas-=200;jAdd(t,JMS('kitchen'))}},
+   {l:'Let the market settle it',x:'People −4% there · '+modText(JMS('blight'))+' there',f:(n,t)=>{t.pop*=.96;jAdd(t,JMS('blight'))}}]},
  {need:()=>pickOwn(t=>t.id===NAT[player].cap),t:'A grand exhibition',d:t=>`Promoters propose an exhibition of industry in ${t.name}, with pavilions for every power.`,a:[
-   {l:'Host it in style',x:'−£400k · +12 prestige · all powers warm to you',c:400,f:n=>{n.treas-=400;n.pp=(n.pp||0)+12;for(const o of NAT)if(o.id!==player)o.rel=Math.min(100,relOf(o)+8)}},
+   {l:'Host it in style',x:'−£400k · +12 prestige · relations +8 with every power · '+modText(JMS('expo')),c:400,f:n=>{n.treas-=400;n.pp=(n.pp||0)+12;jAdd(n,JMS('expo'));for(const o of NAT)if(o.id!==player)o.rel=Math.min(100,relOf(o)+8)}},
    {l:'Too costly',x:'Nothing happens',f:()=>{}}]},
  {need:()=>pickOwn(t=>t.coast),t:'Emigrant ships',d:t=>`Ships crowded with families seeking work drop anchor off ${t.name}.`,a:[
-   {l:'Welcome them',x:'People +6% there · living standard −0.5',f:(n,t)=>{t.pop*=1.06;t.sol=Math.max(0,t.sol-.5)}},
-   {l:'Turn them away',x:'Nothing happens',f:()=>{}}]},
+   {l:'Welcome them',x:'People +6% there · '+modText(JMS('quarter'))+' there',f:(n,t)=>{t.pop*=1.06;jAdd(t,JMS('quarter'))}},
+   {l:'Turn them away',x:'Nothing changes; the ships sail on',f:()=>{}}]},
  {need:()=>NAT[player].treas<1500&&!(NAT[player].loan&&NAT[player].loan.w>0)?pickOwn():null,t:'The bankers call',d:()=>'A consortium of bankers offers your treasury a loan of £1,000k, repaid at £24k a week for a year.',a:[
    {l:'Take the loan',x:'+£1,000k now · −£24k a week for 52 weeks',f:n=>{n.treas+=1000;n.loan={w:52,amt:24}}},
    {l:'Decline politely',x:'Nothing happens',f:()=>{}}]},
  {need:()=>pickOwn(t=>t.mtn>.05||t.h>.3),t:'Prospectors\' rumours',d:t=>`Prospectors in the hills of ${t.name} talk of glittering seams.`,a:[
    {l:'Fund an expedition',x:'−£80k · may find gold',c:80,f:(n,t)=>{n.treas-=80;if(R()<.6){const r=t.res.gold||(t.res.gold={tot:0,disc:0});r.tot+=2;r.disc+=2;toast(`Gold! Two new seams found in ${t.name}.`);dirtyO=1}else toast(`The expedition to ${t.name} found only fool's gold.`)}},
    {l:'Ignore the rumours',x:'Nothing happens',f:()=>{}}]},
- {need:()=>pickOwn(),t:'The sanitary reformers',d:()=>'Reformers petition for clean water and sewers in every town.',a:[
-   {l:'Fund the works',x:'−£300k · living standard +1 everywhere',c:300,f:n=>{n.treas-=300;for(const t of ST)if(t.owner===player)t.sol=Math.min(20,t.sol+1)}},
-   {l:'Refuse',x:'Living standard −0.3 everywhere',f:()=>{for(const t of ST)if(t.owner===player)t.sol=Math.max(0,t.sol-.3)}}]},
+ {need:()=>jHas(NAT[player],'water')?null:pickOwn(),t:'The sanitary reformers',d:()=>'Reformers petition for clean water and sewers in every town.',a:[
+   {l:'Fund the works',x:'−£300k · '+modText(JMS('water')),c:300,f:n=>{n.treas-=300;jAdd(n,JMS('water'))}},
+   {l:'Refuse',x:modText(JMS('foul')),f:n=>jAdd(n,JMS('foul'))}]},
  {need:()=>pickOwn(t=>t.infra>=1),t:'Disaster on the line',d:t=>`An express has left the rails near ${t.name}. The papers demand to know who is to blame.`,a:[
-   {l:'Fund a safety inspectorate',x:'−£300k · railways trusted again',c:300,f:n=>{n.treas-=300;toast('Inspectors ride every line. Confidence returns.')}},
-   {l:'Blame the driver',x:'Living standard −1 there · −3 prestige: the foreign papers mock your railways',f:(n,t)=>{t.sol=Math.max(0,t.sol-1);n.pp=(n.pp||0)-3}}]},
- {need:()=>pickOwn(t=>t.pop>800),t:'Cholera in the slums',d:t=>`Cholera spreads through the crowded lanes of ${t.name}.`,a:[
-   {l:'Quarantine and clean water',x:'−£250k · people −1% there',c:250,f:(n,t)=>{n.treas-=250;t.pop*=.99}},
-   {l:'Let it run its course',x:'People −4% and living standard −1.5 there',f:(n,t)=>{t.pop*=.96;t.sol=Math.max(0,t.sol-1.5)}}]},
- {need:()=>date.getFullYear()>=1855?pickOwn(t=>(t.jobs||0)>40):null,t:'The unions petition',d:t=>`Organised workers in ${t.name} demand a ten-hour day.`,a:[
-   {l:'Grant the ten-hour day',x:'Living standard +2 there · costs about three weeks of its output',f:(n,t)=>{t.sol=Math.min(20,t.sol+2);n.treas-=Math.round((t.gdp||0)*3)}},
-   {l:'Refuse',x:'Living standard −1.5 there',f:(n,t)=>{t.sol=Math.max(0,t.sol-1.5)}}]},
+   {l:'Fund a safety inspectorate',x:'−£300k · '+modText(JMS('inspect')),c:300,f:n=>{n.treas-=300;jAdd(n,JMS('inspect'));toast('Inspectors ride every line. Confidence returns.')}},
+   {l:'Blame the driver',x:'−3 prestige: the foreign papers mock your railways · '+modText(JMS('unsafe'))+' there',f:(n,t)=>{jAdd(t,JMS('unsafe'));n.pp=(n.pp||0)-3}}]},
+ {need:()=>jHas(NAT[player],'vacc')?null:pickOwn(t=>t.pop>800),t:'Cholera in the slums',d:t=>`Cholera spreads through the crowded lanes of ${t.name}.`,a:[
+   {l:'Quarantine and clean water',x:'−£250k · people −1% there · '+modText(JMS('quar'))+' there',c:250,f:(n,t)=>{n.treas-=250;t.pop*=.99;jAdd(t,JMS('quar'))}},
+   {l:'Let it run its course',x:'People −2% there now · '+modText(JMS('cholera'))+' there',f:(n,t)=>{t.pop*=.98;jAdd(t,JMS('cholera'))}}]},
+ {need:()=>date.getFullYear()>=1855?pickOwn(t=>(t.jobs||0)>40&&!jHas(t,'tenhr')):null,t:'The unions petition',d:t=>`Organised workers in ${t.name} demand a ten-hour day.`,a:[
+   {l:'Grant the ten-hour day',x:t=>`Costs ${money(Math.round((t.gdp||0)*3))} (three weeks of its output) · ${modText(JMS('tenhr'))} there`,f:(n,t)=>{n.treas-=Math.round((t.gdp||0)*3);jAdd(t,JMS('tenhr'))}},
+   {l:'Refuse',x:modText(JMS('agit'))+' there',f:(n,t)=>jAdd(t,JMS('agit'))}]},
  {need:()=>{const o=NAT.filter(o=>o.id!==player&&borders(player,o.id));return o.length?pickOwn():null},t:'A border quarrel',d:()=>{const o=NAT.filter(o=>o.id!==player&&borders(player,o.id));window.__bq=o[Math.floor(R()*o.length)];return`Surveyors from ${window.__bq.short} dispute a stretch of your frontier.`},a:[
    {l:'Settle it generously',x:'−£200k · relations +20 with them',c:200,f:n=>{n.treas-=200;const o=window.__bq;if(o)o.rel=Math.min(100,relOf(o)+20)}},
    {l:'Stand firm',x:'+5 prestige · relations −20 with them',f:n=>{n.pp=(n.pp||0)+5;const o=window.__bq;if(o)o.rel=relOf(o)-20}}]},
- {need:()=>hasT(NAT[player],'dynamo')?pickOwn(t=>t.id===NAT[player].cap):null,t:'Electric light',d:t=>`Engineers offer to light the streets of ${t.name} with electric lamps.`,a:[
-   {l:'Light the capital',x:'−£500k · living standard +2 there · +6 prestige',c:500,f:(n,t)=>{n.treas-=500;t.sol=Math.min(20,t.sol+2);n.pp=(n.pp||0)+6}},
+ {need:()=>hasT(NAT[player],'dynamo')?pickOwn(t=>t.id===NAT[player].cap&&!jHas(t,'light')):null,t:'Electric light',d:t=>`Engineers offer to light the streets of ${t.name} with electric lamps.`,a:[
+   {l:'Light the capital',x:'−£500k · +6 prestige · '+modText(JMS('light'))+' there',c:500,f:(n,t)=>{n.treas-=500;jAdd(t,JMS('light'));n.pp=(n.pp||0)+6}},
    {l:'Gas will do',x:'Nothing happens',f:()=>{}}]},
  {need:()=>{const P=NAT[player];P.pacts=P.pacts||[];if(P.pacts.length>=PACTMAX)return null;const c=NAT.filter(o=>o.id!==player&&relOf(o)>=50&&!P.pacts.includes(o.id));if(!c.length)return null;window.__pp=c[Math.floor(R()*c.length)];return S[P.cap]},
   t:'A pact is proposed',d:()=>`Envoys from ${window.__pp.short} arrive with a proposal: a trade pact that would lift both economies by 4%.`,a:[
    {l:'Sign the pact',x:'Trade pact with them · relations +10',f:n=>{const o=window.__pp;if(o&&!n.pacts.includes(o.id)&&n.pacts.length<PACTMAX){n.pacts.push(o.id);o.rel=Math.min(100,relOf(o)+10);toast(`Trade pact signed with ${o.short}.`)}}},
    {l:'Decline politely',x:'Relations −8 with them',f:()=>{const o=window.__pp;if(o)o.rel=relOf(o)-8}}]},
- {need:()=>{const c=ST.filter(t=>t.owner===player&&IND.reduce((a,b)=>a+(t.b[b]||0),0)>=20&&pol(NAT[player],'air')!=='clean');return c.length?c[Math.floor(R()*c.length)]:null},
+ {need:()=>{const c=ST.filter(t=>t.owner===player&&IND.reduce((a,b)=>a+(t.b[b]||0),0)>=20&&pol(NAT[player],'air')!=='clean'&&!jHas(t,'chimneys'));return c.length?c[Math.floor(R()*c.length)]:null},
   t:'A killing fog',d:t=>`A yellow fog of coal smoke has settled over ${t.name} for nine days. Doctors report deaths in the crowded streets.`,a:[
-   {l:'Order tall chimneys',x:'Costs about four weeks of its output · living standard +1 there',f:(n,t)=>{n.treas-=Math.round((t.gdp||0)*4);t.sol=Math.min(20,t.sol+1)}},
-   {l:'Wait for the wind',x:'People −1% and living standard −1.5 there',f:(n,t)=>{t.pop*=.99;t.sol=Math.max(0,t.sol-1.5)}}]},
+   {l:'Order tall chimneys',x:t=>`Costs ${money(Math.round((t.gdp||0)*4))} (four weeks of its output) · ${modText(JMS('chimneys'))} there`,f:(n,t)=>{n.treas-=Math.round((t.gdp||0)*4);jAdd(t,JMS('chimneys'))}},
+   {l:'Wait for the wind',x:'People −1% there · '+modText(JMS('fog'))+' there',f:(n,t)=>{t.pop*=.99;jAdd(t,JMS('fog'))}}]},
  {need:()=>{const c=ST.filter(t=>t.owner===player&&t.nb.some(b=>S[b].owner>=0&&S[b].owner!==player)&&t.sol>=9);return c.length?c[Math.floor(R()*c.length)]:null},
   t:'Settlers at the border',d:t=>`Families from across the frontier are camped outside ${t.name}, asking to settle and work.`,a:[
-   {l:'Let them in',x:'People +3% there · living standard −0.4 there',f:(n,t)=>{t.pop*=1.03;t.sol=Math.max(0,t.sol-.4)}},
+   {l:'Let them in',x:'People +3% there · '+modText(JMS('settlers'))+' there',f:(n,t)=>{t.pop*=1.03;jAdd(t,JMS('settlers'))}},
    {l:'Turn them back',x:'Relations −4 with all neighbours',f:(n,t)=>{const seen=new Set(t.nb.map(b=>S[b].owner));for(const o of NAT)if(o.id!==player&&seen.has(o.id))o.rel=relOf(o)-4}}]},
  {need:()=>{const c=ST.filter(t=>t.owner>=0&&t.owner!==player&&NAT[t.owner].cap!==t.id&&t.sol<9&&t.nb.some(b=>S[b].owner===player&&S[b].sol>=t.sol+3.5)&&ST.filter(x=>x.owner===t.owner).length>3);return c.length?c[Math.floor(R()*c.length)]:null},
   t:'A province petitions',d:t=>`The people of ${t.name}, poor and restless under ${NAT[t.owner].short}, have sent a petition across the border: they ask to live under your laws instead.`,a:[
@@ -763,15 +780,15 @@ const PEV=[
     let best=null;for(const c in g.pref){const cur=g.pref[c][pol(n,c)]||0;for(const o in g.pref[c]){const d=g.pref[c][o]-cur;if(d>0&&(!best||d>best.d))best={c,o,d}}}if(!best)return null;window.__gd={g,...best};return S[n.cap]},
   t:'An angry interest group',d:t=>{const x=window.__gd;return`The ${x.g.n} march through ${t.name}. Their leaders demand ${PK[x.c].o.find(o=>o.k===x.o).n.toLowerCase()} and will not be ignored.`},a:[
    {l:'Give way',x:()=>{const x=window.__gd;return`${PK[x.c].o.find(o=>o.k===x.o).n} becomes law at once, at no cost`},f:n=>{const x=window.__gd;n.pol=n.pol||{};n.plock=n.plock||{};n.pol[x.c]=x.o;n.plock[x.c]=week+POLLOCK;grpTick()}},
-   {l:'Hold firm',x:'+4 prestige · strikes: living standard −0.6 in every state',f:n=>{n.pp=(n.pp||0)+4;for(const t of ST)if(t.owner===player)t.sol=Math.max(0,t.sol-.6)}}]},
+   {l:'Hold firm',x:'+4 prestige · '+modText(JMS('marches')),f:n=>{n.pp=(n.pp||0)+4;jAdd(n,JMS('marches'))}}]},
  // a pleased interest group offers help
  {need:()=>{const n=NAT[player];if(!n.gm)return null;const g=GRP.filter(g=>(n.gm[g.k]||0)>=3)[0];if(!g)return null;window.__gp=g;return S[n.cap]},
   t:'A grateful interest group',d:()=>{const g=window.__gp;return g.k==='ind'?'The Industrialists, pleased with your government, offer to fund new public works from their own pockets.':g.k==='land'?'The Landowners, pleased with your government, offer the produce of their estates to the treasury.':'The Workers, pleased with your government, form self-help societies across the land.'},a:[
-   {l:'Accept with thanks',x:()=>{const g=window.__gp,n=NAT[player];return g.k==='work'?'Living standard +0.5 in every state':`The treasury gains ${money(Math.round(Math.max(300,(n.gdp||0)*2)))}`},f:n=>{const g=window.__gp;if(g.k==='work'){for(const t of ST)if(t.owner===player)t.sol+=.5}else n.treas+=Math.round(Math.max(300,(n.gdp||0)*2))}}]}];
+   {l:'Accept with thanks',x:()=>{const g=window.__gp,n=NAT[player];return g.k==='work'?modText(JMS('selfhelp')):`The treasury gains ${money(Math.round(Math.max(300,(n.gdp||0)*2)))}`},f:n=>{const g=window.__gp;if(g.k==='work'){jAdd(n,JMS('selfhelp'))}else n.treas+=Math.round(Math.max(300,(n.gdp||0)*2))}}]}];
 let evtOpen=false;
 const PANIC_EV={need:()=>S[NAT[player].cap],t:'Panic on the exchange',d:t=>`Banks in ${t.name} have shut their doors and crowds gather outside. Your ministers await instructions.`,a:[
    {l:'Bail out the banks',x:'Costs 8% of the treasury · your industry barely feels the panic',f:n=>{n.treas-=Math.max(300,n.treas*.08);n.calm=lastPanic;toast('The treasury stands behind the banks. Confidence holds.')}},
-   {l:'Suspend payments in gold',x:'Living standard −1 in every state · your output loss is halved',f:n=>{n.calm=-lastPanic;for(const t of ST)if(t.owner===player)t.sol=Math.max(0,t.sol-1)}},
+   {l:'Suspend payments in gold',x:'Your output loss is halved · '+modText(JMS('goldsusp')),f:n=>{n.calm=-lastPanic;jAdd(n,JMS('goldsusp'))}},
    {l:'Let the markets clear',x:'Nothing is spent. The panic runs its course',f:()=>{}}]};
 // bread crises: when grain gets very dear the government must answer, and a stocked reserve pays off
 // reserve alerts: a good you hold turns dear (at most every 26 weeks per good)
@@ -786,10 +803,10 @@ function breadTick(){if(player<0||ended||evtOpen)return;const n=NAT[player],r=pr
   if(r<1.4||week<52||(n.brw!==undefined&&week-n.brw<52))return;n.brw=week;
   const h=(n.stk||{}).grain||0,q=lotOf('grain'),rel=Math.round(q*price.grain*1.4/10)*10;
   playerEvent({w:0,need:()=>pickOwn(t=>t.pop>0),t:'Bread riots',d:t=>`A loaf costs ${Math.round(r*100)}% of its usual price. Crowds in ${t.name} storm the bakers' shops and the ministers wait on your word.`,a:[
-    {l:h>0?`Open the granaries`:'Open the granaries (the reserve holds no grain)',x:h>0?`Sell up to ${f0(Math.min(h,q*2))} grain from the reserve near today's price · bread gets cheaper · living standard +0.5 everywhere`:'Stock grain in the national reserve when it is cheap (open Grain on the Grand exchange)',c:h>0?0:1e12,
-     f:n=>{resTrade('grain',false);resTrade('grain',false);for(const t of ST)if(t.owner===player)t.sol=Math.min(20,t.sol+.5)}},
+    {l:h>0?`Open the granaries`:'Open the granaries (the reserve holds no grain)',x:h>0?`Sell up to ${f0(Math.min(h,q*2))} grain from the reserve near today's price · bread gets cheaper · ${modText(JMS('granary'))}`:'Stock grain in the national reserve when it is cheap (open Grain on the Grand exchange)',c:h>0?0:1e12,
+     f:n=>{resTrade('grain',false);resTrade('grain',false);jAdd(n,JMS('granary'))}},
     {l:'Buy relief grain abroad',x:`−${money(rel)} · bread 12% cheaper · no unrest`,c:rel,f:n=>{n.treas-=rel;price.grain*=.88}},
-    {l:'Let prices find their level',x:'Living standard −0.8 in every state',f:()=>{for(const t of ST)if(t.owner===player)t.sol=Math.max(0,t.sol-.8)}}]})}
+    {l:'Let prices find their level',x:modText(JMS('riots')),f:n=>jAdd(n,JMS('riots'))}]})}
 function playerEvent(e0){let ok=e0?[[e0,e0.need()]].filter(x=>x[1]):PEV.filter(e=>e!==window.__lastPE&&e.w!==0).map(e=>[e,e.need()]).filter(x=>x[1]);if(!ok.length)return;const[e,t]=ok[Math.floor(R()*ok.length)];if(!e0)window.__lastPE=e;const n=NAT[player];
   evtOpen=true;const sp=speed;setSpeed(0);sfx('bell');
   $('evtc').innerHTML=`<h2 style="font:700 30px/1.15 Spectral,serif;color:#f0deb2;margin:0 0 6px">${e.t}</h2><p>${e.d(t)}</p>${e.a.map((a,i)=>`<button class="opt" data-o="${i}" ${a.c&&n.treas<a.c?'disabled':''}>${a.l}<small>${typeof a.x==='function'?a.x(t):a.x}</small></button>`).join('')}`;
@@ -955,6 +972,7 @@ function tick(){
   wonTick();aiPacts();
   if(player>=0){ambTick(NAT[player]);
   if(week%13===0)for(const o of NAT){o.gq=o.gq||[];o.gq.push(Math.round(o.gdp));if(o.gq.length>300)o.gq.shift()}relTick()}
+  if(player>=0)jourTick();
   if(player>=0&&!ended&&date.getFullYear()>=1900){endGame();return}
   if(R()<.035)event();
   if(player>=0&&!evtOpen&&week>8&&R()<.022)playerEvent();
@@ -969,7 +987,7 @@ const depCap=(n,k,r)=>k==='farm'||k==='cotton'||k==='rubber'?Math.round(r.disc*(
 function canBuild(n,t,k){const d=B[k];if(t.owner!==n.id)return'Not your state';
   let cur=(t.b[k]||0)+n.q.filter(c=>c.s===t.id&&c.k===k).length;if(d.res)for(const o of NAT)if(o!==n)for(const c of o.q)if((c.ao||c.fi)&&c.s===t.id&&c.k===k)cur++;
   if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(n,k,r))return'Deposit fully used'}
-  if(d.max&&cur>=d.max)return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
+  if(d.max&&cur>=d.max+((t.xcap&&t.xcap[k])||0))return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
   if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<costOf(n,k))return'Not enough money';return''}
 const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(n.q?n.q.filter(c=>c.pv).length:0);
 const bxCost=n=>Math.round(1200*((n.bx||0)+1)**1.5/10)*10;
@@ -1284,6 +1302,7 @@ function paint(){raf=0;if(!innerWidth||!innerHeight||!cv.width||!cv.height)retur
   if(V.z<2){const r=Math.min(2.2,3.2/sc());for(const n of NAT)for(const c of n.q){const t=S[c.s];if(!t)continue;cx.fillStyle='#ffe9a8';cx.beginPath();cx.arc(t.lx+8,t.ly-6,r,0,7);cx.fill()}} // small dots far out; cranes take over up close
   cx.setTransform(dpr,0,0,dpr,0,0);
   drawLife();
+  jourMarks();
   {const g=cx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*.35,innerWidth/2,innerHeight/2,Math.hypot(innerWidth,innerHeight)*.6);g.addColorStop(0,'#0000');g.addColorStop(1,'#0c0814a0');cx.fillStyle=g;cx.fillRect(0,0,innerWidth,innerHeight)}
   cx.textAlign='center';cx.textBaseline='middle';
   const pt=(x,y)=>[(x-V.x)*s+innerWidth/2,(y-V.y)*s+innerHeight/2];
@@ -1696,7 +1715,7 @@ const money=v=>(v<0?'−':'')+'£'+f0(Math.abs(v))+'k';
 const popS=k=>k>=1000?(k/1000).toFixed(2)+'M':f0(k)+'k';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LOG=[];
-const MILE=/you chose|Ambition fulfilled|is complete!|has completed the|yield|joined you|broke away|in review/;
+const MILE=/you chose|Journal:|Ambition fulfilled|is complete!|has completed the|yield|joined you|broke away|in review/;
 // the ledger keeps 220 notices; when full it lets go of the oldest routine notice first, so decisions and milestones last the century
 function logTrim(){while(LOG.length>220){let i=LOG.length-1;while(i>=0&&MILE.test(LOG[i][1]))i--;LOG.splice(i>=0?i:LOG.length-1,1)}}
 function toast(m){LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledPanel();
@@ -1738,6 +1757,7 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
   h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${o.length&&utilOf(d)<.5?` · <span style="color:var(--dim)" title="More ${o.map(g=>G[g][0].toLowerCase()).join(' and ')} can be made across Aurelith than anyone buys, so producers everywhere run part-time until demand catches up">idle capacity, ${Math.round(utilOf(d)*100)}% in use</span>`:''}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||'+'+t.infra+' infrastructure'}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${d.emp}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
   <div class="sm" style="margin-top:6px">Jobs ${f0(t.jobs||0)}k of ${f0(t.wf||0)}k workers${(t.wf||0)-(t.jobs||0)>=8?` · <span title="They scrape by on odd work and small plots. New plants here would hire them and raise living standards">${f0(t.wf-t.jobs)}k without paid work</span>`:''}${t.eff<1?' · <span style="color:var(--bad)">short of workers</span>':''}</div>`;
+  h+=jourStateHTML(t);
   if(n){const q=n.q.filter(c=>c.s===t.id),qh=q.length?`<h3>Under construction</h3>${q.map(c=>`<div class="bld"><span>${B[c.k].n}</span><span class="sm">${Math.ceil(c.left)} weeks</span></div>`).join('')}`:'';if(t.owner!==player)h+=qh;
     if(t.owner===player){h+=`<h3>Build · ${n.q.length}/${slots(n)} builders busy</h3><button id="hire" style="width:100%;margin-bottom:8px" ${n.treas<bxCost(n)?'disabled':''}>Hire another builder crew · ${money(bxCost(n))}</button><div class="opts">${(()=>{const pb={};for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);pb[k]=e.p>.5?costOf(n,k)/e.p:Infinity;if(e.uf<glutCut(n))(pb.gl=pb.gl||{})[k]=Math.round(e.uf*100)}
       const best=Object.keys(pb).filter(k=>pb[k]<400&&!(pb.gl&&pb.gl[k]!==undefined)).sort((a,b)=>pb[a]-pb[b])[0];
@@ -1951,6 +1971,389 @@ addEventListener('keydown',e=>{if($('help').style.display==='flex'){if(e.key==='
 
 
 /* @@SLOT js-journal: package journal puts its new top-level code here */
+/* ---------- journal: national decisions (DCS), journal entries (JE), lasting event modifiers, map medallions ----------
+   Public API for the UI wave:
+   decisionsFor(n) -> [{key,name,desc,icon,status:'available'|'locked'|'running'|'cooldown',why,cost,weeks,needsState,effectsText,states:[{id,name}],progress,done,once,cd}]
+   takeDecision(n,key,stateId?) -> true when enacted
+   journalFor(n) -> [{key,title,desc,icon,goals:[{text,progress,done}],deadline (weeks left or null),reward,penalty,hint,started}]
+   journalPast(n) -> [{key,title,icon,ok,year}]   concluded entries, newest first
+   jourPanel() fills #jour; jourStateHTML(t) gives the state-panel block; fxText(fx), modText(spec) describe modifiers. */
+window.icon=window.icon||((n,s=18,c='')=>`<svg class="ic ${c}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`);
+const JSHIM=typeof addMod!=='function';
+if(JSHIM){window.addMod=(t,s)=>{t.mods=(t.mods||[]).filter(m=>m.id!==s.id);t.mods.push({...s,until:s.weeks?week+s.weeks:null})};window.removeMod=(t,id)=>{t.mods=(t.mods||[]).filter(m=>m.id!==id)};window.hasMod=(t,id)=>!!(t&&t.mods&&t.mods.some(m=>m.id===id));window.modSum=()=>0;window.modChips=t=>(t.mods||[]).map(m=>'<span class="chip">'+m.name+'</span>').join('')}
+// ---- describing modifiers (plain functions: PEV option texts call them while the file is still loading) ----
+function jPlural(s){s=s.toLowerCase();return/works$/.test(s)?s:/f$/.test(s)?s.slice(0,-1)+'ves':/ry$/.test(s)?s.slice(0,-1)+'ies':s+'s'}
+function jBad(k){return k==='build_cost'||k==='unrest'||k==='mig_out'||k==='smoke'||k==='upkeep'||k.startsWith('idle_')}
+function fxText(fx){const pc=v=>(v>0?'+':'−')+Math.round(Math.abs(v)*100)+'%',sg=v=>(v>0?'+':'−'),IG={industrialists:'Industrialists',landowners:'Landowners',workers:'Workers'};
+  return Object.entries(fx||{}).filter(e=>e[1]).map(([k,v])=>{const b=k.slice(k.indexOf('_')+1),bn=B[b]?jPlural(B[b].n):b;
+    if(k==='out')return'all output '+pc(v);if(k.startsWith('out_'))return bn+' '+pc(v);if(k.startsWith('idle_'))return bn+' stand idle';if(k.startsWith('cap_'))return`${sg(v)}${Math.abs(v)} ${B[b]?B[b].n.toLowerCase():b} level${Math.abs(v)>1?'s':''} allowed`;
+    if(k.startsWith('ig_'))return`${IG[b]||b} ${sg(v)}${Math.abs(v)}`;
+    switch(k){case'build_cost':return'building costs '+pc(v);case'build_speed':return'construction speed '+pc(v);case'sol':return`living standard ${sg(v)}${Math.abs(v).toFixed(1)}`;
+      case'growth':return`population growth ${sg(v)}${(Math.abs(v)*5200).toFixed(1)}% a year`;case'unrest':return`unrest ${sg(v)}${(Math.abs(v)*100).toFixed(1)}% a week`;case'tax':return'tax income '+pc(v);
+      case'research':return'research '+pc(v);case'mig_in':return'migrants arriving '+pc(v);case'mig_out':return'people leaving '+pc(v);case'smoke':return'smoke harm '+pc(v);
+      case'prestige':return`${sg(v)}${Math.abs(v).toFixed(2)} prestige a week`;case'upkeep':return`£${Math.round(v)}k a week upkeep`;case'pact':return`${sg(v)}${Math.round(Math.abs(v)*100)}% output per trade pact`}return k+' '+v}).join(', ')}
+function jDur(w){if(!w)return'lasting';if(w%52===0)return w===52?'1 year':w/52+' years';return Math.round(w/52*12)+' months'}
+function modText(s){return s?`${s.name} (${jDur(s.weeks)}): ${fxText(s.fx)}`:''}
+const jMt=modText;
+function jTone(fx){let v=0;for(const k in fx||{}){const x=fx[k];if(!x)continue;v+=(jBad(k)?-1:1)*(x>0?1:-1)}return v}
+// every named modifier the journal hands out
+function JMS(k){const T={
+  flood:['Flooded fields','flood',52,{out_farm:-.4,sol:-.8},'The river burst its banks: silt and standing water cover the fields.'],
+  levee:['River levees','flood',0,{out_farm:.1},'Earth banks hold the river; the valley can be farmed to the water\'s edge.'],
+  poly:['Polytechnic','school',0,{research:.08,out_tools:.05,out_machine:.05},'Sons of mechanics learn mathematics and drawing.'],
+  appr:['Guild apprenticeships','hammer',156,{ig_industrialists:1,research:-.03},'Masters train their own men, and like it that way.'],
+  comet:['Comet fever','comet',52,{research:.15,prestige:.1},'Every schoolboy wants a telescope.'],
+  revival:['Revival meetings','book',26,{unrest:-.004,research:-.05},'Tents and hymns in every market town.'],
+  temper:['Temperance movement','drop',104,{unrest:-.004,out:.03,sol:-.3},'Sober workers, shut gin shops, grumbling regulars.'],
+  spirits:['Duty on spirits','coin',104,{tax:.02,sol:-.1},'Every glass pays the treasury.'],
+  gin:['Gin palaces','drop',52,{sol:.3,out:-.03,unrest:.002},'Bright lamps, cheap gin, sore heads on Monday.'],
+  pumped:['Flooded workings','drop',13,{idle_coal:1},'The pits are being pumped dry.'],
+  seam:['Burning seam','fire',78,{idle_coal:1,sol:-.8},'Smoke rises from the fields; the pits stand idle until the fire starves.'],
+  motorco:['Motor carriage company','gear',0,{out_autos:.25,research:.03},'A showroom and a works full of eager engineers.'],
+  gduty:['Duty on foreign grain','wheat',156,{sol:-.3,ig_landowners:2},'Dearer bread for the towns, safe rents for the landlords.'],
+  protect:['Protected farms','wheat',156,{out_farm:.15},'The duty keeps the old farms ploughing.'],
+  cheap:['Cheap bread','wheat',156,{sol:.3,ig_landowners:-2},'The towns eat well on foreign grain.'],
+  ruined:['Ruined farmers','wheat',156,{out_farm:-.25,mig_out:.4},'Farms stand empty; families take the emigrant ships.'],
+  schools:['Parish schools','school',0,{sol:.3,research:.05},'A schoolroom in every parish.'],
+  church:['Church schools','book',260,{research:-.04},'The catechism before arithmetic.'],
+  rush:['Rush camps','pickaxe',52,{mig_in:1,growth:.0005,sol:-.6,unrest:.003},'Tents, saloons and claim-jumpers.'],
+  claims:['Licensed claims','pickaxe',104,{out:.1},'Orderly diggings under the surveyors\' eye.'],
+  wage:['Wage settlement','coin',104,{sol:1,out:-.03},'Better pay, slightly dearer goods.'],
+  strike:['Bitter strike','hammer',52,{sol:-1.5,unrest:.012,out:-.1},'Blacklegs, pickets and broken windows.'],
+  patent:['Patent workshop','gear',104,{research:.1},'A tinkerer\'s workshop that hums day and night.'],
+  kitchen:['Relief kitchens','heart',26,{sol:.4},'Soup and bread from the public purse.'],
+  blight:['Blighted fields','wheat',78,{out_farm:-.5,sol:-1.5,mig_out:.5},'Black, rotting fields and empty larders.'],
+  expo:['Exhibition fever','globe',52,{research:.1,prestige:.15,mig_in:.2},'Crowds still talk of the pavilions.'],
+  quarter:['Immigrant quarter','migration',104,{out:.05,sol:-.4},'New hands, crowded lodgings.'],
+  water:['Waterworks','drop',0,{sol:.5,growth:.0001},'Clean water and sewers in every town.'],
+  foul:['Foul water','skull',156,{sol:-.3,growth:-.0001},'Cesspits and wells too close together.'],
+  inspect:['Railway inspectorate','train',0,{out:.01,mig_in:.1},'Inspectors ride every line.'],
+  unsafe:['Unsafe lines','train',156,{sol:-.5,mig_out:.2},'Nobody trusts the trains.'],
+  quar:['Quarantine','heart',13,{out:-.15},'Cordons and lime-washed lanes.'],
+  cholera:['Cholera','skull',26,{growth:-.002,sol:-1.5,mig_out:.5},'The disease runs through the crowded lanes.'],
+  tenhr:['Ten-hour day','scales',0,{sol:1.5,out:-.05},'Shorter shifts, healthier hands.'],
+  agit:['Union agitation','hammer',104,{unrest:.01,sol:-.8},'Pamphlets on the factory gates.'],
+  light:['Electric streets','bolt',0,{sol:1,out:.05},'Arc lamps turn night into day.'],
+  settlers:['Settler villages','leaf',104,{out_farm:.1,growth:.0003,sol:-.3},'New villages on the edge of the old farms.'],
+  marches:['Strikes and marches','hammer',26,{sol:-.6,out:-.04,unrest:.006},'The interest group shows its strength.'],
+  selfhelp:['Self-help societies','heart',156,{sol:.4,unrest:-.003},'Friendly societies, co-operatives and reading rooms.'],
+  chimneys:['Tall chimneys','smoke',0,{smoke:-.5},'The smoke goes up instead of into the streets.'],
+  fog:['Killing fog','smoke',26,{sol:-1.5,growth:-.001,mig_out:.3},'A yellow fog that will not lift.'],
+  goldsusp:['Gold payments suspended','coin',26,{sol:-1},'Paper money nobody trusts.'],
+  riots:['Bread riots','fire',26,{sol:-.8,unrest:.012},'Bakers\' windows smashed in every town.'],
+  granary:['Granaries opened','wheat',13,{sol:.5},'Bread from the national reserve.'],
+  relgrain:['Relief grain','wheat',26,{sol:.5,unrest:-.004},'Foreign grain sold below cost in the towns.'],
+  hub:['Canal port','ship',0,{out:.2,mig_in:.5,growth:.0002},'Ships of every flag lock through; warehouses line the cut.'],
+  tolls:['Canal tolls','coin',0,{tax:.03,pact:.01},'Every hull that passes pays the toll.'],
+  pass:['Mountain pass','pickaxe',0,{out_coal:.2,out_iron:.2,out_gold:.2,out_sulfur:.2,out_log:.1,mig_in:.2},'A railway climbs where mules once struggled.'],
+  wire:['National telegraph','bolt',0,{out:.03,pact:.01,research:.05,unrest:-.002},'Prices, orders and news in minutes.'],
+  line:['Steamship line','ship',520,{out:.1,mig_in:.6,growth:.0001},'A fast mail steamer calls every week.'],
+  linesub:['Steamship subsidy','coin',520,{upkeep:20,pact:.01},'The mail contract paid from the treasury.'],
+  bourse:['Stock exchange','bank',0,{build_cost:-.08,tax:.04},'Savings flow into shares, and shares into plants.'],
+  vacc:['Vaccination','heart',0,{growth:.0002,sol:.2},'Smallpox retreats from town and village.'],
+  mania:['Railway mania','train',104,{build_speed:.2,out_steel:.1,out_tools:.1},'Every clerk owns a railway share.'],
+  crash:['Railway crash','train',52,{build_cost:.15,out:-.04,ig_industrialists:-2},'Ruined investors and idle navvies.'],
+  reform:['Land reform','wheat',260,{out_farm:.1,sol:.4,ig_landowners:-2,ig_workers:1},'Families farm land of their own.'],
+  expofever:['Exhibition fever','globe',104,{research:.15,prestige:.2,mig_in:.2},'The world came to see your engines.'],
+  frontier:['Frontier settlement','leaf',104,{growth:.0008,mig_in:.8,out_farm:.1},'Free plots and cheap passage draw families out.'],
+  academy:['Academy of sciences','flask',0,{research:.1,prestige:.04},'Prizes, a library and the best minds of the age.'],
+  rolls:['Modern tax rolls','scroll',0,{tax:.06},'Every acre and workshop assessed.'],
+  assess:['The assessors','scales',156,{ig_landowners:-1},'The landowners resent the surveyors at their gates.'],
+  fed:['Full larders','wheat',104,{sol:.5,growth:.0002,ig_workers:1},'The hungry years are over.'],
+  hunger:['Hunger marches','fire',104,{unrest:.008,sol:-.6,mig_out:.25},'Columns of the hungry march on the capital.'],
+  healthy:['Healthy towns','heart',260,{sol:.4,growth:.0002},'Clean air and the doctors\' blessing.'],
+  lung:['Black lung','skull',156,{sol:-1,growth:-.0004,mig_out:.4},'Coughing children and early graves.'],
+  railnation:['A nation of railways','train',0,{out:.03,mig_in:.2},'Iron binds the provinces together.'],
+  mud:['Roads of mud','train',156,{out:-.03},'Carts sink to the axle while rivals ride the rails.'],
+  peace:['Industrial peace','scales',156,{out:.04,unrest:-.003,ig_workers:1},'Masters and men settle their quarrels.'],
+  genstrike:['General strike','hammer',26,{out:-.12,unrest:.013,sol:-.5},'The mills fall silent.'],
+  confidence:['Restored confidence','bank',104,{build_cost:-.1,tax:.04},'Credit flows freely again.'],
+  crunch:['Credit crunch','bank',104,{build_cost:.15,out:-.04},'No bank will lend.'],
+  workshop:['Workshop of Aurelith','factory',0,{out:.04,research:.05},'The forges never cool.'],
+  backwater:['Agrarian backwater','wheat',260,{research:-.1,mig_out:.2},'The bright young leave for the mill towns abroad.'],
+  welcome:['Land of opportunity','migration',156,{mig_in:.5,growth:.0002},'Letters home tell of work and wages.'],
+  empty:['Emptying villages','migration',156,{mig_out:.4,out_farm:-.1},'Shuttered cottages and fields gone to seed.'],
+  motor:['Motor nation','autos',0,{out_autos:.2,prestige:.1},'Your motorcars set the pace of the age.'],
+  imports:['Imported motorcars','autos',156,{prestige:-.05},'The rich drive foreign machines.'],
+  electric:['Electric age','electricity',0,{out:.04,sol:.3},'Power stations hum in every town.'],
+  sound:['Sound finances','treasury',104,{tax:.05},'The bankers trust your word again.'],
+  default:['Default','loan',156,{build_cost:.25,unrest:.006},'Your bonds trade at a fraction of their face.']};
+  const x=T[k];if(!x)return null;const o={id:k,name:x[0],icon:x[1],desc:x[4],fx:{...x[3]}};if(x[2])o.weeks=x[2];return o}
+const jIc=(n,s=18)=>document.getElementById('i-'+n)?icon(n,s):'';
+const jHas=(t,id)=>typeof hasMod==='function'&&hasMod(t,id);
+let J_MK=[],J_EVQ=[],jTab='je',J_SEL={},jHover=false;
+function jAdd(t,spec){if(!t||!spec)return;addMod(t,spec);J_MK=ST.filter(u=>u.mods&&u.mods.length);draw()}
+const JY=()=>date.getFullYear();
+const jIndLv=n=>mineOf(n).reduce((a,t)=>{for(const b of IND)a+=t.b[b]||0;return a},0);
+const jCap=n=>S[n.cap]&&S[n.cap].owner===n.id?S[n.cap]:null;
+const jRound=v=>Math.round(v/10)*10;
+const jWk=w=>w>=104?Math.round(w/52)+' years':w>=8?Math.round(w/52*12)+' months':w+' week'+(w===1?'':'s');
+const jMaxUnr=n=>mineOf(n).reduce((a,t)=>Math.max(a,t.unr||0),0);
+const jAvgPop=n=>{const m=mineOf(n);return m.length?m.reduce((a,t)=>a+t.pop,0)/m.length:0};
+const jRailShare=n=>{const m=mineOf(n);return m.length?m.filter(t=>(t.infra||0)>0).length/m.length:0};
+const jMigW=n=>mineOf(n).reduce((a,t)=>a+(t.mig||0),0);
+const jEmig=n=>-jMigW(n)*52/Math.max(1,n.pop||1);
+const jTop=(n,g)=>{const me=prodOf(n,g);return me>0&&NAT.every(o=>o===n||prodOf(o,g)<me)};
+const jLevee=t=>!!(t&&((t.b&&t.b.levee)||t.levee));
+function jBuildLevee(t){if(B.levee)t.b.levee=Math.max(1,t.b.levee||0);else{t.levee=1;jAdd(t,JMS('levee'))}}
+const jSmokePart=t=>{const p=(t.why||[]).find(x=>x[0]==='Factory smoke');return p?p[1]:0};
+const jSmoky=n=>mineOf(n).filter(t=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=14&&jSmokePart(t)<=-.4});
+const jClean=(n,t)=>pol(n,'air')==='clean'||t.dc==='health'||(t.b.hospital||0)>0||jHas(t,'chimneys');
+function jTechWhy(n,k){if(!k)return'';if(!TK[k])return'Needs a discovery not yet known on Aurelith';return hasT(n,k)?'':'Needs '+TK[k].n}
+const jNames=ids=>{const L=ids.map(i=>S[i]&&S[i].name).filter(Boolean);return L.length<=2?L.join(' and '):L.slice(0,2).join(', ')+` and ${L.length-2} more`};
+const jRailOK=(n,t)=>{const w=canBuild(n,t,'rail');return!w||w==='All builders busy'||w==='Not enough money'};
+
+/* ---------- national decisions ---------- */
+const DCS=[
+ {k:'levees',n:'Raise river levees',icon:'flood',d:'Earth banks along the river, so spring floods never again drown the valley farms.',
+  st:(n,t)=>(t.b.farm||0)<2?'Needs 2 or more farm levels':jLevee(t)?'Levees already stand':'',cost:()=>400,wk:12,cd:26,
+  fx:()=>B.levee?'Builds a levee there: river floods no longer strike it':'River floods no longer strike the state · '+jMt(JMS('levee')),go:(n,t)=>jBuildLevee(t)},
+ {k:'canal',n:'Cut a ship canal',icon:'ship',tech:'canal',d:'Locks and a deep-water cut make a coastal state the crossroads of the sea lanes.',
+  st:(n,t)=>!t.coast?'Must be on the coast':t.hub?'Already a canal port':'',cost:n=>jRound(3000+(n.gdp||0)*2),wk:52,cd:260,
+  fx:()=>`New shipping lanes run through the port · ${jMt(JMS('hub'))} · ${jMt(JMS('tolls'))} · +10 prestige`,
+  go:(n,t)=>{t.hub=1;jAdd(t,JMS('hub'));jAdd(n,JMS('tolls'));n.pp=(n.pp||0)+10;jLanes(t,3)}},
+ {k:'pass',n:'Blast a mountain pass',icon:'pickaxe',tech:'dynamite',d:'Dynamite crews drive a railway through the high passes, and the mountain mines open up.',
+  st:(n,t)=>!(t.mtn>.1||t.terrain==='Highlands'||t.terrain==='Hills')?'Needs hills or highlands':(t.xcap&&t.xcap.rail)?'A pass is already cut here':'',cost:n=>jRound(1800+(n.gdp||0)),wk:30,cd:156,
+  fx:()=>`Railways there may rise to 5 levels (from 3) and a free railway level is laid · ${jMt(JMS('pass'))}`,
+  go:(n,t)=>{t.xcap=t.xcap||{};t.xcap.rail=(t.xcap.rail||0)+2;t.b.rail=(t.b.rail||0)+1;t.infra=t.b.rail;jAdd(t,JMS('pass'));dirtyO=1}},
+ {k:'wire',n:'String the national telegraph',icon:'bolt',tech:'tele',once:1,d:'Copper wire on poles beside every line: prices, orders and news cross the country in minutes.',
+  cost:n=>jRound(1200+(n.gdp||0)),wk:26,fx:()=>jMt(JMS('wire')),go:n=>jAdd(n,JMS('wire'))},
+ {k:'line',n:'Subsidise a steamship line',icon:'ship',tech:'steamship',d:'A mail contract keeps a fast steamer line running from one of your ports: passengers, emigrants and trade follow it.',
+  st:(n,t)=>!t.coast?'Must be on the coast':jHas(t,'line')?'A line already sails from here':'',cost:()=>800,wk:13,cd:52,
+  fx:()=>`${jMt(JMS('line'))} · the subsidy costs £20k a week for as long · new shipping lanes from the port`,
+  go:(n,t)=>{jAdd(t,JMS('line'));jAdd(n,{...JMS('linesub'),id:'linesub'+t.id,name:'Steamship subsidy: '+t.name});jLanes(t,2)}},
+ {k:'bourse',n:'Open the stock exchange',icon:'bank',tech:'exchange',once:1,d:'A hall of brokers in the capital: savings flow into shares, and shares into new plants. Speculation cuts both ways.',
+  need:n=>jCap(n)?'':'Needs your capital',cost:n=>jRound(1500+(n.gdp||0)*1.5),wk:26,
+  fx:()=>`${jMt(JMS('bourse'))} · private investors gain 1% of your output each week · a financial panic costs the treasury 4% more`,go:n=>jAdd(n,JMS('bourse'))},
+ {k:'vaccinate',n:'Vaccinate the nation',icon:'heart',tech:'medicine',once:1,d:'Vaccinators visit every parish and barracks. Smallpox retreats, and cholera finds no more victims.',
+  cost:n=>jRound(Math.max(600,(n.pop||0)/8)),wk:39,fx:()=>`${jMt(JMS('vacc'))} · cholera can no longer strike your towns`,go:n=>jAdd(n,JMS('vacc'))},
+ {k:'mania',n:'Charter the railway companies',icon:'train',d:'Grant a charter to every promoter with a prospectus. For two years private capital lays lines at its own cost. Manias end, and not always gently.',
+  need:n=>JY()<1840?'Available from 1840':mineOf(n).some(t=>jRailOK(n,t))?'':'Every state already has all the railway it can hold',cost:()=>300,wk:104,cd:520,
+  fx:()=>`${jMt(JMS('mania'))} · promoters lay a free railway level about every two months · when it ends the shares may crash: the more lines, the likelier`,
+  begin:n=>jAdd(n,JMS('mania')),
+  tk:(n,t,r)=>{if((r.tot-r.left)%8!==4)return;const c=mineOf(n).filter(u=>jRailOK(n,u)).sort((a,b)=>b.pop/(1+(b.infra||0))-a.pop/(1+(a.infra||0)))[0];if(!c)return;const w=wkOf(n,'rail');n.q.push({s:c.id,k:'rail',left:w,tot:w,pv:1});r.x=(r.x||0)+1;toast(`Railway promoters break ground in ${c.name}, at their own cost.`)},
+  go:(n,t,r)=>{const L=(r&&r.x)||0;if(R()<.2+.06*L)J_EVQ.push(jCrashEv(L));else toast(`The railway mania cools without a crash. ${L} new line${L===1?'':'s'} stay, and their shares settle at a fair price.`)}},
+ {k:'land',n:'Land reform',icon:'wheat',once:1,d:'Break up the great estates and sell the land on easy terms to the families who work it.',
+  need:()=>JY()<1848?'Available from 1848':'',cost:n=>jRound(900+(n.gdp||0)*.8),wk:26,
+  fx:()=>`Every state of yours with farmland gains room for one more farm · ${jMt(JMS('reform'))}`,
+  go:n=>{for(const t of mineOf(n))if(t.res.grain){t.res.grain.tot++;t.res.grain.disc++}jAdd(n,JMS('reform'));dirtyO=1}},
+ {k:'expo',n:'Hold a national exhibition',icon:'globe',d:'Glass halls in the capital filled with engines, looms and the arts, and the whole world invited.',
+  need:n=>JY()<1850?'Available from 1850':!jCap(n)?'Needs your capital':jIndLv(n)<6?'Needs 6 or more factory levels to show':'',cost:n=>jRound(1200+(n.gdp||0)*1.2),wk:26,cd:520,
+  fx:()=>`+15 prestige · relations +6 with every power · ${jMt(JMS('expofever'))}`,go:n=>{n.pp=(n.pp||0)+15;for(const o of NAT)if(o.id!==n.id)o.rel=Math.min(100,relOf(o)+6);jAdd(n,JMS('expofever'))}},
+ {k:'frontier',n:'Settle the frontier',icon:'leaf',d:'Free plots, cheap passage and a survey party draw families out to a thinly peopled province.',
+  st:(n,t)=>t.pop>jAvgPop(n)*.8?'Only thinly peopled states (under 80% of your average)':!(t.res.grain||t.res.timber)?'Needs farmland or forest':jHas(t,'frontier')?'Already being settled':'',cost:()=>600,wk:0,cd:156,
+  fx:()=>`Surveyors reveal most hidden deposits · a free farm level where the land allows · ${jMt(JMS('frontier'))}`,
+  go:(n,t)=>{for(const r of Object.values(t.res))if(r.disc<r.tot)r.disc+=Math.ceil((r.tot-r.disc)*.6);t.prospected=1;if(t.res.grain&&(t.b.farm||0)<depCap(n,'farm',t.res.grain))t.b.farm=(t.b.farm||0)+1;jAdd(t,JMS('frontier'));dirtyO=1}},
+ {k:'grain',n:'Emergency grain imports',icon:'wheat',d:'Charter ships to bring grain from beyond Aurelith and sell it below cost in the towns.',
+  need:()=>price.grain<G.grain[1]*1.2?`Only when grain costs 120% of normal or more (now ${Math.round(price.grain/G.grain[1]*100)}%)`:'',cost:()=>jRound(lotOf('grain')*price.grain*3),wk:0,cd:52,
+  fx:()=>`Grain on the exchange 18% cheaper at once · ${jMt(JMS('relgrain'))}`,go:n=>{price.grain*=.82;jAdd(n,JMS('relgrain'))}},
+ {k:'academy',n:'Found an academy of sciences',icon:'flask',tech:'school',once:1,d:'A learned society with a royal charter, a library and prizes: the best minds of the age gather in your capital.',
+  need:n=>jCap(n)?'':'Needs your capital',cost:n=>jRound(1200+(n.gdp||0)),wk:39,fx:()=>jMt(JMS('academy')),go:n=>jAdd(n,JMS('academy'))},
+ {k:'rolls',n:'Reform the tax rolls',icon:'scroll',tech:'bank',once:1,d:'A census of every acre and workshop. The landowners resent the assessors, but the treasury will never again be guessed at.',
+  cost:()=>800,wk:26,fx:()=>`${jMt(JMS('rolls'))} · ${jMt(JMS('assess'))}`,go:n=>{jAdd(n,JMS('rolls'));jAdd(n,JMS('assess'))}}];
+const DCK=Object.fromEntries(DCS.map(d=>[d.k,d]));
+function jD(n,k){n.dcs=n.dcs||{};return n.dcs[k]||(n.dcs[k]={run:null,cd:0,n:0})}
+function decisionsFor(n){if(!n)return[];const out=[];
+  for(const d of DCS){const s=jD(n,d.k),cost=d.cost(n);let status='available',why='',states=[];
+    if(s.run){status='running';const t=s.run.s!=null?S[s.run.s]:null;why=`${jWk(s.run.left)} left${t?' in '+t.name:''}`}
+    else if(d.once&&s.n){status='locked';why='Done: in force'}
+    else if(jTechWhy(n,d.tech)){status='locked';why=jTechWhy(n,d.tech)}
+    else if(s.cd>week){status='cooldown';why=`Possible again in ${jWk(s.cd-week)}`}
+    else{why=d.need?d.need(n):'';
+      if(!why&&d.st){const mine=mineOf(n),r=mine.map(t=>[t,d.st(n,t)]);states=r.filter(x=>!x[1]).map(x=>x[0]);if(!states.length)why=(r[0]&&r[0][1])||'No suitable state'}
+      if(!why&&n.treas<cost)why=`Needs ${money(cost)} in the treasury`;if(why)status='locked'}
+    out.push({key:d.k,name:d.n,desc:d.d,icon:d.icon,status,why,cost,weeks:d.wk,needsState:!!d.st,effectsText:d.fx(n),states:states.sort((a,b)=>a.name.localeCompare(b.name)).map(t=>({id:t.id,name:t.name})),
+      progress:s.run?1-s.run.left/s.run.tot:0,done:s.n||0,once:!!d.once,cd:d.cd||0,state:s.run&&s.run.s!=null?s.run.s:null})}
+  return out}
+function takeDecision(n,key,sid){const d=DCK[key];if(!d||!n)return false;const L=decisionsFor(n).find(x=>x.key===key);if(!L||L.status!=='available')return false;
+  let t=null;if(d.st){t=S[sid];if(!t||t.owner!==n.id||d.st(n,t))return false}
+  n.treas-=L.cost;const s=jD(n,key);if(n.id===player)sfx('build');
+  if(d.wk){s.run={s:t?t.id:null,left:d.wk,tot:d.wk,x:0};if(d.begin)d.begin(n,t,s.run);toast(`${d.n}${t?' in '+t.name:''}: work begins (${jWk(d.wk)}).`)}
+  else{toast(`${d.n}${t?' in '+t.name:''}: done.`);jFinish(n,d,t,null)}
+  LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,`National decision${t?' ('+t.name+')':''}: you chose “${d.n}”.`]);logTrim();ui();jRefresh();return true}
+function jFinish(n,d,t,r){const s=jD(n,d.k);s.run=null;s.n=(s.n||0)+1;s.cd=d.cd?week+d.cd:0;d.go(n,t,r);if(d.wk&&d.k!=='mania')toast(`Done: ${d.n}${t?' in '+t.name:''}. ${d.fx(n).split(' · ')[0]}.`);if(n.id===player)sfx('done')}
+function jCrashEv(L){const c=jRound(300+L*150);return{w:0,need:()=>S[NAT[player].cap],t:'The railway shares collapse',
+  d:()=>`The mania is over. Shares in the ${L} line${L===1?'':'s'} laid during the boom have halved in a week, and the promoters' banks are failing.`,a:[
+  {l:'Stand behind the companies',x:`−${money(c)} · the crash passes quietly`,c,f:n=>{n.treas-=c}},
+  {l:'Let the speculators fail',x:jMt(JMS('crash')),f:n=>jAdd(n,JMS('crash'))}]}}
+
+/* ---------- journal entries: national situations with goals, deadlines and outcomes ---------- */
+const JE=[
+ {k:'hungry',title:'The Hungry Years',icon:'wheat',cd:156,dl:104,trig:n=>week>26&&price.grain>=G.grain[1]*1.35,
+  desc:'Bread has grown dear across Aurelith, and the poor are going without. If prices stay high the towns will march.',
+  hint:'Emergency grain imports (Decisions), selling grain from the national reserve and new farms all bring the price down.',
+  start:(n,j)=>{j.x={c:0}},wk:(n,j)=>{const r=price.grain/G.grain[1];if(r<1.15)j.x.c++;else if(r>1.3)j.x.c=Math.max(0,j.x.c-2)},
+  goals:(n,j)=>{const r=price.grain/G.grain[1];return[{text:`Grain under 115% of its normal price (now ${Math.round(r*100)}%)`,progress:r<1.15?1:clamp((1.6-r)/.45,0,.95)},
+    {text:`Hold it there for a year: ${Math.min(52,j.x.c)} of 52 weeks`,progress:j.x.c/52},{text:`No state in open unrest above 30% (worst ${Math.round(jMaxUnr(n)*100)}%)`,progress:jMaxUnr(n)<.3?1:0}]},
+  reward:()=>jMt(JMS('fed'))+' · +5 prestige',win:n=>{jAdd(n,JMS('fed'));n.pp=(n.pp||0)+5},penalty:()=>jMt(JMS('hunger')),lose:n=>jAdd(n,JMS('hunger'))},
+ {k:'smoke',title:'Smoke over the cities',icon:'smoke',cd:260,dl:156,trig:n=>jSmoky(n).length>0,start:(n,j)=>{j.x={s:jSmoky(n).map(t=>t.id)}},
+  desc:(n,j)=>`Coal smoke hangs over ${jNames(j.x.s)}. Doctors count the coughing children; reformers count the votes.`,
+  hint:`The Smoke abatement law clears every town at once; a Public health decree${B.hospital?' or a hospital':''} covers one town.`,
+  goals:(n,j)=>{const T=j.x.s.map(i=>S[i]).filter(t=>t&&t.owner===n.id),c=T.filter(t=>jClean(n,t)).length,a=T.length?T.reduce((x,t)=>x+t.sol,0)/T.length:9;
+    return[{text:`Clean air in each smoky town: ${c} of ${T.length}`,progress:T.length?c/T.length:1},{text:`Living standard 9 or more there on average (now ${a.toFixed(1)})`,progress:clamp(a/9,0,1)}]},
+  reward:()=>jMt(JMS('healthy')),win:n=>jAdd(n,JMS('healthy')),penalty:()=>jMt(JMS('lung'))+' in each smoky town',lose:(n,j)=>{for(const i of j.x.s){const t=S[i];if(t&&t.owner===n.id)jAdd(t,JMS('lung'))}}},
+ {k:'rail',title:'The railway question',icon:'train',once:1,dl:312,trig:n=>JY()>=1842&&mineOf(n).length>=4&&jRailShare(n)<.5,
+  desc:'Engineers, landowners and canal companies quarrel in every newspaper: shall the nation be bound together by iron, or left to its roads and rivers?',
+  hint:'Build railways from any state panel, or charter the railway companies (Decisions) and let private capital lay the lines.',
+  goals:n=>{const r=jRailShare(n),c=jCap(n),ci=c?c.infra||0:0;return[{text:`Railways in two of every three states (now ${Math.round(r*100)}%)`,progress:clamp(r/.66,0,1)},{text:`A level 3 railway in the capital (now ${ci})`,progress:clamp(ci/3,0,1)}]},
+  reward:()=>jMt(JMS('railnation'))+' · +10 prestige',win:n=>{jAdd(n,JMS('railnation'));n.pp=(n.pp||0)+10},penalty:()=>jMt(JMS('mud')),lose:n=>jAdd(n,JMS('mud'))},
+ {k:'labour',title:'Labour unrest',icon:'hammer',cd:156,dl:104,trig:n=>JY()>=1845&&(((n.gm||{}).work||0)<=-2||mineOf(n).filter(t=>(t.unr||0)>=.2).length>=2),
+  desc:'Meetings in the back rooms of public houses, pamphlets on the factory gates: the workers are organising, and their patience is short.',
+  hint:'Factory acts, public works spending and Relief works decrees please the workers; new plants give the jobless work.',
+  goals:n=>{const g=(n.gm||{}).work||0,u=jMaxUnr(n);return[{text:`Workers at least content (now ${moodOf(g).toLowerCase()}, ${g>0?'+':''}${g})`,progress:g>=0?1:clamp(1+g/5,0,.95)},
+    {text:`Unrest under 15% in every state (worst ${Math.round(u*100)}%)`,progress:u<.15?1:clamp(1-(u-.15)/.5,0,.95)}]},
+  reward:()=>jMt(JMS('peace')),win:n=>jAdd(n,JMS('peace')),penalty:()=>jMt(JMS('genstrike')),lose:n=>jAdd(n,JMS('genstrike'))},
+ {k:'bank',title:'The banking crisis',icon:'bank',dl:104,trig:n=>PANIC>0&&!(n.jour.h||[]).some(h=>h.k==='bank'&&h.w>=lastPanic),
+  start:(n,j)=>{j.x={t0:jRound(Math.max(1000,n.treas/(hasT(n,'bank')?.95:.88)))}},
+  desc:'The panic has emptied the vaults. Merchants cannot borrow, builders cannot pay their men, and every eye is on the treasury.',
+  hint:'Taxes, a lean budget and sales from the national reserve rebuild the treasury. A stock exchange makes panics deeper.',
+  goals:(n,j)=>[{text:`Treasury back to ${money(j.x.t0)} (now ${money(n.treas)})`,progress:clamp(n.treas/j.x.t0,0,1)},{text:`The panic is over${PANIC>0?` (${PANIC} weeks to go)`:''}`,progress:PANIC>0?1-PANIC/26:1},
+    {text:`A weekly surplus (now ${(n.inc||0)>=0?'+':'−'}${money(Math.abs(n.inc||0))})`,progress:(n.inc||0)>0?1:0}],
+  reward:()=>jMt(JMS('confidence')),win:n=>jAdd(n,JMS('confidence')),penalty:()=>jMt(JMS('crunch')),lose:n=>jAdd(n,JMS('crunch'))},
+ {k:'indrev',title:'An industrial revolution',icon:'factory',once:1,dl:520,trig:n=>week>=2&&jIndLv(n)<12,
+  desc:'Steam engines turn in the mills of the coast. Will your nation lead the new age of industry, or sell grain to those who do?',
+  hint:'The Grand exchange lists the best-paying plants. Coal mines feed steel works; steel feeds tool works.',
+  goals:n=>{const L=jIndLv(n),K=IND.filter(b=>lvls(n,b)>0).length,c=prodOf(n,'coal');return[{text:`12 factory levels (now ${L})`,progress:L/12},{text:`4 kinds of factory (now ${K})`,progress:K/4},{text:`Mine 15 coal a week (now ${Math.round(c)})`,progress:c/15}]},
+  reward:()=>jMt(JMS('workshop'))+' · +15 prestige',win:n=>{jAdd(n,JMS('workshop'));n.pp=(n.pp||0)+15},penalty:()=>jMt(JMS('backwater')),lose:n=>jAdd(n,JMS('backwater'))},
+ {k:'exodus',title:'The great exodus',icon:'migration',cd:260,dl:156,trig:n=>week>52&&jEmig(n)>.008,start:(n,j)=>{j.x={c:0,s0:n.sol||0}},
+  wk:(n,j)=>{if(jMigW(n)>=0)j.x.c++;else j.x.c=Math.max(0,j.x.c-1)},
+  desc:'Whole villages are selling up for a steerage ticket. The emigrant ships leave full, and the fields behind them go to seed.',
+  hint:'People go where life is better: relief works, railways and wages hold them. Closed borders slow the outflow.',
+  goals:(n,j)=>[{text:`More people arriving than leaving for half a year: ${Math.min(26,j.x.c)} of 26 weeks`,progress:j.x.c/26},{text:`Living standard up by 1 (from ${j.x.s0.toFixed(1)}, now ${(n.sol||0).toFixed(1)})`,progress:clamp((n.sol||0)-j.x.s0,0,1)}],
+  reward:()=>jMt(JMS('welcome')),win:n=>jAdd(n,JMS('welcome')),penalty:()=>jMt(JMS('empty')),lose:n=>jAdd(n,JMS('empty'))},
+ {k:'motor',title:'Race for the motorcar',icon:'autos',once:1,dl:312,trig:n=>hasT(n,'combust'),
+  desc:'Horseless carriages rattle through every capital of Aurelith. The power that builds them best will set the pace of the new century.',
+  hint:'Motor works need steel, rubber, oil and machinery: secure them first.',
+  goals:n=>{const lv=lvls(n,'autos'),q=prodOf(n,'autos'),top=jTop(n,'autos');return[{text:`3 levels of motor works (now ${lv})`,progress:lv/3},{text:`Build 10 motorcars a week (now ${q.toFixed(1)})`,progress:q/10},{text:`The largest maker of motorcars on Aurelith${top?'':' (not yet)'}`,progress:top?1:0}]},
+  reward:()=>jMt(JMS('motor'))+' · +20 prestige',win:n=>{jAdd(n,JMS('motor'));n.pp=(n.pp||0)+20},penalty:()=>jMt(JMS('imports')),lose:n=>jAdd(n,JMS('imports'))},
+ {k:'electric',title:'Electrify the nation',icon:'electricity',once:1,dl:312,trig:n=>hasT(n,'dynamo'),
+  desc:'The dynamo has made light and power a commodity. Wire your towns now, or buy your electricity from wiser neighbours later.',
+  hint:'Power stations burn coal; every factory with electricity works faster.',
+  goals:n=>{const lv=lvls(n,'power'),k=mineOf(n).filter(t=>(t.b.power||0)>0).length;return[{text:`6 levels of power stations (now ${lv})`,progress:lv/6},{text:`Power stations in 3 states (now ${k})`,progress:k/3}]},
+  reward:()=>jMt(JMS('electric')),win:n=>jAdd(n,JMS('electric')),penalty:()=>'The moment passes; no penalty',lose:()=>{}},
+ {k:'debt',title:'The debt spiral',icon:'loan',cd:104,dl:52,trig:n=>n.treas<-500,
+  desc:'The treasury is overdrawn and the bankers smell blood. Every week in debt costs the nation more.',
+  hint:'Raise taxes, borrow from a rich friend (Diplomacy), sell reserve goods or pause new building.',
+  goals:n=>[{text:`Treasury above £0 (now ${money(n.treas)})`,progress:n.treas>0?1:clamp(1+n.treas/3000,0,.95)},{text:`A weekly surplus (now ${(n.inc||0)>=0?'+':'−'}${money(Math.abs(n.inc||0))})`,progress:(n.inc||0)>0?1:0}],
+  reward:()=>jMt(JMS('sound')),win:n=>jAdd(n,JMS('sound')),penalty:()=>jMt(JMS('default'))+' · −10 prestige · relations −10 with every power',
+  lose:n=>{jAdd(n,JMS('default'));n.pp=(n.pp||0)-10;for(const o of NAT)if(o.id!==n.id)o.rel=relOf(o)-10}}];
+const JEK=Object.fromEntries(JE.map(e=>[e.k,e]));
+function jInit(n){n.jour=n.jour||{};n.jour.a=n.jour.a||{};n.jour.h=n.jour.h||[];n.jour.cd=n.jour.cd||{};return n.jour}
+const jGoals=(n,e,j)=>e.goals(n,j).map(g=>({text:g.text,progress:clamp(g.progress||0,0,1),done:(g.progress||0)>=1}));
+function journalFor(n){if(!n)return[];const J=jInit(n);return Object.keys(J.a).filter(k=>JEK[k]).map(k=>{const e=JEK[k],j=J.a[k];
+  return{key:k,title:e.title,icon:e.icon,desc:typeof e.desc==='function'?e.desc(n,j):e.desc,hint:e.hint,goals:jGoals(n,e,j),deadline:j.d!=null?Math.max(0,j.d-week):null,total:e.dl||null,reward:e.reward(n,j),penalty:e.penalty(n,j),started:j.s}})}
+function journalPast(n){if(!n)return[];return jInit(n).h.slice().reverse().filter(h=>JEK[h.k]).map(h=>({key:h.k,title:JEK[h.k].title,icon:JEK[h.k].icon,ok:!!h.ok,year:h.y}))}
+function jStart(n,e){const J=jInit(n),j={s:week,d:e.dl?week+e.dl:null,x:{}};J.a[e.k]=j;if(e.start)e.start(n,j);
+  toast(`New in your Journal: ${e.title}. ${e.dl?`You have ${jWk(e.dl)}.`:''}`);sfx('bell')}
+function jEnd(n,e,ok){const J=jInit(n),j=J.a[e.k];delete J.a[e.k];J.h.push({k:e.k,ok:ok?1:0,w:week,y:JY()});if(J.h.length>40)J.h.shift();J.cd[e.k]=week+(e.cd||0);
+  (ok?e.win:e.lose)(n,j);const msg=ok?`Journal: ${e.title} ends well. ${e.reward(n,j)}.`:`Journal: ${e.title} ends badly. ${e.penalty(n,j)}.`;toast(msg);sfx(ok?'fan':'bad')}
+function jourTick(){if(player<0||ended)return;const n=NAT[player],J=jInit(n);
+  // decision projects
+  for(const d of DCS){const s=n.dcs&&n.dcs[d.k];if(!s||!s.run)continue;const t=s.run.s!=null?S[s.run.s]:null;
+    if(t&&t.owner!==n.id){s.run=null;s.cd=week+(d.cd||0);toast(`${d.n}: work in ${t.name} stops, for the state is no longer yours.`);continue}
+    if(d.tk)d.tk(n,t,s.run);if(--s.run.left<=0)jFinish(n,d,t,s.run)}
+  // the stock exchange: savings into shares, and deeper panics
+  if(jHas(n,'bourse')){n.pool=Math.min(30000,(n.pool||0)+(n.gdp||0)*.01);if(PANIC===26&&lastPanic===week){const c=Math.round(Math.max(0,n.treas)*.04);n.treas-=c;toast(`The panic sweeps through your stock exchange: −${money(c)} more.`)}}
+  // journal entries: progress, outcomes, new entries (checked monthly)
+  for(const k of Object.keys(J.a)){const e=JEK[k];if(!e){delete J.a[k];continue}const j=J.a[k];if(e.wk)e.wk(n,j);
+    if(jGoals(n,e,j).every(g=>g.done))jEnd(n,e,true);else if(j.d!=null&&week>=j.d)jEnd(n,e,false)}
+  if(week%4===0)for(const e of JE){if(J.a[e.k]||(e.once&&J.h.some(h=>h.k===e.k))||(J.cd[e.k]||0)>week)continue;let go=false;try{go=e.trig(n)}catch(x){go=false}if(go)jStart(n,e)}
+  if(JSHIM)for(const t of[n,...mineOf(n)])if(t.mods&&t.mods.some(m=>m.until!=null&&m.until<=week)){const L=t.mods.filter(m=>m.until!=null&&m.until<=week);t.mods=t.mods.filter(m=>!(m.until!=null&&m.until<=week));if(t===n)for(const m of L)toast(`${m.name} has run its course.`)}
+  if(!evtOpen&&J_EVQ.length)playerEvent(J_EVQ.shift());
+  J_MK=ST.filter(t=>t.mods&&t.mods.length);jLaneSync();jRefresh()}
+function jRefresh(){const el=$('jour');if(el&&el.getClientRects().length&&!jHover)jourPanel()}
+
+/* ---------- shipping lanes through canal ports and steamship lines ---------- */
+let J_WET=null;const J_LANED=new Set();
+function jLanes(t,k){if(!t||!t.coast||J_LANED.has(t.id))return;J_LANED.add(t.id);const CS=4,CW=Math.ceil(W/CS),CH=Math.ceil(H/CS);
+  if(!J_WET){J_WET=new Uint8Array(CW*CH);for(let j=0;j<CH;j++)for(let i=0;i<CW;i++){const x=Math.min(W-1,i*CS+2),y=Math.min(H-1,j*CS+2);J_WET[j*CW+i]=hg[y*W+x]<-.012?1:0}}
+  const port=u=>{let b=-1,bd=1e9;for(let j=Math.max(0,Math.floor(u.y0/CS)-3);j<=Math.min(CH-1,Math.ceil(u.y1/CS)+3);j++)for(let i=Math.max(0,Math.floor(u.x0/CS)-3);i<=Math.min(CW-1,Math.ceil(u.x1/CS)+3);i++){if(!J_WET[j*CW+i])continue;const d=(i*CS+2-u.lx)**2+(j*CS+2-u.ly)**2;if(d<bd){bd=d;b=j*CW+i}}return b};
+  const a=port(t);if(a<0)return;const prev=new Int32Array(CW*CH).fill(-1);prev[a]=a;const q=[a];
+  for(let h=0;h<q.length;h++){const c=q[h],ci=c%CW,cj=(c-ci)/CW;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const ni=ci+di,nj=cj+dj;if(ni<0||nj<0||ni>=CW||nj>=CH)continue;const m=nj*CW+ni;if(!J_WET[m]||prev[m]>=0)continue;prev[m]=c;q.push(m)}}
+  const C=ST.filter(u=>u.coast&&u!==t&&!u.dead&&(u.lx-t.lx)**2+(u.ly-t.ly)**2>140*140).map(u=>[u,port(u)]).filter(p=>p[1]>=0&&prev[p[1]]>=0).sort((x,y)=>(y[0].owner>=0)-(x[0].owner>=0)||y[0].pop-x[0].pop);
+  const used=new Set();let made=0;for(const[u,b]of C){if(made>=k)break;if(used.has(u.owner))continue;used.add(u.owner);
+    const pts=[];for(let c=b;;c=prev[c]){pts.push([(c%CW)*CS+2,Math.floor(c/CW)*CS+2]);if(c===a)break}if(pts.length<20)continue;pts.reverse();
+    const sm=pts.map((p,i)=>{let sx=0,sy=0,m=0;for(let j=Math.max(0,i-3);j<=Math.min(pts.length-1,i+3);j++){sx+=pts[j][0];sy+=pts[j][1];m++}return[sx/m,sy/m]});
+    const L=[0];for(let i=1;i<sm.length;i++)L.push(L[i-1]+Math.hypot(sm[i][0]-sm[i-1][0],sm[i][1]-sm[i-1][1]));
+    LANES.push({p:sm,L,len:L[L.length-1],a:t,b:u,ships:[{o:Math.random()},{o:Math.random()+1}],j:1});made++}}
+function jLaneSync(){for(const t of ST)if(t.coast&&!J_LANED.has(t.id)&&(t.hub||jHas(t,'line')))jLanes(t,t.hub?3:2)}
+
+/* ---------- map: modifier medallions above state names ---------- */
+function jGlyph(ic,k,col){cx.strokeStyle=col;cx.fillStyle=col;cx.lineWidth=Math.max(1,k*.28);cx.lineCap='round';cx.lineJoin='round';cx.beginPath();
+  switch(ic){
+   case'flood':case'drop':if(ic==='flood'){for(const dy of[-.35,.35]){cx.moveTo(-k,dy*k);cx.quadraticCurveTo(-k*.5,dy*k-k*.45,0,dy*k);cx.quadraticCurveTo(k*.5,dy*k+k*.45,k,dy*k)}cx.stroke()}else{cx.moveTo(0,-k);cx.quadraticCurveTo(k*.95,k*.2,0,k*.9);cx.quadraticCurveTo(-k*.95,k*.2,0,-k);cx.fill()}break;
+   case'fire':case'smoke':cx.moveTo(0,-k);cx.quadraticCurveTo(k,0,k*.45,k*.85);cx.lineTo(-k*.45,k*.85);cx.quadraticCurveTo(-k,0,0,-k);cx.fill();break;
+   case'wheat':case'leaf':cx.moveTo(0,k);cx.lineTo(0,-k*.4);cx.stroke();for(const y of[-.75,-.25,.25]){cx.beginPath();cx.ellipse(-k*.3,y*k,k*.18,k*.36,-.6,0,7);cx.fill();cx.beginPath();cx.ellipse(k*.3,y*k,k*.18,k*.36,.6,0,7);cx.fill()}break;
+   case'pickaxe':cx.moveTo(-k*.6,k*.8);cx.lineTo(k*.4,-k*.3);cx.moveTo(-k*.2,-k*.9);cx.quadraticCurveTo(k*.5,-k*.6,k*.9,k*.1);cx.stroke();break;
+   case'hammer':case'anvil':cx.moveTo(-k*.6,k*.8);cx.lineTo(k*.2,-k*.1);cx.stroke();cx.save();cx.translate(k*.3,-k*.3);cx.rotate(-.78);cx.fillRect(-k*.55,-k*.25,k*1.1,k*.5);cx.restore();break;
+   case'coin':case'bank':case'treasury':case'loan':case'scales':cx.font=`700 ${k*1.9}px Spectral,serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('£',0,k*.1);break;
+   case'gear':case'factory':case'autos':case'electricity':cx.arc(0,0,k*.5,0,7);cx.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4;cx.beginPath();cx.moveTo(Math.cos(a)*k*.55,Math.sin(a)*k*.55);cx.lineTo(Math.cos(a)*k*.95,Math.sin(a)*k*.95);cx.stroke()}break;
+   case'ship':cx.moveTo(-k,k*.2);cx.lineTo(k,k*.2);cx.lineTo(k*.6,k*.75);cx.lineTo(-k*.6,k*.75);cx.closePath();cx.fill();cx.beginPath();cx.moveTo(0,k*.2);cx.lineTo(0,-k);cx.lineTo(k*.6,-k*.05);cx.lineTo(0,-k*.05);cx.stroke();break;
+   case'train':cx.fillRect(-k*.8,-k*.6,k*1.6,k*1.05);cx.beginPath();cx.arc(-k*.45,k*.65,k*.25,0,7);cx.arc(k*.45,k*.65,k*.25,0,7);cx.fill();break;
+   case'school':case'book':case'scroll':cx.moveTo(0,-k*.6);cx.lineTo(-k*.9,-k*.85);cx.lineTo(-k*.9,k*.7);cx.lineTo(0,k*.9);cx.lineTo(k*.9,k*.7);cx.lineTo(k*.9,-k*.85);cx.closePath();cx.moveTo(0,-k*.6);cx.lineTo(0,k*.9);cx.stroke();break;
+   case'heart':cx.moveTo(0,k*.85);cx.bezierCurveTo(-k*1.3,0,-k*.6,-k*1.1,0,-k*.35);cx.bezierCurveTo(k*.6,-k*1.1,k*1.3,0,0,k*.85);cx.fill();break;
+   case'skull':cx.arc(0,-k*.15,k*.75,0,7);cx.fill();cx.fillRect(-k*.4,k*.4,k*.8,k*.5);cx.fillStyle='#1c1410';cx.beginPath();cx.arc(-k*.3,-k*.15,k*.2,0,7);cx.arc(k*.3,-k*.15,k*.2,0,7);cx.fill();break;
+   case'bolt':cx.moveTo(k*.2,-k);cx.lineTo(-k*.55,k*.15);cx.lineTo(0,k*.15);cx.lineTo(-k*.2,k);cx.lineTo(k*.55,-k*.15);cx.lineTo(0,-k*.15);cx.closePath();cx.fill();break;
+   case'flask':cx.moveTo(-k*.25,-k);cx.lineTo(-k*.25,-k*.2);cx.lineTo(-k*.85,k*.85);cx.lineTo(k*.85,k*.85);cx.lineTo(k*.25,-k*.2);cx.lineTo(k*.25,-k);cx.stroke();break;
+   case'comet':case'star':cx.arc(k*.35,-k*.35,k*.38,0,7);cx.fill();cx.beginPath();cx.moveTo(k*.1,-k*.1);cx.lineTo(-k*.9,k*.9);cx.moveTo(k*.4,0);cx.lineTo(-k*.4,k*.95);cx.stroke();break;
+   case'globe':cx.arc(0,0,k*.85,0,7);cx.moveTo(-k*.85,0);cx.lineTo(k*.85,0);cx.moveTo(0,-k*.85);cx.ellipse(0,0,k*.38,k*.85,0,-Math.PI/2,Math.PI*1.5);cx.stroke();break;
+   case'migration':cx.moveTo(-k,0);cx.lineTo(k*.8,0);cx.moveTo(k*.2,-k*.6);cx.lineTo(k*.85,0);cx.lineTo(k*.2,k*.6);cx.stroke();break;
+   default:cx.arc(0,0,k*.45,0,7);cx.fill()}}
+function jourMarks(){if(V.z<1.6||!J_MK.length)return;const s=sc(),fs=clamp(11*Math.sqrt(V.z),11,17),u=clamp(V.z/2.2,.85,1.25),r=7.5*u;
+  for(const t of J_MK){const m=t.mods;if(!m||!m.length||t.dead)continue;const x0=(t.lx-V.x)*s+innerWidth/2,y0=(t.ly-V.y)*s+innerHeight/2-fs*.6-r-5;if(x0<-60||y0<-30||x0>innerWidth+60||y0>innerHeight+30)continue;
+    const L=m.slice(0,3),gap=r*2.35;let x=x0-(L.length-1+(m.length>3?.8:0))*gap/2;
+    for(const md of L){const good=jTone(md.fx)>=0;cx.save();cx.translate(x,y0);cx.fillStyle='rgba(0,0,0,.45)';cx.beginPath();cx.arc(.8,1.4,r+1.3,0,7);cx.fill();
+      const g=cx.createLinearGradient(0,-r,0,r);g.addColorStop(0,good?'#f4dc94':'#f0a08a');g.addColorStop(1,good?'#9a7228':'#8e2a1e');cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r+1.3,0,7);cx.fill();
+      cx.fillStyle=good?'#2a2216':'#2a1512';cx.beginPath();cx.arc(0,0,r-.6,0,7);cx.fill();jGlyph(md.icon,r*.6,good?'#f6e3b0':'#ffc4b4');cx.restore();x+=gap}
+    if(m.length>3){cx.font=`700 ${Math.round(10*u)}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=3;cx.strokeStyle='#1b1220cc';cx.strokeText('+'+(m.length-3),x-gap*.35,y0);cx.fillStyle='#f6e3b0';cx.fillText('+'+(m.length-3),x-gap*.35,y0)}}}
+
+/* ---------- panels ---------- */
+function jModList(t){const m=(t.mods||[]).slice().sort((a,b)=>(a.until??1e9)-(b.until??1e9));if(!m.length)return'';
+  return m.map(md=>{const good=jTone(md.fx)>=0,left=md.until!=null?Math.max(0,md.until-week):null;
+    return`<div class="jm ${good?'good':'bad'}" data-tip="${esc((md.desc||'')+' '+fxText(md.fx))}"><span class="jmi">${jIc(md.icon||'info',18)}</span><div><b>${esc(md.name)}</b><span class="sm">${esc(fxText(md.fx))}</span></div><span class="sm">${left==null?'lasting':jWk(left)}</span></div>`}).join('')}
+function jourStateHTML(t){if(!t)return'';let h='';const n=player>=0?NAT[player]:null;
+  const ml=jModList(t);if(ml)h+=`<h3>Modifiers</h3><div class="jmods">${ml}</div>`;
+  if(n&&t.owner===player){const here=[];for(const d of DCS){if(!d.st)continue;const s=jD(n,d.k);
+      if(s.run){if(s.run.s===t.id)here.push(`<div class="jdec running"><div class="jhd">${jIc(d.icon,20)}<b>${esc(d.n)}</b><span class="sm">${jWk(s.run.left)} left</span></div><div class="bar"><i style="width:${Math.round((1-s.run.left/s.run.tot)*100)}%;background:var(--gold)"></i></div></div>`);continue}
+      if(jTechWhy(n,d.tech)||(d.once&&s.n)||s.cd>week||(d.need&&d.need(n))||d.st(n,t))continue;const c=d.cost(n);
+      here.push(`<div class="jdec"><div class="jhd">${jIc(d.icon,20)}<b>${esc(d.n)}</b><span class="sm">${money(c)}${d.wk?' · '+jWk(d.wk):''}</span></div><div class="sm">${esc(d.fx(n))}</div><button data-jsd="${d.k}" ${n.treas<c?'disabled':''}>${n.treas<c?'Not enough money':'Begin here'} · ${money(c)}</button></div>`)}
+    if(here.length)h+=`<h3>Projects here</h3>${here.join('')}`}
+  return h}
+function jPanelHTML(){if(player<0)return'<h2>Journal</h2><div class="sm">Pick a nation first.</div>';const n=NAT[player];
+  const JL=journalFor(n),DL=decisionsFor(n),ready=DL.filter(d=>d.status==='available').length,run=DL.filter(d=>d.status==='running').length;
+  const tabs=[['je',`Situations${JL.length?' · '+JL.length:''}`],['dc',`Decisions${ready?' · '+ready:''}`],['am','Ambitions'],['gw','Great works']];
+  let h=`${$('jour').classList.contains('jfb')?'<button class="x" id="jx">Close</button>':''}<h2>Journal</h2><div class="jtabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-jt="${k}" class="${jTab===k?'on':''}" aria-selected="${jTab===k}">${l}</button>`).join('')}</div>`;
+  if(jTab==='je'){h+=JL.length?JL.map(e=>{const tl=e.deadline,frac=e.total&&tl!=null?tl/e.total:1;
+      return`<div class="jent"><div class="jhd">${jIc(e.icon,22)}<b>${esc(e.title)}</b>${tl!=null?`<span class="sm" style="color:${frac<.25?'var(--bad)':'var(--dim)'}">${jWk(tl)} left</span>`:''}</div>
+      <div class="jdesc">${esc(e.desc)}</div>${e.goals.map(g=>`<div class="jg ${g.done?'ok':''}"><span>${g.done?'✓':'○'} ${esc(g.text)}</span><div class="bar"><i style="width:${Math.round(g.progress*100)}%;background:${g.done?'var(--good)':'var(--gold)'}"></i></div></div>`).join('')}
+      ${tl!=null?`<div class="jtime" title="Time remaining"><i style="width:${Math.round(frac*100)}%"></i></div>`:''}
+      <div class="jrw"><b>If you succeed:</b> ${esc(e.reward)}</div><div class="jpn"><b>If time runs out:</b> ${esc(e.penalty)}</div>${e.hint?`<div class="sm jhint">${esc(e.hint)}</div>`:''}</div>`}).join(''):
+      `<div class="jempty">No pressing matters. Situations appear here when your nation meets a crisis or a turning point: dear bread, smoky towns, a banking panic, emigration, the railway age, the motorcar. Each sets goals and a deadline, with a lasting reward or penalty.</div>`;
+    const P=journalPast(n);if(P.length)h+=`<h3>Concluded</h3>${P.slice(0,8).map(p=>`<div class="bld"><span>${jIc(p.icon,16)} ${esc(p.title)}</span><span class="sm" style="color:${p.ok?'var(--good)':'var(--bad)'}">${p.ok?'Succeeded':'Failed'} · ${p.year}</span></div>`).join('')}`}
+  else if(jTab==='dc'){const grp=[['running','Under way'],['available','Ready to enact'],['cooldown','Resting'],['locked','Not yet possible']];
+    h+=`<div class="sm">National decisions cost money and often take months, but their effects last. ${run?run+' under way.':''}</div>`;
+    for(const[st,l]of grp){const L=DL.filter(d=>d.status===st);if(!L.length)continue;h+=`<h3>${l}</h3>`+L.map(d=>{const sel=J_SEL[d.key];
+      return`<div class="jdec ${st}"><div class="jhd">${jIc(d.icon,22)}<b>${esc(d.name)}</b><span class="sm">${money(d.cost)}${d.weeks?' · '+jWk(d.weeks):' · at once'}</span></div><div class="jdesc">${esc(d.desc)}</div><div class="jfx">${esc(d.effectsText)}</div>
+      ${st==='running'?`<div class="bar"><i style="width:${Math.round(d.progress*100)}%;background:var(--gold)"></i></div><div class="sm">${esc(d.why)}</div>`:st==='available'?`${d.needsState?`<select data-ds="${d.key}" aria-label="State for ${esc(d.name)}">${d.states.map(s=>`<option value="${s.id}" ${String(s.id)===String(sel)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}<button data-dk="${d.key}">Enact · ${money(d.cost)}</button>`:`<div class="sm jwhy">${esc(d.why)}</div>`}</div>`}).join('')}}
+  else if(jTab==='am')h+=ambHTML(n);
+  else h+=wonHTML(n);
+  return h}
+function jourPanel(){const el=$('jour');if(!el)return;el.innerHTML=jPanelHTML();if($('jx'))$('jx').onclick=()=>{el.style.display='none'}}
+// the Journal screen and button (the shell provides #jour and #bJour; these stand in only when they are absent)
+{if(!$('jour')){const a=document.createElement('aside');a.id='jour';a.className='jfb';document.body.appendChild(a);if(!SIDE.includes('jour'))SIDE.push('jour')}
+ if(!$('bJour')&&$('bLed')){const b=document.createElement('button');b.id='bJour';b.textContent='Journal';b.className='jfb';$('bLed').after(b);b.onclick=()=>sideToggle('jour',jourPanel)}
+ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bJour'))setTimeout(()=>{const el=$('jour');if(el&&el.getClientRects().length)jourPanel()},0)},true);
+ const el=$('jour');el.addEventListener('pointerenter',()=>jHover=true);el.addEventListener('pointerleave',()=>{jHover=false});
+ el.addEventListener('change',e=>{const s=e.target.closest('[data-ds]');if(s)J_SEL[s.dataset.ds]=s.value});
+ el.addEventListener('click',e=>{const tb=e.target.closest('[data-jt]');if(tb){jTab=tb.dataset.jt;jourPanel();return}
+   const b=e.target.closest('[data-dk]');if(b&&!b.disabled&&player>=0){const k=b.dataset.dk,s=el.querySelector(`[data-ds="${k}"]`);if(takeDecision(NAT[player],k,s?+s.value:undefined))jourPanel();return}
+   const w=e.target.closest('[data-won]');if(w&&!w.disabled&&player>=0){const n=NAT[player],x=WON.find(q=>q.k===w.dataset.won);if(x&&wonStart(n,x)){toast(`Work begins on the ${x.n}. It will take ${x.wk} weeks.`);ui();jourPanel()}}});
+ $('panel').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-jsd]');if(!b||b.disabled||!sel||player<0)return;if(takeDecision(NAT[player],b.dataset.jsd,sel.id))panel()});}
+// saving: decisions, journal entries and structural changes (modifiers are saved by the sim; the stand-in saves its own)
+function jourSave(){return{n:NAT.map(n=>({j:n.jour||null,d:n.dcs||null,m:JSHIM?n.mods||null:undefined})),s:ST.filter(t=>t.xcap||t.hub||t.levee||(JSHIM&&t.mods&&t.mods.length)).map(t=>[t.id,t.xcap||null,t.hub||0,t.levee||0,JSHIM?t.mods||null:null])}}
+function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT[k];if(!n||!d)return;n.jour=d.j||undefined;n.dcs=d.d||undefined;if(JSHIM&&d.m)n.mods=d.m});
+  for(const[id,xc,hub,lev,m]of o.s||[]){const t=S[id];if(!t)continue;if(xc)t.xcap=xc;if(hub)t.hub=1;if(lev)t.levee=1;if(JSHIM&&m)t.mods=m}
+  J_MK=ST.filter(t=>t.mods&&t.mods.length);setTimeout(jLaneSync,0)}
 
 
 
@@ -1976,6 +2379,7 @@ const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null}))};
+  o.jr=jourSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -1983,6 +2387,7 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm});
+  jourLoad(o.jr);
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
   ended=date.getFullYear()>=1900;
   player=o.player;const n=NAT[player];$('intro').style.display='none';$('tax').value=String(n.tax);dirtyO=1;
