@@ -1497,6 +1497,57 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 .bp-bn{display:none;align-items:center;gap:5px;font-size:11.5px;color:var(--tc)}
 /* ---- end css-bld ---- */
 /* @@SLOT css-gtip: package gtip puts its CSS here */
+#rtip{z-index:40} /* above the method picker (.pm-pop is z-index 30 and later in the page), so every tooltip shows over it */
+#rtip.gt{width:368px;max-width:calc(100vw - 12px);padding:10px 12px 8px;font-size:12.5px;line-height:1.4}
+#rtip.gt .ic{color:inherit}
+.gt-card{--gl:#ffffff14}
+.gt-card [class*="tn-"]{color:var(--tc)}
+.gt-card b{font-weight:700;color:#f3e6c4}.gt-card [class*="tn-"] b,.gt-card b[class*="tn-"]{color:var(--tc)}
+.gt-h{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding-bottom:7px;border-bottom:1px solid #c9a24f55;margin-bottom:6px}
+.gt-art{width:54px;height:54px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a4a56,#141c22);box-shadow:0 0 0 1px #c9a24f,0 0 0 3px var(--gc),0 2px 6px #000a}
+.gt-art .art,.gt-art>.ic{width:46px;height:46px}
+.gt-hn>b{display:block;font:700 17px/1.15 Spectral,serif;color:#f3dfae}
+.gt-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.gt-cat,.gt-role{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:8px;border:1px solid #ffffff22;background:#0000003a}
+.gt-cat{border-left:3px solid var(--gc);color:var(--gc)}
+.gt-role{color:var(--label,#cbbf9f)}.gt-role.gt-need{color:var(--pos);border-color:#86d68f55}.gt-role.gt-lux{color:var(--fame);border-color:#e2c27c55}
+.gt-px{text-align:right;white-space:nowrap}.gt-px b{display:block;font:700 20px/1.1 Spectral,serif;color:var(--tc)}
+.gt-px span{font-size:11.5px;color:var(--tc)}.gt-px i{font-style:normal}
+.gt-sp{margin:2px 0 4px}.gt-spk{display:block;width:100%;height:32px;border-radius:3px;background:#00000033}
+.gt-spk0{font-size:11.5px;color:var(--dim);padding:4px 0}
+.gt-spl{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--dim);margin-top:2px}.gt-spl .dl{font-weight:600}
+.gt-dash{display:inline-block;width:14px;border-top:1px dashed #e3c27a;vertical-align:middle;margin-left:3px}
+.gt-r{display:flex;gap:6px;align-items:flex-start;padding:3px 6px;margin:3px 0;border-radius:3px;background:#ffffff0a}.gt-r>.ic{flex:none;margin-top:1px;color:var(--gold)}
+.gt-r small{color:var(--dim)}.gt-r svg:not(.ic){vertical-align:-2px}
+.gt-sec{display:flex;align-items:center;gap:5px;margin:8px 0 3px;font:700 10.5px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--label,#cbbf9f)}
+.gt-sec::after{content:'';flex:1;border-top:1px solid #c9a24f44}
+.gt-sd{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}.gt-sd span{display:inline-flex;align-items:center;gap:4px}
+.gt-ks,.gt-kd{width:8px;height:8px;border-radius:2px;background:#4fb0a4}.gt-kd{background:#b65a40}
+.gt-gap{font-size:12px;margin:4px 0 2px}
+.gt-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.gt-sh{display:flex;align-items:center;gap:4px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+.gt-n{display:grid;grid-template-columns:auto 1fr auto;gap:5px;align-items:center;font-size:12px;padding:1px 3px;border-radius:3px}
+.gt-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gt-n.me{background:var(--fame-bg);color:var(--fame)}.gt-n.me b{color:var(--fame)}.gt-n.none{display:block;color:var(--dim)}
+.gt-you{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px}.gt-you span{display:inline-flex;align-items:center;gap:3px}
+.gt-tr{margin-top:3px;font-size:12px}.gt-tr span{display:inline-flex;align-items:center;gap:3px}.gt-fl{color:var(--dim)}.gt-fl svg{margin-left:2px}
+.gt-bs{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.gt-b{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;padding:1px 6px 1px 4px;border:1px solid #ffffff1c;border-radius:9px;background:#0000002e}
+.gt-b small{color:var(--dim)}.gt-b b.gt-u{color:var(--ink)}.gt-b.more{color:var(--dim)}
+.gt-fn{font-size:10.5px;color:var(--dim);margin-top:2px}
+.gt-ls{display:flex;gap:6px;margin-top:8px;padding:5px 7px;border-left:3px solid var(--line,#6b5a3f);background:#ffffff08;border-radius:3px;font-size:12px}
+.gt-ls>.ic{flex:none;margin-top:1px}.gt-ls.gt-need{border-left-color:var(--pos)}.gt-ls.gt-lux{border-left-color:var(--fame)}
+.gt-w{display:flex;gap:6px;margin-top:5px;padding:4px 7px;border-left:3px solid var(--tc);background:var(--tbg);border-radius:3px;font-size:12px;color:var(--ink)!important}
+.gt-w>.ic{flex:none;margin-top:1px;color:var(--tc)}
+.gt-ft{margin-top:7px;text-align:center;font-size:10.5px;color:var(--dim);letter-spacing:.04em}
+[data-gt]:not(button *):not(.pri *){cursor:help}
+#rtip.gt{max-height:calc(100vh - 12px);overflow:hidden}
+.gt-px em.gt-wd{display:block;font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+.bld span[data-good]{cursor:help;text-decoration:underline dotted #c9a24f88;text-underline-offset:2px}
+/* short screens (laptops at 768 or less): a compact card; warnings sit above the producer lists so they are never the part cut off */
+@media(max-height:780px){#rtip.gt{padding:8px 10px 6px;line-height:1.32}.gt-spk{height:20px}.gt-h{padding-bottom:5px;margin-bottom:4px}.gt-art{width:44px;height:44px}.gt-art .art,.gt-art>.ic{width:38px;height:38px}
+ .gt-bs,.gt-fn,.gt-ft{display:none}.gt-w~.gt-w{display:none}.gt-sec{margin:5px 0 2px}.gt-2{margin-top:4px}.gt-ls{margin-top:5px;padding:3px 6px}}
+@media(max-height:620px){.gt-sp,.gt-ls{display:none}}
+@media(max-width:760px){#rtip.gt{font-size:12px}.gt-art{width:44px;height:44px}.gt-art .art,.gt-art>.ic{width:38px;height:38px}.gt-hn>b{font-size:15px}.gt-px b{font-size:17px}.gt-ft{display:none}}
 /* ---- end css-gtip ---- */
 /* @@SLOT css-out: package out puts its CSS here */
 /* ---- end css-out ---- */
@@ -3381,7 +3432,7 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px;color:var(--info)">${icon('survey',14)} Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
   ${hidden.length&&t.prospected?hidden.map(k=>resRow(k,t.res[k],t)).join(''):''}`;
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
-  h+=`<h3>Industry${n&&t.owner===n.id&&bs.length?' <a href="#" id="pmAllLink" class="pm-all">All methods ›</a>':''}</h3>${bs.length?bs.map(k=>{const d=recipe(t,k),o=Object.keys(d.out);return`<div class="bld" data-bpage="${t.id}:${k}" tabindex="0" role="button"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>${pmChipsHTML(t,k)}`}).join(''):'<div class="sm">Nothing built yet.</div>'}
+  h+=`<h3>Industry${n&&t.owner===n.id&&bs.length?' <a href="#" id="pmAllLink" class="pm-all">All methods ›</a>':''}</h3>${bs.length?bs.map(k=>{const d=recipe(t,k),o=Object.keys(d.out);return`<div class="bld" data-bpage="${t.id}:${k}" tabindex="0" role="button"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`<span data-good="${g}">${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}</span>`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>${pmChipsHTML(t,k)}`}).join(''):'<div class="sm">Nothing built yet.</div>'}
   <div class="sm" style="margin-top:6px">Jobs ${f0(t.jobs||0)}k of ${f0(t.wf||0)}k workers${(t.wf||0)-(t.jobs||0)>=8?` · <span title="They scrape by on odd work and small plots. New plants here would hire them and raise living standards">${f0(t.wf-t.jobs)}k without paid work</span>`:''}${t.eff<1?' · <span style="color:var(--bad)">short of workers</span>':''}</div>`;
   h+=jourStateHTML(t);
   if(n){const q=n.q.filter(c=>c.s===t.id),qh=q.length?`<h3>Under construction</h3>${q.map(c=>`<div class="bld"><span>${B[c.k].n}</span><span class="sm">${Math.ceil(c.left)} weeks</span></div>`).join('')}`:'';if(t.owner!==player)h+=qh;
@@ -3602,11 +3653,12 @@ lensBuild();
 // ---- rich tooltips for any [data-tip] (title attributes are upgraded on first hover)
 const TIPX=document.createElement('div');TIPX.id='rtip';TIPX.setAttribute('role','tooltip');document.body.appendChild(TIPX);
 let tipEl=null,tipTm=0,tipXY=[0,0],tipTouch=0;
-function tipSrc(t){const el=t&&t.closest?t.closest('[data-tip],[title]'):null;if(!el||el===document.documentElement||el.tagName==='svg'&&!el.dataset.tip)return null;
+function tipSrc(t){{const g=typeof gtSrc==='function'?gtSrc(t):null;if(g)return g} // good cards (js-gtip)
+  const el=t&&t.closest?t.closest('[data-tip],[title]'):null;if(!el||el===document.documentElement||el.tagName==='svg'&&!el.dataset.tip)return null;
   if(el.hasAttribute('title')){const ti=el.getAttribute('title');el.removeAttribute('title');if(ti&&!el.dataset.tip)el.dataset.tip=esc(ti)}return el.dataset.tip?el:null}
 function tipPlace(){const w=TIPX.offsetWidth,h=TIPX.offsetHeight;let[x,y]=tipXY;x=x+16+w>innerWidth-6?x-w-14:x+16;y=y+20+h>innerHeight-6?y-h-12:y+20;
   TIPX.style.left=clamp(x,6,innerWidth-w-6)+'px';TIPX.style.top=clamp(y,6,innerHeight-h-6)+'px'}
-function tipShow(el){if(!el||!el.isConnected||!el.dataset.tip)return;TIPX.innerHTML=el.dataset.tip;TIPX.classList.add('show');tipPlace()}
+function tipShow(el){if(!el||!el.isConnected)return;const gh=typeof gtHTML==='function'?gtHTML(el):'';if(!gh&&!el.dataset.tip)return;TIPX.innerHTML=gh||el.dataset.tip;TIPX.classList.toggle('gt',!!gh);TIPX.classList.add('show');tipPlace()}
 function tipHide(){clearTimeout(tipTm);tipEl=null;TIPX.classList.remove('show')}
 document.addEventListener('mouseover',e=>{if(performance.now()-tipTouch<900)return;const el=tipSrc(e.target);if(el===tipEl)return;tipHide();if(!el)return;tipEl=el;tipXY=[e.clientX,e.clientY];tipTm=setTimeout(()=>tipShow(el),200)});
 document.addEventListener('mousemove',e=>{tipXY=[e.clientX,e.clientY];if(TIPX.classList.contains('show')){if(!tipEl||!tipEl.isConnected)tipHide();else tipPlace()}},{passive:true});
@@ -3615,8 +3667,8 @@ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')tipHide()
 document.addEventListener('focusin',e=>{const el=tipSrc(e.target);if(!el||!el.matches(':focus-visible'))return;tipEl=el;const r=el.getBoundingClientRect();tipXY=[r.left,r.bottom-8];tipTm=setTimeout(()=>tipShow(el),200)});
 document.addEventListener('focusout',tipHide);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')tipHide()},true);
-{let lp=0,lpXY=null;document.addEventListener('touchstart',e=>{tipTouch=performance.now();clearTimeout(lp);const el=tipSrc(e.target);if(!el)return;const t=e.touches[0];lpXY=[t.clientX,t.clientY];
-   lp=setTimeout(()=>{tipEl=el;tipXY=[lpXY[0]-60,lpXY[1]-90];tipShow(el);clearTimeout(tipTm);tipTm=setTimeout(tipHide,2600)},480)},{passive:true});
+{let lp=0,lpXY=null;document.addEventListener('touchstart',e=>{tipTouch=performance.now();clearTimeout(lp);if(TIPX.classList.contains('gt')&&TIPX.classList.contains('show'))tipHide();const el=tipSrc(e.target);if(!el)return;const t=e.touches[0];lpXY=[t.clientX,t.clientY];
+   lp=setTimeout(()=>{tipEl=el;tipXY=[lpXY[0]-60,lpXY[1]-90];tipShow(el);clearTimeout(tipTm);tipTm=setTimeout(tipHide,TIPX.classList.contains('gt')?30000:2600)},480)},{passive:true});
  const stop=()=>{tipTouch=performance.now();clearTimeout(lp)};document.addEventListener('touchend',stop,{passive:true});document.addEventListener('touchmove',stop,{passive:true})}
 // ---- notices: framed toasts with an icon chosen from the message
 // ---- notices are typed by kind: toast(msg,{kind,icon,nat}); untyped ones are guessed from the text (fallback only)
@@ -3649,12 +3701,12 @@ new MutationObserver(evtDeco).observe($('evtc'),{childList:true});
 function icon(name,size=18,cls=''){return`<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`}
 // a good's colour, lifted when it is too dark to read on the dark panels (coal, oil)
 function goodCol(g){const c=G[g]&&G[g][2];if(!c)return'currentColor';const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),l=(.3*v[0]+.59*v[1]+.11*v[2])/255;if(l>=.42)return c;const k=(.42-l)/(1-l)*1.15;return'#'+v.map(x=>Math.round(x+(255-x)*Math.min(1,k)).toString(16).padStart(2,'0')).join('')}
-function goodIcon(g,size=18){const c=goodCol(g);return`<svg class="ic ic-gd" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="color:${c}"><use href="#i-${g}"/></svg>`}
+function goodIcon(g,size=18){const c=goodCol(g);return`<svg class="ic ic-gd" data-gt="${g}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="color:${c}"><use href="#i-${g}"/></svg>`}
 function bIcon(k,size=18){return icon('b-'+k,size)}
 // icon inside a brass-ringed medallion (size = medallion diameter in px)
 function ringIcon(name,size=36,cls=''){return`<span class="ic-ring ${cls}" style="width:${size}px;height:${size}px">${icon(name,Math.round(size*.6))}</span>`}
 // good inside a round dark token (size = token diameter in px)
-function goodTok(g,size=26){return`<span class="ic-good" style="width:${size}px;height:${size}px">${goodIcon(g,Math.round(size*.7))}</span>`}
+function goodTok(g,size=26){return`<span class="ic-good" data-gt="${g}" style="width:${size}px;height:${size}px">${goodIcon(g,Math.round(size*.7))}</span>`}
 const ICONS=(()=>{
   const S='fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"',
     W='fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"',
@@ -5152,9 +5204,9 @@ function delta(v,o){o=o||{};const f=o.fmt||'pct',u=o.unit?`<small>${o.unit}</sma
   return`<span class="dl ${o.neutral?'dl-n':'tn-'+tone(v,{invert:o.invert})}">${v>0?'▲ +':'▼ −'}${vlFmt(v,f==='int'?'f0':f)}${u}</span>`}
 function money2(v,o){o=o||{};return`<span class="num">${icon(o.flow?'coin':'treasury',14)}${isFinite(v)?money(v):'—'}${o.flow?'<small>/wk</small>':''}</span>`}
 function goodChip(g,amt,o){o=o||{};if(!G[g])return'';const c=gcat(g),cn=(GCATS.find(x=>x[0]===c)||[0,''])[1];
-  return`<span class="gchip" style="--gc:var(--gc-${c})" data-tip="<b>${esc(G[g][0])}</b>${cn}">${goodIcon(g,o.size||16)}${esc(G[g][0])}${amt!=null&&amt!==''?` <b>${typeof amt==='number'?vlFmt(amt,Math.abs(amt)<100&&amt%1?'dec1':'f0'):amt}</b>`:''}${o.price?' '+priceTag(g):''}</span>`}
+  return`<span class="gchip" data-gt="${g}" style="--gc:var(--gc-${c})" data-tip="<b>${esc(G[g][0])}</b>${cn}">${goodIcon(g,o.size||16)}${esc(G[g][0])}${amt!=null&&amt!==''?` <b>${typeof amt==='number'?vlFmt(amt,Math.abs(amt)<100&&amt%1?'dec1':'f0'):amt}</b>`:''}${o.price?' '+priceTag(g):''}</span>`}
 function priceTag(g){if(!G[g])return'';const t=pxTone(g),b=G[g][1],p=isFinite(price[g])?price[g]:b,ar=t.k==='cheap'||t.k==='low'?'▼':t.k==='high'||t.k==='dear'?'▲':'';
-  return`<span class="ptag" style="--tc:${t.col}" data-tip="<b>${esc(G[g][0])} · ${t.word}</b>£${p.toFixed(1)} now · normal £${b.toFixed(1)} · ${Math.round(t.r*100)}% of normal${g==='gold'?'<br>The mints buy every ounce at a fixed price.':''}">${icon('price',13)}£${p.toFixed(1)}${ar?`<i>${ar}</i>`:''}${t.k==='cheap'||t.k==='dear'?`<small>${t.word}</small>`:''}</span>`}
+  return`<span class="ptag" data-gt="${g}" style="--tc:${t.col}" data-tip="<b>${esc(G[g][0])} · ${t.word}</b>£${p.toFixed(1)} now · normal £${b.toFixed(1)} · ${Math.round(t.r*100)}% of normal${g==='gold'?'<br>The mints buy every ounce at a fixed price.':''}">${icon('price',13)}£${p.toFixed(1)}${ar?`<i>${ar}</i>`:''}${t.k==='cheap'||t.k==='dear'?`<small>${t.word}</small>`:''}</span>`}
 function bChip(k,lvl){const d=B[k];if(!d)return'';const o=Object.keys(d.out||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()).join(', '),i=Object.keys(d.in||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()).join(', ');
   return`<span class="bchip" data-bchip="${k}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>${o?'Makes '+o+'. ':''}${i?'Uses '+i+'. ':''}<br><span class='sm'>Click to find it in a state's build list.</span>">${bIcon(k,16)}${esc(d.n)}${lvl!=null?` <b>${lvl}</b>`:''}</span>`}
 function lawChip(c,o){const nm=lawName(c,o),g=PK[c];return`<span class="lchip" style="--gc:var(--tc-${lawFam(c)})" data-tip="<b>${esc(nm)}</b>${g?esc(g.n)+' law':''}">${icon('law-'+c,14)}${esc(nm)}</span>`}
@@ -5689,6 +5741,112 @@ document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.c
 Object.assign(window,{openBldPage,closeBldPage,bldPageOpen,bldCardHTML}); // for inline handlers and other packages' markup
 /* ---- end js-bld ---- */
 /* @@SLOT js-gtip: package gtip puts its new top-level code here */
+/* ---- gtip: a rich card for every good, wherever it appears ----
+ Public API
+   goodTipHTML(g,{sid})  → the card's HTML (painted art, prices, a two-year sparkline, supply and demand, top producers and buyers,
+                           your own trade and plants, need/luxury effect on living standard, shortage/glut warnings). Cached per week.
+   gtGood(el)            → the good key an element stands for, or null
+   gtSrc(target)         → the good element under a hovered node (or null); the shell tooltip engine asks this first
+   gtHTML(el)            → the card for a source element ('' if it is not a good)
+   gtSid(el)             → the state id an element sits in (closest [data-sid], [data-bpage]="sid:k", or the open state panel), or null
+ Sources (all get the card instead of their plain data-tip): [data-good], [data-gt] (goodIcon/goodTok/goodChip/priceTag add it),
+   .gx-t[data-g] exchange tiles, painted good art (img[data-art^="g-"] and its SVG fallback svg.art-gd).
+   An element with its own data-tip INSIDE a good source keeps its tip; put data-gt-off on an ancestor to switch the cards off there.
+ RULE for other packages: a good icon under 20px inside a button / [role=button] that has its own data-tip shows the control's tip, not the good card
+   (so method options and building rows keep their comparison tips). Use goodChip/priceTag or a 20px+ icon, or data-good on a span outside the control, for goods you want hoverable.
+ Click: a good icon/chip that is not inside a button or other control opens the good panel (goodPanel). */
+const GT_SEL='[data-good],[data-gt],.gx-t[data-g],img[data-art^="g-"],svg.art-gd';
+function gtGood(el){if(!el||!el.getAttribute)return null;let g=el.getAttribute('data-good')||el.getAttribute('data-gt')||(el.classList.contains('gx-t')?el.getAttribute('data-g'):null);
+  if(!g){const a=el.getAttribute('data-art');if(a&&a.startsWith('g-'))g=a.slice(2)}
+  if(!g&&el.tagName.toLowerCase()==='svg'){const u=el.querySelector('use'),h=u?(u.getAttribute('href')||u.getAttribute('xlink:href')||''):'';if(h.startsWith('#i-'))g=h.slice(3)}
+  return g&&G[g]?g:null}
+function gtSrc(t){if(!t||!t.closest)return null;let el=t.closest(GT_SEL);if(!el||el.closest('[data-gt-off],#rtip,#tip'))return null;const g=gtGood(el);if(!g)return null;
+  for(let up=el.parentElement&&el.parentElement.closest(GT_SEL);up&&gtGood(up)===g;up=up.parentElement&&up.parentElement.closest(GT_SEL))el=up; // icon inside a chip or tile: one card for the whole thing, no flicker
+  const ti=t.closest('[data-tip]');if(ti&&ti!==el&&el.contains(ti)&&!ti.matches('.gchip,.ptag'))return null; // a more specific tip inside the good keeps its say
+  {const bt=el.parentElement&&el.parentElement.closest('button[data-tip],[role=button][data-tip]');if(bt&&el.getBoundingClientRect().width<20)return null} // a small good icon inside a control with its own tip (e.g. a method option): the control's tip wins
+  return el}
+function gtSid(el){if(!el||!el.closest)return null;const a=el.closest('[data-sid]');if(a){const s=+a.getAttribute('data-sid');if(isFinite(s)&&S[s])return s}
+  const b=el.closest('[data-bpage]');if(b){const s=+String(b.getAttribute('data-bpage')).split(':')[0];if(isFinite(s)&&S[s])return s}
+  if(sel&&!nationPanel&&el.closest('#panel'))return sel.id;if(typeof PMP!=='undefined'&&PMP&&PMP.t&&PMP.scope==='state'&&el.closest('.pm-pop'))return PMP.t.id;return null}
+function gtHTML(el){const g=gtGood(el);if(!g)return'';try{return goodTipHTML(g,{sid:gtSid(el)})}catch(e){console.warn('good tip',e);return''}}
+// per-week aggregates: who makes and buys what, and which of your plants make or use each good (recipe-aware)
+const GT_C={k:'',A:null,h:{}};
+// the key also carries a cheap signature of the player's own state, so a card is fresh right after acting while paused
+function gtKey(){const P=player>=0?NAT[player]:null;return week+':'+player+':'+PMV+(P?':'+JSON.stringify(P.pol||{})+JSON.stringify(P.stk||{})+(P.mods||[]).length+':'+(P.q||[]).length+':'+Math.round(P.pwk||0)+':'+Object.keys(P.imp||{}).join(''):'')}
+function gtAgg(){const key=gtKey();if(GT_C.k===key&&GT_C.A)return GT_C.A;GT_C.k=key;GT_C.h={};
+  const A={prod:{},use:{},mk:{},us:{},con:{}};for(const g of GK){A.prod[g]={};A.use[g]={};A.mk[g]={};A.us[g]={};A.con[g]={}}
+  // construction sites and public works buy building materials straight from the exchange (as tick() does), so count them as buyers too
+  for(const n of NAT){if(!n)continue;let f=0;for(const c of n.q||[])if(B[c.k])f+=B[c.k].cost/400;for(const g in CONS){if(!A.con[g])continue;const q=CONS[g]*f+(n.pwk?CONS[g]*n.pwk/PWQ:0);if(q>0){A.con[g][n.id]=q;A.use[g][n.id]=(A.use[g][n.id]||0)+q}}}
+  for(const t of ST){const o=t.owner;if(o<0)continue;for(const g in t.prod||{})if(A.prod[g]&&t.prod[g]>0)A.prod[g][o]=(A.prod[g][o]||0)+t.prod[g];
+    for(const g in t.use||{})if(A.use[g]&&t.use[g]>0)A.use[g][o]=(A.use[g][o]||0)+t.use[g];
+    if(o!==player)continue;for(const k in t.b){const lv=t.b[k];if(!lv||!B[k])continue;let r;try{r=recipe(t,k)}catch(e){r=B[k]}if(!r)continue;
+      for(const g in r.out||{}){const q=+r.out[g];if(A.mk[g]&&q>0){const x=A.mk[g][k]||(A.mk[g][k]=[0,0]);x[0]+=lv;x[1]+=q*lv}}
+      for(const g in r.in||{}){const q=+r.in[g];if(A.us[g]&&q>0){const x=A.us[g][k]||(A.us[g][k]=[0,0]);x[0]+=lv;x[1]+=q*lv}}}}
+  GT_C.A=A;return A}
+function gtRank(m){const tot=Object.values(m).reduce((a,b)=>a+b,0);return Object.entries(m).filter(x=>NAT[x[0]]).map(([id,q])=>[NAT[id],q,tot?q/tot:0]).sort((a,b)=>b[1]-a[1])}
+function gtSpark(a,base,col){if(!a||a.length<2)return'<div class="gt-spk0">Price history starts next week.</div>';const mn=Math.min(base*.8,...a),mx=Math.max(base*1.2,...a),y=v=>(28-(v-mn)/(mx-mn||1)*25).toFixed(1);
+  const p=a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ');
+  return`<svg class="gt-spk" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" stroke="#e3c27a88" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polygon points="0,30 ${p} 100,30" fill="${col}" fill-opacity=".16"/><polyline fill="none" stroke="${col}" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${p}"/></svg>`}
+const gtQ=v=>v>=100?f0(v):v>=10?v.toFixed(0):v>=1?v.toFixed(1):v>0?v.toFixed(2):'0';
+const gtP=v=>'£'+(v<10?v.toFixed(2):v.toFixed(1));
+function goodTipHTML(g,o){o=o||{};if(!G[g])return'';const sid=o.sid!=null&&S[o.sid]?+o.sid:null,A=gtAgg(),ck=g+'|'+sid;if(GT_C.h[ck])return GT_C.h[ck];
+  const P=player>=0&&NAT[player]?NAT[player]:null,nm=esc(G[g][0]),base=G[g][1],p=isFinite(price[g])?price[g]:base,r=p/base,tn=pxTone(g),cat=gcat(g),catN=(GCATS.find(x=>x[0]===cat)||[0,'Goods'])[1],gold=g==='gold';
+  const a=PH[g]||[],y1=a.length>52?a[a.length-53]:a[0],ch=y1?p/y1-1:0,yrs=a.length>=100?'two years':a.length>=52?'a year':a.length>1?a.length+' weeks':'',col=goodCol(g);
+  const s=lastS[g]||0,d=lastD[g]||0,sup=s+d>0?s/(s+d):.5,av=isFinite(avail[g])?avail[g]:1,ut=isFinite(util[g])?util[g]:1;
+  const ar=gold?'':tn.k==='cheap'||tn.k==='low'?'▼':tn.k==='high'||tn.k==='dear'?'▲':'■';
+  // what kind of good: basic need, luxury, building material, industrial input
+  const nw=Object.values(NEED).reduce((x,y)=>x+y,0),role=NEED[g]?['need','heart','Basic need']:LUX[g]?['lux','star','Luxury']:CONS[g]?['cons','construction','Building material']:['ind','factory',cat==='raw'||cat==='energy'?'Industrial input':'Bought by industry'];
+  const rows=[];const row=(ic,html,cls)=>rows.push(`<div class="gt-r${cls?' '+cls:''}">${icon(ic,14)}<span>${html}</span></div>`);
+  // your market and the hovered state's market
+  if(P&&!gold){const hb=p*tp(P,g),hs=pOut(P,g);
+    if(Math.abs(hb-p)>.005)row('scales',`Your market <b>${gtP(hb)}</b> · tariffs add ${Math.round((tp(P,g)-1)*100)}% because you import it`);
+    if(Math.abs(hs-hb)>.005)row('coin',`Your producers get <b>${gtP(hs)}</b> <small>(${hs>hb?'price support or export premium':'below the exchange'})</small>`)}
+  if(sid!=null){const t=S[sid],on=t.owner>=0?NAT[t.owner]:null,lp=on?pOut(on,g):p,pr=(t.prod||{})[g]||0,us=(t.use||{})[g]||0,dep=(t.res||{})[g];
+    const bits=[];if(on&&Math.abs(lp-p)>.005)bits.push(`sells at <b>${gtP(lp)}</b>`);if(pr>.05)bits.push(`makes <b class="tn-pos">${gtQ(pr)}</b>`);if(us>.05)bits.push(`uses <b>${gtQ(us)}</b>`);
+    if(pr>.05||us>.05)bits.push(bits.pop()+' a week');if(dep&&dep.disc)bits.push(`${dep.disc} deposit level${dep.disc===1?'':'s'}`);
+    row('map',`<b>${esc(t.name)}</b>${on?` ${flag(on,14)}`:''}: ${bits.length?bits.join(' · '):'none made or used here'}`,'gt-st')}
+  // top producers and buyers
+  const pr=gtRank(A.prod[g]),bu=gtRank(A.use[g]);
+  const lst=(L,emp)=>L.length?L.slice(0,3).map(([n,q,f])=>`<div class="gt-n${P&&n===P?' me':''}">${flag(n,16)}<span>${esc(n.short)}</span><b>${Math.round(f*100)}%</b></div>`).join('')+((()=>{const i=P?L.findIndex(x=>x[0]===P):-1;return i>2?`<div class="gt-n me">${flag(P,16)}<span>You · ${i+1}th</span><b>${Math.round(L[i][2]*100)}%</b></div>`:''})()):`<div class="gt-n none">${emp}</div>`;
+  // you: output, use, trade
+  let you='';if(P){const mp=A.prod[g][player]||0,mu=A.use[g][player]||0,net=mp-mu,held=(P.stk||{})[g]||0,fl=(allFlows||[]).filter(f=>f.g&&f.g[g]>0);
+    const ex=fl.filter(f=>f.e===P).sort((x,y)=>y.g[g]-x.g[g]),im=fl.filter(f=>f.i===P).sort((x,y)=>y.g[g]-x.g[g]),fls=L=>L.slice(0,2).map(f=>{const x=f.e===P?f.i:f.e;return flag(x,14)+' '+esc(x.short)}).join(', ')+(L.length>2?` +${L.length-2}`:'');
+    const tr=net>.5?`<span class="tn-info">${icon('trade',13)}Export <b>${gtQ(net)}</b>/wk · ${money(net*p)}</span>${ex.length?` <span class="gt-fl">to ${fls(ex)}</span>`:''}`:net<-.5?(s<=.5?`<span class="tn-warn">${icon('warning',13)}Wanted <b>${gtQ(-net)}</b>/wk · none on sale anywhere</span>`:`<span class="tn-warn">${icon('trade',13)}Import <b>${gtQ(-net*av)}</b>/wk · ${money(-net*av*p)}${av<.98?` <small>(want ${gtQ(-net)})</small>`:''}</span>${im.length?` <span class="gt-fl">from ${fls(im)}</span>`:''}`):(mp>.05||mu>.05?`<span class="tn-neutral">${icon('check',13)}Self-sufficient</span>`:'');
+    const mk=Object.entries(A.mk[g]).sort((x,y)=>y[1][1]-x[1][1]),us=Object.entries(A.us[g]).sort((x,y)=>y[1][1]-x[1][1]),bl=[...mk.map(x=>[x,1]),...us.map(x=>[x,0])].slice(0,6);
+    you=`<div class="gt-sec">${icon('nation',14)}You</div><div class="gt-you"><span>Make <b class="tn-pos">${gtQ(mp)}</b></span><span>Use <b>${gtQ(mu)}</b>${(A.con[g][player]||0)>=.05?` <small>(${gtQ(A.con[g][player])} for building)</small>`:''}</span>${held>=.5?`<span>${icon('bank',13)}Held <b>${gtQ(held)}</b></span>`:''}</div>${tr?`<div class="gt-tr">${tr}</div>`:''}
+     ${bl.length?`<div class="gt-bs">${bl.map(([[k,[lv,q]],m])=>`<span class="gt-b">${bIcon(k,14)}${esc(B[k].n)}<small>×${lv}</small><b class="${m?'tn-pos':'gt-u'}">${m?'+':'−'}${gtQ(q)}</b></span>`).join('')}${mk.length+us.length>6?`<span class="gt-b more">+${mk.length+us.length-6} more</span>`:''}</div><div class="gt-fn">Per week at full output with your current methods.</div>`:`<div class="gt-fn">None of your plants make or use it.</div>`}`}
+  // living standard
+  let ls='';if(NEED[g]){const w=NEED[g]/nw,mx=10*w,cost=mx*(1-av);ls=`About ${NEED[g]} a week for every 100,000 people, more as they grow richer and their nation learns more. It is ${Math.round(w*100)}% of the basic-needs basket, worth up to <b>+${mx.toFixed(1)}</b> living standard everywhere.${av<.995?` <span class="tn-neg">Supply meets only ${Math.round(av*100)}% of demand: about <b>−${cost.toFixed(1)}</b> living standard.</span>`:' <span class="tn-pos">Fully supplied.</span>'}`}
+  else if(LUX[g]){let lw=0;for(const k in LUX)lw+=LUX[k]*G[k][1];const w=LUX[g]*G[g][1]/lw,mx=1.2*w;ls=`Bought by people whose living standard is above 9. Worth up to <b>+${mx.toFixed(1)}</b> living standard where they can buy it.${s<=0?' <span class="tn-warn">Nobody makes it yet, so nobody gains from it.</span>':av<.995?` <span class="tn-warn">Supply meets ${Math.round(av*100)}% of demand.</span>`:''}`}
+  else if(CONS[g])ls=`Every construction site and public works scheme buys it: ${CONS[g]} a week for each £400k being built, while it is under construction.`;
+  else ls=`Households do not buy it; its price passes on to whatever it is made into.`;
+  // warnings
+  const wn=[];if(!gold){if(d>s*1.1&&d>1)wn.push(['warn','warning',`Shortage: buyers want <b>${gtQ(d-s)}</b> more a week than is made${av<.98?`; only ${Math.round(av*100)}% of orders are filled`:''}.`]);
+    if(ut<.97&&s>=d*.98)wn.push(['info','factory',`Glut: producers run at ${Math.round(ut*100)}% of their plant because the market cannot take more.`]);
+    else if(ut<.97&&d>s)wn.push(['info','up',`Plants are ramping up: running at ${Math.round(ut*100)}% of capacity, so supply should catch up.`]);
+    if((PEND[g]||0)>1)wn.push(['warn','timer',`${gtQ(PEND[g])} a week of orders wait for a supply that does not exist yet.`]);
+    if(!wn.length&&r>1.15)wn.push(['warn','up','Dear: new producers sell at a premium; buyers pay heavily.']);
+    if(!wn.length&&r<.85)wn.push(['info','down','Cheap: plants that make it earn little.'])}
+  const gap=gold?`The mints buy every ounce at ${gtP(base)}, so gold never gluts.`:d>s*1.05?`<span class="tn-warn">▼ Short by <b>${gtQ(d-s)}</b> a week: prices rise</span>`:s>d*1.05?`<span class="tn-info">▲ Surplus of <b>${gtQ(s-d)}</b> a week: prices fall</span>`:`<span class="tn-neutral">■ In balance</span>`;
+  const h=`<div class="gt-card" style="--gc:var(--gc-${cat})">
+   <div class="gt-h"><div class="gt-art">${goodArt(g,52)}</div><div class="gt-hn"><b>${nm}</b><div class="gt-tags"><span class="gt-cat">${esc(catN)}</span><span class="gt-role gt-${role[0]}">${icon(role[1],12)}${role[2]}</span></div></div>
+    <div class="gt-px" style="--tc:${tn.col}"><b>${gtP(p)}</b><span>${gold?'fixed':`<i>${ar}</i> ${Math.round(r*100)}% of normal`}</span>${gold?'':`<em class="gt-wd">${r>1.15?'Dear':r<.85?'Cheap':'Near normal'}</em>`}</div></div>
+   <div class="gt-sp">${gtSpark(a,base,col)}<div class="gt-spl"><span>${yrs?'Last '+yrs:'This week'} · normal ${gtP(base)} <i class="gt-dash"></i></span>${a.length>2&&!gold?`<span>Year ${delta(ch,{neutral:true})}</span>`:''}</div></div>
+   ${rows.join('')}
+   <div class="gt-sec">${icon('market',14)}Exchange, a week</div>
+   <div class="gt-sd"><span><i class="gt-ks"></i>Supply <b>${gtQ(s)}</b></span><span>Demand <b>${gtQ(d)}</b><i class="gt-kd"></i></span></div>
+   <div class="gx-bal"><i style="width:${(sup*100).toFixed(1)}%"></i></div><div class="gt-gap">${gap}</div>
+   ${wn.map(([k,ic,t])=>`<div class="gt-w tn-${k}">${icon(ic,14)}<span>${t}</span></div>`).join('')}
+   <div class="gt-2"><div><div class="gt-sh">${icon('factory',13)}Top producers</div>${lst(pr,'Nobody makes it yet')}</div><div><div class="gt-sh">${icon('population',13)}Top buyers</div>${gold?'<div class="gt-n none">The mints</div>':lst(bu,'Nobody buys it yet')}</div></div>
+   ${you}
+   <div class="gt-ls gt-${role[0]}">${icon(role[0]==='need'||role[0]==='lux'?'sol':role[1],14)}<span>${ls}</span></div>
+   <div class="gt-ft">Click a good for its full page</div></div>`;
+  GT_C.h[ck]=h;return h}
+// clicking a good icon or chip that is not part of a control opens the good's page
+document.addEventListener('click',e=>{if(e.defaultPrevented||e.button)return;const el=e.target&&e.target.closest?e.target.closest('[data-gt],img[data-art^="g-"],svg.art-gd'):null;if(!el)return;const g=gtGood(el);if(!g||typeof goodPanel!=='function')return;
+  for(let n=el;n&&n!==document.body;n=n.parentElement){if(n!==el&&n.matches('button,a,input,select,label,textarea,[role=button],[onclick],[tabindex],#rtip,#tip,#evt,#intro'))return;
+    if(n!==el)for(const at of n.attributes)if(at.name.startsWith('data-')&&!/^data-(tip|sid|artbox|gt|gt-off)$/.test(at.name))return}
+  if(player<0)return;goodPanel(g)});
 /* ---- end js-gtip ---- */
 /* @@SLOT js-out: package out puts its new top-level code here */
 /* ---- end js-out ---- */
