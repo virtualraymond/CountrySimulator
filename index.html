@@ -74,6 +74,66 @@ button.on{background:linear-gradient(#e2c17a,#b48d45);color:#1d160b;border-color
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:760px){.endg{grid-template-columns:repeat(2,1fr)!important}#help dl{grid-template-columns:fit-content(96px) 1fr}#help dt{display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start}}
 </style>
+<style id="css-shell">
+/* @@SLOT css-shell: package shell puts its CSS here */
+</style>
+
+
+
+<style id="css-icons">
+/* @@SLOT css-icons: package icons puts its CSS here */
+</style>
+
+
+
+<style id="css-sim">
+/* @@SLOT css-sim: package sim puts its CSS here */
+</style>
+
+
+
+<style id="css-tech">
+/* @@SLOT css-tech: package tech puts its CSS here */
+</style>
+
+
+
+<style id="css-pol">
+/* @@SLOT css-pol: package pol puts its CSS here */
+</style>
+
+
+
+<style id="css-journal">
+/* @@SLOT css-journal: package journal puts its CSS here */
+</style>
+
+
+
+<style id="css-state">
+/* @@SLOT css-state: package state puts its CSS here */
+</style>
+
+
+
+<style id="css-screens">
+/* @@SLOT css-screens: package screens puts its CSS here */
+</style>
+
+
+
+<style id="css-extra1">
+/* @@SLOT css-extra1: package extra1 puts its CSS here */
+</style>
+
+
+
+<style id="css-extra2">
+/* @@SLOT css-extra2: package extra2 puts its CSS here */
+</style>
+
+
+
 </head>
 <body>
 <canvas id="map" role="img" aria-label="Map of Aurelith. Click a state to see its natural resources and industry."></canvas>
@@ -1870,6 +1930,46 @@ addEventListener('keydown',e=>{if($('help').style.display==='flex'){if(e.key==='
   if(k==='['||k===']'){const m=ST.filter(t=>t.owner===player&&!t.dead).sort((a,b)=>a.name.localeCompare(b.name));if(m.length){const i=m.indexOf(sel),j=i<0?0:(i+(k===']'?1:m.length-1))%m.length;V.x=m[j].lx;V.y=m[j].ly;select(m[j])}return}
   if(k==='1'||k==='2'||k==='3')setSpeed(+k);
   const map={m:'bMarket',n:'bNation',r:'bTech',p:'bPol',d:'bDip',l:'bLed'};if(map[k]&&$(map[k]))$(map[k]).click()});
+/* @@SLOT js-shell: package shell puts its new top-level code here */
+
+
+
+/* @@SLOT js-icons: package icons puts its new top-level code here */
+
+
+
+/* @@SLOT js-sim: package sim puts its new top-level code here */
+
+
+
+/* @@SLOT js-tech: package tech puts its new top-level code here */
+
+
+
+/* @@SLOT js-pol: package pol puts its new top-level code here */
+
+
+
+/* @@SLOT js-journal: package journal puts its new top-level code here */
+
+
+
+/* @@SLOT js-state: package state puts its new top-level code here */
+
+
+
+/* @@SLOT js-screens: package screens puts its new top-level code here */
+
+
+
+/* @@SLOT js-extra1: package extra1 puts its new top-level code here */
+
+
+
+/* @@SLOT js-extra2: package extra2 puts its new top-level code here */
+
+
+
 /* ---------- saving ---------- */
 const SAVE='ledger-of-nations-save-v1';
 const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},set(v){try{localStorage.setItem(SAVE,v);return true}catch(e){return false}},del(){try{localStorage.removeItem(SAVE)}catch(e){}}};
