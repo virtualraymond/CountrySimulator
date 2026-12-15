@@ -1187,29 +1187,33 @@ img.art-wide{display:block;width:100%;height:100%;object-fit:cover}
 #evtc.has-art>.evt-art{display:none}
 #evtc.has-art>.evt-date{margin-top:14px}
 #evtc.has-art>p{min-height:0}
+/* three-option decisions and short screens get a lower banner so every choice stays above the fold (evtFit() trims any rest) */
+#evtc:has(>.opt~.opt~.opt) .evt-ban{--ah:clamp(96px,17vh,170px)}
+@media(max-height:820px){#evtc .evt-ban{--ah:clamp(90px,19vh,170px)}#evtc:has(>.opt~.opt~.opt) .evt-ban{--ah:clamp(84px,14vh,130px)}}
 /* grand exchange: painted goods in the tiles, a hero picture in the good's own panel, buildings in the lists */
 .gx-th img.art-gd{width:46px;height:46px;margin:-5px -2px -5px -4px}
 .gp-hero{align-items:center}
 .gp-pic{flex:none;display:grid;place-items:center;width:96px;height:96px;margin:-4px 2px -4px -4px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#e3c27a3d,#e3c27a10 45%,#0000 70%)}
 .gp-pic img.art-gd{width:92px;height:92px;filter:drop-shadow(0 6px 8px #000c)}
 .gp-pic .art-fb{width:64px;height:64px}
-.gx-th .art-fb{width:34px;height:34px;margin:0 2px}.iv-h .art-fb{width:40px;height:40px}.gp-b .art-fb{width:18px;height:18px}#tech .tt-lab .art-fb{width:22px;height:22px}
+.gx-th .art-fb{width:34px;height:34px;margin:0 2px}.iv-h .art-fb{width:40px;height:40px}.gp-b .art-fb{width:18px;height:18px}
 .gp-hero>div:nth-child(2){flex:1;min-width:0}
 .gp-b img.art-b{width:30px;height:30px;margin:-5px -1px -5px -3px}
 .gp-b{padding:5px 10px 5px 6px}
 .iv-h img.art-b{width:54px;height:54px;margin:-6px -2px -6px -4px}
-/* research lanes: category emblems */
-#tech .tt-lab img.art-em{width:34px;height:34px}
+/* research lanes: the painted category emblem sits in the lane label's tooltip (the 46px label keeps its SVG glyph) */
+.tip-em{float:left;margin:0 10px 4px 0}.tip-em+b{display:block;margin-top:4px;font:700 15px Spectral,serif;color:#f3dfae}
 /* gazette lead: the painting printed as an engraving on the newsprint */
 .gz-lead .gz-art{float:right;width:min(46%,330px);height:auto;aspect-ratio:3/2;margin:2px 0 8px 14px;padding:3px;background:#e9dcb8;box-shadow:0 0 0 1px #5a4320,0 2px 6px #5a432066}
 .gz-lead .gz-art::after{inset:3px;box-shadow:inset 0 0 0 1px #2b1f10,inset 0 0 26px 4px #5a432066;background:repeating-linear-gradient(115deg,#2b1f1012 0 1px,#0000 1px 3px)}
 .gz-lead .gz-art>img{filter:grayscale(1) sepia(.55) contrast(1.35) brightness(1.06);mix-blend-mode:multiply;background:#e9dcb8}
-.gz-lead .gz-art figcaption{background:none;color:#4a3820;position:static;padding:4px 2px 0;font-size:10.5px;display:none}
-/* title screen and nation pick: the painted panorama behind everything, darkened for legibility */
-html #intro{background:radial-gradient(ellipse at 50% 50%,#05080b8c 0,#05080b59 45%,#05080b26 75%,#05080b80 100%),linear-gradient(180deg,#05080b66,#0000 25%,#0000 70%,#05080bb3),url(art/title.webp) center 40%/cover no-repeat,#0b1014}
+.gz-lead .gz-art figcaption{padding:3px 6px 2px;background:#e9dcb8e8;color:#4a3820;font:italic 500 10.5px/1.3 Spectral,serif;letter-spacing:.02em;border-top:1px solid #5a432066}
+/* title screen and nation pick: an opt-in hook. js-art adds class has-art to #intro; pkg-nat (owner of #intro) can drop the class,
+   or set --intro-art (none, or another url) and --intro-pos on #intro. Phones (<=760px) skip the painting: the card covers it. */
+#intro.has-art{--intro-art:url(art/title.webp);background:radial-gradient(ellipse at 50% 50%,#05080b8c 0,#05080b59 45%,#05080b26 75%,#05080b80 100%),linear-gradient(180deg,#05080b66,#0000 25%,#0000 70%,#05080bb3),var(--intro-art) var(--intro-pos,center 40%)/cover no-repeat,#0b1014}
 /* help card and the end of the century: a banner at the top of the card */
 #help .help-ban{height:150px;margin:-2px 0 14px}
-#help .help-ban>img{object-position:50% 38%}
+#help .help-ban>img{object-position:50% 45%}
 #endc .end-ban{height:200px;margin:0 0 14px}
 #endc .end-ban>img{object-position:50% 40%}
 @media(max-width:760px){
@@ -1219,7 +1223,7 @@ html #intro{background:radial-gradient(ellipse at 50% 50%,#05080b8c 0,#05080b59 
  .gx-th img.art-gd{width:36px;height:36px;margin:-3px -2px}
  .gp-pic{width:84px;height:84px}.gp-pic img.art-gd{width:78px;height:78px}
  .gz-lead .gz-art{float:none;width:100%;aspect-ratio:auto;height:170px;margin:4px 0 10px}
- html #intro{background-position:0 0,0 0,62% 40%,0 0}
+ #intro.has-art{--intro-art:none}
 }
 </style>
 
@@ -3637,7 +3641,7 @@ function ttMap(n,line){const L=ttLayout(),yr=date.getFullYear()+date.getMonth()/
   h+=`<div class="tt-ruler" style="width:${L.W}px"><div class="tt-corner"></div>${L.eras.map(e=>`<div class="tt-era ${e.e===ttEraNow()?'now':''}" style="left:${e.x}px;width:${e.w}px"><b>${TT_ROM[e.e]}</b><span>${esc(e.n)}<i>${e.y}</i></span></div>`).join('')}<div class="tt-tl">${ttTicks(L)}<div class="tt-past" style="left:${L.eras[0].x}px;width:${Math.max(0,nx-L.eras[0].x)}px"></div><div class="tt-nowk" style="left:${nx}px"><span>${date.getFullYear()}</span></div></div></div>`;
   h+=L.eras.map((e,i)=>`<div class="tt-col ${i%2?'odd':''}" style="left:${e.x}px;width:${e.w}px;height:${L.H}px"></div>`).join('');
   h+=L.lanes.map(l=>{const all=TECH.filter(x=>x.cat===l.k),g=all.filter(x=>hasT(n,x.k)).length;
-    return`<div class="tt-lane" style="top:${l.y}px;height:${l.h}px;width:${L.W}px;--cc:${TT_COL[l.k]||'#d4b06a'}"><div class="tt-lab" data-tip="<b>${esc(l.n)}</b>${esc(l.d)}. ${g} of ${all.length} discovered.">${tcArt(l.k,34)}<span>${esc(l.n)}</span><em>${g}/${all.length}</em></div></div>`}).join('');
+    return`<div class="tt-lane" style="top:${l.y}px;height:${l.h}px;width:${L.W}px;--cc:${TT_COL[l.k]||'#d4b06a'}"><div class="tt-lab" data-tip="${tcArt(l.k,64,'tip-em').replace(/"/g,'&quot;')}<b>${esc(l.n)}</b>${esc(l.d)}. ${g} of ${all.length} discovered.">${icon('tc-'+l.k,20)}<span>${esc(l.n)}</span><em>${g}/${all.length}</em></div></div>`}).join('');
   h+=`<div class="tt-now" style="left:${nx}px;top:${TTG.rul}px;height:${L.H-TTG.rul}px"></div>`;
   // connectors: ports spread along each node's edge
   const P=L.pos,ins={},outs={};for(const x of TECH)for(const r of x.req){(ins[x.k]=ins[x.k]||[]).push(r);(outs[r]=outs[r]||[]).push(x.k)}
@@ -4662,16 +4666,17 @@ new MutationObserver(evtCards).observe($('evtc'),{childList:true});
 /* @@SLOT js-art: package art (painted WebP art) puts its new top-level code here */
 /* ---------- painted art: hooks every package can use ----------
    Files live in art/ next to index.html (relative URLs, so the multi-file site works anywhere).
-   art(name,{size,w,h,cls,fallbackIcon,fc,box})  → <img src="art/<name>.webp"> with width/height, loading="lazy",
+   art(name,{size,w,h,cls,fallbackIcon,fc,eager})  → <img src="art/<name>.webp"> with width/height, loading="lazy" (eager:true →
+       loading="eager" fetchpriority="high", for art that is on screen the moment it is inserted),
        decoding="async", alt="". If the file is missing or fails, it becomes icon(fallbackIcon,size) (tinted with fc),
        or, with no fallback icon, the enclosing [data-artbox] frame (or the bare img) is removed. A name that is not in
-       ART_HAVE, or has failed once this session, returns the fallback straight away (no request, no console noise).
+       ART_HAVE, or failed in the last 30 s (or 3 times), returns the fallback straight away (no request, no console noise).
    goodArt(g,size)  painted good (g-<good>), falls back to the tinted SVG good icon
    bArt(k,size)     painted building (b-<key>), falls back to icon('b-'+k)
    igArt(k,size)    interest-group emblem: k = 'ind'|'land'|'work' (or industrialists/landowners/workers)
    tcArt(k,size)    research category emblem (tc-production / tc-society / tc-statecraft)
    archArt(k,w)     nation vignette arch-<archetype> (768x512) at width w
-   evArt(motif,{h,cls,cap}) a framed wide banner (ev-<motif>, 768x512, cropped by CSS) or '' when unavailable
+   evArt(motif,{h,cls,cap,eager}) a framed wide banner (ev-<motif>, 768x512, cropped by CSS) or '' when unavailable
    evMotif(title)   the ev-* motif for an event title (EV_ART below), or null → keep the SVG medallion
    artFrame(inner,cls) wraps any art in the brass frame (.art-fr: brass rule, vignette, parchment edge) */
 const ART_HAVE=new Set(('g-autos g-canned g-cloth g-coal g-cotton g-electricity g-fertilizer g-fish g-furniture g-gold g-grain g-iron g-machinery g-oil g-rubber g-steel g-sulfur g-timber g-tools '+
@@ -4679,13 +4684,15 @@ const ART_HAVE=new Set(('g-autos g-canned g-cloth g-coal g-cotton g-electricity 
  'ig-ind ig-land ig-work tc-production tc-society tc-statecraft title '+
  'ev-flood ev-fire ev-harvest ev-famine ev-strike ev-exodus ev-panic ev-railway ev-expo ev-goldrush ev-epidemic ev-science ev-parliament ev-smoke '+
  'arch-merchant arch-forge arch-granary arch-planter arch-bullion arch-lyceum arch-frontier arch-teeming arch-counting').split(' '));
-const ART_BAD=new Set();
-const artOK=n=>ART_HAVE.has(n)&&!ART_BAD.has(n);
+// failures: name → [count, time]. A failed name goes straight to its fallback for 30 s (so weekly re-renders stay quiet),
+// then is tried again; after 3 failures it stays on the fallback for the session.
+const ART_BAD=new Map();
+const artOK=n=>{if(!ART_HAVE.has(n))return false;const b=ART_BAD.get(n);return!b||b[0]<3&&Date.now()-b[1]>30000};
 function artFb(fb,s,cls,fc){return fb?icon(fb,s,('art-fb '+(cls||'')).trim()).replace('<svg ',fc?`<svg style="color:${fc}" `:'<svg '):''}
 function art(name,o={}){const s=o.size||48,w=o.w||s,h=o.h||s,cls=o.cls||'';
   if(!artOK(name))return artFb(o.fallbackIcon,s,cls,o.fc);
-  return`<img class="art ${cls}" src="art/${name}.webp" width="${w}" height="${h}" loading="lazy" decoding="async" alt="" draggable="false" data-art="${name}"${o.fallbackIcon?` data-fb="${o.fallbackIcon}" data-fs="${s}"`:''}${o.fc?` data-fc="${o.fc}"`:''} onerror="artFail(this)">`}
-function artFail(im){const n=im.dataset.art;if(n)ART_BAD.add(n);const fb=im.dataset.fb;
+  return`<img class="art ${cls}" src="art/${name}.webp" width="${w}" height="${h}" ${o.eager?'loading="eager" fetchpriority="high"':'loading="lazy"'} decoding="async" alt="" draggable="false" data-art="${name}"${o.fallbackIcon?` data-fb="${o.fallbackIcon}" data-fs="${s}"`:''}${o.fc?` data-fc="${o.fc}"`:''} onerror="artFail(this)">`}
+function artFail(im){const n=im.dataset.art;if(n){const b=ART_BAD.get(n);ART_BAD.set(n,[(b?b[0]:0)+1,Date.now()])}const fb=im.dataset.fb;
   if(fb){const t=document.createElement('span');t.innerHTML=artFb(fb,+im.dataset.fs||im.width,(im.className||'').replace(/\bart\b/,''),im.dataset.fc);im.replaceWith(t.firstChild||'');return}
   const b=im.closest('[data-artbox]');if(b){const h=b.closest('.has-art');if(h)h.classList.remove('has-art');b.remove()}else im.remove()}
 window.artFail=artFail; // inline onerror handlers run in global scope, and the game script lives inside a closure
@@ -4693,47 +4700,73 @@ const goodArt=(g,size=40)=>art('g-'+g,{size,cls:'art-gd',fallbackIcon:g,fc:typeo
 const bArt=(k,size=40)=>art('b-'+k,{size,cls:'art-b',fallbackIcon:'b-'+k});
 const IG_ART={industrialists:'ind',landowners:'land',workers:'work'};
 const igArt=(k,size=48)=>{const s=IG_ART[k]||k;return art('ig-'+s,{size,cls:'art-em',fallbackIcon:'ig-'+(Object.keys(IG_ART).find(x=>IG_ART[x]===s)||k)})};
-const tcArt=(k,size=36)=>art('tc-'+k,{size,cls:'art-em',fallbackIcon:'tc-'+k});
+const tcArt=(k,size=36,cls='')=>art('tc-'+k,{size,cls:('art-em '+cls).trim(),fallbackIcon:'tc-'+k,eager:size>=48});
 const archArt=(k,w=384)=>art('arch-'+k,{w,h:Math.round(w*2/3),cls:'art-wide'});
 const artFrame=(inner,cls='')=>inner?`<span class="art-fr ${cls}" data-artbox>${inner}</span>`:'';
 function evArt(motif,o={}){if(!motif)return'';const n=motif.startsWith('arch-')||motif==='title'?motif:'ev-'+motif;if(!artOK(n))return'';
-  const im=art(n,{w:n==='title'?1600:768,h:n==='title'?900:512,cls:'art-wide '+(o.img||'')});
+  const im=art(n,{w:n==='title'?1600:768,h:n==='title'?900:512,cls:'art-wide '+(o.img||''),eager:o.eager});
   return`<figure class="art-ban art-fr ${o.cls||''}" data-artbox data-motif="${n}"${o.h?` style="--ah:${o.h}px"`:''}>${im}${o.cap?`<figcaption>${o.cap}</figcaption>`:''}</figure>`}
-/* Event illustrations: decision-event title → painted scene. First match wins; no match keeps the shell's SVG medallion
-   (MOTIF symbol inference), and so does an image that fails to load.
-   | title pattern                                              | art            |
-   | river, flood                                               | ev-flood       |
-   | fire, coal seam                                            | ev-fire        |
-   | grain from the new lands, harvest                          | ev-harvest     |
-   | blight, bread, famine, estates                             | ev-famine      |
-   | strike, lockout, unions, workers                           | ev-strike      |
-   | emigrant, settlers                                         | ev-exodus      |
-   | request for credit, loan                                   | arch-counting  |
-   | panic, shares collapse, bankers                            | ev-panic       |
-   | railway, on the line                                       | ev-railway     |
-   | exhibition, motor carriage, engineer                       | ev-expo        |
-   | lucky find, prospect, gold                                 | ev-goldrush    |
-   | cholera, sanitary, epidemic, fever                         | ev-epidemic    |
-   | fog, smoke                                                 | ev-smoke       |
-   | comet, inventor, electric, school, scholar, science        | ev-science     |
-   | trade, pact                                                | arch-merchant  |
-   | petition, claim, quarrel, interest group, temperance, law  | ev-parliament  | */
-const EV_ART=[[/river|flood/i,'flood'],[/fire|coal seam/i,'fire'],[/grain from the new|harvest/i,'harvest'],[/blight|bread|famine|estates/i,'famine'],
- [/strike|lockout|unions|workers/i,'strike'],[/emigrant|settlers/i,'exodus'],[/request for credit|loan/i,'arch-counting'],[/panic|shares collapse|banker/i,'panic'],[/railway|on the line/i,'railway'],
- [/exhibition|motor carriage|engineer/i,'expo'],[/lucky find|prospect|gold/i,'goldrush'],[/cholera|sanitary|epidemic|fever/i,'epidemic'],[/fog|smoke/i,'smoke'],
- [/comet|inventor|electric|school|scholar|science/i,'science'],[/trade|pact/i,'arch-merchant'],[/petition|claim|quarrel|interest group|temperance|law/i,'parliament']];
+/* Event illustrations: decision-event title → painted scene. First match wins (so the specific rows sit above the general
+   ones); no match keeps the shell's SVG medallion (MOTIF symbol inference), and so does an image that fails to load.
+   | title pattern                                     | art            | events                                        |
+   | disaster on the line                              | ev-fire        | Disaster on the line                          |
+   | river, flood                                      | ev-flood       | The river breaks its banks                    |
+   | fire, coal seam                                   | ev-fire        | Fire in the coal seam                         |
+   | grain from the new                                | arch-granary   | Grain from the new lands                      |
+   | harvest, grateful                                 | ev-harvest     | A grateful interest group                     |
+   | estates                                           | arch-planter   | Unrest on the estates                         |
+   | blight, bread, famine                             | ev-famine      | Blight in the fields, Bread riots             |
+   | strike, lockout, unions, workers                  | ev-strike      | Dock and mill workers strike, The unions      |
+   |                                                   |                | petition, The workers strike, A lockout       |
+   | emigrant                                          | ev-exodus      | Emigrant ships                                |
+   | settlers, border, presses a claim                 | arch-frontier  | Settlers at the border, A border quarrel,     |
+   |                                                   |                | A rival presses a claim                       |
+   | request for credit, loan                          | arch-counting  | A request for credit                          |
+   | panic, shares collapse, banker                    | ev-panic       | Panic on the exchange, The bankers call,      |
+   |                                                   |                | The railway shares collapse (journal)         |
+   | railway, on the line                              | ev-railway     | Railway promoters                             |
+   | engineer                                          | arch-forge     | The engineers' guild                          |
+   | exhibition, motor carriage                        | ev-expo        | A grand exhibition, The motor carriage        |
+   | prospect                                          | arch-bullion   | Prospectors' rumours                          |
+   | lucky find, gold                                  | ev-goldrush    | A lucky find                                  |
+   | cholera, sanitary, epidemic, fever                | ev-epidemic    | Cholera in the slums, The sanitary reformers  |
+   | fog, smoke                                        | ev-smoke       | A killing fog                                 |
+   | comet, school, scholar                            | arch-lyceum    | A comet in the sky, The school boards         |
+   | inventor, electric, science                       | ev-science     | An inventor seeks a patron, Electric light    |
+   | trade, pact                                       | arch-merchant  | An offer of trade, A pact is proposed         |
+   | province petitions                                | arch-teeming   | A province petitions                          |
+   | petition, claim, quarrel, interest group,         | ev-parliament  | The temperance league, An angry interest group|
+   | temperance, law                                   |                |                                               | */
+const EV_ART=[[/disaster on the line/i,'fire'],[/river|flood/i,'flood'],[/fire|coal seam/i,'fire'],[/grain from the new/i,'arch-granary'],[/harvest|grateful/i,'harvest'],
+ [/estates/i,'arch-planter'],[/blight|bread|famine/i,'famine'],[/strike|lockout|unions|workers/i,'strike'],[/emigrant/i,'exodus'],[/settlers|border|presses a claim/i,'arch-frontier'],
+ [/request for credit|loan/i,'arch-counting'],[/panic|shares collapse|banker/i,'panic'],[/railway|on the line/i,'railway'],[/engineer/i,'arch-forge'],[/exhibition|motor carriage/i,'expo'],
+ [/prospect/i,'arch-bullion'],[/lucky find|gold/i,'goldrush'],[/cholera|sanitary|epidemic|fever/i,'epidemic'],[/fog|smoke/i,'smoke'],[/comet|school|scholar/i,'arch-lyceum'],
+ [/inventor|electric|science/i,'science'],[/trade|pact/i,'arch-merchant'],[/province petitions/i,'arch-teeming'],[/petition|claim|quarrel|interest group|temperance|law/i,'parliament']];
 function evMotif(t){const m=EV_ART.find(x=>x[0].test(t||''));return m?m[1]:null}
 // decision events (#evt, also journal events queued through playerEvent): a wide painted banner under the title band
 function evtBanner(){const c=$('evtc'),h=c&&c.querySelector(':scope>h2');if(!h||c.querySelector(':scope>.art-ban'))return;
-  const b=evArt(evMotif(h.textContent),{cls:'evt-ban'});if(!b){c.classList.remove('has-art');return}c.classList.add('has-art');h.insertAdjacentHTML('afterend',b)}
+  const b=evArt(evMotif(h.textContent),{cls:'evt-ban',eager:true});if(!b){c.classList.remove('has-art');return}c.classList.add('has-art');h.insertAdjacentHTML('afterend',b);evtFit()}
+// keep every choice above the fold: if the card still scrolls, lower the banner by the overflow (not below 84px)
+function evtFit(){const c=$('evtc'),b=c&&c.querySelector(':scope>.evt-ban');if(!b)return;b.style.removeProperty('--ah');b.style.removeProperty('display');if(!c.clientHeight)return;
+  const over=c.scrollHeight-c.clientHeight;if(over>0)b.style.setProperty('--ah',Math.max(84,Math.floor(b.getBoundingClientRect().height-over-1))+'px');
+  if(c.scrollHeight>c.clientHeight)b.style.display='none'} // very short screens: the choices matter more than the picture
 new MutationObserver(evtBanner).observe($('evtc'),{childList:true});
+addEventListener('resize',()=>{if($('evt').style.display==='flex')evtFit()},{passive:true});
+// the event paintings are 100-135 KB each: warm the cache when the browser is idle, a minute into play, so the banner is
+// there the moment a decision opens (loading=eager on the banner covers anything not yet fetched)
+setTimeout(()=>{const go=()=>[...ART_HAVE].filter(n=>/^(ev|arch)-/.test(n)).forEach((n,i)=>setTimeout(()=>{if(artOK(n))new Image().src='art/'+n+'.webp'},i*400));
+  (window.requestIdleCallback||setTimeout)(go,{timeout:5000})},60000);
+// title screen: opt-in backdrop hook (css-art #intro.has-art)
+if($('intro'))$('intro').classList.add('has-art');
 // the Gazette's lead story: an engraving chosen from the headline's subject
 const GZ_ART=[[/^Industry/,s=>/Hard times/i.test(s.h+s.b)?'exodus':'expo'],[/^The exchange/,s=>/ falls /.test(s.h)?'panic':/^(Grain)/.test(s.h)?'harvest':/^(Gold)/.test(s.h)?'goldrush':'railway'],
  [/^Markets/,s=>/Dear bread/i.test(s.h)?'famine':'harvest'],[/^Mining/,()=>'goldrush'],[/^Labour/,()=>'strike'],[/^The powers/,()=>'parliament']];
 function gzArt(L){const m=L?(GZ_ART.find(x=>x[0].test(L.k))||[0,()=>'science'])[1](L):'railway';
   return evArt(m,{cls:'gz-art',cap:'From a drawing by our own artist'})}
-// help card: the title painting as a banner
-{const c=$('help')&&$('help').querySelector('.card');if(c&&!c.querySelector('.art-ban'))c.insertAdjacentHTML('afterbegin',evArt('title',{cls:'help-ban'}))}
+// help card: the bustling market city (the title painting is already the backdrop of the title screen and the 1st-place end)
+// inserted the first time the card is shown, so the picture is not downloaded at boot
+{const hp=$('help'),c=hp&&hp.querySelector('.card');if(c){const put=()=>{if(hp.style.display&&hp.style.display!=='none'&&!c.querySelector('.art-ban')){c.insertAdjacentHTML('afterbegin',evArt('arch-teeming',{cls:'help-ban',eager:true}));mo.disconnect()}},
+  mo=new MutationObserver(put);mo.observe(hp,{attributes:true,attributeFilter:['style','class']});put()}}
 
 
 
