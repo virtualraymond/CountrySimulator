@@ -95,6 +95,24 @@ button.on{background:linear-gradient(#e2c17a,#b48d45);color:#1d160b;border-color
 
 <style id="css-sim">
 /* @@SLOT css-sim: package sim puts its CSS here */
+/* modifier chips: a brass medallion with the motif, the name, and weeks left; green rim helps, red rim hurts, brass rim mixed */
+.modrow{display:flex;flex-wrap:wrap;gap:5px 6px;align-items:center;margin:9px 0 3px}
+.modlbl{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-right:2px}
+.modc{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 9px 2px 2px;border-radius:999px;background:linear-gradient(180deg,#3b3327,#28221b);
+  border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff17,0 1px 2px #0007;font-size:12.5px;line-height:1.25;color:var(--ink);cursor:help;white-space:nowrap}
+.modc>span{overflow:hidden;text-overflow:ellipsis}
+.modc .modi{flex:none;display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;font-style:normal;color:#2b2012;
+  background:radial-gradient(circle at 35% 30%,#f0d58f,#b48a3e 60%,#7d5c25);box-shadow:inset 0 0 0 1px #00000040}
+.modc .modi .ic{width:14px;height:14px;fill:currentColor;stroke:currentColor}
+.modc.good{border-color:#5f8f4e}.modc.good .modi{background:radial-gradient(circle at 35% 30%,#c8eab0,#6fa85a 60%,#3f6d31)}
+.modc.bad{border-color:#a0503f}.modc.bad .modi{background:radial-gradient(circle at 35% 30%,#f3b9a8,#c4604b 60%,#80392b)}
+.modc small{flex:none;font-size:10.5px;color:var(--dim);padding-left:5px;border-left:1px solid #ffffff1f}
+.modc:hover,.modc:focus-visible{border-color:var(--gold);outline:none;background:linear-gradient(180deg,#463c2d,#2f281f)}
+.modsep{margin-left:4px;padding-left:8px;border-left:1px solid #ffffff26}
+.modst{display:grid;grid-template-columns:minmax(84px,32%) 1fr;align-items:start;margin:0}.modst>.modlbl{padding-top:5px;overflow:hidden;text-overflow:ellipsis}
+.modchips{display:flex;flex-wrap:wrap;gap:5px 6px}
+.modrow[data-s]{padding:3px 0;border-bottom:1px dashed #ffffff12}
+.modsc{color:var(--dim);font-weight:400}.modd{margin:3px 0 5px;color:var(--dim);font-style:italic}.modt{margin-top:5px;color:var(--gold)}
 </style>
 
 
@@ -395,7 +413,7 @@ let TRF=[],allFlows=[];function tradeFlows(){const F={};for(const g of GK){const
   for(const n of NAT){n.xb=0;n.xv=0}for(const f of Object.values(F)){f.e.xb+=f.v;f.e.xv+=f.v;f.i.xb-=f.v}
   allFlows=Object.values(F);TRF=[...allFlows].sort((a,b)=>b.v-a.v).slice(0,16)}
 // producers of goods that will not sell run below capacity: util[g] eases toward the share of capacity the market can take (demand + 5%), floor 20%
-const util={},CAP={},QCAP={};for(const g of GK){util[g]=1;CAP[g]=0;QCAP[g]=0}const utilOf=d=>{let u=1;for(const g in d.out)u=Math.min(u,util[g]);return u};for(const g of GK)PH[g]=[price[g]];
+const util={},CAP={},QCAP={},CPOT={},CPLV={};for(const g of GK){util[g]=1;CAP[g]=0;QCAP[g]=0}const utilOf=d=>{let u=1;for(const g in d.out)u=Math.min(u,util[g]);return u};for(const g of GK)PH[g]=[price[g]];
 
 /* ---------- resources & pop ---------- */
 for(const t of ST){const A=t.area/2600,R2=()=>R();
@@ -511,7 +529,7 @@ const techOpen=(n,x)=>!hasT(n,x.k)&&x.req.every(r=>hasT(n,r));
 const TECH_ERA_PEN=.1; // each year a discovery is ahead of its era makes it 10% dearer
 const techAhead=(x,yr=date.getFullYear())=>Math.max(0,TECH_ERAS[x.era].y-yr)*TECH_ERA_PEN;
 const rpBase=n=>(1+Math.pow(Math.max(0,n.gdp||0),.75)*.045+(n.pop||0)/3000)*(hasW(n,'obs')?1.25:1);
-const rpBonus=n=>(hasT(n,'press')?.1:0)+(hasT(n,'school')?.05:0)+(hasT(n,'university')?.05:0)+lvls(n,'university')*.06+(typeof modSum==='function'?modSum(n,null,'research')||0:0)+(typeof polRes==='function'?polRes(n):0);
+const rpBonus=n=>(hasT(n,'press')?.1:0)+(hasT(n,'school')?.05:0)+(hasT(n,'university')?.05:0)+lvls(n,'university')*.06+natSum(n,'research')+(typeof polRes==='function'?polRes(n):0);
 const rpWeek=n=>rpBase(n)*(1+rpBonus(n));
 // the frontier of knowledge: how many discoveries a leading power has by this year; a nation past it pioneers alone and pays 25% more per discovery it leads by
 const techFrontier=(yr=date.getFullYear())=>2+clamp((yr-1836)*36/64,0,36);
@@ -644,7 +662,7 @@ const GK3=Object.fromEntries(GRP.map(g=>[g.k,g]));
 function grpScore(n,g){const r=[];for(const c in g.pref){const v=g.pref[c][pol(n,c)];if(v)r.push([v*2,lawName(c,pol(n,c))])}r.push(...g.cond(n));
   const cp=n.camp;if(cp&&PK[cp.c]){const st=lawStance(g,cp.c,cp.o,n);if(st){const v=Math.round(clamp(st,-2,2)*(.6+.8*(cp.p||0)));if(v)r.push([v,(v>0?'hopes for ':'fears ')+lawName(cp.c,cp.o).toLowerCase()])}}
   for(const x of n.igx||[])if(x.g===g.k&&x.u>week)r.push([x.v,x.why]);
-  {const mv=typeof modSum==='function'?+modSum(n,null,'ig_'+g.key)||0:0;if(mv)r.push([mv,'modifiers'])}
+  r.push(...igMods(n,g));
   return{v:clamp(Math.round(r.reduce((a,b)=>a+b[0],0)*(hasT(n,'massmedia')?1.3:1)),-10,10),r}}
 const moodOf=v=>v>=IG_PLEASED?'Pleased':v<=IG_ANGRY?'Angry':v<0?'Uneasy':'Content',moodCol=v=>v>=IG_PLEASED?'var(--good)':v<=IG_ANGRY?'var(--bad)':v<0?'#d9a05a':'var(--ink2,#bbb)';
 // how strongly a group's mood bites: in proportion to its clout (a third of the power = full strength)
@@ -657,7 +675,7 @@ function grpTick(){for(const n of NAT)if(!n.dead){n.clout=igClout(n);if(n.id!==p
   // a group angry for about six months (and each year after) marches with its demand
   if(dem&&!evtOpen&&!ended){const e=PEV.find(e=>e.t==='An angry interest group');if(e&&e.need()){playerEvent(e);return}}
   igUnrestEvents(n)}
-const costOf=(n,k)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12)*(k==='rail'&&hasT(n,'dynamite')?.75:1));
+const costOf=(n,k,t)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12)*(k==='rail'&&hasT(n,'dynamite')?.75:1)*Math.max(.25,1+modSum(n,t,'build_cost')));
 const wkOf=(n,k)=>Math.max(2,Math.round(B[k].wk*(pol(n,'eco')==='state'?.75:1)*(hasT(n,'civil')?.85:1)));
 const POLLOCK=26;
 const pvRate=n=>(pol(n,'eco')==='free'?.03:pol(n,'eco')==='state'?0:.015)*(pol(n,'bank')==='free'?1.25:pol(n,'bank')==='land'?.8:1)*grpFx(n,'ind',1.3,.5);
@@ -1036,16 +1054,17 @@ let date=new Date(1836,0,1),week=0,player=-1,speed=0,sel=null,mode='political';
 // protective tariffs: goods a nation imports fetch 20% more at home, for its producers and its buyers alike
 const tp=(n,g)=>n&&n.imp&&n.imp[g]&&pol(n,'trade')==='tariff'?1.2:1;
 function stateEco(t,S2,D2){
-  let jobs=0;for(const k in t.b)jobs+=B[k].emp*t.b[k];
+  // a plant's payroll follows how busy it is: a core crew always (see staffF), the rest only for the share of capacity in use
+  const nn0=t.owner>=0?NAT[t.owner]:null,sf=t.staff={};let jobs=0;for(const k in t.b){const lv=t.b[k];if(!lv)continue;const j=modIdle(nn0,t,k)?0:staffOf(B[k])*lv*staffF(B[k]);sf[k]=j;jobs+=j}
   const wf=t.pop*.42;t.eff=jobs>0?Math.min(1,wf/jobs):1;t.jobs=jobs;t.wf=wf;
   // when hands are short, farms and fishing wharves are staffed first: people must eat
-  const fj=B.farm.emp*(t.b.farm||0)+B.fish.emp*(t.b.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;
+  const fj=(sf.farm||0)+(sf.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;
   let va=0,div=0;const ad={};t.prod={};const u=t.use={},add=(g,q)=>{D2[g]+=q;u[g]=(u[g]||0)+q};
-  for(const k in t.b){const lv=t.b[k];if(!lv)continue;const d=B[k];const va0=va;const nn=t.owner>=0?NAT[t.owner]:null;let m=(k==='farm'||k==='fish'?efF:efO)*(PANIC>0?(nn&&nn.calm===lastPanic?.98:1-(hasT(nn,'bank')?.06:.14)*(nn&&nn.calm===-lastPanic?.5:1)*panicMul(nn)):1)*(nn&&nn.brun>week?.93:1)*igsMul(t,k)*(1-.4*(t.unr||0))*(1+(hasT(nn,'gauge')?.14:.08)*t.infra)*(1+techMul(nn,k,t))*polOut(nn,t,k)*(1+pactRate(nn)*pactN(nn))*wonOut(nn)*seasonMul(k,nn)*(lv>=10&&IND.includes(k)?1.05:1);
-    const ut=utilOf(d);m*=ut;
-    for(const g in d.in||{}){const iq=d.in[g]*inMul(nn,k,g);m*=(.35+.65*avail[g]);add(g,iq*lv*t.eff*ut);va-=iq*lv*t.eff*ut*price[g]*tp(nn,g)}
+  for(const k in t.b){const lv=t.b[k];if(!lv||!sf[k])continue;const d=B[k];const va0=va;const nn=nn0;let m=(PANIC>0?(nn&&nn.calm===lastPanic?.98:1-(hasT(nn,'bank')?.06:.14)*(nn&&nn.calm===-lastPanic?.5:1)*panicMul(nn)):1)*(nn&&nn.brun>week?.93:1)*igsMul(t,k)*(1-.4*(t.unr||0))*(1+(hasT(nn,'gauge')?.14:.08)*t.infra)*(1+techMul(nn,k,t))*polOut(nn,t,k)*(1+(pactRate(nn)+modSum(nn,t,'pact'))*pactN(nn))*wonOut(nn)*seasonMul(k,nn)*(lv>=10&&IND.includes(k)?1.05:1)*modOut(nn,t,k);
+    const ef=k==='farm'||k==='fish'?efF:efO,ut=utilOf(d);let mp=m;m*=ef*ut; // mp: what the plant could make fully staffed and busy
+    for(const g in d.in||{}){const iq=d.in[g]*inMul(nn,k,g);m*=(.35+.65*avail[g]);mp*=(.35+.65*avail[g]);add(g,iq*lv*t.eff*ut);va-=iq*lv*t.eff*ut*price[g]*tp(nn,g)}
     let bo=1;for(const g in d.boost||{}){add(g,d.boost[g]*lv*t.eff*ut);bo+=(d.bw||.5)*avail[g]*(g==='electricity'&&hasT(nn,'electric')?2.5:1);va-=d.boost[g]*lv*t.eff*ut*avail[g]*price[g]*tp(nn,g)}
-    for(const g in d.out){const q=d.out[g]*lv*m*bo;S2[g]+=q;va+=q*price[g]*tp(nn,g);t.prod[g]=(t.prod[g]||0)+q}
+    for(const g in d.out){const q=d.out[g]*lv*m*bo;CPOT[g]=(CPOT[g]||0)+d.out[g]*lv*mp*bo;CPLV[g]=(CPLV[g]||0)+lv;S2[g]+=q;va+=q*price[g]*tp(nn,g);t.prod[g]=(t.prod[g]||0)+q}
     if(t.fi&&t.fi[k])div+=Math.max(0,va-va0)*Math.min(1,t.fi[k]/lv)*.5;
     if(t.ao&&t.ao[k])for(const id in t.ao[k])ad[id]=(ad[id]||0)+Math.max(0,va-va0)*Math.min(1,t.ao[k][id]/lv)*.5}
   t.div=div;t.adiv=ad;
@@ -1058,12 +1077,12 @@ function stateEco(t,S2,D2){
 let PANIC=0,lastPanic=0;
 function tick(){
   week++;if(week%4===0)for(const n of NAT)n.cn=lvls(n,'cannery');if(PANIC>0){if(--PANIC===0)toast('The panic has passed. Credit flows again across Aurelith.')}else if(date.getFullYear()>=1845&&week-lastPanic>780&&R()<.003*panicOdds()){PANIC=26;lastPanic=week;toast('Financial panic! Banks fail across Aurelith. Output falls for half a year; nations with Banking suffer less.');for(const n of NAT)n.treas-=Math.max(0,n.treas)*(hasT(n,'bank')?.05:.12)*panicMul(n);if(player>=0&&!evtOpen&&!ended)playerEvent(PANIC_EV)}if(week%4===0&&mode!=='political'&&mode!=='terrain')dirtyO=1;date=new Date(date.getTime()+7*864e5);
-  const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0}
+  const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0;CPOT[g]=0;CPLV[g]=0}
   for(const n of NAT)n.gdp=0;
   for(const t of ST){const v=stateEco(t,S2,D2);if(t.owner>=0)NAT[t.owner].gdp+=Math.max(0,v)}
   {const net=NAT.map(()=>({}));for(const t of ST){if(t.owner<0)continue;const o=net[t.owner];for(const g in t.prod)o[g]=(o[g]||0)+t.prod[g];for(const g in t.use)o[g]=(o[g]||0)-t.use[g]}
    NAT.forEach((n,i)=>{n.imp={};n.net=net[i];for(const g in net[i])if(net[i][g]<-.5)n.imp[g]=1});tradeFlows();if(mode==='trade')legend()}
-  for(const n of NAT)for(const c of n.q){const f=B[c.k].cost/400;for(const g in CONS)D2[g]+=CONS[g]*f}
+  for(const n of NAT){for(const c of n.q){const f=B[c.k].cost/400;for(const g in CONS)D2[g]+=CONS[g]*f}if(n.pwk)for(const g in CONS)D2[g]+=CONS[g]*n.pwk/PWQ} // public works buy building materials too
   // gold standard: the mints of Aurelith buy every ounce at par, so gold always sells at its fixed price
   D2.gold=Math.max(D2.gold,S2.gold);
   for(const g of GK){const s=S2[g],d=D2[g];avail[g]=d>0?Math.min(1,s/d):1;
@@ -1072,7 +1091,8 @@ function tick(){
   }
   lastS=S2;lastD=D2;
   // capacity now and under construction, so investors see the plants everyone else is already building
-  for(const g of GK){CAP[g]=(S2[g]||0)/Math.max(.2,util[g]);QCAP[g]=0}for(const n of NAT)for(const c of n.q){const o=B[c.k].out||{};for(const g in o)QCAP[g]+=o[g]*1.3}
+  // capacity is what the plants could make fully staffed, so a labour shortage does not pass for unmet demand; queued plants count at the average plant's yield
+  for(const g of GK){CAP[g]=CPOT[g]||0;QCAP[g]=0}for(const n of NAT)for(const c of n.q){const o=B[c.k].out||{};for(const g in o)QCAP[g]+=o[g]*(CPLV[g]?CPOT[g]/CPLV[g]:1.3)}
   if(week%1===0)claimTick();aiClaimTick();if(week%4===0){grpTick();hegTick()}yearTick();
   if(player>=0&&(NAT[player].owe||[]).length){const P=NAT[player];for(const o of P.owe){P.treas-=o.pay;NAT[o.o].treas+=o.pay;if(--o.w<=0)toast(`Your loan from ${NAT[o.o].short} is repaid in full.`)}P.owe=P.owe.filter(o=>o.w>0)}
   if(player>=0&&(NAT[player].gua||[]).length){const P=NAT[player];P.gua=P.gua.filter(i=>mineOf(NAT[i]).length>0);for(const i of P.gua)P.treas-=guaCost(P)}
@@ -1099,40 +1119,42 @@ function tick(){
   let lwS=0,lwN=0;for(const t of ST)if(t.owner>=0&&t.wf>0&&t.gdp>0){lwS+=Math.log(t.gdp/t.wf)*t.wf;lwN+=t.wf}const lwA=lwN?lwS/lwN:0;WAGEAVG=lwA;if(mode==='wage')dirtyO=1;
   for(const t of ST){if(t.dc&&(t.owner!==player||player<0))t.dc=null;const n=t.owner>=0?NAT[t.owner]:null;const emp=t.wf>0?Math.min(1,t.jobs/t.wf):0;
     let wg=t.wf>0&&t.gdp>0?clamp((Math.log(t.gdp/t.wf)-lwA)*1.2,-.8,1.5):0;if(wg<0)wg*=clamp((date.getFullYear()-1840)/10,0,1); // low-wage penalty phases in 1840-1850
-    const parts=[['Basic needs met',3+10*ful*.7],['Wages',wg],['Jobs for workers',10*ful*.3*emp],['Luxuries',t.sol>9?1.2*luxF:0],['Railways',1.2*t.infra],['Public schooling',hasT(n,'school')?1:0],['Sanitation',hasT(n,'sanit')?1:0],['Hospitals and unions',techSol(n,t)],['Factory smoke',(()=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=12?-Math.min(1.5,(k-8)/30)*(hasT(n,'sanit')?.5:1)*(t.dc==='health'?.4:1)*(pol(n,'air')==='clean'?0:pol(n,'air')==='dirty'?1.5:1):0})()],['Policies',polSol(n)],['Exhibition Palace',hasW(n,'palace')?1:0],['Public spending',n&&n.wel||0],['Taxes',-(n?(n.tax-.12)*22:0)],['State decree',t.dc==='relief'?1.5:t.dc==='order'?-.3:0],['Rising expectations',-Math.min(4,Math.max(0,(date.getFullYear()-1838)*.065))]];t.why=parts;
+    const parts=[['Basic needs met',3+10*ful*.7],['Wages',wg],['Jobs for workers',10*ful*.3*emp],['Luxuries',t.sol>9?1.2*luxF:0],['Railways',1.2*t.infra],['Public schooling',hasT(n,'school')?1:0],['Sanitation',hasT(n,'sanit')?1:0],['Hospitals and unions',techSol(n,t)],['Factory smoke',(()=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=12?-Math.min(1.5,(k-8)/30)*(hasT(n,'sanit')?.5:1)*(t.dc==='health'?.4:1)*(pol(n,'air')==='clean'?0:pol(n,'air')==='dirty'?1.5:1)*Math.max(0,1+modSum(n,t,'smoke')):0})()],...modSolParts(n,t),['Policies',polSol(n)],['Exhibition Palace',hasW(n,'palace')?1:0],['Public spending',n&&n.wel||0],['Taxes',-(n?(n.tax-.12)*22:0)],['State decree',t.dc==='relief'?1.5:t.dc==='order'?-.3:0],['Rising expectations',-Math.min(4,Math.max(0,(date.getFullYear()-1838)*.065))]];t.why=parts;
     const tgt=clamp(parts.reduce((a,p)=>a+p[1],0),0,20);t.tgt=tgt;t.sol=t.sol*.9+tgt*.1;
-    if(n){const u0=t.unr||0;t.unr=clamp(u0+polUnr(n,t,(t.sol<5?(5-t.sol)*.004*(hasT(n,'unions')?.7:1):-.01)*(t.dc==='order'?(t.sol<5?.33:3):1)),0,1);
+    if(n){const u0=t.unr||0;t.unr=clamp(u0+polUnr(n,t,(t.sol<5?(5-t.sol)*.004*(hasT(n,'unions')?.7:1):-.01)*(t.dc==='order'?(t.sol<5?.33:3):1))+modSum(n,t,'unrest'),0,1);
       if(n.id===player&&u0<.5&&t.unr>=.5)toast(`Unrest is rising in ${t.name}. Raise its living standard above 5 or it may break away. A Keep the peace or Relief works decree in its panel can help.`);
       if(t.unr>=1&&t.id!==n.cap){n.rv=(n.rv||0)+1;n.rvw=week;t.owner=-1;t.unr=0;dirtyO=1;toast(`${t.name} rises in revolt and breaks away from ${n.short}!`)}}else t.unr=0;
-    t.pop*=1+(t.sol-8)*.00006*(pol(n,'lab')==='acts'&&t.sol>8?1.5:1)+(t.dc==='settle'?.0004:0)+techGrowth(n,t)}
+    t.pop*=1+(t.sol-8)*.00006*(pol(n,'lab')==='acts'&&t.sol>8?1.5:1)+(t.dc==='settle'?.0004:0)+techGrowth(n,t)+(n?modSum(n,t,'growth'):0)}
   // migration: people drift toward neighbouring states with a better living standard (across borders more slowly)
   {const dP=new Float64Array(S.length);for(const t of ST){if(t.owner<0)continue;let out=0;const nbs=t.nb.map(b=>S[b]).filter(b=>!b.dead&&b.owner>=0&&b.sol>t.sol+1);
-     const fl=nbs.map(b=>{const bn=NAT[b.owner],on=NAT[t.owner],x=b.owner===t.owner?1:.35*(pol(bn,'mig')==='open'?1.8:pol(bn,'mig')==='closed'?.33:1)*(pol(on,'mig')==='closed'?.5:1);const m=t.pop*.0003*Math.min(4,b.sol-t.sol-1)/Math.max(2,nbs.length)*x;out+=m;return[b,m]});
+     const fl=nbs.map(b=>{const bn=NAT[b.owner],on=NAT[t.owner],x=b.owner===t.owner?1:.35*(pol(bn,'mig')==='open'?1.8:pol(bn,'mig')==='closed'?.33:1)*(pol(on,'mig')==='closed'?.5:1);const m=t.pop*.0003*Math.min(4,b.sol-t.sol-1)/Math.max(2,nbs.length)*x*Math.max(0,1+modSum(on,t,'mig_out'))*Math.max(0,1+modSum(bn,b,'mig_in'));out+=m;return[b,m]});
      const k=out>t.pop*.004?t.pop*.004/out:1;for(const[b,m]of fl)dP[b.id]+=m*k;dP[t.id]-=out*k}
    for(const t of ST){t.mig=dP[t.id];t.pop=Math.max(20,t.pop+dP[t.id])}
    if(player>=0){const P=NAT[player];let m=0;for(const t of ST)if(t.owner===player)m+=dP[t.id];P.mg=(P.mg||0)+m}}
   // finances
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);let pop=0;for(const t of mine)pop+=t.pop;
     let gold=0;for(const t of mine)gold+=(t.prod.gold||0)*price.gold*.5;
-    const inc=(n.gdp*n.tax+pop/100*.25*n.tax/.2)*1.1*techTax(n)*polInc(n)+gold,exp=mine.length*2.2+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;
-    const fdiv=n.id===player?ST.reduce((a,t)=>a+(t.owner>=0&&t.owner!==player&&t.div>0&&(n.pacts||[]).includes(t.owner)?t.div:0),0):ST.reduce((a,t)=>a+(t.adiv&&t.adiv[n.id]&&t.owner>=0&&hasPact(n.id,t.owner)?t.adiv[n.id]:0),0);const dpaid=mine.reduce((a,t)=>{if(t.div>0&&player>=0&&n.id!==player&&t.fi&&hasPact(player,n.id))a+=t.div;if(t.adiv)for(const id in t.adiv)if(t.adiv[id]>0&&+id!==n.id&&hasPact(+id,n.id))a+=t.adiv[id];return a},0);n.inc=inc-exp+fdiv-dpaid;if(n.id===player){const upk=mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;n.bud={'Foreign dividends':fdiv,'Dividends paid abroad':-dpaid,Taxes:inc-gold,'Gold mines':gold,'State administration':-mine.length*2.2,'Public services':-pop/100*.12,'Building upkeep':-upk};const dcc=mine.reduce((a,t)=>a+(t.dc?decCost(t):0),0);if(dcc){n.inc-=dcc;n.bud['State decrees']=-dcc}}polFin(n);if(n.loan&&n.loan.w>0){n.inc-=n.loan.amt;n.loan.w--;if(n.bud)n.bud['Bank loan repayment']=-n.loan.amt}if(n.debt&&n.debt.w>0&&player>=0){const L=NAT[player];if(n.treas+n.inc<-200&&R()<.02){toast(`${n.short} defaults on your loan! ${money(n.debt.pay*n.debt.w)} is lost.`);n.rel=relOf(n)-15;n.debt=null}else{n.inc-=n.debt.pay;L.treas+=n.debt.pay;L.lent=(L.lent||0)+n.debt.pay;if(--n.debt.w<=0){n.debt=null;n.rel=Math.min(100,relOf(n)+8);toast(`${n.short} repays your loan in full.`)}}}n.treas+=n.inc;
-    {const ps=pol(n,'spend'),rate=n.ai?.015:ps==='works'?.01:ps==='grand'?.025:0;if(rate&&n.treas>4000){const sp=(n.treas-4000)*rate;n.treas-=sp;if(n.bud)n.bud['Public works']=-sp;n.wel=Math.min(ps==='grand'?1.5:1,sp/80);if(ps==='grand')n.pp=(n.pp||0)+sp/6000}else n.wel=0}n.pop=pop;n.states=mine.length;
+    let tb=0;for(const t of mine)tb+=(Math.max(0,t.gdp||0)*n.tax+t.pop/100*.25*n.tax/.2)*Math.max(0,1+modSum(n,t,'tax')); // each state's taxes, with its tax modifiers
+    const mup=natSum(n,'upkeep'),inc=tb*1.1*techTax(n)*polInc(n)+gold,exp=mine.length*2.2+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35+mup;
+    const fdiv=n.id===player?ST.reduce((a,t)=>a+(t.owner>=0&&t.owner!==player&&t.div>0&&(n.pacts||[]).includes(t.owner)?t.div:0),0):ST.reduce((a,t)=>a+(t.adiv&&t.adiv[n.id]&&t.owner>=0&&hasPact(n.id,t.owner)?t.adiv[n.id]:0),0);const dpaid=mine.reduce((a,t)=>{if(t.div>0&&player>=0&&n.id!==player&&t.fi&&hasPact(player,n.id))a+=t.div;if(t.adiv)for(const id in t.adiv)if(t.adiv[id]>0&&+id!==n.id&&hasPact(+id,n.id))a+=t.adiv[id];return a},0);n.inc=inc-exp+fdiv-dpaid;if(n.id===player){const upk=mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;n.bud={'Foreign dividends':fdiv,'Dividends paid abroad':-dpaid,Taxes:inc-gold,'Gold mines':gold,'State administration':-mine.length*2.2,'Public services':-pop/100*.12,'Building upkeep':-upk};if(mup)modBud(n);const dcc=mine.reduce((a,t)=>a+(t.dc?decCost(t):0),0);if(dcc){n.inc-=dcc;n.bud['State decrees']=-dcc}}polFin(n);if(n.loan&&n.loan.w>0){n.inc-=n.loan.amt;n.loan.w--;if(n.bud)n.bud['Bank loan repayment']=-n.loan.amt}if(n.debt&&n.debt.w>0&&player>=0){const L=NAT[player];if(n.treas+n.inc<-200&&R()<.02){toast(`${n.short} defaults on your loan! ${money(n.debt.pay*n.debt.w)} is lost.`);n.rel=relOf(n)-15;n.debt=null}else{n.inc-=n.debt.pay;L.treas+=n.debt.pay;L.lent=(L.lent||0)+n.debt.pay;if(--n.debt.w<=0){n.debt=null;n.rel=Math.min(100,relOf(n)+8);toast(`${n.short} repays your loan in full.`)}}}n.treas+=n.inc;
+    {const ps=pol(n,'spend'),rate=n.ai?.015:ps==='works'?.01:ps==='grand'?.025:0;if(rate&&n.treas>4000){const sp=(n.treas-4000)*rate;n.treas-=sp;n.pwk=sp;if(n.bud)n.bud['Public works']=-sp;n.wel=Math.min(ps==='grand'?1.5:1,sp/80);if(ps==='grand')n.pp=(n.pp||0)+sp/6000}else{n.wel=0;n.pwk=0}}n.pop=pop;n.states=mine.length;
     n.sol=mine.length?mine.reduce((a,t)=>a+t.sol*t.pop,0)/pop:0;
     n.hist.push(n.treas);if(n.hist.length>104)n.hist.shift();(n.gh||(n.gh=[])).push(n.gdp);if(n.gh.length>104)n.gh.shift();
     if(week%26===0){(n.lh||(n.lh=[])).push([Math.round(prestige(n)),Math.round(n.gdp||0),Math.round((n.sol||0)*10)/10,Math.round(n.pop||0),Math.round(realOf(n))]);if(n.lh.length>140)n.lh.shift()}
-    const csp=conSpeed();for(const c of n.q){c.left-=csp;if(c.left<=0){const t=S[c.s];t.b[c.k]=(t.b[c.k]||0)+1;if(c.k==='rail')t.infra=t.b.rail;if(c.fi&&t.owner!==n.id){t.fi=t.fi||{};t.fi[c.k]=(t.fi[c.k]||0)+1}if(c.ao&&t.owner!==n.id){t.ao=t.ao||{};const a=t.ao[c.k]=t.ao[c.k]||{};a[n.id]=(a[n.id]||0)+1;if(t.owner===player)toast(`${n.short}'s investors open a ${B[c.k].n.toLowerCase()} in ${t.name}: new jobs for your people.`)}
+    {const mp=natSum(n,'prestige');if(mp)n.pp=(n.pp||0)+mp}
+    const csp=conSpeed();for(const c of n.q){c.left-=csp*Math.max(.1,1+modSum(n,S[c.s],'build_speed'));if(c.left<=0){const t=S[c.s];t.b[c.k]=(t.b[c.k]||0)+1;if(c.k==='rail')t.infra=t.b.rail;if(c.fi&&t.owner!==n.id){t.fi=t.fi||{};t.fi[c.k]=(t.fi[c.k]||0)+1}if(c.ao&&t.owner!==n.id){t.ao=t.ao||{};const a=t.ao[c.k]=t.ao[c.k]||{};a[n.id]=(a[n.id]||0)+1;if(t.owner===player)toast(`${n.short}'s investors open a ${B[c.k].n.toLowerCase()} in ${t.name}: new jobs for your people.`)}
       if(n.id===player){toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`);sfx('done')}}}
     n.q=n.q.filter(c=>c.left>0);
     // private investors: a share of the nation's profits goes into a pool that builds the best-paying plants with its own crews
     if(n.id===player){const pr=pvRate(n)*pvMul(n);n.pool=Math.min(30000*pvMul(n),(n.pool||0)+(n.gdp||0)*pr*(1-(n.tax||.2)));
      if(pr&&(week+n.id)%2===0&&n.q.filter(c=>c.pv).length<(hasT(n,'joint')?5:3)){let best=null;const gc=glutCut(n);
-      for(const t of mine)for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5||!e.free||e.uf<gc)continue;const wk=costOf(n,k)/e.p;if(!best||wk<best.wk)best={t,k,wk}}
+      for(const t of mine)for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5||!e.free||e.uf<gc)continue;const wk=costOf(n,k,t)/e.p;if(!best||wk<best.wk)best={t,k,wk}}
       // idle hands make investors bolder: accept slower payback the more of the workforce is jobless
       const ue=jobless(n);
-      if(best&&best.wk<200+300*ue&&n.pool>=costOf(n,best.k)){const w=wkOf(n,best.k);n.pool-=costOf(n,best.k);n.q.push({s:best.t.id,k:best.k,left:w,tot:w,pv:1});if(n.id===player&&n.id===sel?.owner)panel()}}}
+      if(best&&best.wk<200+300*ue&&n.pool>=costOf(n,best.k,best.t)){const w=wkOf(n,best.k);n.pool-=costOf(n,best.k,best.t);n.q.push({s:best.t.id,k:best.k,left:w,tot:w,pv:1});if(n.id===player&&n.id===sel?.owner)panel()}}}
     researchTick(n);
     if(n.ai)aiTurn(n)}
-  wonTick();aiPacts();
+  wonTick();aiPacts();modTick();
   if(player>=0){ambTick(NAT[player]);
   if(week%13===0)for(const o of NAT){o.gq=o.gq||[];o.gq.push(Math.round(o.gdp));if(o.gq.length>300)o.gq.shift()}relTick()}
   if(player>=0)jourTick();
@@ -1146,23 +1168,23 @@ function tick(){
 
 // farmland and plantations stretch further with fertiliser and machines
 // and late techs let fleets fish further out and wells reach deeper
-const depCap=(n,k,r)=>k==='farm'||k==='cotton'||k==='rubber'?Math.round(r.disc*(1+(hasT(n,'fert')?.25:0)+(hasT(n,'reaper')?.35:0)))+(hasT(n,'rotation')?1:0):k==='fish'&&hasT(n,'refrig')?Math.round(r.disc*1.4):k==='oil'&&hasT(n,'combust')?Math.round(r.disc*1.35):r.disc;
+const depCap=(n,k,r,t)=>t&&modSum(n,t,'cap_'+k)?Math.max(0,Math.round(depCap(n,k,r)*(1+modSum(n,t,'cap_'+k)))):k==='farm'||k==='cotton'||k==='rubber'?Math.round(r.disc*(1+(hasT(n,'fert')?.25:0)+(hasT(n,'reaper')?.35:0)))+(hasT(n,'rotation')?1:0):k==='fish'&&hasT(n,'refrig')?Math.round(r.disc*1.4):k==='oil'&&hasT(n,'combust')?Math.round(r.disc*1.35):r.disc;
 function canBuild(n,t,k){const d=B[k];if(t.owner!==n.id)return'Not your state';
   let cur=(t.b[k]||0)+n.q.filter(c=>c.s===t.id&&c.k===k).length;if(d.res)for(const o of NAT)if(o!==n)for(const c of o.q)if((c.ao||c.fi)&&c.s===t.id&&c.k===k)cur++;
-  if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(n,k,r))return'Deposit fully used'}
+  if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(n,k,r,t))return'Deposit fully used'}
   if(maxOf(n,k)&&cur>=maxOf(n,k)+((t.xcap&&t.xcap[k])||0))return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';{const w=bldRule(n,t,k);if(w)return w}
-  if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<costOf(n,k))return'Not enough money';return''}
+  if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<costOf(n,k,t))return'Not enough money';return''}
 const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(hasT(n,'joint')?1:0)+(n.q?n.q.filter(c=>c.pv).length:0);
 const bxCost=n=>Math.round(1200*((n.bx||0)+1)**1.5/10)*10;
 function hireBuilders(n){const c=bxCost(n);if(n.treas<c)return false;n.treas-=c;n.bx=(n.bx||0)+1;return true}
 function canInvest(n,t,k){const d=B[k];if(t.owner<0||t.owner===n.id)return'Not a foreign state';if(!hasPact(n.id,t.owner))return'Needs a trade pact';if(k==='rail')return'Railways are state works';if(d.svc)return'Only its own government can build this';
   const cur=(t.b[k]||0)+NAT.reduce((a,o)=>a+o.q.filter(c=>c.s===t.id&&c.k===k&&(o===n||o.id===t.owner||c.ao||c.fi)).length,0);
-  if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(NAT[t.owner],k,r))return'Deposit fully used'}
+  if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(NAT[t.owner],k,r,t))return'Deposit fully used'}
   if(d.max&&cur>=d.max)return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
   if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<invCost(n,k))return'Not enough money';return''}
 const invCost=(n,k)=>Math.round(costOf(n,k)*1.25/10)*10;
 function invest(n,t,k){if(canInvest(n,t,k))return false;const w=wkOf(n,k);n.treas-=invCost(n,k);n.q.push({s:t.id,k,left:w,tot:w,fi:1});NAT[t.owner].rel=Math.min(100,relOf(NAT[t.owner])+3);return true}
-function build(n,t,k){if(canBuild(n,t,k))return false;if(n.id===player)sfx('build');const w=wkOf(n,k);n.treas-=costOf(n,k);n.q.push({s:t.id,k,left:w,tot:w});return true}
+function build(n,t,k){if(canBuild(n,t,k))return false;if(n.id===player)sfx('build');const w=wkOf(n,k);n.treas-=costOf(n,k,t);n.q.push({s:t.id,k,left:w,tot:w});return true}
 function valueOf(k,t){const d=B[k];let v=0;for(const g in d.out)v+=d.out[g]*price[g]*clamp(((lastD[g]||0)+1)/((lastS[g]||0)+1),0,1.4)**2;for(const g in d.in||{})v-=d.in[g]*price[g];if(k==='rail')v=8;return v/B[k].cost}
 let DIFF='std';const DFS={easy:{n:'Gentle',gold:900,ai:.7},std:{n:'Standard',gold:0,ai:1},hard:{n:'Hard',gold:-300,ai:1.35}};const DF=()=>DFS[DIFF]||DFS.std;
 document.querySelectorAll('#diffRow [data-df]').forEach(b=>{b.setAttribute('aria-checked',b.classList.contains('on'));b.onclick=()=>{DIFF=b.dataset.df;document.querySelectorAll('#diffRow [data-df]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})}});
@@ -1186,7 +1208,7 @@ function aiTurn(n){const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(w
   // the same reckoning the player's "Best investments" list uses: build what pays back fastest, while builders are free
   for(let k2=0;k2<(DIFF==='hard'?3:DIFF==='easy'?1:2)&&n.q.length<slots(n)&&n.treas>400;k2++){let best=null;
     for(const t of mine)for(const k of BK){if(canBuild(n,t,k))continue;let wk;
-      if(k==='rail'){if(n.treas<1500)continue;wk=costOf(n,k)/Math.max(.1,t.gdp*.08)}else{const e=estProfit(n,t,k);if(e.p<=.5||e.uf<(n._gc??.35)||(!e.free&&t.eff<.95))continue;wk=costOf(n,k)/e.p}
+      if(k==='rail'){if(n.treas<1500)continue;wk=costOf(n,k,t)/Math.max(.1,t.gdp*.08)}else{const e=estProfit(n,t,k);if(e.p<=.5||e.uf<(n._gc??.35)||(!e.free&&t.eff<.95))continue;wk=costOf(n,k,t)/e.p}
       wk*=(1+R()*.25)*tpMul(n,k);if(!best||wk<best.wk)best={t,k,wk}}
     if(!best||best.wk>(n.treas>8000?clamp(n.treas/45,150,300):n.treas>3000?90:55)*DF().ai*(n.tp==='cau'?.9:1)){
       // nothing pays: a power with money to spare lays railways instead (more output from every plant, better lives), busiest poorly-linked state first
@@ -1201,7 +1223,7 @@ function aiTurn(n){const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(w
     sfx('bad');toast(`${n.short} seizes your ${lv} plant level${lv>1?'s':''} in ${t.name}. Investments abroad need friends.`)}}
   // rich powers send capital abroad: build in a trade partner's state (the player's), earn half the profit as dividends
   if(week>156&&n.treas>10000&&n.q.length<slots(n)&&R()<(n.tp==='mer'?.06:.03)&&HEG!==n.id){let best=null;
-    for(const t of ST){if(t.owner<0||t.owner===n.id||!hasPact(n.id,t.owner)||R()<.5)continue;for(const k of BK){if(k==='rail'||canInvest(n,t,k))continue;const e=estProfit(NAT[t.owner],t,k);if(e.p<=.5||!e.free||e.uf<.35)continue;const wk=invCost(n,k)/e.p;if(!best||wk<best.wk)best={t,k,wk}}}
+    for(const t of ST){if(t.owner<0||t.owner===n.id||!hasPact(n.id,t.owner)||R()<.5)continue;for(const k of BK){if(k==='rail'||canInvest(n,t,k))continue;const e=estProfit(NAT[t.owner],t,k);if(e.p<=.5||!e.free||e.uf<(NAT[t.owner]._gc??glutCut(NAT[t.owner])))continue;const wk=invCost(n,k)/e.p;if(!best||wk<best.wk)best={t,k,wk}}}
     if(best&&best.wk<clamp(n.treas/40,160,320)){const w=wkOf(n,best.k);n.treas-=invCost(n,best.k);n.q.push({s:best.t.id,k:best.k,left:w,tot:w,ao:1});if(best.t.owner===player){n.rel=Math.min(100,relOf(n)+2);coinFly(n,NAT[player]);
       toast(`${n.short}'s investors begin a ${B[best.k].n.toLowerCase()} in ${best.t.name}.`)}else coinFly(n,NAT[best.t.owner])}}
   // distressed sales between AI powers: a rich power buys a border state from a poor neighbour
@@ -1898,13 +1920,15 @@ function ui(){grpBar();$('date').textContent=`${date.getDate()} ${MON[date.getMo
 let panelHover=false;$('panel').addEventListener('pointerenter',()=>panelHover=true);$('panel').addEventListener('pointerleave',()=>{panelHover=false});
 function resRow(k,r,t){const c=G[k][2],tot=r.tot,mx=Math.max(8,tot);
   // technology can let a state work more than its surveyed deposits (fertiliser, far fishing grounds, deep wells)
-  const bk=Object.keys(B).find(b=>B[b].res===k),o=t&&t.owner>=0?NAT[t.owner]:null,cap=bk&&o&&r.disc?depCap(o,bk,r):r.disc,ex=cap>r.disc?` · <span style="color:var(--good)" title="Your technology lets this state hold ${cap} ${B[bk].n.toLowerCase()} levels">room for ${cap}</span>`:'';
+  const bk=Object.keys(B).find(b=>B[b].res===k),o=t&&t.owner>=0?NAT[t.owner]:null,cap=bk&&o&&r.disc?depCap(o,bk,r,t):r.disc,ex=cap>r.disc?` · <span style="color:var(--good)" title="Your technology lets this state hold ${cap} ${B[bk].n.toLowerCase()} levels">room for ${cap}</span>`:'';
   return`<div class="row"><span class="dot" style="background:${c}"></span><div><div style="display:flex;justify-content:space-between"><span>${G[k][0]}</span><span class="sm">${r.disc} found · ${tot-r.disc>0&&r.disc<tot?'more may lie hidden'+ex:ex?ex.slice(3):'fully surveyed'}</span></div><div class="bar"><i style="width:${r.disc/mx*100}%;background:${c}"></i><u style="left:${r.disc/mx*100}%;width:${(tot-r.disc)/mx*100}%"></u></div></div><span class="sm">£${price[k].toFixed(1)}</span></div>`}
 let nationPanel=false;
 // share of a nation's workforce without a job
 function jobless(n){let j=0,w=0;for(const t of ST)if(t.owner===n.id){j+=t.jobs||0;w+=t.wf||0}return w>0?clamp(1-j/w,0,1):0}
 // how idle a new plant may expect to run and still be worth building: tolerant where many are jobless
-const glutCut=n=>.35-.2*jobless(n);
+const glutCut=n=>(GCB||.65)-(GCJ??.2)*jobless(n);
+// the player is warned of a glutted market a little later than investors give up on it
+const glutWarn=n=>glutCut(n)-.15;
 // levels in a state that its owner holds (not foreign-owned)
 function ownLv(t,k){return (t.b[k]||0)-((t.fi&&t.fi[k])||0)-(t.ao&&t.ao[k]?Object.values(t.ao[k]).reduce((a,v)=>a+v,0):0)}
 function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p.style.display='block';const own=t.owner>=0?NAT[t.owner]:null;const n=player>=0?NAT[player]:null;
@@ -1912,7 +1936,7 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   // hidden deposits shown only as "unsurveyed" hint
   const known=res.filter(k=>t.res[k].disc>0),hidden=res.filter(k=>!t.res[k].disc);
   let h=`<button class="x" id="px">Close</button><h2>${esc(t.name)}</h2>
-  <div class="sm"><span class="chip" style="background:${own?own.col:'#ddd'}"></span>${own?esc(own.name):'Unclaimed province'} · ${t.terrain}${t.coast?' · Coastal':''}</div>
+  <div class="sm"><span class="chip" style="background:${own?own.col:'#ddd'}"></span>${own?esc(own.name):'Unclaimed province'} · ${t.terrain}${t.coast?' · Coastal':''}</div>${modRowHTML(t)}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">
    <div class="stat"><b>${popS(t.pop)}</b><span>People${Math.abs(t.mig||0)>=.05?`<br><span style="color:${t.mig>0?'var(--good)':'var(--bad)'}">${popS(Math.abs(t.mig)*52)} a year ${t.mig>0?'arriving':'leaving'}</span>`:''}</span></div><div class="stat"><b>${t.sol.toFixed(1)}</b><span>Living standard</span></div><div class="stat"><b>${money(t.gdp)}</b><span>Output / week</span></div></div>
   ${(t.unr||0)>.02&&t.owner>=0?`<div class="sm" style="color:var(--bad);margin:4px 0">Unrest ${Math.round(t.unr*100)}% · output −${Math.round(t.unr*40)}%${t.id===NAT[t.owner].cap?'':' · at 100% the state breaks away'}. Unrest grows while living standard is below 5.</div>`:''}  ${t.why?`<details class="why" ${window.whyOpen?'open':''} ontoggle="window.whyOpen=this.open"><summary>Why living standard is ${t.sol.toFixed(1)}${Math.abs((t.tgt||t.sol)-t.sol)>.3?` (heading to ${t.tgt.toFixed(1)})`:''}</summary>${t.why.filter(p=>Math.abs(p[1])>=.05).map(p=>`<div class="bld"><span>${p[0]}</span><span style="color:${p[1]<0?'var(--bad)':'var(--good)'}">${p[1]>0?'+':''}${p[1].toFixed(1)}</span></div>`).join('')}${t.tgt>=20?'<div class="sm">Capped at 20.</div>':''}</details>`:''}
@@ -1920,14 +1944,14 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px">Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
   ${hidden.length&&t.prospected?hidden.map(k=>resRow(k,t.res[k],t)).join(''):''}`;
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
-  h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${o.length&&utilOf(d)<.5?` · <span style="color:var(--dim)" title="More ${o.map(g=>G[g][0].toLowerCase()).join(' and ')} can be made across Aurelith than anyone buys, so producers everywhere run part-time until demand catches up">idle capacity, ${Math.round(utilOf(d)*100)}% in use</span>`:''}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${d.emp}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
+  h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
   <div class="sm" style="margin-top:6px">Jobs ${f0(t.jobs||0)}k of ${f0(t.wf||0)}k workers${(t.wf||0)-(t.jobs||0)>=8?` · <span title="They scrape by on odd work and small plots. New plants here would hire them and raise living standards">${f0(t.wf-t.jobs)}k without paid work</span>`:''}${t.eff<1?' · <span style="color:var(--bad)">short of workers</span>':''}</div>`;
   h+=jourStateHTML(t);
   if(n){const q=n.q.filter(c=>c.s===t.id),qh=q.length?`<h3>Under construction</h3>${q.map(c=>`<div class="bld"><span>${B[c.k].n}</span><span class="sm">${Math.ceil(c.left)} weeks</span></div>`).join('')}`:'';if(t.owner!==player)h+=qh;
-    if(t.owner===player){h+=`<h3>Build · ${n.q.length}/${slots(n)} builders busy</h3><button id="hire" style="width:100%;margin-bottom:8px" ${n.treas<bxCost(n)?'disabled':''}>Hire another builder crew · ${money(bxCost(n))}</button><div class="opts">${(()=>{const pb={};for(const k of BK){if(k==='rail'||B[k].svc)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);pb[k]=e.p>.5?costOf(n,k)/e.p:Infinity;if(e.uf<glutCut(n))(pb.gl=pb.gl||{})[k]=Math.round(e.uf*100)}
+    if(t.owner===player){h+=`<h3>Build · ${n.q.length}/${slots(n)} builders busy</h3><button id="hire" style="width:100%;margin-bottom:8px" ${n.treas<bxCost(n)?'disabled':''}>Hire another builder crew · ${money(bxCost(n))}</button><div class="opts">${(()=>{const pb={};for(const k of BK){if(k==='rail'||B[k].svc)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);pb[k]=e.p>.5?costOf(n,k,t)/e.p:Infinity;if(e.uf<glutWarn(n))(pb.gl=pb.gl||{})[k]=Math.round(e.uf*100)}
       const best=Object.keys(pb).filter(k=>pb[k]<400&&!(pb.gl&&pb.gl[k]!==undefined)).sort((a,b)=>pb[a]-pb[b])[0];
       return BK.map(k=>{const why=canBuild(n,t,k),d=B[k];if(why==='No known deposit'||why==='Needs coast'||bldHide(n,t,k))return'';const w=pb[k];
-      return`<button data-b="${k}" ${why?'disabled':''} title="${esc(why||(w!==undefined?(w<Infinity?`Estimated to pay for itself in about ${Math.round(w)} weeks at today's prices`:'Would barely make a profit at today\'s prices'):''))}"${k===best?' style="box-shadow:inset 0 0 0 1px var(--gold)"':''}>${d.n}<small>${money(costOf(n,k))} · ${wkOf(n,k)} wk${why?' · '+why:''}</small>${d.sd?`<small class="bsd">${d.sd}</small>`:''}${w!==undefined?`<small style="color:${w<120?'var(--good)':w<400?'var(--gold)':'var(--ink2,#998)'}">${w<Infinity?`pays back ~${Math.round(w)} wk`:'little profit now'}${k===best?' · best here':''}</small>${pb.gl&&pb.gl[k]!==undefined?`<small style="color:var(--bad)" title="Plants already built or under way across Aurelith can make far more than anyone buys; a new one would run about ${pb.gl[k]}% of the time">glutted market</small>`:''}`:''}</button>`}).join('')})()}</div>${qh}
+      return`<button data-b="${k}" ${why?'disabled':''} title="${esc(why||(w!==undefined?(w<Infinity?`Estimated to pay for itself in about ${Math.round(w)} weeks at today's prices`:'Would barely make a profit at today\'s prices'):''))}"${k===best?' style="box-shadow:inset 0 0 0 1px var(--gold)"':''}>${d.n}<small>${money(costOf(n,k,t))} · ${wkShow(n,k,t)} wk${why?' · '+why:''}</small>${d.sd?`<small class="bsd">${d.sd}</small>`:''}${w!==undefined?`<small style="color:${w<120?'var(--good)':w<400?'var(--gold)':'var(--ink2,#998)'}">${w<Infinity?`pays back ~${Math.round(w)} wk`:'little profit now'}${k===best?' · best here':''}</small>${pb.gl&&pb.gl[k]!==undefined?`<small style="color:var(--bad)" title="Plants already built or under way across Aurelith can make far more than anyone buys; a new one would run about ${pb.gl[k]}% of the time">glutted market</small>`:''}`:''}</button>`}).join('')})()}</div>${qh}
       <h3>Survey</h3><button id="pros" ${t.prospected||n.treas<120?'disabled':''}>${t.prospected?'Already surveyed':'Send geologists · £120k'}</button>
       <h3>State decree</h3><div class="sm" style="margin-bottom:6px">One decree per state, paid each week while it stands: ${money(decCost(t))}/wk here.</div><div style="display:grid;gap:6px">${Object.entries(DEC).map(([k,d])=>`<button data-dec="${k}" ${t.dc===k?'class="on"':''} style="text-align:left">${t.dc===k?'Revoke: ':''}${d.n}<small style="display:block;opacity:.8;font-weight:400">${d.d}</small></button>`).join('')}</div>${(()=>{const ow=aoOwners(t);if(!ow.length)return'';
       return`<h3>Foreign capital</h3><div class="sm" style="margin-bottom:6px">${ow.map(i=>esc(NAT[i].short)).join(', ')} own${ow.length>1?'':'s'} plants here and take${ow.length>1?'':'s'} half their profit.</div><button id="natl" style="width:100%" title="The plants become yours and pay no more dividends. Each owner ends any trade pact with you and relations fall by 35. Workers approve.">Nationalise foreign plants</button>`})()}`}
@@ -1982,8 +2006,8 @@ function partHTML(n){const P={};for(const f of allFlows){if(f.e!==n&&f.i!==n)con
   const L=Object.values(P).sort((a,b)=>b.x+b.m-a.x-a.m).slice(0,4);if(!L.length)return'';
   return`<div class="sm" style="margin:6px 0 2px">Main partners (see the Trade flows map)</div>${L.map(p=>`<div class="bld"><span><span class="chip" style="background:${p.o.col}"></span>${esc(p.o.short)}</span><span class="sm">you sell ${money(p.x)} · buy ${money(p.m)}</span></div>`).join('')}`}
 // the best place to make your largest import yourself
-function subHTML(n,im){for(const x of im){let best=null;for(const k of BK){if(k==='rail'||!B[k].out[x[0]])continue;for(const t of ST){if(t.owner!==n.id)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5)continue;const wk=costOf(n,k)/e.p;if(!best||wk<best.wk)best={t,k,p:e.p,wk,why}}}
-   if(best)return`<div class="bld" style="align-items:center;margin-top:6px"><span class="sm">Make your own ${G[x[0]][0].toLowerCase()}: ${B[best.k].n.toLowerCase()} in ${esc(best.t.name)}, +${money(best.p)}/wk, pays back in ~${Math.round(best.wk)} wk</span><button data-inv="${best.t.id}:${best.k}" ${best.why?`disabled title="${esc(best.why)}"`:''}>Build · ${money(costOf(n,best.k))}</button></div>`}
+function subHTML(n,im){for(const x of im){let best=null;for(const k of BK){if(k==='rail'||!B[k].out[x[0]])continue;for(const t of ST){if(t.owner!==n.id)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5)continue;const wk=costOf(n,k,t)/e.p;if(!best||wk<best.wk)best={t,k,p:e.p,wk,why}}}
+   if(best)return`<div class="bld" style="align-items:center;margin-top:6px"><span class="sm">Make your own ${G[x[0]][0].toLowerCase()}: ${B[best.k].n.toLowerCase()} in ${esc(best.t.name)}, +${money(best.p)}/wk, pays back in ~${Math.round(best.wk)} wk</span><button data-inv="${best.t.id}:${best.k}" ${best.why?`disabled title="${esc(best.why)}"`:''}>Build · ${money(costOf(n,best.k,best.t))}</button></div>`}
   return''}
 const aoOwners=t=>t.ao?[...new Set(Object.values(t.ao).flatMap(o=>Object.keys(o).filter(i=>o[i]>0).map(Number)))]:[];
 function aoHTML(n){const by={};for(const t of ST){if(t.owner!==n.id||!t.ao)continue;for(const k in t.ao)for(const id in t.ao[k]){const v=t.ao[k][id];if(!v)continue;const o=by[id]||(by[id]={lv:0,div:0,ts:new Set()});o.lv+=v;o.ts.add(t.name)}
@@ -1997,7 +2021,7 @@ function showNation(){if(player<0)return;nationPanel=true;sel=null;const n=NAT[p
   const mine=ST.filter(t=>t.owner===player).sort((a,b)=>b.gdp-a.gdp);
   const rank=[...NAT].sort((a,b)=>b.gdp-a.gdp);
   p.innerHTML=`<button class="x" id="px">Close</button><h2>${esc(n.name)}</h2><div class="sm">${mine.length} states · ${popS(n.pop||0)} people${(()=>{const m=mine.reduce((a,t)=>a+(t.mig||0),0)*52;return Math.abs(m)>=1?` · <span style="color:${m>0?'var(--good)':'var(--bad)'}">${popS(Math.abs(m))} a year ${m>0?'arriving from abroad':'leaving for abroad'}</span>`:''})()}</div>
-  ${budHTML(n)}${pvHTML(n)}${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>National reserve</h3>${e.map(([g,q])=>`<div class="bld" data-good="${g}" style="cursor:pointer"><span>${G[g][0]} <span class="sm">${f0(q)}</span></span><span class="sm">${money(q*price[g]*.95)}</span></div>`).join('')}<div class="sm">Open a good on the Grand exchange to buy or sell.</div>`})()}<h3>Treasury, last two years</h3><canvas id="spark"></canvas>
+  ${natModHTML(n)}${budHTML(n)}${pvHTML(n)}${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>National reserve</h3>${e.map(([g,q])=>`<div class="bld" data-good="${g}" style="cursor:pointer"><span>${G[g][0]} <span class="sm">${f0(q)}</span></span><span class="sm">${money(q*price[g]*.95)}</span></div>`).join('')}<div class="sm">Open a good on the Grand exchange to buy or sell.</div>`})()}<h3>Treasury, last two years</h3><canvas id="spark"></canvas>
   <h3>Output race, last two years</h3><canvas id="gchart"></canvas><h3>Great powers by output</h3>${rank.map((o,i)=>`<div class="row">${flag(o)}<div>${esc(o.short)}${o.id===player?' (you)':''}<div class="bar"><i style="width:${o.gdp/rank[0].gdp*100}%;background:${o.col}"></i></div></div><span class="sm">${money(o.gdp)}</span></div>`).join('')}
   <h3>Your states</h3>${mine.map(t=>`<div class="bld" data-s="${t.id}" style="cursor:pointer"><span>${esc(t.name)}${t.dc?` <span class="sm" style="color:var(--gold)">· ${DEC[t.dc].n}</span>`:''}${(t.unr||0)>=.3?' <span class="sm" style="color:var(--bad)">· unrest</span>':''}</span><span class="sm">${money(t.gdp)} · SoL ${t.sol.toFixed(1)}</span></div>`).join('')}
   ${tradeHTML(n)}
@@ -2022,14 +2046,14 @@ function drawG(){const c=$('gchart');if(!c)return;const w=c.clientWidth,hh=130,p
 function sparkSVG(a,base,col){if(a.length<2)return'<svg class="spk"></svg>';const mn=Math.min(base*.6,...a),mx=Math.max(base*1.4,...a),y=v=>(19-(v-mn)/(mx-mn)*18).toFixed(1);
   return`<svg class="spk" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" style="stroke:#c9a45c66" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ')}"/></svg>`}
 /* best investments: estimated weekly profit of each building you could start now, ranked by payback time */
-function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k,t))*polOut(n,t,k)*(1+pactRate(n)*pactN(n))*wonOut(n),o=0,i=0;
+function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k,t))*polOut(n,t,k)*(1+(pactRate(n)+modSum(n,t,'pact'))*pactN(n))*wonOut(n)*modOut(n,t,k)*(modIdle(n,t,k)?0:1),o=0,i=0;
   let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*price[g]*tp(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*inMul(n,k,g)*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
-  const free=(t.wf||0)-(t.jobs||0)>=d.emp;return{p:(o*mult-i-.35)*(free?1:.5),free,uf:ufm}}
+  const free=(t.wf||0)-(t.jobs||0)>=staffOf(d)*(.35+.65*ufm);return{p:(o*mult-i-.35)*(free?1:.5),free,uf:ufm}}
 function investHTML(){if(player<0)return'';const n=NAT[player],L=[];
   for(const t of ST){if(t.owner!==player)continue;for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;
-    const e=estProfit(n,t,k);if(e.p<=.5||e.uf<glutCut(n)||costOf(n,k)/e.p>400)continue;L.push({t,k,p:e.p,free:e.free,why,wk:costOf(n,k)/e.p})}}
+    const e=estProfit(n,t,k);if(e.p<=.5||e.uf<glutWarn(n)||costOf(n,k,t)/e.p>400)continue;L.push({t,k,p:e.p,free:e.free,why,wk:costOf(n,k,t)/e.p})}}
   L.sort((a,b)=>a.wk-b.wk);const seen=new Set(),top=L.filter(x=>!seen.has(x.k)&&seen.add(x.k)).slice(0,6);
-  return`<h3>Best investments</h3><div class="sm">Estimated profit a week at today's prices, and how long the building takes to pay for itself.</div>`+(top.length?top.map(x=>`<div class="bld" style="align-items:center"><span>${B[x.k].n} <span class="sm">· ${esc(x.t.name)}${x.free?'':' · short of workers'}</span><br><span class="sm">+${money(x.p)}/wk · pays back in ~${Math.round(x.wk)} wk</span></span><button data-inv="${x.t.id}:${x.k}" ${x.why?`disabled title="${esc(x.why)}"`:''}>Build · ${money(costOf(n,x.k))}</button></div>`).join(''):'<div class="sm">Nothing profitable to build right now. Try surveying, research or new land.</div>')+'<h3>Goods</h3>'}
+  return`<h3>Best investments</h3><div class="sm">Estimated profit a week at today's prices, and how long the building takes to pay for itself.</div>`+(top.length?top.map(x=>`<div class="bld" style="align-items:center"><span>${B[x.k].n} <span class="sm">· ${esc(x.t.name)}${x.free?'':' · short of workers'}</span><br><span class="sm">+${money(x.p)}/wk · pays back in ~${Math.round(x.wk)} wk</span></span><button data-inv="${x.t.id}:${x.k}" ${x.why?`disabled title="${esc(x.why)}"`:''}>Build · ${money(costOf(n,x.k,x.t))}</button></div>`).join(''):'<div class="sm">Nothing profitable to build right now. Try surveying, research or new land.</div>')+'<h3>Goods</h3>'}
 function pIdx(at){let a=0,b=0;for(const g of GK){const w=(lastD[g]||0)+1,h=PH[g]||[],pr=at===undefined?price[g]:(h.length?h[Math.max(0,h.length-1-at)]:price[g]);a+=w*pr;b+=w*G[g][1]}return b?a/b:1}
 function pIdxHTML(){const hl=(PH[GK[0]]||[]).length-1,span=Math.min(104,hl),now=pIdx(),ago=span>0?pIdx(span):now,d=now/ago-1,lbl=span>=103?'in two years':span>=52?'in a year':span>=8?`in ${span} weeks`:'',c=now<.9?'var(--bad)':now>1.1?'#d9a05a':'var(--good)';
   return`<div class="bld" style="margin-bottom:8px" title="All goods, weighted by how much is bought each week, against their normal prices"><span>Price level <span class="sm">${!lbl?'':'· '+(Math.abs(d)<.005?'steady':(d>0?'up ':'down ')+Math.abs(d*100).toFixed(0)+'% '+lbl)}</span></span><b style="color:${c}">${Math.round(now*100)}% of normal</b></div>${now<.85?'<div class="sm" style="margin:-4px 0 8px">Goods are cheap: plants earn less for the same work. Build what is still dear, or new kinds of plant.</div>':now>1.15?'<div class="sm" style="margin:-4px 0 8px">Goods are dear: a good time to build, and hard on people\'s budgets.</div>':''}`}
@@ -2323,6 +2347,76 @@ function iconGallery(sz=40){return`<div style="display:grid;grid-template-column
 
 
 /* @@SLOT js-sim: package sim puts its new top-level code here */
+window.icon=window.icon||((n,s=18,c='')=>`<svg class="ic ${c}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`);
+/* ---------- modifiers: lasting effects from decisions, events and works ----------
+   A modifier sits on a nation (n.mods) or a state (t.mods): {id,name,icon,desc,until,fx}. until is the week it ends (null = permanent).
+   fx keys (fractions are relative, .1 = +10%): out, out_<b>, build_cost, build_speed, sol, growth, unrest, tax, research, mig_in, mig_out,
+   smoke, prestige, cap_<b>, idle_<b>, upkeep, pact, ig_<group>. Nation modifiers apply in every state the nation holds. */
+function addMod(target,spec){if(!target||!spec||!spec.id)return null;target.mods=target.mods||[];
+  const m={id:String(spec.id),name:spec.name||String(spec.id),icon:spec.icon||'scroll',desc:spec.desc||'',until:spec.weeks>0?week+Math.round(spec.weeks):null,fx:{...(spec.fx||{})}};
+  const i=target.mods.findIndex(x=>x.id===m.id);if(i>=0)target.mods[i]=m;else target.mods.push(m);return m} // same id: refresh (new effects, timer restarts)
+function removeMod(target,id){if(!target||!target.mods)return false;const k=target.mods.length;target.mods=target.mods.filter(m=>m.id!==id);return target.mods.length<k}
+function hasMod(target,id){return!!(target&&target.mods&&target.mods.some(m=>m.id===id))}
+// nation-level plus state-level total for one effect key
+function modSum(n,t,key){let v=0;if(n&&n.mods)for(const m of n.mods){const x=m.fx[key];if(x)v+=x}if(t&&t.mods)for(const m of t.mods){const x=m.fx[key];if(x)v+=x}return v}
+// effects that work on the nation as a whole (tax handled per state; research, prestige, upkeep, approval): the nation's own plus those on any of its states
+function natSum(n,key){if(!n)return 0;let v=modSum(n,null,key);for(const t of ST)if(t.owner===n.id&&t.mods&&t.mods.length)v+=modSum(null,t,key);return v}
+function modOut(n,t,k){return Math.max(0,1+modSum(n,t,'out')+modSum(n,t,'out_'+k))}
+function modIdle(n,t,k){return modSum(n,t,'idle_'+k)>0}
+/* jobs follow utilisation: a plant running at u of capacity keeps a core crew (35% of full staff: foremen, engine-minders, clerks and
+   skilled hands no owner lets go) and hires the remaining 65% in step with output. So idle capacity releases most of its workers to
+   other plants or the land, instead of hoarding them; a plant at 50% employs 67.5% of its staff. */
+function staffF(d){return .35+.65*utilOf(d)}
+// full staff of one level, in thousands of workers
+function staffOf(d){return d.emp*(LABX||2.1)}
+/* balance (tested with full bot games 1836-1900): LABX = workers per level against the listed staff (B.emp), set so that with jobs
+   following output the continent stays near full employment; GCB/GCJ = investors build only where a new plant would run at least
+   65% busy (less where many are jobless); PWQ = each £24k a week of public works buys the materials a £400k building site uses in a week. */
+var LABX=2.1,GCB=.65,GCJ=.2,PWQ=24;
+function wkShow(n,k,t){return Math.max(1,Math.round(wkOf(n,k)/Math.max(.1,1+modSum(n,t,'build_speed'))))}
+const IGAL={ind:['ind','industrialists'],land:['land','landowners'],work:['work','workers']};
+function igMods(n,g){const r=[],ks=IGAL[g.k]||[g.k],put=m=>{let v=0;for(const k of ks)v+=m.fx['ig_'+k]||0;if(v)r.push([v,m.name])};
+  if(n&&n.mods)n.mods.forEach(put);if(n)for(const t of ST)if(t.owner===n.id&&t.mods)t.mods.forEach(put);return r}
+function modSolParts(n,t){const r=[];for(const m of[...(n&&n.mods||[]),...(t&&t.mods||[])])if(m.fx.sol)r.push([m.name,m.fx.sol]);return r}
+function modBud(n){const add=m=>{const v=m.fx.upkeep;if(v)n.bud[m.name]=(n.bud[m.name]||0)-v};(n.mods||[]).forEach(add);for(const t of ST)if(t.owner===n.id&&t.mods)t.mods.forEach(add)}
+// weekly: modifiers that have run their course end; the player hears about their own
+function modTick(){const run=(tg,st)=>{if(!tg.mods||!tg.mods.length)return;const keep=tg.mods.filter(m=>m.until==null||week<m.until);if(keep.length===tg.mods.length)return;
+    for(const m of tg.mods)if(!keep.includes(m)&&player>=0&&(st?st.owner===player:tg.id===player))toast(st?`${m.name} has ended in ${st.name}.`:`${m.name} has ended.`);tg.mods=keep};
+  for(const n of NAT)run(n,null);for(const t of ST)run(t,t)}
+// plain-English effect lines: [text, good?]
+function modFxText(k,v){const pc=x=>{const a=Math.abs(x)*100;return(x>0?'+':'−')+(a<10&&Math.round(a)!==a?a.toFixed(1):Math.round(a))+'%'},sg=(x,d=1)=>(x>0?'+':'−')+Math.abs(x).toFixed(d),bn=x=>B[x]?B[x].n:x;
+  const grp=x=>{for(const g of GRP)if((IGAL[g.k]||[g.k]).includes(x))return g.n;return x};
+  if(k==='out')return[`Output of every plant ${pc(v)}`,v>0];if(k.startsWith('out_'))return[`${bn(k.slice(4))} output ${pc(v)}`,v>0];
+  if(k.startsWith('cap_'))return[`Room for ${bn(k.slice(4)).toLowerCase()} levels ${pc(v)}`,v>0];
+  if(k.startsWith('idle_'))return v>0?[`${bn(k.slice(5))} levels stand idle: no output, no jobs`,false]:null;
+  if(k.startsWith('ig_'))return[`${grp(k.slice(3))} approval ${sg(v,0)}`,v>0];
+  switch(k){case'build_cost':return[`Construction cost ${pc(v)}`,v<0];case'build_speed':return[`Construction speed ${pc(v)}`,v>0];
+   case'sol':return[`Living standard ${sg(v)}`,v>0];case'growth':return[`Population growth ${v>0?'+':'−'}${(Math.abs(v)*5200).toFixed(1)}% a year`,v>0];
+   case'unrest':return[`Unrest ${v>0?'+':'−'}${(Math.abs(v)*100).toFixed(1)}% a week`,v<0];case'tax':return[`Tax income ${pc(v)}`,v>0];
+   case'research':return[`Research ${pc(v)}`,v>0];case'mig_in':return[`People arriving ${pc(v)}`,v>0];case'mig_out':return[`People leaving ${pc(v)}`,v<0];
+   case'smoke':return[`Harm from factory smoke ${pc(v)}`,v<0];case'prestige':return[`Prestige ${sg(v,v%1?1:0)} a week`,v>0];
+   case'upkeep':return v>0?[`Costs ${money(v)} a week`,false]:[`Saves ${money(-v)} a week`,true];case'pact':return[`Output per trade pact ${pc(v)}`,v>0]}
+  return[`${k} ${v}`,v>0]}
+function modLeft(m){if(m.until==null)return'Permanent';const w=Math.max(1,m.until-week);return`For ${w} more week${w>1?'s':''}`}
+function modChip(m,scope){const fx=Object.entries(m.fx||{}).map(([k,v])=>v?modFxText(k,v):null).filter(Boolean),g=fx.filter(f=>f[1]).length,b=fx.length-g,cls=b&&!g?'bad':g&&!b?'good':'mix';
+  const tip=`<b>${esc(m.name)}</b>${scope?` <span class="modsc">· ${esc(scope)}</span>`:''}${m.desc?`<div class="modd">${esc(m.desc)}</div>`:''}<div>${fx.map(f=>`<div style="color:${f[1]?'var(--good)':'var(--bad)'}">${esc(f[0])}</div>`).join('')}</div><div class="modt">${modLeft(m)}</div>`;
+  const wl=m.until==null?'':Math.max(1,m.until-week);
+  return`<span class="modc ${cls}" tabindex="0" role="note" aria-label="${esc(m.name+': '+fx.map(f=>f[0]).join('; ')+'. '+modLeft(m))}" data-tip="${esc(tip)}"><i class="modi">${icon(m.icon||'scroll',14)}</i><span>${esc(m.name)}</span>${wl?`<small>${wl>=104?Math.round(wl/52)+' yr':wl+' wk'}</small>`:''}</span>`}
+function modChips(target,opt){if(!target||!target.mods||!target.mods.length)return'';const sc=opt&&opt.scope;return target.mods.map(m=>modChip(m,sc)).join('')}
+function modRowHTML(t){const own=t.owner>=0?NAT[t.owner]:null,a=modChips(t),b=own?modChips(own,{scope:`nation-wide, all of ${own.short}`}):'';if(!a&&!b)return'';
+  return`<div class="modrow"><span class="modlbl">Modifiers</span>${a}${b?`${a?'<span class="modlbl modsep">Nation-wide</span>':''}${b}`:''}</div>`}
+function natModHTML(n){const a=modChips(n),st=ST.filter(t=>t.owner===n.id&&t.mods&&t.mods.length);
+  return`<h3>National modifiers</h3>${a?`<div class="modrow">${a}</div>`:`<div class="sm">${st.length?'None nation-wide.':'None in force. Decisions, events and great works leave lasting marks here.'}</div>`}${st.length?`<div class="modlbl" style="margin:8px 0 2px">In your states</div>`+st.map(t=>`<div class="modrow modst" data-s="${t.id}" style="cursor:pointer" title="Show ${esc(t.name)} on the map"><span class="modlbl">${esc(t.name)}</span><span class="modchips">${modChips(t)}</span></div>`).join(''):''}`}
+// industry row note: how busy the plant is, and what that means for its jobs
+function utilNote(t,k){const d=B[k],o=Object.keys(d.out),lv=t.b[k]||0,own=t.owner>=0?NAT[t.owner]:null;
+  if(modIdle(own,t,k)){const m=[...(own&&own.mods||[]),...(t.mods||[])].find(m=>m.fx['idle_'+k]>0);return` · <span style="color:var(--bad)" data-tip="${esc(`<b>Standing idle</b><div>${esc(m?m.name:'A modifier')} stops every ${esc(d.n.toLowerCase())} here: no output and no jobs while it lasts. Its ${f0(staffOf(d)*lv)}k workers look for other work.</div>`)}">idle · ${esc(m?m.name:'modifier')}</span>`}
+  if(!o.length)return'';const u=utilOf(d);if(u>=.95)return'';const full=staffOf(d)*lv,emp=full*staffF(d),gl=o.map(g=>G[g][0].toLowerCase()).join(' and ');
+  const tip=`<b>Running at ${Math.round(u*100)}% of capacity</b><div>Plants across Aurelith can make more ${esc(gl)} than anyone buys, so every producer runs part-time until demand catches up.</div><div>Employs ${f0(emp)}k of a full staff of ${f0(full)}k: a core crew stays on, the rest are hired only for work there is to do, so the other ${f0(full-emp)}k are free for other plants or the land.</div>`;
+  return` · <span style="color:${u<.5?'#d9a05a':'var(--dim)'}" data-tip="${esc(tip)}">${u<.5?'idle capacity, ':''}${Math.round(u*100)}% in use</span>`}
+// save / load: compact modifier records
+const modPack=L=>L&&L.length?L.map(m=>({i:m.id,n:m.name,c:m.icon,d:m.desc,u:m.until,f:m.fx})):undefined;
+const modUnpack=L=>Array.isArray(L)?L.map(m=>({id:m.i,name:m.n,icon:m.c||'scroll',desc:m.d||'',until:m.u??null,fx:m.f||{}})):[];
+if(/test-/.test(location.pathname))window.__mod={addMod,removeMod,hasMod,modSum,natSum,modChips,staffF,get week(){return week},set labx(v){LABX=v},set gc(v){GCB=v[0];GCJ=v[1]},set pwq(v){PWQ=v}};
 
 
 
@@ -2948,16 +3042,16 @@ function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT
 const SAVE='ledger-of-nations-save-v1';
 const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},set(v){try{localStorage.setItem(SAVE,v);return true}catch(e){return false}},del(){try{localStorage.removeItem(SAVE)}catch(e){}}};
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
-  st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
-  ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null}))};
+  st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
+  ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods)}))};
   o.jr=jourSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
   date=new Date(o.date);week=o.week;WONBY=o.wb||{};if(Array.isArray(o.lg)){LOG.length=0;LOG.push(...o.lg)}DIFF=o.df||'std';PANIC=o.pn||0;lastPanic=o.lp||0;Object.assign(price,o.price);if(o.ut)Object.assign(util,o.ut);Object.assign(avail,o.avail);if(o.ph)for(const g of GK)if(Array.isArray(o.ph[g])&&o.ph[g].length)PH[g]=o.ph[g];
-  for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t.igs=d.ig||undefined;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
+  for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t.igs=d.ig||undefined;t.mods=modUnpack(d.md);t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
-  o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
+  o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
   jourLoad(o.jr);
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
   ended=date.getFullYear()>=1900;
