@@ -552,10 +552,10 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
  /* goods categories */
  --gc-raw:#c9a27a;--gc-energy:#e8c547;--gc-industrial:#8fb0cc;--gc-consumer:#e08fa6;--gc-luxury:#c39be6;
  /* tech categories and law families */
- --tc-production:#e09a55;--tc-society:#6fb6de;--tc-statecraft:#b994e0;
+ --tc-production:#c98a5a;--tc-society:#6fb6de;--tc-statecraft:#b994e0;
  --era1:#8a7a5c;--era2:#6f8a5a;--era3:#7a8696;--era4:#c9b45a;--era5:#a0644a;
- /* interest groups (workers: fill only; -t for text) */
- --ig-industrialists:#d8b45a;--ig-landowners:#8fae5a;--ig-workers:#c8735a;--ig-workers-t:#dc8a6e;--ig-industrialists-t:#d8b45a;--ig-landowners-t:#8fae5a;
+ /* interest groups: identity hues kept off the good/bad/warn/info/fame axis (steel, olive brown, orchid); mood carries red and green. -t = text variant */
+ --ig-industrialists:#9fb0c4;--ig-landowners:#b89c6a;--ig-workers:#c487b8;--ig-workers-t:#cf98c4;--ig-industrialists-t:#a9bacd;--ig-landowners-t:#c4a978;
  /* five-step scales, low to high */
  --rel-hostile:#ec6f5e;--rel-cool:#e3a55a;--rel-neutral:#b3ab9a;--rel-cordial:#b5d47a;--rel-friendly:#6fd08a;
  --sol-0:#ec6f5e;--sol-1:#e3a55a;--sol-2:#d8c27a;--sol-3:#a8d27a;--sol-4:#6fd08a;
@@ -570,28 +570,29 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 .num>.ic{color:var(--label);opacity:.95}.num small,.dl small{font-size:.82em;opacity:.8;margin-left:1px}
 .num.tn-neutral{color:var(--neutral)}
 .dl{color:var(--tc,var(--neutral));font-weight:600}.dl.dl-n{color:var(--ink)}
+.stat span.dl,.stat span.tn,.stat .dl.tn-pos,.stat .dl.tn-neg{color:var(--tc,var(--neutral));text-transform:none;letter-spacing:0}.stat span.dl.dl-n{color:var(--ink)}
 /* chips */
-.gchip,.bchip,.lchip,.igchip,.relchip,.fxc,.mchip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 4px;border:1px solid #ffffff1a;border-left:3px solid var(--gc,var(--line));border-radius:10px;background:#0000002e;font-size:12.5px;line-height:1.35;white-space:nowrap;vertical-align:middle;color:var(--ink)}
+.gchip,.bchip,.lchip,.igchip,.relchip,.fxc,.mchip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 4px;border:1px solid #ffffff1a;border-left:3px solid var(--gc,var(--line));border-radius:3px 10px 10px 3px;background:#0000002e;font-size:12.5px;line-height:1.35;white-space:nowrap;vertical-align:middle;color:var(--ink)}
 .gchip b,.bchip b{font-variant-numeric:tabular-nums}
 .bchip{cursor:pointer;--gc:var(--brass)}.bchip:hover{border-color:var(--brassHi)}.bchip .ic{color:var(--acc)}
 .lchip .ic{color:var(--gc)}
-.igchip{--gc:var(--igc);border-left-width:1px;padding-left:2px;color:var(--igt,var(--ink))}
+.igchip{--gc:var(--igc);border-left-width:1px;border-radius:12px;padding-left:2px;color:var(--igt,var(--ink))}
 .igchip .igr{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:var(--igc);background:radial-gradient(circle at 50% 30%,#2c404d,#0d151b);box-shadow:0 0 0 1.5px var(--tc),0 0 0 2.5px #0009}
 .igchip .igm{font-weight:700;color:var(--tc)}
 .igchip.igc-s{padding:0;border:0;background:none;gap:0;position:relative}
-.igchip.igc-s .igm{position:absolute;right:-5px;bottom:-4px;min-width:12px;height:12px;border-radius:6px;font:800 9px/12px Inter,sans-serif;text-align:center;color:#10171c;background:var(--tc);box-shadow:0 0 0 1px #000}
+.igchip.igc-s .igm{position:absolute;right:-6px;bottom:-5px;min-width:14px;height:14px;border-radius:7px;font:800 11px/14px Inter,sans-serif;text-align:center;color:#10171c;background:var(--tc);box-shadow:0 0 0 1px #000}
 .relchip{--gc:var(--tc);color:var(--tc);font-weight:600}
 .relchip .rlb{position:relative;display:inline-block;width:26px;height:6px;border-radius:3px;background:#ffffff18;box-shadow:inset 0 0 0 1px #0008}
 .relchip .rlb b{position:absolute;top:0;bottom:0;background:var(--tc);border-radius:3px}.relchip .rlb::after{content:'';position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:#fff8}
 .fxc{--gc:var(--tc);border-color:#ffffff14;color:var(--tc)}.fxc .ic{color:var(--tc)}
 .fxchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.mchip{--gc:var(--tc);color:var(--tc);font-weight:700;font-size:12px}
+.mchip{--gc:var(--tc);color:var(--tc);font-weight:700;font-size:12px;background:var(--tbg,#0000002e)}
 .ptag{display:inline-flex;align-items:center;gap:2px;color:var(--tc);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ptag>.ic{opacity:.85}.ptag i{font-style:normal;font-size:.85em}.ptag small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-left:2px;font-weight:700}
 /* bars and pips */
 .vbar{position:relative}.vbar s{position:absolute;top:-1px;bottom:-1px;width:1px;background:#fff9;text-decoration:none}.vbar s.z{background:#fffc}
 .vbar.dv i{left:auto}
-.pips{letter-spacing:-1px;font-size:10px;white-space:nowrap;vertical-align:1px}.pips span{opacity:.35}
+.pips{letter-spacing:.5px;font-size:12px;line-height:1;white-space:nowrap;vertical-align:0}.pips span{opacity:.3;color:var(--dim)}
 /* headings with an icon */
 h3.h3i::before{display:none!important}h3.h3i>.ic{color:var(--label);flex:none;margin-right:-2px}
 /* inline notes, empty states */
@@ -634,6 +635,14 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 /* journal */
 .jr-sum>div>.ic-ring{flex:none}
 #jour .tabs{margin-top:4px}
+#jour{container-type:inline-size;scrollbar-gutter:stable}
+@container (max-width:620px){
+ #jour .jr-sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ #jour .jr-sum>div{padding:6px 7px;gap:6px;align-items:center}
+ #jour .jr-sum>div>.ic-ring{width:26px!important;height:26px!important}#jour .jr-sum>div>.ic-ring .ic{width:15px;height:15px}
+ #jour .jr-sum b{font-size:16px}#jour .jr-sum span.sm{font-size:9.5px;letter-spacing:.03em;line-height:1.2;display:block}
+ #jour .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#jour .tabs .tab{padding-left:8px;padding-right:8px;gap:4px;flex:1 1 auto;justify-content:center;white-space:nowrap;font-size:12px;letter-spacing:.03em}}
+@container (max-width:440px){#jour .tabs .tab:not(.on)>span:not(.tab-n){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#jour .tabs .tab:not(.on){flex:0 0 auto}#jour .tabs .tab.on{flex:1 1 auto}}
 .jent{border-left-color:var(--tc,var(--gold))!important}
 .jent .jhd .ic-ring,.jdec .jhd .ic-ring{flex:none}
 .jdl{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--tc)}
@@ -1262,8 +1271,8 @@ function yearTick(){if(player<0||ended)return;breadTick();resAlert();oppAlert();
   toast(`${y-1} in review: production ${sg(rc)}${Math.abs(rc-pc)>=3?` (worth ${sg(pc)} at this year's prices)`:''}, living standard ${ds>=0?'+':''}${ds.toFixed(1)}, prestige ${b.rank<a.rank?'up to':b.rank>a.rank?'down to':'still'} ${ord(b.rank)} of ${b.of}. The Gazette is out: see Ledger.`);P.gz=gazette(y-1)}
 const yearSnap=n=>{const rk=NAT.filter(o=>!o.dead).sort((a,b)=>prestige(b)-prestige(a));const real=realOf(n);return{gdp:n.gdp||0,real,sol:n.sol||0,rank:rk.indexOf(n)+1,of:rk.length}};
 function hegTick(){const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a));const h=rk.length>1&&week>=520&&prestige(rk[0])>=500&&prestige(rk[0])>=(rk[0].id===HEG?1.25:1.35)*prestige(rk[1])?rk[0].id:-1;
-  if(h!==HEG&&player>=0){if(h===player)toast('Your power now overshadows all others. The other powers grow wary: relations cool and trade pacts are harder to keep.');
-    else if(h>=0)toast(`${NAT[h].short} now overshadows every other power. The others grow wary of it and look kindly on you.`);
+  if(h!==HEG&&player>=0){if(h===player)toast('Your power now overshadows all others. The other powers grow wary: relations cool and trade pacts are harder to keep.',{kind:'warn',icon:'crown'});
+    else if(h>=0)toast(`${NAT[h].short} now overshadows every other power. The others grow wary of it and look kindly on you.`,{kind:'warn',nat:NAT[h]});
     else if(HEG>=0)toast(HEG===player?'Your power no longer overshadows the others; their wariness fades.':`${NAT[HEG].short} no longer overshadows the other powers.`)}
   HEG=h}
 function aiPacts(){const A=NAT.filter(n=>n.id!==player);for(const n of A)n.ap=(n.ap||[]).filter(id=>NAT[id]&&id!==player);
@@ -1515,8 +1524,8 @@ function wonStart(n,w){if(wonCan(n,w))return false;n.treas-=w.c;n.wp={k:w.k,left
 function wonTick(){for(const n of NAT){if(!n.wp)continue;if(--n.wp.left>0)continue;const w=WON.find(x=>x.k===n.wp.k);n.wp=null;
   if(WONBY[w.k]===undefined){WONBY[w.k]=n.id;if(w.k==='trans'){const c=S[n.cap];if(c&&c.owner===n.id)c.infra=Math.min(3,(c.infra||0)+1)}
     if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
-    if(player>=0)toast(n.id===player?`Your ${w.n} is complete! ${w.d}`:`${n.short} has completed the ${w.n}.`)}
-  else{n.treas+=w.c*.5;if(n.id===player)toast(`${NAT[WONBY[w.k]].short} finished the ${w.n} first. Half your outlay is recovered (${money(w.c*.5)}).`)}}}
+    if(player>=0)toast(n.id===player?`Your ${w.n} is complete! ${w.d}`:`${n.short} has completed the ${w.n}.`,n.id===player?{kind:'fame',icon:'tower'}:{kind:'warn',icon:'tower',nat:n})}
+  else{n.treas+=w.c*.5;if(n.id===player)toast(`${NAT[WONBY[w.k]].short} finished the ${w.n} first. Half your outlay is recovered (${money(w.c*.5)}).`,{kind:'bad',icon:'tower',nat:NAT[WONBY[w.k]]})}}}
 function wonHTML(n){const cur=n.wp&&WON.find(x=>x.k===n.wp.k);return h3i('tower','Great works')+`<div class="sm">Each can stand only once on Aurelith. The first power to finish one wins it; a beaten rival recovers half the cost.</div>`+
   WON.map(w=>{const why=wonCan(n,w),own=WONBY[w.k],rivals=NAT.filter(o=>o.wp&&o.wp.k===w.k&&o!==n),mine=own===n.id,bld=cur&&cur.k===w.k,tk=TK[w.req],ht=hasT(n,w.req);
     const st=own!==undefined?(mine?`<span class="amok" style="color:var(--fame)">${icon('crown',14)} Yours</span>`:`<span class="sm">${flag(NAT[own])}Built by ${esc(NAT[own].short)}</span>`):bld?`<span class="jdl tn-info">${icon('construction',14)} Under way</span>`:'';
@@ -1526,11 +1535,11 @@ function wonHTML(n){const cur=n.wp&&WON.find(x=>x.k===n.wp.k);return h3i('tower'
 function prestige(n){return Math.round(wonN(n)*60+(n.gdp||0)*.15+(n.pop||0)/150+techN(n)*12+mineOf(n).length*4+(n.pp||0))}
 function ambTick(n){n.amb=n.amb||{};for(const a of AMB){if(n.amb[a.k])continue;if(a.v(n)>=1){n.amb[a.k]=1;n.treas+=a.m;n.pp=(n.pp||0)+a.p;
   if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
-  toast(`Ambition fulfilled: ${a.n}. +${a.p} prestige${a.m?`, ${money(a.m)} from grateful investors`:''}.`)}}}
+  toast(`Ambition fulfilled: ${a.n}. +${a.p} prestige${a.m?`, ${money(a.m)} from grateful investors`:''}.`,{kind:'fame'})}}}
 function ambHTML(n){n.amb=n.amb||{};const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)),pos=rk.indexOf(n)+1,got=AMB.filter(a=>n.amb[a.k]).length;
   return h3i('prestige',`Prestige · ${f0(prestige(n))} · rank ${pos} of ${NAT.length}`)+`<div class="sm">From output, people, land, discoveries, great works and fulfilled ambitions.</div>${rankRows(n,5)}`+
    h3i('crown',`Ambitions · ${got} of ${AMB.length}`)+AMB.map(a=>{const d=!!n.amb[a.k],v=d?1:clamp(a.v(n)||0,0,1);
-    return`<div class="amb${d?' done':''}"><span class="amr">${ringIcon(AMBIC[a.k]||'star',34)}${d?`<span class="amk">${icon('check',11)}</span>`:''}</span><div><div class="amh"><b>${a.n}</b>${d?`<span class="amok">${icon('check',14)} Fulfilled</span>`:`<span class="amp"><span class="num">${icon('prestige',14)}+${a.p}</span>${a.m?num(a.m,{icon:'coin',fmt:'money'}):''}</span>`}</div><div class="sm">${a.d}</div>${d?'':`<div class="ampr">${pctBar(v,{tone:v>=.75?'pos':v>=.4?'warn':'neutral'})}<span>${Math.round(v*100)}%</span></div>`}</div></div>`}).join('')}
+    return`<div class="amb${d?' done':''}"><span class="amr">${ringIcon(AMBIC[a.k]||'star',34)}${d?`<span class="amk">${icon('check',11)}</span>`:''}</span><div><div class="amh"><b>${a.n}</b>${d?`<span class="amok">${icon('check',14)} Fulfilled</span>`:`<span class="amp"><span class="num">${icon('prestige',14)}+${a.p}</span>${a.m?num(a.m,{icon:'coin',fmt:'money'}):''}</span>`}</div><div class="sm">${a.d}</div>${d?'':`<div class="ampr">${pctBar(v,{tone:v>=.75?'pos':'fame'})}<span>${Math.round(v*100)}%</span></div>`}</div></div>`}).join('')}
 
 /* ---------- economy tick ---------- */
 let date=new Date(1836,0,1),week=0,player=-1,speed=0,sel=null,mode='political';
@@ -1559,7 +1568,7 @@ function stateEco(t,S2,D2){
   t.gdp=Math.max(0,va);return va}
 let PANIC=0,lastPanic=0;
 function tick(){
-  week++;if(week%4===0)for(const n of NAT)n.cn=lvls(n,'cannery');if(PANIC>0){if(--PANIC===0)toast('The panic has passed. Credit flows again across Aurelith.')}else if(date.getFullYear()>=1845&&week-lastPanic>780&&R()<.003*panicOdds()){PANIC=26;lastPanic=week;toast('Financial panic! Banks fail across Aurelith. Output falls for half a year; nations with Banking suffer less.');for(const n of NAT)n.treas-=Math.max(0,n.treas)*(hasT(n,'bank')?.05:.12)*panicMul(n);if(player>=0&&!evtOpen&&!ended)playerEvent(PANIC_EV)}if(week%4===0&&mode!=='political'&&mode!=='terrain')dirtyO=1;date=new Date(date.getTime()+7*864e5);
+  week++;if(week%4===0)for(const n of NAT)n.cn=lvls(n,'cannery');if(PANIC>0){if(--PANIC===0)toast('The panic has passed. Credit flows again across Aurelith.',{kind:'good',icon:'bank'})}else if(date.getFullYear()>=1845&&week-lastPanic>780&&R()<.003*panicOdds()){PANIC=26;lastPanic=week;toast('Financial panic! Banks fail across Aurelith. Output falls for half a year; nations with Banking suffer less.');for(const n of NAT)n.treas-=Math.max(0,n.treas)*(hasT(n,'bank')?.05:.12)*panicMul(n);if(player>=0&&!evtOpen&&!ended)playerEvent(PANIC_EV)}if(week%4===0&&mode!=='political'&&mode!=='terrain')dirtyO=1;date=new Date(date.getTime()+7*864e5);
   const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0;CPOT[g]=0;CPLV[g]=0}
   for(const n of NAT)n.gdp=0;
   for(const t of ST){const v=stateEco(t,S2,D2);if(t.owner>=0)NAT[t.owner].gdp+=Math.max(0,v)}
@@ -1593,7 +1602,7 @@ function tick(){
     const nb=t.sol<6?t.nb.map(b=>S[b]).filter(b=>b.owner>=0&&b.owner!==player&&b.sol>=t.sol+4).sort((a,b)=>b.sol-a.sol)[0]:null;
     if(!nb){t.envy=0;continue}const o=NAT[nb.owner];t.envyTo=nb.id;
     if(!t.envy){t.envy=1;toast(`${t.name} looks enviously across the border at ${nb.name} in ${o.short}, where life is better. Raise its living standard above 6 (a Relief works decree helps), or it may go over to them.`)}
-    else if(++t.envy>=7&&R()<.006&&week-(P.defw??-999)>260&&ST.filter(x=>x.owner===player).length>2){P.defw=week;P.lost=(P.lost||0)+1;t.owner=o.id;t.envy=0;t.unr=0;dirtyO=1;toast(`${t.name} has gone over to ${o.short}! Its people chose a better life across the border.`)}}}
+    else if(++t.envy>=7&&R()<.006&&week-(P.defw??-999)>260&&ST.filter(x=>x.owner===player).length>2){P.defw=week;P.lost=(P.lost||0)+1;t.owner=o.id;t.envy=0;t.unr=0;dirtyO=1;toast(`${t.name} has gone over to ${o.short}! Its people chose a better life across the border.`,{kind:'bad',nat:o})}}}
   for(const g of GK){PH[g].push(price[g]);if(PH[g].length>104)PH[g].shift()}
   // living standards & pop
   let nw=0,nf=0;for(const g in NEED){nw+=NEED[g];nf+=NEED[g]*avail[g]}const ful=nf/nw;
@@ -1606,7 +1615,7 @@ function tick(){
     const tgt=clamp(parts.reduce((a,p)=>a+p[1],0),0,20);t.tgt=tgt;t.sol=t.sol*.9+tgt*.1;
     if(n){const u0=t.unr||0;t.unr=clamp(u0+polUnr(n,t,(t.sol<5?(5-t.sol)*.004*(hasT(n,'unions')?.7:1):-.01)*(t.dc==='order'?(t.sol<5?.33:3):1))+modSum(n,t,'unrest'),0,1);
       if(n.id===player&&u0<.5&&t.unr>=.5)toast(`Unrest is rising in ${t.name}. Raise its living standard above 5 or it may break away. A Keep the peace or Relief works decree in its panel can help.`);
-      if(t.unr>=1&&t.id!==n.cap){n.rv=(n.rv||0)+1;n.rvw=week;t.owner=-1;t.unr=0;dirtyO=1;toast(`${t.name} rises in revolt and breaks away from ${n.short}!`)}}else t.unr=0;
+      if(t.unr>=1&&t.id!==n.cap){n.rv=(n.rv||0)+1;n.rvw=week;t.owner=-1;t.unr=0;dirtyO=1;toast(`${t.name} rises in revolt and breaks away from ${n.short}!`,{kind:'bad',icon:'unrest'})}}else t.unr=0;
     t.pop*=1+(t.sol-8)*.00006*(pol(n,'lab')==='acts'&&t.sol>8?1.5:1)+(t.dc==='settle'?.0004:0)+techGrowth(n,t)+(n?modSum(n,t,'growth'):0)}
   // migration: people drift toward neighbouring states with a better living standard (across borders more slowly)
   {const dP=new Float64Array(S.length);for(const t of ST){if(t.owner<0)continue;let out=0;const nbs=t.nb.map(b=>S[b]).filter(b=>!b.dead&&b.owner>=0&&b.sol>t.sol+1);
@@ -1645,7 +1654,7 @@ function tick(){
   if(R()<.035)event();
   if(player>=0&&!evtOpen&&week>8&&R()<.022)playerEvent();
   if(week%4===0)saveGame(true);
-  if(player>=0&&NAT[player].treas<-300&&week%8===0)toast('Your treasury is deep in debt. Living standards fall as credit dries up.');
+  if(player>=0&&NAT[player].treas<-300&&week%8===0)toast('Your treasury is deep in debt. Living standards fall as credit dries up.',{kind:'bad',icon:'loan'});
   if(player>=0&&NAT[player].treas<-300)for(const t of ST)if(t.owner===player)t.sol=Math.max(0,t.sol-.15);
   dirtyO=mode!=='political'&&mode!=='terrain';draw();ui()}
 
@@ -1913,7 +1922,7 @@ function legend(){let el=$('legend');if(!el){el=document.createElement('div');el
     cap:['Foreign capital',sw('rgb(60,215,90)','Your plants abroad')+sw('rgb(235,130,60)','Rivals\' plants in your states')+sw('rgb(140,145,225)','Rivals investing in each other')+'<div class="sm">Brighter means more levels. Gold coins fly when money crosses borders.</div>'],
     trade:['Trade flows',sw('rgb(70,220,140)','Exports more than it imports')+sw('rgb(235,120,60)','Imports more than it exports')+`<div class="sm" style="margin-top:4px">Arcs run from seller to buyer, thicker for more value. Largest:</div>${TRF.slice(0,5).map(f=>{const top=Object.entries(f.g).sort((a,b)=>b[1]-a[1])[0];return`<div class="sm">${esc(f.e.short)} → ${esc(f.i.short)} · ${money(f.v)}/wk${top?' · mostly '+G[top[0]][0].toLowerCase():''}</div>`}).join('')}`],
     ind:['Industry',sw('rgb(55,55,60)','No factories')+sw('rgb(170,110,60)','Factories')+sw('rgb(230,190,60)','District: 10+ of one kind')]};
-  let v=L[mode],ti=icon('mm-'+mode,16);if(!v&&G[mode]){ti=goodTok(mode,22);v=[G[mode][0],vlLegRows([['var(--rar-5)','Very rich','15+ levels'],['var(--rar-4)','Rich','10 to 14'],['var(--rar-3)','Good','6 to 9'],['var(--rar-2)','Modest','3 to 5'],['var(--rar-1)','Meagre','1 or 2'],['rgba(120,110,100,.6)','Hidden or none found','']])]}
+  let v=L[mode],ti=icon('mm-'+mode,16);if(!v&&G[mode]){ti=goodTok(mode,22);const rc=k=>`rgb(${resRGB(mode,k).join(',')})`;v=[G[mode][0],vlLegRows([[rc(5),'Very rich','15+ levels'],[rc(4),'Rich','10 to 14'],[rc(3),'Good','6 to 9'],[rc(2),'Modest','3 to 5'],[rc(1),'Meagre','1 or 2'],['rgba(120,110,100,.6)','Hidden or none found','']])]}
   el.style.display=v?'':'none';if(v)el.innerHTML=`<b>${ti}<span>${v[0]}</span></b>${v[1]}`}
 function stateColor(t){
   if(mode==='political'){if(t.owner<0)return[230,222,200,40];const c=hexRgb(NAT[t.owner].col);return[c[0],c[1],c[2],105]}
@@ -1930,7 +1939,9 @@ function stateColor(t){
   if(mode==='wage'){const raw=t.wf>0&&t.gdp>0?Math.log(t.gdp/t.wf)-WAGEAVG:-2;const v=clamp(raw/1.25,-1,1);return[...vlRamp(SOL5,(v+1)/2),120+100*Math.abs(v)]}
   if(mode==='sol')return[...vlRamp(SOL5,solPos(t.sol)),170];
   if(mode==='gdp'){const v=clamp(Math.sqrt((t.gdp||0)/GMAXO),0,1);return[60+180*v,60+150*v,140-80*v,150]}
-  const r=t.res[mode];if(!r||!r.tot)return[30,24,40,120];if(!r.disc)return[120,110,100,70];return[...vlRGB('rar-'+rarTone(r.disc).k),150+20*rarTone(r.disc).k]}
+  const r=t.res[mode];if(!r||!r.tot)return[30,24,40,120];if(!r.disc)return[120,110,100,70];const k=rarTone(r.disc).k;return[...resRGB(mode,k),140+22*k]}
+// resource lens: the good's own colour, dim when meagre and bright when very rich (so the map still says which good it is)
+function resRGB(g,k){let c=hexRgb(G[g][2]);if(c[0]+c[1]+c[2]<240)c=c.map(v=>Math.round(v+(235-v)*.55));const f=[-.5,-.25,0,.25,.5][clamp(k,1,5)-1];return c.map(v=>Math.round(f<0?v*(1+f):v+(255-v)*f))}
 let GMAXO=60;
 function renderOverlay(){const c=ov.getContext('2d'),id=c.createImageData(W2,H2),d=id.data;GMAXO=Math.max(60,...S.map(t=>t.dead||t.owner<0?0:t.gdp||0));
   const sc=S.map(t=>t.dead?[0,0,0,0]:stateColor(t));
@@ -2686,7 +2697,7 @@ function shellUI(){const n=player>=0?NAT[player]:null,mo=date.getMonth(),[sn,si]
   $('sRp').textContent=rpWeek(n).toFixed(1);
   const cur=n.cur&&TK[n.cur];$('sRpW').dataset.tip=`<b>Research per week</b>${rpWeek(n).toFixed(1)} a week from output and population · ${f0(n.rp||0)} banked.<br>${cur?`Studying <b>${esc(cur.n)}</b>.`:'<span style="color:var(--bad)">Your scholars are idle: choose a field.</span>'}<br><span class="sm">Click to open Research.</span>`;
   $('sTreas').parentNode.parentNode.dataset.tip=`<b>Treasury</b>${money(n.treas)} · <span style="color:${n.inc>=0?'var(--good)':'var(--bad)'}">${n.inc>=0?'+':'−'}${money(Math.abs(n.inc||0))} last week</span><br>Money in the treasury, and how much it changed last week. My nation shows the weekly budget.`;
-  $('sGrp').dataset.tip=`<b>Interest groups</b>${GRP.map(g=>{const v=(n.gm||{})[g.k]||0;return`<span style="color:${g.col}">${g.n}</span>: <span style="color:${moodCol(v)}">${moodOf(v)}</span>`}).join('<br>')}<br><span class="sm">Click for Policies.</span>`;
+  $('sGrp').dataset.tip=`<b>Interest groups</b>${GRP.map(g=>{const v=(n.gm||{})[g.k]||0;return`<span style="color:var(--ig-${g.key}-t)">${g.n}</span>: <span style="color:${moodCol(v)}">${moodOf(v)}</span>`}).join('<br>')}<br><span class="sm">Click for Policies.</span>`;
   // small badges on the rail
   const badge=(id,on,why)=>{const b=$(id);if(!b)return;b.classList.toggle('badge',!!on);b.dataset.tip=b.dataset.tip0+(on?`<br><span style="color:var(--warn)">${why}</span>`:'')};
   badge('bTech',!n.cur&&TECH.some(x=>techOpen(n,x)),'Your scholars are idle.');
@@ -2744,7 +2755,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')tipHide()},true);
 // ---- notices: framed toasts with an icon chosen from the message
 // ---- notices are typed by kind: toast(msg,{kind,icon,nat}); untyped ones are guessed from the text (fallback only)
 var TOASTK={good:'star',bad:'warning',warn:'warning',build:'construction',tech:'rp',trade:'coin',dip:'handshake',event:'scroll',fame:'prestige',info:'info'};
-function toastIcon(m){return/Ambition fulfilled|is complete!/i.test(m)?['prestige','fame']:/joined you|yield|Guide complete/i.test(m)?['star','good']:/has completed the|finished the .* first/i.test(m)?['tower','warn']:/overshadows all others|grow wary/i.test(m)?['warning','warn']:
+function toastIcon(m){return/^Breakthrough|has mastered|scholars/i.test(m)?['rp','tech']:/^New in your Journal/i.test(m)?['journal','event']:/ends badly/i.test(m)?['cross','bad']:/ends well/i.test(m)?['check','good']:/passes new laws|is now law|campaign for/i.test(m)?['decree','info']:/Ambition fulfilled|is complete!/i.test(m)?['prestige','fame']:/joined you|yield|Guide complete/i.test(m)?['star','good']:/has completed the|finished the .* first/i.test(m)?['tower','warn']:/overshadows all others|grow wary/i.test(m)?['warning','warn']:
   /riot|strike|unrest|angry|broke away|breaks away|fail|outraged|lost|panic|cannot|not enough|could not|choke/i.test(m)?['warning','bad']:/warn|idle|short of/i.test(m)?['warning','warn']:
   /discover|research|scholar|universit/i.test(m)?['rp','tech']:/completed in|construction|builder|begin|begins|closed down|built/i.test(m)?['construction','build']:/pact|relations|gift|loan|guarantee|claim/i.test(m)?['handshake','dip']:
   /£|bought|sold|dividend|reserve|price|dear|cheap/i.test(m)?['coin','trade']:/saved|Welcome/i.test(m)?['save','info']:['info','info']}
@@ -2873,7 +2884,7 @@ const ICONS=(()=>{
   rubber:`<path ${T} d="M3 13.4C3.4 7 8 3 15.2 2.6c.2 7.2-4.2 12-10.6 12.4z"/><path ${W} d="M4.6 14.8 13.6 5.4M8 11.4l-.4-3.4M10.8 8.4l3.2.4"/><path d="${drop(15.4,19.6,.68)}"/><path stroke="#000" stroke-opacity=".25" stroke-width="1" fill="none" stroke-linecap="round" d="M13.4 19.6a2 2 0 0 0 1.6 2"/>`,
   oil:`<path ${T} d="M6 3.4h12c1.2 2.6 1.8 5.6 1.8 8.6s-.6 6-1.8 8.6H6C4.8 18 4.2 15 4.2 12S4.8 6 6 3.4z"/><path d="M5.6 2.6h12.8v1.6H5.6zM5.6 19.8h12.8v1.6H5.6zM4.9 7.2h14.2l.3 1.6H4.6zM4.6 15.2h14.8l-.3 1.6H4.9z"/><path d="${drop(12,13.6,.36)}"/>`,
   sulfur:`<path d="M8.4 21.2V10L11.4 4.4l3 5.6v11.2z" ${T}/><path d="M8.4 21.2V10l3-5.6v16.8z"/><path ${T} d="M14.6 21.2v-6.4l2.4-4 2.4 4v6.4z"/><path d="M14.6 21.2v-6.4l2.4-4v10.4z"/><path ${T} d="M3.6 21.2V16l2-3.2 2 3.2v5.2z"/><path d="M3.6 21.2V16l2-3.2v8.4z"/><path ${S} d="M2.4 21.4h19.2"/>`,
-  cloth:`<path ${T} d="M3 4.6h13.6v9.4H3z"/><path d="M3 4.6h13.6v1.6H3zM3 12.4h13.6V14H3z"/><path fill-rule="evenodd" d="${C(16.6,9.3,4.9)}${C(16.6,9.3,1.3)}"/><path ${W} stroke="#000" stroke-opacity=".35" d="M16.6 6.6a2.7 2.7 0 1 1-2.6 3.2"/><path d="M3 14h13.6l3 7.6H6.2c-1-2.2-2.2-4.8-3.2-7.6z"/><path ${K} d="M8 14l1.6 7.6H8.2L6.8 14zM13 14l2.2 7.6h-1.4L11.8 14z"/>`,
+  cloth:`<path d="M2.4 15.4h15.2v5.8H2.4z"/><path ${T} d="M17.6 15.4a2.9 2.9 0 0 1 0 5.8z"/><path ${K} d="M2.4 17.4h15.2v.9H2.4z"/><path ${T} d="M4.4 9h12.4v5.2H4.4z"/><path d="M4.4 9h12.4v1.4H4.4zM4.4 12.8h12.4v1.4H4.4z"/><path d="M16.8 9a2.6 2.6 0 0 1 0 5.2z"/><path d="M6.6 2.8h10v5H6.6z"/><path ${T} d="M16.6 2.8a2.5 2.5 0 0 1 0 5z"/><path d="M16.6 7.8c2.6.4 4.6 2.6 4.8 5.4l.2 7.6-1.8-1-1.4 1.2-.2-7.2c-.1-2-.8-3.4-1.6-3.8z"/>`,
   steel:`<path ${T} d="M7.4 3.8h13l-3 3H4.4zM10.4 9.4h3l3-3v8.8l-3 3zM7.4 17.2h13l-3 3H4.4z"/><path d="M4.4 6.8h13v3.2h-5.2v7.4h5.2v3.2h-13v-3.2h5.2V10H4.4z"/><path d="M17.4 6.8l3-3v3.2l-3 3zM17.4 17.4l3-3v3.2l-3 3z" ${T}/>`,
   tools:`<g transform="rotate(45 12 12)"><path d="M10.8 8.6h2.4v12.6a1.2 1.2 0 0 1-2.4 0z"/><path d="M8 2.6v3.2l2 2h4l2-2V2.6l-2 .8v2l-1 1h-2l-1-1v-2z"/></g><g transform="rotate(-45 12 12)"><path ${T} d="M10.9 9h2.2v12.4h-2.2z"/><path d="M8.2 3.4h7.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H8.2l-1.6-1.4v-3.2z"/></g>`,
   furniture:`<path ${T} d="M7.2 3h8.6v8.4H7.2z"/><path ${W} d="M10 4v7M13 4v7"/><path ${S} d="M7.2 2.6v18.8M15.8 2.6V11.4M15.8 14v7.4M7.2 3h8.6"/><path d="M5.6 11.4h12.8a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H5.6a.8.8 0 0 1-.8-.8v-1.4a.8.8 0 0 1 .8-.8z"/><path ${W} d="M7.2 18.4h8.6"/>`,
@@ -2890,7 +2901,7 @@ const ICONS=(()=>{
   'b-iron':`<path ${T} d="M1.8 21V14.6C3.4 9.2 7 5.6 12 5.6s8.6 3.6 10.2 9V21z"/><path fill-rule="evenodd" d="M6.6 21v-6a5.4 5.4 0 0 1 10.8 0v6zm2-.1h6.8v-5.9a3.4 3.4 0 0 0-6.8 0z"/><path ${W} d="M9.4 21l-1.6-.1M14.6 21l1.6-.1M10.4 18.4h3.2M9.9 20h4.2"/><path ${W} d="M2.2 21.2h19.6"/>`,
   'b-gold':`<path ${T} d="M2.4 11.4h19.2c-.6 5.2-4.6 8.4-9.6 8.4s-9-3.2-9.6-8.4z"/><path ${S} d="M2.4 11.4h19.2c-.6 5.2-4.6 8.4-9.6 8.4s-9-3.2-9.6-8.4z"/><path d="M8 15l1.6-1.2 1.6.8-.4 1.6-1.8.4zM12.6 13.6l1.8-.2.8 1.4-1.4 1.2-1.4-.8zM14.8 16.4l1.4-.4.6 1.2-1.2.8z"/><path ${S} d="M16 3.4l-3.4 6M13.4 9.6l-3.2-2.2"/><path d="M12.2 2.4c2.4-.4 4.6.4 6.2 2.2l-1.2.8c-1.4-1-3-1.6-5-1.6z"/>`,
   'b-cotton':`<path ${T} d="M1.8 21.2 6 15h12l4.2 6.2z"/><path ${W} d="M7.4 21.2 9 15M12 21.2V15M16.6 21.2 15 15"/>${[[5.8,10.4,.95],[12,6.8,1.2],[18.2,10.4,.95]].map(([x,y,k])=>`<path ${S} stroke-width="1.4" d="M${x} ${r(y+1.6*k)}V15"/><circle cx="${r(x-1.6*k)}" cy="${y}" r="${r(1.8*k)}"/><circle cx="${r(x+1.6*k)}" cy="${y}" r="${r(1.8*k)}"/><circle cx="${x}" cy="${r(y-1.5*k)}" r="${r(1.8*k)}"/>`).join('')}`,
-  'b-rubber':`<ellipse ${T} cx="9.4" cy="5" rx="8.4" ry="4.4"/>${leafP(9.4,6.6,-60,6.4,2.4)}${leafP(9.4,6.6,60,6.4,2.4)}${leafP(9.4,6.6,0,5.8,2.2)}<path d="M7.2 7.4h4.4v14H7.2z"/><path ${K} d="M7.2 10.2l4.4 2v1.4l-4.4-2zM7.2 13.6l4.4 2V17l-4.4-2z"/><path ${S} stroke-width="1.5" d="M11.6 15.6l2.2 1.2"/><path d="M13 16.6h8.2l-1.2 4.6a1 1 0 0 1-1 .8h-3.8a1 1 0 0 1-1-.8z"/><path ${T} fill="#fff" d="M14 17.6h6.2l-.3 1.2h-5.6z"/><path ${S} d="M2.2 22h19.6"/>`,
+  'b-rubber':`<path d="M4 22 9.8 9h2.6L7.2 22z"/>${leafP(11.4,9.6,-75,7.4,2.7)}${leafP(11.4,9.6,-28,7.6,2.7)}${leafP(11.4,9.6,18,7.4,2.7)}${leafP(11.4,9.6,62,6.6,2.5)}<path ${S} stroke="#000" stroke-opacity=".45" stroke-width="1.2" d="M6.4 16.6l3.2 1.4M7.6 13.8l3.2 1.4"/><path ${S} stroke-width="1.4" d="M10.2 17.4l3 1.2"/><path d="M13.6 19.4h7.4l-1 2.8a.9.9 0 0 1-.9.6h-3.6a.9.9 0 0 1-.9-.6z"/><path ${S} d="M2 22.6h20"/>`,
   'b-oil':`<path ${S} d="M6.2 21.2 10.6 2.6h2.8l4.4 18.6M8.2 13.4h7.6M7.2 17.4h9.6M9.4 8.6h5.2M8.2 13.4l8.6 4M15.8 13.4l-8.6 4M9.4 8.6l6.4 4.8M14.6 8.6l-6.4 4.8"/><path d="M9.6 2.2h4.8v1.6H9.6z"/><path d="${drop(19.4,9.4,.3)}" ${T}/><path ${S} d="M2.4 21.4h19.2"/>`,
   'b-sulfur':`<path ${T} d="M1.8 21.2c1.8-3.4 3.6-5.2 5-5.2h10.4c1.4 0 3.2 1.8 5 5.2z"/><path d="M8.6 18.4V15.6l1.4-2.4 1.4 2.4v2.8zM12.4 18.4v-4.4l1.6-2.8 1.6 2.8v4.4z"/><path ${T} d="${cloud(7.4,7.4,.62)}"/><path ${T} d="${cloud(15.2,5.6,.72)}"/><path ${S} d="M1.8 21.4h20.4"/>`,
   'b-textile':`<path ${T} d="M2.6 10h12.6v11.2H2.6z"/><path d="M2 9.4l3.8-3 3.6 3 3.6-3 3 3V11H2z"/><path d="M16.4 2.6h3v18.6h-3z"/><path d="M4.4 13h2v2.4h-2zM8 13h2v2.4H8zM11.6 13h2v2.4h-2zM4.4 17.2h2v2.4h-2zM8 17.2h2v2.4H8z"/><path ${T} d="${cloud(17.4,4.2,.42)}"/><path ${S} d="M1.8 21.4h20.4"/>`,
@@ -2967,14 +2978,14 @@ const ICONS=(()=>{
   survey:`<path ${S} d="M12 13 6.2 22M12 13v9M12 13l5.8 9"/><path d="M8.4 11.8h7.2v1.8H8.4z"/><path ${T} d="M10.2 7.6h3.6v4.2h-3.6z"/><path d="M4.6 6.4 18 3.4l.6 2.8L5.2 9.2z"/><circle cx="19.2" cy="4.6" r="2"/><path d="M3 6.6h2v3H3z"/><circle cx="12" cy="9.4" r="1" ${K}/>`,
   gift:`<path ${T} d="M4 10.6h16v10.8H4z"/><path d="M2.8 7.2h18.4v3.6H2.8z"/><path d="M10.6 7.2h2.8v14.2h-2.8z"/><path d="M12 7.2C10.6 4 7.2 3 6.4 4.8c-.8 1.8 2.6 2.8 5.6 2.4zM12 7.2c1.4-3.2 4.8-4.2 5.6-2.4.8 1.8-2.6 2.8-5.6 2.4z"/><path ${K} d="M4 10.8h16v1.2H4z"/>`,
   guard:`<path d="M12 2.4 20.4 5.4v6.4c0 4.9-3.4 8.6-8.4 10.4-5-1.8-8.4-5.5-8.4-10.4V5.4z"/><path fill="none" stroke="#000" stroke-opacity=".38" stroke-width="1.2" d="M12 4.6 18.4 7v4.8c0 3.8-2.6 6.8-6.4 8.2-3.8-1.4-6.4-4.4-6.4-8.2V7z"/><path fill="#000" fill-opacity=".42" d="${star(12,11.6,4.4,1.8)}"/>`,
-  palace:`<path ${T} d="M3.4 12.4h17.2v7.4H3.4z"/><path d="M3.4 12.4a8.6 7.2 0 0 1 17.2 0z"/><path ${W} stroke="#000" stroke-opacity=".4" d="M12 5.4v7M8 6.4l1.4 6M16 6.4l-1.4 6M5 9.2l2.8 3.2M19 9.2l-2.8 3.2"/><path d="M9.6 5.6a2.4 2.4 0 0 1 4.8 0z"/><path ${S} stroke-width="1.3" d="M12 3.2V1.4"/><path d="M12 1.4h2.6L14 2.4l.6 1H12z"/><path ${W} d="M6.2 13.2v6.4M9 13.2v6.4M12 13.2v6.4M15 13.2v6.4M17.8 13.2v6.4"/><path d="M2 19.6h20v2H2z"/>`,
+  palace:`<path ${T} d="M5.6 11.4h12.8v8.8H5.6z"/><path d="M1.8 7.6h4v12.6h-4zM18.2 7.6h4v12.6h-4z"/><path d="M1.8 5.8h1.3v2.2H1.8zM4.5 5.8h1.3v2.2H4.5zM18.2 5.8h1.3v2.2h-1.3zM20.9 5.8h1.3v2.2h-1.3z"/><path d="M5.6 11.8 12 7.6l6.4 4.2z"/><path d="M8.8 6.4 8.4 2.4l1.9 1.7L12 1.4l1.7 2.7 1.9-1.7-.4 4z"/><path ${K} d="M8 14h1.8v6.2H8zM11.1 14h1.8v6.2h-1.8zM14.2 14H16v6.2h-1.8z"/><path d="M1 20.2h22v2H1z"/>`,
   medal:`<path ${T} d="M6.2 2.2h4.4l3.2 7.4H9.4z"/><path d="M17.8 2.2h-4.4l-3.2 7.4h4.4z"/><path fill-rule="evenodd" d="${C(12,15.2,6.6)}${C(12,15.2,5)}"/><circle ${T} cx="12" cy="15.2" r="5"/><path d="${star(12,15.4,3.6,1.5)}"/>`,
   price:`<path ${T} d="M11 2.6h8.4a2 2 0 0 1 2 2V13l-9.8 9.8a1.6 1.6 0 0 1-2.2 0L1.6 15a1.6 1.6 0 0 1 0-2.2z"/><path ${S} stroke-width="1.5" d="M11 2.6h8.4a2 2 0 0 1 2 2V13l-9.8 9.8a1.6 1.6 0 0 1-2.2 0L1.6 15a1.6 1.6 0 0 1 0-2.2z"/><circle cx="17" cy="7" r="1.7"/><path ${S} stroke-width="1.7" d="M12.6 11.4a1.9 1.9 0 0 0-3.2 1.4v4.2M7.4 14.2h4M7.2 17.4h5.6"/>`,
   supply:`<path ${T} d="M2.4 11.2h12.4v10.4H2.4z"/><path d="M2.4 9.6h12.4v2.2H2.4z"/><path ${W} d="M2.4 11.8l12.4 9.8M14.8 11.8 2.4 21.6M2.4 21.6h12.4V11.8M2.4 21.6V11.8"/><path ${H} d="M12.6 8.8 19.4 2"/><path d="M21.8 1.2v7.2l-7.2-7.2z"/>`,
   demand:`<path ${T} d="M3.4 13.4h17.2l-2.2 8.2H5.6z"/><path d="M2 11.4h20v2.4H2z"/><path ${W} d="M7.4 13.8l1 7.8M12 13.8v7.8M16.6 13.8l-1 7.8M4.4 17.4h15.2"/><path ${H} d="M12 1.4v5.4"/><path d="M8.2 5.6h7.6L12 10z"/>`,
   idle:`<path fill-rule="evenodd" d="${gear(12,12,10,7.6,8,0)}${C(12,12,5.4)}"/><circle ${T} cx="12" cy="12" r="5.4"/><path d="M9.6 9h1.8v6H9.6zM12.6 9h1.8v6h-1.8z"/>`,
   decree:`<path ${T} d="M5 3.4h11.6L19.4 6v15.2H5z"/><path ${W} d="M5 3.4h11.6L19.4 6v15.2H5z"/><path d="M16.6 3.4V6h2.8z"/><path d="M8.6 5.4l1.2 1.4 1-1.8 1 1.8 1.2-1.4-.4 2.6H9z"/><path d="M7.6 9.6h8.8v1.2H7.6zM7.6 12h8.8v1.2H7.6z"/><path ${S} stroke-width="1.4" d="M12 14.4v2"/><circle cx="12" cy="18.6" r="2.8"/><path d="M10.2 20.6l-1 3 1.6-.8.8 1 .4-2.4zM13.8 20.6l1 3-1.6-.8-.8 1-.4-2.4z"/>`,
-  trend:`<path ${W} d="M2.4 21.4h19.2M2.4 21.4V3"/><path ${H} stroke-width="2.2" d="M4.6 17.4l4.6-5.2 3.6 3 6.4-7.4"/><path d="M14.6 5.6h6.6v6.6z"/>`,
+  trend:`<path ${H} stroke-width="3" d="M2.6 19 9 12.4l4 3.6 6.8-7.6"/><path d="M14 5.2h7.6v7.6z"/>`,
   'era-1':`<path ${T} d="M9.4 10.6h5.2l1.8 10.6H7.6z"/><path d="M8.8 9h6.4l-.4 1.8H9.2z"/><path d="M6.4 21.2h11.2v1.4H6.4z"/>${[45,135,225,315].map(a=>`<path transform="rotate(${a} 12 9)" d="M11.3 9V1.4h3.2v6.2l-2.4 1.4z"/>`).join('')}<circle cx="12" cy="9" r="1.4"/><path ${K} d="M11 15.4a1 1 0 0 1 2 0v2h-2z"/>`,
   'era-2':`<use href="#i-train"/>`,
   'era-3':`<path d="M2.6 2.4h18.8v2.4H2.6zM4 4.8h2.4v16.6H4zM17.6 4.8H20v16.6h-2.4z"/><path ${T} d="M9 5h6v4.8H9z"/><path d="M11.2 9.8h1.6v3.4h-1.6zM8.2 13.2h7.6v2.8H8.2z"/><path d="M8 18.6h8l1 2.8H7z"/><path ${W} d="M5.4 17.4l1.6-1M18.6 17.4 17 16.4"/>`,
@@ -3476,10 +3487,10 @@ function decisionsFor(n){if(!n)return[];const out=[];
 function takeDecision(n,key,sid){const d=DCK[key];if(!d||!n)return false;const L=decisionsFor(n).find(x=>x.key===key);if(!L||L.status!=='available')return false;
   let t=null;if(d.st){t=S[sid];if(!t||t.owner!==n.id||d.st(n,t))return false}
   n.treas-=L.cost;const s=jD(n,key);if(n.id===player)sfx('build');
-  if(d.wk){s.run={s:t?t.id:null,left:d.wk,tot:d.wk,x:0};if(d.begin)d.begin(n,t,s.run);toast(`${d.n}${t?' in '+t.name:''}: work begins (${jWk(d.wk)}).`)}
-  else{toast(`${d.n}${t?' in '+t.name:''}: done.`);jFinish(n,d,t,null)}
+  if(d.wk){s.run={s:t?t.id:null,left:d.wk,tot:d.wk,x:0};if(d.begin)d.begin(n,t,s.run);toast(`${d.n}${t?' in '+t.name:''}: work begins (${jWk(d.wk)}).`,{kind:'build',icon:'decree'})}
+  else{toast(`${d.n}${t?' in '+t.name:''}: done.`,{kind:'good',icon:'decree'});jFinish(n,d,t,null)}
   LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,`National decision${t?' ('+t.name+')':''}: you chose “${d.n}”.`]);logTrim();ui();jRefresh();return true}
-function jFinish(n,d,t,r){const s=jD(n,d.k);s.run=null;s.n=(s.n||0)+1;s.cd=d.cd?week+d.cd:0;d.go(n,t,r);if(d.wk&&d.k!=='mania')toast(`Done: ${d.n}${t?' in '+t.name:''}. ${d.fx(n).split(' · ')[0]}.`);if(n.id===player)sfx('done')}
+function jFinish(n,d,t,r){const s=jD(n,d.k);s.run=null;s.n=(s.n||0)+1;s.cd=d.cd?week+d.cd:0;d.go(n,t,r);if(d.wk&&d.k!=='mania')toast(`Done: ${d.n}${t?' in '+t.name:''}. ${d.fx(n).split(' · ')[0]}.`,{kind:'good',icon:'decree'});if(n.id===player)sfx('done')}
 function jCrashEv(L){const c=jRound(300+L*150);return{w:0,need:()=>S[NAT[player].cap],t:'The railway shares collapse',
   d:()=>`The mania is over. Shares in the ${L} line${L===1?'':'s'} laid during the boom have halved in a week, and the promoters' banks are failing.`,a:[
   {l:'Stand behind the companies',x:`−${money(c)} · the crash passes quietly`,c,f:n=>{n.treas-=c}},
@@ -3552,21 +3563,21 @@ function journalFor(n){if(!n)return[];const J=jInit(n);return Object.keys(J.a).f
   return{key:k,title:e.title,icon:e.icon,desc:typeof e.desc==='function'?e.desc(n,j):e.desc,hint:e.hint,goals:jGoals(n,e,j),deadline:j.d!=null?Math.max(0,j.d-week):null,total:e.dl||null,reward:e.reward(n,j),penalty:e.penalty(n,j),started:j.s}})}
 function journalPast(n){if(!n)return[];return jInit(n).h.slice().reverse().filter(h=>JEK[h.k]).map(h=>({key:h.k,title:JEK[h.k].title,icon:JEK[h.k].icon,ok:!!h.ok,year:h.y}))}
 function jStart(n,e){const J=jInit(n),j={s:week,d:e.dl?week+e.dl:null,x:{}};J.a[e.k]=j;if(e.start)e.start(n,j);
-  toast(`New in your Journal: ${e.title}. ${e.dl?`You have ${jWk(e.dl)}.`:''}`);sfx('bell')}
+  toast(`New in your Journal: ${e.title}. ${e.dl?`You have ${jWk(e.dl)}.`:''}`,{kind:'event',icon:'journal'});sfx('bell')}
 function jEnd(n,e,ok){const J=jInit(n),j=J.a[e.k];delete J.a[e.k];J.h.push({k:e.k,ok:ok?1:0,w:week,y:JY()});if(J.h.length>40)J.h.shift();J.cd[e.k]=week+(e.cd||0);
-  (ok?e.win:e.lose)(n,j);const msg=ok?`Journal: ${e.title} ends well. ${e.reward(n,j)}.`:`Journal: ${e.title} ends badly. ${e.penalty(n,j)}.`;toast(msg);sfx(ok?'fan':'bad')}
+  (ok?e.win:e.lose)(n,j);const msg=ok?`Journal: ${e.title} ends well. ${e.reward(n,j)}.`:`Journal: ${e.title} ends badly. ${e.penalty(n,j)}.`;toast(msg,{kind:ok?'good':'bad',icon:ok?'check':'cross'});sfx(ok?'fan':'bad')}
 function jourTick(){if(player<0||ended)return;const n=NAT[player],J=jInit(n);
   // decision projects
   for(const d of DCS){const s=n.dcs&&n.dcs[d.k];if(!s||!s.run)continue;const t=s.run.s!=null?S[s.run.s]:null;
-    if(t&&t.owner!==n.id){s.run=null;s.cd=week+(d.cd||0);toast(`${d.n}: work in ${t.name} stops, for the state is no longer yours.`);continue}
+    if(t&&t.owner!==n.id){s.run=null;s.cd=week+(d.cd||0);toast(`${d.n}: work in ${t.name} stops, for the state is no longer yours.`,{kind:'bad'});continue}
     if(d.tk)d.tk(n,t,s.run);if(--s.run.left<=0)jFinish(n,d,t,s.run)}
   // the stock exchange: savings into shares, and deeper panics
-  if(jHas(n,'bourse')){n.pool=Math.min(30000,(n.pool||0)+(n.gdp||0)*.01);if(PANIC===26&&lastPanic===week){const c=Math.round(Math.max(0,n.treas)*.04);n.treas-=c;toast(`The panic sweeps through your stock exchange: −${money(c)} more.`)}}
+  if(jHas(n,'bourse')){n.pool=Math.min(30000,(n.pool||0)+(n.gdp||0)*.01);if(PANIC===26&&lastPanic===week){const c=Math.round(Math.max(0,n.treas)*.04);n.treas-=c;toast(`The panic sweeps through your stock exchange: −${money(c)} more.`,{kind:'bad',icon:'bank'})}}
   // journal entries: progress, outcomes, new entries (checked monthly)
   for(const k of Object.keys(J.a)){const e=JEK[k];if(!e){delete J.a[k];continue}const j=J.a[k];if(e.wk)e.wk(n,j);
     if(jGoals(n,e,j).every(g=>g.done))jEnd(n,e,true);else if(j.d!=null&&week>=j.d)jEnd(n,e,false)}
   if(week%4===0)for(const e of JE){if(J.a[e.k]||(e.once&&J.h.some(h=>h.k===e.k))||(J.cd[e.k]||0)>week)continue;let go=false;try{go=e.trig(n)}catch(x){go=false}if(go)jStart(n,e)}
-  if(JSHIM)for(const t of[n,...mineOf(n)])if(t.mods&&t.mods.some(m=>m.until!=null&&m.until<=week)){const L=t.mods.filter(m=>m.until!=null&&m.until<=week);t.mods=t.mods.filter(m=>!(m.until!=null&&m.until<=week));if(t===n)for(const m of L)toast(`${m.name} has run its course.`)}
+  if(JSHIM)for(const t of[n,...mineOf(n)])if(t.mods&&t.mods.some(m=>m.until!=null&&m.until<=week)){const L=t.mods.filter(m=>m.until!=null&&m.until<=week);t.mods=t.mods.filter(m=>!(m.until!=null&&m.until<=week));if(t===n)for(const m of L)toast(`${m.name} has run its course.`,{kind:'info',icon:'timer'})}
   if(!evtOpen&&J_EVQ.length)playerEvent(J_EVQ.shift());
   J_MK=ST.filter(t=>t.mods&&t.mods.length);jLaneSync();jRefresh()}
 function jRefresh(){const el=$('jour');if(el&&el.getClientRects().length&&!jHover)jourPanel()}
@@ -3635,7 +3646,7 @@ function jPanelHTML(){if(player<0)return'<h2>Journal</h2>'+emptyState('journal',
    tabsHTML([['je','Situations','journal',JL.length||''],['dc','Decisions','scroll',ready||''],['am','Ambitions','crown',`${got}/${AMB.length}`],['gw','Great works','tower',n.wp?'…':ours||'']],jTab,'jt');
   if(jTab==='je'){h+=JL.length?JL.map(e=>{const tl=e.deadline,frac=e.total&&tl!=null?tl/e.total:1,ur=tl==null?'info':tl<4?'neg':tl<13?'warn':'info';
       return`<div class="jent" style="--tc:var(--${ur})">${artImg('ev-'+(JART[e.key]||'science'),768,512,{cls:'jart'})}<div class="jhd">${ringIcon(e.icon,32)}<b>${esc(e.title)}</b>${tl!=null?`<span class="jdl tn-${ur}">${icon('timer',14)}${jWk(tl)} left</span>`:''}</div>
-      <div class="jdesc">${esc(e.desc)}</div>${e.goals.map(g=>{const p=clamp(g.progress||0,0,1);return`<div class="jg ${g.done?'ok':''}"><span>${icon(g.done?'check':'timer',14)}${esc(g.text)}<b class="jgp">${g.done?'Done':Math.round(p*100)+'%'}</b></span>${pctBar(g.done?1:p,{tone:g.done||p>=.75?'pos':p>=.4?'warn':'neg'})}</div>`}).join('')}
+      <div class="jdesc">${esc(e.desc)}</div>${e.goals.map(g=>{const p=clamp(g.progress||0,0,1);return`<div class="jg ${g.done?'ok':''}"><span>${icon(g.done?'check':'timer',14)}${esc(g.text)}<b class="jgp">${g.done?'Done':Math.round(p*100)+'%'}</b></span>${pctBar(g.done?1:p,{tone:g.done||p>=.75?'pos':'info'})}</div>`}).join('')}
       ${tl!=null?`<div class="jtime" style="--tc:var(--${ur})" data-tip="Time remaining: ${jWk(tl)}"><i style="width:${Math.round(frac*100)}%"></i></div>`:''}
       ${notice('pos',`<b>If you succeed:</b> ${esc(e.reward)}`,{icon:'star'})}${notice('neg',`<b>If time runs out:</b> ${esc(e.penalty)}`,{icon:'warning'})}${e.hint?`<div class="sm jhint">${icon('info',13)} ${esc(e.hint)}</div>`:''}</div>`}).join(''):
       emptyState('journal','No pressing matters. Situations appear here when your nation meets a crisis or a turning point: dear bread, smoky towns, a banking panic, emigration, the railway age, the motorcar. Each sets goals and a deadline, with a lasting reward or penalty.');
@@ -3658,7 +3669,7 @@ function jourPanel(){const el=$('jour');if(!el)return;el.innerHTML=jPanelHTML();
  el.addEventListener('change',e=>{const s=e.target.closest('[data-ds]');if(s)J_SEL[s.dataset.ds]=s.value});
  el.addEventListener('click',e=>{const tb=e.target.closest('[data-jt]');if(tb){jTab=tb.dataset.jt;jourPanel();return}
    const b=e.target.closest('[data-dk]');if(b&&!b.disabled&&player>=0){const k=b.dataset.dk,s=el.querySelector(`[data-ds="${k}"]`);if(takeDecision(NAT[player],k,s?+s.value:undefined))jourPanel();return}
-   const w=e.target.closest('[data-won]');if(w&&!w.disabled&&player>=0){const n=NAT[player],x=WON.find(q=>q.k===w.dataset.won);if(x&&wonStart(n,x)){toast(`Work begins on the ${x.n}. It will take ${x.wk} weeks.`);ui();jourPanel()}}});
+   const w=e.target.closest('[data-won]');if(w&&!w.disabled&&player>=0){const n=NAT[player],x=WON.find(q=>q.k===w.dataset.won);if(x&&wonStart(n,x)){toast(`Work begins on the ${x.n}. It will take ${x.wk} weeks.`,{kind:'build',icon:'tower'});ui();jourPanel()}}});
  $('panel').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-jsd]');if(!b||b.disabled||!sel||player<0)return;if(takeDecision(NAT[player],b.dataset.jsd,sel.id))panel()});}
 // saving: decisions, journal entries and structural changes (modifiers are saved by the sim; the stand-in saves its own)
 function jourSave(){return{n:NAT.map(n=>({j:n.jour||null,d:n.dcs||null,m:JSHIM?n.mods||null:undefined})),s:ST.filter(t=>t.xcap||t.hub||t.levee||(JSHIM&&t.mods&&t.mods.length)).map(t=>[t.id,t.xcap||null,t.hub||0,t.levee||0,JSHIM?t.mods||null:null])}}
@@ -3695,7 +3706,7 @@ function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT
   money2(v,{flow})                treasury icon (stock) or coin icon + '/wk' (flow)
   goodChip(g,amt,{price,size})  priceTag(g)  bChip(k,lvl)  lawChip(group,opt)  igChip(key,{v|mood,name})  relChip(v)  moodChip(v)
   fxIcon(key)  fxChips(fx)        modifier effect key → icon; effect chips toned good/bad (uses fxText/jBad)
-  pctBar(v,{min,max,tone,diverge,marks})  tone: auto (≥75% pos, ≥50% warn, else neg) | warn (inverse: high is bad) | sol | rel |
+  pctBar(v,{min,max,tone,diverge,marks})  tone: auto (≥75% pos, ≥50% warn, else neg) | load (inverse: high is bad; ≥50% neg, ≥25% warn, else pos) | pos/neg/warn/info/fame/neutral (that colour) | sol | rel |
                                   pos|neg|warn|info|fame|neutral | any CSS colour. diverge draws from 0; marks = thin ticks
   pips(n,max=5,col)  h3i(icon,text,{extra})  notice(kind,html,{icon})  emptyState(icon,text,{action})
   toast(msg,{kind,icon,nat})      kinds good bad warn build tech trade dip event fame info; nat = a nation whose flag is shown.
@@ -3711,7 +3722,7 @@ function solTone(v){v=+v||0;const k=v<5?0:v<8?1:v<12?2:v<16?3:4;return{k,word:['
 function pxTone(g){const b=G[g]?G[g][1]:1,p=price&&isFinite(price[g])?price[g]:b,r=b?p/b:1,k=g==='gold'?'norm':r<.75?'cheap':r<.9?'low':r<=1.15?'norm':r<1.3?'high':'dear';
   return{k,r,col:`var(--px-${k})`,word:{cheap:'cheap',low:'low',norm:'normal',high:'high',dear:'dear'}[k]}}
 function rarTone(l){l=+l||0;const k=l<=2?1:l<=5?2:l<=9?3:l<=14?4:5;return{k,col:`var(--rar-${k})`,pips:'●'.repeat(k)+'○'.repeat(5-k)}}
-function moodTone(v){return v>=IG_PLEASED?['pos','▲','Pleased']:v<=IG_ANGRY?['neg','✕','Angry']:v<0?['warn','!','Uneasy']:['neutral','·','Content']}
+function moodTone(v){return v>=IG_PLEASED?['pos','▲','Pleased']:v<=IG_ANGRY?['neg','✕','Angry']:v<0?['warn','!','Uneasy']:['neutral','=','Content']}
 var GCAT={grain:'raw',fish:'raw',timber:'raw',iron:'raw',gold:'raw',cotton:'raw',rubber:'raw',sulfur:'raw',coal:'energy',oil:'energy',electricity:'energy',
   steel:'industrial',tools:'industrial',fertilizer:'industrial',machinery:'industrial',cloth:'consumer',furniture:'consumer',canned:'consumer',autos:'luxury'};
 var GCATS=[['raw','Raw materials'],['energy','Energy'],['industrial','Industrial goods'],['consumer','Consumer goods'],['luxury','Luxuries']];
@@ -3745,7 +3756,7 @@ function fxIcon(k){if(/^(out|cap)_/.test(k))return'b-'+k.slice(4);if(k.startsWit
 function fxChips(fx){return Object.keys(fx||{}).filter(k=>fx[k]).map(k=>{const v=fx[k],good=(v>0)!==jBad(k);let t=k;try{t=fxText({[k]:v})}catch(e){}
   return`<span class="fxc ${chipTone(good?'pos':'neg')}">${icon(fxIcon(k),13)}${esc(t)}</span>`}).join('')}
 function pctBar(v,o){o=o||{};const mn=o.min!=null?o.min:0,mx=o.max!=null?o.max:1,sp=(mx-mn)||1,f=isFinite(v)?clamp((v-mn)/sp,0,1):0,tn=o.tone||'auto';
-  const col=tn==='auto'?(f>=.75?'var(--pos)':f>=.5?'var(--warn)':'var(--neg)'):tn==='warn'?(f>=.5?'var(--neg)':f>=.25?'var(--warn)':'var(--pos)'):tn==='sol'?solTone(v).col:tn==='rel'?relTone(v).col:
+  const col=tn==='auto'?(f>=.75?'var(--pos)':f>=.5?'var(--warn)':'var(--neg)'):tn==='load'?(f>=.5?'var(--neg)':f>=.25?'var(--warn)':'var(--pos)'):tn==='sol'?solTone(v).col:tn==='rel'?relTone(v).col:
     /^(pos|neg|warn|info|fame|neutral)$/.test(tn)?`var(--${tn})`:tn;
   const mk=(o.marks||[]).map(m=>`<s style="left:${clamp((m-mn)/sp,0,1)*100}%"></s>`).join('');
   if(o.diverge){const z=clamp((0-mn)/sp,0,1),a=Math.min(z,f),b=Math.max(z,f);return`<div class="bar vbar dv"><i style="left:${a*100}%;width:${(b-a)*100}%;background:${col}"></i><s class="z" style="left:${z*100}%"></s>${mk}</div>`}

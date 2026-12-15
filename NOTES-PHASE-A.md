@@ -484,3 +484,16 @@ The shared browser pane had no free tab (9 tabs, all other agents'), so I drove 
 - The 4 events that need a diplomatic setup (pact proposed, offer of trade, angry group, grateful group) could not be forced in the all-events sweep. The angry and grateful groups' upgraded options were checked separately; the two pact events were not changed.
 - The UI is functional and tidy, not ornate; restyling is left to the UI wave.
 - I never got a tab in the shared browser pane, so all testing was in headless Chrome.
+
+## pkg-vis: visual-language helpers (index.html js-extra2 slot; spec in VISUAL-LANGUAGE.md)
+- Written and ready but not yet called anywhere: `goodChip`, `bChip` (click finds the building in a state's build list),
+  `lawChip`, `relChip`, `fxChips`, `money2`. Exchange/Diplomacy/Industry owners should adopt them. `relChip` uses `relTone`
+  thresholds (Hostile < −40, Cool < −10, Neutral < 30, Cordial < 60, Friendly), which differ from the old `relCol`/`relName`:
+  align those when Diplomacy adopts it.
+- `toast(msg,{kind,icon,nat})`: typed at the journal, decision, ambition, great-work, revolt, defection, panic, debt and
+  hegemony call sites. Others (AI, diplomacy actions, events, market) still fall back to `toastIcon(msg)`; pass a kind
+  there when you next edit those lines.
+- `pctBar` tone `'load'` = inverted meter (high is bad); literal kinds always paint that colour.
+- Interest-group colours are identity hues (steel, olive brown, orchid) off the good/bad axis; use `var(--ig-<key>)`,
+  not `GRP[i].col` (old values, kept only so other packages' data lines stay untouched).
+- `artImg` draws only its fallback until `ART_OK=true` (set it when the art/ folder ships).
