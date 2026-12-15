@@ -5124,7 +5124,7 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
   consTick(n)            weekly, after projects advance: planned projects start in priority order (strict: a plan that is
                          waiting for money holds back the ones below it; a plan that can never start is skipped)
   consDone(n,c)          records a finished project for "Recently completed"
-  consSave() / consLoad(o,n)  persistent state (saved as o.cs; n = the player's nation)
+  consSave() / consLoad(o,n)  persistent state (stored inside the journal block, o.jr.cs; wrappers around jourSave/jourLoad)
  Data: NAT[player].wq = [{s,k,ad}] planned projects in priority order (nothing is paid until a crew breaks ground);
        n.q items gain pd (cost paid) when started from the plan; CONSDONE = [{k,s,w,pv,fi,nm}] newest first (max 14).
  Shared contract used: data-bpage="<sid>:<k>" (building page, package bld), data-good="<g>" (good tooltip, package gtip),
@@ -5161,8 +5161,8 @@ function consPlan(n,t,k){const why=consPlanWhy(n,t,k);if(why)return why;n.wq=n.w
 function consCancel(n,c){const i=n.q.indexOf(c);if(i<0||c.pv||c.ao)return false;const r=consRefund(n,c),t=S[c.s];n.q.splice(i,1);n.treas+=r;
   toast(`Construction of a ${B[c.k].n.toLowerCase()} in ${t?t.name:'?'} stopped. ${r?money(r)+' of unused materials sold back.':'Nothing could be recovered.'}`,{kind:'warn',icon:'b-'+c.k});consDirty=1;return true}
 function consMove(L,i,d){const j=i+d;if(i<0||j<0||i>=L.length||j>=L.length)return;const x=L[i];L[i]=L[j];L[j]=x;consDirty=1}
-function consSave(){const n=player>=0?NAT[player]:null;return{wq:n&&n.wq||[],cd:CONSDONE}}
-function consLoad(o,n){o=o||{};n=n||(player>=0?NAT[player]:null);CONSDONE=Array.isArray(o.cd)?o.cd.filter(x=>x&&B[x.k]):[];
+function consSave(){const n=player>=0?NAT[player]:null;return{p:player,wq:n&&n.wq||[],cd:CONSDONE}}
+function consLoad(o,n){o=o||{};for(const x of NAT)if(x.wq)x.wq=[];n=n||(o.p!=null?NAT[o.p]:null);CONSDONE=Array.isArray(o.cd)?o.cd.filter(x=>x&&B[x.k]):[];
   if(n)n.wq=Array.isArray(o.wq)?o.wq.filter(p=>p&&B[p.k]&&S[p.s]):[]}
 // ---- the screen
 function openCons(o){o=o||{};if(o.sid!==undefined)consV.sid=o.sid===''||o.sid==null?null:+o.sid;if(o.show)consV.show=o.show;openScreen('cons')}
@@ -5305,6 +5305,9 @@ addEventListener('keydown',e=>{if(e.key!=='c'&&e.key!=='C')return;if(player<0||e
 // record what the player actually paid (pd) for every project, whichever button started it, so "paid" and refunds stay exact after cost changes
 {const b0=build;build=function(n,t,k){const c0=n&&n.id===player&&t?costOf(n,k,t):null,r=b0.apply(this,arguments);if(r&&c0!=null){const c=n.q[n.q.length-1];if(c&&c.pd==null)c.pd=c0}return r}}
 {const i0=invest;invest=function(n,t,k){const c0=n&&n.id===player?invCost(n,k):null,r=i0.apply(this,arguments);if(r&&c0!=null){const c=n.q[n.q.length-1];if(c&&c.pd==null)c.pd=c0}return r}}
+// save and load ride along with the journal's block (o.jr.cs), so no line of saveGame/loadGame is touched (merge-safe with other packages)
+{const s0=jourSave;jourSave=function(){const r=s0.apply(this,arguments);try{if(r)r.cs=consSave()}catch(er){console.error(er)}return r}}
+{const l0=jourLoad;jourLoad=function(o){const r=l0.apply(this,arguments);try{consLoad(o&&o.cs)}catch(er){console.error(er)}return r}}
 // help card: the construction key
 {const dl=$('help').querySelector('dl');if(dl&&!/Construction/.test(dl.textContent)){const J=[...dl.querySelectorAll('dt')].find(x=>x.textContent.trim()==='J')||[...dl.querySelectorAll('dt')].pop();if(J&&J.nextElementSibling)J.nextElementSibling.insertAdjacentHTML('afterend','<dt><kbd>C</kbd></dt><dd>Construction: every project under way and planned</dd>')}}
 function consUI(){if(player<0)return;const n=NAT[player],b=$('bCons'),c=$('consCnt');if(!b)return;const k=consCrewUse(n)+(n.wq||[]).length;
@@ -6676,7 +6679,6 @@ function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),wee
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),pm:t.pm||null,rt:t.rt||null,pw:t.pmw||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods),pm:n.pm||null,pz:n.pmAuto||null,pd:n._pend||null}))};
   o.jr=jourSave();o.nt=natSave();
-  if(typeof consSave==='function')o.cs=consSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -6685,7 +6687,6 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=Array.isArray(d.pa)?d.pa.filter(x=>typeof x==='number'):[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.pm=d.pm||undefined;n.pmAuto=d.pz&&typeof d.pz==='object'&&!Array.isArray(d.pz)?d.pz:undefined;n._pend=d.pd||undefined;n._rc=undefined;n._pmLast=null;n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
   jourLoad(o.jr);natLoad(o.nt);
-  if(typeof consLoad==='function')consLoad(o.cs,NAT[o.player]);
   PMV++;if(!o.na.some(d=>d&&'pm' in d))for(const n of NAT){n._pmw=pmWage(n);for(const k of BK)pmChoose(n,k,{force:1,free:1})} // saves from before production methods: owners pick at once, without retooling
   for(const n of NAT){pmIgCalc(n);pmRho(n)}for(const g of GK)PEND[g]=0;for(const n of NAT)if(!n.dead&&n._pend)for(const g in n._pend)PEND[g]+=n._pend[g];for(const t of ST)t._pmo=t.owner;
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.p0=n.p0||n.pop||1;n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
