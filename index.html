@@ -1312,7 +1312,8 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 #cons .st-v b{font:700 19px/1.1 Spectral,serif;color:#f3dfae}
 #cons .st-v>span{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--label);white-space:normal}
 #cons .cs-sum .st-t{padding:8px}#cons .cs-sum .ic-ring{width:30px!important;height:30px!important}
-#cons .st-v small{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cons .st-v small{font-size:12px;line-height:1.25;color:var(--dim);overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.cs-mv.cs-off{opacity:.45}.cs-mv.cs-off:hover{opacity:.8}
 .cs-hire{margin-top:5px;min-height:24px;padding:2px 7px;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;align-self:flex-start;white-space:nowrap}
 .cs-sum .st-t{min-width:0}.cs-hire{max-width:100%}body.panel-open .cs-hl{display:none}
 .cs-mats{display:flex;gap:6px;margin-top:3px;white-space:normal}
@@ -1366,6 +1367,7 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 #cons .ch-empty .cs-cta{margin-left:auto;flex:none}
 #panel .cs-planb{border-style:dashed}#panel .cs-pl{color:var(--acc)!important;display:flex;align-items:center;gap:3px}
 #panel .cs-pbl{opacity:.85;border-left:2px dashed #8a6b35;padding-left:6px}
+.rb-l .cs-ls{display:none}
 @media(max-width:760px){
  #cons .cs-sum{grid-template-columns:repeat(2,1fr);gap:5px}#cons .cs-sum .st-t:first-child{grid-column:1/-1}
  #cons .cs-sum .st-t{padding:6px}#cons .cs-sum .ic-ring{width:28px!important;height:28px!important}
@@ -1375,6 +1377,20 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
  .cs-art{width:46px;height:46px}.cs-art img.art{width:42px;height:42px}
  .cs-act{grid-column:2/-1;flex-direction:row;flex-wrap:wrap}
  .cs-di{grid-template-columns:72px 20px minmax(0,1fr) auto;font-size:12px}.cs-di .cs-tag{display:none}
+ #cons .cs-sum{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
+ #cons .cs-sum .st-t:not(:first-child){flex-direction:column;align-items:center;text-align:center;gap:2px;padding:5px 3px}
+ #cons .cs-sum .st-t:not(:first-child) .ic-ring{width:22px!important;height:22px!important}
+ #cons .cs-sum .st-t:not(:first-child) .st-v{align-items:center}
+ #cons .cs-sum .st-t:not(:first-child) .st-v>span{font-size:8px;letter-spacing:.03em;line-height:1.15}
+ #cons .cs-sum .st-t:nth-child(n+3) small{display:none}
+ #cons .cs-sum .st-t:nth-child(2) small .cs-mats{gap:2px;justify-content:center}.cs-mb{width:12px}
+ #cons .cs-sum .st-t:first-child small{-webkit-line-clamp:1}
+}
+@media(max-width:420px){
+ #ctrl .rb{min-width:0;padding-left:0;padding-right:0}
+ #ctrl .rb-l{max-width:100%;overflow:hidden;white-space:nowrap;font-size:6.5px;letter-spacing:-.01em}
+ .rb-l .cs-lf{display:none}.rb-l .cs-ls{display:inline}
+ .cs-cnt{top:-5px;bottom:auto;right:-8px;min-width:15px;height:15px;font-size:9.5px;line-height:15px}
 }
 /* ---- end css-cons ---- */
 /* @@SLOT css-bld: package bld puts its CSS here */
@@ -5115,7 +5131,7 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
        data-open="cons" (this screen). */
 let CONSDONE=[];
 const consV={show:'all',grp:'none',sort:'prio',sid:null};
-let consArm=null,consDown=0,consHov=0,consLast=0,consDirty=0;
+let consArm=null,consDown=0,consHov=0,consLast=0,consDirty=0,consWSeen=new Set();
 const CONS_MAT=['timber','steel','tools'];
 const consCrewTot=n=>slots(n)-n.q.filter(c=>c.pv).length;
 const consCrewUse=n=>n.q.filter(c=>!c.pv).length;
@@ -5157,43 +5173,49 @@ function consWarn(n,c,al,t){const W=[],sp=al&&al.has(c)?al.get(c):conSpeed();
   if(sp<.97){const lo=CONS_MAT.filter(g=>avail[g]<.95).sort((a,b)=>avail[a]-avail[b]);
     W.push(`<span class="cs-ch tn tn-${sp<.6?'neg':'warn'}" data-tip="<b>Short of building materials</b>Sites use timber, steel and tools. The market has only ${CONS_MAT.map(g=>`${G[g][0].toLowerCase()} ${Math.round(avail[g]*100)}%`).join(', ')} of what builders want, so this site gets ${Math.round(sp*100)}% of a full week's work.${al?'<br>Sites higher in the list are supplied first: move this one up to hurry it.':''}">${icon('warning',13)}${lo.slice(0,2).map(g=>`<span data-good="${g}">${goodIcon(g,13)}</span>`).join('')}${Math.round(sp*100)}% speed</span>`)}
   if(t&&t.owner===n.id&&!c.fi){const d=recipe(t,c.k),need=staffOf(d)*.35,free=(t.wf||0)-(t.jobs||0);
-    if(!B[c.k].svc&&c.k!=='rail'&&free<need)W.push(`<span class="cs-ch tn tn-warn" data-tip="<b>Few free workers in ${esc(t.name)}</b>${f0(Math.max(0,free))}k people are without work there; a new level wants about ${f0(staffOf(d))}k. It will open short-staffed unless people move in or another plant closes.">${icon('population',13)}Few free workers</span>`);
+    if(!B[c.k].svc&&c.k!=='rail'&&free<need&&!consWSeen.has(t.id)&&consWSeen.add(t.id))W.push(`<span class="cs-ch tn tn-warn" data-tip="<b>Few free workers in ${esc(t.name)}</b>${f0(Math.max(0,free))}k people are without work there; a new level wants about ${f0(staffOf(d))}k. It will open short-staffed unless people move in or another plant closes.${n.q.filter(x=>x.s===t.id&&!x.fi).length>1?' (Shown once per state: it applies to every project there.)':''}">${icon('population',13)}Few free workers</span>`);
     if(!c.pv&&!B[c.k].svc&&c.k!=='rail'&&Object.keys(d.out||{}).length){const e=estProfit(n,t,c.k);if(e.uf<glutWarn(n))W.push(`<span class="cs-ch tn tn-neg" data-tip="<b>Glutted market</b>Plants built or under way can make far more than anyone buys. This one would run about ${Math.round(e.uf*100)}% of the time at today's demand.">${icon('market',13)}Glutted market</span>`)}}
   return W.join('')}
 function consKind(n,c){const t=S[c.s];return c.pv?['pv','Private investors','coin','Built by your private investors with their own money and crews. It does not use one of your builder crews.']:c.fi?['fi','Investment abroad','globe',`Your money, building in ${t&&t.owner>=0?esc(NAT[t.owner].short):'a foreign state'}. You take half its profit while your trade pact lasts.`]:['own','Your crew','hammer','One of your builder crews, paid from the treasury.']}
 function consRow(n,c,i,al,mv,rank){const t=S[c.s],d=B[c.k],[kk,kl,ki,kt]=consKind(n,c),wk=consWk(n,c,al),f=clamp(1-c.left/Math.max(1,c.tot),0,1),paid=consPaid(n,c),rf=consRefund(n,c),bp=`${c.s}:${c.k}`,lv=consLevel(n,c),arm=consArm&&consArm.c===c&&performance.now()-consArm.t<6000;
-  const left=Math.round(paid*clamp(c.left/Math.max(1,c.tot),0,1));
-  return`<div class="cs-row cs-${kk}"><div class="cs-rk">${mv?`<button class="cs-mv" data-cs="up:${i}" ${rank<=1?'disabled':''} aria-label="Move up" data-tip="<b>Move up</b>Sites higher in the list get building materials first when they run short.">${icon('up',14)}</button>`:''}<b>${rank}</b>${mv?`<button class="cs-mv" data-cs="dn:${i}" ${rank>=n.q.length?'disabled':''} aria-label="Move down" data-tip="<b>Move down</b>">${icon('down',14)}</button>`:''}</div>
+  const left=Math.round(paid*clamp(c.left/Math.max(1,c.tot),0,1)),noSh='<br><i>No shortage of timber, steel or tools right now: every site builds at full speed, so the order changes nothing until materials run short.</i>';
+  return`<div class="cs-row cs-${kk}"><div class="cs-rk">${mv?`<button class="cs-mv${al?'':' cs-off'}" data-cs="up:${i}" ${rank<=1?'disabled':''} aria-label="Move up" data-tip="<b>Move up</b>Sites higher in the list get building materials first when they run short.${al?'':noSh}">${icon('up',14)}</button>`:''}<b>${rank}</b>${mv?`<button class="cs-mv${al?'':' cs-off'}" data-cs="dn:${i}" ${rank>=n.q.length?'disabled':''} aria-label="Move down" data-tip="<b>Move down</b>Sites lower in the list get building materials last when they run short.${al?'':noSh}">${icon('down',14)}</button>`:''}</div>
    <div class="cs-art" data-bpage="${bp}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>Open its building page: inputs, outputs, wages and profit.">${bArt(c.k,56)}</div>
    <div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${bp}" role="button" tabindex="0">${esc(d.n)}</b><span class="cs-lv" data-tip="The level this project adds: ${lv-1} built or ahead of it in ${t?esc(t.name):''}">level ${lv}</span><span class="cs-tag cs-tag-${kk}" data-tip="<b>${kl}</b>${kt}">${icon(ki,12)}${kl}</span></div>
     <div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${c.s}" data-tip="Show ${t?esc(t.name):''} on the map">${icon('map',13)}${t?esc(t.name):'?'}</a>${c.fi&&t&&t.owner>=0?` ${flag(NAT[t.owner],16)} <span class="sm">${esc(NAT[t.owner].short)}</span>`:''}</div>
     <div class="cs-pg">${pctBar(f,{tone:'info'})}<span class="cs-pct">${Math.round(f*100)}%</span></div>
-    <div class="cs-meta"><span class="num ${wk<=4?'tn-pos':''}" data-tip="<b>${wk} week${wk>1?'s':''} left</b>At this week's pace. Shortages of timber, steel or tools slow every site; technology and some laws speed them up.">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span>${c.pv?`<span class="num" data-tip="Paid by private investors">${icon('coin',13)}${money(paid)} theirs</span>`:`<span class="num" data-tip="<b>Cost</b>${money(paid)} paid when building began. ${money(left)} of it is work not yet done.">${icon('coin',13)}${money(paid)} paid · ${money(left)} to build</span>`}</div>
+    <div class="cs-meta"><span class="num ${wk<=4?'tn-pos':''}" data-tip="<b>${wk} week${wk>1?'s':''} left</b>At this week's pace. Shortages of timber, steel or tools slow every site; technology and some laws speed them up.">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span>${c.pv?`<span class="num" data-tip="Paid by private investors">${icon('coin',13)}${money(paid)} theirs</span>`:`<span class="num" data-tip="<b>Cost</b>${money(paid)}, paid in full when building began: nothing more is owed. ${money(left)} of it is work not yet done${rf?`; cancelling now gives back ${money(rf)}`:''}.">${icon('coin',13)}${money(paid)} paid · ${Math.round(f*100)}% built</span>`}</div>
     <div class="cs-w">${consWarn(n,c,al,t)}</div></div>
    <div class="cs-act"><button class="cs-b" data-bpage="${bp}" data-tip="Building page: what it makes and uses, wages, profit">${icon('info',14)}<span>Details</span></button>${c.pv?'':`<button class="cs-b cs-can${arm?' arm':''}" data-cs="can:${i}" data-tip="<b>Cancel</b>Refund rule: half of what was paid for work not yet done${rf?` · ${money(rf)} back now`:''}. ${arm?'Click again to confirm.':''}">${icon('cross',14)}<span>${arm?`Confirm · +${money(rf)}`:'Cancel'}</span></button>`}</div></div>`}
-function consPlanRows(n,mv,fS){const W=n.wq||[];if(!W.length)return'';fS=fS||(()=>true);let held=null;const free=Math.max(0,consCrewTot(n)-consCrewUse(n)),fin=n.q.filter(c=>!c.pv).map(c=>consWk(n,c)).sort((a,b)=>a-b);let slot=0;
-  return W.map((p,j)=>{const t=S[p.s];if(!t||!B[p.k])return'';const d=B[p.k],cost=costOf(n,p.k,t),why=canBuild(n,t,p.k),perm=why&&why!=='All builders busy'&&why!=='Not enough money'?consPlanWhy(n,t,p.k)||why:'';let st,tn,eta='';
-    if(perm){st=`Cannot start: ${esc(perm)}`;tn='neg'}
-    else if(held){st=`Waits its turn behind ${esc(held)}`;tn='neutral'}
-    else if(!why){st='Starts next week';tn='pos'}
-    else if(why==='All builders busy'){st='Waiting for a free crew';tn='warn';held=held||d.n}
-    else{st=`Needs ${money(cost-n.treas)} more in the treasury`;tn='warn';held=held||d.n}
-    if(!perm){const s=slot<free?0:fin[slot-free];slot++;if(s!=null){const w=s+wkShow(n,p.k,t);eta=`<span class="num" data-tip="<b>Estimate</b>${s?`A crew should be free in about ${s} weeks; `:''}building takes about ${wkShow(n,p.k,t)} weeks. Money permitting.">${icon('timer',13)}${s?`starts ~${s} wk · `:''}done ~${consDate(w)}</span>`}}
+function consPlanRows(n,mv,fS){const W=n.wq||[];if(!W.length)return'';fS=fS||(()=>true);let held=null;
+  // replay next week's consTick: crews and treasury already promised to rows above are not free for the rows below
+  const free=Math.max(0,consCrewTot(n)-consCrewUse(n));let crews=free,cash=n.treas;
+  // crew free times (weeks from now): idle crews now, then each own project as it finishes; a plan's own finish frees its crew for later plans
+  const av=Array(free).fill(0).concat(n.q.filter(c=>!c.pv).map(c=>consWk(n,c))).sort((a,b)=>a-b);
+  return W.map((p,j)=>{const t=S[p.s];if(!t||!B[p.k])return'';const d=B[p.k],cost=costOf(n,p.k,t),why=canBuild(n,t,p.k),perm=why&&why!=='All builders busy'&&why!=='Not enough money'?consPlanWhy(n,t,p.k)||why:'';let st,tn,ic,go=false;
+    if(perm){st=`Cannot start: ${esc(perm)}`;tn='neg';ic='lock'}
+    else if(held){st=`Waits its turn behind ${esc(held)}`;tn='neutral';ic='queue'}
+    else if(why==='All builders busy'||(!why&&crews<=0)){st='Waiting for a free crew';tn='warn';ic='hammer';held=d.n}
+    else if(why==='Not enough money'||cost>cash){st=`Needs ${money(Math.max(10,cost-cash))} more in the treasury`;tn='warn';ic='treasury';held=d.n}
+    else{st='Starts next week';tn='pos';ic='check';go=true;crews--;cash-=cost}
+    let eta='';
+    if(!perm&&av.length){let s=av.shift();if(!go)s=Math.max(1,s);const bw=wkShow(n,p.k,t);av.push(s+bw);av.sort((a,b)=>a-b);
+      eta=`<span class="num" data-tip="<b>Estimate</b>${go?'Building begins next week':`A crew should be free in about ${s} week${s>1?'s':''}`}; it takes about ${bw} weeks to build.${tn==='warn'&&ic==='treasury'||held&&!go?' Money permitting.':''}">${icon('timer',13)}${go?'':`starts ~${s} wk · `}done ~${consDate(s+bw)}</span>`}
     const bp=`${p.s}:${p.k}`;if(!fS(t))return'';
     return`<div class="cs-row cs-plan"><div class="cs-rk">${mv?`<button class="cs-mv" data-cs="pup:${j}" ${j?'':'disabled'} aria-label="Move up" data-tip="<b>Move up</b>Planned projects start in this order.">${icon('up',14)}</button>`:''}<b>${j+1}</b>${mv?`<button class="cs-mv" data-cs="pdn:${j}" ${j<W.length-1?'':'disabled'} aria-label="Move down" data-tip="<b>Move down</b>">${icon('down',14)}</button>`:''}</div>
      <div class="cs-art" data-bpage="${bp}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>Open its building page.">${bArt(p.k,48)}</div>
      <div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${bp}" role="button" tabindex="0">${esc(d.n)}</b><span class="cs-tag cs-tag-plan" data-tip="<b>Planned</b>Nothing is paid yet. When a crew is free and the treasury holds the cost, building begins, in the order of this list.">${icon('queue',12)}Planned</span></div>
       <div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${p.s}">${icon('map',13)}${esc(t.name)}</a></div>
       <div class="cs-meta"><span class="num" data-tip="Paid when building begins, at the price of that day">${icon('coin',13)}${money(cost)}</span>${eta}</div>
-      <div class="cs-w"><span class="cs-ch tn tn-${tn}">${icon(tn==='neg'?'lock':tn==='pos'?'check':tn==='warn'?(why==='Not enough money'?'treasury':'hammer'):'queue',13)}${st}</span></div></div>
-     <div class="cs-act">${!why&&!held?`<button class="cs-b pri" data-cs="pgo:${j}" data-tip="Break ground now: ${money(cost)}">${icon('build',14)}<span>Start now</span></button>`:j?`<button class="cs-b" data-cs="ptop:${j}" data-tip="Move to the top of the plan">${icon('up',14)}<span>To top</span></button>`:''}<button class="cs-b" data-cs="prm:${j}" data-tip="Remove from the plan. Nothing was paid, so nothing is lost.">${icon('cross',14)}<span>Remove</span></button></div></div>`}).join('')}
+      <div class="cs-w"><span class="cs-ch tn tn-${tn}">${icon(ic,13)}${st}</span></div></div>
+     <div class="cs-act">${go?`<button class="cs-b pri" data-cs="pgo:${j}" data-tip="Break ground now: ${money(cost)}">${icon('build',14)}<span>Start now</span></button>`:j?`<button class="cs-b" data-cs="ptop:${j}" data-tip="Move to the top of the plan">${icon('up',14)}<span>To top</span></button>`:''}<button class="cs-b" data-cs="prm:${j}" data-tip="Remove from the plan. Nothing was paid, so nothing is lost.">${icon('cross',14)}<span>Remove</span></button></div></div>`}).join('')}
 function consGroup(rows,key,render){if(consV.grp==='none')return rows.map(render).join('');const G2=new Map();
   for(const r of rows){const g=consV.grp==='state'?[r.t?r.t.id:-1,r.t?r.t.name:'?','map']:consCat(r.k);const id=g[0];if(!G2.has(id))G2.set(id,{h:g,L:[]});G2.get(id).L.push(r)}
   return[...G2.values()].map(g=>`<div class="cs-gh">${icon(g.h[2],14)}<span>${esc(g.h[1])}</span><em>${g.L.length}</em></div>${g.L.map(render).join('')}`).join('')}
 function consBest(n,lim){let L=[];try{L=investList(lim)}catch(e){L=[]}if(!L.length)return'';
   return`<div class="cs-bb">${L.map((x,i)=>{const d=B[x.k],can=!x.why,pl=!can&&!consPlanWhy(n,x.t,x.k);return`<div class="cs-bbc${i===0?' best':''}"><div class="cs-art" data-bpage="${x.t.id}:${x.k}" role="button" tabindex="0">${bArt(x.k,44)}</div><div><b>${esc(d.n)}</b><span class="sm">${icon('map',12)}${esc(x.t.name)}</span><span class="num tn-pos" data-tip="<b>Pays for itself in about ${Math.round(x.wk)} weeks</b>Profit about ${money(x.p)} a week at today's prices.">${icon('coin',12)}~${Math.round(x.wk)} wk payback</span></div>
     <button class="cs-b${can?' pri':''}" data-cs="${can?'bb':'bp'}:${x.t.id}:${x.k}" ${can||pl?'':'disabled'} data-tip="${can?`Build now: ${money(x.c)}, about ${wkShow(n,x.k,x.t)} weeks`:pl?`${esc(x.why)}. Add it to the plan: it starts when a crew and ${money(x.c)} are free.`:esc(x.why)}">${icon(can?'build':'queue',14)}<span>${can?money(x.c):'Plan'}</span></button></div>`}).join('')}</div>`}
-function consHTML(n){const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCrewTot(n),use=consCrewUse(n),idle=Math.max(0,tot-use),W=n.wq||[],sid=consV.sid,fS=t=>sid==null||(t&&t.id===sid);
+function consHTML(n){consWSeen=new Set();const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCrewTot(n),use=consCrewUse(n),idle=Math.max(0,tot-use),W=n.wq||[],sid=consV.sid,fS=t=>sid==null||(t&&t.id===sid);
   const act=n.q.map((c,i)=>({c,i,t:S[c.s],k:c.k})).filter(r=>r.t&&fS(r.t)),own=act.filter(r=>!r.c.pv&&!r.c.fi),pv=act.filter(r=>r.c.pv),fi=act.filter(r=>r.c.fi);
   const plans=W.filter(p=>fS(S[p.s])),frn=[];for(const o of NAT)if(o!==n)for(const c of o.q){const t=S[c.s];if(c.ao&&t&&t.owner===n.id&&fS(t))frn.push({o,c,t})}
   const wpw=n.wp&&WON.find(w=>w.k===n.wp.k);
@@ -5201,9 +5223,9 @@ function consHTML(n){const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCre
   const nx=n.q.length?n.q.map(c=>[c,consWk(n,c,al)]).sort((a,b)=>a[1]-b[1])[0]:null,bx=bxCost(n);
   const mats=CONS_MAT.map(g=>`<span class="cs-mat" data-good="${g}">${goodIcon(g,14)}<i class="cs-mb"><i style="width:${Math.round(clamp(avail[g],0,1)*100)}%;background:var(--${avail[g]>=.95?'pos':avail[g]>=.7?'warn':'neg'})"></i></i></span>`).join('');
   const sum=`<div class="cs-sum">
-   ${statTile('hammer',`${use} / ${tot}`,'Builder crews',idle?`<span class="tn-warn" style="color:var(--warn)">${idle} idle</span>`:'All at work',`<b>Builder crews</b>Each crew works one project at a time. You have ${tot}: 2, one more per 5 states, plus any you hire${hasT(n,'joint')?' and one from Joint-stock companies':''}. Private investors bring their own crews.`,`<button class="cs-hire" data-cs="hire" ${n.treas<bx?'disabled':''} data-tip="<b>Hire another builder crew</b>A permanent extra crew for ${money(bx)}. Each one hired costs more than the last.">${icon('plus',13)}<span class="cs-hl">Hire </span>${money(bx)}</button>`)}
+   ${statTile('hammer',`${use} / ${tot}`,'Builder crews',idle?`<span class="tn-warn" style="color:var(--warn)">${idle} idle</span>`:'All at work',`<b>Builder crews</b>Each crew works one project at a time. You have ${tot}: 2, one more per 5 states (${n.states||1} states: +${Math.floor((n.states||1)/5)}), ${n.bx||0} hired${hasT(n,'joint')?', one from Joint-stock companies':''}${Math.round(modSum(n,null,'slots'))?`, ${Math.round(modSum(n,null,'slots'))>0?'+':''}${Math.round(modSum(n,null,'slots'))} from laws and other modifiers`:''}. Private investors bring their own crews.`,`<button class="cs-hire" data-cs="hire" ${n.treas<bx?'disabled':''} data-tip="<b>Hire another builder crew</b>A permanent extra crew for ${money(bx)}. Each one hired costs more than the last.">${icon('plus',13)}<span class="cs-hl">Hire </span>${money(bx)}</button>`)}
    ${statTile('construction',`${Math.round(csp*100)}%`,'Building speed',`<span class="cs-mats">${mats}</span>`,`<b>Building speed</b>Sites use timber, steel and tools bought on the exchange. When the market cannot supply them, every site slows (to 35% at worst).${al?'<br>Materials go to the sites at the top of your list first.':''}<br>${CONS_MAT.map(g=>`${G[g][0]}: ${Math.round(avail[g]*100)}% supplied`).join('<br>')}`)}
-   ${statTile('coin',money(spend),'Built a week',`${money(tied)} still to build`,`<b>Construction spending</b>Projects are paid in full when building begins. About ${money(spend)} of that money turns into buildings each week; ${money(tied)} is work not yet done (half of it comes back if you cancel).`)}
+   ${statTile('coin',money(spend),'Built a week',`${money(tied)} of work left`,`<b>Construction spending</b>Projects are paid in full when building begins, so nothing more is owed. About ${money(spend)} of that money turns into buildings each week; ${money(tied)} is paid-for work not yet done (half of it comes back if you cancel).`)}
    ${statTile('timer',nx?`${nx[1]} wk`:'—','Next completion',nx?`${esc(B[nx[0].k].n)} · ${esc(S[nx[0].s].name)}`:'Nothing under way',nx?`<b>Next to finish</b>${esc(B[nx[0].k].n)} in ${esc(S[nx[0].s].name)}, around ${consDate(nx[1])}.`:'')}
    ${statTile('queue',String(W.length),'Planned',W.length?(()=>{const p=W[0],t=S[p.s];return t?`next: ${esc(B[p.k].n)}`:''})():'Add from a state\'s build list',`<b>The plan</b>Projects waiting for a crew or for money. They start by themselves, top first. Nothing is paid until building begins.`)}</div>`;
   const cnt={all:act.length+plans.length+(wpw?1:0),own:own.length,pv:pv.length,fi:fi.length,plan:plans.length};
@@ -5216,7 +5238,7 @@ function consHTML(n){const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCre
   const rank=new Map(n.q.map((c,i)=>[c,i+1]));
   const sh=consV.show,list=sh==='own'?own:sh==='pv'?pv:sh==='fi'?fi:sh==='plan'?[]:act;
   let h=`<h2>Construction</h2>${sum}${bar}`;
-  if(sh!=='plan'){h+=h3i('construction','Under way',{extra:`<span class="h3n">${list.length}</span>${mv?'<span class="cs-hint">Top of the list is supplied first</span>':''}`});
+  if(sh!=='plan'){h+=h3i('construction','Under way',{extra:`<span class="h3n">${list.length}</span>${mv?(al?'<span class="cs-hint">Top of the list is supplied first</span>':'<span class="cs-hint" data-tip="Sites at the top of the list get timber, steel and tools first when they run short. Right now nothing is short, so every site builds at full speed.">Materials plentiful: all sites at full speed</span>'):''}`});
     h+=list.length?consGroup(srt(list),'',r=>consRow(n,r.c,r.i,al,mv,rank.get(r.c))):`<div class="ch-empty">${icon('construction',22)}<span>${sh==='all'?'No builders at work.':'Nothing of this kind under way.'}${idle&&n.treas>200?` ${idle} crew${idle>1?'s':''} stand${idle>1?'':'s'} idle: pick a plant below, or click one of your states on the map.`:''}</span>${sh==='all'?`<button class="cs-b pri cs-cta" data-cs="inv">${icon('coin',14)}<span>Best buys</span></button>`:''}</div>`;
     if(wpw&&sh==='all'&&sid==null){const f=clamp(1-n.wp.left/wpw.wk,0,1);h+=`<div class="cs-row cs-won"><div class="cs-rk">${icon('crown',16)}</div><div class="cs-art">${ringIcon('tower',48)}</div><div class="cs-main"><div class="cs-t"><b>${esc(wpw.n)}</b><span class="cs-tag cs-tag-won">${icon('crown',12)}Great work</span></div><div class="cs-st sm">${esc(wpw.d)}</div>
       <div class="cs-pg">${pctBar(f,{tone:'fame'})}<span class="cs-pct">${Math.round(f*100)}%</span></div><div class="cs-meta"><span class="num">${icon('timer',13)}${n.wp.left} wk · ${consDate(n.wp.left)}</span><span class="num">${icon('coin',13)}${money(n.wp.c||0)} paid</span><span class="sm">Built by your engineers, not a builder crew. Another power may finish one first.</span></div></div>
@@ -5224,7 +5246,7 @@ function consHTML(n){const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCre
   if(sh==='all'||sh==='plan'){h+=h3i('queue','Planned',{extra:`<span class="h3n">${plans.length}</span><span class="cs-hint">Start top first when a crew and the money are free</span>`});
     h+=plans.length?consPlanRows(n,sid==null,fS):`<div class="ch-empty">${icon('queue',22)}<span>No projects planned. When every crew is busy or money is short, a state's build list offers <b>Add to plan</b>; planned projects start by themselves, top first.</span></div>`}
   if(frn.length&&sh==='all'){h+=h3i('globe','Foreign investors in your states',{extra:`<span class="h3n">${frn.length}</span>`});
-    h+=frn.map(({o,c,t})=>{const f=clamp(1-c.left/Math.max(1,c.tot),0,1),wk=Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())));return`<div class="cs-row cs-frn"><div class="cs-rk">${flag(o,22)}</div><div class="cs-art" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${bArt(c.k,40)}</div><div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${esc(B[c.k].n)}</b><span class="cs-tag" data-tip="<b>Foreign capital</b>${esc(o.short)} pays for it and will take half its profit; the jobs are your people's.">${esc(o.short)}'s money</span></div><div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${c.s}">${icon('map',13)}${esc(t.name)}</a></div><div class="cs-pg">${pctBar(f,{tone:'neutral'})}<span class="cs-pct">${Math.round(f*100)}%</span></div><div class="cs-meta"><span class="num">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span></div></div><div class="cs-act"></div></div>`}).join('')}
+    h+=frn.map(({o,c,t})=>{const f=clamp(1-c.left/Math.max(1,c.tot),0,1),wk=consWk(o,c);return`<div class="cs-row cs-frn"><div class="cs-rk">${flag(o,22)}</div><div class="cs-art" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${bArt(c.k,40)}</div><div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${esc(B[c.k].n)}</b><span class="cs-tag" data-tip="<b>Foreign capital</b>${esc(o.short)} pays for it and will take half its profit; the jobs are your people's.">${esc(o.short)}'s money</span></div><div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${c.s}">${icon('map',13)}${esc(t.name)}</a></div><div class="cs-pg">${pctBar(f,{tone:'neutral'})}<span class="cs-pct">${Math.round(f*100)}%</span></div><div class="cs-meta"><span class="num">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span></div></div><div class="cs-act"></div></div>`}).join('')}
   if(sh==='all'&&sid==null){const bb=consBest(n,act.length+plans.length?3:6);h+=h3i('coin','Best buys',{extra:`<a href="#" class="cs-more" data-cs="inv">All investments ›</a>`})+(bb||`<div class="ch-empty">${icon('build',22)}<span>Nothing pays well right now. Survey your states for deposits, research new methods, or wait for prices to rise.</span></div>`)}
   const done=CONSDONE.filter(x=>fS(S[x.s]));
   if(sh==='all'){h+=h3i('check','Recently completed',{extra:`<span class="h3n">${done.length}</span>`});
@@ -5267,7 +5289,7 @@ function consPanelPost(){const p=$('panel'),t=sel;if(!t||player<0||p.style.displ
  SCR.cons=['bCons','construction','Construction',()=>consPanel()];
  new MutationObserver(scrSync).observe(a,{attributes:true,attributeFilter:['style']});
  const b=document.createElement('button');b.id='bCons';b.className='rb';b.dataset.ic='construction';b.dataset.k='C';b.setAttribute('aria-label','Construction');
- b.innerHTML=`<span class="rb-ic">${icon('construction',24)}<em class="cs-cnt" id="consCnt" hidden></em></span><span class="rb-l">Building</span>`;
+ b.innerHTML=`<span class="rb-ic">${icon('construction',24)}<em class="cs-cnt" id="consCnt" hidden></em></span><span class="rb-l"><span class="cs-lf">Building</span><span class="cs-ls">Build</span></span>`;
  b.dataset.tip=b.dataset.tip0='<b>Construction</b>Every project under way, planned and finished · C';
  ($('bMarket')||$('bJour')).after(b);b.onclick=()=>sideToggle('cons',consPanel);
  a.addEventListener('click',consAct);a.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('a[data-cs]')){e.preventDefault();e.target.click()}});
@@ -5280,6 +5302,11 @@ document.addEventListener('click',e=>{if(typeof openBldPage==='function')return;
 addEventListener('keydown',e=>{if(e.key!=='c'&&e.key!=='C')return;if(player<0||evtOpen||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
   if($('help').style.display==='flex'||$('end').style.display==='flex'||$('intro').style.display!=='none')return;$('bCons').click()});
 {const p0=panel;panel=function(){const r=p0.apply(this,arguments);try{consPanelPost()}catch(er){console.error(er)}return r}}
+// record what the player actually paid (pd) for every project, whichever button started it, so "paid" and refunds stay exact after cost changes
+{const b0=build;build=function(n,t,k){const c0=n&&n.id===player&&t?costOf(n,k,t):null,r=b0.apply(this,arguments);if(r&&c0!=null){const c=n.q[n.q.length-1];if(c&&c.pd==null)c.pd=c0}return r}}
+{const i0=invest;invest=function(n,t,k){const c0=n&&n.id===player?invCost(n,k):null,r=i0.apply(this,arguments);if(r&&c0!=null){const c=n.q[n.q.length-1];if(c&&c.pd==null)c.pd=c0}return r}}
+// help card: the construction key
+{const dl=$('help').querySelector('dl');if(dl&&!/Construction/.test(dl.textContent)){const J=[...dl.querySelectorAll('dt')].find(x=>x.textContent.trim()==='J')||[...dl.querySelectorAll('dt')].pop();if(J&&J.nextElementSibling)J.nextElementSibling.insertAdjacentHTML('afterend','<dt><kbd>C</kbd></dt><dd>Construction: every project under way and planned</dd>')}}
 function consUI(){if(player<0)return;const n=NAT[player],b=$('bCons'),c=$('consCnt');if(!b)return;const k=consCrewUse(n)+(n.wq||[]).length;
   if(c){c.hidden=!k;c.textContent=k}
   const idle=consCrewTot(n)-consCrewUse(n),stuck=(n.wq||[]).some(p=>{const t=S[p.s];return t&&consPlanWhy(n,t,p.k)}),warn=idle>0&&n.treas>=500&&!(n.wq||[]).length;
@@ -6648,7 +6675,8 @@ const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),pm:t.pm||null,rt:t.rt||null,pw:t.pmw||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods),pm:n.pm||null,pz:n.pmAuto||null,pd:n._pend||null}))};
-  o.jr=jourSave();o.nt=natSave();if(typeof consSave==='function')o.cs=consSave();
+  o.jr=jourSave();o.nt=natSave();
+  if(typeof consSave==='function')o.cs=consSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -6656,7 +6684,8 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t._dco=d.o;t.igs=d.ig||undefined;t.mods=modUnpack(d.md);t.pm=d.pm||undefined;t.rt=d.rt||undefined;t.pmw=d.pw||undefined;t._rc=undefined;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=Array.isArray(d.pa)?d.pa.filter(x=>typeof x==='number'):[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.pm=d.pm||undefined;n.pmAuto=d.pz&&typeof d.pz==='object'&&!Array.isArray(d.pz)?d.pz:undefined;n._pend=d.pd||undefined;n._rc=undefined;n._pmLast=null;n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
-  jourLoad(o.jr);natLoad(o.nt);if(typeof consLoad==='function')consLoad(o.cs,NAT[o.player]);
+  jourLoad(o.jr);natLoad(o.nt);
+  if(typeof consLoad==='function')consLoad(o.cs,NAT[o.player]);
   PMV++;if(!o.na.some(d=>d&&'pm' in d))for(const n of NAT){n._pmw=pmWage(n);for(const k of BK)pmChoose(n,k,{force:1,free:1})} // saves from before production methods: owners pick at once, without retooling
   for(const n of NAT){pmIgCalc(n);pmRho(n)}for(const g of GK)PEND[g]=0;for(const n of NAT)if(!n.dead&&n._pend)for(const g in n._pend)PEND[g]+=n._pend[g];for(const t of ST)t._pmo=t.owner;
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.p0=n.p0||n.pop||1;n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
