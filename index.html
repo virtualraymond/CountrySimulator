@@ -1322,7 +1322,7 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 .bp-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}
 .bp-k{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:5px;background:linear-gradient(180deg,#ffffff0c,#00000026);box-shadow:inset 0 0 0 1px #c9a24f40;min-width:0}
 .bp-k>div{display:flex;flex-direction:column;min-width:0;flex:1}.bp-k b{font:700 18px/1.15 Spectral,serif;color:var(--tc,#f3dfae);white-space:nowrap}
-.bp-k>div>span{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--label)}.bp-k small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bp-k>div>span{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--label)}.bp-k small{font-size:11.5px;line-height:1.25;color:var(--dim);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .bp-k small .vbar{margin-top:3px}.bp-k small .dl{font-size:11.5px}.bp-k small span{color:var(--dim)}
 .bp-k.tn-pos b,.bp-k.tn-neg b,.bp-k.tn-warn b{color:var(--tc)}
 .bp-sec{background:#0000002a;border:1px solid #ffffff12;border-radius:6px;padding:4px 12px 11px;min-width:0}
@@ -1345,7 +1345,7 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 .bp-use{width:100%;display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--dim)}
 .bp-none{display:flex;align-items:center;gap:6px;padding:10px;border-radius:5px;border:1px dashed #ffffff22;color:var(--dim);font-size:12.5px}
 .bp-led{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:10px;padding:8px 10px;border-radius:5px;background:#00000033;box-shadow:inset 0 0 0 1px #c9a24f33;font-variant-numeric:tabular-nums}
-.bp-led>span{display:flex;flex-direction:column}.bp-led small{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--label)}.bp-led b{font-size:14px}.bp-led>i{font-style:normal;color:var(--dim);font-size:16px}
+.bp-led>span{display:flex;flex-direction:column}.bp-led small{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--label)}.bp-led b{font-size:14px}.bp-led>i{font-style:normal;color:var(--dim);font-size:16px}.bp-led>i:first-child{display:none}
 .bp-led .tot{padding-left:8px}.bp-led .tot b{color:var(--tc);font:700 17px Spectral,serif}
 .bp-per .bp-led{margin-top:4px;padding:4px 10px;background:none;box-shadow:none;opacity:.85}.bp-per .bp-led b{font-size:12.5px}.bp-per .bp-led .tot b{font-size:14px}
 .bp-why{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;margin:0 0 6px;border-left:3px solid var(--tc);background:var(--tbg);border-radius:4px}.bp-why>.ic{color:var(--tc);flex:none;margin-top:1px}
@@ -1354,6 +1354,9 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 .bp-kv{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:5px 0;border-top:1px solid #ffffff12}.bp-kv>span:first-child{color:var(--dim)}.bp-kv>b{font-variant-numeric:tabular-nums}.bp-kv>span:nth-child(3){grid-column:1/-1;font-size:11.5px;color:var(--dim)}
 .bp-mr{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #ffffff0d}.bp-mr>.ic{color:var(--acc)}.bp-mr.tot{grid-template-columns:1fr auto;border:0;padding-top:6px;color:var(--label)}.bp-mr.tot b{color:#f3dfae}
 .bp-mods{margin-top:8px}
+.bp-vs{margin-top:6px;padding:6px 9px;border-radius:5px;background:#0000002e;box-shadow:inset 0 0 0 1px #c9a24f33;font-variant-numeric:tabular-nums}
+.bp-vh{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--dim);margin-bottom:3px}.bp-vh>.ic,.bp-vh svg{color:var(--acc)}.bp-vh>span{display:inline-flex;align-items:center;gap:3px;color:var(--ink)}
+.bp-vr{display:grid;grid-template-columns:1fr auto 44px;gap:8px;align-items:center;padding:2px 0;font-size:12.5px}.bp-vr>span{display:flex;align-items:center;gap:5px;color:var(--ink)}.bp-vr>span .ic,.bp-vr>span svg{color:var(--info)}.bp-vr>small{text-align:right;color:var(--dim)}
 .bp-lnk{margin-left:auto;font:500 11.5px Inter,sans-serif;padding:2px 8px;display:inline-flex;align-items:center;gap:4px;text-transform:none;letter-spacing:0}
 .bp-ot{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}.bp-oh,.bp-or{display:grid;grid-template-columns:minmax(0,1.4fr) 44px 74px 74px 60px;gap:6px;align-items:center}
 .bp-oh{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--label);padding:0 6px 3px}.bp-oh span:nth-child(n+4){text-align:right}
@@ -1372,18 +1375,20 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 #panel .bld[data-bpage]{cursor:pointer;border-radius:4px}#panel .bld[data-bpage]:hover{background:#ffffff0b;box-shadow:inset 2px 0 0 var(--brass)}
 #panel .opts button[data-b]{position:relative}
 .bp-i{position:absolute;top:3px;right:3px;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;color:var(--acc);background:#0000004d;box-shadow:inset 0 0 0 1px #c9a24f66;cursor:help}
-.bp-i:hover{color:#fff;background:#c9a24f55}button:disabled .bp-i{display:none}
+.bp-i:hover,.bp-i:focus-visible{color:#fff;background:#c9a24f55}@media(pointer:coarse){.bp-i{width:28px;height:28px;top:1px;right:1px}}button:disabled .bp-i{display:none}
 .gp-b[data-bpage],.iv-h[data-bpage]{cursor:pointer}.gp-b[data-bpage]:hover{box-shadow:inset 0 0 0 1px var(--brassHi)}
 /* hover card (inside #rtip) */
 .bc-h{display:flex;align-items:center;gap:9px;margin:-2px 0 6px;padding-bottom:6px;border-bottom:1px solid #c9a24f55}.bc-h img,.bc-h .art-fb{width:44px;height:44px;flex:none}.bc-h .art-fb{padding:8px;color:var(--acc)}
 .bc-h>div{display:flex;flex-direction:column;min-width:0}.bc-h b{font:700 15px/1.2 Spectral,serif;color:#f3dfae}.bc-h span{font-size:11.5px;color:var(--dim)}
-.bc-r{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:5px 7px;border-radius:4px;background:#0000003a;font-variant-numeric:tabular-nums}.bc-r>span{display:inline-flex;align-items:center;gap:2px;font-weight:600}
-.bc-r>i{color:var(--brassHi);display:inline-flex}
+.bc-r{display:grid;grid-template-columns:minmax(0,auto) auto minmax(0,auto);justify-content:start;align-items:center;gap:3px 9px;padding:5px 8px;border-radius:4px;background:#0000003a;font-variant-numeric:tabular-nums}
+.bc-c{display:flex;flex-direction:column;gap:2px;min-width:0}.bc-c>span{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;color:var(--dim)}.bc-c>span>b{color:var(--ink);font-weight:600}
+.bc-r>i{color:var(--brassHi);font-style:normal;font-size:18px;font-weight:700}.bc-n b{font-weight:600}
 .bc-n{font-size:11px;color:var(--dim);margin:2px 0 4px}
 .bc-g{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px;margin:4px 0}.bc-g>span{display:flex;align-items:center;gap:4px;white-space:nowrap}.bc-g .dl{font-size:11px}.bc-g b{color:var(--tc)}
 .bc-u{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:11.5px;color:var(--dim);margin:2px 0 4px}
 .bc-w{display:flex;align-items:center;gap:5px;color:var(--tc);font-size:12px}
 .bc-f{display:flex;align-items:center;gap:4px;margin-top:6px;padding-top:5px;border-top:1px solid #ffffff18;font-size:11px;color:var(--label)}
+.bp-mx,.bp-mo{display:none!important}
 @media(max-width:1100px){.bp-rc{grid-template-columns:minmax(0,1fr) 20px 118px 20px minmax(0,1fr)}.bp-mart .art-fr,.bp-mart img,.bp-mart .art-fb{width:64px;height:64px}}
 @media(max-width:860px){.bp-cols{grid-template-columns:1fr}}
 @media(max-width:760px){
@@ -1394,7 +1399,12 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
  .bp-body{padding:10px 10px 14px}.bp-ks{grid-template-columns:1fr 1fr}.bp-k b{font-size:16px}
  .bp-rc{grid-template-columns:1fr}.bp-arr{display:none}.bp-mid{flex-direction:row;justify-content:center;gap:10px;order:-1}.bp-mart .art-fr,.bp-mart img,.bp-mart .art-fb{width:52px;height:52px}.bp-mid .bp-use{width:110px}
  .bp-oh,.bp-or{grid-template-columns:minmax(0,1fr) 32px 58px 66px}.bp-oh span:nth-child(5),.bp-or>small{display:none}
- .bp-act{bottom:-14px;margin:0 -10px -14px;padding:8px 10px calc(10px + env(safe-area-inset-bottom))}.bp-btns button{flex:1 1 auto;justify-content:center}}
+ .bp-hd{position:relative}.bp-mx,.bp-mo{display:flex!important}.bp-mx{align-items:center;gap:4px}
+ .bp-act{bottom:-14px;margin:0 -10px -14px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:5px}
+ .bp-btns{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.bp-btns button{flex:none;justify-content:center;font-size:12px;padding:6px 9px;white-space:nowrap}.bp-btns button small{display:none}
+ .bp-btns button[data-bpa="build"]:disabled{display:none}.bp-bn{display:flex!important}
+ .bp-led{display:grid;grid-template-columns:14px 1fr;gap:2px 6px}.bp-led>i,.bp-led>i:first-child{display:block;font-size:14px;line-height:20px}.bp-led>span{flex-direction:row;justify-content:space-between;align-items:baseline}.bp-led .tot{padding-left:0;border-top:1px solid #ffffff22;padding-top:2px}}
+.bp-bn{display:none;align-items:center;gap:5px;font-size:11.5px;color:var(--tc)}
 /* ---- end css-bld ---- */
 /* @@SLOT css-gtip: package gtip puts its CSS here */
 /* ---- end css-gtip ---- */
@@ -5140,7 +5150,7 @@ const bpSM=v=>(v>=0?'+':'−')+bpM(Math.abs(v)).replace('−','');
 const bpTone=v=>v>.05?'pos':v<-.05?'neg':'neutral';
 function bpSid(s){if(s&&typeof s==='object')return s.id;if(s===null||s===undefined||s===''||s==='n'||+s<0||!isFinite(+s))return null;return+s}
 // what multiplies a level's output this week (the same factors the weekly economy applies)
-function bldMult(n,t,k,lv){const L=[],add=(ic,l,f,tip)=>{if(isFinite(f)&&Math.abs(f-1)>.004)L.push({ic,l,f,tip})};
+function bldMult(n,t,k,lv){const L=[];let tot=1;const add=(ic,l,f,tip)=>{if(!isFinite(f))return;tot*=f;if(Math.abs(f-1)>.004)L.push({ic,l,f,tip})}; // every factor counts in the total; near-1 ones are only left off the list
   try{const pn=PANIC>0?(n&&n.calm===lastPanic?.98:1-(hasT(n,'bank')?.06:.14)*(n&&n.calm===-lastPanic?.5:1)*panicMul(n)):1;
    add('b-rail','Railways',1+(t.infraB??(t.infra||0)*.08),`${t.infra||0} railway level${t.infra===1?'':'s'} in ${esc(t.name)} speed every works there.`);
    add('research','Discoveries and ports',1+techMul(n,k,t),'Ports and levees in the state, and discoveries that lift this works.');
@@ -5155,7 +5165,7 @@ function bldMult(n,t,k,lv){const L=[],add=(ic,l,f,tip)=>{if(isFinite(f)&&Math.ab
    add('bank','Run on the banks',n&&n.brun>week?.93:1,'A run on your banks.');
    add('warning','Financial panic',pn,'A panic grips the exchange.');
    add('timer','Retooling',pmRt(t,k),'New machinery is going in.')}catch(e){}
-  return{L,tot:L.reduce((a,x)=>a*x.f,1)}}
+  return{L,tot}}
 // share of posts filled for this building (farms and wharves are staffed first, as in the weekly economy)
 function bldFill(t,k){const sf=t.staff||{},wf=t.wf||0,jobs=t.jobs||0,fj=(sf.farm||0)+(sf.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;return k==='farm'||k==='fish'?efF:efO}
 function bldStats(t,k){const n=t.owner>=0?NAT[t.owner]:null,d=recipe(t,k),lv=t.b[k]||0,idle=modIdle(n,t,k),M=bldMult(n,t,k,lv),ef=idle?0:bldFill(t,k),ut=utilOf(d),eff=Math.min(1,t.eff??1),rt=pmRt(t,k);
@@ -5164,15 +5174,15 @@ function bldStats(t,k){const n=t.owner>=0?NAT[t.owner]:null,d=recipe(t,k),lv=t.b
   const m=idle?0:M.tot*ef*ut*pf;
   for(const g in d.out){const per=d.out[g],q=per*lv*m,p=pOut(n,g);outs.push({g,per,q,cap:per*lv*M.tot*pf,p,v:q*p,u:util[g]??1})}
   const sales=outs.reduce((a,o)=>a+o.v,0),cost=ins.reduce((a,o)=>a+o.v,0),va=sales-cost,up=.35*lv,profit=va-up;
-  const posts=idle?0:(t.staff&&t.staff[k]!=null?t.staff[k]:staffOf(d)*lv*staffF(d)),filled=posts*ef,full=staffOf(d)*lv,wage=d.fx&&d.fx.wage||1;
-  return{t,k,n,d,lv,idle,M,ef,ut,eff,rt,pf,m,ins,outs,sales,cost,va,up,profit,posts,filled,full,wage,pay:filled>.05?va*wage/filled:0,use:idle?0:ef*ut*rt*pf,svc:!outs.length}}
+  const posts=idle?0:(t.staff&&t.staff[k]!=null?t.staff[k]:staffOf(d)*lv*staffF(d)),filled=posts*ef,full=staffOf(d)*lv,fx=d.fx||{},wage=fx.wage??1,pool=fx.pool??1,treas=fx.treas??0;
+  return{t,k,n,d,lv,idle,M,ef,ut,eff,rt,pf,m,ins,outs,sales,cost,va,up,profit,posts,filled,full,wage,pool,treas,pay:filled>.05?Math.max(0,va*wage/filled):0,use:idle?0:ef*ut*rt*pf,svc:!outs.length}}
 function bldNatStats(n,k){const L=ST.filter(t=>t.owner===n.id&&t.b[k]).map(t=>bldStats(t,k)),d=recipeN(n,k),A={k,n,d,list:L,lv:0,sales:0,cost:0,va:0,up:0,profit:0,posts:0,filled:0,full:0,wv:0,uw:0,svc:!Object.keys(d.out).length};
   const io={},oo={};for(const s of L){A.lv+=s.lv;A.sales+=s.sales;A.cost+=s.cost;A.va+=s.va;A.up+=s.up;A.profit+=s.profit;A.posts+=s.posts;A.filled+=s.filled;A.full+=s.full;A.wv+=s.va*s.wage;A.uw+=s.use*s.lv;
     for(const x of s.ins){const o=io[x.g]||(io[x.g]={g:x.g,per:0,q:0,v:0,lv:0,p:x.p,av:x.av,f:1});o.q+=x.q;o.v+=x.v;o.per+=x.per*s.lv;o.lv+=s.lv;o.f=Math.min(o.f,x.f)}
     for(const x of s.outs){const o=oo[x.g]||(oo[x.g]={g:x.g,per:0,q:0,v:0,cap:0,lv:0,p:x.p,u:x.u});o.q+=x.q;o.v+=x.v;o.cap+=x.cap;o.per+=x.per*s.lv;o.lv+=s.lv}}
   const fix=o=>{o.per=o.lv?o.per/o.lv:0;if(o.q>0)o.p=o.v/o.q;return o};A.ins=Object.values(io).map(fix);A.outs=Object.values(oo).map(fix);
   if(!L.length){for(const g in d.in)A.ins.push({g,per:d.in[g],q:0,p:price[g]*tp(n,g),v:0,av:avail[g]??1,f:1});for(const g in d.out)A.outs.push({g,per:d.out[g],q:0,cap:0,p:pOut(n,g),v:0,u:util[g]??1})}
-  A.use=A.lv?A.uw/A.lv:0;A.pay=A.filled>.05?A.wv/A.filled:0;A.ut=utilOf(d);return A}
+  A.use=A.lv?A.uw/A.lv:0;A.pay=A.filled>.05?Math.max(0,A.wv/A.filled):0;A.ut=utilOf(d);return A}
 // average pay per worker in paid work across a nation (value added counted toward wages / jobs filled)
 function bldNatPay(n){let w=0,j=0;for(const t of ST)if(t.owner===n.id){w+=t.gdpW??t.gdp??0;j+=Math.min(t.jobs||0,t.wf||0)}return j>0?w/j:0}
 // why it runs below capacity: [tone, icon, title, text]
@@ -5182,6 +5192,8 @@ function bldWhy(s){const R=[],t=s.t,n=s.n;
   if(s.ut<.97&&s.outs.length){const gl=s.outs.filter(o=>o.u<.97).map(o=>`${goodIcon(o.g,13)}${esc(G[o.g][0].toLowerCase())}`).join(' and ');R.push(['warn','demand','Demand-limited',`Plants across Aurelith can make more ${gl} than anyone buys, so every producer runs at ${Math.round(s.ut*100)}%.`])}
   if(s.ef<.99)R.push([s.ef<.6?'neg':'warn','worker','Short of workers',`Only ${Math.round(s.ef*100)}% of its posts are filled: ${esc(t.name)} has ${f0(t.wf||0)}k workers for ${f0(t.jobs||0)}k posts.${s.k==='farm'||s.k==='fish'?'':' Farms and wharves are staffed first.'}`]);
   for(const x of s.ins)if(x.f<.99)R.push([x.f<.85?'neg':'warn','supply',`Short of ${esc(G[x.g][0].toLowerCase())}`,`${goodIcon(x.g,13)} Only ${Math.round(x.av*100)}% of what buyers want is on the exchange; it is ${Math.round((x.q*x.p)/Math.max(1e-6,s.cost||1)*100)}% of the input bill, so output falls ${Math.round((1-x.f)*100)}%.`]);
+  if(!s.svc&&s.lv&&s.va<0)R.push(['neg','coin','Losing money',`Its inputs cost ${bpM(s.cost)} a week but its goods sell for only ${bpM(s.sales)}: it adds no value, so it pays its workers nothing and feeds no investors. Try cheaper production methods, or close a level.`]);
+  else if(!s.svc&&s.lv&&s.profit<0)R.push(['warn','coin','Barely covers its costs',`It adds ${bpM(s.va)} of value a week, less than its ${bpM(s.up)} upkeep.`]);
   if(!R.length)R.push(['pos','check',s.svc?'Fully staffed and supplied':'Running flat out',s.svc?'Every post filled and every input on hand.':'Every post filled, every input on hand, and the market takes all it makes.']);
   return R}
 // nation-wide reasons (summed list of the states that hold it)
@@ -5200,17 +5212,17 @@ function bldSample(){if(player<0||week===BLDHW||week%4)return;BLDHW=week;const n
 function bldSpark(H){if(!H||H.length<2)return`<div class="bp-nohist">${icon('trend',22)}<span>History builds up as the weeks pass: a sample every four weeks, kept for three years (not saved with the game).</span></div>`;
   const W=320,Hh=74,P=H.map(x=>x[1]),Sa=H.map(x=>x[2]),mn=Math.min(0,...P),mx=Math.max(...Sa,...P,1e-6),X=i=>(4+i*(W-8)/(H.length-1)).toFixed(1),Y=v=>(Hh-6-(v-mn)/(mx-mn||1)*(Hh-14)).toFixed(1);
   const line=a=>a.map((v,i)=>`${i?'L':'M'}${X(i)},${Y(v)}`).join(''),z=Y(0),last=H[H.length-1],first=H[0],ch=last[1]-first[1];
-  return`<svg class="bp-spk" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Profit and sales over ${H.length} samples"><line x1="0" x2="${W}" y1="${z}" y2="${z}" class="z"/><path d="${line(Sa)}" class="sa"/><path d="${line(P)}L${X(H.length-1)},${z}L${X(0)},${z}Z" class="pa"/><path d="${line(P)}" class="pl"/></svg>
-   <div class="bp-lg"><span><i class="sa"></i>Sales</span><span><i class="pl"></i>Profit</span><span>${Math.round((last[0]-first[0])/4.33)} months: profit ${delta(ch,{fmt:v=>bpM(v)})}</span></div>`}
+  return`<svg class="bp-spk" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Net value added and sales over ${H.length} samples"><line x1="0" x2="${W}" y1="${z}" y2="${z}" class="z"/><path d="${line(Sa)}" class="sa"/><path d="${line(P)}L${X(H.length-1)},${z}L${X(0)},${z}Z" class="pa"/><path d="${line(P)}" class="pl"/></svg>
+   <div class="bp-lg"><span><i class="sa"></i>Sales</span><span><i class="pl"></i>Net value added</span><span>${Math.round((last[0]-first[0])/4.33)} months: net value ${delta(ch,{fmt:v=>bpM(Math.abs(v))})}</span></div>`}
 // ---- the page
 function bpGoodRow(x,lv,isIn,o){const nm=esc(G[x.g][0]),short=isIn&&x.f<.99,glut=!isIn&&x.u<.97,tot=o.pros?x.per:x.q;
   return`<div class="bp-g${short?' short':''}${glut?' glut':''}" data-good="${x.g}"${typeof goodTipHTML==='function'?'':` data-tip="${esc(`<b>${nm}</b>£${(price[x.g]||0).toFixed(2)} now · normal £${G[x.g][1].toFixed(1)}`)}"`}>
    <span class="bp-ga">${goodArt(x.g,38)}</span><div class="bp-gn"><b>${nm}${short?` <em class="tn-neg">${icon('warning',12)}short</em>`:glut?` <em class="tn-warn">${icon('demand',12)}${Math.round(x.u*100)}% sold</em>`:''}</b>
    <span>${o.pros?`${bpN(x.per)} a level at full use`:`${bpN(x.per)} a level × ${lv}${x.per*lv>0&&Math.abs(tot/(x.per*lv)-1)>.005?` × ${(tot/(x.per*lv)).toFixed(2)}`:''} → <b>${bpN(tot)}</b>/wk`}</span></div>
-   <div class="bp-gv">${priceTag(x.g)}<b class="${isIn?'tn-neg':'tn-pos'}">${isIn?'−':'+'}${bpM(o.pros?x.per*x.p*(o.mul||1):x.v).replace('−','')}</b></div></div>`}
+   <div class="bp-gv">${priceTag(x.g)}<b class="${isIn?'tn-neg':'tn-pos'}">${isIn?'−':'+'}${bpM(o.pros?x.per*x.p:x.v).replace('−','')}</b></div></div>`}
 function bpKpi(ic,val,lbl,sub,tip,cls){return`<div class="bp-k ${cls||''}" data-tip="${esc(tip)}">${ringIcon(ic,30)}<div><b>${val}</b><span>${lbl}</span>${sub?`<small>${sub}</small>`:''}</div></div>`}
-function bpLedger(s,per){const f=v=>bpM(per?v/Math.max(1,s.lv):v);return`<div class="bp-led" data-tip="${esc('<b>How the profit is reckoned</b>Sales at the price your producers get, less inputs bought on the exchange (tariffs included), gives the value the works adds. Each level also costs £0.35k a week in upkeep, paid by the treasury. This is the same reckoning as the build list\'s payback.')}">
-   <span><small>Sales</small><b>${f(s.sales)}</b></span><i>−</i><span><small>Inputs</small><b>${f(s.cost)}</b></span><i>=</i><span><small>Value added</small><b>${f(s.va)}</b></span><i>−</i><span><small>Upkeep</small><b>${f(s.up)}</b></span><i>=</i><span class="tot tn-${bpTone(s.profit)}"><small>Profit${per?' a level':''}</small><b>${s.profit>=0?'+':''}${f(s.profit)}</b></span></div>`}
+function bpLedger(s,per){const f=v=>bpM(per?v/Math.max(1,s.lv):v);return`<div class="bp-led" data-tip="${esc('<b>How it is reckoned</b>Sales at the price your producers get, less inputs bought on the exchange (tariffs included), gives the value the works adds. Each level also costs £0.35k a week in upkeep, paid by the treasury; what is left is its net value added, the figure the build list\'s payback uses. It is not a pot an owner keeps: the same value is what pays the workers (the Wages line of living standard) and, by ownership, what feeds private investors and the treasury. See Jobs and pay.')}"><i></i>
+   <span><small>Sales</small><b>${f(s.sales)}</b></span><i>−</i><span><small>Inputs</small><b>${f(s.cost)}</b></span><i>=</i><span><small>Value added</small><b>${f(s.va)}</b></span><i>−</i><span><small>Upkeep</small><b>${f(s.up)}</b></span><i>=</i><span class="tot tn-${bpTone(s.profit)}"><small>Net value${per?' a level':''}</small><b>${s.profit>=0?'+':''}${f(s.profit)}</b></span></div>`}
 function bpRecipe(s,lv,o){const ins=s.ins,outs=s.outs,k=s.k||o.k;
   const mid=`<div class="bp-mid"><div class="bp-mart">${artFrame(bArt(k,84))}</div><b>${o.pros?'One new level':`${lv} level${lv===1?'':'s'}`}</b>${o.pros?'':`<div class="bp-use">${pctBar(o.use,{})}<span>${Math.round(o.use*100)}% in use</span></div>`}${o.mul&&Math.abs(o.mul-1)>.004?`<small data-tip="${esc('<b>Output multiplier</b>Railways, discoveries, laws, pacts, modifiers and the rest, listed under What lifts or lowers its output.')}">${icon('factory',12)} output ×${o.mul.toFixed(2)}</small>`:''}</div>`;
   const col=(L,isIn)=>L.length?L.map(x=>bpGoodRow(x,lv,isIn,o)).join(''):`<div class="bp-none">${isIn?`${icon('check',16)} Buys no inputs`:s.d&&s.d.svc?`${icon('star',16)} A service: ${esc(o.svcTxt||'its effect is felt in the state')}`:k==='rail'?`${icon('b-rail',16)} Speeds every works in the state`:`${icon('cross',16)} Makes no goods`}</div>`;
@@ -5221,7 +5233,7 @@ function bpMultHTML(M,n,t,k){const rows=M.L.map(x=>`<div class="bp-mr" data-tip=
   return`${rows||'<div class="sm">Nothing lifts or lowers it this week.</div>'}${M.L.length>1?`<div class="bp-mr tot"><span>Together</span><b>×${M.tot.toFixed(2)}</b></div>`:''}${mods.length?`<div class="modrow bp-mods">${mods.map(([m,sc])=>modChip(m,sc)).join('')}</div>`:''}`}
 function bpOthers(n,k,cur){const L=ST.filter(t=>t.owner===n.id&&t.b[k]).map(t=>bldStats(t,k)).sort((a,b)=>b.profit/b.lv-a.profit/a.lv);
   if(!L.length)return'<div class="sm">None yet.</div>';
-  return`<div class="bp-ot"><div class="bp-oh"><span>State</span><span title="Levels">Lv</span><span>In use</span><span>Profit/wk</span><span>A level</span></div>${L.map(s=>`<div class="bp-or${s.t===cur?' cur':''}" data-bpage="${s.t.id}:${k}" data-bcard="0" role="button" tabindex="0"><span>${esc(s.t.name)}</span><span>${s.lv}</span><span class="bp-ou">${pctBar(s.use,{})}<small>${Math.round(s.use*100)}%</small></span><b class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</b><small class="tn-${bpTone(s.profit)}">${bpSM(s.profit/s.lv)}</small></div>`).join('')}</div>`}
+  return`<div class="bp-ot"><div class="bp-oh"><span>State</span><span title="Levels">Lv</span><span>In use</span><span>Value/wk</span><span>A level</span></div>${L.map(s=>`<div class="bp-or${s.t===cur?' cur':''}" data-bpage="${s.t.id}:${k}" data-bcard="0" role="button" tabindex="0"><span>${esc(s.t.name)}</span><span>${s.lv}</span><span class="bp-ou">${pctBar(s.use,{})}<small>${Math.round(s.use*100)}%</small></span><b class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</b><small class="tn-${bpTone(s.profit)}">${bpSM(s.profit/s.lv)}</small></div>`).join('')}</div>`}
 function bpPms(n,t,k,nat){if(typeof PMX==='undefined'||!PMX[k])return'';const mine=n&&n.id===player;
   if(!nat&&t)return pmChipsHTML(t,k)||'';
   const r=recipeN(n,k);return`<div class="pm-chips">${PMX[k].gs.map(G0=>{const o=r.sel[G0.g];return`<${mine?'button':'span'} class="pm-c${G0.meta?' meta':''}${G0.g==='base'?' base':''}${o!==G0.o[0]?' up':''}" ${mine?`data-bpm="${k}:${G0.g}"`:'tabindex="0"'} data-tip="${esc(`<div class="modsc">${esc(G0.n)} · nation default</div>${pmOptTip(n,k,G0,o)}${mine?'<div class="modt">Click to compare and change</div>':''}`)}">${pmIc(o.icon,G0.meta?12:14)}<span>${esc(o.n)}</span></${mine?'button':'span'}>`}).join('')}</div>`}
@@ -5237,19 +5249,23 @@ function bpStateHTML(P,t,k,scope){const n=t.owner>=0?NAT[t.owner]:null,mine=n&&n
   const svcTxt=d.svc&&typeof svcNote==='function'?svcNote(t,k):'';
   if(lv){const s=bldStats(t,k),natPay=n?bldNatPay(n):0,payD=natPay>0&&s.pay>0?s.pay/natPay-1:0,cost=n?costOf(n,k,t):B[k].cost,ppl=s.profit/lv,pb=ppl>.05?cost/ppl:Infinity,mg=s.sales>0?s.profit/s.sales:0;
     const eff=k==='rail'?`every works here +${Math.round((t.infraB||0)*100)}%`:svcTxt||esc(B[k].sd||'');
-    h+=`<div class="bp-ks">${s.svc?bpKpi('coin',`<span class="tn-neg">${bpM(Math.max(0,-s.profit))}</span>`,'Running cost','a week',`<b>Running cost</b>Inputs ${bpM(s.cost)} and upkeep ${bpM(s.up)} a week. A service earns nothing itself: it pays through its effect.`)+bpKpi('star',`<span style="font-size:13px">${eff||'—'}</span>`,'Effect','in this state',`<b>Effect</b>${eff||'—'}`):bpKpi('coin',`<span class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</span>`,'Profit a week',`${bpSM(ppl)} a level`,`<b>Profit a week</b>Sales ${bpM(s.sales)} − inputs ${bpM(s.cost)} − upkeep ${bpM(s.up)}, at today's prices and today's use.`)}
-     ${s.svc?'':bpKpi('trend',`<span class="tn-${bpTone(mg)}">${Math.round(mg*100)}%</span>`,'Margin','of sales','<b>Margin</b>Profit as a share of sales. Thin margins vanish when input prices rise or output prices fall.')}
-     ${s.svc?'':bpKpi('timer',pb<Infinity?`~${Math.round(pb)} wk`:'never',`Payback`,`a level costs ${money(cost)}`,`<b>Payback</b>How many weeks of a level's profit pay for building one (${money(cost)} today).${pb===Infinity?' At today\'s prices it does not pay for itself.':''}`,pb<120?'tn-pos':pb<400?'':'tn-warn')}
+    h+=`<div class="bp-ks">${s.svc?bpKpi('coin',`<span class="tn-neg">${bpM(Math.max(0,-s.profit))}</span>`,'Running cost','a week',`<b>Running cost</b>Inputs ${bpM(s.cost)} and upkeep ${bpM(s.up)} a week. A service earns nothing itself: it pays through its effect.`)+bpKpi('star',`<span style="font-size:13px">${eff||'—'}</span>`,'Effect','in this state',`<b>Effect</b>${eff||'—'}`):bpKpi('coin',`<span class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</span>`,'Value added/wk',`after upkeep · ${bpSM(ppl)}/level`,`<b>Net value added a week</b>Sales ${bpM(s.sales)} − inputs ${bpM(s.cost)} − upkeep ${bpM(s.up)}, at today's prices and today's use. This is what the works earns: it pays its workers and, by ownership, feeds investors and the treasury (see Jobs and pay). The build list's payback uses the same figure.`)}
+     ${s.svc?'':bpKpi('trend',`<span class="tn-${bpTone(mg)}">${Math.round(mg*100)}%</span>`,'Margin','of sales','<b>Margin</b>Net value added as a share of sales. Thin margins vanish when input prices rise or output prices fall.')}
+     ${s.svc?'':bpKpi('timer',pb<Infinity?`~${Math.round(pb)} wk`:'never',`Payback`,`${money(cost)} a level`,`<b>Payback</b>How many weeks of a level's net value added pay for building one (${money(cost)} today).${pb===Infinity?' At today\'s prices it does not pay for itself.':''}`,pb<120?'tn-pos':pb<400?'':'tn-warn')}
      ${bpKpi('gauge',`${Math.round(s.use*100)}%`,'In use',pctBar(s.use,{}),'<b>In use</b>The share of full capacity it runs at: what the market takes × posts filled × inputs on hand × retooling. The reasons are listed below.')}
      ${bpKpi('worker',`${f0(s.filled)}k`,'Workers',`of ${f0(s.full)}k full staff`,`<b>Jobs</b>${f0(s.filled)}k employed in ${f0(s.posts)}k posts open now; a full staff is ${f0(s.full)}k. A plant keeps a core crew (35%) and hires the rest in step with its output, so idle capacity frees hands for other works.`)}
-     ${s.svc?'':bpKpi('coin',`£${s.pay.toFixed(2)}`,'Pay per worker',natPay>0?delta(payD,{fmt:'pct'})+' <span>vs average</span>':'a week',`<b>Pay per worker</b>£${s.pay.toFixed(2)} a week: in Aurelith pay follows the value a plant adds (×${s.wage.toFixed(2)} under ${esc(d.sel&&d.sel.own?d.sel.own.n.toLowerCase():'its owners')}). Your average is £${natPay.toFixed(2)}. Better-paid jobs lift the Wages line of living standard in ${esc(t.name)}.`,payD>.05?'tn-pos':payD<-.05?'tn-neg':'')}</div>`;
+     ${s.svc?'':bpKpi('coin',`£${s.pay.toFixed(2)}`,'Pay per worker',s.va<0?'<span class="tn-neg">unpaid: loses money</span>':natPay>0?delta(payD,{fmt:'pct'})+' <span>vs avg</span>':'a week',`<b>Pay per worker</b>£${s.pay.toFixed(2)} a week: in Aurelith pay follows the value a plant adds (×${s.wage.toFixed(2)} under ${esc(d.sel&&d.sel.own?d.sel.own.n.toLowerCase():'its owners')}). Your average is £${natPay.toFixed(2)}. Better-paid jobs lift the Wages line of living standard in ${esc(t.name)}.${s.va<0?' It loses money, so it pays nothing.':''}`,s.va<0||payD<-.05?'tn-neg':payD>.05?'tn-pos':'')}</div>`;
     h+=`<section class="bp-sec bp-wide">${h3i('gear','Recipe · current methods',{extra:`<span class="bp-h3n">${icon('price',13)} prices on the exchange today</span>`})}${bpRecipe(s,lv,{use:s.use,mul:s.M.tot,svcTxt})}${bpLedger(s)}${lv>1?`<div class="bp-per">${bpLedger(s,1)}</div>`:''}</section>`;
     h+=`<div class="bp-cols"><div>`;
     h+=`<section class="bp-sec">${h3i('gauge',s.svc?`Staffed and supplied at ${Math.round(s.use*100)}%`:`Running at ${Math.round(s.use*100)}%`)}${bpWhyHTML(bldWhy(s))}</section>`;
-    {const wb=n&&typeof pmWage==='function'?pmWage(n)*s.filled:0;
+    {const own=d.sel&&d.sel.own?d.sel.own.n:'Private owners',vp=Math.max(0,s.va),pc=v=>Math.round(v*100)+'%';
      h+=`<section class="bp-sec">${h3i('worker','Jobs and pay')}<div class="bp-jobs">${pctBar(s.full?s.filled/s.full:0,{tone:'info',marks:[s.full?s.posts/s.full:0]})}<div class="bp-jl"><span>${icon('worker',13)}<b>${f0(s.filled)}k</b> employed</span><span>${f0(s.posts)}k posts open</span><span>${f0(s.full)}k full staff</span></div></div>
-      ${s.svc?'':`<div class="bp-kv"><span>Pay per worker</span><b>£${s.pay.toFixed(2)}/wk</b>${natPay>0?`<span>national average £${natPay.toFixed(2)} · ${delta(payD,{fmt:'pct'})}</span>`:''}</div>`}
-      ${wb>0&&!s.svc?`<div class="bp-kv" data-tip="${esc(`<b>The owners' reckoning</b>When owners compare production methods they price a thousand workers at ${money(pmWage(n))} a week, from your output per worker, how short of hands your states are and how many are jobless. On that reckoning these levels' wage bill is ${bpM(wb)} and they clear ${bpSM(s.va-wb-s.up)} a week.`)}"><span>Wage bill (owners' reckoning)</span><b>${bpM(wb)}/wk</b><span>after it ${bpSM(s.va-wb-s.up)}/wk</span></div>`:''}
+      ${s.svc?'':`<div class="bp-kv"><span>Pay per worker</span>${s.va<0?'<b class="tn-neg">unpaid</b>':`<b>£${s.pay.toFixed(2)}/wk</b>`}${s.va<0?'<span class="tn-neg">the works loses money, so it adds nothing to wages</span>':natPay>0?`<span>national average £${natPay.toFixed(2)} · ${delta(payD,{fmt:'pct'})}</span>`:''}</div>
+      <div class="bp-vs" data-tip="${esc(`<b>Where its value added goes</b>In Aurelith a works does not pay a wage out of a separate profit: the value it adds (sales − inputs, ${bpM(s.va)} a week) is what its workers earn. The same value also feeds private investors' savings and, under state ownership, the treasury, each weighted by the ownership (${esc(own)}). The shares are not taken from one another. Upkeep (${bpM(s.up)}) is paid by the treasury.`)}">
+       <div class="bp-vh">${icon('coin',13)}Value added ${bpM(s.va)}/wk goes to <span>${pmIc&&d.sel&&d.sel.own?pmIc(d.sel.own.icon||'coin',13):''}${esc(own)}</span></div>
+       <div class="bp-vr"><span>${icon('worker',13)}Workers' wages</span><b class="${vp>0?'tn-pos':''}">${bpM(vp*s.wage)}</b><small>${pc(s.wage)}</small></div>
+       <div class="bp-vr"><span>${icon('coin',13)}Private investors</span><b>${bpM(vp*s.pool)}</b><small>${pc(s.pool)}</small></div>
+       <div class="bp-vr"><span>${icon('treasury',13)}Treasury</span><b>${bpM(vp*s.treas)}</b><small>${pc(s.treas)}</small></div></div>`}
       <div class="sm">${(t.wf||0)-(t.jobs||0)>=1?`${f0((t.wf||0)-(t.jobs||0))}k of ${esc(t.name)}'s ${f0(t.wf||0)}k workers are without paid work.`:(t.eff??1)<1?`${esc(t.name)} has ${f0(t.wf||0)}k workers for ${f0(t.jobs||0)}k posts: <span style="color:var(--neg)">short of workers</span>, so new works here start half-staffed.`:`Every worker in ${esc(t.name)} has paid work.`}</div></section>`}
     h+=`<section class="bp-sec">${h3i('factory','What lifts or lowers its output')}${bpMultHTML(s.M,n,t,k)}</section></div><div>`;
     h+=`<section class="bp-sec">${h3i('gear','Production methods',{extra:mine?`<button class="bp-lnk" data-bpa="pm">${icon('settings',13)}Compare</button>`:''})}${bpPms(n,t,k,0)||'<div class="sm">This building has no methods to choose.</div>'}${mine?'':'<div class="sm">Chosen by its owners.</div>'}</section>`;
@@ -5269,7 +5285,7 @@ function bpPros(P,t,k,d){const n=t.owner>=0?NAT[t.owner]:null;let h='';const M=b
     ${bpKpi('worker',`${f0(staffOf(d))}k`,'Full staff','a level','<b>Full staff</b>Workers one level employs when it runs flat out (35% stay even when it is idle).')}
     ${e?bpKpi('gauge',`${Math.round(e.uf*100)}%`,'Market takes','of its output',`<b>How busy it would be</b>Plants built and under way across Aurelith against what buyers want: a new level would run about ${Math.round(e.uf*100)}% of the time.`,e.uf<.6?'tn-warn':''):''}</div>`;
   h+=`<section class="bp-sec bp-wide">${h3i('gear','Recipe · one level, today\'s methods',{extra:`<span class="bp-h3n">${icon('price',13)} prices on the exchange today</span>`})}${bpRecipe(s0,1,{pros:1,mul:M.tot,use:1,svcTxt:B[k].sd||''})}
-   <div class="bp-led"><span><small>Sales a level</small><b>${bpM(sales)}</b></span><i>−</i><span><small>Inputs</small><b>${bpM(cost)}</b></span><i>−</i><span><small>Upkeep</small><b>£0.35k</b></span><i>=</i><span class="tot tn-${bpTone(sales-cost-.35)}"><small>At full use</small><b>${bpSM(sales-cost-.35)}</b></span></div>
+   <div class="bp-led"><i></i><span><small>Sales a level</small><b>${bpM(sales)}</b></span><i>−</i><span><small>Inputs</small><b>${bpM(cost)}</b></span><i>−</i><span><small>Upkeep</small><b>£0.35k</b></span><i>=</i><span class="tot tn-${bpTone(sales-cost-.35)}"><small>At full use</small><b>${bpSM(sales-cost-.35)}</b></span></div>
    ${why&&why!=='All builders busy'&&why!=='Not enough money'?notice('warn',`Cannot be built here: ${esc(why)}.`,{icon:'lock'}):''}</section>`;
   if(e){const R=[];if(e.uf<.97)R.push([e.uf<glutWarn(P)?'neg':'warn','demand',e.uf<glutWarn(P)?'Glutted market':'Demand-limited',`Plants built and under way across Aurelith can make more than buyers want: a new level would run about ${Math.round(e.uf*100)}% of the time, and buy inputs only for that.`]);
     if(!e.free)R.push(['warn','worker','Short of workers',`${esc(t.name)} has too few free hands: the level would run at half strength until more people arrive.`]);
@@ -5282,11 +5298,11 @@ function bpNatHTML(P,k,scope){if(!P)return bpHead(k,'',``,'')+'<div class="bp-bo
   const tags=`<span class="bp-tag">${flag(P,16)}${esc(P.short)}</span><span class="bp-tag lv">${icon('b-'+k,14)}${L} level${L===1?'':'s'} in ${A.list.length} state${A.list.length===1?'':'s'}</span>${L?bpOwn(r):''}${L>=1&&lvls(P,k)>=10?'':''}`;
   let h=bpHead(k,`${icon('nation',14)}Nation-wide · your methods by default`,tags,scope)+'<div class="bp-body">';
   if(L){const natPay=bldNatPay(P),payD=natPay>0&&A.pay>0?A.pay/natPay-1:0,c=costOf(P,k),ppl=A.profit/L,pb=ppl>.05?c/ppl:Infinity;
-    h+=`<div class="bp-ks">${bpKpi('coin',`<span class="tn-${bpTone(A.profit)}">${bpSM(A.profit)}</span>`,'Profit a week',`${bpSM(ppl)} a level`,'<b>Profit a week</b>All your levels together: sales − inputs − upkeep.')}
-     ${bpKpi('timer',pb<Infinity?`~${Math.round(pb)} wk`:'never','Payback',`a level costs ~${money(c)}`,'<b>Payback</b>Weeks of the average level\'s profit to pay for a new one.')}
+    h+=`<div class="bp-ks">${bpKpi('coin',`<span class="tn-${bpTone(A.profit)}">${bpSM(A.profit)}</span>`,'Value added/wk',`after upkeep · ${bpSM(ppl)}/level`,'<b>Net value added a week</b>All your levels together: sales − inputs − upkeep. It pays the workers and, by ownership, feeds investors and the treasury.')}
+     ${bpKpi('timer',pb<Infinity?`~${Math.round(pb)} wk`:'never','Payback',`~${money(c)} a level`,'<b>Payback</b>Weeks of the average level\'s net value added to pay for a new one.')}
      ${bpKpi('gauge',`${Math.round(A.use*100)}%`,'In use',pctBar(A.use,{}),'<b>In use</b>Average share of capacity in use, weighted by levels.')}
      ${bpKpi('worker',`${f0(A.filled)}k`,'Workers',`of ${f0(A.full)}k full staff`,'<b>Jobs</b>Workers employed across all your levels.')}
-     ${A.svc?'':bpKpi('coin',`£${A.pay.toFixed(2)}`,'Pay per worker',natPay>0?delta(payD,{fmt:'pct'})+' <span>vs average</span>':'',`<b>Pay per worker</b>Against your average of £${natPay.toFixed(2)} a week.`)}</div>`;
+     ${A.svc?'':bpKpi('coin',`£${A.pay.toFixed(2)}`,'Pay per worker',natPay>0?delta(payD,{fmt:'pct'})+' <span>vs avg</span>':'',`<b>Pay per worker</b>Against your average of £${natPay.toFixed(2)} a week.`)}</div>`;
     h+=`<section class="bp-sec bp-wide">${h3i('gear','Recipe · all your levels this week')}${bpRecipe(A,L,{use:A.use,k})}${bpLedger(A)}${L>1?`<div class="bp-per">${bpLedger(A,1)}</div>`:''}</section>`;
     h+=`<div class="bp-cols"><div><section class="bp-sec">${h3i('gauge',`Running at ${Math.round(A.use*100)}%`)}${bpWhyHTML(bldWhyN(A))}</section>
       <section class="bp-sec">${h3i('trend','History')}${bldSpark(BLDH['n:'+k])}</section></div><div>
@@ -5296,14 +5312,15 @@ function bpNatHTML(P,k,scope){if(!P)return bpHead(k,'',``,'')+'<div class="bp-bo
     h+=`<section class="bp-sec bp-wide">${h3i('gear','Recipe · one level, your methods')}${bpRecipe({k,d:r,ins,outs},1,{pros:1,mul:M.tot,use:1,svcTxt:B[k].sd||''})}</section>`;
     h+=`<section class="bp-sec">${h3i('coin','Best place to build')}${b?`<div class="bp-best" data-bpage="${b.t.id}:${k}" data-bcard="0" role="button" tabindex="0">${icon('map',16)}<b>${esc(b.t.name)}</b><span class="tn-pos">${bpSM(b.e.p)}/wk</span><span>pays back ~${Math.round(b.wk)} wk</span><span>${money(b.c)}</span></div>`:`<div class="sm">${B[k].tech&&!hasT(P,B[k].tech)?`Needs ${esc(TK[B[k].tech].n)}.`:'None of your states can take one that pays at today\'s prices.'}</div>`}</section>`}
   h+=bpActs(P,null,k,L,[])+'</div>';return h}
-function bpActs(P,t,k,lv,q){if(!P)return'';const mine=t&&t.owner===player,h=[];
-  if(mine&&k!=='rail'||mine&&k==='rail'){const why=canBuild(P,t,k);h.push(`<button class="pri" data-bpa="build" ${why?`disabled data-tip="${esc(why)}"`:''}>${icon('build',16)}Build a level · ${money(costOf(P,k,t))} · ${wkShow(P,k,t)} wk${why?`<small>${esc(why)}</small>`:''}</button>`)}
+function bpActs(P,t,k,lv,q){if(!P)return'';const mine=t&&t.owner===player,h=[];let bn='';
+  if(mine){const why=canBuild(P,t,k);if(why)bn=`<div class="bp-bn tn-warn">${icon('lock',13)}Cannot build another: ${esc(why)}</div>`;h.push(`<button class="pri" data-bpa="build" ${why?`disabled data-tip="${esc(why)}"`:''}>${icon('build',16)}Build a level · ${money(costOf(P,k,t))} · ${wkShow(P,k,t)} wk${why?`<small>${esc(why)}</small>`:''}</button>`)}
   if(mine&&lv&&k!=='rail'&&ownLv(t,k)>0)h.push(BP.conf?`<button class="bp-danger" data-bpa="close2">${icon('warning',16)}Confirm: close 1 level, no refund</button><button data-bpa="nc">Keep it</button>`:`<button data-bpa="close" data-tip="${esc(`<b>Close one level</b>Scraps a level you own, with no refund. Its ${f0(staffOf(recipe(t,k)))}k posts go and the workers look for other work: worth it only where hands are short and a better industry needs them.`)}">${icon('minus',16)}Close a level</button>`);
   if(P&&PMX[k]&&(t?mine&&lv:lvls(P,k)))h.push(`<button data-bpa="pm">${icon('gear',16)}Production methods</button>`);
   if(typeof SCR!=='undefined'&&SCR.cons)h.push(`<button data-bpa="cons">${icon('construction',16)}Construction${P.q.length?` · ${P.q.length}`:''}</button>`);
   if(t)h.push(`<button data-bpa="map">${icon('map',16)}Show ${esc(t.name)}</button>`);
   const qh=q&&q.length?`<div class="bp-q">${q.map(c=>`<span class="bp-qi" data-tip="${esc(`<b>Under construction</b>${Math.ceil(c.left)} of ${c.tot} weeks left.`)}">${icon('construction',14)}${pctBar(1-c.left/Math.max(1,c.tot),{tone:'info'})}<small>${Math.ceil(c.left)} wk</small></span>`).join('')}</div>`:'';
-  return h.length||qh?`<div class="bp-act">${qh}<div class="bp-btns">${h.join('')}</div></div>`:''}
+  const cl=`<button class="bp-mx" data-bpa="x" aria-label="Close">${icon('close',16)}Close</button>`; // phone only: the header (and its ×) scrolls away there
+  return h.length||qh?`<div class="bp-act">${qh}${bn}<div class="bp-btns">${cl}${h.join('')}</div></div>`:`<div class="bp-act bp-mo"><div class="bp-btns">${cl}</div></div>`}
 function bldPageDraw(){const el=$('bldPage');if(!el||!BP.open)return;const keep=el.querySelector('.bp-body')?el.scrollTop:0;BP.t=performance.now();
   let html='';try{html=bldPageHTML()}catch(e){console.error(e);html=`<div class="bp-body">${notice('neg','This page could not be drawn.')}</div>`}
   el.innerHTML=html;el.scrollTop=keep;el.setAttribute('aria-label',(B[BP.k]?B[BP.k].n:'Building')+' details')}
@@ -5325,27 +5342,30 @@ function bpClick(e){const el=$('bldPage');if(e.target.closest('.bp-x')){closeBld
   const pm=e.target.closest('[data-bpm]');if(pm){const[k,g]=pm.dataset.bpm.split(':');setTimeout(()=>pmOpen(null,k,g,pm),0);return} // after the picker's own outside-click check
   const a=e.target.closest('[data-bpa]');if(!a||a.disabled)return;const P=NAT[player],t=BP.sid!=null?S[BP.sid]:null,k=BP.k,act=a.dataset.bpa;
   if(act==='build'&&t){if(build(P,t,k)){if(typeof tutDo==='function')tutDo('build');toast(`Construction of a ${B[k].n.toLowerCase()} began in ${t.name}.`,{kind:'build',icon:'b-'+k});bpAfter()}}
+  else if(act==='x')closeBldPage();
   else if(act==='close'){BP.conf=1;bldPageDraw()}else if(act==='nc'){BP.conf=0;bldPageDraw()}
   else if(act==='close2'&&t){BP.conf=0;if(t.owner!==player||ownLv(t,k)<1)return;t.b[k]--;if(!t.b[k])delete t.b[k];toast(`A ${B[k].n.toLowerCase()} in ${t.name} was closed down; its workers look for new jobs.`);if(typeof dirtyO!=='undefined')dirtyO=1;bpAfter()}
   else if(act==='pm'){setTimeout(()=>pmOpen(t&&t.b[k]?t:null,k,'base',a),0)}
   else if(act==='cons'){closeBldPage();openScreen('cons')}
   else if(act==='map'&&t){closeBldPage();select(t)}}
 // ---- the hover card
-function bcLine(ins,outs,f){const it=L=>L.filter(x=>f(x)>=.005).map(x=>`<span>${goodIcon(x.g,15)}${bpN(f(x))}</span>`).join('');const a=it(ins),b=it(outs);
-  return a||b?`<div class="bc-r">${a||`<span class="sm">no inputs</span>`}<i>${icon('trend',13)}</i>${b||'<span class="sm">no goods</span>'}</div>`:''}
+function bcLine(ins,outs,f){const it=L=>L.filter(x=>f(x)>=.005).map(x=>`<span>${goodIcon(x.g,15)}<b>${bpN(f(x))}</b>${esc(G[x.g][0].toLowerCase())}</span>`).join('');const a=it(ins),b=it(outs);
+  return a||b?`<div class="bc-r"><div class="bc-c">${a||`<span class="sm">no inputs</span>`}</div><i aria-label="makes">→</i><div class="bc-c">${b||'<span class="sm">no goods</span>'}</div></div>`:''}
+const bcMoney=(sa,co)=>sa>0||co>0?`<div class="bc-n">sales <b class="tn-pos">${bpM(sa)}</b> − inputs <b class="tn-neg">${bpM(co)}</b> = value added <b class="tn-${bpTone(sa-co)}">${bpSM(sa-co)}</b></div>`:'';
+const bcLock=(P,k)=>P&&B[k].tech&&!hasT(P,B[k].tech)?`<div class="bc-w tn-neg">${icon('lock',13)}Needs ${esc(TK[B[k].tech].n)}</div>`:'';
 function bldCardHTML(sid,k){if(!B[k])return'';const P=player>=0?NAT[player]:null,s0=bpSid(sid),t=s0!=null?S[s0]:null;
   const head=(sub)=>`<div class="bc-h">${bArt(k,44)}<div><b>${esc(B[k].n)}</b><span>${sub}</span></div></div>`,foot=`<div class="bc-f">${icon('info',12)}Click for details</div>`;
-  if(!t){if(!P)return head('')+foot;const A=bldNatStats(P,k),L=A.lv,r=recipeN(P,k);if(!L)return head('None built · your methods')+bcLine(Object.keys(r.in).map(g=>({g,v:r.in[g]})),Object.keys(r.out).map(g=>({g,v:r.out[g]})),x=>x.v)+`<div class="bc-n">a level a week at full use · ${f0(staffOf(r))}k workers</div>`+foot;
-    return head(`${L} level${L===1?'':'s'} in ${A.list.length} state${A.list.length===1?'':'s'}`)+bcLine(A.ins,A.outs,x=>x.q)+`<div class="bc-g"><span>${icon('coin',13)}<span><b class="tn-${bpTone(A.profit)}">${bpSM(A.profit)}</b>/wk</span></span><span>${icon('gauge',13)}${Math.round(A.use*100)}% in use</span><span>${icon('worker',13)}${f0(A.filled)}k of ${f0(A.full)}k</span><span>${icon('coin',13)}£${A.pay.toFixed(2)} a worker</span></div>`+foot}
+  if(!t){if(!P)return head('')+foot;const A=bldNatStats(P,k),L=A.lv,r=recipeN(P,k);if(!L)return head('None built · your methods')+bcLine(Object.keys(r.in).map(g=>({g,v:r.in[g]})),Object.keys(r.out).map(g=>({g,v:r.out[g]})),x=>x.v)+`<div class="bc-n">a level a week at full use · ${f0(staffOf(r))}k workers</div>`+bcMoney(Object.keys(r.out).reduce((a,g)=>a+r.out[g]*pOut(P,g),0),Object.keys(r.in).reduce((a,g)=>a+r.in[g]*price[g]*tp(P,g),0))+bcLock(P,k)+foot;
+    return head(`${L} level${L===1?'':'s'} in ${A.list.length} state${A.list.length===1?'':'s'}`)+bcLine(A.ins,A.outs,x=>x.q)+`<div class="bc-n">a week, all levels</div>`+bcMoney(A.sales,A.cost)+`<div class="bc-g"><span>${icon('coin',13)}<span><b class="tn-${bpTone(A.profit)}">${bpSM(A.profit)}</b>/wk net</span></span><span>${icon('gauge',13)}${Math.round(A.use*100)}% in use</span><span>${icon('worker',13)}${f0(A.filled)}k of ${f0(A.full)}k</span><span>${icon('coin',13)}£${A.pay.toFixed(2)} a worker</span></div>`+foot}
   const n=t.owner>=0?NAT[t.owner]:null,lv=t.b[k]||0,d=recipe(t,k);
   if(!lv){const why=P&&t.owner===player?canBuild(P,t,k):'',e=P&&t.owner===player?estProfit(P,t,k):null,c=P?costOf(P,k,t):B[k].cost,M=bldMult(n,t,k,1);
-    return head(`${esc(t.name)} · not built here`)+bcLine(Object.keys(d.in).map(g=>({g,v:d.in[g]})),Object.keys(d.out).map(g=>({g,v:d.out[g]*M.tot})),x=>x.v)+`<div class="bc-n">one level a week at full use</div>`+
+    return head(`${esc(t.name)} · not built here`)+bcLine(Object.keys(d.in).map(g=>({g,v:d.in[g]})),Object.keys(d.out).map(g=>({g,v:d.out[g]*M.tot})),x=>x.v)+`<div class="bc-n">one level a week at full use</div>`+bcMoney(Object.keys(d.out).reduce((a,g)=>a+d.out[g]*M.tot*pOut(n,g),0),Object.keys(d.in).reduce((a,g)=>a+d.in[g]*price[g]*tp(n,g),0))+
      `<div class="bc-g"><span>${icon('treasury',13)}${money(c)}</span><span>${icon('construction',13)}${P?wkShow(P,k,t):B[k].wk} wk</span><span>${icon('worker',13)}${f0(staffOf(d))}k jobs</span>${e?`<span>${icon('coin',13)}<span><b class="tn-${bpTone(e.p)}">${bpSM(e.p)}</b>/wk</span></span><span>${icon('timer',13)}${e.p>.05?`pays back ~${Math.round(c/e.p)} wk`:'little profit now'}</span><span>${icon('gauge',13)}market takes ${Math.round(e.uf*100)}%</span>`:''}</div>`+
      (B[k].sd?`<div class="bc-n">${esc(B[k].sd)}</div>`:'')+(why?`<div class="bc-w tn-${why==='All builders busy'||why==='Not enough money'?'warn':'neg'}">${icon('lock',13)}${esc(why)}</div>`:'')+(e&&!e.free?`<div class="bc-w tn-warn">${icon('worker',13)}Short of workers: half strength at first</div>`:'')+(e&&e.uf<glutWarn(P)?`<div class="bc-w tn-neg">${icon('demand',13)}Glutted market: would run about ${Math.round(e.uf*100)}% of the time</div>`:'')+
      `<div class="bc-f">${icon('info',12)}${P&&t.owner===player&&!why?'Click to build · ':''}${'ⓘ'} or right-click for details</div>`}
-  const s=bldStats(t,k),cost=n?costOf(n,k,t):B[k].cost,ppl=s.profit/lv,pb=ppl>.05?cost/ppl:Infinity,natPay=n?bldNatPay(n):0,W=bldWhy(s).filter(x=>x[0]!=='pos').slice(0,2);
-  return head(`Level ${lv} · ${esc(t.name)}${d.sel&&d.sel.own?' · '+esc(d.sel.own.n):''}`)+bcLine(s.ins,s.outs,x=>x.q)+`<div class="bc-n">a week, all ${lv} level${lv===1?'':'s'}${s.svc&&d.svc&&typeof svcNote==='function'?' · '+esc(svcNote(t,k)):''}</div>`+
-   `<div class="bc-g">${s.svc?`<span>${icon('coin',13)}<span>costs <b class="tn-neg">${bpM(Math.max(0,-s.profit))}</b>/wk</span></span>`:`<span>${icon('coin',13)}<span><b class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</b>/wk</span></span><span>${icon('timer',13)}${pb<Infinity?`pays back ~${Math.round(pb)} wk`:'no payback'}</span>`}<span>${icon('worker',13)}${f0(s.filled)}k of ${f0(s.full)}k jobs</span>${s.svc?'':`<span>${icon('coin',13)}£${s.pay.toFixed(2)} a worker${natPay>0?' '+delta(s.pay/natPay-1,{fmt:'pct'}):''}</span>`}</div>`+
+  const s=bldStats(t,k),cost=n?costOf(n,k,t):B[k].cost,ppl=s.profit/lv,pb=ppl>.05?cost/ppl:Infinity,natPay=n?bldNatPay(n):0,W=bldWhy(s).filter(x=>x[0]!=='pos').sort((a,b)=>(b[0]==='neg')-(a[0]==='neg')).slice(0,2);
+  return head(`Level ${lv} · ${esc(t.name)}${d.sel&&d.sel.own?' · '+esc(d.sel.own.n):''}`)+bcLine(s.ins,s.outs,x=>x.q)+`<div class="bc-n">a week, all ${lv} level${lv===1?'':'s'}${s.svc&&d.svc&&typeof svcNote==='function'?' · '+esc(svcNote(t,k)):''}</div>`+(s.svc?'':bcMoney(s.sales,s.cost))+
+   `<div class="bc-g">${s.svc?`<span>${icon('coin',13)}<span>costs <b class="tn-neg">${bpM(Math.max(0,-s.profit))}</b>/wk</span></span>`:`<span>${icon('coin',13)}<span><b class="tn-${bpTone(s.profit)}">${bpSM(s.profit)}</b>/wk net</span></span><span>${icon('timer',13)}${pb<Infinity?`pays back ~${Math.round(pb)} wk`:'no payback'}</span>`}<span>${icon('worker',13)}${f0(s.filled)}k of ${f0(s.full)}k jobs</span>${s.svc?'':`<span>${icon('coin',13)}${s.va<0?'<b class="tn-neg">workers unpaid</b>':`£${s.pay.toFixed(2)} a worker${natPay>0&&s.pay>0?' '+delta(s.pay/natPay-1,{fmt:'pct'}):''}`}</span>`}</div>`+
    `<div class="bc-u">${pctBar(s.use,{})}<span>${Math.round(s.use*100)}% in use</span></div>`+W.map(([tn,ic,ti])=>`<div class="bc-w tn-${tn}">${icon(ic,13)}${ti}</div>`).join('')+foot}
 // lazy cards: fill data-tip just before the shell's tooltip reads it (capture phase runs first)
 function bcKey(el){if(el.dataset.bpage!=null)return el.dataset.bpage;if(el.matches('#panel button[data-b]')&&sel)return sel.id+':'+el.dataset.b;return null}
@@ -5357,11 +5377,11 @@ document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{if(!e.target.isConnected||!e.target.closest)return;const el=e.target.closest('[data-bpage]');if(!el)return;
   const inner=e.target.closest('a,button,input,select,label,[data-pmc],[data-cl],[data-inv]');if(inner&&inner!==el&&el.contains(inner))return;
   e.preventDefault();openBldPage(el.dataset.bpage)});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.matches('[data-bpage]')&&!e.target.matches('button')){e.preventDefault();openBldPage(e.target.dataset.bpage)}
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&(e.target.matches('[data-bpage]')&&!e.target.matches('button')||e.target.matches('.bp-i'))){e.preventDefault();e.stopPropagation();openBldPage(e.target.dataset.bpage||e.target.dataset.bpi);return} // stop: Space must not also toggle the game's pause
   if(e.key==='Escape'&&BP.open&&!$('pmPop')){closeBldPage();e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('contextmenu',e=>{const b=e.target.closest&&e.target.closest('#panel button[data-b]');if(!b||!sel)return;e.preventDefault();openBldPage(sel.id,b.dataset.b)});
 // (i) corners on the state panel's build buttons, added whenever the panel is redrawn
-{const pn=$('panel');if(pn)new MutationObserver(()=>{if(!sel)return;for(const b of pn.querySelectorAll('.opts button[data-b]'))if(!b.querySelector('.bp-i'))b.insertAdjacentHTML('beforeend',`<span class="bp-i" data-bpi="${sel.id}:${b.dataset.b}" role="button" aria-label="Details" data-tip="<b>Details</b>The full page for this building here">${icon('info',13)}</span>`)}).observe(pn,{childList:true})}
+{const pn=$('panel');if(pn)new MutationObserver(()=>{if(!sel)return;for(const b of pn.querySelectorAll('.opts button[data-b]'))if(!b.querySelector('.bp-i'))b.insertAdjacentHTML('beforeend',`<span class="bp-i" data-bpi="${sel.id}:${b.dataset.b}" role="button" tabindex="0" aria-label="Details" data-tip="<b>Details</b>The full page for this building here">${icon('info',13)}</span>`)}).observe(pn,{childList:true})}
 Object.assign(window,{openBldPage,closeBldPage,bldPageOpen,bldCardHTML}); // for inline handlers and other packages' markup
 /* ---- end js-bld ---- */
 /* @@SLOT js-gtip: package gtip puts its new top-level code here */
