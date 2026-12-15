@@ -2910,7 +2910,7 @@ const DEC_FALLBACK={canal:'Dig a great canal',pass:'Blast a mountain railway pas
 function techUnlockList(x){const u=x.unlocks||{},L=[];
   for(const b of u.buildings||[])if(B[b])L.push({type:'building',key:b,name:B[b].n});
   for(const l of u.laws||[]){const[g,o]=l.split(':'),pk=typeof PK!=='undefined'&&PK[g],opt=pk&&pk.o.find(q=>q.k===o);L.push({type:'law',key:l,name:opt?opt.n+(l==='edu:compulsory'?' (with Public schooling)':''):LAW_FALLBACK[l]||l})}
-  for(const d of u.decisions||[]){const dd=typeof DECS!=='undefined'&&DECS[d];L.push({type:'decision',key:d,name:(dd&&dd.n)||DEC_FALLBACK[d]||d})}return L}
+  for(const d of u.decisions||[]){const dd=typeof DCS!=='undefined'&&DCS.find(q=>q.k===d);L.push({type:'decision',key:d,name:(dd&&dd.n)||DEC_FALLBACK[d]||d})}return L}
 const techUnlockText=x=>techUnlockList(x).map(u=>u.type==='building'?u.name.toLowerCase():u.type==='law'?'the law '+u.name:u.name.charAt(0).toLowerCase()+u.name.slice(1)).join(', ');
 // tax: central banking, civil service, a stock exchange in the capital
 const techTax=n=>(hasT(n,'bank')?1.1:1)*(hasT(n,'civil')?1.08:1)*(n&&S[n.cap]&&S[n.cap].owner===n.id&&S[n.cap].b.exchange?1.05:1);
