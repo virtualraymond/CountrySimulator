@@ -1311,7 +1311,13 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 /* outliner + alerts dock (pkg out): right side of the map, left of the state panel when it is open */
 #odock{position:fixed;right:14px;top:70px;width:256px;z-index:3;display:flex;flex-direction:column;gap:7px;max-height:60vh;pointer-events:none}
 #odock>*{pointer-events:auto}
-#odock.cov,body.no-nation #odock{display:none}
+#odock.hid,body.no-nation #odock{display:none}
+#odock.cov{top:auto!important;bottom:12px;max-height:none!important;flex-direction:row;justify-content:flex-end}
+#odock.cov .ol{display:none}
+#odock.cov .oa{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-end;padding:6px 4px 2px;scrollbar-width:thin;scrollbar-color:#6b5126 transparent}
+#odock.cov .oa-b{flex:none}
+.ol-ic{position:relative}
+.ol-xn{position:absolute;right:-7px;bottom:-4px;min-width:15px;height:14px;padding:0 3px;border-radius:7px;background:#101a21;color:var(--acc);font:700 9.5px/14px Inter,sans-serif;box-shadow:0 0 0 1px #c9a24f88}
 .oa{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:2px 2px 0;flex:none}
 .oa-b{position:relative;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--tc);
  background:radial-gradient(circle at 50% 32%,#2c404d,#101a21 72%);border:2px solid var(--tc);box-shadow:0 0 0 1px #0a0f13,0 0 10px -2px var(--tc),0 3px 8px #000b,inset 0 1px 0 #ffffff22}
@@ -1387,7 +1393,7 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
  .ol{flex:1 0 100%;order:2}
  #odock.shut .ol{flex:none;order:0;margin-top:2px}
  #odock.shut .ol-t{padding:5px 9px;font-size:13px}
- .ol-b{max-height:min(46vh,380px)}
+ .ol-b{max-height:min(38vh,320px)}
  #panel>h2 .ol-pinb{right:76px;width:28px;height:28px}
 }
 /* ---- end css-out ---- */
@@ -5122,16 +5128,16 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
      outLayout()         place the dock (panel, screen, legend, phone)
      outGo(t)            centre the map on state t and select it
    Integrates (typeof-guarded) with: openScreen('cons') (construction screen), openBldPage(sid,k) via data-bpage,
-   goodTipHTML via data-good. UI state (collapsed sections, outliner open) in localStorage 'lon.ol'. */
+   goodTipHTML via data-good. UI state (collapsed sections, outliner open) in localStorage 'lon_ol'. */
 const OUT={html:'',ah:'',wk:-1,al:[],inv:null,invW:-1,hover:false,pend:false,seen:null,dis:{},t:0};
 let OUTP={pl:-1,s:[],g:[]};
-const OUTU=(()=>{try{return JSON.parse(localStorage.getItem('lon.ol')||'{}')||{}}catch(e){return{}}})();
+const OUTU=(()=>{try{return JSON.parse(localStorage.getItem('lon_ol')||localStorage.getItem('lon.ol')||'{}')||{}}catch(e){return{}}})();try{localStorage.removeItem('lon.ol')}catch(e){}
 OUTU.sec=OUTU.sec||{};
-function outUSave(){try{localStorage.setItem('lon.ol',JSON.stringify(OUTU))}catch(e){}}
+function outUSave(){try{localStorage.setItem('lon_ol',JSON.stringify(OUTU))}catch(e){}}
 const outA=s=>String(s).replace(/"/g,'&quot;');
 const outPhone=()=>innerWidth<=760,OUTW=256;
 function outSave(){return{pl:OUTP.pl,s:OUTP.s.slice(0,12),g:OUTP.g.slice(0,12)}}
-function outLoad(o){OUTP=o&&Array.isArray(o.s)?{pl:o.pl,s:o.s.filter(i=>S[i]),g:(o.g||[]).filter(g=>G[g])}:{pl:-1,s:[],g:[]};OUT.ld=1;OUT.seen=null;OUT.dis={}} // the save's player is set after this runs: adopt on the next refresh
+function outLoad(o){OUTP=o&&Array.isArray(o.s)?{pl:o.pl,s:o.s.filter(i=>S[i]),g:(o.g||[]).filter(g=>G[g])}:{pl:-1,s:[],g:[]};OUT.ld=1;OUT.seen=null;OUT.tseen=null;OUT.dis={}} // the save's player is set after this runs: adopt on the next refresh
 function outPinned(kind,id){return(kind==='g'?OUTP.g:OUTP.s).includes(kind==='g'?id:+id)}
 function outPin(kind,id){const L=kind==='g'?OUTP.g:OUTP.s,v=kind==='g'?id:+id;if(!L.includes(v)){L.push(v);if(L.length>12)L.shift()}OUTP.pl=player;outUI(true)}
 function outUnpin(kind,id){const v=kind==='g'?id:+id;if(kind==='g')OUTP.g=OUTP.g.filter(x=>x!==v);else OUTP.s=OUTP.s.filter(x=>x!==v);outUI(true)}
@@ -5143,12 +5149,16 @@ const outWk=w=>{w=Math.max(0,Math.ceil(w));return w>=104?`${Math.round(w/52)} yr
 const outTimer=(w,o)=>{o=o||{};const k=w<4?'neg':w<13?'warn':'neutral';return`<span class="ol-wk tn-${o.tone||k}">${icon('timer',12)}${outWk(w)}</span>`};
 const outBar=(f,col)=>`<div class="ol-bar"><i style="width:${Math.round(clamp(isFinite(f)?f:0,0,1)*100)}%;background:${col}"></i></div>`;
 const outGood=(g,sz)=>{const ti=typeof goodTipHTML==='function';return`<span class="ol-gd"${ti?` data-good="${g}"`:` data-tip="${outA(`<b>${esc(G[g][0])}</b>£${(price[g]||0).toFixed(1)} now · supply ${f0(lastS[g]||0)} / demand ${f0(lastD[g]||0)} a week`)}"`}>${goodIcon(g,sz||16)}</span>`};
-// best place to build, cached for the week (the investment scan is the costliest thing here)
-function outInv(){if(OUT.invW!==week||!OUT.inv){OUT.invW=week;try{OUT.inv=typeof investList==='function'?investList(3):[]}catch(e){OUT.inv=[]}}return OUT.inv}
+// best places to build, cached for four weeks or until the build queue changes (the investment scan is the costliest thing here)
+function outInv(){const q=player>=0?NAT[player].q.length:0;if(!OUT.inv||week-OUT.invW>=4||week<OUT.invW||OUT.invQ!==q){OUT.invW=week;OUT.invQ=q;try{OUT.inv=typeof investList==='function'?investList(9):[]}catch(e){OUT.inv=[]}}return OUT.inv}
 // what the player's plants lose to a short input, per good: [{g, lv, plants, loss, av}]
-function outShort(n){const R={};for(const t of ST){if(t.owner!==n.id)continue;for(const k in t.b){const lv=t.b[k];if(!lv||!(t.staff&&t.staff[k]))continue;let d;try{d=recipe(t,k)}catch(e){continue}const ins=d.in||{};let tv=0;for(const g in ins)tv+=ins[g]*(price[g]||0);
-  if(!tv)continue;let ov=0;for(const g in d.out||{})if(G[g])ov+=d.out[g]*lv*(price[g]||0)*(util[g]||1);
-  for(const g in ins){const av=avail[g];if(!(av<.9))continue;const sh=ins[g]*(price[g]||0)/tv,cut=.65*(1-av)*sh;const r=R[g]||(R[g]={g,lv:0,plants:{},loss:0,av});r.lv+=lv;r.plants[k]=(r.plants[k]||0)+lv;r.loss+=ov*cut}}}
+// loss uses the plants' real output (t.prod, split across the buildings that make each good by their nominal share)
+// and the simulation's own input factor pf = 1 - .65*(1-avail)*share of the input bill: lost = actual*(1/pf - 1)
+function outShort(n){const R={};for(const t of ST){if(t.owner!==n.id||!t.prod)continue;const rc={},nom={};
+  for(const k in t.b){const lv=t.b[k];if(!lv||!(t.staff&&t.staff[k]))continue;let d;try{d=recipe(t,k)}catch(e){continue}rc[k]=d;for(const g in d.out||{})nom[g]=(nom[g]||0)+d.out[g]*lv}
+  for(const k in rc){const d=rc[k],lv=t.b[k],ins=d.in||{};let tv=0;for(const g in ins)tv+=ins[g]*(price[g]||0);if(!tv)continue;
+   let ov=0;for(const g in d.out||{})if(G[g]&&nom[g]>0)ov+=(t.prod[g]||0)*(d.out[g]*lv/nom[g])*(price[g]||0);
+   for(const g in ins){const av=avail[g];if(!(av<.9))continue;const sh=ins[g]*(price[g]||0)/tv,pf=Math.max(.05,1-.65*(1-av)*sh);const r=R[g]||(R[g]={g,lv:0,plants:{},loss:0,av});r.lv+=lv;r.plants[k]=(r.plants[k]||0)+lv;r.loss+=ov*(1/pf-1)}}}
   return Object.values(R).filter(r=>r.loss>=1).sort((a,b)=>b.loss-a.loss)}
 // goods the player makes that the market cannot take
 function outGlut(n){const L=[];for(const g of GK){if(g==='gold')continue;const u=util[g];if(!(u<.55))continue;let lv=0;const pk={};for(const t of ST){if(t.owner!==n.id)continue;for(const k in t.b){if(!t.b[k]||!(t.prod&&t.prod[g]>0))continue;if(pmMakes(k,g)){lv+=t.b[k];pk[k]=(pk[k]||0)+t.b[k]}}}
@@ -5158,25 +5168,32 @@ function outTechPick(n){let best=null,bs=-1;for(const x of TECH){if(!techOpen(n,
 function outTrouble(n){const L=[];for(const t of ST){if(t.owner!==n.id)continue;const is=[];let sv=0;const u=t.unr||0,jl=t.wf>0?clamp(1-(t.jobs||0)/t.wf,0,1):0;
   if(u>=.05){is.push([`Unrest ${Math.round(u*100)}%`,u>=.5?'neg':'warn','unrest',t.id===n.cap?'Unrest cuts output here by '+Math.round(u*40)+'%.':`At 100% the state breaks away. Output −${Math.round(u*40)}%.`]);sv+=u*3}
   if(t.sol<5){is.push([`Living std ${t.sol.toFixed(1)}`,'neg','sol','Below 5 unrest grows every week.']);sv+=1+(5-t.sol)*.3}
-  if(t.envy&&t.envyTo!=null&&S[t.envyTo]){const o=S[t.envyTo];is.push([`Envies ${o.name}`,'warn','migration',`Its people look across the border at ${esc(o.name)}, where life is better. Lift its living standard above 6.`]);sv+=.8}
+  if(t.envy&&t.envyTo!=null&&S[t.envyTo]){const o=S[t.envyTo];is.push([`Envies ${o.name}`,t.envy>=7?'neg':'warn','migration',`Its people look across the border at ${esc(o.name)} (${esc(o.owner>=0?NAT[o.owner].short:'')}), where life is better. ${t.envy>=7?'It may go over to them any month now':'After six months of this it may go over to them'}. Lift its living standard above 6; a Relief works decree helps.`]);sv+=.8}
   if(jl>=.12&&t.wf>30&&t.staff){is.push([`${Math.round(jl*100)}% jobless`,jl>=.25?'neg':'warn','worker',`${popS(t.wf-(t.jobs||0))} of ${popS(t.wf)} workers lack paid work. New plants here would find hands.`]);sv+=jl*2}
   if(is.length)L.push({t,is,sv})}return L.sort((a,b)=>b.sv-a.sv)}
 // newly available decisions: remembered per session, shown until opened
-function outDecNew(n){let D=[];try{D=decisionsFor(n).filter(d=>d.status==='available')}catch(e){return[]}const ks=D.map(d=>d.key);
+// decisions for the player, computed once per week (or after an action: outUI(true) clears it)
+function outDecs(n){if(OUT.dcW!==week||OUT.dcN!==n.id||!OUT.dc){OUT.dcW=week;OUT.dcN=n.id;try{OUT.dc=typeof decisionsFor==='function'?decisionsFor(n):[]}catch(e){OUT.dc=[]}}return OUT.dc}
+function outDecNew(n){const D=outDecs(n).filter(d=>d.status==='available');const ks=D.map(d=>d.key);
   if(!OUT.seen){OUT.seen=new Set(ks);return[]}
   if(typeof jTab!=='undefined'&&jTab==='dc'&&$('jour')&&$('jour').style.display==='block')for(const k of ks)OUT.seen.add(k);
   for(const k of [...OUT.seen])if(!ks.includes(k))OUT.seen.delete(k);
   return D.filter(d=>!OUT.seen.has(d.key))}
+// discoveries newly open for study: remembered per session, cleared when the Research screen is opened
+function outTechNew(n){const ks=TECH.filter(x=>techOpen(n,x)).map(x=>x.k);if(!OUT.tseen){OUT.tseen=new Set(ks);return[]}
+  if($('tech')&&$('tech').style.display==='block')for(const k of ks)OUT.tseen.add(k);
+  for(const k of [...OUT.tseen])if(!ks.includes(k))OUT.tseen.delete(k);
+  return ks.filter(k=>!OUT.tseen.has(k)).map(k=>TK[k]).filter(Boolean)}
 function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(OUT.dis[a.k]>week))A.push(a)};
   // idle builder crews with money
-  {const f=slots(n)-n.q.length;if(f>0&&n.treas>=150){const L=outInv(),b=L[0];if(b&&n.treas>=b.c)add({k:'crew',sev:'warn',icon:'construction',n:f,
+  {const f=slots(n)-n.q.length;if(f>0&&n.treas>=150){const L=outInv(),b=L.find(x=>n.treas>=x.c);if(b)add({k:'crew',sev:'warn',icon:'construction',n:f,
     tip:`<b>${f>1?f+' builder crews':'A builder crew'} idle</b>${money(n.treas)} in the treasury and ${n.q.length} of ${slots(n)} crews at work.<br>Best buy: ${bIcon(b.k,14)} ${esc(B[b.k].n)} in ${esc(b.t.name)} · ${money(b.c)} · earns about ${money(b.p)}/wk, pays back in ~${Math.round(b.wk)} wk.<br><i>Click to choose a project.</i>`,go:outCons})}}
   // treasury running out
   {const inc=n.inc||0;if(n.treas<0||inc<0&&n.treas/-inc<52){const w=inc<0?Math.max(0,n.treas/-inc):0,neg=n.treas<0||w<13;const bud=n.bud?Object.entries(n.bud).filter(e=>e[1]<0).sort((a,b)=>a[1]-b[1]).slice(0,3):[];
     add({k:'treas',sev:neg?'neg':'warn',icon:'treasury',tip:`<b>${n.treas<0?'The treasury is empty':'The treasury is running down'}</b>${money(n.treas)} now, ${inc<0?'falling by '+money(-inc)+' a week':'rising '+money(inc)+' a week'}${inc<0&&n.treas>0?` · empty in about <b>${outWk(w)}</b>`:''}.${bud.length?'<br>Largest costs: '+bud.map(([k,v])=>`${esc(k)} ${money(-v)}`).join(' · '):''}<br><i>Click for the weekly budget. Raise taxes, cut spending or end a campaign.</i>`,go:()=>{if(typeof showNation==='function')showNation()}})}}
   // a state near revolt
   {const L=ST.filter(t=>t.owner===player&&((t.unr||0)>=.35||t.sol<4&&(t.unr||0)>=.1)).sort((a,b)=>(b.unr||0)-(a.unr||0));if(L.length){const w=L[0];
-    add({k:'revolt',sev:(w.unr||0)>=.6?'neg':'warn',icon:'unrest',n:L.length>1?L.length:0,tip:`<b>${L.length>1?L.length+' states near revolt':esc(w.name)+' near revolt'}</b>${L.slice(0,4).map(t=>`${esc(t.name)}: unrest ${Math.round((t.unr||0)*100)}% · living standard ${t.sol.toFixed(1)}${t.id===n.cap?' (capital)':''}`).join('<br>')}<br>At 100% a state breaks away. A Keep the peace or Relief works decree helps.<br><i>Click to go to ${esc(w.name)}.</i>`,go:()=>outGo(w)})}}
+    add({k:'revolt',sev:(w.unr||0)>=.6?'neg':'warn',icon:'unrest',n:L.length>1?L.length:0,tip:`<b>${L.length>1?L.length+' states near revolt':esc(w.name)+(w.id===n.cap?': unrest in the capital':' near revolt')}</b>${L.slice(0,4).map(t=>`${esc(t.name)}: unrest ${Math.round((t.unr||0)*100)}% · living standard ${t.sol.toFixed(1)}${t.id===n.cap?' (capital)':''}`).join('<br>')}<br>${L.some(t=>t.id!==n.cap)?'At 100% a state breaks away (the capital never does, but unrest still cuts its output). ':'The capital never breaks away, but unrest cuts its output by up to 40%. '}A Keep the peace or Relief works decree helps.<br><i>Click to go to ${esc(w.name)}.</i>`,go:()=>outGo(w)})}}
   // bread
   {const av=avail.grain;if(av<.88)add({k:'food',sev:av<.75?'neg':'warn',icon:'grain',tip:`<b>Bread is short</b>Only ${Math.round(av*100)}% of the grain Aurelith wants is grown. Hungry people live worse everywhere: basic needs weigh most in living standards.<br>Grain £${(price.grain||0).toFixed(1)} · supply ${f0(lastS.grain||0)} / demand ${f0(lastD.grain||0)} a week.<br><i>Click for grain on the exchange.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel('grain')}})}
   // inputs short for your plants
@@ -5185,29 +5202,35 @@ function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(
   // research
   {const op=TECH.some(x=>techOpen(n,x));if(!n.cur&&op){const p=outTechPick(n);add({k:'rsch',sev:'warn',icon:'rp',tip:`<b>Scholars idle</b>Nothing is being studied: ${rpWeek(n).toFixed(1)} research a week goes to waste.${p?`<br>Suggested: ${icon('tc-'+p.cat,14)} <b>${esc(p.n)}</b> · about ${outWk(techWeeksLeft(n,p.k))}.<br><i>Click to study it.</i>`:''}`,go:()=>{if(p&&queueTech(n,p.k)){toast(`Your scholars turn to ${p.n}.`,{kind:'tech',icon:'rp'});ui()}else outScreen('tech')}})}
    else if(n.cur&&!(n.rq||[]).length&&op){const w=techWeeksLeft(n,n.cur);if(w<=6)add({k:'rq',sev:'info',icon:'queue',tip:`<b>Research queue empty</b>${esc(TK[n.cur].n)} is done in ${outWk(w)} and nothing follows it.<br><i>Click to open Research and queue the next discovery.</i>`,go:()=>outScreen('tech')})}}
-  // law campaign stalled
-  {let c=null;try{c=typeof lawCampaign==='function'?lawCampaign(n):null}catch(e){}if(c){const h=c.history||'',rec=h.slice(-6),st=!c.funded||rec.length>=6&&!rec.includes('a');
-    if(st)add({k:'camp',sev:c.funded?'warn':'neg',icon:'law-'+c.group,tip:`<b>Campaign stalled</b>${esc(c.optionName)} (${esc(c.groupName)}) at ${Math.round(c.progress*100)}%.${c.funded?` No progress in the last ${rec.length} weeks: ${Math.round(c.chance*100)}% chance a week${c.setback>0?`, ${Math.round(c.setback*100)}% risk of a setback`:''}.`:` The treasury cannot pay its ${money(c.cost)} a week.`}<br><i>Click for Policies: win over a group or abandon it.</i>`,go:()=>outScreen('pol')})}}
+  // discoveries newly open
+  {const L=outTechNew(n);if(L.length)add({k:'tnew',sev:'info',icon:'rp',n:L.length>1?L.length:0,tip:`<b>${L.length>1?L.length+' new discoveries open':'A new discovery is open'}</b>${L.slice(0,4).map(x=>`${icon('tc-'+x.cat,14)} ${esc(x.n)} · about ${outWk(techWeeksLeft(n,x.k))}`).join('<br>')}<br><i>Click to open Research.</i>`,go:()=>{for(const x of L)OUT.tseen.add(x.k);outScreen('tech');outUI(true)}})}
+  // law campaign stalled: unpaid, or a long run without progress at a poor chance; a long run at a fair chance is only bad luck
+  {let c=null;try{c=typeof lawCampaign==='function'?lawCampaign(n):null}catch(e){}if(c){const h=c.history||'',rec=h.slice(-6),dry=rec.length>=6&&!rec.includes('a'),poor=c.chance<.35,st=!c.funded||dry&&poor;
+    if(st||dry)add({k:'camp',sev:!c.funded?'neg':st?'warn':'info',icon:'law-'+c.group,tip:`<b>${st?'Campaign stalled':'Campaign: an unlucky streak'}</b>${esc(c.optionName)} (${esc(c.groupName)}) at ${Math.round(c.progress*100)}%.${c.funded?` No progress in the last ${rec.length} weeks at ${Math.round(c.chance*100)}% chance a week${c.setback>0?`, ${Math.round(c.setback*100)}% risk of a setback`:''}.${poor?' The odds are poor: win over a group to raise them.':' The odds are fair; this is bad luck and should pass.'}`:` The treasury cannot pay its ${money(c.cost)} a week, so it makes no progress.`}<br><i>Click for Policies: win over a group or abandon it.</i>`,go:()=>outScreen('pol')})}}
   // decisions newly possible
   {const D=outDecNew(n);if(D.length)add({k:'dec',sev:'info',icon:'scroll',n:D.length>1?D.length:0,tip:`<b>${D.length>1?D.length+' decisions now possible':'A decision is now possible'}</b>${D.slice(0,4).map(d=>`${icon(d.icon||'scroll',14)} ${esc(d.name)}${d.cost?' · '+money(d.cost):''}`).join('<br>')}<br><i>Click to open Decisions in the Journal.</i>`,go:()=>{for(const d of D)OUT.seen.add(d.key);if(typeof jTab!=='undefined')jTab='dc';outScreen('jour');outUI(true)}})}
   // situations about to run out
   {let J=[];try{J=journalFor(n)}catch(e){}const u=J.filter(e=>e.deadline!=null&&e.deadline<=13&&e.goals.some(g=>!g.done)).sort((a,b)=>a.deadline-b.deadline)[0];
     if(u)add({k:'sit',sev:u.deadline<4?'neg':'warn',icon:'timer',tip:`<b>${esc(u.title)}: ${outWk(u.deadline)} left</b>${u.goals.map(g=>`${g.done?'✓':'○'} ${esc(g.text)}`).join('<br>')}<br>If time runs out: ${esc(u.penalty||'')}<br><i>Click to open the Journal.</i>`,go:()=>{if(typeof jTab!=='undefined')jTab='je';outScreen('jour')}})}
   // glutted goods you make
-  {const L=outGlut(n);if(L.length){const g=L[0];add({k:'glut',sev:'warn',icon:'idle',good:g.g,n:L.length>1?L.length:0,tip:`<b>Overbuilt: ${L.slice(0,3).map(x=>esc(G[x.g][0].toLowerCase())).join(', ')}</b>${L.slice(0,3).map(x=>`${goodIcon(x.g,14)} ${esc(G[x.g][0])}: plants run at ${Math.round(x.u*100)}% · your ${x.lv} levels (${Object.keys(x.pk).map(k=>esc(B[k].n)).join(', ')})`).join('<br>')}<br>Buyers cannot take more; new plants of these would mostly stand idle. Idle plants still keep a core crew.<br><i>Click for ${esc(G[g.g][0].toLowerCase())} on the exchange.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel(g.g)}})}}
+  {const L=outGlut(n);if(L.length){const g=L[0];add({k:'glut',sev:'warn',icon:'idle',good:g.g,n:L.length>1?L.length:0,tip:`<b>Overbuilt: ${L.slice(0,3).map(x=>esc(G[x.g][0].toLowerCase())).join(', ')}</b>${L.slice(0,3).map(x=>`${outGlyph(x.g,14)} ${esc(G[x.g][0])}: plants run at ${Math.round(x.u*100)}% · your ${x.lv} levels (${Object.keys(x.pk).map(k=>esc(B[k].n)).join(', ')})`).join('<br>')}<br>Buyers cannot take more; new plants of these would mostly stand idle. Idle plants still keep a core crew.<br><i>Click for ${esc(G[g.g][0].toLowerCase())} on the exchange.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel(g.g)}})}}
   // many jobless
   {const jl=ST.some(t=>t.owner===player&&t.staff)?jobless(n):0;if(jl>=.15)add({k:'jobs',sev:jl>=.25?'neg':'warn',icon:'worker',tip:`<b>${Math.round(jl*100)}% of workers jobless</b>Idle hands lower living standards and the Workers' mood. New plants would find workers waiting; the States in trouble list shows where.<br><i>Click to choose a project.</i>`,go:outCons})}
   const R={neg:0,warn:1,info:2};return A.sort((a,b)=>R[a.sev]-R[b.sev])}
+const outGlyph=(g,sz)=>goodIcon(g,sz).replace('ic-gd','ic-gdx'); // a good's glyph that hover delegation on goods (.ic-gd / data-good) leaves alone
 function outAlertHTML(A){if(!A.length)return`<span class="oa-ok" data-tip="<b>No alerts</b>Problems that need you appear here: idle crews, an emptying treasury, unrest, short inputs, idle scholars and more.">${icon('check',14)}<span>All in order</span></span>`;
-  return A.map(a=>`<button type="button" class="oa-b tn-${a.sev}" data-oal="${a.k}" aria-label="${outA(a.tip.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,120))}" data-tip="${outA(a.tip+'<br><span style=&quot;color:var(--dim)&quot;>Right-click to hide for six months.</span>')}">${a.good?goodIcon(a.good,18):icon(a.icon,18)}${a.good&&a.icon==='idle'?`<span class="oa-sub">${icon('idle',11)}</span>`:''}${a.n?`<span class="oa-n">${a.n}</span>`:''}</button>`).join('')}
+  return A.map(a=>`<button type="button" class="oa-b tn-${a.sev}" data-oal="${a.k}" data-tipown="1" aria-label="${outA(a.tip.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,120))}" data-tip="${outA(a.tip+'<br><span style=&quot;color:var(--dim)&quot;>Right-click to hide for six months.</span>')}">${a.good?outGlyph(a.good,18):icon(a.icon,18)}${a.good&&a.icon==='idle'?`<span class="oa-sub">${icon('idle',11)}</span>`:''}${a.n?`<span class="oa-n">${a.n}</span>`:''}</button>`).join('')}
 // sections -----------------------------------------------------------------
 function outSec(k,ic,title,badge,body,o){o=o||{};const shut=!!OUTU.sec[k];return`<div class="ol-s${shut?' shut':''}" data-sec="${k}"><div class="ol-sh"><button type="button" class="ol-st" data-olsec="${k}" aria-expanded="${!shut}">${icon(ic,15)}<span>${title}</span>${badge!=null&&badge!==''?`<span class="ol-bd${o.bt?' tn-'+o.bt:''}">${badge}</span>`:''}<i class="ol-cv">▾</i></button>${o.act||''}</div>${shut?'':`<div class="ol-sb">${body}</div>`}</div>`}
 const outEmpty=(ic,txt,act)=>`<div class="ol-e">${icon(ic,16)}<span>${txt}</span>${act||''}</div>`;
-function outConsSec(n){const Q=n.q.slice().sort((a,b)=>a.left-b.left),f=slots(n)-n.q.length,hasC=typeof SCR!=='undefined'&&SCR.cons;
+function outConsSec(n){const f=slots(n)-n.q.length,hasC=typeof SCR!=='undefined'&&SCR.cons;
+  // identical projects (same building, same state, same backer) are grouped as one row with a ×N badge
+  const GR=new Map();for(const c of n.q){const key=c.k+':'+c.s+':'+(c.pv?'p':c.fi?'f':'');const g=GR.get(key);if(g){g.n++;if(c.left<g.c.left)g.c=c}else GR.set(key,{c,n:1})}
+  const Q=[...GR.values()].sort((a,b)=>a.c.left-b.c.left);
   const act=`<button type="button" class="ol-ha" data-oo="cons" data-tip="<b>${hasC?'Construction':'Best investments'}</b>${hasC?'All projects and what to build next.':'Open the Grand exchange for the best-paying plants.'}">${icon('build',13)}</button>`;
-  const rows=Q.slice(0,8).map(c=>{const t=S[c.s],d=B[c.k];if(!t||!d)return'';const fr=c.tot?1-c.left/c.tot:0,tag=c.pv?`<span class="ol-tag" data-tip="Paid for and built by private investors">${icon('bank',11)}investors</span>`:c.fi?`<span class="ol-tag" data-tip="Your investment in a partner's state">${icon('globe',11)}abroad</span>`:'',bp=typeof openBldPage==='function'?` data-bpage="${t.id}:${c.k}"`:'';
-    return`<div class="ol-r" role="button" tabindex="0" data-ost="${t.id}" data-tip="${outA(`<b>${esc(d.n)} · ${esc(t.name)}</b>${Math.round(fr*100)}% built · ${Math.ceil(c.left)} of ${c.tot} weeks left${c.pv?'<br>Private investors pay for it.':''}<br><i>Click to go to ${esc(t.name)}.</i>`)}"><span class="ol-ic"${bp}>${bIcon(c.k,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(d.n)}</b>${outTimer(c.left,{tone:c.left<=2?'pos':'neutral'})}</div><div class="ol-l2"><span>${esc(t.name)}</span>${tag}</div>${outBar(fr,'var(--info)')}</div></div>`}).join('');
-  const more=Q.length>8?`<button type="button" class="ol-more" data-oo="cons">+${Q.length-8} more</button>`:'';
+  const rows=Q.slice(0,8).map(({c,n:cn})=>{const t=S[c.s],d=B[c.k];if(!t||!d)return'';const fr=c.tot?1-c.left/c.tot:0,tag=c.pv?`<span class="ol-tag" data-tip="Paid for and built by private investors">${icon('bank',11)}investors</span>`:c.fi?`<span class="ol-tag" data-tip="Your investment in a partner's state">${icon('globe',11)}abroad</span>`:'',bp=typeof openBldPage==='function'?` data-bpage="${t.id}:${c.k}"`:'';
+    return`<div class="ol-r" role="button" tabindex="0" data-ost="${t.id}" data-tip="${outA(`<b>${esc(d.n)} · ${esc(t.name)}${cn>1?' ×'+cn:''}</b>${cn>1?`${cn} levels under way; the first is `:''}${Math.round(fr*100)}% built · ${Math.ceil(c.left)} of ${c.tot} weeks left${c.pv?'<br>Private investors pay for it.':''}<br><i>Click to go to ${esc(t.name)}.</i>`)}"><span class="ol-ic"${bp}>${bIcon(c.k,18)}${cn>1?`<span class="ol-xn">×${cn}</span>`:''}</span><div class="ol-m"><div class="ol-l"><b>${esc(d.n)}</b>${outTimer(c.left,{tone:c.left<=2?'pos':'neutral'})}</div><div class="ol-l2"><span>${esc(t.name)}</span>${tag}</div>${outBar(fr,'var(--info)')}</div></div>`}).join('');
+  const more=Q.length>8?`<button type="button" class="ol-more" data-oo="cons">+${Q.slice(8).reduce((a,x)=>a+x.n,0)} more</button>`:'';
   const free=f>0?`<div class="ol-e ${n.treas>=150?'tn-warn':''}">${icon('hammer',14)}<span>${f} crew${f>1?'s':''} free</span><button type="button" class="ol-go" data-oo="cons">Build</button></div>`:'';
   return outSec('cons','construction','Construction',`${n.q.length}/${slots(n)}`,(rows||outEmpty('construction','No builders at work'))+more+free,{act,bt:f>0&&n.treas>=150?'warn':''})}
 function outResSec(n){const rows=[];const tcc=c=>`var(--tc-${c},var(--info))`;
@@ -5219,7 +5242,7 @@ function outResSec(n){const rows=[];const tcc=c=>`var(--tc-${c},var(--info))`;
 function outLawSec(n){let c=null;try{c=typeof lawCampaign==='function'?lawCampaign(n):null}catch(e){}if(!c)return'';
   const h=(c.history||'').slice(-12),pp=[...h].map(x=>`<i class="ol-p ${x==='a'?'tn-pos':x==='b'?'tn-neg':'tn-neutral'}"></i>`).join('');
   return outSec('law','scroll','Law campaign',`${Math.round(c.progress*100)}%`,`<div class="ol-r" role="button" tabindex="0" data-oo="pol" data-tip="${outA(`<b>${esc(c.optionName)}</b>${esc(c.groupName)} · ${Math.round(c.progress*100)}% · about ${outWk(c.weeksLeft)} left<br>${Math.round(c.chance*100)}% chance of progress a week${c.setback>0?` · ${Math.round(c.setback*100)}% risk of a setback`:''}<br>Costs ${money(c.cost)} a week${c.funded?'':' · <span style=&quot;color:var(--neg)&quot;>unpaid: stalled</span>'}<br>Recent weeks: green advanced, grey stalled, red slipped back.`)}"><span class="ol-ic">${icon('law-'+c.group,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(c.optionName)}</b>${outTimer(c.weeksLeft,{tone:'neutral'})}</div><div class="ol-l2"><span class="${c.chance>=.6?'tn-pos':c.chance>=.35?'tn-warn':'tn-neg'}">${Math.round(c.chance*100)}% a week</span>${c.funded?'':`<span class="tn-neg">${icon('warning',11)}unpaid</span>`}<span class="ol-pp">${pp}</span></div>${outBar(c.progress,c.funded?'var(--tc-statecraft,var(--info))':'var(--neg)')}</div></div>`)}
-function outSitSec(n){let J=[],D=[];try{J=journalFor(n)}catch(e){}try{D=decisionsFor(n).filter(d=>d.status==='running')}catch(e){}if(!J.length&&!D.length)return'';
+function outSitSec(n){let J=[],D=[];try{J=journalFor(n)}catch(e){}D=outDecs(n).filter(d=>d.status==='running');if(!J.length&&!D.length)return'';
   const rows=J.map(e=>{const G2=e.goals||[],dn=G2.filter(g=>g.done).length,pr=G2.length?G2.reduce((a,g)=>a+(g.done?1:clamp(g.progress||0,0,1)),0)/G2.length:0;
     return`<div class="ol-r" role="button" tabindex="0" data-ojr="je" data-tip="${outA(`<b>${esc(e.title)}</b>${G2.map(g=>`${g.done?'✓':'○'} ${esc(g.text)}`).join('<br>')}${e.deadline!=null?`<br>${outWk(e.deadline)} left`:''}<br>If you succeed: ${esc(e.reward||'')}<br>If time runs out: ${esc(e.penalty||'')}`)}"><span class="ol-ic">${icon(e.icon||'journal',18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(e.title)}</b>${e.deadline!=null?outTimer(e.deadline):''}</div><div class="ol-l2"><span>${dn}/${G2.length} goals</span></div>${outBar(pr,pr>=.75?'var(--pos)':'var(--fame)')}</div></div>`}).join('')+
    D.map(d=>`<div class="ol-r" role="button" tabindex="0" data-ojr="dc" data-tip="${outA(`<b>${esc(d.name)}</b>${esc(d.desc||'')}${d.state!=null&&S[d.state]?'<br>In '+esc(S[d.state].name):''}`)}"><span class="ol-ic">${icon(d.icon||'scroll',18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(d.name)}</b></div>${outBar(d.progress||0,'var(--info)')}</div></div>`).join('');
@@ -5253,21 +5276,53 @@ function outClick(e){const el=e.target;if(player<0)return;const n=NAT[player];
   const jr=el.closest('[data-ojr]');if(jr){if(typeof jTab!=='undefined')jTab=jr.dataset.ojr;outScreen('jour');if($('jour')&&typeof jourPanel==='function')jourPanel();return}
   const gd=el.closest('[data-ogd]');if(gd){if(typeof goodPanel==='function')goodPanel(gd.dataset.ogd);return}
   const st=el.closest('[data-ost]');if(st){outGo(S[+st.dataset.ost]);return}}
-function outUI(force){const d=$('odock');if(!d)return;if(player<0||typeof ended!=='undefined'&&ended&&!force){d.style.display='none';return}
-  if(OUT.ld){OUT.ld=0;OUTP.pl=player}if(OUTP.pl!==player){OUTP={pl:player,s:[],g:[]};OUT.seen=null}
-  if(OUT.hover&&!force){OUT.pend=true;return}OUT.pend=false;
-  d.style.display='';const ph=outPhone(),open=ph?!!OUTU.ph:OUTU.open!==0&&OUTU.open!==false;d.classList.toggle('shut',!open);$('olT').setAttribute('aria-expanded',open);
-  OUT.al=outAlerts();const ah=outAlertHTML(OUT.al);if(ah!==OUT.ah){OUT.ah=ah;$('oalert').innerHTML=ah}
-  const n=NAT[player],cnt=n.q.length+(n.cur?1:0)+outTrouble(n).length;$('olN').textContent=cnt||'';
-  const h=open?outHTML():'';if(h!==OUT.html){OUT.html=h;$('olB').innerHTML=h}
-  outLayout()}
-function outLayout(){const d=$('odock');if(!d||d.style.display==='none')return;const ph=outPhone(),bc=document.body.classList;
-  if(ph){d.style.right='';d.style.top='';d.style.maxHeight='';d.classList.remove('cov');return}
-  const p=$('panel'),pv=p&&p.style.display==='block',pr=pv?p.getBoundingClientRect():null,right=pr&&pr.width?Math.max(14,innerWidth-pr.left+10):14;d.style.right=right+'px';
-  const top=($('top')?$('top').getBoundingClientRect().bottom:58)+10;d.style.top=top+'px';
-  let bot=innerHeight-10;for(const id of['legend','lens']){const el=$(id);if(!el||!el.offsetParent)continue;const r=el.getBoundingClientRect();if(r.height&&r.right>innerWidth-right-270&&r.left<innerWidth-right)bot=Math.min(bot,r.top-10)}
-  d.style.maxHeight=Math.max(80,bot-top)+'px';
-  let cov=bc.contains('scr-full');if(!cov&&bc.contains('scr-open')){const s=$('screen').getBoundingClientRect();cov=s.right+8>innerWidth-right-OUTW}d.classList.toggle('cov',cov)}
+// Refresh. Cheap by design: no layout reads here (outLayout runs only when the page arrangement changes),
+// the outliner body is skipped while it is folded or covered, and the DOM is written only when the HTML changed.
+// While the pointer is over the dock it still refreshes once a week, and keeps the open tooltip on the same spot.
+function outUI(force){const d=$('odock');if(!d)return;if(player<0||typeof ended!=='undefined'&&ended){d.style.display='none';OUT.lk='';return}
+  if(OUT.ld){OUT.ld=0;OUTP.pl=player}if(OUTP.pl!==player){OUTP={pl:player,s:[],g:[]};OUT.seen=null;OUT.tseen=null}
+  if(OUT.hover&&!force&&OUT.rw===week){OUT.pend=true;return}OUT.pend=false;OUT.rw=week;if(force)OUT.dc=null;
+  if(d.style.display==='none')d.style.display='';const ph=outPhone(),open=ph?!!OUTU.ph:OUTU.open!==0&&OUTU.open!==false;
+  if(d.classList.contains('shut')===open){d.classList.toggle('shut',!open);$('olT').setAttribute('aria-expanded',open)}
+  const tIn=typeof tipEl!=='undefined'&&tipEl&&d.contains(tipEl);let w=0;
+  OUT.al=outAlerts();const ah=outAlertHTML(OUT.al);if(ah!==OUT.ah){OUT.ah=ah;outPatch($('oalert'),ah);w=1}
+  const n=NAT[player],cnt=n.q.length+(n.cur?1:0)+outTrouble(n).length,cs=String(cnt||'');if($('olN').textContent!==cs)$('olN').textContent=cs;
+  if(open&&!d.classList.contains('cov')){const h=outHTML();if(h!==OUT.html){OUT.html=h;outPatch($('olB'),h);w=1}}
+  if(w&&tIn&&!tipEl.isConnected)outTipKeep();
+  const bc=document.body.className,p=$('panel'),lg=$('legend'),lk=`${innerWidth}x${innerHeight}|${bc}|${p&&p.style.display}|${lg&&lg.style.display}|${open}`;if(lk!==OUT.lk)outLayout()}
+// Write new HTML into el by patching the live nodes: only changed text and attributes are touched (bar widths, week counts),
+// whole subtrees are replaced only where the structure changed. Keeps restyle/reflow small and the hovered row alive.
+const OUTTP=document.createElement('template');
+function outPatch(el,h){OUTTP.innerHTML=h;outMorph(el,OUTTP.content);OUTTP.innerHTML=''}
+function outMorph(a,b){const A=[...a.childNodes],Bn=[...b.childNodes];if(A.length!==Bn.length){a.replaceChildren(...Bn);return}
+  for(let i=0;i<A.length;i++){const x=A[i],y=Bn[i];
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y,x);continue}
+    if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+    for(const at of y.attributes)if(x.getAttribute(at.name)!==at.value){x.setAttribute(at.name,at.value);if(at.name==='data-tip'&&typeof tipEl!=='undefined'&&x===tipEl&&TIPX.classList.contains('show'))tipShow(x)}
+    for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+    outMorph(x,y)}}
+// the element under the pointer was replaced: hand the tooltip to its successor
+function outTipKeep(){if(typeof tipSrc!=='function')return;const sh=TIPX.classList.contains('show'),el=tipSrc(document.elementFromPoint(tipXY[0],tipXY[1]));
+  if(!el||!$('odock').contains(el)){tipHide();return}tipEl=el;if(sh)tipShow(el);else{clearTimeout(tipTm);tipTm=setTimeout(()=>tipShow(el),200)}}
+const outVis=el=>{if(!el||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return r.width&&r.height?r:null};
+// Place the dock. Runs on resize, on body class changes (screens, panel) and when outUI sees the arrangement change.
+// Beside the state panel; its height stops above the legend and the map-view buttons. When an open screen leaves
+// no room for the outliner, only the alerts stay, as a row along the bottom between the screen and the map-view buttons.
+function outLayout(){const d=$('odock');if(!d||d.style.display==='none')return;const ph=outPhone(),bc=document.body.classList,p=$('panel'),lg=$('legend');
+  OUT.lk=`${innerWidth}x${innerHeight}|${document.body.className}|${p&&p.style.display}|${lg&&lg.style.display}|${!d.classList.contains('shut')}`;
+  const was=d.classList.contains('cov');
+  if(ph){d.style.right='';d.style.top='';d.style.maxHeight='';d.style.width='';d.style.left='';d.classList.remove('cov','hid');return}
+  const pr=p&&p.style.display==='block'?outVis(p):null,right=pr?Math.max(14,innerWidth-pr.left+10):14;
+  const lens=outVis($('lens')),scr=bc.contains('scr-open')?outVis($('screen')):null;
+  let cov=false,hid=bc.contains('scr-full');
+  if(!hid&&scr&&scr.right+8>innerWidth-right-OUTW){ // no room beside the screen: alerts row only, at the bottom
+    const r2=lens?innerWidth-lens.left+8:14,l2=scr.right+8,wd=innerWidth-r2-l2;
+    if(wd<44)hid=true;else{cov=true;d.style.right=r2+'px';d.style.left='';d.style.width=Math.min(wd,560)+'px';d.style.top='';d.style.maxHeight=''}}
+  d.classList.toggle('hid',hid);d.classList.toggle('cov',cov);
+  if(!cov&&!hid){d.style.right=right+'px';d.style.width='';const top=($('top')?$('top').getBoundingClientRect().bottom:58)+10;d.style.top=top+'px';
+    let bot=innerHeight-10;for(const r of[outVis(lg),lens])if(r&&r.right>innerWidth-right-OUTW-6&&r.left<innerWidth-right&&r.top>top)bot=Math.min(bot,r.top-10);
+    d.style.maxHeight=Math.max(80,bot-top)+'px'}
+  if(was&&!cov&&!hid)requestAnimationFrame(()=>outUI(true))}
 // pin buttons in the state and good panel titles
 function outPinSync(){const p=$('panel');if(!p||p.style.display!=='block'||player<0)return;const h=p.querySelector(':scope>h2');if(!h)return;
   const kind=nationPanel==='good'&&typeof goodCur!=='undefined'?'g':sel?'s':null;if(!kind)return;const id=kind==='g'?goodCur:sel.id;
@@ -5278,7 +5333,7 @@ function outPinSync(){const p=$('panel');if(!p||p.style.display!=='block'||playe
 {const p0=panel;panel=function(){p0.apply(this,arguments);outPinSync()}}
 if(typeof goodPanel==='function'){const g0=goodPanel;goodPanel=function(){const r=g0.apply(this,arguments);outPinSync();return r}}
 {const u0=ui;ui=function(){u0.apply(this,arguments);outUI()}}
-{const s0=start;start=function(k){OUTP={pl:k,s:[],g:[]};OUT.seen=null;OUT.dis={};return s0.apply(this,arguments)}}
+{const s0=start;start=function(k){OUTP={pl:k,s:[],g:[]};OUT.seen=null;OUT.tseen=null;OUT.dis={};return s0.apply(this,arguments)}}
 outInit();
 /* ---- end js-out ---- */
 /* ---------- painted art: hooks every package can use ----------
