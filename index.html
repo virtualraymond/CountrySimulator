@@ -1822,7 +1822,16 @@ body.sv-title::before{content:'';position:fixed;inset:0;z-index:10;background:ra
 .nlist .sv-tt .sv-cont:hover:not(:disabled){filter:brightness(1.07)}
 .nlist .sv-tt .sv-loadt .ic{color:var(--acc)}
 .sv-tt .sv-imp{grid-column:1/-1}
-@media(max-width:760px){.sv-grid{grid-template-columns:1fr}.sv-tt{grid-template-columns:1fr}#save .sv-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sv-yr{position:absolute;right:8px;bottom:4px;z-index:1;font:700 26px/1 Spectral,serif;color:#f3dfae;text-shadow:0 1px 3px #000,0 0 12px #000c;letter-spacing:.02em}
+.sv-games{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 10px}
+#save .sv-gc{gap:6px;min-height:28px;padding:2px 9px;border-radius:14px;font-size:12px}#save .sv-gc small{color:var(--dim);font-size:11px}
+#save .sv-gc.on{box-shadow:inset 0 0 0 1px var(--acc);background:#d4b06a22;color:#f3dfae}#save .sv-gc svg.flag{flex:none}
+.sv-gdel{margin:-4px 0 10px}.sv-gdel.sv-cf{margin:-4px 0 10px}
+.sv-keep{display:flex;align-items:center;gap:6px;grid-column:1/-1;margin:0;font-size:12.5px;color:var(--dim)}.sv-keep .ic{color:var(--info,var(--acc));flex:none}
+@media(max-width:760px){.sv-grid{grid-template-columns:1fr}.sv-tt{grid-template-columns:1fr}
+ #save .sv-sum{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#save .sv-sum .st-t{flex:1 1 auto;padding:4px 9px;gap:6px}#save .sv-sum .ic-ring{display:none}
+ #save .sv-sum .st-v{flex-direction:row;align-items:baseline;gap:5px}#save .sv-sum .st-v b{font-size:15px}#save .sv-sum .st-v small{display:none}
+ .sv-pic{aspect-ratio:auto;height:96px}.sv-th{max-width:none}
  #save .sv-bl{display:none}.sv-bar .sv-sp{display:none}.sv-new-row .sv-lbl{flex-basis:100%}}
 /* ---- end css-save ---- */
 /* @@SLOT css-act: package act puts its CSS here */
@@ -6643,9 +6652,9 @@ function svDB(){if(SV.p)return SV.p;SV.p=new Promise((res,rej)=>{let r;try{r=ind
   SV.p.catch(()=>{SV.dbOk=false});return SV.p}
 function svReq(stores,mode,fn){return svDB().then(d=>new Promise((res,rej)=>{let tx,rq;try{tx=d.transaction(stores,mode);rq=fn(tx)}catch(e){rej(e);return}
   tx.oncomplete=()=>res(rq&&'result'in rq?rq.result:undefined);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||new Error('abort'))}))}
-const svAll=()=>svReq(['idx'],'readonly',tx=>tx.objectStore('idx').getAll()).then(a=>(a||[]).filter(m=>m&&m.id!=='pending').sort((a,b)=>(b.rt||0)-(a.rt||0)));
+const svAll=()=>svReq(['idx'],'readonly',tx=>tx.objectStore('idx').getAll()).then(a=>(a||[]).map(svClean).filter(m=>m&&m.id&&m.id!=='pending').sort((a,b)=>(b.rt||0)-(a.rt||0)));
 const svPut=(m,rec)=>svReq(['idx','data'],'readwrite',tx=>{tx.objectStore('data').put(rec);return tx.objectStore('idx').put(m)});
-const svDelDB=id=>svReq(['idx','data'],'readwrite',tx=>{tx.objectStore('data').delete(id);return tx.objectStore('idx').delete(id)});
+const svDelDB=id=>svReq(['idx','data'],'readwrite',tx=>{tx.objectStore('data').delete(id);return tx.objectStore('idx').delete(id)}).then(r=>{SV.list=null;return r});
 const svData=id=>svReq(['data'],'readonly',tx=>tx.objectStore('data').get(id));
 // ---- packing (gzip when the browser can)
 async function svPack(str){if(typeof CompressionStream==='function'){try{const b=await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();return{z:'gz',b,n:b.byteLength}}catch(e){}}return{z:'json',b:str,n:str.length}}
@@ -6666,16 +6675,29 @@ function svUIRestore(u){if(!u||typeof u!=='object')return;try{
   if(u.sel!=null&&S[u.sel]&&!S[u.sel].dead)select(S[u.sel]);
   if(u.s==='sbld'&&u.sb!=null&&S[u.sb]&&typeof openStateScreen==='function')openStateScreen(u.sb);else if(u.s&&u.s!=='save'&&SCR[u.s]&&$(u.s))openScreen(u.s);
   draw()}catch(e){console.error(e)}}
-function svAfterLoad(o){SV.cid=o.cid||svId();SV.pt=+o.pt||0;SV.ly=date.getFullYear();SV.lm=SV.ly*12+date.getMonth();svUIRestore(o.ui);
+// national output is only worked out in tick(): run the same per-state pass once so prestige, rank and the top bar are right at once
+function svRecalc(){try{const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0;CPOT[g]=0;CPLV[g]=0}for(const n of NAT)n.gdp=0;
+  for(const t of ST){const v=stateEco(t,S2,D2);if(t.owner>=0)NAT[t.owner].gdp+=Math.max(0,v)}}catch(e){console.error(e)}}
+function svAfterLoad(o){svRecalc();SV.cid=String(o.cid||'').replace(/[^\w-]/g,'').slice(0,24)||svId();SV.pt=svNum(o.pt);SV.ly=date.getFullYear();SV.lm=SV.ly*12+date.getMonth();SV.endDone=ended?1:0;svUIRestore(o.ui);
   setTimeout(()=>{if(player>=0)saveGame(true)},0)} // "where you left off" now points at the game just loaded
 // a small picture of the map as it is now (JPEG data URL, ~6 KB)
 function svThumb(){try{const W0=cv.width,H0=cv.height;if(!W0||!H0)return'';const c=document.createElement('canvas');c.width=192;c.height=112;const g=c.getContext('2d'),r=Math.min(W0/192,H0/112);
   g.drawImage(cv,(W0-192*r)/2,(H0-112*r)/2,192*r,112*r,0,0,192,112);
   const d=g.getImageData(0,0,192,112).data;let on=0;for(let i=3;i<d.length;i+=403)if(d[i]>0)on++;if(on<20)return''; // map not painted (hidden tab): use the nation picture instead
   return c.toDataURL('image/jpeg',.62)}catch(e){return''}}
-function svMetaOf(o,id,kind,name){const m=o.mt||{},n=NAT[o.player]||{};const d=new Date(o.date);
-  return{id,kind,name:String(name||'').slice(0,60),cid:o.cid||'',p:o.player,nm:m.nm||n.name||'',col:m.col||n.col||'#888',ar:m.ar||n.arch||null,d:o.date,rt:o.rt||Date.now(),
-    rk:m.rk||0,of:m.of||NAT.length,tr:m.tr??(o.na[o.player]?Math.round(o.na[o.player].t):0),pr:m.pr||0,pt:o.pt||0,th:'',y:d.getFullYear(),fv:o.fv||1}}
+// list entries end up in HTML: every field is forced to a safe shape here (files from other players may be crafted)
+const SV_KINDS=['manual','quick','auto','resume','pending'],svNum=x=>{x=Number(x);return isFinite(x)?x:0};
+function svClean(m){if(!m||typeof m!=='object')return null;m.id=String(m.id||'').replace(/[^\w-]/g,'').slice(0,40);m.kind=SV_KINDS.includes(m.kind)?m.kind:'manual';
+  m.p=NAT[m.p]?Math.floor(svNum(m.p)):0;m.name=String(m.name||'').slice(0,60);m.nm=NAT[m.p]?NAT[m.p].name:String(m.nm||'').slice(0,60);
+  m.col=typeof m.col==='string'&&/^#[0-9a-f]{3,8}$/i.test(m.col)?m.col:(NAT[m.p]?NAT[m.p].col:'#888');m.ar=typeof m.ar==='string'&&SV_ART[m.ar]?m.ar:null;
+  for(const k of['d','rt','rk','of','tr','pr','pt','y','sz','fv'])m[k]=svNum(m[k]);m.th=typeof m.th==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.th)?m.th:'';
+  m.cid=String(m.cid||'').replace(/[^\w-]/g,'').slice(0,24);m.legacy=m.legacy?1:0;m.keep=m.keep?1:0;m.imp=m.imp?1:0;return m}
+// an imported file: no string or key may carry markup into the game's HTML (< > and " become harmless look-alikes)
+function svScrub(o,dp=0){if(dp>40)return null;if(typeof o==='string')return/[<>"]/.test(o)?o.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):o;
+  if(Array.isArray(o))return o.map(x=>svScrub(x,dp+1));if(o&&typeof o==='object'){const r={};for(const k in o)if(!/[<>"'`&]/.test(k))r[k]=svScrub(o[k],dp+1);return r}return o}
+function svMetaOf(o,id,kind,name){const m=o.mt&&typeof o.mt==='object'?o.mt:{},n=NAT[o.player]||{};const d=new Date(o.date);
+  return svClean({id,kind,name:String(name||'').slice(0,60),cid:o.cid||'',p:o.player,nm:n.name||'',col:n.col||'#888',ar:m.ar||n.arch||null,d:o.date,rt:o.rt||Date.now(),legacy:o.rt?0:1,
+    rk:m.rk||0,of:m.of||NAT.length,tr:m.tr??(o.na[o.player]?Math.round(svNum(o.na[o.player].t)):0),pr:m.pr||0,pt:o.pt||0,th:'',y:d.getFullYear(),fv:o.fv||1})}
 const svDateS=ms=>{const d=new Date(ms);return`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`};
 async function svWrite(o,meta){const str=JSON.stringify(o),pk=await svPack(str);meta.sz=pk.n;await svPut(meta,{id:meta.id,z:pk.z,b:pk.b});SV.list=null;return meta}
 // ---- actions
@@ -6694,15 +6716,26 @@ function svRename(id,name){name=String(name||'').trim().slice(0,60);if(!name)ret
   return svReq(['idx'],'readwrite',tx=>{const st=tx.objectStore('idx'),r=st.get(id);r.onsuccess=()=>{const m=r.result;if(m){m.name=name;st.put(m)}};return r}).then(()=>{SV.list=null;svRedraw()}).catch(e=>svFail(e,'Renaming'))}
 function svDelete(id){if(id==='resume'){store.del();SV.list=null;svNote('info','The “where you left off” save is deleted.');svRedraw();return Promise.resolve()}
   return svDelDB(id).then(()=>{svNote('info','Save deleted.');svRedraw()}).catch(e=>svFail(e,'Deleting'))}
+function svDelGame(cid){if(!cid)return Promise.resolve();return svAll().then(a=>Promise.all(a.filter(m=>m.kind==='auto'&&(m.cid||'-')===cid).map(m=>svDelDB(m.id))))
+  .then(r=>{svNote('info',`${r.length} autosave${r.length===1?'':'s'} deleted.`);svRedraw()}).catch(e=>svFail(e,'Deleting'))}
 function svList(){return(SV.dbOk?svAll().catch(()=>[]):Promise.resolve([])).then(a=>(SV.list=a))}
 // automatic saves: every new year (first week of January) and, if chosen, every N months; the last 5 are kept plus the first of each decade
-function svAutoTick(){if(player<0||ended)return;const y=date.getFullYear(),mi=y*12+date.getMonth();if(SV.ly==null){SV.ly=y;SV.lm=mi;return}
+function svAutoTick(){if(player<0)return;if(ended){if(!SV.endDone){SV.endDone=1;svEndSave()}return}const y=date.getFullYear(),mi=y*12+date.getMonth();if(SV.ly==null){SV.ly=y;SV.lm=mi;return}
   let why='';if(y!==SV.ly){SV.ly=y;if(SVO.year)why='year'}if(!why&&SVO.months&&mi-SV.lm>=SVO.months)why='months';if(!why)return;SV.lm=mi;
   if(!SV.dbOk)return;const o=snapshotSave();if(!o)return;const m=svMetaOf(o,svId(),'auto',`Autosave, ${svDateS(o.date)}`);m.th=svThumb();
   SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svPrune(o.cid)).then(()=>svRedraw()).catch(e=>{if(!SV.af){SV.af=1;svFail(e,'An autosave')}})}
-function svPrune(cid){return svAll().then(a=>{const au=a.filter(m=>m.kind==='auto'&&m.cid===cid);if(au.length<=SV_ROLL)return;const keep=new Set(au.slice(0,SV_ROLL).map(m=>m.id)),dec={};
+// roll: keep the newest `roll` autosaves of one game plus the first of each decade (saves marked keep, like the end of the game, always stay)
+function svPrune(cid,roll=SV_ROLL){return svAll().then(a=>{const au=a.filter(m=>m.kind==='auto'&&m.cid===cid&&!m.keep);if(au.length<=roll)return;const keep=new Set(au.slice(0,roll).map(m=>m.id)),dec={};
   for(const m of au){const k=Math.floor(m.y/10);if(!dec[k]||m.d<dec[k].d)dec[k]=m}for(const k in dec)keep.add(dec[k].id);
   return Promise.all(au.filter(m=>!keep.has(m.id)).map(m=>svDelDB(m.id)))})}
+// the game reached its end (1900): one autosave that is never rolled away
+function svEndSave(){if(!SV.dbOk)return;const o=snapshotSave();if(!o)return;const m=svMetaOf(o,'end-'+o.cid,'auto',`End of the game, ${new Date(o.date).getFullYear()}`);m.keep=1;m.th=svThumb();
+  SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svRedraw()).catch(e=>svFail(e,'The end-of-game save'))}
+{const e0=endGame;endGame=function(){const r=e0.apply(this,arguments);try{if(!SV.endDone){SV.endDone=1;svEndSave()}}catch(e){console.error(e)}return r}} // tick() stops before svAutoTick in the final week
+// starting a new nation replaces "where you left off": first keep that game as an autosave, and thin out the old game's autosaves
+function svKeepResume(){if(!SV.dbOk)return;const raw=store.get();if(!raw)return;let o=null;try{o=JSON.parse(raw)}catch(e){return}if(!o||svCheck(o))return;
+  const cid=String(o.cid||'').replace(/[^\w-]/g,'').slice(0,24)||svId();o.cid=cid;const m=svMetaOf(o,'pre-'+cid,'auto','Before starting a new game');
+  SV.q=SV.q.then(()=>svWrite(o,m)).then(()=>svPrune(cid,1)).then(()=>svRedraw()).catch(e=>svFail(e,'Keeping your last game'))}
 // loading
 function svFresh(){return player<0&&week===0}
 function svLoadObj(o){const why=svCheck(o);if(why){svNote('bad',why);toast(why,{kind:'bad',icon:'save'});return Promise.resolve(false)}
@@ -6721,7 +6754,7 @@ function svExport(id){if(id==='current'){const o=svSnap();if(o){o.mt=o.mt||{};sv
   if(id==='resume'){try{svDownload(JSON.parse(store.get()),'ledger-where-you-left-off')}catch(e){svNote('bad','That save could not be read.')}return Promise.resolve()}
   const m=(SV.list||[]).find(x=>x.id===id);return svData(id).then(svUnpack).then(s=>svDownload(JSON.parse(s),'ledger-'+(m?m.name:'save'))).catch(e=>svFail(e,'Exporting'))}
 function svImport(file){if(!file)return;if(file.size>40e6){svNote('bad','That file is too big to be a save.');return}
-  file.text().then(t=>{let o;try{o=JSON.parse(t)}catch(e){svNote('bad','That file is not a Ledger of Nations save.');return}const why=svCheck(o);if(why){svNote('bad',why);svRedraw();return}
+  file.text().then(t=>{let o;try{o=svScrub(JSON.parse(t))}catch(e){svNote('bad','That file is not a Ledger of Nations save.');svRedraw();return}const why=svCheck(o);if(why){svNote('bad',why);svRedraw();return}
     return svAll().then(a=>{if(a.filter(m=>m.kind==='manual').length>=SV_MANUAL){svNote('warn',`All ${SV_MANUAL} save slots are in use. Delete one, then import again.`);svRedraw();return}
       const m=svMetaOf(o,svId(),'manual',(file.name||'Imported save').replace(/\.json$/i,'').replace(/^ledger[-_ ]+/i,'').replace(/[-_]+/g,' '));m.imp=1;
       return svWrite(o,m).then(()=>{SV.tab=SV.tab==='auto'?'all':SV.tab;svNote('good',`Imported “${esc(m.name)}”. Press Load on its card to play it.`);svRedraw()})})}).catch(e=>svFail(e,'Importing'))}
@@ -6730,7 +6763,7 @@ function svResume(){const raw=store.get();if(!raw)return null;if(SV.rsC&&SV.rsC[
   try{const o=JSON.parse(raw);if(!svCheck(o)&&o.rt){m=svMetaOf(o,'resume','resume','Where you left off');m.sz=raw.length}}catch(e){}SV.rsC=[raw.length,raw.slice(-64),m];return m}
 // play time (counts while a game is open and the tab is visible)
 setInterval(()=>{if(player>=0&&!ended&&document.visibilityState==='visible')SV.pt+=1000},1000);
-{const s0=start;start=function(){SV.cid=svId();SV.pt=0;SV.ly=null;SV.lm=null;return s0.apply(this,arguments)}}
+{const s0=start;start=function(){try{svKeepResume()}catch(e){console.error(e)}SV.cid=svId();SV.pt=0;SV.ly=null;SV.lm=null;SV.endDone=0;return s0.apply(this,arguments)}}
 // ---- the Saved games screen
 function svNote(kind,html){SV.msg=[kind,html,Date.now()]}
 const svAgo=t=>{const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?`${Math.round(s/60)} min ago`:s<86400?`${Math.round(s/3600)} h ago`:s<86400*30?`${Math.round(s/86400)} days ago`:new Date(t).toLocaleDateString()};
@@ -6738,10 +6771,10 @@ const svPlay=ms=>{const m=Math.round((ms||0)/60000);return m<1?'under 1 min':m<6
 const svKB=n=>n>=1e9?`${Math.round(n/1e9)} GB`:n>=1e6?`${(n/1e6).toFixed(1)} MB`:`${Math.max(1,Math.round((n||0)/1000))} KB`;
 const SVK={manual:['save','Saved','tn-fame','A save you made. Autosaves never replace it.'],quick:['save','Quick save','tn-neutral','The quick-save slot: each quick save replaces the last one.'],
   auto:['timer','Autosave','tn-info','Made by itself at the turn of the year (or every few months if you chose that). The last five are kept, plus the first of each decade.'],
-  resume:['play','Where you left off','tn-info','The game saves itself every month and when you close the tab. This is that save.']};
+  resume:['play','Where you left off','tn-info','The game saves itself every four weeks and when you close the tab. This is that save.']};
 const SV_ART={city:'counting',mar:'merchant',brd:'granary',sch:'lyceum',pop:'teeming',fro:'frontier',pla:'planter',min:'bullion',ind:'forge'}; // archetype -> painted vignette
 function svCard(m,newest){const k=SVK[m.kind]||SVK.manual,inGame=player>=0,cf=SV.cf&&SV.cf.id===m.id?SV.cf:null,ren=SV.ren===m.id;
-  const pic=m.th?`<img class="sv-th" src="${m.th}" width="192" height="112" alt="" loading="lazy" decoding="async">`:(m.ar&&SV_ART[m.ar]&&typeof art==='function'?`<span class="sv-th sv-tha">${art('arch-'+SV_ART[m.ar],{w:192,h:112,fallbackIcon:'map'})}</span>`:`<span class="sv-th sv-the">${icon('map',40)}</span>`);
+  const pic=m.th?`<img class="sv-th" src="${m.th}" width="192" height="112" alt="" loading="lazy" decoding="async">`:(m.ar&&SV_ART[m.ar]&&typeof art==='function'?`<span class="sv-th sv-tha">${art('arch-'+SV_ART[m.ar],{w:192,h:112,fallbackIcon:'map'})}</span>`:`<span class="sv-th sv-the">${icon('map',40)}</span>`)+(m.th||!m.y?'':`<span class="sv-yr" aria-hidden="true">${m.y}</span>`);
   const rkT=m.rk?`<b>${m.rk===1?'First':'#'+m.rk}</b> of ${m.of}`:'—',rkTip=`<b>Prestige rank</b>${m.rk?`${esc(m.nm)} stood ${m.rk===1?'first':'#'+m.rk} of ${m.of} powers by prestige${m.pr?` (${f0(m.pr)})`:''} when this was saved.`:'Not recorded in this older save.'}`;
   const rt=new Date(m.rt);
   let act;
@@ -6758,27 +6791,37 @@ function svCard(m,newest){const k=SVK[m.kind]||SVK.manual,inGame=player>=0,cf=SV
     <span class="sv-flag" data-tip="<b>${esc(m.nm)}</b>The nation you lead in this save.">${flag({id:m.p,col:m.col},34)}</span></div>
    <div class="sv-bd"><div class="sv-nm" title="">${esc(m.name)}</div><div class="sv-nat">${esc(m.nm)}</div>
     <div class="sv-st"><span data-tip="<b>Game date</b>The date in the game when this was saved.">${icon('date',14)}${svDateS(m.d)}</span>
-     <span class="${m.rk===1?'tn-fame':''}" data-tip="${esc(rkTip)}">${icon('prestige',14)}${rkT}</span>
+     ${m.rk?`<span class="${m.rk===1?'tn-fame':''}" data-tip="${esc(rkTip)}">${icon('prestige',14)}${rkT}</span>`:''}
      <span class="${m.tr<0?'tn-neg':''}" data-tip="<b>Treasury</b>Money in the national treasury when this was saved.${m.tr<0?' It was in debt.':''}">${icon('treasury',14)}${money(m.tr)}</span>
      <span data-tip="<b>Time played</b>Real time spent in this game up to this save${m.sz?` · file ${svKB(m.sz)}`:''}.">${icon('timer',14)}${m.pt?svPlay(m.pt):'—'}</span></div>
-    <div class="sv-ft"><span class="sv-rt" data-tip="<b>Saved</b>${rt.toLocaleString()}">Saved ${svAgo(m.rt)}</span>${tools}</div>${act}</div></article>`}
+    <div class="sv-ft">${m.legacy?`<span class="sv-rt" data-tip="<b>Saved</b>This save was made before saves recorded the time, so its real date is not known.">Saved before this update</span>`:`<span class="sv-rt" data-tip="<b>Saved</b>${rt.toLocaleString()}">Saved ${svAgo(m.rt)}</span>`}${tools}</div>${act}</div></article>`}
 function svPanel(){const el=$('save');if(!el)return;const a=SV.list;if(!a){el.innerHTML=`<h2>Saved games</h2>${emptyState('save','Reading your saves…')}`;svList().then(()=>{if(el.style.display==='block')svPanel()});return}
   const rs=svResume(),inGame=player>=0,all=[...a];if(rs&&!inGame)all.push(rs);all.sort((x,y)=>(y.rt||0)-(x.rt||0));
-  const man=all.filter(m=>m.kind==='manual'),au=all.filter(m=>m.kind!=='manual'),tab=SV.tab,show=tab==='manual'?man:tab==='auto'?au:all,newest=all[0]&&all[0].id;
+  const man=all.filter(m=>m.kind==='manual'),au=all.filter(m=>m.kind!=='manual'),tab=SV.tab,newest=all[0]&&all[0].id;
+  // games: saves grouped by the game they belong to (one chip per game when there is more than one)
+  const gm={};for(const m of all){const c=m.cid||'-';(gm[c]=gm[c]||{cid:c,p:m.p,col:m.col,nm:m.nm,n:0,na:0,y0:m.y,y1:m.y,rt:0}).n++;const g=gm[c];if(m.kind==='auto')g.na++;if(m.y&&(!g.y0||m.y<g.y0))g.y0=m.y;if(m.y>g.y1)g.y1=m.y;if(m.rt>g.rt)g.rt=m.rt}
+  const games=Object.values(gm).sort((x,y)=>y.rt-x.rt);if(SV.game&&!gm[SV.game])SV.game='';
+  const inG=m=>!SV.game||(m.cid||'-')===SV.game,show=(tab==='manual'?man:tab==='auto'?au:all).filter(inG);
   const tot=a.reduce((s,m)=>s+(m.sz||0),0);
   let h=`<h2>Saved games</h2>`;
   if(SV.msg&&Date.now()-SV.msg[2]<20000)h+=`<div class="sv-msg">${notice(SV.msg[0],SV.msg[1])}</div>`;
   if(!SV.dbOk)h+=notice('warn','This browser does not allow save slots here (a private window?). The game still saves where you left off, and you can export to a file.');
-  h+=`<div class="sv-sum">${statTile('save',`${man.length} / ${SV_MANUAL}`,'Save slots used',man.length>=SV_MANUAL?'<span class="tn-warn">All full: overwrite or delete one</span>':`${SV_MANUAL-man.length} free`,'<b>Save slots</b>You can keep up to 20 saves of your own. Autosaves do not use these slots and never replace them.')}
-    ${statTile('timer',String(au.filter(m=>m.kind==='auto').length),'Autosaves',SVO.year?(SVO.months?`Every new year and every ${SVO.months} months`:'Every new year'):SVO.months?`Every ${SVO.months} months`:'<span class="tn-warn">Turned off</span>','<b>Autosaves</b>The last five are kept for each game, plus the first one of every decade.')}
-    ${statTile('ledger',svKB(tot),'Space used',SV.est?`${svKB(SV.est.u)} of about ${svKB(SV.est.q)} this browser allows`:'',"<b>Space used</b>Saves are packed small and kept in this browser's storage.")}
-    ${inGame?statTile('date',svPlay(SV.pt),'Played this game',esc(NAT[player].name),'<b>Time played</b>Real time spent in the game you are playing now.'):''}</div>`;
   if(inGame)h+=`<div class="sv-new-row"><label class="sv-lbl" for="svName">${icon('save',16)}Save as a new game</label><input id="svName" maxlength="60" placeholder="${esc(svDefName())}" aria-label="Name of the new save">
     <button class="pri" data-sva="new" ${man.length>=SV_MANUAL?'disabled':''} data-tip="<b>Save</b>${man.length>=SV_MANUAL?'All 20 slots are in use. Overwrite or delete one first.':'Keep the game as it is now in a new slot. Leave the name empty to use the nation and date.'}">${icon('save',15)}Save</button>
     <button data-sva="quick" data-tip="<b>Quick save</b>One click: saves into the quick-save slot, replacing the last quick save.">${icon('fast',15)}Quick save</button></div>`;
-  h+=`<div class="sv-bar">${tabsHTML([['all','All',null,all.length],['manual','My saves','save',man.length],['auto','Autosaves','timer',au.length]],tab,'svt')}<span class="sv-sp"></span>
+  h+=`<div class="sv-sum">${statTile('save',`${man.length} / ${SV_MANUAL}`,'Save slots used',man.length>=SV_MANUAL?'<span class="tn-warn">All full: overwrite or delete one</span>':`${SV_MANUAL-man.length} free`,'<b>Save slots</b>You can keep up to 20 saves of your own. Autosaves do not use these slots and never replace them.')}
+    ${statTile('timer',String(au.length),'Auto &amp; quick',SVO.year?(SVO.months?`Every new year and every ${SVO.months} months`:'Every new year'):SVO.months?`Every ${SVO.months} months`:'<span class="tn-warn">Autosaves turned off</span>','<b>Auto &amp; quick saves</b>Saves the game made by itself, plus your quick save. The last five autosaves are kept for each game, plus the first one of every decade.')}
+    ${statTile('ledger',svKB(tot),'Space used',`${a.length} save${a.length===1?'':'s'} in this browser`,`<b>Space used</b>Saves are packed small and kept in this browser's storage.${SV.est&&SV.est.q?` This browser allows about ${svKB(SV.est.q)} for this page.`:''}`)}
+    ${inGame?statTile('date',svPlay(SV.pt),'Played this game',esc(NAT[player].name),'<b>Time played</b>Real time spent in the game you are playing now.'):''}</div>`;
+  h+=`<div class="sv-bar">${tabsHTML([['all','All',null,all.filter(inG).length],['manual','My saves','save',man.filter(inG).length],['auto','Auto &amp; quick','timer',au.filter(inG).length]],tab,'svt')}<span class="sv-sp"></span>
     <button data-sva="imp" data-tip="<b>Import</b>Add a save from a file you exported earlier.">${icon('down',15)}Import</button>${inGame?`<button data-sva="expc" data-tip="<b>Export this game</b>Download the game as it is now as a file.">${icon('up',15)}Export this game</button>`:''}
     <input type="file" id="svFile" accept=".json,application/json" hidden></div>`;
+  if(games.length>1){const cur=SV.game&&gm[SV.game];
+    h+=`<div class="sv-games" role="group" aria-label="Show the saves of one game"><span class="sv-lbl">${icon('flag',14)}Game</span><button class="sv-gc${SV.game?'':' on'}" data-svg="" data-tip="<b>All games</b>Show the saves of every game you have played.">All games<span class="tab-n">${all.length}</span></button>
+      ${games.map(g=>`<button class="sv-gc${SV.game===g.cid?' on':''}" data-svg="${g.cid}" data-tip="<b>${esc(g.nm||'A game')}</b>${g.cid===SV.cid&&inGame?'The game you are playing now. ':''}Saves from ${g.y0===g.y1?g.y0:`${g.y0} to ${g.y1}`}: ${g.n} in all, ${g.na} autosave${g.na===1?'':'s'}.">${flag({id:g.p,col:g.col},20)}${esc(g.nm||'A game')}<small>${g.y0===g.y1?g.y0:`${g.y0}–${g.y1}`}</small><span class="tab-n">${g.n}</span></button>`).join('')}</div>`;
+    if(cur&&cur.na){const cf=SV.cf&&SV.cf.k==='delg';
+      h+=cf?`<div class="sv-cf tn-warn sv-gdel">${icon('warning',16)}<span>Delete all ${cur.na} autosave${cur.na===1?'':'s'} of this ${esc(cur.nm)} game? Your own saves and the quick save stay. This cannot be undone.</span><button class="pri" data-sva="delgY">${icon('cross',15)}Delete autosaves</button><button data-sva="no">Cancel</button></div>`
+        :`<div class="sv-gdel"><button class="sv-del" data-sva="delg" data-tip="<b>Delete this game's autosaves</b>Remove every autosave of this game to tidy the list. Your own saves stay. You will be asked first.">${icon('cross',15)}Delete this game's autosaves (${cur.na})</button></div>`}}
   h+=show.length?`<div class="sv-grid">${show.map(m=>svCard(m,m.id===newest)).join('')}</div>`:emptyState(tab==='auto'?'timer':'save',tab==='auto'?'No autosaves yet. The first one is made at the turn of the year.':inGame?'No saves yet. Name one above and press Save.':'No saved games yet. Pick a nation to start one.');
   h+=`<details class="sv-opt"${SV.optOpen?' open':''}><summary>${icon('settings',15)}Autosave settings</summary>${svOptHTML()}</details>`;
   const sc=el.scrollTop,f=document.activeElement,keepName=f&&f.id==='svName'?f.value:null;el.innerHTML=h;el.scrollTop=sc;
@@ -6800,6 +6843,7 @@ function openSaves(tab){if(tab)SV.tab=tab;SV.list=null;SV.cf=null;SV.ren=null;co
  new MutationObserver(()=>{scrSync();if(a.style.display!=='block'){SV.cf=null;SV.ren=null;if(document.body.classList.contains('sv-title')){document.body.classList.remove('sv-title');if(player<0)$('intro').style.display=''}}}).observe(a,{attributes:true,attributeFilter:['style']});
  svOptBind(a);a.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('sv-opt'))SV.optOpen=e.target.open},true);
  a.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-svt]');if(t){SV.tab=t.dataset.svt;SV.cf=null;SV.ren=null;svPanel();return}
+   const gc=e.target.closest&&e.target.closest('[data-svg]');if(gc){SV.game=gc.dataset.svg;SV.cf=null;SV.ren=null;svPanel();return}
    const b=e.target.closest&&e.target.closest('button[data-sva]');if(!b||b.disabled)return;const k=b.dataset.sva,id=b.dataset.id,inGame=player>=0;
    if(k==='new')svSaveNew(($('svName')||{}).value||'').then(m=>{if(m&&$('svName'))$('svName').value=''});
    else if(k==='quick')svQuick();
@@ -6807,6 +6851,7 @@ function openSaves(tab){if(tab)SV.tab=tab;SV.list=null;SV.cf=null;SV.ren=null;co
    else if(k==='loadY'){SV.cf=null;svLoadSlot(id)}
    else if(k==='over'||k==='del'){SV.cf={id,k};SV.ren=null;svPanel()}
    else if(k==='overY'){SV.cf=null;svOverwrite(id)}else if(k==='delY'){SV.cf=null;svDelete(id)}
+   else if(k==='delg'){SV.cf={id:'game',k:'delg'};SV.ren=null;svPanel()}else if(k==='delgY'){SV.cf=null;svDelGame(SV.game)}
    else if(k==='ren'){SV.ren=id;SV.cf=null;svPanel()}else if(k==='renY'){const v=($('svRenI')||{}).value;SV.ren=null;svRename(id,v)}
    else if(k==='no'){SV.cf=null;SV.ren=null;svPanel()}
    else if(k==='exp')svExport(id);else if(k==='expc')svExport('current');else if(k==='imp')$('svFile').click()});
@@ -6819,8 +6864,8 @@ function svTitle(){const nl=$('nlist');if(!nl)return;if(!$('svTitle'))nl.insertA
 function svTitleSync(){const box=$('svTitle');if(!box||player>=0)return;const a=SV.list||[],rs=svResume(),all=[...a];if(rs)all.push(rs);
   if(!rs&&!a.length&&store.get())all.push({id:'resume',kind:'resume',nm:NAT[(()=>{try{return JSON.parse(store.get()).player}catch(e){return 0}})()]?.name||'',rt:0,d:0}); // old save, not yet listed
   all.sort((x,y)=>(y.rt||0)-(x.rt||0));const nw=all[0];
-  box.innerHTML=nw?`<button id="cont" class="sv-cont" data-id="${nw.id}">${nw.col?flag({id:nw.p,col:nw.col},30):icon('play',24)}<span><b>Continue</b><small>${esc(nw.nm||'Your saved game')}${nw.d?` · ${svDateS(nw.d)}`:''}${nw.rt?` · saved ${svAgo(nw.rt)}`:''}</small></span></button>
-    <button id="svLoadT" class="sv-loadt" data-tip="<b>Load game</b>Pick any of your saves, autosaves, or a file you exported.">${icon('save',22)}<span><b>Load game</b><small>${all.length} save${all.length===1?'':'s'}</small></span></button>`:'';
+  box.innerHTML=nw?`<button id="cont" class="sv-cont" data-id="${nw.id}">${nw.col?flag({id:nw.p,col:nw.col},30):icon('play',24)}<span><b>Continue</b><small>${esc(nw.nm||'Your saved game')}${nw.d?` · ${svDateS(nw.d)}`:''}${nw.legacy?' · saved before this update':nw.rt?` · saved ${svAgo(nw.rt)}`:''}</small></span></button>
+    <button id="svLoadT" class="sv-loadt" data-tip="<b>Load game</b>Pick any of your saves, autosaves, or a file you exported.">${icon('save',22)}<span><b>Load game</b><small>${all.length} save${all.length===1?'':'s'}</small></span></button><p class="sv-keep">${icon('info',14)}Starting a new nation below keeps all your saves. The game you leave is kept as an autosave.</p>`:'';
   if(nw){$('cont').onclick=()=>{$('cont').disabled=true;(nw.id==='resume'?svLoadSlot('resume'):svLoadSlot(nw.id)).then(ok=>{if(!ok){const c=$('cont');if(c)c.disabled=false;toast('The saved game could not be read.',{kind:'bad'})}})};$('svLoadT').onclick=()=>openSaves('all')}
   else box.innerHTML=SV.dbOk&&SV.list?`<button id="svLoadT" class="sv-loadt sv-imp" data-tip="<b>Load from a file</b>Open a save you exported earlier.">${icon('down',22)}<span><b>Load game</b><small>From a file you exported</small></span></button>`:'';
   if(!nw&&$('svLoadT'))$('svLoadT').onclick=()=>openSaves('all')}
