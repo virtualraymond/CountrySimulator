@@ -960,6 +960,202 @@ body.panel-open #legend{right:402px}
 
 <style id="css-extra1">
 /* @@SLOT css-extra1: package extra1 puts its CSS here */
+/* ===== extra1: diplomacy ===== */
+#dip .dp-intro{font-size:12.5px;line-height:1.45;color:var(--dim)}
+#dip>.dp-intro{margin:0 0 10px}
+.dp-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.dp-sum>div{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:4px;border:1px solid #8a6b3577;background:linear-gradient(180deg,#ffffff0d,#0000001a);box-shadow:inset 0 1px 0 #ffffff10;min-width:0}
+.dp-sum>div>span{display:flex;flex-direction:column;min-width:0}
+.dp-sum b{font:700 18px/1.1 Spectral,serif;color:#f3dfae;white-space:nowrap}.dp-sum b i{font-style:normal;font-size:13px;color:var(--dim)}
+.dp-sum small{font:600 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-sum .ic-ring{flex:none}
+.dp-bar{display:flex;align-items:center;gap:12px;margin:0 0 10px}.dp-bar .dp-intro{flex:1}
+.dp-seg{display:inline-flex;flex:none;border:1px solid #8a6b35;border-radius:4px;overflow:hidden;box-shadow:0 1px 2px #0008}
+.dp-seg button{border:0;border-radius:0;min-height:28px;padding:4px 11px;font-size:11.5px;box-shadow:none;display:inline-flex;align-items:center;gap:6px}
+.dp-seg button+button{border-left:1px solid #8a6b35}
+.dp-seg .tab-n{font-size:10.5px;padding:0 5px;border-radius:7px;background:#0004;color:inherit}
+.dp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:12px}
+.dp-card{position:relative;display:flex;flex-direction:column;gap:9px;padding:0 12px 12px;border-radius:4px;border:1px solid #8a6b3599;background:linear-gradient(180deg,color-mix(in srgb,var(--nc) 14%,transparent),transparent 92px),linear-gradient(180deg,#ffffff08,#00000024);box-shadow:inset 0 1px 0 #ffffff12,0 3px 10px #0007;min-width:0}
+.dp-card::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,var(--nc),transparent);opacity:.9}
+.dp-card.pact{border-color:#e3c27acc;box-shadow:0 0 0 1px #e3c27a33,0 0 16px #e3c27a1c,0 3px 10px #0007}
+.dp-card.heg{border-color:#ec6f5e99}
+.dp-hd{display:flex;align-items:center;gap:11px;padding-top:12px}
+.dp-fl{flex:none;line-height:0;padding:3px;background:linear-gradient(180deg,#f4dea0,#9c7a3c);border-radius:3px;box-shadow:0 0 0 1px #1a1208,0 3px 6px #000a}
+.dp-fl .flag{margin:0!important;vertical-align:0!important;border-radius:1px!important;display:block}
+.dp-nm{flex:1;min-width:0;display:flex;flex-direction:column}
+.dp-nm b{font:700 20px/1.1 Spectral,serif;color:#f3dfae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+.dp-nm>span{font:600 10.5px Inter;letter-spacing:.09em;text-transform:uppercase;color:var(--label);margin-top:3px}
+.dp-tp{color:var(--acc);border-bottom:1px dotted #e2c27c88;cursor:help}
+.dp-rk{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 16px Spectral,serif;color:var(--inkD);background:radial-gradient(circle at 50% 30%,#fff0bf,#c9a24f 70%,#8a6a32);box-shadow:0 0 0 1px #1a1208,0 0 0 3px #c9a24f55,0 2px 5px #000a}
+.dp-st{display:grid;grid-template-columns:1.1fr 1.3fr 1.1fr .8fr;gap:4px;padding:6px 8px;border-radius:3px;background:#0000002e;box-shadow:inset 0 1px 2px #0008,0 1px 0 #ffffff0d}
+.dp-st span{display:flex;align-items:center;gap:5px;min-width:0;color:var(--label)}
+.dp-st b{font:600 13px Inter;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.dp-rel{cursor:help}
+.dp-relh{display:flex;align-items:baseline;gap:8px;font:600 12px Inter;text-transform:uppercase;letter-spacing:.08em}
+.dp-relh b{font:700 17px Spectral,serif;letter-spacing:0}
+.dp-tr{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font:600 11px Inter;letter-spacing:0;text-transform:none;color:var(--dim)}
+.dp-tr.up{color:var(--good)}.dp-tr.dn{color:var(--bad)}
+.dp-mt{position:relative;height:10px;margin-top:5px;border-radius:5px;background:linear-gradient(90deg,#8e2f25 0%,#c2553f 22%,#b98a3e 45%,#8a8460 55%,#5f9a5a 70%,#3f8a4f 100%);box-shadow:inset 0 1px 2px #000c,0 0 0 1px #6b5126aa,0 1px 0 #ffffff12}
+.dp-mt::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#ffffff38,#ffffff08 50%,#0000002a)}
+.dp-mt i{position:absolute;top:0;bottom:0}
+.dp-mz{left:50%;width:1px;background:#000a}
+.dp-th{width:1px;background:#0006;top:2px!important;bottom:2px!important}
+.dp-mg{width:8px;margin-left:-4px;top:-3px!important;bottom:-3px!important;border:1.5px dashed #f4dea0cc;border-radius:3px}
+.dp-mk{z-index:1;width:14px;height:14px;top:-3px!important;margin-left:-7px;border-radius:50%;border:2px solid #f4dea0;box-shadow:0 0 0 1px #1a1208,0 2px 4px #000}
+.dp-bgs{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}
+.dp-bg{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 6px;border-radius:11px;font:600 11px/16px Inter;color:var(--ink);background:#ffffff0d;border:1px solid #ffffff22;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dp-bg.good{border-color:#86d68f77;background:#86d68f18;color:#cfeccf}.dp-bg.good .ic{color:var(--good)}
+.dp-bg.bad{border-color:#ec6f5e88;background:#ec6f5e18;color:#f4c9c0}.dp-bg.bad .ic{color:var(--bad)}
+.dp-bg.gold{border-color:#e3c27aaa;background:#e3c27a1c;color:#f6e6bd}.dp-bg.gold .ic{color:var(--acc)}
+.dp-none{font-size:11.5px;color:#8f897c;font-style:italic;line-height:22px}
+.dp-moods{display:flex;align-items:center;gap:6px}
+.dp-moods>span{display:inline-flex;align-items:center;gap:3px;color:var(--dim)}
+.dp-moods>span>i{width:7px;height:7px;border-radius:50%;background:var(--mc);box-shadow:0 0 0 1px #000a}
+.dp-moods .ic{color:var(--mc)}
+.dp-laws{margin-left:auto;font-size:11px;border-bottom:1px dotted #ffffff33;cursor:help}
+.dp-acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:auto}
+.dp-acts .dp-aw:nth-child(n){min-width:0}
+.dp-aw{display:block;min-width:0}
+.dp-act{width:100%;min-height:58px;padding:5px 2px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.15;border-radius:4px}
+.dp-act .ic{color:var(--acc);margin-bottom:2px}
+.dp-act span{white-space:nowrap}
+.dp-act small{font:600 10px Inter;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dp-act.pri .ic{color:#3a2a10}.dp-act.pri small{color:#5a4320}
+.dp-act.warn{border-color:#ec6f5e99}.dp-act.warn .ic{color:var(--bad)}
+.dp-act:disabled{pointer-events:none}.dp-act:disabled .ic{color:#6f6a60}
+.dp-act.pri:disabled{background:linear-gradient(180deg,#1d262d,#151c21);border-color:#4a3e2a;color:#857f72}.dp-act.pri:disabled small{color:#6f6a60}
+.dp-bt{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:3px 9px;font-size:11.5px;background:#0000002a;border-color:#8a6b3566;box-shadow:none}
+.dp-bt .ic:last-child{margin-left:auto}.dp-bt .ic{color:var(--acc)}
+.dp-bl{display:flex;flex-direction:column;gap:4px;margin-top:-4px}
+.dp-bs{display:grid;grid-template-columns:minmax(0,1fr) 78px 78px;gap:4px;align-items:stretch}
+.dp-sn{display:flex;align-items:center;gap:5px;min-height:34px;padding:3px 8px;font:600 12.5px Spectral,serif;color:#f3dfae;background:#0000002a;border-color:#8a6b3555;box-shadow:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.dp-act.mini{min-height:34px;flex-direction:row;gap:4px;padding:2px 4px;font-size:10.5px}
+.dp-act.mini .ic{margin:0;width:14px;height:14px}.dp-act.mini small{font-size:9.5px}
+/* relations web and matrix */
+.dw{display:block;width:100%;height:auto;max-height:500px;margin:2px 0 4px;background:radial-gradient(ellipse at center,#ffffff08,#0000 70%),#0000001f;border-radius:4px;box-shadow:inset 0 0 0 1px #8a6b3555,inset 0 0 40px #0008}
+.dw-orb{fill:none;stroke:#c9a24f44;stroke-width:1;stroke-dasharray:2 5}
+.dw-ap{fill:none;stroke:#c9a24f;stroke-width:2;opacity:.55}
+.dw-pp{stroke:#f4dea0;stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round}
+.dw-gu{fill:#f4dea0;stroke:#1a1208}
+.dw-ring{fill:#1a1208;stroke:#c9a24f;stroke-width:2}
+.dw-disc{stroke:#0008;stroke-width:1;opacity:.55}
+.dw-n{cursor:help;outline:none}.dw-n:hover .dw-ring,.dw-n:focus-visible .dw-ring{stroke:#fff0bf;stroke-width:3}
+.dw-n.me .dw-ring{stroke:#f4dea0;stroke-width:3;filter:drop-shadow(0 0 6px #e3c27a88)}
+.dw-t{font:700 14px Spectral,serif;fill:#f3dfae;text-anchor:middle;paint-order:stroke;stroke:#0b1216;stroke-width:3px}
+.dw-v{font:600 10.5px Inter;text-anchor:middle;paint-order:stroke;stroke:#0b1216;stroke-width:3px}
+.dw-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 2px;font-size:11.5px;color:var(--dim)}
+.dw-key span{display:inline-flex;align-items:center;gap:5px}.dw-key .ic{color:var(--acc)}
+.dw-key i{display:inline-block;width:18px;height:3px;border-radius:2px}
+.dw-key .k-pp{background:repeating-linear-gradient(90deg,#f4dea0 0 2px,transparent 2px 5px);height:3px}
+.dw-key .k-ap{background:#c9a24f99}.dw-key .k-bad{background:repeating-linear-gradient(90deg,var(--bad) 0 5px,transparent 5px 8px)}
+.dm-wrap{overflow-x:auto;border-radius:4px;box-shadow:inset 0 0 0 1px #8a6b3555}
+.dm{border-collapse:separate;border-spacing:2px;width:100%;min-width:520px;font-size:12px}
+.dm th{font:600 11px Inter;color:var(--label);padding:3px 4px;white-space:nowrap}
+.dm thead th{vertical-align:bottom}.dm thead th span{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+.dm thead th .flag{margin:0!important}
+.dm tbody th{text-align:left;font:700 13px Spectral,serif;color:#f3dfae}
+.dm tr.me th{color:var(--brassHi)}
+.dm td{height:30px;text-align:center;border-radius:3px;background:#0000002e;box-shadow:inset 0 0 0 1px #ffffff0a}
+.dm td .ic{color:var(--acc)}
+.dm .dm-x{background:repeating-linear-gradient(45deg,#ffffff08 0 4px,transparent 4px 8px)}
+.dm .dm-d{display:inline-block;width:4px;height:4px;border-radius:50%;background:#ffffff22}
+.dm .dm-r{background:color-mix(in srgb,var(--rc) 22%,#0000);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rc) 50%,#0000)}
+.dm .dm-r b{font:700 12px Inter;color:var(--rc);margin-left:2px}
+/* ===== extra1: the Ledger ===== */
+.gz{position:relative;color:#2b1f10;background:var(--parch);padding:12px 18px 18px;border-radius:2px;box-shadow:0 0 0 1px #8a6a32,0 0 0 4px #1a1208,0 0 0 5px #c9a24f66,0 8px 24px #000a,inset 0 0 60px #8a6a3244}
+.gz-top{display:flex;justify-content:space-between;font:600 10.5px Inter;letter-spacing:.14em;text-transform:uppercase;color:#5a4320;border-bottom:1px solid #5a432088;padding-bottom:5px}
+.gz-mast{font:800 clamp(24px,8.4cqi,50px)/1.05 Spectral,serif;text-align:center;letter-spacing:.01em;margin:8px 0 4px;color:#1d140a;text-shadow:0 1px 0 #fff8}
+.gz-sub{display:flex;justify-content:center;align-items:center;gap:10px;font:italic 600 13px Spectral,serif;color:#5a4320;padding:4px 0 6px;border-top:3px double #2b1f10;border-bottom:3px double #2b1f10}
+.gz-sub .ic{color:#8a6a32}
+.gz-body{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;margin-top:12px}
+.gz-main{min-width:0}
+.gz-k{font:700 9.5px Inter;letter-spacing:.16em;text-transform:uppercase;color:#8a3a1c;margin-bottom:3px}
+.gz-lead{padding-bottom:10px;border-bottom:1px solid #5a432066}
+.gz-lead h4{margin:0 0 7px;font:800 28px/1.1 Spectral,serif;color:#1d140a;text-wrap:balance}
+.gz p{margin:0;font:15px/1.5 Spectral,serif;color:#2b1f10;text-align:justify;hyphens:auto}
+.gz-dc::first-letter{float:left;font:800 46px/.85 Spectral,serif;margin:4px 7px 0 0;color:#5a2a14}
+.gz-cols{columns:2 190px;column-gap:20px;column-rule:1px solid #5a432066;margin-top:10px}
+.gz-st{break-inside:avoid;padding-bottom:10px;margin-bottom:10px;border-bottom:1px dotted #5a432066}
+.gz-st h5{margin:0 0 4px;font:700 17px/1.15 Spectral,serif;color:#1d140a}
+.gz-st p{font-size:14px}
+.gz-side{display:flex;flex-direction:column;gap:12px;border-left:1px solid #5a432066;padding-left:14px}
+.gz-box h6{margin:0 0 5px;padding-bottom:3px;font:700 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:#2b1f10;border-bottom:2px solid #2b1f10;text-align:center}
+.gz-pr{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dotted #5a432055;font:13px Spectral,serif}
+.gz-pr span{flex:1;display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden}
+.gz-pr b{font:700 12.5px Inter;font-variant-numeric:tabular-nums}
+.gz-pr i{width:12px;text-align:center;font-style:normal;font-size:10px;color:#6b5a40}.gz-pr i.up{color:#1f6a2a}.gz-pr i.dn{color:#9a2a1a}
+.gz-pr em{font:italic 700 12px Spectral,serif;width:12px;color:#8a6a32}
+.gz-pr .flag{margin:0!important;box-shadow:0 0 0 1px #2b1f1088!important}
+.gz-pr.me{font-weight:700;background:linear-gradient(90deg,#c9a24f33,transparent)}
+.gz-pr .ic{filter:drop-shadow(0 0 1px #0008)}
+.lg-empty{display:flex;align-items:center;gap:10px;padding:14px;border:1px dashed #c9a24f55;border-radius:4px;color:var(--dim);font-size:13px;line-height:1.45}.lg-empty .ic{color:var(--acc);flex:none}
+.lg-rk{display:flex;flex-direction:column;gap:3px}
+.lg-rh,.lg-r{display:grid;grid-template-columns:34px minmax(120px,1.6fr) minmax(90px,1.3fr) 1fr .7fr .8fr .55fr .55fr;gap:8px;align-items:center}
+.lg-rh{padding:0 8px 3px;font:600 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.lg-r{padding:5px 8px;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--nc) 16%,transparent),#0000001f 40%);box-shadow:inset 3px 0 0 var(--nc),inset 0 0 0 1px #ffffff0a;font:13px Inter;font-variant-numeric:tabular-nums}
+.lg-r.me{box-shadow:inset 3px 0 0 var(--nc),inset 0 0 0 1px #e3c27aaa,0 0 12px #e3c27a22}
+.lg-md{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 14px Spectral,serif;color:#f3dfae;background:radial-gradient(circle at 50% 30%,#36505f,#111a21 70%);box-shadow:0 0 0 1px #8a6b35}
+.lg-md.m1{color:var(--inkD);background:radial-gradient(circle at 50% 30%,#fff0bf,#d9b463 60%,#8a6a32);box-shadow:0 0 0 1px #1a1208,0 0 8px #e3c27a77}
+.lg-md.m2{color:#1a1d22;background:radial-gradient(circle at 50% 30%,#f4f6f8,#aab2ba 60%,#5c636a);box-shadow:0 0 0 1px #1a1208}
+.lg-md.m3{color:#2a1608;background:radial-gradient(circle at 50% 30%,#f2c39a,#b87333 60%,#6a3d17);box-shadow:0 0 0 1px #1a1208}
+.lg-nm{display:flex;align-items:center;gap:6px;min-width:0}.lg-nm .flag{margin:0!important;flex:none}
+.lg-nm b{font:700 15px Spectral,serif;color:#f3dfae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-nm em{font:700 9px Inter;letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:var(--inkD);background:var(--acc);padding:1px 5px;border-radius:7px}
+.lg-pp{display:flex;flex-direction:column;gap:3px}.lg-pp b{font:700 13px Inter;color:var(--acc)}
+.lg-pp i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,#8a6a32,#f4dea0);box-shadow:0 0 0 1px #0008}
+.lg-seg{margin:0 0 8px;flex-wrap:wrap}
+.lg-ch{display:block;width:100%;height:auto;background:linear-gradient(180deg,#0000002a,#00000040);border-radius:4px;box-shadow:inset 0 0 0 1px #8a6b3555}
+.lg-g{stroke:#ffffff14;stroke-width:1}.lg-g.v{stroke-dasharray:2 4}
+.lg-ax{font:600 10px Inter;fill:#b3ab9a}
+.lg-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:7px;font-size:12px;color:var(--dim)}
+.lg-leg span{display:inline-flex;align-items:center;gap:5px}.lg-leg span.me{color:var(--brassHi);font-weight:700}
+.lg-leg i{width:14px;height:4px;border-radius:2px}
+.lg-note{margin-top:5px}
+.nt{display:flex;flex-direction:column;gap:12px}
+.nt-yr{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px}
+.nt-y{position:relative;border-right:1px solid #c9a24f55}
+.nt-y span{position:sticky;top:0;display:block;padding:4px 8px 4px 0;text-align:right;font:700 20px Spectral,serif;color:var(--acc);text-shadow:0 1px 0 #000}
+.nt-l{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nt-r{display:grid;grid-template-columns:26px 50px minmax(0,1fr);gap:8px;align-items:start;padding:5px 8px 5px 5px;border-radius:3px;background:#00000024;box-shadow:inset 0 0 0 1px #ffffff08;font-size:13px;line-height:1.42}
+.nt-r.mi{background:linear-gradient(90deg,#e3c27a1c,#0000001f);box-shadow:inset 2px 0 0 var(--brass),inset 0 0 0 1px #e3c27a22}
+.nt-ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#f0d38c;background:radial-gradient(circle at 50% 30%,#36505f,#111a21 70%);box-shadow:0 0 0 1px #8a6b35}
+.nt-r.bad .nt-ic{color:#ffb4a6;background:radial-gradient(circle at 50% 30%,#7a3424,#2a0e08 75%)}
+.nt-r.good .nt-ic{color:#2b1f10;background:radial-gradient(circle at 50% 30%,#fff0bf,#c9a24f 70%)}
+.nt-d{font:600 11px/24px Inter;color:var(--label);white-space:nowrap}
+.nt-t{padding-top:2px;color:var(--ink)}
+.nt-x{margin-left:6px;font:700 10.5px Inter;font-style:normal;padding:0 6px;border-radius:7px;background:#e3c27a26;color:var(--acc);border:1px solid #e3c27a55}
+.gz-disp{margin-top:12px;padding-top:8px;border-top:3px double #2b1f10}
+.gz-disp h6{margin:0 0 6px;font:700 11px Inter;letter-spacing:.12em;text-transform:uppercase;color:#2b1f10;text-align:center}
+.gz-disp p{font-size:13.5px;line-height:1.42;margin:0 0 5px;text-indent:0}
+.gz-disp b{font-variant:small-caps;color:#5a2a14}
+/* ===== extra1: decision cards ===== */
+#evtc.evx .opt small{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+#evtc .cq{display:flex;align-items:flex-start;gap:7px;font:500 12.5px/1.4 Inter,sans-serif;color:var(--ink)}
+#evtc .cq>.ic{flex:none;margin-top:1px;color:var(--acc)}
+#evtc .cq.good{color:#cfeccf}#evtc .cq.good>.ic{color:var(--good)}
+#evtc .cq.bad{color:#f4c9c0}#evtc .cq.bad>.ic{color:var(--bad)}
+#evtc .cq.md>span{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}
+#evtc .cq.md b{font:700 13px Spectral,serif;color:#f3dfae}
+#evtc .cq.md em{font:600 10px Inter;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--label);padding:0 6px;border:1px solid #c9a24f66;border-radius:7px}
+#evtc .cq.md i{font-style:normal;font-size:11.5px;padding:0 6px;border-radius:7px;background:#ffffff10;color:var(--ink)}
+#evtc .cq.md i.good{background:#86d68f22;color:#cfeccf}#evtc .cq.md i.bad{background:#ec6f5e22;color:#f4c9c0}
+#evtc .opt:disabled .cq,#evtc .opt:disabled .cq .ic{color:#857f72}
+/* ===== extra1: end of the century ===== */
+#endc .lg-rk.end .c-sol,#endc .lg-rk.end .c-tc{display:none}
+#endc .lg-rk.end .lg-rh,#endc .lg-rk.end .lg-r{grid-template-columns:34px minmax(120px,1.6fr) minmax(90px,1.3fr) 1fr .8fr .55fr}
+/* narrow screens: the screens' own width decides */
+#dip,#led{container-type:inline-size}
+@container (max-width:780px){.dp-sum{grid-template-columns:repeat(3,minmax(0,1fr))}.dp-sum>div:nth-child(n+4){display:none}
+ .lg-rh,.lg-r{grid-template-columns:30px minmax(110px,1.6fr) minmax(80px,1.2fr) 1fr .7fr .55fr}.c-pop,.c-tc{display:none!important}}
+@container (max-width:600px){.dp-bar{flex-direction:column;align-items:stretch}.dp-grid{grid-template-columns:1fr}.dp-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.dp-sum>div{padding:6px;gap:6px}.dp-sum .ic-ring{display:none}
+ .gz{padding:10px 12px 14px}.gz-body{grid-template-columns:1fr}.gz-side{border-left:0;padding-left:0;border-top:1px solid #5a432066;padding-top:10px;display:grid;grid-template-columns:1fr 1fr}.gz-lead h4{font-size:23px}
+ .lg-nm em{display:none}.lg-seg{display:flex}.lg-seg button{flex:1 1 auto;border-bottom:1px solid #8a6b35;margin-bottom:-1px}
+ .gz-top span:nth-child(2){display:none}.gz p{text-align:left;hyphens:none}.dp-bar .dp-seg button{flex:1}
+ .lg-rh,.lg-r{grid-template-columns:28px minmax(100px,1.5fr) minmax(70px,1fr) 1fr;gap:6px}.c-sol,.c-st,.c-pop,.c-tc{display:none!important}
+ .nt-yr{grid-template-columns:1fr;gap:4px}.nt-y{border-right:0;border-bottom:1px solid #c9a24f55}.nt-y span{text-align:left;font-size:17px}
+ .nt-r{grid-template-columns:24px minmax(0,1fr)}.nt-d{display:none}
+ .dw-t{font-size:16px}.dw-v{font-size:13px}}
+@media (max-width:600px){#endc .lg-rk.end .lg-rh,#endc .lg-rk.end .lg-r{grid-template-columns:28px minmax(90px,1.5fr) minmax(70px,1fr) 1fr;gap:6px}#endc .c-st,#endc .c-pop{display:none!important}}
 </style>
 
 
@@ -1458,14 +1654,14 @@ function endGame(){ended=true;setSpeed(0);const n=NAT[player],rk=[...NAT].sort((
     <div class="stat"><b>${popS(n.pop||0)}</b><span>People</span></div><div class="stat"><b>${(n.sol||0).toFixed(1)}</b><span>Living standard</span></div></div>
    <div class="sm">${mineOf(n).length} states · ${techN(n)} of ${TECH.length} discoveries · ${got} of ${AMB.length} ambitions · treasury ${money(n.treas)}</div>
    <h3>Hall of records</h3>${recHTML(recs,mark)}
-   <h3>The race of nations</h3>${(ledK=0,powChart())}
+   <h3>The race of nations</h3>${(ledK=0,lgChart(0)+lgLeg(0))}
    <h3>Your century</h3><div class="sm" style="line-height:1.6">${n.r0?`Your country makes ${(realOf(n)/n.r0).toFixed(1)}× as much as in 1836 (output in money grew ${(n.gdp/(n.g0||1)).toFixed(1)}×).`:`Output grew ${(n.gdp/(n.g0||1)).toFixed(1)}× since 1836.`} You hold ${mineOf(n).length} states (from ${n.s0||'?'}).
     ${(n.lent||0)>0?`Other powers repaid you ${money(n.lent)} in loans.`:''}${n.rv?` ${n.rv} of your provinces broke away in revolt.`:''}
     ${n.clm?`Rivals yielded ${n.clm} ${n.clm>1?'states':'state'} to your claims. `:''}${n.pet?`${n.pet} ${n.pet>1?'provinces':'province'} asked to join you, drawn by your living standards. `:''}${n.lost?`${n.lost} border ${n.lost>1?'states':'state'} went over to better-off neighbours. `:''}${Math.abs(n.mg||0)>=10?`${popS(Math.abs(n.mg))} people ${n.mg>0?'crossed your borders to settle':'left your lands for abroad'}.`:''}
     ${wonN(n)?`Great works: ${WON.filter(w=>WONBY[w.k]===n.id).map(w=>w.n).join(', ')}.`:'No great works stand in your name.'}
     ${(()=>{const L=NAT.filter(o=>o.id!==player).sort((a,b)=>b.gdp-a.gdp)[0];return L&&L.gdp>n.gdp?`${esc(L.short)} out-produced you by ${money(L.gdp-n.gdp)} a week.`:'No power on Aurelith out-produced you.'})()}</div>
    ${(()=>{const C=LOG.filter(([d,t])=>/Ambition fulfilled|Your .* is complete!|is now yours|you chose “(Welcome them|Yield the state)”/.test(t)||t.includes('breaks away from '+n.short+'!')).slice().reverse();return C.length?`<h3>Chronicle</h3><div style="max-height:180px;overflow:auto">${C.map(([d,t])=>`<div class="sm" style="margin:3px 0"><b style="color:var(--gold)">${d.split(' ').pop()}</b> · ${esc(t.replace(/ \+\d+ prestige.*$/,'').replace(/Ambition fulfilled: (.*?)\./,'Ambition: $1').replace(/^Your (.*?) is complete!.*$/,'Great work: $1').replace(/ \(.*?\): you chose “Welcome them”\./,': a province joined you').replace(/: you chose “Yield the state”\./,': you yielded a state'))}</div>`).join('')}</div>`:''})()}
-   <h3>Final standings</h3>${rk.map((o,i)=>`<div class="bld"><span>${flag(o)}${i+1}. ${esc(o.name)}${o===n?' (you)':''}</span><span class="sm">${f0(prestige(o))} prestige · ${money(o.gdp)}/wk</span></div>`).join('')}
+   <h3>Final standings</h3>${lgRankHTML(true)}
    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button id="endGo">Keep playing</button><button id="endNew">Start a new game</button></div>`;
   $('end').style.display='flex';
   $('endGo').onclick=()=>{$('end').style.display='none'};
@@ -1607,14 +1803,7 @@ const borrowAmt=(P,n)=>Math.round(Math.min(n.treas*.25,Math.max(1000,(P.gdp||0)*
 const canBorrow=(P,n)=>(P.owe||[]).some(o=>o.o===n.id)?'Loan outstanding':(P.owe||[]).length>=2?'At most two loans':n.treas<4000?'Not rich enough to lend':relOf(n)<20?'Needs relations 20+':'';
 const GUAMAX=2,guaCost=n=>Math.round(Math.max(25,(n.gdp||0)*.02));
 function dipPanel(){const m=$('dip');if(player<0){m.innerHTML='<h2>Diplomacy</h2><div class="sm">Pick a nation first.</div>';return}const P=NAT[player];P.pacts=P.pacts||[];
-  m.innerHTML=`<button class="x" id="dx">Close</button><h2>Diplomacy</h2><div class="sm">Lend spare money for 12% interest and goodwill. Trade pacts add 4% to the output of both partners (up to ${PACTMAX}); they need Cordial relations (40+). A Friendly neighbour (60+) may sell you a border state: click it on the map.</div>`+
-  NAT.filter(n=>n.id!==player).sort((a,b)=>relOf(b)-relOf(a)).map(n=>{const v=relOf(n),pa=P.pacts.includes(n.id);
-    return`<div class="tc ${pa?'cur':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${flag(n)}${esc(n.short)}${n.tp&&TEMP[n.tp]?` <span class="sm" style="font-weight:400;color:var(--acc)" title="${TEMP[n.tp].d}">· ${TEMP[n.tp].n}</span>`:''}</b><span class="sm" style="color:${relCol(v)}">${relName(v)} · ${Math.round(v)}</span></div>
-    <div class="bar"><i style="left:50%;width:${Math.abs(v)/2}%;${v<0?`left:${50+v/2}%;`:''}background:${relCol(v)}"></i></div>
-    <div class="sm">${borders(player,n.id)?'Shares a border with you · ':''}${pa?'Trade pact in force · ':''}${(P.gua||[]).includes(n.id)?'<span style="color:var(--gold)">Under your guarantee</span> · ':''}${HEG===n.id?'<span style="color:#e0866a">Overshadows all powers: others are wary of it</span> · ':''}${(n.ap||[]).length?'Pacts with '+n.ap.map(i=>esc(NAT[i].short)).join(', ')+' · ':''}output ${money(n.gdp)}/wk · prestige ${f0(prestige(n))}</div>
-    ${n.gm?`<div class="sm">${GRP.map(g=>`${g.n}: <span style="color:${moodCol(n.gm[g.k]||0)}">${moodOf(n.gm[g.k]||0)}</span>`).join(' · ')}</div>`:''}${(()=>{const l=POL.filter(c=>pol(n,c.k)!==lawDef(c.k)).map(c=>c.o.find(o=>o.k===pol(n,c.k)).n);return l.length?`<div class="sm" style="opacity:.8">Laws: ${l.join(', ')}</div>`:''})()}
-    ${n.debt?`<div class="sm">Owes you ${money(n.debt.pay*n.debt.w)} · ${n.debt.w} wk left</div>`:''}${(()=>{const o=(P.owe||[]).find(x=>x.o===n.id);return o?`<div class="sm" style="color:#d9a05a">You owe ${money(o.pay*o.w)} · ${money(o.pay)} a week for ${o.w} wk</div>`:''})()}<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button data-lend="${n.id}" ${n.debt||P.treas<loanAmt(n)||v<0?'disabled':''} title="Paid back with 12% interest over 104 weeks. Hostile powers won't borrow; a bankrupt borrower may default.">${n.debt?'Loan outstanding':`Lend · ${money(loanAmt(n))}`}</button>${(()=>{const why=canBorrow(P,n);return why==='Loan outstanding'?'':`<button data-borrow="${n.id}" ${why?'disabled':''} title="${why||`Repay ${money(borrowAmt(P,n)*(1+loanRate(P)))} over 104 weeks (${Math.round(loanRate(P)*100)}% interest).`}">Borrow · ${money(borrowAmt(P,n))}</button>`})()}<button data-gift="${n.id}" ${P.treas<giftCost(n)||giftWait(n)?'disabled':''}>${giftWait(n)?`Next gift in ${giftWait(n)} wk`:`Gift · ${money(giftCost(n))}`}</button>${pa?`<button data-unpact="${n.id}">End pact</button>`:`<button data-pact="${n.id}" ${v<40||P.pacts.length>=PACTMAX?'disabled':''}>Sign trade pact</button>`}${(P.gua||[]).includes(n.id)?`<button data-ungua="${n.id}">Withdraw guarantee</button>`:`<button data-gua="${n.id}" ${v<50||(P.gua||[]).length>=GUAMAX?'disabled':''} title="Rivals will not press claims on ${esc(n.short)} while your guarantee stands; relations improve slowly. Needs relations 50+. At most ${GUAMAX}.">Guarantee · ${money(guaCost(P))}/wk</button>`}</div></div>`}).join('');
-  $('dx').onclick=()=>m.style.display='none';
+  m.innerHTML=dipHTML(P);dipExtra(m);
   m.querySelectorAll('[data-lend]').forEach(b=>b.onclick=()=>lendTo(NAT[+b.dataset.lend]));
   m.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.gift],gc=giftCost(n);if(P.treas<gc||giftWait(n))return;P.treas-=gc;n.treas+=gc;coinFly(P,n);n.gw=week;n.rel=Math.min(100,relOf(n)+18);toast(`${n.short} gratefully accepts your gift.`);ui();dipPanel()});
   m.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.pact];if(relOf(n)<40||P.pacts.length>=PACTMAX)return;P.pacts.push(n.id);n.rel=relOf(n)+10;toast(`Trade pact signed with ${n.short}. Both economies gain 4%.`);dipPanel()});
@@ -1924,6 +2113,7 @@ function tick(){
   if(player>=0){ambTick(NAT[player]);
   if(week%13===0)for(const o of NAT){o.gq=o.gq||[];o.gq.push(Math.round(o.gdp));if(o.gq.length>300)o.gq.shift()}relTick()}
   if(player>=0)jourTick();
+  if(player>=0)dipWeek();
   if(player>=0&&!ended&&date.getFullYear()>=1900){endGame();return}
   if(R()<.035)event();
   if(player>=0&&!evtOpen&&week>8&&R()<.022)playerEvent();
@@ -2671,7 +2861,7 @@ const LOG=[];
 const MILE=/you chose|Journal:|Ambition fulfilled|is complete!|has completed the|yield|joined you|broke away|in review/;
 // the ledger keeps 220 notices; when full it lets go of the oldest routine notice first, so decisions and milestones last the century
 function logTrim(){while(LOG.length>220){let i=LOG.length-1;while(i>=0&&MILE.test(LOG[i][1]))i--;LOG.splice(i>=0?i:LOG.length-1,1)}}
-function toast(m){LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledPanel();
+function toast(m){LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledSoon();
   // the same notice again while it is still showing: count it instead of stacking copies
   for(const o of $('log').children)if(o._m===m){o._n=(o._n||1)+1;o.textContent=`${m} (×${o._n})`;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),5200);return}
   const d=document.createElement('div');d.className='toast';d.textContent=m;d._m=m;$('log').appendChild(d);d._t=setTimeout(()=>d.remove(),5200);while($('log').children.length>3)$('log').firstChild.remove()}
@@ -2793,7 +2983,7 @@ function powChart(){const W=320,H=170,pad=4,k=ledK,L=NAT.filter(n=>(n.lh||[]).le
     ${ord.map(n=>`<path d="${path(n)}" fill="none" stroke="${n.col}" stroke-width="${n.id===player?3.2:1.6}" opacity="${n.id===player?1:.75}"><title>${esc(n.short)}</title></path>`).join('')}</svg>
     <div class="sm" style="display:flex;justify-content:space-between"><span>${Math.round(y0)}</span><span>${mn?`${mn} to `:'top: '}${k===1?money(mx)+' a week':k===2?mx.toFixed(1)+' living standard':k===3?popS(mx)+' people':k===4?money(mx)+' a week at normal prices':f0(mx)+' prestige'}</span><span>${1836+Math.floor(week/52)}</span></div>
     <div class="sm" style="display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px">${[...L].sort((a,b)=>(b.lh[b.lh.length-1][k]||0)-(a.lh[a.lh.length-1][k]||0)).map(n=>`<span style="${n.id===player?'font-weight:700':''}"><i style="display:inline-block;width:10px;height:3px;background:${n.col};vertical-align:middle;margin-right:4px"></i>${esc(n.short)}</span>`).join('')}</div>${k===4?'<div class="sm" style="margin-top:4px">What each power actually makes, valued at normal prices, so growth shows even while prices fall.</div>':''}`}
-function ledPanel(){const m=$('led');m.innerHTML=`<button class="x" id="lx">Close</button><h2>Ledger</h2>${gazHTML()}<h3>Great powers</h3><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">${LEDK.map((l,i)=>`<button data-lk="${i}" ${ledK===i?'class="on"':''}>${l}</button>`).join('')}</div>${powChart()}<h3>Notices</h3><div class="sm">Recent notices and your decisions, newest first.</div><div style="display:flex;gap:6px;margin:6px 0"><button data-lf="0" ${LEDF?'':'class="on"'}>All notices</button><button data-lf="1" ${LEDF?'class="on"':''}>Decisions and milestones</button></div>`+(LL=>LL.length?LL.map(([d,t])=>`<div class="bld" style="display:block"><span class="sm">${d}</span><br>${esc(t)}</div>`).join(''):`<div class="sm">${LEDF?'No decisions or milestones yet.':'Nothing has happened yet.'}</div>`)(LEDF?LOG.filter(([d,t])=>MILE.test(t)):LOG);$('lx').onclick=()=>m.style.display='none';m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{ledK=+b.dataset.lk;ledPanel()});m.querySelectorAll('[data-lf]').forEach(b=>b.onclick=()=>{LEDF=+b.dataset.lf;ledPanel()})}
+function ledPanel(){const m=$('led');m.innerHTML=ledHTML();ledExtra(m);m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{ledK=+b.dataset.lk;ledPanel()});m.querySelectorAll('[data-lf]').forEach(b=>b.onclick=()=>{LEDF=+b.dataset.lf;ledPanel()})}
 let LEDF=0;
 const SIDE=['market','tech','pol','dip','led'];function sideToggle(id,fill){const m=$(id),on=m.style.display!=='block';for(const k of SIDE)$(k).style.display='none';m.style.display=on?'block':'none';if(on)fill()}
 $('bMarket').onclick=()=>{tutDo('market');sideToggle('market',market)};
@@ -4247,6 +4437,162 @@ function showNation(){if(player<0)return;const m=$('nat');if(!m)return;if(m.styl
 
 
 /* @@SLOT js-extra1: package extra1 puts its new top-level code here */
+/* ---------- extra1: diplomacy screen (Powers / Relations), the Ledger (Gazette / Great powers / Notices), decision cards ---------- */
+var dipTab='pow',dipSort='rank';const dipBO=new Set();
+const xNat=()=>NAT.filter(n=>!n.dead);
+const xRank=()=>xNat().sort((a,b)=>prestige(b)-prestige(a));
+const xTitle=r=>r===1?'Foremost power':r<=3?'Great power':r<=6?'Major power':'Minor power';
+const dSg=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v));
+// what each power's feeling towards you drifts towards (mirrors relTick)
+function relParts(n){const P=NAT[player],L=[];if((P.pacts||[]).includes(n.id))L.push(['Trade pact with you',20]);if((P.gua||[]).includes(n.id))L.push(['Your guarantee',25]);
+  L.push(borders(player,n.id)?['Shares a border with you',-10]:['No shared border',5]);if(HEG===player)L.push(['You overshadow every power',-20]);else if(HEG>=0&&HEG!==n.id)L.push([`Shared wariness of ${NAT[HEG].short}`,5]);
+  if(HEG===n.id)L.push(['They overshadow every power',-15]);return L}
+const relTarget=n=>relParts(n).reduce((a,p)=>a+p[1],0);
+function relTipHTML(n){const v=relOf(n),tg=relTarget(n);return`<b>${esc(n.short)}: ${relName(v)} (${Math.round(v)})</b>Relations drift a little each week towards ${dSg(tg)}:<br>${relParts(n).map(([l,x])=>`<span style="color:${x>=0?'var(--good)':'var(--bad)'}">${dSg(x)}</span> ${esc(l)}`).join('<br>')}<br><br>Gifts, loans and pacts give a jump; ending pacts and claims cost goodwill.<br>Thresholds: 0 lend · 20 borrow · 40 trade pact · 50 guarantee · 60 sell a state.`}
+function relMeter(n,big){const v=clamp(relOf(n),-100,100),tg=clamp(relTarget(n),-100,100),d=tg-v,tr=Math.abs(d)<1?0:d>0?1:-1;
+  return`<div class="dp-rel" data-tip="${esc(relTipHTML(n))}"><div class="dp-relh"><span style="color:${relCol(v)}">${relName(v)}</span><b style="color:${relCol(v)}">${dSg(v)}</b>${tr?`<span class="dp-tr ${tr>0?'up':'dn'}">${icon(tr>0?'up':'down',12)}${dSg(tg)}</span>`:'<span class="dp-tr">steady</span>'}</div>
+   <div class="dp-mt${big?' big':''}"><i class="dp-mz"></i>${[0,20,40,50,60].map(x=>`<i class="dp-th" style="left:${(x+100)/2}%"></i>`).join('')}<i class="dp-mg" style="left:${(tg+100)/2}%"></i><i class="dp-mk" style="left:${(v+100)/2}%;background:${relCol(v)}"></i></div></div>`}
+function dBadge(ic,txt,cls,tip){return`<span class="dp-bg ${cls||''}" data-tip="${esc(tip||txt)}">${icon(ic,13)}${txt}</span>`}
+// an action button: icon, short label and figure; disabled ones explain why in their tooltip (the wrapper carries it, since disabled buttons get no mouse events)
+function dAct(attr,id,ic,lab,fig,dis,tip,cls){return`<span class="dp-aw" data-tip="${esc(tip)}"><button class="dp-act ${cls||''}" data-${attr}="${id}" ${dis?'disabled':''} aria-label="${esc(lab+(fig?' '+fig:''))}">${icon(ic,20)}<span>${lab}</span>${fig?`<small>${fig}</small>`:''}</button></span>`}
+function borderStates(n){return ST.filter(t=>t.owner===n.id&&t.nb.some(b=>S[b].owner===player))}
+function dipCard(n,rk,P){const v=relOf(n),pa=P.pacts.includes(n.id),gu=(P.gua||[]).includes(n.id),r=rk.indexOf(n)+1,ow=(P.owe||[]).find(x=>x.o===n.id),bs=borderStates(n);
+  const bg=[];if(pa)bg.push(dBadge('pact','Trade pact','good',`<b>Trade pact in force</b>Both economies gain ${Math.round(pactRate(P)*1000)/10}% output. Relations +20 over time.`));
+  if(gu)bg.push(dBadge('tower','Guaranteed','gold','<b>Under your guarantee</b>Rivals will not press claims on them. Costs '+money(guaCost(P))+' a week.'));
+  if(n.debt)bg.push(dBadge('loan',`Owes ${money(n.debt.pay*n.debt.w)}`,'good',`<b>Your loan</b>${money(n.debt.pay)} a week for ${n.debt.w} more weeks.`));
+  if(ow)bg.push(dBadge('loan',`You owe ${money(ow.pay*ow.w)}`,'bad',`<b>Your debt</b>${money(ow.pay)} a week for ${ow.w} more weeks.`));
+  if(P.claim&&P.claim.o===n.id&&S[P.claim.s])bg.push(dBadge('claim',`Claim: ${esc(S[P.claim.s].name)} · ${Math.max(0,P.claim.w-week)} wk`,'gold',`<b>Your claim on ${esc(S[P.claim.s].name)}</b>Your standing is ${claimOdds(n).toFixed(2)}× theirs; ${claimNeed().toFixed(2)}× wins it.`));
+  if(P.aic&&P.aic.o===n.id&&S[P.aic.s])bg.push(dBadge('claim',`Claims ${esc(S[P.aic.s].name)} · ${Math.max(0,P.aic.w-week)} wk`,'bad',`<b>They claim ${esc(S[P.aic.s].name)}</b>They win if their standing stays 1.5× yours with your friends (now ${(prestige(n)/Math.max(1,defStr(P,n))).toFixed(2)}×).`));
+  if(HEG===n.id)bg.push(dBadge('crown','Overshadows all','bad','<b>The hegemon</b>Its power overshadows all others. Every other power grows wary of it, and nobody signs pacts with it.'));
+  if(bs.length)bg.push(dBadge('map','Neighbour','', `<b>Shares a border with you</b>${bs.length} of their states border yours.`));
+  if((n.ap||[]).length)bg.push(dBadge('handshake',`${n.ap.length} pact${n.ap.length>1?'s':''}`,'',`<b>Their trade pacts</b>${n.ap.map(i=>esc(NAT[i].short)).join(', ')}`));
+  const laws=POL.filter(c=>pol(n,c.k)!==lawDef(c.k)).map(c=>{const o=c.o.find(o=>o.k===pol(n,c.k));return o?o.n:''}).filter(Boolean);
+  const gc=giftCost(n),gw=giftWait(n),la=loanAmt(n),bw=canBorrow(P,n),ba=borrowAmt(P,n);
+  const acts=[
+   dAct('gift',n.id,'coin','Gift',gw?`${gw} wk`:money(gc),P.treas<gc||gw,`<b>Send a gift</b>Costs ${money(gc)}. Relations +18. One gift every ${GIFTGAP} weeks.${gw?`<br><span style="color:var(--bad)">Next gift possible in ${gw} weeks.</span>`:P.treas<gc?`<br><span style="color:var(--bad)">Needs ${money(gc)} in the treasury.</span>`:''}`),
+   pa?dAct('unpact',n.id,'pact','End pact','',false,'<b>End the trade pact</b>You both lose the output bonus. Relations −30.','warn')
+     :dAct('pact',n.id,'pact','Trade pact','',v<40||P.pacts.length>=PACTMAX,`<b>Sign a trade pact</b>Both economies gain ${Math.round(pactRate(P)*1000)/10}% output; relations +10 now and drift up. Needs relations 40+, at most ${PACTMAX} pacts (you have ${P.pacts.length}).${v<40?`<br><span style="color:var(--bad)">Relations are ${dSg(v)}: 40 needed.</span>`:P.pacts.length>=PACTMAX?'<br><span style="color:var(--bad)">You already have the most pacts.</span>':''}`,'pri'),
+   gu?dAct('ungua',n.id,'tower','Withdraw','',false,'<b>Withdraw your guarantee</b>Saves the weekly cost. They feel abandoned: relations −20.','warn')
+     :dAct('gua',n.id,'tower','Guarantee',`${money(guaCost(P))}/wk`,v<50||(P.gua||[]).length>=GUAMAX,`<b>Guarantee their independence</b>Rivals will not press claims on ${esc(n.short)} while it stands, and it counts as a friend when rivals claim your states. Relations +8 now and drift up. Costs ${money(guaCost(P))} a week. Needs relations 50+, at most ${GUAMAX}.${v<50?`<br><span style="color:var(--bad)">Relations are ${dSg(v)}: 50 needed.</span>`:(P.gua||[]).length>=GUAMAX?'<br><span style="color:var(--bad)">You already guarantee two powers.</span>':''}`),
+   dAct('lend',n.id,'loan','Lend',n.debt?'owed':money(la),n.debt||P.treas<la||v<0,`<b>Lend ${money(la)}</b>Paid back with 12% interest over 104 weeks; relations +10. Hostile powers will not borrow; a bankrupt borrower may default.${n.debt?'<br><span style="color:var(--bad)">They are still repaying your last loan.</span>':v<0?'<br><span style="color:var(--bad)">They are hostile to you.</span>':P.treas<la?`<br><span style="color:var(--bad)">Needs ${money(la)} in the treasury.</span>`:''}`),
+   bw==='Loan outstanding'?'':dAct('borrow',n.id,'bank','Borrow',money(ba),!!bw,`<b>Borrow ${money(ba)}</b>Repay ${money(ba*(1+loanRate(P)))} over 104 weeks (${Math.round(loanRate(P)*100)}% interest). Relations +3.${bw?`<br><span style="color:var(--bad)">${esc(bw)}.</span>`:''}`)].join('');
+  const open=dipBO.has(n.id);
+  return`<article class="dp-card${pa?' pact':''}${n.id===HEG?' heg':''}" style="--nc:${n.col}">
+   <header class="dp-hd"><span class="dp-fl">${flag(n,54)}</span><div class="dp-nm"><b>${esc(n.short)}</b><span>${xTitle(r)}${n.tp&&TEMP[n.tp]?` · <span data-tip="<b>${TEMP[n.tp].n}</b>${esc(TEMP[n.tp].d)}" class="dp-tp">${TEMP[n.tp].n}</span>`:''}</span></div><span class="dp-rk" data-tip="<b>Rank ${r} of ${rk.length}</b>By prestige">${r}</span></header>
+   <div class="dp-st"><span data-tip="<b>Prestige</b>Highest prestige in 1900 wins">${icon('prestige',15)}<b>${f0(prestige(n))}</b></span><span data-tip="<b>Output</b>a week">${icon('gdp',15)}<b>${money(n.gdp||0)}</b></span><span data-tip="<b>People</b>">${icon('population',15)}<b>${popS(n.pop||0)}</b></span><span data-tip="<b>States</b>">${icon('map',15)}<b>${n.states??mineOf(n).length}</b></span></div>
+   ${relMeter(n)}
+   <div class="dp-bgs">${bg.join('')||'<span class="dp-none">No ties with you yet</span>'}</div>
+   ${n.gm?`<div class="dp-moods">${GRP.map(g=>{const x=n.gm[g.k]||0;return`<span data-tip="<b>${g.n}</b>${moodOf(x)} with their government" style="--mc:${moodCol(x)}">${icon('ig-'+g.key,13)}<i></i></span>`}).join('')}${laws.length?`<span class="dp-laws" data-tip="<b>Laws that differ from the usual</b>${esc(laws.join(', '))}">${icon('politics',13)}${laws.length} law${laws.length>1?'s':''}</span>`:''}</div>`:''}
+   <div class="dp-acts">${acts}</div>
+   ${bs.length?`<button class="dp-bt${open?' on':''}" data-bopen="${n.id}" aria-expanded="${open}">${icon('claim',14)}Border states · ${bs.length}${icon(open?'up':'down',12)}</button>${open?`<div class="dp-bl">${bs.map(t=>{const why=canSell(t),c=sellPrice(t),cw=canClaim(t),mine=P.claim&&P.claim.s===t.id;
+     return`<div class="dp-bs"><button class="dp-sn" data-bsel="${t.id}" data-tip="<b>${esc(t.name)}</b>Show it on the map">${icon('lens',13)}${esc(t.name)}</button>
+      ${dAct('bbuy',t.id,'coin','Buy',money(c),!!why||P.treas<c,`<b>Offer to buy ${esc(t.name)}</b>Costs ${money(c)}; relations −30.${why?`<br><span style="color:var(--bad)">${esc(why)}</span>`:P.treas<c?`<br><span style="color:var(--bad)">Needs ${money(c)} in the treasury.</span>`:''}`,'mini')}
+      ${mine?dAct('bback',t.id,'cross','Withdraw','−8',false,'<b>Withdraw your claim</b>−8 prestige, relations +5.','mini warn'):dAct('bclaim',t.id,'scales','Claim',claimOdds(n).toFixed(2)+'×',!!cw,`<b>Press a claim on ${esc(t.name)}</b>Relations −25 now. After six months they yield it if your prestige is at least ${claimNeed().toFixed(2)}× theirs (now ${claimOdds(n).toFixed(2)}×); if not, you lose 15 prestige.${cw&&cw!=='x'?`<br><span style="color:var(--bad)">${esc(cw)}</span>`:''}`,'mini')}</div>`}).join('')}</div>`:''}`:''}
+  </article>`}
+function dipSumHTML(P,rk){const r=rk.indexOf(P)+1,lent=NAT.filter(n=>n.debt),owe=P.owe||[];
+  const cell=(ic,v,l,tip)=>`<div data-tip="${esc(tip)}">${typeof ringIcon==='function'?ringIcon(ic,34):icon(ic,24)}<span><b>${v}</b><small>${l}</small></span></div>`;
+  return`<div class="dp-sum">${cell('prestige',`${r}<i>/${rk.length}</i>`,'Your rank','<b>Your rank</b>By prestige. '+f0(prestige(P))+' prestige.')}${cell('pact',`${P.pacts.length}<i>/${PACTMAX}</i>`,'Trade pacts',`<b>Trade pacts</b>Each adds ${Math.round(pactRate(P)*1000)/10}% to your output.`)}${cell('tower',`${(P.gua||[]).length}<i>/${GUAMAX}</i>`,'Guarantees','<b>Guarantees</b>Powers you protect from rivals\' claims.')}
+   ${cell('loan',lent.length?money(lent.reduce((a,n)=>a+n.debt.pay*n.debt.w,0)):'—','Owed to you','<b>Owed to you</b>'+(lent.length?lent.map(n=>esc(n.short)).join(', '):'Nobody owes you money.'))}${cell('bank',owe.length?money(owe.reduce((a,o)=>a+o.pay*o.w,0)):'—','You owe','<b>Your debts</b>'+(owe.length?owe.map(o=>`${esc(NAT[o.o].short)}: ${money(o.pay)} a week for ${o.w} weeks`).join('<br>'):'You owe nobody.'))}</div>`}
+// the relations web: you in the centre, every power on a ring; trade pacts as brass chords, your feelings as coloured spokes
+function flagAt(n,x,y,w){return flag(n,w).replace('<svg class="flag"',`<svg x="${(x-w/2).toFixed(1)}" y="${(y-w/3).toFixed(1)}"`).replace(/ style="[^"]*"/,'')}
+function dipWeb(P){const O=xNat().filter(n=>n.id!==player).sort((a,b)=>relOf(b)-relOf(a)),W=640,H=456,cx=W/2,cy=224,R=166,pos={};pos[player]=[cx,cy];
+  O.forEach((n,i)=>{const a=-Math.PI/2+i/O.length*Math.PI*2;pos[n.id]=[cx+Math.cos(a)*R*1.32,cy+Math.sin(a)*R]});
+  let ch='';const seen=new Set();for(const n of O)for(const j of(n.ap||[])){const k=Math.min(n.id,j)+'-'+Math.max(n.id,j);if(seen.has(k)||!pos[j]||j===player)continue;seen.add(k);const[a,b]=[pos[n.id],pos[j]];
+    const qx=(a[0]+b[0])/4+cx/2,qy=(a[1]+b[1])/4+cy/2;ch+=`<path d="M${a[0]},${a[1]} Q${qx.toFixed(1)},${qy.toFixed(1)} ${b[0]},${b[1]}" class="dw-ap"><title>${esc(n.short)} and ${esc(NAT[j].short)}: trade pact</title></path>`}
+  const sp=O.map(n=>{const[x,y]=pos[n.id],v=relOf(n),pa=P.pacts.includes(n.id),gu=(P.gua||[]).includes(n.id);
+    return`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${relCol(v)}" stroke-width="${(1+Math.abs(v)/25).toFixed(1)}" ${v<-10?'stroke-dasharray="5 4"':''} opacity=".8"/>${pa?`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="dw-pp"/>`:''}${gu?`<g transform="translate(${((cx+x)/2).toFixed(1)},${((cy+y)/2).toFixed(1)})"><circle r="9" class="dw-gu"/><use href="#i-tower" x="-6" y="-6" width="12" height="12" color="#2b1f10"/></g>`:''}`}).join('');
+  const node=(n,me)=>{const[x,y]=pos[n.id],w=me?46:36,v=relOf(n),r=me?30:24;
+    return`<g class="dw-n${me?' me':''}" data-tip="${esc(me?`<b>${esc(n.short)} (you)</b>${P.pacts.length} trade pact${P.pacts.length===1?'':'s'}, ${(P.gua||[]).length} guarantee${(P.gua||[]).length===1?'':'s'}`:relTipHTML(n)+((n.ap||[]).length?`<br><br>Trade pacts: ${n.ap.map(i=>esc(NAT[i].short)).join(', ')}`:''))}" tabindex="0">
+     <circle cx="${x}" cy="${y}" r="${r+4}" class="dw-ring"/><circle cx="${x}" cy="${y}" r="${r}" fill="${n.col}" class="dw-disc"/>${flagAt(n,x,y,w*.9)}${HEG===n.id?`<use href="#i-crown" x="${x-9}" y="${y-r-20}" width="18" height="18" color="#f4dea0"/>`:''}
+     <text x="${x}" y="${y+r+17}" class="dw-t">${esc(n.short)}</text>${me?'':`<text x="${x}" y="${y+r+31}" class="dw-v" fill="${relCol(v)}">${relName(v)} ${dSg(v)}</text>`}</g>`};
+  return`<svg class="dw" viewBox="0 0 ${W} ${H}" role="img" aria-label="Relations and trade pacts between the powers"><defs><radialGradient id="dwg"><stop offset="0" stop-color="#e3c27a" stop-opacity=".16"/><stop offset="1" stop-color="#e3c27a" stop-opacity="0"/></radialGradient></defs>
+   <ellipse cx="${cx}" cy="${cy}" rx="${R*1.32}" ry="${R}" class="dw-orb"/><circle cx="${cx}" cy="${cy}" r="110" fill="url(#dwg)"/>${ch}${sp}${O.map(n=>node(n)).join('')}${node(P,1)}</svg>
+   <div class="dw-key"><span><i class="k-pp"></i>Your trade pacts</span><span><i class="k-ap"></i>Pacts between other powers</span><span><i style="background:var(--good)"></i>Friendly or cordial</span><span><i style="background:var(--acc)"></i>Neutral</span><span><i class="k-bad"></i>Cool or hostile</span><span>${icon('tower',13)}Your guarantee</span><span>${icon('crown',13)}Hegemon</span></div>`}
+function dipMatrix(P){const L=xRank();
+  return`<div class="dm-wrap"><table class="dm"><thead><tr><th></th>${L.map(n=>`<th data-tip="<b>${esc(n.short)}</b>">${flag(n,26)}<span>${esc(n.short.slice(0,3))}</span></th>`).join('')}</tr></thead><tbody>${L.map(a=>`<tr${a.id===player?' class="me"':''}><th>${flag(a,22)}${esc(a.short)}</th>${L.map(b=>{
+    if(a===b)return'<td class="dm-x"></td>';const pa=hasPact(a.id,b.id);
+    if(a.id===player||b.id===player){const o=a.id===player?b:a,v=relOf(o),gu=(P.gua||[]).includes(o.id);return`<td class="dm-r" style="--rc:${relCol(v)}" data-tip="${esc(relTipHTML(o))}">${pa?icon('pact',13):''}${gu?icon('tower',12):''}<b>${dSg(v)}</b></td>`}
+    return`<td data-tip="<b>${esc(a.short)} · ${esc(b.short)}</b>${pa?'Trade pact in force':'No trade pact'}">${pa?icon('pact',15):'<i class="dm-d"></i>'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+   <div class="dw-key"><span>${icon('pact',13)}Trade pact</span><span><b style="color:var(--good)">+</b>/<b style="color:var(--bad)">−</b> Their feeling towards you</span><span>${icon('tower',13)}Your guarantee</span></div>`}
+function dipHTML(P){const rk=xRank(),others=xNat().filter(n=>n.id!==player);
+  const L=dipSort==='rel'?others.sort((a,b)=>relOf(b)-relOf(a)):rk.filter(n=>n.id!==player);
+  const pc=P.pacts.length,head=`<h2>Diplomacy</h2>${tabsHTML([['pow','Powers','crown',others.length],['rel','Relations','handshake',pc?`${pc} pact${pc>1?'s':''}`:'']],dipTab,'dtab')}`;
+  if(dipTab==='rel')return head+`<div class="dp-intro">Who trades with whom, and how each power feels about you. Point at a power to see why.</div>${dipWeb(P)}<h3>Trade pacts and feelings</h3>${dipMatrix(P)}`;
+  return head+dipSumHTML(P,rk)+`<div class="dp-bar"><span class="dp-intro">Gifts and loans win goodwill. Trade pacts need relations 40+, guarantees 50+, and a Friendly neighbour (60+) may sell you a border state.</span><span class="dp-seg">${[['rank','By rank'],['rel','By relations']].map(([k,l])=>`<button data-dsort="${k}" class="${dipSort===k?'on':''}">${l}</button>`).join('')}</span></div><div class="dp-grid">${L.map(n=>dipCard(n,rk,P)).join('')}</div>`}
+function dipExtra(m){m.querySelectorAll('[data-dtab]').forEach(b=>b.onclick=()=>{dipTab=b.dataset.dtab;dipPanel()});
+  m.querySelectorAll('[data-dsort]').forEach(b=>b.onclick=()=>{dipSort=b.dataset.dsort;dipPanel()});
+  m.querySelectorAll('[data-bopen]').forEach(b=>b.onclick=()=>{const i=+b.dataset.bopen;dipBO.has(i)?dipBO.delete(i):dipBO.add(i);dipPanel()});
+  m.querySelectorAll('[data-bsel]').forEach(b=>b.onclick=()=>select(S[+b.dataset.bsel]));
+  m.querySelectorAll('[data-bbuy]').forEach(b=>b.onclick=()=>{buyFrom(S[+b.dataset.bbuy]);dipPanel()});
+  m.querySelectorAll('[data-bclaim]').forEach(b=>b.onclick=()=>{pressClaim(S[+b.dataset.bclaim]);dipPanel()});
+  m.querySelectorAll('[data-bback]').forEach(b=>b.onclick=()=>{backDown();dipPanel()})}
+// weekly refresh while open (not while the pointer is over it, so buttons do not move under the mouse)
+function dipWeek(){if(document.hidden||speed===3&&week%2)return;const d=$('dip');if(d&&d.style.display==='block'&&!d.matches(':hover'))dipPanel();if(ledDirtyW){ledDirtyW=0;const l=$('led');if(l&&l.style.display==='block'&&!l.matches(':hover'))ledPanel()}}
+
+/* ---- the Ledger ---- */
+var ledTab='gaz',ledTm=0,ledDirtyW=0;
+// notices arrive in bursts: redraw the open Ledger at most once per burst, and never under the pointer
+function ledSoon(){if(ledTm)return;ledTm=setTimeout(()=>{ledTm=0;const l=$('led');if(!l||l.style.display!=='block')return;if(l.matches(':hover')){ledDirtyW=1;return}ledPanel()},250)}
+const GZK=[[/leads the year/,'Industry','A record year'],[/^Hard times/,'Industry'],[/on the Grand exchange/,'The exchange'],[/^Bread is dear/,'Markets','Dear bread'],[/^Cheap bread/,'Markets'],[/^Gold fever/,'Mining'],[/^Idle hands/,'Labour'],[/foremost power/,'The powers']];
+function gzStory(s){const k=GZK.find(x=>x[0].test(s))||[0,'News'];let h,b=s;const c=s.indexOf(':');
+  const m=s.match(/^(.+?) (climbs|falls) (\d+)%/);if(m){h=`${m[1]} ${m[2]} ${m[3]}%`}else if(/foremost power/.test(s)){h=/^You remain/.test(s)?'Still first among the powers':/^You are now/.test(s)?'Your nation takes the lead':/is now/.test(s)?s.replace(/ is now.*/,' takes the lead'):s.replace(/ remains.*/,' holds its lead')}else if(c>0&&c<70){h=s.slice(0,c);b=s.slice(c+1).trim();b=b[0].toUpperCase()+b.slice(1)}else h=k[2]||k[1];
+  return{k:k[1],h,b}}
+function gazPage(){const P=NAT[player],z=P.gz,rk=xRank();
+  const yr=z?z.y:date.getFullYear(),st=z?z.h.map(gzStory):[];
+  let lead=st.findIndex(x=>x.k==='The powers'&&/now/.test(x.h));if(lead<0)lead=0;const L=st[lead],rest=st.filter((x,i)=>i!==lead);
+  const gs=['grain','coal','iron','steel','cloth','tools','machinery','oil'].filter(g=>G[g]&&price[g]!=null);
+  return`<div class="gz"><div class="gz-top"><span>No. ${Math.max(1,yr-1835)}</span><span>${z?`New Year ${yr+1}`:`${MON[date.getMonth()]} ${date.getFullYear()}`}</span><span>One penny</span></div>
+   <div class="gz-mast">The Aurelith Gazette</div><div class="gz-sub"><span>Trade</span>${icon('star',10)}<span>Industry</span>${icon('star',10)}<span>The powers</span></div>
+   <div class="gz-body"><div class="gz-main">${L?`<div class="gz-lead"><div class="gz-k">${esc(L.k)} · the year ${yr}</div><h4>${L.h}</h4><p class="${L.b.length>110?'gz-dc':''}">${L.b}</p></div>`
+     :`<div class="gz-lead"><div class="gz-k">Our first edition</div><h4>The Gazette goes to press at New Year</h4><p class="gz-dc">Each first of January we print the story of the year just ended: who grew, who slumped, what grew dear on the exchange, and who stands foremost among the powers. Until then our correspondents watch the markets below.</p></div>`}
+    ${rest.length?`<div class="gz-cols">${rest.map(x=>`<div class="gz-st"><div class="gz-k">${esc(x.k)}</div><h5>${x.h}</h5><p>${x.b}</p></div>`).join('')}</div>`:''}${(()=>{const D=LOG.filter(([d,t])=>d.endsWith(' '+yr)&&!/you chose|in review|completed in|Gazette|Welcome|saved|Best investments|Research|Policies|Open |idle|Guide|Press |You lead/i.test(t)&&t.length<170).slice(0,5);
+     return D.length?`<div class="gz-disp"><h6>From our correspondents · ${yr}</h6>${D.map(([d,t])=>`<p><b>${esc(d.split(' ').slice(0,2).join(' '))}.</b> ${esc(t)}</p>`).join('')}</div>`:''})()}</div>
+    <aside class="gz-side"><div class="gz-box"><h6>The exchange today</h6>${gs.map(g=>{const p=price[g],b=G[g][1],r=p/b;return`<div class="gz-pr"><span>${goodIcon(g,15)}${G[g][0]}</span><b>£${p.toFixed(2)}</b><i class="${r>1.05?'up':r<.95?'dn':''}">${r>1.05?'▲':r<.95?'▼':'·'}</i></div>`}).join('')}</div>
+     <div class="gz-box"><h6>Standing of the powers</h6>${rk.slice(0,6).map((n,i)=>`<div class="gz-pr${n.id===player?' me':''}"><span><em>${i+1}</em>${flag(n,16)}${esc(n.short)}</span><b>${f0(prestige(n))}</b></div>`).join('')}</div></aside></div></div>`}
+// the race of nations: a line chart of one measure for every power
+function lgChart(k){const L=NAT.filter(n=>(n.lh||[]).length>1);if(!L.length)return'<div class="lg-empty">'+icon('date',20)+'The chart fills in as the years pass: a point every half year.</div>';
+  const W=640,H=250,pl=50,pr=14,pt=12,pb=24,len=Math.max(...L.map(n=>n.lh.length)),vals=L.flatMap(n=>n.lh.map(p=>p[k]).filter(v=>v!=null));
+  let mx=Math.max(1,...vals),mn=k===2?Math.max(0,Math.floor(Math.min(...vals))-1):0;{const raw=(mx-mn)/5,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=raw);mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st;var tick=st}const span=Math.max(.1,mx-mn);
+  const yEnd=1836+week/52,yr=i=>yEnd-(len-1-i)/2,X=i=>pl+i/(len-1)*(W-pl-pr),Y=v=>H-pb-(v-mn)/span*(H-pt-pb);
+  const fmt=v=>k===1||k===4?(v>=1000?'£'+(v/1000).toFixed(v%1000?1:0)+'M':money(v)):k===2?String(+v.toFixed(1)):k===3?(v>=1000?(v/1000).toFixed(v%1000?1:0)+'M':f0(v)+'k'):f0(v);
+  const gy=[];for(let v=mn;v<=mx+tick/2;v+=tick)gy.push(v),y0=yr(0),xt=[];for(let y=Math.ceil(y0/10)*10;y<=yEnd;y+=10)xt.push(y);
+  const iOf=y=>(y-yEnd)*2+len-1;
+  const path=n=>n.lh.map((p,i)=>{const j=i+len-n.lh.length;return p[k]==null?'':`${i&&n.lh[i-1][k]!=null?'L':'M'}${X(j).toFixed(1)},${Y(p[k]).toFixed(1)}`}).join('');
+  const ord=[...L].sort((a,b)=>(a.id===player)-(b.id===player));
+  return`<svg class="lg-ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${LEDK[k]} of every power">${gy.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="lg-g"/><text x="${pl-6}" y="${(Y(v)+4).toFixed(1)}" class="lg-ax" text-anchor="end">${fmt(v)}</text>`).join('')}
+   ${xt.map(y=>{const x=X(iOf(y));return x<pl-1?'':`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pt}" y2="${H-pb}" class="lg-g v"/><text x="${x.toFixed(1)}" y="${H-6}" class="lg-ax" text-anchor="middle">${y}</text>`}).join('')}
+   ${ord.map(n=>{const me=n.id===player,lp=n.lh[n.lh.length-1][k];return`${me?`<path d="${path(n)}" fill="none" stroke="${n.col}" stroke-width="8" opacity=".18"/>`:''}<path d="${path(n)}" fill="none" stroke="${n.col}" stroke-width="${me?3:1.6}" stroke-linejoin="round" opacity="${me?1:.8}"><title>${esc(n.short)}</title></path>${lp!=null?`<circle cx="${X(len-1).toFixed(1)}" cy="${Y(lp).toFixed(1)}" r="${me?4.5:3}" fill="${n.col}" stroke="#0b1216"/>`:''}`}).join('')}</svg>`}
+function lgRankHTML(end){const rk=xRank(),top=Math.max(1,prestige(rk[0]));
+  return`<div class="lg-rk${end?' end':''}"><div class="lg-rh"><span></span><span>Power</span><span>Prestige</span><span>Output</span><span class="c-sol">Living</span><span class="c-pop">People</span><span class="c-st">States</span><span class="c-tc">Disc.</span></div>
+   ${rk.map((n,i)=>`<div class="lg-r${n.id===player?' me':''}" style="--nc:${n.col}"><span class="lg-md m${Math.min(i+1,4)}">${i+1}</span><span class="lg-nm">${flag(n,26)}<b>${esc(n.short)}</b>${n.id===player?'<em>you</em>':''}${HEG===n.id?icon('crown',13,'ic-c-gold'):''}</span>
+    <span class="lg-pp"><b>${f0(prestige(n))}</b><i style="width:${(prestige(n)/top*100).toFixed(1)}%"></i></span><span>${money(n.gdp||0)}</span><span class="c-sol">${(n.sol||0).toFixed(1)}</span><span class="c-pop">${popS(n.pop||0)}</span><span class="c-st">${n.states??mineOf(n).length}</span><span class="c-tc">${techN(n)}</span></div>`).join('')}</div>`}
+function lgLeg(k){const L=NAT.filter(n=>(n.lh||[]).length);return`<div class="lg-leg">${[...L].sort((a,b)=>(b.lh[b.lh.length-1][k]||0)-(a.lh[a.lh.length-1][k]||0)).map(n=>`<span class="${n.id===player?'me':''}"><i style="background:${n.col}"></i>${esc(n.short)}</span>`).join('')}</div>`}
+function powHTML(){const k=ledK;
+  return`<h3>Rank by prestige</h3>${lgRankHTML()}<h3>The race of nations</h3><div class="dp-seg lg-seg">${LEDK.map((l,i)=>`<button data-lk="${i}" class="${ledK===i?'on':''}">${l}</button>`).join('')}</div>${lgChart(k)}${lgLeg(k)}${k===4?'<div class="sm lg-note">What each power actually makes, valued at normal prices, so growth shows even while prices fall.</div>':''}`}
+function ntIcon(t){if(/completed in|construction|builders?/i.test(t))return['construction',''];if(/mastered|Breakthrough|discover/i.test(t))return['research',''];if(/you chose/.test(t))return['scroll',''];if(/Journal:/.test(t))return['journal',''];if(/in review/.test(t))return['date',''];if(/dear at|cheap|price/i.test(t)&&!/riot/i.test(t))return['coin',''];return toastIcon(t)}
+function noticeHTML(){const LL=LEDF?LOG.filter(([d,t])=>MILE.test(t)):LOG,nm=LOG.filter(([d,t])=>MILE.test(t)).length;
+  const seg=`<div class="dp-seg lg-seg">${[[0,'All notices',LOG.length],[1,'Decisions and milestones',nm]].map(([k,l,c])=>`<button data-lf="${k}" class="${LEDF===k?'on':''}">${l}<span class="tab-n">${c}</span></button>`).join('')}</div>`;
+  if(!LL.length)return seg+`<div class="lg-empty">${icon('ledger',20)}${LEDF?'No decisions or milestones yet. Your choices in events, ambitions fulfilled and great works finished are kept here.':'Nothing has happened yet.'}</div>`;
+  const by=[];for(const[d,t]of LL){const y=d.split(' ').pop();let g=by[by.length-1];if(!g||g.y!==y)by.push(g={y,r:[]});const l=g.r[g.r.length-1];if(l&&l[1]===t)l[2]++;else g.r.push([d,t,1])}
+  return seg+`<div class="nt">${by.map(g=>`<section class="nt-yr"><div class="nt-y"><span>${g.y}</span></div><div class="nt-l">${g.r.map(([d,t,c])=>{const[ic,cl]=ntIcon(t),mi=MILE.test(t);return`<div class="nt-r ${cl}${mi?' mi':''}"><span class="nt-ic">${icon(ic,15)}</span><span class="nt-d">${d.split(' ').slice(0,2).join(' ')}</span><span class="nt-t">${esc(t)}${c>1?`<em class="nt-x" data-tip="The same notice ${c} times in a row, latest shown">×${c}</em>`:''}</span></div>`}).join('')}</div></section>`).join('')}</div>`}
+function ledHTML(){if(player<0)return'<h2>Ledger</h2><div class="sm">Pick a nation first.</div>';const z=NAT[player].gz;
+  const body=ledTab==='pow'?powHTML():ledTab==='not'?noticeHTML():gazPage();
+  return`<h2>Ledger</h2>${tabsHTML([['gaz','Gazette','scroll',z?z.y:''],['pow','Great powers','crown',''],['not','Notices','ledger',LOG.length||'']],ledTab,'ltab')}${body}`}
+function ledExtra(m){m.querySelectorAll('[data-ltab]').forEach(b=>b.onclick=()=>{ledTab=b.dataset.ltab;ledPanel();m.scrollTop=0})}
+
+/* ---- decision events: consequences as a list with icons ---- */
+const CQI=[[/prestige/i,'prestige'],[/relations/i,'handshake'],[/£/,'treasury'],[/research|scholar|discover/i,'rp'],[/unrest|riot/i,'unrest'],[/living standard/i,'sol'],[/people|population|migra|settler|emigra/i,'population'],
+ [/levee/i,'b-levee'],[/idle|fire|flood/i,'warning'],[/railway|train/i,'train'],[/output|factor|mills|farm|mine|works/i,'gdp'],[/claim|yield|state/i,'claim'],[/pact|trade/i,'pact']];
+const CQBAD=/unrest|cost|upkeep|smoke|people leaving/i;
+function cqTone(s){const m=s.match(/([+−-])\s?£?\d/);if(!m)return/^costs|stand idle|lose|give way|resent/i.test(s)?'bad':/unrest.*falls|never flood/i.test(s)?'good':'';const up=m[1]==='+';return(CQBAD.test(s)?!up:up)?'good':'bad'}
+function cqHTML(p){p=p.trim();if(!p)return'';const md=p.match(/^(.+?) \(([^)]*)\): (.+)$/);
+  if(md&&md[1].includes('. ')){const k=md[1].lastIndexOf('. ');return cqHTML(md[1].slice(0,k+1))+cqHTML(p.slice(k+2))}
+  if(md){const fx=md[3].split(', ');const ic=(CQI.find(x=>x[0].test(md[3]))||[0,'scroll'])[1];
+    return`<span class="cq md">${icon(ic,15)}<span><b>${esc(md[1])}</b><em>${esc(md[2])}</em>${fx.map(f=>`<i class="${cqTone(f)}">${esc(f)}</i>`).join('')}</span></span>`}
+  const ic=(CQI.find(x=>x[0].test(p))||[0,'info'])[1];return`<span class="cq ${cqTone(p)}">${icon(ic,15)}<span>${esc(p)}</span></span>`}
+function evtCards(){const c=$('evtc');if(!c)return;for(const s of c.querySelectorAll('.opt>small:not(.cqd)')){const t=s.textContent;s.classList.add('cqd');s.innerHTML=t.split(' · ').map(cqHTML).join('')}
+  c.classList.add('evx')}
+new MutationObserver(evtCards).observe($('evtc'),{childList:true});
 
 
 
