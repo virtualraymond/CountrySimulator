@@ -7340,8 +7340,12 @@ function svLoadSlot(id){if(id==='resume'){if(svFresh()){const ok=loadGame();if(o
   if(!svFresh()){svGo(id);return Promise.resolve(true)}
   SV.busy=1;svRedraw();return svData(id).then(svUnpack).then(s=>JSON.parse(s)).then(o=>{SV.busy=0;return svLoadObj(o)}).catch(e=>{SV.busy=0;svRedraw();return!!svFail(e,'Loading')})}
 // export and import
-function svDownload(o,name){const b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);
-  a.download=(name||'ledger-save').replace(/[^\w\- ,]+/g,'').replace(/[ ,]+/g,'-').slice(0,60)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function svDownload(o,name){const fn=(name||'ledger-save').replace(/[^\w\- ,]+/g,'').replace(/[ ,]+/g,'-').slice(0,60)+'.json',b=new Blob([JSON.stringify(o)],{type:'application/json'});
+  // on claude.ai the page may not download directly: hand the file to the viewer's downloads capability (they confirm it)
+  if(window.claude&&typeof window.claude.use==='function'){window.claude.use('downloads').then(dl=>{if(!dl){svNote('warn','Saving files is not available in this view.');svRedraw();return}
+    return dl.save({filename:fn,data:b}).then(()=>{svNote('good',`Exported “${esc(fn)}”.`);svRedraw()})}).catch(e=>{if(e&&e.code==='declined')return;svNote('bad',e&&e.code==='rate_limited'?'A save is already waiting for your answer.':'The file could not be saved.');svRedraw()});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function svExport(id){if(id==='current'){const o=svSnap();if(o){o.mt=o.mt||{};svDownload(o,'ledger-'+svDefName())}return Promise.resolve()}
   if(id==='resume'){try{svDownload(JSON.parse(store.get()),'ledger-where-you-left-off')}catch(e){svNote('bad','That save could not be read.')}return Promise.resolve()}
   const m=(SV.list||[]).find(x=>x.id===id);return svData(id).then(svUnpack).then(s=>svDownload(JSON.parse(s),'ledger-'+(m?m.name:'save'))).catch(e=>svFail(e,'Exporting'))}
