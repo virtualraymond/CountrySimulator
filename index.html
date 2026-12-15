@@ -1769,6 +1769,68 @@ details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
 /* @@SLOT css-tips: package tips puts its CSS here */
 /* ---- end css-tips ---- */
 /* @@SLOT css-tut: package tut puts its CSS here */
+/* ===== Scenarios and first-time hints (pkg tut) ===== */
+#scnList{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101488,#05080bee)}
+#scnList>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:980px;width:100%;max-height:92%;overflow:auto;padding:22px 24px 18px;color:var(--ink)}
+#scnList h2{font:700 30px/1.15 Spectral,serif;color:#f3dfae;margin:0 0 4px;text-align:center}
+#scnList .scn-sub{text-align:center;color:var(--dim);margin:0 auto 14px;max-width:62ch;font-size:14px;line-height:1.5}
+.scn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.scn-c{position:relative;display:flex;flex-direction:column;background:#0000003a;border-radius:4px;box-shadow:0 0 0 1px #c9a24f66,0 6px 16px #0008;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.scn-c:hover{transform:translateY(-2px);box-shadow:0 0 0 1px #e3c27a,0 10px 24px #000a}
+.scn-hero{position:relative;height:120px;overflow:hidden;background:#0b1217}
+.scn-hero img,.scn-hero .ic{width:100%;height:100%;object-fit:cover;display:block}
+.scn-hero .ic{width:64px;height:64px;margin:28px auto;opacity:.6}
+.scn-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#101920ee)}
+.scn-tag{position:absolute;left:8px;bottom:6px;z-index:1;display:flex;align-items:center;gap:6px;font:700 12px Inter,sans-serif;color:#f3dfae;text-shadow:0 1px 2px #000}
+.scn-done{position:absolute;right:8px;top:8px;z-index:1;display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:700;background:#14301ae6;color:var(--pos);box-shadow:0 0 0 1px var(--pos)}
+.scn-b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.scn-b h3{margin:0;font:700 17px/1.2 Spectral,serif;color:#f3dfae;display:flex;align-items:center;gap:6px}
+.scn-b p{margin:0;font-size:13px;line-height:1.45;color:var(--ink)}
+.scn-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--dim)}.scn-meta span{display:inline-flex;align-items:center;gap:3px}
+.scn-goals{margin:2px 0 0;padding:0;list-style:none;font-size:12.5px;color:var(--dim)}.scn-goals li{display:flex;gap:5px;align-items:flex-start;line-height:1.35;margin-top:2px}
+.scn-goals .ic{flex:none;margin-top:1px;color:var(--info)}
+.scn-c .scn-go{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:5px}
+.scn-foot{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+#scnRow{display:flex;justify-content:flex-start;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+#scnRow button{display:inline-flex;align-items:center;gap:6px}
+/* the in-game scenario card */
+#scnBox{position:fixed;left:calc(var(--railW,84px) + 14px);top:calc(var(--topH,80px) + 12px);z-index:6;width:min(300px,calc(100% - var(--railW,84px) - 28px));background:var(--orn),var(--surf);box-shadow:var(--frame);border-radius:3px;padding:10px 12px 10px;font-size:13px;color:var(--ink);display:none}
+#scnBox .sb-h{display:flex;align-items:center;gap:6px;font:700 15px/1.2 Spectral,serif;color:#f3dfae;cursor:pointer;user-select:none}
+#scnBox .sb-h .ic{color:var(--fame);flex:none}#scnBox .sb-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scnBox .sb-h i{font-style:normal;color:var(--label);font-size:12px}
+#scnBox.min .sb-body{display:none}
+#scnBox .sb-yr{display:flex;align-items:center;gap:6px;margin:7px 0 4px;font-size:12px;color:var(--dim)}
+#scnBox .sb-yr .bar{flex:1}
+#scnBox .sb-g{display:grid;grid-template-columns:18px 1fr;gap:2px 6px;align-items:start;margin-top:6px;line-height:1.35}
+#scnBox .sb-g .ic{margin-top:1px}#scnBox .sb-g.ok>span{color:var(--pos)}#scnBox .sb-g .bar{grid-column:2;height:5px;margin-top:2px}
+#scnBox .sb-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}#scnBox .sb-btns button{font-size:12px;min-height:28px;padding:3px 9px;display:inline-flex;align-items:center;gap:4px}
+#scnEnd{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101466,#05080bdd)}
+#scnEnd>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:520px;width:100%;max-height:92%;overflow:auto;padding:0 0 16px;color:var(--ink)}
+#scnEnd .se-in{padding:12px 20px 0}
+#scnEnd h2{font:700 26px/1.15 Spectral,serif;color:#f3dfae;margin:4px 0;text-align:center}
+#scnEnd .se-v{text-align:center;font-weight:700;margin:2px 0 10px}
+#scnEnd table{width:100%;border-collapse:collapse;font-size:13px}#scnEnd td{padding:4px 6px;border-bottom:1px solid #ffffff12}#scnEnd td:nth-child(n+2){text-align:right;white-space:nowrap}
+#scnEnd td:first-child{display:flex;align-items:center;gap:5px}
+#scnEnd .se-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+/* "Why?" first-time hints */
+#tutHint{position:fixed;z-index:31;width:min(320px,calc(100vw - 16px));background:var(--orn),var(--surf);box-shadow:var(--frame),0 0 0 4px #7fb6d933;border-radius:3px;padding:11px 13px 10px;font-size:13.5px;line-height:1.45;color:var(--ink);display:none;animation:thIn .25s ease-out}
+@keyframes thIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#tutHint .th-k{display:flex;align-items:center;gap:6px;font:700 11px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--info)}
+#tutHint .th-t{display:flex;align-items:center;gap:6px;font:700 16px/1.2 Spectral,serif;color:#f3dfae;margin:3px 0 5px}
+#tutHint .th-t .ic{flex:none}
+#tutHint p{margin:0}#tutHint p+p{margin-top:5px}
+#tutHint .th-n{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
+#tutHint .th-n button{font-size:12.5px;min-height:28px;padding:3px 10px;display:inline-flex;align-items:center;gap:4px}
+#tutHint .th-off{margin-left:auto;background:none!important;border:0!important;box-shadow:none!important;color:var(--label,#b9a77f)!important;text-decoration:underline;padding:3px 2px!important;font-size:12px!important}
+#tutHint .th-ar{position:absolute;width:12px;height:12px;background:#1e2e39;transform:rotate(45deg);box-shadow:0 0 0 1px #b8934a}
+/* "Show me" spotlight ring */
+#tutRing{position:fixed;z-index:32;pointer-events:none;border-radius:6px;box-shadow:0 0 0 3px #f0d58a,0 0 0 7px #f0d58a55,0 0 0 9999px #05080b70;animation:trPulse 1.1s ease-in-out infinite;display:none}
+#tutRing b{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);white-space:nowrap;background:#f0d58a;color:#1a1208;font:700 12px Inter,sans-serif;padding:3px 9px;border-radius:10px}
+@keyframes trPulse{0%,100%{box-shadow:0 0 0 3px #f0d58a,0 0 0 7px #f0d58a55,0 0 0 9999px #05080b70}50%{box-shadow:0 0 0 3px #fff1c4,0 0 0 12px #f0d58a33,0 0 0 9999px #05080b70}}
+#tutHelpRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #c9a24f33;font-size:13px}
+#tutHelpRow button{font-size:12.5px;min-height:28px;padding:3px 10px}
+@media(prefers-reduced-motion:reduce){#tutRing{animation:none}#tutHint{animation:none}}
+@media(max-width:760px){#scnBox{left:8px;width:calc(100% - 16px);top:calc(var(--topH,60px) + 8px)}#scnList>.card{padding:16px 12px}.scn-grid{grid-template-columns:1fr}}
 /* ---- end css-tut ---- */
 /* @@SLOT css-anal: package anal puts its CSS here */
 /* ---- end css-anal ---- */
@@ -6563,6 +6625,338 @@ window.openStateScreen=openStateScreen;window.closeStateScreen=closeStateScreen;
 /* @@SLOT js-tips: package tips puts its new top-level code here */
 /* ---- end js-tips ---- */
 /* @@SLOT js-tut: package tut puts its new top-level code here */
+/* ===== Scenarios, test runs and first-time hints (pkg tut) =====
+   Full API and how to add a scenario: tools/SCENARIOS.md. Summary:
+   A) Scenarios: a scenario is {id,title,nation,seed,years,desc,art,setup(x),goals:[{id,text,icon,test(x),prog(x),keep}]}.
+      scenReg(s) adds one; scenLoad(id) starts it in place: the untouched opening world (captured at boot) is reloaded,
+      the game RNG (sd/R()) is seeded and Math.random is replaced by a seeded stream, the nation is started, then setup(x) runs.
+      While a scenario runs the normal save slot is never written (store is redirected); scenActive() tells other packages.
+      scenRun(years,{bot,choice,weeks,maxMs}) plays it headless and returns metrics; scenMetrics() / scenGoals().
+      Test API: window.__scen = {list, load, run, metrics, goals, active, reg, seed, hints}.
+      UI: "Practice scenarios" on the title screen (scenListShow()), the in-game scenario card (#scnBox) and the end card (#scnEnd).
+   C) First-time hints: TUT_HINTS; one "Why?" card at a time (#tutHint), once each (localStorage 'lon_hints'),
+      never during the first-run guide; tutHintsOn(v), tutHintsMute(v), tutHintShow(key,force).
+   Shared helpers for the tutorial chapters: tutSpot(target,{label,ms,pad}) / tutSpotOff() (Show me ring), tutShowMe(fn,sel,o), scenCtx() (incl. canBuild/build).
+   Hooks outside this slot: one line at the end of start-up calls tutBoot(). */
+const SCN={list:[],by:{},cur:null,pristine:null,mr:null,st:null,err:[],hint:null,lastW:-1,mute:0,poll:0};
+const SCN_BOOT='lon_scen_boot',SCN_DONE='lon_scen_done';
+const scnA=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+function scenActive(){return!!SCN.cur}
+function scenReg(s){if(!s||!s.id)return null;s.goals=s.goals||[];s.years=s.years||3;s.seed=s.seed==null?1847:s.seed;if(!SCN.by[s.id])SCN.list.push(s);else SCN.list[SCN.list.indexOf(SCN.by[s.id])]=s;SCN.by[s.id]=s;return s}
+function scenNat(q){if(typeof q==='number')return NAT[q]?q:-1;const s=String(q||'').toLowerCase();const n=NAT.find(n=>n.short.toLowerCase()===s||n.name.toLowerCase()===s);return n?n.id:-1}
+// seeded randomness: the game's own stream (sd, used by R()) is set, and Math.random follows a second seeded stream
+function scenRng(seed){let a=(seed>>>0)||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function scenSeed(seed){seed=(+seed|0)||1;sd=seed;if(!SCN.mr)SCN.mr=Math.random;Math.random=scenRng(seed^0x5bd1e995);return seed}
+function scenUnseed(){if(SCN.mr){Math.random=SCN.mr;SCN.mr=null}}
+// while a scenario runs, saves go nowhere, so the player's real game is never overwritten
+function scenStore(on){if(typeof store!=='object'||!store)return;if(on){if(!SCN.st){SCN.st={get:store.get,set:store.set,del:store.del};store.get=()=>null;store.set=()=>true;store.del=()=>{}}}else if(SCN.st){store.get=SCN.st.get;store.set=SCN.st.set;store.del=SCN.st.del;SCN.st=null}}
+// the opening world, captured once at start-up (save format), so any scenario can start from a clean 1836
+function scenCapture(){if(SCN.pristine)return SCN.pristine;if(player>=0||week!==0)return null;const p=player,q=QUIET;player=p>=0?p:0;QUIET=1;
+  try{if(typeof snapshotSave==='function'){const o=snapshotSave();SCN.pristine=o?(typeof o==='string'?o:JSON.stringify(o)):null}
+    if(!SCN.pristine){const s0=store.set;let raw=null;store.set=v=>{raw=v;return true};try{saveGame(true)}finally{store.set=s0}SCN.pristine=raw}}
+  catch(e){SCN.pristine=null}finally{player=p;QUIET=q}
+  // the save format leaves out working figures (last week's income, trade, research totals...), so the nations and states are copied whole as well
+  if(SCN.pristine)try{const pick=o=>{const r={};for(const k in o){if(k[0]==='_')continue;const v=o[k];if(typeof v!=='function')r[k]=v}return r};SCN.objs=JSON.stringify({N:NAT.map(pick),S:ST.map(pick)});SCN.glob={wa:WAGEAVG,jq:J_EVQ.slice()}}catch(e){SCN.objs=null}
+  return SCN.pristine}
+// put every nation and state back exactly as it was at start-up (caches, the keys starting with _, are cleared and rebuild themselves)
+function scenObjsRestore(){if(!SCN.objs)return;const o=JSON.parse(SCN.objs);const put=(x,d)=>{if(!x||!d)return;for(const k of Object.keys(x)){if(typeof x[k]==='function')continue;if(k[0]==='_'){x[k]=undefined;continue}if(!(k in d))delete x[k]}Object.assign(x,d)};
+  NAT.forEach((n,i)=>put(n,o.N[i]));ST.forEach((t,i)=>put(t,o.S[i]));
+  // module-level working state that is not in the save: world-event cooldowns, the wage average, queued journal events, a pending claim
+  for(const k in EVW)delete EVW[k];AIC=null;if(SCN.glob){WAGEAVG=SCN.glob.wa;J_EVQ.length=0;J_EVQ.push(...SCN.glob.jq)}}
+function scenApplyRaw(raw){const q=QUIET;QUIET=1;try{
+    if(typeof applySave==='function'){let o;try{o=JSON.parse(raw)}catch(e){return false}return!!applySave(o)}
+    const g0=store.get;store.get=()=>raw;try{return!!loadGame()}finally{store.get=g0}}
+  catch(e){scenErr(e);return false}finally{QUIET=q}}
+function scenErr(e){const m=String(e&&(e.stack||e.message)||e).split('\n').slice(0,3).join(' | ');if(SCN.err.length<30)SCN.err.push(m)}
+addEventListener('error',e=>{if(SCN.cur)scenErr(e.error||e.message)});
+addEventListener('unhandledrejection',e=>{if(SCN.cur)scenErr(e.reason)});
+// what a setup function gets: handy editors for the world (all take a state object, id or name)
+function scenCtx(){const n=player>=0?NAT[player]:null;const st=q=>q&&typeof q==='object'?q:typeof q==='number'?S[q]:ST.find(t=>t.name===q);
+  const touch=t=>{t._rc=undefined;PMV++};
+  return{n,NAT,ST,S,G,B,price,avail,util,st,cap:n?S[n.cap]:null,mine:()=>n?mineOf(n):[],
+    setB(t,k,v){t=st(t);if(!t)return;if(v>0)t.b[k]=v;else delete t.b[k];touch(t)},
+    addB(t,k,d){t=st(t);if(!t)return;this.setB(t,k,Math.max(0,(t.b[k]||0)+d))},
+    setRes(t,g,tot,disc){t=st(t);if(!t)return;t.res[g]={tot,disc:disc==null?tot:disc};touch(t)},
+    unrest(t,v){t=st(t);if(t)t.unr=clamp(v,0,1)},
+    tax(v){if(!n)return;n.tax=v;const s=$('tax');if(s)s.value=String(v)},
+    treas(v){if(n)n.treas=v},
+    law(g,o,who){const m=who||n;if(!m)return;m.pol=m.pol||{};m.pol[g]=o;PMV++},
+    tech(k,who){const m=who||n;if(m&&TK[k]){m.tech[k]=1;PMV++}},
+    price(g,v){price[g]=v},
+    canBuild(t,k){t=st(t);return n&&t?canBuild(n,t,k)||'':'No game'},  // '' = allowed, else the reason in words
+    build(t,k){t=st(t);return!!(n&&t&&build(n,t,k)!==false)},  // queue one level as the player would (pays the cost)
+    mod(target,spec){return typeof addMod==='function'?addMod(target,spec):null},
+    world(fn){for(const t of ST)if(!t.dead)fn(t)},
+    owned(fn){for(const t of ST)if(n&&t.owner===n.id)fn(t)},
+    lv:k=>n?lvls(n,k):0,
+    queued:(k,t)=>n?n.q.filter(c=>c.k===k&&(!t||c.s===st(t).id)).length:0,
+    prod:g=>n?prodOf(n,g):0,levels:()=>n?scenLevels(n):0,start:SCN.cur&&SCN.cur.x0||{gdp:1,levels:0,farms:0,iron:0,grain:1}}}
+// let the market find its level after a setup, without moving time (the same pass the game runs at start-up)
+function scenPrime(){for(let i=0;i<6;i++){const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0}for(const t of ST)stateEco(t,S2,D2);
+    for(const g of GK){avail[g]=D2[g]>0?Math.min(1,S2[g]/D2[g]):1;price[g]=g==='gold'?G.gold[1]:G[g][1]*Math.pow(clamp((D2[g]+2)/(S2[g]+2),.3,3.5),.75)}lastS=S2;lastD=D2}
+  for(const g of GK)PH[g]=[price[g]];
+  for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.pop=mine.reduce((a,t)=>a+t.pop,0);n.states=mine.length;n.gdp=mine.reduce((a,t)=>a+t.gdp,0);n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}}
+// start a scenario in place. o.fresh: reload the page first (the strictest clean start)
+function scenLoad(id,o){o=o||{};const s=SCN.by[id];if(!s)return{error:'No scenario '+id};
+  if(o.fresh){try{sessionStorage.setItem(SCN_BOOT,id)}catch(e){}location.reload();return{reloading:true}}
+  const k=scenNat(s.nation);if(k<0)return{error:'Unknown nation '+s.nation};
+  const raw=scenCapture();if(!raw){try{sessionStorage.setItem(SCN_BOOT,id)}catch(e){}location.reload();return{reloading:true}}
+  scenStore(true);SCN.err.length=0;
+  // close whatever is open
+  try{if(typeof closeScreen==='function')closeScreen()}catch(e){}if(evtOpen){$('evt').style.display='none';evtOpen=false}
+  for(const id2 of['end','help','scnList','scnEnd'])if($(id2))$(id2).style.display='none';if($('pmPop'))$('pmPop').style.display='none';tutHintHide();tutSpotOff();
+  setSpeed(0);window.__lastPE=null;
+  scenObjsRestore();if(!scenApplyRaw(raw)){scenStore(false);return{error:'The opening world could not be loaded'}}
+  DIFF=s.diff||'std';LOG.length=0;scenSeed(s.seed);
+  const q=QUIET;QUIET=1;try{start(k)}finally{QUIET=q}
+  tutI=-1;tutShow();
+  SCN.cur={id:s.id,s,w0:week,done:{},endShown:0,test:!!o.test,m0:null};
+  try{if(s.setup)s.setup(scenCtx())}catch(e){scenErr(e)}
+  scenPrime();SCN.cur.x0=scenStartX();SCN.cur.m0=scenMetrics(true);
+  try{ui();if(sel)panel();draw()}catch(e){scenErr(e)}
+  if(!o.test){toast(`Scenario: ${s.title}. ${s.brief||'Press ▶ to let time run.'}`,{kind:'info',icon:'scroll'})}
+  scenBox();return{ok:true,id:s.id,nation:NAT[k].short,seed:s.seed,years:s.years,date:scenDate()}}
+const scenDate=()=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+// goals: done once met (sticky), except keep:true goals, which must still hold at the end
+function scenGoals(){const c=SCN.cur;if(!c||player<0)return[];const x=scenCtx();return c.s.goals.map((g,i)=>{const id=g.id||'g'+i;let ok=false,p=0;
+  try{ok=!!g.test(x)}catch(e){}try{p=g.prog?clamp(+g.prog(x)||0,0,1):ok?1:0}catch(e){p=0}
+  if(ok&&!g.keep)c.done[id]=1;const done=g.keep?ok:!!c.done[id]||ok;return{id,text:g.text,icon:g.icon||'check',keep:!!g.keep,done,prog:done?1:p}})}
+function scenMetrics(lite){if(player<0)return{error:'No game running'};const n=NAT[player],mine=ST.filter(t=>t.owner===player);
+  const live=NAT.filter(x=>!x.dead),rank=[...live].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;
+  let pu=0,pp=0,mx=0,mxs='';for(const t of mine){const u=t.unr||0;pu+=u*t.pop;pp+=t.pop;if(u>mx){mx=u;mxs=t.name}}
+  const r2=v=>Math.round(v*100)/100;
+  const m={scenario:SCN.cur?SCN.cur.id:null,seed:SCN.cur?SCN.cur.s.seed:null,nation:n.short,date:scenDate(),week,
+    years:SCN.cur?r2((week-SCN.cur.w0)/52):null,treasury:Math.round(n.treas),income:Math.round(n.inc||0),gdp:Math.round(n.gdp||0),sol:r2(n.sol||0),
+    rank,prestige:prestige(n),jobless:r2(jobless(n)),unrest:{avg:r2(pp?pu/pp:0),max:r2(mx),state:mxs},pop:Math.round(n.pop||0),states:mine.length,
+    techs:techN(n),levels:mine.reduce((a,t)=>a+Object.values(t.b).reduce((x,v)=>x+(+v||0),0),0),queue:n.q.length,tax:n.tax};
+  if(lite)return m;
+  // NaN check: every number above, every nation's core numbers, prices, and the text on screen
+  const bad=[];const chk=(k,v)=>{if(typeof v==='number'&&!isFinite(v))bad.push(k)};
+  for(const k in m)chk(k,m[k]);for(const x of NAT)for(const k of['treas','gdp','sol','pop','inc'])chk(x.short+'.'+k,x[k]);
+  for(const g of GK){chk('price.'+g,price[g]);chk('avail.'+g,avail[g])}for(const t of mine){chk(t.name+'.unr',t.unr||0);chk(t.name+'.sol',t.sol)}
+  const txt=(document.body.innerText||'').match(/[^\n]{0,30}\b(NaN|undefined|Infinity)\b[^\n]{0,30}/g)||[];
+  m.goals=scenGoals();m.errors=SCN.err.slice();m.nan={ok:!bad.length&&!txt.length,values:bad.slice(0,12),text:txt.slice(0,6)};
+  // a signature of the whole world: two runs with the same seed and choices give the same number
+  let h=0;for(const x of NAT){h=(h*31+Math.round(x.treas||0))|0;h=(h*31+Math.round(x.gdp||0))|0}for(const g of GK)h=(h*31+Math.round(price[g]*100))|0;m.sig=h>>>0;
+  if(SCN.cur&&SCN.cur.m0){const a=SCN.cur.m0;m.change={treasury:m.treasury-a.treasury,gdp:m.gdp-a.gdp,sol:r2(m.sol-a.sol),rank:a.rank-m.rank,jobless:r2(m.jobless-a.jobless)}}
+  return m}
+function scenPickEvt(choice){const o=[...document.querySelectorAll('#evtc .opt')].filter(b=>!b.disabled);if(!o.length){$('evt').style.display='none';evtOpen=false;return}
+  const i=choice==='first'?0:typeof choice==='number'?Math.min(o.length-1,choice):o.length-1;o[i].click()}
+// play headless: years (or o.weeks) of ticks, events answered by o.choice ('last' default, 'first' or an index); o.bot uses __dbg.auto in the debug build
+function scenRun(years,o){o=o||{};if(player<0)return{error:'No game running'};const wk=Math.max(0,Math.round(o.weeks!=null?o.weeks:(years==null?1:years)*52));
+  setSpeed(0);if(SCN.cur)SCN.cur.endShown=1;const t0=performance.now(),lim=o.maxMs||30000,bot=o.bot&&window.__dbg&&typeof __dbg.auto==='function';let done=0;
+  for(let i=0;i<wk&&!ended;i++){if(evtOpen)scenPickEvt(o.choice);
+    try{if(bot)__dbg.auto(1,o.bot===true?{}:o.bot);else tick()}catch(e){scenErr(e)}done++;if(performance.now()-t0>lim)break}
+  if(evtOpen)scenPickEvt(o.choice);
+  try{ui();if(sel)panel();draw();scenBox()}catch(e){scenErr(e)}
+  return Object.assign(scenMetrics(),{ran:done,ms:Math.round(performance.now()-t0),ended:!!ended})}
+function scenDoneGet(){try{return JSON.parse(localStorage.getItem(SCN_DONE)||'{}')||{}}catch(e){return{}}}
+function scenDoneSet(id){const d=scenDoneGet();d[id]=1;try{localStorage.setItem(SCN_DONE,JSON.stringify(d))}catch(e){}}
+function scenArt(s,w){const a=s.art||{};if(a.ev&&typeof art==='function')return art('ev-'+a.ev,{w,h:Math.round(w*2/3),cls:'art-wide',fallbackIcon:a.icon||'scroll'});
+  if(a.b&&typeof bArt==='function')return bArt(a.b,96);if(a.good&&typeof goodArt==='function')return goodArt(a.good,96);return icon(a.icon||'scroll',64)}
+
+/* ---- the scenarios ---- */
+// grain deposits, farms and others are edited in place; numbers were tuned so each problem is visible in week 1
+scenReg({id:'tax-cascoren',title:'High taxes in Cascoren',nation:'Cascoren',seed:1101,years:3,art:{ev:'parliament',icon:'tax'},
+  desc:'Cascoren starts on high taxes. The treasury fills fast, but people live worse. Can you grow the economy before unrest takes hold?',
+  brief:'Taxes are high. Watch living standards and decide when to lower them.',
+  setup:x=>{x.tax(.3)},
+  goals:[{id:'cash',text:'Build up £6,000 in the treasury',icon:'treasury',test:x=>x.n.treas>=6000,prog:x=>x.n.treas/6000},
+    {id:'gdp',text:'Raise output by 20%',icon:'gdp',test:x=>x.n.gdp>=x.start.gdp*1.2,prog:x=>(x.n.gdp/x.start.gdp-1)/.2},
+    {id:'calm',text:'Keep every state below 25% unrest',icon:'unrest',keep:1,test:x=>x.mine().every(t=>(t.unr||0)<.25)}]});
+scenReg({id:'revolt',title:'A state near revolt',nation:'Cascoren',seed:2202,years:2,art:{ev:'strike',icon:'unrest'},
+  desc:'Valmaray is close to breaking away: wages are low and agitators are busy. Calm it before unrest reaches 100%.',
+  brief:'Valmaray is close to revolt. Click it on the map to see why.',
+  setup:x=>{const t=x.st('Valmaray');x.unrest(t,.7);x.mod(t,{id:'scen_agit',name:'Agitators',icon:'unrest',desc:'Agitators stir up the workers of this state.',weeks:26,fx:{unrest:.006,sol:-.15}})},
+  goals:[{id:'keep',text:'Keep Valmaray',icon:'flag',keep:1,test:x=>x.st('Valmaray').owner===x.n.id},
+    {id:'low',text:'Bring unrest in Valmaray below 30%',icon:'unrest',test:x=>x.st('Valmaray').owner===x.n.id&&(x.st('Valmaray').unr||0)<.3,prog:x=>(.7-(x.st('Valmaray').unr||0))/.4}]});
+scenReg({id:'cloth-glut',title:'Cloth glut',nation:'Cascoren',seed:3303,years:3,art:{ev:'expo',good:'cloth'},
+  desc:'Mills across Aurelith make far more cloth than anyone wants. Your new mills stand half idle. Find something better to build.',
+  brief:'Cloth is cheap and your mills stand idle. Look for goods that are dear.',
+  setup:x=>{x.addB('Jorosum','textile',4);x.addB('Ostosten','textile',3);let c=0;x.world(t=>{if(t.owner>=0&&t.owner!==x.n.id&&c<10&&(t.b.farm||t.b.textile)){x.addB(t,'textile',3);c++}})},
+  goals:[{id:'gdp',text:'Raise output by 15%',icon:'gdp',test:x=>x.n.gdp>=x.start.gdp*1.15,prog:x=>(x.n.gdp/x.start.gdp-1)/.15},
+    {id:'other',text:'Start 3 buildings that do not make cloth',icon:'construction',test:x=>x.n.q.filter(c=>c.k!=='textile').length+Math.max(0,x.levels()-x.start.levels)>=3,prog:x=>(x.n.q.filter(c=>c.k!=='textile').length+Math.max(0,x.levels()-x.start.levels))/3}]});
+scenReg({id:'rich-idle',title:'A rich, idle treasury',nation:'Cascoren',seed:4404,years:3,art:{ev:'goldrush',icon:'treasury'},
+  desc:'The treasury holds £15,000 and nothing is being built. Money in the vault earns nothing. Put it to work.',
+  brief:'You have £15,000 and idle builders. Open the construction screen or a state.',
+  setup:x=>{x.treas(15000)},
+  goals:[{id:'crews',text:'Put every builder crew to work',icon:'construction',test:x=>x.n.q.length>=slots(x.n),prog:x=>x.n.q.length/Math.max(1,slots(x.n))},
+    {id:'gdp',text:'Raise output by 30%',icon:'gdp',test:x=>x.n.gdp>=x.start.gdp*1.3,prog:x=>(x.n.gdp/x.start.gdp-1)/.3}]});
+scenReg({id:'food-short',title:'Food shortage',nation:'Cascoren',seed:5505,years:3,art:{ev:'famine',good:'grain'},
+  desc:'Half the farms of Aurelith have failed. Bread is dear everywhere and living standards are falling. Grow more grain.',
+  brief:'Bread is dear. Build farms where there is good soil.',
+  setup:x=>{x.world(t=>{if(t.b.farm)x.setB(t,'farm',Math.floor(t.b.farm/2))});x.treas(2500)},
+  goals:[{id:'farms',text:'Build 3 more farm levels',icon:'b-farm',test:x=>x.lv('farm')+x.queued('farm')>=x.start.farms+3,prog:x=>(x.lv('farm')+x.queued('farm')-x.start.farms)/3},
+    {id:'price',text:'Bring grain back under 130% of its normal price',icon:'grain',test:x=>price.grain<=G.grain[1]*1.3,prog:x=>clamp((x.start.grain-price.grain)/Math.max(.01,x.start.grain-G.grain[1]*1.3),0,1)}]});
+scenReg({id:'coal-unused',title:'An unused coal deposit',nation:'Cascoren',seed:6606,years:2,art:{ev:'smoke',b:'coal'},
+  desc:'Garranova sits on a rich coal seam that nobody mines. Coal is dear on the exchange. Open the state and build a mine.',
+  brief:'Garranova has coal and no mine. Click it, then open its Buildings screen.',
+  setup:x=>{x.world(t=>{if(t.b.coal)x.setB(t,'coal',Math.floor(t.b.coal/2))});x.setRes('Garranova','coal',14,12);x.setB('Garranova','coal',0)},
+  goals:[{id:'mine',text:'Build a coal mine in Garranova',icon:'b-coal',test:x=>(x.st('Garranova').b.coal||0)+x.queued('coal','Garranova')>0},
+    {id:'out',text:'Mine 5 coal a week',icon:'coal',test:x=>x.prod('coal')>=5,prog:x=>x.prod('coal')/5}]});
+scenReg({id:'iron-short',title:'Steel without iron',nation:'Cascoren',seed:7707,years:3,art:{ev:'railway',b:'steel'},
+  desc:'Your new steel works in Jorosum stand short of iron. Find the bottleneck and fix it.',
+  brief:'Your steel works lack iron. Hover over iron to see who makes it.',
+  setup:x=>{x.setB('Jorosum','steel',2);x.setB('Zanaror','iron',0);x.world(t=>{if(t.b.iron)x.setB(t,'iron',Math.floor(t.b.iron/2))});x.treas(3000)},
+  goals:[{id:'mine',text:'Build an iron mine',icon:'b-iron',test:x=>x.lv('iron')+x.queued('iron')>x.start.iron,prog:x=>x.lv('iron')+x.queued('iron')>x.start.iron?1:0},
+    {id:'steel',text:'Make 6 steel a week',icon:'steel',test:x=>x.prod('steel')>=6,prog:x=>x.prod('steel')/6}]});
+// the start figures goals compare against (taken once the setup has run)
+const scenLevels=n=>mineOf(n).reduce((a,t)=>a+Object.values(t.b).reduce((x,v)=>x+(+v||0),0),0);
+const scenStartX=()=>{const n=NAT[player];return{gdp:n.gdp||1,levels:scenLevels(n),farms:lvls(n,'farm'),iron:lvls(n,'iron'),grain:price.grain}};
+
+/* ---- scenario screens ---- */
+function scenListShow(on){let el=$('scnList');if(on===false){if(el)el.style.display='none';return}
+  if(!el){el=document.createElement('div');el.id='scnList';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Practice scenarios');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-scn]');if(b){scenListShow(false);scenLoad(b.dataset.scn);return}if(e.target===el||e.target.closest('[data-scnx]'))scenListShow(false)})}
+  const D=scenDoneGet();
+  el.innerHTML=`<div class="card"><h2>Practice scenarios</h2><p class="scn-sub">Short set-ups that drop you into one problem. Each runs for a few years, then shows how you did. Your saved game is not touched.</p><div class="scn-grid">${SCN.list.filter(s=>!s.hidden).map(s=>{const k=scenNat(s.nation),n=NAT[k];
+    return`<div class="scn-c"><div class="scn-hero">${scenArt(s,384)}<span class="scn-tag">${n&&typeof flag==='function'?flag(n,20):''}${n?esc(n.short):''}</span>${D[s.id]?`<span class="scn-done">${icon('check',12)} Done</span>`:''}</div>
+      <div class="scn-b"><h3>${esc(s.title)}</h3><p>${esc(s.desc||'')}</p><div class="scn-meta"><span data-tip="How long the scenario runs">${icon('date',13)} ${s.years} years</span><span data-tip="The same seed gives the same luck every time">${icon('info',13)} Seed ${s.seed}</span></div>
+      <ul class="scn-goals">${s.goals.map(g=>`<li>${icon(g.icon||'check',13)}<span>${esc(g.text)}${g.keep?' <i>(to the end)</i>':''}</span></li>`).join('')}</ul>
+      <button class="scn-go" data-scn="${scnA(s.id)}">${icon('play',14)} Play</button></div></div>`}).join('')}</div>
+    <div class="scn-foot"><button data-scnx="1">Close</button></div></div>`;
+  el.style.display='flex';const f=el.querySelector('[data-scn]');if(f)f.focus()}
+function scenBox(){let el=$('scnBox');const c=SCN.cur;if(!c||player<0){if(el)el.style.display='none';return}
+  if(!el){el=document.createElement('div');el.id='scnBox';el.setAttribute('role','region');el.setAttribute('aria-label','Scenario');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const a=e.target.closest('[data-sb]');if(!a)return;const k=a.dataset.sb;
+      if(k==='min'){el.classList.toggle('min');return}
+      if(k==='yr'){a.disabled=true;a.textContent='Running…';setTimeout(()=>{const keep=SCN.cur.endShown;scenRun(1);SCN.cur.endShown=keep;scenTick(true)},30);return}
+      if(k==='again'){scenLoad(c.id);return}if(k==='list'){scenListShow(true);return}if(k==='title'){location.reload()}})}
+  const G0=scenGoals(),wk=week-c.w0,tot=c.s.years*52;
+  const bar=(f,t)=>typeof pctBar==='function'?pctBar(f,{tone:t}):`<div class="bar"><i style="width:${Math.round(clamp(f,0,1)*100)}%"></i></div>`;
+  const mn=el.classList.contains('min');
+  el.innerHTML=`<div class="sb-h" data-sb="min" role="button" tabindex="0" aria-expanded="${!mn}" data-tip="Click to fold or unfold">${icon('scroll',16)}<span>${esc(c.s.title)}</span><i>${mn?'▸':'▾'}</i></div>
+    <div class="sb-body"><div class="sb-yr" data-tip="The scenario ends after ${c.s.years} years and shows how you did. You may keep playing after that.">${icon('date',13)}${Math.min(c.s.years,Math.floor(wk/52)+1)}/${c.s.years} yr${bar(wk/tot,'info')}</div>
+    ${G0.map(g=>`<div class="sb-g${g.done?' ok':''}">${icon(g.done?'check':g.icon,14)}<span>${esc(g.text)}${g.keep?' <i style="color:var(--dim)">(to the end)</i>':''}</span>${g.done?'':bar(g.prog,g.prog>=.75?'pos':'info')}</div>`).join('')}
+    <div class="sb-btns"><button data-sb="yr" data-tip="Let one year pass at once (the game decides events for you)">${icon('fast',13)} Skip a year</button><button data-sb="again" data-tip="Start this scenario again from the beginning">${icon('timer',13)} Restart</button><button data-sb="list" data-tip="Pick another scenario">${icon('scroll',13)} Scenarios</button><button data-sb="title" data-tip="Leave the scenario and return to the title screen">${icon('close',13)} Title</button></div></div>`;
+  el.style.display='block'}
+function scenEnd(){const c=SCN.cur;if(!c)return;c.endShown=1;setSpeed(0);const m=scenMetrics(),a=c.m0,G0=m.goals,win=G0.every(g=>g.done);if(win)scenDoneSet(c.id);
+  let el=$('scnEnd');if(!el){el=document.createElement('div');el.id='scnEnd';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-se]');if(!b)return;const k=b.dataset.se;el.style.display='none';if(k==='again')scenLoad(SCN.cur.id);else if(k==='list')scenListShow(true);else if(k==='title')location.reload();else scenBox()})}
+  const dl=(v,f,inv)=>typeof delta==='function'?delta(v,{fmt:f,invert:inv}):(v>0?'+':'')+v;
+  const row=(ic,l,v0,v1,d)=>`<tr><td>${icon(ic,14)}${l}</td><td>${v0}</td><td>${v1}</td><td>${d}</td></tr>`;
+  el.innerHTML=`<div class="card">${c.s.art&&c.s.art.ev&&typeof evArt==='function'?evArt(c.s.art.ev):''}<div class="se-in"><h2>${esc(c.s.title)}</h2>
+   <div class="se-v" style="color:var(${win?'--pos':'--warn'})">${icon(win?'star':'info',16)} ${win?'Every goal met. Well done!':`${G0.filter(g=>g.done).length} of ${G0.length} goals met`}</div>
+   <table><tr><td></td><td>Start</td><td>Now</td><td>Change</td></tr>
+   ${row('treasury','Treasury',money(a.treasury),money(m.treasury),dl(m.treasury-a.treasury,'money'))}
+   ${row('gdp','Output a week',money(a.gdp),money(m.gdp),dl(a.gdp?(m.gdp/a.gdp-1):0,'pct'))}
+   ${row('sol','Living standard',a.sol.toFixed(1),m.sol.toFixed(1),dl(+(m.sol-a.sol).toFixed(1),'dec1'))}
+   ${row('prestige','Prestige rank','#'+a.rank,'#'+m.rank,dl(a.rank-m.rank,'int'))}
+   ${row('worker','Jobless',Math.round(a.jobless*100)+'%',Math.round(m.jobless*100)+'%',dl(Math.round((m.jobless-a.jobless)*100)/100,'pct',true))}
+   ${row('unrest','Highest unrest',Math.round(a.unrest.max*100)+'%',Math.round(m.unrest.max*100)+'%',dl(Math.round((m.unrest.max-a.unrest.max)*100)/100,'pct',true))}</table>
+   <div class="sb-goals" style="margin-top:10px">${G0.map(g=>`<div style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(${g.done?'--pos':'--dim'})">${icon(g.done?'check':'cross',14)}${esc(g.text)}</div>`).join('')}</div>
+   <div class="se-btns"><button data-se="keep">${icon('play',13)} Keep playing</button><button data-se="again">${icon('timer',13)} Try again</button><button data-se="list">${icon('scroll',13)} Other scenarios</button><button data-se="title">${icon('close',13)} Title screen</button></div></div></div>`;
+  el.style.display='flex'}
+function scenTick(force){const c=SCN.cur;if(!c||player<0)return;if(!force&&$('scnBox')&&$('scnBox').matches(':hover'))return;scenBox();if(!c.endShown&&!c.test&&week-c.w0>=c.s.years*52)scenEnd()}
+
+/* ---- "Show me": a pulsing ring around a control ---- */
+let TSPOT=null;
+function tutSpot(target,o){o=o||{};tutSpotOff();const el=typeof target==='string'?document.querySelector(target):target;if(!el||!el.getBoundingClientRect)return false;
+  try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}let r=$('tutRing');if(!r){r=document.createElement('div');r.id='tutRing';r.setAttribute('aria-hidden','true');document.body.appendChild(r)}
+  r.innerHTML=o.label?`<b>${esc(o.label)}</b>`:'';const pad=o.pad==null?4:o.pad,t0=performance.now(),ms=o.ms||4500;
+  const step=()=>{if(!TSPOT)return;const b=el.getBoundingClientRect();if(!el.isConnected||b.width===0&&b.height===0||performance.now()-t0>ms){tutSpotOff();return}
+    r.style.cssText=`display:block;left:${b.left-pad}px;top:${b.top-pad}px;width:${b.width+pad*2}px;height:${b.height+pad*2}px`;TSPOT.raf=requestAnimationFrame(step)};
+  TSPOT={el,raf:0};step();const off=()=>{removeEventListener('pointerdown',off,true);tutSpotOff()};setTimeout(()=>addEventListener('pointerdown',off,true),60);return true}
+function tutSpotOff(){if(TSPOT){cancelAnimationFrame(TSPOT.raf);TSPOT=null}const r=$('tutRing');if(r)r.style.display='none'}
+// run an action (open a screen), then ring the control once it has drawn; sel may be a list tried in order
+function tutShowMe(fn,sel,o){try{if(fn)fn()}catch(e){}setTimeout(()=>{for(const s of[].concat(sel||[])){const el=typeof s==='function'?s():document.querySelector(s);if(hVis(el)&&tutSpot(el,o))return}},280)}
+
+/* ---- first-time "Why?" hints ---- */
+const HKEY='lon_hints';
+const HS=(()=>{try{const o=JSON.parse(localStorage.getItem(HKEY)||'{}');return{seen:o.seen||{},off:!!o.off}}catch(e){return{seen:{},off:false}}})();
+function hsSave(){try{localStorage.setItem(HKEY,JSON.stringify(HS))}catch(e){}}
+const hVis=el=>{if(!el)return null;const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.bottom>0&&b.top<innerHeight&&el.offsetParent!==null||getComputedStyle(el).position==='fixed'&&b.width>0?el:null};
+const hQ=(...s)=>{for(const x of s){const el=typeof x==='function'?x():document.querySelector(x);if(hVis(el))return el}return null};
+const hGood=g=>esc(G[g][0].toLowerCase());
+// each: k, ic, t (title), when(n) -> false or a context object, at(c) -> anchor element, body(c) -> html, show(c) -> Show me action. dom:true = checked on every poll (UI states)
+const TUT_HINTS=[
+ {k:'event',dom:1,ic:'scroll',t:'A decision awaits',when:()=>evtOpen&&$('evt').style.display!=='none'&&{},at:()=>hQ('#evtc'),
+  body:()=>`<p>Events ask you to choose. Under each option you can read what it costs and what it does.</p><p>Greyed options cost more than you have. Time stays paused until you choose.</p>`,show:()=>tutShowMe(null,'#evtc .opt:not([disabled])',{label:'Your options'})},
+ {k:'pmlock',dom:1,ic:'lock',t:'Why is this method locked?',when:()=>{const el=hQ('#pmPop .pm-st.lk');return el?{el}:false},at:c=>c.el,
+  body:()=>`<p>Each way of working needs something first: a discovery, a law, or a few weeks after the last change.</p><p>The label on the card says what is missing. Research or a new law opens it.</p>`,show:c=>tutSpot(c.el,{label:'What it needs'})},
+ {k:'deficit',ic:'treasury',t:'Spending more than you earn',when:n=>week>3&&(n.inc||0)<-5&&{inc:n.inc},at:()=>hQ(()=>$('sTreas')&&$('sTreas').closest('.stat')),
+  body:c=>`<p>Last week the treasury fell by <b>${money(-c.inc)}</b>. Building, law campaigns and decrees cost money every week.</p><p>Raise taxes, build things that earn, or cut spending. My nation shows the weekly budget.</p>`,
+  show:()=>tutShowMe(()=>{if(typeof showNation==='function')showNation()},['#nat','#bNation'],{label:'Weekly budget'})},
+ {k:'food',ic:'grain',t:'Bread is short',when:()=>week>3&&avail.grain<.88&&{},at:()=>hQ('[data-oal="food"]','#bMarket'),
+  body:()=>`<p>Aurelith grows less grain than people want, so bread is dear. Food weighs most in living standards, so everyone lives worse.</p><p>Farms in states with good soil pay well now.</p>`,
+  show:()=>tutShowMe(()=>{if(typeof goodPanel==='function')goodPanel('grain')},'#panel',{label:'Grain'})},
+ {k:'input',ic:'warning',t:'Your plants are short of something',when:n=>{if(week<4||typeof outShort!=='function')return false;const r=outShort(n)[0];return r&&r.loss>3?r:false},at:c=>hQ(`[data-oal="in-${c.g}"]`,'#bMarket'),
+  body:c=>{const ks=Object.keys(c.plants||{}).slice(0,2).map(k=>esc(B[k].n.toLowerCase())+'s');return`<p>Your ${ks.join(' and ')||'plants'} need ${hGood(c.g)} to work. Not enough is for sale, so they run slower and you lose about <b>${money(c.loss)}</b> of output a week.</p><p>Build where ${hGood(c.g)} is made, or sign a trade pact. Hover over a good to see who makes it.</p>`},
+  show:c=>tutShowMe(()=>{if(typeof goodPanel==='function')goodPanel(c.g)},'#panel',{label:G[c.g][0]})},
+ {k:'crew',ic:'construction',t:'Builders are waiting',when:n=>{if(week<6)return false;const f=slots(n)-n.q.length;return f>0&&n.treas>=600&&{f,t:n.treas}},at:()=>hQ('[data-oal="crew"]','#bCons','#bNation'),
+  body:c=>`<p>You have <b>${c.f}</b> builder crew${c.f>1?'s':''} with nothing to do and ${money(c.t)} in the treasury. Idle crews earn nothing.</p><p>Pick a project. The payback line shows how fast each one earns back its cost.</p>`,
+  show:()=>tutShowMe(()=>{if(typeof SCR!=='undefined'&&SCR.cons)openScreen('cons');else if(player>=0)select(S[NAT[player].cap])},['#cons','#panel'],{label:'Choose a project'})},
+ {k:'unrest',ic:'unrest',t:'Unrest is rising',when:n=>{const t=mineOf(n).filter(t=>(t.unr||0)>=.15&&(t.unr||0)>(t._tuU||0)).sort((a,b)=>(b.unr||0)-(a.unr||0))[0];for(const s of mineOf(n))s._tuU=s.unr||0;return t?{t}:false},at:()=>hQ('[data-oal="revolt"]'),
+  body:c=>`<p>People in <b>${esc(c.t.name)}</b> are unhappy: unrest ${Math.round((c.t.unr||0)*100)}%, living standard ${c.t.sol.toFixed(1)}.</p><p>Unrest grows when living standards drop below 5, with high taxes, or when interest groups are angry. At 100% a state can break away. Lower taxes, create jobs, or use a state decree.</p>`,
+  show:c=>tutShowMe(()=>{if(typeof outGo==='function')outGo(c.t);else select(c.t)},'#panel',{label:c.t.name})},
+ {k:'glut',ic:'idle',t:'Too much of a good thing',when:n=>{if(typeof outGlut!=='function')return false;const L=outGlut(n);return L.length?L[0]:false},at:c=>hQ('[data-oal="glut"]','#bMarket'),
+  body:c=>`<p>Plants across Aurelith can make more ${hGood(c.g)} than buyers want. Its price falls, and your plants run at only ${Math.round(c.u*100)}%.</p><p>New plants of this kind would mostly stand idle. Build something the exchange is short of instead.</p>`,
+  show:c=>tutShowMe(()=>{if(typeof goodPanel==='function')goodPanel(c.g)},'#panel',{label:G[c.g][0]})},
+ {k:'depfull',ic:'pickaxe',t:'A deposit is fully worked',when:n=>{for(const t of mineOf(n))for(const k in t.b){const d=B[k];if(!d||!d.res||!t.b[k])continue;const r=t.res[d.res];if(r&&r.disc&&t.b[k]>=depCap(n,k,r,t))return{t,k,g:d.res}}return false},
+  at:c=>hQ(`[data-sbld="${c.t.id}"]`,'#panel'),
+  body:c=>`<p>Every level the ${hGood(c.g)} deposit in <b>${esc(c.t.name)}</b> allows is now built. More ${esc(B[c.k].n.toLowerCase())}s need another deposit.</p><p>Surveys find hidden deposits, and some discoveries let a deposit hold more.</p>`,
+  show:c=>tutShowMe(()=>{if(typeof openStateScreen==='function')openStateScreen(c.t.id);else select(c.t)},['#sbld','#panel'],{label:c.t.name})},
+ {k:'campaign',ic:'politics',t:'Your law campaign',when:n=>n.camp&&{},at:()=>hQ('#bPol'),
+  body:()=>`<p>A law changes slowly. Each week you pay, and there is a chance of progress.</p><p>Groups that like the law speed it up. Groups against it can set it back. Policies shows the odds.</p>`,
+  show:()=>tutShowMe(()=>openScreen('pol'),['#pol','#bPol'],{label:'Policies'})},
+ {k:'jobs',ic:'worker',t:'Many people have no work',when:n=>{if(week<8)return false;const j=jobless(n);return j>=.15&&{j}},at:()=>hQ('[data-oal="jobs"]','#bNation'),
+  body:c=>`<p>About <b>${Math.round(c.j*100)}%</b> of your workers have no job. Idle hands lower living standards and anger the Workers.</p><p>New plants find workers waiting, so they start fast.</p>`,
+  show:()=>tutShowMe(()=>{if(typeof SCR!=='undefined'&&SCR.cons)openScreen('cons');else if(player>=0)select(S[NAT[player].cap])},['#cons','#panel'],{label:'Build here'})}];
+const TUT_HK={};for(const h of TUT_HINTS)TUT_HK[h.k]=h;
+function tutHintsOn(v){if(v===undefined)return!HS.off;HS.off=!v;hsSave();if(HS.off)tutHintHide();tutHelpRow();return!HS.off}
+function tutHintsMute(v){SCN.mute=v?1:0;if(v)tutHintHide()}
+function tutHintsReset(){HS.seen={};hsSave()}
+function tutHintHide(){const el=$('tutHint');if(el)el.style.display='none';SCN.hint=null}
+function tutHintCan(){return player>=0&&!ended&&!HS.off&&!SCN.mute&&tutI<0&&!SCN.hint&&!($('intro')&&$('intro').style.display!=='none')}
+// show one hint (force: even if seen or hints are off; used by tests and the help screen)
+function tutHintShow(k,force,ctx){const h=TUT_HK[k];if(!h||player<0)return false;if(!force&&(!tutHintCan()||HS.seen[k]))return false;
+  let c=ctx;if(!c){try{c=h.when(NAT[player])}catch(e){c=false}if(!c){if(!force)return false;c=null}}
+  let body='';try{body=h.body(c||{})}catch(e){return false}if(/\b(NaN|undefined)\b/.test(body))return false; // a forced hint whose numbers are missing is not shown
+  HS.seen[k]=1;hsSave();SCN.hint={k,c};SCN.hW=week;
+  let el=$('tutHint');if(!el){el=document.createElement('div');el.id='tutHint';el.setAttribute('role','dialog');el.setAttribute('aria-live','polite');document.body.appendChild(el)}
+  el.innerHTML=`<div class="th-k">${icon('help',13)}Why?</div><div class="th-t">${icon(h.ic,18)}<span>${esc(h.t)}</span></div>${body}
+    <div class="th-n">${h.show&&c?`<button data-th="show">${icon('lens',13)} Show me</button>`:''}<button data-th="ok">${icon('check',13)} Got it</button><button class="th-off" data-th="off">Turn hints off</button></div><i class="th-ar"></i>`;
+  el.onclick=e=>{const b=e.target.closest('[data-th]');if(!b)return;const a=b.dataset.th;if(a==='show'){try{h.show(c)}catch(err){}if(h.dom)return;tutHintHide();return}if(a==='off'){tutHintsOn(false);toast('Hints are off. Turn them back on under How to play.',{kind:'info',icon:'help'});return}tutHintHide()};
+  el.style.display='block';tutHintPlace();return true}
+// place the card beside its control (below, above, right, left), or bottom-left when the control is not on screen
+function tutHintPlace(){const el=$('tutHint');if(!el||!SCN.hint)return;const h=TUT_HK[SCN.hint.k];let a=null;try{a=h.at(SCN.hint.c||{})}catch(e){}
+  const W=el.offsetWidth,H=el.offsetHeight,vw=innerWidth,vh=innerHeight,ar=el.querySelector('.th-ar'),m=10;let x,y,side='';
+  if(a&&vw>560){const b=a.getBoundingClientRect();
+    if(b.bottom+m+H<vh-8){side='b';y=b.bottom+m;x=b.left+b.width/2-W/2}else if(b.top-m-H>8){side='t';y=b.top-m-H;x=b.left+b.width/2-W/2}
+    else if(b.right+m+W<vw-8){side='r';x=b.right+m;y=b.top+b.height/2-H/2}else if(b.left-m-W>8){side='l';x=b.left-m-W;y=b.top+b.height/2-H/2}
+    if(side){x=clamp(x,8,vw-W-8);y=clamp(y,8,vh-H-8);const A=ar.style;A.display='block';A.left=A.top=A.right=A.bottom='';
+      if(side==='b'||side==='t'){A.left=clamp(b.left+b.width/2-x-6,10,W-22)+'px';A[side==='b'?'top':'bottom']='-6px'}
+      else{A.top=clamp(b.top+b.height/2-y-6,10,H-22)+'px';A[side==='r'?'left':'right']='-6px'}}}
+  if(!side){ar.style.display='none';const ph=vw<=760,rail=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--railW'))||84;
+    x=ph?8:rail+14;y=Math.max(8,vh-H-((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lensH'))||46)+22))}
+  el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px'}
+function tutHintCheck(weekly){if(SCN.hint){const h=TUT_HK[SCN.hint.k];if(h&&h.dom){let c=false;try{c=h.when(NAT[player])}catch(e){}if(!c){tutHintHide();return}}tutHintPlace();return}
+  if(!tutHintCan())return;const n=NAT[player];
+  const calm=SCN.hW!=null&&week>=SCN.hW&&week-SCN.hW<6; // at least 6 weeks between hints about the economy (decisions on screen may still be explained)
+  for(const h of TUT_HINTS){if(HS.seen[h.k]||!h.dom&&(!weekly||calm))continue;let c=false;try{c=h.when(n)}catch(e){c=false}if(c){tutHintShow(h.k,false,c);return}}}
+// the How to play card gets a hints switch
+function tutHelpRow(){const card=$('help')&&$('help').querySelector('.card');if(!card)return;let r=$('tutHelpRow');
+  if(!r){r=document.createElement('div');r.id='tutHelpRow';const x=$('helpX');card.insertBefore(r,x||null);
+    r.addEventListener('click',e=>{const b=e.target.closest('[data-thr]');if(!b)return;if(b.dataset.thr==='tog')tutHintsOn(HS.off);else if(b.dataset.thr==='reset'){tutHintsReset();tutHintsOn(true);toast('Every “Why?” hint will show again when it fits.',{kind:'info',icon:'help'})}else if(b.dataset.thr==='scn'){helpShow(false);scenListShow(true)}})}
+  r.innerHTML=`${icon('help',16)}<span>“Why?” hints: <b style="color:var(${HS.off?'--neutral':'--pos'})">${HS.off?'off':'on'}</b></span><button data-thr="tog">${HS.off?'Turn on':'Turn off'}</button><button data-thr="reset" data-tip="Show every hint again the next time it fits">Show all again</button><button data-thr="scn">${icon('scroll',13)} Practice scenarios</button>`}
+
+/* ---- start-up (called once at the end of start-up) and the light poll ---- */
+function tutBoot(){
+  // title screen: Practice scenarios
+  const intro=$('intro');if(intro&&!$('scnRow')){const r=document.createElement('div');r.id='scnRow';r.innerHTML=`<button id="bScn" data-tip="&lt;b&gt;Practice scenarios&lt;/b&gt;Short set-ups that drop you into one problem and run for a few years. Your saved game is not touched.">${icon('scroll',16)} Practice scenarios</button>`;
+    const at=$('nlist')||$('recs');(at&&at.parentNode||intro.querySelector('.card')).insertBefore(r,at||null);$('bScn').onclick=()=>scenListShow(true)}
+  tutHelpRow();
+  if(typeof optReg==='function')try{optReg({id:'hints',title:'First-time hints',
+    html:`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-tut-hints> Show a “Why?” card the first time something happens</label><button data-tut-hreset style="margin-top:6px">Show all hints again</button>`,
+    bind:root=>{const cb=root.querySelector('[data-tut-hints]'),rb=root.querySelector('[data-tut-hreset]');if(cb){cb.checked=!HS.off;cb.onchange=()=>tutHintsOn(cb.checked)}if(rb)rb.onclick=()=>{tutHintsReset();tutHintsOn(true);if(cb)cb.checked=true}}})}catch(e){}
+  // capture the opening world a moment after start-up, before anyone can play
+  setTimeout(()=>{if(player<0&&week===0)scenCapture();let b=null;try{b=sessionStorage.getItem(SCN_BOOT);sessionStorage.removeItem(SCN_BOOT)}catch(e){}if(b&&SCN.by[b])scenLoad(b)},0);
+  if(!SCN.poll)SCN.poll=setInterval(()=>{if(player<0)return;const wk=week!==SCN.lastW;SCN.lastW=week;try{tutHintCheck(wk)}catch(e){}if(wk)try{scenTick()}catch(e){}},400);
+  addEventListener('resize',()=>{if(SCN.hint)tutHintPlace()})}
+window.__scen={list:()=>SCN.list.map(s=>({id:s.id,title:s.title,nation:s.nation,seed:s.seed,years:s.years,goals:s.goals.map(g=>g.text)})),
+  load:(id,o)=>scenLoad(id,Object.assign({test:true},o||{})),run:(years,o)=>scenRun(years,o),metrics:()=>scenMetrics(),goals:()=>scenGoals(),
+  active:()=>SCN.cur?SCN.cur.id:null,reg:s=>!!scenReg(s),seed:v=>scenSeed(v),ctx:()=>scenCtx(),errors:()=>SCN.err.slice(),
+  hints:{list:()=>TUT_HINTS.map(h=>h.k),show:k=>tutHintShow(k,true),hide:()=>tutHintHide(),on:v=>tutHintsOn(v),reset:()=>tutHintsReset(),seen:()=>Object.assign({},HS.seen),current:()=>SCN.hint&&SCN.hint.k}};
 /* ---- end js-tut ---- */
 /* @@SLOT js-anal: package anal puts its new top-level code here */
 /* ---- end js-anal ---- */
@@ -7961,6 +8355,7 @@ $('nlist').querySelectorAll('[data-n]').forEach(b=>b.onclick=e=>{if(e.target.clo
 $('look').onclick=()=>{$('intro').style.display='none'};
 if($('cont'))$('cont').onclick=()=>{if(!loadGame())toast('The saved game could not be read.')};
 resize();setSpeed(0);ui();
+if(typeof tutBoot==='function')tutBoot(); // pkg tut: scenarios, hints
 if(!RM)setInterval(()=>{if(document.visibilityState==='visible')draw()},50);
 },40);
 </script>
