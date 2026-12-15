@@ -116,3 +116,7 @@ Gates other packages rely on:
   university), hospital (tech hospital), exchange (tech exchange); levee (no tech; built via the river-flood event or the
   'levees' decision; only in states with farms).
 Law groups (POL keys): existing eco lab trade spend land air mig; package pol adds edu bank press.
+
+## PAINTED ART (added 08:40)
+Painted raster art made with Codex image generation lives in C:/Users/virtu.RAYMONDPC/lon/art/out/*.webp (sources in art/raw, scripts art/gen.py + art/process.py). It ships as files next to index.html under art/ (the artifact is multi-file). Names: g-<goodKey> (192px icons, transparent), b-<buildingKey> (192px), ig-ind/ig-land/ig-work, tc-production/tc-society/tc-statecraft (emblems), ev-<motif> (768x512 event illustrations: flood fire harvest famine strike exodus panic railway expo goldrush epidemic science parliament smoke), arch-<archetype> (768x512 nation vignettes: merchant forge granary planter bullion lyceum frontier teeming counting), title (1600x900).
+Use painted art for large/hero places (good tiles, building tiles, picker cards, event cards, nation pick, title, IG banners); keep the SVG sprite for small inline glyphs (<20px), buttons and text runs. Always set width/height, loading="lazy", decoding="async", alt="" and fall back to the SVG icon if the image fails (onerror).
