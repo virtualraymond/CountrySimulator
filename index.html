@@ -542,6 +542,17 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 
 <style id="css-extra2">
 /* @@SLOT css-extra2: package extra2 puts its CSS here */
+/* archetypes (package nat) */
+.archline{display:flex;align-items:center;gap:6px;color:var(--gold);font-weight:600;font-size:13px}
+.nlist button .archline,.nlist button .archtx,.nlist button .archips{grid-column:1/-1}
+.nlist button .archline{margin-top:8px}
+.nlist button small.archtx{margin-top:3px;font-size:12px}
+.nlist button .archtx b{font:600 12px/1.4 Inter,system-ui,sans-serif}
+.archtx .g,.archbox .g{color:var(--good);font-weight:600}.archtx .r,.archbox .r{color:var(--bad);font-weight:600}
+.archips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.archpips{display:inline-flex;gap:3px;margin-left:auto}.archpips i{width:7px;height:7px;border-radius:50%;border:1px solid var(--gold);display:block}.archpips i.on{background:var(--gold)}
+.archbox{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 0;background:#00000022}.archbox .sm{margin-top:4px}.archbox .modrow{margin-top:6px}
+.archbadge{font:600 11px/1 Inter,system-ui,sans-serif;color:var(--gold);border:1px solid var(--gold);border-radius:9px;padding:2px 6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
 </style>
 
 
@@ -800,8 +811,7 @@ for(const t of ST){if(t.owner<0){if(t.res.grain)t.b.farm=Math.min(t.res.grain.di
 for(const n of NAT){const c=S[n.cap];c.b.textile=1;c.infra=1;c.b.rail=1;
   const mine=ST.filter(t=>t.owner===n.id);
   const cs=mine.find(t=>t.res.coal&&t.res.coal.disc),is=mine.find(t=>t.res.iron&&t.res.iron.disc);
-  if(cs)cs.b.coal=1;if(is)is.b.iron=1;if(cs&&is&&n.id%2===0){c.b.steel=1;c.b.tools=1}
-  if(n.id%3===0)c.b.furn=1;}
+  if(cs)cs.b.coal=1;if(is)is.b.iron=1;} // steel, tools and furniture now come from each archetype's starting economy (archStart)
 
 /* construction draws building materials from the exchange each week; shortages slow every site */
 const CONS={timber:1.6,steel:.7,tools:.45};
@@ -868,7 +878,8 @@ const TECH_LAYOUT={cols:10,colsPerEra:2,eras:TECH_ERAS.slice(1),cats:TECH_CATS.m
   scheme:'x = tech.col (0..9, era e covers columns 2e-2 and 2e-1); y = category band (TECH_CATS order) + tech.row. Edges run from each key in tech.req to the tech. (cat,col,row) is unique.'};
 const hasT=(n,k)=>!!(n&&n.tech&&n.tech[k]);
 // output bonus of a building type from discoveries; with a state, also from that state's port and levee
-function techMul(n,b,t){let v=0;if(n&&n.tech)for(const k in n.tech){const m=TK[k]&&TK[k].mul;if(m&&m[b])v+=m[b]}
+// the discoveries' sum per building is cached for the week (the same total, computed once per nation instead of per plant)
+function techMul(n,b,t){let v=0;if(n&&n.tech){if(n._tmw!==week||!n._tm){const s={};for(const k in n.tech){const m=TK[k]&&TK[k].mul;if(m)for(const x in m)s[x]=(s[x]||0)+m[x]}n._tm=s;n._tmw=week}v=n._tm[b]||0}
   if(t&&t.b){const p=t.b.port||0;if(p){if(b==='fish')v+=.12*p;else if(IND.includes(b))v+=.05*p}if(b==='farm'&&t.b.levee)v+=.1}return v}
 const techOpen=(n,x)=>!hasT(n,x.k)&&x.req.every(r=>hasT(n,r));
 const TECH_ERA_PEN=.1; // each year a discovery is ahead of its era makes it 10% dearer
@@ -879,7 +890,7 @@ const rpWeek=n=>rpBase(n)*(1+rpBonus(n));
 // the frontier of knowledge: how many discoveries a leading power has by this year; a nation past it pioneers alone and pays 25% more per discovery it leads by
 const techFrontier=(yr=date.getFullYear())=>2+clamp((yr-1836)*36/64,0,36);
 const techLead=(n,yr)=>Math.max(0,techN(n)-techFrontier(yr));
-const techCost=(n,x,yr)=>Math.round(x.c*(1+.16*techN(n))**2*(1+techAhead(x,yr))*1.25**techLead(n,yr)*(n.ai?1.15/DF().ai**.3:1));
+const techCost=(n,x,yr)=>Math.round(x.c*(1+.16*Math.max(0,techN(n)-(n.t0||0)))**2*Math.max(.3,1+modSum(n,null,'tech_cost'))*cgkMul(n,x)*(1+techAhead(x,yr))*1.25**techLead(n,yr)*(n.ai?1.15/DF().ai**.3:1));
 // the research queue: n.cur is being studied, n.rq (up to 4) follow in order
 const RQMAX=4;
 function techState(n,k){if(hasT(n,k))return'done';if(n.cur===k)return'cur';if((n.rq||[]).includes(k))return'queued';return techOpen(n,TK[k])?'open':'locked'}
@@ -903,8 +914,8 @@ function aiTechScore(n,x){let s=1;if(x.mul)for(const b in x.mul)s+=x.mul[b]*lvls
   const g={school:4,press:4,bank:5,civil:5,joint:4,medicine:3,sanit:4,university:4,gauge:4,tele:3,customs:3,exchange:3,hospital:3,unions:(n.sol||8)<7?5:2,massmedia:3,steamship:ST.some(t=>t.owner===n.id&&t.coast)?4:1,
     parts:5,dynamo:5,electric:3+lvls(n,'power'),assembly:1+lvls(n,'autos')*2,combust:3,canning:2+lvls(n,'fish')*.4,vulcan:1+lvls(n,'autos'),reaper:2,fert:3,drill:2+ST.filter(t=>t.owner===n.id&&t.res.oil).length};
   s+=g[x.k]||0;return s/Math.pow(techCost(n,x),.7)}
-function aiPickTech(n){const o=TECH.filter(x=>techOpen(n,x));if(!o.length)return null;let best=null,bs=-1;for(const x of o){const s=aiTechScore(n,x)*(.75+R()*.5);if(s>bs){bs=s;best=x}}return best.k}
-function techDone(n,x){n.tech[x.k]=1;
+function aiPickTech(n){if(ARCHAI&&n.arch)return aiResearchPick(n);const o=TECH.filter(x=>techOpen(n,x));if(!o.length)return null;let best=null,bs=-1;for(const x of o){const s=aiTechScore(n,x)*(.75+R()*.5);if(s>bs){bs=s;best=x}}return best.k}
+function techDone(n,x){n.tech[x.k]=1;n._tmw=-1;(n.tw||(n.tw={}))[x.k]=week;
   if(x.k==='drill'){let f=0;for(const t of ST)if(t.owner===n.id&&t.res.oil&&t.res.oil.disc<t.res.oil.tot){f+=t.res.oil.tot-t.res.oil.disc;t.res.oil.disc=t.res.oil.tot}if(f&&n.id===player)toast(`Drilling crews found ${f} oil field${f>1?'s':''} in your lands.`);dirtyO=1}
   if(n.id===player){const u=techUnlockText(x);toast(`Breakthrough: ${x.n}. ${x.d}${u?' Opens: '+u+'.':''}`);if(typeof sfx==='function')sfx('done')}
   else if(player>=0&&R()<.25)toast(`${n.short} has mastered ${x.n.toLowerCase()}.`)}
@@ -919,7 +930,7 @@ function researchTick(n){n.tech=n.tech||{};n.rq=n.rq||[];{const r=rpWeek(n);n.rp
   if(n.id===player&&!n.cur&&!n.rq.length){const o=TECH.filter(x=>techOpen(n,x));if(o.length){n.idw=(n.idw||0)+1;
     if(n.idw>=8){const x=o.sort((a,b)=>techCost(n,a)-techCost(n,b))[0];n.cur=x.k;n.idw=0;toast(`Your scholars, left without a field, take up ${x.n.toLowerCase()}. Change it in Research.`);if($('tech').style.display==='block')techPanel()}
     else if(n.idw===1)toast('Your scholars are idle. Open Research to choose a field, or queue up to four.')}}else if(n.id===player)n.idw=0}
-const uniCost=n=>Math.max(400,Math.round((n.gdp||0)*3/10)*10),uniGain=n=>Math.round(rpWeek(n)*10),uniWait=n=>Math.max(0,(n.uw??-99)+13-week);
+const uniCost=n=>Math.max(400,Math.round((n.gdp||0)*3/10)*10),uniGain=n=>Math.round(rpWeek(n)*10*(1+modSum(n,null,'uni'))),uniWait=n=>Math.max(0,(n.uw??-99)+13-week);
 function fundUni(n){if(uniWait(n)||n.treas<uniCost(n))return false;n.treas-=uniCost(n);n.rp=(n.rp||0)+uniGain(n);n.uw=week;return true}
 function techPanel(){const m=$('tech');if(player<0){m.innerHTML='<h2>Research</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.tech=n.tech||{};n.rq=n.rq||[];
   const done=TECH.filter(x=>hasT(n,x.k)).length,line=[n.cur,...n.rq].filter(Boolean);
@@ -1020,10 +1031,10 @@ function grpTick(){for(const n of NAT)if(!n.dead){n.clout=igClout(n);if(n.id!==p
   // a group angry for about six months (and each year after) marches with its demand
   if(dem&&!evtOpen&&!ended){const e=PEV.find(e=>e.t==='An angry interest group');if(e&&e.need()){playerEvent(e);return}}
   igUnrestEvents(n)}
-const costOf=(n,k,t)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12)*(k==='rail'&&hasT(n,'dynamite')?.75:1)*Math.max(.25,1+modSum(n,t,'build_cost')));
+const costOf=(n,k,t)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12)*(k==='rail'&&hasT(n,'dynamite')?.75:1)*Math.max(.25,1+modSum(n,t,'build_cost')+archCost(n,k)));
 const wkOf=(n,k)=>Math.max(2,Math.round(B[k].wk*(pol(n,'eco')==='state'?.75:1)*(hasT(n,'civil')?.85:1)));
 const POLLOCK=26;
-const pvRate=n=>(pol(n,'eco')==='free'?.03:pol(n,'eco')==='state'?0:.015)*(pol(n,'bank')==='free'?1.25:pol(n,'bank')==='land'?.8:1)*grpFx(n,'ind',1.3,.5);
+const pvRate=n=>(pol(n,'eco')==='free'?.03:pol(n,'eco')==='state'?0:.015)*Math.max(0,1+modSum(n,null,'pool'))*(pol(n,'bank')==='free'?1.25:pol(n,'bank')==='land'?.8:1)*grpFx(n,'ind',1.3,.5);
 // AI powers start with a random mix of the laws open to them
 function aiPolicies(n){n.pol=n.pol||{};for(const c of POL)if(R()<.5){const o=c.o[Math.floor(R()*3)];if(lawOk(n,c.k,o.k))n.pol[c.k]=o.k}}
 
@@ -1139,7 +1150,7 @@ function hegTick(){const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a));const 
     else if(h>=0)toast(`${NAT[h].short} now overshadows every other power. The others grow wary of it and look kindly on you.`);
     else if(HEG>=0)toast(HEG===player?'Your power no longer overshadows the others; their wariness fades.':`${NAT[HEG].short} no longer overshadows the other powers.`)}
   HEG=h}
-function aiPacts(){const A=NAT.filter(n=>n.id!==player);for(const n of A)n.ap=(n.ap||[]).filter(id=>NAT[id]&&id!==player);
+function aiPacts(){if(ARCHAI)return aiPacts2();const A=NAT.filter(n=>n.id!==player);for(const n of A)n.ap=(n.ap||[]).filter(id=>NAT[id]&&id!==player);
   // nobody signs with the hegemon, and its pacts lapse one by one
   if(HEG>=0&&HEG!==player&&NAT[HEG].ap.length&&R()<.02){const a=NAT[HEG],b=NAT[a.ap[0]];a.ap=a.ap.filter(x=>x!==b.id);b.ap=b.ap.filter(x=>x!==a.id);if(player>=0)toast(`${b.short}, wary of ${a.short}'s power, lets their trade pact lapse.`)}
   if(R()<.012){const c=A.filter(n=>n.ap.length<2&&n.id!==HEG);if(c.length>=2){const cw=c.flatMap(x=>x.tp==='mer'?[x,x,x]:[x]),a=cw[Math.floor(R()*cw.length)],o=c.filter(x=>x!==a&&!a.ap.includes(x.id));if(o.length){const b=o[Math.floor(R()*o.length)];a.ap.push(b.id);b.ap.push(a.id);if(player>=0&&R()<.5)toast(`${a.short} and ${b.short} sign a trade pact.`)}}}
@@ -1148,7 +1159,7 @@ const borders=(a,bId)=>ST.some(t=>t.owner===a&&t.nb.some(x=>S[x].owner===bId));
 function relInit(){if(player<0)return;for(const n of NAT){if(n.id===player)continue;n.rel=Math.round((borders(player,n.id)?-12:8)+(R()-.5)*30)}}
 function relTick(){if(player<0)return;const P=NAT[player];P.pacts=P.pacts||[];
   for(const n of NAT){if(n.id===player)continue;const base=(P.pacts.includes(n.id)?20:0)+((P.gua||[]).includes(n.id)?25:0)+(borders(player,n.id)?-10:5)+(HEG===player?-20:HEG>=0&&HEG!==n.id?5:0)+(HEG===n.id?-15:0);n.rel=relOf(n)+(base-relOf(n))*.01;
-    if(week%26===n.id*3%26&&relOf(n)>=45&&!P.pacts.includes(n.id)&&P.pacts.length<PACTMAX&&!evtOpen&&!ended&&n.id!==HEG&&!((n.pdw||0)>week)){window.__po=n;const e=PEV.find(e=>e.t==='An offer of trade');if(e)playerEvent(e)}}}
+    if(week%26===n.id*3%26&&relOf(n)>=45&&!P.pacts.includes(n.id)&&P.pacts.length<pactMax()&&!evtOpen&&!ended&&n.id!==HEG&&!((n.pdw||0)>week)){window.__po=n;const e=PEV.find(e=>e.t==='An offer of trade');if(e)playerEvent(e)}}}
 const sellPrice=t=>Math.round((landCost(t,null)*2.5+t.gdp*30)*(1+.5*((t.owner>=0&&NAT[t.owner].sold)||0))/10)*10;
 function canSell(t){if(player<0||t.owner<0||t.owner===player)return'';const o=NAT[t.owner];if(o.cap===t.id)return'They will never sell their capital.';
   if(!t.nb.some(b=>S[b].owner===player))return'Must border your nation.';if(relOf(o)<60)return`${o.short} must be Friendly (60+) to consider selling.`;
@@ -1159,14 +1170,14 @@ function buyFrom(t){const o=NAT[t.owner],P=NAT[player],c=sellPrice(t);if(canSell
 function canClaim(t){if(player<0||t.owner<0||t.owner===player)return'x';const o=NAT[t.owner],P=NAT[player];if(o.cap===t.id)return'Their capital cannot be claimed.';
   if(!t.nb.some(b=>S[b].owner===player))return'Must border your nation.';if(ST.filter(x=>x.owner===o.id).length<=3)return`${o.short} has too few states.`;
   if(P.claim)return'You are already pressing a claim.';if(week-(P.clw??-999)<260)return`You can press another claim in ${Math.ceil((260-(week-P.clw))/52*12)} months.`;return''}
-const claimNeed=()=>2.5+.25*(NAT[player].clm||0);
+const claimNeed=o=>(2.5+.25*(NAT[player].clm||0))*(1-modSum(NAT[player],null,'claim'))*(1+(o?modSum(o,null,'claim_def'):0));
 function claimOdds(o){return prestige(NAT[player])/Math.max(1,prestige(o))}
 function pressClaim(t){if(canClaim(t))return;const o=NAT[t.owner],P=NAT[player];P.claim={s:t.id,o:o.id,w:week+26};o.rel=relOf(o)-25;
-  toast(`You press your claim on ${t.name}. ${o.short} protests. In six months they will yield it if your standing is clearly greater than theirs (now ${claimOdds(o).toFixed(2)}×, ${claimNeed().toFixed(2)}× needed).`);select(t);ui()}
+  toast(`You press your claim on ${t.name}. ${o.short} protests. In six months they will yield it if your standing is clearly greater than theirs (now ${claimOdds(o).toFixed(2)}×, ${claimNeed(o).toFixed(2)}× needed).`);select(t);ui()}
 function claimTick(){const P=player>=0?NAT[player]:null;if(!P||!P.claim)return;const c=P.claim,t=S[c.s],o=NAT[c.o];
   if(!t||t.owner!==o.id){P.claim=null;P.clw=week;return}if(week<c.w)return;const r=claimOdds(o);P.claim=null;P.clw=week;
-  if(r>=claimNeed()&&ST.filter(x=>x.owner===o.id).length>3){t.owner=player;t.unr=0;dirtyO=1;o.rel=relOf(o)-20;P.pp=(P.pp||0)+5;P.clm=(P.clm||0)+1;t.unr=.3;for(const x of NAT)if(x!==P&&x!==o)x.rel=relOf(x)-8;toast(`${o.short} yields! ${t.name} is now yours, though its people resent it and every other power grows wary of you. Your standing (${r.toFixed(2)}×) left them no choice.`)}
-  else{P.pp=(P.pp||0)-15;o.rel=relOf(o)-10;toast(`${o.short} stands firm over ${t.name} (your standing ${r.toFixed(2)}×, ${claimNeed().toFixed(2)}× needed). You back down and lose 15 prestige.`)}}
+  if(r>=claimNeed(o)&&ST.filter(x=>x.owner===o.id).length>3){t.owner=player;t.unr=0;dirtyO=1;o.rel=relOf(o)-20;P.pp=(P.pp||0)+5;P.clm=(P.clm||0)+1;t.unr=.3;for(const x of NAT)if(x!==P&&x!==o)x.rel=relOf(x)-8;toast(`${o.short} yields! ${t.name} is now yours, though its people resent it and every other power grows wary of you. Your standing (${r.toFixed(2)}×) left them no choice.`)}
+  else{P.pp=(P.pp||0)-15;o.rel=relOf(o)-10;toast(`${o.short} stands firm over ${t.name} (your standing ${r.toFixed(2)}×, ${claimNeed(o).toFixed(2)}× needed). You back down and lose 15 prestige.`)}}
 // rivals press claims on you: a much stronger neighbour that dislikes you demands a border state
 let AIC=null;
 // your side in a claim against you: your prestige plus a quarter of each guaranteed power's and each Friendly (60+) trade partner's, except the claimant
@@ -1184,27 +1195,27 @@ function aiClaimTick(){if(player<0||evtOpen)return;const P=NAT[player];
     else{P.pp=(P.pp||0)+8;o.rel=relOf(o)-10;toast(`${o.short} backs down over ${t.name}. Your firmness earns 8 prestige.`)}return}
   if(week<104||week%13!==5||week-(P.acw??-999)<260||R()>.25)return;const pp=Math.max(1,prestige(P));
   const ts=ST.filter(t=>t.owner===player&&t.id!==P.cap);if(ts.length<3)return;
-  const c=[];for(const t of ts)for(const b of t.nb){const u=S[b];if(u.owner<0||u.owner===player)continue;const o=NAT[u.owner];if(prestige(o)>=(o.tp==='cau'?2:1.5)*Math.max(1,defStr(P,o))&&relOf(o)<(o.tp==='amb'?35:20)){c.push([t,o]);if(o.tp==='amb')c.push([t,o])}}
+  const c=[];for(const t of ts)for(const b of t.nb){const u=S[b];if(u.owner<0||u.owner===player)continue;const o=NAT[u.owner];if(prestige(o)>=claimMulP(o,P)*Math.max(1,defStr(P,o))&&relOf(o)<claimRel(o)){c.push([t,o]);if(claimRel(o)>20)c.push([t,o])}}
   if(!c.length)return;const[t,o]=c[Math.floor(R()*c.length)];AIC={s:t.id,o:o.id};P.acw=week;playerEvent(AICLAIM_EV)}
 function backDown(){const P=NAT[player];if(!P.claim)return;const o=NAT[P.claim.o];P.claim=null;P.clw=week;P.pp=(P.pp||0)-8;o.rel=relOf(o)+5;toast(`You withdraw your claim. -8 prestige.`);panel()}
-const loanAmt=n=>Math.max(500,Math.round(n.gdp*12/100)*100),loanPay=n=>loanAmt(n)*1.12/104;
+const loanAmt=n=>Math.max(500,Math.round(n.gdp*12*(1+(player>=0?modSum(NAT[player],null,'lend'):0))/100)*100),loanPay=n=>loanAmt(n)*1.12/104;
 function lendTo(n){const P=NAT[player],a=loanAmt(n);if(n.debt||P.treas<a||relOf(n)<0)return;P.treas-=a;n.treas+=a;coinFly(P,n);n.debt={w:104,pay:loanPay(n)};n.rel=Math.min(100,relOf(n)+10);toast(`You lend ${money(a)} to ${n.short}. They will repay ${money(a*1.12)} over two years.`);ui();dipPanel()}
 // borrowing from rich powers: up to two loans, repaid over 104 weeks with 15% interest
-const borrowAmt=(P,n)=>Math.round(Math.min(n.treas*.25,Math.max(1000,(P.gdp||0)*8))/10)*10;
+const borrowAmt=(P,n)=>Math.round(Math.min(n.treas*.25*(1+modSum(n,null,'lend')),Math.max(1000,(P.gdp||0)*8*(1+modSum(n,null,'lend'))))/10)*10;
 const canBorrow=(P,n)=>(P.owe||[]).some(o=>o.o===n.id)?'Loan outstanding':(P.owe||[]).length>=2?'At most two loans':n.treas<4000?'Not rich enough to lend':relOf(n)<20?'Needs relations 20+':'';
 const GUAMAX=2,guaCost=n=>Math.round(Math.max(25,(n.gdp||0)*.02));
 function dipPanel(){const m=$('dip');if(player<0){m.innerHTML='<h2>Diplomacy</h2><div class="sm">Pick a nation first.</div>';return}const P=NAT[player];P.pacts=P.pacts||[];
-  m.innerHTML=`<button class="x" id="dx">Close</button><h2>Diplomacy</h2><div class="sm">Lend spare money for 12% interest and goodwill. Trade pacts add 4% to the output of both partners (up to ${PACTMAX}); they need Cordial relations (40+). A Friendly neighbour (60+) may sell you a border state: click it on the map.</div>`+
+  m.innerHTML=`<button class="x" id="dx">Close</button><h2>Diplomacy</h2><div class="sm">Lend spare money for 12% interest and goodwill. Trade pacts add 4% to the output of both partners (up to ${pactMax()}); they need Cordial relations (40+). A Friendly neighbour (60+) may sell you a border state: click it on the map.</div>`+
   NAT.filter(n=>n.id!==player).sort((a,b)=>relOf(b)-relOf(a)).map(n=>{const v=relOf(n),pa=P.pacts.includes(n.id);
-    return`<div class="tc ${pa?'cur':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${flag(n)}${esc(n.short)}${n.tp&&TEMP[n.tp]?` <span class="sm" style="font-weight:400;color:var(--acc)" title="${TEMP[n.tp].d}">· ${TEMP[n.tp].n}</span>`:''}</b><span class="sm" style="color:${relCol(v)}">${relName(v)} · ${Math.round(v)}</span></div>
+    return`<div class="tc ${pa?'cur':''}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${flag(n)}${esc(n.short)}${archOf(n)?` <span class="sm" style="font-weight:400;color:var(--acc)" data-tip="${esc('<b>'+archOf(n).n+'</b>'+archOf(n).desc+'<br>Strong: '+archOf(n).strong+'<br>Destiny: '+archOf(n).destiny.filter(d=>(n.amb||{})[d.k]).length+' of 3 fulfilled')}">· ${esc(archOf(n).n)}</span>`:n.tp&&TEMP[n.tp]?` <span class="sm" style="font-weight:400;color:var(--acc)" title="${TEMP[n.tp].d}">· ${TEMP[n.tp].n}</span>`:''}</b><span class="sm" style="color:${relCol(v)}">${relName(v)} · ${Math.round(v)}</span></div>
     <div class="bar"><i style="left:50%;width:${Math.abs(v)/2}%;${v<0?`left:${50+v/2}%;`:''}background:${relCol(v)}"></i></div>
     <div class="sm">${borders(player,n.id)?'Shares a border with you · ':''}${pa?'Trade pact in force · ':''}${(P.gua||[]).includes(n.id)?'<span style="color:var(--gold)">Under your guarantee</span> · ':''}${HEG===n.id?'<span style="color:#e0866a">Overshadows all powers: others are wary of it</span> · ':''}${(n.ap||[]).length?'Pacts with '+n.ap.map(i=>esc(NAT[i].short)).join(', ')+' · ':''}output ${money(n.gdp)}/wk · prestige ${f0(prestige(n))}</div>
     ${n.gm?`<div class="sm">${GRP.map(g=>`${g.n}: <span style="color:${moodCol(n.gm[g.k]||0)}">${moodOf(n.gm[g.k]||0)}</span>`).join(' · ')}</div>`:''}${(()=>{const l=POL.filter(c=>pol(n,c.k)!==lawDef(c.k)).map(c=>c.o.find(o=>o.k===pol(n,c.k)).n);return l.length?`<div class="sm" style="opacity:.8">Laws: ${l.join(', ')}</div>`:''})()}
-    ${n.debt?`<div class="sm">Owes you ${money(n.debt.pay*n.debt.w)} · ${n.debt.w} wk left</div>`:''}${(()=>{const o=(P.owe||[]).find(x=>x.o===n.id);return o?`<div class="sm" style="color:#d9a05a">You owe ${money(o.pay*o.w)} · ${money(o.pay)} a week for ${o.w} wk</div>`:''})()}<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button data-lend="${n.id}" ${n.debt||P.treas<loanAmt(n)||v<0?'disabled':''} title="Paid back with 12% interest over 104 weeks. Hostile powers won't borrow; a bankrupt borrower may default.">${n.debt?'Loan outstanding':`Lend · ${money(loanAmt(n))}`}</button>${(()=>{const why=canBorrow(P,n);return why==='Loan outstanding'?'':`<button data-borrow="${n.id}" ${why?'disabled':''} title="${why||`Repay ${money(borrowAmt(P,n)*(1+loanRate(P)))} over 104 weeks (${Math.round(loanRate(P)*100)}% interest).`}">Borrow · ${money(borrowAmt(P,n))}</button>`})()}<button data-gift="${n.id}" ${P.treas<giftCost(n)||giftWait(n)?'disabled':''}>${giftWait(n)?`Next gift in ${giftWait(n)} wk`:`Gift · ${money(giftCost(n))}`}</button>${pa?`<button data-unpact="${n.id}">End pact</button>`:`<button data-pact="${n.id}" ${v<40||P.pacts.length>=PACTMAX?'disabled':''}>Sign trade pact</button>`}${(P.gua||[]).includes(n.id)?`<button data-ungua="${n.id}">Withdraw guarantee</button>`:`<button data-gua="${n.id}" ${v<50||(P.gua||[]).length>=GUAMAX?'disabled':''} title="Rivals will not press claims on ${esc(n.short)} while your guarantee stands; relations improve slowly. Needs relations 50+. At most ${GUAMAX}.">Guarantee · ${money(guaCost(P))}/wk</button>`}</div></div>`}).join('');
+    ${n.debt?`<div class="sm">Owes you ${money(n.debt.pay*n.debt.w)} · ${n.debt.w} wk left</div>`:''}${(()=>{const o=(P.owe||[]).find(x=>x.o===n.id);return o?`<div class="sm" style="color:#d9a05a">You owe ${money(o.pay*o.w)} · ${money(o.pay)} a week for ${o.w} wk</div>`:''})()}<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button data-lend="${n.id}" ${n.debt||P.treas<loanAmt(n)||v<0?'disabled':''} title="Paid back with 12% interest over 104 weeks. Hostile powers won't borrow; a bankrupt borrower may default.">${n.debt?'Loan outstanding':`Lend · ${money(loanAmt(n))}`}</button>${(()=>{const why=canBorrow(P,n);return why==='Loan outstanding'?'':`<button data-borrow="${n.id}" ${why?'disabled':''} title="${why||`Repay ${money(borrowAmt(P,n)*(1+loanRate(P)))} over 104 weeks (${Math.round(loanRate(P)*100)}% interest).`}">Borrow · ${money(borrowAmt(P,n))}</button>`})()}<button data-gift="${n.id}" ${P.treas<giftCost(n)||giftWait(n)?'disabled':''}>${giftWait(n)?`Next gift in ${giftWait(n)} wk`:`Gift · ${money(giftCost(n))}`}</button>${pa?`<button data-unpact="${n.id}">End pact</button>`:`<button data-pact="${n.id}" ${v<40||P.pacts.length>=pactMax()?'disabled':''}>Sign trade pact</button>`}${(P.gua||[]).includes(n.id)?`<button data-ungua="${n.id}">Withdraw guarantee</button>`:`<button data-gua="${n.id}" ${v<50||(P.gua||[]).length>=GUAMAX?'disabled':''} title="Rivals will not press claims on ${esc(n.short)} while your guarantee stands; relations improve slowly. Needs relations 50+. At most ${GUAMAX}.">Guarantee · ${money(guaCost(P))}/wk</button>`}</div></div>`}).join('');
   $('dx').onclick=()=>m.style.display='none';
   m.querySelectorAll('[data-lend]').forEach(b=>b.onclick=()=>lendTo(NAT[+b.dataset.lend]));
   m.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.gift],gc=giftCost(n);if(P.treas<gc||giftWait(n))return;P.treas-=gc;n.treas+=gc;coinFly(P,n);n.gw=week;n.rel=Math.min(100,relOf(n)+18);toast(`${n.short} gratefully accepts your gift.`);ui();dipPanel()});
-  m.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.pact];if(relOf(n)<40||P.pacts.length>=PACTMAX)return;P.pacts.push(n.id);n.rel=relOf(n)+10;toast(`Trade pact signed with ${n.short}. Both economies gain 4%.`);dipPanel()});
+  m.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.pact];if(relOf(n)<40||P.pacts.length>=pactMax())return;P.pacts.push(n.id);n.rel=relOf(n)+10;toast(`Trade pact signed with ${n.short}. Both economies gain 4%.`);dipPanel()});
   m.querySelectorAll('[data-borrow]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.borrow];if(canBorrow(P,n))return;const a=borrowAmt(P,n);P.owe=P.owe||[];P.owe.push({o:n.id,w:104,pay:a*(1+loanRate(P))/104});n.treas-=a;P.treas+=a;coinFly(n,P);n.rel=Math.min(100,relOf(n)+3);toast(`${n.short} lends you ${money(a)}. You will repay ${money(a*(1+loanRate(P)))} over two years.`);ui();dipPanel()});
   m.querySelectorAll('[data-gua]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.gua];P.gua=P.gua||[];if(relOf(n)<50||P.gua.length>=GUAMAX)return;P.gua.push(n.id);n.rel=Math.min(100,relOf(n)+8);toast(`You guarantee the independence of ${n.short}. Rivals will think twice before pressing claims on it.`);dipPanel()});
   m.querySelectorAll('[data-ungua]').forEach(b=>b.onclick=()=>{const n=NAT[+b.dataset.ungua];P.gua=(P.gua||[]).filter(x=>x!==n.id);n.rel=relOf(n)-20;toast(`You withdraw your guarantee of ${n.short}. They feel abandoned.`);dipPanel()});
@@ -1283,9 +1294,9 @@ const PEV=[
  {need:()=>hasT(NAT[player],'dynamo')?pickOwn(t=>t.id===NAT[player].cap&&!jHas(t,'light')):null,t:'Electric light',d:t=>`Engineers offer to light the streets of ${t.name} with electric lamps.`,a:[
    {l:'Light the capital',x:'−£500k · +6 prestige · '+modText(JMS('light'))+' there',c:500,f:(n,t)=>{n.treas-=500;jAdd(t,JMS('light'));n.pp=(n.pp||0)+6}},
    {l:'Gas will do',x:'Nothing happens',f:()=>{}}]},
- {need:()=>{const P=NAT[player];P.pacts=P.pacts||[];if(P.pacts.length>=PACTMAX)return null;const c=NAT.filter(o=>o.id!==player&&relOf(o)>=50&&!P.pacts.includes(o.id));if(!c.length)return null;window.__pp=c[Math.floor(R()*c.length)];return S[P.cap]},
+ {need:()=>{const P=NAT[player];P.pacts=P.pacts||[];if(P.pacts.length>=pactMax())return null;const c=NAT.filter(o=>o.id!==player&&relOf(o)>=50&&!P.pacts.includes(o.id));if(!c.length)return null;window.__pp=c[Math.floor(R()*c.length)];return S[P.cap]},
   t:'A pact is proposed',d:()=>`Envoys from ${window.__pp.short} arrive with a proposal: a trade pact that would lift both economies by 4%.`,a:[
-   {l:'Sign the pact',x:'Trade pact with them · relations +10',f:n=>{const o=window.__pp;if(o&&!n.pacts.includes(o.id)&&n.pacts.length<PACTMAX){n.pacts.push(o.id);o.rel=Math.min(100,relOf(o)+10);toast(`Trade pact signed with ${o.short}.`)}}},
+   {l:'Sign the pact',x:'Trade pact with them · relations +10',f:n=>{const o=window.__pp;if(o&&!n.pacts.includes(o.id)&&n.pacts.length<pactMax()){n.pacts.push(o.id);o.rel=Math.min(100,relOf(o)+10);toast(`Trade pact signed with ${o.short}.`)}}},
    {l:'Decline politely',x:'Relations −8 with them',f:()=>{const o=window.__pp;if(o)o.rel=relOf(o)-8}}]},
  {need:()=>{const c=ST.filter(t=>t.owner===player&&IND.reduce((a,b)=>a+(t.b[b]||0),0)>=20&&pol(NAT[player],'air')!=='clean'&&!jHas(t,'chimneys'));return c.length?c[Math.floor(R()*c.length)]:null},
   t:'A killing fog',d:t=>`A yellow fog of coal smoke has settled over ${t.name} for nine days. Doctors report deaths in the crowded streets.`,a:[
@@ -1300,9 +1311,9 @@ const PEV=[
    {l:'Welcome them',x:t=>`${t.name} joins your nation · relations −30 with ${NAT[t.owner].short}`,f:(n,t)=>{const o=NAT[t.owner];o.rel=relOf(o)-30;t.owner=player;t.unr=0;dirtyO=1;n.pp=(n.pp||0)+5;n.pet=(n.pet||0)+1}},
    {l:'Send the petition back',x:t=>`Relations +6 with ${NAT[t.owner].short}`,f:(n,t)=>{const o=NAT[t.owner];o.rel=relOf(o)+6}}]},
  // a friendly power proposes a trade pact (raised by relTick, never at random)
- {need:()=>{const n=window.__po,P=NAT[player];return n&&!(P.pacts||[]).includes(n.id)&&(P.pacts||[]).length<PACTMAX&&relOf(n)>=40?S[n.cap]:null},w:0,
+ {need:()=>{const n=window.__po,P=NAT[player];return n&&!(P.pacts||[]).includes(n.id)&&(P.pacts||[]).length<pactMax()&&relOf(n)>=40?S[n.cap]:null},w:0,
   t:'An offer of trade',d:()=>{const n=window.__po;return`The ambassador of ${n.short} proposes a trade pact between our nations: open ports and lower duties on both sides.`},a:[
-   {l:'Sign the pact',x:()=>`Both economies gain 4% output · relations +10 with ${window.__po.short}`,f:()=>{const n=window.__po,P=NAT[player];P.pacts=P.pacts||[];if(!P.pacts.includes(n.id)&&P.pacts.length<PACTMAX){P.pacts.push(n.id);n.rel=relOf(n)+10;toast(`Trade pact signed with ${n.short}. Both economies gain 4%.`)}}},
+   {l:'Sign the pact',x:()=>`Both economies gain 4% output · relations +10 with ${window.__po.short}`,f:()=>{const n=window.__po,P=NAT[player];P.pacts=P.pacts||[];if(!P.pacts.includes(n.id)&&P.pacts.length<pactMax()){P.pacts.push(n.id);n.rel=relOf(n)+10;toast(`Trade pact signed with ${n.short}. Both economies gain 4%.`)}}},
    {l:'Not now',x:'Nothing changes; you can still sign later in Diplomacy',f:()=>{window.__po.pdw=week+104}}]},
  // a rival short of money asks you for a loan
  {need:()=>{const P=NAT[player];const c=NAT.filter(n=>n.id!==player&&!n.debt&&n.treas<loanAmt(n)&&relOf(n)>=0&&P.treas>=loanAmt(n)*1.5);if(!c.length)return null;const n=c[Math.floor(R()*c.length)];window.__lr=n;return S[n.cap]},
@@ -1383,24 +1394,24 @@ let WONBY={};
 const hasW=(n,k)=>!!n&&WONBY[k]===n.id;
 const wonN=n=>n?WON.filter(w=>WONBY[w.k]===n.id).length:0;
 const wonOut=n=>1+(hasW(n,'canal')?.05:0)+(hasW(n,'trans')?.07:0);
-function wonCan(n,w){if(WONBY[w.k]!==undefined)return'Already built by '+NAT[WONBY[w.k]].short;if(n.wp)return'Your engineers are busy with '+WON.find(x=>x.k===n.wp.k).n;if(!hasT(n,w.req))return'Needs '+TK[w.req].n;if(n.treas<w.c)return'Not enough money';return''}
-function wonStart(n,w){if(wonCan(n,w))return false;n.treas-=w.c;n.wp={k:w.k,left:w.wk};return true}
-function wonTick(){for(const n of NAT){if(!n.wp)continue;if(--n.wp.left>0)continue;const w=WON.find(x=>x.k===n.wp.k);n.wp=null;
+function wonCan(n,w){if(WONBY[w.k]!==undefined)return'Already built by '+NAT[WONBY[w.k]].short;if(n.wp)return'Your engineers are busy with '+WON.find(x=>x.k===n.wp.k).n;if(!hasT(n,w.req))return'Needs '+TK[w.req].n;if(n.treas<wonCost(n,w))return'Not enough money';return''}
+function wonStart(n,w){if(wonCan(n,w))return false;n.treas-=wonCost(n,w);n.wp={k:w.k,left:w.wk,c:wonCost(n,w)};return true}
+function wonTick(){for(const n of NAT){if(!n.wp)continue;if(--n.wp.left>0)continue;const w=WON.find(x=>x.k===n.wp.k),wp0=n.wp;n.wp=null;
   if(WONBY[w.k]===undefined){WONBY[w.k]=n.id;if(w.k==='trans'){const c=S[n.cap];if(c&&c.owner===n.id)c.infra=Math.min(3,(c.infra||0)+1)}
     if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
     if(player>=0)toast(n.id===player?`Your ${w.n} is complete! ${w.d}`:`${n.short} has completed the ${w.n}.`)}
-  else{n.treas+=w.c*.5;if(n.id===player)toast(`${NAT[WONBY[w.k]].short} finished the ${w.n} first. Half your outlay is recovered (${money(w.c*.5)}).`)}}}
+  else{const c0=(wp0&&wp0.c)||w.c;n.treas+=c0*.5;if(n.id===player)toast(`${NAT[WONBY[w.k]].short} finished the ${w.n} first. Half your outlay is recovered (${money(c0*.5)}).`)}}}
 function wonHTML(n){return`<h3>Great works</h3><div class="sm">Each can stand only once on Aurelith. The first power to finish one wins it; a beaten rival recovers half the cost.</div>`+
   (n.wp?`<div class="bld"><span>Building: ${WON.find(x=>x.k===n.wp.k).n}</span><span class="sm">${n.wp.left} wk</span></div>`:'')+
   WON.map(w=>{const why=wonCan(n,w),own=WONBY[w.k],rivals=NAT.filter(o=>o.wp&&o.wp.k===w.k&&o!==n).map(o=>o.short);
-    return`<div class="bld" style="align-items:center"><span>${w.n}<br><span class="sm">${w.d}${rivals.length?` · ${rivals.join(', ')} building it`:''}</span></span>${own!==undefined?`<span class="sm">${own===n.id?'Yours':NAT[own].short}</span>`:`<button data-won="${w.k}" ${why?`disabled title="${esc(why)}"`:''}>${money(w.c)} · ${w.wk} wk</button>`}</div>`}).join('')}
-function prestige(n){return Math.round(wonN(n)*60+(n.gdp||0)*.15+(n.pop||0)/150+techN(n)*12+mineOf(n).length*4+(n.pp||0))}
-function ambTick(n){n.amb=n.amb||{};for(const a of AMB){if(n.amb[a.k])continue;if(a.v(n)>=1){n.amb[a.k]=1;n.treas+=a.m;n.pp=(n.pp||0)+a.p;
+    return`<div class="bld" style="align-items:center"><span>${w.n}<br><span class="sm">${w.d}${rivals.length?` · ${rivals.join(', ')} building it`:''}</span></span>${own!==undefined?`<span class="sm">${own===n.id?'Yours':NAT[own].short}</span>`:`<button data-won="${w.k}" ${why?`disabled title="${esc(why)}"`:''}>${money(wonCost(n,w))} · ${w.wk} wk</button>`}</div>`}).join('')}
+function prestige(n){return Math.round(wonN(n)*60+(n.gdp||0)*.15+(n.pop||0)/150+techN(n)*(12+modSum(n,null,'prestige_tech'))+mineOf(n).length*4+(n.pp||0))}
+function ambTick(n){n.amb=n.amb||{};for(const a of AMB){if(n.amb[a.k]||(a.arch&&a.arch!==n.arch))continue;if(a.v(n)>=1){n.amb[a.k]=1;n.treas+=a.m;n.pp=(n.pp||0)+a.p;
   if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
-  toast(`Ambition fulfilled: ${a.n}. +${a.p} prestige${a.m?`, ${money(a.m)} from grateful investors`:''}.`)}}}
-function ambHTML(n){n.amb=n.amb||{};const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)),pos=rk.indexOf(n)+1,got=AMB.filter(a=>n.amb[a.k]).length;
+  if(n.id===player)toast(`${a.arch?'Destiny':'Ambition'} fulfilled: ${a.n}. +${a.p} prestige${a.m?`, ${money(a.m)} from grateful investors`:''}.`);else if(player>=0&&a.arch)toast(`${n.short} fulfils its destiny: ${a.n}.`)}}}
+function ambHTML(n){n.amb=n.amb||{};const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)),pos=rk.indexOf(n)+1,AL=AMB.filter(a=>!a.arch),DL=AMB.filter(a=>a.arch&&a.arch===n.arch),got=AL.filter(a=>n.amb[a.k]).length,A0=archOf(n);
   return`<h3>Prestige · ${f0(prestige(n))} · rank ${pos} of ${NAT.length}</h3><div class="sm">From output, people, land, discoveries and fulfilled ambitions.</div>${rk.slice(0,5).map((o,i)=>`<div class="bld"><span>${flag(o)}${i+1}. ${esc(o.short)}${o===n?' (you)':''}</span><span class="sm">${f0(prestige(o))}</span></div>`).join('')}
-  <h3>Ambitions · ${got} of ${AMB.length}</h3>${AMB.map(a=>{const d=n.amb[a.k],v=clamp(a.v(n),0,1);return`<div class="row" style="grid-template-columns:1fr auto"><div><div style="display:flex;justify-content:space-between;gap:8px"><span>${d?'✓ ':''}${a.n}</span><span class="sm">${d?'Done':`+${a.p} prestige${a.m?' · '+money(a.m):''}`}</span></div><div class="sm">${a.d}</div><div class="bar"><i style="width:${(d?1:v)*100}%;background:${d?'var(--good)':'var(--gold)'}"></i></div></div></div>`}).join('')}`}
+  ${DL.length?`<h3>Destiny of the ${esc(A0.n)} · ${DL.filter(a=>n.amb[a.k]).length} of ${DL.length}</h3><div class="sm">Ambitions only your archetype can pursue.</div>`+DL.map(ambRow(n)).join(''):''}<h3>Ambitions · ${got} of ${AL.length}</h3>${AL.map(ambRow(n)).join('')}`}
 
 /* ---------- economy tick ---------- */
 let date=new Date(1836,0,1),week=0,player=-1,speed=0,sel=null,mode='political';
@@ -1417,9 +1428,9 @@ function stateEco(t,S2,D2){
     const ef=k==='farm'||k==='fish'?efF:efO,ut=utilOf(d);let mp=m;m*=ef*ut; // mp: what the plant could make fully staffed and busy
     for(const g in d.in||{}){const iq=d.in[g]*inMul(nn,k,g);m*=(.35+.65*avail[g]);mp*=(.35+.65*avail[g]);add(g,iq*lv*t.eff*ut);va-=iq*lv*t.eff*ut*price[g]*tp(nn,g)}
     let bo=1;for(const g in d.boost||{}){add(g,d.boost[g]*lv*t.eff*ut);bo+=(d.bw||.5)*avail[g]*(g==='electricity'&&hasT(nn,'electric')?2.5:1);va-=d.boost[g]*lv*t.eff*ut*avail[g]*price[g]*tp(nn,g)}
-    for(const g in d.out){const q=d.out[g]*lv*m*bo;CPOT[g]=(CPOT[g]||0)+d.out[g]*lv*mp*bo;CPLV[g]=(CPLV[g]||0)+lv;S2[g]+=q;va+=q*price[g]*tp(nn,g);t.prod[g]=(t.prod[g]||0)+q}
-    if(t.fi&&t.fi[k])div+=Math.max(0,va-va0)*Math.min(1,t.fi[k]/lv)*.5;
-    if(t.ao&&t.ao[k])for(const id in t.ao[k])ad[id]=(ad[id]||0)+Math.max(0,va-va0)*Math.min(1,t.ao[k][id]/lv)*.5}
+    for(const g in d.out){const q=d.out[g]*lv*m*bo;CPOT[g]=(CPOT[g]||0)+d.out[g]*lv*mp*bo;CPLV[g]=(CPLV[g]||0)+lv;S2[g]+=q;va+=q*pOut(nn,g);t.prod[g]=(t.prod[g]||0)+q}
+    if(t.fi&&t.fi[k])div+=Math.max(0,va-va0)*Math.min(1,t.fi[k]/lv)*(.5+divOf(player));
+    if(t.ao&&t.ao[k])for(const id in t.ao[k])ad[id]=(ad[id]||0)+Math.max(0,va-va0)*Math.min(1,t.ao[k][id]/lv)*(.5+divOf(+id))}
   t.div=div;t.adiv=ad;
   const wl=(.55+.8*Math.min(1,t.jobs/Math.max(1,wf)))*(1+Math.max(0,t.sol-10)*.05);t.wealth=wl;
   // as a nation learns to make more, its people learn to want more manufactured goods (not more food): +4.5% per discovery
@@ -1451,12 +1462,12 @@ function tick(){
   if(player>=0&&(NAT[player].gua||[]).length){const P=NAT[player];P.gua=P.gua.filter(i=>mineOf(NAT[i]).length>0);for(const i of P.gua)P.treas-=guaCost(P)}
   // rivals press claims on each other: a power with 2.5x a neighbour's prestige takes one of its border states (once in 15 years per claimant, and never by a power that already has 9+ states)
   if(week>156&&week%26===11&&R()<.35){const c=[];for(const t of ST){if(t.owner<0||t.owner===player)continue;const o=NAT[t.owner];if(o.cap===t.id||ST.filter(x=>x.owner===o.id).length<=4)continue;
-      for(const b of t.nb){const u=S[b];if(u.owner<0||u.owner===player||u.owner===o.id)continue;const g=NAT[u.owner];if(week-(g.cw2??-999)<780||ST.filter(x=>x.owner===g.id).length>=9)continue;if(prestige(g)>=2.5*Math.max(1,prestige(o)))c.push([t,o,g])}}
-    if(c.length){const[t,o,g]=c[Math.floor(R()*c.length)];if(player>=0&&(NAT[player].gua||[]).includes(o.id)){g.cw2=week;NAT[player].pp=(NAT[player].pp||0)+3;toast(`${g.short} eyes ${t.name}, but your guarantee of ${o.short} holds them back. +3 prestige.`)}else{t.owner=g.id;t.unr=.2;dirtyO=1;g.cw2=week;toast(`${g.short} presses a claim on ${t.name}, and ${o.short}, outmatched, yields it.`)}}}
+      for(const b of t.nb){const u=S[b];if(u.owner<0||u.owner===player||u.owner===o.id)continue;const g=NAT[u.owner];if(week-(g.cw2??-999)<780||ST.filter(x=>x.owner===g.id).length>=9)continue;if(prestige(g)>=claimMul(g,o)*Math.max(1,prestige(o)))c.push([t,o,g])}}
+    if(c.length){const[t,o,g]=c[Math.floor(R()*c.length)];if(player>=0&&(NAT[player].gua||[]).includes(o.id)){g.cw2=week;NAT[player].pp=(NAT[player].pp||0)+3;toast(`${g.short} eyes ${t.name}, but your guarantee of ${o.short} holds them back. +3 prestige.`)}else{t.owner=g.id;t.unr=.2;dirtyO=1;g.cw2=week;o.cln=(o.cln||0)+1;toast(`${g.short} presses a claim on ${t.name}, and ${o.short}, outmatched, yields it.`)}}}
   // the same pull between AI powers: a miserable state beside a thriving rival state may go over (at most once a decade per power)
   if(week%4===3&&R()<.25){const c=ST.filter(t=>t.owner>=0&&t.owner!==player&&NAT[t.owner].cap!==t.id&&t.sol<8&&week-(NAT[t.owner].defw??-999)>520&&ST.filter(x=>x.owner===t.owner).length>4);
     for(const t of c){const nb=t.nb.map(b=>S[b]).filter(b=>b.owner>=0&&b.owner!==player&&b.owner!==t.owner&&b.sol>=t.sol+4.5)[0];if(!nb||R()>.08)continue;
-      const o=NAT[t.owner],g=NAT[nb.owner];o.defw=week;t.owner=g.id;t.unr=0;dirtyO=1;
+      const o=NAT[t.owner],g=NAT[nb.owner];o.defw=week;o.dfn=(o.dfn||0)+1;t.owner=g.id;t.unr=0;dirtyO=1;
       if(t.nb.some(b=>S[b].owner===player)||R()<.4)toast(`${t.name} leaves ${o.short} and goes over to ${g.short}, where life is better.`);break}}
   // your neglected border states look across the frontier: a warning first, then after six more months a small monthly chance they go over to the neighbour
   if(player>=0&&week%4===2){const P=NAT[player];for(const t of ST){if(t.owner!==player||t.id===P.cap){t.envy=0;continue}
@@ -1470,7 +1481,7 @@ function tick(){
   let lw=0,lf=0;for(const g in LUX){lw+=LUX[g]*G[g][1];lf+=LUX[g]*G[g][1]*((lastS[g]||0)>0?avail[g]:0)}const luxF=lf/lw;
   // wages: output per worker against the continent's average (log scale, so it averages out near zero)
   let lwS=0,lwN=0;for(const t of ST)if(t.owner>=0&&t.wf>0&&t.gdp>0){lwS+=Math.log(t.gdp/t.wf)*t.wf;lwN+=t.wf}const lwA=lwN?lwS/lwN:0;WAGEAVG=lwA;if(mode==='wage')dirtyO=1;
-  for(const t of ST){if(t.dc&&(t.owner!==player||player<0))t.dc=null;const n=t.owner>=0?NAT[t.owner]:null;const emp=t.wf>0?Math.min(1,t.jobs/t.wf):0;
+  for(const t of ST){if(t.dc&&t.owner<0)t.dc=null;const n=t.owner>=0?NAT[t.owner]:null;const emp=t.wf>0?Math.min(1,t.jobs/t.wf):0;
     let wg=t.wf>0&&t.gdp>0?clamp((Math.log(t.gdp/t.wf)-lwA)*1.2,-.8,1.5):0;if(wg<0)wg*=clamp((date.getFullYear()-1840)/10,0,1); // low-wage penalty phases in 1840-1850
     const parts=[['Basic needs met',3+10*ful*.7],['Wages',wg],['Jobs for workers',10*ful*.3*emp],['Luxuries',t.sol>9?1.2*luxF:0],['Railways',1.2*t.infra],['Public schooling',hasT(n,'school')?1:0],['Sanitation',hasT(n,'sanit')?1:0],['Hospitals and unions',techSol(n,t)],['Factory smoke',(()=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=12?-Math.min(1.5,(k-8)/30)*(hasT(n,'sanit')?.5:1)*(t.dc==='health'?.4:1)*(pol(n,'air')==='clean'?0:pol(n,'air')==='dirty'?1.5:1)*Math.max(0,1+modSum(n,t,'smoke')):0})()],...modSolParts(n,t),['Policies',polSol(n)],['Exhibition Palace',hasW(n,'palace')?1:0],['Public spending',n&&n.wel||0],['Taxes',-(n?(n.tax-.12)*22:0)],['State decree',t.dc==='relief'?1.5:t.dc==='order'?-.3:0],['Rising expectations',-Math.min(4,Math.max(0,(date.getFullYear()-1838)*.065))]];t.why=parts;
     const tgt=clamp(parts.reduce((a,p)=>a+p[1],0),0,20);t.tgt=tgt;t.sol=t.sol*.9+tgt*.1;
@@ -1486,11 +1497,11 @@ function tick(){
    if(player>=0){const P=NAT[player];let m=0;for(const t of ST)if(t.owner===player)m+=dP[t.id];P.mg=(P.mg||0)+m}}
   // finances
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);let pop=0;for(const t of mine)pop+=t.pop;
-    let gold=0;for(const t of mine)gold+=(t.prod.gold||0)*price.gold*.5;
+    let gold=0;for(const t of mine)gold+=(t.prod.gold||0)*price.gold*(.5+modSum(n,null,'gold'));
     let tb=0;for(const t of mine)tb+=(Math.max(0,t.gdp||0)*n.tax+t.pop/100*.25*n.tax/.2)*Math.max(0,1+modSum(n,t,'tax')); // each state's taxes, with its tax modifiers
-    const mup=natSum(n,'upkeep'),inc=tb*1.1*techTax(n)*polInc(n)+gold,exp=mine.length*2.2+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35+mup;
-    const fdiv=n.id===player?ST.reduce((a,t)=>a+(t.owner>=0&&t.owner!==player&&t.div>0&&(n.pacts||[]).includes(t.owner)?t.div:0),0):ST.reduce((a,t)=>a+(t.adiv&&t.adiv[n.id]&&t.owner>=0&&hasPact(n.id,t.owner)?t.adiv[n.id]:0),0);const dpaid=mine.reduce((a,t)=>{if(t.div>0&&player>=0&&n.id!==player&&t.fi&&hasPact(player,n.id))a+=t.div;if(t.adiv)for(const id in t.adiv)if(t.adiv[id]>0&&+id!==n.id&&hasPact(+id,n.id))a+=t.adiv[id];return a},0);n.inc=inc-exp+fdiv-dpaid;if(n.id===player){const upk=mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;n.bud={'Foreign dividends':fdiv,'Dividends paid abroad':-dpaid,Taxes:inc-gold,'Gold mines':gold,'State administration':-mine.length*2.2,'Public services':-pop/100*.12,'Building upkeep':-upk};if(mup)modBud(n);const dcc=mine.reduce((a,t)=>a+(t.dc?decCost(t):0),0);if(dcc){n.inc-=dcc;n.bud['State decrees']=-dcc}}polFin(n);if(n.loan&&n.loan.w>0){n.inc-=n.loan.amt;n.loan.w--;if(n.bud)n.bud['Bank loan repayment']=-n.loan.amt}if(n.debt&&n.debt.w>0&&player>=0){const L=NAT[player];if(n.treas+n.inc<-200&&R()<.02){toast(`${n.short} defaults on your loan! ${money(n.debt.pay*n.debt.w)} is lost.`);n.rel=relOf(n)-15;n.debt=null}else{n.inc-=n.debt.pay;L.treas+=n.debt.pay;L.lent=(L.lent||0)+n.debt.pay;if(--n.debt.w<=0){n.debt=null;n.rel=Math.min(100,relOf(n)+8);toast(`${n.short} repays your loan in full.`)}}}n.treas+=n.inc;
-    {const ps=pol(n,'spend'),rate=n.ai?.015:ps==='works'?.01:ps==='grand'?.025:0;if(rate&&n.treas>4000){const sp=(n.treas-4000)*rate;n.treas-=sp;n.pwk=sp;if(n.bud)n.bud['Public works']=-sp;n.wel=Math.min(ps==='grand'?1.5:1,sp/80);if(ps==='grand')n.pp=(n.pp||0)+sp/6000}else{n.wel=0;n.pwk=0}}n.pop=pop;n.states=mine.length;
+    const mup=natSum(n,'upkeep'),inc=tb*1.1*techTax(n)*polInc(n)+gold,exp=mine.length*2.2*(1+modSum(n,null,'admin'))+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35+mup;
+    const fdiv=n.id===player?ST.reduce((a,t)=>a+(t.owner>=0&&t.owner!==player&&t.div>0&&(n.pacts||[]).includes(t.owner)?t.div:0),0):ST.reduce((a,t)=>a+(t.adiv&&t.adiv[n.id]&&t.owner>=0&&hasPact(n.id,t.owner)?t.adiv[n.id]:0),0);const dpaid=mine.reduce((a,t)=>{if(t.div>0&&player>=0&&n.id!==player&&t.fi&&hasPact(player,n.id))a+=t.div;if(t.adiv)for(const id in t.adiv)if(t.adiv[id]>0&&+id!==n.id&&hasPact(+id,n.id))a+=t.adiv[id];return a},0);n.inc=inc-exp+fdiv-dpaid;if(n.id===player){const upk=mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;n.bud={'Foreign dividends':fdiv,'Dividends paid abroad':-dpaid,Taxes:inc-gold,'Gold mines':gold,'State administration':-mine.length*2.2*(1+modSum(n,null,'admin')),'Public services':-pop/100*.12,'Building upkeep':-upk};if(mup)modBud(n);const dcc=mine.reduce((a,t)=>a+(t.dc?decCost(t):0),0);if(dcc){n.inc-=dcc;n.bud['State decrees']=-dcc}}archFin(n);polFin(n);if(n.loan&&n.loan.w>0){n.inc-=n.loan.amt;n.loan.w--;if(n.bud)n.bud['Bank loan repayment']=-n.loan.amt}if(n.debt&&n.debt.w>0&&player>=0){const L=NAT[player];if(n.treas+n.inc<-200&&R()<.02){toast(`${n.short} defaults on your loan! ${money(n.debt.pay*n.debt.w)} is lost.`);n.rel=relOf(n)-15;n.debt=null}else{n.inc-=n.debt.pay;L.treas+=n.debt.pay;L.lent=(L.lent||0)+n.debt.pay;if(--n.debt.w<=0){n.debt=null;n.rel=Math.min(100,relOf(n)+8);toast(`${n.short} repays your loan in full.`)}}}n.treas+=n.inc;
+    {const ps=pol(n,'spend'),rate=n.ai&&!ARCHAI?.015:ps==='works'?.01:ps==='grand'?.025:0;if(rate&&n.treas>4000){const sp=(n.treas-4000)*rate;n.treas-=sp;n.pwk=sp;if(n.bud)n.bud['Public works']=-sp;n.wel=Math.min(ps==='grand'?1.5:1,sp/80);if(ps==='grand')n.pp=(n.pp||0)+sp/6000}else{n.wel=0;n.pwk=0}}n.pop=pop;n.states=mine.length;
     n.sol=mine.length?mine.reduce((a,t)=>a+t.sol*t.pop,0)/pop:0;
     n.hist.push(n.treas);if(n.hist.length>104)n.hist.shift();(n.gh||(n.gh=[])).push(n.gdp);if(n.gh.length>104)n.gh.shift();
     if(week%26===0){(n.lh||(n.lh=[])).push([Math.round(prestige(n)),Math.round(n.gdp||0),Math.round((n.sol||0)*10)/10,Math.round(n.pop||0),Math.round(realOf(n))]);if(n.lh.length>140)n.lh.shift()}
@@ -1507,7 +1518,7 @@ function tick(){
       if(best&&best.wk<200+300*ue&&n.pool>=costOf(n,best.k,best.t)){const w=wkOf(n,best.k);n.pool-=costOf(n,best.k,best.t);n.q.push({s:best.t.id,k:best.k,left:w,tot:w,pv:1});if(n.id===player&&n.id===sel?.owner)panel()}}}
     researchTick(n);
     if(n.ai)aiTurn(n)}
-  wonTick();aiPacts();modTick();
+  wonTick();aiPacts();modTick();natTick();
   if(player>=0){ambTick(NAT[player]);
   if(week%13===0)for(const o of NAT){o.gq=o.gq||[];o.gq.push(Math.round(o.gdp));if(o.gq.length>300)o.gq.shift()}relTick()}
   if(player>=0)jourTick();
@@ -1527,7 +1538,7 @@ function canBuild(n,t,k){const d=B[k];if(t.owner!==n.id)return'Not your state';
   if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(n,k,r,t))return'Deposit fully used'}
   if(maxOf(n,k)&&cur>=maxOf(n,k)+((t.xcap&&t.xcap[k])||0))return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';{const w=bldRule(n,t,k);if(w)return w}
   if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<costOf(n,k,t))return'Not enough money';return''}
-const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(hasT(n,'joint')?1:0)+(n.q?n.q.filter(c=>c.pv).length:0);
+const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(hasT(n,'joint')?1:0)+Math.round(modSum(n,null,'slots'))+(n.q?n.q.filter(c=>c.pv).length:0);
 const bxCost=n=>Math.round(1200*((n.bx||0)+1)**1.5/10)*10;
 function hireBuilders(n){const c=bxCost(n);if(n.treas<c)return false;n.treas-=c;n.bx=(n.bx||0)+1;return true}
 function canInvest(n,t,k){const d=B[k];if(t.owner<0||t.owner===n.id)return'Not a foreign state';if(!hasPact(n.id,t.owner))return'Needs a trade pact';if(k==='rail')return'Railways are state works';if(d.svc)return'Only its own government can build this';
@@ -1535,7 +1546,7 @@ function canInvest(n,t,k){const d=B[k];if(t.owner<0||t.owner===n.id)return'Not a
   if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(NAT[t.owner],k,r,t))return'Deposit fully used'}
   if(d.max&&cur>=d.max)return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
   if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<invCost(n,k))return'Not enough money';return''}
-const invCost=(n,k)=>Math.round(costOf(n,k)*1.25/10)*10;
+const invCost=(n,k)=>Math.round(costOf(n,k)*1.25*Math.max(.3,1+modSum(n,null,'inv_cost'))/10)*10;
 function invest(n,t,k){if(canInvest(n,t,k))return false;const w=wkOf(n,k);n.treas-=invCost(n,k);n.q.push({s:t.id,k,left:w,tot:w,fi:1});NAT[t.owner].rel=Math.min(100,relOf(NAT[t.owner])+3);return true}
 function build(n,t,k){if(canBuild(n,t,k))return false;if(n.id===player)sfx('build');const w=wkOf(n,k);n.treas-=costOf(n,k,t);n.q.push({s:t.id,k,left:w,tot:w});return true}
 function valueOf(k,t){const d=B[k];let v=0;for(const g in d.out)v+=d.out[g]*price[g]*clamp(((lastD[g]||0)+1)/((lastS[g]||0)+1),0,1.4)**2;for(const g in d.in||{})v-=d.in[g]*price[g];if(k==='rail')v=8;return v/B[k].cost}
@@ -1556,7 +1567,7 @@ function aiReview(n){n.pol=n.pol||{};n.conc=n.conc||{};const ch=[],set=(c,o,forc
     if(best){const was=pol(n,best.c);set(best.c,best.o,1);if(pol(n,best.c)!==was){why=` to calm the ${sc.g.n}`;n.conc[best.c]=week}}}
   n.gm=Object.fromEntries(GRP.map(g=>[g.k,grpScore(n,g).v]));
   const L=ch.filter(x=>pol(n,x.c)!==x.o0);if(L.length&&player>=0&&R()<.6)toast(`${n.short} passes new laws${why}: ${L.map(x=>x.nm).join(', ')}.`)}
-function aiTurn(n){const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(week>52&&(week+n.id*29)%260===0)aiReview(n);
+function aiTurn(n){if(ARCHAI){aiSched(n);return}const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(week>52&&(week+n.id*29)%260===0)aiReview(n);
   n.tax=n.treas>8000?.12:n.treas<600?.3:n.treas<2500?.2:n.tax;
   // the same reckoning the player's "Best investments" list uses: build what pays back fastest, while builders are free
   for(let k2=0;k2<(DIFF==='hard'?3:DIFF==='easy'?1:2)&&n.q.length<slots(n)&&n.treas>400;k2++){let best=null;
@@ -1581,13 +1592,13 @@ function aiTurn(n){const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(w
       toast(`${n.short}'s investors begin a ${B[best.k].n.toLowerCase()} in ${best.t.name}.`)}else coinFly(n,NAT[best.t.owner])}}
   // distressed sales between AI powers: a rich power buys a border state from a poor neighbour
   if(R()<.012&&n.treas>2500){const c=[];for(const t of mine)for(const b of t.nb){const u=S[b];if(u.dead||u.owner<0||u.owner===n.id||u.owner===player)continue;const o=NAT[u.owner];
-      if(o.cap===u.id||o.treas>n.treas*.15||o.gdp>n.gdp*.5||ST.filter(x=>x.owner===o.id).length<=4)continue;const pr=sellPrice(u);if(n.treas>pr*2)c.push([u,o,pr])}
+      if(o.cap===u.id||o.treas>n.treas*.15||o.treas>aiReserve(o)*.5||o.gdp>n.gdp*.5||ST.filter(x=>x.owner===o.id).length<=4)continue;const pr=sellPrice(u);if(n.treas>pr*2)c.push([u,o,pr])}
     if(c.length){const[u,o,pr]=c[Math.floor(R()*c.length)];n.treas-=pr;o.treas+=pr;o.sold=(o.sold||0)+1;u.owner=n.id;dirtyO=1;
       if(player>=0)toast(`${o.short}, short of money, sells ${u.name} to ${n.short} for ${money(pr)}.`)}}
   if(!n.wp&&wonN(n)<(n.treas>20000?3:2)&&R()<(n.treas>20000?.2:.05)){const w=WON.find(w=>!wonCan(n,w)&&n.treas>w.c*1.15);if(w)wonStart(n,w)}
   if(n.treas>700&&R()<.06){const t=mine.find(t=>!t.prospected&&Object.values(t.res).some(r=>r.disc<r.tot));if(t)prospect(n,t)}
   if(n.treas>900&&R()<.15){const fr=buyable(n);if(fr.length){const t=fr[Math.floor(R()*fr.length)];buy(n,t,true)}}}
-const landCost=(t,n)=>Math.round((250+t.pop*.6)*(pol(n,'land')==='crown'?.75:1));
+const landCost=(t,n)=>Math.round((250+t.pop*.6)*(pol(n,'land')==='crown'?.75:1)*Math.max(.3,1+modSum(n,null,'land_cost')));
 function buyable(n){const o=new Set();for(const t of ST)if(t.owner===n.id)for(const b of t.nb)if(S[b].owner<0)o.add(S[b]);return[...o]}
 function buy(n,t,quiet){const c=landCost(t,n);if(t.owner>=0||n.treas<c)return;n.treas-=c;t.owner=n.id;dirtyO=1;
   if(n.id===player)for(const o of NAT)if(o.id!==player&&t.nb.some(b=>S[b].owner===o.id))o.rel=relOf(o)-8;
@@ -1600,7 +1611,7 @@ const EV=[
  ()=>{price.grain*=1.6;return'A wet summer ruins harvests across Aurelith. Grain prices soar.'},
  ()=>{price.cloth*=.7;return'A new power loom spreads from the coast. Cloth gets cheaper.'},
  ()=>{const c=ST.filter(t=>t.res.oil&&!t.res.oil.disc);const t=c[Math.floor(R()*c.length)];if(!t)return;t.res.oil.disc=Math.ceil(t.res.oil.tot/2);return`Rock oil seeps found in ${t.name}.`},
- ()=>{price.grain*=.7;return'A bumper harvest across Aurelith. Grain is cheap this season.'},
+ ()=>{price.grain*=.7;grainExHit();return'A bumper harvest across Aurelith. Grain is cheap this season.'},
  ()=>{price.cotton*=1.5;return'Boll weevils ravage foreign cotton fields. Cotton prices climb.'},
  ()=>{price.coal*=1.3;return'A great colliery fire chokes supply. Coal prices rise.'},
  ()=>{price.steel*=1.4;return'Railway fever: every investor wants rails. Steel prices jump.'},
@@ -2258,7 +2269,7 @@ const LOG=[];
 const MILE=/you chose|Journal:|Ambition fulfilled|is complete!|has completed the|yield|joined you|broke away|in review/;
 // the ledger keeps 220 notices; when full it lets go of the oldest routine notice first, so decisions and milestones last the century
 function logTrim(){while(LOG.length>220){let i=LOG.length-1;while(i>=0&&MILE.test(LOG[i][1]))i--;LOG.splice(i>=0?i:LOG.length-1,1)}}
-function toast(m){LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledPanel();
+function toast(m){if(QUIET)return;LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledPanel();
   // the same notice again while it is still showing: count it instead of stacking copies
   for(const o of $('log').children)if(o._m===m){o._n=(o._n||1)+1;o.textContent=`${m} (×${o._n})`;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),5200);return}
   const d=document.createElement('div');d.className='toast';d.textContent=m;d._m=m;$('log').appendChild(d);d._t=setTimeout(()=>d.remove(),5200);while($('log').children.length>3)$('log').firstChild.remove()}
@@ -2314,8 +2325,8 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
     if(n.pacts.includes(own.id))h+=`<h3>Invest · ${n.q.length}/${slots(n)} builders busy</h3><div class="sm" style="margin-bottom:6px">Build here with your own money. The factory adds to ${esc(own.short)}'s economy; you take half its profit as dividends while your trade pact lasts.</div><div class="opts">${BK.map(k=>{const why=canInvest(n,t,k),d=B[k];if(why==='No known deposit'||why==='Needs coast'||k==='rail')return'';return`<button data-fi="${k}" ${why?'disabled':''} title="${esc(why)}">${d.n}<small>${money(invCost(n,k))} · ${wkOf(n,k)} wk${why?' · '+why:''}</small></button>`}).join('')}</div>`;
     else h+=`<div class="sm" style="margin-top:8px">Sign a trade pact with ${esc(own.short)} to invest in its states.</div>`;
     h+=`<h3>Diplomacy</h3><div class="sm">${esc(own.short)} regards you as ${relName(relOf(own)).toLowerCase()} (${Math.round(relOf(own))}).</div><button id="buyfrom" ${why||n.treas<c?'disabled':''}>Offer to buy this state · ${money(c)}</button>${why?`<div class="sm" style="margin-top:6px">${why}</div>`:''}`;
-    {const cw=canClaim(t),r=claimOdds(own);if(n.claim&&n.claim.s===t.id)h+=`<div class="sm" style="margin-top:10px;color:var(--gold)">Standoff over ${esc(t.name)}: ${n.claim.w-week} weeks left. Your standing ${r.toFixed(2)}× theirs; ${r>=claimNeed()?'they are likely to yield':claimNeed().toFixed(2)+'× needed or they stand firm'}.</div><button id="backdown" style="margin-top:6px">Withdraw the claim (−8 prestige)</button>`;
-     else if(cw!=='x')h+=`<button id="claim" style="margin-top:8px" ${cw?'disabled':''} title="Relations −25 now. After six months ${esc(own.short)} yields the state if your prestige is at least ${claimNeed().toFixed(2)}× theirs; if not, you lose 15 prestige.">Press a claim · standing ${r.toFixed(2)}×</button><div class="sm" style="margin-top:4px">${cw||`A six-month standoff: they yield if your prestige is at least ${claimNeed().toFixed(2)}× theirs (rising with each claim you win), else you lose 15 prestige.`}</div>`}}}
+    {const cw=canClaim(t),r=claimOdds(own);if(n.claim&&n.claim.s===t.id)h+=`<div class="sm" style="margin-top:10px;color:var(--gold)">Standoff over ${esc(t.name)}: ${n.claim.w-week} weeks left. Your standing ${r.toFixed(2)}× theirs; ${r>=claimNeed(own)?'they are likely to yield':claimNeed(own).toFixed(2)+'× needed or they stand firm'}.</div><button id="backdown" style="margin-top:6px">Withdraw the claim (−8 prestige)</button>`;
+     else if(cw!=='x')h+=`<button id="claim" style="margin-top:8px" ${cw?'disabled':''} title="Relations −25 now. After six months ${esc(own.short)} yields the state if your prestige is at least ${claimNeed(own).toFixed(2)}× theirs; if not, you lose 15 prestige.">Press a claim · standing ${r.toFixed(2)}×</button><div class="sm" style="margin-top:4px">${cw||`A six-month standoff: they yield if your prestige is at least ${claimNeed(own).toFixed(2)}× theirs (rising with each claim you win), else you lose 15 prestige.`}</div>`}}}
   else if(own){h+=`<h3>Play</h3><button id="pick">Lead ${esc(own.name)}</button>`}
   p.innerHTML=h;
   $('px').onclick=()=>select(null);
@@ -2374,7 +2385,7 @@ function showNation(){if(player<0)return;nationPanel=true;sel=null;const n=NAT[p
   const mine=ST.filter(t=>t.owner===player).sort((a,b)=>b.gdp-a.gdp);
   const rank=[...NAT].sort((a,b)=>b.gdp-a.gdp);
   p.innerHTML=`<button class="x" id="px">Close</button><h2>${esc(n.name)}</h2><div class="sm">${mine.length} states · ${popS(n.pop||0)} people${(()=>{const m=mine.reduce((a,t)=>a+(t.mig||0),0)*52;return Math.abs(m)>=1?` · <span style="color:${m>0?'var(--good)':'var(--bad)'}">${popS(Math.abs(m))} a year ${m>0?'arriving from abroad':'leaving for abroad'}</span>`:''})()}</div>
-  ${natModHTML(n)}${budHTML(n)}${pvHTML(n)}${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>National reserve</h3>${e.map(([g,q])=>`<div class="bld" data-good="${g}" style="cursor:pointer"><span>${G[g][0]} <span class="sm">${f0(q)}</span></span><span class="sm">${money(q*price[g]*.95)}</span></div>`).join('')}<div class="sm">Open a good on the Grand exchange to buy or sell.</div>`})()}<h3>Treasury, last two years</h3><canvas id="spark"></canvas>
+  ${archHTML(n)}${natModHTML(n)}${budHTML(n)}${pvHTML(n)}${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>National reserve</h3>${e.map(([g,q])=>`<div class="bld" data-good="${g}" style="cursor:pointer"><span>${G[g][0]} <span class="sm">${f0(q)}</span></span><span class="sm">${money(q*price[g]*.95)}</span></div>`).join('')}<div class="sm">Open a good on the Grand exchange to buy or sell.</div>`})()}<h3>Treasury, last two years</h3><canvas id="spark"></canvas>
   <h3>Output race, last two years</h3><canvas id="gchart"></canvas><h3>Great powers by output</h3>${rank.map((o,i)=>`<div class="row">${flag(o)}<div>${esc(o.short)}${o.id===player?' (you)':''}<div class="bar"><i style="width:${o.gdp/rank[0].gdp*100}%;background:${o.col}"></i></div></div><span class="sm">${money(o.gdp)}</span></div>`).join('')}
   <h3>Your states</h3>${mine.map(t=>`<div class="bld" data-s="${t.id}" style="cursor:pointer"><span>${esc(t.name)}${t.dc?` <span class="sm" style="color:var(--gold)">· ${DEC[t.dc].n}</span>`:''}${(t.unr||0)>=.3?' <span class="sm" style="color:var(--bad)">· unrest</span>':''}</span><span class="sm">${money(t.gdp)} · SoL ${t.sol.toFixed(1)}</span></div>`).join('')}
   ${tradeHTML(n)}
@@ -2400,7 +2411,7 @@ function sparkSVG(a,base,col){if(a.length<2)return'<svg class="spk"></svg>';cons
   return`<svg class="spk" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" style="stroke:#c9a45c66" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ')}"/></svg>`}
 /* best investments: estimated weekly profit of each building you could start now, ranked by payback time */
 function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k,t))*polOut(n,t,k)*(1+(pactRate(n)+modSum(n,t,'pact'))*pactN(n))*wonOut(n)*modOut(n,t,k)*(modIdle(n,t,k)?0:1),o=0,i=0;
-  let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*price[g]*tp(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*inMul(n,k,g)*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
+  let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*pOut(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*inMul(n,k,g)*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
   const free=(t.wf||0)-(t.jobs||0)>=staffOf(d)*(.35+.65*ufm);return{p:(o*mult-i-.35)*(free?1:.5),free,uf:ufm}}
 function investHTML(){if(player<0)return'';const n=NAT[player],L=[];
   for(const t of ST){if(t.owner!==player)continue;for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;
@@ -2550,8 +2561,8 @@ function shellUI(){const n=player>=0?NAT[player]:null,mo=date.getMonth(),[sn,si]
   if(!n){if(fl._n!==-1){fl.innerHTML=`<div>${icon('crown',26)}</div>`;fl._n=-1}$('sNation').textContent='Ledger of Nations';$('tbSub').textContent='Aurelith · choose a nation';return}
   if(fl._n!==n.id){fl.innerHTML=`<div>${flag(n,46).replace('<svg class="flag"','<svg class="flag" preserveAspectRatio="xMidYMid slice"')}</div>`;fl._n=n.id}
   const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;
-  $('sNation').textContent=n.name;$('tbSub').textContent=`${rk===1?'Foremost power':rk<=3?'Great power':rk<=6?'Major power':'Minor power'} · ${n.states||0} states`;
-  $('tbEmb').dataset.tip=`<b>${esc(n.name)}</b>${rk===1?'The foremost power of Aurelith':`Rank ${rk} of ${NAT.length} by prestige`} · ${n.states||0} states · capital ${esc(S[n.cap]?S[n.cap].name:'')}<br><span class="sm">Click for My nation: budget, charts, your states.</span>`;
+  $('sNation').textContent=n.name;$('tbSub').textContent=`${archOf(n)?archOf(n).n+' · ':''}${rk===1?'Foremost power':rk<=3?'Great power':rk<=6?'Major power':'Minor power'} · ${n.states||0} states`;
+  $('tbEmb').dataset.tip=`<b>${esc(n.name)}</b>${rk===1?'The foremost power of Aurelith':`Rank ${rk} of ${NAT.length} by prestige`} · ${n.states||0} states · capital ${esc(S[n.cap]?S[n.cap].name:'')}${archTip(n)}<br><span class="sm">Click for My nation: budget, charts, your states.</span>`;
   const sol=n.sol||0,m=$('solM');m.style.width=clamp(sol/20,0,1)*100+'%';m.style.setProperty('--mc',sol<5?'#e2503a':sol<8?'#e3a55a':sol<12?'#d9c35a':'#86d68f');
   $('sRp').textContent=rpWeek(n).toFixed(1);
   const cur=n.cur&&TK[n.cur];$('sRpW').dataset.tip=`<b>Research per week</b>${rpWeek(n).toFixed(1)} a week from output and population · ${f0(n.rp||0)} banked.<br>${cur?`Studying <b>${esc(cur.n)}</b>.`:'<span style="color:var(--bad)">Your scholars are idle: choose a field.</span>'}<br><span class="sm">Click to open Research.</span>`;
@@ -2849,7 +2860,7 @@ function hasMod(target,id){return!!(target&&target.mods&&target.mods.some(m=>m.i
 function modSum(n,t,key){let v=0;if(n&&n.mods)for(const m of n.mods){const x=m.fx[key];if(x)v+=x}if(t&&t.mods)for(const m of t.mods){const x=m.fx[key];if(x)v+=x}return v}
 // effects that work on the nation as a whole (tax handled per state; research, prestige, upkeep, approval): the nation's own plus those on any of its states
 function natSum(n,key){if(!n)return 0;let v=modSum(n,null,key);for(const t of ST)if(t.owner===n.id&&t.mods&&t.mods.length)v+=modSum(null,t,key);return v}
-function modOut(n,t,k){return Math.max(0,1+modSum(n,t,'out')+modSum(n,t,'out_'+k))}
+function modOut(n,t,k){return Math.max(0,1+modSum(n,t,'out')+modSum(n,t,'out_'+k)+(typeof archOut==='function'?archOut(n,t,k):0))}
 function modIdle(n,t,k){return modSum(n,t,'idle_'+k)>0}
 /* jobs follow utilisation: a plant running at u of capacity keeps a core crew (35% of full staff: foremen, engine-minders, clerks and
    skilled hands no owner lets go) and hires the remaining 65% in step with output. So idle capacity releases most of its workers to
@@ -2872,7 +2883,7 @@ function modTick(){const run=(tg,st)=>{if(!tg.mods||!tg.mods.length)return;const
     for(const m of tg.mods)if(!keep.includes(m)&&player>=0&&(st?st.owner===player:tg.id===player))toast(st?`${m.name} has ended in ${st.name}.`:`${m.name} has ended.`);tg.mods=keep};
   for(const n of NAT)run(n,null);for(const t of ST)run(t,t)}
 // plain-English effect lines: [text, good?]
-function modFxText(k,v){const pc=x=>{const a=Math.abs(x)*100;return(x>0?'+':'−')+(a<10&&Math.round(a)!==a?a.toFixed(1):Math.round(a))+'%'},sg=(x,d=1)=>(x>0?'+':'−')+Math.abs(x).toFixed(d),bn=x=>B[x]?B[x].n:x;
+function modFxText(k,v){{const r=typeof archFxText==='function'?archFxText(k,v):null;if(r)return r}const pc=x=>{const a=Math.abs(x)*100;return(x>0?'+':'−')+(a<10&&Math.round(a)!==a?a.toFixed(1):Math.round(a))+'%'},sg=(x,d=1)=>(x>0?'+':'−')+Math.abs(x).toFixed(d),bn=x=>B[x]?B[x].n:x;
   const grp=x=>{for(const g of GRP)if((IGAL[g.k]||[g.k]).includes(x))return g.n;return x};
   if(k==='out')return[`Output of every plant ${pc(v)}`,v>0];if(k.startsWith('out_'))return[`${bn(k.slice(4))} output ${pc(v)}`,v>0];
   if(k.startsWith('cap_'))return[`Room for ${bn(k.slice(4)).toLowerCase()} levels ${pc(v)}`,v>0];
@@ -2982,9 +2993,9 @@ function polUpkParts(n){const p=(n.pop||0)/100,g=n.gdp||0,r=[];const e=pol(n,'ed
   if(pol(n,'bank')==='central')r.push(['Central bank',3+g*.004]);if(pol(n,'press')==='censor')r.push(['Censors',p*.03]);return r}
 const polUpk=n=>polUpkParts(n).reduce((a,x)=>a+x[1],0);
 const polPrest=n=>(pol(n,'edu')==='compulsory'?.02:0)+(pol(n,'press')==='free'?.02:pol(n,'press')==='censor'?-.01:0);
-const panicMul=n=>!n?1:pol(n,'bank')==='free'?1.3:pol(n,'bank')==='central'?.5:pol(n,'bank')==='land'?1.15:1;
+const panicMul=n=>!n?1:(pol(n,'bank')==='free'?1.3:pol(n,'bank')==='central'?.5:pol(n,'bank')==='land'?1.15:1)*Math.max(.1,1+modSum(n,null,'panic'));
 function panicOdds(){let a=0,f=0;for(const n of NAT){if(n.dead)continue;const g=Math.max(1,n.gdp||0);a+=g;if(pol(n,'bank')==='free')f+=g}return .6+.9*(a?f/a:1)}
-const loanRate=n=>pol(n,'bank')==='central'?.09:.15;
+const loanRate=n=>Math.max(.02,(pol(n,'bank')==='central'?.09:.15)+modSum(n,null,'loan_rate'));
 // strikes, lockouts and estate revolts slow one building type in one state for a while
 const igsMul=(t,k)=>t.igs&&t.igs.k===k&&t.igs.u>week?t.igs.m:1;
 const MINES=['coal','iron','gold','oil','sulfur'],FARMS=['farm','cotton','rubber','log'];
@@ -3055,7 +3066,7 @@ function polFin(n){const up=polUpkParts(n);for(const[k,v]of up){n.inc-=v;if(n.bu
   const bk=pol(n,'bank');if((bk==='free'||bk==='land')&&date.getFullYear()>=1840&&!(n.brun>week)&&R()<(bk==='free'?.0012:.0006)){n.brun=week+8;n.treas-=Math.max(0,n.treas)*.04;
     if(n.id===player)toast(`A run on the banks! Depositors queue round the block in ${S[n.cap].name}. Output −7% for 8 weeks and 4% of the treasury lost. A central bank would stop this.`);
     else if(player>=0&&R()<.3)toast(`A bank run shakes ${n.short}.`)}
-  if(n.id===player){campTick(n);if(week%4===1)for(const t of ST)if(t.igs&&t.igs.u<=week){if(t.owner===player)toast(`${t.name}: the ${t.igs.why} is over. Work resumes.`);t.igs=undefined}}}
+  campTick(n);if(n.id===player){if(week%4===1)for(const t of ST)if(t.igs&&t.igs.u<=week){if(t.owner===player)toast(`${t.name}: the ${t.igs.why} is over. Work resumes.`);t.igs=undefined}}}
 // ---- angry groups with clout act: strikes, lockouts, estate revolts ----
 function igPick(n,kind){let best=null;for(const t of ST){if(t.owner!==n.id||t.igs&&t.igs.u>week)continue;const ks=kind==='land'?['farm','cotton','rubber']:IND;
   for(const k of ks){const lv=t.b[k]||0;if(lv&&(!best||lv>best.lv))best={t,k,lv}}}return best}
@@ -3307,7 +3318,7 @@ const DCS=[
 const DCK=Object.fromEntries(DCS.map(d=>[d.k,d]));
 function jD(n,k){n.dcs=n.dcs||{};return n.dcs[k]||(n.dcs[k]={run:null,cd:0,n:0})}
 function decisionsFor(n){if(!n)return[];const out=[];
-  for(const d of DCS){const s=jD(n,d.k),cost=d.cost(n);let status='available',why='',states=[];
+  for(const d of DCS){if(d.arch&&d.arch!==n.arch)continue;if(d.arch&&d.arch!==n.arch)continue;const s=jD(n,d.k),cost=d.cost(n);let status='available',why='',states=[];
     if(s.run){status='running';const t=s.run.s!=null?S[s.run.s]:null;why=`${jWk(s.run.left)} left${t?' in '+t.name:''}`}
     else if(d.once&&s.n){status='locked';why='Done: in force'}
     else if(jTechWhy(n,d.tech)){status='locked';why=jTechWhy(n,d.tech)}
@@ -3350,7 +3361,7 @@ const JE=[
   hint:'Build railways from any state panel, or charter the railway companies (Decisions) and let private capital lay the lines.',
   goals:n=>{const r=jRailShare(n),c=jCap(n),ci=c?c.infra||0:0;return[{text:`Railways in two of every three states (now ${Math.round(r*100)}%)`,progress:clamp(r/.66,0,1)},{text:`A level 3 railway in the capital (now ${ci})`,progress:clamp(ci/3,0,1)}]},
   reward:()=>jMt(JMS('railnation'))+' · +10 prestige',win:n=>{jAdd(n,JMS('railnation'));n.pp=(n.pp||0)+10},penalty:()=>jMt(JMS('mud')),lose:n=>jAdd(n,JMS('mud'))},
- {k:'labour',title:'Labour unrest',icon:'hammer',cd:156,dl:104,trig:n=>JY()>=1845&&(((n.gm||{}).work||0)<=-2||mineOf(n).filter(t=>(t.unr||0)>=.2).length>=2),
+ {k:'labour',title:'Labour unrest',icon:'construction',cd:156,dl:104,trig:n=>JY()>=1845&&(((n.gm||{}).work||0)<=-2||mineOf(n).filter(t=>(t.unr||0)>=.2).length>=2),
   desc:'Meetings in the back rooms of public houses, pamphlets on the factory gates: the workers are organising, and their patience is short.',
   hint:'Factory acts, public works spending and Relief works decrees please the workers; new plants give the jobless work.',
   goals:n=>{const g=(n.gm||{}).work||0,u=jMaxUnr(n);return[{text:`Workers at least content (now ${moodOf(g).toLowerCase()}, ${g>0?'+':''}${g})`,progress:g>=0?1:clamp(1+g/5,0,.95)},
@@ -3486,7 +3497,7 @@ function jPanelHTML(){if(player<0)return'<h2>Journal</h2><div class="sm">Pick a 
   else if(jTab==='dc'){const grp=[['running','Under way'],['available','Ready to enact'],['cooldown','Resting'],['locked','Not yet possible']];
     h+=`<div class="sm">National decisions cost money and often take months, but their effects last. ${run?run+' under way.':''}</div>`;
     for(const[st,l]of grp){const L=DL.filter(d=>d.status===st);if(!L.length)continue;h+=`<h3>${l}</h3>`+L.map(d=>{const sel=J_SEL[d.key];
-      return`<div class="jdec ${st}"><div class="jhd">${jIc(d.icon,22)}<b>${esc(d.name)}</b><span class="sm">${money(d.cost)}${d.weeks?' · '+jWk(d.weeks):' · at once'}</span></div><div class="jdesc">${esc(d.desc)}</div><div class="jfx">${esc(d.effectsText)}</div>
+      return`<div class="jdec ${st}"><div class="jhd">${jIc(d.icon,22)}<b>${esc(d.name)}${DCK[d.key]&&DCK[d.key].arch&&ARK[DCK[d.key].arch]?` <span class="archbadge">${esc(ARK[DCK[d.key].arch].n)}</span>`:''}</b><span class="sm">${money(d.cost)}${d.weeks?' · '+jWk(d.weeks):' · at once'}</span></div><div class="jdesc">${esc(d.desc)}</div><div class="jfx">${esc(d.effectsText)}</div>
       ${st==='running'?`<div class="bar"><i style="width:${Math.round(d.progress*100)}%;background:var(--gold)"></i></div><div class="sm">${esc(d.why)}</div>`:st==='available'?`${d.needsState?`<select data-ds="${d.key}" aria-label="State for ${esc(d.name)}">${d.states.map(s=>`<option value="${s.id}" ${String(s.id)===String(sel)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}<button data-dk="${d.key}">Enact · ${money(d.cost)}</button>`:`<div class="sm jwhy">${esc(d.why)}</div>`}</div>`}).join('')}}
   else if(jTab==='am')h+=ambHTML(n);
   else h+=wonHTML(n);
@@ -3523,8 +3534,652 @@ function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT
 
 
 /* @@SLOT js-extra2: package extra2 puts its new top-level code here */
+/* ---------- national archetypes, Destiny and the archetype-aware AI (package nat) ----------
+   Every nation has an archetype n.arch (one of ARCH below), assigned by assignArch(): a deterministic rule on the map that never
+   calls R(), so a save reloads with the same archetypes. archInit() runs once at world setup: endowment top-up, starting
+   buildings, laws, techs (n.t0 counts them, so they do not make later techs dearer), treasury and the three traits as
+   permanent national modifiers (ids arch_<trait>). Destiny: three archetype ambitions in AMB (field arch). Unique decisions
+   are DCS entries (field arch). ARCH_PM holds each archetype's unique production-method variant for the PM package (not wired).
+   AI: aiSched(n) replaces the old aiTurn body (aiTurn starts with `if(ARCHAI){aiSched(n);return}`); see the AI section below. */
+var QUIET=0; // while set, toast() is silent (AI decisions run the same code as the player's)
+const ARCHAI=true;
+const hrng=(id,s)=>((id*2654435761+s*40503)>>>0)%1000/1000; // hash RNG for set-up: never touches R()
+// factory levels a nation owns in other nations' states: the player's are in t.fi, an AI's in t.ao[k][id]
+const abroadLv=n=>ST.reduce((a,t)=>{if(t.owner===n.id||t.owner<0)return a;if(n.id===player&&t.fi)a+=Object.values(t.fi).reduce((x,y)=>x+y,0);if(t.ao)for(const k in t.ao)a+=t.ao[k][n.id]||0;return a},0);
+// share of Aurelith's production of good g (cached for 4 weeks)
+const shareOf=(n,g)=>{const c=n._sh||(n._sh={});if(c[g]&&week-c[g][1]<4)return c[g][0];let tot=0,me=0;for(const t of ST){if(t.owner<0||!t.prod)continue;const v=t.prod[g]||0;tot+=v;if(t.owner===n.id)me+=v}const r=tot>0?me/tot:0;c[g]=[r,week];return r};
+const JYc=()=>date.getFullYear();
+const ARCH=[
+ {k:'mar',n:'Merchant Admiralty',icon:'ship',kind:'Commonwealth of ',tp:'mer',diff:1,
+  desc:'A seafaring trading power: rich from pacts, fisheries and capital abroad.',
+  strong:'Trade pacts, coastal output, fisheries, investing abroad',weak:'A thin hinterland: inland states and mines are poor',
+  how:'Be everyone\'s partner: sign pacts early, fish and can your coasts, and send capital abroad for fat dividends.',
+  traits:[
+   {id:'sealanes',name:'Sea Lanes',icon:'ship',desc:'Coastal states +9% output; each trade pact adds a further 2%; one more trade-pact slot.',fx:{out_coast:.09,pact:.02,pact_max:1}},
+   {id:'charter',name:'Chartered Companies',icon:'handshake',desc:'Plants abroad pay you 65% of their profit; investing abroad costs 15% less; 2% of export value reaches the treasury each week.',fx:{div:.15,inv_cost:-.15,export:.02}},
+   {id:'shallow',name:'Shallow Hinterland',icon:'warning',desc:'Inland states −8% output; coal and iron mines cost 15% more.',fx:{out_inland:-.08,cost_coal:.15,cost_iron:.15}}],
+  laws:{trade:'free',eco:'free',mig:'open',bank:'free',press:'licensed'},
+  tech:['saw','trawler'],treas:200,start:{everyCoast:{fish:1},cap:{furn:1}},
+  amb:['abroad','bank','corner','first'],
+  destiny:[
+   {k:'d_mar1',n:'Mistress of the Sea Lanes',d:'Hold 3 trade pacts at once.',v:n=>pactN(n)/3,p:15,m:300},
+   {k:'d_mar2',n:'The Carrying Trade',d:'After 1850, export goods worth 25% of your output.',v:n=>JYc()<1850?0:((n.xv||0)/Math.max(1,n.gdp||1))/.25,p:25,m:600},
+   {k:'d_mar3',n:'Ports of Call',d:'Run 4 levels of ports.',v:n=>lvls(n,'port')/4,p:40,m:1000}],
+  ai:{build:{fish:1.4,cannery:1.4,port:1.5,furn:1.15,textile:1.1,coal:.8,iron:.8,gold:.9},
+      laws:{trade:{free:3,tariff:-3},eco:{free:2},mig:{open:1},bank:{central:1}},
+      tech:{trawler:1.5,canning:1.5,steamship:2,canal:1.3,refrig:1.5,tele:1.4,customs:2,exchange:1.4,joint:1.3},
+      dec:{navco:3,line:2,canal:2,bourse:1.3},dip:'trader',reserve:1}},
+ {k:'ind',n:'Forge Kingdom',icon:'anvil',kind:'Kingdom of ',tp:'ind',diff:1,
+  desc:'Coal, iron and the furnace between them: the great industrial climb.',
+  strong:'Steel, tools, machinery and railways; the steepest growth after 1855',weak:'Smoke, food imports and restless Workers',
+  how:'Dig coal and iron, then climb from steel to tools, machinery, power and motorcars; buy your bread abroad.',
+  traits:[
+   {id:'furnace',name:'Blast Furnaces',icon:'anvil',desc:'Every factory +10%; steel works a further +15%, tool and machine works a further +10%.',fx:{out_ind:.1,out_steel:.15,out_tools:.1,out_machine:.1}},
+   {id:'ironroads',name:'Iron Roads',icon:'train',desc:'Railways cost 25% less and steel works 15% less; construction 10% faster; mill towns swell: faster growth and 25% more migrants.',fx:{cost_rail:-.25,cost_steel:-.15,build_speed:.1,mig_in:.25,growth:.00018}},
+   {id:'blackcountry',name:'Black Country',icon:'smoke',desc:'Factory smoke harms living standards 15% more; farms −5%; Workers less approving.',fx:{smoke:.15,out_farm:-.05,ig_workers:-1}}],
+  laws:{eco:'mid',lab:'long',trade:'tariff',air:'dirty',land:'mid'},
+  tech:['pumps'],treas:100,start:{cap:{steel:1,tools:1},mines:['coal','iron']},
+  amb:['coal','steel','power','motor','gdp'],
+  destiny:[
+   {k:'d_ind1',n:'Furnace of Aurelith',d:'Make 40 steel a week.',v:n=>prodOf(n,'steel')/40,p:15,m:300},
+   {k:'d_ind2',n:'The Machine Shop',d:'Run 6 levels of machine works.',v:n=>lvls(n,'machine')/6,p:25,m:600},
+   {k:'d_ind3',n:'Iron Network',d:'Lay a railway in every state you own (at least 8).',v:n=>{const m=mineOf(n),r=m.filter(t=>t.infra>0).length;return Math.min(r/Math.max(1,m.length),r/8)},p:40,m:1000}],
+  ai:{build:{steel:1.3,tools:1.25,machine:1.3,coal:1.15,iron:1.15,rail:1.4,power:1.2,autos:1.3,chem:1.1,furn:1.1,textile:1.1},
+      laws:{trade:{tariff:1},eco:{mid:1,state:1}},
+      tech:{pumps:1.5,bessemer:2,parts:2,gauge:1.6,dynamo:1.6,dynamite:1.5,turbine:1.5,electric:1.6,combust:1.6,assembly:1.8,civil:1.2},
+      dec:{ironprog:3,pass:1.8,mania:1.5,wire:1.2},dip:'rival',reserve:1}},
+ {k:'brd',n:'Granary Crown',icon:'wheat',kind:'Grand Duchy of ',tp:'agr',diff:1,
+  desc:'Black earth and full barns: cheap bread, good living and growing towns.',
+  strong:'Farms, cheap food, high living standards, growth and migrants',weak:'Grain gluts and a squirearchy that makes factories dear',
+  how:'Grow, feed and attract: the best farms on the map, but every bumper crop makes grain cheaper, so add fertiliser and canneries.',
+  traits:[
+   {id:'blackearth',name:'Black Earth',icon:'wheat',desc:'Farms +15%; each state can hold 25% more farms.',fx:{out_farm:.15,cap_farm:.25}},
+   {id:'plenty',name:'Bread and Plenty',icon:'harvest',desc:'Living standard +0.4; towns grow faster; 30% more migrants arrive.',fx:{sol:.4,growth:.0001,mig_in:.3}},
+   {id:'squires',name:'Squires\' Parliament',icon:'scroll',desc:'Landowners more approving, Industrialists less; factories cost 10% more.',fx:{ig_landowners:2,ig_industrialists:-1,cost_ind:.1}}],
+  laws:{land:'encl',trade:'tariff',eco:'mid',mig:'open',bank:'land'},
+  tech:['rotation'],treas:0,start:{grainTop:2,log:1},
+  amb:['bread','sol','work','land'],
+  destiny:[
+   {k:'d_brd1',n:'Feed the Continent',d:'Grow a quarter of all the grain on Aurelith.',v:n=>shareOf(n,'grain')/.25,p:15,m:300},
+   {k:'d_brd2',n:'A Prosperous Countryside',d:'Raise national living standard to 11.',v:n=>(n.sol||0)/11,p:25,m:600},
+   {k:'d_brd3',n:'A Million Mouths',d:'Grow your population 60% above its 1836 size.',v:n=>(n.pop||0)/(1.6*(n.p0||1e9)),p:40,m:1000}],
+  ai:{build:{farm:1.5,chem:1.3,cannery:1.25,log:1.1,furn:1.1,steel:.85,machine:.85},
+      laws:{land:{encl:2},trade:{tariff:1},mig:{open:2},lab:{acts:1}},
+      tech:{rotation:1.5,fert:2,reaper:2,canal:1.4,organic:1.4,medicine:1.5,refrig:1.3,sanit:1.4,canning:1.3},
+      dec:{grainex:3,land:2,levees:1.5,vaccinate:1.3},dip:'provider',reserve:1}},
+ {k:'pla',n:'Planters\' Republic',icon:'leaf',kind:'Republic of ',tp:'agr',diff:3,
+  desc:'Cotton is currency and rubber the future, and the price of both is politics.',
+  strong:'Cotton, rubber and early export wealth',weak:'Gang labour: poor, restless plantation provinces and slow research',
+  how:'Money early, a reckoning later: cotton and rubber fill the treasury, and the Emancipation Act decides your late game.',
+  traits:[
+   {id:'staple',name:'Staple Crops',icon:'leaf',desc:'Cotton and rubber plantations +20%; each state holds 30% more of them.',fx:{out_cotton:.2,out_rubber:.2,cap_cotton:.3,cap_rubber:.3}},
+   {id:'wharves',name:'Export Wharves',icon:'coin',desc:'Your cotton and rubber fetch 15% more; 2% of export value reaches the treasury each week.',fx:{price_cotton:.15,price_rubber:.15,export:.02}},
+   {id:'gang',name:'Gang Labour',icon:'warning',where:'plantation',desc:'Plantation states: living standard −0.4 and unrest rising. Research −5%.',fx:{sol:-.4,unrest:.0005},natFx:{research:-.05}}],
+  laws:{land:'encl',eco:'free',trade:'free',lab:'long',bank:'land',edu:'church',press:'censor'},
+  tech:['loom','gin'],treas:100,start:{allCotton:1,rubberTop:1},
+  amb:['corner','mill','chest','abroad'],
+  destiny:[
+   {k:'d_pla1',n:'King Cotton',d:'Grow 40% of the cotton on Aurelith.',v:n=>shareOf(n,'cotton')/.4,p:15,m:300},
+   {k:'d_pla2',n:'The Rubber Boom',d:'Grow 15 rubber a week.',v:n=>prodOf(n,'rubber')/15,p:25,m:600},
+   {k:'d_pla3',n:'Mills of Our Own',d:'Run 4 levels of textile mills.',v:n=>lvls(n,'textile')/4,p:40,m:1000}],
+  ai:{build:{cotton:1.6,rubber:1.6,textile:1.3,farm:1,cannery:1.1,steel:.8,machine:.8},
+      laws:{land:{encl:2},eco:{free:2},trade:{free:2}},
+      tech:{loom:1.3,gin:1.5,vulcan:2,fert:1.4,organic:1.4,drill:1.3,combust:1.4,steamship:1.3},
+      dec:{emancip:1,mortgage:1,line:1.3},dip:'exporter',reserve:.9}},
+ {k:'min',n:'Bullion State',icon:'pickaxe',kind:'Principality of ',tp:'cau',diff:2,
+  desc:'What the mountains give, the counting-house multiplies.',
+  strong:'Mines, gold income, cheap credit, lending, panic resistance',weak:'Company towns: poor miners and weaker factories',
+  how:'Dig, then lend: mines and gold fill the treasury, and you turn the money into loans, land and great works.',
+  traits:[
+   {id:'shafts',name:'Deep Shafts',icon:'pickaxe',desc:'Coal, iron, gold and sulphur mines +15%; richer gold, coal and iron seams.',fx:{out_coal:.15,out_iron:.15,out_gold:.15,out_sulfur:.15,cap_gold:.3,cap_coal:.15,cap_iron:.15}},
+   {id:'hardmoney',name:'Hard Money',icon:'bank',desc:'70% of gold value goes to the treasury; you borrow 5 points cheaper; panics cost you 40% less; loans you offer are 50% larger.',fx:{gold:.2,loan_rate:-.05,panic:-.4,lend:.5}},
+   {id:'company',name:'Company Towns',icon:'warning',desc:'Living standard −0.2; factories −5%.',fx:{sol:-.2,out_ind:-.05}}],
+  laws:{eco:'free',bank:'free',land:'crown',trade:'mid',air:'dirty'},
+  tech:['joint'],treas:400,start:{mines:['coal','iron','gold','sulfur'],maxMines:3},
+  amb:['gold','coal','chest','bank'],
+  destiny:[
+   {k:'d_min1',n:'Bottomless Pits',d:'Mine 60 a week of coal, iron, gold and sulphur together.',v:n=>(prodOf(n,'coal')+prodOf(n,'iron')+prodOf(n,'gold')+prodOf(n,'sulfur'))/60,p:15,m:300},
+   {k:'d_min2',n:'Banker of Aurelith',d:'Receive £8,000k in loan repayments.',v:n=>(n.lent||0)/8000,p:25,m:600},
+   {k:'d_min3',n:'Sovereign Reserve',d:'Hold £20,000k in the treasury.',v:n=>n.treas/20000,p:40,m:0}],
+  ai:{build:{gold:1.6,coal:1.3,iron:1.3,sulfur:1.3,oil:1.3,chem:1.1,exchange:1.5,textile:.85,furn:.85},
+      laws:{bank:{central:2},eco:{free:1},land:{crown:1}},
+      tech:{pumps:1.5,bank:2,dynamite:1.8,drill:1.5,exchange:2,civil:1.2,sanit:1.3},
+      dec:{convert:3,bourse:2,pass:1.8,rolls:1.5},dip:'banker',reserve:1.5}},
+ {k:'sch',n:'Lyceum Realm',icon:'book',kind:'Electorate of ',tp:'cau',diff:3,
+  desc:'Not the most coal, but the people who know what to do with it.',
+  strong:'Research, cheap discoveries, prestige from science, first to new methods',weak:'Ivory towers: lighter taxes and slower building',
+  how:'Out-think the map: every discovery is worth more prestige to you, so race down the tree and build only where it matters.',
+  traits:[
+   {id:'learned',name:'Learned Societies',icon:'book',desc:'Research +25%; discoveries cost 10% less; funding the universities gives 50% more.',fx:{research:.25,tech_cost:-.1,uni:.5}},
+   {id:'patent',name:'Patent Office',icon:'gear',desc:'Each discovery is worth 3 more prestige; +0.4% output per discovery (up to +15%).',fx:{prestige_tech:3,out_per_tech:.004}},
+   {id:'ivory',name:'Ivory Towers',icon:'scroll',desc:'Tax income −6%; construction 10% slower.',fx:{tax:-.06,build_speed:-.1}}],
+  laws:{edu:'public',press:'free',lab:'acts',eco:'mid'},
+  tech:['school','press'],treas:0,start:{},
+  amb:['learn','science','sol','power'],
+  destiny:[
+   {k:'d_sch1',n:'Age of Reason',d:'Make 20 discoveries by 1870.',v:n=>JYc()>1870&&techN(n)<20?0:techN(n)/20,p:15,m:300},
+   {k:'d_sch2',n:'First Light',d:'Be the first power to discover Electrification.',v:n=>hasT(n,'electric')&&NAT.every(o=>o===n||!hasT(o,'electric')||((o.tw||{}).electric??1e9)>((n.tw||{}).electric??0))?1:0,p:25,m:600},
+   {k:'d_sch3',n:'A Republic of Letters',d:'Run 4 levels of universities.',v:n=>lvls(n,'university')/4,p:40,m:1000}],
+  ai:{build:{university:2,power:1.25,machine:1.2,chem:1.2,hospital:1.3,exchange:1.1},
+      laws:{edu:{public:2,compulsory:3},press:{free:2},lab:{acts:1}},
+      tech:{university:2,dynamo:1.6,electric:2,hospital:1.4,massmedia:1.3,press:1.3,school:1.3},
+      dec:{congress:3,academy:3,wire:1.3,vaccinate:1.2},dip:'scholar',reserve:1,uni:1}},
+ {k:'fro',n:'Frontier Union',icon:'flag',kind:'Union of ',tp:'amb',diff:3,
+  desc:'There is always more land past the next ridge.',
+  strong:'Cheap land, easier claims, fast settlement, hidden deposits',weak:'Rough living: dear railways, low living standards, few scholars',
+  how:'Grow outward, then fill in: buy every province you border, survey for hidden wealth and settle it before rivals do.',
+  traits:[
+   {id:'horizon',name:'Manifest Horizon',icon:'flag',desc:'Provinces cost 50% less; your claims need less standing and rivals need more against you; new states settle faster for 5 years.',fx:{land_cost:-.5,claim:.25,claim_def:.15}},
+   {id:'homestead',name:'Homesteads',icon:'leaf',desc:'Towns grow faster; 50% more migrants arrive; each state holds 15% more farms and 25% more logging camps.',fx:{growth:.00008,mig_in:.5,cap_farm:.15,cap_log:.25}},
+   {id:'rough',name:'Rough and Ready',icon:'warning',desc:'Railways cost 15% more; living standard −0.15; research −5%.',fx:{cost_rail:.15,sol:-.15,research:-.05}}],
+  laws:{land:'crown',mig:'open',eco:'free',air:'dirty',trade:'mid'},
+  tech:['saw'],treas:300,start:{popTop:2,each:{farm:1,log:1}},
+  amb:['land','rail','bread','work'],
+  destiny:[
+   {k:'d_fro1',n:'Sea to Sea',d:'Own 5 more states than in 1836.',v:n=>(mineOf(n).length-(n.s0||99))/5,p:15,m:300},
+   {k:'d_fro2',n:'The Settled West',d:'Grow your population 70% above its 1836 size.',v:n=>(n.pop||0)/(1.7*(n.p0||1e9)),p:25,m:600},
+   {k:'d_fro3',n:'Rails to the Edge',d:'Lay a railway in every state you own (at least 10).',v:n=>{const m=mineOf(n),r=m.filter(t=>t.infra>0).length;return Math.min(r/Math.max(1,m.length),r/10)},p:40,m:1000}],
+  ai:{build:{farm:1.2,log:1.3,coal:1.1,iron:1.1,gold:1.15,rail:1.2,furn:1.1,machine:.85},
+      laws:{land:{crown:2},mig:{open:2},eco:{free:1}},
+      tech:{saw:1.3,canal:1.4,gauge:1.5,dynamite:1.4,reaper:1.5,medicine:1.3,drill:1.3},
+      dec:{survey:2.5,frontier:2,mania:1.6,pass:1.4,land:1.3},dip:'expander',reserve:.9}},
+ {k:'pop',n:'Teeming Empire',icon:'migration',kind:'Empire of ',tp:'amb',diff:2,
+  desc:'Hands enough to build anything. The question is only what.',
+  strong:'Huge workforce, more builder crews, fast building, cheap labour-heavy plants',weak:'Crowding: low living standards, unrest, slow research, costly bureaucracy',
+  how:'Scale: more people and crews than anyone, so build three things while a rival builds two, then fight for living standards.',
+  traits:[
+   {id:'hands',name:'Countless Hands',icon:'migration',desc:'One more builder crew; construction 15% faster; textile mills and furniture works +10%.',fx:{slots:1,build_speed:.15,out_textile:.1,out_furn:.1}},
+   {id:'mandarin',name:'Mandarin Bureaucracy',icon:'crown',desc:'Tax income +6%; state administration costs 15% more; research −10%.',fx:{tax:.06,admin:.15,research:-.1}},
+   {id:'crowded',name:'Crowded Provinces',icon:'warning',desc:'Living standard −0.15; unrest rises a little; towns grow faster.',fx:{sol:-.15,unrest:.0002,growth:.0001}}],
+  laws:{lab:'long',mig:'closed',press:'censor',edu:'church',eco:'mid'},
+  tech:['civil'],treas:-100,start:{cap:{textile:1},grainMin:4},
+  amb:['work','gdp','mill','first'],
+  destiny:[
+   {k:'d_pop1',n:'Work for the Multitude',d:'Run 12 levels of textile mills and furniture works together.',v:n=>(lvls(n,'textile')+lvls(n,'furn'))/12,p:15,m:300},
+   {k:'d_pop2',n:'Ten Thousand Towns',d:'Grow your population 50% above its 1836 size.',v:n=>(n.pop||0)/(1.5*(n.p0||1e9)),p:25,m:600},
+   {k:'d_pop3',n:'Lift the Masses',d:'Raise national living standard to 10 by 1880.',v:n=>JYc()>1880&&(n.sol||0)<10?0:(n.sol||0)/10,p:40,m:1000}],
+  ai:{build:{textile:1.3,furn:1.3,farm:1.2,cotton:1.2,rail:1.2,cannery:1.1,university:.8},
+      laws:{eco:{state:1},edu:{public:1}},
+      tech:{civil:1.3,loom:1.4,saw:1.2,rotation:1.3,sanit:1.5,unions:1.4,medicine:1.3,gauge:1.3},
+      dec:{levy:2.5,mania:1.5,wire:1.3,vaccinate:1.4},dip:'colossus',reserve:1,hire:1.5}},
+ {k:'city',n:'Counting-House Republic',icon:'bank',kind:'Free City of ',tp:'mer',diff:2,
+  desc:'Small in acres, great in ledgers.',
+  strong:'A powerhouse capital, high living standards, finance and cheap great works',weak:'Few states, weak claims, dear land and poor farms',
+  how:'Get rich, then get remembered: your capital out-produces provinces, and great works cost you a fifth less.',
+  traits:[
+   {id:'princes',name:'Merchant Princes',icon:'bank',desc:'Capital +12% output; tax +5%; private investors save 50% more; plants abroad pay 10% more.',fx:{out_cap:.12,tax:.05,pool:.5,div:.1}},
+   {id:'patrons',name:'Patrons of the Arts',icon:'star',desc:'Great works cost 20% less; +0.03 prestige a week; living standard +0.25.',fx:{won_cost:-.2,prestige:.03,sol:.25}},
+   {id:'walls',name:'Walls and Water',icon:'warning',desc:'Your claims need half again as much standing; land costs 25% more; farms −10%; crowded streets slow the growth of towns.',fx:{claim:-.5,land_cost:.25,out_farm:-.1,growth:-.0001}}],
+  laws:{trade:'free',eco:'free',bank:'central',edu:'public',lab:'acts'},
+  tech:['school','bank'],treas:300,start:{cap:{furn:1,rail:1}},
+  amb:['sol','chest','abroad','bank'],
+  destiny:[
+   {k:'d_city1',n:'Jewel of Aurelith',d:'Raise national living standard to 14.',v:n=>(n.sol||0)/14,p:15,m:300},
+   {k:'d_city2',n:'Patron of Wonders',d:'Own 2 great works.',v:n=>wonN(n)/2,p:25,m:600},
+   {k:'d_city3',n:'A Paper Empire',d:'Own 6 factory levels in other nations\' states.',v:n=>abroadLv(n)/6,p:40,m:1000}],
+  ai:{build:{furn:1.2,textile:1.1,machine:1.2,exchange:1.6,university:1.2,power:1.15,farm:.7,coal:.8,iron:.8},
+      laws:{trade:{free:3},eco:{free:2},bank:{central:2},lab:{acts:2},edu:{public:1,compulsory:2},spend:{works:1}},
+      tech:{bank:1.3,exchange:2,tele:1.5,customs:1.6,joint:1.4,sanit:1.4,hospital:1.3,steamship:1.3},
+      dec:{freeport:3,bourse:2.5,expo:2,academy:1.3,wire:1.3},dip:'patron',reserve:1.3,won:1}}];
+const ARK=Object.fromEntries(ARCH.map(a=>[a.k,a]));
+const archOf=n=>(n&&ARK[n.arch])||null;
+/* Unique production-method variants, one per archetype, for the PM package to wire (not used by this file).
+   Format: {b:building, k:pmKey, n:name, grp:'method'|'labour', in:{good:qty}, out:{good:qty}, emp:workers, req:{arch, tech|null}}
+   plus optional: stateFx (modifier fx on the state while the method runs), levelFx (per-level effect of a service building),
+   winter (seasonal multiplier in Winter), noBoost (machinery and electricity give it nothing), capOnly/max (placement rules).
+   The chooser in NATIONS-AI.md 3.2 treats each like any other method of its building; Putting-out workshops is a labour method.
+   The design's `wage` key (labour counts cheaper when choosing methods: Teeming Empire −20%) belongs to that chooser and is not
+   wired here; it is listed as ARCH_WAGE for the PM package. */
+const ARCH_PM=[
+ {b:'fish',k:'schooner',n:'Deep-water schooners',grp:'method',in:{timber:.6},out:{fish:4.2},emp:9,req:{arch:'mar',tech:null}},
+ {b:'steel',k:'puddling',n:'Puddling and rolling',grp:'method',in:{iron:3,coal:3},out:{steel:4},emp:16,req:{arch:'ind',tech:null}},
+ {b:'farm',k:'bonanza',n:'Bonanza estate',grp:'method',in:{tools:.3},out:{grain:5.5},emp:7,req:{arch:'brd',tech:'reaper'}},
+ {b:'textile',k:'calico',n:'Calico printing',grp:'method',in:{cotton:3,sulfur:.3},out:{cloth:4.6},emp:12,req:{arch:'pla',tech:'gin'}},
+ {b:'gold',k:'sluice',n:'Hydraulic sluicing',grp:'method',in:{tools:.2,timber:.4},out:{gold:1.5},emp:8,stateFx:{sol:-.2},req:{arch:'min',tech:null}},
+ {b:'university',k:'poly',n:'Polytechnic institute',grp:'method',in:{},out:{},emp:6,levelFx:{research:.08},stateFx:{out:.02},req:{arch:'sch',tech:'parts'}},
+ {b:'log',k:'riverdrive',n:'River drive',grp:'method',in:{},out:{timber:5.5},emp:9,winter:.7,req:{arch:'fro',tech:null}},
+ {b:'textile',k:'putout',n:'Putting-out workshops',grp:'labour',in:{cotton:3},out:{cloth:3.6},emp:18,noBoost:1,req:{arch:'pop',tech:null}},
+ {b:'exchange',k:'merchbank',n:'Merchant bank house',grp:'method',in:{},out:{},emp:4,levelFx:{tax:.03,pool:.25},capOnly:1,max:1,req:{arch:'city',tech:null}}];
+const ARCH_WAGE={pop:-.2};
+// archetype decisions: entries of the journal's DCS list (field arch: only that archetype sees them)
+const ARCH_DCS=[
+ {k:'navco',arch:'mar',n:'Charter the Grand Navigation Company',icon:'ship',once:1,
+  d:'A royal monopoly on the long-haul routes: convoys, consulates and a share of every cargo. In ten years the shareholders will want their charter renewed.',
+  need:n=>JYc()<1840?'Available from 1840':!(S[n.cap]&&S[n.cap].coast)?'Needs a coastal capital':'',cost:n=>jRound(2500+(n.gdp||0)*1.5),wk:26,
+  fx:()=>'For 10 years: 4% of export value to the treasury each week, +1% output per trade pact, one more builder crew, +0.05 prestige a week · renewal then costs twice as much',
+  go:n=>{addMod(n,{id:'navco',name:'Grand Navigation Company',icon:'ship',weeks:520,desc:'Monopoly charter on the long-haul routes.',fx:{export:.04,pact:.01,slots:1,prestige:.05}});n.nvw=week+520}},
+ {k:'ironprog',arch:'ind',n:'Proclaim the Iron Programme',icon:'anvil',once:1,
+  d:'A ten-year plan of furnaces, rolling mills and trunk lines, paid for by the crown. The towns will choke for it.',
+  need:n=>JYc()<1845?'Available from 1845':lvls(n,'steel')<2?'Needs 2 levels of steel works':'',cost:n=>jRound(2000+(n.gdp||0)),wk:13,
+  fx:()=>'For 10 years: steel, tool, machine and railway building −20%, steel works +10% · factory smoke +20%, Workers −1',
+  go:n=>addMod(n,{id:'ironprog',name:'The Iron Programme',icon:'anvil',weeks:520,desc:'Crown-funded heavy industry.',fx:{cost_steel:-.2,cost_tools:-.2,cost_machine:-.2,cost_rail:-.2,out_steel:.1,smoke:.2,ig_workers:-1}})},
+ {k:'grainex',arch:'brd',n:'Found the Grain Exchange',icon:'scales',once:1,
+  d:'Forward contracts and a trading floor: the harvest is sold before it is reaped, and the Exchange honours its floor price even in a glut.',
+  need:n=>JYc()<1840?'Available from 1840':'',cost:n=>jRound(1200+(n.gdp||0)*.8),wk:26,
+  fx:()=>'For good: your farms value grain at no less than 85% of its normal price, and grain sells 5% dearer for you · a bumper harvest on Aurelith now costs your treasury',
+  go:n=>{addMod(n,{id:'grainex',name:'Grain Exchange',icon:'scales',desc:'Forward contracts hold up the grain price for your farms.',fx:{floor_grain:.85,price_grain:.05}});n.gex=1}},
+ {k:'emancip',arch:'pla',n:'The Emancipation Act',icon:'scales',once:1,
+  d:'Free every bonded hand on the plantations, with wages, contracts and the right to leave. The planters will never forgive you.',
+  need:n=>JYc()<1850?'Available from 1850':'',cost:n=>jRound(1500+(n.gdp||0)),wk:52,
+  fx:()=>'Ends Gang Labour · Free Labour for good: living standard +0.8, research +10%, faster growth, cotton −5% · +25 prestige · Landowners −3 for 5 years',
+  go:n=>{n.emancip=1;removeMod(n,'arch_gang_n');for(const t of ST)removeMod(t,'arch_gang');
+   addMod(n,{id:'freelab',name:'Free Labour',icon:'heart',desc:'Wages and contracts on the plantations.',fx:{sol:.8,research:.1,growth:.0001,out_cotton:-.05}});
+   addMod(n,{id:'planterrage',name:'Planters\' fury',icon:'warning',weeks:260,desc:'The old estates have lost their labour.',fx:{ig_landowners:-3}});n.pp=(n.pp||0)+25}},
+ {k:'mortgage',arch:'pla',n:'Mortgage the harvest',icon:'coin',cd:156,
+  d:'Sell next season\'s crop to the factors for ready money. Credit for a planter economy: use it to build the mills.',
+  need:n=>prodOf(n,'cotton')+prodOf(n,'rubber')<2?'Needs working plantations':'',cost:()=>0,wk:0,
+  fx:n=>`Cash now: ${money(mortVal(n))} (20 weeks of plantation output) · cotton and rubber plantations −15% for a year`,
+  go:n=>{n.treas+=mortVal(n);addMod(n,{id:'mortgage',name:'Harvest mortgaged',icon:'coin',weeks:52,desc:'This year\'s crop is already sold.',fx:{out_cotton:-.15,out_rubber:-.15}})}},
+ {k:'convert',arch:'min',n:'Adopt gold convertibility',icon:'bank',once:1,tech:'bank',
+  d:'Every note redeemable in gold at the counter: the soundest money on Aurelith. £2,000k is locked away as the reserve; if the treasury ever falls below £2,000k, convertibility is suspended in disgrace.',
+  need:n=>prodOf(n,'gold')<8?`Needs 8 gold mined a week (now ${prodOf(n,'gold').toFixed(1)})`:n.treas<6000?'Needs £6,000k in the treasury':'',cost:()=>2000,wk:13,
+  fx:()=>'Locks £2,000k as a reserve · tax +5%, panics hit half as hard, +0.08 prestige a week while the treasury stays above £8,000k · other powers seek your loans · −15 prestige if ever suspended',
+  go:n=>{n.conv=2000;addMod(n,{id:'convert',name:'Gold convertibility',icon:'bank',desc:'The soundest money on Aurelith.',fx:{tax:.05,panic:-.5}})}},
+ {k:'congress',arch:'sch',n:'Convene the Congress of Sciences',icon:'flask',cd:520,tech:'university',
+  d:'Savants from every power gather in your capital to read papers and argue until dawn. Knowledge spreads, and goodwill with it.',
+  cost:n=>jRound(800+(n.gdp||0)*.6),wk:13,
+  fx:n=>`Research equal to 30 weeks of study (about ${f0(rpWeek(n)*30)}) · +15 prestige · relations +10 · for 5 years rivals pay 10% less for the field you are studying`,
+  go:n=>{n.rp=(n.rp||0)+rpWeek(n)*30;n.pp=(n.pp||0)+15;if(n.cur)n.cgk={k:n.cur,u:week+260};
+   if(n.id===player){for(const o of NAT)if(o.id!==player)o.rel=Math.min(100,relOf(o)+10)}else if(player>=0)n.rel=Math.min(100,relOf(n)+10)}},
+ {k:'survey',arch:'fro',n:'Survey the interior',icon:'map',cd:260,
+  d:'Survey parties with chains, theodolites and mules map the unknown country.',
+  cost:n=>jRound(300+60*mineOf(n).length),wk:13,
+  fx:()=>'Reveals every hidden deposit in your 3 least-surveyed states and adds one more of each one\'s richest resource',
+  go:n=>{const hid=t=>Object.values(t.res).reduce((x,r)=>x+r.tot-r.disc,0),L=mineOf(n).sort((a,b)=>hid(b)-hid(a)).slice(0,3);
+   for(const t of L){let bk=null;for(const k in t.res){const r=t.res[k];r.disc=r.tot;if(RAW.includes(k)&&(!bk||r.tot>t.res[bk].tot))bk=k}if(bk){t.res[bk].tot++;t.res[bk].disc++}t.prospected=1}dirtyO=1;
+   if(n.id===player)toast(`The surveyors return from ${L.map(t=>t.name).join(', ')} with full maps of what lies beneath.`)}},
+ {k:'levy',arch:'pop',n:'Call the Great Levy',icon:'construction',cd:520,
+  d:'Every district sends its quota of labourers to the national works. The towns will not thank you.',
+  need:n=>JYc()<1840?'Available from 1840':n.q.filter(c=>!c.pv&&!c.fi&&!c.ao).length<2?'Needs 2 or more projects under construction':'',cost:n=>jRound(500+(n.gdp||0)*.5),wk:0,
+  fx:n=>`For 26 weeks: construction 50% faster, and 30% of what your sites cost comes back now (${money(levyRefund(n))}) · Workers −2 and unrest rising`,
+  go:n=>{n.treas+=levyRefund(n);addMod(n,{id:'levy',name:'The Great Levy',icon:'construction',weeks:26,desc:'Conscripted labour on the national works.',fx:{build_speed:.5,ig_workers:-2,unrest:.002}})}},
+ {k:'freeport',arch:'city',n:'Proclaim a free port',icon:'globe',once:1,
+  d:'No duties, no questions: every flag is welcome at the city wharves, and the old landed families grumble.',
+  cost:n=>jRound(1000+(n.gdp||0)),wk:26,
+  fx:n=>`For good: your capital trades as if under free trade (+${S[n.cap]&&S[n.cap].coast?8:3}% output there) · each trade pact +1% · 3% of export value to the treasury each week · Industrialists +1, Landowners −1`,
+  go:n=>{const c=S[n.cap];if(c&&c.owner===n.id)addMod(c,{id:'freeport',name:'Free port',icon:'globe',desc:'A duty-free city.',fx:{out:c.coast?.08:.03}});
+   addMod(n,{id:'freeportn',name:'Free port charter',icon:'globe',desc:'Merchants of every flag.',fx:{pact:.01,export:.03,ig_industrialists:1,ig_landowners:-1}})}}];
+const mortVal=n=>Math.round((prodOf(n,'cotton')*price.cotton+prodOf(n,'rubber')*price.rubber)*20/10)*10;
+const levyRefund=n=>Math.round(n.q.reduce((a,c)=>a+(!c.pv&&!c.fi&&!c.ao?costOf(n,c.k,S[c.s])*.3*clamp(c.left/Math.max(1,c.tot),0,1):0),0)/10)*10;
+for(const d of ARCH_DCS){DCS.push(d);DCK[d.k]=d}
+for(const a of ARCH)for(const d of a.destiny)AMB.push({...d,arch:a.k});
+{const ab=AMB.find(a=>a.k==='abroad');if(ab)ab.v=n=>abroadLv(n)/5}
+// the archetype's supply chain, in the order its AI wants to build it (the first step it does not run at 2+ levels is "strategic")
+const CHAIN={mar:['fish','cannery','port','furn','textile'],ind:['coal','iron','steel','tools','machine','power','autos'],
+  brd:['farm','chem','cannery','furn'],pla:['cotton','textile','rubber','autos'],min:['coal','iron','gold','sulfur','chem','exchange'],
+  sch:['tools','university','machine','power','chem'],fro:['farm','log','furn','coal','iron','steel'],
+  pop:['farm','textile','furn','cotton','tools'],city:['furn','textile','tools','machine','exchange','power']};
+
+/* ---------- assignment rule: features per nation, z-scored archetype fit, best one-to-one assignment (9! tries) ---------- */
+function assignArch(){
+  const RAWK=['grain','timber','fish','coal','iron','gold','cotton','rubber','oil','sulfur'];
+  const F=NAT.map(n=>{const mine=ST.filter(t=>t.owner===n.id),r={};let pop=0,coast=0,area=0,mtn=0,lo=0,south=0;const front=new Set();
+    for(const t of mine){pop+=t.pop;area+=t.area;if(t.coast)coast++;if(t.terrain==='Highlands'||t.terrain==='Hills')mtn++;
+      if(t.terrain==='Plains'||t.terrain==='Steppe'||t.terrain==='Wetlands')lo++;if(t.y>H*.55)south++;
+      for(const g in t.res)r[g]=(r[g]||0)+t.res[g].disc+(t.res[g].tot-t.res[g].disc)*.5;
+      for(const b of t.nb)if(S[b].owner<0)front.add(b)}
+    const k=mine.length||1;return{n,k,pop,area,coast:coast/k,mtn:mtn/k,lo:lo/k,south:south/k,front:front.size,capShare:S[n.cap].pop/Math.max(1,pop),r}});
+  const avg={};for(const f of F)for(const g in f.r)avg[g]=(avg[g]||0)+f.r[g]/F.length;
+  const mp=F.reduce((a,f)=>a+f.pop,0)/F.length,ma=F.reduce((a,f)=>a+f.area/Math.max(1,f.pop),0)/F.length;
+  const rel=(f,g)=>(f.r[g]||0)/Math.max(1,avg[g]||1);
+  const spec=f=>{const v=RAWK.map(g=>rel(f,g)),m=v.reduce((a,b)=>a+b)/v.length;return Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)};
+  const SC={mar:f=>2*f.coast+rel(f,'fish')+.5*rel(f,'timber'),ind:f=>rel(f,'coal')+rel(f,'iron')+.5*(1-f.coast),brd:f=>1.6*rel(f,'grain')+f.lo-.4*f.mtn,
+    pla:f=>1.4*rel(f,'cotton')+1.2*rel(f,'rubber')+f.south,min:f=>1.5*rel(f,'gold')+.6*rel(f,'sulfur')+.5*rel(f,'oil')+f.mtn,
+    sch:f=>-spec(f)+.5*f.capShare,fro:f=>.4*f.front+1.5*(f.area/Math.max(1,f.pop))/ma+.3*f.lo,pop:f=>1.8*f.pop/mp+.15*f.k,city:f=>4*f.capShare+.5*f.coast-.15*f.k};
+  const AK=ARCH.map(a=>a.k),M=F.map(f=>AK.map(a=>SC[a](f))),Z=M.map(r=>r.slice());
+  for(let j=0;j<AK.length;j++){const col=M.map(r=>r[j]),m=col.reduce((a,b)=>a+b)/col.length,s=Math.sqrt(col.reduce((a,b)=>a+(b-m)**2,0)/col.length)||1;for(let i=0;i<F.length;i++)Z[i][j]=(M[i][j]-m)/s}
+  let best=null,bs=-1e9;const p=[...AK.keys()];
+  (function perm(l){if(l===p.length){let s=0;for(let i=0;i<F.length;i++)s+=Z[i][p[i]];if(s>bs){bs=s;best=p.slice()}return}
+    for(let i=l;i<p.length;i++){[p[l],p[i]]=[p[i],p[l]];perm(l+1);[p[l],p[i]]=[p[i],p[l]]}})(0);
+  NAT.forEach((n,i)=>{n.arch=AK[best[i]];n.archFit=Z[i][best[i]]})}
+// debug builds may force archetypes for the balance league: test-*.html?arch=mar,ind,... (one key per nation id)
+const ARCH_FORCE=(()=>{try{if(!/test-/.test(location.pathname))return null;const a=new URLSearchParams(location.search).get('arch');return a?a.split(','):null}catch(e){return null}})();
+/* ---------- world set-up: endowment top-up, starting economy, laws, techs, treasury, traits ---------- */
+function archEndow(n,A){const mine=ST.filter(t=>t.owner===n.id),tot=g=>mine.reduce((a,t)=>a+((t.res[g]||{}).disc||0),0);
+  const top=(g,need,order)=>{let cur=tot(g);for(let pass=0;pass<6&&cur<need;pass++)for(const t of order){if(cur>=need)break;const r=t.res[g]||(t.res[g]={tot:0,disc:0}),a=Math.min(2,need-cur);r.tot+=a;r.disc+=a;cur+=a}};
+  const by=f=>[...mine].sort((a,b)=>f(b)-f(a)||a.id-b.id),c=S[n.cap];
+  if(A.k==='mar')for(const t of mine)if(t.coast){const r=t.res.fish||(t.res.fish={tot:0,disc:0});if(r.tot<3){r.tot=3;r.disc=Math.max(r.disc,3)}}
+  if(A.k==='ind'){top('coal',12,by(t=>t.h));top('iron',10,by(t=>t.h))}
+  if(A.k==='brd'){const avg=NAT.reduce((a,o)=>a+ST.filter(t=>t.owner===o.id).reduce((x,t)=>x+((t.res.grain||{}).disc||0),0),0)/NAT.length;top('grain',Math.ceil(avg*1.2),by(t=>(t.terrain==='Plains'||t.terrain==='Steppe'?10:0)-t.h))}
+  if(A.k==='pla'){top('cotton',12,by(t=>t.moist));top('rubber',5,by(t=>t.moist))}
+  if(A.k==='min'){top('gold',5,by(t=>t.mtn));top('sulfur',4,by(t=>t.mtn))}
+  if(A.k==='sch'&&c)c.pop=Math.round(c.pop*1.1);
+  if(A.k==='city'&&c)c.pop=Math.round(c.pop*1.15);
+  if(A.k==='fro')for(const t of mine){let bk=null;for(const g of RAW)if(t.res[g]&&(!bk||t.res[g].tot>t.res[bk].tot))bk=g;if(!bk)bk=t.coast?'fish':'timber';const r=t.res[bk]||(t.res[bk]={tot:0,disc:0});r.tot+=1+Math.floor(hrng(t.id,7)*2)}}
+function archStart(n,A){const mine=ST.filter(t=>t.owner===n.id),c=S[n.cap],s=A.start||{};
+  const add=(t,k,lv=1)=>{if(!t)return;const d=B[k];let cap=99;if(d.res){const r=t.res[d.res];if(!r||!r.disc)return;cap=Math.max(t.b[k]||0,r.disc)}if(k==='fish'&&!t.coast)return;t.b[k]=Math.min(cap,(t.b[k]||0)+lv);if(k==='rail')t.infra=t.b.rail};
+  const rich=(g,L=mine)=>L.filter(t=>t.res[g]&&t.res[g].disc).sort((a,b)=>b.res[g].disc-a.res[g].disc||a.id-b.id);
+  if(s.everyCoast)for(const t of mine)if(t.coast)for(const k in s.everyCoast)add(t,k,s.everyCoast[k]);
+  if(s.cap)for(const k in s.cap)add(c,k,s.cap[k]);
+  if(s.mines){let m=0;for(const g of s.mines){if(s.maxMines&&m>=s.maxMines)break;const t=rich(g)[0];if(t){add(t,g,1);m++}}}
+  if(s.grainTop)for(const t of rich('grain').slice(0,s.grainTop))add(t,'farm');
+  if(s.log)add(rich('timber')[0],'log');
+  if(s.allCotton)for(const t of rich('cotton'))if(!t.b.cotton)add(t,'cotton');
+  if(s.rubberTop)add(rich('rubber')[0],'rubber');
+  if(s.popTop)for(const t of mine.filter(t=>t.id!==n.cap).sort((a,b)=>b.pop-a.pop).slice(0,s.popTop))for(const k in s.each)add(t,k,s.each[k]);
+  if(s.grainMin)for(const t of mine)if(t.res.grain&&t.res.grain.disc>=s.grainMin)add(t,'farm')}
+function archTraits(n){const A=archOf(n);if(!A)return;
+  for(const tr of A.traits){if(tr.where){if(tr.natFx&&!(n.emancip&&tr.id==='gang'))addMod(n,{id:'arch_'+tr.id+'_n',name:tr.name,icon:tr.icon,desc:tr.desc,fx:tr.natFx})}
+    else addMod(n,{id:'arch_'+tr.id,name:tr.name,icon:tr.icon,desc:tr.desc,fx:tr.fx})}
+  archStateTraits()}
+// state-scoped traits (Gang Labour): on every plantation state of a Planters' Republic that has not emancipated
+function archStateTraits(){for(const t of ST){const n=t.owner>=0?NAT[t.owner]:null,A=archOf(n);
+  for(const a of ARCH)for(const tr of a.traits){if(!tr.where)continue;const id='arch_'+tr.id,want=!!(A===a&&!n.emancip&&((t.b.cotton||0)+(t.b.rubber||0))>0);
+    if(want&&!hasMod(t,id))addMod(t,{id,name:tr.name,icon:tr.icon,desc:tr.desc,fx:tr.fx});else if(!want&&hasMod(t,id))removeMod(t,id)}}}
+function archInit(){assignArch();
+  if(ARCH_FORCE)NAT.forEach((n,i)=>{if(ARK[ARCH_FORCE[i]])n.arch=ARCH_FORCE[i]});
+  for(const n of NAT){const A=archOf(n);n.tp=A.tp;n.name=A.kind+n.short;n.pol={};n.tech=n.tech||{};archEndow(n,A)}
+  for(const n of NAT){const A=archOf(n);for(const k of A.tech)n.tech[k]=1;n.t0=A.tech.length;
+    for(const c in A.laws)if(lawOk(n,c,A.laws[c]))n.pol[c]=A.laws[c];
+    archStart(n,A);n.treas+=A.treas}
+  for(const n of NAT)archTraits(n)}
+// after the opening market is primed: every nation's starting marks for ambitions and the end screen
+function archBase(){for(const n of NAT){n.s0=ST.filter(t=>t.owner===n.id).length;n.g0=n.gdp||1;n.r0=realOf(n)||1;n.p0=n.pop||1}}
+
+/* ---------- archetype modifier keys (the sim's modSum reads them; these helpers hook them into the economy) ----------
+   out_coast, out_inland, out_cap, out_ind, out_per_tech → modOut (stateEco, estProfit) via archOut
+   cost_<b>, cost_ind → costOf · div → foreign-plant dividends in stateEco · pact_max → pactMax() and aiPacts2
+   inv_cost → invCost · land_cost → landCost · claim, claim_def → claimNeed, the AI claim blocks (claimMul, claimMulP)
+   admin, gold, export → the finances in tick · loan_rate → loanRate · lend → loanAmt, borrowAmt · tech_cost → techCost
+   uni → uniGain · won_cost → wonCost · price_<g>, floor_<g> → pOut (stateEco, estProfit) · slots → slots()
+   pool → pvRate (the player's private investors; AI governments have no investor pool, so it does nothing for them) · panic → panicMul · prestige_tech → prestige() */
+var AX0={coast:0,inland:0,cap:0,ind:0,ptv:0,div:0,pf:{}};
+function axOf(n){if(!n)return AX0;if(n._axw===week&&n._ax)return n._ax;const s=k=>modSum(n,null,k);
+  const pf={};for(const m of n.mods||[])for(const k in m.fx){const f=k.startsWith('floor_')?0:k.startsWith('price_')?1:-1;if(f<0)continue;const g=k.slice(f?6:6);(pf[g]||(pf[g]=[0,0]))[f]+=m.fx[k]}
+  const pt=s('out_per_tech');n._ax={coast:s('out_coast'),inland:s('out_inland'),cap:s('out_cap'),ind:s('out_ind'),ptv:pt?Math.min(.15,pt*techN(n)):0,div:s('div'),pf};n._axw=week;return n._ax}
+function archOut(n,t,k){if(!n||!t)return 0;const a=axOf(n);let v=0;if(a.coast||a.inland)v+=t.coast?a.coast:a.inland;if(a.cap&&t.id===n.cap)v+=a.cap;if(a.ind&&IND.includes(k))v+=a.ind;return v+a.ptv}
+const archCost=(n,k)=>n?modSum(n,null,'cost_'+k)+(IND.includes(k)?modSum(n,null,'cost_ind'):0):0;
+const divOf=id=>id>=0&&NAT[id]?axOf(NAT[id]).div:0;
+// what a producer in nation n gets for one unit of good g: the exchange price, tariff protection, export premiums and price floors
+function pOut(n,g){let p=price[g]*tp(n,g);const a=n?axOf(n).pf[g]:null;if(a){if(a[0])p=Math.max(p,a[0]*G[g][1]);if(a[1])p*=1+a[1]}return p}
+const pactMax=()=>PACTMAX+(player>=0?Math.round(modSum(NAT[player],null,'pact_max')):0);
+const wonCost=(n,w)=>Math.round(w.c*Math.max(.3,1+modSum(n,null,'won_cost'))/10)*10;
+const archFxT={out_coast:['Coastal states: output',1],out_inland:['Inland states: output',1],out_cap:['Capital: output',1],out_ind:['Factories: output',1],
+  div:['Dividends from plants abroad',1],inv_cost:['Cost of investing abroad',-1],land_cost:['Cost of buying provinces',-1],admin:['State administration cost',-1],
+  tech_cost:['Cost of discoveries',-1],uni:['Research from university grants',1],won_cost:['Cost of great works',-1],export:['Export value paid to the treasury each week',1,1],
+  pool:['Private investors\' savings',1],panic:['Losses in a financial panic',-1],lend:['Size of the loans you offer',1],gold:['Share of gold value paid to the treasury',1,1]};
+function archFxText(k,v){const pc=x=>(x>0?'+':'−')+Math.round(Math.abs(x)*1000)/10+'%',bn=x=>B[x]?B[x].n:x,G0=x=>G[x]?G[x][0]:x;
+  if(archFxT[k]){const[t,s,abs]=archFxT[k];return[`${t} ${abs?(v>0?'+':'−')+Math.round(Math.abs(v)*100)+' points':pc(v)}`,v*s>0]}
+  if(k==='cost_ind')return[`Factory building cost ${pc(v)}`,v<0];if(k.startsWith('cost_'))return[`${bn(k.slice(5))} building cost ${pc(v)}`,v<0];
+  if(k.startsWith('price_'))return[`${G0(k.slice(6))} sells ${pc(v)} dearer for your producers`,v>0];
+  if(k.startsWith('floor_'))return[`Your producers value ${G0(k.slice(6)).toLowerCase()} at ${Math.round(v*100)}% of its normal price or more`,true];
+  switch(k){case'pact_max':return[`Trade-pact slots ${v>0?'+':'−'}${Math.abs(v)}`,v>0];case'slots':return[`Builder crews ${v>0?'+':'−'}${Math.abs(v)}`,v>0];
+   case'loan_rate':return[`Interest on your borrowing ${v>0?'+':'−'}${Math.round(Math.abs(v)*100)} points`,v<0];case'claim':return[`Standing your claims need ${v>0?'−':'+'}${Math.round(Math.abs(v)*100)}%`,v>0];
+   case'claim_def':return[`Standing rivals need to claim from you +${Math.round(v*100)}%`,v>0];case'prestige_tech':return[`Prestige per discovery ${v>0?'+':'−'}${Math.abs(v)}`,v>0];
+   case'out_per_tech':return[`Output +${(v*100).toFixed(1)}% per discovery (up to +15%)`,v>0]}
+  return null}
+
+// one row of the ambitions panel
+const ambRow=n=>a=>{const d=n.amb[a.k];let v=0;try{v=clamp(a.v(n)||0,0,1)}catch(e){}return`<div class="row" style="grid-template-columns:1fr auto"><div><div style="display:flex;justify-content:space-between;gap:8px"><span>${d?'✓ ':''}${a.n}</span><span class="sm">${d?'Done':`+${a.p} prestige${a.m?' · '+money(a.m):''}`}</span></div><div class="sm">${a.d}</div><div class="bar"><i style="width:${(d?1:v)*100}%;background:${d?'var(--good)':'var(--gold)'}"></i></div></div></div>`};
+/* ---------- archetype in the interface: nation-pick cards, My nation, top bar, diplomacy, decisions ---------- */
+const archTraitMod=tr=>({id:'arch_'+tr.id,name:tr.name,icon:tr.icon,desc:tr.desc,until:null,fx:{...tr.fx,...(tr.natFx||{})}});
+const archPips=A=>`<span class="archpips" data-tip="&lt;b&gt;Difficulty&lt;/b&gt;${['','Straightforward','Takes some care','Demanding: its strengths come late or need managing'][A.diff]}">${[1,2,3].map(i=>`<i class="${i<=A.diff?'on':''}"></i>`).join('')}</span>`;
+function archCardHTML(n){const A=archOf(n);if(!A)return'';
+  return`<span class="archline">${icon(A.icon,15)}<span>${esc(A.n)}</span>${archPips(A)}</span><small class="archtx"><b class="g">Strong:</b> ${esc(A.strong)}<br><b class="r">Weak:</b> ${esc(A.weak)}<br><b>Plays like:</b> <i>${esc(A.how.split(/(?<=[.!?])\s/)[0])}</i></small><span class="archips">${A.traits.map(tr=>modChip(archTraitMod(tr),tr.where?'in plantation states':'')).join('')}</span>`}
+function archHTML(n){const A=archOf(n);if(!A)return'';
+  return`<div class="archbox"><div class="archline">${icon(A.icon,18)}<b>${esc(A.n)}</b>${archPips(A)}</div><div class="sm">${esc(A.desc)} ${esc(A.how)}</div>
+    <div class="sm"><b class="g">Strong:</b> ${esc(A.strong)} · <b class="r">Weak:</b> ${esc(A.weak)}</div><div class="modrow">${A.traits.map(tr=>modChip(n.mods.find(m=>m.id==='arch_'+tr.id)||archTraitMod(tr),tr.where?'in plantation states':'')).join('')}</div>
+    <div class="sm">Destiny: ${A.destiny.map(d=>`${(n.amb||{})[d.k]?'✓ ':''}${esc(d.n)}`).join(' · ')} (Journal, Ambitions)</div></div>`}
+const archTip=n=>{const A=archOf(n);return A?`<br><b>${esc(A.n)}</b> · strong in ${esc(A.strong.toLowerCase())}<br><span class="sm">${A.traits.map(t=>esc(t.name)).join(' · ')}</span>`:''};
+// the player's nation keeps its archetype laws, but no interest group may start the game angry: a law it hates goes back to the default
+function archCalm(n){n.clout=igClout(n);for(let i=0;i<6;i++){let w=null;for(const g of GRP){const v=grpScore(n,g).v;if(v<=IG_ANGRY+1&&(!w||v<w.v))w={g,v}}if(!w)return;
+  let best=null;for(const c in n.pol){const p=w.g.pref[c];if(!p)continue;const d=(p[PK[c]&&PK[c].def||'mid']||0)-(p[n.pol[c]]||0);if(d>0&&(!best||d>best.d))best={c,d}}if(!best)return;delete n.pol[best.c]}}
+/* ---------- weekly archetype upkeep for every nation (called from tick after modTick) ---------- */
+function natTick(){for(const n of NAT){if(!n.arch)continue;
+  if((week+n.id)%13===0)archRefresh(n);
+  if(n.conv&&n.treas<2000){n.conv=0;removeMod(n,'convert');n.pp=(n.pp||0)-15;n.treas+=2000;
+    if(n.id===player)toast('The treasury has fallen below the gold reserve: convertibility is suspended. The reserve of £2,000k is released, and the bankers of Aurelith mock you (−15 prestige).');else if(player>=0)toast(`${n.short} suspends gold convertibility.`)}
+  if(n.nvw&&week>=n.nvw)navcoEnd(n);
+  if(n.ai){QUIET=1;try{aiDecTick(n)}finally{QUIET=0}if((week+n.id)%4===0)ambTick(n);natStats(n)}}
+  if(week%13===0)archStateTraits()}
+function archRefresh(n){const A=archOf(n);if(!A)return;
+  // Manifest Horizon: every newly acquired state is settled with free grants for 5 years
+  if(A.k==='fro'){const own=n._own||(n._own=new Set(ST.filter(t=>t.owner===n.id).map(t=>t.id)));
+    for(const t of ST)if(t.owner===n.id&&!own.has(t.id)){own.add(t.id);addMod(t,{id:'homegrant',name:'Homestead grants',icon:'leaf',weeks:260,desc:'Free plots and cheap passage for settlers in a new province.',fx:{growth:.0004,mig_in:.5}})}
+    for(const id of[...own])if(S[id].owner!==n.id)own.delete(id)}
+  // ambition pull for the AI: buildings that would finish an ambition already half done
+  if(n.ai){const P=new Set();n.amb=n.amb||{};for(const a of AMB){if(n.amb[a.k]||(a.arch&&a.arch!==n.arch)||!AMBB[a.k])continue;let v=0;try{v=a.v(n)}catch(e){}if(v>=(a.arch?.3:.5))for(const b of AMBB[a.k])P.add(b)}n._pull=P;n._cs=null}}
+const AMBB={coal:['coal','iron'],mill:['textile'],gold:['gold'],bread:['farm'],steel:['steel'],power:['power'],motor:['autos'],work:['textile','furn','farm'],
+  d_mar2:['fish','cannery','furn'],d_mar3:['port'],d_ind1:['steel'],d_ind2:['machine'],d_brd1:['farm'],d_pla1:['cotton'],d_pla2:['rubber'],d_pla3:['textile'],
+  d_min1:['coal','iron','gold','sulfur'],d_sch3:['university'],d_pop1:['textile','furn'],d_city1:['hospital']};
+// the Navigation Company's charter runs out: renew at twice the price, or let it lapse
+function navcoEnd(n){n.nvw=0;const c=jRound(2*(2500+(n.gdp||0)*1.5));
+  if(n.id===player){NAVCO_EV._c=c;J_EVQ.push(NAVCO_EV);return}
+  if(n.treas>c+aiReserve(n)){n.treas-=c;addMod(n,{id:'navco',name:'Grand Navigation Company',icon:'ship',weeks:520,desc:'Monopoly charter on the long-haul routes.',fx:{export:.04,pact:.01,slots:1,prestige:.05}});n.nvw=week+520}else n.pp=(n.pp||0)-5}
+const NAVCO_EV={w:0,need:()=>player>=0&&S[NAT[player].cap],t:'The Navigation Company\'s charter',
+  d:()=>'Ten years of monopoly have made the Grand Navigation Company\'s shareholders rich, and they want their charter renewed. The price of a royal charter has doubled.',a:[
+  {l:'Renew the charter',x:()=>`−${money(NAVCO_EV._c)} · the Company sails on for 10 more years`,get c(){return NAVCO_EV._c},f:n=>{n.treas-=NAVCO_EV._c;addMod(n,{id:'navco',name:'Grand Navigation Company',icon:'ship',weeks:520,desc:'Monopoly charter on the long-haul routes.',fx:{export:.04,pact:.01,slots:1,prestige:.05}});n.nvw=week+520}},
+  {l:'Let it lapse',x:'The monopoly ends · −5 prestige',f:n=>{n.pp=(n.pp||0)-5}}]};
+// a bumper harvest drives grain down: a Grain Exchange honours its floor price out of the treasury
+function grainExHit(){for(const n of NAT){if(!n.gex)continue;const c=Math.round(prodOf(n,'grain')*.3);if(c<=0)continue;n.treas-=c;if(n.id===player)toast(`Your Grain Exchange honours its floor price in the glut: −${money(c)}.`)}}
+// the Congress of Sciences: for five years every other power pays 10% less for the field its host was studying
+const cgkMul=(n,x)=>{for(const o of NAT)if(o!==n&&o.cgk&&o.cgk.k===x.k&&o.cgk.u>week)return .9;return 1};
+// money flows of archetype traits and of AI governments (called in the finances, before law upkeep)
+function archFin(n){const ex=modSum(n,null,'export');if(ex&&(n.xv||0)>0){const v=n.xv*ex;n.inc+=v;if(n.bud)n.bud['Export earnings']=v}
+  if(!n.ai)return;
+  let dc=0;for(const t of ST)if(t.owner===n.id&&t.dc)dc+=decCost(t);n.inc-=dc;
+  if(n.owe&&n.owe.length){for(const o of n.owe){const L=NAT[o.o];n.inc-=o.pay;if(L){L.treas+=o.pay;L.lent=(L.lent||0)+o.pay}o.w--}n.owe=n.owe.filter(o=>o.w>0)}
+  if(n.conv&&n.treas>8000)n.pp=(n.pp||0)+.08}
+// balance and competence statistics for the league (cheap counters)
+function natStats(n){const m=n.ms||(n.ms={neg:0,run:0,runMax:0,stall:0,w70:0,tx:0,tw:0,tmin:1e9});
+  if(n.treas<0)m.neg++;if(n.treas<-500){m.run++;m.runMax=Math.max(m.runMax,m.run)}else m.run=0;if(n.treas<m.tmin)m.tmin=n.treas;
+  m.tx+=n.tax||0;m.tw++;if(JYc()>=1870)m.w70++}
+
+/* ---------- the AI: a scheduler of cheap jobs with per-nation offsets ----------
+   weekly: finance (smooth tax, reserve, loans, emergency freeze), building while crews are free, the stall check;
+   every 13 weeks: decisions, decrees, university grants; every 52: a law campaign if one is worth it; every 8: diplomacy. */
+function aiSched(n){const A=archOf(n)||ARK.ind,o=n.id*7;n._m=mineOf(n);n._gc=glutCut(n);
+  aiFinance(n,A);
+  if(!n.freeze){if(n.q.length<slots(n)&&n.treas>150)aiBuild(n,A);aiSvc2(n,A);aiHire(n,A)}
+  if((week+o)%13===0&&!n.freeze){aiDecisions(n,A,1.2);aiDecrees(n,A);aiUni(n,A)}
+  if(week>26&&(week+o)%52===0)aiLawReview(n,A);
+  if((week+o)%8===0)aiDiplomacy(n,A);
+  aiStall(n,A)}
+// lump sums the AI keeps in hand: about four months of running costs plus panic cover, scaled by temperament
+const lvlsAll=n=>{let a=0;for(const t of ST)if(t.owner===n.id)for(const k in t.b)a+=t.b[k];return a};
+const weeklyCost=n=>(n.states||1)*2.2*(1+modSum(n,null,'admin'))+(n.pop||0)/100*.12+lvlsAll(n)*.35;
+function aiReserve(n){if(n._rw===week)return n._rv;const A=archOf(n);n._rw=week;return n._rv=Math.max(250,10*weeklyCost(n)+.006*(n.gdp||0)*52*(PANIC?2:1))*(A?A.ai.reserve:1)}
+const payLimit=n=>{const x=n.treas/aiReserve(n),A=archOf(n);return clamp(60+30*x,60,260)*DF().ai*(A&&A.ai.reserve>1.2?.9:1)*(n._plx>week?1.5:1)};
+function aiFinance(n,A){const R0=aiReserve(n),x=n.treas/R0;
+  // tax as a smooth controller (at most one point a week), aiming for 1.5x to 4x the reserve
+  const tgt=x<.5?.3:x<1?.25:x<2?.2:x<4?.16:.12;n.tax=Math.round((n.tax+clamp(tgt-n.tax,-.01,.01))*1000)/1000;
+  // borrowing from a rich power when the treasury runs thin and plants are waiting
+  if(n.treas<R0*.35&&week-(n._lw??-99)>26&&(n.owe||[]).length<2&&week>26){const L=aiLender(n);if(L){const a=borrowAmt(n,L);if(a>=300){n.owe=n.owe||[];n.owe.push({o:L.id,w:104,pay:a*(1+loanRate(n))/104});L.treas-=a;n.treas+=a;n._lw=week;
+      if(player>=0&&R()<.25)toast(`${L.short} lends ${money(a)} to ${n.short}.`)}}}
+  // emergency: in the red, stop new spending, revoke decrees, lift taxes and go frugal
+  if(n.treas<0&&!n.freeze){n.freeze=8;for(const t of n._m)t.dc=null;n.tax=Math.max(n.tax,.28);if(pol(n,'spend')!=='mid'){n.pol.spend='mid'}}
+  if(n.freeze)n.freeze--}
+function aiLender(n){let best=null,bw=0;for(const L of NAT){if(L===n||L.id===player||L.dead||L.treas<4000||(n.owe||[]).some(o=>o.o===L.id))continue;const A=archOf(L);
+  const w=L.treas*(A&&A.ai.dip==='banker'?2:1)*(L.conv?3:1)*(hasPact(n.id,L.id)?1.5:1)*(HEG===L.id?.3:1);if(w>bw){bw=w;best=L}}return best}
+// input and supply-chain judgement on a candidate plant: import substitution, unmet world demand, inputs we make, scarce inputs
+const upstreamQueued=(n,g)=>n.q.some(c=>B[c.k].out&&B[c.k].out[g]);
+function chainBonus(n,k){const d=B[k],net=n.net||{};let b=1;
+  for(const g in d.out){const v=net[g]||0;if(v<-.5)b*=1+.3*Math.min(1,-v/(d.out[g]*2))*(pol(n,'trade')==='tariff'?1.5:1);
+    const gap=((lastD[g]||0)-(lastS[g]||0)-(QCAP[g]||0)*.8)/Math.max(4,lastD[g]||0);if(gap>0)b*=1+.5*Math.min(1,gap)}
+  for(const g in d.in||{}){const v=net[g]||0;if(v>d.in[g])b*=1.15;else if(avail[g]<.85&&!upstreamQueued(n,g))b*=.7}
+  return b}
+// the first step of the archetype's chain it does not yet run at 2+ levels and could build (cached until the next refresh)
+function chainStep(n,A){if(n._cs!==null&&n._cs!==undefined&&n._csw>week-13)return n._cs;n._csw=week;n._cs='';
+  for(const k of CHAIN[A.k]||[]){if(lvls(n,k)>=2)continue;if(n._m.some(t=>{const w=canBuild(n,t,k);return!w||w==='Not enough money'||w==='All builders busy'})){n._cs=k;break}}return n._cs}
+function aiBuild(n,A){if(n._nbw>week&&n.treas<(n._nbt||0)*1.25)return;const R0=aiReserve(n),pl=payLimit(n),st=chainStep(n,A),jl=jobless(n),gc=n._gc,early=week<208;
+  const tries=DIFF==='hard'?3:DIFF==='easy'?1:2;
+  for(let k2=0;k2<tries&&n.q.length<slots(n);k2++){let best=null;
+    for(const t of n._m)for(const k of BK){const d=B[k];if(d.svc||canBuild(n,t,k))continue;const c=costOf(n,k,t),s=k===st;
+      if(n.treas-c<R0*(s?.2:early?.25:.5))continue;let wk;
+      if(k==='rail'){if(n.treas<1500)continue;wk=c/Math.max(.1,(t.gdp||0)*.08*(A.ai.build.rail||1))}
+      else{const e=estProfit(n,t,k);if(e.p<=.5||e.uf<gc||(!e.free&&t.eff<.95))continue;
+        let m=(A.ai.build[k]||1)*chainBonus(n,k);if(jl>.12&&d.emp>=10)m*=1+.5*jl;if(n._pull&&n._pull.has(k))m*=1.25;wk=c/(e.p*m)}
+      wk*=1+R()*.15;const lim=s?pl*1.5:pl;if(wk>lim)continue;const sc=wk/lim;if(!best||sc<best.sc)best={t,k,sc}}
+    if(!best){if(!k2){n._nbw=week+4;n._nbt=n.treas}break}build(n,best.t,best.k);n._ls=week}}
+// service buildings (ports, universities, hospitals, the exchange), weighted by archetype
+function aiSvc2(n,A){if(n.q.length>=slots(n)||R()>.12)return;const R0=aiReserve(n),c=[];
+  const can=(t,k)=>!canBuild(n,t,k)&&n.treas>costOf(n,k,t)*2+R0*.5,w=k=>A.ai.build[k]||1;
+  for(const t of n._m){if(can(t,'hospital')&&t.sol<16&&t.pop>1200)c.push([t,'hospital',(17-t.sol)*t.pop/1000*w('hospital')]);
+    if(can(t,'university'))c.push([t,'university',t.pop/700*w('university')]);
+    if(can(t,'port')){let l=t.b.fish||0;for(const b of IND)l+=t.b[b]||0;if(l>=3)c.push([t,'port',l/2*w('port')])}
+    if(can(t,'exchange'))c.push([t,'exchange',5*w('exchange')])}
+  if(!c.length)return;c.sort((a,b)=>b[2]-a[2]);build(n,c[0][0],c[0][1]);n._ls=week}
+function aiHire(n,A){if(n.q.length>=slots(n)&&n.treas>bxCost(n)*(A.ai.hire?1.5:2.5)+aiReserve(n)*.5)hireBuilders(n)}
+// research: value of a discovery to this economy per unit of cost, archetype-weighted
+const unitVA=(n,b)=>{const d=B[b];let v=0;for(const g in d.out)v+=d.out[g]*price[g];for(const g in d.in||{})v-=d.in[g]*price[g]*.6;return Math.max(.3,v)};
+function techValue(n,x,lv){let v=0;
+  for(const b in x.mul||{}){const l=lv[b]||0;if(l)v+=x.mul[b]*l*unitVA(n,b)*260}
+  for(const b of (x.unlocks&&x.unlocks.buildings)||[])v+=unitVA(n,b)*(B[b].svc?6:3)*130;
+  const f=TECHFX[x.k];if(f)v+=f(n,lv);return v}
+// living-standard discoveries are valued highly: a point of living standard compounds into growth, demand and prestige
+const TECHFX={school:n=>(n.pop||0)/100*120,medicine:n=>(n.pop||0)/100*90,sanit:n=>(n.pop||0)/100*135,bank:n=>(n.gdp||0)*.2*.1*260+(n.gdp||0)*2,civil:n=>(n.gdp||0)*.2*.08*260+n.q.length*80,
+  joint:n=>500,gauge:(n,lv)=>(lv.rail||0)*(n.gdp||0)/Math.max(1,n.states||1)*.06*260,tele:n=>pactN(n)*(n.gdp||0)*.02*260+200,steamship:n=>pactN(n)*(n.gdp||0)*.005*260+(mineOf(n).some(t=>t.coast)?400:0),
+  customs:n=>pactN(n)*(n.gdp||0)*.015*260,press:n=>rpWeek(n)*.1*260*3,university:n=>rpWeek(n)*.05*260*3+300,unions:n=>(n.pop||0)/100*((n.sol||8)<10?80:30),
+  electric:(n,lv)=>(lv.power||0)*400+IND.reduce((a,b)=>a+(lv[b]||0),0)*60,massmedia:()=>.15*260*20,exchange:n=>(n.gdp||0)*.2*.05*260,hospital:n=>(n.pop||0)/100*60,drill:n=>mineOf(n).filter(t=>t.res.oil).length*300};
+function aiResearchPick(n){const A=archOf(n)||ARK.ind,o=TECH.filter(x=>techOpen(n,x));if(!o.length)return null;
+  const lv={};for(const t of ST)if(t.owner===n.id)for(const k in t.b)lv[k]=(lv[k]||0)+t.b[k];
+  const gate=x=>{const u=x.unlocks||{};return(u.laws||[]).some(l=>{const[c,op]=l.split(':');return((A.ai.laws||{})[c]||{})[op]>0})||(u.decisions||[]).some(d=>(A.ai.dec||{})[d])||ARCH_DCS.some(d=>d.arch===A.k&&d.tech===x.k)?1.25:1};
+  let best=null,bs=-1;for(const x of o){const own=techValue(n,x,lv);let kids=0;for(const y of TECH)if(y.req.includes(x.k)&&!hasT(n,y.k))kids=Math.max(kids,techValue(n,y,lv));
+    const s=(A.ai.tech[x.k]||1)*gate(x)*(own+.5*kids+50)/techCost(n,x)*(.95+R()*.1);if(s>bs){bs=s;best=x}}
+  return best.k}
+// universities: when the treasury allows, always for scholars, otherwise when behind the median in discoveries
+function aiUni(n,A){if(uniWait(n)||n.treas<aiReserve(n)*1.5+uniCost(n))return;const med=NAT.map(techN).sort((a,b)=>a-b)[4];if(A.ai.uni||techN(n)<med||n.treas>aiReserve(n)*4)fundUni(n)}
+
+/* laws: a rough weekly value (£k) of each option for this economy, plus the archetype's prior (10 a point) and how the interest
+   groups would take it; the AI campaigns for the clearest gain, one campaign at a time, under the same rules as the player */
+function lawCtx(n){let ind=0,farm=0,all=0,coast=0,smoky=0,va=0;for(const t of ST){if(t.owner!==n.id)continue;let k=0;
+    for(const b in t.b){const l=t.b[b]||0;if(b==='rail'||B[b].svc)continue;all+=l;if(b!=='farm')ind+=l;if(IND.includes(b))k+=l;if(b==='farm'||b==='cotton'||b==='rubber')farm+=l}
+    va+=t.gdp||0;if(t.coast)coast+=t.gdp||0;if(k>=12)smoky+=t.pop}
+  const g=Math.max(50,n.gdp||0),sol=n.sol||8;
+  return{g,sol,nf:all?ind/all:0,ind:all?IND.reduce((a,b)=>a+lvls(n,b),0)/all:0,farm:all?farm/all:0,coast:coast/Math.max(1,va),smoky:smoky/Math.max(1,n.pop||1),
+    sw:sol<6?.018:sol<8?.012:sol<11?.007:.004,tx:(n.tax||.2)*1.1,rp:rpWeek(n)*8/g,pop:(n.pop||0)/100,unr:mineOf(n).reduce((a,t)=>Math.max(a,t.unr||0),0)}}
+/* the AI's value of one law option, in points: 1 point = 1% of weekly output. Economic effects are estimated from the law's
+   actual multipliers; a living-standard point is worth 0.4% to 1.8% of output (more when lives are poor); the archetype's
+   preference adds 2.5 points a step; interest groups with clout add or subtract a little */
+function lawU(n,A,X,c,o){const{g,sw,tx,pop}=X;let e=0,s=0;
+  switch(c+':'+o){
+   case'eco:free':e=.15*.25-.05*tx;break;case'eco:state':e=-.1*.25+.05;break;
+   case'lab:long':e=.1*X.nf;s=-1.5;break;case'lab:acts':e=-.05*X.nf+(X.sol>8?.015:0);s=1.5;break; // the acts also speed growth by half where lives are good
+   case'trade:tariff':e=.08*tx+.01*Object.keys(n.imp||{}).length/4;s=-.5;break;case'trade:free':e=.08*X.coast-.04*tx;break;
+   case'land:crown':e=.004*buyable(n).length;break;case'land:encl':e=.15*X.farm*.6;s=-.5;break;
+   case'air:dirty':e=.03*X.ind;s=-X.smoky*.75;break;case'air:clean':e=-.04*X.ind;s=X.smoky*1.2;break;
+   case'mig:open':e=X.sol>9?.01:.003;s=-.3;break;case'mig:closed':e=X.sol<7?.003:-.006;break;
+   case'edu:public':e=.06*X.rp-(pop*.06+g*.008)/g;s=.4;break;case'edu:compulsory':e=.12*X.rp+.04*X.ind-(pop*.12+g*.02)/g;s=.6;break;
+   case'bank:central':e=.03*tx-(3+g*.004)/g+(PANIC?.03:.008);break;case'bank:land':e=.06*X.farm*.6-.004;break;case'bank:free':e=-.006;break;
+   case'press:censor':e=X.unr*.03-pop*.03/g;break;case'press:free':e=.004;s=.3;break}
+  let v=100*(e+s*sw)+4*(((A.ai.laws||{})[c]||{})[o]||0);
+  for(const gp of GRP){const st=lawStance(gp,c,o,n);if(!st)continue;const cl=(n.clout||{})[gp.k]??.33,ap=(n.gm||{})[gp.k]||0;v+=.6*st*cl*(ap<=-4?2:1)}
+  return v}
+function aiSpendWant(n){const R0=aiReserve(n),t=n.treas;return t>Math.max(12000,5*R0)?'grand':t>Math.max(5000,2.5*R0)?'works':'mid'}
+function aiLawReview(n,A){if(n.camp)return;n.pol=n.pol||{};const X=lawCtx(n),cand=[];
+  const sw=aiSpendWant(n);if(sw!==pol(n,'spend')&&!((n.plock||{}).spend>week))cand.push({c:'spend',o:sw,d:sw==='mid'&&n.treas<aiReserve(n)?8:3});
+  for(const c of POL){if(c.k==='spend'||((n.plock||{})[c.k]||0)>week)continue;const cur=pol(n,c.k),uc=lawU(n,A,X,c.k,cur);
+    for(const o of c.o){if(o.k===cur||!lawOk(n,c.k,o.k))continue;const d=lawU(n,A,X,c.k,o.k)-uc;if(d>2)cand.push({c:c.k,o:o.k,d})}}
+  // the Planters' Republic keeps enclosure and long hours until it emancipates, then moves to the factory acts
+  if(A.k==='pla'&&!n.emancip)for(let i=cand.length-1;i>=0;i--)if((cand[i].c==='land'&&pol(n,'land')==='encl')||(cand[i].c==='lab'&&pol(n,'lab')==='long'))cand.splice(i,1);
+  cand.sort((a,b)=>b.d-a.d);
+  for(const x of cand){if(campWhy(n,x.c,x.o))continue;const L=lawSupport(n,x.c,x.o);if(L.support<-.5&&x.d<6)continue;
+    startCampaign(n,x.c,x.o);if(player>=0&&R()<.3)toast(`${n.short} opens a campaign for ${lawName(x.c,x.o).toLowerCase()}.`);break}}
+/* decisions: a rough value over ten years (£k) per decision, against its cost; archetype weights; a state target where needed */
+const PPVAL=40;
+function decBest(n,d,ok){// best state for a state decision, among the states the decision allows
+  const L=ok.map(id=>S[id]).filter(Boolean);if(!L.length)return null;
+  const sc={levees:t=>t.b.farm||0,canal:t=>t.gdp||0,pass:t=>MINES.reduce((a,k)=>a+(t.b[k]||0),0)+(t.gdp||0)/100,line:t=>t.gdp||0,frontier:t=>-(t.pop||0)}[d.k]||(t=>t.gdp||0);
+  return L.sort((a,b)=>sc(b)-sc(a))[0]}
+function decValue(n,A,d,t){const g=n.gdp||0,y=520,tx=g*(n.tax||.2)*1.1;
+  if(d.arch)return d.k==='mortgage'?0:d.k==='emancip'?0:d.cost(n)*3+1;
+  switch(d.k){
+   case'levees':return t?(t.b.farm||0)*unitVA(n,'farm')*.1*y*.4+250:0;
+   case'canal':return t?(t.gdp||0)*.2*y*.4+10*PPVAL+tx*.03*y:0;
+   case'pass':return t?MINES.reduce((a,k)=>a+(t.b[k]||0)*unitVA(n,k),0)*.2*y*.4+(t.gdp||0)*.03*y:0;
+   case'wire':return g*.03*y*.35+rpWeek(n)*.05*y*3+pactN(n)*g*.01*y*.35;
+   case'line':return t?(t.gdp||0)*.1*y*.35+pactN(n)*g*.01*y*.35-20*y*.6:0;
+   case'bourse':return(tx*.04+g*.08*.08)*y;
+   case'vaccinate':return(n.pop||0)/100*25;
+   case'mania':return mineOf(n).filter(t=>(t.infra||0)<2).length>=3?2400:0;
+   case'land':return['brd','fro','pla'].includes(A.k)&&((n.gm||{}).land||0)>-4?mineOf(n).filter(t=>t.res.grain).length*unitVA(n,'farm')*260+g*.02*y*.3:0;
+   case'expo':return 15*PPVAL+.2*y*.3*PPVAL*.2+rpWeek(n)*.15*104*3;
+   case'frontier':return['fro','pop','brd'].includes(A.k)?(t?600:0):0;
+   case'grain':return price.grain>G.grain[1]*1.4?(n.pop||0)/100*8:0;
+   case'academy':return rpWeek(n)*.1*y*2+.04*y*PPVAL*.25;
+   case'rolls':return((n.gm||{}).land||0)>-4?tx*.06*y*.5:0}
+  return 0}
+function aiDecisions(n,A,bar){if(n.freeze)return false;const R0=aiReserve(n);let best=null;
+  for(const L of decisionsFor(n)){if(L.status!=='available')continue;const d=DCK[L.key];if(!d)continue;let t=null;
+    if(d.k==='emancip'){if(!(JYc()>=1856||(JYc()>=1850&&(mineOf(n).some(t=>(t.b.cotton||t.b.rubber)&&(t.unr||0)>.25)||[...NAT].sort((a,b)=>techN(a)-techN(b)).indexOf(n)<3))))continue;if(n.treas-L.cost<R0*.5)continue;best={d,t:null,s:99,c:L.cost};break}
+    if(d.k==='mortgage'){if(n.treas<R0*.6&&!hasMod(n,'mortgage')&&mortVal(n)>300){best={d,t:null,s:99,c:0};break}continue}
+    if(n.treas-L.cost<R0*(bar<1?.6:1))continue;
+    if(d.st){t=decBest(n,d,L.states.map(s=>s.id));if(!t)continue}
+    const v=decValue(n,A,d,t),s=((A.ai.dec||{})[d.k]||1)*v/Math.max(50,L.cost);if(s>bar&&(!best||s>best.s))best={d,t,s,c:L.cost}}
+  if(!best)return false;aiTakeDec(n,best.d,best.t,best.c);return true}
+function aiTakeDec(n,d,t,c){n.treas-=c;const s=jD(n,d.k);QUIET=1;try{if(d.wk){s.run={s:t?t.id:null,left:d.wk,tot:d.wk,x:0};if(d.begin)d.begin(n,t,s.run)}else aiFinishDec(n,d,t,null)}finally{QUIET=0}
+  if(player>=0&&(d.arch||R()<.35))toast(`${n.short} resolves to ${d.n.charAt(0).toLowerCase()+d.n.slice(1)}${t?' in '+t.name:''}.`)}
+function aiFinishDec(n,d,t,r){const s=jD(n,d.k);s.run=null;s.n=(s.n||0)+1;s.cd=d.cd?week+d.cd:0;
+  if(d.k==='mania'){const L=(r&&r.x)||0;if(R()<.2+.06*L)addMod(n,JMS('crash'));return}
+  if(d.k==='expo'){n.pp=(n.pp||0)+15;if(player>=0)n.rel=Math.min(100,relOf(n)+6);addMod(n,JMS('expofever'));return}
+  d.go(n,t,r)}
+function aiDecTick(n){if(!n.dcs)return;for(const d of DCS){const s=n.dcs[d.k];if(!s||!s.run)continue;const t=s.run.s!=null?S[s.run.s]:null;
+  if(t&&t.owner!==n.id){s.run=null;s.cd=week+(d.cd||0);continue}if(d.tk)d.tk(n,t,s.run);if(--s.run.left<=0)aiFinishDec(n,d,t,s.run)}}
+// state decrees, as the player has them: order and relief where needed; a rich power also buys relief works for its poorer
+// states and settlers for its thinly peopled ones (both lift demand and people, which is where a glutted economy's growth comes from)
+function aiDecrees(n,A){const R0=aiReserve(n),x=n.treas/R0,ok=x>.4,rich=x>2,vrich=x>4,avg=jAvgPop(n),setl=['fro','brd','pop'].includes(A.k);
+  for(const t of n._m){let w=null;const u=t.unr||0;
+    if(u>.6)w='order';else if(u>.3||t.sol<5.5)w='relief';else if(jSmokePart(t)<-.8&&rich)w='health';
+    else if(rich&&t.sol<(vrich?12:9.5))w='relief';else if(t.pop<avg*.7&&((rich&&setl)||vrich))w='settle';
+    if(w&&!ok)w=null;t.dc=w}}
+/* diplomacy by personality: investment abroad, distressed and unclaimed land, prospecting, great works */
+function aiDiplomacy(n,A){const R0=aiReserve(n),dip=A.ai.dip;if(n.freeze)return;
+  // a power that has come to resent you may seize your plants in its states
+  if(player>=0&&relOf(n)<=-30&&R()<.05){const L=n._m.filter(t=>t.fi&&Object.values(t.fi).some(v=>v));if(L.length){const t=L[Math.floor(R()*L.length)],lv=Object.values(t.fi).reduce((a,b)=>a+b,0);
+    t.fi=undefined;t.div=0;for(const c of NAT[player].q)if(c.fi&&c.s===t.id)c.fi=0;n.pp=(n.pp||0)+2;sfx('bad');toast(`${n.short} seizes your ${lv} plant level${lv>1?'s':''} in ${t.name}. Investments abroad need friends.`)}}
+  const im={trader:2,patron:2,banker:1.5,expander:.5}[dip]||1;if(week>156&&n.treas>Math.max(6000,R0*3)&&n.q.length<slots(n)&&R()<.3*im)aiInvest(n,A);
+  const bm={banker:2,colossus:1.5,patron:.5}[dip]||1;
+  if(R()<.1*bm&&n.treas>2500+R0){const c=[];for(const t of n._m)for(const b of t.nb){const u=S[b];if(u.dead||u.owner<0||u.owner===n.id||u.owner===player)continue;const o=NAT[u.owner];
+      if(o.cap===u.id||o.treas>n.treas*.15||o.treas>aiReserve(o)*.5||o.gdp>n.gdp*.5||ST.filter(x=>x.owner===o.id).length<=4)continue;const pr=sellPrice(u);if(n.treas>pr*2+R0)c.push([u,o,pr])}
+    if(c.length){const[u,o,pr]=c[Math.floor(R()*c.length)];n.treas-=pr;o.treas+=pr;o.sold=(o.sold||0)+1;u.owner=n.id;dirtyO=1;if(player>=0)toast(`${o.short}, short of money, sells ${u.name} to ${n.short} for ${money(pr)}.`)}}
+  const lm={expander:2,colossus:1.5,patron:.5}[dip]||1;
+  if(R()<.6*lm){const fr=buyable(n).filter(t=>n.treas-landCost(t,n)>R0*(dip==='expander'?.3:.6));if(fr.length){const t=fr.sort((a,b)=>landCost(a,n)-landCost(b,n))[Math.floor(R()*Math.min(2,fr.length))];buy(n,t,true)}}
+  if(n.treas>700+R0*.3&&R()<.4){const t=n._m.find(t=>!t.prospected&&Object.values(t.res).some(r=>r.disc<r.tot));if(t)prospect(n,t)}
+  if(wonN(n)<(A.ai.won?4:3))aiWonder(n,A,false)}
+function aiInvest(n,A){let best=null;
+  for(const t of ST){if(t.owner<0||t.owner===n.id||!hasPact(n.id,t.owner)||R()<.5)continue;for(const k of BK){if(k==='rail'||canInvest(n,t,k))continue;const e=estProfit(NAT[t.owner],t,k);if(e.p<=.5||!e.free||e.uf<(NAT[t.owner]._gc??glutCut(NAT[t.owner])))continue;const wk=invCost(n,k)/(e.p*(.5+divOf(n.id)));if(!best||wk<best.wk)best={t,k,wk}}}
+  if(best&&best.wk<clamp(n.treas/20,320,640)){const w=wkOf(n,best.k);n.treas-=invCost(n,best.k);n.q.push({s:best.t.id,k:best.k,left:w,tot:w,ao:1});n._ls=week;
+    if(best.t.owner===player){n.rel=Math.min(100,relOf(n)+2);coinFly(n,NAT[player]);toast(`${n.short}'s investors begin a ${B[best.k].n.toLowerCase()} in ${best.t.name}.`)}else coinFly(n,NAT[best.t.owner]);return true}return false}
+function aiWonder(n,A,stall){if(n.wp)return false;const R0=aiReserve(n),w=WON.find(w=>!wonCan(n,w)&&n.treas>wonCost(n,w)*1.1+R0*.5);if(!w)return false;
+  if(R()<(stall?1:A.ai.won?.6:.25)){wonStart(n,w);if(player>=0&&R()<.5)toast(`${n.short} begins the ${w.n}.`);return true}return false}
+/* the stall: a free builder crew, a treasury above twice the reserve and nothing started for 8 weeks. Walk the money sinks in
+   order and stop at the first that takes the money (checked every 4 weeks while stalled) */
+function aiStall(n,A){const R0=aiReserve(n);if(n.freeze||n.q.length>=slots(n)||n.treas<2*R0||week-(n._ls??0)<8)return;
+  if(JYc()>=1870&&n.ms)n.ms.stall++;if((week+n.id)%4)return;
+  if(!(n._plx>week)&&week-(n._plw??-99)>52){n._plx=week+26;n._plw=week;return}
+  {let rb=null;for(const t of n._m){if(canBuild(n,t,'rail'))continue;const s=(t.pop||1)*(1+(t.gdp||0)/200)/(1+(t.infra||0));if(!rb||s>rb.s)rb={t,s}}if(rb&&n.treas-costOf(n,'rail',rb.t)>R0){build(n,rb.t,'rail');n._ls=week;return}}
+  if(aiWonder(n,A,true))return;
+  if(aiDecisions(n,A,.8))return;
+  if(!uniWait(n)&&n.treas>uniCost(n)+R0*1.5){fundUni(n);return}
+  if(week>156&&aiInvest(n,A))return;
+  {const fr=buyable(n);if(fr.length&&n.treas>landCost(fr[0],n)+R0){buy(n,fr[0],true);return}}
+  if(!n.camp){const sw=aiSpendWant(n);if(sw!==pol(n,'spend')&&!campWhy(n,'spend',sw))startCampaign(n,'spend',sw)}}
+/* trade pacts between AI powers: traders and providers seek them more, and partners are chosen for what each sells the other */
+function pactMatch(a,b){let m=1;const an=a.net||{},bn=b.net||{};for(const g of GK){m+=Math.min(Math.max(0,-(an[g]||0)),Math.max(0,bn[g]||0))*price[g]+.5*Math.min(Math.max(0,-(bn[g]||0)),Math.max(0,an[g]||0))*price[g]}
+  const A=archOf(a),Bb=archOf(b),d=A?A.ai.dip:'';if(d==='exporter'&&Bb&&(Bb.k==='ind'||Bb.k==='pop'))m*=1.5;if(d==='patron'||d==='banker')m*=1+(b.gdp||0)/5000;if(d==='provider')m*=1+Math.max(0,-(bn.grain||0))/20;return m}
+function aiPacts2(){const A=NAT.filter(n=>n.id!==player&&!n.dead);for(const n of A)n.ap=(n.ap||[]).filter(id=>NAT[id]&&id!==player);
+  const cap=n=>2+Math.round(modSum(n,null,'pact_max')),wt=n=>({trader:3,provider:2,exporter:2,scholar:2,patron:2}[(archOf(n)||{ai:{}}).ai.dip]||1);
+  if(HEG>=0&&HEG!==player&&NAT[HEG].ap.length&&R()<.02){const a=NAT[HEG],b=NAT[a.ap[0]];a.ap=a.ap.filter(x=>x!==b.id);b.ap=b.ap.filter(x=>x!==a.id);if(player>=0)toast(`${b.short}, wary of ${a.short}'s power, lets their trade pact lapse.`)}
+  if(R()<.015){const c=A.filter(n=>n.ap.length<cap(n)&&n.id!==HEG&&mineOf(n).length);if(c.length>=2){let tot=c.reduce((s,n)=>s+wt(n),0),r=R()*tot,a=c[0];for(const n of c){r-=wt(n);if(r<=0){a=n;break}}
+    const o=c.filter(x=>x!==a&&!a.ap.includes(x.id));if(o.length){const b=o.map(x=>[x,pactMatch(a,x)]).sort((p,q)=>q[1]-p[1])[0][0];a.ap.push(b.id);b.ap.push(a.id);if(player>=0&&R()<.5)toast(`${a.short} and ${b.short} sign a trade pact.`)}}}
+  if(R()<.01){const c=A.filter(n=>n.ap.length);if(c.length){const a=c[Math.floor(R()*c.length)];if(wt(a)>=3&&R()<.5)return;const b=NAT[a.ap[Math.floor(R()*a.ap.length)]];a.ap=a.ap.filter(x=>x!==b.id);b.ap=b.ap.filter(x=>x!==a.id);if(player>=0&&R()<.5)toast(`${a.short} and ${b.short} let their trade pact lapse.`)}}}
+// how much more prestige a power needs before it presses a claim (AI against AI, and AI against the player)
+function claimMul(g,o){const A=archOf(g),d=A?A.ai.dip:'rival';if(['trader','provider','scholar','patron'].includes(d))return 1e9;
+  return(d==='expander'||d==='rival'?2.5:3)*(1-modSum(g,null,'claim'))*(1+modSum(o,null,'claim_def'))}
+function claimMulP(o,P){const A=archOf(o),d=A?A.ai.dip:'rival';if(['trader','provider','scholar','patron'].includes(d))return 1e9;
+  return(d==='expander'||d==='rival'?1.5:2)*(1-modSum(o,null,'claim'))*(1+modSum(P,null,'claim_def'))}
+const claimRel=o=>{const A=archOf(o);return A&&(A.ai.dip==='expander'||A.ai.dip==='rival')?35:20};
+/* save and load: archetype and its state (modifiers are saved by the sim; decisions by the journal) */
+function natSave(){return NAT.map(n=>({a:n.arch,t0:n.t0||0,p0:Math.round(n.p0||0),em:n.emancip||0,gx:n.gex||0,cv:n.conv||0,cg:n.cgk||null,tw:n.tw||null,nv:n.nvw||0,fz:n.freeze||0,ms:n.ms||null,lw:n._lw??null,ls:n._ls??null,px:n._plx||0,pw:n._plw??null}))}
+function natLoad(o){for(const n of NAT){n._tmw=-1;n._axw=-1}if(Array.isArray(o)){o.forEach((d,i)=>{const n=NAT[i];if(!n||!d)return;if(ARK[d.a])n.arch=d.a;n.t0=d.t0||0;n.p0=d.p0||n.pop||1;n.emancip=d.em||0;n.gex=d.gx||0;n.conv=d.cv||0;n.cgk=d.cg||undefined;n.tw=d.tw||undefined;n.nvw=d.nv||0;n.freeze=d.fz||0;n.ms=d.ms||undefined;if(d.lw!=null)n._lw=d.lw;if(d.ls!=null)n._ls=d.ls;n._plx=d.px||0;if(d.pw!=null)n._plw=d.pw;const A=archOf(n);if(A){n.tp=A.tp;n.name=A.kind+n.short}});return}
+  // a save from before archetypes: the same map gives the same archetypes; traits apply, starting bonuses do not
+  for(const n of NAT){const A=archOf(n);if(!A)continue;n.tp=A.tp;n.t0=n.t0||0;n.p0=n.p0||n.pop||1;if(!(n.mods||[]).some(m=>m.id.startsWith('arch_')))archTraits(n)}}
 
 
+
+
+// read-only hooks for testing in the browser console and the balance league (tools/mk_league.py)
+window.__nat={ARCH,ARK,ARCH_PM,CHAIN,archOf,aiReserve,prestige,techN,decisionsFor,lvls,abroadLv,shareOf,pOut,modSum,lawOk,TECH,TK,AMB,POL,B,DCK,GK,get week(){return week},get player(){return player},setPlayer:k=>{player=k},start:k=>start(k),estProfit,canBuild,costOf,payLimit,chainBonus,glutCut,slots,BK,mineOf,jobless};
 
 /* ---------- saving ---------- */
 const SAVE='ledger-of-nations-save-v1';
@@ -3532,7 +4187,7 @@ const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods)}))};
-  o.jr=jourSave();
+  o.jr=jourSave();o.nt=natSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -3540,29 +4195,30 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t.igs=d.ig||undefined;t.mods=modUnpack(d.md);t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
-  jourLoad(o.jr);
+  jourLoad(o.jr);natLoad(o.nt);
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
   ended=date.getFullYear()>=1900;
   player=o.player;const n=NAT[player];$('intro').style.display='none';$('tax').value=String(n.tax);dirtyO=1;
   const c=S[n.cap];V.x=c.lx;V.y=c.ly;V.z=2;clampV();select(null);toast(`Welcome back. ${n.name}, ${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}.`);ui();draw();return true}
 addEventListener('pagehide',()=>saveGame(true));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame(true)});
-function start(k){store.del();player=k;const n=NAT[k];n.treas+=DF().gold;n.pacts=[];relInit();n.pol={};n.plock={};n.g0=n.gdp||1;n.r0=realOf(n)||1;n.s0=ST.filter(t=>t.owner===k).length;n.amb={};n.ai=false;n.treas+=300;$('intro').style.display='none';$('tax').value=String(n.tax);
+function start(k){store.del();player=k;const n=NAT[k];n.treas+=DF().gold;n.pacts=[];relInit();n.plock={};archCalm(n);n.g0=n.gdp||1;n.r0=realOf(n)||1;n.s0=ST.filter(t=>t.owner===k).length;n.amb={};n.ai=false;n.treas+=300;$('intro').style.display='none';$('tax').value=String(n.tax);
   const c=S[n.cap];V.x=c.lx;V.y=c.ly;V.z=2;clampV();select(c);toast(`You lead ${n.name}. Press space or ▶ to let time run.`);tutStart();ui();draw()}
 addEventListener('resize',resize);
 // temperaments: each rival plays to its character (shown in Diplomacy)
 const TEMP={ind:{n:'Industrious',d:'Favours factories over farms and mines.'},agr:{n:'Agrarian',d:'Favours farms, camps and mines over factories.'},mer:{n:'Mercantile',d:'Seeks trade pacts and invests abroad twice as often.'},amb:{n:'Ambitious',d:'Presses claims on weaker neighbours more readily.'},cau:{n:'Cautious',d:'Builds only quick earners and keeps a fuller treasury.'}},TPK=Object.keys(TEMP);
 {const sh=[...TPK,...TPK].sort(()=>R()-.5);NAT.forEach((n,i)=>n.tp=sh[i%sh.length])}
 const tpMul=(n,k)=>k==='rail'?1:n.tp==='ind'?(IND.includes(k)?.7:1.3):n.tp==='agr'?(IND.includes(k)?1.35:.75):1;
-for(const n of NAT)aiPolicies(n);
+archInit();
 // prime the market so prices reflect the starting world
 for(let i=0;i<6;i++){const S2={},D2={};for(const g of GK){S2[g]=0;D2[g]=0}for(const t of ST)stateEco(t,S2,D2);for(const g of GK){avail[g]=D2[g]>0?Math.min(1,S2[g]/D2[g]):1;price[g]=G[g][1]*Math.pow(clamp((D2[g]+2)/(S2[g]+2),.3,3.5),.75)}lastS=S2;lastD=D2}
 for(const g of GK)PH[g]=[price[g]]; // start the price history from the opening market, not from normal prices
 for(const n of NAT){let pop=0;for(const t of ST)if(t.owner===n.id)pop+=t.pop;n.pop=pop;n.states=ST.filter(t=>t.owner===n.id).length;n.gdp=ST.filter(t=>t.owner===n.id).reduce((a,t)=>a+t.gdp,0);n.inc=0;n.sol=pop?ST.filter(t=>t.owner===n.id).reduce((a,t)=>a+t.sol*t.pop,0)/pop:0}
+archBase();
 $('intro').querySelector('.sm').textContent='Choose a nation to lead, or close this and click any state on the map.';
 {const a=recGet();$('recs').innerHTML=a.length?`<h3 style="margin:14px 0 6px">Hall of records</h3>${recHTML(a)}`:''}
   const richOf=n=>{const v={};for(const t of ST)if(t.owner===n.id)for(const g in t.res){const r=t.res[g];if(r&&r.disc)v[g]=(v[g]||0)+r.disc}return v},RICHAVG={};for(const n of NAT){const v=richOf(n);for(const g in v)RICHAVG[g]=(RICHAVG[g]||0)+v[g]/NAT.length}
-  $('nlist').innerHTML=[...NAT].sort((a,b)=>b.gdp-a.gdp).map(n=>`<button data-n="${n.id}">${flag(n)}<b>${esc(n.name)}</b><small>${n.states} states · ${popS(n.pop)} people · output ${money(n.gdp)}/wk${(()=>{const v=richOf(n),top=Object.entries(v).map(([g,x])=>[g,x/(RICHAVG[g]||1)]).filter(e=>e[1]>1.15).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>G[e[0]][0].toLowerCase());return top.length?`<br>Rich in ${top.join(', ')}`:''})()}</small></button>`).join('')+`<button id="look"><b>Just look at the map</b><small>Pick a nation later from any state</small></button>`;
+  $('nlist').innerHTML=[...NAT].sort((a,b)=>b.gdp-a.gdp).map(n=>`<button data-n="${n.id}">${flag(n)}<b>${esc(n.name)}</b><small>${n.states} states · ${popS(n.pop)} people · output ${money(n.gdp)}/wk${(()=>{const v=richOf(n),top=Object.entries(v).map(([g,x])=>[g,x/(RICHAVG[g]||1)]).filter(e=>e[1]>1.15).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>G[e[0]][0].toLowerCase());return top.length?`<br>Rich in ${top.join(', ')}`:''})()}</small>${archCardHTML(n)}</button>`).join('')+`<button id="look"><b>Just look at the map</b><small>Pick a nation later from any state</small></button>`;
 if(store.get())$('nlist').insertAdjacentHTML('afterbegin',`<button id="cont" style="grid-column:1/-1;border-color:var(--gold)"><b>Continue your saved game</b><small>Or pick a nation below to start over. That replaces the save.</small></button>`);
 $('nlist').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>start(+b.dataset.n));if($('genMsg'))$('genMsg').remove();
 $('look').onclick=()=>{$('intro').style.display='none'};
