@@ -1349,6 +1349,13 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 .gt-w>.ic{flex:none;margin-top:1px;color:var(--tc)}
 .gt-ft{margin-top:7px;text-align:center;font-size:10.5px;color:var(--dim);letter-spacing:.04em}
 [data-gt]:not(button *):not(.pri *){cursor:help}
+#rtip.gt{max-height:calc(100vh - 12px);overflow:hidden}
+.gt-px em.gt-wd{display:block;font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+.bld span[data-good]{cursor:help;text-decoration:underline dotted #c9a24f88;text-underline-offset:2px}
+/* short screens (laptops at 768 or less): a compact card; warnings sit above the producer lists so they are never the part cut off */
+@media(max-height:780px){#rtip.gt{padding:8px 10px 6px;line-height:1.32}.gt-spk{height:20px}.gt-h{padding-bottom:5px;margin-bottom:4px}.gt-art{width:44px;height:44px}.gt-art .art,.gt-art>.ic{width:38px;height:38px}
+ .gt-bs,.gt-fn,.gt-ft{display:none}.gt-w~.gt-w{display:none}.gt-sec{margin:5px 0 2px}.gt-2{margin-top:4px}.gt-ls{margin-top:5px;padding:3px 6px}}
+@media(max-height:620px){.gt-sp,.gt-ls{display:none}}
 @media(max-width:760px){#rtip.gt{font-size:12px}.gt-art{width:44px;height:44px}.gt-art .art,.gt-art>.ic{width:38px;height:38px}.gt-hn>b{font-size:15px}.gt-px b{font-size:17px}.gt-ft{display:none}}
 /* ---- end css-gtip ---- */
 /* @@SLOT css-out: package out puts its CSS here */
@@ -3227,7 +3234,7 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px;color:var(--info)">${icon('survey',14)} Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
   ${hidden.length&&t.prospected?hidden.map(k=>resRow(k,t.res[k],t)).join(''):''}`;
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
-  h+=`<h3>Industry${n&&t.owner===n.id&&bs.length?' <a href="#" id="pmAllLink" class="pm-all">All methods ›</a>':''}</h3>${bs.length?bs.map(k=>{const d=recipe(t,k),o=Object.keys(d.out);return`<div class="bld"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>${pmChipsHTML(t,k)}`}).join(''):'<div class="sm">Nothing built yet.</div>'}
+  h+=`<h3>Industry${n&&t.owner===n.id&&bs.length?' <a href="#" id="pmAllLink" class="pm-all">All methods ›</a>':''}</h3>${bs.length?bs.map(k=>{const d=recipe(t,k),o=Object.keys(d.out);return`<div class="bld"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`<span data-good="${g}">${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}</span>`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>${pmChipsHTML(t,k)}`}).join(''):'<div class="sm">Nothing built yet.</div>'}
   <div class="sm" style="margin-top:6px">Jobs ${f0(t.jobs||0)}k of ${f0(t.wf||0)}k workers${(t.wf||0)-(t.jobs||0)>=8?` · <span title="They scrape by on odd work and small plots. New plants here would hire them and raise living standards">${f0(t.wf-t.jobs)}k without paid work</span>`:''}${t.eff<1?' · <span style="color:var(--bad)">short of workers</span>':''}</div>`;
   h+=jourStateHTML(t);
   if(n){const q=n.q.filter(c=>c.s===t.id),qh=q.length?`<h3>Under construction</h3>${q.map(c=>`<div class="bld"><span>${B[c.k].n}</span><span class="sm">${Math.ceil(c.left)} weeks</span></div>`).join('')}`:'';if(t.owner!==player)h+=qh;
@@ -3462,8 +3469,8 @@ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')tipHide()
 document.addEventListener('focusin',e=>{const el=tipSrc(e.target);if(!el||!el.matches(':focus-visible'))return;tipEl=el;const r=el.getBoundingClientRect();tipXY=[r.left,r.bottom-8];tipTm=setTimeout(()=>tipShow(el),200)});
 document.addEventListener('focusout',tipHide);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')tipHide()},true);
-{let lp=0,lpXY=null;document.addEventListener('touchstart',e=>{tipTouch=performance.now();clearTimeout(lp);const el=tipSrc(e.target);if(!el)return;const t=e.touches[0];lpXY=[t.clientX,t.clientY];
-   lp=setTimeout(()=>{tipEl=el;tipXY=[lpXY[0]-60,lpXY[1]-90];tipShow(el);clearTimeout(tipTm);tipTm=setTimeout(tipHide,TIPX.classList.contains('gt')?6000:2600)},480)},{passive:true});
+{let lp=0,lpXY=null;document.addEventListener('touchstart',e=>{tipTouch=performance.now();clearTimeout(lp);if(TIPX.classList.contains('gt')&&TIPX.classList.contains('show'))tipHide();const el=tipSrc(e.target);if(!el)return;const t=e.touches[0];lpXY=[t.clientX,t.clientY];
+   lp=setTimeout(()=>{tipEl=el;tipXY=[lpXY[0]-60,lpXY[1]-90];tipShow(el);clearTimeout(tipTm);tipTm=setTimeout(tipHide,TIPX.classList.contains('gt')?30000:2600)},480)},{passive:true});
  const stop=()=>{tipTouch=performance.now();clearTimeout(lp)};document.addEventListener('touchend',stop,{passive:true});document.addEventListener('touchmove',stop,{passive:true})}
 // ---- notices: framed toasts with an icon chosen from the message
 // ---- notices are typed by kind: toast(msg,{kind,icon,nat}); untyped ones are guessed from the text (fallback only)
@@ -5080,6 +5087,8 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
  Sources (all get the card instead of their plain data-tip): [data-good], [data-gt] (goodIcon/goodTok/goodChip/priceTag add it),
    .gx-t[data-g] exchange tiles, painted good art (img[data-art^="g-"] and its SVG fallback svg.art-gd).
    An element with its own data-tip INSIDE a good source keeps its tip; put data-gt-off on an ancestor to switch the cards off there.
+ RULE for other packages: a good icon under 20px inside a button / [role=button] that has its own data-tip shows the control's tip, not the good card
+   (so method options and building rows keep their comparison tips). Use goodChip/priceTag or a 20px+ icon, or data-good on a span outside the control, for goods you want hoverable.
  Click: a good icon/chip that is not inside a button or other control opens the good panel (goodPanel). */
 const GT_SEL='[data-good],[data-gt],.gx-t[data-g],img[data-art^="g-"],svg.art-gd';
 function gtGood(el){if(!el||!el.getAttribute)return null;let g=el.getAttribute('data-good')||el.getAttribute('data-gt')||(el.classList.contains('gx-t')?el.getAttribute('data-g'):null);
@@ -5089,6 +5098,7 @@ function gtGood(el){if(!el||!el.getAttribute)return null;let g=el.getAttribute('
 function gtSrc(t){if(!t||!t.closest)return null;let el=t.closest(GT_SEL);if(!el||el.closest('[data-gt-off],#rtip,#tip'))return null;const g=gtGood(el);if(!g)return null;
   for(let up=el.parentElement&&el.parentElement.closest(GT_SEL);up&&gtGood(up)===g;up=up.parentElement&&up.parentElement.closest(GT_SEL))el=up; // icon inside a chip or tile: one card for the whole thing, no flicker
   const ti=t.closest('[data-tip]');if(ti&&ti!==el&&el.contains(ti)&&!ti.matches('.gchip,.ptag'))return null; // a more specific tip inside the good keeps its say
+  {const bt=el.parentElement&&el.parentElement.closest('button[data-tip],[role=button][data-tip]');if(bt&&el.getBoundingClientRect().width<20)return null} // a small good icon inside a control with its own tip (e.g. a method option): the control's tip wins
   return el}
 function gtSid(el){if(!el||!el.closest)return null;const a=el.closest('[data-sid]');if(a){const s=+a.getAttribute('data-sid');if(isFinite(s)&&S[s])return s}
   const b=el.closest('[data-bpage]');if(b){const s=+String(b.getAttribute('data-bpage')).split(':')[0];if(isFinite(s)&&S[s])return s}
@@ -5096,8 +5106,12 @@ function gtSid(el){if(!el||!el.closest)return null;const a=el.closest('[data-sid
 function gtHTML(el){const g=gtGood(el);if(!g)return'';try{return goodTipHTML(g,{sid:gtSid(el)})}catch(e){console.warn('good tip',e);return''}}
 // per-week aggregates: who makes and buys what, and which of your plants make or use each good (recipe-aware)
 const GT_C={k:'',A:null,h:{}};
-function gtAgg(){const key=week+':'+player+':'+PMV;if(GT_C.k===key&&GT_C.A)return GT_C.A;GT_C.k=key;GT_C.h={};
-  const A={prod:{},use:{},mk:{},us:{}};for(const g of GK){A.prod[g]={};A.use[g]={};A.mk[g]={};A.us[g]={}}
+// the key also carries a cheap signature of the player's own state, so a card is fresh right after acting while paused
+function gtKey(){const P=player>=0?NAT[player]:null;return week+':'+player+':'+PMV+(P?':'+JSON.stringify(P.pol||{})+JSON.stringify(P.stk||{})+(P.mods||[]).length+':'+(P.q||[]).length+':'+Math.round(P.pwk||0)+':'+Object.keys(P.imp||{}).join(''):'')}
+function gtAgg(){const key=gtKey();if(GT_C.k===key&&GT_C.A)return GT_C.A;GT_C.k=key;GT_C.h={};
+  const A={prod:{},use:{},mk:{},us:{},con:{}};for(const g of GK){A.prod[g]={};A.use[g]={};A.mk[g]={};A.us[g]={};A.con[g]={}}
+  // construction sites and public works buy building materials straight from the exchange (as tick() does), so count them as buyers too
+  for(const n of NAT){if(!n)continue;let f=0;for(const c of n.q||[])if(B[c.k])f+=B[c.k].cost/400;for(const g in CONS){if(!A.con[g])continue;const q=CONS[g]*f+(n.pwk?CONS[g]*n.pwk/PWQ:0);if(q>0){A.con[g][n.id]=q;A.use[g][n.id]=(A.use[g][n.id]||0)+q}}}
   for(const t of ST){const o=t.owner;if(o<0)continue;for(const g in t.prod||{})if(A.prod[g]&&t.prod[g]>0)A.prod[g][o]=(A.prod[g][o]||0)+t.prod[g];
     for(const g in t.use||{})if(A.use[g]&&t.use[g]>0)A.use[g][o]=(A.use[g][o]||0)+t.use[g];
     if(o!==player)continue;for(const k in t.b){const lv=t.b[k];if(!lv||!B[k])continue;let r;try{r=recipe(t,k)}catch(e){r=B[k]}if(!r)continue;
@@ -5131,35 +5145,36 @@ function goodTipHTML(g,o){o=o||{};if(!G[g])return'';const sid=o.sid!=null&&S[o.s
   const lst=(L,emp)=>L.length?L.slice(0,3).map(([n,q,f])=>`<div class="gt-n${P&&n===P?' me':''}">${flag(n,16)}<span>${esc(n.short)}</span><b>${Math.round(f*100)}%</b></div>`).join('')+((()=>{const i=P?L.findIndex(x=>x[0]===P):-1;return i>2?`<div class="gt-n me">${flag(P,16)}<span>You · ${i+1}th</span><b>${Math.round(L[i][2]*100)}%</b></div>`:''})()):`<div class="gt-n none">${emp}</div>`;
   // you: output, use, trade
   let you='';if(P){const mp=A.prod[g][player]||0,mu=A.use[g][player]||0,net=mp-mu,held=(P.stk||{})[g]||0,fl=(allFlows||[]).filter(f=>f.g&&f.g[g]>0);
-    const ex=fl.filter(f=>f.e===P).sort((x,y)=>y.g[g]-x.g[g]),im=fl.filter(f=>f.i===P).sort((x,y)=>y.g[g]-x.g[g]),fls=L=>L.slice(0,3).map(f=>flag(f.e===P?f.i:f.e,14)).join('');
+    const ex=fl.filter(f=>f.e===P).sort((x,y)=>y.g[g]-x.g[g]),im=fl.filter(f=>f.i===P).sort((x,y)=>y.g[g]-x.g[g]),fls=L=>L.slice(0,2).map(f=>{const x=f.e===P?f.i:f.e;return flag(x,14)+' '+esc(x.short)}).join(', ')+(L.length>2?` +${L.length-2}`:'');
     const tr=net>.5?`<span class="tn-info">${icon('trade',13)}Export <b>${gtQ(net)}</b>/wk · ${money(net*p)}</span>${ex.length?` <span class="gt-fl">to ${fls(ex)}</span>`:''}`:net<-.5?(s<=.5?`<span class="tn-warn">${icon('warning',13)}Wanted <b>${gtQ(-net)}</b>/wk · none on sale anywhere</span>`:`<span class="tn-warn">${icon('trade',13)}Import <b>${gtQ(-net*av)}</b>/wk · ${money(-net*av*p)}${av<.98?` <small>(want ${gtQ(-net)})</small>`:''}</span>${im.length?` <span class="gt-fl">from ${fls(im)}</span>`:''}`):(mp>.05||mu>.05?`<span class="tn-neutral">${icon('check',13)}Self-sufficient</span>`:'');
     const mk=Object.entries(A.mk[g]).sort((x,y)=>y[1][1]-x[1][1]),us=Object.entries(A.us[g]).sort((x,y)=>y[1][1]-x[1][1]),bl=[...mk.map(x=>[x,1]),...us.map(x=>[x,0])].slice(0,6);
-    you=`<div class="gt-sec">${icon('nation',14)}You</div><div class="gt-you"><span>Make <b class="tn-pos">${gtQ(mp)}</b></span><span>Use <b>${gtQ(mu)}</b></span>${held>=.5?`<span>${icon('bank',13)}Held <b>${gtQ(held)}</b></span>`:''}</div>${tr?`<div class="gt-tr">${tr}</div>`:''}
+    you=`<div class="gt-sec">${icon('nation',14)}You</div><div class="gt-you"><span>Make <b class="tn-pos">${gtQ(mp)}</b></span><span>Use <b>${gtQ(mu)}</b>${(A.con[g][player]||0)>=.05?` <small>(${gtQ(A.con[g][player])} for building)</small>`:''}</span>${held>=.5?`<span>${icon('bank',13)}Held <b>${gtQ(held)}</b></span>`:''}</div>${tr?`<div class="gt-tr">${tr}</div>`:''}
      ${bl.length?`<div class="gt-bs">${bl.map(([[k,[lv,q]],m])=>`<span class="gt-b">${bIcon(k,14)}${esc(B[k].n)}<small>×${lv}</small><b class="${m?'tn-pos':'gt-u'}">${m?'+':'−'}${gtQ(q)}</b></span>`).join('')}${mk.length+us.length>6?`<span class="gt-b more">+${mk.length+us.length-6} more</span>`:''}</div><div class="gt-fn">Per week at full output with your current methods.</div>`:`<div class="gt-fn">None of your plants make or use it.</div>`}`}
   // living standard
-  let ls='';if(NEED[g]){const w=NEED[g]/nw,mx=10*w,cost=mx*(1-av);ls=`People buy ${NEED[g]} a week for every thousand. It is ${Math.round(w*100)}% of the basic-needs basket, worth up to <b>+${mx.toFixed(1)}</b> living standard everywhere.${av<.995?` <span class="tn-neg">Supply meets only ${Math.round(av*100)}% of demand: about <b>−${cost.toFixed(1)}</b> living standard.</span>`:' <span class="tn-pos">Fully supplied.</span>'}`}
+  let ls='';if(NEED[g]){const w=NEED[g]/nw,mx=10*w,cost=mx*(1-av);ls=`About ${NEED[g]} a week for every 100,000 people, more as they grow richer and their nation learns more. It is ${Math.round(w*100)}% of the basic-needs basket, worth up to <b>+${mx.toFixed(1)}</b> living standard everywhere.${av<.995?` <span class="tn-neg">Supply meets only ${Math.round(av*100)}% of demand: about <b>−${cost.toFixed(1)}</b> living standard.</span>`:' <span class="tn-pos">Fully supplied.</span>'}`}
   else if(LUX[g]){let lw=0;for(const k in LUX)lw+=LUX[k]*G[k][1];const w=LUX[g]*G[g][1]/lw,mx=1.2*w;ls=`Bought by people whose living standard is above 9. Worth up to <b>+${mx.toFixed(1)}</b> living standard where they can buy it.${s<=0?' <span class="tn-warn">Nobody makes it yet, so nobody gains from it.</span>':av<.995?` <span class="tn-warn">Supply meets ${Math.round(av*100)}% of demand.</span>`:''}`}
-  else if(CONS[g])ls=`Every construction site and public works scheme buys it, ${CONS[g]} for each £400k of building.`;
+  else if(CONS[g])ls=`Every construction site and public works scheme buys it: ${CONS[g]} a week for each £400k being built, while it is under construction.`;
   else ls=`Households do not buy it; its price passes on to whatever it is made into.`;
   // warnings
   const wn=[];if(!gold){if(d>s*1.1&&d>1)wn.push(['warn','warning',`Shortage: buyers want <b>${gtQ(d-s)}</b> more a week than is made${av<.98?`; only ${Math.round(av*100)}% of orders are filled`:''}.`]);
-    if(ut<.97)wn.push(['info','factory',`Glut: producers run at ${Math.round(ut*100)}% of their plant because the market cannot take more.`]);
+    if(ut<.97&&s>=d*.98)wn.push(['info','factory',`Glut: producers run at ${Math.round(ut*100)}% of their plant because the market cannot take more.`]);
+    else if(ut<.97&&d>s)wn.push(['info','up',`Plants are ramping up: running at ${Math.round(ut*100)}% of capacity, so supply should catch up.`]);
     if((PEND[g]||0)>1)wn.push(['warn','timer',`${gtQ(PEND[g])} a week of orders wait for a supply that does not exist yet.`]);
-    if(!wn.length&&tn.k==='dear')wn.push(['warn','up','Dear: new producers sell at a premium; buyers pay heavily.']);
-    if(!wn.length&&tn.k==='cheap')wn.push(['info','down','Cheap: plants that make it earn little.'])}
+    if(!wn.length&&r>1.15)wn.push(['warn','up','Dear: new producers sell at a premium; buyers pay heavily.']);
+    if(!wn.length&&r<.85)wn.push(['info','down','Cheap: plants that make it earn little.'])}
   const gap=gold?`The mints buy every ounce at ${gtP(base)}, so gold never gluts.`:d>s*1.05?`<span class="tn-warn">▼ Short by <b>${gtQ(d-s)}</b> a week: prices rise</span>`:s>d*1.05?`<span class="tn-info">▲ Surplus of <b>${gtQ(s-d)}</b> a week: prices fall</span>`:`<span class="tn-neutral">■ In balance</span>`;
   const h=`<div class="gt-card" style="--gc:var(--gc-${cat})">
    <div class="gt-h"><div class="gt-art">${goodArt(g,52)}</div><div class="gt-hn"><b>${nm}</b><div class="gt-tags"><span class="gt-cat">${esc(catN)}</span><span class="gt-role gt-${role[0]}">${icon(role[1],12)}${role[2]}</span></div></div>
-    <div class="gt-px" style="--tc:${tn.col}"><b>${gtP(p)}</b><span>${gold?'fixed':`<i>${ar}</i> ${Math.round(r*100)}% of normal`}</span></div></div>
+    <div class="gt-px" style="--tc:${tn.col}"><b>${gtP(p)}</b><span>${gold?'fixed':`<i>${ar}</i> ${Math.round(r*100)}% of normal`}</span>${gold?'':`<em class="gt-wd">${r>1.15?'Dear':r<.85?'Cheap':'Near normal'}</em>`}</div></div>
    <div class="gt-sp">${gtSpark(a,base,col)}<div class="gt-spl"><span>${yrs?'Last '+yrs:'This week'} · normal ${gtP(base)} <i class="gt-dash"></i></span>${a.length>2&&!gold?`<span>Year ${delta(ch,{neutral:true})}</span>`:''}</div></div>
    ${rows.join('')}
    <div class="gt-sec">${icon('market',14)}Exchange, a week</div>
    <div class="gt-sd"><span><i class="gt-ks"></i>Supply <b>${gtQ(s)}</b></span><span>Demand <b>${gtQ(d)}</b><i class="gt-kd"></i></span></div>
    <div class="gx-bal"><i style="width:${(sup*100).toFixed(1)}%"></i></div><div class="gt-gap">${gap}</div>
+   ${wn.map(([k,ic,t])=>`<div class="gt-w tn-${k}">${icon(ic,14)}<span>${t}</span></div>`).join('')}
    <div class="gt-2"><div><div class="gt-sh">${icon('factory',13)}Top producers</div>${lst(pr,'Nobody makes it yet')}</div><div><div class="gt-sh">${icon('population',13)}Top buyers</div>${gold?'<div class="gt-n none">The mints</div>':lst(bu,'Nobody buys it yet')}</div></div>
    ${you}
    <div class="gt-ls gt-${role[0]}">${icon(role[0]==='need'||role[0]==='lux'?'sol':role[1],14)}<span>${ls}</span></div>
-   ${wn.map(([k,ic,t])=>`<div class="gt-w tn-${k}">${icon(ic,14)}<span>${t}</span></div>`).join('')}
    <div class="gt-ft">Click a good for its full page</div></div>`;
   GT_C.h[ck]=h;return h}
 // clicking a good icon or chip that is not part of a control opens the good's page
