@@ -159,7 +159,6 @@ select option{background:#16222b;color:var(--ink)}
 .tw-meter i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(180deg,#ffffff55,#0000 60%),var(--mc,#86d68f);transition:width .4s}
 #sGrp,#sRpW{cursor:pointer}
 #sGrpB{display:flex;align-items:center;height:19px}
-#sGrpB span{width:13px!important;height:13px!important;margin-right:6px!important;box-shadow:0 0 0 1px #000,0 0 0 2px #c9a24f88!important}
 .tb-tax{display:flex;flex:none;align-items:center;gap:7px;padding:0 10px;cursor:pointer}
 .tb-clock,#tax{flex:none}
 #tax{min-height:30px;height:30px;padding:0 26px 0 10px;font-size:12.5px}
@@ -208,11 +207,10 @@ body.no-nation .tb-stats,body.no-nation .tb-tax{visibility:hidden}
 @media (max-height:600px) and (min-width:761px){.rb-ic{width:38px;height:38px}.rb-ic .ic{width:20px;height:20px}.rs{width:30px;height:30px}#ctrl{gap:8px;padding-top:14px}}
 /* the top bar sheds detail step by step when its contents do not fit (topFit adds c1..c6) */
 @media (min-width:761px){#top.c1 .stat.tw{padding:0 9px;gap:7px}#top.c1 .tw-ic{width:28px;height:28px}#top.c1 .tw-ic .ic{width:16px;height:16px}#top.c1 .tw-v b{font-size:14.5px}#top.c1 .tb-emb{max-width:270px}
- #top.c2 .tb-stats>.stat:nth-child(3),#top.c2 #sRpW{display:none}
- #top.c3 .tw-ic{display:none}#top.c3 .tb-emb{max-width:250px;padding-right:14px}#top.c3 .tb-tax{padding:0 6px}#top.c3 #dateL{max-width:104px;overflow:hidden;text-overflow:ellipsis}
+  #top.c3 .tb-emb{max-width:250px;padding-right:14px}#top.c3 .tb-tax{padding:0 6px}#top.c3 #dateL{max-width:104px;overflow:hidden;text-overflow:ellipsis}
  #top.c4 .tb-emb{max-width:210px}#top.c4 .tb-name b{font-size:17px}#top.c4 .tb-season{display:none}#top.c4 .tb-date{padding-left:12px}#top.c4 .tb-speed button{width:30px}#top.c4 #tax{font-size:12px;padding:0 22px 0 8px;background-position:right 8px center,0 0}
- #top.c5 .tb-stats>.stat:nth-child(2),#top.c5 .tb-stats>.stat:nth-child(5){display:none}
- #top.c6 .tb-name{display:none}#top.c6 .tb-emb{padding-right:12px}}
+ #top.c5 .tb-stats>.stat:nth-child(2),#top.c5 .tb-stats>.stat:nth-child(3){display:none}
+ #top.c6 .tb-name{display:none}#top.c6 .tb-tax .tw-ic{display:none}#top.c6 .tb-emb{padding-right:12px}}
 /* ===== screens ===== */
 #screen{position:fixed;left:calc(var(--railW) + 12px);top:calc(var(--topH,58px) + 16px);bottom:14px;width:var(--scrW,min(860px,62vw));display:none;flex-direction:column;z-index:4;border-radius:3px;background:var(--orn),var(--surf);box-shadow:var(--frame);animation:scrIn .18s ease-out}
 body.panel-open{--scrW:min(860px,62vw,max(500px,calc(100vw - var(--railW) - 418px)))}
@@ -476,7 +474,7 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 #pol .pg-dom{font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:8px;background:#c9a45c33;color:var(--gold)}
 #pol .pg-row{display:grid;grid-template-columns:62px 1fr 38px;align-items:center;gap:8px;margin:3px 0;color:var(--dim)}
 #pol .pg-row .bar{margin:0}
-#pol .pg-appr{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#e2685a55 0 25%,#d9a05a33 25% 50%,#ffffff14 50% 70%,#8fcf8644 70%)}
+#pol .pg-appr{position:relative;height:8px;border-radius:4px;background:#ffffff14}
 #pol .pg-appr i{position:absolute;top:0;bottom:0}#pol .pg-z{left:50%;width:1px;background:#fff6}
 #pol .pg-k{width:10px;height:10px;top:-1px!important;margin-left:-5px;border-radius:50%;border:1px solid #000a;box-shadow:0 0 4px #000}
 #pol .pg-why{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:6px;color:var(--dim)}
@@ -487,14 +485,14 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 #pol .pg-lh span{margin-left:auto;font-size:12px;color:var(--dim);text-align:right}
 #pol .pg-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #pol .pg-opt{min-height:44px;padding:4px 5px;font-size:12px;line-height:1.2;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;border-radius:5px;opacity:.85}
-#pol .pg-opt.inf{border-color:var(--good);background:linear-gradient(#8fcf8630,#8fcf8612);color:#e6f5df;font-weight:600;opacity:1}
+#pol .pg-opt.inf{border-color:var(--good);background:linear-gradient(color-mix(in srgb,var(--pos) 19%,transparent),color-mix(in srgb,var(--pos) 7%,transparent));color:#e6f5df;font-weight:600;opacity:1}
 #pol .pg-opt.sel{outline:2px solid var(--gold);outline-offset:-1px;opacity:1}
 #pol .pg-opt.lk{opacity:.5}#pol .pg-opt.lk.sel{opacity:.8}
 #pol .pg-opt.run{border-color:var(--gold);background:#c9a45c22}
 #pol .pg-det{margin-top:6px;font-size:12px}
 #pol .pg-go{width:100%;margin-top:8px;display:flex;flex-direction:column;align-items:center}#pol .pg-go small{font-size:11px;opacity:.75;margin-top:2px}
 #pol .pg-in{margin-top:8px;font-size:12px;color:var(--good);text-align:center}
-#pol .pg-no{margin-top:8px;font-size:12px;color:#d9a05a;text-align:center}
+#pol .pg-no{margin-top:8px;font-size:12px;color:var(--warn);text-align:center}
 </style>
 
 
@@ -513,7 +511,7 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 .jg{margin:6px 0}.jg span{display:block;line-height:1.3}.jg.ok span{color:var(--good)}
 .jtime{height:3px;background:#ffffff12;border-radius:2px;margin:8px 0 4px;overflow:hidden}.jtime i{display:block;height:100%;background:linear-gradient(90deg,#e2685a,#c9a45c)}
 .jrw{color:var(--good);margin-top:6px;line-height:1.35}.jpn{color:var(--bad);margin-top:3px;line-height:1.35}.jrw b,.jpn b{font-weight:600}
-.jhint{margin-top:6px;font-style:italic}.jwhy{color:#d9a05a}.jempty{font-size:13px;color:var(--dim);padding:12px;border:1px dashed #ffffff22;border-radius:7px;line-height:1.45}
+.jhint{margin-top:6px;font-style:italic}.jwhy{color:var(--warn)}.jempty{font-size:13px;color:var(--dim);padding:12px;border:1px dashed #ffffff22;border-radius:7px;line-height:1.45}
 .jdec select{width:100%;margin-top:6px}.jdec button{width:100%;margin-top:6px}
 .jmods{display:grid;gap:4px}.jm{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 7px;border-radius:6px;background:#00000026;border-left:3px solid var(--good);font-size:13px}
 @media(max-width:760px){.jtabs{flex-wrap:wrap}.jtabs button{flex:1 1 40%}}
@@ -542,6 +540,135 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 
 <style id="css-extra2">
 /* @@SLOT css-extra2: package extra2 puts its CSS here */
+/* ===== visual language (VISUAL-LANGUAGE.md): colour tokens and the CSS for the shared helpers in js-extra2 ===== */
+:root{
+ /* semantic, text-safe on --pan/--pan2 (contrast vs #1f2f3a in comments) */
+ --pos:#86d68f;/*7.9*/--neg:#ec6f5e;/*4.6*/--warn:#e3a55a;/*6.4*/--neutral:#b3ab9a;/*6.0*/--info:#7fb6d9;/*6.3*/--fame:#e2c27c;/*8.0*/
+ --good:var(--pos);--bad:var(--neg);--ink2:var(--neutral);
+ /* dark variants for parchment surfaces (vs #d8c393) */
+ --pos-d:#245a28;--neg-d:#8a2519;--warn-d:#6e420a;--info-d:#1a4c6c;--fame-d:#5a4320;
+ /* translucent washes for rows and chips */
+ --pos-bg:#86d68f1f;--neg-bg:#ec6f5e1f;--warn-bg:#e3a55a1f;--info-bg:#7fb6d91a;--fame-bg:#e2c27c1a;--neutral-bg:#b3ab9a14;
+ /* goods categories */
+ --gc-raw:#c9a27a;--gc-energy:#e8c547;--gc-industrial:#8fb0cc;--gc-consumer:#e08fa6;--gc-luxury:#c39be6;
+ /* tech categories and law families */
+ --tc-production:#e09a55;--tc-society:#6fb6de;--tc-statecraft:#b994e0;
+ --era1:#8a7a5c;--era2:#6f8a5a;--era3:#7a8696;--era4:#c9b45a;--era5:#a0644a;
+ /* interest groups (workers: fill only; -t for text) */
+ --ig-industrialists:#d8b45a;--ig-landowners:#8fae5a;--ig-workers:#c8735a;--ig-workers-t:#dc8a6e;--ig-industrialists-t:#d8b45a;--ig-landowners-t:#8fae5a;
+ /* five-step scales, low to high */
+ --rel-hostile:#ec6f5e;--rel-cool:#e3a55a;--rel-neutral:#b3ab9a;--rel-cordial:#b5d47a;--rel-friendly:#6fd08a;
+ --sol-0:#ec6f5e;--sol-1:#e3a55a;--sol-2:#d8c27a;--sol-3:#a8d27a;--sol-4:#6fd08a;
+ --px-cheap:#6fd08a;--px-low:#a8d27a;--px-norm:#b3ab9a;--px-high:#e3a55a;--px-dear:#ec6f5e;
+ --rar-1:#8a8170;--rar-2:#a88a5a;--rar-3:#d4b06a;--rar-4:#ecd28c;--rar-5:#fff1c4}
+/* tones: .tn sets colour and border from --tc; the -kind classes only set the variables */
+.tn{color:var(--tc);border-color:var(--tc)}
+.tn-pos{--tc:var(--pos);--tbg:var(--pos-bg)}.tn-neg{--tc:var(--neg);--tbg:var(--neg-bg)}.tn-warn{--tc:var(--warn);--tbg:var(--warn-bg)}
+.tn-info{--tc:var(--info);--tbg:var(--info-bg)}.tn-fame{--tc:var(--fame);--tbg:var(--fame-bg)}.tn-neutral{--tc:var(--neutral);--tbg:var(--neutral-bg)}
+/* numbers and deltas */
+.num,.dl{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.num>.ic{color:var(--label);opacity:.95}.num small,.dl small{font-size:.82em;opacity:.8;margin-left:1px}
+.num.tn-neutral{color:var(--neutral)}
+.dl{color:var(--tc,var(--neutral));font-weight:600}.dl.dl-n{color:var(--ink)}
+/* chips */
+.gchip,.bchip,.lchip,.igchip,.relchip,.fxc,.mchip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 4px;border:1px solid #ffffff1a;border-left:3px solid var(--gc,var(--line));border-radius:10px;background:#0000002e;font-size:12.5px;line-height:1.35;white-space:nowrap;vertical-align:middle;color:var(--ink)}
+.gchip b,.bchip b{font-variant-numeric:tabular-nums}
+.bchip{cursor:pointer;--gc:var(--brass)}.bchip:hover{border-color:var(--brassHi)}.bchip .ic{color:var(--acc)}
+.lchip .ic{color:var(--gc)}
+.igchip{--gc:var(--igc);border-left-width:1px;padding-left:2px;color:var(--igt,var(--ink))}
+.igchip .igr{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:var(--igc);background:radial-gradient(circle at 50% 30%,#2c404d,#0d151b);box-shadow:0 0 0 1.5px var(--tc),0 0 0 2.5px #0009}
+.igchip .igm{font-weight:700;color:var(--tc)}
+.igchip.igc-s{padding:0;border:0;background:none;gap:0;position:relative}
+.igchip.igc-s .igm{position:absolute;right:-5px;bottom:-4px;min-width:12px;height:12px;border-radius:6px;font:800 9px/12px Inter,sans-serif;text-align:center;color:#10171c;background:var(--tc);box-shadow:0 0 0 1px #000}
+.relchip{--gc:var(--tc);color:var(--tc);font-weight:600}
+.relchip .rlb{position:relative;display:inline-block;width:26px;height:6px;border-radius:3px;background:#ffffff18;box-shadow:inset 0 0 0 1px #0008}
+.relchip .rlb b{position:absolute;top:0;bottom:0;background:var(--tc);border-radius:3px}.relchip .rlb::after{content:'';position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:#fff8}
+.fxc{--gc:var(--tc);border-color:#ffffff14;color:var(--tc)}.fxc .ic{color:var(--tc)}
+.fxchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mchip{--gc:var(--tc);color:var(--tc);font-weight:700;font-size:12px}
+.ptag{display:inline-flex;align-items:center;gap:2px;color:var(--tc);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptag>.ic{opacity:.85}.ptag i{font-style:normal;font-size:.85em}.ptag small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-left:2px;font-weight:700}
+/* bars and pips */
+.vbar{position:relative}.vbar s{position:absolute;top:-1px;bottom:-1px;width:1px;background:#fff9;text-decoration:none}.vbar s.z{background:#fffc}
+.vbar.dv i{left:auto}
+.pips{letter-spacing:-1px;font-size:10px;white-space:nowrap;vertical-align:1px}.pips span{opacity:.35}
+/* headings with an icon */
+h3.h3i::before{display:none!important}h3.h3i>.ic{color:var(--label);flex:none;margin-right:-2px}
+/* inline notes, empty states */
+.note{display:flex;align-items:flex-start;gap:8px;padding:7px 10px;margin:6px 0;border-left:3px solid var(--tc);background:var(--tbg);border-radius:4px;font-size:13px;line-height:1.4}
+.note>.ic{color:var(--tc);margin-top:1px}.note b{color:var(--tc)}
+.empty{display:grid;place-items:center;gap:6px;padding:18px 8px;color:var(--dim);text-align:center;font-size:13.5px}
+.empty>.ic{width:48px;height:48px;opacity:.25}
+img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
+/* notices: a coloured left edge and medallion by kind */
+#log .toast{border-left:3px solid var(--tc,var(--gold))}
+.toast.k-good{--tc:var(--pos)}.toast.k-bad{--tc:var(--neg)}.toast.k-warn{--tc:var(--warn)}.toast.k-build{--tc:var(--brassHi)}.toast.k-tech{--tc:var(--info)}
+.toast.k-trade{--tc:var(--fame)}.toast.k-dip{--tc:var(--rel-cordial)}.toast.k-event{--tc:var(--label)}.toast.k-fame{--tc:var(--fame)}.toast.k-info{--tc:var(--neutral)}
+.toast[class*=k-] .t-ic{color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 0 2px #1a1208}
+.toast.k-fame .t-ic,.toast.k-good .t-ic{color:#2a1d0a;background:radial-gradient(circle at 50% 30%,#fff1c4,#dcb766 55%,#8a6424)}
+.toast.k-good .t-ic{background:radial-gradient(circle at 50% 30%,#d9f5dc,#86d68f 55%,#3f7a46)}
+.toast .t-ic .flag{width:22px!important;height:15px!important;margin:0!important;border-radius:1px}
+/* top bar: interest-group medallions, treasury delta, prestige medal, captions shed before icons */
+#sGrpB{gap:9px;height:22px;padding:0 6px 0 2px}.tb-stats>.stat.tw{flex:none}
+#sTreas .dl{font-size:11.5px!important;margin-left:4px}
+.tw-ic.medal{color:#2a1d0a;background:radial-gradient(circle at 50% 30%,#fff1c4,#dcb766 55%,#8a6424)}
+#sPres .rk{color:var(--fame)}#sSol>span:first-child,#sPres>span{font-size:inherit!important;font-weight:inherit!important}
+@media (min-width:761px){#top.c2 .tw-v>span:not(.tw-meter){display:none}#top.c2 .stat.tw{height:58px}
+ #top.c3 .tw-ic{width:24px;height:24px}#top.c3 .tw-ic .ic{width:14px;height:14px}#top.c3 .stat.tw{gap:5px;padding:0 6px}#top.c3 .tw-meter{width:46px}#top.c3 #sGrpB{gap:5px}
+ #top.c4 #sGrp>.tw-ic{display:none}#top.c4 .tb-emb{max-width:178px}#top.c4 #sTreas .dl{margin-left:2px}#top.c4 #sSol .s20{display:none}}
+/* state panel header stats and resource rows */
+.sthd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sst{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding-left:0!important;border-left:0!important}
+.sst>div{display:flex;flex-direction:column;min-width:0}.sst b{white-space:nowrap}.sst .dl{font-size:11.5px;margin-top:2px}
+.sst span.lbl{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.row.rr{grid-template-columns:24px minmax(0,1fr) auto}
+.rr .rrn{display:flex;align-items:center;gap:6px}.rr .rri{font-size:12px;margin-top:2px}.row.rr{align-items:start}.row.rr>.ic-good,.row.rr>.ptag{margin-top:2px}
+.sst .num,.sst .dl{text-transform:none;letter-spacing:0}
+@media(max-width:760px){.sst span.lbl{display:none}.sst{gap:6px}.sst .ic-ring{width:24px!important;height:24px!important}}
+/* help card and guide */
+#help dd>.ic:first-child{color:var(--acc);margin-right:4px}#help .tips li>.ic:first-child{color:var(--acc);margin-right:4px}
+#tut b>.ic{color:var(--acc);vertical-align:-.15em;margin-right:4px}
+/* map legend */
+#legend b .ic,#legend b .ic-good{margin-right:6px;vertical-align:-.25em}#legend b{display:flex!important;align-items:center;gap:2px}
+#legend .lgr{display:grid;grid-template-columns:14px 1fr auto;gap:2px 7px;align-items:center;font-size:12px}#legend .lgr i{width:14px;height:10px;border-radius:2px;box-shadow:0 0 0 1px #0009}#legend .lgr em{font-style:normal;color:var(--dim);font-size:11px}
+/* journal */
+.jr-sum>div>.ic-ring{flex:none}
+#jour .tabs{margin-top:4px}
+.jent{border-left-color:var(--tc,var(--gold))!important}
+.jent .jhd .ic-ring,.jdec .jhd .ic-ring{flex:none}
+.jdl{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--tc)}
+.jg span{display:flex!important;align-items:center;gap:6px}.jg span .ic{flex:none;color:var(--warn)}.jg.ok span .ic{color:var(--pos)}.jg .jgp{margin-left:auto;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.jtime i{background:var(--tc,var(--neutral))!important}
+.jcost{display:inline-flex;gap:8px;align-items:center;font-size:12px;color:var(--dim)}
+.jwhy{display:flex;align-items:center;gap:5px;color:var(--warn)!important}.jwhy .ic{flex:none}
+.jart{margin:-2px 0 8px;max-height:120px}
+.amb{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:9px 10px;margin:6px 0;border:1px solid #8a6b3544;border-radius:4px;background:linear-gradient(180deg,#ffffff08,#ffffff02)}
+.amb.done{border-color:color-mix(in srgb,var(--pos) 45%,transparent);background:linear-gradient(180deg,var(--pos-bg),transparent)}
+.amb .amr{position:relative}.amb .amk{position:absolute;right:-5px;bottom:-4px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#10220f;background:var(--pos);box-shadow:0 0 0 1.5px #0b1217}
+.amb .amh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.amb .amh b{font:700 15px Spectral,serif;color:#f3dfae}
+.amb .amp{display:inline-flex;gap:8px;font-size:12px;color:var(--dim)}.amb .amok{color:var(--pos);font-weight:600;font-size:12px;display:inline-flex;gap:4px;align-items:center}
+.ampr{display:flex;align-items:center;gap:8px;margin-top:4px}.ampr .bar{flex:1;margin:0}.ampr>span{font-size:11.5px;color:var(--dim);min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.rkrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px;border-bottom:1px solid #c9a24f1f;font-size:14px}
+.rkrow.me{background:var(--fame-bg);box-shadow:inset 3px 0 0 var(--fame)}.rkrow .ic{vertical-align:-.25em}.rkrow .md1{color:var(--fame)}.rkrow .md2{color:#cfd6dc}.rkrow .md3{color:#d39a6a}
+.gw{display:grid;grid-template-columns:42px minmax(0,1fr);gap:12px;padding:11px 12px;margin:8px 0;border:1px solid #8a6b3555;border-radius:4px;background:linear-gradient(180deg,#ffffff09,#ffffff02)}
+.gw.mine{border-color:var(--fame);background:linear-gradient(180deg,var(--fame-bg),transparent)}.gw.gone{opacity:.72}
+.gw .gwh{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.gw .gwh b{font:700 16px Spectral,serif;color:#f3dfae}
+.gw .gwm{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px;color:var(--dim);margin-top:4px}
+.gw button{margin-top:8px;display:inline-flex;align-items:center;gap:6px}
+/* politics */
+#pol .pg-igr{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 30%,#2c404d,#0d151b);box-shadow:0 0 0 2px var(--tc),0 0 0 3px #0009}
+#pol .pg-igr .ic{color:var(--igc)}
+#pol .pg-law{border-left:3px solid var(--fam,#ffffff14)}#pol .pg-lh>.ic{color:var(--fam)}
+#pol .pg-st{display:inline-flex;align-items:center;gap:3px}#pol .pg-st .ic{color:var(--igc)}
+#pol .pg-appr{background:linear-gradient(90deg,color-mix(in srgb,var(--neg) 40%,transparent) 0 25%,color-mix(in srgb,var(--warn) 26%,transparent) 25% 50%,#ffffff14 50% 70%,color-mix(in srgb,var(--pos) 30%,transparent) 70%)!important}
+#pol .pg-no{color:var(--warn)!important;display:flex;justify-content:center;align-items:center;gap:5px}#pol .pg-in{display:flex;justify-content:center;align-items:center;gap:5px}
+#pol .pg-cs span{display:inline-flex;align-items:center;gap:4px}
+.jok{display:flex;align-items:center;gap:5px;color:var(--pos)}
+.vl-flash{animation:vlFlash 1.4s ease-out}@keyframes vlFlash{0%,40%{box-shadow:0 0 0 2px var(--brassHi),0 0 16px #e3c27aaa}100%{box-shadow:none}}
+@media(max-width:760px){.jr-sum{grid-template-columns:repeat(4,1fr)!important;gap:4px!important}.jr-sum>div{padding:6px!important}.jr-sum b{font-size:15px!important}.jr-sum span.sm{font-size:8.5px!important;letter-spacing:.03em!important}.jr-sum .ic-ring{display:none}.gw{grid-template-columns:32px minmax(0,1fr);gap:8px}.gw .ic-ring{width:32px!important;height:32px!important}}
+#pol .pg-row{grid-template-columns:86px 1fr 38px}#pol .pg-row>span:first-child{display:inline-flex;align-items:center;gap:4px}
+#pol .pg-fx>div{display:flex;gap:5px;align-items:flex-start}#pol .pg-fx .ic{flex:none;margin-top:2px;color:var(--dim)}
+#pol .pg-dom{display:inline-flex;align-items:center;gap:3px}
 </style>
 
 
@@ -1009,7 +1136,7 @@ function grpScore(n,g){const r=[];for(const c in g.pref){const v=g.pref[c][pol(n
   for(const x of n.igx||[])if(x.g===g.k&&x.u>week)r.push([x.v,x.why]);
   r.push(...igMods(n,g));
   return{v:clamp(Math.round(r.reduce((a,b)=>a+b[0],0)*(hasT(n,'massmedia')?1.3:1)),-10,10),r}}
-const moodOf=v=>v>=IG_PLEASED?'Pleased':v<=IG_ANGRY?'Angry':v<0?'Uneasy':'Content',moodCol=v=>v>=IG_PLEASED?'var(--good)':v<=IG_ANGRY?'var(--bad)':v<0?'#d9a05a':'var(--ink2,#bbb)';
+const moodOf=v=>v>=IG_PLEASED?'Pleased':v<=IG_ANGRY?'Angry':v<0?'Uneasy':'Content',moodCol=v=>v>=IG_PLEASED?'var(--good)':v<=IG_ANGRY?'var(--bad)':v<0?'var(--warn)':'var(--neutral)';
 // how strongly a group's mood bites: in proportion to its clout (a third of the power = full strength)
 const igStr=(n,k)=>clamp(((n.clout||{})[k]??(1/3))*3,.4,1.6);
 const grpFx=(n,k,good,bad,neu=1)=>{if(!n||n.id!==player)return neu;const v=(n.gm||{})[k]||0;return v>=IG_PLEASED?neu+(good-neu)*igStr(n,k):v<=IG_ANGRY?neu+(bad-neu)*igStr(n,k):neu};
@@ -1073,7 +1200,7 @@ const TUTSHOW={sel:()=>{if(player>=0){const c=NAT[player].cap;if(c!=null&&S[c])s
 function tutEnd(msg){tutI=-1;try{localStorage.setItem(TKEY,'1')}catch(e){}if(msg)toast(msg);tutShow()}
 function tutShow(){const el=$('tut');if(tutI<0||tutI>=TUT.length){el.style.display='none';return}const x=TUT[tutI],last=tutI===TUT.length-1;
   const dots=TUT.map((_,i)=>`<i class="tdot${i===tutI?' on':i<tutI?' done':''}"></i>`).join('');
-  el.innerHTML=`<b>${tutI+1}/${TUT.length} · ${x.t}</b>${x.d}<div class="tdots">${dots}</div><div class="sm tnav"><button id="tutSkip2" class="tlink">Skip guide</button><span class="tbtns">${TUTSHOW[x.k]?'<button id="tutShow">Show me</button>':''}<button id="tutBack" ${tutI?'':'disabled'}>‹ Back</button><button id="tutSkip">${last?'Finish':'Next ›'}</button></span></div>`;el.style.display='block';
+  el.innerHTML=`<b>${icon({sel:'map',build:'build',run:'play',market:'market',tech:'research',pol:'politics'}[x.k]||'info',18)}${tutI+1}/${TUT.length} · ${x.t}</b>${x.d}<div class="tdots">${dots}</div><div class="sm tnav"><button id="tutSkip2" class="tlink">Skip guide</button><span class="tbtns">${TUTSHOW[x.k]?'<button id="tutShow">Show me</button>':''}<button id="tutBack" ${tutI?'':'disabled'}>‹ Back</button><button id="tutSkip">${last?'Finish':'Next ›'}</button></span></div>`;el.style.display='block';
   $('tutSkip2').onclick=()=>tutEnd();
   $('tutSkip').onclick=()=>{if(last)tutEnd('Guide complete. Good luck, and may your ledger stay in the black.');else{tutI++;tutShow()}};
   $('tutBack').onclick=()=>{if(tutI>0){tutI--;tutShow()}};
@@ -1390,17 +1517,20 @@ function wonTick(){for(const n of NAT){if(!n.wp)continue;if(--n.wp.left>0)contin
     if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
     if(player>=0)toast(n.id===player?`Your ${w.n} is complete! ${w.d}`:`${n.short} has completed the ${w.n}.`)}
   else{n.treas+=w.c*.5;if(n.id===player)toast(`${NAT[WONBY[w.k]].short} finished the ${w.n} first. Half your outlay is recovered (${money(w.c*.5)}).`)}}}
-function wonHTML(n){return`<h3>Great works</h3><div class="sm">Each can stand only once on Aurelith. The first power to finish one wins it; a beaten rival recovers half the cost.</div>`+
-  (n.wp?`<div class="bld"><span>Building: ${WON.find(x=>x.k===n.wp.k).n}</span><span class="sm">${n.wp.left} wk</span></div>`:'')+
-  WON.map(w=>{const why=wonCan(n,w),own=WONBY[w.k],rivals=NAT.filter(o=>o.wp&&o.wp.k===w.k&&o!==n).map(o=>o.short);
-    return`<div class="bld" style="align-items:center"><span>${w.n}<br><span class="sm">${w.d}${rivals.length?` · ${rivals.join(', ')} building it`:''}</span></span>${own!==undefined?`<span class="sm">${own===n.id?'Yours':NAT[own].short}</span>`:`<button data-won="${w.k}" ${why?`disabled title="${esc(why)}"`:''}>${money(w.c)} · ${w.wk} wk</button>`}</div>`}).join('')}
+function wonHTML(n){const cur=n.wp&&WON.find(x=>x.k===n.wp.k);return h3i('tower','Great works')+`<div class="sm">Each can stand only once on Aurelith. The first power to finish one wins it; a beaten rival recovers half the cost.</div>`+
+  WON.map(w=>{const why=wonCan(n,w),own=WONBY[w.k],rivals=NAT.filter(o=>o.wp&&o.wp.k===w.k&&o!==n),mine=own===n.id,bld=cur&&cur.k===w.k,tk=TK[w.req],ht=hasT(n,w.req);
+    const st=own!==undefined?(mine?`<span class="amok" style="color:var(--fame)">${icon('crown',14)} Yours</span>`:`<span class="sm">${flag(NAT[own])}Built by ${esc(NAT[own].short)}</span>`):bld?`<span class="jdl tn-info">${icon('construction',14)} Under way</span>`:'';
+    return`<div class="gw${mine?' mine':own!==undefined?' gone':''}">${ringIcon(WONIC[w.k]||'tower',42)}<div><div class="gwh"><b>${w.n}</b>${st}</div><div class="sm">${w.d}</div>
+    <div class="gwm">${num(w.c,{icon:'coin',fmt:'money'})}${num(w.wk,{icon:'timer',unit:' wk'})}${tk&&own===undefined?`<span class="num" style="color:${ht?'var(--dim)':'var(--warn)'}" data-tip="${ht?'Discovered':'Needs this discovery'}">${icon(ht?'check':'lock',14)}${icon('tc-'+(tk.cat||'production'),14)}${esc(tk.n)}</span>`:''}${rivals.length?`<span class="num" style="color:var(--warn)">${icon('warning',14)}${rivals.map(o=>flag(o)+esc(o.short)).join(', ')} building it</span>`:''}</div>
+    ${bld?`<div class="ampr">${pctBar(1-n.wp.left/w.wk,{tone:'info'})}<span>${n.wp.left} wk</span></div>`:own===undefined?`<button data-won="${w.k}" ${why?`disabled data-tip="${esc(why)}"`:''}>${icon('build',16)}Begin · ${money(w.c)}</button>${why?`<div class="sm jwhy">${icon(why==='Not enough money'?'coin':'lock',14)}${esc(why)}</div>`:''}`:''}</div></div>`}).join('')}
 function prestige(n){return Math.round(wonN(n)*60+(n.gdp||0)*.15+(n.pop||0)/150+techN(n)*12+mineOf(n).length*4+(n.pp||0))}
 function ambTick(n){n.amb=n.amb||{};for(const a of AMB){if(n.amb[a.k])continue;if(a.v(n)>=1){n.amb[a.k]=1;n.treas+=a.m;n.pp=(n.pp||0)+a.p;
   if(n.id===player&&S[n.cap]){FW.push({t:S[n.cap],at:performance.now()});sfx('fan')}
   toast(`Ambition fulfilled: ${a.n}. +${a.p} prestige${a.m?`, ${money(a.m)} from grateful investors`:''}.`)}}}
 function ambHTML(n){n.amb=n.amb||{};const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)),pos=rk.indexOf(n)+1,got=AMB.filter(a=>n.amb[a.k]).length;
-  return`<h3>Prestige · ${f0(prestige(n))} · rank ${pos} of ${NAT.length}</h3><div class="sm">From output, people, land, discoveries and fulfilled ambitions.</div>${rk.slice(0,5).map((o,i)=>`<div class="bld"><span>${flag(o)}${i+1}. ${esc(o.short)}${o===n?' (you)':''}</span><span class="sm">${f0(prestige(o))}</span></div>`).join('')}
-  <h3>Ambitions · ${got} of ${AMB.length}</h3>${AMB.map(a=>{const d=n.amb[a.k],v=clamp(a.v(n),0,1);return`<div class="row" style="grid-template-columns:1fr auto"><div><div style="display:flex;justify-content:space-between;gap:8px"><span>${d?'✓ ':''}${a.n}</span><span class="sm">${d?'Done':`+${a.p} prestige${a.m?' · '+money(a.m):''}`}</span></div><div class="sm">${a.d}</div><div class="bar"><i style="width:${(d?1:v)*100}%;background:${d?'var(--good)':'var(--gold)'}"></i></div></div></div>`}).join('')}`}
+  return h3i('prestige',`Prestige · ${f0(prestige(n))} · rank ${pos} of ${NAT.length}`)+`<div class="sm">From output, people, land, discoveries, great works and fulfilled ambitions.</div>${rankRows(n,5)}`+
+   h3i('crown',`Ambitions · ${got} of ${AMB.length}`)+AMB.map(a=>{const d=!!n.amb[a.k],v=d?1:clamp(a.v(n)||0,0,1);
+    return`<div class="amb${d?' done':''}"><span class="amr">${ringIcon(AMBIC[a.k]||'star',34)}${d?`<span class="amk">${icon('check',11)}</span>`:''}</span><div><div class="amh"><b>${a.n}</b>${d?`<span class="amok">${icon('check',14)} Fulfilled</span>`:`<span class="amp"><span class="num">${icon('prestige',14)}+${a.p}</span>${a.m?num(a.m,{icon:'coin',fmt:'money'}):''}</span>`}</div><div class="sm">${a.d}</div>${d?'':`<div class="ampr">${pctBar(v,{tone:v>=.75?'pos':v>=.4?'warn':'neutral'})}<span>${Math.round(v*100)}%</span></div>`}</div></div>`}).join('')}
 
 /* ---------- economy tick ---------- */
 let date=new Date(1836,0,1),week=0,player=-1,speed=0,sel=null,mode='political';
@@ -1496,7 +1626,7 @@ function tick(){
     if(week%26===0){(n.lh||(n.lh=[])).push([Math.round(prestige(n)),Math.round(n.gdp||0),Math.round((n.sol||0)*10)/10,Math.round(n.pop||0),Math.round(realOf(n))]);if(n.lh.length>140)n.lh.shift()}
     {const mp=natSum(n,'prestige');if(mp)n.pp=(n.pp||0)+mp}
     const csp=conSpeed();for(const c of n.q){c.left-=csp*Math.max(.1,1+modSum(n,S[c.s],'build_speed'));if(c.left<=0){const t=S[c.s];t.b[c.k]=(t.b[c.k]||0)+1;if(c.k==='rail')t.infra=t.b.rail;if(c.fi&&t.owner!==n.id){t.fi=t.fi||{};t.fi[c.k]=(t.fi[c.k]||0)+1}if(c.ao&&t.owner!==n.id){t.ao=t.ao||{};const a=t.ao[c.k]=t.ao[c.k]||{};a[n.id]=(a[n.id]||0)+1;if(t.owner===player)toast(`${n.short}'s investors open a ${B[c.k].n.toLowerCase()} in ${t.name}: new jobs for your people.`)}
-      if(n.id===player){toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`);sfx('done')}}}
+      if(n.id===player){toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`,{kind:'build',icon:'b-'+c.k});sfx('done')}}}
     n.q=n.q.filter(c=>c.left>0);
     // private investors: a share of the nation's profits goes into a pool that builds the best-paying plants with its own crews
     if(n.id===player){const pr=pvRate(n)*pvMul(n);n.pool=Math.min(30000*pvMul(n),(n.pool||0)+(n.gdp||0)*pr*(1-(n.tax||.2)));
@@ -1774,33 +1904,33 @@ function hexRgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),pa
 // map legend for the data modes
 function legend(){let el=$('legend');if(!el){el=document.createElement('div');el.id='legend';document.body.appendChild(el)}
   const sw=(c,l)=>`<span class="lg"><i style="background:${c}"></i>${l}</span>`,gr=(a,l1,l2)=>`<div class="lgg" style="background:linear-gradient(90deg,${a.join(',')})"></div><div class="lgl"><span>${l1}</span><span>${l2}</span></div>`;
-  const L={sol:['Living standard',gr(['rgb(200,55,50)','rgb(226,170,60)','rgb(60,185,90)'],'Poor · 0','Comfortable · 16+')],
+  const L={sol:['Living standard',vlLegRows([['var(--sol-4)','Prosperous','16+'],['var(--sol-3)','Comfortable','12–16'],['var(--sol-2)','Modest','8–12'],['var(--sol-1)','Poor','5–8'],['var(--sol-0)','Destitute','below 5']])],
     gdp:['Output per state',gr(['rgb(60,60,140)','rgb(150,135,100)','rgb(240,210,60)'],'Little','The most on the map')],
-    rel:['Relations with you',sw('rgb(230,200,110)','You')+sw('rgb(60,215,90)','Friendly')+sw('rgb(230,80,70)','Hostile')+'<div class="sm">Golden arcs are trade pacts; blue arcs and shields are powers you guarantee.</div>'],
+    rel:['Relations with you',vlLegRows([['var(--fame)','You',''],['var(--rel-friendly)','Friendly','60+'],['var(--rel-cordial)','Cordial','30 to 59'],['var(--rel-neutral)','Neutral','−10 to 29'],['var(--rel-cool)','Cool','−40 to −11'],['var(--rel-hostile)','Hostile','below −40']])+'<div class="sm">Golden arcs are trade pacts; blue arcs and shields are powers you guarantee.</div>'],
     infra:['Railways',gr(['rgb(60,60,70)','rgb(145,120,80)','rgb(230,180,90)'],'None','Dense network')],
-    wage:['Wages',gr(['rgb(240,80,80)','rgb(200,190,90)','rgb(80,230,130)'],'Below average','Well above')],work:['Workers',sw('rgb(70,220,110)','Spare workers')+sw('rgb(230,90,70)','Short of workers')],
-    mig:['Migration (share of people a year)',sw('rgb(50,220,90)','Arriving')+sw('rgb(70,70,76)','Little movement')+sw('rgb(240,70,60)','Leaving')],
+    wage:['Wages',gr(['var(--sol-0)','var(--sol-1)','var(--sol-2)','var(--sol-3)','var(--sol-4)'],'▼ Below average','Well above ▲')],work:['Workers',sw('var(--pos)','▲ Spare workers')+sw('var(--neg)','▼ Short of workers')+'<div class="sm">Brighter: a larger share of the workforce.</div>'],
+    mig:['Migration',sw('var(--pos)','▲ Arriving')+sw('rgb(70,70,76)','Little movement')+sw('var(--neg)','▼ Leaving')+'<div class="sm">Brighter: a larger share of the people each year.</div>'],
     cap:['Foreign capital',sw('rgb(60,215,90)','Your plants abroad')+sw('rgb(235,130,60)','Rivals\' plants in your states')+sw('rgb(140,145,225)','Rivals investing in each other')+'<div class="sm">Brighter means more levels. Gold coins fly when money crosses borders.</div>'],
     trade:['Trade flows',sw('rgb(70,220,140)','Exports more than it imports')+sw('rgb(235,120,60)','Imports more than it exports')+`<div class="sm" style="margin-top:4px">Arcs run from seller to buyer, thicker for more value. Largest:</div>${TRF.slice(0,5).map(f=>{const top=Object.entries(f.g).sort((a,b)=>b[1]-a[1])[0];return`<div class="sm">${esc(f.e.short)} → ${esc(f.i.short)} · ${money(f.v)}/wk${top?' · mostly '+G[top[0]][0].toLowerCase():''}</div>`}).join('')}`],
     ind:['Industry',sw('rgb(55,55,60)','No factories')+sw('rgb(170,110,60)','Factories')+sw('rgb(230,190,60)','District: 10+ of one kind')]};
-  let v=L[mode];if(!v&&G[mode])v=['Resource: '+G[mode][0],sw(G[mode][2],'Surveyed deposits (brighter is richer)')+sw('rgba(120,110,100,.6)','Hidden or none found')];
-  el.style.display=v?'':'none';if(v)el.innerHTML=`<b>${v[0]}</b>${v[1]}`}
+  let v=L[mode],ti=icon('mm-'+mode,16);if(!v&&G[mode]){ti=goodTok(mode,22);v=[G[mode][0],vlLegRows([['var(--rar-5)','Very rich','15+ levels'],['var(--rar-4)','Rich','10 to 14'],['var(--rar-3)','Good','6 to 9'],['var(--rar-2)','Modest','3 to 5'],['var(--rar-1)','Meagre','1 or 2'],['rgba(120,110,100,.6)','Hidden or none found','']])]}
+  el.style.display=v?'':'none';if(v)el.innerHTML=`<b>${ti}<span>${v[0]}</span></b>${v[1]}`}
 function stateColor(t){
   if(mode==='political'){if(t.owner<0)return[230,222,200,40];const c=hexRgb(NAT[t.owner].col);return[c[0],c[1],c[2],105]}
   if(mode==='terrain')return[0,0,0,0];
-  if(mode==='rel'){if(t.owner<0)return[200,190,170,40];if(t.owner===player)return[230,200,110,160];const v=clamp(relOf(NAT[t.owner])/100,-1,1);return v>=0?[90-40*v,150+80*v,90,90+90*v]:[180+60*-v,80,70,90+90*-v]}
+  if(mode==='rel'){if(t.owner<0)return[200,190,170,40];if(t.owner===player)return[...vlRGB('fame'),170];const rv=relOf(NAT[t.owner]),v=clamp(rv/100,-1,1);return[...vlRGB('rel-'+relTone(rv).k),110+80*Math.abs(v)]}
   if(mode==='infra'){if(t.owner<0)return[30,24,40,90];const v=(t.infra||0)/3;return[60+170*v,60+120*v,70+20*v,110+90*v]}
-  if(mode==='mig'){const r=(t.mig||0)*52/Math.max(1,t.pop)*100;if(Math.abs(r)<.02)return[70,70,76,90];const v=clamp(Math.abs(r)/1.5,0,1);return r>0?[50,90+130*v,90,110+100*v]:[110+130*v,70,60,110+100*v]}
+  if(mode==='mig'){const r=(t.mig||0)*52/Math.max(1,t.pop)*100;if(Math.abs(r)<.02)return[70,70,76,90];const v=clamp(Math.abs(r)/1.5,0,1);return[...vlRGB(r>0?'pos':'neg'),110+100*v]}
   if(mode==='trade'){if(t.owner<0)return[40,40,46,70];const n=NAT[t.owner],v=clamp((n.xb||0)/Math.max(20,(n.gdp||0)*.25),-1,1);return v>=0?[70,110+120*v,110+40*v,100+90*v]:[200+40*-v,120,60,100+90*-v]}
   if(mode==='cap'){let tot=0;for(const k in t.b)tot+=t.b[k]||0;if(!tot||t.owner<0)return[40,40,46,70];
     let mine=0,theirs=0;if(t.owner!==player&&t.fi)for(const k in t.fi)mine+=t.fi[k]||0;if(t.ao)for(const k in t.ao)for(const id in t.ao[k])if(+id!==t.owner)theirs+=t.ao[k][id]||0;
     if(mine){const v=clamp(mine/8,0,1);return[60,140+90*v,90,130+90*v]}if(theirs){const v=clamp(theirs/Math.max(4,tot*.3),0,1);return t.owner===player?[200+40*v,130,60,130+100*v]:[90+60*v,110+40*v,170+60*v,110+90*v]}return[56,54,62,90]}
   if(mode==='ind'){let k=0;for(const b of IND)k+=t.b[b]||0;if(!k)return[40,40,46,70];const v=clamp(Math.log2(1+k)/6,0,1),dist=IND.some(b=>(t.b[b]||0)>=10);return dist?[230,150+60*v,60,150+80*v]:[90+130*v,70+50*v,60,100+100*v]}
-  if(mode==='work'){const wf=t.wf||1,v=clamp(((t.wf||0)-(t.jobs||0))/wf,-1,1);return v>=0?[70,120+110*v,110,90+110*v]:[200+40*-v,90,70,110+100*-v]}
-  if(mode==='wage'){const raw=t.wf>0&&t.gdp>0?Math.log(t.gdp/t.wf)-WAGEAVG:-2;const v=clamp(raw/1.25,-1,1);return v>=0?[200-120*v,190+40*v,90+40*v,120+100*v]:[210+30*-v,120-40*-v,80,120+100*-v]}
-  if(mode==='sol'){const v=clamp(t.sol/16,0,1),A=[200,55,50],M=[226,170,60],Z=[60,185,90],L2=v<.5?A:M,H2=v<.5?M:Z,f=v<.5?v*2:(v-.5)*2;return[L2[0]+(H2[0]-L2[0])*f,L2[1]+(H2[1]-L2[1])*f,L2[2]+(H2[2]-L2[2])*f,165]}
+  if(mode==='work'){const wf=t.wf||1,v=clamp(((t.wf||0)-(t.jobs||0))/wf,-1,1);return[...vlRGB(v>=0?'pos':'neg'),90+110*Math.abs(v)]}
+  if(mode==='wage'){const raw=t.wf>0&&t.gdp>0?Math.log(t.gdp/t.wf)-WAGEAVG:-2;const v=clamp(raw/1.25,-1,1);return[...vlRamp(SOL5,(v+1)/2),120+100*Math.abs(v)]}
+  if(mode==='sol')return[...vlRamp(SOL5,solPos(t.sol)),170];
   if(mode==='gdp'){const v=clamp(Math.sqrt((t.gdp||0)/GMAXO),0,1);return[60+180*v,60+150*v,140-80*v,150]}
-  const r=t.res[mode];if(!r)return[30,24,40,120];let c=hexRgb(G[mode][2]);if(c[0]+c[1]+c[2]<240)c=c.map(v=>Math.round(v+(235-v)*.55));const v=clamp(r.tot/6,.35,1);return[c[0],c[1],c[2],r.disc?110+120*v:70]}
+  const r=t.res[mode];if(!r||!r.tot)return[30,24,40,120];if(!r.disc)return[120,110,100,70];return[...vlRGB('rar-'+rarTone(r.disc).k),150+20*rarTone(r.disc).k]}
 let GMAXO=60;
 function renderOverlay(){const c=ov.getContext('2d'),id=c.createImageData(W2,H2),d=id.data;GMAXO=Math.max(60,...S.map(t=>t.dead||t.owner<0?0:t.gdp||0));
   const sc=S.map(t=>t.dead?[0,0,0,0]:stateColor(t));
@@ -2258,23 +2388,23 @@ const LOG=[];
 const MILE=/you chose|Journal:|Ambition fulfilled|is complete!|has completed the|yield|joined you|broke away|in review/;
 // the ledger keeps 220 notices; when full it lets go of the oldest routine notice first, so decisions and milestones last the century
 function logTrim(){while(LOG.length>220){let i=LOG.length-1;while(i>=0&&MILE.test(LOG[i][1]))i--;LOG.splice(i>=0?i:LOG.length-1,1)}}
-function toast(m){LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m]);logTrim();if($('led').style.display==='block')ledPanel();
+function toast(m){const ko=arguments[1]||{};LOG.unshift([`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`,m].concat(ko.kind?[ko.kind]:[]));logTrim();if($('led').style.display==='block')ledPanel();
   // the same notice again while it is still showing: count it instead of stacking copies
   for(const o of $('log').children)if(o._m===m){o._n=(o._n||1)+1;o.textContent=`${m} (×${o._n})`;clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),5200);return}
-  const d=document.createElement('div');d.className='toast';d.textContent=m;d._m=m;$('log').appendChild(d);d._t=setTimeout(()=>d.remove(),5200);while($('log').children.length>3)$('log').firstChild.remove()}
+  const d=document.createElement('div');d.className='toast';d.textContent=m;d._m=m;d._k=ko.kind;d._ic=ko.icon;d._nat=ko.nat;$('log').appendChild(d);d._t=setTimeout(()=>d.remove(),5200);while($('log').children.length>3)$('log').firstChild.remove()}
 function grpBar(){const el=$('sGrpB');if(!el)return;if(player<0){el.textContent='—';return}const n=NAT[player];
-  el.innerHTML=GRP.map(g=>{const v=(n.gm||{})[g.k]||0;return`<span title="${g.n}: ${moodOf(v)}" style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;background:${v>=IG_PLEASED?'#5fc46a':v<=IG_ANGRY?'#e05a48':v<0?'#d9a05a':'#8b8579'};box-shadow:0 0 0 2px ${g.col}55"></span>`}).join('')}
+  el.innerHTML=GRP.map(g=>igChip(g.key,{v:(n.gm||{})[g.k]||0,name:false})).join('')}
 function ui(){grpBar();$('date').textContent=`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`;{const dl=$('dateL');const se=seasonOf();dl.textContent=PANIC>0?`Panic · ${PANIC} wk`:se==='Winter'?(player>=0&&NAT[player].cn>=2?'Winter · farms −7½% (canneries)':'Winter · farms −15%'):se==='Harvest'?'Harvest · farms +12%':'Date';dl.style.color=PANIC>0?'var(--bad)':se==='Harvest'?'var(--good)':se?'#a9c6e8':''}
   if(player>=0){const n=NAT[player];$('sNation').innerHTML=`${flag(n)}${esc(n.short)}`;
-    $('sTreas').innerHTML=`${money(n.treas)} <span style="color:${n.inc>=0?'var(--good)':'var(--bad)'};font-size:12px">${n.inc>=0?'+':''}${f0(n.inc)}</span>`;
-    $('sGdp').textContent=money(n.gdp);$('sPop').textContent=popS(n.pop||0);$('sSol').textContent=(n.sol||0).toFixed(1)+' / 20';{const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;$('sPres').textContent=`#${rk} · ${f0(prestige(n))}`}}
+    $('sTreas').innerHTML=`${money(n.treas)}${delta(n.inc||0,{fmt:'int'})}`;
+    $('sGdp').textContent=money(n.gdp);$('sPop').textContent=popS(n.pop||0);$('sSol').innerHTML=`<span style="color:${solTone(n.sol||0).col}">${(n.sol||0).toFixed(1)}</span><span class="s20"> / 20</span>`;{const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;$('sPres').innerHTML=`<span class="${rk<=3?'rk':''}">#${rk}</span> · ${f0(prestige(n))}`;const pi=$('sPres').closest('.stat').querySelector('.tw-ic');if(pi){pi.classList.toggle('medal',rk<=3);if(pi.dataset.ic!==(rk<=3?'medal':'prestige')){pi.dataset.ic=rk<=3?'medal':'prestige';pi.innerHTML=icon(pi.dataset.ic,18)}}}}
   if($('panel').style.display==='block'&&!panelHover)sel?panel():nationPanel===true&&showNation();
   if($('market').style.display==='block')market()}
 let panelHover=false;$('panel').addEventListener('pointerenter',()=>panelHover=true);$('panel').addEventListener('pointerleave',()=>{panelHover=false});
-function resRow(k,r,t){const c=G[k][2],tot=r.tot,mx=Math.max(8,tot);
+function resRow(k,r,t){const c=goodCol(k),tot=r.tot,mx=Math.max(8,tot);
   // technology can let a state work more than its surveyed deposits (fertiliser, far fishing grounds, deep wells)
-  const bk=Object.keys(B).find(b=>B[b].res===k),o=t&&t.owner>=0?NAT[t.owner]:null,cap=bk&&o&&r.disc?depCap(o,bk,r,t):r.disc,ex=cap>r.disc?` · <span style="color:var(--good)" title="Your technology lets this state hold ${cap} ${B[bk].n.toLowerCase()} levels">room for ${cap}</span>`:'';
-  return`<div class="row"><span class="dot" style="background:${c}"></span><div><div style="display:flex;justify-content:space-between"><span>${G[k][0]}</span><span class="sm">${r.disc} found · ${tot-r.disc>0&&r.disc<tot?'more may lie hidden'+ex:ex?ex.slice(3):'fully surveyed'}</span></div><div class="bar"><i style="width:${r.disc/mx*100}%;background:${c}"></i><u style="left:${r.disc/mx*100}%;width:${(tot-r.disc)/mx*100}%"></u></div></div><span class="sm">£${price[k].toFixed(1)}</span></div>`}
+  const bk=Object.keys(B).find(b=>B[b].res===k),o=t&&t.owner>=0?NAT[t.owner]:null,cap=bk&&o&&r.disc?depCap(o,bk,r,t):r.disc,ex=cap>r.disc?` · <span style="color:var(--pos)" title="Your technology lets this state hold ${cap} ${B[bk].n.toLowerCase()} levels">▲ room for ${cap}</span>`:'',rt=rarTone(r.disc),hid=tot-r.disc>0&&r.disc<tot;
+  return`<div class="row rr">${goodTok(k,22)}<div><div class="rrn"><span>${G[k][0]}</span><span data-tip="<b>Deposit · ${r.disc} level${r.disc===1?'':'s'} known</b>Abundance ${rt.k} of 5">${pips(rt.k,5,rt.col)}</span></div><div class="bar"><i style="width:${r.disc/mx*100}%;background:${c}"></i><u style="left:${r.disc/mx*100}%;width:${(tot-r.disc)/mx*100}%"></u></div><div class="sm rri">${r.disc} found · ${hid?`<span style="color:var(--info)">${icon('survey',13)} more may lie hidden</span>${ex}`:ex?ex.slice(3):'fully surveyed'}</div></div>${priceTag(k)}</div>`}
 let nationPanel=false;
 // share of a nation's workforce without a job
 function jobless(n){let j=0,w=0;for(const t of ST)if(t.owner===n.id){j+=t.jobs||0;w+=t.wf||0}return w>0?clamp(1-j/w,0,1):0}
@@ -2289,12 +2419,12 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   // hidden deposits shown only as "unsurveyed" hint
   const known=res.filter(k=>t.res[k].disc>0),hidden=res.filter(k=>!t.res[k].disc);
   let h=`<button class="x" id="px">Close</button><h2>${esc(t.name)}</h2>
-  <div class="sm"><span class="chip" style="background:${own?own.col:'#ddd'}"></span>${own?esc(own.name):'Unclaimed province'} · ${t.terrain}${t.coast?' · Coastal':''}</div>${modRowHTML(t)}
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">
-   <div class="stat"><b>${popS(t.pop)}</b><span>People${Math.abs(t.mig||0)>=.05?`<br><span style="color:${t.mig>0?'var(--good)':'var(--bad)'}">${popS(Math.abs(t.mig)*52)} a year ${t.mig>0?'arriving':'leaving'}</span>`:''}</span></div><div class="stat"><b>${t.sol.toFixed(1)}</b><span>Living standard</span></div><div class="stat"><b>${money(t.gdp)}</b><span>Output / week</span></div></div>
-  ${(t.unr||0)>.02&&t.owner>=0?`<div class="sm" style="color:var(--bad);margin:4px 0">Unrest ${Math.round(t.unr*100)}% · output −${Math.round(t.unr*40)}%${t.id===NAT[t.owner].cap?'':' · at 100% the state breaks away'}. Unrest grows while living standard is below 5.</div>`:''}  ${t.why?`<details class="why" ${window.whyOpen?'open':''} ontoggle="window.whyOpen=this.open"><summary>Why living standard is ${t.sol.toFixed(1)}${Math.abs((t.tgt||t.sol)-t.sol)>.3?` (heading to ${t.tgt.toFixed(1)})`:''}</summary>${t.why.filter(p=>Math.abs(p[1])>=.05).map(p=>`<div class="bld"><span>${p[0]}</span><span style="color:${p[1]<0?'var(--bad)':'var(--good)'}">${p[1]>0?'+':''}${p[1].toFixed(1)}</span></div>`).join('')}${t.tgt>=20?'<div class="sm">Capped at 20.</div>':''}</details>`:''}
-  <h3>Natural resources</h3>${known.length?known.map(k=>resRow(k,t.res[k],t)).join(''):'<div class="sm">No known deposits.</div>'}
-  ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px">Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
+  <div class="sm">${own?flag(own,18):'<span class="chip" style="background:#ddd"></span>'}${own?esc(own.name):'Unclaimed province'} · ${t.terrain}${t.coast?' · Coastal':''}</div>${modRowHTML(t)}
+  <div class="sthd">
+   <div class="stat sst" data-tip="<b>People</b>${popS(t.pop)} living here${Math.abs(t.mig||0)>=.05?` · ${popS(Math.abs(t.mig)*52)} a year ${t.mig>0?'arriving':'leaving'}`:''}">${ringIcon('population',28)}<div><b>${popS(t.pop)}</b><span class="lbl">People</span>${Math.abs(t.mig||0)>=.05?`<span class="num" style="font-size:11.5px">${icon('migration',12)}${delta(Math.abs(t.mig)*52*(t.mig>0?1:-1),{fmt:'pop',unit:'/yr'})}</span>`:''}</div></div><div class="stat sst" data-tip="<b>Living standard · ${solTone(t.sol).word}</b>0 to 20. Below 5 the state grows restless.">${ringIcon('sol',28)}<div><b style="color:${solTone(t.sol).col}">${t.sol.toFixed(1)}</b><span class="lbl">Living std</span></div></div><div class="stat sst" data-tip="<b>Output per week</b>Everything this state makes in a week, at today's prices.">${ringIcon('gdp',28)}<div><b>${money(t.gdp)}</b><span class="lbl">Output/wk</span></div></div></div>
+  ${(t.unr||0)>.02&&t.owner>=0?`<div class="sm" style="color:var(--bad);margin:4px 0">${icon('unrest',14)} Unrest ${Math.round(t.unr*100)}% · output −${Math.round(t.unr*40)}%${t.id===NAT[t.owner].cap?'':' · at 100% the state breaks away'}. Unrest grows while living standard is below 5.</div>`:''}  ${t.why?`<details class="why" ${window.whyOpen?'open':''} ontoggle="window.whyOpen=this.open"><summary>Why living standard is ${t.sol.toFixed(1)}${Math.abs((t.tgt||t.sol)-t.sol)>.3?` (heading to ${t.tgt.toFixed(1)})`:''}</summary>${t.why.filter(p=>Math.abs(p[1])>=.05).map(p=>`<div class="bld"><span>${p[0]}</span><span style="color:${p[1]<0?'var(--bad)':'var(--good)'}">${p[1]>0?'+':''}${p[1].toFixed(1)}</span></div>`).join('')}${t.tgt>=20?'<div class="sm">Capped at 20.</div>':''}</details>`:''}
+  ${h3i('pickaxe','Natural resources')}${known.length?known.map(k=>resRow(k,t.res[k],t)).join(''):'<div class="sm">'+icon('survey',14)+' No known deposits.</div>'}
+  ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px;color:var(--info)">${icon('survey',14)} Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
   ${hidden.length&&t.prospected?hidden.map(k=>resRow(k,t.res[k],t)).join(''):''}`;
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
   h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${bIcon(k,17)} ${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${utilNote(t,k)}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
@@ -2552,7 +2682,7 @@ function shellUI(){const n=player>=0?NAT[player]:null,mo=date.getMonth(),[sn,si]
   const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;
   $('sNation').textContent=n.name;$('tbSub').textContent=`${rk===1?'Foremost power':rk<=3?'Great power':rk<=6?'Major power':'Minor power'} · ${n.states||0} states`;
   $('tbEmb').dataset.tip=`<b>${esc(n.name)}</b>${rk===1?'The foremost power of Aurelith':`Rank ${rk} of ${NAT.length} by prestige`} · ${n.states||0} states · capital ${esc(S[n.cap]?S[n.cap].name:'')}<br><span class="sm">Click for My nation: budget, charts, your states.</span>`;
-  const sol=n.sol||0,m=$('solM');m.style.width=clamp(sol/20,0,1)*100+'%';m.style.setProperty('--mc',sol<5?'#e2503a':sol<8?'#e3a55a':sol<12?'#d9c35a':'#86d68f');
+  const sol=n.sol||0,m=$('solM');m.style.width=clamp(sol/20,0,1)*100+'%';m.style.setProperty('--mc',solTone(sol).col);vlTopTips(n);
   $('sRp').textContent=rpWeek(n).toFixed(1);
   const cur=n.cur&&TK[n.cur];$('sRpW').dataset.tip=`<b>Research per week</b>${rpWeek(n).toFixed(1)} a week from output and population · ${f0(n.rp||0)} banked.<br>${cur?`Studying <b>${esc(cur.n)}</b>.`:'<span style="color:var(--bad)">Your scholars are idle: choose a field.</span>'}<br><span class="sm">Click to open Research.</span>`;
   $('sTreas').parentNode.parentNode.dataset.tip=`<b>Treasury</b>${money(n.treas)} · <span style="color:${n.inc>=0?'var(--good)':'var(--bad)'}">${n.inc>=0?'+':'−'}${money(Math.abs(n.inc||0))} last week</span><br>Money in the treasury, and how much it changed last week. My nation shows the weekly budget.`;
@@ -2612,9 +2742,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')tipHide()},true);
    lp=setTimeout(()=>{tipEl=el;tipXY=[lpXY[0]-60,lpXY[1]-90];tipShow(el);clearTimeout(tipTm);tipTm=setTimeout(tipHide,2600)},480)},{passive:true});
  const stop=()=>{tipTouch=performance.now();clearTimeout(lp)};document.addEventListener('touchend',stop,{passive:true});document.addEventListener('touchmove',stop,{passive:true})}
 // ---- notices: framed toasts with an icon chosen from the message
-function toastIcon(m){return/fulfilled|is complete|great work|joined you|yield|Guide complete/i.test(m)?['star','good']:/riot|strike|unrest|angry|broke away|breaks away|fail|outraged|lost|panic|cannot|not enough|could not|warn|idle|choke/i.test(m)?['warning','bad']:
-  /discover|research|scholar|universit/i.test(m)?['research','']:/construction|builder|begin|begins|closed down|built/i.test(m)?['construction','']:/pact|relations|gift|loan|guarantee|claim/i.test(m)?['handshake','']:/£|bought|sold|saved|dividend|reserve|price|dear|cheap/i.test(m)?['coin','']:/saved|Welcome/i.test(m)?['save','']:['info','']}
-function toastDeco(){for(const d of $('log').children){if(!d.classList.contains('toast')||d.querySelector(':scope>.t-ic'))continue;const[ic,cl]=toastIcon(d._m||d.textContent);if(cl)d.classList.add(cl);const s=document.createElement('span');s.className='t-ic';s.innerHTML=icon(ic,17);d.prepend(s)}}
+// ---- notices are typed by kind: toast(msg,{kind,icon,nat}); untyped ones are guessed from the text (fallback only)
+var TOASTK={good:'star',bad:'warning',warn:'warning',build:'construction',tech:'rp',trade:'coin',dip:'handshake',event:'scroll',fame:'prestige',info:'info'};
+function toastIcon(m){return/Ambition fulfilled|is complete!/i.test(m)?['prestige','fame']:/joined you|yield|Guide complete/i.test(m)?['star','good']:/has completed the|finished the .* first/i.test(m)?['tower','warn']:/overshadows all others|grow wary/i.test(m)?['warning','warn']:
+  /riot|strike|unrest|angry|broke away|breaks away|fail|outraged|lost|panic|cannot|not enough|could not|choke/i.test(m)?['warning','bad']:/warn|idle|short of/i.test(m)?['warning','warn']:
+  /discover|research|scholar|universit/i.test(m)?['rp','tech']:/completed in|construction|builder|begin|begins|closed down|built/i.test(m)?['construction','build']:/pact|relations|gift|loan|guarantee|claim/i.test(m)?['handshake','dip']:
+  /£|bought|sold|dividend|reserve|price|dear|cheap/i.test(m)?['coin','trade']:/saved|Welcome/i.test(m)?['save','info']:['info','info']}
+function toastDeco(){for(const d of $('log').children){if(!d.classList.contains('toast')||d.querySelector(':scope>.t-ic'))continue;const m=d._m||d.textContent,g=toastIcon(m),k=d._k||g[1];
+  let fl=d._nat||null;if(!d._ic&&!fl&&k==='dip')fl=NAT.find(o=>o.id!==player&&o.short&&m.includes(o.short))||null;
+  d.classList.add('k-'+k);if(k==='bad')d.classList.add('bad');const s=document.createElement('span');s.className='t-ic';s.innerHTML=fl?flag(fl,22):icon(d._ic||(d._k?TOASTK[d._k]||'info':g[0]),17);d.prepend(s)}}
 new MutationObserver(toastDeco).observe($('log'),{childList:true,subtree:true});
 // ---- decision events: a dateline and a motif medallion from the event's theme
 const MOTIF=[[/river|flood/i,'flood',['#3d6a86','#0c1a24']],[/fire|seam/i,'fire',['#8a3a1c','#1e0c06']],[/comet/i,'comet',['#3a3f78','#0b0c20']],[/school|scholar/i,'school',['#4a5a3a','#111a0c']],
@@ -2675,11 +2811,11 @@ const ICONS=(()=>{
   nation:`<path ${T} d="M12 2.6 20 5.4v6.2c0 4.7-3.3 8.3-8 10-4.7-1.7-8-5.3-8-10V5.4z"/><path ${S} d="M12 2.6 20 5.4v6.2c0 4.7-3.3 8.3-8 10-4.7-1.7-8-5.3-8-10V5.4z"/><path d="M7.6 15.2 7 9.2l2.6 2.3L12 7.6l2.4 3.9L17 9.2l-.6 6z"/><path d="M7.6 16.2h8.8v1.6H7.6z"/>`,
   market:`<path ${T} d="M3.2 4h17.6l1.6 5.4H1.6z"/><path d="M7.6 4h3l-.5 5.4H6.2zM13.4 4h3l1.4 5.4h-3.9z"/><path d="M1.6 9.4h4.6a2.3 2.3 0 0 1-4.6 0zM10.1 9.4h3.8a1.9 1.9 0 0 1-3.8 0zM17.8 9.4h4.6a2.3 2.3 0 0 1-4.6 0z"/><path ${S} d="M4 12.2v8.3M20 12.2v8.3M2.5 20.5h19"/>${smallCoin(9,16.6,2.6)}${smallCoin(14.6,16.6,2.6)}`,
   research:`<path ${T} d="M2 17.6c3.3-1.3 6.7-1.3 10 .6 3.3-1.9 6.7-1.9 10-.6v3c-3.3-1.3-6.7-1.3-10 .6-3.3-1.9-6.7-1.9-10-.6z"/><path ${S} d="M12 18.2v3"/><path ${S} d="M9.8 2.5h4.4M10.7 2.5v4.6l-4.4 6.6a1.3 1.3 0 0 0 1.1 2h9.2a1.3 1.3 0 0 0 1.1-2l-4.4-6.6V2.5"/><path d="M8.4 11h7.2l1.8 2.8a.8.8 0 0 1-.7 1.2H7.3a.8.8 0 0 1-.7-1.2z"/>`,
-  politics:`${pedi()}<path d="M3.6 9h16.8v1.5H3.6zM3.6 17.2h16.8v1.4H3.6z"/>${cols(11.2,16.6,[5,9,13,17])}`,
+  politics:`<path ${T} d="M5 11.2a7 6.2 0 0 1 14 0z"/><path d="M6.2 10.4a5.8 5 0 0 1 11.6 0v1H6.2z"/><path d="M11.2 2.2h1.6v3.2h-1.6z"/><path d="M10.4 4.6h3.2l-.4 1.4h-2.4z"/><path d="M3 11.2h18v1.6H3zM2.6 19.2h18.8v1.8H2.6z"/>${cols(13.2,19.2,[4.4,8.4,12.6,16.8],1.8)}<path ${K} d="M8.2 7.6a4.4 3.2 0 0 1 7.6 0z"/>`,
   diplomacy:`<path ${T} d="M10.8 10 12.8 3.6c1.2 2.2 1.2 4.8.2 7z"/><path d="M2.4 9 4.6 8.2C5 6.6 6.8 6 8.2 6.8c1.2.8 1.8 2.2 2.8 3.2l5.6-6.6c.8 3.4.2 6.2-1.2 8l6.2 1.2-2 2.6 1.4 2.2c-4 .2-7.4-.4-10-1.8C8 14.2 5.6 12 4.8 10z"/><circle cx="6.6" cy="8.2" r=".75" ${K}/><path ${W} d="M3.6 10c-.6 1.8-.4 3.4.6 4.8"/><path d="M3.8 11.8c-1.3-.3-2 .4-2 1.5 1.1.2 1.8-.4 2-1.5zM4.2 14.2c-1.2.1-1.6 1-1.4 1.9 1.1-.2 1.6-.9 1.4-1.9zM4.6 12.6c.8-.9 1.8-.9 2.4 0-.8.8-1.7.8-2.4 0z"/>`,
   journal:`<path ${T} d="M2.5 6.6c3.2-1.3 6.4-1.1 9.5.7v13.4c-3.1-1.8-6.3-2-9.5-.7z"/><path d="M21.5 6.6c-3.2-1.3-6.4-1.1-9.5.7v13.4c3.1-1.8 6.3-2 9.5-.7z" ${T}/><path ${W} d="M5 10.4c1.8-.4 3.4-.2 4.8.4M5 13.4c1.8-.4 3.4-.2 4.8.4M5 16.4c1.8-.4 3.4-.2 4.8.4"/><path d="M21.6 2.2c-3.8 1.1-6.6 4.6-7.6 9.8l1.1.4c.6-1.4 1.4-2.6 2.4-3.6 1.6-.3 2.7-1.3 3-2.6-.8.1-1.4 0-1.8-.3 1.5-.9 2.5-2.1 2.9-3.7z"/><path ${W} d="M14 12.4 13 15.8"/>`,
   ledger:`<path ${T} d="M4.6 2.6h1.6v18.8H4.6A1.6 1.6 0 0 1 3 19.8V4.2a1.6 1.6 0 0 1 1.6-1.6z"/><path d="M6.8 2.6h11.6A1.6 1.6 0 0 1 20 4.2v15.6a1.6 1.6 0 0 1-1.6 1.6H6.8z"/><path ${K} d="M9.4 5.8h7.6v4H9.4zM9.4 12.4h7.6v1.2H9.4zM9.4 15h5.2v1.2H9.4z"/><path fill="#000" fill-opacity=".18" d="M6.8 2.6h2v18.8h-2z"/>`,
-  build:hammer('rotate(-38 12 12)')+`<path ${T} d="M3 19.6h9.6v2H3z"/>`,
+  build:`<path ${T} d="M2.4 14.4h8.6v3.2H2.4zM11.8 14.4h8.6v3.2h-8.6z"/><path d="M2.4 18.4h4.2v3.2H2.4zM7.4 18.4h8.6v3.2H7.4zM16.8 18.4h4.8v3.2h-4.8z"/><path d="M5.2 12.6 11.6 4l4.4 4.4z"/><path ${H} d="M14.4 6.8l3.8-3.8"/><path ${S} d="M17.6 2.4l2.2 2.2"/>`,
   save:`<path ${T} d="M3 10h18v9.3a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 19.3z"/><path d="M3 9.2V8.4A4.4 4.4 0 0 1 7.4 4h9.2A4.4 4.4 0 0 1 21 8.4v.8z"/><path d="M6.2 10h1.6v10.5H6.2zM16.2 10h1.6v10.5h-1.6z"/><path fill-rule="evenodd" d="M10 8.2h4a.8.8 0 0 1 .8.8v4.4a.8.8 0 0 1-.8.8h-4a.8.8 0 0 1-.8-.8V9a.8.8 0 0 1 .8-.8zM12 10a.9.9 0 0 0-.5 1.6v1h1v-1A.9.9 0 0 0 12 10z"/>`,
   sound:`<path d="M3 9.2h3.6L11.6 5v14l-5-4.2H3z"/><path ${S} d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a8 8 0 0 1 0 11.2"/>`,
   music:`<path ${S} d="M8.8 17.6V6.2l11-2.6v11.6"/><path d="M8 5.6 20.6 2.7v3.4L8 9z"/><ellipse cx="6.4" cy="17.8" rx="3" ry="2.4" transform="rotate(-18 6.4 17.8)"/><ellipse cx="17.4" cy="15.4" rx="3" ry="2.4" transform="rotate(-18 17.4 15.4)"/>`,
@@ -2708,7 +2844,7 @@ const ICONS=(()=>{
   population:figure(6.2,13.4,.8,T)+figure(17.8,13.4,.8,T)+figure(12,16,1.05),
   sol:`<path ${T} d="M5 10.4 12 4.8l7 5.6v10.2H5z"/>${roofHouse}<path d="M15.6 3.8h2.4v4.8l-2.4-2z"/><path d="M12 19.6c-2.6-1.8-4-3.2-4-4.8a2 2 0 0 1 4-.6 2 2 0 0 1 4 .6c0 1.6-1.4 3-4 4.8z"/>`,
   prestige:(()=>{let s='';const R=8.4,cy=12.4,P=a=>[12+R*Math.cos(a*Math.PI/180),cy+R*Math.sin(a*Math.PI/180)];for(const sd of[-1,1]){const m=([x,y])=>[sd<0?x:24-x,y];const a0=m(P(104)),a1=m(P(236));s+=`<path ${S} stroke-width="1.5" d="M${r(a0[0])} ${r(a0[1])}A${R} ${R} 0 0 ${sd<0?1:0} ${r(a1[0])} ${r(a1[1])}"/>`;for(let i=0;i<6;i++){const th=112+i*23;for(const io of[1,-1]){const [px,py]=P(th),o=io*1.25,x=px+Math.cos(th*Math.PI/180)*o,y=py+Math.sin(th*Math.PI/180)*o,[X,Y]=m([x,y]);const rot=th-io*32;s+=`<ellipse ${io<0?T:''} cx="${r(X)}" cy="${r(Y)}" rx="1.05" ry="2.2" transform="rotate(${r(sd<0?rot:-rot)} ${r(X)} ${r(Y)})"/>`}}}return s+`<path d="${star(12,11.6,4.8,2.1)}"/><path d="M9.6 19.6 12 21l2.4-1.4-1 2.4H10.6z"/>`})(),
-  rp:`<path ${S} d="M9.4 2.8h5.2M10.4 2.8v5.6L5 17.6a1.6 1.6 0 0 0 1.4 2.4h11.2a1.6 1.6 0 0 0 1.4-2.4l-5.4-9.2V2.8"/><path d="M7.6 13.2h8.8l2 3.6a1 1 0 0 1-.9 1.5H6.5a1 1 0 0 1-.9-1.5z"/><circle ${T} cx="11" cy="10.4" r="1.2"/><circle ${T} cx="13.6" cy="7.6" r=".9"/>`,
+  rp:`<path ${S} d="M9.4 4.8h5.2M10.4 4.8v4.4L5 18a1.6 1.6 0 0 0 1.4 2.4h11.2A1.6 1.6 0 0 0 19 18l-5.4-8.8V4.8"/><path d="M7.6 14h8.8l2 3.2a1 1 0 0 1-.9 1.5H6.5a1 1 0 0 1-.9-1.5z"/><circle ${T} cx="11" cy="11.6" r="1.1"/><path d="${star(19,4.4,3.6,1.1,4)}"/>`,
   ig:figure(5.6,14.6,.72)+figure(12,13.2,.82)+figure(18.4,14.6,.72)+`<path ${T} d="M2.2 19.6h19.6v1.8H2.2z"/>`,
   date:`<rect ${T} x="3" y="5" width="18" height="16" rx="2"/><path d="M5 5h14a2 2 0 0 1 2 2v2.6H3V7a2 2 0 0 1 2-2z"/><path ${H} d="M7.6 3v4M16.4 3v4"/><path d="M6 12h2.6v2.4H6zM10.7 12h2.6v2.4h-2.6zM15.4 12H18v2.4h-2.6zM6 16.4h2.6v2.4H6zM10.7 16.4h2.6v2.4h-2.6z"/>`,
   construction:`<path ${S} d="M8 21V3.6M3 6.8h18M8 3.6 3 6.8M8 3.6l12 3.2M8 10.4l3-3.6M8 14.4l3-3.6M5.4 21h5.2"/><path ${W} d="M8 10.4h0M11 6.8 8 10.4M8 14.4V10.4"/><path ${W} d="M18 6.8v6.4"/><path d="M3 7.4h2.6v3.4H3z"/><path ${T} d="M15.2 14.6h5.6v5.6h-5.6z"/><path d="M15.2 14h5.6v1.4h-5.6z"/>`,
@@ -2716,7 +2852,7 @@ const ICONS=(()=>{
   migration:`<path ${S} stroke-width="2.2" d="M3.6 7.6h13.2M13.6 4l3.6 3.6-3.6 3.6M20.4 16.4H7.2M10.4 12.8l-3.6 3.6 3.6 3.6"/><circle ${T} cx="4" cy="16.4" r="2"/><circle ${T} cx="20" cy="7.6" r="2"/>`,
   tax:`<path ${T} d="M5 2.8h10.4L19 6.4v13.4a1.4 1.4 0 0 1-1.4 1.4H5a1.4 1.4 0 0 1-1.4-1.4V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M15.4 2.8V6.4H19z"/><path d="M6.6 7.4h6v1.4h-6zM6.6 10.4h9.4v1.4H6.6zM6.6 13.4h5.4v1.4H6.6z"/>${smallCoin(16.6,17.4,4.4)}`,
   trade:`<path ${S} stroke-width="2" d="M4.2 10.4a8 8 0 0 1 13.6-4.6M19.8 13.6a8 8 0 0 1-13.6 4.6"/><path d="M19.6 3.2v5.4h-5.4zM4.4 20.8v-5.4h5.4z"/><path ${T} d="M8.6 8.6h6.8v6.8H8.6z"/><path ${W} d="M8.6 8.6h6.8v6.8H8.6zM8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>`,
-  pact:`<path ${T} d="M4 3.4h13a2 2 0 0 1 2 2V15l-3 6.6H6a2 2 0 0 1-2-2z"/><path d="M6.8 6.6h9v1.3h-9zM6.8 9.4h9v1.3h-9zM6.8 12.2h5v1.3h-5z"/><circle cx="16.2" cy="16.4" r="3.4"/><path d="M14.4 19l-1 4 2.8-1.6 2.8 1.6-1-4z"/><path ${W} d="M7 17.8c.8-1.1 1.4-1.1 2 0s1.2 1.1 2 0"/>`,
+  pact:`<path ${T} d="M4 2.4h13a2 2 0 0 1 2 2v9.4H4z"/><path ${W} d="M4 2.4h13a2 2 0 0 1 2 2v9.4H4z"/><path d="M6.6 5.4h9.6v1.3H6.6zM6.6 8.2h9.6v1.3H6.6zM6.6 11h5v1.3h-5z"/><circle cx="7.6" cy="16.6" r="3.4"/><path d="M5.8 19l-1 3.8 2.8-1.4 2.8 1.4-1-3.8z"/><circle ${T} cx="16.4" cy="16.6" r="3.4"/><path ${T} d="M14.6 19l-1 3.8 2.8-1.4 2.8 1.4-1-3.8z"/><circle cx="16.4" cy="16.6" r="1.6"/>`,
   claim:`<path ${T} d="M2.5 8 8.4 5.6l7 2.6 6.1-2.6v12.8l-6.1 2.6-7-2.6-5.9 2.4z"/><path ${W} d="M2.5 8 8.4 5.6l7 2.6 6.1-2.6v12.8l-6.1 2.6-7-2.6-5.9 2.4zM8.4 5.6v12.8M15.4 8.2V21"/><path ${H} d="M11 17.4V2.4" stroke-width="1.8"/><path d="M11.8 2.8c2.2-.9 3.4.7 5.4 0 .9-.3 1.6-.4 2.4-.1v5.2c-.8-.3-1.5-.2-2.4.1-2 .7-3.2-.9-5.4 0z"/><ellipse cx="11" cy="17.6" rx="2.2" ry=".9"/>`,
   loan:`<path ${T} d="M6.4 4.4h11v13.4a2.4 2.4 0 0 1-2.4 2.4H4"/><path d="M4 2.6h12a2 2 0 0 1 0 4H4a2 2 0 0 1 0-4zM4 18h11.2a2 2 0 0 1 0 4H4a2 2 0 0 1 0-4z"/><path ${T} d="M4.4 6.6h10v11.4h-10z"/><path d="M6.6 9h6v1.3h-6zM6.6 11.8h6v1.3h-6z"/>${smallCoin(18.6,13.6,3.6)}`,
   warning:`<path fill-rule="evenodd" d="M10.3 4.2a2 2 0 0 1 3.4 0l8.1 14a2 2 0 0 1-1.7 3H3.9a2 2 0 0 1-1.7-3zM10.9 8.6h2.2l-.4 6.6h-1.4zM12 16.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/>`,
@@ -2724,20 +2860,20 @@ const ICONS=(()=>{
   queue:`<rect x="3" y="3.6" width="4" height="4" rx="1"/><rect x="9" y="4.4" width="12" height="2.4" rx="1.2"/><rect ${T} x="3" y="10" width="4" height="4" rx="1"/><rect ${T} x="9" y="10.8" width="12" height="2.4" rx="1.2"/><rect ${T} x="3" y="16.4" width="4" height="4" rx="1"/><rect ${T} x="9" y="17.2" width="9" height="2.4" rx="1.2"/>`,
   smoke:`<path ${T} d="${cloud(14.2,8,1)}"/><path d="${cloud(10.4,14.4,.85)}"/><path d="M3 14.8h4v6.6H3z"/><path ${T} d="M2.4 21h20v1.2h-20z"/>`,
   winter:(()=>{let d='';for(let i=0;i<3;i++){const a=i*60;d+=`<g transform="rotate(${a} 12 12)"><path d="M12 2.4v19.2M9.2 4.4 12 7l2.8-2.6M9.2 19.6 12 17l2.8 2.6"/></g>`}return`<g ${S}>${d}</g><circle cx="12" cy="12" r="2.2"/>`})(),
-  harvest:`<circle ${T} cx="18.6" cy="5.4" r="3"/><path ${W} d="${rays(18.6,5.4,4.2,5.6,8,Math.PI/8)}"/><g transform="translate(-2.4 1) scale(.95)"><use href="#i-grain"/></g>`,
+  harvest:`<circle ${T} cx="18.6" cy="5.4" r="3"/><path ${W} d="${rays(18.6,5.4,4.2,5.6,8,Math.PI/8)}"/><path d="M4.6 19.4C1.8 15 2.8 9.2 7.2 6.4c2.8-1.8 6.4-2 9.4-.6-4.2-.2-7.8 1.6-9.6 4.8-1.4 2.6-1.4 5.6-.2 8.4z"/><path ${H} d="M4.4 19.2 2.2 22"/><path ${S} d="M15.4 22v-8.4"/>${ear(15.4,13.6,0,4.8,3,1.2)}`,
   spring:(()=>{let s='';for(let i=0;i<5;i++){const a=i*72;s+=`<ellipse ${i%2?'':''} cx="12" cy="6.6" rx="3" ry="4.2" transform="rotate(${a} 12 11.4)" ${T}/>`}return s+`<circle cx="12" cy="11.4" r="2.6"/><path ${S} d="M12 16.4v5.2"/><path d="M12 20c-.6-2-2.4-3-4.6-2.6.6 2 2.4 3 4.6 2.6zM12 19.2c.6-1.8 2.2-2.8 4.2-2.4-.6 1.8-2.2 2.8-4.2 2.4z"/>`})(),
   // ---- goods
-  grain:`<path ${S} d="M12 22 7.4 13.6M12 22V13M12 22l4.6-8.4"/><path d="M8.4 14.4h7.2v2.2H8.4z"/>${ear(12,12,-24,6.2,3)}${ear(12,12,0,7,3)}${ear(12,12,24,6.2,3)}`,
+  grain:`<path ${H} stroke-width="2" d="M12 22.4V12.6"/>${ear(12,12.4,0,7.4,3,1.45)}<path d="M12 19.4c-.6-2.8-2.8-4.6-5.8-4.6.6 2.8 2.8 4.6 5.8 4.6z"/><path ${T} d="M12 17.2c.6-2.4 2.6-4 5.2-4-.6 2.4-2.6 4-5.2 4z"/>`,
   fish:`<path fill-rule="evenodd" d="M2.2 12c2.8-4.2 8.4-5.6 13.4-2.4l4.6-3.6c.6 2-.1 4-.8 6 .7 2 1.4 4 .8 6l-4.6-3.6C10.6 17.6 5 16.2 2.2 12zM7 10.4a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/><path ${T} d="M9.6 7.8c1.6-1.8 3.4-2.6 5.4-2.4l-.6 3.2c-1.6-.8-3.2-1-4.8-.8zM10.2 16c1.2 1.2 2.4 1.8 3.8 1.8l-.4-2.4z"/>`,
   timber:`<path fill-rule="evenodd" d="${C(7.6,16.4,4.4)}${C(7.6,16.4,2.6)}"/><circle ${T} cx="7.6" cy="16.4" r="2.6"/><circle cx="7.6" cy="16.4" r=".9"/><path fill-rule="evenodd" d="${C(16.4,16.4,4.4)}${C(16.4,16.4,2.6)}"/><circle ${T} cx="16.4" cy="16.4" r="2.6"/><circle cx="16.4" cy="16.4" r=".9"/><path fill-rule="evenodd" d="${C(12,8.2,4.4)}${C(12,8.2,2.6)}"/><circle ${T} cx="12" cy="8.2" r="2.6"/><circle cx="12" cy="8.2" r=".9"/>`,
   coal:`<path ${T} d="M2.6 17.8 4.4 11l5-3.4 5 2.2 1.8 6-3.6 4.4H5.4z"/><path d="M4.4 11l5-3.4 1.4 5.4-6.4 4.8zM12.6 20.2l3.6-4.4-5.4-2.8-1.2 7.2z"/><path ${T} d="M12.4 8.2 15 4l5 .8 1.4 5.4-3 3.2-3.2-1z"/><path d="M15 4l5 .8-2.4 3.6zM18.4 13.4l3-3.2-3.8-1.8z"/>`,
   iron:`<path ${T} d="M2.6 19.4 4.4 11 10 6.4l6.6 1.2 4.8 5.2-1 6.6-6 1.6z"/><path d="M6.6 11.2l2.8-1.4 1.6 2.2-2 2.2-2.6-.8zM13 9.6l2.6.2.8 2.2-2.2 1-1.6-1.4zM11.4 15.6l2.8-.6 1.2 2.4-2.4 1.4-2-1.2zM17.4 13.6l1.8.8-.4 2-1.8-.2z"/><path ${W} d="M4.4 11 10 6.4l6.6 1.2 4.8 5.2"/>`,
-  gold:`${smallCoin(9.4,9.4,6.6)}<path d="M9.4 6.2 10.2 8.4h2.3L10.6 9.7l.7 2.3-1.9-1.4-1.9 1.4.7-2.3-1.9-1.3h2.3z"/><path fill-rule="evenodd" d="${C(15.2,15.2,6.6)}${C(15.2,15.2,5.3)}"/><circle cx="15.2" cy="15.2" r="5.3" ${T}/><path d="M15.2 11.4l1 2.6h2.7l-2.2 1.6.8 2.7-2.3-1.6-2.3 1.6.8-2.7-2.2-1.6h2.7z"/>`,
+  gold:`<path ${T} d="M6.4 8.2h11.2l2.4 5H4z"/><path d="M4 13.2h16l2 6.4H2z"/><path ${K} d="M17.6 8.2 20 13.2l2 6.4-4.2-6.4z"/><path ${W} stroke="#000" stroke-opacity=".3" d="M6 16.4h7"/><path d="${star(18.4,4.4,3.4,.9,4)}"/><path d="${star(5.2,4.6,2,.6,4)}"/>`,
   cotton:`<path ${T} d="M12 22v-5.6M7 15.4c1.6 1.8 3.2 2.2 5 1.6M17 15.4c-1.6 1.8-3.2 2.2-5 1.6"/><path ${S} d="M12 22v-5"/><path ${T} d="M5.6 14.2 9 16.6l-4.6.6zM18.4 14.2 15 16.6l4.6.6zM12 15.4l2 2.4h-4z"/><circle cx="8" cy="10.4" r="3.6"/><circle cx="16" cy="10.4" r="3.6"/><circle cx="12" cy="6.4" r="3.6"/><circle cx="12" cy="12.6" r="3.4"/><path stroke="#000" stroke-opacity=".28" stroke-width=".9" fill="none" stroke-linecap="round" d="M9.4 7.8c1 .5 1.8 1.4 2.2 2.4M14.6 7.8c-1 .5-1.8 1.4-2.2 2.4M8.8 13.2c.8-.2 1.6-.1 2.2.3M15.2 13.2c-.8-.2-1.6-.1-2.2.3"/>`,
   rubber:`<path ${T} d="M3 13.4C3.4 7 8 3 15.2 2.6c.2 7.2-4.2 12-10.6 12.4z"/><path ${W} d="M4.6 14.8 13.6 5.4M8 11.4l-.4-3.4M10.8 8.4l3.2.4"/><path d="${drop(15.4,19.6,.68)}"/><path stroke="#000" stroke-opacity=".25" stroke-width="1" fill="none" stroke-linecap="round" d="M13.4 19.6a2 2 0 0 0 1.6 2"/>`,
   oil:`<path ${T} d="M6 3.4h12c1.2 2.6 1.8 5.6 1.8 8.6s-.6 6-1.8 8.6H6C4.8 18 4.2 15 4.2 12S4.8 6 6 3.4z"/><path d="M5.6 2.6h12.8v1.6H5.6zM5.6 19.8h12.8v1.6H5.6zM4.9 7.2h14.2l.3 1.6H4.6zM4.6 15.2h14.8l-.3 1.6H4.9z"/><path d="${drop(12,13.6,.36)}"/>`,
   sulfur:`<path d="M8.4 21.2V10L11.4 4.4l3 5.6v11.2z" ${T}/><path d="M8.4 21.2V10l3-5.6v16.8z"/><path ${T} d="M14.6 21.2v-6.4l2.4-4 2.4 4v6.4z"/><path d="M14.6 21.2v-6.4l2.4-4v10.4z"/><path ${T} d="M3.6 21.2V16l2-3.2 2 3.2v5.2z"/><path d="M3.6 21.2V16l2-3.2v8.4z"/><path ${S} d="M2.4 21.4h19.2"/>`,
-  cloth:`<path d="M2.6 16.4h16.6a2.4 2.4 0 0 1 0 4.8H2.6z"/><path ${T} d="M3.6 11.6h15.2a2.1 2.1 0 0 1 0 4.2H3.6z"/><path d="M4.6 6.8h13.2a2 2 0 0 1 0 4H4.6z"/><path ${K} d="M17.4 16.4h1.8a2.4 2.4 0 0 1 0 4.8h-1.8a2.4 2.4 0 0 0 0-4.8zM16.2 6.8h1.6a2 2 0 0 1 0 4h-1.6a2 2 0 0 0 0-4z"/><path ${W} d="M6.6 16.4v4.8M8.6 11.6v4.2M10.6 6.8v4"/><path ${S} d="M13.6 2.4l5.2 3"/><path ${W} d="M13.6 2.4c-2.4-.2-3.6 1.4-3 4.2"/>`,
+  cloth:`<path ${T} d="M3 4.6h13.6v9.4H3z"/><path d="M3 4.6h13.6v1.6H3zM3 12.4h13.6V14H3z"/><path fill-rule="evenodd" d="${C(16.6,9.3,4.9)}${C(16.6,9.3,1.3)}"/><path ${W} stroke="#000" stroke-opacity=".35" d="M16.6 6.6a2.7 2.7 0 1 1-2.6 3.2"/><path d="M3 14h13.6l3 7.6H6.2c-1-2.2-2.2-4.8-3.2-7.6z"/><path ${K} d="M8 14l1.6 7.6H8.2L6.8 14zM13 14l2.2 7.6h-1.4L11.8 14z"/>`,
   steel:`<path ${T} d="M7.4 3.8h13l-3 3H4.4zM10.4 9.4h3l3-3v8.8l-3 3zM7.4 17.2h13l-3 3H4.4z"/><path d="M4.4 6.8h13v3.2h-5.2v7.4h5.2v3.2h-13v-3.2h5.2V10H4.4z"/><path d="M17.4 6.8l3-3v3.2l-3 3zM17.4 17.4l3-3v3.2l-3 3z" ${T}/>`,
   tools:`<g transform="rotate(45 12 12)"><path d="M10.8 8.6h2.4v12.6a1.2 1.2 0 0 1-2.4 0z"/><path d="M8 2.6v3.2l2 2h4l2-2V2.6l-2 .8v2l-1 1h-2l-1-1v-2z"/></g><g transform="rotate(-45 12 12)"><path ${T} d="M10.9 9h2.2v12.4h-2.2z"/><path d="M8.2 3.4h7.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H8.2l-1.6-1.4v-3.2z"/></g>`,
   furniture:`<path ${T} d="M7.2 3h8.6v8.4H7.2z"/><path ${W} d="M10 4v7M13 4v7"/><path ${S} d="M7.2 2.6v18.8M15.8 2.6V11.4M15.8 14v7.4M7.2 3h8.6"/><path d="M5.6 11.4h12.8a.8.8 0 0 1 .8.8v1.4a.8.8 0 0 1-.8.8H5.6a.8.8 0 0 1-.8-.8v-1.4a.8.8 0 0 1 .8-.8z"/><path ${W} d="M7.2 18.4h8.6"/>`,
@@ -2754,7 +2890,7 @@ const ICONS=(()=>{
   'b-iron':`<path ${T} d="M1.8 21V14.6C3.4 9.2 7 5.6 12 5.6s8.6 3.6 10.2 9V21z"/><path fill-rule="evenodd" d="M6.6 21v-6a5.4 5.4 0 0 1 10.8 0v6zm2-.1h6.8v-5.9a3.4 3.4 0 0 0-6.8 0z"/><path ${W} d="M9.4 21l-1.6-.1M14.6 21l1.6-.1M10.4 18.4h3.2M9.9 20h4.2"/><path ${W} d="M2.2 21.2h19.6"/>`,
   'b-gold':`<path ${T} d="M2.4 11.4h19.2c-.6 5.2-4.6 8.4-9.6 8.4s-9-3.2-9.6-8.4z"/><path ${S} d="M2.4 11.4h19.2c-.6 5.2-4.6 8.4-9.6 8.4s-9-3.2-9.6-8.4z"/><path d="M8 15l1.6-1.2 1.6.8-.4 1.6-1.8.4zM12.6 13.6l1.8-.2.8 1.4-1.4 1.2-1.4-.8zM14.8 16.4l1.4-.4.6 1.2-1.2.8z"/><path ${S} d="M16 3.4l-3.4 6M13.4 9.6l-3.2-2.2"/><path d="M12.2 2.4c2.4-.4 4.6.4 6.2 2.2l-1.2.8c-1.4-1-3-1.6-5-1.6z"/>`,
   'b-cotton':`<path ${T} d="M1.8 21.2 6 15h12l4.2 6.2z"/><path ${W} d="M7.4 21.2 9 15M12 21.2V15M16.6 21.2 15 15"/>${[[5.8,10.4,.95],[12,6.8,1.2],[18.2,10.4,.95]].map(([x,y,k])=>`<path ${S} stroke-width="1.4" d="M${x} ${r(y+1.6*k)}V15"/><circle cx="${r(x-1.6*k)}" cy="${y}" r="${r(1.8*k)}"/><circle cx="${r(x+1.6*k)}" cy="${y}" r="${r(1.8*k)}"/><circle cx="${x}" cy="${r(y-1.5*k)}" r="${r(1.8*k)}"/>`).join('')}`,
-  'b-rubber':`<ellipse ${T} cx="9.6" cy="6" rx="6.6" ry="3.8"/><ellipse cx="6.4" cy="6.4" rx="3" ry="2.2" transform="rotate(-20 6.4 6.4)"/><ellipse cx="12.8" cy="5.6" rx="3" ry="2.2" transform="rotate(20 12.8 5.6)"/><path d="M7.8 8.4h3.6v12.8H7.8z"/><path ${K} d="M7.8 11.6l3.6 1.6v1.2l-3.6-1.6zM7.8 14.6l3.6 1.6v1.2l-3.6-1.6z"/><path ${S} stroke-width="1.4" d="M11.4 16.6h2.4"/><path d="${drop(14.6,18.4,.2)}"/><path d="M12.6 18.6h5.4l-.8 2.8h-3.8z"/><path ${S} d="M2.4 21.4h19.2"/>`,
+  'b-rubber':`<ellipse ${T} cx="9.4" cy="5" rx="8.4" ry="4.4"/>${leafP(9.4,6.6,-60,6.4,2.4)}${leafP(9.4,6.6,60,6.4,2.4)}${leafP(9.4,6.6,0,5.8,2.2)}<path d="M7.2 7.4h4.4v14H7.2z"/><path ${K} d="M7.2 10.2l4.4 2v1.4l-4.4-2zM7.2 13.6l4.4 2V17l-4.4-2z"/><path ${S} stroke-width="1.5" d="M11.6 15.6l2.2 1.2"/><path d="M13 16.6h8.2l-1.2 4.6a1 1 0 0 1-1 .8h-3.8a1 1 0 0 1-1-.8z"/><path ${T} fill="#fff" d="M14 17.6h6.2l-.3 1.2h-5.6z"/><path ${S} d="M2.2 22h19.6"/>`,
   'b-oil':`<path ${S} d="M6.2 21.2 10.6 2.6h2.8l4.4 18.6M8.2 13.4h7.6M7.2 17.4h9.6M9.4 8.6h5.2M8.2 13.4l8.6 4M15.8 13.4l-8.6 4M9.4 8.6l6.4 4.8M14.6 8.6l-6.4 4.8"/><path d="M9.6 2.2h4.8v1.6H9.6z"/><path d="${drop(19.4,9.4,.3)}" ${T}/><path ${S} d="M2.4 21.4h19.2"/>`,
   'b-sulfur':`<path ${T} d="M1.8 21.2c1.8-3.4 3.6-5.2 5-5.2h10.4c1.4 0 3.2 1.8 5 5.2z"/><path d="M8.6 18.4V15.6l1.4-2.4 1.4 2.4v2.8zM12.4 18.4v-4.4l1.6-2.8 1.6 2.8v4.4z"/><path ${T} d="${cloud(7.4,7.4,.62)}"/><path ${T} d="${cloud(15.2,5.6,.72)}"/><path ${S} d="M1.8 21.4h20.4"/>`,
   'b-textile':`<path ${T} d="M2.6 10h12.6v11.2H2.6z"/><path d="M2 9.4l3.8-3 3.6 3 3.6-3 3 3V11H2z"/><path d="M16.4 2.6h3v18.6h-3z"/><path d="M4.4 13h2v2.4h-2zM8 13h2v2.4H8zM11.6 13h2v2.4h-2zM4.4 17.2h2v2.4h-2zM8 17.2h2v2.4H8z"/><path ${T} d="${cloud(17.4,4.2,.42)}"/><path ${S} d="M1.8 21.4h20.4"/>`,
@@ -2809,7 +2945,7 @@ const ICONS=(()=>{
   scroll:`<path ${T} d="M6.4 4.4h11v13.4a2.4 2.4 0 0 1-2.4 2.4H4"/><path d="M4 2.6h12a2 2 0 0 1 0 4H4a2 2 0 0 1 0-4zM4 18h11.2a2 2 0 0 1 0 4H4a2 2 0 0 1 0-4z"/><path ${T} d="M4.4 6.6h10v11.4h-10zM16.4 6.6h2v11.4h-2z"/><path d="M6.6 9h6v1.3h-6zM6.6 11.8h6v1.3h-6zM6.6 14.6h4v1.3h-4z"/>`,
   hammer:hammer('rotate(-38 12 12)'),
   gear:`<path fill-rule="evenodd" d="${gear(12,12,10,7.6,10,3.4)}"/><circle ${T} cx="12" cy="12" r="3.4"/>`,
-  flask:`<path ${S} d="M9.4 2.8h5.2M10.4 2.8v5.6L5 17.6a1.6 1.6 0 0 0 1.4 2.4h11.2a1.6 1.6 0 0 0 1.4-2.4l-5.4-9.2V2.8"/><path d="M7.6 13.2h8.8l2 3.6a1 1 0 0 1-.9 1.5H6.5a1 1 0 0 1-.9-1.5z"/>`,
+  flask:`<path ${S} d="M9.6 2.6h4.8M10.4 2.6v6.2a6.8 6.8 0 1 0 3.2 0V2.6"/><path d="M5.4 15.2h13.2a6.6 6.6 0 0 1-13.2 0z"/><circle ${T} cx="12" cy="15.4" r="6.4"/><circle cx="10" cy="12.4" r=".9" ${K}/>`,
   globe:`<circle ${T} cx="12" cy="12" r="9.4"/><circle ${S} cx="12" cy="12" r="9.4"/><path ${W} d="M12 2.6c-3.4 2.6-3.4 16.2 0 18.8M12 2.6c3.4 2.6 3.4 16.2 0 18.8M2.8 9h18.4M2.8 15h18.4"/><path d="M5.8 6.4c1.6-.6 3 0 3.4 1.4s-.6 2.6-.2 4 .2 3-1.2 3.2-2.2-1.6-3.2-2.6c-.8-2-.4-4.6 1.2-6zM14.4 9.6c1.4-.8 3.4-.6 4.6.6s.6 3-.6 3.6-1.6 2.4-2.8 2.8-1.6-1.4-1.4-3-1-3 .2-4z"/>`,
   handshake:`<path ${T} d="M1.4 8.4 5 6.4l3 1.4h3.4L14.6 6l3.4.8 4.6-1.4v8.2l-3.2 1.6-5.4 5c-.8.8-2 .8-2.8 0L4.4 14.4 1.4 14z"/><path d="M1.4 6.8 4.6 5l.8 9.6-4 .2zM22.6 4.8l-3.6 1.4 1 9.2 2.6-1.2z"/><path d="M8.8 11.6 13 7.6c1.2-1.1 2.8-1.2 4-.4l2 1.4-1 4.2-2.8-2.4-2.6 2.2c-.9.8-2.2.8-3 0z"/><path ${W} d="M9.6 15.2l1.8 1.8M11.4 13.6l2.4 2.4M13.6 12.4l2 2"/>`,
   scales:`<path ${S} d="M12 3.4v17M6.6 21h10.8M4 6.4h16"/><circle cx="12" cy="3.6" r="1.6"/><path ${W} d="M4 6.4 1.8 13.2M4 6.4l2.2 6.8M20 6.4l-2.2 6.8M20 6.4l2.2 6.8"/><path d="M1.4 13.2h5.2a2.6 2.6 0 0 1-5.2 0zM17.4 13.2h5.2a2.6 2.6 0 0 1-5.2 0z"/>`,
@@ -2822,9 +2958,28 @@ const ICONS=(()=>{
   skull:`<path fill-rule="evenodd" d="M12 2.6c4.8 0 8.4 3.4 8.4 8 0 2.6-1.2 4.4-3 5.4v2.4a1.6 1.6 0 0 1-1.6 1.6H8.2a1.6 1.6 0 0 1-1.6-1.6V16c-1.8-1-3-2.8-3-5.4 0-4.6 3.6-8 8.4-8zM8.4 9.2a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zm7.2 0a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM12 13.6l-1.4 2.6h2.8z"/><path ${T} d="M9 20h1.6v1.8H9zM13.4 20H15v1.8h-1.6z"/>`,
   heart:`<path d="M12 21C6 16.8 2.6 13.2 2.6 8.8A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 9.4 2.6c0 4.4-3.4 8-9.4 12.2z"/><path ${W} stroke="#000" stroke-opacity=".28" d="M5.6 8.4a2.4 2.4 0 0 1 2-2"/>`,
   book:`<path d="M5.4 2.6H18a1.4 1.4 0 0 1 1.4 1.4v13.4H6.4a1.6 1.6 0 0 0 0 3.2h13v1H6a2.6 2.6 0 0 1-2.6-2.6V4.6a2 2 0 0 1 2-2z"/><path ${T} d="M6.4 17.4h13v3.2h-13a1.6 1.6 0 0 1 0-3.2z"/><path d="M14.2 2.6h2.4v7.6l-1.2-1-1.2 1z" fill="#000" fill-opacity=".35"/><path d="M7.6 6h4.8v1.2H7.6zM7.6 8.4h3.4v1.2H7.6z" fill="#000" fill-opacity=".3"/>`,
-  bank:`${pedi(2.6)}<path d="M3.6 8.8h16.8v1.4H3.6zM3.6 17.2h16.8v1.4H3.6z"/>${cols(10.8,16.6,[5,9,13,17])}<circle cx="12" cy="6" r="1.4" fill="#000" fill-opacity=".4"/>`,
+  bank:`${pedi(2.6)}<path d="M3.6 8.8h16.8v1.4H3.6zM3.6 17.2h16.8v1.4H3.6z"/>${cols(10.8,16.6,[5,9,13])}<circle cx="12" cy="6" r="1.5" fill="#000" fill-opacity=".4"/><circle cx="17.8" cy="16.6" r="5.8" fill="#000" fill-opacity=".6"/><circle cx="17.8" cy="16.6" r="4.6"/><path d="M19.3 14.7a1.5 1.5 0 0 0-2.6 1v3.2M15.6 16.8h2.8M15.4 19h4.6" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>`,
   tower:`<path d="M5.6 2.8h2.6v2h2.4v-2h2.8v2h2.4v-2h2.6v5.6l-1.6 1.6v11.2H7.2V10L5.6 8.4z"/><path fill="#000" fill-opacity=".35" d="M10.6 12.4a1.4 1.4 0 0 1 2.8 0v2.8h-2.8zM10 21.2v-2.8a2 2 0 0 1 4 0v2.8z"/><path ${S} d="M3.4 21.4h17.2"/>`,
-  bridge:`<path fill-rule="evenodd" d="M1.6 8.6h20.8v2.4h-1.4v10.2h-2.6v-3.4a6.4 6.4 0 0 0-12.8 0v3.4H3V11H1.6zm1.4 2.4v4.4c1.2-2.2 1.2-4.4 0-4.4zm18 0c-1.2 0-1.2 2.2 0 4.4z"/><path ${T} d="M1.6 7.2h20.8v1.4H1.6z"/><path ${S} stroke-width="1.5" stroke-opacity=".55" d="M6 21.6c1.4-.8 2.6-.8 4 0s2.6.8 4 0 2.6-.8 4 0"/>`
+  bridge:`<path fill-rule="evenodd" d="M1.6 8.6h20.8v2.4h-1.4v10.2h-2.6v-3.4a6.4 6.4 0 0 0-12.8 0v3.4H3V11H1.6zm1.4 2.4v4.4c1.2-2.2 1.2-4.4 0-4.4zm18 0c-1.2 0-1.2 2.2 0 4.4z"/><path ${T} d="M1.6 7.2h20.8v1.4H1.6z"/><path ${S} stroke-width="1.5" stroke-opacity=".55" d="M6 21.6c1.4-.8 2.6-.8 4 0s2.6.8 4 0 2.6-.8 4 0"/>`,
+  // ---- added by the visual-language package: units, actions, rankings, eras
+  worker:`<path d="M7.6 6.4c.4-2.4 2.2-3.6 4.4-3.6 2 0 3.4.9 3.9 2.6l1.9.5v1.3H7.6z"/><circle cx="12" cy="8.4" r="2.6"/><path ${T} d="M4.8 21.6v-3.2a5.6 5.6 0 0 1 11.2 0v3.2z"/><path d="M8.4 13.4l2.6 3 2.6-3c1 .3 1.8.8 2.4 1.4v6.8H5V14.8c.8-.6 1.8-1.1 3.4-1.4z"/><path ${H} stroke-width="1.8" d="M20.4 2.6 18.4 15.4"/><path d="M16.4 14.8h4.2l-.4 4.6a1.6 1.6 0 0 1-1.6 1.4h0a1.6 1.6 0 0 1-1.6-1.4z"/>`,
+  gauge:`<path ${T} d="M2.6 16.6a9.4 9.4 0 0 1 18.8 0z"/><path ${S} d="M2.6 16.6a9.4 9.4 0 0 1 18.8 0"/><path ${W} d="${(()=>{let d='';for(let i=0;i<5;i++){const a=Math.PI*(1+i/4);d+=`M${r(12+Math.cos(a)*6.2)} ${r(16.6+Math.sin(a)*6.2)}L${r(12+Math.cos(a)*8.2)} ${r(16.6+Math.sin(a)*8.2)}`}return d})()}"/><path ${H} stroke-width="2.2" d="M12 16.6l4.4-6"/><circle cx="12" cy="16.6" r="2"/><path d="M2.2 18.6h19.6v2.2H2.2z"/>`,
+  survey:`<path ${S} d="M12 13 6.2 22M12 13v9M12 13l5.8 9"/><path d="M8.4 11.8h7.2v1.8H8.4z"/><path ${T} d="M10.2 7.6h3.6v4.2h-3.6z"/><path d="M4.6 6.4 18 3.4l.6 2.8L5.2 9.2z"/><circle cx="19.2" cy="4.6" r="2"/><path d="M3 6.6h2v3H3z"/><circle cx="12" cy="9.4" r="1" ${K}/>`,
+  gift:`<path ${T} d="M4 10.6h16v10.8H4z"/><path d="M2.8 7.2h18.4v3.6H2.8z"/><path d="M10.6 7.2h2.8v14.2h-2.8z"/><path d="M12 7.2C10.6 4 7.2 3 6.4 4.8c-.8 1.8 2.6 2.8 5.6 2.4zM12 7.2c1.4-3.2 4.8-4.2 5.6-2.4.8 1.8-2.6 2.8-5.6 2.4z"/><path ${K} d="M4 10.8h16v1.2H4z"/>`,
+  guard:`<path d="M12 2.4 20.4 5.4v6.4c0 4.9-3.4 8.6-8.4 10.4-5-1.8-8.4-5.5-8.4-10.4V5.4z"/><path fill="none" stroke="#000" stroke-opacity=".38" stroke-width="1.2" d="M12 4.6 18.4 7v4.8c0 3.8-2.6 6.8-6.4 8.2-3.8-1.4-6.4-4.4-6.4-8.2V7z"/><path fill="#000" fill-opacity=".42" d="${star(12,11.6,4.4,1.8)}"/>`,
+  palace:`<path ${T} d="M3.4 12.4h17.2v7.4H3.4z"/><path d="M3.4 12.4a8.6 7.2 0 0 1 17.2 0z"/><path ${W} stroke="#000" stroke-opacity=".4" d="M12 5.4v7M8 6.4l1.4 6M16 6.4l-1.4 6M5 9.2l2.8 3.2M19 9.2l-2.8 3.2"/><path d="M9.6 5.6a2.4 2.4 0 0 1 4.8 0z"/><path ${S} stroke-width="1.3" d="M12 3.2V1.4"/><path d="M12 1.4h2.6L14 2.4l.6 1H12z"/><path ${W} d="M6.2 13.2v6.4M9 13.2v6.4M12 13.2v6.4M15 13.2v6.4M17.8 13.2v6.4"/><path d="M2 19.6h20v2H2z"/>`,
+  medal:`<path ${T} d="M6.2 2.2h4.4l3.2 7.4H9.4z"/><path d="M17.8 2.2h-4.4l-3.2 7.4h4.4z"/><path fill-rule="evenodd" d="${C(12,15.2,6.6)}${C(12,15.2,5)}"/><circle ${T} cx="12" cy="15.2" r="5"/><path d="${star(12,15.4,3.6,1.5)}"/>`,
+  price:`<path ${T} d="M11 2.6h8.4a2 2 0 0 1 2 2V13l-9.8 9.8a1.6 1.6 0 0 1-2.2 0L1.6 15a1.6 1.6 0 0 1 0-2.2z"/><path ${S} stroke-width="1.5" d="M11 2.6h8.4a2 2 0 0 1 2 2V13l-9.8 9.8a1.6 1.6 0 0 1-2.2 0L1.6 15a1.6 1.6 0 0 1 0-2.2z"/><circle cx="17" cy="7" r="1.7"/><path ${S} stroke-width="1.7" d="M12.6 11.4a1.9 1.9 0 0 0-3.2 1.4v4.2M7.4 14.2h4M7.2 17.4h5.6"/>`,
+  supply:`<path ${T} d="M2.4 11.2h12.4v10.4H2.4z"/><path d="M2.4 9.6h12.4v2.2H2.4z"/><path ${W} d="M2.4 11.8l12.4 9.8M14.8 11.8 2.4 21.6M2.4 21.6h12.4V11.8M2.4 21.6V11.8"/><path ${H} d="M12.6 8.8 19.4 2"/><path d="M21.8 1.2v7.2l-7.2-7.2z"/>`,
+  demand:`<path ${T} d="M3.4 13.4h17.2l-2.2 8.2H5.6z"/><path d="M2 11.4h20v2.4H2z"/><path ${W} d="M7.4 13.8l1 7.8M12 13.8v7.8M16.6 13.8l-1 7.8M4.4 17.4h15.2"/><path ${H} d="M12 1.4v5.4"/><path d="M8.2 5.6h7.6L12 10z"/>`,
+  idle:`<path fill-rule="evenodd" d="${gear(12,12,10,7.6,8,0)}${C(12,12,5.4)}"/><circle ${T} cx="12" cy="12" r="5.4"/><path d="M9.6 9h1.8v6H9.6zM12.6 9h1.8v6h-1.8z"/>`,
+  decree:`<path ${T} d="M5 3.4h11.6L19.4 6v15.2H5z"/><path ${W} d="M5 3.4h11.6L19.4 6v15.2H5z"/><path d="M16.6 3.4V6h2.8z"/><path d="M8.6 5.4l1.2 1.4 1-1.8 1 1.8 1.2-1.4-.4 2.6H9z"/><path d="M7.6 9.6h8.8v1.2H7.6zM7.6 12h8.8v1.2H7.6z"/><path ${S} stroke-width="1.4" d="M12 14.4v2"/><circle cx="12" cy="18.6" r="2.8"/><path d="M10.2 20.6l-1 3 1.6-.8.8 1 .4-2.4zM13.8 20.6l1 3-1.6-.8-.8 1-.4-2.4z"/>`,
+  trend:`<path ${W} d="M2.4 21.4h19.2M2.4 21.4V3"/><path ${H} stroke-width="2.2" d="M4.6 17.4l4.6-5.2 3.6 3 6.4-7.4"/><path d="M14.6 5.6h6.6v6.6z"/>`,
+  'era-1':`<path ${T} d="M9.4 10.6h5.2l1.8 10.6H7.6z"/><path d="M8.8 9h6.4l-.4 1.8H9.2z"/><path d="M6.4 21.2h11.2v1.4H6.4z"/>${[45,135,225,315].map(a=>`<path transform="rotate(${a} 12 9)" d="M11.3 9V1.4h3.2v6.2l-2.4 1.4z"/>`).join('')}<circle cx="12" cy="9" r="1.4"/><path ${K} d="M11 15.4a1 1 0 0 1 2 0v2h-2z"/>`,
+  'era-2':`<use href="#i-train"/>`,
+  'era-3':`<path d="M2.6 2.4h18.8v2.4H2.6zM4 4.8h2.4v16.6H4zM17.6 4.8H20v16.6h-2.4z"/><path ${T} d="M9 5h6v4.8H9z"/><path d="M11.2 9.8h1.6v3.4h-1.6zM8.2 13.2h7.6v2.8H8.2z"/><path d="M8 18.6h8l1 2.8H7z"/><path ${W} d="M5.4 17.4l1.6-1M18.6 17.4 17 16.4"/>`,
+  'era-4':`<path ${T} d="M12 2.4a6.6 6.6 0 0 0-3.8 12c.8.6 1.2 1.4 1.2 2.2v.8h5.2v-.8c0-.8.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.4z"/><path ${S} d="M12 2.4a6.6 6.6 0 0 0-3.8 12c.8.6 1.2 1.4 1.2 2.2v.8h5.2v-.8c0-.8.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.4z"/><path ${W} d="M10 12.4l1-2.6 1 2.2 1-2.2 1 2.6V17"/><path d="M9.4 18.2h5.2v1.4H9.4zM9.8 20.2h4.4l-.8 1.6h-2.8z"/>`,
+  'era-5':`${wheel(12,12,9.8)}<path ${W} d="${rays(12,12,3.2,8.4,8,Math.PI/8)}"/>`,
   };
   for(const g of RAW)I["mm-"+g]=`<use href="#i-${g}"/>`;
   return I})();
@@ -3090,31 +3245,31 @@ window.__pol={igState,lawCampaign,lawSupport,startCampaign,cancelCampaign,lawOk,
 // ---- the politics panel ----
 const POLSEL={};
 const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
-function igCard(s){const pos=(s.approval+10)/20*100;
-  return`<div class="pg-ig" style="--igc:${s.col}"><div class="pg-igh">${icon(s.icon,22)}<b>${s.name}</b>${s.dominant?'<span class="pg-dom" data-tip="The most powerful group in your nation">Dominant</span>':''}<span class="pg-mood" style="color:${moodCol(s.approval)}">${s.mood} ${sgn(s.approval)}</span></div>
-  <div class="pg-row"><span>Clout</span><div class="bar pg-clout"><i style="width:${(s.clout*100).toFixed(1)}%;background:${s.col}"></i></div><span class="pg-num">${Math.round(s.clout*100)}%</span></div>
-  <div class="pg-row"><span>Approval</span><div class="pg-appr" data-tip="−10 to +10. Angry at ${sgn(IG_ANGRY)} or less, Pleased at +${IG_PLEASED} or more"><i class="pg-z"></i><i class="pg-k" style="left:${pos}%;background:${moodCol(s.approval)}"></i></div><span class="pg-num">${sgn(s.approval)}</span></div>
-  <div class="pg-why">${s.reasons.length?s.reasons.map(r=>`<span class="${r.v>0?'up':'dn'}">${sgn(r.v)} ${esc(r.why)}</span>`).join(''):'<span>No strong feelings</span>'}</div>
-  <div class="pg-fx">${s.effects.map(e=>`<div>${esc(e)}</div>`).join('')}</div></div>`}
-function stanceChips(l,neg){return l.map(e=>`<span class="pg-st ${neg?'dn':'up'}" style="--igc:${e.col}" data-tip="${e.name}: ${e.mood}, ${Math.round(e.clout*100)}% clout">${e.name} ${neg?'▼':'▲'}${Math.abs(e.stance)}</span>`).join('')}
+function igCard(s){const pos=(s.approval+10)/20*100,mt=moodTone(s.approval);
+  return`<div class="pg-ig" style="--igc:var(--ig-${s.key})"><div class="pg-igh"><span class="pg-igr" style="--tc:var(--${mt[0]})" data-tip="<b>${s.name}</b>${mt[2]}">${icon(s.icon,18)}</span><b>${s.name}</b>${s.dominant?`<span class="pg-dom" data-tip="The most powerful group in your nation">${icon('crown',11)} Dominant</span>`:''}<span class="pg-mood">${moodChip(s.approval)}</span></div>
+  <div class="pg-row"><span>${icon('ig',13)} Clout</span><div class="bar pg-clout"><i style="width:${(s.clout*100).toFixed(1)}%;background:var(--ig-${s.key})"></i></div><span class="pg-num">${Math.round(s.clout*100)}%</span></div>
+  <div class="pg-row"><span>${icon('scales',13)} Approval</span><div class="pg-appr" data-tip="−10 to +10. Angry at ${sgn(IG_ANGRY)} or less, Pleased at +${IG_PLEASED} or more"><i class="pg-z"></i><i class="pg-k" style="left:${pos}%;background:var(--${mt[0]})"></i></div><span class="pg-num" style="color:var(--${mt[0]})">${sgn(s.approval)}</span></div>
+  <div class="pg-why">${s.reasons.length?s.reasons.map(r=>`<span class="${r.v>0?'up':'dn'}">${r.v>0?'▲':'▼'} ${sgn(r.v)} ${esc(r.why)}</span>`).join(''):'<span>— No strong feelings</span>'}</div>
+  <div class="pg-fx">${s.effects.map(e=>`<div>${icon('info',12)} ${esc(e)}</div>`).join('')}</div></div>`}
+function stanceChips(l,neg){return l.map(e=>`<span class="pg-st ${neg?'dn':'up'}" style="--igc:var(--ig-${e.key})" data-tip="<b>${e.name}</b>${neg?'Opposes':'Supports'} · ${e.mood}, ${Math.round(e.clout*100)}% clout">${icon('ig-'+e.key,13)}${neg?'▼':'▲'}${Math.abs(e.stance)}</span>`).join('')}
 function polPanel(){const m=$('pol');if(player<0){m.innerHTML='<h2>Politics</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.pol=n.pol||{};n.plock=n.plock||{};
   if(!n.gm)grpTick();const st=igState(n),C=lawCampaign(n);
-  let h=`<button class="x" id="plx">Close</button><h2>Politics</h2><div class="sm">Laws change through campaigns: one at a time, paid weekly, faster with the backing of powerful interest groups.</div>`;
+  let h=`<button class="x" id="plx">Close</button><h2>Politics</h2><div class="sm">${icon('info',14)} Laws change through campaigns: one at a time, paid weekly, faster with the backing of powerful interest groups.</div>`;
   if(C){const pr=Math.round(C.progress*100);h+=`<div class="pg-camp"><div class="pg-ct">${icon('law-'+C.group,20)}<div><small>Campaign · ${esc(C.groupName)}</small><b>${esc(C.optionName)}</b></div><span class="pg-num">${pr}%</span></div>
     <div class="bar pg-cbar"><i style="width:${pr}%;background:var(--gold)"></i></div>
     <div class="pg-hist" data-tip="The last weeks: green advanced, grey stalled, red set back">${[...C.history].map(x=>`<i class="${x}"></i>`).join('')}</div>
-    <div class="pg-cs"><span>About <b>${C.weeksLeft}</b> wk left</span><span><b>${Math.round(C.chance*100)}%</b> a week to advance</span>${C.setback?`<span class="dn"><b>${Math.round(C.setback*100)}%</b> setback risk</span>`:''}<span>${money(C.cost)} a week</span></div>
-    ${C.funded?'':`<div class="pg-warn">Stalled: the treasury cannot pay ${money(C.cost)} a week.</div>`}${C.boost?'<div class="pg-ok">Your dominant interest group is pleased and backs this: faster progress.</div>':''}
+    <div class="pg-cs"><span>${icon('timer',13)}About <b>${C.weeksLeft}</b> wk left</span><span>${icon('trend',13)}<b>${Math.round(C.chance*100)}%</b> a week to advance</span>${C.setback?`<span class="dn">${icon('warning',13)}<b>${Math.round(C.setback*100)}%</b> setback risk</span>`:''}<span>${icon('coin',13)}${money(C.cost)} a week</span></div>
+    ${C.funded?'':`<div class="pg-warn">${icon('warning',13)} Stalled: the treasury cannot pay ${money(C.cost)} a week.</div>`}${C.boost?'<div class="pg-ok">Your dominant interest group is pleased and backs this: faster progress.</div>':''}
     <div class="pg-sides">${stanceChips(C.supporters)}${stanceChips(C.opponents,1)}${!C.supporters.length&&!C.opponents.length?'<span class="sm">No interest group cares either way.</span>':''}</div>
     <button id="pcCancel">Abandon the campaign</button></div>`}
-  h+=`<h3>Interest groups</h3>${st.map(igCard).join('')}<h3>Laws</h3>`;
+  h+=`${h3i('ig','Interest groups')}${st.map(igCard).join('')}${h3i('scales','Laws')}`;
   h+=POL.map(c=>{const cur=pol(n,c.k),sel=POLSEL[c.k]&&lawOpt(c.k,POLSEL[c.k])?POLSEL[c.k]:cur,o=lawOpt(c.k,sel),pl=Math.max(0,(n.plock[c.k]||0)-week),run=C&&C.group===c.k;
-    const tiles=c.o.map(x=>{const lk=lawLock(n,c.k,x.k),on=x.k===cur;return`<button class="pg-opt${on?' inf':''}${x.k===sel?' sel':''}${lk?' lk':''}${run&&C.option===x.k?' run':''}" data-ps="${c.k}" data-po="${x.k}" aria-pressed="${x.k===sel}"${lk?` data-tip="${lk}"`:''}>${lk?icon('lock',12):on?icon('check',12):''}<span>${x.n}</span></button>`}).join('');
+    const tiles=c.o.map(x=>{const lk=lawLock(n,c.k,x.k),on=x.k===cur;return`<button class="pg-opt${on?' inf':''}${x.k===sel?' sel':''}${lk?' lk':''}${run&&C.option===x.k?' run':''}" data-ps="${c.k}" data-po="${x.k}" aria-pressed="${x.k===sel}"${lk?` data-tip="${x.req&&x.req[0]&&TK[x.req[0]]?esc(icon('tc-'+(TK[x.req[0]].cat||'production'),14)+' '):''}${lk}"`:''}>${lk?icon('lock',12):on?icon('check',12):''}<span>${x.n}</span></button>`}).join('');
     const why=sel===cur?'':campWhy(n,c.k,sel),L=sel!==cur&&!why?lawSupport(n,c.k,sel):null;
     const stances=(()=>{const l=GRP.map(g=>({key:g.key,name:g.n,col:g.col,stance:lawStance(g,c.k,sel,n),clout:(n.clout||{})[g.k]||0,mood:moodOf((n.gm||{})[g.k]||0)})).filter(e=>e.stance);return l.length?stanceChips(l.filter(e=>e.stance>0))+stanceChips(l.filter(e=>e.stance<0),1):''})();
-    return`<div class="pg-law${run?' run':''}"><div class="pg-lh">${icon('law-'+c.k,18)}<b>${c.n}</b><span>${esc(lawName(c.k,cur))}${pl?` · settled ${pl} wk`:''}</span></div><div class="pg-opts">${tiles}</div>
+    return`<div class="pg-law${run?' run':''}" style="--fam:var(--tc-${lawFam(c.k)})"><div class="pg-lh">${icon('law-'+c.k,18)}<b>${c.n}</b><span>${esc(lawName(c.k,cur))}${pl?` · settled ${pl} wk`:''}</span></div><div class="pg-opts">${tiles}</div>
     <div class="pg-det"><div class="sm">${o.d}</div>${stances?`<div class="pg-sides">${stances}</div>`:''}
-    ${sel===cur?'<div class="pg-in">In force</div>':run&&C.option===sel?'<div class="pg-in">Campaign under way</div>':L?`<button class="pg-go" data-pc="${c.k}" data-pv="${sel}">Campaign for it · ~${L.weeks} wk · ${money(L.cost)}/wk<small>Support ${L.support>=0?'+':'−'}${Math.abs(Math.round(L.support*100))} · ${Math.round(L.chance*100)}% a week${L.setback?` · ${Math.round(L.setback*100)}% setback risk`:''}${L.boost?' · backed by the dominant group':''}</small></button>`:`<div class="pg-no">${esc(why)}</div>`}</div></div>`}).join('');
+    ${sel===cur?`<div class="pg-in">${icon('check',14)} In force</div>`:run&&C.option===sel?`<div class="pg-in">${icon('construction',14)} Campaign under way</div>`:L?`<button class="pg-go" data-pc="${c.k}" data-pv="${sel}">Campaign for it · ~${L.weeks} wk · ${money(L.cost)}/wk<small>Support ${L.support>=0?'+':'−'}${Math.abs(Math.round(L.support*100))} · ${Math.round(L.chance*100)}% a week${L.setback?` · ${Math.round(L.setback*100)}% setback risk`:''}${L.boost?' · backed by the dominant group':''}</small></button>`:`<div class="pg-no">${icon('lock',13)}${esc(why)}</div>`}</div></div>`}).join('');
   m.innerHTML=h;
   $('plx').onclick=()=>m.style.display='none';
   if($('pcCancel'))$('pcCancel').onclick=()=>{cancelCampaign(n);ui();polPanel()};
@@ -3472,22 +3627,25 @@ function jourStateHTML(t){if(!t)return'';let h='';const n=player>=0?NAT[player]:
       here.push(`<div class="jdec"><div class="jhd">${jIc(d.icon,20)}<b>${esc(d.n)}</b><span class="sm">${money(c)}${d.wk?' · '+jWk(d.wk):''}</span></div><div class="sm">${esc(d.fx(n))}</div><button data-jsd="${d.k}" ${n.treas<c?'disabled':''}>${n.treas<c?'Not enough money':'Begin here'} · ${money(c)}</button></div>`)}
     if(here.length)h+=`<h3>Projects here</h3>${here.join('')}`}
   return h}
-function jPanelHTML(){if(player<0)return'<h2>Journal</h2><div class="sm">Pick a nation first.</div>';const n=NAT[player];
+function jPanelHTML(){if(player<0)return'<h2>Journal</h2>'+emptyState('journal','Pick a nation first.');const n=NAT[player];
   const JL=journalFor(n),DL=decisionsFor(n),ready=DL.filter(d=>d.status==='available').length,run=DL.filter(d=>d.status==='running').length;
-  const tabs=[['je',`Situations${JL.length?' · '+JL.length:''}`],['dc',`Decisions${ready?' · '+ready:''}`],['am','Ambitions'],['gw','Great works']];
-  let h=`${$('jour').classList.contains('jfb')?'<button class="x" id="jx">Close</button>':''}<h2>Journal</h2><div class="jtabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-jt="${k}" class="${jTab===k?'on':''}" aria-selected="${jTab===k}">${l}</button>`).join('')}</div>`;
-  if(jTab==='je'){h+=JL.length?JL.map(e=>{const tl=e.deadline,frac=e.total&&tl!=null?tl/e.total:1;
-      return`<div class="jent"><div class="jhd">${jIc(e.icon,22)}<b>${esc(e.title)}</b>${tl!=null?`<span class="sm" style="color:${frac<.25?'var(--bad)':'var(--dim)'}">${jWk(tl)} left</span>`:''}</div>
-      <div class="jdesc">${esc(e.desc)}</div>${e.goals.map(g=>`<div class="jg ${g.done?'ok':''}"><span>${g.done?'✓':'○'} ${esc(g.text)}</span><div class="bar"><i style="width:${Math.round(g.progress*100)}%;background:${g.done?'var(--good)':'var(--gold)'}"></i></div></div>`).join('')}
-      ${tl!=null?`<div class="jtime" title="Time remaining"><i style="width:${Math.round(frac*100)}%"></i></div>`:''}
-      <div class="jrw"><b>If you succeed:</b> ${esc(e.reward)}</div><div class="jpn"><b>If time runs out:</b> ${esc(e.penalty)}</div>${e.hint?`<div class="sm jhint">${esc(e.hint)}</div>`:''}</div>`}).join(''):
-      `<div class="jempty">No pressing matters. Situations appear here when your nation meets a crisis or a turning point: dear bread, smoky towns, a banking panic, emigration, the railway age, the motorcar. Each sets goals and a deadline, with a lasting reward or penalty.</div>`;
-    const P=journalPast(n);if(P.length)h+=`<h3>Concluded</h3>${P.slice(0,8).map(p=>`<div class="bld"><span>${jIc(p.icon,16)} ${esc(p.title)}</span><span class="sm" style="color:${p.ok?'var(--good)':'var(--bad)'}">${p.ok?'Succeeded':'Failed'} · ${p.year}</span></div>`).join('')}`}
-  else if(jTab==='dc'){const grp=[['running','Under way'],['available','Ready to enact'],['cooldown','Resting'],['locked','Not yet possible']];
+  n.amb=n.amb||{};const got=AMB.filter(a=>n.amb[a.k]).length,ours=wonN(n),rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;
+  let h=`${$('jour').classList.contains('jfb')?'<button class="x" id="jx">Close</button>':''}<h2>Journal</h2>
+  <div class="jr-sum"><div>${ringIcon('prestige',34)}<span><b>${f0(prestige(n))}</b><span class="sm">Prestige · rank ${rk}</span></span></div><div>${ringIcon('journal',34)}<span><b>${JL.length}</b><span class="sm">Situations</span></span></div><div>${ringIcon('crown',34)}<span><b>${got} / ${AMB.length}</b><span class="sm">Ambitions</span></span></div><div>${ringIcon('tower',34)}<span><b>${ours} / ${WON.length}</b><span class="sm">Great works</span></span></div></div>`+
+   tabsHTML([['je','Situations','journal',JL.length||''],['dc','Decisions','scroll',ready||''],['am','Ambitions','crown',`${got}/${AMB.length}`],['gw','Great works','tower',n.wp?'…':ours||'']],jTab,'jt');
+  if(jTab==='je'){h+=JL.length?JL.map(e=>{const tl=e.deadline,frac=e.total&&tl!=null?tl/e.total:1,ur=tl==null?'info':tl<4?'neg':tl<13?'warn':'info';
+      return`<div class="jent" style="--tc:var(--${ur})">${artImg('ev-'+(JART[e.key]||'science'),768,512,{cls:'jart'})}<div class="jhd">${ringIcon(e.icon,32)}<b>${esc(e.title)}</b>${tl!=null?`<span class="jdl tn-${ur}">${icon('timer',14)}${jWk(tl)} left</span>`:''}</div>
+      <div class="jdesc">${esc(e.desc)}</div>${e.goals.map(g=>{const p=clamp(g.progress||0,0,1);return`<div class="jg ${g.done?'ok':''}"><span>${icon(g.done?'check':'timer',14)}${esc(g.text)}<b class="jgp">${g.done?'Done':Math.round(p*100)+'%'}</b></span>${pctBar(g.done?1:p,{tone:g.done||p>=.75?'pos':p>=.4?'warn':'neg'})}</div>`}).join('')}
+      ${tl!=null?`<div class="jtime" style="--tc:var(--${ur})" data-tip="Time remaining: ${jWk(tl)}"><i style="width:${Math.round(frac*100)}%"></i></div>`:''}
+      ${notice('pos',`<b>If you succeed:</b> ${esc(e.reward)}`,{icon:'star'})}${notice('neg',`<b>If time runs out:</b> ${esc(e.penalty)}`,{icon:'warning'})}${e.hint?`<div class="sm jhint">${icon('info',13)} ${esc(e.hint)}</div>`:''}</div>`}).join(''):
+      emptyState('journal','No pressing matters. Situations appear here when your nation meets a crisis or a turning point: dear bread, smoky towns, a banking panic, emigration, the railway age, the motorcar. Each sets goals and a deadline, with a lasting reward or penalty.');
+    const P=journalPast(n);if(P.length)h+=h3i('scroll','Concluded')+P.slice(0,8).map(p=>`<div class="bld"><span>${icon(p.icon,16)} ${esc(p.title)}</span><span class="dl tn-${p.ok?'pos':'neg'}">${icon(p.ok?'check':'cross',13)} ${p.ok?'Succeeded':'Failed'} · ${p.year}</span></div>`).join('')}
+  else if(jTab==='dc'){const grp=[['running','Under way','construction'],['available','Ready to enact','check'],['cooldown','Resting','timer'],['locked','Not yet possible','lock']];
     h+=`<div class="sm">National decisions cost money and often take months, but their effects last. ${run?run+' under way.':''}</div>`;
-    for(const[st,l]of grp){const L=DL.filter(d=>d.status===st);if(!L.length)continue;h+=`<h3>${l}</h3>`+L.map(d=>{const sel=J_SEL[d.key];
-      return`<div class="jdec ${st}"><div class="jhd">${jIc(d.icon,22)}<b>${esc(d.name)}</b><span class="sm">${money(d.cost)}${d.weeks?' · '+jWk(d.weeks):' · at once'}</span></div><div class="jdesc">${esc(d.desc)}</div><div class="jfx">${esc(d.effectsText)}</div>
-      ${st==='running'?`<div class="bar"><i style="width:${Math.round(d.progress*100)}%;background:var(--gold)"></i></div><div class="sm">${esc(d.why)}</div>`:st==='available'?`${d.needsState?`<select data-ds="${d.key}" aria-label="State for ${esc(d.name)}">${d.states.map(s=>`<option value="${s.id}" ${String(s.id)===String(sel)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}<button data-dk="${d.key}">Enact · ${money(d.cost)}</button>`:`<div class="sm jwhy">${esc(d.why)}</div>`}</div>`}).join('')}}
+    for(const[st,l,hi]of grp){const L=DL.filter(d=>d.status===st);if(!L.length)continue;h+=h3i(hi,l)+L.map(d=>{const sel=J_SEL[d.key],dd=DCS.find(x=>x.k===d.key),tk=dd&&dd.tech&&TK[dd.tech]&&!hasT(n,dd.tech)?TK[dd.tech]:null,dn=/^Done/.test(d.why||'');
+      return`<div class="jdec ${st}"><div class="jhd">${ringIcon(d.icon,30)}<b>${esc(d.name)}</b><span class="jcost">${num(d.cost,{icon:'coin',fmt:'money'})}<span class="num">${icon('timer',14)}${d.weeks?jWk(d.weeks):'at once'}</span></span></div><div class="jdesc">${esc(d.desc)}</div><div class="jfx">${icon('star',13)} ${esc(d.effectsText)}</div>
+      ${st==='running'?`${pctBar(d.progress,{tone:'info'})}<div class="sm">${icon('construction',13)} ${esc(d.why)}</div>`:st==='available'?`${d.needsState?`<select data-ds="${d.key}" aria-label="State for ${esc(d.name)}">${d.states.map(s=>`<option value="${s.id}" ${String(s.id)===String(sel)?'selected':''}>${esc(s.name)}</option>`).join('')}</select>`:''}<button data-dk="${d.key}">${icon('scroll',16)} Enact · ${money(d.cost)}</button>`:
+        dn?`<div class="sm jok">${icon('check',14)}${esc(d.why)}</div>`:`<div class="sm jwhy">${icon(st==='cooldown'?'timer':'lock',14)}${tk?icon('tc-'+(tk.cat||'production'),14):''}${esc(d.why)}</div>`}</div>`}).join('')}}
   else if(jTab==='am')h+=ambHTML(n);
   else h+=wonHTML(n);
   return h}
@@ -3523,6 +3681,114 @@ function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT
 
 
 /* @@SLOT js-extra2: package extra2 puts its new top-level code here */
+/* ---------- visual language: tones, numbers, chips, bars, headers, notices (VISUAL-LANGUAGE.md §d; CSS in css-extra2) ----------
+ Every helper returns an HTML string; callers escape their own text as before. Colour never travels alone: each tone also
+ carries a sign, an arrow, a glyph or an icon, so the UI still reads in greyscale.
+  tone(v,{invert,eps})            'pos'|'neg'|'neutral' (invert when up is bad)
+  chipTone(kind)                  'tn tn-<kind>' for pos|neg|warn|info|fame|neutral (also good→pos, bad→neg)
+  relTone(v) {k,word,col}  solTone(v) {k:0..4,word,col}  pxTone(g) {k,r,col,word}  rarTone(levels) {k:1..5,col,pips}
+  moodTone(v) [kind,glyph,word]   interest-group mood: pos ▲ Pleased · neutral · Content · warn ! Uneasy · neg ✕ Angry
+  gcat(g), GCAT, GCATS            goods category key; the map; [[key,label],...] in display order
+  lawFam(group)                   'production'|'society'|'statecraft' (Economy / Society / State families)
+  num(v,{icon,unit,fmt,delta,invert,size,tip})   fmt: f0|money|pop|pct|dec1|dec2|fn. Non-finite → '—' in --neutral
+  delta(v,{fmt,invert,neutral,unit})              '▲ +4%' / '▼ −2%' / '± 0'. fmt pct takes a fraction (0.04 → 4%); also int|money|dec1|fn
+  money2(v,{flow})                treasury icon (stock) or coin icon + '/wk' (flow)
+  goodChip(g,amt,{price,size})  priceTag(g)  bChip(k,lvl)  lawChip(group,opt)  igChip(key,{v|mood,name})  relChip(v)  moodChip(v)
+  fxIcon(key)  fxChips(fx)        modifier effect key → icon; effect chips toned good/bad (uses fxText/jBad)
+  pctBar(v,{min,max,tone,diverge,marks})  tone: auto (≥75% pos, ≥50% warn, else neg) | warn (inverse: high is bad) | sol | rel |
+                                  pos|neg|warn|info|fame|neutral | any CSS colour. diverge draws from 0; marks = thin ticks
+  pips(n,max=5,col)  h3i(icon,text,{extra})  notice(kind,html,{icon})  emptyState(icon,text,{action})
+  toast(msg,{kind,icon,nat})      kinds good bad warn build tech trade dip event fame info; nat = a nation whose flag is shown.
+                                  LOG entries gain a third item, the kind (absent on old saves: fall back to toastIcon(msg)).
+  artImg(name,w,h,{fallback,cls}) painted art from art/<name>.webp with the fallback HTML if it fails (nothing until art ships)
+  vlRGB(token) / vlRamp(tokens,f) the same tokens as [r,g,b] for the canvas map
+ Deviations from the spec: igChip takes {name:false} for the medallion alone (top bar) and accepts 'ind' or 'industrialists';
+ pctBar's second argument is an options object; toast also takes nat; moodChip(v) takes the approval value only. */
+function tone(v,o){o=o||{};const e=o.eps!=null?o.eps:1e-9;if(!isFinite(v)||Math.abs(v)<=e)return'neutral';return(v>0)!==!!o.invert?'pos':'neg'}
+function chipTone(k){k=k==='good'?'pos':k==='bad'?'neg':k||'neutral';return'tn tn-'+k}
+function relTone(v){v=+v||0;const k=v<-40?'hostile':v<-10?'cool':v<30?'neutral':v<60?'cordial':'friendly';return{k,word:k[0].toUpperCase()+k.slice(1),col:`var(--rel-${k})`}}
+function solTone(v){v=+v||0;const k=v<5?0:v<8?1:v<12?2:v<16?3:4;return{k,word:['Destitute','Poor','Modest','Comfortable','Prosperous'][k],col:`var(--sol-${k})`}}
+function pxTone(g){const b=G[g]?G[g][1]:1,p=price&&isFinite(price[g])?price[g]:b,r=b?p/b:1,k=g==='gold'?'norm':r<.75?'cheap':r<.9?'low':r<=1.15?'norm':r<1.3?'high':'dear';
+  return{k,r,col:`var(--px-${k})`,word:{cheap:'cheap',low:'low',norm:'normal',high:'high',dear:'dear'}[k]}}
+function rarTone(l){l=+l||0;const k=l<=2?1:l<=5?2:l<=9?3:l<=14?4:5;return{k,col:`var(--rar-${k})`,pips:'●'.repeat(k)+'○'.repeat(5-k)}}
+function moodTone(v){return v>=IG_PLEASED?['pos','▲','Pleased']:v<=IG_ANGRY?['neg','✕','Angry']:v<0?['warn','!','Uneasy']:['neutral','·','Content']}
+var GCAT={grain:'raw',fish:'raw',timber:'raw',iron:'raw',gold:'raw',cotton:'raw',rubber:'raw',sulfur:'raw',coal:'energy',oil:'energy',electricity:'energy',
+  steel:'industrial',tools:'industrial',fertilizer:'industrial',machinery:'industrial',cloth:'consumer',furniture:'consumer',canned:'consumer',autos:'luxury'};
+var GCATS=[['raw','Raw materials'],['energy','Energy'],['industrial','Industrial goods'],['consumer','Consumer goods'],['luxury','Luxuries']];
+function gcat(g){return(GCAT&&GCAT[g])||'raw'}
+function lawFam(c){return({eco:'production',trade:'production',bank:'production',lab:'society',edu:'society',mig:'society',air:'society'})[c]||'statecraft'}
+function vlFmt(v,f){if(typeof f==='function')return f(v);const a=Math.abs(v);return f==='money'?'£'+f0(a)+'k':f==='pop'?popS(a):f==='pct'?Math.round(a*100)+'%':f==='dec1'?a.toFixed(1):f==='dec2'?a.toFixed(2):f0(a)}
+function num(v,o){o=o||{};const ic=o.icon?icon(o.icon,o.size||14):'',tip=o.tip?` data-tip="${o.tip}"`:'',u=o.unit?`<small>${o.unit}</small>`:'';
+  if(!isFinite(v))return`<span class="num tn-neutral"${tip}>${ic}—</span>`;
+  if(o.delta)return`<span class="num"${tip}>${ic}${delta(v,{fmt:o.fmt||'int',invert:o.invert,unit:o.unit})}</span>`;
+  return`<span class="num"${tip}>${ic}${v<0?'−':''}${vlFmt(v,o.fmt||'f0')}${u}</span>`}
+function delta(v,o){o=o||{};const f=o.fmt||'pct',u=o.unit?`<small>${o.unit}</small>`:'';if(!isFinite(v))return'<span class="dl tn-neutral">—</span>';
+  const z=f==='pct'?Math.round(v*100)===0:f==='int'||f==='money'?Math.round(v)===0:f==='dec1'?Math.abs(v)<.05:Math.abs(v)<1e-9;
+  if(z)return`<span class="dl tn-neutral">± 0${u}</span>`;
+  return`<span class="dl ${o.neutral?'dl-n':'tn-'+tone(v,{invert:o.invert})}">${v>0?'▲ +':'▼ −'}${vlFmt(v,f==='int'?'f0':f)}${u}</span>`}
+function money2(v,o){o=o||{};return`<span class="num">${icon(o.flow?'coin':'treasury',14)}${isFinite(v)?money(v):'—'}${o.flow?'<small>/wk</small>':''}</span>`}
+function goodChip(g,amt,o){o=o||{};if(!G[g])return'';const c=gcat(g),cn=(GCATS.find(x=>x[0]===c)||[0,''])[1];
+  return`<span class="gchip" style="--gc:var(--gc-${c})" data-tip="<b>${esc(G[g][0])}</b>${cn}">${goodIcon(g,o.size||16)}${esc(G[g][0])}${amt!=null&&amt!==''?` <b>${typeof amt==='number'?vlFmt(amt,Math.abs(amt)<100&&amt%1?'dec1':'f0'):amt}</b>`:''}${o.price?' '+priceTag(g):''}</span>`}
+function priceTag(g){if(!G[g])return'';const t=pxTone(g),b=G[g][1],p=isFinite(price[g])?price[g]:b,ar=t.k==='cheap'||t.k==='low'?'▼':t.k==='high'||t.k==='dear'?'▲':'';
+  return`<span class="ptag" style="--tc:${t.col}" data-tip="<b>${esc(G[g][0])} · ${t.word}</b>£${p.toFixed(1)} now · normal £${b.toFixed(1)} · ${Math.round(t.r*100)}% of normal${g==='gold'?'<br>The mints buy every ounce at a fixed price.':''}">${icon('price',13)}£${p.toFixed(1)}${ar?`<i>${ar}</i>`:''}${t.k==='cheap'||t.k==='dear'?`<small>${t.word}</small>`:''}</span>`}
+function bChip(k,lvl){const d=B[k];if(!d)return'';const o=Object.keys(d.out||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()).join(', '),i=Object.keys(d.in||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()).join(', ');
+  return`<span class="bchip" data-bchip="${k}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>${o?'Makes '+o+'. ':''}${i?'Uses '+i+'. ':''}<br><span class='sm'>Click to find it in a state's build list.</span>">${bIcon(k,16)}${esc(d.n)}${lvl!=null?` <b>${lvl}</b>`:''}</span>`}
+function lawChip(c,o){const nm=lawName(c,o),g=PK[c];return`<span class="lchip" style="--gc:var(--tc-${lawFam(c)})" data-tip="<b>${esc(nm)}</b>${g?esc(g.n)+' law':''}">${icon('law-'+c,14)}${esc(nm)}</span>`}
+function igOf(key){return GRP.find(g=>g.key===key||g.k===key)}
+function igChip(key,o){o=o||{};const g=igOf(key);if(!g)return'';const v=o.v!=null?o.v:o.mood!=null?{Pleased:IG_PLEASED,Angry:IG_ANGRY,Uneasy:-1,Content:0}[o.mood]:null,m=v!=null?moodTone(v):null,s=o.name===false;
+  return`<span class="igchip${s?' igc-s':''}" style="--igc:var(--ig-${g.key});--igt:var(--ig-${g.key}-t);--tc:var(--${m?m[0]:'line'})" data-tip="<b>${g.n}</b>${m?m[2]+(o.v!=null?' · '+(v>0?'+':v<0?'−':'±')+Math.abs(v):''):''}"><span class="igr">${icon('ig-'+g.key,s?13:12)}</span>${s?'':`<span class="ign">${g.n}</span>`}${m?`<span class="igm">${m[1]}${s?'':' '+m[2]}</span>`:''}</span>`}
+function moodChip(v){const m=moodTone(v);return`<span class="mchip tn tn-${m[0]}">${m[1]} ${m[2]} ${v>0?'+':v<0?'−':'±'}${Math.abs(v)}</span>`}
+function relChip(v){v=Math.round(+v||0);const t=relTone(v),w=Math.min(50,Math.abs(v)/2);
+  return`<span class="relchip" style="--tc:${t.col}" data-tip="<b>Relations · ${t.word}</b>From −100 to +100: Hostile below −40, Cool below −10, Neutral below 30, Cordial below 60, Friendly from 60."><i class="rlb"><b style="${v>=0?'left:50%':'right:50%'};width:${w}%"></b></i>${t.word} · ${v>0?'+':v<0?'−':''}${Math.abs(v)}</span>`}
+function fxIcon(k){if(/^(out|cap)_/.test(k))return'b-'+k.slice(4);if(k.startsWith('idle_'))return'idle';if(k.startsWith('ig_')){const g=igOf(k.slice(3));return'ig-'+(g?g.key:k.slice(3))}
+  return({out:'factory',build_cost:'construction',build_speed:'construction',sol:'sol',growth:'population',unrest:'unrest',tax:'tax',research:'rp',mig_in:'migration',mig_out:'migration',smoke:'smoke',prestige:'prestige',upkeep:'coin',pact:'pact'})[k]||'info'}
+function fxChips(fx){return Object.keys(fx||{}).filter(k=>fx[k]).map(k=>{const v=fx[k],good=(v>0)!==jBad(k);let t=k;try{t=fxText({[k]:v})}catch(e){}
+  return`<span class="fxc ${chipTone(good?'pos':'neg')}">${icon(fxIcon(k),13)}${esc(t)}</span>`}).join('')}
+function pctBar(v,o){o=o||{};const mn=o.min!=null?o.min:0,mx=o.max!=null?o.max:1,sp=(mx-mn)||1,f=isFinite(v)?clamp((v-mn)/sp,0,1):0,tn=o.tone||'auto';
+  const col=tn==='auto'?(f>=.75?'var(--pos)':f>=.5?'var(--warn)':'var(--neg)'):tn==='warn'?(f>=.5?'var(--neg)':f>=.25?'var(--warn)':'var(--pos)'):tn==='sol'?solTone(v).col:tn==='rel'?relTone(v).col:
+    /^(pos|neg|warn|info|fame|neutral)$/.test(tn)?`var(--${tn})`:tn;
+  const mk=(o.marks||[]).map(m=>`<s style="left:${clamp((m-mn)/sp,0,1)*100}%"></s>`).join('');
+  if(o.diverge){const z=clamp((0-mn)/sp,0,1),a=Math.min(z,f),b=Math.max(z,f);return`<div class="bar vbar dv"><i style="left:${a*100}%;width:${(b-a)*100}%;background:${col}"></i><s class="z" style="left:${z*100}%"></s>${mk}</div>`}
+  return`<div class="bar vbar"><i style="width:${f*100}%;background:${col}"></i>${mk}</div>`}
+function pips(n,max,col){max=max||5;n=clamp(Math.round(n)||0,0,max);return`<span class="pips" style="color:${col||'var(--fame)'}" aria-label="${n} of ${max}">${'●'.repeat(n)}<span>${'○'.repeat(max-n)}</span></span>`}
+function h3i(ic,text,o){o=o||{};return`<h3 class="h3i">${icon(ic,16)}<span>${text}</span>${o.extra||''}</h3>`}
+function notice(kind,html,o){o=o||{};const k=kind==='good'?'pos':kind==='bad'?'neg':kind||'info';return`<div class="note tn-${k}">${icon(o.icon||{pos:'star',neg:'warning',warn:'warning',info:'info',fame:'prestige',neutral:'info'}[k]||'info',16)}<div>${html}</div></div>`}
+function emptyState(ic,text,o){o=o||{};return`<div class="empty">${icon(ic,48)}<div>${text}</div>${o.action||''}</div>`}
+// painted art: set ART_OK to true when the art/ folder ships next to index.html; until then only the fallback is drawn
+// (a start-up probe would log a 404 on every load). A missing file still falls back through onerror.
+var ART_OK=false;
+function artImg(name,w,h,o){o=o||{};if(ART_OK!==true)return o.fallback||'';return`<img class="art ${o.cls||''}" src="art/${name}.webp" width="${w}" height="${h}" loading="lazy" decoding="async" alt="" data-fb="${esc(o.fallback||'')}" onerror="this.outerHTML=this.dataset.fb||''">`}
+// the colour tokens as RGB for the canvas map (read once, after the stylesheet applies)
+var VLC;
+function vlRGB(n){if(!VLC){VLC={};const cs=getComputedStyle(document.documentElement);VLC._cs=cs}if(!VLC[n]){const s=VLC._cs.getPropertyValue('--'+n).trim();VLC[n]=/^#[0-9a-f]{6}/i.test(s)?hexRgb(s.slice(0,7)):[150,140,120]}return VLC[n]}
+function vlRamp(L,f){f=clamp(isFinite(f)?f:0,0,1)*(L.length-1);const i=Math.min(L.length-2,Math.floor(f)),u=f-i,a=vlRGB(L[i]),b=vlRGB(L[i+1]);return a.map((v,j)=>Math.round(v+(b[j]-v)*u))}
+// living standard 0..20 as a 0..1 position on the five-step scale (Destitute <5, Poor <8, Modest <12, Comfortable <16, Prosperous)
+function solPos(v){const P=[2.5,6.5,10,14,18];if(v<=P[0])return 0;for(let i=1;i<5;i++)if(v<=P[i])return(i-1+(v-P[i-1])/(P[i]-P[i-1]))/4;return 1}
+var SOL5=['sol-0','sol-1','sol-2','sol-3','sol-4'];
+// building chips jump to the build list of the selected state (or your capital)
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-bchip]');if(!c||player<0)return;const k=c.dataset.bchip;
+  if(!sel||sel.owner!==player){const cap=S[NAT[player].cap];if(cap)select(cap)}
+  setTimeout(()=>{const b=$('panel').querySelector(`[data-b="${k}"]`);if(b){b.scrollIntoView({block:'center',behavior:'smooth'});b.classList.add('vl-flash');setTimeout(()=>b.classList.remove('vl-flash'),1400)}},60)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-bchip]')){e.preventDefault();e.target.click()}});
+// ---- help card: an icon for what each key opens, and for each tip
+{const M={Space:'pause','1':'play',M:'market',N:'nation',R:'research',P:'politics',D:'diplomacy',V:'lens',L:'ledger',J:'journal','←':'map','[':'map',Esc:'close','?':'help'};
+ for(const dt of $('help').querySelectorAll('dt')){const k=dt.querySelector('kbd'),ic=k&&M[k.textContent.trim()],dd=dt.nextElementSibling;if(ic&&dd&&dd.tagName==='DD'&&!dd.querySelector('.ic'))dd.insertAdjacentHTML('afterbegin',icon(ic,16))}
+ const T={Building:'build',People:'population',Laws:'politics',Diplomacy:'diplomacy',Claims:'claim',Capital:'globe',Markets:'market',Balance:'scales'};
+ for(const li of $('help').querySelectorAll('.tips li')){const b=li.querySelector('b'),ic=b&&T[b.textContent.split(/[ :]/)[0]];if(ic&&!li.querySelector('.ic'))li.insertAdjacentHTML('afterbegin',icon(ic,16))}}
+// ---- journal: ambitions and great works, drawn with motifs, rewards and progress
+var AMBIC={coal:'pickaxe',mill:'b-textile',rail:'train',gold:'gold',bread:'grain',work:'worker',learn:'book',land:'claim',steel:'steel',sol:'sol',gdp:'factory',chest:'treasury',bank:'bank',abroad:'globe',power:'electricity',motor:'autos',science:'rp',corner:'market',first:'crown'};
+var WONIC={obs:'tower',palace:'palace',canal:'ship',trans:'train'};
+// the painted illustration for each situation (event art), shown as a banner once the art ships
+var JART={hungry:'famine',smoke:'smoke',rail:'railway',labour:'strike',bank:'panic',indrev:'expo',exodus:'exodus',motor:'science',electric:'science',debt:'panic'};
+function rankRows(n,top){const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a));return rk.slice(0,top).map((o,i)=>`<div class="rkrow${o===n?' me':''}"><span>${i<3?`<span class="md${i+1}">${icon('medal',16)}</span>`:`<span style="display:inline-block;width:16px"></span>`} ${i+1}. ${flag(o)}${esc(o.short)}${o===n?' <span class="tn-fame" style="color:var(--fame);font-size:12px">(you)</span>':''}</span>${num(prestige(o),{icon:'prestige'})}</div>`).join('')}
+// ---- top bar: live tooltips with a breakdown for output, population and living standard
+function vlTopTips(n){if(!n)return;const vals={},my=ST.filter(t=>t.owner===n.id);let mig=0,un=0;for(const t of my){mig+=(t.mig||0)*52;if((t.sol||0)<5)un++;for(const g in t.prod||{})vals[g]=(vals[g]||0)+(t.prod[g]||0)*(price[g]||0)}
+  const top=Object.entries(vals).filter(e=>e[1]>0&&G[e[0]]).sort((a,b)=>b[1]-a[1]).slice(0,3),tt=solTone(n.sol||0);
+  $('sGdp').closest('.stat').dataset.tip=`<b>Output per week</b>${money(n.gdp||0)} a week at today's prices.${top.length?'<br>Most valuable goods:<br>'+top.map(([g,v])=>`${goodIcon(g,14)} ${G[g][0]} · ${money(v)}/wk`).join('<br>'):''}`;
+  $('sPop').closest('.stat').dataset.tip=`<b>Population</b>${popS(n.pop||0)} people in ${my.length} states.<br>${icon('migration',14)} Migration ${delta(mig,{fmt:'pop',unit:' a year'})}`;
+  $('sSol').closest('.stat').dataset.tip=`<b>Living standard · ${tt.word}</b>${(n.sol||0).toFixed(1)} of 20. Below 5 a state grows restless.${un?`<br><span style="color:var(--neg)">${icon('unrest',14)} ${un} state${un>1?'s':''} below 5</span>`:''}<br><span class="sm">Click a state for what lifts or lowers it there.</span>`}
+// ---- map legend rows: swatch, name, range
+function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="background:${c}"></i><span>${l}</span><em>${r||''}</em>`).join('')}</div>`}
 
 
 
