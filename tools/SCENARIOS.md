@@ -87,7 +87,9 @@ scenReg({
 `x.mod(target,{id,name,icon,desc,weeks,fx})` (addMod), `x.world(fn)` every live state, `x.owned(fn)`,
 `x.lv(k)` player levels of a building, `x.queued(k,t)` queued projects, `x.prod(good)` weekly output,
 `x.levels()` all player levels, `x.canBuild(t,k)` ('' = allowed, else the reason),
-`x.build(t,k)` queue one level as the player would (pays). Raw: `x.NAT, x.ST, x.S, x.G, x.B, x.avail, x.util`.
+`x.build(t,k)` queue one level as the player would (pays), `x.freeze(k)` rivals may not add levels of `k` (every
+foreign deposit for it is capped at what is built now). Raw: `x.NAT, x.ST, x.S, x.G, x.B, x.avail, x.util`,
+`x.prices` (the price table; `x.price(g,v)` is the setter).
 `x.start` = figures taken right after setup: `{gdp,levels,farms,iron,grain}` (grain = its price).
 
 ## The hand-made scenarios (all Cascoren)
@@ -123,9 +125,9 @@ How to play card in game (the Help button). Finished chapters are ticked in loca
 
 | # | id | setup | steps (goal) |
 |---|---|---|---|
-| 1 | `feed` | a third of all farms gone | open the exchange; point at grain; 3 farm levels; grain under 140% |
+| 1 | `feed` | a third of all farms gone; rivals build no farms (`freeze('farm')`) | open the exchange; point at grain; queue 3 farm levels; the 3 new levels open (success card: farm levels, grain you grow, grain price) |
 | 2 | `mine` | as `coal-unused` | click Garranova; open its Buildings screen; build a coal mine; mine 1 coal a week |
-| 3 | `chain` | as `iron-short` | point at iron on the steel works page; (read) the bottleneck; 2 iron mine levels; 6 steel a week |
+| 3 | `chain` | as `iron-short`; rivals open no iron mines (`freeze('iron')`) | point at iron ore on the steel works page; (read) the bottleneck; queue 2 iron mine levels; both open and steel reaches 5 a week |
 | 4 | `pm` | power loom known, 3 textile mills in Jorosum, owners do not choose | open the Weaving method; pick Power looms; 6 weeks of retooling (before/after table) |
 | 5 | `law` | public schools known | open Policies; (read) who holds power; campaign for Public schools; it becomes law (about 30 weeks) |
 | 6 | `trade` | 3 mills in Jorosum, cotton plantations gone except Marane, Joror at relations 45 | open Diplomacy; trade pact with Joror; invest in a cotton plantation in Marane; it opens |
@@ -138,6 +140,24 @@ The card keeps clear of an open screen and the state panel; with no room between
 from the control Show me points at. On a phone it sits at the bottom, or at the top when that control is low.
 First-time hints are muted while a chapter runs. Loading any scenario or chapter during a normal game saves that
 game first.
+
+Chapters 1 and 3 freeze rival building of the good in question, so a run with no player action cannot win them
+(checked: `feed` stays on its last step for 52 weeks; `chain` keeps steel at about 3 a week). Their last goals need the
+player's own new levels open, so skipping the build step does not win them either.
+
+## Saving while a scenario runs (contract for the save package)
+
+A practice world (any scenario or chapter) is never saved. While `typeof scenActive==='function'&&scenActive()`:
+
+- the Save button shows "Practice worlds are not saved. Your own game is safe." instead of saving
+  (a capture-phase click listener in js-tut; the button itself is not changed);
+- `store.get/set/del` are redirected to no-ops, so the old single-slot `saveGame`/autosave writes nothing;
+- the scenario card, chapter card and both end cards carry a "Practice world · not saved" tag or line.
+
+The save package must do the same for its own storage: **skip rolling autosaves and manual slot saves while
+`scenActive()` is true** (it does not go through `store`, so the redirect does not protect it), and loading a slot
+or a file should leave scenario mode (simplest: store the chosen slot, then `location.reload()` and load it at boot,
+or call `applySave` after a reload). Leaving a scenario is always a page reload (Title button).
 
 Chapter format (in `TCH`):
 
@@ -168,6 +188,11 @@ hints once a week, with at least 6 weeks between economy hints. One card at a ti
 (localStorage `lon_hints` = `{seen:{k:1},off:bool}`), never while the first-run guide runs, the title screen
 is open or `tutHintsMute(true)` is set. Buttons: Show me, Got it, Turn hints off. The switch also sits on the
 How to play card (#tutHelpRow) and in Options via `optReg({id:'hints',...})` when the bq package is present.
+An open economy hint is checked again every week: it goes away when its situation has passed (`keep(c)` if the
+hint has one, else `when(n)`), and its numbers are redrawn otherwise. A decision on screen comes first: an open
+economy hint steps aside for the `event` hint. `depfull` only fires for a deposit the player has added levels to
+since hints first looked at this game (starting buildings do not count), and points at the state panel only when
+that state is selected.
 API: `tutHintShow(k,force)`, `tutHintHide()`, `tutHintsOn(bool)`, `tutHintsReset()`.
 
 ## Randomness
