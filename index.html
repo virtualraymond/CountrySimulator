@@ -1641,6 +1641,126 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 /* ---- end css-out ---- */
 /* spacer css */
 /* @@SLOT css-sbld: package sbld puts its CSS here */
+/* state buildings screen: wide window between the rail and the state panel; sector colours are categories (left edge of a card) */
+body.sbld-on #screen.open{width:auto;right:12px}
+body.sbld-on.panel-open #screen.open{right:398px}
+#sbld{--s-agr:#a8c66c;--s-ext:var(--gc-raw,#c9a27a);--s-man:var(--gc-industrial,#8fb0cc);--s-inf:var(--info,#7fb6d9);--s-gov:var(--tc-statecraft,#b994e0);font-size:13px}
+#panel .sb-btn{display:inline-flex;align-items:center;gap:6px;margin:4px 0 2px;padding:5px 12px 5px 9px;font-weight:700;letter-spacing:.04em}
+#panel .sb-btn .ic{color:var(--brassHi)}
+#panel .sb-rr{cursor:pointer;border-radius:4px}#panel .sb-rr:hover{background:#ffffff0a}
+.sb-rbar{position:relative;height:6px;margin:3px 0 1px;border-radius:3px;background:#05090c;box-shadow:inset 0 0 0 1px #6b512688;overflow:hidden}
+.sb-rbar i{position:absolute;top:0;bottom:0;left:0}.sb-rbar i.b{background:var(--label)}.sb-rbar i.q{background:repeating-linear-gradient(45deg,var(--info) 0 3px,transparent 3px 6px)}
+#sbld .tn-pos{color:var(--pos)}#sbld .tn-neg{color:var(--neg)}#sbld .tn-warn{color:var(--warn)}#sbld .tn-info{color:var(--info)}#sbld .tn-neutral{color:var(--neutral)}#sbld .tn-fame{color:var(--fame)}
+#panel .rri .tn-warn{color:var(--warn)}#panel .rri .tn-pos{color:var(--pos)}#panel .rri .tn-neutral{color:var(--neutral)}#panel .rri .tn-info{color:var(--info)}
+/* header */
+.sb-hd{display:grid;gap:10px;padding:2px 0 10px;border-bottom:1px solid #c9a24f33}
+.sb-id{display:flex;align-items:center;gap:12px}.sb-id svg:first-child{flex:none;box-shadow:0 0 0 1px #c9a24f,0 2px 6px #000a}
+.sb-nm{font:700 22px/1.15 Spectral,serif;color:#f0deb2;letter-spacing:.02em}
+.sb-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.sb-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 5px;border:1px solid #ffffff1f;border-radius:10px;background:#0000003a;font-size:12px;white-space:nowrap;color:var(--ink)}
+.sb-chip.dim{color:var(--dim)}.sb-chip .ic{color:var(--label)}.sb-chip.tn-neg,.sb-chip.tn-neg .ic{color:var(--neg);border-color:#ec6f5e66}.sb-chip.tn-fame .ic{color:var(--fame)}.sb-chip.tn-info{color:var(--info)}
+.sb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px}
+.sb-hd>*{min-width:0}
+/* state switcher: your states with spare hands, unused deposit levels and best payback */
+.sb-swr{display:flex;align-items:center;gap:4px;min-width:0}.sb-swr>.sb-swl{flex:none;font:700 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label);margin-right:2px}
+.sb-swr>button.sb-nav{flex:none;padding:3px 7px;min-height:0}
+.sb-sw{display:flex;gap:4px;overflow-x:auto;min-width:0;flex:1;padding:1px 1px 4px;scrollbar-width:thin}
+.sb-swc{flex:none;display:grid;gap:1px;padding:3px 8px;min-height:0;text-align:left;font-size:11.5px;line-height:1.2}.sb-swc>b{font:700 12.5px Spectral,serif;white-space:nowrap}
+.sb-swc>span{display:flex;gap:7px;white-space:nowrap;font-variant-numeric:tabular-nums}.sb-swc>span>i{font-style:normal;display:inline-flex;align-items:center;gap:2px}
+.sb-swc.sb-cur{box-shadow:inset 0 0 0 1px var(--brassHi),0 0 0 1px #c9a24f66;background:linear-gradient(180deg,#3a3020,#1d1810);border-color:var(--brassHi)}.sb-swc.sb-cur>b{color:var(--brassHi)}
+/* output breakdown on a card: each factor that holds the plant below full output; the lowest is what limits it */
+.sb-fx{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;font-variant-numeric:tabular-nums}.sb-fx>span{display:inline-flex;align-items:center;gap:2px}.sb-fx>span.lim{font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.sb-opt.fh{opacity:.86}.sb-sv.dim{color:var(--dim)}
+.sb-lnk{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.sb-lnk:hover{color:var(--brassHi)}
+.sb-st{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:4px;background:linear-gradient(180deg,#ffffff08,#0000);box-shadow:inset 0 0 0 1px #c9a24f26;min-width:0}
+.sb-st>div{display:flex;flex-direction:column;min-width:0}.sb-st b{font:700 17px/1.1 Spectral,serif;font-variant-numeric:tabular-nums;white-space:nowrap}.sb-st b small{font:600 11px Inter;color:var(--dim)}
+.sb-st .lbl{font:700 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}.sb-sub{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* summary */
+.sb-sum{display:grid;grid-template-columns:1.3fr 1.3fr .8fr;gap:8px 14px;margin:10px 0 4px;padding:10px 12px;border-radius:4px;background:#0a10148c;box-shadow:inset 0 0 0 1px #c9a24f33}
+.sb-sl{display:flex;align-items:center;gap:5px;font:700 10.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label);margin-bottom:5px}
+.sb-chips{display:flex;flex-wrap:wrap;gap:4px}.sb-gl{cursor:pointer}.sb-src{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.05em;margin-left:2px}
+.sb-lab{font-weight:600}
+.sb-adv{grid-column:1/-1;display:grid;gap:4px;padding-top:8px;border-top:1px solid #c9a24f26}
+.sb-adl{display:flex;gap:8px;align-items:flex-start;padding:5px 9px;border-left:3px solid currentColor;border-radius:3px;background:#ffffff08}.sb-adl span{color:var(--ink)}.sb-adl .ic{flex:none;margin-top:1px}
+.sb-adl.tn-pos{background:var(--pos-bg)}.sb-adl.tn-warn{background:var(--warn-bg)}.sb-adl.tn-info{background:var(--info-bg)}
+/* collapsible sections */
+.sb-sec>summary{list-style:none;cursor:pointer}.sb-sec>summary::-webkit-details-marker{display:none}
+.sb-sec>summary h3{margin:18px 0 9px}
+.sb-chev{order:4;width:8px;height:8px;border-right:2px solid var(--label);border-bottom:2px solid var(--label);transform:rotate(45deg);margin:0 4px 3px 2px;transition:transform .15s}
+details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
+.sb-intro{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12.5px;margin-bottom:8px}.sb-intro>span{flex:1}.sb-intro>.ic{flex:none;color:var(--info)}
+.sb-sv{flex:none;display:inline-flex;align-items:center;gap:6px}
+.sb-hint{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:12.5px}
+/* deposits */
+.sb-deps{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.sb-dep{display:flex;gap:10px;padding:9px 10px;border-radius:4px;background:linear-gradient(180deg,#1d2c36,#121b22);box-shadow:inset 0 0 0 1px #c9a24f33,0 2px 6px #0006;border-left:3px solid var(--s-ext)}
+.sb-dep.unused{box-shadow:inset 0 0 0 1px #e3a55a66,0 2px 6px #0006;border-left-color:var(--warn)}
+.sb-link{flex:none;display:flex;flex-direction:column;align-items:center;gap:0}
+.sb-art{position:relative;display:inline-grid;place-items:center;cursor:pointer;border-radius:50%}
+.sb-cnt{position:absolute;right:-4px;bottom:-2px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;display:grid;place-items:center;font:700 11.5px Inter;color:var(--inkD);background:var(--parch);box-shadow:0 0 0 1px #6b5126,0 1px 2px #000a}
+.sb-ar{color:var(--label);line-height:0;margin:-2px 0}.sb-ar .ic{transform:rotate(180deg)}
+.sb-dm{flex:1;min-width:0;display:grid;gap:4px;align-content:start}
+.sb-dt{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.sb-dt>b{font:700 16px Spectral,serif}.sb-dt .ptag{margin-left:auto}
+.sb-df{font-size:12px;color:var(--dim);display:flex;gap:8px;flex-wrap:wrap}
+.sb-slots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;height:12px}
+.sb-slots i{border-radius:2px;background:#05090c;box-shadow:inset 0 0 0 1px #86d68f66}
+.sb-slots i.sb-tb{background:linear-gradient(180deg,#e3c98f,#a8853f);box-shadow:inset 0 1px 0 #fff6}
+.sb-slots i.sb-tq{background:repeating-linear-gradient(45deg,var(--info) 0 3px,#0c1a24 3px 6px)}
+.sb-slots i.sb-tx{box-shadow:inset 0 0 0 1px var(--info)}.sb-slots i.sb-to{background:var(--neg)}
+.sb-slotb{position:relative;height:12px;border-radius:3px;background:#05090c;box-shadow:inset 0 0 0 1px #86d68f66;overflow:hidden}
+.sb-slotb i{position:absolute;top:0;bottom:0;left:0}.sb-slotb i.b{background:linear-gradient(180deg,#e3c98f,#a8853f)}.sb-slotb i.q{background:repeating-linear-gradient(45deg,var(--info) 0 3px,transparent 3px 6px)}
+.sb-dn{font-size:12.5px}.sb-dn>b{font-weight:700}
+.sb-unused{display:flex;gap:6px;align-items:flex-start;padding:4px 8px;border-radius:3px;background:var(--warn-bg);color:var(--ink);font-size:12.5px;border-left:3px solid var(--warn)}.sb-unused .ic{color:var(--warn);flex:none;margin-top:1px}
+.sb-room{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.sb-dk{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--dim);align-items:center}.sb-dk>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+#sbld img.art{display:inline-block;object-fit:contain;border-radius:0}#sbld .sb-link img.art{width:52px;height:52px}#sbld .sb-ch img.art{width:56px;height:56px}#sbld .sb-oart img.art{width:40px;height:40px}.sb-dk b{font-variant-numeric:tabular-nums}
+.sb-arr,.sb-arr2 .ic{transform:rotate(90deg);color:var(--label)}
+.sb-g{display:inline-flex;cursor:help}
+.sb-da{display:flex}
+.sb-bb{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;text-align:left;padding:5px 10px}.sb-bb small{display:inline-flex;align-items:center;gap:2px;opacity:.85;font-weight:400}.sb-bb em{font-style:normal;font-size:11px;color:var(--warn);width:100%}
+/* building cards */
+.sb-bld{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;color:var(--dim)}.sb-bld>span{flex:1}.sb-bld b{color:var(--ink)}.sb-bld button{display:inline-flex;align-items:center;gap:5px}
+.sb-sech{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:12px 0 6px;padding-bottom:3px;border-bottom:2px solid var(--sc,#c9a24f55)}
+.sb-sech>span:first-child{display:inline-flex;align-items:center;gap:6px;font:700 15px Spectral,serif;color:var(--sc)}.sb-sech .sm{display:inline-flex;align-items:center;gap:3px}
+.s-agr{--sc:var(--s-agr)}.s-ext{--sc:var(--s-ext)}.s-man{--sc:var(--s-man)}.s-inf{--sc:var(--s-inf)}.s-gov{--sc:var(--s-gov)}
+.sb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.sb-card{display:flex;flex-direction:column;gap:6px;padding:9px 10px 8px;border-radius:4px;background:linear-gradient(180deg,#1d2c36,#121b22);box-shadow:inset 0 0 0 1px #c9a24f33,0 2px 6px #0006;border-left:3px solid var(--sc);min-width:0}
+.sb-card.idle{opacity:.85;border-left-color:var(--neg)}
+.sb-ch{display:flex;gap:10px;align-items:center}
+.sb-lv{position:absolute;left:-4px;top:-3px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;display:grid;place-items:center;font:700 12px Inter;color:var(--inkD);background:var(--parch);box-shadow:0 0 0 1px #6b5126,0 1px 2px #000a}
+.sb-cm{flex:1;min-width:0;display:grid;gap:3px}
+.sb-cn{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.sb-cn>b{font:700 15.5px Spectral,serif;cursor:pointer}.sb-cn>b:hover{color:var(--brassHi)}
+.sb-use{display:flex;align-items:center;gap:7px}.sb-use .bar{flex:1;margin:0}.sb-use>span{font:700 12px Inter;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.sb-why{font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-rec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:4px 7px;border-radius:3px;background:#0000002e;font-size:12.5px;font-variant-numeric:tabular-nums}
+.sb-io{display:inline-flex;align-items:center;gap:3px}.sb-io.out{font-weight:700}
+.sb-kv{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 8px;font-size:12px}
+.sb-kv>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.sb-kv .ic{color:var(--label)}.sb-kv small{color:var(--dim)}.sb-kv b{font-variant-numeric:tabular-nums}
+.sb-card .pm-chips{padding:0;border:0}
+.sb-cq{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--info)}.sb-cq .bar{flex:1;margin:0;height:7px}
+.sb-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:2px}.sb-act button{padding:4px 9px;font-size:12px}
+.sb-cl{display:inline-flex;align-items:center;gap:4px;color:var(--dim)}.sb-cl.arm{color:#fff;background:linear-gradient(180deg,#8a3324,#4a180e);border-color:var(--neg)}
+/* build options */
+.sb-ohd{font-size:12px;color:var(--dim);margin-bottom:6px}
+.sb-opt{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:6px 10px;padding:6px 8px;border-bottom:1px solid #c9a24f1c}
+.sb-opt:hover{background:#ffffff06}.sb-opt.lock{opacity:.78;grid-template-columns:44px minmax(0,1fr) auto}.sb-opt.lock img{filter:grayscale(.7) drop-shadow(0 2px 2px #000a)}
+.sb-oart{cursor:pointer;display:grid;place-items:center}
+.sb-om{display:grid;gap:2px;min-width:0}.sb-on{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sb-on>b{font:700 14.5px Spectral,serif}
+.sb-od{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px}.sb-od>span,.sb-pb{display:inline-flex;align-items:center;gap:3px;font-weight:600}
+.sb-or{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;font-size:11.5px}
+.sb-in{display:inline-flex;align-items:center;gap:2px}.sb-in i{font-style:normal}
+.sb-on2{display:grid;gap:1px;font-size:12px;color:var(--dim);text-align:right}.sb-on2>span{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}
+.sb-ob{display:inline-flex;align-items:center;gap:5px;padding:6px 12px}
+.sb-lk{margin-top:10px}.sb-lk>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12.5px;padding:4px 0}.sb-lk>summary::-webkit-details-marker{display:none}.sb-lk>summary .sb-chev{order:0;margin-left:4px}
+.sb-foreign{margin-top:12px}
+@media(max-width:1100px){.sb-sum{grid-template-columns:1fr 1fr}.sb-sum>.sb-sc:nth-child(3){grid-column:1/-1}}
+@media(max-width:760px){body.sbld-on #screen.open,body.sbld-on.panel-open #screen.open{left:0;right:0;width:auto}
+ #sbld{font-size:12.5px}#scrBody>#sbld{padding:10px 10px 18px}
+ .sb-nm{font-size:19px}.sb-swr>.sb-swl{display:none}.sb-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-st{padding:5px 6px}.sb-st b{font-size:15px}
+ .sb-sum{grid-template-columns:1fr;padding:8px}.sb-deps,.sb-grid{grid-template-columns:1fr}
+ .sb-intro{flex-wrap:wrap}.sb-kv{grid-template-columns:repeat(2,auto)}
+ .sb-opt{grid-template-columns:36px minmax(0,1fr) auto}.sb-opt .sb-on2{grid-column:2;grid-row:2;display:flex;gap:10px;justify-content:flex-start}.sb-opt .sb-ob{grid-column:3;grid-row:1/3}
+ .sb-opt.lock .sb-on2{grid-column:2/4}.sb-oart img,.sb-oart svg{width:34px;height:34px}}
 /* ---- end css-sbld ---- */
 /* painted art: images keep their box before they load (width/height attributes + these sizes), so nothing shifts */
 img.art{display:inline-block;vertical-align:middle;flex:none;object-fit:contain;user-select:none;-webkit-user-drag:none}
@@ -2627,13 +2747,13 @@ function stateEco(t,S2,D2){{const rr=t.infra?recipe(t,'rail'):null;t.infraB=(t.i
   const wf=t.pop*.42;t.eff=jobs>0?Math.min(1,wf/jobs):1;t.jobs=jobs;t.wf=wf;
   // when hands are short, farms and fishing wharves are staffed first: people must eat
   const fj=(sf.farm||0)+(sf.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;
-  let va=0,div=0,vP=0,vT=0,vW=0,vS=0;const ad={};t.prod={};const u=t.use={},add=(g,q)=>{D2[g]+=q;u[g]=(u[g]||0)+q};
+  let va=0,div=0,vP=0,vT=0,vW=0,vS=0;const ad={};t.prod={};t.bv={};const u=t.use={},add=(g,q)=>{D2[g]+=q;u[g]=(u[g]||0)+q};
   for(const k in t.b){const lv=t.b[k];if(!lv||!sf[k])continue;const d=recipe(t,k);const va0=va;const nn=nn0;let m=(PANIC>0?(nn&&nn.calm===lastPanic?.98:1-(hasT(nn,'bank')?.06:.14)*(nn&&nn.calm===-lastPanic?.5:1)*panicMul(nn)):1)*(nn&&nn.brun>week?.93:1)*igsMul(t,k)*(1-.4*(t.unr||0))*(1+t.infraB)*(1+techMul(nn,k,t))*polOut(nn,t,k)*(1+(pactRate(nn)+modSum(nn,t,'pact'))*pactN(nn))*wonOut(nn)*seasonMul(k,nn)*(lv>=10&&IND.includes(k)?1.05:1)*modOut(nn,t,k)*pmRt(t,k);
     const ef=k==='farm'||k==='fish'?efF:efO,ut=utilOf(d),rtm=pmRt(t,k);let mp=m;m*=ef*ut; // mp: what the plant could make fully staffed and busy
     let tv=0;for(const g in d.in)tv+=d.in[g]*price[g];for(const g in d.in||{}){const iq=d.in[g],pf=1-.65*(1-avail[g])*(tv>0?iq*price[g]/tv:1);m*=pf;mp*=pf;/* a short input hurts in proportion to its share of the input bill; a retooling plant runs, and buys, at part throughput */add(g,iq*lv*t.eff*ut*rtm);va-=iq*lv*t.eff*ut*rtm*price[g]*tp(nn,g)}
-    const bo=1;
+    const bo=1,vin=va0-va;
     for(const g in d.out){const q=d.out[g]*lv*m*bo;CPOT[g]=(CPOT[g]||0)+d.out[g]*lv*mp*bo;CPLV[g]=(CPLV[g]||0)+lv;S2[g]+=q;va+=q*pOut(nn,g);t.prod[g]=(t.prod[g]||0)+q}
-    {const vk=va-va0,f=d.fx;vP+=vk*f.pool;vT+=vk*f.treas;vW+=vk*f.wage;if(f.treas>0)vS+=vk} // ownership: investor pool, treasury share, wages
+    {const vk=va-va0,f=d.fx;t.bv[k]=[vk,vin,m*bo*lv]; /* sbld hook: value added, input bill, output scale */vP+=vk*f.pool;vT+=vk*f.treas;vW+=vk*f.wage;if(f.treas>0)vS+=vk} // ownership: investor pool, treasury share, wages
     if(t.fi&&t.fi[k])div+=Math.max(0,va-va0)*Math.min(1,t.fi[k]/lv)*(.5+divOf(player));
     if(t.ao&&t.ao[k])for(const id in t.ao[k])ad[id]=(ad[id]||0)+Math.max(0,va-va0)*Math.min(1,t.ao[k][id]/lv)*(.5+divOf(+id))}
   t.div=div;t.adiv=ad;t.vaPool=vP;t.vaTreas=Math.max(0,vT);t.vaState=Math.max(0,vS);t.gdpW=Math.max(0,vW);
@@ -3492,9 +3612,9 @@ function ui(){grpBar();$('date').textContent=`${date.getDate()} ${MON[date.getMo
     $('sTreas').innerHTML=`${money(n.treas)}${delta(n.inc||0,{fmt:'int'})}`;
     $('sGdp').textContent=money(n.gdp);$('sPop').textContent=popS(n.pop||0);$('sSol').innerHTML=`<span style="color:${solTone(n.sol||0).col}">${(n.sol||0).toFixed(1)}</span><span class="s20"> / 20</span>`;{const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;$('sPres').innerHTML=`<span class="${rk<=3?'rk':''}">#${rk}</span> · ${f0(prestige(n))}`;const pi=$('sPres').closest('.stat').querySelector('.tw-ic');if(pi){pi.classList.toggle('medal',rk<=3);if(pi.dataset.ic!==(rk<=3?'medal':'prestige')){pi.dataset.ic=rk<=3?'medal':'prestige';pi.innerHTML=icon(pi.dataset.ic,18)}}}}
   if($('panel').style.display==='block'&&!panelHover)sel?panel():nationPanel==='pm'?pmOverview(1):nationPanel==='good'&&goodCur&&goodPanel(goodCur);
-  scrRefresh('market',market);scrRefresh('nat',showNation);if(typeof bldRefresh==='function')bldRefresh()}
+  scrRefresh('market',market);scrRefresh('nat',showNation);if(typeof bldRefresh==='function')bldRefresh();if(typeof sbldTick==='function')sbldTick()}
 let panelHover=false;$('panel').addEventListener('pointerenter',()=>panelHover=true);$('panel').addEventListener('pointerleave',()=>{panelHover=false});
-function resRow(k,r,t){const c=goodCol(k),tot=r.tot,mx=Math.max(8,tot);
+function resRow(k,r,t){if(typeof sbldResRow==='function'&&t)return sbldResRow(k,r,t);const c=goodCol(k),tot=r.tot,mx=Math.max(8,tot);
   // technology can let a state work more than its surveyed deposits (fertiliser, far fishing grounds, deep wells)
   const bk=Object.keys(B).find(b=>B[b].res===k),o=t&&t.owner>=0?NAT[t.owner]:null,cap=bk&&o&&r.disc?depCap(o,bk,r,t):r.disc,ex=cap>r.disc?` · <span style="color:var(--pos)" title="Your technology lets this state hold ${cap} ${B[bk].n.toLowerCase()} levels">▲ room for ${cap}</span>`:'',rt=rarTone(r.disc),hid=tot-r.disc>0&&r.disc<tot;
   return`<div class="row rr">${goodTok(k,22)}<div><div class="rrn"><span>${G[k][0]}</span><span data-tip="<b>Deposit · ${r.disc} level${r.disc===1?'':'s'} known</b>Abundance ${rt.k} of 5">${pips(rt.k,5,rt.col)}</span></div><div class="bar"><i style="width:${r.disc/mx*100}%;background:${c}"></i><u style="left:${r.disc/mx*100}%;width:${(tot-r.disc)/mx*100}%"></u></div><div class="sm rri">${r.disc} found · ${hid?`<span style="color:var(--info)">${icon('survey',13)} more may lie hidden</span>${ex}`:ex?ex.slice(3):'fully surveyed'}</div></div>${priceTag(k)}</div>`}
@@ -3511,7 +3631,7 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   const res=Object.keys(t.res).filter(k=>t.res[k].tot>0);
   // hidden deposits shown only as "unsurveyed" hint
   const known=res.filter(k=>t.res[k].disc>0),hidden=res.filter(k=>!t.res[k].disc);
-  let h=`<button class="x" id="px">Close</button><h2>${esc(t.name)}</h2>
+  let h=`<button class="x" id="px">Close</button><h2>${esc(t.name)}</h2>${typeof sbldBtn==='function'?sbldBtn(t):''}
   <div class="sm">${own?flag(own,18):'<span class="chip" style="background:#ddd"></span>'}${own?esc(own.name):'Unclaimed province'} · ${t.terrain}${t.coast?' · Coastal':''}</div>${modRowHTML(t)}
   <div class="sthd">
    <div class="stat sst" data-tip="<b>People</b>${popS(t.pop)} living here${Math.abs(t.mig||0)>=.05?` · ${popS(Math.abs(t.mig)*52)} a year ${t.mig>0?'arriving':'leaving'}`:''}">${ringIcon('population',28)}<div><b>${popS(t.pop)}</b><span class="lbl">People</span>${Math.abs(t.mig||0)>=.05?`<span class="num" style="font-size:11.5px">${icon('migration',12)}${delta(Math.abs(t.mig)*52*(t.mig>0?1:-1),{fmt:'pop',unit:'/yr'})}</span>`:''}</div></div><div class="stat sst" data-tip="<b>Living standard · ${solTone(t.sol).word}</b>0 to 20. Below 5 the state grows restless.">${ringIcon('sol',28)}<div><b style="color:${solTone(t.sol).col}">${t.sol.toFixed(1)}</b><span class="lbl">Living std</span></div></div><div class="stat sst" data-tip="<b>Output per week</b>Everything this state makes in a week, at today's prices.">${ringIcon('gdp',28)}<div><b>${money(t.gdp)}</b><span class="lbl">Output/wk</span></div></div></div>
@@ -6161,6 +6281,268 @@ outInit();
 /* ---- end js-out ---- */
 /* spacer js */
 /* @@SLOT js-sbld: package sbld puts its new top-level code here */
+/* ---------- state buildings screen (pkg-sbld) ----------
+   One state's economy on one page: its deposits and the buildings that work them, every building with its numbers,
+   everything it could build ranked by payback, and a short summary with advice.
+   API
+     openStateScreen(sid)   sid = state id (or state object). Opens the Buildings screen (and selects the state).
+     closeStateScreen()
+     data-sbld="<stateId>"  on any element: a click opens the screen for that state (outliner, construction, panel rows).
+     Double-click on a state on the map opens it. The state panel header has a "Buildings" button (sbldBtn).
+     sbldBtn(t)             HTML of the state-panel header button
+     sbldResRow(k,r,t)      compact resource row for the state panel (found / built / room)
+     sbldTick()             refresh while open (called from ui())
+     sbldModel(t)           (also window.sbldModel) the numbers behind the screen (per building: value added, inputs, wage, use, jobs) for tests
+   Numbers come from the simulation: stateEco stores each building's weekly value added, input bill and output
+   multiplier in t.bv[k] = [valueAdded, inputCost, outputScale] (hook in stateEco); jobs from t.staff/t.wf;
+   payback from estProfit/costOf exactly as the build list and investors use them. */
+const SB={sid:-1,cl:'',clT:0,open:{},sw:{wk:-1,p:-1,m:{}}};
+const SB_PHONE=()=>matchMedia('(max-width:760px)').matches;
+const SB_SEC=[['agr','Agriculture','wheat','Farms, plantations and fishing: food and fibre from the land and sea'],
+  ['ext','Extraction','pickaxe','Mines, wells and logging camps: each level needs a level of deposit'],
+  ['man','Manufacturing','factory','Mills and works: no deposit needed, but they buy their inputs'],
+  ['inf','Services and infrastructure','b-rail','Railways, ports, levees and the exchange: they make nothing but help everything else'],
+  ['gov','Government','politics','Universities and hospitals: paid for by the treasury']];
+const SB_AGR=['farm','fish','cotton','rubber'],SB_INF=['rail','port','levee','exchange'],SB_GOV=['university','hospital'];
+function sbSec(k){const d=B[k];if(SB_AGR.includes(k))return'agr';if(SB_INF.includes(k))return'inf';if(SB_GOV.includes(k))return'gov';if(d&&d.res)return'ext';if(d&&d.svc)return'inf';return'man'}
+const sbSt=s=>typeof s==='object'&&s?s:S[+s];
+const sbAll=t=>{const L=[];for(const o of NAT)for(const c of o.q||[])if(c.s===t.id)L.push({c,o});return L};
+const sbWk=(o,t,c)=>Math.max(1,Math.ceil(c.left/Math.max(.05,conSpeed()*Math.max(.1,1+modSum(o,t,'build_speed')))));
+const sbM=v=>isFinite(v)?money(v):'—';
+const sbW=v=>isFinite(v)&&v>0?'£'+(v>=10?v.toFixed(0):v.toFixed(2)):'—'; // wage: £ per worker a week
+const sbTip=h=>` data-tip="${esc(h)}"`;
+const sbG=(g,s=16)=>`<span class="sb-g" data-good="${g}" tabindex="0"${sbTip(`<b>${G[g][0]}</b>£${price[g].toFixed(2)} now · normal £${G[g][1].toFixed(1)}`)}>${goodIcon(g,s)}</span>`;
+const sbQ=v=>{const a=Math.abs(v);return a>=100?f0(a):a>=10?a.toFixed(0):a>=1?a.toFixed(1):a.toFixed(2)};
+
+// ---- the numbers ----
+// staffing shares exactly as stateEco hands out workers: farms and fishing first, the rest share what is left
+function sbEff(t){const sf=t.staff||{},fj=(sf.farm||0)+(sf.fish||0),wf=t.wf||0,jobs=t.jobs||0,efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;return{efF,efO}}
+function sbB(t,k){const n=t.owner>=0?NAT[t.owner]:null,lv=t.b[k]||0,d=recipe(t,k),bv=(t.bv&&t.bv[k])||null,E=sbEff(t),ef=k==='farm'||k==='fish'?E.efF:E.efO;
+  const idle=modIdle(n,t,k),ut=utilOf(d),rt=pmRt(t,k),outs=Object.keys(d.out||{}).filter(g=>G[g]),ins=Object.keys(d.in||{}).filter(g=>G[g]&&d.in[g]>0);
+  let tv=0;for(const g of ins)tv+=d.in[g]*price[g];let pf=1;const short=[];for(const g of ins){const f=1-.65*(1-avail[g])*(tv>0?d.in[g]*price[g]/tv:1);pf*=f;if(f<.97)short.push(g)}
+  const full=staffOf(d)*lv,pay=idle?0:((t.staff||{})[k]||0),filled=pay*ef,va=bv?bv[0]:0,vin=bv?bv[1]:0,rev=va+vin;
+  const use=idle?0:(outs.length?ef*ut*pf*rt:ef*rt),q={};if(bv)for(const g of outs)q[g]=d.out[g]*bv[2];
+  const wage=filled>0?Math.max(0,va*(d.fx&&d.fx.wage!=null?d.fx.wage:1))/filled:0;
+  return{k,lv,d,n,ef,ut,rt,pf,short,idle,full,pay,filled,va,vin,rev,use,q,wage,outs,ins,margin:rev>0?va/rev:0}}
+function sbDep(t,g){const r=t.res[g],bk=BK.find(b=>B[b].res===g),o=t.owner>=0?NAT[t.owner]:null;
+  const built=bk?t.b[bk]||0:0,q=bk?sbAll(t).filter(x=>x.c.k===bk).length:0,cap=bk&&o&&r.disc?depCap(o,bk,r,t):r.disc,room=Math.max(0,cap-built-q);
+  return{g,r,bk,built,q,cap,room,hid:r.tot>r.disc&&!t.prospected,boost:cap>r.disc?cap-r.disc:0}}
+// national average wage (£ per worker a week) for comparison
+function sbNatWage(o){let a=0,w=0;for(const s of ST)if(s.owner===o.id){a+=s.gdpW??s.gdp??0;w+=s.wf||0}return w>0?a/w:0}
+function sbSrc(n,t,g){const loc=((t.prod||{})[g]||0)-((t.use||{})[g]||0);if(loc>.3)return['pos','made here',`${G[g][0]}: this state makes ${sbQ(loc)} a week more than it uses.`];
+  const nat=n&&n.net?n.net[g]||0:0;if(nat>.5)return['info','your states',`${G[g][0]}: your other states make a surplus of ${sbQ(nat)} a week.`];
+  return['warn','imported',`${G[g][0]}: your nation is short by ${sbQ(-nat)} a week and buys it abroad${n&&n.imp&&n.imp[g]&&pol(n,'trade')==='tariff'?' (your tariff makes it 20% dearer)':''}.`]}
+// every option, as the build list and the investors see it
+function sbOpts(n,t){const L=[],qq={};for(const x of sbAll(t))qq[x.c.k]=(qq[x.c.k]||0)+1;
+  for(const k of BK){const why=canBuild(n,t,k),soft=!why||why==='All builders busy'||why==='Not enough money',d=recipe(t,k),svc=k==='rail'||!!B[k].svc;let e=null,pb=null;
+    if(soft&&!svc){e=estProfit(n,t,k);pb=e.p>.5?costOf(n,k,t)/e.p:Infinity}
+    L.push({k,why,soft,svc,e,pb,cost:costOf(n,k,t),wk:wkShow(n,k,t),jobs:staffOf(d),d,q:qq[k]||0,gl:e&&e.uf<glutWarn(n)?Math.round(e.uf*100):null,hide:bldHide(n,t,k)})}
+  const rk=o=>!o.soft?4:o.svc?2:o.pb<Infinity?(o.e.free?1:1.5):3;
+  L.sort((a,b)=>rk(a)-rk(b)||(rk(a)<2?a.pb-b.pb:0)||BK.indexOf(a.k)-BK.indexOf(b.k));return L}
+function sbldModel(t){t=sbSt(t);if(!t)return null;const bs=Object.keys(t.b).filter(k=>t.b[k]).map(k=>sbB(t,k));return{t,bs,deps:Object.keys(t.res).filter(g=>t.res[g].disc>0).map(g=>sbDep(t,g))}}
+
+// ---- advice: the one or two things a player should know before building here ----
+function sbAdvice(n,t,deps,opts){const A=[],mine=n&&t.owner===n.id;if(!mine)return A;
+  const ok=o=>o&&o.soft,jl=(t.wf||0)-(t.jobs||0),E=sbEff(t),tight=jl<0&&(E.efO<.9||E.efF<1);
+  // short of hands: a new plant only takes workers from the others, so point at where hands are, not at "the best investment"
+  if(tight){A.push([9,'warn','worker',`Short of ${popS(-jl)} workers: plants here run ${Math.round(E.efO*100)}% staffed, so a new plant would only draw hands from the others. Every option below is marked "few hands".`]);
+    const sp=ST.filter(s=>s.owner===n.id&&!s.dead&&s!==t&&(s.wf||0)-(s.jobs||0)>=4).sort((a,b)=>(b.wf-b.jobs)-(a.wf-a.jobs)).slice(0,3);
+    if(sp.length)A.push([8,'info','map',`Spare hands in ${sp.map(s=>`<b data-sbld="${s.id}" class="sb-lnk">${esc(s.name)}</b> (${popS(s.wf-s.jobs)})`).join(', ')}: build there instead.`]);
+    else A.push([8,'info','map','None of your states has spare workers: grow the population (living standard draws migrants) or use methods that need fewer hands.']);
+    let lo=null;for(const k in t.b){if(!t.b[k]||!ownLv(t,k)||k==='rail'||B[k].svc)continue;const d=recipe(t,k);if(!Object.keys(d.out||{}).length)continue;const u=utilOf(d);if(u<.6&&(!lo||u<lo[1]))lo=[k,u,d]}
+    if(lo)A.push([7,'warn','minus',`${esc(B[lo[0]].n)}: the market takes only ${Math.round(lo[1]*100)}% of what it can make. Closing a level frees about ${f0(staffOf(lo[2])*staffF(lo[2]))}k workers for little lost output.`]);
+    else A.push([5,'info','gear','Methods that need fewer workers (the method chips on each card) stretch the hands you have.']);
+    const dp=deps.find(D=>D.bk&&D.room>0&&!D.built&&!D.q);if(dp)A.push([4,'neutral','pickaxe',`The ${G[dp.g][0].toLowerCase()} deposit is unused, but a ${esc(B[dp.bk].n.toLowerCase())} would run part-staffed until workers are free here.`]);
+    return A.sort((a,b)=>b[0]-a[0]).slice(0,3)}
+  for(const D of deps){if(!D.bk||D.room<1)continue;const o=opts.find(x=>x.k===D.bk),px=pxTone(D.g);if(!ok(o))continue;
+    const w=o.pb<Infinity?` (pays back in ~${Math.round(o.pb)} wk)`:'';if(o.gl!=null)continue;
+    if(px.k==='high'||px.k==='dear')A.push([9,'pos','pickaxe',`${G[D.g][0]} is ${px.word} (${Math.round(px.r*100)}% of normal) and ${D.room} deposit level${D.room>1?'s lie':' lies'} unused: build ${D.room>1?bPl(D.bk):'a '+B[D.bk].n.toLowerCase()}${w}.`]);
+    else if(!D.built&&o.pb<250)A.push([6,'info','pickaxe',`The ${G[D.g][0].toLowerCase()} deposit is unused: a ${B[D.bk].n.toLowerCase()} would pay back in ~${Math.round(o.pb)} wk.`])}
+  const best=opts.filter(o=>o.soft&&!o.svc&&o.pb<400&&o.gl==null&&o.e.free)[0];
+  if(best&&!A.some(a=>a[3].includes(B[best.k].n.toLowerCase())))A.push([7,'pos','coin',`Best investment here: ${B[best.k].n.toLowerCase()}, about ${money(best.e.p)} a week, pays back in ~${Math.round(best.pb)} wk.`]);
+  if(jl<0&&-jl>=4)A.push([8,'warn','worker',`Short of ${popS(-jl)} workers: plants here run a little short-staffed.`]);
+  else if(jl>=8&&jl>(t.wf||1)*.05)A.push([5,'info','worker',`${popS(jl)} people here have no paid work: a new plant would hire them and lift living standards.`]);
+  for(const k in t.b){if(!t.b[k]||k==='rail'||B[k].svc)continue;const u=utilOf(recipe(t,k));if(u<.5){A.push([4,'warn','idle',`${B[k].n} levels run at ${Math.round(u*100)}%: the market for ${Object.keys(recipe(t,k).out).map(g=>G[g][0].toLowerCase()).join(' and ')} is glutted. Do not add more.`]);break}}
+  if(!best&&!A.length)A.push([1,'neutral','info','Nothing here pays well at today\'s prices. Look at other states, or research better methods.']);
+  return A.sort((a,b)=>b[0]-a[0]).slice(0,3)}
+
+// ---- state switcher: your states side by side (spare hands, unused deposit levels, best payback); cached per week ----
+function sbStSum(n,s){const c=SB.sw;if(c.wk!==week||c.p!==player){c.wk=week;c.p=player;c.m={}}if(c.m[s.id])return c.m[s.id];
+  let un=0;for(const g in s.res){if(!s.res[g].disc)continue;const D=sbDep(s,g);if(D.bk)un+=D.room}
+  const best=sbOpts(n,s).filter(o=>o.soft&&!o.svc&&o.pb<Infinity&&o.gl==null)[0]||null;
+  return c.m[s.id]={jl:(s.wf||0)-(s.jobs||0),un,best}}
+function sbOwnStates(n){return n?ST.filter(s=>s.owner===n.id&&!s.dead).sort((a,b)=>b.pop-a.pop):[]}
+function sbSwHTML(n,t){const L=sbOwnStates(n);if(!L.length||(L.length===1&&L[0]===t))return'';const i=L.indexOf(t),pv=L[(i<0?0:i-1+L.length)%L.length],nx=L[(i+1)%L.length];
+  const ch=s=>{const m=sbStSum(n,s),b=m.best,jt=m.jl>=1?`<i class="tn-pos">${icon('worker',11)}+${popS(m.jl)}</i>`:m.jl<=-1?`<i class="tn-neg">${icon('worker',11)}−${popS(-m.jl)}</i>`:`<i class="tn-neutral">${icon('worker',11)}0</i>`;
+    const tip=`<b>${esc(s.name)}</b>${m.jl>=1?`${popS(m.jl)} spare workers`:m.jl<=-1?`Short of ${popS(-m.jl)} workers`:'Full employment'}<br>${m.un?`${m.un} unused deposit level${m.un>1?'s':''}`:'No unused deposit levels'}<br>${b?`Best: ${esc(B[b.k].n.toLowerCase())}, pays back in ~${Math.round(b.pb)} wk${b.e.free?'':' (few hands)'}`:'Nothing pays well here now'}<br><span class="sm">Click to switch · [ and ] step through your states</span>`;
+    return`<button class="sb-swc${s===t?' sb-cur':''}" data-sbld="${s.id}"${sbTip(tip)}><b>${esc(s.name)}</b><span>${jt}<i class="${m.un?'tn-warn':'tn-neutral'}">${icon('pickaxe',11)}${m.un}</i><i class="${b?(b.e.free?'tn-pos':'tn-warn'):'tn-neutral'}">${icon('coin',11)}${b?Math.round(b.pb)+'wk':'—'}</i></span></button>`};
+  return`<div class="sb-swr"><span class="sb-swl">Your states</span><button class="sb-nav" data-sbld="${pv.id}"${sbTip('<b>Previous state</b>Key [')}>‹</button><div class="sb-sw">${L.map(ch).join('')}</div><button class="sb-nav" data-sbld="${nx.id}"${sbTip('<b>Next state</b>Key ]')}>›</button></div>`}
+
+// ---- the screen ----
+function openStateScreen(sid){const t=sbSt(sid);if(!t||t.dead)return;SB.sid=t.id;if(sel!==t)select(t);openScreen('sbld',`${t.name} · Buildings`)}
+function closeStateScreen(){closeScreen('sbld')}
+function sbldTick(){const el=$('sbld');if(!el||el.style.display!=='block')return;scrRefresh('sbld',sbldRender)}
+function sbldBtn(t){if(!t)return'';return`<button class="sb-btn" data-sbld=""${t.id}"${sbTip('<b>Buildings of this state</b>Deposits and the buildings that work them, every plant with its numbers, and what to build next · double-click a state')}>${icon('factory',16)}<span>Buildings</span></button>`}
+function sbldResRow(k,r,t){const o=t&&t.owner>=0?NAT[t.owner]:null,D=sbDep(t,k),rt=rarTone(r.disc),nm=D.bk?B[D.bk].n:'';
+  const tip=`<b>${G[k][0]} · ${r.disc} level${r.disc===1?'':'s'} found</b>Each level of deposit lets the state hold one level of ${esc(nm.toLowerCase())}.${D.boost?` Technology raises the limit by ${D.boost}, to ${D.cap}.`:''} The deposit makes nothing until it is built on.${D.hid?' Geologists think more lies hidden: a survey may find it.':''}`;
+  const seg=D.cap>0?`<div class="sb-rbar"><i class="b" style="width:${D.built/D.cap*100}%"></i><i class="q" style="left:${D.built/D.cap*100}%;width:${D.q/D.cap*100}%"></i></div>`:'';
+  const txt=!o?`${r.disc} found`:!D.built&&!D.q?`<span class="tn-warn">Unused</span> · ${r.disc} found · room for ${D.room} ${esc(D.room===1?nm.toLowerCase():bPl(D.bk))}`:`${r.disc} found${D.boost?` <span class="tn-info">+${D.boost} tech</span>`:''} · ${D.built}${D.q?` (+${D.q})`:''} ${esc((D.built===1&&!D.q?nm:bPl(D.bk)).toLowerCase())} built · ${D.room?`<span class="tn-pos">room for ${D.room}</span>`:'<span class="tn-neutral">no room</span>'}`;
+  return`<div class="row rr sb-rr" data-sbld="${t.id}" role="button" tabindex="0"${sbTip(tip+'<br><span class="sm">Click for the Buildings screen.</span>')}>${goodTok(k,22)}<div><div class="rrn"><span>${G[k][0]}</span>${pips(rt.k,5,rt.col)}</div>${seg}<div class="sm rri">${txt}${D.hid?` · <span style="color:var(--info)">${icon('survey',12)} more hidden?</span>`:''}</div></div>${priceTag(k)}</div>`}
+
+function sbStat(ic,val,lbl,tip,sub){return`<div class="sb-st"${tip?sbTip(tip):''}>${ringIcon(ic,30)}<div><b>${val}</b><span class="lbl">${lbl}</span>${sub?`<span class="sb-sub">${sub}</span>`:''}</div></div>`}
+function sbSecHTML(key,ic,title,body,o){o=o||{};const def=!(SB_PHONE()&&o.phoneClosed),op=SB.open[key]!=null?SB.open[key]:def;
+  return`<details class="sb-sec" data-sbsec="${key}"${op?' open':''}><summary>${h3i(ic,title,{extra:(o.n!=null?`<span class="h3n">${o.n}</span>`:'')+'<i class="sb-chev"></i>'})}</summary><div class="sb-body">${body}</div></details>`}
+function sbBuildBtn(n,t,k,o){o=o||{};const why=n?canBuild(n,t,k):'Not your state',c=n?costOf(n,k,t):B[k].cost,w=n?wkShow(n,k,t):B[k].wk;
+  return`<button class="sb-bb${why||o.quiet?'':' pri'}" data-sbb="${k}" ${why?'disabled':''}${sbTip(`<b>${o.label||'Build a '+esc(B[k].n.toLowerCase())}</b>${icon('coin',13)} ${money(c)} · ${icon('timer',13)} ${w} weeks · ${f0(staffOf(recipe(t,k)))}k jobs when busy${why?`<div style="color:var(--warn)">${icon('lock',13)} ${esc(why)}</div>`:''}`)}>${icon(why?'lock':'build',15)}<span>${o.label||'Build'}</span><small>${icon('coin',12)}${money(c)} · ${w} wk</small>${why&&o.why!==false?`<em>${esc(why)}</em>`:''}</button>`}
+
+function sbHeader(n,t,own){const wf=t.wf||0,jobs=t.jobs||0,emp=Math.min(wf,jobs),jl=wf-jobs,ws=sbNatWage(own||{id:-9}),wg=wf>0?(t.gdpW??t.gdp??0)/wf:0,st=solTone(t.sol||0);
+  const rr=t.infra?recipe(t,'rail'):null,rmax=own?maxOf(own,'rail')+((t.xcap&&t.xcap.rail)||0):3;
+  const wfTip=`<b>Workforce · ${popS(wf)}</b>About 42% of the ${popS(t.pop)} people here can work.<br>${icon('worker',13)} ${popS(emp)} employed in plants${jl>0?`<br>${popS(jl)} without paid work: they scrape by on odd jobs and small plots (subsistence). New plants here would hire them.`:''}${jl<0?`<br><span style="color:var(--neg)">Plants want ${popS(-jl)} more workers than live here: they run part-staffed.</span>`:''}`;
+  const wTip=`<b>Average wage · ${sbW(wg)} a week</b>What the plants here earn per worker (value added per head of the workforce, jobless included).${ws?`<br>Your nation's average: ${sbW(ws)}.`:''}<br>Higher wages draw migrants and lift living standards.`;
+  const dec=t.dc&&DEC[t.dc]?`<span class="sb-chip"${sbTip(`<b>${esc(DEC[t.dc].n)}</b>${esc(DEC[t.dc].d)}<br>${money(decCost(t))} a week. Change it in the state panel.`)}>${icon('decree',14)}${esc(DEC[t.dc].n)} · ${money(decCost(t))}/wk</span>`:`<span class="sb-chip dim"${sbTip('<b>No decree</b>Pick one in the state panel: relief works, settlement, keeping the peace or public health.')}>${icon('decree',14)}No decree</span>`;
+  const un=(t.unr||0)>.02?`<span class="sb-chip tn-neg"${sbTip(`<b>Unrest ${Math.round(t.unr*100)}%</b>Output here −${Math.round(t.unr*40)}%. It grows while living standard is below 5.`)}>${icon('unrest',14)}Unrest ${Math.round(t.unr*100)}%</span>`:'';
+  return`<div class="sb-hd">${n?sbSwHTML(n,t):''}
+   <div class="sb-id">${own?flag(own,36):''}<div><div class="sb-nm">${esc(t.name)}</div><div class="sb-tags"><span class="sb-chip">${icon('map',14)}${own?esc(own.short):'Unclaimed'}</span><span class="sb-chip">${icon('mm-terrain',14)}${t.terrain}</span>${t.coast?`<span class="sb-chip"${sbTip('<b>Coastal</b>Fishing wharves and ports can be built here.')}>${icon('ship',14)}Coastal</span>`:''}${t.id===(own&&own.cap)?`<span class="sb-chip tn-fame">${icon('crown',14)}Capital</span>`:''}${dec}${un}</div></div></div>
+   <div class="sb-stats">
+    ${sbStat('population',popS(t.pop),'People',`<b>People · ${popS(t.pop)}</b>${Math.abs(t.mig||0)>=.05?`${popS(Math.abs(t.mig)*52)} a year ${t.mig>0?'arriving':'leaving'}.`:'Few arrive or leave.'}`)}
+    ${sbStat('worker',`${popS(emp)}<small> / ${popS(wf)}</small>`,'Employed',wfTip,jl>=1?`<span class="tn-warn">${popS(jl)} subsistence</span>`:jl<=-1?`<span class="tn-neg">▼ short ${popS(-jl)}</span>`:'<span class="tn-pos">full employment</span>')}
+    ${sbStat('coin',sbW(wg),'Wage / wk',wTip,ws>0&&wg>0?delta(wg/ws-1,{unit:' vs nation'}):'')}
+    ${sbStat('sol',`<span style="color:${st.col}">${(t.sol||0).toFixed(1)}</span>`,'Living std',`<b>Living standard · ${st.word}</b>0 to 20. Below 5 the state grows restless. The state panel explains why it is ${(t.sol||0).toFixed(1)}.`,`<span style="color:${st.col}">${st.word}</span>`)}
+    ${sbStat('gdp',money(t.gdp||0),'Output / wk','<b>Output per week</b>Everything this state makes in a week at today\'s prices, less what its plants buy.')}
+    ${sbStat('b-rail',`${t.infra||0}<small> / ${rmax}</small>`,'Railway',`<b>Railway · level ${t.infra||0} of ${rmax}</b>Every plant here makes ${Math.round((t.infraB||0)*100)}% more.${rr?` Each level adds about ${Math.round(rr.fx.infra*100)}%.`:''}`,t.infraB?`<span class="tn-pos">+${Math.round(t.infraB*100)}% output</span>`:'<span class="tn-neutral">no line</span>')}
+   </div>${modRowHTML(t)}</div>`}
+
+function sbSummary(n,t,own,deps,opts){const net=[];for(const g of GK){const v=((t.prod||{})[g]||0)-((t.use||{})[g]||0);if(Math.abs(v)>=.3)net.push([g,v,v*price[g]])}
+  const im=net.filter(x=>x[1]<0).sort((a,b)=>a[2]-b[2]).slice(0,4),ex=net.filter(x=>x[1]>0).sort((a,b)=>b[2]-a[2]).slice(0,4);
+  const gl=(x,imp)=>{const s=imp&&own?sbSrc(own,{prod:{},use:{}},x[0]):null;return`<span class="gchip sb-gl" style="--gc:var(--gc-${gcat(x[0])})" data-good="${x[0]}" tabindex="0"${sbTip(`<b>${G[x[0]][0]}</b>${imp?`This state uses ${sbQ(-x[1])} a week more than it makes (${money(-x[2])} at today's price).${s?' '+s[2].replace(/^[^:]+: /,''):''}`:`This state makes ${sbQ(x[1])} a week more than it uses (${money(x[2])} at today's price).`}`)}>${goodIcon(x[0],16)}${G[x[0]][0]} <b>${sbQ(Math.abs(x[1]))}</b>${s?`<i class="sb-src tn-${s[0]}">${s[0]==='warn'?'abroad':'home'}</i>`:''}</span>`};
+  const jl=(t.wf||0)-(t.jobs||0),lab=jl>=1?`<span class="tn-info">${icon('worker',14)} ${popS(jl)} spare workers</span>`:jl<=-1?`<span class="tn-neg">${icon('worker',14)} ▼ short ${popS(-jl)} workers</span>`:`<span class="tn-pos">${icon('worker',14)} full employment</span>`;
+  const A=sbAdvice(n,t,deps,opts);
+  return`<div class="sb-sum">
+   <div class="sb-sc"><div class="sb-sl">${icon('demand',14)}Needs from outside</div><div class="sb-chips">${im.length?im.map(x=>gl(x,1)).join(''):'<span class="sm">Nothing: it feeds itself.</span>'}</div></div>
+   <div class="sb-sc"><div class="sb-sl">${icon('supply',14)}Sends out</div><div class="sb-chips">${ex.length?ex.map(x=>gl(x,0)).join(''):'<span class="sm">No surplus yet.</span>'}</div></div>
+   <div class="sb-sc"><div class="sb-sl">${icon('worker',14)}Labour</div><div class="sb-lab">${lab}</div></div>
+   ${A.length?`<div class="sb-adv">${A.map(a=>`<div class="sb-adl tn-${a[1]}">${icon(a[2],16)}<span>${a[3]}</span></div>`).join('')}</div>`:''}</div>`}
+
+function sbDepHTML(n,t,own,D){const g=D.g,r=D.r,bk=D.bk,mine=n&&t.owner===n.id,nm=B[bk].n,d=recipe(t,bk),px=pxTone(g);
+  const ex=D.built?sbB(t,bk):null,e=mine?estProfit(n,t,bk):null,gl=e&&e.uf<glutWarn(n)?Math.round(e.uf*100):null,why=mine?canBuild(n,t,bk):'',soft=mine&&(!why||why==='All builders busy'||why==='Not enough money'),pb=e&&e.p>.5?costOf(n,bk,t)/e.p:Infinity;
+  const N=Math.max(D.cap,D.built+D.q,1),cells=N<=24;
+  const bar=cells?`<div class="sb-slots" style="--n:${N}">${Array.from({length:N},(_,i)=>`<i class="${i<D.built?'sb-tb':i<D.built+D.q?'sb-tq':i<D.cap?(i>=r.disc?'sb-tx':''):'sb-to'}"></i>`).join('')}</div>`
+    :`<div class="sb-slotb"><i class="b" style="width:${D.built/N*100}%"></i><i class="q" style="left:${D.built/N*100}%;width:${D.q/N*100}%"></i></div>`;
+  const ins=Object.keys(d.in||{}).filter(x=>G[x]&&d.in[x]>0),outs=Object.keys(d.out||{}).filter(x=>G[x]&&d.out[x]>0);
+  const rec=`${ins.length?ins.map(x=>`${sbG(x,14)}${sbQ(d.in[x])}`).join(' ')+` ${icon('up',12,'sb-arr')} `:''}${outs.map(x=>`${sbG(x,14)}${sbQ(d.out[x])}`).join(' ')}`;
+  const state=!D.built&&!D.q?`<div class="sb-unused">${icon('warning',15)}<span><b>Unused:</b> build ${/^[aeiou]/i.test(nm)?'an':'a'} ${esc(nm.toLowerCase())} to extract it. Until then the ${esc(G[g][0].toLowerCase())} stays in the ground.</span></div>`
+    :D.room?`<div class="sb-room tn-pos">${icon('plus',14)}Room for ${D.room} more level${D.room>1?'s':''}</div>`:`<div class="sb-room tn-neutral">${icon('check',14)}Deposit fully worked${D.boost?'':' · new technology may raise the limit'}</div>`;
+  const tip=`<b>${G[g][0]} deposit</b>${r.disc} level${r.disc===1?'':'s'} found. Each lets this state hold one level of ${esc(nm.toLowerCase())}.${D.boost?`<br>${icon('rp',13)} Technology adds ${D.boost}: limit ${D.cap}.`:''}${D.hid?'<br>'+icon('survey',13)+' More may lie hidden: survey the state.':t.prospected?'<br>Surveyed.':''}<br>Abundance ${rarTone(r.disc).k} of 5.`;
+  return`<div class="sb-dep${!D.built&&!D.q?' unused':''}">
+   <div class="sb-link"><span class="sb-art" data-good="${g}" tabindex="0"${sbTip(tip)}>${goodArt(g,52)}<b class="sb-cnt">${r.disc}</b></span><span class="sb-ar">${icon('up',16)}</span><span class="sb-art" data-bpage="${t.id}:${bk}" tabindex="0"${sbTip(`<b>${esc(nm)}</b>${D.built} level${D.built===1?'':'s'} built here${D.q?`, ${D.q} under construction`:''}.`)}>${bArt(bk,52)}<b class="sb-cnt">${D.built}</b></span></div>
+   <div class="sb-dm">
+    <div class="sb-dt"><b>${G[g][0]}</b> ${pips(rarTone(r.disc).k,5,rarTone(r.disc).col)} ${priceTag(g)}</div>
+    <div class="sb-df">${r.disc} found${D.hid?` <span class="tn-info">${icon('survey',13)} + hidden?</span>`:''}${D.boost?` <span class="tn-info"${sbTip(`<b>Technology</b>Your discoveries let this state work ${D.boost} more level${D.boost>1?'s':''} than the deposit alone.`)}>${icon('rp',13)} +${D.boost} by technology</span>`:''}</div>
+    ${bar}
+    <div class="sb-dn"><b>${esc(bPl(bk)[0].toUpperCase()+bPl(bk).slice(1))} ${D.built} / ${D.cap} built</b>${D.q?` · <span class="tn-info">${icon('construction',13)} ${D.q} under construction</span>`:''}${D.room&&(D.built||D.q)?` <span class="sm">(room for ${D.room} more)</span>`:''}</div>
+    ${state}
+    <div class="sb-dk"><span${sbTip('<b>One level, a week</b>What it uses and what it makes at full work, by its current methods.')}>${rec}</span>
+     ${ex&&ex.lv?`<span${sbTip(`<b>Now</b>${D.built} level${D.built>1?'s':''} add ${money(ex.va)} a week of value (output ${money(ex.rev)} less inputs ${money(ex.vin)}).`)}>${icon('coin',13)}<b class="${ex.va>=0?'tn-pos':'tn-neg'}">${sbM(ex.va/ex.lv)}</b>/lvl now</span>`:''}
+     ${mine&&soft?`<span${sbTip(`<b>A new level</b>The game's own estimate: about ${money(e.p)} a week at today's prices${e.free?'':', halved because the state is short of workers'}; it would run about ${Math.round(e.uf*100)}% busy.`)}>${icon('trend',13)}new ~<b class="${e.p>.5?'tn-pos':'tn-warn'}">${sbM(e.p)}</b>/wk${pb<Infinity?` · pays back ~${Math.round(pb)} wk`:''}</span>${!e.free?`<span class="tn-warn"${sbTip('<b>Short of workers</b>Not enough spare hands here: the estimate is halved.')}>${icon('worker',13)} few hands</span>`:''}${gl!=null?`<span class="tn-neg"${sbTip(`<b>Glutted market</b>Plants built or under way can make far more ${esc(G[g][0].toLowerCase())} than anyone buys; a new level would run about ${gl}% of the time.`)}>${icon('idle',13)} glutted</span>`:''}`:''}</div>
+    ${mine&&why!=='Deposit fully used'?`<div class="sb-da">${sbBuildBtn(n,t,bk,{label:`Build ${/^[aeiou]/i.test(nm)?'an':'a'} ${nm.toLowerCase()}`,quiet:gl!=null||(e&&!e.free)})}</div>`:''}
+   </div></div>`}
+
+function sbCardHTML(n,t,k,Q){const x=sbB(t,k),d=x.d,mine=n&&t.owner===n.id,lv=x.lv,svc=!x.outs.length,sec=sbSec(k);
+  // output = staffing x market x inputs x retooling; the smallest factor is what limits the plant (the state panel's "in use" is the market factor alone)
+  const F=svc?[]:[['worker','staffed',x.ef,`Limited by workers: ${Math.round(x.ef*100)}% staffed`,'Staffing: share of posts filled (farms and fishing are staffed first)'],
+    ['gauge','market',x.ut,`Limited by the market: it takes ${Math.round(x.ut*100)}% of capacity`,'Market: share of capacity buyers take (the state panel calls this "in use")'],
+    ...(x.ins.length?[['warning','inputs',x.pf,`Limited by inputs: short of ${x.short.length?x.short.map(g=>G[g][0].toLowerCase()).join(', '):'inputs'} on the exchange`,'Inputs: a short input cuts output in proportion to its share of the input bill']]:[]),
+    ['timer','retooling',x.rt,`Limited by retooling: ${Math.round(x.rt*100)}% for now`,'Retooling: a plant changing methods runs part-time']];
+  const tnF=v=>v<.6?'neg':v<.95?'warn':'pos',lim=F.filter(f=>f[2]<.995).sort((a,b)=>a[2]-b[2]);
+  const rs=x.idle?[['neg','idle','Idle: a modifier stops it']]:lim.map(f=>[tnF(f[2]),f[0],f[3]]);
+  const pct=Math.round(x.use*100),rTxt=rs.length?rs[0][2]:lv?'Running at full capacity':'';
+  const uTip=`<b>Output · ${pct}% of full</b>${x.idle?'<div class="tn-neg">Idle: a modifier stops it.</div>':`<div>${F.map(f=>`${f[1]} ${Math.round(f[2]*100)}%`).join(' × ')} = ${pct}%</div>${F.map(f=>`<div class="tn-${tnF(f[2])}">${icon(f[0],13)} ${esc(f[4])}: ${Math.round(f[2]*100)}%</div>`).join('')}<div class="sm">${lim.length?'The lowest factor (underlined on the card) is what to fix first.':'Fully staffed, inputs on hand and every unit sells.'}</div>`}`;
+  const fx=!svc&&lv&&!x.idle?`<div class="sb-fx"${sbTip(uTip)}>${F.map(f=>`<span class="tn-${tnF(f[2])}${lim[0]===f?' lim':''}">${icon(f[0],11)}${Math.round(f[2]*100)}% ${f[1]}</span>`).join('')}</div>`:'';
+  const svcOk=svc&&lv&&!x.idle,svcTxt=k==='rail'?`Bonus applies in full: +${Math.round((t.infraB||0)*100)}% output for every plant here`:'Effect applies in full: it does not depend on staffing';
+  const ins=x.ins,outs=x.outs;
+  const rec=svc?`<span class="sm">${esc(svcNote(t,k)||(k==='rail'?`+${Math.round((t.infraB||0)*100)}% output for every plant here`:B[k].sd||''))}</span>`:`${ins.map(g=>`<span class="sb-io"${sbTip(`<b>${G[g][0]}</b>${sbQ(d.in[g])} a week per level · ${sbSrc(t.owner>=0?NAT[t.owner]:null,t,g)[2]}`)}>${sbG(g,15)}${sbQ(d.in[g]*Math.max(1,lv))}</span>`).join('')}${ins.length?`<span class="sb-arr2">${icon('up',13)}</span>`:''}${outs.map(g=>`<span class="sb-io out"${sbTip(`<b>${G[g][0]}</b>${sbQ(d.out[g])} a week per level at full work.${x.q[g]!=null?` Made last week: ${sbQ(x.q[g])}.`:''}`)}>${sbG(g,15)}${sbQ(x.q[g]!=null&&lv?x.q[g]:d.out[g]*Math.max(1,lv))}</span>`).join('')}`;
+  const qs=Q.filter(y=>y.c.k===k),cons=qs.map(y=>{const c=y.c,f=clamp(1-c.left/c.tot,0,1),who=y.o.id!==t.owner?` · paid by ${esc(y.o.short)}`:c.pv?' · private investors':'';return`<div class="sb-cq"${sbTip(`<b>New level under construction</b>${Math.round(f*100)}% done, about ${sbWk(y.o,t,c)} weeks left${who}. Builders slow down when timber, steel and tools are short.`)}>${icon('construction',14)}<div class="bar"><i style="width:${f*100}%;background:var(--info)"></i></div><span>${sbWk(y.o,t,c)} wk${who}</span></div>`}).join('');
+  const own=t.owner>=0?NAT[t.owner]:null,mx=own?maxOf(own,k)+((t.xcap&&t.xcap[k])||0):0;
+  const canClose=mine&&k!=='rail'&&ownLv(t,k)>0,armed=SB.cl===t.id+':'+k&&performance.now()-SB.clT<4000;
+  const kv=lv?`<div class="sb-kv">
+    <span${sbTip(`<b>Jobs</b>${f0(x.filled)}k at work of ${f0(x.full)}k at full staff. A core crew always stays; the rest are hired only for the work there is.${x.ef<.995?` The state is short of hands: ${Math.round(x.ef*100)}% of posts filled.`:''}`)}>${icon('worker',13)}<b>${f0(x.filled)}k</b><small>/${f0(x.full)}k</small></span>
+    <span${sbTip(`<b>Wage</b>${sbW(x.wage)} a week per worker here: the value added that goes to labour.${(()=>{const s=t.wf>0?(t.gdpW??t.gdp??0)/t.wf:0;return s?` State average ${sbW(s)}.`:''})()}`)}>${icon('coin',13)}<b>${sbW(x.wage)}</b><small>wage</small></span>
+    <span${sbTip(`<b>Earnings · ${money(x.va)} a week</b>Output ${money(x.rev)} less inputs ${money(x.vin)}. Per level ${money(lv?x.va/lv:0)}.`)}>${icon('treasury',13)}<b class="tn-${x.va>.5?'pos':x.va<-.5?'neg':'neutral'}">${sbM(x.va)}</b><small>/wk</small></span>
+    ${svc?`<span${sbTip(`<b>Running cost · ${money((B[k].up||0)*lv+x.vin)} a week</b>Inputs ${money(x.vin)}${B[k].up?` + upkeep £${B[k].up}k a level from the treasury (${money(B[k].up*lv)})`:''}.`)}>${icon('coin',13)}<small>costs</small><b class="tn-neg">${money((B[k].up||0)*lv+x.vin)}</b><small>/wk</small></span>`:`<span${sbTip('<b>Margin</b>Share of its sales left after paying for inputs.')}>${icon('price',13)}<b class="tn-${x.margin>=.35?'pos':x.margin>=.1?'warn':'neg'}">${Math.round(x.margin*100)}%</b><small>margin</small></span>`}
+   </div>`:'';
+  return`<div class="sb-card s-${sec}${x.idle?' idle':''}">
+   <div class="sb-ch"><span class="sb-art" data-bpage="${t.id}:${k}" tabindex="0"${sbTip(`<b>${esc(d.n)}</b>Open the building page.`)}>${bArt(k,56)}<b class="sb-lv">${lv}</b></span>
+    <div class="sb-cm"><div class="sb-cn"><b data-bpage="${t.id}:${k}">${esc(d.n)}</b><span class="sm">level ${lv}${mx?` / ${mx}`:''}${qs.length?` <span class="tn-info">+${qs.length}</span>`:''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).filter(e=>e[1]).map(([i,v])=>`${v} ${esc(NAT[i].short)}`).join(', '):''}${lv>=10&&IND.includes(k)?` · <span class="tn-pos"${sbTip('<b>Industrial district</b>10+ levels of one industry: +5% output')}>district</span>`:''}</span></div>
+     ${svcOk?`<div class="sb-why tn-pos"${sbTip(`<b>${esc(d.n)}</b>${esc(svcTxt)}. It runs on its inputs and upkeep; staffing does not change the effect.`)}>${icon('check',12)}${esc(svcTxt)}</div>`:lv?`<div class="sb-use"${sbTip(uTip)}>${pctBar(x.use,{})}<span class="tn-${pct>=75?'pos':pct>=50?'warn':'neg'}">${pct}%</span></div><div class="sb-why${rs.length?' tn-'+rs[0][0]:''}"${sbTip(uTip)}>${rs.length?icon(rs[0][1],12):''}${esc(rTxt)}</div>${fx}`:`<div class="sb-why tn-info">${icon('construction',12)}First level under construction</div>`}</div></div>
+   <div class="sb-rec">${rec}</div>${kv}
+   ${lv?pmChipsHTML(t,k):''}${cons}
+   ${mine?`<div class="sb-act">${sbBuildBtn(n,t,k,{label:'+1 level',why:false})}${canClose?`<button class="sb-cl${armed?' arm':''}" data-sbc="${k}"${sbTip(`<b>Close one level</b>No refund. Its ${f0(staffOf(d)*staffF(d))}k workers are freed for other plants: worth it only where workers are short or the plant stands half idle.`)}>${icon('minus',14)}<span>${armed?'Click again to close':'Close 1'}</span></button>`:''}</div>`:''}
+  </div>`}
+
+function sbOptRow(n,t,o){const k=o.k,d=o.d,ins=Object.keys(d.in||{}).filter(g=>G[g]&&d.in[g]>0),outs=Object.keys(d.out||{}).filter(g=>G[g]&&d.out[g]>0);
+  const pb=o.svc?`<span class="sb-pb tn-neutral"${sbTip(`<b>${esc(B[k].n)}</b>${esc(B[k].sd||(k==='rail'?'Every plant in the state makes more; goods move faster.':''))}`)}>${icon('info',13)}${k==='rail'?`+${Math.round(((recipe(t,'rail').fx||{}).infra||.08)*100)}% output`:'service'}</span>`
+    :o.pb==null?'':o.pb<Infinity?`<span class="sb-pb tn-${o.pb<120?'pos':o.pb<300?'warn':'neg'}"${sbTip(`<b>Pays back in ~${Math.round(o.pb)} weeks</b>Cost ${money(o.cost)} over an estimated ${money(o.e.p)} a week at today's prices${o.e.free?'':' (halved: the state is short of workers)'}. It would run about ${Math.round(o.e.uf*100)}% busy.`)}>${icon('coin',13)}${Math.round(o.pb)} wk</span>`:`<span class="sb-pb tn-neg"${sbTip('<b>Little or no profit</b>At today\'s prices its output barely covers its inputs.')}>${icon('coin',13)}no profit</span>`;
+  const iH=ins.map(g=>{const s=sbSrc(n,t,g);return`<span class="sb-in tn-${s[0]}"${sbTip(`<b>Needs ${sbQ(d.in[g])} ${G[g][0].toLowerCase()} a week</b>${s[2]}`)}>${sbG(g,14)}<i>${sbQ(d.in[g])} ${s[1]}</i></span>`}).join('');
+  const lock=!o.soft;
+  return`<div class="sb-opt${lock?' lock':''}${o.gl!=null?' gl':''}${o.e&&!o.e.free?' fh':''}">
+   <span class="sb-oart" data-bpage="${t.id}:${k}">${bArt(k,40)}</span>
+   <div class="sb-om"><div class="sb-on"><b>${esc(B[k].n)}</b>${o.q?` <span class="sb-chip tn-info"${sbTip(`<b>Queued</b>${o.q} level${o.q>1?'s':''} already under construction here.`)}>${icon('construction',12)}${o.q} queued</span>`:''}${t.b[k]?` <span class="sm">has ${t.b[k]}</span>`:''}</div>
+    <div class="sb-od">${lock?`<span class="tn-warn">${icon('lock',13)} ${esc(o.why)}</span>`:`${pb}${o.e&&!o.e.free?` <span class="tn-warn"${sbTip('<b>Short of workers</b>Not enough spare hands here: the estimate is halved.')}>${icon('worker',13)} few hands</span>`:''}${o.gl!=null?` <span class="tn-neg"${sbTip(`<b>Glutted market</b>Plants built or under way across Aurelith can make far more than anyone buys; a new one would run about ${o.gl}% of the time.`)}>${icon('idle',13)} glutted</span>`:''}`}</div>
+    <div class="sb-or">${iH}${ins.length&&outs.length?`<span class="sb-arr2">${icon('up',12)}</span>`:''}${outs.map(g=>`<span class="sb-in">${sbG(g,14)}<i>${sbQ(d.out[g])}</i></span>`).join('')}</div></div>
+   <div class="sb-on2"><span${sbTip('<b>Cost</b>Paid from the treasury when work starts.')}>${icon('coin',13)}${money(o.cost)}</span><span${sbTip('<b>Build time</b>At full speed; builders slow when timber, steel and tools are short.')}>${icon('timer',13)}${o.wk} wk</span><span${sbTip('<b>Jobs at full work</b>Workers one level employs when every unit sells.')}>${icon('worker',13)}${f0(o.jobs)}k</span></div>
+   ${lock?'':`<button class="sb-ob${o.why||o.gl!=null||(o.e&&!o.e.free)?'':' pri'}" data-sbb="${k}" ${o.why?`disabled${sbTip(esc(o.why))}`:''}>${icon('build',15)}<span>Build</span></button>`}
+  </div>`}
+
+function sbldRender(){const el=$('sbld');if(!el)return;const t=S[SB.sid];
+  if(!t||t.dead){el.innerHTML=emptyState('map','Pick a state on the map, then press Buildings.');return}
+  const n=player>=0?NAT[player]:null,own=t.owner>=0?NAT[t.owner]:null,mine=n&&own===n,sc=el.scrollTop;
+  const M=sbldModel(t),Q=sbAll(t),opts=mine?sbOpts(n,t):[];
+  let h=sbHeader(n,t,own);
+  h+=sbSummary(n,t,own,M.deps,opts);
+  // resources and extraction
+  const hidOnly=Object.keys(t.res).filter(g=>t.res[g].tot>0&&!t.res[g].disc).length&&!t.prospected,hidAny=M.deps.some(D=>D.hid)||hidOnly;
+  const sv=mine?`<button class="sb-sv${t.prospected?'':hidAny?' pri':' dim'}" data-sbsv="1" ${t.prospected||n.treas<120?'disabled':''}${sbTip(`<b>Survey the state</b>${t.prospected?'Already surveyed: nothing more can be found.':hidAny?'£120k. Geologists suspect more lies hidden here and would find most of it. Once per state.':'£120k. Geologists suspect nothing more here: a survey is unlikely to find anything.'}`)}>${icon('survey',15)}<span>${t.prospected?'Surveyed':hidAny?'Survey · £120k':'Survey · nothing suspected'}</span></button>`:'';
+  const rb=`<div class="sb-intro">${icon('info',15)}<span>A deposit is a cap: each level found lets this state hold one level of the matching farm, mine, camp, wharf, plantation or well. It makes nothing until built on. Manufacturing needs no deposit.</span>${sv}</div>
+   ${hidOnly?`<div class="sb-hint tn-info">${icon('survey',15)} Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
+   ${M.deps.length?`<div class="sb-deps">${M.deps.sort((a,b)=>(b.room>0&&!b.built)-(a.room>0&&!a.built)||b.r.disc-a.r.disc).map(D=>sbDepHTML(n,t,own,D)).join('')}</div>`:emptyState('pickaxe','No known deposits here.'+(mine&&!t.prospected?' A survey may find some.':''))}`;
+  h+=sbSecHTML('res','pickaxe','Resources and extraction',rb,{n:M.deps.length});
+  // buildings by sector
+  const ks=[...new Set([...Object.keys(t.b).filter(k=>t.b[k]),...Q.map(y=>y.c.k)])];
+  let bh='';const tot={lv:0,j:0,va:0};
+  if(mine)bh+=`<div class="sb-bld">${icon('construction',15)}<span>Builders: <b>${n.q.length} / ${slots(n)}</b> busy across your nation${Q.length?` · <b>${Q.length}</b> here`:''}</span><button data-sbh="1" ${n.treas<bxCost(n)?'disabled':''}${sbTip('<b>Hire another builder crew</b>One more project at a time, for good.')}>${icon('hammer',14)}<span>Hire a crew · ${money(bxCost(n))}</span></button></div>`;
+  for(const[sk,sn,si,sd]of SB_SEC){const L=ks.filter(k=>sbSec(k)===sk);if(!L.length)continue;
+    const X=L.map(k=>sbB(t,k)),lv=X.reduce((a,x)=>a+x.lv,0),jb=X.reduce((a,x)=>a+x.filled,0),va=X.reduce((a,x)=>a+x.va,0);tot.lv+=lv;tot.j+=jb;tot.va+=va;
+    bh+=`<div class="sb-sech s-${sk}"><span${sbTip(`<b>${sn}</b>${sd}`)}>${icon(si,16)}<b>${sn}</b></span><span class="sm">${lv} level${lv===1?'':'s'} · ${icon('worker',12)}${f0(jb)}k · ${icon('treasury',12)}${money(va)}/wk</span></div><div class="sb-grid">${L.sort((a,b)=>(t.b[b]||0)-(t.b[a]||0)).map(k=>sbCardHTML(n,t,k,Q)).join('')}</div>`}
+  if(!ks.length)bh+=emptyState('factory','Nothing built here yet.');
+  h+=sbSecHTML('bld','factory','Buildings',bh,{n:tot.lv});
+  // build options
+  if(mine){const av=opts.filter(o=>o.soft),lk=opts.filter(o=>!o.soft).sort((a,b)=>(/^Needs /.test(b.why)&&!/coast/.test(b.why))-(/^Needs /.test(a.why)&&!/coast/.test(a.why)));
+    h+=sbSecHTML('opt','build','What to build here',`<div class="sb-ohd">Ranked by how fast each pays for itself at today's prices (the same estimate private investors use). ${icon('coin',13)} payback · inputs: <span class="tn-pos">made here</span>, <span class="tn-info">from your states</span>, <span class="tn-warn">imported</span>.</div>${av.length?av.map(o=>sbOptRow(n,t,o)).join(''):emptyState('build','Nothing can be built here now.')}
+      ${lk.length?`<details class="sb-lk" data-sbsec="lk"${SB.open.lk?' open':''}><summary>${icon('lock',14)} Not possible here (${lk.length})<i class="sb-chev"></i></summary>${lk.map(o=>sbOptRow(n,t,o)).join('')}</details>`:''}`,{n:av.length,phoneClosed:1})}
+  else if(own&&n)h+=`<div class="sb-foreign">${notice('info',`${esc(own.name)} decides what is built here. ${hasPact(n.id,own.id)?'You can invest here from the state panel.':'Sign a trade pact to invest here.'}`)}</div>`;
+  el.innerHTML=h;el.scrollTop=sc;scrMark('sbld')}
+// actions (one delegated listener; the screen re-renders weekly but waits while the pointer is over it)
+{const a=document.createElement('aside');a.id='sbld';a.setAttribute('aria-label','State buildings');($('scrBody')||document.body).appendChild(a);
+ SCR.sbld=['','build','Buildings',()=>sbldRender()];if(!SIDE.includes('sbld'))SIDE.push('sbld');
+ const sync=()=>{const on=a.style.display==='block';document.body.classList.toggle('sbld-on',on);scrSync()};new MutationObserver(sync).observe(a,{attributes:true,attributeFilter:['style']});
+ a.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')(SCRR.sbld||(SCRR.sbld={t:0,fn:null})).hov=1});
+ a.addEventListener('pointerleave',()=>{const s=SCRR.sbld;if(!s)return;s.hov=0;if(s.fn){const f=s.fn;s.fn=null;if(a.style.display==='block')f()}});
+ a.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.sbsec)SB.open[d.dataset.sbsec]=d.open},true);
+ const redo=()=>{ui();sbldRender();if(typeof draw==='function')draw()};
+ a.addEventListener('click',e=>{const t=S[SB.sid],n=player>=0?NAT[player]:null;if(!t||!n||t.owner!==n.id)return;const b=e.target.closest('button');if(!b||b.disabled)return;
+   if(b.dataset.sbb){const k=b.dataset.sbb;if(build(n,t,k)){if(typeof tutDo==='function')tutDo('build');toast(`Construction of a ${B[k].n.toLowerCase()} began in ${t.name}.`,{kind:'build',icon:'b-'+k});redo()}return}
+   if(b.dataset.sbc){const k=b.dataset.sbc,id=t.id+':'+k;if(SB.cl!==id||performance.now()-SB.clT>4000){SB.cl=id;SB.clT=performance.now();sbldRender();return}SB.cl='';
+     if(ownLv(t,k)<1||k==='rail')return;t.b[k]--;if(!t.b[k])delete t.b[k];toast(`A ${B[k].n.toLowerCase()} in ${t.name} was closed down; its workers look for new jobs.`);dirtyO=1;redo();return}
+   if(b.dataset.sbsv){prospect(n,t);dirtyO=1;redo();return}
+   if(b.dataset.sbh){if(hireBuilders(n)){toast(`A new builder crew joins. You can now run ${slots(n)} projects at once.`);redo()}return}});
+ // data-sbld anywhere opens the screen; the state panel re-renders on select, so the screen follows the selected state
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sbld]');if(!b)return;e.preventDefault();openStateScreen(+b.dataset.sbld)});
+ document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target.closest&&e.target.closest('[data-sbld]');if(!b||b.tagName==='BUTTON')return;e.preventDefault();openStateScreen(+b.dataset.sbld)});
+ new MutationObserver(()=>{if(a.style.display==='block'&&sel&&sel.id!==SB.sid&&!sel.dead){SB.sid=sel.id;scrTitle.sbld=`${sel.name} · Buildings`;sbldRender();scrSync()}}).observe($('panel'),{childList:true});
+ document.addEventListener('keydown',e=>{if((e.key!=='['&&e.key!==']')||a.style.display!=='block'||e.ctrlKey||e.metaKey||e.altKey)return;const tg=e.target;if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable))return;
+   const L=sbOwnStates(player>=0?NAT[player]:null);if(!L.length)return;const i=L.findIndex(s=>s.id===SB.sid);e.preventDefault();openStateScreen(L[(i<0?0:i+(e.key===']'?1:-1)+L.length)%L.length])});
+ cv.addEventListener('dblclick',e=>{const[mx,my]=toMap(e.clientX,e.clientY),t=pick(mx,my);if(t)openStateScreen(t)})}
+window.openStateScreen=openStateScreen;window.closeStateScreen=closeStateScreen;window.sbldModel=sbldModel;
 /* ---- end js-sbld ---- */
 /* ---------- painted art: hooks every package can use ----------
    Files live in art/ next to index.html (relative URLs, so the multi-file site works anywhere).
