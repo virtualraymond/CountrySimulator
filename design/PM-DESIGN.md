@@ -514,3 +514,18 @@ Tuning added while balancing, all in the js-extra2 slot:
 - **Pace of change.** Each nation retools at most 2 building types per quarter. Hysteresis is 8% of costs or half of revenue.
 
 Results: three `__dbg.auto` games to 1900 ({tech,rail,full}), as player nations 0, 3 and 6. World GDP in 1900 was 131k, 139k and 125k, against 84k, 88k and 76k before methods. 1836–45 stayed within about ±10% of the old figures. No NaN in any game.
+
+## Review fixes (pkg-pm, second pass)
+
+These supersede the matching numbers in section 11 and in `design/pm-data.js`. `index.html` is the source of truth.
+
+- **Top tiers are trade-offs.** In 1836 the shadow wage sits at its floor (two thirds of the workforce has no paid work), so before this pass every new tier won on profit alone. The electric-era top tiers now make *less* profit per level than the tier before them at 1836 prices and use far fewer hands. They pay once wages are about 0.2–0.4 (£k per thousand workers) or once machinery and electricity are cheap. Re-priced: coal-cutters (machinery 0.5, electricity 0.9), rock drills (0.5, 1.0), sulphur wells (coal 1.6, machinery 0.5), pumpjacks (steel 0.4, machinery 0.7), motor drifters (oil 0.8, machinery 0.15), logging railways (coal 0.7, steel 0.3), steam gins (machinery 0.35), selected seedlings (rubber 3.5, fertiliser 0.5), ring frames (machinery 0.75), open hearth (coal 3.4, machinery 0.2), arc furnaces (electricity 2.4), pressed tools (steel 2.1, machinery 0.6), bentwood (timber 3.8, machinery 0.5), nitrogen fixation (electricity 2), assembly line (steel 2.6, electricity 1.4), motor tractors (oil 0.6). `pmTierCheck()` (logged on test pages) fails if a top tier again beats the tier before it on both profit and hands.
+- **Scoring sees gluts.** `pmScore` caps a good's output at what the type sells today (`util`). The plant then runs part-time on the new method and buys inputs and keeps its core crew to match. An upgrade into a glut is judged on the inputs and labour it saves.
+- **PEND.** The strict pass measures input scarcity against capacity (`0.9×CAP`), not throttled sales. PEND is recorded only for inputs whose capacity is really short (`util ≥ 0.9`). It is smoothed 50/50 each quarter rather than reset, and its price effect is capped at half of demand plus 10. It is saved (`pd`).
+- **Hydro needs highlands** (`req.geo:'hydro'`, `mtn > 0.3`). Elsewhere a station whose nation default is hydro falls back to turbines, or to coal-fired dynamos.
+- **Demand.** The productivity term `_rho^1.5` and `pmEl` apply only to manufactures (cloth, furniture, canned food, motorcars), not to oil and rubber.
+- **Prices.** The price target uses `sqrt(max(0.64, util))`, so idle capacity cuts owners' margins rather than pushing the price down twice.
+- **Retooling** halves inputs as well as output. A railway's bonus is also halved while it retools.
+- **Ownership changes.** A state that changes owner drops its method overrides, retooling and locks. Its new owner's defaults apply from the next week.
+- **Locks and payments** are enforced in `pmApply` for hand-made changes. A state changed in the last 8 weeks keeps its method as an override. A buy-out the treasury cannot pay is refused.
+- **Labour law AI.** With Trade unions, living standard ≥ 10 and under 6% jobless, an AI may pass Factory acts. The working-conditions living standard cap is ±3 per state.
