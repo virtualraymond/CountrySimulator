@@ -1302,6 +1302,80 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 <style id="css-art">
 /* @@SLOT css-art: package art (painted WebP art) puts its CSS here */
 /* @@SLOT css-cons: package cons puts its CSS here */
+/* construction screen (#cons) and its rail button */
+.cs-cnt{position:absolute;right:-7px;bottom:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;font:800 10.5px/17px Inter,sans-serif;font-style:normal;text-align:center;color:#24180a;background:linear-gradient(180deg,#f6e1a3,#c99f4c);box-shadow:0 0 0 1.5px #1a1208,0 1px 3px #000a;font-variant-numeric:tabular-nums}
+.cs-cnt[hidden]{display:none}
+#cons .cs-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px;margin:0 0 12px}
+#cons .cs-sum .st-t:first-child .st-v{flex:1}
+#cons .cs-sum .st-t{align-items:flex-start}
+#cons .st-v{display:flex;flex-direction:column;min-width:0;gap:1px}
+#cons .st-v b{font:700 19px/1.1 Spectral,serif;color:#f3dfae}
+#cons .st-v>span{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--label);white-space:normal}
+#cons .cs-sum .st-t{padding:8px}#cons .cs-sum .ic-ring{width:30px!important;height:30px!important}
+#cons .st-v small{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-hire{margin-top:5px;min-height:24px;padding:2px 7px;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;align-self:flex-start;white-space:nowrap}
+.cs-sum .st-t{min-width:0}.cs-hire{max-width:100%}body.panel-open .cs-hl{display:none}
+.cs-mats{display:flex;gap:6px;margin-top:3px;white-space:normal}
+.cs-mat{display:inline-flex;align-items:center;gap:3px}
+.cs-mb{display:inline-block;width:22px;height:5px;border-radius:3px;background:#05090c;box-shadow:0 0 0 1px #6b512688;overflow:hidden}.cs-mb>i{display:block;height:100%}
+.cs-bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 6px;padding:7px 8px;border-radius:4px;background:#0000002e;box-shadow:inset 0 0 0 1px #8a6b3555}
+.cs-sg{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.cs-sl{font:700 10px Inter,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--label);margin-right:3px}
+.cs-seg{min-height:28px;padding:3px 9px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.cs-seg em{font-style:normal;font-size:10.5px;padding:0 5px;border-radius:7px;background:#0006;color:var(--acc)}
+.cs-seg.on em{background:#2b1f1022;color:var(--inkD)}
+#cons h3.h3i{display:flex;align-items:center;gap:7px;margin:16px 0 7px}
+#cons h3 .h3n{order:0}
+.cs-hint{margin-left:auto;font:500 11.5px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--dim)}
+.cs-more{margin-left:auto;font:600 12px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--acc)}
+.cs-gh{display:flex;align-items:center;gap:6px;margin:10px 0 4px;padding-bottom:3px;border-bottom:1px solid #c9a24f44;font:700 12.5px Inter,sans-serif;color:var(--label)}.cs-gh em{font-style:normal;color:var(--dim);font-weight:600}
+.cs-row{display:grid;grid-template-columns:34px 60px minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin:0 0 6px;padding:8px 10px 8px 6px;border-radius:4px;border-left:3px solid var(--rc,var(--line));background:linear-gradient(90deg,#ffffff0b,#ffffff03 60%),#0b12178c;box-shadow:inset 0 0 0 1px #8a6b3555,0 2px 5px #0005}
+.cs-own{--rc:var(--fame)}.cs-pv{--rc:var(--neutral)}.cs-fi{--rc:var(--info)}.cs-plan{--rc:#8a6b35;background:repeating-linear-gradient(135deg,#ffffff05 0 7px,#0000 7px 14px),#0b12178c}.cs-won{--rc:var(--fame);background:linear-gradient(90deg,#e2c27c1c,#ffffff03 60%),#0b12178c}.cs-frn{--rc:var(--neutral)}
+.cs-rk{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--dim)}.cs-rk b{font:700 14px Spectral,serif;color:var(--ink)}
+.cs-mv{min-height:0;width:26px;height:20px;padding:0;display:grid;place-items:center}
+.cs-art{display:grid;place-items:center;width:60px;height:56px;cursor:pointer;border-radius:4px;background:radial-gradient(circle at 50% 45%,#ffffff12,#0000 70%)}
+.cs-art:hover{background:radial-gradient(circle at 50% 45%,#e3c27a33,#0000 70%)}
+.cs-main{min-width:0;display:flex;flex-direction:column;gap:3px}
+.cs-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.cs-nm{font:700 15.5px Spectral,serif;color:#f3dfae;cursor:pointer}.cs-nm:hover{color:#fff4d2;text-decoration:underline}
+.cs-lv{font-size:11.5px;color:var(--dim)}
+.cs-tag{display:inline-flex;align-items:center;gap:3px;padding:0 6px;border-radius:8px;font:600 10.5px/17px Inter,sans-serif;letter-spacing:.03em;color:var(--tc,var(--neutral));border:1px solid currentColor;background:#0003}
+.cs-tag-own{--tc:var(--fame)}.cs-tag-pv{--tc:var(--neutral)}.cs-tag-fi{--tc:var(--info)}.cs-tag-plan{--tc:var(--acc)}.cs-tag-won{--tc:var(--fame)}
+.cs-st{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--dim)}
+.cs-j{display:inline-flex;align-items:center;gap:3px;color:var(--acc);text-decoration:none}.cs-j:hover{color:#fff4d2;text-decoration:underline}
+.cs-pg{display:flex;align-items:center;gap:8px}.cs-pg .bar{flex:1;margin:0}
+.cs-pct{font:700 12px Inter,sans-serif;color:var(--info);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.cs-meta{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12.5px;color:var(--ink)}
+.cs-meta .num.tn-pos{color:var(--pos)}
+.cs-w{display:flex;flex-wrap:wrap;gap:4px}.cs-w:empty{display:none}
+.cs-ch{display:inline-flex;align-items:center;gap:3px;padding:1px 7px 1px 5px;border:1px solid;border-radius:10px;font-size:11.5px;background:var(--tbg,#0003)}
+.cs-act{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.cs-b{min-height:28px;padding:3px 9px;font-size:12px;display:inline-flex;align-items:center;gap:5px;justify-content:flex-start;white-space:nowrap}
+.cs-can.arm{border-color:var(--neg);color:#ffd2c8;background:linear-gradient(180deg,#5a2318,#3a140c)}
+.cs-bb{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.cs-bbc{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px;border-radius:4px;background:#0b12178c;box-shadow:inset 0 0 0 1px #8a6b3555}
+.cs-bbc.best{box-shadow:inset 0 0 0 1px var(--fame),0 0 10px #e2c27c22}
+.cs-bbc .cs-art{width:48px;height:46px}
+.cs-bbc>div:nth-child(2){display:flex;flex-direction:column;min-width:0;gap:1px}.cs-bbc b{font:700 14px Spectral,serif;color:#f3dfae}
+.cs-bbc .sm{display:flex;align-items:center;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-done{display:grid;gap:2px}
+.cs-di{display:grid;grid-template-columns:92px 22px minmax(0,auto) 1fr auto;gap:6px;align-items:center;padding:3px 6px;border-bottom:1px solid #ffffff0d;font-size:12.5px}
+.cs-di .cs-art{width:22px;height:22px;background:none}.cs-di .cs-nm{font-size:13.5px}
+.cs-dd{color:var(--dim);font-variant-numeric:tabular-nums}
+.cs-none{padding:4px 2px}
+#cons .ch-empty .cs-cta{margin-left:auto;flex:none}
+#panel .cs-planb{border-style:dashed}#panel .cs-pl{color:var(--acc)!important;display:flex;align-items:center;gap:3px}
+#panel .cs-pbl{opacity:.85;border-left:2px dashed #8a6b35;padding-left:6px}
+@media(max-width:760px){
+ #cons .cs-sum{grid-template-columns:repeat(2,1fr);gap:5px}#cons .cs-sum .st-t:first-child{grid-column:1/-1}
+ #cons .cs-sum .st-t{padding:6px}#cons .cs-sum .ic-ring{width:28px!important;height:28px!important}
+ #cons .st-v b{font-size:16px}
+ .cs-bar{gap:5px;padding:5px}.cs-hint{display:none}
+ .cs-row{grid-template-columns:26px 46px minmax(0,1fr);padding:7px 7px 7px 4px;gap:4px 7px}
+ .cs-art{width:46px;height:46px}.cs-art img.art{width:42px;height:42px}
+ .cs-act{grid-column:2/-1;flex-direction:row;flex-wrap:wrap}
+ .cs-di{grid-template-columns:72px 20px minmax(0,1fr) auto;font-size:12px}.cs-di .cs-tag{display:none}
+}
 /* ---- end css-cons ---- */
 /* @@SLOT css-bld: package bld puts its CSS here */
 /* ---- end css-bld ---- */
@@ -2378,9 +2452,9 @@ function tick(){
     n.hist.push(n.treas);if(n.hist.length>104)n.hist.shift();(n.gh||(n.gh=[])).push(n.gdp);if(n.gh.length>104)n.gh.shift();
     if(week%26===0){(n.lh||(n.lh=[])).push([Math.round(prestige(n)),Math.round(n.gdp||0),Math.round((n.sol||0)*10)/10,Math.round(n.pop||0),Math.round(realOf(n))]);if(n.lh.length>140)n.lh.shift()}
     {const mp=natSum(n,'prestige');if(mp)n.pp=(n.pp||0)+mp}
-    const csp=conSpeed();for(const c of n.q){c.left-=csp*Math.max(.1,1+modSum(n,S[c.s],'build_speed'));if(c.left<=0){const t=S[c.s];t.b[c.k]=(t.b[c.k]||0)+1;if(c.k==='rail')t.infra=t.b.rail;if(c.fi&&t.owner!==n.id){t.fi=t.fi||{};t.fi[c.k]=(t.fi[c.k]||0)+1}if(c.ao&&t.owner!==n.id){t.ao=t.ao||{};const a=t.ao[c.k]=t.ao[c.k]||{};a[n.id]=(a[n.id]||0)+1;if(t.owner===player)toast(`${n.short}'s investors open a ${B[c.k].n.toLowerCase()} in ${t.name}: new jobs for your people.`)}
-      if(n.id===player){toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`,{kind:'build',icon:'b-'+c.k});sfx('done')}}}
-    n.q=n.q.filter(c=>c.left>0);
+    const csp=conSpeed(),cpa=typeof consAlloc==='function'?consAlloc(n,csp):null;for(const c of n.q){c.left-=(cpa&&cpa.has(c)?cpa.get(c):csp)*Math.max(.1,1+modSum(n,S[c.s],'build_speed'));if(c.left<=0){const t=S[c.s];t.b[c.k]=(t.b[c.k]||0)+1;if(c.k==='rail')t.infra=t.b.rail;if(c.fi&&t.owner!==n.id){t.fi=t.fi||{};t.fi[c.k]=(t.fi[c.k]||0)+1}if(c.ao&&t.owner!==n.id){t.ao=t.ao||{};const a=t.ao[c.k]=t.ao[c.k]||{};a[n.id]=(a[n.id]||0)+1;if(t.owner===player)toast(`${n.short}'s investors open a ${B[c.k].n.toLowerCase()} in ${t.name}: new jobs for your people.`)}
+      if(n.id===player){if(typeof consDone==='function')consDone(n,c);toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`,{kind:'build',icon:'b-'+c.k});sfx('done')}}}
+    n.q=n.q.filter(c=>c.left>0);if(n.id===player&&typeof consTick==='function')consTick(n);
     // private investors: a share of the nation's profits goes into a pool that builds the best-paying plants with its own crews
     if(n.id===player){const pr=pvRate(n)*pvMul(n);n.pool=Math.min(30000*pvMul(n),(n.pool||0)+pmPoolBase(n)*pr*(1-(n.tax||.2)));
      if(pr&&(week+n.id)%2===0&&n.q.filter(c=>c.pv).length<(hasT(n,'joint')?5:3)){let best=null;const gc=glutCut(n);
@@ -5020,6 +5094,199 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
 
 /* @@SLOT js-art: package art (painted WebP art) puts its new top-level code here */
 /* @@SLOT js-cons: package cons puts its new top-level code here */
+/* ---------- construction screen (pkg-cons): every project under way, planned and lately finished, in one place ----------
+ Public API (all top-level, hoisted):
+  openCons(o)            open the Construction screen; o = {sid, show} filters to one state ('' clears) or a kind
+                         (all | own | pv | fi | plan). Also: rail button #bCons, key C, any element with data-open="cons".
+  consPanel()            re-render #cons (no-op when it is closed); consHTML(n) returns its HTML for the player's nation
+  consPlan(n,t,k)        add building k in state t to the plan; returns '' or the reason it can never start
+  consPlanWhy(n,t,k)     '' or why a plan there would never start (deposit used, at maximum, needs a technology ...)
+  consCancel(n,c)        cancel project c of n.q (own crews or investments abroad); refunds consRefund(n,c)
+  consRefund(n,c)        the refund rule: half of what was paid for the work not yet done (private projects: nothing)
+  consAlloc(n,csp)       material priority. When timber, steel or tools run short the week's materials go to the sites at
+                         the top of the list first: Map(project → share of a full week's progress), null when not short
+  consTick(n)            weekly, after projects advance: planned projects start in priority order (strict: a plan that is
+                         waiting for money holds back the ones below it; a plan that can never start is skipped)
+  consDone(n,c)          records a finished project for "Recently completed"
+  consSave() / consLoad(o,n)  persistent state (saved as o.cs; n = the player's nation)
+ Data: NAT[player].wq = [{s,k,ad}] planned projects in priority order (nothing is paid until a crew breaks ground);
+       n.q items gain pd (cost paid) when started from the plan; CONSDONE = [{k,s,w,pv,fi,nm}] newest first (max 14).
+ Shared contract used: data-bpage="<sid>:<k>" (building page, package bld), data-good="<g>" (good tooltip, package gtip),
+       data-open="cons" (this screen). */
+let CONSDONE=[];
+const consV={show:'all',grp:'none',sort:'prio',sid:null};
+let consArm=null,consDown=0,consHov=0,consLast=0,consDirty=0;
+const CONS_MAT=['timber','steel','tools'];
+const consCrewTot=n=>slots(n)-n.q.filter(c=>c.pv).length;
+const consCrewUse=n=>n.q.filter(c=>!c.pv).length;
+const consPaid=(n,c)=>c.pd!=null?c.pd:c.fi?invCost(n,c.k):costOf(n,c.k,S[c.s]);
+const consRefund=(n,c)=>c.pv||c.ao?0:Math.round(consPaid(n,c)*.5*clamp(c.left/Math.max(1,c.tot),0,1)/10)*10;
+function consAlloc(n,csp){if(!n||n.id!==player||!(csp<.999)||n.q.length<2)return null;const m=new Map(),L=n.q.length,fl=.35;let bud=csp*L;
+  n.q.forEach((c,i)=>{const g=clamp(Math.min(1,bud-fl*(L-1-i)),fl,1);m.set(c,g);bud-=g});return m}
+function consRate(n,c,al){const g=al&&al.has(c)?al.get(c):conSpeed();return Math.max(.01,g*Math.max(.1,1+modSum(n,S[c.s],'build_speed')))}
+const consWk=(n,c,al)=>Math.max(1,Math.ceil(c.left/consRate(n,c,al)));
+function consDate(w){const d=new Date(date.getTime()+w*7*864e5);return`${MON[d.getMonth()]} ${d.getFullYear()}`}
+function consLevel(n,c){const t=S[c.s];let i=0;for(const x of n.q){if(x===c)break;if(x.s===c.s&&x.k===c.k)i++}return(t&&t.b[c.k]||0)+i+1}
+const consCat=k=>B[k].res?['ext','Farms, mines and wells','pickaxe']:B[k].svc||k==='rail'||B[k].max?['inf','Railways and public works','b-rail']:['ind','Factories','factory'];
+// ---- simulation hooks (called from the economy tick)
+function consDone(n,c){const t=S[c.s];CONSDONE.unshift({k:c.k,s:c.s,w:week,pv:c.pv?1:0,fi:c.fi?1:0,nm:t?t.name:''});if(CONSDONE.length>14)CONSDONE.length=14;consDirty=1}
+function consTick(n){const W=n.wq;if(!W||!W.length)return;
+  for(let i=0;i<W.length;i++){const p=W[i],t=S[p.s];
+    if(!t||t.dead||t.owner!==n.id||!B[p.k]){W.splice(i--,1);toast(`A planned ${B[p.k]?B[p.k].n.toLowerCase():'project'} was dropped: ${t?t.name+' is no longer yours':'the state is gone'}.`,{kind:'warn',icon:'construction'});continue}
+    const why=canBuild(n,t,p.k);
+    if(!why){const c0=costOf(n,p.k,t);if(build(n,t,p.k)){n.q[n.q.length-1].pd=c0;W.splice(i--,1);toast(`Planned ${B[p.k].n.toLowerCase()} in ${t.name}: a builder crew breaks ground (${money(c0)}).`,{kind:'build',icon:'b-'+p.k});consDirty=1}continue}
+    p.why=why;if(why==='All builders busy'||why==='Not enough money')break}}
+// ---- player actions
+function consPlanWhy(n,t,k){if(!n||!t||t.owner!==n.id)return'Not your state';const sv=n.q;let why;
+  n.q=sv.concat((n.wq||[]).filter(p=>p.s===t.id&&p.k===k).map(p=>({s:p.s,k:p.k,left:1,tot:1})));try{why=canBuild(n,t,k)}finally{n.q=sv}
+  return why==='All builders busy'||why==='Not enough money'?'':why}
+function consPlan(n,t,k){const why=consPlanWhy(n,t,k);if(why)return why;n.wq=n.wq||[];if(n.wq.length>=24)return'The plan holds 24 projects at most';
+  n.wq.push({s:t.id,k,ad:week});if(n.id===player)sfx('build');consDirty=1;return''}
+function consCancel(n,c){const i=n.q.indexOf(c);if(i<0||c.pv||c.ao)return false;const r=consRefund(n,c),t=S[c.s];n.q.splice(i,1);n.treas+=r;
+  toast(`Construction of a ${B[c.k].n.toLowerCase()} in ${t?t.name:'?'} stopped. ${r?money(r)+' of unused materials sold back.':'Nothing could be recovered.'}`,{kind:'warn',icon:'b-'+c.k});consDirty=1;return true}
+function consMove(L,i,d){const j=i+d;if(i<0||j<0||i>=L.length||j>=L.length)return;const x=L[i];L[i]=L[j];L[j]=x;consDirty=1}
+function consSave(){const n=player>=0?NAT[player]:null;return{wq:n&&n.wq||[],cd:CONSDONE}}
+function consLoad(o,n){o=o||{};n=n||(player>=0?NAT[player]:null);CONSDONE=Array.isArray(o.cd)?o.cd.filter(x=>x&&B[x.k]):[];
+  if(n)n.wq=Array.isArray(o.wq)?o.wq.filter(p=>p&&B[p.k]&&S[p.s]):[]}
+// ---- the screen
+function openCons(o){o=o||{};if(o.sid!==undefined)consV.sid=o.sid===''||o.sid==null?null:+o.sid;if(o.show)consV.show=o.show;openScreen('cons')}
+function consPanel(){const m=$('cons');if(!m||m.style.display!=='block')return;consLast=performance.now();consDirty=0;
+  if(player<0){m.innerHTML='<h2>Construction</h2>'+emptyState('construction','Pick a nation first.');return}
+  const sc=m.scrollTop;m.innerHTML=consHTML(NAT[player]);m.scrollTop=sc}
+function consWarn(n,c,al,t){const W=[],sp=al&&al.has(c)?al.get(c):conSpeed();
+  if(sp<.97){const lo=CONS_MAT.filter(g=>avail[g]<.95).sort((a,b)=>avail[a]-avail[b]);
+    W.push(`<span class="cs-ch tn tn-${sp<.6?'neg':'warn'}" data-tip="<b>Short of building materials</b>Sites use timber, steel and tools. The market has only ${CONS_MAT.map(g=>`${G[g][0].toLowerCase()} ${Math.round(avail[g]*100)}%`).join(', ')} of what builders want, so this site gets ${Math.round(sp*100)}% of a full week's work.${al?'<br>Sites higher in the list are supplied first: move this one up to hurry it.':''}">${icon('warning',13)}${lo.slice(0,2).map(g=>`<span data-good="${g}">${goodIcon(g,13)}</span>`).join('')}${Math.round(sp*100)}% speed</span>`)}
+  if(t&&t.owner===n.id&&!c.fi){const d=recipe(t,c.k),need=staffOf(d)*.35,free=(t.wf||0)-(t.jobs||0);
+    if(!B[c.k].svc&&c.k!=='rail'&&free<need)W.push(`<span class="cs-ch tn tn-warn" data-tip="<b>Few free workers in ${esc(t.name)}</b>${f0(Math.max(0,free))}k people are without work there; a new level wants about ${f0(staffOf(d))}k. It will open short-staffed unless people move in or another plant closes.">${icon('population',13)}Few free workers</span>`);
+    if(!c.pv&&!B[c.k].svc&&c.k!=='rail'&&Object.keys(d.out||{}).length){const e=estProfit(n,t,c.k);if(e.uf<glutWarn(n))W.push(`<span class="cs-ch tn tn-neg" data-tip="<b>Glutted market</b>Plants built or under way can make far more than anyone buys. This one would run about ${Math.round(e.uf*100)}% of the time at today's demand.">${icon('market',13)}Glutted market</span>`)}}
+  return W.join('')}
+function consKind(n,c){const t=S[c.s];return c.pv?['pv','Private investors','coin','Built by your private investors with their own money and crews. It does not use one of your builder crews.']:c.fi?['fi','Investment abroad','globe',`Your money, building in ${t&&t.owner>=0?esc(NAT[t.owner].short):'a foreign state'}. You take half its profit while your trade pact lasts.`]:['own','Your crew','hammer','One of your builder crews, paid from the treasury.']}
+function consRow(n,c,i,al,mv,rank){const t=S[c.s],d=B[c.k],[kk,kl,ki,kt]=consKind(n,c),wk=consWk(n,c,al),f=clamp(1-c.left/Math.max(1,c.tot),0,1),paid=consPaid(n,c),rf=consRefund(n,c),bp=`${c.s}:${c.k}`,lv=consLevel(n,c),arm=consArm&&consArm.c===c&&performance.now()-consArm.t<6000;
+  const left=Math.round(paid*clamp(c.left/Math.max(1,c.tot),0,1));
+  return`<div class="cs-row cs-${kk}"><div class="cs-rk">${mv?`<button class="cs-mv" data-cs="up:${i}" ${rank<=1?'disabled':''} aria-label="Move up" data-tip="<b>Move up</b>Sites higher in the list get building materials first when they run short.">${icon('up',14)}</button>`:''}<b>${rank}</b>${mv?`<button class="cs-mv" data-cs="dn:${i}" ${rank>=n.q.length?'disabled':''} aria-label="Move down" data-tip="<b>Move down</b>">${icon('down',14)}</button>`:''}</div>
+   <div class="cs-art" data-bpage="${bp}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>Open its building page: inputs, outputs, wages and profit.">${bArt(c.k,56)}</div>
+   <div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${bp}" role="button" tabindex="0">${esc(d.n)}</b><span class="cs-lv" data-tip="The level this project adds: ${lv-1} built or ahead of it in ${t?esc(t.name):''}">level ${lv}</span><span class="cs-tag cs-tag-${kk}" data-tip="<b>${kl}</b>${kt}">${icon(ki,12)}${kl}</span></div>
+    <div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${c.s}" data-tip="Show ${t?esc(t.name):''} on the map">${icon('map',13)}${t?esc(t.name):'?'}</a>${c.fi&&t&&t.owner>=0?` ${flag(NAT[t.owner],16)} <span class="sm">${esc(NAT[t.owner].short)}</span>`:''}</div>
+    <div class="cs-pg">${pctBar(f,{tone:'info'})}<span class="cs-pct">${Math.round(f*100)}%</span></div>
+    <div class="cs-meta"><span class="num ${wk<=4?'tn-pos':''}" data-tip="<b>${wk} week${wk>1?'s':''} left</b>At this week's pace. Shortages of timber, steel or tools slow every site; technology and some laws speed them up.">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span>${c.pv?`<span class="num" data-tip="Paid by private investors">${icon('coin',13)}${money(paid)} theirs</span>`:`<span class="num" data-tip="<b>Cost</b>${money(paid)} paid when building began. ${money(left)} of it is work not yet done.">${icon('coin',13)}${money(paid)} paid · ${money(left)} to build</span>`}</div>
+    <div class="cs-w">${consWarn(n,c,al,t)}</div></div>
+   <div class="cs-act"><button class="cs-b" data-bpage="${bp}" data-tip="Building page: what it makes and uses, wages, profit">${icon('info',14)}<span>Details</span></button>${c.pv?'':`<button class="cs-b cs-can${arm?' arm':''}" data-cs="can:${i}" data-tip="<b>Cancel</b>Refund rule: half of what was paid for work not yet done${rf?` · ${money(rf)} back now`:''}. ${arm?'Click again to confirm.':''}">${icon('cross',14)}<span>${arm?`Confirm · +${money(rf)}`:'Cancel'}</span></button>`}</div></div>`}
+function consPlanRows(n,mv,fS){const W=n.wq||[];if(!W.length)return'';fS=fS||(()=>true);let held=null;const free=Math.max(0,consCrewTot(n)-consCrewUse(n)),fin=n.q.filter(c=>!c.pv).map(c=>consWk(n,c)).sort((a,b)=>a-b);let slot=0;
+  return W.map((p,j)=>{const t=S[p.s];if(!t||!B[p.k])return'';const d=B[p.k],cost=costOf(n,p.k,t),why=canBuild(n,t,p.k),perm=why&&why!=='All builders busy'&&why!=='Not enough money'?consPlanWhy(n,t,p.k)||why:'';let st,tn,eta='';
+    if(perm){st=`Cannot start: ${esc(perm)}`;tn='neg'}
+    else if(held){st=`Waits its turn behind ${esc(held)}`;tn='neutral'}
+    else if(!why){st='Starts next week';tn='pos'}
+    else if(why==='All builders busy'){st='Waiting for a free crew';tn='warn';held=held||d.n}
+    else{st=`Needs ${money(cost-n.treas)} more in the treasury`;tn='warn';held=held||d.n}
+    if(!perm){const s=slot<free?0:fin[slot-free];slot++;if(s!=null){const w=s+wkShow(n,p.k,t);eta=`<span class="num" data-tip="<b>Estimate</b>${s?`A crew should be free in about ${s} weeks; `:''}building takes about ${wkShow(n,p.k,t)} weeks. Money permitting.">${icon('timer',13)}${s?`starts ~${s} wk · `:''}done ~${consDate(w)}</span>`}}
+    const bp=`${p.s}:${p.k}`;if(!fS(t))return'';
+    return`<div class="cs-row cs-plan"><div class="cs-rk">${mv?`<button class="cs-mv" data-cs="pup:${j}" ${j?'':'disabled'} aria-label="Move up" data-tip="<b>Move up</b>Planned projects start in this order.">${icon('up',14)}</button>`:''}<b>${j+1}</b>${mv?`<button class="cs-mv" data-cs="pdn:${j}" ${j<W.length-1?'':'disabled'} aria-label="Move down" data-tip="<b>Move down</b>">${icon('down',14)}</button>`:''}</div>
+     <div class="cs-art" data-bpage="${bp}" role="button" tabindex="0" data-tip="<b>${esc(d.n)}</b>Open its building page.">${bArt(p.k,48)}</div>
+     <div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${bp}" role="button" tabindex="0">${esc(d.n)}</b><span class="cs-tag cs-tag-plan" data-tip="<b>Planned</b>Nothing is paid yet. When a crew is free and the treasury holds the cost, building begins, in the order of this list.">${icon('queue',12)}Planned</span></div>
+      <div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${p.s}">${icon('map',13)}${esc(t.name)}</a></div>
+      <div class="cs-meta"><span class="num" data-tip="Paid when building begins, at the price of that day">${icon('coin',13)}${money(cost)}</span>${eta}</div>
+      <div class="cs-w"><span class="cs-ch tn tn-${tn}">${icon(tn==='neg'?'lock':tn==='pos'?'check':tn==='warn'?(why==='Not enough money'?'treasury':'hammer'):'queue',13)}${st}</span></div></div>
+     <div class="cs-act">${!why&&!held?`<button class="cs-b pri" data-cs="pgo:${j}" data-tip="Break ground now: ${money(cost)}">${icon('build',14)}<span>Start now</span></button>`:j?`<button class="cs-b" data-cs="ptop:${j}" data-tip="Move to the top of the plan">${icon('up',14)}<span>To top</span></button>`:''}<button class="cs-b" data-cs="prm:${j}" data-tip="Remove from the plan. Nothing was paid, so nothing is lost.">${icon('cross',14)}<span>Remove</span></button></div></div>`}).join('')}
+function consGroup(rows,key,render){if(consV.grp==='none')return rows.map(render).join('');const G2=new Map();
+  for(const r of rows){const g=consV.grp==='state'?[r.t?r.t.id:-1,r.t?r.t.name:'?','map']:consCat(r.k);const id=g[0];if(!G2.has(id))G2.set(id,{h:g,L:[]});G2.get(id).L.push(r)}
+  return[...G2.values()].map(g=>`<div class="cs-gh">${icon(g.h[2],14)}<span>${esc(g.h[1])}</span><em>${g.L.length}</em></div>${g.L.map(render).join('')}`).join('')}
+function consBest(n,lim){let L=[];try{L=investList(lim)}catch(e){L=[]}if(!L.length)return'';
+  return`<div class="cs-bb">${L.map((x,i)=>{const d=B[x.k],can=!x.why,pl=!can&&!consPlanWhy(n,x.t,x.k);return`<div class="cs-bbc${i===0?' best':''}"><div class="cs-art" data-bpage="${x.t.id}:${x.k}" role="button" tabindex="0">${bArt(x.k,44)}</div><div><b>${esc(d.n)}</b><span class="sm">${icon('map',12)}${esc(x.t.name)}</span><span class="num tn-pos" data-tip="<b>Pays for itself in about ${Math.round(x.wk)} weeks</b>Profit about ${money(x.p)} a week at today's prices.">${icon('coin',12)}~${Math.round(x.wk)} wk payback</span></div>
+    <button class="cs-b${can?' pri':''}" data-cs="${can?'bb':'bp'}:${x.t.id}:${x.k}" ${can||pl?'':'disabled'} data-tip="${can?`Build now: ${money(x.c)}, about ${wkShow(n,x.k,x.t)} weeks`:pl?`${esc(x.why)}. Add it to the plan: it starts when a crew and ${money(x.c)} are free.`:esc(x.why)}">${icon(can?'build':'queue',14)}<span>${can?money(x.c):'Plan'}</span></button></div>`}).join('')}</div>`}
+function consHTML(n){const al=consAlloc(n,conSpeed()),csp=conSpeed(),tot=consCrewTot(n),use=consCrewUse(n),idle=Math.max(0,tot-use),W=n.wq||[],sid=consV.sid,fS=t=>sid==null||(t&&t.id===sid);
+  const act=n.q.map((c,i)=>({c,i,t:S[c.s],k:c.k})).filter(r=>r.t&&fS(r.t)),own=act.filter(r=>!r.c.pv&&!r.c.fi),pv=act.filter(r=>r.c.pv),fi=act.filter(r=>r.c.fi);
+  const plans=W.filter(p=>fS(S[p.s])),frn=[];for(const o of NAT)if(o!==n)for(const c of o.q){const t=S[c.s];if(c.ao&&t&&t.owner===n.id&&fS(t))frn.push({o,c,t})}
+  const wpw=n.wp&&WON.find(w=>w.k===n.wp.k);
+  let spend=0,tied=0;for(const c of n.q){if(c.pv)continue;const p=consPaid(n,c);spend+=p/Math.max(1,c.tot)*consRate(n,c,al);tied+=p*clamp(c.left/Math.max(1,c.tot),0,1)}
+  const nx=n.q.length?n.q.map(c=>[c,consWk(n,c,al)]).sort((a,b)=>a[1]-b[1])[0]:null,bx=bxCost(n);
+  const mats=CONS_MAT.map(g=>`<span class="cs-mat" data-good="${g}">${goodIcon(g,14)}<i class="cs-mb"><i style="width:${Math.round(clamp(avail[g],0,1)*100)}%;background:var(--${avail[g]>=.95?'pos':avail[g]>=.7?'warn':'neg'})"></i></i></span>`).join('');
+  const sum=`<div class="cs-sum">
+   ${statTile('hammer',`${use} / ${tot}`,'Builder crews',idle?`<span class="tn-warn" style="color:var(--warn)">${idle} idle</span>`:'All at work',`<b>Builder crews</b>Each crew works one project at a time. You have ${tot}: 2, one more per 5 states, plus any you hire${hasT(n,'joint')?' and one from Joint-stock companies':''}. Private investors bring their own crews.`,`<button class="cs-hire" data-cs="hire" ${n.treas<bx?'disabled':''} data-tip="<b>Hire another builder crew</b>A permanent extra crew for ${money(bx)}. Each one hired costs more than the last.">${icon('plus',13)}<span class="cs-hl">Hire </span>${money(bx)}</button>`)}
+   ${statTile('construction',`${Math.round(csp*100)}%`,'Building speed',`<span class="cs-mats">${mats}</span>`,`<b>Building speed</b>Sites use timber, steel and tools bought on the exchange. When the market cannot supply them, every site slows (to 35% at worst).${al?'<br>Materials go to the sites at the top of your list first.':''}<br>${CONS_MAT.map(g=>`${G[g][0]}: ${Math.round(avail[g]*100)}% supplied`).join('<br>')}`)}
+   ${statTile('coin',money(spend),'Built a week',`${money(tied)} still to build`,`<b>Construction spending</b>Projects are paid in full when building begins. About ${money(spend)} of that money turns into buildings each week; ${money(tied)} is work not yet done (half of it comes back if you cancel).`)}
+   ${statTile('timer',nx?`${nx[1]} wk`:'—','Next completion',nx?`${esc(B[nx[0].k].n)} · ${esc(S[nx[0].s].name)}`:'Nothing under way',nx?`<b>Next to finish</b>${esc(B[nx[0].k].n)} in ${esc(S[nx[0].s].name)}, around ${consDate(nx[1])}.`:'')}
+   ${statTile('queue',String(W.length),'Planned',W.length?(()=>{const p=W[0],t=S[p.s];return t?`next: ${esc(B[p.k].n)}`:''})():'Add from a state\'s build list',`<b>The plan</b>Projects waiting for a crew or for money. They start by themselves, top first. Nothing is paid until building begins.`)}</div>`;
+  const cnt={all:act.length+plans.length+(wpw?1:0),own:own.length,pv:pv.length,fi:fi.length,plan:plans.length};
+  const seg=(k,v,l,c,tip)=>`<button class="cs-seg${consV[k]===v?' on':''}" data-csv="${k}:${v}"${tip?` data-tip="${tip}"`:''}>${l}${c!=null?`<em>${c}</em>`:''}</button>`;
+  const bar=`<div class="cs-bar"><div class="cs-sg">${seg('show','all','All',cnt.all)}${seg('show','own','Your crews',cnt.own)}${seg('show','pv','Private',cnt.pv)}${cnt.fi||consV.show==='fi'?seg('show','fi','Abroad',cnt.fi):''}${seg('show','plan','Planned',cnt.plan)}</div>
+   <div class="cs-sg"><span class="cs-sl">Group</span>${seg('grp','none','None')}${seg('grp','state','State')}${seg('grp','type','Type')}</div>
+   <div class="cs-sg"><span class="cs-sl">Sort</span>${seg('sort','prio','Priority',null,'Your own order. Sites at the top get building materials first, and planned projects start top first.')}${seg('sort','eta','Soonest')}${seg('sort','state','State')}</div>
+   ${sid!=null&&S[sid]?`<button class="cs-seg on cs-fs" data-cs="nosid" data-tip="Show every state">${icon('map',13)}${esc(S[sid].name)} only ${icon('close',12)}</button>`:''}</div>`;
+  const mv=consV.sort==='prio'&&consV.grp==='none'&&sid==null,srt=L=>consV.sort==='eta'?[...L].sort((a,b)=>consWk(n,a.c,al)-consWk(n,b.c,al)):consV.sort==='state'?[...L].sort((a,b)=>a.t.name.localeCompare(b.t.name)||a.i-b.i):L;
+  const rank=new Map(n.q.map((c,i)=>[c,i+1]));
+  const sh=consV.show,list=sh==='own'?own:sh==='pv'?pv:sh==='fi'?fi:sh==='plan'?[]:act;
+  let h=`<h2>Construction</h2>${sum}${bar}`;
+  if(sh!=='plan'){h+=h3i('construction','Under way',{extra:`<span class="h3n">${list.length}</span>${mv?'<span class="cs-hint">Top of the list is supplied first</span>':''}`});
+    h+=list.length?consGroup(srt(list),'',r=>consRow(n,r.c,r.i,al,mv,rank.get(r.c))):`<div class="ch-empty">${icon('construction',22)}<span>${sh==='all'?'No builders at work.':'Nothing of this kind under way.'}${idle&&n.treas>200?` ${idle} crew${idle>1?'s':''} stand${idle>1?'':'s'} idle: pick a plant below, or click one of your states on the map.`:''}</span>${sh==='all'?`<button class="cs-b pri cs-cta" data-cs="inv">${icon('coin',14)}<span>Best buys</span></button>`:''}</div>`;
+    if(wpw&&sh==='all'&&sid==null){const f=clamp(1-n.wp.left/wpw.wk,0,1);h+=`<div class="cs-row cs-won"><div class="cs-rk">${icon('crown',16)}</div><div class="cs-art">${ringIcon('tower',48)}</div><div class="cs-main"><div class="cs-t"><b>${esc(wpw.n)}</b><span class="cs-tag cs-tag-won">${icon('crown',12)}Great work</span></div><div class="cs-st sm">${esc(wpw.d)}</div>
+      <div class="cs-pg">${pctBar(f,{tone:'fame'})}<span class="cs-pct">${Math.round(f*100)}%</span></div><div class="cs-meta"><span class="num">${icon('timer',13)}${n.wp.left} wk · ${consDate(n.wp.left)}</span><span class="num">${icon('coin',13)}${money(n.wp.c||0)} paid</span><span class="sm">Built by your engineers, not a builder crew. Another power may finish one first.</span></div></div>
+      <div class="cs-act"><button class="cs-b" data-cs="jour">${icon('journal',14)}<span>Journal</span></button></div></div>`}}
+  if(sh==='all'||sh==='plan'){h+=h3i('queue','Planned',{extra:`<span class="h3n">${plans.length}</span><span class="cs-hint">Start top first when a crew and the money are free</span>`});
+    h+=plans.length?consPlanRows(n,sid==null,fS):`<div class="ch-empty">${icon('queue',22)}<span>No projects planned. When every crew is busy or money is short, a state's build list offers <b>Add to plan</b>; planned projects start by themselves, top first.</span></div>`}
+  if(frn.length&&sh==='all'){h+=h3i('globe','Foreign investors in your states',{extra:`<span class="h3n">${frn.length}</span>`});
+    h+=frn.map(({o,c,t})=>{const f=clamp(1-c.left/Math.max(1,c.tot),0,1),wk=Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())));return`<div class="cs-row cs-frn"><div class="cs-rk">${flag(o,22)}</div><div class="cs-art" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${bArt(c.k,40)}</div><div class="cs-main"><div class="cs-t"><b class="cs-nm" data-bpage="${c.s}:${c.k}" role="button" tabindex="0">${esc(B[c.k].n)}</b><span class="cs-tag" data-tip="<b>Foreign capital</b>${esc(o.short)} pays for it and will take half its profit; the jobs are your people's.">${esc(o.short)}'s money</span></div><div class="cs-st"><a href="#" class="cs-j" data-cs="jump:${c.s}">${icon('map',13)}${esc(t.name)}</a></div><div class="cs-pg">${pctBar(f,{tone:'neutral'})}<span class="cs-pct">${Math.round(f*100)}%</span></div><div class="cs-meta"><span class="num">${icon('timer',13)}${wk} wk · ${consDate(wk)}</span></div></div><div class="cs-act"></div></div>`}).join('')}
+  if(sh==='all'&&sid==null){const bb=consBest(n,act.length+plans.length?3:6);h+=h3i('coin','Best buys',{extra:`<a href="#" class="cs-more" data-cs="inv">All investments ›</a>`})+(bb||`<div class="ch-empty">${icon('build',22)}<span>Nothing pays well right now. Survey your states for deposits, research new methods, or wait for prices to rise.</span></div>`)}
+  const done=CONSDONE.filter(x=>fS(S[x.s]));
+  if(sh==='all'){h+=h3i('check','Recently completed',{extra:`<span class="h3n">${done.length}</span>`});
+    h+=done.length?`<div class="cs-done">${done.map(x=>{const d=new Date(date.getTime()-(week-x.w)*7*864e5),bp=`${x.s}:${x.k}`;return`<div class="cs-di"><span class="cs-dd">${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</span><span class="cs-art" data-bpage="${bp}" role="button" tabindex="0">${bIcon(x.k,18)}</span><b class="cs-nm" data-bpage="${bp}" role="button" tabindex="0">${esc(B[x.k].n)}</b><a href="#" class="cs-j" data-cs="jump:${x.s}">${esc(S[x.s]?S[x.s].name:x.nm)}</a>${x.pv?'<span class="cs-tag cs-tag-pv">private</span>':x.fi?'<span class="cs-tag cs-tag-fi">abroad</span>':''}</div>`}).join('')}</div>`:`<div class="sm cs-none">Nothing finished yet${CONSDONE.length?' here':''}.</div>`}
+  return h}
+// ---- actions (delegated; the screen is re-rendered weekly, so it holds still while the pointer is over it)
+function consAct(e){const b=e.target.closest&&e.target.closest('[data-cs],[data-csv]');const m=$('cons');if(!b||!m.contains(b)||b.disabled||player<0)return;e.preventDefault();const n=NAT[player];
+  if(b.dataset.csv){const[k,v]=b.dataset.csv.split(':');consV[k]=v;consPanel();return}
+  const[a,x,y]=b.dataset.cs.split(':'),i=+x;
+  if(a==='up'||a==='dn')consMove(n.q,i,a==='up'?-1:1);
+  else if(a==='pup'||a==='pdn')consMove(n.wq,i,a==='pup'?-1:1);
+  else if(a==='ptop'){const p=n.wq.splice(i,1)[0];if(p)n.wq.unshift(p)}
+  else if(a==='prm'){n.wq.splice(i,1)}
+  else if(a==='pgo'){const p=n.wq[i],t=p&&S[p.s];if(t&&!canBuild(n,t,p.k)){const c0=costOf(n,p.k,t);if(build(n,t,p.k)){n.q[n.q.length-1].pd=c0;n.wq.splice(i,1);toast(`Construction of a ${B[p.k].n.toLowerCase()} began in ${t.name}.`,{kind:'build',icon:'b-'+p.k})}}}
+  else if(a==='can'){const c=n.q[i];if(!c)return;if(consArm&&consArm.c===c&&performance.now()-consArm.t<6000){consArm=null;consCancel(n,c)}else consArm={c,t:performance.now()}}
+  else if(a==='hire'){if(hireBuilders(n))toast(`Another builder crew is hired: ${consCrewTot(n)} in all.`,{kind:'build',icon:'hammer'})}
+  else if(a==='jump'){const t=S[i];if(t){V.x=t.lx;V.y=t.ly;if(typeof clampV==='function')clampV();select(t);draw();if(innerWidth<=760)closeScreen('cons')}return}
+  else if(a==='nosid')consV.sid=null;
+  else if(a==='inv'){if(typeof mkTab!=='undefined')mkTab='inv';openScreen('market');return}
+  else if(a==='jour'){try{jourTab='won'}catch(er){}openScreen('jour');return}
+  else if(a==='bb'||a==='bp'){const t=S[i],k=y;if(!t||!B[k])return;if(a==='bb'){if(build(n,t,k)){tutDo('build');toast(`Construction of a ${B[k].n.toLowerCase()} began in ${t.name}.`,{kind:'build',icon:'b-'+k})}}else{const w=consPlan(n,t,k);toast(w?w:`${B[k].n} in ${t.name} added to the plan (${(n.wq||[]).length}).`,{kind:w?'warn':'build',icon:'queue'})}}
+  ui();if(sel)panel();draw();consPanel()}
+// ---- state panel: "Add to plan" on build buttons held back by busy crews or money, and links to this screen
+function consPanelPost(){const p=$('panel'),t=sel;if(!t||player<0||p.style.display!=='block')return;const n=NAT[player];
+  const h3=[...p.querySelectorAll('h3')];
+  if(t.owner===player){
+    p.querySelectorAll('button[data-b]').forEach(b=>{if(!b.disabled||b.dataset.csp)return;const k=b.dataset.b,why=canBuild(n,t,k);if(why!=='All builders busy'&&why!=='Not enough money')return;if(consPlanWhy(n,t,k))return;
+      b.dataset.csp=1;b.disabled=false;b.classList.add('cs-planb');b.removeAttribute('title');b.dataset.tip=`<b>${esc(B[k].n)}: add to the plan</b>${why==='All builders busy'?'Every builder crew is busy.':'The treasury is short.'} Planned projects start by themselves, in order, when a crew and the money are free. Nothing is paid until then.`;
+      b.insertAdjacentHTML('beforeend',`<small class="cs-pl">${icon('queue',12)} Add to plan</small>`);
+      b.onclick=e=>{e.preventDefault();const w=consPlan(n,t,k);toast(w?w:`${B[k].n} in ${t.name} added to the plan (${n.wq.length}).`,{kind:w?'warn':'build',icon:'queue'});ui();panel()}});
+    const bh=h3.find(x=>/^\s*Build\b/.test(x.textContent));
+    if(bh&&!bh.querySelector('.cs-lk'))bh.insertAdjacentHTML('beforeend',` <a href="#" class="pm-all cs-lk" data-open="cons">All construction ›</a>`)}
+  let uh=h3.find(x=>/^\s*Under construction/.test(x.textContent));const pl=(n.wq||[]).filter(x=>x.s===t.id);
+  if(t.owner===player&&pl.length){const html=pl.map(x=>`<div class="bld cs-pbl"><span>${bIcon(x.k,16)} ${esc(B[x.k].n)}</span><span class="sm">${icon('queue',12)} planned #${n.wq.indexOf(x)+1}</span></div>`).join('');
+    if(uh){let el=uh;while(el.nextElementSibling&&el.nextElementSibling.classList.contains('bld'))el=el.nextElementSibling;el.insertAdjacentHTML('afterend',html)}
+    else{const o=p.querySelector('.opts');if(o){o.insertAdjacentHTML('afterend',`<h3>Under construction</h3>${html}`);uh=[...p.querySelectorAll('h3')].find(x=>/^\s*Under construction/.test(x.textContent))}}}
+  if(uh&&!uh.querySelector('.cs-lk'))uh.insertAdjacentHTML('beforeend',` <a href="#" class="pm-all cs-lk" data-open="cons" data-sid="${t.id}">View all construction ›</a>`)}
+// ---- wiring: the screen, its rail button with a count, key C, data-open="cons", the state-panel post-pass, weekly refresh
+{const a=document.createElement('aside');a.id='cons';$('scrBody').appendChild(a);if(!SIDE.includes('cons'))SIDE.push('cons');
+ SCR.cons=['bCons','construction','Construction',()=>consPanel()];
+ new MutationObserver(scrSync).observe(a,{attributes:true,attributeFilter:['style']});
+ const b=document.createElement('button');b.id='bCons';b.className='rb';b.dataset.ic='construction';b.dataset.k='C';b.setAttribute('aria-label','Construction');
+ b.innerHTML=`<span class="rb-ic">${icon('construction',24)}<em class="cs-cnt" id="consCnt" hidden></em></span><span class="rb-l">Building</span>`;
+ b.dataset.tip=b.dataset.tip0='<b>Construction</b>Every project under way, planned and finished · C';
+ ($('bMarket')||$('bJour')).after(b);b.onclick=()=>sideToggle('cons',consPanel);
+ a.addEventListener('click',consAct);a.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('a[data-cs]')){e.preventDefault();e.target.click()}});
+ a.addEventListener('pointerdown',()=>{consDown=performance.now()});
+ a.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')consHov=1});
+ a.addEventListener('pointerleave',()=>{consHov=0;if(consDirty)consPanel()})}
+document.addEventListener('click',e=>{const o=e.target.closest&&e.target.closest('[data-open="cons"]');if(!o||player<0)return;e.preventDefault();openCons({sid:o.dataset.sid!=null?o.dataset.sid:''})});
+// building page fallback: until package bld is present, a building click shows its state on the map
+document.addEventListener('click',e=>{if(typeof openBldPage==='function')return;const o=e.target.closest&&e.target.closest('#cons [data-bpage]');if(!o)return;const t=S[+o.dataset.bpage.split(':')[0]];if(t){V.x=t.lx;V.y=t.ly;select(t);draw()}});
+addEventListener('keydown',e=>{if(e.key!=='c'&&e.key!=='C')return;if(player<0||evtOpen||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+  if($('help').style.display==='flex'||$('end').style.display==='flex'||$('intro').style.display!=='none')return;$('bCons').click()});
+{const p0=panel;panel=function(){const r=p0.apply(this,arguments);try{consPanelPost()}catch(er){console.error(er)}return r}}
+function consUI(){if(player<0)return;const n=NAT[player],b=$('bCons'),c=$('consCnt');if(!b)return;const k=consCrewUse(n)+(n.wq||[]).length;
+  if(c){c.hidden=!k;c.textContent=k}
+  const idle=consCrewTot(n)-consCrewUse(n),stuck=(n.wq||[]).some(p=>{const t=S[p.s];return t&&consPlanWhy(n,t,p.k)}),warn=idle>0&&n.treas>=500&&!(n.wq||[]).length;
+  b.classList.toggle('badge',warn||stuck);
+  b.dataset.tip=`<b>Construction</b>${consCrewUse(n)} of ${consCrewTot(n)} builder crews at work${(n.wq||[]).length?` · ${n.wq.length} planned`:''}${n.q.some(c=>c.pv)?` · ${n.q.filter(c=>c.pv).length} private`:''} · C${warn?`<br><span style="color:var(--warn)">${idle} crew${idle>1?'s':''} idle with ${money(n.treas)} in the treasury.</span>`:''}${stuck?'<br><span style="color:var(--neg)">A planned project can no longer start.</span>':''}`;
+  const m=$('cons');if(m&&m.style.display==='block'){const now=performance.now();if((consHov&&now-consLast<4000)||now-consDown<1200){consDirty=1;return}consPanel()}}
+{const u0=ui;ui=function(){u0();try{consUI()}catch(er){console.error(er)}}}
 /* ---- end js-cons ---- */
 /* @@SLOT js-bld: package bld puts its new top-level code here */
 /* ---- end js-bld ---- */
@@ -6381,7 +6648,7 @@ const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),pm:t.pm||null,rt:t.rt||null,pw:t.pmw||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods),pm:n.pm||null,pz:n.pmAuto||null,pd:n._pend||null}))};
-  o.jr=jourSave();o.nt=natSave();
+  o.jr=jourSave();o.nt=natSave();if(typeof consSave==='function')o.cs=consSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -6389,7 +6656,7 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t._dco=d.o;t.igs=d.ig||undefined;t.mods=modUnpack(d.md);t.pm=d.pm||undefined;t.rt=d.rt||undefined;t.pmw=d.pw||undefined;t._rc=undefined;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=Array.isArray(d.pa)?d.pa.filter(x=>typeof x==='number'):[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.pm=d.pm||undefined;n.pmAuto=d.pz&&typeof d.pz==='object'&&!Array.isArray(d.pz)?d.pz:undefined;n._pend=d.pd||undefined;n._rc=undefined;n._pmLast=null;n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
-  jourLoad(o.jr);natLoad(o.nt);
+  jourLoad(o.jr);natLoad(o.nt);if(typeof consLoad==='function')consLoad(o.cs,NAT[o.player]);
   PMV++;if(!o.na.some(d=>d&&'pm' in d))for(const n of NAT){n._pmw=pmWage(n);for(const k of BK)pmChoose(n,k,{force:1,free:1})} // saves from before production methods: owners pick at once, without retooling
   for(const n of NAT){pmIgCalc(n);pmRho(n)}for(const g of GK)PEND[g]=0;for(const n of NAT)if(!n.dead&&n._pend)for(const g in n._pend)PEND[g]+=n._pend[g];for(const t of ST)t._pmo=t.owner;
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.p0=n.p0||n.pop||1;n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
