@@ -1550,27 +1550,13 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 @media(max-width:760px){#rtip.gt{font-size:12px}.gt-art{width:44px;height:44px}.gt-art .art,.gt-art>.ic{width:38px;height:38px}.gt-hn>b{font-size:15px}.gt-px b{font-size:17px}.gt-ft{display:none}}
 /* ---- end css-gtip ---- */
 /* @@SLOT css-out: package out puts its CSS here */
-/* outliner + alerts dock (pkg out): right side of the map, left of the state panel when it is open */
+/* outliner dock (pkg out): right side of the map, left of the state panel when it is open. Its alerts are drawn by js-act's bar (.oa-sub styled there) */
 #odock{position:fixed;right:14px;top:70px;width:256px;z-index:3;display:flex;flex-direction:column;gap:7px;max-height:60vh;pointer-events:none}
 #odock>*{pointer-events:auto}
 #odock.hid,body.no-nation #odock{display:none}
-#odock.cov{top:auto!important;bottom:12px;max-height:none!important;flex-direction:row;justify-content:flex-end}
-#odock.cov .ol{display:none}
-#odock.cov .oa{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-end;padding:6px 4px 2px;scrollbar-width:thin;scrollbar-color:#6b5126 transparent}
-#odock.cov .oa-b{flex:none}
 .ol-ic{position:relative}
 .ol-xn{position:absolute;right:-7px;bottom:-4px;min-width:15px;height:14px;padding:0 3px;border-radius:7px;background:#101a21;color:var(--acc);font:700 9.5px/14px Inter,sans-serif;box-shadow:0 0 0 1px #c9a24f88}
-.oa{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:2px 2px 0;flex:none}
-.oa-b{position:relative;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--tc);
- background:radial-gradient(circle at 50% 32%,#2c404d,#101a21 72%);border:2px solid var(--tc);box-shadow:0 0 0 1px #0a0f13,0 0 10px -2px var(--tc),0 3px 8px #000b,inset 0 1px 0 #ffffff22}
-.oa-b:hover,.oa-b:focus-visible{transform:translateY(-1px);box-shadow:0 0 0 1px #0a0f13,0 0 14px 0 var(--tc),0 4px 10px #000c,inset 0 1px 0 #ffffff33;outline:none}
-.oa-b .ic{filter:drop-shadow(0 1px 1px #000)}
-.oa-b.tn-neg{animation:oaPulse 2.4s ease-in-out infinite}
-@keyframes oaPulse{50%{box-shadow:0 0 0 1px #0a0f13,0 0 16px 2px var(--tc),0 3px 8px #000b,inset 0 1px 0 #ffffff22}}
-.oa-n{position:absolute;right:-6px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tc);color:#13100b;font:700 10px/16px Inter,sans-serif;box-shadow:0 0 0 1.5px #0a0f13}
 .oa-sub{position:absolute;right:-4px;bottom:-3px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#101a21;color:var(--tc);box-shadow:0 0 0 1.5px var(--tc)}
-.oa-ok{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:12px;background:#0f171dd9;color:var(--pos);font-size:11.5px;box-shadow:0 0 0 1px #b8934a88,0 3px 8px #0009}
-.oa-ok span{color:var(--dim)}
 .ol{display:flex;flex-direction:column;min-height:0;border-radius:3px;background:var(--orn),var(--surf);box-shadow:var(--frame);overflow:hidden}
 .ol-t{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:0;padding:7px 10px;border:0;border-radius:0;cursor:pointer;text-align:left;
  background:linear-gradient(180deg,#2a3c49,#17242d);box-shadow:inset 0 -1px 0 #c9a24f66,inset 0 1px 0 #ffffff14;color:#f3dfae;font:700 14.5px Spectral,serif;letter-spacing:.02em}
@@ -1626,12 +1612,8 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 #panel>h2 .ol-pinb:hover{background:#0000001c;color:#2b1f10}
 #panel>h2 .ol-pinb.on{color:#8a5a0a;background:radial-gradient(circle,#f4dea0,#c9a24f);border-color:#6a4f25}
 #panel>h2 .ol-pinb.on .ic{filter:drop-shadow(0 0 2px #fff8)}
-@media (prefers-reduced-motion:reduce){.oa-b.tn-neg{animation:none}}
 @media (max-width:760px){
  #odock{left:8px;right:8px!important;top:calc(var(--topH,86px) + 6px)!important;width:auto;max-height:none!important;z-index:4;gap:5px;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
- .oa{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding:4px 6px 2px 2px}
- .oa::-webkit-scrollbar{display:none}
- .oa-b{flex:none;width:32px;height:32px}
  .ol{flex:1 0 100%;order:2}
  #odock.shut .ol{flex:none;order:0;margin-top:2px}
  #odock.shut .ol-t{padding:5px 9px;font-size:13px}
@@ -1835,6 +1817,123 @@ body.sv-title::before{content:'';position:fixed;inset:0;z-index:10;background:ra
  #save .sv-bl{display:none}.sv-bar .sv-sp{display:none}.sv-new-row .sv-lbl{flex-basis:100%}}
 /* ---- end css-save ---- */
 /* @@SLOT css-act: package act puts its CSS here */
+/* things-to-do bar (pkg act): a full-width row under the top bar; --topH includes it, so the rail, screens and panels sit below.
+   Colour = urgency: red act now, amber worth fixing (Needs attention); green good chance, blue worth a look (You can). */
+#actbar{position:fixed;left:0;right:0;top:58px;z-index:6;display:flex;align-items:center;gap:10px;height:42px;padding:4px 12px 0 calc(var(--railW,78px) + 8px);box-sizing:border-box;
+ background:var(--noise),linear-gradient(180deg,#132029 0%,#18262f 60%,#111b22 100%);box-shadow:inset 0 -1px 0 #c9a24f55,0 1px 0 #0a0f13,0 6px 14px #0007}
+#actbar[hidden],#actpop[hidden]{display:none}
+.ab-mid{flex:1;min-width:0;display:flex;align-items:center;gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:100%;padding:0 2px}
+.ab-mid::-webkit-scrollbar{display:none}
+.ab-mid.ovf{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
+.ab-mid.ovf.ovs{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 34px),transparent)}
+.ab-mid.ovf.ove{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px);mask-image:linear-gradient(90deg,transparent,#000 26px)}
+.ab-g{display:flex;align-items:center;gap:6px;flex:none}
+.ab-g+.ab-g{padding-left:14px;border-left:1px solid #c9a24f33}
+.ab-h{display:inline-flex;align-items:center;gap:6px;min-height:0;height:28px;padding:0 9px 0 7px;border-radius:14px;cursor:pointer;flex:none;font:700 10.5px Inter,sans-serif;letter-spacing:.09em;text-transform:uppercase;
+ color:var(--label);background:#0b1217b3;border:1px solid #c9a24f44;box-shadow:inset 0 1px 0 #ffffff10}
+.ab-h:hover,.ab-h:focus-visible{color:#f3dfae;border-color:#c9a24faa;outline:none}
+.ab-must .ab-h>.ic{color:var(--warn)}.ab-can .ab-h>.ic{color:var(--pos)}
+.ab-hc{min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:inline-grid;place-items:center;font:700 10.5px/1 Inter,sans-serif;letter-spacing:0;background:#0009;color:var(--ink);box-sizing:border-box}
+.ab-must:not(.ab-e) .ab-hc{background:var(--warn);color:#1a1206}.ab-must:has(.ab-i.tn-neg) .ab-hc{background:var(--neg);color:#1a0906}
+.ab-can:not(.ab-e) .ab-hc{background:var(--pos);color:#0b1a0d}
+.ab-row{display:flex;align-items:center;gap:7px;flex:none}
+.ab-i{position:relative;flex:none;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--tc);
+ background:radial-gradient(circle at 50% 32%,#2c404d,#101a21 72%);border:2px solid var(--tc);box-shadow:0 0 0 1px #0a0f13,0 0 9px -2px var(--tc),0 2px 6px #000b,inset 0 1px 0 #ffffff22}
+.ab-i:hover,.ab-i:focus-visible{transform:translateY(-1px);box-shadow:0 0 0 1px #0a0f13,0 0 13px 0 var(--tc),0 3px 8px #000c,inset 0 1px 0 #ffffff33;outline:none}
+.ab-i .ic{filter:drop-shadow(0 1px 1px #000)}
+.ab-i.tn-neg{animation:abPulse 2.4s ease-in-out infinite}
+@keyframes abPulse{50%{box-shadow:0 0 0 1px #0a0f13,0 0 15px 2px var(--tc),0 2px 6px #000b,inset 0 1px 0 #ffffff22}}
+.ab-i.tn-pos{background:radial-gradient(circle at 50% 32%,#2c4a3a,#101a15 72%)}
+.ab-n{position:absolute;right:-6px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tc);color:#13100b;font:700 10px/16px Inter,sans-serif;box-shadow:0 0 0 1.5px #0a0f13;box-sizing:border-box}
+.ab-i .oa-sub{position:absolute;right:-4px;bottom:-3px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#101a21;color:var(--tc);box-shadow:0 0 0 1.5px var(--tc)}
+.ab-ok{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.ab-must .ab-ok{color:var(--pos)}.ab-ok .ic{opacity:.85}
+.ab-end{flex:none;display:flex;align-items:center;gap:6px}
+.ab-t{display:inline-flex;align-items:center;gap:6px;min-height:0;height:28px;padding:0 10px 0 8px;border-radius:3px;font:600 12px Inter,sans-serif;color:var(--ink);cursor:pointer;white-space:nowrap}
+.ab-t>.ic,.ab-ti>.ic{color:var(--label)}
+.ab-sq{padding:0;width:30px;justify-content:center}
+.ab-ti{position:relative;display:inline-grid;place-items:center}
+.ab-u{position:absolute;right:-9px;top:-8px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--info);color:#0a1620;font:700 9.5px/15px Inter,sans-serif;box-sizing:border-box;text-align:center}
+.ab-u:empty{display:none}
+.ab-pz{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px 0 8px;border-radius:13px;font-size:11.5px;color:#1a1206;background:var(--warn);box-shadow:0 0 0 1px #0a0f13,0 0 10px -2px var(--warn);white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.ab-pz span{overflow:hidden;text-overflow:ellipsis}
+.ab-pz[hidden]{display:none}
+/* popover under the bar: group lists, snooze, "This week", pause rules */
+#actpop{position:fixed;z-index:9;width:min(420px,calc(100vw - 16px));overflow:auto;padding:10px 12px 12px;border-radius:3px;background:var(--orn),var(--surf);box-shadow:var(--frame),0 14px 30px #000c;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#6b5126 transparent}
+#actpop.ap-snz{width:300px}
+#actpop.ap-week{width:min(470px,calc(100vw - 16px))}
+#actpop.ap-rules{width:min(340px,calc(100vw - 16px))}
+.ap-h{display:flex;align-items:center;gap:7px;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #c9a24f33;font:700 15px Spectral,serif;color:#f3dfae}
+.ap-h>.ic{color:var(--label)}.ap-h small{margin-left:auto;font:500 11.5px Inter,sans-serif;color:var(--dim)}
+.ad-sub{font-size:11.5px;color:var(--dim);margin:0 0 8px;line-height:1.4}
+.ap-r{display:flex;align-items:flex-start;gap:9px;padding:7px 6px;border-radius:3px;border-left:3px solid var(--tc);background:#ffffff06;margin-bottom:5px}
+.ap-ic{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--tc);background:#0007;box-shadow:inset 0 0 0 1.5px var(--tc)}
+.ap-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ap-m b{font-size:12.5px;color:var(--ink);font-weight:600}.ap-m b small{color:var(--tc);font-weight:700}
+.ap-m span{font-size:11.5px;color:var(--dim);line-height:1.4}
+.ap-b{flex:none;display:flex;gap:4px;align-items:center}
+.ap-b button{min-height:0;height:26px;padding:0 10px;font-size:12px}
+.ap-b .ap-z{width:26px;padding:0;display:grid;place-items:center}
+.ap-zs{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #c9a24f26;font-size:11.5px;color:var(--dim)}
+.ap-zs span{display:inline-flex;align-items:center;gap:4px}.ap-zs button{min-height:0;height:24px;padding:0 9px;font-size:11.5px}
+.ap-zb{display:flex;gap:6px;flex-wrap:wrap}.ap-zb button{flex:1;min-height:0;height:30px;font-size:12.5px;white-space:nowrap;padding:0 8px}
+.ap-f{display:flex;justify-content:flex-end;margin-top:8px}.ap-f button{display:inline-flex;align-items:center;gap:5px;min-height:0;height:26px;padding:0 10px;font-size:12px}
+#actpop .empty{padding:14px 6px}
+/* "This week" rows */
+.ad-r{display:flex;align-items:center;gap:9px;padding:7px 6px;border-radius:3px;cursor:pointer;border-left:3px solid var(--tc,var(--line));background:#ffffff05;margin-bottom:5px}
+.ad-r.tn-neutral{--tc:var(--neutral)}
+.ad-r:hover,.ad-r:focus-visible{background:#ffffff0d;box-shadow:inset 0 0 0 1px #c9a24f55;outline:none}
+.ad-ic{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#0006;box-shadow:inset 0 0 0 1px #c9a24f44;color:var(--ink)}
+.ad-m{flex:1;min-width:0}
+.ad-l{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ad-l b{font-size:12.5px;font-weight:600;color:var(--ink)}
+.ad-v{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ad-w{font-size:11.3px;color:var(--dim);line-height:1.35;margin-top:1px}
+.ad-d{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11.5px;min-width:62px}
+.ad-d .dl{white-space:nowrap}.ad-d .dl.tn-pos{color:var(--pos)}.ad-d .dl.tn-neg{color:var(--neg)}.ad-d .dl.tn-neutral{color:var(--neutral)}
+.ad-sp{display:block}
+/* pause rules: switches */
+.ar-l{display:flex;flex-direction:column;gap:2px}
+.ar-r{display:flex;align-items:center;gap:9px;padding:6px 4px;border-radius:3px;cursor:pointer;font-size:12.5px;color:var(--ink)}
+.ar-r:hover{background:#ffffff0a}
+.ar-r input{position:absolute;opacity:0;width:1px;height:1px}
+.ar-s{flex:none;position:relative;width:30px;height:16px;border-radius:8px;background:#0a1015;box-shadow:inset 0 0 0 1px #6b5126}
+.ar-s::after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--dim);transition:left .12s}
+.ar-r input:checked+.ar-s{background:#2a4a31;box-shadow:inset 0 0 0 1px var(--pos)}
+.ar-r input:checked+.ar-s::after{left:16px;background:var(--pos)}
+.ar-r input:focus-visible+.ar-s{outline:2px solid var(--acc);outline-offset:2px}
+/* clickable notices */
+#log .toast.act-go{pointer-events:auto;cursor:pointer}
+#log .toast.act-go::after{content:'›';margin-left:8px;color:var(--label);font-weight:700}
+#log .toast.act-go:hover,#log .toast.act-go:focus-visible{filter:brightness(1.15);outline:none}
+/* Notices screen */
+#actlog{padding:4px 18px 18px}
+.al-top{display:flex;gap:8px;align-items:center;margin:4px 0 8px}
+.al-q{flex:1;display:flex;align-items:center;gap:6px;padding:0 9px;height:32px;border-radius:3px;background:#0a1015;box-shadow:inset 0 0 0 1px #6b512688;color:var(--label)}
+.al-q input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:13px Inter,sans-serif}
+.al-top button{display:inline-flex;align-items:center;gap:5px;min-height:0;height:32px;padding:0 12px;font-size:12.5px;white-space:nowrap}
+.al-l{margin-top:8px}
+.al-mo{margin:10px 0 4px;font:700 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.al-r{display:flex;align-items:center;gap:8px;padding:5px 7px;border-left:3px solid var(--tc,var(--line));border-radius:2px;background:#ffffff05;margin-bottom:3px;font-size:12.5px}
+.al-r.tn-neutral{--tc:var(--neutral)}.al-r.tn-fame{--tc:var(--fame)}
+.al-r.al-go{cursor:pointer}.al-r.al-go:hover,.al-r.al-go:focus-visible{background:#ffffff0e;box-shadow:inset 0 0 0 1px #c9a24f44;outline:none}
+.al-ic{flex:none;color:var(--tc,var(--label));display:grid;place-items:center}
+.al-d{flex:none;width:48px;color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
+.al-m{flex:1;min-width:0;color:var(--ink);line-height:1.35}
+.al-c{color:var(--label);font-weight:700;font-size:11.5px}
+.al-g{flex:none;display:inline-flex;align-items:center;gap:3px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--info)}
+@media (prefers-reduced-motion:reduce){.ab-i.tn-neg{animation:none}}
+@media (max-width:1180px){.ab-t[data-abo] span:not(.ab-ti){display:none}.ab-t{padding:0 8px}}
+@media (max-width:980px){.ab-hl{display:none}.ab-h{padding:0 7px}.ab-ok{display:none}}
+@media (max-width:760px){
+ #actbar{padding:3px 6px 0;height:40px;gap:6px}
+ .ab-mid{gap:8px}.ab-g{gap:5px}.ab-g+.ab-g{padding-left:8px}
+ .ab-i{width:30px;height:30px}
+ .ab-end{gap:4px}.ab-t{width:30px;padding:0;justify-content:center}
+ .ab-pz{max-width:34px;padding:0 8px}.ab-pz span{display:none}
+ #actpop{left:8px!important;width:calc(100vw - 16px)!important}
+ .al-g{display:none}.al-d{width:40px}
+}
 /* ---- end css-act ---- */
 /* @@SLOT css-tips: package tips puts its CSS here */
 /* ---- tips: pinned tooltips (the #rtip look is copied onto #tpStack>.tp-pin at start-up) ---- */
@@ -4084,7 +4183,7 @@ $('bPause').onclick=()=>setSpeed(0);$('b1').onclick=()=>setSpeed(1);$('b2').oncl
 function helpShow(on){$('help').style.display=on?'flex':'none';if(on)$('helpX').focus()}
 $('helpX').onclick=()=>helpShow(false);$('bHelp').onclick=()=>helpShow(true);$('help').addEventListener('click',e=>{if(e.target.id==='help')helpShow(false)});
 addEventListener('keydown',e=>{if($('help').style.display==='flex'){if(e.key==='Escape'||e.key==='?'||e.key==='/'||e.key==='h'||e.key==='H'){e.preventDefault();helpShow(false)}return}
-  if(evtOpen||$('end').style.display==='flex')return;if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if((evtOpen&&$('evt').style.display==='flex')||$('end').style.display==='flex')return;if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'){e.preventDefault();setSpeed(speed?0:1)}if(e.key==='Escape'){const op=SIDE.find(k=>$(k).style.display==='block');if(op)$(op).style.display='none';else select(null)}if(e.key==='?'||(e.key==='/'&&e.shiftKey)||e.key==='h'||e.key==='H'){helpShow(true);return}
   if(e.key==='v'||e.key==='V'){const sel=$('mode'),o=[...sel.options],i=o.findIndex(x=>x.value===mode),j=(i+(e.shiftKey?o.length-1:1))%o.length;sel.value=o[j].value;sel.dispatchEvent(new Event('change'));toast(o[j].text);return}
   // arrow keys pan, + and - zoom (about the screen centre)
@@ -6004,7 +6103,7 @@ function consPanelPost(){const p=$('panel'),t=sel;if(!t||player<0||p.style.displ
 document.addEventListener('click',e=>{const o=e.target.closest&&e.target.closest('[data-open="cons"]');if(!o||player<0)return;e.preventDefault();openCons({sid:o.dataset.sid!=null?o.dataset.sid:''})});
 // building page fallback: until package bld is present, a building click shows its state on the map
 document.addEventListener('click',e=>{if(typeof openBldPage==='function')return;const o=e.target.closest&&e.target.closest('#cons [data-bpage]');if(!o)return;const t=S[+o.dataset.bpage.split(':')[0]];if(t){V.x=t.lx;V.y=t.ly;select(t);draw()}});
-addEventListener('keydown',e=>{if(e.key!=='c'&&e.key!=='C')return;if(player<0||evtOpen||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+addEventListener('keydown',e=>{if(e.key!=='c'&&e.key!=='C')return;if(player<0||(evtOpen&&$('evt').style.display==='flex')||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
   if($('help').style.display==='flex'||$('end').style.display==='flex'||$('intro').style.display!=='none')return;$('bCons').click()});
 {const p0=panel;panel=function(){const r=p0.apply(this,arguments);try{consPanelPost()}catch(er){console.error(er)}return r}}
 // record what the player actually paid (pd) for every project, whichever button started it, so "paid" and refunds stay exact after cost changes
@@ -6396,28 +6495,26 @@ document.addEventListener('click',e=>{if(e.defaultPrevented||e.button)return;con
 /* @@SLOT js-out: package out puts its new top-level code here */
 /* ===== Outliner and alerts strip (pkg out) =====
    A dock on the map side (right; it moves left of the state panel when that is open) with
-   1) the alerts strip: icon buttons for actionable problems, coloured by severity (VISUAL-LANGUAGE tokens),
-      each with a tooltip giving the cause and the numbers, and one click to act (open the right screen or apply the fix);
-      right-click hides an alert for six months;
-   2) the outliner: collapsible sections Construction, Research, Law campaign, Situations, States in trouble, Pinned.
+   the outliner: collapsible sections Construction, Research, Law campaign, Situations, States in trouble, Pinned.
+   The alert checks (outAlerts) feed the "things to do" bar of pkg act (js-act), which draws them under the top bar.
    Public API:
      outUI(force)        refresh the dock (wrapped into ui(); skips while the pointer is over it unless forced)
-     outAlerts()         current alerts: [{k, sev:'neg'|'warn'|'info', icon, tip, n, go()}]
+     outAlerts()         current alerts: [{k, sev:'neg'|'warn'|'info', icon, tip, n, go()}] (drawn by js-act's bar)
      outPin(kind,id) / outUnpin(kind,id) / outPinned(kind,id) / outTogglePin(kind,id)   kind 's' (state id) or 'g' (good key)
-     outSave() / outLoad(o)   pins inside the save file
+     outSave() / outLoad(o)   pins inside the save file (also carry js-act's snoozes and notice log as .ac)
      outLayout()         place the dock (panel, screen, legend, phone)
      outGo(t)            centre the map on state t and select it
    Integrates (typeof-guarded) with: openScreen('cons') (construction screen), openBldPage(sid,k) via data-bpage,
    goodTipHTML via data-good. UI state (collapsed sections, outliner open) in localStorage 'lon_ol'. */
-const OUT={html:'',ah:'',wk:-1,al:[],inv:null,invW:-1,hover:false,pend:false,seen:null,dis:{},t:0};
+const OUT={html:'',ah:'',wk:-1,al:[],inv:null,invW:-1,hover:false,pend:false,seen:null,t:0};
 let OUTP={pl:-1,s:[],g:[]};
 const OUTU=(()=>{try{return JSON.parse(localStorage.getItem('lon_ol')||localStorage.getItem('lon.ol')||'{}')||{}}catch(e){return{}}})();try{localStorage.removeItem('lon.ol')}catch(e){}
 OUTU.sec=OUTU.sec||{};
 function outUSave(){try{localStorage.setItem('lon_ol',JSON.stringify(OUTU))}catch(e){}}
 const outA=s=>String(s).replace(/"/g,'&quot;');
 const outPhone=()=>innerWidth<=760,OUTW=256;
-function outSave(){return{pl:OUTP.pl,s:OUTP.s.slice(0,12),g:OUTP.g.slice(0,12)}}
-function outLoad(o){OUTP=o&&Array.isArray(o.s)?{pl:o.pl,s:o.s.filter(i=>S[i]),g:(o.g||[]).filter(g=>G[g])}:{pl:-1,s:[],g:[]};OUT.ld=1;OUT.seen=null;OUT.tseen=null;OUT.dis={}} // the save's player is set after this runs: adopt on the next refresh
+function outSave(){const o={pl:OUTP.pl,s:OUTP.s.slice(0,12),g:OUTP.g.slice(0,12)};if(typeof actSave==='function')try{o.ac=actSave()}catch(e){}return o}
+function outLoad(o){OUTP=o&&Array.isArray(o.s)?{pl:o.pl,s:o.s.filter(i=>S[i]),g:(o.g||[]).filter(g=>G[g])}:{pl:-1,s:[],g:[]};OUT.ld=1;OUT.seen=null;OUT.tseen=null;if(typeof actLoad==='function')actLoad(o&&o.ac)} // the save's player is set after this runs: adopt on the next refresh
 function outPinned(kind,id){return(kind==='g'?OUTP.g:OUTP.s).includes(kind==='g'?id:+id)}
 function outPin(kind,id){const L=kind==='g'?OUTP.g:OUTP.s,v=kind==='g'?id:+id;if(!L.includes(v)){L.push(v);if(L.length>12)L.shift()}OUTP.pl=player;outUI(true)}
 function outUnpin(kind,id){const v=kind==='g'?id:+id;if(kind==='g')OUTP.g=OUTP.g.filter(x=>x!==v);else OUTP.s=OUTP.s.filter(x=>x!==v);outUI(true)}
@@ -6464,7 +6561,7 @@ function outTechNew(n){const ks=TECH.filter(x=>techOpen(n,x)).map(x=>x.k);if(!OU
   if($('tech')&&$('tech').style.display==='block')for(const k of ks)OUT.tseen.add(k);
   for(const k of [...OUT.tseen])if(!ks.includes(k))OUT.tseen.delete(k);
   return ks.filter(k=>!OUT.tseen.has(k)).map(k=>TK[k]).filter(Boolean)}
-function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(OUT.dis[a.k]>week))A.push(a)};
+function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>A.push(a);
   // idle builder crews with money
   {const f=slots(n)-n.q.length;if(f>0&&n.treas>=150){const L=outInv(),b=L.find(x=>n.treas>=x.c);if(b)add({k:'crew',sev:'warn',icon:'construction',n:f,
     tip:`<b>${f>1?f+' builder crews':'A builder crew'} idle</b>${money(n.treas)} in the treasury and ${n.q.length} of ${slots(n)} crews at work.<br>Best buy: ${bIcon(b.k,14)} ${esc(B[b.k].n)} in ${esc(b.t.name)} · ${money(b.c)} · earns about ${money(b.p)}/wk, pays back in ~${Math.round(b.wk)} wk.<br><i>Click to choose a project.</i>`,go:outCons})}}
@@ -6481,7 +6578,7 @@ function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(
     add({k:'in-'+r.g,sev:r.av<.6?'neg':'warn',icon:r.g,good:r.g,tip:`<b>Short of ${esc(G[r.g][0].toLowerCase())}</b>Only ${Math.round(r.av*100)}% of the ${esc(G[r.g][0].toLowerCase())} buyers want is on the exchange, so your plants that use it run slower: about <b>${money(r.loss)}</b> a week of output lost.<br>${pl.map(([k,l])=>`${bIcon(k,14)} ${esc(B[k].n)} ×${l}`).join(' · ')}<br>Price £${(price[r.g]||0).toFixed(1)} · supply ${f0(lastS[r.g]||0)} / demand ${f0(lastD[r.g]||0)}.<br><i>Click for ${esc(G[r.g][0].toLowerCase())} on the exchange: who makes it and where to build.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel(r.g)}})}
   // research
   {const op=TECH.some(x=>techOpen(n,x));if(!n.cur&&op){const p=outTechPick(n);add({k:'rsch',sev:'warn',icon:'rp',tip:`<b>Scholars idle</b>Nothing is being studied: ${rpWeek(n).toFixed(1)} research a week goes to waste.${p?`<br>Suggested: ${icon('tc-'+p.cat,14)} <b>${esc(p.n)}</b> · about ${outWk(techWeeksLeft(n,p.k))}.<br><i>Click to study it.</i>`:''}`,go:()=>{if(p&&queueTech(n,p.k)){toast(`Your scholars turn to ${p.n}.`,{kind:'tech',icon:'rp'});ui()}else outScreen('tech')}})}
-   else if(n.cur&&!(n.rq||[]).length&&op){const w=techWeeksLeft(n,n.cur);if(w<=6)add({k:'rq',sev:'info',icon:'queue',tip:`<b>Research queue empty</b>${esc(TK[n.cur].n)} is done in ${outWk(w)} and nothing follows it.<br><i>Click to open Research and queue the next discovery.</i>`,go:()=>outScreen('tech')})}}
+   else if(n.cur&&!(n.rq||[]).length&&op){const w=techWeeksLeft(n,n.cur);if(w<=6)add({k:'rq',sev:'info',icon:'queue',tip:`<b>Research queue empty</b>${esc(TK[n.cur].n)} is ${Math.ceil(w)<1?'done this week':'done in '+outWk(w)} and nothing follows it.<br><i>Click to open Research and queue the next discovery.</i>`,go:()=>outScreen('tech')})}}
   // discoveries newly open
   {const L=outTechNew(n);if(L.length)add({k:'tnew',sev:'info',icon:'rp',n:L.length>1?L.length:0,tip:`<b>${L.length>1?L.length+' new discoveries open':'A new discovery is open'}</b>${L.slice(0,4).map(x=>`${icon('tc-'+x.cat,14)} ${esc(x.n)} · about ${outWk(techWeeksLeft(n,x.k))}`).join('<br>')}<br><i>Click to open Research.</i>`,go:()=>{for(const x of L)OUT.tseen.add(x.k);outScreen('tech');outUI(true)}})}
   // law campaign stalled: unpaid, or a long run without progress at a poor chance; a long run at a fair chance is only bad luck
@@ -6498,8 +6595,6 @@ function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(
   {const jl=ST.some(t=>t.owner===player&&t.staff)?jobless(n):0;if(jl>=.15)add({k:'jobs',sev:jl>=.25?'neg':'warn',icon:'worker',tip:`<b>${Math.round(jl*100)}% of workers jobless</b>Idle hands lower living standards and the Workers' mood. New plants would find workers waiting; the States in trouble list shows where.<br><i>Click to choose a project.</i>`,go:outCons})}
   const R={neg:0,warn:1,info:2};return A.sort((a,b)=>R[a.sev]-R[b.sev])}
 const outGlyph=(g,sz)=>goodIcon(g,sz).replace('ic-gd','ic-gdx'); // a good's glyph that hover delegation on goods (.ic-gd / data-good) leaves alone
-function outAlertHTML(A){if(!A.length)return`<span class="oa-ok" data-tip="<b>No alerts</b>Problems that need you appear here: idle crews, an emptying treasury, unrest, short inputs, idle scholars and more.">${icon('check',14)}<span>All in order</span></span>`;
-  return A.map(a=>`<button type="button" class="oa-b tn-${a.sev}" data-oal="${a.k}" data-tipown="1" aria-label="${outA(a.tip.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,120))}" data-tip="${outA(a.tip+'<br><span style=&quot;color:var(--dim)&quot;>Right-click to hide for six months.</span>')}">${a.good?outGlyph(a.good,18):icon(a.icon,18)}${a.good&&a.icon==='idle'?`<span class="oa-sub">${icon('idle',11)}</span>`:''}${a.n?`<span class="oa-n">${a.n}</span>`:''}</button>`).join('')}
 // sections -----------------------------------------------------------------
 function outSec(k,ic,title,badge,body,o){o=o||{};const shut=!!OUTU.sec[k];return`<div class="ol-s${shut?' shut':''}" data-sec="${k}"><div class="ol-sh"><button type="button" class="ol-st" data-olsec="${k}" aria-expanded="${!shut}">${icon(ic,15)}<span>${title}</span>${badge!=null&&badge!==''?`<span class="ol-bd${o.bt?' tn-'+o.bt:''}">${badge}</span>`:''}<i class="ol-cv">▾</i></button>${o.act||''}</div>${shut?'':`<div class="ol-sb">${body}</div>`}</div>`}
 const outEmpty=(ic,txt,act)=>`<div class="ol-e">${icon(ic,16)}<span>${txt}</span>${act||''}</div>`;
@@ -6538,16 +6633,14 @@ function outPinSec(){const rows=OUTP.s.map(i=>S[i]).filter(Boolean).map(t=>{cons
 function outHTML(){const n=NAT[player];return outConsSec(n)+outResSec(n)+outLawSec(n)+outSitSec(n)+outTrSec(n)+outPinSec()}
 // dock -------------------------------------------------------------------------
 function outInit(){if($('odock'))return;const d=document.createElement('div');d.id='odock';d.setAttribute('aria-label','Outliner and alerts');
-  d.innerHTML=`<div id="oalert" class="oa" role="toolbar" aria-label="Alerts"></div><section id="ol" class="ol"><button type="button" id="olT" class="ol-t" aria-expanded="true">${icon('queue',15)}<span>Outliner</span><span class="ol-bd" id="olN"></span><i class="ol-cv">▾</i></button><div id="olB" class="ol-b"></div></section>`;
+  d.innerHTML=`<section id="ol" class="ol"><button type="button" id="olT" class="ol-t" aria-expanded="true">${icon('queue',15)}<span>Outliner</span><span class="ol-bd" id="olN"></span><i class="ol-cv">▾</i></button><div id="olB" class="ol-b"></div></section>`;
   document.body.appendChild(d);
   d.addEventListener('pointerenter',()=>{OUT.hover=true});d.addEventListener('pointerleave',()=>{OUT.hover=false;if(OUT.pend)outUI(true)});
   d.addEventListener('click',outClick);d.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ol-r')){e.preventDefault();outClick(e)}});
-  d.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-oal]');if(!b)return;e.preventDefault();OUT.dis[b.dataset.oal]=week+26;if(typeof tipHide==='function')tipHide();outUI(true)});
   $('olT').onclick=()=>{const o=d.classList.contains('shut')?1:0;if(outPhone())OUTU.ph=o;else OUTU.open=o;outUSave();outUI(true)};
   if(window.MutationObserver)new MutationObserver(()=>outLayout()).observe(document.body,{attributes:true,attributeFilter:['class']});
   addEventListener('resize',()=>{clearTimeout(OUT.rt);OUT.rt=setTimeout(outLayout,90)})}
 function outClick(e){const el=e.target;if(player<0)return;const n=NAT[player];
-  const al=el.closest('[data-oal]');if(al){const a=OUT.al.find(x=>x.k===al.dataset.oal);if(a&&a.go){if(typeof tipHide==='function')tipHide();a.go()}return}
   const sc=el.closest('[data-olsec]');if(sc){const k=sc.dataset.olsec;OUTU.sec[k]=OUTU.sec[k]?0:1;outUSave();outUI(true);return}
   const up=el.closest('[data-ounpin]');if(up){e.stopPropagation();const[k,id]=up.dataset.ounpin.split(':');if(typeof tipHide==='function')tipHide();outUnpin(k,id);if(sel&&k==='s')outPinSync();return}
   if(el.closest('[data-bpage]')&&typeof openBldPage==='function'){e.stopPropagation();const[s,k]=el.closest('[data-bpage]').dataset.bpage.split(':');openBldPage(+s,k);return}
@@ -6565,7 +6658,6 @@ function outUI(force){const d=$('odock');if(!d)return;if(player<0||typeof ended!
   if(d.style.display==='none')d.style.display='';const ph=outPhone(),open=ph?!!OUTU.ph:OUTU.open!==0&&OUTU.open!==false;
   if(d.classList.contains('shut')===open){d.classList.toggle('shut',!open);$('olT').setAttribute('aria-expanded',open)}
   const tIn=typeof tipEl!=='undefined'&&tipEl&&d.contains(tipEl);let w=0;
-  OUT.al=outAlerts();const ah=outAlertHTML(OUT.al);if(ah!==OUT.ah){OUT.ah=ah;outPatch($('oalert'),ah);w=1}
   const n=NAT[player],cnt=n.q.length+(n.cur?1:0)+outTrouble(n).length,cs=String(cnt||'');if($('olN').textContent!==cs)$('olN').textContent=cs;
   if(open&&!d.classList.contains('cov')){const h=outHTML();if(h!==OUT.html){OUT.html=h;outPatch($('olB'),h);w=1}}
   if(w&&tIn&&!tipEl.isConnected)outTipKeep();
@@ -6595,11 +6687,9 @@ function outLayout(){const d=$('odock');if(!d||d.style.display==='none')return;c
   const pr=p&&p.style.display==='block'?outVis(p):null,right=pr?Math.max(14,innerWidth-pr.left+10):14;
   const lens=outVis($('lens')),scr=bc.contains('scr-open')?outVis($('screen')):null;
   let cov=false,hid=bc.contains('scr-full');
-  if(!hid&&scr&&scr.right+8>innerWidth-right-OUTW){ // no room beside the screen: alerts row only, at the bottom
-    const r2=lens?innerWidth-lens.left+8:14,l2=scr.right+8,wd=innerWidth-r2-l2;
-    if(wd<44)hid=true;else{cov=true;d.style.right=r2+'px';d.style.left='';d.style.width=Math.min(wd,560)+'px';d.style.top='';d.style.maxHeight=''}}
+  if(!hid&&scr&&scr.right+8>innerWidth-right-OUTW)hid=true; // no room beside the screen (the alerts now live in js-act's bar)
   d.classList.toggle('hid',hid);d.classList.toggle('cov',cov);
-  if(!cov&&!hid){d.style.right=right+'px';d.style.width='';const top=($('top')?$('top').getBoundingClientRect().bottom:58)+10;d.style.top=top+'px';
+  if(!cov&&!hid){d.style.right=right+'px';d.style.width='';const ab=$('actbar'),top=(ab&&!ab.hidden?ab.getBoundingClientRect().bottom:$('top')?$('top').getBoundingClientRect().bottom:58)+10;d.style.top=top+'px';
     let bot=innerHeight-10;for(const r of[outVis(lg),lens])if(r&&r.right>innerWidth-right-OUTW-6&&r.left<innerWidth-right&&r.top>top)bot=Math.min(bot,r.top-10);
     d.style.maxHeight=Math.max(80,bot-top)+'px'}
   if(was&&!cov&&!hid)requestAnimationFrame(()=>outUI(true))}
@@ -6613,7 +6703,7 @@ function outPinSync(){const p=$('panel');if(!p||p.style.display!=='block'||playe
 {const p0=panel;panel=function(){p0.apply(this,arguments);outPinSync()}}
 if(typeof goodPanel==='function'){const g0=goodPanel;goodPanel=function(){const r=g0.apply(this,arguments);outPinSync();return r}}
 {const u0=ui;ui=function(){u0.apply(this,arguments);outUI()}}
-{const s0=start;start=function(k){OUTP={pl:k,s:[],g:[]};OUT.seen=null;OUT.tseen=null;OUT.dis={};return s0.apply(this,arguments)}}
+{const s0=start;start=function(k){OUTP={pl:k,s:[],g:[]};OUT.seen=null;OUT.tseen=null;return s0.apply(this,arguments)}}
 outInit();
 /* ---- end js-out ---- */
 /* spacer js */
@@ -7142,6 +7232,326 @@ function svBoot(){if(svBooted)return;svBooted=1;
 if(/test-/.test(location.pathname))window.__sv={SV,SVO,svList,svAll,svSaveNew,svQuick,svOverwrite,svRename,svDelete,svLoadSlot,svLoadObj,svExport,svImport,svCheck,svAutoTick,svPrune,svResume,openSaves,svThumb,snapshot:()=>snapshotSave(),apply:o=>applySave(o)};
 /* ---- end js-save ---- */
 /* @@SLOT js-act: package act puts its new top-level code here */
+/* ===== Things to do bar, clickable notices, notice log, pause rules, weekly digest (pkg act) =====
+   A bar under the top stats, in two groups: "Needs attention" (red = act now, amber = should act) and "You can"
+   (green = a good opening, blue = worth a look). Each item is a medallion with a count badge; its tooltip lists every
+   case with numbers and the cause; a click goes there or does it; right-click (or the group list) snoozes it.
+   The needs-attention checks are outAlerts() in js-out; the "You can" checks live here and run once a week.
+   Public API (all inside the game script; also on window for convenience):
+     actPush({id,sev:'must'|'can'|'info',icon,title,tip,go,n,tone,weeks,test})  add or replace an item.
+        sev must = Needs attention (tone 'neg' default, or 'warn'); can = You can (tone 'pos'); info = You can, blue.
+        tip: tooltip HTML (escaped); go(): click action; n: count badge; weeks: drop after N weeks;
+        test(): the item shows only while it returns true. Items stay until actDrop(id) or until weeks/test end them.
+     actDrop(id)                       remove a pushed item.
+     actPauseRule(key,label,def,tip)   register a pause rule (shown in the pause settings; saved in this browser).
+     actRule(key) -> bool              is that rule on?
+     actPause(key,why)                 ask for a pause: the game pauses at the end of the week if rule `key` is on.
+     actGo(target) -> bool             jump to a target string: 's:<stateId>' 'b:<stateId>:<building>' 'g:<good>'
+                                       'n:<nation>' 'l:' (policies) 'x:' (research) 'j:<je|dc|am|gw>' 'c:<screen id>'.
+     actLog()                          open the Notices screen (notice log). actDigest() opens the "This week" card.
+     actItems() -> current bar items   actUI(force) refreshes the bar (runs inside ui()).
+   toast(msg,{kind,icon,nat,tgt}) now accepts tgt (a target string as above); without one the target is guessed from
+   the text (building just finished, a state's name, a law, research, a nation, a good). Notices with a target are
+   clickable. Rules live in localStorage 'ledger-of-nations-act' (old key 'lon_act' is migrated); snoozes, seen laws and the
+   notice log (last two years, newest 150 saved) ride in the save via outSave(). */
+const ACT={w:-1,canW:-1,can:[],items:[],ids:null,push:{},snz:{},log:[],unread:0,snap:[],pq:null,paused:null,ev:null,pop:null,popA:null,lt:null,filt:'all',q:'',tdone:[],tk:null,html:'',hover:false,pend:false,rules:[],lawSeen:[]};
+const ACTK='ledger-of-nations-act',ACTU=(()=>{try{const o=localStorage.getItem('lon_act');if(o!=null&&localStorage.getItem(ACTK)==null)localStorage.setItem(ACTK,o);localStorage.removeItem('lon_act')}catch(e){}try{return JSON.parse(localStorage.getItem(ACTK)||'{}')||{}}catch(e){return{}}})();ACTU.r=ACTU.r||{};
+function actUSave(){try{localStorage.setItem(ACTK,JSON.stringify(ACTU))}catch(e){}}
+const actA=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+const actStrip=h=>String(h||'').replace(/<br\s*\/?>/gi,' · ').replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+const actDate=()=>`${date.getDate()} ${MON[date.getMonth()]} ${date.getFullYear()}`;
+// ---- pause rules ---------------------------------------------------------------------------------
+function actPauseRule(key,label,def,tip){if(ACT.rules.some(r=>r.k===key))return;ACT.rules.push({k:key,l:label,d:!!def,tip:tip||''})}
+function actRule(key){const r=ACT.rules.find(x=>x.k===key);if(!r)return false;return ACTU.r[key]!=null?!!ACTU.r[key]:r.d}
+function actPause(key,why){if(!actRule(key)||player<0||ended)return;if(!ACT.pq)ACT.pq={k:key,why:String(why||'')}}
+actPauseRule('evt','An event needs a choice',true,'Events open at once and wait for your answer. Off: the game keeps running and the event waits in Needs attention (it opens by itself after two weeks). While one waits, no other event comes.');
+actPauseRule('revolt','A state is near revolt',true,'Pause when one of your states reaches dangerous unrest.');
+actPauseRule('treas','The treasury goes into debt',true,'Pause when your treasury falls below zero.');
+actPauseRule('cons','A construction is finished',false,'Pause each time one of your buildings is completed.');
+actPauseRule('tech','A discovery is made',false,'Pause when your scholars finish a discovery.');
+actPauseRule('law','A law is passed',false,'Pause when a law campaign succeeds.');
+actPauseRule('dip','A claim or diplomatic incident',false,'Pause when a rival presses a claim on you, seizes your plants or one of your states breaks away. Your own moves do not count.');
+actPauseRule('can','Something new under "You can"',false,'Pause when a new opening appears: a law you can pass, a decision, a great work, a trade pact and so on.');
+// ---- notices: target guessing, the log, clickable toasts -------------------------------------------
+let ACTSRX=null,ACTGRX=null;
+function actFindState(m){if(!ACTSRX){const L=ST.map(t=>t.name).filter(Boolean).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));ACTSRX=L.length?new RegExp('(?:^|[^\\p{L}])('+L.join('|')+')(?![\\p{L}])','gu'):null}
+  if(!ACTSRX)return null;let first=null;for(const x of String(m).matchAll(ACTSRX)){const t=ST.find(s=>s.name===x[1]);if(!t)continue;if(t.owner===player)return t;first=first||t}return first}
+function actFindGood(m){if(!ACTGRX){const L=GK.map(g=>[g,G[g][0]]).sort((a,b)=>b[1].length-a[1].length);ACTGRX=L.map(([g,n])=>[g,new RegExp('\\b'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i')])}
+  for(const[g,r]of ACTGRX)if(r.test(m))return g;return null}
+function actInfer(m,o){if(o.tgt)return String(o.tgt);m=String(m);const na0=NAT.find(x=>x.id!==player&&x.short&&m.startsWith(x.short));
+  if(o.kind==='build'&&o.icon&&/^b-/.test(o.icon)){const k=o.icon.slice(2),t=actFindState(m);if(t&&B[k])return`b:${t.id}:${k}`}
+  if(na0&&/has mastered|passes new laws|is now law|campaign/i.test(m))return'n:'+na0.id;
+  if(/^Breakthrough|has mastered|scholars/i.test(m))return'x:';
+  if(/\b(Workers|Landowners|Industrialists)\b.*\b(pleased|angry)\b|interest group/i.test(m))return'l:';
+  if(/in review|Gazette|\bLedger\b/.test(m))return'c:led';
+  if(!na0&&/is now law|campaign for|campaign has stalled|opponents of/i.test(m))return'l:';
+  if(/^New in your Journal|^Journal:/i.test(m))return'j:je';
+  if(/Ambition fulfilled|Destiny fulfilled/i.test(m))return'j:am';
+  if(/great work|is complete!|finished the .* first/i.test(m)&&o.icon==='tower')return'j:gw';
+  const t=actFindState(m);if(t)return's:'+t.id;
+  if(o.nat&&o.nat.id!=null&&o.nat.id!==player)return'n:'+o.nat.id;
+  if(/price|short|dear|cheap|glut|supply|demand|sell|bought|sold|harvest|famine|bread/i.test(m)){const g=actFindGood(m);if(g)return'g:'+g}
+  const na=NAT.find(x=>x.id!==player&&x.short&&m.includes(x.short));if(na)return'n:'+na.id;
+  if(/treasury|budget|debt|loan|tax/i.test(m))return'c:nat';
+  return''}
+function actTgtName(tg){if(!tg)return'';const[k,a,b]=tg.split(':');
+  return k==='b'&&S[+a]&&B[b]?`${B[b].n} in ${S[+a].name}`:k==='s'&&S[+a]?S[+a].name:k==='g'&&G[a]?G[a][0]:k==='n'&&NAT[+a]?NAT[+a].short+' in Diplomacy':k==='l'?'Policies':k==='x'?'Research':k==='j'?'the Journal':k==='c'?(a==='nat'?'My nation':a==='cons'?'Construction':a==='dip'?'Diplomacy':a==='market'?'the Grand exchange':a==='led'?'the Ledger':'that screen'):''}
+function actGo(tg){if(!tg||player<0)return false;const[k,a,b]=String(tg).split(':');if(typeof tipHide==='function')tipHide();actPopClose();
+  if(k==='b'){const t=S[+a];if(t&&t.owner===player&&typeof openBldPage==='function'&&B[b]){openBldPage(+a,b);return true}if(t){outGo(t);return true}return false}
+  if(k==='s'){const t=S[+a];if(t){outGo(t);return true}return false}
+  if(k==='g'){if(G[a]&&typeof goodPanel==='function'){goodPanel(a);return true}return false}
+  if(k==='n')return outScreen('dip');
+  if(k==='l')return outScreen('pol');
+  if(k==='x')return outScreen('tech');
+  if(k==='j'){if(a&&typeof jTab!=='undefined')jTab=a;const r=outScreen('jour');if(r&&typeof jourPanel==='function')jourPanel();return r}
+  if(k==='c'){if(a==='cons'){outCons();return true}if(a==='nat'&&typeof showNation==='function'&&!outScreen('nat')){showNation();return true}return outScreen(a)}
+  return false}
+const ACTKIND={bad:['Problem','warning','neg'],warn:['Warning','warning','warn'],good:['Good news','star','pos'],fame:['Triumph','prestige','fame'],build:['Building','construction','info'],tech:['Research','rp','info'],trade:['Trade','coin','neutral'],dip:['Diplomacy','handshake','info'],event:['Event','scroll','fame'],info:['Notice','info','neutral']};
+const ACTF=[['all','All','scroll'],['prob','Problems','warning',k=>k==='bad'||k==='warn'],['build','Building','construction',k=>k==='build'],['tech','Research','rp',k=>k==='tech'],['dip','Diplomacy','handshake',k=>k==='dip'],['econ','Trade and money','coin',k=>k==='trade'],['news','Events and triumphs','star',k=>k==='event'||k==='fame'||k==='good'||k==='info']];
+function actMine(m){const P=NAT[player];if(!P)return false;return/\byours?\b/i.test(m)||(P.short&&m.includes(P.short))||(P.name&&m.includes(P.name))}
+function actNote(m,o){const g=typeof toastIcon==='function'?toastIcon(m):['info','info'],k=o.kind||g[1]||'info',tg=player>=0?actInfer(m,o):'';
+  {const dup=ACT.log.slice(0,8).find(e=>e.w===week&&e.m===String(m));if(dup)dup.c=(dup.c||1)+1;else{ACT.log.unshift({w:week,d:actDate(),m:String(m),k,i:o.icon||'',t:tg});if(ACT.log.length>700)ACT.log.length=700;ACT.unread++}}
+  const L=$('log');if(L)for(const d of L.children)if(d._m===m){if(tg&&!d.dataset.actg){d.dataset.actg=tg;d.classList.add('act-go');d.setAttribute('role','button');d.tabIndex=0;d.dataset.tip=`<b>${esc(actTgtName(tg)||'Go there')}</b>Click to go there.`}
+    clearTimeout(d._t);d._t=setTimeout(()=>d.remove(),tg?7000:5200);d.onmouseenter=()=>clearTimeout(d._t);d.onmouseleave=()=>{clearTimeout(d._t);d._t=setTimeout(()=>d.remove(),2200)}}
+  // pause rules fed by notices
+  if(/completed in/i.test(m)&&k==='build')actPause('cons',m);
+  else if(/^Breakthrough/i.test(m))actPause('tech',m);
+  else if(/is now law/i.test(m))actPause('law',m);
+  else if(!/^You\b/.test(m)&&/claim|seiz|demand|standoff|ultimatum|broke away|breaks away|embargo|stands firm/i.test(m)&&actMine(m))actPause('dip',m);
+  if($('actlog')&&$('actlog').style.display==='block')actLogList()}
+{const t0=toast;toast=function(m){const o=arguments[1]||{};const r=t0.apply(this,arguments);if(!QUIET)try{actNote(m,o)}catch(e){}return r}}
+// ---- the "You can" checks (weekly) ----------------------------------------------------------------
+function actCan(n){const A=[];const add=a=>{a.grp='can';A.push(a)};
+  // a law campaign can start: open laws that your strongest groups back
+  if(!n.camp&&typeof lawSupport==='function'&&typeof campWhy==='function'){const L=[];for(const c of POL)for(const o of c.o){if(campWhy(n,c.k,o.k))continue;let s;try{s=lawSupport(n,c.k,o.k)}catch(e){continue}if(s.support>=.12)L.push({c,o,s})}
+    L.sort((a,b)=>b.s.support-a.s.support);const key=x=>x.c.k+':'+x.o.k,ks=L.map(key);
+    // only laws that newly gained backing: opening Policies (or a click here) marks the list as seen
+    if($('pol')&&$('pol').style.display==='block')ACT.lawSeen=ks.slice();else ACT.lawSeen=ACT.lawSeen.filter(k=>ks.includes(k));
+    const nw=L.filter(x=>!ACT.lawSeen.includes(key(x)));
+    if(nw.length)add({id:'lawc',sev:'pos',icon:'decree',n:nw.length>1?nw.length:0,title:'A law campaign can start',
+      tip:`<b>${nw.length>1?nw.length+' laws now have backing':'A law now has backing'}</b>No campaign is under way. ${nw.length>1?'These have':'This has'} more friends than foes:<br>${nw.slice(0,4).map(x=>`${icon('law-'+x.c.k,14)} <b>${esc(x.o.n)}</b> (${esc(x.c.n)}) · about ${x.s.weeks} wk · ${Math.round(x.s.chance*100)}% a week · ${money(x.s.cost)}/wk`).join('<br>')}${L.length>nw.length?`<br>${L.length-nw.length} more you have already seen.`:''}<br><i>Click to open Policies.</i>`,go:()=>{ACT.lawSeen=ks.slice();outScreen('pol')}})}
+  // a decision became possible (from js-out's tracking)
+  {const D=typeof outDecNew==='function'?outDecNew(n):[];if(D.length)add({id:'dec',sev:'pos',icon:'scroll',n:D.length>1?D.length:0,title:D.length>1?D.length+' decisions now possible':'A decision is now possible',
+    tip:`<b>${D.length>1?D.length+' decisions now possible':'A decision is now possible'}</b>${D.slice(0,4).map(d=>`${icon(d.icon||'scroll',14)} ${esc(d.name)}${d.cost?' · '+money(d.cost):''}`).join('<br>')}<br><i>Click to open Decisions in the Journal.</i>`,
+    go:()=>{for(const d of D)OUT.seen&&OUT.seen.add(d.key);actGo('j:dc');actUI(true)}})}
+  // discoveries just made that open something new
+  {const L=ACT.tdone.filter(x=>week-x.w<=8&&TK[x.k]);if(L.length){const x=TK[L[0].k],ub=(x.unlocks&&x.unlocks.buildings||[]).filter(k=>B[k]),ul=x.unlocks&&x.unlocks.laws||[];
+    add({id:'unlock',sev:'pos',icon:ub.length?'construction':'decree',n:L.length>1?L.length:0,title:ub.length?'New buildings to try':'New laws or decisions',
+      tip:`<b>${L.length>1?L.length+' discoveries opened new things':esc(x.n)+' opened something new'}</b>${L.slice(0,4).map(e=>{const y=TK[e.k];let u='';try{u=techUnlockText(y)}catch(er){}return`${icon('tc-'+(y.cat||'production'),14)} <b>${esc(y.n)}</b>${u?': '+esc(actStrip(u)):''}`}).join('<br>')}<br><i>Click to ${ub.length?'open Construction':ul.length?'open Policies':'open Decisions'}.</i>`,
+      go:()=>{ACT.tdone=ACT.tdone.filter(e=>e.k!==L[0].k);if(ub.length)outCons();else if(ul.length)outScreen('pol');else actGo('j:dc');actUI(true)}})}}
+  // money for a good investment while the builders are all busy (idle builders are a must item)
+  {const f=slots(n)-n.q.length;if(f<=0&&n.treas>=300){const L=outInv(),b=L.find(x=>n.treas>=x.c*2&&x.wk<160);if(b)add({id:'buy',sev:'pos',icon:'coin',title:'Best buy',
+    tip:`<b>Best buy: ${esc(B[b.k].n)} in ${esc(b.t.name)}</b>${bIcon(b.k,14)} Costs ${money(b.c)} · earns about ${money(b.p)}/wk · pays back in about ${Math.round(b.wk)} wk.<br>You have ${money(n.treas)}. Every builder crew is busy, so plan it next.${L[1]?`<br>Next: ${esc(B[L[1].k].n)} in ${esc(L[1].t.name)} · ${money(L[1].c)}`:''}<br><i>Click to open Construction.</i>`,go:outCons})}}
+  // trade pacts on offer
+  {const P=n;P.pacts=P.pacts||[];const mx=typeof pactMax==='function'?pactMax():3;if(P.pacts.length<mx){const L=NAT.filter(o=>o.id!==n.id&&!o.dead&&!P.pacts.includes(o.id)&&relOf(o)>=40&&mineOf(o).length).sort((a,b)=>relOf(b)-relOf(a));
+    if(L.length)add({id:'pact',sev:'info',icon:'pact',n:L.length>1?L.length:0,title:'A trade pact is possible',
+      tip:`<b>${L.length>1?L.length+' nations would sign a trade pact':esc(L[0].short)+' would sign a trade pact'}</b>${L.slice(0,4).map(o=>`${flag(o,16)} ${esc(o.short)} · relations ${Math.round(relOf(o))}`).join('<br>')}<br>You have ${P.pacts.length} of ${mx} pacts. Each one lifts both economies' output.<br><i>Click to open Diplomacy.</i>`,go:()=>outScreen('dip')})}}
+  // a great work can start
+  {const L=(typeof WON!=='undefined'?WON:[]).filter(w=>{try{return!wonCan(n,w)}catch(e){return false}});if(L.length)add({id:'won',sev:'pos',icon:'tower',n:L.length>1?L.length:0,title:'A great work can start',
+    tip:`<b>${L.length>1?L.length+' great works can start':esc(L[0].n)+' can start'}</b>${L.slice(0,4).map(w=>`${icon('tower',14)} ${esc(w.n)} · ${money(wonCost(n,w))} · ${w.wk} wk`).join('<br>')}<br>Each stands only once on Aurelith: the first to finish wins it.<br><i>Click to open Great works.</i>`,go:()=>actGo('j:gw')})}
+  // an ambition is nearly met
+  {n.amb=n.amb||{};const L=AMB.filter(a=>!n.amb[a.k]&&(!a.arch||a.arch===n.arch)).map(a=>{let v=0;try{v=a.v(n)||0}catch(e){}return{a,v}}).filter(x=>x.v>=.8&&x.v<1).sort((a,b)=>b.v-a.v);
+    if(L.length)add({id:'amb',sev:'info',icon:'crown',n:L.length>1?L.length:0,title:'An ambition is nearly met',
+      tip:`<b>${L.length>1?L.length+' ambitions are nearly met':esc(L[0].a.n)+' is nearly met'}</b>${L.slice(0,4).map(x=>`${icon('crown',14)} <b>${esc(x.a.n)}</b> · ${Math.round(x.v*100)}% · ${esc(x.a.d)} (+${x.a.p} prestige)`).join('<br>')}<br><i>Click to open Ambitions.</i>`,go:()=>actGo('j:am')})}
+  return A}
+// ---- all items ------------------------------------------------------------------------------------
+const ACTGRP={crew:'must',treas:'must',revolt:'must',food:'must',rsch:'must',camp:'must',sit:'must',glut:'must',jobs:'must',rq:'can',tnew:'can',dec:'can'};
+function actItems(){if(player<0)return[];const n=NAT[player],A=[];
+  if(ACT.ev&&evtOpen)A.push({id:'evt',grp:'must',sev:'neg',icon:'scroll',title:'A choice awaits',tip:`<b>A choice awaits: ${esc(ACT.ev.t)}</b>An event is waiting for your answer (${outWk(week-ACT.ev.w)} so far). It opens by itself after two weeks. Until you answer, no other event comes.<br><i>Click to read it and choose.</i>`,go:actEvtOpen});
+  let al=[];try{al=outAlerts()}catch(e){}
+  for(const a of al){if(a.k==='dec')continue;const grp=ACTGRP[a.k]||(a.k.startsWith('in-')?'must':'must');const m=/^<b>(.*?)<\/b>/.exec(a.tip||'');
+    A.push({id:a.k,grp,sev:grp==='can'?(a.sev==='info'?'info':'pos'):a.sev==='info'?'warn':a.sev,icon:a.icon,good:a.good,n:a.n,title:m?actStrip(m[1]):a.k,tip:a.tip,go:a.go})}
+  {const ck=`${week}|${n.q.length}|${n.treas>=300}|${!!n.camp}|${Object.keys(n.tech||{}).length}|${(n.pacts||[]).length}|${!!n.wp}`;if(ACT.canW!==ck){ACT.canW=ck;try{ACT.can=actCan(n)}catch(e){ACT.can=[]}}}
+  A.push(...ACT.can);
+  for(const id in ACT.push){const p=ACT.push[id];if(p.until!=null&&p.until<=week){delete ACT.push[id];continue}let ok=true;if(p.test)try{ok=!!p.test()}catch(e){ok=false}if(ok)A.push(p)}
+  const R={neg:0,warn:1,pos:2,info:3};return A.filter(a=>!(ACT.snz[a.id]>week)).sort((a,b)=>(R[a.sev]??4)-(R[b.sev]??4))}
+function actPush(o){if(!o||!o.id)return;const sev=o.sev==='must'?'must':'can',tone=o.tone||(o.sev==='must'?'neg':o.sev==='info'?'info':'pos');
+  ACT.push[o.id]={id:String(o.id),grp:sev,sev:sev==='must'?(tone==='warn'?'warn':'neg'):(tone==='info'?'info':'pos'),icon:o.icon||(sev==='must'?'warning':'star'),n:o.n||0,good:o.good,
+    title:o.title||'',tip:o.tip||`<b>${esc(o.title||'')}</b>`,go:typeof o.go==='function'?o.go:null,test:o.test,until:o.weeks?week+o.weeks:null};
+  if(sev==='can'&&ACT.ids&&!ACT.ids.has(String(o.id)))actPause('can',o.title);actUI(true)}
+function actDrop(id){if(ACT.push[id]){delete ACT.push[id];actUI(true)}}
+// ---- the deferred event (pause rule "evt" off) ------------------------------------------------------
+function actEvtDrop(){if(!evtOpen)return;evtOpen=false;const e=$('evt');if(e)e.style.display='none';ACT.ev=null}
+function actEvtOpen(){if(!ACT.ev||!evtOpen)return;const v=ACT.ev,n=NAT[player];
+  // the choices were built when the event came: a state lost since then ends it; costs are checked against today's treasury
+  if(v.s!=null&&S[v.s]&&S[v.s].owner!==player){const nm=S[v.s].name;actEvtDrop();toast(`The matter of ${nm} is closed: it is no longer yours.`,{kind:'info',icon:'scroll',tgt:'s:'+v.s});actUI(true);return}
+  if(v.e&&Array.isArray(v.e.a)&&n)$('evtc').querySelectorAll('[data-o]').forEach(b=>{const a=v.e.a[+b.dataset.o];if(a)b.disabled=!!(a.c&&n.treas<a.c)});
+  const e=$('evt');if(e)e.style.display='flex';ACT.ev=null;setSpeed(0);const b=$('evtc')&&$('evtc').querySelector('.opt:not([disabled])');if(b)b.focus();actUI(true)}
+{const pe0=playerEvent;playerEvent=function(e0){const was=evtOpen,sp=speed;const r=pe0.apply(this,arguments);
+  if(!was&&evtOpen&&sp>0&&!actRule('evt')){const e=$('evt'),c=$('evtc'),h=c&&c.querySelector('h2');if(e)e.style.display='none';
+    let st=null;try{st=c?actFindState(c.textContent):null}catch(er){}
+    ACT.ev={t:h?h.textContent:'An event',w:week,e:e0||window.__lastPE||null,s:st&&st.owner===player?st.id:null};setSpeed(sp);actUI(true)}return r}}
+// ---- weekly snapshot for the digest ------------------------------------------------------------------
+function actSnap(n){const out={},use={},lv={},hf={},un={};
+  for(const t of ST){if(t.owner!==n.id)continue;for(const g in t.prod||{})out[g]=(out[g]||0)+(t.prod[g]||0);for(const g in t.use||{})use[g]=(use[g]||0)+(t.use[g]||0);
+    // hands per plant, as the simulation staffs them: farms and fishing first, the rest share what is left
+    const sf=t.staff||{},wf=t.wf||0,jobs=t.jobs||0,fj=(sf.farm||0)+(sf.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;
+    for(const k in t.b){const l=t.b[k];if(!l||!B[k])continue;const ef=k==='farm'||k==='fish'?efF:efO;
+      for(const g in B[k].out||{}){lv[g]=(lv[g]||0)+l;const h=hf[g]||(hf[g]=[0,0]);h[0]+=l*ef;h[1]+=l;const u=un[g]||(un[g]=[0,0]);u[0]+=l*(t.unr||0);u[1]+=l}}}
+  const igr={};for(const g of GRP){try{igr[g.k]=grpScore(n,g).r.map(x=>[x[0],x[1]])}catch(e){igr[g.k]=[]}}
+  return{w:week,d:actDate(),sn:seasonOf(),treas:n.treas,inc:n.inc||0,gdp:n.gdp||0,sol:n.sol||0,px:{...price},s:{...lastS},dm:{...lastD},ut:{...util},out,use,lv,hf,un,ig:{...(n.gm||{})},igr,bud:{...(n.bud||{})}}}
+function actSpark(vals,col){const v=vals.filter(x=>isFinite(x));if(v.length<2)return'';const mn=Math.min(...v),mx=Math.max(...v),sp=mx-mn||1,w=54,h=16;
+  const pts=v.map((x,i)=>`${(i*(w-2)/(v.length-1)+1).toFixed(1)},${(h-2-(x-mn)/sp*(h-4)).toFixed(1)}`).join(' ');
+  return`<svg class="ad-sp" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts.split(' ').pop().split(',')[0]}" cy="${pts.split(' ').pop().split(',')[1]}" r="2" fill="${col}"/></svg>`}
+const actPct=(a,b)=>b?a/b-1:0;
+// The digest compares today with four weeks ago (less weekly jitter) and ranks rows by what they are worth to you:
+// a change in money as a share of your weekly output. Rows that round to nothing, or whose cause is unknown, are left out.
+const actCmp=H=>H[Math.max(0,H.length-5)];
+function actDigestRows(){const H=ACT.snap;if(H.length<2)return null;const b=H[H.length-1],a=actCmp(H),n=NAT[player],R=[],gdp=Math.max(50,b.gdp||0,a.gdp||0),ser=f=>H.map(f);
+  const sh=v=>Math.abs(v)/gdp*100,cap=s=>s?s[0].toUpperCase()+s.slice(1):'',avg=x=>x&&x[1]?x[0]/x[1]:null,MIN=.4,sg=v=>v>0?'+':'−';
+  // prices: weighted by what you make and what your people and plants use
+  for(const g of GK){if(g==='gold')continue;const p0=a.px[g],p1=b.px[g];if(!(p0>0)||!(p1>0))continue;const r=actPct(p1,p0);if(Math.abs(r)<.01)continue;
+    const mk=b.out[g]||0,us=(b.use||{})[g]||0,sc=sh((p1-p0)*(mk+us));if(sc<MIN)continue;
+    const sr=actPct(b.s[g]||0,a.s[g]||0),dr=actPct(b.dm[g]||0,a.dm[g]||0),why=[];
+    // only the causes that push the price the way it moved (prices follow supply and demand with a lag)
+    if(Math.abs(sr)>=.01&&(sr>0)===(r<0))why.push(`supply ${sr>0?'up':'down'} ${Math.max(1,Math.round(Math.abs(sr)*100))}%`);if(Math.abs(dr)>=.01&&(dr>0)===(r>0))why.push(`demand ${dr>0?'up':'down'} ${Math.max(1,Math.round(Math.abs(dr)*100))}%`);
+    if(!why.length)why.push(r<0?(p1>G[g][1]?'still above its normal price, so it keeps falling back':'more on offer than buyers want'):(p1<G[g][1]?'still below its normal price, so it keeps climbing back':'buyers want more than is on offer'));
+    const sell=mk>=us,net=(p1-p0)*(mk-us);
+    R.push({sc,ic:g,good:g,lab:`${G[g][0]} price`,val:`£${p1.toFixed(2)}`,dv:r,fmt:'pct',inv:!sell,
+      why:`${cap(why.join(', '))}${PANIC>0?' · the panic weighs on demand':''}. `+(Math.abs(net)>=1?(sell?`You make more than you use, so you ${net>0?'gain':'lose'} about ${money(Math.abs(net))} a week.`:`You use more than you make, so you ${net<0?'pay':'save'} about ${money(Math.abs(net))} a week ${net<0?'more':'less'}.`)
+        :`You make about as much as you use (${f0(mk)} a week).`),sp:ser(s=>s.px[g]),tg:'g:'+g})}
+  // what your plants turn out
+  for(const g in b.out){const o0=a.out[g]||0,o1=b.out[g]||0;if(o0<1&&o1<1)continue;const r=actPct(o1,Math.max(o0,.5));if(Math.abs(r)<.01)continue;const imp=(o1-o0)*(price[g]||0),sc=sh(imp);if(sc<MIN)continue;
+    const why=[],dl=(b.lv[g]||0)-(a.lv[g]||0),du=(b.ut[g]||0)-(a.ut[g]||0);
+    if(dl)why.push(`${sg(dl)}${Math.abs(dl)} plant level${Math.abs(dl)>1?'s':''}`);
+    {const h0=avg((a.hf||{})[g]),h1=avg((b.hf||{})[g]);if(h0!=null&&h1!=null&&Math.abs(h1-h0)>=.02)why.push(`${h1<h0?'fewer':'more'} hands: plants staffed ${Math.round(h1*100)}% (was ${Math.round(h0*100)}%)`)}
+    if(a.sn!==b.sn&&Object.keys(SEASONAL).some(k=>B[k]&&(B[k].out||{})[g]))why.push(b.sn==='Winter'?'winter cuts the yield':b.sn==='Harvest'?'the harvest lifts the yield':a.sn==='Winter'?'winter is over':'the harvest is in');
+    {const u0=avg((a.un||{})[g]),u1=avg((b.un||{})[g]);if(u0!=null&&u1!=null&&Math.abs(u1-u0)>=.03)why.push(`unrest ${u1>u0?'up':'down'} where it is made (${Math.round(u1*100)}%)`)}
+    if(Math.abs(du)>=.02)why.push(`plants run at ${Math.round((b.ut[g]||0)*100)}% (was ${Math.round((a.ut[g]||0)*100)}%) as the market takes ${du<0?'less':'more'}`);
+    if(o1<o0){const L=[];try{for(const t of ST)if(t.owner===player)for(const k in t.b){if(!t.b[k]||!B[k]||!(B[k].out||{})[g])continue;for(const i in B[k].in||{})if(avail[i]<.9&&!L.includes(i))L.push(i)}}catch(e){}
+      if(L.length)why.push(`short of ${L.slice(0,2).map(i=>G[i][0].toLowerCase()).join(' and ')}`)}
+    if(!why.length&&PANIC>0&&o1<o0)why.push('the financial panic');
+    if(!why.length)continue;
+    R.push({sc,ic:g,good:g,lab:`${G[g][0]} output`,val:`${f0(o1)}/wk`,dv:r,fmt:'pct',why:`${cap(why.join(', '))}. Worth ${sg(imp)}${money(Math.abs(imp))} a week at today's price.`,sp:ser(s=>s.out[g]||0),tg:'g:'+g})}
+  // money
+  {const d=b.inc-a.inc,sc=sh(d)*1.2;if(Math.abs(d)>=1&&sc>=MIN){const ks=new Set([...Object.keys(a.bud),...Object.keys(b.bud)]);let best=null;for(const k of ks){const x=(b.bud[k]||0)-(a.bud[k]||0);if(!best||Math.abs(x)>Math.abs(best[1]))best=[k,x]}
+    R.push({sc,ic:'treasury',lab:'Weekly balance',val:`${b.inc<0?'−':'+'}£${f0(Math.abs(b.inc))}k`,dv:d,fmt:'money',
+      why:best&&Math.abs(best[1])>=1?`Mostly ${esc(best[0]).toLowerCase()}: ${sg(best[1])}${money(Math.abs(best[1]))} a week.`:'Many small changes in the budget.',sp:ser(s=>s.inc),tg:'c:nat'})}}
+  {const r=actPct(b.gdp,a.gdp),d=b.gdp-a.gdp,sc=sh(d)*.8;if(Math.abs(r)>=.005&&a.gdp>0&&sc>=MIN){let best=null;for(const g in b.out){const x=((b.out[g]||0)-(a.out[g]||0))*(price[g]||0);if(!best||Math.abs(x)>Math.abs(best[1]))best=[g,x]}
+    // skip it when one output row above already tells most of the story
+    if(!(best&&Math.abs(best[1])>=.6*Math.abs(d)&&R.some(x=>x.good===best[0]&&/output$/.test(x.lab))))R.push({sc,ic:'gdp',lab:'Output',val:money(b.gdp)+'/wk',dv:r,fmt:'pct',why:best&&Math.abs(best[1])>=1?`Biggest change: ${G[best[0]][0].toLowerCase()} (${sg(best[1])}${money(Math.abs(best[1]))} a week at today's price).`:'Mostly prices: what you make is worth '+(d>0?'more':'less')+' than before.',sp:ser(s=>s.gdp),tg:'c:nat'})}}
+  // interest groups: a shift of two points or a change of mood
+  for(const g of GRP){const v0=a.ig[g.k],v1=b.ig[g.k];if(v0==null||v1==null||v0===v1)continue;const mc=moodOf(v0)!==moodOf(v1);if(Math.abs(v1-v0)<2&&!mc)continue;
+    const m0=new Map((a.igr[g.k]||[]).map(x=>[x[1],x[0]])),m1=new Map((b.igr[g.k]||[]).map(x=>[x[1],x[0]]));let best=null;
+    for(const k of new Set([...m0.keys(),...m1.keys()])){const x=(m1.get(k)||0)-(m0.get(k)||0);if(x&&(!best||Math.abs(x)>Math.abs(best[1])))best=[k,x]}
+    R.push({sc:Math.abs(v1-v0)*.35+(mc?1:0),ic:'ig-'+g.key,lab:`${g.n} approval`,val:`${v1>0?'+':v1<0?'−':'±'}${Math.abs(v1)} · ${moodOf(v1)}`,dv:v1-v0,fmt:'int',why:best?`${best[1]>0?'Pleased by':'Upset by'} ${esc(best[0])} (${sg(best[1])}${Math.abs(best[1])}).`:'Their mood shifted.',sp:ser(s=>s.ig[g.k]||0),tg:'l:'})}
+  // living standard
+  {const d=b.sol-a.sol;if(Math.abs(d)>=.1)R.push({sc:Math.abs(d)*8,ic:'sol',lab:'Living standard',val:b.sol.toFixed(1),dv:d,fmt:'dec1',why:`${d>0?'Cheaper':'Dearer'} basic goods and ${d>0?'more':'fewer'} paid jobs move it most. Average of your states.`,sp:ser(s=>s.sol),tg:'c:nat'})}
+  return R.filter(r=>r.sc>=MIN&&isFinite(r.dv)).sort((x,y)=>y.sc-x.sc).slice(0,5)}
+function actDigestHTML(){const R=actDigestRows(),H=ACT.snap;
+  if(!R)return`<div class="ap-h">${icon('date',16)}<span>This week</span></div>${emptyState('date','Play a week and the biggest changes show here.')}`;
+  const a=actCmp(H),b=H[H.length-1];
+  const rows=R.length?R.map(r=>{const t=tone(r.dv,{invert:r.inv,eps:1e-6}),col=`var(--${t})`;
+    return`<div class="ad-r tn-${t}" role="button" tabindex="0" data-acgo="${r.tg}" data-tip="${actA(`<b>${esc(r.lab)}</b>${r.why}<br><i>Click to go there.</i>`)}"><span class="ad-ic">${r.good?outGlyph(r.good,22):icon(r.ic,20)}</span><div class="ad-m"><div class="ad-l"><b>${esc(r.lab)}</b><span class="ad-v">${r.val}</span></div><div class="ad-w">${r.why}</div></div><div class="ad-d">${delta(r.dv,{fmt:r.fmt,invert:r.inv})}${actSpark(r.sp,col)}</div></div>`}).join('')
+    :emptyState('check','A quiet spell: nothing moved enough to matter.');
+  return`<div class="ap-h">${icon('date',16)}<span>This week</span><small>${esc(a.d)} → ${esc(b.d)}</small></div><div class="ad-sub">The biggest changes ${b.w-a.w>1?`of the last ${b.w-a.w} weeks`:'since last week'}, ranked by what they mean for you, and why. Lines show the last ${H.length} weeks.</div>${rows}<div class="ap-f"><button type="button" data-aplog="1">${icon('scroll',14)}All notices</button></div>`}
+// ---- the bar ------------------------------------------------------------------------------------------
+function actInit(){if($('actbar'))return;const b=document.createElement('div');b.id='actbar';b.hidden=true;b.setAttribute('role','region');b.setAttribute('aria-label','Things to do');
+  b.innerHTML=`<div class="ab-mid" id="abMid"></div><div class="ab-end"><span class="ab-pz" id="abPz" hidden></span><button type="button" class="ab-t" data-abo="week" data-tip="<b>This week</b>The biggest changes of the last four weeks (prices, output, money, approval), ranked by what they mean for you, with their causes.">${icon('date',16)}<span>This week</span></button><button type="button" class="ab-t" data-abo="log" data-tip="<b>Notices</b>Every notice of the last two years. Filter, search, and click one to go there."><span class="ab-ti">${icon('scroll',16)}<b class="ab-u" id="abU"></b></span><span>Notices</span></button><button type="button" class="ab-t ab-sq" data-abo="rules" aria-label="Pause rules" data-tip="<b>Pause rules</b>Choose what pauses the game: events, finished buildings, discoveries, unrest, debt and more.">${icon('pause',16)}</button></div>`;
+  document.body.appendChild(b);
+  const p=document.createElement('div');p.id='actpop';p.hidden=true;p.setAttribute('role','dialog');document.body.appendChild(p);
+  b.addEventListener('pointerenter',()=>{ACT.hover=true});b.addEventListener('pointerleave',()=>{ACT.hover=false;if(ACT.pend)actUI(true)});
+  b.addEventListener('click',actClick);p.addEventListener('click',actClick);$('abMid').addEventListener('scroll',actOvf,{passive:true});p.addEventListener('change',actChange);p.addEventListener('input',actChange);
+  const kb=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-acgo][role=button]')){e.preventDefault();actClick(e)}};p.addEventListener('keydown',kb);
+  b.addEventListener('contextmenu',e=>{const it=e.target.closest('[data-abi]');if(!it)return;e.preventDefault();actPopOpen('snz:'+it.dataset.abi,it)});
+  document.addEventListener('pointerdown',e=>{if(ACT.pop&&!e.target.closest('#actpop')&&!e.target.closest('[data-abo],[data-abg]'))actPopClose()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ACT.pop){actPopClose();e.stopPropagation()}},true);
+  $('log').addEventListener('click',e=>{const d=e.target.closest('.toast[data-actg]');if(!d)return;actGo(d.dataset.actg);d.remove()});
+  $('log').addEventListener('keydown',e=>{const d=e.target.closest('.toast[data-actg]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();actGo(d.dataset.actg);d.remove()}});
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>actLayout());ro.observe($('top'));ro.observe(b)}
+  addEventListener('resize',()=>{actLayout();actOvf();if(ACT.pop)actPopPlace()})
+  // the Options screen (bq package) may be declared later in the script: register once everything has loaded
+  setTimeout(()=>{try{if(typeof optReg==='function')optReg({id:'act-pause',title:'Pause rules',get html(){return actRulesHTML()},bind:el=>{if(el&&el.addEventListener)el.addEventListener('change',actChange)}})}catch(e){}},0)}
+function actLayout(){const b=$('actbar');if(!b)return;const on=player>=0&&!ended;if(b.hidden===on)b.hidden=!on;const th=$('top').offsetHeight,rs=document.documentElement.style;ACT.th=th;
+  if(on){b.style.top=th+'px';rs.setProperty('--topH',(th+b.offsetHeight)+'px')}else rs.setProperty('--topH',th+'px');
+  if(typeof outLayout==='function')outLayout()}
+{const r0=resize;resize=function(){const r=r0.apply(this,arguments);actLayout();return r}}
+function actItemHTML(a){const tip=a.tip+`<br><span style="color:var(--dim)">Right-click to snooze.</span>`;
+  return`<button type="button" class="ab-i tn-${a.sev}" data-abi="${actA(a.id)}" aria-label="${actA(a.title||actStrip(a.tip).slice(0,90))}" data-tip="${actA(tip)}">${a.good?outGlyph(a.good,18):icon(a.icon||'info',18)}${a.icon==='idle'&&a.good?`<span class="oa-sub">${icon('idle',11)}</span>`:''}${a.n?`<span class="ab-n">${a.n}</span>`:''}</button>`}
+function actGroupHTML(g,L){const must=g==='must';
+  const hd=`<button type="button" class="ab-h ab-h-${g}" data-abg="${g}" aria-haspopup="dialog" data-tip="${actA(must?'<b>Needs attention</b>Problems costing you now. Red: act soon. Amber: worth fixing. Click for the full list and to snooze items.':'<b>You can</b>Openings you can take now. Green: a good chance. Blue: worth a look. Click for the full list.')}">${icon(must?'warning':'star',15)}<span class="ab-hl">${must?'Needs attention':'You can'}</span><b class="ab-hc">${L.length}</b></button>`;
+  const body=L.length?L.map(actItemHTML).join(''):`<span class="ab-ok">${icon('check',13)}${must?'All in order':'Nothing new'}</span>`;
+  return`<div class="ab-g ab-${g}${L.length?'':' ab-e'}">${hd}<div class="ab-row">${body}</div></div>`}
+function actUI(force){const b=$('actbar');if(!b)return;if(player<0||ended){if(!b.hidden){b.hidden=true;actLayout()}return}
+  if(b.hidden||$('top').offsetHeight!==ACT.th)actLayout(); // the top bar wraps to two rows on narrow screens
+  if(ACT.hover&&!force&&ACT.rw===week){ACT.pend=true;return}ACT.pend=false;ACT.rw=week;if(force)ACT.canW=-1;
+  const L=ACT.fresh&&!force?ACT.items:actItems();ACT.fresh=false;ACT.items=L;const M=L.filter(a=>a.grp==='must'),C=L.filter(a=>a.grp==='can');
+  const h=actGroupHTML('must',M)+actGroupHTML('can',C);if(h!==ACT.html){ACT.html=h;const tIn=typeof tipEl!=='undefined'&&tipEl&&b.contains(tipEl);outPatch($('abMid'),h);if(tIn&&!tipEl.isConnected)actTipKeep()}
+  actOvf();
+  const u=$('abU'),us=ACT.unread>0?String(Math.min(99,ACT.unread)):'';if(u.textContent!==us)u.textContent=us;
+  const pz=$('abPz');if(ACT.paused&&speed===0){const s=`${icon('pause',13)}<span>Paused: ${esc(ACT.paused.l)}</span>`;if(pz.innerHTML!==s){pz.innerHTML=s;pz.dataset.tip=`<b>Paused by your pause rules</b>${esc(actStrip(ACT.paused.why)).slice(0,220)}<br><i>Press play to go on. Change the rules with the pause button on the right.</i>`}pz.hidden=false}else{if(!pz.hidden)pz.hidden=true;if(speed>0)ACT.paused=null}
+  if(ACT.pop&&/^grp:/.test(ACT.pop))actPopRender()}
+function actOvf(){const m=$('abMid');if(!m)return;const o=m.scrollWidth>m.clientWidth+2;m.classList.toggle('ovf',o);m.classList.toggle('ovs',o&&m.scrollLeft>2&&m.scrollLeft+m.clientWidth<m.scrollWidth-2);m.classList.toggle('ove',o&&m.scrollLeft+m.clientWidth>=m.scrollWidth-2)}
+function actTipKeep(){if(typeof tipSrc!=='function')return;const el=tipSrc(document.elementFromPoint(tipXY[0],tipXY[1]));if(!el||!$('actbar').contains(el)){tipHide();return}tipEl=el;if(TIPX.classList.contains('show'))tipShow(el)}
+// weekly work: snapshot, transitions that pause, deferred event, log trim
+function actWeek(){if(player<0||ended)return;const n=NAT[player];if(ACT.w===week)return;const first=ACT.w<0;ACT.w=week;
+  const last=ACT.snap[ACT.snap.length-1];if(!last||last.w!==week){ACT.snap.push(actSnap(n));if(ACT.snap.length>9)ACT.snap.shift()}
+  {const tk=Object.keys(n.tech||{});if(ACT.tk){for(const k of tk)if(!ACT.tk.has(k)&&TK[k]){const x=TK[k],u=x.unlocks||{};if((u.buildings||[]).length||(u.laws||[]).length||(u.decisions||[]).length)ACT.tdone.unshift({k,w:week})}ACT.tdone=ACT.tdone.filter(e=>week-e.w<=8).slice(0,6)}ACT.tk=new Set(tk)}
+  if(ACT.lt!=null&&ACT.lt>=0&&n.treas<0)actPause('treas',`The treasury is in debt: ${money(n.treas)}, ${n.inc<0?'falling '+money(-n.inc)+' a week':'rising '+money(n.inc)+' a week'}.`);ACT.lt=n.treas;
+  const L=actItems(),ids=new Set(L.map(a=>a.id));
+  if(ACT.ids&&!first){for(const a of L){if(ACT.ids.has(a.id))continue;if(a.id==='revolt')actPause('revolt',actStrip(a.tip).slice(0,200));else if(a.grp==='can')actPause('can',a.title||actStrip(a.tip).slice(0,120))}}
+  ACT.ids=ids;ACT.items=L;ACT.fresh=true;
+  if(ACT.ev&&evtOpen&&week-ACT.ev.w>=2)actEvtOpen();if(ACT.ev&&!evtOpen)ACT.ev=null;
+  if(week%13===0)ACT.log=ACT.log.filter(e=>week-e.w<=104);
+  for(const k in ACT.snz)if(ACT.snz[k]<=week)delete ACT.snz[k]}
+function actApplyPause(){const q=ACT.pq;if(!q)return;ACT.pq=null;if(player<0||ended||speed===0)return;const r=ACT.rules.find(x=>x.k===q.k);ACT.paused={k:q.k,l:r?r.l.toLowerCase():'a pause rule',why:q.why,w:week};setSpeed(0);if(typeof sfx==='function')try{sfx('bell')}catch(e){}}
+{const u0=ui;ui=function(){const r=u0.apply(this,arguments);try{actWeek();actApplyPause();actUI()}catch(e){console.error(e)}return r}}
+// ---- popovers: group lists, snooze menu, digest, pause rules ---------------------------------------------
+function actPopOpen(kind,anchor){if(ACT.pop===kind){actPopClose();return}ACT.pop=kind;ACT.popA=anchor;if(typeof tipHide==='function')tipHide();actPopRender();actPopPlace();const p=$('actpop');const f=p.querySelector('button,input');if(f&&anchor&&anchor.matches(':focus-visible'))f.focus()}
+function actPopClose(){ACT.pop=null;ACT.popA=null;const p=$('actpop');if(p&&!p.hidden){p.hidden=true;p.innerHTML=''}}
+function actPopPlace(){const p=$('actpop'),a=ACT.popA;if(!p||p.hidden)return;const ph=innerWidth<=760;let r=a&&a.isConnected?a.getBoundingClientRect():$('actbar').getBoundingClientRect();
+  const w=p.offsetWidth,top=Math.round(Math.max(r.bottom,$('actbar').getBoundingClientRect().bottom)+6);p.style.top=top+'px';p.style.maxHeight=Math.max(160,innerHeight-top-14)+'px';
+  p.style.left=ph?'8px':Math.round(clamp(r.left+(ACT.pop.startsWith('snz:')?0:r.width/2-w/2),8,innerWidth-w-8))+'px'}
+function actPopRender(){const p=$('actpop');if(!ACT.pop||player<0){actPopClose();return}const k=ACT.pop;let h='';
+  if(k.startsWith('grp:')){const g=k.slice(4),must=g==='must',L=ACT.items.filter(a=>a.grp===g),Z=Object.keys(ACT.snz).filter(id=>ACT.snz[id]>week);
+    h=`<div class="ap-h">${icon(must?'warning':'star',16)}<span>${must?'Needs attention':'You can'}</span><small>${L.length}</small></div>`+
+     (L.length?L.map(a=>{const body=actStrip(String(a.tip).replace(/^<b>.*?<\/b>/,'').replace(/<i>.*?<\/i>/g,''));
+       return`<div class="ap-r tn-${a.sev}"><span class="ap-ic">${a.good?outGlyph(a.good,18):icon(a.icon||'info',18)}</span><div class="ap-m"><b>${esc(a.title||'')}${a.n?` <small>×${a.n}</small>`:''}</b><span>${esc(body.length>170?body.slice(0,168)+'…':body)}</span></div><div class="ap-b">${a.go?`<button type="button" class="pri" data-apgo="${actA(a.id)}">Go</button>`:''}<button type="button" class="ap-z" data-apsnz="${actA(a.id)}" aria-label="Snooze" data-tip="<b>Snooze</b>Hide this for a while.">${icon('timer',14)}</button></div></div>`}).join('')
+      :emptyState(must?'check':'star',must?'Nothing needs you right now.':'No new openings this week.'))+
+     (Z.length?`<div class="ap-zs"><span>${icon('timer',13)}Snoozed: ${Z.length}</span><button type="button" data-apun="all">Show all again</button></div>`:'')}
+  else if(k.startsWith('snz:')){const id=k.slice(4),a=ACT.items.find(x=>x.id===id);h=`<div class="ap-h">${icon('timer',16)}<span>Snooze${a&&a.title?': '+esc(a.title):''}</span></div><div class="ad-sub">Hide this item for a while. It comes back after that if it still applies.</div><div class="ap-zb">${[[4,'4 weeks'],[26,'6 months'],[104,'2 years']].map(([w,l])=>`<button type="button" data-apz="${actA(id)}:${w}">${l}</button>`).join('')}</div>`}
+  else if(k==='week')h=actDigestHTML();
+  else if(k==='rules')h=`<div class="ap-h">${icon('pause',16)}<span>Pause rules</span></div><div class="ad-sub">Pause the game when these happen. Saved in this browser.</div>${actRulesHTML()}`;
+  p.innerHTML=h;p.hidden=false;p.className='ap-'+k.split(':')[0]}
+function actRulesHTML(){return`<div class="ar-l">${ACT.rules.map(r=>`<label class="ar-r" data-tip="${actA(`<b>${esc(r.l)}</b>${esc(r.tip)}${r.d?'<br>On by default.':'<br>Off by default.'}`)}"><input type="checkbox" data-arule="${r.k}"${actRule(r.k)?' checked':''}><span class="ar-s" aria-hidden="true"></span><span>${esc(r.l)}</span></label>`).join('')}</div>`}
+function actChange(e){const r=e.target.closest('[data-arule]');if(r){ACTU.r[r.dataset.arule]=r.checked;actUSave();return}
+  const q=e.target.closest('#alQ');if(q&&e.type==='input'){ACT.q=q.value;actLogList()}}
+function actClick(e){const el=e.target;
+  const g=el.closest('[data-abg]');if(g){actPopOpen('grp:'+g.dataset.abg,g);return}
+  const it=el.closest('[data-abi]');if(it){const a=ACT.items.find(x=>x.id===it.dataset.abi);if(a&&a.go){if(typeof tipHide==='function')tipHide();actPopClose();a.go();actUI(true)}return}
+  const o=el.closest('[data-abo]');if(o){const k=o.dataset.abo;if(k==='log'){actPopClose();actLog()}else actPopOpen(k,o);return}
+  const go=el.closest('[data-apgo]');if(go){const a=ACT.items.find(x=>x.id===go.dataset.apgo);actPopClose();if(a&&a.go){a.go();actUI(true)}return}
+  const sz=el.closest('[data-apsnz]');if(sz){actPopOpen('snz:'+sz.dataset.apsnz,ACT.popA);return}
+  const z=el.closest('[data-apz]');if(z){const i=z.dataset.apz.lastIndexOf(':'),id=z.dataset.apz.slice(0,i),w=+z.dataset.apz.slice(i+1);ACT.snz[id]=week+w;actPopClose();actUI(true);return}
+  const un=el.closest('[data-apun]');if(un){ACT.snz={};actUI(true);actPopRender();return}
+  const lg=el.closest('[data-aplog]');if(lg){actPopClose();actLog();return}
+  const cg=el.closest('[data-acgo]');if(cg){actPopClose();actGo(cg.dataset.acgo);return}}
+function actDigest(){if(!$('actbar'))return;actPopOpen('week',$('actbar').querySelector('[data-abo=week]'))}
+// ---- the Notices screen (notice log) ---------------------------------------------------------------------
+{const a=document.createElement('aside');a.id='actlog';$('scrBody').appendChild(a);if(!SIDE.includes('actlog'))SIDE.push('actlog');SCR.actlog=['','scroll','Notices',()=>actLogRender()];
+ a.addEventListener('click',e=>{const f=e.target.closest('[data-alf]');if(f){ACT.filt=f.dataset.alf;actLogRender();return}const w=e.target.closest('[data-alw]');if(w){actDigest();return}
+   const r=e.target.closest('[data-acgo]');if(r&&r.dataset.acgo){actGo(r.dataset.acgo)}});
+ a.addEventListener('input',actChange);a.addEventListener('keydown',e=>{const r=e.target.closest('[data-acgo][role=button]');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();actGo(r.dataset.acgo)}})}
+function actLog(){outScreen('actlog')}
+function actLogRender(){const m=$('actlog');if(!m)return;ACT.unread=0;const u=$('abU');if(u)u.textContent='';
+  const cnt=f=>ACT.log.filter(e=>week-e.w<=104&&(!f[3]||f[3](e.k))).length;
+  m.innerHTML=`<h2>Notices</h2><div class="al-top"><label class="al-q">${icon('lens',15)}<input id="alQ" type="search" placeholder="Search notices" aria-label="Search notices" value="${actA(ACT.q)}"></label><button type="button" data-alw="1">${icon('date',15)}This week</button></div>${tabsHTML(ACTF.map(f=>[f[0],f[1],f[2],cnt(f)]),ACT.filt,'alf')}<div id="alL" class="al-l"></div>`;
+  actLogList()}
+function actLogList(){const el=$('alL');if(!el)return;const f=ACTF.find(x=>x[0]===ACT.filt)||ACTF[0],q=ACT.q.trim().toLowerCase();
+  const L=ACT.log.filter(e=>week-e.w<=104&&(!f[3]||f[3](e.k))&&(!q||e.m.toLowerCase().includes(q)));
+  if(!L.length){el.innerHTML=emptyState('scroll',q?'No notice matches that search.':'No notices of this kind in the last two years.');return}
+  let h='',mo='';for(const e of L.slice(0,400)){const mk=e.d.replace(/^\d+ /,'');if(mk!==mo){mo=mk;h+=`<div class="al-mo">${esc(mk)}</div>`}const K=ACTKIND[e.k]||ACTKIND.info,tn=actTgtName(e.t);
+    h+=`<div class="al-r tn-${K[2]}${e.t?' al-go':''}"${e.t?` role="button" tabindex="0" data-acgo="${actA(e.t)}" data-tip="${actA(`<b>${esc(tn||'Go there')}</b>Click to go there.`)}"`:''}><span class="al-ic">${icon(e.i||K[1],16)}</span><span class="al-d">${esc(e.d.split(' ').slice(0,2).join(' '))}</span><span class="al-m">${esc(e.m)}${e.c>1?` <b class="al-c">×${e.c}</b>`:''}</span>${e.t?`<span class="al-g">${icon('map',12)}${esc(tn)}</span>`:''}</div>`}
+  if(L.length>400)h+=`<div class="ad-sub">${L.length-400} older notices hidden. Search to find them.</div>`;el.innerHTML=h}
+// ---- saving ---------------------------------------------------------------
+function actSave(){return{z:ACT.snz,l:ACT.log.filter(e=>week-e.w<=104).slice(0,150).map(e=>[e.w,e.d,e.m,e.k,e.i,e.t,e.c||1]),td:ACT.tdone,u:Math.min(ACT.unread,150),ls:ACT.lawSeen}} // log capped: many save slots share browser storage
+function actLoad(o){actEvtDrop(); // an event waiting in the bar belongs to the game being left: clear it, or evtOpen would block all later events
+  ACT.w=-1;ACT.canW=-1;ACT.ids=null;ACT.snap=[];ACT.tk=null;ACT.lt=null;ACT.ev=null;ACT.pq=null;ACT.paused=null;ACT.html='';ACTSRX=null;actPopClose();
+  ACT.snz=o&&o.z&&typeof o.z==='object'?o.z:{};ACT.log=o&&Array.isArray(o.l)?o.l.filter(x=>Array.isArray(x)).map(x=>({w:+x[0]||0,d:String(x[1]||''),m:String(x[2]||''),k:x[3]||'info',i:x[4]||'',t:x[5]||'',c:+x[6]||1})):[];
+  ACT.tdone=o&&Array.isArray(o.td)?o.td:[];ACT.unread=o&&o.u||0;ACT.lawSeen=o&&Array.isArray(o.ls)?o.ls.filter(x=>typeof x==='string'):[]}
+{const s0=start;start=function(){actLoad(null);ACT.log=[];return s0.apply(this,arguments)}}
+window.actPush=actPush;window.actDrop=actDrop;window.actPauseRule=actPauseRule;window.actRule=actRule;window.actPause=actPause;window.actGo=actGo;window.actLog=actLog;window.actDigest=actDigest;
+actInit();
 /* ---- end js-act ---- */
 /* @@SLOT js-tips: package tips puts its new top-level code here */
 /* ---------- tips: pinnable, nested tooltips and the encyclopedia (package tips) ----------
