@@ -94,6 +94,15 @@ button.on{background:linear-gradient(#e2c17a,#b48d45);color:#1d160b;border-color
 
 <style id="css-tech">
 /* @@SLOT css-tech: package tech puts its CSS here */
+.tc .tch{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tc.qd{border-color:#c9a45c88;border-style:dashed;background:#c9a45c0a}
+.tc .tcu{color:#d9c48c}.tc .tcok{color:var(--good)}.tc .tcw{color:#d9a05a}
+.tc .tcr{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.tc .tcr button{width:auto;margin:0;padding:3px 10px}
+.tq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px;padding:8px;border:1px solid #c9a45c44;border-radius:6px;background:#00000026;font-size:13px}
+.tq .tqi{padding:2px 8px;border-radius:10px;background:#c9a45c22;border:1px solid #c9a45c55}
+h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
+.tera{font:600 12px Spectral,serif;letter-spacing:.06em;text-transform:uppercase;color:#bfa776;margin:10px 0 2px}
+.opts button small.bsd{opacity:.85;font-weight:400}
 </style>
 
 
@@ -309,6 +318,13 @@ Object.assign(B,{
  autos:{n:'Motor works',in:{steel:2,rubber:1,oil:.8,machinery:.8},out:{autos:1.5},emp:14,cost:1400,wk:16,tech:'combust'}});
 // machinery and electricity speed up every factory (a smaller boost than fertiliser gives farms)
 for(const k of['textile','steel','tools','furn','chem','machine','cannery','autos'])B[k].boost={machinery:.25,electricity:.3},B[k].bw=.2;
+// service buildings make no goods: their effects live in techMul, rpWeek, techSol, techTax and pvMul (see js-tech); sd = build-menu summary, up = extra upkeep £k a week per level
+Object.assign(B,{
+ port:{n:'Port',svc:1,in:{timber:.4,tools:.2},out:{},emp:8,cost:650,wk:12,max:3,tech:'steamship',up:2,sd:'Per level: factories here +5%, fishing +12%, and trade pacts a little stronger'},
+ university:{n:'University',svc:1,in:{furniture:.3},out:{},emp:4,cost:950,wk:16,max:2,tech:'university',up:6,sd:'Research +6% per level, in states of 1.5M people'},
+ hospital:{n:'Hospital',svc:1,in:{cloth:.2},out:{},emp:5,cost:600,wk:10,max:3,tech:'hospital',up:10,sd:'Living standard +0.6 and faster growth here per level'},
+ exchange:{n:'Stock exchange',svc:1,in:{},out:{},emp:3,cost:1500,wk:18,max:1,tech:'exchange',sd:'Capital only: tax income +5%, private investors save 50% more'},
+ levee:{n:'Levee',svc:1,in:{},out:{},emp:2,cost:300,wk:8,max:1,sd:'Holds back river floods; farms here +10%'}});
 const BK=Object.keys(B);
 const price={},avail={};for(const g of GK){price[g]=G[g][1];avail[g]=1}
 let lastS={},lastD={};const PH={};
@@ -367,54 +383,134 @@ for(const n of NAT){const c=S[n.cap];c.b.textile=1;c.infra=1;c.b.rail=1;
 const CONS={timber:1.6,steel:.7,tools:.45};
 const conSpeed=()=>clamp(.35+.65*Math.min(avail.timber,(avail.steel+avail.tools)/2),.35,1);
 /* ---------- technology ---------- */
+/* A tree of 38 discoveries in three categories and five eras. Layout for the tree screen (TECH_LAYOUT below):
+   x = column `col` (0..9): two columns per era, era e starts at column (e-1)*2; a tech whose prerequisite is in its
+   own era sits one column further right. y = category band (production, society, statecraft from top) + `row`
+   (0-based lane inside that band). (cat,col,row) is unique, so nodes never overlap. */
 const TECH=[
- {k:'rotation',n:'Crop rotation',c:90,req:[],d:'Farms produce 20% more grain.',mul:{farm:.2}},
- {k:'pumps',n:'Steam pumps',c:130,req:[],d:'Coal, iron, gold and sulphur mines produce 20% more.',mul:{coal:.2,iron:.2,gold:.2,sulfur:.2}},
- {k:'loom',n:'Power loom',c:130,req:[],d:'Textile mills produce 25% more cloth.',mul:{textile:.25}},
- {k:'saw',n:'Steam sawmills',c:110,req:[],d:'Logging camps +25%, furniture works +15%.',mul:{log:.25,furn:.15}},
- {k:'school',n:'Public schooling',c:200,req:[],d:'Living standard +1 in every state you own.',fx:1},
- {k:'trawler',n:'Steam trawlers',c:150,req:['saw'],d:'Fishing wharves produce 30% more fish.',mul:{fish:.3}},
- {k:'fert',n:'Mineral fertiliser',c:230,req:['rotation'],d:'Chemical plants +30%, farms +10%, and each state can hold 25% more farms and plantations.',mul:{chem:.3,farm:.1}},
- {k:'gauge',n:'Standard gauge',c:220,req:['pumps'],d:'Each railway level adds 14% output instead of 8%.',fx:1},
- {k:'bessemer',n:'Converter steel',c:240,req:['pumps'],d:'Steel works produce 30% more steel.',mul:{steel:.3}},
- {k:'parts',n:'Interchangeable parts',c:260,req:['bessemer'],d:'Tool works +30%. Unlocks machine works: machinery speeds up every factory.',mul:{tools:.3}},
- {k:'bank',n:'Central banking',c:260,req:['school'],d:'Tax income +10%.',fx:1},
- {k:'drill',n:'Rotary drilling',c:300,req:['gauge'],d:'Oil derricks +35%, rubber plantations +20%. Drilling crews reveal every oil field in your lands.',mul:{oil:.35,rubber:.2}},
- {k:'canning',n:'Canning',c:220,req:['trawler'],d:'Unlocks canneries. Prosperous towns buy canned food, raising living standards.'},
- {k:'dynamo',n:'The dynamo',c:340,req:['parts','gauge'],d:'Unlocks power stations. Electricity speeds up every factory.',mul:{power:.1}},
- {k:'combust',n:'Internal combustion',c:440,req:['dynamo','drill'],d:'Unlocks motor works. Motorcars are the dearest good on the exchange. Deep wells: each state can hold 35% more oil derricks.'},
- {k:'sanit',n:'Sanitation',c:280,req:['school'],d:'Sewers and clean water: living standard +1 in every state you own.',fx:1},
- {k:'tele',n:'Electric telegraph',c:300,req:['dynamo'],d:'Each trade pact adds 6% output instead of 4%.',fx:1},
- {k:'organic',n:'Organic chemistry',c:380,req:['fert','drill'],d:'Chemical plants +30%, rubber plantations +25%.',mul:{chem:.3,rubber:.25}},
- {k:'turbine',n:'Steam turbine',c:420,req:['dynamo'],d:'Power stations +40%, steel works +15%.',mul:{power:.4,steel:.15}},
- {k:'reaper',n:'Mechanised farming',c:320,req:['parts','fert'],d:'Reapers and threshing engines: farms produce 25% more grain, and each state can hold 35% more farms and plantations.',mul:{farm:.25}},
- {k:'refrig',n:'Refrigeration',c:360,req:['canning','dynamo'],d:'Cold stores and chilled holds: fishing wharves +25%, canneries +20%, and fleets reach far grounds: each state can hold 40% more wharves.',mul:{fish:.25,cannery:.2}}];
+ // production: farms, mills, mines and engines
+ {k:'rotation',n:'Crop rotation',cat:'production',era:1,row:0,c:90,req:[],d:'Farms produce 20% more grain, and each state can hold one more level of farms and of each plantation.',mul:{farm:.2}},
+ {k:'loom',n:'Power loom',cat:'production',era:1,row:1,c:110,req:[],d:'Textile mills produce 25% more cloth.',mul:{textile:.25}},
+ {k:'saw',n:'Steam sawmills',cat:'production',era:1,row:2,c:100,req:[],d:'Logging camps +25%, furniture works +15%.',mul:{log:.25,furn:.15}},
+ {k:'pumps',n:'Steam pumps',cat:'production',era:1,row:3,c:120,req:[],d:'Coal, iron, gold and sulphur mines produce 20% more.',mul:{coal:.2,iron:.2,gold:.2,sulfur:.2}},
+ {k:'fert',n:'Mineral fertiliser',cat:'production',era:2,row:0,c:200,req:['rotation'],d:'Chemical plants +30%, farms +10%, and each state can hold 25% more farms and plantations.',mul:{chem:.3,farm:.1}},
+ {k:'gin',n:'The cotton gin',cat:'production',era:2,row:1,c:170,req:['loom'],d:'Cotton plantations produce 30% more, and textile mills 10% more.',mul:{cotton:.3,textile:.1}},
+ {k:'trawler',n:'Steam trawlers',cat:'production',era:2,row:2,c:160,req:['saw'],d:'Fishing wharves produce 30% more fish.',mul:{fish:.3}},
+ {k:'bessemer',n:'Converter steel',cat:'production',era:2,row:3,c:210,req:['pumps'],d:'Steel works produce 30% more steel.',mul:{steel:.3}},
+ {k:'vulcan',n:'Vulcanised rubber',cat:'production',era:3,row:1,c:250,req:['gin','fert'],d:'Rubber plantations +25%, and motor works need 40% less rubber.',mul:{rubber:.25}},
+ {k:'parts',n:'Interchangeable parts',cat:'production',era:3,row:3,c:270,req:['bessemer'],d:'Tool works +30%. Unlocks machine works: machinery speeds up every factory.',mul:{tools:.3}},
+ {k:'drill',n:'Rotary drilling',cat:'production',era:3,row:4,c:280,req:['gauge'],d:'Oil derricks +35%, rubber plantations +20%. Drilling crews reveal every oil field in your lands.',mul:{oil:.35,rubber:.2}},
+ {k:'reaper',n:'Mechanised farming',cat:'production',era:4,row:0,c:340,req:['parts','fert'],d:'Reapers and threshing engines: farms produce 25% more grain, and each state can hold 35% more farms and plantations.',mul:{farm:.25}},
+ {k:'organic',n:'Organic chemistry',cat:'production',era:4,row:1,c:360,req:['fert','drill'],d:'Chemical plants +30%, rubber plantations +25%.',mul:{chem:.3,rubber:.25}},
+ {k:'dynamo',n:'The dynamo',cat:'production',era:4,row:3,c:380,req:['parts','gauge'],d:'Unlocks power stations. Electricity speeds up every factory.',mul:{power:.1}},
+ {k:'turbine',n:'Steam turbine',cat:'production',era:5,row:2,c:440,req:['dynamo'],d:'Power stations +40%, steel works +15%.',mul:{power:.4,steel:.15}},
+ {k:'electric',n:'Electrification',cat:'production',era:5,row:3,c:460,req:['dynamo'],d:'Wired factories: electricity speeds up factories two and a half times as much as before. Power stations +20%.',mul:{power:.2}},
+ {k:'combust',n:'Internal combustion',cat:'production',era:5,row:4,c:470,req:['dynamo','drill'],d:'Unlocks motor works. Motorcars are the dearest good on the exchange. Deep wells: each state can hold 35% more oil derricks.'},
+ {k:'assembly',n:'The assembly line',cat:'production',era:5,row:3,c:520,req:['combust','electric'],d:'Moving lines: motor works produce 40% more, machine works 20% more.',mul:{autos:.4,machine:.2}},
+ // society: schools, newspapers, medicine and the life of towns
+ {k:'school',n:'Public schooling',cat:'society',era:1,row:0,c:150,req:[],d:'Living standard +1 in every state you own, and research +5%.',fx:1},
+ {k:'press',n:'The steam press',cat:'society',era:1,row:1,c:130,req:[],d:'Cheap newspapers spread ideas: research +10%.',fx:1},
+ {k:'medicine',n:'Modern medicine',cat:'society',era:2,row:0,c:200,req:['school'],d:'Trained doctors: towns grow faster (+0.4% people a year).',fx:1},
+ {k:'university',n:'Research universities',cat:'society',era:2,row:1,c:230,req:['school','press'],d:'Unlocks universities in populous states: each level adds 6% to research. Research +5%.',fx:1},
+ {k:'sanit',n:'Sanitation',cat:'society',era:3,row:0,c:270,req:['medicine'],d:'Sewers and clean water: living standard +1 in every state you own, factory smoke does half the harm, and towns grow a little faster.',fx:1},
+ {k:'unions',n:'Trade unions',cat:'society',era:3,row:1,c:260,req:['press','loom'],d:'Organised labour: unrest builds 30% more slowly, and Long hours costs only half as much living standard.',fx:1},
+ {k:'canning',n:'Canning',cat:'society',era:3,row:2,c:220,req:['trawler'],d:'Unlocks canneries. Prosperous towns buy canned food, raising living standards.'},
+ {k:'hospital',n:'The modern hospital',cat:'society',era:4,row:0,c:360,req:['sanit','university'],d:'Unlocks hospitals: each level raises its state\'s living standard by 0.6 and its growth.',fx:1},
+ {k:'refrig',n:'Refrigeration',cat:'society',era:4,row:2,c:360,req:['canning','dynamo'],d:'Cold stores and chilled holds: fishing wharves +25%, canneries +20%, and fleets reach far grounds: each state can hold 40% more wharves.',mul:{fish:.25,cannery:.2}},
+ {k:'massmedia',n:'The mass press',cat:'society',era:5,row:1,c:480,req:['tele','university'],d:'Mass newspapers: +0.15 prestige a week, and interest groups feel everything 30% more strongly, for good or ill.',fx:1},
+ // statecraft: money, administration, transport and trade
+ {k:'joint',n:'Joint-stock companies',cat:'statecraft',era:1,row:0,c:120,req:[],d:'Shares for all: private investors save twice as much, may run five projects at once, and every power gains a builder crew.',fx:1},
+ {k:'civil',n:'A professional civil service',cat:'statecraft',era:1,row:1,c:140,req:[],d:'Examined clerks: tax income +8%, and construction takes 15% less time.',fx:1},
+ {k:'bank',n:'Central banking',cat:'statecraft',era:2,row:0,c:220,req:['joint'],d:'Tax income +10%, and financial panics hurt far less.',fx:1},
+ {k:'canal',n:'Canal engineering',cat:'statecraft',era:2,row:1,c:190,req:['civil'],d:'Barges carry bulk cheaply: logging camps and coal mines +10%, farms +5%.',mul:{log:.1,coal:.1,farm:.05}},
+ {k:'gauge',n:'Standard gauge',cat:'statecraft',era:2,row:2,c:210,req:['pumps'],d:'Each railway level adds 14% output instead of 8%, and a state can lay a fourth railway.',fx:1},
+ {k:'steamship',n:'Ocean steamships',cat:'statecraft',era:3,row:1,c:280,req:['canal','bessemer'],d:'Unlocks ports in coastal states. Fishing wharves +10%, each trade pact adds a further 0.5% output, and your ships sail faster.',mul:{fish:.1}},
+ {k:'tele',n:'Electric telegraph',cat:'statecraft',era:3,row:2,c:260,req:['civil','gauge'],d:'Each trade pact adds 6% output instead of 4%.',fx:1},
+ {k:'dynamite',n:'Dynamite',cat:'statecraft',era:3,row:3,c:270,req:['canal','fert'],d:'Blasting: coal, iron, gold and sulphur mines +20%, and railways cost 25% less.',mul:{coal:.2,iron:.2,gold:.2,sulfur:.2}},
+ {k:'exchange',n:'The stock exchange',cat:'statecraft',era:4,row:0,c:380,req:['bank','tele'],d:'Unlocks a stock exchange in your capital: tax +5% and private investors save half as much again.',fx:1},
+ {k:'customs',n:'Customs unions',cat:'statecraft',era:5,row:0,c:450,req:['steamship','exchange'],d:'Each trade pact adds a further 1.5% output.',fx:1}];
 const TK=Object.fromEntries(TECH.map(x=>[x.k,x]));
+// what each discovery opens up: buildings (B keys), laws ('group:option') and decisions (decision keys)
+{const U={school:{laws:['edu:public']},press:{laws:['press:free']},civil:{laws:['eco:state','edu:compulsory']},bank:{laws:['bank:central']},unions:{laws:['lab:acts']},
+  parts:{buildings:['machine']},dynamo:{buildings:['power']},canning:{buildings:['cannery']},combust:{buildings:['autos']},steamship:{buildings:['port'],decisions:['line']},
+  university:{buildings:['university']},hospital:{buildings:['hospital']},exchange:{buildings:['exchange'],decisions:['bourse']},
+  canal:{decisions:['canal']},dynamite:{decisions:['pass']},tele:{decisions:['wire']},medicine:{decisions:['vaccinate']}};
+ for(const x of TECH){const u=U[x.k]||{};x.unlocks={buildings:u.buildings||[],laws:u.laws||[],decisions:u.decisions||[]}}}
+// tree columns: two per era; a prerequisite from the same era pushes a tech one column right
+for(const x of TECH)x.col=(x.era-1)*2+(x.req.some(r=>TK[r].era===x.era)?1:0);
+const TECH_CATS=[{k:'production',n:'Production',d:'Farms, mills, mines and engines'},{k:'society',n:'Society',d:'Schools, newspapers, medicine and towns'},{k:'statecraft',n:'Statecraft',d:'Money, administration, transport and trade'}];
+const TECH_ERAS=[null,{n:'Early industry',y:1836},{n:'Railway age',y:1848},{n:'Iron and steam',y:1860},{n:'Electric age',y:1872},{n:'Machine age',y:1884}];
+const TECH_LAYOUT={cols:10,colsPerEra:2,eras:TECH_ERAS.slice(1),cats:TECH_CATS.map(c=>({...c,rows:1+Math.max(...TECH.filter(x=>x.cat===c.k).map(x=>x.row))})),
+  scheme:'x = tech.col (0..9, era e covers columns 2e-2 and 2e-1); y = category band (TECH_CATS order) + tech.row. Edges run from each key in tech.req to the tech. (cat,col,row) is unique.'};
 const hasT=(n,k)=>!!(n&&n.tech&&n.tech[k]);
-function techMul(n,b){if(!n||!n.tech)return 0;let v=0;for(const k in n.tech){const m=TK[k]&&TK[k].mul;if(m&&m[b])v+=m[b]}return v}
+// output bonus of a building type from discoveries; with a state, also from that state's port and levee
+function techMul(n,b,t){let v=0;if(n&&n.tech)for(const k in n.tech){const m=TK[k]&&TK[k].mul;if(m&&m[b])v+=m[b]}
+  if(t&&t.b){const p=t.b.port||0;if(p){if(b==='fish')v+=.12*p;else if(IND.includes(b))v+=.05*p}if(b==='farm'&&t.b.levee)v+=.1}return v}
 const techOpen=(n,x)=>!hasT(n,x.k)&&x.req.every(r=>hasT(n,r));
-const rpWeek=n=>(1+(n.gdp||0)/150+(n.pop||0)/3000)*(hasW(n,'obs')?1.25:1);
-const techCost=(n,x)=>Math.round(x.c*(1+.25*techN(n))**2);
-function researchTick(n){n.tech=n.tech||{};n.rp=(n.rp||0)+rpWeek(n);if(techN(n)>=TECH.length){n.pp=(n.pp||0)+n.rp/400;n.sci=(n.sci||0)+n.rp/400;n.rp=0;return}
-  if(!n.cur&&n.ai){const o=TECH.filter(x=>techOpen(n,x));if(o.length)n.cur=o[Math.floor(R()*Math.min(3,o.length))].k}
-  const x=n.cur&&TK[n.cur];if(x&&n.rp>=techCost(n,x)){n.rp-=techCost(n,x);n.tech[x.k]=1;n.cur=null;if(x.k==='drill'){let f=0;for(const t of ST)if(t.owner===n.id&&t.res.oil&&t.res.oil.disc<t.res.oil.tot){f+=t.res.oil.tot-t.res.oil.disc;t.res.oil.disc=t.res.oil.tot}if(f&&n.id===player)toast(`Drilling crews found ${f} oil field${f>1?'s':''} in your lands.`);dirtyO=1}
-    if(n.id===player){toast(`Breakthrough: ${x.n}. ${x.d}`);if($('tech').style.display==='block')techPanel()}
-    else if(player>=0&&R()<.25)toast(`${n.short} has mastered ${x.n.toLowerCase()}.`)}
-  // idle scholars: after eight weeks without a field they take up the cheapest open one themselves
-  if(n.id===player&&!n.cur){const o=TECH.filter(x=>techOpen(n,x));if(o.length){n.idw=(n.idw||0)+1;
+const TECH_ERA_PEN=.1; // each year a discovery is ahead of its era makes it 10% dearer
+const techAhead=(x,yr=date.getFullYear())=>Math.max(0,TECH_ERAS[x.era].y-yr)*TECH_ERA_PEN;
+const rpBase=n=>(1+Math.pow(Math.max(0,n.gdp||0),.75)*.045+(n.pop||0)/3000)*(hasW(n,'obs')?1.25:1);
+const rpBonus=n=>(hasT(n,'press')?.1:0)+(hasT(n,'school')?.05:0)+(hasT(n,'university')?.05:0)+lvls(n,'university')*.06+(typeof modSum==='function'?modSum(n,null,'research')||0:0);
+const rpWeek=n=>rpBase(n)*(1+rpBonus(n));
+// the frontier of knowledge: how many discoveries a leading power has by this year; a nation past it pioneers alone and pays 25% more per discovery it leads by
+const techFrontier=(yr=date.getFullYear())=>2+clamp((yr-1836)*36/64,0,36);
+const techLead=(n,yr)=>Math.max(0,techN(n)-techFrontier(yr));
+const techCost=(n,x,yr)=>Math.round(x.c*(1+.16*techN(n))**2*(1+techAhead(x,yr))*1.25**techLead(n,yr)*(n.ai?1.15/DF().ai**.3:1));
+// the research queue: n.cur is being studied, n.rq (up to 4) follow in order
+const RQMAX=4;
+function techState(n,k){if(hasT(n,k))return'done';if(n.cur===k)return'cur';if((n.rq||[]).includes(k))return'queued';return techOpen(n,TK[k])?'open':'locked'}
+function techWeeksLeft(n,k){const r=Math.max(.1,rpWeek(n)),x=TK[k];if(!x||hasT(n,k))return 0;
+  const line=[n.cur,...(n.rq||[])].filter(Boolean),i=line.indexOf(k);
+  const L=i<0?[k]:line.slice(0,i+1),bank=i<0?0:(n.rp||0),y0=date.getFullYear()+date.getMonth()/12;
+  // costs fall as the era arrives, so look ahead week by week (a rough guide: research rate held steady)
+  for(let w=0;w<=1560;w++){let need=-bank-w*r;for(const q of L)need+=techCost(n,TK[q],y0+w/52);if(need<=0)return w}return 1560}
+// prerequisites still missing for k, in an order that can be studied (earliest first)
+function techPath(n,k){const out=[],line=[n.cur,...(n.rq||[])];const go=q=>{if(hasT(n,q)||line.includes(q)||out.includes(q))return;for(const r of TK[q].req)go(r);out.push(q)};go(k);return out}
+function queueWhy(n,k){const x=TK[k];if(!x)return'Unknown';if(hasT(n,k))return'Already discovered';if(n.cur===k||(n.rq||[]).includes(k))return'Already chosen';
+  const p=techPath(n,k),room=RQMAX-(n.rq||[]).length+(n.cur?0:1);if(p.length>room)return p.length>RQMAX+1?`Needs ${p.length-1} earlier discoveries first`:room<=0?'The queue is full':`Needs ${p.length} places in the queue, ${room} free`;return''}
+function queueTech(n,k){if(queueWhy(n,k))return false;n.rq=n.rq||[];for(const q of techPath(n,k)){if(!n.cur&&techOpen(n,TK[q]))n.cur=q;else n.rq.push(q)}n.idw=0;return true}
+// dropping a tech also drops anything later in the queue that needed it
+function unqueueTech(n,k){n.rq=n.rq||[];if(n.cur!==k&&!n.rq.includes(k))return false;const gone=new Set([k]);
+  if(n.cur===k)n.cur=null;n.rq=n.rq.filter(q=>q!==k);
+  let ch=true;while(ch){ch=false;for(const q of n.rq)if(!gone.has(q)&&TK[q].req.some(r=>gone.has(r))){gone.add(q);ch=true}}n.rq=n.rq.filter(q=>!gone.has(q));techNext(n);return true}
+function techNext(n){n.rq=n.rq||[];if(n.cur)return;const i=n.rq.findIndex(q=>techOpen(n,TK[q]));if(i>=0)n.cur=n.rq.splice(i,1)[0]}
+// AI scholars study what their economy uses: production techs weigh the levels they boost
+function aiTechScore(n,x){let s=1;if(x.mul)for(const b in x.mul)s+=x.mul[b]*lvls(n,b)*2;
+  const g={school:4,press:4,bank:5,civil:5,joint:4,medicine:3,sanit:4,university:4,gauge:4,tele:3,customs:3,exchange:3,hospital:3,unions:(n.sol||8)<7?5:2,massmedia:3,steamship:ST.some(t=>t.owner===n.id&&t.coast)?4:1,
+    parts:5,dynamo:5,electric:3+lvls(n,'power'),assembly:1+lvls(n,'autos')*2,combust:3,canning:2+lvls(n,'fish')*.4,vulcan:1+lvls(n,'autos'),reaper:2,fert:3,drill:2+ST.filter(t=>t.owner===n.id&&t.res.oil).length};
+  s+=g[x.k]||0;return s/Math.pow(techCost(n,x),.7)}
+function aiPickTech(n){const o=TECH.filter(x=>techOpen(n,x));if(!o.length)return null;let best=null,bs=-1;for(const x of o){const s=aiTechScore(n,x)*(.75+R()*.5);if(s>bs){bs=s;best=x}}return best.k}
+function techDone(n,x){n.tech[x.k]=1;
+  if(x.k==='drill'){let f=0;for(const t of ST)if(t.owner===n.id&&t.res.oil&&t.res.oil.disc<t.res.oil.tot){f+=t.res.oil.tot-t.res.oil.disc;t.res.oil.disc=t.res.oil.tot}if(f&&n.id===player)toast(`Drilling crews found ${f} oil field${f>1?'s':''} in your lands.`);dirtyO=1}
+  if(n.id===player){const u=techUnlockText(x);toast(`Breakthrough: ${x.n}. ${x.d}${u?' Opens: '+u+'.':''}`);if(typeof sfx==='function')sfx('done')}
+  else if(player>=0&&R()<.25)toast(`${n.short} has mastered ${x.n.toLowerCase()}.`)}
+function researchTick(n){n.tech=n.tech||{};n.rq=n.rq||[];{const r=rpWeek(n);n.rp=(n.rp||0)+r;n.rpt=(n.rpt||0)+r}techWeekly(n);
+  if(techN(n)>=TECH.length){n.pp=(n.pp||0)+n.rp/400;n.sci=(n.sci||0)+n.rp/400;n.rp=0;n.cur=null;n.rq=[];return}
+  techNext(n);if(!n.cur&&n.ai)n.cur=aiPickTech(n);
+  let x=n.cur&&TK[n.cur],ch=false;
+  while(x&&!hasT(n,x.k)&&n.rp>=techCost(n,x)){n.rp-=techCost(n,x);n.cur=null;techDone(n,x);ch=true;techNext(n);if(!n.cur&&n.ai)n.cur=aiPickTech(n);x=n.cur&&TK[n.cur]}
+  if(x&&hasT(n,x.k)){n.cur=null;techNext(n)}
+  if(ch&&n.id===player&&$('tech').style.display==='block')techPanel();
+  // idle scholars (queue empty): after eight weeks without a field they take up the cheapest open one themselves
+  if(n.id===player&&!n.cur&&!n.rq.length){const o=TECH.filter(x=>techOpen(n,x));if(o.length){n.idw=(n.idw||0)+1;
     if(n.idw>=8){const x=o.sort((a,b)=>techCost(n,a)-techCost(n,b))[0];n.cur=x.k;n.idw=0;toast(`Your scholars, left without a field, take up ${x.n.toLowerCase()}. Change it in Research.`);if($('tech').style.display==='block')techPanel()}
-    else if(n.idw===1)toast('Your scholars are idle. Open Research to choose a field.')}}else if(n.id===player)n.idw=0}
+    else if(n.idw===1)toast('Your scholars are idle. Open Research to choose a field, or queue up to four.')}}else if(n.id===player)n.idw=0}
 const uniCost=n=>Math.max(400,Math.round((n.gdp||0)*3/10)*10),uniGain=n=>Math.round(rpWeek(n)*10),uniWait=n=>Math.max(0,(n.uw??-99)+13-week);
 function fundUni(n){if(uniWait(n)||n.treas<uniCost(n))return false;n.treas-=uniCost(n);n.rp=(n.rp||0)+uniGain(n);n.uw=week;return true}
-function techPanel(){const m=$('tech');if(player<0){m.innerHTML='<h2>Research</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.tech=n.tech||{};
-  const done=TECH.filter(x=>hasT(n,x.k)).length;
-  m.innerHTML=`<button class="x" id="tx">Close</button><h2>Research</h2><div class="sm">${done} of ${TECH.length} discovered · ${rpWeek(n).toFixed(1)} research a week, from output and population · ${f0(n.rp||0)} banked</div>${done>=TECH.length?`<div class="sm" style="color:var(--good);margin-top:6px">Every discovery is yours. Your academies now publish learned papers: research turns into prestige (+${(rpWeek(n)/400).toFixed(2)} a week, ${f0(n.sci||0)} so far).</div>`:''}<button id="uni" style="width:100%;margin:8px 0" ${uniWait(n)||n.treas<uniCost(n)?'disabled':''}>${uniWait(n)?`Universities funded · again in ${uniWait(n)} wk`:`Fund the universities · ${money(uniCost(n))} for +${uniGain(n)} research`}</button>`+
-  TECH.map(x=>{const d=hasT(n,x.k),cur=n.cur===x.k,open=techOpen(n,x),pct=clamp((n.rp||0)/techCost(n,x),0,1)*100,wk=Math.max(0,Math.ceil((techCost(n,x)-(n.rp||0))/rpWeek(n)));
-    return`<div class="tc ${d?'done':cur?'cur':open?'':'lock'}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${x.n}</b><span class="sm">${d?'Discovered':techCost(n,x)+' research'}</span></div><div class="sm">${x.d}</div>${x.req.length&&!d?`<div class="sm">Needs ${x.req.map(r=>TK[r].n).join(', ')}</div>`:''}
-    ${cur?`<div class="bar"><i style="width:${pct}%;background:var(--gold)"></i></div><div class="sm">About ${wk} weeks left</div>`:''}${open&&!cur?`<button data-t="${x.k}">Research this</button>`:''}</div>`}).join('');
+function techPanel(){const m=$('tech');if(player<0){m.innerHTML='<h2>Research</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.tech=n.tech||{};n.rq=n.rq||[];
+  const done=TECH.filter(x=>hasT(n,x.k)).length,line=[n.cur,...n.rq].filter(Boolean);
+  const card=x=>{const s=techState(n,x.k),cost=techCost(n,x),wk=techWeeksLeft(n,x.k),pct=s==='cur'?clamp((n.rp||0)/cost,0,1)*100:0,why=s==='open'||s==='locked'?queueWhy(n,x.k):'',u=techUnlockText(x),ah=techAhead(x);
+    return`<div class="tc ${s==='done'?'done':s==='cur'?'cur':s==='queued'?'qd':s==='open'?'':'lock'}"><div class="tch"><b>${x.n}</b><span class="sm">${s==='done'?'Discovered':s==='cur'?'Studying':s==='queued'?`Queued #${line.indexOf(x.k)+1}`:cost+' research'}</span></div><div class="sm">${x.d}</div>${u?`<div class="sm tcu">Opens: ${u}</div>`:''}${x.req.length&&s!=='done'?`<div class="sm">Needs ${x.req.map(r=>`<span class="${hasT(n,r)?'tcok':''}">${TK[r].n}</span>`).join(', ')}</div>`:''}${ah&&s!=='done'?`<div class="sm tcw">Ahead of its time: +${Math.round(ah*100)}% cost until ${TECH_ERAS[x.era].y}</div>`:''}
+    ${s==='cur'?`<div class="bar"><i style="width:${pct}%;background:var(--gold)"></i></div>`:''}${s==='cur'||s==='queued'?`<div class="tcr"><span class="sm">About ${wk} weeks${s==='queued'?' from now':' left'}</span><button data-uq="${x.k}">Remove</button></div>`:''}${s==='open'||s==='locked'?`<button data-t="${x.k}" ${why?`disabled title="${esc(why)}"`:''}>${why||(s==='open'&&!n.cur?'Research this':techPath(n,x.k).length>1?`Queue with ${techPath(n,x.k).length-1} earlier`:'Add to queue')}</button>`:''}</div>`};
+  m.innerHTML=`<button class="x" id="tx">Close</button><h2>Research</h2><div class="sm">${done} of ${TECH.length} discovered · ${rpWeek(n).toFixed(1)} research a week${rpBonus(n)>0?` (+${Math.round(rpBonus(n)*100)}% from discoveries and universities)`:''} · ${f0(n.rp||0)} banked</div>${techLead(n)>0&&done<TECH.length?`<div class="sm tcw" style="margin-top:4px">Ahead of the age by ${techLead(n).toFixed(1)} discoveries: pioneering alone, every discovery costs ${Math.round((1.25**techLead(n)-1)*100)}% more until the age catches up.</div>`:''}${done>=TECH.length?`<div class="sm" style="color:var(--good);margin-top:6px">Every discovery is yours. Your academies now publish learned papers: research turns into prestige (+${(rpWeek(n)/400).toFixed(2)} a week, ${f0(n.sci||0)} so far).</div>`:''}
+  <div class="tq"><b>Queue</b> <span class="sm">${line.length}/${RQMAX+1}</span>${line.length?line.map((k,i)=>`<span class="tqi">${i+1}. ${TK[k].n} <span class="sm">${techWeeksLeft(n,k)} wk</span></span>`).join(''):'<span class="sm"> Empty. Choose a field below: four more can wait behind it, and missing prerequisites are queued for you.</span>'}</div>
+  <button id="uni" style="width:100%;margin:8px 0" ${uniWait(n)||n.treas<uniCost(n)?'disabled':''}>${uniWait(n)?`Universities funded · again in ${uniWait(n)} wk`:`Fund the universities · ${money(uniCost(n))} for +${uniGain(n)} research`}</button>`+
+  TECH_CATS.map(c=>`<h3 class="tcat">${c.n} <span class="sm">· ${c.d} · ${TECH.filter(x=>x.cat===c.k&&hasT(n,x.k)).length}/${TECH.filter(x=>x.cat===c.k).length}</span></h3>`+
+    [1,2,3,4,5].map(e=>{const L=TECH.filter(x=>x.cat===c.k&&x.era===e).sort((a,b)=>a.col-b.col||a.row-b.row);return L.length?`<div class="tera">${TECH_ERAS[e].y} · ${TECH_ERAS[e].n}</div>`+L.map(card).join(''):''}).join('')).join('');
   $('tx').onclick=()=>m.style.display='none';
   $('uni').onclick=()=>{if(fundUni(n)){toast(`Grants flow to the universities: +${uniGain(n)} research.`);ui();techPanel()}};
-  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{n.cur=b.dataset.t;tutDo('tech');techPanel()})}
+  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(queueTech(n,b.dataset.t)){tutDo('tech');techPanel()}});
+  m.querySelectorAll('[data-uq]').forEach(b=>b.onclick=()=>{unqueueTech(n,b.dataset.uq);techPanel()})}
 
 /* ---------- policies ---------- */
 const POL=[
@@ -462,7 +558,7 @@ const GRP=[
   cond:n=>{const r=[];if((n.tax||.2)>=.3)r.push([-1,'high taxes']);if(NAT[player]&&(price.grain||0)<G.grain[1]*.7)r.push([-1,'cheap grain']);return r},good:'farms produce 5% more',bad:'farms produce 8% less'},
  {k:'work',n:'Workers',col:'#c8735a',pref:{lab:{acts:2,long:-2},spend:{works:1,grand:1,mid:-1},air:{clean:1,dirty:-1},trade:{free:1}},
   cond:n=>{const r=[],v=n.sol||0;if(v>=12)r.push([2,'good living standards']);else if(v>=9)r.push([1,'decent living standards']);else if(v<6)r.push([-2,'poverty']);else if(v<7.5)r.push([-1,'hard times']);if(n.natw!==undefined&&week-n.natw<520)r.push([1,'foreign plants nationalised']);if(date.getFullYear()>=1850){const jl=jobless(n);if(jl>=.3)r.push([-2,'many without paid work']);else if(jl>=.15)r.push([-1,'too few jobs']);else if(jl<=.03)r.push([1,'work for all'])}return r},good:'living standard +0.4',bad:'living standard −0.6'}];
-function grpScore(n,g){const r=[];for(const c in g.pref){const v=g.pref[c][pol(n,c)];if(v)r.push([v,POL.find(x=>x.k===c).o.find(o=>o.k===pol(n,c)).n])}r.push(...g.cond(n));return{v:clamp(r.reduce((a,b)=>a+b[0],0),-5,5),r}}
+function grpScore(n,g){const r=[];for(const c in g.pref){const v=g.pref[c][pol(n,c)];if(v)r.push([v,POL.find(x=>x.k===c).o.find(o=>o.k===pol(n,c)).n])}r.push(...g.cond(n));return{v:clamp(Math.round(r.reduce((a,b)=>a+b[0],0)*(hasT(n,'massmedia')?1.3:1)),-5,5),r}}
 const moodOf=v=>v>=2?'Pleased':v<=-3?'Angry':v<0?'Uneasy':'Content',moodCol=v=>v>=2?'var(--good)':v<=-3?'var(--bad)':v<0?'#d9a05a':'var(--ink2,#bbb)';
 const grpFx=(n,k,good,bad,neu=1)=>{if(!n||n.id!==player)return neu;const v=(n.gm||{})[k]||0;return v>=2?good:v<=-3?bad:neu};
 function grpTick(){if(player<0)return;const n=NAT[player],old=n.gm||{};n.gm={};n.gang=n.gang||{};let dem=false;for(const g of GRP){const v=grpScore(n,g).v;n.gm[g.k]=v;const o=old[g.k];
@@ -470,8 +566,8 @@ function grpTick(){if(player<0)return;const n=NAT[player],old=n.gm||{};n.gm={};n
   if(o!==undefined&&moodOf(o)!==moodOf(v)&&(v>=2||v<=-3))toast(v>=2?`The ${g.n} are pleased with your government: ${g.good}.`:`The ${g.n} are angry with your government: ${g.bad}. See Policies.`)}
   // a group angry for about six months (and each year after) marches with its demand
   if(dem&&!evtOpen&&!ended){const e=PEV.find(e=>e.t==='An angry interest group');if(e&&e.need())playerEvent(e)}}
-const costOf=(n,k)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12));
-const wkOf=(n,k)=>Math.max(2,Math.round(B[k].wk*(pol(n,'eco')==='state'?.75:1)));
+const costOf=(n,k)=>Math.round(B[k].cost*(pol(n,'eco')==='free'?.85:pol(n,'eco')==='state'?1.1:1)*grpFx(n,'ind',.92,1.12)*(k==='rail'&&hasT(n,'dynamite')?.75:1));
+const wkOf=(n,k)=>Math.max(2,Math.round(B[k].wk*(pol(n,'eco')==='state'?.75:1)*(hasT(n,'civil')?.85:1)));
 const POLCOST=200,POLLOCK=26;
 const pvRate=n=>pol(n,'eco')==='free'?.03:pol(n,'eco')==='state'?0:.015;
 function polPanel(){const m=$('pol');if(player<0){m.innerHTML='<h2>Policies</h2><div class="sm">Pick a nation first.</div>';return}const n=NAT[player];n.pol=n.pol||{};n.plock=n.plock||{};
@@ -861,10 +957,10 @@ function stateEco(t,S2,D2){
   // when hands are short, farms and fishing wharves are staffed first: people must eat
   const fj=B.farm.emp*(t.b.farm||0)+B.fish.emp*(t.b.fish||0),efF=fj>0?Math.min(1,wf/fj):1,efO=jobs>fj?clamp((wf-fj*efF)/(jobs-fj),0,1):1;
   let va=0,div=0;const ad={};t.prod={};const u=t.use={},add=(g,q)=>{D2[g]+=q;u[g]=(u[g]||0)+q};
-  for(const k in t.b){const lv=t.b[k];if(!lv)continue;const d=B[k];const va0=va;const nn=t.owner>=0?NAT[t.owner]:null;let m=(k==='farm'||k==='fish'?efF:efO)*(PANIC>0?(nn&&nn.calm===lastPanic?.98:1-(hasT(nn,'bank')?.06:.14)*(nn&&nn.calm===-lastPanic?.5:1)):1)*(1-.4*(t.unr||0))*(1+(hasT(nn,'gauge')?.14:.08)*t.infra)*(1+techMul(nn,k))*polOut(nn,t,k)*(1+(hasT(nn,'tele')?.06:.04)*pactN(nn))*wonOut(nn)*seasonMul(k,nn)*(lv>=10&&IND.includes(k)?1.05:1);
+  for(const k in t.b){const lv=t.b[k];if(!lv)continue;const d=B[k];const va0=va;const nn=t.owner>=0?NAT[t.owner]:null;let m=(k==='farm'||k==='fish'?efF:efO)*(PANIC>0?(nn&&nn.calm===lastPanic?.98:1-(hasT(nn,'bank')?.06:.14)*(nn&&nn.calm===-lastPanic?.5:1)):1)*(1-.4*(t.unr||0))*(1+(hasT(nn,'gauge')?.14:.08)*t.infra)*(1+techMul(nn,k,t))*polOut(nn,t,k)*(1+pactRate(nn)*pactN(nn))*wonOut(nn)*seasonMul(k,nn)*(lv>=10&&IND.includes(k)?1.05:1);
     const ut=utilOf(d);m*=ut;
-    for(const g in d.in||{}){m*=(.35+.65*avail[g]);add(g,d.in[g]*lv*t.eff*ut);va-=d.in[g]*lv*t.eff*ut*price[g]*tp(nn,g)}
-    let bo=1;for(const g in d.boost||{}){add(g,d.boost[g]*lv*t.eff*ut);bo+=(d.bw||.5)*avail[g];va-=d.boost[g]*lv*t.eff*ut*avail[g]*price[g]*tp(nn,g)}
+    for(const g in d.in||{}){const iq=d.in[g]*inMul(nn,k,g);m*=(.35+.65*avail[g]);add(g,iq*lv*t.eff*ut);va-=iq*lv*t.eff*ut*price[g]*tp(nn,g)}
+    let bo=1;for(const g in d.boost||{}){add(g,d.boost[g]*lv*t.eff*ut);bo+=(d.bw||.5)*avail[g]*(g==='electricity'&&hasT(nn,'electric')?2.5:1);va-=d.boost[g]*lv*t.eff*ut*avail[g]*price[g]*tp(nn,g)}
     for(const g in d.out){const q=d.out[g]*lv*m*bo;S2[g]+=q;va+=q*price[g]*tp(nn,g);t.prod[g]=(t.prod[g]||0)+q}
     if(t.fi&&t.fi[k])div+=Math.max(0,va-va0)*Math.min(1,t.fi[k]/lv)*.5;
     if(t.ao&&t.ao[k])for(const id in t.ao[k])ad[id]=(ad[id]||0)+Math.max(0,va-va0)*Math.min(1,t.ao[k][id]/lv)*.5}
@@ -919,12 +1015,12 @@ function tick(){
   let lwS=0,lwN=0;for(const t of ST)if(t.owner>=0&&t.wf>0&&t.gdp>0){lwS+=Math.log(t.gdp/t.wf)*t.wf;lwN+=t.wf}const lwA=lwN?lwS/lwN:0;WAGEAVG=lwA;if(mode==='wage')dirtyO=1;
   for(const t of ST){if(t.dc&&(t.owner!==player||player<0))t.dc=null;const n=t.owner>=0?NAT[t.owner]:null;const emp=t.wf>0?Math.min(1,t.jobs/t.wf):0;
     let wg=t.wf>0&&t.gdp>0?clamp((Math.log(t.gdp/t.wf)-lwA)*1.2,-.8,1.5):0;if(wg<0)wg*=clamp((date.getFullYear()-1840)/10,0,1); // low-wage penalty phases in 1840-1850
-    const parts=[['Basic needs met',3+10*ful*.7],['Wages',wg],['Jobs for workers',10*ful*.3*emp],['Luxuries',t.sol>9?1.2*luxF:0],['Railways',1.2*t.infra],['Public schooling',hasT(n,'school')?1:0],['Sanitation',hasT(n,'sanit')?1:0],['Factory smoke',(()=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=12?-Math.min(1.5,(k-8)/30)*(hasT(n,'sanit')?.5:1)*(t.dc==='health'?.4:1)*(pol(n,'air')==='clean'?0:pol(n,'air')==='dirty'?1.5:1):0})()],['Policies',polSol(n)],['Exhibition Palace',hasW(n,'palace')?1:0],['Public spending',n&&n.wel||0],['Taxes',-(n?(n.tax-.12)*22:0)],['State decree',t.dc==='relief'?1.5:t.dc==='order'?-.3:0],['Rising expectations',-Math.min(4,Math.max(0,(date.getFullYear()-1838)*.065))]];t.why=parts;
+    const parts=[['Basic needs met',3+10*ful*.7],['Wages',wg],['Jobs for workers',10*ful*.3*emp],['Luxuries',t.sol>9?1.2*luxF:0],['Railways',1.2*t.infra],['Public schooling',hasT(n,'school')?1:0],['Sanitation',hasT(n,'sanit')?1:0],['Hospitals and unions',techSol(n,t)],['Factory smoke',(()=>{let k=0;for(const b of IND)k+=t.b[b]||0;return k>=12?-Math.min(1.5,(k-8)/30)*(hasT(n,'sanit')?.5:1)*(t.dc==='health'?.4:1)*(pol(n,'air')==='clean'?0:pol(n,'air')==='dirty'?1.5:1):0})()],['Policies',polSol(n)],['Exhibition Palace',hasW(n,'palace')?1:0],['Public spending',n&&n.wel||0],['Taxes',-(n?(n.tax-.12)*22:0)],['State decree',t.dc==='relief'?1.5:t.dc==='order'?-.3:0],['Rising expectations',-Math.min(4,Math.max(0,(date.getFullYear()-1838)*.065))]];t.why=parts;
     const tgt=clamp(parts.reduce((a,p)=>a+p[1],0),0,20);t.tgt=tgt;t.sol=t.sol*.9+tgt*.1;
-    if(n){const u0=t.unr||0;t.unr=clamp(u0+(t.sol<5?(5-t.sol)*.004:-.01)*(t.dc==='order'?(t.sol<5?.33:3):1),0,1);
+    if(n){const u0=t.unr||0;t.unr=clamp(u0+(t.sol<5?(5-t.sol)*.004*(hasT(n,'unions')?.7:1):-.01)*(t.dc==='order'?(t.sol<5?.33:3):1),0,1);
       if(n.id===player&&u0<.5&&t.unr>=.5)toast(`Unrest is rising in ${t.name}. Raise its living standard above 5 or it may break away. A Keep the peace or Relief works decree in its panel can help.`);
       if(t.unr>=1&&t.id!==n.cap){n.rv=(n.rv||0)+1;t.owner=-1;t.unr=0;dirtyO=1;toast(`${t.name} rises in revolt and breaks away from ${n.short}!`)}}else t.unr=0;
-    t.pop*=1+(t.sol-8)*.00006*(pol(n,'lab')==='acts'&&t.sol>8?1.5:1)+(t.dc==='settle'?.0004:0)}
+    t.pop*=1+(t.sol-8)*.00006*(pol(n,'lab')==='acts'&&t.sol>8?1.5:1)+(t.dc==='settle'?.0004:0)+techGrowth(n,t)}
   // migration: people drift toward neighbouring states with a better living standard (across borders more slowly)
   {const dP=new Float64Array(S.length);for(const t of ST){if(t.owner<0)continue;let out=0;const nbs=t.nb.map(b=>S[b]).filter(b=>!b.dead&&b.owner>=0&&b.sol>t.sol+1);
      const fl=nbs.map(b=>{const bn=NAT[b.owner],on=NAT[t.owner],x=b.owner===t.owner?1:.35*(pol(bn,'mig')==='open'?1.8:pol(bn,'mig')==='closed'?.33:1)*(pol(on,'mig')==='closed'?.5:1);const m=t.pop*.0003*Math.min(4,b.sol-t.sol-1)/Math.max(2,nbs.length)*x;out+=m;return[b,m]});
@@ -934,7 +1030,7 @@ function tick(){
   // finances
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);let pop=0;for(const t of mine)pop+=t.pop;
     let gold=0;for(const t of mine)gold+=(t.prod.gold||0)*price.gold*.5;
-    const inc=(n.gdp*n.tax+pop/100*.25*n.tax/.2)*1.1*(hasT(n,'bank')?1.1:1)*polInc(n)+gold,exp=mine.length*2.2+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;
+    const inc=(n.gdp*n.tax+pop/100*.25*n.tax/.2)*1.1*techTax(n)*polInc(n)+gold,exp=mine.length*2.2+pop/100*.12+mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;
     const fdiv=n.id===player?ST.reduce((a,t)=>a+(t.owner>=0&&t.owner!==player&&t.div>0&&(n.pacts||[]).includes(t.owner)?t.div:0),0):ST.reduce((a,t)=>a+(t.adiv&&t.adiv[n.id]&&t.owner>=0&&hasPact(n.id,t.owner)?t.adiv[n.id]:0),0);const dpaid=mine.reduce((a,t)=>{if(t.div>0&&player>=0&&n.id!==player&&t.fi&&hasPact(player,n.id))a+=t.div;if(t.adiv)for(const id in t.adiv)if(t.adiv[id]>0&&+id!==n.id&&hasPact(+id,n.id))a+=t.adiv[id];return a},0);n.inc=inc-exp+fdiv-dpaid;if(n.id===player){const upk=mine.reduce((a,t)=>{for(const k in t.b)a+=t.b[k];return a},0)*.35;n.bud={'Foreign dividends':fdiv,'Dividends paid abroad':-dpaid,Taxes:inc-gold,'Gold mines':gold,'State administration':-mine.length*2.2,'Public services':-pop/100*.12,'Building upkeep':-upk};const dcc=mine.reduce((a,t)=>a+(t.dc?decCost(t):0),0);if(dcc){n.inc-=dcc;n.bud['State decrees']=-dcc}}if(n.loan&&n.loan.w>0){n.inc-=n.loan.amt;n.loan.w--;if(n.bud)n.bud['Bank loan repayment']=-n.loan.amt}if(n.debt&&n.debt.w>0&&player>=0){const L=NAT[player];if(n.treas+n.inc<-200&&R()<.02){toast(`${n.short} defaults on your loan! ${money(n.debt.pay*n.debt.w)} is lost.`);n.rel=relOf(n)-15;n.debt=null}else{n.inc-=n.debt.pay;L.treas+=n.debt.pay;L.lent=(L.lent||0)+n.debt.pay;if(--n.debt.w<=0){n.debt=null;n.rel=Math.min(100,relOf(n)+8);toast(`${n.short} repays your loan in full.`)}}}n.treas+=n.inc;
     {const ps=pol(n,'spend'),rate=n.ai?.015:ps==='works'?.01:ps==='grand'?.025:0;if(rate&&n.treas>4000){const sp=(n.treas-4000)*rate;n.treas-=sp;if(n.bud)n.bud['Public works']=-sp;n.wel=Math.min(ps==='grand'?1.5:1,sp/80);if(ps==='grand')n.pp=(n.pp||0)+sp/6000}else n.wel=0}n.pop=pop;n.states=mine.length;
     n.sol=mine.length?mine.reduce((a,t)=>a+t.sol*t.pop,0)/pop:0;
@@ -944,8 +1040,8 @@ function tick(){
       if(n.id===player){toast(`${B[c.k].n} completed in ${t.name}${c.pv?' by private investors':''}.`);sfx('done')}}}
     n.q=n.q.filter(c=>c.left>0);
     // private investors: a share of the nation's profits goes into a pool that builds the best-paying plants with its own crews
-    if(n.id===player){const pr=pvRate(n);n.pool=Math.min(30000,(n.pool||0)+(n.gdp||0)*pr*(1-(n.tax||.2)));
-     if(pr&&(week+n.id)%2===0&&n.q.filter(c=>c.pv).length<3){let best=null;const gc=glutCut(n);
+    if(n.id===player){const pr=pvRate(n)*pvMul(n);n.pool=Math.min(30000*pvMul(n),(n.pool||0)+(n.gdp||0)*pr*(1-(n.tax||.2)));
+     if(pr&&(week+n.id)%2===0&&n.q.filter(c=>c.pv).length<(hasT(n,'joint')?5:3)){let best=null;const gc=glutCut(n);
       for(const t of mine)for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5||!e.free||e.uf<gc)continue;const wk=costOf(n,k)/e.p;if(!best||wk<best.wk)best={t,k,wk}}
       // idle hands make investors bolder: accept slower payback the more of the workforce is jobless
       const ue=jobless(n);
@@ -965,16 +1061,16 @@ function tick(){
 
 // farmland and plantations stretch further with fertiliser and machines
 // and late techs let fleets fish further out and wells reach deeper
-const depCap=(n,k,r)=>k==='farm'||k==='cotton'||k==='rubber'?Math.round(r.disc*(1+(hasT(n,'fert')?.25:0)+(hasT(n,'reaper')?.35:0))):k==='fish'&&hasT(n,'refrig')?Math.round(r.disc*1.4):k==='oil'&&hasT(n,'combust')?Math.round(r.disc*1.35):r.disc;
+const depCap=(n,k,r)=>k==='farm'||k==='cotton'||k==='rubber'?Math.round(r.disc*(1+(hasT(n,'fert')?.25:0)+(hasT(n,'reaper')?.35:0)))+(hasT(n,'rotation')?1:0):k==='fish'&&hasT(n,'refrig')?Math.round(r.disc*1.4):k==='oil'&&hasT(n,'combust')?Math.round(r.disc*1.35):r.disc;
 function canBuild(n,t,k){const d=B[k];if(t.owner!==n.id)return'Not your state';
   let cur=(t.b[k]||0)+n.q.filter(c=>c.s===t.id&&c.k===k).length;if(d.res)for(const o of NAT)if(o!==n)for(const c of o.q)if((c.ao||c.fi)&&c.s===t.id&&c.k===k)cur++;
   if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(n,k,r))return'Deposit fully used'}
-  if(d.max&&cur>=d.max)return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
+  if(maxOf(n,k)&&cur>=maxOf(n,k))return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';{const w=bldRule(n,t,k);if(w)return w}
   if(d.tech&&!hasT(n,d.tech))return'Needs '+TK[d.tech].n;if(n.q.length>=slots(n))return'All builders busy';if(n.treas<costOf(n,k))return'Not enough money';return''}
-const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(n.q?n.q.filter(c=>c.pv).length:0);
+const slots=n=>2+Math.floor((n.states||1)/5)+(n.bx||0)+(hasT(n,'joint')?1:0)+(n.q?n.q.filter(c=>c.pv).length:0);
 const bxCost=n=>Math.round(1200*((n.bx||0)+1)**1.5/10)*10;
 function hireBuilders(n){const c=bxCost(n);if(n.treas<c)return false;n.treas-=c;n.bx=(n.bx||0)+1;return true}
-function canInvest(n,t,k){const d=B[k];if(t.owner<0||t.owner===n.id)return'Not a foreign state';if(!hasPact(n.id,t.owner))return'Needs a trade pact';if(k==='rail')return'Railways are state works';
+function canInvest(n,t,k){const d=B[k];if(t.owner<0||t.owner===n.id)return'Not a foreign state';if(!hasPact(n.id,t.owner))return'Needs a trade pact';if(k==='rail')return'Railways are state works';if(d.svc)return'Only its own government can build this';
   const cur=(t.b[k]||0)+NAT.reduce((a,o)=>a+o.q.filter(c=>c.s===t.id&&c.k===k&&(o===n||o.id===t.owner||c.ao||c.fi)).length,0);
   if(d.res){const r=t.res[d.res];if(!r||!r.disc)return'No known deposit';if(cur>=depCap(NAT[t.owner],k,r))return'Deposit fully used'}
   if(d.max&&cur>=d.max)return'At maximum';if(k==='fish'&&!t.coast)return'Needs coast';
@@ -1011,6 +1107,7 @@ function aiTurn(n){const mine=ST.filter(t=>t.owner===n.id);n._gc=glutCut(n);if(w
       if(n.treas>3500&&week>26){let rb=null;for(const t of mine){if(canBuild(n,t,'rail'))continue;const sc2=(t.pop||1)/(1+(t.infra||0));if(!rb||sc2>rb.s)rb={t,s:sc2}}if(rb){build(n,rb.t,'rail');continue}}
       break}
     build(n,best.t,best.k)}
+  aiSvc(n,mine);
   if(n.q.length>=slots(n)&&n.treas>bxCost(n)*2.5)hireBuilders(n);
   // a power that has come to resent you may seize your plants in its states
   if(player>=0&&relOf(n)<=-30&&R()<.006){const L=mine.filter(t=>t.fi&&Object.values(t.fi).some(v=>v));if(L.length){const t=L[Math.floor(R()*L.length)],lv=Object.values(t.fi).reduce((a,b)=>a+b,0);
@@ -1592,7 +1689,7 @@ function drawLife(){const s=sc(),now=RM?0:performance.now()/1000,pt=(x,y)=>[(x-V
   const sz=clamp(4+V.z*1.4,5,12);
   if(V.z>=1.2){cx.setLineDash([1.5,6]);cx.strokeStyle='rgba(225,238,240,.16)';cx.lineWidth=1;
     for(const ln of LANES){cx.beginPath();ln.p.forEach((q,i)=>{const[x,y]=pt(q[0],q[1]);i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}cx.setLineDash([])}
-  for(const ln of LANES)for(const sh of ln.ships){const tt=(now*5/ln.len+sh.o)%2,fw=tt<1,d=(fw?tt:2-tt)*ln.len;
+  for(const ln of LANES)for(const sh of ln.ships){const tt=(now*5*(ln.a.owner>=0&&hasT(NAT[ln.a.owner],'steamship')?1.6:1)/ln.len+sh.o)%2,fw=tt<1,d=(fw?tt:2-tt)*ln.len;
     const a=laneAt(ln,d),b=laneAt(ln,clamp(d+(fw?3:-3),0,ln.len));const[x,y]=pt(a[0],a[1]);if(off(x,y,30))continue;const[bx,by]=pt(b[0],b[1]);
     const ang=Math.atan2(by-y,bx-x),own=(fw?ln.a:ln.b).owner,col=own>=0?NAT[own].col:'#e8e0cc';
     cx.save();cx.translate(x,y);cx.rotate(ang);
@@ -1736,13 +1833,13 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   ${hidden.length&&!t.prospected?`<div class="sm" style="margin-top:6px">Geologists suspect more lies beneath this ${t.terrain.toLowerCase()}.</div>`:''}
   ${hidden.length&&t.prospected?hidden.map(k=>resRow(k,t.res[k],t)).join(''):''}`;
   const bs=Object.keys(t.b).filter(k=>t.b[k]);
-  h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${o.length&&utilOf(d)<.5?` · <span style="color:var(--dim)" title="More ${o.map(g=>G[g][0].toLowerCase()).join(' and ')} can be made across Aurelith than anyone buys, so producers everywhere run part-time until demand catches up">idle capacity, ${Math.round(utilOf(d)*100)}% in use</span>`:''}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||'+'+t.infra+' infrastructure'}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${d.emp}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
+  h+=`<h3>Industry</h3>${bs.length?bs.map(k=>{const d=B[k],o=Object.keys(d.out);return`<div class="bld"><span>${d.n} <span class="sm">level ${t.b[k]}${t.b[k]>=10&&IND.includes(k)?' · <span style="color:var(--good)" title="10+ levels of one industry share skilled hands and suppliers: +5% output">district +5%</span>':''}${t.fi&&t.fi[k]?` · ${t.fi[k]} foreign-owned`:''}${t.ao&&t.ao[k]?' · '+Object.entries(t.ao[k]).map(([i,v])=>`${v} owned by ${NAT[i].short}`).join(', '):''}${o.length&&utilOf(d)<.5?` · <span style="color:var(--dim)" title="More ${o.map(g=>G[g][0].toLowerCase()).join(' and ')} can be made across Aurelith than anyone buys, so producers everywhere run part-time until demand catches up">idle capacity, ${Math.round(utilOf(d)*100)}% in use</span>`:''}</span></span><span class="sm">${o.map(g=>`${(t.prod[g]||0).toFixed(1)} ${G[g][0].toLowerCase()}`).join(', ')||(d.svc?svcNote(t,k):'+'+t.infra+' infrastructure')}${n&&t.owner===n.id&&k!=='rail'&&ownLv(t,k)>0&&(t.eff<1||(o.length&&utilOf(d)<.5))?` <a href="#" data-cl="${k}" style="color:var(--dim)" title="Scrap one level you own, with no refund. Its ${d.emp}k workers are freed for other plants: worth it only where the state is short of workers and a better industry needs them">close 1</a>`:''}</span></div>`}).join(''):'<div class="sm">Nothing built yet.</div>'}
   <div class="sm" style="margin-top:6px">Jobs ${f0(t.jobs||0)}k of ${f0(t.wf||0)}k workers${(t.wf||0)-(t.jobs||0)>=8?` · <span title="They scrape by on odd work and small plots. New plants here would hire them and raise living standards">${f0(t.wf-t.jobs)}k without paid work</span>`:''}${t.eff<1?' · <span style="color:var(--bad)">short of workers</span>':''}</div>`;
   if(n){const q=n.q.filter(c=>c.s===t.id),qh=q.length?`<h3>Under construction</h3>${q.map(c=>`<div class="bld"><span>${B[c.k].n}</span><span class="sm">${Math.ceil(c.left)} weeks</span></div>`).join('')}`:'';if(t.owner!==player)h+=qh;
-    if(t.owner===player){h+=`<h3>Build · ${n.q.length}/${slots(n)} builders busy</h3><button id="hire" style="width:100%;margin-bottom:8px" ${n.treas<bxCost(n)?'disabled':''}>Hire another builder crew · ${money(bxCost(n))}</button><div class="opts">${(()=>{const pb={};for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);pb[k]=e.p>.5?costOf(n,k)/e.p:Infinity;if(e.uf<glutCut(n))(pb.gl=pb.gl||{})[k]=Math.round(e.uf*100)}
+    if(t.owner===player){h+=`<h3>Build · ${n.q.length}/${slots(n)} builders busy</h3><button id="hire" style="width:100%;margin-bottom:8px" ${n.treas<bxCost(n)?'disabled':''}>Hire another builder crew · ${money(bxCost(n))}</button><div class="opts">${(()=>{const pb={};for(const k of BK){if(k==='rail'||B[k].svc)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);pb[k]=e.p>.5?costOf(n,k)/e.p:Infinity;if(e.uf<glutCut(n))(pb.gl=pb.gl||{})[k]=Math.round(e.uf*100)}
       const best=Object.keys(pb).filter(k=>pb[k]<400&&!(pb.gl&&pb.gl[k]!==undefined)).sort((a,b)=>pb[a]-pb[b])[0];
-      return BK.map(k=>{const why=canBuild(n,t,k),d=B[k];if(why==='No known deposit'||why==='Needs coast')return'';const w=pb[k];
-      return`<button data-b="${k}" ${why?'disabled':''} title="${esc(why||(w!==undefined?(w<Infinity?`Estimated to pay for itself in about ${Math.round(w)} weeks at today's prices`:'Would barely make a profit at today\'s prices'):''))}"${k===best?' style="box-shadow:inset 0 0 0 1px var(--gold)"':''}>${d.n}<small>${money(costOf(n,k))} · ${wkOf(n,k)} wk${why?' · '+why:''}</small>${w!==undefined?`<small style="color:${w<120?'var(--good)':w<400?'var(--gold)':'var(--ink2,#998)'}">${w<Infinity?`pays back ~${Math.round(w)} wk`:'little profit now'}${k===best?' · best here':''}</small>${pb.gl&&pb.gl[k]!==undefined?`<small style="color:var(--bad)" title="Plants already built or under way across Aurelith can make far more than anyone buys; a new one would run about ${pb.gl[k]}% of the time">glutted market</small>`:''}`:''}</button>`}).join('')})()}</div>${qh}
+      return BK.map(k=>{const why=canBuild(n,t,k),d=B[k];if(why==='No known deposit'||why==='Needs coast'||bldHide(n,t,k))return'';const w=pb[k];
+      return`<button data-b="${k}" ${why?'disabled':''} title="${esc(why||(w!==undefined?(w<Infinity?`Estimated to pay for itself in about ${Math.round(w)} weeks at today's prices`:'Would barely make a profit at today\'s prices'):''))}"${k===best?' style="box-shadow:inset 0 0 0 1px var(--gold)"':''}>${d.n}<small>${money(costOf(n,k))} · ${wkOf(n,k)} wk${why?' · '+why:''}</small>${d.sd?`<small class="bsd">${d.sd}</small>`:''}${w!==undefined?`<small style="color:${w<120?'var(--good)':w<400?'var(--gold)':'var(--ink2,#998)'}">${w<Infinity?`pays back ~${Math.round(w)} wk`:'little profit now'}${k===best?' · best here':''}</small>${pb.gl&&pb.gl[k]!==undefined?`<small style="color:var(--bad)" title="Plants already built or under way across Aurelith can make far more than anyone buys; a new one would run about ${pb.gl[k]}% of the time">glutted market</small>`:''}`:''}</button>`}).join('')})()}</div>${qh}
       <h3>Survey</h3><button id="pros" ${t.prospected||n.treas<120?'disabled':''}>${t.prospected?'Already surveyed':'Send geologists · £120k'}</button>
       <h3>State decree</h3><div class="sm" style="margin-bottom:6px">One decree per state, paid each week while it stands: ${money(decCost(t))}/wk here.</div><div style="display:grid;gap:6px">${Object.entries(DEC).map(([k,d])=>`<button data-dec="${k}" ${t.dc===k?'class="on"':''} style="text-align:left">${t.dc===k?'Revoke: ':''}${d.n}<small style="display:block;opacity:.8;font-weight:400">${d.d}</small></button>`).join('')}</div>${(()=>{const ow=aoOwners(t);if(!ow.length)return'';
       return`<h3>Foreign capital</h3><div class="sm" style="margin-bottom:6px">${ow.map(i=>esc(NAT[i].short)).join(', ')} own${ow.length>1?'':'s'} plants here and take${ow.length>1?'':'s'} half their profit.</div><button id="natl" style="width:100%" title="The plants become yours and pay no more dividends. Each owner ends any trade pact with you and relations fall by 35. Workers approve.">Nationalise foreign plants</button>`})()}`}
@@ -1837,8 +1934,8 @@ function drawG(){const c=$('gchart');if(!c)return;const w=c.clientWidth,hh=130,p
 function sparkSVG(a,base,col){if(a.length<2)return'<svg class="spk"></svg>';const mn=Math.min(base*.6,...a),mx=Math.max(base*1.4,...a),y=v=>(19-(v-mn)/(mx-mn)*18).toFixed(1);
   return`<svg class="spk" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" style="stroke:#c9a45c66" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ')}"/></svg>`}
 /* best investments: estimated weekly profit of each building you could start now, ranked by payback time */
-function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k))*polOut(n,t,k)*(1+(hasT(n,'tele')?.06:.04)*pactN(n))*wonOut(n),o=0,i=0;
-  let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*price[g]*tp(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
+function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k,t))*polOut(n,t,k)*(1+pactRate(n)*pactN(n))*wonOut(n),o=0,i=0;
+  let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*price[g]*tp(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*inMul(n,k,g)*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
   const free=(t.wf||0)-(t.jobs||0)>=d.emp;return{p:(o*mult-i-.35)*(free?1:.5),free,uf:ufm}}
 function investHTML(){if(player<0)return'';const n=NAT[player],L=[];
   for(const t of ST){if(t.owner!==player)continue;for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;
@@ -1943,6 +2040,57 @@ addEventListener('keydown',e=>{if($('help').style.display==='flex'){if(e.key==='
 
 
 /* @@SLOT js-tech: package tech puts its new top-level code here */
+// stand-ins until the sim and icons packages merge (their hoisted declarations win afterwards)
+if(typeof window.addMod!=='function'){window.addMod=(t,s)=>{t.mods=(t.mods||[]).filter(m=>m.id!==s.id);t.mods.push({...s,until:s.weeks?week+s.weeks:null})};window.removeMod=(t,id)=>{t.mods=(t.mods||[]).filter(m=>m.id!==id)};window.hasMod=(t,id)=>!!(t&&t.mods&&t.mods.some(m=>m.id===id));window.modSum=()=>0;window.modChips=t=>(t.mods||[]).map(m=>'<span class="chip">'+m.name+'</span>').join('')}
+window.icon=window.icon||((n,s=18,c='')=>`<svg class="ic ${c}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`);
+/* Technology effects outside the tech section. Data for the tree UI: TECH (k,n,cat,era,col,row,c,req,d,mul,unlocks),
+   TECH_CATS, TECH_ERAS, TECH_LAYOUT; state: techState(n,k) 'done'|'cur'|'queued'|'open'|'locked', techWeeksLeft(n,k),
+   techCost(n,x), techAhead(x), rpWeek(n), rpBonus(n); actions: queueTech(n,k) (adds missing prerequisites), queueWhy(n,k)
+   ('' or the reason it cannot be queued), unqueueTech(n,k), techPath(n,k); text: techUnlockText(x), techUnlockList(x). */
+const LAW_FALLBACK={'press:free':'Free press','edu:public':'Public schools','edu:compulsory':'Compulsory schooling (with Public schooling)','bank:central':'Central bank','lab:acts':'Factory acts','eco:state':'State enterprise'};
+const DEC_FALLBACK={canal:'Dig a great canal',pass:'Blast a mountain railway pass',wire:'A national telegraph',line:'A subsidised steamship line',bourse:'Open the stock exchange',vaccinate:'A vaccination campaign'};
+// unlocks as [{type:'building'|'law'|'decision', key, name}] for the tree UI
+function techUnlockList(x){const u=x.unlocks||{},L=[];
+  for(const b of u.buildings||[])if(B[b])L.push({type:'building',key:b,name:B[b].n});
+  for(const l of u.laws||[]){const[g,o]=l.split(':'),pk=typeof PK!=='undefined'&&PK[g],opt=pk&&pk.o.find(q=>q.k===o);L.push({type:'law',key:l,name:opt?opt.n+(l==='edu:compulsory'?' (with Public schooling)':''):LAW_FALLBACK[l]||l})}
+  for(const d of u.decisions||[]){const dd=typeof DECS!=='undefined'&&DECS[d];L.push({type:'decision',key:d,name:(dd&&dd.n)||DEC_FALLBACK[d]||d})}return L}
+const techUnlockText=x=>techUnlockList(x).map(u=>u.type==='building'?u.name.toLowerCase():u.type==='law'?'the law '+u.name:u.name.charAt(0).toLowerCase()+u.name.slice(1)).join(', ');
+// tax: central banking, civil service, a stock exchange in the capital
+const techTax=n=>(hasT(n,'bank')?1.1:1)*(hasT(n,'civil')?1.08:1)*(n&&S[n.cap]&&S[n.cap].owner===n.id&&S[n.cap].b.exchange?1.05:1);
+// private investors: joint-stock companies double their savings, an exchange adds half again
+const pvMul=n=>(hasT(n,'joint')?2:1)*(n&&S[n.cap]&&S[n.cap].owner===n.id&&S[n.cap].b.exchange?1.5:1);
+// output from each trade pact
+const pactRate=n=>.04+(hasT(n,'tele')?.02:0)+(hasT(n,'steamship')?.005:0)+(hasT(n,'customs')?.015:0)+(n?Math.min(.015,lvls(n,'port')*.003):0);
+// inputs a discovery saves: vulcanised tyres last, so motor works need less rubber
+const inMul=(n,k,g)=>k==='autos'&&g==='rubber'&&hasT(n,'vulcan')?.6:1;
+// living standard in one state from hospitals there and from unions softening long hours
+const techSol=(n,t)=>(t.b.hospital||0)*.6+(n&&hasT(n,'unions')&&pol(n,'lab')==='long'?.75:0);
+// weekly pop growth from medicine, sanitation and hospitals
+const techGrowth=(n,t)=>n?(hasT(n,'medicine')?.00008:0)+(hasT(n,'sanit')?.00003:0)+(t.b.hospital||0)*.00005:0;
+// level limits that discoveries raise
+const maxOf=(n,k)=>k==='rail'&&hasT(n,'gauge')?4:B[k].max||0;
+const UNI_POP=1500;
+function bldRule(n,t,k){if(k==='port'&&!t.coast)return'Needs coast';if(k==='exchange'&&t.id!==n.cap)return'Capital only';
+  if(k==='university'&&t.pop<UNI_POP)return'Needs 1.5M people';if(k==='levee'){if(!t.b.farm)return'No farms here';if(!t.levOK)return'Raised by decision or after a flood'}return''}
+// build menu: hide what can never be built in this state rather than show a dead button
+const bldHide=(n,t,k)=>(k==='exchange'&&t.id!==n.cap)||(k==='levee'&&!t.levOK&&!t.b.levee)||(k==='port'&&!t.coast);
+// what a service building does here, for the state's Industry list
+function svcNote(t,k){const lv=t.b[k]||0,n=t.owner>=0?NAT[t.owner]:null;
+  if(k==='port')return`factories +${5*lv}%, fishing +${12*lv}%`;
+  if(k==='university')return`research +${6*lv}%`;if(k==='hospital')return`living standard +${(.6*lv).toFixed(1)}`;
+  if(k==='exchange')return n&&t.id===n.cap?'tax +5%, investors +50%':'idle outside the capital';if(k==='levee')return'farms +10%, safe from floods';return''}
+// weekly effects of discoveries and upkeep of service buildings (called from researchTick)
+function techWeekly(n){if(hasT(n,'massmedia'))n.pp=(n.pp||0)+.15;
+  let up=0;for(const t of ST)if(t.owner===n.id)for(const k in t.b)if(B[k].up&&t.b[k])up+=B[k].up*ownLv(t,k);
+  if(up){n.treas-=up;if(n.inc!==undefined)n.inc-=up;if(n.id===player&&n.bud)n.bud['Hospitals, universities, ports']=-up}}
+// AI governments build service buildings where they pay off
+function aiSvc(n,mine){if(n.q.length>=slots(n)||R()>.1)return;const c=[];
+  const can=(t,k)=>!canBuild(n,t,k)&&n.treas>costOf(n,k)*3;
+  for(const t of mine){if(can(t,'hospital')&&t.sol<16&&t.pop>1200)c.push([t,'hospital',(17-t.sol)*t.pop/1000]);
+    if(can(t,'university'))c.push([t,'university',t.pop/700]);
+    if(can(t,'port')){let l=t.b.fish||0;for(const b of IND)l+=t.b[b]||0;if(l>=3)c.push([t,'port',l/2])}
+    if(can(t,'exchange'))c.push([t,'exchange',5])}
+  if(!c.length)return;c.sort((a,b)=>b[2]-a[2]);build(n,c[0][0],c[0][1])}
 
 
 
@@ -1975,14 +2123,14 @@ const SAVE='ledger-of-nations-save-v1';
 const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},set(v){try{localStorage.setItem(SAVE,v);return true}catch(e){return false}},del(){try{localStorage.removeItem(SAVE)}catch(e){}}};
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
-  ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null}))};
+  ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null}))};
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
   date=new Date(o.date);week=o.week;WONBY=o.wb||{};if(Array.isArray(o.lg)){LOG.length=0;LOG.push(...o.lg)}DIFF=o.df||'std';PANIC=o.pn||0;lastPanic=o.lp||0;Object.assign(price,o.price);if(o.ut)Object.assign(util,o.ut);Object.assign(avail,o.avail);if(o.ph)for(const g of GK)if(Array.isArray(o.ph[g])&&o.ph[g].length)PH[g]=o.ph[g];
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
-  o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm});
+  o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=d.pa||[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm});
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
   ended=date.getFullYear()>=1900;
   player=o.player;const n=NAT[player];$('intro').style.display='none';$('tax').value=String(n.tax);dirtyO=1;
