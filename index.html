@@ -332,6 +332,10 @@ body.panel-open #legend{right:402px}
 #tut b{font:700 18px Spectral,serif;color:#f3dfae;padding-bottom:5px;margin-bottom:6px;border-bottom:1px solid #c9a24f55}
 #tut .sm{color:var(--label);text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;font-weight:700}
 #tut .sm button{text-transform:none;letter-spacing:0;font-size:12px;min-height:28px;padding:3px 10px}
+#tut{left:calc(var(--railW,84px) + 14px);right:auto;transform:none;top:auto!important;bottom:calc(var(--lensH,46px) + 22px);width:min(400px,calc(100% - var(--railW,84px) - 28px))}
+#tut .tdots{display:flex;gap:5px;margin:9px 0 2px}#tut .tdot{width:18px;height:4px;border-radius:2px;background:#c9a24f33}#tut .tdot.done{background:#c9a24f88}#tut .tdot.on{background:var(--brassHi,#f0d58a);box-shadow:0 0 6px #f0d58a88}
+#tut .tnav{gap:8px;flex-wrap:wrap}#tut .tbtns{display:flex;gap:6px;margin-left:auto}#tut .tlink{background:none!important;border:0!important;box-shadow:none!important;color:var(--label,#b9a77f)!important;text-decoration:underline;padding:3px 2px!important;text-shadow:none}
+@media(max-width:760px){#tut{left:8px;width:calc(100% - 16px);bottom:calc(var(--ctrlH,58px) + 14px)}}
 /* ===== phone ===== */
 @media(max-width:760px){
  :root{--railW:0px;--lensH:0px}
@@ -1060,13 +1064,21 @@ const TUT=[
  {k:'build',t:'Build something',d:'Pick a building in the Build list of one of your states: the payback line under each shows how fast it earns its cost back. Mines need a known deposit; factories need inputs from the exchange.'},
  {k:'run',t:'Let time run',d:'Press ▶ (or space). Construction takes weeks, and uses timber, steel and tools from the market.'},
  {k:'market',t:'Read the exchange',d:'Open the Grand exchange. Goods marked dear are scarce and costly: that is where new industry pays best. Best investments at the top ranks the plants that pay back fastest.'},
- {k:'tech',t:'Set your scholars to work',d:'Open Research and choose a field. Discoveries raise output for years.'},
+ {k:'tech',t:'Set your scholars to work',d:'Open Research and queue a discovery. Discoveries open new buildings, better ways of working your plants, laws and national decisions.'},
  {k:'pol',t:'Choose your laws',d:'Open Policies and start a campaign for a law. Each law trades output, taxes and living standards, and interest groups with clout speed or block it. Then check your goals under My nation.'}];
 let tutI=-1;const TKEY='ledger-of-nations-guide-done';
-function tutShow(){const el=$('tut');if(tutI<0||tutI>=TUT.length){el.style.display='none';return}const x=TUT[tutI];el.style.top=(($('top').getBoundingClientRect().bottom|0)+8)+'px';
-  el.innerHTML=`<b>${tutI+1}/${TUT.length} · ${x.t}</b>${x.d}<div class="sm"><span>Guide</span><button id="tutSkip">Skip guide</button></div>`;el.style.display='block';
-  $('tutSkip').onclick=()=>{tutI=-1;try{localStorage.setItem(TKEY,'1')}catch(e){}tutShow()}}
-function tutDo(k){if(tutI<0||TUT[tutI].k!==k)return;tutI++;if(tutI>=TUT.length){tutI=-1;try{localStorage.setItem(TKEY,'1')}catch(e){}toast('Guide complete. Good luck, and may your ledger stay in the black.')}tutShow()}
+// the guide: each step moves on by itself when you do it, or by Next; Back revisits; Show me opens the screen it talks about
+const TUTSHOW={sel:()=>{if(player>=0){const c=NAT[player].cap;if(c!=null&&S[c])select(S[c])}},
+  build:()=>TUTSHOW.sel(),run:()=>{if(typeof setSpeed==='function')setSpeed(1)},market:()=>openScreen('market'),tech:()=>openScreen('tech'),pol:()=>openScreen('pol')};
+function tutEnd(msg){tutI=-1;try{localStorage.setItem(TKEY,'1')}catch(e){}if(msg)toast(msg);tutShow()}
+function tutShow(){const el=$('tut');if(tutI<0||tutI>=TUT.length){el.style.display='none';return}const x=TUT[tutI],last=tutI===TUT.length-1;
+  const dots=TUT.map((_,i)=>`<i class="tdot${i===tutI?' on':i<tutI?' done':''}"></i>`).join('');
+  el.innerHTML=`<b>${tutI+1}/${TUT.length} · ${x.t}</b>${x.d}<div class="tdots">${dots}</div><div class="sm tnav"><button id="tutSkip2" class="tlink">Skip guide</button><span class="tbtns">${TUTSHOW[x.k]?'<button id="tutShow">Show me</button>':''}<button id="tutBack" ${tutI?'':'disabled'}>‹ Back</button><button id="tutSkip">${last?'Finish':'Next ›'}</button></span></div>`;el.style.display='block';
+  $('tutSkip2').onclick=()=>tutEnd();
+  $('tutSkip').onclick=()=>{if(last)tutEnd('Guide complete. Good luck, and may your ledger stay in the black.');else{tutI++;tutShow()}};
+  $('tutBack').onclick=()=>{if(tutI>0){tutI--;tutShow()}};
+  if($('tutShow'))$('tutShow').onclick=()=>{try{TUTSHOW[x.k]()}catch(e){}}}
+function tutDo(k){if(tutI<0||TUT[tutI].k!==k)return;tutI++;if(tutI>=TUT.length)tutEnd('Guide complete. Good luck, and may your ledger stay in the black.');else tutShow()}
 function tutStart(){let done=null;try{done=localStorage.getItem(TKEY)}catch(e){}if(done)return;tutI=0;tutShow()}
 
 /* ---------- diplomacy: relations with the player, gifts, trade pacts, buying states ---------- */
