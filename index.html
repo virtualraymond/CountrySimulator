@@ -1770,16 +1770,16 @@ details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
 /* ---- end css-tips ---- */
 /* @@SLOT css-tut: package tut puts its CSS here */
 /* ===== Scenarios and first-time hints (pkg tut) ===== */
-#scnList{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101488,#05080bee)}
-#scnList>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:980px;width:100%;max-height:92%;overflow:auto;padding:22px 24px 18px;color:var(--ink)}
-#scnList h2{font:700 30px/1.15 Spectral,serif;color:#f3dfae;margin:0 0 4px;text-align:center}
-#scnList .scn-sub{text-align:center;color:var(--dim);margin:0 auto 14px;max-width:62ch;font-size:14px;line-height:1.5}
+#scnList,#chList{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101488,#05080bee)}
+#scnList>.card,#chList>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:980px;width:100%;max-height:92%;overflow:auto;padding:22px 24px 18px;color:var(--ink)}
+#scnList h2,#chList h2{font:700 30px/1.15 Spectral,serif;color:#f3dfae;margin:0 0 4px;text-align:center}
+#scnList .scn-sub,#chList .scn-sub{text-align:center;color:var(--dim);margin:0 auto 14px;max-width:62ch;font-size:14px;line-height:1.5}
 .scn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .scn-c{position:relative;display:flex;flex-direction:column;background:#0000003a;border-radius:4px;box-shadow:0 0 0 1px #c9a24f66,0 6px 16px #0008;overflow:hidden;transition:transform .15s,box-shadow .15s}
 .scn-c:hover{transform:translateY(-2px);box-shadow:0 0 0 1px #e3c27a,0 10px 24px #000a}
 .scn-hero{position:relative;height:120px;overflow:hidden;background:#0b1217}
-.scn-hero img,.scn-hero .ic{width:100%;height:100%;object-fit:cover;display:block}
-.scn-hero .ic{width:64px;height:64px;margin:28px auto;opacity:.6}
+.scn-hero img,.scn-hero>.ic{width:100%;height:100%;object-fit:cover;display:block}
+.scn-hero>.ic{width:64px;height:64px;margin:28px auto;opacity:.6}
 .scn-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#101920ee)}
 .scn-tag{position:absolute;left:8px;bottom:6px;z-index:1;display:flex;align-items:center;gap:6px;font:700 12px Inter,sans-serif;color:#f3dfae;text-shadow:0 1px 2px #000}
 .scn-done{position:absolute;right:8px;top:8px;z-index:1;display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:700;background:#14301ae6;color:var(--pos);box-shadow:0 0 0 1px var(--pos)}
@@ -1804,14 +1804,14 @@ details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
 #scnBox .sb-g{display:grid;grid-template-columns:18px 1fr;gap:2px 6px;align-items:start;margin-top:6px;line-height:1.35}
 #scnBox .sb-g .ic{margin-top:1px}#scnBox .sb-g.ok>span{color:var(--pos)}#scnBox .sb-g .bar{grid-column:2;height:5px;margin-top:2px}
 #scnBox .sb-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}#scnBox .sb-btns button{font-size:12px;min-height:28px;padding:3px 9px;display:inline-flex;align-items:center;gap:4px}
-#scnEnd{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101466,#05080bdd)}
-#scnEnd>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:520px;width:100%;max-height:92%;overflow:auto;padding:0 0 16px;color:var(--ink)}
+#scnEnd,#chEnd{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at center,#0a101466,#05080bdd)}
+#scnEnd>.card,#chEnd>.card{background:var(--orn),var(--surf);box-shadow:var(--frame),0 30px 80px #000;border-radius:4px;max-width:520px;width:100%;max-height:92%;overflow:auto;padding:0 0 16px;color:var(--ink)}
 #scnEnd .se-in{padding:12px 20px 0}
 #scnEnd h2{font:700 26px/1.15 Spectral,serif;color:#f3dfae;margin:4px 0;text-align:center}
 #scnEnd .se-v{text-align:center;font-weight:700;margin:2px 0 10px}
 #scnEnd table{width:100%;border-collapse:collapse;font-size:13px}#scnEnd td{padding:4px 6px;border-bottom:1px solid #ffffff12}#scnEnd td:nth-child(n+2){text-align:right;white-space:nowrap}
 #scnEnd td:first-child{display:flex;align-items:center;gap:5px}
-#scnEnd .se-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+#scnEnd .se-btns,#chEnd .se-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
 /* "Why?" first-time hints */
 #tutHint{position:fixed;z-index:31;width:min(320px,calc(100vw - 16px));background:var(--orn),var(--surf);box-shadow:var(--frame),0 0 0 4px #7fb6d933;border-radius:3px;padding:11px 13px 10px;font-size:13.5px;line-height:1.45;color:var(--ink);display:none;animation:thIn .25s ease-out}
 @keyframes thIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -1830,7 +1830,43 @@ details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
 #tutHelpRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #c9a24f33;font-size:13px}
 #tutHelpRow button{font-size:12.5px;min-height:28px;padding:3px 10px}
 @media(prefers-reduced-motion:reduce){#tutRing{animation:none}#tutHint{animation:none}}
-@media(max-width:760px){#scnBox{left:8px;width:calc(100% - 16px);top:calc(var(--topH,60px) + 8px)}#scnList>.card{padding:16px 12px}.scn-grid{grid-template-columns:1fr}}
+@media(max-width:760px){#chList>.card{padding:16px 12px}#scnBox{left:8px;width:calc(100% - 16px);top:calc(var(--topH,60px) + 8px)}#scnList>.card{padding:16px 12px}.scn-grid{grid-template-columns:1fr}}
+/* tutorial chapters */
+#chList .ch-prog{display:flex;align-items:center;gap:8px;max-width:360px;margin:0 auto 14px;font-size:12.5px;color:var(--dim)}#chList .ch-prog .bar{flex:1}
+#chList .ch-next{box-shadow:0 0 0 2px #f0d58a,0 8px 22px #000a}
+#chList .ch-up{background:#3a2c10e6;color:#f0d58a;box-shadow:0 0 0 1px #f0d58a}
+#chBox{position:fixed;left:calc(var(--railW,84px) + 14px);bottom:calc(var(--lensH,46px) + 22px);z-index:7;width:min(380px,calc(100% - var(--railW,84px) - 28px));max-height:calc(100% - var(--topH,80px) - var(--lensH,46px) - 44px);overflow:auto;background:var(--orn),var(--surf);box-shadow:var(--frame),0 0 0 4px #f0d58a1f,0 14px 34px #000b;border-radius:3px;padding:10px 14px 9px;font-size:13.5px;line-height:1.45;color:var(--ink);display:none}
+#chBox .ch-h{display:flex;align-items:center;gap:6px;font:700 15px/1.2 Spectral,serif;color:#f3dfae;cursor:pointer;user-select:none}
+#chBox .ch-h .ic{color:var(--fame);flex:none}#chBox .ch-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chBox .ch-h i{font-style:normal;color:var(--label);font-size:12px}
+#chBox.min .ch-body{display:none}#chBox.over{z-index:9}
+#chBox .ch-goal{display:flex;align-items:center;gap:5px;margin:6px 0 2px;font-size:12.5px;color:var(--fame,#f0d58a)}#chBox .ch-goal .ic{flex:none}
+#chBox .ch-dots{display:flex;align-items:center;gap:5px;margin:6px 0 7px}#chBox .ch-dots span{margin-left:auto;font:700 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+#chBox .ch-dot{width:22px;height:4px;border-radius:2px;background:#c9a24f33}#chBox .ch-dot.done{background:var(--pos)}#chBox .ch-dot.on{background:var(--brassHi,#f0d58a);box-shadow:0 0 6px #f0d58a88}
+#chBox .ch-st{background:#0000002e;border-radius:3px;box-shadow:inset 0 0 0 1px #c9a24f33;padding:8px 10px}
+#chBox .ch-st.ok{box-shadow:inset 0 0 0 1px var(--pos)}
+#chBox .ch-t{display:flex;align-items:center;gap:6px;font:700 16px/1.2 Spectral,serif;color:#f3dfae;margin-bottom:4px}#chBox .ch-t .ic{flex:none;color:var(--info)}#chBox .ch-st.ok .ch-t .ic{color:var(--pos)}
+#chBox p{margin:0}#chBox p+p,#chBox table+p,#chBox p+table{margin-top:5px}
+#chBox .ch-pr{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12px;color:var(--dim)}#chBox .ch-pr .bar{flex:1;height:6px}
+#chBox .ch-ok{display:flex;align-items:center;gap:5px;margin-top:6px;font-weight:700;color:var(--pos);animation:chOk .4s ease-out}
+@keyframes chOk{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+#chEnd table.ch-tb{width:100%;border-collapse:collapse;font-size:13px}#chEnd .ce-r{margin:4px 0 6px}#chEnd .ce-r p{margin:0}
+#chBox table.ch-tb{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.35;margin:6px 0 0}
+#chBox table.ch-tb td,#chEnd table.ch-tb td{padding:2px 4px;border-bottom:1px solid #ffffff12}#chBox table.ch-tb td:nth-child(n+2),#chEnd table.ch-tb td:nth-child(n+2){text-align:right;white-space:nowrap}#chBox table.ch-tb tr:first-child td,#chEnd table.ch-tb tr:first-child td{color:var(--label);font-size:11px}
+#chBox .ch-btns{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:9px}#chBox .ch-btns button{font-size:12.5px;min-height:30px;padding:3px 10px;display:inline-flex;align-items:center;gap:4px}
+#chBox .ch-nav{display:flex;gap:5px;margin-left:auto}
+#chBox .ch-ft{display:flex;gap:12px;margin-top:7px;padding-top:6px;border-top:1px solid #c9a24f2a}
+#chBox .ch-l{background:none!important;border:0!important;box-shadow:none!important;color:var(--label,#b9a77f)!important;text-decoration:underline;padding:2px 0!important;min-height:0!important;font-size:12px!important;text-shadow:none}
+#chEnd>.card{max-width:560px}
+#chEnd .ch-hero{position:relative;height:170px;overflow:hidden;background:#0b1217}#chEnd .ch-hero img{width:100%;height:100%;object-fit:cover;display:block}#chEnd .ch-hero>.ic{width:72px;height:72px;margin:48px auto;display:block;opacity:.7}
+#chEnd .ch-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,#16222bee)}
+#chEnd .ce-in{padding:4px 22px 0}
+#chEnd .ce-k{display:flex;justify-content:center;align-items:center;gap:6px;font:700 11.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--fame,#f0d58a)}
+#chEnd h2{font:700 28px/1.15 Spectral,serif;color:#f3dfae;margin:4px 0 4px;text-align:center}
+#chEnd .ce-g{display:flex;justify-content:center;align-items:center;gap:5px;font-weight:700;margin-bottom:10px;text-align:center}
+#chEnd h3{display:flex;align-items:center;gap:6px;font:700 15px Spectral,serif;color:#f3dfae;margin:8px 0 4px}
+#chEnd ul{list-style:none;margin:0;padding:0;font-size:13.5px;line-height:1.45}#chEnd li{display:flex;gap:6px;align-items:flex-start;margin-top:4px}#chEnd li .ic{flex:none;margin-top:2px;color:var(--pos)}
+@media(max-width:760px){#chBox{left:8px;width:calc(100% - 16px);bottom:calc(var(--ctrlH,48px) + 20px);max-height:48vh}#chEnd .ch-hero{height:120px}}
+@media(prefers-reduced-motion:reduce){#chBox .ch-ok{animation:none}}
 /* ---- end css-tut ---- */
 /* @@SLOT css-anal: package anal puts its CSS here */
 /* ---- end css-anal ---- */
@@ -6456,7 +6492,7 @@ function sbSwHTML(n,t){const L=sbOwnStates(n);if(!L.length||(L.length===1&&L[0]=
 function openStateScreen(sid){const t=sbSt(sid);if(!t||t.dead)return;SB.sid=t.id;if(sel!==t)select(t);openScreen('sbld',`${t.name} · Buildings`)}
 function closeStateScreen(){closeScreen('sbld')}
 function sbldTick(){const el=$('sbld');if(!el||el.style.display!=='block')return;scrRefresh('sbld',sbldRender)}
-function sbldBtn(t){if(!t)return'';return`<button class="sb-btn" data-sbld=""${t.id}"${sbTip('<b>Buildings of this state</b>Deposits and the buildings that work them, every plant with its numbers, and what to build next · double-click a state')}>${icon('factory',16)}<span>Buildings</span></button>`}
+function sbldBtn(t){if(!t)return'';return`<button class="sb-btn" data-sbld="${t.id}"${sbTip('<b>Buildings of this state</b>Deposits and the buildings that work them, every plant with its numbers, and what to build next · double-click a state')}>${icon('factory',16)}<span>Buildings</span></button>`}
 function sbldResRow(k,r,t){const o=t&&t.owner>=0?NAT[t.owner]:null,D=sbDep(t,k),rt=rarTone(r.disc),nm=D.bk?B[D.bk].n:'';
   const tip=`<b>${G[k][0]} · ${r.disc} level${r.disc===1?'':'s'} found</b>Each level of deposit lets the state hold one level of ${esc(nm.toLowerCase())}.${D.boost?` Technology raises the limit by ${D.boost}, to ${D.cap}.`:''} The deposit makes nothing until it is built on.${D.hid?' Geologists think more lies hidden: a survey may find it.':''}`;
   const seg=D.cap>0?`<div class="sb-rbar"><i class="b" style="width:${D.built/D.cap*100}%"></i><i class="q" style="left:${D.built/D.cap*100}%;width:${D.q/D.cap*100}%"></i></div>`:'';
@@ -6636,8 +6672,10 @@ window.openStateScreen=openStateScreen;window.closeStateScreen=closeStateScreen;
       UI: "Practice scenarios" on the title screen (scenListShow()), the in-game scenario card (#scnBox) and the end card (#scnEnd).
    C) First-time hints: TUT_HINTS; one "Why?" card at a time (#tutHint), once each (localStorage 'lon_hints'),
       never during the first-run guide; tutHintsOn(v), tutHintsMute(v), tutHintShow(key,force).
+   B) Tutorial chapters: TCH (6 chapters, each a hidden scenario 'ch-<id>' plus steps); chListShow() list, chLoad(id), the step card #chBox, success card #chEnd.
+      Ticks in localStorage 'lon_tut_ch'. Test API: __scen.ch.
    Shared helpers for the tutorial chapters: tutSpot(target,{label,ms,pad}) / tutSpotOff() (Show me ring), tutShowMe(fn,sel,o), scenCtx() (incl. canBuild/build).
-   Hooks outside this slot: one line at the end of start-up calls tutBoot(). */
+   Hooks outside this slot: one line at the end of start-up calls tutBoot(); a quoting fix in sbldBtn (js-sbld). */
 const SCN={list:[],by:{},cur:null,pristine:null,mr:null,st:null,err:[],hint:null,lastW:-1,mute:0,poll:0};
 const SCN_BOOT='lon_scen_boot',SCN_DONE='lon_scen_done';
 const scnA=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -6700,6 +6738,8 @@ function scenPrime(){for(let i=0;i<6;i++){const S2={},D2={};for(const g of GK){S
 function scenLoad(id,o){o=o||{};const s=SCN.by[id];if(!s)return{error:'No scenario '+id};
   if(o.fresh){try{sessionStorage.setItem(SCN_BOOT,id)}catch(e){}location.reload();return{reloading:true}}
   const k=scenNat(s.nation);if(k<0)return{error:'Unknown nation '+s.nation};
+  // a game in progress is saved first (its usual save slot), so leaving the scenario returns to it
+  if(player>=0&&!SCN.cur&&!ended&&typeof saveGame==='function')try{const q=QUIET;QUIET=1;try{saveGame(true)}finally{QUIET=q}}catch(e){}
   const raw=scenCapture();if(!raw){try{sessionStorage.setItem(SCN_BOOT,id)}catch(e){}location.reload();return{reloading:true}}
   scenStore(true);SCN.err.length=0;
   // close whatever is open
@@ -6752,7 +6792,7 @@ function scenRun(years,o){o=o||{};if(player<0)return{error:'No game running'};co
   return Object.assign(scenMetrics(),{ran:done,ms:Math.round(performance.now()-t0),ended:!!ended})}
 function scenDoneGet(){try{return JSON.parse(localStorage.getItem(SCN_DONE)||'{}')||{}}catch(e){return{}}}
 function scenDoneSet(id){const d=scenDoneGet();d[id]=1;try{localStorage.setItem(SCN_DONE,JSON.stringify(d))}catch(e){}}
-function scenArt(s,w){const a=s.art||{};if(a.ev&&typeof art==='function')return art('ev-'+a.ev,{w,h:Math.round(w*2/3),cls:'art-wide',fallbackIcon:a.icon||'scroll'});
+function scenArt(s,w){const a=s.art||{};if(a.img&&typeof art==='function')return art(a.img,{w,h:Math.round(w*2/3),cls:'art-wide',fallbackIcon:a.icon||'scroll'});if(a.ev&&typeof art==='function')return art('ev-'+a.ev,{w,h:Math.round(w*2/3),cls:'art-wide',fallbackIcon:a.icon||'scroll'});
   if(a.b&&typeof bArt==='function')return bArt(a.b,96);if(a.good&&typeof goodArt==='function')return goodArt(a.good,96);return icon(a.icon||'scroll',64)}
 
 /* ---- the scenarios ---- */
@@ -6816,7 +6856,7 @@ function scenListShow(on){let el=$('scnList');if(on===false){if(el)el.style.disp
       <button class="scn-go" data-scn="${scnA(s.id)}">${icon('play',14)} Play</button></div></div>`}).join('')}</div>
     <div class="scn-foot"><button data-scnx="1">Close</button></div></div>`;
   el.style.display='flex';const f=el.querySelector('[data-scn]');if(f)f.focus()}
-function scenBox(){let el=$('scnBox');const c=SCN.cur;if(!c||player<0){if(el)el.style.display='none';return}
+function scenBox(){let el=$('scnBox');const c=SCN.cur;if(!c||player<0||c.ch){if(el)el.style.display='none';return}
   if(!el){el=document.createElement('div');el.id='scnBox';el.setAttribute('role','region');el.setAttribute('aria-label','Scenario');document.body.appendChild(el);
     el.addEventListener('click',e=>{const a=e.target.closest('[data-sb]');if(!a)return;const k=a.dataset.sb;
       if(k==='min'){el.classList.toggle('min');return}
@@ -6859,7 +6899,7 @@ function tutSpot(target,o){o=o||{};tutSpotOff();const el=typeof target==='string
   TSPOT={el,raf:0};step();const off=()=>{removeEventListener('pointerdown',off,true);tutSpotOff()};setTimeout(()=>addEventListener('pointerdown',off,true),60);return true}
 function tutSpotOff(){if(TSPOT){cancelAnimationFrame(TSPOT.raf);TSPOT=null}const r=$('tutRing');if(r)r.style.display='none'}
 // run an action (open a screen), then ring the control once it has drawn; sel may be a list tried in order
-function tutShowMe(fn,sel,o){try{if(fn)fn()}catch(e){}setTimeout(()=>{for(const s of[].concat(sel||[])){const el=typeof s==='function'?s():document.querySelector(s);if(hVis(el)&&tutSpot(el,o))return}},280)}
+function tutShowMe(fn,sel,o){setTimeout(()=>{try{if(fn)fn()}catch(e){}},0);setTimeout(()=>{ /* fn runs after this click is done, so pop-ups that close on an outside click stay open */for(const s of[].concat(sel||[])){const el=typeof s==='function'?s():document.querySelector(s);if(el&&el.getClientRects().length&&tutSpot(el,o))return}},280)} // off-screen is fine: tutSpot scrolls it into view
 
 /* ---- first-time "Why?" hints ---- */
 const HKEY='lon_hints';
@@ -6937,25 +6977,226 @@ function tutHintCheck(weekly){if(SCN.hint){const h=TUT_HK[SCN.hint.k];if(h&&h.do
 // the How to play card gets a hints switch
 function tutHelpRow(){const card=$('help')&&$('help').querySelector('.card');if(!card)return;let r=$('tutHelpRow');
   if(!r){r=document.createElement('div');r.id='tutHelpRow';const x=$('helpX');card.insertBefore(r,x||null);
-    r.addEventListener('click',e=>{const b=e.target.closest('[data-thr]');if(!b)return;if(b.dataset.thr==='tog')tutHintsOn(HS.off);else if(b.dataset.thr==='reset'){tutHintsReset();tutHintsOn(true);toast('Every “Why?” hint will show again when it fits.',{kind:'info',icon:'help'})}else if(b.dataset.thr==='scn'){helpShow(false);scenListShow(true)}})}
-  r.innerHTML=`${icon('help',16)}<span>“Why?” hints: <b style="color:var(${HS.off?'--neutral':'--pos'})">${HS.off?'off':'on'}</b></span><button data-thr="tog">${HS.off?'Turn on':'Turn off'}</button><button data-thr="reset" data-tip="Show every hint again the next time it fits">Show all again</button><button data-thr="scn">${icon('scroll',13)} Practice scenarios</button>`}
+    r.addEventListener('click',e=>{const b=e.target.closest('[data-thr]');if(!b)return;if(b.dataset.thr==='tog')tutHintsOn(HS.off);else if(b.dataset.thr==='reset'){tutHintsReset();tutHintsOn(true);toast('Every “Why?” hint will show again when it fits.',{kind:'info',icon:'help'})}else if(b.dataset.thr==='scn'){helpShow(false);scenListShow(true)}else if(b.dataset.thr==='tch'){helpShow(false);chListShow(true)}})}
+  r.innerHTML=`${icon('help',16)}<span>“Why?” hints: <b style="color:var(${HS.off?'--neutral':'--pos'})">${HS.off?'off':'on'}</b></span><button data-thr="tog">${HS.off?'Turn on':'Turn off'}</button><button data-thr="reset" data-tip="Show every hint again the next time it fits">Show all again</button><button data-thr="tch">${icon('book',13)} Tutorials</button><button data-thr="scn">${icon('scroll',13)} Practice scenarios</button>`}
 
 /* ---- start-up (called once at the end of start-up) and the light poll ---- */
 function tutBoot(){
   // title screen: Practice scenarios
-  const intro=$('intro');if(intro&&!$('scnRow')){const r=document.createElement('div');r.id='scnRow';r.innerHTML=`<button id="bScn" data-tip="&lt;b&gt;Practice scenarios&lt;/b&gt;Short set-ups that drop you into one problem and run for a few years. Your saved game is not touched.">${icon('scroll',16)} Practice scenarios</button>`;
-    const at=$('nlist')||$('recs');(at&&at.parentNode||intro.querySelector('.card')).insertBefore(r,at||null);$('bScn').onclick=()=>scenListShow(true)}
+  const intro=$('intro');if(intro&&!$('scnRow')){const r=document.createElement('div');r.id='scnRow';r.innerHTML=`<button id="bTch" class="pri" data-tip="&lt;b&gt;Tutorials&lt;/b&gt;Six short chapters, about 3 minutes each, that teach the game step by step.">${icon('book',16)} Tutorials</button><button id="bScn"data-tip="&lt;b&gt;Practice scenarios&lt;/b&gt;Short set-ups that drop you into one problem and run for a few years. Your saved game is not touched.">${icon('scroll',16)} Practice scenarios</button>`;
+    const at=$('nlist')||$('recs');(at&&at.parentNode||intro.querySelector('.card')).insertBefore(r,at||null);$('bScn').onclick=()=>scenListShow(true);$('bTch').onclick=()=>chListShow(true)}
   tutHelpRow();
   if(typeof optReg==='function')try{optReg({id:'hints',title:'First-time hints',
     html:`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-tut-hints> Show a “Why?” card the first time something happens</label><button data-tut-hreset style="margin-top:6px">Show all hints again</button>`,
     bind:root=>{const cb=root.querySelector('[data-tut-hints]'),rb=root.querySelector('[data-tut-hreset]');if(cb){cb.checked=!HS.off;cb.onchange=()=>tutHintsOn(cb.checked)}if(rb)rb.onclick=()=>{tutHintsReset();tutHintsOn(true);if(cb)cb.checked=true}}})}catch(e){}
   // capture the opening world a moment after start-up, before anyone can play
-  setTimeout(()=>{if(player<0&&week===0)scenCapture();let b=null;try{b=sessionStorage.getItem(SCN_BOOT);sessionStorage.removeItem(SCN_BOOT)}catch(e){}if(b&&SCN.by[b])scenLoad(b)},0);
-  if(!SCN.poll)SCN.poll=setInterval(()=>{if(player<0)return;const wk=week!==SCN.lastW;SCN.lastW=week;try{tutHintCheck(wk)}catch(e){}if(wk)try{scenTick()}catch(e){}},400);
+  setTimeout(()=>{if(player<0&&week===0)scenCapture();let b=null;try{b=sessionStorage.getItem(SCN_BOOT);sessionStorage.removeItem(SCN_BOOT)}catch(e){}if(b&&b.startsWith('ch-')&&TCH_BY[b.slice(3)])chLoad(b.slice(3));else if(b&&SCN.by[b])scenLoad(b)},0);
+  if(!SCN.poll)SCN.poll=setInterval(()=>{if(player<0)return;const wk=week!==SCN.lastW;SCN.lastW=week;try{tutHintCheck(wk)}catch(e){}if(wk)try{scenTick()}catch(e){}try{chTick()}catch(e){}},400);
   addEventListener('resize',()=>{if(SCN.hint)tutHintPlace()})}
+/* ---- tutorial chapters (part B) ----
+   A chapter is a hidden scenario (a prepared world) plus a few steps, about 3 minutes in all.
+   Step: {t,ic,d(x)|html,goal(x),prog(x),show:{fn,sel,label},skip:weeks,enter(x),on(x)}.
+   A step with a goal ticks itself and moves on; a step without one waits for Next. Meeting the last goal opens the success card.
+   chListShow(on), chLoad(id), chActive(); finished chapters are ticked in localStorage 'lon_tut_ch'. */
+const CHK='lon_tut_ch';
+const CH={on:null,i:0,done:{},fl:{},mem:{},adv:0,html:'',won:0};
+function chDoneGet(){try{return JSON.parse(localStorage.getItem(CHK)||'{}')||{}}catch(e){return{}}}
+function chDoneSet(id){const d=chDoneGet();d[id]=1;try{localStorage.setItem(CHK,JSON.stringify(d))}catch(e){}}
+function chActive(){return CH.on&&SCN.cur&&SCN.cur.ch===CH.on.id?CH.on.id:null}
+const chOpen=id=>{const e=$(id);return!!e&&e.style.display==='block'};
+const chSt=nm=>ST.find(t=>t.name===nm);
+const chPct=v=>Math.round((+v||0)*100)+'%';
+const chF1=v=>(+v||0).toFixed(1);
+// the player pointed at a good (its tooltip opened), focused it or clicked it
+const chSaw=g=>!!CH.fl['good:'+g]||(nationPanel==='good'&&goodCur===g&&$('panel').style.display==='block');
+for(const ev of['mouseover','focusin','click'])document.addEventListener(ev,e=>{if(!CH.on||!e.target||!e.target.closest)return;const a=e.target.closest('[data-good],[data-g]');if(a){const g=a.dataset.good||a.dataset.g;if(G[g])CH.fl['good:'+g]=1}},true);
+// progress of the first queued project of kind k (in state t), for "being built" bars
+const chQ=(k,t)=>{const n=NAT[player],c=n&&n.q.find(c=>c.k===k&&(!t||c.s===t.id));return c?clamp(1-c.left/Math.max(1,c.tot),0,1):0};
+function chFarmSt(){const n=NAT[player];return mineOf(n).filter(t=>!canBuild(n,t,'farm')).sort((a,b)=>((b.res.grain||{}).disc||0)-((a.res.grain||{}).disc||0))[0]||S[n.cap]}
+const chLX=()=>typeof LABX!=='undefined'&&LABX||2.1; // workers (thousands) per post, as the methods picker counts them
+const chJor=()=>NAT.find(n=>n.short==='Joror');
+
+// a small before / now table for the success card: rows [icon,label,before,now]
+const chRes=(rows,h0,h1)=>`<table class="ch-tb"><tr><td></td><td>${h0||'Start'}</td><td>${h1||'Now'}</td></tr>${rows.map(r=>`<tr><td>${icon(r[0],13)} ${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table>`;
+function chPmTable(x){const a=CH.mem.pm0||{cloth:0,emp:0,tools:0,job:0},t=chSt('Jorosum'),r=recipe(t,'textile'),lv=t.b.textile||0;
+  return chRes([['cloth','Cloth a week (full speed)',chF1(a.cloth),chF1((r.out.cloth||0)*lv)],['population','Jobs in the mills',Math.round(a.emp)+'k',Math.round(r.emp*chLX()*lv)+'k'],
+    ['tools','Tools bought a week',chF1(a.tools),chF1((r.in.tools||0)*lv)],['worker','Your jobless',chPct(a.job),chPct(jobless(x.n))]],'Hand looms','Power looms')}
+const TCH=[
+ {id:'feed',title:'Feed your people',art:{ev:'famine',good:'grain'},goal:'Bring grain below 140% of its normal price',
+  blurb:'A poor harvest has made bread dear. Read the exchange, build farms and watch the price fall.',
+  scen:{seed:1201,setup:x=>{x.world(t=>{if(t.b.farm>1)x.setB(t,'farm',Math.max(1,Math.round(t.b.farm*.67)))});x.treas(2500)}},
+  result:x=>chRes([['grain','Grain price, share of normal',chPct(x.start.grain/G.grain[1]),chPct(price.grain/G.grain[1])],['b-farm','Your farm levels',x.start.farms,x.lv('farm')]]),
+  learn:['Red, dear goods show where new buildings pay best.','Food weighs most in living standards, so dear bread hurts everyone.','Farms need good soil: look at the grain number on a state.'],
+  steps:[
+   {t:'Bread is dear',ic:'grain',d:()=>`<p>Harvests failed across Aurelith. Grain costs <b>${chPct(price.grain/G.grain[1])}</b> of its normal price.</p><p>Open the <b>Grand exchange</b> to see what is dear.</p>`,
+    goal:()=>chOpen('market'),show:{sel:'#bMarket',label:'Grand exchange'}},
+   {t:'Read the price',ic:'market',d:`<p>Each tile is a good. Red tiles are dear: buyers want more than sellers have.</p><p>Point at <b>Grain</b> to read why it is dear.</p>`,
+    goal:()=>chSaw('grain'),show:{fn:()=>openScreen('market'),sel:'#market [data-g="grain"]',label:'Grain'}},
+   {t:'Build farms',ic:'b-farm',d:x=>`<p>Dear grain means farms pay well. Build <b>3 farm levels</b>. <b>${esc(chFarmSt().name)}</b> has the best soil.</p><p>Open a state's <b>Buildings</b> screen and press Build on the farm.</p>`,
+    goal:x=>x.lv('farm')+x.queued('farm')>=x.start.farms+3,prog:x=>(x.lv('farm')+x.queued('farm')-x.start.farms)/3,
+    show:{fn:()=>openStateScreen(chFarmSt().id),sel:['#sbld [data-sbb="farm"]','#sbld'],label:'Build a farm'}},
+   {t:'Watch the price fall',ic:'trend',d:()=>`<p>Farms take a few weeks to build, and the price may climb before they open. Then more grain for sale brings it down. Rivals' new farms help too.</p><p>Grain now: <b>${chPct(price.grain/G.grain[1])}</b> of normal. Goal: under 140%.</p><p>Press ▶, or let three months pass at once.</p>`,
+    goal:()=>price.grain<=G.grain[1]*1.4,prog:x=>clamp((x.start.grain-price.grain)/Math.max(.01,x.start.grain-G.grain[1]*1.4),0,1),skip:13}]},
+ {id:'mine',title:'Resources and mines',art:{img:'b-coal',ev:'smoke'},goal:'Open a coal mine in Garranova',
+  blurb:'Garranova sits on a coal seam nobody works. Find it, open its Buildings screen and dig.',
+  scen:{seed:6606,setup:x=>SCN.by['coal-unused'].setup(x)},
+  start:x=>{CH.mem.c0=x.prod('coal');CH.mem.p0=price.coal/G.coal[1]},result:x=>chRes([['coal','Coal you mine a week',chF1(CH.mem.c0),chF1(x.prod('coal'))],['coal','Coal price, share of normal',chPct(CH.mem.p0),chPct(price.coal/G.coal[1])]]),
+  learn:['Mines and farms need a known deposit in the state.','A state\'s Buildings screen shows its deposits, costs and payback.','A dear good is a good one to start making.'],
+  steps:[
+   {t:'An unused coal seam',ic:'coal',d:()=>`<p>Coal costs <b>${chPct(price.coal/G.coal[1])}</b> of normal. <b>Garranova</b> sits on a rich seam that nobody mines.</p><p>Click Garranova on the map.</p>`,
+    goal:()=>sel===chSt('Garranova')||chOpen('sbld')&&SB.sid===chSt('Garranova').id,show:{fn:()=>select(chSt('Garranova')),sel:'#panel',label:'Garranova'}},
+   {t:'Open its Buildings screen',ic:'build',d:`<p>The state panel sums up Garranova. Its <b>Buildings</b> screen lists every building you could add, with deposits, costs and payback.</p><p>Open it from the panel.</p>`,
+    goal:()=>chOpen('sbld')&&SB.sid===chSt('Garranova').id,show:{fn:()=>select(chSt('Garranova')),sel:()=>document.querySelector(`#panel [data-sbld="${chSt('Garranova').id}"]`),label:'Buildings'}},
+   {t:'Build a coal mine',ic:'b-coal',d:()=>`<p>A mine needs a known deposit. Garranova's seam has room for <b>${(chSt('Garranova').res.coal||{}).disc||0}</b> levels.</p><p>Press <b>Build</b> on the coal mine.</p>`,
+    goal:x=>(chSt('Garranova').b.coal||0)+x.queued('coal','Garranova')>0,show:{fn:()=>openStateScreen(chSt('Garranova').id),sel:['#sbld [data-sbb="coal"]','#sbld'],label:'Coal mine'}},
+   {t:'Dig',ic:'pickaxe',d:x=>`<p>The mine is being built. When it opens, its coal goes to the exchange and its miners earn wages.</p><p>Your mines now dig <b>${chF1(x.prod('coal'))}</b> coal a week.</p><p>Press ▶, or let three months pass at once.</p>`,
+    goal:x=>x.prod('coal')>=1,prog:x=>x.prod('coal')>=1?1:chQ('coal')*.95,skip:13}]},
+ {id:'chain',title:'Supply chains',art:{img:'b-steel',ev:'railway'},goal:'Make 6 steel a week',
+  blurb:'Your new steel works stand short of iron. Use the good tooltips to find the bottleneck, then fix it.',
+  scen:{seed:7707,setup:x=>SCN.by['iron-short'].setup(x)},
+  start:x=>{CH.mem.s0=x.prod('steel');CH.mem.a0=avail.iron},result:x=>chRes([['steel','Steel you make a week',chF1(CH.mem.s0),chF1(x.prod('steel'))],['iron','Iron for sale, share of demand',chPct(CH.mem.a0),chPct(avail.iron)]]),
+  learn:['Factories buy their inputs on the exchange. A missing input slows them down.','Point at any good to see who makes it and who needs it.','Fix the scarcest input first.'],
+  steps:[
+   {t:'Steel works without iron',ic:'steel',d:x=>`<p>Your two steel works in <b>Jorosum</b> make only <b>${chF1(x.prod('steel'))}</b> steel a week. Something is missing.</p><p>Open the steel works page and point at <b>iron</b>, one of its inputs.</p>`,
+    goal:()=>chSaw('iron'),show:{fn:()=>openBldPage(chSt('Jorosum').id,'steel'),sel:['#bldPage [data-good="iron"]','#bldPage'],label:'Iron'}},
+   {t:'The bottleneck',ic:'warning',d:()=>`<p>${avail.iron<.05?'Almost no iron is for sale.':`Little iron is for sale: <b>${chPct(avail.iron)}</b> of what buyers want.`} Steel needs iron and coal, so the works stand idle.</p><p><b>Zanaror</b> has an iron deposit and no mine. Press Next.</p>`,
+    show:{fn:()=>{if(typeof closeBldPage==='function')closeBldPage();openStateScreen(chSt('Zanaror').id)},sel:['#sbld [data-sbb="iron"]','#sbld'],label:'Iron mine'}},
+   {t:'Build iron mines',ic:'b-iron',d:()=>`<p>Build <b>2 iron mine levels</b>, in Zanaror or Jorosum.</p><p>Their iron goes to the exchange, and your steel works buy it there.</p>`,
+    goal:x=>x.lv('iron')+x.queued('iron')>=x.start.iron+2,prog:x=>(x.lv('iron')+x.queued('iron')-x.start.iron)/2,show:{fn:()=>{if(typeof closeBldPage==='function')closeBldPage();openStateScreen(chSt('Zanaror').id)},sel:['#sbld [data-sbb="iron"]','#sbld'],label:'Iron mine'}},
+   {t:'Steel flows',ic:'trend',d:x=>`<p>When the mines open, iron reaches the exchange and the steel works speed up.</p><p>Steel now: <b>${chF1(x.prod('steel'))}</b> a week. Goal: 6.</p><p>Press ▶, or let three months pass at once.</p>`,
+    goal:x=>x.prod('steel')>=6,prog:x=>x.prod('steel')/6,skip:13}]},
+ {id:'pm',title:'Production methods',art:{img:'b-textile',ev:'expo'},goal:'Switch Jorosum\'s mills to power looms',
+  blurb:'Your scholars have found the power loom. Switch your mills to it, then see how output, jobs and wages change.',
+  scen:{seed:4242,setup:x=>{x.tech('loom');x.setB('Jorosum','textile',3);x.n.pmAuto=Object.assign(x.n.pmAuto||{},{textile:0});x.treas(3000)}},
+  result:x=>chPmTable(x),
+  learn:['Every building has methods. Better ones need a discovery or a law first.','A new method changes inputs, output and jobs. Compare before you switch.','Switching takes a few weeks of retooling at reduced output.'],
+  start:x=>{const t=chSt('Jorosum'),r=recipe(t,'textile');CH.mem.pm0={cloth:(r.out.cloth||0)*(t.b.textile||0),emp:r.emp*chLX()*(t.b.textile||0),job:jobless(x.n),tools:(r.in.tools||0)*(t.b.textile||0)}},
+  steps:[
+   {t:'Hand looms',ic:'cloth',d:`<p>Jorosum has 3 textile mills. They weave on <b>hand looms</b>, the oldest way. You have just discovered the power loom.</p><p>Click Jorosum, then click the <b>Weaving</b> method under the textile mill.</p>`,
+    goal:()=>!!(PMP&&PMP.k==='textile'&&$('pmPop')),show:{fn:()=>select(chSt('Jorosum')),sel:[()=>document.querySelector(`#panel [data-pmc="${chSt('Jorosum').id}:textile:base"]`),'#panel'],label:'Weaving method'}},
+   {t:'Compare and switch',ic:'gear',d:`<p>Each card shows what would change: more cloth, fewer jobs, new inputs such as tools. Green is better for you, red is worse. Point at a figure to read more.</p><p>Pick <b>Power looms</b>.</p>`,
+    goal:x=>pmPick(x.n,chSt('Jorosum'),'textile','base').k==='power',on:()=>{CH.mem.sw=week},
+    show:{fn:()=>pmOpen(chSt('Jorosum'),'textile','base'),sel:['#pmPop [data-pmo="base:power"]','#pmPop'],label:'Power looms'}},
+   {t:'Retooling',ic:'timer',d:x=>`<p>The mills retool for 4 weeks at half speed. Then they make more cloth with fewer hands.</p>${chPmTable(x)}<p>Freed weavers look for other work. Each worker now makes more, which lifts wages in Jorosum over time. Week ${Math.min(6,Math.max(0,week-(CH.mem.sw??week)))} of 6.</p>`,
+    goal:()=>CH.mem.sw!=null&&week-CH.mem.sw>=6,prog:()=>CH.mem.sw!=null?(week-CH.mem.sw)/6:0,skip:6}]},
+ {id:'law',title:'Laws and interest groups',art:{ev:'parliament',icon:'politics'},goal:'Pass Public schools',
+  blurb:'Public schools would help your people, but the Landowners who hold power do not want them. Campaign anyway.',
+  scen:{seed:5,setup:x=>{x.tech('school');x.treas(3000)}},
+  result:x=>`<p>${icon('check',13)} Public schools are now law in ${esc(x.n.short)}. Research and living standards rise, and the Workers are pleased.</p>`,
+  learn:['Interest groups share power by clout. Strong groups speed or block laws.','A law changes through a campaign: paid weekly, with a chance of progress each week.','Opponents can set a campaign back. Pleasing the dominant group helps.'],
+  steps:[
+   {t:'Open Policies',ic:'politics',d:`<p>Laws shape your economy: taxes, schools, trade, working hours.</p><p>Open <b>Policies</b>.</p>`,goal:()=>chOpen('pol'),show:{sel:'#bPol',label:'Policies'}},
+   {t:'Who holds power',ic:'ig',d:x=>{const n=x.n;if(!n.clout)n.clout=igClout(n);const d=igDominant(n);return`<p>Interest groups share power by <b>clout</b>. In ${esc(n.short)} the <b>${esc(d.n)}</b> hold ${chPct(n.clout[d.k])} of it.</p><p>Each group likes some laws and hates others. A law that strong groups oppose moves slowly and can slip back. Press Next.</p>`},
+    show:{fn:()=>openScreen('pol'),sel:['#pol .pg-ig','#pol'],label:'Interest groups'}},
+   {t:'Start a campaign',ic:'scroll',d:`<p><b>Public schools</b> raise research and living standards. Workers want them. The Landowners do not.</p><p>Under <b>Education</b>, pick Public schools, then press <b>Campaign for it</b>.</p>`,
+    goal:x=>!!(x.n.camp&&x.n.camp.c==='edu'&&x.n.camp.o==='public')||pol(x.n,'edu')==='public',
+    show:{fn:()=>{openScreen('pol');POLSEL.edu='public';polPanel()},sel:['#pol [data-pc="edu"]','#pol [data-ps="edu"][data-po="public"]'],label:'Campaign for it'}},
+   {t:'See it through',ic:'timer',d:x=>{const C=lawCampaign(x.n);if(!C)return pol(x.n,'edu')==='public'?'<p>Public schools are law.</p>':'<p>The campaign has stopped. Start it again under Education in Policies.</p>';
+      return`<p>Progress: <b>${chPct(C.progress)}</b>. Each week there is a <b>${chPct(C.chance)}</b> chance to advance${C.setback?` and a <b>${chPct(C.setback)}</b> risk of a setback from its opponents`:''}. It costs ${money(C.cost)} a week.</p><p>Press ▶, or let three months pass at once.</p>`},
+    goal:x=>pol(x.n,'edu')==='public',prog:x=>{const C=lawCampaign(x.n);return C?C.progress:0},skip:13}]},
+ {id:'trade',title:'Trade and diplomacy',art:{img:'arch-merchant',ev:'expo'},goal:'Get cotton from Joror through a trade pact',
+  blurb:'Your mills need cotton and Cascoren grows none. Make a friend, sign a trade pact and invest in their plantations.',
+  scen:{seed:606,setup:x=>{x.setB('Jorosum','textile',3);x.world(t=>{if(t.b.cotton&&t.name!=='Marane')x.setB(t,'cotton',0)});const j=x.NAT.find(n=>n.short==='Joror');if(j)j.rel=45;x.treas(3000)}},
+  learn:['Relations of 40 or more allow a trade pact. It adds output to both nations.','A pact lets your investors build in the partner\'s states. You take half the profit.','Everything sold reaches the same exchange, so a plantation abroad eases your shortage too.'],
+  start:()=>{CH.mem.mc=chSt('Marane').b.cotton||0;CH.mem.a0=avail.cotton},result:()=>chRes([['cotton','Cotton for sale, share of demand',chPct(CH.mem.a0),chPct(avail.cotton)],['b-cotton','Plantations in Marane',CH.mem.mc,chSt('Marane').b.cotton||0]]),
+  steps:[
+   {t:'No cotton',ic:'cotton',d:()=>`<p>Your textile mills need cotton. Cascoren grows none, and little is for sale: <b>${chPct(avail.cotton)}</b> of what buyers want.</p><p>Joror grows cotton in <b>Marane</b>, with room for more. Open <b>Diplomacy</b>.</p>`,
+    goal:()=>chOpen('dip'),show:{sel:'#bDip',label:'Diplomacy'}},
+   {t:'Sign a trade pact',ic:'handshake',d:()=>{const j=chJor();return`<p>Relations with ${esc(j.short)} are <b>${Math.round(relOf(j))}</b>. A pact needs 40.</p><p>A pact adds output to both nations and lets your investors build in their states. Press <b>Trade pact</b> on ${esc(j.short)}'s card.</p>`},
+    goal:x=>(x.n.pacts||[]).includes(chJor().id),show:{fn:()=>openScreen('dip'),sel:[()=>document.querySelector(`#dip [data-pact="${chJor().id}"]`),'#dip'],label:'Trade pact'}},
+   {t:'Invest in Marane',ic:'b-cotton',d:`<p>Click <b>Marane</b> on the map. Under <b>Invest</b>, choose a cotton plantation.</p><p>The plantation adds to Joror's economy, its cotton goes to the exchange, and you take half the profit.</p>`,
+    goal:x=>x.n.q.some(c=>c.fi&&c.k==='cotton'&&c.s===chSt('Marane').id)||(chSt('Marane').b.cotton||0)>(CH.mem.mc||0),
+    show:{fn:()=>select(chSt('Marane')),sel:['#panel [data-fi="cotton"]','#panel'],label:'Cotton plantation'}},
+   {t:'Cotton arrives',ic:'trend',d:()=>`<p>The plantation takes about 6 weeks. Then its cotton reaches the exchange.</p><p>Cotton for sale now: <b>${chPct(avail.cotton)}</b> of what buyers want.</p><p>Press ▶, or let three months pass at once.</p>`,
+    goal:()=>(chSt('Marane').b.cotton||0)>(CH.mem.mc||0),prog:()=>chQ('cotton',chSt('Marane')),skip:13}]}];
+TCH.forEach((c,i)=>{c.n=i+1;scenReg({id:'ch-'+c.id,title:`Chapter ${c.n}: ${c.title}`,nation:'Cascoren',seed:c.scen.seed,years:99,hidden:true,art:c.art,desc:c.blurb,setup:c.scen.setup,goals:[]})});
+const TCH_BY={};for(const c of TCH)TCH_BY[c.id]=c;
+
+// start a chapter in place (the prepared world, then step 1)
+function chLoad(id){const c=TCH_BY[id];if(!c)return{error:'No chapter '+id};
+  for(const k of['chList','chEnd','scnList','scnEnd'])if($(k))$(k).style.display='none';
+  const r=scenLoad('ch-'+id,{test:true});if(!r||!r.ok)return r;
+  SCN.cur.ch=id;SCN.cur.endShown=1;tutHintsMute(true);
+  Object.assign(CH,{on:c,i:0,done:{},fl:{},mem:{},adv:0,html:'',won:0});
+  const x=scenCtx();try{if(c.start)c.start(x)}catch(e){scenErr(e)}chEnter(x);
+  scenBox();chBox(true);toast(`Chapter ${c.n}: ${c.title}. ${c.goal}.`,{kind:'info',icon:'scroll'});return Object.assign(r,{chapter:id})}
+function chEnter(x){const s=CH.on&&CH.on.steps[CH.i];if(s&&s.enter)try{s.enter(x||scenCtx())}catch(e){scenErr(e)}}
+function chGo(d){const c=CH.on;if(!c)return;CH.adv=0;tutSpotOff();const j=CH.i+d;if(j<0)return;if(j>=c.steps.length){if(CH.done[c.steps.length-1])chWin();return}CH.i=j;chEnter();chBox(true)}
+function chLeave(){if(!CH.on)return;CH.on=null;tutHintsMute(false);tutSpotOff();for(const k of['chBox','chEnd'])if($(k))$(k).style.display='none'}
+// checked by the start-up poll: tick the step's goal, move on after a short pause
+function chTick(){if(!CH.on)return;if(!chActive()){chLeave();return}if(player<0)return;const c=CH.on,s=c.steps[CH.i],x=scenCtx();
+  if(s&&s.goal&&!CH.done[CH.i]){let ok=false;try{ok=!!s.goal(x)}catch(e){}if(ok){CH.done[CH.i]=1;try{if(s.on)s.on(x)}catch(e){}if(typeof sfx==='function')try{sfx('done')}catch(e){}CH.adv=performance.now()+1300;tutSpotOff();chBox(true);return}}
+  if(CH.adv&&performance.now()>CH.adv){CH.adv=0;if(CH.i>=c.steps.length-1){if(!CH.won)chWin()}else chGo(1);return}
+  chBox()}
+function chBox(force){let el=$('chBox');const c=CH.on;if(!c||!chActive()||player<0){if(el)el.style.display='none';return}
+  if(!el){el=document.createElement('div');el.id='chBox';el.setAttribute('role','region');el.setAttribute('aria-label','Tutorial chapter');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b||b.disabled)return;const k=b.dataset.ch,s=CH.on&&CH.on.steps[CH.i];
+      if(k==='min'){el.classList.toggle('min');chBox(true);return}
+      if(k==='show'&&s&&s.show){tutShowMe(s.show.fn,s.show.sel,{label:s.show.label,ms:6000});return}
+      if(k==='skip'&&s&&s.skip){b.disabled=true;b.textContent='Running…';setTimeout(()=>{scenRun(0,{weeks:s.skip});SCN.cur&&(SCN.cur.endShown=1);chTick();chBox(true)},30);return}
+      if(k==='back'){chGo(-1);return}if(k==='next'){chGo(1);return}
+      if(k==='again'){chLoad(CH.on.id);return}if(k==='list'){chListShow(true);return}if(k==='title'){location.reload();return}
+      if(k==='nextch'){const nx=TCH[CH.on.n];if(nx)chLoad(nx.id);else chListShow(true)}})}
+  if(!force&&el.matches(':hover'))return; // do not redraw under the pointer (a click could be lost)
+  const x=scenCtx(),N=c.steps.length,s=c.steps[CH.i],dn=!!CH.done[CH.i],mn=el.classList.contains('min');let body='',p=0;
+  try{body=typeof s.d==='function'?s.d(x):s.d}catch(e){body=''}
+  if(s.goal&&!dn&&s.prog)try{p=clamp(+s.prog(x)||0,0,1)}catch(e){p=0}
+  const bar=f=>typeof pctBar==='function'?pctBar(f,{tone:f>=.75?'pos':'info'}):`<div class="bar"><i style="width:${Math.round(f*100)}%"></i></div>`;
+  const dots=c.steps.map((_,i)=>`<i class="ch-dot${i===CH.i?' on':CH.done[i]?' done':''}"></i>`).join('');
+  const last=CH.i===N-1;
+  const h=CH.won?`<div class="ch-h" data-ch="min" role="button" tabindex="0" aria-expanded="${!mn}">${icon('star',16)}<span>Chapter ${c.n} complete</span><i>${mn?'▸':'▾'}</i></div>
+    <div class="ch-body"><p>You can keep playing this world as long as you like.</p><div class="ch-btns">${TCH[c.n]?`<button class="pri" data-ch="nextch">${icon('play',13)} Next chapter</button>`:''}<button data-ch="list">${icon('scroll',13)} Chapters</button><button data-ch="title">${icon('close',13)} Title</button></div></div>`
+   :`<div class="ch-h" data-ch="min" role="button" tabindex="0" aria-expanded="${!mn}" data-tip="Click to fold or unfold">${icon('scroll',16)}<span>Chapter ${c.n} · ${esc(c.title)}</span><i>${mn?'▸':'▾'}</i></div>
+    <div class="ch-body"><div class="ch-goal" data-tip="&lt;b&gt;The chapter's goal&lt;/b&gt;Finish every step to complete the chapter.">${icon('star',13)}<span>${esc(c.goal)}</span></div>
+    <div class="ch-dots" aria-label="Step ${CH.i+1} of ${N}">${dots}<span>Step ${CH.i+1} of ${N}</span></div>
+    <div class="ch-st${dn?' ok':''}"><div class="ch-t">${icon(dn?'check':s.ic||'info',18)}<span>${esc(s.t)}</span></div>${body}
+    ${s.goal?dn?`<div class="ch-ok">${icon('check',14)} Done!</div>`:s.prog?`<div class="ch-pr">${bar(p)}<span>${chPct(p)}</span></div>`:'':''}</div>
+    <div class="ch-btns">${s.show&&!dn?`<button class="pri" data-ch="show" data-tip="Highlight the control to use">${icon('lens',13)} Show me</button>`:''}${s.skip&&!dn?`<button data-ch="skip" data-tip="Let ${s.skip} weeks pass at once">${icon('fast',13)} ${s.skip>=13?'Skip 3 months':`Skip ${s.skip} weeks`}</button>`:''}
+    <span class="ch-nav"><button data-ch="back" ${CH.i?'':'disabled'} aria-label="Back">‹ Back</button>${last?'':`<button data-ch="next" ${!s.goal||dn?'class="pri"':`data-tip="Skip this step without doing it"`}>${!s.goal||dn?'Next ›':'Skip ›'}</button>`}</span></div>
+    <div class="ch-ft"><button class="ch-l" data-ch="again">Restart</button><button class="ch-l" data-ch="list">Chapters</button><button class="ch-l" data-ch="title">Title screen</button></div></div>`;
+  if(h!==CH.html||el.style.display!=='block'){CH.html=h;el.innerHTML=h;el.style.display='block'}chPlace(el)}
+// keep the card clear of an open screen (left) and the state panel (right); with no room between them, sit on the side away from the control "Show me" points at
+function chPlace(el){const S2=el.style;el.classList.toggle('over',!!($('bldPage')&&$('bldPage').getClientRects().length));
+  const vis=e=>e&&e.getClientRects().length?e.getBoundingClientRect():null,s=CH.on&&CH.on.steps[CH.i],
+    tgt=()=>{const t=s&&s.show&&!CH.done[CH.i]?[].concat(s.show.sel||[]).map(q=>{try{return typeof q==='function'?q():document.querySelector(q)}catch(e){return null}}).find(e=>vis(e)):null;return t?t.getBoundingClientRect():null};
+  if(innerWidth<=760){S2.left=S2.width='';const tb=tgt(),up=!!(tb&&tb.top+tb.height/2>innerHeight*.45&&tb.top<innerHeight);S2.top=up?'calc(var(--topH,60px) + 8px)':'';S2.bottom=up?'auto':'';return} // phone: move up when the control to use sits low
+  S2.top=S2.bottom='';const rail=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--railW'))||84;
+  let L=rail+14,R=innerWidth-14;const sc=typeof scrOpen==='function'&&scrOpen(),a=vis(sc&&$(sc)),p=vis($('panel'));
+  if(a&&a.left<innerWidth/2)L=Math.max(L,a.right+12);if(p&&p.left>innerWidth/2)R=Math.min(R,p.left-12);
+  let x=L,w=Math.min(380,R-L);
+  if(w<330){w=Math.min(380,innerWidth-rail-28);const tb=tgt();x=tb&&tb.left+tb.width/2<innerWidth/2?innerWidth-14-w:rail+14}
+  S2.left=Math.round(x)+'px';S2.width=Math.round(w)+'px'}
+// the success card
+function chWin(){const c=CH.on;if(!c)return;CH.won=1;tutSpotOff();setSpeed(0);const all=c.steps.every((s,i)=>!s.goal||CH.done[i]);if(all)chDoneSet(c.id);
+  let el=$('chEnd');if(!el){el=document.createElement('div');el.id='chEnd';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Chapter complete');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-ce]');if(!b)return;const k=b.dataset.ce;el.style.display='none';
+      if(k==='next'){const nx=CH.on&&TCH[CH.on.n];if(nx)chLoad(nx.id);else chListShow(true)}else if(k==='list')chListShow(true);else if(k==='title')location.reload();else chBox(true)})}
+  const nx=TCH[c.n],skipped=c.steps.filter((s,i)=>s.goal&&!CH.done[i]).length;
+  el.innerHTML=`<div class="card"><div class="ch-hero">${scenArt({art:c.art},520)}</div><div class="ce-in"><div class="ce-k">${icon('star',14)} Chapter ${c.n} complete</div><h2>${esc(c.title)}</h2>
+    <div class="ce-g" style="color:var(${skipped?'--warn':'--pos'})">${icon(skipped?'info':'check',15)} ${esc(c.goal)}${skipped?` · ${skipped} step${skipped>1?'s':''} skipped`:''}</div>
+    ${(()=>{try{return c.result?`<div class="ce-r">${c.result(scenCtx())}</div>`:''}catch(e){return''}})()}<h3>${icon('book',15)} What you learned</h3><ul>${c.learn.map(l=>`<li>${icon('check',13)}<span>${esc(l)}</span></li>`).join('')}</ul>
+    <div class="se-btns">${nx?`<button class="pri" data-ce="next">${icon('play',13)} Next: ${esc(nx.title)}</button>`:`<button class="pri" data-ce="list">${icon('star',13)} ${TCH.every(c=>chDoneGet()[c.id])?'All chapters done':'Chapters'}</button>`}<button data-ce="keep">Keep playing</button><button data-ce="list">${icon('scroll',13)} Chapters</button><button data-ce="title">${icon('close',13)} Title screen</button></div></div></div>`;
+  el.style.display='flex';chBox(true);const f=el.querySelector('button.pri');if(f)f.focus()}
+// the chapter list (title screen and How to play)
+function chListShow(on){let el=$('chList');if(on===false){if(el)el.style.display='none';return}
+  if(!el){el=document.createElement('div');el.id='chList';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Tutorials');document.body.appendChild(el);
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-chp]');if(b){chListShow(false);chLoad(b.dataset.chp);return}
+      if(e.target.closest('[data-chs]')){chListShow(false);scenListShow(true);return}if(e.target===el||e.target.closest('[data-chx]'))chListShow(false)})}
+  const D=chDoneGet(),nd=TCH.filter(c=>D[c.id]).length,nx=TCH.find(c=>!D[c.id]);
+  el.innerHTML=`<div class="card"><h2>Tutorials</h2><p class="scn-sub">Six short chapters, about 3 minutes each. Each one sets up a world with one problem and walks you through fixing it. Your current game is saved first and stays as it is.</p>
+    <div class="ch-prog">${typeof pctBar==='function'?pctBar(nd/TCH.length,{tone:'pos'}):''}<span>${nd} of ${TCH.length} done</span></div>
+    <div class="scn-grid">${TCH.map(c=>`<div class="scn-c${nx===c?' ch-next':''}"><div class="scn-hero">${scenArt(c,384)}<span class="scn-tag">Chapter ${c.n}</span>${D[c.id]?`<span class="scn-done">${icon('check',12)} Done</span>`:nx===c?'<span class="scn-done ch-up">Up next</span>':''}</div>
+      <div class="scn-b"><h3>${esc(c.title)}</h3><p>${esc(c.blurb)}</p><div class="scn-meta"><span data-tip="About how long the chapter takes">${icon('timer',13)} ~3 min</span><span data-tip="Steps in the chapter">${icon('scroll',13)} ${c.steps.length} steps</span></div>
+      <ul class="scn-goals"><li>${icon('star',13)}<span>${esc(c.goal)}</span></li></ul>
+      <button class="scn-go${nx===c?' pri':''}" data-chp="${scnA(c.id)}">${icon('play',14)} ${D[c.id]?'Play again':'Play'}</button></div></div>`).join('')}</div>
+    <div class="scn-foot"><button data-chs="1">${icon('scroll',13)} Practice scenarios</button><button data-chx="1">Close</button></div></div>`;
+  el.style.display='flex';const f=el.querySelector('.ch-next [data-chp]')||el.querySelector('[data-chp]');if(f)f.focus()}
 window.__scen={list:()=>SCN.list.map(s=>({id:s.id,title:s.title,nation:s.nation,seed:s.seed,years:s.years,goals:s.goals.map(g=>g.text)})),
   load:(id,o)=>scenLoad(id,Object.assign({test:true},o||{})),run:(years,o)=>scenRun(years,o),metrics:()=>scenMetrics(),goals:()=>scenGoals(),
   active:()=>SCN.cur?SCN.cur.id:null,reg:s=>!!scenReg(s),seed:v=>scenSeed(v),ctx:()=>scenCtx(),errors:()=>SCN.err.slice(),
+  ch:{list:()=>TCH.map(c=>({id:c.id,n:c.n,title:c.title,goal:c.goal,steps:c.steps.map(s=>s.t),done:!!chDoneGet()[c.id]})),load:id=>chLoad(id),active:()=>chActive(),
+    state:()=>CH.on?{id:CH.on.id,step:CH.i,title:CH.on.steps[CH.i].t,done:Object.keys(CH.done).map(Number),won:!!CH.won}:null,
+    tick:()=>{for(let i=0;i<9&&CH.on&&!CH.won;i++){chTick();if(!CH.adv)break;CH.adv=1;chTick()}return window.__scen.ch.state()},go:d=>{chGo(d==null?1:d);return window.__scen.ch.state()},show:()=>chListShow(true)},
   hints:{list:()=>TUT_HINTS.map(h=>h.k),show:k=>tutHintShow(k,true),hide:()=>tutHintHide(),on:v=>tutHintsOn(v),reset:()=>tutHintsReset(),seen:()=>Object.assign({},HS.seen),current:()=>SCN.hint&&SCN.hint.k}};
 /* ---- end js-tut ---- */
 /* @@SLOT js-anal: package anal puts its new top-level code here */

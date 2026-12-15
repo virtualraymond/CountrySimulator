@@ -1,7 +1,8 @@
-# Scenarios, test runs and first-time hints (package tut)
+# Scenarios, tutorial chapters, test runs and first-time hints (package tut)
 
-All code lives in the `js-tut` / `css-tut` slots of `index.html`. One hook outside the slots:
-the last start-up line calls `if(typeof tutBoot==='function')tutBoot();`.
+All code lives in the `js-tut` / `css-tut` slots of `index.html`. Hooks outside the slots:
+- the last start-up line calls `if(typeof tutBoot==='function')tutBoot();`
+- a quoting fix in `sbldBtn` (js-sbld): the state panel's Buildings button had `data-sbld=""12"`, so it opened state 0.
 
 ## Quick start (debug build)
 
@@ -113,6 +114,51 @@ The map is generated from a fixed seed, so state names are stable.
   follows it until `ms` (4.5 s) passes or the player clicks; `tutSpotOff()`.
 - `tutShowMe(fn,selectors,{label})` runs `fn` (open a screen), then rings the first visible selector.
 - `tutHintsMute(true)` keeps first-time hints away while a chapter runs.
+
+## Tutorial chapters (part B)
+
+Six chapters, about 3 minutes each, all for Cascoren. Each is a hidden scenario `ch-<id>` (a prepared world)
+plus 3 or 4 steps. Opened from **Tutorials** on the title screen (next to Practice scenarios) and from the
+How to play card in game (the Help button). Finished chapters are ticked in localStorage `lon_tut_ch` = `{id:1}`.
+
+| # | id | setup | steps (goal) |
+|---|---|---|---|
+| 1 | `feed` | a third of all farms gone | open the exchange; point at grain; 3 farm levels; grain under 140% |
+| 2 | `mine` | as `coal-unused` | click Garranova; open its Buildings screen; build a coal mine; mine 1 coal a week |
+| 3 | `chain` | as `iron-short` | point at iron on the steel works page; (read) the bottleneck; 2 iron mine levels; 6 steel a week |
+| 4 | `pm` | power loom known, 3 textile mills in Jorosum, owners do not choose | open the Weaving method; pick Power looms; 6 weeks of retooling (before/after table) |
+| 5 | `law` | public schools known | open Policies; (read) who holds power; campaign for Public schools; it becomes law (about 30 weeks) |
+| 6 | `trade` | 3 mills in Jorosum, cotton plantations gone except Marane, Joror at relations 45 | open Diplomacy; trade pact with Joror; invest in a cotton plantation in Marane; it opens |
+
+The step card (`#chBox`) shows the chapter goal, step dots, the step text with live figures, a progress bar,
+**Show me** (rings the exact control via `tutShowMe`), **Skip 3 months** on waiting steps, Back / Next (Skip on an
+unfinished step), Restart, Chapters and Title screen. A step with a goal ticks itself and moves on after a moment.
+Meeting the last goal opens the success card (`#chEnd`): art, a before/now table, "What you learned", Next chapter.
+The card keeps clear of an open screen and the state panel; with no room between them it sits on the side away
+from the control Show me points at. On a phone it sits at the bottom, or at the top when that control is low.
+First-time hints are muted while a chapter runs. Loading any scenario or chapter during a normal game saves that
+game first.
+
+Chapter format (in `TCH`):
+
+```js
+{id, title, art:{img|ev|b|good|icon}, goal:'one line', blurb, learn:['...'],
+ scen:{seed, setup(x)},            // registered as hidden scenario 'ch-'+id
+ start(x), result(x)->html,        // optional: figures taken at start / shown on the success card
+ steps:[{t, ic, d:html|x=>html, goal(x), prog(x), show:{fn, sel:[selector|fn], label}, skip:weeks, enter(x), on(x)}]}
+```
+
+Functions: `chListShow(on)`, `chLoad(id)`, `chActive()`, `chGo(+1|-1)`, `chWin()`, `chTick()` (from the 400 ms poll),
+`chRes(rows,h0,h1)` (before/now table).
+
+Test API: `__scen.ch.list()`, `.load(id)`, `.state()` -> `{id,step,title,done:[step indexes],won}`, `.tick()` (check now and
+move on at once, through every step already met), `.go(d)`, `.active()`, `.show()` (the list).
+
+```
+__scen.ch.load('law'); __scen.ch.go(2)                                // jump to "Start a campaign"
+__pol.startCampaign(__scen.ctx().n,'edu','public'); __scen.ch.tick()  // -> step 3, "See it through"
+__scen.run(0,{weeks:39}); __scen.ch.tick()                            // -> won:true, success card open
+```
 
 ## First-time "Why?" hints (part C)
 
