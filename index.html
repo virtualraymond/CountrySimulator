@@ -2719,13 +2719,17 @@ function resize(){const rs=document.documentElement.style;rs.setProperty('--topH
   {const c=$('ctrl'),last=c.lastElementChild,re=last?last.getBoundingClientRect().right:0;rs.setProperty('--pb',re>innerWidth-394?(c.offsetHeight+20)+'px':'12px')}dpr=Math.min(2,devicePixelRatio||1);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;base=Math.max(innerWidth/W,innerHeight/H)*1.02;draw()}
 const sc=()=>base*V.z;
 const toMap=(sx,sy)=>[(sx-innerWidth/2)/sc()+V.x,(sy-innerHeight/2)/sc()+V.y];
-function clampV(){const s=sc(),hw=innerWidth/2/s,hh=innerHeight/2/s;V.x=clamp(V.x,Math.min(hw,W/2),Math.max(W-hw,W/2));V.y=clamp(V.y,Math.min(hh,H/2),Math.max(H-hh,H/2))}
+// open sea beyond the map's edges: the same colour as the map's own sea, with the edge feathered so there is no seam
+let _sea=null;function seaCol(){if(_sea)return _sea;try{if(!terr.width)return'#2a4a66';const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');let r=0,gg=0,b=0,n=0;for(const[x,y]of[[0,0],[terr.width-12,0],[0,terr.height-12],[terr.width-12,terr.height-12],[terr.width/2,0],[terr.width/2,terr.height-12]]){g.clearRect(0,0,8,8);g.drawImage(terr,x,y,12,12,0,0,8,8);const d=g.getImageData(0,0,8,8).data;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2];n++}}_sea=`rgb(${r/n|0},${gg/n|0},${b/n|0})`}catch(e){_sea='#2a4a66'}return _sea}
+function seaFeather(){const f=Math.min(W,H)*.035,c=seaCol(),t=c.replace('rgb','rgba').replace(')',',0)');for(const[x0,y0,x1,y1,rx,ry,rw,rh]of[[0,0,f,0,0,0,f,H],[W,0,W-f,0,W-f,0,f,H],[0,0,0,f,0,0,W,f],[0,H,0,H-f,0,H-f,W,f]]){const g=cx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,c);g.addColorStop(1,t);cx.fillStyle=g;cx.fillRect(rx,ry,rw,rh)}}
+// the view may run past the map's edges into open sea, so a state hidden under a side panel can always be dragged into view
+function clampV(){const s=sc(),hw=innerWidth/2/s,hh=innerHeight/2/s,px=innerWidth*.45/s,py=innerHeight*.3/s;V.x=clamp(V.x,Math.min(hw,W/2)-px,Math.max(W-hw,W/2)+px);V.y=clamp(V.y,Math.min(hh,H/2)-py,Math.max(H-hh,H/2)+py)}
 let raf=0,grainPat=null;function draw(){if(!raf)raf=requestAnimationFrame(paint)}
 function paint(){raf=0;if(!innerWidth||!innerHeight||!cv.width||!cv.height)return;if(dirtyO)renderOverlay();const s=sc();
-  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#10263c';cx.fillRect(0,0,innerWidth,innerHeight);
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle=seaCol();cx.fillRect(0,0,innerWidth,innerHeight);
   cx.setTransform(s*dpr,0,0,s*dpr,(innerWidth/2-V.x*s)*dpr,(innerHeight/2-V.y*s)*dpr);
   cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
-  cx.drawImage(terr,0,0,W,H);drawTiles();cx.globalAlpha=mode==='political'?clamp(1.12-V.z*.1,.5,1):1;if(mode==='political'&&sc()>=TS*1.15){const L=tileLevel(),tsz=TILE/2**L,s=sc();const x0=V.x-innerWidth/2/s,y0=V.y-innerHeight/2/s;for(let ty=Math.max(0,Math.floor(y0/tsz));ty<=Math.floor((V.y+innerHeight/2/s)/tsz);ty++)for(let tx=Math.max(0,Math.floor(x0/tsz));tx<=Math.floor((V.x+innerWidth/2/s)/tsz);tx++){const c=OVC.get(tileKey(L,tx,ty));if(c)cx.drawImage(c,tx*tsz,ty*tsz,tsz+.02,tsz+.02);else{const sw=Math.min(tsz,W-tx*tsz),sh=Math.min(tsz,H-ty*tsz);if(sw>0&&sh>0)cx.drawImage(ov,tx*tsz*2,ty*tsz*2,sw*2,sh*2,tx*tsz,ty*tsz,sw,sh)}}}else cx.drawImage(ov,0,0,W,H);cx.globalAlpha=1;
+  cx.drawImage(terr,0,0,W,H);seaFeather();drawTiles();cx.globalAlpha=mode==='political'?clamp(1.12-V.z*.1,.5,1):1;if(mode==='political'&&sc()>=TS*1.15){const L=tileLevel(),tsz=TILE/2**L,s=sc();const x0=V.x-innerWidth/2/s,y0=V.y-innerHeight/2/s;for(let ty=Math.max(0,Math.floor(y0/tsz));ty<=Math.floor((V.y+innerHeight/2/s)/tsz);ty++)for(let tx=Math.max(0,Math.floor(x0/tsz));tx<=Math.floor((V.x+innerWidth/2/s)/tsz);tx++){const c=OVC.get(tileKey(L,tx,ty));if(c)cx.drawImage(c,tx*tsz,ty*tsz,tsz+.02,tsz+.02);else{const sw=Math.min(tsz,W-tx*tsz),sh=Math.min(tsz,H-ty*tsz);if(sw>0&&sh>0)cx.drawImage(ov,tx*tsz*2,ty*tsz*2,sw*2,sh*2,tx*tsz,ty*tsz,sw,sh)}}}else cx.drawImage(ov,0,0,W,H);cx.globalAlpha=1;
   if(sel)cx.drawImage(hl,hl.ox,hl.oy,hl.width/2,hl.height/2);
   // construction markers
   if(V.z<2){const r=Math.min(2.2,3.2/sc());for(const n of NAT)for(const c of n.q){const t=S[c.s];if(!t)continue;cx.fillStyle='#ffe9a8';cx.beginPath();cx.arc(t.lx+8,t.ly-6,r,0,7);cx.fill()}} // small dots far out; cranes take over up close
@@ -3120,7 +3124,7 @@ function drawLife(){const s=sc(),now=RM?0:performance.now()/1000,pt=(x,y)=>[(x-V
 let drag=null,moved=0;const ptrs=new Map();let pinch=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y};moved=0;cv.classList.add('drag');if(ptrs.size===2){const p=[...ptrs.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}});
 cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptrs.size===2){const p=[...ptrs.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch){V.z=clamp(V.z*d/pinch,1,7);clampV();draw()}pinch=d;moved=99;return}
+  if(ptrs.size===2){const p=[...ptrs.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch){V.z=clamp(V.z*d/pinch,.7,7);clampV();draw()}pinch=d;moved=99;return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=1;if(moved){V.x=drag.vx-dx/sc();V.y=drag.vy-dy/sc();clampV();draw()}return}
   const[mx,my]=toMap(e.clientX,e.clientY);const t=pick(mx,my);const tip=$('tip');
   if(t){if(tip._t!==t||tip._w!==week){tip._t=t;tip._w=week;const o=t.owner>=0?NAT[t.owner]:null,rs=Object.keys(t.res).filter(k=>t.res[k].disc>0).sort((a,b)=>t.res[b].disc-t.res[a].disc).slice(0,4);
@@ -3130,7 +3134,7 @@ const up=e=>{ptrs.delete(e.pointerId);cv.classList.remove('drag');if(ptrs.size<2
   if(drag&&!moved){const[mx,my]=toMap(e.clientX,e.clientY);const t=pick(mx,my);select(t)}drag=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null});
 cv.addEventListener('pointerleave',()=>$('tip').style.display='none');
-cv.addEventListener('wheel',e=>{e.preventDefault();const[mx,my]=toMap(e.clientX,e.clientY);V.z=clamp(V.z*Math.exp(-e.deltaY*.0015),1,7);
+cv.addEventListener('wheel',e=>{e.preventDefault();const[mx,my]=toMap(e.clientX,e.clientY);V.z=clamp(V.z*Math.exp(-e.deltaY*.0015),.7,7);
   const[nx,ny]=toMap(e.clientX,e.clientY);V.x+=mx-nx;V.y+=my-ny;clampV();draw()},{passive:false});
 function pick(x,y){x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=W||y>=H)return null;const s=sid[y*W+x];return s>=0&&!S[s].dead?S[s]:null}
 // state decrees: one per state of yours, paid each week from the treasury while it stands
@@ -3298,7 +3302,7 @@ addEventListener('keydown',e=>{if($('help').style.display==='flex'){if(e.key==='
   if(e.key==='v'||e.key==='V'){const sel=$('mode'),o=[...sel.options],i=o.findIndex(x=>x.value===mode),j=(i+(e.shiftKey?o.length-1:1))%o.length;sel.value=o[j].value;sel.dispatchEvent(new Event('change'));toast(o[j].text);return}
   // arrow keys pan, + and - zoom (about the screen centre)
   {const ar={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(ar){e.preventDefault();const st=innerWidth*.12/sc();V.x+=ar[0]*st;V.y+=ar[1]*st;clampV();draw();return}
-   if(e.key==='+'||e.key==='='||e.key==='-'||e.key==='_'){V.z=clamp(V.z*(e.key==='-'||e.key==='_'?1/1.25:1.25),1,7);clampV();draw();return}}
+   if(e.key==='+'||e.key==='='||e.key==='-'||e.key==='_'){V.z=clamp(V.z*(e.key==='-'||e.key==='_'?1/1.25:1.25),.7,7);clampV();draw();return}}
   if(player<0)return;const k=e.key.toLowerCase();
   // [ and ]: step through your own states by name, centring the map on each
   if(k==='['||k===']'){const m=ST.filter(t=>t.owner===player&&!t.dead).sort((a,b)=>a.name.localeCompare(b.name));if(m.length){const i=m.indexOf(sel),j=i<0?0:(i+(k===']'?1:m.length-1))%m.length;V.x=m[j].lx;V.y=m[j].ly;select(m[j])}return}
