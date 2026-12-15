@@ -1309,6 +1309,9 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 /* ---- end css-gtip ---- */
 /* @@SLOT css-out: package out puts its CSS here */
 /* ---- end css-out ---- */
+/* spacer css */
+/* @@SLOT css-sbld: package sbld puts its CSS here */
+/* ---- end css-sbld ---- */
 /* painted art: images keep their box before they load (width/height attributes + these sizes), so nothing shifts */
 img.art{display:inline-block;vertical-align:middle;flex:none;object-fit:contain;user-select:none;-webkit-user-drag:none}
 img.art-gd,img.art-b{filter:drop-shadow(0 2px 2px #000a)}
@@ -5027,6 +5030,9 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
 /* ---- end js-gtip ---- */
 /* @@SLOT js-out: package out puts its new top-level code here */
 /* ---- end js-out ---- */
+/* spacer js */
+/* @@SLOT js-sbld: package sbld puts its new top-level code here */
+/* ---- end js-sbld ---- */
 /* ---------- painted art: hooks every package can use ----------
    Files live in art/ next to index.html (relative URLs, so the multi-file site works anywhere).
    art(name,{size,w,h,cls,fallbackIcon,fc,eager})  → <img src="art/<name>.webp"> with width/height, loading="lazy" (eager:true →
