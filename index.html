@@ -1837,6 +1837,125 @@ body.sv-title::before{content:'';position:fixed;inset:0;z-index:10;background:ra
 /* @@SLOT css-act: package act puts its CSS here */
 /* ---- end css-act ---- */
 /* @@SLOT css-tips: package tips puts its CSS here */
+/* ---- tips: pinned tooltips (the #rtip look is copied onto #tpStack>.tp-pin at start-up) ---- */
+#tpStack{position:fixed;inset:0;pointer-events:none;z-index:39}
+#tpStack>.tp-pin.tp-pin{display:block!important;position:fixed;pointer-events:auto!important;animation:none!important;overflow:auto;max-height:calc(100vh - 12px);
+  box-shadow:0 0 0 1px #f4dea0,0 0 0 2px #1a1208,0 0 0 4px #e3c27a40,0 12px 30px #000e}
+#tpStack>.tp-pin.tp-map{max-width:330px;padding:9px 12px;border-radius:3px;font:13px/1.45 Inter,sans-serif;color:var(--ink);background:var(--surf)}
+body.tp-maplock #tip{display:none!important}
+.tp-pb{position:absolute;top:3px;right:3px;width:22px;height:22px;min-height:0;padding:0;margin:0;border:0;border-radius:50%;display:grid;place-items:center;
+  background:#0f181ecc;color:#c9a24f;box-shadow:inset 0 0 0 1px #c9a24f55;cursor:pointer;pointer-events:none;z-index:2}
+#rtip.tp-touch .tp-pb{pointer-events:auto;width:30px;height:30px;top:2px;right:2px;color:#f4dea0;box-shadow:inset 0 0 0 1px #f4dea0}
+.tp-pin .tp-pb{pointer-events:auto;color:#1a1208;background:radial-gradient(circle at 50% 35%,#f4dea0,#c9a24f 70%);box-shadow:0 0 0 1px #1a1208}
+.tp-pin .tp-pb:hover{background:radial-gradient(circle at 50% 35%,#fff1c4,#e3c27a 70%)}
+.tp-pb .tp-pg{position:relative;width:12px;height:12px}
+.tp-rg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tp-rg circle{fill:none;stroke-width:2.2}.tp-rb{stroke:#c9a24f33}
+.tp-rf{stroke:#f4dea0;stroke-dasharray:69.2;stroke-dashoffset:69.2;animation:tpRing 1s linear forwards}
+@keyframes tpRing{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.tp-rf{animation-duration:.01s;animation-delay:.99s!important}}
+#rtip:has(>.tp-pb)>b:first-child,#tpStack>.tp-pin:has(>.tp-pb)>b:first-child{padding-right:22px}
+.tp-pb.tp-pbf{position:relative;top:auto;right:auto;flex:none;margin:-3px -3px -3px auto;width:20px;height:20px}
+#rtip.tp-touch .tp-pb.tp-pbf{width:30px;height:30px;top:auto;right:auto}
+#rtip .tp-hint+.tp-pb{margin-left:6px}
+.tp-ft{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:7px -2px -2px;padding-top:6px;border-top:1px solid #c9a24f33;font-size:11.5px;color:var(--dim)}
+.tp-wl{display:inline-flex;align-items:center;gap:4px;color:#e3c27a;white-space:nowrap}.tp-wl i{font-style:normal;color:var(--dim)}.tp-wl i::before{content:'· '}
+.tp-pin .tp-wl{cursor:pointer;text-decoration:underline;text-decoration-color:#e3c27a55;text-underline-offset:2px}.tp-pin .tp-wl:hover{color:#fff1c4}
+#rtip .tp-hint{margin-left:auto;color:#9a8f7a;align-self:center}.tp-pin .tp-hint{display:none}
+/* ---- encyclopedia ---- */
+body.wk-on #screen.open{width:auto;right:12px}body.wk-on.panel-open #screen.open{right:398px}
+#wiki{padding:0!important;height:100%;overflow:hidden!important}
+.wk{display:grid;grid-template-columns:250px minmax(0,1fr);height:100%;min-height:0}
+.wk-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid #c9a24f44;background:#0000002e}
+.wk-sr{display:flex;align-items:center;gap:7px;margin:10px 10px 6px;padding:0 9px;height:34px;border-radius:17px;background:#0b1217;box-shadow:inset 0 0 0 1px #c9a24f66;color:#c9a24f}
+.wk-sr:focus-within{box-shadow:inset 0 0 0 1px #f4dea0,0 0 0 2px #e3c27a33}
+.wk-sr input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:14px Inter,sans-serif;outline:0;padding:0}
+.wk-sr input::placeholder{color:#8d8574}
+.wk-tg{display:none}
+.wk-nav{flex:1;overflow:auto;padding:2px 6px 14px}
+.wk-ch{display:flex;align-items:center;gap:8px;width:100%;min-height:0;margin:6px 0 2px;padding:6px 8px;border:0;border-radius:3px;background:linear-gradient(90deg,#c9a24f26,transparent);color:#f3dfae;font:700 14px Spectral,serif;text-align:left;cursor:pointer}
+.wk-ch:hover{background:linear-gradient(90deg,#c9a24f44,transparent)}.wk-ch .ic{color:#e3c27a}.wk-ch em{margin-left:auto;font:600 11px Inter,sans-serif;color:var(--dim);font-style:normal}
+.wk-ch i{font-style:normal;color:#c9a24f;width:10px;transition:transform .15s}.wk-ch[aria-expanded=true] i{transform:rotate(90deg)}
+.wk-li{display:flex;align-items:center;gap:7px;padding:4px 8px 4px 14px;border-radius:3px;color:var(--ink);font-size:13px;text-decoration:none;cursor:pointer;line-height:1.25}
+.wk-li:hover{background:#ffffff0d;color:#fff}.wk-li.on{background:#c9a24f2e;box-shadow:inset 3px 0 0 #e3c27a;color:#fff1c4}
+.wk-li .ic,.wk-li img{flex:none}.wk-li small{margin-left:auto;color:var(--dim);font-size:11px;white-space:nowrap}
+.wk-rh{padding:8px 10px 4px;font-size:11.5px;color:var(--dim)}.wk-rh b{color:var(--ink)}
+.wk-li mark{background:#e3c27a40;color:inherit;border-radius:2px}
+.wk-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.wk-bar{flex:none;display:flex;align-items:center;gap:6px;padding:7px 12px;border-bottom:1px solid #c9a24f33;background:#00000024}
+.wk-bar button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1}
+.wk-bar button:disabled{opacity:.35}
+.wk-cr{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-cr a{color:#e3c27a;cursor:pointer}.wk-cr b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.wk-pg{flex:1;overflow:auto;padding:16px 22px 26px;font-size:14px;line-height:1.55;color:var(--ink)}
+.wk-pg p{margin:0 0 10px;max-width:74ch}.wk-pg ul{margin:0 0 10px;padding-left:20px;max-width:74ch}.wk-pg li{margin:3px 0}
+.wk-pg h4{display:flex;align-items:center;gap:7px;margin:18px 0 7px;padding-bottom:4px;border-bottom:1px solid #c9a24f44;font:700 16px Spectral,serif;color:#f3dfae}
+.wk-pg h4 .ic{color:#e3c27a}
+.wk-pg b{color:#fff3d6}
+.wk-hd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-bottom:12px}
+.wk-ti{margin:0 0 3px;font:700 27px/1.1 Spectral,serif;color:#f3dfae}
+.wk-hd .wk-sub{color:var(--dim);font-size:13px}
+.wk-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.wk-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:12px;background:#0000003a;box-shadow:inset 0 0 0 1px #ffffff1f;color:var(--ink)}
+.wk-tag.tn{box-shadow:inset 0 0 0 1px var(--tc);color:var(--tc);background:var(--tbg,#0000003a)}
+.wk-art{display:grid;place-items:center;width:96px;height:96px}.wk-art .art,.wk-art img{width:96px;height:96px;object-fit:contain}.wk-art>.ic{width:64px;height:64px;color:#e3c27a}
+.wk-ban{margin:-4px 0 12px}.wk-ban{max-width:640px}.wk-ban img{width:100%;height:auto;max-height:220px;object-fit:cover;border-radius:3px;display:block;box-shadow:0 0 0 1px #c9a24f66}
+.wk-l{color:#e3c27a;text-decoration:underline;text-decoration-color:#e3c27a55;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.wk-l:hover{color:#fff1c4;text-decoration-color:#fff1c4}.wk-l .ic{margin-right:3px}
+.wk-f{margin:8px 0 12px;padding:9px 12px;border-left:3px solid #e3c27a;border-radius:3px;background:#e2c27c14;font-size:13.5px;max-width:74ch}
+.wk-f b{color:#fff1c4}
+.wk-you{margin:8px 0 12px;padding:9px 12px;border-left:3px solid var(--info);border-radius:3px;background:var(--info-bg);font-size:13.5px;max-width:74ch}
+.wk-you>b:first-child{display:flex;align-items:center;gap:6px;margin-bottom:3px;color:var(--info)}
+.wk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:6px 0 12px}
+.wk-card{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:4px;background:#00000033;box-shadow:inset 0 0 0 1px #c9a24f33;cursor:pointer;color:var(--ink);text-decoration:none;min-width:0}
+.wk-card:hover{box-shadow:inset 0 0 0 1px #e3c27a;background:#c9a24f1a}
+.wk-card>div{min-width:0}.wk-card b{display:block;font:700 14.5px Spectral,serif;color:#f3dfae}.wk-card span{display:block;font-size:12px;color:var(--dim);line-height:1.35}
+.wk-card .art,.wk-card img{flex:none;width:40px;height:40px;object-fit:contain}.wk-card>.ic{flex:none;width:32px;height:32px}.wk-card .flag{flex:none}
+.wk-tb{width:100%;max-width:760px;border-collapse:collapse;margin:4px 0 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.wk-tb th{text-align:left;font-weight:600;color:var(--label,#c9b98f);font-size:11.5px;padding:4px 8px;border-bottom:1px solid #c9a24f55}
+.wk-tb td{padding:5px 8px;border-bottom:1px solid #ffffff12;vertical-align:top}.wk-tb tr.me td{background:#c9a24f17}
+.wk-tb td.n,.wk-tb th.n{text-align:right;white-space:nowrap}
+.wk-op{margin:8px 0;padding:9px 12px;border-radius:4px;background:#00000030;box-shadow:inset 0 0 0 1px #ffffff14;max-width:800px}
+.wk-op.on{box-shadow:inset 0 0 0 1px var(--pos),inset 3px 0 0 var(--pos);background:var(--pos-bg)}
+.wk-op.lk{opacity:.86}
+.wk-oh{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:3px}.wk-oh b{font:700 15px Spectral,serif;color:#f3dfae}
+.wk-oh .wk-tag{font-size:11.5px}
+.wk-op .sm{color:var(--dim);font-size:12.8px}
+.wk-rc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:5px;font-size:12.5px}
+.wk-rc>i{font-style:normal;color:#e3c27a;font-weight:700}
+.wk-q{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.wk-q b{font-weight:600}
+.wk-mb{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.wk-btn{display:inline-flex;align-items:center;gap:6px}
+.wk-ft{margin-top:22px;padding-top:8px;border-top:1px solid #c9a24f33;font-size:11.5px;color:var(--dim)}
+.wk-k{display:inline-block;min-width:1.6em;padding:0 5px;border-radius:3px;background:#ffffff14;text-align:center;font-weight:600}
+.scr-wk{flex:none;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;color:#3a2a12;background:radial-gradient(circle at 50% 35%,#f6e7bf,#c9a24f 80%);border:0;box-shadow:0 0 0 1px #6b4f22,0 1px 2px #0006;cursor:pointer}
+.scr-wk:hover{background:radial-gradient(circle at 50% 35%,#fff6da,#e3c27a 80%)}.scr-wk[hidden]{display:none}
+.pg-lh .tp-lk{margin-left:auto;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#e3c27a;cursor:pointer;box-shadow:inset 0 0 0 1px #c9a24f55}
+.pg-lh .tp-lk:hover{color:#fff1c4;background:#c9a24f33}
+.bp-tags .tp-lk{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:10px;font-size:12px;color:#e3c27a;box-shadow:inset 0 0 0 1px #c9a24f66;cursor:pointer}
+.bp-tags .tp-lk:hover{background:#c9a24f33;color:#fff1c4}
+@media(max-width:760px){
+ .wk{display:flex;flex-direction:column}
+ .wk-side{flex:none;border-right:0;border-bottom:1px solid #c9a24f44}
+ .wk-sr{margin:8px 8px 6px}
+ .wk-tg{display:flex;align-items:center;gap:6px;margin:0 8px 8px;min-height:0;height:32px;padding:0 10px;font-size:13px}
+ .wk-nav{display:none;max-height:48vh}
+ .wk.side-on .wk-nav,.wk.q-on .wk-nav{display:block}
+ .wk-pg{padding:12px 12px 22px}
+ .wk-hd{grid-template-columns:64px minmax(0,1fr);gap:10px}.wk-art,.wk-art .art,.wk-art img{width:64px;height:64px}.wk-ti{font-size:22px}
+ .wk-tb{font-size:12px}.wk-tb th,.wk-tb td{padding:4px 5px}
+ body.wk-on #screen.open,body.wk-on.panel-open #screen.open{left:0;right:0;width:auto}
+}
+
+/* room on the rail for the Encyclopedia button in short windows */
+@media (max-height:900px) and (min-width:761px){.rail-sys{display:grid;grid-template-columns:repeat(2,30px);justify-content:center;gap:6px;padding-top:9px}.rail-sys .rs{width:30px;height:30px}.rail-sys .rs .ic{width:16px;height:16px}}
+/* the map card shows the same filling ring while it waits to lock */
+#tip .tp-mr{position:absolute;top:4px;right:4px;width:18px;height:18px;display:grid;place-items:center;color:#c9a24f;pointer-events:none}
+#tip .tp-mr .tp-pg{width:9px;height:9px}
+#tip:has(>.tp-mr)>b:first-child{padding-right:18px}
+.tp-pin .tp-nx{cursor:pointer;border-radius:3px}.tp-pin .tp-nx:hover{background:#c9a24f26;box-shadow:inset 0 0 0 1px #c9a24f66}
+.wk-bar .wk-from{width:auto;height:30px;border-radius:15px;padding:0 12px 0 8px;display:inline-flex;gap:5px;font-size:12.5px;white-space:nowrap;margin-left:auto;flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.wk-bar .wk-from[hidden]{display:none}
 /* ---- end css-tips ---- */
 /* @@SLOT css-tut: package tut puts its CSS here */
 /* ---- end css-tut ---- */
@@ -7025,6 +7144,500 @@ if(/test-/.test(location.pathname))window.__sv={SV,SVO,svList,svAll,svSaveNew,sv
 /* @@SLOT js-act: package act puts its new top-level code here */
 /* ---- end js-act ---- */
 /* @@SLOT js-tips: package tips puts its new top-level code here */
+/* ---------- tips: pinnable, nested tooltips and the encyclopedia (package tips) ----------
+ Public API
+   openWiki(topic)          opens the encyclopedia screen at a topic. Topics: 'home', 'basics:<key>', 'good:<g>', 'bld:<k>', 'pm:<k>',
+                            'law:<group>', 'tech:<k>', 'nat:<id>'. A bare word ('grain', 'unrest') opens the best match.
+                            Any element with data-wiki="topic" opens it on click (capture phase, so it wins over its container).
+   wikiLink(topic,label,{icon})  HTML for an inline encyclopedia link
+   wikiTopics()             [{id,t,cat}] every page (for other packages' search or menus)
+   wikiTitle(topic)         a page's title ('' if unknown)
+   tpWikiFor(el)            the topic a tooltip source explains (the tooltip's "Learn more" line)
+   tpPinned() / tpCloseAll()  how many tooltips are pinned / close them all
+ Tooltips (every kind: data-tip, good cards, building cards, the map's hover card)
+   A tooltip locks in place after 1 s of stillness: a thin ring fills round the pin in its corner. On touch, tap the pin to keep it.
+   A locked tooltip stays while the mouse moves into it; tooltips inside it show and lock too (up to 3 deep). The stack closes
+   0.3 s after the mouse leaves every locked tip and its source, on Escape, a click outside, or a mouse-wheel scroll outside.
+   Links and buttons inside work (the document's delegated handlers see the click); an action inside closes the stack.
+   The engine wraps the shell's tipShow/tipHide; pinned tips are copies of #rtip in #tpStack (the #rtip CSS is copied onto them).
+ Hooks it adds without touching other slots: a "Learn more" line in tooltips, a book button in the screen band (topic of the open
+   screen), a book link on each law group header (#pol), a "Learn more" tag in the building page header (wraps bpHead), and an
+   Encyclopedia button on the rail (system group, above Help). */
+const TP={st:[],src:null,t0:0,ax:-99,ay:-99,mx:-99,my:-99,tg:null,lockT:0,closeT:0,mapT:0,mapA:[0,0]};
+const TP_LOCK=1000,TP_GRACE=300,TP_MAX=3;
+const TPS=document.createElement('div');TPS.id='tpStack';document.body.appendChild(TPS);
+// copy every #rtip rule onto pinned tips, keeping specificity (#tpStack>.tp-pin outranks #rtip), media queries included
+{const out=[];const walk=(rules,wrap)=>{for(const r of rules){if(r.type===1&&r.selectorText&&r.selectorText.includes('#rtip')){const sel=r.selectorText.split(',').map(s=>s.trim()).filter(s=>s.includes('#rtip')).map(s=>s.replace(/#rtip/g,'#tpStack>.tp-pin')).join(',');if(sel)out.push(wrap(sel+'{'+r.style.cssText+'}'))}
+    else if(r.type===4&&r.cssRules)walk(r.cssRules,x=>wrap('@media '+r.conditionText+'{'+x+'}'))}};
+ for(const s of document.styleSheets){let rs;try{rs=s.cssRules}catch(e){continue}if(rs)walk(rs,x=>x)}
+ const st=document.createElement('style');st.id='tp-css';st.textContent=out.join('\n');document.head.appendChild(st)}
+const tpPinSvg=()=>`<svg class="tp-pg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 2.5h7l-1.2 6.2 3.4 3.4v2.2H6.3v-2.2l3.4-3.4z" fill="currentColor"/><path d="M12 14.3v7.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const tpRingSvg=()=>`<svg class="tp-rg" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" class="tp-rb"/><circle cx="13" cy="13" r="11" class="tp-rf"/></svg>`;
+const tpLevelOf=node=>{if(!node||!node.nodeType)return-1;for(let i=TP.st.length-1;i>=0;i--)if(TP.st[i].el.contains(node))return i;return-1};
+function tpPinned(){return TP.st.length}
+function tpCloseAll(){tpClose(0)}
+function tpClose(from){from=Math.max(0,from|0);clearTimeout(TP.closeT);TP.closeT=0;
+  while(TP.st.length>from){const s=TP.st.pop();s.el.remove();if(s.map)document.body.classList.remove('tp-maplock')}
+  if(!TP.st.length)document.body.classList.remove('tp-has');
+  if(TIPX.classList.contains('show')&&tipEl&&!tipEl.isConnected)tipHide()}
+// what a tooltip source is about, for its "Learn more" line
+const TP_IDS=[['sTreas','basics:money'],['sGdp','basics:economy'],['sPop','basics:sol'],['sSol','basics:sol'],['sPres','basics:prestige'],['sRpW','basics:research'],['sRp','basics:research'],
+  ['sGrp','basics:igs'],['tax','basics:money'],['tbDate','basics:economy'],['tbEmb','basics:archetypes'],['bNation','basics:money'],['bMarket','basics:prices'],['bTech','basics:research'],['bPol','basics:igs'],
+  ['bDip','basics:diplomacy'],['bJour','basics:greatworks'],['bLed','basics:prestige'],['bCons','basics:construction']];
+function tpWikiFor(el){if(!el||!el.closest)return'';try{
+  const w=el.closest('[data-wiki]');if(w&&w.dataset.wiki)return w.dataset.wiki;
+  if(typeof gtGood==='function'){const g=gtGood(el);if(g)return'good:'+g}
+  const bp=el.closest('[data-bpage]');if(bp){const k=String(bp.dataset.bpage).split(':')[1];if(B[k])return'bld:'+k}
+  const bb=el.closest('button[data-b]');if(bb&&B[bb.dataset.b])return'bld:'+bb.dataset.b;
+  const bc=el.closest('[data-bchip]');if(bc&&B[bc.dataset.bchip])return'bld:'+bc.dataset.bchip;
+  const tn=el.closest('[data-tk]');if(tn&&TK[tn.dataset.tk])return'tech:'+tn.dataset.tk;
+  const lw=el.closest('[data-ps]');if(lw&&PK[lw.dataset.ps])return'law:'+lw.dataset.ps;
+  if(el.closest('.lchip,.igchip'))return'basics:igs';
+  for(const[id,tp]of TP_IDS){const x=$(id);if(x&&(x===el||el.contains(x)))return tp}
+  if(el.closest('.pm-pop,[data-pmc]'))return'basics:pms';
+  }catch(e){}return''}
+// decorate the live tooltip: "Learn more" line, the pin with its progress ring, and the 1 s lock timer
+function tpDeco(el,same){const tp=tpWikiFor(el),touch=performance.now()-tipTouch<1500,t=tp&&wikiTitle(tp);
+  if(t&&!TIPX.querySelector('.tp-ft'))TIPX.insertAdjacentHTML('beforeend',`<div class="tp-ft"><span class="tp-wl" data-wiki="${esc(tp)}">${icon('book',13)}Learn more<i>${esc(t)}</i></span><span class="tp-hint">${touch?'Tap the pin to keep it':'Hold still to pin'}</span></div>`);
+  TIPX.classList.toggle('tp-touch',touch);
+  if(!same||TP.src!==el){TP.src=el;TP.t0=performance.now();TP.ax=TP.mx;TP.ay=TP.my}
+  const room=TP.st.length<TP_MAX||tpLevelOf(el)>=0&&tpLevelOf(el)<TP_MAX-1;
+  if(room){const ft=TIPX.querySelector('.tp-ft');(ft||TIPX).insertAdjacentHTML('beforeend',`<button type="button" class="tp-pb${ft?' tp-pbf':''}" aria-label="Pin this tooltip" tabindex="-1">${touch?'':tpRingSvg()}${tpPinSvg()}</button>`)}
+  const rf=TIPX.querySelector('.tp-rf');if(rf)rf.style.animationDelay=-Math.round(performance.now()-TP.t0)+'ms';
+  clearTimeout(TP.lockT);if(!touch&&room)TP.lockT=setTimeout(tpLockNow,Math.max(0,TP_LOCK-(performance.now()-TP.t0)));
+  tipPlace()}
+{const s0=tipShow;tipShow=function(el){if(el&&TP.st.some(s=>s.src===el))return; // already pinned: do not show it twice
+  if(el&&TP.st.length&&tpLevelOf(el)<0)tpClose(0); // a tooltip from outside the stack replaces it
+  const same=TIPX.classList.contains('show')&&TP.src===el;s0.apply(this,arguments);if(!TIPX.classList.contains('show'))return;try{tpDeco(el,same)}catch(e){console.warn('tips',e)}}}
+{const h0=tipHide;tipHide=function(){clearTimeout(TP.lockT);TP.src=null;return h0.apply(this,arguments)}}
+function tpLockNow(){clearTimeout(TP.lockT);const el=TP.src;if(!TIPX.classList.contains('show')||!el||!el.isConnected||el!==tipEl)return;
+  const lv=tpLevelOf(el);tpClose(lv+1);if(TP.st.length>=TP_MAX)return;
+  const p=document.createElement('div');p.className='tp-pin '+[...TIPX.classList].filter(c=>c!=='show'&&c!=='tp-touch').join(' ');p.setAttribute('role','dialog');p.setAttribute('aria-label','Pinned tooltip');
+  p.innerHTML=TIPX.innerHTML;p.style.left=TIPX.style.left;p.style.top=TIPX.style.top;tpPinOn(p);tpEnrich(p);TPS.appendChild(p);
+  TP.st.push({el:p,src:el,at:performance.now(),raw:tpRaw(el)});document.body.classList.add('tp-has');
+  TIPX.classList.remove('show');TP.src=null;clearTimeout(tipTm);tipEl=null}
+// the tooltip's own content for a source, as the shell builds it (no footer, no pin)
+function tpRaw(el){try{return(typeof gtHTML==='function'?gtHTML(el):'')||el.dataset.tip||''}catch(e){return''}}
+// a pinned copy gets hover sources for what it names: buildings, nations, goods (the live #rtip is left as it is)
+function tpEnrich(p){try{
+  const free=x=>!x.closest('[data-tip],[data-wiki],[data-good],[data-gt],[data-bchip],[data-bpage],[data-sbld],[data-tk],[data-ps],.tp-ft,a,button');
+  for(const u of p.querySelectorAll('svg.ic use')){const m=/^#i-b-(\w+)$/.exec(u.getAttribute('href')||'');if(!m||!B[m[1]])continue;const k=m[1],sv=u.closest('svg');
+    const host=sv.closest('.gt-b')||sv.parentElement||sv;if(!host||host===p||!free(host))continue;host.classList.add('tp-nx');host.dataset.wiki='bld:'+k;host.dataset.tip=wkBTip(k)}
+  for(const r of p.querySelectorAll('.gt-n:not(.none)')){if(!free(r))continue;const s=r.querySelector('span'),tx=s?s.textContent.trim():'';
+    const n=/^You\b/.test(tx)&&player>=0?NAT[player]:NAT.find(x=>!x.dead&&x.short===tx);if(!n)continue;r.classList.add('tp-nx');r.dataset.wiki='nat:'+n.id;r.dataset.tip=tpNatTip(n)}
+  }catch(e){console.warn('tips enrich',e)}}
+function tpNatTip(n){const a=typeof archOf==='function'?archOf(n):null,P=wkP(),rk=[...NAT].filter(x=>!x.dead).sort((x,y)=>prestige(y)-prestige(x)).indexOf(n)+1;
+  return`<b>${esc(n.name)}</b>${a?esc(a.n)+' · ':''}prestige rank ${rk} · ${mineOf(n).length} states${P&&n!==P&&typeof relOf==='function'?` · relations ${Math.round(relOf(n))}`:''}<br><span class='sm'>Click for its page.</span>`}
+// pinned tips follow the live figures (the outliner and top bar rewrite data-tip each week); a level is left alone while the pointer is in it
+setInterval(()=>{if(!TP.st.length)return;const i=TP.st.length-1,s=TP.st[i];if(s.map||!s.src||!s.src.isConnected||s.el.contains(TP.tg))return;
+  const raw=tpRaw(s.src);if(!raw||raw===s.raw)return;s.raw=raw;const ft=s.el.querySelector('.tp-ft'),pb=s.el.querySelector(':scope>.tp-pb');
+  s.el.innerHTML=raw;if(ft)s.el.appendChild(ft);else if(pb)s.el.appendChild(pb);tpPinOn(s.el);tpEnrich(s.el)},1000);
+function tpPinOn(p){let b=p.querySelector('.tp-pb');if(!b){const ft=p.querySelector('.tp-ft');(ft||p).insertAdjacentHTML('beforeend',`<button type="button" class="tp-pb${ft?' tp-pbf':''}"></button>`);b=p.querySelector('.tp-pb')}
+  b.innerHTML=tpPinSvg();b.setAttribute('aria-label','Unpin and close');b.removeAttribute('tabindex')}
+// the map's own hover card (#tip) locks the same way
+function tpMapWatch(e){const mt=$('tip');if(e.target!==cv||!mt||mt.style.display!=='block'||TP.st.length||drag){clearTimeout(TP.mapT);TP.mapT=0;return}
+  let rs=0;if(!TP.mapT||Math.hypot(TP.mx-TP.mapA[0],TP.my-TP.mapA[1])>6){clearTimeout(TP.mapT);TP.mapA=[TP.mx,TP.my];TP.mapT0=performance.now();TP.mapT=setTimeout(tpLockMap,TP_LOCK);rs=1}
+  // the ring round the pin fills while the card waits to lock (the map rewrites the card when the state changes, so put it back)
+  let r=mt.querySelector(':scope>.tp-mr');if(!r){mt.insertAdjacentHTML('beforeend','<span class="tp-mr" aria-hidden="true"></span>');r=mt.querySelector(':scope>.tp-mr');rs=1}
+  if(rs){r.innerHTML=tpRingSvg()+tpPinSvg();const rf=r.querySelector('.tp-rf');if(rf)rf.style.animationDelay=-Math.round(performance.now()-TP.mapT0)+'ms'}}
+function tpLockMap(){TP.mapT=0;const mt=$('tip');if(!mt||mt.style.display!=='block'||TP.st.length||drag||TP.tg!==cv)return;const t=mt._t;
+  const p=document.createElement('div');p.className='tp-pin tp-map';p.setAttribute('role','dialog');p.setAttribute('aria-label','Pinned state card');
+  const wt=t&&(t.unr||0)>.3?'basics:unrest':'basics:sol';
+  p.innerHTML=mt.innerHTML;{const r=p.querySelector('.tp-mr');if(r)r.remove()}p.insertAdjacentHTML('beforeend',t?`<div class="tp-ft">${t.owner===player&&player>=0&&typeof sbldRender==='function'?`<span class="tp-wl" data-sbld="${t.id}">${icon('build',13)}Buildings here</span>`:''}<span class="tp-wl" data-wiki="${wt}">${icon('book',13)}Learn more<i>${esc(wikiTitle(wt))}</i></span></div>`:'');
+  p.style.left=mt.style.left;p.style.top=mt.style.top;tpPinOn(p);TPS.appendChild(p);TP.st.push({el:p,src:cv,map:[TP.mx,TP.my],at:performance.now()});document.body.classList.add('tp-has','tp-maplock')}
+// which level the pointer keeps open: inside a pin, or on the thing that opened it
+function tpKeep(tg){for(let i=TP.st.length-1;i>=0;i--){const s=TP.st[i];if(tg&&tg.nodeType===1&&s.el.contains(tg))return i;
+    if(s.map){if(tg===cv&&Math.hypot(TP.mx-s.map[0],TP.my-s.map[1])<32)return i}else if(tg&&tg.nodeType===1&&s.src&&s.src.isConnected&&s.src.contains(tg))return i}return-1}
+function tpTrack(){if(!TP.st.length)return;const k=tpKeep(TP.tg);if(k>=TP.st.length-1){clearTimeout(TP.closeT);TP.closeT=0;TP.mapD=null;return}
+  // a pinned map card closes at once when the pointer moves on across the map, unless it is heading for the card
+  const top=TP.st[TP.st.length-1];if(top.map&&TP.tg===cv){const b=top.el.getBoundingClientRect(),d=Math.hypot(Math.max(b.left-TP.mx,0,TP.mx-b.right),Math.max(b.top-TP.my,0,TP.my-b.bottom)),away=TP.mapD!=null&&d>=TP.mapD-.5;
+    TP.mapD=d;if(away){clearTimeout(TP.closeT);TP.closeT=0;TP.mapD=null;tpClose(k+1);return}}else TP.mapD=null;
+  if(!TP.closeT)TP.closeT=setTimeout(()=>{TP.closeT=0;tpClose(tpKeep(TP.tg)+1)},TP_GRACE)}
+document.addEventListener('mousemove',e=>{TP.mx=e.clientX;TP.my=e.clientY;TP.tg=e.target;
+  if(TP.src&&TIPX.classList.contains('show')&&!TIPX.classList.contains('tp-touch')&&Math.hypot(TP.mx-TP.ax,TP.my-TP.ay)>6){TP.ax=TP.mx;TP.ay=TP.my;TP.t0=performance.now();
+    const rf=TIPX.querySelector('.tp-rf');if(rf){rf.style.animation='none';void rf.getBoundingClientRect();rf.style.animation='';rf.style.animationDelay='0ms'}
+    clearTimeout(TP.lockT);if(TIPX.querySelector('.tp-pb'))TP.lockT=setTimeout(tpLockNow,TP_LOCK)}
+  tpMapWatch(e);tpTrack()},{passive:true});
+document.addEventListener('mouseout',e=>{if(!e.relatedTarget){TP.tg=null;tpTrack()}});
+addEventListener('pointerdown',e=>{if(!TP.st.length)return;if(e.target&&e.target.closest&&e.target.closest('#tpStack'))return;tpClose(0)},true);
+addEventListener('wheel',e=>{if(TP.st.length&&!(e.target&&e.target.closest&&e.target.closest('#tpStack')))tpClose(0)},{capture:true,passive:true});
+addEventListener('keydown',e=>{if(e.key!=='Escape'||!TP.st.length)return;tpClose(0);tipHide();e.stopImmediatePropagation();e.preventDefault()},true);
+addEventListener('resize',()=>{if(TP.st.length)tpClose(0)});
+TIPX.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.tp-pb')){e.preventDefault();e.stopPropagation();tpLockNow()}},{passive:false});
+TPS.addEventListener('click',e=>{const pb=e.target.closest('.tp-pb');if(pb){e.preventDefault();e.stopPropagation();const i=tpLevelOf(pb);if(i>=0&&performance.now()-TP.st[i].at>400)tpClose(i);return}
+  if(e.target.closest('a,button,select,input,[role=button],[data-good],[data-gt],[data-bpage],[data-sbld],[data-open],[onclick],[data-tk],[data-bchip]'))setTimeout(()=>tpClose(0),0)});
+
+/* ---- the encyclopedia ---- */
+const WK={cur:'home',back:[],fwd:[],q:'',open:{basics:1},side:0,txt:null};
+const WK_CATS=[['basics','Basics','book'],['good','Goods','market'],['bld','Buildings','factory'],['pm','Production methods','gear'],['law','Laws','scales'],['tech','Discoveries','research'],['nat','Nations','flag']];
+const WK_SCR={market:'basics:prices',tech:'basics:research',pol:'basics:igs',dip:'basics:diplomacy',led:'basics:prestige',jour:'basics:greatworks',nat:'basics:money',cons:'basics:construction',sbld:'basics:deposits'};
+const WK_ARCH={mar:'merchant',ind:'forge',brd:'granary',pla:'planter',min:'bullion',sch:'lyceum',fro:'frontier',pop:'teeming',city:'counting'};
+const wkP=()=>player>=0&&NAT[player]?NAT[player]:null;
+function wikiLink(id,label,o){o=o||{};return`<a href="#" class="wk-l" data-wiki="${esc(id)}">${o.icon||''}${label}</a>`}
+const wl=(id,label)=>wikiLink(id,label);
+const wkG=(g,amt)=>G[g]?`<a href="#" class="wk-l" data-wiki="good:${g}" data-good="${g}">${goodIcon(g,15)}${esc(G[g][0])}</a>${amt!=null?` <b>${typeof amt==='number'?wkN(amt):amt}</b>`:''}`:'';
+// short hover text for building and discovery links (the link itself opens the page)
+function wkBTip(k){const d=B[k];if(!d)return'';const o=Object.keys(d.out||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase()),i=Object.keys(d.in||{}).filter(g=>G[g]).map(g=>G[g][0].toLowerCase());
+  return`<b>${esc(d.n)}</b>${d.sd?esc(d.sd)+' ':''}${!d.sd&&o.length?`Makes ${o.join(', ')}${i.length?` from ${i.join(', ')}`:''}. `:''}<br><span class='sm'>Click for its page.</span>`}
+function wkTTip(k){const x=TK[k];if(!x)return'';return`<b>${esc(x.n)}</b>${esc(x.d||'')}<br><span class='sm'>Click for its page.</span>`}
+const wkB=k=>B[k]?`<a href="#" class="wk-l" data-wiki="bld:${k}" data-tip="${esc(wkBTip(k))}">${bIcon(k,15)} ${esc(B[k].n)}</a>`:'';
+const wkT=k=>TK[k]?`<a href="#" class="wk-l" data-wiki="tech:${k}" data-tip="${esc(wkTTip(k))}">${icon('tc-'+(TK[k].cat||'production'),14)} ${esc(TK[k].n)}</a>`:esc(k);
+const wkLaw=(c,o)=>PK[c]?`<a href="#" class="wk-l" data-wiki="law:${c}">${icon('law-'+c,14)} ${esc(o?lawName(c,o):PK[c].n)}</a>`:'';
+const wkN=v=>{v=+v;return!isFinite(v)?'—':Math.abs(v)>=100?f0(v):Math.abs(v)>=10?v.toFixed(1).replace(/\.0$/,''):(+v.toFixed(2)).toString()};
+const wkM=v=>money(Math.round(v));
+const wkH4=(ic,t)=>`<h4>${icon(ic,17)}${t}</h4>`;
+const wkHead=(art,t,sub,tags)=>`<div class="wk-hd"><div class="wk-art">${art}</div><div><div class="wk-ti">${t}</div><div class="wk-sub">${sub||''}</div>${tags?`<div class="wk-tags">${tags}</div>`:''}</div></div>`;
+const wkTag=(t,cls,ic)=>`<span class="wk-tag${cls?' tn '+cls:''}">${ic?icon(ic,12):''}${t}</span>`;
+const wkYou=(t,h)=>`<div class="wk-you"><b>${icon('nation',15)}${t}</b>${h}</div>`;
+const wkPct=v=>Math.round(v*100)+'%';
+// basics: hand-written pages; numbers in them come from the game's own formulas (see the economy tick)
+const WKB=[
+ {k:'economy',t:'How the economy works',ic:'gdp',s:'Workers, plants, the one exchange, and where the money goes',kw:'gdp output value added workforce staffing jobs season railway',h:()=>{const P=wkP();return`
+  <p>Every week each of your states works its buildings. A state's <b>workforce</b> is 42 in every 100 of its people. Each building level needs a crew: its jobs. When a state has fewer hands than posts, ${wkB('farm')} and ${wkB('fish')} are staffed first, because people must eat; the other works share what is left.</p>
+  <p>A working plant buys its inputs on the one shared ${wl('basics:prices','exchange')} and sells what it makes there. What it earns minus what it pays for inputs is its <b>value added</b>. ${wl('basics:ownership','Ownership')} decides who gets that money: wages for the workers, a share for private investors, or a share for your treasury.</p>
+  ${wkH4('factory','What sets a plant\'s output')}
+  <ul><li>Its ${wl('basics:pms','production methods')}: the recipe of inputs, outputs and jobs.</li>
+  <li><b>Railways</b>: each level in the state adds 8% (14% with ${wkT('gauge')}).</li>
+  <li><b>Trade pacts</b>: each adds 4% to everything you make (more with the telegraph, steamships, customs unions and ports). See ${wl('basics:trade','Trade and tariffs')}.</li>
+  <li><b>Seasons</b>: farms, fishing and cotton make 15% less in winter and 12% more at harvest.</li>
+  <li><b>Unrest</b>: a state loses 0.4% of its output for every 1% of ${wl('basics:unrest','unrest')}.</li>
+  <li>Laws, ${wl('basics:greatworks','great works')}, strikes, bank runs, financial panics and lasting modifiers from events and decisions.</li>
+  <li>Ten or more levels of one factory in a state work 5% better.</li></ul>
+  <p>Then three limits apply. A plant runs only as hard as buyers want (${wl('basics:supply','supply and demand')}), only as far as the state's hands fill its posts, and only as far as its inputs arrive: a short input cuts output by 65% of the shortfall, weighted by its share of the input bill.</p>
+  ${wkH4('gdp','Output')}
+  <p>Your <b>output</b> (top bar) is the value added of all your states in a week. It drives ${wl('basics:money','tax income')}, ${wl('basics:research','research')} and ${wl('basics:prestige','prestige')}.</p>
+  ${P?wkYou('Your nation now',`Output ${wkM(P.gdp||0)} a week from ${mineOf(P).length} states and ${popS(P.pop||0)} people. ${Math.round((1-jobless(P))*100)} in every 100 workers have paid work.`):''}`}},
+ {k:'prices',t:'Prices',ic:'price',s:'How the exchange sets a price each week',kw:'price exchange normal dear cheap target gold tariff',h:()=>`
+  <p>All nineteen goods trade on one exchange shared by every power. Each good has a <b>normal price</b>. Every week the exchange works out a <b>target price</b>:</p>
+  <div class="wk-f">target = normal price × (demand + 2) ÷ (supply + 2)<br><span class="sm">The ratio is held between 0.3 and 3.5. Orders waiting for a supply that does not exist yet push it up too. When producers stand idle the target is trimmed a little, at most 20%.</span></div>
+  <p>The price then moves <b>a fifth of the way</b> to its target each week, so prices drift rather than jump. Events can shock a price at once: a ruined harvest, a colliery fire, railway fever.</p>
+  <p><b>Gold</b> never moves: the mints buy every ounce at £10. A good above 115% of normal is <b>dear</b> (new plants that make it pay well); below 85% it is <b>cheap</b>.</p>
+  <p>Under ${wkLaw('trade','tariff')}, a good your nation imports costs your buyers 20% more and earns your producers 20% more.</p>
+  ${wkH4('market','Prices today')}
+  <table class="wk-tb"><tr><th>Good</th><th class="n">Normal</th><th class="n">Now</th><th class="n">Supply</th><th class="n">Demand</th></tr>${GK.map(g=>`<tr><td>${wkG(g)}</td><td class="n">£${G[g][1].toFixed(1)}</td><td class="n">${priceTag(g)}</td><td class="n">${wkN(lastS[g]||0)}</td><td class="n">${wkN(lastD[g]||0)}</td></tr>`).join('')}</table>`},
+ {k:'supply',t:'Supply and demand',ic:'supply',s:'Shortages, gluts, households and building sites',kw:'shortage glut demand supply households needs luxuries idle capacity utilisation',h:()=>`
+  <p><b>Supply</b> is everything made in a week. <b>Demand</b> is everything wanted: inputs for plants, what households buy, and building materials for every construction site.</p>
+  ${wkH4('demand','Shortage')}
+  <p>When demand is higher than supply, every buyer gets the same share: supply ÷ demand. Plants short of an input make less. Households short of a basic need lose ${wl('basics:sol','living standard')}.</p>
+  ${wkH4('idle','Glut')}
+  <p>When supply is higher than demand, the plants that make the good run below capacity. Their busy rate moves 8% of the way each week toward what the market takes, plus 5% slack, and never falls below 20%. An idle plant keeps a core crew (35% of its posts) and pays the rest only for the share in use.</p>
+  ${wkH4('population','What households buy')}
+  <p>For every 100,000 people, each week: ${Object.entries(NEED).map(([g,q])=>wkG(g,q)).join(', ')}. Richer, busier towns buy more; manufactured needs grow 4.5% with every discovery your nation makes. People whose living standard is above 9 also buy luxuries: ${Object.keys(LUX).map(g=>wkG(g)).join(' and ')}.</p>
+  ${wkH4('construction','Building sites')}
+  <p>Every £400k under construction buys ${Object.entries(CONS).map(([g,q])=>wkG(g,q)).join(', ')} a week until it is finished. Shortages of these slow every site (see ${wl('basics:construction','Construction')}).</p>
+  <p>The good tooltips and the exchange show each good's supply, demand and its top makers and buyers. Build where demand outruns supply.</p>`},
+ {k:'construction',t:'Construction',ic:'construction',s:'Builder crews, cost, speed and the plan',kw:'build crew slots builders cost weeks speed plan queue upkeep railway',h:()=>{const P=wkP();return`
+  <p>Every project needs a <b>builder crew</b>. You have 2 crews, plus 1 for every 5 states, plus any you hire, plus 1 with ${wkT('joint')}. Hiring another crew costs more each time. Private investors bring their own crews for their projects.</p>
+  <p>The <b>cost</b> is paid when work begins. It is 15% lower under Laissez-faire and 10% higher under State enterprise; ${wl('basics:igs','pleased Industrialists')} cut it by up to 8%, angry ones raise it by up to 12%. Each finished level then costs £0.35k a week in upkeep.</p>
+  <p>The <b>time</b> is the building's weeks, 25% shorter under State enterprise and 15% shorter with ${wkT('civil')}. Each week a site advances by the construction speed:</p>
+  <div class="wk-f">speed = 35% + 65% × the scarcer of: timber on hand, or the average of steel and tools on hand<br><span class="sm">So with every material in full supply a site advances a full week each week; in a famine of timber, only about a third.</span></div>
+  <p>Sites buy building materials from the exchange while they work: ${Object.entries(CONS).map(([g,q])=>wkG(g,q)).join(', ')} a week for every £400k of cost.</p>
+  <p>When every crew is busy or money is short, add the project to your <b>plan</b>: planned projects start by themselves, in order, when a crew and the money are free. The Construction screen shows everything under way.</p>
+  <p><b>Railways</b> are state works: up to 3 levels a state (4 with ${wkT('gauge')}, more through a mountain pass).</p>
+  ${P?wkYou('Your crews',`${typeof consCrewUse==='function'?consCrewUse(P):P.q.length} of ${slots(P)} crews at work. Construction speed this week: ${wkPct(conSpeed())}.`):''}`}},
+ {k:'deposits',t:'Deposits and natural resources',ic:'pickaxe',s:'Known and hidden deposits, surveys and how many levels a state can hold',kw:'deposit resource mine survey prospect farm land cap discovered hidden',h:()=>`
+  <p>Farms, mines, logging camps, plantations and wharves work a <b>natural resource</b>. Each level needs one level of a known deposit. A state's panel shows each resource as known of total: the rest is hidden.</p>
+  <p>A <b>survey</b> costs £120k and reveals 60% of the hidden deposits in a state, once. ${wkT('drill')} reveals every oil field in your lands. The national decision <i>Settle the frontier</i> surveys a thinly peopled state for free.</p>
+  ${wkH4('up','More room on the same land')}
+  <ul><li>${wkT('rotation')}: one more level of farms and of each plantation in every state.</li>
+  <li>${wkT('fert')}: 25% more farms and plantations. ${wkT('reaper')}: a further 35%.</li>
+  <li>${wkT('refrig')}: 40% more fishing wharves. ${wkT('combust')}: 35% more oil derricks.</li></ul>
+  <p>Fishing wharves need a coast. Unclaimed land next to your states can be bought: £250k plus £0.6k for every thousand people (25% less under Crown purchases).</p>
+  ${wkH4('market','Where each resource is used')}
+  <p>${RAW.map(g=>wkG(g)).join(' · ')}</p>`},
+ {k:'pms',t:'Production methods',ic:'gear',s:'How each building works, and what changing it costs',kw:'method recipe retool switch owners choose secondary group working day',h:()=>`
+  <p>Every building type has a <b>method</b> (the technology it uses) and one or two other choices: motive power, soil, fuel, haulage or finishing. Factories and mines also have house rules: the <b>working day</b> and <b>ownership</b>. Together they make the building's recipe: what it buys, what it makes, and how many hands it needs.</p>
+  <p>${wl('basics:research','Discoveries')} and ${wl('basics:igs','laws')} open better methods. Each tier swaps labour for industrial goods (tools, then coal, then steel and machinery, then electricity, oil and rubber), so modernising pulls up those prices for everyone.</p>
+  ${wkH4('timer','Changing a method')}
+  <ul><li>The method itself: the plant retools and makes 50% for 4 weeks (inputs are still bought in full).</li>
+  <li>Power, soil, fuel and the like: 80% for 2 weeks.</li>
+  <li>House rules (working day, ownership, tenure): at once. Taking works into state hands pays the owners 15% of their build cost.</li>
+  <li>The same choice in a state cannot change again for 8 weeks. A law that forbids a method moves it to the next allowed one for free.</li></ul>
+  <p>Choices are made for each building type across your nation, with optional overrides per state. <b>Owners choose</b> is on until you pick by hand: the owners switch when a method pays clearly better (8% more, and more than the retooling costs over half a year).</p>
+  ${wkH4('gear','Every building\'s methods')}
+  <p>${typeof PMG!=='undefined'?Object.keys(PMG).filter(k=>B[k]).map(k=>`<a href="#" class="wk-l" data-wiki="pm:${k}">${bIcon(k,14)} ${esc(B[k].n)}</a>`).join(' · '):''}</p>`},
+ {k:'ownership',t:'Ownership and private investors',ic:'bank',s:'Who takes a plant\'s profits, and how investors build on their own',kw:'ownership private joint-stock state-run co-operative investors pool dividends',h:()=>{const P=wkP();return`
+  <p>Each factory and mine has an <b>ownership</b> rule. It decides where its value added goes:</p>
+  <ul><li><b>Private proprietors</b>: profits feed the private investor pool.</li>
+  <li><b>Joint-stock company</b> (needs ${wkT('joint')}): half as much again to the pool, 5% fewer staff.</li>
+  <li><b>State-run works</b> (Mixed economy or State enterprise): a quarter of its value added goes straight to the treasury, nothing to investors, 8% more staff.</li>
+  <li><b>Workers' co-operative</b> (needs ${wkT('unions')}): nothing to investors or the treasury, but its earnings count 25% more toward local wages.</li></ul>
+  ${wkH4('bank','The private investor pool')}
+  <p>Each week a share of your nation's profits, after tax, flows into the pool: 3% under Laissez-faire, 1.5% under a Mixed economy, none under State enterprise. Free banking adds 25%, Land mortgage banks take 20% off, and the mood of the Industrialists moves it further (×1.3 pleased, ×0.5 angry). The pool holds at most £30,000k.</p>
+  <p>Every other week the investors build the plant that pays back fastest, if it pays back within 200 weeks (longer when many workers are jobless). They run up to 3 projects at once (5 with joint-stock companies), with their own crews.</p>
+  <p>Plants you build abroad (with a trade pact) pay you dividends; foreign plants in your states pay theirs abroad.</p>
+  ${P?wkYou('Your investors',`Pool ${wkM(P.pool||0)}. Projects of theirs under way: ${(P.q||[]).filter(c=>c.pv).length}.`):''}`}},
+ {k:'sol',t:'Wages and living standard',ic:'sol',s:'What makes people\'s lives better or worse, and how towns grow',kw:'living standard sol wages needs jobs luxuries growth migration taxes smoke expectations population',h:()=>{const P=wkP(),t=P&&S[P.cap];return`
+  <p>Every state has a <b>living standard</b> from 0 to 20. Each week it moves a tenth of the way toward a target that is the sum of these parts:</p>
+  <table class="wk-tb"><tr><th>Part</th><th>How it is worked out</th></tr>
+  <tr><td>Basic needs met</td><td>3, plus up to 7 as the exchange fills the basic needs (grain, fish, cloth, furniture, oil, rubber)</td></tr>
+  <tr><td>Jobs for workers</td><td>up to 3: the share of workers with paid work, scaled by how well basic needs are met</td></tr>
+  <tr><td>Wages</td><td>−0.8 to +1.5: output per worker in the state against the continent's average</td></tr>
+  <tr><td>Luxuries</td><td>up to 1.2 where living standard is above 9 and luxuries are on sale</td></tr>
+  <tr><td>Railways</td><td>+1.2 a level</td></tr>
+  <tr><td>Working conditions</td><td>the working day and other methods of the plants there</td></tr>
+  <tr><td>Schooling, sanitation, hospitals</td><td>+1 for ${wkT('school')}, +1 for ${wkT('sanit')}, more from hospitals and unions</td></tr>
+  <tr><td>Factory smoke</td><td>down to −1.5 in heavy industrial towns (see the Factory smoke law)</td></tr>
+  <tr><td>Laws and public spending</td><td>each law's effect; Public works and Grand projects add up to +1 and +1.5</td></tr>
+  <tr><td>Taxes</td><td>−22 × (tax rate − 12%): low taxes 0, normal −1.8, high −4</td></tr>
+  <tr><td>Rising expectations</td><td>−0.065 for every year since 1838, up to −4: people want more as the century goes on</td></tr></table>
+  <p>Click a state for its own list of these parts.</p>
+  ${wkH4('population','Growth and migration')}
+  <p>Towns grow by (living standard − 8) × 0.006% a week: above 8 they grow, below it they shrink. People also drift toward neighbouring states whose living standard is more than 1 higher (across borders about a third as fast; Borders laws change that).</p>
+  <p>Below 5, ${wl('basics:unrest','unrest')} rises. A neglected border state below 6 may go over to a better-off neighbour.</p>
+  ${t?wkYou(`${esc(t.name)}, your capital`,`Living standard ${(t.sol||0).toFixed(1)}, heading for ${(t.tgt||0).toFixed(1)}. Biggest parts: ${(t.why||[]).filter(x=>Math.abs(x[1])>=.05).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,4).map(x=>`${esc(x[0])} ${x[1]>=0?'+':'−'}${Math.abs(x[1]).toFixed(1)}`).join(', ')}.`):''}`}},
+ {k:'unrest',t:'Unrest',ic:'unrest',s:'Why states grow restless, and how to calm them',kw:'unrest revolt break away riot strike decree keep the peace',h:()=>`
+  <p>A state whose ${wl('basics:sol','living standard')} is below 5 grows restless: unrest rises by 0.4% a week for every point below 5 (30% slower with ${wkT('unions')}). Above 5 it fades by 1% a week.</p>
+  <ul><li>Every 1% of unrest costs the state 0.4% of its output.</li>
+  <li>At 50% you are warned. At 100% the state rises in revolt and breaks away (never your capital).</li>
+  <li>Angry ${wl('basics:igs','interest groups')} with real clout stir unrest where they are strong: workers in industrial towns, landowners in the countryside.</li>
+  <li>The Press law changes how fast it rises: Censorship 40% slower, a Free press 20% faster.</li></ul>
+  ${wkH4('decree','What helps')}
+  <p>Raise living standards: more jobs, cheaper food, railways, lower taxes. A state decree helps quickly: <b>Relief works</b> adds 1.5 living standard; <b>Keep the peace</b> makes unrest fade three times as fast. Decrees cost money each week while they stand.</p>`},
+ {k:'igs',t:'Interest groups and laws',ic:'ig',s:'Clout, approval, moods and law campaigns',kw:'interest groups industrialists landowners workers clout approval mood pleased angry law campaign',h:()=>{const P=wkP();return`
+  <p>Three groups watch your government: ${GRP.map(g=>`<b style="color:var(--ig-${g.key}-t)">${icon('ig-'+g.key,15)} ${g.n}</b>`).join(', ')}.</p>
+  <p><b>Clout</b> is a group's share of political power. It comes from your economy: Industrialists from factory, mine and railway jobs and output; Landowners from farms and estates; Workers from the industrial towns. Some laws raise or lower it.</p>
+  <p><b>Approval</b> runs from −10 to +10. Each law a group likes or dislikes counts double its preference; conditions count too (taxes, idle factories, cheap grain, poverty, jobs for all). At <b>+4</b> a group is Pleased; at <b>−5</b> it is Angry.</p>
+  <table class="wk-tb"><tr><th>Group</th><th>Pleased</th><th>Angry</th></tr>${GRP.map(g=>`<tr><td>${icon('ig-'+g.key,15)} ${g.n}</td><td>${esc(g.good)}</td><td>${esc(g.bad)}</td></tr>`).join('')}</table>
+  <p>The effect scales with clout: a group with a third of the power acts at full strength (from 40% to 160%). A group angry for about six months marches with a demand.</p>
+  ${wkH4('scales','Changing a law')}
+  <p>Laws change through a <b>campaign</b>, one at a time, paid each week (£5k to £90k, growing with output). Its weekly chance of progress and its length depend on support: the clout of the groups that want the law minus those who oppose it. A campaign backed by little support can slip back. A law just passed stays settled for 26 weeks.</p>
+  <p>The laws: ${POL.map(c=>wkLaw(c.k)).join(' · ')}.</p>
+  ${P?wkYou('Your groups now',GRP.map(g=>{const v=(P.gm||{})[g.k]||0;return`${g.n}: <b style="color:${moodCol(v)}">${moodOf(v)}</b> (${v>=0?'+':'−'}${Math.abs(v)}), clout ${wkPct((P.clout||{})[g.k]||0)}`}).join(' · ')):''}`}},
+ {k:'research',t:'Research',ic:'research',s:'Research per week, what a discovery costs, and the queue',kw:'research discovery technology tech queue scholars university cost era frontier',h:()=>{const P=wkP();return`
+  <p>Your scholars earn <b>research</b> every week:</p>
+  <div class="wk-f">research a week = (1 + 0.045 × output<sup>0.75</sup> + people ÷ 3,000,000) × 1.25 with the Royal Observatory × (1 + bonuses)<br><span class="sm">Bonuses: the steam press +10%, public schooling +5%, research universities +5% and +6% per university level, and education and press laws.</span></div>
+  <p>A discovery's <b>cost</b> starts at its listed price and grows:</p>
+  <ul><li>with every discovery you have made since 1836 (the more you know, the dearer the next);</li>
+  <li>by 10% for every year it is ahead of its era;</li>
+  <li>by 25% for every discovery you lead the rest of the world by.</li></ul>
+  <p>Choose a field in Research and queue up to four more; prerequisites are queued for you. Scholars left idle for eight weeks take up the cheapest field themselves. You can also fund the universities: a lump sum for ten weeks' worth of research, once a quarter.</p>
+  <p>Discoveries open ${wl('basics:pms','production methods')}, buildings, laws and national decisions; each adds 12 ${wl('basics:prestige','prestige')}. There are ${TECH.length}, in three fields and five eras: see Discoveries in this encyclopedia.</p>
+  ${P?wkYou('Your research',`${rpWeek(P).toFixed(1)} a week · ${techN(P)} of ${TECH.length} discovered${P.cur&&TK[P.cur]?` · studying ${wkT(P.cur)}`:' · <span class="tn-warn" style="color:var(--warn)">scholars idle</span>'}.`):''}`}},
+ {k:'trade',t:'Trade and tariffs',ic:'trade',s:'Imports, exports, trade pacts and the Trade law',kw:'trade tariff import export pact free trade flows dividends abroad',h:()=>`
+  <p>There is one exchange, so you never trade goods by hand. Each week, a nation that makes more of a good than it uses exports the surplus, and nations short of it import, in proportion. The exchange and the good tooltips show who ships what to whom.</p>
+  ${wkH4('scales','The Trade law')}
+  <ul>${PK.trade.o.map(o=>`<li><b>${esc(o.n)}</b>: ${esc(o.d)}</li>`).join('')}</ul>
+  ${wkH4('pact','Trade pacts')}
+  <p>Sign up to ${typeof pactMax==='function'?pactMax():PACTMAX} trade pacts in Diplomacy (relations of 40 or better). Each pact adds 4% to the output of every plant you have; the telegraph makes it 6%, ocean steamships add 0.5% and customs unions 1.5% more, and ports up to 1.5%.</p>
+  <p>A pact also lets you build plants in the partner's states. They pay you dividends from their profit; the partner gains jobs and grows friendlier.</p>`},
+ {k:'diplomacy',t:'Diplomacy',ic:'diplomacy',s:'Relations, gifts, loans, pacts, buying land and claims',kw:'relations gift loan pact guarantee claim buy state hegemon',h:()=>`
+  <p><b>Relations</b> with each power run from −100 to +100. Each week they drift 1% of the way toward a resting level: +20 with a trade pact, +25 if you guarantee them, −10 if you share a border (+5 if not), and less if anyone dominates the continent.</p>
+  <ul><li><b>Gifts</b> raise relations by 18. They cost £300k or a tenth of the other power's weekly output, whichever is more, and one power can take a gift every 8 weeks.</li>
+  <li><b>Loans</b>: lend to a power that does not dislike you; it repays 112% over two years (+10 relations). Borrow from a rich power with relations of 20 or more: repaid over 104 weeks at 15% interest (9% with a central bank), at most two loans.</li>
+  <li><b>Trade pacts</b> need relations of 40 (see ${wl('basics:trade','Trade and tariffs')}). Friendly powers may offer one.</li>
+  <li><b>Guarantees</b> (relations 50, at most two) cost a little each week and deter rivals from pressing claims on that power.</li>
+  <li><b>Land</b>: buy unclaimed states next to yours; buy a state from a power short of money; or press a <b>claim</b> on a neighbour's state. A claim takes 26 weeks and succeeds if your ${wl('basics:prestige','prestige')} is 2.5 times theirs. Every other power grows wary.</li></ul>
+  <p>A power with 1.35 times the prestige of the next (and at least 500) becomes the <b>hegemon</b>: the others grow wary of it and may let pacts lapse.</p>`},
+ {k:'greatworks',t:'Great works',ic:'tower',s:'Four wonders, one of each in the world',kw:'great works wonder observatory palace canal railway',h:()=>{const P=wkP();return`
+  <p>Each great work can stand only once on Aurelith. The first power to finish it wins it; a beaten rival recovers half its outlay. A great work is worth 60 ${wl('basics:prestige','prestige')}. Start one from the Journal.</p>
+  <table class="wk-tb"><tr><th>Great work</th><th>Needs</th><th class="n">Cost</th><th class="n">Weeks</th><th>Effect</th><th>Built by</th></tr>${WON.map(w=>`<tr><td><b>${esc(w.n)}</b></td><td>${wkT(w.req)}</td><td class="n">${wkM(P&&typeof wonCost==='function'?wonCost(P,w):w.c)}</td><td class="n">${w.wk}</td><td>${esc(w.d)}</td><td>${WONBY[w.k]!==undefined&&NAT[WONBY[w.k]]?flag(NAT[WONBY[w.k]],18)+esc(NAT[WONBY[w.k]].short):'<span style="color:var(--dim)">nobody yet</span>'}</td></tr>`).join('')}</table>`}},
+ {k:'situations',t:'Situations and decisions',ic:'journal',s:'Journal situations with goals and deadlines; national decisions',kw:'situation journal entry deadline goals reward penalty decision decree event',h:()=>`
+  <p><b>Situations</b> appear in your Journal when something in the world calls for action: dear bread, smoky cities and more. Each has goals and a deadline. Meet the goals for a reward; let the deadline pass and a lasting penalty follows. The Journal shows how close each goal is.</p>
+  ${typeof JE!=='undefined'?`<table class="wk-tb"><tr><th>Situation</th><th>What it is about</th></tr>${JE.map(j=>`<tr><td>${icon(j.icon||'journal',15)} <b>${esc(j.title)}</b></td><td>${esc(j.desc||'')}${j.hint?`<br><span style="color:var(--dim)">${esc(j.hint)}</span>`:''}</td></tr>`).join('')}</table>`:''}
+  ${wkH4('decree','National decisions')}
+  <p>Decisions are large projects you choose to start: they cost money and weeks and leave a lasting effect. Some need a discovery, a coast or a date.</p>
+  ${typeof DCS!=='undefined'?`<table class="wk-tb"><tr><th>Decision</th><th>Needs</th><th>What it does</th></tr>${DCS.filter(d=>!d.arch||(wkP()&&d.arch===wkP().arch)).map(d=>`<tr><td>${icon(d.icon||'decree',15)} <b>${esc(d.n)}</b></td><td>${d.tech?wkT(d.tech):'—'}</td><td>${esc(d.d)}</td></tr>`).join('')}</table>`:''}
+  <p><b>Events</b> also arrive and pause the game with a choice. Read the effects under each option before you pick.</p>`},
+ {k:'archetypes',t:'Archetypes',ic:'flag',s:'The nine kinds of nation, their strengths and destinies',kw:'archetype nation trait destiny merchant forge granary',h:()=>`
+  <p>Every nation has an <b>archetype</b>: a character with three traits (two strengths and a weakness), starting laws and discoveries, and <b>destiny</b> ambitions only it can pursue. The computer powers build and research to suit theirs.</p>
+  ${typeof ARCH!=='undefined'?ARCH.map(a=>{const n=NAT.find(x=>x.arch===a.k);return`<div class="wk-op">${typeof archArt==='function'?`<div class="wk-ban">${archArt(WK_ARCH[a.k]||a.k,520)}</div>`:''}<div class="wk-oh">${icon(a.icon||'flag',18)}<b>${esc(a.n)}</b>${n?`<a href="#" class="wk-l" data-wiki="nat:${n.id}">${flag(n,18)}${esc(n.short)}</a>`:''}</div><div class="sm">${esc(a.desc)}</div>
+   <div class="wk-rc"><span class="wk-tag tn tn-pos">${icon('up',12)}${esc(a.strong)}</span><span class="wk-tag tn tn-neg">${icon('down',12)}${esc(a.weak)}</span></div><div class="sm" style="margin-top:5px">${esc(a.how||'')}</div></div>`}).join(''):''}`},
+ {k:'money',t:'Treasury, taxes and the budget',ic:'treasury',s:'Where your money comes from and where it goes',kw:'treasury money tax income expenses budget upkeep debt loan',h:()=>{const P=wkP();return`
+  <p>Each week your treasury gains its income and pays its costs. My nation shows the full weekly budget.</p>
+  ${wkH4('tax','Income')}
+  <ul><li><b>Taxes</b>: in each state, the tax rate × the value added not already taken by state-run works, plus a small head tax (£0.25k per 100,000 people at normal taxes). This is raised by 10%, then by discoveries (the civil service +8%, central banking +10%, the stock exchange +5%) and laws (tariffs +8%, free trade −4%, Laissez-faire −5%).</li>
+  <li><b>Gold mines</b>: half the value of the gold your mines sell to the mints.</li>
+  <li><b>State-run works</b>: a quarter of their value added.</li>
+  <li>Dividends from plants abroad, loan repayments, and events.</li></ul>
+  ${wkH4('coin','Costs')}
+  <ul><li>Administration: £2.2k a week for every state.</li><li>Public services: £0.12k a week per 100,000 people.</li><li>Building upkeep: £0.35k a week per building level.</li>
+  <li>Law upkeep (schools, central bank, censors), state decrees, a law campaign, public works, guarantees and loan repayments.</li></ul>
+  <p>The tax rate in the top bar trades money for ${wl('basics:sol','living standard')}: low 12% costs nothing, normal 20% costs 1.8, high 30% costs 4.</p>
+  <p>A treasury below −£300k is debt: living standards fall a little every week until you climb out.</p>
+  ${P?wkYou('Your treasury',`${wkM(P.treas)} · ${(P.inc||0)>=0?'+':'−'}${wkM(Math.abs(P.inc||0))} last week · taxes at ${Math.round((P.tax||.2)*100)}%.`):''}`}},
+ {k:'prestige',t:'Prestige and winning',ic:'prestige',s:'How prestige is counted; the highest in 1900 wins',kw:'prestige win score rank 1900 ambitions',h:()=>{const P=wkP();return`
+  <p>The century ends in 1900. The power with the most <b>prestige</b> then is the foremost power of Aurelith.</p>
+  <div class="wk-f">prestige = 1.5 × output<sup>0.75</sup> + people ÷ 150,000 + 12 per discovery + 4 per state + 60 per great work + prestige earned</div>
+  <p>Prestige is earned by fulfilling ambitions and destinies (the Journal), national decisions such as an exhibition, laws such as a free press, events, and pressing claims. Some things cost it: backing down from a claim, censorship.</p>
+  ${P?wkYou('Your standing',(()=>{const rk=[...NAT].filter(n=>!n.dead).sort((a,b)=>prestige(b)-prestige(a));return`Prestige ${f0(prestige(P))}, rank ${rk.indexOf(P)+1} of ${rk.length}. Leader: ${flag(rk[0],16)}${esc(rk[0].short)} with ${f0(prestige(rk[0]))}.`})()):''}`}},
+ {k:'tooltips',t:'Using tooltips',ic:'info',s:'Pinning tooltips and opening tooltips inside them',kw:'tooltip pin lock nested hover help',h:()=>`
+  <p>Hover over almost anything for a tooltip. Hold the mouse still for a second and the ring round the pin in its corner fills: the tooltip is now <b>pinned</b>. Move the mouse into it to read it, or to hover the goods, buildings and terms inside it for their own tooltips, up to three deep.</p>
+  <p>A pinned tooltip closes when the mouse has been away from it for a moment, when you press Escape, or when you click elsewhere. Click its gold pin to close it at once. Links inside it work; <b>Learn more</b> opens this encyclopedia at the right page.</p>
+  <p>On a touch screen, press and hold for a tooltip, then tap its pin to keep it.</p>`}];
+const WKBK=Object.fromEntries(WKB.map(x=>[x.k,x]));
+// production-method scan: which method options make or use each good, and which discoveries and laws open them
+let WKPM=null;
+function wkPm(){if(WKPM)return WKPM;const mk={},us={},byT={},byL={};for(const g of GK){mk[g]=[];us[g]=[]}
+  for(const k of BK){const gs=typeof PMG!=='undefined'&&PMG[k];
+    if(!gs){for(const g in B[k].out||{})if(mk[g]&&B[k].out[g]>0)mk[g].push({k,o:{n:B[k].n},grp:{g:'base'},q:B[k].out[g]});for(const g in B[k].in||{})if(us[g]&&B[k].in[g]>0)us[g].push({k,o:{n:B[k].n},grp:{g:'base'},q:B[k].in[g]});continue}
+    for(const grp of gs)for(const o of grp.o){for(const g in o.out||{})if(mk[g]&&+o.out[g]>0)mk[g].push({k,o,grp,q:+o.out[g]});for(const g in o.in||{})if(us[g]&&+o.in[g]>0)us[g].push({k,o,grp,q:+o.in[g]});
+      const r=o.req||{};for(const x of[].concat(r.tech||[]))(byT[x]=byT[x]||[]).push({k,o,grp});if(r.law){const c=String(r.law).split(':')[0];(byL[c]=byL[c]||[]).push({k,o,grp})}}}
+  return WKPM={mk,us,byT,byL}}
+function wkLawRule(spec){const[c,v]=String(spec).split(':');if(!PK[c]||!v)return esc(spec);if(v[0]==='!')return`not under ${wkLaw(c,v.slice(1))}`;return v.split('|').map(o=>wkLaw(c,o)).join(' or ')}
+function wkReq(o){const r=o&&o.req;if(!r)return'';const L=[];for(const x of[].concat(r.tech||[]))L.push(wkT(x));if(r.law)L.push(wkLawRule(r.law));if(r.arch&&typeof ARK!=='undefined'&&ARK[r.arch])L.push(`${esc(ARK[r.arch].n)} only`);if(r.geo)L.push('highland states');return L.join(' · ')}
+const wkGoods=(m,sign)=>Object.entries(m||{}).filter(([g,q])=>G[g]&&+q).map(([g,q])=>`<span class="wk-q">${goodIcon(g,15)}<a href="#" class="wk-l" data-wiki="good:${g}" data-good="${g}">${esc(G[g][0])}</a> <b>${sign&&+q>0?'+':''}${wkN(q)}</b></span>`).join(' ');
+const wkRole=g=>NEED[g]?['need','heart','Basic need','tn-pos']:LUX[g]?['lux','star','Luxury','tn-fame']:CONS[g]?['cons','construction','Building material','tn-info']:['ind','factory','Industrial input','tn-neutral'];
+function wkGood(g){const P=wkP(),base=G[g][1],p=isFinite(price[g])?price[g]:base,cat=typeof gcat==='function'?gcat(g):'raw',catN=((typeof GCATS!=='undefined'?GCATS:[]).find(x=>x[0]===cat)||[0,'Goods'])[1],ro=wkRole(g),S0=wkPm();
+  const s=lastS[g]||0,d=lastD[g]||0;
+  const grp=L=>{const by={};for(const x of L)(by[x.k]=by[x.k]||[]).push(x);return Object.entries(by)};
+  const mk=grp(S0.mk[g]),us=grp(S0.us[g]);
+  const row=([k,L],mk)=>`<tr${P&&lvls(P,k)?' class="me"':''}><td>${wkB(k)}${P&&lvls(P,k)?` <span style="color:var(--dim)">· you ${lvls(P,k)}</span>`:''}</td><td>${L.map(x=>`<span class="wk-q">${x.grp.g==='base'?'':'+'}${wkN(x.q)} · ${esc(x.o.n)}${x.o.req&&x.o.req.tech?' '+icon('lock',11):''}</span>`).join('<br>')}</td></tr>`;
+  let ls='';if(NEED[g]){const nw=Object.values(NEED).reduce((a,b)=>a+b,0);ls=`A basic need: about ${NEED[g]} a week for every 100,000 people, more as they grow richer. It is ${wkPct(NEED[g]/nw)} of the basic-needs basket, worth up to <b>+${(10*NEED[g]/nw).toFixed(1)}</b> ${wl('basics:sol','living standard')} everywhere when fully supplied.`}
+  else if(LUX[g])ls=`A luxury: bought by people whose living standard is above 9, adding up to 1.2 living standard between all luxuries.`;
+  else if(CONS[g])ls=`A building material: every construction site buys ${CONS[g]} a week for each £400k being built.`;
+  else ls='Households do not buy it: its price passes on to what it is made into.';
+  const dep=RAW.includes(g)?ST.filter(t=>t.res&&t.res[g]&&t.res[g].tot>0):[],mine=P?dep.filter(t=>t.owner===player):[];
+  return wkHead(typeof goodArt==='function'?goodArt(g,96):goodIcon(g,64),esc(G[g][0]),`${esc(catN)} · normal price £${base.toFixed(1)}`,wkTag(ro[2],ro[3],ro[1])+priceTag(g))+
+   `<div class="wk-mb">${player>=0?`<button class="wk-btn" data-wkgo="good:${g}">${icon('market',15)}Its exchange page</button>`:''}</div>`+
+   wkH4('market','On the exchange this week')+`<p>Price <b>£${p.toFixed(2)}</b>, ${wkPct(p/base)} of normal. Supply <b>${wkN(s)}</b>, demand <b>${wkN(d)}</b>${g==='gold'?'. The mints buy every ounce at a fixed price.':d>s*1.05?`: short by ${wkN(d-s)} a week, so the price is rising.`:s>d*1.05?`: a surplus of ${wkN(s-d)} a week, so the price is falling and its makers run below capacity.`:': in balance.'}</p>`+
+   (typeof gtSpark==='function'&&(PH[g]||[]).length>1?`<div style="max-width:520px;height:40px">${gtSpark(PH[g],base,typeof goodCol==='function'?goodCol(g):'#e3c27a')}</div><div class="sm" style="color:var(--dim)">Price over the last ${Math.min(104,(PH[g]||[]).length)} weeks; the dashed line is normal.</div>`:'')+
+   wkH4('heart','Who buys it')+`<p>${ls}</p>`+
+   (mk.length?wkH4('factory','Made by')+`<table class="wk-tb"><tr><th>Building</th><th>Per level, a week · method</th></tr>${mk.map(x=>row(x,1)).join('')}</table>`:'')+
+   (us.length?wkH4('gear','Used by')+`<table class="wk-tb"><tr><th>Building</th><th>Per level, a week · method</th></tr>${us.map(x=>row(x,0)).join('')}</table>`:'')+
+   (dep.length?wkH4('pickaxe','Deposits')+`<p>Found in ${dep.length} states of Aurelith${P?`; ${mine.length} of them are yours${mine.length?': '+mine.slice(0,8).map(t=>`${esc(t.name)} (${t.res[g].disc} of ${t.res[g].tot} known)`).join(', ')+(mine.length>8?'…':''):''}`:''}. See ${wl('basics:deposits','Deposits')}.</p>`:'')+
+   `<p class="sm" style="color:var(--dim)">${icon('lock',11)} marks a method that needs a discovery. Amounts with + add to the building's main method.</p>`}
+function wkBld(k){const d=B[k],P=wkP(),gs=typeof PMG!=='undefined'?PMG[k]:null,b0=gs?gs[0].o[0]:{in:d.in,out:d.out,emp:1},lv=P?lvls(P,k):0;let cur=null;try{cur=P&&typeof recipeN==='function'?recipeN(P,k):null}catch(e){}
+  const kind=d.svc?'Service building':d.res?'Works a natural resource':k==='rail'?'Infrastructure':'Factory';
+  const best=P?mineOf(P).filter(t=>t.b[k]).sort((a,b)=>b.b[k]-a.b[k])[0]:null;
+  const needs=[];if(d.tech)needs.push(`${icon('lock',13)} needs ${wkT(d.tech)}`);if(d.res)needs.push(`${icon('pickaxe',13)} a known deposit of ${wkG(d.res)}`);if(k==='fish')needs.push('a coast');if(d.max)needs.push(`at most ${d.max} level${d.max>1?'s':''} a state`);if(k==='exchange')needs.push('your capital');if(k==='levee')needs.push('farmland; built by decision or event');
+  return wkHead(typeof bArt==='function'?bArt(k,96):bIcon(k,64),esc(d.n),kind,wkTag(`${icon('coin',12)}${wkM(P?costOf(P,k):d.cost)}`)+wkTag(`${icon('timer',12)}${P?wkOf(P,k):d.wk} weeks`)+wkTag(`${icon('worker',12)}${wkN(d.emp)}k jobs a level`)+(lv?wkTag(`You have ${lv} level${lv>1?'s':''}`,'tn-info','nation'):''))+
+   `<div class="wk-mb">${best&&typeof openBldPage==='function'?`<button class="wk-btn" data-wkbp="${best.id}:${k}">${bIcon(k,15)}Its building page</button>`:''}${gs?`<button class="wk-btn" data-wiki="pm:${k}">${icon('gear',15)}Production methods</button>`:''}</div>`+
+   (d.sd?`<p>${esc(d.sd)}</p>`:'')+(needs.length?`<p>${needs.join(' · ')}</p>`:'')+
+   wkH4('gear','Recipe per level, a week (1836 method)')+`<div class="wk-rc">${wkGoods(b0.in)||'<span style="color:var(--dim)">no inputs</span>'}<i>→</i>${wkGoods(b0.out)||'<span style="color:var(--dim)">no goods: its effect is its service</span>'}</div>`+
+   (cur&&gs&&lv?wkH4('nation','Your methods today')+`<div class="wk-rc">${wkGoods(cur.in)||'<span style="color:var(--dim)">no inputs</span>'}<i>→</i>${wkGoods(cur.out)||'—'}<span style="color:var(--dim)">· ${wkN(cur.emp)}k jobs</span></div><p class="sm" style="color:var(--dim)">${Object.entries(cur.sel||{}).map(([g,o])=>{const G0=gs.find(x=>x.g===g),O=o&&o.n?o:G0&&G0.o.find(x=>x.k===o);return G0&&O?`${esc(G0.n)}: ${esc(O.n)}`:''}).filter(Boolean).join(' · ')}</p>`:'')+
+   (k==='rail'?`<p>Each level adds output to every plant in the state (see ${wl('basics:economy','How the economy works')}) and 1.2 living standard.</p>`:'')+
+   (gs?wkH4('gear','Choices')+`<p>${gs.map(G0=>`<b>${esc(G0.n)}</b>: ${G0.o.map(o=>esc(o.n)).join(', ')}`).join('<br>')}</p>`:'')+
+   wkBldWorld(k)}
+// who runs it, and where you could build it next (payback at today's prices)
+function wkBldWorld(k){const P=wkP(),by=NAT.filter(n=>!n.dead).map(n=>[n,lvls(n,k)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),tot=by.reduce((a,x)=>a+x[1],0);let h='';
+  h+=wkH4('globe','Across Aurelith')+(by.length?`<p>${tot} level${tot>1?'s':''} in all. ${by.slice(0,6).map(([n,v])=>`${flag(n,16)}${esc(n.short)} <b>${v}</b>`).join(' · ')}${by.length>6?' …':''}</p>`:'<p>Nobody has built one yet.</p>');
+  if(P&&!B[k].svc&&k!=='rail'&&typeof estProfit==='function'){const L=[];for(const t of mineOf(P)){const why=canBuild(P,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;let e=null;try{e=estProfit(P,t,k)}catch(er){}if(!e)continue;const pb=e.p>.05?costOf(P,k,t)/e.p:Infinity;L.push([t,e,pb,why,typeof glutWarn==='function'&&e.uf<glutWarn(P)])}
+    L.sort((a,b)=>(a[4]-b[4])||a[2]-b[2]);h+=wkH4('build','Where you could build it')+(L.length?`<table class="wk-tb"><tr><th>State</th><th class="n">Profit a week</th><th class="n">Pays back</th><th>Note</th></tr>${L.slice(0,6).map(([t,e,pb,why,gl])=>`<tr><td>${esc(t.name)}${t.b[k]?` <span style="color:var(--dim)">· has ${t.b[k]}</span>`:''}</td><td class="n" style="color:${e.p>0?'var(--pos)':'var(--neg)'}">${e.p>=0?'+':'−'}${wkM(Math.abs(e.p))}</td><td class="n">${pb<Infinity?`~${Math.round(pb)} wk`:'never'}</td><td>${gl?`<span style="color:var(--neg)">${icon('demand',12)} Glutted market: would run about ${Math.round(e.uf*100)}% of the time</span>${why||e.free===false?'<br>':''}`:''}${why?esc(why):e.free===false?'short of workers':''}</td></tr>`).join('')}</table><p class="sm" style="color:var(--dim)">At today's prices, with your methods. Build it from a state's panel or its Buildings screen.</p>`:'<p>None of your states can build it now.</p>')}
+  return h}
+function wkPmPage(k){const gs=PMG[k],P=wkP(),lv=P?lvls(P,k):0;let cur=null;try{cur=P&&typeof recipeN==='function'?recipeN(P,k):null}catch(e){}const sel={};for(const[g,o]of Object.entries((cur&&cur.sel)||{}))sel[g]=o&&o.k||o;
+  return wkHead(typeof bArt==='function'?bArt(k,96):bIcon(k,64),`${esc(B[k].n)}: methods`,`${gs.length} choice${gs.length>1?'s':''} · ${wl('bld:'+k,'the building')} · ${wl('basics:pms','how methods work')}`,'')+
+   gs.map(G0=>wkH4(G0.meta?'scroll':'gear',`${esc(G0.n)}${G0.meta?' <span style="font:12px Inter;color:var(--dim)">· house rule, changes at once</span>':''}`)+G0.o.map((o,i)=>{const on=(sel[G0.g]||G0.o[0].k)===o.k&&!!P&&lv>0,ok=!P||typeof pmOK!=='function'||pmOK(P,o),rq=wkReq(o);
+     const fx=[];if(o.om&&o.om!==1)fx.push(`output ×${o.om}`);if(o.im&&o.im!==1)fx.push(`inputs ×${o.im}`);if(o.emp&&o.emp!==1)fx.push(`jobs ×${o.emp}`);const f=o.fx||{};if(f.sol)fx.push(`living standard ${f.sol>0?'+':'−'}${Math.abs(f.sol)} a level`);if(f.smoke)fx.push(`smoke ${f.smoke>0?'+':'−'}${Math.abs(f.smoke)}`);if(f.treas)fx.push(`${wkPct(f.treas)} of value added to the treasury`);
+     return`<div class="wk-op${on?' on':''}${ok?'':' lk'}"><div class="wk-oh">${o.icon&&G[o.icon]?goodIcon(o.icon,17):icon(o.icon||'gear',17)}<b>${esc(o.n)}</b>${on?wkTag('In use','tn-pos','check'):''}${i===0?wkTag('1836'):''}${rq?`<span class="wk-tag">${ok?icon('check',12):icon('lock',12)}${rq}</span>`:''}</div><div class="sm">${esc(o.d||'')}</div>
+      ${G0.meta?'':`<div class="wk-rc">${wkGoods(o.in,G0.g!=='base')||''}${Object.keys(o.in||{}).length&&Object.keys(o.out||{}).length?'<i>→</i>':''}${wkGoods(o.out,G0.g!=='base')}</div>`}${fx.length?`<div class="wk-rc" style="color:var(--dim)">${fx.join(' · ')}</div>`:''}</div>`}).join('')).join('')}
+function wkLawPage(c){const L=PK[c],P=wkP(),cur=P?pol(P,c):lawDef(c),S0=wkPm(),pm=S0.byL[c]||[];
+  return wkHead(icon('law-'+c,64),esc(L.n),`Law · ${wl('basics:igs','how laws change')}`,P?wkTag('In force: '+esc(lawName(c,cur)),'tn-info','check'):'')+
+   `<div class="wk-mb">${P?`<button class="wk-btn" data-wkgo="scr:pol">${icon('politics',15)}Open Policies</button>`:''}</div>`+
+   L.o.map(o=>{const st=GRP.map(g=>[g,(g.pref[c]||{})[o.k]||0]).filter(x=>x[1]),lk=P&&typeof lawLock==='function'?lawLock(P,c,o.k):'';
+    return`<div class="wk-op${o.k===cur&&P?' on':''}${lk?' lk':''}"><div class="wk-oh">${icon('law-'+c,17)}<b>${esc(o.n)}</b>${o.k===cur&&P?wkTag('In force','tn-pos','check'):''}${(o.req||[]).length?`<span class="wk-tag">${lk?icon('lock',12):icon('check',12)}needs ${o.req.map(wkT).join(' and ')}</span>`:''}</div><div class="sm">${esc(o.d)}</div>
+     ${st.length?`<div class="wk-rc">${st.map(([g,v])=>`<span class="wk-tag tn ${v>0?'tn-pos':'tn-neg'}">${icon('ig-'+g.key,12)}${g.n} ${v>0?'like it':'dislike it'} (${v>0?'+':'−'}${Math.abs(v*2)})</span>`).join('')}</div>`:''}</div>`}).join('')+
+   (pm.length?wkH4('gear','Methods tied to this law')+`<table class="wk-tb"><tr><th>Method</th><th>Allowed</th><th>In</th></tr>${(()=>{const by={};for(const x of pm){const key=x.o.n+'|'+x.o.req.law;(by[key]=by[key]||{o:x.o,ks:[]}).ks.push(x.k)}return Object.values(by).map(v=>`<tr><td><b>${esc(v.o.n)}</b></td><td>${wkLawRule(v.o.req.law)}</td><td>${v.ks.map(k=>`<a href="#" class="wk-l" data-wiki="pm:${k}" data-tip="${esc(B[k].n)}">${bIcon(k,16)}</a>`).join(' ')}</td></tr>`).join('')})()}</table>`:'')}
+function wkTech(k){const x=TK[k],P=wkP(),S0=wkPm(),pm=S0.byT[k]||[],next=TECH.filter(y=>y.req.includes(k)),st=P&&typeof techState==='function'?techState(P,k):'';
+  const stw={done:['Discovered','tn-pos','check'],cur:['Studying now','tn-info','research'],queued:['Queued','tn-info','queue'],open:['Open to study','tn-neutral','research'],locked:['Locked','tn-warn','lock']}[st];
+  const bl=BK.filter(b=>B[b].tech===k),lw=[];for(const c of POL)for(const o of c.o)if((o.req||[]).includes(k))lw.push(wkLaw(c.k,o.k));const dc=((x.unlocks||{}).decisions||[]).map(d=>typeof DCK!=='undefined'&&DCK[d]?esc(DCK[d].n):d);const wn=WON.filter(w=>w.req===k);
+  return wkHead(typeof tcArt==='function'?tcArt(x.cat||'production',96):icon('tc-'+x.cat,64),esc(x.n),`${esc((TECH_CATS.find(c=>c.k===x.cat)||{n:''}).n)} · era ${x.era}: ${esc(TECH_ERAS[x.era].n)} (from ${TECH_ERAS[x.era].y})`,
+     (stw?wkTag(stw[0],stw[1],stw[2]):'')+wkTag(`${icon('rp',12)}${P&&typeof techCost==='function'?f0(techCost(P,x)):x.c} research${P?' for you now':''}`))+
+   `<div class="wk-mb">${P?`<button class="wk-btn" data-wkgo="scr:tech">${icon('research',15)}Open Research</button>`:''}</div><p>${esc(x.d)}</p>`+
+   `<p>${x.req.length?`Needs ${x.req.map(wkT).join(' and ')}.`:'No earlier discoveries needed.'}${next.length?` Leads to ${next.map(y=>wkT(y.k)).join(', ')}.`:''}</p>`+
+   (bl.length||lw.length||dc.length||wn.length?wkH4('star','Opens')+`<ul>${bl.map(b=>`<li>Building: ${wkB(b)}</li>`).join('')}${lw.map(l=>`<li>Law: ${l}</li>`).join('')}${dc.map(d=>`<li>Decision: ${d}</li>`).join('')}${wn.map(w=>`<li>Great work: ${esc(w.n)}</li>`).join('')}</ul>`:'')+
+   (pm.length?wkH4('gear','Production methods it opens')+`<table class="wk-tb"><tr><th>Method</th><th>In</th></tr>${(()=>{const by={};for(const y of pm){const key=y.o.n+'|'+(y.grp.n||'');(by[key]=by[key]||{y,ks:[]}).ks.push(y.k)}return Object.values(by).map(v=>`<tr><td><b>${esc(v.y.o.n)}</b> <span style="color:var(--dim)">· ${esc(v.y.grp.n||'')}</span></td><td>${v.ks.length===1?wkB(v.ks[0]):v.ks.map(k=>`<a href="#" class="wk-l" data-wiki="pm:${k}" data-tip="${esc(B[k].n)}">${bIcon(k,16)}</a>`).join(' ')}</td></tr>`).join('')})()}</table>`:'')+
+   `<p class="sm" style="color:var(--dim)">The cost grows with every discovery you have made, by 10% for each year ahead of its era, and by 25% for each discovery you lead the world by. See ${wl('basics:research','Research')}.</p>`}
+function wkNat(id){const n=NAT[id];if(!n)return'<p>No such nation.</p>';const a=typeof archOf==='function'?archOf(n):null,P=wkP(),rk=[...NAT].filter(x=>!x.dead).sort((x,y)=>prestige(y)-prestige(x)).indexOf(n)+1;
+  const top=GK.map(g=>[g,prodOf(n,g)]).filter(x=>x[1]>.5).sort((x,y)=>y[1]*price[y[0]]-x[1]*price[x[0]]).slice(0,6);
+  return wkHead(flag(n,88),esc(n.name)+(n.id===player?' <span style="font:600 13px Inter;color:var(--info)">· you</span>':''),a?`${icon(a.icon||'flag',14)} ${esc(a.n)}`:'',wkTag(`${icon('prestige',12)}${f0(prestige(n))} prestige · rank ${rk}`,'tn-fame')+wkTag(`${icon('map',12)}${mineOf(n).length} states`)+wkTag(`${icon('population',12)}${popS(n.pop||0)}`)+wkTag(`${icon('gdp',12)}${wkM(n.gdp||0)}/wk`)+wkTag(`${icon('sol',12)}living ${(n.sol||0).toFixed(1)}`)+(P&&n!==P?wkTag(`relations ${Math.round(relOf(n))}`,Math.round(relOf(n))>=30?'tn-pos':relOf(n)<=-10?'tn-neg':'tn-neutral','diplomacy'):''))+
+   (a&&typeof archArt==='function'?`<div class="wk-ban">${archArt(WK_ARCH[a.k]||a.k,640)}</div>`:'')+
+   (a?`<p>${esc(a.desc)}</p><div class="wk-rc"><span class="wk-tag tn tn-pos">${icon('up',12)}${esc(a.strong)}</span><span class="wk-tag tn tn-neg">${icon('down',12)}${esc(a.weak)}</span></div><p style="margin-top:8px">${esc(a.how||'')}</p>`+
+     ((a.traits||[]).length?wkH4('star','Traits')+a.traits.map(t=>`<div class="wk-op"><div class="wk-oh">${icon(t.icon||'star',16)}<b>${esc(t.name)}</b></div><div class="sm">${esc(t.desc)}</div></div>`).join(''):''):'')+
+   wkH4('scales','Laws')+`<p>${POL.map(c=>`${wkLaw(c.k,pol(n,c.k))}`).join(' · ')}</p>`+
+   wkH4('research','Discoveries')+`<p>${techN(n)} of ${TECH.length}.${n.cur&&TK[n.cur]&&(n.id===player||rk)?` Studying ${wkT(n.cur)}.`:''}</p>`+
+   (top.length?wkH4('factory','Main products')+`<p>${top.map(([g,q])=>wkG(g,q)).join(' · ')} <span style="color:var(--dim)">a week</span></p>`:'')+
+   `<p>${wl('basics:archetypes','All archetypes')} · ${wl('basics:diplomacy','Diplomacy')}</p>`}
+function wkHome(){const P=wkP(),c=(id,art,t,s)=>`<a href="#" class="wk-card" data-wiki="${id}">${art}<div><b>${t}</b><span>${s}</span></div></a>`;
+  return`<div class="wk-hd"><div class="wk-art">${icon('book',64)}</div><div><div class="wk-ti">The Encyclopedia of Aurelith</div><div class="wk-sub">How the economy, politics and diplomacy of the game work, in plain words. Search on the left, or start here.</div></div></div>`+
+   wkH4('book','Start here')+`<div class="wk-grid">${['economy','prices','supply','construction','pms','sol','igs','tooltips'].map(k=>c('basics:'+k,ringIcon(WKBK[k].ic,38),esc(WKBK[k].t),esc(WKBK[k].s))).join('')}</div>`+
+   wkH4('market','Goods')+`<div class="wk-grid">${GK.map(g=>c('good:'+g,typeof goodArt==='function'?goodArt(g,40):goodIcon(g,32),esc(G[g][0]),`Normal £${G[g][1].toFixed(1)} · now £${(price[g]||G[g][1]).toFixed(1)}`)).join('')}</div>`+
+   wkH4('factory','Buildings')+`<div class="wk-grid">${BK.map(k=>c('bld:'+k,typeof bArt==='function'?bArt(k,40):bIcon(k,32),esc(B[k].n),B[k].res?'Works '+esc(G[B[k].res][0].toLowerCase()):B[k].svc?'Service':Object.keys(B[k].out||{}).map(g=>esc(G[g][0])).join(', ')||'Infrastructure')).join('')}</div>`+
+   wkH4('flag','Nations')+`<div class="wk-grid">${NAT.filter(n=>!n.dead).map(n=>c('nat:'+n.id,flag(n,36),esc(n.short)+(n.id===player?' (you)':''),typeof archOf==='function'&&archOf(n)?esc(archOf(n).n):'')).join('')}</div>`}
+// the index: every page with its category, title and words to search
+function wikiTopics(){const L=[];for(const b of WKB)L.push({id:'basics:'+b.k,t:b.t,cat:'basics',ic:b.ic,s:b.s,kw:b.kw||''});
+  for(const g of GK)L.push({id:'good:'+g,t:G[g][0],cat:'good',kw:g+' '+wkRole(g)[2]});
+  for(const k of BK)L.push({id:'bld:'+k,t:B[k].n,cat:'bld',kw:k+' '+Object.keys(B[k].out||{}).map(g=>G[g][0]).join(' ')+' '+(B[k].res||'')});
+  if(typeof PMG!=='undefined')for(const k in PMG)if(B[k])L.push({id:'pm:'+k,t:B[k].n,cat:'pm',kw:PMG[k].map(G0=>G0.n+' '+G0.o.map(o=>o.n).join(' ')).join(' ')});
+  for(const c of POL)L.push({id:'law:'+c.k,t:c.n,cat:'law',kw:c.o.map(o=>o.n).join(' ')});
+  for(const x of TECH)L.push({id:'tech:'+x.k,t:x.n,cat:'tech',kw:x.cat+' '+x.d});
+  for(const n of NAT)if(!n.dead)L.push({id:'nat:'+n.id,t:n.short,cat:'nat',kw:n.name+' '+(typeof archOf==='function'&&archOf(n)?archOf(n).n:'')});
+  return L}
+function wikiTitle(id){if(id==='home')return'Contents';const[c,k]=String(id).split(':');return c==='basics'?(WKBK[k]||{}).t||'':c==='good'?(G[k]||[''])[0]:c==='bld'?(B[k]||{}).n||'':c==='pm'?(B[k]?B[k].n+': methods':''):c==='law'?(PK[k]||{}).n||'':c==='tech'?(TK[k]||{}).n||'':c==='nat'?(NAT[k]?NAT[k].short:''):''}
+function wkHTML(id){const[c,k]=String(id).split(':');try{
+  if(c==='basics'&&WKBK[k])return wkHead(ringIcon(WKBK[k].ic,72),esc(WKBK[k].t),esc(WKBK[k].s),'')+WKBK[k].h();
+  if(c==='good'&&G[k])return wkGood(k);if(c==='bld'&&B[k])return wkBld(k);if(c==='pm'&&typeof PMG!=='undefined'&&PMG[k])return wkPmPage(k);
+  if(c==='law'&&PK[k])return wkLawPage(k);if(c==='tech'&&TK[k])return wkTech(k);if(c==='nat'&&NAT[k])return wkNat(+k);
+  }catch(e){console.error('wiki',id,e);return`<p>This page could not be drawn.</p>`}return wkHome()}
+// search: title first, then the words of the page (basics bodies are indexed the first time you search)
+function wkSearch(q){q=q.trim().toLowerCase();if(!q)return[];const T=wikiTopics(),ws=q.split(/\s+/);
+  if(!WK.txt){WK.txt={};for(const b of WKB){let h='';try{h=b.h()}catch(e){}WK.txt['basics:'+b.k]=(b.s+' '+h).replace(/<[^>]+>/g,' ').toLowerCase()}}
+  const R=[];for(const x of T){const t=x.t.toLowerCase(),kw=(x.kw+' '+(WK.txt[x.id]||'')).toLowerCase();let s=0;
+    if(t===q)s=200;else if(t.startsWith(q))s=120;else if(t.includes(q))s=90;else if(t.split(/[\s:-]+/).some(w=>w.startsWith(ws[0])))s=70;
+    if(!s){if(ws.every(w=>t.includes(w)||kw.includes(w)))s=30+(ws.every(w=>x.kw.toLowerCase().includes(w))?10:0);else continue}
+    if(x.cat==='basics')s+=5;R.push([s,x])}
+  return R.sort((a,b)=>b[0]-a[0]||a[1].t.localeCompare(b[1].t)).slice(0,40).map(r=>r[1])}
+function wkResolve(topic){topic=String(topic||'home').trim();if(topic==='home')return topic;
+  if(topic.includes(':')){const[c,k]=topic.split(':');if(c==='basics'&&WKBK[k]||c==='good'&&G[k]||c==='bld'&&B[k]||c==='pm'&&typeof PMG!=='undefined'&&PMG[k]||c==='law'&&PK[k]||c==='tech'&&TK[k]||c==='nat'&&NAT[k])return c+':'+k;topic=k||c}
+  if(WKBK[topic])return'basics:'+topic;if(G[topic])return'good:'+topic;if(B[topic])return'bld:'+topic;if(TK[topic])return'tech:'+topic;if(PK[topic])return'law:'+topic;
+  const r=wkSearch(topic);return r.length?r[0].id:'home'}
+const wkIc=x=>x.cat==='good'?goodIcon(x.id.slice(5),15):x.cat==='bld'||x.cat==='pm'?bIcon(x.id.split(':')[1],15):x.cat==='tech'&&TK[x.id.slice(5)]?icon('tc-'+TK[x.id.slice(5)].cat,15):x.cat==='law'?icon('law-'+x.id.slice(4),15):x.cat==='nat'&&NAT[x.id.slice(4)]?flag(NAT[x.id.slice(4)],16):icon(x.ic||'book',15);
+function wkNavHTML(){const T=wikiTopics(),cur=WK.cur;
+  if(WK.q.trim()){const R=wkSearch(WK.q),q=WK.q.trim(),hl=t=>{const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))};
+    return`<div class="wk-rh">${R.length?`<b>${R.length}</b> page${R.length>1?'s':''} for “${esc(q)}”`:`Nothing found for “${esc(q)}”. Try a good, a building or a word such as <i>wages</i>.`}</div>`+R.map(x=>`<a href="#" class="wk-li${x.id===cur?' on':''}" data-wiki="${x.id}">${wkIc(x)}<span>${hl(x.t)}</span><small>${esc((WK_CATS.find(c=>c[0]===x.cat)||[0,''])[1])}</small></a>`).join('')}
+  return`<a href="#" class="wk-li${cur==='home'?' on':''}" data-wiki="home">${icon('book',15)}<span>Contents</span></a>`+WK_CATS.map(([c,n,ic])=>{const L=T.filter(x=>x.cat===c),op=!!WK.open[c]||cur.startsWith(c+':');
+    return`<button type="button" class="wk-ch" data-wkc="${c}" aria-expanded="${op}"><i>›</i>${icon(ic,15)}${n}<em>${L.length}</em></button>${op?L.map(x=>`<a href="#" class="wk-li${x.id===cur?' on':''}" data-wiki="${x.id}">${wkIc(x)}<span>${esc(x.t)}</span></a>`).join(''):''}`}).join('')}
+function wkCrumb(){const id=WK.cur;if(id==='home')return'<b>Contents</b>';const c=id.split(':')[0],cn=(WK_CATS.find(x=>x[0]===c)||[0,''])[1];return`<a data-wiki="home">Contents</a>›<a data-wkc2="${c}">${cn}</a>›<b>${esc(wikiTitle(id))}</b>`}
+function wkRender(){const m=$('wiki');if(!m)return;
+  if(!m.querySelector('.wk')){m.innerHTML=`<h2>Encyclopedia</h2><div class="wk"><nav class="wk-side" aria-label="Encyclopedia topics"><label class="wk-sr"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input id="wkQ" type="search" placeholder="Search: prices, steel, unrest…" autocomplete="off" spellcheck="false" aria-label="Search the encyclopedia"></label>
+     <button type="button" class="wk-tg" id="wkTg" aria-expanded="false">${icon('book',15)}Topics</button><div class="wk-nav" id="wkNav"></div></nav>
+     <article class="wk-main"><div class="wk-bar"><button type="button" id="wkBk" aria-label="Back" data-tip="Back">‹</button><button type="button" id="wkFw" aria-label="Forward" data-tip="Forward">›</button><div class="wk-cr" id="wkCr"></div><button type="button" class="wk-from" id="wkFrom" hidden></button></div><div class="wk-pg" id="wkPg" tabindex="-1"></div></article></div>`;
+    const q=$('wkQ');q.addEventListener('input',()=>{WK.q=q.value;m.querySelector('.wk').classList.toggle('q-on',!!WK.q.trim());$('wkNav').innerHTML=wkNavHTML();$('wkNav').scrollTop=0});
+    q.addEventListener('keydown',e=>{if(e.key==='Enter'){const a=$('wkNav').querySelector('[data-wiki]:not([data-wiki="home"])');if(a&&WK.q.trim()){e.preventDefault();openWiki(a.dataset.wiki)}}
+      else if(e.key==='Escape'){e.stopPropagation();if(q.value){q.value='';WK.q='';m.querySelector('.wk').classList.remove('q-on');$('wkNav').innerHTML=wkNavHTML()}else q.blur()}});
+    $('wkBk').onclick=()=>{if(!WK.back.length)return;WK.fwd.push(WK.cur);WK.cur=WK.back.pop();wkDraw()};
+    $('wkFw').onclick=()=>{if(!WK.fwd.length)return;WK.back.push(WK.cur);WK.cur=WK.fwd.pop();wkDraw()};
+    $('wkFrom').onclick=()=>{const f=WK.from;WK.from=null;if(!f)return;
+      if(f.bp){const u=f.under;if(u&&u.scr&&SCR[u.scr])openScreen(u.scr);else closeScreen('wiki');if(typeof openBldPage==='function')openBldPage(f.bp[0],f.bp[1])}
+      else if(f.scr&&SCR[f.scr])openScreen(f.scr)};
+    $('wkTg').onclick=()=>{const w=m.querySelector('.wk'),on=w.classList.toggle('side-on');$('wkTg').setAttribute('aria-expanded',on)};
+    m.addEventListener('click',e=>{const c=e.target.closest('[data-wkc]');if(c){WK.open[c.dataset.wkc]=!(c.getAttribute('aria-expanded')==='true');if(!WK.open[c.dataset.wkc]&&WK.cur.startsWith(c.dataset.wkc+':'))WK.open[c.dataset.wkc]=0;$('wkNav').innerHTML=wkNavHTML();return}
+      const c2=e.target.closest('[data-wkc2]');if(c2){e.preventDefault();WK.open[c2.dataset.wkc2]=1;WK.q='';$('wkQ').value='';m.querySelector('.wk').classList.add('side-on');m.querySelector('.wk').classList.remove('q-on');$('wkNav').innerHTML=wkNavHTML();return}
+      const g=e.target.closest('[data-wkgo]');if(g){const v=g.dataset.wkgo;if(v.startsWith('good:')&&typeof goodPanel==='function'&&player>=0)goodPanel(v.slice(5));else if(v.startsWith('scr:'))openScreen(v.slice(4));return}
+      const bp=e.target.closest('[data-wkbp]');if(bp&&typeof openBldPage==='function')openBldPage(bp.dataset.wkbp)})}
+  wkDraw()}
+function wkDraw(){const m=$('wiki');if(!m||!$('wkPg'))return;const w=m.querySelector('.wk');
+  $('wkPg').innerHTML=wkHTML(WK.cur)+`<div class="wk-ft">${player>=0?`Live figures as of ${esc($('date')?$('date').textContent:'')}. `:''}Hover over goods, buildings and discoveries for their cards; hold still to pin them.</div>`;$('wkPg').scrollTop=0;
+  $('wkNav').innerHTML=wkNavHTML();$('wkCr').innerHTML=wkCrumb();$('wkBk').disabled=!WK.back.length;$('wkFw').disabled=!WK.fwd.length;
+  {const fb=$('wkFrom');if(fb){fb.hidden=!WK.from;if(WK.from){fb.innerHTML=`‹ Back to ${esc(WK.from.t)}`;fb.dataset.tip=`<b>Back to ${esc(WK.from.t)}</b>Close the encyclopedia and return where you were.`}}}
+  if(innerWidth<=760&&w)w.classList.remove('side-on');
+  const on=$('wkNav').querySelector('.wk-li.on');if(on&&!WK.q.trim()){const nr=$('wkNav').getBoundingClientRect(),r=on.getBoundingClientRect();if(r.top<nr.top||r.bottom>nr.bottom)$('wkNav').scrollTop+=r.top-nr.top-nr.height/3}}
+function openWiki(topic){const id=wkResolve(topic);tpClose(0);if(typeof tipHide==='function')tipHide();{const mt=document.getElementById('tip');if(mt){mt.style.display='none';mt._t=null}}
+  const open=$('wiki')&&$('wiki').style.display==='block';
+  // remember where the player came from, so the encyclopedia can offer the way back
+  if(!open){WK.from=null;const so=scrOpen();if(so&&so!=='wiki'&&SCR[so])WK.from={scr:so,t:($('scrT')&&$('scrT').textContent.trim())||SCR[so][2]};}
+  if(typeof BP!=='undefined'&&BP.open&&B[BP.k]){if(!open)WK.from={bp:[BP.home??BP.sid,BP.k],t:B[BP.k].n+(BP.sid!=null&&S[BP.sid]?' in '+S[BP.sid].name:''),under:WK.from};if(typeof closeBldPage==='function')closeBldPage()}if(id!==WK.cur){WK.back.push(WK.cur);if(WK.back.length>60)WK.back.shift();WK.fwd=[];WK.cur=id}
+  if(!open)openScreen('wiki');else wkDraw();return id}
+// the screen, the rail button, the band's book button, data-wiki links anywhere
+{const a=document.createElement('aside');a.id='wiki';$('scrBody').appendChild(a);if(!SIDE.includes('wiki'))SIDE.push('wiki');
+ SCR.wiki=['bWiki','book','Encyclopedia',()=>wkRender()];
+ new MutationObserver(()=>{scrSync();document.body.classList.toggle('wk-on',a.style.display==='block');if(a.style.display!=='block')WK.from=null;wkBand()}).observe(a,{attributes:true,attributeFilter:['style']});
+ const b=document.createElement('button');b.id='bWiki';b.className='rs';b.dataset.ic='book';b.setAttribute('aria-label','Encyclopedia');
+ b.innerHTML=`<span class="rb-ic">${icon('book',18)}</span><span class="rs-l">Encyclopedia</span>`;b.dataset.tip=b.dataset.tip0='<b>Encyclopedia</b>How everything in the game works, with a page for every good, building, method, law and discovery';
+ const h=$('bHelp');if(h)h.before(b);else($('railSys')||$('ctrl')).appendChild(b);
+ b.onclick=()=>{if($('railSys'))$('railSys').classList.remove('open');if(a.style.display==='block')closeScreen('wiki');else openWiki(WK.cur||'home')};
+ const x=$('scrX');if(x){x.insertAdjacentHTML('beforebegin',`<button type="button" class="scr-wk" id="scrWk" aria-label="Learn more about this screen">${icon('book',17)}</button>`);$('scrWk').onclick=()=>{const id=scrOpen();openWiki(WK_SCR[id]||'home')}}}
+function wkBand(){const b=$('scrWk');if(!b)return;const id=scrOpen(),t=WK_SCR[id];b.hidden=!t;if(t)b.dataset.tip=`<b>Learn more</b>${esc(wikiTitle(t))}, in the encyclopedia`}
+{const mo=new MutationObserver(wkBand);for(const k of SIDE)if($(k))mo.observe($(k),{attributes:true,attributeFilter:['style']})}
+document.addEventListener('click',e=>{const el=e.target&&e.target.closest?e.target.closest('[data-wiki]'):null;if(!el||e.button)return;
+  const ins=e.target.closest('a,button,input,select,[role=button]');if(ins&&ins!==el&&el.contains(ins))return; // a control inside a wiki-tagged card keeps its click
+  e.preventDefault();e.stopPropagation();openWiki(el.dataset.wiki)},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-wiki]:not(a):not(button)')){e.preventDefault();e.stopPropagation();openWiki(e.target.dataset.wiki)}},true);
+// "Learn more" on the law groups (Policies) and the building page
+{const pl=$('pol');if(pl)new MutationObserver(()=>{for(const h of pl.querySelectorAll('.pg-law .pg-lh')){if(h.querySelector('.tp-lk'))continue;const lw=h.closest('.pg-law'),b=lw&&lw.querySelector('[data-ps]');if(!b)continue;
+   h.insertAdjacentHTML('beforeend',`<span class="tp-lk" role="button" tabindex="0" data-wiki="law:${esc(b.dataset.ps)}" aria-label="Learn more about this law" data-tip="<b>Learn more</b>Every option, who wants it, and the methods it allows">${icon('book',14)}</span>`)}}).observe(pl,{childList:true})}
+if(typeof bpHead==='function'){const h0=bpHead;bpHead=function(k){const r=h0.apply(this,arguments);return B[k]?r.replace('<div class="bp-tags">',`<div class="bp-tags"><span class="tp-lk" role="button" tabindex="0" data-wiki="bld:${k}">${icon('book',13)}Learn more</span>`):r}}
+Object.assign(window,{openWiki,wikiLink,wikiTopics,wikiTitle,tpWikiFor,tpPinned,tpCloseAll});
 /* ---- end js-tips ---- */
 /* @@SLOT js-tut: package tut puts its new top-level code here */
 /* ---- end js-tut ---- */
