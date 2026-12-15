@@ -530,6 +530,257 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 
 <style id="css-screens">
 /* @@SLOT css-screens: package screens puts its CSS here */
+/* ===== screens: shared pieces (stat tiles, charts, rings) ===== */
+#scrBody h3 .ic,#panel h3 .ic{width:15px;height:15px;color:var(--brassHi);margin-right:-2px}
+#scrBody h3 .h3n,#panel h3 .h3n{order:3;font:700 10.5px Inter;letter-spacing:.04em;padding:1px 7px;border-radius:8px;background:#c9a24f26;color:var(--acc);box-shadow:inset 0 0 0 1px #c9a24f44}
+#market,#nat{container-type:inline-size}
+.st-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 16px}
+@container (min-width:480px){.st-g.c6{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:660px){.st-g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (min-width:1000px){.st-g.c6{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.st-t{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border-radius:4px;background:linear-gradient(180deg,#ffffff0d,#ffffff02 60%),#0b12178c;box-shadow:inset 0 0 0 1px #8a6b3577,inset 0 1px 0 #ffffff14,0 2px 6px #0006}
+.st-t .ic-ring{flex:none}
+.st-v{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+.st-v>b{font:700 19px/1.1 Spectral,serif;color:#f6e6bb;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+.st-v>span{font:700 9.5px Inter;letter-spacing:.11em;text-transform:uppercase;color:var(--label);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-v>small{font-size:11.5px;line-height:1.25;color:var(--dim);margin-top:2px}
+.st-m{display:block;position:relative;width:100%;max-width:110px;height:5px;margin-top:5px;border-radius:3px;background:#05090c;box-shadow:inset 0 1px 1px #000,0 0 0 1px #9c7a3c88;overflow:hidden}
+.st-m>i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;box-shadow:inset 0 1px 0 #ffffff55}
+.ch{display:block;width:100%;height:auto;border-radius:4px;background:radial-gradient(ellipse at 50% 0,#ffffff08,transparent 70%),#05090c80;box-shadow:inset 0 0 0 1px #8a6b3555,inset 0 2px 8px #000a}
+.ch-g{stroke:#ffffff14;stroke-width:1}
+.ch-b{stroke:#e3c27a99;stroke-width:1.2;stroke-dasharray:5 4}
+.ch-t{fill:#a99f8a;font:600 10.5px Inter,sans-serif}
+.ch-bt{fill:#e3c27a}
+.ch-empty{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:4px;border:1px dashed #c9a24f55;background:#00000026;color:var(--dim);font-size:13px;line-height:1.45}
+.ch-empty .ic{flex:none;color:var(--brass)}
+.ch-empty.big{padding:22px 20px}.ch-empty.big b{display:block;font:700 17px Spectral,serif;color:#f3dfae;margin-bottom:3px}
+.dn{flex:none;display:block;filter:drop-shadow(0 3px 6px #000a)}
+.dn-b{font:700 19px Spectral,serif;fill:#f6e6bb}
+.dn-s{font:700 7px Inter;fill:#cbb07a;letter-spacing:.08em;text-transform:uppercase}
+.gx-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 5px;border-radius:10px;font:600 11px/1.3 Inter;color:var(--ink);background:#00000059;box-shadow:inset 0 0 0 1px #c9a24f55;white-space:nowrap}
+.gx-chip.warn{color:#f2c08a;box-shadow:inset 0 0 0 1px #e3a55a77}
+.gx-chip .ic{color:var(--acc)}.gx-chip.warn .ic{color:var(--warn)}
+.gx-note{margin:-2px 0 10px}
+.up{color:var(--good)!important}.dn-c,.dn:not(svg){color:var(--bad)!important}
+/* ===== grand exchange ===== */
+.gx-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11.5px;color:var(--dim);margin:-4px 0 2px}
+.gx-leg span{display:inline-flex;align-items:center;gap:5px}
+.gx-leg i{display:inline-block;width:14px;height:6px;border-radius:3px}
+.gx-leg .lg-s{background:linear-gradient(90deg,#3f8f86,#6fd0c2)}.gx-leg .lg-d{background:linear-gradient(90deg,#c76a4a,#8d3a2a)}.gx-leg .lg-n{height:0;border-top:1.5px dashed #e3c27a}
+.gx-leg .ic{color:var(--acc)}
+.gx-gd{margin:-4px 0 9px;font-size:12px}
+.gx-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}
+.gx-t{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 11px 9px;border-radius:4px;cursor:pointer;background:linear-gradient(180deg,#26384480,#0d151b99);box-shadow:inset 0 0 0 1px #8a6b3588,inset 0 1px 0 #ffffff17,0 3px 8px #0007;transition:box-shadow .15s,transform .15s,background .15s}
+.gx-t::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 2px 2px 0;background:#c9a24f55}
+.gx-t.dear::before{background:#ec8a6e}.gx-t.cheap::before{background:#86d68f}
+.gx-t:hover,.gx-t:focus-visible{outline:none;transform:translateY(-1px);background:linear-gradient(180deg,#2f4552a0,#111b22b0);box-shadow:inset 0 0 0 1px var(--brassHi),0 0 0 1px #e3c27a33,0 0 14px #e3c27a22,0 6px 14px #000a}
+.gx-t.mine{box-shadow:inset 0 0 0 1px #e3c27acc,inset 0 0 18px #e3c27a14,0 3px 8px #0007}
+.gx-th{display:flex;align-items:center;gap:9px;min-width:0}
+.gx-tn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.gx-tn b{font:700 15.5px Spectral,serif;color:#f3dfae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx-tn span{font:700 9px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.gx-t.dear .gx-tn span{color:#ec8a6e}.gx-t.cheap .gx-tn span{color:#86d68f}
+.gx-lead{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px}
+.gx-lead .flag{margin:0!important;width:22px;height:15px}
+.gx-lead small{font:700 10px Inter;color:var(--dim)}
+.gx-lead.none{color:var(--dim);font-size:12px}
+.gx-t.mine .gx-lead small{color:var(--brassHi)}
+.gx-tp{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.gx-tp b{font:700 21px/1 Spectral,serif;color:#f6eedb;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #000}
+.gx-pc{display:inline-flex;align-items:center;gap:2px;font:700 12.5px Inter;font-variant-numeric:tabular-nums;color:var(--dim)}
+.spk{display:block;width:100%;height:30px}
+.gx-t .spk{margin:-2px 0 0}
+.gx-bal{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,#c76a4a,#8d3a2a);box-shadow:inset 0 1px 1px #0008,0 0 0 1px #00000080;overflow:hidden}
+.gx-bal>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3f8f86,#6fd0c2);box-shadow:1px 0 0 #0b1216,inset 0 1px 0 #ffffff55}
+.gx-bal::after{content:'';position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:#f4dea0cc}
+.gx-bal.big{height:10px;border-radius:5px;margin:5px 0 6px}
+.gx-sd{display:flex;justify-content:space-between;font:600 11px Inter;color:var(--dim);font-variant-numeric:tabular-nums;margin-top:-2px}
+.gx-sd span{display:inline-flex;align-items:center;gap:2px}
+.gx-sd .ic{color:#6fd0c2}.gx-sd span+span .ic{color:#e08a6a}
+.gx-fl{display:flex;flex-wrap:wrap;gap:4px}
+/* investments */
+.iv-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.iv-c{position:relative;display:flex;flex-direction:column;gap:9px;padding:12px 13px;border-radius:4px;background:linear-gradient(180deg,#26384480,#0d151b99);box-shadow:inset 0 0 0 1px #8a6b3588,inset 0 1px 0 #ffffff17,0 3px 8px #0007}
+.iv-c.best{box-shadow:inset 0 0 0 1px var(--brassHi),0 0 14px #e3c27a26,0 3px 8px #0007}
+.iv-best{position:absolute;right:10px;top:-8px;padding:2px 9px;border-radius:3px;font:700 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--inkD);background:var(--parch);box-shadow:0 0 0 1px #2a1d0a,0 2px 4px #0008}
+.iv-h{display:flex;align-items:center;gap:11px;min-width:0}
+.iv-h>div{min-width:0;display:flex;flex-direction:column}
+.iv-h b{font:700 17px/1.15 Spectral,serif;color:#f3dfae}
+.iv-h span{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iv-h span .ic{color:var(--acc)}
+.iv-s{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.iv-s>div{padding:6px 9px;border-radius:3px;background:#0000004d;box-shadow:inset 0 0 0 1px #ffffff12}
+.iv-s small{display:block;font:700 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.iv-s b{font:700 18px Spectral,serif;color:#f6eedb;font-variant-numeric:tabular-nums}
+.iv-s b i{font:600 11px Inter;font-style:normal;color:var(--dim);margin-left:2px}
+.iv-pb{height:6px;margin:0}
+.iv-o{display:flex;flex-wrap:wrap;gap:5px;min-height:20px}
+.iv-c>button{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:7px}
+/* the good in detail (state-panel side) */
+#panel>h2.gp-h{display:flex;align-items:center;gap:12px;padding-top:11px;padding-bottom:10px}
+#panel>h2.gp-h>span{display:flex;flex-direction:column;line-height:1.05}
+#panel>h2.gp-h small{font:700 9.5px Inter;letter-spacing:.14em;text-transform:uppercase;color:#6a4f25;margin-top:4px}
+.gp-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 0 10px}
+.gp-hero b{display:block;font:700 34px/1 Spectral,serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #000,0 0 16px #0008}
+.gp-hero span{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--dim);margin-top:4px}
+.gp-ch{text-align:right;padding:5px 10px;border-radius:4px;background:#0000004d;box-shadow:inset 0 0 0 1px #8a6b3566}
+.gp-ch small{display:block;font:700 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.gp-ch b{font-size:19px}
+.gp-bal{padding:9px 11px;border-radius:4px;background:#0000003d;box-shadow:inset 0 0 0 1px #8a6b3555}
+.gp-bl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim)}
+.gp-bl b{color:var(--ink);font-variant-numeric:tabular-nums}
+.gp-bl span:first-child .ic{color:#6fd0c2}.gp-bl span+span .ic{color:#e08a6a}
+.gp-n{display:flex;gap:9px;align-items:flex-start;margin:8px 0 0;padding:8px 10px;border-radius:4px;font-size:12.5px;line-height:1.45;background:#e3c27a12;box-shadow:inset 3px 0 0 var(--brass)}
+.gp-n .ic{flex:none;margin-top:1px;color:var(--brassHi)}
+.gp-n.warn{background:#e3a55a14;box-shadow:inset 3px 0 0 var(--warn)}.gp-n.warn .ic{color:var(--warn)}
+.gp-n.bad{background:#ec6f5e14;box-shadow:inset 3px 0 0 var(--bad)}.gp-n.bad .ic{color:var(--bad)}
+.gp-l{display:flex;flex-direction:column;gap:7px}
+.gp-r{display:grid;grid-template-columns:26px minmax(0,1fr);gap:9px;align-items:center}
+.gp-r .flag{margin:0!important}
+.gp-rn{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.gp-rn span:last-child{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gp-rn b{color:var(--acc)}
+.gp-r .bar{height:6px;margin-top:3px}
+.gp-r.me .gp-rn span:first-child{color:#f6e1a3;font-weight:700}
+.gp-bs{display:flex;flex-wrap:wrap;gap:6px}
+.gp-b{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:4px;font-size:12.5px;background:linear-gradient(180deg,#ffffff0d,#ffffff03);box-shadow:inset 0 0 0 1px #8a6b3577}
+.gp-b .ic{color:#ecd38f}.gp-b.lk{opacity:.62}.gp-b.lk .ic:last-child{color:var(--dim)}
+.gp-tl{display:flex;flex-direction:column;gap:6px}
+.gp-tk{display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border-radius:4px;background:#0000002e;box-shadow:inset 0 0 0 1px #ffffff12}
+.gp-tk .ic{flex:none;margin-top:2px;color:var(--acc)}
+.gp-tk.done{box-shadow:inset 0 0 0 1px #86d68f55}.gp-tk.done .ic{color:var(--good)}
+.gp-tk span{display:flex;flex-direction:column;min-width:0}
+.gp-tk b{font-size:13px;color:#f3dfae}.gp-tk small{font-size:11.5px;color:var(--dim)}
+/* ===== my nation ===== */
+.pv-c{padding-top:12px}.pv-c>.sm{margin:8px 0}
+.pv-s{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.pv-s>div{display:flex;flex-direction:column;min-width:0}.pv-s b{font:700 20px Spectral,serif;color:#f6eedb;font-variant-numeric:tabular-nums}
+.pv-s span{font:700 9.5px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.tr-sub{display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:10px 12px;border-radius:4px;background:linear-gradient(90deg,#e3c27a1c,#e3c27a05);box-shadow:inset 0 0 0 1px #c9a24f88,0 2px 6px #0005}
+.tr-sub .ic-ring{flex:none}.tr-sub .bld{flex:1;min-width:0;display:flex;gap:12px;justify-content:space-between;border:0;padding:0;margin:0!important;background:none}
+.tr-sub .bld>.sm{color:var(--ink);font-size:13px;line-height:1.4}.tr-sub button{flex:none}
+
+.nx-ban{position:relative;display:flex;align-items:center;gap:18px;margin:0 0 14px;padding:14px 18px 14px 16px;border-radius:4px;overflow:hidden;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--nc) 38%,#0b1216) 0%,color-mix(in srgb,var(--nc) 16%,#0b1216) 45%,#0b1216e6 100%);box-shadow:inset 0 0 0 1px #c9a24f,inset 0 0 0 2px #1a1208,inset 0 0 0 3px #e3c27a33,inset 0 0 50px #0009,0 4px 12px #0008}
+.nx-ban::after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(135deg,#ffffff05 0 2px,transparent 2px 9px)}
+.nx-sh{flex:none;width:76px;height:94px;padding:3px;background:linear-gradient(160deg,#fbe9b5,#c9a24f 40%,#7a5a22 75%,#e3c27a);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);filter:drop-shadow(0 4px 6px #000)}
+.nx-sh>div{width:100%;height:100%;clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);position:relative;background:#0f171e}
+.nx-sh .flag{width:100%!important;height:100%!important;margin:0!important;border-radius:0!important;box-shadow:none!important;display:block}
+.nx-sh>div::after{content:'';position:absolute;inset:0;background:linear-gradient(160deg,#ffffff45,transparent 40%,#0000 60%,#00000055)}
+.nx-bt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;z-index:1}
+.nx-bt small{font:700 10px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--brassHi);text-shadow:0 1px 0 #000}
+.nx-bt b{font:700 30px/1.08 Spectral,serif;color:#fff2cc;letter-spacing:.01em;text-shadow:0 2px 0 #000,0 0 18px #0009}
+.nx-bt span{display:flex;align-items:center;gap:6px;font-size:13px;color:#e6dcc4}
+.nx-bt span .ic{color:var(--brassHi)}
+.nx-pr{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:40px;background:#0b1216cc;box-shadow:inset 0 0 0 1px #c9a24f99,0 2px 8px #000a;z-index:1}
+.nx-pr b{display:block;font:700 26px/1 Spectral,serif;color:#f6e1a3;font-variant-numeric:tabular-nums}
+.nx-pr span{font:700 9.5px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--label)}
+.nx-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.nx-c{min-width:0;padding:2px 14px 13px;border-radius:4px;background:linear-gradient(180deg,#ffffff0a,#ffffff02);box-shadow:inset 0 0 0 1px #8a6b3566,inset 0 1px 0 #ffffff10,0 2px 6px #0005}
+.nx-c h3{margin-top:12px!important}
+.nx-wf{display:flex;align-items:center;gap:16px}
+.nx-lg{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.nx-lg>div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:7px;align-items:center}
+.nx-lg i{width:10px;height:10px;border-radius:2px;box-shadow:0 0 0 1px #000a}
+.nx-lg span{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-lg b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.nx-lg .nx-lt{grid-template-columns:1fr auto;border-top:1px solid #c9a24f44;padding-top:5px;margin-top:2px}
+.nx-lt span{font:700 10px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--label)}
+.nx-am{margin:0 0 9px}
+.nx-am>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.nx-am small{color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}
+.nx-am .bar{height:7px}
+.nx-wp{display:flex;align-items:center;gap:8px;margin:12px 0 10px;padding:7px 10px;border-radius:4px;background:#0000003d;font-size:12.5px;color:var(--dim);box-shadow:inset 0 0 0 1px #ffffff12}
+.nx-wp .ic{flex:none;color:var(--brassHi)}.nx-wp b{color:var(--ink)}
+.nx-go{width:100%;display:flex;align-items:center;justify-content:center;gap:7px}
+.nx-sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.nx-s{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 10px;border-radius:4px;cursor:pointer;font-size:12px;color:var(--dim);background:linear-gradient(180deg,#ffffff0b,#ffffff02);box-shadow:inset 0 0 0 1px #8a6b3566}
+.nx-s:hover,.nx-s:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--brassHi),0 0 10px #e3c27a22}
+.nx-s>b{display:flex;align-items:center;gap:5px;font:700 14.5px Spectral,serif;color:#f3dfae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-s>span:first-of-type{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.nx-s small{color:var(--dim);font-weight:400}
+.nx-s .st-m.sm2{max-width:none;height:4px;margin-top:4px}
+.nx-s em{display:flex;flex-wrap:wrap;gap:2px 8px;font-style:normal;font-size:11px;margin-top:3px;color:var(--acc)}
+.nx-s em span{display:inline-flex;align-items:center;gap:3px}.nx-s em .bad{color:var(--bad)}
+.nx-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.nx-qi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;padding:7px 10px;border-radius:4px;background:#0000002e;box-shadow:inset 0 0 0 1px #ffffff14}
+.nx-qi .ic{color:#ecd38f}
+.nx-qi span{display:flex;flex-direction:column;min-width:0}
+.nx-qi b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-qi small{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-qi em{font:700 12px Inter;font-style:normal;color:var(--acc);font-variant-numeric:tabular-nums}
+/* budget and trade */
+.bd-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 14px;border-radius:4px;overflow:hidden;background:#0b1216b0;box-shadow:inset 0 0 0 1px #8a6b3588,0 2px 8px #0007}
+.bd-hero>div{padding:10px 14px;min-width:0}
+.bd-hero>div+div{box-shadow:inset 1px 0 0 #c9a24f33}
+.bd-hero small{display:block;font:700 9.5px Inter;letter-spacing:.11em;text-transform:uppercase;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-hero b{display:block;font:700 22px/1.2 Spectral,serif;color:#f6eedb;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-hero b.dn{color:var(--bad)}
+.bd-net{background:linear-gradient(180deg,#e3c27a1c,#e3c27a06)}
+.bd-net b{font-size:25px}
+.bd-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.bd-c{min-width:0;padding:10px 12px 8px;border-radius:4px;background:linear-gradient(180deg,#ffffff0a,#ffffff02);box-shadow:inset 0 0 0 1px #8a6b3566,0 2px 6px #0005}
+.bd-c.in{box-shadow:inset 0 3px 0 #5fae6a,inset 0 0 0 1px #8a6b3566,0 2px 6px #0005}
+.bd-c.out{box-shadow:inset 0 3px 0 #c75a48,inset 0 0 0 1px #8a6b3566,0 2px 6px #0005}
+.bd-h{display:flex;align-items:center;gap:8px;padding:2px 0 8px;margin-bottom:6px;border-bottom:1px solid #c9a24f44}
+.bd-h b{flex:1;font:700 17px Spectral,serif;color:#f3dfae}
+.bd-h em{font:700 15px Inter;font-style:normal;font-variant-numeric:tabular-nums}
+.bd-c.in .bd-h .ic,.bd-c.in .bd-h em{color:var(--good)}.bd-c.out .bd-h .ic,.bd-c.out .bd-h em{color:var(--bad)}
+.bd-r{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:5px 0;font-size:13px}
+.bd-r>.ic{color:#ecd38f}
+.bd-r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-r>b{font-variant-numeric:tabular-nums}
+.bd-r .bar{grid-column:2/4;height:5px;margin:0}
+.bd-c.in .bd-r .bar i{background:linear-gradient(90deg,#4f9a5a,#86d68f)}.bd-c.out .bd-r .bar i{background:linear-gradient(90deg,#a0483a,#ec6f5e)}
+.bd-tax{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bd-tax button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:8px 12px;min-height:0}
+.bd-tax button b{font:700 15px Spectral,serif;margin-bottom:2px}
+.bd-tax button small{font:500 11.5px Inter;color:var(--dim)}
+.bd-tax button.on small{color:#4a3618}
+.bd-tn{margin-top:7px}
+.bd-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.bd-li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;padding:8px 11px;border-radius:4px;background:#0000002e;box-shadow:inset 3px 0 0 var(--bad),inset 0 0 0 1px #ffffff12}
+.bd-li.in{box-shadow:inset 3px 0 0 var(--good),inset 0 0 0 1px #ffffff12}
+.bd-li .ic{color:#ecd38f}.bd-li span{display:flex;flex-direction:column;min-width:0}.bd-li b{font-size:13px}.bd-li small{font-size:11.5px;color:var(--dim)}
+.bd-li em{font:700 14px Inter;font-style:normal;font-variant-numeric:tabular-nums}
+.nx-rs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:6px}
+.nx-ri{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;padding:7px 10px;border-radius:4px;cursor:pointer;background:#0000002e;box-shadow:inset 0 0 0 1px #8a6b3566}
+.nx-ri:hover,.nx-ri:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--brassHi)}
+.nx-ri span{display:flex;flex-direction:column;min-width:0}.nx-ri b{font-size:13px}.nx-ri small{font-size:11.5px;color:var(--dim)}
+.nx-ri em{font:700 13px Inter;font-style:normal;color:var(--acc)}
+.tr-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:6px 4px;border-radius:3px;cursor:pointer}
+.tr-r:hover,.tr-r:focus-visible{outline:none;background:linear-gradient(90deg,#c9a24f1a,transparent)}
+.tr-r small{font-size:11px;color:var(--dim)}
+.tr-r .bar{height:5px;margin:3px 0 2px}
+.bd-c.in .tr-r .bar i{background:linear-gradient(90deg,#4f9a5a,#86d68f)}.bd-c.out .tr-r .bar i{background:linear-gradient(90deg,#a0483a,#ec6f5e)}
+.tr-n{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.tr-n b{font-variant-numeric:tabular-nums}
+.tr-p{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.tr-pc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:center;padding:9px 12px;border-radius:4px;background:linear-gradient(180deg,#ffffff0a,#ffffff02);box-shadow:inset 0 0 0 1px #8a6b3566}
+.tr-pc .flag{margin:0!important}
+.tr-pc>div>b{display:flex;align-items:center;gap:6px;font:700 15px Spectral,serif;color:#f3dfae;margin-bottom:3px}
+.tr-pb{display:grid;grid-template-columns:48px minmax(0,1fr) 62px;gap:7px;align-items:center;font-size:11.5px;color:var(--dim)}
+.tr-pb .bar{height:5px;margin:0}.tr-pb em{font-style:normal;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+#nat .bld{border-radius:3px}
+/* charts tab */
+.nc-k{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.nc-k button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 11px;font-size:12.5px}
+.nc-ch{padding-top:10px}.nc-ch>.sm{margin-bottom:8px}
+.nc-r{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px}
+.nc-ri{display:grid;grid-template-columns:18px 26px minmax(0,1fr);gap:8px;align-items:center;padding:5px 6px;border-radius:3px}
+.nc-ri em{font:700 13px Spectral,serif;font-style:normal;color:var(--label);text-align:right}
+.nc-ri .flag{margin:0!important}
+.nc-ri .bar{height:6px;margin-top:3px}
+.nc-ri.me{background:linear-gradient(90deg,#e3c27a1f,transparent);box-shadow:inset 2px 0 0 var(--brassHi)}
+.nc-ri .you{margin-left:5px;font:700 10px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--brassHi)}
+@media(max-width:760px){
+ .st-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.st-t{padding:8px 9px;gap:8px}.st-t .ic-ring{width:32px!important;height:32px!important}.st-v>b{font-size:17px}
+ .gx-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gx-t{padding:8px 8px 7px}.gx-tn b{font-size:14px}.gx-tp b{font-size:18px}.gx-th .ic-good{width:30px!important;height:30px!important}
+ .nx-ban{gap:12px;padding:10px 12px}.nx-sh{width:54px;height:68px}.nx-bt b{font-size:22px}.nx-bt span{font-size:12px}.nx-ban{flex-wrap:wrap}.nx-bt{flex:1 1 200px}.nx-pr{margin-left:auto;padding:4px 12px 4px 4px}.nx-pr .ic-ring{width:34px!important;height:34px!important}.nx-pr b{font-size:18px}
+ #nat .tab,#market .tab{padding:7px 9px 6px;letter-spacing:.03em;gap:5px}#nat .tab>.ic,#market .tab>.ic{display:none}
+ .bd-hero{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-hero>div:nth-child(3){box-shadow:inset 0 1px 0 #c9a24f33}.bd-hero>div:nth-child(4){box-shadow:inset 1px 0 0 #c9a24f33,inset 0 1px 0 #c9a24f33}
+ .bd-tax{grid-template-columns:1fr}.nx-wf{gap:10px}.nx-wf .dn{width:104px;height:104px}.nx-2,.bd-2,.iv-g,.tr-p,.nc-r{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 
 
@@ -593,6 +844,7 @@ h3.tcat{margin-top:16px;border-bottom:1px solid #c9a45c55;padding-bottom:4px}
 <aside id="dip"></aside>
 <aside id="led"></aside>
 <aside id="jour"></aside>
+<aside id="nat"></aside>
 </div></section>
 <div id="log"></div>
 <div id="tut" role="status" aria-live="polite"></div>
@@ -2268,8 +2520,8 @@ function ui(){grpBar();$('date').textContent=`${date.getDate()} ${MON[date.getMo
   if(player>=0){const n=NAT[player];$('sNation').innerHTML=`${flag(n)}${esc(n.short)}`;
     $('sTreas').innerHTML=`${money(n.treas)} <span style="color:${n.inc>=0?'var(--good)':'var(--bad)'};font-size:12px">${n.inc>=0?'+':''}${f0(n.inc)}</span>`;
     $('sGdp').textContent=money(n.gdp);$('sPop').textContent=popS(n.pop||0);$('sSol').textContent=(n.sol||0).toFixed(1)+' / 20';{const rk=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1;$('sPres').textContent=`#${rk} · ${f0(prestige(n))}`}}
-  if($('panel').style.display==='block'&&!panelHover)sel?panel():nationPanel===true&&showNation();
-  if($('market').style.display==='block')market()}
+  if($('panel').style.display==='block'&&!panelHover)sel?panel():nationPanel==='good'&&goodCur&&goodPanel(goodCur);
+  scrRefresh('market',market);scrRefresh('nat',showNation)}
 let panelHover=false;$('panel').addEventListener('pointerenter',()=>panelHover=true);$('panel').addEventListener('pointerleave',()=>{panelHover=false});
 function resRow(k,r,t){const c=G[k][2],tot=r.tot,mx=Math.max(8,tot);
   // technology can let a state work more than its surveyed deposits (fertiliser, far fishing grounds, deep wells)
@@ -2332,32 +2584,9 @@ function panel(){const t=sel;if(!t)return;nationPanel=false;const p=$('panel');p
   if($('hire'))$('hire').onclick=()=>{if(hireBuilders(n)){toast(`A new builder crew joins. You can now run ${slots(n)} projects at once.`);ui();panel()}};
   if($('buy'))$('buy').onclick=()=>{buy(n,t);ui();panel();draw()};
   if($('pick'))$('pick').onclick=()=>start(own.id)}
-function histHTML(me){const L=NAT.filter(o=>(o.gq||[]).length>1);if(!L.length)return'<h3>Output since 1836</h3><div class="sm">The chart starts after the first season.</div>';
-  const W2=300,H2=130,len=Math.max(...L.map(o=>o.gq.length)),mx=Math.max(...L.map(o=>Math.max(...o.gq)))*1.05,x=i=>i/(len-1)*W2,y=v=>H2-v/mx*H2;
-  const line=o=>`<polyline fill="none" stroke="${o.col}" stroke-width="${o===me?2.6:1.2}" stroke-opacity="${o===me?1:.55}" stroke-linejoin="round" points="${o.gq.map((v,i)=>x(i+len-o.gq.length).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`;
-  const y0=1836,y1=date.getFullYear();
-  return`<h3>Output since 1836</h3><svg viewBox="-2 -4 ${W2+4} ${H2+20}" style="width:100%;height:auto;display:block" role="img" aria-label="Weekly output of every power since ${y0}; yours is the thick line">
-   ${[.25,.5,.75,1].map(f=>`<line x1="0" x2="${W2}" y1="${y(mx*f/1.05)}" y2="${y(mx*f/1.05)}" stroke="rgba(255,255,255,.07)"/>`).join('')}
-   ${L.filter(o=>o!==me).map(line).join('')}${me.gq&&me.gq.length>1?line(me):''}
-   <text x="0" y="${H2+14}" fill="#9a8f7c" font-size="10">${y0}</text><text x="${W2}" y="${H2+14}" fill="#9a8f7c" font-size="10" text-anchor="end">${y1}</text>
-   <text x="${W2}" y="8" fill="#9a8f7c" font-size="10" text-anchor="end">${money(mx/1.05)}/wk</text></svg>
-   <div class="sm">Your nation is the thick line. Each colour is one power.</div>`}
 function pvHTML(n){const r=pvRate(n),q=n.q.filter(c=>c.pv);
   return`<h3>Private investors</h3><div class="sm">${r?`They set aside ${money((n.gdp||0)*r*(1-(n.tax||.2)))} a week of the nation's profits and build the best-paying plants with their own crews (up to three at a time). Laissez-faire doubles this; state enterprise stops it.`:'Under state enterprise private investors build nothing.'}</div>
   <div class="bld"><span>Saved</span><span>${money(n.pool||0)}</span></div>${q.length?q.map(c=>`<div class="bld"><span>${B[c.k].n} <span class="sm">· ${esc(S[c.s].name)}</span></span><span class="sm">${Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())))} wk</span></div>`).join(''):'<div class="sm">Nothing under way.</div>'}`}
-function budHTML(n){if(!n.bud)return'';const b={...n.bud},rc=NAT.reduce((a,o)=>a+(o.debt&&o.debt.w>0?o.debt.pay:0),0);if(rc)b['Loans repaid to you']=rc;if(n.id===player){const gc=(n.gua||[]).length*guaCost(n);if(gc)b['Guarantees']=-gc;const ow=(n.owe||[]).reduce((x,o)=>x+o.pay,0);if(ow)b['Repaying foreign loans']=-ow}const E=Object.entries(b).filter(e=>Math.abs(e[1])>=.5).sort((x,y)=>y[1]-x[1]),net=E.reduce((a,e)=>a+e[1],0),mx=Math.max(1,...E.map(e=>Math.abs(e[1])));
-  return`<h3>Weekly budget</h3>${E.map(([k,v])=>`<div class="row" style="grid-template-columns:1fr 110px 70px"><span class="sm">${k}</span><div class="bar"><i style="width:${Math.abs(v)/mx*100}%;background:${v>=0?'var(--good)':'var(--bad)'}"></i></div><span class="sm" style="text-align:right;color:${v>=0?'var(--good)':'var(--bad)'}">${v>=0?'+':'−'}${money(Math.abs(v))}</span></div>`).join('')}
-  <div class="bld"><b>Balance</b><b style="color:${net>=0?'var(--good)':'var(--bad)'}">${net>=0?'+':'−'}${money(Math.abs(net))} / wk</b></div>`}
-// your trade: goods you make more of than you use are sold abroad; shortfalls are bought in
-function tradeHTML(n){const net={};for(const t of ST){if(t.owner!==n.id)continue;for(const g in t.prod||{})net[g]=(net[g]||0)+t.prod[g];for(const g in t.use||{})net[g]=(net[g]||0)-t.use[g]}
-  const L=Object.entries(net).filter(([,q])=>Math.abs(q)>=.5).map(([g,q])=>[g,q,q*price[g]]),ex=L.filter(x=>x[1]>0).sort((a,b)=>b[2]-a[2]).slice(0,5),im=L.filter(x=>x[1]<0).sort((a,b)=>a[2]-b[2]).slice(0,5);
-  const bal=L.reduce((a,x)=>a+x[2],0),row=x=>`<div class="bld"><span><span class="dot" style="background:${G[x[0]][2]};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px"></span>${G[x[0]][0]} <span class="sm">${f0(Math.abs(x[1]))}/wk</span></span><span class="sm">${money(Math.abs(x[2]))}</span></div>`;
-  return`<h3>Trade · ${bal>=0?'surplus':'deficit'} ${money(Math.abs(bal))} a week</h3><div class="sm">What your states make beyond their own needs, and what they must buy in, at today's exchange prices.</div>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><div class="sm" style="color:var(--good);margin:4px 0">Exports</div>${ex.map(row).join('')||'<div class="sm">None yet</div>'}</div><div><div class="sm" style="color:var(--bad);margin:4px 0">Imports</div>${im.map(row).join('')||'<div class="sm">None</div>'}</div></div>${partHTML(n)}${subHTML(n,im)}`}
-// main trading partners, from the same weekly flows the Trade flows map draws
-function partHTML(n){const P={};for(const f of allFlows){if(f.e!==n&&f.i!==n)continue;const o=f.e===n?f.i:f.e,p=P[o.id]||(P[o.id]={o,x:0,m:0});if(f.e===n)p.x+=f.v;else p.m+=f.v}
-  const L=Object.values(P).sort((a,b)=>b.x+b.m-a.x-a.m).slice(0,4);if(!L.length)return'';
-  return`<div class="sm" style="margin:6px 0 2px">Main partners (see the Trade flows map)</div>${L.map(p=>`<div class="bld"><span><span class="chip" style="background:${p.o.col}"></span>${esc(p.o.short)}</span><span class="sm">you sell ${money(p.x)} · buy ${money(p.m)}</span></div>`).join('')}`}
 // the best place to make your largest import yourself
 function subHTML(n,im){for(const x of im){let best=null;for(const k of BK){if(k==='rail'||!B[k].out[x[0]])continue;for(const t of ST){if(t.owner!==n.id)continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;const e=estProfit(n,t,k);if(e.p<=.5)continue;const wk=costOf(n,k,t)/e.p;if(!best||wk<best.wk)best={t,k,p:e.p,wk,why}}}
    if(best)return`<div class="bld" style="align-items:center;margin-top:6px"><span class="sm">Make your own ${G[x[0]][0].toLowerCase()}: ${B[best.k].n.toLowerCase()} in ${esc(best.t.name)}, +${money(best.p)}/wk, pays back in ~${Math.round(best.wk)} wk</span><button data-inv="${best.t.id}:${best.k}" ${best.why?`disabled title="${esc(best.why)}"`:''}>Build · ${money(costOf(n,best.k,best.t))}</button></div>`}
@@ -2370,55 +2599,15 @@ function aoHTML(n){const by={};for(const t of ST){if(t.owner!==n.id||!t.ao)conti
     return`<div class="bld"><span><span class="chip" style="background:${o.col}"></span>${esc(o.short)} <span class="sm">${b.lv} level${b.lv>1?'s':''} · ${[...b.ts].slice(0,3).map(esc).join(', ')}${b.ts.size>3?'…':''}</span></span><span class="sm" style="color:${on?'var(--dim)':'var(--good)'}">${on?money(b.div)+'/wk to them':'no pact, nothing paid'}</span></div>`}).join('')}`}
 function fiHTML(n){const L=ST.filter(t=>t.fi&&t.owner>=0&&t.owner!==player&&Object.values(t.fi).some(v=>v));if(!L.length)return'';
   return`<h3>Investments abroad</h3>${L.map(t=>{const on=(n.pacts||[]).includes(t.owner);return`<div class="bld" data-s="${t.id}" style="cursor:pointer"><span><span class="chip" style="background:${NAT[t.owner].col}"></span>${esc(t.name)} <span class="sm">${Object.entries(t.fi).filter(e=>e[1]).map(([k,v])=>B[k].n+(v>1?' ×'+v:'')).join(', ')}</span></span><span class="sm" style="color:${on?'var(--good)':'var(--bad)'}">${on?money(t.div||0)+'/wk':'suspended'}${relOf(NAT[t.owner])<=-30?' · <b title="Relations at -30 or worse: they may seize it">at risk</b>':''}</span></div>`}).join('')}`}
-function showNation(){if(player<0)return;nationPanel=true;sel=null;const n=NAT[player],p=$('panel');p.style.display='block';
-  const mine=ST.filter(t=>t.owner===player).sort((a,b)=>b.gdp-a.gdp);
-  const rank=[...NAT].sort((a,b)=>b.gdp-a.gdp);
-  p.innerHTML=`<button class="x" id="px">Close</button><h2>${esc(n.name)}</h2><div class="sm">${mine.length} states · ${popS(n.pop||0)} people${(()=>{const m=mine.reduce((a,t)=>a+(t.mig||0),0)*52;return Math.abs(m)>=1?` · <span style="color:${m>0?'var(--good)':'var(--bad)'}">${popS(Math.abs(m))} a year ${m>0?'arriving from abroad':'leaving for abroad'}</span>`:''})()}</div>
-  ${natModHTML(n)}${budHTML(n)}${pvHTML(n)}${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>National reserve</h3>${e.map(([g,q])=>`<div class="bld" data-good="${g}" style="cursor:pointer"><span>${G[g][0]} <span class="sm">${f0(q)}</span></span><span class="sm">${money(q*price[g]*.95)}</span></div>`).join('')}<div class="sm">Open a good on the Grand exchange to buy or sell.</div>`})()}<h3>Treasury, last two years</h3><canvas id="spark"></canvas>
-  <h3>Output race, last two years</h3><canvas id="gchart"></canvas><h3>Great powers by output</h3>${rank.map((o,i)=>`<div class="row">${flag(o)}<div>${esc(o.short)}${o.id===player?' (you)':''}<div class="bar"><i style="width:${o.gdp/rank[0].gdp*100}%;background:${o.col}"></i></div></div><span class="sm">${money(o.gdp)}</span></div>`).join('')}
-  <h3>Your states</h3>${mine.map(t=>`<div class="bld" data-s="${t.id}" style="cursor:pointer"><span>${esc(t.name)}${t.dc?` <span class="sm" style="color:var(--gold)">· ${DEC[t.dc].n}</span>`:''}${(t.unr||0)>=.3?' <span class="sm" style="color:var(--bad)">· unrest</span>':''}</span><span class="sm">${money(t.gdp)} · SoL ${t.sol.toFixed(1)}</span></div>`).join('')}
-  ${tradeHTML(n)}
-  ${fiHTML(n)}
-  ${aoHTML(n)}
-  ${histHTML(n)}
-  ${wonHTML(n)}
-  ${ambHTML(n)}
-  <h3>Construction</h3>${n.q.length?n.q.map(c=>`<div class="bld"><span>${B[c.k].n} · ${esc(S[c.s].name)}</span><span class="sm">${Math.ceil(c.left)} wk</span></div>`).join(''):'<div class="sm">Builders idle. Click a state to build.</div>'}`;
-  $('px').onclick=()=>{p.style.display='none';nationPanel=false};drawG();
-  p.querySelectorAll('[data-s]').forEach(d=>d.onclick=()=>{const t=S[+d.dataset.s];V.x=t.lx;V.y=t.ly;V.z=Math.max(V.z,2.5);clampV();select(t)});
-  const c=$('spark'),w=c.clientWidth,hh=60;c.width=w*dpr;c.height=hh*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);const hs=n.hist;if(hs.length>1){const mn=Math.min(0,...hs),mx=Math.max(...hs,1);
-    g.strokeStyle='#3fc1ae';g.lineWidth=2;g.beginPath();hs.forEach((v,i)=>{const x=i/(hs.length-1)*w,y=hh-4-(v-mn)/(mx-mn)*(hh-8);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
-function drawG(){const c=$('gchart');if(!c)return;const w=c.clientWidth,hh=130,pr=46;c.width=w*dpr;c.height=hh*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
-  const L=Math.max(0,...NAT.map(n=>(n.gh||[]).length));g.font='600 13px Inter,sans-serif';g.textBaseline='middle';
-  if(L<2){g.fillStyle='#c3b497';g.fillText('Let time run to see the race unfold.',4,hh/2);return}
-  const mx=Math.max(1,...NAT.flatMap(n=>n.gh||[]));g.strokeStyle='#ffffff14';g.lineWidth=1;for(let k=1;k<4;k++){const y=hh-6-k/4*(hh-14);g.beginPath();g.moveTo(0,y);g.lineTo(w-pr,y);g.stroke()}
-  for(const n of[...NAT].sort((a,b)=>(a.id===player)-(b.id===player))){const a=n.gh||[];if(a.length<2)continue;const X=i=>(i+L-a.length)/(L-1)*(w-pr),Y=v=>hh-6-v/mx*(hh-14);
-    g.globalAlpha=n.id===player?1:.55;g.strokeStyle=n.col;g.lineWidth=n.id===player?2.6:1.4;g.beginPath();a.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
-    if(n.id===player){const y=Y(a[a.length-1]);g.fillStyle=n.col;g.beginPath();g.arc(w-pr,y,3.5,0,7);g.fill();g.fillStyle='#f3ead6';g.fillText('You',w-pr+7,clamp(y,8,hh-8))}}
-  g.globalAlpha=1}
-function sparkSVG(a,base,col){if(a.length<2)return'<svg class="spk"></svg>';const mn=Math.min(base*.6,...a),mx=Math.max(base*1.4,...a),y=v=>(19-(v-mn)/(mx-mn)*18).toFixed(1);
-  return`<svg class="spk" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" style="stroke:#c9a45c66" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline fill="none" style="stroke:${col}" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ')}"/></svg>`}
 /* best investments: estimated weekly profit of each building you could start now, ranked by payback time */
 function estProfit(n,t,k){const d=B[k];let mult=(1+(hasT(n,'gauge')?.14:.08)*t.infra)*(1+techMul(n,k,t))*polOut(n,t,k)*(1+(pactRate(n)+modSum(n,t,'pact'))*pactN(n))*wonOut(n)*modOut(n,t,k)*(modIdle(n,t,k)?0:1),o=0,i=0;
   let ufm=1;for(const g in d.out){const add=d.out[g]*mult,fut=(CAP[g]||0)+(QCAP[g]||0)+add,uf=fut>0?clamp(((lastD[g]||0)*1.05+2)/fut,.02,1):1;ufm=Math.min(ufm,uf);o+=d.out[g]*price[g]*tp(n,g)*uf*Math.min(1,((lastD[g]||0)+1)/((lastS[g]||0)+1))**.5}for(const g in d.in||{})i+=d.in[g]*inMul(n,k,g)*price[g]*tp(n,g)*ufm; // a plant running part-time also buys inputs part-time
   const free=(t.wf||0)-(t.jobs||0)>=staffOf(d)*(.35+.65*ufm);return{p:(o*mult-i-.35)*(free?1:.5),free,uf:ufm}}
-function investHTML(){if(player<0)return'';const n=NAT[player],L=[];
-  for(const t of ST){if(t.owner!==player)continue;for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;
-    const e=estProfit(n,t,k);if(e.p<=.5||e.uf<glutWarn(n)||costOf(n,k,t)/e.p>400)continue;L.push({t,k,p:e.p,free:e.free,why,wk:costOf(n,k,t)/e.p})}}
-  L.sort((a,b)=>a.wk-b.wk);const seen=new Set(),top=L.filter(x=>!seen.has(x.k)&&seen.add(x.k)).slice(0,6);
-  return`<h3>Best investments</h3><div class="sm">Estimated profit a week at today's prices, and how long the building takes to pay for itself.</div>`+(top.length?top.map(x=>`<div class="bld" style="align-items:center"><span>${B[x.k].n} <span class="sm">· ${esc(x.t.name)}${x.free?'':' · short of workers'}</span><br><span class="sm">+${money(x.p)}/wk · pays back in ~${Math.round(x.wk)} wk</span></span><button data-inv="${x.t.id}:${x.k}" ${x.why?`disabled title="${esc(x.why)}"`:''}>Build · ${money(costOf(n,x.k,x.t))}</button></div>`).join(''):'<div class="sm">Nothing profitable to build right now. Try surveying, research or new land.</div>')+'<h3>Goods</h3>'}
 function pIdx(at){let a=0,b=0;for(const g of GK){const w=(lastD[g]||0)+1,h=PH[g]||[],pr=at===undefined?price[g]:(h.length?h[Math.max(0,h.length-1-at)]:price[g]);a+=w*pr;b+=w*G[g][1]}return b?a/b:1}
-function pIdxHTML(){const hl=(PH[GK[0]]||[]).length-1,span=Math.min(104,hl),now=pIdx(),ago=span>0?pIdx(span):now,d=now/ago-1,lbl=span>=103?'in two years':span>=52?'in a year':span>=8?`in ${span} weeks`:'',c=now<.9?'var(--bad)':now>1.1?'#d9a05a':'var(--good)';
-  return`<div class="bld" style="margin-bottom:8px" title="All goods, weighted by how much is bought each week, against their normal prices"><span>Price level <span class="sm">${!lbl?'':'· '+(Math.abs(d)<.005?'steady':(d>0?'up ':'down ')+Math.abs(d*100).toFixed(0)+'% '+lbl)}</span></span><b style="color:${c}">${Math.round(now*100)}% of normal</b></div>${now<.85?'<div class="sm" style="margin:-4px 0 8px">Goods are cheap: plants earn less for the same work. Build what is still dear, or new kinds of plant.</div>':now>1.15?'<div class="sm" style="margin:-4px 0 8px">Goods are dear: a good time to build, and hard on people\'s budgets.</div>':''}`}
-function market(){const m=$('market');m.innerHTML=`<h2>Grand exchange</h2><div class="sm" style="margin-bottom:6px">Price over the last two years; dashed line is the normal price. Supply / demand per week below each line; change over three months under each price.</div>`+pIdxHTML()+investHTML()+(()=>{
-  // who makes what: production share by nation for every good
-  const sh={};for(const g of GK)sh[g]={};for(const t of ST){if(t.owner<0||!t.prod)continue;for(const g in t.prod)if(sh[g])sh[g][t.owner]=(sh[g][t.owner]||0)+t.prod[g]}
-  window.__mkSh=g=>{const e=Object.entries(sh[g]||{}),tot=e.reduce((a,x)=>a+x[1],0);return tot>0?e.map(([id,q])=>[NAT[id],q/tot]).sort((a,b)=>b[1]-a[1]):[]};return''})()+
-  GK.map(g=>{const top=__mkSh(g),me=player>=0?top.find(x=>x[0].id===player):null,tip=top.slice(0,4).map(([n,f])=>`${n.short} ${Math.round(f*100)}%`).join(', ');const r=price[g]/G[g][1],a=PH[g],o=a[Math.max(0,a.length-14)]||price[g],ch=(price[g]/o-1)*100,col=r>1.3?'var(--bad)':r<.75?'var(--good)':'var(--acc)';return`<div class="mk" data-g="${g}" style="cursor:pointer" title="Click for details · ${tip?'Made by '+esc(tip)+(me?` · your share ${Math.round(me[1]*100)}%`:''):'Nobody makes this yet'}">${goodTok(g,24)}<span>${G[g][0]}<small style="display:block;font-size:11.5px;color:var(--dim);white-space:nowrap">${top[0]?flag(top[0][0],14)+Math.round(top[0][1]*100)+'%':'—'}${me&&me===top[0]?' you':''}</small></span><div>${sparkSVG(a,G[g][1],col)}<span class="sm">${f0(lastS[g]||0)} / ${f0(lastD[g]||0)}</span></div><b style="text-align:right">£${price[g].toFixed(1)}<small style="display:block;font-weight:400;font-size:12px;color:var(--dim)">${g==='gold'?'<span title="Gold standard: the mints buy every ounce at this price">mint price</span>':`${r<.8?'<span style="color:var(--good);font-weight:700">cheap</span> ':r>1.3?'<span style="color:var(--bad);font-weight:700">dear</span> ':''}${ch>=0?'+':'−'}${Math.abs(ch).toFixed(0)}%`}</small>${player>=0&&(NAT[player].stk||{})[g]?`<small title="In your national reserve" style="display:block;font-weight:400;font-size:11px;color:var(--acc)">held ${f0(NAT[player].stk[g])}</small>`:''}</b></div>`}).join('')}
 // investment buttons: the exchange re-renders every week, so act on pointerdown (and keyboard click) rather than a full click
 function invAct(e){const b=e.target.closest&&e.target.closest('[data-inv]');if(!b||b.disabled)return;if(e.type==='click'&&e.detail!==0)return;const[id,k]=b.dataset.inv.split(':'),t=S[+id],n=NAT[player];
   if(build(n,t,k)){tutDo('build');toast(`Construction of a ${B[k].n.toLowerCase()} began in ${t.name}.`);ui();market();draw()}}
-$('market').addEventListener('pointerdown',invAct);$('market').addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.mk[data-g]');if(r&&!e.target.closest('[data-inv]'))goodPanel(r.dataset.g)});
+$('market').addEventListener('pointerdown',invAct);$('market').addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('.gx-t[data-g]');if(r&&!e.target.closest('[data-inv]'))goodPanel(r.dataset.g)});
 // one good in detail: a large two-year price chart, who makes it, who buys it, and which buildings make or use it
 // the national reserve: buy a lot of any good into storage and sell it later; each trade moves the price and pays a 5% spread
 const lotOf=g=>Math.max(5,Math.round((lastD[g]||0)*.2));
@@ -2430,20 +2619,6 @@ function resHTML(g){if(player<0)return'';if(g==='gold')return`<h3>Gold standard<
   return`<h3>National reserve</h3><div class="sm" style="margin-bottom:6px">Buy when it is cheap, sell when it is dear. Each lot is ${f0(q)} (a fifth of a week's trade); buying lifts the price 4%, selling lowers it, and the exchange keeps 5%.</div>
   <div class="bld"><span>You hold ${f0(h)}</span><span class="sm">worth ${money(h*price[g]*.95)}</span></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><button data-rv="b" ${n.treas<c?'disabled':''}>Buy ${f0(q)} · ${money(c)}</button><button data-rv="s" ${h<=0?'disabled':''}>Sell ${f0(Math.min(q,h)||q)} · ${money(Math.min(q,h)*price[g]*.95)}</button></div>`}
-function goodPanel(g){nationPanel=false;sel=null;const p=$('panel');p.style.display='block';const narrow=innerWidth<=760;if(narrow)$('market').style.display='none';const a=PH[g]||[],base=G[g][1];
-  const W=300,H=120,mn=Math.min(base*.6,...a,price[g]),mx=Math.max(base*1.4,...a,price[g]),y=v=>(H-6-(v-mn)/(mx-mn||1)*(H-14)).toFixed(1);
-  const chart=a.length<2?'<div class="sm">Not enough history yet.</div>':`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:4px 0 2px"><rect width="${W}" height="${H}" rx="4" fill="#0003"/><line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" stroke="#c9a45c88" stroke-dasharray="4 4"/><text x="4" y="${+y(base)-3}" font-size="9" fill="#c9a45c">normal £${base.toFixed(1)}</text><polygon fill="${G[g][2]}33" points="0,${H} ${a.map((v,i)=>(i/(a.length-1)*W).toFixed(1)+','+y(v)).join(' ')} ${W},${H}"/><polyline fill="none" stroke="${G[g][2]}" stroke-width="2" stroke-linejoin="round" points="${a.map((v,i)=>(i/(a.length-1)*W).toFixed(1)+','+y(v)).join(' ')}"/><text x="${W-4}" y="12" font-size="9" fill="#ccc" text-anchor="end">high £${Math.max(...a).toFixed(1)} · low £${Math.min(...a).toFixed(1)}</text></svg><div class="sm">Last ${Math.round(a.length/52*10)/10} years</div>`;
-  const by=f=>{const o={};for(const t of ST){if(t.owner<0)continue;const q=(t[f]||{})[g]||0;if(q>0)o[t.owner]=(o[t.owner]||0)+q}const tot=Object.values(o).reduce((x,y)=>x+y,0);return Object.entries(o).map(([id,q])=>[NAT[id],q,tot?q/tot:0]).sort((x,y)=>y[1]-x[1]).slice(0,5)};
-  const list=(L,c)=>L.length?L.map(([n,q,f])=>`<div style="display:grid;grid-template-columns:22px 1fr 70px;gap:6px;align-items:center;margin:3px 0"><span>${flag(n,18)}</span><span>${esc(n.short)}${n.id===player?' <b style="color:var(--acc)">you</b>':''}<div class="bar" style="height:5px;margin-top:2px"><i style="width:${Math.round(f*100)}%;background:${c}"></i></div></span><span class="sm" style="text-align:right">${f0(q)}/wk · ${Math.round(f*100)}%</span></div>`).join(''):'<div class="sm">None</div>';
-  const makes=BK.filter(k=>B[k].out&&B[k].out[g]).map(k=>B[k].n),uses=BK.filter(k=>(B[k].in&&B[k].in[g])||(B[k].boost&&B[k].boost[g])).map(k=>B[k].n);
-  const need=NEED[g]?'People need it every week.':LUX[g]?'Well-off people buy it as a luxury.':'';
-  p.innerHTML=`<button class="x" id="px">Close</button>${narrow?`<button class="x" id="pback" style="right:84px">‹ Exchange</button>`:""}<h2><span class="dot" style="background:${G[g][2]};display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px"></span>${G[g][0]}</h2>
-    <div class="sm">£${price[g].toFixed(1)} now (normal £${base.toFixed(1)}) · supply ${f0(lastS[g]||0)} / demand ${f0(lastD[g]||0)} a week</div>${player>=0&&tp(NAT[player],g)>1?`<div class="sm" style="color:var(--gold)">Your tariffs protect it: £${(price[g]*1.2).toFixed(1)} at home, because you import it.</div>`:''}${g!=='gold'&&price[g]>base*1.25&&(lastD[g]||0)>(lastS[g]||0)*1.1?`<div class="sm" style="color:var(--gold)">Short supply: buyers want ${f0((lastD[g]||0)-(lastS[g]||0))} more a week than Aurelith makes, so every new producer sells at a premium.${g==='fish'?' Catches are limited by the fishing grounds off each coast.':ST.some(t=>t.res&&t.res[g])?' Output is limited by the deposits found so far: surveys may find more.':''}</div>`:''}${util[g]<.97?`<div class="sm" style="color:var(--bad)">Idle capacity: producers are using ${Math.round(util[g]*100)}% of their plant, because the market cannot take more.</div>`:''}${chart}
-    <h3>Biggest producers</h3>${list(by('prod'),'var(--good)')}
-    <h3>Biggest buyers</h3>${g==='gold'?'<div class="sm">The mints of Aurelith, which take every ounce.</div>':list(by('use'),'var(--bad)')}
-    <h3>Uses</h3><div class="sm">${makes.length?'Made by: '+makes.join(', ')+'. ':'Nobody can make it. '}${uses.length?'Used by: '+uses.join(', ')+'. ':''}${need}</div>${resHTML(g)}`;
-  p.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{if(resTrade(g,b.dataset.rv==='b'))goodPanel(g)});
-  $('px').onclick=()=>{p.style.display='none'};if(narrow)$('pback').onclick=()=>{p.style.display='none';openScreen('market')}}$('panel').addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#panel [data-inv]')){invAct(e);setTimeout(()=>{if($('bNation'))showNation()},0)}});
 function wonAct(e){const b=e.target.closest&&e.target.closest('[data-won]');if(!b||b.disabled)return;if(e.type==='click'&&e.detail!==0)return;const n=NAT[player],w=WON.find(x=>x.k===b.dataset.won);
   if(wonStart(n,w)){toast(`Work begins on the ${w.n}. It will take ${w.wk} weeks.`);ui();showNation()}}
 $('panel').addEventListener('pointerdown',wonAct);$('panel').addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('#panel [data-good]');if(r)goodPanel(r.dataset.good)});$('panel').addEventListener('click',wonAct);$('market').addEventListener('click',invAct);
@@ -2513,7 +2688,7 @@ function scrSync(){const id=scrOpen(),f=$('screen');f.classList.toggle('open',!!
   if(id){const h=$(id).querySelector(':scope>h2'),t=scrTitle[id]||(h&&h.textContent.trim())||(SCR[id]&&SCR[id][2])||'';if($('scrT').textContent!==t)$('scrT').textContent=t;
     if(scrLast!==id){$('scrIc').innerHTML=icon(SCR[id]?SCR[id][1]:'info',22);scrLast=id}}else scrLast='';
   for(const k in SCR){const b=$(SCR[k][0]);if(b)b.classList.toggle('act',k===id)}
-  const pv=$('panel').style.display==='block';document.body.classList.toggle('panel-open',pv);$('bNation').classList.toggle('act',pv&&nationPanel===true)}
+  const pv=$('panel').style.display==='block';document.body.classList.toggle('panel-open',pv)}
 {const mo=new MutationObserver(scrSync);for(const k of SIDE)if($(k))mo.observe($(k),{attributes:true,attributeFilter:['style'],childList:true});mo.observe($('panel'),{attributes:true,attributeFilter:['style'],childList:true})}
 $('scrX').onclick=()=>closeScreen(scrOpen());
 $('bJour').onclick=()=>sideToggle('jour',jourPanel);
@@ -3515,6 +3690,203 @@ function jourLoad(o){J_EVQ=[];if(!o)return;(o.n||[]).forEach((d,k)=>{const n=NAT
 
 
 /* @@SLOT js-screens: package screens puts its new top-level code here */
+/* ---------- screens: the grand exchange and my nation ---------- */
+// shared drawing helpers: a line chart, a ring chart, a small sparkline, and a stat tile
+let chUid=0;
+function lineSVG(S,o={}){const W=o.W||600,H=o.H||220,pl=o.pl??48,pr=o.pr??14,pt=12,pb=o.x0!=null?24:10,fmt=o.fmt||(v=>f0(v));
+  S=S.filter(s=>s.v&&s.v.length>1);const L=Math.max(0,...S.map(s=>s.v.length));
+  if(L<2)return`<div class="ch-empty">${icon('timer',22)}<span>${o.empty||'The chart fills in as the weeks pass.'}</span></div>`;
+  const all=S.flatMap(s=>s.v).filter(Number.isFinite);let mn=Math.min(...all),mx=Math.max(...all);
+  if(o.base!=null){mn=Math.min(mn,o.base);mx=Math.max(mx,o.base)}if(o.zero)mn=Math.min(0,mn);const pd=(mx-mn)*.08||Math.abs(mx)*.1||1;mx+=pd;if(!o.zero||mn<0)mn-=o.zero&&mn>=0?0:pd;
+  const X=i=>pl+i/(L-1)*(W-pl-pr),Y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb),id='chg'+(++chUid);
+  let g='';for(let k=0;k<4;k++){const v=mn+(mx-mn)*k/3,y=Y(v).toFixed(1);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" class="ch-g"/><text x="${pl-7}" y="${+y+3.5}" class="ch-t" text-anchor="end">${fmt(v)}</text>`}
+  if(o.base!=null){const y=Y(o.base).toFixed(1);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" class="ch-b"/><text x="${pl+5}" y="${+y-4}" class="ch-t ch-bt">${o.baseL||'normal'}</text>`}
+  const pts=s=>s.v.map((v,i)=>`${X(i+L-s.v.length).toFixed(1)},${Y(v).toFixed(1)}`),ord=[...S].sort((a,b)=>!!a.me-!!b.me);
+  const lines=ord.map(s=>{const p=pts(s),x0=X(L-s.v.length).toFixed(1),x1=X(L-1).toFixed(1);
+    return(s.area?`<polygon points="${x0},${H-pb} ${p.join(' ')} ${x1},${H-pb}" fill="url(#${id})"/>`:'')+`<polyline points="${p.join(' ')}" fill="none" stroke="${s.col}" stroke-width="${s.me?2.8:1.5}" stroke-opacity="${s.me||S.length===1?1:.7}" stroke-linejoin="round" stroke-linecap="round"><title>${esc(s.name||'')}</title></polyline>`}).join('');
+  const me=S.find(s=>s.me)||(S.length===1?S[0]:null),dot=me?`<circle cx="${X(L-1).toFixed(1)}" cy="${Y(me.v[me.v.length-1]).toFixed(1)}" r="4" fill="${me.col}" stroke="#0b1216" stroke-width="1.5"/>`:'';
+  const xl=o.x0!=null?`<text x="${pl}" y="${H-6}" class="ch-t">${o.x0}</text><text x="${W-pr}" y="${H-6}" class="ch-t" text-anchor="end">${o.x1}</text>`:'';
+  const ac=(S.find(s=>s.area)||{}).col||'#c9a24f';
+  return`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||'Chart')}"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${ac}" stop-opacity=".42"/><stop offset="1" stop-color="${ac}" stop-opacity=".02"/></linearGradient></defs>${g}${lines}${dot}${xl}</svg>`}
+function donutSVG(parts,sz,big,small){const r=38,C=2*Math.PI*r,tot=parts.reduce((a,p)=>a+Math.max(0,p.v),0)||1;let off=0;
+  const segs=parts.map(p=>{const l=Math.max(0,p.v)/tot*C;const s=l>.2?`<circle cx="50" cy="50" r="${r}" fill="none" stroke="${p.col}" stroke-width="15" stroke-dasharray="${l.toFixed(2)} ${(C-l).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)"><title>${esc(p.n)}</title></circle>`:'';off+=l;return s}).join('');
+  return`<svg class="dn" viewBox="0 0 100 100" width="${sz}" height="${sz}" role="img" aria-label="${esc(small||'')}"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#05090c" stroke-width="18"/>${segs}<circle cx="50" cy="50" r="${r-8.5}" fill="none" stroke="#c9a24f66" stroke-width=".8"/><circle cx="50" cy="50" r="${r+8.5}" fill="none" stroke="#c9a24f99" stroke-width=".8"/><text x="50" y="${small?50:54}" text-anchor="middle" class="dn-b">${big}</text>${small?`<text x="50" y="62" text-anchor="middle" class="dn-s">${small}</text>`:''}</svg>`}
+function sparkSVG(a,base,col){if(!a||a.length<2)return'<svg class="spk"></svg>';const mn=Math.min(base*.7,...a),mx=Math.max(base*1.3,...a),y=v=>(29-(v-mn)/(mx-mn||1)*26).toFixed(1),id='spg'+(++chUid);
+  const p=a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+','+y(v)).join(' ');
+  return`<svg class="spk" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".45"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><line x1="0" x2="100" y1="${y(base)}" y2="${y(base)}" stroke="#e3c27a77" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polygon points="0,30 ${p} 100,30" fill="url(#${id})"/><polyline fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${p}"/></svg>`}
+const moneyC=v=>Math.abs(v)>=1000?(v<0?'−':'')+'£'+(Math.abs(v)/1000).toFixed(Math.abs(v)>=10000?0:1)+'M':money(v);
+const pctS=v=>(v>=0?'+':'−')+Math.abs(v*100).toFixed(0)+'%';
+const sgnM=v=>(v>=0?'+':'−')+money(Math.abs(v));
+function statTile(ic,val,lbl,sub,tip,extra=''){return`<div class="st-t" ${tip?`data-tip="${esc(tip)}"`:''}>${ringIcon(ic,36)}<div class="st-v"><b>${val}</b><span>${lbl}</span>${sub?`<small>${sub}</small>`:''}${extra}</div></div>`}
+const rankWord=rk=>rk===1?'Foremost power':rk<=3?'Great power':rk<=6?'Major power':'Minor power';
+// heavy screens re-render weekly, but not while the pointer rests on them (that would eat clicks and tooltips): wait until it leaves, at most 4 s
+const SCRR={};
+function scrRefresh(id,fn){const el=$(id);if(!el||el.style.display!=='block')return;const s=SCRR[id]||(SCRR[id]={t:0,hov:0,fn:null});
+  if(s.hov&&performance.now()-s.t<4000){s.fn=fn;return}s.fn=null;fn()}
+const scrMark=id=>{(SCRR[id]||(SCRR[id]={t:0,hov:0,fn:null})).t=performance.now()};
+for(const id of['market','nat'])if($(id)){const el=$(id);el.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')(SCRR[id]||(SCRR[id]={t:0,fn:null})).hov=1});
+  el.addEventListener('pointerleave',()=>{const s=SCRR[id];if(!s)return;s.hov=0;if(s.fn){const f=s.fn;s.fn=null;if(el.style.display==='block')f()}})}
+
+/* ---- grand exchange ---- */
+let mkTab='goods';
+// goods fall into four groups, read from the data: what the land yields, what people buy as luxuries, what they need, and what industry uses
+const GXGRP=[['raw','Raw materials','pickaxe','Dug, grown, felled and caught: the land\'s yield.','Raw material'],['ind','Industrial goods','gear','Made in factories and bought by other plants.','Industrial good'],['con','Consumer goods','population','Bought by people every week.','Consumer good'],['lux','Luxuries','star','Bought by the well-off when they can afford them.','Luxury']];
+const goodGrp=g=>LUX[g]?'lux':RAW.includes(g)?'raw':NEED[g]?'con':'ind';
+function mkShares(){const sh={};for(const g of GK)sh[g]={};for(const t of ST){if(t.owner<0||!t.prod)continue;for(const g in t.prod)if(sh[g]&&t.prod[g]>0)sh[g][t.owner]=(sh[g][t.owner]||0)+t.prod[g]}
+  const out={};for(const g of GK){const e=Object.entries(sh[g]),tot=e.reduce((a,x)=>a+x[1],0);out[g]=tot>0?e.map(([id,q])=>[NAT[id],q/tot]).sort((a,b)=>b[1]-a[1]):[]}return out}
+function investList(max=9){if(player<0)return[];const n=NAT[player],L=[];
+  for(const t of ST){if(t.owner!==player)continue;for(const k of BK){if(k==='rail')continue;const why=canBuild(n,t,k);if(why&&why!=='All builders busy'&&why!=='Not enough money')continue;
+    const e=estProfit(n,t,k);if(e.p<=.5||e.uf<glutWarn(n)||costOf(n,k,t)/e.p>400)continue;L.push({t,k,p:e.p,free:e.free,why,wk:costOf(n,k,t)/e.p,c:costOf(n,k,t)})}}
+  L.sort((a,b)=>a.wk-b.wk);const seen=new Set();return L.filter(x=>!seen.has(x.k)&&seen.add(x.k)).slice(0,max)}
+function investHTML(L){L=L||investList();
+  if(!L.length)return`<div class="ch-empty big">${icon('build',30)}<span><b>Nothing profitable to build right now</b>Prices are too low or the markets are full. Survey your states for new deposits, research new methods, or gain new land.</span></div>`;
+  return`<div class="sm gx-note">Estimated profit a week at today's prices, and how long each plant takes to pay for itself. Shortest payback first.</div><div class="iv-g">${L.map((x,i)=>{const d=B[x.k],outs=Object.keys(d.out||{});
+    return`<div class="iv-c${i===0?' best':''}">${i===0?'<span class="iv-best">Best buy</span>':''}<div class="iv-h">${ringIcon('b-'+x.k,44)}<div><b>${d.n}</b><span>${icon('map',13)} ${esc(x.t.name)}</span></div></div>
+     <div class="iv-s"><div><small>Profit</small><b class="up">+${money(x.p)}<i>/wk</i></b></div><div><small>Pays back</small><b>~${Math.round(x.wk)} <i>wk</i></b></div></div>
+     <div class="bar iv-pb" data-tip="${esc(`<b>Payback</b>About ${Math.round(x.wk)} weeks of profit to cover the ${money(x.c)} cost. The fuller the bar, the faster.`)}"><i style="width:${clamp(100-x.wk/4,4,100)}%;background:linear-gradient(90deg,#5fae6a,#9fe0a3)"></i></div>
+     <div class="iv-o">${outs.map(g=>`<span class="gx-chip" data-tip="${esc(`<b>${G[g][0]}</b>£${price[g].toFixed(1)} now, normal £${G[g][1].toFixed(1)}`)}">${goodIcon(g,15)}${G[g][0]} £${price[g].toFixed(1)}</span>`).join('')}${x.free?'':`<span class="gx-chip warn" data-tip="${esc('<b>Short of workers</b>Too few free hands in this state: the plant would run at half strength until more people arrive.')}">${icon('warning',14)}Short of workers</span>`}</div>
+     <button class="pri" data-inv="${x.t.id}:${x.k}" ${x.why?`disabled data-tip="${esc(x.why)}"`:''}>${icon('build',15)} Build · ${money(x.c)}</button></div>`}).join('')}</div>`}
+function pIdxHTML(){const hl=(PH[GK[0]]||[]).length-1,span=Math.min(104,hl),now=pIdx(),ago=span>0?pIdx(span):now,d=now/ago-1,lbl=span>=103?'in two years':span>=52?'in a year':span>=8?`in ${span} weeks`:'',c=now<.9?'var(--bad)':now>1.1?'var(--warn)':'var(--good)';
+  return{now,c,trend:!lbl?'':Math.abs(d)<.005?'Steady '+lbl:(d>0?'Up ':'Down ')+Math.abs(d*100).toFixed(0)+'% '+lbl,note:now<.85?'Goods are cheap: plants earn less for the same work. Build what is still dear, or new kinds of plant.':now>1.15?'Goods are dear: a good time to build, and hard on people\'s budgets.':'Prices are close to normal.'}}
+function gxTile(g,top){const base=G[g][1],r=price[g]/base,a=PH[g]||[],o=a[Math.max(0,a.length-14)]||price[g],ch=price[g]/o-1,s=lastS[g]||0,d=lastD[g]||0,me=player>=0?top.find(x=>x[0].id===player):null,lead=top[0];
+  const cls=g==='gold'?'':r>1.15?' dear':r<.85?' cheap':'',col=g==='gold'?'#e3c27a':r>1.15?'#ec8a6e':r<.85?'#86d68f':'#d9c48c',sup=s+d>0?s/(s+d):.5,held=player>=0&&(NAT[player].stk||{})[g];
+  const tip=`<b>${G[g][0]}</b>£${price[g].toFixed(2)} a unit · normal £${base.toFixed(1)}${g==='gold'?' (mint price)':` · ${pctS(r-1)} against normal`}<br>Last three months: ${pctS(ch)}<br>Supply ${f0(s)} · demand ${f0(d)} a week${util[g]<.97?`<br><span style="color:var(--warn)">Producers use ${Math.round(util[g]*100)}% of their plant: the market cannot take more.</span>`:''}<br>${lead?'Made by '+top.slice(0,4).map(([n,f])=>`${esc(n.short)} ${Math.round(f*100)}%`).join(', ')+(me?` · <b>your share ${Math.round(me[1]*100)}%</b>`:''):'Nobody makes this yet.'}<br><span class="sm">Click for the full picture.</span>`;
+  return`<div class="gx-t${cls}${me&&me===lead?' mine':''}" data-g="${g}" tabindex="0" role="button" aria-label="${G[g][0]}, £${price[g].toFixed(1)}" data-tip="${esc(tip)}">
+   <div class="gx-th">${goodTok(g,36)}<div class="gx-tn"><b>${G[g][0]}</b><span>${g==='gold'?'Mint price':r>1.15?'Dear':r<.85?'Cheap':'Near normal'}</span></div>${lead?`<div class="gx-lead">${flag(lead[0],22)}<small>${Math.round(lead[1]*100)}%</small></div>`:`<div class="gx-lead none">—</div>`}</div>
+   <div class="gx-tp"><b>£${price[g].toFixed(price[g]<10?2:1)}</b>${g==='gold'?'<span class="gx-pc">fixed</span>':(Math.abs(r-1)<.005?'<span class="gx-pc">steady</span>':`<span class="gx-pc" style="color:${col}">${icon(r>=1?'up':'down',12)}${Math.abs((r-1)*100).toFixed(0)}%</span>`)}</div>
+   ${sparkSVG(a,base,col)}
+   <div class="gx-bal" aria-hidden="true"><i style="width:${(sup*100).toFixed(1)}%"></i></div>
+   <div class="gx-sd"><span>${icon('up',11)}${f0(s)}</span><span>${f0(d)}${icon('down',11)}</span></div>
+   ${held||util[g]<.97?`<div class="gx-fl">${held?`<span class="gx-chip">${icon('bank',12)}held ${f0(held)}</span>`:''}${util[g]<.97?`<span class="gx-chip warn">${icon('factory',12)}${Math.round(util[g]*100)}% in use</span>`:''}</div>`:''}</div>`}
+function gxGoodsHTML(sh){return`<div class="gx-leg"><span><i class="lg-s"></i>Supply a week</span><span><i class="lg-d"></i>Demand a week</span><span><i class="lg-n"></i>Normal price</span><span>${icon('up',11)}${icon('down',11)} against normal</span></div>`+
+  GXGRP.map(([k,nm,ic,ds])=>{const L=GK.filter(g=>goodGrp(g)===k);if(!L.length)return'';return`<h3>${icon(ic,15)}${nm}<span class="h3n">${L.length}</span></h3><div class="sm gx-gd">${ds}</div><div class="gx-g">${L.map(g=>gxTile(g,sh[g])).join('')}</div>`}).join('')}
+function market(){const m=$('market');if(!m)return;scrMark('market');const sh=mkShares(),inv=player>=0?investList():[],pi=pIdxHTML();
+  const dear=GK.filter(g=>g!=='gold'&&price[g]>G[g][1]*1.15).length,cheap=GK.filter(g=>g!=='gold'&&price[g]<G[g][1]*.85).length,P=player>=0?NAT[player]:null,rv=P?Object.entries(P.stk||{}).reduce((a,[g,q])=>a+q*price[g]*.95,0):0;
+  m.innerHTML=`<h2>Grand exchange</h2><div class="st-g">
+    ${statTile('market',`<span style="color:${pi.c}">${Math.round(pi.now*100)}%</span>`,'Price level',pi.trend||'of normal',`<b>Price level</b>All goods, weighted by how much is bought each week, against their normal prices.<br>${pi.note}`)}
+    ${statTile('up',dear,'Dear goods','Over 15% above normal','<b>Dear goods</b>Short supply: new producers of these sell at a premium.')}
+    ${statTile('down',cheap,'Cheap goods','Over 15% below normal','<b>Cheap goods</b>Glutted: plants that make these earn less and may stand idle.')}
+    ${P?statTile('bank',money(rv),'Reserve',Object.keys(P.stk||{}).length+' goods held','<b>National reserve</b>Goods you bought to sell later, at today\'s selling price. Open a good to buy or sell.'):''}</div>
+   ${tabsHTML([['goods','Goods','market',GK.length],['inv','Investments','build',P?inv.length:'']],mkTab,'mkt')}<div class="gx-body">${mkTab==='inv'?investHTML(inv):gxGoodsHTML(sh)}</div>`;
+  m.querySelectorAll('[data-mkt]').forEach(b=>b.onclick=()=>{mkTab=b.dataset.mkt;market();m.scrollTop=0})}
+$('market').addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('.gx-t[data-g]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goodPanel(t.dataset.g)}});
+
+/* ---- one good in detail (state-panel side) ---- */
+let goodCur=null;
+function goodTechs(g,makes,uses){const ks=new Set([...makes,...uses]),L=[];
+  for(const x of TECH){const why=[];for(const k of makes)if(x.mul&&x.mul[k])why.push(`${B[k].n.toLowerCase()} +${Math.round(x.mul[k]*100)}%`);
+    for(const k of ks)if(B[k].tech===x.k||((x.unlocks||{}).buildings||[]).includes(k))why.push('unlocks '+B[k].n.toLowerCase());
+    for(const p of(x.unlocks||{}).pms||[])if(ks.has(p.b)){const pm=window.PMG&&PMG[p.b]?[].concat(...Object.values(PMG[p.b]).map(v=>Array.isArray(v)?v:(v&&v.o)||[])).find(q=>q&&q.k===p.k):null;why.push((pm&&pm.n?pm.n:'new method')+' for '+B[p.b].n.toLowerCase())}
+    if(why.length)L.push([x,[...new Set(why)]])}
+  return L}
+function goodPanel(g){nationPanel='good';goodCur=g;sel=null;const p=$('panel');p.style.display='block';const narrow=innerWidth<=760;if(narrow)$('market').style.display='none';
+  const a=PH[g]||[],base=G[g][1],r=price[g]/base,s=lastS[g]||0,d=lastD[g]||0,o=a[Math.max(0,a.length-14)]||price[g],ch=price[g]/o-1,col=g==='gold'?'#e3c27a':r>1.15?'#ec8a6e':r<.85?'#86d68f':'#e3c27a',P=player>=0?NAT[player]:null;
+  const by=f=>{const o={};for(const t of ST){if(t.owner<0)continue;const q=(t[f]||{})[g]||0;if(q>0)o[t.owner]=(o[t.owner]||0)+q}const tot=Object.values(o).reduce((x,y)=>x+y,0);return Object.entries(o).map(([id,q])=>[NAT[id],q,tot?q/tot:0]).sort((x,y)=>y[1]-x[1]).slice(0,5)};
+  const list=(L,c)=>L.length?`<div class="gp-l">${L.map(([n,q,f])=>`<div class="gp-r${n.id===player?' me':''}">${flag(n,24)}<div><div class="gp-rn"><span>${esc(n.short)}${n.id===player?' <b>you</b>':''}</span><span>${f0(q)}/wk · <b>${Math.round(f*100)}%</b></span></div><div class="bar"><i style="width:${Math.max(2,Math.round(f*100))}%;background:${n.id===player?'linear-gradient(90deg,#c9a24f,#f4dea0)':c}"></i></div></div></div>`).join('')}</div>`:'<div class="sm">None yet.</div>';
+  const makes=BK.filter(k=>B[k].out&&B[k].out[g]),uses=BK.filter(k=>(B[k].in&&B[k].in[g])||(B[k].boost&&B[k].boost[g]));
+  const bch=(k,q,lbl)=>{const lk=B[k].tech&&P&&!hasT(P,B[k].tech);return`<span class="gp-b${lk?' lk':''}" data-tip="${esc(`<b>${B[k].n}</b>${lbl} ${q} a week per level${lk?`<br><span style="color:var(--warn)">Needs ${esc(TK[B[k].tech].n)}</span>`:''}`)}">${bIcon(k,18)}${B[k].n}${lk?icon('lock',12):''}</span>`};
+  const tl=goodTechs(g,makes,uses),need=NEED[g]?`People need ${NEED[g]} a week for every thousand.`:LUX[g]?'Well-off people buy it as a luxury.':'';
+  const notes=[];
+  if(P&&tp(P,g)>1)notes.push(['scales','',`Your tariffs protect it: £${(price[g]*1.2).toFixed(1)} at home, because you import it.`]);
+  if(g!=='gold'&&price[g]>base*1.25&&d>s*1.1)notes.push(['up','warn',`Short supply: buyers want ${f0(d-s)} more a week than Aurelith makes, so every new producer sells at a premium.${g==='fish'?' Catches are limited by the fishing grounds off each coast.':ST.some(t=>t.res&&t.res[g])?' Output is limited by the deposits found so far: surveys may find more.':''}`]);
+  if(util[g]<.97)notes.push(['factory','bad',`Idle capacity: producers are using ${Math.round(util[g]*100)}% of their plant, because the market cannot take more.`]);
+  const sup=s+d>0?s/(s+d):.5,yrs=Math.round(a.length/52*10)/10,y0=date.getFullYear()-yrs;
+  p.innerHTML=`<button class="x" id="px">Close</button>${narrow?`<button class="x" id="pback" style="right:84px">‹ Exchange</button>`:''}<h2 class="gp-h">${goodTok(g,34)}<span>${G[g][0]}<small>${GXGRP.find(x=>x[0]===goodGrp(g))[4]}</small></span></h2>
+   <div class="gp-hero"><div><b style="color:${col}">£${price[g].toFixed(2)}</b><span>${g==='gold'?'Fixed mint price':`${icon(r>=1?'up':'down',13)} ${pctS(r-1)} against normal £${base.toFixed(1)}`}</span></div><div class="gp-ch"><small>Three months</small><b style="color:${ch>=0?'var(--good)':'var(--bad)'}">${pctS(ch)}</b></div></div>
+   <div class="gp-bal"><div class="gp-bl"><span>${icon('up',12)} Supply <b>${f0(s)}</b></span><span>Demand <b>${f0(d)}</b> ${icon('down',12)}</span></div><div class="gx-bal big"><i style="width:${(sup*100).toFixed(1)}%"></i></div><div class="sm">${s>d*1.05?`A surplus of ${f0(s-d)} a week: prices fall.`:d>s*1.05?`A shortfall of ${f0(d-s)} a week: prices rise.`:'Supply and demand are in balance.'}${need?' '+need:''}</div></div>
+   ${notes.map(([ic,c,t])=>`<div class="gp-n ${c}">${icon(ic,16)}<span>${t}</span></div>`).join('')}
+   <h3>Price${a.length>1?`, last ${yrs} year${yrs===1?'':'s'}`:''}</h3>${lineSVG([{v:a,col:G[g][2]==='#24202c'||G[g][2]==='#3d3d42'?'#a7a2b8':G[g][2],area:1,name:G[g][0]}],{W:340,H:170,pl:40,base,baseL:`normal £${base.toFixed(1)}`,fmt:(rg=>v=>'£'+v.toFixed(rg<3?2:rg<30?1:0))(a.length?Math.max(base,...a)-Math.min(base,...a):1),x0:a.length>1?Math.max(1836,Math.round(y0)):null,x1:date.getFullYear(),empty:'Not enough history yet.',label:`Price of ${G[g][0]}`})}
+   <h3>Biggest producers</h3>${list(by('prod'),'linear-gradient(90deg,#4f9a5a,#86d68f)')}
+   <h3>Biggest buyers</h3>${g==='gold'?'<div class="sm">The mints of Aurelith, which take every ounce.</div>':list(by('use'),'linear-gradient(90deg,#a0483a,#ec6f5e)')}
+   <h3>Made by</h3><div class="gp-bs">${makes.length?makes.map(k=>bch(k,B[k].out[g],'Makes')).join(''):'<span class="sm">Nobody can make it.</span>'}</div>
+   ${uses.length?`<h3>Used by</h3><div class="gp-bs">${uses.map(k=>bch(k,(B[k].in&&B[k].in[g])||B[k].boost[g],B[k].in&&B[k].in[g]?'Uses':'Speeds up with')).join('')}</div>`:''}
+   ${tl.length?`<h3>Discoveries that matter</h3><div class="gp-tl">${tl.map(([x,w])=>{const h=P&&hasT(P,x.k);return`<div class="gp-tk${h?' done':''}" data-tip="${esc(`<b>${x.n}</b>${x.d}`)}">${icon(h?'check':'research',15)}<span><b>${x.n}</b><small>${w.join(' · ')}</small></span></div>`}).join('')}</div>`:''}
+   ${resHTML(g)}`;
+  p.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{if(resTrade(g,b.dataset.rv==='b'))goodPanel(g)});
+  $('px').onclick=()=>{p.style.display='none';nationPanel=false};if(narrow)$('pback').onclick=()=>{p.style.display='none';nationPanel=false;openScreen('market')}}
+
+/* ---- my nation: a screen of its own with Overview, Budget, Trade and Charts ---- */
+let natTab='ov',natCh='gh';
+if(!$('nat')){const a=document.createElement('aside');a.id='nat';$('scrBody').appendChild(a)}
+SCR.nat=['bNation','nation','My nation',()=>showNation()];if(!SIDE.includes('nat'))SIDE.push('nat');
+new MutationObserver(scrSync).observe($('nat'),{attributes:true,attributeFilter:['style'],childList:true});
+$('bNation').onclick=()=>{if(player<0)return;sideToggle('nat',showNation);scrSync()};
+$('tbEmb').onclick=()=>{if(player>=0)openScreen('nat')};
+for(const ev of['pointerdown','click'])$('nat').addEventListener(ev,e=>{if(!e.target.closest)return;const b=e.target.closest('[data-inv]');if(b){invAct(e);setTimeout(()=>{if($('nat').style.display==='block')showNation()},0);return}
+  if(ev!=='click')return;const s=e.target.closest('[data-s]');if(s&&!e.target.closest('button')){const t=S[+s.dataset.s];V.x=t.lx;V.y=t.ly;V.z=Math.max(V.z,2.5);clampV();select(t);return}
+  const gd=e.target.closest('[data-good]');if(gd){goodPanel(gd.dataset.good);return}});
+function workMix(n){const mix={land:0,mine:0,fac:0,svc:0};let wf=0,jobs=0;
+  for(const t of ST){if(t.owner!==n.id)continue;wf+=t.wf||0;const j=t.jobs||0;jobs+=Math.min(j,t.wf||0);const f=j>0?Math.min(1,(t.wf||0)/j):0;
+    for(const k in t.staff||{}){const d=B[k];if(!d)continue;const c=d.res?(d.in&&Object.keys(d.in).length?'mine':'land'):Object.keys(d.out||{}).length?'fac':'svc';mix[c]+=t.staff[k]*f}}
+  return{mix,wf,jobs,idle:Math.max(0,wf-jobs)}}
+function natOverview(n){const mine=ST.filter(t=>t.owner===n.id).sort((a,b)=>b.gdp-a.gdp),rkP=[...NAT].sort((a,b)=>prestige(b)-prestige(a)).indexOf(n)+1,rkG=[...NAT].sort((a,b)=>b.gdp-a.gdp).indexOf(n)+1;
+  const mig=mine.reduce((a,t)=>a+(t.mig||0),0)*52,w=workMix(n),emp=w.wf>0?w.jobs/w.wf:1,sol=n.sol||0,cap=S[n.cap];
+  const parts=[{n:'Farms, fishing and forests',v:w.mix.land,col:'#86b04f'},{n:'Mines and wells',v:w.mix.mine,col:'#b0603f'},{n:'Factories',v:w.mix.fac,col:'#9ab0c2'},{n:'Railways and services',v:w.mix.svc,col:'#c9a24f'},{n:'Without paid work',v:w.idle,col:'#4a4f55'}];
+  const amb=AMB.filter(a=>!(n.amb||{})[a.k]).map(a=>[a,clamp(a.v(n),0,1)]).sort((x,y)=>y[1]-x[1]).slice(0,3),got=AMB.filter(a=>(n.amb||{})[a.k]).length,wp=n.wp&&WON.find(x=>x.k===n.wp.k);
+  return`<div class="nx-ban" style="--nc:${n.col}"><div class="nx-sh"><div>${flag(n,90).replace('<svg class="flag"','<svg class="flag" preserveAspectRatio="xMidYMid slice"')}</div></div>
+    <div class="nx-bt"><small>${rankWord(rkP)} · ${mine.length} state${mine.length===1?'':'s'}</small><b>${esc(n.name)}</b><span>${icon('crown',14)} Rank ${rkP} of ${NAT.length} by prestige · ${ordN(rkG)} by output${cap?' · capital '+esc(cap.name):''}</span></div>
+    <div class="nx-pr" data-tip="${esc('<b>Prestige</b>From output, people, land, discoveries, great works and fulfilled ambitions. The highest prestige in 1900 wins.')}">${ringIcon('prestige',54)}<div><b>${f0(prestige(n))}</b><span>Prestige</span></div></div></div>
+   <div class="st-g c6">
+    ${statTile('treasury',money(n.treas),'Treasury',`<span style="color:${(n.inc||0)>=0?'var(--good)':'var(--bad)'}">${sgnM(n.inc||0)} a week</span>`,'<b>Treasury</b>Money in hand, and how much it changed last week. See Budget for the details.')}
+    ${statTile('gdp',money(n.gdp||0),'Output',`a week · ${ordN(rkG)} of ${NAT.length}`,'<b>Output</b>Everything your states make in a week, at today\'s prices.')}
+    ${statTile('population',popS(n.pop||0),'Population',Math.abs(mig)>=1?`<span style="color:${mig>0?'var(--good)':'var(--bad)'}">${mig>0?'+':'−'}${popS(Math.abs(mig))} a year</span>`:'No migration',`<b>Population</b>${Math.abs(mig)>=1?`${popS(Math.abs(mig))} a year ${mig>0?'arriving from abroad':'leaving for abroad'}.`:'Nobody is arriving or leaving.'}`)}
+    ${statTile('sol',sol.toFixed(1),'Living std.','out of 20','<b>Living standard</b>The average across your states, weighted by people. Above 12 is good living.',`<i class="st-m"><i style="width:${clamp(sol/20,0,1)*100}%;background:${sol<5?'#e2503a':sol<8?'#e3a55a':sol<12?'#d9c35a':'#86d68f'}"></i></i>`)}
+    ${statTile('rp',rpWeek(n).toFixed(1),'Research',`a week · ${techN(n)} of ${TECH.length} known`,'<b>Research</b>Points a week from output and population. Open Research to choose a field.')}
+    ${statTile('construction',`${n.q.length} / ${slots(n)}`,'Building',n.q.length?`next done in ${Math.max(1,Math.ceil(Math.min(...n.q.map(c=>c.left))/Math.max(.1,conSpeed())))} wk`:'Builders idle','<b>Construction</b>Projects under way and how many your builders can run at once.')}</div>
+   <div class="nx-2"><div class="nx-c"><h3>${icon('population',15)}Workforce</h3><div class="nx-wf">${donutSVG(parts,132,Math.round(emp*100)+'%','in paid work')}<div class="nx-lg">${parts.map(p=>`<div><i style="background:${p.col}"></i><span>${p.n}</span><b>${p.v<.5?'—':popS(p.v)}</b></div>`).join('')}<div class="nx-lt"><span>Workforce</span><b>${popS(w.wf)}</b></div></div></div></div>
+    <div class="nx-c"><h3>${icon('star',15)}Goals<span class="h3n">${got} / ${AMB.length}</span></h3>${amb.map(([a,v])=>`<div class="nx-am" data-tip="${esc(`<b>${a.n}</b>${a.d}<br>Reward: +${a.p} prestige${a.m?', '+money(a.m):''}`)}"><div><span>${a.n}</span><small>${Math.round(v*100)}%</small></div><div class="bar"><i style="width:${v*100}%;background:linear-gradient(90deg,#b18837,#f4dea0)"></i></div></div>`).join('')||'<div class="sm">Every ambition fulfilled.</div>'}
+     <div class="nx-wp">${icon('crown',16)}<span>${wp?`Building the <b>${wp.n}</b> · ${n.wp.left} wk left`:`${wonN(n)} great work${wonN(n)===1?'':'s'} of ${WON.length} · none under way`}</span></div><button class="nx-go" data-open="jour">${icon('journal',15)} Open the journal</button></div></div>
+   ${natModHTML(n)}
+   <h3>${icon('map',15)}Your states<span class="h3n">${mine.length}</span></h3><div class="nx-sg">${mine.map(t=>`<div class="nx-s" data-s="${t.id}" tabindex="0" role="button" data-tip="${esc(`<b>${esc(t.name)}</b>${popS(t.pop||0)} people · output ${money(t.gdp||0)} a week · living standard ${(t.sol||0).toFixed(1)}<br><span class='sm'>Click to show it on the map.</span>`)}"><b>${esc(t.name)}${t.id===n.cap?icon('crown',13,'ic-c-gold'):''}</b><span>${money(t.gdp||0)}<small>/wk</small></span><span>${popS(t.pop||0)}</span><i class="st-m sm2"><i style="width:${clamp((t.sol||0)/20,0,1)*100}%;background:${t.sol<5?'#e2503a':t.sol<8?'#e3a55a':t.sol<12?'#d9c35a':'#86d68f'}"></i></i>${(t.unr||0)>=.3||t.dc?`<em>${(t.unr||0)>=.3?`<span class="bad">${icon('unrest',12)}unrest</span>`:''}${t.dc?`<span>${icon('scroll',12)}${DEC[t.dc].n}</span>`:''}</em>`:''}</div>`).join('')}</div>
+   <h3>${icon('construction',15)}Construction<span class="h3n">${n.q.length}</span></h3>${n.q.length?`<div class="nx-q">${n.q.map(c=>`<div class="nx-qi">${bIcon(c.k,20)}<span><b>${B[c.k].n}</b><small>${esc(S[c.s].name)}${c.pv?' · private':''}</small></span><em>${Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())))} wk</em></div>`).join('')}</div>`:'<div class="ch-empty">'+icon('build',22)+'<span>Builders idle. Click a state on the map to build, or see Investments on the Grand exchange.</span></div>'}`}
+const ordN=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
+const BUDIC={Taxes:'tax','Gold mines':'gold','Foreign dividends':'coin','Loans repaid to you':'loan','State administration':'bank','Public services':'heart','Building upkeep':'construction','Public works':'hammer','State decrees':'scroll','Law campaign':'politics',Guarantees:'handshake','Repaying foreign loans':'loan','Bank loan repayment':'loan','Dividends paid abroad':'coin','Hospitals, universities, ports':'b-hospital'};
+function budRows(n){if(!n.bud)return[];const b={...n.bud},rc=NAT.reduce((a,o)=>a+(o.debt&&o.debt.w>0?o.debt.pay:0),0);if(rc)b['Loans repaid to you']=rc;
+  if(n.id===player){const gc=(n.gua||[]).length*guaCost(n);if(gc)b['Guarantees']=-gc;const ow=(n.owe||[]).reduce((x,o)=>x+o.pay,0);if(ow)b['Repaying foreign loans']=-ow}
+  return Object.entries(b).filter(e=>Number.isFinite(e[1])&&Math.abs(e[1])>=.5)}
+function budHTML(n){const E=budRows(n);if(!E.length)return'<div class="ch-empty">'+icon('timer',22)+'<span>The first weekly accounts arrive after a week.</span></div>';
+  const inc=E.filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),exp=E.filter(e=>e[1]<0).sort((a,b)=>a[1]-b[1]),ti=inc.reduce((a,e)=>a+e[1],0),te=-exp.reduce((a,e)=>a+e[1],0),net=ti-te,mx=Math.max(1,ti,te);
+  const col=(L,t,good)=>`<div class="bd-c ${good?'in':'out'}"><div class="bd-h">${icon(good?'up':'down',16)}<b>${good?'Income':'Spending'}</b><em>${money(t)}</em></div>${L.map(([k,v])=>`<div class="bd-r" data-tip="${esc(`<b>${esc(k)}</b>${sgnM(v)} a week · ${Math.round(Math.abs(v)/(t||1)*100)}% of ${good?'income':'spending'}`)}">${icon(BUDIC[k]||'coin',16)}<span>${esc(k)}</span><b>${money(Math.abs(v))}</b><div class="bar"><i style="width:${Math.max(1.5,Math.abs(v)/mx*100)}%"></i></div></div>`).join('')||'<div class="sm">None</div>'}</div>`;
+  const tx=n.tax||.2,taxNow=(n.bud&&n.bud.Taxes)||0,lvl=[[.12,'Low'],[.2,'Normal'],[.3,'High']];
+  const owe=(n.owe||[]).map(o=>[`Loan from ${NAT[o.o].short}`,o.pay,o.w,'out']),lent=NAT.filter(o=>o.debt&&o.debt.w>0).map(o=>[`${o.short} owes you`,o.debt.pay,o.debt.w,'in']);if(n.loan&&n.loan.w>0)owe.unshift(['Bank loan',n.loan.amt,n.loan.w,'out']);
+  return`<div class="bd-hero"><div><small>Income</small><b class="up">+${money(ti)}</b></div><div><small>Spending</small><b class="dn">−${money(te)}</b></div><div class="bd-net"><small>Weekly balance</small><b class="${net>=0?'up':'dn'}">${sgnM(net)}</b></div><div><small>Treasury</small><b>${money(n.treas)}</b></div></div>
+   <div class="bd-2">${col(inc,ti,1)}${col(exp,te,0)}</div>
+   <h3>${icon('tax',15)}Tax level</h3><div class="bd-tax">${lvl.map(([v,l])=>{const on=Math.abs(tx-v)<.001,est=tx>0?taxNow*v/tx:0;return`<button data-tax="${v}" class="${on?'on':''}" aria-pressed="${on}"><b>${l} taxes</b><small>${Math.round(v*100)}% of output</small><small>Taxes about ${money(est)}/wk</small><small>Living standard ${v>.12?'−'+((v-.12)*22).toFixed(1):'no change'}</small></button>`}).join('')}</div>
+   <div class="sm bd-tn">Higher taxes fill the treasury but lower living standards; landowners and workers resent high taxes.</div>
+   <h3>${icon('treasury',15)}Treasury, last two years</h3>${lineSVG([{v:n.hist||[],col:'#e3c27a',area:1,name:'Treasury'}],{W:640,H:170,zero:1,fmt:v=>moneyC(v),pl:62,label:'Treasury over the last two years'})}
+   <h3>${icon('loan',15)}Loans and debts</h3>${owe.length||lent.length?`<div class="bd-l">${[...owe,...lent].map(([l,p,w,d])=>`<div class="bd-li ${d}">${icon(d==='in'?'coin':'loan',18)}<span><b>${esc(l)}</b><small>${money(p)} a week for ${w} more week${w===1?'':'s'}</small></span><em>${money(p*w)}</em></div>`).join('')}</div>`:'<div class="sm">No loans owed or lent. Other powers may lend to you on the Diplomacy screen.</div>'}${n.lent?`<div class="sm" style="margin-top:6px">Repaid to you so far: ${money(n.lent)}.</div>`:''}
+   ${pvCard(n)}
+   ${(()=>{const e=Object.entries(n.stk||{}).filter(x=>x[1]>=.5);if(!e.length)return'';return`<h3>${icon('bank',15)}National reserve</h3><div class="nx-rs">${e.map(([g,q])=>`<div class="nx-ri" data-good="${g}" tabindex="0" role="button">${goodTok(g,30)}<span><b>${G[g][0]}</b><small>${f0(q)} held</small></span><em>${money(q*price[g]*.95)}</em></div>`).join('')}</div><div class="sm">Open a good to buy or sell.</div>`})()}`}
+function pvCard(n){const r=pvRate(n),q=n.q.filter(c=>c.pv);
+  return`<h3>${icon('coin',15)}Private investors</h3><div class="nx-c pv-c"><div class="pv-s">${ringIcon('coin',40)}<div><b>${money(n.pool||0)}</b><span>Saved to invest</span></div><div><b>${r?money((n.gdp||0)*r*(1-(n.tax||.2))):'—'}</b><span>Set aside a week</span></div><div><b>${q.length}</b><span>Plants under way</span></div></div><div class="sm">${r?'They build the best-paying plants with their own crews, up to three at a time. Laissez-faire doubles what they set aside; state enterprise stops them.':'Under state enterprise private investors build nothing.'}</div>${q.length?`<div class="nx-q">${q.map(c=>`<div class="nx-qi">${bIcon(c.k,20)}<span><b>${B[c.k].n}</b><small>${esc(S[c.s].name)}</small></span><em>${Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())))} wk</em></div>`).join('')}</div>`:''}</div>`}
+function tradeHTML(n){const net={};for(const t of ST){if(t.owner!==n.id)continue;for(const g in t.prod||{})net[g]=(net[g]||0)+t.prod[g];for(const g in t.use||{})net[g]=(net[g]||0)-t.use[g]}
+  const L=Object.entries(net).filter(([g,q])=>G[g]&&Math.abs(q)>=.5).map(([g,q])=>[g,q,q*price[g]]),ex=L.filter(x=>x[1]>0).sort((a,b)=>b[2]-a[2]),im=L.filter(x=>x[1]<0).sort((a,b)=>a[2]-b[2]);
+  const te=ex.reduce((a,x)=>a+x[2],0),ti=-im.reduce((a,x)=>a+x[2],0),bal=te-ti,mx=Math.max(1,...L.map(x=>Math.abs(x[2])));
+  const row=(x,good)=>`<div class="tr-r" data-good="${x[0]}" tabindex="0" role="button" data-tip="${esc(`<b>${G[x[0]][0]}</b>${good?'Sold abroad':'Bought in'}: ${f0(Math.abs(x[1]))} a week at £${price[x[0]].toFixed(1)}<br><span class='sm'>Click for the good.</span>`)}">${goodTok(x[0],30)}<div><div class="tr-n"><span>${G[x[0]][0]}</span><b>${money(Math.abs(x[2]))}</b></div><div class="bar"><i style="width:${Math.max(2,Math.abs(x[2])/mx*100)}%"></i></div><small>${f0(Math.abs(x[1]))} a week</small></div></div>`;
+  const P={};for(const f of allFlows){if(f.e!==n&&f.i!==n)continue;const o=f.e===n?f.i:f.e,p=P[o.id]||(P[o.id]={o,x:0,m:0});if(f.e===n)p.x+=f.v;else p.m+=f.v}
+  const PL=Object.values(P).sort((a,b)=>b.x+b.m-a.x-a.m).slice(0,6),pm=Math.max(1,...PL.map(p=>Math.max(p.x,p.m)));
+  return`<div class="bd-hero"><div><small>Exports</small><b class="up">${money(te)}</b></div><div><small>Imports</small><b class="dn">${money(ti)}</b></div><div class="bd-net"><small>Trade ${bal>=0?'surplus':'deficit'}</small><b class="${bal>=0?'up':'dn'}">${sgnM(bal)}</b></div><div><small>Goods traded</small><b>${L.length}</b></div></div>
+   <div class="sm gx-note">What your states make beyond their own needs, and what they must buy in, at today's exchange prices, a week.</div>
+   <div class="bd-2"><div class="bd-c in"><div class="bd-h">${icon('up',16)}<b>Exports</b><em>${ex.length}</em></div>${ex.slice(0,10).map(x=>row(x,1)).join('')||'<div class="sm">None yet.</div>'}</div><div class="bd-c out"><div class="bd-h">${icon('down',16)}<b>Imports</b><em>${im.length}</em></div>${im.slice(0,10).map(x=>row(x,0)).join('')||'<div class="sm">None.</div>'}</div></div>
+   ${(h=>h?`<div class="tr-sub">${ringIcon('build',40)}${h}</div>`:'')(subHTML(n,im))}
+   ${PL.length?`<h3>${icon('handshake',15)}Main partners</h3><div class="sm gx-note">From the same weekly flows the Trade flows map draws.</div><div class="tr-p">${PL.map(p=>`<div class="tr-pc">${flag(p.o,30)}<div><b>${esc(p.o.short)}${hasPact(p.o.id,n.id)?`<span class="gx-chip" data-tip="Trade pact in force">${icon('pact',12)}pact</span>`:''}</b><div class="tr-pb"><small>You sell</small><div class="bar"><i style="width:${p.x/pm*100}%;background:linear-gradient(90deg,#4f9a5a,#86d68f)"></i></div><em>${money(p.x)}</em></div><div class="tr-pb"><small>You buy</small><div class="bar"><i style="width:${p.m/pm*100}%;background:linear-gradient(90deg,#a0483a,#ec6f5e)"></i></div><em>${money(p.m)}</em></div></div></div>`).join('')}</div>`:''}
+   ${fiHTML(n)}${aoHTML(n)}`}
+const NCH=[['gh','Output, two years','gdp'],['gq','Output since 1836','gdp'],['p0','Prestige','prestige'],['p2','Living standard','sol'],['p3','Population','population'],['p4','Production','factory']];
+function chartsHTML(n){const k=natCh,lh=k[0]==='p'?+k[1]:-1,y1=date.getFullYear();
+  const ser=NAT.filter(o=>!o.dead||o===n).map(o=>({o,v:lh>=0?(o.lh||[]).map(p=>p[lh]).filter(v=>v!=null):(o[k]||[]),col:o.col,me:o===n,name:o.short}));
+  const fmt=lh===2?(v=>v.toFixed(1)):lh===3?(v=>popS(v)):lh===0?(v=>f0(v)):(v=>moneyC(v)),len=Math.max(0,...ser.map(s=>s.v.length)),span=k==='gh'?len/52:k==='gq'?len/4:len/2;
+  const cur=s=>s.v.length?s.v[s.v.length-1]:0,rk=[...ser].sort((a,b)=>cur(b)-cur(a)),top=Math.max(1e-9,...rk.map(cur));
+  const what={gh:'Weekly output of every power over the last two years.',gq:'Weekly output of every power, sampled each quarter since 1836.',p0:'Prestige of every power, twice a year.',p2:'Average living standard of every power, twice a year.',p3:'Population of every power, twice a year.',p4:'What each power actually makes, valued at normal prices, so growth shows even while prices fall.'}[k];
+  return`<div class="nc-k">${NCH.map(([c,l,ic])=>`<button data-nch="${c}" class="${c===natCh?'on':''}">${icon(ic,15)}${l}</button>`).join('')}</div>
+   <div class="nx-c nc-ch"><div class="sm">${what} Yours is the thick line.</div>${lineSVG(ser,{W:680,H:250,pl:62,zero:lh!==2,fmt,x0:len>1?Math.max(1836,Math.round(y1-span)):null,x1:y1,label:what,empty:'Let time run to see the race unfold.'})}</div>
+   <h3>${icon('crown',15)}Great powers by ${NCH.find(x=>x[0]===k)[1].toLowerCase().replace(/, two years| since 1836/,'')}</h3><div class="nc-r">${rk.map((s,i)=>`<div class="nc-ri${s.me?' me':''}"><em>${i+1}</em>${flag(s.o,26)}<div><div class="tr-n"><span>${esc(s.o.short)}${s.me?' <b class="you">you</b>':''}</span><b>${s.v.length?fmt(cur(s)):'—'}</b></div><div class="bar"><i style="width:${Math.max(1,cur(s)/top*100)}%;background:${s.o.col}"></i></div></div></div>`).join('')}</div>`}
+function showNation(){if(player<0)return;const m=$('nat');if(!m)return;if(m.style.display!=='block'){openScreen('nat');return}scrMark('nat');const n=NAT[player];
+  m.innerHTML=`<h2>My nation</h2>${tabsHTML([['ov','Overview','nation'],['bud','Budget','treasury',''],['trade','Trade','trade'],['ch','Charts','gdp']],natTab,'ntab')}<div class="nx-body">${natTab==='bud'?budHTML(n):natTab==='trade'?tradeHTML(n):natTab==='ch'?chartsHTML(n):natOverview(n)}</div>`;
+  m.querySelectorAll('[data-ntab]').forEach(b=>b.onclick=()=>{natTab=b.dataset.ntab;showNation();m.scrollTop=0});
+  m.querySelectorAll('[data-nch]').forEach(b=>b.onclick=()=>{natCh=b.dataset.nch;showNation()});
+  m.querySelectorAll('[data-tax]').forEach(b=>b.onclick=()=>{const v=b.dataset.tax,s=$('tax');s.value=v;s.dispatchEvent(new Event('change'));showNation()});
+  m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openScreen(b.dataset.open));
+  m.querySelectorAll('.nx-s[data-s],[data-good][tabindex]').forEach(d=>d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();d.click()}})}
 
 
 
