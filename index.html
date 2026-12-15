@@ -1308,6 +1308,88 @@ img.art{display:block;width:100%;height:auto;object-fit:cover;border-radius:3px}
 /* @@SLOT css-gtip: package gtip puts its CSS here */
 /* ---- end css-gtip ---- */
 /* @@SLOT css-out: package out puts its CSS here */
+/* outliner + alerts dock (pkg out): right side of the map, left of the state panel when it is open */
+#odock{position:fixed;right:14px;top:70px;width:256px;z-index:3;display:flex;flex-direction:column;gap:7px;max-height:60vh;pointer-events:none}
+#odock>*{pointer-events:auto}
+#odock.cov,body.no-nation #odock{display:none}
+.oa{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;padding:2px 2px 0;flex:none}
+.oa-b{position:relative;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--tc);
+ background:radial-gradient(circle at 50% 32%,#2c404d,#101a21 72%);border:2px solid var(--tc);box-shadow:0 0 0 1px #0a0f13,0 0 10px -2px var(--tc),0 3px 8px #000b,inset 0 1px 0 #ffffff22}
+.oa-b:hover,.oa-b:focus-visible{transform:translateY(-1px);box-shadow:0 0 0 1px #0a0f13,0 0 14px 0 var(--tc),0 4px 10px #000c,inset 0 1px 0 #ffffff33;outline:none}
+.oa-b .ic{filter:drop-shadow(0 1px 1px #000)}
+.oa-b.tn-neg{animation:oaPulse 2.4s ease-in-out infinite}
+@keyframes oaPulse{50%{box-shadow:0 0 0 1px #0a0f13,0 0 16px 2px var(--tc),0 3px 8px #000b,inset 0 1px 0 #ffffff22}}
+.oa-n{position:absolute;right:-6px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tc);color:#13100b;font:700 10px/16px Inter,sans-serif;box-shadow:0 0 0 1.5px #0a0f13}
+.oa-sub{position:absolute;right:-4px;bottom:-3px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#101a21;color:var(--tc);box-shadow:0 0 0 1.5px var(--tc)}
+.oa-ok{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:12px;background:#0f171dd9;color:var(--pos);font-size:11.5px;box-shadow:0 0 0 1px #b8934a88,0 3px 8px #0009}
+.oa-ok span{color:var(--dim)}
+.ol{display:flex;flex-direction:column;min-height:0;border-radius:3px;background:var(--orn),var(--surf);box-shadow:var(--frame);overflow:hidden}
+.ol-t{flex:none;display:flex;align-items:center;gap:7px;width:100%;min-height:0;padding:7px 10px;border:0;border-radius:0;cursor:pointer;text-align:left;
+ background:linear-gradient(180deg,#2a3c49,#17242d);box-shadow:inset 0 -1px 0 #c9a24f66,inset 0 1px 0 #ffffff14;color:#f3dfae;font:700 14.5px Spectral,serif;letter-spacing:.02em}
+.ol-t>.ic{color:var(--label)}
+.ol-b{overflow:auto;min-height:0;padding:3px 5px 7px;scrollbar-width:thin;scrollbar-color:#6b5126 transparent}
+#odock.shut .ol-b{display:none}
+#odock.shut .ol-t .ol-cv,.ol-s.shut .ol-cv{transform:rotate(-90deg)}
+.ol-cv{font-style:normal;color:var(--dim);font-size:11px;transition:transform .15s;flex:none}
+.ol-bd{margin-left:auto;font:600 10.5px/1.5 Inter,sans-serif;padding:0 6px;border-radius:8px;background:#0007;color:var(--acc);letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.ol-bd:empty{display:none}
+.ol-bd.tn-warn,.ol-bd.tn-neg{color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc)}
+.ol-s+.ol-s{border-top:1px solid #c9a24f26}
+.ol-sh{display:flex;align-items:center;gap:2px}
+.ol-st{flex:1;display:flex;align-items:center;gap:6px;min-height:0;background:none;border:0;box-shadow:none;padding:6px 4px 5px;color:var(--label);font:700 10.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-align:left}
+.ol-st:hover{color:#f3dfae;background:none}
+.ol-ha{flex:none;width:24px;height:22px;min-height:0;padding:0;display:grid;place-items:center;border-radius:3px;color:var(--label)}
+.ol-r{position:relative;display:flex;align-items:center;gap:7px;padding:4px 5px;border-radius:3px;cursor:pointer}
+.ol-r:hover,.ol-r:focus-visible{background:#ffffff0d;box-shadow:inset 0 0 0 1px #c9a24f55;outline:none}
+.ol-ic{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:#0006;box-shadow:inset 0 0 0 1px #c9a24f44;color:var(--ink)}
+.ol-ic.tn-neg,.ol-ic.tn-warn{color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc)}
+.ol-ic svg[viewBox="0 0 30 20"],.ol-ic>svg:not(.ic){width:18px;height:auto}
+.ol-m{flex:1;min-width:0}
+.ol-l{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0}
+.ol-l b{font-weight:600;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ol-l2{display:flex;gap:3px 8px;font-size:11px;color:var(--dim);flex-wrap:wrap;line-height:1.35}
+.ol-l2>span{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.ol-l2 .tn-pos,.ol-l2 .tn-neg,.ol-l2 .tn-warn,.ol-l2 .tn-info,.ol-l2 .tn-neutral{color:var(--tc)}
+.ol-wk{display:inline-flex;align-items:center;gap:2px;font-size:11px;flex:none;color:var(--tc,var(--dim));font-variant-numeric:tabular-nums;white-space:nowrap}
+.ol-sol{display:inline-flex;align-items:center;gap:2px;font-size:11px;flex:none;font-variant-numeric:tabular-nums}
+.ol-bar{height:4px;border-radius:2px;background:#05090c;margin-top:3px;overflow:hidden;box-shadow:0 0 0 1px #6b512655}
+.ol-bar i{display:block;height:100%;border-radius:2px;box-shadow:inset 0 1px 0 #ffffff40}
+.ol-bal{background:var(--warn)}.ol-bal i{background:var(--info);border-radius:2px 0 0 2px}
+.ol-q{padding:2px 5px 2px 8px;gap:6px;font-size:12px}
+.ol-q .ol-ic{width:20px;height:20px;background:none;box-shadow:none}
+.ol-qn{flex:none;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#0007;color:var(--dim);font:600 9.5px Inter,sans-serif}
+.ol-qt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.ol-e{display:flex;align-items:center;gap:6px;padding:4px 6px;font-size:12px;color:var(--dim)}
+.ol-e>.ic{opacity:.6;flex:none}.ol-e.tn-warn{color:var(--warn)}.ol-e.tn-warn>.ic{opacity:1}
+.ol-e>span{flex:1;min-width:0}
+.ol-go{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:0;padding:2px 8px;font-size:11.5px;border-radius:3px;max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ol-go.tn-warn{color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+.ol-more{display:block;width:100%;min-height:0;margin:2px 0 0;padding:2px;font-size:11px;background:none;border:0;box-shadow:none;color:var(--label);cursor:pointer}
+.ol-tag{display:inline-flex;align-items:center;gap:2px;padding:0 5px;border-radius:7px;background:#0006;font-size:10px;color:var(--info)}
+.ol-pp{display:inline-flex;gap:1px;align-items:center;margin-left:auto}
+.ol-p{display:block;width:4px;height:8px;border-radius:1px;background:var(--tc)}
+.ol-x{flex:none;width:18px;height:18px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:#0006;border:0;box-shadow:none;color:var(--dim);opacity:.55}
+.ol-r:hover .ol-x,.ol-x:focus-visible{opacity:1}.ol-x:hover{color:var(--neg)}
+.ol-gd{display:inline-grid;place-items:center}
+.ol-l .ptag{font-size:11.5px}
+/* pin button in the state / good panel title */
+#panel>h2 .ol-pinb{position:absolute;right:84px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;
+ background:#0000000f;border:1px solid #6a4f2566;box-shadow:none;color:#6a4f25;cursor:pointer}
+#panel>h2 .ol-pinb:hover{background:#0000001c;color:#2b1f10}
+#panel>h2 .ol-pinb.on{color:#8a5a0a;background:radial-gradient(circle,#f4dea0,#c9a24f);border-color:#6a4f25}
+#panel>h2 .ol-pinb.on .ic{filter:drop-shadow(0 0 2px #fff8)}
+@media (prefers-reduced-motion:reduce){.oa-b.tn-neg{animation:none}}
+@media (max-width:760px){
+ #odock{left:8px;right:8px!important;top:calc(var(--topH,86px) + 6px)!important;width:auto;max-height:none!important;z-index:4;gap:5px;flex-direction:row;flex-wrap:wrap;align-items:flex-start}
+ .oa{flex:1 1 0;min-width:0;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding:4px 6px 2px 2px}
+ .oa::-webkit-scrollbar{display:none}
+ .oa-b{flex:none;width:32px;height:32px}
+ .ol{flex:1 0 100%;order:2}
+ #odock.shut .ol{flex:none;order:0;margin-top:2px}
+ #odock.shut .ol-t{padding:5px 9px;font-size:13px}
+ .ol-b{max-height:min(46vh,380px)}
+ #panel>h2 .ol-pinb{right:76px;width:28px;height:28px}
+}
 /* ---- end css-out ---- */
 /* painted art: images keep their box before they load (width/height attributes + these sizes), so nothing shifts */
 img.art{display:inline-block;vertical-align:middle;flex:none;object-fit:contain;user-select:none;-webkit-user-drag:none}
@@ -5026,6 +5108,178 @@ function vlLegRows(L){return`<div class="lgr">${L.map(([c,l,r])=>`<i style="back
 /* @@SLOT js-gtip: package gtip puts its new top-level code here */
 /* ---- end js-gtip ---- */
 /* @@SLOT js-out: package out puts its new top-level code here */
+/* ===== Outliner and alerts strip (pkg out) =====
+   A dock on the map side (right; it moves left of the state panel when that is open) with
+   1) the alerts strip: icon buttons for actionable problems, coloured by severity (VISUAL-LANGUAGE tokens),
+      each with a tooltip giving the cause and the numbers, and one click to act (open the right screen or apply the fix);
+      right-click hides an alert for six months;
+   2) the outliner: collapsible sections Construction, Research, Law campaign, Situations, States in trouble, Pinned.
+   Public API:
+     outUI(force)        refresh the dock (wrapped into ui(); skips while the pointer is over it unless forced)
+     outAlerts()         current alerts: [{k, sev:'neg'|'warn'|'info', icon, tip, n, go()}]
+     outPin(kind,id) / outUnpin(kind,id) / outPinned(kind,id) / outTogglePin(kind,id)   kind 's' (state id) or 'g' (good key)
+     outSave() / outLoad(o)   pins inside the save file
+     outLayout()         place the dock (panel, screen, legend, phone)
+     outGo(t)            centre the map on state t and select it
+   Integrates (typeof-guarded) with: openScreen('cons') (construction screen), openBldPage(sid,k) via data-bpage,
+   goodTipHTML via data-good. UI state (collapsed sections, outliner open) in localStorage 'lon.ol'. */
+const OUT={html:'',ah:'',wk:-1,al:[],inv:null,invW:-1,hover:false,pend:false,seen:null,dis:{},t:0};
+let OUTP={pl:-1,s:[],g:[]};
+const OUTU=(()=>{try{return JSON.parse(localStorage.getItem('lon.ol')||'{}')||{}}catch(e){return{}}})();
+OUTU.sec=OUTU.sec||{};
+function outUSave(){try{localStorage.setItem('lon.ol',JSON.stringify(OUTU))}catch(e){}}
+const outA=s=>String(s).replace(/"/g,'&quot;');
+const outPhone=()=>innerWidth<=760,OUTW=256;
+function outSave(){return{pl:OUTP.pl,s:OUTP.s.slice(0,12),g:OUTP.g.slice(0,12)}}
+function outLoad(o){OUTP=o&&Array.isArray(o.s)?{pl:o.pl,s:o.s.filter(i=>S[i]),g:(o.g||[]).filter(g=>G[g])}:{pl:-1,s:[],g:[]};OUT.ld=1;OUT.seen=null;OUT.dis={}} // the save's player is set after this runs: adopt on the next refresh
+function outPinned(kind,id){return(kind==='g'?OUTP.g:OUTP.s).includes(kind==='g'?id:+id)}
+function outPin(kind,id){const L=kind==='g'?OUTP.g:OUTP.s,v=kind==='g'?id:+id;if(!L.includes(v)){L.push(v);if(L.length>12)L.shift()}OUTP.pl=player;outUI(true)}
+function outUnpin(kind,id){const v=kind==='g'?id:+id;if(kind==='g')OUTP.g=OUTP.g.filter(x=>x!==v);else OUTP.s=OUTP.s.filter(x=>x!==v);outUI(true)}
+function outTogglePin(kind,id){if(outPinned(kind,id))outUnpin(kind,id);else outPin(kind,id);return outPinned(kind,id)}
+function outGo(t){if(!t)return;V.x=t.lx;V.y=t.ly;V.z=Math.max(V.z,2.5);clampV();if(outPhone()){OUTU.ph=0;outUSave();outUI(true)}select(t);draw()}
+function outScreen(id){if(typeof openScreen!=='function')return false;if(typeof SCR!=='undefined'&&SCR[id]&&$(id)){openScreen(id);return true}return false}
+function outCons(){if(outScreen('cons'))return;if(outScreen('market'))return}
+const outWk=w=>{w=Math.max(0,Math.ceil(w));return w>=104?`${Math.round(w/52)} yr`:`${w} wk`};
+const outTimer=(w,o)=>{o=o||{};const k=w<4?'neg':w<13?'warn':'neutral';return`<span class="ol-wk tn-${o.tone||k}">${icon('timer',12)}${outWk(w)}</span>`};
+const outBar=(f,col)=>`<div class="ol-bar"><i style="width:${Math.round(clamp(isFinite(f)?f:0,0,1)*100)}%;background:${col}"></i></div>`;
+const outGood=(g,sz)=>{const ti=typeof goodTipHTML==='function';return`<span class="ol-gd"${ti?` data-good="${g}"`:` data-tip="${outA(`<b>${esc(G[g][0])}</b>£${(price[g]||0).toFixed(1)} now · supply ${f0(lastS[g]||0)} / demand ${f0(lastD[g]||0)} a week`)}"`}>${goodIcon(g,sz||16)}</span>`};
+// best place to build, cached for the week (the investment scan is the costliest thing here)
+function outInv(){if(OUT.invW!==week||!OUT.inv){OUT.invW=week;try{OUT.inv=typeof investList==='function'?investList(3):[]}catch(e){OUT.inv=[]}}return OUT.inv}
+// what the player's plants lose to a short input, per good: [{g, lv, plants, loss, av}]
+function outShort(n){const R={};for(const t of ST){if(t.owner!==n.id)continue;for(const k in t.b){const lv=t.b[k];if(!lv||!(t.staff&&t.staff[k]))continue;let d;try{d=recipe(t,k)}catch(e){continue}const ins=d.in||{};let tv=0;for(const g in ins)tv+=ins[g]*(price[g]||0);
+  if(!tv)continue;let ov=0;for(const g in d.out||{})if(G[g])ov+=d.out[g]*lv*(price[g]||0)*(util[g]||1);
+  for(const g in ins){const av=avail[g];if(!(av<.9))continue;const sh=ins[g]*(price[g]||0)/tv,cut=.65*(1-av)*sh;const r=R[g]||(R[g]={g,lv:0,plants:{},loss:0,av});r.lv+=lv;r.plants[k]=(r.plants[k]||0)+lv;r.loss+=ov*cut}}}
+  return Object.values(R).filter(r=>r.loss>=1).sort((a,b)=>b.loss-a.loss)}
+// goods the player makes that the market cannot take
+function outGlut(n){const L=[];for(const g of GK){if(g==='gold')continue;const u=util[g];if(!(u<.55))continue;let lv=0;const pk={};for(const t of ST){if(t.owner!==n.id)continue;for(const k in t.b){if(!t.b[k]||!(t.prod&&t.prod[g]>0))continue;if(pmMakes(k,g)){lv+=t.b[k];pk[k]=(pk[k]||0)+t.b[k]}}}
+  if(lv>=2)L.push({g,u,lv,pk})}return L.sort((a,b)=>a.u-b.u)}
+// suggested discovery: open techs scored like the AI ranks them, per week of study
+function outTechPick(n){let best=null,bs=-1;for(const x of TECH){if(!techOpen(n,x))continue;let s=1;try{s=aiTechScore(n,x)}catch(e){}s=s/Math.max(1,techCost(n,x));if(s>bs){bs=s;best=x}}return best}
+function outTrouble(n){const L=[];for(const t of ST){if(t.owner!==n.id)continue;const is=[];let sv=0;const u=t.unr||0,jl=t.wf>0?clamp(1-(t.jobs||0)/t.wf,0,1):0;
+  if(u>=.05){is.push([`Unrest ${Math.round(u*100)}%`,u>=.5?'neg':'warn','unrest',t.id===n.cap?'Unrest cuts output here by '+Math.round(u*40)+'%.':`At 100% the state breaks away. Output −${Math.round(u*40)}%.`]);sv+=u*3}
+  if(t.sol<5){is.push([`Living std ${t.sol.toFixed(1)}`,'neg','sol','Below 5 unrest grows every week.']);sv+=1+(5-t.sol)*.3}
+  if(t.envy&&t.envyTo!=null&&S[t.envyTo]){const o=S[t.envyTo];is.push([`Envies ${o.name}`,'warn','migration',`Its people look across the border at ${esc(o.name)}, where life is better. Lift its living standard above 6.`]);sv+=.8}
+  if(jl>=.12&&t.wf>30&&t.staff){is.push([`${Math.round(jl*100)}% jobless`,jl>=.25?'neg':'warn','worker',`${popS(t.wf-(t.jobs||0))} of ${popS(t.wf)} workers lack paid work. New plants here would find hands.`]);sv+=jl*2}
+  if(is.length)L.push({t,is,sv})}return L.sort((a,b)=>b.sv-a.sv)}
+// newly available decisions: remembered per session, shown until opened
+function outDecNew(n){let D=[];try{D=decisionsFor(n).filter(d=>d.status==='available')}catch(e){return[]}const ks=D.map(d=>d.key);
+  if(!OUT.seen){OUT.seen=new Set(ks);return[]}
+  if(typeof jTab!=='undefined'&&jTab==='dc'&&$('jour')&&$('jour').style.display==='block')for(const k of ks)OUT.seen.add(k);
+  for(const k of [...OUT.seen])if(!ks.includes(k))OUT.seen.delete(k);
+  return D.filter(d=>!OUT.seen.has(d.key))}
+function outAlerts(){if(player<0)return[];const n=NAT[player],A=[],add=a=>{if(!(OUT.dis[a.k]>week))A.push(a)};
+  // idle builder crews with money
+  {const f=slots(n)-n.q.length;if(f>0&&n.treas>=150){const L=outInv(),b=L[0];if(b&&n.treas>=b.c)add({k:'crew',sev:'warn',icon:'construction',n:f,
+    tip:`<b>${f>1?f+' builder crews':'A builder crew'} idle</b>${money(n.treas)} in the treasury and ${n.q.length} of ${slots(n)} crews at work.<br>Best buy: ${bIcon(b.k,14)} ${esc(B[b.k].n)} in ${esc(b.t.name)} · ${money(b.c)} · earns about ${money(b.p)}/wk, pays back in ~${Math.round(b.wk)} wk.<br><i>Click to choose a project.</i>`,go:outCons})}}
+  // treasury running out
+  {const inc=n.inc||0;if(n.treas<0||inc<0&&n.treas/-inc<52){const w=inc<0?Math.max(0,n.treas/-inc):0,neg=n.treas<0||w<13;const bud=n.bud?Object.entries(n.bud).filter(e=>e[1]<0).sort((a,b)=>a[1]-b[1]).slice(0,3):[];
+    add({k:'treas',sev:neg?'neg':'warn',icon:'treasury',tip:`<b>${n.treas<0?'The treasury is empty':'The treasury is running down'}</b>${money(n.treas)} now, ${inc<0?'falling by '+money(-inc)+' a week':'rising '+money(inc)+' a week'}${inc<0&&n.treas>0?` · empty in about <b>${outWk(w)}</b>`:''}.${bud.length?'<br>Largest costs: '+bud.map(([k,v])=>`${esc(k)} ${money(-v)}`).join(' · '):''}<br><i>Click for the weekly budget. Raise taxes, cut spending or end a campaign.</i>`,go:()=>{if(typeof showNation==='function')showNation()}})}}
+  // a state near revolt
+  {const L=ST.filter(t=>t.owner===player&&((t.unr||0)>=.35||t.sol<4&&(t.unr||0)>=.1)).sort((a,b)=>(b.unr||0)-(a.unr||0));if(L.length){const w=L[0];
+    add({k:'revolt',sev:(w.unr||0)>=.6?'neg':'warn',icon:'unrest',n:L.length>1?L.length:0,tip:`<b>${L.length>1?L.length+' states near revolt':esc(w.name)+' near revolt'}</b>${L.slice(0,4).map(t=>`${esc(t.name)}: unrest ${Math.round((t.unr||0)*100)}% · living standard ${t.sol.toFixed(1)}${t.id===n.cap?' (capital)':''}`).join('<br>')}<br>At 100% a state breaks away. A Keep the peace or Relief works decree helps.<br><i>Click to go to ${esc(w.name)}.</i>`,go:()=>outGo(w)})}}
+  // bread
+  {const av=avail.grain;if(av<.88)add({k:'food',sev:av<.75?'neg':'warn',icon:'grain',tip:`<b>Bread is short</b>Only ${Math.round(av*100)}% of the grain Aurelith wants is grown. Hungry people live worse everywhere: basic needs weigh most in living standards.<br>Grain £${(price.grain||0).toFixed(1)} · supply ${f0(lastS.grain||0)} / demand ${f0(lastD.grain||0)} a week.<br><i>Click for grain on the exchange.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel('grain')}})}
+  // inputs short for your plants
+  for(const r of outShort(n).slice(0,2)){const pl=Object.entries(r.plants).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    add({k:'in-'+r.g,sev:r.av<.6?'neg':'warn',icon:r.g,good:r.g,tip:`<b>Short of ${esc(G[r.g][0].toLowerCase())}</b>Only ${Math.round(r.av*100)}% of the ${esc(G[r.g][0].toLowerCase())} buyers want is on the exchange, so your plants that use it run slower: about <b>${money(r.loss)}</b> a week of output lost.<br>${pl.map(([k,l])=>`${bIcon(k,14)} ${esc(B[k].n)} ×${l}`).join(' · ')}<br>Price £${(price[r.g]||0).toFixed(1)} · supply ${f0(lastS[r.g]||0)} / demand ${f0(lastD[r.g]||0)}.<br><i>Click for ${esc(G[r.g][0].toLowerCase())} on the exchange: who makes it and where to build.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel(r.g)}})}
+  // research
+  {const op=TECH.some(x=>techOpen(n,x));if(!n.cur&&op){const p=outTechPick(n);add({k:'rsch',sev:'warn',icon:'rp',tip:`<b>Scholars idle</b>Nothing is being studied: ${rpWeek(n).toFixed(1)} research a week goes to waste.${p?`<br>Suggested: ${icon('tc-'+p.cat,14)} <b>${esc(p.n)}</b> · about ${outWk(techWeeksLeft(n,p.k))}.<br><i>Click to study it.</i>`:''}`,go:()=>{if(p&&queueTech(n,p.k)){toast(`Your scholars turn to ${p.n}.`,{kind:'tech',icon:'rp'});ui()}else outScreen('tech')}})}
+   else if(n.cur&&!(n.rq||[]).length&&op){const w=techWeeksLeft(n,n.cur);if(w<=6)add({k:'rq',sev:'info',icon:'queue',tip:`<b>Research queue empty</b>${esc(TK[n.cur].n)} is done in ${outWk(w)} and nothing follows it.<br><i>Click to open Research and queue the next discovery.</i>`,go:()=>outScreen('tech')})}}
+  // law campaign stalled
+  {let c=null;try{c=typeof lawCampaign==='function'?lawCampaign(n):null}catch(e){}if(c){const h=c.history||'',rec=h.slice(-6),st=!c.funded||rec.length>=6&&!rec.includes('a');
+    if(st)add({k:'camp',sev:c.funded?'warn':'neg',icon:'law-'+c.group,tip:`<b>Campaign stalled</b>${esc(c.optionName)} (${esc(c.groupName)}) at ${Math.round(c.progress*100)}%.${c.funded?` No progress in the last ${rec.length} weeks: ${Math.round(c.chance*100)}% chance a week${c.setback>0?`, ${Math.round(c.setback*100)}% risk of a setback`:''}.`:` The treasury cannot pay its ${money(c.cost)} a week.`}<br><i>Click for Policies: win over a group or abandon it.</i>`,go:()=>outScreen('pol')})}}
+  // decisions newly possible
+  {const D=outDecNew(n);if(D.length)add({k:'dec',sev:'info',icon:'scroll',n:D.length>1?D.length:0,tip:`<b>${D.length>1?D.length+' decisions now possible':'A decision is now possible'}</b>${D.slice(0,4).map(d=>`${icon(d.icon||'scroll',14)} ${esc(d.name)}${d.cost?' · '+money(d.cost):''}`).join('<br>')}<br><i>Click to open Decisions in the Journal.</i>`,go:()=>{for(const d of D)OUT.seen.add(d.key);if(typeof jTab!=='undefined')jTab='dc';outScreen('jour');outUI(true)}})}
+  // situations about to run out
+  {let J=[];try{J=journalFor(n)}catch(e){}const u=J.filter(e=>e.deadline!=null&&e.deadline<=13&&e.goals.some(g=>!g.done)).sort((a,b)=>a.deadline-b.deadline)[0];
+    if(u)add({k:'sit',sev:u.deadline<4?'neg':'warn',icon:'timer',tip:`<b>${esc(u.title)}: ${outWk(u.deadline)} left</b>${u.goals.map(g=>`${g.done?'✓':'○'} ${esc(g.text)}`).join('<br>')}<br>If time runs out: ${esc(u.penalty||'')}<br><i>Click to open the Journal.</i>`,go:()=>{if(typeof jTab!=='undefined')jTab='je';outScreen('jour')}})}
+  // glutted goods you make
+  {const L=outGlut(n);if(L.length){const g=L[0];add({k:'glut',sev:'warn',icon:'idle',good:g.g,n:L.length>1?L.length:0,tip:`<b>Overbuilt: ${L.slice(0,3).map(x=>esc(G[x.g][0].toLowerCase())).join(', ')}</b>${L.slice(0,3).map(x=>`${goodIcon(x.g,14)} ${esc(G[x.g][0])}: plants run at ${Math.round(x.u*100)}% · your ${x.lv} levels (${Object.keys(x.pk).map(k=>esc(B[k].n)).join(', ')})`).join('<br>')}<br>Buyers cannot take more; new plants of these would mostly stand idle. Idle plants still keep a core crew.<br><i>Click for ${esc(G[g.g][0].toLowerCase())} on the exchange.</i>`,go:()=>{if(typeof goodPanel==='function')goodPanel(g.g)}})}}
+  // many jobless
+  {const jl=ST.some(t=>t.owner===player&&t.staff)?jobless(n):0;if(jl>=.15)add({k:'jobs',sev:jl>=.25?'neg':'warn',icon:'worker',tip:`<b>${Math.round(jl*100)}% of workers jobless</b>Idle hands lower living standards and the Workers' mood. New plants would find workers waiting; the States in trouble list shows where.<br><i>Click to choose a project.</i>`,go:outCons})}
+  const R={neg:0,warn:1,info:2};return A.sort((a,b)=>R[a.sev]-R[b.sev])}
+function outAlertHTML(A){if(!A.length)return`<span class="oa-ok" data-tip="<b>No alerts</b>Problems that need you appear here: idle crews, an emptying treasury, unrest, short inputs, idle scholars and more.">${icon('check',14)}<span>All in order</span></span>`;
+  return A.map(a=>`<button type="button" class="oa-b tn-${a.sev}" data-oal="${a.k}" aria-label="${outA(a.tip.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,120))}" data-tip="${outA(a.tip+'<br><span style=&quot;color:var(--dim)&quot;>Right-click to hide for six months.</span>')}">${a.good?goodIcon(a.good,18):icon(a.icon,18)}${a.good&&a.icon==='idle'?`<span class="oa-sub">${icon('idle',11)}</span>`:''}${a.n?`<span class="oa-n">${a.n}</span>`:''}</button>`).join('')}
+// sections -----------------------------------------------------------------
+function outSec(k,ic,title,badge,body,o){o=o||{};const shut=!!OUTU.sec[k];return`<div class="ol-s${shut?' shut':''}" data-sec="${k}"><div class="ol-sh"><button type="button" class="ol-st" data-olsec="${k}" aria-expanded="${!shut}">${icon(ic,15)}<span>${title}</span>${badge!=null&&badge!==''?`<span class="ol-bd${o.bt?' tn-'+o.bt:''}">${badge}</span>`:''}<i class="ol-cv">▾</i></button>${o.act||''}</div>${shut?'':`<div class="ol-sb">${body}</div>`}</div>`}
+const outEmpty=(ic,txt,act)=>`<div class="ol-e">${icon(ic,16)}<span>${txt}</span>${act||''}</div>`;
+function outConsSec(n){const Q=n.q.slice().sort((a,b)=>a.left-b.left),f=slots(n)-n.q.length,hasC=typeof SCR!=='undefined'&&SCR.cons;
+  const act=`<button type="button" class="ol-ha" data-oo="cons" data-tip="<b>${hasC?'Construction':'Best investments'}</b>${hasC?'All projects and what to build next.':'Open the Grand exchange for the best-paying plants.'}">${icon('build',13)}</button>`;
+  const rows=Q.slice(0,8).map(c=>{const t=S[c.s],d=B[c.k];if(!t||!d)return'';const fr=c.tot?1-c.left/c.tot:0,tag=c.pv?`<span class="ol-tag" data-tip="Paid for and built by private investors">${icon('bank',11)}investors</span>`:c.fi?`<span class="ol-tag" data-tip="Your investment in a partner's state">${icon('globe',11)}abroad</span>`:'',bp=typeof openBldPage==='function'?` data-bpage="${t.id}:${c.k}"`:'';
+    return`<div class="ol-r" role="button" tabindex="0" data-ost="${t.id}" data-tip="${outA(`<b>${esc(d.n)} · ${esc(t.name)}</b>${Math.round(fr*100)}% built · ${Math.ceil(c.left)} of ${c.tot} weeks left${c.pv?'<br>Private investors pay for it.':''}<br><i>Click to go to ${esc(t.name)}.</i>`)}"><span class="ol-ic"${bp}>${bIcon(c.k,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(d.n)}</b>${outTimer(c.left,{tone:c.left<=2?'pos':'neutral'})}</div><div class="ol-l2"><span>${esc(t.name)}</span>${tag}</div>${outBar(fr,'var(--info)')}</div></div>`}).join('');
+  const more=Q.length>8?`<button type="button" class="ol-more" data-oo="cons">+${Q.length-8} more</button>`:'';
+  const free=f>0?`<div class="ol-e ${n.treas>=150?'tn-warn':''}">${icon('hammer',14)}<span>${f} crew${f>1?'s':''} free</span><button type="button" class="ol-go" data-oo="cons">Build</button></div>`:'';
+  return outSec('cons','construction','Construction',`${n.q.length}/${slots(n)}`,(rows||outEmpty('construction','No builders at work'))+more+free,{act,bt:f>0&&n.treas>=150?'warn':''})}
+function outResSec(n){const rows=[];const tcc=c=>`var(--tc-${c},var(--info))`;
+  if(n.cur&&TK[n.cur]){const x=TK[n.cur],c=techCost(n,x),fr=c>0?(n.rp||0)/c:0,w=techWeeksLeft(n,n.cur);
+    rows.push(`<div class="ol-r" role="button" tabindex="0" data-oo="tech" data-tip="${outA(`<b>Studying ${esc(x.n)}</b>${esc(x.d||'')}<br>${f0(n.rp||0)} of ${f0(c)} research · ${rpWeek(n).toFixed(1)} a week · about ${outWk(w)} left`)}"><span class="ol-ic" style="color:${tcc(x.cat)}">${icon('tc-'+x.cat,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(x.n)}</b>${outTimer(w,{tone:'neutral'})}</div>${outBar(fr,tcc(x.cat))}</div></div>`)}
+  (n.rq||[]).forEach((k,i)=>{const x=TK[k];if(!x)return;rows.push(`<div class="ol-r ol-q" role="button" tabindex="0" data-oo="tech" data-tip="${outA(`<b>Queued ${i+1}: ${esc(x.n)}</b>Done in about ${outWk(techWeeksLeft(n,k))} at today's pace.`)}"><span class="ol-qn">${i+1}</span><span class="ol-ic" style="color:${tcc(x.cat)}">${icon('tc-'+x.cat,14)}</span><span class="ol-qt">${esc(x.n)}</span><span class="ol-wk tn-neutral">${outWk(techWeeksLeft(n,k))}</span></div>`)});
+  if(!n.cur){const p=TECH.some(x=>techOpen(n,x))?outTechPick(n):null;rows.push(outEmpty('rp',p?'Scholars idle':'Nothing left to study',p?`<button type="button" class="ol-go tn-warn" data-ofix="rsch" data-tip="${outA(`<b>Study ${esc(p.n)}</b>${esc(p.d||'')}<br>About ${outWk(techWeeksLeft(n,p.k))}.`)}">${icon('tc-'+p.cat,12)}${esc(p.n)}</button>`:''))}
+  return outSec('rsch','rp','Research',n.cur?`${rpWeek(n).toFixed(1)}/wk`:'idle',rows.join(''),{bt:n.cur?'':'warn'})}
+function outLawSec(n){let c=null;try{c=typeof lawCampaign==='function'?lawCampaign(n):null}catch(e){}if(!c)return'';
+  const h=(c.history||'').slice(-12),pp=[...h].map(x=>`<i class="ol-p ${x==='a'?'tn-pos':x==='b'?'tn-neg':'tn-neutral'}"></i>`).join('');
+  return outSec('law','scroll','Law campaign',`${Math.round(c.progress*100)}%`,`<div class="ol-r" role="button" tabindex="0" data-oo="pol" data-tip="${outA(`<b>${esc(c.optionName)}</b>${esc(c.groupName)} · ${Math.round(c.progress*100)}% · about ${outWk(c.weeksLeft)} left<br>${Math.round(c.chance*100)}% chance of progress a week${c.setback>0?` · ${Math.round(c.setback*100)}% risk of a setback`:''}<br>Costs ${money(c.cost)} a week${c.funded?'':' · <span style=&quot;color:var(--neg)&quot;>unpaid: stalled</span>'}<br>Recent weeks: green advanced, grey stalled, red slipped back.`)}"><span class="ol-ic">${icon('law-'+c.group,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(c.optionName)}</b>${outTimer(c.weeksLeft,{tone:'neutral'})}</div><div class="ol-l2"><span class="${c.chance>=.6?'tn-pos':c.chance>=.35?'tn-warn':'tn-neg'}">${Math.round(c.chance*100)}% a week</span>${c.funded?'':`<span class="tn-neg">${icon('warning',11)}unpaid</span>`}<span class="ol-pp">${pp}</span></div>${outBar(c.progress,c.funded?'var(--tc-statecraft,var(--info))':'var(--neg)')}</div></div>`)}
+function outSitSec(n){let J=[],D=[];try{J=journalFor(n)}catch(e){}try{D=decisionsFor(n).filter(d=>d.status==='running')}catch(e){}if(!J.length&&!D.length)return'';
+  const rows=J.map(e=>{const G2=e.goals||[],dn=G2.filter(g=>g.done).length,pr=G2.length?G2.reduce((a,g)=>a+(g.done?1:clamp(g.progress||0,0,1)),0)/G2.length:0;
+    return`<div class="ol-r" role="button" tabindex="0" data-ojr="je" data-tip="${outA(`<b>${esc(e.title)}</b>${G2.map(g=>`${g.done?'✓':'○'} ${esc(g.text)}`).join('<br>')}${e.deadline!=null?`<br>${outWk(e.deadline)} left`:''}<br>If you succeed: ${esc(e.reward||'')}<br>If time runs out: ${esc(e.penalty||'')}`)}"><span class="ol-ic">${icon(e.icon||'journal',18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(e.title)}</b>${e.deadline!=null?outTimer(e.deadline):''}</div><div class="ol-l2"><span>${dn}/${G2.length} goals</span></div>${outBar(pr,pr>=.75?'var(--pos)':'var(--fame)')}</div></div>`}).join('')+
+   D.map(d=>`<div class="ol-r" role="button" tabindex="0" data-ojr="dc" data-tip="${outA(`<b>${esc(d.name)}</b>${esc(d.desc||'')}${d.state!=null&&S[d.state]?'<br>In '+esc(S[d.state].name):''}`)}"><span class="ol-ic">${icon(d.icon||'scroll',18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(d.name)}</b></div>${outBar(d.progress||0,'var(--info)')}</div></div>`).join('');
+  return outSec('sit','journal','Situations',J.length+D.length,rows,{bt:J.some(e=>e.deadline!=null&&e.deadline<13)?'warn':''})}
+function outTrSec(n){const L=outTrouble(n);if(!L.length)return'';
+  const rows=L.slice(0,6).map(({t,is})=>`<div class="ol-r" role="button" tabindex="0" data-ost="${t.id}" data-tip="${outA(`<b>${esc(t.name)}</b>${is.map(i=>`${esc(i[0])}: ${i[3]}`).join('<br>')}<br>Living standard ${t.sol.toFixed(1)} (${solTone(t.sol).word})<br><i>Click to go there.</i>`)}"><span class="ol-ic tn-${is[0][1]}">${icon(is[0][2],18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(t.name)}</b><span class="ol-sol" style="color:${solTone(t.sol).col}">${icon('sol',12)}${t.sol.toFixed(1)}</span></div><div class="ol-l2">${is.map(i=>`<span class="tn-${i[1]}">${esc(i[0])}</span>`).join('')}</div>${(t.unr||0)>=.05?outBar(t.unr,'var(--neg)'):''}</div></div>`).join('');
+  return outSec('tr','unrest','States in trouble',L.length,rows+(L.length>6?`<div class="ol-e">${icon('map',14)}<span>+${L.length-6} more</span></div>`:''),{bt:L.some(x=>x.is.some(i=>i[1]==='neg'))?'neg':'warn'})}
+function outPinSec(){const rows=OUTP.s.map(i=>S[i]).filter(Boolean).map(t=>{const o=t.owner>=0?NAT[t.owner]:null,u=t.unr||0;
+    return`<div class="ol-r" role="button" tabindex="0" data-ost="${t.id}" data-tip="${outA(`<b>${esc(t.name)}</b>${o?esc(o.name):'Unclaimed'} · ${popS(t.pop)} people · output ${money(t.gdp)}/wk · living standard ${t.sol.toFixed(1)}${u>.02?` · unrest ${Math.round(u*100)}%`:''}<br><i>Click to go there.</i>`)}"><span class="ol-ic">${o?flag(o,18):icon('map',16)}</span><div class="ol-m"><div class="ol-l"><b>${esc(t.name)}</b><span class="ol-sol" style="color:${solTone(t.sol).col}">${icon('sol',12)}${t.sol.toFixed(1)}</span></div><div class="ol-l2"><span>${icon('gdp',11)}${money(t.gdp)}</span><span>${icon('population',11)}${popS(t.pop)}</span>${u>.02?`<span class="tn-neg">${icon('unrest',11)}${Math.round(u*100)}%</span>`:''}</div></div><button type="button" class="ol-x" data-ounpin="s:${t.id}" aria-label="Unpin ${outA(esc(t.name))}" data-tip="Unpin">${icon('close',11)}</button></div>`}).join('')+
+   OUTP.g.filter(g=>G[g]).map(g=>{const s=lastS[g]||0,d=lastD[g]||0,bl=s+d>0?s/(s+d):.5,tag=d>s*1.1?['short','tn-warn']:s>d*1.1?['glut','tn-info']:['balanced','tn-neutral'];
+    return`<div class="ol-r" role="button" tabindex="0" data-ogd="${g}"><span class="ol-ic">${outGood(g,18)}</span><div class="ol-m"><div class="ol-l"><b>${esc(G[g][0])}</b>${priceTag(g)}</div><div class="ol-l2" data-tip="${outA(`<b>${esc(G[g][0])} · supply and demand</b>Made ${f0(s)} a week, wanted ${f0(d)}. Plants run at ${Math.round((util[g]||0)*100)}%.`)}"><span>${icon('supply',11)}${f0(s)}</span><span>${icon('demand',11)}${f0(d)}</span><span class="${tag[1]}">${tag[0]}</span></div><div class="ol-bar ol-bal"><i style="width:${Math.round(bl*100)}%"></i></div></div><button type="button" class="ol-x" data-ounpin="g:${g}" aria-label="Unpin ${outA(G[g][0])}" data-tip="Unpin">${icon('close',11)}</button></div>`}).join('');
+  return outSec('pin','star','Pinned',OUTP.s.length+OUTP.g.length||'',rows||outEmpty('star','Pin states and goods with the ☆ in their panel title'))}
+function outHTML(){const n=NAT[player];return outConsSec(n)+outResSec(n)+outLawSec(n)+outSitSec(n)+outTrSec(n)+outPinSec()}
+// dock -------------------------------------------------------------------------
+function outInit(){if($('odock'))return;const d=document.createElement('div');d.id='odock';d.setAttribute('aria-label','Outliner and alerts');
+  d.innerHTML=`<div id="oalert" class="oa" role="toolbar" aria-label="Alerts"></div><section id="ol" class="ol"><button type="button" id="olT" class="ol-t" aria-expanded="true">${icon('queue',15)}<span>Outliner</span><span class="ol-bd" id="olN"></span><i class="ol-cv">▾</i></button><div id="olB" class="ol-b"></div></section>`;
+  document.body.appendChild(d);
+  d.addEventListener('pointerenter',()=>{OUT.hover=true});d.addEventListener('pointerleave',()=>{OUT.hover=false;if(OUT.pend)outUI(true)});
+  d.addEventListener('click',outClick);d.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ol-r')){e.preventDefault();outClick(e)}});
+  d.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-oal]');if(!b)return;e.preventDefault();OUT.dis[b.dataset.oal]=week+26;if(typeof tipHide==='function')tipHide();outUI(true)});
+  $('olT').onclick=()=>{const o=d.classList.contains('shut')?1:0;if(outPhone())OUTU.ph=o;else OUTU.open=o;outUSave();outUI(true)};
+  if(window.MutationObserver)new MutationObserver(()=>outLayout()).observe(document.body,{attributes:true,attributeFilter:['class']});
+  addEventListener('resize',()=>{clearTimeout(OUT.rt);OUT.rt=setTimeout(outLayout,90)})}
+function outClick(e){const el=e.target;if(player<0)return;const n=NAT[player];
+  const al=el.closest('[data-oal]');if(al){const a=OUT.al.find(x=>x.k===al.dataset.oal);if(a&&a.go){if(typeof tipHide==='function')tipHide();a.go()}return}
+  const sc=el.closest('[data-olsec]');if(sc){const k=sc.dataset.olsec;OUTU.sec[k]=OUTU.sec[k]?0:1;outUSave();outUI(true);return}
+  const up=el.closest('[data-ounpin]');if(up){e.stopPropagation();const[k,id]=up.dataset.ounpin.split(':');if(typeof tipHide==='function')tipHide();outUnpin(k,id);if(sel&&k==='s')outPinSync();return}
+  if(el.closest('[data-bpage]')&&typeof openBldPage==='function'){e.stopPropagation();const[s,k]=el.closest('[data-bpage]').dataset.bpage.split(':');openBldPage(+s,k);return}
+  const fx=el.closest('[data-ofix]');if(fx){const p=outTechPick(n);if(p&&queueTech(n,p.k)){toast(`Your scholars turn to ${p.n}.`,{kind:'tech',icon:'rp'});ui()}return}
+  const oo=el.closest('[data-oo]');if(oo){const k=oo.dataset.oo;if(k==='cons')outCons();else outScreen(k);return}
+  const jr=el.closest('[data-ojr]');if(jr){if(typeof jTab!=='undefined')jTab=jr.dataset.ojr;outScreen('jour');if($('jour')&&typeof jourPanel==='function')jourPanel();return}
+  const gd=el.closest('[data-ogd]');if(gd){if(typeof goodPanel==='function')goodPanel(gd.dataset.ogd);return}
+  const st=el.closest('[data-ost]');if(st){outGo(S[+st.dataset.ost]);return}}
+function outUI(force){const d=$('odock');if(!d)return;if(player<0||typeof ended!=='undefined'&&ended&&!force){d.style.display='none';return}
+  if(OUT.ld){OUT.ld=0;OUTP.pl=player}if(OUTP.pl!==player){OUTP={pl:player,s:[],g:[]};OUT.seen=null}
+  if(OUT.hover&&!force){OUT.pend=true;return}OUT.pend=false;
+  d.style.display='';const ph=outPhone(),open=ph?!!OUTU.ph:OUTU.open!==0&&OUTU.open!==false;d.classList.toggle('shut',!open);$('olT').setAttribute('aria-expanded',open);
+  OUT.al=outAlerts();const ah=outAlertHTML(OUT.al);if(ah!==OUT.ah){OUT.ah=ah;$('oalert').innerHTML=ah}
+  const n=NAT[player],cnt=n.q.length+(n.cur?1:0)+outTrouble(n).length;$('olN').textContent=cnt||'';
+  const h=open?outHTML():'';if(h!==OUT.html){OUT.html=h;$('olB').innerHTML=h}
+  outLayout()}
+function outLayout(){const d=$('odock');if(!d||d.style.display==='none')return;const ph=outPhone(),bc=document.body.classList;
+  if(ph){d.style.right='';d.style.top='';d.style.maxHeight='';d.classList.remove('cov');return}
+  const p=$('panel'),pv=p&&p.style.display==='block',pr=pv?p.getBoundingClientRect():null,right=pr&&pr.width?Math.max(14,innerWidth-pr.left+10):14;d.style.right=right+'px';
+  const top=($('top')?$('top').getBoundingClientRect().bottom:58)+10;d.style.top=top+'px';
+  let bot=innerHeight-10;for(const id of['legend','lens']){const el=$(id);if(!el||!el.offsetParent)continue;const r=el.getBoundingClientRect();if(r.height&&r.right>innerWidth-right-270&&r.left<innerWidth-right)bot=Math.min(bot,r.top-10)}
+  d.style.maxHeight=Math.max(80,bot-top)+'px';
+  let cov=bc.contains('scr-full');if(!cov&&bc.contains('scr-open')){const s=$('screen').getBoundingClientRect();cov=s.right+8>innerWidth-right-OUTW}d.classList.toggle('cov',cov)}
+// pin buttons in the state and good panel titles
+function outPinSync(){const p=$('panel');if(!p||p.style.display!=='block'||player<0)return;const h=p.querySelector(':scope>h2');if(!h)return;
+  const kind=nationPanel==='good'&&typeof goodCur!=='undefined'?'g':sel?'s':null;if(!kind)return;const id=kind==='g'?goodCur:sel.id;
+  let b=h.querySelector('.ol-pinb');if(!b){b=document.createElement('button');b.type='button';b.className='ol-pinb';h.appendChild(b);
+    b.onclick=e=>{e.stopPropagation();const k=b.dataset.k,i=b.dataset.id;outTogglePin(k,i);outPinSync()}}
+  const on=outPinned(kind,id),nm=kind==='g'?G[id][0]:sel.name;b.dataset.k=kind;b.dataset.id=id;b.classList.toggle('on',on);b.innerHTML=icon('star',16);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(on?'Unpin ':'Pin ')+nm);
+  b.dataset.tip=`<b>${on?'Pinned':'Pin to the outliner'}</b>${on?'Click to remove '+esc(nm)+' from the outliner.':'Keep '+esc(nm)+' in the outliner on the map side, with its key numbers.'}`}
+{const p0=panel;panel=function(){p0.apply(this,arguments);outPinSync()}}
+if(typeof goodPanel==='function'){const g0=goodPanel;goodPanel=function(){const r=g0.apply(this,arguments);outPinSync();return r}}
+{const u0=ui;ui=function(){u0.apply(this,arguments);outUI()}}
+{const s0=start;start=function(k){OUTP={pl:k,s:[],g:[]};OUT.seen=null;OUT.dis={};return s0.apply(this,arguments)}}
+outInit();
 /* ---- end js-out ---- */
 /* ---------- painted art: hooks every package can use ----------
    Files live in art/ next to index.html (relative URLs, so the multi-file site works anywhere).
@@ -6381,7 +6635,7 @@ const store={get(){try{return localStorage.getItem(SAVE)}catch(e){return null}},
 function saveGame(quiet){if(player<0)return;const o={v:1,date:date.getTime(),week,player,lg:LOG,price,avail,ut:util,wb:WONBY,df:DIFF,pn:PANIC,lp:lastPanic,
   st:ST.map(t=>({id:t.id,u:t.unr||0,f:t.fi||null,a:t.ao||null,o:t.owner,b:t.b,i:t.infra,s:t.sol,p:t.pop,pr:t.prospected||0,ev:t.envy||0,et:t.envyTo,dc:t.dc||null,ig:t.igs||null,md:modPack(t.mods),pm:t.pm||null,rt:t.rt||null,pw:t.pmw||null,r:Object.fromEntries(Object.entries(t.res).map(([k,r])=>[k,[r.tot,r.disc]]))})),
   ph:PH,na:NAT.map(n=>({t:n.treas,pl:Math.round(n.pool||0),sk:n.stk||null,q:n.q,h:n.hist,ai:n.ai,x:n.tax,g:n.gh||[],te:n.tech||{},cu:n.cur||null,rq:n.rq||[],rp:n.rp||0,am:n.amb||{},bx:n.bx||0,gq:n.gq||[],uw:n.uw??null,gw:n.gw??null,sd:n.sold||0,wp:n.wp||null,ln:n.loan||null,lh:n.lh||[],db:n.debt||null,le:n.lent||0,mg:n.mg||0,pe:n.pet||0,lo:n.lost||0,cl:n.claim||null,cw:n.clw??null,ac:n.aic||null,aw:n.acw??null,hg:n.id===HEG?1:0,ck:n.clm||0,gu:n.gua||[],gm:n.gm||null,co:n.conc||{},rt:n.rt||0,nw:n.natw,ra:n.ra||null,gz:n.gz||null,gl:n.gzl,bw:n.brw,yr:n.yr,ys:n.ys,ow:n.owe||[],ap:n.ap||[],tp:n.tp,sc:n.sci||0,cm:n.calm||0,rv:n.rv||0,rl:n.rel||0,pa:n.pacts||[],po:n.pol||{},pk:n.plock||{},pp:n.pp||0,g0:n.g0||0,r0:Math.round(n.r0||0),s0:n.s0||0,gg:n.gang||null,dw:n.defw??null,iw:n.idw||0,nl:n.natl||0,bb:n.bubble||0,it:n.idt??null,sm:n.smt??null,cp:n.camp||null,ko:n.clout||null,ix:n.igx||[],ie:n.igev||{},br:n.brun||0,xr:n.txr||0,rw:n.rvw??null,md:modPack(n.mods),pm:n.pm||null,pz:n.pmAuto||null,pd:n._pend||null}))};
-  o.jr=jourSave();o.nt=natSave();
+  o.jr=jourSave();o.nt=natSave();if(typeof outSave==='function')o.ol=outSave();
   const ok=store.set(JSON.stringify(o));if(!quiet)toast(ok?'Game saved.':'This browser would not let the game save.');else if(!ok&&!saveWarned){saveWarned=1;toast('Autosave failed: this browser is not letting the game save (private window or storage full). Progress will be lost on reload.')}if(ok)saveWarned=0}
 let saveWarned=0;
 function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.parse(raw)}catch(e){return false}if(!o||o.v!==1)return false;
@@ -6389,7 +6643,7 @@ function loadGame(){const raw=store.get();if(!raw)return false;let o;try{o=JSON.
   for(const d of o.st){const t=S[d.id];if(!t||t.dead)continue;t.owner=d.o;t._o=d.o;t.b=d.b;t.infra=d.i;t.sol=d.s;t.pop=d.p;t.prospected=d.pr;t.unr=d.u||0;t.dc=d.dc||null;t._dco=d.o;t.igs=d.ig||undefined;t.mods=modUnpack(d.md);t.pm=d.pm||undefined;t.rt=d.rt||undefined;t.pmw=d.pw||undefined;t._rc=undefined;t.envy=d.ev||0;t.envyTo=d.et;t.fi=d.f||undefined;t.ao=d.a||undefined;t.res={};for(const k in d.r)t.res[k]={tot:d.r[k][0],disc:d.r[k][1]}}
   HEG=-1;
   o.na.forEach((d,k)=>{const n=NAT[k];if(!n)return;n.treas=d.t;n.pool=d.pl||0;n.stk=d.sk||undefined;n.q=d.q;n.hist=d.h;n.ai=d.ai;n.tax=d.x;n.gh=d.g||[];n.tech=d.te||{};n.cur=d.cu||null;n.rq=(d.rq||[]).filter(k=>TK[k]);n.rp=d.rp||0;n.amb=d.am||{};n.bx=d.bx||0;n.gq=d.gq||[];n.uw=d.uw??undefined;n.gw=d.gw??undefined;n.sold=d.sd||0;n.wp=d.wp||null;n.loan=d.ln||null;n.debt=d.db||null;n.lent=d.le||0;n.mg=d.mg||0;n.pet=d.pe||0;n.lost=d.lo||0;n.claim=d.cl||null;n.clw=d.cw??undefined;n.aic=d.ac||null;n.acw=d.aw??undefined;n.clm=d.ck||0;n.gua=d.gu||[];n.gm=d.gm||n.gm;n.conc=d.co||{};n.rt=d.rt||0;if(d.hg)HEG=n.id;n.lh=d.lh||[];n.owe=d.ow||[];n.natw=d.nw;n.ra=d.ra||{};n.gz=d.gz||undefined;n.gzl=d.gl;n.brw=d.bw;n.yr=d.yr;n.ys=d.ys;n.ap=d.ap||[];if(d.tp)n.tp=d.tp;n.sci=d.sc||0;n.calm=d.cm||0;n.rv=d.rv||0;n.rel=d.rl||0;n.pacts=Array.isArray(d.pa)?d.pa.filter(x=>typeof x==='number'):[];n.pol=d.po||{};n.plock=d.pk||{};n.pp=d.pp||0;n.g0=d.g0||n.gdp||1;n.r0=d.r0||0;n.s0=d.s0||ST.filter(t=>t.owner===k).length;n.gang=d.gg||{};n.defw=d.dw??undefined;n.idw=d.iw||0;n.natl=d.nl||0;n.bubble=d.bb||0;if(d.it!=null)n.idt=d.it;if(d.sm!=null)n.smt=d.sm;n.mods=modUnpack(d.md);n.pm=d.pm||undefined;n.pmAuto=d.pz&&typeof d.pz==='object'&&!Array.isArray(d.pz)?d.pz:undefined;n._pend=d.pd||undefined;n._rc=undefined;n._pmLast=null;n.camp=d.cp||null;n.clout=d.ko||undefined;n.igx=d.ix||[];n.igev=d.ie||{};n.brun=d.br||0;n.txr=d.xr||0;n.rvw=d.rw??undefined});
-  jourLoad(o.jr);natLoad(o.nt);
+  jourLoad(o.jr);natLoad(o.nt);if(typeof outLoad==='function')outLoad(o.ol);
   PMV++;if(!o.na.some(d=>d&&'pm' in d))for(const n of NAT){n._pmw=pmWage(n);for(const k of BK)pmChoose(n,k,{force:1,free:1})} // saves from before production methods: owners pick at once, without retooling
   for(const n of NAT){pmIgCalc(n);pmRho(n)}for(const g of GK)PEND[g]=0;for(const n of NAT)if(!n.dead&&n._pend)for(const g in n._pend)PEND[g]+=n._pend[g];for(const t of ST)t._pmo=t.owner;
   for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);n.states=mine.length;n.pop=mine.reduce((a,t)=>a+t.pop,0);n.p0=n.p0||n.pop||1;n.inc=n.inc||0;n.sol=n.pop?mine.reduce((a,t)=>a+t.sol*t.pop,0)/n.pop:0}
