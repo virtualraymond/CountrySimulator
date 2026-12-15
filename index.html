@@ -1771,6 +1771,142 @@ details:not([open])>summary .sb-chev{transform:rotate(-45deg)}
 /* @@SLOT css-tut: package tut puts its CSS here */
 /* ---- end css-tut ---- */
 /* @@SLOT css-anal: package anal puts its CSS here */
+/* lenses: legend controls (the legend itself ignores the pointer; these take it) */
+#legend .anl-pe{pointer-events:auto}
+#legend .anl-lgf{margin-top:7px;padding-top:6px;border-top:1px solid #c9a24f33}
+#legend .anl-nb{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;font-size:11.5px;border-radius:12px}
+#legend .anl-nb .ic{width:13px;height:13px}
+#legend .anl-nb.on .ic{color:var(--pos)}
+#legend .lgg{height:10px;border-radius:2px;margin:6px 0 2px;box-shadow:0 0 0 1px #0009}
+#legend .lgl{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+#legend .anl-gp{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+#legend .anl-gp select{flex:1;min-width:0;font:600 13px Inter,sans-serif;padding:3px 6px;background:#0f171d;color:var(--ink);border:1px solid #c9a24f88;border-radius:3px}
+#legend .anl-gpr{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--label);margin-bottom:4px}
+#legend .sm{font-size:11.5px;line-height:1.35;color:var(--dim);margin-bottom:2px}
+#legend{max-width:280px}
+#tip .anl-tl{margin-top:4px;padding-top:4px;border-top:1px solid #ffffff1c;line-height:1.45}
+#tip .anl-tl .ic{width:13px;height:13px;vertical-align:-2px}
+@media (max-width:760px){
+ body.anl-good #legend{display:block!important;left:8px;right:auto;top:auto;bottom:calc(var(--ctrlH,58px) + 10px);min-width:0;max-width:210px;padding:7px 10px}
+ body.anl-good #legend .sm,body.anl-good #legend .anl-lgf{display:none}
+}
+/* budget forecast */
+.anl-fc{margin:4px 0 14px}
+.anl-fc h3 .anl-how{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px Inter,sans-serif;color:var(--info);cursor:help;text-transform:none;letter-spacing:0}
+.fc-ts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 8px}
+.fc-t{display:flex;flex-direction:column;gap:1px;padding:6px 9px;border-radius:3px;background:#0000002e;border:1px solid #ffffff14;border-top:2px solid var(--fame)}
+.fc-t.neg{border-top-color:var(--neg);background:var(--neg-bg)}
+.fc-t small{font-size:11px;color:var(--label)}
+.fc-t b{font:700 16px Spectral,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.fc-t.neg b{color:var(--neg)}
+.fc-t .dl{font-size:11.5px}
+.fc-wrap{background:#0000002e;border:1px solid #ffffff12;border-radius:3px;padding:4px}
+.fc-svg{display:block;width:100%;height:auto;overflow:visible}
+.fc-svg .fc-gr{stroke:#ffffff12;stroke-width:1}
+.fc-svg .fc-ax{fill:var(--dim);font:10.5px Inter,sans-serif}
+.fc-svg .fc-zt{fill:var(--neg)}
+.fc-svg .fc-z{stroke:var(--neg);stroke-width:1.2;stroke-dasharray:4 3}
+.fc-svg .fc-now{stroke:#c9a24f88;stroke-width:1;stroke-dasharray:2 3}
+.fc-svg .fc-tk{stroke:var(--dim)}
+.fc-svg .fc-band{fill:#e2c27c26;stroke:none}
+.fc-svg .fc-band.neg{fill:#ec6f5e22}
+.fc-svg .fc-hist{fill:none;stroke:#cdbf9f;stroke-width:2;stroke-linejoin:round}
+.fc-svg .fc-line{fill:none;stroke-width:2.2;stroke-dasharray:6 4;stroke-linejoin:round}
+.fc-svg .fc-one{fill:var(--warn);stroke:#1a1208;stroke-width:1}
+.fc-svg .fc-ch{stroke:#1a1208;stroke-width:1.2}.fc-svg .fc-ch.up{fill:var(--pos)}.fc-svg .fc-ch.dn{fill:var(--neg)}
+.fc-svg .fc-out{fill:none;stroke:var(--neg);stroke-width:2.4}
+.fc-svg g[data-tip]{cursor:help}
+.fc-svg.mini .fc-line{stroke-width:1.8}
+.fc-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:5px 2px 8px;font-size:11.5px;color:var(--dim)}
+.fc-key span{display:inline-flex;align-items:center;gap:5px}
+.fc-key i{display:inline-block;width:16px;height:3px;border-radius:2px}
+.fc-key .k-h{background:#cdbf9f}.fc-key .k-l{height:0!important;background:none!important;border-top:2px dashed var(--fame)}
+.fc-key .k-b{height:9px;background:#e2c27c40}.fc-key .k-d{width:8px;height:8px;background:var(--warn);transform:rotate(45deg);border-radius:1px}
+.fc-key .k-c{width:9px;height:9px;border-radius:50%;background:linear-gradient(90deg,var(--pos) 50%,var(--neg) 50%)}
+.fc-it{display:grid;gap:3px;margin-top:8px}
+.fc-ii{display:grid;grid-template-columns:18px 1fr auto auto;align-items:center;gap:8px;padding:4px 8px;border-radius:3px;background:#0000002a;font-size:12.5px}
+.fc-ii .ic{color:var(--label)}
+.fc-ii em{font-style:normal;color:var(--dim);font-size:11.5px;white-space:nowrap}
+.fc-ii b{font-variant-numeric:tabular-nums;white-space:nowrap}.fc-ii b.up{color:var(--pos)}.fc-ii b.dn{color:var(--neg)}
+.fc-ii b small{color:var(--dim);font-weight:400}
+.anl-tt{margin-top:7px;padding-top:6px;border-top:1px solid #ffffff22;min-width:240px}
+.anl-tt .tt-h{display:flex;align-items:center;gap:5px;font-weight:700;color:var(--fame);margin-bottom:3px}
+.anl-tt .tt-r{display:flex;justify-content:space-between;gap:8px;margin:4px 0}
+.anl-tt .tt-r span{display:flex;flex-direction:column}
+.anl-tt .tt-r small{font-size:10.5px;color:var(--dim)}
+.anl-tt .tt-r b{font-variant-numeric:tabular-nums}
+.anl-tt .tt-w{display:flex;gap:5px;align-items:flex-start;margin:3px 0;font-size:12px}
+.anl-tt .tt-w.neg{color:var(--neg)}.anl-tt .tt-w.warn{color:var(--warn)}
+.anl-tt .tt-w .ic{flex:none;margin-top:1px}
+@media (max-width:760px){.fc-ts{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-ii{grid-template-columns:18px 1fr auto;}.fc-ii em{grid-column:2}.fc-ii b{grid-row:1;grid-column:3}}
+/* compare states */
+#cmp .tn-pos,#cmp .tn-neg,#cmp .tn-warn,#cmp .tn-info,#cmp .tn-fame,#cmp .tn-neutral{color:var(--tc)}
+#cmp .cm-sum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:2px 0 10px}
+#cmp .cm-s{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:3px;background:#0000002e;border:1px solid #ffffff12}
+#cmp .cm-s div{display:flex;flex-direction:column;min-width:0}
+#cmp .cm-s b{font:700 15px Spectral,serif;color:var(--ink);white-space:nowrap}
+#cmp .cm-s small{font-size:11px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp .cm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+#cmp .cm-fs{display:flex;flex-wrap:wrap;gap:4px}
+#cmp .cm-f{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 9px;font-size:12px}
+#cmp .cm-f em{font-style:normal;font-size:11px;opacity:.75;font-variant-numeric:tabular-nums}
+#cmp .cm-q{display:flex;align-items:center;gap:5px;margin-left:auto;padding:0 8px;border:1px solid #c9a24f66;border-radius:3px;background:#0f171d;color:var(--label)}
+#cmp .cm-q input{width:130px;background:none;border:0;color:var(--ink);font:13px Inter,sans-serif;padding:5px 0;outline:none}
+#cmp .cm-so{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--label)}
+#cmp .cm-so select{background:#0f171d;color:var(--ink);border:1px solid #c9a24f66;border-radius:3px;padding:3px}
+#cmp .cm-so button{min-height:28px;padding:2px 7px}
+#cmp .cm-tw{overflow:auto;max-width:100%;border:1px solid #ffffff14;border-radius:3px}
+#cmp .cm-t{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+#cmp .cm-t th{position:sticky;top:0;z-index:2;background:linear-gradient(#2a3a46,#1c2830);color:var(--label);font:600 11.5px Inter,sans-serif;text-align:left;padding:6px 6px;white-space:nowrap;cursor:pointer;border-bottom:1px solid #c9a24f66;user-select:none}
+#cmp .cm-t th .ic{width:14px;height:14px;vertical-align:-3px;margin-right:4px;color:#d9c08a}
+#cmp .cm-t th.on{color:#f3dfae;box-shadow:inset 0 -2px 0 var(--fame)}
+#cmp .cm-t th i{font-style:normal;margin-left:3px;color:var(--fame);font-size:10px}
+#cmp .cm-t th:hover{color:#f3dfae}
+#cmp .cm-t td{padding:5px 6px;border-bottom:1px solid #ffffff0d;vertical-align:middle;white-space:nowrap}
+#cmp .cm-t td>b{display:block;font-weight:700;color:var(--ink)}
+#cmp .cm-t td small,#cmp .cm-card small{display:block;font-size:10.5px;color:var(--dim)}
+#cmp .cm-t td small.tn-warn,#cmp .cm-t td small.tn-neg,#cmp .cm-t td small.tn-pos,#cmp .cm-card small[class*="tn-"]{color:var(--tc)}
+#cmp .cm-t td .bar{height:4px;margin:3px 0 1px;min-width:46px}
+#cmp .cm-t tbody tr{cursor:pointer}
+#cmp .cm-t tbody tr:nth-child(even) td{background:#ffffff05}
+#cmp .cm-t tbody tr:hover td{background:#e2c27c14}
+#cmp .cm-t tbody tr:focus-visible td{outline:1px solid var(--fame);outline-offset:-1px}
+#cmp .cm-t tr.cm-hot td.cm-c0{box-shadow:inset 3px 0 0 var(--neg)}
+#cmp .cm-t .cm-c0{position:sticky;left:0;z-index:1;background:#1c2830}
+#cmp .cm-t thead th:first-child{left:0;z-index:3}
+#cmp .cm-t tbody tr:nth-child(even) td.cm-c0{background:#1f2c35}
+#cmp .cm-t tfoot td{position:sticky;bottom:0;background:#2a2418;border-top:2px solid #c9a24f88;font-weight:700}
+#cmp .cm-t tfoot td.cm-c0{background:#2a2418;z-index:2}
+#cmp .cm-nm{display:flex;align-items:center;gap:6px}
+#cmp .cm-nm b{color:#f3e6c4;font:700 13.5px Spectral,serif}
+#cmp .cm-pin{min-height:0;width:24px;height:24px;padding:0;display:grid;place-items:center;flex:none;border-radius:50%}
+#cmp .cm-pin .ic{width:14px;height:14px}
+#cmp .cm-dc{color:var(--info);display:inline-flex}
+#cmp .cm-0{color:var(--dim)}
+#cmp .cm-rm{display:flex;flex-wrap:wrap;gap:3px;max-width:170px}
+#cmp .cm-ri{display:inline-flex;align-items:center;gap:2px;padding:1px 5px 1px 2px;border-radius:9px;background:var(--info-bg);border:1px solid #7fb6d944}
+#cmp .cm-ri b{font-size:11.5px;color:var(--info)}
+#cmp .cm-more{font-size:11px;color:var(--dim);align-self:center}
+#cmp .cm-bi{display:inline-flex;gap:2px;color:var(--label);margin-top:2px}
+#cmp td>b.tn-fame{display:inline-flex;align-items:center;gap:3px}
+#cmp td>b.tn-fame small{display:inline;color:var(--dim);font-weight:400}
+#cmp .cm-ft{margin-top:8px;display:flex;align-items:center;gap:5px}
+#cmp .cm-cards{display:grid;gap:8px}
+#cmp .cm-card{padding:8px 10px;border-radius:3px;background:#0000002e;border:1px solid #ffffff14;border-left:3px solid var(--fame)}
+#cmp .cm-card.cm-tot{border-left-color:var(--label);background:#2a241866}
+#cmp .cm-cg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:6px}
+#cmp .cm-cc{min-width:0}
+#cmp .cm-cc>small:first-child{display:flex;align-items:center;gap:4px;color:var(--label);font-size:10.5px;margin-bottom:1px}
+#cmp .cm-cc>b{font-weight:700}
+#cmp .cm-cc .bar{height:4px;margin:2px 0}
+#cmp .cm-cc .cm-rm{max-width:none}
+#ctrl #bCmp .rb-ic .ic{width:24px;height:24px}
+.anl-lk{margin-left:auto}
+@media (max-width:1100px){#cmp .cm-sum{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){#cmp .cm-sum{grid-template-columns:repeat(2,minmax(0,1fr))}#cmp .cm-q{margin-left:0;flex:1}#cmp .cm-q input{width:100%}}
+body.anl-cmp #screen.open{width:auto;right:12px}
+body.anl-cmp.panel-open #screen.open{right:398px}
+@media (max-width:760px){body.anl-cmp #screen.open,body.anl-cmp.panel-open #screen.open{left:0;right:0;width:auto}}
 /* ---- end css-anal ---- */
 /* @@SLOT css-bq: package bq puts its CSS here */
 /* ---- end css-bq ---- */
@@ -6565,6 +6701,285 @@ window.openStateScreen=openStateScreen;window.closeStateScreen=closeStateScreen;
 /* @@SLOT js-tut: package tut puts its new top-level code here */
 /* ---- end js-tut ---- */
 /* @@SLOT js-anal: package anal puts its new top-level code here */
+/* ---------- anal: map lenses with numbers, compare-states screen, budget forecast ----------
+ Public API (window.*):
+   budgetForecast(n,weeks=52)  treasury projection for nation n (object or index; default the player) over `weeks`:
+       {start, net, weeks, v:[0..weeks], lo:[], hi:[], at:{4,13,52} (only those within the horizon), out (first week the
+        projection is below zero, 0 if already in debt, null if never), risk (first week the low edge of the band is below
+        zero, or null), sigma, lines:[[label,£/wk]], ch:[{w,d,label,icon}] (from week w the weekly balance changes by d),
+        one:[{w,amt,label,icon,k,s}] (one-off payments: planned construction when a crew is free and the money is there),
+        wait:[{label,amt,icon,k,s}] (planned projects that would not start within the horizon)}. Cached per week and treasury.
+   fcSVG(F,{W,H,hist,mini})     the forecast chart (history, dashed projection, likely-range band, zero line, markers)
+   openCompare()               opens the compare-states screen (rail button #bCmp, any element with data-anlcmp)
+   anlState(t)                 the numbers behind the lenses and the table for one state (sales, inp, prof, emp, jl, jr,
+                               short, wage, room, roomBy, bld, under, plan, …), refreshed each week
+   anlLens(key)                switch the map to a lens ('profit','jobless','room','good','cons' or any existing mode)
+   anlGood(g)                  pick the good shown by the 'good' lens
+   ANL.ms / ANL.msN            average map paint time / time spent drawing the numbers (ms), for tests
+ Lenses added to #mode: profit, jobless, room, good, cons (icons mm-<key>, added to the sprite here). Every lens except
+ Political and Terrain draws a number on each state (outlined pill, scales with zoom, skipped when too small or
+ overlapping). The legend shows the scale, a toggle for the numbers and, for the good lens, a good picker. */
+const ANL={g:(()=>{try{const g=localStorage.getItem('lon_anl_g');return G[g]?g:'grain'}catch(e){return'grain'}})(),
+  nums:(()=>{try{return localStorage.getItem('lon_anl_nums')!=='0'}catch(e){return true}})(),
+  d:new Map(),dw:-1,dv:0,r:{},ms:0,msN:0,fc:new Map(),cmp:{sort:'pop',dir:-1,f:'all',q:'',w:-1,hov:0,y:0},lw:null,lgSig:''};
+const ANL_LENS=[['profit','Profit: sales minus inputs','trend'],['jobless','Jobless workers','worker'],['room','Free deposit room','survey'],['good','One good: output and price','price'],['cons','Construction under way','construction']];
+const anlMine=m=>ANL_LENS.some(x=>x[0]===m);
+// sprite symbols for the new lens buttons (they reuse existing drawings)
+{const d=document.createElement('div');d.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${ANL_LENS.map(([k,,ic])=>`<symbol id="i-mm-${k}" viewBox="0 0 24 24" fill="currentColor"><use href="#i-${ic}"/></symbol>`).join('')}</defs></svg>`;document.body.appendChild(d.firstChild)}
+{const s=$('mode'),first=[...s.options].find(o=>G[o.value]);for(const[k,l]of ANL_LENS){if(s.querySelector(`option[value="${k}"]`))continue;const o=document.createElement('option');o.value=k;o.textContent=l;s.insertBefore(o,first||null)}if(typeof lensBuild==='function'){lensBuild();anlStrip()}}
+// the lens strip: the five new lenses sit behind one "Economy numbers" button so the strip stays short
+function anlStrip(){const L=$('lens');if(!L)return;for(const[k]of ANL_LENS){const b=L.querySelector(`.ln[data-lens="${k}"]`);if(b)b.remove()}
+  if(!$('lnAnl')){const r=$('lnRes'),b=document.createElement('button');b.type='button';b.className='ln';b.id='lnAnl';b.setAttribute('aria-label','Economy lenses');b.setAttribute('aria-haspopup','true');b.innerHTML=icon('trend',20);
+    b.dataset.tip='<b>Economy lenses</b>Profit, jobless workers, free deposit room, one good, and construction, with numbers on each state';
+    const sp=r?r.previousElementSibling:null;if(sp&&sp.classList.contains('ln-sep'))sp.before(b);else if(r)r.before(b);else L.prepend(b);
+    const p=document.createElement('div');p.className='ln-pop';p.id='lnAPop';L.appendChild(p)}
+  anlStripSync()}
+function anlStripSync(){const b=$('lnAnl'),p=$('lnAPop');if(!b)return;const on=anlMine(mode);b.classList.toggle('on',on);if(on)b.dataset.tip=`<b>Economy lenses</b>Showing ${esc(ANL_LENS.find(x=>x[0]===mode)[1].toLowerCase())}. Profit, jobless workers, free deposit room, one good, and construction`;
+  if(p&&p.classList.contains('open'))for(const x of p.querySelectorAll('[data-lens]'))x.classList.toggle('on',x.dataset.lens===mode)}
+function anlPop(open){const p=$('lnAPop');if(!p)return;if(open==null)open=!p.classList.contains('open');if(!open){p.classList.remove('open');return}
+  if(typeof lensPop==='function')lensPop(false);p.innerHTML='<b>Economy lenses</b>'+ANL_LENS.map(([k,l])=>`<button type="button" data-lens="${k}" class="${k===mode?'on':''}">${icon('mm-'+k,18)}<span>${esc(l)}</span></button>`).join('');p.classList.add('open')}
+$('lens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='lnAnl'){anlPop();return}if(b.closest('#lnAPop')||b.id==='lnRes'||b.id==='lnOne')anlPop(false)});
+document.addEventListener('pointerdown',e=>{const p=$('lnAPop');if(p&&p.classList.contains('open')&&!e.target.closest('#lens'))anlPop(false)});
+$('mode').addEventListener('change',anlStripSync);
+const anlRGB=(n,a)=>{const c=vlRGB(n);return`rgba(${c[0]},${c[1]},${c[2]},${a==null?1:a})`};
+const anlM=v=>(v<0?'−':'')+(Math.abs(v)>=1000?moneyC(Math.abs(v)):'£'+f0(Math.abs(v))+'k');
+const anlK=v=>v>=1000?(v/1000).toFixed(v>=10000?0:1)+'M':v<.5?'0':f0(v)+'k';
+const anlW=v=>isFinite(v)&&v>0?'£'+(v>=10?v.toFixed(0):v.toFixed(2)):'—';
+
+/* ---- per-state numbers (one pass a week, or when owners change) ---- */
+function anlPrep(){const qc={};for(const o of NAT)for(const c of o.q||[]){const k=c.s+':'+c.k;qc[k]=(qc[k]||0)+1}
+  const P=player>=0?NAT[player]:null,pl={};if(P)for(const p of P.wq||[])pl[p.s]=(pl[p.s]||0)+1;
+  const un={};for(const o of NAT)for(const c of o.q||[])(un[c.s]||(un[c.s]=[])).push([o,c]);
+  const r={profMax:1,profMin:0,jlMax:1,jrMax:.01,roomMax:1,gMax:1,consMax:1,salesMax:1};ANL.d=new Map();
+  for(const t of ST){if(t.dead)continue;let sales=0,inp=0,best=null,worst=null;
+    for(const k in t.bv||{}){const b=t.bv[k];if(!b)continue;sales+=Math.max(0,b[0]+b[1]);inp+=b[1];if(!best||b[0]>best[1])best=[k,b[0]];if(!worst||b[0]<worst[1])worst=[k,b[0]]}
+    const prof=sales-inp,wf=t.wf||0,jobs=t.jobs||0,emp=Math.min(wf,jobs),jl=Math.max(0,wf-jobs),jr=wf>0?jl/wf:0,short=Math.max(0,jobs-wf);
+    const wage=emp>0?(t.gdpW??t.gdp??0)/emp:0; // £ per worker a week, as on the building and state pages
+    let room=0;const roomBy={};const n=t.owner>=0?NAT[t.owner]:null;
+    if(n)for(const k of BK){const d=B[k];if(!d.res)continue;const rr=t.res[d.res];if(!rr||!rr.disc)continue;const cap=depCap(n,k,rr,t),cur=(t.b[k]||0)+(qc[t.id+':'+k]||0),f=Math.max(0,cap-cur);roomBy[d.res]={k,cap,cur,f};room+=f}
+    let bld=0;for(const k in t.b)if(k!=='rail')bld+=t.b[k]||0;
+    const U=un[t.id]||[],under=U.length,plan=pl[t.id]||0;
+    const o={sales,inp,prof,best,worst,wf,jobs,emp,jl,jr,short,wage,room,roomBy,bld,under,plan,U};ANL.d.set(t.id,o);
+    if(t.owner<0)continue;r.profMax=Math.max(r.profMax,prof);r.profMin=Math.min(r.profMin,prof);r.jlMax=Math.max(r.jlMax,jl);r.jrMax=Math.max(r.jrMax,jr);r.roomMax=Math.max(r.roomMax,room);r.salesMax=Math.max(r.salesMax,sales);
+    r.gMax=Math.max(r.gMax,(t.prod&&t.prod[ANL.g])||0);r.consMax=Math.max(r.consMax,under+plan)}
+  ANL.r=r;ANL.dw=week;ANL.dv++}
+function anlState(t){if(typeof t==='number')t=S[t];if(!t)return null;if(ANL.dw!==week||!ANL.d.has(t.id))anlPrep();return ANL.d.get(t.id)||null}
+
+/* ---- lens colours (wraps stateColor; existing lenses unchanged) ---- */
+{const s0=stateColor;stateColor=function(t){if(!anlMine(mode))return s0(t);const d=anlState(t),R=ANL.r;if(!d)return[30,24,40,90];
+  if(mode==='profit'){if(t.owner<0)return[40,40,46,70];const p=d.prof;if(Math.abs(p)<.5)return[70,70,76,90];const v=Math.sqrt(Math.abs(p)/(p>0?R.profMax:Math.max(1,-R.profMin)));return[...vlRGB(p>0?'pos':'neg'),80+140*v]}
+  if(mode==='jobless'){if(t.owner<0)return[40,40,46,70];if(d.jl<1)return[70,72,80,90];return[...vlRamp(['neutral','warn','neg'],clamp(d.jr/.2,0,1)),110+110*clamp(d.jr/.2,0,1)]}
+  if(mode==='room'){if(t.owner<0||!d.room)return[44,42,50,90];const v=Math.sqrt(d.room/R.roomMax);return[...vlRGB('info'),80+140*v]}
+  if(mode==='good'){const q=(t.prod&&t.prod[ANL.g])||0;if(q<.5)return[40,38,46,90];let c=hexRgb(G[ANL.g][2]);if(c[0]+c[1]+c[2]<240)c=c.map(x=>Math.round(x+(235-x)*.55));const v=Math.sqrt(q/R.gMax);return[...c,90+140*v]}
+  if(mode==='cons'){const k=d.under+d.plan;if(!k)return[44,42,50,80];const v=clamp(k/Math.max(2,R.consMax),0,1);return d.under?[...vlRGB('fame'),110+120*v]:[...vlRGB('fame'),60]}
+  return s0(t)}}
+{const r0=renderOverlay;renderOverlay=function(){if(anlMine(mode)||ANL.dw!==week)anlPrep();r0();if(anlMine(mode)){const sig=mode+ANL.g+Math.round(ANL.r.profMax)+'|'+Math.round(ANL.r.jlMax)+'|'+ANL.r.roomMax+'|'+Math.round(ANL.r.gMax)+'|'+ANL.r.consMax+'|'+week;if(sig!==ANL.lgSig&&!(document.activeElement&&document.activeElement.id==='anlGood'))legend()}}}
+
+/* ---- the number drawn on each state ---- */
+function anlLabel(t,d){if(t.dead)return null;const m=mode,own=t.owner;
+  switch(m){
+  case'political':case'terrain':return null;
+  case'sol':return own<0?null:[t.sol.toFixed(1),anlRGB('sol-'+solTone(t.sol).k)];
+  case'gdp':return own<0||(t.gdp||0)<.5?null:[anlM(t.gdp),'#f4ead4'];
+  case'rel':{if(own<0||own===player)return null;const n=NAT[own];if(n.cap!==t.id)return null;const v=Math.round(relOf(n));return[(v>0?'+':v<0?'−':'')+Math.abs(v),anlRGB('rel-'+relTone(v).k)]}
+  case'infra':return own<0||!t.infra?null:[String(t.infra),'#f4ead4'];
+  case'work':{if(own<0)return null;const v=(t.wf||0)-(t.jobs||0);if(Math.abs(v)<1)return null;return[(v>0?'+':'−')+anlK(Math.abs(v)),anlRGB(v>0?'pos':'neg')]}
+  case'wage':return own<0||!d.wage?null:[anlW(d.wage),'#f4ead4'];
+  case'ind':{let k=0;for(const b of IND)k+=t.b[b]||0;return k?[String(k),'#f4ead4']:null}
+  case'mig':{if(own<0)return null;const r=(t.mig||0)*52/Math.max(1,t.pop)*100;if(Math.abs(r)<.05)return null;return[(r>0?'+':'−')+Math.abs(r).toFixed(1)+'%',anlRGB(r>0?'pos':'neg')]}
+  case'cap':{let k=0;if(t.owner!==player&&t.fi)for(const b in t.fi)k+=t.fi[b]||0;if(t.ao)for(const b in t.ao)for(const id in t.ao[b])if(+id!==own)k+=t.ao[b][id]||0;return k?[String(k),'#f4ead4']:null}
+  case'trade':{if(own<0)return null;const n=NAT[own];if(n.cap!==t.id||!n.xb)return null;return[(n.xb>0?'+':'−')+anlM(Math.abs(n.xb)),anlRGB(n.xb>0?'pos':'neg')]}
+  case'profit':return own<0||Math.abs(d.prof)<.5?null:[(d.prof<0?'−':'')+anlM(Math.abs(d.prof)),anlRGB(d.prof>0?'pos':'neg')];
+  case'jobless':return own<0||d.jl<1?null:[anlK(d.jl),anlRGB(d.jr>=.1?'neg':d.jr>=.03?'warn':'neutral')];
+  case'room':return own<0||!d.room?null:[String(d.room),anlRGB('info')];
+  case'good':{const q=(t.prod&&t.prod[ANL.g])||0;return q<.5?null:[f0(q),'#f4ead4']}
+  case'cons':return d.under+d.plan?[d.plan&&own===player?`${d.under}+${d.plan}`:String(d.under),anlRGB('fame')]:null}
+  if(G[m]){const r=t.res[m];return r&&r.disc?[String(r.disc),'#f4ead4']:null}
+  return null}
+function anlNums(){if(!ANL.nums||player<0||!cv.width||mode==='political'||mode==='terrain')return;if(ANL.dw!==week)anlPrep();
+  const s=sc(),fs=clamp(10.5*Math.pow(V.z,.4),10.5,16),nfs=clamp(11*Math.sqrt(V.z),11,17),W0=innerWidth,H0=innerHeight;
+  cx.save();cx.setTransform(dpr,0,0,dpr,0,0);cx.font=`700 ${fs}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+  const L=[];for(const t of ST){if(t.dead)continue;if(Math.sqrt(t.area)*s<30)continue;const px=(t.lx-V.x)*s+W0/2,py=(t.ly-V.y)*s+H0/2+nfs*.55+fs*.75;if(px<-40||py<-20||px>W0+40||py>H0+20)continue;
+    const d=ANL.d.get(t.id);if(!d)continue;const lb=anlLabel(t,d);if(!lb)continue;L.push([t,px,py,lb])}
+  L.sort((a,b)=>(b[0].owner===player)-(a[0].owner===player)||b[0].area-a[0].area);
+  const placed=[];for(const[t,px,py,[txt,col]]of L){const w=cx.measureText(txt).width+fs*.9,h=fs+6,x=px-w/2,y=py-h/2;
+    if(placed.some(p=>x<p[0]+p[2]+2&&p[0]<x+w+2&&y<p[1]+p[3]+1&&p[1]<y+h+1))continue;placed.push([x,y,w,h]);
+    cx.fillStyle='rgba(18,13,10,.80)';cx.beginPath();cx.roundRect(x,y,w,h,h/2);cx.fill();cx.lineWidth=1;cx.strokeStyle=t.owner===player?'rgba(226,194,124,.75)':'rgba(255,255,255,.18)';cx.stroke();
+    cx.lineWidth=3;cx.strokeStyle='#0d0907';cx.strokeText(txt,px,py+.5);cx.fillStyle=col;cx.fillText(txt,px,py+.5)}
+  cx.restore()}
+{const p0=paint;paint=function(){const a=performance.now();p0.apply(this,arguments);const b=performance.now();try{anlNums()}catch(e){console.error(e)}const c=performance.now();ANL.ms=ANL.ms*.9+(b-a)*.1;ANL.msN=ANL.msN*.9+(c-b)*.1}}
+
+/* ---- legend: scale, numbers toggle, good picker ---- */
+function anlScale(cols,lo,hi,mid){return`<div class="lgg" style="background:linear-gradient(90deg,${cols.join(',')})"></div><div class="lgl"><span>${lo}</span>${mid!=null?`<span>${mid}</span>`:''}<span>${hi}</span></div>`}
+function anlNumBtn(){return`<button type="button" class="anl-nb anl-pe${ANL.nums?' on':''}" data-anlnums aria-pressed="${ANL.nums}" data-tip="<b>Numbers on the map</b>Each state shows its value for this lens. Labels hide when states are small on screen or would overlap: zoom in to see more.">${icon(ANL.nums?'check':'cross',13)}Numbers on map</button>`}
+{const l0=legend;legend=function(){l0();const el=$('legend');if(!el)return;document.body.classList.toggle('anl-good',mode==='good');
+  if(!anlMine(mode)){if(el.style.display!=='none'&&mode!=='political'&&mode!=='terrain'&&player>=0)el.insertAdjacentHTML('beforeend',`<div class="anl-lgf">${anlNumBtn()}</div>`);return}
+  if(ANL.dw!==week)anlPrep();const R=ANL.r,L=ANL_LENS.find(x=>x[0]===mode);let body='';
+  if(mode==='profit')body=`<div class="sm">What each state's farms, mines and works sell, minus what they pay for their inputs, a week. Railways cost more than they sell.</div>${anlScale([anlRGB('neg',.9),'rgb(70,70,76)',anlRGB('pos',.5),anlRGB('pos')],R.profMin<-.5?anlM(R.profMin):'£0','▲ '+anlM(R.profMax),R.profMin<-.5?'0':null)}`;
+  else if(mode==='jobless')body=`<div class="sm">People of working age with no paid work. Colour shows the share of the workforce; the number is how many.</div>${anlScale(['rgb(70,72,80)',anlRGB('neutral'),anlRGB('warn'),anlRGB('neg')],'None','▲ 20% or more','10%')}`;
+  else if(mode==='room')body=`<div class="sm">Levels of mines, farms and wells that known deposits still allow, counting projects already under way. Rivals' states show their room too.</div>${anlScale(['rgb(44,42,50)',anlRGB('info',.55),anlRGB('info')],'None','▲ '+R.roomMax+' levels')}`;
+  else if(mode==='good'){const g=ANL.g;body=`<label class="anl-gp anl-pe">${goodTok(g,24)}<select id="anlGood" aria-label="Good to show">${GK.map(k=>`<option value="${k}"${k===g?' selected':''}>${esc(G[k][0])}</option>`).join('')}</select></label>
+    <div class="anl-gpr"><span>Price</span>${typeof priceTag==='function'?priceTag(g):'£'+price[g].toFixed(2)}</div><div class="sm">How much of it each state makes a week. One exchange sets one price for everyone.</div>${anlScale(['rgb(40,38,46)',`rgb(${hexRgb(G[g][2]).join(',')})`],'None','▲ '+f0(R.gMax)+' a week')}`}
+  else if(mode==='cons')body=`<div class="sm">Projects under way in each state, by anyone. In your states <b>2+1</b> means two under way and one planned.</div>${anlScale(['rgb(44,42,50)',anlRGB('fame',.45),anlRGB('fame')],'None','▲ '+R.consMax)}`;
+  el.innerHTML=`<b>${icon('mm-'+mode,16)}<span>${esc(L[1])}</span></b>${body}<div class="anl-lgf">${anlNumBtn()}</div>`;el.style.display='';
+  ANL.lgSig=mode+ANL.g+Math.round(R.profMax)+'|'+Math.round(R.jlMax)+'|'+R.roomMax+'|'+Math.round(R.gMax)+'|'+R.consMax+'|'+week}}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='anlGood')anlGood(e.target.value)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-anlnums]');if(!b)return;ANL.nums=!ANL.nums;try{localStorage.setItem('lon_anl_nums',ANL.nums?'1':'0')}catch(er){}legend();draw()});
+function anlGood(g){if(!G[g])return;ANL.g=g;try{localStorage.setItem('lon_anl_g',g)}catch(e){}anlPrep();dirtyO=1;legend();draw()}
+function anlLens(k){const s=$('mode');if(![...s.options].some(o=>o.value===k))return false;s.value=k;s.dispatchEvent(new Event('change'));return true}
+
+/* ---- map hover: one extra line for the lens ---- */
+function anlTipLine(t){const d=anlState(t);if(!d||t.owner<0)return'';const m=mode;
+  if(m==='profit')return`${icon('trend',13)} Sells ${anlM(d.sales)} · inputs ${anlM(d.inp)} · <b style="color:${d.prof>=0?'var(--pos)':'var(--neg)'}">profit ${d.prof<0?'−':''}${anlM(Math.abs(d.prof))}</b> a week${d.best&&d.best[1]>0?`<br>Earns most: ${esc(B[d.best[0]].n)} ${anlM(d.best[1])}`:''}${d.worst&&d.worst[1]<0?` · costs most: ${esc(B[d.worst[0]].n)}`:''}`;
+  if(m==='jobless')return`${icon('worker',13)} ${d.jl>=1?`<b style="color:${d.jr>=.1?'var(--neg)':d.jr>=.03?'var(--warn)':'var(--ink)'}">${anlK(d.jl)} jobless</b> (${Math.round(d.jr*100)}% of ${anlK(d.wf)} workers)`:d.short>=1?`Everyone works; plants are short ${anlK(d.short)} hands`:'Everyone has work'}`;
+  if(m==='room'){const e=Object.entries(d.roomBy).filter(x=>x[1].cap>0);return e.length?e.map(([g,x])=>`${goodIcon(g,13)} ${esc(G[g][0])} <b style="color:${x.f?'var(--info)':'var(--dim)'}">${x.f} free</b> of ${x.cap}`).join('<br>'):'No known deposits'}
+  if(m==='good'){const g=ANL.g,q=(t.prod&&t.prod[g])||0,u=(t.use&&t.use[g])||0,nt=q-u;return`${goodIcon(g,13)} ${esc(G[g][0])}: makes ${f0(q)} · uses ${f0(u)} · <b style="color:${nt>=0?'var(--pos)':'var(--neg)'}">${nt>=0?'+':'−'}${f0(Math.abs(nt))}</b> a week · £${price[g].toFixed(2)} each`}
+  if(m==='cons'){if(!d.under&&!d.plan)return`${icon('construction',13)} Nothing being built`;return d.U.slice(0,4).map(([o,c])=>`${bIcon(c.k,13)} ${esc(B[c.k].n)} · ${o.id===player?(c.pv?'private':'yours'):esc(o.short)} · ${Math.round(clamp(1-c.left/Math.max(1,c.tot),0,1)*100)}%`).join('<br>')+(d.U.length>4?`<br>and ${d.U.length-4} more`:'')+(d.plan?`<br>${icon('queue',13)} ${d.plan} planned`:'')}
+  if(m==='wage')return d.wage?`${icon('coin',13)} About ${anlW(d.wage)} a week per worker`:'';
+  return''}
+cv.addEventListener('pointermove',()=>{const tip=$('tip');if(!tip||tip.style.display==='none'||!tip._t)return;const key=mode+'|'+ANL.g+'|'+week;let el=tip.querySelector('.anl-tl');
+  if(el&&el.dataset.k===key)return;if(el)el.remove();const h=anlTipLine(tip._t);if(!h)return;tip.insertAdjacentHTML('beforeend',`<div class="sm anl-tl" data-k="${key}">${h}</div>`)});
+
+/* ---- budget forecast ---- */
+function budgetForecast(n,weeks){n=typeof n==='number'?NAT[n]:n||(player>=0?NAT[player]:null);if(!n)return null;weeks=Math.max(1,Math.min(520,Math.round(weeks||52)));
+  const key=n.id+'|'+week+'|'+Math.round(n.treas)+'|'+weeks+'|'+(n.wq||[]).length+'|'+n.q.length;const C=ANL.fc.get(n.id);if(C&&C.key===key)return C.F;
+  const lines=typeof budRows==='function'?budRows(n):[];const net=lines.length?lines.reduce((a,e)=>a+e[1],0):(n.inc||0);
+  const ch=[],one=[];
+  if(n.loan&&n.loan.w>0)ch.push({w:n.loan.w+1,d:n.loan.amt,label:'Bank loan paid off',icon:'loan'});
+  for(const o of n.owe||[])if(o.w>0)ch.push({w:o.w+1,d:o.pay,label:`Loan from ${NAT[o.o]?NAT[o.o].short:'abroad'} paid off`,icon:'loan'});
+  for(const o of NAT)if(o.debt&&o.debt.w>0&&n.id===player)ch.push({w:o.debt.w+1,d:-o.debt.pay,label:`${o.short} finishes repaying you`,icon:'coin'});
+  if(typeof lawCampaign==='function'&&n.id===player){try{const lc=lawCampaign(n);if(lc&&lc.funded&&lc.cost>0)ch.push({w:lc.weeksLeft+1,d:lc.cost,label:`Law campaign ends (about ${lc.weeksLeft} wk)`,icon:'politics'})}catch(e){}}
+  const md=(m,where)=>{const u=m.fx&&m.fx.upkeep;if(u&&m.until!=null&&m.until>week)ch.push({w:m.until-week+1,d:u,label:`${m.name} ends${where}`,icon:m.icon||'scroll'})};
+  (n.mods||[]).forEach(m=>md(m,''));for(const t of ST)if(t.owner===n.id&&t.mods)t.mods.forEach(m=>md(m,` in ${t.name}`));
+  // planned construction: in plan order, each plan breaks ground when a crew is free AND the treasury can pay (as consTick does); a plan waiting for money holds back the rest
+  const PQ=[],free=[];if((n.wq||[]).length){const csp=Math.max(.1,typeof conSpeed==='function'?conSpeed():1),tot=typeof consCrewTot==='function'?consCrewTot(n):slots(n),own=n.q.filter(c=>!c.pv);
+    for(let i=own.length;i<tot;i++)free.push(1);for(const c of own)free.push(Math.max(1,Math.ceil(c.left/Math.max(.05,csp*Math.max(.1,1+modSum(n,S[c.s],'build_speed')))))+1);free.sort((a,b)=>a-b);
+    for(const p of n.wq){const t=S[p.s];if(!t||!B[p.k])continue;PQ.push({t,k:p.k,c:costOf(n,p.k,t),dur:typeof wkShow==='function'?wkShow(n,p.k,t):wkOf(n,p.k)})}}
+  // the band: how much the treasury has jumped about week to week lately (robust spread), growing with the square root of time
+  const h=(n.hist||[]).slice(-27),df=[];for(let i=1;i<h.length;i++)df.push(h[i]-h[i-1]);let sig=0;
+  if(df.length>=4){const md0=[...df].sort((a,b)=>a-b)[df.length>>1],ad=df.map(x=>Math.abs(x-md0)).sort((a,b)=>a-b);sig=1.4826*ad[ad.length>>1]}
+  sig=Math.max(sig,Math.abs(net)*.08,4);
+  const v=[n.treas],lo=[n.treas],hi=[n.treas];let cur=n.treas,out=n.treas<0?0:null,risk=n.treas<0?0:null;
+  for(let w=1;w<=weeks;w++){let f=net;for(const c of ch)if(w>=c.w)f+=c.d;cur+=f;
+    while(PQ.length&&free.length&&free[0]<=w&&cur>=PQ[0].c){const p=PQ.shift();cur-=p.c;free.shift();free.push(w+p.dur);free.sort((a,b)=>a-b);one.push({w,amt:p.c,label:`${B[p.k].n} in ${p.t.name} (planned)`,icon:'b-'+p.k,k:p.k,s:p.t.id})}
+    v.push(cur);const b=sig*Math.sqrt(w);lo.push(cur-b);hi.push(cur+b);if(out==null&&cur<0)out=w;if(risk==null&&cur-b<0)risk=w}
+  const at={};for(const w of[4,13,52])if(w<=weeks)at[w]=v[w];
+  const F={start:n.treas,net,weeks,v,lo,hi,at,out,risk,sigma:sig,lines,wait:PQ.map(p=>({label:`${B[p.k].n} in ${p.t.name}`,amt:p.c,icon:'b-'+p.k,k:p.k,s:p.t.id})),ch:ch.filter(c=>c.w<=weeks).sort((a,b)=>a.w-b.w),one};ANL.fc.set(n.id,{key,F});return F}
+function fcSVG(F,o){o=o||{};const W=o.W||560,H=o.H||170,mini=!!o.mini,n=NAT[player];const hist=(o.hist!=null?o.hist:26),hh=((n&&n.hist)||[]).slice(-hist-1,-1);
+  const pl=mini?4:54,pr=mini?4:12,pt=mini?4:10,pb=mini?4:22,x0=-hh.length,x1=F.weeks,X=w=>pl+(w-x0)/Math.max(1,x1-x0)*(W-pl-pr);
+  let mn=Math.min(0,...F.lo,...hh),mx=Math.max(...F.hi,...hh,1);const sp=(mx-mn)||1;if(mn<0)mn-=sp*.05;mx+=sp*.05;const Y=v=>pt+(mx-v)/(mx-mn)*(H-pt-pb);
+  const pts=a=>a.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const band=`${F.hi.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')} ${F.lo.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).reverse().join(' ')}`;
+  const hp=hh.length?[...hh,F.start].map((v,i)=>`${X(i-hh.length).toFixed(1)},${Y(v).toFixed(1)}`).join(' '):'';
+  const neg=F.out!=null,lc=neg?'var(--neg)':'var(--fame)';let g='';
+  if(!mini)for(const k of[0,1,2,3]){const v=mn+(mx-mn)*k/3;g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" class="fc-gr"/><text x="${pl-6}" y="${Y(v)+4}" class="fc-ax" text-anchor="end">${moneyC(v)}</text>`}
+  if(mn<=0&&mx>0)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" class="fc-z"/>`+(mini?'':`<text x="${W-pr-2}" y="${Y(0)-4}" class="fc-ax fc-zt" text-anchor="end">£0: empty treasury</text>`);
+  g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${pt}" y2="${H-pb}" class="fc-now"/>`;
+  if(!mini){g+=`<text x="${X(0)}" y="${H-6}" class="fc-ax" text-anchor="middle">now</text>`;for(const w of[4,13,52])if(w<=F.weeks)g+=`<line x1="${X(w)}" x2="${X(w)}" y1="${H-pb}" y2="${H-pb+4}" class="fc-tk"/><text x="${X(w)}" y="${H-6}" class="fc-ax" text-anchor="middle">${w===52?'1 yr':w+' wk'}</text>`;
+    if(hh.length>4)g+=`<text x="${X(x0)}" y="${H-6}" class="fc-ax" text-anchor="start">−${hh.length} wk</text>`}
+  let mk='';if(!mini){for(const e of F.one)mk+=`<g data-tip="${esc(`<b>${esc(e.label)}</b>Expected to start in about ${e.w} week${e.w===1?'':'s'}: −${money(e.amt)}`)}"><path d="M${X(e.w)} ${Y(F.v[e.w])-6}l5 6-5 6-5-6z" class="fc-one"/></g>`;
+    for(const c of F.ch)mk+=`<g data-tip="${esc(`<b>${esc(c.label)}</b>From week ${c.w}: ${c.d>=0?'+':'−'}${money(Math.abs(c.d))} a week`)}"><circle cx="${X(c.w)}" cy="${Y(F.v[Math.min(c.w,F.weeks)])}" r="4.5" class="fc-ch ${c.d>=0?'up':'dn'}"/></g>`;
+    if(F.out!=null&&F.out>0)mk+=`<g data-tip="${esc(`<b>Money runs out</b>At this rate the treasury is empty in about ${F.out} week${F.out===1?'':'s'}.`)}"><circle cx="${X(F.out)}" cy="${Y(0)}" r="6" class="fc-out"/></g>`}
+  return`<svg class="fc-svg${mini?' mini':''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Treasury forecast">${g}<polygon points="${band}" class="fc-band${neg?' neg':''}"/>${hp?`<polyline points="${hp}" class="fc-hist"/>`:''}<polyline points="${pts(F.v)}" class="fc-line" style="stroke:${lc}"/>${mk}</svg>`}
+function fcOutText(F){if(!F)return'';if(F.out===0)return'The treasury is already in debt. Living standards fall while it stays below zero.';if(F.out!=null)return`Money runs out in about ${F.out} week${F.out===1?'':'s'} at this rate.`;if(F.risk!=null&&F.risk<=F.weeks)return`Money is safe at this rate, but a bad run could empty the treasury in about ${F.risk} weeks.`;return''}
+function fcTiles(F){const T=[[0,'Now',F.start]].concat([4,13,52].filter(w=>F.at[w]!=null).map(w=>[w,w===52?'In a year':`In ${w} weeks`,F.at[w]]));
+  return`<div class="fc-ts">${T.map(([w,l,v])=>{const d=v-F.start,lo=w?F.lo[w]:v,hi=w?F.hi[w]:v;return`<div class="fc-t ${v<0?'neg':''}" data-tip="${esc(w?`<b>${l}</b>Expected ${money(v)}. Likely between ${money(lo)} and ${money(hi)}.<br><span class='sm'>From this week's balance, known changes and planned building.</span>`:`<b>Treasury now</b>${money(v)}`)}"><small>${l}</small><b>${money(v)}</b>${w?delta(d,{fmt:'money'}):`<span class="dl tn-neutral">${sgnM(F.net)}/wk</span>`}</div>`}).join('')}</div>`}
+function fcBlock(n){const F=budgetForecast(n,52);if(!F)return'';const msg=fcOutText(F),kind=F.out!=null?'bad':F.risk!=null?'warn':'good';
+  const items=[...F.one.map(e=>[e.w,e.icon,e.label,-e.amt,'once']),...F.ch.map(c=>[c.w,c.icon,c.label,c.d,'wk'])].sort((a,b)=>a[0]-b[0]);
+  const how=`<b>How the forecast works</b>It starts from this week's balance (${sgnM(F.net)} a week: every income and spending line on this page).<br>Known changes are added on the week they happen: loans paid off, a law campaign ending, timed costs ending.<br>Planned building is paid when a crew is free and the treasury can pay, in plan order, as your builders do. New projects you have not planned are not counted.<br>The band is the likely range, from how much the treasury jumped about in recent weeks. Prices, events and new decisions can move it.`;
+  return`<div class="anl-fc">${h3i('trend','Treasury forecast',{extra:`<span class="anl-how" tabindex="0" data-tip="${esc(how)}">${icon('info',14)}How it works</span>`})}
+   ${fcTiles(F)}<div class="fc-wrap">${fcSVG(F,{W:640,H:180})}</div>
+   <div class="fc-key"><span><i class="k-h"></i>Last six months</span><span><i class="k-l" style="background:${F.out!=null?'var(--neg)':'var(--fame)'}"></i>Forecast</span><span><i class="k-b"></i>Likely range</span>${F.one.length?`<span>${icon('construction',12)}<i class="k-d"></i>Planned building</span>`:''}${F.ch.length?`<span><i class="k-c"></i>Change in weekly balance</span>`:''}</div>
+   ${msg?notice(kind,msg,{icon:F.out!=null?'warning':F.risk!=null?'timer':'star'}):notice('good',`The treasury ${F.net>=0?'grows':'holds'} at this rate: about ${money(F.at[52])} in a year.`,{icon:'star'})}
+   ${items.length?`<div class="fc-it">${items.map(([w,ic,l,a,u])=>`<div class="fc-ii">${icon(ic,16)}<span>${esc(l)}</span><em>${w<=1?'next week':'in '+w+' wk'}</em><b class="${a>=0?'up':'dn'}">${a>=0?'+':'−'}${money(Math.abs(a))}${u==='wk'?'<small>/wk</small>':''}</b></div>`).join('')}</div>`:'<div class="sm">No loans ending, timed costs or planned building in the next year.</div>'}${F.wait.length?`<div class="sm fc-wt">${icon('queue',13)} ${F.wait.length} planned project${F.wait.length===1?'':'s'} would still wait for money or crews after a year: ${F.wait.slice(0,3).map(p=>esc(p.label)).join(', ')}${F.wait.length>3?'…':''}.</div>`:''}</div>`}
+// budget tab: the forecast goes between the summary and the income/spending columns
+{const b0=budHTML;budHTML=function(n){const h=b0.apply(this,arguments);if(!n||n.id!==player||!n.bud)return h;let f='';try{f=fcBlock(n)}catch(e){console.error(e)}const i=h.indexOf('<div class="bd-2">');return i<0?h+f:h.slice(0,i)+f+h.slice(i)}}
+// treasury tooltip in the top bar: a small chart and the 4 / 13 / 52 week figures
+function anlTreasTip(){if(player<0)return;const el=$('sTreas');if(!el)return;const w=el.parentNode&&el.parentNode.parentNode;if(!w||!w.dataset.tip)return;const F=budgetForecast(NAT[player],52);if(!F)return;
+  const base=w.dataset.tip.split('<div class="anl-tt">')[0],msg=fcOutText(F);
+  w.dataset.tip=base+`<div class="anl-tt"><div class="tt-h">${icon('trend',13)}Forecast</div>${fcSVG(F,{W:240,H:56,mini:1,hist:13})}<div class="tt-r">${[4,13,52].map(k=>`<span><small>${k===52?'1 year':k+' wk'}</small><b style="color:${F.at[k]<0?'var(--neg)':'var(--ink)'}">${money(F.at[k])}</b></span>`).join('')}</div>${msg?`<div class="tt-w ${F.out!=null?'neg':'warn'}">${icon(F.out!=null?'warning':'timer',13)}${msg}</div>`:''}<div class="sm">Full forecast: My nation › Budget.</div></div>`}
+{const u0=ui;ui=function(){u0.apply(this,arguments);try{anlTreasTip();anlCmpWeek()}catch(e){console.error(e)}}}
+
+/* ---- compare states screen ---- */
+const CMPF=[['all','All','map',()=>true],['jl','Jobless','worker',(t,d)=>d.jr>=.03],['unr','Unrest','unrest',t=>(t.unr||0)>=.1],['room','Room to build','survey',(t,d)=>d.room>0],['cons','Building','construction',(t,d)=>d.under+d.plan>0],['poor','Poor','sol',t=>(t.sol||0)<8]];
+const CMPC=[
+ {k:'name',l:'State',ic:'map',tip:'<b>State</b>Click a row to open its buildings. The pin shows it on the map.',v:t=>t.name,str:1},
+ {k:'pop',l:'People',ic:'population',tip:'<b>People</b>Everyone living in the state.',v:t=>t.pop||0},
+ {k:'jobs',l:'Jobs',ic:'worker',tip:'<b>Jobs</b>Bar: share of the workforce with paid work. Below it: how many have none, or how many hands the plants still lack.',v:(t,d)=>d.jr-d.short/Math.max(1,d.wf)},
+ {k:'wage',l:'Wage',ic:'coin',tip:'<b>Wage</b>What a worker earns in a week, on average. Green above your national average, amber below.',v:(t,d)=>d.wage},
+ {k:'sol',l:'Living',ic:'sol',tip:'<b>Living standard</b>How well people live: food, goods, wages and services. Below 8 is poor; 16 and above is prosperous.',v:t=>t.sol||0},
+ {k:'sales',l:'Output',ic:'gdp',tip:'<b>Output</b>What the state\'s farms, mines and works sell in a week.',v:(t,d)=>d.sales},
+ {k:'prof',l:'Profit',ic:'trend',tip:'<b>Profit</b>Sales minus what the plants pay for their inputs, a week. Bar: the share of sales kept.',v:(t,d)=>d.prof},
+ {k:'room',l:'Free room',ic:'survey',tip:'<b>Free deposit room</b>Levels of mines, farms and wells the known deposits still allow, by resource. Projects under way are counted.',v:(t,d)=>d.room},
+ {k:'bld',l:'Buildings',ic:'factory',tip:'<b>Buildings</b>Levels of every building except railways.',v:(t,d)=>d.bld},
+ {k:'cons',l:'Building',ic:'construction',tip:'<b>Construction</b>Projects under way (yours, private and foreign) and, after the +, your planned ones.',v:(t,d)=>d.under+d.plan*.5},
+ {k:'unr',l:'Unrest',ic:'unrest',tip:'<b>Unrest</b>Anger in the state. It cuts output and at 100% the state may break away.',v:t=>t.unr||0},
+ {k:'rail',l:'Railway',ic:'b-rail',tip:'<b>Railway</b>Railway levels. Each level raises the output of every plant in the state.',v:t=>t.infra||0}];
+function openCompare(){if(player<0)return;openScreen('cmp')}
+function cmpRows(){const n=NAT[player];if(ANL.dw!==week)anlPrep();const f=CMPF.find(x=>x[0]===ANL.cmp.f)||CMPF[0],q=ANL.cmp.q.trim().toLowerCase();
+  const all=ST.filter(t=>t.owner===player&&!t.dead).map(t=>[t,anlState(t)]);
+  const rows=all.filter(([t,d])=>d&&f[3](t,d)&&(!q||t.name.toLowerCase().includes(q)));const c=CMPC.find(x=>x.k===ANL.cmp.sort)||CMPC[1],dir=ANL.cmp.dir;
+  rows.sort((a,b)=>{const x=c.v(a[0],a[1]),y=c.v(b[0],b[1]);return(c.str?String(x).localeCompare(String(y)):(x-y))*dir});return{n,all,rows}}
+function cmpRoomHTML(d,max){const e=Object.entries(d.roomBy).filter(x=>x[1].f>0).sort((a,b)=>b[1].f-a[1].f);if(!e.length)return'<span class="cm-0">—</span>';
+  return`<span class="cm-rm">${e.slice(0,max||4).map(([g,x])=>`<span class="cm-ri" data-tip="${esc(`<b>${esc(G[g][0])}</b>${x.f} more level${x.f===1?'':'s'} of ${esc(B[x.k].n.toLowerCase())} possible (${x.cur} of ${x.cap} used or under way).`)}">${goodIcon(g,15)}<b>${x.f}</b></span>`).join('')}${e.length>(max||4)?`<span class="cm-more">+${e.length-(max||4)}</span>`:''}</span>`}
+function cmpCells(t,d,M,avgW){const sv=solTone(t.sol||0),jt=d.jl>=1?(d.jr>=.1?'neg':d.jr>=.03?'warn':'neutral'):d.short>=1?'info':'pos',wr=avgW>0?d.wage/avgW:1,mg=d.sales>0?d.prof/d.sales:0;
+  const bt=Object.entries(t.b).filter(([k,v])=>v&&k!=='rail').sort((a,b)=>b[1]-a[1]).slice(0,6);
+  return{
+  pop:`<b>${popS(t.pop||0)}</b>${pctBar(t.pop||0,{max:M.pop,tone:'info'})}`,
+  jobs:`${pctBar(d.wf>0?Math.min(d.wf,d.jobs)/d.wf:1,{tone:'auto'})}<small class="tn-${jt}">${d.jl>=1?`${icon('worker',11)}${anlK(d.jl)} jobless`:d.short>=1?`needs ${anlK(d.short)} more`:'all at work'}</small>`,
+  wage:`<b class="tn-${wr>=1.08?'pos':wr<=.92?'warn':'neutral'}">${anlW(d.wage)}</b><small>${wr>=1.08?'▲':wr<=.92?'▼':'·'} ${Math.round(wr*100)}% of avg</small>`,
+  sol:`<b style="color:${sv.col}">${(t.sol||0).toFixed(1)}</b>${pctBar(t.sol||0,{max:20,tone:'sol'})}<small>${sv.word}</small>`,
+  sales:`<b>${anlM(d.sales)}</b>${pctBar(d.sales,{max:M.sales,tone:'info'})}`,
+  prof:`<b class="tn-${d.prof>=0?'pos':'neg'}">${d.prof<0?'▼ −':''}${anlM(Math.abs(d.prof))}</b>${pctBar(Math.max(0,mg),{tone:d.prof>=0?'pos':'neg'})}<small>${Math.round(mg*100)}% kept</small>`,
+  room:cmpRoomHTML(d),
+  bld:`<b data-tip="${esc(bt.length?'<b>Largest</b>'+bt.map(([k,v])=>`${esc(B[k].n)} ${v}`).join('<br>'):'No buildings yet')}">${d.bld}</b><span class="cm-bi">${bt.slice(0,3).map(([k])=>bIcon(k,13)).join('')}</span>`,
+  cons:d.under+d.plan?`<b class="tn-fame">${icon('construction',12)}${d.under}${d.plan?`<small>+${d.plan}</small>`:''}</b>`:'<span class="cm-0">—</span>',
+  unr:(t.unr||0)>=.005?`<b class="tn-${t.unr>=.3?'neg':t.unr>=.1?'warn':'neutral'}">${t.unr>=.3?'! ':''}${Math.round(t.unr*100)}%</b>${pctBar(t.unr,{tone:'load'})}`:'<span class="cm-0 tn-pos">calm</span>',
+  rail:`<b>${t.infra||0}</b>${pips(t.infra||0,Math.max(3,M.rail),'var(--info)')}`}}
+function cmpRender(){const a=$('cmp');if(!a||player<0)return;const{n,all,rows}=cmpRows(),C=ANL.cmp,ph=innerWidth<=760;
+  const M={pop:Math.max(1,...all.map(x=>x[0].pop||0)),sales:Math.max(1,...all.map(x=>x[1].sales)),rail:Math.max(3,...all.map(x=>x[0].infra||0))};
+  const tw=all.reduce((s,[t,d])=>s+Math.min(d.wf,d.jobs),0),avgW=tw>0?all.reduce((s,[t,d])=>s+d.wage*Math.min(d.wf,d.jobs),0)/tw:0;
+  const sum=(L,f)=>L.reduce((s,x)=>s+f(x[0],x[1]),0),pop=sum(rows,t=>t.pop||0);
+  const fb=CMPF.map(([k,l,ic,fn])=>{const c=all.filter(([t,d])=>fn(t,d)).length;return`<button type="button" class="tab cm-f${k===C.f?' on':''}" data-cmf="${k}" aria-pressed="${k===C.f}">${icon(ic,14)}${l}<em>${c}</em></button>`}).join('');
+  const head=`<div class="cm-bar"><div class="cm-fs">${fb}</div><label class="cm-q">${icon('lens',14)}<input type="search" id="cmpQ" placeholder="Find a state" value="${esc(C.q)}" aria-label="Find a state"></label>${ph?`<label class="cm-so">Sort <select id="cmpS">${CMPC.map(c=>`<option value="${c.k}"${c.k===C.sort?' selected':''}>${c.l}</option>`).join('')}</select><button type="button" id="cmpD" aria-label="Reverse order">${icon(C.dir<0?'down':'up',14)}</button></label>`:''}</div>`;
+  if(!rows.length){a.innerHTML=`<h2>Compare states</h2>${head}${emptyState('map',all.length?'No state matches. Try another filter.':'You hold no states.')}`;cmpWire(a);return}
+  const roomT={};for(const[t,d]of rows)for(const g in d.roomBy){const x=d.roomBy[g];if(!roomT[g])roomT[g]={f:0,cap:0,cur:0,k:x.k};roomT[g].f+=x.f;roomT[g].cap+=x.cap;roomT[g].cur+=x.cur}
+  const dT={wf:sum(rows,(t,d)=>d.wf),jobs:sum(rows,(t,d)=>Math.min(d.wf,d.jobs)),jl:sum(rows,(t,d)=>d.jl),short:sum(rows,(t,d)=>d.short),sales:sum(rows,(t,d)=>d.sales),prof:sum(rows,(t,d)=>d.prof),room:sum(rows,(t,d)=>d.room),bld:sum(rows,(t,d)=>d.bld),under:sum(rows,(t,d)=>d.under),plan:sum(rows,(t,d)=>d.plan),roomBy:roomT};
+  dT.jr=dT.wf>0?dT.jl/dT.wf:0;dT.wage=dT.jobs>0?sum(rows,(t,d)=>d.wage*Math.min(d.wf,d.jobs))/dT.jobs:0;
+  const tT={pop,sol:pop>0?sum(rows,t=>(t.sol||0)*(t.pop||0))/pop:0,unr:pop>0?sum(rows,t=>(t.unr||0)*(t.pop||0))/pop:0,infra:Math.round(sum(rows,t=>t.infra||0)/rows.length*10)/10,b:{}};
+  const totC=cmpCells(tT,dT,M,avgW);totC.pop=`<b>${popS(pop)}</b>`;totC.rail=`<b>${tT.infra}</b><small>average</small>`;totC.bld=`<b>${dT.bld}</b>`;totC.sales=`<b>${anlM(dT.sales)}</b>`;
+  const nameCell=t=>`<span class="cm-nm"><button type="button" class="cm-pin" data-cmmap="${t.id}" aria-label="Show ${esc(t.name)} on the map" data-tip="Show on the map">${icon('map',14)}</button><b>${esc(t.name)}</b>${t.id===n.cap?icon('crown',13,'ic-c-gold'):''}${t.dc&&DEC[t.dc]?`<span class="cm-dc" data-tip="${esc(`<b>${esc(DEC[t.dc].n)}</b>Decree in force`)}">${icon('decree',12)}</span>`:''}</span>`;
+  let body;
+  if(ph)body=`<div class="cm-cards">${rows.map(([t,d])=>{const c=cmpCells(t,d,M,avgW);return`<div class="cm-card" data-cmrow="${t.id}" tabindex="0" role="button">${nameCell(t)}<div class="cm-cg">${CMPC.slice(1).map(k=>`<div class="cm-cc"><small>${icon(k.ic,12)}${k.l}</small>${c[k.k]}</div>`).join('')}</div></div>`}).join('')}
+    <div class="cm-card cm-tot"><span class="cm-nm"><b>All ${rows.length} shown</b></span><div class="cm-cg">${CMPC.slice(1).map(k=>`<div class="cm-cc"><small>${icon(k.ic,12)}${k.l}</small>${totC[k.k]}</div>`).join('')}</div></div></div>`;
+  else body=`<div class="cm-tw"><table class="cm-t"><thead><tr>${CMPC.map(c=>`<th class="cm-h${c.k===C.sort?' on':''}" data-cmsort="${c.k}" tabindex="0" role="button" aria-sort="${c.k===C.sort?(C.dir<0?'descending':'ascending'):'none'}" data-tip="${esc(c.tip+'<br><span class=\'sm\'>Click to sort.</span>')}">${icon(c.ic,14)}<span>${c.l}</span>${c.k===C.sort?`<i>${C.dir<0?'▼':'▲'}</i>`:''}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([t,d])=>{const c=cmpCells(t,d,M,avgW);return`<tr data-cmrow="${t.id}" tabindex="0" class="${(t.unr||0)>=.3?'cm-hot':''}">${`<td class="cm-c0">${nameCell(t)}</td>`+CMPC.slice(1).map(k=>`<td>${c[k.k]}</td>`).join('')}</tr>`}).join('')}</tbody>
+    <tfoot><tr><td class="cm-c0"><span class="cm-nm"><b>${rows.length===all.length?'All states':`${rows.length} shown`}</b></span></td>${CMPC.slice(1).map(k=>`<td>${totC[k.k]}</td>`).join('')}</tr></tfoot></table></div>`;
+  const top=`<div class="cm-sum">${[['population',popS(sum(all,t=>t.pop||0)),'People','Everyone in your states.'],['worker',anlK(sum(all,(t,d)=>d.jl)),'Jobless',`${Math.round(dT.jr*100)}% of the workforce in the states shown has no paid work.`],['gdp',anlM(sum(all,(t,d)=>d.sales)),'Output/wk','What all your states sell a week.'],['trend',anlM(sum(all,(t,d)=>d.prof)),'Profit/wk','Sales minus inputs, all states, a week.'],['survey',String(sum(all,(t,d)=>d.room)),'Free levels','Mine, farm and well levels your known deposits still allow.'],['construction',String(sum(all,(t,d)=>d.under)),'Under way','Projects under way in your states, by anyone.']].map(([ic,v,l,tp])=>`<div class="cm-s" data-tip="${esc(`<b>${l}</b>${tp}`)}">${ringIcon(ic,32)}<div><b>${v}</b><small>${l}</small></div></div>`).join('')}</div>`;
+  a.innerHTML=`<h2>Compare states</h2>${top}${head}${body}<div class="sm cm-ft">${icon('info',13)}Click a state to open its buildings. Use the map lenses (bottom right) to see the same numbers on the map.</div>`;
+  C.w=week;cmpWire(a)}
+function cmpWire(a){const q=$('cmpQ');if(q){q.oninput=()=>{ANL.cmp.q=q.value;const p=q.selectionStart;cmpRender();const q2=$('cmpQ');if(q2){q2.focus();try{q2.setSelectionRange(p,p)}catch(e){}}}}
+  const s=$('cmpS');if(s)s.onchange=()=>{ANL.cmp.sort=s.value;ANL.cmp.dir=CMPC.find(c=>c.k===s.value).str?1:-1;cmpRender()};const dd=$('cmpD');if(dd)dd.onclick=()=>{ANL.cmp.dir*=-1;cmpRender()}}
+function anlCmpWeek(){const a=$('cmp');if(!a||a.style.display!=='block'||ANL.cmp.w===week)return;if(performance.now()-ANL.cmp.hov<2500||(document.activeElement&&document.activeElement.id==='cmpQ'))return;const y=a.scrollTop;cmpRender();a.scrollTop=y}
+{const a=document.createElement('aside');a.id='cmp';$('scrBody').appendChild(a);if(!SIDE.includes('cmp'))SIDE.push('cmp');
+ SCR.cmp=['bCmp','map','Compare states',()=>cmpRender()];
+ new MutationObserver(()=>{scrSync();document.body.classList.toggle('anl-cmp',a.style.display==='block')}).observe(a,{attributes:true,attributeFilter:['style']});
+ const b=document.createElement('button');b.id='bCmp';b.className='rb';b.dataset.ic='map';b.setAttribute('aria-label','Compare states');
+ b.innerHTML=`<span class="rb-ic">${icon('map',24)}</span><span class="rb-l">States</span>`;b.dataset.tip=b.dataset.tip0='<b>Compare states</b>All your states side by side: people, jobs, wages, output, profit, free deposit room and more.';
+ ($('bNation')||$('bMarket')).after(b);b.onclick=()=>{if(player<0)return;sideToggle('cmp',cmpRender)};
+ a.addEventListener('click',e=>{const T=e.target;
+   const f=T.closest('[data-cmf]');if(f){ANL.cmp.f=f.dataset.cmf;cmpRender();return}
+   const h=T.closest('[data-cmsort]');if(h){const k=h.dataset.cmsort;if(ANL.cmp.sort===k)ANL.cmp.dir*=-1;else{ANL.cmp.sort=k;ANL.cmp.dir=CMPC.find(c=>c.k===k).str?1:-1}cmpRender();return}
+   const m=T.closest('[data-cmmap]');if(m){const t=S[+m.dataset.cmmap];if(t){V.x=t.lx;V.y=t.ly;clampV();select(t);draw()}return}
+   const r=T.closest('[data-cmrow]');if(r&&!T.closest('input,select')){const sid=+r.dataset.cmrow,t=S[sid];if(!t)return;if(typeof openStateScreen==='function')openStateScreen(sid);else{V.x=t.lx;V.y=t.ly;clampV();select(t);draw()}}});
+ a.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-cmrow],[data-cmsort]')){e.preventDefault();e.target.click()}});
+ a.addEventListener('pointermove',()=>{ANL.cmp.hov=performance.now()});a.addEventListener('pointerleave',()=>{ANL.cmp.hov=0})}
+document.addEventListener('click',e=>{const o=e.target.closest&&e.target.closest('[data-anlcmp]');if(!o||player<0)return;e.preventDefault();openCompare()});
+{let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const a=$('cmp');if(a&&a.style.display==='block'){const ph=innerWidth<=760;if(ph!==ANL.cmp.ph){ANL.cmp.ph=ph;cmpRender()}}},150)})}
+ANL.cmp.ph=innerWidth<=760;
+// My nation: a link from "Your states" to the table
+{const s0=showNation;showNation=function(){const r=s0.apply(this,arguments);try{const m=$('nat');if(m&&m.style.display==='block'){const h=[...m.querySelectorAll('h3')].find(x=>/Your states/.test(x.textContent));if(h&&!h.querySelector('.anl-lk'))h.insertAdjacentHTML('beforeend',`<a href="#" class="pm-all anl-lk" data-anlcmp data-tip="<b>Compare states</b>Every state in one sortable table">Compare all ›</a>`)}}catch(e){console.error(e)}return r}}
+window.budgetForecast=budgetForecast;window.fcSVG=fcSVG;window.openCompare=openCompare;window.anlState=anlState;window.anlLens=anlLens;window.anlGood=anlGood;window.ANL=ANL;
 /* ---- end js-anal ---- */
 /* @@SLOT js-bq: package bq puts its new top-level code here */
 /* ---- end js-bq ---- */
