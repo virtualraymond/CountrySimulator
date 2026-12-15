@@ -1778,18 +1778,31 @@ html.bq-cb{--pos:#6cc0f5;--neg:#ff8a4c;--warn:#f0dc4a;--good:var(--pos);--bad:va
  --pos-d:#0b4a7a;--neg-d:#8a3300;--warn-d:#5a4e00;--pos-bg:#6cc0f51f;--neg-bg:#ff8a4c1f;--warn-bg:#f0dc4a1f;
  --sol-0:#ff8a4c;--sol-1:#f2b45c;--sol-2:#e6d88c;--sol-3:#9fcbe8;--sol-4:#56b4e9;
  --rel-hostile:#ff8a4c;--rel-cool:#f2b45c;--rel-neutral:#b3ab9a;--rel-cordial:#9fcbe8;--rel-friendly:#56b4e9;
- --px-cheap:#56b4e9;--px-low:#9fcbe8;--px-norm:#b3ab9a;--px-high:#f2b45c;--px-dear:#ff8a4c}
+ --px-cheap:#56b4e9;--px-low:#9fcbe8;--px-norm:#b3ab9a;--px-high:#f2b45c;--px-dear:#ff8a4c;
+ --info:#c3b1ec;--info-bg:#c3b1ec1a;
+ --bq-dear:#ff9a62;--bq-s0:#ff8a4c;--bq-s2:#e6d88c;--bq-pos2:#2f6f9e;--bq-neg2:#a4501f}
+/* colours other packages wrote as fixed hex values (budget bars, event consequences) follow the palette too */
+html.bq-cb .bd-c.in .bd-r .bar i,html.bq-cb .bd-c.in .tr-r .bar i{background:linear-gradient(90deg,var(--bq-pos2),var(--pos))}
+html.bq-cb .bd-c.out .bd-r .bar i,html.bq-cb .bd-c.out .tr-r .bar i{background:linear-gradient(90deg,var(--bq-neg2),var(--neg))}
+html.bq-cb #evtc .cq.md i.good{background:#6cc0f522;color:#cde8fa}html.bq-cb #evtc .cq.md i.bad{background:#ff8a4c22;color:#ffd3bb}
+/* UI scale: vw/vh do not follow CSS zoom, so the few sizes built from them are divided by the zoom here */
+html[style*="zoom"] body{--scrW:min(860px,calc(62vw / var(--bqZ)))}
+html[style*="zoom"] body.panel-open{--scrW:min(860px,calc(62vw / var(--bqZ)),max(500px,calc(100vw / var(--bqZ) - var(--railW) - 418px)))}
+html[style*="zoom"] .toast{max-width:min(520px,calc(90vw / var(--bqZ)))}
+@media(min-width:761px){html[style*="zoom"] .bp-pg{width:min(1060px,calc(100vw / var(--bqZ) - var(--railW,0px) - 36px));max-height:calc(100vh / var(--bqZ) - var(--topH,58px) - 26px)}}
+html[style*="zoom"] .bq-card{max-height:calc(100vh / var(--bqZ) - 32px)}
 html.bq-rm *,html.bq-rm *::before,html.bq-rm *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 /* UI scale zooms the whole page (the map canvas still fills the window and clicks land true); pop-ups that place themselves
    from mouse positions keep their own size so they still appear where they should */
 #tip,#odock,#pmPop,#tut{zoom:calc(1 / var(--bqZ,1))}
 #rtip{zoom:var(--bqT,1)}
+html.bq-txt #panel{overflow-x:hidden}
 html.bq-txt #panel>*,html.bq-txt #scrBody>aside:not(#tech):not(#opt)>*,html.bq-txt #bldPage .bp-body,html.bq-txt #evtc,html.bq-txt #bqDlg .bq-card{zoom:var(--bqT,1)}
 /* "build more" corner on the state panel's build buttons, and the small chip inside other build buttons */
 #panel .opts button[data-b] .bq-x{position:absolute;right:3px;bottom:3px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;color:var(--acc);background:#0000004d;box-shadow:inset 0 0 0 1px #c9a24f66;opacity:.55;cursor:pointer}
 #panel .opts button[data-b]:hover .bq-x,#panel .opts button[data-b] .bq-x:hover{opacity:1}
 #panel .opts button[data-b] .bq-x:hover{color:#fff;background:#c9a24f55}
-@media(pointer:coarse){#panel .opts button[data-b] .bq-x{width:28px;height:28px;right:1px;bottom:1px;opacity:.9}}
+@media(pointer:coarse){#panel .opts button[data-b] .bq-x{width:28px;height:28px;right:1px;bottom:1px;opacity:.9}#panel .opts button[data-b]:has(.bq-x) small{padding-right:30px}}
 button:disabled .bq-x{display:none}
 .bq-xi{display:inline-flex;align-items:center;gap:1px;margin-left:4px;padding:1px 6px 1px 4px;border-radius:10px;font:700 11px/16px Inter,sans-serif;color:var(--acc);background:#00000040;box-shadow:inset 0 0 0 1px #c9a24f77;cursor:pointer;white-space:nowrap}
 .bq-xi:hover{color:#fff;background:#c9a24f55}
@@ -1880,7 +1893,7 @@ button:disabled .bq-x{display:none}
 .op-pal{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
 .op-pc{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:8px 10px;min-height:0}
 .op-pc.on{box-shadow:0 0 0 2px var(--brassHi,#e3c27a),inset 0 0 0 1px #0006;background:linear-gradient(#34495a,#1f2e3a 55%,#17232c);color:var(--ink)}
-.op-pc.on small{color:#cfc4ab}
+.op-pc.on small{color:#cfc4ab!important}
 .op-pc.on b::after{content:' · in use';font-weight:400;font-size:11.5px;color:var(--fame)}
 .op-pc b{font-size:13.5px}.op-pc small{font-weight:400;font-size:11.5px;color:var(--dim);line-height:1.35}
 .op-sws{display:flex;gap:5px}
@@ -5197,7 +5210,7 @@ function investHTML(L){L=L||investList();
 function pIdxHTML(){const hl=(PH[GK[0]]||[]).length-1,span=Math.min(104,hl),now=pIdx(),ago=span>0?pIdx(span):now,d=now/ago-1,lbl=span>=103?'in two years':span>=52?'in a year':span>=8?`in ${span} weeks`:'',c=now<.9?'var(--bad)':now>1.1?'var(--warn)':'var(--good)';
   return{now,c,trend:!lbl?'':Math.abs(d)<.005?'Steady '+lbl:(d>0?'Up ':'Down ')+Math.abs(d*100).toFixed(0)+'% '+lbl,note:now<.85?'Goods are cheap: plants earn less for the same work. Build what is still dear, or new kinds of plant.':now>1.15?'Goods are dear: a good time to build, and hard on people\'s budgets.':'Prices are close to normal.'}}
 function gxTile(g,top){const base=G[g][1],r=price[g]/base,a=PH[g]||[],o=a[Math.max(0,a.length-14)]||price[g],ch=price[g]/o-1,s=lastS[g]||0,d=lastD[g]||0,me=player>=0?top.find(x=>x[0].id===player):null,lead=top[0];
-  const cls=g==='gold'?'':r>1.15?' dear':r<.85?' cheap':'',col=g==='gold'?'#e3c27a':r>1.15?'#ec8a6e':r<.85?'#86d68f':'#d9c48c',sup=s+d>0?s/(s+d):.5,held=player>=0&&(NAT[player].stk||{})[g];
+  const cls=g==='gold'?'':r>1.15?' dear':r<.85?' cheap':'',col=g==='gold'?'#e3c27a':r>1.15?'var(--bq-dear,#ec8a6e)':r<.85?'var(--pos)':'#d9c48c',sup=s+d>0?s/(s+d):.5,held=player>=0&&(NAT[player].stk||{})[g];
   const tip=`<b>${G[g][0]}</b>£${price[g].toFixed(2)} a unit · normal £${base.toFixed(1)}${g==='gold'?' (mint price)':` · ${pctS(r-1)} against normal`}<br>Last three months: ${pctS(ch)}<br>Supply ${f0(s)} · demand ${f0(d)} a week${util[g]<.97?`<br><span style="color:var(--warn)">Producers use ${Math.round(util[g]*100)}% of their plant: the market cannot take more.</span>`:''}<br>${lead?'Made by '+top.slice(0,4).map(([n,f])=>`${esc(n.short)} ${Math.round(f*100)}%`).join(', ')+(me?` · <b>your share ${Math.round(me[1]*100)}%</b>`:''):'Nobody makes this yet.'}<br><span class="sm">Click for the full picture.</span>`;
   return`<div class="gx-t${cls}${me&&me===lead?' mine':''}" data-g="${g}" tabindex="0" role="button" aria-label="${G[g][0]}, £${price[g].toFixed(1)}" data-tip="${esc(tip)}">
    <div class="gx-th">${goodArt(g,46)}<div class="gx-tn"><b>${G[g][0]}</b><span>${g==='gold'?'Mint price':r>1.15?'Dear':r<.85?'Cheap':'Near normal'}</span></div>${lead?`<div class="gx-lead">${flag(lead[0],22)}<small>${Math.round(lead[1]*100)}%</small></div>`:`<div class="gx-lead none">—</div>`}</div>
@@ -5228,7 +5241,7 @@ function goodTechs(g,makes,uses){const ks=new Set([...makes,...uses]),L=[];
     if(why.length)L.push([x,[...new Set(why)]])}
   return L}
 function goodPanel(g){nationPanel='good';goodCur=g;sel=null;const p=$('panel');p.style.display='block';const narrow=innerWidth<=760;if(narrow)$('market').style.display='none';
-  const a=PH[g]||[],base=G[g][1],r=price[g]/base,s=lastS[g]||0,d=lastD[g]||0,o=a[Math.max(0,a.length-14)]||price[g],ch=price[g]/o-1,col=g==='gold'?'#e3c27a':r>1.15?'#ec8a6e':r<.85?'#86d68f':'#e3c27a',P=player>=0?NAT[player]:null;
+  const a=PH[g]||[],base=G[g][1],r=price[g]/base,s=lastS[g]||0,d=lastD[g]||0,o=a[Math.max(0,a.length-14)]||price[g],ch=price[g]/o-1,col=g==='gold'?'#e3c27a':r>1.15?'var(--bq-dear,#ec8a6e)':r<.85?'var(--pos)':'#e3c27a',P=player>=0?NAT[player]:null;
   const by=f=>{const o={};for(const t of ST){if(t.owner<0)continue;const q=(t[f]||{})[g]||0;if(q>0)o[t.owner]=(o[t.owner]||0)+q}const tot=Object.values(o).reduce((x,y)=>x+y,0);return Object.entries(o).map(([id,q])=>[NAT[id],q,tot?q/tot:0]).sort((x,y)=>y[1]-x[1]).slice(0,5)};
   const list=(L,c)=>L.length?`<div class="gp-l">${L.map(([n,q,f])=>`<div class="gp-r${n.id===player?' me':''}">${flag(n,24)}<div><div class="gp-rn"><span>${esc(n.short)}${n.id===player?' <b>you</b>':''}</span><span>${f0(q)}/wk · <b>${Math.round(f*100)}%</b></span></div><div class="bar"><i style="width:${Math.max(2,Math.round(f*100))}%;background:${n.id===player?'linear-gradient(90deg,#c9a24f,#f4dea0)':c}"></i></div></div></div>`).join('')}</div>`:'<div class="sm">None yet.</div>';
   const makes=BK.filter(k=>pmMakes(k,g)),uses=BK.filter(k=>pmUses(P,k,g)!==null),rq=(k,f)=>{const v=(recipeN(P,k)[f]||{})[g];return v?+(+v).toFixed(2):'some'};
@@ -5278,14 +5291,14 @@ function natOverview(n){const mine=ST.filter(t=>t.owner===n.id).sort((a,b)=>b.gd
     ${statTile('treasury',money(n.treas),'Treasury',`<span style="color:${(n.inc||0)>=0?'var(--good)':'var(--bad)'}">${sgnM(n.inc||0)} a week</span>`,'<b>Treasury</b>Money in hand, and how much it changed last week. See Budget for the details.')}
     ${statTile('gdp',money(n.gdp||0),'Output',`a week · ${ordN(rkG)} of ${NAT.length}`,'<b>Output</b>Everything your states make in a week, at today\'s prices.')}
     ${statTile('population',popS(n.pop||0),'Population',Math.abs(mig)>=1?`<span style="color:${mig>0?'var(--good)':'var(--bad)'}">${mig>0?'+':'−'}${popS(Math.abs(mig))} a year</span>`:'No migration',`<b>Population</b>${Math.abs(mig)>=1?`${popS(Math.abs(mig))} a year ${mig>0?'arriving from abroad':'leaving for abroad'}.`:'Nobody is arriving or leaving.'}`)}
-    ${statTile('sol',sol.toFixed(1),'Living std.','out of 20','<b>Living standard</b>The average across your states, weighted by people. Above 12 is good living.',`<i class="st-m"><i style="width:${clamp(sol/20,0,1)*100}%;background:${sol<5?'#e2503a':sol<8?'#e3a55a':sol<12?'#d9c35a':'#86d68f'}"></i></i>`)}
+    ${statTile('sol',sol.toFixed(1),'Living std.','out of 20','<b>Living standard</b>The average across your states, weighted by people. Above 12 is good living.',`<i class="st-m"><i style="width:${clamp(sol/20,0,1)*100}%;background:${sol<5?'var(--bq-s0,#e2503a)':sol<8?'var(--warn)':sol<12?'var(--bq-s2,#d9c35a)':'var(--pos)'}"></i></i>`)}
     ${statTile('rp',rpWeek(n).toFixed(1),'Research',`a week · ${techN(n)} of ${TECH.length} known`,'<b>Research</b>Points a week from output and population. Open Research to choose a field.')}
     ${statTile('construction',`${n.q.length} / ${slots(n)}`,'Building',n.q.length?`next done in ${Math.max(1,Math.ceil(Math.min(...n.q.map(c=>c.left))/Math.max(.1,conSpeed())))} wk`:'Builders idle','<b>Construction</b>Projects under way and how many your builders can run at once.')}</div>
    <div class="nx-2"><div class="nx-c"><h3>${icon('population',15)}Workforce</h3><div class="nx-wf">${donutSVG(parts,132,Math.round(emp*100)+'%','in paid work')}<div class="nx-lg">${parts.map(p=>`<div><i style="background:${p.col}"></i><span>${p.n}</span><b>${p.v<.5?'—':popS(p.v)}</b></div>`).join('')}<div class="nx-lt"><span>Workforce</span><b>${popS(w.wf)}</b></div></div></div></div>
     <div class="nx-c"><h3>${icon('star',15)}Goals<span class="h3n">${got} / ${AL.length}</span></h3>${amb.map(([a,v])=>`<div class="nx-am" data-tip="${esc(`<b>${a.n}</b>${a.d}<br>Reward: +${a.p} prestige${a.m?', '+money(a.m):''}`)}"><div><span>${a.n}</span><small>${Math.round(v*100)}%</small></div><div class="bar"><i style="width:${v*100}%;background:linear-gradient(90deg,#b18837,#f4dea0)"></i></div></div>`).join('')||'<div class="sm">Every ambition fulfilled.</div>'}
      <div class="nx-wp">${icon('crown',16)}<span>${wp?`Building the <b>${wp.n}</b> · ${n.wp.left} wk left`:`${wonN(n)} great work${wonN(n)===1?'':'s'} of ${WON.length} · none under way`}</span></div><button class="nx-go" data-open="jour">${icon('journal',15)} Open the journal</button></div></div>
    ${archHTML(n)}${natModHTML(n)}${typeof pmNatHTML==='function'?pmNatHTML(n):''}
-   <h3>${icon('map',15)}Your states<span class="h3n">${mine.length}</span></h3><div class="nx-sg">${mine.map(t=>`<div class="nx-s" data-s="${t.id}" tabindex="0" role="button" data-tip="${esc(`<b>${esc(t.name)}</b>${popS(t.pop||0)} people · output ${money(t.gdp||0)} a week · living standard ${(t.sol||0).toFixed(1)}<br><span class='sm'>Click to show it on the map.</span>`)}"><b>${esc(t.name)}${t.id===n.cap?icon('crown',13,'ic-c-gold'):''}</b><span>${money(t.gdp||0)}<small>/wk</small></span><span>${popS(t.pop||0)}</span><i class="st-m sm2"><i style="width:${clamp((t.sol||0)/20,0,1)*100}%;background:${t.sol<5?'#e2503a':t.sol<8?'#e3a55a':t.sol<12?'#d9c35a':'#86d68f'}"></i></i>${(t.unr||0)>=.3||t.dc?`<em>${(t.unr||0)>=.3?`<span class="bad">${icon('unrest',12)}unrest</span>`:''}${t.dc?`<span>${icon('scroll',12)}${DEC[t.dc].n}</span>`:''}</em>`:''}</div>`).join('')}</div>
+   <h3>${icon('map',15)}Your states<span class="h3n">${mine.length}</span></h3><div class="nx-sg">${mine.map(t=>`<div class="nx-s" data-s="${t.id}" tabindex="0" role="button" data-tip="${esc(`<b>${esc(t.name)}</b>${popS(t.pop||0)} people · output ${money(t.gdp||0)} a week · living standard ${(t.sol||0).toFixed(1)}<br><span class='sm'>Click to show it on the map.</span>`)}"><b>${esc(t.name)}${t.id===n.cap?icon('crown',13,'ic-c-gold'):''}</b><span>${money(t.gdp||0)}<small>/wk</small></span><span>${popS(t.pop||0)}</span><i class="st-m sm2"><i style="width:${clamp((t.sol||0)/20,0,1)*100}%;background:${t.sol<5?'var(--bq-s0,#e2503a)':t.sol<8?'var(--warn)':t.sol<12?'var(--bq-s2,#d9c35a)':'var(--pos)'}"></i></i>${(t.unr||0)>=.3||t.dc?`<em>${(t.unr||0)>=.3?`<span class="bad">${icon('unrest',12)}unrest</span>`:''}${t.dc?`<span>${icon('scroll',12)}${DEC[t.dc].n}</span>`:''}</em>`:''}</div>`).join('')}</div>
    <h3>${icon('construction',15)}Construction<span class="h3n">${n.q.length}</span></h3>${n.q.length?`<div class="nx-q">${n.q.map(c=>`<div class="nx-qi">${bIcon(c.k,20)}<span><b>${B[c.k].n}</b><small>${esc(S[c.s].name)}${c.pv?' · private':''}</small></span><em>${Math.max(1,Math.ceil(c.left/Math.max(.1,conSpeed())))} wk</em></div>`).join('')}</div>`:'<div class="ch-empty">'+icon('build',22)+'<span>Builders idle. Click a state on the map to build, or see Investments on the Grand exchange.</span></div>'}`}
 const ordN=k=>k+(k%10===1&&k!==11?'st':k%10===2&&k!==12?'nd':k%10===3&&k!==13?'rd':'th');
 const BUDIC={Taxes:'tax','Gold mines':'gold','Foreign dividends':'coin','Loans repaid to you':'loan','State administration':'bank','Public services':'heart','Building upkeep':'construction','Public works':'hammer','State decrees':'scroll','Law campaign':'politics',Guarantees:'handshake','Repaying foreign loans':'loan','Bank loan repayment':'loan','Dividends paid abroad':'coin','Hospitals, universities, ports':'b-hospital'};
@@ -5317,7 +5330,7 @@ function tradeHTML(n){const net={};for(const t of ST){if(t.owner!==n.id)continue
    <div class="sm gx-note">What your states make beyond their own needs, and what they must buy in, at today's exchange prices, a week.</div>
    <div class="bd-2"><div class="bd-c in"><div class="bd-h">${icon('up',16)}<b>Exports</b><em>${ex.length}</em></div>${ex.slice(0,10).map(x=>row(x,1)).join('')||'<div class="sm">None yet.</div>'}</div><div class="bd-c out"><div class="bd-h">${icon('down',16)}<b>Imports</b><em>${im.length}</em></div>${im.slice(0,10).map(x=>row(x,0)).join('')||'<div class="sm">None.</div>'}</div></div>
    ${(h=>h?`<div class="tr-sub">${ringIcon('build',40)}${h}</div>`:'')(subHTML(n,im))}
-   ${PL.length?`<h3>${icon('handshake',15)}Main partners</h3><div class="sm gx-note">From the same weekly flows the Trade flows map draws.</div><div class="tr-p">${PL.map(p=>`<div class="tr-pc">${flag(p.o,30)}<div><b>${esc(p.o.short)}${hasPact(p.o.id,n.id)?`<span class="gx-chip" data-tip="Trade pact in force">${icon('pact',12)}pact</span>`:''}</b><div class="tr-pb"><small>You sell</small><div class="bar"><i style="width:${p.x/pm*100}%;background:linear-gradient(90deg,#4f9a5a,#86d68f)"></i></div><em>${money(p.x)}</em></div><div class="tr-pb"><small>You buy</small><div class="bar"><i style="width:${p.m/pm*100}%;background:linear-gradient(90deg,#a0483a,#ec6f5e)"></i></div><em>${money(p.m)}</em></div></div></div>`).join('')}</div>`:''}
+   ${PL.length?`<h3>${icon('handshake',15)}Main partners</h3><div class="sm gx-note">From the same weekly flows the Trade flows map draws.</div><div class="tr-p">${PL.map(p=>`<div class="tr-pc">${flag(p.o,30)}<div><b>${esc(p.o.short)}${hasPact(p.o.id,n.id)?`<span class="gx-chip" data-tip="Trade pact in force">${icon('pact',12)}pact</span>`:''}</b><div class="tr-pb"><small>You sell</small><div class="bar"><i style="width:${p.x/pm*100}%;background:linear-gradient(90deg,var(--bq-pos2,#4f9a5a),var(--pos))"></i></div><em>${money(p.x)}</em></div><div class="tr-pb"><small>You buy</small><div class="bar"><i style="width:${p.m/pm*100}%;background:linear-gradient(90deg,var(--bq-neg2,#a0483a),var(--neg))"></i></div><em>${money(p.m)}</em></div></div></div>`).join('')}</div>`:''}
    ${fiHTML(n)}${aoHTML(n)}`}
 const NCH=[['gh','Output, two years','gdp'],['gq','Output since 1836','gdp'],['p0','Prestige','prestige'],['p2','Living standard','sol'],['p3','Population','population'],['p4','Production','factory']];
 function chartsHTML(n){const k=natCh,lh=k[0]==='p'?+k[1]:-1,y1=date.getFullYear();
@@ -6709,9 +6722,10 @@ window.openStateScreen=openStateScreen;window.closeStateScreen=closeStateScreen;
   (panels, screens, tooltips), cb (colour-blind palette: html.bq-cb swaps the good/bad/warn and scale tokens), rm (reduce
   motion: html.bq-rm, and the map's RM flag), vol / mvol (master and music volume), tipd (tooltip delay in ms). */
 var OPT=null,UNDO=[],bqTx=null,bqInTick=0;
-const OPT_DEF={scale:100,text:100,cb:0,rm:0,vol:70,mvol:60,tipd:200};
+const OPT_DEF={scale:100,text:100,cb:0,rm:0,vol:100,mvol:100,tipd:200};
+const bqOsRm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?1:0;
 function optLoad(){if(OPT)return OPT;let o={};try{o=JSON.parse(localStorage.getItem('lon-opts')||'{}')||{}}catch(e){o={}}
-  OPT=Object.assign({},OPT_DEF,{rm:matchMedia('(prefers-reduced-motion: reduce)').matches?1:0},o);return OPT}
+  OPT=Object.assign({},OPT_DEF,{rm:bqOsRm()},o);return OPT}
 function optGet(k){return optLoad()[k]}
 function optSet(k,v){optLoad()[k]=v;try{localStorage.setItem('lon-opts',JSON.stringify(OPT))}catch(e){}if(k==='vol'||k==='mvol'||k==='tipd'){bqVol();return}optApply()}
 function optReg(s){if(!s||!s.id)return;const L=window.__optReg||(window.__optReg=[]),i=L.findIndex(x=>x.id===s.id);if(i>=0)L[i]=s;else L.push(s);
@@ -6719,7 +6733,7 @@ function optReg(s){if(!s||!s.id)return;const L=window.__optReg||(window.__optReg
 const optRegs=()=>window.__optReg||[];
 // ---- apply the options
 const BQA={m:null};
-function bqVol(){const o=optLoad();try{if(BQA.m)BQA.m.gain.value=o.vol/70;if(MUS.gain&&MUS.gain.gain)MUS.gain.gain.value=.05*o.mvol/60}catch(e){}}
+function bqVol(){const o=optLoad();try{if(BQA.m)BQA.m.gain.value=clamp(+o.vol,0,100)/100;if(MUS.gain&&MUS.gain.gain)MUS.gain.gain.value=.05*clamp(+o.mvol,0,100)/100}catch(e){}}
 function optApply(init){const o=optLoad(),de=document.documentElement,z=clamp(+o.scale||100,90,130)/100,t=clamp(+o.text||100,100,130)/100;
   de.style.zoom=z===1?'':String(z);de.style.setProperty('--bqZ',z);de.style.setProperty('--bqT',t);
   de.classList.toggle('bq-txt',t!==1);de.classList.toggle('bq-cb',!!+o.cb);de.classList.toggle('bq-rm',!!+o.rm);
@@ -6727,15 +6741,15 @@ function optApply(init){const o=optLoad(),de=document.documentElement,z=clamp(+o
   bqVol();
   if(init)return;
   try{VLC=undefined;dirtyO=1;draw()}catch(e){}
-  dispatchEvent(new Event('resize'))}
+  dispatchEvent(new Event('resize'));try{optPanel()}catch(e){}}
 // sound: every cue goes through one master gain (the volume); music gets its own level on top
 function bqAudio(ac){if(!ac||ac.__bq)return;ac.__bq=1;try{const real=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'destination').get.call(ac),m=ac.createGain();m.connect(real);BQA.m=m;
   Object.defineProperty(ac,'destination',{configurable:true,get:()=>m});bqVol()}catch(e){}}
 try{let a0=SND.ac;Object.defineProperty(SND,'ac',{configurable:true,enumerable:true,get:()=>a0,set:v=>{a0=v;bqAudio(v)}});if(a0)bqAudio(a0)}catch(e){}
 try{let g0=MUS.gain;Object.defineProperty(MUS,'gain',{configurable:true,enumerable:true,get:()=>g0,set:v=>{g0=v;bqVol()}})}catch(e){}
 // tooltips: honour the chosen delay (the shell schedules 200 ms; reschedule when a new element is entered)
-{let last=null;document.addEventListener('mouseover',()=>{try{const d=+optLoad().tipd;if(!tipEl){last=null;return}if(tipEl===last||TIPX.classList.contains('show'))return;last=tipEl;
-  if(d===200)return;clearTimeout(tipTm);const el=tipEl;tipTm=setTimeout(()=>tipShow(el),d)}catch(e){}})}
+{let last=null;const re=()=>{try{const d=+optLoad().tipd;if(!tipEl){last=null;return}if(tipEl===last||TIPX.classList.contains('show'))return;last=tipEl;
+  if(d===200)return;clearTimeout(tipTm);const el=tipEl;tipTm=setTimeout(()=>tipShow(el),d)}catch(e){}};document.addEventListener('mouseover',re);document.addEventListener('focusin',re)}
 // tooltips at a UI scale: place them in window pixels, then convert to the tooltip's own zoomed pixels
 {const tp0=tipPlace;tipPlace=function(){const o=optLoad(),E=(o.scale/100)*(o.text/100);if(Math.abs(E-1)<.001)return tp0();
   const r=TIPX.getBoundingClientRect(),w=r.width,h=r.height;let[x,y]=tipXY;x=x+16+w>innerWidth-6?x-w-14:x+16;y=y+20+h>innerHeight-6?y-h-12:y+20;
@@ -6748,27 +6762,44 @@ function bqSnap(n){return{n,q:n.q.slice(),wq:(n.wq||[]).slice(),tr:n.treas,pm:bq
 function bqPmRestore(n,s){const o=JSON.parse(s);n.pm=o.pm||undefined;n.pmAuto=o.pa||undefined;
   for(const t of ST)if(t.owner===n.id){const x=o.st[t.id];t.pm=x&&x.pm||undefined;t.pmw=x&&x.pmw||undefined;t.rt=x&&x.rt||undefined}
   try{PMV++}catch(e){}n._pmLast=null}
+const bqArt=x=>B[x.k]&&/^[aeiou]/i.test(B[x.k].n)?'an ':'a ';
 const bqNm=x=>`${B[x.k]?B[x.k].n.toLowerCase():'project'} in ${S[x.s]?S[x.s].name:'a lost state'}`;
 function bqLabel(a,b){const aQ=b.q.filter(x=>!a.q.includes(x)),rQ=a.q.filter(x=>!b.q.includes(x)),aW=b.wq.filter(x=>!a.wq.includes(x)),rW=a.wq.filter(x=>!b.wq.includes(x));
-  if(aQ.length+aW.length>1)return[`Build ${aQ.length+aW.length} (${aQ.length} started${aW.length?`, ${aW.length} planned`:''})`,'build'];
-  if(aQ.length===1)return[(rW.length===1&&rW[0].k===aQ[0].k&&rW[0].s===aQ[0].s?'Start the planned ':'Build a ')+bqNm(aQ[0]),'build'];
+  if(aQ.length+aW.length>1){const ks=new Set(aQ.concat(aW).map(x=>x.k)),k0=[...ks][0],nm=ks.size===1&&B[k0]?` levels of ${B[k0].n.toLowerCase()}`:' projects';
+    return[`Build ${aQ.length+aW.length}${nm} (${aQ.length} started${aW.length?`, ${aW.length} planned`:''})`,'build']}
+  if(aQ.length===1)return[(rW.length===1&&rW[0].k===aQ[0].k&&rW[0].s===aQ[0].s?'Start the planned ':'Build '+bqArt(aQ[0]))+bqNm(aQ[0]),'build'];
   if(rQ.length)return[`Stop ${rQ.length>1?rQ.length+' projects':'the '+bqNm(rQ[0])}`,'cross'];
-  if(aW.length===1)return['Plan a '+bqNm(aW[0]),'queue'];
+  if(aW.length===1)return['Plan '+bqArt(aW[0])+bqNm(aW[0]),'queue'];
   if(rW.length)return[`Drop ${rW.length>1?rW.length+' projects':'the '+bqNm(rW[0])} from the plan`,'queue'];
   if(a.pm!==b.pm)return['Change of production methods','gear'];
   if(a.q.some((x,i)=>b.q[i]!==x))return['New order of the building sites','queue'];
   if(a.wq.some((x,i)=>b.wq[i]!==x))return['New order of the plan','queue'];
   return null}
-function bqPrune(){const n=player>=0?NAT[player]:null;const k=UNDO.length;UNDO=UNDO.filter(e=>e.n===n&&e.wk===week);return k!==UNDO.length}
-function bqTxBegin(e){if(bqTx)bqTxEnd();if(player<0||bqInTick)return;const t=e.target;if(t&&t.closest&&t.closest('#bqUndo,#opt,#intro'))return;const n=NAT[player];if(!n||!Array.isArray(n.q))return;
-  const x=bqTx={a:bqSnap(n)};setTimeout(()=>{if(bqTx===x)bqTxEnd()},0)}
-function bqTxEnd(){const x=bqTx;bqTx=null;if(!x||player<0)return;const n=NAT[player];if(n!==x.a.n||week!==x.a.wk)return;const b=bqSnap(n),l=bqLabel(x.a,b);if(!l)return;
-  UNDO.push({a:x.a,b,label:l[0],ic:l[1],wk:week,n});if(UNDO.length>24)UNDO.shift();bqUndoUI()}
-for(const tp of['click','change']){addEventListener(tp,bqTxBegin,true);addEventListener(tp,()=>bqTxEnd())}
+// Undo records only the controls that build, cancel, plan, reorder or switch production methods (a whitelist), never
+// event choices, investments abroad or anything else, and drops a change that also moved prestige, relations or a bubble.
+// BQGEN counts game loads: an entry from before a load (or whose queue array was replaced) is dropped, never refunded.
+var BQGEN=0;
+const BQ_SRC='#panel .opts button[data-b],#sbld [data-sbb],#bldPage [data-bpa="build"],#cons [data-cs],[data-pmo],[data-pma],#bqDlg [data-bqa="go"],#market [data-inv],#nat [data-inv]';
+const bqFp=n=>{let r=0;for(const o of NAT)r+=+o.rel||0;return`${n.pp||0}|${r}|${n.bubble||0}`};
+function bqPrune(){const n=player>=0?NAT[player]:null;const k=UNDO.length;UNDO=UNDO.filter(e=>e.n===n&&e.wk===week&&e.gen===BQGEN&&n.q===e.qr);return k!==UNDO.length}
+function bqTxBegin(e){if(bqTx)bqTxEnd();if(player<0||bqInTick)return;const t=e.target;if(!t||!t.closest||!t.closest(BQ_SRC)||t.closest('#evt,#evtc,#intro'))return;const n=NAT[player];if(!n||!Array.isArray(n.q))return;
+  const x=bqTx={a:bqSnap(n),fp:bqFp(n),gen:BQGEN};setTimeout(()=>{if(bqTx===x)bqTxEnd()},0)}
+function bqTxEnd(){const x=bqTx;bqTx=null;if(!x||player<0||x.gen!==BQGEN)return;const n=NAT[player];if(n!==x.a.n||week!==x.a.wk||bqFp(n)!==x.fp)return;const b=bqSnap(n);
+  if(b.q.some(c=>!x.a.q.includes(c)&&(c.fi||c.pv||c.ao||!S[c.s]||S[c.s].owner!==n.id)))return;
+  const l=bqLabel(x.a,b);if(!l)return;
+  UNDO.push({a:x.a,b,label:l[0],ic:l[1],wk:week,n,gen:BQGEN,qr:n.q});if(UNDO.length>24)UNDO.shift();bqUndoUI()}
+for(const tp of['pointerdown','click','change']){addEventListener(tp,bqTxBegin,true);addEventListener(tp,()=>bqTxEnd())}
+function bqForget(){BQGEN++;UNDO.length=0;bqTx=null;try{bqUndoUI()}catch(e){}}
+const bqWrapLoad=f0=>{const w=function(){bqForget();try{return f0.apply(this,arguments)}finally{bqForget()}};w.__bq=1;return w};
+try{if(typeof loadGame==='function'&&!loadGame.__bq)loadGame=bqWrapLoad(loadGame)}catch(e){}
+try{if(typeof applySave==='function'&&!applySave.__bq)applySave=bqWrapLoad(applySave)}catch(e){}
 function bqMerge(cur,a,b){const add=b.filter(x=>!a.includes(x)),rem=a.filter(x=>!b.includes(x));let L=cur.filter(x=>!add.includes(x));
   for(const x of rem){if(L.includes(x))continue;const i=a.indexOf(x);let j=0;for(let k=i-1;k>=0;k--){const p=L.indexOf(a[k]);if(p>=0){j=p+1;break}}L.splice(j,0,x)}
   if(!add.length&&!rem.length)L=a.filter(x=>L.includes(x)).concat(L.filter(x=>!a.includes(x)));return L}
 function bqUndo(){bqPrune();const e=UNDO.pop();if(!e){bqUndoUI();return false}const n=e.n;bqTx=null;
+  // the projects this change added must still be there (same objects), and the ones it removed must still be gone
+  const W0=n.wq||[];if(e.b.q.some(x=>!e.a.q.includes(x)&&!n.q.includes(x))||e.b.wq.some(x=>!e.a.wq.includes(x)&&!W0.includes(x))||e.a.q.some(x=>!e.b.q.includes(x)&&n.q.includes(x))){
+    UNDO.length=0;toast('That change can no longer be undone.',{kind:'warn',icon:'cross'});bqUndoUI();return false}
   n.q.splice(0,n.q.length,...bqMerge(n.q,e.a.q,e.b.q));
   const W=bqMerge(n.wq||[],e.a.wq,e.b.wq);if(n.wq)n.wq.splice(0,n.wq.length,...W);else if(W.length)n.wq=W;
   const dT=e.b.tr-e.a.tr;n.treas-=dT;if(e.a.pm!==e.b.pm)bqPmRestore(n,e.a.pm);
@@ -6848,7 +6879,7 @@ function bqDraw(){const d=$('bqDlg');if(!d||d.style.display==='none'||player<0)r
     h+=room?`<div class="bq-step"><b>Levels</b><span class="bq-stp"><button data-bqa="n:-1" aria-label="One fewer" ${BQD.n<=1?'disabled':''}>${icon('minus',14)}</button><output>×${BQD.n}</output><button data-bqa="n:1" aria-label="One more" ${BQD.n>=room?'disabled':''}>${icon('plus',14)}</button></span>
       <span class="bq-pips" data-tip="<b>Room in ${esc(t.name)}</b>${room} more level${room>1?'s':''} fit here (counting what is already under way or planned), up to five at a time.">${Array.from({length:5},(_,i)=>`<i class="${i<BQD.n?'on':i>=room?'no':''}"></i>`).join('')}</span><span class="sm" style="color:var(--dim);font-size:12px">${room<5?`room for ${room} more here`:''}</span></div>`
       :notice('warn',`No room for another ${esc(D.n.toLowerCase())} in ${esc(t.name)}: ${esc((canBuild(n,t,k)||'').toLowerCase())}. Try <b>Every state with room</b>.`);
-    h+=`<div class="bq-list">${R.map((r,i)=>`<div class="bq-r"><span class="bq-lv">${lv0+i+1}</span><div class="bq-nm"><b>Level ${lv0+i+1}</b><small>${icon('timer',11)} about ${wkShow(n,k,t)} weeks</small></div><span class="num bq-c">${icon('coin',13)}${money(r.c)}</span>${bqHow(r)}</div>`).join('')}</div>`}
+    h+=`<div class="bq-list">${R.map((r,i)=>`<div class="bq-r"><span class="bq-lv">${lv0+i+1}</span><div class="bq-nm"><b>Level ${lv0+i+1}</b><small>${icon('timer',11)} ${r.how==='plan'?`builds in about ${wkShow(n,k,t)} weeks once started`:`about ${wkShow(n,k,t)} weeks`}</small></div><span class="num bq-c">${icon('coin',13)}${money(r.c)}</span>${bqHow(r)}</div>`).join('')}</div>`}
   else{h+=`<p class="bq-lead">One new level in each of your states with room for it, best payback first. What can start now starts; the rest goes to the plan in this order. States with a glutted market start unticked.</p>`;
     if(!all.length)h+=`<div class="bq-none">${icon('build',28)}<div>No state of yours has room for another ${esc(D.n.toLowerCase())} right now.</div></div>`;
     else{const rm=new Map(R.map(r=>[r.t.id,r]));
@@ -6878,16 +6909,21 @@ function bqBtn(el){if(!el||!el.closest||player<0)return null;let b;
   if((b=el.closest('#sbld button[data-sbb]'))&&typeof SB!=='undefined'&&S[SB.sid])return{t:S[SB.sid],k:b.dataset.sbb,b};
   if((b=el.closest('#bldPage [data-bpa="build"]'))&&typeof BP!=='undefined'&&BP.sid!=null&&S[BP.sid])return{t:S[BP.sid],k:BP.k,b};
   if((b=el.closest('#cons [data-cs^="bb:"],#cons [data-cs^="bp:"]'))){const p=b.dataset.cs.split(':');if(S[+p[1]]&&B[p[2]])return{t:S[+p[1]],k:p[2],b}}
+  // the "Make your own" buttons (exchange, nation screen) build on pointerdown (its click only counts from the keyboard)
+  if((b=el.closest('#market [data-inv],#nat [data-inv]'))){const p=b.dataset.inv.split(':');if(S[+p[0]]&&B[p[1]])return{t:S[+p[0]],k:p[1],b,inv:1}}
   return null}
-addEventListener('click',e=>{if(player<0||!e.target.closest)return;const x=e.target.closest('[data-bqx]');
-  if(x){e.preventDefault();e.stopImmediatePropagation();const i=x.dataset.bqx.lastIndexOf(':'),sid=x.dataset.bqx.slice(0,i),k=x.dataset.bqx.slice(i+1);bqTx=null;bqBulk(sid,k);return}
-  if(!e.shiftKey)return;const r=bqBtn(e.target);if(!r||r.b.disabled||r.t.owner!==player||typeof consPlan!=='function')return;
+const bqShiftPlan=e=>{if(player<0||!e.shiftKey||!e.target.closest)return;const r=bqBtn(e.target);if(!r||r.b.disabled||r.t.owner!==player||typeof consPlan!=='function')return;
+  if(r.inv?e.type==='click'&&e.detail!==0:e.type!=='click')return;
   e.preventDefault();e.stopImmediatePropagation();const n=NAT[player],w=consPlan(n,r.t,r.k);
   toast(w?`Cannot plan it: ${w.toLowerCase()}.`:`${B[r.k].n} in ${r.t.name} added to the plan (${(n.wq||[]).length}). It starts by itself when a crew and the money are free.`,{kind:w?'warn':'build',icon:'queue'});
-  bqTxEnd();bqRefresh()},true);
+  bqTxEnd();bqRefresh()};
+addEventListener('pointerdown',bqShiftPlan,true);
+addEventListener('click',e=>{if(player<0||!e.target.closest)return;const x=e.target.closest('[data-bqx]');
+  if(x){e.preventDefault();e.stopImmediatePropagation();const i=x.dataset.bqx.lastIndexOf(':'),sid=x.dataset.bqx.slice(0,i),k=x.dataset.bqx.slice(i+1);bqTx=null;bqBulk(sid,k);return}
+  bqShiftPlan(e)},true);
 // the hint line on build-button tooltips (after the building card fills them in)
 function bqHint(e){const r=bqBtn(e.target);if(!r||r.b.disabled||typeof consPlan!=='function')return;const b=r.b,t=b.dataset.tip||'';if(t.includes('bq-sh'))return;
-  b.dataset.tip=(t||`<b>Build a ${esc(B[r.k].n.toLowerCase())}</b>`)+`<div class="bq-sh"><kbd>Shift</kbd>-click: add it to the plan instead of starting now.</div>`;if(b.hasAttribute('title'))b.removeAttribute('title')}
+  b.dataset.tip=(t||`<b>Build ${bqArt(r)}${esc(B[r.k].n.toLowerCase())}</b>`)+`<div class="bq-sh"><kbd>Shift</kbd>-click: add it to the plan instead of starting now.</div>`;if(b.hasAttribute('title'))b.removeAttribute('title')}
 document.addEventListener('mouseover',bqHint,true);document.addEventListener('focusin',bqHint,true);
 // decorate build buttons with "build more" entries whenever those views redraw
 const bqXI=(sid,k,tip)=>`<span class="bq-xi" data-bqx="${sid}:${k}" role="button" aria-label="Build more" data-tip="<b>Build more</b>${tip||'Several levels at once, or one in every state with room.'}">${icon('plus',10)}more</span>`;
@@ -6951,7 +6987,7 @@ function optPanel(){const el=$('opt');if(!el||el.style.display!=='block')return;
  b.onclick=()=>sideToggle('opt',optPanel);
  a.addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(!b)return;e.preventDefault();const[k,v]=b.dataset.op.split(':');
    if(k==='snd'){$('bSnd').click()}else if(k==='mus'){$('bMus').click()}else if(k==='test'){const o=SND.on;SND.on=true;try{sfx('done')}finally{SND.on=o}}
-   else if(k==='reset'){if(!OPTARM){OPTARM=1;setTimeout(()=>{if(OPTARM){OPTARM=0;optPanel()}},5000)}else{OPTARM=0;const keep={};for(const x in OPT)if(!(x in OPT_DEF))keep[x]=OPT[x];OPT=Object.assign({},OPT_DEF,keep);optSet('scale',100)}}
+   else if(k==='reset'){if(!OPTARM){OPTARM=1;setTimeout(()=>{if(OPTARM){OPTARM=0;optPanel()}},5000)}else{OPTARM=0;const keep={};for(const x in OPT)if(!(x in OPT_DEF))keep[x]=OPT[x];OPT=Object.assign({},OPT_DEF,keep,{rm:bqOsRm()});optSet('scale',100)}}
    else if(k in OPT_DEF)optSet(k,+v);
    optPanel()});
  a.addEventListener('input',e=>{const r=e.target.closest('[data-opr]');if(!r)return;const o=a.querySelector(`[data-opo="${r.dataset.opr}"]`);if(o)o.textContent=r.value+'%';
@@ -7623,7 +7659,7 @@ function pmOverview(re){if(player<0)return;const n=NAT[player],p=$('panel'),keep
   p.querySelectorAll('[data-pmn]').forEach(b=>b.onclick=()=>{const[k,g]=b.dataset.pmn.split(':');pmOpen(null,k,g,b)})}
 // summary section for My nation
 function pmNatHTML(n){const ks=BK.filter(k=>PMX[k]&&lvls(n,k)>0);if(!ks.length)return'';let up=0,tot=0;const mix=[0,0,0];for(const t of ST)if(t.owner===n.id)for(const k in t.b)if(t.b[k]&&PMX[k]){const G0=PMX[k].gs[0],i=pmTier(G0,recipe(t,k).sel.base),c=i===0?0:i===G0.o.length-1?2:1;mix[c]+=t.b[k];tot+=t.b[k];if(i>0)up+=t.b[k]}
-  const nm=['1836 ways','Improved','Newest'],cols=['#8a7a5c','#c9a24f','#86d68f'],hand=ks.filter(k=>!pmIsAuto(n,k)).length;
+  const nm=['1836 ways','Improved','Newest'],cols=['#8a7a5c','#c9a24f','var(--pos)'],hand=ks.filter(k=>!pmIsAuto(n,k)).length;
   return`<h3>Production methods</h3><div class="pm-mix" data-tip="${esc('<b>Methods in use</b><div>'+mix.map((v,i)=>v?`${nm[i]}: ${v} level${v>1?'s':''}`:'').filter(Boolean).join('<br>')+'</div>')}">${mix.map((v,i)=>v?`<i style="flex:${v};background:${cols[i]}"></i>`:'').join('')}</div><div class="pm-lg sm">${nm.map((x,i)=>`<span><i style="background:${cols[i]}"></i>${x}</span>`).join('')}</div><div class="sm">${Math.round(up/Math.max(1,tot)*100)}% of your levels use a newer method than in 1836.${hand?` You set ${hand} building type${hand>1?'s':''} by hand.`:' Owners choose everywhere.'}</div><button id="pmOpenOv" class="pri" style="width:100%;margin-top:6px">${icon('gear',16)} Production methods</button>`}
 // discoveries: the methods each one opens, as chips (tech cards)
 const pmByName=(k,nm)=>{for(const G0 of PMX[k].gs){const o=G0.o.find(o=>o.n===nm);if(o)return o}return null};
