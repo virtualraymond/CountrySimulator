@@ -4,6 +4,7 @@
   MODE  natural  each seed's own archetypes, all nations AI
         shuffle  archetypes shuffled across the nations of each seed (separates the archetype from its map position)
         bot      as shuffle, but one nation (cycling through the archetypes) is played by the simple test bot (__dbg.auto)
+        botai    as bot, but the player's nation is run by the archetype AI under the player's rules (a competent-player check)
 Needs a local server on PORT (default 5211) serving the worktree, and test-league.html (bash tools/mkff.sh; python tools/mk_league.py).
 Prints per-archetype mean final prestige and output, top-3 and win rates, output growth 1836-1900, bankruptcies and stalls,
 and for bot runs the bot's median rank. Raw rows go to league-<MODE>.json beside this script's working folder.
@@ -22,7 +23,7 @@ PAGE = sys.argv[5] if len(sys.argv) > 5 else 'test-league.html'
 COLLECT = '''()=>{const N=__nat,P=N.player,rk=[...__dbg.NAT].sort((a,b)=>N.prestige(b)-N.prestige(a));
   return __dbg.NAT.map(n=>({id:n.id,arch:n.arch,bot:n.id===P,pr:N.prestige(n),gdp:Math.round(n.gdp||0),g0:Math.round(n.g0||1),tr:Math.round(n.treas),
     rank:rk.indexOf(n)+1,st:n.states,s0:n.s0,sol:+(n.sol||0).toFixed(1),tech:N.techN(n),pop:Math.round(n.pop||0),p0:Math.round(n.p0||1),
-    dest:N.AMB.filter(a=>a.arch&&a.arch===n.arch&&(n.amb||{})[a.k]).length,amb:Object.keys(n.amb||{}).length,ms:n.ms||null,lost:[n.rv||0,n.dfn||0,n.cln||0,n.sold||0],won:__dbg.WON.filter(w=>__dbg.WONBY[w.k]===n.id).length}))}'''
+    dest:N.AMB.filter(a=>a.arch&&a.arch===n.arch&&(n.amb||{})[a.k]).length,amb:Object.keys(n.amb||{}).length,ms:n.ms||null,lost:[n.rv||0,n.dfn||0,n.cln||0,n.sold||0],won:__dbg.WON.filter(w=>__dbg.WONBY[w.k]===n.id).length,ay:n.ay||{}}))}'''
 
 def job(arg):
     i, seed, arch, botk = arg
@@ -35,14 +36,17 @@ def job(arg):
         pg.goto(url)
         pg.wait_for_function('window.__dbg&&window.__nat', timeout=120000)
         t0 = time.time()
+        w1 = None
         if botk is None:
-            pg.evaluate('''()=>{window.__fast=1;for(let i=0;i<3400&&__dt().getFullYear()<1900;i++)__dbg.tick()}''')
+            w1 = pg.evaluate('''()=>{window.__fast=1;__dbg.tick();const N=__nat;return __dbg.NAT.map(n=>Object.fromEntries(N.AMB.filter(a=>a.arch===n.arch).map(a=>[a.k,+(+a.v(n)||0).toFixed(2)])))}''')
+            pg.evaluate('''()=>{for(let i=0;i<3400&&__dt().getFullYear()<1900;i++)__dbg.tick()}''')
         else:
-            pg.evaluate(f'''()=>{{window.__fast=1;__nat.start({botk});__dbg.auto(3400,{{rail:1,tech:1,full:1,land:1}})}}''')
+            opt = '{ai:1}' if MODE == 'botai' else '{rail:1,tech:1,full:1,land:1}'
+            pg.evaluate(f'''()=>{{window.__fast=1;__nat.start({botk});__dbg.auto(3400,{opt})}}''')
         rows = pg.evaluate(COLLECT)
         year = pg.evaluate('()=>__dt().getFullYear()')
         b.close()
-    return {'i': i, 'seed': seed, 'secs': round(time.time() - t0, 1), 'year': year, 'errs': errs[:3], 'rows': rows}
+    return {'i': i, 'seed': seed, 'secs': round(time.time() - t0, 1), 'year': year, 'errs': errs[:3], 'rows': rows, 'w1': w1}
 
 def main():
     rnd = random.Random(20260)
@@ -51,10 +55,10 @@ def main():
         seed = 1847 if (MODE == 'natural' and i == 0) else 3000 + i * 7919 % 100000
         arch = None
         botk = None
-        if MODE in ('shuffle', 'bot'):
+        if MODE in ('shuffle', 'bot', 'botai'):
             arch = AK[:]
             rnd.shuffle(arch)
-        if MODE == 'bot':
+        if MODE in ('bot', 'botai'):
             want = AK[i % 9]
             botk = arch.index(want)
         jobs.append((i, seed, arch, botk))
@@ -87,7 +91,24 @@ def main():
     print('AI output growth 1836-1900: median x%.1f, min x%.1f, max x%.1f; treasuries over 40,000: %d of %d; max treasury %d' % (
         st.median(x['gdp']/max(1, x['g0']) for x in allx), min(x['gdp']/max(1, x['g0']) for x in allx), max(x['gdp']/max(1, x['g0']) for x in allx),
         sum(1 for x in allx if x['tr'] > 40000), len(allx), max(x['tr'] for x in allx)))
-    if MODE == 'bot':
+    # Destiny: value one week in, how often each goal is met and the median year it is met
+    dk = {}
+    for r in res:
+        for j, x in enumerate(r['rows']):
+            if x['bot']:
+                continue
+            w1 = (r.get('w1') or [{}] * 9)[j]
+            for k, v in w1.items():
+                d = dk.setdefault(k, {'w1': [], 'yr': [], 'n': 0})
+                d['w1'].append(v); d['n'] += 1
+                if k in x['ay']:
+                    d['yr'].append(x['ay'][k])
+    if dk:
+        print('Destiny: key  week-1 value (median, max)  met %  median year met')
+        for k in sorted(dk):
+            d = dk[k]
+            print(f"  {k:8} {st.median(d['w1']):5.2f} {max(d['w1']):5.2f}  {100*len(d['yr'])/max(1,d['n']):4.0f}%  {st.median(d['yr']) if d['yr'] else '-'}")
+    if MODE in ('bot', 'botai'):
         bots = [x for r in res for x in r['rows'] if x['bot']]
         print('bot median rank', st.median(x['rank'] for x in bots), ' ranks by archetype:', {a: [x['rank'] for x in bots if x['arch'] == a] for a in AK})
 

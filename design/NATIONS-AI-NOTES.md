@@ -50,3 +50,39 @@ Results are in the package's final report. Main findings while tuning:
   and growth bonuses added (Iron Roads, Crowded Provinces).
 - Treasuries still pile up after 1870: the exchange is glutted, so there are few profitable plants left, and the
   player-rule sinks (spending law, decrees, great works) do not absorb a surplus of several thousand a week.
+
+## Review fixes (fixer pass)
+
+Correctness: picking a nation mid-game keeps the ambitions its AI already fulfilled (no double pay-out); the AI's
+public-spending law has hysteresis (up at 5x / 2.5x the reserve, down below 3x / 1.2x) and changes at most once in five
+years (`n._spw`, saved), so spending campaigns fell from about 30% of all weeks to 5-8%; the end screen and Journal count only
+the ambitions open to the nation; pre-archetype saves load with `t0=0`; a state decree lapses when its state changes hands
+(`t._dco`, the owner who set it); a pending Navigation Company renewal is saved (`n.nvp`) and re-queued on load; duplicate
+check in decisionsFor removed. `aiPolicies()` and the old `aiTurn` body (behind `ARCHAI`) are dead code, kept for the merge.
+
+AI: lawU values a law's living standard as growth over ten years (`e+=s*.0156`, acts' growth bonus explicitly), with a floor
+of .01 under the living-standard weight and enclosure valued only where farms are 30%+ of plants; archetype priors 6 a step.
+On seed 1847 seven of nine AIs now adopt the Factory Acts (1860-1875). Living-standard discoveries are valued as a share of
+output (`solV`), so small powers research schooling and sanitation. Chain buildings x1.35 all game, the chain stays
+"strategic" up to half a level per state, off-chain consumer goods x0.8 for Forge, Bullion and Frontier; a rich AI (4x
+reserve) accepts 1.5x payback and a lower glut cut; archetype techs x1.5 after 1870; AIs may borrow to build their chain and
+invest abroad without a pact (+25%); relief decrees below living standard 8.5 (where states defect). Rival notices only for
+archetype and once-only decisions.
+
+Balance: prestige counts output as 1.5*gdp^0.75 (diminishing returns); small powers get up to £1,500k more at the start and a
+"Compact Realm" builder crew below 70% of the mean population; the Frontier Union presses claims at 1.6x standing and buys
+from any distressed neighbour (at its land discount); on Standard the AI needs 2.2x / 2.6x the player's standing to claim
+(Hard keeps 1.5x / 2x, Gentle 3x / 3.5x). Trait tweaks: Forge +12% factories, ironmasters' floor price 80% for steel and
+tools, smoke +5%, claim defence +20%, no starting dirty-air law, eco prior mid; Granary growth .00008 and living standard
++0.3; Frontier growth .00009; Teeming growth .00005 and building +10%; Planters' wharves +25%, Gang Labour −0.25 and an
+unrest floor of 10% (new key `unrest_min`), emancipation from 1850 when living standard is under 13; Bullion −0.1.
+Destiny goals were re-set from a yearly probe so the three tiers land around 1845 / 1860 / 1880; Frontier's are reordered
+(rails, settled west, sea to sea; keys kept). Learning-curve pips re-rated (mar 2, ind 2, sch 2, city 1).
+
+Interface: trait chips on the pick screen no longer start the game; chip numbers show two decimals where needed; the state
+panel shows one archetype badge instead of the three traits, My nation lists the traits only in the archetype box; Gang
+Labour's national part is "Gang Labour (research)"; Mortgage the harvest is a loan (16 weeks of output now, 110% repaid over
+a year, plantations −10%); the Great Levy holds unrest at 20%+; decisions that cost nothing read "Enact".
+
+League tooling: `league.py` prints Destiny week-1 values, how often each is met and the median year; mode `botai` runs the
+player's nation with the archetype AI under the player's rules (taking the first affordable event option).
