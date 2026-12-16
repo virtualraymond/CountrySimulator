@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Ledger of Nations v2: make web art from the full-resolution masters.
+
+Reads   <masters>/manifest.json and <masters>/<category>/<name>.png   (READ ONLY)
+Writes  game/art/<category>/<name>-<width>.webp  at 1x and 2x per use
+        game/art/manifest.json  (id, category, sizes, source master, hashes)
+
+Re-runnable: a picture is only re-encoded when its master hash, the size
+profile or the encoder settings changed, or an output file is missing.
+The masters are opened read-only and never written, moved or deleted.
+
+Sizes follow build_plan.md section 6.6. A size wider than its master is
+capped at the master width (never upscaled) and marked "capped" in the manifest.
+
+Usage:  python tools/art/make_web.py [--masters DIR] [--out DIR] [--force] [--check]
+        --check  re-hash every output against the manifest and exit 1 on a mismatch
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import sys
+
+try:
+    from PIL import Image, features
+    import PIL
+except ImportError:  # pragma: no cover
+    sys.exit("make_web: Pillow is not installed (python -m pip install Pillow)")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GAME = os.path.normpath(os.path.join(HERE, "..", ".."))
+DEFAULT_MASTERS = os.path.join(
+    os.path.expanduser("~"), "OneDrive", "Desktop", "Kingdom Simulator", "assets", "masters")
+DEFAULT_OUT = os.path.join(GAME, "art")
+
+# Use -> (1x width, 2x width). build_plan.md 6.6.
+USES = {
+    "icon":    (48, 96),      # goods, buildings, emblems in lists and tooltips
+    "card":    (320, 640),    # building / good pictures on pages and cards, nation vignettes
+    "emblem":  (128, 256),    # interest-group and tech-category emblems
+    "picture": (640, 1280),   # event pictures
+    "title":   (1280, 1920),  # title screen (1280 window, 1920 full HD)
+}
+# Category folder in the masters -> uses made for it.
+PROFILES = {
+    "goods":     ["icon", "card"],
+    "buildings": ["icon", "card"],
+    "emblems":   ["icon", "emblem"],
+    "nations":   ["card"],
+    "events":    ["picture"],
+    "title":     ["title"],
+}
+# Encoder settings. Part of each picture's settings key: changing them re-encodes.
+ENCODER = {"format": "WEBP", "quality": 82, "alpha_quality": 100, "method": 6, "resample": "LANCZOS"}
+FIRST_SCREEN_USES = {"icon", "emblem"}          # loaded at start (6.6 budget: under 5 MB)
+BUDGET_FIRST_SCREEN = 5 * 1024 * 1024
+BUDGET_ALL = 40 * 1024 * 1024
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def settings_key(uses):
+    blob = json.dumps({"uses": {u: USES[u] for u in uses}, "encoder": ENCODER,
+                       "pillow": PIL.__version__}, sort_keys=True)
+    return sha256_bytes(blob.encode())[:16]
+
+
+def encode(img, width, has_alpha):
+    w0, h0 = img.size
+    height = max(1, round(h0 * width / w0))
+    small = img if (width, height) == img.size else img.resize(
+        (width, height), Image.LANCZOS, reducing_gap=3.0)
+    buf = io.BytesIO()
+    opts = dict(quality=ENCODER["quality"], method=ENCODER["method"])
+    if has_alpha:
+        opts["alpha_quality"] = ENCODER["alpha_quality"]
+    small.save(buf, "WEBP", **opts)
+    return buf.getvalue(), height
+
+
+def load_previous(manifest_path):
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            prev = json.load(f)
+        return {e["id"]: e for e in prev.get("images", [])}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def outputs_present(entry, out_dir):
+    for f in entry.get("files", []):
+        p = os.path.join(out_dir, f["file"])
+        if not os.path.isfile(p) or os.path.getsize(p) != f["bytes"]:
+            return False
+    return True
+
+
+def check(out_dir):
+    manifest_path = os.path.join(out_dir, "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        man = json.load(f)
+    bad = 0
+    for e in man["images"]:
+        for f in e["files"]:
+            p = os.path.join(out_dir, f["file"])
+            if not os.path.isfile(p):
+                print("missing:", f["file"]); bad += 1; continue
+            if sha256_file(p) != f["hash"]:
+                print("hash mismatch:", f["file"]); bad += 1
+    print(f"check: {sum(len(e['files']) for e in man['images'])} files, {bad} problems")
+    return 1 if bad else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--masters", default=DEFAULT_MASTERS)
+    ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--force", action="store_true", help="re-encode everything")
+    ap.add_argument("--check", action="store_true", help="verify outputs against the manifest")
+    args = ap.parse_args(argv)
+
+    masters = os.path.abspath(args.masters)
+    out_dir = os.path.abspath(args.out)
+    if args.check:
+        return check(out_dir)
+    if os.path.commonpath([masters, out_dir]) == masters:
+        sys.exit("make_web: refusing to write inside the masters folder")
+    if not features.check("webp"):
+        sys.exit("make_web: this Pillow has no WebP support; install a Pillow wheel with libwebp "
+                 "(python -m pip install --upgrade Pillow). Nothing written.")
+
+    with open(os.path.join(masters, "manifest.json"), "r", encoding="utf-8") as f:
+        source = json.load(f)
+
+    manifest_path = os.path.join(out_dir, "manifest.json")
+    previous = {} if args.force else load_previous(manifest_path)
+    images, problems = [], []
+    made = skipped = 0
+    seen = set()
+
+    for rec in sorted(source, key=lambda r: (r["category"], r["name"])):
+        cat, name = rec["category"], rec["name"]
+        if cat not in PROFILES:
+            problems.append(f"{name}: unknown category '{cat}' (no size profile), skipped")
+            continue
+        if name in seen:
+            problems.append(f"{name}: duplicate id, skipped")
+            continue
+        seen.add(name)
+        src_path = os.path.join(masters, rec["master"])
+        if not os.path.isfile(src_path):
+            problems.append(f"{name}: master missing at {rec['master']}")
+            continue
+        uses = PROFILES[cat]
+        src_hash = sha256_file(src_path)
+        key = settings_key(uses)
+        prev = previous.get(name)
+        if prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
+                and outputs_present(prev, out_dir):
+            images.append(prev)
+            skipped += 1
+            continue
+
+        with Image.open(src_path) as im:  # read only
+            im.load()
+            has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
+            img = im.convert("RGBA" if has_alpha else "RGB")
+        mw, mh = img.size
+        files = []
+        os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
+        for use in uses:
+            for scale, want in zip((1, 2), USES[use]):
+                width = min(want, mw)
+                data, height = encode(img, width, has_alpha)
+                rel = f"{cat}/{name}-{width}.webp"
+                # The same width can serve two uses (never happens with today's table,
+                # but a capped size could collide): write once, list under both.
+                with open(os.path.join(out_dir, rel), "wb") as f:
+                    f.write(data)
+                entry = {"use": use, "scale": scale, "width": width, "height": height,
+                         "file": rel, "bytes": len(data), "hash": sha256_bytes(data)}
+                if width < want:
+                    entry["capped"] = want
+                    problems.append(f"{name}: {use} {scale}x wants {want}px, master is {mw}px; capped")
+                files.append(entry)
+        images.append({
+            "id": name, "category": cat, "alpha": has_alpha,
+            "source": rec["master"], "sourceSize": [mw, mh], "sourceHash": src_hash,
+            "settings": key, "files": files,
+        })
+        made += 1
+        print(f"made {name} ({len(files)} files)")
+
+    # Drop stale outputs of ids that no longer exist, only inside our own category folders.
+    keep = {f["file"].replace("\\", "/") for e in images for f in e["files"]}
+    removed = 0
+    for cat in PROFILES:
+        d = os.path.join(out_dir, cat)
+        if not os.path.isdir(d):
+            continue
+        for fn in os.listdir(d):
+            if fn.endswith(".webp") and f"{cat}/{fn}" not in keep:
+                os.remove(os.path.join(d, fn)); removed += 1
+
+    total = sum(f["bytes"] for e in images for f in e["files"])
+    first = sum(f["bytes"] for e in images for f in e["files"] if f["use"] in FIRST_SCREEN_USES)
+    manifest = {
+        "format": "lon-art", "version": 1,
+        "generator": "tools/art/make_web.py",
+        "encoder": dict(ENCODER, pillow=PIL.__version__),
+        "uses": {u: list(w) for u, w in USES.items()},
+        "totals": {"images": len(images), "files": sum(len(e["files"]) for e in images),
+                   "bytes": total, "firstScreenBytes": first},
+        "images": images,
+    }
+    os.makedirs(out_dir, exist_ok=True)
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest, f, indent=1, sort_keys=False)
+        f.write("\n")
+
+    mb = lambda b: f"{b / 1048576:.2f} MB"
+    print(f"images {len(images)} (made {made}, unchanged {skipped}), files {manifest['totals']['files']}, "
+          f"removed stale {removed}")
+    print(f"total {mb(total)} (budget {mb(BUDGET_ALL)}); icons+emblems loaded at start {mb(first)} "
+          f"(budget {mb(BUDGET_FIRST_SCREEN)})")
+    if total > BUDGET_ALL:
+        problems.append(f"over the all-art budget: {mb(total)}")
+    if first > BUDGET_FIRST_SCREEN:
+        problems.append(f"over the first-screen budget: {mb(first)}")
+    for p in problems:
+        print("note:", p)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

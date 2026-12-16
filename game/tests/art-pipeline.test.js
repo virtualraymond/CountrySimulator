@@ -1,0 +1,110 @@
+// Art pipeline: tools/art/make_web.py and art/manifest.json.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ART = join(GAME, 'art');
+const SCRIPT = join(GAME, 'tools', 'art', 'make_web.py');
+
+// Width and height from a WebP header (VP8, VP8L or VP8X), no image library needed.
+function webpSize(buf) {
+  assert.equal(buf.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (chunk === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)];
+  }
+  if (chunk === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  throw new Error('unknown WebP chunk ' + chunk);
+}
+
+function python() {
+  for (const cmd of ['python', 'python3', 'py']) {
+    const r = spawnSync(cmd, ['-c', 'from PIL import features; print(features.check("webp"))'], { encoding: 'utf8' });
+    if (r.status === 0 && r.stdout.trim() === 'True') return cmd;
+  }
+  return null;
+}
+
+test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'manifest.json')) && 'art/ not generated (run python tools/art/make_web.py)' }, () => {
+  const man = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8'));
+  assert.equal(man.format, 'lon-art');
+  const ids = new Set();
+  let bytes = 0;
+  for (const img of man.images) {
+    assert.ok(!ids.has(img.id), 'duplicate id ' + img.id);
+    ids.add(img.id);
+    assert.ok(img.source && /^[0-9a-f]{64}$/.test(img.sourceHash), img.id + ' source');
+    const byUse = {};
+    for (const f of img.files) {
+      const buf = readFileSync(join(ART, f.file));
+      assert.equal(buf.length, f.bytes, f.file + ' bytes');
+      assert.equal(createHash('sha256').update(buf).digest('hex'), f.hash, f.file + ' hash');
+      assert.deepEqual(webpSize(buf), [f.width, f.height], f.file + ' size');
+      assert.equal(f.width, f.capped ? Math.min(f.capped, img.sourceSize[0]) : man.uses[f.use][f.scale - 1], f.file + ' width');
+      (byUse[f.use] ??= {})[f.scale] = f;
+      bytes += f.bytes;
+    }
+    for (const [use, s] of Object.entries(byUse)) {
+      assert.ok(s[1] && s[2], `${img.id} ${use} needs 1x and 2x`);
+    }
+  }
+  assert.equal(bytes, man.totals.bytes);
+  assert.ok(man.totals.bytes < 40 * 1048576, 'all art under 40 MB');
+  assert.ok(man.totals.firstScreenBytes < 5 * 1048576, 'start art under 5 MB');
+});
+
+const py = python();
+test('make_web.py: sizes, no upscaling, re-run skips, masters untouched', { skip: !py && 'Python with Pillow WebP not found' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lon-art-'));
+  try {
+    const masters = join(dir, 'masters'), out = join(dir, 'out');
+    mkdirSync(join(masters, 'goods'), { recursive: true });
+    mkdirSync(join(masters, 'title'), { recursive: true });
+    const mk = spawnSync(py, ['-c', `
+from PIL import Image
+Image.new('RGBA', (200, 200), (180, 120, 40, 128)).save(r'${join(masters, 'goods', 'g-test.png')}')
+Image.new('RGB', (1500, 900), (20, 40, 80)).save(r'${join(masters, 'title', 'title.png')}')
+`], { encoding: 'utf8' });
+    assert.equal(mk.status, 0, mk.stderr);
+    writeFileSync(join(masters, 'manifest.json'), JSON.stringify([
+      { name: 'g-test', category: 'goods', master: 'goods/g-test.png' },
+      { name: 'title', category: 'title', master: 'title/title.png' },
+    ]));
+    const before = createHash('sha256').update(readFileSync(join(masters, 'goods', 'g-test.png'))).digest('hex');
+    const run = () => spawnSync(py, [SCRIPT, '--masters', masters, '--out', out], { encoding: 'utf8' });
+
+    const r1 = run();
+    assert.equal(r1.status, 0, r1.stderr);
+    const m1 = readFileSync(join(out, 'manifest.json'), 'utf8');
+    const man = JSON.parse(m1);
+    const g = man.images.find((i) => i.id === 'g-test');
+    assert.equal(g.alpha, true);
+    // 200 px master: icon 48/96 made, card 320/640 capped at 200 (never upscaled).
+    assert.deepEqual(g.files.map((f) => [f.use, f.width, f.capped ?? null]),
+      [['icon', 48, null], ['icon', 96, null], ['card', 200, 320], ['card', 200, 640]]);
+    const t = man.images.find((i) => i.id === 'title');
+    assert.deepEqual(t.files.map((f) => [f.width, f.height]), [[1280, 768], [1500, 900]]);
+    assert.match(r1.stdout, /capped/);
+
+    const r2 = run();
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.match(r2.stdout, /made 0, unchanged 2/);
+    assert.equal(readFileSync(join(out, 'manifest.json'), 'utf8'), m1, 're-run gives the same manifest');
+    assert.equal(createHash('sha256').update(readFileSync(join(masters, 'goods', 'g-test.png'))).digest('hex'), before);
+
+    const refuse = spawnSync(py, [SCRIPT, '--masters', masters, '--out', join(masters, 'web')], { encoding: 'utf8' });
+    assert.notEqual(refuse.status, 0, 'must refuse to write inside the masters folder');
+    assert.ok(!existsSync(join(masters, 'web')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

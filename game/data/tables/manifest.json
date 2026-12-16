@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "tools/md2json.js",
+  "tables": [
+    "goods",
+    "services",
+    "buildings",
+    "methods",
+    "professions",
+    "needs",
+    "techs",
+    "laws",
+    "interest_groups",
+    "overseas_regions",
+    "events",
+    "archetypes",
+    "difficulty"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "probe_rngwalk",
+  "about": "Harness self-test: stand-in stages that draw from the seeded streams and move goods, so golden traces differ by seed and the ledger is exercised.",
+  "map": "test5",
+  "fallbackMap": "fixture",
+  "tables": "maps/testmodel",
+  "startYear": 1836,
+  "years": 3,
+  "seeds": [1, 2, 3],
+  "probe": "rng-walk",
+  "repeatSeeds": 2,
+  "checks": [
+    { "id": "ledger holds", "metric": "ledger.breaks", "max": 0 },
+    { "id": "ran every week", "metric": "run.completed", "equals": true },
+    { "id": "same seed same trace", "metric": "determinism.repeatMatches", "equals": true },
+    { "id": "golden trace", "metric": "golden.matches", "equals": true },
+    { "id": "prices stay sane", "metric": "price.index.max", "min": 0.2, "max": 5 },
+    { "id": "month budget", "metric": "tick.msPerMonth.max", "max": 250 }
+  ]
+}

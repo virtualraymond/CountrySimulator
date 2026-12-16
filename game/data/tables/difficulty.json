@@ -1,0 +1,10 @@
+{
+  "table": "difficulty",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/ai_personalities.md",
+  "rows": [
+    {"id":"gentle","name":"Gentle","order":1,"source":"ai_personalities.md:174","dials":{"forecast_horizon":"0.7×","options_compared_per_desk":"4","reaction_lag":"8 weeks","noise":"±20%","sees_capacity_being_built_for_state_works_and_nudges":"no","plans_across_desks":"no","reacts_to_the_players_leading_exports":"no"}},
+    {"id":"standard","name":"Standard","order":2,"source":"ai_personalities.md:174","dials":{"forecast_horizon":"1×","options_compared_per_desk":"8","reaction_lag":"4 weeks","noise":"±10%","sees_capacity_being_built_for_state_works_and_nudges":"half","plans_across_desks":"2 desks","reacts_to_the_players_leading_exports":"yes"}},
+    {"id":"hard","name":"Hard (and Ironman)","order":3,"source":"ai_personalities.md:174","dials":{"forecast_horizon":"1.3×","options_compared_per_desk":"12","reaction_lag":"2 weeks","noise":"±5%","sees_capacity_being_built_for_state_works_and_nudges":"yes","plans_across_desks":"all 5","reacts_to_the_players_leading_exports":"yes, plus pacts with the player's buyers"}}
+  ]
+}

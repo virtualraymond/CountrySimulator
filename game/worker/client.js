@@ -1,0 +1,122 @@
+// Main-thread client for the simulation. Starts worker/worker.js as a module Web Worker; if a
+// worker cannot start (no Worker, constructor throws, or the script fails to load), it runs the
+// same host (worker/host.js) on the main thread with the same API: the "main-thread fallback".
+//
+//   const sim = await startSim({ seed, startYear, sources, mode })
+//     sources : [tablesUrl, mapUrl], absolute or relative to `base` (default: the page URL)
+//     mode    : 'auto' (default) | 'worker' (no fallback) | 'main' (force fallback)
+//   sim.mode          'worker' | 'main'
+//   sim.fallbackWhy   why the fallback was used (null in worker mode)
+//   sim.ready         the READY message
+//   sim.on(type, fn)  subscribe to OUT messages ('snapshot', 'error', ...); returns an unsubscribe
+//   sim.step(weeks)   run N weeks now, then pause
+//   sim.run(speed)    weeks per second; 'max' = as fast as possible
+//   sim.pause()
+//   sim.command(cmd)  queue a command { kind, nation, args }
+//   sim.terminate()
+
+import { IN, OUT } from './protocol.js';
+
+const WORKER_URL = new URL('./worker.js', import.meta.url);
+
+function defaultBase() {
+  if (typeof location !== 'undefined') return location.href;
+  return import.meta.url;
+}
+
+/** Port that runs the host on this thread; messages are delivered asynchronously like a worker's. */
+async function createMainPort(onMessage) {
+  const { createHost } = await import('./host.js');
+  const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
+  // Fallback pacing: at top speed one week per animation frame so the page keeps drawing.
+  const schedule = (fn, ms) => (ms <= 0 && raf ? { raf: raf(fn) } : { t: setTimeout(fn, ms) });
+  const cancel = (h) => (h.raf !== undefined ? cancelAnimationFrame(h.raf) : clearTimeout(h.t));
+  let closed = false;
+  const host = createHost({
+    post: (msg) => { if (!closed) queueMicrotask(() => !closed && onMessage(msg)); },
+    schedule, cancel,
+  });
+  return {
+    postMessage: (msg) => setTimeout(() => !closed && host.handle(msg), 0),
+    terminate: () => { closed = true; host.handle({ type: IN.RUN, speed: 0 }); },
+  };
+}
+
+/** Try to start the module worker. Resolves { port } once it answers, or { error } if it cannot start. */
+function tryWorker(onMessage, initMsg) {
+  return new Promise((resolve) => {
+    if (typeof Worker !== 'function') { resolve({ error: 'Worker is not available here' }); return; }
+    let w;
+    try {
+      w = new Worker(WORKER_URL, { type: 'module' });
+    } catch (e) {
+      resolve({ error: `Worker could not start: ${e.message}` });
+      return;
+    }
+    let heard = false;
+    w.onmessage = (e) => {
+      if (!heard) { heard = true; resolve({ port: w }); }
+      onMessage(e.data);
+    };
+    w.onerror = (e) => {
+      if (heard) { onMessage({ type: OUT.ERROR, where: 'worker', message: e.message || 'worker error' }); return; }
+      e.preventDefault?.();
+      w.terminate();
+      resolve({ error: `Worker script failed: ${e.message || 'load error'}` });
+    };
+    w.postMessage(initMsg);
+  });
+}
+
+export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true } = {}) {
+  if (!Array.isArray(sources) || !sources.length) throw new Error('startSim: sources missing');
+  const abs = sources.map((s) => new URL(s, base).href);
+  const initMsg = { type: IN.INIT, seed, startYear, sources: abs, checks };
+
+  const listeners = new Map();
+  let readyResolve, readyReject;
+  const readyP = new Promise((res, rej) => { readyResolve = res; readyReject = rej; });
+  let gotReady = false;
+  const onMessage = (msg) => {
+    if (msg.type === OUT.READY) { gotReady = true; readyResolve(msg); }
+    else if (msg.type === OUT.ERROR && !gotReady) readyReject(Object.assign(new Error(msg.message), msg));
+    for (const fn of listeners.get(msg.type) || []) fn(msg);
+    for (const fn of listeners.get('*') || []) fn(msg);
+  };
+
+  let port = null;
+  let used = 'worker';
+  let fallbackWhy = null;
+  if (mode !== 'main') {
+    const r = await tryWorker(onMessage, initMsg);
+    if (r.port) port = r.port;
+    else if (mode === 'worker') throw new Error(r.error);
+    else fallbackWhy = r.error;
+  } else {
+    fallbackWhy = 'main thread requested';
+  }
+  if (!port) {
+    used = 'main';
+    port = await createMainPort(onMessage);
+    port.postMessage(initMsg);
+  }
+
+  const ready = await readyP;
+  const send = (msg) => port.postMessage(msg);
+  return {
+    mode: used,
+    fallbackWhy,
+    ready,
+    on(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+      return () => listeners.get(type).delete(fn);
+    },
+    step: (weeks = 1) => send({ type: IN.STEP, weeks }),
+    run: (speed) => send({ type: IN.RUN, speed }),
+    pause: () => send({ type: IN.RUN, speed: 0 }),
+    command: (cmd) => send({ type: IN.COMMAND, cmd }),
+    send,
+    terminate: () => port.terminate(),
+  };
+}

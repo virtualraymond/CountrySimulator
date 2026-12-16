@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledger v2 host check</title>
+<meta name="claude:search" content="A throwaway technical test page that checks whether this host can run a multi-file web build. It runs a list of checks (Web Workers from files and blob URLs, module and classic workers, ES module imports, JSON fetch) and shows PASS or FAIL for each in a plain table.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8ecf8);--ok:light-dark(#0a6b2e,#5fd38a);--bad:light-dark(#b3001b,#ff7a8a);--zone:light-dark(#eef2ff,#141a30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:16px;max-width:1000px}
+h1{font-size:32px;line-height:1.05;margin:0 0 8px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--zone);vertical-align:top}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.wait{opacity:.7}
+pre{background:var(--zone);padding:10px;overflow-x:auto;font-size:13px}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Ledger v2 host check</h1>
+<p id="sum" class="wait">&#8987; Running checks...</p>
+<table><thead><tr><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Environment</h2>
+<pre id="env"></pre>
+<h2>Raw results (JSON)</h2>
+<pre id="raw"></pre>
+<script type="module">
+import { add, MOD_ID } from './mod.js';
+window.__staticImport = MOD_ID + ':' + add(2, 2);
+</script>
+<script>
+{
+const T = 6000;
+const results = [];
+const base = new URL('.', location.href).href;
+const rows = document.getElementById('rows');
+function show(r){
+  const tr = document.createElement('tr');
+  const a = document.createElement('td'); a.className = r.pass ? 'ok' : 'bad'; a.textContent = (r.pass ? '✔ PASS' : '✖ FAIL');
+  const b = document.createElement('td'); b.textContent = r.name;
+  const c = document.createElement('td'); const k = document.createElement('code'); k.textContent = r.detail; c.append(k);
+  tr.append(a, b, c); rows.append(tr);
+}
+function timeout(p){ return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout ' + T + ' ms')), T))]); }
+async function check(name, fn){
+  let r;
+  try { const d = await timeout(fn()); r = { name, pass: d.pass !== false, detail: typeof d === 'string' ? d : JSON.stringify(d) }; }
+  catch (e) { r = { name, pass: false, detail: (e && e.message) || String(e) }; }
+  results.push(r); show(r);
+}
+function talk(w, msg, n){
+  return new Promise((res, rej) => {
+    const got = [];
+    w.onmessage = (e) => { got.push(e.data); if (got.length >= n) { w.terminate(); res(got); } };
+    w.onerror = (e) => { w.terminate(); rej(new Error('worker error event: ' + (e.message || 'no message (load refused or script error)'))); };
+    w.onmessageerror = () => rej(new Error('messageerror'));
+    w.postMessage(msg);
+  });
+}
+function judgeWorker(got){
+  const info = got[0]; const tr = got[1];
+  const arr = tr && tr.buf ? new Float64Array(tr.buf) : null;
+  info.transfer = arr && arr.length === 4 && arr[0] === 7 ? 'ok' : 'bad';
+  info.pass = info.dynImport === 'ok' && info.fetch === 'data-ok' && info.transfer === 'ok';
+  return info;
+}
+(async () => {
+  await new Promise(r => setTimeout(r, 300));
+  await check('Page: static ES module import (inline module importing ./mod.js -> ./mod2.js)', async () => {
+    for (let i = 0; i < 20 && !window.__staticImport; i++) await new Promise(r => setTimeout(r, 100));
+    if (window.__staticImport !== 'mod-ok:4') throw new Error('static import did not run, got ' + window.__staticImport);
+    return window.__staticImport;
+  });
+  await check('Page: dynamic import("./mod.js")', async () => { const m = await import('./mod.js'); if (m.add(1, 2) !== 3) throw new Error('bad'); return m.MOD_ID; });
+  await check('Page: fetch("data.json")', async () => {
+    const r = await fetch('data.json'); const ct = r.headers.get('content-type'); const j = await r.json();
+    if (j.check !== 'data-ok') throw new Error('bad body'); return { status: r.status, contentType: ct, check: j.check };
+  });
+  await check('Page: fetch("mod.js") content-type (module MIME)', async () => {
+    const r = await fetch('mod.js'); return { status: r.status, contentType: r.headers.get('content-type') };
+  });
+  await check('Worker from file, classic: new Worker("worker.js")', async () => judgeWorker(await talk(new Worker('worker.js'), { base }, 2)));
+  await check('Worker from file, module: new Worker("worker.js",{type:"module"})', async () => judgeWorker(await talk(new Worker('worker.js', { type: 'module' }), { base }, 2)));
+  await check('Module worker with static import: new Worker("wmod.js",{type:"module"})', async () => {
+    const [d] = await talk(new Worker('wmod.js', { type: 'module' }), {}, 1); d.pass = d.staticImport === 'mod-ok:2' && d.fetch === 'data-ok'; return d;
+  });
+  await check('Blob-URL worker, classic (worker.js text in a Blob)', async () => {
+    const src = await (await fetch('worker.js')).text();
+    const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    return judgeWorker(await talk(new Worker(u), { base }, 2));
+  });
+  await check('Blob-URL worker, module (import from absolute mod.js URL)', async () => {
+    const src = "import {add,MOD_ID} from '" + new URL('mod.js', base).href + "';self.onmessage=async()=>{let f;try{f=(await (await fetch('" + new URL('data.json', base).href + "')).json()).check}catch(e){f='ERR '+e.message}self.postMessage({kind:'blobmod',staticImport:MOD_ID+':'+add(1,1),fetch:f})};";
+    const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const [d] = await talk(new Worker(u, { type: 'module' }), {}, 1); d.pass = d.staticImport === 'mod-ok:2' && d.fetch === 'data-ok'; return d;
+  });
+  const env = { href: location.href, origin: location.origin, baseURI: document.baseURI, inIframe: window.top !== window,
+    crossOriginIsolated: self.crossOriginIsolated, sharedArrayBuffer: typeof SharedArrayBuffer, hardwareConcurrency: navigator.hardwareConcurrency, userAgent: navigator.userAgent };
+  document.getElementById('env').textContent = JSON.stringify(env, null, 2);
+  const pass = results.filter(r => r.pass).length;
+  const sum = document.getElementById('sum'); sum.className = pass === results.length ? 'ok' : 'bad';
+  sum.textContent = (pass === results.length ? '✔ ' : '✖ ') + pass + ' of ' + results.length + ' checks passed';
+  window.__hostcheck = { env, results, pass, total: results.length };
+  document.getElementById('raw').textContent = JSON.stringify(window.__hostcheck, null, 2);
+})();
+}
+</script>
+</body>
+</html>

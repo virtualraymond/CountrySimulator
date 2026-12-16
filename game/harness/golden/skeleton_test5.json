@@ -1,0 +1,110 @@
+{
+ "scenario": "skeleton_test5",
+ "tablesHash": "710909b55f480497",
+ "startYear": 1836,
+ "recorded": "2026-12-16",
+ "seeds": {
+  "1": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "fe89ff3e74283e31"
+    },
+    {
+     "year": 1837,
+     "hash": "3a8a4e1ecd6212b2"
+    }
+   ],
+   "series": {
+    "year": [
+     1836,
+     1837
+    ],
+    "priceIndex": [
+     1,
+     1
+    ],
+    "priceGap": [
+     0,
+     0
+    ],
+    "stocks": [
+     0,
+     0
+    ],
+    "unemployment": [
+     null,
+     null
+    ]
+   }
+  },
+  "2": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "fd32b1a5fdf0c3c6"
+    },
+    {
+     "year": 1837,
+     "hash": "10e6d3558aa512f9"
+    }
+   ],
+   "series": {
+    "year": [
+     1836,
+     1837
+    ],
+    "priceIndex": [
+     1,
+     1
+    ],
+    "priceGap": [
+     0,
+     0
+    ],
+    "stocks": [
+     0,
+     0
+    ],
+    "unemployment": [
+     null,
+     null
+    ]
+   }
+  },
+  "3": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "bcbfba7a0136217b"
+    },
+    {
+     "year": 1837,
+     "hash": "7812a3e0cf4dff5c"
+    }
+   ],
+   "series": {
+    "year": [
+     1836,
+     1837
+    ],
+    "priceIndex": [
+     1,
+     1
+    ],
+    "priceGap": [
+     0,
+     0
+    ],
+    "stocks": [
+     0,
+     0
+    ],
+    "unemployment": [
+     null,
+     null
+    ]
+   }
+  }
+ }
+}

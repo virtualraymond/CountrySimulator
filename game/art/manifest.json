@@ -1,0 +1,3312 @@
+{
+ "format": "lon-art",
+ "version": 1,
+ "generator": "tools/art/make_web.py",
+ "encoder": {
+  "format": "WEBP",
+  "quality": 82,
+  "alpha_quality": 100,
+  "method": 6,
+  "resample": "LANCZOS",
+  "pillow": "13.0.0"
+ },
+ "uses": {
+  "icon": [
+   48,
+   96
+  ],
+  "card": [
+   320,
+   640
+  ],
+  "emblem": [
+   128,
+   256
+  ],
+  "picture": [
+   640,
+   1280
+  ],
+  "title": [
+   1280,
+   1920
+  ]
+ },
+ "totals": {
+  "images": 74,
+  "files": 248,
+  "bytes": 11339060,
+  "firstScreenBytes": 521012
+ },
+ "images": [
+  {
+   "id": "b-autos",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-autos.png",
+   "sourceSize": [
+    1338,
+    1338
+   ],
+   "sourceHash": "66a6b0b5354b85e57e9ba94810ea642bf06e7231692fdc3589727c9b0267daff",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-autos-48.webp",
+     "bytes": 2022,
+     "hash": "defcd74a3413f8f9db7b44befd04449b7fe6c65b1833bf3683abd5c25b570aea"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-autos-96.webp",
+     "bytes": 5098,
+     "hash": "bee41c3ae813cd3b862b4c9ceedde5e52e02c93c1f1c5cd96081825ac78f4d28"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-autos-320.webp",
+     "bytes": 30760,
+     "hash": "eb1708404df56f0f766c5584a14adab7e24a52fd404d052c244c10e0057b258c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-autos-640.webp",
+     "bytes": 88706,
+     "hash": "f85c6b85b3be3984bf03cdc3df7596b8580e37eeb54a39ae6db5663756949637"
+    }
+   ]
+  },
+  {
+   "id": "b-cannery",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-cannery.png",
+   "sourceSize": [
+    1358,
+    1358
+   ],
+   "sourceHash": "96f5445d33b44a0ef0be02e3ed3fe4ea2e03dd6b5eeeea6d8355e150a2306cb1",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-cannery-48.webp",
+     "bytes": 1954,
+     "hash": "1aba829aa48291adfaa3c6860fe1e13aeedfa11a2d31818f7ec34b06b0617b65"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-cannery-96.webp",
+     "bytes": 5244,
+     "hash": "1e51836e47d965ed79ae332f7b8eafd2f7f47bf171c8b89e536efda5fc882ca2"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-cannery-320.webp",
+     "bytes": 31874,
+     "hash": "beb8debd02b1d30675631c60b9429ad707290afd1413c44ab8b2486b951157fd"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-cannery-640.webp",
+     "bytes": 94196,
+     "hash": "2400524c0fee9dc32d414a5ea9582cd5dd93a14ef6a0c2e5af1d1cd4717c1f7e"
+    }
+   ]
+  },
+  {
+   "id": "b-chem",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-chem.png",
+   "sourceSize": [
+    1377,
+    1377
+   ],
+   "sourceHash": "8f3a23991892421c88e35bb020bcf9d66d6539cfd6889e154f708b6058679c4b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-chem-48.webp",
+     "bytes": 2164,
+     "hash": "6984a48e274967c20db821adc30f7a39463f3bcb56bf53378836fff1616142bd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-chem-96.webp",
+     "bytes": 5418,
+     "hash": "730189ed7d83b57f52a90470e9e00b59ac9beb1524a0bd7c455df0cdf5a9fbd1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-chem-320.webp",
+     "bytes": 32736,
+     "hash": "2e8509b400364ec50be14e538c356aa8a3ba67a1198d6e7139041be925f880b8"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-chem-640.webp",
+     "bytes": 90800,
+     "hash": "94cd774b8782bb488c2c7ad9b7e6b71842beafacdb8b2f228cbf867341ea3f6e"
+    }
+   ]
+  },
+  {
+   "id": "b-coal",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-coal.png",
+   "sourceSize": [
+    1385,
+    1385
+   ],
+   "sourceHash": "aed0520b0c28ca23a006ae9593b94b2431d6204cb253a24d7d8841501e7c035c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-coal-48.webp",
+     "bytes": 2140,
+     "hash": "dbc7add662df297e962b33b7b791f65ed67bd38bd397055524d530107f60b40c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-coal-96.webp",
+     "bytes": 5600,
+     "hash": "cdf37ac99d71de6acd9d22c71c68d5e858e11671be93ad12f785eb56bf6452e1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-coal-320.webp",
+     "bytes": 34374,
+     "hash": "0c185a1ac0ce60671b371b6fe77f331a0cb62784c1314e95217892a8f70f6a75"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-coal-640.webp",
+     "bytes": 95694,
+     "hash": "319f320f478fdcf1b85a0568c80a3aa075f25715dd7952e22dab162e29bb8694"
+    }
+   ]
+  },
+  {
+   "id": "b-cotton",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-cotton.png",
+   "sourceSize": [
+    1308,
+    1308
+   ],
+   "sourceHash": "b6d9ce82a0f4c85b374c58a150fe0f220f5b3f86f652ae5bda449c967bb7e62a",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-cotton-48.webp",
+     "bytes": 1966,
+     "hash": "a72c132cb2d93aaf5257045a157ae4d76eaf10476d601758e7110e2cd4f427d2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-cotton-96.webp",
+     "bytes": 5136,
+     "hash": "c055c5a4f86b94c49c1e0ac48442f0973066e3aba6faf41b1d8af87212c07212"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-cotton-320.webp",
+     "bytes": 31022,
+     "hash": "c28651400e2e0331922a12c515633e358f5a347dcf51a500c132f3a02dceb8c1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-cotton-640.webp",
+     "bytes": 92028,
+     "hash": "e360c33b57d36cd8762e00c1eb29addc1e2068842cc829cbd3c0a660962c539d"
+    }
+   ]
+  },
+  {
+   "id": "b-exchange",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-exchange.png",
+   "sourceSize": [
+    1372,
+    1372
+   ],
+   "sourceHash": "9b0063164641432ed09aeb1cca627fb75454497f62c19e1b2e5f0ec67dbb433b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-exchange-48.webp",
+     "bytes": 1974,
+     "hash": "ea85423a55554063554585495b373b79dfbf1c38f234f6317437a6b0943fb009"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-exchange-96.webp",
+     "bytes": 5160,
+     "hash": "e851ff68f8ac8dd6a2b36026a237f91602b2f2ccafcba2c1401010ce7645233e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-exchange-320.webp",
+     "bytes": 30830,
+     "hash": "22dda2aa96b63fde395cd92d1aaedb2f31a01d0de195af0699957b05a43b835d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-exchange-640.webp",
+     "bytes": 87520,
+     "hash": "a8df5b1f4ba89ba62a213f4e772a2157786513e729fe1704633257d7cc2d32ce"
+    }
+   ]
+  },
+  {
+   "id": "b-farm",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-farm.png",
+   "sourceSize": [
+    1322,
+    1322
+   ],
+   "sourceHash": "4550f7a2679503bdf62c6a2a50d976a5fb6dfcf9a1301ed58781917e9c539121",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-farm-48.webp",
+     "bytes": 2068,
+     "hash": "616f04c449bad255d015042ba34bf4dfd516160e8ab483eb2ca3a8049eec53c9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-farm-96.webp",
+     "bytes": 5370,
+     "hash": "84dbc545d9bcd03d646080e31ce1aabdcab9a44a132cd875fb277cd39ff8ebd8"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-farm-320.webp",
+     "bytes": 33738,
+     "hash": "1fd1f32889017e595a2a002c3d56cd0d8e62d6c49b1ef141baaf4d409fc0a1ca"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-farm-640.webp",
+     "bytes": 103464,
+     "hash": "bde0a0a618ffeae32ef500049a8c712583da72b869f40e94e9bbeeae0a2f803f"
+    }
+   ]
+  },
+  {
+   "id": "b-fish",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-fish.png",
+   "sourceSize": [
+    1337,
+    1337
+   ],
+   "sourceHash": "aae12951f9decff96a8ef571375f8fe4bb851ad7f30348e9993493b70ea5b5a0",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-fish-48.webp",
+     "bytes": 2250,
+     "hash": "ad1193c5d995397e54e3bfbac443a944e6ec53ebb2225b4a94d26529dd585128"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-fish-96.webp",
+     "bytes": 5840,
+     "hash": "5d903e36b45d7305041d74189251b131fc8c9405c493897426ad6e2f724044ff"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-fish-320.webp",
+     "bytes": 36384,
+     "hash": "294dc180eba3a2a65e9603fae01c682733b23c815b47557ddc983607dac88ae1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-fish-640.webp",
+     "bytes": 101418,
+     "hash": "3984f0fd09faf8cf19803f8a28143eb1b23866f9e261681857c1543eb9de0e5f"
+    }
+   ]
+  },
+  {
+   "id": "b-furn",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-furn.png",
+   "sourceSize": [
+    1390,
+    1390
+   ],
+   "sourceHash": "bd6f6c9365cd9cc50f2857b9ed39737a67fedb788c7038e9bd262494b28eca69",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-furn-48.webp",
+     "bytes": 2138,
+     "hash": "caec1eef22d42cc44dc070bb376e7afb52e946e688b144e190628d7a78ecb304"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-furn-96.webp",
+     "bytes": 5774,
+     "hash": "be11c83dd84115d3b27f5919b401ed726455d6a0f9a2cafb64dd71f3035bb685"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-furn-320.webp",
+     "bytes": 35212,
+     "hash": "0a9254e68fe6ba2b5f9429c7e2b86ccf3160b5b3a6ec5452eeddbed5099dea13"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-furn-640.webp",
+     "bytes": 101586,
+     "hash": "f91d4308d98c63a59bc350d70532518284a2012e9baa65c53cfd162b93c03455"
+    }
+   ]
+  },
+  {
+   "id": "b-gold",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-gold.png",
+   "sourceSize": [
+    1388,
+    1388
+   ],
+   "sourceHash": "261c0fb8dbc256e77a8ee8910bd0f4d0845fcf536d72a9f716f39e56e8e80068",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-gold-48.webp",
+     "bytes": 2182,
+     "hash": "7612706dc1bd2085385272264152872f1bca45a7d2dc311ae5b4c5e4c56eb64a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-gold-96.webp",
+     "bytes": 6028,
+     "hash": "b883f88aa952d8e3effacf1c25592bcf75ef4ac92ea99a1da32ba08177957d89"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-gold-320.webp",
+     "bytes": 37312,
+     "hash": "e8526d845c658dec2440a9df667c76c7fc73fcb1a9bc7e97f03b4ec5b4782068"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-gold-640.webp",
+     "bytes": 109078,
+     "hash": "8d33476c06a13c2b429de8a661fe367e1bc57786ef459a1b90d33d9deb0041be"
+    }
+   ]
+  },
+  {
+   "id": "b-hospital",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-hospital.png",
+   "sourceSize": [
+    1374,
+    1374
+   ],
+   "sourceHash": "66e92f95fa6abef998ca36266cc2cb461c987a93998286f42492951953c37afd",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-hospital-48.webp",
+     "bytes": 1494,
+     "hash": "703ce90ea3ceb3a006690f23a03a11d2727d6c91763df0e2a2d3eeb7cf4400fa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-hospital-96.webp",
+     "bytes": 3596,
+     "hash": "2f292e07ac66ae70a2acd4dfeb47832f8da2943adea28f04ec7529e07f927eb9"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-hospital-320.webp",
+     "bytes": 19756,
+     "hash": "8c03e9424e2172dc2e8530cabca14e3649f08644df62c8f273b067336a33cdbd"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-hospital-640.webp",
+     "bytes": 55130,
+     "hash": "aaeeaf0f783bf60d83809523c4011c089ed372ab5a63ad595b7d7d8764d6a22c"
+    }
+   ]
+  },
+  {
+   "id": "b-iron",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-iron.png",
+   "sourceSize": [
+    1349,
+    1349
+   ],
+   "sourceHash": "20731e3f1b89a59ff321b8453bf4a8f1c4d4bbf97b75b8392ec171522d12a844",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-iron-48.webp",
+     "bytes": 2056,
+     "hash": "fa63e9bf39192b69173a156fac3142a8ab24bbb6a9208d1e5d62739f0d43972a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-iron-96.webp",
+     "bytes": 5482,
+     "hash": "3cd70b07728100d538541b9f54361df82d1e73edf77118ff05bda384f1f45ca7"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-iron-320.webp",
+     "bytes": 33450,
+     "hash": "4dfc01fdb38763920535d83800297f5a8f835870a30d48fb793218f231321004"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-iron-640.webp",
+     "bytes": 99338,
+     "hash": "b7b1675e85039e1c808d3dd8e49ff83113a7e246dc450e9f6cf275830208aeb2"
+    }
+   ]
+  },
+  {
+   "id": "b-levee",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-levee.png",
+   "sourceSize": [
+    1384,
+    1384
+   ],
+   "sourceHash": "ca0cc201639ac17d84e29076a76cfb6edf5ddcd963d2aac99266417424a5c0ce",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-levee-48.webp",
+     "bytes": 1530,
+     "hash": "b6c1b89571be8ce447777d35a2c74a1ffeaddf786901431e1e841156d2c6c42c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-levee-96.webp",
+     "bytes": 3726,
+     "hash": "0d5f22d83ae55e1df8eda22bbe8f4051c0d26601d07fa308677989eb82440cfc"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-levee-320.webp",
+     "bytes": 23024,
+     "hash": "795b60ec29e648c7f3fca2f10c5c8481bc7a4d1efe7f4e65306b14348ad560b0"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-levee-640.webp",
+     "bytes": 68820,
+     "hash": "e423440b73f107b8a9d2b5231db6f40371be4ca959f8bb802a51de1e3f930432"
+    }
+   ]
+  },
+  {
+   "id": "b-log",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-log.png",
+   "sourceSize": [
+    1384,
+    1384
+   ],
+   "sourceHash": "25061cd5fb1e2390a63c99dc0db9e99d34dbf31460c88f27f3ce27596c502e25",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-log-48.webp",
+     "bytes": 2208,
+     "hash": "e9e5ef9f48be708748397ea545ecc401b1251b9cea821f6312d9f45d60224dd3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-log-96.webp",
+     "bytes": 5980,
+     "hash": "2e033332ee4e6de03d1dfc0e0f5b9a2765fdd5089d262851f4fdd936751fe3aa"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-log-320.webp",
+     "bytes": 38110,
+     "hash": "0e712207c1235768591640a562eaab92b8b4b3fc610fdd205548079c88baee84"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-log-640.webp",
+     "bytes": 111412,
+     "hash": "1ce84a071f2e9ba893250d168e100af3532f5d062b2faaa91e229f5564634ec3"
+    }
+   ]
+  },
+  {
+   "id": "b-machine",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-machine.png",
+   "sourceSize": [
+    1366,
+    1366
+   ],
+   "sourceHash": "ab4e39bf01ccf9b90976faa05dac6510e910fe47f20083f5f2722968eb22bc48",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-machine-48.webp",
+     "bytes": 2084,
+     "hash": "7b6365b57e3946bccf4b52f455b82d6445238ee6202bc91355a3057f5a6ab30a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-machine-96.webp",
+     "bytes": 5618,
+     "hash": "6ea05c3bb4ac4098f81e119547fa8b7f7c320779704b07c0000af87dd43786d5"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-machine-320.webp",
+     "bytes": 33544,
+     "hash": "2dc9c15b5622d665adef537251e690eb3cb340f73315643cf4216cfa4dd1dcf7"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-machine-640.webp",
+     "bytes": 97306,
+     "hash": "bc2f3aa6ea162962d2edc836f44061b10853800193468213ea086cefeaf5f24a"
+    }
+   ]
+  },
+  {
+   "id": "b-oil",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-oil.png",
+   "sourceSize": [
+    1369,
+    1369
+   ],
+   "sourceHash": "65f6d5cbc8f1844bf3736f17de9db03340986b122ede0a4cdeb01c678357c994",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-oil-48.webp",
+     "bytes": 1920,
+     "hash": "3ed56fb79f0fb684a15e0e8353ba797350f99491c193eaefaa60bff6f0806d2d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-oil-96.webp",
+     "bytes": 4868,
+     "hash": "643a0e106388378b06476c609fc51f910628132bed5589963484903e4d44855a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-oil-320.webp",
+     "bytes": 27146,
+     "hash": "2a576906a5ee6bdaf65125990825227f4a43564647f6729858d3fb20b1bcfeba"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-oil-640.webp",
+     "bytes": 72122,
+     "hash": "6e3a264dd45ed32496799f80cb639645d51c603c193c79bc3ada0895e3239f35"
+    }
+   ]
+  },
+  {
+   "id": "b-port",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-port.png",
+   "sourceSize": [
+    1367,
+    1367
+   ],
+   "sourceHash": "5606b284c70e6bb90954f1f52c434c0dcd1fac6af10345fa41fc29ffff73663b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-port-48.webp",
+     "bytes": 2072,
+     "hash": "a70b56c92cf5ccda2282acd7fd293b91a0228f30c517e2d35214bcae72645738"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-port-96.webp",
+     "bytes": 5540,
+     "hash": "a6bebb640a7bc087e1a235029327d010fc838d409bb203996ddaa9952bd32120"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-port-320.webp",
+     "bytes": 33520,
+     "hash": "039f5cda3a9930b1d82a1cfde88b8b48abc3f057bb557af0c563abe5f53ff083"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-port-640.webp",
+     "bytes": 91270,
+     "hash": "37d90dd6e51b2c05d987a0ef2efc426be18a73dc518d60c84169a580d2fb1ab7"
+    }
+   ]
+  },
+  {
+   "id": "b-power",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-power.png",
+   "sourceSize": [
+    1357,
+    1357
+   ],
+   "sourceHash": "d1e5fd931d2a7fbf77a4d0f04092b361774d6fa98d0fb33262edc0d8d483a7fc",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-power-48.webp",
+     "bytes": 1978,
+     "hash": "a0011960bca17d7d4f6aa6d2fce9a280f503ef5594bcec0169b54a89c42e01ed"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-power-96.webp",
+     "bytes": 5032,
+     "hash": "208d3741844e0031d44754a7cf459892fffa6142f4bc2b2a4a1eae1bfa18975d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-power-320.webp",
+     "bytes": 29432,
+     "hash": "9e9e3efa1086c8ab2a3f12976ad89abdafb628edb114905803cc51bf47a7a44b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-power-640.webp",
+     "bytes": 83468,
+     "hash": "411d3370e23bd8feceab4c83ec7e13f861c5613fcf79a9765a8744cfc9646b6c"
+    }
+   ]
+  },
+  {
+   "id": "b-rail",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-rail.png",
+   "sourceSize": [
+    1309,
+    1309
+   ],
+   "sourceHash": "f9e0ddff4b0470dbe266979b5db3d22f9687db8aebadc5d382cf7129066dfccc",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-rail-48.webp",
+     "bytes": 2020,
+     "hash": "4ae8f093aa1d58f51108df1d442852bf5450b7dabe37dc20c1831a8d1356d618"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-rail-96.webp",
+     "bytes": 5194,
+     "hash": "da23598590fdadf5cafb6a430c34b6740aba4ed88bdea8cdb20b50bff46c9f9d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-rail-320.webp",
+     "bytes": 30194,
+     "hash": "53c4b215d730f6bb4576652385c18afbf45f045c78cabbd9f4d8e6784fb6e117"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-rail-640.webp",
+     "bytes": 83808,
+     "hash": "0db9b731dc3a929f4e35ff17ca087ccc8bf03c30cc5bf045c82f0df1f6bd1abf"
+    }
+   ]
+  },
+  {
+   "id": "b-rubber",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-rubber.png",
+   "sourceSize": [
+    1334,
+    1334
+   ],
+   "sourceHash": "5e6356847340f01a02cb23908c8538319e5923815c4f1a31039f69e3fc5a737b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-rubber-48.webp",
+     "bytes": 2412,
+     "hash": "2fdb2430579f130da4aa06a78bddc7c46cf63a719baec9b00f85be97daa98303"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-rubber-96.webp",
+     "bytes": 6692,
+     "hash": "bd788b16fc0567edc1d9b064ba0bc63f11e3ee446dad06341eac4d2b4c85ea54"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-rubber-320.webp",
+     "bytes": 40944,
+     "hash": "437a838a636d6c28bb175d630cea1e7fda58f0268c78b8d9beb479ef9e556755"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-rubber-640.webp",
+     "bytes": 109254,
+     "hash": "27909624b531f0e947bba453895a078d546d209722f18f88418cfb8e71ca8dcc"
+    }
+   ]
+  },
+  {
+   "id": "b-steel",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-steel.png",
+   "sourceSize": [
+    1386,
+    1386
+   ],
+   "sourceHash": "c6f5390676f8d422097ea537a47c203dd6ccdb580534e608d7d2d0ec560a2563",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-steel-48.webp",
+     "bytes": 1794,
+     "hash": "30c2cb92e9241ca2a587f44d9ffa641fd1371f766ae3344cb6813a58ff3167ae"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-steel-96.webp",
+     "bytes": 4510,
+     "hash": "6b8826b69fc3674093226aeb8faf52def388faf52f50ea7c4b6a7e24595f46cf"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-steel-320.webp",
+     "bytes": 26062,
+     "hash": "ba4ecb9f6231eb7823ef2f5c9c662044e8d1666dc7d4e35b8befdc9a3ac47939"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-steel-640.webp",
+     "bytes": 72746,
+     "hash": "994e511ebafdb96c2818e91cfa7fdb1bd753c8035df4ad6a2545b39380eddd20"
+    }
+   ]
+  },
+  {
+   "id": "b-sulfur",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-sulfur.png",
+   "sourceSize": [
+    1275,
+    1275
+   ],
+   "sourceHash": "cd703d629561ed0d497aa55e3aef5c41fa880f4eaaff2e8743d4169eb18d788a",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-sulfur-48.webp",
+     "bytes": 2222,
+     "hash": "2dc5ddfa505b3a1883d0621f25ef2a8d44a19467075ebf34738a504c6f9f7f18"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-sulfur-96.webp",
+     "bytes": 5904,
+     "hash": "81107c3487e9941fef3d80434682a5259761b8e03256c63e81b2e8952a3c6a64"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-sulfur-320.webp",
+     "bytes": 34860,
+     "hash": "8f7abb85214942596614a40c233714177697786d8be80e6e07e50a1465aabec6"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-sulfur-640.webp",
+     "bytes": 102516,
+     "hash": "6e54ac27fca1a1649866bdbdf234166760ec3a7ebe8b7683a442d8558b328ad1"
+    }
+   ]
+  },
+  {
+   "id": "b-textile",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-textile.png",
+   "sourceSize": [
+    1368,
+    1368
+   ],
+   "sourceHash": "c6b8bbf8f6882be4308beeb76b3c21010a5324ffcbca8bc40b027d53bf26e9e3",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-textile-48.webp",
+     "bytes": 1748,
+     "hash": "a7bf3b830029c33730798ca04456578c68887eadde8723c1ad24c4d227b2f78f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-textile-96.webp",
+     "bytes": 4538,
+     "hash": "1f13025a237d366d585d2abada7b45a870a3e9164925c7ebb8cf5ac336aa383f"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-textile-320.webp",
+     "bytes": 27704,
+     "hash": "f9634fba4fea77e5854c45ea87c0829ccee5f7277905f6a35cde207e3f9c64bc"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-textile-640.webp",
+     "bytes": 82440,
+     "hash": "39470c573eea6da11a13a77d85f5ccdbe2dadf28cfa53e8f5c0373873f22958c"
+    }
+   ]
+  },
+  {
+   "id": "b-tools",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-tools.png",
+   "sourceSize": [
+    1379,
+    1379
+   ],
+   "sourceHash": "32ba99c32012b3345d9f6d41e6bc80af64623316df4e8ecab56801b3587bab94",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-tools-48.webp",
+     "bytes": 1878,
+     "hash": "50ecbba033a60cfab15f47dc21e4e3b3e263002ebdd06125225cd5e4da168b01"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-tools-96.webp",
+     "bytes": 4846,
+     "hash": "9bd861f5c75d75cad99693e0e66a3ce7e6fe5596135c20ed2eb2e130ed57ee14"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-tools-320.webp",
+     "bytes": 28542,
+     "hash": "9dbffa663bdf25e69e3544471e75b42b0467327842ee754b2a40cb70a1044cac"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-tools-640.webp",
+     "bytes": 77178,
+     "hash": "5e01bb67e13bf8635b5c7ac08a5a58a5cbf8e544c45ffa33858f618037475479"
+    }
+   ]
+  },
+  {
+   "id": "b-university",
+   "category": "buildings",
+   "alpha": true,
+   "source": "buildings/b-university.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "86abbbf5fc8259250f8c67ace2cc7105d7e6fce71fca61764cfc937ca219d63d",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "buildings/b-university-48.webp",
+     "bytes": 1852,
+     "hash": "6bf429e77797a7e0468a569644749443b733062f567170cd0ad7283280d75d2b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "buildings/b-university-96.webp",
+     "bytes": 4900,
+     "hash": "92a601caeedcdb3c7a47ce23b3235899b5e12d21067e7e4005cd77b6d4cd52ee"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "buildings/b-university-320.webp",
+     "bytes": 29244,
+     "hash": "0bcfb06f4da80af55d32d172457a180eda6947dac4fc166ecee3c55e1579d012"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "buildings/b-university-640.webp",
+     "bytes": 84448,
+     "hash": "5905d0e75a534ede5adf249295907cdace76edd861bd9da6de6e084df869086e"
+    }
+   ]
+  },
+  {
+   "id": "ig-ind",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-ind.png",
+   "sourceSize": [
+    1371,
+    1371
+   ],
+   "sourceHash": "6344401b7f20ab7338bbe00ab03cc6313e121b43f2ef4b7691d8b52c37f66324",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-ind-48.webp",
+     "bytes": 1952,
+     "hash": "52601e0c6751479973b23209224aadfffe4601bc0931fa4413ab71c959d76af9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-ind-96.webp",
+     "bytes": 4836,
+     "hash": "a77c476364855c3440e756d9494b857f9327ebeec6d3230ed10b5f16d00140dd"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-ind-128.webp",
+     "bytes": 7188,
+     "hash": "8a7c486b8f0193897813c2c687acad6a8d53e820f7ce13acb5bcc856121cd752"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-ind-256.webp",
+     "bytes": 18568,
+     "hash": "ca442130ee3bc6356bdc01d259e54f8ac47281e4461f45f2a21136a167cad3d5"
+    }
+   ]
+  },
+  {
+   "id": "ig-land",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-land.png",
+   "sourceSize": [
+    1382,
+    1382
+   ],
+   "sourceHash": "b892508c92e00a3a81b6a4bc4c73293220ec10d109c4ef0f8f4102c2b41d4c35",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-land-48.webp",
+     "bytes": 2194,
+     "hash": "3777813dfb80069863f107292ed87a727bf618c55bb7a0cce1a452a5a0ac3b78"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-land-96.webp",
+     "bytes": 5896,
+     "hash": "962e167930ea222b4e8adc53275a6af0a734c5c0206f1cf79ea1424cfc777fb7"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-land-128.webp",
+     "bytes": 9010,
+     "hash": "25692ff448bfdb892dcf6fccb88a09000a44993da2dbc1bb9f569339895661cc"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-land-256.webp",
+     "bytes": 25888,
+     "hash": "7474a8a28d6c123501236010da63fa62b6be3132e18c47008b91d7cc63fe1d68"
+    }
+   ]
+  },
+  {
+   "id": "ig-work",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-work.png",
+   "sourceSize": [
+    1393,
+    1393
+   ],
+   "sourceHash": "de920d662012b16c527dae9ea3ceafbf9e83a5721e919491327bb6d83ca65b84",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-work-48.webp",
+     "bytes": 1908,
+     "hash": "6f66e6b374d4c54296cf34de7f2339bf505bb56d45f364380dbb94541ad42daf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-work-96.webp",
+     "bytes": 4684,
+     "hash": "3e96f73af7b77fa663551cc1c9b191ca4daf3d0a3f9942873b8fe43503692082"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-work-128.webp",
+     "bytes": 6848,
+     "hash": "fd28d7f22f987e1200b085a24d5e556b1c5aab53a96eab660ce1515a5daf34e9"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-work-256.webp",
+     "bytes": 18624,
+     "hash": "ee109bc32b9d1a82cc64fb58907b2418c3e75e246323b7a5087a15109905c9c3"
+    }
+   ]
+  },
+  {
+   "id": "tc-production",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/tc-production.png",
+   "sourceSize": [
+    1370,
+    1370
+   ],
+   "sourceHash": "61bb85c923a9d9c29c92894180e6cdcedbce24d142f13f31a5b8f11af6cfb704",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/tc-production-48.webp",
+     "bytes": 2080,
+     "hash": "1b22e447d568bbaea50ecede58c887ff4c44f3e707a042313a5030d9b3a4c2bd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/tc-production-96.webp",
+     "bytes": 5126,
+     "hash": "f7d4902a613fadf9b00a41a26c2e6abdaed129307879ffd590471e5fb43cdc44"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/tc-production-128.webp",
+     "bytes": 7600,
+     "hash": "a54e97f4032e31b988b0890ab2ef08010e6ea0e13d53040bce32fc62f107879b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/tc-production-256.webp",
+     "bytes": 19934,
+     "hash": "3d13401aa8b362426a9b23d889b6088aecad68ff7148d3e1fd071e515e9fbc8f"
+    }
+   ]
+  },
+  {
+   "id": "tc-society",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/tc-society.png",
+   "sourceSize": [
+    1382,
+    1382
+   ],
+   "sourceHash": "32f72e9cb5a0f5db06ffbf1aaa6f88cd68457682e6b96dffdd2a00818612b993",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/tc-society-48.webp",
+     "bytes": 2020,
+     "hash": "79784843ddf404b16ade2f4478a32edc9457fdc1b8123c0b4c052a01cb922c07"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/tc-society-96.webp",
+     "bytes": 5148,
+     "hash": "565474b1f7bf86d87ab0a318f8ca5654befaae52460ee4d67a1af44091b2df55"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/tc-society-128.webp",
+     "bytes": 7606,
+     "hash": "b48df65c68ad5d7046e961bfc9d13a82bfef963a912f71ac86beffc0642db5a6"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/tc-society-256.webp",
+     "bytes": 20790,
+     "hash": "a442ecbaa1c8f8da7eeec1c4b5c44286be569a6f916a26a2579e784bc594c5e4"
+    }
+   ]
+  },
+  {
+   "id": "tc-statecraft",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/tc-statecraft.png",
+   "sourceSize": [
+    1391,
+    1391
+   ],
+   "sourceHash": "c1cb1be837a22457475c2d41fbea54c2c92bdf8d2b00ec4672e8a505984a2142",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/tc-statecraft-48.webp",
+     "bytes": 2062,
+     "hash": "e03135cede4f7f3253f75da82e3828b8c73f7a0fa309b6a48d1baa0b586d50c8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/tc-statecraft-96.webp",
+     "bytes": 5392,
+     "hash": "3b0a984b4dfdef7451ccb2c2e66797097f6a0864969cae8fdad9a1dfd349407d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/tc-statecraft-128.webp",
+     "bytes": 8316,
+     "hash": "f94b5e417d05ada49870b515654b4937800203744e1389ebf2faca8ccdd3d4e6"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/tc-statecraft-256.webp",
+     "bytes": 22670,
+     "hash": "8aa2aa026fdf6bb4180f03c27f85ea25619816d8ffcfce29f7e345caee16d1fa"
+    }
+   ]
+  },
+  {
+   "id": "ev-epidemic",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-epidemic.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "b74c3a7c6e64271e60a95984297ee92891af0d3c749d0ce48a9c7ed7d105798e",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-epidemic-640.webp",
+     "bytes": 45464,
+     "hash": "a73aaf394318f895df49b23d320de9c45ffa81b2055139950483b049c41c8616"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-epidemic-1280.webp",
+     "bytes": 151618,
+     "hash": "64dc0e243c78bccc9f503a02cc0c14420afb8586a64b6902a61bcba7c4a6deb4"
+    }
+   ]
+  },
+  {
+   "id": "ev-exodus",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-exodus.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "d503d56836149e5cc3ccd546b34762ac9ace3c9d767da78eba98385f80b449af",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-exodus-640.webp",
+     "bytes": 76210,
+     "hash": "3c4ec931a9e72dd6de77701393ee49cc22e138284b3379efac423f4357c26d84"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-exodus-1280.webp",
+     "bytes": 263174,
+     "hash": "85513bb9488f14efdcc9c35b8f72ffb12e3df85ca35f375f429c4ea517f77ffa"
+    }
+   ]
+  },
+  {
+   "id": "ev-expo",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-expo.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "2a92efc8a34a233e17b5da49d6be9774288650431a08fcda577805260d0d9db8",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-expo-640.webp",
+     "bytes": 88402,
+     "hash": "2fd913f5a1636f036b53092ae01326c102ce1cb3713878b65a1bc8726bbf9db0"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-expo-1280.webp",
+     "bytes": 296700,
+     "hash": "48acf6b2f747c183f32c7513d0032100fe52bde663c92f67076f4c9eb308745c"
+    }
+   ]
+  },
+  {
+   "id": "ev-famine",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-famine.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "5a606292df8907c4ce744af1a9aad074a08412b50a240238ec67614aa5cf9c32",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-famine-640.webp",
+     "bytes": 70346,
+     "hash": "f563d88272982044880c926e1f63f18ddc6a04721acf6920422c15910c1873e1"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-famine-1280.webp",
+     "bytes": 243506,
+     "hash": "a29a7fe13b47dd19540cb4ecdf5284f8169917059e33705e0628dc852cec4ae9"
+    }
+   ]
+  },
+  {
+   "id": "ev-fire",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-fire.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "6ce8074d1af62c05c5540963ced48a602ad3207c4628ceb28658738120c1c087",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-fire-640.webp",
+     "bytes": 67998,
+     "hash": "f327b97c6d25859058fbdda44ba45bc1fedc1c28e7ab6cf4da7eb46741ae050b"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-fire-1280.webp",
+     "bytes": 236118,
+     "hash": "21d05831014d83d3f7b449dc2115f1fa85248ae1bfecdf22d8c56ecaafa73a45"
+    }
+   ]
+  },
+  {
+   "id": "ev-flood",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-flood.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "cc1c9e07b50fff23ceecbfa102ec9e27e7eb561f7cc52b6239fec6655d79bb2f",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-flood-640.webp",
+     "bytes": 62454,
+     "hash": "fc41dc3a778a5e335a4113cf56f30f967c5156645d8cfb79c94fa5764b2f794c"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-flood-1280.webp",
+     "bytes": 214854,
+     "hash": "27d1cc5820672099fb2b8770cc32719a30bd4348dbdc3a30480174b2d7048430"
+    }
+   ]
+  },
+  {
+   "id": "ev-goldrush",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-goldrush.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "5cec53cd78fff60040639560e580a8678018d2b8a27963a9c6f91ebf0046dc21",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-goldrush-640.webp",
+     "bytes": 77680,
+     "hash": "60172e171de7c1134c9c91630ab183f5714314d618f80d4a60034d4ac4671973"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-goldrush-1280.webp",
+     "bytes": 262784,
+     "hash": "bbe5964f01819acc3b9a5a32f3cc7e971218272e4c3b2fef176472dc90c00934"
+    }
+   ]
+  },
+  {
+   "id": "ev-harvest",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-harvest.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "ce1b89abbeeadfb4d1f6de48b47b927cef3fbe8ed713d589a112a146edcd9acb",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-harvest-640.webp",
+     "bytes": 96424,
+     "hash": "250aab421474c504290e329442e3c5ad1876be3464f6c6a4fb1093c306b31adb"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-harvest-1280.webp",
+     "bytes": 310710,
+     "hash": "a3aa80fd58f8b2a6f2dbdabe1d3f5ea9867f86ad84f3d4ae9b9b5ee66b55002a"
+    }
+   ]
+  },
+  {
+   "id": "ev-panic",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-panic.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "8fcd8d54ee2fa5cd6cd11afb70158155f289c48c7399d0e89ffb669512bad55a",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-panic-640.webp",
+     "bytes": 79768,
+     "hash": "26af65f7eb93754df0d68b452e1416a03ac4e791908859451ab2e05289abdac9"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-panic-1280.webp",
+     "bytes": 266204,
+     "hash": "48d0b5a198561c35021f834fce436d4f58ac6124c242996a29d570bc9c9f5289"
+    }
+   ]
+  },
+  {
+   "id": "ev-parliament",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-parliament.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "47817f7fa7e0c2852c32f0e54688e0558d54176cf33dc91539fe6f1f27b83365",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-parliament-640.webp",
+     "bytes": 76906,
+     "hash": "ade451f8975fe69b9b37da5533d44e1e652fd365cd24c8996729f2b1102bc8dc"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-parliament-1280.webp",
+     "bytes": 237372,
+     "hash": "c350c09641dc19d05cba5fb433c5a9929be25541117f0a79adf873a858d9b5b3"
+    }
+   ]
+  },
+  {
+   "id": "ev-railway",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-railway.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "01a523fc09b1b86df3e93c2768604f2e4d16c511d61acf80939a2e2afe3ebc0b",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-railway-640.webp",
+     "bytes": 72828,
+     "hash": "b34325679bd730e1c5b0f44e3b59fe4364e0107de242076b02843612aab0f657"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-railway-1280.webp",
+     "bytes": 231868,
+     "hash": "a5d1d11fec37ac259dc306f0a7850310d5fdb2ab166fe535bb3e78a684cf92b5"
+    }
+   ]
+  },
+  {
+   "id": "ev-science",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-science.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "fc7a942c2b3ca24796f9a683511818ea6d9e60f1ab8db2c539732ef02cf93d49",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-science-640.webp",
+     "bytes": 62980,
+     "hash": "ef31ce9e4c52c9ed155a73d51295f4f7b11963099293e4a22addeeeb6050b9e8"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-science-1280.webp",
+     "bytes": 191542,
+     "hash": "e292980fe13f43faebff111a944a69fe0827b6a7fc36fca6a1e0940b33f68cfe"
+    }
+   ]
+  },
+  {
+   "id": "ev-smoke",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-smoke.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "c1efde269969dcbea98e3ab28a601c339ecd1114980a5ca3a81b43306aae96fa",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-smoke-640.webp",
+     "bytes": 67484,
+     "hash": "de1a2ea055fbed148ab07f355f3db325a577f4c646038075de0023e6db8f88cd"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-smoke-1280.webp",
+     "bytes": 255656,
+     "hash": "58d54bd3fc1ac38f86afe4d8a89706e24be46a8d58c7f13ee716be0e11ed0509"
+    }
+   ]
+  },
+  {
+   "id": "ev-strike",
+   "category": "events",
+   "alpha": false,
+   "source": "events/ev-strike.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "6699ba230cf91e50dcb4da42cc23e4b1d50dcd1758949e7b18956efb74181fe6",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 427,
+     "file": "events/ev-strike-640.webp",
+     "bytes": 74258,
+     "hash": "0ed18bdfa3df50ffe92dfda99bfa940f511de73147223c0ad06d4691f9dfaca2"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 853,
+     "file": "events/ev-strike-1280.webp",
+     "bytes": 256020,
+     "hash": "716722634d86373cb4c58999132ce60ac970818106cce296e8454e6beca1e6d4"
+    }
+   ]
+  },
+  {
+   "id": "g-autos",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-autos.png",
+   "sourceSize": [
+    1401,
+    1401
+   ],
+   "sourceHash": "e116adc7533f05b3c79c9bbe3d6663418088bcb67e0a556b8f0cc34adb0de13d",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-autos-48.webp",
+     "bytes": 2438,
+     "hash": "0ddfdc8cdc0268ef485f836eb174af80a316fddf69c14f1bbe11e96a9ce43705"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-autos-96.webp",
+     "bytes": 6600,
+     "hash": "e3460b6d331a262e8b9bfe53fe291b8ff17bf090dbb54ac3bd22f758291bfbb0"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-autos-320.webp",
+     "bytes": 40256,
+     "hash": "0bad6c384ab913cbd8046e0ae308248ae291b394841117d5ceaf27fd51819b2e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-autos-640.webp",
+     "bytes": 103784,
+     "hash": "a5664c709eb515cbfee180e6a002e566152481d6a9eb465d886aa6aafdd8b379"
+    }
+   ]
+  },
+  {
+   "id": "g-canned",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-canned.png",
+   "sourceSize": [
+    1379,
+    1379
+   ],
+   "sourceHash": "27bdb1ba8ede23f09db866f760b82010f3d3479fb91762f5af462add6485cc60",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-canned-48.webp",
+     "bytes": 1726,
+     "hash": "8b51933edd0cc49145dab184b9689e0c70e7fd6ee9498bf6acaee75c30aaf504"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-canned-96.webp",
+     "bytes": 4008,
+     "hash": "8a2f839f33a9dbd020ddf087012fa914b41fc0e79b24d31dd3b3c38eebe496b0"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-canned-320.webp",
+     "bytes": 21600,
+     "hash": "6d968c52fb979f1fbfb9f35428666c336722eeaedc8f8ded08bd1690e0c89e1f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-canned-640.webp",
+     "bytes": 65232,
+     "hash": "55300b61494599867606afd0700322eeae43873d7a7813f83851d59f90b3acd7"
+    }
+   ]
+  },
+  {
+   "id": "g-cloth",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-cloth.png",
+   "sourceSize": [
+    1326,
+    1326
+   ],
+   "sourceHash": "27b711c4fa387ca7df9415737db78ea2848191dfd1374a7b2f37eb3204ca3ad9",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-cloth-48.webp",
+     "bytes": 1658,
+     "hash": "aac1ce46ac06832b0ab12eb8c87f1be9b6c316309be571cc5b8ea125623fe76f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-cloth-96.webp",
+     "bytes": 3914,
+     "hash": "b2041bfb81db168141153002252d5b913d6dbac34dce1669f443f5abb16b3487"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-cloth-320.webp",
+     "bytes": 21152,
+     "hash": "ce96ad2a1136596a631fbcfd14ae8b24f8c98a9ad728d128132b35a944c1e372"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-cloth-640.webp",
+     "bytes": 68686,
+     "hash": "3bfa0ead9d02951f4707192ca573bd1f1881907f7815c8bb8de287f58e588236"
+    }
+   ]
+  },
+  {
+   "id": "g-coal",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-coal.png",
+   "sourceSize": [
+    1145,
+    1145
+   ],
+   "sourceHash": "ac1b7ca3798d2ea4fe8971b640f8f62a1ce13f9fdd9fb22ab3074c7892c2db65",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-coal-48.webp",
+     "bytes": 1548,
+     "hash": "2b4854b6c006339d8981142be308b6611e785b8942f06be61852c8fc6e35fe18"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-coal-96.webp",
+     "bytes": 3550,
+     "hash": "eeef29b4abdb131d946dc197e85e4d86e7634edf9c5b33a1e0a2f429ac1afc85"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-coal-320.webp",
+     "bytes": 18032,
+     "hash": "afacfa353c22526f12f9134c4f5f2201b422ea87fed4944b7ad9617c61e4c567"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-coal-640.webp",
+     "bytes": 50656,
+     "hash": "7fb2eba4ac47dd3be051fdcbeef32462bfaa20022206fd4597382398904c1da2"
+    }
+   ]
+  },
+  {
+   "id": "g-cotton",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-cotton.png",
+   "sourceSize": [
+    1335,
+    1335
+   ],
+   "sourceHash": "698416e59c9004cd73b0719c2c6bbe73b2e8c0e738bfda0931ed1b6def4d4f35",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-cotton-48.webp",
+     "bytes": 1926,
+     "hash": "2b63629c885701d1cc614728ec2091f8a293512b7f43e5f5912e62033a46f76f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-cotton-96.webp",
+     "bytes": 4678,
+     "hash": "25b22a070f1484e66cecced57cb54d44d8ae25a2d2697c92471fe96af1c14a6a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-cotton-320.webp",
+     "bytes": 22832,
+     "hash": "0282a37ba4ded9a96cc0fd3da90eb41336cd47877579e6d083135632e8f12b54"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-cotton-640.webp",
+     "bytes": 57816,
+     "hash": "2db695b9760abf03795fa4707a186bf1f52496abcd3f4c7d9adf3aaed3d58ec4"
+    }
+   ]
+  },
+  {
+   "id": "g-electricity",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-electricity.png",
+   "sourceSize": [
+    1390,
+    1390
+   ],
+   "sourceHash": "ec5478e8f0331b3987304e1d33b4cb2a61db8377b81027db9435f89f1fd37faf",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-electricity-48.webp",
+     "bytes": 1302,
+     "hash": "2be628125e3eabb1fc06a8a1fe2bf4cadeae7be105d356066be058676b32ce1a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-electricity-96.webp",
+     "bytes": 2936,
+     "hash": "48346dc2da79e8435b45ccc3919b4e77c9236f37adc565c43f13c67515e8fd75"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-electricity-320.webp",
+     "bytes": 14570,
+     "hash": "5fd0cecaeaff85dc4e90cc5885120100dc80726b28e76ed58c79ab02f64b3137"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-electricity-640.webp",
+     "bytes": 37444,
+     "hash": "370372cf25926078bffda8ad9fab02124ecbf9d67051db5665bdfb174a43d5f3"
+    }
+   ]
+  },
+  {
+   "id": "g-fertilizer",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-fertilizer.png",
+   "sourceSize": [
+    1299,
+    1299
+   ],
+   "sourceHash": "613a863a15ea1393f00fc0b11e64d768120bad88f92f00a3aca3989995f6ca49",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-fertilizer-48.webp",
+     "bytes": 2098,
+     "hash": "4ee05b660f66ac28aa00209baf943e6d53360b9ad2797cf51720a198cda88459"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-fertilizer-96.webp",
+     "bytes": 5000,
+     "hash": "33228d7a92234ad73ac5747d4dcd14d976d8c666819e5874c63c8362be9514c2"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-fertilizer-320.webp",
+     "bytes": 30472,
+     "hash": "45c564e9b79ebcbfaa1e72e6f78162ca99003e53ac1ae2f9f21b585bd2b82d14"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-fertilizer-640.webp",
+     "bytes": 87224,
+     "hash": "701d692e06528dcae8ecf609a3e596eec3942a79f6cf723d400b5cd0f7032460"
+    }
+   ]
+  },
+  {
+   "id": "g-fish",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-fish.png",
+   "sourceSize": [
+    1366,
+    1366
+   ],
+   "sourceHash": "7ab2de9d57f5420caf07033c39cbf9263f4a376baf333afdf6da8308df975479",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-fish-48.webp",
+     "bytes": 2152,
+     "hash": "a60f7c70cb55dc5f0e7601efc5dc3ec0835906e7a808721d938f08be21650767"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-fish-96.webp",
+     "bytes": 5726,
+     "hash": "ab14e8e15960084b96f9d379d7636f251f7162c9130bd4d5bd2354541c7e11ea"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-fish-320.webp",
+     "bytes": 30252,
+     "hash": "8a0fed51564a8ddbbb1fa45ebd8da4fefe96934886ea4758fa0917749a6fc50d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-fish-640.webp",
+     "bytes": 88064,
+     "hash": "1dff04eb09b4b9192fe0a7c7578e85795c15ae1c99af1301c54a2d6370d949f3"
+    }
+   ]
+  },
+  {
+   "id": "g-furniture",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-furniture.png",
+   "sourceSize": [
+    1394,
+    1394
+   ],
+   "sourceHash": "0521d33185f9aa01158ff5e929a046d4f1e0928c1c86b7809ecee7cf0c903059",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-furniture-48.webp",
+     "bytes": 1870,
+     "hash": "bd00c63ee638d93f2a55940644ea6538182d718b55b082e60a2f49ac8fc9e421"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-furniture-96.webp",
+     "bytes": 4444,
+     "hash": "a47bf271e9acb50b646ad5df7f4b1db7b7b2d83bb73806c4a74e01a175bbc3dc"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-furniture-320.webp",
+     "bytes": 22816,
+     "hash": "339d098520bf5365de1caf8fb2bf6e7bea523c6bbad4d0bb1e10836034501662"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-furniture-640.webp",
+     "bytes": 53374,
+     "hash": "212664a3489b2eea0a12af4788d54788a2340bcb248005936ac24b9e7408d22f"
+    }
+   ]
+  },
+  {
+   "id": "g-gold",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-gold.png",
+   "sourceSize": [
+    1333,
+    1333
+   ],
+   "sourceHash": "d0459b8e02f20c23eb4e2b26be5b2abcb43144dafa79b740b689910537d52940",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-gold-48.webp",
+     "bytes": 1832,
+     "hash": "6dafa85f776d99c86ce559d1f57950a255ca2b71c2faa7e9c6ab65b3d8e36b12"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-gold-96.webp",
+     "bytes": 4350,
+     "hash": "5f54041bd9047764c06243dee110ee8502ab657e648c9453d0ded6bf03261ef9"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-gold-320.webp",
+     "bytes": 22990,
+     "hash": "a8bde26879a1961eea92ce85787c76c0fa190887a5ba75658ba35f29772b3fb8"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-gold-640.webp",
+     "bytes": 64274,
+     "hash": "b0699ea3531748629bef4e80e8926e549afe567f236a0d358746c42497a3151b"
+    }
+   ]
+  },
+  {
+   "id": "g-grain",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-grain.png",
+   "sourceSize": [
+    1367,
+    1367
+   ],
+   "sourceHash": "c09e56994b3f11669d959a984889961d5ea467549effce51463d8eaec9cbb6ef",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-grain-48.webp",
+     "bytes": 2140,
+     "hash": "cf015f4052d032c6f3e5b2936d37511466069496534389a714a6ddc017bf2596"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-grain-96.webp",
+     "bytes": 5562,
+     "hash": "77c4457dd4fc99966f1c9f44ab968a49dde177b745dea042cbbe4d5b72acd7ef"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-grain-320.webp",
+     "bytes": 31460,
+     "hash": "7353555df00f27160a1633d6928c67f44d86d06bb3b95be16beaa9d0f3cc52f7"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-grain-640.webp",
+     "bytes": 85178,
+     "hash": "aa64b41ac79da1e94bbc40fe1e19082f5c4404779e389aab71efdc091c1e1f94"
+    }
+   ]
+  },
+  {
+   "id": "g-iron",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-iron.png",
+   "sourceSize": [
+    1304,
+    1304
+   ],
+   "sourceHash": "5796f9a4e640314f8609bc8a290a051e3c538a5e5334527ba11bdbc3c17bb6d7",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-iron-48.webp",
+     "bytes": 1786,
+     "hash": "ae4db8e99fdb67af648acf0504a849b62f259c5359e6534a99058268f4bd54f3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-iron-96.webp",
+     "bytes": 4434,
+     "hash": "9435cf758b1fa043986b1cc877b658db290bdcd93e720ca21fbeb1933efbb91d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-iron-320.webp",
+     "bytes": 24346,
+     "hash": "50a82aa1f2f44d16d906144c7d54dbadf2b219a7cb1be570f912c6fe7f47c477"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-iron-640.webp",
+     "bytes": 70092,
+     "hash": "969bead216c4cfa349a0a426821555165d89aa62f3ca745c4ecab5dff4deac8b"
+    }
+   ]
+  },
+  {
+   "id": "g-machinery",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-machinery.png",
+   "sourceSize": [
+    1377,
+    1377
+   ],
+   "sourceHash": "106f1a5bf06090a83e7c2fcd52867319e89ff5df773ca317e7901264cf3595c8",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-machinery-48.webp",
+     "bytes": 2390,
+     "hash": "404ef27e385c06462fa0cd16afe82e6a6ad445b5435b1bb3439be6d7d7068cae"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-machinery-96.webp",
+     "bytes": 6306,
+     "hash": "0819a4446d42bb3de8a35c4de565ebf8ac3a4d240dcf8e1d4fb5f05d137f0c54"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-machinery-320.webp",
+     "bytes": 31708,
+     "hash": "9233330a3814b59b2f1ff1cbf8e1665e2c00f5acbab5721a57e5e6807beb5e52"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-machinery-640.webp",
+     "bytes": 83362,
+     "hash": "9b9e86eab868a3ca6ea425a5ca49f2ce562763066ef8df5ccbae6e6ecda4ad76"
+    }
+   ]
+  },
+  {
+   "id": "g-oil",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-oil.png",
+   "sourceSize": [
+    1373,
+    1373
+   ],
+   "sourceHash": "a2e526886c1d6101d91893d1fd2ed6ce5a89de8d517d5e7ac82c44e7068c55db",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-oil-48.webp",
+     "bytes": 1786,
+     "hash": "915d395fc5c2cef6a7859035a752773fa5c1869d2fae5efd75c7c9727a393b8d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-oil-96.webp",
+     "bytes": 4340,
+     "hash": "ca50a4ed42afb9e8c1665230eeb31fd1bbe04b19cc5a3cc0efc8f7a788c9e963"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-oil-320.webp",
+     "bytes": 23978,
+     "hash": "6a03e099fdfa034d4121a342da7c5c8b1caeab16dd9081c993989b03a2d92d50"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-oil-640.webp",
+     "bytes": 69230,
+     "hash": "5e288d32df632835f9c6bf6c207efa925cb404f9f2ef83edc76903fd9b690ce3"
+    }
+   ]
+  },
+  {
+   "id": "g-rubber",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-rubber.png",
+   "sourceSize": [
+    1394,
+    1394
+   ],
+   "sourceHash": "0c34fe92bf0f4ba3257232f7224e52b6714c216cf787029e6f705148f0468581",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-rubber-48.webp",
+     "bytes": 1608,
+     "hash": "9b2c326275d0c0a359b772ee52fb28d1dcc866187ccdfad911a5c3af0f1428a5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-rubber-96.webp",
+     "bytes": 3736,
+     "hash": "b99123aae81921de13a601d010cdd1851a1189b6843f5e28c2ed59e5f5ccd7e4"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-rubber-320.webp",
+     "bytes": 20866,
+     "hash": "c9e878481eb54661642b3e871ba6384a7623af29dde0f0a67ed26363a08fd696"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-rubber-640.webp",
+     "bytes": 59640,
+     "hash": "cf17242e65db977e6a6ecbf1142256f9ef6676cb6c38d71cb47f88846574c4ab"
+    }
+   ]
+  },
+  {
+   "id": "g-steel",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-steel.png",
+   "sourceSize": [
+    1363,
+    1363
+   ],
+   "sourceHash": "84aaa6c3a6115fb801b16e1b221d35529186a53420413fbcaf306a3c7dd2bdba",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-steel-48.webp",
+     "bytes": 1574,
+     "hash": "97ba6a43d2acb743d2d6c5fb04f1feabbb12e1eb6a2a609c14518f7e527e838f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-steel-96.webp",
+     "bytes": 3642,
+     "hash": "ba37826d19bc3e93931968601a5007c53479f599198feda12ebceb518350d655"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-steel-320.webp",
+     "bytes": 17360,
+     "hash": "9ec47eecbcbcc21e69f6762c19db76c44f89f1f04c2f614775a7cf1b29d36392"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-steel-640.webp",
+     "bytes": 46272,
+     "hash": "462b2620f8c562f56beb5f342f14a81aa8e360a8d2ee1929cb654ad56d56c051"
+    }
+   ]
+  },
+  {
+   "id": "g-sulfur",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-sulfur.png",
+   "sourceSize": [
+    1357,
+    1357
+   ],
+   "sourceHash": "fc0657401c5e82a0797f908dbb77272def530cd56b0e398d0727c225712b6c8b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-sulfur-48.webp",
+     "bytes": 1924,
+     "hash": "af76b67874c92504f482927bd8f48436e9a6f6c77c6c04a41f8cc99d2b2a67fe"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-sulfur-96.webp",
+     "bytes": 4610,
+     "hash": "4d3bea8b60dd2c422e61d2a7f8c9488a1d020e8480b3fabfc195d09b67ebefaf"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-sulfur-320.webp",
+     "bytes": 22988,
+     "hash": "d270ecdc4eff231927a4d311be72022b1367c5edfe4eb468c9f35213f8c0aab5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-sulfur-640.webp",
+     "bytes": 65414,
+     "hash": "a3f1477a0f8aa543f744a7bbfb7f3b81c0aabb6cc9668d1a5b6f2db77494218a"
+    }
+   ]
+  },
+  {
+   "id": "g-timber",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-timber.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "6bf6fd1750bbac8d4c10ed4471e08adce118efcc4f9d735039f2e7db55e8f21d",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-timber-48.webp",
+     "bytes": 1870,
+     "hash": "5c1b673c9de9b980034c59f6d7ae9860ae761ab4b6d9cc555445517ac69ea2c0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-timber-96.webp",
+     "bytes": 4638,
+     "hash": "7f6fc739b7ff6288b986263be1676f6bc6af0efd1d76c90f67bf7c110d339f07"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-timber-320.webp",
+     "bytes": 25248,
+     "hash": "00133f4bd02333494ac7422e2539288af68095ced83d36adbe762694cf263ae5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-timber-640.webp",
+     "bytes": 75592,
+     "hash": "45839cfde442c79df33f9f26268fbbe9f39270ec03a7c4cd882e0fba9507125c"
+    }
+   ]
+  },
+  {
+   "id": "g-tools",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-tools.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "528caa9e395fec4ee1ca3a61faf1bc0944f754a4f5fd1accb4e10f52e083bfba",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-tools-48.webp",
+     "bytes": 2246,
+     "hash": "af3998f2a3cd7e6156d3a9d7964ad07afd0b16d81e348fa03a6cb183f1a6de40"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-tools-96.webp",
+     "bytes": 5104,
+     "hash": "df207778879c9fbbe504f480aa76078327bbaaf4590c909b03f1efc32ae61d53"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-tools-320.webp",
+     "bytes": 24230,
+     "hash": "ce0f6cb3418a3c21d4f4a8c0354a6f41afc8befa4efed6c194c95371514bf511"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-tools-640.webp",
+     "bytes": 61704,
+     "hash": "59f1dc3e58e3fa9f6b3a1badbf457c1794dc805c5b684fd72fbad21c5a0bb35a"
+    }
+   ]
+  },
+  {
+   "id": "arch-bullion",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-bullion.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "59959f39320b5d65b2cbb436ceb984c157f205907577ea8b967db43262fbc7e7",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-bullion-320.webp",
+     "bytes": 22892,
+     "hash": "2f585bc3afc857773ca6c150b67efb844b227e52320c61ff5730564a5c531aee"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-bullion-640.webp",
+     "bytes": 86096,
+     "hash": "1c35ff6880430e15daa399d3e8fa3fa17200f87cece58a74c977be1e122155a0"
+    }
+   ]
+  },
+  {
+   "id": "arch-counting",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-counting.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "e57646452f729492081045c1512cd57408e87ca1dc84d47a15fa0f56d140e906",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-counting-320.webp",
+     "bytes": 20476,
+     "hash": "153ffbf995185224716d795cd2404872e2b388c7c074a23a544b923d31a071e3"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-counting-640.webp",
+     "bytes": 80050,
+     "hash": "af65b6f5407996ad69c591933cf821771fb3b9b5b1b7f0052a1851ca6f20776b"
+    }
+   ]
+  },
+  {
+   "id": "arch-forge",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-forge.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "11775c96bb778baff9fb5a24201f58398105aa98580669a171d6f4451fdb3d5b",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-forge-320.webp",
+     "bytes": 14240,
+     "hash": "ba31321463770b2eefecb1a57e5045bd33a97709b100ec2e3390c314ce87b641"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-forge-640.webp",
+     "bytes": 51162,
+     "hash": "eff542592244d1da5ae59ecd8b11dce5356d9f11f2b523c53d9bdc10b53ecb89"
+    }
+   ]
+  },
+  {
+   "id": "arch-frontier",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-frontier.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "80b0967bc417fa0e035b4e198e5ed70ec66a96c2dbaa8cdf909298ead68f87dc",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-frontier-320.webp",
+     "bytes": 15670,
+     "hash": "a8615fe1e7c0bf75923bc1b77c8c33cbc12bc3e4822a51435b40b5df771c8a42"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-frontier-640.webp",
+     "bytes": 59296,
+     "hash": "f61af4bf31e74fb60ca5059b0bc91def6b05fde4d870ce2cef158a14b09fe38c"
+    }
+   ]
+  },
+  {
+   "id": "arch-granary",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-granary.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "cfcda5770ff5f43d32789e043be01a2367162df317eea8c308396221546c10b6",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-granary-320.webp",
+     "bytes": 21710,
+     "hash": "8cddb7a9bd51f3c9498c031cfd6edc64dfe3af2584a517e0cc01968b25bb1850"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-granary-640.webp",
+     "bytes": 78464,
+     "hash": "5e8561664f05cdaa442bc7c3badf07c956b83bb7dc84d736ac335bc8ffebfb02"
+    }
+   ]
+  },
+  {
+   "id": "arch-lyceum",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-lyceum.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "667d339a1688aaebda1ccf78e3a7e4d213e514d1175fd5b7e7ad36f6a71f640d",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-lyceum-320.webp",
+     "bytes": 20222,
+     "hash": "ed22ba3cc9e04dbc8178015a6de4ddaf9d53c944b3444cb6ab85fc5b98041f41"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-lyceum-640.webp",
+     "bytes": 76778,
+     "hash": "f3acc37cc6c7fe81a921e519d3bffe20dfe24240c72a255386f368bfc8efa934"
+    }
+   ]
+  },
+  {
+   "id": "arch-merchant",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-merchant.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "d668fd08db07e1150642b1f823c5b090810e46e02c6a684001d05aea750d811d",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-merchant-320.webp",
+     "bytes": 22368,
+     "hash": "a06d5307e24cd2714d047df97ddc35a3a14efa94d342db2088c02d72077caa9c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-merchant-640.webp",
+     "bytes": 83940,
+     "hash": "eda81503d516662970e9e42a0bdae2e7c13d21d1645605c9a6acf035dc1f03b5"
+    }
+   ]
+  },
+  {
+   "id": "arch-planter",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-planter.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "260810b2a105135bf351a06a5589fbe4e226f76a5e12327ed392bde4326838b6",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-planter-320.webp",
+     "bytes": 21064,
+     "hash": "4bbc108ed62d098b92ba10707b4ead59d00912647ace733471aafbd9cb9a3865"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-planter-640.webp",
+     "bytes": 72260,
+     "hash": "ba90fa2966086bed415866ccd34713e84ad67c1574482c0d6adc727d9046557a"
+    }
+   ]
+  },
+  {
+   "id": "arch-teeming",
+   "category": "nations",
+   "alpha": false,
+   "source": "nations/arch-teeming.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "01ff03398d3091e3f5eb2a576baf36a959c193968138a4cf242bcb2f6c7a0bde",
+   "settings": "dd60b534eb738be1",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 213,
+     "file": "nations/arch-teeming-320.webp",
+     "bytes": 25126,
+     "hash": "76e43d5e7b300d45a994d8746c2e9731ed1ef6769cbc7964a3f49489ee82e62e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 427,
+     "file": "nations/arch-teeming-640.webp",
+     "bytes": 91394,
+     "hash": "7c903e238136a4b4bf377f5412ed26aaf15a5bf9f807c1bef3a74da87872dc78"
+    }
+   ]
+  },
+  {
+   "id": "title",
+   "category": "title",
+   "alpha": false,
+   "source": "title/title.png",
+   "sourceSize": [
+    1672,
+    941
+   ],
+   "sourceHash": "8ac8a714cb0eaec240cf658779a92f31ea6cdc9f9a82af072fd5d2fff549d113",
+   "settings": "636d1038672f6a8c",
+   "files": [
+    {
+     "use": "title",
+     "scale": 1,
+     "width": 1280,
+     "height": 720,
+     "file": "title/title-1280.webp",
+     "bytes": 280504,
+     "hash": "c2cc66c7da667f00826c89707473f116777632ea0131e1ccdcb98949efa8f611"
+    },
+    {
+     "use": "title",
+     "scale": 2,
+     "width": 1672,
+     "height": 941,
+     "file": "title/title-1672.webp",
+     "bytes": 431294,
+     "hash": "508dc98c6fc51cc64a8e12c768ce9ebdc90cf1a829eaa71890c1ff3539e6c21b",
+     "capped": 1920
+    }
+   ]
+  }
+ ]
+}

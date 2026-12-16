@@ -1,0 +1,18 @@
+{
+  "table": "professions",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/professions.md",
+  "rows": [
+    {"id":"cottagers","name":"Cottagers","code":"Co","order":1,"source":"professions.md:27","who":"Families on own or common plots; plot-bound growers up to market-selling yeomen (D1)","education":"none","wageMultiplier":0.8,"wageNote":"0.8 (plot income; rises with surplus sold)","literacy":"20% / 5%","share1836":0.35,"owner":false},
+    {"id":"farmhands","name":"Farmhands","code":"Fa","order":2,"source":"professions.md:28","who":"Wage workers on estates, plantations, timber camps","education":"none","wageMultiplier":1,"literacy":"15% / 4%","share1836":0.24,"owner":false},
+    {"id":"servants","name":"Servants","code":"Sv","order":3,"source":"professions.md:29","who":"Maids, cooks, grooms, footmen, hired girls","education":"none","wageMultiplier":0.9,"wageNote":"0.9 plus board (food and a bed from the employer)","literacy":"15% / 5%","share1836":0.04,"owner":false},
+    {"id":"hands","name":"Hands","code":"Ha","order":4,"source":"professions.md:30","who":"General labour: diggers, carters, dockers, miners, builders","education":"none","wageMultiplier":1.15,"literacy":"15% / 5%","share1836":0.18,"owner":false},
+    {"id":"operatives","name":"Operatives","code":"Op","order":5,"source":"professions.md:31","who":"Factory floor, tending machines","education":"none; 4 weeks' training","wageMultiplier":1.3,"literacy":"25% / 8%","share1836":0.06,"owner":false},
+    {"id":"mechanics","name":"Mechanics","code":"Me","order":6,"source":"professions.md:32","who":"Fitters, smiths, drivers, engineers","education":"literate + 26 weeks' apprenticeship (13 with a Trade school)","wageMultiplier":2.2,"literacy":"70% / 40%","share1836":0.02,"owner":false},
+    {"id":"bookkeepers","name":"Bookkeepers","code":"Bk","order":7,"source":"professions.md:33","who":"Clerks, counting houses, state offices","education":"literate","wageMultiplier":1.8,"literacy":"100% (gate)","share1836":0.03,"owner":false},
+    {"id":"merchants","name":"Merchants","code":"Mr","order":8,"source":"professions.md:34","who":"Traders, dealers, shopkeepers","education":"literate","wageMultiplier":2,"literacy":"65% / 35%","share1836":0.04,"owner":false},
+    {"id":"professionals","name":"Professionals","code":"Pf","order":9,"source":"professions.md:35","who":"Teachers, doctors, surveyors, scientists","education":"literate + a university place","wageMultiplier":3,"literacy":"95%","share1836":0.015,"owner":false},
+    {"id":"proprietors","name":"Proprietors","code":"Pr","order":10,"source":"professions.md:36","who":"Owners of works, mines, banks, shipping","education":"by ownership (savings buy shares)","wageMultiplier":null,"wageNote":"no wage: dividends, about 8–20× per head","literacy":"75% / 50%","share1836":0.01,"owner":true},
+    {"id":"gentry","name":"Gentry","code":"Ge","order":11,"source":"professions.md:37","who":"Owners of land and estates","education":"by ownership (land)","wageMultiplier":null,"wageNote":"no wage: rents, about 6–15× per head","literacy":"80% / 60%","share1836":0.015,"owner":true}
+  ]
+}

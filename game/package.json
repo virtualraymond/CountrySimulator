@@ -1,0 +1,12 @@
+{
+  "name": "ledger-of-nations-v2",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ledger of Nations v2: simulation core, tables, harness and web build",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "harness": "node harness/run.js --all"
+  }
+}

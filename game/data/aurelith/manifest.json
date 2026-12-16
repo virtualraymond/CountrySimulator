@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "tools/md2json.js",
+  "tables": [
+    "nations",
+    "states",
+    "legs"
+  ]
+}

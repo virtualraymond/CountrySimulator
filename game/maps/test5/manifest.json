@@ -1,0 +1,10 @@
+{
+ "schemaVersion": 1,
+ "tables": [
+  "nations",
+  "states",
+  "legs",
+  "startBuildings",
+  "startFlows"
+ ]
+}

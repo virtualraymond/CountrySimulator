@@ -1,0 +1,130 @@
+{
+ "scenario": "skeleton_mid12",
+ "tablesHash": "95b362ffadc1694f",
+ "startYear": 1836,
+ "recorded": "2026-12-16",
+ "seeds": {
+  "1": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "bf28dfd39740b826"
+    },
+    {
+     "year": 1837,
+     "hash": "8b1c1bf8ae08e2af"
+    },
+    {
+     "year": 1838,
+     "hash": "783ff835069772a0"
+    },
+    {
+     "year": 1839,
+     "hash": "efd38b82c9ab0e69"
+    },
+    {
+     "year": 1840,
+     "hash": "872d1044d035f535"
+    }
+   ],
+   "series": {
+    "year": [
+     1836,
+     1837,
+     1838,
+     1839,
+     1840
+    ],
+    "priceIndex": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "priceGap": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "stocks": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "unemployment": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  "2": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "8e5fa700e4353bf9"
+    },
+    {
+     "year": 1837,
+     "hash": "fce9cc338f1ca3b8"
+    },
+    {
+     "year": 1838,
+     "hash": "df06d2d06f2ca183"
+    },
+    {
+     "year": 1839,
+     "hash": "2c34ec190f618a7e"
+    },
+    {
+     "year": 1840,
+     "hash": "943749c4820a3d6e"
+    }
+   ],
+   "series": {
+    "year": [
+     1836,
+     1837,
+     1838,
+     1839,
+     1840
+    ],
+    "priceIndex": [
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "priceGap": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "stocks": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "unemployment": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  }
+ }
+}

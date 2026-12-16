@@ -1,0 +1,16 @@
+{
+  "table": "nations",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/map.md",
+  "rows": [
+    {"id":"yorsevholm","num":0,"name":"Free City of Yorsevholm","source":"map.md:51","archetype":"counting_house_republic","capital":"elelard","stateCount":5,"pop":3996,"literacy":0.4,"currency":"tally","rate":1.2,"monetaryStandard":"Gold standard","treasury":1470},
+    {"id":"wensolmark","num":1,"name":"Commonwealth of Wensolmark","source":"map.md:52","archetype":"merchant_admiralty","capital":"tirlunith","stateCount":6,"pop":4641,"literacy":0.3,"currency":"keel","rate":1,"monetaryStandard":"Bimetallic","treasury":1230},
+    {"id":"ulith","num":2,"name":"Grand Duchy of Ulith","source":"map.md:53","archetype":"granary_crown","capital":"yorwenard","stateCount":6,"pop":4256,"literacy":0.2,"currency":"sheaf","rate":0.9,"monetaryStandard":"Silver","treasury":1110},
+    {"id":"ranova","num":3,"name":"Electorate of Ranova","source":"map.md:54","archetype":"lyceum_realm","capital":"valquinvale","stateCount":6,"pop":4258,"literacy":0.45,"currency":"quill","rate":1,"monetaryStandard":"Silver","treasury":1110},
+    {"id":"rosrosmark","num":4,"name":"Empire of Rosrosmark","source":"map.md:55","archetype":"teeming_empire","capital":"jorholm","stateCount":10,"pop":7208,"literacy":0.1,"currency":"lantern","rate":0.5,"monetaryStandard":"Silver","treasury":400},
+    {"id":"cascoren","num":5,"name":"Union of Cascoren","source":"map.md:56","archetype":"frontier_union","capital":"jorosum","stateCount":5,"pop":3141,"literacy":0.22,"currency":"scrip","rate":1,"monetaryStandard":"Bimetallic","treasury":1650},
+    {"id":"joror","num":6,"name":"Republic of Joror","source":"map.md:57","archetype":"planters_republic","capital":"garbrisund","stateCount":6,"pop":4418,"literacy":0.08,"currency":"bale","rate":0.9,"monetaryStandard":"Bimetallic","treasury":1180},
+    {"id":"roslunsund","num":7,"name":"Principality of Roslunsund","source":"map.md:58","archetype":"bullion_state","capital":"dorvale","stateCount":7,"pop":4835,"literacy":0.18,"currency":"lode","rate":1.1,"monetaryStandard":"Gold standard","treasury":1390},
+    {"id":"tirholm","num":8,"name":"Kingdom of Tirholm","source":"map.md:59","archetype":"forge_kingdom","capital":"ethay","stateCount":6,"pop":3463,"literacy":0.25,"currency":"anvil","rate":0.8,"monetaryStandard":"Silver","treasury":1380}
+  ]
+}

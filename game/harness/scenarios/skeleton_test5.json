@@ -1,0 +1,22 @@
+{
+  "name": "skeleton_test5",
+  "about": "Phase 0: the empty core tick on the 5-state test map. Ledger holds, deterministic, inside the time budget.",
+  "map": "test5",
+  "fallbackMap": "fixture",
+  "tables": "maps/testmodel",
+  "startYear": 1836,
+  "years": 2,
+  "seeds": [1, 2, 3],
+  "switches": {},
+  "acts": [ { "week": 10, "kind": "noop_probe_act", "nation": null, "args": {} } ],
+  "repeatSeeds": 1,
+  "checks": [
+    { "id": "ledger holds", "metric": "ledger.breaks", "max": 0 },
+    { "id": "ran every week", "metric": "run.completed", "equals": true },
+    { "id": "same seed same trace", "metric": "determinism.repeatMatches", "equals": true },
+    { "id": "golden trace", "metric": "golden.matches", "equals": true },
+    { "id": "month budget", "metric": "tick.msPerMonth.max", "max": 250 },
+    { "id": "week budget", "metric": "tick.msPerWeek.max", "max": 60 },
+    { "id": "unemployment band", "metric": "unemployment.avg", "min": 0.03, "max": 0.10, "over": "mean" }
+  ]
+}

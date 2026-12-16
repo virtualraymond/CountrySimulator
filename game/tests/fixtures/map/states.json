@@ -1,0 +1,5 @@
+{ "table": "states", "schemaVersion": 1, "rows": [
+  { "id": "state_1", "nation": "nation_a" },
+  { "id": "state_2", "nation": "nation_a" },
+  { "id": "state_3", "nation": "nation_b" }
+] }

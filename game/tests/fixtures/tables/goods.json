@@ -1,0 +1,5 @@
+{ "table": "goods", "schemaVersion": 1, "rows": [
+  { "id": "grain", "basePrice": 20 },
+  { "id": "coal", "basePrice": 30 },
+  { "id": "iron", "basePrice": 40 }
+] }
