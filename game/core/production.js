@@ -15,6 +15,7 @@ import * as stocks from './market/stocks.js';
 import { CLS } from './market/rationing.js';
 import { at, listServices } from './state.js';
 import { wageWeek } from './households_stub.js';
+import * as firms from './finance/firms.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -264,6 +265,7 @@ export function plan(ctx) {
   const nG = world.dims.nGoods;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b], r = recipes[b], main = mainOutput(r);
+    if (bd.mothballed || bd.closed) { bd.run = 0; continue; } // Phase 3 firms: mothballed / scrapped stay idle
     let run = 1, hw = 0;
     if (main) {
       const g = main.item.idx;
@@ -516,10 +518,12 @@ export function settle(ctx) {
     bd.sales = bd.sales == null ? sold : bd.sales + GLUT.SALES_EMA * (sold - bd.sales);
     const buffer = BUFFER_WEEKS * costs;
     if (bd.cash > buffer) {
-      pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, bd.cash - buffer);
+      const own = world.fin ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n }; // Phase 3: state-owned after a sale
+      pay(world, HOLDER.BUILDING, b, own.type, own.id, bd.cash - buffer);
     } else if (bd.cash < 0) {
-      const amount = -bd.cash;
-      pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
+      // Phase 3 (finance on): owners (never below 0) -> overdraft -> arrears (core/finance/CONTRACTS.md s.2 clearing 5)
+      const amount = world.fin ? firms.cover(ctx, b, -bd.cash) : -bd.cash;
+      if (!world.fin) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + a.profit;
     }

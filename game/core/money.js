@@ -23,6 +23,7 @@ export function cashCell(world, type, id) {
     case HOLDER.OWNERS: return { obj: world.nations.ownersCash, key: id };
     case HOLDER.TREASURY: return { obj: world.nations.treasury, key: id };
     case HOLDER.TRADER: return { obj: world.trade.cash, key: id };
+    case HOLDER.SITE: return { obj: world.sites[id], key: 'cash' };          // Phase 3: building sites (own nation)
     case HOLDER.OVERSEAS: return { obj: world.continent.overseas.purse, key: id };
     default: throw new Error(`money: holder type ${type} has no cash in Phase 1`);
   }
@@ -54,6 +55,7 @@ export function moneyTotal(world) {
   const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
   for (let n = 0; n < own.length; n++) t += (own[n] + tre[n] + (tr ? tr[n] : 0)) * pn(n);
   for (const b of world.buildings) t += b.cash * pn(nat[b.state]);
+  if (world.sites) for (const st of world.sites) t += st.cash * pn(st.nation);
   const purse = world.continent?.overseas?.purse;
   if (purse) for (let r = 0; r < purse.length; r++) t += purse[r];
   return t;
@@ -67,6 +69,7 @@ export function nationCash(world) {
   const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
   for (let n = 0; n < out.length; n++) out[n] += own[n] + tre[n] + (tr ? tr[n] : 0);
   for (const b of world.buildings) out[nat[b.state]] += b.cash;
+  if (world.sites) for (const st of world.sites) out[st.nation] += st.cash;
   return out;
 }
 

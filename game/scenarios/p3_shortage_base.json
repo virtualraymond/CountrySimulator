@@ -1,0 +1,97 @@
+{
+  "about": "Phase 3 (e) baseline for p3_shortage.json, money.md s.6: t5_a's investors see farm profits of 12 a unit a month in t5_a0 and t5_a2 (return ~0.18 against a hurdle of ~0.126); iron, the only construction input on test maps, is plentiful where the farms are built (3,000 held by an ironworks in t5_a0 and in t5_a2), so the shortage signal stays 0 and projects start. The treasury has a standing order for 30 iron a week in each of the two states (in both files), so iron has buyers from week 0 and its fill rate is known at the first month end.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:ironworks",
+        "type": "ironworks",
+        "state": "t5_a0",
+        "capacity": 20
+      },
+      {
+        "op": "add",
+        "id": "t5_a2:ironworks",
+        "type": "ironworks",
+        "state": "t5_a2",
+        "capacity": 20
+      }
+    ],
+    "stocks": [
+      {
+        "state": "t5_a0",
+        "good": "iron",
+        "qty": 3000,
+        "owner": "t5_a0:ironworks"
+      },
+      {
+        "state": "t5_a2",
+        "good": "iron",
+        "qty": 3000,
+        "owner": "t5_a2:ironworks"
+      }
+    ],
+    "profits": [
+      {
+        "state": "t5_a0",
+        "type": "farm",
+        "perUnit": 12
+      },
+      {
+        "state": "t5_a2",
+        "type": "farm",
+        "perUnit": 12
+      }
+    ],
+    "laws": {
+      "t5_a": {
+        "storeOrders": [
+          {
+            "state": "t5_a0",
+            "good": "iron",
+            "qtyWeek": 30
+          },
+          {
+            "state": "t5_a2",
+            "good": "iron",
+            "qtyWeek": 30
+          }
+        ]
+      }
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "markets.price[t5_a0][iron]",
+      "markets.fill[t5_a0][iron]",
+      "invest.fillLast[t5_a0][iron]",
+      "invest.priceLast[t5_a0][iron]",
+      "markets.fill[t5_a2][iron]",
+      "sites.started[t5_a0]",
+      "sites.started[t5_a2]",
+      "sites.started[t5_a]",
+      "reasons.invest.hold"
+    ],
+    "reasons": {
+      "kinds": [
+        "invest"
+      ],
+      "limit": 10,
+      "to": 7
+    }
+  },
+  "expect": [
+    {
+      "name": "farm projects start in t5_a0 and t5_a2 at the first month end",
+      "expect": "sites.started[t5_a0] + sites.started[t5_a2] >= 2 at week 3"
+    },
+    {
+      "name": "no shortage: iron filled",
+      "expect": "invest.fillLast[t5_a0][iron] == 1 at week 3"
+    }
+  ]
+}

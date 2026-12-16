@@ -1,0 +1,313 @@
+// Government bonds: issue, buyers, yield and risk premium, coupons, repayment, default (Phase 3, package D).
+// Contract: core/finance/CONTRACTS.md s.2 (stage 6.4), s.3. Spec: money.md s.12, capital.md s.6.4 (rate, soft debt
+// ceilings ~0.5 / ~0.8 x yearly output, visible interest, repayment pace, default). The public works programme that
+// spends the bonds is Phase 5; the bonds themselves are here. Bonds bought by banks create deposits (BOND_BUY);
+// bonds bought by owners are plain payments; foreign banks ship metal (currency.shipMetal).
+
+import * as banks from './banks.js';
+import * as currency from './currency.js';
+import { OP } from './banks.js';
+import { GATE, hasTech } from './centralbank.js';
+import { HOLDER, pay } from '../money.js';
+
+/** Bond constants (money s.12; PROVISIONAL values, tune in build). Rates yearly. */
+export const BOND = Object.freeze({
+  KINDS: Object.freeze({ '10y': 520, '20y': 1040, perpetual: 0 }),   // term in weeks (0 = never redeemed)
+  BASE: 0.005,              // premium 0.5%
+  PER_REVENUE_HALF: 0.01,   // +1% per 50% that debt exceeds one year's revenue
+  PER_DEFAULT: 0.03,        // +3% per default in the last 30 years
+  DEFAULT_YEARS: 30,
+  LOW_CONF: 0.02, LOW_CONF_BELOW: 30, // +2% if confidence < 30
+  PAPER: 0.015, GOLD: -0.005,         // +1.5% Paper money, -0.5% gold standard
+  CEILING: 0.5, STEP_PER_TENTH: 0.01, // above 0.5 x yearly output: +1 point per 0.1 x output
+  CRISIS: 0.8,              // above 0.8 x yearly output: tax-crisis event
+  DEFAULT_SERVICE: 0.40,    // default when debt service passes 40% of revenue, or a week's service cannot be paid
+  RESCHEDULE: Object.freeze({ loss: 0.20, premium: 0.03 }),
+  PARTIAL: Object.freeze({ loss: 0.50, premium: 0.06 }),
+  FULL_BAN_YEARS: 15,
+  AI_REPAY_MONTH: 0.015,    // AI repayment pace in good years: 1.5% of the debt a month
+});
+
+// ---------------------------------------------------------------- pure helpers (DONE)
+
+/**
+ * debtStep(debtToOutput) -> extra premium above the soft ceiling: +1 point per 0.1 x output above 0.5. DONE.
+ * Continuous (0.65 x output -> +1.5 points).
+ */
+export const debtStep = (ratio) => (ratio > BOND.CEILING ? BOND.STEP_PER_TENTH * (ratio - BOND.CEILING) / 0.1 : 0);
+
+/**
+ * riskPremium({ debt, revenue, output, defaults30, conf, standard }) -> { total, parts }. DONE (money s.12).
+ * parts: base 0.5%; debt_level = 1% x max(0, debt/revenue - 1) / 0.5; past_default 3% each; low_conf 2% (< 30);
+ * standard +1.5% paper / -0.5% gold (standard: currency.STANDARD index, 3 paper, 2 gold); debt_step (debtStep).
+ * parts are kept for the ledger line "5.8% = 3.5% base + 1.4% debt level + 0.9% past default".
+ */
+export function riskPremium({ debt, revenue, output, defaults30 = 0, conf = 60, standard = 2 }) {
+  const parts = {
+    base: BOND.BASE,
+    debt_level: revenue > 0 ? BOND.PER_REVENUE_HALF * Math.max(0, debt / revenue - 1) / 0.5 : 0,
+    past_default: BOND.PER_DEFAULT * defaults30,
+    low_conf: conf < BOND.LOW_CONF_BELOW ? BOND.LOW_CONF : 0,
+    standard: standard === 3 ? BOND.PAPER : standard === 2 ? BOND.GOLD : 0,
+    debt_step: output > 0 ? debtStep(debt / output) : 0,
+  };
+  let total = 0;
+  for (const k of Object.keys(parts)) total += parts[k];
+  return { total, parts };
+}
+
+/** factors(obj) -> reason 'because' list [{ factor, value }] (ARCHITECTURE.md reason records), in key order. */
+const factors = (o) => Object.entries(o).map(([factor, value]) => ({ factor, value }));
+
+/** bondRate(bankRate, premium) -> coupon rate of a new bond. DONE. */
+export const bondRate = (bankRate, premium) => bankRate + premium;
+
+/** taxCrisis(debt, output) -> true above 0.8 x yearly output. DONE. */
+export const taxCrisis = (debt, output) => output > 0 && debt / output > BOND.CRISIS;
+
+/** mustDefault({ serviceYear, revenueYear, paidWeek }) -> service > 40% of revenue, or this week's service unpaid. DONE. */
+export const mustDefault = ({ serviceYear, revenueYear, paidWeek = true }) =>
+  !paidWeek || (revenueYear > 0 && serviceYear / revenueYear > BOND.DEFAULT_SERVICE);
+
+// ---------------------------------------------------------------- world state and stage functions
+
+const WEEKS_YEAR = 52;
+const OWNERS_SHARE_CAP = 0.15;          // owners' pool buys at most 15% of its cash (capital s.3.4 monthly commit)
+const DEFAULT_COOLDOWN = 52;            // PROVISIONAL: no second default test within a year of a default
+const LOSS = Object.freeze({ reschedule: BOND.RESCHEDULE.loss, partial: BOND.PARTIAL.loss, full: 1 });
+const ACT = Object.freeze({ reschedule: 'reschedule', partial: 'partial_default', full: 'default' });
+
+const nid = (ctx, n) => ctx.tables.nations?.rows?.[n]?.id ?? n;
+const parOf = (world, n) => world.nations.par?.[n] || 1;
+
+/** init(world, tables): credit.bonds = [], credit.defaults = []; nations.debt / revenueYear / outputYear / premium F64 (reports). */
+export function init(world, tables) {
+  const nN = world.dims.nNations, nat = world.nations;
+  world.credit ??= {};
+  world.credit.bonds = [];
+  world.credit.defaults = [];
+  world.credit.nextId ??= 1;
+  nat.debt = new Float64Array(nN);          // face of bonds outstanding, own currency
+  nat.revenueYear = new Float64Array(nN);   // treasury revenue over the last 52 weeks (annualised while < 1 year)
+  nat.outputYear = new Float64Array(nN);    // value added of the nation's buildings over the last 52 weeks (same)
+  nat.premium = new Float64Array(nN).fill(riskPremium({ debt: 0, revenue: 0, output: 0 }).total);
+  // contract additions (reports and memory, plain data):
+  nat.revRing = new Float64Array(nN * WEEKS_YEAR);
+  nat.outRing = new Float64Array(nN * WEEKS_YEAR);
+  nat.revSum = new Float64Array(nN);        // raw sums over the ring
+  nat.outSum = new Float64Array(nN);
+  nat.ringWeeks = 0;                        // weeks recorded (annualises the first year)
+  nat.serviceYear = new Float64Array(nN);   // interest + principal falling due a year
+  nat.taxCrisis = new Uint8Array(nN);       // above 0.8 x output (alert on change)
+  nat.unpaid = new Uint8Array(nN);          // a week this month whose service could not be paid
+  nat.bondBanUntil = new Int32Array(nN).fill(-1); // full default: no foreign lending until this week
+  nat.lastDefault = new Int32Array(nN).fill(-1e9);
+}
+
+/** defaults30(world, n) -> defaults of nation n in the last 30 years (premium memory). */
+export function defaults30(world, n) {
+  const since = world.week - BOND.DEFAULT_YEARS * WEEKS_YEAR;
+  let k = 0;
+  for (const d of world.credit.defaults) if (d.nation === n && d.week > since) k++;
+  return k;
+}
+
+/** premiumOf(world, n) -> riskPremium for nation n now (debt, revenue, output, defaults, conf, standard). */
+export function premiumOf(world, n) {
+  const nat = world.nations;
+  return riskPremium({ debt: nat.debt[n], revenue: nat.revenueYear[n], output: nat.outputYear[n],
+    defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2 });
+}
+
+/** foreignRoom(world, tables, m, n) -> how much (m's currency) bank m may still put into nation n's bonds. */
+function foreignRoom(world, tables, m, n) {
+  const b = world.banks, cr = world.credit;
+  if (!hasTech(world, tables, m, GATE.BONDS_ABROAD)) return 0;
+  if (cr.controls?.[m] || cr.controls?.[n]) return 0;
+  if (world.nations.bondBanUntil[n] > world.week) return 0;
+  const room = banks.roomOf(world, m, tables);
+  if (!(room > 0)) return 0;
+  const lim = cr.foreignLimit?.[m] ?? 0.2;
+  const abroad = (b.foreign[m] ?? 0) + (b.foreignBonds[m] ?? 0);
+  const total = abroad + (b.loans[m] ?? 0) + (b.bondsHeld[m] ?? 0);
+  const byLimit = lim < 1 ? (lim * total - abroad) / (1 - lim) : Infinity;
+  return Math.max(0, Math.min(room, byLimit));
+}
+
+function newBond(ctx, n, kind, face, rate, holderType, holder, purpose) {
+  const cr = ctx.world.credit;
+  const bond = { id: cr.nextId++, issuer: n, kind, face, rate, start: ctx.world.week, term: BOND.KINDS[kind],
+    holderType, holder, purpose };
+  cr.bonds.push(bond);
+  ctx.world.nations.debt[n] += face;
+  return bond;
+}
+
+/**
+ * issue(ctx, n, { face, kind, purpose }) -> bond ids. Rate = bondRate(bankRateOf(n), premium). Buyers in order:
+ * home banks up to their room (BOND_BUY), owners' pool up to 15% of its cash (pay OWNERS -> TREASURY), foreign
+ * banks with T-39 and room (shipMetal + BOND_BUY at the foreign bank) unless n is banned (full default < 15 years).
+ * Unsold part: the treasury stays short (Phase 5 forced budget). Reason 'issue'.
+ * Foreign bank m: shipMetal(m -> n, f x par[n]) then bankOp(ctx, m, BOND_BUY, TREASURY, n, f, bond); bankOp books
+ * deposits / flows at the holder's nation n and foreignBonds (x fx) at m (contract fix, s.4.3 "bonds likewise").
+ */
+export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) {
+  const { world, tables } = ctx;
+  if (!(face > 0) || BOND.KINDS[kind] === undefined) return [];
+  const prem = premiumOf(world, n);
+  const rate = bondRate(banks.bankRateOf(world, n), prem.total);
+  const ids = [];
+  let left = face;
+  // 1. home banks (a bank buying a bond is a loan to the treasury: deposits are created)
+  const room = banks.roomOf(world, n, tables);
+  if (left > 0 && room > 0) {
+    const f = Math.min(left, room);
+    const bond = newBond(ctx, n, kind, f, rate, 'bank', n, purpose);
+    banks.bankOp(ctx, n, OP.BOND_BUY, HOLDER.TREASURY, n, f, bond);
+    ids.push(bond.id); left -= f;
+  }
+  // 2. the owners' pool (crowding out building): a plain payment
+  const own = world.nations.ownersCash[n];
+  if (left > 0 && own > 0) {
+    const f = Math.min(left, OWNERS_SHARE_CAP * own);
+    if (f > 0) {
+      const bond = newBond(ctx, n, kind, f, rate, 'owners', n, purpose);
+      pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, f);
+      ids.push(bond.id); left -= f;
+    }
+  }
+  // 3. foreign banks (T-39, room, foreign limit, no controls, no ban), in nation order
+  for (let m = 0; m < world.dims.nNations && left > 0; m++) {
+    if (m === n) continue;
+    const fx = parOf(world, n) / parOf(world, m);          // m's currency per unit of n's
+    const f = Math.min(left, foreignRoom(world, tables, m, n) / fx);
+    if (!(f > 0)) continue;
+    const bond = newBond(ctx, n, kind, f, rate, 'foreign', m, purpose);
+    currency.shipMetal(ctx, m, n, f * parOf(world, n));
+    banks.bankOp(ctx, m, OP.BOND_BUY, HOLDER.TREASURY, n, f, bond);
+    ids.push(bond.id); left -= f;
+  }
+  const nat = world.nations;
+  ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: 'issue', amount: face - left,
+    because: factors({ premium: prem.total, ...Object.fromEntries(Object.entries(prem.parts).map(([k, v]) => [`premium_${k}`, v])),
+      rate, kind, purpose, unsold: left,
+      debt_output: nat.outputYear[n] > 0 ? nat.debt[n] / nat.outputYear[n] : null,
+      service_revenue: nat.revenueYear[n] > 0 ? nat.serviceYear[n] / nat.revenueYear[n] : null }) });
+  return ids;
+}
+
+/** payHolder(ctx, bond, amount, op): coupon or redemption to the bond's holder (treasury of the issuer pays). */
+function payHolder(ctx, bond, amount, op) {
+  if (!(amount > 0)) return;
+  const { world } = ctx, n = bond.issuer;
+  if (bond.holderType === 'bank') banks.bankOp(ctx, n, op, HOLDER.TREASURY, n, amount, bond);
+  else if (bond.holderType === 'owners') pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, bond.holder, amount);
+  else {                                   // foreign bank: metal ships back, then the op at the holder bank
+    currency.shipMetal(ctx, n, bond.holder, amount * parOf(world, n));
+    banks.bankOp(ctx, bond.holder, op, HOLDER.TREASURY, n, amount, bond);
+  }
+}
+
+/**
+ * recordWeek(world): this week's treasury revenue (Phase 3: tariff revenue, PROVISIONAL until taxes in Phase 5) and
+ * value added (building revenue - inputs) into the 52-week rings; revenueYear / outputYear = sums x 52 / weeks seen.
+ */
+function recordWeek(world) {
+  const nat = world.nations, nN = world.dims.nNations, slot = world.week % WEEKS_YEAR;
+  const out = new Float64Array(nN), nation = world.states.nation;
+  for (const b of world.buildings) {
+    const a = b.acct;
+    if (a) out[nation[b.state]] += a.revenue - a.inputs;
+  }
+  nat.ringWeeks = Math.min(WEEKS_YEAR, nat.ringWeeks + 1);
+  const scale = WEEKS_YEAR / nat.ringWeeks;
+  for (let n = 0; n < nN; n++) {
+    const i = n * WEEKS_YEAR + slot;
+    const rev = nat.tariffWeek?.[n] ?? 0;
+    nat.revSum[n] += rev - nat.revRing[i]; nat.revRing[i] = rev;
+    nat.outSum[n] += out[n] - nat.outRing[i]; nat.outRing[i] = out[n];
+    nat.revenueYear[n] = nat.revSum[n] * scale;
+    nat.outputYear[n] = nat.outSum[n] * scale;
+  }
+}
+
+/**
+ * weekly(ctx): stage 6.4. Coupons (rate/52 x face) and redemptions due, treasury -> holders (COUPON / REDEEM for
+ * banks, pay / payAcross for owners and foreign); treasury < 0 -> issue('10y', purpose 'deficit'); month end:
+ * debt, premium, taxCrisis alert, mustDefault -> default (AI chooses reschedule; player gets the event in Phase 5).
+ * Coupons are paid in full (the treasury may dip below 0) and refinanced the same week; a week whose deficit could
+ * not be sold counts as unpaid service (mustDefault's paidWeek).
+ */
+export function weekly(ctx) {
+  const { world, date } = ctx, cr = world.credit, nat = world.nations;
+  if (!cr?.bonds) return;
+  const nN = world.dims.nNations, week = world.week;
+  recordWeek(world);
+  const due = new Uint8Array(nN);
+  nat.serviceYear.fill(0);
+  let spent = false;
+  for (const bond of cr.bonds) {
+    if (!(bond.face > 0)) { spent = true; continue; }
+    const n = bond.issuer;
+    payHolder(ctx, bond, bond.rate / WEEKS_YEAR * bond.face, OP.COUPON);
+    due[n] = 1;
+    if (bond.term > 0 && week >= bond.start + bond.term) {
+      payHolder(ctx, bond, bond.face, OP.REDEEM);
+      nat.debt[n] -= bond.face; bond.face = 0; spent = true;
+      continue;
+    }
+    nat.serviceYear[n] += bond.face * (bond.rate + (bond.term > 0 ? WEEKS_YEAR / bond.term : 0));
+  }
+  if (spent) cr.bonds = cr.bonds.filter((b) => b.face > 0);
+  for (let n = 0; n < nN; n++) {
+    const short = -nat.treasury[n];
+    if (short > 1e-9) {
+      issue(ctx, n, { face: short, kind: '10y', purpose: 'deficit' });
+      if (due[n] && nat.treasury[n] < -1e-9) nat.unpaid[n] = 1;
+    }
+  }
+  if (!date.monthEnd) return;
+  for (let n = 0; n < nN; n++) {
+    const rev = nat.revenueYear[n], out = nat.outputYear[n];
+    const prem = premiumOf(world, n);
+    nat.premium[n] = prem.total;
+    const crisis = taxCrisis(nat.debt[n], out) ? 1 : 0;
+    if (crisis && !nat.taxCrisis[n]) {
+      ctx.alert({ kind: 'tax-crisis', nation: nid(ctx, n), debt: nat.debt[n], output: out, debt_output: nat.debt[n] / out });
+    }
+    nat.taxCrisis[n] = crisis;
+    const test = nat.debt[n] > 0 && week - nat.lastDefault[n] >= DEFAULT_COOLDOWN
+      && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: rev, paidWeek: !nat.unpaid[n] });
+    nat.unpaid[n] = 0;
+    if (test) defaultOn(ctx, n, 'reschedule');     // Phase 3: every government reschedules (the event is Phase 5)
+  }
+}
+
+/**
+ * defaultOn(ctx, n, level: 'reschedule' | 'partial' | 'full'): holders lose 20% / 50% / 100% of face (banks:
+ * banks.writeOff; owners: claim cut, no money moves), credit.defaults.push, premium memory; full: no foreign
+ * lending for 15 years. A bank holder's loss can start a Panic at home and abroad. Reason by level.
+ * banks.writeOff(ctx, bond, w) books the bank side only (bondsHeld, or foreignBonds x fx at a foreign holder;
+ * capital; loss ring); this function cuts bond.face (contract fix: writeOff takes bond records too).
+ */
+export function defaultOn(ctx, n, level) {
+  const { world } = ctx, nat = world.nations, cr = world.credit;
+  const share = LOSS[level];
+  if (share === undefined) return 0;
+  let lost = 0;
+  for (const bond of cr.bonds) {
+    if (bond.issuer !== n || !(bond.face > 0)) continue;
+    const w = bond.face * share;
+    if (bond.holderType !== 'owners') banks.writeOff(ctx, bond, w, 'bond_default');
+    bond.face -= w; lost += w;
+  }
+  nat.debt[n] -= lost;
+  if (share === 1) cr.bonds = cr.bonds.filter((b) => b.face > 0);
+  cr.defaults.push({ nation: n, week: world.week, kind: level });
+  nat.lastDefault[n] = world.week;
+  if (level === 'full') nat.bondBanUntil[n] = world.week + BOND.FULL_BAN_YEARS * WEEKS_YEAR;
+  ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: ACT[level], amount: lost,
+    because: factors({ premium: nat.premium[n], debt_output: nat.outputYear[n] > 0 ? nat.debt[n] / nat.outputYear[n] : null,
+      service_revenue: nat.revenueYear[n] > 0 ? nat.serviceYear[n] / nat.revenueYear[n] : null }) });
+  return lost;
+}

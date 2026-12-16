@@ -9,7 +9,10 @@ import { runProduction } from './stages/production.js';
 import { runClearing } from './stages/clearing.js';
 import { runHouseholds } from './stages/households.js';
 import { runFreightStage } from './stages/freight.js';
+import { runFinanceStage } from './stages/finance.js';
+import { runInvestmentStage } from './stages/investment.js';
 import { COMMANDS } from './commands/index.js';
+import { initFinance } from './finance/banks.js';
 
 const noop = () => {};
 
@@ -21,8 +24,8 @@ export const STAGES = Object.freeze([
   { id: 'freight', cadence: 'weekly', phase: 2, run: runFreightStage }, // freight and trade flows
   { id: 'clearing', cadence: 'weekly', phase: 1, run: runClearing },      // state market clearing, inputs before outputs
   { id: 'households', cadence: 'weekly', phase: 1, run: runHouseholds },    // household buying
-  { id: 'finance', cadence: 'weekly', phase: 3, run: noop },       // interest, repayments, defaults, confidence, panics
-  { id: 'investment', cadence: 'weekly', phase: 3, run: noop },    // investment and construction
+  { id: 'finance', cadence: 'weekly', phase: 3, run: runFinanceStage },       // interest, repayments, defaults, confidence, panics
+  { id: 'investment', cadence: 'weekly', phase: 3, run: runInvestmentStage },    // investment and construction
   { id: 'population', cadence: 'monthly', phase: 4, run: noop },
   { id: 'politics', cadence: 'monthly', phase: 5, run: noop },     // politics and laws
   { id: 'ai', cadence: 'staggered', phase: 7, run: noop },         // AI desks
@@ -32,9 +35,15 @@ export const STAGES = Object.freeze([
 // Owners add entries here (build, setLaw, setTariff, ...). Unknown kinds become an alert, never a throw.
 export const COMMAND_HANDLERS = { ...COMMANDS };
 
-/** createSim({ tables, tablesHash, seed, startYear }) -> sim = { tables, tablesHash, world, rng, inbox } */
-export function createSim({ tables, tablesHash, seed, startYear }) {
-  return { tables, tablesHash, world: createWorld(tables, { startYear }), rng: createRng(seed), inbox: [] };
+/**
+ * createSim({ tables, tablesHash, seed, startYear, finance = true }) -> sim = { tables, tablesHash, world, rng, inbox }
+ * finance: Phase 3 banks, credit, currencies and investment (banks.initFinance, CONTRACTS s.6); false runs the
+ * Phase 1-2 economy (fixed money, owners cover losses), as the Phase 1-2 golden traces and samples were recorded.
+ */
+export function createSim({ tables, tablesHash, seed, startYear, finance = true }) {
+  const world = createWorld(tables, { startYear }), rng = createRng(seed);
+  if (finance && tables.nations?.rows?.length) initFinance(world, tables, rng);
+  return { tables, tablesHash, world, rng, inbox: [] };
 }
 
 /**

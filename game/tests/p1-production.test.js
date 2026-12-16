@@ -416,7 +416,7 @@ test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, kee
   for (const src of [TEST5, MID12]) {
     const { tables, hash } = await loadTables(src);
     const run = () => {
-      const sim = createSim({ tables, tablesHash: hash, seed: 7 });
+      const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });
       const ledger = createLedger(PHASE1_CHECKS);
       let made = 0, wages = 0, reasons = 0;
       for (let w = 0; w < 104; w++) {

@@ -51,7 +51,7 @@ test('host and direct runs hash the same even when alerts were drained into snap
   sim.inbox.push({ kind: 'no_such_command', nation: null, args: {}, seq: 0 });
   for (let i = 0; i < 10; i++) runWeek(sim, { ledger: createLedger() });
   assert.equal(host.sim.world.alerts.length, 0);
-  assert.equal(sim.world.alerts.length, 1);
+  assert.equal(sim.world.alerts.filter((a) => a.kind === 'command-unknown').length, 1); // Phase 3 adds bank alerts
   assert.equal(hashWorld(host.sim.world), hashWorld(sim.world));
 });
 

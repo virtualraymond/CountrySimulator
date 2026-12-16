@@ -1,4 +1,5 @@
 {
+  "finance": false,
   "about": "Embargo (markets.md s.5, player override): t5_a embargoes t5_b at week 26 (all goods, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks (blocked routes drop to 0 the same week; lots already shipped still land) and the price gap between the two states must open by at least the freight cost per unit.",
   "map": "test5",
   "tables": "maps/testmodel",

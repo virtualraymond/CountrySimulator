@@ -1,4 +1,5 @@
 {
+  "finance": false,
   "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin.",
   "map": "test5",
   "tables": "maps/testmodel",

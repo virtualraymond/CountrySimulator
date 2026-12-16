@@ -10,6 +10,7 @@ import { listServices } from '../state.js';
 import { recipeOf } from '../production.js';
 import { payAcross, convert, GOLD } from './tariffs.js';
 import { near } from '../ledger.js';
+import { ports } from './legs.js';
 
 /** Money holder type of a region (added to money.HOLDER as OVERSEAS: 7 at integration; id = region index). */
 export const OVERSEAS_HOLDER = 7;
@@ -311,8 +312,8 @@ export function portLevels(world, tables, s) {
 /**
  * seaRoute(world, tables, s, r) -> { sailWeeks, steam, portLevels } or null.
  * Port-only access: null unless state s has a seaZone, the region lists sail weeks for it, and the state has at least
- * one port level (port buildings selling shipping). steam = the port runs a steam method and the tech for the leg is
- * known (T-07 short/coastal, T-14 ocean; Phase 6 techs, false in Phase 2). Freight per unit =
+ * one port level (port buildings selling shipping). steam = the port runs a steam method (legs.ports: method id
+ * without 'sail'), the same rule as legs.legCost (review P2 fix 5; Phase 6 adds the T-07 / T-14 tech gate). Freight per unit =
  * freightUnits(COAST) + freightUnits(SEA, sailWeeks), bought from the port state's shipping.
  */
 export function seaRoute(world, tables, s, r) {
@@ -322,7 +323,7 @@ export function seaRoute(world, tables, s, r) {
   if (sailWeeks == null) return null;
   const lv = portLevels(world, tables, s);
   if (!(lv > 0)) return null;
-  return { sailWeeks, steam: false, portLevels: lv };
+  return { sailWeeks, steam: ports(world, tables).steam[s] === 1, portLevels: lv };
 }
 
 // ---- Ledger checks (package D; added to PHASE2_CHECKS at integration) ----

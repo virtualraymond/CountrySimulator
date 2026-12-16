@@ -152,11 +152,13 @@ test('migrations: chain is empty now; a fake v0 -> v1 migration runs on load', (
 });
 
 test('tables changed: save still loads, values follow their ids, removed ids dropped with a note', () => {
-  const sim = run(newSim(), 10);
-  const env = makeEnvelope(sim);
   // New tables: goods reordered, "coal" removed, "cloth" added.
   const rows = [{ id: 'iron', basePrice: 40 }, { id: 'cloth', basePrice: 25 }, { id: 'grain', basePrice: 20 }];
   const t2 = { ...tables, goods: { ...tables.goods, rows, index: new Map(rows.map((r, i) => [r.id, i])) } };
+  // Phase 3 finance sections have no remapper yet: refused cleanly, never half-loaded.
+  assert.throws(() => openEnvelope(makeEnvelope(run(newSim(), 2)), { tables: t2, tablesHash: 'changed' }), (e) => e.code === 'cannot-remap');
+  const sim = run(createSim({ tables, tablesHash: hash, seed: 'round-trip', finance: false }), 10);
+  const env = makeEnvelope(sim);
   const { sim: s2, notes } = openEnvelope(env, { tables: t2, tablesHash: 'changed' });
   assert.deepEqual(notes.map((n) => n.kind), ['tables-changed', 'ids-removed', 'ids-added']);
   assert.deepEqual(notes[1].ids, ['coal']);

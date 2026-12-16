@@ -1,0 +1,98 @@
+{
+  "about": "Phase 3 (d) the same bank failure as p3_panic_fail.json, with the Central bank law and T-38 (lender of last resort) at t5_b, money.md s.10: in the Panic the LOLR stands behind the (still solvent) banks, so they do not call loans early (no doubled repayments, no call-in); the mill keeps paying its 140,000 loan, nothing goes bankrupt, and the failure is avoided. The LOLR also lends metal to a solvent bank whose vault is under 1.2 x its reserve requirement (not needed here: the vault is far above it). The week-46 loss (a direct write-off larger than capital) is outside the LOLR's reach: it lends only to solvent banks.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "loans": [
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:farm",
+        "principal": 7000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:mill",
+        "principal": 140000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b4:farm",
+        "principal": 20000,
+        "rate": 0.086
+      }
+    ],
+    "finance": {
+      "t5_b": {
+        "capital": 14000
+      }
+    },
+    "techs": {
+      "t5_b": [
+        "T-29",
+        "T-38"
+      ]
+    },
+    "laws": {
+      "t5_b": {
+        "banking": "central"
+      }
+    }
+  },
+  "events": [
+    {
+      "week": 10,
+      "shock": {
+        "kind": "loss",
+        "nation": "t5_b",
+        "amount": 7000
+      }
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "banks.capital[t5_b]",
+      "banks.deposits[t5_b]",
+      "banks.loans[t5_b]",
+      "banks.loss12[t5_b]",
+      "banks.conf[t5_b]",
+      "banks.panic[t5_b]",
+      "banks.phase[t5_b]",
+      "banks.failures[t5_b]",
+      "banks.room[t5_b]",
+      "buildings[t5_b3:mill].cash"
+    ],
+    "reasons": {
+      "kinds": [
+        "bank",
+        "default"
+      ],
+      "limit": 16
+    }
+  },
+  "expect": [
+    {
+      "name": "the same Panic at the week-12 month end",
+      "expect": "reasons.bank.panic >= 1 by week 12"
+    },
+    {
+      "name": "confidence <= 10 in the Panic",
+      "expect": "banks.conf[t5_b] <= 10 at week 12"
+    },
+    {
+      "name": "no failure all year (failure avoided)",
+      "expect": "banks.failures[t5_b] == 0 always"
+    },
+    {
+      "name": "no bankruptcy of the borrower",
+      "expect": "reasons.default.bankrupt == 0 at end"
+    },
+    {
+      "name": "capital stays positive",
+      "expect": "banks.capital[t5_b] > 0 always"
+    }
+  ]
+}

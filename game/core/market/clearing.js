@@ -21,6 +21,7 @@ import * as services from '../services.js';
 import { allocate } from './rationing.js';
 import * as stores from '../stores.js';
 import * as traders from '../trade/traders.js';
+import * as investment from '../finance/investment.js';
 import { holderNation, payAcross, convert, FX_FEE } from '../trade/tariffs.js';
 
 /** Decided price rule constants (markets.md s.1.1). SNAP is an implementation choice (PROVISIONAL). */
@@ -287,7 +288,10 @@ export function settleBook(ctx, book, price) {
     if (!(bGot[i] > 0)) continue;
     const units = bGot[i] * k;
     if (bType[i] === HOLDER.TREASURY) stocks.addStore(world, s, g, units);
-    else if (bType[i] === HOLDER.TRADER) {
+    else if (bType[i] === HOLDER.SITE) {             // Phase 3: building materials are used on site (no site stock)
+      world.flows.used[cell] += units;
+      investment.noteSiteBuy(ctx, bId[i], g, units);
+    } else if (bType[i] === HOLDER.TRADER) {
       const cost = units * price / (holderNation(world, HOLDER.TRADER, bId[i]) === sN ? 1 : 1 - FX_FEE);
       traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], units, cost, false);
     } else world.flows.used[cell] += units;
@@ -373,6 +377,7 @@ export function clearGood(ctx, book, s, g) {
   households.postBuys(ctx, book, s, g);
   stores.postBuys(ctx, book, s, g);
   traders.postBuys(ctx, book, s, g);           // 2.iv(b) route orders at their source state (Phase 2)
+  if (world.fin) investment.postSiteBuys(ctx, book, s, g); // 2.iv(c) building sites' materials (Phase 3)
   const base = ctx.tables.goods.rows[g].basePrice ?? 1;
   clearBook(ctx, book, { price: world.markets.price[i], base });
   settleBook(ctx, book, world.markets.price[i]);

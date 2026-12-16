@@ -1,0 +1,113 @@
+{
+  "about": "Phase 3 (e) input shortage, money.md s.6 (R4 rule: investors see input shortages before building): the same set-up as p3_shortage_base.json (incl. the treasury's iron orders, 30 a week in each state), but iron is rationed: no iron stock in t5_a0 / t5_a2 and no iron made in t5_a (output x 0). Sites' iron orders go unfilled, the fill rate falls and the price climbs to the ceiling, the shortage signal max(1 - fill, (price/base - 1.4)/0.35) reaches 1 and halves expected returns (x (1 - 0.5 x signal)): farms at ~0.18 fall under the hurdle -> fewer project starts than the baseline, 'hold' records with the shortage reason.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:ironworks",
+        "type": "ironworks",
+        "state": "t5_a0",
+        "capacity": 20
+      },
+      {
+        "op": "add",
+        "id": "t5_a2:ironworks",
+        "type": "ironworks",
+        "state": "t5_a2",
+        "capacity": 20
+      }
+    ],
+    "stocks": [
+      {
+        "state": "t5_a0",
+        "good": "iron",
+        "qty": 0
+      },
+      {
+        "state": "t5_a2",
+        "good": "iron",
+        "qty": 0
+      },
+      {
+        "state": "t5_a1",
+        "good": "iron",
+        "qty": 0
+      }
+    ],
+    "profits": [
+      {
+        "state": "t5_a0",
+        "type": "farm",
+        "perUnit": 12
+      },
+      {
+        "state": "t5_a2",
+        "type": "farm",
+        "perUnit": 12
+      }
+    ],
+    "set": {
+      "mods.output[t5_a0][iron]": 0,
+      "mods.output[t5_a1][iron]": 0,
+      "mods.output[t5_a2][iron]": 0
+    },
+    "laws": {
+      "t5_a": {
+        "storeOrders": [
+          {
+            "state": "t5_a0",
+            "good": "iron",
+            "qtyWeek": 30
+          },
+          {
+            "state": "t5_a2",
+            "good": "iron",
+            "qtyWeek": 30
+          }
+        ]
+      }
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "markets.price[t5_a0][iron]",
+      "markets.fill[t5_a0][iron]",
+      "invest.fillLast[t5_a0][iron]",
+      "invest.priceLast[t5_a0][iron]",
+      "markets.fill[t5_a2][iron]",
+      "sites.started[t5_a0]",
+      "sites.started[t5_a2]",
+      "sites.started[t5_a]",
+      "reasons.invest.hold"
+    ],
+    "reasons": {
+      "kinds": [
+        "invest"
+      ],
+      "limit": 10,
+      "to": 7
+    }
+  },
+  "expect": [
+    {
+      "name": "iron rationed at the first month end: fill 0",
+      "expect": "invest.fillLast[t5_a0][iron] < 0.05 at week 3"
+    },
+    {
+      "name": "no farm start in t5_a0 / t5_a2 at the first month end (baseline: 2+)",
+      "expect": "sites.started[t5_a0] + sites.started[t5_a2] == 0 at week 3"
+    },
+    {
+      "name": "fewer starts there over the year than the baseline's",
+      "expect": "sites.started[t5_a0] + sites.started[t5_a2] <= 2 at end"
+    },
+    {
+      "name": "a candidate above the hurdle before the cut is held for shortage (w7: raw return over the hurdle, x(1 - 0.5 x signal) under it)",
+      "expect": "reasons.invest.hold >= 1 by week 7"
+    }
+  ]
+}

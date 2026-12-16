@@ -60,7 +60,7 @@ test('landedCost with tariff: markets worked example 5 shape (border value, duty
   const { world, tables } = setup();
   const p = T.landedCost({ srcPrice: 4, freight: { before: 1, after: 0.5 }, rateSrcToDst: T.fxRate(world, 1, 0),
     tariff: T.tariffRate(world, tables, 0, 1, 0) });
-  close(p.border, 5 * 0.5 * 1.005); close(p.duty, 0.1 * p.border); close(p.landed, p.border + 0.5 + p.duty + 0.03 * 2);
+  close(p.border, 5 * 0.5 / 0.995); close(p.duty, 0.1 * p.border); close(p.landed, p.border + 0.5 + p.duty + 0.03 * 2);
 });
 
 test('payAcross: fee, conversion, gold conserved, goldNet = nation cash change x par', () => {

@@ -196,6 +196,9 @@ function remapWorld(old, oldIds, tables, notes) {
     if (removed.length) notes.push({ kind: 'ids-removed', table: t, ids: removed });
     if (added.length) notes.push({ kind: 'ids-added', table: t, ids: added });
   }
+  // Phase 3 finance (banks, credit, sites, invest: per nation x op / month rings, records with table indices) has no
+  // remapper yet: refuse cleanly rather than half-load. TODO(saves): remap finance sections when the tables change.
+  if (old.fin) throw new SaveError('The tables changed and the finance sections (banks, credit, sites) cannot be moved to the new tables yet.', 'cannot-remap');
   const fresh = createWorld(tables, { startYear: old.startYear });
   const out = { ...old, dims: fresh.dims };
   const oldGoods = old.dims.nGoods, newGoods = fresh.dims.nGoods;

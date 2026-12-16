@@ -22,7 +22,8 @@ export function traceHash(sim) {
  * stages: optional override (tests); default = core STAGES with the scenario's probe (if any).
  */
 export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.years, stages }) {
-  const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear });
+  // Phase 1-2 harness scenarios and their golden traces run without Phase 3 finance unless the scenario asks for it.
+  const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear, finance: scenario.finance === true });
   sim.switches = { ...scenario.switches };
   // "noTrade": Phase 1 samples run without Phase 2 traders: the trade sector's start cash goes back to the owners
   // (money unchanged), so no route can buy and the Phase 1 measures see Phase 1 alone.

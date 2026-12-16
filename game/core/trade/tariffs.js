@@ -4,6 +4,7 @@
 // gold that moves between nations (nations.goldNet), so the 'money-gold' and 'money-nation' checks hold.
 
 import { pay, cashCell, HOLDER } from '../money.js';
+import { shipMetal } from '../finance/currency.js';
 
 /** Tariff law steps (laws ids tariff.free_trade_0 / moderate_10 / protectionist_25) -> rate on the border value. */
 export const TARIFF_LAW_IDS = Object.freeze(['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25']);
@@ -106,14 +107,14 @@ export function subsidyRate(world, tables, exporter, g) {
  *   srcPrice: source price (source currency, or gold for overseas); freight: freight to the border in source
  *   currency + freight after the border in destination currency, already split by the caller as
  *   { before, after }; rateSrcToDst: fxRate(src, dst); tariff: tariffRate (>= 0); subsidy: subsidyRate.
- *   border   = (srcPrice + freight.before) x rate x (1 + FX_FEE)
+ *   border   = (srcPrice + freight.before) x rate / (1 - FX_FEE)   (the same fee factor settleBook / payAcross charge)
  *   duty     = tariff x border
  *   sub      = subsidy x srcPrice x rate
  *   margin   = minMargin x srcPrice x rate
  *   landed   = border + freight.after + duty - sub + margin
  */
 export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 0, minMargin = 0.03 }) {
-  const border = (srcPrice + freight.before) * rateSrcToDst * (1 + FX_FEE);
+  const border = (srcPrice + freight.before) * rateSrcToDst / (1 - FX_FEE);
   const duty = tariff * border;
   const sub = subsidy * srcPrice * rateSrcToDst;
   const margin = minMargin * srcPrice * rateSrcToDst;
@@ -130,6 +131,7 @@ export function holderNation(world, type, id) {
     case HOLDER.BUILDING: return world.states.nation[world.buildings[id].state];
     case HOLDER.HOUSEHOLDS: return world.states.nation[id];
     case HOLDER.OWNERS: case HOLDER.TREASURY: case HOLDER.TRADER: return id;
+    case HOLDER.SITE: return world.sites[id].nation;                 // Phase 3 building sites
     default: return GOLD;
   }
 }
@@ -159,14 +161,28 @@ export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom) {
   a.obj[a.key] -= amountFrom;
   b.obj[b.key] += got;
   const gn = world.nations.goldNet;
+  const fin = world.fin ? world : null;            // Phase 3 (finance on): deposits, cross flows and metal (CONTRACTS s.4.3)
+  const nN = world.dims.nNations;
   if (pn === GOLD) {                               // overseas payer: the payee side converts and keeps the fee
     world.nations.ownersCash[qn] += fee * r;
     gn[qn] += amountFrom;                          // par[GOLD] = 1
+    if (fin) {
+      world.banks.deposits[qn] += amountFrom * r;
+      world.flows.bankCross[qn] += amountFrom * r;
+      shipMetal(ctx, GOLD, qn, amountFrom);
+    }
   } else {
     world.nations.ownersCash[pn] += fee;
     const g = (1 - FX_FEE) * amountFrom * world.nations.par[pn];
     gn[pn] -= g;
     if (qn !== GOLD) gn[qn] += g;
+    if (fin) {
+      const left = amountFrom - fee;               // the fee stays at home (the converting banks' owners)
+      world.banks.deposits[pn] -= left;
+      world.flows.bankCross[nN + pn] += left;
+      if (qn !== GOLD) { world.banks.deposits[qn] += got; world.flows.bankCross[qn] += got; }
+      shipMetal(ctx, pn, qn, g, qn === GOLD ? toId : -1);
+    }
   }
   return got;
 }

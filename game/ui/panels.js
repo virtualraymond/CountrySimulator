@@ -1,6 +1,8 @@
 // Debug panels (thin). Phase 1: one state at a time - prices, stocks, services, buildings, reason records.
 // Phase 2: legs (use against capacity per mode, ports), trade routes (from -> to arrows, flow, margin) and freight
 // prices (haulage, railfreight, shipping in every state) - all states, since trade crosses them.
+// Phase 3: banks and confidence (per nation: deposits, loans, capital, credit phase, Panic, failures, lender of last
+// resort), the loan book (by kind, the biggest loans) and the projects being built (sites: work, materials, credit).
 // Reads only worker snapshots (no core imports, no DOM in core). Owner rule: every colour is paired with an
 // icon, arrow or sign; no keyboard shortcuts are added.
 
@@ -13,6 +15,14 @@ const REASON_ICON = { price: '💲', ration: '⚖', produce: '⚙', decay: '🧱
 BUILDING_ICON.port = '⚓';
 const MODE_ICON = { road: '🐴', river: '🛶', canal: '〰', rail: '🚂', coast: '⚓', sea: '⛵' };
 const FREIGHT = ['haulage', 'railfreight', 'shipping'];
+REASON_ICON.bank = '🏦'; REASON_ICON.lend = '🤝'; REASON_ICON.invest = '🏗'; REASON_ICON.bond = '📜'; REASON_ICON.central = '🏛'; REASON_ICON.default = '💥';
+/** Credit phase: icon + name; colour class only alongside. */
+const PHASE_MARK = {
+  recovery: '<span class="good">🌱 ↗ recovery</span>', expansion: '<span class="good">📈 ▲ expansion</span>',
+  overheating: '<span class="warn">🔥 ⚠ overheating</span>', panic: '<span class="bad">😱 ✖ panic</span>',
+  depression: '<span class="bad">📉 ▼ depression</span>',
+};
+const LOAN_ICON = { term: '📄', site: '🏗', overdraft: '💳', interbank: '🏦', bond: '📜' };
 const iconOf = (map, id) => map[id] ?? '📦';
 const n2 = (x) => (Number.isFinite(x) ? x.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : '—');
 const pct = (x) => (Number.isFinite(x) ? `${(x * 100).toFixed(0)}%` : '—');
@@ -63,9 +73,12 @@ export function createPanels(root, ready) {
     <div class="panel"><h2>❓ Reason records (this state, newest first)</h2><div id="p1-reasons"></div></div>
     <div class="panel"><h2>🚚 Freight prices (all states)</h2><div id="p2-freight"></div></div>
     <div class="panel"><h2>🛤 Legs and ports (use against capacity this week)</h2><div id="p2-legs"></div></div>
-    <div class="panel"><h2>🔀 Trade routes (all nations; ★ = touches this state)</h2><div id="p2-routes"></div><div class="note" id="p2-nations"></div></div>`;
+    <div class="panel"><h2>🔀 Trade routes (all nations; ★ = touches this state)</h2><div id="p2-routes"></div><div class="note" id="p2-nations"></div></div>
+    <div class="panel"><h2>🏦 Banks and confidence (all nations)</h2><div id="p3-banks"></div><div class="note" id="p3-bullion"></div></div>
+    <div class="panel"><h2>📄 Loans (the loan book)</h2><div id="p3-loans"></div></div>
+    <div class="panel"><h2>🏗 Projects being built (★ = this state)</h2><div id="p3-sites"></div></div>`;
   const $ = (id) => root.querySelector(`#${id}`);
-  $('p1-state').onchange = (e) => { s = Number(e.target.value); render(); renderTrade(); };
+  $('p1-state').onchange = (e) => { s = Number(e.target.value); render(); renderTrade(); renderFinance(); };
 
   function render() {
     const a = last.arrays;
@@ -183,12 +196,77 @@ export function createPanels(root, ready) {
     }).join('<br>');
   }
 
-  render(); renderTrade();
+  /** Confidence: value with an arrow toward its target (▲ rising / ▼ falling / ▶ at target) and a band sign. */
+  function confMark(c, target, panic) {
+    const dir = target > c + 0.5 ? '<span class="good">▲</span>' : target < c - 0.5 ? '<span class="bad">▼</span>' : '<span class="flat">▶</span>';
+    const cls = panic || c < 20 ? 'bad' : c < 40 ? 'warn' : 'good';
+    const sign = panic || c < 20 ? '✖' : c < 40 ? '⚠' : '✔';
+    return `<span class="${cls}">${sign} ${n2(c)}</span> ${dir} <span class="note">→ ${n2(target)}</span>`;
+  }
+  /** Capital against deposits: ✖ under 0 (insolvent) / ⚠ under 4% / ✔. */
+  function capMark(cap, ratio) {
+    if (cap < 0) return `<span class="bad">✖ − ${n2(-cap)} (insolvent)</span>`;
+    return ratio < 0.04 ? `<span class="warn">⚠ ＋ ${n2(cap)} · ${(ratio * 100).toFixed(1)}%</span>`
+      : `<span class="good">✔ ＋ ${n2(cap)} · ${(ratio * 100).toFixed(1)}%</span>`;
+  }
+  const nationName = (n) => `🏳 ${esc(ids.nations[n] ?? n)}`;
+  function renderFinance() {
+    const F = last.finance;
+    if (!F) {
+      for (const id of ['p3-banks', 'p3-loans', 'p3-sites']) $(id).innerHTML = '<span class="flat">· no finance section (finance off)</span>';
+      $('p3-bullion').textContent = '';
+      return;
+    }
+    const week = last.week ?? 0;
+    const bRows = F.nations.map((b, n) => {
+      const room = b.room >= 0 ? `<span class="good">＋ ${n2(b.room)}</span>` : `<span class="bad">− ${n2(-b.room)} (calling)</span>`;
+      const flags = [];
+      if (b.panic) flags.push('<span class="bad">😱 ✖ panic</span>');
+      if (b.freezeUntil > week) flags.push(`<span class="warn">🧊 ⚠ frozen to wk ${b.freezeUntil}</span>`);
+      if (b.strainUntil > week) flags.push(`<span class="warn">⚠ strain to wk ${b.strainUntil}</span>`);
+      if (b.failures > 0) flags.push(`<span class="bad">💥 ✖ ${b.failures} failure${b.failures > 1 ? 's' : ''}</span>`);
+      if (b.backed) flags.push('<span class="good">🏛 ✔ lender of last resort</span>');
+      const loss = b.loss12 > 0 ? `<span class="bad">▼ − ${n2(b.loss12)}</span>` : '<span class="flat">· 0</span>';
+      const prem = b.premium > 0 ? `<span class="warn">▲ +${(b.premium * 100).toFixed(2)}%</span>` : `<span class="flat">▶ ${(b.premium * 100).toFixed(2)}%</span>`;
+      const dOut = b.outputYear > 0 ? b.debt / b.outputYear : 0;
+      const debt = dOut > 0.5 ? `<span class="bad">⬆ ${n2(b.debt)} · ${(dOut * 100).toFixed(0)}% of output</span>` : `<span class="flat">${n2(b.debt)} · ${(dOut * 100).toFixed(0)}%</span>`;
+      return `<tr><td>${nationName(n)}</td><td>💰 ${n2(b.deposits)}</td><td>📄 ${n2(b.loans)}${b.foreign > 0 ? ` <span class="note">🌍 +${n2(b.foreign)} abroad</span>` : ''}</td>` +
+        `<td>${capMark(b.capital, b.capRatio)}</td><td>🪙 ${n2(b.gold)}</td><td>${room}</td><td>${confMark(b.conf, b.confTarget, b.panic)}</td>` +
+        `<td>${PHASE_MARK[b.phase] ?? esc(b.phase)}</td><td>${loss}</td><td>📜 ${debt}<br>${prem}</td><td>${flags.join('<br>') || '<span class="good">✔ calm</span>'}</td></tr>`;
+    });
+    $('p3-banks').innerHTML = table(['Nation', 'Deposits', 'Loans', 'Capital · ÷ deposits', 'Vault gold', 'Room to lend', 'Confidence → target',
+      'Credit phase', 'Losses (12 months)', 'Bonds · premium', 'State'], bRows);
+    const bu = F.bullion;
+    $('p3-bullion').innerHTML = bu ? `🪙 world gold ${n2(bu.goldStock)} · growth ${bu.rate == null ? '—' : `${bu.rate >= 0 ? '▲ +' : '▼ '}${(bu.rate * 100).toFixed(2)}% a year`}` : '';
+
+    const L = F.loans;
+    const kindRows = Object.entries(L.byKind).map(([k, v]) => `<tr><td>${LOAN_ICON[k] ?? '📄'} ${esc(k)}</td><td>${v.n}</td><td>${n2(v.principal)}</td></tr>`);
+    const bigRows = L.biggest.map((x) => {
+      const arr = x.arrears > 0 ? `<span class="bad">⚠ − ${n2(x.arrears)}</span>` : '<span class="good">✔ 0</span>';
+      const missed = x.missedMonths > 0 ? `<span class="bad">✖ ${x.missedMonths}</span>` : '<span class="good">✔ 0</span>';
+      return `<tr><td>#${x.id}</td><td>${LOAN_ICON[x.kind] ?? '📄'} ${esc(x.kind)}</td><td>🏦 ${esc(ids.nations[x.bank] ?? x.bank)} ➜ ${esc(String(x.bType))} ${esc(String(x.bId))}` +
+        `${x.foreign ? ' <span class="note">🌍 abroad</span>' : ''}</td><td>${n2(x.principal)}</td><td>${(x.rate * 100).toFixed(2)}%</td><td>${arr}</td><td>${missed}</td></tr>`;
+    });
+    $('p3-loans').innerHTML = `<div class="note">📄 ${L.count} loans · arrears ${L.arrears > 0 ? `<span class="bad">⚠ ${n2(L.arrears)}</span>` : '<span class="good">✔ 0</span>'}</div>` +
+      table(['Kind', 'Loans', 'Principal'], kindRows) + table(['Loan', 'Kind', 'Bank ➜ borrower', 'Principal', 'Rate', 'Arrears', 'Missed months'], bigRows);
+
+    const sRows = F.sites.slice().sort((a, b) => (b.state === s) - (a.state === s) || a.id - b.id).map((x) => {
+      const bar = (v) => `${v >= 0.999 ? '<span class="good">✔' : '<span class="warn">◐'} ${pct(v)}</span>`;
+      const status = x.stall ? '<span class="bad">⏸ ✖ stalled (no money for crews)</span>' : '<span class="good">▶ ✔ building</span>';
+      const credit = x.credit > 0 ? `<span class="good">＋ ${n2(x.credit)} left</span>` : '<span class="flat">· none left</span>';
+      return `<tr><td>${x.state === s ? '★ ' : ''}🏗 ${x.id}</td><td>${iconOf(BUILDING_ICON, x.type)} ${esc(x.type)} × ${n2(x.size)}</td>` +
+        `<td>🗺 ${esc(ids.states[x.state] ?? x.state)}</td><td>💲 ${n2(x.cost)}</td><td>👷 ${bar(x.work)}</td><td>⛓ ${bar(x.mats)}</td>` +
+        `<td>📅 ${x.age} / ${x.weeks} wk</td><td>💰 ${n2(x.cash)}</td><td>🤝 ${n2(x.drawn)} drawn · ${credit}</td><td>${status}</td></tr>`;
+    });
+    $('p3-sites').innerHTML = table(['Site', 'Building', 'State', 'Cost', 'Work done', 'Materials in', 'Age', 'Cash', 'Credit line', 'Status'], sRows);
+  }
+
+  render(); renderTrade(); renderFinance();
   return {
     show(snap) {
       for (const r of snap.reasons ?? []) log.push(r);
       if (log.length > LOG_MAX) log.splice(0, log.length - LOG_MAX);
-      last = snap; render(); renderTrade();
+      last = snap; render(); renderTrade(); renderFinance();
     },
   };
 }

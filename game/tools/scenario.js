@@ -27,6 +27,12 @@ import * as production from '../core/production.js';
 import * as services from '../core/services.js';
 import { resolveSources, checkScenario } from '../harness/lib/scenario.js';
 import { createPhase1 } from '../harness/lib/phase1.js';
+import { PHASE3_CHECKS } from '../core/finance/checks.js';
+import * as banks from '../core/finance/banks.js';
+import * as currency from '../core/finance/currency.js';
+import * as bonds from '../core/finance/bonds.js';
+import { GATE, CB, MANUAL } from '../core/finance/centralbank.js';
+import { nationCash, cashCell } from '../core/money.js';
 
 export const GAME_DIR = new URL('../', import.meta.url);
 export const SCENARIOS_DIR = new URL('scenarios/', GAME_DIR);
@@ -245,8 +251,130 @@ function applyLaws(run, laws) {
     if (l.planOrder !== undefined) cmds.push({ kind: 'set_plan_order', nation, args: { order: l.planOrder } });
     for (const d of l.decrees ?? []) cmds.push({ kind: 'set_decree', nation, args: { on: true, ...d } });
     for (const o of l.storeOrders ?? []) cmds.push({ kind: 'set_store_order', nation, args: o });
+    if (l.banking !== undefined || l.monetaryStandard !== undefined) setFinanceLaws(run, nation, l);
   }
   for (const c of cmds) applyCommand(run, c);
+}
+
+// ---------------------------------------------------------------- Phase 3 change-block keys (CONTRACTS.md s.9)
+
+const BANKING_NAMES = { none: 0, no_banking: 0, free: 1, free_banking: 1, chartered: 2, chartered_banks: 2, central: 3, central_bank: 3 };
+const needFin = (run, what) => { if (!run.sim.world.fin) throw new Error(`${what}: finance is off ("finance": false)`); };
+const nationIdx = (run, id, what) => idOf(run.sim.tables, 'nations', id, what);
+/** A ctx for finance calls made between weeks (reasons and alerts of the set-up are kept out of the counts). */
+function finCtx(run) {
+  const { sim } = run;
+  return { tables: sim.tables, world: sim.world, rng: sim.rng, date: dateOf(sim.world.week, sim.world.startYear),
+    scratch: {}, reason(r) { (run.setupReasons ??= []).push({ week: sim.world.week, ...r }); }, alert() {} };
+}
+
+/** laws { <nation>: { banking, monetaryStandard } }. Central bank law set here takes the LOLR reserve (20% of the vault) as at start. */
+function setFinanceLaws(run, nation, l) {
+  needFin(run, `laws ${nation}`);
+  const { world } = run.sim, n = nationIdx(run, nation, 'laws');
+  if (l.banking !== undefined) {
+    const id = String(l.banking).replace(/^banking\./, '');
+    const b = BANKING_NAMES[id];
+    if (b === undefined) throw new Error(`laws ${nation}: unknown banking "${l.banking}" (none, free, chartered, central)`);
+    world.nations.banking[n] = b;
+    const C = world.central, B = world.banks;
+    if (b === banks.BANKING.CENTRAL && C && !(C.gold[n] > 0) && !(C.silver[n] > 0)) {
+      const par = world.nations.par[n], sp = world.continent.bullion.silverPrice;
+      const g = CB.LOLR_START * B.gold[n], sv = CB.LOLR_START * B.silver[n];
+      B.gold[n] -= g; C.gold[n] += g; B.silver[n] -= sv; C.silver[n] += sv;
+      B.cbDebt[n] -= (g + sv * sp) / par;
+    }
+    banks.roomOf(world, n, run.sim.tables);
+  }
+  if (l.monetaryStandard !== undefined) {
+    const st = currency.standardOf(l.monetaryStandard, -1);
+    if (st < 0) throw new Error(`laws ${nation}: unknown monetaryStandard "${l.monetaryStandard}"`);
+    currency.switchStandard(world, n, st);
+  }
+}
+
+/** techs { <nation>: [ids] }: known techs (the tool adds a techs table of the finance gates when the map has none). */
+function setTechs(run, techs) {
+  needFin(run, 'techs');
+  const { world, tables } = run.sim, nT = tables.techs?.rows.length ?? 0;
+  for (const [nation, ids] of Object.entries(techs)) {
+    const n = nationIdx(run, nation, 'techs');
+    for (const id of ids) {
+      const t = tables.techs?.index.get(id);
+      if (t === undefined) throw new Error(`techs ${nation}: unknown tech "${id}"`);
+      world.nations.tech[n * nT + t] = 1;
+    }
+  }
+}
+
+/**
+ * finance { <nation>: { conf, capital, bankRate, ownersShare, limitFactor, foreignLimit } }. capital moves vault gold
+ * by the difference (metal counted as injected) so the bank's balance sheet still balances; conf also resets the
+ * Strain memory (no false Strain alert from the set-up).
+ */
+function setFinance(run, fin) {
+  needFin(run, 'finance');
+  const { world, tables } = run.sim, B = world.banks, C = world.central;
+  for (const [nation, f] of Object.entries(fin)) {
+    const n = nationIdx(run, nation, 'finance');
+    if (f.capital !== undefined) {
+      const d = f.capital - B.capital[n], g = d * world.nations.par[n];
+      if (B.gold[n] + g < 0) throw new Error(`finance ${nation}: capital ${f.capital} needs more vault gold than the bank has`);
+      B.gold[n] += g; B.capital[n] = f.capital; run.fin.goldInjected += g;
+    }
+    if (f.conf !== undefined) {
+      B.conf[n] = f.conf; B.confTarget[n] = f.conf;
+      B.confRing.fill(f.conf, n * 4, n * 4 + 4);
+    }
+    if (f.bankRate !== undefined) { C.rate[n] = f.bankRate; C.rateTarget[n] = f.bankRate; C.manual[n] |= MANUAL.RATE; }
+    if (f.ownersShare !== undefined) { C.ownersShare[n] = f.ownersShare; C.manual[n] |= MANUAL.SHARE; }
+    if (f.limitFactor !== undefined) { C.limitFactor[n] = f.limitFactor; C.manual[n] |= MANUAL.LIMIT; }
+    if (f.foreignLimit !== undefined) world.credit.foreignLimit[n] = f.foreignLimit;
+    banks.roomOf(world, n, tables);
+  }
+}
+
+/**
+ * loans [{ bank, borrower (building id), principal, rate?, kind? ('term') }]: a loan booked as at the start (set-up:
+ * no room or tech checks). LEND: the borrower's deposit grows by the principal (a foreign bank ships the metal).
+ */
+function addLoans(run, list) {
+  needFin(run, 'loans');
+  const { world } = run.sim, ctx = finCtx(run), C = world.credit;
+  for (const l of list) {
+    const m = nationIdx(run, l.bank, 'loans');
+    const b = world.buildings.findIndex((x) => x.id === l.borrower);
+    if (b < 0) throw new Error(`loans: no building "${l.borrower}"`);
+    if (!(l.principal > 0)) throw new Error('loans: principal must be > 0');
+    const cur = world.states.nation[world.buildings[b].state], foreign = cur !== m;
+    const rate = l.rate ?? banks.loanRate(banks.bankRateOf(world, m), world.banks.conf[m], foreign);
+    const rec = { id: C.nextId++, bank: m, kind: l.kind ?? 'term', bType: HOLDER.BUILDING, bId: b, cur, principal: 0,
+      arrears: 0, rate, weekly: 0, start: world.week, missedMonths: 0, foreign };
+    C.loans.push(rec);
+    (world.buildings[b].loanIds ??= []).push(rec.id);
+    banks.bankOp(ctx, m, banks.OP.LEND, HOLDER.BUILDING, b, l.principal, rec);
+    banks.roomOf(world, m, run.sim.tables);
+  }
+}
+
+/** bonds [{ nation, face, kind? ('10y') }]: the government borrows now (bonds.issue: home banks, owners, foreign banks). */
+function issueBonds(run, list) {
+  needFin(run, 'bonds');
+  const ctx = finCtx(run);
+  for (const b of list) bonds.issue(ctx, nationIdx(run, b.nation, 'bonds'), { face: b.face, kind: b.kind ?? '10y', purpose: 'scenario' });
+}
+
+/** profits [{ state, type, perUnit, older? }]: the (state, type) profit ring (per unit a month): last 12 = perUnit, first 24 = older (default perUnit). */
+function setProfits(run, list) {
+  needFin(run, 'profits');
+  const { world, tables } = run.sim, inv = world.invest, R = 36;
+  const nT = tables.buildings.rows.length;
+  for (const p of list) {
+    const s = idOf(tables, 'states', p.state, 'profits'), t = idOf(tables, 'buildings', p.type, 'profits');
+    const o = (s * nT + t) * R;
+    inv.profitRing.fill(p.older ?? p.perUnit, o, o + 24);
+    inv.profitRing.fill(p.perUnit, o + 24, o + R);
+  }
 }
 
 function applyCommand(run, cmd) {
@@ -272,17 +400,53 @@ function setPath(run, text, value) {
     return setStock(sim, s, g, target, owner);
   }
   if (r.holder === sim.world.stocks.inTransit) throw new Error(`${text}: goods in transit are set by freight (Phase 2)`);
+  const nat = sim.world.nations;
+  if (sim.world.fin && (r.holder === nat.par || r.holder === nat.metalPar)) return setPar(run, r.key, value);
   if (typeof r.get() === 'number' && typeof value !== 'number') throw new Error(`${text}: needs a number`);
   r.set(value && typeof value === 'object' ? structuredClone(value) : value);
+}
+
+/**
+ * setPar(run, n, par) with finance on: a re-denomination at the start. par and metalPar move together (silver
+ * standard: metalPar = par / silver price) and the vault and hoard metal are rescaled so every bank's balance sheet
+ * keeps its value in its own currency (the metal difference is counted as injected gold).
+ */
+function setPar(run, n, par) {
+  const { world } = run.sim, nat = world.nations, B = world.banks, C = world.central;
+  if (!(par > 0)) throw new Error('par must be > 0');
+  const k = par / nat.par[n], sp = world.continent.bullion.silverPrice;
+  const before = B.gold[n] + B.hoardGold[n] + C.gold[n];
+  for (const [o, f] of [[B, 'gold'], [B, 'silver'], [B, 'hoardGold'], [B, 'hoardSilver'], [C, 'gold'], [C, 'silver']]) o[f][n] *= k;
+  run.fin.goldInjected += B.gold[n] + B.hoardGold[n] + C.gold[n] - before;
+  nat.par[n] = par;
+  nat.metalPar[n] = nat.standard[n] === currency.STANDARD.SILVER ? par / sp : par;
+  world.continent.bullion.parNoted[n] = par;
+}
+
+/** goldOf(world): all gold, world-wide: bank vaults, hoards, central banks, overseas purses (0 without finance). */
+function goldOf(w) {
+  if (!w.fin) return 0;
+  let t = 0;
+  for (let n = 0; n < w.dims.nNations; n++) t += w.banks.gold[n] + w.banks.hoardGold[n] + w.central.gold[n];
+  for (const p of w.continent.overseas?.purse ?? []) t += p;
+  return t;
 }
 
 /** One block of changes (the "start" block or an event). Order: laws, buildings, stocks, set, commands, shocks. */
 function applyBlock(run, blk, where) {
   const { sim } = run; const { world, tables } = sim;
   const m0 = moneyTotal(world), q0 = Float64Array.from(world.stocks.qty);
+  const fin = world.fin, c0 = fin ? nationCash(world) : null, ops0 = fin ? Float64Array.from(world.flows.bankOp) : null;
+  const made0 = fin ? Float64Array.from(world.flows.metalMade) : null;
+  const gold0 = fin ? goldOf(world) : 0, gInj0 = fin ? run.fin.goldInjected : 0, gMade0 = fin ? run.fin.goldMade : 0;
   try {
+    if (blk.techs) setTechs(run, blk.techs);
     if (blk.laws) applyLaws(run, blk.laws);
+    if (blk.finance) setFinance(run, blk.finance);
     for (const op of blk.buildings ?? []) applyBuildingOp(run, op);
+    if (blk.loans) addLoans(run, blk.loans);
+    if (blk.profits) setProfits(run, blk.profits);
+    if (blk.bonds) issueBonds(run, blk.bonds);
     for (const st of blk.stocks ?? []) {
       setStock(sim, idOf(tables, 'states', st.state, 'stocks'), idOf(tables, 'goods', st.good, 'stocks'), st.qty, st.owner);
     }
@@ -292,6 +456,31 @@ function applyBlock(run, blk, where) {
   } catch (e) { throw new Error(`${where}: ${e.message}`); }
   run.inj.money += moneyTotal(world) - m0;
   for (let i = 0; i < q0.length; i++) run.inj.goods[i] += world.stocks.qty[i] - q0[i];
+  if (fin) {
+    // bank ops booked by the block (loans, write-offs, mints) count as created / destroyed; other cash changes
+    // (set paths, building removal) as injected; deposits follow so the 'deposits' check sees a whole week.
+    const nN = world.dims.nNations, c1 = nationCash(world), ops = world.flows.bankOp;
+    for (let n = 0; n < nN; n++) {
+      let byOps = 0;
+      for (let op = 0; op < banks.OP_MONEY.length; op++) {
+        const v = ops[op * nN + n] - ops0[op * nN + n];
+        if (banks.OP_MONEY[op] > 0) run.fin.created[n] += v; else if (banks.OP_MONEY[op] < 0) run.fin.destroyed[n] += v;
+        byOps += banks.OP_MONEY[op] * v;
+      }
+      const other = c1[n] - c0[n] - byOps;
+      if (Math.abs(other) > 1e-9) {     // new cash is coin paid into the banks: deposits and vault gold follow
+        const g = other * world.nations.par[n];
+        if (world.banks.gold[n] + g < 0) throw new Error(`${where}: removing ${fmt(-other)} of cash needs more vault gold than ${tables.nations.rows[n].id} has`);
+        world.banks.deposits[n] += other; world.banks.gold[n] += g;
+        run.fin.injected[n] += other; run.fin.goldInjected += g;
+      }
+    }
+    run.fin.goldMade += world.flows.metalMade[0] - made0[0];
+    // gold set directly (overseas purses, vault / hoard paths) and not counted above: injected too
+    run.fin.goldInjected += goldOf(world) - gold0 - (run.fin.goldInjected - gInj0) - (run.fin.goldMade - gMade0);
+    world.flows.bankOp.set(ops0);                        // counted here; the next week's tick zeroes flows anyway
+    world.flows.metalMade.set(made0);
+  }
 }
 
 /**
@@ -320,7 +509,26 @@ function applyShock(run, sh) {
       run.notes.push(`${sh.kind}: override by ${sh.nation}${sh.against ? ` against ${sh.against}` : ''}${sh.good ? ` on ${sh.good}` : ''}${sh.state ? ` from ${sh.state}` : ''} from week ${run.week} for ${weeks} weeks`);
       return;
     }
-    default: throw new Error(`unknown shock "${sh.kind}" (output, embargo, export_ban)`);
+    case 'loss': {           // a write-off at the nation's banks: its home loan records in book order, up to amount
+      needFin(run, 'shock loss');
+      const { world } = sim, n = nationIdx(run, sh.nation, 'shock loss'), ctx = finCtx(run);
+      let left = sh.amount;
+      for (const L of world.credit.loans) {
+        if (!(left > 1e-9)) break;
+        if (L.bank !== n || L.bType === banks.BORROWER.BANK) continue;
+        left -= banks.writeOff(ctx, L, Math.min(left, L.principal + L.arrears), 'scenario');
+      }
+      if (left > 1e-9) throw new Error(`shock loss ${sh.nation}: only ${sh.amount - left} of loans to write off`);
+      run.notes.push(`loss: ${fmt(sh.amount)} written off at the banks of ${sh.nation} at week ${run.week}`);
+      return;
+    }
+    case 'gold': {           // a gold find: the mint buys it from the nation's owners (MINT; booked as mined)
+      needFin(run, 'shock gold');
+      const n = nationIdx(run, sh.nation, 'shock gold');
+      currency.mintMetal(finCtx(run), n, currency.METAL.GOLD, sh.amount, HOLDER.OWNERS, n);
+      return;
+    }
+    default: throw new Error(`unknown shock "${sh.kind}" (output, embargo, export_ban, loss, gold)`);
   }
 }
 
@@ -473,14 +681,60 @@ function readPath(run, path) {
   if (path === 'ledger.breaks') return run.breaks.length;
   let m;
   if ((m = /^reasons\.(\w+)$/.exec(path))) return run.reasonCount.get(m[1]) ?? 0;
+  if ((m = /^reasons\.(\w+)\.(\w+)$/.exec(path))) return run.reasonAct.get(`${m[1]}.${m[2]}`) ?? 0;
   if ((m = /^alerts(?:\.(\w+)|\[([^\]]+)\])$/.exec(path))) return run.alertCount.get(m[1] ?? m[2]) ?? 0;
   if (path.startsWith('metric.')) return undefined;
   if ((m = ROUTE_PATH.exec(path))) return routeValue(run, m[1], m[2], m[3], m[4]);
-  if (LATER.test(path) && !run.sim.world.continent?.overseas) return undefined;   // n/a until the end of week 0
+  if ((m = FIN_PATH.exec(path))) return finValue(run, m[1], m[2]);
+  if (notYet(run.sim.world, path)) return undefined;   // n/a until it exists (overseas: end of week 0; a site: its start)
   const v = resolve(run.sim, run.ax, parsePath(path)).get();
   return typeof v === 'object' && v !== null ? JSON.stringify(v) : v;
 }
-const PSEUDO = /^(money\.total|ledger\.breaks|reasons\.\w+|alerts(?:\.\w+|\[[^\]]+\])|metric\..+|route\.\w+\[[^\]]+\])$/;
+const PSEUDO = /^(money\.total|ledger\.breaks|reasons\.\w+|alerts(?:\.\w+|\[[^\]]+\])|metric\..+|route\.\w+\[[^\]]+\]|(?:sites\.(?:count|live|started)|credit\.loans\.count|bonds\.debt|money\.(?:created|destroyed|nation)|index\.price)(?:\[[^\]]+\])?|reasons\.\w+\.\w+)$/;
+
+/**
+ * Phase 3 pseudo paths (CONTRACTS.md s.9): sites.count (all site records this year, incl. done), sites.live (being
+ * built), sites.started (starts since the start), credit.loans.count (loan records with money owed), bonds.debt[nation],
+ * money.created / destroyed [nation] (bank ops since the start, own currency), money.nation[nation] (holder cash),
+ * index.price (mean price / base over every state x good that is not a service; [nation]: that nation's states).
+ */
+const FIN_PATH = /^(sites\.count|sites\.live|sites\.started|credit\.loans\.count|bonds\.debt|money\.created|money\.destroyed|money\.nation|index\.price)(?:\[([^\]]+)\])?$/;
+function finValue(run, what, key) {
+  const { world, tables } = run.sim;
+  const k = key?.replace(/^(nation|state)=/, '');
+  const st = k !== undefined && what.startsWith('sites.') ? tables.states.index.get(k) : undefined;   // sites.*[state]
+  const n = key === undefined || st !== undefined ? -1 : idOf(tables, 'nations', k, what);
+  const siteIn = (x) => (st !== undefined ? x.state === st : n >= 0 ? x.nation === n : true);
+  if (what === 'index.price') {
+    const nG = world.dims.nGoods, svc = new Set(listServices(tables).map((x) => x.good).filter((g) => g >= 0));
+    let t = 0, k = 0;
+    for (let s = 0; s < world.dims.nStates; s++) {
+      if (n >= 0 && world.states.nation[s] !== n) continue;
+      for (let g = 0; g < nG; g++) {
+        if (svc.has(g)) continue;
+        t += world.markets.price[s * nG + g] / (tables.goods.rows[g].basePrice ?? 1); k++;
+      }
+    }
+    return k ? t / k : undefined;
+  }
+  if (!world.fin) return undefined;
+  switch (what) {
+    case 'sites.count': return world.sites.filter(siteIn).length;
+    case 'sites.live': return world.sites.filter((x) => !x.done && !x.abandoned && siteIn(x)).length;
+    case 'sites.started': {
+      if (st === undefined && n < 0) return run.reasonAct.get('invest.build') ?? 0;
+      let c = 0;
+      for (const [s2, v] of run.startedIn) if (st !== undefined ? s2 === st : world.states.nation[s2] === n) c += v;
+      return c;
+    }
+    case 'credit.loans.count': return world.credit.loans.filter((L) => L.principal + L.arrears > 1e-9).length;
+    case 'bonds.debt': return world.nations.debt[n];
+    case 'money.created': return run.fin.created[n];
+    case 'money.destroyed': return run.fin.destroyed[n];
+    case 'money.nation': return nationCash(world)[n];
+  }
+  return undefined;
+}
 
 /**
  * route.<field>[<from>><to>:<good>] (Phase 2): sum of that field over the trade routes from -> to for the good (any
@@ -491,6 +745,12 @@ const PSEUDO = /^(money\.total|ledger\.breaks|reasons\.\w+|alerts(?:\.\w+|\[[^\]
  */
 /** Paths into world parts created during the run: continent.overseas (end of week 0). n/a before. */
 const LATER = /^continent\.overseas\b/;
+/** Parts of the world created during the run: the overseas purses (end of week 0), site records (Phase 3, at their start). */
+function notYet(world, path) {
+  if (LATER.test(path)) return !world.continent?.overseas;
+  const m = /^sites\[(\d+)\]/.exec(path);
+  return m ? !(world.sites && world.sites.length > Number(m[1])) : false;
+}
 const ROUTE_PATH = /^route\.(\w+)\[([^>\]]+)>([^:\]]+):([^\]]+)\]$/;
 function routeValue(run, field, from, to, good) {
   const { world, tables } = run.sim;
@@ -530,7 +790,15 @@ function pinnedProduction(run) {
 }
 
 const DEFAULTS = { startYear: 1836, years: 1, seed: 1, tables: 'maps/testmodel', map: 'test5', fallbackMap: 'none',
-  start: {}, events: [], print: {}, expect: [], measure: null, ledger: 'phase2' };
+  start: {}, events: [], print: {}, expect: [], measure: null, ledger: null, finance: true };
+const CHECK_SETS = { default: DEFAULT_CHECKS, phase1: PHASE1_CHECKS, phase2: PHASE2_CHECKS, phase3: PHASE3_CHECKS };
+
+/** A techs table of the finance gates, for maps without one (test maps): the scenario's "techs" key needs it. */
+function withGateTechs(tables) {
+  if (tables.techs) return tables;
+  const rows = [...new Set(Object.values(GATE))].sort().map((id) => Object.freeze({ id }));
+  return Object.freeze({ ...tables, techs: Object.freeze({ table: 'techs', schemaVersion: 1, rows: Object.freeze(rows), index: new Map(rows.map((r, i) => [r.id, i])) }) });
+}
 
 /** Read a scenario file (.json, or .js / .mjs whose default export is the object). Bare names: scenarios/<name>. */
 export async function loadScenarioFile(arg) {
@@ -556,18 +824,31 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   const spec = { ...DEFAULTS, ...spec0, ...(seed !== undefined ? { seed } : {}), ...(years !== undefined ? { years } : {}) };
   checkScenario({ name: spec.name ?? 'scenario', map: spec.map, years: spec.years, seeds: [spec.seed], acts: [], checks: [] });
   const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fallbackMap: spec.fallbackMap });
-  const { tables, hash } = await loadTables(sources);
-  const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear });
+  const loaded = await loadTables(sources);
+  const hash = loaded.hash;
+  const finance = spec.finance !== false;
+  const usesTechs = JSON.stringify([spec.start, spec.events]).includes('"techs"');
+  const tables = finance && usesTechs ? withGateTechs(loaded.tables) : loaded.tables;
+  const ledgerId = spec.ledger ?? (finance ? 'phase3' : 'phase2');
+  if (!CHECK_SETS[ledgerId]) throw new Error(`ledger "${ledgerId}": use default, phase1, phase2 or phase3`);
+  if (finance && ledgerId !== 'phase3' && ledgerId !== 'default') throw new Error(`ledger "${ledgerId}" assumes fixed money: use "phase3" or set "finance": false`);
+  const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear, finance });
   sim.switches = { ...(spec.switches ?? {}) };
   const ax = axesOf(tables);
   const nCells = sim.world.stocks.qty.length;
   const run = { sim, ax, week: 0, pins: new Map(), later: [], notes: [], breaks: [], hist: new Map(), bases: new Map(),
-    reasonCount: new Map(), alertCount: new Map(), inj: { money: 0, goods: new Float64Array(nCells) }, lastWeek: -1 };
+    reasonCount: new Map(), reasonAct: new Map(), startedIn: new Map(), alertCount: new Map(), inj: { money: 0, goods: new Float64Array(nCells) }, lastWeek: -1 };
+  const nN = sim.world.dims.nNations;
+  const finZero = () => ({ created: new Float64Array(nN), destroyed: new Float64Array(nN), injected: new Float64Array(nN),
+    crossIn: new Float64Array(nN), crossOut: new Float64Array(nN), goldMade: 0, goldInjected: 0 });
+  run.fin = finZero();
 
   // start block (week 0, before anything runs); the injected totals restart after it: it IS the starting point
   applyBlock(run, spec.start, 'start');
   run.inj = { money: 0, goods: new Float64Array(nCells) };
+  run.fin = finZero();
   const startMoney = moneyTotal(sim.world);
+  const startCash = finance ? nationCash(sim.world) : null, startGold = goldOf(sim.world);
   const stockAll = (w) => Float64Array.from(w.stocks.qty, (q, i) => q + w.stocks.inTransit[i]);   // goods in transit count at their destination
   const startQty = stockAll(sim.world);
 
@@ -582,14 +863,14 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   });
   const expects = spec.expect.map(compileExpectation);
   for (const p of new Set([...fields.map((f) => f.path), ...expects.flatMap((x) => [...x.paths])])) {
-    if (!PSEUDO.test(p) && !(LATER.test(p) && !sim.world.continent?.overseas)) { const r = resolve(sim, ax, parsePath(p)); run.bases.set(p, r.base); }
+    if (!PSEUDO.test(p) && !notYet(sim.world, p)) { const r = resolve(sim, ax, parsePath(p)); run.bases.set(p, r.base); }
     run.hist.set(p, { v: [] });
   }
   for (const x of expects) if (x.lhs && !run.bases.has(x.lhs)) run.bases.set(x.lhs, null);
   sample(run);
 
   const p1 = createPhase1(sim, spec.measure);
-  const ledger = createLedger(spec.ledger === 'default' ? DEFAULT_CHECKS : spec.ledger === 'phase1' ? PHASE1_CHECKS : PHASE2_CHECKS);
+  const ledger = createLedger(CHECK_SETS[ledgerId]);
   const events = spec.events.map((e, i) => ({ ...e, i })).sort((a, b) => a.week - b.week || a.i - b.i);
   for (const e of events) if (!Number.isInteger(e.week) || e.week < 0) throw new Error(`event ${e.i}: needs a whole "week" >= 0`);
   const reasonsKept = [];
@@ -621,8 +902,20 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
       const f = sim.world.flows[k]; if (f) for (let i = 0; i < nCells; i++) acc[k][i] += f[i];
     }
     if (w === 0 && sim.world.continent?.overseas) for (const p of sim.world.continent.overseas.normalPurse) pursesMade += p;
-    for (const r of out.reasons) {
+    if (finance) {
+      const ops = sim.world.flows.bankOp, cr = sim.world.flows.bankCross, F = run.fin;
+      for (let n = 0; n < nN; n++) {
+        for (let op = 0; op < banks.OP_MONEY.length; op++) {
+          if (banks.OP_MONEY[op] > 0) F.created[n] += ops[op * nN + n]; else if (banks.OP_MONEY[op] < 0) F.destroyed[n] += ops[op * nN + n];
+        }
+        F.crossIn[n] += cr[n]; F.crossOut[n] += cr[nN + n];
+      }
+      F.goldMade += sim.world.flows.metalMade[0];
+    }
+    for (const r of [...(run.setupReasons?.splice(0) ?? []), ...out.reasons]) {   // set-up records (events) first
       run.reasonCount.set(r.kind, (run.reasonCount.get(r.kind) ?? 0) + 1);
+      run.reasonAct.set(`${r.kind}.${r.act}`, (run.reasonAct.get(`${r.kind}.${r.act}`) ?? 0) + 1);
+      if (r.kind === 'invest' && r.act === 'build' && r.where) run.startedIn.set(r.where.state, (run.startedIn.get(r.where.state) ?? 0) + 1);
       if (kinds && kinds.includes(r.kind) && keepReason(pr.reasons, r)) reasonsKept.push(r);
     }
     for (const a of sim.world.alerts.slice(alertSeen)) run.alertCount.set(a.kind, (run.alertCount.get(a.kind) ?? 0) + 1);
@@ -657,7 +950,20 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   const endMoney = moneyTotal(sim.world);
   const led = { goods, worstCell, money: { start: startMoney, injected: run.inj.money, purses: pursesMade, end: endMoney,
     rel: Math.abs(startMoney + run.inj.money + pursesMade - endMoney) / Math.max(1, Math.abs(endMoney)) } };
-  led.ok = !error && worstCell <= 1e-6 && led.money.rel <= 1e-6;
+  if (finance) {
+    // Phase 3: money is not fixed. Per nation (own currency): start + created - destroyed + cross in - cross out +
+    // injected = end; world gold: start + made (mines, timeline, finds) + injected (set-up) + overseas purses = end.
+    const endCash = nationCash(sim.world), F = run.fin;
+    led.nations = tables.nations.rows.map((r, n) => {
+      const want = startCash[n] + F.created[n] - F.destroyed[n] + F.crossIn[n] - F.crossOut[n] + F.injected[n];
+      return { id: r.id, start: startCash[n], created: F.created[n], destroyed: F.destroyed[n], crossIn: F.crossIn[n],
+        crossOut: F.crossOut[n], injected: F.injected[n], end: endCash[n], rel: Math.abs(want - endCash[n]) / Math.max(1, Math.abs(endCash[n])) };
+    });
+    const gEnd = goldOf(sim.world), gWant = startGold + F.goldMade + F.goldInjected + pursesMade;
+    led.gold = { start: startGold, made: F.goldMade, injected: F.goldInjected, purses: pursesMade, end: gEnd,
+      rel: Math.abs(gWant - gEnd) / Math.max(1, Math.abs(gEnd)) };
+    led.ok = !error && worstCell <= 1e-6 && led.nations.every((x) => x.rel <= 1e-6) && led.gold.rel <= 1e-6;
+  } else led.ok = !error && worstCell <= 1e-6 && led.money.rel <= 1e-6;
 
   const results = expects.map((x) => {
     try { return { ...x, ...judge(run, x) }; } catch (e) { return { ...x, pass: false, detail: `error: ${e.message}` }; }
@@ -689,9 +995,17 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
       L.push(`         ${r.id.padEnd(8)} ${[r.start, r.made, r.used, r.spoiled, r.net, r.injected, r.end].map((v) => fmt(v).padStart(10)).join(' ')}`);
     }
     L.push(`         goods: start + made - used + shipped in - shipped out + injected = end in every state x good; start and end include goods in transit (worst rel. error ${led.worstCell.toExponential(1)})`);
-    L.push(`         money (gold): start ${fmt(led.money.start)} + injected ${fmt(led.money.injected)}${led.money.purses ? ` + overseas purses ${fmt(led.money.purses)}` : ''} = end ${fmt(led.money.end)} (rel. error ${led.money.rel.toExponential(1)})`);
+    if (!finance) L.push(`         money (gold): start ${fmt(led.money.start)} + injected ${fmt(led.money.injected)}${led.money.purses ? ` + overseas purses ${fmt(led.money.purses)}` : ''} = end ${fmt(led.money.end)} (rel. error ${led.money.rel.toExponential(1)})`);
+    else {
+      L.push('ledger   money       start    created  destroyed   cross in  cross out   injected        end   (own currency)');
+      for (const x of led.nations) {
+        L.push(`         ${x.id.padEnd(8)} ${[x.start, x.created, x.destroyed, x.crossIn, x.crossOut, x.injected, x.end].map((v) => fmt(v).padStart(10)).join(' ')}   rel. error ${x.rel.toExponential(1)}`);
+      }
+      const g = led.gold;
+      L.push(`         gold (world): start ${fmt(g.start)} + made ${fmt(g.made)} + injected ${fmt(g.injected)}${g.purses ? ` + overseas purses ${fmt(g.purses)}` : ''} = end ${fmt(g.end)} (rel. error ${g.rel.toExponential(1)})`);
+    }
   }
-  const checkNames = (spec.ledger === 'default' ? DEFAULT_CHECKS : spec.ledger === 'phase1' ? PHASE1_CHECKS : PHASE2_CHECKS).map((c) => c.id).join(', ');
+  const checkNames = CHECK_SETS[ledgerId].map((c) => c.id).join(', ');
   L.push(error ? `  [FAIL] ledger: ${error}` : `  ${led.ok ? '[PASS]' : '[FAIL]'} ledger held every week (${checkNames})`);
   for (const r of results) L.push(`  ${r.pass ? '[PASS]' : '[FAIL]'} ${r.label}  -- ${r.detail}`);
   L.push(`RESULT: ${pass ? 'PASS' : 'FAIL'} (${results.filter((r) => r.pass).length + (led.ok ? 1 : 0)} of ${results.length + 1})`);

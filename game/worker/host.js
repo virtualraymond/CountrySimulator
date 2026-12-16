@@ -13,10 +13,15 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
+import { PHASE3_CHECKS } from '../core/finance/checks.js';
 import { listServices } from '../core/state.js';
 import { dateOf } from '../core/state.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
+import { PHASE_IDS, backed } from '../core/finance/banks.js';
+import { HOLDER } from '../core/money.js';
+
+const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
 
@@ -54,6 +59,56 @@ export function tradeSnapshot(sim) {
   const N = w.nations;
   return { legs, ports, routes,
     nation: { cash: Array.from(w.trade.cash), goldNet: Array.from(N.goldNet ?? []), tariffWeek: Array.from(N.tariffWeek ?? []), par: Array.from(N.par ?? []) } };
+}
+
+/**
+ * Phase 3 finance section of a snapshot (plain values, cloned; read by the debug panels; null without finance):
+ *   nations[] { deposits, loans, foreign, bondsHeld, capital, gold, hoard, cbDebt, room, conf, confTarget, panic,
+ *               phase (PHASE_IDS id), failures, freezeUntil, strainUntil, backed (LOLR stands behind it), premium, debt,
+ *               outputYear, loss12, capRatio (capital / deposits) }
+ *   loans     { count, byKind { term, site, overdraft, interbank, ... : { n, principal } }, arrears, biggest[] (top 8:
+ *               { id, bank, kind, bType, bId, cur, principal, arrears, rate, missedMonths, foreign }) }
+ *   sites[]   live sites: { id, type, state, nation, size, cost, cash, credit, drawn, work (0..1), mats (0..1), age,
+ *               weeks, stall }
+ *   bullion   { goldStock, rate (per year) }
+ */
+export function financeSnapshot(sim) {
+  const w = sim.world, t = sim.tables;
+  if (!w.fin || !w.banks) return null;
+  const B = w.banks, N = w.nations, nN = w.dims.nNations;
+  const nations = [];
+  for (let n = 0; n < nN; n++) {
+    nations.push({
+      deposits: B.deposits[n], loans: B.loans[n], foreign: B.foreign[n], bondsHeld: B.bondsHeld[n], capital: B.capital[n],
+      gold: B.gold[n], hoard: B.hoard[n], cbDebt: B.cbDebt[n], room: B.room[n], conf: B.conf[n], confTarget: B.confTarget[n],
+      panic: B.panic[n], phase: PHASE_IDS[B.phase[n]] ?? '?', failures: B.failures[n], freezeUntil: B.freezeUntil[n],
+      strainUntil: B.strainUntil[n], backed: backed(w, t, n) ? 1 : 0, premium: N.premium?.[n] ?? 0, debt: N.debt?.[n] ?? 0,
+      outputYear: N.outputYear?.[n] ?? 0, loss12: B.loss12[n], capRatio: B.deposits[n] > 0 ? B.capital[n] / B.deposits[n] : 0,
+    });
+  }
+  const byKind = {};
+  let arrears = 0;
+  const loans = w.credit.loans;
+  for (const L of loans) {
+    const k = (byKind[L.kind] ??= { n: 0, principal: 0 });
+    k.n++; k.principal += L.principal; arrears += L.arrears;
+  }
+  const biggest = loans.slice().sort((a, b) => b.principal - a.principal || a.id - b.id).slice(0, 8).map((L) => ({
+    id: L.id, bank: L.bank, kind: L.kind, bType: HOLDER_NAME[L.bType] ?? String(L.bType), bId: L.bId, cur: L.cur, principal: L.principal, arrears: L.arrears,
+    rate: L.rate, missedMonths: L.missedMonths ?? 0, foreign: L.foreign ? 1 : 0 }));
+  const byId = new Map(loans.map((L) => [L.id, L]));
+  const sites = [];
+  for (const s of w.sites) {
+    if (s.done || s.abandoned) continue;
+    let want = 0, got = 0;
+    for (const id of Object.keys(s.mat)) { want += s.mat[id]; got += Math.min(s.mat[id], s.got[id]); }
+    sites.push({ id: s.id, type: s.type, state: s.state, nation: s.nation, size: s.size, cost: s.cost, cash: s.cash,
+      credit: s.credit, drawn: byId.get(s.loanId)?.principal ?? 0, work: s.crewWeeks > 0 ? s.workDone / s.crewWeeks : 1,
+      mats: want > 0 ? got / want : 1, age: s.age, weeks: s.weeks, stall: s.stall });
+  }
+  const bu = w.continent.bullion;
+  return { nations, loans: { count: loans.length, byKind, arrears, biggest }, sites,
+    bullion: bu ? { goldStock: bu.goldStock, rate: bu.timelineWeek != null && bu.goldStock > 0 ? bu.timelineWeek * 52 / bu.goldStock : null } : null };
 }
 
 /**
@@ -96,6 +151,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {} } = {}) {
     reasons,
     timing,
     trade: tradeSnapshot(sim),
+    finance: financeSnapshot(sim),
   };
 }
 
@@ -167,7 +223,8 @@ export function createHost({
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
     sim = createSim({ tables, tablesHash: hash, seed, startYear });
-    ledger = checks ? createLedger(PHASE2_CHECKS) : null;   // the real stages: goods (+ transit), finite, money (gold, per nation), stock owners, overseas
+    // the real stages: goods (+ transit), finite, stock owners, overseas; money: fixed (Phase 2) or bank money (Phase 3)
+    ledger = checks ? createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS) : null;
     seq = 0; monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
     const full = buildSnapshot(sim);
     post({

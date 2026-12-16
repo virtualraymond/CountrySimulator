@@ -1,5 +1,6 @@
 {
-  "about": "Overseas flood (markets.md s.8, overseas.md s.4): a 3-job port at t5_a0 (west_sea) from the start; the test_west region buys grain at ref 1.2 x base with normal = 6% of Aurelith's yearly output (its 52-week window starts full at that pace). Only grain uses the port (t5_a bans cotton exports and embargoes cloth and iron imports). The port is full (120 a week) from week 18, so sales settle at the normal pace (~70 a week). At week 22 the port doubles (6 jobs) and t5_a0's grain output doubles, so grain sales to the region double. The region's buying price must fall (30% per 100% shipped over normal in the last 52 weeks, 1/13 of the way each week; floor 0.4 x ref) and Aurelith's sales in gold must rise less than 2x (weeks 48-51 against weeks 18-21). The region's own cycle is off from week 1 for an exact check. 1 year instead of 5 (light rule): the price has only begun to move.",
+  "finance": false,
+  "about": "Overseas flood (markets.md s.8, overseas.md s.4): the test_west region buys grain at ref 1.2 x base = 12 with normal = 6% of Aurelith's week-0 yearly output (3902.4 a year, 75.046 a week; its 52-week shipped window starts full at that pace). Only grain uses the 6-job port at t5_a0 (west_sea; t5_a bans cotton exports and embargoes cloth and iron imports). From week 1 t5_a0's grain output doubles (normal is already fixed at the end of week 0), so grain exports run at about twice the region's normal trade. The region's buying price must fall (30% per 100% shipped over normal in the last 52 weeks, 1/13 of the way each week; floor 0.4 x ref) and Aurelith's sales in gold must rise less than 2x the normal trade at the reference price (4 x 75.046 x 12 = 3602.2 gold per 4 weeks). At week 16, once the flood flow has built up, the window cells of weeks 0-15 (test_west grain = ring cells 208-223) are set to normal / 52 = 75.046: the ramp-up weeks (no route before week 4, then quarter steps) would otherwise leave the window short and hide the flood for most of the year. The region's own cycle is off from week 1 for an exact check. 1 year instead of 5 (light rule).",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -11,7 +12,7 @@
         "id": "t5_a0:port",
         "type": "port",
         "state": "t5_a0",
-        "capacity": 3
+        "capacity": 6
       }
     ],
     "commands": [
@@ -46,21 +47,33 @@
     {
       "week": 1,
       "set": {
-        "continent.overseas.cycleOn": 0
+        "continent.overseas.cycleOn": 0,
+        "mods.output[t5_a0][grain]": 2
       }
     },
     {
-      "week": 22,
-      "buildings": [
-        {
-          "op": "level",
-          "id": "t5_a0:port",
-          "capacity": 6
-        }
-      ],
+      "week": 16,
       "set": {
-        "mods.output[t5_a0][grain]": 2
-      },
+        "continent.overseas.shipped[208]": 75.046,
+        "continent.overseas.shipped[209]": 75.046,
+        "continent.overseas.shipped[210]": 75.046,
+        "continent.overseas.shipped[211]": 75.046,
+        "continent.overseas.shipped[212]": 75.046,
+        "continent.overseas.shipped[213]": 75.046,
+        "continent.overseas.shipped[214]": 75.046,
+        "continent.overseas.shipped[215]": 75.046,
+        "continent.overseas.shipped[216]": 75.046,
+        "continent.overseas.shipped[217]": 75.046,
+        "continent.overseas.shipped[218]": 75.046,
+        "continent.overseas.shipped[219]": 75.046,
+        "continent.overseas.shipped[220]": 75.046,
+        "continent.overseas.shipped[221]": 75.046,
+        "continent.overseas.shipped[222]": 75.046,
+        "continent.overseas.shipped[223]": 75.046
+      }
+    },
+    {
+      "week": 26,
       "commands": [
         {
           "kind": "override",
@@ -80,14 +93,11 @@
       8,
       12,
       16,
-      18,
-      21,
-      22,
+      20,
       24,
-      25,
-      26,
-      30,
-      35,
+      28,
+      32,
+      36,
       40,
       44,
       47,
@@ -140,24 +150,24 @@
   },
   "expect": [
     {
-      "name": "sales before the flood: weeks 18-21 at the normal pace (port full)",
-      "expect": "continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17 > 250 at end"
+      "name": "the flood: units sold in weeks 48-51 at least 1.9x the normal trade (exports double)",
+      "expect": "(continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (4 * continent.overseas.normal[test_west][grain] / 52) >= 1.9 at end"
     },
     {
-      "name": "the flood: units sold in weeks 48-51 at least 1.9x weeks 18-21 (exports double)",
-      "expect": "(continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17) >= 1.9 at end"
+      "name": "window over normal: region price under its reference from week 20",
+      "expect": "continent.overseas.price[test_west][grain] < 12 from week 20"
     },
     {
-      "name": "region price falls after the flood",
-      "expect": "continent.overseas.price[test_west][grain] < continent.overseas.price[test_west][grain]@22 at end"
+      "name": "region price falls week on week from week 20",
+      "expect": "continent.overseas.price[test_west][grain] < prev from week 20"
     },
     {
-      "name": "Aurelith's sales (gold paid) rise less than 2x (weeks 48-51 vs weeks 18-21)",
-      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / (continent.overseas.paidCum[test_west][grain]@21 - continent.overseas.paidCum[test_west][grain]@17) < 2 at end"
+      "name": "Aurelith's sales (gold paid) in weeks 48-51 rise less than 2x the normal trade at the reference price",
+      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / ((4 * continent.overseas.normal[test_west][grain] / 52) * 12) < 2 at end"
     },
     {
       "name": "gold rises less than units (each unit earns less)",
-      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / (continent.overseas.paidCum[test_west][grain]@21 - continent.overseas.paidCum[test_west][grain]@17) < (continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17) at end"
+      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / ((4 * continent.overseas.normal[test_west][grain] / 52) * 12) < (continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (4 * continent.overseas.normal[test_west][grain] / 52) at end"
     },
     {
       "name": "price never under the 0.4 x reference floor",

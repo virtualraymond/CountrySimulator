@@ -159,7 +159,7 @@ for (const [name, sources] of [
 ]) {
   test(`whole tick (${name}): services run in the clearing stage with PHASE1_CHECKS, 12 weeks, no breaks`, async () => {
     const { tables, hash } = await loadTables(sources.map((u) => (u instanceof URL ? u : new URL(u, MAPS))));
-    const sim = createSim({ tables, tablesHash: hash, seed: 1 });
+    const sim = createSim({ tables, tablesHash: hash, seed: 1, finance: false });
     const ledger = createLedger(PHASE1_CHECKS);
     for (let w = 0; w < 12; w++) assert.deepEqual(runWeek(sim, { ledger }).breaks, []);
     const sv = sim.world.services, list = services.listServices(tables);

@@ -1,4 +1,5 @@
 {
+  "finance": false,
   "about": "Plain year on test5 with trade on (Phase 2): traders find routes monthly and close gaps; PHASE2_CHECKS every week.",
   "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "print": { "every": "monthly",

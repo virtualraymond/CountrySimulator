@@ -10,10 +10,13 @@
 //   set_output_mod      { nation: null, args: { state, good, mult } }  output multiplier (harvest shocks; scenario acts)
 // Phase 2 commands (core/trade/tariffs.js COMMANDS): setTariff { level }, tariffException { good, kind },
 //   override { kind: embargo | export_ban | guarantee | close_leg, target?, good?, state?, leg?, weeks } | { cancel }
+// Phase 3 commands (core/finance/centralbank.js, currency.js COMMANDS): central bank tools, crisis cards, standards
 
 import { ECON, at } from '../state.js';
 import { PLAN_DEFAULT } from '../market/rationing.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
+import { COMMANDS as CENTRAL_COMMANDS } from '../finance/centralbank.js';
+import { COMMANDS as CURRENCY_COMMANDS } from '../finance/currency.js';
 
 const LAW_STEPS = { traditional: ECON.TRADITIONAL, market: ECON.MARKET, mixed: ECON.MIXED, planned: ECON.PLANNED,
   'economic_system.traditional_order': ECON.TRADITIONAL, 'economic_system.market_economy': ECON.MARKET,
@@ -31,6 +34,8 @@ function nationOf(ctx, cmd) {
 
 export const COMMANDS = {
   ...TRADE_COMMANDS,
+  ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, setOwnersShare, crisisCard, setForeignLimit, capitalControls
+  ...CURRENCY_COMMANDS,    // Phase 3: setStandard, suspendGold
 
   set_economic_system(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

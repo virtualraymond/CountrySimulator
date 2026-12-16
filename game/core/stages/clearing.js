@@ -17,6 +17,7 @@ export function runClearing(ctx) {
     for (let s = 0; s < world.dims.nStates; s++) clearGood(ctx, book, s, order[o]);
   }
   spoil(ctx);                                        // 3. spoilage of held stock and stores
+  traders.spoilHeld(ctx);                            // 3b. traders' held and waiting goods spoil alike (Phase 2)
   clearServices(ctx, book);                          // 4. services (carting demand from this week's sales known)
   traders.dispatch(ctx);                             // 4b. waiting goods ship by the worst freight fill; lots (Phase 2)
   settle(ctx);                                       // 5. building accounts: payouts to owners, covers

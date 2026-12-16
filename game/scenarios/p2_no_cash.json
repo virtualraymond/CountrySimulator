@@ -1,4 +1,5 @@
 {
+  "finance": false,
   "about": "Merchants with no money cannot buy goods or freight (R4 rule 6, firm; markets.md s.4.3): t5_a's trade sector starts with 0 cash (its 10% stays with the owners, so money is unchanged). Its routes are found and planned, but cashScale is 0, so no orders reach any book, nothing waits for freight and nothing ships into t5_a's states; t5_b's traders (40000) trade as usual.",
   "map": "test5",
   "tables": "maps/testmodel",

@@ -1,0 +1,29 @@
+{
+  "about": "Phase 3 (c) confidence floor, money.md s.8-9: after a Panic ends, confidence never falls below 20 (outside a Panic). t5_b: 67,000 of loans, capital 6,000. A 2,500 write-off at week 10 passes 1/3 of normal capital -> Panic at week 12 (conf <= 10, target falls toward 2). The banks stay solvent. At week 20 the owners recapitalise the banks (capital set to 40,000): loss12 2,500 < 40,000 / 6 -> the Panic ends at the week-20 month end. The target is still under 20 (profit surprise on test5 is negative and the loss is still in the 12-month record), so the floor of 20 is what holds confidence from then on.",
+  "map": "test5", "seed": 1, "years": 1,
+  "start": {
+    "loans": [
+      { "bank": "t5_b", "borrower": "t5_b3:farm", "principal": 7000, "rate": 0.086 },
+      { "bank": "t5_b", "borrower": "t5_b4:farm", "principal": 60000, "rate": 0.086 }
+    ],
+    "finance": { "t5_b": { "capital": 6000 } }
+  },
+  "events": [
+    { "week": 10, "shock": { "kind": "loss", "nation": "t5_b", "amount": 2500 } },
+    { "week": 20, "finance": { "t5_b": { "capital": 40000 } } }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [ "banks.capital[t5_b]", "banks.loss12[t5_b]", "banks.panic[t5_b]", "banks.conf[t5_b]", "banks.confTarget[t5_b]", "banks.phase[t5_b]", "banks.failures[t5_b]" ],
+    "reasons": { "kinds": ["bank"], "limit": 10 }
+  },
+  "expect": [
+    { "name": "Panic at week 12", "expect": "banks.panic[t5_b] == 1 at week 12" },
+    { "name": "in the Panic confidence goes under 20 (no floor in a Panic)", "expect": "banks.conf[t5_b] <= 10 from week 12 to week 19" },
+    { "name": "Panic ends after the recapitalisation", "expect": "banks.panic[t5_b] == 0 at week 20" },
+    { "name": "target still under 20 when the Panic ends", "expect": "banks.confTarget[t5_b] < 20 at week 20" },
+    { "name": "confidence set to the floor when the Panic ends", "expect": "banks.conf[t5_b] == 20 at week 20" },
+    { "name": "never under 20 after the Panic", "expect": "banks.conf[t5_b] >= 20 from week 20" },
+    { "name": "no failure (solvent throughout)", "expect": "banks.failures[t5_b] == 0 always" }
+  ]
+}

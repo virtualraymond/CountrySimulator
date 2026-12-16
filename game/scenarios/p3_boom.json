@@ -1,0 +1,117 @@
+{
+  "about": "Phase 3 (a) lending boom, money.md s.4 and s.6: t5_a's investors see high, rising farm profits (profit ring set: 120 a unit a month for the last 12 months, 60 for the 24 before -> expected profit 12 x (120 + 0.5 x 60) x (0.7 + 0.6 x conf) a unit a year) and the banks are Free banking (owners put in 20%, the banks lend 80%). t5_a's two loss-making mills (test5's start is not converged: they lose ~6,000 a week) are removed so the owners' pool is not drained by covers, iron is stocked where the farms are built (3,000 held by an ironworks in t5_a0 and in t5_a2: test5 makes ~170 iron a year), and the pool is set to 60,000 (so they cannot cover overruns themselves: a top-up needs 10x the shortfall). At the first month end the owners start farm sites; each site draws its credit line weekly once the owners' equity is spent; every draw is a LEND: the bank's loan book and the nation's deposits grow together (loans create deposits; the 'money-banks' and 'deposits' checks hold every week).",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "laws": {
+      "t5_a": {
+        "banking": "free"
+      }
+    },
+    "finance": {
+      "t5_a": {
+        "conf": 80
+      }
+    },
+    "profits": [
+      {
+        "state": "t5_a0",
+        "type": "farm",
+        "perUnit": 120,
+        "older": 60
+      },
+      {
+        "state": "t5_a2",
+        "type": "farm",
+        "perUnit": 120,
+        "older": 60
+      }
+    ],
+    "set": {
+      "nations.ownersCash[t5_a]": 60000
+    },
+    "buildings": [
+      {
+        "op": "remove",
+        "id": "t5_a1:mill"
+      },
+      {
+        "op": "remove",
+        "id": "t5_a2:mill"
+      },
+      {
+        "op": "add",
+        "id": "t5_a0:ironworks",
+        "type": "ironworks",
+        "state": "t5_a0",
+        "capacity": 20
+      },
+      {
+        "op": "add",
+        "id": "t5_a2:ironworks",
+        "type": "ironworks",
+        "state": "t5_a2",
+        "capacity": 20
+      }
+    ],
+    "stocks": [
+      {
+        "state": "t5_a0",
+        "good": "iron",
+        "qty": 3000,
+        "owner": "t5_a0:ironworks"
+      },
+      {
+        "state": "t5_a2",
+        "good": "iron",
+        "qty": 3000,
+        "owner": "t5_a2:ironworks"
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "banks.loans[t5_a]",
+      "banks.deposits[t5_a]",
+      "money.created[t5_a]",
+      "money.destroyed[t5_a]",
+      "money.nation[t5_a]",
+      "banks.room[t5_a]",
+      "banks.conf[t5_a]",
+      "banks.phase[t5_a]",
+      "sites.live",
+      "sites.started"
+    ],
+    "reasons": {
+      "kinds": [
+        "invest"
+      ],
+      "limit": 6,
+      "act": "build"
+    }
+  },
+  "expect": [
+    {
+      "name": "projects start at the first month end",
+      "expect": "sites.started >= 2 by week 3"
+    },
+    {
+      "name": "the banks lend (sites draw their credit lines once the 20% equity is spent)",
+      "expect": "banks.loans[t5_a] > 5000 by week 51"
+    },
+    {
+      "name": "the loan book grows month on month at the end",
+      "expect": "banks.loans[t5_a] > banks.loans[t5_a]@42 at end"
+    },
+    {
+      "name": "loans create deposits: money created >= loan book (LEND is the only creating op at t5_a here)",
+      "expect": "money.created[t5_a] >= banks.loans[t5_a] - 1e-6 always"
+    },
+    {
+      "name": "nothing destroyed but interest and repayments (small)",
+      "expect": "money.destroyed[t5_a] < 0.2 * money.created[t5_a] at end"
+    }
+  ]
+}

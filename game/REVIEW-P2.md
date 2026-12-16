@@ -18,7 +18,11 @@ Scope: `core/trade/legs.js`, `traders.js`, `tariffs.js`, `overseas.js`, plus the
   - New test in `tests/p2-traders-transit.test.js`.
   - Effect: the only scenario that changed is `p2_ledger`, and only from week ~46. t5_b ends the year with 8017.8 instead of 6416.1.
 
-## Open (need the owner; not changed)
+## Follow-up (items 1-6 below fixed; rules in core/trade/CONTRACTS.md s.11, tests in tests/p2-review-fixes.test.js)
+
+1. Freight carry caps target flow and freight buying. 2. Blocked route: waiting goods return to the trader's held stock at the source and are offered there. 3. `trade.held` and `route.waiting` spoil at the store rate. 4. `landedCost` divides by (1 - fee). 5. One steam rule (`legs.ports`) in `legUnits` and `seaRoute`. 6. `p2_overseas_flood` floods from week 1 against the region's normal trade, window pre-set to normal at week 16; passes in one year.
+
+## Open (need the owner; not changed) - now fixed, see Follow-up
 
 1. **Flows grow past what freight can carry.** The target flow is set from the two market prices only, so it ignores freight fill. In `p2_ledger` at year end:
    - Haulage at t5_b3 has demand 5717 against supply 646 (fill 0.113). Shipping at t5_b4 has fill 0.025.

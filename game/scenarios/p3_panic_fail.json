@@ -1,0 +1,111 @@
+{
+  "about": "Phase 3 (b) bank failure, money.md s.9: t5_b's banks hold capital just above the 8% yardstick (14,000 on a 167,000 loan book). A 7,000 write-off at week 10 passes 1/3 of normal capital -> Panic at the week-12 month end (confidence <= 10). In the Panic the banks double repayments (conf < 30); the mill's surplus cannot carry the doubled 140,000 loan -> arrears, 3 missed month ends -> bankrupt, the bank writes off the rest -> capital < 0 -> ONE failure: one deposit cut sized to bring capital back to 1.6% of deposits (capped at 30%), owners recapitalise, 26-week lending freeze, no second failure within 24 months (a second loss at week 46 leaves capital < 0 without a second failure).",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "loans": [
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:farm",
+        "principal": 7000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:mill",
+        "principal": 140000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b4:farm",
+        "principal": 20000,
+        "rate": 0.086
+      }
+    ],
+    "finance": {
+      "t5_b": {
+        "capital": 14000
+      }
+    }
+  },
+  "events": [
+    {
+      "week": 10,
+      "shock": {
+        "kind": "loss",
+        "nation": "t5_b",
+        "amount": 7000
+      }
+    },
+    {
+      "week": 46,
+      "shock": {
+        "kind": "loss",
+        "nation": "t5_b",
+        "amount": 10000
+      }
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "banks.capital[t5_b]",
+      "banks.deposits[t5_b]",
+      "banks.loans[t5_b]",
+      "banks.loss12[t5_b]",
+      "banks.conf[t5_b]",
+      "banks.panic[t5_b]",
+      "banks.phase[t5_b]",
+      "banks.failures[t5_b]",
+      "banks.room[t5_b]",
+      "buildings[t5_b3:mill].cash"
+    ],
+    "reasons": {
+      "kinds": [
+        "bank",
+        "default"
+      ],
+      "limit": 16
+    }
+  },
+  "expect": [
+    {
+      "name": "Panic entered at the first month end after the loss",
+      "expect": "reasons.bank.panic >= 1 by week 12"
+    },
+    {
+      "name": "confidence <= 10 in the Panic",
+      "expect": "banks.conf[t5_b] <= 10 at week 12"
+    },
+    {
+      "name": "exactly one failure in the year",
+      "expect": "banks.failures[t5_b] == 1 at end"
+    },
+    {
+      "name": "one deposit cut event",
+      "expect": "reasons.bank.fail == 1 at end"
+    },
+    {
+      "name": "after the cut and recap capital is 1.6% of the pre-cut deposits (failureCut)",
+      "expect": "banks.capital[t5_b] >= 0.016 * banks.deposits[t5_b] at week 25"
+    },
+    {
+      "name": "lending frozen 26 weeks after the failure",
+      "expect": "banks.freezeUntil[t5_b] == 51 at week 25"
+    },
+    {
+      "name": "no failure while solvent",
+      "expect": "banks.failures[t5_b] == 0 at week 20"
+    },
+    {
+      "name": "second loss leaves capital < 0 ...",
+      "expect": "banks.capital[t5_b] < 0 at week 46"
+    },
+    {
+      "name": "... but no second failure (24-month rule)",
+      "expect": "banks.failures[t5_b] <= 1 always"
+    }
+  ]
+}

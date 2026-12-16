@@ -1,0 +1,90 @@
+{
+  "about": "Phase 3 (h) the debt soft ceiling, money.md s.12: the risk premium on a nation's bonds = 0.5% base + debt level (debt / revenue) + 3% per past default + 2% when confidence < 30 + standard (gold -0.5%) + debt_step = +1 point per 0.1 x output above 0.5 x output (yearly value added of the nation's buildings). t5_a (gold standard; ~350,000 output a year) gets bank capital 60,000 (room for the banks to buy) and borrows in three steps while confidence is still over 30 (so the low-confidence part stays 0): 150,000 at week 5 (~0.43 x output: under the ceiling), +60,000 at week 13 (~0.59 x) and +40,000 at week 17 (~0.70 x); what does not sell (home banks within room, then owners) is unsold. The premium is refreshed at month ends; the issue records list its parts.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "events": [
+    {
+      "week": 5,
+      "bonds": [
+        {
+          "nation": "t5_a",
+          "face": 150000
+        }
+      ]
+    },
+    {
+      "week": 13,
+      "bonds": [
+        {
+          "nation": "t5_a",
+          "face": 60000
+        }
+      ]
+    },
+    {
+      "week": 17,
+      "bonds": [
+        {
+          "nation": "t5_a",
+          "face": 40000
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": [
+      4,
+      5,
+      7,
+      12,
+      13,
+      16,
+      17,
+      20,
+      25,
+      29,
+      51
+    ],
+    "fields": [
+      "nations.debt[t5_a]",
+      "nations.outputYear[t5_a]",
+      "bonds.debt[t5_a]",
+      "nations.premium[t5_a]",
+      "banks.conf[t5_a]",
+      "banks.bondsHeld[t5_a]",
+      "nations.ownersCash[t5_a]"
+    ],
+    "reasons": {
+      "kinds": [
+        "bond"
+      ],
+      "limit": 8
+    }
+  },
+  "expect": [
+    {
+      "name": "under 0.5 x output: premium unchanged by the debt",
+      "expect": "nations.premium[t5_a] == nations.premium[t5_a]@4 at week 7"
+    },
+    {
+      "name": "past 0.5 x output: the premium rises (debt step)",
+      "expect": "nations.premium[t5_a] > nations.premium[t5_a]@12 at week 16"
+    },
+    {
+      "name": "further past it: rises again",
+      "expect": "nations.premium[t5_a] > nations.premium[t5_a]@16 at week 20"
+    },
+    {
+      "name": "confidence still over 30 (low-confidence part not in play)",
+      "expect": "banks.conf[t5_a] > 30 from week 0 to week 20"
+    }
+  ],
+  "start": {
+    "finance": {
+      "t5_a": {
+        "capital": 60000
+      }
+    }
+  }
+}

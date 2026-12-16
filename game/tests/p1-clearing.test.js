@@ -248,7 +248,7 @@ test('spoil: takes rate x held from buildings and stores, into used and spoiled;
 test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async () => {
   for (const src of [TEST5, MID12]) {
     const { tables, hash } = await loadTables(src);
-    const sim = createSim({ tables, tablesHash: hash, seed: 7 });
+    const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });
     const ledger = createLedger(PHASE1_CHECKS);
     for (let w = 0; w < 26; w++) runWeek(sim, { ledger });
     for (const p of sim.world.markets.price) assert.ok(Number.isFinite(p) && p > 0);

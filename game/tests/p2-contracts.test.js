@@ -53,7 +53,7 @@ test('flows close a quarter of the gap a week; no cash, no orders', () => {
 test('landed cost: markets worked example 5 (cloth, Corosay -> Elelard, Moderate 10%)', () => {
   const rate = 1 / 1.33;
   const r = tariffs.landedCost({ srcPrice: 7.0, freight: { before: 0.26 * 0.6, after: 0 }, rateSrcToDst: rate, tariff: 0.10 });
-  close(r.border, (7.0 + 0.156) * rate * 1.005);
+  close(r.border, (7.0 + 0.156) * rate / 0.995);
   close(r.landed, r.border * 1.1 + 0.03 * 7.0 * rate);
   assert.ok(Math.abs(r.landed - 6.11) < 0.05, `landed ${r.landed}`);
   const p = tariffs.landedCost({ srcPrice: 7.0, freight: { before: 0.156, after: 0 }, rateSrcToDst: rate, tariff: 0.35 });
