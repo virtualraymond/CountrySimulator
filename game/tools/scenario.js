@@ -18,7 +18,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES, COMMAND_HANDLERS } from '../core/tick.js';
 import { createLedger, LedgerError, PHASE1_CHECKS, DEFAULT_CHECKS } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
-import { isRegionEnd, regionOf } from '../core/trade/traders.js';
+import { isRegionEnd, regionOf, takeTraderHeld } from '../core/trade/traders.js';
 import { dateOf, makeBuilding, listServices } from '../core/state.js';
 import { moneyTotal, pay, HOLDER } from '../core/money.js';
 import { addHeld, takeHeld, addStore, takeStore, heldOf } from '../core/market/stocks.js';
@@ -33,6 +33,26 @@ import * as currency from '../core/finance/currency.js';
 import * as bonds from '../core/finance/bonds.js';
 import { GATE, CB, MANUAL } from '../core/finance/centralbank.js';
 import { nationCash, cashCell } from '../core/money.js';
+// Plug-ins (specs/INDEX.md s.3, R27): each package's change-block keys, pseudo paths, ledger checks and axes live in its
+// own file tools/scenario-keys/<pkg>.js (registry.js documents the shape). One import line per package, pre-wired.
+import { PLUGINS, pluginKeys } from './scenario-keys/registry.js';
+import './scenario-keys/lead.js';
+import './scenario-keys/p4labour.js';
+import './scenario-keys/p4pop.js';
+import './scenario-keys/p5budget.js';
+import './scenario-keys/p5politics.js';
+import './scenario-keys/p6research.js';
+import './scenario-keys/p6paths.js';
+import './scenario-keys/p7.js';
+import './scenario-keys/p8.js';
+import './scenario-keys/p9.js';
+
+// Fixed axes of later phases (specs/INDEX.md s.3): ids in the order of the typed arrays that use them.
+export const AGE_IDS = Object.freeze(['child', 'work', 'old']);                                   // P4-population
+export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);              // P5-budget TAX
+export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);                            // P5-budget BAND
+export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
+  'relief', 'works', 'interest', 'repay']);                                                        // P5-budget LINE
 
 export const GAME_DIR = new URL('../', import.meta.url);
 export const SCENARIOS_DIR = new URL('scenarios/', GAME_DIR);
@@ -50,6 +70,19 @@ function axesOf(tables) {
   add('service', listServices(tables).map((r) => r.id));
   for (const t of ['professions', 'legs']) if (tables[t]) add(t.slice(0, -1), tables[t].rows.map((r) => r.id));
   if (tables.overseas_regions) add('region', tables.overseas_regions.rows.map((r) => r.id));
+  // later phases' axes (wave 0): age, tax, band, line fixed; tech, group, lawGroup from the tables
+  add('age', [...AGE_IDS]);
+  add('tax', [...TAX_IDS]);
+  add('band', [...BAND_IDS]);
+  add('line', [...LINE_IDS]);
+  if (tables.techs) add('tech', tables.techs.rows.map((r) => r.id));
+  if (tables.interest_groups) add('group', tables.interest_groups.rows.map((r) => r.id));
+  if (tables.laws) {
+    const groups = [];
+    for (const r of [...tables.laws.rows].sort((a, b) => (a.groupOrder ?? 0) - (b.groupOrder ?? 0))) if (!groups.includes(r.group)) groups.push(r.group);
+    add('lawGroup', groups);
+  }
+  for (const p of PLUGINS) if (p.axes) for (const [name, ids] of Object.entries(p.axes(tables))) if (!ax[name]) add(name, ids);
   return ax;
 }
 
@@ -131,6 +164,22 @@ function resolve(sim, ax, p) {
       if (i < 0 || i >= obj.length) throw new Error(`${p.text}: no record "${keys[0]}"`);
       holder = obj; key = i;
     } else if (ArrayBuffer.isView(obj) || Array.isArray(obj)) {
+      // households.<field>[state] on a per state x profession array (wave 0: one money holder per group): the state's
+      // sum over professions; setting it spreads the new total over the groups in proportion to what they hold (all
+      // to the state's first group when they hold nothing; the Phase 1 stand-in keeps a state's money there)
+      const nS = world.dims.nStates, nP = ax.profession?.ids.length ?? 1;
+      if (root === 'households' && keys.length === 1 && nP > 1 && obj.length === nS * nP && seg === p.segs.at(-1)) {
+        const st = ax.state.index.get(keys[0].replace(/^state=/, ''));
+        if (st !== undefined) {
+          const arr = obj, o = st * nP;
+          const get = () => { let t = 0; for (let q = 0; q < nP; q++) t += arr[o + q]; return t; };
+          const set = (v) => {
+            const t = get();
+            if (t !== 0) { for (let q = 0; q < nP; q++) arr[o + q] *= v / t; } else { arr.fill(0, o, o + nP); arr[o] = v; }
+          };
+          return { holder: { get value() { return get(); } }, key: 'value', root, get, set, base: null };
+        }
+      }
       const i = denseIndex(ax, keys, obj.length, p.text);
       if (i < 0 || i >= obj.length) throw new Error(`${p.text}: index ${i} outside 0..${obj.length - 1}`);
       holder = obj; key = i;
@@ -146,6 +195,11 @@ function resolve(sim, ax, p) {
   if (root === 'markets' && cellGood !== null) base = tables.goods.rows[cellGood].basePrice ?? 1;
   if (root === 'services' && cellSvc !== null) base = world.services.base[cellSvc];
   return { holder, key, root, get: () => holder[key], set: (v) => { holder[key] = v; }, base };
+}
+
+/** isPseudo(path): a built-in or plug-in pseudo path (read-only, not a world cell). */
+function isPseudo(path) {
+  return PSEUDO.test(path) || PLUGINS.some((p) => p.pseudo.some((x) => x.re.test(path)));
 }
 
 /** Expand "*" keys (print fields only) into one path per id of the matching axis. */
@@ -194,6 +248,13 @@ function setStock(sim, s, g, qty, owner) {
     const q = Math.min(have, -d);
     if (q > 0) { if (t) takeHeld(world, tables, t, g, q); else takeStore(world, s, g, q); d += q; }
   }
+  // then traders' held stock (a frozen 1836 start has some; P8-start), nations in dense order
+  const nS = world.dims.nStates, nG = world.dims.nGoods;
+  for (let n = 0; n < world.dims.nNations && d < -1e-12; n++) {
+    const q = Math.min(world.trade?.held?.[(n * nS + s) * nG + g] ?? 0, -d);
+    if (q > 0) { takeTraderHeld(world, n, s, g, q); d += q; }
+  }
+  if (Math.abs(world.stocks.qty[i] - qty) <= 1e-9 * Math.max(1, qty)) world.stocks.qty[i] = qty; // rounding residue of the sum of owners
 }
 
 function idOf(tables, table, id, what) {
@@ -404,6 +465,7 @@ function setPath(run, text, value) {
   if (sim.world.fin && (r.holder === nat.par || r.holder === nat.metalPar)) return setPar(run, r.key, value);
   if (typeof r.get() === 'number' && typeof value !== 'number') throw new Error(`${text}: needs a number`);
   r.set(value && typeof value === 'object' ? structuredClone(value) : value);
+  return undefined;
 }
 
 /**
@@ -451,6 +513,11 @@ function applyBlock(run, blk, where) {
       setStock(sim, idOf(tables, 'states', st.state, 'stocks'), idOf(tables, 'goods', st.good, 'stocks'), st.qty, st.owner);
     }
     for (const [path, v] of Object.entries(blk.set ?? {})) setPath(run, path, v);
+    const pk = pluginKeys();
+    for (const k of Object.keys(blk)) {                      // plug-in keys (tools/scenario-keys), in the block's key order
+      const h = pk.get(k);
+      if (h) h.fn(run, blk[k], where);
+    }
     for (const c of blk.commands ?? []) applyCommand(run, c);
     for (const sh of blk.shock ? [blk.shock] : blk.shocks ?? []) applyShock(run, sh);
   } catch (e) { throw new Error(`${where}: ${e.message}`); }
@@ -679,6 +746,7 @@ function readPath(run, path) {
     return t;
   }
   if (path === 'ledger.breaks') return run.breaks.length;
+  for (const p of PLUGINS) for (const x of p.pseudo) { const mm = x.re.exec(path); if (mm) return x.read(run, mm); }
   let m;
   if ((m = /^reasons\.(\w+)$/.exec(path))) return run.reasonCount.get(m[1]) ?? 0;
   if ((m = /^reasons\.(\w+)\.(\w+)$/.exec(path))) return run.reasonAct.get(`${m[1]}.${m[2]}`) ?? 0;
@@ -784,14 +852,24 @@ function pinnedProduction(run) {
       const p = run.pins.get(b.id);
       if (p && ctx.world.week < p.until) b.run = p.run;
     }
-    production.payWages(ctx);
-    production.decay(ctx);
+    // wages and idle decay run in stage 2, labour (P4-labour s.3), from the pinned planned run
   } };
 }
 
 const DEFAULTS = { startYear: 1836, years: 1, seed: 1, tables: 'maps/testmodel', map: 'test5', fallbackMap: 'none',
-  start: {}, events: [], print: {}, expect: [], measure: null, ledger: null, finance: true };
+  start: {}, events: [], print: {}, expect: [], measure: null, ledger: null, finance: true, init: {}, techTable: null };
 const CHECK_SETS = { default: DEFAULT_CHECKS, phase1: PHASE1_CHECKS, phase2: PHASE2_CHECKS, phase3: PHASE3_CHECKS };
+/** ledger "all": the Phase 3 set (Phase 2 with finance off) + every plug-in's checks (built when a run starts). */
+const allChecks = (finance) => [...(finance ? PHASE3_CHECKS : PHASE2_CHECKS), ...PLUGINS.flatMap((p) => p.checks)];
+const FULL_TECHS = new URL('../data/tables/techs.json', import.meta.url);
+
+/** withFullTechs(tables): `"techTable": "full"`: the game's techs table (data/tables/techs.json) for maps without one. */
+async function withFullTechs(tables) {
+  if (tables.techs) return tables;
+  const rows = JSON.parse(await readFile(FULL_TECHS, 'utf8')).rows;
+  const deep = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deep(v); } return o; };
+  return Object.freeze({ ...tables, techs: Object.freeze({ table: 'techs', schemaVersion: 1, rows: deep(rows), index: new Map(rows.map((r, i) => [r.id, i])) }) });
+}
 
 /** A techs table of the finance gates, for maps without one (test maps): the scenario's "techs" key needs it. */
 function withGateTechs(tables) {
@@ -826,17 +904,22 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fallbackMap: spec.fallbackMap });
   const loaded = await loadTables(sources);
   const hash = loaded.hash;
-  const finance = spec.finance !== false;
+  const init = spec.init ?? {};
+  const finance = spec.finance !== false && init.finance !== false;
   const usesTechs = JSON.stringify([spec.start, spec.events]).includes('"techs"');
-  const tables = finance && usesTechs ? withGateTechs(loaded.tables) : loaded.tables;
+  if (spec.techTable != null && spec.techTable !== 'full') throw new Error('techTable: only "full" is known');
+  let tables = spec.techTable === 'full' ? await withFullTechs(loaded.tables) : loaded.tables;
+  if (finance && usesTechs) tables = withGateTechs(tables);
   const ledgerId = spec.ledger ?? (finance ? 'phase3' : 'phase2');
-  if (!CHECK_SETS[ledgerId]) throw new Error(`ledger "${ledgerId}": use default, phase1, phase2 or phase3`);
-  if (finance && ledgerId !== 'phase3' && ledgerId !== 'default') throw new Error(`ledger "${ledgerId}" assumes fixed money: use "phase3" or set "finance": false`);
-  const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear, finance });
+  const checkSets = { ...CHECK_SETS, all: allChecks(finance) };
+  if (!checkSets[ledgerId]) throw new Error(`ledger "${ledgerId}": use default, phase1, phase2, phase3 or all`);
+  if (finance && !['phase3', 'default', 'all'].includes(ledgerId)) throw new Error(`ledger "${ledgerId}" assumes fixed money: use "phase3", "all" or set "finance": false`);
+  const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear, finance,
+    fiscal: init.fiscal !== false, pop: init.pop !== false });
   sim.switches = { ...(spec.switches ?? {}) };
   const ax = axesOf(tables);
   const nCells = sim.world.stocks.qty.length;
-  const run = { sim, ax, week: 0, pins: new Map(), later: [], notes: [], breaks: [], hist: new Map(), bases: new Map(),
+  const run = { sim, ax, api: { setPath: (t, v) => setPath(run, t, v), applyCommand: (c) => applyCommand(run, c), resolve, parsePath, idOf }, week: 0, pins: new Map(), later: [], notes: [], breaks: [], hist: new Map(), bases: new Map(),
     reasonCount: new Map(), reasonAct: new Map(), startedIn: new Map(), alertCount: new Map(), inj: { money: 0, goods: new Float64Array(nCells) }, lastWeek: -1 };
   const nN = sim.world.dims.nNations;
   const finZero = () => ({ created: new Float64Array(nN), destroyed: new Float64Array(nN), injected: new Float64Array(nN),
@@ -845,6 +928,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
 
   // start block (week 0, before anything runs); the injected totals restart after it: it IS the starting point
   applyBlock(run, spec.start, 'start');
+  for (const p of PLUGINS) if (p.afterStart) p.afterStart(run);
   run.inj = { money: 0, goods: new Float64Array(nCells) };
   run.fin = finZero();
   const startMoney = moneyTotal(sim.world);
@@ -859,18 +943,18 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
     const star = path.includes('[*]');
     return expandStar(sim, ax, path).map((p) => ({ path: p,
       label: typeof f !== 'string' && f.label ? f.label + (star ? ` ${shortLabel(p).split(' ').pop()}` : '')
-        : star ? shortLabel(p).split(' ').pop() : PSEUDO.test(p) ? p : shortLabel(p) }));
+        : star ? shortLabel(p).split(' ').pop() : isPseudo(p) ? p : shortLabel(p) }));
   });
   const expects = spec.expect.map(compileExpectation);
   for (const p of new Set([...fields.map((f) => f.path), ...expects.flatMap((x) => [...x.paths])])) {
-    if (!PSEUDO.test(p) && !notYet(sim.world, p)) { const r = resolve(sim, ax, parsePath(p)); run.bases.set(p, r.base); }
+    if (!isPseudo(p) && !notYet(sim.world, p)) { const r = resolve(sim, ax, parsePath(p)); run.bases.set(p, r.base); }
     run.hist.set(p, { v: [] });
   }
   for (const x of expects) if (x.lhs && !run.bases.has(x.lhs)) run.bases.set(x.lhs, null);
   sample(run);
 
   const p1 = createPhase1(sim, spec.measure);
-  const ledger = createLedger(CHECK_SETS[ledgerId]);
+  const ledger = createLedger(checkSets[ledgerId]);
   const events = spec.events.map((e, i) => ({ ...e, i })).sort((a, b) => a.week - b.week || a.i - b.i);
   for (const e of events) if (!Number.isInteger(e.week) || e.week < 0) throw new Error(`event ${e.i}: needs a whole "week" >= 0`);
   const reasonsKept = [];
@@ -878,6 +962,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   const acc = { made: new Float64Array(nCells), used: new Float64Array(nCells), spoiled: new Float64Array(nCells),
     shippedIn: new Float64Array(nCells), shippedOut: new Float64Array(nCells) };
   let pursesMade = 0;                               // overseas purses created at the end of week 0 (not money made)
+  const pursesAtStart = !!sim.world.continent?.overseas; // P8-start: a frozen start creates them in createWorld
   const rows = [];
   const weeks = spec.years * 52;
   let ei = 0, alertSeen = sim.world.alerts.length, error = null;
@@ -901,7 +986,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
     for (const k of ['made', 'used', 'spoiled', 'shippedIn', 'shippedOut']) {
       const f = sim.world.flows[k]; if (f) for (let i = 0; i < nCells; i++) acc[k][i] += f[i];
     }
-    if (w === 0 && sim.world.continent?.overseas) for (const p of sim.world.continent.overseas.normalPurse) pursesMade += p;
+    if (w === 0 && !pursesAtStart && sim.world.continent?.overseas) for (const p of sim.world.continent.overseas.normalPurse) pursesMade += p;
     if (finance) {
       const ops = sim.world.flows.bankOp, cr = sim.world.flows.bankCross, F = run.fin;
       for (let n = 0; n < nN; n++) {
@@ -1005,7 +1090,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
       L.push(`         gold (world): start ${fmt(g.start)} + made ${fmt(g.made)} + injected ${fmt(g.injected)}${g.purses ? ` + overseas purses ${fmt(g.purses)}` : ''} = end ${fmt(g.end)} (rel. error ${g.rel.toExponential(1)})`);
     }
   }
-  const checkNames = CHECK_SETS[ledgerId].map((c) => c.id).join(', ');
+  const checkNames = checkSets[ledgerId].map((c) => c.id).join(', ');
   L.push(error ? `  [FAIL] ledger: ${error}` : `  ${led.ok ? '[PASS]' : '[FAIL]'} ledger held every week (${checkNames})`);
   for (const r of results) L.push(`  ${r.pass ? '[PASS]' : '[FAIL]'} ${r.label}  -- ${r.detail}`);
   L.push(`RESULT: ${pass ? 'PASS' : 'FAIL'} (${results.filter((r) => r.pass).length + (led.ok ? 1 : 0)} of ${results.length + 1})`);

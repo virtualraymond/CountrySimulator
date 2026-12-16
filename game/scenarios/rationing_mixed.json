@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Rationing at the 1.75x ceiling under the mixed economic system (markets.md s.2; converted from harness p1_ration_mixed). From week 8 nation t5_b has this law, crown stores buy 60 grain a week in its capital t5_b4 (short of grain) and 100 cotton a week in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (harness lib/phase1.js measure 'ration'). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone.",
+  "about": "Rationing at the 1.75x ceiling under the mixed economic system (markets.md s.2; converted from harness p1_ration_mixed). From week 8 nation t5_b has this law, crown stores buy 60 grain a week in its capital t5_b4 (short of grain) and 100 cotton a week in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (harness lib/phase1.js measure 'ration'). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. seam-1 (wave 1 join): P4 households now bid the 1.75x ceiling like the stores, so in the last rationing both have the same bid and the same fill share (markets.md s.2: whoever pays most; equal bids pro rata); the law check itself is violations == 0.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -72,7 +72,7 @@
     "nations.econ[t5_b] == 2 at week 8",
     "metric.ration.events >= 20",
     "metric.ration.violations == 0",
-    "metric.ration.order.t5_b4.grain == \"stores > households\"",
+    "metric.ration.order.t5_b4.grain == \"households = stores\"",
     "metric.ration.order.t5_b3.cotton == \"stores > mill\""
   ],
   "start": {

@@ -1,0 +1,99 @@
+{
+  "about": "P7a Trade watch (P7-ai s.7): t5_b AI (Standard: lag 4). Grain output in both t5_b states cut to 10% for weeks 0-11 (the spec says 0-20; on this test map t5_b4 grain drifts back up to 1.5 x base from week ~28 with or without a ban, so a 21-week shock leaves no 8-week window under 1.3 x base and the ban would only end by the 26-week limit) -> grain at the ceiling from week 6; after max(4, lag) = 4 weeks at the ceiling the desk issues override export_ban { grain, 26 weeks } (present the week after: first ceiling week + 4 <= + 5). The ban is cancelled once (here about week 25; P4 / P5 move the exact week) every t5_b state has been under 1.3 x base for 8 weeks (never longer than 26 weeks: P2 expiry). No ban on a non-food good. Budget off (init.fiscal false): P5-budget is built in parallel.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "init": {
+    "fiscal": false
+  },
+  "start": {
+    "ai": {
+      "nations": [
+        "t5_b"
+      ]
+    }
+  },
+  "events": [
+    {
+      "week": 0,
+      "shocks": [
+        {
+          "kind": "output",
+          "state": "t5_b3",
+          "good": "grain",
+          "mult": 0.1,
+          "weeks": 12
+        },
+        {
+          "kind": "output",
+          "state": "t5_b4",
+          "good": "grain",
+          "mult": 0.1,
+          "weeks": 12
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": [
+      0,
+      5,
+      6,
+      9,
+      10,
+      11,
+      12,
+      16,
+      17,
+      23,
+      24,
+      25,
+      30,
+      51
+    ],
+    "fields": [
+      "markets.price[t5_b3][grain]",
+      "markets.price[t5_b4][grain]",
+      "markets.band[t5_b4][grain]",
+      "ai.tw.ceil[t5_b][grain]",
+      "ai.tw.below[t5_b][grain]",
+      "ai.tw.banWeeks[t5_b][grain]",
+      "ai.banOn[t5_b][grain]",
+      "ai.bans[t5_b]"
+    ],
+    "reasons": {
+      "kinds": [
+        "ai"
+      ],
+      "limit": 12
+    }
+  },
+  "expect": [
+    {
+      "name": "grain at the ceiling in t5_b by week 6",
+      "expect": "ai.tw.ceil[t5_b][grain] >= 1 by week 6"
+    },
+    {
+      "name": "ban in force by first ceiling week (6) + 5",
+      "expect": "ai.banOn[t5_b][grain] == 1 by week 11"
+    },
+    {
+      "name": "not before 4 weeks at the ceiling (issued week 9, in force week 10)",
+      "expect": "ai.banOn[t5_b][grain] == 0 at week 9"
+    },
+    {
+      "name": "ban never longer than 26 weeks",
+      "expect": "ai.tw.banWeeks[t5_b][grain] <= 26 always"
+    },
+    {
+      "name": "ban lifted within the year after 8 weeks with every t5_b state under 1.3 x base (reason weeks_below 8)",
+      "expect": "reasons.ai.lift_ban >= 1 at end"
+    },
+    {
+      "name": "no ban on a non-food good",
+      "expect": "ai.bans[t5_b] <= 1 always"
+    }
+  ],
+  "ledger": "all"
+}

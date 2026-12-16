@@ -11,6 +11,8 @@ import * as P from '../core/production.js';
 import * as H from '../core/households_stub.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
+import * as LM from '../core/labour/market.js';
+import { KEEP } from '../core/labour/params.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
@@ -54,7 +56,7 @@ test('compileRecipes: test model recipes are weekly, per job, with cost shares, 
   close(mill.outputs[0].perCap, row.outPerJobWeek);
   close(mill.inputs[0].perCap, row.outPerJobWeek * 3);
   assert.equal(mill.inputs[0].costShare, 1);
-  assert.deepEqual(mill.staff, [{ prof: -1, perCap: 1 }]);
+  assert.deepEqual(mill.staff, [{ prof: tables.professions.index.get('operatives'), perCap: 1 }]);   // staffProf (P4-labour s.11)
   assert.equal(mill.decayWeek, row.wearWeek);
   close(mill.decayWeek, P.DECAY_MONTH * W, 1e-3);
   assert.equal(byId.get('wagons#default').outputs[0].item.kind, 'service');
@@ -137,30 +139,35 @@ test('plan: glut rule makes sales plus a share of the gap to 2 weeks of sales he
   assert.equal(world.buildings[bi('t5_a0:wagons')].run, 1);
 });
 
-test('payWages: building -> households for running capacity only; money is conserved', async () => {
+// Wages moved to stage 2, labour (P4-labour s.4.3): openings -> hire -> payWages; staff kept at KEEP below run 0.35.
+test('payWages (labour stage): building -> household groups by fill and donors; money is conserved', async () => {
   const { tables, world, ctx, bi } = await test5();
   const m0 = moneyTotal(world);
   const b = bi('t5_a0:mill'), bd = world.buildings[b];
   bd.run = 0.5;
   world.buildings[bi('t5_a0:farm')].run = 0;
-  const hh0 = world.households.cash[0];
-  P.beginWeek(ctx); P.payWages(ctx);
-  const wage = tables.states.rows[0].wageWeek;
-  close(bd.acct.wages, wage * bd.capacity * 0.5);
+  const nP = tables.professions.rows.length, op = tables.professions.index.get('operatives');
+  const cash0 = world.households.cash.slice(0, nP).reduce((a, x) => a + x, 0);
+  P.beginWeek(ctx); LM.openings(ctx); LM.hire(ctx); LM.payWages(ctx);
+  const L = world.labour, wage = tables.states.rows[0].wageWeek;
+  close(bd.acct.wages, wage * bd.capacity * 0.5 * L.fillProd[op]);
   close(bd.cash, -bd.acct.wages);
-  assert.equal(world.buildings[bi('t5_a0:farm')].acct.wages, 0);
+  const farm = world.buildings[bi('t5_a0:farm')];
+  close(farm.acct.wages, wage * farm.capacity * KEEP * L.fillProd[tables.professions.index.get('farmhands')]);   // run 0: KEEP staff paid
   let paid = 0; for (const x of world.buildings) if (x.state === 0) paid += x.acct.wages;
-  close(world.households.cash[0] - hh0, paid);
+  close(world.households.cash.slice(0, nP).reduce((a, x) => a + x, 0) - cash0, paid);
   close(moneyTotal(world), m0);
 
   const F = await full();
   F.world.buildings.push(makeBuilding(F.tables, { id: 'f', type: 'farm', state: 1, capacity: 2 }));
-  P.beginWeek(F.ctx); P.payWages(F.ctx);
-  const fb = F.world.buildings[0];
-  const mult = (id) => F.tables.professions.rows[F.tables.professions.index.get(id)].wageMultiplier;
-  close(fb.acct.wages, 2.4 * W * (9 * mult('farmhands') + 0.5 * mult('bookkeepers')) * 2);
-  close(fb.acct.upkeep, 2.4 * W * 0.5 * 2);                  // upkeep staff: 0.5 farmhands per level
-  close(F.world.households.cash[1] - 2000, fb.acct.wages + fb.acct.upkeep);
+  const fb = F.world.buildings.at(-1);
+  P.beginWeek(F.ctx); LM.openings(F.ctx); LM.hire(F.ctx); LM.payWages(F.ctx);
+  const nPF = F.tables.professions.rows.length, pi = (id) => F.tables.professions.index.get(id), FL = F.world.labour;
+  const w = (id) => FL.wage[nPF + pi(id)], fp = (id) => FL.fillProd[nPF + pi(id)], fu = (id) => FL.fillUp[nPF + pi(id)];
+  close(fb.acct.wages, (9 * w('farmhands') * fp('farmhands') + 0.5 * w('bookkeepers') * fp('bookkeepers')) * 2);
+  close(fb.acct.upkeep, 0.5 * w('farmhands') * fu('farmhands') * 2);   // upkeep staff: 0.5 farmhands per level
+  close(fb.acct.upkeepWages, fb.acct.upkeep);
+  close(w('farmhands'), 2.4 * W);
 });
 
 test('decay: only idle capacity decays; month-end reason; building-worn alert once when crossing 40%', async () => {
@@ -259,31 +266,32 @@ test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from good
   const F = await full();
   const { tables, world, ctx, G } = F;
   world.buildings.push(makeBuilding(tables, { id: 'f', type: 'farm', state: 0, capacity: 2 }));
+  const f = world.buildings.length - 1;   // after the Cottagers' plots (P4-labour: one per state, appended at the start)
   P.beginWeek(ctx);
   const book = new Book(); book.reset(0, G('timber'), false);
   P.postBuys(ctx, book, 0, G('timber'), false);
   assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);
   close(book.bQty[0], 0.5 * W * 2);
   assert.ok(book.bBid[0] > 0);
-  P.noteBuy(ctx, 0, -1, book.bQty[0], book.bQty[0], 7);
-  assert.equal(world.buildings[0].acct.upkeep, 7); assert.equal(world.buildings[0].acct.inputs, 0);
+  P.noteBuy(ctx, f, -1, book.bQty[0], book.bQty[0], 7);
+  assert.equal(world.buildings[f].acct.upkeep, 7); assert.equal(world.buildings[f].acct.inputs, 0);
   // Carting: 0.1 x bulk per unit sold (grain bulk 1).
-  P.noteSale(ctx, 0, G('grain'), false, 50, 100);
-  close(ctx.scratch.carting[0], 0.1 * tables.goods.rows[G('grain')].bulk * 50);
-  assert.equal(world.buildings[0].acct.revenue, 100); assert.equal(world.buildings[0].acct.sold, 50);
+  P.noteSale(ctx, f, G('grain'), false, 50, 100);
+  close(ctx.scratch.carting[f], 0.1 * tables.goods.rows[G('grain')].bulk * 50);
+  assert.equal(world.buildings[f].acct.revenue, 100); assert.equal(world.buildings[f].acct.sold, 50);
   const kH = tables.services.index.get('haulage');
   book.reset(0, kH, true);
   P.postBuys(ctx, book, 0, kH, true);
   assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -2); close(book.bQty[0], 5);
-  P.noteBuy(ctx, 0, -2, 5, 5, 3);
-  assert.equal(world.buildings[0].acct.inputs, 3);
-  P.noteSale(ctx, 0, kH, true, 1, 1);
-  close(ctx.scratch.carting[0], 5, 1e-12);
+  P.noteBuy(ctx, f, -2, 5, 5, 3);
+  assert.equal(world.buildings[f].acct.inputs, 3);
+  P.noteSale(ctx, f, kH, true, 1, 1);
+  close(ctx.scratch.carting[f], 5, 1e-12);
   // With a railway in the state carting halves.
   world.buildings.push(makeBuilding(tables, { id: 'r', type: 'railway', state: 0, capacity: 1 }));
   P.beginWeek(ctx);
-  P.noteSale(ctx, 0, G('grain'), false, 50, 100);
-  close(ctx.scratch.carting[0], 2.5);
+  P.noteSale(ctx, f, G('grain'), false, 50, 100);
+  close(ctx.scratch.carting[f], 2.5);
 });
 
 test('postServiceSells: carriers offer capacity x run x input factor; nothing is stored', async () => {
@@ -307,7 +315,7 @@ test('settle: payout above 4 weeks of costs to owners, owners cover losses (reas
   const a = world.buildings[bi('t5_a0:farm')], b = world.buildings[bi('t5_b3:mill')];
   pay(world, HOLDER.OWNERS, 0, HOLDER.BUILDING, bi('t5_a0:farm'), 1000);
   a.acct.revenue = 300; a.acct.wages = 100; a.acct.inputs = 20; a.acct.upkeep = 30;
-  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, 3, 50);
+  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, H.poolOf(world, 3), 50);
   b.acct.wages = 50;
   const o0 = world.nations.ownersCash[0], o1 = world.nations.ownersCash[1];
   P.settle(ctx);
@@ -319,7 +327,7 @@ test('settle: payout above 4 weeks of costs to owners, owners cover losses (reas
   close(moneyTotal(world), m0);
   assert.equal(reasons.length, 0, 'cover reasons come once a month');
   assert.equal(alerts.length, 0);
-  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, 3, 30);
+  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, H.poolOf(world, 3), 30);
   world.nations.ownersCash[1] = 10;
   ctx.date = { monthEnd: true };
   P.settle(ctx);
@@ -334,20 +342,32 @@ test('settle: payout above 4 weeks of costs to owners, owners cover losses (reas
   assert.equal(reasons.length, 1, 'nothing covered since');
 });
 
+/** The Phase 1 stand-in keeps a state's money in its pool group: put each state's group cash back there (money unchanged). */
+function poolCash(world) {
+  const nP = H.nProfOf(world), c = world.households.cash;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    let t = 0;
+    for (let p = 0; p < nP; p++) { t += c[s * nP + p]; c[s * nP + p] = 0; }
+    c[H.poolOf(world, s)] = t;
+  }
+}
+
 test('households stand-in: budgets, model3 basket, owners at the capital only, budget never overspent', async () => {
   const { tables, world, ctx, G } = await test5();
+  poolCash(world);
   H.setBudgets(ctx);
-  close(world.households.budget[0], 0.25 * 75000);
-  world.households.cash[2] = -10; H.setBudgets(ctx);
-  assert.equal(world.households.budget[2], 0);
+  close(world.households.budget[H.poolOf(world, 0)], 0.25 * 75000);
+  world.households.cash[H.poolOf(world, 2)] = -10; H.setBudgets(ctx);
+  assert.equal(world.households.budget[H.poolOf(world, 2)], 0);
   const grain = G('grain'), cloth = G('cloth'), book = new Book();
   book.reset(0, grain, false); H.postBuys(ctx, book, 0, grain);
   assert.equal(book.nBuy, 1);
   close(book.bQty[0], Math.min(1000 * W, 0.8 * 18750 / 10));
   assert.equal(book.bCls[0], CLS.HH); assert.equal(book.bType[0], HOLDER.HOUSEHOLDS);
   close(book.bBid[0], 18750 / book.bQty[0]);
-  H.noteBuy(ctx, 0, grain, book.bQty[0], book.bQty[0], book.bQty[0] * 10);
-  close(world.households.budget[0], 18750 - book.bQty[0] * 10);
+  assert.equal(book.bId[0], H.poolOf(world, 0));
+  H.noteBuy(ctx, H.poolOf(world, 0), grain, book.bQty[0], book.bQty[0], book.bQty[0] * 10);
+  close(world.households.budget[H.poolOf(world, 0)], 18750 - book.bQty[0] * 10);
   book.reset(0, cloth, false); H.postBuys(ctx, book, 0, cloth);
   close(book.bQty[0] * 40, world.households.budget[0], 1e-12);   // the rest of the budget on cloth
   book.reset(0, G('iron'), false); H.postBuys(ctx, book, 0, G('iron'));
@@ -367,6 +387,7 @@ test('households stand-in: budgets, model3 basket, owners at the capital only, b
 
 test('households stand-in, full tables: needs basket within budget shares; lodging and shop trade', async () => {
   const { tables, world, ctx, G } = await full();
+  poolCash(world);
   const B = H.basketOf(tables);
   assert.equal(B.test, false);
   assert.deepEqual(['grain', 'cloth', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
@@ -425,7 +446,7 @@ test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, kee
         for (let i = 0; i < sim.world.flows.made.length; i++) made += sim.world.flows.made[i];
         for (const b of sim.world.buildings) wages += b.acct.wages;
         for (const b of sim.world.buildings) {
-          assert.ok(b.run >= 0 && b.run <= 1 && b.capacity > 0 && b.capacity <= b.built, b.id);
+          assert.ok(b.run >= 0 && b.run <= 1 && (b.plot ? b.capacity >= 0 : b.capacity > 0) && b.capacity <= b.built, b.id);
           assert.ok(Number.isFinite(b.cash) && b.cash >= 0, `${b.id} cash ${b.cash} after settle`);
         }
       }

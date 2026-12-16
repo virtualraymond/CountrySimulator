@@ -1,0 +1,160 @@
+// People façade (specs/INDEX.md s.3, R7, R31; owner P4-labour). Every package outside P4 reads people and pays
+// households through these names. P4-labour's bodies: groups per state x profession (HOLDER.HOUSEHOLDS id = group
+// g = s x nProf + p), heads in thousands (R1), wages and jobs from core/labour/market.js. P4-population's fields
+// (pop.lit, pop.city, pop.famine, pop.E, households.adults) are read when present; their stand-ins otherwise.
+
+import { HOLDER, pay } from './money.js';
+import { nProfOf } from './households.js';
+import * as market from './labour/market.js';
+
+/** nProf(tables) -> professions per state (1 without a professions table). */
+export const nProf = (tables) => Math.max(1, tables.professions?.rows?.length ?? 0);
+
+/** groupOf(world, s, p) -> household group index (the HOLDER.HOUSEHOLDS id). */
+export const groupOf = (world, s, p) => s * nProfOf(world) + p;
+
+/** heads(world, s, p) -> people of profession p in state s (thousands). */
+export const heads = (world, s, p) => world.households.heads[groupOf(world, s, p)];
+
+/** adults(world, s) -> adults in s (thousands): P4-population's households.adults, else all heads of s. */
+export const adults = (world, s) => world.households.adults?.[s] ?? world.households.pop[s];
+
+/** labourForce(world, s) -> workers (su) of the wage professions in s (households.labour, stage 2). */
+export const labourForce = (world, s) => world.households.labour[s];
+
+/** jobless(world, s) -> jobless workers (su) of the wage professions in s this week (households.jobless, stage 2). */
+export const jobless = (world, s) => world.households.jobless[s];
+
+/** unemployment(world, n) -> Σ jobless ÷ Σ labourForce over n's states (0 with no workers). */
+export const unemployment = (world, n) => market.unemployment(world, n);
+
+/** wageWeek(world, tables, s, prof) -> going wage per staff unit per week (prof < 0: Farmhands). */
+export const wageWeek = (world, tables, s, prof) => market.wageWeek(world, tables, s, prof);
+
+/** incomeWeek(world, s, p) -> income per head per week (this week's setBudgets income; Cottagers incl. the plot). */
+export function incomeWeek(world, s, p) {
+  const g = groupOf(world, s, p), h = world.households.heads[g];
+  return h > 0 ? world.households.incomeLast[g] / h : 0;
+}
+
+/** literacy(world, s, p) -> share literate: P4-population's pop.lit[s,p] (R6), else states row ?? nations row ?? 0.30. */
+export function literacy(world, s, p) {
+  const lit = world.pop?.on ? world.pop.lit : null;
+  if (lit && lit.length === world.households.heads.length) return lit[groupOf(world, s, p)];
+  return world.households.lit0?.[s] ?? 0.30;
+}
+
+/** cityShare(world, s) -> share of s's people in cities: Σ pop.city[s,*] ÷ heads of s (0 without P4-population). */
+export function cityShare(world, s) {
+  const c = world.pop?.on ? world.pop.city : null, H = world.households;
+  if (!c || c.length !== H.heads.length) return 0;
+  const nP = nProfOf(world);
+  let t = 0;
+  for (let p = 0; p < nP; p++) t += c[s * nP + p];
+  return H.pop[s] > 0 ? t / H.pop[s] : 0;
+}
+
+/** fed(world, s, p) -> staple food got ÷ ordered this week (households.foodFill; 1 when nothing was ordered). */
+export const fed = (world, s, p) => world.households.foodFill[groupOf(world, s, p)];
+
+/** famine(world, s) -> 1 while s (or any of its groups) is in famine (P4-population pop.famine), else 0. */
+export function famine(world, s) {
+  const f = world.pop?.on ? world.pop.famine : null;
+  if (!f) return 0;
+  if (f.length === world.dims.nStates) return f[s] > 0 ? 1 : 0;
+  const nP = nProfOf(world);
+  for (let p = 0; p < nP; p++) if (f[s * nP + p] > 0) return 1;
+  return 0;
+}
+
+/** cpi(world, s) -> Basic basket at this week's prices ÷ at base prices (households.cpi, R5). */
+export const cpi = (world, s) => world.households.cpi[s];
+
+/** lsRatio(world, s, p) -> realSpend ÷ P4-population's 5-year expectation pop.E (R5); 1 without it. */
+export function lsRatio(world, s, p) {
+  const E = world.pop?.on ? world.pop.E : null, g = groupOf(world, s, p);
+  if (!E || E.length !== world.households.heads.length || !(E[g] > 0)) return 1;
+  return world.households.realSpend[g] / E[g];
+}
+
+/** staffFill(world, b) -> share of building b's production staff filled this week (1 before the first hiring). */
+export const staffFill = (world, b) => world.buildings[b]?.staffFill ?? 1;
+
+/** stateSums(world) -> { heads, cash, budget } F64 nS: per-state sums over professions (snapshots, R31). */
+export function stateSums(world) {
+  const nS = world.dims.nStates, nP = nProfOf(world), H = world.households;
+  const out = { heads: new Float64Array(nS), cash: new Float64Array(nS), budget: new Float64Array(nS) };
+  for (let s = 0; s < nS; s++) {
+    for (let p = 0; p < nP; p++) {
+      const g = s * nP + p;
+      out.heads[s] += H.heads[g]; out.cash[s] += H.cash[g]; out.budget[s] += H.budget[g];
+    }
+  }
+  return out;
+}
+
+/**
+ * weightsOf(world, s, basis) -> F64 nP (sum 1): split of the groups of s. 'heads' and 'adults' heads (adults per group
+ * are P4-population's); 'cash' max(0, cash); 'jobless' jobless su of the wage professions; 'wages' wage x employed of
+ * the wage professions; { prof: id | index } that group only. All zero -> heads; still zero -> the first group.
+ */
+function weightsOf(world, s, basis) {
+  const nP = nProfOf(world), H = world.households, L = world.labour, o = s * nP, w = new Float64Array(nP);
+  if (basis && typeof basis === 'object') {
+    const p = typeof basis.prof === 'number' ? basis.prof : L.profIds.indexOf(basis.prof);
+    if (p >= 0 && p < nP) w[p] = 1;
+  } else {
+    for (let p = 0; p < nP; p++) {
+      const g = o + p;
+      if (basis === 'cash') w[p] = Math.max(0, H.cash[g]);
+      else if (basis === 'jobless') w[p] = L.wp[p] ? Math.max(0, L.supply[g] - H.employed[g]) : 0;
+      else if (basis === 'wages') w[p] = L.wp[p] ? L.wage[g] * H.employed[g] : 0;
+      else w[p] = Math.max(0, H.heads[g]);
+    }
+  }
+  let t = 0;
+  for (let p = 0; p < nP; p++) t += w[p];
+  if (!(t > 0)) { for (let p = 0; p < nP; p++) { w[p] = Math.max(0, H.heads[o + p]); t += w[p]; } }
+  if (!(t > 0)) { w[0] = 1; t = 1; }
+  for (let p = 0; p < nP; p++) w[p] /= t;
+  return w;
+}
+
+/**
+ * hhPayIn(world, fromType, fromId, s, amount, basis) -> amount paid. Money into the households of state s (counted as
+ * their income, incomeAcc), split by basis ('heads' | 'adults' | 'cash' | 'jobless' | 'wages' | { prof }).
+ */
+export function hhPayIn(world, fromType, fromId, s, amount, basis) {
+  if (!(amount > 0)) return 0;
+  const w = weightsOf(world, s, basis), nP = w.length;
+  for (let p = 0; p < nP; p++) if (w[p] > 0) market.payToGroup(world, fromType, fromId, s, p, amount * w[p]);
+  return amount;
+}
+
+/**
+ * hhPayOut(world, s, toType, toId, amount, basis) -> amount paid. Money out of the households of state s (taxes,
+ * repayments), split by basis, each group's share capped by its cash (never below 0).
+ */
+export function hhPayOut(world, s, toType, toId, amount, basis) {
+  if (!(amount > 0)) return 0;
+  const w = weightsOf(world, s, basis), nP = w.length, H = world.households;
+  let paid = 0;
+  for (let p = 0; p < nP; p++) {
+    if (!(w[p] > 0)) continue;
+    const g = s * nP + p, x = Math.min(amount * w[p], Math.max(0, H.cash[g]));
+    if (x > 0) { pay(world, HOLDER.HOUSEHOLDS, g, toType, toId, x); paid += x; }
+  }
+  return paid;
+}
+
+/** wageShock(world, s, mult): wage of every wage profession in s (and its month-start cap) x mult (strikes, lockouts; R23). */
+export function wageShock(world, s, mult) {
+  const L = world.labour, nP = nProfOf(world);
+  for (let p = 0; p < nP; p++) {
+    if (!L.wp[p]) continue;
+    L.wage[s * nP + p] *= mult; L.wageMonth[s * nP + p] *= mult;
+  }
+}
+
+/** isHuman(world, n) -> n is the player's nation (world.setup.player; R10). */
+export const isHuman = (world, n) => n === world.setup?.player;

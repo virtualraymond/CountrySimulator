@@ -1,0 +1,94 @@
+// Works desk (specs/P7-ai.md s.8, P7b; every 4 weeks at (w + n) % 4 === 0). Shortlist: 6 own states by price signal
+// x 8 building types by margin (P3 investment.candidates: expected profit per unit, cost per unit, scarcest-input
+// signal) -> up to 48 pre-scores without noise -> the top K (difficulty) fully scored with one noise draw each from
+// the nation's own stream 'ai:<id>', in shortlist order. Bar 1.2; 0.8 when the cash band is over / surplus or the
+// works programme is on. The best option is kept as the nation's plan (ai.planR / planType / planState) and, when it
+// passes the bar, as an intent (pact partners see it).
+// No command builds a state plant or places a nudge yet (`state_build`, `nudge`: INDEX s.7 gaps), so this desk only
+// plans: it issues nothing and writes no 'build' reason until such a command exists.
+
+import { candidates } from '../finance/investment.js';
+import { baseOf } from '../state.js';
+import { INFRA_TYPES } from '../fiscal/consts.js';
+import { buildWeight } from './personality.js';
+import { benefitRatio, noiseDraw, BAND } from './score.js';
+import { addIntent } from './reasons.js';
+import { joblessOf, nid } from './util.js';
+
+export const SHORT_STATES = 6;
+export const SHORT_TYPES = 8;
+export const BAR = 1.2, BAR_IDLE = 0.8;
+const LONG_ROUTE_ARCH = new Set(['frontier_union', 'bullion_state']);   // rail and ports scored on whole routes: H x 1.25
+const ROUTE_TYPES = new Set(['railway', 'port']);
+
+const ownStates = (world, n) => { let k = 0; for (const x of world.states.nation) if (x === n) k++; return k; };
+
+/** cost(ctx, n, d) -> work units: 1 per state shortlisted + 1 per option fully scored (K). */
+export const cost = (ctx, n, d) => (ctx.world.invest ? Math.min(SHORT_STATES, ownStates(ctx.world, n)) + d.K : 1);
+
+/** priceSignal(world, tables, s) -> Σ_g max(0, price / base - 1) x demand x base (s.8 shortlist of states). */
+export function priceSignal(world, tables, s) {
+  const nG = world.dims.nGoods, M = world.markets;
+  let t = 0;
+  for (let g = 0; g < nG; g++) {
+    const base = baseOf(world, tables, s, g), i = s * nG + g;
+    t += Math.max(0, M.price[i] / base - 1) * M.demand[i] * base;
+  }
+  return t;
+}
+
+/** run(ctx, n, d) -> work units used. */
+export function run(ctx, n, d) {
+  const { world, tables } = ctx, ai = world.ai;
+  if (!world.invest) return 1;
+  const all = candidates(ctx, n);
+  // 6 states by price signal (ties: lower index)
+  const states = [];
+  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) states.push([s, priceSignal(world, tables, s)]);
+  states.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const keepS = new Set(states.slice(0, SHORT_STATES).map((x) => x[0]));
+  // 8 types by margin per unit (best expected profit per unit of cost among the shortlisted states)
+  const margin = new Map();
+  for (const c of all) {
+    if (!keepS.has(c.state)) continue;
+    const m = c.perUnit.cost > 0 ? c.perUnit.exp / c.perUnit.cost : -Infinity;
+    if (!margin.has(c.type) || m > margin.get(c.type)) margin.set(c.type, m);
+  }
+  const keepT = new Set([...margin.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, SHORT_TYPES).map((x) => x[0]));
+  // pre-scores (no noise)
+  const worksOn = world.fiscal?.works?.[n] === 1 || ai.worksOn[n] === 1;
+  const jobless = joblessOf(world, n) ?? 0;
+  const pre = [];
+  for (const c of all) {
+    if (!keepS.has(c.state) || !keepT.has(c.type)) continue;
+    const H = d.H * (LONG_ROUTE_ARCH.has(d.arch) && ROUTE_TYPES.has(c.type) ? 1.25 : 1);
+    let wt = buildWeight(d.arch, c.type);
+    if (worksOn && INFRA_TYPES.includes(c.type)) wt *= 1 + 0.5 * jobless;            // labour-heavy works while the programme is on
+    const args = { G: c.perUnit.exp, U: 0, Hf: d.Hf, H, sig: c.perUnit.signal, wt, cost: c.perUnit.cost };
+    pre.push({ c, args, R0: benefitRatio(args) });
+  }
+  pre.sort((a, b) => b.R0 - a.R0 || a.c.state - b.c.state || (a.c.type < b.c.type ? -1 : a.c.type > b.c.type ? 1 : 0));
+  // top K fully scored, one noise draw each, in shortlist order
+  const top = pre.slice(0, d.K);
+  const rng = ctx.rng.stream(`ai:${nid(tables, n)}`);           // = index.js aiStream
+  let best = null;
+  for (const p of top) {
+    const e = noiseDraw(rng, d.a);
+    const R = benefitRatio({ ...p.args, e });
+    if (!best || R > best.R) best = { R, c: p.c };
+  }
+  const idle = ai.band[n] === BAND.OVER || ai.band[n] === BAND.SURPLUS || worksOn;
+  const bar = idle ? BAR_IDLE : BAR;
+  ai.planR[n] = best ? best.R : 0;
+  ai.planType[n] = best ? best.c.type : null;
+  ai.planState[n] = best ? best.c.state : -1;
+  if (best && best.R >= bar) {
+    const prev = ai.intents[n].at(-1);
+    const target = { type: 'building', id: best.c.type, state: tables.states.rows[best.c.state]?.id ?? best.c.state };
+    if (!(prev && prev.desk === 'works' && prev.target?.id === target.id && prev.target?.state === target.state)) {
+      addIntent(world, n, { desk: 'works', act: 'build', target });
+    }
+  }
+  return keepS.size + top.length;
+}
+

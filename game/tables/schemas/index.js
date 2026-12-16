@@ -11,6 +11,12 @@ import interest_groups from './interest_groups.js';
 import states from './states.js';
 import nations from './nations.js';
 import legs from './legs.js';
+import sea_zones from './sea_zones.js';
+import sea_legs from './sea_legs.js';
+import rivers from './rivers.js';
+import seedBuildings from './seedBuildings.js';
+import seedMoney from './seedMoney.js';
+import { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta } from './start.js';
 import overseas_regions from './overseas_regions.js';
 import events from './events.js';
 import archetypes from './archetypes.js';
@@ -19,7 +25,11 @@ import difficulty from './difficulty.js';
 export const SCHEMAS = Object.freeze({
   goods, services, buildings, methods, professions, needs, techs, laws, interest_groups,
   states, nations, legs, overseas_regions, events, archetypes, difficulty,
+  sea_zones, sea_legs, rivers, seedBuildings, seedMoney,                      // P8-map (specs/P8-map-start.md s.4)
+  startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta, // P8-start (s.6.4)
 });
 export const CONTENT_TABLES = ['goods', 'services', 'buildings', 'methods', 'professions', 'needs', 'techs', 'laws',
   'interest_groups', 'overseas_regions', 'events', 'archetypes', 'difficulty'];
-export const MAP_TABLES = ['nations', 'states', 'legs'];
+export const MAP_TABLES = ['nations', 'states', 'legs', 'sea_zones', 'sea_legs', 'rivers', 'seedBuildings', 'seedMoney'];
+// P8-start: written by tools/warmup.js (not by md2json), so not in MAP_TABLES
+export const START_TABLES = ['startBuildings', 'startHouseholds', 'startMarkets', 'startNations', 'startFlows', 'startOverseas', 'startMeta'];

@@ -1,0 +1,125 @@
+{
+  "about": "P5-budget s.5.2 public works programme (player switch) and s.5.1 relief: t5_a0 unemployment pinned at 10%, a1 and a2 at 0; works on at week 0, level 1. Month end: J* = 0.6 x (0.10 - 0.03) x L(a0) / CREW (test model CREW 1; L = labour force, 1000 at the start so J* ~ 42), jobs += 0.25 x (J* - jobs); a new TREASURY wagon-yard site (railways open 1840) when gap = jobs - live crews >= max(1, 0.05 x jobs), size = gap x 69 / 34.667; funded by monthly 20-year works bonds. Relief a0 = 0.4 x Wf x 0.10 x L a week. The lower income band is opened at 5% (start tax, no ramp) so revenue keeps the 40% default test away. Spec numbers (jobs 10.5 / 40.670, relief 14,400) assumed L = 1000 and Wf = 90/13 fixed; P4 now moves both, so the rules are checked against the live L and Wf. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": { "nations": [] },
+    "setup": {
+      "player": "t5_a"
+    },
+    "set": {
+      "fiscal.auto[t5_a]": 0,
+      "fiscal.uOverride[t5_a0]": 0.1,
+      "fiscal.uOverride[t5_a1]": 0,
+      "fiscal.uOverride[t5_a2]": 0,
+      "fiscal.testTech[t5_a][income]": 1,
+      "fiscal.on[t5_a][income]": 1,
+      "fiscal.band[t5_a][lower]": 0.05
+    },
+    "commands": [
+      {
+        "kind": "set_works",
+        "nation": "t5_a",
+        "args": {
+          "on": true,
+          "level": 1
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "households.labour[t5_a0]",
+      "fiscal.jobs[t5_a0]",
+      "fiscal.liveCrews[t5_a0]",
+      "fiscal.worksSites[t5_a0]",
+      "fiscal.worksIssued[t5_a]",
+      "fiscal.worksPaid[t5_a]",
+      "nations.debt[t5_a]",
+      "fiscal.spendTotal[t5_a][relief]",
+      "fiscal.spendTotal[t5_a][works]"
+    ]
+  },
+  "expect": [
+    {
+      "name": "first month end: jobs = 0.25 x 0.6 x 0.07 x L",
+      "expect": "fiscal.jobs[t5_a0] == 0.25*0.6*0.07*households.labour[t5_a0] at week 3"
+    },
+    {
+      "name": "jobs ramp 25% a month (week 7)",
+      "expect": "fiscal.jobs[t5_a0] == fiscal.jobs[t5_a0]@3 + 0.25*(0.6*0.07*households.labour[t5_a0] - fiscal.jobs[t5_a0]@3) at week 7"
+    },
+    {
+      "name": "jobs near the spec's 40.67 at year end (L moves with P4)",
+      "expect": "abs(fiscal.jobs[t5_a0] / 40.670 - 1) <= 0.08 at week 51"
+    },
+    {
+      "name": "first site: wagon yard",
+      "expect": "fiscal.worksType1[t5_a0] == \"wagons\""
+    },
+    {
+      "name": "first site size = jobs@3 x 69 / 34.667",
+      "expect": "fiscal.worksSize1[t5_a0] == fiscal.jobs[t5_a0]@3 * 69 / 34.666666666666664"
+    },
+    {
+      "name": "one site at the first month end",
+      "expect": "fiscal.worksSites[t5_a0] == 1 at week 3"
+    },
+    {
+      "name": "8-10 sites in the year (rule gap >= max(1, 0.05 x jobs): 8 here; the spec's 10 was counted with gap >= 1)",
+      "expect": "fiscal.worksSites[t5_a0] >= 8"
+    },
+    {
+      "name": "at most 10 sites",
+      "expect": "fiscal.worksSites[t5_a0] <= 10"
+    },
+    {
+      "name": "no site at week 29 (gap 1.70 < 0.05 x jobs 1.76)",
+      "expect": "fiscal.worksSites[t5_a0] == fiscal.worksSites[t5_a0]@25 at week 29"
+    },
+    {
+      "name": "no works in a1 (u 0)",
+      "expect": "fiscal.worksSites[t5_a1] == 0"
+    },
+    {
+      "name": "live crews track jobs",
+      "expect": "abs(fiscal.liveCrews[t5_a0] - fiscal.jobs[t5_a0]) <= max(1, 0.05*fiscal.jobs[t5_a0]) at week 51"
+    },
+    {
+      "name": "relief a week = 0.4 x Wf x 0.10 x L (week 0)",
+      "expect": "flows.spendWeek[t5_a][relief] == 0.4*fiscal.wf[t5_a0]*0.10*households.labour[t5_a0] at week 0"
+    },
+    {
+      "name": "relief formula (week 30)",
+      "expect": "flows.spendWeek[t5_a][relief] == 0.4*fiscal.wf[t5_a0]*0.10*households.labour[t5_a0] at week 30"
+    },
+    {
+      "name": "relief year near the spec's 14,400",
+      "expect": "abs(fiscal.spendTotal[t5_a][relief] / 14400 - 1) <= 0.15"
+    },
+    {
+      "name": "sites got their cash",
+      "expect": "fiscal.worksPaid[t5_a] >= fiscal.worksIssued[t5_a]"
+    },
+    {
+      "name": "works bonds issued",
+      "expect": "fiscal.worksIssued[t5_a] > 0"
+    },
+    {
+      "name": "debt > 0",
+      "expect": "bonds.debt[t5_a] > 0"
+    },
+    {
+      "name": "no default for t5_a",
+      "expect": "nations.lastDefault[t5_a] < 0"
+    },
+    {
+      "name": "no default card for t5_a",
+      "expect": "fiscal.defaultOpen[t5_a] == -1 always"
+    }
+  ],
+  "ledger": "all"
+}

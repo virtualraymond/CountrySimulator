@@ -1,0 +1,25 @@
+{
+  "about": "Tutorial chapter 2 set-up (specs/P9-screens.md s.11). Resources and mines: Garranova is one hills leg from Jorosum; the coal price there is read in its exporting form.",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

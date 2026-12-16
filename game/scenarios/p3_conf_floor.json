@@ -1,4 +1,5 @@
 {
+  "init": { "fiscal": false },
   "about": "Phase 3 (c) confidence floor, money.md s.8-9: after a Panic ends, confidence never falls below 20 (outside a Panic). t5_b: 67,000 of loans, capital 6,000. A 2,500 write-off at week 10 passes 1/3 of normal capital -> Panic at week 12 (conf <= 10, target falls toward 2). The banks stay solvent. At week 20 the owners recapitalise the banks (capital set to 40,000): loss12 2,500 < 40,000 / 6 -> the Panic ends at the week-20 month end. The target is still under 20 (profit surprise on test5 is negative and the loss is still in the 12-month record), so the floor of 20 is what holds confidence from then on.",
   "map": "test5", "seed": 1, "years": 1,
   "start": {

@@ -14,6 +14,12 @@
 // test5's end states have a sea zone and a harbour (no port is built at the start: a scenario adds one), the test model
 // has a `port` building type (shipping; coast capacity 40 goods a week per job) and two small overseas regions
 // (test-only names and numbers; volumes are shares of week-0 output x 52 as in overseas.md).
+// Wave 0 (specs/INDEX.md s.3, R24): the test model also carries `professions`, `laws`, `interest_groups` (copied rows of
+// data/tables, so the test maps have the same profession, law and group ids as the game), P4-labour's test `needs`
+// (s.11: staple {grain}, clothing {cloth}, fine goods {cloth}), `staffProf` on the test building types, and the 7 public
+// building rows of P6-paths s.4.1 (capacity in jobs, levels = capacity / jobsPerLevel, no output, wear as farm).
+// The Phase 1-3 code keeps its test-model behaviour with these tables present (it tells the test model by the
+// missing `methods` table): one worker per job at the state's wageWeek, the model3 basket, crews of one worker.
 // Usage: node tools/make-test-maps.js
 
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
@@ -56,8 +62,11 @@ const BT = {
   railway:    { out: 'railfreight', q: 160.0, inp: {}, iron: 150, clab: 80, fromYear: 1840 },
   port:       { out: 'shipping', q: 20.0, inp: {}, iron: 10, clab: 10 },
 };
+// staffProf (P4-labour s.11): the profession that staffs each test building type
+const STAFF_PROF = { farm: 'farmhands', plantation: 'farmhands', mill: 'operatives', ironworks: 'hands', wagons: 'hands',
+  railway: 'hands', port: 'hands' };
 const buildings = Object.entries(BT).map(([id, b]) => ({
-  id, output: b.out,
+  id, output: b.out, staffProf: STAFF_PROF[id],
   outPerJobWeek: perWeek(b.q),
   inputsPerUnit: b.inp,                              // units of input per unit of output (model: per unit)
   buildIron: b.iron,                                 // iron per job of new capacity (one-off)
@@ -67,6 +76,29 @@ const buildings = Object.entries(BT).map(([id, b]) => ({
   fromYear: b.fromYear ?? null,
   restricted: id === 'plantation' || id === 'ironworks',   // only where the state's `allowed` lists it
 }));
+// Public buildings (P6-paths s.4.1): jobs per level = the buildings.md s.9 staff sums; TREASURY-owned (P5-budget R11).
+const PUBLIC = [['school', 4, 'education'], ['trade_school', 4.5, 'education'], ['university', 10, 'education'],
+  ['hospital', 8, 'health'], ['sanitation_works', 4.3, 'health'], ['tax_offices', 5.5, 'administration'],
+  ['government_offices', 7, 'administration']];
+for (const [id, jobsPerLevel, line] of PUBLIC) {
+  buildings.push({ id, public: true, line, jobsPerLevel, outPerJobWeek: 0, inputsPerUnit: {}, buildIron: 0, buildLabourWeeks: 0,
+    wearWeek: shareWeek(0.004), yieldApplies: false, fromYear: null, restricted: false });
+}
+
+// Test needs (P4-labour s.11): per head per month, levels subsistence / basic / comfortable / prosperous.
+const needs = [
+  { id: 'staple_food', name: 'Staple food', level: 1, goods: [{ good: 'grain', weight: 1 }], who: 'everyone',
+    basket: { subsistence: 1.0, basic: 1.05, comfortable: 1.1, prosperous: 1.15 } },
+  { id: 'clothing', name: 'Clothing', level: 1, goods: [{ good: 'cloth', weight: 1 }], who: 'everyone',
+    basket: { subsistence: 0.1, basic: 0.25, comfortable: 0.5, prosperous: 1.0 } },
+  { id: 'fine_goods', name: 'Fine goods', level: 3, goods: [{ good: 'cloth', weight: 1 }], who: 'everyone',
+    basket: { subsistence: null, basic: null, comfortable: 0.1, prosperous: 0.5 } },
+];
+// Copied tables (rows unchanged; the game's ids): professions, laws, interest groups.
+const copyRows = async (name) => JSON.parse(await readFile(new URL(`../data/tables/${name}.json`, import.meta.url), 'utf8')).rows;
+const professions = await copyRows('professions');
+const laws = await copyRows('laws');
+const interest_groups = await copyRows('interest_groups');
 
 // ---- the two maps (model4_scale.py WORLDS 'orig' and 'scale')
 const ALL_GOODS = ['haulage', 'railfreight', 'shipping', 'cotton', 'grain', 'iron', 'cloth'];
@@ -178,5 +210,6 @@ const overseas_regions = [
     { good: 'grain', side: 'sells', refPrice: 1.3, volume: '2%' }, { good: 'cloth', side: 'buys', refPrice: 1.2, volume: '5%' },
     { good: 'iron', side: 'buys', refPrice: 1.1, volume: '4%' }] },
 ];
-await writeSource('testmodel', `${SRC} (model3.py GOODS, BASE, BULK, BT)`, { goods: [...services, ...goods], buildings, overseas_regions });
+await writeSource('testmodel', `${SRC} (model3.py GOODS, BASE, BULK, BT)`,
+  { goods: [...services, ...goods], buildings, overseas_regions, professions, needs, laws, interest_groups });
 for (const [dir, w] of Object.entries(WORLDS)) await writeSource(dir, `${SRC} (${w.note})`, mapTables(w));

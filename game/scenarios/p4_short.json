@@ -1,0 +1,13 @@
+{
+  "about": "P4-labour s.4.2-4.4 shortage: t5_a1 heads farmhands 200, operatives 310, hands 115: no jobless donor for Operatives -> fill 0.5, mill run 0.5, wages 620 x 0.5 x 6.923077 = 2146.154; t = 1.5 w (D 620, L 310), w' = w + 0.25 x 0.5 w = 7.788462.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "start": { "heads": { "t5_a1": { "farmhands": 200, "operatives": 310, "hands": 115 } } },
+  "print": { "every": [0, 1, 3, 7, 25, 51], "fields": [ "buildings[t5_a1:mill].run", "buildings[t5_a1:mill].acct.wages", "labour.wage[t5_a1][operatives]", "labour.fillProd[t5_a1][operatives]", "labour.share12[t5_a1]" ] },
+  "expect": [
+    { "name": "mill run 0.5", "expect": "abs(buildings[t5_a1:mill].run@0 - 0.5) < 0.000001 at week 0" },
+    { "name": "mill wages 2146.154", "expect": "abs(buildings[t5_a1:mill].acct.wages@0 - 2146.154) < 0.001 at week 0" },
+    { "name": "operatives wage 7.788462", "expect": "abs(labour.wage[t5_a1][operatives]@0 - 7.788462) < 0.000001 at week 0" }
+  ],
+  "ledger": "all"
+}

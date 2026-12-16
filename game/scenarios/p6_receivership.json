@@ -1,0 +1,112 @@
+{
+  "about": "P6-paths s.7.1 (verdict.md s.3.1): t5_a is the human nation on Standard. Week 5: a partial default each (bonds.defaultOn): first counting default -> creditors restless (2 alerts), restlessUntil = 5 + 520. Week 30: a second partial default inside 520 weeks -> Receivership: t5_a (human, Standard) ends the game (over week 30, early score: Stability 0, total <= 49); t5_b (AI) gets a 10-year debt commission (until 30 + 520 = 550) that redeems 0.5 x each week's tariff revenue pro rata through bonds.redeemBond; marks: two partial defaults = 20. t5_b starts 20,000 overdrawn: the week-0 deficit bond gives the commission bonds to redeem. t5_b at the 10% tariff level so t5_b has tariff revenue; unemployment pinned at 0 (spec stand-in) so no year-end ruinous mark. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "init": {
+    "fiscal": false, "pop": false
+  },
+  "start": {
+    "ai": { "nations": [] },
+    "set": {
+      "nations.treasury[t5_b]": -20000
+    },
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": null,
+        "args": {
+          "difficulty": "standard",
+          "player": "t5_a"
+        }
+      },
+      {
+        "kind": "setTariff",
+        "nation": "t5_b",
+        "args": {
+          "level": 1
+        }
+      }
+    ],
+    "progress": {
+      "feed": {
+        "unemp": {
+          "t5_a": 0,
+          "t5_b": 0
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "week": 5,
+      "progress": {
+        "defaults": [
+          {
+            "nation": "t5_a",
+            "kind": "partial"
+          },
+          {
+            "nation": "t5_b",
+            "kind": "partial"
+          }
+        ]
+      }
+    },
+    {
+      "week": 30,
+      "progress": {
+        "defaults": [
+          {
+            "nation": "t5_a",
+            "kind": "partial"
+          },
+          {
+            "nation": "t5_b",
+            "kind": "partial"
+          }
+        ]
+      }
+    }
+  ],
+  "print": {
+    "every": [
+      4,
+      5,
+      29,
+      30,
+      31,
+      40,
+      51
+    ],
+    "fields": [
+      "progress.restlessUntil[*]",
+      "progress.commissionUntil[*]",
+      "progress.commissionPaid[t5_b]",
+      "progress.commissionTariff[t5_b]",
+      "progress.marks[*]",
+      "nations.debt[t5_b]",
+      "nations.treasury[t5_b]",
+      "nations.tariffWeek[t5_b]"
+    ]
+  },
+  "expect": [
+    "alerts[creditors-restless] == 2 at week 5",
+    "progress.restlessUntil[t5_a] == 525",
+    "progress.restlessUntil[t5_b] == 525",
+    "progress.over.kind == \"receivership\"",
+    "progress.over.week == 30",
+    "progress.over.nation == 0",
+    "verdict.stability[t5_a] == 0",
+    "verdict.total[t5_a] <= 49",
+    "progress.commissionUntil[t5_b] == 550",
+    "progress.commissionUntil[t5_a] == -1",
+    "progress.commissionTariff[t5_b] > 0",
+    "progress.commissionPaid[t5_b] == 0.5 * progress.commissionTariff[t5_b]",
+    "progress.marks[t5_b] == 20",
+    "alerts[receivership] == 1"
+  ]
+}

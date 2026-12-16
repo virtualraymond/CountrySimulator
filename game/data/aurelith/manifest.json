@@ -4,6 +4,18 @@
   "tables": [
     "nations",
     "states",
-    "legs"
+    "legs",
+    "sea_zones",
+    "sea_legs",
+    "rivers",
+    "seedBuildings",
+    "seedMoney",
+    "startBuildings",
+    "startHouseholds",
+    "startMarkets",
+    "startNations",
+    "startFlows",
+    "startOverseas",
+    "startMeta"
   ]
 }

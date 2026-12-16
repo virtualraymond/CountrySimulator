@@ -70,7 +70,8 @@ test('tick: stages in fixed order, monthly stages on month end, deterministic, l
     const sim = createSim({ tables, tablesHash: hash, seed: 7 });
     const ledger = createLedger();
     let reasons = 0;
-    for (let w = 0; w < 52; w++) reasons += runWeek(sim, { stages, ledger }).reasons.length;
+    // count the test stage's harvest records (the labour stage adds its own wage / needs records, P4-labour)
+    for (let w = 0; w < 52; w++) reasons += runWeek(sim, { stages, ledger }).reasons.filter((r) => r.kind === 'harvest').length;
     return { h: hashWorld(sim.world), reasons, week: sim.world.week };
   };
   const r1 = run(), r2 = run();

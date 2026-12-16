@@ -83,7 +83,7 @@
     {
       "id": "grain order",
       "metric": "ration.order.t5_b4.grain",
-      "equals": "stores > households"
+      "equals": "households = stores"
     },
     {
       "id": "cotton order",

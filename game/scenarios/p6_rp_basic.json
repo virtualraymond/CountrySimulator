@@ -1,0 +1,55 @@
+{
+  "about": "P6-research s.3/s.9: weekly RP = universities + literate public + academy; month adds R x weeks; leftover goes to the auto-picked tech seam-1: P4-labour s.9 adds Proprietors (1% of nation pop) in each capital, so public RP is 8.181 (A) / 6.06 (B), not 8.1 / 6.0; pop off keeps research.lit as the knob (R6). seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "techTable": "full",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "ai": { "nations": [] },
+    "set": {
+      "research.extraUni[t5_a]": 5
+    },
+    "commands": [
+      {
+        "kind": "researchQueue",
+        "nation": "t5_a",
+        "args": {
+          "ids": [
+            "T-25"
+          ]
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "research.rate[t5_a]",
+      "research.rate[t5_b]",
+      "research.prog[t5_a][T-25]",
+      "nations.tech[t5_a][T-25]",
+      "research.prog[t5_a][S-ED1]",
+      "research.prog[t5_b][S-ED1]"
+    ],
+    "reasons": {
+      "kinds": [
+        "research"
+      ],
+      "limit": 10
+    }
+  },
+  "expect": [
+    "research.rate[t5_a] == 30.181 at week 3",
+    "research.rate[t5_b] == 8.06 at week 3",
+    "nations.tech[t5_a][T-25] == 0 at week 46",
+    "research.prog[t5_a][T-25] == 1418.507 at week 46",
+    "nations.tech[t5_a][T-25] == 1 at end",
+    "research.prog[t5_a][S-ED1] == 69.412 at end",
+    "research.prog[t5_b][S-ED1] == 419.12 at end"
+  ],
+  "init": {
+    "pop": false
+  }
+}

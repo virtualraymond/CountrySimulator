@@ -1,0 +1,25 @@
+{
+  "about": "P7b Trade review against a leader (P7-ai s.7, tbl-ai 3.6, aiui s.8): mid12, player m12_a (progress_setup), m12_b and m12_c AI on Standard. m12_a becomes P5's hegemon at the first month end (more than 20% of continent output). At their reviews ((w + n) % 13: m12_b weeks 12, 25, ...; m12_c weeks 11, 24, ...) each AI protects the hegemon's top exports to it that it also makes at home, at most 2 exceptions aimed at one nation (the hegemon rule and the reaction to the player's 40%+ export shares aim at the same nation here, so the cap is shared). Aimed exceptions are kept while the reason holds (the review's score rule does not drop them).",
+  "map": "mid12",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "commands": [ { "kind": "progress_setup", "nation": "m12_a", "args": { "player": "m12_a" } } ]
+  },
+  "print": {
+    "every": [0, 3, 11, 12, 13, 25, 26, 51],
+    "fields": ["diplo.hegemon", "ai.aimed[m12_b]", "ai.aimed[m12_c]", "ai.isAI[m12_a]", "ai.isAI[m12_b]"],
+    "reasons": { "kinds": ["ai"], "limit": 8, "target": "grain" }
+  },
+  "expect": [
+    { "name": "m12_a is the hegemon after the first month end", "expect": "diplo.hegemon == 0 at week 3" },
+    { "name": "the player is not AI", "expect": "ai.isAI[m12_a] == 0 always" },
+    { "name": "m12_c aims at the hegemon at its week-11 review", "expect": "ai.aimed[m12_c] >= 1 at week 11" },
+    { "name": "m12_b aims 2 (the cap) at its week-12 review", "expect": "ai.aimed[m12_b] == 2 at week 12" },
+    { "name": "never more than 2 aimed at one nation", "expect": "ai.aimed[m12_b] <= 2 always" },
+    { "name": "kept while m12_a leads", "expect": "ai.aimed[m12_b] == 2 at end" },
+    { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
+  ],
+  "ledger": "all"
+}

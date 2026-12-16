@@ -1,0 +1,26 @@
+{
+  "about": "P5-budget s.3.2 head tax and duties: head due = rate 0.25 x Wf(s) / 28.8 x adults(s) a week, paid = eff x due with eff = collect 0.60 (no tax offices: cap 0); duty due = duty x households' spend on the good. Land tax off, cloth dutied 10% by path. t5_a is the player (no AI) and its unemployment is pinned at 0 so no relief is paid: the treasury holds exactly the taxes. The spec's 5,062.5 a year assumed the P1 fixed wage 90/13 and 2,700 adults; with P4 wages and people moving, the weekly formula is checked against the live Wf (fiscal.wf) and households.adults; paid = min(eff x due, cash) per household group, so the year total is 0.6 x due within 0.1%.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "start": {
+    "setup": { "player": "t5_a" },
+    "set": { "fiscal.on[t5_a][land]": 0, "fiscal.duty[t5_a][cloth]": 0.10,
+             "fiscal.uOverride[t5_a0]": 0, "fiscal.uOverride[t5_a1]": 0, "fiscal.uOverride[t5_a2]": 0 }
+  },
+  "print": { "every": "monthly", "fields": [ "fiscal.wf[t5_a1]", "households.adults[t5_a1]", "flows.taxWeek[t5_a][head]", "fiscal.revTotal[t5_a][head]",
+    "fiscal.baseTotal[t5_a][duty]", "fiscal.revTotal[t5_a][duty]", "fiscal.revTotal[t5_a][tariff]", "nations.treasury[t5_a]", "fiscal.effRate[t5_a][head]" ] },
+  "expect": [
+    { "name": "eff = collect 0.60 (no tax offices)", "expect": "fiscal.effRate[t5_a][head] == 0.6 always" },
+    { "name": "head tax a week = 0.6 x 0.25 / 28.8 x sum Wf(s) x adults(s) (week 0)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 0" },
+    { "name": "head tax formula (week 10)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 10" },
+    { "name": "head tax formula (week 30)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 30" },
+    { "name": "head tax paid = 0.6 x due over the year (capped by group cash)", "expect": "fiscal.revTotal[t5_a][head] <= 0.6 * fiscal.baseTotal[t5_a][head]" },
+    { "name": "head tax paid within 0.1% of 0.6 x due", "expect": "fiscal.revTotal[t5_a][head] >= 0.999 * 0.6 * fiscal.baseTotal[t5_a][head]" },
+    { "name": "head tax year near the spec's 5,062.5 (fixed-wage figure; P4 wages drift)", "expect": "abs(fiscal.revTotal[t5_a][head] / 5062.5 - 1) <= 0.15" },
+    { "name": "cloth duty collected", "expect": "fiscal.baseTotal[t5_a][duty] > 0" },
+    { "name": "duty paid = 0.6 x due", "expect": "fiscal.revTotal[t5_a][duty] == 0.6 * fiscal.baseTotal[t5_a][duty]" },
+    { "name": "land tax off", "expect": "fiscal.revTotal[t5_a][land] == 0" },
+    { "name": "no debt", "expect": "nations.debt[t5_a] == 0" },
+    { "name": "treasury = all taxes paid (no spending)", "expect": "nations.treasury[t5_a] == fiscal.revTotal[t5_a][head] + fiscal.revTotal[t5_a][land] + fiscal.revTotal[t5_a][duty] + fiscal.revTotal[t5_a][profit] + fiscal.revTotal[t5_a][income] + fiscal.revTotal[t5_a][tariff]" }
+  ],
+  "ledger": "all"
+}

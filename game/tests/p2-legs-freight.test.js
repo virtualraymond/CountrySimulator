@@ -38,13 +38,13 @@ function chain() {
   return { tables, world };
 }
 
-test('leg graph: Aurelith 145 legs, 4 navigable river legs, CSR both directions', async () => {
+test('leg graph: Aurelith 145 legs, 12 navigable river legs (map.md 4 + map_edits.md 8, P8-map), CSR both directions', async () => {
   const { tables } = await loadTables([DEFAULT_TABLES_URL, AURELITH]);
   const G = legs.legGraph(tables);
   assert.equal(G.n, 145);
   assert.equal(G.adjLeg.length, 290);
   assert.equal(G.adjStart[G.adjStart.length - 1], 290);
-  assert.equal([...G.river].filter((x) => x !== 0).length, 4);
+  assert.equal([...G.river].filter((x) => x !== 0).length, 12);
   assert.equal(G.river[tables.legs.index.get('tirlunith-yorvalia')], -1);   // downstream toward the mouth Tirlunith
   assert.equal(legs.legGraph(tables), G);                                     // cached
 });

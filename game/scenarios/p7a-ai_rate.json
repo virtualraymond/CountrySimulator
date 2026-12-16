@@ -1,0 +1,120 @@
+{
+  "about": "P7a Central bank desk (P7-ai s.5): t5_a AI, Bullion (hawk, r +0.005; ruling group pinned to none so no temperament moves r), Central bank law with T-29. The late inputs are replaced by the override: case A (priceRise 0.03, lendGrowth 0.15, jobless 0.04) -> T = 0.04 + 0.03 + 0.005 + 0.01 + 0.005 = 0.090, issued at week 0 (setBankRate, applied week 1); P3 steps the rate 0.5 point every 4 weeks (weeks 4, 8, ...): 0.04 @3, 0.045 @4, 0.085 @36-39, 0.09 @40. Case B from week 44 (priceRise -0.02, lendGrowth -0.05, jobless 0.10) -> T = -0.025 -> 0.02, issued at the week-44 desk run, in force from week 45; the rate steps down at week 48 to 0.085. Budget off (init.fiscal false): P5-budget is built in parallel. t5_a on silver so P6-paths gold-drain card M07 (gold standard only) cannot move the rate; the gold term is 0 in both cases anyway.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "init": {
+    "fiscal": false
+  },
+  "start": {
+    "techs": {
+      "t5_a": [
+        "T-29"
+      ]
+    },
+    "laws": {
+      "t5_a": {
+        "banking": "central",
+        "monetaryStandard": "silver"
+      }
+    },
+    "ai": {
+      "nations": [
+        "t5_a"
+      ],
+      "archetype": {
+        "t5_a": "bullion_state"
+      },
+      "override": {
+        "t5_a": {
+          "priceRise": 0.03,
+          "lendGrowth": 0.15,
+          "jobless": 0.04,
+          "goldLost": 0
+        }
+      },
+      "lead": {
+        "t5_a": null
+      }
+    }
+  },
+  "events": [
+    {
+      "week": 44,
+      "ai": {
+        "override": {
+          "t5_a": {
+            "priceRise": -0.02,
+            "lendGrowth": -0.05,
+            "jobless": 0.1,
+            "goldLost": 0
+          }
+        }
+      }
+    }
+  ],
+  "print": {
+    "every": [
+      0,
+      1,
+      3,
+      4,
+      8,
+      36,
+      39,
+      40,
+      44,
+      45,
+      47,
+      48,
+      51
+    ],
+    "fields": [
+      "central.rateTarget[t5_a]",
+      "central.rate[t5_a]",
+      "central.manual[t5_a]"
+    ],
+    "reasons": {
+      "kinds": [
+        "ai"
+      ],
+      "limit": 6
+    }
+  },
+  "expect": [
+    {
+      "name": "case A target 0.090 in force from week 1",
+      "expect": "central.rateTarget[t5_a] == 0.09 at week 1"
+    },
+    {
+      "name": "rate unchanged before the first 4-week step",
+      "expect": "central.rate[t5_a] == 0.04 at week 3"
+    },
+    {
+      "name": "first step at week 4",
+      "expect": "central.rate[t5_a] == 0.045 at week 4"
+    },
+    {
+      "name": "0.085 at week 39",
+      "expect": "central.rate[t5_a] == 0.085 at week 39"
+    },
+    {
+      "name": "0.09 from week 40 to week 47",
+      "expect": "central.rate[t5_a] == 0.09 from week 40 to week 47"
+    },
+    {
+      "name": "case B target 0.02 from week 45",
+      "expect": "central.rateTarget[t5_a] == 0.02 from week 45"
+    },
+    {
+      "name": "one step down at week 48",
+      "expect": "central.rate[t5_a] == 0.085 from week 48 to week 51"
+    },
+    {
+      "name": "two targets issued (A, B)",
+      "expect": "reasons.ai.rate_target == 2 at end"
+    }
+  ],
+  "ledger": "all"
+}

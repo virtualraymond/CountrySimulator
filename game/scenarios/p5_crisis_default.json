@@ -1,0 +1,109 @@
+{
+  "about": "P5-budget s.6 tax crisis and default (auto nation; t5_a is the player so P7 does not act, fiscal.auto 1): bank capital 200,000, a 400,000 bond at week 10 takes debt past 0.8 x output. Month end: crisis first: every tax that is on: rate += 0.25 x (max - rate), once a calendar quarter while in crisis (head 0.25 -> 0.3125 -> 0.359375 -> 0.39453 -> 0.42090); then the default test (interest only, D2) fails at week 12: auto reschedules (20% of face lost), 52-week cooldown. Unemployment pinned at 5% in t5_a (about the stand-in level): relief stays small and avg12 = 0.05 is not a good year, so no repayment runs.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "finance": {
+      "t5_a": {
+        "capital": 200000
+      }
+    },
+    "setup": {
+      "player": "t5_a"
+    },
+    "set": {
+      "fiscal.auto[t5_a]": 1,
+      "fiscal.uOverride[t5_a0]": 0.05,
+      "fiscal.uOverride[t5_a1]": 0.05,
+      "fiscal.uOverride[t5_a2]": 0.05
+    }
+  },
+  "events": [
+    {
+      "week": 10,
+      "bonds": [
+        {
+          "nation": "t5_a",
+          "face": 400000
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": [
+      9,
+      10,
+      11,
+      12,
+      16,
+      29,
+      42,
+      51
+    ],
+    "fields": [
+      "bonds.debt[t5_a]",
+      "nations.outputYear[t5_a]",
+      "nations.revenueYear[t5_a]",
+      "nations.serviceYear[t5_a]",
+      "fiscal.rate[t5_a][head]",
+      "fiscal.rate[t5_a][land]"
+    ],
+    "reasons": {
+      "kinds": [
+        "bond",
+        "budget"
+      ],
+      "limit": 8,
+      "from": 10
+    }
+  },
+  "expect": [
+    {
+      "name": "precondition: debt > 0.8 x output at week 12",
+      "expect": "nations.debt[t5_a] / nations.outputYear[t5_a] > 0.8 at week 12"
+    },
+    {
+      "name": "in crisis at week 12 (the raise weeks 16, 29, 42 need it too)",
+      "expect": "nations.taxCrisis[t5_a] == 1 at week 12"
+    },
+    {
+      "name": "not in crisis before",
+      "expect": "nations.taxCrisis[t5_a] == 0 at week 11"
+    },
+    {
+      "name": "head 0.3125 at week 12",
+      "expect": "fiscal.rate[t5_a][head] == 0.3125 at week 12"
+    },
+    {
+      "name": "head 0.359375 at week 16",
+      "expect": "fiscal.rate[t5_a][head] == 0.359375 at week 16"
+    },
+    {
+      "name": "head 0.39453 at week 29",
+      "expect": "fiscal.rate[t5_a][head] == 0.39453125 at week 29"
+    },
+    {
+      "name": "head 0.42090 at week 42",
+      "expect": "fiscal.rate[t5_a][head] == 0.4208984375 at week 42"
+    },
+    {
+      "name": "debt cut about 20% at week 12",
+      "expect": "bonds.debt[t5_a] / bonds.debt[t5_a]@11 >= 0.79 at week 12"
+    },
+    {
+      "name": "debt cut at most 21%",
+      "expect": "bonds.debt[t5_a] / bonds.debt[t5_a]@11 <= 0.81 at week 12"
+    },
+    {
+      "name": "t5_a defaulted (rescheduled) at week 12",
+      "expect": "nations.lastDefault[t5_a] == 12"
+    },
+    {
+      "name": "no second default for t5_a (cooldown): one default record kept",
+      "expect": "nations.lastDefault[t5_a] == 12 from week 12 to week 51"
+    }
+  ],
+  "ledger": "all"
+}

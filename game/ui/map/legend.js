@@ -1,0 +1,58 @@
+// Map legend (P9 U3; s.8 T2 acceptance: every overlay has a legend naming each colour / symbol and a compare line).
+// Pure HTML strings: Node-testable (tests/p9-u3-map.test.js).
+//
+//   legendEntries(reply) -> [{ band, word, icon, glyph }]: the worker's legend plus an entry for every band a state uses
+//                           that the worker legend does not name (e.g. 'none', the middle freight depths)
+//   legendHtml(reply, { nationColour, top }) -> HTML: compare line, optional `top` (controls), one row per entry
+//   swatchHtml(band, nationColour) -> the colour box (hatching / dots for the ceiling / floor)
+
+import { esc } from '../kit/html.js';
+import { icon, iconTier } from '../kit/icons.js';
+import { bandFill } from './overlays.js';
+
+const NONE_WORD = { prices: 'no market (not made, not bought)', political: 'unowned', industry: 'no buildings', confidence: 'no nation' };
+
+/** iconOrGlyph(x) -> { icon } for an icon id the kit knows, else { glyph } (worker legends use ▲ ▼ · — as well). */
+function iconOrGlyph(x, fallback = 'info') {
+  if (x == null || x === '') return { icon: null, glyph: null };
+  if (/^[a-z]/.test(x)) return iconTier(x) === 'missing' ? { icon: fallback, glyph: null } : { icon: x, glyph: null };
+  return { icon: null, glyph: x };
+}
+
+export function legendEntries(reply) {
+  const out = [];
+  const seen = new Set();
+  for (const e of reply?.legend ?? []) {
+    const fb = String(e.band).startsWith('terrain:') ? 'terrain' : 'info';
+    out.push({ band: e.band, word: e.word, ...iconOrGlyph(e.icon, fb) });
+    seen.add(e.band);
+  }
+  const used = [...new Set((reply?.states ?? []).map((s) => s?.band).filter((b) => b != null))];
+  const depths = used.filter((b) => String(b).startsWith('depth:') && !seen.has(b)).sort();
+  for (const b of depths) { out.push({ band: b, word: `step ${Number(b.slice(6)) + 1} of 5 (dearer as it darkens)`, icon: 'coin', glyph: null }); seen.add(b); }
+  for (const b of used) {
+    if (seen.has(b)) continue;
+    if (b === 'none') out.push({ band: 'none', word: NONE_WORD[reply.id] ?? 'no data', icon: null, glyph: '—' });
+    else out.push({ band: b, word: String(b).replace(/^[a-z]+:/, ''), icon: 'info', glyph: null });
+    seen.add(b);
+  }
+  return out;
+}
+
+export function swatchHtml(band, nationColour = []) {
+  if (band === 'ceiling') return '<span class="lg-sw lg-hatch" aria-hidden="true"></span>';
+  if (band === 'floor') return '<span class="lg-sw lg-dots" aria-hidden="true"></span>';
+  if (band === 'arrow' || band === 'sea' || band === 'rail' || band === 'below_cost' || band === 'fail') return '<span class="lg-sw lg-line" aria-hidden="true"></span>';
+  return `<span class="lg-sw" style="background:${esc(bandFill(band, nationColour))}" aria-hidden="true"></span>`;
+}
+
+export function legendHtml(reply, { nationColour = [], top = '' } = {}) {
+  if (!reply) return `<div class="lg"><div class="lg-cmp">${icon('timer')}Loading the overlay…</div></div>`;
+  if (reply.locked) {
+    return `<div class="lg"><div class="lg-cmp">${icon('lock', { label: 'locked' })}${esc(reply.note ?? 'Not yet')}</div></div>`;
+  }
+  const rows = legendEntries(reply).map((e) => `<div class="lg-r" data-band="${esc(e.band)}">${swatchHtml(e.band, nationColour)}`
+    + `${e.icon ? icon(e.icon) : `<b class="lg-g">${esc(e.glyph ?? '')}</b>`}<span>${esc(e.word)}</span></div>`).join('');
+  return `<div class="lg"><div class="lg-cmp">${icon('scales', { label: 'compared with' })}<span>${esc(reply.compare ?? reply.name ?? reply.id)}</span></div>`
+    + `${top}${rows}${reply.note ? `<div class="lg-note">${icon('info')}${esc(reply.note)}</div>` : ''}</div>`;
+}

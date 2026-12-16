@@ -1,0 +1,8 @@
+{
+  "table": "startMeta",
+  "schemaVersion": 1,
+  "generatedBy": "tools/warmup.js (specs/P8-map-start.md s.6.4)",
+  "rows": [
+    {"id":"aurelith","staffMult":3,"years":1,"priceIndex":0.775858,"seed":"warmup-1836","startYear":1836,"converged":false}
+  ]
+}

@@ -4,87 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Ledger of Nations v2 · debug</title>
-<style>
-  :root { --bg: #f6f3ec; --ink: #2a2620; --muted: #6d655a; --line: #d8d0c2; --card: #fffdf8;
-          --good: #2f7d3a; --warn: #a76a00; --bad: #b0302a; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  h1 { font-size: 18px; margin: 0; }
-  .status { padding: 3px 10px; border-radius: 12px; border: 1px solid var(--line); font-weight: 600; }
-  .status.run { color: var(--good); border-color: var(--good); }
-  .status.pause { color: var(--muted); }
-  .status.load { color: var(--warn); border-color: var(--warn); }
-  .status.error { color: var(--bad); border-color: var(--bad); }
-  main { padding: 16px 20px; display: grid; gap: 16px; max-width: 980px; }
-  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  button, select { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  .label { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
-  .value { font-size: 18px; font-weight: 600; margin-top: 2px; word-break: break-word; }
-  .note { font-size: 12px; color: var(--muted); }
-  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
-  #errors { color: var(--bad); margin: 0; padding-left: 18px; }
-  .ico { width: 1.2em; text-align: center; }
-  main.wide { max-width: 1280px; }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
-  .panel h2 { font-size: 15px; margin: 0 0 6px; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 600; }
-  tr.sel td { background: rgba(127,127,127,0.12); }
-  .up { color: var(--bad); } .down { color: var(--good); } .flat { color: var(--muted); } .glut { color: #2c5aa0; }
-</style>
+<title>Ledger of Nations</title>
+<link rel="stylesheet" href="ui/theme.css">
 </head>
 <body>
-<header>
-  <h1>📒 Ledger of Nations v2 · debug</h1>
-  <span id="status" class="status load">⏳ Starting…</span>
-</header>
-<main class="wide">
-  <section class="controls" aria-label="Controls">
-    <button id="step1" disabled>⏭ Step 1 week</button>
-    <button id="step4" disabled>⏩ Step 4 weeks</button>
-    <button id="step52" disabled>📅 Step 52 weeks</button>
-    <label class="label" for="speed">⚡ Speed
-      <select id="speed">
-        <option value="1">1 week/s</option>
-        <option value="5" selected>5 weeks/s</option>
-        <option value="20">20 weeks/s</option>
-        <option value="max">top speed</option>
-      </select>
-    </label>
-    <button id="run" disabled>▶ Run</button>
-    <button id="pause" disabled>⏸ Pause</button>
-  </section>
-
-  <section class="grid" aria-label="Clock and speed probe">
-    <div class="card"><div class="label"><span class="ico">📅</span>Date</div><div class="value" id="date">—</div></div>
-    <div class="card"><div class="label"><span class="ico">#</span>Week counter</div><div class="value" id="week">—</div></div>
-    <div class="card"><div class="label"><span class="ico">⏱</span>Tick time, last week</div><div class="value" id="msweek">—</div>
-      <div class="note" id="msweek-note">· no data yet</div><div class="note" id="msweek-avg"></div></div>
-    <div class="card"><div class="label"><span class="ico">🗓</span>Tick time, last game month</div><div class="value" id="msmonth">—</div>
-      <div class="note" id="msmonth-note">· no data yet</div><div class="note" id="msmonth-max"></div></div>
-  </section>
-
-  <section class="grid" aria-label="State numbers">
-    <div class="card"><div class="label"><span class="ico">🧵</span>Runs in</div><div class="value" id="mode">—</div></div>
-    <div class="card"><div class="label"><span class="ico">🗺</span>Map</div><div class="value" id="dims">—</div><div class="note" id="source"></div></div>
-    <div class="card"><div class="label"><span class="ico">💰</span>Average price</div><div class="value" id="avgprice">—</div></div>
-    <div class="card"><div class="label"><span class="ico">📦</span>Goods in stock (all states)</div><div class="value" id="stock">—</div></div>
-    <div class="card"><div class="label"><span class="ico">🔔</span>Alerts so far</div><div class="value" id="alerts">0</div></div>
-    <div class="card"><div class="label"><span class="ico">❓</span>Reason records so far</div><div class="value" id="reasons">0</div></div>
-    <div class="card"><div class="label"><span class="ico">🔑</span>Tables hash</div><div class="value" id="hash">—</div></div>
-    <div class="card"><div class="label"><span class="ico">🚀</span>Start-up time</div><div class="value" id="startup">—</div></div>
-  </section>
-
-  <section id="p1-panels" aria-label="Phase 1 markets"></section>
-
-  <section aria-label="Errors"><ul id="errors"></ul></section>
-</main>
-<script type="module" src="ui/debug.js"></script>
+<div id="app"><div id="boot">Loading…</div></div>
+<noscript>Ledger of Nations needs JavaScript (ES modules).</noscript>
+<script type="module" src="ui/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,101 @@
+// New game (P9 U13, s.8 T25). Map, nation, difficulty (Gentle · Standard · Hard · Sealed ledger) and seed; Start
+// re-initialises the worker (`init`, ui/session.js) and sends P6-paths `progress_setup { difficulty, player }` before
+// week 0 runs (R26: world.setup). Labels come from the tables (nations, archetypes, difficulty dials: static).
+
+import { esc } from '../kit/html.js';
+import { icon } from '../kit/icons.js';
+import { chip, lockChip } from '../kit/chips.js';
+import { MAPS, runningMap, sourcesOf, restart } from '../session.js';
+
+export const id = 'setup';
+
+/** Difficulty choices (P6 progress_setup ids; R9: Ironman is the "Sealed ledger"). `table`: difficulty.json row. */
+export const DIFFS = Object.freeze([
+  { id: 'gentle', name: 'Gentle', table: 'gentle', icon: 'check', about: 'A default or a fall never ends the game; rivals plan less far ahead.' },
+  { id: 'standard', name: 'Standard', table: 'standard', icon: 'scales', about: 'Receivership or Collapse ends the game early.' },
+  { id: 'hard', name: 'Hard', table: 'hard', icon: 'warning', about: 'Rivals see further and react faster.' },
+  { id: 'sealed', name: 'Sealed ledger', table: 'hard', icon: 'lock', about: 'Hard, with one rolling save: no loading an older save.' },
+]);
+
+/** setupCommand(difficulty, nationId) -> the progress_setup command (pure; tests). */
+export const setupCommand = (difficulty, nationId) =>
+  ({ kind: 'progress_setup', nation: nationId, args: { difficulty, player: nationId } });
+
+/** playable(rows) -> nation rows a player can take (not the unclaimed territory). */
+export const playable = (rows = []) => rows.filter((r) => r.id !== 'unclaimed' && r.playable !== false);
+
+let el = null, ctxRef = null;
+const form = { map: null, nation: null, difficulty: 'standard', seed: '1' };
+let mapTables = null;   // tables of the chosen map when it is not the running one
+
+async function tablesFor(map) {
+  if (map === runningMap()) return ctxRef?.tables;
+  if (mapTables?.map === map) return mapTables.tables;
+  const { loadTables } = await import('../../data/load.js');
+  const { tables } = await loadTables(sourcesOf(map).map((s) => new URL(s)));
+  mapTables = { map, tables };
+  return tables;
+}
+
+async function draw() {
+  if (!el) return;
+  const tables = await tablesFor(form.map).catch(() => null);
+  if (!el) return;
+  const rows = playable(tables?.nations?.rows ?? []);
+  if (!rows.some((r) => r.id === form.nation)) form.nation = rows[0]?.id ?? null;
+  const arch = (r) => tables?.archetypes?.rows?.find((a) => a.id === r.archetype)?.name ?? null;
+  const dials = (d) => {
+    const row = tables?.difficulty?.rows?.find((x) => x.id === d.table) ?? ctxRef?.tables?.difficulty?.rows?.find((x) => x.id === d.table);
+    if (!row?.dials) return '';
+    return `<small>${esc(Object.entries(row.dials).slice(0, 3).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · '))}</small>`;
+  };
+  el.querySelector('.su-body').innerHTML = `
+    <fieldset><legend>${icon('map')}Map</legend>${MAPS.map((m) => `<label><input type="radio" name="su-map" value="${esc(m.id)}"${m.id === form.map ? ' checked' : ''}> ${icon('map')}${esc(m.name)}</label>`).join('<br>')}</fieldset>
+    <fieldset><legend>${icon('flag')}Nation</legend>${rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
+    <fieldset><legend>${icon('setup')}Difficulty</legend>${DIFFS.map((d) => `<label><input type="radio" name="su-diff" value="${d.id}"${d.id === form.difficulty ? ' checked' : ''}> ${icon(d.icon)}<b>${esc(d.name)}</b> <small>${esc(d.about)}</small> ${dials(d)}</label>`).join('<br>')}</fieldset>
+    <fieldset><legend>${icon('calendar')}Seed</legend><label>${icon('info')}Same seed, same world: <input type="text" name="su-seed" value="${esc(form.seed)}" size="10" maxlength="20"></label></fieldset>
+    <p><button type="button" data-su="start"${form.nation ? '' : ' disabled'}>${icon('play')}Start in 1836</button> <span class="su-msg"></span></p>`;
+}
+
+function onChange(e) {
+  const t = e.target;
+  if (t.name === 'su-map') { form.map = t.value; draw(); }
+  else if (t.name === 'su-nation') form.nation = t.value;
+  else if (t.name === 'su-diff') form.difficulty = t.value;
+  else if (t.name === 'su-seed') form.seed = t.value.replace(/[^\w-]/g, '') || '1';
+}
+
+async function onClick(e) {
+  const b = e.target.closest('[data-su="start"]');
+  if (!b || !ctxRef) return;
+  const msg = el.querySelector('.su-msg');
+  b.disabled = true;
+  msg.innerHTML = chip('info', 'Starting…', { icon: 'timer' });
+  const ctx = ctxRef;
+  try {
+    await restart({ seed: form.seed, nation: form.nation, map: form.map });
+    ctx.send(setupCommand(form.difficulty, form.nation));
+    await ctx.open('map', {});
+  } catch (err) {
+    if (msg.isConnected) msg.innerHTML = chip('neg', `Could not start: ${err.message}`, { icon: 'warning' });
+    b.disabled = false;
+  }
+}
+
+export function mount(target, ctx) {
+  el = target; ctxRef = ctx;
+  form.map = form.map ?? runningMap();
+  form.nation = form.nation ?? ctx.store?.id('nations', ctx.me) ?? null;
+  el.innerHTML = `<section class="screen setup" data-screen="setup"><h2>${icon('setup', { size: 20 })}New game</h2><div class="su-body"></div></section>`;
+  el.addEventListener('change', onChange);
+  el.addEventListener('input', onChange);
+  el.addEventListener('click', onClick);
+  draw();
+}
+
+export function update(snap, ctx) { ctxRef = ctx; }
+
+export function unmount() {
+  if (el) { el.removeEventListener('change', onChange); el.removeEventListener('input', onChange); el.removeEventListener('click', onClick); el.innerHTML = ''; }
+  el = null; ctxRef = null;
+}

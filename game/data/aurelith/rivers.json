@@ -1,0 +1,15 @@
+{
+  "table": "rivers",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/map.md + map_edits.md",
+  "rows": [
+    {"id":"kelquin","name":"Kelquin","source":"map.md:362","states":["valmaray","ostmirane","kelquinsund","rosen"],"tributaries":["dorlunholm","casard"],"mouth":"rosen","seaZone":"lantern_straits","navigableLegs":[],"floodMonth":3},
+    {"id":"tirpel","name":"Tirpel","source":"map.md:363","states":["jorard","isranith","dorvale","tirpelsund","kelmark"],"tributaries":[],"mouth":"kelmark","seaZone":"hoarfrost_sound","navigableLegs":[],"floodMonth":3},
+    {"id":"halwater","name":"Halwater","source":"map.md:364","states":["ulsund","halsund"],"tributaries":["marvale"],"mouth":"halsund","seaZone":"lantern_straits","navigableLegs":["marvale-halsund"],"floodMonth":3},
+    {"id":"armere","name":"Armere","source":"map.md:365","states":["dorvale","armark","pelay","casarum"],"tributaries":[],"mouth":"pelay","seaZone":"hoarfrost_sound","navigableLegs":["casarum-pelay","casarum-armark","pelay-armark"],"floodMonth":3},
+    {"id":"yorval","name":"Yorval","source":"map.md:366","states":["roslunora","yorvalia","tirlunith"],"tributaries":["wentaveck"],"mouth":"tirlunith","seaZone":"amber_sea","navigableLegs":["tirlunith-yorvalia"],"floodMonth":3},
+    {"id":"armere_quinvale","name":"Quinvale branch (placeholder)","source":"map_edits.md:20","states":["casarum","quinvale","osgarane"],"tributaries":[],"mouth":"osgarane","seaZone":"northern_reach","navigableLegs":["casarum-quinvale","quinvale-osgarane"],"floodMonth":3},
+    {"id":"armere_elen","name":"Elen branch (placeholder)","source":"map_edits.md:27","states":["casarum","yorwenard","elen"],"tributaries":[],"mouth":"elen","seaZone":"northern_reach","navigableLegs":["casarum-yorwenard","yorwenard-elen"],"floodMonth":3},
+    {"id":"southern","name":"Southern river (placeholder)","source":"map_edits.md:39","states":["marvale","aldorith","marane","garbrisund"],"tributaries":[],"mouth":"garbrisund","seaZone":"lantern_straits","navigableLegs":["marvale-aldorith","marane-aldorith","marane-garbrisund"],"floodMonth":3}
+  ]
+}

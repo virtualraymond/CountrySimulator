@@ -1,0 +1,23 @@
+{
+  "about": "P4-pop s.5 births, deaths, ageing: t5_a2 farmhands 370/560/70, fed 1, lit 0.15, r 1, city 0; vital only. Base death 30 (Q8; spec table used 32: 38.62 / 31.97 / 1006.65).",
+  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "start": {
+    "people": { "clear": true, "groups": { "t5_a2:farmhands": [370, 560, 70] } },
+    "popPin": { "fed": { "*": 1 }, "lit": { "*": 0.15 }, "r": { "*": 1 }, "cityShare": { "*": 0 } },
+    "popSwitch": { "only": ["vital"] }
+  },
+  "print": { "fields": [ { "path": "pop.n[t5_a2][farmhands][child]", "label": "child" }, { "path": "pop.n[t5_a2][farmhands][work]", "label": "work" },
+    { "path": "pop.n[t5_a2][farmhands][old]", "label": "old" }, { "path": "pop.N[t5_a2]", "label": "N" },
+    { "path": "pop.flow.born[t5_a2]", "label": "born" }, { "path": "pop.flow.died[t5_a2]", "label": "died" }, { "path": "pop.dRate[t5_a2][farmhands]", "label": "D" } ] },
+  "expect": [
+    "abs(pop.flow.born[t5_a2] / 38.65215 - 1) <= 0.001",
+    "abs(pop.flow.died[t5_a2] / 30.01266 - 1) <= 0.001",
+    "abs(pop.N[t5_a2] / 1008.6395 - 1) <= 0.0005",
+    "abs(pop.n[t5_a2][farmhands][child] / 373.7785 - 1) <= 0.001",
+    "abs(pop.n[t5_a2][farmhands][work] / 564.1063 - 1) <= 0.001",
+    "abs(pop.n[t5_a2][farmhands][old] / 70.7547 - 1) <= 0.001",
+    "pop.dRate[t5_a2][farmhands] == 30 at week 3",
+    "pop.N[t5_a2] == pop.N[t5_a2]@2 at week 2",
+    "pop.N[t5_a0] == 0 always"
+  ]
+}

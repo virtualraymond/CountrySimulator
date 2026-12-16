@@ -1,0 +1,22 @@
+{
+  "about": "P4-pop s.8.1-8.2 internal migration: hands 370/560/70 in a1; wage 1.0 (a1) vs 1.4 (a2), others 0.5; jobless 0, ls 0, rent 0, fed 1; migration only. Gap 0.4 - 1/52; 6% a year out-cap binds in month 9.",
+  "map": "test5", "seed": 1, "years": 1, "ledger": "all",
+  "start": {
+    "people": { "clear": true, "groups": { "t5_a1:hands": [370, 560, 70] } },
+    "popPin": { "wage": { "*": 0.5, "t5_a1:hands": 1.0, "t5_a2:hands": 1.4 }, "jobless": { "*": 0 }, "ls": { "*": 0 }, "rent": { "*": 0 }, "fed": { "*": 1 } },
+    "popSwitch": { "only": ["migration"] }
+  },
+  "print": { "fields": [ { "path": "pop.last.out[t5_a1]", "label": "out month" }, { "path": "pop.flow.out[t5_a1]", "label": "out year" },
+    { "path": "pop.N[t5_a1]", "label": "N a1" }, { "path": "pop.N[t5_a2]", "label": "N a2" }, { "path": "pop.ties[t5_a1][t5_a2]", "label": "ties" } ],
+    "reasons": { "kinds": ["migrate"], "limit": 6 } },
+  "expect": [
+    "abs(pop.last.out[t5_a1] / 6.66048 - 1) <= 0.001 at week 3",
+    "reasons.migrate.cap == 0 at week 33",
+    "reasons.migrate.cap >= 1 by week 38",
+    "abs(pop.flow.out[t5_a1] / 56.6486 - 1) <= 0.001",
+    "abs(pop.N[t5_a1] / 943.3514 - 1) <= 0.0005",
+    "pop.N[t5_a2] == pop.flow.in[t5_a2]",
+    "pop.flow.in[t5_a2] == pop.flow.out[t5_a1]",
+    "pop.N[t5_b3] == 0 always"
+  ]
+}

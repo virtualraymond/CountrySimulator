@@ -1,0 +1,22 @@
+{
+  "table": "sea_legs",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/map.md",
+  "rows": [
+    {"id":"sunset_sea-hoarfrost_sound","from":"sunset_sea","to":"hoarfrost_sound","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"sunset_sea-northern_reach","from":"sunset_sea","to":"northern_reach","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"sunset_sea-amber_sea","from":"sunset_sea","to":"amber_sea","sailWeeks":3,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"sunset_sea-warm_gulf","from":"sunset_sea","to":"warm_gulf","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"sunset_sea-lantern_straits","from":"sunset_sea","to":"lantern_straits","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"hoarfrost_sound-northern_reach","from":"hoarfrost_sound","to":"northern_reach","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"hoarfrost_sound-amber_sea","from":"hoarfrost_sound","to":"amber_sea","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"hoarfrost_sound-warm_gulf","from":"hoarfrost_sound","to":"warm_gulf","sailWeeks":3,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"hoarfrost_sound-lantern_straits","from":"hoarfrost_sound","to":"lantern_straits","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"northern_reach-amber_sea","from":"northern_reach","to":"amber_sea","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"northern_reach-warm_gulf","from":"northern_reach","to":"warm_gulf","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"northern_reach-lantern_straits","from":"northern_reach","to":"lantern_straits","sailWeeks":3,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"amber_sea-warm_gulf","from":"amber_sea","to":"warm_gulf","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"amber_sea-lantern_straits","from":"amber_sea","to":"lantern_straits","sailWeeks":2,"source":"specs/P8-map-start.md s.4.4 (issue D5)"},
+    {"id":"warm_gulf-lantern_straits","from":"warm_gulf","to":"lantern_straits","sailWeeks":1,"source":"specs/P8-map-start.md s.4.4 (issue D5)"}
+  ]
+}

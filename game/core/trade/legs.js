@@ -7,7 +7,7 @@ import { listServices } from '../state.js';
 import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
 import { PRICE } from '../market/clearing.js';
 import { recipeOf } from '../production.js';
-import { wageWeek } from '../households_stub.js';
+import { wageWeek } from '../households.js';
 
 /** Modes of a leg. Stable small ints (stored in Int8Array route leg lists). */
 export const MODE = Object.freeze({ ROAD: 0, RIVER: 1, CANAL: 2, RAIL: 3, COAST: 4, SEA: 5 });
@@ -139,8 +139,12 @@ export function transitWeeks(legModes, sailWeeks = 0, steam = false) {
 
 // ---- package A (filled) ----
 
-/** Sail weeks of one sea hop between two Aurelith ports (PROVISIONAL until a sea_legs table: world.md s.2). */
+/** Sail weeks of one sea hop between two Aurelith ports on a map without a sea_legs table (test maps). The full map
+ *  reads sea_legs (specs/P8-map-start.md s.8.1): seaHopWeeks. */
 export const SEA_WEEKS_PER_HOP = 1;
+/** A built mountain pass (world.md s.1; specs/P8-map-start.md s.8.1): road 2.5, rail 3.5. Before it: the row's road
+ *  factor (4.0) and no rail (issue D1). */
+export const PASS_BUILT = Object.freeze({ road: 2.5, rail: 3.5 });
 /** Building type that makes shipping and sets coast capacity (40 goods a week per level). */
 export const PORT_TYPE = 'port';
 /** Weekly coast (port handling) capacity per port level. */
@@ -156,6 +160,8 @@ const NM = 6; // modes per leg in world.legs.used / full
  */
 function riverOf(row, sFrom, sTo) {
   if (Array.isArray(row.modes)) return row.modes.includes('river') ? (row.riverDir === -1 ? -1 : 1) : 0;
+  // Full map (P8-map s.4.3): river id + navigable flag + riverDir (+1 water flows from -> to).
+  if (typeof row.navigable === 'boolean') return row.navigable ? (row.riverDir === -1 ? -1 : 1) : 0;
   if (typeof row.river !== 'string' || !/\(navigable\)/i.test(row.river)) return 0;
   if (row.riverDir === -1 || row.riverDir === 1) return row.riverDir;
   const za = sFrom.seaZone != null, zb = sTo.seaZone != null;
@@ -168,8 +174,10 @@ const graphCache = new WeakMap();
  * { n, ids: string[], from: Int32Array, to: Int32Array, length: Float64Array, road: Float64Array,
  *   rail: Float64Array (NaN = no rail), river: Int8Array (0 none, +1 navigable downstream from->to, -1 upstream),
  *   pass: Uint8Array, canalSite: Uint8Array, border: Uint8Array (states of different nations),
- *   seaZone: Int32Array(nStates) (-1 inland; zones numbered in order of first appearance in states rows),
- *   zones: string[], harbour: Uint8Array(nStates),
+ *   seaZone: Int32Array(nStates) (-1 inland; sea_zones row index when that table exists, else zones numbered in
+ *   order of first appearance in states rows), zones: string[], harbour: Uint8Array(nStates),
+ *   needsPass: Uint8Array (P8-map: road 4.0 / no rail until world.legs.passBuilt), maxRail: Float64Array (Infinity
+ *   when the row has none), sailWeeks: Float64Array(nZones x nZones) | null (sea_legs; null -> SEA_WEEKS_PER_HOP),
  *   adjStart: Int32Array(nStates + 1), adjLeg: Int32Array, adjTo: Int32Array }   (CSR, both directions, leg row order)
  * Length: row.length, default 1 (an average land leg). Test maps: modes without 'rail' -> rail NaN; 'canal' -> canal site.
  */
@@ -181,7 +189,7 @@ export function legGraph(tables) {
   const n = rows.length;
   const from = new Int32Array(n), to = new Int32Array(n), length = new Float64Array(n), road = new Float64Array(n);
   const rail = new Float64Array(n), river = new Int8Array(n), pass = new Uint8Array(n), canalSite = new Uint8Array(n);
-  const border = new Uint8Array(n);
+  const border = new Uint8Array(n), needsPass = new Uint8Array(n), maxRail = new Float64Array(n).fill(Infinity);
   const ids = rows.map((r) => r.id);
   const nationOf = (s) => S[s].nation;
   rows.forEach((r, l) => {
@@ -194,15 +202,22 @@ export function legGraph(tables) {
     rail[l] = tl == null || (Array.isArray(r.modes) && !r.modes.includes('rail')) ? NaN : tl;
     river[l] = riverOf(r, S[a], S[b]);
     pass[l] = r.pass === true ? 1 : 0;
+    needsPass[l] = r.needsPass === true ? 1 : 0;
+    if (typeof r.maxRail === 'number') maxRail[l] = r.maxRail;
     canalSite[l] = (Array.isArray(r.modes) && r.modes.includes('canal')) || (r.canalSite != null && r.canalSite !== false) ? 1 : 0;
     border[l] = typeof r.border === 'boolean' ? (r.border ? 1 : 0) : (nationOf(a) !== nationOf(b) ? 1 : 0);
   });
-  const zones = [], seaZone = new Int32Array(nS).fill(-1), harbour = new Uint8Array(nS);
+  const Z = tables.sea_zones;
+  const zones = Z ? Z.rows.map((r) => r.id) : [], seaZone = new Int32Array(nS).fill(-1), harbour = new Uint8Array(nS);
   S.forEach((row, s) => {
     harbour[s] = typeof row.harbour === 'number' ? row.harbour : 0;
     const z = row.seaZone;
     if (typeof z === 'number') seaZone[s] = z;
-    else if (typeof z === 'string' && z) {
+    else if (Z && typeof z === 'string' && z) {
+      const i = Z.index.get(z);
+      if (i === undefined) throw new Error(`legs: state "${row.id}" names unknown sea zone "${z}"`);
+      seaZone[s] = i;
+    } else if (typeof z === 'string' && z) {
       let i = zones.indexOf(z);
       if (i < 0) { i = zones.length; zones.push(z); }
       seaZone[s] = i;
@@ -216,10 +231,61 @@ export function legGraph(tables) {
     let j = fill[from[l]]++; adjLeg[j] = l; adjTo[j] = to[l];
     j = fill[to[l]]++; adjLeg[j] = l; adjTo[j] = from[l];
   }
+  // Sail weeks between zones (sea_legs, P8-map s.4.4): 0 inside one zone; null without the table.
+  let sailWeeks = null;
+  if (Z && tables.sea_legs) {
+    const nZ = Z.rows.length;
+    sailWeeks = new Float64Array(nZ * nZ);
+    for (const r of tables.sea_legs.rows) {
+      const a = Z.index.get(r.from), b = Z.index.get(r.to);
+      if (a === undefined || b === undefined) throw new Error(`legs: sea leg "${r.id}" names an unknown zone`);
+      sailWeeks[a * nZ + b] = r.sailWeeks; sailWeeks[b * nZ + a] = r.sailWeeks;
+    }
+  }
   g = Object.freeze({ n, ids, from, to, length, road, rail, river, pass, canalSite, border, seaZone, zones, harbour,
-    adjStart, adjLeg, adjTo });
+    needsPass, maxRail, sailWeeks, adjStart, adjLeg, adjTo });
   graphCache.set(tables, g);
   return g;
+}
+
+/**
+ * seaHopWeeks(G, a, b) -> sail weeks of a sea hop from port state a to port state b: sea_legs between their zones
+ * (0 in one zone; P8-map s.8.1), else SEA_WEEKS_PER_HOP (maps without a sea_legs table).
+ */
+export function seaHopWeeks(G, a, b) {
+  if (!G.sailWeeks || !(a >= 0) || !(b >= 0)) return SEA_WEEKS_PER_HOP;
+  const za = G.seaZone[a], zb = G.seaZone[b];
+  if (za < 0 || zb < 0) return SEA_WEEKS_PER_HOP;
+  return G.sailWeeks[za * G.zones.length + zb];
+}
+
+/** passOpen(world, G, l) -> 1 when leg l needs a pass and it has been built (world.legs.passBuilt), else 0. */
+const passOpen = (world, G, l) => (G.needsPass[l] && world?.legs?.passBuilt?.[l] ? 1 : 0);
+
+/**
+ * legTerrain(world, G, l) -> [road, rail | null]: the static factors, or PASS_BUILT on a needsPass leg whose pass is
+ * built (P8-map s.8.1: read here, not baked into the static graph).
+ */
+export function legTerrain(world, G, l) {
+  if (passOpen(world, G, l)) return [PASS_BUILT.road, PASS_BUILT.rail];
+  return [G.road[l], Number.isNaN(G.rail[l]) ? null : G.rail[l]];
+}
+
+/** maxRailOf(tables, l) -> most rail levels leg l may hold (legs row maxRail; Infinity without one). Builders (P3
+ *  sites, P6 works) keep railLevels <= this (P8-map s.8.1). */
+export const maxRailOf = (tables, l) => legGraph(tables).maxRail[l];
+
+/**
+ * buildPass(ctx, l): the pass on needsPass leg l is built (P6 works call it): road 2.5, rail 3.5 from now. Reason
+ * kind 'freight', actor { type: 'leg', id }, act 'pass'. No money or goods move here (the works pay for it).
+ */
+export function buildPass(ctx, l) {
+  const G = legGraph(ctx.tables), L = ctx.world.legs;
+  if (!G.needsPass[l]) throw new Error(`legs: leg "${G.ids[l]}" needs no pass`);
+  if (!L.passBuilt) L.passBuilt = new Uint8Array(G.n);
+  if (L.passBuilt[l]) return;
+  L.passBuilt[l] = 1;
+  ctx.reason({ kind: 'freight', actor: { type: 'leg', id: G.ids[l] }, act: 'pass' });
 }
 
 /**
@@ -227,7 +293,8 @@ export function legGraph(tables) {
  * world.legs = { railLevels: Float64Array(nLegs) (from legs rows railLevels, default 0), canal: Uint8Array (rows
  *   canal true, or test-map modes 'canal'), closed: Uint8Array (player override 'close_leg'),
  *   used: Float64Array(nLegs * 6), full: Uint8Array(nLegs * 6),
- *   portUsed: Float64Array(nStates) (coast handling booked this week at each port), portFull: Uint8Array(nStates) }.
+ *   portUsed: Float64Array(nStates) (coast handling booked this week at each port), portFull: Uint8Array(nStates),
+ *   passBuilt: Uint8Array(nLegs) only on maps with needsPass legs (P8-map; 0 = not built) }.
  * world.services.floor: Float64Array(nStates x nServices), 0.7 for the freight services, PRICE.FLOOR otherwise.
  */
 export function initLegs(world, tables) {
@@ -239,6 +306,7 @@ export function initLegs(world, tables) {
     used: new Float64Array(G.n * NM), full: new Uint8Array(G.n * NM),
     portUsed: new Float64Array(nS), portFull: new Uint8Array(nS),
   };
+  if (G.needsPass.some((x) => x === 1)) world.legs.passBuilt = new Uint8Array(G.n);
   if (!world.services.floor) {
     const list = listServices(tables), nK = list.length;
     const floor = new Float64Array(nS * nK);
@@ -255,14 +323,52 @@ export function initLegs(world, tables) {
  * test-model ports have no method: sail). Scanned on call (buildings change).
  */
 export function ports(world, tables) {
+  // P8-start (speed on the full map: routeCosts calls this per route): the port buildings' indices are cached per
+  // buildings array and length; levels and steam are recomputed from those few records on every call, so a capacity
+  // or method change is always seen. A port added or removed changes the length, the last record or the array: rescan.
+  const B = world.buildings;
+  let c = portCache.get(world);
+  if (!c || c.list !== B || c.n !== B.length || c.last !== B[B.length - 1]) {
+    const idx = [];
+    for (let i = 0; i < B.length; i++) if (B[i].type === PORT_TYPE) idx.push(i);
+    c = { list: B, n: B.length, last: B[B.length - 1], idx };
+    portCache.set(world, c);
+  }
+  // seam-2 (speed: ports() is called per route, ~50 ms a week on the full map): the last answer is kept with each
+  // port's capacity and method and reused only while every one of them is unchanged (same result, no rebuild).
+  // Callers only read the arrays.
+  if (c.res && c.pinned) return c.res;   // inside traders.runFreight (pinPorts): no stage step there changes buildings
+  if (c.res) {
+    let same = true;
+    for (let j = 0; j < c.idx.length; j++) {
+      const b = B[c.idx[j]];
+      if (b.type !== PORT_TYPE || b.capacity !== c.cap[j] || b.method !== c.meth[j] || b.state !== c.st[j]) { same = false; break; }
+    }
+    if (same) return c.res;
+  }
   const nS = world.dims.nStates, levels = new Float64Array(nS), steam = new Uint8Array(nS);
-  for (const b of world.buildings) {
-    if (b.type !== PORT_TYPE || !(b.capacity > 0)) continue;
+  const nP = c.idx.length;
+  c.cap = new Array(nP); c.meth = new Array(nP); c.st = new Array(nP);
+  for (let j = 0; j < nP; j++) {
+    const b = B[c.idx[j]];
+    if (b.type !== PORT_TYPE) { portCache.delete(world); return ports(world, tables); } // reordered: rescan
+    c.cap[j] = b.capacity; c.meth[j] = b.method; c.st[j] = b.state;
+    if (!(b.capacity > 0)) continue;
     levels[b.state] += b.capacity;
     if (typeof b.method === 'string' && !/sail/i.test(b.method)) steam[b.state] = 1;
   }
-  return { levels, steam };
+  c.res = { levels, steam };
+  return c.res;
 }
+
+/** pinPorts(world, tables, on) (seam-2, speed): while on, ports() returns its last answer without re-checking the port
+ *  records. traders.runFreight pins it for the freight stage only (that stage never changes buildings). */
+export function pinPorts(world, tables, on) {
+  if (on) ports(world, tables);
+  const c = portCache.get(world);
+  if (c) c.pinned = !!on;
+}
+const portCache = new WeakMap();
 
 /**
  * legCapacity(world, tables, l, mode) -> goods units a week.
@@ -279,7 +385,7 @@ export function legCapacity(world, tables, l, mode) {
     case MODE.ROAD: return Infinity;
     case MODE.RIVER: return G.river[l] !== 0 ? CAPACITY.river : 0;
     case MODE.CANAL: return L?.canal[l] ? CAPACITY.canal : 0;
-    case MODE.RAIL: return Number.isNaN(G.rail[l]) ? 0 : CAPACITY.railPerLevel * (L ? L.railLevels[l] : 0);
+    case MODE.RAIL: return Number.isNaN(G.rail[l]) && !passOpen(world, G, l) ? 0 : CAPACITY.railPerLevel * (L ? L.railLevels[l] : 0);
     default: throw new Error(`legs: unknown mode ${mode}`);
   }
 }
@@ -292,28 +398,36 @@ function servicePrice(world, tables, s, mode) {
 }
 
 /**
- * modeUnits(world, tables, l, mode, fromState, bulk, cls, steam) -> freight units for one unit of goods, or
+ * modeUnits(world, tables, l, mode, fromState, bulk, cls, steam, toState) -> freight units for one unit of goods, or
  * Infinity when the mode is absent on the leg (not navigable, no canal, no rail level, closed).
- * COAST: l = port state; SEA: one hop of SEA_WEEKS_PER_HOP sail weeks from port fromState.
+ * COAST: l = port state; SEA: one hop from port fromState to port toState (seaHopWeeks; SEA_WEEKS_PER_HOP when toState
+ * is not given). Land terrain: legTerrain (a built pass).
  */
-function modeUnits(world, tables, l, mode, fromState, bulk, cls, steam = false) {
+function modeUnits(world, tables, l, mode, fromState, bulk, cls, steam = false, toState = -1) {
   if (mode === MODE.COAST) return freightUnits(bulk, cls, mode, { steam });
-  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks: SEA_WEEKS_PER_HOP, steam });
-  if (!(legCapacity(world, tables, l, mode) > 0)) return Infinity;
   const G = legGraph(tables);
+  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks: seaHopWeeks(G, fromState, toState), steam });
+  if (!(legCapacity(world, tables, l, mode) > 0)) return Infinity;
   const downstream = (fromState === G.from[l]) === (G.river[l] > 0);
-  const terrain = [G.road[l], Number.isNaN(G.rail[l]) ? null : G.rail[l]];
-  return freightUnits(bulk, cls, mode, { length: G.length[l], terrain, downstream });
+  return freightUnits(bulk, cls, mode, { length: G.length[l], terrain: legTerrain(world, G, l), downstream });
+}
+
+/** legUnitsAt(world, tables, l, mode, fromState, bulk, cls, toState) -> freight units (not money) of one unit of goods
+ *  over one step, as legCost prices it (tools and checks; P8-map scenarios). */
+export function legUnitsAt(world, tables, l, mode, fromState, bulk, cls, toState = -1) {
+  const steam = mode >= MODE.COAST ? ports(world, tables).steam[fromState] === 1 : false;
+  return modeUnits(world, tables, l, mode, fromState, bulk, cls, steam, toState);
 }
 
 /**
- * legCost(world, tables, l, mode, fromState, bulk, cls) -> money per unit of goods in fromState's currency,
+ * legCost(world, tables, l, mode, fromState, bulk, cls, toState) -> money per unit of goods in fromState's currency,
  * = freightUnits(...) x services.price[fromState, MODE_SERVICE[mode]]. Infinity when the mode is absent.
- * COAST: l = port state (steam rate if that port runs a steam method); SEA: l ignored, one hop from port fromState.
+ * COAST: l = port state (steam rate if that port runs a steam method); SEA: l ignored, one hop from port fromState to
+ * port toState (sail weeks seaHopWeeks).
  */
-export function legCost(world, tables, l, mode, fromState, bulk, cls) {
+export function legCost(world, tables, l, mode, fromState, bulk, cls, toState = -1) {
   const steam = mode >= MODE.COAST ? ports(world, tables).steam[fromState] === 1 : false;
-  const u = modeUnits(world, tables, l, mode, fromState, bulk, cls, steam);
+  const u = modeUnits(world, tables, l, mode, fromState, bulk, cls, steam, toState);
   if (u === Infinity) return Infinity;
   if (u === 0) return 0;
   return u * servicePrice(world, tables, fromState, mode);
@@ -322,6 +436,7 @@ export function legCost(world, tables, l, mode, fromState, bulk, cls) {
 /**
  * cheapestPaths(world, tables, cls, maxLegs = 8) -> { cost: Float64Array(nS*nS), prevLeg: Int32Array(nS*nS),
  * prevMode: Int8Array(nS*nS), prevFrom: Int32Array(nS*nS) }, index src * nS + dst.
+ * (P8-map: a sea hop u -> v sails seaHopWeeks(u, v) weeks: 0 in one zone, sea_legs between zones.)
  * Cost per unit of bulk (bulk 1) from every source to every state within maxLegs hops, in the DESTINATION's currency
  * (each leg's cost at its start state's price x par[start nation], summed in gold, / par[dst nation]: the same as
  * tariffs.fxRate per leg). On each land leg the cheapest mode with capacity (a mode full last week stays a
@@ -353,10 +468,16 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   // Sea hops: ports with coast capacity free last week.
   const P = ports(world, tables), portList = [];
   for (let s = 0; s < nS; s++) if (G.seaZone[s] >= 0 && P.levels[s] > 0 && !L?.portFull[s]) portList.push(s);
-  const seaOut = new Float64Array(nS).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
-  for (const p of portList) {
-    seaOut[p] = (legCost(world, tables, p, MODE.COAST, p, 1, cls) + legCost(world, tables, -1, MODE.SEA, p, 1, cls)) * gold(p);
-    coastIn[p] = legCost(world, tables, p, MODE.COAST, p, 1, cls) * gold(p);
+  // seaOut[iu x nP + iv] = coast at port u + the sail from u to v, in gold (per port pair: sail weeks by zones)
+  const nP = portList.length, seaOut = new Float64Array(nP * nP).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
+  const portAt = new Int32Array(nS).fill(-1);
+  portList.forEach((p, i) => { portAt[p] = i; });
+  for (const p of portList) coastIn[p] = legCost(world, tables, p, MODE.COAST, p, 1, cls) * gold(p);
+  for (let i = 0; i < nP; i++) {
+    const p = portList[i], coastOut = legCost(world, tables, p, MODE.COAST, p, 1, cls);
+    for (let j = 0; j < nP; j++) {
+      if (j !== i) seaOut[i * nP + j] = (coastOut + legCost(world, tables, -1, MODE.SEA, p, 1, cls, portList[j])) * gold(p);
+    }
   }
   const cost = new Float64Array(nS * nS).fill(Infinity);
   const prevLeg = new Int32Array(nS * nS).fill(-1), prevMode = new Int8Array(nS * nS).fill(-1);
@@ -375,10 +496,12 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
           const v = G.adjTo[j], c = cu + eCost[j];
           if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = G.adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; changed = true; }
         }
-        if (seaOut[u] !== Infinity) {
-          for (const v of portList) {
+        const iu = portAt[u];
+        if (iu >= 0) {
+          for (let iv = 0; iv < nP; iv++) {
+            const v = portList[iv];
             if (v === u) continue;
-            const c = cu + seaOut[u] + coastIn[v];
+            const c = cu + seaOut[iu * nP + iv] + coastIn[v];
             if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = -1; prevMode[o + v] = MODE.SEA; prevFrom[o + v] = u; changed = true; }
           }
         }

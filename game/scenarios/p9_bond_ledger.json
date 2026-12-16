@@ -1,0 +1,116 @@
+{
+ "about": "P9 T3 (specs/P9-screens.md s.12): the bond-rate ledger (Explain bond:t5_a, s.5.2) and the debt gauge (debt:t5_a, s.8 M1) on the p3_bond_ceiling set-up (t5_a borrows 150,000 at week 5, +60,000 at week 13, +40,000 at week 17). Ledger lines = bank (or continent) rate + the riskPremium parts, the debt step is its own line (1 point per 0.1 x output above 0.5); the named residual is the change since the month-end refresh of nations.premium (0 right after a refresh); total = bank rate + premium exactly. Gauge x = debt / yearly output: ~0.43 after week 5 (neutral), ~0.59 after week 13 (warn, bonds get dearer), ~0.70 after week 17 (warn). The premium is refreshed at month ends. Budget stage off (init fiscal false): this checks the screen ledger against the P3 premium only.",
+ "map": "test5",
+ "seed": 1,
+ "years": 1,
+ "start": {
+  "finance": {
+   "t5_a": {
+    "capital": 60000
+   }
+  }
+ },
+ "events": [
+  {
+   "week": 5,
+   "bonds": [
+    {
+     "nation": "t5_a",
+     "face": 150000
+    }
+   ]
+  },
+  {
+   "week": 13,
+   "bonds": [
+    {
+     "nation": "t5_a",
+     "face": 60000
+    }
+   ]
+  },
+  {
+   "week": 17,
+   "bonds": [
+    {
+     "nation": "t5_a",
+     "face": 40000
+    }
+   ]
+  }
+ ],
+ "print": {
+  "every": [
+   4,
+   5,
+   7,
+   12,
+   13,
+   16,
+   17,
+   20,
+   25,
+   51
+  ],
+  "fields": [
+   "ui.debt[t5_a]",
+   "nations.premium[t5_a]",
+   "ui.explain[bond:t5_a].value",
+   "ui.explain[bond:t5_a].line.bank_rate",
+   "ui.explain[bond:t5_a].line.base",
+   "ui.explain[bond:t5_a].line.low_conf",
+   "ui.explain[bond:t5_a].line.standard",
+   "ui.explain[bond:t5_a].line.debt_step",
+   "ui.explain[bond:t5_a].residual"
+  ]
+ },
+ "expect": [
+  {
+   "name": "lines sum to the bond rate exactly",
+   "expect": "abs(ui.explain[bond:t5_a].sum - ui.explain[bond:t5_a].value) < 1e-12 always"
+  },
+  {
+   "name": "total = bank rate + premium",
+   "expect": "abs(ui.explain[bond:t5_a].value - ui.explain[bond:t5_a].line.bank_rate - nations.premium[t5_a]) < 1e-12 always"
+  },
+  {
+   "name": "base part 0.5%",
+   "expect": "ui.explain[bond:t5_a].line.base == 0.005 always"
+  },
+  {
+   "name": "gold standard part -0.5%",
+   "expect": "ui.explain[bond:t5_a].line.standard == -0.005 always"
+  },
+  {
+   "name": "gauge ~0.43 after week 5 (under the 0.5 mark: neutral)",
+   "expect": "ui.debt[t5_a] < 0.5 at week 7"
+  },
+  {
+   "name": "gauge ~0.59 after week 13 (warn: bonds get dearer)",
+   "expect": "ui.debt[t5_a] >= 0.5 at week 14"
+  },
+  {
+   "name": "gauge ~0.70 after week 17, still under 0.8 (warn)",
+   "expect": "ui.debt[t5_a] < 0.8 at week 18"
+  },
+  {
+   "name": "debt-step line 0 under the mark",
+   "expect": "abs(ui.explain[bond:t5_a].line.debt_step) < 1e-12 at week 7"
+  },
+  {
+   "name": "debt-step line = 1 point per 0.1 above 0.5 (x ~0.65 after week 17 -> ~1.5 points)",
+   "expect": "abs(ui.explain[bond:t5_a].line.debt_step - 0.1*(ui.debt[t5_a] - 0.5)) < 1e-9 at week 18"
+  },
+  {
+   "name": "refresh gap 0 at a month end (week 16 ends April)",
+   "expect": "abs(ui.explain[bond:t5_a].residual) < 1e-12 at week 16"
+  },
+  {
+   "name": "no money leak",
+   "expect": "ledger.breaks == 0 always"
+  }
+ ],
+ "init": {
+  "fiscal": false
+ }
+}

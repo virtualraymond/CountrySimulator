@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+// Geometry export (specs/P8-map-start.md s.3): runs the v1 map generator READ-ONLY and writes data/aurelith/geometry.json.
+//
+//   node tools/map-export.js [--html <v1 index.html>] [--design <dir>] [--out <file>]
+//
+// Reads lon/v2/index.html as text (never writes it), takes the generator block from `const W=1000,H=640` (terrain,
+// states, names, resources, nations: every draw of the seeded generator `R`, seed 1847) up to the technology block,
+// adds the v1 river tracer (its 26 tries come next in v1's draw order: nothing between them draws), and runs it in
+// node:vm with a stub document. Per alive state (v1 `ST`, area > 300 px): num (= index in ST, map.md's id), name,
+// seat [lx, ly], centroid [x, y], area, h, mtn, forest, moist, coast (v1 coast flag); raster = the state id per
+// pixel (sid after tiny provinces are merged, as num; -1 sea), 1000 x 640, run-length coded (Int32 pairs value, run,
+// little-endian) in base64; rivers = v1 river polylines that reach the sea.
+// Checks (exit 1 on failure): E1 60 alive states, every num and name equals map.md s.7; E2 neighbour pairs = the
+// 145 legs of map.md s.11 (as sets); E3 coastal flags = the 32 states with a sea zone.
+// geometry.json is not in the map manifest (not hashed); the UI and tools/md2json.js read it.
+
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import vm from 'node:vm';
+import { parseMarkdown, splitRow } from './md2json.js';
+
+const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const EXPORT_DEFAULTS = {
+  html: path.resolve(GAME, '../index.html'),
+  design: path.resolve(GAME, '../../design/tables'),
+  out: path.join(GAME, 'data/aurelith/geometry.json'),
+};
+
+const START = 'const W=1000,H=640,N=W*H;';
+const STOP = '/* ---------- technology ---------- */';
+const RIVER_START = '{for(let k=0;k<26;k++)';
+const RIVER_END_MARK = 'RIV.push(pts.map(';
+
+/** Cut the generator and the river tracer out of v1's page text. Pure. */
+export function generatorSource(html) {
+  const a = html.indexOf(START);
+  const b = html.indexOf(STOP, a);
+  if (a < 0 || b < 0) throw new Error('map-export: generator block not found in index.html');
+  const r0 = html.indexOf(RIVER_START, b);
+  const rm = html.indexOf(RIVER_END_MARK, r0);
+  const r1 = html.indexOf('\n', rm);
+  if (r0 < 0 || rm < 0 || r1 < 0) throw new Error('map-export: river tracer not found in index.html');
+  const rivers = html.slice(r0, r1) + '}'; // the tracer's own block ends on the next line (after painting): close it here
+  return `${html.slice(a, b)}\nconst RIV=[];\n${rivers}\n`
+    + 'globalThis.__out = { S, ST, sid, RIV, W, H };\n';
+}
+
+/** A document stub: any property or call gives back the stub (the generator only defines helpers that use it). */
+function stub() {
+  const f = function () { return p; };
+  const p = new Proxy(f, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : p), apply: () => p, construct: () => p });
+  return p;
+}
+
+/** Run the generator. Returns the raw v1 objects. */
+export function runGenerator(html) {
+  const ctx = { document: stub(), window: stub(), console, Math, Set, Map, Float32Array, Int16Array, Uint8Array, Array, Object, String, Number };
+  vm.createContext(ctx);
+  vm.runInContext(generatorSource(html), ctx, { timeout: 600000 });
+  return ctx.__out;
+}
+
+/** Run-length code an Int16 raster as Int32 (value, run) pairs, little-endian, base64. */
+export function rle(values) {
+  const out = [];
+  for (let i = 0; i < values.length;) {
+    let j = i + 1;
+    while (j < values.length && values[j] === values[i]) j++;
+    out.push(values[i], j - i);
+    i = j;
+  }
+  const buf = Buffer.alloc(out.length * 4);
+  out.forEach((v, k) => buf.writeInt32LE(v, k * 4));
+  return buf.toString('base64');
+}
+
+/** Decode rle() back to an Int16Array of `n` cells. */
+export function unrle(b64, n) {
+  const buf = Buffer.from(b64, 'base64');
+  const a = new Int16Array(n);
+  let p = 0;
+  for (let k = 0; k < buf.length; k += 8) {
+    const v = buf.readInt32LE(k), run = buf.readInt32LE(k + 4);
+    a.fill(v, p, p + run);
+    p += run;
+  }
+  if (p !== n) throw new Error(`unrle: ${p} cells, expected ${n}`);
+  return a;
+}
+
+const r6 = (x) => Number(x.toPrecision(6));
+
+/** Build geometry from the generator output. */
+export function geometryOf(out) {
+  const { S, ST, sid, RIV, W, H } = out;
+  const numOf = new Map(ST.map((t, k) => [t.id, k]));
+  const raster = new Int16Array(W * H);
+  for (let i = 0; i < raster.length; i++) raster[i] = sid[i] < 0 ? -1 : (numOf.get(sid[i]) ?? -1);
+  const states = ST.map((t, k) => ({
+    num: k, name: t.name, seat: [r6(t.lx), r6(t.ly)], centroid: [r6(t.x), r6(t.y)], area: t.area,
+    h: r6(t.h), mtn: r6(t.mtn), forest: r6(t.for), moist: r6(t.moist), coast: !!t.coast,
+    nb: t.nb.map((o) => numOf.get(o)).filter((o) => o !== undefined).sort((a, b) => a - b),
+  }));
+  void S;
+  return {
+    about: 'Generated by tools/map-export.js from the v1 generator (seed 1847); never hand-edit. Not hashed (not in the manifest).',
+    width: W, height: H,
+    states,
+    raster: { encoding: 'rle-int32-pairs-le-base64', values: 'state num, -1 sea', data: rle(raster) },
+    rivers: RIV.map((pts) => pts.map(([x, y]) => [r6(x), r6(y)])),
+  };
+}
+
+/** map.md s.7 (num -> name, sea zone) and s.11 (leg pairs by num). */
+export async function readMapMd(designDir) {
+  const doc = parseMarkdown(await readFile(path.join(designDir, 'map.md'), 'utf8'), 'map.md');
+  const tables = doc.filter((b) => b.type === 'table');
+  const head = (b) => b.header.map((h) => h.replace(/[*`]/g, '').trim().toLowerCase());
+  const sT = tables.find((b) => head(b)[0] === 'id' && head(b).some((h) => h.startsWith('terrain')) && head(b).includes('climate'));
+  const lT = tables.find((b) => head(b)[0] === 'from' && head(b).some((h) => h.startsWith('leg terrain')));
+  const states = sT.rows.map((r) => {
+    const c = r.cells;
+    const coastCol = head(sT).findIndex((h) => h.startsWith('coast'));
+    const parts = c[coastCol].split(',').map((x) => x.trim());
+    return { num: Number(c[0]), name: c[1].replace('★', '').trim(), zone: parts.length >= 3 ? parts[2] : null };
+  });
+  const legs = lT.rows.map((r) => [Number(/^(\d+)/.exec(r.cells[0])[1]), Number(/^(\d+)/.exec(r.cells[1])[1])]);
+  void splitRow;
+  return { states, legs };
+}
+
+/** E1-E3. Returns a list of failure lines (empty = pass). */
+export function exportChecks(geo, md) {
+  const fail = [];
+  if (geo.states.length !== 60) fail.push(`E1: ${geo.states.length} alive states, expected 60`);
+  const byNum = new Map(geo.states.map((s) => [s.num, s]));
+  for (const s of md.states) {
+    const g = byNum.get(s.num);
+    if (!g) fail.push(`E1: map.md state ${s.num} ${s.name} has no generated state`);
+    else if (g.name !== s.name) fail.push(`E1: state ${s.num} is "${g.name}" in the generator, "${s.name}" in map.md`);
+  }
+  if (md.states.length !== geo.states.length) fail.push(`E1: map.md has ${md.states.length} states, the generator ${geo.states.length}`);
+  const key = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const gen = new Set();
+  for (const s of geo.states) for (const o of s.nb) gen.add(key(s.num, o));
+  const mdLegs = new Set(md.legs.map(([a, b]) => key(a, b)));
+  const onlyGen = [...gen].filter((k) => !mdLegs.has(k)), onlyMd = [...mdLegs].filter((k) => !gen.has(k));
+  if (mdLegs.size !== 145) fail.push(`E2: map.md lists ${mdLegs.size} distinct legs, expected 145`);
+  if (onlyGen.length || onlyMd.length) fail.push(`E2: neighbour pairs differ: only generated [${onlyGen.join(' ')}], only map.md [${onlyMd.join(' ')}]`);
+  const coastal = new Set(md.states.filter((s) => s.zone).map((s) => s.num));
+  if (coastal.size !== 32) fail.push(`E3: map.md has ${coastal.size} states with a sea zone, expected 32`);
+  for (const s of geo.states) if (s.coast !== coastal.has(s.num)) fail.push(`E3: state ${s.num} ${s.name} coast flag ${s.coast}, map.md sea zone ${coastal.has(s.num)}`);
+  return fail;
+}
+
+async function main(argv) {
+  const opt = { ...EXPORT_DEFAULTS };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--html') opt.html = path.resolve(argv[++i]);
+    else if (argv[i] === '--design') opt.design = path.resolve(argv[++i]);
+    else if (argv[i] === '--out') opt.out = path.resolve(argv[++i]);
+    else { console.error(`map-export: unknown option ${argv[i]}`); process.exit(2); }
+  }
+  const t0 = Date.now();
+  const html = await readFile(opt.html, 'utf8');
+  const geo = geometryOf(runGenerator(html));
+  const md = await readMapMd(opt.design);
+  const fail = exportChecks(geo, md);
+  for (const f of fail) console.log(`  [FAIL] ${f}`);
+  console.log(`map-export: ${geo.states.length} states, ${geo.rivers.length} rivers to the sea; E1-E3 ${fail.length ? 'FAILED' : 'pass'} (${Date.now() - t0} ms)`);
+  if (fail.length) { process.exitCode = 1; return; }
+  await mkdir(path.dirname(opt.out), { recursive: true });
+  await writeFile(opt.out, JSON.stringify(geo) + '\n');
+  console.log(`wrote ${path.relative(GAME, opt.out)}`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  main(process.argv.slice(2)).catch((e) => { console.error(e.stack || e.message); process.exit(2); });
+}

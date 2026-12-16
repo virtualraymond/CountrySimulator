@@ -4,11 +4,12 @@
 // Contract: core/trade/CONTRACTS.md (order of calls s.2, money s.3, goods s.4, reasons s.6).
 // Spec: markets.md s.3.5, s.4, s.5; R4 rule 6 (no money, no buying).
 
-import { MODE, MODE_SERVICE, CLS as BULK_CLS, freightUnits, transitWeeks, goodFreight, legGraph, cheapestPaths, SEA_WEEKS_PER_HOP } from './legs.js';
+import { MODE, MODE_SERVICE, CLS as BULK_CLS, freightUnits, transitWeeks, goodFreight, legGraph, cheapestPaths, SEA_WEEKS_PER_HOP, seaHopWeeks } from './legs.js';
 import * as legs from './legs.js';
 import * as tariffs from './tariffs.js';
 import { GOLD, fxRate, convert, landedCost, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
 import * as overseas from './overseas.js';
+import { noteTrade } from './book.js';
 import { HOLDER, pay } from '../money.js';
 import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
@@ -100,10 +101,13 @@ const legStart = (graph, route, i) => {
 };
 /** Land legs of a route (closed-leg checks): COAST steps hold a port state and SEA steps -1, not leg indices. */
 const landLegs = (route) => route.legs.filter((l, i) => route.modes[i] <= MODE.RAIL);
-/** Sail weeks of a route: the overseas voyage plus one SEA_WEEKS_PER_HOP per sea hop between Aurelith ports. */
-const sailWeeksOf = (route) => {
+/** Sail weeks of the sea hop at step i (between the ports of the COAST steps around it): legs.seaHopWeeks (P8-map
+ *  sea_legs; SEA_WEEKS_PER_HOP on maps without them). */
+const hopWeeks = (graph, route, i) => (route.modes[i] === MODE.SEA ? seaHopWeeks(graph, route.legs[i - 1], route.legs[i + 1]) : SEA_WEEKS_PER_HOP);
+/** Sail weeks of a route: the overseas voyage plus each sea hop between Aurelith ports (hopWeeks). */
+const sailWeeksOf = (route, graph) => {
   let w = route.sea ? route.sea.sailWeeks : 0;
-  for (const m of route.modes) if (m === MODE.SEA) w += SEA_WEEKS_PER_HOP;
+  for (let i = 0; i < route.modes.length; i++) if (route.modes[i] === MODE.SEA) w += hopWeeks(graph, route, i);
   return w;
 };
 const spent = (ctx) => (ctx.scratch.tradeSpent ??= new Float64Array(ctx.world.dims.nNations));
@@ -115,9 +119,9 @@ const hasOverseas = (world) => world.continent?.overseas != null;
  * when graph.river[l] x dir > 0. Coast and sea steps: steam = the step's start port runs a steam method (legs.ports;
  * the same rule as legs.legCost, review P2 fix 5; callers pass it, see stepSteam). Pure.
  */
-export function legUnits(graph, l, mode, dir, bulk, cls, steam = false) {
+export function legUnits(graph, l, mode, dir, bulk, cls, steam = false, sailWeeks = SEA_WEEKS_PER_HOP) {
   if (mode === MODE.COAST) return freightUnits(bulk, cls, mode, { steam });              // port handling
-  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks: SEA_WEEKS_PER_HOP, steam });
+  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks, steam });     // sailWeeks: hopWeeks (P8-map)
   const rail = graph.rail[l];
   return freightUnits(bulk, cls, mode, {
     length: graph.length[l],
@@ -161,7 +165,7 @@ export function routeCosts(ctx, route, graph) {
   const P = legs.ports(world, tables);
   for (let i = 0; i < route.legs.length; i++) {
     const mode = legModeOf(route, i), s = legStart(graph, route, i), sN = world.states.nation[s];
-    const units = legUnits(graph, route.legs[i], mode, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, mode));
+    const units = legUnits(graph, route.legs[i], mode, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, mode), hopWeeks(graph, route, i));
     const sh = shareOf(route, i);
     let cost = units > 0 ? sh * units * servicePrice(world, s, serviceOfMode(tables, mode)) : 0;
     if (sh < 1) {   // over capacity: the rest of the goods go by road on this leg (legs.allocateCapacity)
@@ -267,13 +271,18 @@ export function initTrade(world, tables) {
  */
 export function runFreight(ctx) {
   const { world } = ctx;
-  tariffs.expireOverrides(ctx);
-  if (hasOverseas(world)) overseas.weekly(ctx);
-  spoilTransit(ctx);
-  arrive(ctx);
-  if (world.week % TRADE.ROUTE_EVERY === 0) findRoutes(ctx);
-  planFlows(ctx);
-  if (ctx.date?.monthEnd) legs.monthEnd(ctx);
+  legs.pinPorts(world, ctx.tables, true);   // seam-2 (speed): port levels and steam cannot change inside this stage
+  try {
+    tariffs.expireOverrides(ctx);
+    if (hasOverseas(world)) overseas.weekly(ctx);
+    spoilTransit(ctx);
+    arrive(ctx);
+    if (world.week % TRADE.ROUTE_EVERY === 0) findRoutes(ctx);
+    planFlows(ctx);
+    if (ctx.date?.monthEnd) legs.monthEnd(ctx);
+  } finally {
+    legs.pinPorts(world, ctx.tables, false);
+  }
 }
 
 /**
@@ -651,7 +660,7 @@ export function planFlows(ctx) {
     route.fillRoad = new Array(nL).fill(1);   // road part of a leg over capacity (tag slot OVER + i)
     for (let i = 0; i < nL; i++) {
       const mode = legModeOf(route, i);
-      const units = legUnits(graph, route.legs[i], mode, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, mode));
+      const units = legUnits(graph, route.legs[i], mode, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, mode), hopWeeks(graph, route, i));
       route.fill[i] = units > 0 && serviceOfMode(tables, mode) >= 0 ? 0 : 1;
       if (shareOf(route, i) < 1 && legUnits(graph, route.legs[i], MODE.ROAD, route.dir[i], bulk[g], cls[g]) > 0
         && serviceOfMode(tables, MODE.ROAD) >= 0) route.fillRoad[i] = 0;
@@ -694,6 +703,29 @@ export function postSells(ctx, book, s, g) {
   }
 }
 
+// seam-2 (speed on the full map: postBuys and postFreightBuys scanned every route for every state x good / service,
+// ~40 ms a week): routes are bucketed once a week by (src, good) and by the states their steps start in (legs by
+// direction, and the sea port). Buckets keep route index order, and each loop still applies its full test, so the book
+// gets the same entries in the same order. Rebuilt when the routes array or its length changes.
+const NONE = Object.freeze([]);
+function routeIndex(ctx) {
+  const { world, tables } = ctx, routes = world.trade.routes, sc = ctx.scratch ?? {};
+  const c = sc.routeIndex;
+  if (c && c.routes === routes && c.n === routes.length) return c;
+  const nG = world.dims.nGoods, graph = legGraph(tables);
+  const bySrcGood = new Map(), byStart = new Map();
+  const add = (m, k, i) => { const a = m.get(k); if (!a) m.set(k, [i]); else if (a[a.length - 1] !== i) a.push(i); };
+  for (let i = 0; i < routes.length; i++) {
+    const r = routes[i];
+    if (!isRegionEnd(r.src)) add(bySrcGood, r.src * nG + r.good, i);
+    for (let j = 0; j < r.legs.length; j++) add(byStart, legStart(graph, r, j), i);
+    if (r.sea) add(byStart, r.sea.port, i);
+  }
+  const out = { routes, n: routes.length, bySrcGood, byStart };
+  if (ctx.scratch) ctx.scratch.routeIndex = out;
+  return out;
+}
+
 /**
  * postBuys(ctx, book, s, g): after stores.postBuys. For each route with src === s, good g, order > 0:
  * book.addBuy({ type: HOLDER.TRADER, id: route.nation, qty: order, bid: landed value at dst converted to s's currency,
@@ -703,7 +735,7 @@ export function postSells(ctx, book, s, g) {
 export function postBuys(ctx, book, s, g) {
   const { world } = ctx;
   const routes = world.trade.routes, sN = world.states.nation[s];
-  for (let i = 0; i < routes.length; i++) {
+  for (const i of routeIndex(ctx).bySrcGood.get(s * world.dims.nGoods + g) ?? NONE) {
     const r = routes[i];
     if (r.src !== s || r.good !== g || !(r.order > 0)) continue;
     const bid = convert(world, dstPrice(world, r), nationOfEnd(world, r.dst), sN);
@@ -726,7 +758,7 @@ export function postFreightBuys(ctx, book, s, k) {
   const bid = price * TRADE.BID_CEIL;
   let graph = null, P = null;
   const { bulk, cls } = goodFreight(tables);
-  for (let ri = 0; ri < routes.length; ri++) {
+  for (const ri of routeIndex(ctx).byStart.get(s) ?? NONE) {
     const r = routes[ri];
     const basis = basisOf(r);
     if (!(basis > 0)) continue;
@@ -739,7 +771,7 @@ export function postFreightBuys(ctx, book, s, k) {
       if (legStart(graph, r, i) !== s) continue;
       if (onMode) {
         P ??= legs.ports(world, tables);
-        const units = legUnits(graph, r.legs[i], mode, r.dir[i], bulk[g], cls[g], stepSteam(P, graph, r, i, mode));
+        const units = legUnits(graph, r.legs[i], mode, r.dir[i], bulk[g], cls[g], stepSteam(P, graph, r, i, mode), hopWeeks(graph, r, i));
         book.addBuy({ type: HOLDER.TRADER, id: r.nation, qty: basis * sh * units, bid, cls: BUY_CLS.TRADER, tag: ri * 32 + i });
       }
       if (onRoad) {   // the part over the leg's capacity goes by road (legs.allocateCapacity)
@@ -848,6 +880,8 @@ export function dispatch(ctx) {
     let duty = 0;
     if (srcN !== dstN) {
       if (!isRegionEnd(r.dst) && r.tariff > 0) duty = tariffs.chargeTariff(ctx, n, q * r.border, r.tariff, g);
+      // bilateral trade book (R15): gold value at the border, nation to nation (regions are not booked)
+      if (srcN !== GOLD && dstN !== GOLD && !isRegionEnd(r.src) && !isRegionEnd(r.dst)) noteTrade(world, dstN, srcN, g, q * r.border * world.nations.par[dstN]);
       if (srcN !== GOLD && r.subsidy > 0) tariffs.paySubsidy(ctx, srcN, n, q * r.srcPrice, r.subsidy);
     }
     sp[n] += duty;
@@ -866,7 +900,7 @@ export function dispatch(ctx) {
       }
     }
     const modes = r.legs.map((_, i) => legModeOf(r, i));
-    const weeks = transitWeeks(modes, sailWeeksOf(r), r.sea ? r.sea.steam : false);
+    const weeks = transitWeeks(modes, sailWeeksOf(r, legGraph(tables)), r.sea ? r.sea.steam : false);
     world.trade.lots.push({ route: r.key, nation: n, good: g, src: r.src, dst: r.dst, qty: q,
       arrive: world.week + weeks, unitCost: r.costUnit });
   }

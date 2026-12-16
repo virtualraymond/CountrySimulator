@@ -1,0 +1,32 @@
+{
+  "about": "Tutorial chapter 5 set-up (specs/P9-screens.md s.11). Roads and rails: grain short in Jorosum again, so the freight and prices overlays show the gap a railway closes.",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "stocks": [
+      {
+        "state": "jorosum",
+        "good": "grain",
+        "qty": 0
+      }
+    ],
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

@@ -1,0 +1,27 @@
+{
+  "about": "P5-politics s.6.1-6.2 campaign odds and draws: t5_a Free trade -> Moderate, fixed clout [0.2,0.3,0.1,0.2,0.1,0.1], approval 0: S 0.5, W 19, p 0.825, q 0, a 0.0637959 (16 successes); cost c a week from the treasury; a second Tariff campaign inside the 26-week lock is rejected 'locked'",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all", "init": { "fiscal": false },
+  "start": {
+    "setup": { "player": "t5_a" },
+    "laws": { "t5_a": { "tariff": "free_trade_0" } },
+    "set": { "nations.treasury[t5_a]": 200000, "politics.leader[t5_a][millmasters]": 0 },
+    "politics": { "fix": { "clout": { "t5_a": [0.2, 0.3, 0.1, 0.2, 0.1, 0.1] }, "approval": { "t5_a": [0, 0, 0, 0, 0, 0] } } },
+    "commands": [ { "kind": "startCampaign", "nation": "t5_a", "args": { "lawGroup": "tariff", "step": "moderate_10" } } ]
+  },
+  "events": [ { "week": 30, "inbox": [ { "kind": "startCampaign", "nation": "t5_a", "args": { "lawGroup": "tariff", "step": "protectionist_25" } } ] } ],
+  "print": { "every": "monthly", "fields": [ "politics.campaign.progress[t5_a]", "politics.campaign.paidWeeks[t5_a]", "politics.spent[t5_a]",
+    "nations.treasury[t5_a]", "nations.tariffLevel[t5_a]", "politics.lockUntil[t5_a][tariff]" ],
+    "reasons": { "kinds": ["law"], "limit": 6 } },
+  "expect": [
+    "politics.odds.S[t5_a] == 0.5 at week 0",
+    "politics.odds.W[t5_a] == 19 at week 0",
+    "politics.odds.p[t5_a] == 0.825 at week 0",
+    "politics.odds.q[t5_a] == 0 at week 0",
+    "abs(politics.odds.a[t5_a] - 0.0637959) <= 1e-7 at week 0",
+    "nations.tariffLevel[t5_a] == 0 at week 12",
+    "politics.campaign.paidWeeks[t5_a] == 13 at week 12",
+    "nations.tariffLevel[t5_a] == 1 by week 33",
+    "nations.treasury[t5_a] + politics.spent[t5_a] == 200000 from week 0 to week 12",
+    "rejected.locked == 1 at week 30"
+  ]
+}

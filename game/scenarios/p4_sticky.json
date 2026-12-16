@@ -1,0 +1,14 @@
+{
+  "about": "P4-labour s.4.4 sticky wages: t5_a2 Operatives L 333.33 > D 300 -> t = w x (1 - 0.5 x 33.33/300) < w, but w' >= 0.99 x wageMonth. Week 0: 0.99 x 6.923077 = 6.853846; same through week 3; week 4 (new month) 0.99^2 w0 = 6.785308; week 51 0.99^12 w0 = 6.136511.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "print": { "every": "monthly", "fields": [ "labour.wage[t5_a2][operatives]", "labour.wageMonth[t5_a2][operatives]", "households.heads[t5_a2][operatives]", "labour.openProd[t5_a2][operatives]" ] },
+  "expect": [
+    { "name": "week 0: 0.99 x w0", "expect": "abs(labour.wage[t5_a2][operatives]@0 - 6.853846) < 0.000001 at week 0" },
+    { "name": "week 3 same", "expect": "abs(labour.wage[t5_a2][operatives]@3 - 6.853846) < 0.000001 at week 3" },
+    { "name": "week 4: 0.99^2 w0", "expect": "abs(labour.wage[t5_a2][operatives]@4 - 6.785308) < 0.000001 at week 4" },
+    { "name": "week 51: 0.99^12 w0", "expect": "abs(labour.wage[t5_a2][operatives]@51 - 6.136511) < 0.000001 at week 51" },
+    { "name": "never below 0.99 x wageMonth", "expect": "labour.wage[t5_a2][operatives] >= 0.99 * labour.wageMonth[t5_a2][operatives] - 0.000000001 from week 0" }
+  ],
+  "ledger": "all"
+}

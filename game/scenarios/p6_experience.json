@@ -1,0 +1,13 @@
+{
+  "about": "P6-research s.3/s.9: experience E (farms -> P-33): starts at target, then E += (target - E) / 24 a month",
+  "map": "test5", "tables": "maps/testmodel", "techTable": "full", "seed": 1, "years": 1, "ledger": "all",
+  "events": [ { "week": 0, "buildings": [ { "op": "remove", "id": "t5_a0:farm" }, { "op": "remove", "id": "t5_a1:farm" }, { "op": "remove", "id": "t5_a2:farm" } ] } ],
+  "print": { "every": "monthly",
+    "fields": [ "research.exp[t5_a][P-33]", "research.cost[t5_a][P-33]", "research.cost[t5_b][P-33]" ] },
+  "expect": [
+    "research.cost[t5_a][P-33] == 975 at start",
+    "research.cost[t5_a][P-33] == 996.875 at week 3",
+    "abs(research.cost[t5_a][P-33] - 1184.97) <= 0.01 at end",
+    "research.cost[t5_b][P-33] == 975 always"
+  ]
+}

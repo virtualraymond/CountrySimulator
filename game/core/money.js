@@ -7,7 +7,7 @@
 export const HOLDER = Object.freeze({
   NONE: 0,
   BUILDING: 1,    // id = index in world.buildings
-  HOUSEHOLDS: 2,  // id = state index (one pool per state in Phase 1; Phase 4 adds professions)
+  HOUSEHOLDS: 2,  // id = household group g = state x nProf + profession (wave 0; households.cash is G long)
   OWNERS: 3,      // id = nation index (Gentry + Proprietors' pool: building profits, owners' spending)
   TREASURY: 4,    // id = nation index (state stores; taxes from Phase 5)
   TRADER: 5,      // Phase 2: id = nation index (its trade sector; cash world.trade.cash, own currency)
@@ -29,16 +29,33 @@ export function cashCell(world, type, id) {
   }
 }
 
+/** Purpose of a payment that is not treasury spending (flows.treasuryOut leaves it out): a bond redemption. */
+export const REDEEM_PURPOSE = 'redeem';
+
+/** householdNation(world, g) -> nation of household group g (states.nation of its state). */
+export function householdNation(world, g) {
+  const nP = world.households.cash.length / world.dims.nStates;
+  return world.states.nation[Math.floor(g / nP)];
+}
+
+/** noteTreasuryOut(world, n, amount): flows.treasuryOut[n] += amount (treasury spending; P6 feeds, P7 cash band). */
+export function noteTreasuryOut(world, n, amount) {
+  const t = world.flows?.treasuryOut;
+  if (t && n >= 0) t[n] += amount;
+}
+
 /**
- * pay(world, fromType, fromId, toType, toId, amount)
+ * pay(world, fromType, fromId, toType, toId, amount, purpose = null)
  * Moves `amount` (>= 0) from one holder to another. Never refuses: callers limit orders by cash
  * beforehand (households, owners) or let the holder go negative (buildings, covered at settle).
+ * A TREASURY payer counts in flows.treasuryOut unless purpose === REDEEM_PURPOSE (P7 s.1).
  */
-export function pay(world, fromType, fromId, toType, toId, amount) {
+export function pay(world, fromType, fromId, toType, toId, amount, purpose = null) {
   if (!(amount > 0)) return;
   const a = cashCell(world, fromType, fromId), b = cashCell(world, toType, toId);
   a.obj[a.key] -= amount;
   b.obj[b.key] += amount;
+  if (fromType === HOLDER.TREASURY && purpose !== REDEEM_PURPOSE) noteTreasuryOut(world, fromId, amount);
 }
 
 /**
@@ -50,8 +67,8 @@ export function moneyTotal(world) {
   let t = 0;
   const par = world.nations.par, nat = world.states.nation;
   const pn = (n) => (par ? par[n] : 1);
-  const hh = world.households.cash;
-  for (let s = 0; s < hh.length; s++) t += hh[s] * pn(nat[s]);
+  const hh = world.households.cash, nP = hh.length / nat.length;
+  for (let g = 0; g < hh.length; g++) t += hh[g] * pn(nat[Math.floor(g / nP)]);
   const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
   for (let n = 0; n < own.length; n++) t += (own[n] + tre[n] + (tr ? tr[n] : 0)) * pn(n);
   for (const b of world.buildings) t += b.cash * pn(nat[b.state]);
@@ -64,8 +81,8 @@ export function moneyTotal(world) {
 /** nationCash(world) -> Float64Array(nNations): cash of every holder of each nation, own currency ('money-nation'). */
 export function nationCash(world) {
   const nat = world.states.nation, out = new Float64Array(world.dims.nNations);
-  const hh = world.households.cash;
-  for (let s = 0; s < hh.length; s++) out[nat[s]] += hh[s];
+  const hh = world.households.cash, nP = hh.length / nat.length;
+  for (let g = 0; g < hh.length; g++) out[nat[Math.floor(g / nP)]] += hh[g];
   const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
   for (let n = 0; n < out.length; n++) out[n] += own[n] + tre[n] + (tr ? tr[n] : 0);
   for (const b of world.buildings) out[nat[b.state]] += b.cash;

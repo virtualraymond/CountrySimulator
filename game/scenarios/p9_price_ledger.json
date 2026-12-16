@@ -1,0 +1,107 @@
+{
+ "about": "P9 T2 (specs/P9-screens.md s.12): the price ledger of grain in t5_a1 (Explain entry price:t5_a1:grain, s.5.2) sums exactly to the price every week; while the t5_a0 -> t5_a1 route is live it takes the importing form with freight = the route freight per unit and traders margin = 3% of the source price (C2 MIN_MARGIN); the residual line is above landed cost. Set-up as p2_gap (one open road leg). Read-only: the explain module never writes the world.",
+ "map": "test5",
+ "tables": "maps/testmodel",
+ "finance": false,
+ "seed": 1,
+ "years": 1,
+ "start": {
+  "commands": [
+   {
+    "kind": "override",
+    "nation": "t5_a",
+    "args": {
+     "kind": "close_leg",
+     "leg": "t5_a1-t5_a2",
+     "weeks": 26
+    }
+   },
+   {
+    "kind": "override",
+    "nation": "t5_a",
+    "args": {
+     "kind": "close_leg",
+     "leg": "t5_a2-t5_b3",
+     "weeks": 26
+    }
+   },
+   {
+    "kind": "override",
+    "nation": "t5_b",
+    "args": {
+     "kind": "close_leg",
+     "leg": "t5_b3-t5_b4",
+     "weeks": 26
+    }
+   }
+  ]
+ },
+ "events": [
+  {
+   "week": 25,
+   "commands": [
+    {
+     "kind": "override",
+     "nation": "t5_a",
+     "args": {
+      "kind": "close_leg",
+      "leg": "t5_a1-t5_a2",
+      "weeks": 26
+     }
+    },
+    {
+     "kind": "override",
+     "nation": "t5_a",
+     "args": {
+      "kind": "close_leg",
+      "leg": "t5_a2-t5_b3",
+      "weeks": 26
+     }
+    },
+    {
+     "kind": "override",
+     "nation": "t5_b",
+     "args": {
+      "kind": "close_leg",
+      "leg": "t5_b3-t5_b4",
+      "weeks": 26
+     }
+    }
+   ]
+  }
+ ],
+ "print": {
+  "every": "monthly",
+  "fields": [
+   "markets.price[t5_a1][grain]",
+   "ui.explain[price:t5_a1:grain].sum",
+   "ui.explain[price:t5_a1:grain].form",
+   "ui.explain[price:t5_a1:grain].line.source",
+   "ui.explain[price:t5_a1:grain].line.freight",
+   "ui.explain[price:t5_a1:grain].line.margin",
+   "ui.explain[price:t5_a1:grain].residual"
+  ]
+ },
+ "expect": [
+  {
+   "name": "lines sum to the price exactly, every week",
+   "expect": "abs(ui.explain[price:t5_a1:grain].sum - markets.price[t5_a1][grain]) < 1e-9 always"
+  },
+  {
+   "name": "importing form while the route is live (weeks 6-42)",
+   "expect": "ui.explain[price:t5_a1:grain].form == 1 from week 6 to week 42"
+  },
+  {
+   "name": "freight line = route freight per unit",
+   "expect": "abs(ui.explain[price:t5_a1:grain].line.freight - route.freightUnit[t5_a0>t5_a1:grain]) < 1e-9 from week 6 to week 42"
+  },
+  {
+   "name": "margin line = 3% x source price x fx (the source line: route srcPrice at dispatch x fx, C2 MIN_MARGIN)",
+   "expect": "abs(ui.explain[price:t5_a1:grain].line.margin - 0.03*ui.explain[price:t5_a1:grain].line.source) < 1e-9 from week 6 to week 42"
+  },
+  {
+   "name": "no goods or money leak",
+   "expect": "ledger.breaks == 0 always"
+  }
+ ]
+}

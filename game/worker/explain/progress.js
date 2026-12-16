@@ -1,0 +1,126 @@
+// Explain entries: research and the Verdict (P6; specs/P9-screens.md s.5.2 last row: rp, techcost, verdict, standing).
+// Read-only: numbers from world.research / world.verdict / world.progress and exported helpers (research costOf,
+// litPctOf; verdict WEIGHTS, EARLY_CAP; paths goalsOf, goalPoints). Formulas: specs/P6-research.md s.3,
+// specs/P6-paths-verdict.md s.5-6.
+//
+//   rp:<n>              RP a week: exact ledger of the five sources (research.src) + the Strong-patents bonus
+//   techcost:<n>:<t>    cost now: base + early-decade extra − experience − spread (+ change since the month-end snapshot)
+//   verdict:<n>:<m>     m = total | weight | pros | welfare | knowledge | stability | destiny: exact ledgers of the parts
+//   standing:<n>        100 × min(1, √(share of real output ÷ 20%))
+
+import { line, info, ledger, idx } from './lines.js';
+import { NSRC, costOf, litPctOf, PAT_STRONG_RP } from '../../core/research/research.js';
+import { treeOf } from '../../core/research/tree.js';
+import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.js';
+import { goalsOf, goalPoints } from '../../core/progress/paths.js';
+import { dateOf } from '../../core/state.js';
+
+const SRC = [['uni', 'Universities', 'book'], ['lab', 'Laboratories', 'gear-run'], ['public', 'Literate people (1 RP per 100,000)', 'people'],
+  ['press', 'Free press (a quarter of the public share)', 'scroll'], ['academy', 'Academies', 'laurel']];
+const nationOf = (t, x) => idx(t, 'nations', x);
+const nid = (t, n) => t.nations.rows[n].id;
+const needResearch = (w) => { if (!w.research) throw new Error('explain: research (P6) is off in this game (no techs table)'); };
+const needVerdict = (w) => { if (!w.verdict || !w.progress) throw new Error('explain: the Verdict (P6) is off in this game'); };
+
+/** rp:n -> research.rate = Σ src × (1.10 under Strong patents); the residual is the patents bonus. */
+function rp(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needResearch(w);
+  const R = w.research, v = R.rate[n];
+  const parts = SRC.map(([k, label, ic], i) => line(k, label, ic, R.src[n * NSRC + i]));
+  const lines = ledger(v, parts, { key: 'patents', label: `Strong patents (× ${PAT_STRONG_RP})`, icon: 'scroll' });
+  const extra = [info('lit', 'People who read', 'book', litPctOf(w, n) / 100, { unit: 'pct' }),
+    info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' })];
+  const nT = treeOf(t).nT, head = R.queue[n * (R.queue.length / w.dims.nNations)];
+  const links = head >= 0 && head < nT ? [`techcost:${nid(t, n)}:${t.techs.rows[head].id}`] : [];
+  return { id, title: `Research: ${nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
+    spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'RP a week, recomputed at month ends.', links };
+}
+
+/** techcost:n:t -> research.cost (month-end snapshot) = base × early × (1 − min(0.70, experience + spread)). */
+function techcost(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needResearch(w);
+  const tt = idx(t, 'techs', args[1]), tr = treeOf(t), nT = tr.nT, R = w.research;
+  const v = R.cost[n * nT + tt], base = tr.baseCost[tt];
+  const c = costOf(w, t, n, tt, dateOf(w.week, w.startYear).year);
+  const early = base * (c.early - 1), disc = Math.min(0.70, c.dExp + c.dSpr), cut = base * c.early * disc;
+  const shareExp = c.dExp + c.dSpr > 0 ? c.dExp / (c.dExp + c.dSpr) : 0;
+  const parts = [line('base', 'Base cost (tier × modifiers)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
+    line('exp', 'Experience: our buildings that use it', 'gear-run', -cut * shareExp), line('spread', 'Spread from nations that know it', 'diplomacy', -cut * (1 - shareExp))];
+  const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
+  const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),
+    info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' })];
+  return { id, title: `Cost of ${t.techs.rows[tt].name ?? t.techs.rows[tt].id}: ${nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true,
+    lines: [...lines, ...extra], extraInfo: extra.length, hint: v === 0 ? 'Already known.' : 'Discounts together are capped at 70%.', links: [`rp:${nid(t, n)}`] };
+}
+
+const MEASURE_KEYS = ['weight', 'pros', 'welfare', 'knowledge', 'stability', 'destiny'];
+const MEASURE_LABEL = { weight: 'Weight', pros: 'Prosperity', welfare: 'Welfare', knowledge: 'Knowledge', stability: 'Stability', destiny: 'Destiny' };
+const MEASURE_ICON = { weight: 'scales', pros: 'trend', welfare: 'worker', knowledge: 'book', stability: 'flag', destiny: 'paths' };
+
+/** goalLabel(goal) -> words for a path goal (paths.js GOALS). */
+const goalLabel = (g) => `${g.kind}${g.id ? ` ${g.id}` : ''}${g.group ? ` ${g.group}` : ''} ≥ ${g.x}`;
+
+/** verdict:n:m -> one measure (0-100) as its weighted parts, or the total as the six weighted measures. */
+function verdict(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), m = String(args[1] ?? 'total');
+  needVerdict(w);
+  const V = w.verdict, P = w.progress, at = (k) => V[k][n];
+  const base = { id, icon: MEASURE_ICON[m] ?? 'laurel', unit: 'qty', sum: true };
+  const done = (title, value, parts, residual, extra = [], more = {}) => ({ ...base, title: `${title}: ${nid(t, n)}`, value,
+    lines: [...ledger(value, parts, residual), ...extra], extraInfo: extra.length, ...more });
+  const none = { key: 'clamp', label: 'Kept within 0-100', icon: 'lock' };
+  switch (m) {
+    case 'total': {
+      const parts = MEASURE_KEYS.map((k) => line(k, `${MEASURE_LABEL[k]} ${Math.round(at(k))} × ${Math.round(WEIGHTS[k] * 100)}%`, MEASURE_ICON[k], WEIGHTS[k] * at(k), { link: `verdict:${nid(t, n)}:${k}` }));
+      return done('Verdict', at('total'), parts, { key: 'early', label: `Early end: capped at ${EARLY_CAP}`, icon: 'warning' },
+        [info('rank', 'Rank (1 = first)', 'crown', V.rank[n], { unit: 'qty' })],
+        { hint: 'Scored at every year end from the last five years; final at the end of 1900.', links: [] });
+    }
+    case 'weight':
+      return done('Weight', at('weight'), [line('standing', 'Standing: share of the continent\'s real output × 60%', 'laurel', 0.6 * at('standing'), { link: `standing:${nid(t, n)}` }),
+        line('rise', 'Rise of that share since the first year × 40%', 'trend', 0.4 * at('wRise'))], none,
+      [info('share', 'Share of real output, last 5 years', 'scales', at('share'), { unit: 'pct' })]);
+    case 'pros':
+      return done('Prosperity', at('pros'), [line('level', 'Income a head against the median nation × 60%', 'coin', 0.6 * at('pLevel')),
+        line('rise', 'Rise of that ratio since the first year × 40%', 'trend', 0.4 * at('pRise'))], none,
+      [info('r', 'Real income a head ÷ the median nation', 'coin', at('r'), { unit: 'ratio' })]);
+    case 'welfare':
+      return done('Welfare', at('welfare'), [line('growth', 'Growth of workers\' real income × 60%', 'trend', 0.6 * at('growth')),
+        line('level', 'Workers\' real income against the median × 40%', 'worker', 0.4 * at('wLevel'))], none,
+      [info('g', 'Workers\' real income now ÷ around 1850', 'trend', at('g'), { unit: 'ratio' }),
+        info('wRatio', 'Workers\' real income ÷ the median nation', 'worker', at('wRatio'), { unit: 'ratio' })]);
+    case 'knowledge': {
+      const T = t.techs?.rows?.length || TECHS_DEFAULT;
+      return done('Knowledge', at('knowledge'), [line('tree', `Techs owned (40% → 0, 90% → 100 of ${T}) × 70%`, 'rp', 0.7 * at('tree')),
+        line('lit', 'Literacy (15% → 0, 90% → 100) × 30%', 'book', 0.3 * at('lit'))], none,
+      [info('literacy', 'Literacy now', 'book', P.feed?.literacy?.[n] ?? null, { unit: 'pct' })]);
+    }
+    case 'stability':
+      return done('Stability', at('stability'), [line('base', 'Start', 'flag', 100), line('marks', 'Marks: defaults, famines, turbulent years, falls', 'warning', -P.marks[n])],
+        { key: 'clamp', label: 'Kept within 0-100; an early end scores 0', icon: 'lock' });
+    case 'destiny': {
+      const goals = goalsOf(w, t, n), parts = [];
+      goals.forEach((g, i) => { const p = V.goal[n * 3 + i]; parts.push(line(`goal${i}`, `Goal: ${goalLabel(g)} (${Math.round(100 * p)}% done)`, 'paths', goalPoints(p))); });
+      parts.push(line('works', 'Great works (12.5 each, at most 2)', 'laurel', at('workPts')));
+      return done('Destiny', at('destiny'), parts, { key: 'cap', label: 'Capped at 100', icon: 'lock' }, [],
+        { hint: 'Each goal: 25 points when met, else 15 × the share done.', links: [] });
+    }
+    default: throw new Error(`explain verdict: unknown measure "${m}" (total, ${MEASURE_KEYS.join(', ')})`);
+  }
+}
+
+/** standing:n -> verdict.standing = 100 × min(1, √(s ÷ 0.20)), s = share of the continent's real output (last 5 years). */
+function standing(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needVerdict(w);
+  const V = w.verdict;
+  return { id, title: `Standing: ${nid(t, n)}`, icon: 'laurel', unit: 'qty', value: V.standing[n], sum: false,
+    lines: [info('share', 'Share of the continent\'s real output, last 5 years', 'scales', V.share[n], { unit: 'pct' }),
+      info('full', 'Full standing (100) at a 20% share', 'laurel', null, { word: true })],
+    spark: { field: 'standing', axis: 'N', index: n }, hint: V.standing[n] > 0 ? 'Updated at year ends.' : 'The first score comes at the end of the first year.',
+    links: [`verdict:${nid(t, n)}:weight`] };
+}
+
+export const EXPLAIN = { rp, techcost, verdict, standing };

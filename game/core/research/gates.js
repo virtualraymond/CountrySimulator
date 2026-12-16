@@ -1,0 +1,92 @@
+// Unlock gates (P6-research s.6; written by the lead in wave 0 from s.6 as it stands, plus R25; owned by P6-research
+// afterwards). Tables stay read-only: every gate reads nations.tech (U8 nN x nT, banks.initFinance; P6-research keeps
+// it) against the tables. Arguments: dense indices or ids.
+//
+// R25, test model and maps without a techs table: methods and laws are open, buildings open by their `fromYear`,
+// taxes follow fiscal.testTech (P5-budget: head, land, duty open; profit, income closed until a scenario opens them),
+// the central-bank tools stay closed (centralbank.hasTech, P3 unchanged).
+
+export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);
+/** Tech each tax needs (P6-research s.6 / tech_tree S-AD1, T-28, T-36, T-42); drawback rides with duty. */
+export const TAX_TECH = Object.freeze({ head: 'S-AD1', land: 'S-AD1', duty: 'T-28', drawback: 'T-28', profit: 'T-36', income: 'T-42' });
+/** Test-model tax gates when world.fiscal.testTech is absent (P5-budget s.3: head, land, duty 1; profit, income 0). */
+export const TEST_TAX_OPEN = Object.freeze([1, 1, 1, 0, 0]);
+/** Share levels (joint-stock rules): 1 T-31, 2 T-33, 3 T-37, 4 T-45. */
+export const SHARE_TECHS = Object.freeze(['T-31', 'T-33', 'T-37', 'T-45']);
+
+const idx = (table, x) => (typeof x === 'number' ? x : table?.index?.get(x) ?? -1);
+const yearOf = (world) => world.startYear + Math.floor(world.week / 52);
+
+/** knows(world, tables, n, t) -> nation n knows tech t (id or index); false without a techs table. */
+export function knows(world, tables, n, t) {
+  const T = tables.techs;
+  if (!T || !world.nations.tech) return false;
+  const i = idx(T, t);
+  if (i < 0 || i >= T.rows.length) return false;
+  return world.nations.tech[n * T.rows.length + i] === 1;
+}
+
+/** methodOpen(world, tables, n, m) -> !openTech && (start || every needs known). No techs or no methods table: open. */
+export function methodOpen(world, tables, n, m) {
+  if (!tables.techs || !tables.methods) return true;
+  const row = tables.methods.rows[idx(tables.methods, m)];
+  if (!row) return false;
+  if (row.openTech) return false;
+  if (row.start) return true;
+  return (row.needs ?? []).every((t) => knows(world, tables, n, t));
+}
+
+/** bestMethod(world, tables, n, type) -> methods index of the open method of building type `type` with the highest order, or -1. */
+export function bestMethod(world, tables, n, type) {
+  const M = tables.methods;
+  if (!M) return -1;
+  const tid = typeof type === 'number' ? tables.buildings.rows[type]?.id : type;
+  let best = -1, order = -Infinity;
+  M.rows.forEach((m, i) => {
+    if (m.building !== tid || !methodOpen(world, tables, n, i)) return;
+    if (m.order > order) { order = m.order; best = i; }
+  });
+  return best;
+}
+
+/**
+ * buildingOpen(world, tables, n, type) -> (row.start || knows(unlockTechs[0])) && (no methods || some methodOpen).
+ * unlockTechs[1..] of public buildings are public-method upgrades (D11). Test-model rows (no unlockTechs) and maps
+ * without techs: open from `fromYear` (null = always).
+ */
+export function buildingOpen(world, tables, n, type) {
+  const row = tables.buildings?.rows[idx(tables.buildings, type)];
+  if (!row) return false;
+  if (!tables.techs || !Array.isArray(row.unlockTechs)) return row.fromYear == null || yearOf(world) >= row.fromYear;
+  if (!(row.start || (row.unlockTechs.length && knows(world, tables, n, row.unlockTechs[0])))) return false;
+  const ms = tables.methods ? tables.methods.rows.map((m, i) => [m, i]).filter(([m]) => m.building === row.id) : [];
+  return !ms.length || ms.some(([, i]) => methodOpen(world, tables, n, i));
+}
+
+/** lawOpen(world, tables, n, law) -> every tech in laws.needs known (non-tech conditions are P5-politics'). No techs: open. */
+export function lawOpen(world, tables, n, law) {
+  if (!tables.techs) return true;
+  const row = tables.laws?.rows[idx(tables.laws, law)];
+  if (!row) return false;
+  return (row.needs ?? []).every((t) => !tables.techs.index.has(t) || knows(world, tables, n, t));
+}
+
+/** taxOpen(world, tables, n, tax) -> the tax may be levied (tax: TAX index 0..4 or id). No techs: fiscal.testTech (R25). */
+export function taxOpen(world, tables, n, tax) {
+  const id = typeof tax === 'number' ? TAX_IDS[tax] : tax;
+  if (!tables.techs) {
+    const k = TAX_IDS.indexOf(id === 'drawback' ? 'duty' : id);
+    if (k < 0) return false;
+    const tt = world.fiscal?.testTech;
+    return tt ? tt[n * TAX_IDS.length + k] === 1 : TEST_TAX_OPEN[k] === 1;
+  }
+  const t = TAX_TECH[id];
+  return t !== undefined && knows(world, tables, n, t);
+}
+
+/** shareLevel(world, tables, n) -> 0..4: the highest joint-stock step whose tech n knows (T-31, T-33, T-37, T-45). */
+export function shareLevel(world, tables, n) {
+  let lv = 0;
+  SHARE_TECHS.forEach((t, i) => { if (knows(world, tables, n, t)) lv = i + 1; });
+  return lv;
+}

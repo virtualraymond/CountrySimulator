@@ -13,6 +13,8 @@
 //   sim.run(speed)    weeks per second; 'max' = as fast as possible
 //   sim.pause()
 //   sim.command(cmd)  queue a command { kind, nation, args }
+//   sim.detail(what, id, args) -> Promise<data>  (P9 s.4; rejects with the worker's error message)
+//   sim.me            the player's nation index (ready.me)
 //   sim.terminate()
 
 import { IN, OUT } from './protocol.js';
@@ -68,16 +70,23 @@ function tryWorker(onMessage, initMsg) {
   });
 }
 
-export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true } = {}) {
+export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true, nation = null, envelope = null } = {}) {
   if (!Array.isArray(sources) || !sources.length) throw new Error('startSim: sources missing');
   const abs = sources.map((s) => new URL(s, base).href);
-  const initMsg = { type: IN.INIT, seed, startYear, sources: abs, checks };
+  const initMsg = { type: IN.INIT, seed, startYear, sources: abs, checks, ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) };
 
   const listeners = new Map();
   let readyResolve, readyReject;
   const readyP = new Promise((res, rej) => { readyResolve = res; readyReject = rej; });
   let gotReady = false;
+  const pending = new Map();   // detail reqId -> { resolve, reject }
+  let nextReq = 1;
   const onMessage = (msg) => {
+    if (msg.reqId != null && pending.has(msg.reqId) && (msg.type === OUT.DETAIL || msg.type === OUT.ERROR)) {
+      const p = pending.get(msg.reqId); pending.delete(msg.reqId);
+      if (msg.type === OUT.DETAIL) p.resolve(msg.data); else p.reject(Object.assign(new Error(msg.message), msg));
+      return;
+    }
     if (msg.type === OUT.READY) { gotReady = true; readyResolve(msg); }
     else if (msg.type === OUT.ERROR && !gotReady) readyReject(Object.assign(new Error(msg.message), msg));
     for (const fn of listeners.get(msg.type) || []) fn(msg);
@@ -116,6 +125,14 @@ export async function startSim({ seed = '1', startYear, sources, base = defaultB
     run: (speed) => send({ type: IN.RUN, speed }),
     pause: () => send({ type: IN.RUN, speed: 0 }),
     command: (cmd) => send({ type: IN.COMMAND, cmd }),
+    me: ready.me ?? 0,
+    detail(what, id = null, args = null) {
+      const reqId = nextReq++;
+      return new Promise((resolve, reject) => {
+        pending.set(reqId, { resolve, reject });
+        send({ type: IN.DETAIL, what, id, args, reqId });
+      });
+    },
     send,
     terminate: () => port.terminate(),
   };

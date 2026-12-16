@@ -1,0 +1,44 @@
+{
+  "about": "P8-map s.8.1 / s.10 check 2 on the full map: freight units per unit of grain (bulk 1). All road on dorlunholm-wenverith-osdunith-jorholm (Highlands, Hills, Plains) = 2.5 L1 + 1.5 L2 + 1.0 L3 (world.md's 5.0 at lengths 1; lengths are the table's); with one rail level on each = 0.375 L1 + 0.2125 L2 + 0.125 L3; sea briay -> fenholm (Amber Sea -> Northern Reach, 1 ring step) by sail = 0.15 + 0.06 + 0.15 = 0.36; elelard -> halsund by sea (both Lantern Straits) = 0.30; the pass leg jorard-ulsund: no rail, road 4.0 L, then (pass built at week 2) road 2.5 L and rail 3.5 x 0.125 L; navigable casarum-pelay (Hills, flows casarum -> pelay) 0.25 x 1.5 L down, 0.40 x 1.5 L up. The spec's run is one week: the tool runs its year, every expectation is at start or week 2. Finance off: the full map has no start tables yet (P8-start, wave 2), so only freight is checked.",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "seed": 1,
+  "years": 1,
+  "finance": false,
+  "start": {
+    "set": {
+      "legs.railLevels[leg=wenverith-dorlunholm]": 1,
+      "legs.railLevels[leg=wenverith-osdunith]": 1,
+      "legs.railLevels[leg=jorholm-osdunith]": 1
+    }
+  },
+  "events": [
+    { "week": 2, "passBuilt": ["jorard-ulsund"], "set": { "legs.railLevels[leg=jorard-ulsund]": 1 } }
+  ],
+  "print": {
+    "every": [0, 2],
+    "fields": [
+      { "path": "freight.road[dorlunholm>wenverith]", "label": "road L1" },
+      { "path": "freight.road[wenverith>osdunith]", "label": "road L2" },
+      { "path": "freight.road[osdunith>jorholm]", "label": "road L3" },
+      { "path": "freight.rail[dorlunholm>wenverith]", "label": "rail L1" },
+      { "path": "freight.sea[briay>fenholm]", "label": "sea briay>fenholm" },
+      { "path": "freight.sea[elelard>halsund]", "label": "sea elelard>halsund" },
+      { "path": "freight.road[jorard>ulsund]", "label": "pass road" },
+      { "path": "freight.rail[jorard>ulsund]", "label": "pass rail" }
+    ],
+    "ledger": false
+  },
+  "expect": [
+    "freight.road[dorlunholm>wenverith] + freight.road[wenverith>osdunith] + freight.road[osdunith>jorholm] == 2.5 * leglen[dorlunholm>wenverith] + 1.5 * leglen[wenverith>osdunith] + 1.0 * leglen[osdunith>jorholm] at start",
+    "freight.rail[dorlunholm>wenverith] + freight.rail[wenverith>osdunith] + freight.rail[osdunith>jorholm] == 0.375 * leglen[dorlunholm>wenverith] + 0.2125 * leglen[wenverith>osdunith] + 0.125 * leglen[osdunith>jorholm] at start",
+    "freight.sea[briay>fenholm] == 0.36 at start",
+    "freight.sea[elelard>halsund] == 0.30 at start",
+    "freight.rail[jorard>ulsund] == \"n/a\" at start",
+    "freight.road[jorard>ulsund] == 4.0 * leglen[jorard>ulsund] at start",
+    "freight.road[jorard>ulsund] == 2.5 * leglen[jorard>ulsund] at week 2",
+    "freight.rail[jorard>ulsund] == 3.5 * 0.125 * leglen[jorard>ulsund] at week 2",
+    "freight.river[casarum>pelay] == 0.25 * 1.5 * leglen[casarum>pelay] at start",
+    "freight.river[pelay>casarum] == 0.40 * 1.5 * leglen[pelay>casarum] at start"
+  ]
+}

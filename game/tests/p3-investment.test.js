@@ -43,7 +43,7 @@ function world2(tables) {
 
 const MILL = 2; // buildings row of the test model's mill
 const ring = (world, s, t, older, recent) => {
-  const nT = 7, o = (s * nT + t) * inv.INVEST.RING;
+  const nT = tm('buildings').length, o = (s * nT + t) * inv.INVEST.RING;
   world.invest.profitRing.fill(older, o, o + 24);
   world.invest.profitRing.fill(recent, o + 24, o + 36);
 };
@@ -133,7 +133,7 @@ test('recordProfits: per-unit month profit into the 36-month ring and the nation
     world.buildings[1].acct.profit = 30;
     inv.recordProfits(ctxOf(tables, world, w === 3));
   }
-  const R = inv.INVEST.RING, nT = 7;
+  const R = inv.INVEST.RING, nT = tables.buildings.rows.length;
   close(world.invest.profitRing[(0 * nT + MILL) * R + R - 1], 100 / 10);
   close(world.invest.profitRing[(1 * nT + MILL) * R + R - 1], 120 / 30);
   close(world.banks.profitRing[35], 220);

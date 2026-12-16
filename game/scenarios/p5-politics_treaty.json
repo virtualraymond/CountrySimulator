@@ -1,0 +1,66 @@
+{
+  "about": "P5-politics s.10 trade pact: rel 45, t5_a Moderate (10%); t5_a proposes a pact at week 0, the AI t5_b accepts (rel >= threshold, its groups no worse off): agree 2, tariff on t5_b grain 0.10 x 0.4 = 0.04; relations step 1 - 0.99^4 = 0.0394040 toward the target; rel -30 at week 20 closes lending (rel < -25)",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "laws": {
+      "t5_a": {
+        "tariff": "moderate_10"
+      },
+      "t5_b": {
+        "tariff": "free_trade_0"
+      }
+    },
+    "diplo": {
+      "rel": {
+        "t5_a|t5_b": 45
+      }
+    },
+    "inbox": [
+      {
+        "kind": "proposeAgreement",
+        "nation": "t5_a",
+        "args": {
+          "to": "t5_b",
+          "kind": "pact"
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 20,
+      "diplo": {
+        "rel": {
+          "t5_a|t5_b": -30
+        }
+      }
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "diplo.agree[t5_a][t5_b]",
+      "diplo.rel[t5_a][t5_b]",
+      "diplo.relTarget[t5_a][t5_b]",
+      "tariff.rate[t5_a][t5_b][grain]",
+      "diplo.lendOpen[t5_b][t5_a]"
+    ],
+    "reasons": {
+      "kinds": [
+        "diplo"
+      ],
+      "limit": 6
+    }
+  },
+  "expect": [
+    "diplo.agree[t5_a][t5_b] == 2 at week 0",
+    "abs(tariff.rate[t5_a][t5_b][grain] - 0.04) <= 1e-12 at week 0",
+    "abs(diplo.rel[t5_a][t5_b] - (45 + (diplo.relTarget[t5_a][t5_b] - 45) * 0.0394040)) <= 1e-6 at week 3",
+    "diplo.lendOpen[t5_b][t5_a] == 1 at week 0",
+    "diplo.lendOpen[t5_b][t5_a] == 0 at week 20"
+  ]
+}

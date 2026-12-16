@@ -1,0 +1,35 @@
+{
+  "about": "P8 events (INDEX Q7, world.md s.5-6): the April draw (week 13) sets each state's harvest quality q in 0.5-1.3 and writes it into mods.output by ratio (farms q x disaster x blight, no blight on grain with seed 1; fish 1 + 0.25 x (q - 1)); a wet run is forced at the start. August (week 30) records the continent harvest. Frozen start, finance on, every ledger check.",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": { "harvest": { "on": true, "regime": "wet" } },
+  "print": {
+    "every": [0, 12, 13, 14, 29, 30, 51],
+    "fields": [
+      { "path": "harvest.q[elelard]", "label": "q elelard" },
+      { "path": "harvest.mult[elelard][grain]", "label": "mult grain" },
+      { "path": "mods.output[elelard][grain]", "label": "out x grain" },
+      { "path": "harvest.mult[elelard][fish]", "label": "mult fish" },
+      { "path": "harvest.disaster[elelard]", "label": "disaster" },
+      { "path": "harvest.contQ", "label": "continent q" },
+      { "path": "markets.price[elelard][grain]", "label": "grain price" }
+    ],
+    "reasons": { "kinds": ["harvest"], "limit": 8 }
+  },
+  "expect": [
+    "harvest.q[elelard] == 1 at week 12",
+    "mods.output[elelard][grain] == 1 at week 12",
+    "harvest.q[elelard] >= 0.5 at week 13",
+    "harvest.q[elelard] <= 1.3 at week 13",
+    "mods.output[elelard][grain] == harvest.mult[elelard][grain] at week 13",
+    "harvest.mult[elelard][grain] == harvest.q[elelard] * harvest.dMult[elelard] at week 13",
+    "harvest.mult[elelard][fish] == 1 + 0.25 * (harvest.q[elelard] - 1) at week 13",
+    "harvest.contQ == 1 at week 29",
+    "harvest.contQ != 1 at week 30",
+    "harvest.contQ >= 0.5 at week 30",
+    "ledger.breaks == 0"
+  ]
+}

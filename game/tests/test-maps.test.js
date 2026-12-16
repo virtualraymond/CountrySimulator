@@ -26,7 +26,12 @@ function checkMap(t) {
     if (g.carrier && !has('buildings', g.carrier)) err.push(`good ${g.id} carrier ${g.carrier}`);
   });
   for (const b of t.buildings.rows) {
+    if (b.public) {                                   // public rows (P6-paths s.4.1): no output, jobs per level
+      if (!(b.jobsPerLevel > 0) || !['education', 'health', 'administration'].includes(b.line)) err.push(`public building ${b.id}`);
+      continue;
+    }
     if (!has('goods', b.output)) err.push(`building ${b.id} output ${b.output}`);
+    if (!has('professions', b.staffProf)) err.push(`building ${b.id} staffProf ${b.staffProf}`);
     for (const i of Object.keys(b.inputsPerUnit)) if (!has('goods', i)) err.push(`building ${b.id} input ${i}`);
   }
   for (const n of t.nations.rows) {

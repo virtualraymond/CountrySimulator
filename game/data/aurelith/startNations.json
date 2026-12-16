@@ -1,0 +1,17 @@
+{
+  "table": "startNations",
+  "schemaVersion": 1,
+  "generatedBy": "tools/warmup.js (specs/P8-map-start.md s.6.4)",
+  "rows": [
+    {"id":"yorsevholm","ownersCash":12652.8,"treasury":1578.9,"traderCash":2317.9,"bankLoans":26929.9},
+    {"id":"wensolmark","ownersCash":15049.1,"treasury":1585.34,"traderCash":3791.76,"bankLoans":37540.4},
+    {"id":"ulith","ownersCash":22389.5,"treasury":1633.08,"traderCash":4038.83,"bankLoans":0},
+    {"id":"ranova","ownersCash":14261.9,"treasury":1465.81,"traderCash":3655.55,"bankLoans":0},
+    {"id":"rosrosmark","ownersCash":75236.2,"treasury":1660.24,"traderCash":9376.88,"bankLoans":0},
+    {"id":"cascoren","ownersCash":11170,"treasury":2203.88,"traderCash":2320.85,"bankLoans":0},
+    {"id":"joror","ownersCash":20379.9,"treasury":1689.88,"traderCash":3560.67,"bankLoans":35391.2},
+    {"id":"roslunsund","ownersCash":17715.9,"treasury":1794.12,"traderCash":3664.86,"bankLoans":32217.9},
+    {"id":"tirholm","ownersCash":14060.1,"treasury":2729,"traderCash":2509.77,"bankLoans":0},
+    {"id":"unclaimed","ownersCash":9288.36,"treasury":0,"traderCash":867.759,"bankLoans":0}
+  ]
+}

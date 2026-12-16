@@ -1,0 +1,109 @@
+{
+  "about": "P5-budget s.3.3-3.4 collection and ramp, quarter lock: profit tax opened by path (testTech), capBonus 100 in every t5_a state so collect = 0.95; switched on at week 0 (first switch-on: ramp 0.6 + 0.4 x weeks / 52); a rate change at week 5 is rejected (same calendar quarter), the one at week 14 passes. effRate = min(collect, ramp): 0.80 at week 26, 0.95 at week 51 (ramp 0.992 capped by collect). t5_a is the player (no AI commands); the two rate changes go through the game inbox (fiscalQueue) so the rejection is the game's alert.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "setup": {
+      "player": "t5_a"
+    },
+    "set": {
+      "fiscal.testTech[t5_a][profit]": 1,
+      "fiscal.capBonus[t5_a0]": 100,
+      "fiscal.capBonus[t5_a1]": 100,
+      "fiscal.capBonus[t5_a2]": 100
+    },
+    "commands": [
+      {
+        "kind": "set_tax_on",
+        "nation": "t5_a",
+        "args": {
+          "tax": "profit",
+          "on": true
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 5,
+      "fiscalQueue": [
+        {
+          "kind": "set_tax",
+          "nation": "t5_a",
+          "args": {
+            "tax": "profit",
+            "rate": 0.08
+          }
+        }
+      ]
+    },
+    {
+      "week": 14,
+      "fiscalQueue": [
+        {
+          "kind": "set_tax",
+          "nation": "t5_a",
+          "args": {
+            "tax": "profit",
+            "rate": 0.08
+          }
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "fiscal.effRate[t5_a][profit]",
+      "fiscal.collect[t5_a1]",
+      "fiscal.rate[t5_a][profit]",
+      "fiscal.baseTotal[t5_a][profit]",
+      "fiscal.revTotal[t5_a][profit]"
+    ]
+  },
+  "expect": [
+    {
+      "name": "profit tax on from week 0",
+      "expect": "fiscal.on[t5_a][profit] == 1 at week 0"
+    },
+    {
+      "name": "collect 0.95 with capacity over need",
+      "expect": "fiscal.collect[t5_a1] == 0.95 always"
+    },
+    {
+      "name": "ramp 0.80 at week 26",
+      "expect": "fiscal.effRate[t5_a][profit] == 0.8 at week 26"
+    },
+    {
+      "name": "capped by collect at week 51",
+      "expect": "fiscal.effRate[t5_a][profit] == 0.95 at week 51"
+    },
+    {
+      "name": "one rejection (week 5, quarter)",
+      "expect": "alerts[command-rejected] == 1"
+    },
+    {
+      "name": "rate 0.08 after week 14",
+      "expect": "fiscal.rate[t5_a][profit] == 0.08"
+    },
+    {
+      "name": "still 0.05 before",
+      "expect": "fiscal.rate[t5_a][profit] == 0.05 at week 13"
+    },
+    {
+      "name": "profit tax was due",
+      "expect": "fiscal.baseTotal[t5_a][profit] > 0"
+    },
+    {
+      "name": "paid share between 0.6 and 0.95",
+      "expect": "fiscal.revTotal[t5_a][profit] / fiscal.baseTotal[t5_a][profit] >= 0.6"
+    },
+    {
+      "name": "paid share at most 0.95",
+      "expect": "fiscal.revTotal[t5_a][profit] / fiscal.baseTotal[t5_a][profit] <= 0.95"
+    }
+  ],
+  "ledger": "all"
+}

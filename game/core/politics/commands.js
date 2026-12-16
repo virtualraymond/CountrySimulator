@@ -1,0 +1,141 @@
+// Politics commands (specs/P5-politics.md s.12; R9 / R10: chooseCard, answerAgreement and setHuman are dropped:
+// cards are answered with event_choose, the player is world.setup.player). Commands set orders only; payments they
+// imply are queued and paid by the stage at the next month end. Reject -> alert 'command-rejected' with a code.
+
+import * as people from '../people.js';
+import { NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
+import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory } from './laws.js';
+import { odds, newCampaign, stanceGains } from './campaigns.js';
+import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS } from './diplomacy.js';
+
+function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
+function nationOf(ctx, cmd) {
+  const n = ctx.tables.nations.index.get(cmd.nation);
+  if (n === undefined) { reject(ctx, cmd, 'unknown_nation'); return -1; }
+  if (!ctx.world.politics) { reject(ctx, cmd, 'politics'); return -1; }
+  return n;
+}
+/** lawArgs(ctx, cmd) -> { lg, step } or null (rejected 'unknown_law'). */
+function lawArgs(ctx, cmd) {
+  const info = lawInfo(ctx.tables), a = cmd.args ?? {};
+  const lg = lawGroupOf(a.lawGroup ?? a.step);
+  const step = lg >= 0 ? stepOfId(info, lg, a.step) : -1;
+  if (lg < 0 || step < 0) { reject(ctx, cmd, 'unknown_law'); return null; }
+  return { lg, step };
+}
+const groupOf = (id) => (typeof id === 'number' ? id : ['millmasters', 'squires', 'exchange', 'leagues', 'grange', 'reform_clubs'].indexOf(id));
+
+export const COMMANDS = {
+  /** startCampaign { lawGroup, step }: one step from the law in force (Housing: any step). */
+  startCampaign(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const la = lawArgs(ctx, cmd); if (!la) return;
+    const { world, tables } = ctx, P = world.politics, { lg, step } = la, i = n * NLG + lg, cur = P.law[i];
+    if (P.campaign[n]) return reject(ctx, cmd, 'busy');
+    if (P.lockUntil[i] > world.week) return reject(ctx, cmd, 'locked');
+    if (lg === L.HOUSING ? step === cur : Math.abs(step - cur) !== 1) return reject(ctx, cmd, 'not_adjacent');
+    if (!lawOpen(ctx, people, n, lg, step).ok) return reject(ctx, cmd, 'gate');
+    const st = stanceGains(world, tables, n, lg, step);
+    let sup = false;
+    for (let g = 0; g < NG; g++) if (st[g] > 0 && P.clout[n * NG + g] >= CLOUT.MARGINAL) sup = true;
+    if (!sup) return reject(ctx, cmd, 'marginal_none');
+    const c = newCampaign(world, n, lg, step);
+    const o = odds(world, tables, n, lg, step, c);
+    ctx.reason({ kind: 'law', actor: { type: 'nation', id: cmd.nation }, act: 'campaign',
+      target: { type: 'law', id: lawInfo(tables).ids[lawInfo(tables).rowOf[lg][step]] }, amount: o.W,
+      because: [{ factor: 'support', value: o.S }, { factor: 'p', value: o.p }, { factor: 'q', value: o.q }] });
+  },
+
+  /** cancelCampaign {}: spent money is gone. */
+  cancelCampaign(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    if (!ctx.world.politics.campaign[n]) return reject(ctx, cmd, 'none');
+    ctx.world.politics.campaign[n] = null;
+  },
+
+  /** concede { group, lawGroup, step }: once per campaign; that group's opposition x 0.5; a promise for 520 weeks. */
+  concede(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { world, tables } = ctx, P = world.politics, c = P.campaign[n];
+    if (!c) return reject(ctx, cmd, 'no_campaign');
+    if (c.conceded.length) return reject(ctx, cmd, 'used');
+    const g = groupOf(cmd.args?.group);
+    const st = stanceGains(world, tables, n, c.lg, c.target);
+    if (g < 0 || !(st[g] < 0)) return reject(ctx, cmd, 'not_opponent');
+    const la = lawArgs(ctx, cmd); if (!la) return;
+    c.conceded.push(g);
+    P.promises.push({ nation: n, group: g, lg: la.lg, step: la.step, made: world.week, by: world.week + CAMPAIGN.PROMISE_WEEKS });
+    if (g === SQ) P.boycott[n] = 0;
+  },
+
+  /** patronage { group }: queued 10 x c (TREASURY -> OWNERS); opponent's weight 0; Reform -2 for 104; Free press: unrest +2. */
+  patronage(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { world, tables } = ctx, P = world.politics, c = P.campaign[n], week = world.week;
+    if (!c) return reject(ctx, cmd, 'no_campaign');
+    const g = groupOf(cmd.args?.group);
+    const st = stanceGains(world, tables, n, c.lg, c.target);
+    if (g < 0 || !(st[g] < 0)) return reject(ctx, cmd, 'not_opponent');
+    c.patron.push(g);
+    const cost = CAMPAIGN.COST * P.weekOutput[n] * P.campaignCostMult[n];
+    P.queue.push({ kind: 'patron', nation: n, amount: CAMPAIGN.PATRON_MULT * cost, weeks: 1 });
+    addMemory(P, n, REF, CAMPAIGN.PATRON_REF, CAMPAIGN.PATRON_WEEKS, week, 'patronage');
+    if (P.law[n * NLG + L.PRESS] === 2) {
+      for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) P.unrestAdds.push({ state: s, add: CAMPAIGN.PATRON_UNREST, until: week + CAMPAIGN.PATRON_UNREST_WEEKS, code: 'patronage' });
+    }
+  },
+
+  /** decree { lawGroup, step }: only from an L03 C / L07 C card, which apply their step themselves (R9). */
+  decree(ctx, cmd) { reject(ctx, cmd, 'no_card'); },
+
+  /** proposeAgreement { to, kind }: treaty | pact | union | guarantee | alliance. */
+  proposeAgreement(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const m = ctx.tables.nations.index.get(cmd.args?.to), kind = cmd.args?.kind;
+    if (m === undefined || m === n || !KINDS.includes(kind)) return reject(ctx, cmd, 'bad_args');
+    const code = checkPropose(ctx, n, m, kind);
+    if (code) return reject(ctx, cmd, code);
+    answerProposal(ctx, n, m, kind);
+  },
+
+  /** cancelAgreement { to, kind }: either side. */
+  cancelAgreement(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { world } = ctx, D = world.diplo, nN = world.dims.nNations;
+    const m = ctx.tables.nations.index.get(cmd.args?.to), kind = cmd.args?.kind;
+    if (m === undefined || m === n || !KINDS.includes(kind)) return reject(ctx, cmd, 'bad_args');
+    const i = n * nN + m;
+    const has = kind === 'guarantee' ? D.ally[i] === 1 || D.ally[m * nN + n] === 1 : kind === 'alliance' ? D.ally[i] === 2
+      : D.agree[i] === ['treaty', 'pact', 'union'].indexOf(kind) + 1;
+    if (!has) return reject(ctx, cmd, 'none');
+    if (kind === 'guarantee' && D.ally[i] !== 1) cancelAgreement(ctx, m, n, kind);
+    else cancelAgreement(ctx, n, m, kind);
+  },
+
+  /** retaliate { with, good? } during a tariff war. */
+  retaliate(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const m = ctx.tables.nations.index.get(cmd.args?.with);
+    const war = m !== undefined && ctx.world.diplo.wars.some((w) => (w.a === n && w.b === m) || (w.a === m && w.b === n));
+    if (!war) return reject(ctx, cmd, 'no_war');
+    const g = cmd.args?.good != null ? ctx.tables.goods.index.get(cmd.args.good) ?? -1 : -1;
+    retaliate(ctx, n, m, g);
+  },
+
+  /** truce { with }: accepted by an AI nation when relations >= -40 (a human partner: accepted as issued). */
+  truce(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { world } = ctx, m = ctx.tables.nations.index.get(cmd.args?.with);
+    const war = m !== undefined && world.diplo.wars.some((w) => (w.a === n && w.b === m) || (w.a === m && w.b === n));
+    if (!war) return reject(ctx, cmd, 'no_war');
+    if (!people.isHuman(world, m) && world.diplo.rel[n * world.dims.nNations + m] < DIPLO.TRUCE_REL) return reject(ctx, cmd, 'relations');
+    truce(ctx, n, m);
+  },
+
+  /** set_law { lawGroup, step } (scenario / debug): enacts at once, no campaign, no lock. */
+  set_law(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const la = lawArgs(ctx, cmd); if (!la) return;
+    enact(ctx, n, la.lg, la.step, 'set');
+  },
+};

@@ -4,7 +4,8 @@
 // Every change to deposits, loans or bank capital goes through bankOp(), so the 'money-banks', 'deposits',
 // 'bank-balance' and 'loan-book' checks hold. Pure helpers marked DONE are fixed by the contract.
 
-import { cashCell, nationCash, HOLDER } from '../money.js';
+import { cashCell, nationCash, HOLDER, householdNation, noteTreasuryOut } from '../money.js';
+import { HOOKS } from '../hooks.js';
 import * as currency from './currency.js';
 import * as centralbank from './centralbank.js';
 import * as firms from './firms.js';
@@ -206,7 +207,7 @@ const weekCosts = (b) => (b && b.acct ? b.acct.wages + b.acct.inputs + b.acct.up
 export function holderNationOf(world, type, id) {
   switch (type) {
     case HOLDER.BUILDING: return world.states.nation[world.buildings[id].state];
-    case HOLDER.HOUSEHOLDS: return world.states.nation[id];
+    case HOLDER.HOUSEHOLDS: return householdNation(world, id);         // id = household group (wave 0)
     case HOLDER.OWNERS: case HOLDER.TREASURY: case HOLDER.TRADER: case BORROWER.BANK: return id;
     case HOLDER.SITE: return world.sites[id].nation;
     default: return -1;
@@ -237,6 +238,9 @@ export function initFinance(world, tables, rng = null) {
     const s = currency.STANDARD_LAW_IDS.indexOf(r.monetaryStandard);
     if (s >= 0) nat.standard[n] = s;
     nat.metalPar[n] = s === currency.STANDARD.SILVER ? (r.silverPar ?? 15.5) : (r.goldPar ?? 1);
+    // P8-start: par from the standard now, as currency.init sets it, so the start vault metal (below) is at the par the
+    // checks use (silver-standard nations on the full map: par = silverPar / 15.5, not the Phase 2 default 1)
+    if (s >= 0) nat.par[n] = currency.parOf(nat.standard[n], nat.metalPar[n], 1 / currency.FX.LEGAL_RATIO, nat.par[n]);
     for (const id of r.techs ?? []) {
       const t = tables.techs?.index?.get(id);
       if (t !== undefined) nat.tech[n * techRows.length + t] = 1;
@@ -273,15 +277,31 @@ export function initFinance(world, tables, rng = null) {
   // start balance sheet: deposits = holder cash; loans from the nations row bankLoans spread over its buildings by capacity
   const B = world.banks, cash = nationCash(world);
   const rate0 = loanRate(BANK.CONTINENT_RATE, BANK.CONF_START);
+  // P8-start s.6.5: per-building old loans from the frozen start (startBuildings.loan), else the nations row rule below
+  const sbRows = tables.startBuildings?.rows ?? [];
+  const startLoans = sbRows.some((r) => typeof r.loan === 'number') ? new Map(sbRows.map((r) => [r.id, r.loan ?? 0])) : null;
   for (let n = 0; n < nN; n++) {
     B.deposits[n] = cash[n];
     const L = nat.banking[n] === BANKING.NONE ? 0 : (rows[n].bankLoans ?? 0);
     const mine = [];
     let cap = 0;
     world.buildings.forEach((b, i) => {
-      if (world.states.nation[b.state] === n) { mine.push(i); cap += b.capacity ?? 1; }
+      if (world.states.nation[b.state] === n && !b.plot) { mine.push(i); cap += b.capacity ?? 1; }   // no loans on plots (P4-labour)
     });
-    if (L > 0 && cap > 0) {
+    if (startLoans) {
+      // P8-start s.6.5: the frozen start's old loans, one term loan per startBuildings row with loan > 0: rate = bank
+      // rate + 2% + 4% x (1 - 60/100), 520 weeks from week 0 (weekly principal loan / 520); no cash moves (the
+      // deposit was spent long ago). bankLoans_n = their sum. No loans where the nation has no banking.
+      for (const i of nat.banking[n] === BANKING.NONE ? [] : mine) {
+        const b = world.buildings[i], r = startLoans.get(b.id);
+        if (!(r > 0)) continue;
+        const rec = { id: world.credit.nextId++, bank: n, kind: 'term', bType: HOLDER.BUILDING, bId: i, cur: n,
+          principal: r, arrears: 0, rate: rate0, weekly: r / BANK.TERM_WEEKS, start: 0, missedMonths: 0, foreign: false };
+        world.credit.loans.push(rec);
+        b.loanIds.push(rec.id);
+        B.loans[n] += r;
+      }
+    } else if (L > 0 && cap > 0) {
       for (const i of mine) {
         const b = world.buildings[i], p = L * (b.capacity ?? 1) / cap;
         const rec = { id: world.credit.nextId++, bank: n, kind: 'term', bType: HOLDER.BUILDING, bId: i, cur: n,
@@ -348,6 +368,8 @@ export function bankOp(ctx, n, op, holderType, holderId, amount, loan = null) {
     const c = cashCell(world, holderType, holderId);
     c.obj[c.key] += sign * amount;
     B.deposits[h] += sign * amount;
+    // treasury spending (flows.treasuryOut, P7 s.1): coupons, interest and bail-outs; never redemptions, repayments or cuts
+    if (holderType === HOLDER.TREASURY && (op === OP.COUPON || op === OP.INTEREST || op === OP.BAILOUT)) noteTreasuryOut(world, holderId, amount);
   }
   world.flows.bankOp[op * nN + h] += amount;
 
@@ -415,6 +437,7 @@ export function newLoan(ctx, spec) {
     if (foreign) {
       if (!centralbank.hasTech(world, tables, m, centralbank.GATE.LEND_ABROAD)) return null;
       if (C.controls[m] || C.controls[cur]) return null;
+      if (!HOOKS.lendOpen(world, m, cur)) return null;      // P5-politics relations / embargo (default open)
       const add = principal * k;
       if (B.foreign[m] + add > C.foreignLimit[m] * (B.loans[m] + B.foreign[m] + add) + EPS) return null;
     }
@@ -634,9 +657,12 @@ function monthEnd(ctx) {
     for (let j = 0; j < 12; j++) loss12 += B.lossRing[n * 12 + j];
     B.loss12[n] = loss12;
     const normCap = normalCapital(B.capital[n], lendBook(B, n));
-    const target = confidenceTarget(profitSurprise(B.profitRing.subarray(n * 36, n * 36 + 36)), loss12, normCap);
+    const target = confidenceTarget(profitSurprise(B.profitRing.subarray(n * 36, n * 36 + 36)), loss12, normCap,
+      HOOKS.confAdd(world, n));                             // P5-politics moods, unrest (default 0)
     B.confTarget[n] = target;
-    B.conf[n] = stepConfidence(B.conf[n], target, true);   // floor applied below, after the panic test
+    const c0 = B.conf[n], c1 = stepConfidence(c0, target, true);   // floor applied below, after the panic test
+    const speed = HOOKS.confSpeed(world, n);                // P5-politics Press law (default 1)
+    B.conf[n] = speed === 1 ? c1 : c0 + speed * (c1 - c0);
     // panic
     const step = panicStep(B.panic[n] === 1, loss12, normCap);
     const lossShare = loss12 / Math.max(normCap, 1);
@@ -731,7 +757,8 @@ export function writeOff(ctx, loan, amount, why) {
 function holdersOf(world, n) {
   const out = [];
   const nat = world.states.nation;
-  for (let s = 0; s < nat.length; s++) if (nat[s] === n) out.push([HOLDER.HOUSEHOLDS, s]);
+  const nP = world.households.cash.length / nat.length;       // household groups, state-major (wave 0)
+  for (let s = 0; s < nat.length; s++) if (nat[s] === n) for (let p = 0; p < nP; p++) out.push([HOLDER.HOUSEHOLDS, s * nP + p]);
   out.push([HOLDER.OWNERS, n], [HOLDER.TREASURY, n]);
   if (world.trade?.cash) out.push([HOLDER.TRADER, n]);
   world.buildings.forEach((b, i) => { if (nat[b.state] === n) out.push([HOLDER.BUILDING, i]); });
@@ -784,6 +811,7 @@ export function fail(ctx, n, { bailout = false } = {}) {
     { factor: 'deposits', value: deposits0 }, { factor: 'cut_share', value: share }] });
   ctx.reason({ kind: 'bank', actor, act: 'recap', amount: recap });
   ctx.alert({ kind: 'bank-failure', nation: n, cut_share: share, bailout, professions: null });
+  HOOKS.noteFailure(world, n, share);                       // P5-politics memories and windows
 }
 
 /** Holder types used by credit.loans borrowers beyond money.HOLDER: the banking sector of a nation (interbank). */

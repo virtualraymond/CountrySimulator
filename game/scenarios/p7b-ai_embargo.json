@@ -1,0 +1,30 @@
+{
+  "about": "P7b Trade review embargo (P7-ai s.7, tbl-ai 3.3): t5_a AI, Standard; relations t5_a <-> t5_b set to -50 at the start (P5 moves them about 1% of the gap a week toward the target). t5_a's review runs at weeks 0, 13, 26, 39 ((w + n) % 13 === 0, n = 0): relations < -40 and no famine (population off, so none) -> override embargo { target t5_b, 26 weeks } at week 0, in force from week 1. At week 20 relations are set to -20 (> -30): the week-26 review cancels it, gone from week 27. While in force P5 adds the embargo term to the relations target.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "init": { "pop": false },
+  "start": {
+    "set": { "diplo.rel[t5_a][t5_b]": -50, "diplo.rel[t5_b][t5_a]": -50 },
+    "ai": { "nations": ["t5_a"], "difficulty": "standard", "override": { "t5_a": { "jobless": 0.04 } } }
+  },
+  "events": [
+    { "week": 20, "set": { "diplo.rel[t5_a][t5_b]": -20, "diplo.rel[t5_b][t5_a]": -20 } }
+  ],
+  "print": {
+    "every": [0, 1, 12, 13, 14, 19, 20, 25, 26, 27, 51],
+    "fields": ["diplo.rel[t5_a][t5_b]", "diplo.relTarget[t5_a][t5_b]", "ai.embargoOn[t5_a][t5_b]", "ai.planR[t5_a]"],
+    "reasons": { "kinds": ["ai"], "limit": 10 }
+  },
+  "expect": [
+    { "name": "embargo issued at week 0 (relations < -40)", "expect": "reasons.ai.embargo == 1 at week 0" },
+    { "name": "in force from week 1 (one override)", "expect": "ai.embargoOn[t5_a][t5_b] == 1 at week 1" },
+    { "name": "not renewed or doubled while it holds", "expect": "reasons.ai.embargo == 1 at week 25" },
+    { "name": "relations still under -30 at the week-13 review: kept", "expect": "ai.embargoOn[t5_a][t5_b] == 1 at week 19" },
+    { "name": "relations -20 > -30 at the week-26 review: cancelled", "expect": "reasons.ai.drop == 1 at week 26" },
+    { "name": "gone from week 27", "expect": "ai.embargoOn[t5_a][t5_b] == 0 at week 27" },
+    { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
+  ],
+  "ledger": "all"
+}

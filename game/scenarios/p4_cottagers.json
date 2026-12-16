@@ -1,0 +1,16 @@
+{
+  "about": "P4-labour s.6 Cottagers (common land, dues 0): t5_a2 cottagers 100 (cash re-split by heads). plotYield = 0.8 x 6.923077 / 10 = 0.553846; made = 55.3846; V_plot = 553.846 = X (24.0 a head-month, phi 0.2414); eaten = Q_staple = 100 x (1.05 + 0.2414 x 0.05) x 12/52 = 24.5093; offered 30.875; r = (I / W) / w_fa = 0.8 -> plot-bound; wage[cottagers] = V_plot / W = 5.538462.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "start": { "heads": { "t5_a2": { "cottagers": 100 } } },
+  "print": { "every": [0, 1, 3, 7, 25, 51], "fields": [ "buildings[t5_a2:plots].acct.made", "buildings[t5_a2:plots].acct.eaten", "buildings[t5_a2:plots].acct.revenue",
+    "households.spendPlan[t5_a2][cottagers]", "households.level[t5_a2][cottagers]", "labour.wage[t5_a2][cottagers]", "households.tier[t5_a2]", "markets.price[t5_a2][grain]" ] },
+  "expect": [
+    { "name": "made 55.3846", "expect": "abs(buildings[t5_a2:plots].acct.made@0 - 55.3846) < 0.0001 at week 0" },
+    { "name": "eaten 24.5093", "expect": "abs(buildings[t5_a2:plots].acct.eaten@0 - 24.5093) < 0.0001 at week 0" },
+    { "name": "X = V_plot = 553.846 (24.0 a head-month)", "expect": "abs(households.spendPlan[t5_a2][cottagers]@0 - 553.8462) < 0.0001 at week 0" },
+    { "name": "wage[cottagers] 5.538462", "expect": "abs(labour.wage[t5_a2][cottagers]@0 - 5.538462) < 0.000001 at week 0" },
+    { "name": "plot-bound (tier 0)", "expect": "households.tier[t5_a2] == 0 at week 0" }
+  ],
+  "ledger": "all"
+}

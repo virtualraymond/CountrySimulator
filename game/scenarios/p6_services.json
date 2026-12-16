@@ -1,0 +1,102 @@
+{
+  "about": "P6-paths s.4.3 (R11: runs pinned here; P5-budget owns public runs and money). t5_a0 gets a school (12 jobs = 3 levels), a hospital (16 = 2 levels) and tax offices (22 = 4 levels). places = 150 x 3 = 450; schoolRate = LAW[1] x min(1, places / (LAW[1] x 0.22 x people)) with 1,000k people in t5_a0 = 0.20 x min(1, 450 / (0.20 x 220,000)) = 450 / 220,000 = 0.0020455; hospCover = min(1, 2 x 0.5 x capacity/16 / 3); hospital idles half for weeks 0-25 then all (idle decay of 1 - run); collectCap = 4. Stand-ins for P5-budget (fiscal off): each public building starts with 20,000 cash and lossWeeks -100000 (set at week 1, once the field exists) so the P3 26-loss-week mothball rule never idles it (P5-budget settles public buildings with the treasury). eff = levels x run x staffFill (P4-labour now fills public staff a hair under 1): places and collectCap are checked exactly against staffFill and within 0.1% of the spec numbers (450, 0.0020455, 4).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "init": {
+    "fiscal": false,
+    "pop": false
+  },
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:school",
+        "type": "school",
+        "state": "t5_a0",
+        "capacity": 12,
+        "cash": 20000
+      },
+      {
+        "op": "add",
+        "id": "t5_a0:hospital",
+        "type": "hospital",
+        "state": "t5_a0",
+        "capacity": 16,
+        "cash": 20000
+      },
+      {
+        "op": "add",
+        "id": "t5_a0:tax_offices",
+        "type": "tax_offices",
+        "state": "t5_a0",
+        "capacity": 22,
+        "cash": 20000
+      },
+      {
+        "op": "run",
+        "id": "t5_a0:school",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a0:tax_offices",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a0:hospital",
+        "run": 0.5,
+        "weeks": 26
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 1,
+      "set": {
+        "buildings[t5_a0:school].lossWeeks": -100000,
+        "buildings[t5_a0:hospital].lossWeeks": -100000,
+        "buildings[t5_a0:tax_offices].lossWeeks": -100000
+      }
+    },
+    {
+      "week": 26,
+      "buildings": [
+        {
+          "op": "run",
+          "id": "t5_a0:hospital",
+          "run": 0
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "progress.svc.places[t5_a0]",
+      "progress.svc.schoolRate[t5_a0]",
+      "progress.svc.hospCover[t5_a0]",
+      "progress.svc.collectCap[t5_a0]",
+      "buildings[t5_a0:hospital].capacity",
+      "buildings[t5_a0:hospital].run",
+      "households.pop[t5_a0]",
+      "progress.eff[t5_a0:school]"
+    ]
+  },
+  "expect": [
+    "progress.svc.places[t5_a0] == 150 * progress.eff[t5_a0:school]",
+    "abs(progress.svc.places[t5_a0] - 450) < 0.45",
+    "progress.svc.schoolRate[t5_a0] == progress.svc.places[t5_a0] / (0.22 * households.pop[t5_a0] * 1000)",
+    "abs(progress.svc.schoolRate[t5_a0] - 0.0020455) < 0.000002",
+    "abs(progress.svc.hospCover[t5_a0] - 0.33164) < 0.0005 at week 10",
+    "progress.svc.hospCover[t5_a0] == 0",
+    "abs(buildings[t5_a0:hospital].capacity - 15.4332) < 0.001",
+    "progress.svc.collectCap[t5_a0] == progress.eff[t5_a0:tax_offices]",
+    "abs(progress.svc.collectCap[t5_a0] - 4) < 0.004",
+    "progress.svc.collectCap[t5_a1] == 0"
+  ]
+}

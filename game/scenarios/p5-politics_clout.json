@@ -1,0 +1,28 @@
+{
+  "about": "P5-politics s.5.2 clout worked example on t5_a0 (Property franchise, Unions tolerated, Licensed press, no buildings: Proprietors 60/30/10); week 20 Franchise -> Broad seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all",
+  "start": {
+    "ai": { "nations": [] },
+    "buildings": [
+      { "op": "remove", "id": "t5_a0:farm" }, { "op": "remove", "id": "t5_a0:plantation" }, { "op": "remove", "id": "t5_a0:mill" },
+      { "op": "remove", "id": "t5_a0:wagons" }, { "op": "remove", "id": "t5_a1:farm" }, { "op": "remove", "id": "t5_a1:mill" },
+      { "op": "remove", "id": "t5_a1:ironworks" }, { "op": "remove", "id": "t5_a1:wagons" }, { "op": "remove", "id": "t5_a2:farm" },
+      { "op": "remove", "id": "t5_a2:mill" }, { "op": "remove", "id": "t5_a2:wagons" } ],
+    "laws": { "t5_a": { "franchise": "property_franchise", "combination": "unions_tolerated", "press": "licensed_press" } },
+    "politics": { "fix": {
+      "heads": { "t5_a0": { "*": 0, "farmhands": 600, "hands": 300, "gentry": 10, "proprietors": 10 }, "t5_a1": { "*": 0 }, "t5_a2": { "*": 0 } },
+      "income": { "t5_a0": { "farmhands": 1, "hands": 1.15, "gentry": 20, "proprietors": 30 } },
+      "jobless": { "t5_a0": 0, "t5_a1": 0, "t5_a2": 0 } } }
+  },
+  "events": [ { "week": 20, "laws": { "t5_a": { "franchise": "broad_franchise" } } } ],
+  "print": { "every": "monthly", "fields": [ "politics.clout[t5_a][*]", "politics.law[t5_a][franchise]" ] },
+  "expect": [
+    "abs(politics.clout[t5_a][squires] - 0.36913) <= 1e-4 at week 3",
+    "abs(politics.clout[t5_a][millmasters] - 0.25989) <= 1e-4 at week 3",
+    "abs(politics.clout[t5_a][leagues] - 0.13655) <= 1e-4 at week 3",
+    "abs(politics.clout[t5_a][reform_clubs] - 0.01593) <= 1e-4 at week 3",
+    "politics.clout[t5_a][reform_clubs] < 0.05 at week 3",
+    "abs(politics.clout[t5_a][leagues] - 0.18320) <= 1e-4 at week 25",
+    "abs(politics.clout[t5_a][squires] - 0.35675) <= 1e-4 at week 25"
+  ]
+}

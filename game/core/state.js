@@ -4,6 +4,14 @@
 
 import { hashValue } from './hash.js';
 import { initTrade } from './trade/traders.js';
+import { initBook } from './trade/book.js';
+import { initCards } from './events/cards.js';
+import { initShape as initPeople } from './stages/labour.js';
+import { initShape as initPopShape } from './stages/population.js';
+import { ensureReserves } from './map/reserves.js';
+import { addHeld, addStore } from './market/stocks.js';
+import { initOverseas, OVERSEAS } from './trade/overseas.js';
+import { initHarvest } from './events/harvest.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
 export const START_YEAR = 1836;
@@ -19,6 +27,24 @@ export function dateOf(week, startYear = START_YEAR) {
   while (MONTH_START[month] > weekOfYear) month--;
   const weekOfMonth = weekOfYear - MONTH_START[month];
   return { week, year, month, weekOfYear, weekOfMonth, monthEnd: weekOfMonth === MONTH_WEEKS[month] - 1 };
+}
+
+/**
+ * par0Of(tables, n) -> the nation's 1836 gold value of one unit of its currency (nations row `par0`, P8-map s.4.1;
+ * 1 without one, so test maps keep their numbers). Fixed for the game: local base prices = base ÷ par0 (P8 s.8.4).
+ */
+export function par0Of(tables, n) {
+  const v = tables.nations.rows[n]?.par0;
+  return typeof v === 'number' && v > 0 ? v : 1;
+}
+
+/**
+ * baseOf(world, tables, s, g) -> the local base price of good g in state s (markets.base, P8-map s.8.4): the goods
+ * row basePrice ÷ par0 of the state's nation. Worlds from before markets.base existed read the goods row.
+ */
+export function baseOf(world, tables, s, g) {
+  const b = world.markets.base;
+  return b ? b[s * world.dims.nGoods + g] : (tables.goods.rows[g].basePrice ?? 1);
 }
 
 /** Index of a (state, good) pair in the per-state x good arrays. */
@@ -100,14 +126,22 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     stateNation[s] = n;
   });
 
-  const price = f64();
+  // P8-start s.7 / s.8.4: local base prices = goods base ÷ par0 of the state's nation (par0 = 1 without the column:
+  // test maps unchanged). Prices start at the local base; the start tables (startMarkets) overwrite them below.
+  const par0 = new Float64Array(nNations);
+  for (let n = 0; n < nNations; n++) par0[n] = par0Of(tables, n);
+  const base = f64();
   tables.goods.rows.forEach((g, gi) => {
-    for (let s = 0; s < nStates; s++) price[s * nGoods + gi] = g.basePrice ?? 1;
+    for (let s = 0; s < nStates; s++) base[s * nGoods + gi] = (g.basePrice ?? 1) / par0[stateNation[s]];
   });
+  const price = Float64Array.from(base);
 
-  // Services: base per state (null base = priced from wages; services.js fills it, 1 until then).
+  // Services: base per state (null base = priced from wages; services.js fills it, 1 until then). A fixed table base
+  // is local too (÷ par0, P8 s.8.4).
   const sBase = s64();
-  services.forEach((sv, k) => { for (let s = 0; s < nStates; s++) sBase[s * nServices + k] = sv.basePrice ?? 1; });
+  services.forEach((sv, k) => {
+    for (let s = 0; s < nStates; s++) sBase[s * nServices + k] = sv.basePrice != null ? sv.basePrice / par0[stateNation[s]] : 1;
+  });
 
   const econ = new Int8Array(nNations).fill(ECON.MARKET);
   const ownersCash = new Float64Array(nNations), treasury = new Float64Array(nNations);
@@ -118,13 +152,21 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     treasury[n] = typeof r.treasury === 'number' ? r.treasury : 0;
   });
 
-  const hhCash = new Float64Array(nStates), hhPop = new Float64Array(nStates);
-  tables.states.rows.forEach((r, s) => { hhCash[s] = r.hhCash ?? 0; hhPop[s] = r.pop ?? 0; });
+  // Household money holders: one per state x profession (group g = s x nProf + p; specs/INDEX.md wave 0). The
+  // Phase 1 stand-in keeps each state's money in its pool group s x nProf (households_stub.poolOf).
+  const nProf = Math.max(1, tables.professions?.rows?.length ?? 0);
+  const hhCash = new Float64Array(nStates * nProf), hhPop = new Float64Array(nStates);
+  tables.states.rows.forEach((r, s) => { hhCash[s * nProf] = r.hhCash ?? 0; hhPop[s] = r.pop ?? 0; });
 
   const buildings = (tables.startBuildings?.rows ?? []).map((r) => {
     const s = tables.states.index.get(r.state);
     if (s === undefined) throw new Error(`createWorld: start building "${r.id}" has unknown state "${r.state}"`);
-    return makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
+    const bd = makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
+    // frozen start (P8-start s.6.4): built, working cash, average sales; held goods are set below (stock helpers)
+    if (typeof r.built === 'number') bd.built = r.built;
+    if (typeof r.cash === 'number') bd.cash = r.cash;
+    if (typeof r.sales === 'number') bd.sales = r.sales;
+    return bd;
   });
 
   const world = {
@@ -134,16 +176,23 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     dims: { nStates, nNations, nGoods },
     continent: {},                   // continent-wide items (overseas prices, gold timeline) - Phase 2/3
     alerts: [],                      // { week, kind, ... } for the alerts strip; drained into snapshots
-    states: { nation: stateNation }, // per state; more SoA fields added by owning packages
+    states: {                        // per state; more SoA fields added by owning packages
+      nation: stateNation,
+      // P8-start s.7: farm fertility, base from the states row (fertility, test model farmYield); land works add to it
+      // later (cap 1.6). Production reads it.
+      fertility: Float64Array.from(tables.states.rows, (r) => r.farmYield ?? r.fertility ?? 1),
+    },
     nations: {                       // per nation
       treasury,                      // state stores and (Phase 5) taxes
       ownersCash,                    // Phase 1 owners' pool: building profits in, owners' spending out
+      par0,                          // P8-start: 1836 gold value of a currency unit (fixed; local base = base ÷ par0)
       econ,                          // Economic system law step (ECON); rationing reads it
       planOrder: Array(nNations).fill(null), // Planned economy: null = default priority list (rationing.js)
       decrees: [],                   // Traditional order standing decrees: { nation, good: id, buildingType: id }
       storeOrders: [],               // standing treasury buy orders: { nation, state, good: ids, qtyWeek } (core/stores.js)
     },
     markets: {                       // per state x good
+      base,                          // local base price (P8 s.8.4): goods basePrice ÷ par0[nation]; never changes
       price,
       lastPrice: Float64Array.from(price),
       supply: f64(), demand: f64(),  // this week's sell and buy orders (quantities)
@@ -155,7 +204,10 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
       qty: f64(), inTransit: f64(),  // inTransit = goods on legs (Phase 2)
       store: f64(),                  // state stores owned by the treasury (crown / army stores)
     },
-    flows: { made: f64(), used: f64(), spoiled: f64() }, // this week's totals, zeroed at tick start; spoiled is part of used
+    flows: {                         // this week's totals, zeroed at tick start; spoiled is part of used
+      made: f64(), used: f64(), spoiled: f64(),
+      treasuryOut: new Float64Array(nNations), // treasury spending this week, redemptions excluded (money.pay; P6 feed, P7)
+    },
     mods: { output: f64().fill(1) }, // per state x good output multiplier (harvest shocks, scenarios)
     services: {                      // per state x service (listServices order); never stored
       base: sBase, price: Float64Array.from(sBase), lastPrice: Float64Array.from(sBase),
@@ -165,15 +217,128 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     banks: [],      // Phase 3: { id, nation, gold, loans, deposits, cbDebt, capital } with running totals
     firms: [],      // Phase 3: { id, sector, state, vintage, owner, cash, debt }
     buildings,      // Phase 1: makeBuilding records, dense order = run order
-    households: {   // Phase 1 stand-in (households_stub.js): one pool per state; Phase 4 replaces
-      pop: hhPop, cash: hhCash,
-      budget: new Float64Array(nStates), // this week's spending budget (set before clearing)
+    households: {   // Phase 1 stand-in (households_stub.js); Phase 4 (P4-labour) replaces. Money per group (G = nS x nProf)
+      pop: hhPop,                        // people per state (thousands; test maps: workers)
+      cash: hhCash,                      // per group g = s x nProf + p (HOLDER.HOUSEHOLDS id); stand-in: pool group s x nProf
+      budget: new Float64Array(nStates * nProf), // this week's spending budget per group (set before clearing)
     },
+    setup: { player: -1, difficulty: 1 }, // player nation (-1 = none: every nation is AI) and difficulty (R10; progress_setup)
   };
+  ensureReserves(world, tables);     // P8: states.reserve / reserve0 on maps with deposit reserves (s.7, s.8.3)
+  applyStartGoods(world, tables);    // P8-start s.7: frozen held goods, stores and prices (no-op without start tables)
   // Phase 2 (core/trade/CONTRACTS.md s.5): world.trade, world.legs, nations tariff / par / goldNet, flows shippedIn /
   // shippedOut, services.floor. Trade sectors' start cash is moved out of ownersCash (money unchanged).
   initTrade(world, tables);
+  applyStartTrade(world, tables);    // P8-start s.7: frozen nations' cash, traders' cash and held goods, overseas
+  initBook(world);                   // bilateral trade book (R15; core/trade/book.js)
+  initCards(world);                  // event card store world.events (R9; core/events/cards.js)
+  initPeople(world, tables);         // P4-labour shape (stub: façade stand-in data; specs/INDEX.md s.2 init order)
+  applyStartHouseholds(world, tables); // P8-start s.7: frozen per-group cash, wages, spending reference
+  initPopShape(world, tables);       // P4-population shape (stub: nothing)
+  initHarvest(world, tables);        // P8 events (Q7): harvest quality, weather runs, blights, disasters
   return world;
+}
+
+// ---- P8-start s.7: the frozen 1836 start (tables written by tools/warmup.js). Each step is a no-op without its
+// table, so test maps and the warm-up's stage A (seed tables) are unchanged. Money and goods are set before the first
+// week (no ledger yet); every unit of stock gets its owner through the stock helpers.
+
+const splitId = (id) => { const k = String(id).lastIndexOf(':'); return [String(id).slice(0, k), String(id).slice(k + 1)]; };
+
+/** startBuildings.held, startMarkets price / lastPrice / store (goods) and price / lastPrice (services). */
+function applyStartGoods(world, tables) {
+  const nG = world.dims.nGoods, sb = tables.startBuildings?.rows ?? [];
+  sb.forEach((r, b) => {
+    for (const [gid, q] of Object.entries(r.held ?? {})) {
+      const g = tables.goods.index.get(gid);
+      if (g === undefined) throw new Error(`createWorld: start building "${r.id}" holds unknown good "${gid}"`);
+      addHeld(world, tables, world.buildings[b], g, q);
+    }
+  });
+  const sm = tables.startMarkets?.rows;
+  if (!sm) return;
+  const svc = listServices(tables), nK = svc.length;
+  const kOf = new Map(svc.map((x, k) => [x.id, k]));
+  for (const r of sm) {
+    const [sid, xid] = splitId(r.id);
+    const s = tables.states.index.get(sid);
+    if (s === undefined) throw new Error(`createWorld: startMarkets "${r.id}": unknown state`);
+    const g = tables.goods.index.get(xid);
+    if (g !== undefined && svc[kOf.get(xid)]?.good !== g) {
+      const i = s * nG + g;
+      world.markets.price[i] = r.price;
+      world.markets.lastPrice[i] = r.lastPrice ?? r.price;
+      addStore(world, s, g, r.store ?? 0);
+      continue;
+    }
+    const k = kOf.get(xid);
+    if (k === undefined) throw new Error(`createWorld: startMarkets "${r.id}": unknown good or service`);
+    world.services.price[s * nK + k] = r.price;
+    world.services.lastPrice[s * nK + k] = r.lastPrice ?? r.price;
+    world.services.frozen = 1;       // services.initBases keeps these prices (sets the wage-priced bases only)
+  }
+}
+
+/** startNations (owners', treasury, traders' cash), startMarkets traderHeld, startOverseas. After initTrade. */
+function applyStartTrade(world, tables) {
+  const sn = tables.startNations?.rows;
+  if (sn) {
+    for (const r of sn) {
+      const n = tables.nations.index.get(r.id);
+      if (n === undefined) throw new Error(`createWorld: startNations "${r.id}": unknown nation`);
+      world.nations.ownersCash[n] = r.ownersCash ?? 0;
+      world.nations.treasury[n] = r.treasury ?? 0;
+      world.trade.cash[n] = r.traderCash ?? 0;
+      world.trade.startCash[n] = r.traderCash ?? 0;
+    }
+  }
+  const nG = world.dims.nGoods, nS = world.dims.nStates;
+  for (const r of tables.startMarkets?.rows ?? []) {
+    if (!r.traderHeld) continue;
+    const [sid, gid] = splitId(r.id);
+    const s = tables.states.index.get(sid), g = tables.goods.index.get(gid);
+    for (const [nid, q] of Object.entries(r.traderHeld)) {
+      const n = tables.nations.index.get(nid);
+      if (n === undefined || !(q > 0)) continue;
+      world.trade.held[(n * nS + s) * nG + g] += q;
+      world.stocks.qty[s * nG + g] += q;
+    }
+  }
+  const so = tables.startOverseas?.rows;
+  if (so && tables.overseas_regions) {
+    initOverseas(world, tables, new Float64Array(nG));   // shape and sides from the regions table; values below
+    const o = world.continent.overseas, ri = new Map(tables.overseas_regions.rows.map((x, i) => [x.id, i]));
+    o.purse.fill(0); o.normalPurse.fill(0);
+    for (const r of so) {               // rows '<region>' (purse) and '<region>:<good>' (pool, price, normal)
+      const id = String(r.id), k = id.indexOf(':');
+      const R = ri.get(k < 0 ? id : id.slice(0, k));
+      if (R === undefined) throw new Error(`createWorld: startOverseas "${id}": unknown region`);
+      if (k < 0) { o.purse[R] = r.purse ?? 0; o.normalPurse[R] = r.normalPurse ?? r.purse ?? 0; continue; }
+      const g = tables.goods.index.get(id.slice(k + 1));
+      if (g === undefined) throw new Error(`createWorld: startOverseas "${id}": unknown good`);
+      const i = R * nG + g;
+      o.pool[i] = r.pool ?? 0; o.price[i] = r.price ?? o.price[i]; o.normal[i] = r.normal ?? 0;
+      const ring = o.side[i] > 0 ? o.shipped : o.bought;
+      ring.fill(o.normal[i] / OVERSEAS.RING, i * OVERSEAS.RING, (i + 1) * OVERSEAS.RING);
+    }
+  }
+}
+
+/** startHouseholds: per (state x profession) group cash, wage, spending reference (after initPeople set the shape). */
+function applyStartHouseholds(world, tables) {
+  const sh = tables.startHouseholds?.rows;
+  if (!sh || !world.labour?.wage) return;
+  const H = world.households, L = world.labour, nP = H.cash.length / world.dims.nStates;
+  const ids = L.profIds ?? [];
+  for (const r of sh) {
+    const [sid, pid] = splitId(r.id);
+    const s = tables.states.index.get(sid), p = ids.indexOf(pid);
+    if (s === undefined || p < 0) throw new Error(`createWorld: startHouseholds "${r.id}": unknown state or profession`);
+    const g = s * nP + p;
+    if (typeof r.cash === 'number') H.cash[g] = r.cash;
+    if (typeof r.wage === 'number') { L.wage[g] = r.wage; L.wageMonth[g] = r.wage; L.noted[g] = r.wage; }
+    if (typeof r.spendRef === 'number') H.spendRef[g] = r.spendRef;
+  }
 }
 
 /**

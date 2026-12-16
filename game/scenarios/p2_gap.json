@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin.",
+  "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin. seam-1 (wave 1 join): population off, AI off and unrest held at 0 in every state, so only the trade rule moves this gap: with them on, P4-population moves people, P7 AI bans and guarantees change grain trade, and P5-politics strikes cut the haulage that caps the flow (route.carry), so the gap settles near 45-57% instead of freight + 3%.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -34,7 +34,21 @@
           "weeks": 26
         }
       }
-    ]
+    ],
+    "ai": {
+      "nations": []
+    },
+    "politics": {
+      "fix": {
+        "unrest": {
+          "t5_a0": 0,
+          "t5_a1": 0,
+          "t5_a2": 0,
+          "t5_b3": 0,
+          "t5_b4": 0
+        }
+      }
+    }
   },
   "events": [
     {
@@ -131,5 +145,8 @@
       "name": "no goods or money leak",
       "expect": "ledger.breaks == 0 always"
     }
-  ]
+  ],
+  "init": {
+    "pop": false
+  }
 }

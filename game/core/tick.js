@@ -13,22 +13,35 @@ import { runFinanceStage } from './stages/finance.js';
 import { runInvestmentStage } from './stages/investment.js';
 import { COMMANDS } from './commands/index.js';
 import { initFinance } from './finance/banks.js';
+import { runLabour } from './stages/labour.js';
+import { runPopulation, initPop } from './stages/population.js';
+import { runPolitics, initPolitics } from './stages/politics.js';
+import { runResearch, initResearch } from './stages/research.js';
+import { initProgress } from './stages/progress.js';
+import { runAi, initAi } from './stages/ai.js';
+import { initFiscal } from './fiscal/index.js';
+import { roll as rollBook } from './trade/book.js';
 
-const noop = () => {};
+/** Politics slot (month end, specs/INDEX.md s.2 stage 9): trade book roll -> research -> politics. */
+function runPoliticsSlot(ctx) {
+  rollBook(ctx.world, ctx.date.month);
+  runResearch(ctx);
+  runPolitics(ctx);
+}
 
 // cadence: 'weekly' every week; 'monthly' on the last week of each month (date.monthEnd);
 // 'staggered' every week, and the stage itself handles nation i when i % 4 === date.weekOfMonth % 4.
 export const STAGES = Object.freeze([
   { id: 'production', cadence: 'weekly', phase: 1, run: runProduction },    // harvest and production, upkeep
-  { id: 'labour', cadence: 'weekly', phase: 4, run: noop },        // wages and hiring
+  { id: 'labour', cadence: 'weekly', phase: 4, run: runLabour },   // wages and hiring
   { id: 'freight', cadence: 'weekly', phase: 2, run: runFreightStage }, // freight and trade flows
   { id: 'clearing', cadence: 'weekly', phase: 1, run: runClearing },      // state market clearing, inputs before outputs
   { id: 'households', cadence: 'weekly', phase: 1, run: runHouseholds },    // household buying
   { id: 'finance', cadence: 'weekly', phase: 3, run: runFinanceStage },       // interest, repayments, defaults, confidence, panics
   { id: 'investment', cadence: 'weekly', phase: 3, run: runInvestmentStage },    // investment and construction
-  { id: 'population', cadence: 'monthly', phase: 4, run: noop },
-  { id: 'politics', cadence: 'monthly', phase: 5, run: noop },     // politics and laws
-  { id: 'ai', cadence: 'staggered', phase: 7, run: noop },         // AI desks
+  { id: 'population', cadence: 'monthly', phase: 4, run: runPopulation },
+  { id: 'politics', cadence: 'monthly', phase: 5, run: runPoliticsSlot }, // trade book roll, research, politics and laws
+  { id: 'ai', cadence: 'staggered', phase: 7, run: runAi },        // AI desks
 ].map(Object.freeze));
 
 // Player and AI commands: { kind, nation, args, seq }. Handlers: kind -> (ctx, cmd) => void.
@@ -36,13 +49,23 @@ export const STAGES = Object.freeze([
 export const COMMAND_HANDLERS = { ...COMMANDS };
 
 /**
- * createSim({ tables, tablesHash, seed, startYear, finance = true }) -> sim = { tables, tablesHash, world, rng, inbox }
+ * createSim({ tables, tablesHash, seed, startYear, finance = true, fiscal = true, pop = true })
+ *   -> sim = { tables, tablesHash, world, rng, inbox }
  * finance: Phase 3 banks, credit, currencies and investment (banks.initFinance, CONTRACTS s.6); false runs the
  * Phase 1-2 economy (fixed money, owners cover losses), as the Phase 1-2 golden traces and samples were recorded.
+ * Init order (specs/INDEX.md s.2): initFinance -> initFiscal (finance on and fiscal) -> initResearch -> initPolitics
+ * (law mirrors, R8) -> initPop (pop) -> initProgress -> initAi.
  */
-export function createSim({ tables, tablesHash, seed, startYear, finance = true }) {
+export function createSim({ tables, tablesHash, seed, startYear, finance = true, fiscal = true, pop = true }) {
   const world = createWorld(tables, { startYear }), rng = createRng(seed);
-  if (finance && tables.nations?.rows?.length) initFinance(world, tables, rng);
+  const fin = finance && tables.nations?.rows?.length;
+  if (fin) initFinance(world, tables, rng);
+  if (fin && fiscal) initFiscal(world, tables);
+  initResearch(world, tables);
+  initPolitics(world, tables);
+  if (pop) initPop(world, tables, rng);
+  initProgress(world, tables);
+  initAi(world, tables, rng);
   return { tables, tablesHash, world, rng, inbox: [] };
 }
 
@@ -61,8 +84,10 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
     tables, world, rng, date,
     scratch: {},   // per-week working data shared between stages (never saved; saves happen between weeks)
     observe,       // read-only harness hooks (runWeek option); null in the game
+    handlers,      // the command handlers in force (card timers run commands through them)
     reason(rec) { reasons.push({ week: world.week, ...rec }); },
     alert(a) { world.alerts.push({ week: world.week, ...a }); },
+    issue(cmd) { sim.inbox.push({ ...cmd, src: cmd.src ?? 'ai' }); }, // AI desks: applied at stage 0 next week
   };
 
   const commands = sim.inbox.splice(0);

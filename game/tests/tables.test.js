@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkTables, check, checkPartial } from '../tables/check.js';
-import { SCHEMAS, CONTENT_TABLES, MAP_TABLES } from '../tables/schemas/index.js';
+import { SCHEMAS, CONTENT_TABLES, MAP_TABLES, START_TABLES } from '../tables/schemas/index.js';
 import { parseMarkdown, qtyList, staffList, num, techIds, slug, convertAll, tableJson, DEFAULTS } from '../tools/md2json.js';
 import { loadTables } from '../data/load.js';
 
@@ -64,7 +64,7 @@ test('schemas: one per table named in the build plan, plus nations', () => {
     assert.ok(SCHEMAS[n], `schema for ${n}`);
     assert.equal(SCHEMAS[n].table, n);
   }
-  assert.deepEqual([...CONTENT_TABLES, ...MAP_TABLES].sort(), Object.keys(SCHEMAS).sort());
+  assert.deepEqual([...CONTENT_TABLES, ...MAP_TABLES, ...START_TABLES].sort(), Object.keys(SCHEMAS).sort()); // P8-start: START_TABLES
 });
 
 test('checker: a clean set passes with no errors', () => {

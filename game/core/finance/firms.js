@@ -8,8 +8,10 @@
 
 import { HOLDER, pay, cashCell } from '../money.js';
 import { makeBuilding } from '../state.js';
-import { wageWeek } from '../households_stub.js';
+import { wageWeek } from '../households.js';
+import { labourParams } from '../labour/params.js';
 import * as banks from './banks.js';
+import { lineOf, bookSpend, isPublicRow } from '../fiscal/budget.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
 export const FIRM = Object.freeze({
@@ -74,8 +76,9 @@ export function unitBuildCost(world, tables, type, s, { base = false } = {}) {
     crew = row.buildLabourWeeks ?? 0;
     mats = row.buildIron ? [{ good: 'iron', qty: row.buildIron }] : [];
   }
-  const hands = tables.professions?.index?.get('hands') ?? -1;
-  let cost = crew * wageWeek(world, tables, s, hands);
+  // crew cost CREW x the Hands wage (P4-labour s.4.5: CREW 20 full tables, 1 in the test model)
+  const LP = labourParams(tables);
+  let cost = crew * LP.CREW * wageWeek(world, tables, s, LP.ha);
   for (const m of mats) cost += m.qty * priceOf(m.good);
   return cost;
 }
@@ -182,6 +185,13 @@ export function cover(ctx, b, amount) {
   const bd = world.buildings[b];
   const n = world.states.nation[bd.state];
   const own = ownerOf(world, bd);
+  if (world.fiscal && own.type === HOLDER.TREASURY) {
+    // P5-budget s.5.4: the treasury covers a state-owned building in full (it may go below 0: deficit bonds at 6.4),
+    // never an overdraft; booked on the building's budget line.
+    pay(world, HOLDER.TREASURY, own.id, HOLDER.BUILDING, b, amount);
+    bookSpend(world, own.id, lineOf(ctx.tables, bd), amount);
+    return amount;
+  }
   let left = amount;
   const c = cashCell(world, own.type, own.id);
   const fromOwners = Math.min(left, Math.max(0, c.obj[c.key]));
@@ -239,6 +249,7 @@ export function weekly(ctx) {
   const B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
+    if (bd.plot) continue;                                   // Cottagers' plots are no firm (P4-labour s.2)
     if (bd.closed || bd.mothballed || !(bd.run > 0) || !(bd.capacity > 0)) { bd.lossWeeks = 0; continue; }
     bd.lossWeeks = bd.acct.profit < 0 ? (bd.lossWeeks ?? 0) + 1 : 0;
     if (bd.lossWeeks >= FIRM.MOTHBALL_WEEKS) {
@@ -255,7 +266,7 @@ export function weekly(ctx) {
   const monthStart = world.week - (ctx.date.weekOfMonth ?? 0);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (bd.closed) continue;
+    if (bd.closed || bd.plot) continue;
     const had = monthArrears(world, bd, monthStart);
     bd.missedMonths = missedStep(bd.missedMonths ?? 0, had);
     if (had) {
@@ -270,7 +281,7 @@ export function weekly(ctx) {
   }
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (!bd.closed && shouldScrap(bd.capacity, bd.built, bd.run)) scrap(ctx, b);
+    if (!bd.closed && !bd.plot && shouldScrap(bd.capacity, bd.built, bd.run)) scrap(ctx, b);
   }
   const S = world.sites ?? [];
   for (let i = 0; i < S.length; i++) {
@@ -351,7 +362,8 @@ export function abandonSite(ctx, i) {
   const loan = loanById(world, site.loanId);
   const L = owed(loan);
   if (L > 0) banks.writeOff(ctx, loan, L, 'abandon');
-  if (site.cash > 0) pay(world, HOLDER.SITE, i, HOLDER.OWNERS, site.owner, site.cash);
+  // P5-budget: the cash goes back to whoever funded the site (treasury for works / state sites)
+  if (site.cash > 0) pay(world, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);
   site.done = true;
   site.abandoned = true;
   ctx.reason({
@@ -378,6 +390,14 @@ export function openVintage(ctx, i) {
   bd.vintage = world.week;
   bd.book = site.cost;
   bd.ownerNation = site.owner;
+  if (site.ownerType !== undefined) {               // P5-budget s.5.4: works / state sites open TREASURY-owned (R11)
+    bd.ownerType = site.ownerType;
+    bd.purpose = site.purpose;
+  }
+  if (world.fiscal) {
+    bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
+    if (isPublicRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
+  }
   const loan = loanById(world, site.loanId);
   if (loan) {
     loan.kind = 'term'; loan.bType = HOLDER.BUILDING; loan.bId = b;

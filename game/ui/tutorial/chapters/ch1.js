@@ -1,0 +1,32 @@
+// Tutorial chapter 1: Feed your people (specs/P9-screens.md s.11; TUT ch1). Live numbers; the ledger's old
+// "£0.04 rounding" is shown as its real lines: traders' margin and the gap above landed cost.
+import { on, command, count, cell, ownSum, live } from '../runner.js';
+
+const ID = 'price:jorosum:grain';
+export default {
+  id: 1, title: 'Feed your people', needs: [], skips: 1,
+  steps: [
+    { id: 'overlay', showMe: '#nav [data-open="map"]', tick: on('overlay', (p) => p.id === 'prices' && p.good === 'grain'),
+      card: (c) => `Bread is dear in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices overlay and choose grain to see where it is cheap and where it is dear.` },
+    { id: 'tip', tick: on('tip', (p) => p.explainId === ID),
+      card: 'Hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
+    { id: 'pin', tick: on('pin', (p) => p.explainId === ID),
+      card: "Click the price to pin its ledger in the Explain drawer. Look for the traders' margin and the gap above the landed cost: each is a named line of its own." },
+    { id: 'build', owed: 'build command', tick: count(command('build', (a) => a.type === 'farm'), 2),
+      card: 'Build two farms in your own states so Jorosum is fed from home.' },
+    { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),
+      card: 'In the drawer, follow the freight link from the price to its route: the breadcrumb shows where you came from.' },
+  ],
+  success: {
+    check: () => true,
+    table: [
+      { label: 'Grain price in Jorosum', icon: 'g-grain', unit: 'money', value: (c) => cell(c, 'price', 'jorosum', 'grain') },
+      { label: 'Grain made in Cascoren a week', icon: 'g-grain', unit: 'qty', value: (c) => ownSum(c, 'made', 'grain') },
+    ],
+  },
+  learned: [
+    'The Prices overlay compares every state with the median price of the good.',
+    'A price tooltip is a ledger whose lines add up to the price exactly.',
+    "Imported goods carry freight, the traders' margin and any gap above the landed cost.",
+  ],
+};

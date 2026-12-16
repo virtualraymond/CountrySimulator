@@ -1,25 +1,32 @@
-// Worker message protocol (shared by worker/sim.worker.js, the main-thread fallback and ui/).
+// Worker message protocol (shared by worker/worker.js, the main-thread fallback and ui/).
 // Every message is a plain object { type, ... }. Typed arrays in snapshots are sent as transferables.
-// Full description: ARCHITECTURE.md, "Worker message protocol".
+// Full description: ARCHITECTURE.md s.8 and specs/P9-screens.md s.2 (protocol 2).
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 // Main thread -> worker
 export const IN = Object.freeze({
-  INIT: 'init',       // { seed, startYear, sources: [tablesUrl, mapUrl] }      -> READY
+  INIT: 'init',       // { seed, startYear, sources: [tablesUrl, mapUrl], nation?, envelope?, checks? } -> READY
   COMMAND: 'command', // { cmd: { kind, nation, args } }  queued, applied at the start of the next week
   RUN: 'run',         // { speed }  weeks per second, 0 = paused
   STEP: 'step',       // { weeks }  run this many weeks now, then pause
-  DETAIL: 'detail',   // { what, id, reqId }  full detail for one screen (Why? trail, building page) -> DETAIL
+  DETAIL: 'detail',   // { what, id, args, reqId }  answered between weeks, in arrival order (at most 20 queued) -> DETAIL
   SAVE: 'save',       // { reqId }  -> SAVED
   LOAD: 'load',       // { envelope }  -> READY or ERROR
 });
 
 // Worker -> main thread
 export const OUT = Object.freeze({
-  READY: 'ready',       // { protocol, tablesHash, dims, week, date, full }  full = first full snapshot
-  SNAPSHOT: 'snapshot', // { week, date, arrays: { price, stock, ... }, alerts, reasons, timing: { msWeek } }
+  READY: 'ready',       // { protocol, tablesHash, dims, week, date, full, me, static, month, history, ids, ... }
+  SNAPSHOT: 'snapshot', // { week, date, arrays, cont, alerts, reasons, timing, month? (month end), lists? (on change) }
   DETAIL: 'detail',     // { reqId, what, id, data }
   SAVED: 'saved',       // { reqId, envelope }
-  ERROR: 'error',       // { message, where, week, breaks? }  ledger breaks carry their Break[]
+  ERROR: 'error',       // { message, where, week, reqId?, breaks? }  ledger breaks carry their Break[]
 });
+
+/** Detail kinds answered by worker/detail.js (P9 s.4). */
+export const DETAIL_KINDS = Object.freeze(['explain', 'why', 'series', 'overlay', 'building', 'state', 'route',
+  'preview', 'tech', 'reasons']);
+
+/** Most detail requests held at once; older ones are dropped with an error 'busy'. */
+export const DETAIL_QUEUE_MAX = 20;

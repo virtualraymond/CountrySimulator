@@ -1,0 +1,71 @@
+{
+  "about": "P5-budget s.5.3 repayment and issue_bond: treasury set to 1,000,000; unemployment pinned at 4% (a good year: avg12 < 5%, works off); fiscal.auto 1 (t5_a is the player so P7 does not act). Week 0 issue_bond 30,000 10-year. Each month end R = min(pace 1.5% x debt, treasury - 13 weeks of spending): 12 repayments, debt 30,000 x 0.985^12 = 25,024; redeemEarly dearest first; reason repay_start once; no default.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "setup": {
+      "player": "t5_a"
+    },
+    "set": {
+      "nations.treasury[t5_a]": 1000000,
+      "fiscal.auto[t5_a]": 1,
+      "fiscal.uOverride[t5_a0]": 0.04,
+      "fiscal.uOverride[t5_a1]": 0.04,
+      "fiscal.uOverride[t5_a2]": 0.04
+    },
+    "commands": [
+      {
+        "kind": "issue_bond",
+        "nation": "t5_a",
+        "args": {
+          "face": 30000,
+          "kind": "10y"
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "bonds.debt[t5_a]",
+      "fiscal.spendTotal[t5_a][repay]",
+      "fiscal.repaying[t5_a]",
+      "nations.treasury[t5_a]"
+    ],
+    "reasons": {
+      "kinds": [
+        "budget"
+      ],
+      "limit": 4
+    }
+  },
+  "expect": [
+    {
+      "name": "bond sold at week 0",
+      "expect": "bonds.debt[t5_a] == 30000 at week 0"
+    },
+    {
+      "name": "12 repayments of 1.5%: 30,000 x 0.985^12",
+      "expect": "abs(bonds.debt[t5_a] / 25023.95905022631 - 1) <= 0.001"
+    },
+    {
+      "name": "repaid = 30,000 - debt",
+      "expect": "abs(fiscal.spendTotal[t5_a][repay] - (30000 - bonds.debt[t5_a])) <= 0.01"
+    },
+    {
+      "name": "repay_start once",
+      "expect": "reasons.budget.repay_start == 1"
+    },
+    {
+      "name": "no default for t5_a",
+      "expect": "nations.lastDefault[t5_a] < 0"
+    },
+    {
+      "name": "no default card for t5_a",
+      "expect": "fiscal.defaultOpen[t5_a] == -1 always"
+    }
+  ],
+  "ledger": "all"
+}

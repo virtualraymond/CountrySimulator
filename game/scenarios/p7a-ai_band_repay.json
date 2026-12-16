@@ -1,0 +1,110 @@
+{
+  "about": "P7a Treasury desk (P7-ai s.4.1-4.2): t5_a AI, Bullion (cash band B 1.6), S fixed at 1,000/wk by the override -> band 20,800 - 41,600 (surplus above 62,400). The AI reads jobless 0.04 (override; P4 gives t5_a ~21% in this map, which would make it a bad year: pace 0). No ruling group (ai.lead pinned to none over P5-politics, so B stays 1.6). A good year: set_repay { pace 0.015, keep 13 x 1.6 = 20.8 weeks } at week 0, repaid by P5-budget at each month end (weeks 3, 7, 12): debt@12 = debt@0 x 0.985^3. Treasury 90,000 (the spec says 80,000; P5-budget's real spending, about 1,500 a week here, would take 80,000 under the 62,400 surplus line by week 12) sits in 'surplus' 13 weeks -> repay_now { cash - hi } at week 12, paid by P5-budget at the next month end (week 16; spec s.4.2 said next bonds.weekly, R14 moved repayment to 6.3b month end) -> debt 0.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "bonds": [
+      {
+        "nation": "t5_a",
+        "face": 20000
+      }
+    ],
+    "set": {
+      "nations.treasury[t5_a]": 90000
+    },
+    "ai": {
+      "nations": [
+        "t5_a"
+      ],
+      "archetype": {
+        "t5_a": "bullion_state"
+      },
+      "spendOverride": {
+        "t5_a": 1000
+      },
+      "override": {
+        "t5_a": {
+          "jobless": 0.04
+        }
+      },
+      "lead": {
+        "t5_a": null
+      }
+    }
+  },
+  "print": {
+    "every": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      7,
+      8,
+      11,
+      12,
+      13,
+      15,
+      16,
+      17,
+      30,
+      51
+    ],
+    "fields": [
+      "ai.band[t5_a]",
+      "ai.bandLo[t5_a]",
+      "ai.bandHi[t5_a]",
+      "ai.surplusWeeks[t5_a]",
+      "nations.treasury[t5_a]",
+      "bonds.debt[t5_a]",
+      "fiscal.pace[t5_a]"
+    ],
+    "reasons": {
+      "kinds": [
+        "ai"
+      ],
+      "limit": 10
+    }
+  },
+  "expect": [
+    {
+      "name": "band low 13 x 1,000 x 1.6 from week 0",
+      "expect": "ai.bandLo[t5_a] == 20800 from week 0"
+    },
+    {
+      "name": "band high 26 x 1,000 x 1.6 from week 0",
+      "expect": "ai.bandHi[t5_a] == 41600 from week 0"
+    },
+    {
+      "name": "pace 0.015 issued at week 0",
+      "expect": "ai.repayPace[t5_a] == 0.015 at week 0"
+    },
+    {
+      "name": "three month-end repayments: debt@12 = debt@0 x 0.985^3 (+-0.1%)",
+      "expect": "abs(bonds.debt[t5_a]@12 / bonds.debt[t5_a]@0 - 0.985*0.985*0.985) <= 0.001 at week 12"
+    },
+    {
+      "name": "13 weeks in surplus by week 11 (counter 12 after week 11)",
+      "expect": "ai.surplusWeeks[t5_a] == 12 at week 11"
+    },
+    {
+      "name": "repay_now issued once at week 12",
+      "expect": "reasons.ai.repay == 1 at week 12"
+    },
+    {
+      "name": "surplus repayment clears the debt at the next month end",
+      "expect": "bonds.debt[t5_a] <= 1e-6 at week 16"
+    },
+    {
+      "name": "set_repay issued once (on change only)",
+      "expect": "reasons.ai.repay_pace == 1 at end"
+    },
+    {
+      "name": "keep sent in weeks of spending: 13 x 1.6",
+      "expect": "ai.repayKeep[t5_a] == 20.8 at end"
+    }
+  ],
+  "ledger": "all"
+}

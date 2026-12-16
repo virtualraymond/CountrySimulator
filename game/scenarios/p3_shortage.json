@@ -1,9 +1,10 @@
 {
-  "about": "Phase 3 (e) input shortage, money.md s.6 (R4 rule: investors see input shortages before building): the same set-up as p3_shortage_base.json (incl. the treasury's iron orders, 30 a week in each state), but iron is rationed: no iron stock in t5_a0 / t5_a2 and no iron made in t5_a (output x 0). Sites' iron orders go unfilled, the fill rate falls and the price climbs to the ceiling, the shortage signal max(1 - fill, (price/base - 1.4)/0.35) reaches 1 and halves expected returns (x (1 - 0.5 x signal)): farms at ~0.18 fall under the hurdle -> fewer project starts than the baseline, 'hold' records with the shortage reason.",
+  "about": "Phase 3 (e) input shortage, money.md s.6 (R4 rule: investors see input shortages before building): the same set-up as p3_shortage_base.json (incl. the treasury's iron orders, 30 a week in each state), but iron is rationed: no iron stock in t5_a0 / t5_a2 and no iron made in t5_a (output x 0). Sites' iron orders go unfilled, the fill rate falls and the price climbs to the ceiling, the shortage signal max(1 - fill, (price/base - 1.4)/0.35) reaches 1 and halves expected returns (x (1 - 0.5 x signal)): farms at ~0.18 fall under the hurdle -> fewer project starts than the baseline, 'hold' records with the shortage reason. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
   "map": "test5",
   "seed": 1,
   "years": 1,
   "start": {
+    "ai": { "nations": [] },
     "buildings": [
       {
         "op": "add",

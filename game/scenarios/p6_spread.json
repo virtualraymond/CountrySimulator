@@ -1,0 +1,43 @@
+{
+  "about": "P6-research s.3/s.9: spread from a neighbour that knows the tech (6%), scaled by absorption min(1, literacy% / 60) seam-1: pop off, so research.lit stays the scenario knob (R6: with P4-population on it is refreshed from people.literacy).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "techTable": "full",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "techs": {
+      "t5_b": [
+        "T-25"
+      ]
+    }
+  },
+  "events": [
+    {
+      "week": 0,
+      "set": {
+        "research.lit[t5_a0]": 0.6,
+        "research.lit[t5_a1]": 0.6,
+        "research.lit[t5_a2]": 0.6
+      }
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "research.cost[t5_a][T-25]",
+      "research.spread[t5_a][T-25]",
+      "research.cost[t5_b][T-25]"
+    ]
+  },
+  "expect": [
+    "research.cost[t5_a][T-25] == 1455 at start",
+    "research.cost[t5_a][T-25] <= 1410 at week 3",
+    "research.cost[t5_a][T-25] >= 900 at week 3",
+    "research.cost[t5_b][T-25] == 0 always"
+  ],
+  "init": {
+    "pop": false
+  }
+}

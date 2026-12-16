@@ -1,0 +1,31 @@
+{
+  "about": "P7b Treasury works switch (P7-ai s.4.3, R21, Q2): t5_a AI (Standard: lag 4 weeks), no ruling group (worksOn 0.07). The AI reads jobless 0.04 at the start, 0.072 from week 4 to 29, 0.05 from week 30 (scenario override). On: jobless > 0.07 held 4 Treasury runs (weeks 4-7) -> set_works { on, level min(1 + k, cap) = 1 (granary weak 0.10, Frugal cap 1.0) } at week 7; off: < 0.055 held weeks 30-33 -> set_works { on: false } at week 33. P5-budget applies the command at the start of the next week (fiscal.works).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": { "nations": ["t5_a"], "difficulty": "standard", "lead": { "t5_a": null }, "override": { "t5_a": { "jobless": 0.04 } } }
+  },
+  "events": [
+    { "week": 4, "ai": { "override": { "t5_a": { "jobless": 0.072 } } } },
+    { "week": 30, "ai": { "override": { "t5_a": { "jobless": 0.05 } } } }
+  ],
+  "print": {
+    "every": [3, 4, 5, 6, 7, 8, 29, 30, 32, 33, 34, 51],
+    "fields": ["ai.worksOn[t5_a]", "ai.worksWeeks[t5_a]", "fiscal.works[t5_a]", "fiscal.level[t5_a][works]", "nations.treasury[t5_a]", "bonds.debt[t5_a]"],
+    "reasons": { "kinds": ["ai"], "limit": 6 }
+  },
+  "expect": [
+    { "name": "off before the trigger has held 4 weeks", "expect": "ai.worksOn[t5_a] == 0 at week 6" },
+    { "name": "on at week 7 (weeks 4-7 above 0.07)", "expect": "ai.worksOn[t5_a] == 1 at week 7" },
+    { "name": "P5-budget applies it next week", "expect": "fiscal.works[t5_a] == 1 at week 8" },
+    { "name": "works level 1 (min(1 + 0.10, Frugal cap 1.0))", "expect": "fiscal.level[t5_a][works] == 1 at week 8" },
+    { "name": "still on at week 32 (3 weeks under 0.055)", "expect": "ai.worksOn[t5_a] == 1 at week 32" },
+    { "name": "off at week 33 (weeks 30-33 under 0.055)", "expect": "ai.worksOn[t5_a] == 0 at week 33" },
+    { "name": "P5-budget switches it off next week", "expect": "fiscal.works[t5_a] == 0 at week 34" },
+    { "name": "two switch reasons only", "expect": "reasons.ai.works_on + reasons.ai.works_off == 2 at end" },
+    { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
+  ],
+  "ledger": "all"
+}

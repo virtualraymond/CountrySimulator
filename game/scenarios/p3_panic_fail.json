@@ -1,4 +1,5 @@
 {
+  "init": { "fiscal": false },
   "about": "Phase 3 (b) bank failure, money.md s.9: t5_b's banks hold capital just above the 8% yardstick (14,000 on a 167,000 loan book). A 7,000 write-off at week 10 passes 1/3 of normal capital -> Panic at the week-12 month end (confidence <= 10). In the Panic the banks double repayments (conf < 30); the mill's surplus cannot carry the doubled 140,000 loan -> arrears, 3 missed month ends -> bankrupt, the bank writes off the rest -> capital < 0 -> ONE failure: one deposit cut sized to bring capital back to 1.6% of deposits (capped at 30%), owners recapitalise, 26-week lending freeze, no second failure within 24 months (a second loss at week 46 leaves capital < 0 without a second failure).",
   "map": "test5",
   "seed": 1,

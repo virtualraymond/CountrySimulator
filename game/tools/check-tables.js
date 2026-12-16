@@ -29,7 +29,7 @@ function byTable(list) {
 
 const esc = (s) => s.replace(/\|/g, '\\|');
 
-export function renderReport({ errors, warnings, problems, counts, hash, date }) {
+export function renderReport({ errors, warnings, problems, counts, hash, date, mapEdits = [] }) {
   const L = [];
   L.push('# Table check report');
   L.push('');
@@ -73,16 +73,27 @@ export function renderReport({ errors, warnings, problems, counts, hash, date })
     for (const p of problems) L.push(`| ${p.where} | ${esc(p.reason)} |`);
   }
   L.push('');
+  // P8-map (specs/P8-map-start.md s.5): every hand edit the converter applied after map.md.
+  L.push('## 4. Map hand edits applied (`map_edits.md`)');
+  L.push('');
+  if (!mapEdits.length) L.push('None.');
+  else {
+    L.push('| Region | Target | Field | Value | Why | Where |');
+    L.push('|---|---|---|---|---|---|');
+    for (const e of mapEdits) L.push(`| ${esc(e.region)} | ${esc(e.target)} | ${esc(e.field)} | ${esc(e.value)} | ${esc(e.why)} | ${e.source} |`);
+  }
+  L.push('');
   return L.join('\n');
 }
 
 async function main(argv) {
   const convert = !argv.includes('--no-convert');
   const report = !argv.includes('--no-report');
-  let problems = [];
+  let problems = [], mapEdits = [];
   if (convert) {
     const res = await convertAll(DEFAULTS.design);
     problems = res.problems;
+    mapEdits = res.mapEdits ?? [];
     await writeTables(res.tables, DEFAULTS.out, CONTENT_TABLES);
     await writeTables(res.tables, DEFAULTS.mapOut, MAP_TABLES);
   }
@@ -91,7 +102,7 @@ async function main(argv) {
   const counts = Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.rows.length]));
   if (report) {
     const date = new Date().toISOString().slice(0, 10);
-    await writeFile(REPORT, renderReport({ errors, warnings, problems, counts, hash, date }));
+    await writeFile(REPORT, renderReport({ errors, warnings, problems, counts, hash, date, mapEdits }));
   }
   console.log(`check-tables: ${errors.length} errors, ${warnings.length} warnings, ${problems.length} converter problems; tables hash ${hash}`);
   if (report) console.log(`report: ${path.relative(GAME, REPORT)}`);

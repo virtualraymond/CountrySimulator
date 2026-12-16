@@ -11,6 +11,7 @@
 
 import { SCHEMAS } from './schemas/index.js';
 import { checkRow } from './schema.js';
+import { mapChecks } from './map-checks.js';
 
 const EXPECTED_COUNTS = { professions: 11, techs: 124, interest_groups: 6, difficulty: 3 };
 const EXPECTED_LAW_GROUPS = 17;
@@ -160,6 +161,13 @@ export function checkTables(tables, { partial = false, schemas = SCHEMAS } = {})
       const count = R('states').filter((s) => s.nation === n.id).length;
       if (n.stateCount !== undefined && count !== n.stateCount) warnings.push(`${L('nations', n)}: says ${n.stateCount} states, the state list has ${count}`);
     }
+  }
+
+  // Full map checks C1-C12 (specs/P8-map-start.md s.4.6; only with the sea_zones table, i.e. data/aurelith).
+  if (rows.sea_zones) {
+    const m = mapChecks(R);
+    errors.push(...m.errors);
+    warnings.push(...m.warnings);
   }
 
   // Interest groups: leanings per profession add to 100.

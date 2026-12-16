@@ -10,7 +10,10 @@ import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
 import { recipeOf } from '../production.js';
 import { listServices } from '../state.js';
-import { wageWeek } from '../households_stub.js';
+import { wageWeek } from '../households.js';
+import { labourParams } from '../labour/params.js';
+import { siteFill, donors, payToGroup } from '../labour/market.js';
+import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 
@@ -139,8 +142,25 @@ const typeRows = (tables) => tables.buildings?.rows ?? [];
 const isTestModel = (row) => typeof row.output === 'string';
 
 /** crewPerUnit(row): crew-weeks per unit of capacity (full tables build.crewWeeks; test model buildLabourWeeks). */
-function crewPerUnit(row) {
+export function crewPerUnit(row) {
   return isTestModel(row) ? (row.buildLabourWeeks ?? 0) : (row.build?.crewWeeks ?? 0);
+}
+
+/**
+ * projectCost(ctx, type, s, size) -> cost of a project of `size` units of `type` in state s (P5-budget works sites):
+ * the owners' cost per unit of candidates() = (crews x crew wage + materials at the 12-month mean price ÷
+ * max(0.2, last fill)) x 1.1, times size.
+ */
+export function projectCost(ctx, type, s, size) {
+  const { world, tables } = ctx, inv = world.invest, nG = world.dims.nGoods;
+  const row = typeRows(tables)[tables.buildings.index.get(type)];
+  let cost = crewPerUnit(row) * crewWage(world, tables, s);
+  for (const mt of matPerUnit(tables, row)) {
+    const i = s * nG + mt.g;
+    const price = inv?.avgPrice?.[i] ?? world.markets.price[i];
+    cost += mt.q * price / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
+  }
+  return cost * INVEST.COST_MARKUP * size;
 }
 
 /** matPerUnit(tables, row) -> [{ g, id, q }] materials per unit of capacity (goods only, table order). */
@@ -162,10 +182,13 @@ function matPerUnit(tables, row) {
   return out;
 }
 
-/** crewWage(world, tables, s): money per crew-week in state s. */
+/**
+ * crewWage(world, tables, s): money per crew-week in state s = CREW x the Hands wage (P4-labour s.4.5: CREW 20 full
+ * tables, 1 in the test model; no Hands profession: the generic wage).
+ */
 function crewWage(world, tables, s) {
-  const p = tables.professions?.index?.get(HANDS_ID);
-  return p === undefined ? wageWeek(world, tables, s, -1) : CREW_UNITS * wageWeek(world, tables, s, p);
+  const LP = labourParams(tables);
+  return LP.ha < 0 ? wageWeek(world, tables, s, -1) : LP.CREW * wageWeek(world, tables, s, LP.ha);
 }
 
 /** buildable(world, tables, n, s, row): the owners' pool of n may build this type in state s now. */
@@ -413,6 +436,7 @@ function foreignOk(ctx, m, n) {
   const { world, tables } = ctx;
   if ((world.nations.banking?.[m] ?? banks.BANKING.CHARTERED) === banks.BANKING.NONE) return false;
   if (world.credit?.controls?.[m] || world.credit?.controls?.[n]) return false;
+  if (!HOOKS.lendOpen(world, m, n)) return false;            // P5-politics relations / embargo (default open)
   return hasTech(world, tables, m, GATE.LEND_ABROAD);
 }
 
@@ -430,7 +454,7 @@ export function candidates(ctx, n) {
   const conf = confOf(world, n);
   const confK = INVEST.CONF_BASE + INVEST.CONF_K * clamp(conf, 0, 100) / 100;
   const rate = cheapestRate(ctx, n);
-  const need = hurdle(rate, 'proprietors');
+  const need = hurdle(rate, 'proprietors') + HOOKS.hurdleAdd(world, n);   // P5-politics laws (default 0)
   const { cur, bld, nI } = outputNow(ctx);
   // Whole-market totals per item (Phase 3: the continent is one market for traded goods).
   const curAll = new Float64Array(nI), bldAll = new Float64Array(nI);
@@ -543,9 +567,12 @@ export function plan(ctx) {
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
   for (let n = 0; n < nN; n++) {
-    let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]);
+    if (HOOKS.privateInvest(world, n) === 0) continue;       // P5-politics: no private starts (Planned economy)
+    let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]) * HOOKS.investMult(world, n);
     const live = new Int32Array(nS);
-    for (const site of world.sites) if (isLive(site) && site.owner === n) live[site.state] += 1;
+    for (const site of world.sites) {                         // owners' sites only (P5-budget: not TREASURY works)
+      if (isLive(site) && site.owner === n && (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS) live[site.state] += 1;
+    }
     const matRoom = new Float64Array(nG);
     for (let g = 0; g < nG; g++) matRoom[g] = INVEST.START_LIMIT_MONTHS * inv.supplyMonth[n * nG + g] - inv.owed[n * nG + g];
     const share = ownersShare(world, tables, n);
@@ -626,8 +653,16 @@ export function startSite(ctx, spec) {
     weeks: buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
     loanId: -1, credit: 0, priority: !!spec.priority, done: false, abandoned: false,
   };
+  if (world.fiscal || spec.ownerType !== undefined) {        // P5-budget: who funds and owns it, and why
+    site.ownerType = spec.ownerType ?? HOLDER.OWNERS;
+    site.purpose = spec.purpose ?? 'private';
+  }
   world.sites.push(site);
-  if (spec.equity > 0) pay(world, HOLDER.OWNERS, spec.owner, HOLDER.SITE, i, Math.min(spec.equity, Math.max(0, world.nations.ownersCash[spec.owner])));
+  if (spec.equity > 0) {
+    if ((site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS) {
+      pay(world, HOLDER.OWNERS, spec.owner, HOLDER.SITE, i, Math.min(spec.equity, Math.max(0, world.nations.ownersCash[spec.owner])));
+    } else pay(world, site.ownerType, spec.owner, HOLDER.SITE, i, spec.equity);
+  }
   if (spec.loan > 0 && spec.bank >= 0) {
     const rec = banks.newLoan(ctx, {
       bank: spec.bank, kind: 'site', bType: HOLDER.SITE, bId: i, principal: 0,
@@ -687,7 +722,7 @@ export function noteSiteBuy(ctx, i, g, units) {
 
 /**
  * progress(ctx): stage 7.2. For each live site: owners top up overruns (cash > 10 x shortfall); loan draws for
- * the week's bill; crews paid SITE -> HOUSEHOLDS[state] (crew-weeks this week x Hands wage); work share and
+ * the week's bill; crews paid SITE -> HOUSEHOLDS[the state's pool group] (crew-weeks this week x Hands wage); work share and
  * material share this week (got / want); progress = the smaller; stall when it cannot pay; stuck 52 weeks ->
  * firms.abandonSite; done (work and materials >= 99% and weeks elapsed) -> firms.openVintage; set want[] for next week.
  */
@@ -707,7 +742,8 @@ export function progress(ctx) {
       left += Math.max(0, site.mat[id] - site.got[id]) * world.markets.price[s * nG + tables.goods.index.get(id)];
     }
     const shortfall = left * TOPUP_MARGIN - site.cash - site.credit;
-    if (shortfall > 0 && world.nations.ownersCash[n] > INVEST.TOPUP_COVER * shortfall) {
+    const ownersSite = (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS;   // P5-budget: treasury sites are funded at 6.3b
+    if (ownersSite && shortfall > 0 && world.nations.ownersCash[n] > INVEST.TOPUP_COVER * shortfall) {
       pay(world, HOLDER.OWNERS, n, HOLDER.SITE, i, shortfall);
     }
     // Material share this week (got / want), work share (what cash + credit can pay of this week's crews).
@@ -724,9 +760,12 @@ export function progress(ctx) {
       wShare = Math.min(1, Math.max(0, site.cash) / want);
     }
     const pShare = Math.min(1, mShare) * wShare;
-    const work = crewWk * pShare;
+    const work = crewWk * pShare * siteFill(world, tables, s);   // crews hired through the labour market (P4-labour s.4.5)
     if (work > 0) {
-      pay(world, HOLDER.SITE, i, HOLDER.HOUSEHOLDS, s, work * wage);
+      const ha = labourParams(tables).ha, dn = ha >= 0 ? donors(world, s, ha) : [];
+      if (dn.length) for (const [q, sh] of dn) payToGroup(world, HOLDER.SITE, i, s, q, work * wage * sh);
+      else payToGroup(world, HOLDER.SITE, i, s, 0, work * wage);
+      HOOKS.noteIncome(world, INCOME.LOWER, s, work * wage);   // crews: lower income band (P5-budget)
       site.workDone = Math.min(site.crewWeeks, site.workDone + work);
     }
     for (const id of Object.keys(site.gotWeek)) site.gotWeek[id] = 0;

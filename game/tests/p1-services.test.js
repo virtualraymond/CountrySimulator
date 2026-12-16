@@ -50,8 +50,9 @@ test('initBases: domestic service priced from the Servants wage; table bases unt
   const { world, tables } = ctxOf(fullTables());
   services.initBases(world, tables);
   const sv = world.services, nK = 4, k = 3;
-  const servantWeek = WAGE_ANCHOR_MONTH * 12 / 52 * 0.9;
+  // P4-labour s.1: tables without methods follow the test-model rule (servants 0.9 x the state's wageWeek, else the anchor)
   for (let s = 0; s < 2; s++) {
+    const servantWeek = (tables.states.rows[s].wageWeek ?? WAGE_ANCHOR_MONTH * 12 / 52) * 0.9;
     close(sv.base[s * nK + k], servantWeek / services.SERVANT_OUT_WEEK);
     assert.equal(sv.price[s * nK + k], sv.base[s * nK + k]);
     assert.equal(sv.lastPrice[s * nK + k], sv.base[s * nK + k]);

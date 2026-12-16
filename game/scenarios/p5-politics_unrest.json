@@ -1,0 +1,92 @@
+{
+  "about": "P5-politics s.8 unrest: jobless 0.15, no bread flag, no angry groups: target 8 (Licensed press x1) in t5_a; f = 1 - 0.8^w; Press bureau t5_b target x0.6; lsr fixed at 1 (the wage term 0, as with the P4 stand-in); the week-34 bank failures of the test map add +10 for 26 weeks (noteFailure, IG s.5.2) seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "ai": { "nations": [] },
+    "laws": {
+      "t5_a": {
+        "poor_relief": "parish_relief",
+        "press": "licensed_press"
+      },
+      "t5_b": {
+        "poor_relief": "parish_relief",
+        "press": "press_bureau"
+      }
+    },
+    "politics": {
+      "fix": {
+        "jobless": {
+          "t5_a0": 0.15,
+          "t5_a1": 0.15,
+          "t5_a2": 0.15,
+          "t5_b3": 0.15,
+          "t5_b4": 0.15
+        },
+        "bread": {
+          "t5_a0": 0,
+          "t5_a1": 0,
+          "t5_a2": 0,
+          "t5_b3": 0,
+          "t5_b4": 0
+        },
+        "approval": {
+          "t5_a": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "t5_b": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "lsr": {
+          "t5_a0": {
+            "*": 1
+          },
+          "t5_a1": {
+            "*": 1
+          },
+          "t5_a2": {
+            "*": 1
+          },
+          "t5_b3": {
+            "*": 1
+          },
+          "t5_b4": {
+            "*": 1
+          }
+        }
+      }
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "politics.unrestTarget[t5_a0]",
+      "politics.unrest[t5_a0]",
+      "politics.unrestTarget[t5_b4]",
+      "politics.unrest[t5_b4]",
+      "politics.outMult[t5_a0][2]"
+    ]
+  },
+  "expect": [
+    "politics.unrestTarget[t5_a0] == 8 from week 3 to week 33",
+    "abs(politics.unrest[t5_a0] - 4.7232) <= 1e-4 at week 3",
+    "abs(politics.unrest[t5_a0] - 7.5602) <= 1e-4 at week 12",
+    "abs(politics.unrest[t5_b4] - 4.5361) <= 1e-4 at week 12",
+    "abs(politics.outMult[t5_a0][2] - 0.96976) <= 1e-5 at week 12",
+    "politics.unrestTarget[t5_a0] == 18 at week 38"
+  ]
+}

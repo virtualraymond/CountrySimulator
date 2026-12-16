@@ -1,0 +1,25 @@
+{
+  "about": "Tutorial chapter 6 set-up (specs/P9-screens.md s.11). Laws and Interests: needs P5 (Voice, Mood, campaigns); the world starts as the continent does.",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

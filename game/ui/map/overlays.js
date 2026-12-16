@@ -1,0 +1,111 @@
+// Map overlays, UI side (P9 U3; s.9.1). Pure: no DOM, Node-testable (tests/p9-u3-map.test.js).
+// The data come from the worker (`detail overlay`, worker/overlays.js); this module only knows the menu (labels, groups,
+// which phase fills an overlay: static labels, R1), the V / Shift+V cycle and how a state's band is drawn.
+//
+//   OVERLAY_MENU            24 overlays in 7 groups, menu order (same ids / groups / phases as worker/overlays.js OVERLAYS)
+//   GROUPS                  group ids in order, with their player names and icons
+//   cycle(current, how, locked) -> next overlay id: how 'next' = next in the group (wraps), 'group' = first of the next
+//                           group; overlays in `locked` (their phase is not built) are skipped (PROV, UI open point 2 rec.)
+//   cellStyle(st, ctx) -> { fill, pattern, icons: [ids], word } for one state of an overlay reply
+//   MARK_ICON               worker mark -> icon id
+
+/** [id, group, name, icon, phase (null = data now)]: worker/overlays.js LIST, Spheres renamed Orbits (R9). */
+const LIST = [
+  ['political', 'nation', 'Political', 'flag', null], ['relations', 'nation', 'Relations', 'diplomacy', 'P5'],
+  ['orbits', 'nation', 'Orbits', 'crown', 'P5'],
+  ['terrain', 'land', 'Terrain', 'terrain', null], ['resources', 'land', 'Resources', 'g-raw', null],
+  ['weather', 'land', 'Weather and harvest', 'grain', 'P8'],
+  ['prices', 'market', 'Prices', 'scales', null], ['freight', 'market', 'Freight', 'wagon', null],
+  ['shortages', 'market', 'Shortages', 'lid', null], ['flows', 'market', 'Flows', 'trade', null],
+  ['confidence', 'money', 'Confidence', 'gauge', null], ['foreign', 'money', 'Foreign capital', 'coin', 'P5'],
+  ['output', 'economy', 'Output', 'gdp', 'P5'], ['industry', 'economy', 'Industry', 'building', null],
+  ['railways', 'economy', 'Railways', 'rail', null],
+  ['living', 'people', 'Living standards', 'basket', 'P4'], ['wages', 'people', 'Wages', 'coin', 'P4'],
+  ['jobless', 'people', 'Jobless', 'worker', 'P4'], ['workers', 'people', 'Workers', 'worker', 'P4'],
+  ['literacy', 'people', 'Literacy', 'book', 'P4'], ['cottagers', 'people', 'Cottager share', 'people', 'P4'],
+  ['migration', 'people', 'Migration', 'migration', 'P4'], ['health', 'people', 'Health and housing', 'warning', 'P4'],
+  ['unrest', 'politics', 'Unrest', 'unrest', 'P5'],
+];
+
+export const GROUPS = Object.freeze([
+  { id: 'nation', name: 'Nation', icon: 'flag' }, { id: 'land', name: 'Land', icon: 'terrain' },
+  { id: 'market', name: 'Market', icon: 'market' }, { id: 'money', name: 'Money', icon: 'money' },
+  { id: 'economy', name: 'Economy', icon: 'gdp' }, { id: 'people', name: 'People', icon: 'people' },
+  { id: 'politics', name: 'Politics', icon: 'unrest' },
+]);
+
+export const OVERLAY_MENU = Object.freeze(LIST.map(([id, group, name, icon, phase]) => Object.freeze({ id, group, name, icon, phase })));
+
+export const overlayById = (id) => OVERLAY_MENU.find((o) => o.id === id) ?? null;
+
+/** lockedSet(unlocked?) -> ids whose phase is not built (a reply that comes back unlocked takes an id out). */
+export function lockedSet(unlocked = new Set()) {
+  return new Set(OVERLAY_MENU.filter((o) => o.phase && !unlocked.has(o.id)).map((o) => o.id));
+}
+
+/** cycle(current, how, locked) -> the next overlay id (V: 'next', Shift+V: 'group'). */
+export function cycle(current, how = 'next', locked = lockedSet()) {
+  const cur = overlayById(current) ?? OVERLAY_MENU[0];
+  const open = (o) => !locked.has(o.id);
+  if (how === 'group') {
+    const gi = GROUPS.findIndex((g) => g.id === cur.group);
+    for (let k = 1; k <= GROUPS.length; k++) {
+      const g = GROUPS[(gi + k) % GROUPS.length].id;
+      const first = OVERLAY_MENU.find((o) => o.group === g && open(o));
+      if (first) return first.id;
+    }
+    return cur.id;
+  }
+  const inGroup = OVERLAY_MENU.filter((o) => o.group === cur.group);
+  const i = inGroup.findIndex((o) => o.id === cur.id);
+  for (let k = 1; k <= inGroup.length; k++) {
+    const o = inGroup[(i + k) % inGroup.length];
+    if (open(o)) return o.id;
+  }
+  return cur.id;
+}
+
+/** Worker mark -> icon (s.9: lid at the ceiling, pallet at the floor, flag on capitals, phase icons ...). */
+export const MARK_ICON = Object.freeze({
+  ceiling: 'lid', floor: 'pallet', flag: 'flag', below_cost: 'warning', lid: 'lid', warning: 'warning', 'broken-bank': 'broken-bank',
+  'ph-recovery': 'ph-recovery', 'ph-expansion': 'ph-expansion', 'ph-overheating': 'ph-overheating', 'ph-panic': 'ph-panic',
+  'ph-depression': 'ph-depression',
+});
+
+const TERRAIN_TINT = ['#7f9a62', '#a89a6a', '#8c8f99', '#6f8f7f', '#b2a27a', '#7d8a6a', '#94a0a8', '#a08a72'];
+const BASE = '#33434d';
+
+/** tint(word) -> a fixed colour for a terrain word (same word, same colour). */
+function tint(word) {
+  let h = 0;
+  for (const ch of String(word)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TERRAIN_TINT[h % TERRAIN_TINT.length];
+}
+
+/** bandFill(band, nationColour) -> CSS colour for a band id of any overlay (legend and cells share it). */
+export function bandFill(band, nationColour = []) {
+  const b = String(band ?? 'none');
+  if (['cheap', 'low', 'normal', 'high', 'dear'].includes(b)) return `var(--px-${b === 'normal' ? 'norm' : b})`;
+  if (b.startsWith('nation:')) return nationColour[Number(b.slice(7))] ?? BASE;
+  if (b.startsWith('terrain:')) return tint(b.slice(8));
+  if (b.startsWith('depth:')) return `color-mix(in srgb, var(--gold) ${20 + 18 * Number(b.slice(6))}%, ${BASE})`;
+  if (b.startsWith('ph:')) return `var(--ph-${b.slice(3)}, ${BASE})`;
+  switch (b) {
+    case 'raw': return 'var(--gc-raw)';
+    case 'short': return 'var(--warn)';
+    case 'vital': return 'var(--neg)';
+    case 'idle': return 'var(--warn)';
+    case 'running': return 'var(--neutral)';
+    default: return BASE;
+  }
+}
+
+/** cellStyle(st, { nationColour }) -> how one state is drawn: fill, pattern (hatch | dots | null), icons, word. */
+export function cellStyle(st, { nationColour = [] } = {}) {
+  const icons = [];
+  const mark = st?.mark ?? null;
+  if (mark && MARK_ICON[mark]) icons.push(MARK_ICON[mark]);
+  if (st?.band === 'vital' && !icons.includes('warning')) icons.push('warning');
+  const pattern = mark === 'ceiling' ? 'hatch' : mark === 'floor' ? 'dots' : null;
+  return { fill: bandFill(st?.band, nationColour), pattern, icons, word: st?.band === 'none' ? (st?.note ?? '—') : null };
+}

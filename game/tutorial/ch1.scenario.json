@@ -1,0 +1,32 @@
+{
+  "about": "Tutorial chapter 1 set-up (specs/P9-screens.md s.11). Feed your people: grain is short in Jorosum (start stock 0) so the prices overlay and the price ledger have something to show.",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "stocks": [
+      {
+        "state": "jorosum",
+        "good": "grain",
+        "qty": 0
+      }
+    ],
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

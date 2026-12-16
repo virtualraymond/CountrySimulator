@@ -1,0 +1,75 @@
+{
+  "about": "P5-politics s.9 revolution, variant B: as variant A, but at week 14 Leagues approval -4 (content): angry clout 0.4 from week 16, the count resets, no revolution",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "politics": {
+      "human": [],
+      "fix": {
+        "clout": {
+          "t5_a": [
+            0.1,
+            0.3,
+            0.1,
+            0.2,
+            0.1,
+            0.2
+          ]
+        },
+        "approval": {
+          "t5_a": [
+            0,
+            -6,
+            0,
+            -6,
+            -6,
+            0
+          ]
+        },
+        "unrest": {
+          "t5_a0": 65,
+          "t5_a1": 65,
+          "t5_a2": 65
+        }
+      }
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "politics.rev[t5_a]",
+      "politics.ruling[t5_a]",
+      "banks.conf[t5_a]",
+      "alerts.revolution",
+      "alerts[revolution-brewing]"
+    ],
+    "reasons": {
+      "kinds": [
+        "revolution"
+      ],
+      "limit": 10
+    }
+  },
+  "expect": [
+    "alerts[revolution-brewing] == 1 at week 12",
+    "politics.rev[t5_a] == 0 at week 16",
+    "alerts.revolution == 0 at end"
+  ],
+  "events": [
+    {
+      "week": 14,
+      "politics": {
+        "fix": {
+          "approval": {
+            "t5_a": {
+              "leagues": -4
+            }
+          }
+        }
+      }
+    }
+  ]
+}

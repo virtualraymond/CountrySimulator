@@ -1,0 +1,41 @@
+{
+  "about": "Tutorial chapter 3 set-up (specs/P9-screens.md s.11). Supply chains: a small steelworks in Jorosum with no iron in store, so its use line and the iron ceiling alert show.",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "jorosum:steelworks",
+        "type": "steelworks",
+        "state": "jorosum",
+        "capacity": 5
+      }
+    ],
+    "stocks": [
+      {
+        "state": "jorosum",
+        "good": "iron",
+        "qty": 0
+      }
+    ],
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

@@ -3,7 +3,8 @@
 // Every cross-border payment goes through payAcross: it converts at the fixed rate, takes the 0.5% fee and books the
 // gold that moves between nations (nations.goldNet), so the 'money-gold' and 'money-nation' checks hold.
 
-import { pay, cashCell, HOLDER } from '../money.js';
+import { pay, cashCell, HOLDER, householdNation, noteTreasuryOut, REDEEM_PURPOSE } from '../money.js';
+import { HOOKS } from '../hooks.js';
 import { shipMetal } from '../finance/currency.js';
 
 /** Tariff law steps (laws ids tariff.free_trade_0 / moderate_10 / protectionist_25) -> rate on the border value. */
@@ -85,15 +86,16 @@ export const convert = (world, amount, fromNation, toNation) => amount * fxRate(
  * tariffRate(world, tables, importer, exporter, g) -> share of the border value, or -1 when the good is embargoed
  * by the importer (exception EMBARGO).
  * importer === exporter -> 0 (no internal tariffs). exporter GOLD (overseas) is a foreign source like any other.
- * rate = TARIFF_LEVELS[tariffLevel[importer]] + (PROTECT on g ? PROTECT_POINTS : 0), times the agreement factor
- * (Phase 5: treaty 0.7, pact 0.4, customs union 0 inside; 1 in Phase 2).
+ * rate = (TARIFF_LEVELS[level] + (PROTECT on g ? PROTECT_POINTS : 0) + war) x factor, where
+ * { level, factor, war } = HOOKS.tariffFactor(world, importer, exporter, g) (P5-politics: customs-union level,
+ * agreement factor treaty 0.7 / pact 0.4 / union 0, tariff-war points; default: own law level, 1, 0).
  */
 export function tariffRate(world, tables, importer, exporter, g) {
   if (importer === exporter || importer === GOLD) return 0;      // no internal tariffs; exports to regions pay none
   const ex = exceptionKind(world, tables, importer, g);
   if (ex === EXCEPTION.EMBARGO) return -1;
-  const agreement = 1;                                           // Phase 5: treaty 0.7, pact 0.4, customs union 0
-  return (TARIFF_LEVELS[world.nations.tariffLevel[importer]] + (ex === EXCEPTION.PROTECT ? PROTECT_POINTS : 0)) * agreement;
+  const tf = HOOKS.tariffFactor(world, importer, exporter, g);
+  return (TARIFF_LEVELS[tf.level] + (ex === EXCEPTION.PROTECT ? PROTECT_POINTS : 0) + tf.war) * tf.factor;
 }
 
 /** subsidyRate(world, tables, exporter, g) -> EXPORT_SUBSIDY if the exporter subsidises g, else 0. */
@@ -123,13 +125,13 @@ export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 
 
 /**
  * holderNation(world, type, id) -> nation index of a money holder, GOLD for overseas regions. DONE.
- * BUILDING -> states.nation[building.state]; HOUSEHOLDS -> states.nation[id]; OWNERS / TREASURY / TRADER -> id;
+ * BUILDING -> states.nation[building.state]; HOUSEHOLDS -> nation of the group's state; OWNERS / TREASURY / TRADER -> id;
  * OVERSEAS (7) -> GOLD.
  */
 export function holderNation(world, type, id) {
   switch (type) {
     case HOLDER.BUILDING: return world.states.nation[world.buildings[id].state];
-    case HOLDER.HOUSEHOLDS: return world.states.nation[id];
+    case HOLDER.HOUSEHOLDS: return householdNation(world, id);     // id = household group (wave 0)
     case HOLDER.OWNERS: case HOLDER.TREASURY: case HOLDER.TRADER: return id;
     case HOLDER.SITE: return world.sites[id].nation;                 // Phase 3 building sites
     default: return GOLD;
@@ -148,12 +150,14 @@ export function holderNation(world, type, id) {
  *   Overseas payer: the fee stays in the payee nation, so g = amountFrom (gold) - the whole amount enters it
  *   (contract fix: with g = (1 - FX_FEE) x amountFrom the 'money-nation' check would miss the fee).
  * Never refuses: callers cap orders by cash first (traders.cashScale).
+ * A TREASURY payer counts in flows.treasuryOut unless purpose === 'redeem' (P7 s.1).
  */
-export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom) {
+export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom, purpose = null) {
   const world = ctx.world;
   const pn = holderNation(world, fromType, fromId), qn = holderNation(world, toType, toId);
-  if (pn === qn) { pay(world, fromType, fromId, toType, toId, amountFrom); return amountFrom; }
+  if (pn === qn) { pay(world, fromType, fromId, toType, toId, amountFrom, purpose); return amountFrom; }
   if (!(amountFrom > 0)) return 0;
+  if (fromType === HOLDER.TREASURY && purpose !== REDEEM_PURPOSE) noteTreasuryOut(world, fromId, amountFrom);
   const r = fxRate(world, pn, qn);
   const fee = FX_FEE * amountFrom;                 // payer currency
   const got = (1 - FX_FEE) * amountFrom * r;       // payee currency
@@ -197,6 +201,7 @@ export function chargeTariff(ctx, nation, borderValue, rate, good) {
   if (duty > 0) {
     pay(ctx.world, HOLDER.TRADER, nation, HOLDER.TREASURY, nation, duty);
     ctx.world.nations.tariffWeek[nation] += duty;
+    HOOKS.tariffMonth(ctx.world, nation, duty);   // P5-politics diplo.tariffMonth
   }
   return duty;
 }

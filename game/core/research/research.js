@@ -1,0 +1,397 @@
+// Research: points, experience, spread, costs, spending (P6-research s.2-4, s.7). Month end, politics slot, after the
+// trade book roll and before politics (tick.js). Every unlock is read live through gates.js; learn() only sets the bit.
+//
+// world.research (saved; nT = techs rows, nN nations, nS states):
+//   prog F64 nN x nT, pool F64 nN, queue I16 nN x 4 (-1 empty), auto U8 nN, rate F64 nN, src F64 nN x 5,
+//   exp F64 nN x nT, cost F64 nN x nT, spread F64 nN x nT, lit F64 nS, extraUni F64 nN, fund F64 nN,
+//   first I16 nT, firstWeek I32 nT, orders [], licences [], royaltyMonth F64 nN, orderSeq,
+//   idle U8 nN (research-idle alert sent), statWeek / added / paid / sunk (this month's point flows, RESEARCH_CHECK)
+// Units: RP a week (rate, src); RP (prog, pool, cost); money in the payer's currency (licences, royalties).
+
+import { MONTH_WEEKS, dateOf } from '../state.js';
+import { treeOf, FLAG_STEAM, FLAG_BANK } from './tree.js';
+import { methodOpen } from './gates.js';
+import * as people from '../people.js';
+import { processOrders, payRoyalties } from './licences.js';
+import { tradeYear } from '../trade/book.js';
+
+export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
+export const UNI_RP = 4;              // RP a week per university level (design)
+export const UNI_RP_ED4 = 6;          // with S-ED4 (design)
+export const LAB_RP = 3;              // per research laboratory level (design)
+export const PUB_STEP = 100000;       // 1 RP per 100,000 literate people (design)
+export const PUB_KNEE = 2000000;      // square-rooted above 2 million (design; continuous at the knee, P)
+export const PRESS_SHARE = 0.25;      // press: 0.25 x public RP (P)
+export const PRESS_S_PR3 = 1.5;       // x1.5 with S-PR3 (design)
+export const ACADEMY_RP = 2;          // per nation (P)
+export const PAT_STRONG_RP = 1.10;    // Strong patents: research x1.10 (design)
+export const EXP_MAX = 0.35;          // full experience discount (design)
+export const EXP_FULL = 40;           // levels for full experience (P)
+export const EXP_LAG = 1 / 24;        // monthly approach (P)
+export const BANK_PER_LEVEL = 10000;  // bank loans per experience level (P)
+export const SPREAD_NB = 0.06;        // neighbour knows it (P)
+export const SPREAD_TRADE = 0.01;     // per TRADE_UNIT of yearly trade, gold value (P)
+export const TRADE_UNIT = 100000;
+export const SPREAD_PACT = 0.04;      // pact partner knows it (P)
+export const SPREAD_CAP = 0.40;       // spread cap before patents (P)
+export const ABSORB_LIT = 60;         // literacy % for full absorption (design)
+export const DISC_CAP = 0.70;         // total discount cap (design)
+export const PAT_NONE = 1.5;          // own Patents = none: spread x1.5 (P)
+export const PAT_STRONG = 0.5;        // inventor's Strong patents: everyone else's spread x0.5 (P)
+export const PAT_YEARS_W = 780;       // for 15 years (P)
+export const QUEUE = 4;
+export const SRC = Object.freeze({ UNI: 0, LAB: 1, PUBLIC: 2, PRESS: 3, ACADEMY: 4 });
+export const NSRC = 5;
+export const DEFAULT_LIT = 0.30;      // stand-in literacy (P; R6)
+const PATENTS = { NONE: 0, REGISTRY: 1, STRONG: 2 };
+
+const tid = (tables, t) => tables.techs.rows[t].id;
+const nid = (tables, n) => tables.nations.rows[n].id;
+const patentsOf = (world, n) => world.nations.patents?.[n] ?? PATENTS.REGISTRY;
+
+/**
+ * initResearch(world, tables): world.research; nations.tech when absent (finance off); E at target; costs.
+ * Without a techs table (test maps unless the scenario's `techTable: "full"`) research is off: no world.research, so
+ * Phase 1-3 worlds, goldens and saves stay as they were.
+ */
+export function initResearch(world, tables) {
+  if (!tables.techs?.rows?.length) return;
+  const tr = treeOf(tables);
+  const nN = world.dims.nNations, nS = world.dims.nStates, nT = tr.nT;
+  if (!world.nations.tech || world.nations.tech.length !== nN * nT) {
+    const tech = new Uint8Array(nN * nT);
+    tables.nations.rows.forEach((r, n) => {
+      for (const id of r.techs ?? []) { const t = tables.techs?.index.get(id); if (t !== undefined) tech[n * nT + t] = 1; }
+    });
+    world.nations.tech = tech;
+  }
+  const f = (k) => new Float64Array(k);
+  world.research = {
+    prog: f(nN * nT), pool: f(nN), queue: new Int16Array(nN * QUEUE).fill(-1), auto: new Uint8Array(nN).fill(1),
+    rate: f(nN), src: f(nN * NSRC), exp: f(nN * nT), cost: f(nN * nT), spread: f(nN * nT),
+    lit: Float64Array.from(tables.states.rows, (r) => r.literacy ?? DEFAULT_LIT),
+    extraUni: f(nN), fund: f(nN).fill(1),
+    first: new Int16Array(nT).fill(-1), firstWeek: new Int32Array(nT).fill(-1),
+    orders: [], licences: [], royaltyMonth: f(nN), orderSeq: 0,
+    idle: new Uint8Array(nN),
+    statWeek: -1, added: f(nN), paid: f(nN), sunk: f(nN),
+  };
+  world.research.exp.set(expTargets(world, tables));     // no warm-up at the start
+  computeSources(world, tables);
+  refresh(world, tables);
+}
+
+// ---------------------------------------------------------------- research points (s.3)
+
+/** literate(world, n) -> { L, people } of nation n: L = Σ_s pop_s x 1000 x lit_s. */
+export function literate(world, n) {
+  const pop = world.households.pop, lit = world.research.lit, sn = world.states.nation;
+  let L = 0, P = 0;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (sn[s] !== n) continue;
+    L += pop[s] * 1000 * lit[s];
+    P += pop[s] * 1000;
+  }
+  return { L, people: P };
+}
+
+/** publicRP(L) -> L / 100,000 up to 2 million literate; 20 x sqrt(L / 2 M) above (continuous). */
+export function publicRP(L) {
+  return L <= PUB_KNEE ? L / PUB_STEP : (PUB_KNEE / PUB_STEP) * Math.sqrt(L / PUB_KNEE);
+}
+
+/** R6: refresh research.lit from people.literacy (heads-weighted over professions) when world.pop exists. */
+function refreshLiteracy(world, tables) {
+  if (!world.pop?.on) return;                 // seam-1: world.pop always has its shape; on = P4-population running
+  const nP = people.nProf(tables), lit = world.research.lit;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    let h = 0, l = 0;
+    for (let p = 0; p < nP; p++) { const x = people.heads(world, s, p); h += x; l += x * people.literacy(world, s, p); }
+    if (h > 0) lit[s] = l / h;
+  }
+}
+
+/** rateOf(world, tables, n) -> { rate, src: [uni, lab, public, press, academy] } RP a week. */
+export function rateOf(world, tables, n) {
+  const tr = treeOf(tables), R = world.research, sn = world.states.nation;
+  const knowsId = (id) => { const t = tables.techs?.index.get(id); return t !== undefined && world.nations.tech[n * tr.nT + t] === 1; };
+  const uniRP = knowsId('S-ED4') ? UNI_RP_ED4 : UNI_RP;
+  const fundK = 0.5 + 0.5 * R.fund[n];
+  let uni = R.extraUni[n] * uniRP * fundK, lab = 0;
+  const B = world.buildings;
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (sn[bd.state] !== n) continue;
+    const ty = tables.buildings?.index?.get(bd.type) ?? -1;
+    if (ty < 0) continue;
+    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * uniRP * fundK;
+    else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * LAB_RP;
+  }
+  const pub = publicRP(literate(world, n).L);
+  const pressOn = knowsId('S-PR1') && (world.nations.pressFree?.[n] ?? 1) === 1;
+  const press = pressOn ? PRESS_SHARE * pub * (knowsId('S-PR3') ? PRESS_S_PR3 : 1) : 0;
+  const src = [uni, lab, pub, press, ACADEMY_RP];
+  const sum = uni + lab + pub + press + ACADEMY_RP;
+  return { rate: sum * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1), src };
+}
+
+function computeSources(world, tables) {
+  const R = world.research;
+  for (let n = 0; n < world.dims.nNations; n++) {
+    const { rate, src } = rateOf(world, tables, n);
+    R.rate[n] = rate;
+    for (let k = 0; k < NSRC; k++) R.src[n * NSRC + k] = src[k];
+  }
+}
+
+// ---------------------------------------------------------------- experience (s.3)
+
+/** bestByType(world, tables, n) -> Int32Array per building type: methods index of the best open method, -1 none. */
+function bestByType(world, tables, n) {
+  const B = tables.buildings?.rows ?? [], M = tables.methods;
+  const best = new Int32Array(B.length).fill(-1), order = new Float64Array(B.length).fill(-Infinity);
+  if (!M) return best;
+  for (let i = 0; i < M.rows.length; i++) {
+    const m = M.rows[i], ty = tables.buildings.index.get(m.building);
+    if (ty === undefined || !methodOpen(world, tables, n, i)) continue;
+    if (m.order > order[ty]) { order[ty] = m.order; best[ty] = i; }
+  }
+  return best;
+}
+
+/**
+ * expTargets(world, tables) -> F64 nN x nT: target = min(1, X / 40). X = Σ cap of buildings of the tech's types in
+ * n's states that run the best open method of their type (no methods table, or a type with no methods: every
+ * level); a state with a research laboratory counts its largest such building (cap >= 5) twice; STEAM: buildings on
+ * a steam method; BANK: banks.loans[n] / 10,000.
+ */
+export function expTargets(world, tables) {
+  const tr = treeOf(tables), nT = tr.nT, nN = world.dims.nNations, nS = world.dims.nStates;
+  const out = new Float64Array(nN * nT);
+  if (!nT) return out;
+  const nB = tables.buildings?.rows.length ?? 0, M = tables.methods;
+  const typeHasMethods = new Uint8Array(nB);
+  if (M) for (const m of M.rows) { const ty = tables.buildings.index.get(m.building); if (ty !== undefined) typeHasMethods[ty] = 1; }
+  const sn = world.states.nation, W = world.buildings;
+  const labIn = new Uint8Array(nS);
+  for (const bd of W) if (tables.buildings?.index?.get(bd.type) === tr.labType && bd.capacity > 0) labIn[bd.state] = 1;
+  for (let n = 0; n < nN; n++) {
+    const best = bestByType(world, tables, n);
+    const capType = new Float64Array(nB);                 // counted capacity per type
+    const maxType = new Float64Array(nS * nB);            // largest counted building per state x type (lab rule)
+    let steam = 0;
+    const maxSteam = new Float64Array(nS);
+    for (const bd of W) {
+      if (sn[bd.state] !== n) continue;
+      const ty = tables.buildings?.index?.get(bd.type);
+      if (ty === undefined) continue;
+      const counted = !M || !typeHasMethods[ty] || (best[ty] >= 0 && bd.method === M.rows[best[ty]].id);
+      if (counted) {
+        capType[ty] += bd.capacity;
+        const k = bd.state * nB + ty;
+        if (bd.capacity > maxType[k]) maxType[k] = bd.capacity;
+      }
+      if (M && bd.method != null && /steam/.test(bd.method)) {
+        steam += bd.capacity;
+        if (bd.capacity > maxSteam[bd.state]) maxSteam[bd.state] = bd.capacity;
+      }
+    }
+    const bank = world.fin ? (world.banks?.loans?.[n] ?? 0) / BANK_PER_LEVEL : 0;
+    for (let t = 0; t < nT; t++) {
+      if (!tr.real[t]) continue;
+      const types = tr.expTypes[t], fl = tr.expFlags[t];
+      let X = 0;
+      for (let j = 0; j < types.length; j++) X += capType[types[j]];
+      if (fl & FLAG_STEAM) X += steam;
+      if (fl & FLAG_BANK) X += bank;
+      for (let s = 0; s < nS; s++) {                        // lab rule (P): the largest such building counts twice
+        if (!labIn[s] || sn[s] !== n) continue;
+        let mx = 0;
+        for (let j = 0; j < types.length; j++) mx = Math.max(mx, maxType[s * nB + types[j]]);
+        if (fl & FLAG_STEAM) mx = Math.max(mx, maxSteam[s]);
+        if (mx >= 5) X += mx;
+      }
+      out[n * nT + t] = Math.min(1, X / EXP_FULL);
+    }
+  }
+  return out;
+}
+
+function updateExperience(world, tables) {
+  const target = expTargets(world, tables), E = world.research.exp;
+  for (let i = 0; i < E.length; i++) E[i] += (target[i] - E[i]) * EXP_LAG;
+}
+
+// ---------------------------------------------------------------- costs (s.3)
+
+/** costOf(world, tables, n, t, year) -> { cost, early, dExp, dSpr } (cost 0 when known or not a research tech). */
+export function costOf(world, tables, n, t, year, pre = null) {
+  const tr = treeOf(tables), nT = tr.nT, nN = world.dims.nNations, R = world.research, tech = world.nations.tech;
+  if (!tr.real[t] || tech[n * nT + t] === 1) return { cost: 0, early: 1, dExp: 0, dSpr: 0 };
+  const early = 1 + EARLY * Math.max(0, tr.decadeYear[t] - year);
+  const dExp = EXP_MAX * R.exp[n * nT + t];
+  let raw = 0;
+  for (let m = 0; m < nN; m++) {
+    if (m === n || tech[m * nT + t] !== 1) continue;
+    raw += SPREAD_NB * tr.neighbour[n * nN + m]
+      + SPREAD_TRADE * (pre ? pre.trade[n * nN + m] : tradeYear(world, n, m)) / TRADE_UNIT
+      + SPREAD_PACT * (world.diplo?.pact?.[n * nN + m] ?? 0);
+  }
+  let pat = patentsOf(world, n) === PATENTS.NONE ? PAT_NONE : 1;
+  const h = R.first[t];
+  if (h >= 0 && h !== n && patentsOf(world, h) === PATENTS.STRONG && world.week - R.firstWeek[t] < PAT_YEARS_W) pat *= PAT_STRONG;
+  const litPct = pre ? pre.litPct[n] : litPctOf(world, n);
+  const dSpr = Math.min(SPREAD_CAP, raw) * pat * Math.min(1, litPct / ABSORB_LIT);
+  const cost = tr.baseCost[t] * early * (1 - Math.min(DISC_CAP, dExp + dSpr));
+  return { cost, early, dExp, dSpr };
+}
+
+/** litPctOf(world, n) -> 100 x literate / people of nation n (0 with no people). */
+export function litPctOf(world, n) {
+  const { L, people: P } = literate(world, n);
+  return P > 0 ? 100 * L / P : 0;
+}
+
+function snapshotCosts(world, tables, year) {
+  const tr = treeOf(tables), nT = tr.nT, R = world.research, nN = world.dims.nNations;
+  const pre = { trade: new Float64Array(nN * nN), litPct: new Float64Array(nN) };
+  for (let n = 0; n < nN; n++) {
+    pre.litPct[n] = litPctOf(world, n);
+    for (let m = 0; m < nN; m++) if (m !== n) pre.trade[n * nN + m] = tradeYear(world, n, m);
+  }
+  for (let n = 0; n < nN; n++) {
+    for (let t = 0; t < nT; t++) {
+      const c = costOf(world, tables, n, t, year, pre);
+      R.cost[n * nT + t] = c.cost;
+      R.spread[n * nT + t] = c.dSpr;
+    }
+  }
+}
+
+/** refresh(world, tables): cost / spread with the known bits now (same E and trade); the date of world.week. */
+export function refresh(world, tables) {
+  snapshotCosts(world, tables, dateOf(world.week, world.startYear).year);
+}
+
+// ---------------------------------------------------------------- learning and spending (s.3, s.4)
+
+/** researchable(world, tables, n, t): a research tech, not known, every need known (any decade). */
+export function researchable(world, tables, n, t) {
+  const tr = treeOf(tables), nT = tr.nT, tech = world.nations.tech;
+  if (!tr.real[t] || tech[n * nT + t] === 1) return false;
+  const nd = tr.needs[t];
+  for (let j = 0; j < nd.length; j++) if (tech[n * nT + nd[j]] !== 1) return false;
+  return true;
+}
+
+/**
+ * learn(ctx, n, t, how, extra): nations.tech bit; first researcher and week (how === 'research' only); alert 'tech'.
+ * Reason records are written by the caller (learn by research, licence).
+ */
+export function learn(ctx, n, t, how) {
+  const { world, tables } = ctx, nT = treeOf(tables).nT, R = world.research;
+  world.nations.tech[n * nT + t] = 1;
+  if (how === 'research' && R.first[t] < 0) { R.first[t] = n; R.firstWeek[t] = world.week; }
+  ctx.alert({ kind: 'tech', nation: nid(tables, n), tech: tid(tables, t), how });
+}
+
+const actor = (tables, n) => ({ type: 'nation', id: nid(tables, n) });
+const target = (tables, t) => ({ type: 'tech', id: tid(tables, t) });
+
+function shift(q, o) {
+  for (let k = 0; k < QUEUE - 1; k++) q[o + k] = q[o + k + 1];
+  q[o + QUEUE - 1] = -1;
+}
+
+/** spend(ctx, n, w): s.3 spending loop for nation n over w weeks (snapshot costs). */
+function spend(ctx, n, w) {
+  const { world, tables, date } = ctx, tr = treeOf(tables), nT = tr.nT, R = world.research, q = R.queue, o = n * QUEUE;
+  const add = R.rate[n] * w;
+  R.added[n] += add;
+  let avail = R.pool[n] + add;
+  R.pool[n] = 0;
+  for (let guard = 0; guard <= 4 * nT + 8; guard++) {
+    if (q[o] < 0 && R.auto[n]) {
+      let best = -1, bc = Infinity;
+      for (let t = 0; t < nT; t++) if (researchable(world, tables, n, t) && R.cost[n * nT + t] < bc) { bc = R.cost[n * nT + t]; best = t; }
+      if (best >= 0) {
+        q[o] = best;
+        ctx.reason({ kind: 'research', actor: actor(tables, n), act: 'pick', target: target(tables, best), amount: bc });
+      }
+    }
+    if (q[o] < 0) {
+      R.pool[n] = avail;
+      if (!R.idle[n]) { R.idle[n] = 1; ctx.alert({ kind: 'research-idle', nation: nid(tables, n) }); }
+      return;
+    }
+    R.idle[n] = 0;
+    const t = q[o];
+    if (!researchable(world, tables, n, t)) {
+      const known = world.nations.tech[n * nT + t] === 1;
+      shift(q, o);
+      ctx.reason({ kind: 'research', actor: actor(tables, n), act: 'drop', target: target(tables, t),
+        because: [{ factor: known ? 'known' : 'needs', value: 1 }] });
+      continue;
+    }
+    const cost = R.cost[n * nT + t], need = cost - R.prog[n * nT + t];
+    if (avail >= need) {
+      avail -= need;
+      R.prog[n * nT + t] = 0;
+      R.paid[n] += cost;
+      learn(ctx, n, t, 'research');
+      const because = [                                    // the discounts of the paid (snapshot) cost, biggest first
+        { factor: 'experience', value: EXP_MAX * R.exp[n * nT + t] }, { factor: 'spread', value: R.spread[n * nT + t] },
+        { factor: 'early', value: 1 + EARLY * Math.max(0, tr.decadeYear[t] - date.year) - 1 }].sort((a, b) => b.value - a.value);
+      ctx.reason({ kind: 'research', actor: actor(tables, n), act: 'learn', target: target(tables, t), amount: cost, because });
+      shift(q, o);
+      continue;
+    }
+    R.prog[n * nT + t] += avail;
+    return;
+  }
+  R.pool[n] = avail;   // not reached for a finite tree
+}
+
+/** monthly(ctx): month end (s.4). Step 1 (trade) is the wave-0 book.roll, run before this stage. */
+export function monthly(ctx) {
+  const { world, tables, date } = ctx, R = world.research;
+  if (!R) return;
+  const nN = world.dims.nNations, w = MONTH_WEEKS[date.month];
+  R.statWeek = world.week; R.added.fill(0); R.paid.fill(0); R.sunk.fill(0);
+  processOrders(ctx);                                   // 2. licence orders, in seq order
+  payRoyalties(ctx, w);                                 // 3. royalties of live royalty licences
+  refreshLiteracy(world, tables);                       // 4. sources
+  computeSources(world, tables);
+  updateExperience(world, tables);                      // 5. experience
+  snapshotCosts(world, tables, date.year);              // 6. cost snapshot
+  for (let n = 0; n < nN; n++) spend(ctx, n, w);        // 7. spending
+  refresh(world, tables);                               // 8. post-learn costs
+}
+
+// ---------------------------------------------------------------- point conservation (s.3; tests and ledger "all")
+
+/**
+ * RESEARCH_CHECK 'research-points': in a month-end week, per nation
+ *   pool0 + R x w = pool1 + Σ_t (prog1 - prog0) + paid (costs of techs learned by research) + sunk (licensed progress).
+ */
+export const RESEARCH_CHECK = {
+  id: 'research-points',
+  begin(world) {
+    const R = world.research;
+    return R ? { pool: Float64Array.from(R.pool), prog: Float64Array.from(R.prog) } : null;
+  },
+  end(world, tables, memo) {
+    const R = world.research;
+    if (!R || !memo || R.statWeek !== world.week) return [];
+    const nT = R.prog.length / world.dims.nNations, out = [];
+    for (let n = 0; n < world.dims.nNations; n++) {
+      let dp = 0;
+      for (let t = 0; t < nT; t++) dp += R.prog[n * nT + t] - memo.prog[n * nT + t];
+      const expected = memo.pool[n] + R.added[n], actual = R.pool[n] + dp + R.paid[n] + R.sunk[n];
+      if (Math.abs(expected - actual) > 1e-6 * Math.max(1, Math.abs(expected), Math.abs(actual))) {
+        out.push({ check: 'research-points', week: world.week, holder: `nation:${tables.nations.rows[n].id}`, expected, actual });
+      }
+    }
+    return out;
+  },
+};

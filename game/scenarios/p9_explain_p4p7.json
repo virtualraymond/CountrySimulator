@@ -1,0 +1,79 @@
+{
+ "about": "P9 explain modules for P4-P7 (specs/P9-screens.md s.5.1 exact-sum rule, s.5.2 last row, s.14): on test5 with the full tech table (research on) and every wave-1 system running, each ledger entry's lines sum to its value every week, and the value is the world number the screen shows: wage = labour.wage, unrest = politics.unrest, mood = politics.approval, Voice = politics.clout, relations = diplo.rel, RP = research.rate. Read-only: asking never writes the world (ledger holds).",
+ "map": "test5",
+ "tables": "maps/testmodel",
+ "techTable": "full",
+ "seed": 1,
+ "years": 1,
+ "ledger": "all",
+ "print": {
+  "every": "monthly",
+  "fields": [
+   "ui.explain[wage:t5_b3:farmhands].value",
+   "ui.explain[unrest:t5_b3].value",
+   "ui.explain[unrest:t5_b3].line.jobless",
+   "ui.explain[mood:t5_b:leagues].value",
+   "ui.explain[voice:t5_b:leagues].value",
+   "ui.explain[relations:t5_a:t5_b].value",
+   "ui.explain[rp:t5_a].value",
+   "ui.explain[rp:t5_a].line.public",
+   "ui.explain[balance:t5_a].value",
+   "ui.explain[jobless:t5_a].value",
+   "ui.explain[deaths:t5_a1].value",
+   "ui.explain[migration:t5_a1].value",
+   "ui.explain[techcost:t5_a:T-25].value",
+   "ui.explain[techcost:t5_a:T-25].line.exp",
+   "ui.explain[techcost:t5_a:T-25].residual"
+  ]
+ },
+ "expect": [
+  {
+   "name": "wage ledger = labour.wage",
+   "expect": "abs(ui.explain[wage:t5_b3:farmhands].sum - labour.wage[t5_b3][farmhands]) < 1e-9 always"
+  },
+  {
+   "name": "unrest ledger = politics.unrest",
+   "expect": "abs(ui.explain[unrest:t5_b3].sum - politics.unrest[t5_b3]) < 1e-9 always"
+  },
+  {
+   "name": "mood ledger (9 parts + clamp) = politics.approval",
+   "expect": "abs(ui.explain[mood:t5_b:leagues].sum - ui.explain[mood:t5_b:leagues].value) < 1e-9 always"
+  },
+  {
+   "name": "Voice ledger by state = politics.clout",
+   "expect": "abs(ui.explain[voice:t5_b:leagues].sum - ui.explain[voice:t5_b:leagues].value) < 1e-9 always"
+  },
+  {
+   "name": "relations ledger (terms + gap) = diplo.rel",
+   "expect": "abs(ui.explain[relations:t5_a:t5_b].sum - ui.explain[relations:t5_a:t5_b].value) < 1e-9 always"
+  },
+  {
+   "name": "RP ledger (5 sources + patents) = research.rate",
+   "expect": "abs(ui.explain[rp:t5_a].sum - research.rate[t5_a]) < 1e-9 always"
+  },
+  {
+   "name": "budget balance ledger sums",
+   "expect": "abs(ui.explain[balance:t5_a].sum - ui.explain[balance:t5_a].value) < 1e-9 always"
+  },
+  {
+   "name": "nation jobless = Σ states",
+   "expect": "abs(ui.explain[jobless:t5_a].value - households.jobless[t5_a0] - households.jobless[t5_a1] - households.jobless[t5_a2]) < 1e-9 always"
+  },
+  {
+   "name": "deaths and migration ledgers sum",
+   "expect": "abs(ui.explain[deaths:t5_a1].sum - ui.explain[deaths:t5_a1].value) + abs(ui.explain[migration:t5_a1].sum - ui.explain[migration:t5_a1].value) < 1e-9 always"
+  },
+  {
+   "name": "verdict total ledger sums at the year end",
+   "expect": "abs(ui.explain[verdict:t5_a:total].sum - ui.explain[verdict:t5_a:total].value) < 1e-9 at week 51"
+  },
+  {
+   "name": "tech cost ledger = research.cost (month-end snapshot)",
+   "expect": "abs(ui.explain[techcost:t5_a:T-25].sum - research.cost[t5_a][T-25]) < 1e-9 always"
+  },
+  {
+   "name": "no goods or money leak",
+   "expect": "ledger.breaks == 0 always"
+  }
+ ]
+}

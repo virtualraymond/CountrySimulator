@@ -3,7 +3,7 @@
 import { Book, clearingOrder, clearGood } from '../market/clearing.js';
 import { spoil } from '../market/stocks.js';
 import { clearServices } from '../services.js';
-import { setBudgets } from '../households_stub.js';
+import { setBudgets } from '../households.js';
 import { settle } from '../production.js';
 import * as stores from '../stores.js';
 import * as traders from '../trade/traders.js';

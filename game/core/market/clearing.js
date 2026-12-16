@@ -4,7 +4,7 @@
 // Per (state, good), in the clearing stage, in this order (clearGood):
 //   1. book.reset
 //   2. sells:  production.postSells  (realise this week's output into held stock, offer fresh + share of old held)
-//   3. buys:   production.postBuys   (inputs, upkeep materials), households_stub.postBuys (households, owners),
+//   3. buys:   production.postBuys   (inputs, upkeep materials), households.postBuys (household groups),
 //              stores.postBuys (treasury standing orders)
 //              (Phase 2 traders, Phase 3 building sites and state stores post here too)
 //   4. clearBook   (pro rata; rationing.allocate when the price is at the ceiling and buy > sell)
@@ -16,7 +16,8 @@ import { pay, HOLDER } from '../money.js';
 import { at } from '../state.js';
 import * as production from '../production.js';
 import * as stocks from './stocks.js';
-import * as households from '../households_stub.js';
+import * as households from '../households.js';
+import { HOOKS } from '../hooks.js';
 import * as services from '../services.js';
 import { allocate } from './rationing.js';
 import * as stores from '../stores.js';
@@ -357,13 +358,17 @@ export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, ac
 /**
  * updatePrice(ctx, s, g): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply, ...)).
  * Sets markets.band (-1 floor, +1 ceiling, 0) and emits a reason when the band changes (CONTRACTS.md s.6).
+ * Then price = min(price, HOOKS.priceCap(world, s, g)) (P5-politics price ceilings; Infinity = none).
  */
 export function updatePrice(ctx, s, g) {
   const { world, tables } = ctx;
   const i = at(world, s, g);
   const row = tables.goods.rows[g];
   const m = world.markets;
-  stepPrice(ctx, m, i, row.basePrice ?? 1, m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s);
+  // P8-start s.8.4: the local base (goods base ÷ par0 of the state's nation) for target, clamp and floor
+  stepPrice(ctx, m, i, m.base ? m.base[i] : (row.basePrice ?? 1), m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s);
+  const cap = HOOKS.priceCap(world, s, g);
+  if (m.price[i] > cap) m.price[i] = cap;
 }
 
 /** clearGood(ctx, book, s, g): one state x good, steps 1-7 above. The order of calls is fixed here. */
@@ -378,7 +383,7 @@ export function clearGood(ctx, book, s, g) {
   stores.postBuys(ctx, book, s, g);
   traders.postBuys(ctx, book, s, g);           // 2.iv(b) route orders at their source state (Phase 2)
   if (world.fin) investment.postSiteBuys(ctx, book, s, g); // 2.iv(c) building sites' materials (Phase 3)
-  const base = ctx.tables.goods.rows[g].basePrice ?? 1;
+  const base = world.markets.base ? world.markets.base[i] : (ctx.tables.goods.rows[g].basePrice ?? 1); // P8 s.8.4 local base
   clearBook(ctx, book, { price: world.markets.price[i], base });
   settleBook(ctx, book, world.markets.price[i]);
   recordMarket(world, book, s, g);

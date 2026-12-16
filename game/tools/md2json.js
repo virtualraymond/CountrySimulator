@@ -5,7 +5,9 @@
 //
 // Reads  lon/design/tables/*.md (never writes there).
 // Writes game/data/tables/<name>.json + manifest.json   (content tables)
-//        game/data/aurelith/<name>.json + manifest.json  (the full map: nations, states, legs)
+//        game/data/aurelith/<name>.json + manifest.json  (the full map: nations, states, legs, sea_zones, sea_legs, rivers,
+//        seedBuildings, seedMoney; specs/P8-map-start.md s.4). map.md is read here (convertMap) and finished by
+//        tools/map-convert.js with map_edits.md (the only hand edits) and data/aurelith/geometry.json (tools/map-export.js).
 // Best effort: each table's main grid is read; every row it cannot read is listed with file:line and the reason.
 // The same input always gives byte-identical output. Exit code 0 even with skipped rows (they are reported).
 
@@ -13,6 +15,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { CONTENT_TABLES, MAP_TABLES } from '../tables/schemas/index.js';
+import { finishMap } from './map-convert.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULTS = {
@@ -640,7 +643,7 @@ function convertOverseas(doc, resolve, sink) {
   const legsT = tablesIn(doc, (b) => headIs(b, 'from sea zone'))[0];
   if (legsT) {
     for (const r of legsT.rows) {
-      const zone = slug(r.cells[0]);
+      const zone = slug(plain(r.cells[0]).replace(/\s*\([^)]*\)\s*$/, '')); // sea_zones id (P8-map s.8.2): 'Sunset Sea (W)' -> sunset_sea
       legsT.header.slice(1).forEach((h, i) => {
         const hn = plain(h);
         const g = regions.find((x) => slug(hn).startsWith(x.id) || slug(hn).startsWith(slug(x.name)));
@@ -737,12 +740,14 @@ async function readDoc(dir, file) {
 }
 
 /** Convert every table. Returns { tables: {name: rows}, problems }. Pure apart from reading the design folder. */
-export async function convertAll(designDir = DEFAULTS.design) {
+export async function convertAll(designDir = DEFAULTS.design, { geometryFile = path.join(DEFAULTS.mapOut, 'geometry.json') } = {}) {
   const sink = new Sink();
   const docs = {};
   for (const f of ['goods', 'buildings', 'professions', 'tech_tree', 'laws', 'interest_groups', 'map', 'overseas', 'events', 'ai_personalities']) {
     docs[f] = await readDoc(designDir, `${f}.md`);
   }
+  const editsDoc = await readDoc(designDir, 'map_edits.md').catch(() => null);
+  const geometry = await readFile(geometryFile, 'utf8').then(JSON.parse).catch(() => null);
   const goods = convertGoods(docs.goods, sink);
   const services = convertServices(docs.goods, sink);
   const resolve = goodResolver(goods, services);
@@ -759,10 +764,13 @@ export async function convertAll(designDir = DEFAULTS.design) {
     events: convertEvents(docs.events, sink),
     archetypes,
     difficulty: convertDifficulty(docs.ai_personalities, sink),
-    ...convertMap(docs.map, archetypes, sink),
   };
+  const { mapEdits, ...map } = finishMap(convertMap(docs.map, archetypes, sink), {
+    doc: docs.map, editsDoc, geometry, laws: tables.laws, professions, buildings, methods, sink,
+  });
+  Object.assign(tables, map);
   for (const [name, rows] of Object.entries(tables)) if (!rows.length) sink.note(name, 'no rows converted');
-  return { tables, problems: sink.problems };
+  return { tables, problems: sink.problems, mapEdits };
 }
 
 /** Stable JSON: one row per line, keys in the order written, undefined fields dropped. */
@@ -773,7 +781,8 @@ export function tableJson(name, rows, sourceFile) {
 
 const SOURCE_FILE = { goods: 'goods.md', services: 'goods.md', needs: 'goods.md + professions.md', buildings: 'buildings.md', methods: 'buildings.md',
   professions: 'professions.md', techs: 'tech_tree.md', laws: 'laws.md', interest_groups: 'interest_groups.md', overseas_regions: 'overseas.md',
-  events: 'events.md', archetypes: 'ai_personalities.md', difficulty: 'ai_personalities.md', nations: 'map.md', states: 'map.md', legs: 'map.md' };
+  events: 'events.md', archetypes: 'ai_personalities.md', difficulty: 'ai_personalities.md', nations: 'map.md', states: 'map.md', legs: 'map.md',
+  sea_zones: 'map.md', sea_legs: 'map.md', rivers: 'map.md + map_edits.md', seedBuildings: 'map.md', seedMoney: 'map.md' };
 
 export async function writeTables(tables, outDir, names) {
   await mkdir(outDir, { recursive: true });

@@ -165,7 +165,41 @@ export const SECTION_AXES = {
   stocks: ['states', 'goods'],
   flows: ['states', 'goods'],
   mods: ['states', 'goods'],
-  households: ['states'],
+  events: ['nations'],           // card store (wave 0: cardsYear per nation; P6-paths adds its own arrays)
+  households: ['states'],        // per state, or per state x profession (cash, budget: state-major blocks; wave 0)
+  // wave 1 (seam-1): leading axis, then a free block ('*' implied) unless KEY_AXES says otherwise
+  labour: ['states'],
+  pop: ['states'],
+  diplo: ['nations'],
+  politics: ['nations'],
+  lawFx: ['nations'],
+  progress: ['nations'],
+  verdict: ['*', 'nations'],     // year-major history: year x nation (x goods)
+  ai: ['nations'],
+  harvest: ['states'],           // P8 events (core/events/harvest.js): per state; mult per state x good
+};
+// Typed arrays whose axis differs from their section's (wave 0: flows.treasuryOut is per nation; [] = per profession or
+// other non-table axis: kept as saved).
+// null = restart from a new game's values when the tables change.
+export const KEY_AXES = {
+  'flows.treasuryOut': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
+  'households.avail': ['states', 'goods'],
+  'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
+  'labour.wp': [], 'labour.unemp': ['nations'],
+  'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'], 'pop.regionChol': [],
+  'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],
+  'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.sway': ['nations', 'nations'],
+  'diplo.lendPrev': ['nations', 'nations'], 'diplo.strained': ['nations', 'nations'],
+  'politics.weightS': ['states'], 'politics.unrest': ['states'], 'politics.unrestTarget': ['states'],
+  'politics.stateTaxMult': ['states'], 'politics.grainRing': ['states'], 'politics.lit0': ['states'],
+  'politics.city0': ['states'], 'politics.outMult': ['states'], 'politics.offerMult': ['states'], 'politics.rwHist': ['states'],
+  'progress.lastOwner': ['states'],
+  'verdict.rec': [], 'verdict.gp': ['*', 'nations', 'goods'], 'verdict.made': ['*', 'nations', 'goods'],
+  'verdict.pmed': ['*', 'goods'], 'verdict.svcSold': null, 'verdict.goal': ['nations'],
+  'ai.qIn': [], 'ai.cache': null,
+  'harvest.mult': ['states', 'goods'],
+  'states.reserve': ['states', 'goods'], 'states.reserve0': ['states', 'goods'], 'states.reserveNote': ['states', 'goods'],
+  'nations.par0': null,
 };
 // Sections without saved ids for their axis (Phase 1: services, per state x service): when the tables change
 // they restart from a new game's values (prices at base). TODO(saves): add services ids to envelope.ids.
@@ -223,19 +257,10 @@ function remapWorld(old, oldIds, tables, notes) {
       const base = fresh[section]?.[k];
       if (FROM_TABLES.has(path) && base) { next[k] = base; continue; }
       const src = value[k];
-      const dst = base ? base.slice() : new src.constructor(axes.reduce((n, t) => n * fresh.dims[dimKey(t)], 1));
-      if (axes.length === 1) {
-        const m = maps[axes[0]];
-        if (src.length !== m.length) throw new SaveError(`The save is damaged: ${path} has the wrong length.`, 'damaged');
-        for (let i = 0; i < m.length; i++) if (m[i] >= 0) dst[m[i]] = src[i];
-      } else {
-        const ms = maps.states, mg = maps.goods;
-        if (src.length !== ms.length * mg.length) throw new SaveError(`The save is damaged: ${path} has the wrong length.`, 'damaged');
-        for (let s = 0; s < ms.length; s++) {
-          if (ms[s] < 0) continue;
-          for (let g = 0; g < mg.length; g++) if (mg[g] >= 0) dst[ms[s] * newGoods + mg[g]] = src[s * oldGoods + g];
-        }
-      }
+      const ax = KEY_AXES[path] ?? axes;
+      if (ax === null) { next[k] = base ?? src; continue; }                 // restarts from a new game's values
+      if (!ax.length) { next[k] = src; continue; }
+      const dst = remapArray(src, base, ax.length === 1 ? [ax[0], '*'] : ax, maps, fresh.dims, path);
       next[k] = dst;
     }
     out[section] = next;
@@ -244,6 +269,38 @@ function remapWorld(old, oldIds, tables, notes) {
   if (RESET_ON_REMAP.has('services') && out.services) initBases(out, tables);
   remapPhase2(old, out, fresh, maps, tables);
   return out;
+}
+
+/**
+ * remapArray(src, base, axes, maps, newDims, path) -> dst (a copy of base, or zeros): src copied cell by cell. axes lists the array's axes, outer
+ * first: table names (states, nations, goods; may repeat) and at most one '*' (a free block whose size is inferred
+ * from the length; a changed block size keeps the new-game values). Removed ids are dropped.
+ */
+function remapArray(src, base, axes, maps, newDims, path) {
+  const free = axes.indexOf('*');
+  const oldN = axes.map((t) => (t === '*' ? 1 : maps[t].length)), newN = axes.map((t) => (t === '*' ? 1 : newDims[dimKey(t)]));
+  const oProd = oldN.reduce((a, b) => a * b, 1), nProd = newN.reduce((a, b) => a * b, 1);
+  // no new-game section (created by a stage init, not createWorld): the free block keeps its saved size, cells start at 0
+  const dst = base ? base.slice() : new src.constructor(free >= 0 ? (src.length / Math.max(1, oProd)) * nProd : nProd);
+  if (src.length === 0) return dst;
+  if (free >= 0) {
+    const fo = src.length / oProd, fn = dst.length / Math.max(1, nProd);
+    if (!Number.isInteger(fo) || fo < 1) throw new SaveError(`The save is damaged: ${path} has the wrong length.`, 'damaged');
+    if (fo !== fn) return dst;
+    oldN[free] = fo; newN[free] = fn;
+  } else if (src.length !== oProd) throw new SaveError(`The save is damaged: ${path} has the wrong length.`, 'damaged');
+  const D = axes.length, idx = new Array(D).fill(0);
+  for (let o = 0; o < src.length; o++) {
+    let to = 0, ok = true;
+    for (let d = 0; d < D; d++) {
+      const i = axes[d] === '*' ? idx[d] : maps[axes[d]][idx[d]];
+      if (i < 0) { ok = false; break; }
+      to = to * newN[d] + i;
+    }
+    if (ok) dst[to] = src[o];
+    for (let d = D - 1; d >= 0; d--) { if (++idx[d] < oldN[d]) break; idx[d] = 0; }
+  }
+  return dst;
 }
 
 /** Phase 2 sections (LATE_SECTIONS) after the stocks moved to the new axes. */

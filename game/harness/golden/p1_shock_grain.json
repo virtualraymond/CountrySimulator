@@ -1,6 +1,6 @@
 {
  "scenario": "p1_shock_grain",
- "tablesHash": "6716fc308f38875f",
+ "tablesHash": "fb18bbb90e9b805d",
  "startYear": 1836,
  "recorded": "2026-12-16",
  "seeds": {
@@ -8,7 +8,7 @@
    "trace": [
     {
      "year": 1836,
-     "hash": "9376d82d9b0e550b"
+     "hash": "7e390d26725fe084"
     }
    ],
    "series": {
@@ -16,13 +16,13 @@
      1836
     ],
     "priceIndex": [
-     1.1096094086833894
+     1.1285672740425214
     ],
     "priceGap": [
      3
     ],
     "stocks": [
-     1430.0602940769395
+     890.4466232019275
     ],
     "unemployment": [
      null

@@ -14,8 +14,11 @@ import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
 import { CLS } from './market/rationing.js';
 import { at, listServices } from './state.js';
-import { wageWeek } from './households_stub.js';
+import * as households from './households.js';
 import * as firms from './finance/firms.js';
+import { HOOKS, INCOME } from './hooks.js';
+import { dig } from './map/reserves.js';
+import * as fiscalTaxes from './fiscal/taxes.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -120,6 +123,8 @@ export function compileRecipes(tables) {
   let out = recipeCache.get(tables);
   if (out) return out;
   const { item, prof, base } = resolver(tables);
+  const sm = tables.startMeta?.rows?.[0]?.staffMult;
+  const staffMult = typeof sm === 'number' && sm > 0 ? sm : 1;
   const byId = new Map(), list = [];
   const add = (r) => { freezeRecipe(r); byId.set(r.id, r); list.push(r); };
   const methodsOf = new Map();
@@ -128,16 +133,18 @@ export function compileRecipes(tables) {
     methodsOf.get(m.building).push(m);
   }
   (tables.buildings?.rows ?? []).forEach((b, typeIdx) => {
-    if (typeof b.output === 'string') {          // test model
+    // test model; its public rows (P6-paths s.4.1: no output, one worker per job) take the same branch
+    if (typeof b.output === 'string' || (!tables.methods && b.public === true)) {
       const where = `building "${b.id}"`;
-      const per = b.outPerJobWeek;
+      const per = b.outPerJobWeek ?? 0;
       const inputs = Object.keys(b.inputsPerUnit ?? {}).sort()
         .map((id) => ({ item: item(id, where), perCap: per * b.inputsPerUnit[id] }));
       add({
         id: `${b.id}#default`, type: b.id, typeIdx,
         inputs: withShares(inputs, base),
-        outputs: [{ item: item(b.output, where), perCap: per }],
-        staff: [{ prof: -1, perCap: 1 }], upkeepStaff: [], upkeepGoods: [],
+        outputs: typeof b.output === 'string' ? [{ item: item(b.output, where), perCap: per }] : [],
+        // staffProf (P4-labour s.11: test buildings name their profession); -1 = generic worker (Farmhands)
+        staff: [{ prof: tables.professions?.index?.get(b.staffProf) ?? -1, perCap: 1 }], upkeepStaff: [], upkeepGoods: [],
         decayWeek: b.wearWeek ?? monthShareToWeek(DECAY_MONTH),
         yieldApplies: !!b.yieldApplies,
       });
@@ -146,8 +153,12 @@ export function compileRecipes(tables) {
     const decayWeek = monthShareToWeek(isWorks(b) ? DECAY_MONTH_WORKS : DECAY_MONTH);
     const yieldApplies = /arable|pasture/i.test(b.limit ?? '');
     const where = `building "${b.id}"`;
-    const staffOf = (arr, w) => (arr ?? []).map((x) => ({ prof: prof(x.profession, w), perCap: x.qty }));
-    const goodsOf = (arr, w) => (arr ?? []).map((x) => ({ item: item(x.good, w), perCap: x.qty * MONTH_TO_WEEK }));
+    // P8-start s.6.6 (issue D4): one global staff multiplier from the start tables (startMeta row staffMult, written by
+    // tools/warmup.js; 1 without it). A level of a method building employs staffMult x its staff AND makes, uses and
+    // keeps up staffMult x as much (output per worker and the wage share of value added stay as buildings.md has them;
+    // scaling the staff alone would put every level at a loss). Public buildings (no methods) are not scaled.
+    const staffOf = (arr, w, k = 1) => (arr ?? []).map((x) => ({ prof: prof(x.profession, w), perCap: x.qty * k }));
+    const goodsOf = (arr, w, k = 1) => (arr ?? []).map((x) => ({ item: item(x.good, w), perCap: x.qty * MONTH_TO_WEEK * k }));
     const ms = methodsOf.get(b.id) ?? [];
     if (!ms.length) {
       add({
@@ -162,11 +173,11 @@ export function compileRecipes(tables) {
       const w = `method "${m.id}"`;
       add({
         id: m.id, type: b.id, typeIdx,
-        inputs: withShares(goodsOf(m.inputs, w), base),
-        outputs: goodsOf(m.outputs, w),
-        staff: staffOf(m.staff, w),
-        upkeepStaff: staffOf(b.upkeep?.staff, where),
-        upkeepGoods: goodsOf(b.upkeep?.materials, where),
+        inputs: withShares(goodsOf(m.inputs, w, staffMult), base),
+        outputs: goodsOf(m.outputs, w, staffMult),
+        staff: staffOf(m.staff, w, staffMult),
+        upkeepStaff: staffOf(b.upkeep?.staff, where, staffMult),
+        upkeepGoods: goodsOf(b.upkeep?.materials, where, staffMult),
         decayWeek, yieldApplies,
       });
     }
@@ -206,8 +217,10 @@ function prep(ctx) {
   const kRail = svc.findIndex((sv) => sv.id === RAIL_SERVICE);
   const rail = new Uint8Array(nS);
   const cell = (it, s) => (it.kind === 'good' ? s * nG + it.idx : s * nK + it.idx);
+  const plotGood = households.plotGood(tables);
   for (let b = 0; b < B.length; b++) {
     const r = recipes[b], s = B[b].state;
+    if (B[b].plot) { if (plotGood >= 0) sellG[s * nG + plotGood].push(b); continue; } // plots (P4-labour s.6)
     for (const o of r.outputs) {
       (o.item.kind === 'good' ? sellG : sellK)[cell(o.item, s)].push(b);
       if (o.item.kind === 'service' && o.item.idx === kRail && B[b].capacity > 0) rail[s] = 1;
@@ -227,6 +240,7 @@ export function beginWeek(ctx) {
   for (const bd of B) {
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
+    a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
@@ -266,16 +280,20 @@ export function plan(ctx) {
   for (let b = 0; b < B.length; b++) {
     const bd = B[b], r = recipes[b], main = mainOutput(r);
     if (bd.mothballed || bd.closed) { bd.run = 0; continue; } // Phase 3 firms: mothballed / scrapped stay idle
+    if (bd.plot) { bd.run = bd.capacity > 0 ? 1 : 0; continue; } // plots run 1 (P4-labour s.3)
     let run = 1, hw = 0;
-    if (main) {
+    const cap = HOOKS.runCap(world, b);              // P5-budget line caps (1 = none)
+    // P5-budget (R11): a public row runs at min(1, its line's level) through runCap, with no glut rule
+    if (main && tables.buildings?.rows[r.typeIdx]?.public !== true) {
       const g = main.item.idx;
       const held = stocks.heldOf(tables, bd, g);
       let full = bd.capacity * main.perCap * world.mods.output[bd.state * nG + g];
-      if (r.yieldApplies) full *= yieldOf(tables, bd.state);
+      if (r.yieldApplies) full *= yieldOf(world, tables, bd.state);
       const S = bd.sales ?? full;
       hw = held > 0 ? (S > 0 ? held / S : 1e9) : 0;
       run = planRun(full, bd.sales ?? null, held);
     }
+    if (cap < run) run = Math.max(0, cap);
     const noted = bd.runNoted ?? 1;
     if (Math.abs(run - noted) >= RUN_NOTE) {
       const rec = {
@@ -291,29 +309,9 @@ export function plan(ctx) {
 }
 
 /**
- * payWages(ctx): each building pays wageWeek(world, tables, s, prof) x perCap x capacity x run for staff and
- * upkeepStaff, building -> HOUSEHOLDS[state] (money.pay). Paid even when inputs turn out short (markets s.2).
- * acct.wages (production staff), acct.upkeep (upkeep staff).
- */
-export function payWages(ctx) {
-  const { world, tables } = ctx;
-  const { recipes } = prep(ctx);
-  const B = world.buildings;
-  for (let b = 0; b < B.length; b++) {
-    const bd = B[b], r = recipes[b], s = bd.state, running = bd.capacity * bd.run;
-    if (!(running > 0)) continue;
-    let w = 0, u = 0;
-    for (const x of r.staff) w += wageWeek(world, tables, s, x.prof) * x.perCap * running;
-    for (const x of r.upkeepStaff) u += wageWeek(world, tables, s, x.prof) * x.perCap * running;
-    pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s, w);
-    pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s, u);
-    bd.acct.wages += w;
-    bd.acct.upkeep += u;
-  }
-}
-
-/**
- * decay(ctx): idle = capacity x (1 - run); capacity -= idle x decayWeek. Running capacity never decays.
+ * decay(ctx): stage 2f (moved from stage 1 by P4-labour s.4.3): lost = capacity x (1 - run x upkeepFill) x decayWeek
+ * (the unmanned upkeep share of running capacity wears at the idle rate; upkeepFill 1 without upkeep staff = the
+ * Phase 1 rule). Plots never decay.
  * At month end: one reason per building that lost capacity that month; alert 'building-worn' when capacity
  * fell below 40% of built during that month (scrap rule is buildings.md's; Phase 3 acts on it).
  */
@@ -324,12 +322,13 @@ export function decay(ctx) {
   const monthEnd = !!ctx.date?.monthEnd;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    const lost = bd.capacity * (1 - bd.run) * recipes[b].decayWeek;
+    if (bd.plot) continue;
+    const lost = bd.capacity * (1 - bd.run * (bd.upkeepFill ?? 1)) * recipes[b].decayWeek;
     if (lost > 0) { bd.capacity -= lost; bd.decayMonth += lost; }
     if (monthEnd && bd.decayMonth > 0) {
       ctx.reason({
         kind: 'decay', actor: { type: 'building', id: bd.id }, act: 'decay', amount: bd.decayMonth,
-        because: [{ factor: 'idle_share', value: 1 - bd.run }],
+        because: [{ factor: 'idle_share', value: 1 - bd.run * (bd.upkeepFill ?? 1) }],
       });
       const limit = WORN_SHARE * bd.built;
       if (bd.capacity < limit && bd.capacity + bd.decayMonth >= limit) {
@@ -375,7 +374,10 @@ function noteShort(ctx, bd, r, f) {
   ctx.reason(rec);
 }
 
-function yieldOf(tables, s) {
+/** yieldOf(world, tables, s) -> farm yield: world.states.fertility (P8-start s.7: base + land works), else the row. */
+function yieldOf(world, tables, s) {
+  const f = world.states.fertility;
+  if (f) return f[s];
   const row = tables.states.rows[s];
   return row.farmYield ?? row.fertility ?? 1;
 }
@@ -394,23 +396,55 @@ export function postSells(ctx, book, s, g) {
   const list = P.sellG[s * world.dims.nGoods + g];
   if (!list.length) return;
   const i = at(world, s, g);
-  const ratio = world.markets.price[i] / (tables.goods.rows[g].basePrice ?? 1);
+  const ratio = world.markets.price[i] / (world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1)); // P8 s.8.4 local base
   const mod = world.mods.output[i];
   for (const b of list) {
     const bd = world.buildings[b], r = P.recipes[b];
+    if (bd.plot) { plotSell(ctx, book, b, g, ratio); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
     const f = inputFactor(bd, r);
     if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
     const heldBefore = stocks.heldOf(tables, bd, g);
     let made = o.perCap * bd.capacity * bd.run * f.factor * mod;
-    if (r.yieldApplies) made *= yieldOf(tables, s);
+    if (r.yieldApplies) made *= yieldOf(world, tables, s);
+    const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
+    if (om !== 1) made *= om;
+    made = dig(ctx, b, s, g, made);                  // P8-map reserves (specs/P8-map-start.md s.8.3; unchanged without one)
     if (made > 0) {
       stocks.addHeld(world, tables, bd, g, made);
       world.flows.made[i] += made;
       bd.acct.made += made;
     } else made = 0;
-    book.addSell({ type: HOLDER.BUILDING, id: b, qty: stocks.offerQty(heldBefore, made, ratio) });
+    let offer = stocks.offerQty(heldBefore, made, ratio);
+    const fm = HOOKS.offerMult(world, s, b);         // P5-politics: goods withheld stay held (conserved)
+    if (fm !== 1) offer *= fm;
+    book.addSell({ type: HOLDER.BUILDING, id: b, qty: offer });
   }
+}
+
+/**
+ * plotSell(ctx, book, b, g, ratio): a plot (P4-labour s.6.1) realises made = plotYield x capacity x yield x mods into
+ * held stock; the Cottagers eat min(made, their planned staple) (takeHeld, flows.used, acct.eaten); the rest is
+ * offered by offerQty.
+ */
+function plotSell(ctx, book, b, g, ratio) {
+  const { world, tables } = ctx;
+  const bd = world.buildings[b], i = at(world, bd.state, g);
+  const heldBefore = stocks.heldOf(tables, bd, g);
+  const made = households.plotMade(world, tables, bd);
+  let eaten = 0;
+  if (made > 0) {
+    stocks.addHeld(world, tables, bd, g, made);
+    world.flows.made[i] += made;
+    bd.acct.made += made;
+    eaten = Math.min(made, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
+    if (eaten > 0) {
+      stocks.takeHeld(world, tables, bd, g, eaten);
+      world.flows.used[i] += eaten;
+      bd.acct.eaten += eaten;
+    }
+  }
+  book.addSell({ type: HOLDER.BUILDING, id: b, qty: stocks.offerQty(heldBefore, made - eaten, ratio) });
 }
 
 /** Output value and input cost per unit of capacity per week at the state's current prices. */
@@ -441,7 +475,8 @@ export function postBuys(ctx, book, s, idx, isService) {
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
     const running = bd.capacity * bd.run;
-    const qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
+    let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
+    if (tag === -1) qty *= HOOKS.upkeepFund(world, b);  // upkeep materials paid by the line (P5-budget; 1 = all)
     if (!(qty > 0)) continue;
     const v = valueParts(world, P, r, s);
     let bid = tag >= 0
@@ -511,15 +546,22 @@ export function settle(ctx) {
   for (let b = 0; b < B.length; b++) {
     const bd = B[b], a = bd.acct;
     const n = world.states.nation[bd.state];
+    if (bd.plot) { settlePlot(ctx, b); continue; }
     const costs = a.wages + a.inputs + a.upkeep;
     a.profit = a.revenue - costs;
     // Average weekly sales of the main output (the glut rule in plan reads it next week).
     const sold = a.mainSold ?? 0;
     bd.sales = bd.sales == null ? sold : bd.sales + GLUT.SALES_EMA * (sold - bd.sales);
+    if (world.fiscal) {                               // P5-budget: land / profit tax on the month's profit
+      bd.profitMonth = (bd.profitMonth ?? 0) + a.profit;
+      if (monthEnd) fiscalTaxes.buildingTax(ctx, b);  // month end, before the cash checks (BUILDING -> TREASURY)
+    }
     const buffer = BUFFER_WEEKS * costs;
     if (bd.cash > buffer) {
       const own = world.fin ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n }; // Phase 3: state-owned after a sale
-      pay(world, HOLDER.BUILDING, b, own.type, own.id, bd.cash - buffer);
+      const payout = bd.cash - buffer;
+      pay(world, HOLDER.BUILDING, b, own.type, own.id, payout);
+      if (own.type === HOLDER.OWNERS) HOOKS.noteIncome(world, INCOME.UPPER, own.id, payout);
     } else if (bd.cash < 0) {
       // Phase 3 (finance on): owners (never below 0) -> overdraft -> arrears (core/finance/CONTRACTS.md s.2 clearing 5)
       const amount = world.fin ? firms.cover(ctx, b, -bd.cash) : -bd.cash;
@@ -541,6 +583,21 @@ export function settle(ctx) {
       if (oc[n] < 0) ctx.alert({ kind: 'owners-overdrawn', nation: tables.nations.rows[n].id, amount: oc[n] });
     }
   }
+}
+
+/**
+ * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1): dues = min(revenue, dues x made x price) BUILDING ->
+ * OWNERS[n]; the rest of the plot's cash -> HOUSEHOLDS[s, cottagers] by plain pay (not income: V_plot counted it).
+ */
+function settlePlot(ctx, b) {
+  const { world, tables } = ctx;
+  const bd = world.buildings[b], a = bd.acct, s = bd.state, n = world.states.nation[s];
+  a.profit = a.revenue;
+  const price = ctx.scratch.hh?.plotPrice?.[s] ?? 0;
+  const dues = Math.min(a.revenue, households.duesOf(world, s) * a.made * price);
+  if (dues > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, Math.min(dues, Math.max(0, bd.cash)));
+  const co = households.cottagersOf(tables);
+  if (bd.cash > 0 && co >= 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * households.nProfOf(world) + co, bd.cash);
 }
 
 /**

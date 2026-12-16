@@ -1,0 +1,13 @@
+{
+  "table": "sea_zones",
+  "schemaVersion": 1,
+  "generatedFrom": "lon/design/tables/map.md",
+  "rows": [
+    {"id":"sunset_sea","name":"Sunset Sea","compass":"W","ring":0,"source":"specs/P8-map-start.md s.4.4"},
+    {"id":"hoarfrost_sound","name":"Hoarfrost Sound","compass":"NW","ring":1,"source":"specs/P8-map-start.md s.4.4"},
+    {"id":"northern_reach","name":"Northern Reach","compass":"N","ring":2,"source":"specs/P8-map-start.md s.4.4"},
+    {"id":"amber_sea","name":"Amber Sea","compass":"NE","ring":3,"source":"specs/P8-map-start.md s.4.4"},
+    {"id":"warm_gulf","name":"Warm Gulf","compass":"SE","ring":4,"source":"specs/P8-map-start.md s.4.4"},
+    {"id":"lantern_straits","name":"Lantern Straits","compass":"S","ring":5,"source":"specs/P8-map-start.md s.4.4"}
+  ]
+}

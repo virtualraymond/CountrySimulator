@@ -1,0 +1,30 @@
+{
+  "about": "P6-paths s.6 (verdict.md s.2): a one-year game ending in 1900. One recorded year: last5 = base36 = welfare base, so wRise = pRise = 50 and growth = 20 for both; shares in 0.2-0.8 -> standing 100, weight 80; r and wRatio are ratios to the 2-nation median (mean of the two) so they sum to 2. Pinned feeds: literacy a 0.70 / b 0.30 -> Knowledge 0.3 x 73.3 = 22 / 0.3 x 20 = 6 (no techs table: tree 0); unemployment a 0.16 > 0.15 -> ruinous mark 6 (Stability 94); unrest b 55 >= 50 -> turbulent mark 3 (97); b unemployment pinned at 0 (the spec stand-in; the wave-0 façade jobless stand-in gives b > 0.15). No archetype, no great works: Destiny 0.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "startYear": 1900, "seed": 1, "years": 1,
+  "ledger": "all",
+  "init": { "fiscal": false, "pop": false },
+  "start": {
+    "progress": { "feed": { "literacy": { "t5_a": 0.70, "t5_b": 0.30 }, "unemp": { "t5_a": 0.16, "t5_b": 0 }, "unrest": { "t5_b": 55 } } }
+  },
+  "print": { "every": [51], "fields": [ "verdict.share[*]", "verdict.r[*]", "verdict.wRatio[*]", "verdict.weight[*]", "verdict.pros[*]",
+    "verdict.welfare[*]", "verdict.knowledge[*]", "verdict.stability[*]", "verdict.destiny[*]", "verdict.total[*]", "verdict.grade[*]" ] },
+  "expect": [
+    "verdict.final == 1",
+    "progress.over.kind == \"verdict\"",
+    "progress.over.week == 51",
+    "verdict.share[t5_a] + verdict.share[t5_b] == 1",
+    "verdict.wRise[t5_a] == 50", "verdict.wRise[t5_b] == 50",
+    "verdict.pRise[t5_a] == 50", "verdict.pRise[t5_b] == 50",
+    "verdict.growth[t5_a] == 20", "verdict.growth[t5_b] == 20",
+    "verdict.weight[t5_a] == 80", "verdict.weight[t5_b] == 80",
+    "verdict.r[t5_a] + verdict.r[t5_b] == 2",
+    "verdict.wRatio[t5_a] + verdict.wRatio[t5_b] == 2",
+    "verdict.knowledge[t5_a] == 22", "verdict.knowledge[t5_b] == 6",
+    "verdict.stability[t5_a] == 94", "verdict.stability[t5_b] == 97",
+    "verdict.destiny[t5_a] == 0", "verdict.destiny[t5_b] == 0",
+    "verdict.total[t5_a] == 0.2 * verdict.weight[t5_a] + 0.2 * verdict.pros[t5_a] + 0.2 * verdict.welfare[t5_a] + 0.15 * verdict.knowledge[t5_a] + 0.1 * verdict.stability[t5_a] + 0.15 * verdict.destiny[t5_a]",
+    "verdict.total[t5_b] == 0.2 * verdict.weight[t5_b] + 0.2 * verdict.pros[t5_b] + 0.2 * verdict.welfare[t5_b] + 0.15 * verdict.knowledge[t5_b] + 0.1 * verdict.stability[t5_b] + 0.15 * verdict.destiny[t5_b]"
+  ]
+}

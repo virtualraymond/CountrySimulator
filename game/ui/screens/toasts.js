@@ -1,0 +1,129 @@
+// Toasts (P9 U2; s.8 T21; UI s.17). Short notes built from the week's reason records (and the news-like alerts the bar
+// leaves out: tech, AI). Typed by kind (good, bad, warn, build, tech, trade, dip, event, fame) with the kind icon and a
+// 3 px left border in its colour; a toast about a rival has a Why? link to its reason record (reason:<week>:<i>).
+// Text and icons come from the kit's reason templates (ui/kit/reasons.js). At most 3 new toasts a week, 5 on screen.
+//
+//   toastOf(rec, { me, meId, name }) -> { kind, icon, text, rival, ref } | null   (pure; tests)
+//   TOAST_KINDS  kind -> { tone, icon }
+
+import { esc } from '../kit/html.js';
+import { icon } from '../kit/icons.js';
+import { tone } from '../kit/tone.js';
+import { reasonText } from '../kit/reasons.js';
+
+export const id = 'toasts';
+
+export const TOAST_KINDS = Object.freeze({
+  good: { tone: 'pos', icon: 'check' }, bad: { tone: 'neg', icon: 'warning' }, warn: { tone: 'warn', icon: 'timer' },
+  build: { tone: 'info', icon: 'crane' }, tech: { tone: 'info', icon: 'rp' }, trade: { tone: 'info', icon: 'trade' },
+  dip: { tone: 'info', icon: 'diplomacy' }, event: { tone: 'info', icon: 'cards' }, fame: { tone: 'fame', icon: 'laurel' },
+});
+
+export const PER_WEEK = 3, ON_SCREEN = 5, LIFE_MS = 7000;
+
+/** kind.act -> [toast kind, for whom: 'me' | 'all' | 'rival-too'] */
+const PICK = {
+  'invest.build': ['build', 'me'], 'invest.finish': ['build', 'me'], 'invest.abandon': ['warn', 'me'],
+  'bank.panic': ['bad', 'rival-too'], 'bank.fail': ['bad', 'rival-too'], 'bank.calm': ['good', 'me'], 'bank.run': ['bad', 'me'],
+  'bank.return': ['good', 'me'], 'bank.contagion': ['bad', 'me'], 'bank.crisis': ['bad', 'all'], 'bank.recap': ['warn', 'me'],
+  'lend.call': ['warn', 'me'], 'lend.resume': ['good', 'me'],
+  'bond.issue': ['warn', 'me'], 'bond.default': ['bad', 'rival-too'], 'bond.partial_default': ['bad', 'rival-too'], 'bond.reschedule': ['warn', 'rival-too'],
+  'central.rate': ['event', 'rival-too'], 'central.lolr': ['warn', 'me'],
+  'default.bankrupt': ['bad', 'me'], 'default.mothball': ['warn', 'me'],
+  'trade.route': ['trade', 'me'], 'trade.blocked': ['bad', 'me'],
+  'fx.era': ['event', 'all'], 'event.choose': ['event', 'me'], 'event.default': ['event', 'me'],
+};
+/** kinds of later phases: any record of these kinds toasts (rival ones with Why?) */
+const KIND_PICK = { ai: ['dip', 'rival-too'], law: ['event', 'rival-too'], politics: ['event', 'me'], research: ['tech', 'me'], diplo: ['dip', 'rival-too'], verdict: ['fame', 'me'] };
+
+const nationOf = (who) => (who && (who.type === 'nation' || who.type === 'bank' || who.type === 'owners' || who.type === 'central' || who.type === 'trader') ? who.id : undefined);
+
+export function toastOf(rec, { me = 0, meId = null, name = null } = {}) {
+  if (!rec) return null;
+  const pick = PICK[`${rec.kind}.${rec.act}`] ?? KIND_PICK[rec.kind];
+  if (!pick) return null;
+  const [kind, who] = pick;
+  const n = nationOf(rec.actor) ?? nationOf(rec.target);
+  const mine = n === undefined ? null : n === me || (meId != null && n === meId);
+  if (who === 'me' && mine !== true) return null;
+  if (who === 'rival-too' && mine === null) return null;
+  const r = reasonText(rec, { name });
+  return { kind, icon: r.icon, text: r.text, rival: mine === false, ref: rec.i != null ? `reason:${rec.week}:${rec.i}` : null };
+}
+
+/** toastHtml(t) -> one toast (pure). */
+export function toastHtml(t) {
+  const K = TOAST_KINDS[t.kind] ?? TOAST_KINDS.event;
+  const tn = tone(K.tone, { icon: K.icon });
+  return `<div class="toast ${tn.cls}" role="status">${icon(K.icon, { label: t.kind })}${icon(t.icon)}<span class="tx">${esc(t.text)}</span>`
+    + `${t.rival && t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}</div>`;
+}
+
+const CSS = `
+.toasts-u2 { display: flex; flex-direction: column; gap: 6px; }
+.toast { display: flex; gap: 6px; align-items: center; max-width: 380px; padding: 6px 9px; background: var(--pan); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 6px; font-size: 12.5px; box-shadow: 0 4px 12px #0006; color: var(--ink); }
+.toast > .tx { flex: 1; }
+.toast .tw { padding: 1px 6px; font-size: 12px; }
+`;
+function injectCss() {
+  if (typeof document === 'undefined' || document.getElementById('css-u2-toasts')) return;
+  const s = document.createElement('style'); s.id = 'css-u2-toasts'; s.textContent = CSS; document.head.append(s);
+}
+
+let box = null, C = null, offs = [], queue = [];
+
+function nameFn(tables) {
+  return (type, x) => {
+    const t = { nation: 'nations', bank: 'nations', owners: 'nations', central: 'nations', trader: 'nations', state: 'states', good: 'goods', tech: 'techs', building: null }[type];
+    if (!t) return x == null ? '' : String(x);
+    const rows = tables?.[t]?.rows ?? [];
+    const r = typeof x === 'number' ? rows[x] : rows.find((y) => y.id === x);
+    return r?.name ?? String(x ?? '');
+  };
+}
+
+function take(snap) {
+  if (!snap || !C) return;
+  const opts = { me: C.me, meId: C.meId, name: nameFn(C.tables) };
+  let n = 0;
+  (snap.reasons ?? []).forEach((rec, i) => {
+    if (n >= PER_WEEK) return;
+    const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, opts);
+    if (t) { queue.push(t); n++; }
+  });
+  for (const a of snap.alerts ?? []) {
+    if (n >= PER_WEEK) break;
+    if (a.kind === 'tech' && (a.nation === C.me || a.nation === C.meId)) { queue.push({ kind: 'tech', icon: 'rp', text: `Your scholars learned ${opts.name('tech', a.tech)}`, rival: false }); n++; }
+  }
+  if (queue.length > ON_SCREEN) queue.splice(0, queue.length - ON_SCREEN);
+}
+
+function flush() {
+  if (!box || !queue.length) return;
+  for (const t of queue.splice(0)) {
+    const d = document.createElement('div');
+    d.innerHTML = toastHtml(t);
+    const node = d.firstElementChild;
+    box.prepend(node);
+    setTimeout(() => node.remove(), LIFE_MS);
+  }
+  while (box.children.length > ON_SCREEN) box.lastElementChild.remove();
+}
+
+export function mount(target, ctx) {
+  injectCss();
+  C = ctx;
+  box = document.createElement('div');       // our own box: the shell's error notes share #toasts
+  box.className = 'toasts-u2';
+  target.append(box);
+  const click = (e) => {
+    const w = e.target.closest('[data-why]');
+    if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); }
+  };
+  box.addEventListener('click', click);
+  offs = [() => box?.removeEventListener('click', click), ctx.store.subscribe((snap) => take(snap))];
+}
+
+export function update() { flush(); }
+
+export function unmount() { for (const f of offs) f?.(); offs = []; box?.remove(); box = null; C = null; queue = []; }

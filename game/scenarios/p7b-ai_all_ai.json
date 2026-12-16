@@ -1,0 +1,59 @@
+{
+  "about": "P7b scheduler with every desk (P7-ai s.3, s.9): mid12, every nation AI, Standard, budget, politics and population on (P4-P6 merged). The ledger holds every week; every nation leaves at least one AI reason; no command any desk issues (set_works, set_tax, set_tax_on, set_spending, startCampaign, concede, proposeAgreement, override embargo, truce, tariffException, event_choose ...) is rejected or unknown; the work units stay under U_MAX 400 every week; ai.ms (mean wall-clock ms of the AI stage, outside the world) is printed (target < 6 ms).",
+  "map": "mid12",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": {
+      "nations": "all",
+      "difficulty": "standard"
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "ai.units",
+      "ai.ms",
+      "ai.recentCount[m12_a]",
+      "ai.recentCount[m12_b]",
+      "ai.recentCount[m12_c]",
+      "ai.band[m12_a]",
+      "ai.band[m12_b]",
+      "ai.band[m12_c]"
+    ],
+    "reasons": {
+      "kinds": [
+        "ai"
+      ],
+      "limit": 40
+    }
+  },
+  "expect": [
+    {
+      "name": "work units <= 400 every week",
+      "expect": "ai.units <= 400 always"
+    },
+    {
+      "name": "m12_a acted",
+      "expect": "ai.recentCount[m12_a] >= 1 at end"
+    },
+    {
+      "name": "m12_b acted",
+      "expect": "ai.recentCount[m12_b] >= 1 at end"
+    },
+    {
+      "name": "m12_c acted",
+      "expect": "ai.recentCount[m12_c] >= 1 at end"
+    },
+    {
+      "name": "no AI command rejected",
+      "expect": "alerts[command-rejected] == 0 at end"
+    },
+    {
+      "name": "no unknown command",
+      "expect": "alerts[command-unknown] == 0 at end"
+    }
+  ],
+  "ledger": "all"
+}

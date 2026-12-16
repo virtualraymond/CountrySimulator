@@ -1,0 +1,62 @@
+{
+  "about": "P6-research s.5/s.9: lump-sum licence paid at month end, TREASURY[buyer] -> TREASURY[seller] through payAcross (0.4 x 1500 x 3 = 1800; FX fee 0.5%) seam-1: budget off (P5-budget relief and spending would empty the 5000 treasury before the month-end licence). seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "techTable": "full",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "ai": { "nations": [] },
+    "techs": {
+      "t5_b": [
+        "T-25"
+      ]
+    },
+    "set": {
+      "nations.treasury[t5_a]": 5000
+    },
+    "commands": [
+      {
+        "kind": "buyLicence",
+        "nation": "t5_a",
+        "args": {
+          "tech": "T-25",
+          "seller": "t5_b",
+          "mode": "sum"
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": [
+      0,
+      1,
+      2,
+      3,
+      7
+    ],
+    "fields": [
+      "nations.tech[t5_a][T-25]",
+      "nations.treasury[t5_a]",
+      "nations.treasury[t5_b]"
+    ],
+    "reasons": {
+      "kinds": [
+        "research"
+      ],
+      "limit": 5,
+      "actor": "t5_a"
+    }
+  },
+  "expect": [
+    "nations.tech[t5_a][T-25] == 0 at week 2",
+    "nations.tech[t5_a][T-25] == 1 at week 3",
+    "nations.treasury[t5_a] == 3200 at week 3",
+    "nations.treasury[t5_b] == start + 1791 at week 3",
+    "reasons.research >= 1"
+  ],
+  "init": {
+    "fiscal": false
+  }
+}

@@ -1,0 +1,202 @@
+// Explain entries: politics and diplomacy (P5-politics; specs/P9-screens.md s.5.2 last row: voice, mood, wants,
+// campaign, unrest, lawstep, relations, pull). Read-only: numbers from world.politics / world.diplo and exported helpers
+// (politics inputs.gather, unrest.targetParts / breadFlags / nationUnrest, campaigns.odds / weeklyCost, groups.stance,
+// diplomacy.tradeShare / liveEmbargo). Internal names clout / approval show as Voice / Mood.
+//
+//   voice:<n>:<g>      Voice share: exact ledger by state (Σ_s weightS[s,g] ÷ Σ_s,g weightS = clout)
+//   mood:<n>:<g>       approval −10..+10: exact ledger of its nine parts (politics.parts) + the clamp; the mood word
+//   wants:<n>:<g>      the group's top demand and its stances
+//   campaign:<n>       progress of the running campaign with its odds (s.6.1)
+//   unrest:<s|n>       unrest 0..100: target terms Wg + J + B + A + S, law multiplier, gap still closing (s.7)
+//   lawstep:<n>:<lg>   the step in force: since, lock, window, every group's stance on it
+//   relations:<a>:<b>  −100..+100: target terms (s.10.1) + the gap still closing (1% a week)
+//   pull:<a>:<b>       sway of a over b (imports share + bonds held + customs union)
+
+import { line, info, ledger, idx } from './lines.js';
+import { G, NG, NLG, LG_IDS, PARTS, APPROVAL, CLOUT, DIPLO, UNREST, clamp } from '../../core/politics/consts.js';
+import { gather } from '../../core/politics/inputs.js';
+import { targetParts, breadFlags, nationUnrest } from '../../core/politics/unrest.js';
+import { odds, weeklyCost } from '../../core/politics/campaigns.js';
+import { stance } from '../../core/politics/groups.js';
+import { lawInfo, lawRow, lawGroupOf } from '../../core/politics/laws.js';
+import { tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
+
+const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
+  works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
+  memory: 'Remembered favours and grievances', orbit: 'Foreign pull' };
+const PART_ICON = { law: 'scales', custom: 'calendar', tax: 'tax', budget: 'coin', works: 'shovel-rail', cond: 'basket', phase: 'gauge',
+  memory: 'scroll', orbit: 'diplomacy' };
+const MOOD_WORD = { 1: 'Pleased', 0: 'Content', [-1]: 'Angry', [-2]: 'Defiant' };
+
+const needPol = (w) => { if (!w.politics) throw new Error('explain: politics (P5) is off in this game'); };
+const nationOf = (t, x) => idx(t, 'nations', x);
+const nid = (t, n) => t.nations.rows[n].id;
+const sid = (t, s) => t.states.rows[s].id;
+function groupOf(t, x) {
+  if (/^\d+$/.test(String(x))) { const g = Number(x); if (g >= 0 && g < NG) return g; }
+  const g = G.indexOf(String(x));
+  if (g < 0) throw new Error(`explain: unknown interest group "${x}" (${G.join(', ')})`);
+  return g;
+}
+const gName = (t, g) => t.interest_groups?.rows?.find((r) => r.id === G[g])?.name ?? G[g];
+const lawName = (info, row) => (row >= 0 ? info.rows[row].name ?? info.ids[row] : '—');
+
+/** voice:n:g -> clout share, ledger by state: weightS[s,g] ÷ Σ over n's states and groups (computeClout, s.5.2). */
+function voice(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), g = groupOf(t, args[1]);
+  needPol(w);
+  const P = w.politics, nS = w.dims.nStates;
+  let tot = 0;
+  for (let s = 0; s < nS; s++) if (w.states.nation[s] === n) for (let k = 0; k < NG; k++) tot += P.weightS[s * NG + k];
+  const parts = [];
+  if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sid(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
+  const v = P.clout[n * NG + g];
+  const lines = ledger(v, parts, { key: 'other', label: tot > 0 ? 'Set by a scenario' : 'No political weight yet: an even share', icon: 'info' });
+  const extra = [info('marginal', `Marginal below ${Math.round(CLOUT.MARGINAL * 100)}%: cannot campaign, strike or block`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
+  return { id, title: `Voice: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, hint: 'Weight = (people × franchise + 2 × spare income) × organisation, split by leaning; recomputed at month ends.',
+    links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
+}
+
+/** mood:n:g -> approval = clamp(Σ nine parts, −10, 10) (s.5.4); mood +1 at ≥ 4, −1 at ≤ −5, −2 at ≤ −8 with voice ≥ 15%. */
+function mood(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), g = groupOf(t, args[1]);
+  needPol(w);
+  const P = w.politics, k = n * NG + g, A = P.approval[k];
+  const parts = PARTS.map((p, i) => line(p, PART_LABEL[p], PART_ICON[p], P.parts[k * PARTS.length + i]));
+  const lines = ledger(A, parts, { key: 'clamp', label: 'Kept within −10..+10 (or set by a scenario)', icon: 'lock' });
+  const extra = [info('mood', `Mood: ${MOOD_WORD[P.mood[k]] ?? '?'} (pleased ≥ ${APPROVAL.PLEASED}, angry ≤ −${-APPROVAL.ANGRY}, defiant ≤ −${-APPROVAL.DEFIANT})`, 'ig', null, { word: true })];
+  return { id, title: `Mood: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, hint: 'Recomputed at month ends.', links: [`voice:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
+}
+
+/** wants:n:g -> top demand (politics.demand) and the group's stance on each law step in force. */
+function wants(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), g = groupOf(t, args[1]);
+  needPol(w);
+  const P = w.politics, li = lawInfo(t), k = n * NG + g, row = P.demand[k];
+  const lines = [info('demand', `Top demand: ${li ? lawName(li, row) : '—'}${row >= 0 ? ` (since wk ${P.demandSince[k]})` : ''}`, 'scroll', null, { word: true })];
+  if (li) for (let lg = 0; lg < NLG; lg++) {
+    const r = lawRow(li, lg, P.law[n * NLG + lg]), st = stance(w, t, n, g, r);
+    if (st !== 0) lines.push(info(`lg_${LG_IDS[lg]}`, `${lawName(li, r)}: ${st > 0 ? 'for' : 'against'}`, st > 0 ? 'up' : 'down', st, { unit: 'qty' }));
+  }
+  return { id, title: `Wants: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'word', value: row >= 0 && li ? lawName(li, row) : null, sum: false,
+    lines: lines.slice(0, 12), links: [`mood:${nid(t, n)}:${G[g]}`] };
+}
+
+/** campaign:n -> progress 0..1 of the running campaign, its odds (s.6.1) and weekly cost (s.6.2). */
+function campaign(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needPol(w);
+  const c = w.politics.campaign[n];
+  if (!c) return { id, title: `Campaign: ${nid(t, n)}`, icon: 'scales', unit: 'pct', value: null, sum: false, lines: [], hint: 'No campaign is running.', links: [] };
+  const o = odds(w, t, n, c.lg, c.target, c);
+  const pin = gather({ world: w, tables: t });
+  const what = typeof c.lg === 'string' ? `Budget act: ${c.lg.slice(4)} tax` : (() => { const li = lawInfo(t); return li ? lawName(li, lawRow(li, c.lg, c.target)) : String(c.target); })();
+  const lines = [info('support', 'Support −1..+1 (voice × stance change of each group)', 'ig', o.S, { unit: 'ratio' }),
+    info('W', 'Expected weeks for the whole campaign', 'timer', o.W, { unit: 'weeks' }),
+    info('p', 'Chance a week goes forward', 'up', o.p, { unit: 'pct' }),
+    info('q', 'Chance a week goes back', 'down', o.q, { unit: 'pct' }),
+    info('left', 'Weeks left at these odds', 'timer', Math.ceil((1 - c.progress) * o.W), { unit: 'weeks' }),
+    info('cost', 'Cost a week (1.2% of weekly output)', 'coin', weeklyCost(w, pin, n), { unit: 'money' }),
+    info('unpaid', 'Weeks the treasury could not pay', 'warning', c.unpaid ?? 0, { unit: 'weeks' })];
+  return { id, title: `Campaign: ${what}`, icon: 'scales', unit: 'pct', value: c.progress, sum: false, lines,
+    hint: 'Odds are recomputed at month ends; a concession halves one opponent, patronage silences one.',
+    links: typeof c.lg === 'number' ? [`lawstep:${nid(t, n)}:${LG_IDS[c.lg]}`] : [] };
+}
+
+/** unrest:s -> U = target terms (×law, clamped) + the gap still closing; unrest:n -> heads-weighted national mean. */
+function unrest(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables;
+  needPol(w);
+  const P = w.politics, pin = gather({ world: w, tables: t });
+  if (t.nations.index.has(args[0])) {
+    const n = t.nations.index.get(args[0]), v = nationUnrest(w, pin, n);
+    const lines = [];
+    for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lines.push(info(`s_${sid(t, s)}`, sid(t, s), 'state', P.unrest[s], { unit: 'qty', link: `unrest:${sid(t, s)}` }));
+    return { id, title: `Unrest in ${nid(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
+      hint: 'National unrest: the states weighted by their people.', links: [] };
+  }
+  const s = idx(t, 'states', args[0]), bread = breadFlags(w, t, pin)[s], tp = targetParts(w, t, pin, s, bread);
+  const raw = tp.Wg + tp.J + tp.B + tp.A + tp.S;
+  const parts = [line('wages', 'Real wages below what people expect', 'coin', tp.Wg), line('jobless', 'Joblessness (above 5%, eased by relief)', 'worker', tp.J),
+    line('bread', 'Bread: grain dearer than 1.4 × its 5-year mean', 'grain', tp.B), line('angry', 'Angry interest groups here', 'ig', tp.A),
+    line('events', 'Events (bank failures, patronage, …)', 'scroll', tp.S), line('law', 'Laws (press, unions, hours)', 'scales', tp.T - raw)];
+  const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'gap', label: 'Gap still closing (a fifth a week, at month ends) or direct events', icon: 'timer' });
+  const extra = [info('target', 'Where unrest is heading (target now)', 'unrest', tp.T, { unit: 'qty' }),
+    info('out', 'Output lost to unrest', 'gear-short', UNREST.OUT * P.unrest[s], { unit: 'pct' })];
+  return { id, title: `Unrest in ${sid(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s }, hint: 'Strikes come at 35 (25 with angry Leagues); revolution brews above 60.',
+    links: [`jobless:${sid(t, s)}`, `fed:${sid(t, s)}`] };
+}
+
+/** lawstep:n:lg -> the step in force with its dates and every group's stance on it (with its voice). */
+function lawstep(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needPol(w);
+  const lg = lawGroupOf(/^\d+$/.test(String(args[1])) ? Number(args[1]) : args[1]);
+  if (lg < 0) throw new Error(`explain lawstep: unknown law group "${args[1]}"`);
+  const P = w.politics, li = lawInfo(t), k = n * NLG + lg, step = P.law[k], row = li ? lawRow(li, lg, step) : -1;
+  const lines = [info('since', 'In force since week', 'calendar', P.since[k], { unit: 'qty' })];
+  if (P.lockUntil[k] > w.week) lines.push(info('lock', 'No campaign before week', 'lock', P.lockUntil[k], { unit: 'qty' }));
+  if (P.window[k] > w.week) lines.push(info('window', 'Window open (campaigns take half the time) until week', 'timer', P.window[k], { unit: 'qty' }));
+  if (row >= 0) for (let g = 0; g < NG; g++) {
+    const st = stance(w, t, n, g, row);
+    lines.push(info(`g_${G[g]}`, `${gName(t, g)} (voice ${Math.round(100 * P.clout[n * NG + g])}%): ${st > 0 ? 'for' : st < 0 ? 'against' : 'indifferent'}`,
+      st > 0 ? 'up' : st < 0 ? 'down' : 'info', st, { unit: 'qty', link: `mood:${nid(t, n)}:${G[g]}` }));
+  }
+  return { id, title: `Law in force: ${li ? lawName(li, row) : `${LG_IDS[lg]} step ${step}`}`, icon: 'scales', unit: 'word',
+    value: li ? lawName(li, row) : step, sum: false, lines: lines.slice(0, 12), hint: 'Stances −2..+2 feed each group\'s mood (the law part).',
+    links: [`campaign:${nid(t, n)}`] };
+}
+
+/** relations:a:b -> rel = target (sum of the s.10.1 terms, clamped) + the gap still closing (1% a week). */
+function relations(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, a = nationOf(t, args[0]), b = nationOf(t, args[1]);
+  if (!w.diplo) throw new Error('explain: diplomacy (P5) is off in this game');
+  if (a === b) throw new Error('explain relations: the same nation twice');
+  const D = w.diplo, nN = w.dims.nNations, i = a * nN + b, week = w.week;
+  const parts = [line('trade', 'Trade between them (12 months)', 'trade',
+    Math.min(DIPLO.TRADE_CAP, DIPLO.TRADE_MULT * (tradeShare(w, a, b) + tradeShare(w, b, a)) / 2))];
+  parts.push(line('agree', 'Agreement', 'scroll', DIPLO.AGREE[D.agree[i]] ?? 0));
+  const al = Math.max(D.ally[i], D.ally[b * nN + a]);
+  parts.push(line('ally', 'Guarantee or alliance', 'shield', al === 2 ? DIPLO.ALLIANCE : al === 1 ? DIPLO.GUARANTEE : 0));
+  parts.push(line('war', 'Tariff war', 'barred-gate', D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)) ? DIPLO.WAR : 0));
+  parts.push(line('embargo', 'Embargo', 'barred-gate', liveEmbargo(w, a, b) ? DIPLO.EMBARGO : 0));
+  parts.push(line('hegemon', 'Both wary of the leading power', 'crown', D.hegemon >= 0 && a !== D.hegemon && b !== D.hegemon ? DIPLO.HEGEMON : 0));
+  parts.push(line('commission', 'Debt commission', 'scroll',
+    D.commissions.some((c) => c.until > week && ((c.debtor === a && c.creditor === b) || (c.debtor === b && c.creditor === a))) ? DIPLO.COMMISSION : 0));
+  let mem = 0;
+  for (const m of D.memory) if ((m.a === a && m.b === b) || (m.a === b && m.b === a)) { const age = week - m.start; if (age < m.fade) mem += m.value * (1 - age / m.fade); }
+  parts.push(line('memory', 'Remembered (defaults, forgiveness, war rounds)', 'scroll', mem));
+  let raw = 0; for (const p of parts) raw += p.sign * p.value;
+  const target = relTargetOf(w, t, a, b);
+  parts.push(line('border', 'Shared border, capital controls and the ±100 limit', 'state', target - raw));
+  const lines = ledger(D.rel[i], parts.filter((p) => p.value !== 0 || p.key === 'border'), { key: 'gap', label: 'Gap still closing (1% a week, at month ends)', icon: 'timer' });
+  const extra = [info('target', 'Where relations are heading (target now)', 'diplomacy', target, { unit: 'qty' }), info('target_month', 'Target set at the last month end', 'calendar', D.relTarget[i], { unit: 'qty' })];
+  return { id, title: `Relations: ${nid(t, a)} and ${nid(t, b)}`, icon: 'diplomacy', unit: 'qty', value: D.rel[i], sum: true,
+    lines: [...lines, ...extra], extraInfo: extra.length, hint: 'Targets are recomputed at month ends.', links: [`pull:${nid(t, b)}:${nid(t, a)}`, `pull:${nid(t, a)}:${nid(t, b)}`] };
+}
+
+/** pull:a:b -> sway of a over b = 100 × (b's imports from a ÷ b's imports + 1.5 × b's bonds held by a's banks ÷ b's debt) (+ union). */
+function pull(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, a = nationOf(t, args[0]), b = nationOf(t, args[1]);
+  if (!w.diplo) throw new Error('explain: diplomacy (P5) is off in this game');
+  const D = w.diplo, nN = w.dims.nNations, v = D.sway[a * nN + b];
+  let held = 0;
+  for (const x of w.credit?.bonds ?? []) if (x.issuer === b && x.holderType === 'bank' && x.holder === a) held += x.face;
+  const debt = w.nations.debt?.[b] ?? 0;
+  const bonds = 100 * 1.5 * (debt > 0 ? held / debt : 0), union = D.union[b] === a ? DIPLO.SWAY_UNION : 0;
+  return { id, title: `Pull of ${nid(t, a)} over ${nid(t, b)}`, icon: 'diplomacy', unit: 'qty', value: v, sum: false,
+    lines: [info('imports', `Share of ${nid(t, b)}'s imports bought from ${nid(t, a)} (12 months, at the last month end)`, 'trade',
+      v < 100 ? Math.max(0, (v - bonds - union) / 100) : null, { unit: 'pct' }),
+    info('held', `${nid(t, b)} bonds held by ${nid(t, a)} banks`, 'scroll', held, { unit: 'money' }),
+      info('debt', `${nid(t, b)} debt`, 'treasury', debt, { unit: 'money' }),
+      info('union', 'Customs-union leader', 'crown', D.union[b] === a ? 'yes' : 'no', { word: true }),
+      info('orbit', `Above ${APPROVAL.ORBIT_SWAY}: Squires, Leagues and Grange resent it`, 'warning', null, { word: true })],
+    hint: 'Pull = 100 × (share of imports from it + 1.5 × share of debt its banks hold), capped at 100; recomputed at month ends.',
+    links: [`relations:${nid(t, a)}:${nid(t, b)}`] };
+}
+
+void clamp;
+export const EXPLAIN = { voice, mood, wants, campaign, unrest, lawstep, relations, pull };

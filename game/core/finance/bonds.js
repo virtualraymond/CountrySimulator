@@ -8,7 +8,10 @@ import * as banks from './banks.js';
 import * as currency from './currency.js';
 import { OP } from './banks.js';
 import { GATE, hasTech } from './centralbank.js';
-import { HOLDER, pay } from '../money.js';
+import { HOLDER, pay, REDEEM_PURPOSE } from '../money.js';
+import { HOOKS } from '../hooks.js';
+import { FISCAL, N_TAX_SLOTS } from '../fiscal/consts.js';
+import * as fiscalEvents from '../fiscal/events.js';
 
 /** Bond constants (money s.12; PROVISIONAL values, tune in build). Rates yearly. */
 export const BOND = Object.freeze({
@@ -104,19 +107,31 @@ export function init(world, tables) {
   nat.lastDefault = new Int32Array(nN).fill(-1e9);
 }
 
-/** defaults30(world, n) -> defaults of nation n in the last 30 years (premium memory). */
+/**
+ * defaults30(world, n) -> defaults of nation n in the last 30 years (premium memory). With the budget on (P5-budget
+ * s.6, D3) weighted: reschedule 1, partial 2, full 2 (premium +3 / +6 points).
+ */
 export function defaults30(world, n) {
   const since = world.week - BOND.DEFAULT_YEARS * WEEKS_YEAR;
   let k = 0;
-  for (const d of world.credit.defaults) if (d.nation === n && d.week > since) k++;
+  for (const d of world.credit.defaults) {
+    if (d.nation === n && d.week > since) k += world.fiscal ? FISCAL.DEFAULT_WEIGHT[d.kind] ?? 1 : 1;
+  }
   return k;
 }
 
-/** premiumOf(world, n) -> riskPremium for nation n now (debt, revenue, output, defaults, conf, standard). */
+/**
+ * premiumOf(world, n) -> riskPremium for nation n now (debt, revenue, output, defaults, conf, standard), plus
+ * HOOKS.premiumAdd(world, n) as part `politics` when it is not 0 (P5-politics Exchange mood, run on the treasury).
+ */
 export function premiumOf(world, n) {
   const nat = world.nations;
-  return riskPremium({ debt: nat.debt[n], revenue: nat.revenueYear[n], output: nat.outputYear[n],
+  // With the budget on, the debt-to-revenue term is dropped (INDEX Q3, P5-budget D1): output step + default memory.
+  const p = riskPremium({ debt: nat.debt[n], revenue: world.fiscal ? 0 : nat.revenueYear[n], output: nat.outputYear[n],
     defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2 });
+  const add = HOOKS.premiumAdd(world, n);
+  if (add) { p.parts.politics = add; p.total += add; }
+  return p;
 }
 
 /** foreignRoom(world, tables, m, n) -> how much (m's currency) bank m may still put into nation n's bonds. */
@@ -125,6 +140,7 @@ function foreignRoom(world, tables, m, n) {
   if (!hasTech(world, tables, m, GATE.BONDS_ABROAD)) return 0;
   if (cr.controls?.[m] || cr.controls?.[n]) return 0;
   if (world.nations.bondBanUntil[n] > world.week) return 0;
+  if (!HOOKS.lendOpen(world, m, n)) return 0;               // P5-politics relations / embargo (default open)
   const room = banks.roomOf(world, m, tables);
   if (!(room > 0)) return 0;
   const lim = cr.foreignLimit?.[m] ?? 0.2;
@@ -159,7 +175,7 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
   const ids = [];
   let left = face;
   // 1. home banks (a bank buying a bond is a loan to the treasury: deposits are created)
-  const room = banks.roomOf(world, n, tables);
+  const room = HOOKS.bondRefuse(world, n) ? 0 : banks.roomOf(world, n, tables);   // P5-politics: run on the treasury
   if (left > 0 && room > 0) {
     const f = Math.min(left, room);
     const bond = newBond(ctx, n, kind, f, rate, 'bank', n, purpose);
@@ -201,11 +217,41 @@ function payHolder(ctx, bond, amount, op) {
   if (!(amount > 0)) return;
   const { world } = ctx, n = bond.issuer;
   if (bond.holderType === 'bank') banks.bankOp(ctx, n, op, HOLDER.TREASURY, n, amount, bond);
-  else if (bond.holderType === 'owners') pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, bond.holder, amount);
+  else if (bond.holderType === 'owners') pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, bond.holder, amount, op === OP.REDEEM ? REDEEM_PURPOSE : null);
   else {                                   // foreign bank: metal ships back, then the op at the holder bank
     currency.shipMetal(ctx, n, bond.holder, amount * parOf(world, n));
     banks.bankOp(ctx, bond.holder, op, HOLDER.TREASURY, n, amount, bond);
   }
+}
+
+/**
+ * redeemBond(ctx, bond, amount) -> amount redeemed (R14, wave 0): x = min(amount, face) paid to the holder through
+ * payHolder with op REDEEM (bank: deposits destroyed; owners: pay; foreign: metal ships back), face -= x, debt -= x.
+ * Spent bonds (face 0) are dropped by the next bonds.weekly. Used by P6-paths' debt commission and redeemEarly.
+ */
+export function redeemBond(ctx, bond, amount) {
+  const x = Math.min(Math.max(0, amount), Math.max(0, bond.face));
+  if (!(x > 0)) return 0;
+  payHolder(ctx, bond, x, OP.REDEEM);
+  bond.face -= x;
+  ctx.world.nations.debt[bond.issuer] -= x;
+  return x;
+}
+
+/**
+ * redeemEarly(ctx, n, R) -> amount redeemed (R14, wave 0; P5-budget repayment): nation n's bonds by coupon rate,
+ * dearest first (ties: lower id first), each redeemBond(min(face, left)) until R is used up.
+ */
+export function redeemEarly(ctx, n, R) {
+  let left = Math.max(0, R);
+  if (!(left > 0)) return 0;
+  const list = (ctx.world.credit?.bonds ?? []).filter((b) => b.issuer === n && b.face > 0)
+    .sort((a, b) => b.rate - a.rate || a.id - b.id);
+  for (const bond of list) {
+    if (!(left > 0)) break;
+    left -= redeemBond(ctx, bond, Math.min(bond.face, left));
+  }
+  return Math.max(0, R) - left;
 }
 
 /**
@@ -223,7 +269,12 @@ function recordWeek(world) {
   const scale = WEEKS_YEAR / nat.ringWeeks;
   for (let n = 0; n < nN; n++) {
     const i = n * WEEKS_YEAR + slot;
-    const rev = nat.tariffWeek?.[n] ?? 0;
+    let rev = nat.tariffWeek?.[n] ?? 0;            // Phase 3: tariffs only
+    const tw = world.fiscal ? world.flows.taxWeek : null;
+    if (tw) {                                      // P5-budget s.6: every tax paid this week (slot 5 = tariffs)
+      rev = 0;
+      for (let k = 0; k < N_TAX_SLOTS; k++) rev += tw[n * N_TAX_SLOTS + k];
+    }
     nat.revSum[n] += rev - nat.revRing[i]; nat.revRing[i] = rev;
     nat.outSum[n] += out[n] - nat.outRing[i]; nat.outRing[i] = out[n];
     nat.revenueYear[n] = nat.revSum[n] * scale;
@@ -256,7 +307,8 @@ export function weekly(ctx) {
       nat.debt[n] -= bond.face; bond.face = 0; spent = true;
       continue;
     }
-    nat.serviceYear[n] += bond.face * (bond.rate + (bond.term > 0 ? WEEKS_YEAR / bond.term : 0));
+    // P5-budget s.6 / D2 (INDEX Q4): with the budget on, interest only (maturing bonds are rolled over by the deficit issue)
+    nat.serviceYear[n] += bond.face * (bond.rate + (bond.term > 0 && !world.fiscal ? WEEKS_YEAR / bond.term : 0));
   }
   if (spent) cr.bonds = cr.bonds.filter((b) => b.face > 0);
   for (let n = 0; n < nN; n++) {
@@ -276,10 +328,14 @@ export function weekly(ctx) {
       ctx.alert({ kind: 'tax-crisis', nation: nid(ctx, n), debt: nat.debt[n], output: out, debt_output: nat.debt[n] / out });
     }
     nat.taxCrisis[n] = crisis;
+    if (world.fiscal) fiscalEvents.onTaxCrisis(ctx, n, crisis);   // P5-budget s.6: before the default test
     const test = nat.debt[n] > 0 && week - nat.lastDefault[n] >= DEFAULT_COOLDOWN
       && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: rev, paidWeek: !nat.unpaid[n] });
     nat.unpaid[n] = 0;
-    if (test) defaultOn(ctx, n, 'reschedule');     // Phase 3: every government reschedules (the event is Phase 5)
+    if (test) {
+      if (world.fiscal) fiscalEvents.onDefaultTest(ctx, n);       // P5-budget: auto reschedules, else the M09 card
+      else defaultOn(ctx, n, 'reschedule');        // Phase 3: every government reschedules
+    }
   }
 }
 

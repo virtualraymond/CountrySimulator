@@ -1,0 +1,66 @@
+{
+  "about": "P5-politics s.9 revolution, variant A: squires, leagues, grange approval -6 (angry clout 0.6), unrest 65 in every t5_a state, no human: brewing at the 3rd month end, revolution at the 6th (week 25, L11 card); the ruling Squires cannot concede, so the AI cabinet (P7, R9) answers B and crushes it (conf -25 to the floor 20) at the next cards step",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "politics": {
+      "human": [],
+      "fix": {
+        "clout": {
+          "t5_a": [
+            0.1,
+            0.3,
+            0.1,
+            0.2,
+            0.1,
+            0.2
+          ]
+        },
+        "approval": {
+          "t5_a": [
+            0,
+            -6,
+            0,
+            -6,
+            -6,
+            0
+          ]
+        },
+        "unrest": {
+          "t5_a0": 65,
+          "t5_a1": 65,
+          "t5_a2": 65
+        }
+      }
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "politics.rev[t5_a]",
+      "politics.ruling[t5_a]",
+      "banks.conf[t5_a]",
+      "alerts.revolution",
+      "alerts[revolution-brewing]"
+    ],
+    "reasons": {
+      "kinds": [
+        "event"
+      ],
+      "limit": 10
+    }
+  },
+  "expect": [
+    "alerts[revolution-brewing] == 1 at week 12",
+    "alerts.revolution == 0 at week 20",
+    "alerts.revolution == 1 at week 25",
+    "politics.ruling[t5_a] == 1 at week 25",
+    "reasons.event.crushed == 0 at week 25",
+    "reasons.event.crushed == 1 by week 29",
+    "banks.conf[t5_a] == 20 at week 29",
+    "reasons.event.concede == 0 at end"
+  ]
+}

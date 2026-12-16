@@ -1,7 +1,8 @@
 {
-  "about": "Phase 3 (g) contagion, money.md s.11: t5_b's banks (T-43, lending abroad) hold a 60,000 loan to t5_a's mill in t5_a1; t5_a's banks hold 40,000 of home loans (t5_a2's mill) on capital of 9,000. At week 10 a 4,000 write-off at t5_a's banks passes 1/3 of normal capital -> Panic at t5_a at the week-12 month end. On entry the Panic hits every other nation's confidence by its banks' exposure there: hit = clamp(K x exposure / lender capital, 0, max) (halved with clearing houses, T-34, not here). t5_b's banks lose confidence the same week although nothing went wrong at home.",
+  "about": "Phase 3 (g) contagion, money.md s.11: t5_b's banks (T-43, lending abroad) hold a 60,000 loan to t5_a's mill in t5_a1; t5_a's banks hold 40,000 of home loans (t5_a2's mill) on capital of 9,000. At week 10 a 4,000 write-off at t5_a's banks passes 1/3 of normal capital -> Panic at t5_a at the week-12 month end. On entry the Panic hits every other nation's confidence by its banks' exposure there: hit = clamp(K x exposure / lender capital, 0, max) (halved with clearing houses, T-34, not here). t5_b's banks lose confidence the same week although nothing went wrong at home. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
   "map": "test5", "seed": 1, "years": 1,
   "start": {
+    "ai": { "nations": [] },
     "techs": { "t5_b": ["T-43"] },
     "loans": [
       { "bank": "t5_b", "borrower": "t5_a1:mill", "principal": 60000, "rate": 0.091 },

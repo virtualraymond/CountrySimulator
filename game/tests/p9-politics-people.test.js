@@ -1,0 +1,172 @@
+// P9 U8 + U9 screen checks (specs/P9-screens.md s.8 T14 Laws, T15 Interests, T16 Workforce, T17 Population, T19
+// Diplomacy): the Node-testable parts (pure builders; no DOM). Uses the test-model tables.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as laws from '../ui/screens/laws.js';
+import * as interests from '../ui/screens/interests.js';
+import * as diplomacy from '../ui/screens/diplomacy.js';
+import * as workforce from '../ui/screens/workforce.js';
+import * as population from '../ui/screens/population.js';
+import { PHASE_IDS } from '../core/finance/banks.js';
+import { PAIR_RE } from '../ui/kit/tone.js';
+
+const T = (n) => JSON.parse(readFileSync(new URL(`../maps/testmodel/${n}.json`, import.meta.url), 'utf8'));
+const tables = { laws: T('laws'), interest_groups: T('interest_groups'), professions: T('professions'), goods: T('goods') };
+const BAD = /\b(NaN|undefined|Infinity|null)\b|\[object/;
+const IG = tables.interest_groups.rows.map((r) => r.id);
+const PROF = tables.professions.rows.map((r) => r.id);
+
+/** Every coloured toned element (tn-pos/neg/warn/info/fame) carries an icon or a sign/word (R5), checked on the string. */
+function pairsOk(html) {
+  const re = /<(span|p|button|div)[^>]*class="[^"]*\btn-(pos|neg|warn|info|fame)\b[^"]*"[^>]*>/g;
+  let m, bad = 0;
+  while ((m = re.exec(html))) {
+    const rest = html.slice(m.index + m[0].length, m.index + m[0].length + 400);
+    const inner = rest.slice(0, rest.indexOf(`</${m[1]}>`) + 1 || 400);
+    if (!/class="ic|<svg|<img/.test(inner) && !PAIR_RE.test(inner.replace(/<[^>]+>/g, ''))) bad++;
+  }
+  return bad;
+}
+
+// two nations (a: states 0,1,2; b: 3,4), as test5
+const statik = { ids: { states: ['s0', 's1', 's2', 's3', 's4'], nations: ['a', 'b'], professions: PROF, interests: IG },
+  stateNation: [0, 0, 0, 1, 1], capital: [1, 3] };
+const nS = 5, nP = PROF.length;
+
+test('T14 Laws: 17 rows, stance marks icon + ▲/▼/·, step in force lit, campaign only next to it, Joint-stock and Taxation pointers', () => {
+  const none = laws.lawModel(tables, { arrays: {} }, 0);
+  assert.equal(none.groups.length, 17);
+  assert.equal(none.hasLaw, false);
+  const h0 = laws.lawsHtml(none, tables);
+  assert.doesNotMatch(h0, BAD);
+  assert.match(h0, /not yet/);
+  assert.doesNotMatch(h0, /class="lw-go"/, 'no campaign buttons without laws in force');
+  const law = new Uint8Array(2 * 17); law[17 + 1] = 2;     // nation b: protectionist; nation a all step 0
+  law[16] = 0;
+  const m = laws.lawModel(tables, { arrays: { law } }, 0);
+  assert.ok(m.hasLaw);
+  assert.equal(m.groups[1].id, 'tariff'); assert.equal(m.groups[1].cur, 0);
+  const html = laws.lawsHtml(m, tables);
+  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 17);
+  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 17);
+  // stance marks: 60 steps x 6 Interests, each an icon + sign
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 60 * 6);
+  assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
+  assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
+  // campaign buttons: one step away (step 1 only) in every group but housing (any other step: 3)
+  const nBtn = m.groups.reduce((t, g) => t + (g.id === 'housing' ? g.steps.length - 1 : 1), 0);
+  assert.equal((html.match(/class="lw-go"/g) ?? []).length, nBtn);
+  assert.equal(laws.canCampaign({ id: 'tariff', cur: 0 }, 2), false);
+  assert.equal(laws.canCampaign({ id: 'housing', cur: 0 }, 3), true);
+  assert.match(html, /Joint-stock companies[\s\S]*data-open="techtree"/);
+  assert.match(html, /Taxation[\s\S]*data-open="techtree"/);
+  assert.equal(pairsOk(html), 0);
+  assert.doesNotMatch(html, BAD);
+  // a campaign record when the snapshot carries one
+  const c = laws.lawModel(tables, { arrays: { law }, campaign: [{ lg: 1, target: 1, progress: 0.4, unpaid: 2 }, null] }, 0);
+  const hc = laws.lawsHtml(c, tables);
+  assert.match(hc, /Moderate/); assert.match(hc, /40%/); assert.match(hc, /unpaid 2 wk/); assert.equal(pairsOk(hc), 0);
+});
+
+test('T15 Interests: 6 cards in table colours; marginal (< 5% voice) dimmed with the word; mood words', () => {
+  const none = interests.interestModel(tables, { arrays: {} }, 0);
+  const h0 = interests.interestsHtml(none, 0);
+  assert.equal((h0.match(/class="ig-card/g) ?? []).length, 6);
+  assert.doesNotMatch(h0, BAD); assert.match(h0, /not yet/);
+  const voice = Float64Array.from([0.081, 0.26, 0.003, 0.42, 0.169, 0.067, 0.2, 0.2, 0.2, 0.2, 0.1, 0.1]);
+  const mood = Int8Array.from([1, 0, -1, -2, 0, 1, 0, 0, 0, 0, 0, 0]);
+  const m = interests.interestModel(tables, { arrays: { voice, mood } }, 0);
+  assert.deepEqual(m.cards.map((c) => c.marginal), [false, false, true, false, false, false]);
+  const html = interests.interestsHtml(m, 0);
+  assert.equal((html.match(/class="ig-card marginal"/g) ?? []).length, 1);
+  assert.match(html, /data-ig="exchange"[^>]*>[\s\S]*?marginal: cannot campaign/);
+  for (const r of tables.interest_groups.rows) assert.ok(html.includes(`--ig-${r.id}`), r.id);
+  assert.deepEqual([-2, -1, 0, 1].map((v) => interests.moodOf(v).word), ['Hostile', 'Angry', 'Content', 'Pleased']);
+  assert.equal(interests.moodOf(undefined), null);
+  assert.match(html, /Pleased: private investment up/);
+  assert.equal(pairsOk(html), 0);
+  assert.doesNotMatch(html, BAD);
+});
+
+test('T19 Diplomacy: relations words and signs, matrix, nation card with the plans lock and recent moves', () => {
+  assert.deepEqual(PHASE_IDS, diplomacy.PHASE_IDS, 'static mirror of PHASE_IDS');
+  assert.deepEqual([-41, -40, -11, -10, 29, 30, 59, 60, 100].map((v) => diplomacy.relBand(v).word),
+    ['Hostile', 'Cool', 'Cool', 'Neutral', 'Neutral', 'Cordial', 'Cordial', 'Friendly', 'Friendly']);
+  assert.equal(diplomacy.relSigned(-15.4), '−15'); assert.equal(diplomacy.relSigned(0.2), '±0'); assert.equal(diplomacy.relSigned(31), '+31');
+  const ids = ['a', 'b', 'c'], names = ['Alpha', 'Beta', 'Gamma'];
+  const rel = Float64Array.from([0, -45, 12, -45, 0, 70, 12, 70, 0]);
+  const mx = diplomacy.matrixHtml(ids, names, rel, 0, 1);
+  assert.match(mx, /Hostile · −45/); assert.match(mx, /Friendly · \+70/);
+  assert.doesNotMatch(diplomacy.matrixHtml(ids, names, undefined, 0), BAD);
+  const card = diplomacy.nationCardHtml({ ids, names, me: 0, m: 1, rel, phase: Int8Array.from([1, 3, 0]), conf: [50, 20, 60],
+    moves: [{ week: 12, kind: 'trade', act: 'route', target: { type: 'good', id: 'grain' } }, { week: 10, kind: 'zzz', act: 'odd' }], ctxName: (t, x) => String(x) });
+  assert.match(card, /Plans: unknown \(no pact\)/);
+  assert.match(card, /class="ic"[^>]*aria-label="locked"|aria-label="locked"/);
+  assert.match(card, /panic/); assert.match(card, /wk 12/); assert.match(card, /zzz odd/);
+  assert.equal((card.match(/class="dp-prop"/g) ?? []).length, 5);
+  assert.doesNotMatch(card, /disabled/, 'agreement buttons live once relations exist');
+  assert.equal(pairsOk(card), 0);
+  assert.doesNotMatch(card, BAD);
+  const noRel = diplomacy.nationCardHtml({ ids, names, me: 0, m: 2, rel: undefined, phase: undefined, conf: undefined, moves: null });
+  assert.doesNotMatch(noRel, BAD); assert.match(noRel, /disabled/);
+});
+
+test('T16 Workforce: 11 rows in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
+  const none = workforce.workforceModel(tables, { arrays: {} }, statik, 0);
+  const h0 = workforce.workforceHtml(none);
+  assert.doesNotMatch(h0, BAD); assert.match(h0, /not yet/);
+  const pHead = new Float64Array(nS * nP).fill(1), pWage = new Float64Array(nS * nP);
+  for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) pWage[s * nP + p] = 10 * s + p;
+  const pJobless = new Float64Array(nS);   // wrong axis (S, not SP): must not be read as SP
+  const m = workforce.workforceModel(tables, { arrays: { pHead, pWage, pJobless } }, statik, 0);
+  assert.deepEqual(m.rows.map((r) => r.id), PROF);
+  assert.equal(m.rows[0].heads, 3, 'sum over the 3 own states');
+  assert.equal(m.at, 1, 'capital by default');
+  assert.equal(m.rows[2].wage, 12);
+  assert.equal(m.rows[0].jobless, undefined);
+  const html = workforce.workforceHtml(m);
+  assert.equal((html.match(/<tr data-prof=/g) ?? []).length, 11);
+  const order = [...html.matchAll(/<tr data-prof="([a-z_]+)"/g)].map((x) => x[1]);
+  assert.deepEqual(order, PROF);
+  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Cottagers: share selling surplus/);
+  assert.match(html, /data-prof="servants"[\s\S]*?class="wf-extra"[\s\S]*?Servants work for[\s\S]*?Farmhands/);
+  assert.doesNotMatch(html, BAD);
+  assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 2).at, 2);
+  assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 3).at, 1, 'a foreign state falls back to the capital');
+});
+
+test('T17 Population: famine = fed < 0.8 for 8 weeks running ⇒ neg + warning; a gap restarts the count', () => {
+  const w = population.createFamineWatch();
+  const fed = Float64Array.from([0.7, 1, 0.79, 0.5, 0.5]);
+  for (let wk = 1; wk <= 7; wk++) population.famineStep(w, wk, fed);
+  assert.deepEqual([0, 1, 2].map((s) => population.famineOf(w, s).famine), [false, false, false]);
+  population.famineStep(w, 7, fed);                // same week twice counts once
+  assert.equal(population.famineOf(w, 0).weeks, 7);
+  population.famineStep(w, 8, fed);
+  assert.deepEqual([0, 1, 2].map((s) => population.famineOf(w, s).famine), [true, false, true]);
+  const fedCell = population.fedCell(0.7, population.famineOf(w, 0), 'fed:s0');
+  assert.match(fedCell, /tn-neg/); assert.match(fedCell, /aria-label="warning"/); assert.match(fedCell, /famine/);
+  const watchCell = population.fedCell(0.7, { weeks: 3, famine: false }, 'fed:s0');
+  assert.match(watchCell, /tn-warn/); assert.match(watchCell, /aria-label="timer"/);
+  population.famineStep(w, 10, fed);               // week 9 missed: restart
+  assert.equal(population.famineOf(w, 0).weeks, 1);
+  population.famineStep(w, 11, Float64Array.from([0.9, 1, 1, 1, 1]));
+  assert.equal(population.famineOf(w, 0).weeks, 0);
+
+  const w2 = population.createFamineWatch();
+  for (let wk = 1; wk <= 8; wk++) population.famineStep(w2, wk, fed);
+  const pHead = new Float64Array(nS * nP).fill(2);
+  const snap = { arrays: { fed, pHead, unrest: Float64Array.from([70, 40, 5, 0, 0]), disease: Int16Array.from([0, 3, 0, 0, 0]) } };
+  const m = population.populationModel({ ...tables, states: { rows: [] } }, snap, statik, 0, w2);
+  assert.equal(m.rows.length, 3);
+  assert.equal(m.rows[0].people, 2 * nP);
+  const html = population.populationHtml(m);
+  assert.match(html, /class="note tn tn-neg"[^>]*>[\s\S]*?Famine/);
+  assert.match(html, /cholera/);
+  assert.equal(pairsOk(html), 0);
+  assert.doesNotMatch(html, BAD);
+  const empty = population.populationHtml(population.populationModel(tables, { arrays: {} }, statik, 0));
+  assert.doesNotMatch(empty, BAD);
+  assert.match(empty, /not yet/);
+});

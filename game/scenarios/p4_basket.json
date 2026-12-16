@@ -1,0 +1,16 @@
+{
+  "about": "P4-labour s.5.3 needs and spending (test model C = 14 / 20.5 / 35 / 71.5 a head-month): t5_a2 Hands 33.333 heads, 30 hired (u = 0.1), I = 30 x 6.923077 = 207.6923, S = 0.02 x (I - C0) = 2.0, X = I - S + u x heads x spendRef(6.784615) = 228.3077; Basic +63%: lambda = 2 + (X - C1)/(C2 - C1) = 2.6331. Cloth stock is put in t5_a2 so the week's orders fill and the actual level equals the plan.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "start": { "stocks": [ { "state": "t5_a2", "good": "cloth", "qty": 2000, "owner": "t5_a2:mill" } ] },
+  "print": { "every": [0, 1, 3, 7, 25, 51], "fields": [ "households.heads[t5_a2][hands]", "labour.hired[t5_a2][hands]", "households.incomeLast[t5_a2][hands]",
+    "households.spendPlan[t5_a2][hands]", "households.level[t5_a2][hands]", "markets.price[t5_a2][cloth]", "markets.price[t5_a2][grain]" ] },
+  "expect": [
+    { "name": "heads 33.3333 (test model: 700 x 30 / 630)", "expect": "households.heads[t5_a2][hands] == 700 * 30 / 630 at start" },
+    { "name": "hired 30", "expect": "labour.hired[t5_a2][hands] == 30 at week 0" },
+    { "name": "I = 207.6923", "expect": "abs(households.incomeLast[t5_a2][hands] - 207.6923) < 0.0001 at week 0" },
+    { "name": "X = 228.3077", "expect": "abs(households.spendPlan[t5_a2][hands]@0 - 228.3077) < 0.0001 at week 0" },
+    { "name": "level 2.6331 (Basic +63%)", "expect": "abs(households.level[t5_a2][hands]@0 - 2.6331) < 0.0001 at week 0" }
+  ],
+  "ledger": "all"
+}

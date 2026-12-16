@@ -10,7 +10,8 @@
 import { listServices } from './state.js';
 import * as clearing from './market/clearing.js';
 import * as production from './production.js';
-import * as households from './households_stub.js';
+import * as households from './households.js';
+import { HOOKS } from './hooks.js';
 import * as traders from './trade/traders.js';
 
 export { listServices };
@@ -80,7 +81,9 @@ export function initBases(world, tables) {
     for (let s = 0; s < nS; s++) {
       const i = s * nK + k;
       const base = households.wageWeek(world, tables, s, prof) / SERVANT_OUT_WEEK;
-      sv.base[i] = base; sv.price[i] = base; sv.lastPrice[i] = base; sv.band[i] = 0;
+      sv.base[i] = base;
+      if (sv.frozen) continue;       // P8-start: prices from the frozen start tables (createWorld) are kept
+      sv.price[i] = base; sv.lastPrice[i] = base; sv.band[i] = 0;
     }
   }
 }
@@ -111,7 +114,11 @@ export function updateServicePrice(ctx, s, k) {
   const price = sv.price[i];
   sv.lastPrice[i] = price;
   const target = clearing.targetPrice(base, sv.demand[i], sv.supply[i], fm, cm, price);
-  const p = clearing.nextPrice(price, target, base, fm, cm);
+  let p = clearing.nextPrice(price, target, base, fm, cm);
+  if (listServices(tables)[k].id === 'lodging') {          // P4-population Housing law rent cap (0 = none)
+    const rc = HOOKS.rentCap(world, s);
+    if (rc > 0 && p > rc) p = rc;
+  }
   sv.price[i] = p;
   const band = p >= base * cm ? 1 : p <= base * fm ? -1 : 0;
   if (band !== sv.band[i]) {

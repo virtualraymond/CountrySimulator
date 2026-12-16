@@ -1,0 +1,66 @@
+{
+  "about": "P8-map s.8.3 / s.10 check 5: one mine digs a reserve (test5; the test model has no coal mine, so an ironworks, no inputs, 2.8889 jobs = 1 iron a week at full run, in t5_a0 where nothing else makes iron), run pinned 1, reserve = reserve0 = 10. The spec's exact sequence (1 in weeks 1-6, 0.8, then x 0.8, the last 0.1126 dug in week 23, 0 after) needs planned output exactly 1 a week; with P4-labour's staffing and P5-politics' output hooks the planned output here is below 1 and moves, so the exact sequence is checked in tests/p8-map.test.js (dig() with planned 1) and this year checks the integrated rule: f = min(1, 2R/R0) never lets a week dig more than planned x f (the reserve column), the whole reserve 10 is dug (sum made = reserve0 - reserve), output 0 once exhausted, one 'depleting' and one 'exhausted' reason, alert mine-exhausted once, goods ledger held (made is what was dug).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:mine",
+        "type": "ironworks",
+        "state": "t5_a0",
+        "capacity": 2.888888888888889
+      },
+      {
+        "op": "run",
+        "id": "t5_a0:mine",
+        "run": 1
+      }
+    ],
+    "reserve": [
+      {
+        "state": "t5_a0",
+        "good": "iron",
+        "reserve": 10
+      }
+    ]
+  },
+  "print": {
+    "every": "weekly",
+    "fields": [
+      {
+        "path": "flows.made[t5_a0][iron]",
+        "label": "made"
+      },
+      {
+        "path": "states.reserve[t5_a0][iron]",
+        "label": "reserve"
+      },
+      {
+        "path": "buildings[t5_a0:mine].run",
+        "label": "run"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "produce"
+      ],
+      "actor": "t5_a0:mine",
+      "limit": 10
+    }
+  },
+  "expect": [
+    "states.reserve[t5_a0][iron] == 10 - flows.made[t5_a0][iron] at week 0",
+    "states.reserve[t5_a0][iron] == prev - flows.made[t5_a0][iron] from week 1",
+    "flows.made[t5_a0][iron] <= 1 always",
+    "flows.made[t5_a0][iron] <= 2 * (states.reserve[t5_a0][iron] + flows.made[t5_a0][iron]) / 10 from week 6 to week 20",
+    "states.reserve[t5_a0][iron] == 0 at end",
+    "states.reserve0[t5_a0][iron] - states.reserve[t5_a0][iron] == 10 at end",
+    "flows.made[t5_a0][iron] == 0 at end",
+    "reasons.produce.depleting == 1 at end",
+    "reasons.produce.exhausted == 1 at end",
+    "alerts[mine-exhausted] == 1 at end"
+  ]
+}

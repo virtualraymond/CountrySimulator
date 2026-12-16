@@ -1,0 +1,28 @@
+{
+  "about": "Tutorial chapter 9 set-up (specs/P9-screens.md s.11). Weathering a panic: confidence in Cascoren's banks starts low (30) so a panic is near; the forced bust waits for the owed tutorial write-off (P3).",
+  "nation": "cascoren",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "startYear": 1836,
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "set": {
+      "banks.conf[cascoren]": 30
+    },
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": "cascoren",
+        "args": {
+          "difficulty": "gentle",
+          "player": "cascoren"
+        }
+      }
+    ]
+  },
+  "print": {
+    "ledger": false
+  },
+  "expect": []
+}

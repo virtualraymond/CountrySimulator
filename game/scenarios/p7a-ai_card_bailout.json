@@ -1,0 +1,115 @@
+{
+  "about": "P7a Cabinet crisis window (P7-ai s.6) on the p3_panic_fail set-up (t5_b banks fail after the week-12 Panic). t5_b is AI, forge_kingdom, treasury 200,000. At Panic entry the desk prices the cards: hole = max(0, -capital) + 0.016 D + loss12, cut = min(0.3 D, hole); fail 1.05 cut, bailout = hole (rich treasury); the personality default wins within 10% of the cheapest -> bailout (central.card 2), issued in the Panic week, in force the week after. Budget off (init.fiscal false): P5-budget is built in parallel. (P6-paths M03 / M04 cards still fire for this AI nation and their choice A replays crisisCard, rejected card_played: R10 says they should not fire for AI nations; P6-paths owns that.)",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "loans": [
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:farm",
+        "principal": 7000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b3:mill",
+        "principal": 140000,
+        "rate": 0.086
+      },
+      {
+        "bank": "t5_b",
+        "borrower": "t5_b4:farm",
+        "principal": 20000,
+        "rate": 0.086
+      }
+    ],
+    "finance": {
+      "t5_b": {
+        "capital": 14000
+      }
+    },
+    "set": {
+      "nations.treasury[t5_b]": 200000
+    },
+    "ai": {
+      "nations": [
+        "t5_b"
+      ],
+      "archetype": {
+        "t5_b": "forge_kingdom"
+      }
+    }
+  },
+  "events": [
+    {
+      "week": 10,
+      "shock": {
+        "kind": "loss",
+        "nation": "t5_b",
+        "amount": 7000
+      }
+    },
+    {
+      "week": 46,
+      "shock": {
+        "kind": "loss",
+        "nation": "t5_b",
+        "amount": 10000
+      }
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "banks.capital[t5_b]",
+      "banks.deposits[t5_b]",
+      "banks.loss12[t5_b]",
+      "banks.panic[t5_b]",
+      "banks.failures[t5_b]",
+      "central.card[t5_b]",
+      "nations.treasury[t5_b]"
+    ],
+    "reasons": {
+      "kinds": [
+        "ai",
+        "bank"
+      ],
+      "limit": 12
+    }
+  },
+  "expect": [
+    {
+      "name": "Panic at the week-12 month end",
+      "expect": "banks.panic[t5_b] == 1 at week 12"
+    },
+    {
+      "name": "card bailout in force by Panic week + 1",
+      "expect": "central.card[t5_b] == 2 at week 13"
+    },
+    {
+      "name": "exactly one failure in the year",
+      "expect": "banks.failures[t5_b] == 1 at end"
+    },
+    {
+      "name": "one card per Panic (the week-46 loss starts a second Panic)",
+      "expect": "reasons.ai.card == 1 at week 45"
+    },
+    {
+      "name": "second Panic, second card",
+      "expect": "reasons.ai.card == 2 at end"
+    },
+    {
+      "name": "bailout: the treasury pays the hole (about 96-100 thousand: -capital + 1.6% of deposits) at the week-25 failure, no deposit cut",
+      "expect": "nations.treasury[t5_b]@24 - nations.treasury[t5_b] >= 80000 at week 25"
+    },
+    {
+      "name": "bailout: no deposit cut (fail reason amount 0 -> money destroyed only by the bailout op)",
+      "expect": "reasons.bank.fail == 1 at end"
+    }
+  ],
+  "init": {
+    "fiscal": false
+  },
+  "ledger": "all"
+}

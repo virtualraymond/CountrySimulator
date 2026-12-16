@@ -56,7 +56,7 @@ test('host: same world as running the core directly (worker adds nothing)', asyn
   assert.equal(hashWorld(host.sim.world), hashWorld(sim.world));
 });
 
-test('host: run then pause; commands get seq; unknown messages and save give errors', async () => {
+test('host: run then pause; commands get seq; unknown messages give errors; save answers with an envelope', async () => {
   const { host, out } = makeHost();
   await host.handle({ type: IN.INIT, sources: SOURCES });
   await host.handle({ type: IN.COMMAND, cmd: { kind: 'noSuchCommand', nation: 'nation_a', args: {} } });
@@ -75,8 +75,18 @@ test('host: run then pause; commands get seq; unknown messages and save give err
   await host.handle({ type: 'bogus' });
   await host.handle({ type: IN.SAVE, reqId: 1 });
   const errs = out.filter((m) => m.type === OUT.ERROR);
-  assert.equal(errs.length, 2);
-  assert.equal(errs[1].reqId, 1);
+  assert.equal(errs.length, 1);
+  // P9 U13: SAVE -> SAVED { reqId, envelope }; LOAD { envelope } -> READY at the saved week, same world
+  const saved = out.find((m) => m.type === OUT.SAVED);
+  assert.equal(saved.reqId, 1);
+  assert.equal(saved.envelope.format, 'lon-save');
+  assert.equal(saved.envelope.week, host.sim.world.week);
+  const h0 = hashWorld(host.sim.world);
+  await host.handle({ type: IN.LOAD, envelope: saved.envelope });
+  const ready = out.filter((m) => m.type === OUT.READY).at(-1);
+  assert.equal(ready.week, saved.envelope.week);
+  host.sim.world.alerts.length = 0;
+  assert.equal(hashWorld(host.sim.world), h0);
 });
 
 test('host: bad table source gives an error message, not a throw', async () => {

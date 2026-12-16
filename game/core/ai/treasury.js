@@ -1,0 +1,222 @@
+// Treasury desk (specs/P7-ai.md s.4.1-4.2, P7a part; weekly). Cash band, good-year repayment pace, surplus order
+// step (1) repay_now. Commands only: set_repay { pace, keep } and repay_now { amount } are P5-budget's (R14), issued
+// only while world.fiscal runs (createSim fiscal on). P5-budget's keep is in WEEKS of spending (its buffer), so the
+// band low lo = 13 x S x B is sent as keep = 13 x B weeks (the same floor in P5's own spending measure).
+// P7b (wave 2): works programme switch, surplus steps 2-3, deficit order, debt guard, tax adoption (s.4.2-4.3).
+
+import { PHASE } from '../finance/banks.js';
+import { BAND, BAND_IDS, cashBand, bandState, spendBase, worksLevel, taxPick } from './score.js';
+import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, LINE_IDS, RATE, TAX_IDS } from '../fiscal/consts.js';
+import { quarterOf, taxOpen } from '../fiscal/taxes.js';
+import { capOf } from '../fiscal/budget.js';
+import { NG, TAX_STANCE } from '../politics/consts.js';
+import { aiReason } from './reasons.js';
+import { issue, joblessOf } from './util.js';
+
+export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
+export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
+export const GOOD_JOBLESS = 0.055;
+export const WORKS_OFF = 0.055;       // works programme off below 5.5% jobless (lag weeks)
+export const DEBT_GUARD = 0.7;        // debt / output: taxes +1 point a quarter
+export const ADOPT_COLLECTION = 0.8;  // adopt Profit / Income tax once collection >= 80%
+export const LINE_STEP = 0.10;        // surplus: the most underfunded line +10 points a quarter
+const UPPER = 2;                      // income band stepped by the AI (upper; PROV, tbl-ai 3.2 point 9 (b))    // a good year: jobless under 5.5% (P4; unknown before P4 counts as good)
+
+/** spendS(world, n) -> S (s.4.1): scenario override, else ring / 13 floored at revenueYear / 52 x 0.5. */
+export function spendS(world, n) {
+  const o = world.ai.override?.spend?.[n];
+  if (typeof o === 'number') return o;
+  let sum = 0;
+  const ring = world.ai.spendRing;
+  for (let k = 0; k < 13; k++) sum += ring[n * 13 + k];
+  return spendBase({ ringSum: sum, revenueYear: world.nations.revenueYear?.[n] ?? 0 });
+}
+
+/** goodYear(world, n) -> no Panic / Depression, works programme off, and (P4) jobless < 5.5% (s.4.2). */
+export function goodYear(world, n) {
+  const ph = world.banks?.phase?.[n];
+  if (ph === PHASE.PANIC || ph === PHASE.DEPRESSION) return false;
+  if (world.ai.worksOn[n] || world.fiscal?.works?.[n]) return false;
+  const j = joblessOf(world, n);
+  return j === null || j < GOOD_JOBLESS;
+}
+
+/** run(ctx, n, dials) -> work units (1). */
+export function run(ctx, n, d) {
+  const { world } = ctx, ai = world.ai, nat = world.nations;
+  const S = spendS(world, n);
+  const { lo, hi } = cashBand({ S, B: d.B });
+  const cash = nat.treasury[n];
+  const unsold = cash < -1e-9;                       // the deficit issue at 6.4 could not sell it all
+  const st = bandState({ cash, lo, hi, S, unsold });
+  ai.bandLo[n] = lo; ai.bandHi[n] = hi; ai.bandS[n] = S;
+  if (st !== ai.band[n]) {
+    const was = ai.band[n];
+    ai.band[n] = st;
+    aiReason(ctx, n, 'treasury', st === BAND.FREEZE ? 'freeze' : 'band', { target: { type: 'band', id: BAND_IDS[st] }, amount: cash,
+      because: [{ factor: 'cash', value: cash }, { factor: 'band_low', value: lo }, { factor: 'band_high', value: hi },
+        { factor: 'spend_week', value: S }, { factor: 'was', value: BAND_IDS[was] }] });
+  }
+  ai.surplusWeeks[n] = st === BAND.SURPLUS ? Math.min(32000, ai.surplusWeeks[n] + 1) : 0;
+  ai.shortWeeks[n] = st === BAND.SHORT || st === BAND.FREEZE ? Math.min(32000, ai.shortWeeks[n] + 1) : 0;
+
+  // Repayment pace (s.4.2): good year -> pace = temperament repay, keep = band low; else pace 0. On change only.
+  const good = goodYear(world, n);
+  const pace = good ? d.repay : 0, keep = 13 * d.B;          // keep: weeks of spending (= lo / S)
+  if (world.fiscal && (pace !== ai.repayPace[n] || (pace > 0 && keep !== ai.repayKeep[n]))) {
+    const args = pace > 0 ? { pace, keep } : { pace: 0 };
+    if (issue(ctx, n, 'set_repay', args)) {
+      ai.repayPace[n] = pace; ai.repayKeep[n] = pace > 0 ? keep : 0;
+      aiReason(ctx, n, 'treasury', 'repay_pace', { amount: pace,
+        because: [{ factor: 'good_year', value: good ? 1 : 0 }, { factor: 'phase', value: world.banks?.phase?.[n] ?? null },
+          { factor: 'keep_weeks', value: args.keep ?? 0 }, { factor: 'jobless', value: joblessOf(world, n) }] });
+    }
+  }
+
+  if (!world.fiscal) return 1;
+  worksSwitch(ctx, n, d);
+  orders(ctx, n, d, { S, hi, cash, st });
+  return 1;
+}
+
+// ---------------------------------------------------------------- P7b: works programme, taxes, spending (s.4.2-4.3)
+
+/**
+ * worksSwitch(ctx, n, d) (s.4.3, R21): the trigger must hold `lag` weeks in a row: on when jobless > worksOn (0.07;
+ * Leagues 0.065), off when jobless < 0.055. set_works { on: true, level } with level = min(1 + k, law cap) (Q2:
+ * need-based programme, slump response on top); set_works { on: false }. Not while the budget is forced (P5 rejects).
+ */
+export function worksSwitch(ctx, n, d) {
+  const { world } = ctx, ai = world.ai, F = world.fiscal;
+  const j = joblessOf(world, n);
+  if (j === null) return;
+  const on = ai.worksOn[n] === 1;
+  // P5 turns works off under a forced budget; once it lifts, the AI's programme is switched back on (no new reason).
+  if (on && !F.works[n] && !F.forced[n] && j >= WORKS_OFF) issue(ctx, n, 'set_works', { on: true, level: worksLevel({ k: d.k, cap: capOf(world, n) }) });
+  const trig = on ? j < WORKS_OFF : j > d.worksOn;
+  ai.worksWeeks[n] = trig ? Math.min(32000, ai.worksWeeks[n] + 1) : 0;
+  if (ai.worksWeeks[n] < d.lag || (!on && F.forced[n])) return;
+  const level = worksLevel({ k: d.k, cap: capOf(world, n) });
+  if (!issue(ctx, n, 'set_works', on ? { on: false } : { on: true, level })) return;
+  ai.worksOn[n] = on ? 0 : 1;
+  ai.worksWeeks[n] = 0;
+  aiReason(ctx, n, 'treasury', on ? 'works_off' : 'works_on', { amount: on ? 0 : level,
+    because: [{ factor: 'jobless', value: j }, { factor: 'threshold', value: on ? WORKS_OFF : d.worksOn },
+      { factor: 'weeks_held', value: d.lag }, { factor: 'slump_response', value: d.k }] });
+}
+
+/** cloutOf(world, n, g) -> P5 clout share of group g (1/6 each before P5-politics). */
+const cloutOf = (world, n, g) => world.politics?.clout?.[n * NG + g] ?? 1 / NG;
+
+/** taxView(world, n) -> { on, rate, max, min, weight, base } per tax (taxPick input). Duty never stepped (per good). */
+export function taxView(world, n) {
+  const F = world.fiscal, w1 = Math.max(1, world.week + 1);
+  const v = { on: new Uint8Array(N_TAX), rate: new Float64Array(N_TAX), max: new Float64Array(N_TAX), min: new Float64Array(N_TAX),
+    weight: new Float64Array(N_TAX), base: new Float64Array(N_TAX) };
+  for (let t = 0; t < N_TAX; t++) {
+    const i = n * N_TAX + t, inc = t === TAX.INCOME;
+    v.on[t] = t !== TAX.DUTY && F.on[i] ? 1 : 0;
+    v.rate[t] = inc ? F.band[n * N_BAND + UPPER] : F.rate[i];
+    v.max[t] = inc ? RATE.BAND_MAX[UPPER] : RATE.MAX[t];
+    v.min[t] = inc ? RATE.BAND_MIN[UPPER] : RATE.MIN[t];
+    let wt = 0;
+    for (let g = 0; g < NG; g++) wt += cloutOf(world, n, g) * Math.max(0, -TAX_STANCE[t][g]);
+    v.weight[t] = wt;
+    const revYear = F.revTotal[n * N_TAX_SLOTS + t] / w1 * 52;
+    v.base[t] = v.rate[t] > 0 ? revYear / v.rate[t] : 0;
+  }
+  return v;
+}
+
+/** taxStep(ctx, n, t, dir, why, extra) -> true when set_tax (1 point = 0.01; income: the upper band) was issued. */
+function taxStep(ctx, n, t, dir, why, view, extra = []) {
+  const { world } = ctx, F = world.fiscal;
+  if (F.lastQ[n * N_TAX + t] === quarterOf(world, world.week + 1)) return false;   // P5: one change a tax a quarter
+  const rate = Math.round((view.rate[t] + 0.01 * dir) * 1e6) / 1e6;
+  const args = t === TAX.INCOME ? { tax: 'income', band: 'upper', rate } : { tax: TAX_IDS[t], rate };
+  if (!issue(ctx, n, 'set_tax', args)) return false;
+  world.ai.lastTax[n] = world.week;
+  aiReason(ctx, n, 'treasury', 'tax', { target: { type: 'tax', id: TAX_IDS[t] }, amount: rate,
+    because: [{ factor: why, value: dir }, { factor: 'payers_clout', value: view.weight[t] }, ...extra] });
+  return true;
+}
+
+/**
+ * orders(ctx, n, d, band) (s.4.2-4.3; one step a quarter per nation, ai.lastStep):
+ *   surplus (13 weeks above 1.5 x hi, Q6): (1) repay_now { cash - hi } if in debt; (2) cut the most hated tax 1 point;
+ *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap;
+ *   (4)-(6) fund Works / lend abroad / subsidies: no command yet (INDEX s.7), skipped.
+ *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
+ *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
+ *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3 / P5's tax crisis card).
+ *   adopt Profit tax / Income tax once their gate is open and collection >= 80% (set_tax_on; P5 runs the budget act).
+ */
+function orders(ctx, n, d, { hi, cash, st }) {
+  const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
+  const view = taxView(world, n);
+  const stepFree = w - ai.lastStep[n] >= QUARTER;
+  if (ai.surplusWeeks[n] >= SURPLUS_WEEKS && stepFree) {
+    let done = false;
+    const amount = cash - hi;
+    if (nat.debt?.[n] > 0 && amount > 0 && issue(ctx, n, 'repay_now', { amount })) {
+      done = true;
+      aiReason(ctx, n, 'treasury', 'repay', { amount,
+        because: [{ factor: 'cash', value: cash }, { factor: 'band_high', value: hi }, { factor: 'debt', value: nat.debt[n] }] });
+    }
+    if (!done) {
+      const t = taxPick(view, 'cut');
+      if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[t] / Math.max(1e-9, view.base[t]) }]);
+    }
+    if (!done) done = raiseLine(ctx, n);
+    if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
+  } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
+    const t = taxPick(view, 'raise');
+    if (t >= 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }])) ai.lastStep[n] = w;
+  }
+  // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
+  const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;
+  if (out > 0 && debt / out >= DEBT_GUARD && w - ai.lastTax[n] >= QUARTER) {
+    const t = taxPick(view, 'raise');
+    if (t >= 0) taxStep(ctx, n, t, +1, 'debt_output', view, [{ factor: 'debt_output', value: debt / out }]);
+  }
+  // Adopt Profit / Income tax (tbl-ai 3.2): gate open, national collection >= 80%, one a quarter, no campaign running.
+  if (w - ai.lastTax[n] >= QUARTER && !world.politics?.campaign?.[n]) {
+    const coll = collectionOf(world, n);
+    for (const t of [TAX.PROFIT, TAX.INCOME]) {
+      const i = n * N_TAX + t;
+      if (F.on[i] || coll < ADOPT_COLLECTION || !taxOpen(world, ctx.tables, n, t)) continue;
+      if (F.lastQ[i] === quarterOf(world, w + 1)) continue;
+      if (issue(ctx, n, 'set_tax_on', { tax: TAX_IDS[t], on: true })) {
+        ai.lastTax[n] = w;
+        aiReason(ctx, n, 'treasury', 'adopt_tax', { target: { type: 'tax', id: TAX_IDS[t] }, amount: coll,
+          because: [{ factor: 'collection', value: coll }, { factor: 'bar', value: ADOPT_COLLECTION }] });
+        break;
+      }
+    }
+  }
+}
+
+/** collectionOf(world, n) -> mean P5 collection rate over n's states. */
+export function collectionOf(world, n) {
+  const F = world.fiscal, nat = world.states.nation;
+  let t = 0, k = 0;
+  for (let s = 0; s < nat.length; s++) if (nat[s] === n) { t += F.collect[s]; k++; }
+  return k ? t / k : 0;
+}
+
+/** raiseLine(ctx, n) -> true when set_spending raised the most underfunded line ((1 - level) x need, lines 0-7) 10 points. */
+function raiseLine(ctx, n) {
+  const { world } = ctx, F = world.fiscal, cap = Math.min(1, capOf(world, n));
+  let best = -1, gap = 0;
+  for (let l = 0; l <= LINE.RELIEF; l++) {
+    const lv = F.level[n * N_LINE + l], g = (cap - lv) * F.need[n * N_LINE + l];
+    if (lv < cap - 1e-9 && g > gap) { gap = g; best = l; }
+  }
+  if (best < 0 || F.forced[n]) return false;
+  const level = Math.min(cap, Math.round((F.level[n * N_LINE + best] + LINE_STEP) * 1e6) / 1e6);
+  if (!issue(ctx, n, 'set_spending', { line: LINE_IDS[best], level })) return false;
+  aiReason(ctx, n, 'treasury', 'spend', { target: { type: 'line', id: LINE_IDS[best] }, amount: level,
+    because: [{ factor: 'underfunded', value: gap }, { factor: 'need_week', value: F.need[n * N_LINE + best] }] });
+  return true;
+}
+

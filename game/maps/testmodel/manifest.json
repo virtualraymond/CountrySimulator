@@ -3,6 +3,10 @@
  "tables": [
   "goods",
   "buildings",
-  "overseas_regions"
+  "overseas_regions",
+  "professions",
+  "needs",
+  "laws",
+  "interest_groups"
  ]
 }
