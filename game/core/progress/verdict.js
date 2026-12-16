@@ -326,6 +326,10 @@ export function score(ctx, { early = false } = {}) {
     ctx.reason({ kind: 'verdict', actor: { type: 'nation', id: nid(ctx, n) }, act: early ? 'early' : 'year', amount: m.total,
       because: parts.map(([factor, value]) => ({ factor, value })) });
   }
-  const order = Array.from({ length: nN }, (_, n) => n).sort((a, b) => V.total[b] - V.total[a] || a - b);
+  // P10 final check: only playable nations are ranked; the `unclaimed` pseudo-nation (P8 s.4.1, playable: false) gets
+  // rank 0 (= not ranked), so "rank k of N" counts real nations only.
+  const playable = (n) => tables.nations?.rows?.[n]?.playable !== false;
+  const order = Array.from({ length: nN }, (_, n) => n).filter(playable).sort((a, b) => V.total[b] - V.total[a] || a - b);
+  for (let n = 0; n < nN; n++) if (!playable(n)) V.rank[n] = 0;
   order.forEach((n, i) => { V.rank[n] = i + 1; });
 }

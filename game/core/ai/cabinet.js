@@ -10,6 +10,7 @@ import { BANKING } from '../finance/banks.js';
 import { tools } from '../finance/centralbank.js';
 import { STANDARD } from '../finance/currency.js';
 import { defaultChoice, available } from '../events/cards.js';
+import { receivership } from '../progress/losses.js';
 import { cardCosts, pickCard, lawRatio, campaignOdds, pactRatio, BAND } from './score.js';
 import * as people from '../people.js';
 import { G, NG, NLG, L, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND, EX, LG, GR } from '../politics/consts.js';
@@ -93,7 +94,7 @@ const COMMISSION_ARCH = new Set(['counting_house_republic', 'bullion_state']);
  * M09 default stage: 'reschedule', unless debt > 0.8 x output or interest / revenue > the ceiling C, with the cash band
  * frozen (cash < 4 weeks and the last issue unsold): 'partial', or 'full' after a partial default in the last 520
  * weeks. P5_DEFAULT (a debtor defaulted on n): Counting-House and Bullion 'C' (debt commission) when open, else 'B'
- * (reschedule). Other events: their default choice.
+ * (reschedule); a default that makes Receivership: 'C' for every creditor when open (PROVISIONAL). Other events: their default choice.
  */
 export function chooseCard(ctx, n, d, card) {
   const { world } = ctx, nat = world.nations;
@@ -107,7 +108,16 @@ export function chooseCard(ctx, n, d, card) {
     const partial = (world.credit?.defaults ?? []).some((x) => x.nation === n && x.kind === 'partial' && world.week - x.week < DEFAULT_WEEKS);
     return pick(partial ? 'full' : 'partial');
   }
-  if (card.event === 'P5_DEFAULT') return pick(COMMISSION_ARCH.has(d.arch) && available(ctx, card, 'C') ? 'C' : 'B');
+  if (card.event === 'P5_DEFAULT') {
+    // REVIEW-W2 item 4 (PROVISIONAL, owner to confirm): tbl-ai 3.6 is the creditor's answer to an ordinary default.
+    // A default that makes Receivership (2 partial / full defaults of the debtor in 520 weeks, verdict.md s.3.1,
+    // politics s.4) means "creditors impose a debt commission": every creditor answers 'C' when P5 lets it, whatever
+    // its archetype. P6 losses.scanDefaults starts the commission itself either way (money side); 'C' adds the
+    // creditor's record and relations. When 'C' is closed to this creditor (P5 needs: Exchange rules it) the 3.6 rule stands.
+    const recv = receivership(world.credit?.defaults ?? [], card.unit?.debtor, card.week ?? world.week);
+    const wantC = (recv || COMMISSION_ARCH.has(d.arch)) && available(ctx, card, 'C');
+    return pick(wantC ? 'C' : 'B');
+  }
   return defaultChoice(ctx, card);
 }
 

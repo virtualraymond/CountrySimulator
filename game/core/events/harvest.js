@@ -20,8 +20,14 @@
 //     (0 none, 1 flood, 2 drought, 3 frost), dMult: F64 nS, blightGood (goods index, -1 none), blightUntil (year,
 //     exclusive), contQ (continent harvest, pop-weighted), mult: F64 nS x nG (multiplier in force) }
 
-import { registerEvent, openCard } from './cards.js';
+import { registerEvent, openCard, addTimer } from './cards.js';
 import { compileRecipes } from '../production.js';
+import { HOLDER } from '../money.js';
+import * as people from '../people.js';
+import { addProject } from '../fiscal/statebuild.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
+import { seedLoans } from '../politics/events.js';
 
 /** Starting values (world.md s.5-6). PROV = provisional, tune in build. */
 export const HARVEST = Object.freeze({
@@ -207,9 +213,9 @@ export function applyMult(world, tables) {
   }
 }
 
-/** levee / irrigation works (P6 works, later): world.states.levee / irrigation when they exist, else none. */
-const leveeOf = (world, s) => world.states.levee?.[s] ?? 0;
-const irrigationOf = (world, s) => world.states.irrigation?.[s] ?? 0;
+/** levee / irrigation works in place (P10: fiscal/statebuild.js named works, world.fiscal.levee / irrigation), else none. */
+const leveeOf = (world, s) => world.fiscal?.levee?.[s] ?? 0;
+const irrigationOf = (world, s) => world.fiscal?.irrigation?.[s] ?? 0;
 
 /**
  * reveal(ctx): August. The true quality per state (reason 'quality' only where it moved the class from the outlook),
@@ -248,19 +254,79 @@ export function harvestWeek(ctx) {
   else if (ctx.date.month === HARVEST.AUGUST && H.year === ctx.date.year) reveal(ctx);
 }
 
-// ---- cards (events.json H01-H03, H07-H09). Choice A (nothing) is the default everywhere; H02 B bans staple exports
-// from the state for 26 weeks through the existing override command. The other choices of events.md (forward buying,
-// seed loans, relief, granaries, levees at priority, herd culls, irrigation) need budget and works rules that are not
-// built yet: they are not offered.
+// ---- cards (events.json H01-H03, H07-H09). Choice A (nothing) is the default everywhere (AI nations take it).
+// H02 B bans grain exports from the state for 26 weeks through the existing override command. Phase 10 (budget and
+// works rules now exist, REVIEW-W2 item 8):
+//   H02 C seed loans (as L06 C, one state): Cottagers get 2 weeks of income, repaid over 156 weeks; farm output x 1.05
+//         there for 52 weeks (politics/events.js seedLoans). Offered with politics on.
+//   H07 B granary programme: every state of n with grain demand gets a store order of (13 x weekly demand - store) / 13
+//         a week for 13 weeks (set_store_order through the inbox; a timer ends it): three months of grain in store.
+//   H08 B relief: TREASURY -> the state's households (basis heads) 0.5 x (1 - flood multiplier) x 13 x the weekly income
+//         of its Cottagers and Farmhands (half the farm people's lost quarter; "living standard hit halved"; PROV);
+//         booked on the RELIEF line.
+//   H08 C levee at priority, H09 C irrigation level: named state works (fiscal/statebuild.js addProject: crews' wages
+//         over 26 / 52 weeks; levee -> no flood draw there; irrigation -> droughts halved). Offered with the budget on.
+// Not offered (they need market or method rules that no package owns yet): H01 B buy forward, H01 C release stocks,
+// H03 B switch-crop subsidy, H07 C partner priority grain, H09 B cull herds.
 const NOTHING = { choices: [{ id: 'A' }], apply() {} };
-for (const e of ['H01', 'H03', 'H07', 'H08', 'H09']) registerEvent(e, NOTHING);
+for (const e of ['H01', 'H03']) registerEvent(e, NOTHING);
+const fiscalOn = (ctx) => !!ctx.world.fiscal;
 registerEvent('H02', {
-  choices: [{ id: 'A' }, { id: 'B' }],
+  choices: [{ id: 'A' }, { id: 'B' }, { id: 'C', needs: (ctx) => !!ctx.world.politics }],
   apply(ctx, card, choice) {
+    const { tables } = ctx;
+    if (choice === 'C') { seedLoans(ctx, card.nation, [card.unit], card.unit, 'H02'); return; }
     if (choice !== 'B') return;
-    const { tables } = ctx, g = tables.goods.index.get('grain');
+    const g = tables.goods.index.get('grain');
     if (g === undefined) return;
     ctx.issue({ kind: 'override', nation: nationId(tables, card.nation), src: 'event',
       args: { kind: 'export_ban', good: 'grain', state: stateId(tables, card.unit), weeks: 26 } });
+  },
+});
+export const GRANARY_WEEKS = 13, RELIEF_WEEKS = 13, RELIEF_SHARE = 0.5;
+registerEvent('H07', {
+  choices: [{ id: 'A' }, { id: 'B', needs: (ctx) => ctx.tables.goods.index.has('grain') && typeof ctx.issue === 'function' }],
+  apply(ctx, card, choice) {
+    if (choice !== 'B') return;
+    const { world, tables } = ctx, g = tables.goods.index.get('grain'), nG = world.dims.nGoods, n = card.nation;
+    if (g === undefined) return;
+    for (let s = 0; s < world.dims.nStates; s++) {
+      if (world.states.nation[s] !== n) continue;
+      const i = s * nG + g, want = GRANARY_WEEKS * Math.max(0, world.markets.demand[i]) - (world.stocks.store?.[i] ?? 0);
+      if (!(want > 0)) continue;
+      const args = { state: stateId(tables, s), good: 'grain', qtyWeek: want / GRANARY_WEEKS };
+      ctx.issue({ kind: 'set_store_order', nation: nationId(tables, n), src: 'event', args });
+      addTimer(world, { week: world.week + GRANARY_WEEKS + 1, nation: n, kind: 'set_store_order', args: { ...args, qtyWeek: 0 } });
+    }
+  },
+});
+/** farmIncomeWeek(world, tables, s) -> Σ heads x income a week of the state's Cottagers and Farmhands. */
+function farmIncomeWeek(world, tables, s) {
+  let t = 0;
+  for (const id of ['cottagers', 'farmhands']) {
+    const p = tables.professions?.index?.get(id);
+    if (p !== undefined) t += people.heads(world, s, p) * people.incomeWeek(world, s, p);
+  }
+  return t;
+}
+registerEvent('H08', {
+  choices: [{ id: 'A' }, { id: 'B', needs: fiscalOn }, { id: 'C', needs: fiscalOn }],
+  apply(ctx, card, choice) {
+    const { world, tables } = ctx, s = card.unit, n = card.nation;
+    if (choice === 'C') { addProject(ctx, n, s, 'levee'); return; }
+    if (choice !== 'B' || !world.fiscal) return;
+    const loss = 1 - (world.harvest?.dMult?.[s] ?? 1);
+    const amt = RELIEF_SHARE * loss * RELIEF_WEEKS * farmIncomeWeek(world, tables, s);
+    if (!(amt > 0)) return;
+    const paid = people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, 'heads');
+    bookSpend(world, n, LINE.RELIEF, paid);
+    ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nationId(tables, n) }, act: 'flood_relief', where: { state: s }, amount: paid,
+      because: [{ factor: 'loss', value: loss }, { factor: 'farm_income_week', value: amt / Math.max(1e-12, RELIEF_SHARE * loss * RELIEF_WEEKS) }] });
+  },
+});
+registerEvent('H09', {
+  choices: [{ id: 'A' }, { id: 'C', needs: fiscalOn }],
+  apply(ctx, card, choice) {
+    if (choice === 'C') addProject(ctx, card.nation, card.unit, 'irrigation');
   },
 });

@@ -3,6 +3,8 @@
 // only while world.fiscal runs (createSim fiscal on). P5-budget's keep is in WEEKS of spending (its buffer), so the
 // band low lo = 13 x S x B is sent as keep = 13 x B weeks (the same floor in P5's own spending measure).
 // P7b (wave 2): works programme switch, surplus steps 2-3, deficit order, debt guard, tax adoption (s.4.2-4.3).
+// Phase 10: surplus step 4 (fund the best Works project above 0.8) is the Works desk's state_build at its lowered bar
+// (gaps.worksStateBuild); step 5 lends abroad (gaps.lendStep); step 6 (subsidies) is the Works desk's nudges.
 
 import { PHASE } from '../finance/banks.js';
 import { BAND, BAND_IDS, cashBand, bandState, spendBase, worksLevel, taxPick } from './score.js';
@@ -12,6 +14,7 @@ import { capOf } from '../fiscal/budget.js';
 import { NG, TAX_STANCE } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
+import { lendStep } from './gaps.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
 export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
@@ -20,6 +23,17 @@ export const WORKS_OFF = 0.055;       // works programme off below 5.5% jobless 
 export const DEBT_GUARD = 0.7;        // debt / output: taxes +1 point a quarter
 export const ADOPT_COLLECTION = 0.8;  // adopt Profit / Income tax once collection >= 80%
 export const LINE_STEP = 0.10;        // surplus: the most underfunded line +10 points a quarter
+// Deficit tax step (Phase 10 tuning, REVIEW-W2 item 3, PROVISIONAL): the spec's +1 point a quarter closed a gap of
+// half the revenue (the 1836 start: head tax 25%, 1 point = 4% of its yield) only after 3 years of freeze. The
+// deficit order now steps ceil(gap / base / 4) points, 1 to DEFICIT_MAX_POINTS: a year's gap (52 S - revenue a
+// year) closed over four quarters at the picked tax's base (revenue / rate); P5's rate range still caps it.
+export const DEFICIT_MAX_POINTS = 5;
+// Works programme affordability (Phase 10 tuning, PROVISIONAL; "no nation defaults"): the programme is paid with works
+// bonds, and P3 defaults a government whose debt service passes 40% of its revenue. The AI switches it on only while
+// service is under WORKS_SERVICE_ON (half that line) and the band is not frozen, and switches it off at once when
+// service reaches WORKS_SERVICE_OFF or the band freezes (p3_contagion with the AI on: works from week 4 on an empty
+// treasury, default at week 16, Panic at t5_b's banks at week 20).
+export const WORKS_SERVICE_ON = 0.2, WORKS_SERVICE_OFF = 0.3;
 const UPPER = 2;                      // income band stepped by the AI (upper; PROV, tbl-ai 3.2 point 9 (b))    // a good year: jobless under 5.5% (P4; unknown before P4 counts as good)
 
 /** spendS(world, n) -> S (s.4.1): scenario override, else ring / 13 floored at revenueYear / 52 x 0.5. */
@@ -91,17 +105,21 @@ export function worksSwitch(ctx, n, d) {
   const j = joblessOf(world, n);
   if (j === null) return;
   const on = ai.worksOn[n] === 1;
+  const nat = world.nations, rev = nat.revenueYear?.[n] ?? 0, svc = nat.serviceYear?.[n] ?? 0;
+  const service = rev > 0 ? svc / rev : svc > 0 ? Infinity : 0;
+  const frozen = ai.band[n] === BAND.FREEZE;
+  const broke = service >= WORKS_SERVICE_OFF || frozen;               // affordability stop (PROVISIONAL)
   // P5 turns works off under a forced budget; once it lifts, the AI's programme is switched back on (no new reason).
-  if (on && !F.works[n] && !F.forced[n] && j >= WORKS_OFF) issue(ctx, n, 'set_works', { on: true, level: worksLevel({ k: d.k, cap: capOf(world, n) }) });
-  const trig = on ? j < WORKS_OFF : j > d.worksOn;
+  if (on && !broke && !F.works[n] && !F.forced[n] && j >= WORKS_OFF) issue(ctx, n, 'set_works', { on: true, level: worksLevel({ k: d.k, cap: capOf(world, n) }) });
+  const trig = on ? j < WORKS_OFF || broke : j > d.worksOn && service < WORKS_SERVICE_ON && !frozen;
   ai.worksWeeks[n] = trig ? Math.min(32000, ai.worksWeeks[n] + 1) : 0;
-  if (ai.worksWeeks[n] < d.lag || (!on && F.forced[n])) return;
+  if ((ai.worksWeeks[n] < d.lag && !(on && broke)) || (!on && F.forced[n])) return;
   const level = worksLevel({ k: d.k, cap: capOf(world, n) });
   if (!issue(ctx, n, 'set_works', on ? { on: false } : { on: true, level })) return;
   ai.worksOn[n] = on ? 0 : 1;
   ai.worksWeeks[n] = 0;
   aiReason(ctx, n, 'treasury', on ? 'works_off' : 'works_on', { amount: on ? 0 : level,
-    because: [{ factor: 'jobless', value: j }, { factor: 'threshold', value: on ? WORKS_OFF : d.worksOn },
+    because: [{ factor: 'jobless', value: j }, { factor: 'threshold', value: on ? WORKS_OFF : d.worksOn }, { factor: 'service_revenue', value: service },
       { factor: 'weeks_held', value: d.lag }, { factor: 'slump_response', value: d.k }] });
 }
 
@@ -128,11 +146,12 @@ export function taxView(world, n) {
   return v;
 }
 
-/** taxStep(ctx, n, t, dir, why, extra) -> true when set_tax (1 point = 0.01; income: the upper band) was issued. */
-function taxStep(ctx, n, t, dir, why, view, extra = []) {
+/** taxStep(ctx, n, t, dir, why, view, extra, points = 1) -> true when set_tax (1 point = 0.01; income: the upper band) was issued. */
+function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
   const { world } = ctx, F = world.fiscal;
   if (F.lastQ[n * N_TAX + t] === quarterOf(world, world.week + 1)) return false;   // P5: one change a tax a quarter
-  const rate = Math.round((view.rate[t] + 0.01 * dir) * 1e6) / 1e6;
+  let rate = Math.round((view.rate[t] + 0.01 * points * dir) * 1e6) / 1e6;
+  if (dir > 0 && view.max[t] > 0) rate = Math.max(Math.min(rate, view.max[t]), Math.round((view.rate[t] + 0.01) * 1e6) / 1e6);
   const args = t === TAX.INCOME ? { tax: 'income', band: 'upper', rate } : { tax: TAX_IDS[t], rate };
   if (!issue(ctx, n, 'set_tax', args)) return false;
   world.ai.lastTax[n] = world.week;
@@ -145,13 +164,13 @@ function taxStep(ctx, n, t, dir, why, view, extra = []) {
  * orders(ctx, n, d, band) (s.4.2-4.3; one step a quarter per nation, ai.lastStep):
  *   surplus (13 weeks above 1.5 x hi, Q6): (1) repay_now { cash - hi } if in debt; (2) cut the most hated tax 1 point;
  *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap;
- *   (4)-(6) fund Works / lend abroad / subsidies: no command yet (INDEX s.7), skipped.
+ *   (4) fund Works: the Works desk's state_build at its 0.8 bar; (5) lend abroad (gaps.lendStep); (6) subsidies: Works desk nudges.
  *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
  *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
  *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3 / P5's tax crisis card).
  *   adopt Profit tax / Income tax once their gate is open and collection >= 80% (set_tax_on; P5 runs the budget act).
  */
-function orders(ctx, n, d, { hi, cash, st }) {
+function orders(ctx, n, d, { S, hi, cash, st }) {
   const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
   const view = taxView(world, n);
   const stepFree = w - ai.lastStep[n] >= QUARTER;
@@ -168,10 +187,13 @@ function orders(ctx, n, d, { hi, cash, st }) {
       if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[t] / Math.max(1e-9, view.base[t]) }]);
     }
     if (!done) done = raiseLine(ctx, n);
+    if (!done) done = lendStep(ctx, n, cash - hi);             // step 5 (Phase 10)
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
     const t = taxPick(view, 'raise');
-    if (t >= 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }])) ai.lastStep[n] = w;
+    const gap = 52 * S - (nat.revenueYear?.[n] ?? 0);
+    const pts = t >= 0 && view.base[t] > 0 && gap > 0 ? Math.min(DEFICIT_MAX_POINTS, Math.max(1, Math.ceil(100 * gap / view.base[t] / 4 - 1e-9))) : 1;
+    if (t >= 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }, { factor: 'gap_year', value: gap }], pts)) ai.lastStep[n] = w;
   }
   // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
   const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;

@@ -118,10 +118,13 @@ export function fund(ctx, n, nextMonth) {
   if (!(tot > 0)) return;
   const before = world.nations.debt[n];
   bonds.issue(ctx, n, { face: tot, kind: FISCAL.WORKS_BOND, purpose: 'works' });
-  F.worksIssued[n] += Math.max(0, world.nations.debt[n] - before);
+  // sold = the debt delta; a full sale is booked as exactly tot (the delta of a large debt carries float noise, which
+  // made worksPaid >= worksIssued fail by 1e-11; Phase 10)
+  const sold = Math.max(0, world.nations.debt[n] - before);
+  F.worksIssued[n] += sold >= tot * (1 - 1e-9) ? tot : sold;
   for (const [i, w] of wants) {
     pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, w);
-    F.worksPaid[n] += w;
     bookSpend(world, n, LINE.WORKS, w);
   }
+  F.worksPaid[n] += tot;                                   // Σ w in the same order as tot (no float drift vs worksIssued)
 }

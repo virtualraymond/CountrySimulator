@@ -1,5 +1,5 @@
 {
-  "about": "P6-paths s.7.1 (verdict.md s.3.1): t5_a is the human nation on Standard. Week 5: a partial default each (bonds.defaultOn): first counting default -> creditors restless (2 alerts), restlessUntil = 5 + 520. Week 30: a second partial default inside 520 weeks -> Receivership: t5_a (human, Standard) ends the game (over week 30, early score: Stability 0, total <= 49); t5_b (AI) gets a 10-year debt commission (until 30 + 520 = 550) that redeems 0.5 x each week's tariff revenue pro rata through bonds.redeemBond; marks: two partial defaults = 20. t5_b starts 20,000 overdrawn: the week-0 deficit bond gives the commission bonds to redeem. t5_b at the 10% tariff level so t5_b has tariff revenue; unemployment pinned at 0 (spec stand-in) so no year-end ruinous mark. seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "about": "P6-paths s.7.1 (verdict.md s.3.1): t5_a is the human nation on Standard. Week 5: a partial default each (bonds.defaultOn): first counting default -> creditors restless (2 alerts), restlessUntil = 5 + 520. Week 30: a second partial default inside 520 weeks -> Receivership: t5_a (human, Standard) ends the game (over week 30, early score: Stability 0, total <= 49); t5_b (AI) gets a 10-year debt commission (until 30 + 520 = 550) that redeems 0.5 x each week's tariff revenue pro rata through bonds.redeemBond; marks: two partial defaults = 20. t5_b starts 20,000 overdrawn: the week-0 deficit bond gives the commission bonds to redeem. t5_b at the 10% tariff level so t5_b has tariff revenue; unemployment pinned at 0 (spec stand-in) so no year-end ruinous mark. seam-2 pinned the AI off; REVIEW-W2 item 4 (Phase 10): the creditor t5_a is AI-run again (start.ai.nations [t5_a]); a creditor answers a Receivership default with the debt commission (core/ai/cabinet.js chooseCard, PROVISIONAL). The debtor t5_b stays pinned: its AI treasury desk keeps the treasury at 0 after week 29, so commissionPaid = min(0.5 x tariff, treasury, debt) = 0 and the premise (treasury covers it, P6 s.11) would not hold.",
   "map": "test5",
   "tables": "maps/testmodel",
   "startYear": 1836,
@@ -10,7 +10,7 @@
     "fiscal": false, "pop": false
   },
   "start": {
-    "ai": { "nations": [] },
+    "ai": { "nations": ["t5_a"] },
     "set": {
       "nations.treasury[t5_b]": -20000
     },

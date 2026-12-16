@@ -1,0 +1,33 @@
+{
+  "about": "Phase 10 scope-gaps, politics side: t5_b presses a claim on the border state t5_a2 (road/rail leg t5_a2-t5_b3; not t5_a's capital t5_a1). Judged at the first month end (week 3): power = output a year (+ allies; holder + guarantors), ratio >= 2 -> transferState. t5_b's output is pinned high (nations.outSum offset 1e8) so the ratio passes. The transfer moves every holder of t5_a2 through the treasuries (payAcross, 0.5% fee), re-denominates loans and hands t5_a's buildings there to t5_b's owners. AI off; the full ledger ('all') must hold in the transfer week and after.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": { "nations": [] },
+    "set": { "nations.outSum[t5_b]": 100000000 },
+    "commands": [
+      { "kind": "press_claim", "nation": "t5_b", "args": { "state": "t5_a2" } }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "states.nation[t5_a2]",
+      "nations.outputYear[t5_a]",
+      "nations.outputYear[t5_b]",
+      "households.cash[t5_a2]",
+      "nations.treasury[t5_a]",
+      "nations.treasury[t5_b]"
+    ],
+    "reasons": { "kinds": ["diplo"], "limit": 6 }
+  },
+  "expect": [
+    { "name": "t5_a2 is t5_a's before the month end", "expect": "states.nation[t5_a2] == 0 at week 2" },
+    { "name": "claim judged at the first month end: t5_a2 passes to t5_b", "expect": "states.nation[t5_a2] == 1 at week 3" },
+    { "name": "stays with t5_b", "expect": "states.nation[t5_a2] == 1 at end" },
+    { "name": "the people of t5_a2 keep their money (less the 0.5% fee)", "expect": "households.cash[t5_a2] >= 0.99 * households.cash[t5_a2]@2 at week 3" }
+  ],
+  "ledger": "all"
+}

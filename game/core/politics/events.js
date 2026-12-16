@@ -11,6 +11,7 @@ import { lawInfo, lawRow, enact, lawOpen, addMemory, addUnrest, openWindow, clsO
 import { stance } from './groups.js';
 import { capitalState, weeklyCost, newCampaign, stanceGains } from './campaigns.js';
 import { profInfo, stateHeads, nationJobless } from './inputs.js';
+import { transferState, defectTarget } from './transfer.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const sid = (tables, s) => tables.states.rows[s]?.id ?? s;
@@ -123,19 +124,31 @@ registerEvent('L06', {
         if (b && world.states.nation[b.state] === n && clsOf(tables, b) === CLS.FARM) ln.pausedUntil = week + EVENTS.MORATORIUM;
       }
       addMemory(P, n, EX, -3, EVENTS.MEM_WEEKS, week, 'L06');
-    } else {
-      const PI = profInfo(tables), co = PI.cottagers;
-      for (const s of farms) {
-        const amt = co >= 0 ? EVENTS.SEED_WEEKS * people.heads(world, s, co) * people.incomeWeek(world, s, co) : 0;
-        if (amt > 0) {
-          const paid = people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { prof: 'cottagers' });
-          P.queue.push({ kind: 'seedRepay', nation: n, state: s, perWeek: paid / EVENTS.SEED_REPAY, weeks: EVENTS.SEED_REPAY });
-        }
-      }
-      P.mods.push({ nation: n, state: -1, field: 'outMult', cls: CLS.FARM, mult: EVENTS.SEED_OUT, until: week + EVENTS.SEED_OUT_WEEKS, code: 'L06' });
-    }
+    } else seedLoans(ctx, n, farms, -1, 'L06');
   },
 });
+
+/**
+ * seedLoans(ctx, n, states, modState, code) -> money lent: each state's Cottagers get SEED_WEEKS x heads x income a
+ * week (TREASURY -> households), repaid over SEED_REPAY weeks (P.queue 'seedRepay'); farm output x 1.05 for 52 weeks
+ * (modState -1: every state of n, else that state). L06 C, and H02 C (core/events/harvest.js, Phase 10).
+ */
+export function seedLoans(ctx, n, states, modState, code) {
+  const { world, tables } = ctx, P = world.politics, week = world.week;
+  if (!P) return 0;
+  const PI = profInfo(tables), co = PI.cottagers;
+  let lent = 0;
+  for (const s of states) {
+    const amt = co >= 0 ? EVENTS.SEED_WEEKS * people.heads(world, s, co) * people.incomeWeek(world, s, co) : 0;
+    if (amt > 0) {
+      const paid = people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { prof: 'cottagers' });
+      lent += paid;
+      P.queue.push({ kind: 'seedRepay', nation: n, state: s, perWeek: paid / EVENTS.SEED_REPAY, weeks: EVENTS.SEED_REPAY });
+    }
+  }
+  P.mods.push({ nation: n, state: modState, field: 'outMult', cls: CLS.FARM, mult: EVENTS.SEED_OUT, until: week + EVENTS.SEED_OUT_WEEKS, code });
+  return lent;
+}
 
 registerEvent('L03', {
   choices: choices('A', 'B', 'C'),
@@ -195,7 +208,15 @@ registerEvent('L10', {
       const c = ctx.scratch.politicsPin ? weeklyCost(world, ctx.scratch.politicsPin, n) : 0;
       people.hhPayIn(world, HOLDER.TREASURY, n, s, EVENTS.GARRISON_WEEKS * c, 'heads');
     } else if (ch === 'B') P.mods.push({ nation: n, state: s, field: 'stateTaxMult', cls: -1, mult: EVENTS.STATE_TAX, until: week + EVENTS.STATE_TAX_WEEKS, code: 'L10' });
-    else ctx.alert({ kind: 'secession-vote', nation: nid(tables, n), state: sid(tables, s) });
+    else {
+      // Phase 10 (politics.md s.4 Secession): the vote goes to the neighbour whose income a head is 1.25x n's or more
+      // (defection). A new nation cannot be made (fixed nation list), so without such a neighbour the state stays and
+      // the vote lets off steam: unrest -20 (PROVISIONAL).
+      const m = defectTarget(world, tables, s);
+      const moved = m >= 0 && transferState(ctx, s, m, 'secession');
+      if (!moved) addUnrest(P, s, -20);
+      ctx.alert({ kind: 'secession-vote', nation: nid(tables, n), state: sid(tables, s), to: moved ? nid(tables, m) : null });
+    }
   },
 });
 

@@ -60,9 +60,13 @@ function prices(env, args) {
   const m = w.markets;
   const conv = new Array(nS).fill(null);
   const inM = [];
+  // P10 final check: before the first week clears (a new game or a tutorial at week 0) supply and demand are all 0, so
+  // every state read "no market"; until then a state with a price counts as a market.
+  let cleared = false;
+  for (let i = 0; i < nS * nG && !cleared; i++) cleared = m.supply[i] + m.demand[i] > 0;   // any good, any state
   for (let s = 0; s < nS; s++) {
     const i = s * nG + g;
-    if (!(m.supply[i] + m.demand[i] > 0)) continue;
+    if (cleared ? !(m.supply[i] + m.demand[i] > 0) : !(m.price[i] > 0)) continue;
     conv[s] = m.price[i] * fxRate(w, w.states.nation[s], me);   // in the player's money
     inM.push(conv[s]);
   }

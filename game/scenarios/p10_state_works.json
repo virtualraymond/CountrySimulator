@@ -1,0 +1,39 @@
+{
+  "about": "Phase 10 scope-gaps, budget side: state_build queue (t5_a0 wagon yard, size 2): starts at the first month end when treasury - 13-week buffer >= 1.2 x 4 x cost / buildWeeks (cost = P3 projectCost), funded every month end on line STATE_WORKS (level 1); building stamp duty 5% on new private sites (T-36 open on the test model); a 5% subsidy on private mills (TREASURY -> mill, line SUBSIDIES). AI off; money and goods ledgers 'all' every week.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": { "nations": [] },
+    "setup": { "player": "t5_a" },
+    "set": { "nations.treasury[t5_a]": 200000 },
+    "commands": [
+      { "kind": "state_build", "nation": "t5_a", "args": { "state": "t5_a0", "type": "wagons", "size": 2 } },
+      { "kind": "set_stamp", "nation": "t5_a", "args": { "kind": "building", "rate": 0.05 } },
+      { "kind": "nudge", "nation": "t5_a", "args": { "kind": "subsidy", "type": "mill", "rate": 0.05 } }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "nations.treasury[t5_a]",
+      "fiscal.stateStarted[t5_a]",
+      "fiscal.statePaid[t5_a]",
+      "fiscal.spendTotal[t5_a][state_works]",
+      "fiscal.subsidyTotal[t5_a]",
+      "fiscal.spendTotal[t5_a][subsidies]",
+      "flows.levyWeek[t5_a]"
+    ],
+    "reasons": { "kinds": ["invest", "budget"], "limit": 8 }
+  },
+  "expect": [
+    { "name": "queued at week 0, started at the first month end", "expect": "fiscal.stateStarted[t5_a] == 0 at week 2" },
+    { "name": "one state project started by week 3", "expect": "fiscal.stateStarted[t5_a] == 1 at week 3" },
+    { "name": "state works funded at month ends", "expect": "fiscal.statePaid[t5_a] > 0 at week 3" },
+    { "name": "state works booked on its line", "expect": "fiscal.spendTotal[t5_a][state_works] >= fiscal.statePaid[t5_a]" },
+    { "name": "subsidy paid weekly", "expect": "fiscal.subsidyTotal[t5_a] > 0 at week 1" },
+    { "name": "subsidy on line SUBSIDIES", "expect": "fiscal.spendTotal[t5_a][subsidies] >= fiscal.subsidyTotal[t5_a]" }
+  ],
+  "ledger": "all"
+}

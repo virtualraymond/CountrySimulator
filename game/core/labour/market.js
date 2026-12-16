@@ -8,7 +8,7 @@ import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf } from '../production.js';
 import {
-  labourParams, KEEP, RISE, STICKY, SHARE, DRIFT_UP, DRIFT_UP_SLACK, DRIFT_DOWN, GUARD, HIRE_NOTE, WAGE_NOTE,
+  labourParams, KEEP, RISE, STICKY, SHARE, DRIFT_UP, DRIFT_UP_SLACK, DRIFT_DOWN, GUARD, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT,
   DUES, COMBINATION_SHARE, WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood,
 } from './params.js';
 
@@ -110,12 +110,17 @@ export function monthStart(ctx) {
 export function openings(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, L = world.labour, H = world.households;
-  L.openUp.fill(0); L.openProd.fill(0);
+  const lab = scratchOf(ctx);
+  L.openUp.fill(0); L.openProd.fill(0); lab.coOpen.fill(0);
   for (const bd of world.buildings) {
     bd.runPlan = bd.run;
     if (bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0)) continue;
-    const r = recipeOf(tables, bd), o = bd.state * nP, ru = bd.run;
-    for (const x of r.staff) L.openProd[o + profOf(LP, x.prof)] += x.perCap * bd.capacity * Math.max(ru, KEEP);
+    const r = recipeOf(tables, bd), o = bd.state * nP, ru = bd.run, coOwned = isCoOwned(LP, bd);
+    for (const x of r.staff) {
+      const p = profOf(LP, x.prof), q = x.perCap * bd.capacity * Math.max(ru, KEEP);
+      if (coOwned && p === LP.fa) lab.coOpen[bd.state] += q;     // Cottager-owned level: Cottager openings (s.6.2)
+      else L.openProd[o + p] += q;
+    }
     for (const x of r.upkeepStaff) L.openUp[o + profOf(LP, x.prof)] += x.perCap * bd.capacity * ru;
   }
   if (LP.ha >= 0) {
@@ -142,6 +147,7 @@ export function openings(ctx) {
 export function hire(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households;
+  const lab = scratchOf(ctx);
   const W = new Float64Array(nP), jl = new Float64Array(nP), unf = new Float64Array(nP);
   for (let s = 0; s < nS; s++) {
     const o = s * nP, f0 = o * nP;
@@ -162,10 +168,22 @@ export function hire(ctx) {
         if (take > 0) { L.from[f0 + p * nP + q] += take; unf[p] -= take; jl[q] -= take; }
       }
     }
-    let pop = 0, lab = 0, job = 0;
+    // Cottager-owned levels (s.6.2): their Farmhand staff is filled from the state's Cottager workers first, the rest
+    // from jobless Farmhands (after the Farmhands' own and substitute hiring), at most a third of those openings
+    const cO = lab.coOpen[s];
+    lab.coOwn[s] = 0; lab.coFa[s] = 0; lab.coFill[s] = 1;
+    if (cO > 0) {
+      const own = LP.co >= 0 ? Math.min(cO, Math.max(0, workers(world, LP, s, LP.co))) : 0;
+      const fa = LP.fa >= 0 ? Math.min(cO - own, cO / 3, Math.max(0, jl[LP.fa])) : 0;
+      if (fa > 0) jl[LP.fa] -= fa;
+      lab.coOwn[s] = own; lab.coFa[s] = fa; lab.coFill[s] = (own + fa) / cO;
+    }
+    let pop = 0, lab0 = 0, job = 0;
     for (let p = 0; p < nP; p++) {
       let h = 0, e = 0;
       for (let q = 0; q < nP; q++) { h += L.from[f0 + p * nP + q]; e += L.from[f0 + q * nP + p]; }
+      if (p === LP.fa) e += lab.coFa[s];
+      if (p === LP.co) e += lab.coOwn[s];
       const g = o + p, up = L.openUp[g], pr = L.openProd[g];
       L.hired[g] = h;
       L.supply[g] = W[p];
@@ -173,26 +191,27 @@ export function hire(ctx) {
       L.fillProd[g] = pr > 0 ? Math.min(1, Math.max(0, (h - up) / pr)) : 1;
       H.employed[g] = e;
       pop += H.heads[g];
-      if (LP.WP[p]) { lab += W[p]; job += Math.max(0, W[p] - e); }
+      if (LP.WP[p]) { lab0 += W[p]; job += Math.max(0, W[p] - e); }
     }
-    H.pop[s] = pop; H.labour[s] = lab; H.jobless[s] = job;
+    H.pop[s] = pop; H.labour[s] = lab0; H.jobless[s] = job;
   }
   // buildings: fills, effective run; plots
   const co = LP.co;
   for (const bd of world.buildings) {
     const s = bd.state, o = s * nP;
     if (bd.plot) {
-      bd.capacity = co >= 0 ? Math.max(0, workers(world, LP, s, co)) : 0;
+      // Cottagers working their own levels are off the plot (s.6.3)
+      bd.capacity = co >= 0 ? Math.max(0, workers(world, LP, s, co) - lab.coOwn[s]) : 0;
       bd.built = Math.max(bd.built ?? 0, bd.capacity);
       bd.run = bd.capacity > 0 ? 1 : 0;
       bd.staffFill = 1; bd.upkeepFill = 1;
       continue;
     }
     if (bd.mothballed || bd.closed || !(bd.capacity > 0)) { bd.upkeepFill = 1; continue; }
-    const r = recipeOf(tables, bd);
+    const r = recipeOf(tables, bd), coOwned = isCoOwned(LP, bd);
     let sp = 0, sf = 0, up = 0, uf = 0, worst = -1, wf = Infinity;
     for (const x of r.staff) {
-      const p = profOf(LP, x.prof), f = L.fillProd[o + p];
+      const p = profOf(LP, x.prof), f = coOwned && p === LP.fa ? lab.coFill[s] : L.fillProd[o + p];
       sp += x.perCap; sf += x.perCap * f;
       if (f < wf) { wf = f; worst = p; }
     }
@@ -222,14 +241,27 @@ export function hire(ctx) {
 export function payWages(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, L = world.labour, H = world.households;
+  const lab = scratchOf(ctx);
   const B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     if (bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0)) continue;
     const r = recipeOf(tables, bd), s = bd.state, o = s * nP, ru = bd.runPlan ?? bd.run, cap = bd.capacity;
+    const coOwned = isCoOwned(LP, bd);
     let w = 0, u = 0;
     for (const x of r.staff) {
       const p = profOf(LP, x.prof);
+      if (coOwned && p === LP.fa) {
+        // Cottager-owned level (s.6.2): the Farmhand wage to the Cottagers working it (income), the Farmhands' share to them
+        const amt = x.perCap * cap * Math.max(ru, KEEP) * lab.coFill[s] * L.wage[o + p];
+        const hired = lab.coOwn[s] + lab.coFa[s];
+        if (amt > 0 && hired > 0) {
+          payToGroup(world, HOLDER.BUILDING, b, s, LP.co, amt * lab.coOwn[s] / hired);
+          payToGroup(world, HOLDER.BUILDING, b, s, p, amt * lab.coFa[s] / hired);
+          w += amt;
+        }
+        continue;
+      }
       const amt = x.perCap * cap * Math.max(ru, KEEP) * L.fillProd[o + p] * L.wage[o + p];
       payDonors(world, HOLDER.BUILDING, b, s, p, amt);
       w += amt > 0 ? amt : 0;
@@ -249,7 +281,7 @@ export function payWages(ctx) {
     if (w + u > 0) HOOKS.noteIncome(world, INCOME.LOWER, s, w + u);
   }
   H.svcHired.fill(0);
-  const svcPaid = scratchOf(ctx).svcPaid;
+  const svcPaid = lab.svcPaid;
   svcPaid.fill(0);
   if (LP.sv < 0) return;
   for (let s = 0; s < world.dims.nStates; s++) {
@@ -275,12 +307,22 @@ export function payWages(ctx) {
   }
 }
 
-/** scratchOf(ctx) -> this week's labour working data: svcPaid F64 G (servant cash wages paid by each employer group). */
+/**
+ * scratchOf(ctx) -> this week's labour working data: svcPaid F64 G (servant cash wages paid by each employer group),
+ * ownI F64 G (owners' draw share); per state Cottager-owned levels (s.6.2): coOpen (their Farmhand openings, su),
+ * coOwn (filled by Cottagers), coFa (filled by Farmhands), coFill (share filled).
+ */
 export function scratchOf(ctx) {
-  const G = ctx.world.households.cash.length;
-  if (!ctx.scratch.lab || ctx.scratch.lab.svcPaid.length !== G) ctx.scratch.lab = { svcPaid: new Float64Array(G), ownI: new Float64Array(G) };
+  const G = ctx.world.households.cash.length, nS = ctx.world.dims.nStates;
+  if (!ctx.scratch.lab || ctx.scratch.lab.svcPaid.length !== G) {
+    ctx.scratch.lab = { svcPaid: new Float64Array(G), ownI: new Float64Array(G),
+      coOpen: new Float64Array(nS), coOwn: new Float64Array(nS), coFa: new Float64Array(nS), coFill: new Float64Array(nS).fill(1) };
+  }
   return ctx.scratch.lab;
 }
+
+/** isCoOwned(LP, bd) -> a Cottager-owned level (bd.ownerGroup = the Cottagers' profession index; P4-labour s.6.2). */
+export const isCoOwned = (LP, bd) => LP.co >= 0 && bd.ownerGroup === LP.co;
 
 /** shareTarget(world, n) -> SHARE + Combination step (+ Wage boards; R8). */
 export function shareTarget(world, n) {
@@ -309,14 +351,21 @@ export function updateWages(ctx) {
     const o = s * nP, n = world.states.nation[s];
     const has12 = L.months >= 1 && L.va12[s] > 0;
     const share12 = has12 ? L.wb12[s] / L.va12[s] : 0;
-    const guard = has12 && share12 >= GUARD;
+    // GUARD (s.4.4): value added <= 0 with wages paid is a share above any bound, so the guard holds too (PROVISIONAL
+    // reading; the code skipped the guard whenever va12 <= 0, and loss-making states then raised wages without end)
+    const guard = L.months >= 1 && (has12 ? share12 >= GUARD : L.wb12[s] > 0);
     const tau = has12 ? shareTarget(world, n) / share12 : 1;
     const pf = LP.co >= 0 && H.heads[o + LP.co] > 0 ? plotFloor(world, tables, s) : 0;
     const relief = HOOKS.reliefPerWorker(world, s);
     for (let p = 0; p < nP; p++) {
       if (!LP.WP[p]) continue;
       const g = o + p, w = L.wage[g];
-      const D = L.openUp[g] + L.openProd[g], Lw = workers(world, LP, s, p);
+      // L = the profession's workers plus the substitutes hired into its openings this week (PROVISIONAL, s.4.2 / 4.4:
+      // openings filled by donors are not a shortage; with L = W alone a state with no workers of p but its openings
+      // filled by substitutes had t = 2w every week: +25% a week, bookkeepers x35 in 16 weeks on the full map)
+      const D = L.openUp[g] + L.openProd[g];
+      let Lw = workers(world, LP, s, p);
+      for (let q = 0; q < nP; q++) if (q !== p) Lw += L.from[g * nP + q];
       const t = targetWage(w, D, Lw);
       let w2 = w;
       if (t > w && !guard) w2 = w + RISE * (t - w);
@@ -325,6 +374,8 @@ export function updateWages(ctx) {
         if (tau > 1) w2 *= 1 + Math.min(tau - 1, D >= Lw ? DRIFT_UP : DRIFT_UP_SLACK);
         else if (tau < 1) w2 *= 1 - Math.min(1 - tau, DRIFT_DOWN);
       }
+      // servants: capped at the Hands going wage (PROVISIONAL, params.SERVANT_CAP_PROF; before the floors)
+      if (p === LP.sv && LP.svCap >= 0 && L.wage[o + LP.svCap] > 0) w2 = Math.min(w2, Math.max(SERVANT_CAP_MULT * L.wage[o + LP.svCap], w));
       const floor = p === LP.sv ? relief : Math.max(pf, relief, HOOKS.lawWageFloor(world, s, p));
       w2 = Math.max(w2, STICKY * L.wageMonth[g], floor);
       L.wage[g] = w2;

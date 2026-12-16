@@ -33,12 +33,18 @@ export const GAME_VERSION = '2.0.0-dev';
 /** Rolling autosave every this many weeks (P9 U13; saves/storage.js autosave, 5 rolling slots). */
 export const AUTOSAVE_WEEKS = 13;
 
+/** mapOf(sources) -> the map folder id of the last source (.../data/aurelith/ -> aurelith; .../maps/test5/ -> test5), for
+ * the autosave's meta (P10 final check: without it an autosave reloaded in a fresh page opened with the default map). */
+const mapOf = (sources) => {
+  try { return new URL(sources.at(-1)).pathname.split('/').filter(Boolean).pop() ?? null; } catch { return null; }
+};
+
 /** autosaver() -> async (envelope) => meta, or null where there is no IndexedDB (Node tests, old browsers). */
 async function autosaver() {
   if (!globalThis.indexedDB) return null;
   const [{ autosave }, { createIdbStorage }] = await Promise.all([import('../saves/storage.js'), import('../saves/idb-storage.js')]);
   const adapter = createIdbStorage();
-  return (env) => autosave(adapter, env);
+  return (env, map) => autosave(adapter, env, { map });
 }
 
 export function createHost({
@@ -135,7 +141,7 @@ export function createHost({
     let env;
     try { env = envelopeNow(); } catch (e) { console.warn('autosave:', e.message); return; }
     (autoFn ? Promise.resolve(autoFn) : autosaver().then((f) => (autoFn = f)))
-      .then((f) => f && f(env))
+      .then((f) => f && f(env, mapOf(lastInit?.sources)))
       .catch((e) => console.warn('autosave:', e.message));
   }
 

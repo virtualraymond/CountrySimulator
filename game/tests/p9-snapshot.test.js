@@ -107,23 +107,23 @@ test('detail queue: answered between weeks in arrival order; more than 20 -> old
   assert.ok(out.findIndex((m) => m.type === OUT.DETAIL) < out.findIndex((m) => m.type === OUT.SNAPSHOT), 'answers before the week');
 });
 
-test('explain: ledger entries sum exactly (price, bprofit, bond) and reserved ids say "not yet"', async () => {
+test('explain: ledger entries sum exactly (price, bprofit, bond, gap)', async () => {
   const { h, out } = host();
   await h.handle({ type: IN.INIT, seed: '1', sources: src('test5'), checks: false });
   await h.handle({ type: IN.STEP, weeks: 8 });
   out.length = 0;
-  const ids = ['price:t5_a1:grain', 'price:t5_b4:cloth', `bprofit:${h.sim.world.buildings[0].id}`, 'bond:t5_a', 'gap:t5_a'];   // p9-explain: rp is filled now; gap stays reserved
+  const ids = ['price:t5_a1:grain', 'price:t5_b4:cloth', `bprofit:${h.sim.world.buildings[0].id}`, 'bond:t5_a', 'gap:t5_a'];   // Phase 10: gap is filled (worker/explain/answers.js)
   ids.forEach((id, i) => h.handle({ type: IN.DETAIL, what: 'explain', id, reqId: i }));
   h.flush();
   const got = out.filter((m) => m.type === OUT.DETAIL).map((m) => m.data);
   assert.equal(got.length, ids.length);
-  for (const e of got.slice(0, 4)) {
+  for (const e of got) {
     const extra = e.extraInfo ?? 0;
     const lines = e.lines.slice(0, e.lines.length - extra);
     assert.ok(Math.abs(sumLines(lines) - e.value) < 1e-9, `${e.id}: Σ ${sumLines(lines)} = ${e.value}`);
     assert.ok(e.links.length <= 3);
   }
-  assert.equal(got[4].pending, true);
+  assert.ok(!got[4].pending);
 });
 
 test('history: rings keep 52 weeks oldest first; series "since" restarts; reasons newest first; alert refs', () => {

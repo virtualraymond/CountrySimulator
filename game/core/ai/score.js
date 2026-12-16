@@ -174,14 +174,20 @@ export function taxPick({ on, rate, max, min, weight, base }, mode) {
   return best;
 }
 
-/** APPROVAL_PT: £ a year of one clout-weighted approval point, as a share of yearly output (PROV, tbl-ai 3.1). */
-export const APPROVAL_PT = 0.002;
+/**
+ * APPROVAL_PT: £ a year of one clout-weighted approval point, as a share of yearly output (PROV, tbl-ai 3.1).
+ * Phase 10 tuning (REVIEW-W2 item 3, PROVISIONAL): 0.002 -> 0.0006. On the frozen 1836 start the best open law of each
+ * nation scored 2.4-10.9 at 0.002 (1-6 options per nation over the 1.2 bar, so every nation campaigned every year);
+ * at 0.0006 the best is 0.7-3.3 (median about 1.5; 0-2 options over the bar, 5 for the unclaimed lands), so a nation
+ * campaigns only for a law its groups clearly want.
+ */
+export const APPROVAL_PT = 0.0006;
 
 /**
  * lawRatio({ A, H, Hf, W, costMult = 1 }) -> value ÷ cost of a law campaign (tbl-ai 3.1, PROV). Value a year =
  * A x APPROVAL_PT x output (A = clout-weighted stance gain + lean + push, x1.5 in a window); over H x Hf years;
  * cost = 0.012 x output / 52 x costMult x W weeks (P5 campaign cost); output cancels. DONE.
- * Worked: A 0.6, H 10, Hf 1, W 26 -> 0.6 x 0.002 x 52 x 10 / (0.012 x 26) = 2.0.
+ * Worked: A 0.6, H 10, Hf 1, W 26 -> 0.6 x 0.0006 x 52 x 10 / (0.012 x 26) = 0.6 (2.0 at the table's 0.002).
  */
 export function lawRatio({ A, H, Hf = 1, W, costMult = 1 }) {
   if (!(W > 0)) return 0;

@@ -199,7 +199,7 @@ function injectCss() {
 }
 
 const FEED_MAX = 3000;
-let el = null, C = null, offs = [], feed = [], count = 0, dismissed = new Map(), snooze = new Map(), openRed = false, dirty = true, lastWeek = null;
+let el = null, C = null, offs = [], feed = [], count = 0, dismissed = new Map(), snooze = new Map(), openRed = false, dirty = true, lastWeek = null, seenReady = null;
 const mySent = new Map();   // command kind -> week the player last sent it
 
 function scopeOpts() {
@@ -238,7 +238,7 @@ function render() {
 
 export function mount(target, ctx) {
   injectCss();
-  el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); dirty = true;
+  el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); dirty = true; seenReady = ctx.store.readyMsg;
   take(ctx.store.readyMsg?.full?.alerts ?? []);            // the ready snapshot's alerts are history indices 0..k-1
   const host = el;
   const onClick = (e) => {
@@ -260,7 +260,12 @@ export function mount(target, ctx) {
   host.addEventListener('click', onClick); host.addEventListener('contextmenu', onCtx);
   offs = [
     () => host.removeEventListener('click', onClick), () => host.removeEventListener('contextmenu', onCtx),
-    ctx.store.subscribe((snap) => take(snap?.alerts)),                 // every snapshot, even ones a frame skips
+    ctx.store.subscribe((snap, S) => {                                 // every snapshot, even ones a frame skips
+      // P10 final check: a new READY in the same page (new game, load, tutorial: ui/session.js restart) starts a new
+      // feed, so the bar never shows the previous game's alerts
+      if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); dirty = true; }
+      take(snap?.alerts);
+    }),
     ctx.bus.on('alertsFeed', (p) => p?.reply?.(feed.slice())),
     ctx.bus.on('command', (p) => { if (p?.kind) mySent.set(p.kind, ctx.store.week ?? 0); }),
   ];

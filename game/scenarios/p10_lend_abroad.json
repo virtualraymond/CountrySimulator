@@ -1,0 +1,62 @@
+{
+  "about": "Phase 10 scope-gaps, loans abroad: t5_a (treasury 100,000) lends t5_b (treasury -5,000, short: below a quarter of its yearly taxes) 10,000 for 10 years at t5_b's bond rate r. Week 0 order, paid at 6.3b: payAcross, owed = 10,000 x 0.995 = 9,950. Each month end: i = owed x r / 12 accrues, due = i + 9,950 / 120, paid from t5_b's treasury when it has cash; owed -= paid. Limit 25% of the lender's treasury; relations >= 0. AI off; full ledger. The command writes the record (pending 10,000, owed 0) before week 0; 6.3b of week 0 pays it.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "ai": {
+      "nations": []
+    },
+    "set": {
+      "nations.treasury[t5_a]": 100000,
+      "nations.treasury[t5_b]": -5000
+    },
+    "commands": [
+      {
+        "kind": "lend_abroad",
+        "nation": "t5_a",
+        "args": {
+          "to": "t5_b",
+          "amount": 10000
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "fiscal.govLoans[0].owed",
+      "fiscal.govLoans[0].rate",
+      "fiscal.govLoans[0].missed",
+      "nations.treasury[t5_a]",
+      "nations.treasury[t5_b]"
+    ],
+    "reasons": {
+      "kinds": [
+        "lend"
+      ],
+      "actor": "t5_a",
+      "limit": 3
+    }
+  },
+  "expect": [
+    {
+      "name": "loan paid out at week 0: owed 9,950 (0.5% FX fee)",
+      "expect": "fiscal.govLoans[0].owed == 9950 at week 0"
+    },
+    {
+      "name": "first month end: owed = 9950 x (1 + r/12) - (9950 x r/12 + 9950/120) when paid in full",
+      "expect": "fiscal.govLoans[0].owed == 9950 - 9950/120 at week 3"
+    },
+    {
+      "name": "t5_b's treasury is empty from week 7 (its own budget runs short): nothing paid, interest accrues (PROVISIONAL rule)",
+      "expect": "fiscal.govLoans[0].owed == fiscal.govLoans[0].owed@3 * (1 + fiscal.govLoans[0].rate / 12) at week 7"
+    },
+    {
+      "name": "months unpaid counted",
+      "expect": "fiscal.govLoans[0].missed == 11 at end"
+    }
+  ],
+  "ledger": "all"
+}

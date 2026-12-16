@@ -1,0 +1,107 @@
+{
+  "about": "Phase 10 scope-gaps, harvest cards with budget / works rules (core/events/harvest.js): seed 1 draws a flood in yorvalia (wensolmark) at the April draw (week 13) -> card H08 for wensolmark, the human nation. Week 14 the player answers C (event_choose at stage 0, applied at that week's cards step): a levee as named state works (fiscal/statebuild.js addProject): cost = 100,000 x farmhand wage(yorvalia) / (28.8 / 52) (PROVISIONAL), paid weekly TREASURY -> yorvalia's households (crew wages, basis heads) over 26 weeks on line STATE_WORKS; paid weeks 14-39, done by week 40: fiscal.levee = 1 (flood odds 0 from next April). Wensolmark's treasury is near 0, so the levee runs on deficit bonds (treasury about -121,000 at the end). Frozen start, finance on, every ledger check.",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": {
+    "harvest": {
+      "on": true
+    },
+    "commands": [
+      {
+        "kind": "progress_setup",
+        "nation": null,
+        "args": {
+          "player": "wensolmark"
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 14,
+      "commands": [
+        {
+          "kind": "event_choose",
+          "nation": "wensolmark",
+          "args": {
+            "event": "H08",
+            "choice": "C"
+          }
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      30,
+      40,
+      41,
+      42,
+      51
+    ],
+    "fields": [
+      {
+        "path": "harvest.disaster[yorvalia]",
+        "label": "disaster"
+      },
+      {
+        "path": "harvest.dMult[yorvalia]",
+        "label": "flood mult"
+      },
+      {
+        "path": "fiscal.projects.length",
+        "label": "projects"
+      },
+      {
+        "path": "fiscal.spendTotal[wensolmark][state_works]",
+        "label": "state works"
+      },
+      {
+        "path": "nations.treasury[wensolmark]",
+        "label": "treasury"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "budget",
+        "event"
+      ],
+      "actor": "wensolmark",
+      "limit": 6
+    }
+  },
+  "expect": [
+    {
+      "name": "flood drawn in yorvalia at week 13",
+      "expect": "harvest.disaster[yorvalia] == 1 at week 13"
+    },
+    {
+      "name": "no works before the answer",
+      "expect": "fiscal.projects.length == 0 at week 13"
+    },
+    {
+      "name": "levee started at the week-14 cards step",
+      "expect": "fiscal.projects.length == 1 at week 14"
+    },
+    {
+      "name": "levee cost paid in full on STATE_WORKS (26 weekly payments)",
+      "expect": "fiscal.spendTotal[wensolmark][state_works] > 117000 at week 40"
+    },
+    {
+      "name": "levee done after 26 weeks",
+      "expect": "fiscal.projects.length == 0 at week 40"
+    },
+    {
+      "name": "levee in place",
+      "expect": "fiscal.levee[yorvalia] == 1 at end"
+    }
+  ]
+}

@@ -297,15 +297,21 @@ export function setBudgets(ctx, opts = {}) {
       const u = LP.WP[p] && W > 0 ? Math.max(0, Math.min(1, (W - H.employed[g]) / W)) : 0;
       const cashAv = Math.max(0, H.cash[g]) + lab.svcPaid[g];       // servant wages paid this week are part of X
       const f = LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND;
+      // tools/warmup.js stage A only (world.warm.dissave; never in a game): stage A has no banks, so the stand-in
+      // for "savings go to the banking sector" (labour.md s.9) is that a group spends down cash above `weeks` of its
+      // income at `rate` a week; with it, savings and orders no seller filled come back as demand instead of
+      // piling up for ever (PROVISIONAL, economy closure)
+      const dv = world.warm?.dissave;
+      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
       let Xg, Veat = 0, eaten = 0;
       if (LP.OWNER[p]) Xg = opts.start ? lab.ownI[g] : Math.min(cashAv, lab.ownI[g]);   // X = I_g (s.7); start pass: the draw
       else if (p === LP.co) {
-        const X0 = Math.max(0, I - S);
+        const X0 = Math.max(0, I - S + dis);
         const p0 = plan(LP, Q, pr.Pn, C, heads, X0, f);
         eaten = N.staple >= 0 ? Math.min(made, heads * p0.Qh[N.staple]) : 0;
         Veat = eaten * pStaple;
         Xg = Math.min(cashAv + Veat, X0);
-      } else Xg = Math.max(0, Math.min(cashAv, I - S + u * heads * H.spendRef[g]));
+      } else Xg = Math.max(0, Math.min(cashAv, I - S + u * heads * H.spendRef[g] + dis));
       const pl = plan(LP, Q, pr.Pn, C, heads, Xg, f);
       H.spendPlan[g] = Xg;
       if (1 - u > 0) H.spendRef[g] += ((I - S) / (heads * (1 - u)) - H.spendRef[g]) / SPEND_REF_WEEKS;

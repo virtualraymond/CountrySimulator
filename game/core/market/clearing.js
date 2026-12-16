@@ -262,7 +262,12 @@ export function settleBook(ctx, book, price) {
       const part = cost * (sGot[j] / sold);
       const qN = holderNation(world, sType[j], sId[j]);
       if (bN === qN) pay(world, bType[i], bId[i], sType[j], sId[j], part);
-      else payAcross(ctx, bType[i], bId[i], sType[j], sId[j], convert(world, part, qN, bN) / (1 - FX_FEE));
+      // Phase 10 join fix: `part` is in the book state's money. A buyer of the book state's nation (a household
+      // buying landed goods from a foreign trade sector) pays exactly the local price and the seller converts it
+      // (the fee comes off what it gets); before, the buyer paid convert(part, seller -> buyer) / (1 - fee), which
+      // read the local price as the seller's money and could overdraw a group's budget (p8_harvest week 43).
+      else if (bN === sN) payAcross(ctx, bType[i], bId[i], sType[j], sId[j], part);
+      else payAcross(ctx, bType[i], bId[i], sType[j], sId[j], convert(world, part, sN, bN) / (1 - FX_FEE));
     }
     if (bN !== sN) cost /= 1 - FX_FEE;                     // what the buyer really paid, in the book state's money
     if (bType[i] === HOLDER.BUILDING) production.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost);

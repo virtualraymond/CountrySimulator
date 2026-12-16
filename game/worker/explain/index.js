@@ -18,6 +18,7 @@ import * as peopleX from './people.js';      // P4 (p9-explain, wave 2)
 import * as budgetX from './budget.js';      // P5-budget + the P7 cash band
 import * as politicsX from './politics.js';  // P5-politics
 import * as progressX from './progress.js';  // P6
+import * as answersX from './answers.js';    // Phase 10: 'answer' (P5) and 'gap' (P6), the last reserved ids
 import './watch.js';                         // registerWatch contributors of P4-P7 (Why? trail)
 export { line, info, ledger, sumLines, idx, buildingIdx } from './lines.js';
 
@@ -57,12 +58,11 @@ function reserved(kind, phase, title, icon) {
 }
 
 // Area modules: each exports EXPLAIN = { kind: fn } (and PREVIEWS where it has them).
-for (const mod of [prices, trade, production, money, peopleX, budgetX, politicsX, progressX]) for (const [k, fn] of Object.entries(mod.EXPLAIN)) registerExplain(k, fn);
+for (const mod of [prices, trade, production, money, peopleX, budgetX, politicsX, progressX, answersX]) for (const [k, fn] of Object.entries(mod.EXPLAIN)) registerExplain(k, fn);
 
 /** PREVIEWS: kind -> fn(env, args) -> { title, icon, lines, hint } (s.5.3 first-order lines). */
 export const PREVIEWS = Object.freeze({ ...(money.PREVIEWS ?? {}), ...(trade.PREVIEWS ?? {}) });
 
-// Reserved ids (s.5.2 last row) still without data (p9-explain): 'answer' (P5 agreement answers: the AI answers at
-// once and no screen shows a number yet) and 'gap' (P6: no measure defines it). The P4-P7 modules above own the rest.
-reserved('answer', 'P5', 'Answer', 'scroll');
-reserved('gap', 'P6', 'Gap', 'laurel');
+// Reserved ids (s.5.2 last row): all filled since Phase 10 ('answer' and 'gap' in answers.js). reserved() stays for
+// ids a later phase adds.
+void reserved;

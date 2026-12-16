@@ -482,13 +482,35 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   const cost = new Float64Array(nS * nS).fill(Infinity);
   const prevLeg = new Int32Array(nS * nS).fill(-1), prevMode = new Int8Array(nS * nS).fill(-1);
   const prevFrom = new Int32Array(nS * nS).fill(-1);
+  // Phase 10 (speed): floor[src * nS + dst] = the cheapest cost with NO hop limit (the same edges, relaxed to a fixed
+  // point), in the destination's currency. Every path pathOf can trace costs at least this much, so traders.findRoutes
+  // uses it as an exact lower bound to skip candidates before tracing and pricing them. cost / prev* are unchanged.
+  const floor = new Float64Array(nS * nS).fill(Infinity);
   const cur = new Float64Array(nS), nxt = new Float64Array(nS);
+  const relax = (cu, u, arr) => {
+    let changed = false;
+    for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
+      const v = G.adjTo[j], c = cu + eCost[j];
+      if (c < arr[v]) { arr[v] = c; changed = true; }
+    }
+    const iu = portAt[u];
+    if (iu >= 0) {
+      for (let iv = 0; iv < nP; iv++) {
+        const v = portList[iv];
+        if (v === u) continue;
+        const c = cu + seaOut[iu * nP + iv] + coastIn[v];
+        if (c < arr[v]) { arr[v] = c; changed = true; }
+      }
+    }
+    return changed;
+  };
   for (let src = 0; src < nS; src++) {
     const o = src * nS;
     cur.fill(Infinity); cur[src] = 0;
+    let changed = true;
     for (let round = 0; round < maxLegs; round++) {
       nxt.set(cur);
-      let changed = false;
+      changed = false;
       for (let u = 0; u < nS; u++) {
         const cu = cur[u];
         if (cu === Infinity) continue;
@@ -510,8 +532,20 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
       if (!changed) break;
     }
     for (let d = 0; d < nS; d++) cost[o + d] = cur[d] === Infinity ? Infinity : cur[d] / gold(d);
+    // floor: keep relaxing in place (no prev updates) until nothing improves (a fixed point = the unlimited minimum)
+    while (changed) {
+      changed = false;
+      for (let u = 0; u < nS; u++) if (cur[u] !== Infinity && relax(cur[u], u, cur)) changed = true;
+    }
+    for (let d = 0; d < nS; d++) floor[o + d] = cur[d] === Infinity ? Infinity : cur[d] / gold(d);
   }
-  return { cost, prevLeg, prevMode, prevFrom };
+  // The bound holds while traders' freight units (static terrain, traders.legUnits) are at least these edges' units
+  // (legTerrain: a built pass). On a built pass whose static factor is under PASS_BUILT (none on Aurelith: the pass legs
+  // are 4+) it would not: the floor is then 0, and the search prunes by prices only.
+  for (let l = 0; l < G.n; l++) {
+    if (passOpen(world, G, l) && (G.road[l] < PASS_BUILT.road || G.rail[l] < PASS_BUILT.rail)) { floor.fill(0); break; }
+  }
+  return { cost, prevLeg, prevMode, prevFrom, floor };
 }
 
 /**
@@ -541,16 +575,17 @@ export function pathOf(paths, nS, src, dst, tables = null) {
 }
 
 /** Coast ports a route uses: legs[i] where modes[i] === COAST, else route.sea.port when set. */
+const NO_PORTS = Object.freeze([]);
 function routePorts(route) {
-  const out = [];
+  let out = null;
   const modes = route.modes ?? [];
-  for (let i = 0; i < modes.length; i++) if (modes[i] === MODE.COAST) out.push(route.legs[i]);
-  if (!out.length && route.sea && route.sea.port >= 0) out.push(route.sea.port);
-  return out;
+  for (let i = 0; i < modes.length; i++) if (modes[i] === MODE.COAST) (out ??= []).push(route.legs[i]);
+  if (!out && route.sea && route.sea.port >= 0) return [route.sea.port];
+  return out ?? NO_PORTS;   // (Phase 10, speed: no array for the many routes without a port)
 }
 
 /**
- * allocateCapacity(world, tables, routes) -> void.
+ * allocateCapacity(world, tables, routes) -> Uint8Array(routes.length): 1 where a route's step modes or shares changed.
  * 1. Closed legs: a route over a closed leg gets order 0.
  * 2. Coast: requests (route.order) per port; over 40 x levels every route there is cut to the same share
  *    (the goods wait); world.legs.portUsed / portFull.
@@ -574,7 +609,8 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   }
   // 2. coast
   const portReq = new Float64Array(nS);
-  for (const r of routes) if (r.order > 0) for (const p of routePorts(r)) portReq[p] += r.order;
+  const rp = routes.map(routePorts);   // (Phase 10, speed: once per route, not three times)
+  routes.forEach((r, k) => { if (r.order > 0) for (const p of rp[k]) portReq[p] += r.order; });
   const portShare = new Float64Array(nS).fill(1);
   for (let p = 0; p < nS; p++) {
     const cap = portCapacity(P.levels[p]), req = portReq[p];
@@ -586,13 +622,13 @@ export function allocateCapacity(world, tables, routes, reason = null) {
         target: { type: 'mode', id: 'coast' }, amount: full ? req - cap : 0 });
     }
   }
-  for (const r of routes) {
-    if (!(r.order > 0)) continue;
+  routes.forEach((r, k) => {
+    if (!(r.order > 0)) return;
     let sh = 1;
-    for (const p of routePorts(r)) sh = Math.min(sh, portShare[p]);
+    for (const p of rp[k]) sh = Math.min(sh, portShare[p]);
     r.order *= sh;
-    for (const p of routePorts(r)) L.portUsed[p] += r.order;
-  }
+    for (const p of rp[k]) L.portUsed[p] += r.order;
+  });
   // 3. land
   const req = new Float64Array(G.n * NM);
   for (const r of routes) {
@@ -614,26 +650,39 @@ export function allocateCapacity(world, tables, routes, reason = null) {
       }
     }
   }
-  for (const r of routes) {
-    const modes = r.modes ?? [], n = modes.length;
-    r.legMode = new Int8Array(n);
-    r.legShare = new Float64Array(n);
+  // Phase 10 (speed): the arrays are reused when the route keeps its length (the same values are written), and
+  // changed[k] = 1 when route k's step modes or shares, as traders read them (legModeOf; the share counts only off
+  // ROAD), differ from before this call, so traders.planFlows prices again only those routes.
+  const changed = new Uint8Array(routes.length);
+  for (let k = 0; k < routes.length; k++) {
+    const r = routes[k], modes = r.modes ?? [], n = modes.length;
+    const om = r.legMode, os = r.legShare;
+    const reuse = !!om && !!os && ArrayBuffer.isView(om) && ArrayBuffer.isView(os) && om.length === n && os.length === n;
+    const lm = reuse ? om : new Int8Array(n), ls = reuse ? os : new Float64Array(n);
+    let diff = 0;
     for (let i = 0; i < n; i++) {
       const m = modes[i];
+      let nm = m, ns = 1;
       if (m > MODE.RAIL || m === MODE.ROAD) {
-        r.legMode[i] = m; r.legShare[i] = 1;
         if (m === MODE.ROAD && r.order > 0) L.used[r.legs[i] * NM + MODE.ROAD] += r.order;
-        continue;
+      } else {
+        const l = r.legs[i], sh = share[l * NM + m];
+        nm = sh > 0 ? m : MODE.ROAD; ns = sh > 0 ? sh : 1;
+        if (r.order > 0) {
+          L.used[l * NM + m] += r.order * sh;
+          L.used[l * NM + MODE.ROAD] += r.order * (1 - sh);
+        }
       }
-      const l = r.legs[i], sh = share[l * NM + m];
-      r.legMode[i] = sh > 0 ? m : MODE.ROAD;
-      r.legShare[i] = sh > 0 ? sh : 1;
-      if (r.order > 0) {
-        L.used[l * NM + m] += r.order * sh;
-        L.used[l * NM + MODE.ROAD] += r.order * (1 - sh);
+      if (!diff) {   // read the old step before it is overwritten (lm may be om)
+        const m0 = om ? om[i] : m, s0 = om && os && m0 !== MODE.ROAD ? os[i] : 1;
+        if (m0 !== nm || s0 !== (nm !== MODE.ROAD ? ns : 1)) diff = 1;
       }
+      lm[i] = nm; ls[i] = ns;
     }
+    r.legMode = lm; r.legShare = ls;
+    changed[k] = diff;
   }
+  return changed;
 }
 
 /**

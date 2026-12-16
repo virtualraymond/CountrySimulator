@@ -9,6 +9,8 @@ import { GOLD } from '../trade/tariffs.js';
 import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, AGREE_KIND, clamp } from './consts.js';
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
+import { writeOff } from '../finance/banks.js';
+import { transferState, canTransfer, neighbours, statesOf, onTransfer } from './transfer.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const pow = (b, k) => { let r = 1; for (let i = 0; i < k; i++) r *= b; return r; };
@@ -260,6 +262,9 @@ registerEvent('P5_DEFAULT', {
     { id: 'C', needs: (ctx, m) => people.isHuman(ctx.world, m) || ctx.world.politics.ruling[m] === EX },
     { id: 'B' },
     { id: 'A', needs: (ctx, m) => people.isHuman(ctx.world, m) },
+    // Phase 10 (INDEX s.7, politics.md s.6): land for debt. Last in the list, so no default ever picks it (PROVISIONAL:
+    // the AI creditor keeps the tbl-ai 3.6 rule, C or B; the AI Cabinet may score D later).
+    { id: 'D', needs: (ctx, m, card) => landState(ctx, m, card.unit.debtor) >= 0 },
   ],
   apply(ctx, card, ch) {
     const { world, tables } = ctx, D = world.diplo, m = card.nation, n = card.unit.debtor, week = world.week, P = world.politics;
@@ -268,6 +273,8 @@ registerEvent('P5_DEFAULT', {
       addMemory(P, m, EX, -3, 104, week, 'forgive');
     } else if (ch === 'B') {
       for (const b of world.credit?.bonds ?? []) if (b.issuer === n && b.holderType === 'bank' && b.holder === m) { b.term *= 2; b.rate *= 0.5; }
+    } else if (ch === 'D') {
+      landForDebt(ctx, m, n);
     } else {
       const until = week + DIPLO.COMMISSION_WEEKS;
       HOOKS.startCommission(ctx, n, until, m);
@@ -277,6 +284,110 @@ registerEvent('P5_DEFAULT', {
     }
   },
 });
+
+// ---------------------------------------------------------------- land for debt and claims (Phase 10, INDEX s.7)
+
+export const TERRITORY = Object.freeze({
+  DEBT_YEARS: 3,          // the debtor gives land only when its debt exceeds 3 years of tax income (politics.md s.6)
+  CLAIM_REL: -25, CLAIM_FADE: 260,   // claim -25 relations, fading over 5 years (politics.md s.6)
+  CLAIM_RATIO: 2,         // PROVISIONAL: claimant's power >= 2 x the holder's (output + allies; holder also guarantors)
+  CLAIM_COOL: 52,         // one claim a year per nation (PROVISIONAL)
+});
+
+/**
+ * landState(ctx, m, n) -> the state debtor n gives creditor m for its debt, or -1: n's debt > 3 x its yearly taxes
+ * (fiscal.taxYear, else revenueYear), and a state of n that borders m (road or rail leg) and may change hands (not the
+ * capital, not the last); the one with the fewest people (ties: lower index). PROVISIONAL choice of state.
+ */
+export function landState(ctx, m, n) {
+  const { world, tables } = ctx;
+  if (!(n >= 0) || m === n) return -1;
+  const tax = Math.max(world.fiscal?.taxYear?.[n] ?? 0, world.nations.revenueYear?.[n] ?? 0);
+  if (!((world.nations.debt?.[n] ?? 0) > TERRITORY.DEBT_YEARS * tax)) return -1;
+  let best = -1;
+  for (const s of statesOf(world, n)) {
+    if (canTransfer(world, tables, s, m) || !neighbours(world, tables, s).includes(m)) continue;
+    if (best < 0 || world.households.pop[s] < world.households.pop[best]) best = s;
+  }
+  return best;
+}
+
+/**
+ * landForDebt(ctx, m, n): m's bank holdings of n's bonds and its banks' loans to n's treasury are written off
+ * (banks.writeOff; bond faces to 0; nations.debt -= faces), then the state moves to m (transferState).
+ */
+export function landForDebt(ctx, m, n) {
+  const { world, tables } = ctx, s = landState(ctx, m, n);
+  if (s < 0) return false;
+  const cr = world.credit;
+  let gone = 0;
+  for (const b of cr?.bonds ?? []) {
+    if (b.issuer !== n || b.holderType !== 'bank' || b.holder !== m || !(b.face > 0)) continue;
+    writeOff(ctx, b, b.face, 'land_for_debt');
+    world.nations.debt[n] -= b.face; gone += b.face; b.face = 0;
+  }
+  if (cr?.bonds) cr.bonds = cr.bonds.filter((b) => b.face > 0);
+  for (const ln of cr?.loans ?? []) if (ln.bank === m && ln.bType === 4 && ln.bId === n) gone += writeOff(ctx, ln, ln.principal + ln.arrears, 'land_for_debt');
+  ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, m) }, act: 'land_for_debt', target: { type: 'nation', id: nid(tables, n) },
+    amount: gone, because: [{ factor: 'state', value: tables.states.rows[s].id }, { factor: 'debt', value: world.nations.debt[n] }] });
+  return transferState(ctx, s, m, 'land_for_debt');
+}
+
+/** claimPower(world, n, defending) -> output a year + allies' (+ guarantors' when defending). */
+export function claimPower(world, n, defending) {
+  const D = world.diplo, nN = world.dims.nNations, out = world.nations.outputYear ?? new Float64Array(nN);
+  let p = out[n];
+  for (let g = 0; g < nN; g++) {
+    if (g === n) continue;
+    const al = D.ally[g * nN + n] === 2 || D.ally[n * nN + g] === 2;
+    const gu = defending && D.ally[g * nN + n] === 1;
+    if (al || gu) p += out[g];
+  }
+  return p;
+}
+
+/** checkClaim(ctx, n, s) -> reject code or null: not_foreign, no_border, transfer refusal, cooldown, pending. */
+export function checkClaim(ctx, n, s) {
+  const { world, tables } = ctx, D = world.diplo;
+  if (!D) return 'politics';
+  if (!(s >= 0 && s < world.dims.nStates)) return 'unknown_state';
+  if (world.states.nation[s] === n) return 'not_foreign';
+  if (!neighbours(world, tables, s).includes(n)) return 'no_border';
+  const why = canTransfer(world, tables, s, n);
+  if (why) return why;
+  D.claims ??= []; D.claimWeek ??= {};
+  if (D.claims.some((c) => c.claimant === n)) return 'pending';
+  if (D.claimWeek[n] !== undefined && world.week - D.claimWeek[n] < TERRITORY.CLAIM_COOL) return 'cooldown';
+  return null;
+}
+
+/** addClaim(ctx, n, s): queued; judged at the next month end. */
+export function addClaim(ctx, n, s) {
+  const D = ctx.world.diplo;
+  D.claims ??= []; D.claimWeek ??= {};
+  D.claims.push({ claimant: n, state: s, week: ctx.world.week });
+  D.claimWeek[n] = ctx.world.week;
+}
+
+/**
+ * runClaims(ctx): month end. Each claim: relations memory -25 over 260 weeks (claimant, holder); power ratio =
+ * claimPower(claimant) / claimPower(holder, defending); ratio >= 2 -> transferState(s, claimant, 'claim'); reason 'claim'
+ * either way (amount = the ratio).
+ */
+function runClaims(ctx) {
+  const { world, tables } = ctx, D = world.diplo;
+  if (!D.claims?.length) return;
+  for (const c of D.claims.splice(0)) {
+    const d = world.states.nation[c.state];
+    if (d === c.claimant) continue;
+    D.memory.push({ a: c.claimant, b: d, value: TERRITORY.CLAIM_REL, start: world.week, fade: TERRITORY.CLAIM_FADE, code: 'claim' });
+    const pa = claimPower(world, c.claimant, false), pd = claimPower(world, d, true);
+    const ratio = pd > 0 ? pa / pd : (pa > 0 ? Infinity : 0);
+    ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, c.claimant) }, act: 'claim', target: { type: 'state', id: tables.states.rows[c.state].id },
+      amount: ratio, because: [{ factor: 'power', value: pa }, { factor: 'holder_power', value: pd }, { factor: 'bar', value: TERRITORY.CLAIM_RATIO }] });
+    if (ratio >= TERRITORY.CLAIM_RATIO) transferState(ctx, c.state, c.claimant, 'claim');   // else the reason above shows the refusal
+  }
+}
 
 function newDefaults(ctx) {
   const { world } = ctx, D = world.diplo, list = world.credit?.defaults;
@@ -314,6 +425,7 @@ function borders(tables, world) {
   borderCache.set(tables, b);
   return b;
 }
+onTransfer((world, tables) => borderCache.delete(tables));   // Phase 10: a state changed hands, borders change
 
 /** tradeShare(world, a, b) -> 12-month goods trade between a and b (both ways) ÷ a's total foreign trade. */
 export function tradeShare(world, a, b) {
@@ -396,6 +508,7 @@ export function monthEnd(ctx, w) {
   detectWars(ctx);
   aiWarMoves(ctx);
   newDefaults(ctx);
+  runClaims(ctx);
   D.commissions = D.commissions.filter((c) => c.until > week);
   D.memory = D.memory.filter((m) => week - m.start < m.fade);
   // sway

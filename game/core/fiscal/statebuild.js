@@ -1,0 +1,192 @@
+// State works queue (INDEX s.7 gap "state_build", P5-budget "state works queue"; capital.md s.1, s.6 line "State works",
+// buildings.md s.9; tables/laws.md Economic system) and named state projects (levee, irrigation: harvest cards H08 C,
+// H09 C, events.md). Phase 10 scope-gaps.
+//
+// state_build { state, type, size?, priority? } queues a TREASURY project; the queue is the nation's plan (max 8).
+// Month end (6.3b, after the works programme): an item whose state or type is no longer allowed is dropped (reason
+// 'state_build_dropped'); the head of each nation's queue starts when the STATE_WORKS slider is
+// above 0 and the treasury, after the 13-week buffer, covers the first month's cash (pay as you go, capital.md open
+// point 8: no bond is sold for it; a deficit later is the 6.4 deficit issue). One start a month per nation (PROV).
+// Started sites are TREASURY-owned, purpose 'state', no equity, no loan, and are funded every month end with
+//   want_i = level x max(0, 1.2 x weeks of next month x cost_i / weeks_i - cash_i)     (works.fund rule x the slider)
+// paid TREASURY -> SITE and booked on line STATE_WORKS. The finished building opens TREASURY-owned (firms.openVintage).
+// Law (laws.md Economic system; politics FX.stateBuild): Traditional order and Market economy allow only
+// infrastructure (INFRA_TYPES, public rows, canal / levee rows); Mixed and Planned allow any type. No politics: open.
+//
+// Named projects (no building row exists for a levee or irrigation): { nation, state, kind, weeks, perWeek } paid
+// weekly TREASURY -> the state's households (the crews' wages, basis 'heads'), booked STATE_WORKS; done ->
+// world.fiscal.levee[s] = 1 / irrigation[s] += 1 (per state; read by core/events/harvest.js). PROVISIONAL: no materials, no
+// labour market hire; cost = design pounds x local Farmhand wage / the full-map Farmhand wage (28.8 a year).
+
+import { HOLDER, pay } from '../money.js';
+import { MONTH_WEEKS } from '../state.js';
+import * as people from '../people.js';
+import * as investment from '../finance/investment.js';
+import { buildingOpen } from '../research/gates.js';
+import { LINE, FISCAL, INFRA_TYPES } from './consts.js';
+import { levelOf, bookSpend, bufferOf, isPublicRow } from './budget.js';
+
+export const SB = Object.freeze({
+  MAX_QUEUE: 8,              // queued projects per nation (PROV)
+  DEFAULT_SIZE: 1,           // capacity units when the command gives none (PROV)
+  INFRA_EXTRA: Object.freeze(['canal', 'levee', 'school', 'harbour']),   // infrastructure rows by id (laws.md Market economy list)
+  // named projects (events.md H08 C, H09 C): design pounds at the full-map Farmhand wage, weeks of work
+  IRRIGATION_COST: 300000, IRRIGATION_WEEKS: 52,
+  LEVEE_COST: 100000, LEVEE_WEEKS: 26,       // PROV: no design number; a third of an irrigation level, half a year at priority
+  FULL_WF: 28.8 / 52,                        // full-map Farmhand wage a week (FISCAL.HEAD_FARMHAND_YEAR / 52)
+});
+
+const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
+
+/** ensureState(world): queue fields on world.fiscal (created lazily so saves made before Phase 10 load). */
+export function ensureState(world) {
+  const F = world.fiscal, nN = world.dims.nNations;
+  F.queue ??= [];                                   // { nation, state, type, size, week, priority }
+  F.projects ??= [];                                // { nation, state, kind, weeks, perWeek, cost }
+  if (!F.statePaid || F.statePaid.length !== nN) F.statePaid = new Float64Array(nN);
+  if (!F.stateStarted || F.stateStarted.length !== nN) F.stateStarted = new Int32Array(nN);
+  const nS = world.dims.nStates;                    // named works in place: levee 0/1, irrigation levels
+  if (!F.levee || F.levee.length !== nS) F.levee = new Uint8Array(nS);
+  if (!F.irrigation || F.irrigation.length !== nS) F.irrigation = new Uint8Array(nS);
+  return F;
+}
+
+/** isInfra(tables, type) -> an infrastructure type (always open to state works under every Economic system step). */
+export function isInfra(tables, type) {
+  return INFRA_TYPES.includes(type) || SB.INFRA_EXTRA.includes(type) || isPublicRow(tables, type);
+}
+
+/** lawAllows(world, tables, n, type) -> the Economic system lets the state build `type` (no politics: allowed). */
+export function lawAllows(world, tables, n, type) {
+  const f = world.lawFx?.stateBuild;
+  if (!f || !world.politics) return true;
+  return f[n] > 0 || isInfra(tables, type);
+}
+
+/** isStateSite(site) -> a live TREASURY site of the state works queue. */
+export const isStateSite = (site) => !site.done && !site.abandoned && site.ownerType === HOLDER.TREASURY && site.purpose === 'state';
+
+/**
+ * check(ctx, n, a) -> reject code or null for state_build args { state, type, size? }: unknown_state, not_own,
+ * unknown_type, locked (gate), law (Economic system), range (size), full (queue).
+ */
+export function check(ctx, n, a) {
+  const { world, tables } = ctx;
+  const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
+  if (s === undefined || s < 0 || s >= world.dims.nStates) return 'unknown_state';
+  if (world.states.nation[s] !== n) return 'not_own';
+  if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
+  if (!buildingOpen(world, tables, n, a.type)) return 'locked';
+  if (!lawAllows(world, tables, n, a.type)) return 'law';
+  if (a.size !== undefined && !(typeof a.size === 'number' && Number.isFinite(a.size) && a.size > 0)) return 'range';
+  const row = tables.buildings.rows[tables.buildings.index.get(a.type)];
+  if (!(investment.crewPerUnit(row) > 0)) return 'unknown_type';      // a row with no build rule cannot be a site
+  const F = ensureState(world);
+  if (F.queue.filter((q) => q.nation === n).length >= SB.MAX_QUEUE) return 'full';
+  return null;
+}
+
+/** enqueue(ctx, n, a): push (priority: before the nation's other items). */
+export function enqueue(ctx, n, a) {
+  const { world, tables } = ctx, F = ensureState(world);
+  const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
+  const item = { nation: n, state: s, type: a.type, size: a.size ?? SB.DEFAULT_SIZE, week: world.week, priority: a.priority ? 1 : 0 };
+  if (item.priority) {
+    const at = F.queue.findIndex((q) => q.nation === n);
+    if (at < 0) F.queue.push(item); else F.queue.splice(at, 0, item);
+  } else F.queue.push(item);
+}
+
+/** firstMonth(cost, weeks, wk) -> the works rule's first month of cash: 1.2 x wk x cost / weeks. */
+export const firstMonth = (cost, weeks, wk) => FISCAL.FUND_MARGIN * wk * cost / Math.max(1, weeks);
+
+/**
+ * startQueued(ctx, n, nextMonth): month end. Head of n's queue: dropped (alert) when the state is no longer n's;
+ * started when level(STATE_WORKS) > 0 and treasury - buffer >= first month's cash.
+ */
+export function startQueued(ctx, n, nextMonth, monthWeeks) {
+  const { world, tables } = ctx, F = ensureState(world);
+  const at = F.queue.findIndex((q) => q.nation === n);
+  if (at < 0) return;
+  const q = F.queue[at];
+  if (world.states.nation[q.state] !== n || !buildingOpen(world, tables, n, q.type) || !lawAllows(world, tables, n, q.type)) {
+    F.queue.splice(at, 1);
+    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+      where: { state: q.state }, amount: q.size });
+    return;
+  }
+  if (!(levelOf(world, n, LINE.STATE_WORKS) > 0) || F.forced[n]) return;
+  const row = tables.buildings.rows[tables.buildings.index.get(q.type)];
+  const weeks = investment.buildWeeks(investment.crewPerUnit(row));
+  const cost = investment.projectCost(ctx, q.type, q.state, q.size);
+  const need = firstMonth(cost, weeks, MONTH_WEEKS[nextMonth]);
+  const room = world.nations.treasury[n] - bufferOf(world, n, monthWeeks);
+  if (!(room >= need)) return;
+  F.queue.splice(at, 1);
+  const i = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
+    size: q.size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority });
+  F.stateStarted[n] += 1;
+  ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
+    where: { state: q.state }, amount: q.size, site: i,
+    because: [{ factor: 'cost', value: cost }, { factor: 'treasury_room', value: room }, { factor: 'first_month', value: need }] });
+}
+
+/** fundState(ctx, n, nextMonth): month end. want_i = level x max(0, first month - cash_i); TREASURY -> SITE; line STATE_WORKS. */
+export function fundState(ctx, n, nextMonth) {
+  const { world } = ctx, F = ensureState(world), sites = world.sites ?? [];
+  const lv = Math.max(0, levelOf(world, n, LINE.STATE_WORKS)), wk = MONTH_WEEKS[nextMonth];
+  if (!(lv > 0)) return;
+  for (let i = 0; i < sites.length; i++) {
+    const site = sites[i];
+    if (site.owner !== n || !isStateSite(site)) continue;
+    const want = lv * Math.max(0, firstMonth(site.cost ?? 0, site.weeks, wk) - site.cash);
+    if (!(want > 0)) continue;
+    pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, want);
+    F.statePaid[n] += want;
+    bookSpend(world, n, LINE.STATE_WORKS, want);
+  }
+}
+
+// ---------------------------------------------------------------- named projects (levee, irrigation)
+
+/** projectCost(world, s, kind) -> design pounds x Wf(s) / full-map Wf (PROVISIONAL scale to local wages). */
+export function namedCost(world, s, kind) {
+  const base = kind === 'irrigation' ? SB.IRRIGATION_COST : SB.LEVEE_COST;
+  const wf = world.fiscal?.wf?.[s] > 0 ? world.fiscal.wf[s] : SB.FULL_WF;
+  return base * wf / SB.FULL_WF;
+}
+
+/** addProject(ctx, n, s, kind): queue a named project (levee | irrigation) paid over its weeks. Returns its cost. */
+export function addProject(ctx, n, s, kind) {
+  const { world } = ctx;
+  if (!world.fiscal) return 0;
+  const F = ensureState(world);
+  const weeks = kind === 'irrigation' ? SB.IRRIGATION_WEEKS : SB.LEVEE_WEEKS;
+  const cost = namedCost(world, s, kind);
+  F.projects.push({ nation: n, state: s, kind, weeks, perWeek: cost / weeks, cost });
+  ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: kind, where: { state: s }, amount: cost,
+    because: [{ factor: 'weeks', value: weeks }, { factor: 'wage_farmhand', value: world.fiscal.wf[s] }] });
+  return cost;
+}
+
+/** runProjects(ctx): weekly. Each project pays perWeek to its state's households (crew wages) until done. */
+export function runProjects(ctx) {
+  const { world } = ctx, F = world.fiscal;
+  if (!F?.projects?.length) return;
+  const keep = [];
+  for (const p of F.projects) {
+    if (world.states.nation[p.state] === p.nation) {
+      const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
+      bookSpend(world, p.nation, LINE.STATE_WORKS, paid);
+      ensureState(world).statePaid[p.nation] += paid;
+      p.weeks -= 1;
+    } else p.weeks = 0;                                     // the state changed hands: the works stop
+    if (p.weeks > 0) { keep.push(p); continue; }
+    if (world.states.nation[p.state] !== p.nation) continue;
+    const nS = world.dims.nStates;
+    if (p.kind === 'levee') F.levee[p.state] = 1;
+    else F.irrigation[p.state] = Math.min(255, F.irrigation[p.state] + 1);
+    ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, p.nation) }, act: `${p.kind}_done`, where: { state: p.state }, amount: p.cost });
+  }
+  F.projects = keep;
+}

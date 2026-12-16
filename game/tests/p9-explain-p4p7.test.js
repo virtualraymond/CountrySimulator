@@ -80,13 +80,13 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   const m = got.get(`mood:${n}:2`);
   assert.equal(m.lines.slice(0, 9).map((l) => l.key).join(','), 'law,custom,tax,budget,works,cond,phase,memory,orbit');
   assert.equal(m.value, h.sim.world.politics.approval[n * 6 + 2]);
-  // only 'answer' and 'gap' stay reserved
+  // no id stays reserved: 'answer' and 'gap' are filled since Phase 10 (worker/explain/answers.js)
   const left = [];
   for (const k of explainKinds()) {
     const r = await ask(h, out, [`${k}:${N[0]}:x`]);
     if (r.get(`${k}:${N[0]}:x`)?.pending) left.push(k);
   }
-  assert.deepEqual(left.sort(), ['answer', 'gap']);
+  assert.deepEqual(left.sort(), []);
 });
 
 test('P4-P7 why trails: unrest and mood follow their largest part', async () => {

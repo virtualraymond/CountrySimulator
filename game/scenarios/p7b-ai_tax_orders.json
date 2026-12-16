@@ -1,5 +1,5 @@
 {
-  "about": "P7b Treasury orders and Cabinet campaign (P7-ai s.4.2-4.3, s.8, tbl-ai 3.1-3.2). t5_a AI (no ruling group pinned, granary B 1.0), S fixed 1,000/wk -> band 13,000-26,000, surplus above 39,000; treasury 200,000, no debt, jobless read 0.04 (no works). Surplus 13 weeks (weeks 0-12) -> step (1) repay_now has no debt, so step (2): cut the most hated tax 1 point (land tax: Squires -2, Grange -1 per P5 tax stances; head tax is hated by none) at week 12 -> P5 applies it at week 13 (0.10 -> 0.09); the counter restarts, next step at week 25 (0.08 at week 26). Yearly Cabinet of t5_a at week 0 ((w + 4n) % 52): best law value ratio >= 1.2 with odds >= 0.40 and its cost payable above the band low -> startCampaign (P5 enacts it later). t5_b AI with an empty treasury ('short' every week): after lag 4 weeks (weeks 0-3) the deficit order raises the tax whose payers have least clout (head tax, no group dislikes it) 1 point a quarter: 0.26 at week 4, 0.27 at week 17.",
+  "about": "P7b Treasury orders and Cabinet campaign (P7-ai s.4.2-4.3, s.8, tbl-ai 3.1-3.2). t5_a AI (no ruling group pinned, granary B 1.0), S fixed 1,000/wk -> band 13,000-26,000, surplus above 39,000; treasury 200,000, no debt, jobless read 0.04 (no works). Surplus 13 weeks (weeks 0-12) -> step (1) repay_now has no debt, so step (2): cut the most hated tax 1 point (land tax: Squires -2, Grange -1 per P5 tax stances; head tax is hated by none) at week 12 -> P5 applies it at week 13 (0.10 -> 0.09); the counter restarts, next step at week 25 (0.08 at week 26). Yearly Cabinet of t5_a at week 0 ((w + 4n) % 52): best law value ratio >= 1.2 with odds >= 0.40 and its cost payable above the band low -> startCampaign (P5 enacts it later). t5_b AI with an empty treasury ('short' every week): after lag 4 weeks (weeks 0-3) the deficit order raises the tax whose payers have least clout (head tax, no group dislikes it) once a quarter by ceil(gap / base / 4) points, 1 to 5 (Phase 10 tuning, PROVISIONAL; gap = 52 S - revenue a year, base = head-tax revenue / rate): the gap (9,498 a year at week 3) is far above 20% of the head-tax base, so the 5-point cap: 0.30 at week 4, 0.35 at week 17.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -22,8 +22,8 @@
     { "name": "head tax (hated by no group) never cut", "expect": "fiscal.rate[t5_a][head] == 0.25 always" },
     { "name": "Cabinet campaign issued at week 0", "expect": "reasons.ai.campaign == 1 at week 0" },
     { "name": "the campaign starts at P5 next week", "expect": "reasons.law.campaign == 1 at week 1" },
-    { "name": "t5_b deficit: head tax +1 point after 4 short weeks", "expect": "fiscal.rate[t5_b][head] == 0.26 at week 4" },
-    { "name": "t5_b deficit: next point one quarter later", "expect": "fiscal.rate[t5_b][head] == 0.27 at week 17" },
+    { "name": "t5_b deficit: head tax +5 points (gap-sized step, cap 5) after 4 short weeks", "expect": "fiscal.rate[t5_b][head] == 0.30 at week 4" },
+    { "name": "t5_b deficit: next step one quarter later", "expect": "fiscal.rate[t5_b][head] == 0.35 at week 17" },
     { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
   ],
   "ledger": "all"

@@ -4,8 +4,9 @@
 // the nation's own stream 'ai:<id>', in shortlist order. Bar 1.2; 0.8 when the cash band is over / surplus or the
 // works programme is on. The best option is kept as the nation's plan (ai.planR / planType / planState) and, when it
 // passes the bar, as an intent (pact partners see it).
-// No command builds a state plant or places a nudge yet (`state_build`, `nudge`: INDEX s.7 gaps), so this desk only
-// plans: it issues nothing and writes no 'build' reason until such a command exists.
+// Phase 10 (INDEX s.7 gaps closed): when the best option passes the bar and the state may build it, the desk queues
+// it with `state_build` (gaps.worksStateBuild); then at most one investment nudge (`nudge` subsidy / licence fee,
+// gaps.worksNudge). The plan fields stay as before.
 
 import { candidates } from '../finance/investment.js';
 import { baseOf } from '../state.js';
@@ -14,6 +15,8 @@ import { buildWeight } from './personality.js';
 import { benefitRatio, noiseDraw, BAND } from './score.js';
 import { addIntent } from './reasons.js';
 import { joblessOf, nid } from './util.js';
+import { worksStateBuild, worksNudge } from './gaps.js';
+import { spendS } from './treasury.js';
 
 export const SHORT_STATES = 6;
 export const SHORT_TYPES = 8;
@@ -89,6 +92,8 @@ export function run(ctx, n, d) {
       addIntent(world, n, { desk: 'works', act: 'build', target });
     }
   }
+  worksStateBuild(ctx, n, best, bar);
+  worksNudge(ctx, n, d, all, spendS(world, n));
   return keepS.size + top.length;
 }
 

@@ -62,9 +62,10 @@ export function metaOf(envelope, slot, { savedAt = Date.now(), bytes = 0 } = {})
   };
 }
 
-export async function saveToSlot(adapter, slot, envelope, { savedAt } = {}) {
+export async function saveToSlot(adapter, slot, envelope, { savedAt, map } = {}) {
   const bytes = await packSave(envelope);
-  const meta = metaOf(envelope, slot, { savedAt, bytes: bytes.length });
+  // P10 final check: `map` (the map folder id, e.g. aurelith) lets a reloaded page open the save with its own tables
+  const meta = { ...metaOf(envelope, slot, { savedAt, bytes: bytes.length }), ...(map ? { map } : {}) };
   await adapter.write(slot, bytes, meta);
   return meta;
 }
@@ -76,7 +77,7 @@ export async function loadFromSlot(adapter, slot) {
 }
 
 /** Rolling autosave: writes the first empty auto slot, else the oldest. Returns the meta. */
-export async function autosave(adapter, envelope, { savedAt = Date.now() } = {}) {
+export async function autosave(adapter, envelope, { savedAt = Date.now(), map } = {}) {
   const used = new Map((await adapter.list()).filter((e) => e.slot.startsWith('auto-')).map((e) => [e.slot, e.meta]));
   let slot = null, oldest = Infinity;
   for (let n = 1; n <= AUTO_SLOTS; n++) {
@@ -85,7 +86,7 @@ export async function autosave(adapter, envelope, { savedAt = Date.now() } = {})
     const t = used.get(s).savedAt ?? 0;
     if (t < oldest) { oldest = t; slot = s; }
   }
-  return saveToSlot(adapter, slot, envelope, { savedAt });
+  return saveToSlot(adapter, slot, envelope, { savedAt, map });
 }
 
 /** Export: { name, mime, bytes }. The UI hands this to the artifact's downloads capability (or a Blob link). */

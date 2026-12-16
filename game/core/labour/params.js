@@ -21,6 +21,12 @@ export const SPEND_REF_WEEKS = 13;          // spendRef EMA
 export const AVAIL_WEEKS = 4;               // a good stays "available" 4 weeks after the last week it was offered
 export const FEAR = 1.5;                    // saving multiplier in Panic / Depression
 export const ABOVE_TOP_SPEND = 0.5;         // share of income above Prosperous spent (others save the rest); P/G 1
+// Servants' outside option (PROVISIONAL, REVIEW-W1 "servant wage runs away"): servant demand above Prosperous is
+// price-blind (DS at lambda 4 is fixed), so a short servant market raised the wage without end. The servant going
+// wage is capped at SERVANT_CAP_MULT x the state's Hands wage (labour.md s.8: servants leave service "only when
+// factory pay beats board"; the 1.5 margin is board's value plus slack, so the cap is a runaway stop, not a level).
+export const SERVANT_CAP_PROF = 'hands';
+export const SERVANT_CAP_MULT = 1.5;
 export const HIRE_NOTE = 0.95;              // staffFill crossing this -> 'hire' reason
 export const WAGE_NOTE = 0.05;              // |w / noted - 1| >= 0.05 -> 'wage' reason
 export const DISMISS_NOTE = 0.10;           // servants hired fall >= 10% of last month's in a month -> 'fire' reason
@@ -128,6 +134,7 @@ export function labourParams(tables) {
   LP = {
     test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, donors,
     co, fa, sv, ha, op, pr, ge,
+    svCap: idx(SERVANT_CAP_PROF),                    // servants' wage cap profession (PROVISIONAL)
     generic: fa >= 0 ? fa : 0,                       // staff prof -1 (test model generic worker): Farmhands
     HPS: 1,
     RU_GOOD: test ? 1 : 0.24,

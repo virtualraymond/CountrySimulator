@@ -49,3 +49,56 @@ export function migrate(env, tables, { migrations = MIGRATIONS, target = SAVE_VE
   }
   return { env: cur, notes };
 }
+
+// ---- Sections added after a save was made (REVIEW-W2 item 6).
+// The chain above covers shape changes that bump SAVE_VERSION. Between version bumps (all of v2 development so far)
+// later phases added world sections and fields without a bump, so an older save lacks them (e.g. states.fertility,
+// P8-start s.7) and used to fail the shape check as "damaged". fillMissing fills every section and every field of a
+// section that the save does not have with the value a NEW GAME on the same tables (the same map) has, built with the
+// save's own seed and start year and the save's createSim options (see newGameFlags). Fields the save has are never
+// touched, so a current save loads bit for bit as before. Only one level deep: a field that is itself an object is
+// filled whole when missing, never merged (records keyed by id must not gain new-game entries).
+
+// What a save-version-1 world had from the first release (Phase 0 createWorld, commit 72774e2). These were never
+// "added later": a save without one of them is damaged, and is refused rather than filled.
+export const BASE_SECTIONS = Object.freeze(['shapeVersion', 'startYear', 'week', 'dims', 'continent', 'alerts', 'states',
+  'nations', 'markets', 'stocks', 'flows', 'banks', 'firms', 'buildings', 'households']);
+export const BASE_FIELDS = Object.freeze(['states.nation', 'nations.treasury', 'markets.price', 'markets.lastPrice',
+  'markets.supply', 'markets.demand', 'markets.fill', 'stocks.qty', 'stocks.inTransit', 'flows.made', 'flows.used']);
+
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v);
+
+/**
+ * newGameFlags(world) -> createSim options the save was made with. A section that only exists when an option is on
+ * marks it: finance (world.fin), fiscal (world.fiscal, with finance), pop (world.pop.on; no pop section = on). Absent
+ * markers mean the option was off, so a switched-off subsystem is never switched on by a load.
+ */
+export function newGameFlags(world) {
+  const finance = !!world.fin;
+  return { finance, fiscal: finance && !!world.fiscal, pop: world.pop ? world.pop.on !== 0 : true };
+}
+
+/**
+ * fillMissing(world, fresh) -> paths filled ('section' or 'section.field'). Mutates world (a decoded copy).
+ * fresh: a new game's world on the same tables (same dims). Sections that are not plain objects (lists, numbers) are
+ * filled only when missing. A missing BASE_SECTIONS / BASE_FIELDS entry throws SaveError 'damaged' (never filled).
+ */
+export function fillMissing(world, fresh) {
+  for (const sec of BASE_SECTIONS) if (world[sec] === undefined) throw new SaveError(`This save is damaged: ${sec} is missing.`, 'damaged');
+  for (const path of BASE_FIELDS) {
+    const [sec, k] = path.split('.');
+    if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
+  }
+  const filled = [];
+  for (const [sec, val] of Object.entries(fresh)) {
+    if (val === undefined) continue;
+    if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }
+    if (!isPlain(val) || !isPlain(world[sec])) continue;
+    for (const [k, v] of Object.entries(val)) {
+      if (v === undefined || (k in world[sec] && world[sec][k] !== undefined)) continue;
+      world[sec][k] = v;
+      filled.push(`${sec}.${k}`);
+    }
+  }
+  return filled;
+}

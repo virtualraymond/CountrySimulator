@@ -136,7 +136,7 @@ test('scheduler: same seed, same hash; work units under U_MAX; save at week 26 -
 });
 
 // ---------------------------------------------------------------- P7b (wave 2)
-import { worksLevel, taxPick, lawRatio, campaignOdds, pactRatio, warCost } from '../core/ai/score.js';
+import { worksLevel, taxPick, lawRatio, campaignOdds, pactRatio, warCost, APPROVAL_PT } from '../core/ai/score.js';
 
 test('P7b s.4.3 works level min(1 + k, law cap): weak/Frugal 1.0, strong/Grand 1.4, moderate/Public works 1.25', () => {
   near(worksLevel({ k: 0.10, cap: 1.0 }), 1.0);
@@ -153,9 +153,9 @@ test('P7b taxPick: raise the tax whose payers have least clout; cut the most hat
   assert.equal(taxPick({ ...v, weight: [0, 0, 0, 0, 0] }, 'cut'), -1);
 });
 
-test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0), campaign odds p - 0.6q, pact ratio, war cost', () => {
-  near(lawRatio({ A: 0.6, H: 10, Hf: 1, W: 26 }), 2.0);
-  near(lawRatio({ A: 0.6, H: 10, Hf: 1.3, W: 26, costMult: 2 }), 1.3);
+test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0 at APPROVAL_PT 0.002; 0.6 at the Phase 10 0.0006), campaign odds p - 0.6q, pact ratio, war cost', () => {
+  near(lawRatio({ A: 0.6, H: 10, Hf: 1, W: 26 }), 2.0 * APPROVAL_PT / 0.002);
+  near(lawRatio({ A: 0.6, H: 10, Hf: 1.3, W: 26, costMult: 2 }), 1.3 * APPROVAL_PT / 0.002);
   assert.equal(lawRatio({ A: 1, H: 10, W: 0 }), 0);
   near(campaignOdds({ p: 0.45, q: 0.35 }), 0.24);
   near(pactRatio({ saving: 1200, revenueYear: 100000 }), 1.2);

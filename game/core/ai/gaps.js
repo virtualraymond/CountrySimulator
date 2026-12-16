@@ -1,0 +1,126 @@
+// AI use of the Phase 10 commands (INDEX s.7 gaps closed by core/fiscal: state_build, nudge, lend_abroad; specs/P7-ai.md
+// s.4.2 surplus order steps 4-5, s.8 Works desk; tables/ai_personalities.md s.3.5, s.3.6). Commands only, checked
+// with the handlers' own rules first, so the AI raises no 'command-rejected'.
+//
+// Works desk (works.js calls these after scoring):
+//   stateBuild: the desk's best option passes its bar (1.2; 0.8 when the band is over / surplus or the works programme
+//     is on = surplus step 4 "fund the best Works project above 0.8"), the Economic system lets the state build it,
+//     the STATE_WORKS slider is above 0, the band is not short / freeze and n has nothing queued:
+//     state_build { state, type, size = projectSize(scale, R x hurdle, hurdle) } (P3 sizing with R as the return
+//     ratio; PROVISIONAL).
+//   nudge subsidy: a type on the archetype chain (build weight > 1) whose return is under the hurdle by at most 3 points
+//     and whose site inputs or good are short (shortage signal > 0), cost 5% x its private buildings' weekly revenue
+//     <= 5% of S (tbl-ai 3.5): nudge { subsidy, type, rate 0.05 } for 260 weeks (PROVISIONAL rate and length).
+//   nudge licence: a type whose main good sat at the floor 26+ weeks (ai.tw.floor) while a private site of it is being
+//     built: nudge { licence, type, rate 0.05 } for 52 weeks.
+//   One nudge a desk run.
+// Treasury desk, surplus order step 5 (after repay, tax cut, line raise): lend abroad to the borrower whose bond rate
+//   is highest and at least own bond rate + 1 point, relations >= 0, while it is short (fiscal/abroad.js rules):
+//   amount = min(cash - hi, 25% of treasury - already owed by it). lend_abroad { to, amount }.
+
+import { projectSize } from '../finance/investment.js';
+import * as stateBuild from '../fiscal/statebuild.js';
+import * as levies from '../fiscal/levies.js';
+import * as abroad from '../fiscal/abroad.js';
+import { LINE, N_LINE } from '../fiscal/consts.js';
+import { HOLDER } from '../money.js';
+import { buildWeight } from './personality.js';
+import { BAND } from './score.js';
+import { aiReason } from './reasons.js';
+import { issue, mainGood, nid } from './util.js';
+
+export const GAPS = Object.freeze({ SUBSIDY_RATE: 0.05, SUBSIDY_WEEKS: 260, SUBSIDY_GAP: 0.03, SUBSIDY_SPEND: 0.05,
+  LICENCE_RATE: 0.05, LICENCE_WEEKS: 52, FLOOR_WEEKS: 26, LEND_MARGIN: 0.01 });
+
+/** worksStateBuild(ctx, n, best, bar, spendS) -> true when a state_build was issued. best = { R, c } of works.run. */
+export function worksStateBuild(ctx, n, best, bar) {
+  const { world } = ctx, F = world.fiscal, ai = world.ai;
+  if (!F || !best || !(best.R >= bar)) return false;
+  if (ai.band[n] === BAND.SHORT || ai.band[n] === BAND.FREEZE) return false;
+  if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
+  if ((F.queue ?? []).some((q) => q.nation === n)) return false;
+  const c = best.c, u = c.perUnit;
+  const size = Math.max(0.5, projectSize(c.scale, best.R * u.hurdle, u.hurdle));
+  const args = { state: ctx.tables.states.rows[c.state].id, type: c.type, size };
+  if (stateBuild.check(ctx, n, args)) return false;
+  if (!issue(ctx, n, 'state_build', args)) return false;
+  aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: c.type, state: args.state }, amount: size,
+    because: [{ factor: 'benefit_ratio', value: best.R }, { factor: 'bar', value: bar }, { factor: 'cost_unit', value: u.cost }] });
+  return true;
+}
+
+/** weeklyRevenue(world, n, type) -> Σ last week's revenue of n's private buildings of the type. */
+function weeklyRevenue(world, n, type) {
+  let r = 0;
+  for (const b of world.buildings) {
+    if (b.type !== type || b.closed || world.states.nation[b.state] !== n || (b.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
+    r += Math.max(0, b.acct?.revenue ?? 0);
+  }
+  return r;
+}
+
+/** worksNudge(ctx, n, d, all, S) -> true when one nudge was issued (subsidy first, then licence). */
+export function worksNudge(ctx, n, d, all, S) {
+  const { world, tables } = ctx;
+  if (!world.fiscal) return false;
+  const F = levies.ensureLevies(world), mine = F.nudges.filter((x) => x.nation === n);
+  // subsidy
+  let pick = null;
+  for (const c of all) {
+    const u = c.perUnit, gap = u.hurdle - u.ret;
+    if (!(gap > 0 && gap <= GAPS.SUBSIDY_GAP) || !(u.signal > 0) || !(buildWeight(d.arch, c.type) > 1)) continue;
+    if (mine.some((x) => x.type === c.type)) continue;
+    if (!pick || gap < pick.gap) pick = { c, gap };
+  }
+  // Phase 10 tuning (PROVISIONAL): a subsidy is spending (surplus order step 6), so none while the cash band is
+  // short or frozen; the licence fee below is revenue and stays open
+  const banded = world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE;
+  if (pick && !banded) {
+    const cost = GAPS.SUBSIDY_RATE * weeklyRevenue(world, n, pick.c.type);
+    const args = { kind: 'subsidy', type: pick.c.type, rate: GAPS.SUBSIDY_RATE, weeks: GAPS.SUBSIDY_WEEKS };
+    if (cost <= GAPS.SUBSIDY_SPEND * S && !levies.checkNudge(ctx, n, args) && issue(ctx, n, 'nudge', args)) {
+      aiReason(ctx, n, 'works', 'nudge', { target: { type: 'building', id: pick.c.type }, amount: GAPS.SUBSIDY_RATE,
+        because: [{ factor: 'below_hurdle', value: pick.gap }, { factor: 'shortage', value: pick.c.perUnit.signal }, { factor: 'cost_week', value: cost }] });
+      return true;
+    }
+  }
+  // licence fee
+  const nG = world.dims.nGoods, floor = world.ai.tw?.floor;
+  if (!floor) return false;
+  const types = new Set();
+  for (const site of world.sites ?? []) {
+    if (site.done || site.abandoned || site.owner !== n || (site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
+    types.add(site.type);
+  }
+  for (const type of [...types].sort()) {
+    const g = mainGood(tables, { type });
+    if (g < 0 || floor[n * nG + g] < GAPS.FLOOR_WEEKS || mine.some((x) => x.type === type)) continue;
+    const args = { kind: 'licence', type, rate: GAPS.LICENCE_RATE, weeks: GAPS.LICENCE_WEEKS };
+    if (levies.checkNudge(ctx, n, args) || !issue(ctx, n, 'nudge', args)) continue;
+    aiReason(ctx, n, 'works', 'nudge', { target: { type: 'building', id: type }, amount: -GAPS.LICENCE_RATE,
+      because: [{ factor: 'floor_weeks', value: floor[n * nG + g] }] });
+    return true;
+  }
+  return false;
+}
+
+/** lendStep(ctx, n, spare) -> true when lend_abroad was issued (surplus step 5). */
+export function lendStep(ctx, n, spare) {
+  const { world } = ctx;
+  if (!world.fiscal || !(spare > 0)) return false;
+  abroad.ensureAbroad(world);
+  const own = abroad.borrowRate(world, n), room = abroad.ABROAD.LIMIT * Math.max(0, world.nations.treasury[n]);
+  let best = -1, bestRate = 0, amt = 0;
+  for (let m = 0; m < world.dims.nNations; m++) {
+    if (m === n) continue;
+    const r = abroad.borrowRate(world, m);
+    if (!(r >= own + GAPS.LEND_MARGIN) || (best >= 0 && r <= bestRate)) continue;
+    const a = Math.min(spare, room - abroad.owedTo(world, n, m));
+    if (!(a > 0) || abroad.check(ctx, n, { to: m, amount: a })) continue;
+    best = m; bestRate = r; amt = a;
+  }
+  if (best < 0 || !issue(ctx, n, 'lend_abroad', { to: nid(ctx.tables, best), amount: amt })) return false;
+  aiReason(ctx, n, 'treasury', 'lend_abroad', { target: { type: 'nation', id: nid(ctx.tables, best) }, amount: amt,
+    because: [{ factor: 'rate', value: bestRate }, { factor: 'own_rate', value: own }, { factor: 'spare_cash', value: spare }] });
+  return true;
+}

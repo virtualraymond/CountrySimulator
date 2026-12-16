@@ -6,6 +6,10 @@
 //     issue_bond orders (every week); (4) interest and tax rings, year-end values.
 //   COMMANDS: set_tax_on, set_tax, set_duty, set_spending, set_works, set_repay, repay_now, issue_bond (s.7). Commands only
 //   set fields; money moves at 6.3b. The M09 crisis / default cards are answered with event_choose (R9).
+//   Phase 10 scope-gaps (INDEX s.7): state_build (statebuild.js: state works queue, named levee / irrigation projects),
+//   set_stamp and nudge (levies.js: stamp duties T-31 / T-36, subsidy, licence fee, guarantee, invitation),
+//   lend_abroad (abroad.js: government loans abroad). Their weekly steps run at 6.3b after the taxes (stamps, nudges,
+//   projects, loans); the queue starts and funds at the month end after the works programme.
 // Hooks registered here (INDEX s.3): runCap, upkeepFund, noteIncome, noteBuy, reliefPerWorker, taxActPassed.
 
 import { HOLDER } from '../money.js';
@@ -18,6 +22,9 @@ import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels
   isPublicRow, reliefPerWorker } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
+import * as stateBuild from './statebuild.js';
+import * as levies from './levies.js';
+import * as abroad from './abroad.js';
 
 export { TAX, BAND, LINE } from './consts.js';
 
@@ -102,6 +109,11 @@ export function initFiscal(world, tables) {
   }
   for (const site of world.sites ?? []) { site.ownerType ??= HOLDER.OWNERS; site.purpose ??= 'private'; }
   for (let s = 0; s < nS; s++) F.collect[s] = collection(world, tables, s);
+  // Phase 10 scope-gaps: queue, levies, loans abroad (also created lazily by their modules for older saves)
+  stateBuild.ensureState(world);
+  levies.ensureLevies(world);
+  abroad.ensureAbroad(world);
+  for (const site of world.sites ?? []) site.stamp = 1;       // sites already started never pay the building duty
 }
 
 /** lawStep(v, def, max): a law mirror's start step from a nations row (a whole step index), else the default. */
@@ -122,6 +134,11 @@ export function fiscalWeekly(ctx) {
   runCaps(ctx);
   payBonus(ctx);
   payRelief(ctx);
+  // Phase 10: building stamp duty on new private sites, nudges, named projects, loans abroad (orders and month-end service)
+  levies.chargeStamps(ctx);
+  levies.runNudges(ctx);
+  stateBuild.runProjects(ctx);
+  abroad.runLoans(ctx);
   // interest due this week (paid by bonds.weekly at 6.4; booked on the INTEREST line from the same sum)
   const intWeek = new Float64Array(nN);
   for (let n = 0; n < nN; n++) { intWeek[n] = interestWeek(world, n); bookSpend(world, n, LINE.INTEREST, intWeek[n]); }
@@ -133,6 +150,8 @@ export function fiscalWeekly(ctx) {
       aiSwitch(ctx, n);
       target(ctx, n);
       fund(ctx, n, next);
+      stateBuild.startQueued(ctx, n, next, MONTH_WEEKS[date.month]);
+      stateBuild.fundState(ctx, n, next);
     }
     infraDecay(ctx);
     for (let n = 0; n < nN; n++) repay(ctx, n, MONTH_WEEKS[date.month]);
@@ -142,9 +161,9 @@ export function fiscalWeekly(ctx) {
     for (const o of F.issueOrders.splice(0)) bonds.issue(ctx, o.nation, { face: o.face, kind: o.kind, purpose: 'named' });
   }
   // (4) rings: tax paid (slots 0-5) and interest due, 52 weeks
-  const slot = world.week % WEEKS_YEAR, tw = world.flows.taxWeek;
+  const slot = world.week % WEEKS_YEAR, tw = world.flows.taxWeek, lw = world.flows.levyWeek;
   for (let n = 0; n < nN; n++) {
-    let tax = 0;
+    let tax = lw ? lw[n] : 0;                               // Phase 10: stamp duties and licence fees count as taxes
     for (let k = 0; k < N_TAX_SLOTS; k++) tax += tw[n * N_TAX_SLOTS + k];
     const i = n * WEEKS_YEAR + slot;
     F.taxYear[n] += tax - F.taxRing[i]; F.taxRing[i] = tax;
@@ -264,6 +283,44 @@ export const COMMANDS = {
     const a = cmd.args ?? {};
     if (!okNum(a.amount) || !(a.amount > 0)) return reject(ctx, cmd, 'range');
     ctx.world.fiscal.repayOrder[n] += a.amount;
+  },
+  /**
+   * state_build { state, type, size?, priority? }: queue a state works project (statebuild.js). Rejects: unknown_state,
+   * not_own, unknown_type, locked, law (Economic system: infrastructure only under Traditional / Market), range, full.
+   */
+  state_build(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = stateBuild.check(ctx, n, a);
+    if (code) return reject(ctx, cmd, code);
+    stateBuild.enqueue(ctx, n, a);
+  },
+  /** set_stamp { kind: 'shares' | 'building', rate }: stamp duty (levies.js). Rejects: unknown_kind, locked, range, quarter. */
+  set_stamp(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = levies.checkStamp(ctx, n, a);
+    if (code) return reject(ctx, cmd, code);
+    levies.setStamp(ctx, n, a);
+  },
+  /**
+   * nudge { kind: subsidy | licence (type, rate) | guarantee (building) | invite (state) } or { cancel: id } (levies.js).
+   * Rejects: unknown_kind, unknown_type, unknown_building, unknown_nudge, range, duplicate, limit, not_own, cooldown.
+   */
+  nudge(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = levies.checkNudge(ctx, n, a);
+    if (code) return reject(ctx, cmd, code);
+    levies.addNudge(ctx, n, a);
+  },
+  /** lend_abroad { to, amount, years? }: a government loan, paid at 6.3b (abroad.js). Rejects: unknown_nation, self, range, relations, closed, limit, refused. */
+  lend_abroad(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = abroad.check(ctx, n, a);
+    if (code) return reject(ctx, cmd, code);
+    abroad.order(ctx, n, a);
   },
   /** issue_bond { face, kind }: a named project loan (kind 10y, 20y, perpetual), sold at this week's 6.3b. */
   issue_bond(ctx, cmd) {

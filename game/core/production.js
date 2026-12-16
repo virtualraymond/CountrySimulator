@@ -56,6 +56,8 @@ export const RAIL_SERVICE = 'railfreight';
 /** Thresholds for reason records and alerts (CONTRACTS.md s.6). */
 export const RUN_NOTE = 0.05;
 export const SHORT_AT = 0.95;
+/** An input worth at most this share of the outputs at base is a supply (markMinor; warm-up priming only). */
+export const MINOR_INPUT = 0.15;
 export const WORN_SHARE = 0.4;
 
 /**
@@ -101,6 +103,18 @@ function withShares(inputs, base) {
   let tot = 0;
   for (const x of inputs) tot += base(x.item) * x.perCap;
   for (const x of inputs) x.costShare = tot > 0 ? base(x.item) * x.perCap / tot : 1 / inputs.length;
+  return inputs;
+}
+
+/**
+ * markMinor(inputs, outputs, base) -> inputs with `minor` = the input's value at base is at most MINOR_INPUT of the
+ * outputs' value at base (supplies: tools in a timber camp or a mine, timber in a tool works). Read only by
+ * inputFactor's warm-up priming floor (world.warm.minorFloor); the game's rule never looks at it.
+ */
+function markMinor(inputs, outputs, base) {
+  let ob = 0;
+  for (const o of outputs) ob += base(o.item) * o.perCap;
+  for (const x of inputs) x.minor = base(x.item) * x.perCap <= MINOR_INPUT * ob;
   return inputs;
 }
 
@@ -171,10 +185,11 @@ export function compileRecipes(tables) {
     }
     for (const m of ms) {
       const w = `method "${m.id}"`;
+      const outputs = goodsOf(m.outputs, w, staffMult);
       add({
         id: m.id, type: b.id, typeIdx,
-        inputs: withShares(goodsOf(m.inputs, w, staffMult), base),
-        outputs: goodsOf(m.outputs, w, staffMult),
+        inputs: markMinor(withShares(goodsOf(m.inputs, w, staffMult), base), outputs, base),
+        outputs,
         staff: staffOf(m.staff, w, staffMult),
         upkeepStaff: staffOf(b.upkeep?.staff, where, staffMult),
         upkeepGoods: goodsOf(b.upkeep?.materials, where, staffMult),
@@ -340,15 +355,19 @@ export function decay(ctx) {
 }
 
 /**
- * inputFactor(building, recipe) -> { factor, worst }: sum of costShare_i x fill_i, fill_i = building.inFill[i]
- * (this week's fill if input i cleared earlier this week, else last week's; 1 if never bought). worst = slot of
- * the lowest fill (-1 with no inputs).
+ * inputFactor(building, recipe, minorFloor = 0) -> { factor, worst }: sum of costShare_i x fill_i, fill_i =
+ * building.inFill[i] (this week's fill if input i cleared earlier this week, else last week's; 1 if never bought).
+ * worst = slot of the lowest fill (-1 with no inputs). minorFloor (tools/warmup.js priming only, through
+ * world.warm.minorFloor; 0 in a game): a minor input (markMinor) counts as at least this filled, so the seed's
+ * circular supply chains (timber <- tools <- steel <- iron <- tools), which start nearly empty, can start
+ * (PROVISIONAL, P8-start s.6).
  */
-export function inputFactor(bd, r) {
+export function inputFactor(bd, r, minorFloor = 0) {
   if (!r.inputs.length) return { factor: 1, worst: -1 };
   let f = 0, worst = 0, wf = Infinity;
   for (let i = 0; i < r.inputs.length; i++) {
-    const fill = bd.inFill[i] ?? 1;
+    const own = bd.inFill[i] ?? 1;
+    const fill = minorFloor > 0 && r.inputs[i].minor ? Math.max(own, minorFloor) : own;
     f += r.inputs[i].costShare * fill;
     if (fill < wf) { wf = fill; worst = i; }
   }
@@ -402,7 +421,7 @@ export function postSells(ctx, book, s, g) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (bd.plot) { plotSell(ctx, book, b, g, ratio); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
-    const f = inputFactor(bd, r);
+    const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
     if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
     const heldBefore = stocks.heldOf(tables, bd, g);
     let made = o.perCap * bd.capacity * bd.run * f.factor * mod;
@@ -498,7 +517,7 @@ export function postServiceSells(ctx, book, s, k) {
   for (const b of P.sellK[s * P.nK + k]) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    const f = inputFactor(bd, r);
+    const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
     if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
     book.addSell({ type: HOLDER.BUILDING, id: b, qty: o.perCap * bd.capacity * bd.run * f.factor });
   }

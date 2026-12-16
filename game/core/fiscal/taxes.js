@@ -93,6 +93,7 @@ export function needPoints(world, n, s) {
     else p += NEED_POINTS[t];
   }
   if ((world.nations.tariffLevel?.[n] ?? 0) > 0 && F.tariffState[s]) p += 1;
+  if ((F.stamp?.[n * 2 + 1] ?? 0) > 0) p += 1;            // Phase 10: building stamp duty, 1 point per state (levies.js STAMP)
   return p;
 }
 

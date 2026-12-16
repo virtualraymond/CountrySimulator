@@ -1,10 +1,11 @@
 {
-  "about": "P7b Treasury works switch (P7-ai s.4.3, R21, Q2): t5_a AI (Standard: lag 4 weeks), no ruling group (worksOn 0.07). The AI reads jobless 0.04 at the start, 0.072 from week 4 to 29, 0.05 from week 30 (scenario override). On: jobless > 0.07 held 4 Treasury runs (weeks 4-7) -> set_works { on, level min(1 + k, cap) = 1 (granary weak 0.10, Frugal cap 1.0) } at week 7; off: < 0.055 held weeks 30-33 -> set_works { on: false } at week 33. P5-budget applies the command at the start of the next week (fiscal.works).",
+  "about": "P7b Treasury works switch (P7-ai s.4.3, R21, Q2): t5_a AI (Standard: lag 4 weeks), no ruling group (worksOn 0.07). The AI reads jobless 0.04 at the start, 0.072 from week 4 to 29, 0.05 from week 30 (scenario override). On: jobless > 0.07 held 4 Treasury runs (weeks 4-7) -> set_works { on, level min(1 + k, cap) = 1 (granary weak 0.10, Frugal cap 1.0) } at week 7; off: < 0.055 held weeks 30-33 -> set_works { on: false } at week 33. P5-budget applies the command at the start of the next week (fiscal.works). Phase 10: the treasury starts at 200,000 so the AI's works affordability stop (debt service >= 30% of revenue or a frozen band, PROVISIONAL) does not cut in; with an empty treasury P5's forced budget switched works off and the AI no longer restarts it while frozen.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,
   "start": {
+    "set": { "nations.treasury[t5_a]": 200000 },
     "ai": { "nations": ["t5_a"], "difficulty": "standard", "lead": { "t5_a": null }, "override": { "t5_a": { "jobless": 0.04 } } }
   },
   "events": [

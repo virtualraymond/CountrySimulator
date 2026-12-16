@@ -25,13 +25,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES } from '../core/tick.js';
-import { createWorld, dateOf } from '../core/state.js';
+import { createWorld, dateOf, makeBuilding, listServices } from '../core/state.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { recipeOf } from '../core/production.js';
 import { labourParams } from '../core/labour/params.js';
 import { profOf } from '../core/labour/market.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
+import { parseVolume } from '../core/trade/overseas.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,27 +42,63 @@ export const WARM = Object.freeze({
   SEED: 'warmup-1836', START_YEAR: 1776, YEARS: 60, FROM: 10, PASS_YEARS: 2,
   ROOM_FULL: 0.96, ROOM_CAP: 0.02, PROFIT_STEP: 0.03, PROFIT_WEEKS: 13, LOAN_WEEKS: 52,
   PI_BAND: 0.03, PRICE_MOVE: 0.02, CAP_MOVE: 0.01, UNEMP_LO: 0.02, UNEMP_HI: 0.08,
-  LOAN_SHARE: 0.5, SIG: 6, WORST: 20,
+  LOAN_SHARE: 0.5, SERVICE_SHARE: 0.5, SIG: 6, WORST: 20,
+  // new lines of business (PROVISIONAL, see newLines): a start-method type absent from a state opens NEW_LEVEL levels
+  // when its main output has sold at >= NEW_PRICE x local base for a month and a level would earn >= NEW_PROFIT x
+  // its wages at this month's prices; at most one new line per state a month
+  NEW_LEVEL: 0.25, NEW_PRICE: 1.2, NEW_PROFIT: 0.25, NEW_DEAD: 0.01,
+  // people moves between wage professions (PROVISIONAL, see movePeople): a month moves MOVE_RATE of each gap, only
+  // from professions with more than MOVE_JOBLESS of their workers jobless
+  MOVE_RATE: 0.1, MOVE_JOBLESS: 0.04,
+  // a building running under GROW_RUN of its capacity (month mean) does not grow (PROVISIONAL: an idle line is not
+  // extended; profit at low run only pays its upkeep)
+  GROW_RUN: 0.75,
+  // priming (see runWarmup): in years 1..PRIME_YEARS minor inputs (production.markMinor) do not limit output; over
+  // the next PRIME_RAMP years their floor fill falls linearly from 1 to 0 (real rules from then on)
+  PRIME_YEARS: 6, PRIME_RAMP: 2,
+  // stage A's stand-in for the banks (households.setBudgets, world.warm.dissave): a non-owner group spends down
+  // cash above HOARD_WEEKS of its weekly income at DISSAVE a week; the yearly rescale factor is damped to
+  // 1 ± RESCALE_MAX (see rescale)
+  HOARD_WEEKS: 8, DISSAVE: 0.05, RESCALE_MAX: 0.1,
+  // wage levels join the rescale only from year (from - WAGE_RESCALE_LEAD): before that a PI under 1 is mostly the
+  // seed's food glut, which higher wages cannot clear (they only thin every margin and stall growth)
+  WAGE_RESCALE_LEAD: 2,
+  MOVE_COTTAGERS: true, TO_PLOT: 0.05,
+  MOVE_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
   STAFF_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers'],
   NO_STAGES: ['finance', 'investment', 'population', 'politics', 'ai'],
 });
 /** Seed building type -> its level limit (s.4.5 / C8): a states slots key or a deposit good; ports: harbour cap. */
-const LIMIT = { farm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'], cottonp: ['slot', 'cotton'],
+// potfarm shares the arable slots with farm; sugarp and tobaccop share the subtropical (cotton) slots with cottonp
+// (PROVISIONAL: buildings.md "subtropical arable"; the states table has no separate sugar / tobacco slot). Types that
+// need a slot the states table does not have (stock: pasture, vineyard: warm-dry arable) open no new lines.
+const LIMIT = { farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
+  cottonp: ['slot', 'cotton'], sugarp: ['slot', 'cotton'], tobaccop: ['slot', 'cotton'],
   rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
-  silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'] };
+  silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
+  stock: ['none'], vineyard: ['none'] };
 const HARBOUR_CAP = [0, 1, 3, 5];
 
 const sig = (x) => (Number.isFinite(x) ? Number(x.toPrecision(WARM.SIG)) : x);
 const mk = (name, rows) => Object.freeze({ table: name, schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 
-/** limitOf(tables, bd) -> the most levels building bd may have (Infinity when unlimited). */
-export function limitOf(tables, bd) {
+/**
+ * limitOf(tables, bd, buildings?) -> the most levels building bd may have (Infinity when unlimited). With the world's
+ * buildings given, a shared slot (arable, subtropical) is net of the other buildings of the state that use it.
+ */
+export function limitOf(tables, bd, buildings = null) {
   const row = tables.states.rows[bd.state];
   if (bd.type === 'port') return HARBOUR_CAP[row.harbour ?? 0] ?? 0;
+  if (bd.type === 'shipyard') return (row.harbour ?? 0) > 0 ? Infinity : 0;
+  if (bd.type === 'brickworks') return (row.pop ?? 0) / 100;          // buildings.md: 1 per 100k people (pop in thousands)
   const l = LIMIT[bd.type];
   if (!l) return Infinity;
-  if (l[0] === 'slot') return row.slots?.[l[1]] ?? 0;
-  return (row.deposits ?? []).find((d) => d.good === l[1])?.known ?? 0;
+  if (l[0] === 'none') return 0;
+  let lim = l[0] === 'slot' ? row.slots?.[l[1]] ?? 0 : (row.deposits ?? []).find((d) => d.good === l[1])?.known ?? 0;
+  if (buildings && l[0] === 'slot') {
+    for (const o of buildings) if (o !== bd && o.state === bd.state && !o.plot && LIMIT[o.type]?.[1] === l[1] && LIMIT[o.type]?.[0] === 'slot') lim -= o.capacity;
+  }
+  return Math.max(0, lim);
 }
 
 /**
@@ -110,13 +147,19 @@ function cashTotals(world) {
   return D;
 }
 
-/** rescale(world, k) -> injected money per nation: every Aurelith holder's cash and the P4 wage levels x k (s.6.3). */
-function rescale(world, k) {
+/**
+ * rescale(world, k) -> injected money per nation: every Aurelith holder's cash and the P4 wage levels x k (s.6.3).
+ * The caller damps k to 1 ± RESCALE_MAX (PROVISIONAL, economy closure): a year's PI below 1 mixes a money gap with
+ * structural gluts (the 1776 seed grows 35% more grain than people eat), and an undamped x 1/PI on wages in the
+ * glut years put every building at a loss (capacity 399 -> 107 in 5 years). With the savings recycled (recycle) the
+ * wage level is what sets prices, so the spec's rule (cash and wages together) closes the price level.
+ */
+function rescale(world, k, wages = true) {
   const before = cashTotals(world), H = world.households, L = world.labour;
   for (let g = 0; g < H.cash.length; g++) H.cash[g] *= k;
   for (const a of [world.nations.ownersCash, world.nations.treasury, world.trade.cash, world.trade.startCash]) for (let i = 0; i < a.length; i++) a[i] *= k;
   for (const bd of world.buildings) bd.cash *= k;
-  for (const a of [L.wage, L.wageMonth, L.noted, H.spendRef, H.incomeLast, H.incomeAcc]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
+  if (wages) for (const a of [L.wage, L.wageMonth, L.noted, H.spendRef, H.incomeLast, H.incomeAcc]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
   const after = cashTotals(world);
   return after.map((x, n) => x - before[n]);
 }
@@ -155,7 +198,182 @@ function testYear(Y, prev, tables) {
 }
 
 /**
- * runWarmup({ years, from, log }) -> { converged, sim, tables (stage A), years, history, staff, injected, profit52 }.
+ * roomOf(world, LP) -> F64 G: labour room per (state, profession) for the capacity step (s.6.2):
+ * clamp((0.96 x L - J) / L, -0.02, +0.02). PROVISIONAL: the jobless of the profession's substitutes (P4-labour s.4.2
+ * donor table) count as room too (a mill whose Operatives are all employed can still hire jobless Farmhands and
+ * Hands as Operatives; with the spec's own-profession room a state of jobless Farmhands and no land never grew any
+ * works). Every donor's jobless are counted once per opening profession (an upper bound, like the hiring order).
+ */
+export function roomOf(world, LP) {
+  const nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households, room = new Float64Array(nS * nP);
+  for (let s = 0; s < nS; s++) {
+    const o = s * nP;
+    for (let p = 0; p < nP; p++) {
+      const l = L.supply[o + p];
+      let free = WARM.ROOM_FULL * l - H.employed[o + p];
+      for (const q of LP.donors[p]) free += Math.max(0, WARM.ROOM_FULL * L.supply[o + q] - H.employed[o + q]);
+      const base = l > 0 ? l : free > 0 ? free : 0;
+      room[o + p] = base > 0 ? Math.min(WARM.ROOM_CAP, Math.max(-WARM.ROOM_CAP, free / base)) : -WARM.ROOM_CAP;
+    }
+  }
+  return room;
+}
+
+const lineCache = new WeakMap();
+/** lineTypes(tables) -> [{ type, method, recipe }] for building types that may open a new line (start method, else the seed's method). */
+function lineTypes(tables) {
+  let out = lineCache.get(tables);
+  if (out) return out;
+  out = [];
+  const seedMethod = new Map();
+  for (const r of tables.startBuildings?.rows ?? []) if (r.method && !seedMethod.has(r.type)) seedMethod.set(r.type, r.method);
+  for (const b of tables.buildings.rows) {
+    if (b.public === true || b.id === 'railway') continue;
+    const ms = (tables.methods?.rows ?? []).filter((m) => m.building === b.id);
+    const start = ms.filter((m) => m.start).sort((a, c) => a.order - c.order)[0];
+    const seeded = (tables.startBuildings?.rows ?? []).some((r) => r.type === b.id);
+    // the seed's own method (makeBuilding's rule: start method, else the lowest order), e.g. textile water frames
+    const method = start?.id ?? seedMethod.get(b.id) ?? (seeded ? [...ms].sort((a, c) => a.order - c.order)[0]?.id : null);
+    if (!method) continue;
+    const recipe = recipeOf(tables, { type: b.id, method });
+    if (!recipe.outputs.length) continue;
+    out.push({ type: b.id, method, recipe });
+  }
+  lineCache.set(tables, out);
+  return out;
+}
+
+/**
+ * newLines(world, tables, LP, room, Mo, lines): new lines of business, after the monthly capacity step. PROVISIONAL
+ * (economy closure, 16 Dec 2026): the spec's stage A only moves the levels of the seed buildings (s.6.2), but the
+ * seed (map.md s.9, "today's levels") has no shops, tenements, sugar, tobacco or glass and one tool works for the
+ * continent, so households' orders for those goods went unfilled for ever and the run could not close. Model4's
+ * warm-up had investment on (new lines at today's prices); this is its light form. For each state, every type with a
+ * start method (else the method its seed buildings use) whose level limit leaves room, not yet in the state (or
+ * below NEW_LEVEL there): main output's mean price this month >= NEW_PRICE x local base, a level's weekly profit at
+ * this month's prices >= NEW_PROFIT x its wages, and labour room for its main staff profession > 0. The best
+ * (profit ÷ wages) opens NEW_LEVEL levels (makeBuilding; no money moves; capacity is not money or goods).
+ */
+function newLines(world, tables, LP, room, Mo, lines) {
+  if (!(Mo.weeks > 0)) return;
+  const nS = world.dims.nStates, nG = world.dims.nGoods, nK = listServices(tables).length, nP = LP.nP;
+  const types = lineTypes(tables);
+  const capOf = new Map();
+  for (const bd of world.buildings) if (!bd.plot) { const k = `${bd.state}|${bd.type}`; capOf.set(k, (capOf.get(k) ?? 0) + bd.capacity); }
+  for (let s = 0; s < nS; s++) {
+    const price = (it) => (it.kind === 'good' ? Mo.p[s * nG + it.idx] : Mo.k[s * nK + it.idx]) / Mo.weeks;
+    const base = (it) => (it.kind === 'good' ? world.markets.base[s * nG + it.idx] : world.services.base[s * nK + it.idx]);
+    let best = null;
+    for (const t of types) {
+      const have = capOf.get(`${s}|${t.type}`) ?? 0;
+      if (have >= WARM.NEW_LEVEL) continue;
+      const lim = limitOf(tables, { type: t.type, state: s, plot: false }, world.buildings);
+      if (!(lim > 1e-6)) continue;
+      const r = t.recipe, o = r.outputs[0].item;
+      if (!(base(o) > 0) || price(o) < WARM.NEW_PRICE * base(o)) continue;
+      let rev = 0, cost = 0, wages = 0;
+      for (const x of r.outputs) rev += x.perCap * price(x.item);
+      // inputs at local price ÷ fill (markets.md decided rule 8: investors see shortages)
+      for (const x of r.inputs) cost += x.perCap * price(x.item) / (x.item.kind === 'good' ? Math.max(0.2, world.markets.fill[s * nG + x.item.idx] ?? 1) : 1);
+      for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
+      for (const x of [...r.staff, ...r.upkeepStaff]) wages += x.perCap * world.labour.wage[s * nP + profOf(LP, x.prof)];
+      const profit = rev - cost - wages;
+      if (!(wages > 0) || profit < WARM.NEW_PROFIT * wages) continue;
+      let main = r.staff[0], mx = -1;
+      for (const x of r.staff) if (x.perCap > mx) { mx = x.perCap; main = x; }
+      if (!main || !(room[s * nP + profOf(LP, main.prof)] > 0)) continue;
+      const score = profit / wages;
+      if (!best || score > best.score) best = { t, score, size: Math.min(WARM.NEW_LEVEL - have, lim) };
+    }
+    if (!best || !(best.size > 1e-6)) continue;
+    const id = `${tables.states.rows[s].id}:${best.t.type}`;
+    const old = world.buildings.find((bd) => bd.state === s && bd.type === best.t.type && !bd.plot);
+    if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); }
+    else {
+      const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.method });
+      bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1; bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
+      world.buildings.push(bd);
+    }
+    lines.push({ week: world.week, state: tables.states.rows[s].id, type: best.t.type, size: best.size, score: best.score });
+  }
+}
+
+/**
+ * movePeople(world, LP, moved): monthly, after the capacity step. PROVISIONAL (economy closure, 16 Dec 2026): map.md
+ * says the people of s.8 are the warm-up's seed like the buildings ("not hand-placed final values"), and part A has
+ * no moves between professions (labour.md s.7). Without them a state keeps a quarter of its Farmhands jobless (food
+ * is glutted, they may not take Hands' jobs) while the Hands are all employed and every Hands trade (mines,
+ * fisheries, carting, upkeep crews) is held back by the room term; the jobs test cannot pass. Per state, over the
+ * wage professions of MOVE_PROFS: surplus_q = jobless above (1 - ROOM_FULL) of q's workers; need_p = openings
+ * nobody filled + the jobless p lacks to reach (1 - ROOM_FULL) of its workers. MOVE_RATE x min(need, surplus) su a
+ * month move from the largest surplus first; heads = su ÷ PART. Cottagers move only with MOVE_COTTAGERS, and then
+ * only to jobs paying more than their plot. Households' cash stays with its group; heads move.
+ */
+export function movePeople(world, LP, moved) {
+  const nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households, co = LP.co;
+  const ps = WARM.MOVE_PROFS.map((id) => LP.ids.indexOf(id)).filter((p) => p >= 0 && LP.PART[p] > 0);
+  const slack = 1 - WARM.ROOM_FULL;
+  for (let s = 0; s < nS; s++) {
+    const o = s * nP, sur = new Float64Array(nP);
+    for (const q of ps) sur[q] = Math.max(0, L.supply[o + q] - H.employed[o + q] - WARM.MOVE_JOBLESS * L.supply[o + q]);
+    if (WARM.MOVE_COTTAGERS && co >= 0 && LP.PART[co] > 0) sur[co] = Math.max(0, H.heads[o + co] * LP.PART[co]);   // Cottagers are not a wage profession (supply 0): heads x PART
+    for (const p of ps) {
+      const jobless = L.supply[o + p] - H.employed[o + p];
+      let U = Math.max(0, L.openUp[o + p] + L.openProd[o + p] - L.hired[o + p]) + Math.max(0, slack * L.supply[o + p] - jobless);
+      if (!(U > 1e-9) || sur[p] > 0) continue;
+      const donors = [...ps, ...(co >= 0 ? [co] : [])]
+        .filter((q) => q !== p && sur[q] > 1e-9 && (q !== co || L.wage[o + co] < L.wage[o + p]))
+        .sort((a, b) => sur[b] - sur[a]);
+      for (const q of donors) {
+        if (!(U > 1e-9)) break;
+        const su = WARM.MOVE_RATE * Math.min(U, sur[q]);
+        const hq = su / LP.PART[q], hp = su / LP.PART[p];
+        if (!(hq > 0) || hq > H.heads[o + q]) continue;
+        H.heads[o + q] -= hq; H.heads[o + p] += hp;
+        sur[q] -= su; U -= su; moved.heads += hq;
+      }
+    }
+    // back to the land (PROVISIONAL, Phase 10 economy closure): jobless above TO_PLOT of a wage profession's
+    // workers that no opening in the state wanted go to the Cottagers' plots (subsistence on the state's own plots;
+    // map.md s.8: the seed's people are the warm-up's to settle, like its buildings). MOVE_RATE of the excess a month.
+    if (co >= 0 && LP.PART[co] > 0 && H.heads[o + co] > 0) {
+      for (const q of ps) {
+        const ex = L.supply[o + q] - H.employed[o + q] - WARM.TO_PLOT * L.supply[o + q];
+        if (!(ex > 1e-9)) continue;
+        const su = WARM.MOVE_RATE * ex, hq = su / LP.PART[q];
+        if (!(hq > 0) || hq > H.heads[o + q]) continue;
+        H.heads[o + q] -= hq; H.heads[o + co] += su / LP.PART[co]; moved.heads += hq; moved.toPlot = (moved.toPlot ?? 0) + hq;
+      }
+    }
+  }
+}
+
+/**
+ * overseasUse(world, tables, yearlyUse): the regions' SELLING side sized on Aurelith's use (PROVISIONAL, Phase 10
+ * economy closure). overseas.md gives a selling region's volume as a share of Aurelith's USE ("silk 90%", "machinery
+ * 20% of Aurelith's 1836 use", goods.md: silk "Jade Coast import", machinery "Old Realms import early"), but
+ * initOverseas sizes every cell on week 0's output, so a good Aurelith did not make (silk, machinery, tea, spices)
+ * had normal 0 and no import at all: its orders went unfilled for ever (forced saving). Stage A re-sizes side -1
+ * cells to share x yearly use (Σ states' demand) after week 0 and at each year end; the freeze writes them into
+ * startOverseas, so the game starts with them. The buying side (side +1) keeps the output rule.
+ */
+function overseasUse(world, tables, yearlyUse) {
+  const o = world.continent.overseas;
+  if (!o) return;
+  const nG = world.dims.nGoods;
+  (tables.overseas_regions?.rows ?? []).forEach((row, r) => {
+    for (const t of row.trade ?? []) {
+      const g = tables.goods.index.get(t.good);
+      if (g === undefined || t.refPrice == null || t.side === 'buys') continue;
+      const i = r * nG + g;
+      if (o.side[i] >= 0) continue;
+      o.normal[i] = parseVolume(t.volume) * Math.max(0, yearlyUse[g]);
+    }
+  });
+}
+
+/**
+ * runWarmup({ years, from, log }) ->{ converged, sim, tables (stage A), years, history, staff, injected, profit52 }.
  * Deterministic: same tables -> same run.
  */
 export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = () => {}, sources, staffMult = null } = {}) {
@@ -180,33 +398,57 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
   let Y = null, prev = null, passRun = 0, converged = false;
   const newYear = () => ({
     pv: 0, bv: 0, sumPrice: new Float64Array(world.markets.price.length), traded: new Uint8Array(world.markets.price.length),
-    capStart: world.buildings.map((b) => b.capacity), unempSum: new Float64Array(world.dims.nStates), weeks: 0,
+    capStart: world.buildings.map((b) => b.capacity), unempSum: new Float64Array(world.dims.nStates), weeks: 0, rev: 0, wag: 0,
+    lines: lines?.length ?? 0, use: new Float64Array(world.dims.nGoods),
   });
+  const lines = [];                                            // new lines opened (report)
+  const moved = { heads: 0 };
+  let runM = new Float64Array(0);                              // Σ weekly run this month per building (GROW_RUN)                                  // heads moved between professions (report)
   Y = newYear();
+  const newMonth = () => ({ p: new Float64Array(world.markets.price.length), k: new Float64Array(world.services.price.length), weeks: 0 });
+  let Mo = newMonth();
   const totalWeeks = years * 52;
   for (let w = 0; w < totalWeeks; w++) {
+    // PROVISIONAL priming (economy closure): the seed's supply chains are circular (timber <- tools <- steel <- iron
+    // <- tools) and start nearly empty (1 tool works for the continent, every building's upkeep and the mines and
+    // timber camps want tools), so under the cost-share input rule each link made almost nothing and lost money, and
+    // no chain could start. In the first PRIME_YEARS a minor input (production.markMinor: <= 15% of the output value)
+    // does not limit output (it is still ordered and paid for when sold; world.warm.minorFloor 1); the capacity step sizes the chains on
+    // their real prices meanwhile; the floor then falls to 0 over PRIME_RAMP years, before the tests start.
+    const floor = Math.min(1, Math.max(0, 1 - (w / 52 - WARM.PRIME_YEARS) / WARM.PRIME_RAMP));
+    world.warm = { minorFloor: floor, dissave: { weeks: WARM.HOARD_WEEKS, rate: WARM.DISSAVE } };
     const r = runWeek(sim, { stages, ledger });
-    if (world.week === 1 && world.continent.overseas) world.continent.overseas.cycleOn = 0;   // prices at reference
+    if (world.week === 1 && world.continent.overseas) {
+      world.continent.overseas.cycleOn = 0;   // prices at reference
+      const use = new Float64Array(nG);
+      for (let i = 0; i < world.markets.demand.length; i++) use[i % nG] += 52 * world.markets.demand[i];
+      overseasUse(world, tables, use);
+    }
     ensure();
     const slot13 = w % WARM.PROFIT_WEEKS, slot52 = w % WARM.LOAN_WEEKS;
-    world.buildings.forEach((bd, b) => { ringP[b][slot13] = bd.acct.profit; ringW[b][slot13] = bd.acct.wages; ringY[b][slot52] = bd.acct.profit; });
+    for (const bd of world.buildings) if (!bd.plot) { Y.rev += bd.acct.revenue; Y.wag += bd.acct.wages + (bd.acct.upkeepWages ?? 0); }
+    if (runM.length < world.buildings.length) runM = new Float64Array(world.buildings.length);
+    world.buildings.forEach((bd, b) => { runM[b] += bd.run; });
+    world.buildings.forEach((bd, b) => {
+      ringP[b][slot13] = bd.acct.profit; ringW[b][slot13] = bd.acct.wages; ringY[b][slot52] = bd.acct.profit;
+    });
     // yearly sums
     const m = world.markets, made = world.flows.made;
     for (let i = 0; i < made.length; i++) {
       Y.pv += m.price[i] * made[i]; Y.bv += m.base[i] * made[i];
       Y.sumPrice[i] += m.price[i];
+      Y.use[i % nG] += m.demand[i];
       if (made[i] > 0 || m.demand[i] > 0) Y.traded[i] = 1;
     }
+    for (let i = 0; i < m.price.length; i++) Mo.p[i] += m.price[i];
+    for (let i = 0; i < world.services.price.length; i++) Mo.k[i] += world.services.price[i];
+    Mo.weeks++;
     const u = stateUnemp(world, LP, ps);
     for (let s = 0; s < u.length; s++) Y.unempSum[s] += Number.isFinite(u[s]) ? u[s] : NaN;
     Y.weeks++;
     // monthly capacity step (s.6.2)
     if (r.date.monthEnd) {
-      const L = world.labour, Hh = world.households, room = new Float64Array(world.dims.nStates * nP);
-      for (let g = 0; g < room.length; g++) {
-        const l = L.supply[g];
-        room[g] = l > 0 ? Math.min(WARM.ROOM_CAP, Math.max(-WARM.ROOM_CAP, (WARM.ROOM_FULL * l - Hh.employed[g]) / l)) : -WARM.ROOM_CAP;
-      }
+      const room = roomOf(world, LP);
       world.buildings.forEach((bd, b) => {
         if (!moves(bd) || !(bd.capacity > 0)) return;
         let sp = 0, sw = 0;
@@ -216,10 +458,15 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         let st = 0, rm = 0;
         for (const x of staffList) { const p = profOf(LP, x.prof); st += x.perCap; rm += x.perCap * room[bd.state * nP + p]; }
         const roomB = st > 0 ? rm / st : 0;
-        const g = WARM.PROFIT_STEP * Math.min(1, Math.max(-1, prof)) + (prof > 0 ? roomB : Math.min(roomB, 0));
-        bd.capacity = Math.min(limitOf(tables, bd), bd.capacity * (1 + g));
+        let g = WARM.PROFIT_STEP * Math.min(1, Math.max(-1, prof)) + (prof > 0 ? roomB : Math.min(roomB, 0));
+        if (g > 0 && runM[b] / Math.max(1, Mo.weeks) < WARM.GROW_RUN) g = 0;
+        bd.capacity = Math.min(limitOf(tables, bd, world.buildings), bd.capacity * (1 + g));
         bd.built = bd.capacity;
       });
+      newLines(world, tables, LP, room, Mo, lines);
+      movePeople(world, LP, moved);
+      runM = new Float64Array(world.buildings.length);
+      Mo = newMonth();
     }
     // year end (week % 52 = 51): money rescale, tests
     if (r.date.weekOfYear === 51) {
@@ -236,14 +483,15 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         res = testYear(yr, prev, tables);
         passRun = res.pass ? passRun + 1 : 0;
       }
+      overseasUse(world, tables, Y.use.map((x) => 52 * x / Math.max(1, Y.weeks)));
       let inj = 0;
       if (Math.abs(pi - 1) > WARM.PI_BAND) {
-        const d = rescale(world, 1 / pi);
+        const d = rescale(world, Math.min(1 + WARM.RESCALE_MAX, Math.max(1 / (1 + WARM.RESCALE_MAX), 1 / pi)), year >= from - WARM.WAGE_RESCALE_LEAD);
         d.forEach((x, n) => { injected[n] += x; inj += x; });
       }
       const uAll = yr.unemp.filter(Number.isFinite);
       history.push({ year, pi, injected: inj, test: res, unempMean: uAll.reduce((a, b) => a + b, 0) / Math.max(1, uAll.length), capTotal: yr.capTotal, capMove: yr.capMove });
-      log(`year ${year} (${dateOf(world.week - 1, WARM.START_YEAR).year}): PI ${pi.toFixed(4)}${inj ? ` rescaled (injected ${inj.toFixed(0)})` : ''}, capacity ${yr.capTotal.toFixed(0)} moved ${(100 * yr.capMove / yr.capTotal).toFixed(2)}%, jobs unemployment mean ${(100 * history.at(-1).unempMean).toFixed(1)}%`
+      log(`year ${year} (${dateOf(world.week - 1, WARM.START_YEAR).year}): PI ${pi.toFixed(4)}${inj ? ` rescaled (injected ${inj.toFixed(0)})` : ''}, capacity ${yr.capTotal.toFixed(0)} moved ${(100 * yr.capMove / yr.capTotal).toFixed(2)}%, jobs unemployment mean ${(100 * history.at(-1).unempMean).toFixed(1)}%, revenue ÷ wages ${(Y.rev / Math.max(1e-9, Y.wag)).toFixed(3)}, new lines ${lines.length - Y.lines}, heads moved ${moved.heads.toFixed(0)} (to plots ${(moved.toPlot ?? 0).toFixed(0)}), unemp range ${(100 * Math.min(...yr.unemp.filter(Number.isFinite))).toFixed(1)}-${(100 * Math.max(...yr.unemp.filter(Number.isFinite))).toFixed(1)}%, owners ${world.nations.ownersCash.reduce((a, x) => a + x, 0).toFixed(0)}`
         + (res ? ` | tests: PI ${res.piOk ? 'ok' : 'x'}, prices ${res.priceBad ? `${res.priceBad} x` : 'ok'}, capacity ${res.capOk ? 'ok' : 'x'}, jobs ${res.jobsBad ? `${res.jobsBad} states x` : 'ok'}${res.pass ? ' PASS' : ''}` : ''));
       prev = yr;
       Y = newYear();
@@ -251,7 +499,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     }
   }
   const profit52 = world.buildings.map((bd, b) => (ringY[b] ? ringY[b].reduce((a, x) => a + x, 0) : 0));
-  return { converged, sim, tables, loaded, years: history.length, history, staff, injected, profit52, ps, LP };
+  return { converged, sim, tables, loaded, years: history.length, history, staff, injected, profit52, ps, LP, lines, moved };
 }
 
 /** freeze(run) -> { tables: { name: rows }, loans: { nation: { bankLoans, service, profit } } } (s.6.4 steps 1-3). */
@@ -273,13 +521,17 @@ export function freeze(run) {
   const wB = world.buildings.map((bd, b) => (!bd.plot && !isPublic(bd) ? bd.capacity * Math.max(0, profit52[b]) : 0));
   const wN = new Float64Array(nN), loan = new Float64Array(world.buildings.length), loansN = new Float64Array(nN), profitN = new Float64Array(nN);
   world.buildings.forEach((bd, b) => { wN[world.states.nation[bd.state]] += wB[b]; if (!bd.plot) profitN[world.states.nation[bd.state]] += profit52[b]; });
+  const RATE = 0.04 + 0.02 + 0.04 * (1 - 60 / 100);          // bank rate (continent start 4%) + 3.6% (banks.loanRate)
   world.buildings.forEach((bd, b) => {
     const n = world.states.nation[bd.state];
     const banking = tables.nations.rows[n].banking !== 'banking.no_banking';   // no banks, no old loans
-    loan[b] = banking && wN[n] > 0 ? sig(WARM.LOAN_SHARE * D[n] * wB[b] / wN[n]) : 0;
+    // PROVISIONAL (Phase 10): s.6.5's own check (service <= 50% of profit) caps each building's loan. Holders' cash
+    // carries stage A's yearly rescale injections and hoards, so 0.5 x cash alone gave loans whose service was 2-40x
+    // the year's profit, and the game closed half the capacity in its first year (firm defaults from month 6).
+    const cap = WARM.SERVICE_SHARE * Math.max(0, profit52[b]) / (RATE + 0.10);
+    loan[b] = banking && wN[n] > 0 ? sig(Math.min(WARM.LOAN_SHARE * D[n] * wB[b] / wN[n], cap)) : 0;
     loansN[n] += loan[b];
   });
-  const RATE = 0.04 + 0.02 + 0.04 * (1 - 60 / 100);          // bank rate (continent start 4%) + 3.6% (banks.loanRate)
   const loans = {};
   for (let n = 0; n < nN; n++) loans[nid(n)] = { bankLoans: loansN[n], service: (RATE + 0.10) * loansN[n], profit: profitN[n] };
   // (3) tables

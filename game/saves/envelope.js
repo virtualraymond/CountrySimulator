@@ -11,8 +11,9 @@ import { createWorld, dateOf, STATE_SHAPE_VERSION } from '../core/state.js';
 import { remapBuildings } from '../core/production.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
+import { createSim } from '../core/tick.js';
 import { encodeValue, decodeValue } from './codec.js';
-import { SAVE_VERSION, MIGRATIONS, SaveError, migrate } from './migrations.js';
+import { SAVE_VERSION, MIGRATIONS, SaveError, migrate, fillMissing, newGameFlags } from './migrations.js';
 
 export { SAVE_VERSION, SaveError };
 export const SAVE_FORMAT = 'lon-save';
@@ -106,7 +107,8 @@ export function checkEnvelope(env, maxVersion = SAVE_VERSION) {
 
 /**
  * openEnvelope(envelope, { tables, tablesHash, migrations, target }) -> { sim, notes }
- * notes are alert-strip items: { kind: 'save-migrated' | 'tables-changed' | 'ids-removed' | 'ids-added', ... }.
+ * notes are alert-strip items: { kind: 'save-migrated' | 'tables-changed' | 'ids-removed' | 'ids-added' | 'save-filled', ... }
+ * ('save-filled': sections or fields the save did not have, filled with a new game's values; paths lists them).
  * migrations/target are for tests; the game uses the defaults.
  */
 export function openEnvelope(envelope, { tables, tablesHash = null, migrations = MIGRATIONS, target = SAVE_VERSION } = {}) {
@@ -128,6 +130,13 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (ID_TABLES.some((t) => !sameList(cur.ids[t], nowIds[t]))) {
     world = remapWorld(world, cur.ids, tables, notes);
   }
+
+  // Sections and fields added after this save was made: a new game's values on these tables (REVIEW-W2 item 6).
+  // The new game uses its own random streams (from the save's seed); the loaded sim keeps the saved streams.
+  if (!isObj(world)) bad('world state missing');
+  const fresh = createSim({ tables, tablesHash, seed: cur.seed, startYear: world.startYear, ...newGameFlags(world) }).world;
+  const filled = fillMissing(world, fresh);
+  if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
 
   checkShape(world, tables);
 

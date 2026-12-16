@@ -296,7 +296,8 @@ function onFocusOut() { setTimeout(render, 0); }
 export function mount(el, ctx) {
   ensureCss();
   ctxRef = ctx; lastHtml = ''; lastSnap = ctx.store?.snap ?? null;
-  const want = ctx.args?.tab;
+  // P10 final check: alert levers and the top-bar dial ask for tab 'credit'; the tab's id is 'central'
+  const want = ctx.args?.tab === 'credit' ? 'central' : ctx.args?.tab;
   if (want && tabById(want)) tabId = want;
   el.innerHTML = `<section class="money" data-screen="money"></section>`;
   root = el.firstElementChild;
