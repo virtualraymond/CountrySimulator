@@ -19,6 +19,8 @@ import * as firms from './finance/firms.js';
 import { HOOKS, INCOME } from './hooks.js';
 import { dig } from './map/reserves.js';
 import * as fiscalTaxes from './fiscal/taxes.js';
+import { serviceDue } from './finance/banks.js';
+import { P10, depositShare, labourParams } from './labour/params.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -256,6 +258,7 @@ export function beginWeek(ctx) {
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
+    a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
@@ -457,6 +460,7 @@ function plotSell(ctx, book, b, g, ratio) {
     world.flows.made[i] += made;
     bd.acct.made += made;
     eaten = Math.min(made, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
+    if (made - eaten <= 1e-9 * made) eaten = made;      // Σ of the groups' shares: no float crumbs offered for sale
     if (eaten > 0) {
       stocks.takeHeld(world, tables, bd, g, eaten);
       world.flows.used[i] += eaten;
@@ -547,16 +551,18 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
 }
 
 /**
- * settle(ctx): end of the clearing stage, each building (dense order):
- *   acct.profit = revenue - wages - inputs - upkeep;
- *   buffer = 4 x (this week's wages + inputs + upkeep);
- *   cash > buffer: pay the excess building -> OWNERS[nation of state] ("payout", routine, no reason);
- *   cash < 0: OWNERS -> building to bring cash to 0; owners may go negative in Phase 1 (alert 'owners-overdrawn'
- *   at each month end for each nation still below 0; Phase 3 credit replaces this).
- * Reason 'cover' once a month (month end) per building covered that month, amount = the month's covers,
- * because loss = the month's summed weekly losses in covered weeks (reasons are never weekly, CONTRACTS s.6).
- * The month's running totals live in building.coverMonth / lossMonth (added on first cover; the lead should
- * add `coverMonth: 0, lossMonth: 0` to makeBuilding so every record has the same shape).
+ * settle(ctx): end of the clearing stage, each building in dense order (P10 s.6.1, owner decisions Q2 and Q4 of
+ * 16 Dec 2026; replaces the 4-week buffer payout):
+ *   costs = wages + inputs + upkeep; acct.profit = revenue - costs; revE / costE EMAs (MARGIN_EMA); R* = RES_WEEKS x costE;
+ *   month end (fiscal): buildingTax, tax_b = what it paid; svc = Σ banks.serviceDue of the building's loans (0
+ *   without finance); π_net = profit - svc - tax_b;
+ *   avail = cash - svc < 0: the owners (treasury for a state-owned building) pay -avail in: a negative dividend
+ *   (reference rule, owner Q2: no overdraft, arrears or default path for buildings; the pool may go below 0);
+ *   else dividend = max((1 - k) x π_net if π_net > 0, avail - R*) clamped to [0, avail], k = the share that fills an
+ *   empty reserve in 26 / 52 / 78 weeks at return 25% / 15% / 5% (profit ÷ costs), within 25-50% (reference).
+ *   acct.dividend (negative = paid in by the owners), acct.retained = π_net - dividend, acct.svc = svc.
+ * Reasons: 'finance' reserve_low / reserve_full on the reserve share crossing 0.5 down / 1.0 up; 'cover' once a month
+ * per building whose owners paid in that month. Alert 'owners-overdrawn' at month end for every nation below 0.
  */
 export function settle(ctx) {
   const { world, tables } = ctx;
@@ -571,23 +577,49 @@ export function settle(ctx) {
     // Average weekly sales of the main output (the glut rule in plan reads it next week).
     const sold = a.mainSold ?? 0;
     bd.sales = bd.sales == null ? sold : bd.sales + GLUT.SALES_EMA * (sold - bd.sales);
+    if (bd.revE == null || bd.costE == null) { bd.revE = a.revenue; bd.costE = costs; }
+    else { bd.revE += P10.MARGIN_EMA * (a.revenue - bd.revE); bd.costE += P10.MARGIN_EMA * (costs - bd.costE); }
+    const Rs = P10.RES_WEEKS * Math.max(0, bd.costE);
+    let tax = 0;
     if (world.fiscal) {                               // P5-budget: land / profit tax on the month's profit
       bd.profitMonth = (bd.profitMonth ?? 0) + a.profit;
-      if (monthEnd) fiscalTaxes.buildingTax(ctx, b);  // month end, before the cash checks (BUILDING -> TREASURY)
+      if (monthEnd) { const c0 = bd.cash; fiscalTaxes.buildingTax(ctx, b); tax = c0 - bd.cash; }
     }
-    const buffer = BUFFER_WEEKS * costs;
-    if (bd.cash > buffer) {
-      const own = world.fin ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n }; // Phase 3: state-owned after a sale
-      const payout = bd.cash - buffer;
-      pay(world, HOLDER.BUILDING, b, own.type, own.id, payout);
-      if (own.type === HOLDER.OWNERS) HOOKS.noteIncome(world, INCOME.UPPER, own.id, payout);
-    } else if (bd.cash < 0) {
-      // Phase 3 (finance on): owners (never below 0) -> overdraft -> arrears (core/finance/CONTRACTS.md s.2 clearing 5)
-      const amount = world.fin ? firms.cover(ctx, b, -bd.cash) : -bd.cash;
+    let svc = 0;
+    if (world.fin && world.credit) for (const id of bd.loanIds ?? []) { const l = firms.loanById(world, id); if (l) svc += serviceDue(world, tables, l); }
+    const net = a.profit - svc - tax;
+    const own = world.fin ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n };
+    const avail = bd.cash - svc;
+    let div = 0;
+    if (avail < 0) {
+      const amount = world.fin ? firms.cover(ctx, b, -avail) : -avail;
       if (!world.fin) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
+      div = -amount;
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + a.profit;
+    } else {
+      const roi = bd.costE > 0 ? (bd.revE - bd.costE) / bd.costE : 0;
+      if (net > 0) div = (1 - depositShare(Rs, net, roi)) * net;
+      div = Math.min(Math.max(div, avail - Rs, 0), avail);
+      const c0 = bd.cash;
+      if (div > 0) {
+        pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
+        if (own.type === HOLDER.OWNERS) HOOKS.noteIncome(world, INCOME.UPPER, own.id, div);
+      }
+      const W = world.labour?.wk;                     // P10 s.12.3 statistics for the 'employment' check and the keys
+      if (W) {
+        const want = Math.min(Math.max(net > 0 ? (1 - depositShare(Rs, net, roi)) * net : 0, avail - Rs, 0), avail);
+        W.splitErr = Math.max(W.splitErr ?? 0, Math.abs((c0 - bd.cash) - want));
+        if (world.week - (bd.opened ?? -52) >= 1 && bd.cash > Rs + svc + 1e-9 * Math.max(1, Rs)) W.overCap = (W.overCap ?? 0) + 1;
+      }
     }
+    a.dividend = div; a.retained = net - div; a.svc = svc;
+    const res = Rs > 0 ? bd.cash / Rs : 0, last = bd.resNote ?? res;   // first settle: no crossing
+    if ((last >= P10.RES_RIDE && res < P10.RES_RIDE) || (last < 1 && res >= 1)) {
+      ctx.reason({ kind: 'finance', actor: { type: 'building', id: bd.id }, act: res < P10.RES_RIDE ? 'reserve_low' : 'reserve_full',
+        amount: res, because: [{ factor: 'margin', value: bd.revE > 0 ? (bd.revE - bd.costE) / bd.revE : -1 }, { factor: 'costs_week', value: bd.costE }] });
+    }
+    bd.resNote = res;
     if (monthEnd && bd.coverMonth > 0) {
       ctx.reason({
         kind: 'finance', actor: { type: 'owners', id: tables.nations.rows[n].id }, act: 'cover',
@@ -605,8 +637,9 @@ export function settle(ctx) {
 }
 
 /**
- * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1): dues = min(revenue, dues x made x price) BUILDING ->
- * OWNERS[n]; the rest of the plot's cash -> HOUSEHOLDS[s, cottagers] by plain pay (not income: V_plot counted it).
+ * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1, P10 s.8.3): dues = min(revenue, dues x made x price)
+ * BUILDING -> OWNERS[n]; the rest of the plot's cash -> HOUSEHOLDS[s, g] by each group's plot share (plain pay, not
+ * income: V_g counted it); without plot workers, all to the Cottagers.
  */
 function settlePlot(ctx, b) {
   const { world, tables } = ctx;
@@ -616,7 +649,18 @@ function settlePlot(ctx, b) {
   const dues = Math.min(a.revenue, households.duesOf(world, s) * a.made * price);
   if (dues > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, Math.min(dues, Math.max(0, bd.cash)));
   const co = households.cottagersOf(tables);
-  if (bd.cash > 0 && co >= 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * households.nProfOf(world) + co, bd.cash);
+  if (!(bd.cash > 0) || co < 0) return;
+  const nP = households.nProfOf(world), LP = labourParams(tables);
+  const sh = households.plotShares(world, tables, LP, s, ctx.scratch.lab?.coOwn?.[s] ?? 0);
+  let last = -1, tot = 0;
+  for (let p = 0; p < nP; p++) if (sh[p] > 0) { last = p; tot += sh[p]; }
+  if (last < 0) { pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + co, bd.cash); return; }
+  const cash = bd.cash;
+  for (let p = 0; p < nP; p++) {
+    if (!(sh[p] > 0)) continue;
+    const x = p === last ? bd.cash : cash * sh[p] / tot;
+    if (x > 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + p, x);
+  }
 }
 
 /**

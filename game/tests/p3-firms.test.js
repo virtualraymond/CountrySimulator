@@ -62,23 +62,23 @@ test('initFirm: vintage -1, book = capacity x unit build cost at base prices (te
   assert.deepEqual([b.loanIds, b.arrearsWeek, b.missedMonths, b.lossWeeks, b.mothballed, b.closed], [[], -1, 0, 0, false, false]);
 });
 
-test('cover: owners pay down to 0, never below; No banking keeps the Phase 1 cover', async () => {
+test('cover (P10 owner Q2, reference rule): the owners pay the whole loss in (pool may go below 0), no overdraft or arrears', async () => {
   const { world, ctx, bi } = await setup();
   const b = bi('t5_a0:mill'), bd = world.buildings[b], n = world.states.nation[bd.state];
   world.nations.ownersCash[n] = 100;
   bd.cash = -250;
   const m0 = moneyTotal(world);
   const got = firms.cover(ctx, b, 250);
-  assert.equal(world.nations.ownersCash[n], 0);          // owners never below 0
-  assert.ok(got >= 100 && got <= 250);
-  if (got < 250) assert.equal(bd.arrearsWeek, world.week); // the rest is arrears (no overdraft from the stub banks)
-  close(moneyTotal(world) - m0, got - 100, 1e-12);               // only an overdraft (LEND) may create money
-  // No banking: no bank can hold arrears, owners cover all (may go below 0)
-  world.nations.banking[n] = 0;
+  close(got, 250);
+  close(bd.cash, 0);
+  close(world.nations.ownersCash[n], -150);             // negative dividend: the pool goes below 0 (its own limit)
+  assert.notEqual(bd.arrearsWeek, world.week);          // no arrears path for buildings
+  close(moneyTotal(world), m0, 1e-12);                  // no bank money: a plain transfer
+  world.nations.banking[n] = 0;                         // No banking: the same rule
   bd.cash = -50;
   close(firms.cover(ctx, b, 50), 50);
   close(bd.cash, 0);
-  assert.ok(world.nations.ownersCash[n] < 0);
+  close(world.nations.ownersCash[n], -200);
 });
 
 test('weekly: 26 loss weeks -> mothball (run 0); idle under 40% of built -> scrap', async () => {

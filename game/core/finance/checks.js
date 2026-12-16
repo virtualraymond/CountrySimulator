@@ -64,7 +64,9 @@ export const bankBalanceCheck = {
 
 /**
  * 'loan-book': per nation, banks.loans = principal + arrears of its home loan records; banks.foreign = its records
- * abroad x fx minus interbank debts it owes; bondsHeld / foreignBonds = bank-held bond faces (home / abroad x fx).
+ * abroad x fx minus interbank debts it owes minus gold owed overseas (bullion.owed ÷ par: currency.shipMetal, a vault
+ * short of gold paying overseas, documented there as a negative foreign claim); bondsHeld / foreignBonds = bank-held
+ * bond faces (home / abroad x fx).
  */
 export const loanBookCheck = {
   id: 'loan-book',
@@ -80,6 +82,8 @@ export const loanBookCheck = {
       else abroad[L.bank] += owed * fx(world, L.cur, L.bank);
       if (ib) abroad[L.bId] -= owed * fx(world, L.cur, L.bId);
     }
+    const owed = world.continent?.bullion?.owed;
+    if (owed) for (let n = 0; n < nN; n++) abroad[n] -= owed[n] / world.nations.par[n];
     for (const b of world.credit.bonds) {
       if (b.holderType === 'owners') continue;
       if (b.holder === b.issuer) bh[b.holder] += b.face; else bf[b.holder] += b.face * fx(world, b.issuer, b.holder);

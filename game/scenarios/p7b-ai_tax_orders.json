@@ -22,8 +22,8 @@
     { "name": "head tax (hated by no group) never cut", "expect": "fiscal.rate[t5_a][head] == 0.25 always" },
     { "name": "Cabinet campaign issued at week 0", "expect": "reasons.ai.campaign == 1 at week 0" },
     { "name": "the campaign starts at P5 next week", "expect": "reasons.law.campaign == 1 at week 1" },
-    { "name": "t5_b deficit: head tax +5 points (gap-sized step, cap 5) after 4 short weeks", "expect": "fiscal.rate[t5_b][head] == 0.30 at week 4" },
-    { "name": "t5_b deficit: next step one quarter later", "expect": "fiscal.rate[t5_b][head] == 0.35 at week 17" },
+    { "name": "t5_b deficit: head tax +1 point (gap-sized step; P10: the week-3 gap is smaller against the head-tax base, was +5 to 0.30) after 4 short weeks", "expect": "fiscal.rate[t5_b][head] == 0.26 at week 4" },
+    { "name": "t5_b deficit: next step one quarter later (+5, the cap: 0.31; was 0.35)", "expect": "fiscal.rate[t5_b][head] == 0.31 at week 17" },
     { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
   ],
   "ledger": "all"

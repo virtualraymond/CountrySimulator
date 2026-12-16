@@ -3,7 +3,7 @@
 // core helper (riskPremium / premiumOf, loanRate, lendingRoom, failureCut, lolrNeed, bondRate).
 
 import { line, info, ledger, idx } from './lines.js';
-import { premiumOf, riskPremium, defaults30, bondRate, BOND } from '../../core/finance/bonds.js';
+import { premiumOf, riskPremium, defaults30, bondRate, BOND, reservesOf, creditLimit } from '../../core/finance/bonds.js';
 import { PHASE_IDS, BANK, RATIOS, loanRate, lendingRoom, failureCut, bankRateOf, reservesValue, lendBook } from '../../core/finance/banks.js';
 import { lendGrowth, lolrNeed, capitalRatio, CB } from '../../core/finance/centralbank.js';
 import { INVEST } from '../../core/finance/investment.js';
@@ -11,7 +11,7 @@ import { healthOf } from '../snapshot.js';
 
 const PART_LABEL = { base: 'Base', debt_level: 'Debt level (against revenue)', past_default: 'Past defaults',
   low_conf: 'Low confidence', standard: 'Monetary standard', politics: 'Politics (exchange mood)',
-  debt_step: 'Debt step (1 point per 0.1 × output above 0.5)' };
+  debt_step: 'Debt step (1 point per 0.1 × output above the credit limit: 0.5 × output + building reserves)' };
 const PART_ICON = { base: 'coin', debt_level: 'treasury', past_default: 'broken-bank', low_conf: 'gauge', standard: 'gold', politics: 'ig', debt_step: 'warning' };
 
 const needFin = (w) => { if (!w.fin || !w.banks) throw new Error('explain: finance is off in this game'); };
@@ -34,10 +34,13 @@ function debt(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   const N = w.nations, d = N.debt?.[n] ?? 0, out = N.outputYear?.[n] ?? 0;
   const x = out > 0 ? d / out : null;
+  // P10 owner Q4: bonds get dearer above the credit limit = 0.5 x output + the nation's building reserves
+  const R = reservesOf(w, n), lo = out > 0 ? creditLimit(out, R) / out : BOND.CEILING;
   return { id, title: `Debt against output: ${t.nations.rows[n].id}`, icon: 'treasury', unit: 'ratio', value: x, sum: false,
-    lines: [info('debt', 'Debt (bonds outstanding)', 'scroll', d, { unit: 'money' }), info('output', '÷ yearly output', 'gdp', out, { unit: 'money' })],
-    bandBar: { lo: BOND.CEILING, hi: BOND.CRISIS, at: x }, spark: { field: 'debtRatio', axis: 'N', index: n },
-    hint: x == null ? 'No output recorded yet.' : x >= BOND.CRISIS ? 'Tax crisis risk.' : x >= BOND.CEILING ? 'Bonds get dearer.' : undefined,
+    lines: [info('debt', 'Debt (bonds outstanding)', 'scroll', d, { unit: 'money' }), info('output', '÷ yearly output', 'gdp', out, { unit: 'money' }),
+      info('reserves', 'Building reserves (raise the credit limit)', 'coin', R, { unit: 'money' })],
+    bandBar: { lo, hi: Math.max(lo, BOND.CRISIS), at: x }, spark: { field: 'debtRatio', axis: 'N', index: n },
+    hint: x == null ? 'No output recorded yet.' : x >= BOND.CRISIS ? 'Tax crisis risk.' : x >= lo ? 'Bonds get dearer.' : undefined,
     links: [`bond:${t.nations.rows[n].id}`] };
 }
 
@@ -179,7 +182,7 @@ const PREVIEWS = {
   bondIssue(env, { nation, amount }) {
     const w = env.sim.world, n = nb(env, nation), N = w.nations;
     const p = riskPremium({ debt: N.debt[n] + amount, revenue: N.revenueYear[n], output: N.outputYear[n],
-      defaults30: defaults30(w, n), conf: w.banks.conf[n], standard: N.standard?.[n] ?? 2 });
+      defaults30: defaults30(w, n), conf: w.banks.conf[n], standard: N.standard?.[n] ?? 2, reserves: reservesOf(w, n) });
     const x = N.outputYear[n] > 0 ? (N.debt[n] + amount) / N.outputYear[n] : null;
     const x0 = N.outputYear[n] > 0 ? N.debt[n] / N.outputYear[n] : null;
     return { title: 'Bond issue', icon: 'scroll', lines: [info('rate', 'Rate of the new bond', 'coin', bondRate(bankRateOf(w, n), p.total), { unit: 'pct' }),

@@ -99,8 +99,8 @@
       "expect": "sites.started >= 2 by week 3"
     },
     {
-      "name": "the banks lend (sites draw their credit lines once the 20% equity is spent)",
-      "expect": "banks.loans[t5_a] > 5000 by week 51"
+      "name": "the banks lend (sites draw their credit lines once the 20% equity is spent; P10: the owners equity lasts longer (lower wages and site costs), so the draws start at week 46, not 33: > 500, was > 5,000)",
+      "expect": "banks.loans[t5_a] > 500 by week 51"
     },
     {
       "name": "the loan book grows month on month at the end",

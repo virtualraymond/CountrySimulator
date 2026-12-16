@@ -20,6 +20,7 @@ import * as migration from '../pop/migration.js';
 import * as abroad from '../pop/abroad.js';
 import * as expect from '../pop/expect.js';
 import { legGraph } from '../trade/legs.js';
+import { fitStaff } from '../labour/market.js';
 
 function nationArg(ctx, cmd) {
   const n = ctx.tables.nations.index.get(cmd.nation);
@@ -112,6 +113,7 @@ export function runPopulation(ctx) {
   expect.month(ctx, I, mf, date);
   // 9. totals, report rows, accumulators
   syncTotals(world);
+  fitStaff(ctx);                                                    // P10: staff stocks never above the people
   const fl = world.flows.pop;
   for (let s = 0; s < S; s++) {
     for (let c = 0; c < NCOL_FLOW; c++) {

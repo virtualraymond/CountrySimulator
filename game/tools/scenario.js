@@ -46,6 +46,7 @@ import './scenario-keys/p6paths.js';
 import './scenario-keys/p7.js';
 import './scenario-keys/p8.js';
 import './scenario-keys/p9.js';
+import './scenario-keys/p10.js';
 
 // Fixed axes of later phases (specs/INDEX.md s.3): ids in the order of the typed arrays that use them.
 export const AGE_IDS = Object.freeze(['child', 'work', 'old']);                                   // P4-population
@@ -894,11 +895,13 @@ export async function loadScenarioFile(arg) {
 }
 
 /**
- * runScenarioSpec(spec, { seed, years }) -> { pass, text, expectations, ledger, breaks, notes }
+ * runScenarioSpec(spec, { seed, years, onStart, onWeek }) -> { pass, text, expectations, ledger, breaks, notes, sim }
+ * onStart(run) after the start block and onWeek(run, out) after each week's sample (tools/warmup.js stage B reads the
+ * world through them; they must not change it).
  * Weeks are absolute from 0. An event at week W is applied before week W runs. "week N" in an expectation is the
  * world after week N ran; week -1 (start) is the world after the start block.
  */
-export async function runScenarioSpec(spec0, { seed, years } = {}) {
+export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWeek = null } = {}) {
   const spec = { ...DEFAULTS, ...spec0, ...(seed !== undefined ? { seed } : {}), ...(years !== undefined ? { years } : {}) };
   checkScenario({ name: spec.name ?? 'scenario', map: spec.map, years: spec.years, seeds: [spec.seed], acts: [], checks: [] });
   const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fallbackMap: spec.fallbackMap });
@@ -929,6 +932,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
   // start block (week 0, before anything runs); the injected totals restart after it: it IS the starting point
   applyBlock(run, spec.start, 'start');
   for (const p of PLUGINS) if (p.afterStart) p.afterStart(run);
+  onStart?.(run);
   run.inj = { money: 0, goods: new Float64Array(nCells) };
   run.fin = finZero();
   const startMoney = moneyTotal(sim.world);
@@ -1006,6 +1010,7 @@ export async function runScenarioSpec(spec0, { seed, years } = {}) {
     for (const a of sim.world.alerts.slice(alertSeen)) run.alertCount.set(a.kind, (run.alertCount.get(a.kind) ?? 0) + 1);
     alertSeen = sim.world.alerts.length;
     sample(run);
+    onWeek?.(run, out);
     const every = pr.every ?? 'monthly';
     if (fields.length && (every === 'weekly' || (every === 'monthly' && out.date.monthEnd) || (Array.isArray(every) && every.includes(w)))) {
       rows.push({ w, date: out.date, vals: fields.map((f) => run.hist.get(f.path).v.at(-1)) });

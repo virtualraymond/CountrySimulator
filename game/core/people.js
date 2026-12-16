@@ -107,7 +107,7 @@ function weightsOf(world, s, basis) {
     for (let p = 0; p < nP; p++) {
       const g = o + p;
       if (basis === 'cash') w[p] = Math.max(0, H.cash[g]);
-      else if (basis === 'jobless') w[p] = L.wp[p] ? Math.max(0, L.supply[g] - H.employed[g]) : 0;
+      else if (basis === 'jobless') w[p] = L.wp[p] ? Math.max(0, L.supply[g] - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0)) : 0;
       else if (basis === 'wages') w[p] = L.wp[p] ? L.wage[g] * H.employed[g] : 0;
       else w[p] = Math.max(0, H.heads[g]);
     }
@@ -147,14 +147,24 @@ export function hhPayOut(world, s, toType, toId, amount, basis) {
   return paid;
 }
 
-/** wageShock(world, s, mult): wage of every wage profession in s (and its month-start cap) x mult (strikes, lockouts; R23). */
+/**
+ * wageShock(world, s, mult): strikes, lockouts (R23; P10 s.5.4): bw of every private building in s x mult, outside the
+ * cooldown, and the derived wage of every wage profession in s with it (servants' month-start cap too).
+ */
 export function wageShock(world, s, mult) {
   const L = world.labour, nP = nProfOf(world);
+  for (const bd of world.buildings) {
+    if (bd.plot || bd.state !== s || bd.ownerType === HOLDER.TREASURY || !(bd.wage > 0)) continue;
+    bd.wage *= mult;
+  }
   for (let p = 0; p < nP; p++) {
     if (!L.wp[p]) continue;
     L.wage[s * nP + p] *= mult; L.wageMonth[s * nP + p] *= mult;
   }
 }
+
+/** onPlot(world, s) -> su of wage workers working the family plots of s (P10 s.8.4: at work, not jobless). */
+export const onPlot = (world, s) => world.households.onPlotS?.[s] ?? 0;
 
 /** isHuman(world, n) -> n is the player's nation (world.setup.player; R10). */
 export const isHuman = (world, n) => n === world.setup?.player;

@@ -41,6 +41,83 @@ export const WAGE_BOARDS_SHARE = 0.03;
 /** Law mirror defaults (R8): created by initPeople if P5-politics has not. */
 export const LAW_DEFAULTS = Object.freeze({ landTenure: 2, combination: 0, hours: 0 });
 
+// ---- P10 (specs/P10-employment.md; its OWNER DECISION block of 16 Dec 2026 overrides the body: "use the Victoria 3
+// rule"). Per-building wages, staff stocks, reserves and dividends, wealth levels, family plots. Reference values are
+// the reference game's mechanics (numbers only, nothing else copied); our own numbers are marked "own" with the reason
+// (only where units force it, owner rule).
+export const P10 = Object.freeze({
+  MARGIN_EMA: 0.25,          // own (spec s.2): margins from one week's clearing are noisy; ~4-week EMA = the cooldown
+  M_RAISE: 0.20, M_HIRE: 0.15, M_CUT: 0.10,      // reference profit bands
+  WAGE_STEP: 0.10,           // reference: a wage moves at most ~10% a week (owner: reference value, cooldown + bands guard)
+  COOL: 4,                   // own (spec s.2, kept by the owner as the oscillation guard): weeks between cost actions
+  NEW_FREEZE: 2,             // reference: no wage change in a building's first 2 weeks
+  NEW_AGE: 13,               // own (spec s.2): our buildings are aggregates, so "under 10 workers always hire" becomes
+                             // "a new vintage hires for a quarter whatever its margin and is exempt from cuts"
+  RHO_RAISE: 0.90,           // reference: raise when workers' wealth is at or below 0.9 x target (owner Q3)
+  RHO_CUT: 1.20,             // reference: cut wages only when workers are at or above 1.2 x target (owner Q3)
+  RHO_LAYOFF: 0.66,          // reference: lay off only at or below 0.66 x target; between the bands: neither (owner Q3)
+  WAGE_TARGET: 0.67,         // reference: buildings target 2/3 of the expected living standard (owner Q6)
+  RAISE_EMP: 0.5,            // reference: raise for unfilled jobs only while employment < 50% of full staff
+  BW_MIN: 0.5,               // own (spec s.2): absolute floor = 0.5 x the state's start Farmhand wage
+  LAYOFF_STEP: 0.05, NO_HIRE: 4,                 // reference
+  EXCESS_BAND: 0.05,         // own (spec s.2): glut lay-offs only above 1.05 x need
+  HIRE_MIN: 0.01, HIRE_MAX: 0.10, HIRE_START: 0.05, HIRE_ADAPT: 0.01, // reference hiring range and its weekly step
+  HIRE_OK: 0.90, HIRE_FAIL: 0.50,                // own (spec s.2): what counts as a filled / failed request
+  RES_HIRE: 0.75, RES_HIRE_EMP: 0.5,             // reference: hire on reserves above 75% while employment < 50%
+  JOB_SWITCH: 1.10,          // reference: a worker changes job (plot included) only for >= 10% more income (owner Q5)
+  POACH_MAX: 0.02,           // own (spec s.2): a line loses at most 2% of its staff a week to job switches (poaching,
+                             // and quits to a plot, owner Q5): bounds a wage war and a rush to the plots
+  RES_WEEKS: 4,              // own (spec s.2; units): the reserve cap is 4 weeks of costs (the old payout buffer)
+  RES_RIDE: 0.5,             // reference: above half a reserve a losing building does not cut costs
+  DEP_MIN: 0.25, DEP_MAX: 0.50,                  // reference: owners deposit 25-50% of profit into the reserve
+  ROI_HIGH: 0.25, ROI_MED: 0.15, ROI_LOW: 0.05,  // reference: return = profit / costs bands of the fill time
+  FILL_HIGH: 26, FILL_MED: 52, FILL_LOW: 78,     // reference: weeks to fill the reserve at high / medium / low return
+  // Owner decision 16 Dec 2026: 99 levels as in the reference game (one step changes a poor group's spending by ~4-6%,
+  // was 10-15% at 40 levels). λ (basket position 0..4) = wl ÷ WL_PER, WL_PER = 99 / 4 = 24.75 levels a table basket
+  // (the four baskets sit at wl 24.75 / 49.5 / 74.25 / 99).
+  WL_MAX: 99, WL_PER: 24.75,
+  WL_EMA: 0.25,              // own (spec s.2): spendable income smoothed over ~4 weeks before levels move
+  CLIMB: 1.02, HOLD: 0.98, UP_K: 0.2, DOWN_K: 0.1, DEEP: 0.75, DEEP_K: 0.5,   // reference level steps
+  // Expected living standard (owner Q6): reference = strata base 5 / 10 / 15 + 5 x literacy, on a scale whose starving
+  // line is 5 and struggling line 10. Own (units): our Subsistence basket (λ 1) is the starving line and Basic (λ 2)
+  // the struggling line, so the bases are λ 1 / 2 / 3 + λ 1 x literacy, in levels x WL_PER (24.75): lower 24.75, middle
+  // 49.5, upper 74.25, + 24.75 x literacy (the same baskets as at 40 levels; fractional on purpose, rho is a ratio).
+  EXP_STRATA: Object.freeze({ lower: 24.75, middle: 49.5, upper: 74.25 }), EXP_LIT: 24.75,
+  PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
+  PLOT_BASE: 0.10, PLOT_CAP: 4,                  // own (spec s.2): plot land of a rural state, hard cap 4 x P0
+  RURAL_SHARE: 0.5,                              // own (spec s.2)
+});
+/** Strata per profession (expected living standard, owner Q6); reference: labourers / machinists lower, clerks /
+ * shopkeepers / engineers middle, owners upper. Our mechanics (fitters, smiths) sit with the reference machinists. */
+const STRATA = {
+  cottagers: 'lower', farmhands: 'lower', servants: 'lower', hands: 'lower', operatives: 'lower', mechanics: 'lower',
+  bookkeepers: 'middle', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
+};
+
+/** expectedWl(LP, p, lit) -> expected wealth level of profession p at literacy lit (owner Q6; 0..WL_MAX). */
+export function expectedWl(LP, p, lit) {
+  const base = P10.EXP_STRATA[LP.strata[p]] ?? P10.EXP_STRATA.lower;
+  return Math.min(P10.WL_MAX, base + P10.EXP_LIT * Math.max(0, Math.min(1, lit)));
+}
+
+/** fillWeeks(roi) -> weeks to fill a reserve at return roi = profit / costs (reference: 26 / 52 / 78, interpolated). */
+export function fillWeeks(roi) {
+  if (roi >= P10.ROI_HIGH) return P10.FILL_HIGH;
+  if (roi <= P10.ROI_LOW) return P10.FILL_LOW;
+  if (roi >= P10.ROI_MED) return P10.FILL_MED + (P10.FILL_HIGH - P10.FILL_MED) * (roi - P10.ROI_MED) / (P10.ROI_HIGH - P10.ROI_MED);
+  return P10.FILL_LOW + (P10.FILL_MED - P10.FILL_LOW) * (roi - P10.ROI_LOW) / (P10.ROI_MED - P10.ROI_LOW);
+}
+
+/**
+ * depositShare(reserveCap, profit, roi) -> share of this week's net profit kept in the reserve (reference): the share
+ * that fills an empty reserve in fillWeeks(roi) weeks, clamped to 25-50% of the profit.
+ */
+export function depositShare(cap, profit, roi) {
+  if (!(profit > 0)) return P10.DEP_MIN;
+  const k = cap / (fillWeeks(roi) * profit);
+  return Math.min(P10.DEP_MAX, Math.max(P10.DEP_MIN, k));
+}
+
 // Board per hired servant (goods.md: £0.68 a month): staple 1.1 rations, lodging 0.5 places, per su per month.
 export const BOARD_STAPLE = 1.1;
 export const BOARD_LODGING = 0.5;
@@ -114,6 +191,7 @@ export function labourParams(tables) {
   const PART = f64(), PW = f64(), LADDER = f64(), RATE = f64();
   const BLINE = new Int8Array(nP);           // 0 none, 1 C0, 2 C1, 3 zero
   const WP = new Uint8Array(nP), TOWN = new Uint8Array(nP), OWNER = new Uint8Array(nP);
+  const strata = ids.map((id) => STRATA[id] ?? 'lower');
   const BL = { none: 0, C0: 1, C1: 2, zero: 3 };
   ids.forEach((id, p) => {
     const r = PROF_ROWS[id] ?? (rows.length ? { part: 0.45, ladder: null, rate: 0, bline: 'C0', seeks: false, town: false, pw: 0.45 / 0.56 }
@@ -132,7 +210,7 @@ export function labourParams(tables) {
   const donors = ids.map((id) => (DONORS[id] ?? []).map(idx).filter((q) => q >= 0));
   const svcIds = (tables.services?.rows ?? []).map((r) => r.id);
   LP = {
-    test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, donors,
+    test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, donors, strata,
     co, fa, sv, ha, op, pr, ge,
     svCap: idx(SERVANT_CAP_PROF),                    // servants' wage cap profession (PROVISIONAL)
     generic: fa >= 0 ? fa : 0,                       // staff prof -1 (test model generic worker): Farmhands

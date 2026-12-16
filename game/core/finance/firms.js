@@ -10,6 +10,7 @@ import { HOLDER, pay, cashCell } from '../money.js';
 import { makeBuilding } from '../state.js';
 import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
+import { ensureStaff } from '../labour/market.js';
 import * as banks from './banks.js';
 import { lineOf, bookSpend, isPublicRow } from '../fiscal/budget.js';
 
@@ -173,58 +174,19 @@ export function initFirm(world, tables, b) {
 }
 
 /**
- * cover(ctx, b, amount) -> amount covered. The Phase 3 body of production.settle's cover (contract s.2):
- * owners (OWNERS[nation], or the treasury for a state-owned building) -> building up to their cash (never below 0);
- * then an overdraft (banks.newLoan kind 'overdraft', or LEND onto the existing record, up to
- * banks.overdraftLimit(this week's costs, conf) less overdrafts out); the rest stays negative and sets arrearsWeek.
- * No banking law (contract fix): no bank can hold arrears, so the owners cover the rest as in Phase 1 (may go < 0).
+ * cover(ctx, b, amount) -> amount covered (P10 s.6.2 with the owner decision Q2 of 16 Dec 2026, reference rule): a
+ * building with no reserve left passes its loss to its owners as a negative dividend: OWNERS[nation] -> building,
+ * in full (the pool may go below 0, its own limit: the owners-overdrawn alert); a state-owned building: the treasury,
+ * booked on its budget line (P5-budget s.5.4). No overdraft, arrears or default path for buildings.
  */
 export function cover(ctx, b, amount) {
   const { world } = ctx;
   if (!(amount > 0)) return 0;
   const bd = world.buildings[b];
-  const n = world.states.nation[bd.state];
   const own = ownerOf(world, bd);
-  if (world.fiscal && own.type === HOLDER.TREASURY) {
-    // P5-budget s.5.4: the treasury covers a state-owned building in full (it may go below 0: deficit bonds at 6.4),
-    // never an overdraft; booked on the building's budget line.
-    pay(world, HOLDER.TREASURY, own.id, HOLDER.BUILDING, b, amount);
-    bookSpend(world, own.id, lineOf(ctx.tables, bd), amount);
-    return amount;
-  }
-  let left = amount;
-  const c = cashCell(world, own.type, own.id);
-  const fromOwners = Math.min(left, Math.max(0, c.obj[c.key]));
-  if (fromOwners > 0) { pay(world, own.type, own.id, HOLDER.BUILDING, b, fromOwners); left -= fromOwners; }
-  if (left <= 0) return amount;
-  if (!hasBanks(world, n)) {
-    pay(world, own.type, own.id, HOLDER.BUILDING, b, left);
-    return amount;
-  }
-  const a = bd.acct;
-  const limit = banks.overdraftLimit(a.wages + a.inputs + a.upkeep, confOf(world, n));
-  const od = overdraftOf(world, bd);
-  const room = Math.max(0, limit - owed(od));
-  // the bank's own room and the post-failure freeze bind an existing overdraft too (newLoan tests them for new ones)
-  const B = world.banks;
-  const bankRoom = B && world.week >= B.freezeUntil[n] ? Math.max(0, B.room[n]) : 0;
-  const want = Math.min(left, room, bankRoom);
-  if (want > 0) {
-    let got = 0;
-    if (od) {
-      got = banks.bankOp(ctx, n, banks.OP.LEND, HOLDER.BUILDING, b, want, od) || 0;
-      B.room[n] -= got;
-    } else {
-      const loan = banks.newLoan(ctx, {
-        bank: n, kind: 'overdraft', bType: HOLDER.BUILDING, bId: b, principal: want,
-        rate: banks.loanRate(banks.bankRateOf(world, n), confOf(world, n)),
-      });
-      if (loan) { got = want; (bd.loanIds ??= []).push(loan.id); }
-    }
-    left -= Math.min(left, got);
-  }
-  if (left > 0) bd.arrearsWeek = world.week;
-  return amount - left;
+  pay(world, own.type, own.id, HOLDER.BUILDING, b, amount);
+  if (world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), amount);
+  return amount;
 }
 
 /** monthArrears(world, bd, monthStart) -> true when the building had arrears this month or still owes arrears. */
@@ -398,6 +360,7 @@ export function openVintage(ctx, i) {
     bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
     if (isPublicRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
   }
+  if (world.labour?.wage) ensureStaff(world, tables, bd, world.week);   // P10 s.3.1: bw at today's state wages, staff 0
   const loan = loanById(world, site.loanId);
   if (loan) {
     loan.kind = 'term'; loan.bType = HOLDER.BUILDING; loan.bId = b;

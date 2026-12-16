@@ -1,0 +1,20 @@
+{
+  "about": "P10 s.13 loss lay-off (owner bands Q3: lay off only at rho <= 0.66, so the spec's pin rho 0.80 becomes 0.60): t5_a1:ironworks pinned margin 0.05, rho 0.60, reserve 0.2 for 52 weeks, run pinned 1. Losing, reserve under half, old, workers poor: 5% of the staff laid off at weeks 0, 4, 8, ... (cooldown 4), no hiring, no wage change: staff 90 x 0.95^k, wage 6.923077. Spec correction: the pinned ironworks floods t5_a1 with unsold iron and firms.weekly mothballs it after 26 loss weeks, so the spec's week-51 values (90 x 0.95^13 = 46.200787) are never reached; checked to week 25: 7 lay-offs (weeks 0-24), staff 90 x 0.95^7 = 62.850357, wages 62.850357 x 6.923077 = 435.11785.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "start": {
+    "p10pin": [ { "building": "t5_a1:ironworks", "margin": 0.05, "rho": 0.60, "reserve": 0.2, "weeks": 52 } ],
+    "buildings": [ { "op": "run", "id": "t5_a1:ironworks", "run": 1 } ]
+  },
+  "print": { "every": [0, 3, 4, 8, 24, 25, 26, 51], "fields": [ "buildings[t5_a1:ironworks].empTotal", "buildings[t5_a1:ironworks].wage", "buildings[t5_a1:ironworks].acct.wages", "reasons.fire.layoff", "reasons.wage.fall" ] },
+  "expect": [
+    { "name": "staff @0 85.5", "expect": "abs(buildings[t5_a1:ironworks].empTotal@0 - 85.5) < 0.000001 at week 0" },
+    { "name": "staff @3 85.5 (cooldown)", "expect": "abs(buildings[t5_a1:ironworks].empTotal@3 - 85.5) < 0.000001 at week 3" },
+    { "name": "staff @4 81.225", "expect": "abs(buildings[t5_a1:ironworks].empTotal@4 - 81.225) < 0.000001 at week 4" },
+    { "name": "staff @8 77.16375", "expect": "abs(buildings[t5_a1:ironworks].empTotal@8 - 77.16375) < 0.000001 at week 8" },
+    { "name": "staff @25 62.850357 (0.95^7)", "expect": "abs(buildings[t5_a1:ironworks].empTotal@25 - 62.850357) < 0.000001 at week 25" },
+    { "name": "wage 6.923077 all year (no cut below rho 1.2)", "expect": "abs(buildings[t5_a1:ironworks].wage - 6.923077) < 0.000001 always" },
+    { "name": "wages @25 435.11785", "expect": "abs(buildings[t5_a1:ironworks].acct.wages@25 - 435.11785) < 0.0001 at week 25" }
+  ],
+  "ledger": "all"
+}

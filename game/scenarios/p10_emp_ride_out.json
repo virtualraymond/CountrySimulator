@@ -1,0 +1,18 @@
+{
+  "about": "P10 s.13 ride-out and the dead band between the owner's bands (Q3). t5_a1:ironworks pinned margin -0.05, rho 0.80, reserve 0.6: a losing building on more than half a reserve does nothing. t5_a1:wagons pinned margin 0.05, rho 1.0, reserve 0.2: losing with no reserve, but its workers sit between the lay-off band (0.66) and the cut band (1.2), so it neither cuts wages nor lays off (the reference rule: it runs on reserves and its owners). Runs pinned 1. Spec correction: the pinned ironworks is mothballed by firms.weekly after 26 loss weeks, so staff is checked to week 25; wages (kept while idle) all year.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "start": {
+    "p10pin": [ { "building": "t5_a1:ironworks", "margin": -0.05, "rho": 0.80, "reserve": 0.6, "weeks": 52 },
+      { "building": "t5_a1:wagons", "margin": 0.05, "rho": 1.0, "reserve": 0.2, "weeks": 52 } ],
+    "buildings": [ { "op": "run", "id": "t5_a1:ironworks", "run": 1 }, { "op": "run", "id": "t5_a1:wagons", "run": 1 } ]
+  },
+  "print": { "every": [0, 4, 12, 25, 26, 51], "fields": [ "buildings[t5_a1:ironworks].wage", "buildings[t5_a1:ironworks].empTotal", "buildings[t5_a1:wagons].wage", "buildings[t5_a1:wagons].empTotal" ] },
+  "expect": [
+    { "name": "ironworks wage 6.923077 all year", "expect": "abs(buildings[t5_a1:ironworks].wage - 6.923077) < 0.000001 always" },
+    { "name": "ironworks staff 90 to week 25", "expect": "abs(buildings[t5_a1:ironworks].empTotal - 90) < 0.000001 from week 0 to week 25" },
+    { "name": "wagons wage 6.923077 all year (between the bands)", "expect": "abs(buildings[t5_a1:wagons].wage - 6.923077) < 0.000001 always" },
+    { "name": "wagons staff 25 to week 25 (between the bands)", "expect": "abs(buildings[t5_a1:wagons].empTotal - 25) < 0.000001 from week 0 to week 25" }
+  ],
+  "ledger": "all"
+}

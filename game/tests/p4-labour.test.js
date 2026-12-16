@@ -10,7 +10,7 @@ import * as P from '../core/production.js';
 import * as LM from '../core/labour/market.js';
 import * as HH from '../core/households.js';
 import * as people from '../core/people.js';
-import { labourParams, plotYieldOf, KEEP, STICKY, WF } from '../core/labour/params.js';
+import { labourParams, plotYieldOf, KEEP, WF } from '../core/labour/params.js';
 import { labourGroupsCheck } from '../core/labour/checks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -46,7 +46,7 @@ test('start (s.9): test-model heads by jobs, Proprietors 1% in the capital, cash
   assert.deepEqual([...world.nations.landTenure, ...world.nations.combination], [2, 2, 0, 0]);
 });
 
-test('targetWage (s.4.4): gap over the smaller side, clamp [0.5w, 2w], empty sides', () => {
+test('targetWage (s.4.4; the servants wage since P10): gap over the smaller side, clamp [0.5w, 2w], empty sides', () => {
   near(LM.targetWage(10, 140, 126), 10 * (1 + 0.5 * 14 / 126));
   near(LM.targetWage(10, 300, 333.3333333), 10 * (1 - 0.5 * 33.3333333 / 300));
   near(LM.targetWage(10, 620, 310), 15);
@@ -56,67 +56,94 @@ test('targetWage (s.4.4): gap over the smaller side, clamp [0.5w, 2w], empty sid
   near(LM.targetWage(10, 0, 0), 10);
 });
 
-test('hiring (s.4.2): own first, substitutes in order, fills, run = min(ru, staffFill x max(ru, KEEP)), wages by donors', () => {
+test('matching (P10 s.5.7): stocks own first, then donors; what cannot be filled scales the line; run = E / full; wages E x bw by donors', () => {
   const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a1 = S('t5_a1');
   H.heads[gi(a1, 'farmhands')] = 200; H.heads[gi(a1, 'operatives')] = 210; H.heads[gi(a1, 'hands')] = 215;
   const ctx = ctxOf(s0);
   P.beginWeek(ctx); P.plan(ctx);
   LM.openings(ctx); LM.hire(ctx);
-  // Operatives: 620 openings, 210 own + 100 jobless Hands (the only donor with jobless) = 310 hired
+  // the mill's stock of 620 Operatives: 210 own + 100 jobless Hands (the only donor with jobless) = 310; the line is cut to 310
   const op = gi(a1, 'operatives'), ha = gi(a1, 'hands');
   near(L.hired[op], 310);
   near(L.from[op * nP + LP.ids.indexOf('hands')], 100);
   near(L.fillProd[op], 0.5);
   near(H.employed[ha], 215);
   const mill = world.buildings.findIndex((b) => b.id === 't5_a1:mill');
+  near(world.buildings[mill].emp[0], 310);
   near(world.buildings[mill].run, 0.5);
+  const iw = world.buildings.find((b) => b.id === 't5_a1:ironworks'), wg = world.buildings.find((b) => b.id === 't5_a1:wagons');
   const cash0 = H.cash[ha], m0 = moneyTotal(world);
   LM.payWages(ctx);
-  near(world.buildings[mill].acct.wages, 620 * 0.5 * W0);
-  // Hands got their own wages (115 x w) and 100/310 of the mill's
-  near(H.cash[ha] - cash0, 115 * W0 + 620 * 0.5 * W0 * 100 / 310);
+  near(world.buildings[mill].acct.wages, 310 * world.buildings[mill].wage);
+  // Hands got their own lines' wages and 100/310 of the mill's
+  near(H.cash[ha] - cash0, iw.acct.wages + wg.acct.wages + world.buildings[mill].acct.wages * 100 / 310);
   near(moneyTotal(world), m0);
-  // building below KEEP keeps 35% of its staff
+  // need: a building below KEEP keeps 35% of its staff as need
   const farm = world.buildings.findIndex((b) => b.id === 't5_a1:farm');
   world.buildings[farm].run = 0.1;
-  LM.openings(ctx);
+  LM.openings(ctx); LM.hire(ctx);
   near(L.openProd[gi(a1, 'farmhands')], 200 * KEEP);
 });
 
-test('wage step (s.4.4): rise by 25% of the gap, fall at once to t, never below 0.99 x wageMonth', () => {
-  const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a0 = S('t5_a0');
-  H.heads[gi(a0, 'farmhands')] = 900; H.heads[gi(a0, 'operatives')] = 40; H.heads[gi(a0, 'hands')] = 126;
-  const ctx = ctxOf(s0);
-  P.beginWeek(ctx); P.plan(ctx); LM.monthStart(ctx); LM.openings(ctx); LM.hire(ctx); LM.updateWages(ctx);
-  near(L.wage[gi(a0, 'hands')], W0 * (1 + 0.25 * 0.5 * 14 / 126));
-  // a2 operatives: L > D -> t below the sticky floor
-  near(L.wage[gi(S('t5_a2'), 'operatives')], STICKY * W0);
+test('decide (P10 s.5.3, owner Q3 bands): cut at rho >= 1.2, lay off at rho <= 0.66, neither between; ride out; raise for poor workers', () => {
+  const run = (pin, setup) => {
+    const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
+    const b = world.buildings.findIndex((x) => x.id === 't5_a1:ironworks'), bd = world.buildings[b];
+    world.labour.pins = [{ building: bd.id, from: 0, weeks: null, ...pin }];
+    if (setup) setup(bd);
+    const w0 = bd.wage, E0 = bd.emp[0];
+    P.beginWeek(ctx); LM.openings(ctx); LM.hire(ctx);
+    return { bd, w0, E0 };
+  };
+  let r = run({ margin: 0.05, rho: 1.25, reserve: 0.2 });
+  near(r.bd.wage, 0.9 * r.w0); assert.equal(r.bd.cool, 4); near(r.bd.emp[0], r.E0);
+  r = run({ margin: 0.05, rho: 0.6, reserve: 0.2 });
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], 0.95 * r.E0); assert.equal(r.bd.hireWait, 4);
+  r = run({ margin: 0.05, rho: 1.0, reserve: 0.2 });
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0); assert.equal(r.bd.cool, 0);
+  r = run({ margin: -0.05, rho: 0.6, reserve: 0.6 });                    // ride out on the reserve
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0);
+  r = run({ margin: 0.25, rho: 0.8, reserve: 0 });                       // poor workers, good margin: raise 10%
+  near(r.bd.wage, 1.1 * r.w0); assert.equal(r.bd.cool, 4);
+  r = run({ margin: 0.25, rho: 1.0, reserve: 0 });                       // not poor: no raise
+  near(r.bd.wage, r.w0);
+  r = run({ margin: 0.05, rho: 1.25, reserve: 0.2 }, (bd) => { bd.wage = 3.5; });   // a cut below the floor 3.461538: none
+  near(r.bd.wage, 3.5); near(r.bd.emp[0], r.E0);
 });
 
-test('needs (s.5.3): test-model costs, level and orders of t5_a2 Hands (p4_basket numbers)', () => {
-  const s0 = sim(), { world } = s0, H = world.households;
-  const ctx = ctxOf(s0);
-  runWeek(s0, { stages: [] });                       // nothing: just a week counter (setBudgets below is direct)
+test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spending = the basket of the level', () => {
+  const C = Float64Array.from([10, 20, 30, 40]);
+  // 99 levels (owner decision 16 Dec 2026): λ = L / 24.75, so on this linear table C(L) = 40 L / 99 (baskets at 24.75k)
+  near(HH.basketAt(C, 24.75), 10); near(HH.basketAt(C, 49.5), 20); near(HH.basketAt(C, 74.25), 30); near(HH.basketAt(C, 99), 40);
+  for (const L of [0, 5, 12, 25, 50, 62, 64, 87, 98]) near(HH.basketAt(C, L), 40 * L / 99);
+  const c = (L) => HH.basketAt(C, L);
+  assert.equal(HH.levelStep(64, 26.0, C), 64);                          // inside the band 0.98 C(64) 25.34 .. 1.02 C(65) 26.79
+  assert.equal(HH.levelStep(64, 1.02 * c(65) + 1e-9, C), 65);           // climb: Lup = 65, max(1, rnd(0.2)) = 1
+  assert.equal(HH.levelStep(64, 1.02 * c(74) + 1e-9, C), 66);           // Lup = 74: + rnd(2) = 2
+  assert.equal(HH.levelStep(64, 0.98 * c(59) + 1e-9, C), 63);           // fall (not deep): Ldn = 59: - max(1, rnd(0.5)) = 1
+  assert.equal(HH.levelStep(64, 0.7 * c(64), C), 64 - Math.floor(0.5 * (64 - 45) + 0.5));   // deep (< 75%): Ldn = 45, 50% of the gap
+  assert.equal(HH.levelStep(89, 0, C, { target: 39 }), 84);             // a pin replaces Lup / Ldn: - rnd(5) = 5
+  assert.equal(HH.levelStep(44, 0, C, { target: 14, deep: true }), 29); // deep pin: - rnd(15) = 15
+  assert.equal(HH.levelStep(98, 1e9, C), 99);                           // top level WL_MAX = 99
+  // test model: the t5_a2 Hands' week-0 spending is the basket of their level (stocked market: orders fill)
+  const s0 = sim(), { world } = s0, H = world.households, ctx = ctxOf(s0);
   const a2 = S('t5_a2'), g = gi(a2, 'hands');
   P.beginWeek(ctx); P.plan(ctx); LM.openings(ctx); LM.hire(ctx); LM.payWages(ctx);
   near(H.incomeAcc[g], 30 * W0);
   HH.setBudgets(ctx);
-  near(H.spendPlan[g], 228.3077, 1e-6);
   const pr = HH.statePrices(world, T5, LP, a2);
   const Q = HH.groupQ(world, LP, a2, LP.ids.indexOf('hands'), 0);
-  const C = HH.costs(LP, Q, pr.Pn, pr.Psv, 1);
-  [14, 20.5, 35, 71.5].forEach((c, k) => near(C[k], c * WF));
-  near(HH.levelOf(H.spendPlan[g], HH.costs(LP, Q, pr.Pn, pr.Psv, H.heads[g])), 2.6331, 1e-4);
-  const nG = world.dims.nGoods, sc = ctx.scratch.hh;
-  near(sc.qG[g * nG + T5.goods.index.get('grain')], 8.3204, 1e-4);
-  near(sc.qG[g * nG + T5.goods.index.get('cloth')], 3.6276, 1e-4);
+  const Cg = HH.costs(LP, Q, pr.Pn, pr.Psv, H.heads[g]);
+  [14, 20.5, 35, 71.5].forEach((c, k) => near(HH.costs(LP, Q, pr.Pn, pr.Psv, 1)[k], c * WF));
+  near(H.spendPlan[g], Math.min(HH.basketAt(Cg, H.wl[g]), Math.max(0, H.cash[g])));
   assert.ok(H.budget[g] <= H.cash[g] + 1e-9);
-  // below Subsistence: needs in table order, each in full until money ends
+  // expected level (owner Q6): lower strata 24.75 + 24.75 x literacy 0.30 = 32.175 (λ 1.3); rho = wl / (0.67 x 32.175)
+  near(H.rho[g], H.wl[g] / (0.67 * 32.175));
+  // plan() unchanged: below Subsistence, needs in table order; above Prosperous half the extra on fine goods
   const pl = HH.plan(LP, Q, pr.Pn, HH.costs(LP, Q, pr.Pn, pr.Psv, 1), 1, 12 * WF, 0.5);
   near(pl.lam, 12 / 14);
-  near(pl.Qh[0], 1 * WF);                            // staple 1.0 a month in full (10)
-  near(pl.Qh[1], 0.1 * WF * 2 / 4);                  // clothing: 2 of its 4
-  // above Prosperous: half the extra on fine goods
+  near(pl.Qh[0], 1 * WF);
+  near(pl.Qh[1], 0.1 * WF * 2 / 4);
   const C1 = HH.costs(LP, Q, pr.Pn, pr.Psv, 1), top = HH.plan(LP, Q, pr.Pn, C1, 1, C1[3] + 40, 0.5);
   near(top.lam, 4); near(top.spend, C1[3] + 20); near(top.Qh[2], 0.5 * WF + 20 / 40);
 });

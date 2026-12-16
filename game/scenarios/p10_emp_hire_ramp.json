@@ -1,0 +1,115 @@
+{
+  "about": "P10 s.13 hiring ramp: t5_a1 hands 222.9947 (+100 jobless); week 0 a new t5_a1:ironworks2 (capacity 100) opens. bw = the state's Hands mean 6.923077; hire rate 5% of full staff, +1 point after each request filled >= 90%, up to 10%: staff 5, 11, 18, 26, 35, 45, ..., 95, 100 at weeks 0-11 on a constant capacity; the idle share of a building still staffing up decays (P1 rule, 0.4% a month of idle capacity: cap x (1 - E/cap) x 0.0009245 a week), so each request is rate x the decayed capacity: staff 5, 10.994730, 17.982828, 25.963172, 34.934919, 44.897541, ..., 94.653242, 99.461192 (= capacity, full) at weeks 0-11 (spec correction: the spec ignored the idle decay). Pinned margin 0.30, rho 1.0 (above the raise band 0.9), reserve 0: every request filled, so no raise: wage 6.923077. Run pinned 1. Spec correction: like every pinned ironworks it loses money on unsold iron and firms.weekly mothballs it after 26 loss weeks, so the spec's week-51 checks are made at week 25.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "init": {
+    "fiscal": false,
+    "pop": false
+  },
+  "start": {
+    "heads": {
+      "t5_a1": {
+        "hands": 222.9947
+      }
+    },
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a1:ironworks2",
+        "type": "ironworks",
+        "state": "t5_a1",
+        "capacity": 100
+      },
+      {
+        "op": "run",
+        "id": "t5_a1:ironworks2",
+        "run": 1
+      }
+    ],
+    "p10staff": {
+      "t5_a1:ironworks2": {}
+    },
+    "p10pin": [
+      {
+        "building": "t5_a1:ironworks2",
+        "margin": 0.3,
+        "rho": 1.0,
+        "reserve": 0,
+        "weeks": 52
+      }
+    ]
+  },
+  "print": {
+    "every": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      10,
+      11,
+      25,
+      51
+    ],
+    "fields": [
+      "buildings[t5_a1:ironworks2].empTotal",
+      "buildings[t5_a1:ironworks2].hireRate",
+      "buildings[t5_a1:ironworks2].wage",
+      "labour.wage[t5_a1][hands]"
+    ]
+  },
+  "expect": [
+    {
+      "name": "bw = Hands mean 6.923077 at week 0",
+      "expect": "abs(buildings[t5_a1:ironworks2].wage@0 - 6.923077) < 0.000001 at week 0"
+    },
+    {
+      "name": "staff @0 5.000000",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@0 - 5.000000) < 0.000001 at week 0"
+    },
+    {
+      "name": "staff @1 10.994730",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@1 - 10.994730) < 0.000001 at week 1"
+    },
+    {
+      "name": "staff @2 17.982828",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@2 - 17.982828) < 0.000001 at week 2"
+    },
+    {
+      "name": "staff @3 25.963172",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@3 - 25.963172) < 0.000001 at week 3"
+    },
+    {
+      "name": "staff @4 34.934919",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@4 - 34.934919) < 0.000001 at week 4"
+    },
+    {
+      "name": "staff @5 44.897541",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@5 - 44.897541) < 0.000001 at week 5"
+    },
+    {
+      "name": "staff @10 94.653242",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@10 - 94.653242) < 0.000001 at week 10"
+    },
+    {
+      "name": "staff @11 99.461192",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@11 - 99.461192) < 0.000001 at week 11"
+    },
+    {
+      "name": "staff @25 99.461192",
+      "expect": "abs(buildings[t5_a1:ironworks2].empTotal@25 - 99.461192) < 0.000001 at week 25"
+    },
+    {
+      "name": "hire rate @11 0.10",
+      "expect": "abs(buildings[t5_a1:ironworks2].hireRate@11 - 0.10) < 0.000001 at week 11"
+    },
+    {
+      "name": "no raise: wage 6.923077 to week 25",
+      "expect": "abs(buildings[t5_a1:ironworks2].wage - 6.923077) < 0.000001 from week 0 to week 25"
+    }
+  ],
+  "ledger": "all"
+}

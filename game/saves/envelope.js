@@ -12,6 +12,7 @@ import { remapBuildings } from '../core/production.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
+import { upgradeP10, upgradeWl99 } from '../core/labour/init.js';
 import { encodeValue, decodeValue } from './codec.js';
 import { SAVE_VERSION, MIGRATIONS, SaveError, migrate, fillMissing, newGameFlags } from './migrations.js';
 
@@ -135,8 +136,11 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   // The new game uses its own random streams (from the save's seed); the loaded sim keeps the saved streams.
   if (!isObj(world)) bad('world state missing');
   const fresh = createSim({ tables, tablesHash, seed: cur.seed, startYear: world.startYear, ...newGameFlags(world) }).world;
+  const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
+  if (preP10) upgradeP10(world, tables);
+  else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ
 
   checkShape(world, tables);
 

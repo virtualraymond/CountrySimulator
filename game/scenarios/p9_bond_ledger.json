@@ -98,8 +98,8 @@
    "expect": "abs(ui.explain[bond:t5_a].line.debt_step) < 1e-12 at week 7"
   },
   {
-   "name": "debt-step line = 1 point per 0.1 above 0.5 (x ~0.65 after week 17 -> ~1.5 points)",
-   "expect": "abs(ui.explain[bond:t5_a].line.debt_step - 0.1*(ui.debt[t5_a] - 0.5)) < 1e-9 at week 18"
+   "name": "debt-step line = 1 point per 0.1 above the credit limit (P10 owner Q4: 0.5 + building reserves / output; was 0.5)",
+   "expect": "abs(ui.explain[bond:t5_a].line.debt_step - 0.1*(ui.debt[t5_a] - ui.debtMark[t5_a])) < 1e-9 at week 18"
   },
   {
    "name": "refresh gap 0 at a month end (week 16 ends April)",

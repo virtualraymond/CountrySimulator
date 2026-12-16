@@ -507,6 +507,21 @@ export function roomOf(world, n, tables = null) {
  * forgone (not accrued). Any shortfall or arrears outstanding sets the borrower's arrearsWeek = week (firms: -1 =
  * never). Interbank loans are paid by the borrowing banks in vault metal (currency.shipMetal) over 52 weeks.
  */
+/**
+ * serviceDue(world, tables, loan) -> what stage 6.3 (service) will charge this week on a non-interbank loan if the
+ * borrower has the cash: interest rate / 52 x (principal + arrears) + arrears + the term instalment (doubled under a
+ * call, as service). Overdraft principal is repaid only from cash above a week's costs, so it is not due (P10 s.6.1).
+ */
+export function serviceDue(world, tables, L) {
+  const owedL = L.principal + L.arrears;
+  if (!(owedL > EPS) || L.bType === BORROWER.BANK) return 0;
+  const B = world.banks, n = L.bank;
+  const call = B && B.conf[n] < BANK.REPAY_DOUBLE_BELOW && !backed(world, tables, n);
+  let instal = 0;
+  if (L.kind === 'term') instal = Math.min(L.principal, L.principal / Math.max(1, L.start + BANK.TERM_WEEKS - world.week) * (call ? 2 : 1));
+  return L.rate / 52 * owedL + L.arrears + instal;
+}
+
 export function service(ctx) {
   const world = ctx.world, B = world.banks, loans = world.credit.loans, week = world.week;
   const nN = world.dims.nNations, calls = new Uint8Array(nN);

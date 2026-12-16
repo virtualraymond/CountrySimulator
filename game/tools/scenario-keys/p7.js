@@ -59,7 +59,7 @@ registerScenarioKeys('p7', {
         }
         (o.q ??= {})[n] = { ...q };
       }
-      syncSetup(world);
+      syncSetup(world, tables);
     },
   },
   pseudo: [

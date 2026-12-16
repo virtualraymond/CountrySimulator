@@ -48,6 +48,7 @@ export function initAi(world, tables, rng) {
     lead: new Int8Array(nN).fill(-1), leadPrev: new Int8Array(nN).fill(-1), leadSince: new Int32Array(nN),
     band: new Int8Array(nN).fill(BAND_NONE), bandLo: f64(), bandHi: f64(), bandS: f64(),   // BAND_NONE: first run records the band
     spendRing: f64(13), spend52: f64(52),
+    spendWeeks: 0,                                         // weeks in spendRing so far (0..13; spendS averages over them)
     surplusWeeks: i16(), shortWeeks: i16(),
     lastStep: new Int32Array(nN).fill(-1000000),
     lastTax: new Int32Array(nN).fill(-1000000),            // P7b: last AI tax step (debt guard, adoption: one a quarter)
@@ -73,7 +74,7 @@ export function initAi(world, tables, rng) {
     intents: Array.from({ length: nN }, () => []),
     override: {},                                          // scenario-only inputs (empty in games)
   };
-  syncSetup(world);
+  syncSetup(world, tables);
   for (let n = 0; n < nN; n++) {
     const p = priceIndex(world, tables, n), G = goldOf(world, n);
     ai.priceRing.fill(p, n * PRICE_RING, (n + 1) * PRICE_RING);
@@ -84,8 +85,11 @@ export function initAi(world, tables, rng) {
   if (world.fiscal?.auto) world.fiscal.auto.fill(0);
 }
 
-/** syncSetup(world): isAI and difficulty from world.setup (R10), unless a scenario fixed them (ai.override). */
-export function syncSetup(world) {
+/**
+ * syncSetup(world, tables): isAI and difficulty from world.setup (R10), unless a scenario fixed them (ai.override).
+ * A nation whose row is `playable: false` (the unclaimed pseudo-nation, P8 s.0 / s.4.1) is never run by the AI.
+ */
+export function syncSetup(world, tables = null) {
   const ai = world.ai, o = ai.override ?? {};
   if (Array.isArray(o.nations)) {
     ai.isAI.fill(0);
@@ -94,6 +98,8 @@ export function syncSetup(world) {
     const player = world.setup?.player ?? -1;
     for (let n = 0; n < ai.isAI.length; n++) ai.isAI[n] = n === player ? 0 : 1;
   }
+  const rows = tables?.nations?.rows;
+  if (rows) for (let n = 0; n < ai.isAI.length; n++) if (rows[n]?.playable === false) ai.isAI[n] = 0;
   ai.difficulty = diffIndex(typeof o.difficulty === 'number' ? o.difficulty : world.setup?.difficulty ?? 1);
 }
 
@@ -110,6 +116,8 @@ export function aiStream(ctx, n) {
 function record(ctx) {
   const { world, tables, date } = ctx, ai = world.ai, nN = world.dims.nNations, w = world.week;
   const out = world.flows.treasuryOut;
+  // Phase 10 AI check: weeks recorded, so the first 12 weeks' band uses the mean of the weeks seen (old saves: full ring)
+  ai.spendWeeks = ai.spendWeeks == null ? 13 : Math.min(13, ai.spendWeeks + 1);
   for (let n = 0; n < nN; n++) {
     const sp = out?.[n] ?? 0;
     ai.spendRing[n * 13 + (w % 13)] = sp;
@@ -159,7 +167,7 @@ export function runAiStage(ctx) {
   const { world, tables } = ctx, ai = world.ai;
   if (!ai) return;
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  syncSetup(world);
+  syncSetup(world, tables);
   record(ctx);
   const nN = world.dims.nNations, w = world.week;
   let units = 0;
