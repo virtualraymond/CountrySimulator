@@ -11,27 +11,53 @@
 import { PROTOCOL_VERSION, IN, OUT } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
-import { createLedger } from '../core/ledger.js';
+import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
+import { listServices } from '../core/state.js';
 import { dateOf } from '../core/state.js';
 
-/** Snapshot of the world for the screens. Arrays are fresh copies so they can be transferred. */
+/**
+ * Snapshot of the world for the screens (and the Phase 1 debug panels). Arrays are fresh copies so they can be
+ * transferred. Per state x good: price, lastPrice, base-relative band, supply, demand, fill, stock (all owners),
+ * store (treasury), made, spoiled. Per state x service: sPrice, sLastPrice, sBase, sBand, sSupply, sDemand, sFill.
+ * Per state: hhCash. Per nation: ownersCash, treasury, econ. Per building (ready.buildings order): bCap, bBuilt,
+ * bRun, bCash, bProfit, bMade, bSold, bHeld (all goods), bShort (1 = inputs short).
+ */
 export function buildSnapshot(sim, { reasons = [], timing = {} } = {}) {
   const w = sim.world;
-  const price = Float64Array.from(w.markets.price);
-  const stock = Float64Array.from(w.stocks.qty);
+  const f = (a) => Float64Array.from(a);
+  const B = w.buildings, nB = B.length;
+  const bCap = new Float64Array(nB), bBuilt = new Float64Array(nB), bRun = new Float64Array(nB), bCash = new Float64Array(nB),
+    bProfit = new Float64Array(nB), bMade = new Float64Array(nB), bSold = new Float64Array(nB), bHeld = new Float64Array(nB),
+    bShort = new Int8Array(nB);
+  for (let i = 0; i < nB; i++) {
+    const b = B[i];
+    bCap[i] = b.capacity; bBuilt[i] = b.built; bRun[i] = b.run; bCash[i] = b.cash;
+    bProfit[i] = b.acct.profit; bMade[i] = b.acct.made; bSold[i] = b.acct.sold; bShort[i] = b.short ? 1 : 0;
+    let h = 0; for (const q of Object.values(b.held)) h += q; bHeld[i] = h;
+  }
+  const m = w.markets, sv = w.services;
+  const arrays = {
+    price: f(m.price), lastPrice: f(m.lastPrice), band: Int8Array.from(m.band), supply: f(m.supply), demand: f(m.demand),
+    fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
+    sPrice: f(sv.price), sLastPrice: f(sv.lastPrice), sBase: f(sv.base), sBand: Int8Array.from(sv.band),
+    sSupply: f(sv.supply), sDemand: f(sv.demand), sFill: f(sv.fill),
+    hhCash: f(w.households.cash), ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
+    econ: Int8Array.from(w.nations.econ),
+    bCap, bBuilt, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
+  };
   const alerts = w.alerts.splice(0);
   return {
     type: OUT.SNAPSHOT,
     week: w.week,
     date: dateOf(w.week, w.startYear),
-    arrays: { price, stock },
+    arrays,
     alerts,
     reasons,
     timing,
   };
 }
 
-const transferOf = (snap) => [snap.arrays.price.buffer, snap.arrays.stock.buffer];
+const transferOf = (snap) => Object.values(snap.arrays).map((a) => a.buffer);
 
 export function createHost({
   post,
@@ -99,7 +125,7 @@ export function createHost({
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
     sim = createSim({ tables, tablesHash: hash, seed, startYear });
-    ledger = checks ? createLedger() : null;
+    ledger = checks ? createLedger(PHASE1_CHECKS) : null;   // the real Phase 1 stages: goods, finite, money, stock owners
     seq = 0; monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
     const full = buildSnapshot(sim);
     post({
@@ -109,7 +135,11 @@ export function createHost({
         states: tables.states.rows.map((r) => r.id),
         nations: tables.nations.rows.map((r) => r.id),
         goods: tables.goods.rows.map((r) => r.id),
+        services: listServices(tables).map((r) => r.id),
       },
+      goodsBase: tables.goods.rows.map((r) => r.basePrice ?? 1),
+      stateNation: Array.from(sim.world.states.nation),
+      buildings: sim.world.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: b.method })),
     }, transferOf(full));
   }
 

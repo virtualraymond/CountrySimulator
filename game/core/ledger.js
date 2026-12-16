@@ -3,6 +3,8 @@
 // A Break is { check, week, holder, expected, actual, detail }. holder names who broke it,
 // e.g. "state:north_vale good:grain" or "bank:3".
 
+import { moneyTotal } from './money.js';
+
 export const EPS = 1e-6; // relative tolerance: |a - b| <= EPS * max(1, |a|, |b|)
 
 export function near(a, b, eps = EPS) {
@@ -65,9 +67,50 @@ export const finiteNumbers = {
   },
 };
 
+// Money: the sum over every holder (core/money.js moneyTotal) is the same at week end as at week start.
+// Phase 1 has no source or sink of money. Phase 3 replaces this with the deposit and bank checks.
+export const moneyConservation = {
+  id: 'money',
+  begin(world) { return moneyTotal(world); },
+  end(world, tables, memo) {
+    const actual = moneyTotal(world);
+    return near(memo, actual) ? [] : [{ check: 'money', week: world.week, holder: 'money:total', expected: memo, actual }];
+  },
+};
+
+// Stock ownership: per state x good, stocks.qty = sum of the state's buildings' held stock + stocks.store.
+// So every unit in a state's stock has an owner who is paid when it is sold back (markets s.1.3).
+export const stockOwnership = {
+  id: 'stock-owners',
+  begin() { return null; },
+  end(world, tables) {
+    const { qty, store } = world.stocks;
+    const nG = world.dims.nGoods;
+    const owned = Float64Array.from(store);
+    for (const b of world.buildings) {
+      for (const [gid, q] of Object.entries(b.held)) {
+        const g = tables.goods.index.get(gid);
+        if (g !== undefined) owned[b.state * nG + g] += q;
+      }
+    }
+    const out = [];
+    for (let i = 0; i < qty.length; i++) {
+      if (!near(qty[i], owned[i])) {
+        out.push({ check: 'stock-owners', week: world.week, expected: owned[i], actual: qty[i],
+          holder: `state:${tables.states.rows[Math.floor(i / nG)].id} good:${tables.goods.rows[i % nG].id}` });
+      }
+    }
+    return out;
+  },
+};
+
 // Later phases add: payments move deposits (Phase 3), bank identity
 // gold + loans - deposits - cbDebt = capital (Phase 3), gold total = start + mined + net overseas (Phase 3).
 export const DEFAULT_CHECKS = [goodsConservation, finiteNumbers];
+// Phase 1 runs with the real stages use PHASE1_CHECKS. money and stock-owners are not in DEFAULT_CHECKS yet
+// because the Phase 0 probe stages and test stages add stock without an owner and treasury money from nothing;
+// move them there when those stages are retired (lead decision; CONTRACTS.md s.5).
+export const PHASE1_CHECKS = [...DEFAULT_CHECKS, moneyConservation, stockOwnership];
 
 export class LedgerError extends Error {
   constructor(breaks) {

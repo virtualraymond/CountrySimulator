@@ -4,6 +4,7 @@
 // URL options: ?mode=main (force fallback) | ?mode=worker, ?seed=, ?map=test5|mid12, ?tables=<url>
 
 import { startSim } from '../worker/client.js';
+import { createPanels } from './panels.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const BUDGET_MONTH = 150, HARD_MONTH = 250, BUDGET_WEEK = 40, HARD_WEEK = 60;
@@ -83,6 +84,7 @@ async function main() {
     $('stock').textContent = fmt(ss);
   };
   show(sim.ready.full);
+  const panels = createPanels($('p1-panels'), sim.ready);
   setStatus('pause', 'Paused');
 
   sim.on('snapshot', (snap) => {
@@ -90,6 +92,7 @@ async function main() {
     weeks++; sumWeek += t.msWeek; maxWeek = Math.max(maxWeek, t.msWeek);
     alerts += snap.alerts.length; reasons += snap.reasons.length;
     show(snap);
+    panels.show(snap);
     setTiming('msweek', t.msWeek, BUDGET_WEEK, HARD_WEEK);
     $('msweek-avg').textContent = `avg ${(sumWeek / weeks).toFixed(3)} · max ${maxWeek.toFixed(3)} ms over ${weeks} weeks`;
     setTiming('msmonth', t.lastMonthMs, BUDGET_MONTH, HARD_MONTH);

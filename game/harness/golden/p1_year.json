@@ -1,0 +1,33 @@
+{
+ "scenario": "p1_year",
+ "tablesHash": "710909b55f480497",
+ "startYear": 1836,
+ "recorded": "2026-12-16",
+ "seeds": {
+  "1": {
+   "trace": [
+    {
+     "year": 1836,
+     "hash": "4e2a3d07beb9b88e"
+    }
+   ],
+   "series": {
+    "year": [
+     1836
+    ],
+    "priceIndex": [
+     1.1074029542496637
+    ],
+    "priceGap": [
+     3
+    ],
+    "stocks": [
+     1430.0602940769395
+    ],
+    "unemployment": [
+     null
+    ]
+   }
+  }
+ }
+}

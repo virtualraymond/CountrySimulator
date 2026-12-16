@@ -1,0 +1,98 @@
+{
+  "name": "p1_ration_market",
+  "about": "Phase 1 check (one year, one seed), rationing at the ceiling by law step. Market economy: whoever bids most is served first (the treasury bids highest; the mill bids the value its cloth adds). From week 8 nation t5_b has this law, crown stores buying grain in its capital t5_b4 (short of grain) and cotton in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (lib/phase1.js).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "startYear": 1836,
+  "years": 1,
+  "seeds": [
+    1
+  ],
+  "repeatSeeds": 0,
+  "ledger": "phase1",
+  "acts": [
+    {
+      "week": 8,
+      "kind": "set_economic_system",
+      "nation": "t5_b",
+      "args": {
+        "law": "market"
+      }
+    },
+    {
+      "week": 8,
+      "kind": "set_store_order",
+      "nation": "t5_b",
+      "args": {
+        "state": "t5_b4",
+        "good": "grain",
+        "qtyWeek": 60
+      }
+    },
+    {
+      "week": 8,
+      "kind": "set_store_order",
+      "nation": "t5_b",
+      "args": {
+        "state": "t5_b3",
+        "good": "cotton",
+        "qtyWeek": 100
+      }
+    },
+    {
+      "week": 8,
+      "kind": "set_output_mod",
+      "nation": null,
+      "args": {
+        "state": "t5_b3",
+        "good": "cotton",
+        "mult": 0.1
+      }
+    }
+  ],
+  "measure": {
+    "ration": true
+  },
+  "show": [
+    "ration.order.t5_b4.grain",
+    "ration.order.t5_b3.cotton",
+    "ration.firstViolation"
+  ],
+  "checks": [
+    {
+      "id": "ledger holds",
+      "metric": "ledger.breaks",
+      "max": 0
+    },
+    {
+      "id": "ran every week",
+      "metric": "run.completed",
+      "equals": true
+    },
+    {
+      "id": "rationing happened",
+      "metric": "ration.events",
+      "min": 20
+    },
+    {
+      "id": "order follows the law",
+      "metric": "ration.violations",
+      "max": 0
+    },
+    {
+      "id": "grain order",
+      "metric": "ration.order.t5_b4.grain",
+      "equals": "stores > households"
+    },
+    {
+      "id": "cotton order",
+      "metric": "ration.order.t5_b3.cotton",
+      "equals": "stores > mill"
+    },
+    {
+      "id": "golden trace",
+      "metric": "golden.matches",
+      "equals": true
+    }
+  ]
+}

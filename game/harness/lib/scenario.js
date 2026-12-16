@@ -11,6 +11,9 @@
 //   "acts": [ { "week": 10, "kind": "build", "nation": "nation_a", "args": {} } ],  // queued into sim.inbox
 //   "probe": null,                       // optional harness stand-in stages (lib/probes.js) until the core fills them
 //   "repeatSeeds": 1,                    // the first N seeds are run twice; traces must be identical
+//   "ledger": "phase1",                  // ledger checks: "phase1" (PHASE1_CHECKS; default without a probe) or "default"
+//   "measure": { "settle": {...}, "shock": {...}, "ration": true },   // Phase 1 measures (lib/phase1.js)
+//   "show": ["price.settle.worst"],      // extra summary values printed per seed in the report
 //   "checks": [ { "id": "ledger", "metric": "ledger.breaks", "max": 0 }, ... ]
 // }
 // A check is { id, metric, min?, max?, equals?, over? }. over: "each" (default, every seed must pass) or
@@ -49,6 +52,7 @@ export function checkScenario(sc) {
   if (!Array.isArray(sc.acts)) errs.push('"acts" must be a list');
   for (const a of sc.acts ?? []) if (!Number.isInteger(a.week) || typeof a.kind !== 'string') errs.push(`act ${JSON.stringify(a)} needs week and kind`);
   if (!Array.isArray(sc.checks)) errs.push('"checks" must be a list');
+  if (sc.ledger !== undefined && !['phase1', 'default'].includes(sc.ledger)) errs.push('"ledger" must be "phase1" or "default"');
   for (const c of sc.checks ?? []) {
     if (!c.id || !c.metric) errs.push(`check ${JSON.stringify(c)} needs id and metric`);
     if (c.min === undefined && c.max === undefined && c.equals === undefined) errs.push(`check ${c.id}: needs min, max or equals`);

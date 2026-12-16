@@ -2,11 +2,12 @@
 // Stops at the first ledger break (records week and holder). Records a golden trace entry per year.
 
 import { createSim, runWeek, STAGES } from '../../core/tick.js';
-import { createLedger, LedgerError } from '../../core/ledger.js';
+import { createLedger, LedgerError, DEFAULT_CHECKS, PHASE1_CHECKS } from '../../core/ledger.js';
 import { hashWorld } from '../../core/state.js';
 import { hashValue } from '../../core/hash.js';
 import { createCollector } from './metrics.js';
 import { withProbe } from './probes.js';
+import { createPhase1 } from './phase1.js';
 
 export const WEEKS_PER_YEAR = 52;
 
@@ -24,8 +25,13 @@ export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.y
   const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear });
   sim.switches = { ...scenario.switches };
   const useStages = stages ?? withProbe(STAGES, scenario.probe);
-  const ledger = createLedger();
+  // Ledger: the real stages run with every Phase 1 check (money and stock owners too); the Phase 0 probes
+  // make stock and money from nothing on purpose, so they keep the default checks. "ledger" overrides.
+  const ledgerKind = scenario.ledger ?? (scenario.probe ? 'default' : 'phase1');
+  const ledger = createLedger(ledgerKind === 'phase1' ? PHASE1_CHECKS : DEFAULT_CHECKS);
   const metrics = createCollector(sim);
+  const p1 = createPhase1(sim, scenario.measure);
+  const observe = p1?.observe ?? null;
   const acts = [...scenario.acts].sort((a, b) => a.week - b.week);
   const trace = [];
   let seq = 0, ai = 0, breaks = [], error = null;
@@ -37,19 +43,21 @@ export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.y
     }
     const t0 = performance.now();
     let out;
-    try { out = runWeek(sim, { stages: useStages, ledger }); }
+    try { out = runWeek(sim, { stages: useStages, ledger, observe }); }
     catch (e) {
       if (e instanceof LedgerError) { breaks = e.breaks; error = e.message; }
       else error = `week ${sim.world.week}: ${e.stack ?? e.message}`;
       break;
     }
     metrics.week({ date: out.date, ms: performance.now() - t0 });
+    p1?.week(out);
     if (out.date.weekOfYear === WEEKS_PER_YEAR - 1) {
       metrics.yearEnd(out.date.year);
+      p1?.yearEnd(out.date.year);
       trace.push({ year: out.date.year, hash: traceHash(sim) });
     }
   }
-  const summary = metrics.summary();
+  const summary = { ...metrics.summary(), ...(p1 ? p1.summary() : {}) };
   summary['ledger.breaks'] = breaks.length;
   summary['run.completed'] = error === null;
   return { seed: String(seed), years, trace, series: metrics.series, summary,

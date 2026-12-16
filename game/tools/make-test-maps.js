@@ -12,7 +12,13 @@
 // General and Fine are goods' freight classes (goods.md badge ranges), not services (markets.md s.3.1).
 // Usage: node tools/make-test-maps.js
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+
+// Write only when the text changed, so tests reading the maps in parallel never see a half-written file.
+async function writeIfChanged(url, text) {
+  const old = await readFile(url, 'utf8').catch(() => null);
+  if (old !== text) await writeFile(url, text);
+}
 
 const W = 12 / 52;                                   // months per week
 const perWeek = (x) => x * W;                        // a monthly rate -> weekly
@@ -145,11 +151,11 @@ async function writeSource(dir, source, tables) {
   const url = new URL(`../maps/${dir}/`, import.meta.url);
   await mkdir(url, { recursive: true });
   const names = Object.keys(tables);
-  await writeFile(new URL('manifest.json', url), JSON.stringify({ schemaVersion: SCHEMA, tables: names }, null, 1) + '\n');
+  await writeIfChanged(new URL('manifest.json', url), JSON.stringify({ schemaVersion: SCHEMA, tables: names }, null, 1) + '\n');
   for (const name of names) {
     const rows = tables[name].map((r) => '  ' + JSON.stringify(r)).join(',\n');
     const text = `{ "table": ${JSON.stringify(name)}, "schemaVersion": ${SCHEMA},\n "source": ${JSON.stringify(source)},\n "rows": [\n${rows}\n] }\n`;
-    await writeFile(new URL(`${name}.json`, url), text);
+    await writeIfChanged(new URL(`${name}.json`, url), text);
   }
   console.log(`maps/${dir}: ${names.map((n) => `${n} ${tables[n].length}`).join(', ')}`);
 }

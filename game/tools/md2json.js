@@ -243,7 +243,10 @@ function goodResolver(goods, services) {
   };
 }
 
-function convertNeeds(goodsDoc, profDoc, resolve, sink) {
+/** Need-group entries that name several goods in one phrase (goods.md s.3). */
+const NEED_ALIASES = Object.freeze({ gold_and_silver_plate: ['gold', 'silver'] });
+
+function convertNeeds(goodsDoc, profDoc, resolve, sink, known = new Set()) {
   const out = [];
   const t = tablesIn(goodsDoc, (b) => headIs(b, 'need group (level)'))[0];
   if (!t) { sink.note('goods.md', 'needs: table "Need group (level)" not found'); return out; }
@@ -251,13 +254,27 @@ function convertNeeds(goodsDoc, profDoc, resolve, sink) {
     const [groupCell, goodsCell, whoCell] = r.cells;
     const m = /^(.*?)\s*\(N(\d)\)$/.exec(plain(groupCell));
     if (!m) { sink.skip(t, r, `needs: cannot read group and level from "${groupCell}"`); continue; }
-    const goods = [];
+    const goods = [], stateProvided = [];
     for (let part of plain(goodsCell).split('·').map((p) => p.trim()).filter(Boolean)) {
+      const inner = /\(([^)]*)\)/.exec(part)?.[1] ?? '';
       part = part.replace(/\([^)]*\)/g, '').trim();
       const w = /^(.*?)\s+(\d+(?:\.\d+)?)$/.exec(part);
-      goods.push(w ? { good: resolve(w[1]), weight: Number(w[2]) } : { good: resolve(part), weight: null });
+      const name = w ? w[1] : part, weight = w ? Number(w[2]) : null;
+      const id = resolve(name);
+      if (known.has(id)) { goods.push({ good: id, weight }); continue; }
+      // "gold and silver plate": goods.md s.1 files luxury plate under the gold and silver goods (rows 13-14).
+      const alias = NEED_ALIASES[slug(name)];
+      if (alias) { for (const g of alias) goods.push({ good: g, weight }); continue; }
+      // "travel fares (haulage, rail freight, shipping)": the bracket lists the goods or services that fill it.
+      const list = inner.split(',').map((x) => resolve(x.trim())).filter(Boolean);
+      if (list.length > 1 && list.every((x) => known.has(x))) { for (const g of list) goods.push({ good: g, weight }); continue; }
+      // "schooling and medicine (state-provided for now)": not goods (goods.md s.2 note); kept as a label only.
+      if (/state[- ]provided/i.test(inner)) { stateProvided.push(name); continue; }
+      goods.push({ good: id, weight }); // unknown: the checker reports it as a dangling id
     }
-    out.push({ id: slug(m[1]), name: m[1], level: Number(m[2]), source: src(t, r), goods, who: textOrNull(whoCell) });
+    const row = { id: slug(m[1]), name: m[1], level: Number(m[2]), source: src(t, r), goods, who: textOrNull(whoCell) };
+    if (stateProvided.length) row.stateProvided = stateProvided;
+    out.push(row);
   }
   // Basket quantities by level from professions.md s.3.
   const basket = tablesIn(profDoc, (b) => headIs(b, 'need group') && col(b.header, 'subsistence') >= 0)[0];
@@ -267,6 +284,8 @@ function convertNeeds(goodsDoc, profDoc, resolve, sink) {
   for (const r of basket.rows) {
     const name = plain(r.cells[0]).replace(/\(.*\)/, '').trim();
     if (/^cost at/i.test(name)) continue; // summary rows under the basket grid
+    // "Domestic service: by profession (s.4)": quantities live per profession, not in this grid.
+    if (levels.every(([, i]) => isEmpty(r.cells[i]) || /by profession/i.test(plain(r.cells[i])))) continue;
     const need = out.find((n) => slug(n.name) === slug(name) || slug(name).startsWith(n.id));
     if (!need) { sink.skip(basket, r, `needs basket: no need group in goods.md s.3 matches "${name}"`); continue; }
     need.basket = Object.fromEntries(levels.map(([k, i]) => [k, num(r.cells[i])]));
@@ -732,7 +751,7 @@ export async function convertAll(designDir = DEFAULTS.design) {
   const archetypes = convertArchetypes(docs.ai_personalities, sink);
   const tables = {
     goods, services, buildings, methods, professions,
-    needs: convertNeeds(docs.goods, docs.professions, resolve, sink),
+    needs: convertNeeds(docs.goods, docs.professions, resolve, sink, new Set([...goods, ...services].map((g) => g.id))),
     techs: convertTechs(docs.tech_tree, sink),
     laws: convertLaws(docs.laws, sink),
     interest_groups: convertInterestGroups(docs.interest_groups, professions, sink),

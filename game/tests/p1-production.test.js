@@ -1,0 +1,437 @@
+// Package B (Phase 1): production and upkeep, plus the households stand-in. Contract: core/market/CONTRACTS.md.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { createWorld, makeBuilding, at, hashWorld } from '../core/state.js';
+import { HOLDER, moneyTotal, pay } from '../core/money.js';
+import { Book } from '../core/market/clearing.js';
+import { CLS } from '../core/market/rationing.js';
+import * as stocks from '../core/market/stocks.js';
+import * as P from '../core/production.js';
+import * as H from '../core/households_stub.js';
+import { createSim, runWeek } from '../core/tick.js';
+import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
+
+const MAPS = new URL('../maps/', import.meta.url);
+const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
+const MID12 = [new URL('testmodel/', MAPS), new URL('mid12/', MAPS)];
+const FULL = [new URL('../data/tables/', import.meta.url)];
+const W = 12 / 52;
+const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b)), `${a} != ${b}`);
+
+function mkCtx(tables, world, date = { monthEnd: false }) {
+  const reasons = [], alerts = [];
+  const ctx = { tables, world, date, scratch: {}, reason: (r) => reasons.push(r), alert: (a) => alerts.push(a) };
+  return { ctx, reasons, alerts };
+}
+async function test5() {
+  const { tables, hash } = await loadTables(TEST5);
+  const world = createWorld(tables);
+  const G = (id) => tables.goods.index.get(id);
+  const bi = (id) => world.buildings.findIndex((b) => b.id === id);
+  return { tables, hash, world, G, bi, ...mkCtx(tables, world) };
+}
+/** Full content tables plus a made-up 2-state, 1-nation map (data/tables has no map of its own). */
+async function full() {
+  const { tables: t } = await loadTables(FULL);
+  const mk = (name, rows) => ({ table: name, schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
+  const tables = {
+    ...t,
+    states: mk('states', [{ id: 's0', nation: 'n0', pop: 1000, hhCash: 5000, fertility: 1.2 }, { id: 's1', nation: 'n0', pop: 500, hhCash: 2000 }]),
+    nations: mk('nations', [{ id: 'n0', capital: 's0', ownersCash: 10000 }]),
+  };
+  const world = createWorld(tables);
+  return { tables, world, G: (id) => tables.goods.index.get(id), ...mkCtx(tables, world) };
+}
+
+test('compileRecipes: test model recipes are weekly, per job, with cost shares, services and wear', async () => {
+  const { tables } = await test5();
+  const { byId, list } = P.compileRecipes(tables);
+  assert.equal(P.compileRecipes(tables).byId, byId, 'cached per tables object');
+  assert.equal(list.length, tables.buildings.rows.length);
+  const mill = byId.get('mill#default'), row = tables.buildings.rows[tables.buildings.index.get('mill')];
+  assert.deepEqual(mill.outputs.map((o) => o.item), [{ kind: 'good', idx: tables.goods.index.get('cloth') }]);
+  close(mill.outputs[0].perCap, row.outPerJobWeek);
+  close(mill.inputs[0].perCap, row.outPerJobWeek * 3);
+  assert.equal(mill.inputs[0].costShare, 1);
+  assert.deepEqual(mill.staff, [{ prof: -1, perCap: 1 }]);
+  assert.equal(mill.decayWeek, row.wearWeek);
+  close(mill.decayWeek, P.DECAY_MONTH * W, 1e-3);
+  assert.equal(byId.get('wagons#default').outputs[0].item.kind, 'service');
+  assert.equal(byId.get('farm#default').yieldApplies, true);
+  close(byId.get('railway#default').decayWeek, P.DECAY_MONTH_WORKS * W, 1e-3);
+  assert.ok(Object.isFrozen(mill) && Object.isFrozen(mill.inputs[0]));
+});
+
+test('compileRecipes: full tables use months x 12/52 for flows, staff units unscaled, upkeep, works decay', async () => {
+  const { tables } = await full();
+  const { byId } = P.compileRecipes(tables);
+  const f = byId.get('farm.open_fields');
+  close(f.outputs[0].perCap, 17 * W);
+  assert.deepEqual(f.staff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 9], ['bookkeepers', 0.5]]);
+  assert.deepEqual(f.upkeepStaff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 0.5]]);
+  assert.deepEqual(f.upkeepGoods.map((x) => [tables.goods.rows[x.item.idx].id, +(x.perCap / W).toFixed(9)]), [['timber', 0.5], ['tools', 0.2]]);
+  close(f.decayWeek, P.monthShareToWeek(0.004)); close(1 - Math.pow(1 - f.decayWeek, 52 / 12), 0.004, 1e-12); // exactly 0.4% a month
+  assert.equal(f.yieldApplies, true);
+  const rot = byId.get('farm.crop_rotation');
+  assert.equal(rot.inputs.length, 1); close(rot.inputs[0].costShare, 1);
+  const wy = byId.get('wagonyard.horse_wagons');
+  assert.equal(wy.outputs[0].item.kind, 'service');
+  let sh = 0; for (const x of wy.inputs) sh += x.costShare; close(sh, 1);
+  close(wy.inputs.find((x) => tables.goods.rows[x.item.idx].id === 'grain').costShare, 4 * 2 / (4 * 2 + 0.8 * 1.8));
+  for (const r of P.compileRecipes(tables).list) {
+    if (r.type === 'railway' || r.type === 'port') close(r.decayWeek, P.monthShareToWeek(0.0025));
+    if (r.type === 'wagonyard' || r.type === 'steelworks') close(r.decayWeek, P.monthShareToWeek(0.004));
+  }
+  const school = byId.get('school#default');
+  assert.equal(school.outputs.length, 0);
+  assert.ok(school.staff.length > 0 && school.upkeepGoods.length > 0);
+  // makeBuilding picks the start method; recipeOf falls back when a method is gone.
+  const b = makeBuilding(tables, { id: 'x', type: 'farm', state: 0, capacity: 2 });
+  assert.equal(P.recipeOf(tables, b).id, 'farm.open_fields');
+  assert.equal(P.recipeOf(tables, { type: 'farm', method: 'farm.gone' }).id, 'farm.open_fields');
+  assert.equal(P.recipeOf(tables, { type: 'nosuch', method: null }).outputs.length, 0);
+});
+
+test('plan: glut rule makes sales plus a share of the gap to 2 weeks of sales held; reasons on moves of 0.05 or more', async () => {
+  const { tables, world, ctx, reasons, G, bi } = await test5();
+  const b = bi('t5_a0:farm'), bd = world.buildings[b];
+  const full = bd.capacity * tables.buildings.rows[tables.buildings.index.get('farm')].outPerJobWeek * 1.4; // farmYield 1.4
+  // planRun: no history -> assume full output sells; held 2 weeks of sales -> make the sales.
+  assert.equal(P.planRun(100, null, 0), 1);
+  close(P.planRun(100, 50, 100), 0.5);
+  assert.equal(P.planRun(100, 50, 0), 1);                       // nothing held: short, not glutted -> full run
+  close(P.planRun(100, 50, 25), 0.6875 + 0.3125 * 0.5);          // half-way to the low mark: half-way up to 1
+  assert.equal(P.planRun(100, 0, 0), 1);                         // no sales and no stock: an idle building restarts
+  assert.equal(P.planRun(100, 0, 500), 0);
+  assert.equal(P.planRun(0, 10, 0), 1);
+  P.beginWeek(ctx); P.plan(ctx);
+  assert.equal(bd.run, 1); assert.equal(reasons.length, 0);
+  bd.sales = 0.5 * full;                                         // sells half its full output
+  stocks.addHeld(world, tables, bd, G('grain'), 2 * bd.sales);  // and holds 2 weeks of sales
+  P.plan(ctx);
+  close(bd.run, 0.5);
+  assert.equal(reasons.length, 1);
+  assert.deepEqual({ ...reasons[0], because: undefined }, {
+    kind: 'produce', actor: { type: 'building', id: 't5_a0:farm' }, act: 'cut', target: { type: 'good', id: 'grain' },
+    amount: bd.run, because: undefined,
+  });
+  close(reasons[0].because[0].value, 2);
+  // Small moves are not recorded, but they add up against the last recorded run.
+  stocks.addHeld(world, tables, bd, G('grain'), 0.12 * full);   // run 0.47: moved 0.03
+  P.plan(ctx);
+  assert.equal(reasons.length, 1);
+  stocks.addHeld(world, tables, bd, G('grain'), 0.12 * full);   // run 0.44: 0.06 below the recorded 0.5
+  P.plan(ctx);
+  assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'cut');
+  stocks.takeHeld(world, tables, bd, G('grain'), stocks.heldOf(tables, bd, G('grain')));
+  bd.sales = full;
+  P.plan(ctx);
+  assert.equal(bd.run, 1); assert.equal(reasons.at(-1).act, 'raise');
+  // A harvest cut (mods.output) lowers full output, so the same sales need a higher run.
+  world.mods.output[at(world, bd.state, G('grain'))] = 0.6;
+  bd.sales = 0.5 * full; stocks.addHeld(world, tables, bd, G('grain'), 2 * bd.sales);
+  P.plan(ctx);
+  close(bd.run, 0.5 / 0.6);
+  // Service-only buildings (wagons) always run at 1.
+  assert.equal(world.buildings[bi('t5_a0:wagons')].run, 1);
+});
+
+test('payWages: building -> households for running capacity only; money is conserved', async () => {
+  const { tables, world, ctx, bi } = await test5();
+  const m0 = moneyTotal(world);
+  const b = bi('t5_a0:mill'), bd = world.buildings[b];
+  bd.run = 0.5;
+  world.buildings[bi('t5_a0:farm')].run = 0;
+  const hh0 = world.households.cash[0];
+  P.beginWeek(ctx); P.payWages(ctx);
+  const wage = tables.states.rows[0].wageWeek;
+  close(bd.acct.wages, wage * bd.capacity * 0.5);
+  close(bd.cash, -bd.acct.wages);
+  assert.equal(world.buildings[bi('t5_a0:farm')].acct.wages, 0);
+  let paid = 0; for (const x of world.buildings) if (x.state === 0) paid += x.acct.wages;
+  close(world.households.cash[0] - hh0, paid);
+  close(moneyTotal(world), m0);
+
+  const F = await full();
+  F.world.buildings.push(makeBuilding(F.tables, { id: 'f', type: 'farm', state: 1, capacity: 2 }));
+  P.beginWeek(F.ctx); P.payWages(F.ctx);
+  const fb = F.world.buildings[0];
+  const mult = (id) => F.tables.professions.rows[F.tables.professions.index.get(id)].wageMultiplier;
+  close(fb.acct.wages, 2.4 * W * (9 * mult('farmhands') + 0.5 * mult('bookkeepers')) * 2);
+  close(fb.acct.upkeep, 2.4 * W * 0.5 * 2);                  // upkeep staff: 0.5 farmhands per level
+  close(F.world.households.cash[1] - 2000, fb.acct.wages + fb.acct.upkeep);
+});
+
+test('decay: only idle capacity decays; month-end reason; building-worn alert once when crossing 40%', async () => {
+  const { world, ctx, reasons, alerts, bi } = await test5();
+  const b = bi('t5_a1:mill'), bd = world.buildings[b];
+  const cap0 = bd.capacity;
+  P.beginWeek(ctx); P.decay(ctx);
+  assert.equal(bd.capacity, cap0, 'full run: no decay');
+  bd.run = 0.25;
+  P.decay(ctx);
+  const rate = P.recipeOf(ctx.tables, bd).decayWeek;
+  close(bd.capacity, cap0 - cap0 * 0.75 * rate);
+  assert.equal(reasons.length, 0, 'no reason before month end');
+  ctx.date = { monthEnd: true };
+  P.decay(ctx);
+  assert.equal(reasons.length, 1);
+  assert.equal(reasons[0].kind, 'decay'); assert.equal(reasons[0].act, 'decay');
+  close(reasons[0].amount, cap0 - bd.capacity);
+  close(reasons[0].because[0].value, 0.75);
+  assert.equal(bd.decayMonth, 0);
+  assert.equal(alerts.length, 0);
+  bd.capacity = 0.4 * bd.built + 1e-9; bd.run = 0;
+  P.decay(ctx);
+  assert.deepEqual(alerts.map((a) => a.kind), ['building-worn']);
+  P.decay(ctx);
+  assert.equal(alerts.length, 1, 'alert only when crossing');
+  // A month of idleness costs about 0.4% (4-5 weeks of 0.4% x 12/52).
+  const x = { ...bd, capacity: 100, run: 0, decayMonth: 0 };
+  ctx.world.buildings[b] = x; ctx.date = { monthEnd: false };
+  for (let i = 0; i < 52; i++) P.decay(ctx);
+  close(100 - x.capacity, 100 * (1 - (1 - rate) ** 52));
+  assert.ok(Math.abs((100 - x.capacity) - 4.7) < 0.1, `a year idle loses about 4.7%: ${100 - x.capacity}`);
+});
+
+test('postSells: output into held stock and flows; offer = new output + offer-back share of old stock', async () => {
+  const { tables, world, ctx, G, bi } = await test5();
+  const b = bi('t5_a0:farm'), bd = world.buildings[b];
+  const row = tables.buildings.rows[tables.buildings.index.get('farm')];
+  const g = G('grain'), i = at(world, 0, g);
+  stocks.addHeld(world, tables, bd, g, 100);
+  world.flows.made.fill(0);
+  world.mods.output[i] = 0.6;
+  bd.run = 0.5;
+  P.beginWeek(ctx);
+  const book = new Book(); book.reset(0, g, false);
+  P.postSells(ctx, book, 0, g);
+  const made = row.outPerJobWeek * bd.capacity * 0.5 * 0.6 * tables.states.rows[0].farmYield;
+  close(world.flows.made[i], made);
+  close(bd.acct.made, made);
+  close(stocks.heldOf(tables, bd, g), 100 + made);
+  close(world.stocks.qty[i], 100 + made);
+  assert.equal(book.nSell, 1);
+  assert.equal(book.sType[0], HOLDER.BUILDING); assert.equal(book.sId[0], b);
+  close(book.sQty[0], made + 0.25 * 100); // price = base: 25% of old stock offered back
+  // Other states' farms are not in this book.
+  assert.ok([...book.sId.subarray(0, book.nSell)].every((x) => world.buildings[x].state === 0));
+});
+
+test('inputs: orders, bids, fill recorded by noteBuy, input factor cuts output, short/supplied reasons', async () => {
+  const { tables, world, ctx, reasons, G, bi } = await test5();
+  const b = bi('t5_a1:mill'), bd = world.buildings[b];
+  const row = tables.buildings.rows[tables.buildings.index.get('mill')];
+  const s = bd.state, cotton = G('cotton'), cloth = G('cloth');
+  P.beginWeek(ctx);
+  const book = new Book(); book.reset(s, cotton, false);
+  P.postBuys(ctx, book, s, cotton, false);
+  const e = [...Array(book.nBuy).keys()].find((k) => book.bId[k] === b);
+  close(book.bQty[e], row.outPerJobWeek * 3 * bd.capacity);
+  assert.equal(book.bTag[e], 0); assert.equal(book.bCls[e], CLS.BUILDING); assert.equal(book.bType[e], HOLDER.BUILDING);
+  assert.equal(book.bBuild[e], tables.buildings.index.get('mill'));
+  // value added per unit cotton = cloth value / cotton per cloth = 40 / 3 at base prices
+  close(book.bBid[e], 40 / 3);
+  assert.equal(bd.inFill[0], 0, 'ordered input counts as unfilled until noteBuy');
+  P.noteBuy(ctx, b, 0, book.bQty[e], book.bQty[e] * 0.5, 123);
+  assert.equal(bd.inFill[0], 0.5); assert.equal(bd.acct.inputs, 123);
+  book.reset(s, cloth, false);
+  P.postSells(ctx, book, s, cloth);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
+  assert.equal(reasons.length, 1);
+  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.5);
+  assert.deepEqual(reasons[0].target, { type: 'good', id: 'cotton' });
+  assert.deepEqual(reasons[0].because, [{ factor: 'input_fill', value: 0.5, id: 'cotton' }]);
+  assert.equal(bd.short, true);
+  P.noteBuy(ctx, b, 0, 10, 10, 1);
+  P.postSells(ctx, book, s, cloth);
+  assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'supplied');
+  P.postSells(ctx, book, s, cloth);
+  assert.equal(reasons.length, 2, 'no repeat while supplied');
+  // Never bought: fill 1. No seller this week (no noteBuy): fill 0.
+  const P2 = (await test5());
+  const m2 = P2.world.buildings[P2.bi('t5_a1:mill')];
+  assert.equal(P.inputFactor(m2, P.recipeOf(P2.tables, m2)).factor, 1);
+});
+
+test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from goods sold, halved with a railway', async () => {
+  const F = await full();
+  const { tables, world, ctx, G } = F;
+  world.buildings.push(makeBuilding(tables, { id: 'f', type: 'farm', state: 0, capacity: 2 }));
+  P.beginWeek(ctx);
+  const book = new Book(); book.reset(0, G('timber'), false);
+  P.postBuys(ctx, book, 0, G('timber'), false);
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);
+  close(book.bQty[0], 0.5 * W * 2);
+  assert.ok(book.bBid[0] > 0);
+  P.noteBuy(ctx, 0, -1, book.bQty[0], book.bQty[0], 7);
+  assert.equal(world.buildings[0].acct.upkeep, 7); assert.equal(world.buildings[0].acct.inputs, 0);
+  // Carting: 0.1 x bulk per unit sold (grain bulk 1).
+  P.noteSale(ctx, 0, G('grain'), false, 50, 100);
+  close(ctx.scratch.carting[0], 0.1 * tables.goods.rows[G('grain')].bulk * 50);
+  assert.equal(world.buildings[0].acct.revenue, 100); assert.equal(world.buildings[0].acct.sold, 50);
+  const kH = tables.services.index.get('haulage');
+  book.reset(0, kH, true);
+  P.postBuys(ctx, book, 0, kH, true);
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -2); close(book.bQty[0], 5);
+  P.noteBuy(ctx, 0, -2, 5, 5, 3);
+  assert.equal(world.buildings[0].acct.inputs, 3);
+  P.noteSale(ctx, 0, kH, true, 1, 1);
+  close(ctx.scratch.carting[0], 5, 1e-12);
+  // With a railway in the state carting halves.
+  world.buildings.push(makeBuilding(tables, { id: 'r', type: 'railway', state: 0, capacity: 1 }));
+  P.beginWeek(ctx);
+  P.noteSale(ctx, 0, G('grain'), false, 50, 100);
+  close(ctx.scratch.carting[0], 2.5);
+});
+
+test('postServiceSells: carriers offer capacity x run x input factor; nothing is stored', async () => {
+  const { tables, world, ctx, bi } = await test5();
+  const b = bi('t5_a0:wagons'), bd = world.buildings[b];
+  const row = tables.buildings.rows[tables.buildings.index.get('wagons')];
+  const q0 = Float64Array.from(world.stocks.qty);
+  P.beginWeek(ctx);
+  const book = new Book(); book.reset(0, 0, true);
+  P.postServiceSells(ctx, book, 0, 0); // service 0 = haulage
+  assert.equal(book.nSell, 1); assert.equal(book.sId[0], b);
+  close(book.sQty[0], row.outPerJobWeek * bd.capacity);
+  assert.deepEqual(world.stocks.qty, q0);
+  assert.equal(bd.acct.made, 0);
+});
+
+test('settle: payout above 4 weeks of costs to owners, owners cover losses (reason), overdrawn alert at month end', async () => {
+  const { tables, world, ctx, reasons, alerts, bi } = await test5();
+  P.beginWeek(ctx);
+  const m0 = moneyTotal(world);
+  const a = world.buildings[bi('t5_a0:farm')], b = world.buildings[bi('t5_b3:mill')];
+  pay(world, HOLDER.OWNERS, 0, HOLDER.BUILDING, bi('t5_a0:farm'), 1000);
+  a.acct.revenue = 300; a.acct.wages = 100; a.acct.inputs = 20; a.acct.upkeep = 30;
+  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, 3, 50);
+  b.acct.wages = 50;
+  const o0 = world.nations.ownersCash[0], o1 = world.nations.ownersCash[1];
+  P.settle(ctx);
+  assert.equal(a.acct.profit, 150);
+  assert.equal(a.cash, 600);                       // 4 x 150 kept
+  close(world.nations.ownersCash[0], o0 + 400);
+  assert.equal(b.cash, 0); assert.equal(b.acct.profit, -50);
+  close(world.nations.ownersCash[1], o1 - 50);
+  close(moneyTotal(world), m0);
+  assert.equal(reasons.length, 0, 'cover reasons come once a month');
+  assert.equal(alerts.length, 0);
+  pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, 3, 30);
+  world.nations.ownersCash[1] = 10;
+  ctx.date = { monthEnd: true };
+  P.settle(ctx);
+  assert.equal(reasons.length, 1);
+  assert.deepEqual(reasons[0], {
+    kind: 'finance', actor: { type: 'owners', id: 't5_b' }, act: 'cover',
+    target: { type: 'building', id: 't5_b3:mill' }, amount: 80, because: [{ factor: 'loss', value: -100 }],
+  });
+  assert.equal(b.coverMonth, 0);
+  assert.deepEqual(alerts.map((x) => [x.kind, x.nation]), [['owners-overdrawn', 't5_b']]);
+  P.settle(ctx);
+  assert.equal(reasons.length, 1, 'nothing covered since');
+});
+
+test('households stand-in: budgets, model3 basket, owners at the capital only, budget never overspent', async () => {
+  const { tables, world, ctx, G } = await test5();
+  H.setBudgets(ctx);
+  close(world.households.budget[0], 0.25 * 75000);
+  world.households.cash[2] = -10; H.setBudgets(ctx);
+  assert.equal(world.households.budget[2], 0);
+  const grain = G('grain'), cloth = G('cloth'), book = new Book();
+  book.reset(0, grain, false); H.postBuys(ctx, book, 0, grain);
+  assert.equal(book.nBuy, 1);
+  close(book.bQty[0], Math.min(1000 * W, 0.8 * 18750 / 10));
+  assert.equal(book.bCls[0], CLS.HH); assert.equal(book.bType[0], HOLDER.HOUSEHOLDS);
+  close(book.bBid[0], 18750 / book.bQty[0]);
+  H.noteBuy(ctx, 0, grain, book.bQty[0], book.bQty[0], book.bQty[0] * 10);
+  close(world.households.budget[0], 18750 - book.bQty[0] * 10);
+  book.reset(0, cloth, false); H.postBuys(ctx, book, 0, cloth);
+  close(book.bQty[0] * 40, world.households.budget[0], 1e-12);   // the rest of the budget on cloth
+  book.reset(0, G('iron'), false); H.postBuys(ctx, book, 0, G('iron'));
+  assert.equal(book.nBuy, 0);
+  // Owners buy cloth at their capital (t5_a1) only.
+  book.reset(1, cloth, false); H.postBuys(ctx, book, 1, cloth);
+  const o = [...Array(book.nBuy).keys()].find((k) => book.bType[k] === HOLDER.OWNERS);
+  assert.ok(o !== undefined);
+  close(book.bQty[o] * 40, H.OWNERS_SPEND_WEEK * 400000);
+  assert.equal(book.bCls[o], CLS.ELITE); close(book.bBid[o], 1.75 * 40); assert.equal(book.bId[o], 0);
+  book.reset(0, cloth, false); H.postBuys(ctx, book, 0, cloth);
+  assert.ok([...book.bType.subarray(0, book.nBuy)].every((t) => t !== HOLDER.OWNERS));
+  // wageWeek: test model per job; full tables anchor x multiplier.
+  assert.equal(H.wageWeek(world, tables, 0, -1), tables.states.rows[0].wageWeek);
+});
+
+test('households stand-in, full tables: needs basket within budget shares; lodging and shop trade', async () => {
+  const { tables, world, ctx, G } = await full();
+  const B = H.basketOf(tables);
+  assert.equal(B.test, false);
+  assert.deepEqual(['grain', 'cloth', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
+  const kL = tables.services.index.get('lodging'), kS = tables.services.index.get('shoptrade');
+  assert.ok(B.services[kL]);
+  H.setBudgets(ctx);
+  const budget = world.households.budget[0];
+  let spent = 0;
+  const book = new Book();
+  for (let g = 0; g < tables.goods.rows.length; g++) {
+    book.reset(0, g, false); H.postBuys(ctx, book, 0, g);
+    for (let k = 0; k < book.nBuy; k++) {
+      if (book.bType[k] !== HOLDER.HOUSEHOLDS) continue;
+      const cost = book.bQty[k] * world.markets.price[at(world, 0, g)];
+      spent += cost;
+      H.noteBuy(ctx, 0, g, book.bQty[k], book.bQty[k], cost);
+    }
+  }
+  assert.ok(spent > 0 && spent <= budget + 1e-9, `${spent} <= ${budget}`);
+  book.reset(0, kS, true); H.postServiceBuys(ctx, book, 0, kS);
+  assert.equal(book.nBuy, 1);
+  assert.ok(book.bQty[0] > 0);
+  book.reset(0, kL, true); H.postServiceBuys(ctx, book, 0, kL);
+  assert.equal(book.nBuy, 1);
+  assert.ok(book.bQty[0] * world.services.price[kL] <= world.households.budget[0] + 1e-9);
+  assert.equal(H.capitalOf(tables)[0], 0);
+  close(H.wageWeek(world, tables, 0, tables.professions.index.get('mechanics')),
+    2.4 * W * tables.professions.rows[tables.professions.index.get('mechanics')].wageMultiplier);
+});
+
+test('remapBuildings: removed states drop buildings, removed goods drop held stock, gone methods fall back', async () => {
+  const { tables } = await full();
+  const recs = [
+    { ...makeBuilding(tables, { id: 'a', type: 'farm', state: 0, capacity: 1 }), held: { grain: 3, nosuch: 2 }, inFill: [1] },
+    { ...makeBuilding(tables, { id: 'b', type: 'farm', state: 1, capacity: 1 }), method: 'farm.gone', inFill: [0.5] },
+  ];
+  const out = P.remapBuildings(recs, { states: [-1, 0], goods: [], nations: [0] }, tables);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, 'b'); assert.equal(out[0].state, 0);
+  assert.equal(out[0].method, 'farm.open_fields'); assert.deepEqual(out[0].inFill, []);
+  const out2 = P.remapBuildings(recs.slice(0, 1), { states: [1, 0] }, tables);
+  assert.deepEqual(out2[0].held, { grain: 3 }); assert.equal(out2[0].state, 1);
+  assert.notEqual(out2[0].acct, recs[0].acct);
+});
+
+test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, keep the ledgers, deterministic', async () => {
+  for (const src of [TEST5, MID12]) {
+    const { tables, hash } = await loadTables(src);
+    const run = () => {
+      const sim = createSim({ tables, tablesHash: hash, seed: 7 });
+      const ledger = createLedger(PHASE1_CHECKS);
+      let made = 0, wages = 0, reasons = 0;
+      for (let w = 0; w < 104; w++) {
+        const r = runWeek(sim, { ledger });
+        reasons += r.reasons.length;
+        for (let i = 0; i < sim.world.flows.made.length; i++) made += sim.world.flows.made[i];
+        for (const b of sim.world.buildings) wages += b.acct.wages;
+        for (const b of sim.world.buildings) {
+          assert.ok(b.run >= 0 && b.run <= 1 && b.capacity > 0 && b.capacity <= b.built, b.id);
+          assert.ok(Number.isFinite(b.cash) && b.cash >= 0, `${b.id} cash ${b.cash} after settle`);
+        }
+      }
+      return { made, wages, reasons, hash: hashWorld(sim.world) };
+    };
+    const a = run(), b = run();
+    assert.ok(a.made > 0 && a.wages > 0, JSON.stringify(a));
+    assert.deepEqual(a, b);
+  }
+});

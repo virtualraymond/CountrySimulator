@@ -127,7 +127,7 @@ test('metrics: ported measures', () => {
 test('every scenario file is valid and its checks name known metrics', async () => {
   const names = (await readdir(SCENARIO_DIR)).filter((f) => f.endsWith('.json'));
   assert.ok(names.length >= 2);
-  const known = /^(ledger\.breaks|run\.completed|determinism\.repeatMatches|golden\.matches|weeks\.run|tick\.|price\.|stocks\.|unemployment\.)/;
+  const known = /^(ledger\.breaks|run\.completed|determinism\.repeatMatches|golden\.matches|weeks\.run|tick\.|price\.|stocks\.|unemployment\.|shock\.|ration\.)/;
   for (const f of names) {
     const sc = await loadScenario(f.slice(0, -5));
     assert.equal(sc.name, f.slice(0, -5), `${f}: name must match the file name`);

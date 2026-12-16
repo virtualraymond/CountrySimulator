@@ -74,6 +74,8 @@ dateOf(week, startYear) -> { week, year, month, weekOfYear, weekOfMonth, monthEn
 hashWorld(world) -> 16 hex chars (determinism and save round-trip checks)
 ```
 
+Phase 1 adds money holders, services, stores, building records and the stage call order: see `core/market/CONTRACTS.md` (source of truth for Phase 1 interfaces).
+
 Calendar: 52 weeks a year; months of 4-4-5 weeks per quarter (`MONTH_WEEKS`), so 12 month ends a year. Banks must keep running totals (deposits, loans, cross-border exposure) updated on each payment, never rescanned (plan 6.1).
 
 ## 4. The weekly tick (`core/tick.js`)

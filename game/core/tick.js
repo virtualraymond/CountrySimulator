@@ -5,17 +5,21 @@
 import { createWorld, dateOf } from './state.js';
 import { createRng } from './rng.js';
 import { LedgerError } from './ledger.js';
+import { runProduction } from './stages/production.js';
+import { runClearing } from './stages/clearing.js';
+import { runHouseholds } from './stages/households.js';
+import { COMMANDS } from './commands/index.js';
 
 const noop = () => {};
 
 // cadence: 'weekly' every week; 'monthly' on the last week of each month (date.monthEnd);
 // 'staggered' every week, and the stage itself handles nation i when i % 4 === date.weekOfMonth % 4.
 export const STAGES = Object.freeze([
-  { id: 'production', cadence: 'weekly', phase: 1, run: noop },    // harvest and production, upkeep
+  { id: 'production', cadence: 'weekly', phase: 1, run: runProduction },    // harvest and production, upkeep
   { id: 'labour', cadence: 'weekly', phase: 4, run: noop },        // wages and hiring
   { id: 'freight', cadence: 'weekly', phase: 2, run: noop },       // freight and trade flows
-  { id: 'clearing', cadence: 'weekly', phase: 1, run: noop },      // state market clearing, inputs before outputs
-  { id: 'households', cadence: 'weekly', phase: 1, run: noop },    // household buying
+  { id: 'clearing', cadence: 'weekly', phase: 1, run: runClearing },      // state market clearing, inputs before outputs
+  { id: 'households', cadence: 'weekly', phase: 1, run: runHouseholds },    // household buying
   { id: 'finance', cadence: 'weekly', phase: 3, run: noop },       // interest, repayments, defaults, confidence, panics
   { id: 'investment', cadence: 'weekly', phase: 3, run: noop },    // investment and construction
   { id: 'population', cadence: 'monthly', phase: 4, run: noop },
@@ -25,7 +29,7 @@ export const STAGES = Object.freeze([
 
 // Player and AI commands: { kind, nation, args, seq }. Handlers: kind -> (ctx, cmd) => void.
 // Owners add entries here (build, setLaw, setTariff, ...). Unknown kinds become an alert, never a throw.
-export const COMMAND_HANDLERS = {};
+export const COMMAND_HANDLERS = { ...COMMANDS };
 
 /** createSim({ tables, tablesHash, seed, startYear }) -> sim = { tables, tablesHash, world, rng, inbox } */
 export function createSim({ tables, tablesHash, seed, startYear }) {
@@ -36,13 +40,17 @@ export function createSim({ tables, tablesHash, seed, startYear }) {
  * runWeek(sim, { stages, handlers, ledger }) -> { week, date, reasons, breaks }
  * Order: drain sim.inbox (commands, in arrival order) -> zero flows -> stages in order -> ledger -> week + 1.
  * ledger: from createLedger(); if given and a check breaks, throws LedgerError (week and holder in the message).
+ * observe: optional read-only hooks for the harness and tests, e.g. { ration(ctx, book, nation) } called after
+ * each rationing; never used by the game, never allowed to change the world.
  */
-export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null } = {}) {
+export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null, observe = null } = {}) {
   const { world, tables, rng } = sim;
   const date = dateOf(world.week, world.startYear);
   const reasons = [];
   const ctx = {
     tables, world, rng, date,
+    scratch: {},   // per-week working data shared between stages (never saved; saves happen between weeks)
+    observe,       // read-only harness hooks (runWeek option); null in the game
     reason(rec) { reasons.push({ week: world.week, ...rec }); },
     alert(a) { world.alerts.push({ week: world.week, ...a }); },
   };
@@ -54,8 +62,7 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
     else ctx.alert({ kind: 'command-unknown', command: cmd.kind });
   }
 
-  world.flows.made.fill(0);
-  world.flows.used.fill(0);
+  for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
   if (ledger) ledger.begin(world, tables);
 
   for (const stage of stages) {

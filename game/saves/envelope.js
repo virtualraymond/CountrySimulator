@@ -8,6 +8,8 @@
 // A save never half-loads: every check and every migration runs on a copy before a sim is returned.
 
 import { createWorld, dateOf, STATE_SHAPE_VERSION } from '../core/state.js';
+import { remapBuildings } from '../core/production.js';
+import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { encodeValue, decodeValue } from './codec.js';
 import { SAVE_VERSION, MIGRATIONS, SaveError, migrate } from './migrations.js';
@@ -162,11 +164,16 @@ export const SECTION_AXES = {
   markets: ['states', 'goods'],
   stocks: ['states', 'goods'],
   flows: ['states', 'goods'],
+  mods: ['states', 'goods'],
+  households: ['states'],
 };
+// Sections without saved ids for their axis (Phase 1: services, per state x service): when the tables change
+// they restart from a new game's values (prices at base). TODO(saves): add services ids to envelope.ids.
+export const RESET_ON_REMAP = new Set(['services']);
 export const FROM_TABLES = new Set(['states.nation']);
 // Lists of records that hold table indices (firms, buildings, banks) need their own remapper from Phase 1:
 // REMAP_LISTS[section] = (records, maps, tables) => records. Empty lists need none.
-export const REMAP_LISTS = {};
+export const REMAP_LISTS = { buildings: remapBuildings }; // buildings: core/production.js (package B)
 
 function indexMap(oldIds, newIds) {
   const pos = new Map(newIds.map((id, i) => [id, i]));
@@ -197,6 +204,7 @@ function remapWorld(old, oldIds, tables, notes) {
       }
       continue;
     }
+    if (RESET_ON_REMAP.has(section)) { out[section] = fresh[section]; continue; }
     const axes = SECTION_AXES[section];
     const typedKeys = Object.keys(value).filter((k) => ArrayBuffer.isView(value[k]));
     if (!typedKeys.length) continue;
@@ -224,6 +232,8 @@ function remapWorld(old, oldIds, tables, notes) {
     }
     out[section] = next;
   }
+  // A reset services section starts every base at 1: re-price the null-base services (priced from wages).
+  if (RESET_ON_REMAP.has('services') && out.services) initBases(out, tables);
   return out;
 }
 

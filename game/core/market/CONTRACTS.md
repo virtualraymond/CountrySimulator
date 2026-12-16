@@ -1,0 +1,97 @@
+# Phase 1 contracts: state markets, production, rationing, services
+
+Spec: `lon\design\plans\build_plan.md` s.2 Phase 1; `lon\design\drafts\v2\markets.md` s.1–2; `lon\design\tables\buildings.md` (s.1 units, upkeep, idle decay) and `goods.md` (base prices, bulk, spoilage, services). Core rules from `ARCHITECTURE.md` apply (no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, reason records). Change a signature here first, then the code.
+
+## 1. Packages and files
+
+| Pkg | Files (fill the `STUB(x)` bodies; keep the signatures) | Tests |
+| --- | --- | --- |
+| A clearing and stocks | `core/market/clearing.js` (`clearingOrder`, `clearBook`, `settleBook`, `recordMarket`, `updatePrice`), `core/market/stocks.js` (`spoilRates`, `spoil`) | `tests/p1-clearing.test.js` |
+| B production and upkeep | `core/production.js` (all), `saves/envelope.js` `REMAP_LISTS.buildings` | `tests/p1-production.test.js` |
+| C rationing (+ stand-ins) | `core/market/rationing.js`, `core/households_stub.js` | `tests/p1-rationing.test.js` |
+| D services (+ checks and scenarios) | `core/services.js`; harness scenarios `p1_*` (64-year ledger, ±5% settle, 40% grain shock, one scenario per law step) using `PHASE1_CHECKS` | `tests/p1-services.test.js` |
+
+Already done and fixed (lead / this contract): `core/money.js` (`HOLDER`, `pay`, `moneyTotal`), `core/state.js` shape, `Book`, `PRICE`, `targetPrice`, `nextPrice`, `offerShare`, `offerQty`, `addHeld/takeHeld/heldOf/addStore/takeStore`, `listServices`, `isServiceGood`, `floorMult`, the stage files `core/stages/{production,clearing,households}.js` (the call order below) and the ledger checks `money` and `stock-owners`. Stubs are safe no-ops today, so `node --test` and the harness run.
+
+## 2. Order of calls (fixed; in the stage files)
+
+**Stage 1 production** (`core/stages/production.js`): week 0 only `services.initBases` → `production.beginWeek` → `plan` → `payWages` → `decay`. No output is made here.
+
+**Stage 4 clearing** (`core/stages/clearing.js`):
+1. `households.setBudgets` (after wages).
+2. For each good `g` in `clearingOrder(tables)` (inputs before outputs; service goods left out), for each state `s` 0..n-1, `clearGood(ctx, book, s, g)`:
+   1. `book.reset(s, g, false)`
+   2. `production.postSells` — realise output: `made = perCap × capacity × run × inputFactor × mods.output[s,g]` (× yield), `stocks.addHeld`, `flows.made += made`; then offer `offerQty(heldBefore, made, price/base)`.
+   3. `production.postBuys(.., g, false)` — inputs (tag = slot), upkeep materials (tag −1).
+   4. `households.postBuys` — households of `s`; owners' pool if `s` is the nation's capital.
+   5. `clearBook` — buy ≤ sell: buyers filled, sellers pro rata to offer. buy > sell below the ceiling: sellers sell all, buyers pro rata. buy > sell **at** the ceiling (`price === base × 1.75`, exact thanks to `PRICE.SNAP`): `rationing.allocate(ctx, book, world.states.nation[s])`.
+   6. `settleBook` — money and goods (s.3, s.4).
+   7. `recordMarket` — `markets.supply/demand/fill/hhFill`.
+   8. `updatePrice` — `lastPrice = price`; `price = nextPrice(price, targetPrice(base, demand, supply, 0.25, 1.75, price), base)`; `markets.band`; band reason.
+3. `stocks.spoil` (after all goods sold).
+4. `services.clearServices` — for each service `k`, each state: `postServiceSells` → `postBuys(.., k, true)` (inputs of services, carting tag −2) → `households.postServiceBuys` → `clearBook` → `settleBook` (money only) → `services.supply/demand/sold/fill` → price with `floorMult` (freight 0.7, else 0.25).
+5. `production.settle` — building accounts with owners.
+
+**Stage 5 households**: `households.afterMarket` (no-op in Phase 1).
+
+**Input factor** (markets.md s.2): `Σ costShare_i × fill_i`; `fill_i` = this week's fill if input `i` cleared earlier this week, else `building.inFill[i]` from last week (1 if never bought). This breaks cycles (coal ↔ tools ↔ steel) and covers service inputs (cleared after goods). A rationed building still pays full wages and upkeep.
+
+**Prices.** Rule exactly as decided: target = base × (1 + 0.75 × (buy − sell) ÷ min(buy, sell)), clamp 0.25–1.75 × base, half-way per week; one side zero → floor or ceiling; both zero → unchanged. All trades at the posted price; the price updates after. Implementation choice (PROVISIONAL): snap to the band edge within 1% of base.
+
+## 3. Money flows (every one through `money.pay`; nothing else touches cash)
+
+| When | Payer → payee | Amount |
+| --- | --- | --- |
+| production `payWages` | building → `HOUSEHOLDS[state]` | `wageWeek × staff perCap × capacity × run` + same for upkeep staff |
+| clearing `settleBook` (goods) | buyer → each seller, pro rata to `sGot` | `bGot × price` |
+| clearing `settleBook` (services) | buyer → service building | `bGot × services.price` |
+| production `settle`, cash > 4 weeks of costs | building → `OWNERS[nation]` | the excess |
+| production `settle`, cash < 0 | `OWNERS[nation]` → building | to bring cash to 0 |
+
+Buyers: building (inputs, upkeep materials, carting), `HOUSEHOLDS[s]` (orders capped by `budget`), `OWNERS[n]` (orders capped by `OWNERS_SPEND_WEEK × cash`), `TREASURY[n]` (state stores; none posted in Phase 1 except in rationing scenarios). Sellers: buildings only. Households and owners never go negative by design; owners may in Phase 1 through covers (alert `owners-overdrawn`, once per nation per month). No mint, no sink: ledger `money` holds exactly.
+
+## 4. Goods flows
+
+| Event | stocks.qty / held / store | flows |
+| --- | --- | --- |
+| output realised (`postSells`) | `addHeld` (+qty, + held[good]) | `made +=` |
+| sold to a building, households or owners | `takeHeld` from each seller | `used +=` (used on purchase; no buyer inventories in Phase 1) |
+| sold to `TREASURY` | `takeHeld` + `addStore` | — |
+| spoilage | `takeHeld` / `takeStore` | `used +=`, `spoiled +=` |
+| services | never touch stocks or goods flows | `world.services.sold` only |
+
+Ledger `goods` (made − used = Δstock) and `stock-owners` (`stocks.qty = Σ held + store`) hold by construction if only the `stocks.js` helpers move stock. Test-model service goods (`kind: 'freight'`) keep untouched goods cells.
+
+## 5. World state added (`core/state.js`; plain data, saved)
+
+- `nations.ownersCash` (from nations `ownersCash`), `nations.econ` (Int8, `ECON`: 0 Traditional, 1 Market default, 2 Mixed, 3 Planned; from nations `economicSystem` law id), `nations.planOrder[n]` (null = `PLAN_DEFAULT`), `nations.decrees` (`{ nation, good, buildingType }` ids).
+- `markets.band` (Int8 −1/0/+1), `markets.hhFill`; `stocks.store`; `flows.spoiled` (part of `used`; tick zeroes every `flows` array); `mods.output` (per state × good, default 1: harvest shocks and scenario acts).
+- `services.{base, price, lastPrice, supply, demand, sold, fill, band}` per state × service, axis `listServices(tables)` (services table, or test-model goods of kind `freight`). `dims` unchanged (`nServices = listServices(tables).length`).
+- `households.{pop, cash, budget}` per state (from states `pop`, `hhCash`).
+- `buildings[]` from `startBuildings` via `makeBuilding`: `{ id, type, method, state, capacity, built, run, cash, held: {goodId: qty}, inFill: [], short, decayMonth, acct: { made, sold, revenue, wages, inputs, upkeep, profit } }`. Iterate `held` through goods row order, never object keys.
+- Units: full tables per level per month × 12/52; test model per job per week, `wearWeek` = idle decay. Idle decay: `capacity −= capacity × (1 − run) × DECAY_MONTH × 12/52` (0.4%; railways and works 0.25%).
+- Ledger: `PHASE1_CHECKS = goods, finite, money, stock-owners`. Phase 1 scenarios and tests must use it. `money` and `stock-owners` stay out of `DEFAULT_CHECKS` until the Phase 0 probe/test stages (unowned stock, treasury from nothing) are retired.
+
+## 6. Reason records (`ctx.reason`; codes, no prose; on change only, never every week)
+
+| Module | When | Record |
+| --- | --- | --- |
+| production `plan` | run rate changes by ≥ 0.05 | `kind 'produce'`, actor `{type:'building', id}`, act `'cut'`/`'raise'`, target main output good, amount new run, because `held_weeks` |
+| production `postSells` | input factor crosses 0.95 (sets `short`) | `kind 'produce'`, act `'short'`/`'supplied'`, target worst input, amount input factor, because `input_fill` per short input |
+| production `decay` | month end, `decayMonth > 0` | `kind 'decay'`, actor building, act `'decay'`, amount capacity lost, because `idle_share`; alert `building-worn` below 40% of `built` |
+| production `settle` | owners cover a deficit | `kind 'finance'`, actor `{type:'owners', id: nation id}`, act `'cover'`, target building, amount, because `loss` |
+| clearing `updatePrice`, services | `band` changes | `kind 'price'`, actor `{type:'state', id}`, act `'ceiling'`/`'floor'`/`'normal'`, target `{type:'good'|'service', id}`, amount price, because `buy`, `sell` |
+| rationing `allocate` | every call (only at the ceiling) | `kind 'ration'`, actor state, act `'ration'`, target good/service, amount buy − sell, because `law` (econ), `fill_min`, `fill_max` |
+
+Stocks, spoilage (visible as `flows.spoiled`), payouts and wage payments are rules, not choices: no records.
+
+## 7. Rationing (markets.md s.2), `allocate(ctx, book, nation)`
+
+Book buyer fields: `bType/bId` (HOLDER), `bQty`, `bBid` (money per unit), `bCls` (`CLS`: STORE, ELITE, HH, BUILDING, TRADER, SITE), `bProf`, `bBuild` (buildings-table index, for decrees), `bTag`. Traditional: STORE → ELITE → rest pro rata; decree matches get 0. Market/Mixed: highest `bBid` first, equal bids pro rata (households' bid = budget left ÷ qty; buildings' bid = value added per unit input; owners 1.75 × price; treasury 1e300). Planned: `planOrder[n] ?? ['hh_staple','state','industry','other']`, each rank in full. Must satisfy Σ bGot = min(sellTotal, orders not barred by decree) (returned as `sold`; clearBook must set sGot pro rata to `sold`, not sellTotal), 0 ≤ bGot ≤ bQty.
+
+## 8. Known gaps and owed items
+
+- Aurelith's unclaimed states (`nation: null`) make `createWorld` throw (Phase 0 limit; Phase 8).
+- Saves: `REMAP_LISTS.buildings` (pkg B); services restart from base on a tables change (`RESET_ON_REMAP`); `STATE_SHAPE_VERSION` stays 1 (no released v2 saves).
+- Golden traces were re-recorded for the shape change; every package that changes behaviour re-records with `--record` and says so.
+- PROVISIONAL numbers (tune in build): `PRICE.SNAP`, `GLUT_WEEKS`, `HH_SPEND_WEEK`, payout buffer 4 weeks, carting does not block sales, unfilled upkeep materials have no effect yet. No harvest randomness in Phase 1.

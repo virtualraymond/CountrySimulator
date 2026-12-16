@@ -50,6 +50,7 @@ export function formatReport({ scenario, tablesHash, notes, results, checks, gol
       fmt(s['stocks.total.last']).padStart(13), fmt(s['unemployment.avg']).padStart(7),
       (s['ledger.breaks'] ? 'BREAK' : 'ok').padStart(7), g ? `${g.matches === true ? 'same' : g.matches === false ? 'DIFF' : 'n/a'}` : ''].join(' '));
     if (r.error) L.push(`      stopped: ${r.error}`);
+    for (const m of scenario.show ?? []) L.push(`      ${m}: ${fmt(s[m])}`);
     if (g && g.matches !== true) L.push(`      golden: ${g.note}`);
   }
   L.push('checks:');

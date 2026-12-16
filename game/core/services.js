@@ -1,0 +1,146 @@
+// Services: made and bought in one state in the same week, never stored (markets.md s.1.3, goods.md services).
+// Contract: core/market/CONTRACTS.md. Owner: package D (services).
+//
+// Service axis = listServices(tables) (state.js): the `services` table (full tables: haulage, railfreight,
+// shipping, shoptrade, lodging, service) or, in the test model, goods rows of kind 'freight'.
+// Prices live in world.services (per state x service). Unsold capacity is simply not made: no stock, no spoilage,
+// no goods flows (the goods ledger never sees services). Test-model service goods keep their goods cells
+// untouched (price = base, stock 0) and are skipped by clearingOrder.
+
+import { listServices } from './state.js';
+import * as clearing from './market/clearing.js';
+import * as production from './production.js';
+import * as households from './households_stub.js';
+
+export { listServices };
+
+/** Freight services' price floor = carrier running cost, about 0.7 x base (decided); others use PRICE.FLOOR. */
+export const FREIGHT_SERVICES = Object.freeze(['haulage', 'railfreight', 'shipping']);
+export const FREIGHT_FLOOR = 0.7;
+
+/**
+ * Domestic service made by one Servants staff-week (PROVISIONAL, tune in build). No building makes it
+ * (households hire Servants directly: goods.md D2, buildings.md), so the tables give no per-staff output.
+ */
+export const SERVANT_OUT_WEEK = 1;
+export const SERVANTS_PROF = 'servants';
+
+const maskCache = new WeakMap();
+/** isServiceGood(tables) -> Uint8Array(nGoods): 1 for goods rows that are services (test model only). */
+export function isServiceGood(tables) {
+  let m = maskCache.get(tables);
+  if (!m) {
+    m = new Uint8Array(tables.goods.rows.length);
+    for (const sv of listServices(tables)) if (sv.good >= 0) m[sv.good] = 1;
+    maskCache.set(tables, m);
+  }
+  return m;
+}
+
+const idCache = new WeakMap();
+/** serviceIndex(tables, id) -> service index or -1 (Map cached per tables object). */
+export function serviceIndex(tables, id) {
+  let m = idCache.get(tables);
+  if (!m) { m = new Map(listServices(tables).map((sv, k) => [sv.id, k])); idCache.set(tables, m); }
+  return m.get(id) ?? -1;
+}
+
+/** floorMult(tables, k) -> 0.7 for the freight services, else clearing.PRICE.FLOOR. */
+export function floorMult(tables, k) {
+  return FREIGHT_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : clearing.PRICE.FLOOR;
+}
+
+/** nServicesOf(world) -> length of the service axis (not in world.dims). */
+export const nServicesOf = (world) => world.services.band.length / world.dims.nStates;
+
+/** atS(world, s, k) -> index of (state, service) in the world.services arrays. */
+export const atS = (world, s, k) => s * nServicesOf(world) + k;
+
+/**
+ * initBases(world, tables): services with a null basePrice (domestic service: "priced from wages") get
+ * services.base[s,k] = state wage of one Servants staff-week / SERVANT_OUT_WEEK (households_stub.wageWeek;
+ * prof = professions 'servants', or -1 when there is no professions table); price and lastPrice start at
+ * base, band 0. Services with a table base are left alone. Called once from the first production stage
+ * (world.week === 0); call again after a load that reset the services section (saves RESET_ON_REMAP).
+ */
+export function initBases(world, tables) {
+  const list = listServices(tables);
+  const nS = world.dims.nStates, nK = list.length;
+  const prof = tables.professions?.index?.get(SERVANTS_PROF) ?? -1;
+  const sv = world.services;
+  for (let k = 0; k < nK; k++) {
+    if (list[k].basePrice != null) continue;
+    for (let s = 0; s < nS; s++) {
+      const i = s * nK + k;
+      const base = households.wageWeek(world, tables, s, prof) / SERVANT_OUT_WEEK;
+      sv.base[i] = base; sv.price[i] = base; sv.lastPrice[i] = base; sv.band[i] = 0;
+    }
+  }
+}
+
+/**
+ * recordService(world, book, s, k): services.supply = sellTotal, demand = buyTotal, sold = sum of bGot,
+ * fill = sold / buyTotal (1 when nothing was ordered). The book must hold (s, k) just after clearBook.
+ */
+export function recordService(world, book, s, k) {
+  const i = atS(world, s, k), sv = world.services;
+  let sold = 0;
+  for (let b = 0; b < book.nBuy; b++) sold += book.bGot[b];
+  sv.supply[i] = book.sellTotal;
+  sv.demand[i] = book.buyTotal;
+  sv.sold[i] = sold;
+  sv.fill[i] = book.buyTotal > 0 ? sold / book.buyTotal : 1;
+}
+
+/**
+ * updateServicePrice(ctx, s, k): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply,
+ * floorMult, CEIL, price), base, floorMult, CEIL). band: -1 at the floor, +1 at the ceiling, 0 between;
+ * one 'price' reason when the band changes (CONTRACTS.md s.6), never every week.
+ */
+export function updateServicePrice(ctx, s, k) {
+  const { world, tables } = ctx;
+  const i = atS(world, s, k), sv = world.services;
+  const base = sv.base[i], fm = floorMult(tables, k), cm = clearing.PRICE.CEIL;
+  const price = sv.price[i];
+  sv.lastPrice[i] = price;
+  const target = clearing.targetPrice(base, sv.demand[i], sv.supply[i], fm, cm, price);
+  const p = clearing.nextPrice(price, target, base, fm, cm);
+  sv.price[i] = p;
+  const band = p >= base * cm ? 1 : p <= base * fm ? -1 : 0;
+  if (band !== sv.band[i]) {
+    sv.band[i] = band;
+    ctx.reason({
+      kind: 'price',
+      actor: { type: 'state', id: tables.states.rows[s].id },
+      act: band > 0 ? 'ceiling' : band < 0 ? 'floor' : 'normal',
+      target: { type: 'service', id: listServices(tables)[k].id },
+      amount: p,
+      because: [{ factor: 'buy', value: sv.demand[i] }, { factor: 'sell', value: sv.supply[i] }],
+    });
+  }
+}
+
+/** clearService(ctx, book, s, k): one state x service, in the contract order (CONTRACTS.md s.2 step 4). */
+export function clearService(ctx, book, s, k) {
+  const { world } = ctx;
+  const i = atS(world, s, k), sv = world.services;
+  book.reset(s, k, true);
+  production.postServiceSells(ctx, book, s, k);
+  production.postBuys(ctx, book, s, k, true);
+  households.postServiceBuys(ctx, book, s, k);
+  clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: clearing.PRICE.CEIL });
+  clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows
+  recordService(world, book, s, k);
+  updateServicePrice(ctx, s, k);
+}
+
+/**
+ * clearServices(ctx, book): after all goods (so carting demand from this week's sales is known).
+ * For k in service order, for s in state order: clearService (book.reset -> production.postServiceSells ->
+ * production.postBuys(.., k, true) -> households.postServiceBuys -> clearing.clearBook (rationing at the
+ * ceiling as for goods) -> clearing.settleBook (money only) -> recordService -> updateServicePrice).
+ */
+export function clearServices(ctx, book) {
+  const nK = nServicesOf(ctx.world), nS = ctx.world.dims.nStates;
+  for (let k = 0; k < nK; k++) for (let s = 0; s < nS; s++) clearService(ctx, book, s, k);
+}
