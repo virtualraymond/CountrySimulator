@@ -9,6 +9,7 @@
 import { fxRate } from '../core/trade/tariffs.js';
 import { listServices } from '../core/state.js';
 import { MODE, MODE_IDS } from '../core/trade/legs.js';
+import { railNet } from '../core/trade/rail.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { PHASE_IDS } from '../core/finance/banks.js';
 import { spreadOf } from './snapshot.js';
@@ -232,8 +233,8 @@ function industry(env, args) {
 
 function railways(env) {
   const { sim } = env, w = sim.world, t = sim.tables;
-  const rows = t.legs?.rows ?? [];
-  const legs = rows.map((r, l) => ({ i: l, from: t.states.index.get(r.from), to: t.states.index.get(r.to), rail: w.legs?.railLevels?.[l] ?? 0,
+  const rows = t.legs?.rows ?? [], lv = w.legs ? railNet(w, t).levels : null;   // P10 rail lines: owned + map levels
+  const legs = rows.map((r, l) => ({ i: l, from: t.states.index.get(r.from), to: t.states.index.get(r.to), rail: lv?.[l] ?? 0,
     used: w.legs ? w.legs.used[l * MODE_IDS.length + MODE.RAIL] : 0 })).filter((x) => x.rail > 0);
   return { id: 'railways', group: 'economy', compare: 'Railway lines (levels) and traffic',
     legend: [{ band: 'rail', word: 'railway line', icon: 'rail' }],

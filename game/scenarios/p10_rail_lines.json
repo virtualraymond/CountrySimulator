@@ -1,0 +1,36 @@
+{
+  "about": "P10 rail lines (specs/P10-rail-lines.md s.8, design bible Markets 3.6): one year from the 1836 start. Ledger holds every week. Elelard owns the elelard-halsund line: its capacity = Elelard's railfreight output / (leg size 1.1 x 0.125) while it has no other line; rail never carries more than capacity. At week 8 Elelard's railway doubles (capacity 2) and lays a second level on the same leg: capacity doubles. Builders only add track where traffic exceeds the lines (printed: total levels and railway sites on legs).",
+  "map": "../data/aurelith",
+  "tables": "data/tables",
+  "seed": 1,
+  "years": 1,
+  "ledger": "all",
+  "start": { "harvest": { "on": false } },
+  "events": [
+    { "week": 8, "buildings": [ { "op": "level", "id": "elelard:railway", "capacity": 2 } ],
+      "set": { "legs.railOwn[146]": 2 } }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      { "path": "rail.out[elelard]", "label": "out elelard" },
+      { "path": "rail.own[elelard-halsund:elelard]", "label": "own el" },
+      { "path": "rail.cap[elelard-halsund]", "label": "cap el-ha" },
+      { "path": "rail.carried[elelard-halsund]", "label": "carried" },
+      { "path": "rail.want[elelard-halsund]", "label": "want el-ha" },
+      { "path": "rail.cap[wentaveck-ethay]", "label": "cap we-et" },
+      { "path": "rail.carried[wentaveck-ethay]", "label": "carried we-et" },
+      { "path": "rail.total", "label": "levels" },
+      { "path": "rail.sites", "label": "rail sites" }
+    ],
+    "ledger": true
+  },
+  "expect": [
+    "ledger.breaks == 0",
+    { "name": "start capacity = output / (1.1 x 0.125)", "expect": "rail.cap[elelard-halsund] == rail.out[elelard] / (1.1 * 0.125) at start" },
+    { "name": "rail carries goods", "expect": "rail.carried[elelard-halsund] > 0 by week 8" },
+    { "name": "never above capacity", "expect": "rail.carried[elelard-halsund] <= rail.cap[elelard-halsund] * 1.000001 always" },
+    { "name": "doubling stock and track doubles capacity", "expect": "rail.cap[elelard-halsund] == rail.out[elelard] / (1.1 * 0.125) at week 8" },
+    { "name": "capacity after week 8 about twice the start", "expect": "rail.cap[elelard-halsund] >= 1.9 * rail.cap[elelard-halsund]@7 at week 8" }
+  ]
+}

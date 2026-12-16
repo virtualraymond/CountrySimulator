@@ -16,6 +16,7 @@ import { siteFill, donors, payToGroup } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
+import * as rail from '../trade/rail.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -475,6 +476,10 @@ export function candidates(ctx, n) {
       if (!buildable(world, tables, n, s, row)) continue;
       const r = recipeOfType(tables, row.id), o = mainOut(r);
       if (!o) continue;
+      if (row.id === rail.RAIL_TYPE && world.legs && rail.bulkPerLevel(tables) > 0) {   // P10 rail lines: one candidate per leg at s, valued by its gap
+        railCandidates(ctx, s, row, r, confK, wage, need, out);
+        continue;
+      }
       const capNow = capST[s * nT + t];
       let exp, trend = 0;
       if (capNow >= INVEST.PIPE_MIN_UNITS) {
@@ -512,6 +517,35 @@ export function candidates(ctx, n) {
   }
   out.sort((a, b) => (b.perUnit.ret - b.perUnit.hurdle) - (a.perUnit.ret - a.perUnit.hurdle)); // stable: dense ties
   return out;
+}
+
+/**
+ * railCandidates(ctx, s, row, r, confK, wage, need, out): P10 rail lines (specs/P10-rail-lines.md s.5). Per leg at s
+ * where rail may run and traffic exceeds the lines and sites (gap > 0): fill of a new level f = min(1, gap / b1);
+ * exp per capacity unit = 52 x f x margin x confK; same cost per unit as candidates(); scale = leg size x
+ * max(1, gap / b1); maxSize = leg size x gap / b1 (track levels no traffic would fill are never built).
+ */
+function railCandidates(ctx, s, row, r, confK, wage, need, out) {
+  const { world, tables } = ctx, inv = world.invest, nG = world.dims.nGoods;
+  const b1 = rail.bulkPerLevel(tables);
+  if (!(b1 > 0)) return;
+  let cost = crewPerUnit(row) * wage, signal = 0;
+  for (const mt of matPerUnit(tables, row)) {
+    const i = s * nG + mt.g;
+    cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
+    signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], tables.goods.rows[mt.g].basePrice ?? 1));
+  }
+  cost *= INVEST.COST_MARKUP;
+  if (!(cost > 0)) return;
+  const margin = marginWeek(world, tables, s, r);
+  for (const x of rail.legsAt(world, tables, s)) {
+    if (!(x.gap > 0)) continue;
+    const f = Math.min(1, x.gap / b1);
+    const exp = 52 * f * margin * confK, raw = exp / cost;
+    const ret = shortageCut(raw, signal);
+    out.push({ state: s, type: row.id, leg: x.leg, end: x.end, maxSize: x.size * x.gap / b1,
+      perUnit: { exp, cost, ret, raw, signal, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1) });
+  }
 }
 
 /** findLender(ctx, n, loan, roomLeft) -> { bank, rate } or null: the cheapest bank with room for `loan` (n's money). */
@@ -587,6 +621,7 @@ export function plan(ctx) {
       }
       if (live[c.state] >= INVEST.MAX_SITES) continue;
       let size = projectSize(c.scale, u.ret, u.hurdle);
+      if (c.maxSize !== undefined) size = Math.min(size, c.maxSize);   // P10 rail lines: no more track than traffic
       if (size < INVEST.MIN_SIZE) continue;
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
       for (const mt of mats) size = Math.min(size, Math.max(0, matRoom[mt.g]) / mt.q);
@@ -609,7 +644,7 @@ export function plan(ctx) {
       live[c.state] += 1;
       const i = startSite(ctx, {
         state: c.state, type: c.type, owner: n, size, cost, equity, loan,
-        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false,
+        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end,
       });
       ctx.reason({
         kind: 'invest', actor: { type: 'owners', id: n }, act: 'build',
@@ -653,6 +688,7 @@ export function startSite(ctx, spec) {
     weeks: buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
     loanId: -1, credit: 0, priority: !!spec.priority, done: false, abandoned: false,
   };
+  if (spec.leg !== undefined && spec.leg >= 0) { site.leg = spec.leg; site.end = spec.end ? 1 : 0; }   // P10 rail lines
   if (world.fiscal || spec.ownerType !== undefined) {        // P5-budget: who funds and owns it, and why
     site.ownerType = spec.ownerType ?? HOLDER.OWNERS;
     site.purpose = spec.purpose ?? 'private';

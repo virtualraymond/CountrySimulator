@@ -20,6 +20,7 @@
 
 import { projectSize } from '../finance/investment.js';
 import * as stateBuild from '../fiscal/statebuild.js';
+import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
 import * as abroad from '../fiscal/abroad.js';
 import { LINE, N_LINE } from '../fiscal/consts.js';
@@ -32,6 +33,8 @@ import { issue, mainGood, nid } from './util.js';
 export const GAPS = Object.freeze({ SUBSIDY_RATE: 0.05, SUBSIDY_WEEKS: 260, SUBSIDY_GAP: 0.03, SUBSIDY_SPEND: 0.05,
   LICENCE_RATE: 0.05, LICENCE_WEEKS: 52, FLOOR_WEEKS: 26, LEND_MARGIN: 0.01 });
 
+const legSizeOf = (ctx, l) => rail.legSize(ctx.world, ctx.tables, l) || 1;
+
 /** worksStateBuild(ctx, n, best, bar, spendS) -> true when a state_build was issued. best = { R, c } of works.run. */
 export function worksStateBuild(ctx, n, best, bar) {
   const { world } = ctx, F = world.fiscal, ai = world.ai;
@@ -40,8 +43,12 @@ export function worksStateBuild(ctx, n, best, bar) {
   if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
   if ((F.queue ?? []).some((q) => q.nation === n)) return false;
   const c = best.c, u = c.perUnit;
-  const size = Math.max(0.5, projectSize(c.scale, best.R * u.hurdle, u.hurdle));
+  let size = Math.max(0.5, projectSize(c.scale, best.R * u.hurdle, u.hurdle));
   const args = { state: ctx.tables.states.rows[c.state].id, type: c.type, size };
+  if (c.leg !== undefined) {   // P10 rail lines: the candidate's leg; state_build counts track levels
+    args.leg = ctx.tables.legs.rows[c.leg].id;
+    args.size = size = Math.max(0.1, Math.min(size, c.maxSize) / legSizeOf(ctx, c.leg));
+  }
   if (stateBuild.check(ctx, n, args)) return false;
   if (!issue(ctx, n, 'state_build', args)) return false;
   aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: c.type, state: args.state }, amount: size,

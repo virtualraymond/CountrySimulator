@@ -285,7 +285,7 @@ export const COMMANDS = {
     ctx.world.fiscal.repayOrder[n] += a.amount;
   },
   /**
-   * state_build { state, type, size?, priority? }: queue a state works project (statebuild.js). Rejects: unknown_state,
+   * state_build { state, type, size?, priority?, leg? }: queue a state works project (statebuild.js; a railway is laid on leg). Rejects: unknown_state,
    * not_own, unknown_type, locked, law (Economic system: infrastructure only under Traditional / Market), range, full.
    */
   state_build(ctx, cmd) {

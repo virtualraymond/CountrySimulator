@@ -8,6 +8,7 @@ import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../s
 import { PRICE } from '../market/clearing.js';
 import { recipeOf } from '../production.js';
 import { wageWeek } from '../households.js';
+import { initRail, railCap, railNet, sellers, WANT_EMA } from './rail.js';
 
 /** Modes of a leg. Stable small ints (stored in Int8Array route leg lists). */
 export const MODE = Object.freeze({ ROAD: 0, RIVER: 1, CANAL: 2, RAIL: 3, COAST: 4, SEA: 5 });
@@ -304,6 +305,7 @@ export function initLegs(world, tables) {
     portUsed: new Float64Array(nS), portFull: new Uint8Array(nS),
   };
   if (G.needsPass.some((x) => x === 1)) world.legs.passBuilt = new Uint8Array(G.n);
+  initRail(world, tables);   // P10 rail lines: owned track levels, traffic average (rail.js)
   if (!world.services.floor) {
     const list = listServices(tables), nK = list.length;
     const floor = new Float64Array(nS * nK);
@@ -382,7 +384,8 @@ export function legCapacity(world, tables, l, mode) {
     case MODE.ROAD: return Infinity;
     case MODE.RIVER: return G.river[l] !== 0 ? CAPACITY.river : 0;
     case MODE.CANAL: return L?.canal[l] ? CAPACITY.canal : 0;
-    case MODE.RAIL: return Number.isNaN(G.rail[l]) && !passOpen(world, G, l) ? 0 : CAPACITY.railPerLevel * (L ? L.railLevels[l] : 0);
+    // P10 rail lines: bulk-units a week from the owning railways (rail.js); legacy legs 100 x railLevels goods
+    case MODE.RAIL: return Number.isNaN(G.rail[l]) && !passOpen(world, G, l) ? 0 : (L ? railCap(world, tables, l) : 0);
     default: throw new Error(`legs: unknown mode ${mode}`);
   }
 }
@@ -427,7 +430,18 @@ export function legCost(world, tables, l, mode, fromState, bulk, cls, toState = 
   const u = modeUnits(world, tables, l, mode, fromState, bulk, cls, steam, toState);
   if (u === Infinity) return Infinity;
   if (u === 0) return 0;
+  if (mode === MODE.RAIL) return u * railPrice(world, tables, l, fromState);
   return u * servicePrice(world, tables, fromState, mode);
+}
+
+/** railPrice(world, tables, l, fromState) -> rail freight price on leg l in fromState's currency: the sellers' prices
+ *  (rail.sellers, weighted) converted at par (P10 rail lines: bought from the railways that own the line). */
+function railPrice(world, tables, l, fromState) {
+  const par = world.nations?.par, nat = world.states.nation;
+  const gold = (s) => (par ? par[nat[s]] : 1);
+  let p = 0;
+  for (const [s, w] of sellers(world, tables, l, fromState)) p += w * servicePrice(world, tables, s, MODE.RAIL) * gold(s);
+  return p / gold(fromState);
 }
 
 /**
@@ -626,13 +640,20 @@ export function allocateCapacity(world, tables, routes, reason = null) {
     r.order *= sh;
     for (const p of rp[k]) L.portUsed[p] += r.order;
   });
-  // 3. land
-  const req = new Float64Array(G.n * NM);
+  // 3. land (P10 rail lines: rail requests and the traffic average count bulk-units, order x bulk of the good)
+  const req = new Float64Array(G.n * NM), bulk = goodFreight(tables).bulk, legacy = railNet(world, tables).legacy;
+  const wk = new Float64Array(G.n);
   for (const r of routes) {
     if (!(r.order > 0)) continue;
-    const modes = r.modes ?? [];
-    for (let i = 0; i < modes.length; i++) if (modes[i] > MODE.ROAD && modes[i] <= MODE.RAIL) req[r.legs[i] * NM + modes[i]] += r.order;
+    const modes = r.modes ?? [], b = bulk[r.good] ?? 1;
+    for (let i = 0; i < modes.length; i++) {
+      const m = modes[i];
+      if (m === MODE.ROAD || m === MODE.RAIL) wk[r.legs[i]] += r.order * b;
+      if (m > MODE.ROAD && m <= MODE.RAIL) req[r.legs[i] * NM + m] += m === MODE.RAIL && !legacy[r.legs[i]] ? r.order * b : r.order;
+    }
   }
+  if (L.want) for (let l = 0; l < G.n; l++) L.want[l] += WANT_EMA * (wk[l] - L.want[l]);
+  if (L.railBulk) for (let l = 0; l < G.n; l++) L.railBulk[l] = Math.min(req[l * NM + MODE.RAIL], legCapacity(world, tables, l, MODE.RAIL));
   const share = new Float64Array(G.n * NM).fill(1);
   for (let l = 0; l < G.n; l++) {
     for (let m = MODE.RIVER; m <= MODE.RAIL; m++) {
@@ -666,7 +687,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
         const l = r.legs[i], sh = share[l * NM + m];
         nm = sh > 0 ? m : MODE.ROAD; ns = sh > 0 ? sh : 1;
         if (r.order > 0) {
-          L.used[l * NM + m] += r.order * sh;
+          L.used[l * NM + m] += (m === MODE.RAIL && !legacy[l] ? r.order * (bulk[r.good] ?? 1) : r.order) * sh;   // P10: rail in bulk-units
           L.used[l * NM + MODE.ROAD] += r.order * (1 - sh);
         }
       }

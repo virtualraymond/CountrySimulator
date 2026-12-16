@@ -23,6 +23,7 @@ import { MONTH_WEEKS } from '../state.js';
 import * as people from '../people.js';
 import * as investment from '../finance/investment.js';
 import { buildingOpen } from '../research/gates.js';
+import * as rail from '../trade/rail.js';
 import { LINE, FISCAL, INFRA_TYPES } from './consts.js';
 import { levelOf, bookSpend, bufferOf, isPublicRow } from './budget.js';
 
@@ -67,8 +68,10 @@ export function lawAllows(world, tables, n, type) {
 export const isStateSite = (site) => !site.done && !site.abandoned && site.ownerType === HOLDER.TREASURY && site.purpose === 'state';
 
 /**
- * check(ctx, n, a) -> reject code or null for state_build args { state, type, size? }: unknown_state, not_own,
- * unknown_type, locked (gate), law (Economic system), range (size), full (queue).
+ * check(ctx, n, a) -> reject code or null for state_build args { state, type, size?, leg? }: unknown_state, not_own,
+ * unknown_type, locked (gate), law (Economic system), range (size), full (queue). P10 rail lines: a railway is laid on a
+ * leg at the state (leg id or index; none given: the leg with the most unmet traffic), size in track levels; bad_leg
+ * (not at the state, no rail allowed, closed), no_leg (no leg at the state can take rail).
  */
 export function check(ctx, n, a) {
   const { world, tables } = ctx;
@@ -81,6 +84,12 @@ export function check(ctx, n, a) {
   if (a.size !== undefined && !(typeof a.size === 'number' && Number.isFinite(a.size) && a.size > 0)) return 'range';
   const row = tables.buildings.rows[tables.buildings.index.get(a.type)];
   if (!(investment.crewPerUnit(row) > 0)) return 'unknown_type';      // a row with no build rule cannot be a site
+  if (a.type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {
+    if (a.leg !== undefined) {
+      const l = rail.legIndex(tables, a.leg);
+      if (l < 0 || !rail.legsAt(world, tables, s).some((x) => x.leg === l)) return 'bad_leg';
+    } else if (!rail.bestLegAt(world, tables, s)) return 'no_leg';
+  }
   const F = ensureState(world);
   if (F.queue.filter((q) => q.nation === n).length >= SB.MAX_QUEUE) return 'full';
   return null;
@@ -91,6 +100,10 @@ export function enqueue(ctx, n, a) {
   const { world, tables } = ctx, F = ensureState(world);
   const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
   const item = { nation: n, state: s, type: a.type, size: a.size ?? SB.DEFAULT_SIZE, week: world.week, priority: a.priority ? 1 : 0 };
+  if (a.type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {   // P10 rail lines: size = track levels on item.leg
+    const x = a.leg !== undefined ? rail.legsAt(world, tables, s).find((y) => y.leg === rail.legIndex(tables, a.leg)) : rail.bestLegAt(world, tables, s);
+    if (x) { item.leg = x.leg; item.end = x.end; }
+  }
   if (item.priority) {
     const at = F.queue.findIndex((q) => q.nation === n);
     if (at < 0) F.queue.push(item); else F.queue.splice(at, 0, item);
@@ -118,13 +131,15 @@ export function startQueued(ctx, n, nextMonth, monthWeeks) {
   if (!(levelOf(world, n, LINE.STATE_WORKS) > 0) || F.forced[n]) return;
   const row = tables.buildings.rows[tables.buildings.index.get(q.type)];
   const weeks = investment.buildWeeks(investment.crewPerUnit(row));
-  const cost = investment.projectCost(ctx, q.type, q.state, q.size);
+  const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
+  if (!(size > 0)) { F.queue.splice(at, 1); return; }
+  const cost = investment.projectCost(ctx, q.type, q.state, size);
   const need = firstMonth(cost, weeks, MONTH_WEEKS[nextMonth]);
   const room = world.nations.treasury[n] - bufferOf(world, n, monthWeeks);
   if (!(room >= need)) return;
   F.queue.splice(at, 1);
   const i = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
-    size: q.size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority });
+    size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
   F.stateStarted[n] += 1;
   ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
     where: { state: q.state }, amount: q.size, site: i,

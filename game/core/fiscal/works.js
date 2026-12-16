@@ -9,6 +9,7 @@ import * as people from '../people.js';
 import * as bonds from '../finance/bonds.js';
 import * as investment from '../finance/investment.js';
 import { buildingOpen } from '../research/gates.js';
+import * as rail from '../trade/rail.js';
 import { LINE, FISCAL } from './consts.js';
 import { levelOf, unemp, avgU, bookSpend } from './budget.js';
 
@@ -52,14 +53,18 @@ export function aiSwitch(ctx, n) {
     because: [{ factor: 'unemployment_avg3', value: a3 }, { factor: 'threshold', value: next ? FISCAL.WORKS_ON : FISCAL.WORKS_OFF }] });
 }
 
-/** worksType(ctx, n, s) -> 'railway' when open (test model fromYear; full tables gates + a rail leg at s), else the wagon yard type. */
+/** worksType(ctx, n, s) -> 'railway' when open (test model fromYear; full tables gates + a leg at s whose traffic exceeds its
+ *  rail lines, P10 rail lines), else the wagon yard type. */
 export function worksType(ctx, n, s) {
   const { world, tables } = ctx, B = tables.buildings;
   if (B?.index?.has('railway') && buildingOpen(world, tables, n, 'railway')) {
     if (!tables.methods) return 'railway';
-    const id = tables.states.rows[s].id;
-    const rail = (tables.legs?.rows ?? []).some((l) => (l.from === id || l.to === id) && (l.modes ?? []).includes('rail'));
-    if (rail) return 'railway';
+    if (rail.linesOn(world, tables)) {
+      if (rail.bestLegAt(world, tables, s)?.gap > 0) return 'railway';
+    } else {
+      const id = tables.states.rows[s].id;
+      if ((tables.legs?.rows ?? []).some((l) => (l.from === id || l.to === id) && (l.modes ?? []).includes('rail'))) return 'railway';
+    }
   }
   if (B?.index?.has('wagons')) return 'wagons';
   if (B?.index?.has('wagonyard')) return 'wagonyard';
@@ -89,10 +94,16 @@ export function target(ctx, n) {
     const row = tables.buildings.rows[tables.buildings.index.get(type)];
     const cpu = investment.crewPerUnit(row);
     if (!(cpu > 0)) continue;
-    const size = gap * investment.buildWeeks(cpu) / cpu;
+    let size = gap * investment.buildWeeks(cpu) / cpu, line = null;
+    if (type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {   // P10 rail lines: the leg with the most unmet traffic
+      line = rail.bestLegAt(world, tables, s);
+      if (!line) continue;
+      size = Math.min(size, line.size * line.gap / rail.bulkPerLevel(tables));
+      if (!(size > 0)) continue;
+    }
     const cost = investment.projectCost(ctx, type, s, size);
     const i = investment.startSite(ctx, { state: s, type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'works', size, cost,
-      equity: 0, loan: 0, bank: -1, priority: false });
+      equity: 0, loan: 0, bank: -1, priority: false, leg: line?.leg, end: line?.end });
     ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'build', target: { type: 'building', id: type },
       where: { state: s }, amount: size, site: i,
       because: [{ factor: 'crews_target', value: F.jobs[s] }, { factor: 'crews_live', value: live.crews }, { factor: 'unemployment', value: u }] });

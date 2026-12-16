@@ -46,6 +46,7 @@ import './scenario-keys/p6paths.js';
 import './scenario-keys/p7.js';
 import './scenario-keys/p8.js';
 import './scenario-keys/p9.js';
+import './scenario-keys/p10rail.js';
 
 // Fixed axes of later phases (specs/INDEX.md s.3): ids in the order of the typed arrays that use them.
 export const AGE_IDS = Object.freeze(['child', 'work', 'old']);                                   // P4-population

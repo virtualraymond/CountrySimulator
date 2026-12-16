@@ -12,6 +12,7 @@ import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import * as banks from './banks.js';
 import { lineOf, bookSpend, isPublicRow } from '../fiscal/budget.js';
+import { finishSite as finishRail } from '../trade/rail.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
 export const FIRM = Object.freeze({
@@ -406,6 +407,7 @@ export function openVintage(ctx, i) {
   }
   if (site.cash > 0) pay(world, HOLDER.SITE, i, HOLDER.BUILDING, b, site.cash);
   site.done = true;
+  finishRail(world, tables, site);   // P10 rail lines: a railway site lays its track levels on its leg
   if (ctx.scratch) ctx.scratch.prod = null; // production's per-week index is rebuilt with the new record
   return b;
 }

@@ -8,6 +8,7 @@ import { meta, stateN } from './state.js';
 import { moveGroup, familyTake } from './move.js';
 import { emigrate } from './abroad.js';
 import { legGraph } from '../trade/legs.js';
+import { railNet } from '../trade/rail.js';
 
 /** Land tenure steps whose free land is open to settlers (landPath): none set, Common land, Settlers' grants. */
 const LAND_OPEN = new Set([2, 3]);
@@ -20,10 +21,10 @@ const BIG = 1e18;
 export function landWeeks(world, tables) {
   const G = legGraph(tables), S = world.dims.nStates, Lg = world.legs;
   const out = new Float64Array(S * S).fill(BIG);
-  const cost = new Float64Array(G.n);
+  const cost = new Float64Array(G.n), lv = Lg ? railNet(world, tables).levels : null;   // P10 rail lines: owned levels
   for (let l = 0; l < G.n; l++) {
     let c = POP.LEG_ROAD;
-    if (!Number.isNaN(G.rail[l]) && Lg?.railLevels?.[l] > 0) c = Math.min(c, POP.LEG_RAIL);
+    if (!Number.isNaN(G.rail[l]) && lv?.[l] > 0) c = Math.min(c, POP.LEG_RAIL);
     if (G.river[l] !== 0 || Lg?.canal?.[l]) c = Math.min(c, POP.LEG_WATER);
     cost[l] = Lg?.closed?.[l] ? BIG : c;
   }

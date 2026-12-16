@@ -346,6 +346,11 @@ function remapPhase2(old, out, fresh, maps, tables) {
   }
   if (old.legs) {
     out.legs = fresh.legs;
+    // P10 rail lines: track owned on legs and the traffic average survive when the leg list keeps its length
+    for (const k of ['railOwn', 'want']) {
+      if (old.legs[k] && out.legs[k] && old.legs[k].length === out.legs[k].length) out.legs[k] = Float64Array.from(old.legs[k]);
+    }
+    if (old.legs.railOwn) out.legs.railVer = (out.legs.railVer ?? 0) + 1;
     const closed = out.legs.closed;
     for (const o of out.trade?.overrides ?? []) {
       const l = o.kind === 'close_leg' ? tables.legs?.index?.get(o.leg) : undefined;

@@ -10,6 +10,7 @@ import * as tariffs from './tariffs.js';
 import { GOLD, fxRate, convert, landedCost, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
 import * as overseas from './overseas.js';
 import { noteTrade } from './book.js';
+import { sellers as railSellers } from './rail.js';
 import { HOLDER, pay } from '../money.js';
 import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
@@ -93,6 +94,8 @@ const legModeOf = (route, i) => (route.legMode ? route.legMode[i] : route.modes[
 /** Share of step i on its mode this week (legs.allocateCapacity); the rest goes by road (OVER = road-part tag offset). */
 const shareOf = (route, i) => (route.legShare && route.legMode && route.legMode[i] !== MODE.ROAD ? route.legShare[i] : 1);
 const OVER = 16;
+/** P10 rail lines: tag = route index x TAG + slot; slot RAIL2 + i = the second railway selling rail freight on step i. */
+const TAG = 64, RAIL2 = 32;
 /** Start state of step i: a land leg by its direction; a COAST step is its port (legs[i]); a SEA hop departs from the
  *  port of the COAST step before it (legs.pathOf encoding of a sea hop between two Aurelith ports). */
 const legStart = (graph, route, i) => {
@@ -101,6 +104,10 @@ const legStart = (graph, route, i) => {
   if (m === MODE.SEA) return route.legs[i - 1];
   return route.dir[i] > 0 ? graph.from[route.legs[i]] : graph.to[route.legs[i]];
 };
+/** sellersOf(world, tables, graph, route, i) -> [[state, weight], ...]: who sells step i's freight on its mode. Rail: the
+ *  railways that own the line (rail.sellers, main seller first); other modes: the step's start state. */
+const sellersOf = (world, tables, graph, route, i, mode) => (mode === MODE.RAIL
+  ? railSellers(world, tables, route.legs[i], legStart(graph, route, i)) : [[legStart(graph, route, i), 1]]);
 /** Land legs of a route (closed-leg checks): COAST steps hold a port state and SEA steps -1, not leg indices. */
 const landLegs = (route) => route.legs.filter((l, i) => route.modes[i] <= MODE.RAIL);
 /** Sail weeks of the sea hop at step i (between the ports of the COAST steps around it): legs.seaHopWeeks (P8-map
@@ -225,12 +232,18 @@ export function routeCosts(ctx, route, graph, u = null) {
     const mode = legModeOf(route, i), s = legStart(graph, route, i), sN = world.states.nation[s];
     const units = stepUnits(u, route, i, mode);
     const sh = shareOf(route, i);
-    let cost = units > 0 ? sh * units * servicePrice(world, s, serviceOfMode(tables, mode)) : 0;
+    if (units > 0) {   // P10 rail lines: rail freight is bought from the owning railways, each in its own currency
+      const k = serviceOfMode(tables, mode);
+      for (const [t, w] of sellersOf(world, tables, graph, route, i, mode)) {
+        const c = sh * units * w * servicePrice(world, t, k), tN = world.states.nation[t];
+        if (tN === dstN) after += c; else before += convert(world, c, tN, srcN);
+      }
+    }
     if (sh < 1) {   // over capacity: the rest of the goods go by road on this leg (legs.allocateCapacity)
       const ru = u.road[i];
-      if (ru > 0) cost += (1 - sh) * ru * servicePrice(world, s, serviceOfMode(tables, MODE.ROAD));
+      const cost = ru > 0 ? (1 - sh) * ru * servicePrice(world, s, serviceOfMode(tables, MODE.ROAD)) : 0;
+      if (sN === dstN) after += cost; else before += convert(world, cost, sN, srcN);
     }
-    if (sN === dstN) after += cost; else before += convert(world, cost, sN, srcN);
   }
   let seaUnits = 0;
   if (route.sea) {
@@ -520,7 +533,7 @@ function makeRoute(tables, n, g, src, dst, path, sea) {
     costUnit: 0, costN: 0, border: 0, srcPrice: 0, tariff: 0, subsidy: 0, seaUnits: 0, freightUnit: 0,
     // set later by allocateCapacity / planFlows; declared here so every route keeps one shape (Phase 10, speed).
     // undefined is not saved or hashed (JSON), so saves are unchanged.
-    legMode: undefined, legShare: undefined, fillRoad: undefined,
+    legMode: undefined, legShare: undefined, fillRoad: undefined, fillRail2: undefined,
   };
 }
 
@@ -967,11 +980,14 @@ function stepFlows(ctx) {
     if (!Array.isArray(route.fill) || route.fill.length !== nF) route.fill = new Array(nF);
     if (Array.isArray(route.fillRoad) && route.fillRoad.length === nL) route.fillRoad.fill(1);
     else route.fillRoad = new Array(nL).fill(1);   // road part of a leg over capacity (tag slot OVER + i)
+    if (Array.isArray(route.fillRail2) && route.fillRail2.length === nL) route.fillRail2.fill(1);
+    else route.fillRail2 = new Array(nL).fill(1);   // P10 rail lines: second railway's share of a rail step (slot RAIL2 + i)
     for (let i = 0; i < nL; i++) {
       const mode = legModeOf(route, i);
       const units = stepUnits(u, route, i, mode);
       route.fill[i] = units > 0 && serviceOfMode(tables, mode) >= 0 ? 0 : 1;
       if (shareOf(route, i) < 1 && u.road[i] > 0 && serviceOfMode(tables, MODE.ROAD) >= 0) route.fillRoad[i] = 0;
+      if (mode === MODE.RAIL && route.fill[i] === 0 && sellersOf(world, tables, graph, route, i, mode).length > 1) route.fillRail2[i] = 0;
     }
     if (route.sea) route.fill[nL] = route.seaUnits > 0 && serviceOfMode(tables, MODE.SEA) >= 0 ? 0 : 1;
     // Reasons on change only.
@@ -1055,10 +1071,15 @@ function routeIndex(ctx) {
       const kM = serviceOfMode(tables, mode), kR = sh < 1 ? kRoad : -1;
       if (kM < 0 && kR < 0) continue;
       u ??= unitsOf(tables, graph, P, r);
-      if (kM >= 0) push4(s * nK + kM, i, i * 32 + j, sh, stepUnits(u, r, j, mode));
-      if (kR >= 0) push4(s * nK + kR, i, i * 32 + OVER + j, 1 - sh, u.road[j]);   // part over capacity, by road
+      if (kM >= 0) {
+        if (mode === MODE.RAIL) {   // P10 rail lines: each owning railway sells its share of the step (slot j, RAIL2 + j)
+          const sl = sellersOf(world, tables, graph, r, j, mode);
+          for (let q = 0; q < sl.length; q++) push4(sl[q][0] * nK + kM, i, i * TAG + (q ? RAIL2 : 0) + j, sh * sl[q][1], stepUnits(u, r, j, mode));
+        } else push4(s * nK + kM, i, i * TAG + j, sh, stepUnits(u, r, j, mode));
+      }
+      if (kR >= 0) push4(s * nK + kR, i, i * TAG + OVER + j, 1 - sh, u.road[j]);   // part over capacity, by road
     }
-    if (r.sea && kSea >= 0) push4(r.sea.port * nK + kSea, i, i * 32 + nL, r.seaUnits, r.sea.steam ? 1 : 1 - overseas.OVERSEAS.CARRIER_SHARE);
+    if (r.sea && kSea >= 0) push4(r.sea.port * nK + kSea, i, i * TAG + nL, r.seaUnits, r.sea.steam ? 1 : 1 - overseas.OVERSEAS.CARRIER_SHARE);
   }
   const out = { routes, n: routes.length, bySrcGood, freight };
   if (ctx.scratch) ctx.scratch.routeIndex = out;
@@ -1088,7 +1109,7 @@ export function postBuys(ctx, book, s, g) {
  * week buys service k: qty = waiting x freightUnits(leg i, mode); the sea part (slot i = legs.length) buys shipping in
  * the port state, x (1 - CARRIER_SHARE) when the port has no steam method (the rest is paid to the region at dispatch).
  * book.addBuy({ type: HOLDER.TRADER, id: route.nation, qty, bid: price x 1.75, cls: CLS.TRADER,
- * tag: routeIndex * 32 + i }).
+ * tag: routeIndex * 64 + i; P10 rail lines: a rail step buys from each railway owning the line, slot 32 + i for the second).
  */
 export function postFreightBuys(ctx, book, s, k) {
   const { world } = ctx;
@@ -1110,18 +1131,22 @@ export function postFreightBuys(ctx, book, s, k) {
  * noteBuy(ctx, n, tag, qty, got, cost, isService): settleBook calls it for TRADER buyers (cost in the book state's
  * currency). Goods: route[tag].bought += got, waiting += got; the goods stay in the source state's stock owned by the
  * trader: settleBook's takeHeld took them out of stocks.qty, so noteBuy puts them back (stocks.qty[src,g] += got, no
- * flows; settleBook must not add them to flows.used). Service: route[tag >> 5].fill[tag & 31] = got / qty.
+ * flows; settleBook must not add them to flows.used). Service: route[tag >> 6] slot tag & 63: fill (0-15), fillRoad
+ * (16-31), fillRail2 (32-47) = got / qty.
  * Payment itself is in settleBook (tariffs.payAcross when nations differ). Spend this week (for boughtWeek) += cost
  * converted to n's currency.
  */
 export function noteBuy(ctx, n, tag, qty, got, cost, isService) {
   const { world, tables } = ctx;
   if (isService) {
-    const r = world.trade.routes[tag >> 5], slot = tag & 31;
+    const r = world.trade.routes[Math.floor(tag / TAG)], slot = tag % TAG;
     const f = qty > 0 ? Math.min(1, got / qty) : 1;
-    const i = slot >= OVER ? slot - OVER : slot;
-    if (slot >= OVER) r.fillRoad[i] = f; else r.fill[i] = f;
-    const s = i < r.legs.length ? legStart(legGraph(tables), r, i) : r.sea.port;
+    const i = slot >= RAIL2 ? slot - RAIL2 : slot >= OVER ? slot - OVER : slot;
+    if (slot >= RAIL2) r.fillRail2[i] = f; else if (slot >= OVER) r.fillRoad[i] = f; else r.fill[i] = f;
+    const graph = legGraph(tables), mode = i < r.legs.length ? legModeOf(r, i) : -1;
+    const s = i >= r.legs.length ? r.sea.port
+      : slot < OVER || slot >= RAIL2 ? (sellersOf(world, tables, graph, r, i, mode)[slot >= RAIL2 ? 1 : 0] ?? [legStart(graph, r, i)])[0]
+        : legStart(graph, r, i);
     spent(ctx)[n] += convert(world, cost, world.states.nation[s], n);
     return;
   }
@@ -1171,6 +1196,7 @@ export function dispatch(ctx) {
     let minFill = 1;
     for (const f of r.fill) if (f < minFill) minFill = f;
     for (const f of r.fillRoad ?? []) if (f < minFill) minFill = f;
+    for (const f of r.fillRail2 ?? []) if (f < minFill) minFill = f;
     r.carry = nextCarry(r.carry, basis, minFill);
     if (!(minFill > 0)) continue;
     const g = r.good, n = r.nation;
