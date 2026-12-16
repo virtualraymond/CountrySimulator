@@ -4,8 +4,9 @@
 // law mirrors, and one planning pass so week 0 already hires servants.
 
 import { makeBuilding } from '../state.js';
-import { labourParams, startWage, plotYieldOf, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood } from './params.js';
-import { openings, hire, scratchOf, workers, profOf } from './market.js';
+import { labourParams, startWage, plotYieldOf, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10 } from './params.js';
+import { startStaff, scratchOf, workers, profOf } from './market.js';
+import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
 import { setBudgets, planServants, mixStep, capitalOf, duesOf } from '../households.js';
 import { listServices } from '../state.js';
@@ -70,6 +71,7 @@ export function initPeople(world, tables) {
     tier: new Int8Array(nS), mix: f(nS * LP.needs.nSlots), avail: new Uint8Array(nS * nG), availK: new Uint8Array(nS * nK),
     labour: f(nS), jobless: f(nS), cpi: f(nS).fill(1),
     lit0: f(nS), staple: stapleGood(tables, LP),
+    wl: new Uint8Array(G), incE: f(G), rho: f(G).fill(1),          // P10 s.3.2 (onPlot, onPlotS, rural: initPlots)
   });
   for (let s = 0; s < nS; s++) {
     let t = 0;
@@ -83,6 +85,9 @@ export function initPeople(world, tables) {
     wage: f(G), wageMonth: f(G), noted: f(G), openUp: f(G), openProd: f(G), hired: f(G), fillUp: f(G).fill(1),
     fillProd: f(G).fill(1), from: f(nS * nP * nP), supply: f(G), wp: Uint8Array.from(LP.WP), profIds: [...LP.ids],
     vaMonth: f(nS), wbMonth: f(nS), va12: f(nS), wb12: f(nS), months: 0, plotYield: f(nS), svLast: f(nS), unemp: f(nN),
+    // P10 s.3.3: start Farmhand wage (the absolute bw floor), plot statistics, crews' fill, this week's statistics,
+    // scenario pins (tools only), shape marker
+    w0Fa: f(nS), plotQuit: f(nS), crewFill: f(nS).fill(1), wk: { maxStep: 0, coolBreaks: 0 }, pins: [], p10: 2,   // p10 2: wealth levels on the 0..99 scale (owner decision 16 Dec 2026; 1 = the old 0..40)
   };
   for (let s = 0; s < nS; s++) L.plotYield[s] = plotYieldOf(tables, LP, s);
 
@@ -119,6 +124,8 @@ export function initPeople(world, tables) {
     }
   }
   L.wageMonth.set(L.wage); L.noted.set(L.wage);
+  for (let s = 0; s < nS; s++) L.w0Fa[s] = LP.fa >= 0 ? L.wage[s * nP + LP.fa] : 0;
+  initPlots(world, tables);                                          // P10 s.8.1: rural, plot land, plotWage
 
   // cash: the state's household money over its non-owner groups by heads; Proprietors and Gentry 0 (s.9)
   for (let s = 0; s < nS; s++) {
@@ -150,11 +157,13 @@ export function initPeople(world, tables) {
   for (let i = 0; i < nS * nG; i++) H.avail[i] = world.stocks.qty[i] > 0 ? AVAIL_WEEKS : 0;
   for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, 1);
 
-  // one planning pass (s.9): this week's openings and hiring, start income = wages of the employed (Cottagers: the
-  // plot, owners: their draw share), start cash, no orders -> svcWant for week 0
-  const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {} };
-  openings(ctx);
-  hire(ctx);
+  // one planning pass (s.9; P10 s.5.8): start staff = need at run 1 filled by own then donor workers (startBuildings
+  // wage / emp / hireRate override), start income = wages of the employed (Cottagers: the plot, owners: their draw
+  // share), start cash, no orders -> svcWant for week 0, wl = floor(WL_PER λ0), incE = I - S
+  const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: 0 };
+  const given = new Map();
+  for (const r of tables.startBuildings?.rows ?? []) if (r.wage != null || r.emp != null || r.hireRate != null) given.set(r.id, r);
+  startStaff(ctx, given);
   for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
     const g = s * nP + p;
     if (LP.WP[p]) H.incomeAcc[g] = L.wage[g] * H.employed[g];
@@ -177,6 +186,47 @@ export function initPeople(world, tables) {
     const g = s * nP + p;
     H.spendRef[g] = LP.WP[p] ? L.wage[g] * LP.PART[p] / LP.HPS * (1 - LP.RATE[p]) : p === LP.co ? L.wage[g] * LP.PART[p] / LP.HPS : 0;
   }
-  // hire() cut run rates by staff fill: the start buildings start at run 1 (production.plan sets the run every week)
+  // the start pass cut run rates by staff fill: the start buildings start at run 1 (production.plan sets the run every week)
   for (const bd of world.buildings) if (!bd.plot) { bd.run = 1; delete bd.runPlan; }
+}
+
+/**
+ * upgradeP10(world, tables): a save made before P10 (labour.p10 missing), after fillMissing gave it a new game's P10
+ * fields (P10 s.12). Wealth level wl = floor(WL_PER x the saved tier λ) (0..99), incE = last week's income, rho 1, nobody on a
+ * plot yet; every building's staff = its need at the saved run filled by own then donor workers and its wage = the
+ * state's mean at the saved wages (the start pass, s.5.8); counters and pins cleared. No money moves.
+ */
+export function upgradeP10(world, tables) {
+  const H = world.households, L = world.labour;
+  if (!H || !L) return;
+  const G = H.wl.length;
+  for (let g = 0; g < G; g++) {
+    const lam = H.level?.[g] ?? 0;
+    H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * lam + 1e-9)));
+    if (H.lvlNote) H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
+    H.incE[g] = H.incomeLast?.[g] ?? 0;
+    H.rho[g] = 1;
+  }
+  H.onPlot?.fill(0); H.onPlotS?.fill(0);
+  L.plotQuit?.fill(0); L.crewFill?.fill(1);
+  L.wk = { maxStep: 0, coolBreaks: 0 }; L.pins = [];
+  const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: world.week };
+  for (const bd of world.buildings) if (!bd.plot) { delete bd.emp; delete bd.revE; delete bd.costE; }
+  startStaff(ctx, new Map());
+  for (const bd of world.buildings) if (!bd.plot) bd.opened = Math.min(bd.opened ?? world.week, world.week - 52);
+  L.p10 = 2;
+}
+
+/**
+ * upgradeWl99(world): a P10 save made before the 99-level scale (labour.p10 === 1, wl 0..40, λ = wl / 10): the same λ
+ * on the new scale, wl = floor(WL_PER x old / 10) (owner decision 16 Dec 2026); the 'needs' note follows. No money moves.
+ */
+export function upgradeWl99(world) {
+  const H = world.households, L = world.labour;
+  if (!H?.wl || L?.p10 !== 1) return;
+  for (let g = 0; g < H.wl.length; g++) {
+    H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * H.wl[g] / 10 + 1e-9)));
+    if (H.lvlNote) H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
+  }
+  L.p10 = 2;
 }

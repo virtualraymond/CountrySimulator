@@ -15,6 +15,12 @@
 //                                   a building makes the good there or the start stock is above 0
 //   pseudo continent.closedShare    Σ built of closed or mothballed buildings ÷ Σ built (plots left out)
 //   pseudo continent.capacity       Σ capacity of buildings (plots left out)
+// P10 s.11.3 stage B (B3 / B5 of p8_start_year; a snapshot of the start is taken after the start block):
+//   pseudo continent.minConf        lowest bank confidence over playable nations with banks
+//   pseudo continent.panics         playable nations with banks in Panic now
+//   pseudo continent.budgetWorst    min over playable nations of (treasury now - treasury at the start) ÷ yearly
+//                                   revenue (nations.revenueYear; n/a with no revenue)
+//   pseudo continent.debtStepMax    max over playable nations of debt ÷ yearly output now minus at the start
 // Paths without a plug-in: states.reserve[<state>][<good>], states.reserve0[...], legs.railLevels[<leg>],
 // legs.passBuilt[<leg>], markets.base[<state>][<good>], harvest.q[<state>], harvest.mult[<state>][<good>],
 // harvest.disaster[<state>], harvest.regime, harvest.contQ.
@@ -24,6 +30,7 @@ import { initReserves } from '../../core/map/reserves.js';
 import { drawYear, REGIME } from '../../core/events/harvest.js';
 import { dateOf } from '../../core/state.js';
 import { recipeOf } from '../../core/production.js';
+import { BANKING } from '../../core/finance/banks.js';
 
 const MODES = { road: MODE.ROAD, river: MODE.RIVER, canal: MODE.CANAL, rail: MODE.RAIL };
 
@@ -109,8 +116,46 @@ function tradedCells(world, tables) {
   tradedCache.set(world, m);
   return m;
 }
+const startSnap = new WeakMap();
+const debtRatio = (N, n) => (N.outputYear?.[n] > 0 ? (N.debt?.[n] ?? 0) / N.outputYear[n] : 0);
+const playable = (tables, n) => tables.nations.rows[n]?.playable !== false;
+const banked = (world, n) => (world.nations.banking?.[n] ?? BANKING.CHARTERED) !== BANKING.NONE;
 registerScenarioKeys('p8start', {
+  afterStart(run) {
+    const N = run.sim.world.nations;
+    startSnap.set(run.sim.world, { treasury: Float64Array.from(N.treasury), debt: Array.from(N.treasury, (_, n) => debtRatio(N, n)) });
+  },
   pseudo: [
+    { re: /^continent\.minConf$/, read(run) {
+      const { world, tables } = run.sim;
+      if (!world.banks) return undefined;
+      let m = Infinity;
+      for (let n = 0; n < world.dims.nNations; n++) if (playable(tables, n) && banked(world, n)) m = Math.min(m, world.banks.conf[n]);
+      return Number.isFinite(m) ? m : undefined;
+    } },
+    { re: /^continent\.panics$/, read(run) {
+      const { world, tables } = run.sim;
+      let k = 0;
+      for (let n = 0; n < world.dims.nNations; n++) if (playable(tables, n) && banked(world, n) && world.banks?.panic?.[n]) k++;
+      return k;
+    } },
+    { re: /^continent\.budgetWorst$/, read(run) {
+      const { world, tables } = run.sim, N = world.nations, S = startSnap.get(world);
+      if (!S) return undefined;
+      let m = Infinity;
+      for (let n = 0; n < world.dims.nNations; n++) {
+        const rev = N.revenueYear?.[n] ?? 0;
+        if (playable(tables, n) && rev > 0) m = Math.min(m, (N.treasury[n] - S.treasury[n]) / rev);
+      }
+      return Number.isFinite(m) ? m : undefined;
+    } },
+    { re: /^continent\.debtStepMax$/, read(run) {
+      const { world, tables } = run.sim, S = startSnap.get(world);
+      if (!S) return undefined;
+      let m = -Infinity;
+      for (let n = 0; n < world.dims.nNations; n++) if (playable(tables, n)) m = Math.max(m, debtRatio(world.nations, n) - S.debt[n]);
+      return Number.isFinite(m) ? m : undefined;
+    } },
     { re: /^continent\.unemployment$/, read(run) {
       const H = run.sim.world.households;
       let j = 0, l = 0;

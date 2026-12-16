@@ -12,7 +12,7 @@ import * as H from '../core/households_stub.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
 import * as LM from '../core/labour/market.js';
-import { KEEP } from '../core/labour/params.js';
+import { KEEP, labourParams } from '../core/labour/params.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
@@ -139,21 +139,28 @@ test('plan: glut rule makes sales plus a share of the gap to 2 weeks of sales he
   assert.equal(world.buildings[bi('t5_a0:wagons')].run, 1);
 });
 
-// Wages moved to stage 2, labour (P4-labour s.4.3): openings -> hire -> payWages; staff kept at KEEP below run 0.35.
-test('payWages (labour stage): building -> household groups by fill and donors; money is conserved', async () => {
+// Wages moved to stage 2, labour (P10 s.5.8): each staff line E x bw x LADDER, idle staff paid; a new building hires.
+test('payWages (labour stage, P10): staff stock x building wage to the groups by donors; money is conserved', async () => {
   const { tables, world, ctx, bi } = await test5();
   const m0 = moneyTotal(world);
   const b = bi('t5_a0:mill'), bd = world.buildings[b];
   bd.run = 0.5;
   world.buildings[bi('t5_a0:farm')].run = 0;
-  const nP = tables.professions.rows.length, op = tables.professions.index.get('operatives');
+  const nP = tables.professions.rows.length;
   const cash0 = world.households.cash.slice(0, nP).reduce((a, x) => a + x, 0);
+  const E0 = bd.emp[0];
   P.beginWeek(ctx); LM.openings(ctx); LM.hire(ctx); LM.payWages(ctx);
-  const L = world.labour, wage = tables.states.rows[0].wageWeek;
-  close(bd.acct.wages, wage * bd.capacity * 0.5 * L.fillProd[op]);
+  const wage = tables.states.rows[0].wageWeek;
+  // start bw = the state's start wage (test LADDER 1); the start mill loses (margin <= 10%) with no reserve and its
+  // workers above 1.2 x their target level: one 10% wage cut in week 0 (owner Q3)
+  close(bd.wage, 0.9 * wage);
+  // run 0.5: need 20, staff above 1.05 x need with no reserve: 5% glut lay-off; then (owner Q5) the cut wage x 1.10 is
+  // below the t5_a0 plot income (0.8 x 6.923077 / 10 x 1.4 x 10 = 7.754): 2% of the line quits to the family plot
+  close(bd.emp[0], E0 * 0.95 * 0.98);
+  close(bd.acct.wages, bd.wage * bd.emp[0]);              // idle staff are paid
   close(bd.cash, -bd.acct.wages);
   const farm = world.buildings[bi('t5_a0:farm')];
-  close(farm.acct.wages, wage * farm.capacity * KEEP * L.fillProd[tables.professions.index.get('farmhands')]);   // run 0: KEEP staff paid
+  close(farm.acct.wages, farm.wage * farm.emp[0]);
   let paid = 0; for (const x of world.buildings) if (x.state === 0) paid += x.acct.wages;
   close(world.households.cash.slice(0, nP).reduce((a, x) => a + x, 0) - cash0, paid);
   close(moneyTotal(world), m0);
@@ -163,9 +170,15 @@ test('payWages (labour stage): building -> household groups by fill and donors; 
   const fb = F.world.buildings.at(-1);
   P.beginWeek(F.ctx); LM.openings(F.ctx); LM.hire(F.ctx); LM.payWages(F.ctx);
   const nPF = F.tables.professions.rows.length, pi = (id) => F.tables.professions.index.get(id), FL = F.world.labour;
-  const w = (id) => FL.wage[nPF + pi(id)], fp = (id) => FL.fillProd[nPF + pi(id)], fu = (id) => FL.fillUp[nPF + pi(id)];
-  close(fb.acct.wages, (9 * w('farmhands') * fp('farmhands') + 0.5 * w('bookkeepers') * fp('bookkeepers')) * 2);
-  close(fb.acct.upkeep, 0.5 * w('farmhands') * fu('farmhands') * 2);   // upkeep staff: 0.5 farmhands per level
+  const w = (id) => FL.wage[nPF + pi(id)];
+  // a new building: bw = Σ perCap x wage / LADDER ÷ Σ perCap at the state's wages, staff 0 -> requests 5% of full staff
+  let wl = 0, ul = 0;
+  const L = LM.linesOf(F.tables, labourParams(F.tables), fb);
+  L.forEach((x, l) => assert.ok(fb.emp[l] >= 0 && fb.emp[l] <= 0.05 * x.perCap * 2 + 1e-12, `line ${l}: ${fb.emp[l]}`));
+  assert.ok(fb.emp[0] > 0);
+  L.forEach((x, l) => { const amt = fb.emp[l] * fb.wage * x.lad; if (x.up) ul += amt; else wl += amt; });
+  close(fb.acct.wages, wl);
+  close(fb.acct.upkeep, ul);
   close(fb.acct.upkeepWages, fb.acct.upkeep);
   close(w('farmhands'), 2.4 * W);
 });
@@ -308,13 +321,16 @@ test('postServiceSells: carriers offer capacity x run x input factor; nothing is
   assert.equal(bd.acct.made, 0);
 });
 
-test('settle: payout above 4 weeks of costs to owners, owners cover losses (reason), overdrawn alert at month end', async () => {
+test('settle (P10 s.6.1, owner Q2): dividend = max(kept share rule, cash above 4 weeks of costs), owners pay losses in (reason), overdrawn alert', async () => {
   const { tables, world, ctx, reasons, alerts, bi } = await test5();
   P.beginWeek(ctx);
   const m0 = moneyTotal(world);
   const a = world.buildings[bi('t5_a0:farm')], b = world.buildings[bi('t5_b3:mill')];
   pay(world, HOLDER.OWNERS, 0, HOLDER.BUILDING, bi('t5_a0:farm'), 1000);
   a.acct.revenue = 300; a.acct.wages = 100; a.acct.inputs = 20; a.acct.upkeep = 30;
+  // EMAs at this week's values: R* = 4 x 150 = 600; return 150 / 150 = 1 -> 26-week fill, k = max(0.25, 600 / (26 x 150))
+  // = 0.25: rule 0.75 x 150 = 112.5 < cash above the cap 1000 - 600 = 400 -> dividend 400, cash 600
+  a.revE = 300; a.costE = 150; b.revE = 0; b.costE = 50;
   pay(world, HOLDER.BUILDING, bi('t5_b3:mill'), HOLDER.HOUSEHOLDS, H.poolOf(world, 3), 50);
   b.acct.wages = 50;
   const o0 = world.nations.ownersCash[0], o1 = world.nations.ownersCash[1];
@@ -322,6 +338,8 @@ test('settle: payout above 4 weeks of costs to owners, owners cover losses (reas
   assert.equal(a.acct.profit, 150);
   assert.equal(a.cash, 600);                       // 4 x 150 kept
   close(world.nations.ownersCash[0], o0 + 400);
+  assert.equal(a.acct.dividend, 400); assert.equal(a.acct.retained, 150 - 400);
+  assert.equal(b.acct.dividend, -50);              // a loss with no reserve: the owners pay it in (negative dividend)
   assert.equal(b.cash, 0); assert.equal(b.acct.profit, -50);
   close(world.nations.ownersCash[1], o1 - 50);
   close(moneyTotal(world), m0);

@@ -12,6 +12,9 @@ import { ensureReserves } from './map/reserves.js';
 import { addHeld, addStore } from './market/stocks.js';
 import { initOverseas, OVERSEAS } from './trade/overseas.js';
 import { initHarvest } from './events/harvest.js';
+import { labourParams, P10 } from './labour/params.js';
+import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
+import { sumPlots } from './labour/plots.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
 export const START_YEAR = 1836;
@@ -95,7 +98,7 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
     sales: null,       // average weekly sales of the main output (production glut rule); null = no week yet
     runNoted: 1,       // run rate at the last 'produce' cut/raise reason (reasons on moves of 0.05 or more)
     coverMonth: 0, lossMonth: 0, // owners' covers and the covered weeks' losses so far this month (reason at month end)
-    acct: { made: 0, sold: 0, mainSold: 0, revenue: 0, wages: 0, inputs: 0, upkeep: 0, profit: 0 }, // this week's account (reset by production.beginWeek)
+    acct: { made: 0, sold: 0, mainSold: 0, revenue: 0, wages: 0, inputs: 0, upkeep: 0, profit: 0, dividend: 0, retained: 0, svc: 0 }, // this week's account (reset by production.beginWeek; P10 dividend / retained / svc)
   };
 }
 
@@ -330,6 +333,7 @@ function applyStartHouseholds(world, tables) {
   if (!sh || !world.labour?.wage) return;
   const H = world.households, L = world.labour, nP = H.cash.length / world.dims.nStates;
   const ids = L.profIds ?? [];
+  let wages = false, plots = false;
   for (const r of sh) {
     const [sid, pid] = splitId(r.id);
     const s = tables.states.index.get(sid), p = ids.indexOf(pid);
@@ -338,6 +342,31 @@ function applyStartHouseholds(world, tables) {
     if (typeof r.cash === 'number') H.cash[g] = r.cash;
     if (typeof r.wage === 'number') { L.wage[g] = r.wage; L.wageMonth[g] = r.wage; L.noted[g] = r.wage; }
     if (typeof r.spendRef === 'number') H.spendRef[g] = r.spendRef;
+    if (typeof r.wage === 'number') wages = true;
+    if (typeof r.wl === 'number' && H.wl) { H.wl[g] = r.wl; H.lvlNote[g] = Math.floor(r.wl / P10.WL_PER); }   // P10 s.3.2 (0..99)
+    if (typeof r.incE === 'number' && H.incE) H.incE[g] = r.incE;
+    if (typeof r.onPlot === 'number' && H.onPlot) { H.onPlot[g] = r.onPlot; plots = true; }
+  }
+  // P10 s.8: the start pass (labour init) ran before the frozen plot workers were set: jobless = W - employed - on a plot
+  if (plots) {
+    const LP = labourParams(tables);
+    for (let s = 0; s < world.dims.nStates; s++) {
+      let job = 0;
+      for (let p = 0; p < nP; p++) if (LP.WP[p]) job += Math.max(0, workers(world, LP, s, p) - H.employed[s * nP + p] - H.onPlot[s * nP + p]);
+      H.jobless[s] = job;
+    }
+    sumPlots(world, nP);
+  }
+  // P10 s.3.1: buildings without a frozen wage take bw (and the expected week) from the frozen state wages
+  if (wages && world.labour.p10) {
+    const LP = labourParams(tables), given = new Set((tables.startBuildings?.rows ?? []).filter((r) => typeof r.wage === 'number').map((r) => r.id));
+    for (const bd of world.buildings) {
+      if (bd.plot || given.has(bd.id) || !Array.isArray(bd.emp)) continue;
+      const lines = linesOf(tables, LP, bd);
+      bd.wage = stateBw(world, LP, lines, bd.state);
+      const e = expectedWeek(world, tables, bd, lines, bd.wage);
+      bd.revE = e.rev; bd.costE = e.cost;
+    }
   }
 }
 

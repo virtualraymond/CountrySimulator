@@ -1,29 +1,36 @@
 {
-  "about": "P8-start s.10 check 3: one year from the frozen 1836 start (data/aurelith start tables, finance on, every ledger check every week). Spec: 0 ledger breaks; continent unemployment <= start + 3 points every month; price level (mean price / local base over traded cells) at week 51 within 0.95-1.05 of the start; no bank failure; capacity closed (mothball + scrap) under 1%. Harvest off here (the weather is checked in p8_harvest).",
+  "about": "P10 s.11.3 stage B (specs/P10-employment.md; replaces the P8 s.10 check 3 PI band): one game year from the frozen 1836 start (data/aurelith start tables written by tools/warmup.js; finance, fiscal, population, investment and AI on; harvest off; every ledger check every week). Expect B2 jobs: continent unemployment <= start + 3 points and within 2-10% (checked every week, the spec says every month); B3 banks: no bank failure, every playable nation with banks at confidence >= 45 and not in Panic at week 51; B4 firms: mothballed + closed <= 1% of capacity; B5 budgets: every playable nation's treasury change >= -10% of its yearly revenue and debt / yearly output up by <= 0.05. The price level is printed, not tested (owner decision 1). B1 (investment direction) and B6 (calm) are measured by tools/warmup.js stage B (WARMUP-REPORT.md).",
   "map": "../data/aurelith",
   "tables": "data/tables",
   "seed": 1,
   "years": 1,
   "ledger": "all",
-  "start": { "harvest": { "on": false } },
+  "start": {"harvest": {"on": false}},
   "print": {
     "every": "monthly",
     "fields": [
-      { "path": "continent.unemployment", "label": "unemp" },
-      { "path": "continent.priceRatio", "label": "price/base" },
-      { "path": "continent.closedShare", "label": "closed" },
-      { "path": "continent.capacity", "label": "capacity" },
-      { "path": "markets.price[elelard][grain]", "label": "grain elelard" },
-      { "path": "markets.price[halsund][coal]", "label": "coal halsund" }
+      {"path": "continent.unemployment", "label": "unemp"},
+      {"path": "continent.onPlot", "label": "on plots"},
+      {"path": "continent.priceRatio", "label": "price/base"},
+      {"path": "continent.closedShare", "label": "closed"},
+      {"path": "continent.capacity", "label": "capacity"},
+      {"path": "continent.minConf", "label": "min conf"},
+      {"path": "continent.budgetWorst", "label": "budget worst"},
+      {"path": "continent.debtStepMax", "label": "debt step"},
+      {"path": "markets.price[elelard][grain]", "label": "grain elelard"}
     ],
     "ledger": true
   },
   "expect": [
     "ledger.breaks == 0",
-    { "name": "unemployment within start + 3 points", "expect": "continent.unemployment <= start + 0.03 always" },
-    { "name": "price level within 5% (low)", "expect": "continent.priceRatio >= 0.95 * start at week 51" },
-    { "name": "price level within 5% (high)", "expect": "continent.priceRatio <= 1.05 * start at week 51" },
-    "alerts[bank-failure] == 0",
-    { "name": "capacity closed under 1%", "expect": "continent.closedShare < 0.01 at end" }
+    {"name": "B2 unemployment within start + 3 points", "expect": "continent.unemployment <= start + 0.03 always"},
+    {"name": "B2 unemployment at least 2%", "expect": "continent.unemployment >= 0.02 always"},
+    {"name": "B2 unemployment at most 10%", "expect": "continent.unemployment <= 0.10 always"},
+    {"name": "B3 no bank failure", "expect": "alerts[bank-failure] == 0"},
+    {"name": "B3 bank confidence >= 45", "expect": "continent.minConf >= 45 at week 51"},
+    {"name": "B3 no nation in Panic", "expect": "continent.panics == 0 at week 51"},
+    {"name": "B4 capacity closed at most 1%", "expect": "continent.closedShare <= 0.01 at end"},
+    {"name": "B5 treasury change >= -10% of yearly revenue", "expect": "continent.budgetWorst >= -0.10 at week 51"},
+    {"name": "B5 debt / output up by at most 0.05", "expect": "continent.debtStepMax <= 0.05 at week 51"}
   ]
 }

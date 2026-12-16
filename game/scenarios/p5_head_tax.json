@@ -15,7 +15,7 @@
     { "name": "head tax formula (week 30)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 30" },
     { "name": "head tax paid = 0.6 x due over the year (capped by group cash)", "expect": "fiscal.revTotal[t5_a][head] <= 0.6 * fiscal.baseTotal[t5_a][head]" },
     { "name": "head tax paid within 0.1% of 0.6 x due", "expect": "fiscal.revTotal[t5_a][head] >= 0.999 * 0.6 * fiscal.baseTotal[t5_a][head]" },
-    { "name": "head tax year near the spec's 5,062.5 (fixed-wage figure; P4 wages drift)", "expect": "abs(fiscal.revTotal[t5_a][head] / 5062.5 - 1) <= 0.15" },
+    { "name": "head tax year near the spec's 5,062.5 (fixed-wage figure; P4 wages drift; P10 building wage cuts lower Wf: within 30%, was 15%)", "expect": "abs(fiscal.revTotal[t5_a][head] / 5062.5 - 1) <= 0.30" },
     { "name": "cloth duty collected", "expect": "fiscal.baseTotal[t5_a][duty] > 0" },
     { "name": "duty paid = 0.6 x due", "expect": "fiscal.revTotal[t5_a][duty] == 0.6 * fiscal.baseTotal[t5_a][duty]" },
     { "name": "land tax off", "expect": "fiscal.revTotal[t5_a][land] == 0" },

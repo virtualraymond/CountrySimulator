@@ -1,26 +1,30 @@
-// Labour market (specs/P4-labour.md s.4; Reconcile R1, R2, R8, R16, R23; INDEX Q1): openings, hiring with substitutes,
-// wage payments, the going wage (weekly step, month-end drift, floors), value added and wage bill, crews' fill.
-// Units: workers, openings, hired in staff units (su); wages money per su per week; heads in thousands (R1).
-// Stage 2 order (s.3): wageMonth (month start) -> ownersDraw (core/households.js) -> openings -> hire -> payWages ->
-// production.decay -> updateWages. Stage 5: recordWeek, monthEnd.
+// Labour market (specs/P10-employment.md parts A and D, owner decisions of 16 Dec 2026; P4-labour s.4 where P10 keeps
+// it). One wage per building (bd.wage = bw, money per Farmhand-equivalent su per week; a worker of profession p is paid
+// bw x LADDER[p]) and staff as a stock per staff line (bd.emp[], su; production lines then upkeep lines, recipe order).
+// labour.wage[s, p] is derived each week as the employment-weighted mean of the private buildings' pay (servants keep
+// their P4 market rule). Units: workers, staff, hired in staff units (su); heads in thousands (R1).
+// Stage 2 order (P10 s.4): ownersDraw -> needs -> decide -> separate -> match -> plots -> settleGroups -> payWages ->
+// production.decay -> derive. Stage 5: recordWeek, monthEnd.
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf } from '../production.js';
 import {
-  labourParams, KEEP, RISE, STICKY, SHARE, DRIFT_UP, DRIFT_UP_SLACK, DRIFT_DOWN, GUARD, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT,
-  DUES, COMBINATION_SHARE, WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood,
+  labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, DUES, COMBINATION_SHARE,
+  WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10,
 } from './params.js';
+import { absorb, plotWorkers, landOf, sumPlots } from './plots.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
 const yieldOf = (tables, s) => { const r = tables.states.rows[s]; return r.farmYield ?? r.fertility ?? 1; };
+const EPS = 1e-12;
 
 /** profOf(LP, prof) -> profession index of a recipe staff entry (-1 = the test model's generic worker: Farmhands). */
 export const profOf = (LP, prof) => (prof < 0 ? LP.generic : prof);
 
 /**
  * workers(world, LP, s, p) -> su of profession p in state s: with P4-population on (pop.on; R2) pop.n[g, work] x PW[p], else
- * heads x PART / HPS (s.4.1).
+ * heads x PART / HPS (P4 s.4.1).
  */
 export function workers(world, LP, s, p) {
   const g = s * LP.nP + p, n = world.pop?.on ? world.pop.n : null;
@@ -31,18 +35,19 @@ export function workers(world, LP, s, p) {
 /** crewWkOf(site) -> crew-weeks this week (as investment.progress). */
 export const crewWkOf = (st) => (st.crewWeeks > 0 ? Math.min(st.crewWeeks / Math.max(1, st.weeks), st.crewWeeks - st.workDone) : 0);
 
-/** wageWeek(world, tables, s, prof) -> labour.wage[s x nP + prof] (prof < 0: farmhands; s.4.5). */
+/** wageWeek(world, tables, s, prof) -> labour.wage[s x nP + prof] (prof < 0: farmhands; the derived state mean, s.5.9). */
 export function wageWeek(world, tables, s, prof) {
   const LP = labourParams(tables);
   return world.labour.wage[s * LP.nP + profOf(LP, prof)];
 }
 
-/** plotFloor(world, tables, s) -> plotYield x yield x mods.output[s,staple] x price[s,staple] x (1 - dues) (s.4.4). */
+/** plotFloor(world, tables, s) -> plotYield x yield x mods.output x price x (1 - dues): plot income per su (P4 s.4.4). */
 export function plotFloor(world, tables, s) {
   const LP = labourParams(tables), g = stapleGood(tables, LP);
   if (g < 0) return 0;
   const i = s * world.dims.nGoods + g, n = world.states.nation[s];
-  return world.labour.plotYield[s] * yieldOf(tables, s) * world.mods.output[i] * world.markets.price[i]
+  const f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
+  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i]
     * (1 - (DUES[world.nations.landTenure?.[n] ?? 2] ?? 0));
 }
 
@@ -65,30 +70,40 @@ export function donors(world, s, p) {
   return out;
 }
 
-/** payDonors: amount for openings of p split over the donors q of p (payToGroup each, no income note). */
+/** payDonors: amount for staff of p split over the donors q of p (to p itself when nobody is allocated). */
 function payDonors(world, type, id, s, p, amount) {
   if (!(amount > 0)) return;
-  for (const [q, sh] of donors(world, s, p)) payToGroup(world, type, id, s, q, amount * sh);
+  const dn = donors(world, s, p);
+  if (!dn.length) { payToGroup(world, type, id, s, p, amount); return; }
+  for (const [q, sh] of dn) payToGroup(world, type, id, s, q, amount * sh);
 }
 
-/** siteFill(world, s) -> fillProd[s, hands] (1 without a Hands profession). */
+/** siteFill(world, tables, s) -> share of this week's construction crews hired in s (1 with no crews asked). */
 export function siteFill(world, tables, s) {
+  const c = world.labour.crewFill;
+  if (c) return c[s];
   const LP = labourParams(tables);
   return LP.ha >= 0 ? world.labour.fillProd[s * LP.nP + LP.ha] : 1;
 }
 
-/** payToJobless(world, fromType, fromId, s, amount): split over the WP groups of s by jobless su (P5 relief). */
+/** joblessOf(world, LP, s, p) -> jobless su of profession p (workers - employed - on a family plot). */
+export function joblessOf(world, LP, s, p) {
+  const g = s * LP.nP + p, H = world.households;
+  return Math.max(0, workers(world, LP, s, p) - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0));
+}
+
+/** payToJobless(world, tables, fromType, fromId, s, amount): over the WP groups of s by jobless su (P5 relief; plot workers are at work). */
 export function payToJobless(world, tables, fromType, fromId, s, amount) {
-  const LP = labourParams(tables), L = world.labour;
+  const LP = labourParams(tables);
   let tot = 0;
   const j = new Float64Array(LP.nP);
-  for (let p = 0; p < LP.nP; p++) if (LP.WP[p]) { j[p] = Math.max(0, workers(world, LP, s, p) - L.employed[s * LP.nP + p]); tot += j[p]; }
+  for (let p = 0; p < LP.nP; p++) if (LP.WP[p]) { j[p] = joblessOf(world, LP, s, p); tot += j[p]; }
   if (!(tot > 0) || !(amount > 0)) return 0;
   for (let p = 0; p < LP.nP; p++) if (j[p] > 0) payToGroup(world, fromType, fromId, s, p, amount * j[p] / tot);
   return amount;
 }
 
-/** unemployment(world, n) -> Σ jobless ÷ Σ labour over n's states (0 with no workers). */
+/** unemployment(world, n) -> Σ jobless ÷ Σ labour over n's states (0 with no workers; plot workers are at work, owner Q1). */
 export function unemployment(world, n) {
   const H = world.households, nat = world.states.nation;
   let j = 0, l = 0;
@@ -96,131 +111,649 @@ export function unemployment(world, n) {
   return l > 0 ? j / l : 0;
 }
 
-/** monthStart(ctx): wageMonth = wage (stage 2a, weekOfMonth 0). */
+/** monthStart(ctx): wageMonth = wage (the servants' sticky floor; stage 2 at weekOfMonth 0). */
 export function monthStart(ctx) {
   const L = ctx.world.labour;
   L.wageMonth.set(L.wage);
 }
 
 /**
- * openings(ctx): stage 2c. Per building (not plots, not mothballed / closed, capacity > 0), planned run ru = bd.run
- * (kept in bd.runPlan): prod staff perCap x capacity x max(ru, KEEP) -> openProd; upkeep staff perCap x capacity x
- * ru -> openUp; live sites crewWk x CREW -> openProd[hands]; servants openProd[servants] = Σ_e svcWant[s, e].
+ * scratchOf(ctx) -> this week's labour working data: svcPaid F64 G (servant cash wages paid by each employer group),
+ * ownI F64 G (owners' draw share), coOwn F64 nS (Cottagers working Cottager-owned levels, su).
  */
-export function openings(ctx) {
+export function scratchOf(ctx) {
+  const G = ctx.world.households.cash.length, nS = ctx.world.dims.nStates;
+  if (!ctx.scratch.lab || ctx.scratch.lab.svcPaid.length !== G) {
+    ctx.scratch.lab = { svcPaid: new Float64Array(G), ownI: new Float64Array(G), coOwn: new Float64Array(nS) };
+  }
+  return ctx.scratch.lab;
+}
+
+/** isCoOwned(LP, bd) -> a Cottager-owned level (bd.ownerGroup = the Cottagers' profession index; P4-labour s.6.2). */
+export const isCoOwned = (LP, bd) => LP.co >= 0 && bd.ownerGroup === LP.co;
+
+/** shareTarget(world, n) -> SHARE + Combination step (+ Wage boards; R8). Statistics / explain only since P10. */
+export function shareTarget(world, n) {
+  const N = world.nations;
+  return SHARE + (COMBINATION_SHARE[N.combination?.[n] ?? 0] ?? 0) + ((N.hours?.[n] ?? 0) === WAGE_BOARDS_STEP ? WAGE_BOARDS_SHARE : 0);
+}
+
+/** targetWage(w, D, L) -> t (P4 s.4.4; the servants' wage only since P10). */
+export function targetWage(w, D, Lw) {
+  if (D > 0 && Lw > 0) return Math.min(2 * w, Math.max(0.5 * w, w * (1 + 0.5 * (D - Lw) / Math.min(D, Lw))));
+  if (D <= 0 && Lw > 0) return 0.5 * w;
+  if (Lw <= 0 && D > 0) return 2 * w;
+  return w;
+}
+
+// ---------------------------------------------------------------- staff lines and building fields (P10 s.3.1)
+
+const linesCache = new WeakMap();
+/**
+ * linesOf(tables, LP, bd) -> [{ p, lad, perCap, up }]: the building's staff lines, production then upkeep (recipe
+ * order). p = labour-market profession (a Cottager-owned level's Farmhand line counts Cottager workers as its own
+ * profession, s.5.3 notes), lad = the pay ladder of the recipe's profession.
+ */
+export function linesOf(tables, LP, bd) {
+  const r = recipeOf(tables, bd), co = isCoOwned(LP, bd);
+  if (!co && linesCache.has(r)) return linesCache.get(r);
+  const out = [];
+  for (const [arr, up] of [[r.staff, false], [r.upkeepStaff, true]]) {
+    for (const x of arr) {
+      const q = profOf(LP, x.prof);
+      out.push({ p: co && q === LP.fa ? LP.co : q, lad: LP.LADDER[q], perCap: x.perCap, up });
+    }
+  }
+  if (!co) linesCache.set(r, out);
+  return out;
+}
+
+/** stateBw(world, LP, lines, s) -> Σ perCap x wage[s,p] ÷ LADDER[p] ÷ Σ perCap at the state's (derived) wages (s.3.1). */
+export function stateBw(world, LP, lines, s) {
+  const L = world.labour, nP = LP.nP;
+  let a = 0, w = 0;
+  for (const x of lines) {
+    if (!(x.lad > 0)) continue;
+    const v = L.wage[s * nP + (x.p === LP.co ? LP.fa : x.p)];
+    if (v > 0) { a += x.perCap * v / x.lad; w += x.perCap; }
+  }
+  if (w > 0) return a / w;
+  return L.w0Fa?.[s] ?? 0;
+}
+
+/** expectedWeek(world, tables, bd, lines, bw) -> { rev, cost }: full-run week at today's prices and wage bw (s.3.1). */
+export function expectedWeek(world, tables, bd, lines, bw) {
+  const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
+  const nK = world.services?.price ? world.services.price.length / world.dims.nStates : 0;
+  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : (world.services?.price?.[s * nK + it.idx] ?? 0));
+  const fert = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
+  let rev = 0, cost = 0;
+  for (const o of r.outputs) {
+    let q = o.perCap;
+    if (o.item.kind === 'good') q *= world.mods.output[s * nG + o.item.idx];
+    if (r.yieldApplies) q *= fert;
+    rev += q * price(o.item);
+  }
+  for (const x of r.inputs) cost += x.perCap * price(x.item);
+  for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
+  for (const x of lines) cost += x.perCap * bw * x.lad;
+  return { rev: rev * bd.capacity, cost: cost * bd.capacity };
+}
+
+/**
+ * ensureStaff(world, tables, bd, opened): gives a building record the P10 fields it lacks (a new vintage, a scenario's
+ * added building, an old save; s.3.1): bw from the state's wages, staff 0 (it hires), hire rate 5%, revE / costE the
+ * expected full-run week. A recipe whose line count changed (method switch) restarts its staff at 0.
+ */
+export function ensureStaff(world, tables, bd, opened = null) {
+  if (bd.plot) return;
+  const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
+  if (!Array.isArray(bd.emp)) {
+    if (!(bd.wage > 0)) bd.wage = stateBw(world, LP, lines, bd.state);
+    bd.emp = new Array(lines.length).fill(0);
+    bd.hireRate ??= P10.HIRE_START; bd.hireWait ??= 0; bd.cool ??= 0; bd.hireFail ??= 0;
+    bd.opened ??= opened ?? world.week;
+    if (bd.revE == null || bd.costE == null) {
+      const e = expectedWeek(world, tables, bd, lines, bd.wage);
+      bd.revE = e.rev; bd.costE = e.cost;
+    }
+    bd.firedMonth ??= 0; bd.excessMonth ??= 0; bd.poachedMonth ??= 0; bd.quitMonth ??= 0; bd.poachFrom ??= 0;
+    bd.acct.dividend ??= 0; bd.acct.retained ??= 0; bd.acct.svc ??= 0;
+  } else if (bd.emp.length !== lines.length) bd.emp = new Array(lines.length).fill(0);
+  bd.opened ??= opened ?? world.week;
+}
+
+// ---------------------------------------------------------------- weekly working data
+
+function emp(ctx) {
+  const B = ctx.world.buildings.length, nS = ctx.world.dims.nStates, G = ctx.world.households.cash.length;
+  const e = ctx.scratch.emp;
+  if (e && e.nB === B && e.J.length === G) return e;
+  ctx.scratch.emp = {
+    nB: B, need: new Array(B), full: new Array(B), req: new Array(B), got: new Array(B), lay: new Uint8Array(B),
+    crewNeed: new Float64Array(nS), crewGot: new Float64Array(nS), svNeed: new Float64Array(nS), svGot: new Float64Array(nS),
+    J: new Float64Array(G),
+  };
+  return ctx.scratch.emp;
+}
+
+const isActive = (bd) => !bd.plot && !bd.mothballed && !bd.closed && bd.capacity > 0;
+// a public building: state-owned, or a public row (school, hospital, offices) whose owners are the stand-in pool when the
+// budget is off: no sales, so no margin to steer by; it pays the state's mean and hires up to 10% a week (s.5.3)
+const publicRow = (tables, type) => { const i = tables.buildings?.index?.get(type); return i !== undefined && tables.buildings.rows[i].public === true; };
+const isPublic = (bd, tables) => bd.ownerType === HOLDER.TREASURY || publicRow(tables, bd.type);
+
+/** needs(ctx): stage 2b (s.5.1). full = perCap x cap; need = full x max(run, KEEP) (production) / full x run (upkeep); idle 0. */
+export function needs(ctx) {
   const { world, tables } = ctx;
-  const LP = labourParams(tables), nP = LP.nP, L = world.labour, H = world.households;
-  const lab = scratchOf(ctx);
-  L.openUp.fill(0); L.openProd.fill(0); lab.coOpen.fill(0);
-  for (const bd of world.buildings) {
+  const LP = labourParams(tables), e = emp(ctx), B = world.buildings;
+  e.lay.fill(0);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
     bd.runPlan = bd.run;
-    if (bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0)) continue;
-    const r = recipeOf(tables, bd), o = bd.state * nP, ru = bd.run, coOwned = isCoOwned(LP, bd);
-    for (const x of r.staff) {
-      const p = profOf(LP, x.prof), q = x.perCap * bd.capacity * Math.max(ru, KEEP);
-      if (coOwned && p === LP.fa) lab.coOpen[bd.state] += q;     // Cottager-owned level: Cottager openings (s.6.2)
-      else L.openProd[o + p] += q;
+    if (bd.plot) continue;
+    ensureStaff(world, tables, bd);
+    const lines = linesOf(tables, LP, bd), n = lines.length;
+    const full = new Float64Array(n), need = new Float64Array(n);
+    const cap = Math.max(0, bd.capacity), ru = bd.run, on = isActive(bd);
+    for (let l = 0; l < n; l++) {
+      full[l] = lines[l].perCap * cap;
+      need[l] = !on ? 0 : lines[l].up ? full[l] * ru : full[l] * Math.max(ru, KEEP);
     }
-    for (const x of r.upkeepStaff) L.openUp[o + profOf(LP, x.prof)] += x.perCap * bd.capacity * ru;
+    e.full[b] = full; e.need[b] = need; e.req[b] = new Float64Array(n); e.got[b] = new Float64Array(n);
+    bd.capStaff = cap;
   }
-  if (LP.ha >= 0) {
-    for (const st of world.sites ?? []) {
-      if (!isLiveSite(st)) continue;
-      const c = crewWkOf(st);
-      if (c > 0) L.openProd[st.state * nP + LP.ha] += c * LP.CREW;
+}
+
+/** pinOf(world, bd) -> active p10pin record of bd (scenario tool; replaces its signals, never money) or null. */
+function pinOf(world, bd) {
+  const pins = world.labour.pins;
+  if (!pins) return null;
+  for (const p of pins) {
+    if (p.building !== bd.id) continue;
+    const from = p.from ?? 0;
+    if (world.week >= from && (p.weeks == null || world.week < from + p.weeks)) return p;
+  }
+  return null;
+}
+
+/**
+ * signals(world, tables, b) -> { m, res, rho, Rs } (s.5.2): margin of the revenue / cost EMAs, reserve = cash over
+ * RES_WEEKS x costE, and ρ_b = Σ E_l x rho[s, p_l] ÷ Σ E_l (E all 0: rho of the line with the largest perCap), where
+ * households.rho = wl ÷ (WAGE_TARGET x expected level) (owner Q6). A scenario pin replaces any of them.
+ */
+export function signals(world, tables, b) {
+  const bd = world.buildings[b], LP = labourParams(tables), H = world.households;
+  const m = bd.revE > 0 ? (bd.revE - bd.costE) / bd.revE : -1;
+  const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
+  const res = Rs > 0 ? bd.cash / Rs : 0;
+  const lines = linesOf(tables, LP, bd), o = bd.state * LP.nP;
+  const rhoOf = (p) => (H.rho ? H.rho[o + p] : 1);
+  let se = 0, sr = 0, big = -1, bp = -1;
+  for (let l = 0; l < lines.length; l++) {
+    const E = bd.emp?.[l] ?? 0;
+    if (E > 0) { se += E; sr += E * rhoOf(lines[l].p); }
+    if (lines[l].perCap > bp) { bp = lines[l].perCap; big = l; }
+  }
+  const rho = se > 0 ? sr / se : big >= 0 ? rhoOf(lines[big].p) : 1;
+  const out = { m, res, rho, Rs };
+  const pin = pinOf(world, bd);
+  if (pin) {
+    if (typeof pin.margin === 'number') out.m = pin.margin;
+    if (typeof pin.rho === 'number') out.rho = pin.rho;
+    if (typeof pin.reserve === 'number') out.res = pin.reserve;
+  }
+  return out;
+}
+
+/** floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, relief and law floors ÷ LADDER per line). */
+export function floorOf(world, LP, bd, lines) {
+  const s = bd.state;
+  let f = P10.BW_MIN * (world.labour.w0Fa?.[s] ?? 0);
+  const relief = HOOKS.reliefPerWorker(world, s);
+  for (const x of lines) {
+    if (!(x.lad > 0)) continue;
+    const v = Math.max(relief, HOOKS.lawWageFloor(world, s, x.p)) / x.lad;
+    if (v > f) f = v;
+  }
+  return f;
+}
+
+/** setWage(ctx, bd, bw, act, sig, fill): bd.wage = bw; statistics (largest step, cooldown breaks); reason 'wage'. */
+function setWage(ctx, bd, bw, act, sig, fill) {
+  const L = ctx.world.labour, old = bd.wage;
+  if (act !== 'floor') {
+    const st = old > 0 ? Math.abs(bw / old - 1) : 0;
+    if (st > L.wk.maxStep) L.wk.maxStep = st;
+    if (ctx.world.week - (bd.wageWk ?? -1e9) < P10.COOL) L.wk.coolBreaks += 1;
+    bd.wageWk = ctx.world.week;
+  }
+  bd.wage = bw;
+  ctx.reason({ kind: 'wage', actor: { type: 'building', id: bd.id }, act, amount: bw,
+    because: [{ factor: 'margin', value: sig.m }, { factor: 'reserve_share', value: sig.res }, { factor: 'rho', value: sig.rho },
+      { factor: 'fill', value: fill }, { factor: 'hire_failed', value: bd.hireFail ?? 0 }] });
+}
+
+/**
+ * decide(ctx): stage 2c (s.5.3 with owner Q3), one decision per building in dense order from last week's signals.
+ * 0 floor; 1 new (no wage change in the first 2 weeks; hire); 2 losing (m <= 10%), reserve under half, old, no cooldown:
+ * cut wages 10% only if the workers are at or above 1.2 x target, lay off 5% only at or below 0.66 x target, else
+ * neither (no cooldown); 3 losing on a reserve above half: ride out; 4 margin >= 20%, no cooldown and the workers at or
+ * below 0.9 x target, or a failed hire while employment < 50% of full staff (reference): raise 10%; 5 hire (margin >=
+ * 15%, or reserve >= 75% with employment < 50%, or new) without a hiring pause: request min(need - E, hireRate x full).
+ * Public buildings pay the state's private mean, never cut, request up to 10% of full staff a week, never poach.
+ */
+export function decide(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), e = emp(ctx), B = world.buildings, L = world.labour;
+  L.wk = { maxStep: 0, coolBreaks: 0, overCap: 0, splitErr: 0 };
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (!isActive(bd)) continue;
+    bd.cool = Math.max(0, (bd.cool ?? 0) - 1);
+    bd.hireWait = Math.max(0, (bd.hireWait ?? 0) - 1);
+    const lines = linesOf(tables, LP, bd), E = bd.emp, need = e.need[b], full = e.full[b], req = e.req[b];
+    let sE = 0, sFull = 0, sNeed = 0;
+    for (let l = 0; l < lines.length; l++) { sE += E[l]; sFull += full[l]; sNeed += need[l]; }
+    if (isPublic(bd, tables)) {
+      const p0 = lines[0]?.p ?? LP.generic, lad = lines[0]?.lad ?? 1;
+      const w = L.wage[bd.state * LP.nP + (p0 === LP.co ? LP.fa : p0)];
+      if (w > 0 && lad > 0) bd.wage = w / lad;
+      bd.floorWk = null;
+      for (let l = 0; l < lines.length; l++) req[l] = Math.max(0, Math.min(need[l] - E[l], P10.HIRE_MAX * full[l]));
+      continue;
+    }
+    const sig = signals(world, tables, b);
+    const age = world.week - (bd.opened ?? -52);
+    const floor = floorOf(world, LP, bd, lines);
+    bd.floorWk = floor;
+    const fill = sNeed > 0 ? sE / sNeed : 1;
+    if (bd.wage < floor - EPS) setWage(ctx, bd, floor, 'floor', sig, fill);
+    let hire = false;
+    if (age < P10.NEW_FREEZE) hire = true;
+    else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
+      if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS) {
+        setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
+        bd.cool = P10.COOL;
+      } else if (sig.rho <= P10.RHO_LAYOFF && sE > 0) {
+        e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
+        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: P10.LAYOFF_STEP * sE,
+          because: [{ factor: 'margin', value: sig.m }, { factor: 'reserve_share', value: sig.res }, { factor: 'rho', value: sig.rho }] });
+      }
+    } else if (sig.m <= P10.M_CUT && sig.res >= P10.RES_RIDE) {
+      // ride out: the reserve absorbs the loss
+    } else if (!(sig.m <= P10.M_CUT)) {
+      const empShare = sFull > 0 ? sE / sFull : 1;
+      if (sig.m >= P10.M_RAISE && bd.cool === 0 && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) {
+        setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
+        bd.cool = P10.COOL; bd.hireWait = 0;
+      }
+      hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && sE < P10.RES_HIRE_EMP * sFull) || age < P10.NEW_AGE;
+    } else if (age < P10.NEW_AGE) hire = true;     // a new building losing money in its first quarter still staffs up
+    if (hire && bd.hireWait === 0) {
+      for (let l = 0; l < lines.length; l++) req[l] = Math.max(0, Math.min(need[l] - E[l], bd.hireRate * full[l]));
     }
   }
-  if (LP.sv >= 0) {
-    for (let s = 0; s < world.dims.nStates; s++) {
-      let w = 0;
-      for (let e = 0; e < nP; e++) w += H.svcWant[s * nP + e];
-      L.openProd[s * nP + LP.sv] = w;
+}
+
+/** coOwnOf(world, tables, LP) -> F64 nS: Cottagers on Cottager-owned levels (su). */
+function coOwnOf(world, tables, LP, out) {
+  out.fill(0);
+  for (const bd of world.buildings) {
+    if (!isActive(bd) || !isCoOwned(LP, bd) || !Array.isArray(bd.emp)) continue;
+    const lines = linesOf(tables, LP, bd);
+    for (let l = 0; l < lines.length; l++) if (lines[l].p === LP.co) out[bd.state] += bd.emp[l];
+  }
+  return out;
+}
+
+/**
+ * separate(ctx): stage 2d (s.5.5; owner Q5). Idle (mothballed / closed / no capacity): staff 0. Staff above full
+ * (capacity wore): down to full. Glut: above 1.05 x need with the reserve under half: min(E - need, 5% of E). Loss
+ * lay-off (decided): 5% of every line. Quits to a family plot (owner Q5, rural states): a wage line whose pay x 1.10
+ * <= last week's plot income per su loses up to POACH_MAX of its staff a week to the plot (own: the same bound as
+ * poaching), within the plot's room PLOT_CAP x P0 and the profession's workers.
+ */
+export function separate(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), nP = LP.nP, e = emp(ctx), B = world.buildings, H = world.households, L = world.labour;
+  const nS = world.dims.nStates;
+  const room = new Float64Array(nS), wq = new Float64Array(nS * nP), coOwn = coOwnOf(world, tables, LP, new Float64Array(nS));
+  for (let s = 0; s < nS; s++) {
+    for (let p = 0; p < nP; p++) {
+      const g = s * nP + p, W = LP.WP[p] ? workers(world, LP, s, p) : 0;
+      if (H.onPlot[g] > W) H.onPlot[g] = Math.max(0, W);     // deaths and moves: never more on a plot than workers
+      wq[g] = Math.max(0, W - H.onPlot[g]);
+    }
+    room[s] = H.rural[s] ? Math.max(0, P10.PLOT_CAP * landOf(world, tables, s) - plotWorkers(world, tables, s, coOwn[s])) : 0;
+  }
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (bd.plot || !Array.isArray(bd.emp)) continue;
+    const E = bd.emp;
+    let sE = 0;
+    for (let l = 0; l < E.length; l++) sE += E[l];
+    if (!isActive(bd)) {
+      if (sE > 0) {
+        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'mothball', amount: sE,
+          because: [{ factor: 'need', value: 0 }, { factor: 'employed', value: sE }] });
+        bd.firedMonth = (bd.firedMonth ?? 0) + sE;
+        E.fill(0);
+      }
+      continue;
+    }
+    const lines = linesOf(tables, LP, bd), full = e.full[b], need = e.need[b], s = bd.state;
+    let res = null;
+    for (let l = 0; l < E.length; l++) {
+      if (E[l] > full[l]) { bd.excessMonth += E[l] - full[l]; E[l] = full[l]; }
+      if (E[l] > (1 + P10.EXCESS_BAND) * need[l]) {
+        if (res === null) res = signals(world, tables, b).res;
+        if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], P10.LAYOFF_STEP * E[l]); E[l] -= x; bd.excessMonth += x; }
+      }
+    }
+    if (e.lay[b]) for (let l = 0; l < E.length; l++) { const x = P10.LAYOFF_STEP * E[l]; E[l] -= x; bd.firedMonth += x; }
+    if (!H.rural[s] || !(room[s] > 0)) continue;
+    const pw = L.plotWage[s];
+    for (let l = 0; l < E.length; l++) {
+      const q = lines[l].p;
+      if (!LP.WP[q] || !(E[l] > 0) || !(bd.wage * lines[l].lad * P10.JOB_SWITCH <= pw)) continue;
+      const g = s * nP + q;
+      const x = Math.min(P10.POACH_MAX * E[l], room[s], wq[g]);
+      if (!(x > 0)) continue;
+      E[l] -= x; H.onPlot[g] += x; wq[g] -= x; room[s] -= x; L.plotIn[s] += x; L.plotQuit[s] += x; bd.quitMonth += x;
+    }
+  }
+}
+
+/** allocate(L, LP, s, D, avail, jl): from[s] for demand D_p over available workers (own first, then donors, P4 s.4.2). */
+function allocate(L, LP, s, D, avail, jl, un) {
+  const nP = LP.nP, f0 = s * nP * nP;
+  L.from.fill(0, f0, f0 + nP * nP);
+  for (let p = 0; p < nP; p++) {
+    const own = Math.min(avail[p], D[p]);
+    L.from[f0 + p * nP + p] = own;
+    jl[p] = avail[p] - own;
+    un[p] = D[p] - own;
+  }
+  for (let p = 0; p < nP; p++) {
+    for (const q of LP.donors[p]) {
+      if (!(un[p] > EPS)) break;
+      if (!LP.WP[q]) continue;
+      const take = Math.min(un[p], jl[q]);
+      if (take > 0) { L.from[f0 + p * nP + q] += take; un[p] -= take; jl[q] -= take; }
     }
   }
 }
 
 /**
- * hire(ctx): stage 2d (s.4.2). Own profession first, then substitutes in table order; fills (upkeep first);
- * employed; building staff / upkeep fills and effective run; plots capacity = Cottager workers, run 1; the
- * per-state households.pop / labour / jobless; 'hire' reasons on staffFill crossing 0.95.
+ * match(ctx): stage 2e (s.5.7), per state. 1 stocks allocated over workers off the plots (own first, then donors); what
+ * cannot be filled scales the lines of that profession (forced). 2 requests per profession in table order, pro rata:
+ * (a) own jobless, (b) own plot workers for pay >= 1.10 x plot income, (c) donors' jobless in donor order, (d) poaching:
+ * requesting lines (highest pay first) take up to POACH_MAX a week of the staff of lower-paid lines (pay x 1.10 <=
+ * theirs) of the same profession in other buildings, lowest paid first. 3 crews (Hands, then their donors) and servants
+ * (own) from the jobless left, afresh each week. 4 allocation recomputed with all demand; jobless left -> scratch J for
+ * the plots. Hire-rate adaptation (s.5.6).
  */
-export function hire(ctx) {
+export function match(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households;
-  const lab = scratchOf(ctx);
-  const W = new Float64Array(nP), jl = new Float64Array(nP), unf = new Float64Array(nP);
+  const e = emp(ctx), B = world.buildings;
+  const byState = Array.from({ length: nS }, () => []);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (!isActive(bd)) continue;
+    const lines = linesOf(tables, LP, bd);
+    for (let l = 0; l < lines.length; l++) byState[bd.state].push({ b, l, p: lines[l].p, lad: lines[l].lad });
+  }
+  e.crewNeed.fill(0); e.crewGot.fill(0); e.svNeed.fill(0); e.svGot.fill(0);
+  if (LP.ha >= 0) for (const st of world.sites ?? []) if (isLiveSite(st)) e.crewNeed[st.state] += crewWkOf(st) * LP.CREW;
+  if (LP.sv >= 0) for (let s = 0; s < nS; s++) { let w = 0; for (let q = 0; q < nP; q++) w += H.svcWant[s * nP + q]; e.svNeed[s] = w; }
+  const avail = new Float64Array(nP), jl = new Float64Array(nP), un = new Float64Array(nP), D = new Float64Array(nP);
   for (let s = 0; s < nS; s++) {
-    const o = s * nP, f0 = o * nP;
-    L.from.fill(0, f0, f0 + nP * nP);
+    const o = s * nP, lines = byState[s];
     for (let p = 0; p < nP; p++) {
-      W[p] = LP.WP[p] ? workers(world, LP, s, p) : 0;
-      const open = L.openUp[o + p] + L.openProd[o + p];
-      const own = Math.min(W[p], open);
-      L.from[f0 + p * nP + p] = own;
-      jl[p] = W[p] - own;
-      unf[p] = open - own;
+      const W = LP.WP[p] || p === LP.co ? workers(world, LP, s, p) : 0;
+      avail[p] = Math.max(0, W - (LP.WP[p] ? H.onPlot[o + p] : 0));
     }
+    // 1. stocks
+    D.fill(0);
+    for (const x of lines) D[x.p] += B[x.b].emp[x.l];
+    allocate(L, LP, s, D, avail, jl, un);
     for (let p = 0; p < nP; p++) {
-      for (const q of LP.donors[p]) {
-        if (!(unf[p] > 0)) break;
+      if (!(un[p] > 1e-12 * Math.max(1, D[p]))) continue;
+      const k = D[p] > 0 ? (D[p] - un[p]) / D[p] : 0;
+      for (const x of lines) {
+        if (x.p !== p) continue;
+        const bd = B[x.b], cut = bd.emp[x.l] * (1 - k);
+        bd.emp[x.l] -= cut; bd.quitMonth += cut;
+      }
+      D[p] -= un[p]; un[p] = 0;
+    }
+    // 2. requests
+    const E0 = new Map(), given = new Map();
+    for (let p = 0; p < nP; p++) {
+      const rl = lines.filter((x) => x.p === p && e.req[x.b][x.l] > 0);
+      if (!rl.length) continue;
+      const open = (x) => e.req[x.b][x.l] - e.got[x.b][x.l];
+      const fillFrom = (list, amount) => {
+        let R = 0;
+        for (const x of list) R += Math.max(0, open(x));
+        if (!(R > 0) || !(amount > 0)) return 0;
+        const give = Math.min(R, amount);
+        for (const x of list) e.got[x.b][x.l] += Math.max(0, open(x)) * give / R;
+        return give;
+      };
+      jl[p] -= fillFrom(rl, jl[p]);                                          // (a)
+      if (LP.WP[p] && H.onPlot[o + p] > 0) {                                  // (b) owner Q5
+        const el = rl.filter((x) => B[x.b].wage * x.lad >= P10.JOB_SWITCH * L.plotWage[s]);
+        const gb = fillFrom(el, H.onPlot[o + p]);
+        H.onPlot[o + p] -= gb; L.plotOut[s] += gb;
+      }
+      for (const q of LP.donors[p]) {                                         // (c)
+        if (!LP.WP[q] || !(jl[q] > 0)) continue;
+        jl[q] -= fillFrom(rl, jl[q]);
+      }
+      const req = rl.filter((x) => open(x) > EPS && !isPublic(B[x.b], tables))       // (d)
+        .sort((a, c) => B[c.b].wage - B[a.b].wage || a.b - c.b || a.l - c.l);
+      if (req.length) {
+        const dl = lines.filter((x) => x.p === p).sort((a, c) => B[a.b].wage - B[c.b].wage || a.b - c.b || a.l - c.l);
+        for (const r of req) {
+          for (const d of dl) {
+            if (!(open(r) > EPS)) break;
+            if (d.b === r.b || !(B[d.b].wage * P10.JOB_SWITCH <= B[r.b].wage)) continue;
+            const key = d.b * 4096 + d.l;
+            if (!E0.has(key)) { E0.set(key, B[d.b].emp[d.l]); given.set(key, 0); }
+            const x = Math.min(open(r), P10.POACH_MAX * E0.get(key) - given.get(key), B[d.b].emp[d.l]);
+            if (!(x > 0)) continue;
+            B[d.b].emp[d.l] -= x; given.set(key, given.get(key) + x);
+            e.got[r.b][r.l] += x;
+            const rb = B[r.b];
+            rb.poachedMonth += x;
+            rb.poachFrom = rb.poachFrom > 0 ? Math.min(rb.poachFrom, B[d.b].wage) : B[d.b].wage;
+          }
+        }
+      }
+      for (const x of rl) B[x.b].emp[x.l] += e.got[x.b][x.l];
+    }
+    // 3. crews (Hands, then the Hands' donors) and servants (own), afresh
+    if (LP.ha >= 0 && e.crewNeed[s] > 0) {
+      let left = e.crewNeed[s];
+      for (const q of [LP.ha, ...LP.donors[LP.ha]]) {
+        if (!(left > 0)) break;
         if (!LP.WP[q]) continue;
-        const take = Math.min(unf[p], jl[q]);
-        if (take > 0) { L.from[f0 + p * nP + q] += take; unf[p] -= take; jl[q] -= take; }
+        const t = Math.min(left, Math.max(0, jl[q]));
+        if (t > 0) { jl[q] -= t; left -= t; e.crewGot[s] += t; }
       }
     }
-    // Cottager-owned levels (s.6.2): their Farmhand staff is filled from the state's Cottager workers first, the rest
-    // from jobless Farmhands (after the Farmhands' own and substitute hiring), at most a third of those openings
-    const cO = lab.coOpen[s];
-    lab.coOwn[s] = 0; lab.coFa[s] = 0; lab.coFill[s] = 1;
-    if (cO > 0) {
-      const own = LP.co >= 0 ? Math.min(cO, Math.max(0, workers(world, LP, s, LP.co))) : 0;
-      const fa = LP.fa >= 0 ? Math.min(cO - own, cO / 3, Math.max(0, jl[LP.fa])) : 0;
-      if (fa > 0) jl[LP.fa] -= fa;
-      lab.coOwn[s] = own; lab.coFa[s] = fa; lab.coFill[s] = (own + fa) / cO;
+    if (LP.sv >= 0 && e.svNeed[s] > 0) {
+      const t = Math.min(e.svNeed[s], Math.max(0, jl[LP.sv]));
+      if (t > 0) { jl[LP.sv] -= t; e.svGot[s] = t; }
     }
+    // 4. allocation with all demand (stocks + crews + servants); onPlot changed in (b)
+    for (let p = 0; p < nP; p++) {
+      const W = LP.WP[p] || p === LP.co ? workers(world, LP, s, p) : 0;
+      avail[p] = Math.max(0, W - (LP.WP[p] ? H.onPlot[o + p] : 0));
+    }
+    D.fill(0);
+    for (const x of lines) D[x.p] += B[x.b].emp[x.l];
+    if (LP.ha >= 0) D[LP.ha] += e.crewGot[s];
+    if (LP.sv >= 0) D[LP.sv] += e.svGot[s];
+    allocate(L, LP, s, D, avail, jl, un);
+    for (let p = 0; p < nP; p++) e.J[o + p] = LP.WP[p] ? Math.max(0, jl[p]) : 0;
+  }
+  // hire-rate adaptation (s.5.6)
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (!isActive(bd) || isPublic(bd, tables)) continue;
+    let r = 0, g = 0;
+    for (let l = 0; l < e.req[b].length; l++) { r += e.req[b][l]; g += e.got[b][l]; }
+    if (!(r > 0)) continue;
+    const phi = g / r;
+    if (phi >= P10.HIRE_OK) { bd.hireRate = Math.min(P10.HIRE_MAX, bd.hireRate + P10.HIRE_ADAPT); bd.hireFail = 0; }
+    else if (phi < P10.HIRE_FAIL) {
+      bd.hireRate = Math.max(P10.HIRE_MIN, bd.hireRate - P10.HIRE_ADAPT);
+      if (bd.hireFail !== 1) {
+        ctx.reason({ kind: 'hire', actor: { type: 'building', id: bd.id }, act: 'fail', amount: r,
+          because: [{ factor: 'openings', value: r }, { factor: 'jobseekers', value: g }, { factor: 'hire_rate', value: bd.hireRate }] });
+      }
+      bd.hireFail = 1; bd.hireWait = P10.NO_HIRE;
+    }
+  }
+  L.crewFill ??= new Float64Array(nS).fill(1);
+  for (let s = 0; s < nS; s++) L.crewFill[s] = e.crewNeed[s] > 0 ? e.crewGot[s] / e.crewNeed[s] : 1;
+}
+
+/**
+ * fitStaff(ctx): stage 8 after the month-end population change (deaths, moves, profession changes) (P10 s.5.7 step 1
+ * at once, so the stocks never outnumber the people): plot workers capped at the workers; building staff, crews and
+ * servants allocated again over the workers off the plots (own first, then donors); what cannot be filled scales that
+ * profession's lines, crews and servants (forced, counted as quits). employed, hired and jobless follow. No money moves.
+ */
+export function fitStaff(ctx) {
+  const { world, tables } = ctx;
+  const L = world.labour, H = world.households;
+  if (!L?.p10 || !H.onPlot) return;
+  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, B = world.buildings, e = emp(ctx);
+  const byState = Array.from({ length: nS }, () => []);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (!isActive(bd) || !Array.isArray(bd.emp)) continue;
+    const lines = linesOf(tables, LP, bd);
+    for (let l = 0; l < lines.length && l < bd.emp.length; l++) byState[bd.state].push({ b, l, p: lines[l].p });
+  }
+  const avail = new Float64Array(nP), jl = new Float64Array(nP), un = new Float64Array(nP), D = new Float64Array(nP);
+  for (let s = 0; s < nS; s++) {
+    const o = s * nP, lines = byState[s];
+    for (let p = 0; p < nP; p++) {
+      const W = LP.WP[p] || p === LP.co ? workers(world, LP, s, p) : 0;
+      if (LP.WP[p] && H.onPlot[o + p] > W) H.onPlot[o + p] = W;
+      avail[p] = Math.max(0, W - (LP.WP[p] ? H.onPlot[o + p] : 0));
+    }
+    D.fill(0);
+    for (const x of lines) D[x.p] += B[x.b].emp[x.l];
+    if (LP.ha >= 0) D[LP.ha] += e.crewGot[s];
+    if (LP.sv >= 0) D[LP.sv] += e.svGot[s];
+    allocate(L, LP, s, D, avail, jl, un);
+    for (let p = 0; p < nP; p++) {
+      if (!(un[p] > 1e-12 * Math.max(1, D[p]))) continue;
+      const k = D[p] > 0 ? (D[p] - un[p]) / D[p] : 0;
+      for (const x of lines) {
+        if (x.p !== p) continue;
+        const bd = B[x.b], cut = bd.emp[x.l] * (1 - k);
+        bd.emp[x.l] -= cut; bd.quitMonth = (bd.quitMonth ?? 0) + cut;
+      }
+      if (p === LP.ha) e.crewGot[s] *= k;
+      if (p === LP.sv) e.svGot[s] *= k;
+    }
+    const f0 = o * nP;
+    let job = 0;
+    for (let p = 0; p < nP; p++) {
+      let h = 0, em = 0;
+      for (let q = 0; q < nP; q++) { h += L.from[f0 + p * nP + q]; em += L.from[f0 + q * nP + p]; }
+      const g = o + p;
+      L.hired[g] = h; H.employed[g] = em;
+      if (LP.WP[p]) { const W = workers(world, LP, s, p); L.supply[g] = W; job += Math.max(0, W - em - H.onPlot[g]); }
+    }
+    H.jobless[s] = job;
+  }
+  sumPlots(world, nP);
+}
+
+/** plotsStep(ctx): stage 2f: the jobless left after hiring move to rural family plots (plots.absorb). */
+export function plotsStep(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), lab = scratchOf(ctx);
+  coOwnOf(world, tables, LP, lab.coOwn);
+  absorb(ctx, emp(ctx).J, lab.coOwn);
+}
+
+/**
+ * settleGroups(ctx): end of stage 2e/2f: openings (Σ need + crews + servants), hired, supply, fills per group; employed
+ * (wage jobs) and jobless (W - employed - on a plot) per group and state; plots' size; buildings' run, staff and upkeep
+ * fills; 'hire' reasons on staffFill crossing 0.95.
+ */
+export function settleGroups(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households;
+  const e = emp(ctx), B = world.buildings, lab = scratchOf(ctx);
+  coOwnOf(world, tables, LP, lab.coOwn);
+  if (!L.coOwnS || L.coOwnS.length !== nS) L.coOwnS = new Float64Array(nS);
+  L.coOwnS.set(lab.coOwn);
+  L.openUp.fill(0); L.openProd.fill(0);
+  const G = nS * nP, eUp = new Float64Array(G), eProd = new Float64Array(G);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (!isActive(bd)) continue;
+    const lines = linesOf(tables, LP, bd), o = bd.state * nP;
+    for (let l = 0; l < lines.length; l++) {
+      const g = o + lines[l].p;
+      if (lines[l].up) { L.openUp[g] += e.need[b][l]; eUp[g] += bd.emp[l]; } else { L.openProd[g] += e.need[b][l]; eProd[g] += bd.emp[l]; }
+    }
+  }
+  for (let s = 0; s < nS; s++) {
+    const o = s * nP, f0 = o * nP;
+    if (LP.ha >= 0) { L.openProd[o + LP.ha] += e.crewNeed[s]; eProd[o + LP.ha] += e.crewGot[s]; }
+    if (LP.sv >= 0) { L.openProd[o + LP.sv] += e.svNeed[s]; eProd[o + LP.sv] += e.svGot[s]; }
     let pop = 0, lab0 = 0, job = 0;
     for (let p = 0; p < nP; p++) {
-      let h = 0, e = 0;
-      for (let q = 0; q < nP; q++) { h += L.from[f0 + p * nP + q]; e += L.from[f0 + q * nP + p]; }
-      if (p === LP.fa) e += lab.coFa[s];
-      if (p === LP.co) e += lab.coOwn[s];
-      const g = o + p, up = L.openUp[g], pr = L.openProd[g];
+      let h = 0, em = 0;
+      for (let q = 0; q < nP; q++) { h += L.from[f0 + p * nP + q]; em += L.from[f0 + q * nP + p]; }
+      const g = o + p, W = LP.WP[p] ? workers(world, LP, s, p) : 0;
       L.hired[g] = h;
-      L.supply[g] = W[p];
-      L.fillUp[g] = up > 0 ? Math.min(1, h / up) : 1;
-      L.fillProd[g] = pr > 0 ? Math.min(1, Math.max(0, (h - up) / pr)) : 1;
-      H.employed[g] = e;
+      L.supply[g] = W;
+      L.fillUp[g] = L.openUp[g] > 0 ? Math.min(1, eUp[g] / L.openUp[g]) : 1;
+      L.fillProd[g] = L.openProd[g] > 0 ? Math.min(1, eProd[g] / L.openProd[g]) : 1;
+      H.employed[g] = em;
       pop += H.heads[g];
-      if (LP.WP[p]) { lab0 += W[p]; job += Math.max(0, W[p] - e); }
+      if (LP.WP[p]) { lab0 += W; job += Math.max(0, W - em - H.onPlot[g]); }
     }
     H.pop[s] = pop; H.labour[s] = lab0; H.jobless[s] = job;
   }
-  // buildings: fills, effective run; plots
-  const co = LP.co;
-  for (const bd of world.buildings) {
-    const s = bd.state, o = s * nP;
+  sumPlots(world, nP);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b], s = bd.state;
     if (bd.plot) {
-      // Cottagers working their own levels are off the plot (s.6.3)
-      bd.capacity = co >= 0 ? Math.max(0, workers(world, LP, s, co) - lab.coOwn[s]) : 0;
+      bd.capacity = plotWorkers(world, tables, s, lab.coOwn[s]);
       bd.built = Math.max(bd.built ?? 0, bd.capacity);
       bd.run = bd.capacity > 0 ? 1 : 0;
       bd.staffFill = 1; bd.upkeepFill = 1;
       continue;
     }
-    if (bd.mothballed || bd.closed || !(bd.capacity > 0)) { bd.upkeepFill = 1; continue; }
-    const r = recipeOf(tables, bd), coOwned = isCoOwned(LP, bd);
-    let sp = 0, sf = 0, up = 0, uf = 0, worst = -1, wf = Infinity;
-    for (const x of r.staff) {
-      const p = profOf(LP, x.prof), f = coOwned && p === LP.fa ? lab.coFill[s] : L.fillProd[o + p];
-      sp += x.perCap; sf += x.perCap * f;
-      if (f < wf) { wf = f; worst = p; }
+    if (!isActive(bd)) { bd.upkeepFill = 1; continue; }
+    const lines = linesOf(tables, LP, bd), need = e.need[b], E = bd.emp;
+    let sp = 0, sf = 0, se = 0, up = 0, uf = 0, worst = -1, wf = Infinity;
+    for (let l = 0; l < lines.length; l++) {
+      const x = lines[l], f = need[l] > 0 ? Math.min(1, E[l] / need[l]) : 1;
+      if (x.up) { up += x.perCap; uf += x.perCap * f; continue; }
+      sp += x.perCap; sf += x.perCap * f; se += x.perCap * E[l];
+      if (f < wf) { wf = f; worst = x.p; }
     }
-    for (const x of r.upkeepStaff) { up += x.perCap; uf += x.perCap * L.fillUp[o + profOf(LP, x.prof)]; }
     const staffFill = sp > 0 ? sf / sp : 1, upkeepFill = up > 0 ? uf / up : 1;
-    const ru = bd.runPlan;
-    bd.run = Math.min(ru, staffFill * Math.max(ru, KEEP));
+    const ru = bd.runPlan ?? bd.run;
+    bd.run = sp > 0 && bd.capacity > 0 ? Math.min(ru, se / (sp * bd.capacity)) : ru;
     const prev = bd.staffFill ?? 1;
     if ((staffFill < HIRE_NOTE) !== (prev < HIRE_NOTE) && worst >= 0) {
+      const o = s * nP;
       ctx.reason({
         kind: 'hire', actor: { type: 'building', id: bd.id }, act: staffFill < HIRE_NOTE ? 'short' : 'staffed',
         target: { type: 'profession', id: LP.ids[worst] }, amount: staffFill,
@@ -233,47 +766,27 @@ export function hire(ctx) {
 }
 
 /**
- * payWages(ctx): stage 2e (s.4.3). Buildings: prod staff perCap x cap x max(ru, KEEP) x fillProd x wage, upkeep staff
- * perCap x cap x ru x fillUp x wage (x HOOKS.upkeepFund), each split over the donors; acct.wages / upkeep /
- * upkeepWages; HOOKS.noteIncome LOWER. Then servants: employer group -> Servants, svcHired = fillProd[sv] x svcWant,
- * cut to cash / wage when short (cut servants jobless this week).
+ * payWages(ctx): stage 2g (s.5.8). Each line: E x bw x LADDER (upkeep lines x HOOKS.upkeepFund) BUILDING -> the groups
+ * filling the profession (from / hired); acct.wages / upkeep / upkeepWages; noteIncome LOWER. Idle staff are paid.
+ * Then servants: employer group -> Servants, svcHired = fill x svcWant, cut to cash / wage when short (P4 unchanged).
  */
 export function payWages(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, L = world.labour, H = world.households;
-  const lab = scratchOf(ctx);
-  const B = world.buildings;
+  const lab = scratchOf(ctx), e = emp(ctx), B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0)) continue;
-    const r = recipeOf(tables, bd), s = bd.state, o = s * nP, ru = bd.runPlan ?? bd.run, cap = bd.capacity;
-    const coOwned = isCoOwned(LP, bd);
+    if (!isActive(bd)) continue;
+    const lines = linesOf(tables, LP, bd), s = bd.state, E = bd.emp;
     let w = 0, u = 0;
-    for (const x of r.staff) {
-      const p = profOf(LP, x.prof);
-      if (coOwned && p === LP.fa) {
-        // Cottager-owned level (s.6.2): the Farmhand wage to the Cottagers working it (income), the Farmhands' share to them
-        const amt = x.perCap * cap * Math.max(ru, KEEP) * lab.coFill[s] * L.wage[o + p];
-        const hired = lab.coOwn[s] + lab.coFa[s];
-        if (amt > 0 && hired > 0) {
-          payToGroup(world, HOLDER.BUILDING, b, s, LP.co, amt * lab.coOwn[s] / hired);
-          payToGroup(world, HOLDER.BUILDING, b, s, p, amt * lab.coFa[s] / hired);
-          w += amt;
-        }
-        continue;
-      }
-      const amt = x.perCap * cap * Math.max(ru, KEEP) * L.fillProd[o + p] * L.wage[o + p];
-      payDonors(world, HOLDER.BUILDING, b, s, p, amt);
-      w += amt > 0 ? amt : 0;
-    }
-    if (r.upkeepStaff.length) {
-      const fund = HOOKS.upkeepFund(world, b);
-      for (const x of r.upkeepStaff) {
-        const p = profOf(LP, x.prof);
-        const amt = x.perCap * cap * ru * L.fillUp[o + p] * L.wage[o + p] * fund;
-        payDonors(world, HOLDER.BUILDING, b, s, p, amt);
-        u += amt > 0 ? amt : 0;
-      }
+    const fund = lines.some((x) => x.up) ? HOOKS.upkeepFund(world, b) : 1;
+    for (let l = 0; l < lines.length; l++) {
+      const x = lines[l];
+      let amt = E[l] * bd.wage * x.lad;
+      if (x.up) amt *= fund;
+      if (!(amt > 0)) continue;
+      payDonors(world, HOLDER.BUILDING, b, s, x.p, amt);
+      if (x.up) u += amt; else w += amt;
     }
     bd.acct.wages += w;
     bd.acct.upkeep += u;
@@ -285,16 +798,16 @@ export function payWages(ctx) {
   svcPaid.fill(0);
   if (LP.sv < 0) return;
   for (let s = 0; s < world.dims.nStates; s++) {
-    const gsv = s * nP + LP.sv, wsv = L.wage[gsv], fill = L.fillProd[gsv];
-    for (let e = 0; e < nP; e++) {
-      const ge = s * nP + e, want = H.svcWant[ge];
+    const gsv = s * nP + LP.sv, wsv = L.wage[gsv], fill = e.svNeed[s] > 0 ? e.svGot[s] / e.svNeed[s] : 1;
+    for (let q = 0; q < nP; q++) {
+      const ge = s * nP + q, want = H.svcWant[ge];
       if (!(want > 0)) continue;
       let hired = fill * want;
       const cash = Math.max(0, H.cash[ge]);
       if (hired * wsv > cash) {
         const cut = hired - (wsv > 0 ? cash / wsv : hired);
         hired -= cut;
-        H.employed[gsv] -= cut; L.hired[gsv] -= cut; L.from[(gsv) * nP + LP.sv] -= cut; H.jobless[s] += cut;
+        H.employed[gsv] -= cut; L.hired[gsv] -= cut; L.from[gsv * nP + LP.sv] -= cut; H.jobless[s] += cut;
       }
       H.svcHired[ge] = hired;
       if (hired > 0 && wsv > 0) {
@@ -308,93 +821,87 @@ export function payWages(ctx) {
 }
 
 /**
- * scratchOf(ctx) -> this week's labour working data: svcPaid F64 G (servant cash wages paid by each employer group),
- * ownI F64 G (owners' draw share); per state Cottager-owned levels (s.6.2): coOpen (their Farmhand openings, su),
- * coOwn (filled by Cottagers), coFa (filled by Farmhands), coFill (share filled).
+ * derive(ctx): stage 2i (s.5.9). wage[s, p] = Σ private lines of p: E x bw x LADDER ÷ Σ E (unchanged when nobody is
+ * employed; Cottagers keep their plot value, set by setBudgets). Servants keep the P4 step: weekly toward t(D, L) (up
+ * by RISE of the gap, down at once), the 1.5 x Hands cap, then max(., 0.99 x wageMonth, relief).
  */
-export function scratchOf(ctx) {
-  const G = ctx.world.households.cash.length, nS = ctx.world.dims.nStates;
-  if (!ctx.scratch.lab || ctx.scratch.lab.svcPaid.length !== G) {
-    ctx.scratch.lab = { svcPaid: new Float64Array(G), ownI: new Float64Array(G),
-      coOpen: new Float64Array(nS), coOwn: new Float64Array(nS), coFa: new Float64Array(nS), coFill: new Float64Array(nS).fill(1) };
-  }
-  return ctx.scratch.lab;
-}
-
-/** isCoOwned(LP, bd) -> a Cottager-owned level (bd.ownerGroup = the Cottagers' profession index; P4-labour s.6.2). */
-export const isCoOwned = (LP, bd) => LP.co >= 0 && bd.ownerGroup === LP.co;
-
-/** shareTarget(world, n) -> SHARE + Combination step (+ Wage boards; R8). */
-export function shareTarget(world, n) {
-  const N = world.nations;
-  return SHARE + (COMBINATION_SHARE[N.combination?.[n] ?? 0] ?? 0) + ((N.hours?.[n] ?? 0) === WAGE_BOARDS_STEP ? WAGE_BOARDS_SHARE : 0);
-}
-
-/** targetWage(w, D, L) -> t (s.4.4). */
-export function targetWage(w, D, Lw) {
-  if (D > 0 && Lw > 0) return Math.min(2 * w, Math.max(0.5 * w, w * (1 + 0.5 * (D - Lw) / Math.min(D, Lw))));
-  if (D <= 0 && Lw > 0) return 0.5 * w;
-  if (Lw <= 0 && D > 0) return 2 * w;
-  return w;
-}
-
-/**
- * updateWages(ctx): stage 2g (s.4.4) for every wage profession: weekly step toward t (up: RISE of the gap unless the
- * state's share12 >= GUARD; down: at once); month end drift by tau = SHARE_n / share12 (not servants); then
- * max(w', STICKY x wageMonth, floor). 'wage' reason on a 5% move from the last noted wage.
- */
-export function updateWages(ctx) {
+export function derive(ctx) {
   const { world, tables } = ctx;
-  const LP = labourParams(tables), nP = LP.nP, L = world.labour, H = world.households;
-  const monthEnd = !!ctx.date?.monthEnd;
-  for (let s = 0; s < world.dims.nStates; s++) {
-    const o = s * nP, n = world.states.nation[s];
-    const has12 = L.months >= 1 && L.va12[s] > 0;
-    const share12 = has12 ? L.wb12[s] / L.va12[s] : 0;
-    // GUARD (s.4.4): value added <= 0 with wages paid is a share above any bound, so the guard holds too (PROVISIONAL
-    // reading; the code skipped the guard whenever va12 <= 0, and loss-making states then raised wages without end)
-    const guard = L.months >= 1 && (has12 ? share12 >= GUARD : L.wb12[s] > 0);
-    const tau = has12 ? shareTarget(world, n) / share12 : 1;
-    const pf = LP.co >= 0 && H.heads[o + LP.co] > 0 ? plotFloor(world, tables, s) : 0;
-    const relief = HOOKS.reliefPerWorker(world, s);
-    for (let p = 0; p < nP; p++) {
-      if (!LP.WP[p]) continue;
-      const g = o + p, w = L.wage[g];
-      // L = the profession's workers plus the substitutes hired into its openings this week (PROVISIONAL, s.4.2 / 4.4:
-      // openings filled by donors are not a shortage; with L = W alone a state with no workers of p but its openings
-      // filled by substitutes had t = 2w every week: +25% a week, bookkeepers x35 in 16 weeks on the full map)
-      const D = L.openUp[g] + L.openProd[g];
-      let Lw = workers(world, LP, s, p);
-      for (let q = 0; q < nP; q++) if (q !== p) Lw += L.from[g * nP + q];
-      const t = targetWage(w, D, Lw);
-      let w2 = w;
-      if (t > w && !guard) w2 = w + RISE * (t - w);
-      else if (t < w) w2 = t;
-      if (monthEnd && has12 && p !== LP.sv) {
-        if (tau > 1) w2 *= 1 + Math.min(tau - 1, D >= Lw ? DRIFT_UP : DRIFT_UP_SLACK);
-        else if (tau < 1) w2 *= 1 - Math.min(1 - tau, DRIFT_DOWN);
-      }
-      // servants: capped at the Hands going wage (PROVISIONAL, params.SERVANT_CAP_PROF; before the floors)
-      if (p === LP.sv && LP.svCap >= 0 && L.wage[o + LP.svCap] > 0) w2 = Math.min(w2, Math.max(SERVANT_CAP_MULT * L.wage[o + LP.svCap], w));
-      const floor = p === LP.sv ? relief : Math.max(pf, relief, HOOKS.lawWageFloor(world, s, p));
-      w2 = Math.max(w2, STICKY * L.wageMonth[g], floor);
-      L.wage[g] = w2;
-      const noted = L.noted[g];
-      if (noted > 0 ? Math.abs(w2 / noted - 1) >= WAGE_NOTE : w2 > 0) {
-        ctx.reason({
-          kind: 'wage', actor: { type: 'state', id: tables.states.rows[s].id }, act: w2 >= noted ? 'rise' : 'fall',
-          target: { type: 'profession', id: LP.ids[p] }, amount: w2,
-          because: [{ factor: 'openings', value: D }, { factor: 'jobseekers', value: Lw }, { factor: 'share12', value: share12 }],
-        });
-        L.noted[g] = w2;
-      }
+  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, L = world.labour, B = world.buildings;
+  const num = new Float64Array(nS * nP), den = new Float64Array(nS * nP);
+  for (const bd of B) {
+    if (!isActive(bd) || isPublic(bd, tables)) continue;
+    const lines = linesOf(tables, LP, bd), o = bd.state * nP;
+    for (let l = 0; l < lines.length; l++) {
+      const x = lines[l], E = bd.emp[l];
+      if (!(E > 0) || !LP.WP[x.p] || x.p === LP.sv) continue;
+      num[o + x.p] += E * bd.wage * x.lad; den[o + x.p] += E;
+    }
+  }
+  for (let g = 0; g < nS * nP; g++) if (den[g] > 0) L.wage[g] = num[g] / den[g];
+  if (LP.sv < 0) return;
+  const e = emp(ctx);
+  for (let s = 0; s < nS; s++) {
+    const o = s * nP, g = o + LP.sv, w = L.wage[g], D = e.svNeed[s];
+    const Lw = workers(world, LP, s, LP.sv);
+    const t = targetWage(w, D, Lw);
+    let w2 = w;
+    if (t > w) w2 = w + RISE * (t - w); else if (t < w) w2 = t;
+    if (LP.svCap >= 0 && L.wage[o + LP.svCap] > 0) w2 = Math.min(w2, Math.max(SERVANT_CAP_MULT * L.wage[o + LP.svCap], w));
+    w2 = Math.max(w2, STICKY * L.wageMonth[g], HOOKS.reliefPerWorker(world, s));
+    L.wage[g] = w2;
+    const noted = L.noted[g];
+    if (noted > 0 ? Math.abs(w2 / noted - 1) >= WAGE_NOTE : w2 > 0) {
+      ctx.reason({
+        kind: 'wage', actor: { type: 'state', id: tables.states.rows[s].id }, act: w2 >= noted ? 'rise' : 'fall',
+        target: { type: 'profession', id: LP.ids[LP.sv] }, amount: w2,
+        because: [{ factor: 'openings', value: D }, { factor: 'jobseekers', value: Lw }],
+      });
+      L.noted[g] = w2;
     }
   }
 }
 
+/** openings(ctx) = needs + decide (P4 name kept for tests and tools). */
+export function openings(ctx) { needs(ctx); decide(ctx); }
+/** hire(ctx) = separate + match + plots + settleGroups (P4 name kept for tests and tools). */
+export function hire(ctx) { separate(ctx); match(ctx); plotsStep(ctx); settleGroups(ctx); }
+/** updateWages(ctx) = derive (P4 name kept). */
+export function updateWages(ctx) { derive(ctx); }
+
+/**
+ * startStaff(ctx): the start hiring pass (createWorld, s.5.8): every start building (old: opened -52) gets bw from the
+ * start state wages (startBuildings.wage overrides), revE / costE the expected full-run week, and E = need at run 1,
+ * scaled by what the state's workers can fill (startBuildings.emp overrides).
+ */
+export function startStaff(ctx, given = new Map()) {
+  const { world, tables } = ctx;
+  const B = world.buildings;
+  for (const bd of B) {
+    if (bd.plot) continue;
+    const g = given.get(bd.id);
+    if (!Array.isArray(g?.emp)) delete bd.emp;
+    if (typeof g?.wage === 'number') bd.wage = g.wage; else delete bd.wage;
+    ensureStaff(world, tables, bd, -52);
+    if (typeof g?.hireRate === 'number') bd.hireRate = g.hireRate;
+  }
+  needs(ctx);
+  const e = emp(ctx);
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    if (bd.plot) continue;
+    const g = given.get(bd.id);
+    if (Array.isArray(g?.emp)) bd.emp = e.need[b].length === g.emp.length ? g.emp.slice() : Array.from(e.need[b]);
+    else bd.emp = Array.from(e.need[b]);
+  }
+  match(ctx);
+  settleGroups(ctx);
+  for (const bd of B) if (!bd.plot) { bd.firedMonth = 0; bd.excessMonth = 0; bd.poachedMonth = 0; bd.quitMonth = 0; }
+}
+
 /**
  * recordWeek(ctx): stage 5. Private buildings (not plots, not TREASURY-owned): vaMonth += profit + wages +
- * upkeepWages (= revenue - inputs - upkeep goods), wbMonth += wages + upkeepWages.
+ * upkeepWages (= revenue - inputs - upkeep goods), wbMonth += wages + upkeepWages (statistics).
  */
 export function recordWeek(ctx) {
   const { world } = ctx, L = world.labour;
@@ -407,12 +914,37 @@ export function recordWeek(ctx) {
 }
 
 /**
- * monthEnd(ctx): stage 5 at month end: va12 / wb12 EMA roll (first month = the month), months + 1; servants
- * dismissal reason / alert; unemployment alert on crossing UNEMP_ALERT.
+ * monthEnd(ctx): stage 5 at month end: va12 / wb12 EMA roll (statistics), months + 1; monthly reasons of buildings
+ * (fire excess / quit, poach) and states (plots absorb / leave, s.12.1); servants' dismissal reason / alert;
+ * unemployment alert on crossing UNEMP_ALERT.
  */
 export function monthEnd(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), L = world.labour, nS = world.dims.nStates;
+  for (const bd of world.buildings) {
+    if (bd.plot || !Array.isArray(bd.emp)) continue;
+    let sE = 0;
+    for (const x of bd.emp) sE += x;
+    const fire = (act, amt) => ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act, amount: amt,
+      because: [{ factor: 'employed', value: sE }] });
+    if (bd.excessMonth > 1e-9) fire('excess', bd.excessMonth);
+    if (bd.quitMonth > 1e-9) fire('quit', bd.quitMonth);
+    if (bd.poachedMonth > 1e-9) {
+      ctx.reason({ kind: 'poach', actor: { type: 'building', id: bd.id }, act: 'poach', amount: bd.poachedMonth,
+        because: [{ factor: 'wage', value: bd.wage }, { factor: 'from_wage', value: bd.poachFrom }] });
+    }
+    bd.excessMonth = 0; bd.quitMonth = 0; bd.poachedMonth = 0; bd.firedMonth = 0; bd.poachFrom = 0;
+  }
+  if (L.plotIn) {
+    for (let s = 0; s < nS; s++) {
+      const sid = tables.states.rows[s].id, J = world.households.jobless[s];
+      if (L.plotIn[s] > 1e-9) ctx.reason({ kind: 'plots', actor: { type: 'state', id: sid }, act: 'absorb', amount: L.plotIn[s],
+        because: [{ factor: 'jobless', value: J }, { factor: 'plot_wage', value: L.plotWage[s] }, { factor: 'quit', value: L.plotQuit[s] }] });
+      if (L.plotOut[s] > 1e-9) ctx.reason({ kind: 'plots', actor: { type: 'state', id: sid }, act: 'leave', amount: L.plotOut[s],
+        because: [{ factor: 'jobless', value: J }, { factor: 'plot_wage', value: L.plotWage[s] }] });
+      L.plotIn[s] = 0; L.plotOut[s] = 0; L.plotQuit[s] = 0;
+    }
+  }
   for (let s = 0; s < nS; s++) {
     if (L.months === 0) { L.va12[s] = L.vaMonth[s]; L.wb12[s] = L.wbMonth[s]; }
     else { L.va12[s] += (L.vaMonth[s] - L.va12[s]) / 12; L.wb12[s] += (L.wbMonth[s] - L.wb12[s]) / 12; }

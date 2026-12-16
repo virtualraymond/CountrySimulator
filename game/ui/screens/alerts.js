@@ -73,6 +73,7 @@ const A = {
   // P4 (labour, population)
   unemployment: ['amber', 'worker', (a, N) => `Joblessness in ${N.nation(a.nation)} is ${pct(a.amount)}`, () => [L.works, L.workforce]],
   'servants-dismissed': ['amber', 'worker', (a, N) => `Servants dismissed in ${N.state(a.state)} (${num(a.amount, 0)})`, (a) => [st(a), L.workforce]],
+  'plots-full': ['amber', 'grain', (a, N) => `Family plots in ${N.state(a.state)} are full: the jobless there stay jobless`, (a) => [st(a), L.workforce]],   // P10 s.12.1
   'mine-exhausted': ['amber', 'g-raw', (a, N) => `The ${N.good(a.good)} deposit in ${N.state(a.state)} is worked out`, (a) => [st(a), L.invest]],
   'disease-pressure': ['amber', 'warning', (a, N) => `Disease pressure is high in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
   cholera: ['red', 'warning', (a, N) => `Cholera in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],

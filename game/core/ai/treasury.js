@@ -36,13 +36,20 @@ export const DEFICIT_MAX_POINTS = 5;
 export const WORKS_SERVICE_ON = 0.2, WORKS_SERVICE_OFF = 0.3;
 const UPPER = 2;                      // income band stepped by the AI (upper; PROV, tbl-ai 3.2 point 9 (b))    // a good year: jobless under 5.5% (P4; unknown before P4 counts as good)
 
-/** spendS(world, n) -> S (s.4.1): scenario override, else ring / 13 floored at revenueYear / 52 x 0.5. */
+/**
+ * spendS(world, n) -> S (s.4.1): scenario override, else ring / 13 floored at revenueYear / 52 x 0.5.
+ * Phase 10 AI check: while the ring is filling (ai.spendWeeks < 13) the sum is scaled to 13 weeks (the mean of the weeks
+ * recorded, as progress.spend13 does). Before, week 0 saw one week of spending over 13, so S was the floor, every
+ * nation with a start treasury read as "surplus" and the Works desk built at the idle bar on money it needed for its
+ * budget (Aurelith all-AI year: Tirholm queued state toolworks at week 0 and shops at weeks 4 and 8, then borrowed).
+ */
 export function spendS(world, n) {
   const o = world.ai.override?.spend?.[n];
   if (typeof o === 'number') return o;
   let sum = 0;
-  const ring = world.ai.spendRing;
-  for (let k = 0; k < 13; k++) sum += ring[n * 13 + k];
+  const ring = world.ai.spendRing, k = world.ai.spendWeeks ?? 13;
+  for (let i = 0; i < 13; i++) sum += ring[n * 13 + i];
+  if (k > 0 && k < 13) sum *= 13 / k;
   return spendBase({ ringSum: sum, revenueYear: world.nations.revenueYear?.[n] ?? 0 });
 }
 

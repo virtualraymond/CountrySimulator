@@ -40,19 +40,43 @@ export const BOND = Object.freeze({
 export const debtStep = (ratio) => (ratio > BOND.CEILING ? BOND.STEP_PER_TENTH * (ratio - BOND.CEILING) / 0.1 : 0);
 
 /**
- * riskPremium({ debt, revenue, output, defaults30, conf, standard }) -> { total, parts }. DONE (money s.12).
+ * creditLimit(output, reserves) -> the soft ceiling of state borrowing (P10 owner decision Q4, reference rule: a base +
+ * the nation's building reserves + a share of yearly output): CREDIT_BASE + reserves + CEILING x output. CREDIT_BASE
+ * is 0 (own, units: the reference base is a fixed sum with no equivalent at our money scale; with no reserves this is
+ * the P3 ceiling 0.5 x output, unchanged).
+ */
+export const CREDIT_BASE = 0;
+export const creditLimit = (output, reserves = 0) => CREDIT_BASE + Math.max(0, reserves) + BOND.CEILING * Math.max(0, output);
+/** debtStepOver(debt, limit, output) -> +1 point per 0.1 x output of debt above the credit limit (= debtStep with no reserves). */
+export const debtStepOver = (debt, limit, output) => (output > 0 && debt > limit ? BOND.STEP_PER_TENTH * (debt - limit) / (0.1 * output) : 0);
+
+/**
+ * reservesOf(world, n) -> Σ cash >= 0 of the private (not state-owned) buildings in n's states: their reserves (P10 Q4).
+ */
+export function reservesOf(world, n) {
+  let r = 0;
+  const nat = world.states.nation;
+  for (const bd of world.buildings) {
+    if (bd.plot || bd.closed || bd.ownerType === HOLDER.TREASURY || nat[bd.state] !== n) continue;
+    if (bd.cash > 0) r += bd.cash;
+  }
+  return r;
+}
+
+/**
+ * riskPremium({ debt, revenue, output, defaults30, conf, standard, reserves }) -> { total, parts }. DONE (money s.12).
  * parts: base 0.5%; debt_level = 1% x max(0, debt/revenue - 1) / 0.5; past_default 3% each; low_conf 2% (< 30);
  * standard +1.5% paper / -0.5% gold (standard: currency.STANDARD index, 3 paper, 2 gold); debt_step (debtStep).
  * parts are kept for the ledger line "5.8% = 3.5% base + 1.4% debt level + 0.9% past default".
  */
-export function riskPremium({ debt, revenue, output, defaults30 = 0, conf = 60, standard = 2 }) {
+export function riskPremium({ debt, revenue, output, defaults30 = 0, conf = 60, standard = 2, reserves = 0 }) {
   const parts = {
     base: BOND.BASE,
     debt_level: revenue > 0 ? BOND.PER_REVENUE_HALF * Math.max(0, debt / revenue - 1) / 0.5 : 0,
     past_default: BOND.PER_DEFAULT * defaults30,
     low_conf: conf < BOND.LOW_CONF_BELOW ? BOND.LOW_CONF : 0,
     standard: standard === 3 ? BOND.PAPER : standard === 2 ? BOND.GOLD : 0,
-    debt_step: output > 0 ? debtStep(debt / output) : 0,
+    debt_step: output > 0 ? debtStepOver(debt, creditLimit(output, reserves), output) : 0,
   };
   let total = 0;
   for (const k of Object.keys(parts)) total += parts[k];
@@ -128,7 +152,8 @@ export function premiumOf(world, n) {
   const nat = world.nations;
   // With the budget on, the debt-to-revenue term is dropped (INDEX Q3, P5-budget D1): output step + default memory.
   const p = riskPremium({ debt: nat.debt[n], revenue: world.fiscal ? 0 : nat.revenueYear[n], output: nat.outputYear[n],
-    defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2 });
+    defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2,
+    reserves: reservesOf(world, n) });
   const add = HOOKS.premiumAdd(world, n);
   if (add) { p.parts.politics = add; p.total += add; }
   return p;

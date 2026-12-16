@@ -11,11 +11,18 @@ export const startBuildings = {
   fields: {                       // test maps' startBuildings (jobs) share the table name: levels or jobs
     id: str, state: { type: 'ref', table: 'states', required: true }, type: { type: 'ref', table: 'buildings', required: true },
     method: { type: 'ref', table: 'methods' }, levels: num0, jobs: num0, built: num0, cash: num, held: qtyMap, sales: num0, loan: num0,
+    wage: num0, emp: { type: 'any' }, hireRate: { type: 'number', min: 0, max: 1 },   // P10 s.3.1: bw, staff per line, hiring rate
   },
 };
 export const startHouseholds = {
   table: 'startHouseholds', required: false,
-  fields: { id: str, heads: num0, cash: num, wage: num0, spendRef: num0 },   // id 'state:profession'
+  fields: { id: str, heads: num0, cash: num, wage: num0, spendRef: num0,   // id 'state:profession'
+    wl: { type: 'int', min: 0, max: 99 }, wlNorm: num0, incE: num, onPlot: num0 },   // P10 s.3.2
+};
+/** P10 s.8.1: per state rural flag and plot land (su); written by the P10 warm-up (s.11.3 step 6). */
+export const startStates = {
+  table: 'startStates', required: false,
+  fields: { id: { type: 'ref', table: 'states', required: true }, rural: { type: 'bool' }, plotP0: num0 },
 };
 export const startMarkets = {
   table: 'startMarkets', required: false,
@@ -35,5 +42,6 @@ export const startOverseas = {
 };
 export const startMeta = {
   table: 'startMeta', required: false,
-  fields: { id: str, staffMult: { type: 'number', min: 0.1 }, years: num0, priceIndex: num0, seed: { type: 'string' }, startYear: num0, converged: { type: 'bool' } },
+  fields: { id: str, staffMult: { type: 'number', min: 0.1 }, years: num0, priceIndex: num0, seed: { type: 'string' }, startYear: num0, converged: { type: 'bool' },
+    hurdle: num0, verified: { type: 'bool' } },   // P10 s.11: stage A hurdle h_A; stage B verification passed
 };

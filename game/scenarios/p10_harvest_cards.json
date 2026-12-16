@@ -92,8 +92,8 @@
       "expect": "fiscal.projects.length == 1 at week 14"
     },
     {
-      "name": "levee cost paid in full on STATE_WORKS (26 weekly payments)",
-      "expect": "fiscal.spendTotal[wensolmark][state_works] > 117000 at week 40"
+      "name": "levee cost paid in full on STATE_WORKS (26 weekly payments): 100,000 x the week-14 Farmhand wage / (28.8/52) = 92,227 (P10: the wage is the mean of the building wages; > 117,000 before P10)",
+      "expect": "abs(fiscal.spendTotal[wensolmark][state_works]@40 - 100000 * labour.wage[yorvalia][farmhands]@14 / (28.8 / 52)) < 0.01 at week 40"
     },
     {
       "name": "levee done after 26 weeks",

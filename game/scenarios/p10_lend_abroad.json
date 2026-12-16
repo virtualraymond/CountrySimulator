@@ -50,12 +50,12 @@
       "expect": "fiscal.govLoans[0].owed == 9950 - 9950/120 at week 3"
     },
     {
-      "name": "t5_b's treasury is empty from week 7 (its own budget runs short): nothing paid, interest accrues (PROVISIONAL rule)",
-      "expect": "fiscal.govLoans[0].owed == fiscal.govLoans[0].owed@3 * (1 + fiscal.govLoans[0].rate / 12) at week 7"
+      "name": "t5_b's treasury is empty from week 16 (its own budget runs short; week 7 before P10): nothing paid, interest accrues (PROVISIONAL rule)",
+      "expect": "fiscal.govLoans[0].owed == fiscal.govLoans[0].owed@16 * (1 + fiscal.govLoans[0].rate / 12) at week 20"
     },
     {
-      "name": "months unpaid counted",
-      "expect": "fiscal.govLoans[0].missed == 11 at end"
+      "name": "months unpaid counted (6 since the last payment at week 25; 11 before P10)",
+      "expect": "fiscal.govLoans[0].missed == 6 at end"
     }
   ],
   "ledger": "all"

@@ -1,5 +1,5 @@
 {
-  "about": "P6-paths s.8 batch 1 (R32): t5_b is the human nation (progress_setup), with a central bank and T-29 (bank rate). The p3_panic_fail set-up (loss at week 10) puts t5_b into Panic at the week-12 month end: M04 (Panic situation, hold 1) and M03 (run on a bank: loss12 > half the capital, conf < 40, no crisis card yet) fire in that week's progress step -> 2 event-card alerts. Week 13 the player answers M04 with B: setBankRate max(0.02, rateTarget - 0.02) at the week-13 cards step, a 26-week timer hands the rate back. M03 is not answered: at its due week 16 the default A (let it fail: crisisCard fail -> central.card 3) applies. M04 stays open (situation) and does not fire twice. Also seen (written down once): M07 fires at week 3 for t5_b, because the central-bank law set at the start moves 20% of the vault to the LOLR reserve (gold drain > 10% held 4 weeks); unanswered, its default A (rate +2 points, 26-week timer) applies at week 7, so rateTarget is 0.06 at week 12 and 0.04 after M04 B. M06 goes to the Gazette at week 13 for both nations (one choice until P5). Counts are therefore taken as differences (other packages open their own cards later in the year through the same store); no batch-1 event fires after week 13 (M04 stays open).",
+  "about": "P6-paths s.8 batch 1 (R32): t5_b is the human nation (progress_setup), with a central bank and T-29 (bank rate). The p3_panic_fail set-up (loss at week 10) puts t5_b into Panic at the week-12 month end: M04 (Panic situation, hold 1) and M03 (run on a bank: loss12 > half the capital, conf < 40, no crisis card yet) fire in that week's progress step -> 2 event-card alerts. Week 13 the player answers M04 with B: setBankRate max(0.02, rateTarget - 0.02) at the week-13 cards step, a 26-week timer hands the rate back. M03 is not answered: at its due week 16 the default A (let it fail: crisisCard fail -> central.card 3) applies. M04 stays open (situation) and does not fire twice. Also seen (written down once): M07 fires at week 3 for t5_b, because the central-bank law set at the start moves 20% of the vault to the LOLR reserve (gold drain > 10% held 4 weeks); unanswered, its default A (rate +2 points, 26-week timer) applies at week 7, so rateTarget is 0.06 at week 12 and 0.04 after M04 B. M06 goes to the Gazette at week 13 for both nations (P10: at weeks 14 (t5_a) and 15 (t5_b), as unemployment moves differently; the no-more-fires check counts from week 15, was 13) (one choice until P5). Counts are therefore taken as differences (other packages open their own cards later in the year through the same store); no batch-1 event fires after week 13 (M04 stays open).",
   "map": "test5",
   "tables": "maps/testmodel",
   "techTable": "full",
@@ -122,6 +122,6 @@
     "central.card[t5_b] == 0 at week 15",
     "central.card[t5_b] == 3 at week 16",
     "reasons.event.choose == 1",
-    "reasons.event.fire == reasons.event.fire@13"
+    "reasons.event.fire == reasons.event.fire@15"
   ]
 }

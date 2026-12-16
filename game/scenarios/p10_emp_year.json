@@ -1,0 +1,15 @@
+{
+  "about": "P10 s.13 plain year on test5 (the integration check that replaces p4_year): every ledger check incl. 'employment' every week; no building above its reserve cap after settle; no wage step above the owner's 10% a week; no wage change inside a 4-week cooldown; every dividend split by its rule. Printed monthly: unemployment, family plots, returns by type, the t5_a1 mill's wage.",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "print": { "every": "monthly", "fields": [ "unemployment[t5_a]", "unemployment[t5_b]", "continent.onPlot", "continent.ret[farm]", "continent.ret[mill]", "continent.ret[ironworks]",
+    "continent.ret[wagons]", "continent.ret[plantation]", "buildings[t5_a1:mill].wage", "money.total" ] },
+  "expect": [
+    { "name": "ledger breaks 0", "expect": "ledger.breaks == 0 always" },
+    { "name": "no building above its reserve cap after settle", "expect": "p10.overCap == 0 always" },
+    { "name": "wage steps <= 10% a week", "expect": "p10.maxWageStep <= 0.100000001 always" },
+    { "name": "no wage change inside a cooldown", "expect": "p10.coolBreaks == 0 always" },
+    { "name": "dividend split exact", "expect": "p10.splitErr < 0.000000001 always" }
+  ],
+  "ledger": "all"
+}

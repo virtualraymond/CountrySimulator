@@ -16,9 +16,11 @@ import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
   labourParams, WF, MIX_STEP, OWNERS_SPEND_WEEK, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND, DUES,
-  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood,
+  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
+import { effLand, landOf } from './labour/plots.js';
+import { literacy } from './people.js';
 
 export { wageWeek };
 
@@ -76,13 +78,15 @@ export function plotOf(world) {
 }
 
 /**
- * plotMade(world, tables, bd) -> plot output this week: plotYield x capacity x 1 x yield(s) x mods.output[s,staple]
- * (s.6.1; setBudgets' expected made and postSells' realised made are the same number).
+ * plotMade(world, tables, bd) -> plot output this week (P10 s.8.3): y x (P <= P0 ? P : P0 x sqrt(P / P0)), y = plotYield x
+ * fertility x mods.output[s,staple], P = the plot's workers (capacity), P0 = the state's plot land (setBudgets' expected
+ * made and postSells' realised made are the same number).
  */
 export function plotMade(world, tables, bd) {
   const LP = labourParams(tables), g = stapleGood(tables, LP);
   if (g < 0 || !(bd.capacity > 0) || !(bd.run > 0)) return 0;
-  return world.labour.plotYield[bd.state] * bd.capacity * bd.run * yieldOf(tables, bd.state) * world.mods.output[bd.state * world.dims.nGoods + g];
+  const s = bd.state, f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
+  return world.labour.plotYield[s] * effLand(bd.capacity, landOf(world, tables, s)) * bd.run * f * world.mods.output[s * world.dims.nGoods + g];
 }
 
 /** duesOf(world, s) -> plot dues share by the nation's land tenure (s.6.1). */
@@ -206,7 +210,7 @@ function hh(ctx) {
   ctx.scratch.hh = {
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
     spent: new Float64Array(G), Veat: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
-    stapleGot: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates),
+    stapleGot: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates), eatG: new Float64Array(G),
     plotPrice: new Float64Array(world.dims.nStates), services: false,
   };
   return ctx.scratch.hh;
@@ -240,11 +244,82 @@ export function ownersDraw(ctx) {
 }
 
 /**
- * setBudgets(ctx): clearing step 1 (s.5.3, s.6). Per state: prices, CPI (R5), Psv, the plot's expected made and
- * V_plot, Cottagers' wage. Per group with heads: I, tier (Cottagers), S, u, X, plan, orders per good / service
- * (board goods for hired servants in the employer's staple and lodging), budget = plan spend - V_eat - servant
- * wages paid this week (never above cash), spendPlan, spendRef; 'needs' reason when floor(lambda) changes.
- * opts.start: the start planning pass (s.9: no orders, no reasons).
+ * basketAt(C, L) -> C(L) (P10 s.7.1): the cost of wealth level L (0..WL_MAX = 99) from the four table baskets C[0..3],
+ * λ = L ÷ WL_PER (24.75; owner decision 16 Dec 2026): λ >= 1: C_k + φ (C_k+1 - C_k), k = min(3, floor(λ)) - 1,
+ * φ = λ - (k+1); λ < 1: λ x C_0.
+ */
+export function basketAt(C, L) {
+  const lam = L / P10.WL_PER;
+  if (lam < 1) return Math.max(0, lam) * C[0];
+  const k = Math.min(3, Math.floor(lam)) - 1, phi = lam - (k + 1);
+  return C[k] + phi * (C[k + 1] - C[k]);
+}
+
+/** topLevel(C, x) -> max { L in 0..WL_MAX : C(L) <= x } (0 if none). */
+function topLevel(C, x) {
+  for (let L = P10.WL_MAX; L > 0; L--) if (basketAt(C, L) <= x) return L;
+  return 0;
+}
+const rnd = (x) => Math.floor(x + 0.5);
+
+/** levelPin(world, id) -> active p10pin group record { target, deep } for group id 'state:prof' this week, or null. */
+function levelPin(world, id) {
+  const pins = world.labour.pins;
+  if (!pins) return null;
+  for (const p of pins) {
+    if (p.group !== id) continue;
+    const from = p.from ?? 0;
+    if (world.week >= from && (p.weeks == null || world.week < from + p.weeks)) return p;
+  }
+  return null;
+}
+
+/**
+ * levelStep(wl, incE, C, pin) -> new wl (P10 s.7.3): climb when incE >= CLIMB x C(wl + 1) by max(1, rnd(UP_K x (Lup -
+ * wl))), Lup = max { L : C(L) <= incE / CLIMB }; fall when incE < HOLD x C(wl) by max(1, rnd(k x (wl - Ldn))), Ldn = max
+ * { L : C(L) <= incE / HOLD }, k = DEEP_K when incE < DEEP x C(wl) else DOWN_K. A pin replaces Lup / Ldn by its target
+ * (and deep by its flag): the direction is then target vs wl.
+ */
+export function levelStep(wl, incE, C, pin = null) {
+  if (pin) {
+    const t = Math.max(0, Math.min(P10.WL_MAX, pin.target));
+    if (t > wl) return Math.min(P10.WL_MAX, wl + Math.max(1, rnd(P10.UP_K * (t - wl))));
+    if (t < wl) return Math.max(0, wl - Math.max(1, rnd((pin.deep ? P10.DEEP_K : P10.DOWN_K) * (wl - t))));
+    return wl;
+  }
+  if (wl < P10.WL_MAX && incE >= P10.CLIMB * basketAt(C, wl + 1)) {
+    const up = topLevel(C, incE / P10.CLIMB);
+    return Math.min(P10.WL_MAX, wl + Math.max(1, rnd(P10.UP_K * (up - wl))));
+  }
+  if (wl > 0 && incE < P10.HOLD * basketAt(C, wl)) {
+    const dn = topLevel(C, incE / P10.HOLD), deep = incE < P10.DEEP * basketAt(C, wl);
+    return Math.max(0, wl - Math.max(1, rnd((deep ? P10.DEEP_K : P10.DOWN_K) * (wl - dn))));
+  }
+  return wl;
+}
+
+/**
+ * plotShares(world, tables, LP, s, coOwn) -> F64 nP: each group's share of the state's plot (P10 s.8.3): onPlot_q ÷ P,
+ * Cottagers max(0, W_co - coOwn) ÷ P (Σ = 1 when P > 0).
+ */
+export function plotShares(world, tables, LP, s, coOwn = world.labour.coOwnS?.[s] ?? 0) {
+  const nP = LP.nP, H = world.households, out = new Float64Array(nP);
+  const wco = LP.co >= 0 ? Math.max(0, workers(world, LP, s, LP.co) - coOwn) : 0;
+  let P = wco;
+  for (let p = 0; p < nP; p++) if (H.onPlot && p !== LP.co) P += H.onPlot[s * nP + p];
+  if (!(P > 0)) return out;
+  for (let p = 0; p < nP; p++) out[p] = p === LP.co ? wco / P : (H.onPlot ? H.onPlot[s * nP + p] / P : 0);
+  return out;
+}
+
+/**
+ * setBudgets(ctx): clearing step 1 (P4 s.5.3 and s.6; P10 s.7, s.8.3). Per state: prices, CPI (R5), Psv, the plot's
+ * expected made, V_plot, plot shares per group, plotWage (per su; read next week by hiring and quits), the
+ * Cottagers' wage. Per group with heads: I (+ plot share V_g), tier (Cottagers), S, incE (EMA of I - S), wealth
+ * level step, X = min(C(wl) (+ f x the excess at wl 40), cash + V_eat + servant wages paid), plan, eaten plot food,
+ * orders, budget, spendPlan, rho = wl ÷ (WAGE_TARGET x expected level, owner Q6); 'needs' reason when floor(wl/WL_PER)
+ * (the table basket) changes. opts.start: the start planning pass (P4 s.9 income-based X; sets wl = floor(WL_PER λ0), incE = I - S; no
+ * orders, no reasons).
  */
 export function setBudgets(ctx, opts = {}) {
   const { world, tables } = ctx;
@@ -262,22 +337,35 @@ export function setBudgets(ctx, opts = {}) {
     H.cpi[s] = b1 > 0 ? c1 / b1 : 1;
     const fear = world.fin && (world.banks?.phase?.[n] === PHASE_PANIC || world.banks?.phase?.[n] === PHASE_DEPRESSION) ? FEAR : 1;
     const eSv = LP.sv >= 0 ? (() => { const W = workers(world, LP, s, LP.sv); return W > 0 ? Math.min(1, H.employed[o + LP.sv] / W) : 0; })() : 0;
-    // plot (s.6.1)
+    // plot (P10 s.8.3)
     let made = 0, Vplot = 0, Wco = 0;
     const pStaple = gStaple >= 0 ? world.markets.price[s * nG + gStaple] : 0;
+    const share = plotShares(world, tables, LP, s, lab.coOwn[s]);
     if (LP.co >= 0) {
       Wco = workers(world, LP, s, LP.co);
-      if (plots[s] >= 0) made = plotMade(world, tables, world.buildings[plots[s]]);
-      Vplot = made * pStaple * (1 - duesOf(world, s));
-      Lb.wage[o + LP.co] = Wco > 0 ? Vplot / Wco : 0;
+      const pb = plots[s] >= 0 ? world.buildings[plots[s]] : null;
+      if (pb) made = plotMade(world, tables, pb);
+      const net = pStaple * (1 - duesOf(world, s));
+      Vplot = made * net;
+      Lb.wage[o + LP.co] = Wco > 0 ? Vplot * share[LP.co] / Wco : 0;
+      if (Lb.plotWage) {
+        const P = pb ? pb.capacity : 0;
+        const y = gStaple >= 0 ? Lb.plotYield[s] * (world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s)) * world.mods.output[s * nG + gStaple] : 0;
+        Lb.plotWage[s] = P > 0 && made > 0 ? Vplot / P : y * net;
+      }
     }
     sc.plotPrice[s] = pStaple;
+    sc.eat[s] = 0;
     for (let p = 0; p < nP; p++) {
       const g = o + p, heads = H.heads[g];
-      const I = H.incomeAcc[g] + (p === LP.co ? Vplot : 0);
+      const Vg = share[p] * Vplot, madeG = share[p] * made;
+      // P10 s.7.2: I = incomeAcc + plot share; Proprietors / Gentry: their draw share ownI (incomeAcc holds only the
+      // top-up of their cash to it, i.e. last week's spending: reading that as income let the owners' level, and with
+      // it their spending, run down to nothing while the owners' pool kept the money)
+      const I = (LP.OWNER[p] ? lab.ownI[g] : H.incomeAcc[g]) + Vg;
       H.incomeLast[g] = I; H.incomeAcc[g] = 0;
       if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; continue; }
-      if (p === LP.co) {                                            // tier from this week's income (s.6.1)
+      if (p === LP.co) {                                            // tier from this week's income (P4 s.6.1)
         const wf = LP.fa >= 0 ? Lb.wage[o + LP.fa] : 0;
         const r = Wco > 0 && wf > 0 ? (I / Wco) / wf : 0;
         const tier = r < CO_TIER_AT[0] ? 0 : r < CO_TIER_AT[1] ? 1 : 2;
@@ -293,30 +381,46 @@ export function setBudgets(ctx, opts = {}) {
       const rate = p === LP.co ? CO_RATE[H.tier[s]] : LP.RATE[p];
       const bl = LP.BLINE[p] === 1 ? C[0] : LP.BLINE[p] === 2 ? C[1] : 0;
       const S = rate * fear * Math.max(0, I - bl);
-      const W = LP.WP[p] ? workers(world, LP, s, p) : 0;
-      const u = LP.WP[p] && W > 0 ? Math.max(0, Math.min(1, (W - H.employed[g]) / W)) : 0;
       const cashAv = Math.max(0, H.cash[g]) + lab.svcPaid[g];       // servant wages paid this week are part of X
       const f = LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND;
       // tools/warmup.js stage A only (world.warm.dissave; never in a game): stage A has no banks, so the stand-in
       // for "savings go to the banking sector" (labour.md s.9) is that a group spends down cash above `weeks` of its
-      // income at `rate` a week; with it, savings and orders no seller filled come back as demand instead of
-      // piling up for ever (PROVISIONAL, economy closure)
+      // income at `rate` a week (PROVISIONAL, economy closure)
       const dv = world.warm?.dissave;
       const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
+      const Y = I - S + dis;
+      const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
+      let want;
+      if (opts.start) {
+        // P4 s.9 start pass: the income-based spending of the old rule gives the start level λ0
+        const W = LP.WP[p] ? workers(world, LP, s, p) : 0;
+        const u = LP.WP[p] && W > 0 ? Math.max(0, Math.min(1, (W - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0)) / W)) : 0;
+        if (LP.OWNER[p]) want = lab.ownI[g];
+        else if (p === LP.co) want = Math.max(0, Y);
+        else want = Math.max(0, Math.min(cashAv, Y + u * heads * H.spendRef[g]));
+        const lam = plan(LP, Q, pr.Pn, C, heads, want, f).lam;
+        H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * lam + 1e-9))); H.incE[g] = Y;
+      } else {
+        H.incE[g] += P10.WL_EMA * (Y - H.incE[g]);
+        const pin = levelPin(world, id);
+        H.wl[g] = levelStep(H.wl[g], H.incE[g], C, pin);
+        const wl = H.wl[g];
+        want = basketAt(C, wl) + (wl >= P10.WL_MAX ? f * Math.max(0, H.incE[g] - C[3]) : 0);
+      }
       let Xg, Veat = 0, eaten = 0;
-      if (LP.OWNER[p]) Xg = opts.start ? lab.ownI[g] : Math.min(cashAv, lab.ownI[g]);   // X = I_g (s.7); start pass: the draw
-      else if (p === LP.co) {
-        const X0 = Math.max(0, I - S + dis);
-        const p0 = plan(LP, Q, pr.Pn, C, heads, X0, f);
-        eaten = N.staple >= 0 ? Math.min(made, heads * p0.Qh[N.staple]) : 0;
+      if (madeG > 0 && N.staple >= 0) {
+        const p0 = plan(LP, Q, pr.Pn, C, heads, want, f);
+        eaten = Math.min(madeG, heads * p0.Qh[N.staple]);
         Veat = eaten * pStaple;
-        Xg = Math.min(cashAv + Veat, X0);
-      } else Xg = Math.max(0, Math.min(cashAv, I - S + u * heads * H.spendRef[g] + dis));
+      }
+      if (opts.start && LP.OWNER[p]) Xg = want;
+      else Xg = Math.max(0, Math.min(cashAv + Veat, want));
       const pl = plan(LP, Q, pr.Pn, C, heads, Xg, f);
       H.spendPlan[g] = Xg;
-      if (1 - u > 0) H.spendRef[g] += ((I - S) / (heads * (1 - u)) - H.spendRef[g]) / SPEND_REF_WEEKS;
-      sc.Veat[g] = Veat; sc.ds[g] = pl.ds;
-      if (p === LP.co) sc.eat[s] = eaten;
+      sc.Veat[g] = Veat; sc.ds[g] = pl.ds; sc.eatG[g] = eaten;
+      sc.eat[s] += eaten;
+      const wlE = expectedWl(LP, p, literacy(world, s, p));
+      H.rho[g] = wlE > 0 ? H.wl[g] / (P10.WAGE_TARGET * wlE) : 1;
       // orders
       if (!opts.start) {
         N.list.forEach((nd, i) => {
@@ -330,7 +434,7 @@ export function setBudgets(ctx, opts = {}) {
             if (it.kind === 'good') sc.qG[g * nG + it.idx] += qn * sh; else sc.qK[g * nK + it.idx] += qn * sh;
           }
         });
-        if (eaten > 0 && gStaple >= 0) {                            // Cottagers buy only Q_staple - eaten (s.6.1)
+        if (eaten > 0 && gStaple >= 0) {                            // plot workers buy only Q_staple - eaten (P10 s.8.3)
           let left = eaten;
           const cut = Math.min(left, sc.qG[g * nG + gStaple]); sc.qG[g * nG + gStaple] -= cut; left -= cut;
           for (const it of N.staple >= 0 ? N.list[N.staple].items : []) {
@@ -340,17 +444,17 @@ export function setBudgets(ctx, opts = {}) {
         }
         for (let k = 0; k < nG; k++) if (X.stapleMask[k]) sc.stapleQ[g] += sc.qG[g * nG + k];
         H.budget[g] = Math.min(Math.max(0, H.cash[g]), Math.max(0, pl.spend - Veat - lab.svcPaid[g]));
-        const fl = Math.floor(pl.lam);
+        const fl = Math.floor(H.wl[g] / P10.WL_PER);
         if (fl !== H.lvlNote[g]) {
-          ctx.reason({ kind: 'needs', actor: { type: 'group', id: `${tables.states.rows[s].id}:${LP.ids[p]}` },
-            act: fl > H.lvlNote[g] ? 'up' : 'down', amount: pl.lam,
-            because: [{ factor: 'income', value: I }, { factor: 'basket_cost', value: C[Math.min(3, Math.max(0, H.lvlNote[g]))] }] });
+          ctx.reason({ kind: 'needs', actor: { type: 'group', id },
+            act: fl > H.lvlNote[g] ? 'up' : 'down', amount: H.wl[g] / P10.WL_PER,
+            because: [{ factor: 'income', value: H.incE[g] }, { factor: 'basket_cost', value: basketAt(C, H.wl[g]) }] });
           H.lvlNote[g] = fl;
         }
       } else {
         H.budget[g] = 0;
         H.level[g] = pl.lam;
-        H.lvlNote[g] = Math.floor(pl.lam);
+        H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
       }
     }
   }

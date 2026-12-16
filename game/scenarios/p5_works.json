@@ -97,8 +97,8 @@
       "expect": "flows.spendWeek[t5_a][relief] == 0.4*fiscal.wf[t5_a0]*0.10*households.labour[t5_a0] at week 30"
     },
     {
-      "name": "relief year near the spec's 14,400",
-      "expect": "abs(fiscal.spendTotal[t5_a][relief] / 14400 - 1) <= 0.15"
+      "name": "relief year near the spec's 14,400 (P10 building wage cuts lower Wf: within 35%, was 15%)",
+      "expect": "abs(fiscal.spendTotal[t5_a][relief] / 14400 - 1) <= 0.35"
     },
     {
       "name": "sites got their cash",
