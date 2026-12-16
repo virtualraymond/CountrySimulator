@@ -24,6 +24,12 @@ export function traceHash(sim) {
 export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.years, stages }) {
   const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear });
   sim.switches = { ...scenario.switches };
+  // "noTrade": Phase 1 samples run without Phase 2 traders: the trade sector's start cash goes back to the owners
+  // (money unchanged), so no route can buy and the Phase 1 measures see Phase 1 alone.
+  if (scenario.noTrade && sim.world.trade) {
+    const own = sim.world.nations.ownersCash, cash = sim.world.trade.cash;
+    for (let n = 0; n < cash.length; n++) { own[n] += cash[n]; cash[n] = 0; }
+  }
   const useStages = stages ?? withProbe(STAGES, scenario.probe);
   // Ledger: the real stages run with every Phase 1 check (money and stock owners too); the Phase 0 probes
   // make stock and money from nothing on purpose, so they keep the default checks. "ledger" overrides.

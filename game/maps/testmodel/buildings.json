@@ -6,5 +6,6 @@
   {"id":"mill","output":"cloth","outPerJobWeek":0.46153846153846156,"inputsPerUnit":{"cotton":3},"buildIron":20,"buildLabourWeeks":86.66666666666666,"wearWeek":0.0009245004007478741,"yieldApplies":false,"fromYear":null,"restricted":false},
   {"id":"ironworks","output":"iron","outPerJobWeek":0.34615384615384615,"inputsPerUnit":{},"buildIron":2,"buildLabourWeeks":156,"wearWeek":0.0009245004007478741,"yieldApplies":false,"fromYear":null,"restricted":true},
   {"id":"wagons","output":"haulage","outPerJobWeek":4.615384615384616,"inputsPerUnit":{},"buildIron":6,"buildLabourWeeks":34.666666666666664,"wearWeek":0.0009245004007478741,"yieldApplies":false,"fromYear":null,"restricted":false},
-  {"id":"railway","output":"railfreight","outPerJobWeek":36.92307692307693,"inputsPerUnit":{},"buildIron":150,"buildLabourWeeks":346.66666666666663,"wearWeek":0.0005774786299457269,"yieldApplies":false,"fromYear":1840,"restricted":false}
+  {"id":"railway","output":"railfreight","outPerJobWeek":36.92307692307693,"inputsPerUnit":{},"buildIron":150,"buildLabourWeeks":346.66666666666663,"wearWeek":0.0005774786299457269,"yieldApplies":false,"fromYear":1840,"restricted":false},
+  {"id":"port","output":"shipping","outPerJobWeek":4.615384615384616,"inputsPerUnit":{},"buildIron":10,"buildLabourWeeks":43.33333333333333,"wearWeek":0.0009245004007478741,"yieldApplies":false,"fromYear":null,"restricted":false}
 ] }

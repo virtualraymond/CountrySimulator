@@ -1,0 +1,26 @@
+{
+  "about": "Phase 1 sample year (converted from harness p1_year): the real Phase 1 stages on test5 with every ledger check (goods, finite, money, stock owners) every week, nothing changed. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "markets.price[t5_a1][*]",
+      "money.total"
+    ]
+  },
+  "expect": [
+    "ledger.breaks == 0 always",
+    "money.total == start always"
+  ],
+  "start": {
+    "set": {
+      "trade.cash[t5_a]": 0,
+      "trade.cash[t5_b]": 0,
+      "nations.ownersCash[t5_a]": 400000,
+      "nations.ownersCash[t5_b]": 400000
+    }
+  }
+}

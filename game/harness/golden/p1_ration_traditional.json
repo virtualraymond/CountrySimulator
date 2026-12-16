@@ -1,6 +1,6 @@
 {
  "scenario": "p1_ration_traditional",
- "tablesHash": "710909b55f480497",
+ "tablesHash": "6716fc308f38875f",
  "startYear": 1836,
  "recorded": "2026-12-16",
  "seeds": {
@@ -8,7 +8,7 @@
    "trace": [
     {
      "year": 1836,
-     "hash": "bb9776dd40e98490"
+     "hash": "69f03a71aad906ac"
     }
    ],
    "series": {

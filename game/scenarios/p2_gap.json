@@ -1,0 +1,134 @@
+{
+  "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "commands": [
+      {
+        "kind": "override",
+        "nation": "t5_a",
+        "args": {
+          "kind": "close_leg",
+          "leg": "t5_a1-t5_a2",
+          "weeks": 26
+        }
+      },
+      {
+        "kind": "override",
+        "nation": "t5_a",
+        "args": {
+          "kind": "close_leg",
+          "leg": "t5_a2-t5_b3",
+          "weeks": 26
+        }
+      },
+      {
+        "kind": "override",
+        "nation": "t5_b",
+        "args": {
+          "kind": "close_leg",
+          "leg": "t5_b3-t5_b4",
+          "weeks": 26
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 25,
+      "commands": [
+        {
+          "kind": "override",
+          "nation": "t5_a",
+          "args": {
+            "kind": "close_leg",
+            "leg": "t5_a1-t5_a2",
+            "weeks": 26
+          }
+        },
+        {
+          "kind": "override",
+          "nation": "t5_a",
+          "args": {
+            "kind": "close_leg",
+            "leg": "t5_a2-t5_b3",
+            "weeks": 26
+          }
+        },
+        {
+          "kind": "override",
+          "nation": "t5_b",
+          "args": {
+            "kind": "close_leg",
+            "leg": "t5_b3-t5_b4",
+            "weeks": 26
+          }
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": "weekly",
+    "fields": [
+      {
+        "path": "markets.price[t5_a0][grain]",
+        "label": "price a0"
+      },
+      {
+        "path": "markets.price[t5_a1][grain]",
+        "label": "price a1"
+      },
+      {
+        "path": "route.flow[t5_a0>t5_a1:grain]",
+        "label": "flow"
+      },
+      {
+        "path": "route.target[t5_a0>t5_a1:grain]",
+        "label": "target"
+      },
+      {
+        "path": "route.freight[t5_a0>t5_a1:grain]",
+        "label": "freight/u"
+      },
+      {
+        "path": "route.margin[t5_a0>t5_a1:grain]",
+        "label": "margin"
+      },
+      {
+        "path": "services.price[t5_a0][haulage]",
+        "label": "haul a0"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "trade"
+      ],
+      "target": "grain",
+      "limit": 6
+    }
+  },
+  "expect": [
+    {
+      "name": "gap over 50% before trade starts",
+      "expect": "markets.price[t5_a1][grain] / markets.price[t5_a0][grain] - 1 >= 0.5 at week 3"
+    },
+    {
+      "name": "flow moves a quarter of the way to its target each week",
+      "expect": "route.flow[t5_a0>t5_a1:grain] == prev + 0.25*(route.target[t5_a0>t5_a1:grain] - prev) from week 5 to week 12"
+    },
+    {
+      "name": "settled gap = freight + 3% minimum margin (within 2% of the source price), weeks 30-42 (before the a0 haulage price rises at week 43)",
+      "expect": "abs(markets.price[t5_a1][grain] - markets.price[t5_a0][grain] - route.freight[t5_a0>t5_a1:grain] - 0.03*markets.price[t5_a0][grain]) <= 0.02*markets.price[t5_a0][grain] from week 30 to week 42"
+    },
+    {
+      "name": "gap back under 50% at year end (freight alone is 20-26% of the grain price on this leg)",
+      "expect": "markets.price[t5_a1][grain] / markets.price[t5_a0][grain] - 1 < 0.5 at end"
+    },
+    {
+      "name": "no goods or money leak",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

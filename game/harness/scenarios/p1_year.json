@@ -5,13 +5,28 @@
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,
-  "seeds": [1],
+  "seeds": [
+    1
+  ],
   "repeatSeeds": 0,
+  "noTrade": true,
   "ledger": "phase1",
   "acts": [],
   "checks": [
-    { "id": "ledger holds", "metric": "ledger.breaks", "max": 0 },
-    { "id": "ran every week", "metric": "run.completed", "equals": true },
-    { "id": "golden trace", "metric": "golden.matches", "equals": true }
+    {
+      "id": "ledger holds",
+      "metric": "ledger.breaks",
+      "max": 0
+    },
+    {
+      "id": "ran every week",
+      "metric": "run.completed",
+      "equals": true
+    },
+    {
+      "id": "golden trace",
+      "metric": "golden.matches",
+      "equals": true
+    }
   ]
 }

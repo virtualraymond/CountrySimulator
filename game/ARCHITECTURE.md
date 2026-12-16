@@ -193,4 +193,39 @@ Required check: save -> load -> run 52 weeks gives the same `hashWorld` as runni
 ```
 npm test          # node --test, all tests/*.test.js
 npm run harness   # every scenario in harness/scenarios/ (node harness/run.js --scenario X --seeds N --years Y [--record])
+node tools/scenario.js scenarios/<file>.json   # one precise 1-year scenario (s.11); the default way to check a rule
 ```
+
+## 11. Scenario tool (`tools/scenario.js`, files in `scenarios/`)
+
+Owner's standing rule: checks are light. One precisely set-up year, one seed; check that the maths matches the spec and that goods and money are conserved. No long runs, no multi-seed sweeps.
+
+```
+node tools/scenario.js scenarios/grain_shock.json      # or a bare name: node tools/scenario.js grain_shock
+node tools/scenario.js <file> [--seed N] [--years Y]    # defaults: 1 year, the file's seed (else 1)
+```
+
+Exit 0 = every expectation PASS and the ledger held; 1 = a FAIL or a ledger break; 2 = bad file or crash. Reuses `harness/lib` (`resolveSources`, the Phase 1 measures as `metric.*`) and runs the real `STAGES` with `PHASE1_CHECKS` every week. The `harness/` scenarios and golden traces are unchanged and still run with `npm run harness`.
+
+File (JSON, or `.js` / `.mjs` with a default export). Every key except `map` is optional:
+
+| key | meaning |
+| --- | --- |
+| `about` | one line, printed |
+| `map`, `tables`, `startYear`, `seed`, `years` | default `test5`, `maps/testmodel`, 1836, 1, 1 |
+| `start` | a change block applied before week 0 (the starting point; not counted as injected) |
+| `events` | `[{ week, ...change block }]`, applied before week `week` runs |
+| `measure` | harness Phase 1 measures (`{ "ration": true }`, `shock`, `settle`); their results are `metric.<name>` |
+| `print` | `{ every: "monthly" \| "weekly" \| [weeks], fields: [path \| {path, label}], reasons: { kinds, limit, actor, target, from, to }, ledger: true }` |
+| `expect` | list of `"<expr> <op> <expr> [clause]"` (or `{ name, expect }`) -> PASS / FAIL lines |
+| `ledger` | `"phase1"` (default) or `"default"` |
+
+Change block, applied in this order: `laws` `{ <nation>: { economicSystem, planOrder, decrees: [{good, buildingType}], storeOrders: [{state, good, qtyWeek}] } }` (through the game's own command handlers); `buildings` `[{op: add (id, type, state, capacity, method?, cash?) | remove (id) | level (id, capacity, built?) | method (id, method) | run (id, run, weeks?)}]` (run pins the planned run rate); `stocks` `[{state, good, qty, owner?}]` (owner: a building id or `"store"`; default the state's first building making the good, else the store); `set` `{ <path>: value }`; `commands` `[{kind, nation, args}]`; `shock` / `shocks`: `{kind: "output", state, good, mult, weeks?}`, `{kind: "embargo" | "export_ban", ...}` (recorded in `sim.switches`; no effect until Phase 2 freight, a note says so).
+
+Paths walk the world: `markets.price[state=t5_a0][good=grain]` or `markets.price[t5_a0][grain]` (axis inferred from the array length; write `axis=` when ambiguous), `nations.treasury[t5_b]`, `households.cash[t5_a0]`, `mods.output[t5_b4][grain]`, `buildings[t5_a1:mill].acct.wages`, `services.price[t5_a0][haulage]`. Axes: state, nation, good, service (+ profession, leg when those tables exist); whole numbers work as indices. `stocks.qty` / `stocks.store` are set through the stock helpers so every unit keeps an owner. Print fields may use `[*]` for every id of an axis. Pseudo paths: `money.total`, `ledger.breaks`, `reasons.<kind>` and `alerts.<kind>` / `alerts[<kind>]` (cumulative counts), `metric.<name>` (end of run only).
+
+Expressions: numbers, `"strings"` (== / != only), paths, `path@N` (value after week N), `base` (base price of the left path's cell), `start` (left path at the start), `prev` (left path the week before), `week`, `+ - * / ( )`, `abs min max`. Clauses: `by week N` (true at some week <= N), `at week N`, `at start`, `from week A [to week B]` (every week), `always`, `at end` (default). Week N = the world after week N ran.
+
+Output: a header, one row per month (or week) of the printed fields with a `st` row for the start, filtered reason records, reason / alert counts, a per-good ledger (start + made - used + injected = end, checked per state x good) and money (start + injected = end), then `[PASS]` / `[FAIL]` lines and `RESULT`.
+
+Examples: `grain_shock.json` (shock price path), `rationing_{planned,market,mixed,traditional}.json` (rationing order by law), `building_setup.json` (building ops, pinned run, wage formula, price half-step), `p1_year.json` (plain year, ledger only).

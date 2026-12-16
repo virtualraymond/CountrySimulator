@@ -1,0 +1,91 @@
+{
+  "about": "Rationing at the 1.75x ceiling under the traditional economic system (markets.md s.2; converted from harness p1_ration_traditional). From week 8 nation t5_b has this law, crown stores buy 60 grain a week in its capital t5_b4 (short of grain) and 100 cotton a week in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (harness lib/phase1.js measure 'ration'). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "events": [
+    {
+      "week": 8,
+      "laws": {
+        "t5_b": {
+          "economicSystem": "traditional",
+          "storeOrders": [
+            {
+              "state": "t5_b4",
+              "good": "grain",
+              "qtyWeek": 60
+            },
+            {
+              "state": "t5_b3",
+              "good": "cotton",
+              "qtyWeek": 100
+            }
+          ],
+          "decrees": [
+            {
+              "good": "cotton",
+              "buildingType": "mill"
+            }
+          ]
+        }
+      },
+      "set": {
+        "mods.output[t5_b3][cotton]": 0.1
+      }
+    }
+  ],
+  "measure": {
+    "ration": true
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      {
+        "path": "markets.price[t5_b4][grain]",
+        "label": "grain p"
+      },
+      {
+        "path": "markets.hhFill[t5_b4][grain]",
+        "label": "hh fill"
+      },
+      {
+        "path": "stocks.store[t5_b4][grain]",
+        "label": "grain store"
+      },
+      {
+        "path": "markets.price[t5_b3][cotton]",
+        "label": "cotton p"
+      },
+      {
+        "path": "stocks.store[t5_b3][cotton]",
+        "label": "cotton store"
+      },
+      {
+        "path": "nations.treasury[t5_b]",
+        "label": "treasury b"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "ration"
+      ],
+      "limit": 2
+    }
+  },
+  "expect": [
+    "nations.econ[t5_b] == 0 at week 8",
+    "metric.ration.events >= 20",
+    "metric.ration.violations == 0",
+    "metric.ration.order.t5_b4.grain == \"stores > households\"",
+    "metric.ration.order.t5_b3.cotton == \"stores > mill (barred)\""
+  ],
+  "start": {
+    "set": {
+      "trade.cash[t5_a]": 0,
+      "trade.cash[t5_b]": 0,
+      "nations.ownersCash[t5_a]": 400000,
+      "nations.ownersCash[t5_b]": 400000
+    }
+  }
+}

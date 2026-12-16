@@ -1,0 +1,171 @@
+{
+  "about": "Overseas flood (markets.md s.8, overseas.md s.4): a 3-job port at t5_a0 (west_sea) from the start; the test_west region buys grain at ref 1.2 x base with normal = 6% of Aurelith's yearly output (its 52-week window starts full at that pace). Only grain uses the port (t5_a bans cotton exports and embargoes cloth and iron imports). The port is full (120 a week) from week 18, so sales settle at the normal pace (~70 a week). At week 22 the port doubles (6 jobs) and t5_a0's grain output doubles, so grain sales to the region double. The region's buying price must fall (30% per 100% shipped over normal in the last 52 weeks, 1/13 of the way each week; floor 0.4 x ref) and Aurelith's sales in gold must rise less than 2x (weeks 48-51 against weeks 18-21). The region's own cycle is off from week 1 for an exact check. 1 year instead of 5 (light rule): the price has only begun to move.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:port",
+        "type": "port",
+        "state": "t5_a0",
+        "capacity": 3
+      }
+    ],
+    "commands": [
+      {
+        "kind": "override",
+        "nation": "t5_a",
+        "args": {
+          "kind": "export_ban",
+          "good": "cotton",
+          "weeks": 26
+        }
+      },
+      {
+        "kind": "tariffException",
+        "nation": "t5_a",
+        "args": {
+          "good": "cloth",
+          "kind": "embargo"
+        }
+      },
+      {
+        "kind": "tariffException",
+        "nation": "t5_a",
+        "args": {
+          "good": "iron",
+          "kind": "embargo"
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "week": 1,
+      "set": {
+        "continent.overseas.cycleOn": 0
+      }
+    },
+    {
+      "week": 22,
+      "buildings": [
+        {
+          "op": "level",
+          "id": "t5_a0:port",
+          "capacity": 6
+        }
+      ],
+      "set": {
+        "mods.output[t5_a0][grain]": 2
+      },
+      "commands": [
+        {
+          "kind": "override",
+          "nation": "t5_a",
+          "args": {
+            "kind": "export_ban",
+            "good": "cotton",
+            "weeks": 26
+          }
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": [
+      4,
+      8,
+      12,
+      16,
+      18,
+      21,
+      22,
+      24,
+      25,
+      26,
+      30,
+      35,
+      40,
+      44,
+      47,
+      51
+    ],
+    "fields": [
+      {
+        "path": "continent.overseas.price[test_west][grain]",
+        "label": "region bid"
+      },
+      {
+        "path": "continent.overseas.normal[test_west][grain]",
+        "label": "normal/yr"
+      },
+      {
+        "path": "route.flow[t5_a0>test_west:grain]",
+        "label": "export flow"
+      },
+      {
+        "path": "legs.portUsed[t5_a0]",
+        "label": "port used"
+      },
+      {
+        "path": "continent.overseas.wkSold[test_west][grain]",
+        "label": "sold wk"
+      },
+      {
+        "path": "continent.overseas.soldCum[test_west][grain]",
+        "label": "sold cum"
+      },
+      {
+        "path": "continent.overseas.paidCum[test_west][grain]",
+        "label": "gold cum"
+      },
+      {
+        "path": "markets.price[t5_a0][grain]",
+        "label": "grain a0"
+      },
+      {
+        "path": "continent.overseas.purse[test_west]",
+        "label": "purse"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "overseas"
+      ],
+      "limit": 6
+    }
+  },
+  "expect": [
+    {
+      "name": "sales before the flood: weeks 18-21 at the normal pace (port full)",
+      "expect": "continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17 > 250 at end"
+    },
+    {
+      "name": "the flood: units sold in weeks 48-51 at least 1.9x weeks 18-21 (exports double)",
+      "expect": "(continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17) >= 1.9 at end"
+    },
+    {
+      "name": "region price falls after the flood",
+      "expect": "continent.overseas.price[test_west][grain] < continent.overseas.price[test_west][grain]@22 at end"
+    },
+    {
+      "name": "Aurelith's sales (gold paid) rise less than 2x (weeks 48-51 vs weeks 18-21)",
+      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / (continent.overseas.paidCum[test_west][grain]@21 - continent.overseas.paidCum[test_west][grain]@17) < 2 at end"
+    },
+    {
+      "name": "gold rises less than units (each unit earns less)",
+      "expect": "(continent.overseas.paidCum[test_west][grain] - continent.overseas.paidCum[test_west][grain]@47) / (continent.overseas.paidCum[test_west][grain]@21 - continent.overseas.paidCum[test_west][grain]@17) < (continent.overseas.soldCum[test_west][grain] - continent.overseas.soldCum[test_west][grain]@47) / (continent.overseas.soldCum[test_west][grain]@21 - continent.overseas.soldCum[test_west][grain]@17) at end"
+    },
+    {
+      "name": "price never under the 0.4 x reference floor",
+      "expect": "continent.overseas.price[test_west][grain] >= 0.4*12 from week 1"
+    },
+    {
+      "name": "no goods or money leak (goods at sea, gold to and from the region)",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

@@ -10,8 +10,9 @@ export const HOLDER = Object.freeze({
   HOUSEHOLDS: 2,  // id = state index (one pool per state in Phase 1; Phase 4 adds professions)
   OWNERS: 3,      // id = nation index (Gentry + Proprietors' pool: building profits, owners' spending)
   TREASURY: 4,    // id = nation index (state stores; taxes from Phase 5)
-  TRADER: 5,      // Phase 2
+  TRADER: 5,      // Phase 2: id = nation index (its trade sector; cash world.trade.cash, own currency)
   SITE: 6,        // Phase 3 building sites
+  OVERSEAS: 7,    // Phase 2: id = overseas region index (purse world.continent.overseas.purse, gold)
 });
 
 /** Cash cell of a holder: { arr, i } so callers can read or add without a switch. */
@@ -21,6 +22,8 @@ export function cashCell(world, type, id) {
     case HOLDER.HOUSEHOLDS: return { obj: world.households.cash, key: id };
     case HOLDER.OWNERS: return { obj: world.nations.ownersCash, key: id };
     case HOLDER.TREASURY: return { obj: world.nations.treasury, key: id };
+    case HOLDER.TRADER: return { obj: world.trade.cash, key: id };
+    case HOLDER.OVERSEAS: return { obj: world.continent.overseas.purse, key: id };
     default: throw new Error(`money: holder type ${type} has no cash in Phase 1`);
   }
 }
@@ -37,13 +40,47 @@ export function pay(world, fromType, fromId, toType, toId, amount) {
   b.obj[b.key] += amount;
 }
 
-/** Sum of all money held in the world (the money ledger check compares it week start vs week end). */
+/**
+ * Gold value of all money held in the world: every holder's cash x par of its nation (nations.par, gold per unit;
+ * 1 when absent) + the overseas purses (gold). Constant from week to week (no mint, no sink): the 'money' /
+ * 'money-gold' ledger check compares it at week start and end. With every par 1 this is the plain Phase 1 sum.
+ */
 export function moneyTotal(world) {
   let t = 0;
-  const add = (arr) => { for (let i = 0; i < arr.length; i++) t += arr[i]; };
-  add(world.households.cash);
-  add(world.nations.ownersCash);
-  add(world.nations.treasury);
-  for (const b of world.buildings) t += b.cash;
+  const par = world.nations.par, nat = world.states.nation;
+  const pn = (n) => (par ? par[n] : 1);
+  const hh = world.households.cash;
+  for (let s = 0; s < hh.length; s++) t += hh[s] * pn(nat[s]);
+  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
+  for (let n = 0; n < own.length; n++) t += (own[n] + tre[n] + (tr ? tr[n] : 0)) * pn(n);
+  for (const b of world.buildings) t += b.cash * pn(nat[b.state]);
+  const purse = world.continent?.overseas?.purse;
+  if (purse) for (let r = 0; r < purse.length; r++) t += purse[r];
   return t;
+}
+
+/** nationCash(world) -> Float64Array(nNations): cash of every holder of each nation, own currency ('money-nation'). */
+export function nationCash(world) {
+  const nat = world.states.nation, out = new Float64Array(world.dims.nNations);
+  const hh = world.households.cash;
+  for (let s = 0; s < hh.length; s++) out[nat[s]] += hh[s];
+  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
+  for (let n = 0; n < out.length; n++) out[n] += own[n] + tre[n] + (tr ? tr[n] : 0);
+  for (const b of world.buildings) out[nat[b.state]] += b.cash;
+  return out;
+}
+
+/**
+ * moneyMemo(world) / moneyChange(world, memo) -> { expected, actual } for the money checks. The overseas purses are
+ * created once, at the end of week 0 (overseas.initOverseas: the regions' own bullion, outside Aurelith); that week the
+ * new purses count as the start, not as money made.
+ */
+export function moneyMemo(world) {
+  return { total: moneyTotal(world), had: world.continent?.overseas != null };
+}
+export function moneyChange(world, memo) {
+  let expected = memo.total;
+  const o = world.continent?.overseas;
+  if (!memo.had && o) for (let r = 0; r < o.normalPurse.length; r++) expected += o.normalPurse[r];
+  return { expected, actual: moneyTotal(world) };
 }

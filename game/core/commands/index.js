@@ -8,9 +8,12 @@
 //   set_decree          { nation, args: { good, buildingType, on } }   Traditional order standing decree (one per good)
 //   set_store_order     { nation, args: { state, good, qtyWeek } }     standing treasury buy order; qtyWeek 0 removes it
 //   set_output_mod      { nation: null, args: { state, good, mult } }  output multiplier (harvest shocks; scenario acts)
+// Phase 2 commands (core/trade/tariffs.js COMMANDS): setTariff { level }, tariffException { good, kind },
+//   override { kind: embargo | export_ban | guarantee | close_leg, target?, good?, state?, leg?, weeks } | { cancel }
 
 import { ECON, at } from '../state.js';
 import { PLAN_DEFAULT } from '../market/rationing.js';
+import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
 
 const LAW_STEPS = { traditional: ECON.TRADITIONAL, market: ECON.MARKET, mixed: ECON.MIXED, planned: ECON.PLANNED,
   'economic_system.traditional_order': ECON.TRADITIONAL, 'economic_system.market_economy': ECON.MARKET,
@@ -27,6 +30,8 @@ function nationOf(ctx, cmd) {
 }
 
 export const COMMANDS = {
+  ...TRADE_COMMANDS,
+
   set_economic_system(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const law = LAW_STEPS[cmd.args?.law];

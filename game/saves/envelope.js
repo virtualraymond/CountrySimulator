@@ -174,6 +174,11 @@ export const FROM_TABLES = new Set(['states.nation']);
 // Lists of records that hold table indices (firms, buildings, banks) need their own remapper from Phase 1:
 // REMAP_LISTS[section] = (records, maps, tables) => records. Empty lists need none.
 export const REMAP_LISTS = { buildings: remapBuildings }; // buildings: core/production.js (package B)
+// Phase 2 sections remapped after the rest (they need the remapped stocks): trade (cash per nation, held per
+// nation x state x good; routes are re-found at the next search, goods waiting or in transit land as trader held
+// stock at their state), legs (restart from a new game; closed legs re-synced from the overrides), continent
+// (overseas region x good arrays follow the goods axis).
+export const LATE_SECTIONS = new Set(['trade', 'legs', 'continent']);
 
 function indexMap(oldIds, newIds) {
   const pos = new Map(newIds.map((id, i) => [id, i]));
@@ -196,7 +201,7 @@ function remapWorld(old, oldIds, tables, notes) {
   const oldGoods = old.dims.nGoods, newGoods = fresh.dims.nGoods;
 
   for (const [section, value] of Object.entries(old)) {
-    if (!value || typeof value !== 'object' || section === 'dims') continue;
+    if (!value || typeof value !== 'object' || section === 'dims' || LATE_SECTIONS.has(section)) continue;
     if (Array.isArray(value)) {
       if (value.length && REMAP_LISTS[section]) out[section] = REMAP_LISTS[section](value, maps, tables);
       else if (value.length && section !== 'alerts') {
@@ -234,7 +239,69 @@ function remapWorld(old, oldIds, tables, notes) {
   }
   // A reset services section starts every base at 1: re-price the null-base services (priced from wages).
   if (RESET_ON_REMAP.has('services') && out.services) initBases(out, tables);
+  remapPhase2(old, out, fresh, maps, tables);
   return out;
+}
+
+/** Phase 2 sections (LATE_SECTIONS) after the stocks moved to the new axes. */
+function remapPhase2(old, out, fresh, maps, tables) {
+  const nG = fresh.dims.nGoods, nS = fresh.dims.nStates, oG = old.dims.nGoods, oS = old.dims.nStates;
+  const mg = maps.goods, ms = maps.states, mn = maps.nations;
+  if (old.trade) {
+    const t = old.trade, f = fresh.trade, nt = { ...f, exceptions: [], overrides: [] };
+    for (const k of ['cash', 'startCash', 'boughtWeek', 'noCash']) {
+      if (!t[k]) continue;
+      nt[k] = f[k].slice();
+      for (let n = 0; n < mn.length; n++) if (mn[n] >= 0) nt[k][mn[n]] = t[k][n];
+    }
+    nt.held = new Float64Array(fresh.dims.nNations * nS * nG);
+    const addHeld = (n, s, g, q) => { if (n >= 0 && s >= 0 && g >= 0 && q > 0) nt.held[(n * nS + s) * nG + g] += q; };
+    for (let n = 0; n < mn.length; n++) for (let s = 0; s < oS; s++) for (let g = 0; g < oG; g++) {
+      addHeld(mn[n], ms[s], mg[g], t.held[(n * oS + s) * oG + g]);
+    }
+    for (const r of t.routes ?? []) if (r.waiting > 0 && r.src >= 0) addHeld(mn[r.nation], ms[r.src], mg[r.good], r.waiting);
+    for (const lot of t.lots ?? []) {
+      if (!(lot.dst >= 0) || !(lot.qty > 0)) continue;
+      const n = mn[lot.nation], s = ms[lot.dst], g = mg[lot.good];
+      if (s < 0 || g < 0) continue;
+      const i = s * nG + g;
+      out.stocks.inTransit[i] -= lot.qty;
+      if (n >= 0) { out.stocks.qty[i] += lot.qty; addHeld(n, s, g, lot.qty); }
+    }
+    const goodOk = (id) => id == null || tables.goods.index.has(id);
+    const natOk = (id) => id == null || tables.nations.index.has(id);
+    nt.exceptions = (t.exceptions ?? []).filter((e) => goodOk(e.good) && natOk(e.nation));
+    nt.overrides = (t.overrides ?? []).filter((o) => goodOk(o.good) && natOk(o.nation) && natOk(o.target)
+      && (o.state == null || tables.states.index.has(o.state)) && (o.leg == null || tables.legs?.index?.has(o.leg)));
+    out.trade = nt;
+  }
+  if (old.legs) {
+    out.legs = fresh.legs;
+    const closed = out.legs.closed;
+    for (const o of out.trade?.overrides ?? []) {
+      const l = o.kind === 'close_leg' ? tables.legs?.index?.get(o.leg) : undefined;
+      if (l !== undefined) closed[l] = 1;
+    }
+  }
+  if (old.continent) {
+    const c = { ...old.continent }, o = c.overseas;
+    if (o) {
+      const nR = o.purse.length, R = 52, no = { ...o };
+      for (const [k, a] of Object.entries(o)) {
+        if (!ArrayBuffer.isView(a)) continue;
+        const per = a.length === nR * oG ? 1 : a.length === nR * oG * R ? R : 0;
+        if (!per) continue;
+        const b = new a.constructor(nR * nG * per);
+        for (let r = 0; r < nR; r++) for (let g = 0; g < oG; g++) {
+          if (mg[g] < 0) continue;
+          for (let w = 0; w < per; w++) b[((r * nG) + mg[g]) * per + w] = a[((r * oG) + g) * per + w];
+        }
+        no[k] = b;
+      }
+      c.overseas = no;
+    }
+    out.continent = c;
+  }
 }
 
 const dimKey = (t) => ({ states: 'nStates', nations: 'nNations', goods: 'nGoods' })[t];

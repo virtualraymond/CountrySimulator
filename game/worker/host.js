@@ -11,9 +11,50 @@
 import { PROTOCOL_VERSION, IN, OUT } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
-import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
+import { createLedger } from '../core/ledger.js';
+import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { listServices } from '../core/state.js';
 import { dateOf } from '../core/state.js';
+import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
+import { isRegionEnd, regionOf } from '../core/trade/traders.js';
+
+const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
+
+/**
+ * Phase 2 trade section of a snapshot (plain values, cloned not transferred; read by the debug panels):
+ *   legs[]   { i, modes: [{ m, used, cap, full }] (modes with capacity or use), closed }   (index = legs row)
+ *   ports[]  { s, used, cap, full }                                                     (states with a port)
+ *   routes[] { key, nation, good, src, dst (state index, or ~region: -1 - region), flow, target, order, bought,
+ *              margin, landed, freight (per unit, dst money), modes (mode ids per step), blocked }
+ *   nation   { cash, goldNet, tariffWeek, par }   (arrays per nation)
+ */
+export function tradeSnapshot(sim) {
+  const w = sim.world, t = sim.tables;
+  if (!w.trade || !w.legs) return null;
+  const L = w.legs, nLegs = t.legs?.rows.length ?? 0;
+  const legs = [];
+  for (let l = 0; l < nLegs; l++) {
+    const modes = [];
+    for (const m of [MODE.ROAD, MODE.RIVER, MODE.CANAL, MODE.RAIL]) {
+      const cap = legCapacity(w, t, l, m), used = L.used[l * NM + m];
+      if (cap > 0 || used > 0) modes.push({ m: MODE_IDS[m], used, cap: Number.isFinite(cap) ? cap : null, full: L.full[l * NM + m] });
+    }
+    legs.push({ i: l, modes, closed: L.closed[l] });
+  }
+  const ports = [];
+  for (let s = 0; s < w.dims.nStates; s++) {
+    const cap = legCapacity(w, t, s, MODE.COAST);
+    if (cap > 0 || L.portUsed[s] > 0) ports.push({ s, used: L.portUsed[s], cap, full: L.portFull[s] });
+  }
+  const routes = w.trade.routes.map((r) => ({
+    key: r.key, nation: r.nation, good: r.good, src: r.src, dst: r.dst, flow: r.flow, target: r.target, order: r.order,
+    bought: r.bought, margin: r.margin, landed: r.landed, freight: r.freightUnit ?? 0,
+    modes: Array.from(r.modes ?? [], (m) => MODE_IDS[m] ?? '?'), sea: r.sea ? 1 : 0, blocked: r.blocked ?? null,
+  }));
+  const N = w.nations;
+  return { legs, ports, routes,
+    nation: { cash: Array.from(w.trade.cash), goldNet: Array.from(N.goldNet ?? []), tariffWeek: Array.from(N.tariffWeek ?? []), par: Array.from(N.par ?? []) } };
+}
 
 /**
  * Snapshot of the world for the screens (and the Phase 1 debug panels). Arrays are fresh copies so they can be
@@ -54,6 +95,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {} } = {}) {
     alerts,
     reasons,
     timing,
+    trade: tradeSnapshot(sim),
   };
 }
 
@@ -125,7 +167,7 @@ export function createHost({
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
     sim = createSim({ tables, tablesHash: hash, seed, startYear });
-    ledger = checks ? createLedger(PHASE1_CHECKS) : null;   // the real Phase 1 stages: goods, finite, money, stock owners
+    ledger = checks ? createLedger(PHASE2_CHECKS) : null;   // the real stages: goods (+ transit), finite, money (gold, per nation), stock owners, overseas
     seq = 0; monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
     const full = buildSnapshot(sim);
     post({
@@ -140,6 +182,8 @@ export function createHost({
       goodsBase: tables.goods.rows.map((r) => r.basePrice ?? 1),
       stateNation: Array.from(sim.world.states.nation),
       buildings: sim.world.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: b.method })),
+      legs: (tables.legs?.rows ?? []).map((r) => ({ id: r.id, from: tables.states.index.get(r.from), to: tables.states.index.get(r.to) })),
+      regions: (tables.overseas_regions?.rows ?? []).map((r) => r.id),
     }, transferOf(full));
   }
 

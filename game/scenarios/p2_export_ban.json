@@ -1,0 +1,98 @@
+{
+  "about": "Export ban (markets.md s.5, player override): t5_b bans cotton exports at week 26 (all its states, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks and the gap between the importing and the exporting state must open by at least the freight cost per unit. The ban is one good and one way: grain t5_a2 -> t5_b4 and t5_b's home cotton trade go on.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "events": [
+    {
+      "week": 26,
+      "shock": {
+        "kind": "export_ban",
+        "nation": "t5_b",
+        "good": "cotton",
+        "weeks": 26
+      }
+    }
+  ],
+  "print": {
+    "every": [
+      3,
+      12,
+      20,
+      24,
+      25,
+      26,
+      27,
+      28,
+      30,
+      34,
+      38,
+      42,
+      46,
+      51
+    ],
+    "fields": [
+      {
+        "path": "markets.price[t5_b3][cotton]",
+        "label": "cotton b3"
+      },
+      {
+        "path": "markets.price[t5_a2][cotton]",
+        "label": "cotton a2"
+      },
+      {
+        "path": "route.flow[t5_b3>t5_a2:cotton]",
+        "label": "flow b3>a2"
+      },
+      {
+        "path": "route.freight[t5_b3>t5_a2:cotton]",
+        "label": "freight/u"
+      },
+      {
+        "path": "route.flow[t5_b3>t5_b4:cotton]",
+        "label": "home b3>b4"
+      },
+      {
+        "path": "route.flow[t5_a2>t5_b4:grain]",
+        "label": "grain a2>b4"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "trade"
+      ],
+      "actor": "t5_a",
+      "target": "cotton",
+      "from": 25,
+      "to": 27,
+      "limit": 6
+    }
+  },
+  "expect": [
+    {
+      "name": "export flow runs before the ban",
+      "expect": "route.flow[t5_b3>t5_a2:cotton] > 50 at week 25"
+    },
+    {
+      "name": "banned flow is 0 within 2 weeks (here: the same week) and stays 0",
+      "expect": "route.flow[t5_b3>t5_a2:cotton] == 0 from week 26 to week 51"
+    },
+    {
+      "name": "nothing bought for the banned route while the ban lasts",
+      "expect": "route.bought[t5_b3>t5_a2:cotton] == 0 from week 26 to week 51"
+    },
+    {
+      "name": "gap opens by at least the freight per unit (week 25 freight) after the ban",
+      "expect": "(markets.price[t5_a2][cotton] - markets.price[t5_b3][cotton]) - (markets.price[t5_a2][cotton]@25 - markets.price[t5_b3][cotton]@25) >= route.freight[t5_b3>t5_a2:cotton]@25 from week 26 by week 51"
+    },
+    {
+      "name": "home cotton trade in t5_b goes on",
+      "expect": "route.flow[t5_b3>t5_b4:cotton] > 0 from week 26 to week 51"
+    },
+    {
+      "name": "no goods or money leak",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

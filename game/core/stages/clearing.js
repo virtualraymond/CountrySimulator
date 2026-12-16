@@ -6,6 +6,7 @@ import { clearServices } from '../services.js';
 import { setBudgets } from '../households_stub.js';
 import { settle } from '../production.js';
 import * as stores from '../stores.js';
+import * as traders from '../trade/traders.js';
 
 export function runClearing(ctx) {
   const { world, tables } = ctx;
@@ -17,6 +18,8 @@ export function runClearing(ctx) {
   }
   spoil(ctx);                                        // 3. spoilage of held stock and stores
   clearServices(ctx, book);                          // 4. services (carting demand from this week's sales known)
+  traders.dispatch(ctx);                             // 4b. waiting goods ship by the worst freight fill; lots (Phase 2)
   settle(ctx);                                       // 5. building accounts: payouts to owners, covers
+  traders.settle(ctx);                               // 5b. trade cash over 8 weeks of purchases to owners (Phase 2)
   stores.monthEnd(ctx);                              // 6. treasury overdrawn alert (month end)
 }

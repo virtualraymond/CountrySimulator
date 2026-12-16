@@ -1,0 +1,394 @@
+// Tariffs, per-good exceptions, player overrides and exchange conversion (Phase 2, package C).
+// Contract: core/trade/CONTRACTS.md. Spec: markets.md s.5 (overrides), s.6 (tariffs, D6 PROVISIONAL), s.7 (rates).
+// Every cross-border payment goes through payAcross: it converts at the fixed rate, takes the 0.5% fee and books the
+// gold that moves between nations (nations.goldNet), so the 'money-gold' and 'money-nation' checks hold.
+
+import { pay, cashCell, HOLDER } from '../money.js';
+
+/** Tariff law steps (laws ids tariff.free_trade_0 / moderate_10 / protectionist_25) -> rate on the border value. */
+export const TARIFF_LAW_IDS = Object.freeze(['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25']);
+export const TARIFF_LEVELS = Object.freeze([0, 0.10, 0.25]);
+
+/** Per-good exceptions (markets s.6.2). 'free_entry' is open point C: NOT built until Raymond says yes. */
+export const EXCEPTION = Object.freeze({ PROTECT: 'protect', SUBSIDISE: 'subsidise', EMBARGO: 'embargo' });
+export const PROTECT_POINTS = 0.25;   // protect: law level + 25 points
+export const EXPORT_SUBSIDY = 0.10;   // subsidise: treasury pays 10% of export value
+export const FX_FEE = 0.005;          // exchange fee on every conversion (markets s.7)
+
+/** Player overrides (markets s.5). Each lasts OVERRIDE_WEEKS, then expires (alert 2 weeks before). */
+export const OVERRIDE = Object.freeze({ EMBARGO: 'embargo', EXPORT_BAN: 'export_ban', GUARANTEE: 'guarantee', CLOSE_LEG: 'close_leg' });
+export const OVERRIDE_WEEKS = 26;
+
+/** Holder id meaning "gold / overseas" in nation arguments (par 1). */
+export const GOLD = -1;
+
+/**
+ * initTariffs(world, tables): adds (saved)
+ *   nations.tariffLevel Int8Array (index into TARIFF_LEVELS; from nations row `tariff` law id, default 0 free trade)
+ *   nations.par        Float64Array (gold per unit of currency; nations row `goldPar`, default 1; fixed until Phase 3)
+ *   nations.goldNet    Float64Array (gold value received minus paid across borders since week 0; running total)
+ *   nations.tariffWeek Float64Array (tariff revenue this week, own currency; zeroed by traders.planFlows)
+ *   nations.subsidyWeek Float64Array (export subsidies paid this week)
+ *   trade.exceptions   [{ nation, good: id, kind: EXCEPTION }]   (dense order = order set; ids, not indices)
+ *   trade.overrides    [{ kind: OVERRIDE, nation, target?: nation id, good?: id|null, state?: id|null, leg?: id,
+ *                          from: week, until: week }]
+ */
+export function initTariffs(world, tables) {
+  const nN = world.dims.nNations;
+  const nat = world.nations;
+  nat.tariffLevel = new Int8Array(nN);
+  nat.par = new Float64Array(nN).fill(1);
+  nat.goldNet = new Float64Array(nN);
+  nat.tariffWeek = new Float64Array(nN);
+  nat.subsidyWeek = new Float64Array(nN);
+  tables.nations.rows.forEach((r, n) => {
+    const t = TARIFF_LAW_IDS.indexOf(r.tariff);
+    if (t >= 0) nat.tariffLevel[n] = t;
+    if (typeof r.goldPar === 'number' && r.goldPar > 0) nat.par[n] = r.goldPar;
+  });
+  world.trade ??= {};
+  world.trade.exceptions = [];
+  world.trade.overrides = [];
+}
+
+// ids <-> indices (records keep ids; the sim works on indices)
+const nationId = (tables, n) => tables.nations.rows[n]?.id;
+const goodId = (tables, g) => tables.goods.rows[g]?.id;
+const stateId = (tables, s) => tables.states.rows[s]?.id;
+
+/** exceptionKind(world, tables, nation, g) -> EXCEPTION kind set by nation (index) on good g (index), or null. */
+export function exceptionKind(world, tables, nation, g) {
+  const list = world.trade?.exceptions;
+  if (!list || !list.length || nation === GOLD) return null;
+  const nid = nationId(tables, nation), gid = goodId(tables, g);
+  for (const e of list) if (e.nation === nid && e.good === gid) return e.kind;
+  return null;
+}
+
+/**
+ * fxRate(world, fromNation, toNation) -> units of `to` currency for one unit of `from`. DONE.
+ * = par[from] / par[to]; GOLD (-1) has par 1. Same nation -> 1.
+ */
+export function fxRate(world, fromNation, toNation) {
+  if (fromNation === toNation) return 1;
+  const par = world.nations.par;
+  const pf = fromNation === GOLD ? 1 : (par ? par[fromNation] : 1);
+  const pt = toNation === GOLD ? 1 : (par ? par[toNation] : 1);
+  return pf / pt;
+}
+
+/** convert(world, amount, fromNation, toNation) -> amount in `to` currency, no fee. DONE. */
+export const convert = (world, amount, fromNation, toNation) => amount * fxRate(world, fromNation, toNation);
+
+/**
+ * tariffRate(world, tables, importer, exporter, g) -> share of the border value, or -1 when the good is embargoed
+ * by the importer (exception EMBARGO).
+ * importer === exporter -> 0 (no internal tariffs). exporter GOLD (overseas) is a foreign source like any other.
+ * rate = TARIFF_LEVELS[tariffLevel[importer]] + (PROTECT on g ? PROTECT_POINTS : 0), times the agreement factor
+ * (Phase 5: treaty 0.7, pact 0.4, customs union 0 inside; 1 in Phase 2).
+ */
+export function tariffRate(world, tables, importer, exporter, g) {
+  if (importer === exporter || importer === GOLD) return 0;      // no internal tariffs; exports to regions pay none
+  const ex = exceptionKind(world, tables, importer, g);
+  if (ex === EXCEPTION.EMBARGO) return -1;
+  const agreement = 1;                                           // Phase 5: treaty 0.7, pact 0.4, customs union 0
+  return (TARIFF_LEVELS[world.nations.tariffLevel[importer]] + (ex === EXCEPTION.PROTECT ? PROTECT_POINTS : 0)) * agreement;
+}
+
+/** subsidyRate(world, tables, exporter, g) -> EXPORT_SUBSIDY if the exporter subsidises g, else 0. */
+export function subsidyRate(world, tables, exporter, g) {
+  return exceptionKind(world, tables, exporter, g) === EXCEPTION.SUBSIDISE ? EXPORT_SUBSIDY : 0;
+}
+
+/**
+ * landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy, minMargin = 0.03 }) -> parts in DESTINATION
+ * currency. DONE (pure; markets s.4.2 and worked example 5).
+ *   srcPrice: source price (source currency, or gold for overseas); freight: freight to the border in source
+ *   currency + freight after the border in destination currency, already split by the caller as
+ *   { before, after }; rateSrcToDst: fxRate(src, dst); tariff: tariffRate (>= 0); subsidy: subsidyRate.
+ *   border   = (srcPrice + freight.before) x rate x (1 + FX_FEE)
+ *   duty     = tariff x border
+ *   sub      = subsidy x srcPrice x rate
+ *   margin   = minMargin x srcPrice x rate
+ *   landed   = border + freight.after + duty - sub + margin
+ */
+export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 0, minMargin = 0.03 }) {
+  const border = (srcPrice + freight.before) * rateSrcToDst * (1 + FX_FEE);
+  const duty = tariff * border;
+  const sub = subsidy * srcPrice * rateSrcToDst;
+  const margin = minMargin * srcPrice * rateSrcToDst;
+  return { border, duty, sub, margin, landed: border + freight.after + duty - sub + margin };
+}
+
+/**
+ * holderNation(world, type, id) -> nation index of a money holder, GOLD for overseas regions. DONE.
+ * BUILDING -> states.nation[building.state]; HOUSEHOLDS -> states.nation[id]; OWNERS / TREASURY / TRADER -> id;
+ * OVERSEAS (7) -> GOLD.
+ */
+export function holderNation(world, type, id) {
+  switch (type) {
+    case HOLDER.BUILDING: return world.states.nation[world.buildings[id].state];
+    case HOLDER.HOUSEHOLDS: return world.states.nation[id];
+    case HOLDER.OWNERS: case HOLDER.TREASURY: case HOLDER.TRADER: return id;
+    default: return GOLD;
+  }
+}
+
+/**
+ * payAcross(ctx, fromType, fromId, toType, toId, amountFrom) -> amount received (payee currency).
+ * Same nation: plain money.pay. Otherwise, with r = fxRate(payerNation, payeeNation):
+ *   payer pays amountFrom (own currency);
+ *   OWNERS[payerNation] receive FX_FEE x amountFrom (the converting banks; Phase 3: bank income) - when the payer
+ *     is overseas (GOLD), OWNERS[payeeNation] receive FX_FEE x amountFrom x r instead (in payee currency);
+ *   payee receives (1 - FX_FEE) x amountFrom x r;
+ *   gold moved g = (1 - FX_FEE) x amountFrom x par[payerNation]: goldNet[payer] -= g, goldNet[payee] += g
+ *   (GOLD side: the overseas purse, booked by overseas.js).
+ *   Overseas payer: the fee stays in the payee nation, so g = amountFrom (gold) - the whole amount enters it
+ *   (contract fix: with g = (1 - FX_FEE) x amountFrom the 'money-nation' check would miss the fee).
+ * Never refuses: callers cap orders by cash first (traders.cashScale).
+ */
+export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom) {
+  const world = ctx.world;
+  const pn = holderNation(world, fromType, fromId), qn = holderNation(world, toType, toId);
+  if (pn === qn) { pay(world, fromType, fromId, toType, toId, amountFrom); return amountFrom; }
+  if (!(amountFrom > 0)) return 0;
+  const r = fxRate(world, pn, qn);
+  const fee = FX_FEE * amountFrom;                 // payer currency
+  const got = (1 - FX_FEE) * amountFrom * r;       // payee currency
+  const a = cashCell(world, fromType, fromId), b = cashCell(world, toType, toId);
+  a.obj[a.key] -= amountFrom;
+  b.obj[b.key] += got;
+  const gn = world.nations.goldNet;
+  if (pn === GOLD) {                               // overseas payer: the payee side converts and keeps the fee
+    world.nations.ownersCash[qn] += fee * r;
+    gn[qn] += amountFrom;                          // par[GOLD] = 1
+  } else {
+    world.nations.ownersCash[pn] += fee;
+    const g = (1 - FX_FEE) * amountFrom * world.nations.par[pn];
+    gn[pn] -= g;
+    if (qn !== GOLD) gn[qn] += g;
+  }
+  return got;
+}
+
+/**
+ * chargeTariff(ctx, nation, borderValue, rate, good) -> duty.
+ * TRADER[nation] -> TREASURY[nation], same currency (the importer's own trade sector pays its own treasury);
+ * nations.tariffWeek[nation] += duty. Charged at dispatch on the units dispatched (traders.dispatch).
+ */
+export function chargeTariff(ctx, nation, borderValue, rate, good) {
+  const duty = rate > 0 && borderValue > 0 ? rate * borderValue : 0;
+  if (duty > 0) {
+    pay(ctx.world, HOLDER.TRADER, nation, HOLDER.TREASURY, nation, duty);
+    ctx.world.nations.tariffWeek[nation] += duty;
+  }
+  return duty;
+}
+
+/**
+ * paySubsidy(ctx, exporter, traderNation, exportValue, rate) -> amount.
+ * TREASURY[exporter] -> TRADER[traderNation] via payAcross (crosses a border when the trader is foreign);
+ * nations.subsidyWeek[exporter] += amount.
+ */
+export function paySubsidy(ctx, exporter, traderNation, exportValue, rate) {
+  const amount = rate > 0 && exportValue > 0 ? rate * exportValue : 0;   // exporter's currency
+  if (amount > 0) {
+    payAcross(ctx, HOLDER.TREASURY, exporter, HOLDER.TRADER, traderNation, amount);
+    ctx.world.nations.subsidyWeek[exporter] += amount;
+  }
+  return amount;
+}
+
+/**
+ * blockedBy(world, tables, { trader, srcNation, dstNation, srcState, good, legs }) -> code or null.
+ * Codes, first match wins: 'embargo_good' (dstNation has EMBARGO exception on good, srcNation !== dstNation),
+ * 'embargo' (an EMBARGO override between srcNation and dstNation, either side set it; good null = all goods),
+ * 'export_ban' (EXPORT_BAN by srcNation on good, state null or === srcState, and dstNation !== srcNation;
+ * overseas destination counts as foreign), 'closed_leg' (any leg on the path closed). srcNation/dstNation GOLD
+ * for overseas ends.
+ */
+export function blockedBy(world, tables, route) {
+  const { srcNation, dstNation, srcState, good, legs } = route;
+  if (srcNation !== dstNation && dstNation !== GOLD
+    && exceptionKind(world, tables, dstNation, good) === EXCEPTION.EMBARGO) return 'embargo_good';
+  const ov = world.trade?.overrides;
+  if (ov && ov.length) {
+    const gid = goodId(tables, good);
+    const sid = srcState >= 0 ? stateId(tables, srcState) : null;
+    const src = srcNation === GOLD ? null : nationId(tables, srcNation);
+    const dst = dstNation === GOLD ? null : nationId(tables, dstNation);
+    if (srcNation !== dstNation) {
+      for (const o of ov) {
+        if (o.kind !== OVERRIDE.EMBARGO || (o.good != null && o.good !== gid)) continue;
+        if ((o.nation === src && o.target === dst) || (o.nation === dst && o.target === src)) return 'embargo';
+      }
+      for (const o of ov) {
+        if (o.kind !== OVERRIDE.EXPORT_BAN || o.nation !== src) continue;
+        if (o.good != null && o.good !== gid) continue;
+        if (o.state == null || o.state === sid) return 'export_ban';
+      }
+    }
+  }
+  const closed = world.legs?.closed;
+  if (closed && legs) for (const l of legs) if (closed[l]) return 'closed_leg';
+  return null;
+}
+
+/** guaranteeOf(world, tables, dstState, good) -> nation index guaranteeing supply of good to dstState, or -1. */
+export function guaranteeOf(world, tables, dstState, good) {
+  const ov = world.trade?.overrides;
+  if (!ov || !ov.length) return -1;
+  const sid = stateId(tables, dstState), gid = goodId(tables, good);
+  for (const o of ov) {
+    if (o.kind === OVERRIDE.GUARANTEE && o.state === sid && o.good === gid) {
+      const n = tables.nations.index.get(o.nation);
+      return n === undefined ? -1 : n;
+    }
+  }
+  return -1;
+}
+
+/** exceptionCap(world, tables, nation) -> 2 + floor(states owned / 6) (markets s.6.2). DONE. */
+export function exceptionCap(world, tables, nation) {
+  let owned = 0;
+  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === nation) owned++;
+  return 2 + Math.floor(owned / 6);
+}
+
+/**
+ * Command handlers (added to core/commands COMMANDS at integration; they set orders, never move money).
+ *   setTariff     { level: 0|1|2 }                       (Phase 5 moves it behind the law campaign)
+ *   tariffException { good, kind: EXCEPTION | null }     (null removes; refused over exceptionCap -> alert)
+ *   override      { kind: OVERRIDE, target?, good?, state?, leg?, weeks = 26 } | { cancel: index }
+ * The scenario tool maps its `embargo` / `export_ban` shocks onto `override`.
+ */
+function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
+
+function cmdNation(ctx, cmd) {
+  const n = ctx.tables.nations.index.get(cmd.nation);
+  if (n === undefined) { reject(ctx, cmd, 'unknown_nation'); return -1; }
+  return n;
+}
+
+/** syncClosedLegs(world, tables): legs.closed = 1 exactly for legs named by a live CLOSE_LEG override. */
+export function syncClosedLegs(world, tables) {
+  const closed = world.legs?.closed;
+  if (!closed) return;
+  closed.fill(0);
+  for (const o of world.trade.overrides) {
+    if (o.kind !== OVERRIDE.CLOSE_LEG) continue;
+    const l = tables.legs?.index?.get(o.leg);
+    if (l !== undefined && l < closed.length) closed[l] = 1;
+  }
+}
+
+export const COMMANDS = Object.freeze({
+  setTariff(ctx, cmd) {
+    const n = cmdNation(ctx, cmd); if (n < 0) return;
+    let level = cmd.args?.level;
+    if (typeof level === 'string') level = TARIFF_LAW_IDS.indexOf(level);
+    if (!Number.isInteger(level) || level < 0 || level >= TARIFF_LEVELS.length) return reject(ctx, cmd, 'bad_level');
+    ctx.world.nations.tariffLevel[n] = level;
+  },
+
+  tariffException(ctx, cmd) {
+    const n = cmdNation(ctx, cmd); if (n < 0) return;
+    const { world, tables } = ctx;
+    const { good, kind = null } = cmd.args ?? {};
+    if (!tables.goods.index.has(good)) return reject(ctx, cmd, 'unknown_good');
+    if (kind !== null && !Object.values(EXCEPTION).includes(kind)) return reject(ctx, cmd, 'bad_kind');
+    const nid = tables.nations.rows[n].id;
+    const rest = world.trade.exceptions.filter((e) => !(e.nation === nid && e.good === good));
+    if (kind !== null) {
+      const own = rest.reduce((c, e) => c + (e.nation === nid ? 1 : 0), 0);
+      if (own >= exceptionCap(world, tables, n)) return reject(ctx, cmd, 'over_cap');
+      rest.push({ nation: nid, good, kind });
+    }
+    world.trade.exceptions = rest;
+  },
+
+  override(ctx, cmd) {
+    const n = cmdNation(ctx, cmd); if (n < 0) return;
+    const { world, tables } = ctx;
+    const nid = tables.nations.rows[n].id;
+    const a = cmd.args ?? {};
+    const list = world.trade.overrides;
+    if (a.cancel !== undefined) {
+      const i = a.cancel;
+      if (!Number.isInteger(i) || i < 0 || i >= list.length || list[i].nation !== nid) return reject(ctx, cmd, 'bad_cancel');
+      list.splice(i, 1);
+      syncClosedLegs(world, tables);
+      return;
+    }
+    const weeks = a.weeks ?? OVERRIDE_WEEKS;
+    if (!Number.isInteger(weeks) || weeks < 1 || weeks > OVERRIDE_WEEKS) return reject(ctx, cmd, 'bad_weeks');
+    const good = a.good ?? null, state = a.state ?? null;
+    if (good !== null && !tables.goods.index.has(good)) return reject(ctx, cmd, 'unknown_good');
+    let o;
+    switch (a.kind) {
+      case OVERRIDE.EMBARGO: {
+        const t = tables.nations.index.get(a.target);
+        if (t === undefined || t === n) return reject(ctx, cmd, 'bad_target');
+        o = { kind: a.kind, nation: nid, target: a.target, good };
+        break;
+      }
+      case OVERRIDE.EXPORT_BAN: {
+        if (state !== null) {
+          const s = tables.states.index.get(state);
+          if (s === undefined) return reject(ctx, cmd, 'unknown_state');
+          if (world.states.nation[s] !== n) return reject(ctx, cmd, 'not_own_state');
+        }
+        o = { kind: a.kind, nation: nid, good, state };
+        break;
+      }
+      case OVERRIDE.GUARANTEE: {
+        const s = tables.states.index.get(state);
+        if (s === undefined) return reject(ctx, cmd, 'unknown_state');
+        if (world.states.nation[s] !== n) return reject(ctx, cmd, 'not_own_state');
+        if (good === null) return reject(ctx, cmd, 'unknown_good');
+        o = { kind: a.kind, nation: nid, good, state };
+        break;
+      }
+      case OVERRIDE.CLOSE_LEG: {
+        const l = tables.legs?.index?.get(a.leg);
+        if (l === undefined) return reject(ctx, cmd, 'unknown_leg');
+        const row = tables.legs.rows[l];
+        const owns = (sid) => { const s = tables.states.index.get(sid); return s !== undefined && world.states.nation[s] === n; };
+        if (!owns(row.from) && !owns(row.to)) return reject(ctx, cmd, 'not_own_leg');
+        o = { kind: a.kind, nation: nid, leg: a.leg };
+        break;
+      }
+      default: return reject(ctx, cmd, 'bad_kind');
+    }
+    o.from = world.week; o.until = world.week + weeks;
+    const same = (x) => x.kind === o.kind && x.nation === o.nation && (x.target ?? null) === (o.target ?? null)
+      && (x.good ?? null) === (o.good ?? null) && (x.state ?? null) === (o.state ?? null) && (x.leg ?? null) === (o.leg ?? null);
+    world.trade.overrides = list.filter((x) => !same(x));   // re-issuing renews it
+    world.trade.overrides.push(o);
+    if (o.kind === OVERRIDE.CLOSE_LEG) syncClosedLegs(world, tables);
+  },
+});
+
+/** expireOverrides(ctx): drop overrides with until <= week (alert 'override-expired'); alert 'override-expiring'
+ *  when until - week === 2. */
+export function expireOverrides(ctx) {
+  const { world, tables } = ctx;
+  const list = world.trade?.overrides;
+  if (!list || !list.length) return;
+  const keep = [];
+  let legGone = false;
+  for (const o of list) {
+    const left = o.until - world.week;
+    if (left <= 0) {
+      ctx.alert({ kind: 'override-expired', nation: o.nation, override: o.kind, good: o.good ?? null });
+      if (o.kind === OVERRIDE.CLOSE_LEG) legGone = true;
+      continue;
+    }
+    if (left === 2) ctx.alert({ kind: 'override-expiring', nation: o.nation, override: o.kind, good: o.good ?? null });
+    keep.push(o);
+  }
+  if (keep.length !== list.length) {
+    world.trade.overrides = keep;
+    if (legGone) syncClosedLegs(world, tables);
+  }
+}

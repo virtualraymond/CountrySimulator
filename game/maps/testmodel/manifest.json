@@ -2,6 +2,7 @@
  "schemaVersion": 1,
  "tables": [
   "goods",
-  "buildings"
+  "buildings",
+  "overseas_regions"
  ]
 }

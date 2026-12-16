@@ -3,7 +3,7 @@
 // A Break is { check, week, holder, expected, actual, detail }. holder names who broke it,
 // e.g. "state:north_vale good:grain" or "bank:3".
 
-import { moneyTotal } from './money.js';
+import { moneyMemo, moneyChange } from './money.js';
 
 export const EPS = 1e-6; // relative tolerance: |a - b| <= EPS * max(1, |a|, |b|)
 
@@ -11,9 +11,9 @@ export function near(a, b, eps = EPS) {
   return Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
-// Goods: made - used = change in stocks + change in goods in transit, per state x good.
-// (Goods in transit are counted at their origin state until Phase 2 defines legs; the check
-//  is per state x good for stocks+transit together, so freight moves must book both sides.)
+// Goods: made - used + shippedIn - shippedOut = change in (stocks + goods in transit), per state x good.
+// Phase 2: goods in transit are counted at their DESTINATION state from dispatch (core/trade/CONTRACTS.md s.4);
+// shippedOut leaves the source cell, shippedIn enters the destination cell (absent before Phase 2: 0).
 export const goodsConservation = {
   id: 'goods',
   begin(world) {
@@ -22,10 +22,11 @@ export const goodsConservation = {
   end(world, tables, memo) {
     const out = [];
     const { qty, inTransit } = world.stocks;
-    const { made, used } = world.flows;
+    const { made, used, shippedIn, shippedOut } = world.flows;
     const nG = world.dims.nGoods;
     for (let i = 0; i < qty.length; i++) {
-      const expected = memo.qty[i] + memo.transit[i] + made[i] - used[i];
+      const expected = memo.qty[i] + memo.transit[i] + made[i] - used[i]
+        + (shippedIn ? shippedIn[i] - shippedOut[i] : 0);
       const actual = qty[i] + inTransit[i];
       if (!near(expected, actual)) {
         const s = Math.floor(i / nG), g = i % nG;
@@ -67,18 +68,20 @@ export const finiteNumbers = {
   },
 };
 
-// Money: the sum over every holder (core/money.js moneyTotal) is the same at week end as at week start.
-// Phase 1 has no source or sink of money. Phase 3 replaces this with the deposit and bank checks.
+// Money: the sum over every holder (core/money.js moneyTotal: cash x par + overseas purses, in gold) is the same at
+// week end as at week start. No source or sink of money until Phase 3 (mines, banks).
 export const moneyConservation = {
   id: 'money',
-  begin(world) { return moneyTotal(world); },
+  begin(world) { return moneyMemo(world); },
   end(world, tables, memo) {
-    const actual = moneyTotal(world);
-    return near(memo, actual) ? [] : [{ check: 'money', week: world.week, holder: 'money:total', expected: memo, actual }];
+    const { expected, actual } = moneyChange(world, memo);
+    return near(expected, actual) ? [] : [{ check: 'money', week: world.week, holder: 'money:total', expected, actual }];
   },
 };
 
-// Stock ownership: per state x good, stocks.qty = sum of the state's buildings' held stock + stocks.store.
+// Stock ownership: per state x good, stocks.qty = sum of the state's buildings' held stock + stocks.store
+// (+ Phase 2: goods landed and held by trade sectors, trade.held[n,s,g], and goods bought for a route and waiting for
+// freight at its source state, route.waiting).
 // So every unit in a state's stock has an owner who is paid when it is sold back (markets s.1.3).
 export const stockOwnership = {
   id: 'stock-owners',
@@ -92,6 +95,12 @@ export const stockOwnership = {
         const g = tables.goods.index.get(gid);
         if (g !== undefined) owned[b.state * nG + g] += q;
       }
+    }
+    const trade = world.trade;
+    if (trade) {
+      const cells = owned.length;
+      for (let k = 0; k < trade.held.length; k++) owned[k % cells] += trade.held[k];
+      for (const r of trade.routes) if (r.waiting > 0 && r.src >= 0) owned[r.src * nG + r.good] += r.waiting;
     }
     const out = [];
     for (let i = 0; i < qty.length; i++) {

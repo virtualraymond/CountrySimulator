@@ -1,0 +1,96 @@
+{
+  "about": "Merchants with no money cannot buy goods or freight (R4 rule 6, firm; markets.md s.4.3): t5_a's trade sector starts with 0 cash (its 10% stays with the owners, so money is unchanged). Its routes are found and planned, but cashScale is 0, so no orders reach any book, nothing waits for freight and nothing ships into t5_a's states; t5_b's traders (40000) trade as usual.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "set": {
+      "trade.cash[t5_a]": 0,
+      "nations.ownersCash[t5_a]": 400000
+    }
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      {
+        "path": "trade.cash[t5_a]",
+        "label": "cash a"
+      },
+      {
+        "path": "route.flow[t5_a0>t5_a1:cotton]",
+        "label": "plan a0>a1"
+      },
+      {
+        "path": "route.order[t5_a0>t5_a1:cotton]",
+        "label": "order"
+      },
+      {
+        "path": "route.bought[*>t5_a1:cotton]",
+        "label": "bought a1"
+      },
+      {
+        "path": "route.waiting[*>t5_a2:cotton]",
+        "label": "waiting a2"
+      },
+      {
+        "path": "flows.shippedIn[t5_a1][cotton]",
+        "label": "in a1"
+      },
+      {
+        "path": "trade.cash[t5_b]",
+        "label": "cash b"
+      },
+      {
+        "path": "route.bought[t5_b3>t5_b4:cotton]",
+        "label": "bought b4"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "trade"
+      ],
+      "actor": "t5_a",
+      "act": "no_cash",
+      "limit": 4
+    }
+  },
+  "expect": [
+    {
+      "name": "t5_a's traders still plan flows (routes found, margin positive)",
+      "expect": "route.flow[t5_a0>t5_a1:cotton] > 0 by week 8"
+    },
+    {
+      "name": "no money: no orders",
+      "expect": "route.order[t5_a0>t5_a1:cotton] == 0 always"
+    },
+    {
+      "name": "no goods bought into t5_a1 (cotton, grain)",
+      "expect": "route.bought[*>t5_a1:cotton] + route.bought[*>t5_a1:grain] == 0 always"
+    },
+    {
+      "name": "no goods bought into t5_a2 (cotton, grain)",
+      "expect": "route.bought[*>t5_a2:cotton] + route.bought[*>t5_a2:grain] == 0 always"
+    },
+    {
+      "name": "nothing ships into t5_a's states",
+      "expect": "flows.shippedIn[t5_a1][cotton] + flows.shippedIn[t5_a1][grain] + flows.shippedIn[t5_a2][cotton] + flows.shippedIn[t5_a0][grain] == 0 always"
+    },
+    {
+      "name": "cash stays 0 (no freight bought either)",
+      "expect": "trade.cash[t5_a] == 0 always"
+    },
+    {
+      "name": "no_cash reason recorded",
+      "expect": "reasons.trade > 0 at week 4"
+    },
+    {
+      "name": "t5_b, with money, trades",
+      "expect": "route.bought[t5_b3>t5_b4:cotton] > 0 by week 8"
+    },
+    {
+      "name": "no goods or money leak",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "about": "Phase 2 ledger (core/trade/checks.js PHASE2_CHECKS, every week): goods in transit and money across borders. Two currencies (t5_b's money is worth 0.5 gold), a 10% tariff on t5_a's imports with a 25-point protect on cloth, ports on both coasts (t5_a0 west_sea, t5_b4 east_sea) so trade runs by road, by sea between Aurelith ports and with both overseas regions. Every week: goods (made - used - spoiled + shipped in - shipped out = change in stock + goods in transit), stock owners (traders' held stock and waiting goods counted), transit (lots = inTransit), shipments, overseas goods, money in gold (with the 0.5% exchange fee and the overseas purses) and money per nation (own currency, goldNet).",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "set": {
+      "nations.par[t5_b]": 0.5
+    },
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a0:port",
+        "type": "port",
+        "state": "t5_a0",
+        "capacity": 3
+      },
+      {
+        "op": "add",
+        "id": "t5_b4:port",
+        "type": "port",
+        "state": "t5_b4",
+        "capacity": 3
+      }
+    ],
+    "commands": [
+      {
+        "kind": "setTariff",
+        "nation": "t5_a",
+        "args": {
+          "level": 1
+        }
+      },
+      {
+        "kind": "tariffException",
+        "nation": "t5_a",
+        "args": {
+          "good": "cloth",
+          "kind": "protect"
+        }
+      }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      {
+        "path": "nations.goldNet[t5_a]",
+        "label": "goldNet a"
+      },
+      {
+        "path": "nations.goldNet[t5_b]",
+        "label": "goldNet b"
+      },
+      {
+        "path": "nations.tariffWeek[t5_a]",
+        "label": "tariff a/wk"
+      },
+      {
+        "path": "stocks.inTransit[t5_a2][cotton]",
+        "label": "transit a2 ctn"
+      },
+      {
+        "path": "stocks.inTransit[t5_b4][grain]",
+        "label": "transit b4 grn"
+      },
+      {
+        "path": "continent.overseas.purse[test_west]",
+        "label": "purse W"
+      },
+      {
+        "path": "continent.overseas.purse[test_east]",
+        "label": "purse E"
+      },
+      {
+        "path": "trade.cash[t5_a]",
+        "label": "traders a"
+      },
+      {
+        "path": "trade.cash[t5_b]",
+        "label": "traders b"
+      }
+    ]
+  },
+  "expect": [
+    {
+      "name": "money crosses the border (goldNet moves)",
+      "expect": "abs(nations.goldNet[t5_a]) > 100 by week 51"
+    },
+    {
+      "name": "tariff collected",
+      "expect": "nations.tariffWeek[t5_a] > 0 by week 51"
+    },
+    {
+      "name": "goods in transit",
+      "expect": "stocks.inTransit[t5_a0][grain] + stocks.inTransit[t5_a0][cotton] + stocks.inTransit[t5_a0][cloth] + stocks.inTransit[t5_a0][iron] + stocks.inTransit[t5_a1][grain] + stocks.inTransit[t5_a1][cotton] + stocks.inTransit[t5_a1][cloth] + stocks.inTransit[t5_a1][iron] + stocks.inTransit[t5_a2][grain] + stocks.inTransit[t5_a2][cotton] + stocks.inTransit[t5_a2][cloth] + stocks.inTransit[t5_a2][iron] + stocks.inTransit[t5_b3][grain] + stocks.inTransit[t5_b3][cotton] + stocks.inTransit[t5_b3][cloth] + stocks.inTransit[t5_b3][iron] + stocks.inTransit[t5_b4][grain] + stocks.inTransit[t5_b4][cotton] + stocks.inTransit[t5_b4][cloth] + stocks.inTransit[t5_b4][iron] > 0 by week 51"
+    },
+    {
+      "name": "overseas trade both ways (a purse changes)",
+      "expect": "abs(continent.overseas.purse[test_west] - continent.overseas.purse[test_west]@4) > 100 by week 51"
+    },
+    {
+      "name": "ledger holds every week (all Phase 2 checks)",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

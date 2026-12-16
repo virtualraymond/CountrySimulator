@@ -9,6 +9,7 @@
     1
   ],
   "repeatSeeds": 0,
+  "noTrade": true,
   "ledger": "phase1",
   "acts": [
     {

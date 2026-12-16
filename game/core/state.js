@@ -3,6 +3,7 @@
 // Everything in `world` is saved; tables are not (they are reloaded and checked by hash).
 
 import { hashValue } from './hash.js';
+import { initTrade } from './trade/traders.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
 export const START_YEAR = 1836;
@@ -126,7 +127,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     return makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
   });
 
-  return {
+  const world = {
     shapeVersion: STATE_SHAPE_VERSION,
     startYear,
     week: 0,                         // absolute week counter; date = dateOf(week, startYear)
@@ -169,6 +170,10 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
       budget: new Float64Array(nStates), // this week's spending budget (set before clearing)
     },
   };
+  // Phase 2 (core/trade/CONTRACTS.md s.5): world.trade, world.legs, nations tariff / par / goldNet, flows shippedIn /
+  // shippedOut, services.floor. Trade sectors' start cash is moved out of ownersCash (money unchanged).
+  initTrade(world, tables);
+  return world;
 }
 
 /**

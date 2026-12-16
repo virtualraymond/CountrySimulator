@@ -20,6 +20,8 @@ import * as households from '../households_stub.js';
 import * as services from '../services.js';
 import { allocate } from './rationing.js';
 import * as stores from '../stores.js';
+import * as traders from '../trade/traders.js';
+import { holderNation, payAcross, convert, FX_FEE } from '../trade/tariffs.js';
 
 /** Decided price rule constants (markets.md s.1.1). SNAP is an implementation choice (PROVISIONAL). */
 export const PRICE = Object.freeze({
@@ -243,17 +245,27 @@ export function settleBook(ctx, book, price) {
   for (let i = 0; i < nB; i++) bought += bGot[i];
   if (!(sold > 0) || !(bought > 0)) return;
   const s = book.state, g = book.item;
+  const sN = world.states.nation[s];
 
-  // Money: buyer -> each seller, pro rata to the seller's sales.
+  // Money: buyer -> each seller, pro rata to the seller's sales. Buyer and seller of different nations (a foreign
+  // trade sector buying goods or freight here) pay through tariffs.payAcross: the buyer converts, pays the 0.5% fee
+  // on top, and the seller receives exactly the local price (Phase 2, CONTRACTS.md s.3).
   for (let i = 0; i < nB; i++) {
     const got = bGot[i];
     if (!(got > 0)) continue;
-    const cost = got * price;
+    let cost = got * price;
+    const bN = holderNation(world, bType[i], bId[i]);
     for (let j = 0; j < nS; j++) {
-      if (sGot[j] > 0) pay(world, bType[i], bId[i], sType[j], sId[j], cost * (sGot[j] / sold));
+      if (!(sGot[j] > 0)) continue;
+      const part = cost * (sGot[j] / sold);
+      const qN = holderNation(world, sType[j], sId[j]);
+      if (bN === qN) pay(world, bType[i], bId[i], sType[j], sId[j], part);
+      else payAcross(ctx, bType[i], bId[i], sType[j], sId[j], convert(world, part, qN, bN) / (1 - FX_FEE));
     }
+    if (bN !== sN) cost /= 1 - FX_FEE;                     // what the buyer really paid, in the book state's money
     if (bType[i] === HOLDER.BUILDING) production.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost);
     else if (bType[i] === HOLDER.HOUSEHOLDS) households.noteBuy(ctx, bId[i], g, bQty[i], got, cost);
+    else if (bType[i] === HOLDER.TRADER && book.isService) traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost, true);
   }
   for (let j = 0; j < nS; j++) {
     if (!(sGot[j] > 0)) continue;
@@ -261,11 +273,13 @@ export function settleBook(ctx, book, price) {
   }
   if (book.isService) return;
 
-  // Goods: out of the sellers' held stock, into use or into the treasury's stores.
+  // Goods: out of the sellers' held stock (buildings, or trade sectors selling landed goods), into use, into the
+  // treasury's stores, or (trade sectors buying for a route) kept in the source stock as route.waiting (no `used`).
   for (let j = 0; j < nS; j++) {
     if (!(sGot[j] > 0)) continue;
-    if (sType[j] !== HOLDER.BUILDING) throw new Error(`clearing: seller type ${sType[j]} holds no stock in Phase 1`);
-    stocks.takeHeld(world, tables, world.buildings[sId[j]], g, sGot[j]);
+    if (sType[j] === HOLDER.BUILDING) stocks.takeHeld(world, tables, world.buildings[sId[j]], g, sGot[j]);
+    else if (sType[j] === HOLDER.TRADER) traders.takeTraderHeld(world, sId[j], s, g, sGot[j]);
+    else throw new Error(`clearing: seller type ${sType[j]} holds no stock`);
   }
   const k = sold / bought;
   const cell = at(world, s, g);
@@ -273,7 +287,10 @@ export function settleBook(ctx, book, price) {
     if (!(bGot[i] > 0)) continue;
     const units = bGot[i] * k;
     if (bType[i] === HOLDER.TREASURY) stocks.addStore(world, s, g, units);
-    else world.flows.used[cell] += units;
+    else if (bType[i] === HOLDER.TRADER) {
+      const cost = units * price / (holderNation(world, HOLDER.TRADER, bId[i]) === sN ? 1 : 1 - FX_FEE);
+      traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], units, cost, false);
+    } else world.flows.used[cell] += units;
   }
 }
 
@@ -351,9 +368,11 @@ export function clearGood(ctx, book, s, g) {
   const i = at(world, s, g);
   book.reset(s, g, false);
   production.postSells(ctx, book, s, g);
+  traders.postSells(ctx, book, s, g);          // 2.ii(b) landed goods, offered in full (Phase 2)
   production.postBuys(ctx, book, s, g, false);
   households.postBuys(ctx, book, s, g);
   stores.postBuys(ctx, book, s, g);
+  traders.postBuys(ctx, book, s, g);           // 2.iv(b) route orders at their source state (Phase 2)
   const base = ctx.tables.goods.rows[g].basePrice ?? 1;
   clearBook(ctx, book, { price: world.markets.price[i], base });
   settleBook(ctx, book, world.markets.price[i]);

@@ -13,6 +13,7 @@
 //   "repeatSeeds": 1,                    // the first N seeds are run twice; traces must be identical
 //   "ledger": "phase1",                  // ledger checks: "phase1" (PHASE1_CHECKS; default without a probe) or "default"
 //   "measure": { "settle": {...}, "shock": {...}, "ration": true },   // Phase 1 measures (lib/phase1.js)
+//   "noTrade": true,                     // Phase 1 samples: trade sector cash starts at 0 (kept by the owners)
 //   "show": ["price.settle.worst"],      // extra summary values printed per seed in the report
 //   "checks": [ { "id": "ledger", "metric": "ledger.breaks", "max": 0 }, ... ]
 // }

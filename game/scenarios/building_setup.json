@@ -1,0 +1,92 @@
+{
+  "about": "Starting overrides and building ops. The t5_a1 mill is pinned at half run for 10 weeks: wages = wageWeek 6.923 x capacity (620 jobs, less idle decay, paid before this week decays) x 0.5 (buildings.md s.1). A new 100-job farm in t5_a2, the t5_a2 wagons removed, cloth in t5_a1 starts at 60 (1.5x base) with 200 cloth held by the mill, and t5_a0 households start with 20,000 more cash. Checks: the pinned wage formula, the half-way price step (cloth is short everywhere, so the target is the 1.75x ceiling: 60 -> 65), and that cash set at the start is part of the money total. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "add",
+        "id": "t5_a2:farm2",
+        "type": "farm",
+        "state": "t5_a2",
+        "capacity": 100
+      },
+      {
+        "op": "remove",
+        "id": "t5_a2:wagons"
+      },
+      {
+        "op": "run",
+        "id": "t5_a1:mill",
+        "run": 0.5,
+        "weeks": 10
+      }
+    ],
+    "stocks": [
+      {
+        "state": "t5_a1",
+        "good": "cloth",
+        "qty": 200,
+        "owner": "t5_a1:mill"
+      }
+    ],
+    "set": {
+      "markets.price[state=t5_a1][good=cloth]": 60,
+      "households.cash[t5_a0]": 95000,
+      "nations.ownersCash[t5_a]": 400000,
+      "trade.cash[t5_a]": 0,
+      "trade.cash[t5_b]": 0,
+      "nations.ownersCash[t5_b]": 400000
+    }
+  },
+  "events": [
+    {
+      "week": 20,
+      "buildings": [
+        {
+          "op": "level",
+          "id": "t5_a2:farm2",
+          "capacity": 50
+        }
+      ]
+    }
+  ],
+  "print": {
+    "every": "monthly",
+    "fields": [
+      {
+        "path": "buildings[t5_a1:mill].run",
+        "label": "mill run"
+      },
+      {
+        "path": "buildings[t5_a1:mill].acct.wages",
+        "label": "mill wages"
+      },
+      {
+        "path": "markets.price[t5_a1][cloth]",
+        "label": "cloth p"
+      },
+      {
+        "path": "stocks.qty[t5_a1][cloth]",
+        "label": "cloth stock"
+      },
+      {
+        "path": "buildings[t5_a2:farm2].capacity",
+        "label": "farm2 cap"
+      },
+      {
+        "path": "money.total",
+        "label": "money"
+      }
+    ]
+  },
+  "expect": [
+    "buildings[t5_a1:mill].run == 0.5 from week 0 to week 9",
+    "buildings[t5_a1:mill].acct.wages == 6.923076923076923 * buildings[t5_a1:mill].capacity@2 * 0.5 at week 3",
+    "markets.price[t5_a1][cloth] == (start + 1.75*base) / 2 at week 0",
+    "buildings[t5_a2:farm2].built == 50 at week 20",
+    "money.total == 1172500 always"
+  ]
+}

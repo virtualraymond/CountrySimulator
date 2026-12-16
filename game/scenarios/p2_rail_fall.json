@@ -1,0 +1,21 @@
+{
+  "about": "Railway on one plains leg (markets.md s.3, world.md s.1): grain t5_a0 -> t5_a1. Road freight = bulk 1 x length 1 x terrain 1 x 1.00 haulage unit; rail = x 0.125 railfreight unit, so at equal service prices freight per unit falls 87.5%. Rail (8 levels = 800 goods a week) and a 4-job railway in t5_a0 (where the leg starts) come at week 20, the week of a route search; both service prices are set to base 2 that week for the equal-price check. Afterwards each service settles at its own running-cost floor (haulage 0.75 x base, railfreight 0.25 x base: the test railway's running cost, 0.09 x base, is under the general floor).",
+  "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
+  "events": [ { "week": 20,
+    "buildings": [ { "op": "add", "id": "t5_a0:railway", "type": "railway", "state": "t5_a0", "capacity": 4 } ],
+    "set": { "legs.railLevels[t5_a0-t5_a1]": 8, "services.price[t5_a0][railfreight]": 2, "services.price[t5_a0][haulage]": 2 } } ],
+  "print": { "every": [3, 7, 12, 16, 18, 19, 20, 21, 22, 25, 29, 33, 38, 42, 46, 51],
+    "fields": [ { "path": "services.price[t5_a0][haulage]", "label": "haulage" }, { "path": "services.price[t5_a0][railfreight]", "label": "railfr" },
+                { "path": "services.floor[t5_a0][haulage]", "label": "floor h" }, { "path": "services.floor[t5_a0][railfreight]", "label": "floor r" },
+                { "path": "route.freight[t5_a0>t5_a1:grain]", "label": "grain freight/u" },
+                { "path": "legs.used[t5_a0-t5_a1][0]", "label": "road used" }, { "path": "legs.used[t5_a0-t5_a1][3]", "label": "rail used" },
+                { "path": "markets.price[t5_a0][grain]", "label": "grain a0" }, { "path": "markets.price[t5_a1][grain]", "label": "grain a1" } ],
+    "reasons": { "kinds": ["freight"], "limit": 5 } },
+  "expect": [
+    { "name": "road: freight per unit = 1 haulage unit x posted price (week 19)", "expect": "route.freight[t5_a0>t5_a1:grain] == services.price[t5_a0][haulage]@18 at week 19" },
+    { "name": "rail: freight per unit = 0.125 railfreight unit x 2 (week 20)", "expect": "route.freight[t5_a0>t5_a1:grain] == 0.125*2 at week 20" },
+    { "name": "equal prices: freight falls 87.5%", "expect": "1 - route.freight[t5_a0>t5_a1:grain] / 2 == 0.875 at week 20" },
+    { "name": "market prices at year end: fall vs road at the same week's haulage price (diagnostic; history target 75-90%)", "expect": "1 - route.freight[t5_a0>t5_a1:grain] / services.price[t5_a0][haulage]@50 >= 0.75 at week 51" },
+    { "name": "rail traffic within 8 levels x 100", "expect": "legs.used[t5_a0-t5_a1][3] <= 800*(1+1e-9) always" },
+    { "name": "no goods or money leak", "expect": "ledger.breaks == 0 always" } ]
+}

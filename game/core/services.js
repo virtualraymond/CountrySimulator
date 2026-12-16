@@ -11,6 +11,7 @@ import { listServices } from './state.js';
 import * as clearing from './market/clearing.js';
 import * as production from './production.js';
 import * as households from './households_stub.js';
+import * as traders from './trade/traders.js';
 
 export { listServices };
 
@@ -45,8 +46,14 @@ export function serviceIndex(tables, id) {
   return m.get(id) ?? -1;
 }
 
-/** floorMult(tables, k) -> 0.7 for the freight services, else clearing.PRICE.FLOOR. */
-export function floorMult(tables, k) {
+/**
+ * floorMult(tables, k, world?, s?) -> world.services.floor[s,k] when the Phase 2 floors exist (legs.initLegs;
+ * freight recomputed at month end from the carriers' running cost, markets s.3.4); else 0.7 for the freight
+ * services and clearing.PRICE.FLOOR for the others.
+ */
+export function floorMult(tables, k, world = null, s = -1) {
+  const f = world?.services?.floor;
+  if (f && s >= 0) return f[s * nServicesOf(world) + k];
   return FREIGHT_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : clearing.PRICE.FLOOR;
 }
 
@@ -100,7 +107,7 @@ export function recordService(world, book, s, k) {
 export function updateServicePrice(ctx, s, k) {
   const { world, tables } = ctx;
   const i = atS(world, s, k), sv = world.services;
-  const base = sv.base[i], fm = floorMult(tables, k), cm = clearing.PRICE.CEIL;
+  const base = sv.base[i], fm = floorMult(tables, k, world, s), cm = clearing.PRICE.CEIL;
   const price = sv.price[i];
   sv.lastPrice[i] = price;
   const target = clearing.targetPrice(base, sv.demand[i], sv.supply[i], fm, cm, price);
@@ -128,6 +135,7 @@ export function clearService(ctx, book, s, k) {
   production.postServiceSells(ctx, book, s, k);
   production.postBuys(ctx, book, s, k, true);
   households.postServiceBuys(ctx, book, s, k);
+  traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: clearing.PRICE.CEIL });
   clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows
   recordService(world, book, s, k);

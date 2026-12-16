@@ -8,6 +8,7 @@ import { LedgerError } from './ledger.js';
 import { runProduction } from './stages/production.js';
 import { runClearing } from './stages/clearing.js';
 import { runHouseholds } from './stages/households.js';
+import { runFreightStage } from './stages/freight.js';
 import { COMMANDS } from './commands/index.js';
 
 const noop = () => {};
@@ -17,7 +18,7 @@ const noop = () => {};
 export const STAGES = Object.freeze([
   { id: 'production', cadence: 'weekly', phase: 1, run: runProduction },    // harvest and production, upkeep
   { id: 'labour', cadence: 'weekly', phase: 4, run: noop },        // wages and hiring
-  { id: 'freight', cadence: 'weekly', phase: 2, run: noop },       // freight and trade flows
+  { id: 'freight', cadence: 'weekly', phase: 2, run: runFreightStage }, // freight and trade flows
   { id: 'clearing', cadence: 'weekly', phase: 1, run: runClearing },      // state market clearing, inputs before outputs
   { id: 'households', cadence: 'weekly', phase: 1, run: runHouseholds },    // household buying
   { id: 'finance', cadence: 'weekly', phase: 3, run: noop },       // interest, repayments, defaults, confidence, panics

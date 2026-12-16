@@ -5,20 +5,73 @@
   "tables": "maps/testmodel",
   "startYear": 1836,
   "years": 1,
-  "seeds": [1],
+  "seeds": [
+    1
+  ],
   "repeatSeeds": 0,
+  "noTrade": true,
   "ledger": "phase1",
   "acts": [
-    { "week": 8, "kind": "set_output_mod", "nation": null, "args": { "state": "t5_b4", "good": "grain", "mult": 0.6 } },
-    { "week": 24, "kind": "set_output_mod", "nation": null, "args": { "state": "t5_b4", "good": "grain", "mult": 1 } }
+    {
+      "week": 8,
+      "kind": "set_output_mod",
+      "nation": null,
+      "args": {
+        "state": "t5_b4",
+        "good": "grain",
+        "mult": 0.6
+      }
+    },
+    {
+      "week": 24,
+      "kind": "set_output_mod",
+      "nation": null,
+      "args": {
+        "state": "t5_b4",
+        "good": "grain",
+        "mult": 1
+      }
+    }
   ],
-  "measure": { "shock": { "state": "t5_b4", "good": "grain", "start": 8, "end": 24 } },
-  "show": ["shock.p0", "shock.p4", "shock.peak", "shock.after26"],
+  "measure": {
+    "shock": {
+      "state": "t5_b4",
+      "good": "grain",
+      "start": 8,
+      "end": 24
+    }
+  },
+  "show": [
+    "shock.p0",
+    "shock.p4",
+    "shock.peak",
+    "shock.after26"
+  ],
   "checks": [
-    { "id": "ledger holds", "metric": "ledger.breaks", "max": 0 },
-    { "id": "ran every week", "metric": "run.completed", "equals": true },
-    { "id": "price rises 4 weeks", "metric": "shock.rising4", "equals": true },
-    { "id": "back within 10%", "metric": "shock.recover26", "max": 0.10 },
-    { "id": "golden trace", "metric": "golden.matches", "equals": true }
+    {
+      "id": "ledger holds",
+      "metric": "ledger.breaks",
+      "max": 0
+    },
+    {
+      "id": "ran every week",
+      "metric": "run.completed",
+      "equals": true
+    },
+    {
+      "id": "price rises 4 weeks",
+      "metric": "shock.rising4",
+      "equals": true
+    },
+    {
+      "id": "back within 10%",
+      "metric": "shock.recover26",
+      "max": 0.1
+    },
+    {
+      "id": "golden trace",
+      "metric": "golden.matches",
+      "equals": true
+    }
   ]
 }

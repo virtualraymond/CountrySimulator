@@ -1,0 +1,102 @@
+{
+  "about": "Embargo (markets.md s.5, player override): t5_a embargoes t5_b at week 26 (all goods, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks (blocked routes drop to 0 the same week; lots already shipped still land) and the price gap between the two states must open by at least the freight cost per unit.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "events": [
+    {
+      "week": 26,
+      "shock": {
+        "kind": "embargo",
+        "nation": "t5_a",
+        "against": "t5_b",
+        "weeks": 26
+      }
+    }
+  ],
+  "print": {
+    "every": [
+      3,
+      12,
+      20,
+      24,
+      25,
+      26,
+      27,
+      28,
+      30,
+      34,
+      38,
+      42,
+      46,
+      51
+    ],
+    "fields": [
+      {
+        "path": "markets.price[t5_b3][cotton]",
+        "label": "cotton b3"
+      },
+      {
+        "path": "markets.price[t5_a2][cotton]",
+        "label": "cotton a2"
+      },
+      {
+        "path": "route.flow[t5_b3>t5_a2:cotton]",
+        "label": "flow b3>a2"
+      },
+      {
+        "path": "route.bought[t5_b3>t5_a2:cotton]",
+        "label": "bought"
+      },
+      {
+        "path": "route.freight[t5_b3>t5_a2:cotton]",
+        "label": "freight/u"
+      },
+      {
+        "path": "stocks.inTransit[t5_a2][cotton]",
+        "label": "transit a2"
+      },
+      {
+        "path": "nations.goldNet[t5_a]",
+        "label": "goldNet a"
+      }
+    ],
+    "reasons": {
+      "kinds": [
+        "trade"
+      ],
+      "actor": "t5_a",
+      "target": "cotton",
+      "from": 24,
+      "to": 30,
+      "limit": 8
+    }
+  },
+  "expect": [
+    {
+      "name": "flow runs before the embargo",
+      "expect": "route.flow[t5_b3>t5_a2:cotton] > 50 at week 25"
+    },
+    {
+      "name": "blocked flow is 0 within 2 weeks (here: the same week) and stays 0",
+      "expect": "route.flow[t5_b3>t5_a2:cotton] == 0 from week 26 to week 51"
+    },
+    {
+      "name": "nothing bought for the blocked route while the embargo lasts",
+      "expect": "route.bought[t5_b3>t5_a2:cotton] == 0 from week 26 to week 51"
+    },
+    {
+      "name": "the other cross-border flow (grain t5_a2 -> t5_b4, run by t5_b) stops too",
+      "expect": "route.flow[t5_a2>t5_b4:grain] == 0 from week 26 to week 51"
+    },
+    {
+      "name": "gap opens by at least the freight per unit (week 25 freight) after the embargo",
+      "expect": "(markets.price[t5_a2][cotton] - markets.price[t5_b3][cotton]) - (markets.price[t5_a2][cotton]@25 - markets.price[t5_b3][cotton]@25) >= route.freight[t5_b3>t5_a2:cotton]@25 from week 26 by week 51"
+    },
+    {
+      "name": "no goods or money leak (goods in transit, money across the border)",
+      "expect": "ledger.breaks == 0 always"
+    }
+  ]
+}

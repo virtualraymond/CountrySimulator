@@ -1,0 +1,556 @@
+// Legs and freight (Phase 2, package A). The leg graph, which carrier serves each mode, freight units per
+// unit of goods by bulk, bulk class, terrain and mode, leg capacity, transit time and the freight floor.
+// Contract: core/trade/CONTRACTS.md. Spec: markets.md s.3, world.md s.1-3, goods.md s.1 and s.2.7.
+// Pure helpers marked DONE are fixed by the contract; the package A bodies follow them.
+
+import { listServices } from '../state.js';
+import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
+import { PRICE } from '../market/clearing.js';
+import { recipeOf } from '../production.js';
+import { wageWeek } from '../households_stub.js';
+
+/** Modes of a leg. Stable small ints (stored in Int8Array route leg lists). */
+export const MODE = Object.freeze({ ROAD: 0, RIVER: 1, CANAL: 2, RAIL: 3, COAST: 4, SEA: 5 });
+export const MODE_IDS = Object.freeze(['road', 'river', 'canal', 'rail', 'coast', 'sea']);
+
+/** Which freight service (services axis id) a mode buys, in the state where the leg starts (markets s.3.1). */
+export const MODE_SERVICE = Object.freeze(['haulage', 'haulage', 'haulage', 'railfreight', 'shipping', 'shipping']);
+
+/**
+ * Mode factors (world.md s.1, decided / PROVISIONAL D7). Freight units per unit of bulk per unit of leg length
+ * (sea: per sail week; coast: flat per unit of bulk, length ignored).
+ */
+export const MODE_FACTOR = Object.freeze({
+  road: 1.00, riverDown: 0.25, riverUp: 0.40, canal: 0.20, rail: 0.125,
+  seaSail: 0.06, seaSteam: 0.033, coastSail: 0.15, coastSteam: 0.10,
+});
+
+/** Terrain factors [road, rail] (world.md s.1, v2 column). rail null = no rail allowed. */
+export const TERRAIN = Object.freeze({
+  Plains: [1.0, 1.0], Steppe: [1.0, 1.0], Forest: [1.3, 1.3], Wetlands: [1.8, 2.0], Hills: [1.5, 1.7],
+  Highlands: [2.5, 3.0], MountainPass: [2.5, 3.5], MountainNoPass: [4.0, null],
+});
+
+/** Capacity in goods units a week (world.md s.1; goods.md s.2.7). Road unlimited. Rail and port per level. */
+export const CAPACITY = Object.freeze({ river: 40, canal: 60, railPerLevel: 100, portPerLevel: 40 });
+
+/** Transit weeks (markets s.3.5): legs per week by mode; sea = sail weeks (steam halves). */
+export const LEGS_PER_WEEK = Object.freeze({ road: 1, river: 2, canal: 2, rail: 4 });
+
+/** Bulk classes (goods.md s.1 badges). LOCAL never leaves its state; SELF (ships) pays no freight. */
+export const CLS = Object.freeze({ BULK: 0, GENERAL: 1, FINE: 2, LOCAL: 3, SELF: 4 });
+
+/**
+ * CLASS_MODE[cls][mode]: extra multiplier on freight units by bulk class and mode ("how much each carrier helps
+ * each class"). PROVISIONAL hook: all 1.0, so freight = bulk x length x terrain x mode exactly as decided
+ * (goods.md: classes set how many units a good needs through bulk, not which service carries it). Tune in build.
+ */
+export const CLASS_MODE = Object.freeze([
+  Object.freeze([1, 1, 1, 1, 1, 1]), Object.freeze([1, 1, 1, 1, 1, 1]), Object.freeze([1, 1, 1, 1, 1, 1]),
+]);
+
+/**
+ * bulkClassOf(row) -> CLS. DONE. row.bulkClass if given ('bulk'|'general'|'fine'|'local'), else from goods.md:
+ * row.local or a service -> LOCAL; id 'ships' or bulk null with sailsItself -> SELF; bulk >= 0.8 BULK;
+ * bulk <= 0.1 FINE; else GENERAL.
+ */
+export function bulkClassOf(row) {
+  const named = { bulk: CLS.BULK, general: CLS.GENERAL, fine: CLS.FINE, local: CLS.LOCAL, self: CLS.SELF };
+  if (typeof row.bulkClass === 'string' && row.bulkClass in named) return named[row.bulkClass];
+  if (row.local === true || row.kind === 'freight' || row.kind === 'service') return CLS.LOCAL;
+  if (row.id === 'ships') return CLS.SELF;
+  if (typeof row.bulk !== 'number') return CLS.LOCAL;
+  if (row.bulk >= 0.8) return CLS.BULK;
+  if (row.bulk <= 0.1) return CLS.FINE;
+  return CLS.GENERAL;
+}
+
+/**
+ * goodFreight(tables) -> { bulk: Float64Array(nGoods), cls: Int8Array(nGoods) } (cached per tables). DONE.
+ * bulk 0 for LOCAL and SELF goods.
+ */
+const gfCache = new WeakMap();
+export function goodFreight(tables) {
+  let r = gfCache.get(tables);
+  if (r) return r;
+  const rows = tables.goods.rows;
+  const cls = Int8Array.from(rows, bulkClassOf);
+  const bulk = Float64Array.from(rows, (row, g) => (cls[g] >= CLS.LOCAL ? 0 : row.bulk));
+  r = { bulk, cls };
+  gfCache.set(tables, r);
+  return r;
+}
+
+/**
+ * terrainFactors(legRow) -> [road, rail|null]. DONE. Aurelith rows carry roadFactor / railFactor (pass false and
+ * terrain Mountain: rail null); test maps carry a numeric terrain used for both; a string terrain uses TERRAIN.
+ */
+export function terrainFactors(legRow) {
+  if (typeof legRow.roadFactor === 'number') {
+    const noRail = /mountain/i.test(String(legRow.terrain)) && legRow.pass === false;
+    return [legRow.roadFactor, noRail ? null : legRow.railFactor];
+  }
+  if (typeof legRow.terrain === 'number') return [legRow.terrain, legRow.terrain];
+  return TERRAIN[legRow.terrain] ?? TERRAIN.Plains;
+}
+
+/**
+ * freightUnits(bulk, cls, mode, { length = 1, terrain = [1, 1], downstream = true, steam = false, sailWeeks = 0 })
+ * -> freight units (of the mode's service) to move ONE unit of a good over one leg. DONE.
+ *   road  bulk x length x terrainRoad x 1.00
+ *   river bulk x length x terrainRoad x (0.25 down | 0.40 up)
+ *   canal bulk x length x terrainRoad x 0.20
+ *   rail  bulk x length x terrainRail x 0.125      (terrainRail null -> Infinity: no rail)
+ *   coast bulk x (0.15 | 0.10 steam port)            (length and terrain ignored)
+ *   sea   bulk x sailWeeks x (0.06 | 0.033 steam)
+ * times CLASS_MODE[cls][mode]. LOCAL -> Infinity (cannot leave); SELF -> 0.
+ * Check (markets worked example 3): grain bulk 1.0 Highlands + Hills + Plains by road = 5.0; by rail 0.71.
+ */
+export function freightUnits(bulk, cls, mode, { length = 1, terrain = [1, 1], downstream = true, steam = false, sailWeeks = 0 } = {}) {
+  if (cls === CLS.LOCAL) return Infinity;
+  if (cls === CLS.SELF) return 0;
+  const k = CLASS_MODE[cls]?.[mode] ?? 1;
+  switch (mode) {
+    case MODE.ROAD: return bulk * length * terrain[0] * MODE_FACTOR.road * k;
+    case MODE.RIVER: return bulk * length * terrain[0] * (downstream ? MODE_FACTOR.riverDown : MODE_FACTOR.riverUp) * k;
+    case MODE.CANAL: return bulk * length * terrain[0] * MODE_FACTOR.canal * k;
+    case MODE.RAIL: return terrain[1] == null ? Infinity : bulk * length * terrain[1] * MODE_FACTOR.rail * k;
+    case MODE.COAST: return bulk * (steam ? MODE_FACTOR.coastSteam : MODE_FACTOR.coastSail) * k;
+    case MODE.SEA: return bulk * sailWeeks * (steam ? MODE_FACTOR.seaSteam : MODE_FACTOR.seaSail) * k;
+    default: throw new Error(`legs: unknown mode ${mode}`);
+  }
+}
+
+/**
+ * transitWeeks(legModes: number[], sailWeeks = 0, steam = false) -> whole weeks, at least 1. DONE.
+ * road 1 per leg; river and canal 1 per 2 legs; rail 1 per 4 legs (each group rounded up separately); coast 0;
+ * sea = sail weeks (steam halves, rounded up).
+ */
+export function transitWeeks(legModes, sailWeeks = 0, steam = false) {
+  let road = 0, water = 0, rail = 0;
+  for (const m of legModes) {
+    if (m === MODE.ROAD) road++;
+    else if (m === MODE.RIVER || m === MODE.CANAL) water++;
+    else if (m === MODE.RAIL) rail++;
+  }
+  const sea = sailWeeks > 0 ? Math.ceil(steam ? sailWeeks / 2 : sailWeeks) : 0;
+  return Math.max(1, road + Math.ceil(water / LEGS_PER_WEEK.river) + Math.ceil(rail / LEGS_PER_WEEK.rail) + sea);
+}
+
+// ---- package A (filled) ----
+
+/** Sail weeks of one sea hop between two Aurelith ports (PROVISIONAL until a sea_legs table: world.md s.2). */
+export const SEA_WEEKS_PER_HOP = 1;
+/** Building type that makes shipping and sets coast capacity (40 goods a week per level). */
+export const PORT_TYPE = 'port';
+/** Weekly coast (port handling) capacity per port level. */
+export const portCapacity = (levels) => CAPACITY.portPerLevel * levels;
+
+const NM = 6; // modes per leg in world.legs.used / full
+
+/**
+ * River direction of a leg: +1 navigable downstream from -> to, -1 downstream to -> from, 0 not navigable.
+ * Test maps: modes include 'river' (+1, or row.riverDir). Aurelith: river text '(navigable)'; direction from
+ * row.riverDir if given, else toward the endpoint with a sea zone (the mouth), else +1 (PROVISIONAL: no rivers
+ * table in data yet; map.md s.10 has the source-to-mouth order).
+ */
+function riverOf(row, sFrom, sTo) {
+  if (Array.isArray(row.modes)) return row.modes.includes('river') ? (row.riverDir === -1 ? -1 : 1) : 0;
+  if (typeof row.river !== 'string' || !/\(navigable\)/i.test(row.river)) return 0;
+  if (row.riverDir === -1 || row.riverDir === 1) return row.riverDir;
+  const za = sFrom.seaZone != null, zb = sTo.seaZone != null;
+  return za && !zb ? -1 : 1;
+}
+
+const graphCache = new WeakMap();
+/**
+ * legGraph(tables) -> static leg graph (cached per tables; never saved).
+ * { n, ids: string[], from: Int32Array, to: Int32Array, length: Float64Array, road: Float64Array,
+ *   rail: Float64Array (NaN = no rail), river: Int8Array (0 none, +1 navigable downstream from->to, -1 upstream),
+ *   pass: Uint8Array, canalSite: Uint8Array, border: Uint8Array (states of different nations),
+ *   seaZone: Int32Array(nStates) (-1 inland; zones numbered in order of first appearance in states rows),
+ *   zones: string[], harbour: Uint8Array(nStates),
+ *   adjStart: Int32Array(nStates + 1), adjLeg: Int32Array, adjTo: Int32Array }   (CSR, both directions, leg row order)
+ * Length: row.length, default 1 (an average land leg). Test maps: modes without 'rail' -> rail NaN; 'canal' -> canal site.
+ */
+export function legGraph(tables) {
+  let g = graphCache.get(tables);
+  if (g) return g;
+  const S = tables.states.rows, nS = S.length;
+  const rows = tables.legs?.rows ?? [];
+  const n = rows.length;
+  const from = new Int32Array(n), to = new Int32Array(n), length = new Float64Array(n), road = new Float64Array(n);
+  const rail = new Float64Array(n), river = new Int8Array(n), pass = new Uint8Array(n), canalSite = new Uint8Array(n);
+  const border = new Uint8Array(n);
+  const ids = rows.map((r) => r.id);
+  const nationOf = (s) => S[s].nation;
+  rows.forEach((r, l) => {
+    const a = tables.states.index.get(r.from), b = tables.states.index.get(r.to);
+    if (a === undefined || b === undefined) throw new Error(`legs: leg "${r.id}" names an unknown state`);
+    from[l] = a; to[l] = b;
+    length[l] = typeof r.length === 'number' ? r.length : 1;
+    const [tr, tl] = terrainFactors(r);
+    road[l] = tr;
+    rail[l] = tl == null || (Array.isArray(r.modes) && !r.modes.includes('rail')) ? NaN : tl;
+    river[l] = riverOf(r, S[a], S[b]);
+    pass[l] = r.pass === true ? 1 : 0;
+    canalSite[l] = (Array.isArray(r.modes) && r.modes.includes('canal')) || (r.canalSite != null && r.canalSite !== false) ? 1 : 0;
+    border[l] = typeof r.border === 'boolean' ? (r.border ? 1 : 0) : (nationOf(a) !== nationOf(b) ? 1 : 0);
+  });
+  const zones = [], seaZone = new Int32Array(nS).fill(-1), harbour = new Uint8Array(nS);
+  S.forEach((row, s) => {
+    harbour[s] = typeof row.harbour === 'number' ? row.harbour : 0;
+    const z = row.seaZone;
+    if (typeof z === 'number') seaZone[s] = z;
+    else if (typeof z === 'string' && z) {
+      let i = zones.indexOf(z);
+      if (i < 0) { i = zones.length; zones.push(z); }
+      seaZone[s] = i;
+    }
+  });
+  const adjStart = new Int32Array(nS + 1);
+  for (let l = 0; l < n; l++) { adjStart[from[l] + 1]++; adjStart[to[l] + 1]++; }
+  for (let s = 0; s < nS; s++) adjStart[s + 1] += adjStart[s];
+  const fill = adjStart.slice(0, nS), adjLeg = new Int32Array(2 * n), adjTo = new Int32Array(2 * n);
+  for (let l = 0; l < n; l++) {
+    let j = fill[from[l]]++; adjLeg[j] = l; adjTo[j] = to[l];
+    j = fill[to[l]]++; adjLeg[j] = l; adjTo[j] = from[l];
+  }
+  g = Object.freeze({ n, ids, from, to, length, road, rail, river, pass, canalSite, border, seaZone, zones, harbour,
+    adjStart, adjLeg, adjTo });
+  graphCache.set(tables, g);
+  return g;
+}
+
+/**
+ * initLegs(world, tables): adds world.legs (saved), and world.services.floor when missing.
+ * world.legs = { railLevels: Float64Array(nLegs) (from legs rows railLevels, default 0), canal: Uint8Array (rows
+ *   canal true, or test-map modes 'canal'), closed: Uint8Array (player override 'close_leg'),
+ *   used: Float64Array(nLegs * 6), full: Uint8Array(nLegs * 6),
+ *   portUsed: Float64Array(nStates) (coast handling booked this week at each port), portFull: Uint8Array(nStates) }.
+ * world.services.floor: Float64Array(nStates x nServices), 0.7 for the freight services, PRICE.FLOOR otherwise.
+ */
+export function initLegs(world, tables) {
+  const G = legGraph(tables), rows = tables.legs?.rows ?? [], nS = world.dims.nStates;
+  const railLevels = Float64Array.from(rows, (r) => (typeof r.railLevels === 'number' ? r.railLevels : 0));
+  const canal = Uint8Array.from(rows, (r) => (r.canal === true || (Array.isArray(r.modes) && r.modes.includes('canal')) ? 1 : 0));
+  world.legs = {
+    railLevels, canal, closed: new Uint8Array(G.n),
+    used: new Float64Array(G.n * NM), full: new Uint8Array(G.n * NM),
+    portUsed: new Float64Array(nS), portFull: new Uint8Array(nS),
+  };
+  if (!world.services.floor) {
+    const list = listServices(tables), nK = list.length;
+    const floor = new Float64Array(nS * nK);
+    for (let s = 0; s < nS; s++) for (let k = 0; k < nK; k++) {
+      floor[s * nK + k] = FREIGHT_SERVICES.includes(list[k].id) ? FREIGHT_FLOOR : PRICE.FLOOR;
+    }
+    world.services.floor = floor;
+  }
+}
+
+/**
+ * ports(world, tables) -> { levels: Float64Array(nStates), steam: Uint8Array(nStates) }: port building levels per
+ * state (capacity of PORT_TYPE buildings) and whether any of them runs a steam method (method id without 'sail';
+ * test-model ports have no method: sail). Scanned on call (buildings change).
+ */
+export function ports(world, tables) {
+  const nS = world.dims.nStates, levels = new Float64Array(nS), steam = new Uint8Array(nS);
+  for (const b of world.buildings) {
+    if (b.type !== PORT_TYPE || !(b.capacity > 0)) continue;
+    levels[b.state] += b.capacity;
+    if (typeof b.method === 'string' && !/sail/i.test(b.method)) steam[b.state] = 1;
+  }
+  return { levels, steam };
+}
+
+/**
+ * legCapacity(world, tables, l, mode) -> goods units a week.
+ * Land modes (l = leg index): road Infinity; river 40 if navigable; canal 60 if world.legs.canal[l]; rail
+ * 100 x railLevels[l] (0 where rail is not allowed); closed leg 0 for every mode.
+ * COAST: l = the PORT STATE index -> 40 x its port levels. SEA: Infinity (the coast leg binds).
+ */
+export function legCapacity(world, tables, l, mode) {
+  if (mode === MODE.SEA) return Infinity;
+  if (mode === MODE.COAST) return portCapacity(ports(world, tables).levels[l]);
+  const G = legGraph(tables), L = world.legs;
+  if (L?.closed[l]) return 0;
+  switch (mode) {
+    case MODE.ROAD: return Infinity;
+    case MODE.RIVER: return G.river[l] !== 0 ? CAPACITY.river : 0;
+    case MODE.CANAL: return L?.canal[l] ? CAPACITY.canal : 0;
+    case MODE.RAIL: return Number.isNaN(G.rail[l]) ? 0 : CAPACITY.railPerLevel * (L ? L.railLevels[l] : 0);
+    default: throw new Error(`legs: unknown mode ${mode}`);
+  }
+}
+
+/** servicePrice(world, tables, s, mode) -> price of the mode's freight service in state s (Infinity if absent). */
+function servicePrice(world, tables, s, mode) {
+  const k = serviceIndex(tables, MODE_SERVICE[mode]);
+  if (k < 0) return Infinity;
+  return world.services.price[s * nServicesOf(world) + k];
+}
+
+/**
+ * modeUnits(world, tables, l, mode, fromState, bulk, cls, steam) -> freight units for one unit of goods, or
+ * Infinity when the mode is absent on the leg (not navigable, no canal, no rail level, closed).
+ * COAST: l = port state; SEA: one hop of SEA_WEEKS_PER_HOP sail weeks from port fromState.
+ */
+function modeUnits(world, tables, l, mode, fromState, bulk, cls, steam = false) {
+  if (mode === MODE.COAST) return freightUnits(bulk, cls, mode, { steam });
+  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks: SEA_WEEKS_PER_HOP, steam });
+  if (!(legCapacity(world, tables, l, mode) > 0)) return Infinity;
+  const G = legGraph(tables);
+  const downstream = (fromState === G.from[l]) === (G.river[l] > 0);
+  const terrain = [G.road[l], Number.isNaN(G.rail[l]) ? null : G.rail[l]];
+  return freightUnits(bulk, cls, mode, { length: G.length[l], terrain, downstream });
+}
+
+/**
+ * legCost(world, tables, l, mode, fromState, bulk, cls) -> money per unit of goods in fromState's currency,
+ * = freightUnits(...) x services.price[fromState, MODE_SERVICE[mode]]. Infinity when the mode is absent.
+ * COAST: l = port state (steam rate if that port runs a steam method); SEA: l ignored, one hop from port fromState.
+ */
+export function legCost(world, tables, l, mode, fromState, bulk, cls) {
+  const steam = mode >= MODE.COAST ? ports(world, tables).steam[fromState] === 1 : false;
+  const u = modeUnits(world, tables, l, mode, fromState, bulk, cls, steam);
+  if (u === Infinity) return Infinity;
+  if (u === 0) return 0;
+  return u * servicePrice(world, tables, fromState, mode);
+}
+
+/**
+ * cheapestPaths(world, tables, cls, maxLegs = 8) -> { cost: Float64Array(nS*nS), prevLeg: Int32Array(nS*nS),
+ * prevMode: Int8Array(nS*nS), prevFrom: Int32Array(nS*nS) }, index src * nS + dst.
+ * Cost per unit of bulk (bulk 1) from every source to every state within maxLegs hops, in the DESTINATION's currency
+ * (each leg's cost at its start state's price x par[start nation], summed in gold, / par[dst nation]: the same as
+ * tariffs.fxRate per leg). On each land leg the cheapest mode with capacity (a mode full last week stays a
+ * choice: allocateCapacity sends the overflow by road); ties to the lower mode. Sea hop between two ports with free coast capacity (one hop): coast at
+ * the departing port + SEA_WEEKS_PER_HOP sail weeks at the departing port + coast at the arriving port; encoded
+ * prevLeg = -1, prevMode = SEA. Bellman-Ford with maxLegs rounds, strict improvement only, edges in dense order
+ * (lower leg index wins ties): deterministic. Unreachable: cost Infinity, prevLeg -1, prevMode -1.
+ * pathOf(paths, nS, src, dst) turns the arrays into route lists.
+ */
+export function cheapestPaths(world, tables, cls, maxLegs = 8) {
+  const G = legGraph(tables), nS = world.dims.nStates, L = world.legs;
+  const par = world.nations.par, nationOf = world.states.nation;
+  const gold = (s) => (par ? par[nationOf[s]] : 1);
+  // Edge costs (in gold) per CSR entry, both directions.
+  const nE = G.adjLeg.length, eCost = new Float64Array(nE).fill(Infinity), eMode = new Int8Array(nE).fill(-1);
+  for (let u = 0; u < nS; u++) {
+    for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
+      const l = G.adjLeg[j];
+      if (L?.closed[l]) continue;
+      for (let m = MODE.ROAD; m <= MODE.RAIL; m++) {
+        // A mode full last week stays a choice (integration fix): allocateCapacity sends the overflow by road and
+        // traders buy that part from haulage. Skipping it moved every route off a full railway at the next search
+        // and back a month later (a monthly flip-flop at capacity).
+        const c = legCost(world, tables, l, m, u, 1, cls) * gold(u);
+        if (c < eCost[j]) { eCost[j] = c; eMode[j] = m; }
+      }
+    }
+  }
+  // Sea hops: ports with coast capacity free last week.
+  const P = ports(world, tables), portList = [];
+  for (let s = 0; s < nS; s++) if (G.seaZone[s] >= 0 && P.levels[s] > 0 && !L?.portFull[s]) portList.push(s);
+  const seaOut = new Float64Array(nS).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
+  for (const p of portList) {
+    seaOut[p] = (legCost(world, tables, p, MODE.COAST, p, 1, cls) + legCost(world, tables, -1, MODE.SEA, p, 1, cls)) * gold(p);
+    coastIn[p] = legCost(world, tables, p, MODE.COAST, p, 1, cls) * gold(p);
+  }
+  const cost = new Float64Array(nS * nS).fill(Infinity);
+  const prevLeg = new Int32Array(nS * nS).fill(-1), prevMode = new Int8Array(nS * nS).fill(-1);
+  const prevFrom = new Int32Array(nS * nS).fill(-1);
+  const cur = new Float64Array(nS), nxt = new Float64Array(nS);
+  for (let src = 0; src < nS; src++) {
+    const o = src * nS;
+    cur.fill(Infinity); cur[src] = 0;
+    for (let round = 0; round < maxLegs; round++) {
+      nxt.set(cur);
+      let changed = false;
+      for (let u = 0; u < nS; u++) {
+        const cu = cur[u];
+        if (cu === Infinity) continue;
+        for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
+          const v = G.adjTo[j], c = cu + eCost[j];
+          if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = G.adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; changed = true; }
+        }
+        if (seaOut[u] !== Infinity) {
+          for (const v of portList) {
+            if (v === u) continue;
+            const c = cu + seaOut[u] + coastIn[v];
+            if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = -1; prevMode[o + v] = MODE.SEA; prevFrom[o + v] = u; changed = true; }
+          }
+        }
+      }
+      cur.set(nxt);
+      if (!changed) break;
+    }
+    for (let d = 0; d < nS; d++) cost[o + d] = cur[d] === Infinity ? Infinity : cur[d] / gold(d);
+  }
+  return { cost, prevLeg, prevMode, prevFrom };
+}
+
+/**
+ * pathOf(paths, nS, src, dst) -> { legs: number[], dir: number[], modes: number[], buyAt: number[] } | null.
+ * Route lists source to destination. Land step: legs[i] = leg index, dir +1 from->to / -1 to->from, modes[i] the
+ * planned mode, buyAt[i] = the leg's start state. A sea hop becomes three steps: COAST (legs[i] = departing port,
+ * buyAt that port), SEA (legs[i] = -1, buyAt the departing port), COAST (legs[i] = arriving port, buyAt it); dir 0.
+ * null when unreachable; empty lists when src === dst.
+ */
+export function pathOf(paths, nS, src, dst, tables = null) {
+  if (paths.cost[src * nS + dst] === Infinity) return null;
+  const G = tables ? legGraph(tables) : null;
+  const steps = [];
+  for (let v = dst, guard = 0; v !== src; guard++) {
+    if (guard > nS) throw new Error('legs: path loop');
+    const i = src * nS + v, u = paths.prevFrom[i], l = paths.prevLeg[i], m = paths.prevMode[i];
+    if (m === MODE.SEA) {
+      steps.push([v, 0, MODE.COAST, v], [-1, 0, MODE.SEA, u], [u, 0, MODE.COAST, u]);
+    } else {
+      const dir = G ? (G.from[l] === u ? 1 : -1) : 0;
+      steps.push([l, dir, m, u]);
+    }
+    v = u;
+  }
+  steps.reverse();
+  return { legs: steps.map((x) => x[0]), dir: steps.map((x) => x[1]), modes: steps.map((x) => x[2]), buyAt: steps.map((x) => x[3]) };
+}
+
+/** Coast ports a route uses: legs[i] where modes[i] === COAST, else route.sea.port when set. */
+function routePorts(route) {
+  const out = [];
+  const modes = route.modes ?? [];
+  for (let i = 0; i < modes.length; i++) if (modes[i] === MODE.COAST) out.push(route.legs[i]);
+  if (!out.length && route.sea && route.sea.port >= 0) out.push(route.sea.port);
+  return out;
+}
+
+/**
+ * allocateCapacity(world, tables, routes) -> void.
+ * 1. Closed legs: a route over a closed leg gets order 0.
+ * 2. Coast: requests (route.order) per port; over 40 x levels every route there is cut to the same share
+ *    (the goods wait); world.legs.portUsed / portFull.
+ * 3. Land: requests per leg x planned mode (river / canal / rail); over capacity every route gets the same share
+ *    on that mode and the rest goes by ROAD. Writes route.legMode (Int8Array: planned mode, ROAD when the share is 0)
+ *    and route.legShare (Float64Array: share of the order on legMode; the rest by road), world.legs.used (both
+ *    parts), world.legs.full (requests > capacity). One 'freight' reason per leg x mode (port: actor state) when
+ *    `full` changes, amount = overflow to road (or goods waiting at the port).
+ * Route lists as pathOf: modes[i] COAST -> legs[i] = port state; SEA -> skipped.
+ */
+export function allocateCapacity(world, tables, routes, reason = null) {
+  const L = world.legs, G = legGraph(tables), nS = world.dims.nStates;
+  const P = ports(world, tables);
+  L.used.fill(0); L.portUsed.fill(0);
+  const say = typeof reason === 'function' ? reason : () => {};
+  // 1. closed legs
+  for (const r of routes) {
+    if (!(r.order > 0)) continue;
+    const modes = r.modes ?? [];
+    for (let i = 0; i < modes.length; i++) if (modes[i] <= MODE.RAIL && L.closed[r.legs[i]]) { r.order = 0; break; }
+  }
+  // 2. coast
+  const portReq = new Float64Array(nS);
+  for (const r of routes) if (r.order > 0) for (const p of routePorts(r)) portReq[p] += r.order;
+  const portShare = new Float64Array(nS).fill(1);
+  for (let p = 0; p < nS; p++) {
+    const cap = portCapacity(P.levels[p]), req = portReq[p];
+    const full = req > cap ? 1 : 0;
+    if (full) portShare[p] = cap / req;
+    if (full !== L.portFull[p]) {
+      L.portFull[p] = full;
+      say({ kind: 'freight', actor: { type: 'state', id: tables.states.rows[p].id }, act: full ? 'full' : 'free',
+        target: { type: 'mode', id: 'coast' }, amount: full ? req - cap : 0 });
+    }
+  }
+  for (const r of routes) {
+    if (!(r.order > 0)) continue;
+    let sh = 1;
+    for (const p of routePorts(r)) sh = Math.min(sh, portShare[p]);
+    r.order *= sh;
+    for (const p of routePorts(r)) L.portUsed[p] += r.order;
+  }
+  // 3. land
+  const req = new Float64Array(G.n * NM);
+  for (const r of routes) {
+    if (!(r.order > 0)) continue;
+    const modes = r.modes ?? [];
+    for (let i = 0; i < modes.length; i++) if (modes[i] > MODE.ROAD && modes[i] <= MODE.RAIL) req[r.legs[i] * NM + modes[i]] += r.order;
+  }
+  const share = new Float64Array(G.n * NM).fill(1);
+  for (let l = 0; l < G.n; l++) {
+    for (let m = MODE.RIVER; m <= MODE.RAIL; m++) {
+      const i = l * NM + m, q = req[i];
+      const cap = legCapacity(world, tables, l, m);
+      const full = q > cap ? 1 : 0;
+      if (full) share[i] = cap / q;
+      if (full !== L.full[i]) {
+        L.full[i] = full;
+        say({ kind: 'freight', actor: { type: 'leg', id: G.ids[l] }, act: full ? 'full' : 'free',
+          target: { type: 'mode', id: MODE_IDS[m] }, amount: full ? q - cap : 0 });
+      }
+    }
+  }
+  for (const r of routes) {
+    const modes = r.modes ?? [], n = modes.length;
+    r.legMode = new Int8Array(n);
+    r.legShare = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const m = modes[i];
+      if (m > MODE.RAIL || m === MODE.ROAD) {
+        r.legMode[i] = m; r.legShare[i] = 1;
+        if (m === MODE.ROAD && r.order > 0) L.used[r.legs[i] * NM + MODE.ROAD] += r.order;
+        continue;
+      }
+      const l = r.legs[i], sh = share[l * NM + m];
+      r.legMode[i] = sh > 0 ? m : MODE.ROAD;
+      r.legShare[i] = sh > 0 ? sh : 1;
+      if (r.order > 0) {
+        L.used[l * NM + m] += r.order * sh;
+        L.used[l * NM + MODE.ROAD] += r.order * (1 - sh);
+      }
+    }
+  }
+}
+
+/**
+ * runningCostFloor(world, tables, s, k) -> floor multiplier of base for freight service k in state s.
+ * Carriers = buildings in s with capacity > 0 whose recipe outputs service k. Running cost per unit at full use
+ * = sum over carriers of capacity x (wages of staff and upkeep staff + method inputs and upkeep materials at s's
+ * prices) / sum of capacity x output per capacity; divided by services.base[s,k] and clamped to
+ * [PRICE.FLOOR, 0.999 x PRICE.CEIL]. No carrier in s -> FREIGHT_FLOOR (0.7). Method inputs (fodder, coal) count as
+ * running materials beside the upkeep materials (markets s.3.4 "wages + upkeep materials").
+ */
+export function runningCostFloor(world, tables, s, k) {
+  const nK = nServicesOf(world), nG = world.dims.nGoods;
+  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * nK + it.idx]);
+  let cost = 0, out = 0;
+  for (const b of world.buildings) {
+    if (b.state !== s || !(b.capacity > 0)) continue;
+    const r = recipeOf(tables, b);
+    const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    if (!o || !(o.perCap > 0)) continue;
+    let c = 0;
+    for (const x of r.staff) c += wageWeek(world, tables, s, x.prof) * x.perCap;
+    for (const x of r.upkeepStaff) c += wageWeek(world, tables, s, x.prof) * x.perCap;
+    for (const x of r.inputs) c += price(x.item) * x.perCap;
+    for (const x of r.upkeepGoods) c += price(x.item) * x.perCap;
+    cost += c * b.capacity;
+    out += o.perCap * b.capacity;
+  }
+  const base = world.services.base[s * nK + k];
+  if (!(out > 0) || !(base > 0)) return FREIGHT_FLOOR;
+  return Math.min(PRICE.CEIL * 0.999, Math.max(PRICE.FLOOR, cost / out / base));
+}
+
+/** monthEnd(ctx): recompute world.services.floor[s,k] for the three freight services (runningCostFloor). */
+export function monthEnd(ctx) {
+  const { world, tables } = ctx;
+  if (!world.services.floor) initLegs(world, tables);
+  const nS = world.dims.nStates, nK = nServicesOf(world);
+  for (const id of FREIGHT_SERVICES) {
+    const k = serviceIndex(tables, id);
+    if (k < 0) continue;
+    for (let s = 0; s < nS; s++) world.services.floor[s * nK + k] = runningCostFloor(world, tables, s, k);
+  }
+}

@@ -108,6 +108,7 @@ function buyerLabel(tables, book, i) {
     case HOLDER.OWNERS: return 'elite';
     case HOLDER.HOUSEHOLDS: return book.bCls[i] === CLS.ELITE ? 'elite' : 'households';
     case HOLDER.BUILDING: return tables.buildings?.rows[book.bBuild[i]]?.id ?? 'building';
+    case HOLDER.TRADER: return 'traders';
     default: return `holder${book.bType[i]}`;
   }
 }
