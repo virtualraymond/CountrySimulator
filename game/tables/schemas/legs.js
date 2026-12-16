@@ -17,7 +17,6 @@ export default {
     riverDir: { type: 'enum', values: [1, -1], nullable: true },   // +1 water flows from -> to
     length: { type: 'number', min: 0 },
     canalSite: { type: 'number', min: 0, nullable: true },  // cost multiplier of the canal works (issue D9)
-    maxRail: { type: 'int', min: 0 },
     railLevels: { type: 'number', min: 0 },
     edited: { type: 'any' },                                 // fields set by map_edits.md (C4 skips an edited terrain)
   },

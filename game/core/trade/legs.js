@@ -176,8 +176,8 @@ const graphCache = new WeakMap();
  *   pass: Uint8Array, canalSite: Uint8Array, border: Uint8Array (states of different nations),
  *   seaZone: Int32Array(nStates) (-1 inland; sea_zones row index when that table exists, else zones numbered in
  *   order of first appearance in states rows), zones: string[], harbour: Uint8Array(nStates),
- *   needsPass: Uint8Array (P8-map: road 4.0 / no rail until world.legs.passBuilt), maxRail: Float64Array (Infinity
- *   when the row has none), sailWeeks: Float64Array(nZones x nZones) | null (sea_legs; null -> SEA_WEEKS_PER_HOP),
+ *   needsPass: Uint8Array (P8-map: road 4.0 / no rail until world.legs.passBuilt),
+ *   sailWeeks: Float64Array(nZones x nZones) | null (sea_legs; null -> SEA_WEEKS_PER_HOP),
  *   adjStart: Int32Array(nStates + 1), adjLeg: Int32Array, adjTo: Int32Array }   (CSR, both directions, leg row order)
  * Length: row.length, default 1 (an average land leg). Test maps: modes without 'rail' -> rail NaN; 'canal' -> canal site.
  */
@@ -189,7 +189,7 @@ export function legGraph(tables) {
   const n = rows.length;
   const from = new Int32Array(n), to = new Int32Array(n), length = new Float64Array(n), road = new Float64Array(n);
   const rail = new Float64Array(n), river = new Int8Array(n), pass = new Uint8Array(n), canalSite = new Uint8Array(n);
-  const border = new Uint8Array(n), needsPass = new Uint8Array(n), maxRail = new Float64Array(n).fill(Infinity);
+  const border = new Uint8Array(n), needsPass = new Uint8Array(n);
   const ids = rows.map((r) => r.id);
   const nationOf = (s) => S[s].nation;
   rows.forEach((r, l) => {
@@ -203,7 +203,6 @@ export function legGraph(tables) {
     river[l] = riverOf(r, S[a], S[b]);
     pass[l] = r.pass === true ? 1 : 0;
     needsPass[l] = r.needsPass === true ? 1 : 0;
-    if (typeof r.maxRail === 'number') maxRail[l] = r.maxRail;
     canalSite[l] = (Array.isArray(r.modes) && r.modes.includes('canal')) || (r.canalSite != null && r.canalSite !== false) ? 1 : 0;
     border[l] = typeof r.border === 'boolean' ? (r.border ? 1 : 0) : (nationOf(a) !== nationOf(b) ? 1 : 0);
   });
@@ -243,7 +242,7 @@ export function legGraph(tables) {
     }
   }
   g = Object.freeze({ n, ids, from, to, length, road, rail, river, pass, canalSite, border, seaZone, zones, harbour,
-    needsPass, maxRail, sailWeeks, adjStart, adjLeg, adjTo });
+    needsPass, sailWeeks, adjStart, adjLeg, adjTo });
   graphCache.set(tables, g);
   return g;
 }
@@ -271,9 +270,7 @@ export function legTerrain(world, G, l) {
   return [G.road[l], Number.isNaN(G.rail[l]) ? null : G.rail[l]];
 }
 
-/** maxRailOf(tables, l) -> most rail levels leg l may hold (legs row maxRail; Infinity without one). Builders (P3
- *  sites, P6 works) keep railLevels <= this (P8-map s.8.1). */
-export const maxRailOf = (tables, l) => legGraph(tables).maxRail[l];
+/** Rail levels on a leg have no cap (Raymond, 16 Dec 2026): terrain sets the rail factor and the pass rule only. */
 
 /**
  * buildPass(ctx, l): the pass on needsPass leg l is built (P6 works call it): road 2.5, rail 3.5 from now. Reason

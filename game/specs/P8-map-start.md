@@ -20,7 +20,7 @@ PROV = provisional (tune in build). Money unit = £1k of account (buildings.md w
 | `tables/schemas/{nations,states,legs,sea_zones,sea_legs,rivers,start*}.js`, `tables/check.js` | edit / new | P8 map pkg | schemas; map checks C1-C12 (s.4.6) |
 | `tools/warmup.js` | new | P8 start pkg | stage A run + freeze (s.6); writes `data/aurelith/start*.json`, `WARMUP-REPORT.md` |
 | `core/state.js` `createWorld` | edit | P8 start pkg | reads start tables (s.7) |
-| `core/trade/legs.js` | edit | P8 map pkg | `needsPass` / `passBuilt`, `sea_legs`, `riverDir`, `maxRail` (s.8) |
+| `core/trade/legs.js` | edit | P8 map pkg | `needsPass` / `passBuilt`, `sea_legs`, `riverDir` (s.8; `maxRail` removed 16 Dec 2026) |
 | `core/production.js` | edit | P8 map pkg | reserves (s.8.3) |
 | `core/finance/banks.js` `initFinance` | edit | P8 start pkg | reads `startBuildings.loan` (s.6.5) |
 | `core/market/clearing.js`, `core/services.js`, `core/households_stub.js` (or its P4 successor) | edit | P8 start pkg | local base prices (s.8.4) |
@@ -88,7 +88,7 @@ map.md s.3 rows 0-8 plus a pseudo-nation row 9 `unclaimed` (issue D2): name "Uno
 | `length` | `d = |seat_a - seat_b|` (px); `length = round(clamp(d / mean_145(d), 0.6, 1.6), 0.1)` PROV (issue D8) |
 | `river` | river id or null; `navigable` bool; `riverDir` +1 = water flows from -> to, -1 reverse: from the state with higher `h` to lower (geometry); map_edits may override |
 | `canalSite` | null, or cost multiplier = `roadFactor` when `roadFactor <= 1.5` and not needsPass (68 legs) PROV; bill = the canal works type x multiplier (issue D9) |
-| `maxRail` | Plains/Steppe 4, Forest/Hills 3, Highlands 2, needsPass 1 (after the pass) PROV |
+| ~~`maxRail`~~ | Removed 16 Dec 2026 (Raymond): rail levels on a leg have no cap |
 | `railLevels` | 0, except 1 on `elelard-halsund` and `ethay-wentaveck` (map.md open point 3(b): the Free City and Forge Kingdom lines) PROV |
 
 ### 4.4 New tables
@@ -118,7 +118,7 @@ map.md s.3 rows 0-8 plus a pseudo-nation row 9 `unclaimed` (issue D2): name "Uno
 | C6 | coastal states 32 (zones 5/3/6/7/3/8); harbour 0 iff no zone; Cascoren 0 coastal |
 | C7 | a navigable leg has both states on its river; `riverDir` ends each river at its mouth (warning) |
 | C8 | seed levels ≤ slots / known deposit levels; port levels ≤ harbour cap 1/3/5; fishery only on coast |
-| C9 | `railLevels ≤ maxRail`; no rail on needsPass legs |
+| C9 | no rail on needsPass legs (the `railLevels ≤ maxRail` part was removed 16 Dec 2026) |
 | C10 | every law id exists in `laws`; one step per group per nation |
 | C11 | deposit totals (warning if changed): silver 8 states 5/13, gold 16 states 18/41, coal 203/272, iron 116/169, sulphur 22/40, oil 0/28 |
 | C12 | start tables (s.6.4): every id resolves; Σ owners' held = stock; no NaN |
@@ -233,7 +233,7 @@ World state added:
 | pass | needsPass and `passBuilt = 0`: road 4.0, rail not allowed; `passBuilt = 1`: road 2.5, rail 3.5 (world.md s.1). Read in `legCost` (world-dependent), not baked into the static graph |
 | sea hop | port a -> port b: coast 0.15 + `sailWeeks(za, zb) x 0.06` + coast 0.15 (steam 0.10 / 0.033); `sailWeeks` from `sea_legs`, 0 in one zone. Replaces `SEA_WEEKS_PER_HOP` |
 | river | mode allowed on `navigable` legs; downstream (direction = `riverDir`) 0.25, upstream 0.40 |
-| rail | capacity 100 x `railLevels`; `railLevels ≤ maxRail` enforced by builders (P3 sites, P6 works) |
+| rail | capacity 100 x `railLevels`; no level cap (16 Dec 2026) |
 | length | `freight = bulk x length x terrain x mode` (unchanged) |
 
 ### 8.2 Overseas legs

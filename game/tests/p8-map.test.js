@@ -101,8 +101,7 @@ test('legs: passes, lengths, rivers, canal sites, rail (s.4.3) and the static gr
   assert.ok(R.every((l) => l.length >= 0.6 && l.length <= 1.6 && Math.abs(l.length * 10 - Math.round(l.length * 10)) < 1e-9));
   close(R.reduce((a, l) => a + l.length, 0) / R.length, 1, 0.05);    // lengths are seat distance / the mean (rounded)
   assert.deepEqual(R.filter((l) => l.railLevels > 0).map((l) => [l.from, l.to].sort().join('-')).sort(), ['elelard-halsund', 'ethay-wentaveck']);
-  assert.equal(legRow(tables, 'jorard', 'ulsund').maxRail, 1);
-  assert.equal(legRow(tables, 'elelard', 'halsund').maxRail, 4);
+  assert.ok(R.every((l) => !('maxRail' in l)));                      // rail levels have no cap (16 Dec 2026)
   // riverDir: water flows toward the mouth (Tirlunith on the Yorval; Garbrisund on the southern river)
   assert.equal(G.river[tables.legs.index.get('tirlunith-yorvalia')], -1);
   const mg = legRow(tables, 'marane', 'garbrisund');

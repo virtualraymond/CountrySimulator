@@ -112,10 +112,9 @@ export function mapChecks(R) {
     if (b.type === 'fishery' && !s.seaZone) E('C8', `seed ${b.id}: a fishery in a state with no coast`);
   }
 
-  // C9 rail levels
+  // C9 rail levels (no level cap: Raymond, 16 Dec 2026; only the pass rule)
   for (const l of legs) {
     const lv = l.railLevels ?? 0;
-    if (typeof l.maxRail === 'number' && lv > l.maxRail) E('C9', `leg ${l.id}: railLevels ${lv} over maxRail ${l.maxRail}`);
     if (l.needsPass && lv > 0) E('C9', `leg ${l.id}: rail on a pass leg before its pass`);
   }
 

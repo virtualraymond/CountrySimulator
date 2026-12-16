@@ -36,9 +36,6 @@ const LAW_FIXED = {
 export const PASS_ROAD = 4.0;
 /** Leg length clamp (issue D8, PROV). */
 export const LENGTH_CLAMP = [0.6, 1.6];
-/** Most rail levels a leg may hold by leg terrain (s.4.3, PROV); needsPass legs 1 (after the pass). */
-export const MAX_RAIL = { Plains: 4, Steppe: 4, Forest: 3, Hills: 3, Wetlands: 2, Highlands: 2 };
-export const MAX_RAIL_PASS = 1;
 /** The two 1836 lines (map.md open point 3(b), issue D11, PROV). */
 export const START_RAIL_LEGS = [['elelard', 'halsund'], ['ethay', 'wentaveck']];
 /** The isthmus state (s.4.2, PROV). */
@@ -103,7 +100,7 @@ const parseList = (v, sep) => (isEmpty(v) ? [] : v.split(sep).map((x) => slug(x)
 /**
  * finishMap(base, ctx): see the file header. Order: nations (laws, money fields, unclaimed row) -> states (nation,
  * zone, people, slots, minerals) -> legs (needsPass, factors, river fields) -> rivers -> map edits (all fields they
- * set are kept) -> derived fields not set by an edit (length, riverDir, canalSite, maxRail, reserve, irrigation,
+ * set are kept) -> derived fields not set by an edit (length, riverDir, canalSite, reserve, irrigation,
  * drainage) -> new tables -> seed tables.
  */
 export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = [], professions = [], buildings = [], methods = [], sink }) {
@@ -233,7 +230,7 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
   const applied = [];
   const editedLeg = new Map(), editedState = new Map();
   const mark = (m, id, f) => { if (!m.has(id)) m.set(id, new Set()); m.get(id).add(f); };
-  const LEG_FIELDS = new Set(['river', 'navigable', 'riverDir', 'terrain', 'roadFactor', 'railFactor', 'canalSite', 'length', 'maxRail']);
+  const LEG_FIELDS = new Set(['river', 'navigable', 'riverDir', 'terrain', 'roadFactor', 'railFactor', 'canalSite', 'length']);
   const bad = (e, why) => sink.note(e.source, `map_edits: ${e.target} ${e.field}: ${why}`);
   const numOrNull = (v) => (isEmpty(v) ? null : num(v));
   for (const e of edits) {
@@ -310,7 +307,6 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
       }
     }
     if (!isEdited(l, 'canalSite')) l.canalSite = !l.needsPass && l.roadFactor <= CANAL_MAX_ROAD ? l.roadFactor : null;
-    if (!isEdited(l, 'maxRail')) l.maxRail = l.needsPass ? MAX_RAIL_PASS : (MAX_RAIL[l.terrain] ?? 2);
     l.railLevels = 0;
   });
   for (const [a, b] of START_RAIL_LEGS) {
