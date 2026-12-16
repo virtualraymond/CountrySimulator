@@ -1,0 +1,24 @@
+{
+  "about": "Owner rule 2 of 16 Dec 2026: a NEW line of a type (a state without it) opens only where that state buys more of the good than it makes (last month: its own buyers' orders, markets.buyLocal, against what its buildings made off the family plots; services: demand against supply). test5 with t5_a2's farm removed at the start: t5_a2's households still buy grain and t5_a2's buildings make none (plot food is eaten at home and not counted), so t5_a2 imports grain and a new farm line may open there, judged by t5_a's farm return (rule 1) and staffed by t5_a2's Farmhands put out of work. The blocking side (a state that makes more than its buyers order gets no new line, plan hold no_imports) cannot be set up on test5 (every state's households buy grain and no good has two producing types), so it is checked by tests/p3-investment.test.js (candidates / plan: owner rule 2).",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [ { "op": "remove", "id": "t5_a2:farm" } ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "markets.price[t5_a2][grain]",
+      "markets.buyLocal[t5_a2][grain]",
+      "buildings[t5_a2:plots].acct.made",
+      "sites.started[t5_a2:farm]",
+      "reasons.invest.hold"
+    ],
+    "reasons": { "kinds": ["invest"], "limit": 8, "to": 7 }
+  },
+  "expect": [
+    { "name": "t5_a2's buyers order grain (its buildings make none: imports)", "expect": "markets.buyLocal[t5_a2][grain] > 0 at week 2" },
+    { "name": "a new farm line starts in t5_a2 at the first month end", "expect": "sites.started[t5_a2:farm] >= 1 at week 3" }
+  ]
+}

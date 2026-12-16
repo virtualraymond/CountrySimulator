@@ -1,7 +1,10 @@
 // Scenario-tool plug-in of package p4labour (specs/P4-labour.md s.11; tools/scenario-keys/registry.js).
 //   key  heads { "<state>": { "<profession>": heads, ... }, ... }   set group heads (thousands; test model: workers).
 //        The state's household money is re-split over its non-owner groups by heads (money unchanged, as at the
-//        start, s.9), households.pop follows, a group that had no heads gets the start spendRef, plots follow.
+//        start, s.9), households.pop follows, a group that had no heads gets the start spendRef, plots follow. With
+//        the population on (world.pop.on) the group's people follow too (pop.n: the group's age mix kept, or initPop's
+//        mix for a new group), else the population stage would put the old heads back and the labour rules (workers(),
+//        the plot's size) would read the old people.
 //   pseudo unemployment[<nation>]   Σ jobless ÷ Σ labour over the nation's states (people.unemployment)
 //          labour.share12[<state>]  wb12 ÷ va12 (0 before the first month end)
 //   check  labour-groups (ledger "all")
@@ -10,6 +13,8 @@ import { LABOUR_CHECKS } from '../../core/labour/checks.js';
 import { labourParams } from '../../core/labour/params.js';
 import { workers } from '../../core/labour/market.js';
 import { unemployment } from '../../core/people.js';
+import { meta, syncTotals } from '../../core/pop/state.js';
+import { MIX_FAMILY } from '../../core/pop/params.js';
 
 function setHeads(run, v) {
   const { world, tables } = run.sim;
@@ -27,7 +32,14 @@ function setHeads(run, v) {
         H.spendRef[g] = LP.WP[p] ? L.wage[g] * LP.PART[p] / LP.HPS * (1 - LP.RATE[p]) : p === LP.co ? L.wage[g] * LP.PART[p] / LP.HPS : 0;
       }
       H.heads[g] = h;
+      const Pp = world.pop;
+      if (Pp?.on && Pp.n?.length === H.heads.length * 3) {           // the people behind the heads (initPop's split)
+        const o3 = g * 3, old = Pp.n[o3] + Pp.n[o3 + 1] + Pp.n[o3 + 2], M = meta(tables);
+        const mix = old > 0 ? [Pp.n[o3] / old, Pp.n[o3 + 1] / old, Pp.n[o3 + 2] / old] : M.test ? [0, 1, 0] : (M.prof[p].mix ?? MIX_FAMILY);
+        for (let a = 0; a < 3; a++) Pp.n[o3 + a] = h * mix[a];
+      }
     }
+    if (world.pop?.on && world.pop.n?.length === H.heads.length * 3) syncTotals(world);
     let pop = 0, tot = 0, hs = 0;
     for (let p = 0; p < nP; p++) { pop += H.heads[o + p]; if (!LP.OWNER[p]) { tot += H.cash[o + p]; hs += H.heads[o + p]; } }
     H.pop[s] = pop;

@@ -1,0 +1,279 @@
+// Explain entries: building staff and pay, family plots, type returns (P10 s.5-8, owner rules 1-2; specs/P10-employment.md
+// s.12.5 "building wage / reserve / staff lines shown"). Read-only: every number is a world field or the output of an
+// exported core helper (labour/market.js signals / floorOf / linesOf / workers / joblessOf, labour/plots.js landOf,
+// finance/investment.js candidates / placeHold).
+//
+// Ids (a building by its id or dense index; a state or nation by id or index):
+//   bstaff:<b>    what the building does next with its staff (hire, cut, lay off, ride out ...) and why
+//   bwage:<b>     its wage (money per Farmhand-equivalent staff unit a week) and the pay of each staff line
+//   bmargin:<b>   its margin = (revenue EMA − cost EMA) ÷ revenue EMA and the bands that act on it
+//   breserve:<b>  its reserve = cash ÷ (RES_WEEKS × cost EMA)
+//   plots:<s|n>   workers on family plots (at work, not jobless: owner Q1), by profession or by state
+//   typeret:<n>:<type>[:<state>]   the type's expected return against the investors' hurdle (owner rule 1)
+//
+// staffOutlook(world, tables, b) mirrors the decision table of labour/market.js decide (s.5.3 with owner Q3) and the
+// glut lay-off of separate (s.5.5) on this week's signals: it says what the building will do next week. It decides
+// nothing (the game's own decide runs in the labour stage).
+
+import { info, line, ledger, buildingIdx, idx } from './lines.js';
+import { labourParams, P10, KEEP } from '../../core/labour/params.js';
+import { linesOf, signals, floorOf, workers } from '../../core/labour/market.js';
+import { landOf } from '../../core/labour/plots.js';
+import { candidates, placeHold, INVEST } from '../../core/finance/investment.js';
+import { HOLDER } from '../../core/money.js';
+
+/** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). */
+export const STAFF_OUTLOOK = Object.freeze({
+  idle: { word: 'idle: no staff', tone: 'neutral', icon: 'gear-idle' },
+  plot: { word: 'family plot', tone: 'neutral', icon: 'plot' },
+  public: { word: "public: pays the state's going wage, hires to need", tone: 'info', icon: 'treasury' },
+  new: { word: 'new: staffing up', tone: 'info', icon: 'hire' },
+  cut: { word: 'losing: cutting wages', tone: 'neg', icon: 'layoff' },
+  layoff: { word: 'losing: laying off 5%', tone: 'neg', icon: 'layoff' },
+  losing: { word: 'losing: runs on reserve and owners', tone: 'warn', icon: 'reserve' },
+  ride: { word: 'losing: riding out on its reserve', tone: 'warn', icon: 'reserve' },
+  trim: { word: 'laying off staff it no longer needs', tone: 'warn', icon: 'layoff' },
+  raise: { word: 'raising wages to hire', tone: 'pos', icon: 'hire' },
+  hiring: { word: 'hiring', tone: 'pos', icon: 'hire' },
+  paused: { word: 'hiring paused', tone: 'warn', icon: 'timer' },
+  staffed: { word: 'fully staffed', tone: 'pos', icon: 'check' },
+  holding: { word: 'holding: margin too thin to hire', tone: 'neutral', icon: 'gauge' },
+});
+
+const isActive = (bd) => !bd.plot && !bd.mothballed && !bd.closed && bd.capacity > 0;
+const isPublic = (bd, tables) => {
+  if (bd.ownerType === HOLDER.TREASURY) return true;
+  const i = tables.buildings?.index?.get(bd.type);
+  return i !== undefined && tables.buildings.rows[i].public === true;
+};
+
+/** staffNumbers(world, tables, bd) -> { E, need, full } (su): Σ employed, Σ need (s.5.1 at the planned run), Σ full staff. */
+export function staffNumbers(world, tables, bd) {
+  if (bd.plot) return { E: 0, need: 0, full: 0 };
+  const LP = labourParams(tables), lines = linesOf(tables, LP, bd), cap = Math.max(0, bd.capacity), ru = bd.run ?? 0, on = isActive(bd);
+  let E = 0, need = 0, full = 0;
+  for (let l = 0; l < lines.length; l++) {
+    const f = lines[l].perCap * cap;
+    full += f; E += bd.emp?.[l] ?? 0;
+    need += !on ? 0 : lines[l].up ? f * ru : f * Math.max(ru, KEEP);
+  }
+  return { E, need, full };
+}
+
+/**
+ * staffOutlook(world, tables, b) -> { id, wait, sig, E, need, full, floor, age }: the decide row the building is in on
+ * this week's signals (cool and hireWait counted down one week first, as decide does), or the glut lay-off.
+ */
+export function staffOutlook(world, tables, b) {
+  const bd = world.buildings[b];
+  const n = staffNumbers(world, tables, bd);
+  if (bd.plot) return { id: 'plot', wait: 0, ...n };
+  if (!isActive(bd)) return { id: 'idle', wait: 0, ...n };
+  if (isPublic(bd, tables)) return { id: n.E < n.need ? 'public' : 'staffed', wait: 0, ...n };
+  const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
+  const sig = signals(world, tables, b), age = world.week - (bd.opened ?? -52);
+  const floor = floorOf(world, LP, bd, lines);
+  const cool = Math.max(0, (bd.cool ?? 0) - 1), wait = Math.max(0, (bd.hireWait ?? 0) - 1);
+  const out = (id, w = 0) => ({ id, wait: w, sig, floor, age, ...n });
+  const trim = n.E > (1 + P10.EXCESS_BAND) * n.need && sig.res < P10.RES_RIDE;
+  if (age < P10.NEW_FREEZE) return out('new');
+  if (sig.m <= P10.M_CUT) {
+    if (sig.res < P10.RES_RIDE && age >= P10.NEW_AGE) {
+      if (cool > 0) return out(trim ? 'trim' : 'losing', cool);
+      if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - 1e-12) return out('cut');
+      if (sig.rho <= P10.RHO_LAYOFF && n.E > 0) return out('layoff');
+      return out(trim ? 'trim' : 'losing');
+    }
+    if (sig.res >= P10.RES_RIDE) return out('ride');
+    return out('new');
+  }
+  if (trim) return out('trim');
+  const empShare = n.full > 0 ? n.E / n.full : 1;
+  if (sig.m >= P10.M_RAISE && cool === 0 && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) return out('raise');
+  const hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && n.E < P10.RES_HIRE_EMP * n.full) || age < P10.NEW_AGE;
+  if (!hire) return out('holding');
+  if (wait > 0) return out('paused', wait);
+  return out(n.E < n.need - 1e-9 ? 'hiring' : 'staffed');
+}
+
+const bName = (bd) => bd.id;
+const pname = (t, p) => t.professions?.rows?.[p]?.name ?? String(p);
+const plotNote = (bd) => (bd.plot ? 'A family plot has no wage, margin or reserve: families eat what they grow.' : null);
+
+// ---------------------------------------------------------------- buildings
+
+function bstaff(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
+  const o = staffOutlook(w, t, b), d = STAFF_OUTLOOK[o.id];
+  const lines = [info('employed', 'Employed (staff units)', 'worker', o.E, { unit: 'qty' }),
+    info('need', 'Needed at the planned run', 'hard-hat', o.need, { unit: 'qty' }),
+    info('full', 'Full staff at capacity', 'gear-run', o.full, { unit: 'qty' })];
+  if (o.sig) {
+    lines.push(info('margin', 'Margin (cut at 10% or less, hire at 15%, raise at 20%)', 'margin', o.sig.m, { unit: 'pct', link: `bmargin:${bd.id}` }),
+      info('reserve', 'Reserve (rides out a loss above 50%)', 'reserve', o.sig.res, { unit: 'pct', link: `breserve:${bd.id}` }),
+      info('rho', "Workers' wealth ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)", 'basket', o.sig.rho, { unit: 'ratio' }),
+      info('hire_rate', 'Hiring rate a week (share of full staff)', 'hire', bd.hireRate ?? null, { unit: 'pct' }),
+      info('cool', 'Weeks before the next wage change or lay-off', 'timer', Math.max(0, (bd.cool ?? 0) - 1), { unit: 'weeks' }),
+      info('wait', 'Weeks before hiring may resume', 'timer', Math.max(0, (bd.hireWait ?? 0) - 1), { unit: 'weeks' }),
+      info('failed', bd.hireFail === 1 ? 'Last hiring request filled under half' : 'Last hiring request filled', bd.hireFail === 1 ? 'warning' : 'check', null, { word: true }));
+  }
+  const hint = plotNote(bd) ?? (o.wait > 0 ? `${d.word}; next step in ${o.wait} week${o.wait === 1 ? '' : 's'}.` : `${d.word[0].toUpperCase()}${d.word.slice(1)}.`);
+  return { id, title: `Staff: ${bName(bd)}`, icon: d.icon, unit: 'word', value: d.word, outlook: o.id, wait: o.wait, sum: false, lines,
+    hint, links: bd.plot ? [] : [`bwage:${bd.id}`, `bmargin:${bd.id}`, `breserve:${bd.id}`] };
+}
+
+function bwage(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
+  const LP = labourParams(t), lines = [];
+  if (!bd.plot) {
+    const ls = linesOf(t, LP, bd);
+    const seen = new Set();
+    for (const x of ls) {
+      if (seen.has(x.p) || !(x.lad > 0)) continue;
+      seen.add(x.p);
+      lines.push(info(`p_${x.p}`, `${pname(t, x.p)}: wage × pay ladder ${x.lad}`, 'worker', (bd.wage ?? 0) * x.lad, { unit: 'money' }));
+    }
+    lines.push(info('floor', 'Floor (half the start Farmhand wage, poor relief, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
+    if (bd.wageWk != null) lines.push(info('changed', 'Last changed in week', 'calendar', bd.wageWk, { unit: 'qty' }));
+  }
+  return { id, title: `Wage: ${bName(bd)}`, icon: 'coin', unit: 'money', value: bd.plot ? null : bd.wage ?? null, sum: false, lines,
+    hint: plotNote(bd) ?? `One wage per building, per Farmhand-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
+    links: bd.plot ? [] : [`bstaff:${bd.id}`, `bmargin:${bd.id}`] };
+}
+
+function bmargin(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
+  const sig = bd.plot ? null : signals(w, t, b), a = bd.acct ?? {};
+  const lines = bd.plot ? [] : [info('rev', 'Sales, smoothed (about 4 weeks)', 'coin', bd.revE ?? 0, { unit: 'money' }),
+    info('cost', 'Costs, smoothed: wages, inputs, upkeep', 'wrench', bd.costE ?? 0, { unit: 'money' }),
+    info('rev_week', 'Sales this week', 'coin', a.revenue ?? 0, { unit: 'money' }),
+    info('cost_week', 'Costs this week', 'wrench', (a.wages ?? 0) + (a.inputs ?? 0) + (a.upkeep ?? 0), { unit: 'money' }),
+    info('bands', `Bands: losing at ${Math.round(P10.M_CUT * 100)}% or less, hires at ${Math.round(P10.M_HIRE * 100)}%, raises wages at ${Math.round(P10.M_RAISE * 100)}%`, 'scales', null, { word: true })];
+  return { id, title: `Margin: ${bName(bd)}`, icon: 'margin', unit: 'pct', value: sig ? sig.m : null, sum: false, lines,
+    hint: plotNote(bd) ?? 'Before loan service and taxes.', links: bd.plot ? [] : [`bprofit:${bd.id}`, `bstaff:${bd.id}`] };
+}
+
+function breserve(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
+  const sig = bd.plot ? null : signals(w, t, b), a = bd.acct ?? {};
+  const lines = bd.plot ? [] : [info('cash', 'Cash held (the reserve)', 'coin', bd.cash ?? 0, { unit: 'money' }),
+    info('full', `Full reserve: ${P10.RES_WEEKS} weeks of costs`, 'reserve', sig.Rs, { unit: 'money' }),
+    info('dividend', 'Paid to its owners this week (negative: they paid in)', 'ig', a.dividend ?? 0, { unit: 'money' }),
+    info('retained', 'Kept from profit this week (negative: drawn)', 'reserve', a.retained ?? 0, { unit: 'money' }),
+    info('rules', `Above ${Math.round(P10.RES_RIDE * 100)}% a losing building rides out; above ${Math.round(P10.RES_HIRE * 100)}% it hires while under half staffed`, 'info', null, { word: true })];
+  return { id, title: `Reserve: ${bName(bd)}`, icon: 'reserve', unit: 'pct', value: sig ? sig.res : null, sum: false, lines,
+    hint: plotNote(bd) ?? 'With no reserve left, its owners cover the loss.', links: bd.plot ? [] : [`bmargin:${bd.id}`, `bstaff:${bd.id}`] };
+}
+
+// ---------------------------------------------------------------- family plots
+
+/** where(t, x) -> { s } or { n } (plots take both). */
+function where(t, x) {
+  if (t.states.index.has(x)) return { s: t.states.index.get(x) };
+  if (t.nations.index.has(x)) return { n: t.nations.index.get(x) };
+  return { s: idx(t, 'states', x) };
+}
+
+function plots(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, H = w.households, L = w.labour, at = where(t, args[0]);
+  const sid = (s) => t.states.rows[s].id;
+  if (!H?.onPlot) {
+    return { id, title: 'On family plots', icon: 'plot', unit: 'qty', value: 0, sum: false, lines: [],
+      hint: 'Family plots of jobless workers are not in this game.', links: [] };
+  }
+  const LP = labourParams(t);
+  if (at.s != null) {
+    const s = at.s, parts = [];
+    for (let p = 0; p < LP.nP; p++) { const x = H.onPlot[s * LP.nP + p]; if (x > 0) parts.push(line(`p_${LP.ids?.[p] ?? p}`, pname(t, p), 'worker', x)); }
+    const v = H.onPlotS?.[s] ?? parts.reduce((a, x) => a + x.value, 0);
+    const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
+    const rural = !!H.rural?.[s], P0 = rural ? landOf(w, t, s) : 0;
+    const extra = [info('rural', rural ? 'Rural state: the jobless may take up a family plot' : 'Not rural: no family plots for the jobless', 'state', null, { word: true }),
+      info('land', 'Plot land (staff units at full yield)', 'plot', P0, { unit: 'qty' }),
+      info('cap', `At most ${P10.PLOT_CAP} × the land`, 'lock', P10.PLOT_CAP * (L.plotP0?.[s] ?? 0), { unit: 'qty' }),
+      info('income', 'Food a plot worker eats a week (valued at the staple price)', 'grain', L.plotWage?.[s] ?? null, { unit: 'money' }),
+      info('rule', `They take a wage job paying ${Math.round((P10.JOB_SWITCH - 1) * 100)}% more than the plot`, 'hire', null, { word: true })];
+    return { id, title: `On family plots in ${sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],
+      extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless. They eat what they grow; nothing is sold.',
+      links: [`jobless:${sid(s)}`] };
+  }
+  const n = at.n, parts = [];
+  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n && (H.onPlotS?.[s] ?? 0) > 0) parts.push(line(`s_${sid(s)}`, sid(s), 'state', H.onPlotS[s], { link: `plots:${sid(s)}` }));
+  let tot = 0; for (const x of parts) tot += x.value;
+  let lab = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lab += H.labour[s];
+  const lines = ledger(tot, parts, { key: 'other', label: 'Other', icon: 'info' });
+  const extra = [info('share', 'Share of workers', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
+  return { id, title: `On family plots in ${t.nations.rows[n].id}`, icon: 'plot', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless.', links: [`jobless:${t.nations.rows[n].id}`] };
+}
+
+// ---------------------------------------------------------------- type returns (owner rule 1)
+
+export const HOLD_WORDS = Object.freeze({
+  below_hurdle: 'return not above the hurdle', no_imports: 'new line: the state makes as much as it buys',
+  unsold: 'its goods do not sell here (run under 75%)', no_staff: 'no free workers to staff it',
+});
+
+/**
+ * typeReturns(world, tables, n) -> [{ type, state, ret, hurdle, gap, hold, has, places, exp, cost, raw, signal, coming }]
+ * one row per building type n may build: the best (state) candidate by return − hurdle (investment.candidates, owner
+ * rule 1: the type's return across the nation once it has PIPE_MIN_UNITS of it). hold = placeHold of that candidate, or
+ * 'no_staff' when no worker is free to staff MIN_SIZE (staffCap); null = investors would build. places = candidates of
+ * the type that pass. [] when investment is off.
+ */
+export function typeReturns(world, tables, n) {
+  if (!world.invest?.profitRing || !(n >= 0)) return [];
+  const all = candidates({ world, tables }, n), by = new Map();
+  const capNT = new Map();
+  for (const bd of world.buildings) {
+    if (bd.closed || world.states.nation[bd.state] !== n) continue;
+    capNT.set(bd.type, (capNT.get(bd.type) ?? 0) + bd.capacity);
+  }
+  for (const c of all) {
+    let hold = placeHold(c);
+    if (!hold && c.place?.staff && c.place.staff.prof >= 0 && c.place.staff.perCap > 0 && c.place.staff.free / c.place.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
+    const u = c.perUnit, gap = u.ret - u.hurdle;
+    const r = by.get(c.type);
+    if (!r) {
+      by.set(c.type, { type: c.type, state: c.state, ret: u.ret, hurdle: u.hurdle, gap, hold, has: (capNT.get(c.type) ?? 0) >= INVEST.PIPE_MIN_UNITS,
+        places: hold ? 0 : 1, exp: u.exp, cost: u.cost, raw: u.raw, signal: u.signal, coming: u.coming });
+    } else if (!hold) r.places += 1;
+  }
+  return [...by.values()];
+}
+
+function typeret(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables;
+  const n = idx(t, 'nations', args[0]), type = args[1];
+  if (!t.buildings?.index?.has(type)) throw new Error(`explain: unknown building type "${type}"`);
+  const name = t.buildings.rows[t.buildings.index.get(type)].name ?? type;
+  let c = null;
+  if (w.invest?.profitRing) {
+    const all = candidates({ world: w, tables: t }, n).filter((x) => x.type === type);
+    const s = args[2] != null && args[2] !== '' ? idx(t, 'states', args[2]) : null;
+    c = s == null ? all[0] ?? null : all.find((x) => x.state === s) ?? null;
+  }
+  if (!c) {
+    return { id, title: `Return: ${name}`, icon: 'trend', unit: 'pct', value: null, sum: false, lines: [],
+      hint: w.invest?.profitRing ? 'Investors of this nation cannot build this type now (law, technology or resource).' : 'Investment is not in this game.', links: [] };
+  }
+  const u = c.perUnit, sid = t.states.rows[c.state].id;
+  let hold = placeHold(c);
+  if (!hold && c.place?.staff && c.place.staff.prof >= 0 && c.place.staff.perCap > 0 && c.place.staff.free / c.place.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
+  const lines = [
+    info('exp', 'Expected profit a year per unit (the nation\'s 36 months of this type, or a new line\'s margin)', 'coin', u.exp, { unit: 'money' }),
+    info('cost', 'Cost to build a unit (crews and materials, + 10%)', 'crane', u.cost, { unit: 'money' }),
+    info('raw', 'Return = profit ÷ cost', 'trend', u.raw, { unit: 'pct' }),
+    info('short', 'Scarce building materials: return × (1 − half the shortage signal), change', 'warning', u.ret - u.raw, { unit: 'pct' }),
+    info('ret', 'Return', 'trend', u.ret, { unit: 'pct' }),
+    info('hurdle', 'Hurdle: cheapest loan rate + 4 points (+ laws)', 'hurdle', u.hurdle, { unit: 'pct' }),
+    info('coming', 'Share of supply already being built (taken off the profit)', 'crane', u.coming, { unit: 'pct' }),
+    info('place', `Best place: ${sid}${c.place?.newLine ? ' (a new line there)' : ''}`, 'state', null, { word: true }),
+    info('verdict', hold ? `Held: ${HOLD_WORDS[hold] ?? hold}` : 'Investors would build it', hold ? 'warning' : 'check', null, { word: true }),
+  ];
+  return { id, title: `Return: ${name}`, icon: 'trend', unit: 'pct', value: u.ret, sum: false, lines,
+    hint: 'A type is judged by its return across the nation; it grows only where its goods sell and workers are free.',
+    links: [] };
+}
+
+export const EXPLAIN = { bstaff, bwage, bmargin, breserve, plots, typeret };

@@ -8,7 +8,7 @@ import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../s
 import { PRICE } from '../market/clearing.js';
 import { recipeOf } from '../production.js';
 import { wageWeek } from '../households.js';
-import { initRail, railCap, railNet, sellers, WANT_EMA } from './rail.js';
+import { initRail, railCap, railNet, sellers, WANT_EMA, pinRail } from './rail.js';
 
 /** Modes of a leg. Stable small ints (stored in Int8Array route leg lists). */
 export const MODE = Object.freeze({ ROAD: 0, RIVER: 1, CANAL: 2, RAIL: 3, COAST: 4, SEA: 5 });
@@ -366,6 +366,7 @@ export function pinPorts(world, tables, on) {
   if (on) ports(world, tables);
   const c = portCache.get(world);
   if (c) c.pinned = !!on;
+  if (world.legs?.railOwn) pinRail(world, tables, on);   // the railway lines likewise (rail.pinRail; Phase 10 speed)
 }
 const portCache = new WeakMap();
 
@@ -498,6 +499,10 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   // uses it as an exact lower bound to skip candidates before tracing and pricing them. cost / prev* are unchanged.
   const floor = new Float64Array(nS * nS).fill(Infinity);
   const cur = new Float64Array(nS), nxt = new Float64Array(nS);
+  // Phase 10 (speed; the same arrays): a round relaxes only from states whose cost changed in the round before (act).
+  // A state whose cost did not change was relaxed with that same cost a round earlier, so it cannot strictly improve
+  // any state now: the strict improvements, and so cost / prev*, are the ones the full scan makes, in the same order.
+  const act = new Uint8Array(nS);
   const relax = (cu, u, arr) => {
     let changed = false;
     for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
@@ -518,11 +523,13 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   for (let src = 0; src < nS; src++) {
     const o = src * nS;
     cur.fill(Infinity); cur[src] = 0;
+    act.fill(0); act[src] = 1;
     let changed = true;
     for (let round = 0; round < maxLegs; round++) {
       nxt.set(cur);
       changed = false;
       for (let u = 0; u < nS; u++) {
+        if (!act[u]) continue;
         const cu = cur[u];
         if (cu === Infinity) continue;
         for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
@@ -539,6 +546,7 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
           }
         }
       }
+      for (let v = 0; v < nS; v++) act[v] = nxt[v] !== cur[v] ? 1 : 0;
       cur.set(nxt);
       if (!changed) break;
     }
@@ -569,20 +577,21 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
 export function pathOf(paths, nS, src, dst, tables = null) {
   if (paths.cost[src * nS + dst] === Infinity) return null;
   const G = tables ? legGraph(tables) : null;
-  const steps = [];
+  // (Phase 10, speed: the four lists are filled directly, destination first, then reversed; the same lists)
+  const legs = [], dir = [], modes = [], buyAt = [];
+  const step = (a, b, c, d) => { legs.push(a); dir.push(b); modes.push(c); buyAt.push(d); };
   for (let v = dst, guard = 0; v !== src; guard++) {
     if (guard > nS) throw new Error('legs: path loop');
     const i = src * nS + v, u = paths.prevFrom[i], l = paths.prevLeg[i], m = paths.prevMode[i];
     if (m === MODE.SEA) {
-      steps.push([v, 0, MODE.COAST, v], [-1, 0, MODE.SEA, u], [u, 0, MODE.COAST, u]);
+      step(v, 0, MODE.COAST, v); step(-1, 0, MODE.SEA, u); step(u, 0, MODE.COAST, u);
     } else {
-      const dir = G ? (G.from[l] === u ? 1 : -1) : 0;
-      steps.push([l, dir, m, u]);
+      step(l, G ? (G.from[l] === u ? 1 : -1) : 0, m, u);
     }
     v = u;
   }
-  steps.reverse();
-  return { legs: steps.map((x) => x[0]), dir: steps.map((x) => x[1]), modes: steps.map((x) => x[2]), buyAt: steps.map((x) => x[3]) };
+  legs.reverse(); dir.reverse(); modes.reverse(); buyAt.reverse();
+  return { legs, dir, modes, buyAt };
 }
 
 /** Coast ports a route uses: legs[i] where modes[i] === COAST, else route.sea.port when set. */
@@ -621,7 +630,10 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   // 2. coast
   const portReq = new Float64Array(nS);
   const rp = routes.map(routePorts);   // (Phase 10, speed: once per route, not three times)
-  routes.forEach((r, k) => { if (r.order > 0) for (const p of rp[k]) portReq[p] += r.order; });
+  for (let k = 0; k < routes.length; k++) {   // (index loops: no iterators; the same sums in the same order)
+    const r = routes[k], ps = rp[k];
+    if (r.order > 0) for (let j = 0; j < ps.length; j++) portReq[ps[j]] += r.order;
+  }
   const portShare = new Float64Array(nS).fill(1);
   for (let p = 0; p < nS; p++) {
     const cap = portCapacity(P.levels[p]), req = portReq[p];
@@ -633,13 +645,14 @@ export function allocateCapacity(world, tables, routes, reason = null) {
         target: { type: 'mode', id: 'coast' }, amount: full ? req - cap : 0 });
     }
   }
-  routes.forEach((r, k) => {
-    if (!(r.order > 0)) return;
+  for (let k = 0; k < routes.length; k++) {
+    const r = routes[k], ps = rp[k];
+    if (!(r.order > 0)) continue;
     let sh = 1;
-    for (const p of rp[k]) sh = Math.min(sh, portShare[p]);
+    for (let j = 0; j < ps.length; j++) sh = Math.min(sh, portShare[ps[j]]);
     r.order *= sh;
-    for (const p of rp[k]) L.portUsed[p] += r.order;
-  });
+    for (let j = 0; j < ps.length; j++) L.portUsed[ps[j]] += r.order;
+  }
   // 3. land (P10 rail lines: rail requests and the traffic average count bulk-units, order x bulk of the good)
   const req = new Float64Array(G.n * NM), bulk = goodFreight(tables).bulk, legacy = railNet(world, tables).legacy;
   const wk = new Float64Array(G.n);

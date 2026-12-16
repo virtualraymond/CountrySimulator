@@ -232,7 +232,7 @@ File (JSON, or `.js` / `.mjs` with a default export). Every key except `map` is 
 | `expect` | list of `"<expr> <op> <expr> [clause]"` (or `{ name, expect }`) -> PASS / FAIL lines |
 | `ledger` | `"phase3"` (default; `"phase2"` with `finance: false`), `"phase1"`, `"default"`, or `"all"` (phase 3 + every plug-in's checks) |
 | `finance` | `false` runs without Phase 3 finance |
-| `init` | `{ finance, fiscal, pop }` passed to `createSim` (each default true) |
+| `init` | `{ finance, fiscal, pop }` passed to `createSim` (each default true); `stageA: true` = the warm-up's stage A (`tools/stagea.js`: finance and pop off, budgets on with bonds by the real rules bought by the owners' pool (no banks), investment / politics / AI off) |
 | `techTable` | `"full"`: add the game's `data/tables/techs.json` to a map without a techs table |
 
 Change block, applied in this order: `laws` `{ <nation>: { economicSystem, planOrder, decrees: [{good, buildingType}], storeOrders: [{state, good, qtyWeek}] } }` (through the game's own command handlers); `buildings` `[{op: add (id, type, state, capacity, method?, cash?) | remove (id) | level (id, capacity, built?) | method (id, method) | run (id, run, weeks?)}]` (run pins the planned run rate); `stocks` `[{state, good, qty, owner?}]` (owner: a building id or `"store"`; default the state's first building making the good, else the store); `set` `{ <path>: value }`; then plug-in keys (`tools/scenario-keys/<pkg>.js`, e.g. the lead's `setup: { player, difficulty }`); `commands` `[{kind, nation, args}]`; `shock` / `shocks`: `{kind: "output", state, good, mult, weeks?}`, `{kind: "embargo" | "export_ban", ...}` (recorded in `sim.switches`; no effect until Phase 2 freight, a note says so).

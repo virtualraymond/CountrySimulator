@@ -9,12 +9,15 @@
 
 import { line, info, ledger, idx } from './lines.js';
 import { HOOKS } from '../../core/hooks.js';
-import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE } from '../../core/labour/params.js';
-import { targetWage, shareTarget, plotFloor, workers } from '../../core/labour/market.js';
+import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expectedWl } from '../../core/labour/params.js';
+import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core/labour/market.js';
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
 import * as people from '../../core/people.js';
 import { COL, NCOL_MONTH, POP } from '../../core/pop/params.js';
 import { listServices } from '../../core/state.js';
+import { HOLDER } from '../../core/money.js';
+
+const HOLDER_TREASURY = HOLDER.TREASURY;
 
 const LEVEL_WORDS = ['Subsistence', 'Basic', 'Comfortable', 'Prosperous'];
 
@@ -33,10 +36,46 @@ const needPop = (w) => { if (!w.pop?.on) throw new Error('explain: population (P
 
 // ---------------------------------------------------------------- wages
 
+/**
+ * wageP10(w, t, LP, s, p, id) -> P10 s.5.9: the going wage of a wage profession is the employment-weighted mean of the
+ * pay of its private building lines in the state: Σ E x bw x LADDER ÷ Σ E. Ledger by building type (each type's share
+ * of the mean); residual 'since' = what changed after the labour stage (closures, mothballs) or no one employed.
+ */
+function wageP10(w, t, LP, s, p, id) {
+  const L = w.labour, v = L.wage[s * LP.nP + p];
+  const num = new Map();
+  let den = 0;
+  for (const bd of w.buildings) {
+    if (bd.state !== s || bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0) || !Array.isArray(bd.emp)) continue;
+    const row = t.buildings?.rows?.[t.buildings.index.get(bd.type)];
+    if (bd.ownerType === HOLDER_TREASURY || row?.public === true) continue;
+    const lines = linesOf(t, LP, bd);
+    for (let l = 0; l < lines.length; l++) {
+      const E = bd.emp[l];
+      if (!(E > 0) || lines[l].p !== p) continue;
+      num.set(bd.type, (num.get(bd.type) ?? 0) + E * bd.wage * lines[l].lad); den += E;
+    }
+  }
+  const parts = den > 0 ? [...num.entries()].sort((a, b) => b[1] - a[1]).map(([ty, x]) => line(`t_${ty}`, `${t.buildings.rows[t.buildings.index.get(ty)]?.name ?? ty} (share of the mean)`, 'building', x / den)) : [];
+  const top = parts.slice(0, 8);
+  if (parts.length > 8) top.push(line('t_rest', 'Other building types', 'building', parts.slice(8).reduce((a, x) => a + x.value, 0)));
+  const lines = ledger(v, top, { key: 'since', label: den > 0 ? 'Changed since the labour stage (closures, mothballs)' : 'Unchanged: no one of this profession employed', icon: 'info' });
+  const pf = plotFloor(w, t, s);
+  const extra = [info('employed', 'Employed in private buildings (staff units)', 'worker', den, { unit: 'qty' }),
+    info('plot', 'A family plot yields a worker (the outside option)', 'plot', L.plotWage?.[s] ?? pf, { unit: 'money' }),
+    info('relief', 'Floor: poor relief per worker', 'life-ring', HOOKS.reliefPerWorker(w, s), { unit: 'money' }),
+    info('law_floor', 'Floor: minimum wage or union rate (laws)', 'scales', HOOKS.lawWageFloor(w, s, p), { unit: 'money' })];
+  return { id, title: `Going wage: ${pname(t, p)} in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
+    lines: [...lines, ...extra], extraInfo: extra.length,
+    hint: 'Each building sets its own wage from its margin, its reserve and its workers\' wealth; this is their mean, weighted by staff.',
+    links: [`jobless:${sid(t, s)}`, `plots:${sid(t, s)}`, `needs:${sid(t, s)}:${pid(t, p)}`] };
+}
+
 /** wage:s:p -> the going wage (s.4.4): month-start wage + this month's moves (residual); why it moves (target, floors). */
 function wage(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), p = profOf(t, args[1]);
   const LP = labourParams(t), L = w.labour, H = w.households, g = s * LP.nP + p, n = w.states.nation[s];
+  if (L.p10 && LP.WP[p] && p !== LP.sv && p !== LP.co) return wageP10(w, t, LP, s, p, id);   // P10: one wage per building
   const v = L.wage[g];
   const lines = ledger(v, [line('month_start', 'Wage at the start of the month', 'calendar', L.wageMonth[g])],
     { key: 'this_month', label: 'Moved this month (openings vs job seekers, drift, floors)', icon: 'trend' });
@@ -74,14 +113,15 @@ function realwage(env, args, id) {
 // ---------------------------------------------------------------- jobs
 
 /**
- * jobless[s] by profession: Σ_p∈WP max(0, workers − employed) (hire, s.4.2; servants let go for want of cash lower
- * employed and are counted in their row). Residual: anything else (0 when the stages agree).
+ * jobless[s] by profession: Σ_p∈WP max(0, workers − employed − on a family plot) (hire, s.4.2; P10 owner Q1: plot
+ * workers are at work; servants let go for want of cash lower employed and are counted in their row). Residual:
+ * anything else (0 when the stages agree).
  */
 function joblessState(w, t, s) {
   const LP = labourParams(t), L = w.labour, H = w.households, parts = [];
   for (let p = 0; p < LP.nP; p++) {
     if (!LP.WP[p]) continue;
-    const g = s * LP.nP + p, j = Math.max(0, L.supply[g] - H.employed[g]);
+    const g = s * LP.nP + p, j = Math.max(0, L.supply[g] - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0));
     if (j > 0) parts.push(line(`p_${pid(t, p)}`, pname(t, p), 'worker', j));
   }
   return ledger(H.jobless[s], parts, { key: 'other', label: 'Other', icon: 'info' });
@@ -93,10 +133,11 @@ function jobless(env, args, id) {
     const s = at.s, lines = joblessState(w, t, s), lab = H.labour[s];
     const extra = [info('labour', 'Workers (staff units)', 'people', lab, { unit: 'qty' }),
       info('rate', 'Jobless share', 'worker', lab > 0 ? H.jobless[s] / lab : 0, { unit: 'pct' })];
+    if (H.onPlotS) extra.push(info('plots', 'On family plots (at work, not counted)', 'plot', H.onPlotS[s], { unit: 'qty', link: `plots:${sid(t, s)}` }));
     if (w.fiscal?.jobs) extra.push(info('works', 'Works programme crews wanted here', 'shovel-rail', w.fiscal.jobs[s], { unit: 'qty' }));
     return { id, title: `Jobless in ${sid(t, s)}`, icon: 'worker', unit: 'qty', value: H.jobless[s], sum: true, lines: [...lines, ...extra],
-      extraInfo: extra.length, spark: { field: 'jobless', axis: 'S', index: s }, hint: 'Workers of a wage profession with no opening this week.',
-      links: [`wage:${sid(t, s)}:${pid(t, labourParams(t).generic)}`, `unrest:${sid(t, s)}`] };
+      extraInfo: extra.length, spark: { field: 'jobless', axis: 'S', index: s }, hint: 'Workers of a wage profession with no job and no family plot this week.',
+      links: [`wage:${sid(t, s)}:${pid(t, labourParams(t).generic)}`, H.onPlotS ? `plots:${sid(t, s)}` : null, `unrest:${sid(t, s)}`] };
   }
   const n = at.n, parts = [];
   let lab = 0;
@@ -104,9 +145,13 @@ function jobless(env, args, id) {
   let tot = 0; for (const x of parts) tot += x.value;
   const lines = ledger(tot, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('labour', 'Workers (staff units)', 'people', lab, { unit: 'qty' }), info('rate', 'Jobless share', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
+  if (H.onPlotS) {
+    let op = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) op += H.onPlotS[s];
+    extra.push(info('plots', 'On family plots (at work, not counted)', 'plot', op, { unit: 'qty', link: `plots:${t.nations.rows[n].id}` }));
+  }
   if (w.fiscal?.works) extra.push(info('works', 'Works programme', 'shovel-rail', w.fiscal.works[n] ? 'on' : 'off', { word: true }));
   return { id, title: `Jobless in ${t.nations.rows[n].id}`, icon: 'worker', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, links: w.fiscal ? [`works:${t.nations.rows[n].id}`] : [] };
+    extraInfo: extra.length, links: [w.fiscal ? `works:${t.nations.rows[n].id}` : null, H.onPlotS ? `plots:${t.nations.rows[n].id}` : null] };
 }
 
 /** moves:s -> profession moves of the last 13 weeks (P4-pop 'profession' records; monthly rule, no ledger). */
@@ -121,21 +166,41 @@ function moves(env, args, id) {
 
 // ---------------------------------------------------------------- needs and living level
 
-/** needs:s:p -> living level λ 0..4 (s.5.3) with the basket costs at this week's prices (statePrices / groupQ / costs). */
+/**
+ * needs:s:p -> living-standard level 0..99 (P10 s.7, owner decision: 99 levels; λ = level ÷ 24.75) with the basket costs
+ * at this week's prices (statePrices / groupQ / costs), the expected level of the profession (owner Q6) and the ratio
+ * buildings steer wages by. Old worlds without levels: λ 0..4 (P4 s.5.3).
+ */
 function needs(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), p = profOf(t, args[1]);
   const LP = labourParams(t), H = w.households, g = s * LP.nP + p, heads = H.heads[g];
-  const lam = H.level[g];
-  const lines = [info('income', 'Income a head this week', 'coin', heads > 0 ? H.incomeLast[g] / heads : 0, { unit: 'money' }),
-    info('spend', 'Planned spending a head this week', 'basket', heads > 0 ? H.spendPlan[g] / heads : 0, { unit: 'money' })];
+  const lam = H.level[g], hasWl = !!H.wl;
+  const lines = [];
+  if (hasWl) {
+    const Wg = LP.WP[p] ? workers(w, LP, s, p) : 0;
+    const sub = p === LP.co ? 1 : LP.WP[p] && Wg > 0 && H.onPlot ? Math.min(1, H.onPlot[g] / Wg) : 0;
+    const wlE = expectedWl(LP, p, people.literacy(w, s, p), sub);
+    lines.push(info('basket', 'Basket position (level ÷ 24.75: 1 Subsistence, 2 Basic, 3 Comfortable, 4 Prosperous)', 'basket', H.wl[g] / P10.WL_PER, { unit: 'ratio' }),
+      info('expected', 'Expected level for this profession (strata and literacy)', 'level', wlE, { unit: 'qty' }),
+      info('rho', "Level ÷ employers' target (2/3 of expected): raise at 0.9 or less, cut at 1.2 or more", 'scales', H.rho?.[g] ?? null, { unit: 'ratio' }));
+  }
+  lines.push(info('income', 'Income a head this week', 'coin', heads > 0 ? H.incomeLast[g] / heads : 0, { unit: 'money' }),
+    info('spend', 'Planned spending a head this week', 'basket', heads > 0 ? H.spendPlan[g] / heads : 0, { unit: 'money' }));
   if (heads > 0) {
     const Wsv = LP.sv >= 0 ? workers(w, LP, s, LP.sv) : 0;
     const eSv = Wsv > 0 ? Math.min(1, H.employed[s * LP.nP + LP.sv] / Wsv) : 0;
     const pr = statePrices(w, t, LP, s), C = costs(LP, groupQ(w, LP, s, p, eSv), pr.Pn, pr.Psv, heads);
     for (let k = 0; k < 4; k++) lines.push(info(`c${k}`, `${LEVEL_WORDS[k]} basket a head (this week's prices)`, 'basket', C[k] / heads, { unit: 'money' }));
   }
-  lines.push(info('food', 'Staple food got ÷ ordered', 'grain', H.foodFill[g], { unit: 'pct' }));
+  lines.push(info('food', 'Staple food (own plot + bought) ÷ needed', 'grain', H.foodFill[g], { unit: 'pct' }));
   const word = lam >= 4 ? 'Prosperous and above' : lam >= 1 ? `${LEVEL_WORDS[Math.min(3, Math.floor(lam))]} reached` : 'Below Subsistence';
+  if (hasWl) {
+    const wl = H.wl[g], b = Math.floor(wl / P10.WL_PER);
+    const at = b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} basket reached` : 'below the Subsistence basket';
+    return { id, title: `Living standard: ${pname(t, p)} in ${sid(t, s)}`, icon: 'level', unit: 'qty', value: wl, sum: false, lines,
+      hint: `Level ${wl} of 99: ${at}. It climbs or falls a few levels a week as income covers the next basket or not.`,
+      links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`] };
+  }
   return { id, title: `Living level: ${pname(t, p)} in ${sid(t, s)}`, icon: 'basket', unit: 'ratio', value: lam, sum: false, lines,
     hint: `${word}. Level k + share of the way to the next basket (0 = nothing, 1 Subsistence, 2 Basic, 3 Comfortable, 4 Prosperous).`,
     links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`] };
@@ -169,15 +234,16 @@ function literacy(env, args, id) {
     hint: 'Share of people who read: each profession weighted by its people.', links: [] };
 }
 
-/** fed:s -> the staple's household fill (markets.hhFill) with each profession's own fill and the famine counters. */
+/** fed:s -> heads-weighted fed share of the state's groups (households.foodFill: own plot + bought ÷ needed; the famine
+ *  counters read it), each profession's own share and the famine counters; markets.hhFill when nobody lives there. */
 function fed(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), LP = labourParams(t), H = w.households;
   const g = stapleGood(t, LP), nG = w.dims.nGoods;
-  const v = g >= 0 ? w.markets.hhFill[s * nG + g] : people.fed(w, s, 0);
+  const v = people.fedState(w, s, g >= 0 ? w.markets.hhFill[s * nG + g] : 1);
   const lines = [];
   for (let p = 0; p < LP.nP; p++) {
     const k = s * LP.nP + p;
-    if (H.heads[k] > 0) lines.push(info(`p_${pid(t, p)}`, `${pname(t, p)}: staple got ÷ ordered`, 'grain', H.foodFill[k], { unit: 'pct' }));
+    if (H.heads[k] > 0) lines.push(info(`p_${pid(t, p)}`, `${pname(t, p)}: staple (own plot + bought) ÷ needed`, 'grain', H.foodFill[k], { unit: 'pct' }));
   }
   if (w.pop?.on) {
     let fam = 0; for (let p = 0; p < LP.nP; p++) fam += w.pop.famine[s * LP.nP + p] ? 1 : 0;
@@ -185,7 +251,7 @@ function fed(env, args, id) {
   }
   const gid = g >= 0 ? t.goods.rows[g].id : null;
   return { id, title: `Fed in ${sid(t, s)}`, icon: 'grain', unit: 'pct', value: v, sum: false, lines: lines.slice(0, 12),
-    spark: { field: 'fed', axis: 'S', index: s }, hint: gid ? `Households' ${gid}: share of what they ordered that they got this week.` : undefined,
+    spark: { field: 'fed', axis: 'S', index: s }, hint: gid ? `Households' ${gid}: share of their staple they ate this week, from their own plots or bought.` : undefined,
     links: gid ? [`price:${sid(t, s)}:${gid}`, `ration:${sid(t, s)}:${gid}`] : [] };
 }
 

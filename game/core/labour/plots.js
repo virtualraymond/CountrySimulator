@@ -6,11 +6,12 @@
 // Moves: the jobless reach a plot at PLOT_RATE of the excess over the search friction a week (stage 2f, after hiring);
 // employed workers quit to a plot paying >= JOB_SWITCH x their wage (owner Q5; at most POACH_MAX of a line a week,
 // stage 2d); plot workers take a wage job paying >= JOB_SWITCH x the plot income (hiring source (b), stage 2e).
-// No money and no goods move here: plot output and its money are the plot building's (production.plotSell / settlePlot).
+// No money and no goods move here: plot output is the plot building's (production.plotSell). Owner rule 3 (16 Dec
+// 2026, reference subsistence): the families eat what they grow and nothing is sold; the surplus spoils. So the plot
+// income that hiring and quits compare with a wage (labour.plotWage) is the food eaten per plot worker, in kind.
 
 import { labourParams, P10, stapleGood } from './params.js';
 import { workers } from './market.js';
-import { duesOf } from '../households.js';
 
 /** initPlots(world, tables): rural flag and plot land per state from the start heads (s.8.1); onPlot 0; plotWage. */
 export function initPlots(world, tables) {
@@ -39,7 +40,7 @@ export function initPlots(world, tables) {
     else if (rural && !(base > 0)) base = P10.PLOT_BASE * wWP;
     H.rural[s] = rural ? 1 : 0;
     L.plotP0[s] = rural ? base : 0;
-    L.plotWage[s] = plotYieldNow(world, tables, s) * priceNet(world, tables, s);
+    L.plotWage[s] = plotYieldNow(world, tables, s) * priceOf(world, tables, s);   // setBudgets: food eaten per worker
   }
 }
 
@@ -51,10 +52,10 @@ export function plotYieldNow(world, tables, s) {
   return world.labour.plotYield[s] * f * world.mods.output[s * world.dims.nGoods + g];
 }
 
-/** priceNet(world, tables, s) -> staple price x (1 - dues). */
-function priceNet(world, tables, s) {
+/** priceOf(world, tables, s) -> the local staple price (plot food is valued in kind at it; no dues: nothing is sold). */
+function priceOf(world, tables, s) {
   const g = stapleGood(tables, labourParams(tables));
-  return g < 0 ? 0 : world.markets.price[s * world.dims.nGoods + g] * (1 - duesOf(world, s));
+  return g < 0 ? 0 : world.markets.price[s * world.dims.nGoods + g];
 }
 
 /**

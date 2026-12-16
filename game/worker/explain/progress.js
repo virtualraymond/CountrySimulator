@@ -67,7 +67,7 @@ function verdict(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), m = String(args[1] ?? 'total');
   needVerdict(w);
   const V = w.verdict, P = w.progress, at = (k) => V[k][n];
-  const base = { id, icon: MEASURE_ICON[m] ?? 'laurel', unit: 'qty', sum: true };
+  const base = { id, icon: MEASURE_ICON[m] ?? 'laurel', unit: 'score', sum: true };   // whole points 0-100 (kit 'score')
   const done = (title, value, parts, residual, extra = [], more = {}) => ({ ...base, title: `${title}: ${nid(t, n)}`, value,
     lines: [...ledger(value, parts, residual), ...extra], extraInfo: extra.length, ...more });
   const none = { key: 'clamp', label: 'Kept within 0-100', icon: 'lock' };

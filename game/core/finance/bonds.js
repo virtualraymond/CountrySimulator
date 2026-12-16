@@ -107,7 +107,14 @@ const ACT = Object.freeze({ reschedule: 'reschedule', partial: 'partial_default'
 const nid = (ctx, n) => ctx.tables.nations?.rows?.[n]?.id ?? n;
 const parOf = (world, n) => world.nations.par?.[n] || 1;
 
-/** init(world, tables): credit.bonds = [], credit.defaults = []; nations.debt / revenueYear / outputYear / premium F64 (reports). */
+/**
+ * init(world, tables): credit.bonds = [], credit.defaults = []; nations.debt / revenueYear / outputYear / premium F64
+ * (reports). Start debt (owner decision (b) of 16 Dec 2026: the warm-up's stage A borrows, so 1836 may open with debt):
+ * a startNations row with debt > 0 becomes one 10-year bond held by the nation's owners' pool (stage A has no banks,
+ * so the owners bought it): face = debt, rate = debtRate (the stage A bonds' face-weighted coupon), redeemed debtWeeks
+ * after week 0 (their face-weighted weeks to redemption, 1..520). No money moves: the treasury and owners' cash of the
+ * start already hold what the stage A sales paid.
+ */
 export function init(world, tables) {
   const nN = world.dims.nNations, nat = world.nations;
   world.credit ??= {};
@@ -129,6 +136,15 @@ export function init(world, tables) {
   nat.unpaid = new Uint8Array(nN);          // a week this month whose service could not be paid
   nat.bondBanUntil = new Int32Array(nN).fill(-1); // full default: no foreign lending until this week
   nat.lastDefault = new Int32Array(nN).fill(-1e9);
+  for (const r of tables?.startNations?.rows ?? []) {
+    const n = tables.nations.index.get(r.id);
+    if (n === undefined || !(r.debt > 0)) continue;
+    const term = BOND.KINDS['10y'], left = Math.min(term, Math.max(1, Math.round(r.debtWeeks ?? term)));
+    const rate = r.debtRate > 0 ? r.debtRate : bondRate(banks.BANK.CONTINENT_RATE, BOND.BASE);
+    world.credit.bonds.push({ id: world.credit.nextId++, issuer: n, kind: '10y', face: r.debt, rate, start: world.week + left - term,
+      term, holderType: 'owners', holder: n, purpose: 'start' });
+    nat.debt[n] += r.debt;
+  }
 }
 
 /**
@@ -188,7 +204,9 @@ function newBond(ctx, n, kind, face, rate, holderType, holder, purpose) {
  * issue(ctx, n, { face, kind, purpose }) -> bond ids. Rate = bondRate(bankRateOf(n), premium). Buyers in order:
  * home banks up to their room (BOND_BUY), owners' pool up to 15% of its cash (pay OWNERS -> TREASURY), foreign
  * banks with T-39 and room (shipMetal + BOND_BUY at the foreign bank) unless n is banned (full default < 15 years).
- * Unsold part: the treasury stays short (Phase 5 forced budget). Reason 'issue'.
+ * Unsold part: the treasury stays short (Phase 5 forced budget). Reason 'issue'. Without a bank book (world.fin
+ * absent: the warm-up's stage A, owner decision (b) of 16 Dec 2026) no bank has room, home or abroad: the owners' pool
+ * is the only buyer.
  * Foreign bank m: shipMetal(m -> n, f x par[n]) then bankOp(ctx, m, BOND_BUY, TREASURY, n, f, bond); bankOp books
  * deposits / flows at the holder's nation n and foreignBonds (x fx) at m (contract fix, s.4.3 "bonds likewise").
  */
@@ -200,7 +218,7 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
   const ids = [];
   let left = face;
   // 1. home banks (a bank buying a bond is a loan to the treasury: deposits are created)
-  const room = HOOKS.bondRefuse(world, n) ? 0 : banks.roomOf(world, n, tables);   // P5-politics: run on the treasury
+  const room = !world.fin || HOOKS.bondRefuse(world, n) ? 0 : banks.roomOf(world, n, tables);   // P5-politics: run on the treasury
   if (left > 0 && room > 0) {
     const f = Math.min(left, room);
     const bond = newBond(ctx, n, kind, f, rate, 'bank', n, purpose);
@@ -218,7 +236,7 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
     }
   }
   // 3. foreign banks (T-39, room, foreign limit, no controls, no ban), in nation order
-  for (let m = 0; m < world.dims.nNations && left > 0; m++) {
+  for (let m = 0; m < world.dims.nNations && left > 0 && world.fin; m++) {
     if (m === n) continue;
     const fx = parOf(world, n) / parOf(world, m);          // m's currency per unit of n's
     const f = Math.min(left, foreignRoom(world, tables, m, n) / fx);

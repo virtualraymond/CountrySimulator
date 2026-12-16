@@ -22,8 +22,8 @@
     { "name": "head tax (hated by no group) never cut", "expect": "fiscal.rate[t5_a][head] == 0.25 always" },
     { "name": "Cabinet campaign issued at week 0", "expect": "reasons.ai.campaign == 1 at week 0" },
     { "name": "the campaign starts at P5 next week", "expect": "reasons.law.campaign == 1 at week 1" },
-    { "name": "t5_b deficit: head tax +1 point (gap-sized step; P10: the week-3 gap is smaller against the head-tax base, was +5 to 0.30) after 4 short weeks", "expect": "fiscal.rate[t5_b][head] == 0.26 at week 4" },
-    { "name": "t5_b deficit: next step one quarter later (+5, the cap: 0.31; was 0.35)", "expect": "fiscal.rate[t5_b][head] == 0.31 at week 17" },
+    { "name": "t5_b deficit: head tax +5 points (gap-sized step, the cap) after 4 short weeks. Hand check (P10 final check): head-tax revenue 269.8 in weeks 0-3 -> 3,507 a year -> base 14,030 at 0.25; gap 7,613 -> ceil(100 x 7,613 / 14,030 / 4) = 14 -> cap 5 -> 0.30 (an earlier edit expected +1 to 0.26, which the formula does not give)", "expect": "fiscal.rate[t5_b][head] == 0.30 at week 4" },
+    { "name": "t5_b deficit: next step one quarter later (+5, the cap: 0.35). Hand check: revenue 1,264.8 in weeks 0-16 -> base 12,896 at 0.30; gap 19,554 -> 38 points -> cap 5", "expect": "fiscal.rate[t5_b][head] == 0.35 at week 17" },
     { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
   ],
   "ledger": "all"

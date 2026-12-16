@@ -8,7 +8,7 @@
    "trace": [
     {
      "year": 1836,
-     "hash": "6cba4adbfba00512"
+     "hash": "4a9c0f7a9d8906ee"
     }
    ],
    "series": {
@@ -16,13 +16,13 @@
      1836
     ],
     "priceIndex": [
-     1.154228300887544
+     1.1352428882925047
     ],
     "priceGap": [
      3
     ],
     "stocks": [
-     4077.032817427334
+     3617.7511721622473
     ],
     "unemployment": [
      null

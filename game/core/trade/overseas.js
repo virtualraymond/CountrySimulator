@@ -297,6 +297,21 @@ export function buyFrom(ctx, r, g, qty, nation) {
   return got;
 }
 
+/** sellsShipping(tables, b) -> b's recipe outputs the 'shipping' service. Phase 10 (speed; same answer): recipeOf reads
+ *  only the tables, b.type and b.method, so the answer is kept per (tables, type, method). */
+const shipCache = new WeakMap();
+function sellsShipping(tables, b) {
+  let m = shipCache.get(tables);
+  if (!m) shipCache.set(tables, m = new Map());
+  const key = `${b.type}\u0000${typeof b.method}\u0000${b.method}`;   // (typeof: a number method is not its string)
+  let v = m.get(key);
+  if (v === undefined) {
+    const k = listServices(tables).findIndex((x) => x.id === 'shipping');
+    m.set(key, v = recipeOf(tables, b).outputs.some((x) => x.item.kind === 'service' && x.item.idx === k));
+  }
+  return v;
+}
+
 /** portLevels(world, tables, s) -> capacity of the state's buildings that sell the 'shipping' service. */
 export function portLevels(world, tables, s) {
   const k = listServices(tables).findIndex((x) => x.id === 'shipping');
@@ -304,24 +319,27 @@ export function portLevels(world, tables, s) {
   let lv = 0;
   for (const b of world.buildings) {
     if (b.state !== s) continue;
-    if (recipeOf(tables, b).outputs.some((x) => x.item.kind === 'service' && x.item.idx === k)) lv += b.capacity;
+    if (sellsShipping(tables, b)) lv += b.capacity;
   }
   return lv;
 }
 
 /**
- * seaRoute(world, tables, s, r) -> { sailWeeks, steam, portLevels } or null.
+ * seaRoute(world, tables, s, r, lvAt = null) -> { sailWeeks, steam, portLevels } or null.
  * Port-only access: null unless state s has a seaZone, the region lists sail weeks for it, and the state has at least
- * one port level (port buildings selling shipping). steam = the port runs a steam method (legs.ports: method id
+ * one port level (port buildings selling shipping). lvAt (speed): an optional Float64Array(nStates) memo of portLevels
+ * for one unchanged world, NaN = not yet known (traders.findRoutes). steam = the port runs a steam method (legs.ports: method id
  * without 'sail'), the same rule as legs.legCost (review P2 fix 5; Phase 6 adds the T-07 / T-14 tech gate). Freight per unit =
  * freightUnits(COAST) + freightUnits(SEA, sailWeeks), bought from the port state's shipping.
  */
-export function seaRoute(world, tables, s, r) {
+export function seaRoute(world, tables, s, r, lvAt = null) {
   const zone = tables.states.rows[s]?.seaZone;
   if (!zone) return null;
   const sailWeeks = regionRows(tables)[r]?.sailWeeks?.[zone];
   if (sailWeeks == null) return null;
-  const lv = portLevels(world, tables, s);
+  // lvAt (speed): the caller's per-state memo of portLevels for one unchanged world (traders.findRoutes), NaN = unknown
+  let lv = lvAt ? lvAt[s] : NaN;
+  if (Number.isNaN(lv)) { lv = portLevels(world, tables, s); if (lvAt) lvAt[s] = lv; }
   if (!(lv > 0)) return null;
   return { sailWeeks, steam: ports(world, tables).steam[s] === 1, portLevels: lv };
 }

@@ -79,7 +79,7 @@ export function populationModel(tables, snap, statik, me = 0, watch = createFami
     let people;
     if (head) { people = 0; for (let p = 0; p < nP; p++) people += head[s * nP + p]; }
     const g = (k) => S(k)?.[s];
-    rows.push({ s, id: ids[s], name: names(s), people, fed: g('fed'), famine: famineOf(watch, s), jobless: g('jobless'), unrest: g('unrest'),
+    rows.push({ s, id: ids[s], name: names(s), people, fed: g('fed'), famine: famineOf(watch, s), jobless: g('jobless'), onPlot: g('onPlot'), unrest: g('unrest'),
       literacy: g('literacy'), city: g('cityShare'), housing: g('housing'), rent: g('rent'), disease: g('disease'),
       births: g('births'), deaths: g('deaths'), migIn: g('migIn'), migOut: g('migOut') });
   }
@@ -95,7 +95,7 @@ function diseaseCell(v, sid) {
 
 /** populationHtml(model) -> the screen. */
 export function populationHtml(model) {
-  const th = `<tr><th scope="col">${icon('state')}State</th><th class="n">${icon('people')}People</th><th>${icon('grain')}Fed</th><th class="n">${icon('worker')}Jobless</th>`
+  const th = `<tr><th scope="col">${icon('state')}State</th><th class="n">${icon('people')}People</th><th>${icon('grain')}Fed</th><th class="n">${icon('worker')}Jobless</th><th class="n">${icon('plot')}On plots</th>`
     + `<th>${icon('unrest')}Unrest</th><th class="n">${icon('book')}Literacy</th><th class="n">${icon('building')}In cities</th><th class="n">${icon('building')}Housing</th>`
     + `<th class="n">${icon('coin')}Rent</th><th>${icon('warning')}Disease</th><th class="n">${icon('people')}Births</th><th class="n">${icon('cross')}Deaths</th>`
     + `<th class="n">${icon('migration')}In</th><th class="n">${icon('migration')}Out</th><th>${icon('cards')}Relief</th></tr>`;
@@ -104,7 +104,7 @@ export function populationHtml(model) {
       ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}guarantee ${esc(model.staple)}</button>` : '';
     return `<tr data-state="${esc(r.id)}"><th scope="row"><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id, tab: 'people' }) })}>${icon('state')}${esc(r.name)}</button></th>`
       + `<td class="n">${k(r.people)}</td><td>${fedCell(r.fed, r.famine, `fed:${r.id}`)}</td>`
-      + `<td class="n">${value(r.jobless, 'qty', { icon: 'worker', explain: `jobless:${r.id}` })}</td><td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td>`
+      + `<td class="n">${value(r.jobless, 'qty', { icon: 'worker', explain: `jobless:${r.id}` })}</td><td class="n">${value(r.onPlot, 'qty', { icon: 'plot', explain: `plots:${r.id}` })}</td><td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td>`
       + `<td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })}</td><td class="n">${value(r.city, 'pct', { icon: null })}</td>`
       + `<td class="n">${k(r.housing)}</td><td class="n">${value(r.rent, 'money', { explain: `rent:${r.id}` })}</td><td>${diseaseCell(r.disease, r.id)}</td>`
       + `<td class="n">${value(r.births, 'qty', { icon: null })}</td><td class="n">${value(r.deaths, 'qty', { icon: null, explain: `deaths:${r.id}` })}</td>`

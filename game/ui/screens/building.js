@@ -2,7 +2,10 @@
 // with the decay timer (`decay:b`), capacity bar with the worn part hatched ("−x%"), method cards (profit per method
 // needs the owed P1 helper `methodProfit`: locked), loans, owners. Change method / subsidise / guarantee / expand are
 // owed commands (P5 / P6): disabled with a lock + "not yet" (R4), never a dead click.
-// Reads the `building` detail and the three explain entries once a week while open, plus the B snapshot arrays.
+// Reads the `building` detail and the explain entries once a week while open, plus the B snapshot arrays.
+// P10 (specs/P10-employment.md s.5-6, s.12.5): its own wage (`bWage`, `bwage:b`), margin (`bMargin`, `bmargin:b`),
+// reserve (`bReserve`, `breserve:b`), staff employed / needed (`bEmp` / `bNeed`) and what it does next with its
+// staff: hiring, paused, cutting wages, laying off, riding out (`bstaff:b`, a chip in the outlook's tone).
 //
 // args: { building?: id | index (default: the first building in the player's states) }
 // Pure parts (Node-testable): buildingIndex(store, args, me), headerHtml(...), ledgerHtml(entry), pageHtml(...), idleChip(...).
@@ -53,6 +56,22 @@ export function idleChip(A, i, bid) {
   return parts.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
 
+/** Staff outlook chip tones and icons by outlook id (worker/explain/staff.js STAFF_OUTLOOK; unknown ids: neutral). */
+export const OUTLOOK_TONE = Object.freeze({
+  idle: ['neutral', 'gear-idle'], plot: ['neutral', 'plot'], public: ['info', 'treasury'], new: ['info', 'hire'], cut: ['neg', 'layoff'],
+  layoff: ['neg', 'layoff'], losing: ['warn', 'reserve'], ride: ['warn', 'reserve'], trim: ['warn', 'layoff'], raise: ['pos', 'hire'],
+  hiring: ['pos', 'hire'], paused: ['warn', 'timer'], staffed: ['pos', 'check'], holding: ['neutral', 'gauge'],
+});
+
+/** outlookChip(entry, bid) -> the bstaff entry as a chip (word in its tone + icon, explain bstaff:b), or loading / not yet. */
+export function outlookChip(entry, bid) {
+  if (!entry) return `<span class="na">${icon('timer')}loading</span>`;
+  if (entry.error || entry.value == null) return notYet();
+  const [k, ic] = OUTLOOK_TONE[entry.outlook] ?? ['neutral', 'hard-hat'];
+  const text = entry.wait > 0 ? `${entry.value} (next step in ${entry.wait} wk)` : String(entry.value);
+  return chip(k, text, { icon: ic, explain: `bstaff:${bid}` });
+}
+
 /** ledgerHtml(entry) -> an Explain entry as rows (exact-sum display from the kit), or "not yet". */
 export function ledgerHtml(entry) {
   if (!entry) return `<p class="na">${icon('timer')}loading…</p>`;
@@ -67,14 +86,14 @@ export function ledgerHtml(entry) {
 /** headerHtml(store, tables, i) -> title, state link, owner, status chips. */
 export function headerHtml(store, tables, i) {
   const b = store.lists.buildings[i], A = store.snap?.arrays ?? {};
-  const typeName = tables?.buildings?.rows?.find((r) => r.id === b.type)?.name ?? b.type;
+  const typeName = tables?.buildings?.rows?.find((r) => r.id === b.type)?.name ?? (b.type === 'plots' ? 'Family plots' : b.type);
   const sid = store.static.ids.states[b.state];
-  return `<h2>${icon(`b-${b.type}`, { size: 20, label: typeName })}${esc(typeName)} <small>${esc(b.id)}</small></h2>`
+  return `<h2>${icon(b.type === 'plots' ? 'plot' : `b-${b.type}`, { size: 20, label: typeName })}${esc(typeName)} <small>${esc(b.id)}</small></h2>`
     + `<button type="button" data-open="state" data-args='${esc(JSON.stringify({ state: sid, tab: 'buildings' }))}'>${icon('state')}${esc(stateName(tables, sid))}</button>`
     + idleChip(A, i, b.id);
 }
 
-/** pageHtml(store, tables, me, i, d) -> the page body. d = { rec, bprofit, buse, decay } (detail replies; any may be null). */
+/** pageHtml(store, tables, me, i, d) -> the page body. d = { rec, bprofit, buse, decay, bstaff } (detail replies; any may be null). */
 export function pageHtml(store, tables, me, i, d = {}) {
   const b = store.lists.buildings[i], A = store.snap?.arrays ?? {}, bid = b.id;
   const rec = d.rec && !d.rec.error ? d.rec : null;
@@ -87,8 +106,14 @@ export function pageHtml(store, tables, me, i, d = {}) {
     + `<div class="bd-kv">${icon('wrench')}<span>Lost this month</span>${value(A.bDecay?.[i], 'qty', { icon: 'wrench', explain: `decay:${bid}` })}</div></div>`;
   const profit = `<div class="bd-block"><h3>${icon('coin')}Profit this week</h3>${ledgerHtml(d.bprofit)}</div>`;
   const use = `<div class="bd-block"><h3>${icon('gear-run')}In use</h3>${ledgerHtml(d.buse)}</div>`;
-  // staff: the P1 staff fill is real data now; per-profession staff is P4
-  const staff = `<div class="bd-block"><h3>${icon('worker')}Staff</h3>`
+  // staff: the P1 staff fill; P10 per-building wage, margin, reserve, employed / needed and the hiring / lay-off outlook
+  const p10 = !!A.bWage && !b.plot;
+  const staff = `<div class="bd-block"><h3>${icon('worker')}Staff and pay</h3>`
+    + (p10 ? `<div class="bd-kv">${icon('hire')}<span>Hiring and lay-offs</span>${outlookChip(d.bstaff, bid)}</div>`
+      + `<div class="bd-kv">${icon('coin')}<span>Wage a week (per Farmhand-equivalent)</span>${value(A.bWage?.[i], 'money', { explain: `bwage:${bid}` })}</div>`
+      + `<div class="bd-kv">${icon('margin')}<span>Margin</span>${value(A.bMargin?.[i], 'pct', { icon: 'margin', explain: `bmargin:${bid}` })}</div>`
+      + `<div class="bd-kv">${icon('reserve')}<span>Reserve (share of 4 weeks of costs)</span>${value(A.bReserve?.[i], 'pct', { icon: 'reserve', explain: `breserve:${bid}` })}</div>`
+      + `<div class="bd-kv">${icon('worker')}<span>Employed / needed (staff units)</span><span>${value(A.bEmp?.[i], 'qty', { icon: 'worker', explain: `bstaff:${bid}` })} / ${value(A.bNeed?.[i], 'qty', { icon: 'hard-hat' })}</span></div>` : '')
     + `<div class="bd-kv">${icon('worker')}<span>Jobs filled</span>${rec ? value(rec.staffFill, 'pct', { icon: 'worker' }) : `<span class="na">${icon('timer')}loading</span>`}</div>`
     + `<div class="bd-kv">${icon('people')}<span>By profession</span>${A.pHead ? lockChip('not yet: building staff list (P4)') : notYet('staff by profession (P4)')}</div></div>`;
   // inputs held and their fill
@@ -158,8 +183,9 @@ async function fetchAll(force = false) {
   const want = bi, bid = store.lists.buildings[want].id;
   const get = (what, x) => ctxR.detail(what, x).catch((e) => ({ error: e.message }));
   try {
-    const [rec, bprofit, buse, decay] = await Promise.all([get('building', String(want)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`), get('explain', `decay:${bid}`)]);
-    if (want === bi) { d = { rec, bprofit, buse, decay }; dWeek = store.week; }
+    const [rec, bprofit, buse, decay, bstaff] = await Promise.all([get('building', String(want)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`),
+      get('explain', `decay:${bid}`), get('explain', `bstaff:${bid}`)]);
+    if (want === bi) { d = { rec, bprofit, buse, decay, bstaff }; dWeek = store.week; }
   } finally { busy = false; }
   draw();
 }

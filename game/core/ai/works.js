@@ -7,8 +7,13 @@
 // Phase 10 (INDEX s.7 gaps closed): when the best option passes the bar and the state may build it, the desk queues
 // it with `state_build` (gaps.worksStateBuild); then at most one investment nudge (`nudge` subsidy / licence fee,
 // gaps.worksNudge). The plan fields stay as before.
+// Owner decision (c) of 16 Dec 2026: the AI's state building projects follow the private investment rules (owner rules
+// 1-2): only candidates the owners' pool could build are shortlisted (investment.placeHold: the type's return in the
+// nation above the hurdle, its good sells where it has buildings, a new line only where the state imports the good;
+// investment.staffCap: free workers for at least MIN_SIZE). The nudges still read every candidate (they steer private
+// investment, which applies the rules itself).
 
-import { candidates } from '../finance/investment.js';
+import { candidates, placeHold, staffCap, INVEST } from '../finance/investment.js';
 import { baseOf } from '../state.js';
 import { INFRA_TYPES } from '../fiscal/consts.js';
 import { buildWeight } from './personality.js';
@@ -45,6 +50,7 @@ export function run(ctx, n, d) {
   const { world, tables } = ctx, ai = world.ai;
   if (!world.invest) return 1;
   const all = candidates(ctx, n);
+  const ok = all.filter((c) => !placeHold(c) && staffCap(c, Infinity) >= INVEST.MIN_SIZE);   // owner decision (c)
   // 6 states by price signal (ties: lower index)
   const states = [];
   for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) states.push([s, priceSignal(world, tables, s)]);
@@ -52,7 +58,7 @@ export function run(ctx, n, d) {
   const keepS = new Set(states.slice(0, SHORT_STATES).map((x) => x[0]));
   // 8 types by margin per unit (best expected profit per unit of cost among the shortlisted states)
   const margin = new Map();
-  for (const c of all) {
+  for (const c of ok) {
     if (!keepS.has(c.state)) continue;
     const m = c.perUnit.cost > 0 ? c.perUnit.exp / c.perUnit.cost : -Infinity;
     if (!margin.has(c.type) || m > margin.get(c.type)) margin.set(c.type, m);
@@ -62,7 +68,7 @@ export function run(ctx, n, d) {
   const worksOn = world.fiscal?.works?.[n] === 1 || ai.worksOn[n] === 1;
   const jobless = joblessOf(world, n) ?? 0;
   const pre = [];
-  for (const c of all) {
+  for (const c of ok) {
     if (!keepS.has(c.state) || !keepT.has(c.type)) continue;
     const H = d.H * (LONG_ROUTE_ARCH.has(d.arch) && ROUTE_TYPES.has(c.type) ? 1.25 : 1);
     let wt = buildWeight(d.arch, c.type);

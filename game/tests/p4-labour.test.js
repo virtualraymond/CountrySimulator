@@ -148,22 +148,24 @@ test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spe
   near(top.lam, 4); near(top.spend, C1[3] + 20); near(top.Qh[2], 0.5 * WF + 20 / 40);
 });
 
-test('plots (s.6): made, eaten, offered, dues to the owners, the rest to the Cottagers; tier and wage', () => {
+test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the rest spoils, nothing sold, no dues; tier and wage in kind', () => {
   const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2');
   H.heads[gi(a2, 'cottagers')] = 100;
   H.cash[gi(a2, 'cottagers')] = 1000; H.cash[gi(a2, 'farmhands')] -= 1000;
   world.nations.landTenure[0] = 1;                    // estates: dues 25%
   const plot = world.buildings.findIndex((b) => b.id === 't5_a2:plots');
-  const m0 = moneyTotal(world), own0 = world.nations.ownersCash[0];
+  const m0 = moneyTotal(world);
   runWeek(s0);
   const bd = world.buildings[plot];
   near(bd.acct.made, 0.8 * W0 / 10 * 100);
   assert.ok(bd.acct.eaten > 0 && bd.acct.eaten < bd.acct.made);
-  assert.equal(bd.cash, 0);
-  near(world.labour.wage[gi(a2, 'cottagers')], 0.8 * W0 * 0.75);   // V_plot / W at price 10 after 25% dues
-  assert.equal(H.tier[a2], 0);                                       // r = 0.6 < 0.9: plot-bound
-  assert.ok(world.nations.ownersCash[0] !== own0);
-  void m0;
+  near(bd.acct.eaten + bd.acct.spoiled, bd.acct.made);               // goods: eaten or spoiled, never offered
+  assert.equal(bd.acct.revenue, 0); assert.equal(bd.cash, 0);       // no sale, so no dues and no money
+  // the Cottagers' plot income is the food they ate, at the local price 10, per Cottager worker (100 su)
+  near(world.labour.wage[gi(a2, 'cottagers')], bd.acct.eaten * 10 / 100);
+  near(world.labour.plotWage[a2], bd.acct.eaten * 10 / 100);         // the job-switch bar: food per plot worker
+  assert.equal(H.tier[a2], 0);                                       // r = eaten value per worker / Farmhand wage < 0.9
+  void m0;                                                          // overseas purses add money here (finance off)
 });
 
 test('people façade: hhPayIn / hhPayOut split by basis, capped by cash, money conserved; stateSums', () => {

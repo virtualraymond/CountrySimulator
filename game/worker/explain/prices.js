@@ -15,11 +15,15 @@ export function endName(sim, x) {
   return isRegionEnd(x) ? (t.overseas_regions?.rows?.[regionOf(x)]?.id ?? `region ${regionOf(x)}`) : t.states.rows[x].id;
 }
 
-/** liveRoute(world, g, test) -> the largest-flow route of good g passing test (not blocked, flow > 0); ties: key order. */
+/**
+ * liveRoute(world, g, test) -> the largest-flow route of good g passing test (not blocked, flow > 0, priced: its costs
+ * were set by a week's planFlows, so srcPrice > 0; a route seeded at the start has none before the first week, and its
+ * ledger would show freight and margin 0); ties: key order.
+ */
 export function liveRoute(world, g, test) {
   let best = null;
   for (const r of world.trade?.routes ?? []) {
-    if (r.good !== g || !(r.flow > 0) || r.blocked || !test(r)) continue;
+    if (r.good !== g || !(r.flow > 0) || r.blocked || !(r.srcPrice > 0) || !test(r)) continue;
     if (!best || r.flow > best.flow || (r.flow === best.flow && String(r.key) < String(best.key))) best = r;
   }
   return best;
@@ -72,6 +76,10 @@ function priceEntry(env, args, id) {
     parts.push(line('margin', "Traders' margin", 'trade', -TRADE.MIN_MARGIN * out.srcPrice));
     const lines = ledger(price, parts, { key: 'gap', label: 'Gap', icon: 'scales' });
     return { ...base, form: 'exporting', route: out.key, lines, links: [lines[0].link, `route:${out.key}`] };
+  }
+  if (w.week === 0) {   // before the first week: the start price is the whole ledger (no last week, no orders, no route costs yet)
+    return { ...base, form: 'start', lines: [line('start', 'Start price', 'coin', price)],
+      hint: 'No week has run yet. Trade routes are priced in the first week; then this ledger shows their lines.', links: [] };
   }
   const lines = ledger(price, [line('last', 'Last week', 'coin', w.markets.lastPrice[i])],
     { key: 'change', label: 'Change this week ▲', labelNeg: 'Change this week ▼', icon: 'trend' });

@@ -53,7 +53,9 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   m.research = { rp: at(get('rpWeek'), me), studying: st != null && st >= 0 ? ids.techs?.[st] ?? null : st === -1 ? null : undefined, left: at(get('studyLeft'), me) };
   m.standing = at(get('standing'), me);
   const jl = get('jobless');
-  m.jobless = { count: jl ? own.reduce((a, s) => a + (jl[s] ?? 0), 0) : undefined, works: at(get('works'), me) ? 1 : 0 };
+  const op = get('onPlot');   // P10 owner Q1: on family plots, at work (shown beside the jobless)
+  m.jobless = { count: jl ? own.reduce((a, s) => a + (jl[s] ?? 0), 0) : undefined, works: at(get('works'), me) ? 1 : 0,
+    onPlot: op ? own.reduce((a, s) => a + (op[s] ?? 0), 0) : undefined };
   const fed = get('fed');
   if (fed && own.length) {
     let worst = own[0];
@@ -101,7 +103,8 @@ export function topbarHtml(m) {
   // Jobless (P4) + works badge (P5)
   const J = m.jobless;
   const badge = J.works ? ` <span class="tb-badge tn tn-info" data-open="money" data-args='{"tab":"budget"}' title="public works running: opens the Budget">${icon('shovel-rail', { label: 'public works' })}works</span>` : '';
-  out.push(item('workforce', null, `${icon('worker', { label: 'jobless' })}${ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(num(J.count, 0)))}<span class="lbl">jobless</span>` : `<span class="lbl">jobless</span> ${notYet()}`}${badge}`, 'Jobless: opens Workforce'));
+  const plots = ok(J.onPlot) ? ` ${icon('plot', { label: 'on family plots' })}${ex(`plots:${m.nid}`, esc(num(J.onPlot, 0)))}<span class="lbl">on plots</span>` : '';
+  out.push(item('workforce', null, `${icon('worker', { label: 'jobless' })}${ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(num(J.count, 0)))}<span class="lbl">jobless</span>` : `<span class="lbl">jobless</span> ${notYet()}`}${plots}${badge}`, 'Jobless and on family plots: opens Workforce'));
   // Food (P4): fed share in the worst own state
   const F = m.food;
   let food;
@@ -145,6 +148,9 @@ function render() {
   if (!el || !C?.store?.snap) return;
   const S = C.store;
   const model = topbarModel((f) => S.get(f), { me: C.me, meId: C.meId, ids: S.static?.ids ?? {}, stateNation: S.static?.stateNation ?? [], treasuryWeek: tWeek });
+  // P10 final check: show the tech's name, not its id (the tech tree screen does the same)
+  const T = C.tables?.techs, sid = model.research?.studying;
+  if (sid && T?.index?.has?.(sid)) model.research.studying = T.rows[T.index.get(sid)].name ?? sid;
   el.innerHTML = topbarHtml(model);
 }
 

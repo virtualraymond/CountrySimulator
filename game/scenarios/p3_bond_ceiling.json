@@ -77,8 +77,8 @@
       "expect": "nations.premium[t5_a] > nations.premium[t5_a]@16 at week 20"
     },
     {
-      "name": "confidence still over 30 (low-confidence part not in play)",
-      "expect": "banks.conf[t5_a] > 30 from week 0 to week 20"
+      "name": "confidence still over 30 through the three borrowing steps (low-confidence part not in play; to week 17, the last step: since the owner rules of 16 Dec 2026 the panic comes at week 20, was week 25)",
+      "expect": "banks.conf[t5_a] > 30 from week 0 to week 17"
     }
   ],
   "start": {

@@ -16,6 +16,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES, COMMAND_HANDLERS } from '../core/tick.js';
+import { stageAFiscal, stageAStages } from './stagea.js';
 import { createLedger, LedgerError, PHASE1_CHECKS, DEFAULT_CHECKS } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { isRegionEnd, regionOf, takeTraderHeld } from '../core/trade/traders.js';
@@ -764,14 +765,15 @@ const PSEUDO = /^(money\.total|ledger\.breaks|reasons\.\w+|alerts(?:\.\w+|\[[^\]
 
 /**
  * Phase 3 pseudo paths (CONTRACTS.md s.9): sites.count (all site records this year, incl. done), sites.live (being
- * built), sites.started (starts since the start), credit.loans.count (loan records with money owed), bonds.debt[nation],
+ * built), sites.started (starts since the start; [state:type] the starts of one building type in a state), credit.loans.count (loan records with money owed), bonds.debt[nation],
  * money.created / destroyed [nation] (bank ops since the start, own currency), money.nation[nation] (holder cash),
  * index.price (mean price / base over every state x good that is not a service; [nation]: that nation's states).
  */
 const FIN_PATH = /^(sites\.count|sites\.live|sites\.started|credit\.loans\.count|bonds\.debt|money\.created|money\.destroyed|money\.nation|index\.price)(?:\[([^\]]+)\])?$/;
 function finValue(run, what, key) {
   const { world, tables } = run.sim;
-  const k = key?.replace(/^(nation|state)=/, '');
+  let k = key?.replace(/^(nation|state)=/, ''), ty = null;
+  if (what === 'sites.started' && k?.includes(':')) [k, ty] = k.split(':');                       // sites.started[state:type]
   const st = k !== undefined && what.startsWith('sites.') ? tables.states.index.get(k) : undefined;   // sites.*[state]
   const n = key === undefined || st !== undefined ? -1 : idOf(tables, 'nations', k, what);
   const siteIn = (x) => (st !== undefined ? x.state === st : n >= 0 ? x.nation === n : true);
@@ -792,6 +794,7 @@ function finValue(run, what, key) {
     case 'sites.count': return world.sites.filter(siteIn).length;
     case 'sites.live': return world.sites.filter((x) => !x.done && !x.abandoned && siteIn(x)).length;
     case 'sites.started': {
+      if (ty !== null) return st !== undefined ? run.startedType.get(`${st}|${ty}`) ?? 0 : undefined;
       if (st === undefined && n < 0) return run.reasonAct.get('invest.build') ?? 0;
       let c = 0;
       for (const [s2, v] of run.startedIn) if (st !== undefined ? s2 === st : world.states.nation[s2] === n) c += v;
@@ -909,7 +912,8 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   const loaded = await loadTables(sources);
   const hash = loaded.hash;
   const init = spec.init ?? {};
-  const finance = spec.finance !== false && init.finance !== false;
+  const stageA = init.stageA === true;                  // the warm-up's stage A (tools/stagea.js): finance off, budgets on
+  const finance = !stageA && spec.finance !== false && init.finance !== false;
   const usesTechs = JSON.stringify([spec.start, spec.events]).includes('"techs"');
   if (spec.techTable != null && spec.techTable !== 'full') throw new Error('techTable: only "full" is known');
   let tables = spec.techTable === 'full' ? await withFullTechs(loaded.tables) : loaded.tables;
@@ -919,12 +923,14 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   if (!checkSets[ledgerId]) throw new Error(`ledger "${ledgerId}": use default, phase1, phase2, phase3 or all`);
   if (finance && !['phase3', 'default', 'all'].includes(ledgerId)) throw new Error(`ledger "${ledgerId}" assumes fixed money: use "phase3", "all" or set "finance": false`);
   const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear, finance,
-    fiscal: init.fiscal !== false, pop: init.pop !== false });
+    fiscal: init.fiscal !== false, pop: !stageA && init.pop !== false });
+  if (stageA) stageAFiscal(sim.world, tables);
+  const baseStages = stageA ? stageAStages() : STAGES;
   sim.switches = { ...(spec.switches ?? {}) };
   const ax = axesOf(tables);
   const nCells = sim.world.stocks.qty.length;
   const run = { sim, ax, api: { setPath: (t, v) => setPath(run, t, v), applyCommand: (c) => applyCommand(run, c), resolve, parsePath, idOf }, week: 0, pins: new Map(), later: [], notes: [], breaks: [], hist: new Map(), bases: new Map(),
-    reasonCount: new Map(), reasonAct: new Map(), startedIn: new Map(), alertCount: new Map(), inj: { money: 0, goods: new Float64Array(nCells) }, lastWeek: -1 };
+    reasonCount: new Map(), reasonAct: new Map(), startedIn: new Map(), startedType: new Map(), alertCount: new Map(), inj: { money: 0, goods: new Float64Array(nCells) }, lastWeek: -1 };
   const nN = sim.world.dims.nNations;
   const finZero = () => ({ created: new Float64Array(nN), destroyed: new Float64Array(nN), injected: new Float64Array(nN),
     crossIn: new Float64Array(nN), crossOut: new Float64Array(nN), goldMade: 0, goldInjected: 0 });
@@ -978,7 +984,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
     const due = run.later.filter((l) => l.week === w); run.later = run.later.filter((l) => l.week !== w);
     for (const l of due) applyBlock(run, l, `week ${w} (${l.about})`);
     while (ei < events.length && events[ei].week <= w) { const e = events[ei++]; applyBlock(run, e, `event at week ${e.week}`); }
-    const stages = run.pins.size ? STAGES.map((s) => (s.id === 'production' ? pinnedProduction(run) : s)) : STAGES;
+    const stages = run.pins.size ? baseStages.map((s) => (s.id === 'production' ? pinnedProduction(run) : s)) : baseStages;
     let out;
     try { out = runWeek(sim, { stages, ledger, observe: p1?.observe ?? null }); }
     catch (e) {
@@ -1005,7 +1011,11 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
     for (const r of [...(run.setupReasons?.splice(0) ?? []), ...out.reasons]) {   // set-up records (events) first
       run.reasonCount.set(r.kind, (run.reasonCount.get(r.kind) ?? 0) + 1);
       run.reasonAct.set(`${r.kind}.${r.act}`, (run.reasonAct.get(`${r.kind}.${r.act}`) ?? 0) + 1);
-      if (r.kind === 'invest' && r.act === 'build' && r.where) run.startedIn.set(r.where.state, (run.startedIn.get(r.where.state) ?? 0) + 1);
+      if (r.kind === 'invest' && r.act === 'build' && r.where) {
+        run.startedIn.set(r.where.state, (run.startedIn.get(r.where.state) ?? 0) + 1);
+        const kt = `${r.where.state}|${r.target?.id}`;
+        run.startedType.set(kt, (run.startedType.get(kt) ?? 0) + 1);
+      }
       if (kinds && kinds.includes(r.kind) && keepReason(pr.reasons, r)) reasonsKept.push(r);
     }
     for (const a of sim.world.alerts.slice(alertSeen)) run.alertCount.set(a.kind, (run.alertCount.get(a.kind) ?? 0) + 1);

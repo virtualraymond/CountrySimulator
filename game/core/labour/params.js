@@ -32,7 +32,11 @@ export const WAGE_NOTE = 0.05;              // |w / noted - 1| >= 0.05 -> 'wage'
 export const DISMISS_NOTE = 0.10;           // servants hired fall >= 10% of last month's in a month -> 'fire' reason
 export const DISMISS_ALERT = 0.25;          //   >= 25% -> alert servants-dismissed
 export const UNEMP_ALERT = 0.10;            // P (not in the spec's numbers): month-end alert when a nation crosses 10% jobless
-/** Plot dues by land tenure law step (nations.landTenure: 0 bonded, 1 estates, 2 common land, 3 settlers' grants). */
+/**
+ * Plot dues by land tenure law step (nations.landTenure: 0 bonded, 1 estates, 2 common land, 3 settlers' grants). NOT
+ * used by the game: owner decision (a) of 16 Dec 2026, family plots owe no dues (land tax only; plots are subsistence,
+ * owner rule 3). Kept for tools/seedsolve.js, the pre-P10 seed solver.
+ */
 export const DUES = Object.freeze([0.40, 0.25, 0, 0]);
 /** Wage-share target step by Combination law (nations.combination: 0 banned, 1 tolerated, 2 recognised). */
 export const COMBINATION_SHARE = Object.freeze([-0.05, 0, 0.05]);
@@ -86,6 +90,8 @@ export const P10 = Object.freeze({
   PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
   PLOT_BASE: 0.10, PLOT_CAP: 4,                  // own (spec s.2): plot land of a rural state, hard cap 4 x P0
   RURAL_SHARE: 0.5,                              // own (spec s.2)
+  SUB_LIT: 0.25,             // reference (owner rule 3, 16 Dec 2026): literacy adds only 25% as much to the expected
+                             // level of people on subsistence plots
 });
 /** Strata per profession (expected living standard, owner Q6); reference: labourers / machinists lower, clerks /
  * shopkeepers / engineers middle, owners upper. Our mechanics (fitters, smiths) sit with the reference machinists. */
@@ -94,10 +100,15 @@ const STRATA = {
   bookkeepers: 'middle', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
 };
 
-/** expectedWl(LP, p, lit) -> expected wealth level of profession p at literacy lit (owner Q6; 0..WL_MAX). */
-export function expectedWl(LP, p, lit) {
+/**
+ * expectedWl(LP, p, lit, sub = 0) -> expected wealth level of profession p at literacy lit (owner Q6; 0..WL_MAX).
+ * sub = the group's share of workers on subsistence plots (owner rule 3, 16 Dec 2026): their literacy term counts
+ * SUB_LIT (reference 0.25), so the group's expectation is base + EXP_LIT x lit x (1 - (1 - SUB_LIT) x sub).
+ */
+export function expectedWl(LP, p, lit, sub = 0) {
   const base = P10.EXP_STRATA[LP.strata[p]] ?? P10.EXP_STRATA.lower;
-  return Math.min(P10.WL_MAX, base + P10.EXP_LIT * Math.max(0, Math.min(1, lit)));
+  const k = 1 - (1 - P10.SUB_LIT) * Math.max(0, Math.min(1, sub));
+  return Math.min(P10.WL_MAX, base + P10.EXP_LIT * Math.max(0, Math.min(1, lit)) * k);
 }
 
 /** fillWeeks(roi) -> weeks to fill a reserve at return roi = profit / costs (reference: 26 / 52 / 78, interpolated). */

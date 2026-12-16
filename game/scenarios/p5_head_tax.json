@@ -13,7 +13,7 @@
     { "name": "head tax a week = 0.6 x 0.25 / 28.8 x sum Wf(s) x adults(s) (week 0)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 0" },
     { "name": "head tax formula (week 10)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 10" },
     { "name": "head tax formula (week 30)", "expect": "flows.taxWeek[t5_a][head] == 0.6*0.25/28.8*(fiscal.wf[t5_a0]*households.adults[t5_a0] + fiscal.wf[t5_a1]*households.adults[t5_a1] + fiscal.wf[t5_a2]*households.adults[t5_a2]) at week 30" },
-    { "name": "head tax paid = 0.6 x due over the year (capped by group cash)", "expect": "fiscal.revTotal[t5_a][head] <= 0.6 * fiscal.baseTotal[t5_a][head]" },
+    { "name": "head tax paid = 0.6 x due over the year (capped by group cash; 1e-12 for summing order: 16 Dec 2026 run 3.6e-12 over)", "expect": "fiscal.revTotal[t5_a][head] <= 0.6 * fiscal.baseTotal[t5_a][head] * (1 + 1e-12)" },
     { "name": "head tax paid within 0.1% of 0.6 x due", "expect": "fiscal.revTotal[t5_a][head] >= 0.999 * 0.6 * fiscal.baseTotal[t5_a][head]" },
     { "name": "head tax year near the spec's 5,062.5 (fixed-wage figure; P4 wages drift; P10 building wage cuts lower Wf: within 30%, was 15%)", "expect": "abs(fiscal.revTotal[t5_a][head] / 5062.5 - 1) <= 0.30" },
     { "name": "cloth duty collected", "expect": "fiscal.baseTotal[t5_a][duty] > 0" },

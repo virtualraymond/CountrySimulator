@@ -10,7 +10,7 @@ import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf } from '../production.js';
 import {
-  labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, DUES, COMBINATION_SHARE,
+  labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10,
 } from './params.js';
 import { absorb, plotWorkers, landOf, sumPlots } from './plots.js';
@@ -41,14 +41,16 @@ export function wageWeek(world, tables, s, prof) {
   return world.labour.wage[s * LP.nP + profOf(LP, prof)];
 }
 
-/** plotFloor(world, tables, s) -> plotYield x yield x mods.output x price x (1 - dues): plot income per su (P4 s.4.4). */
+/**
+ * plotFloor(world, tables, s) -> plotYield x yield x mods.output x price: plot income per su (P4 s.4.4). Owner decision
+ * (a) of 16 Dec 2026: family plots owe no dues (land tax only), so nothing is taken off the yield.
+ */
 export function plotFloor(world, tables, s) {
   const LP = labourParams(tables), g = stapleGood(tables, LP);
   if (g < 0) return 0;
-  const i = s * world.dims.nGoods + g, n = world.states.nation[s];
+  const i = s * world.dims.nGoods + g;
   const f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
-  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i]
-    * (1 - (DUES[world.nations.landTenure?.[n] ?? 2] ?? 0));
+  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i];
 }
 
 /** payToGroup(world, fromType, fromId, s, p, amount, note) = pay + incomeAcc[g] += amount (note: noteIncome LOWER). */

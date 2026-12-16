@@ -8,7 +8,7 @@ import { labourParams, startWage, plotYieldOf, LAW_DEFAULTS, OWNERS_SPEND_WEEK, 
 import { startStaff, scratchOf, workers, profOf } from './market.js';
 import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
-import { setBudgets, planServants, mixStep, capitalOf, duesOf } from '../households.js';
+import { setBudgets, planServants, mixStep, capitalOf } from '../households.js';
 import { listServices } from '../state.js';
 
 /** startHeads(world, tables, LP) -> F64 G of heads (thousands; test model: workers). */
@@ -96,22 +96,24 @@ export function initPeople(world, tables) {
     tables.states.rows.forEach((row, s) => {
       const bd = makeBuilding(tables, { id: `${row.id}:plots`, type: 'plots', state: s, capacity: workers(world, LP, s, LP.co), method: null });
       bd.plot = true; bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1;
-      bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
+      bd.acct.upkeepWages = 0; bd.acct.eaten = 0; bd.acct.spoiled = 0;   // spoiled: owner rule 3 (subsistence surplus)
       world.buildings.push(bd);
     });
   }
   for (const bd of world.buildings) {
     bd.acct.upkeepWages ??= 0; bd.acct.eaten ??= 0;
+    if (bd.plot) bd.acct.spoiled ??= 0;
     if (bd.ownerGroup === undefined) bd.ownerGroup = -1;
   }
 
-  // wages (s.9): w0 = anchor x ladder, then max(w0, plotFloor) where Cottagers live (not servants)
+  // wages (s.9): w0 = anchor x ladder, then max(w0, plotFloor) where Cottagers live (not servants). Owner decision (a)
+  // of 16 Dec 2026: family plots owe no dues (land tax only), so the floor is the plot's whole yield at the local price
   const gS = stapleGood(tables, LP);
   for (let s = 0; s < nS; s++) {
     const o = s * nP;
     const pf = LP.co >= 0 && H.heads[o + LP.co] > 0 && gS >= 0
       ? L.plotYield[s] * (tables.states.rows[s].farmYield ?? tables.states.rows[s].fertility ?? 1) * world.mods.output[s * nG + gS]
-        * world.markets.price[s * nG + gS] * (1 - duesOf(world, s))
+        * world.markets.price[s * nG + gS]
       : 0;
     for (let p = 0; p < nP; p++) {
       if (!LP.WP[p]) continue;

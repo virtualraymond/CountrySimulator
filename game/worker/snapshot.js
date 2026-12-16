@@ -18,6 +18,8 @@ import { fxRate, GOLD } from '../core/trade/tariffs.js';
 import { HOLDER } from '../core/money.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
 import { COL, NCOL_MONTH } from '../core/pop/params.js';
+import { signals } from '../core/labour/market.js';
+import { staffNumbers, typeReturns } from './explain/staff.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -150,6 +152,8 @@ function loansByBuilding(world) {
  * Field list and axes: specs/P9-screens.md s.3.2. Existing names kept: price, lastPrice, band, supply, demand, fill,
  * stock, store, made, spoiled, sPrice, sLastPrice, sBase, sBand, sSupply, sDemand, sFill, hhCash, ownersCash,
  * treasury, econ, bCap, bBuilt, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort.
+ * P10 (building staff and pay; NaN for family plots and buildings without the P10 fields): bWage (bw a week), bEmp
+ * (employed su), bNeed (su needed at the planned run), bMargin (revenue / cost EMAs), bReserve (cash ÷ RES_WEEKS x cost EMA).
  */
 export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const w = sim.world, t = sim.tables;
@@ -161,6 +165,8 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
     bUpkeep = f64(nB), bDecay = f64(nB);
+  const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
+  const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
   for (let i = 0; i < nB; i++) {
     const b = B[i];
@@ -171,6 +177,10 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bMothballed[i] = b.mothballed ? 1 : 0; bClosed[i] = b.closed ? 1 : 0; bDebt[i] = debtOf.get(i) ?? 0;
     bRevenue[i] = b.acct.revenue ?? 0; bWages[i] = b.acct.wages ?? 0; bInputs[i] = b.acct.inputs ?? 0;
     bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0;
+    if (p10 && !b.plot && Array.isArray(b.emp)) {
+      const n = staffNumbers(w, t, b), sg = signals(w, t, i);
+      bWage[i] = b.wage; bEmp[i] = n.E; bNeed[i] = n.need; bMargin[i] = sg.m; bReserve[i] = sg.res;
+    }
   }
   const m = w.markets, sv = w.services;
   const arrays = {
@@ -184,6 +194,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bCap, bBuilt, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
     bVintage, bArrears, bMissed, bMothballed, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay,
   };
+  if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   // P1-2: C axis
   put(arrays, 'used', copy(w.flows.used));
   put(arrays, 'hhFill', copy(m.hhFill));
@@ -261,8 +272,12 @@ function reserved(arrays, sim) {
   // P4 SP (state x profession)
   put(arrays, 'pHead', copy(H?.heads));
   if (H?.employed && L?.supply && L.supply.length === H.employed.length) {   // seam-1: per state x profession (H.labour is per state)
-    const a = f64(H.employed.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, L.supply[i] - H.employed[i]); arrays.pJobless = a;
+    // P10 (owner Q1): workers on a family plot are at work, not jobless (core/labour/market.js joblessOf)
+    const a = f64(H.employed.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, L.supply[i] - H.employed[i] - (H.onPlot ? H.onPlot[i] : 0)); arrays.pJobless = a;
   }
+  put(arrays, 'pOnPlot', copy(H?.onPlot));     // P10 s.8: su of each group on the state's family plot
+  put(arrays, 'onPlot', copy(H?.onPlotS));     // P10 s.8: Σ per state (shown beside jobless)
+  put(arrays, 'pWl', copy(H?.wl));             // P10 s.7: living-standard level 0..99 per group
   put(arrays, 'pWage', copy(L?.wage));
   if (L?.wage && H?.cpi) {
     const nP = L.wage.length / nS, a = f64(L.wage.length);
@@ -274,9 +289,10 @@ function reserved(arrays, sim) {
   if (L?.openUp && L?.openProd) { const a = f64(L.openUp.length); for (let i = 0; i < a.length; i++) a[i] = L.openUp[i] + L.openProd[i]; arrays.pOpen = a; }
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));
-  if (w.markets.hhFill) {   // fed = the staple's household fill markets.hhFill[s, staple] (Reconcile; p9-explain: was profession 0's fill)
+  if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
+    // the market's markets.hhFill[s, staple], which left out plot food); explain fed:s gives the same number
     const gS = stapleGood(t, labourParams(t)), a = f64(nS);
-    for (let s = 0; s < nS; s++) a[s] = gS >= 0 ? w.markets.hhFill[s * nG + gS] : people.fed(w, s, 0);
+    for (let s = 0; s < nS; s++) a[s] = people.fedState(w, s, gS >= 0 ? w.markets.hhFill[s * nG + gS] : 1);
     arrays.fed = a;
   }
   put(arrays, 'disease', copy(P?.cholera));
@@ -432,7 +448,9 @@ export function monthOf(sim, me = 0) {
     id: s.id, type: s.type, state: s.state, nation: s.nation, size: s.size,
     frac: s.crewWeeks > 0 ? s.workDone / s.crewWeeks : 1, weeks: s.weeks, age: s.age, stall: s.stall, stuck: s.stuck ?? 0,
     priority: s.priority ?? 0, want: { ...(s.want ?? {}) } }));
-  return { banks, bonds, sites, spread: spreadOf(sim), invest: { held: (w.invest?.held ?? []).map((h) => (h ? { ...h, why: h.why ?? null } : null)) } };
+  // P10 owner rule 1: each building type's best expected return against the hurdle for our nation (investment.candidates)
+  const types = typeReturns(w, sim.tables, me);
+  return { banks, bonds, sites, spread: spreadOf(sim), invest: { held: (w.invest?.held ?? []).map((h) => (h ? { ...h, why: h.why ?? null } : null)), types } };
 }
 
 // ---------------------------------------------------------------- lists (s.3.4)

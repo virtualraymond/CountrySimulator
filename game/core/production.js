@@ -259,6 +259,7 @@ export function beginWeek(ctx) {
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
+    if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
@@ -422,7 +423,7 @@ export function postSells(ctx, book, s, g) {
   const mod = world.mods.output[i];
   for (const b of list) {
     const bd = world.buildings[b], r = P.recipes[b];
-    if (bd.plot) { plotSell(ctx, book, b, g, ratio); continue; }
+    if (bd.plot) { plotSell(ctx, book, b, g); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
     const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
     if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
@@ -445,29 +446,35 @@ export function postSells(ctx, book, s, g) {
 }
 
 /**
- * plotSell(ctx, book, b, g, ratio): a plot (P4-labour s.6.1) realises made = plotYield x capacity x yield x mods into
- * held stock; the Cottagers eat min(made, their planned staple) (takeHeld, flows.used, acct.eaten); the rest is
- * offered by offerQty.
+ * plotSell(ctx, book, b, g): a plot (P4-labour s.6.1) realises made = plotYield x capacity x yield x mods into held
+ * stock; the plot families eat their planned share (households.setBudgets: sc.eat; takeHeld, flows.used, acct.eaten).
+ * Owner decision 16 Dec 2026 (rule 3, reference subsistence): plot output never reaches the market; nothing is
+ * offered, and whatever is left in the plot's hands (the surplus, and any stock an older save held) spoils
+ * (flows.used and flows.spoiled, acct.spoiled). Goods are conserved: made = eaten + spoiled.
  */
-function plotSell(ctx, book, b, g, ratio) {
+function plotSell(ctx, book, b, g) {
   const { world, tables } = ctx;
   const bd = world.buildings[b], i = at(world, bd.state, g);
-  const heldBefore = stocks.heldOf(tables, bd, g);
   const made = households.plotMade(world, tables, bd);
-  let eaten = 0;
   if (made > 0) {
     stocks.addHeld(world, tables, bd, g, made);
     world.flows.made[i] += made;
     bd.acct.made += made;
-    eaten = Math.min(made, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
-    if (made - eaten <= 1e-9 * made) eaten = made;      // Σ of the groups' shares: no float crumbs offered for sale
+    let eaten = Math.min(made, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
+    if (made - eaten <= 1e-9 * made) eaten = made;      // Σ of the groups' shares: no float crumbs left to spoil
     if (eaten > 0) {
       stocks.takeHeld(world, tables, bd, g, eaten);
       world.flows.used[i] += eaten;
       bd.acct.eaten += eaten;
     }
   }
-  book.addSell({ type: HOLDER.BUILDING, id: b, qty: stocks.offerQty(heldBefore, made - eaten, ratio) });
+  const left = stocks.heldOf(tables, bd, g);
+  if (left > 0) {
+    stocks.takeHeld(world, tables, bd, g, left);
+    world.flows.used[i] += left;
+    world.flows.spoiled[i] += left;
+    bd.acct.spoiled = (bd.acct.spoiled ?? 0) + left;
+  }
 }
 
 /** Output value and input cost per unit of capacity per week at the state's current prices. */
@@ -588,12 +595,15 @@ export function settle(ctx) {
     let svc = 0;
     if (world.fin && world.credit) for (const id of bd.loanIds ?? []) { const l = firms.loanById(world, id); if (l) svc += serviceDue(world, tables, l); }
     const net = a.profit - svc - tax;
-    const own = world.fin ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n };
+    // owners: with finance, or with budgets but no finance (tools/warmup.js stage A, owner rule 4 of 16 Dec 2026: the
+    // real budgets run, so state-owned buildings are the treasury's, losses booked on their budget line)
+    const owned = world.fin || world.fiscal;
+    const own = owned ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n };
     const avail = bd.cash - svc;
     let div = 0;
     if (avail < 0) {
-      const amount = world.fin ? firms.cover(ctx, b, -avail) : -avail;
-      if (!world.fin) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
+      const amount = owned ? firms.cover(ctx, b, -avail) : -avail;
+      if (!owned) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
       div = -amount;
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + a.profit;
@@ -637,17 +647,15 @@ export function settle(ctx) {
 }
 
 /**
- * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1, P10 s.8.3): dues = min(revenue, dues x made x price)
- * BUILDING -> OWNERS[n]; the rest of the plot's cash -> HOUSEHOLDS[s, g] by each group's plot share (plain pay, not
- * income: V_g counted it); without plot workers, all to the Cottagers.
+ * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1, P10 s.8.3). Owner rule 3 (16 Dec 2026): a subsistence
+ * plot sells nothing, so its revenue is 0; owner decision (a) of 16 Dec 2026: family plots owe no dues (land tax
+ * only). The rule only pays out cash an older save's plot still holds: HOUSEHOLDS[s, g] by each group's plot share
+ * (plain pay, not income); without plot workers, all to the Cottagers.
  */
 function settlePlot(ctx, b) {
   const { world, tables } = ctx;
-  const bd = world.buildings[b], a = bd.acct, s = bd.state, n = world.states.nation[s];
+  const bd = world.buildings[b], a = bd.acct, s = bd.state;
   a.profit = a.revenue;
-  const price = ctx.scratch.hh?.plotPrice?.[s] ?? 0;
-  const dues = Math.min(a.revenue, households.duesOf(world, s) * a.made * price);
-  if (dues > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, Math.min(dues, Math.max(0, bd.cash)));
   const co = households.cottagersOf(tables);
   if (!(bd.cash > 0) || co < 0) return;
   const nP = households.nProfOf(world), LP = labourParams(tables);

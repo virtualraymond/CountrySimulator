@@ -1,0 +1,35 @@
+{
+  "about": "Owner rule 3 of 16 Dec 2026: family plots are subsistence. test5 with 100 Cottagers in t5_a2 (as p4_cottagers: wl 55, incE 553.8462; budgets and population off so only the plot rule moves them). Every week the plot families eat what they grow up to the staple of their basket and the rest spoils: made = eaten + spoiled, no sale (revenue 0, no dues), the plot's grain never reaches the market. Their income is the food eaten in kind (V_eat = eaten x grain price), far under the money income their level-55 basket needs, so their wealth level falls through the year (low living standard of subsistence families, as the reference game's peasants). The Cottager wage (what a plot worker gets, read by hiring and quits) = V_eat ÷ W.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "init": { "fiscal": false, "pop": false },
+  "ledger": "all",
+  "start": {
+    "heads": { "t5_a2": { "cottagers": 100 } },
+    "p10wealth": { "t5_a2:cottagers": { "wl": 55, "incE": 553.8462 } }
+  },
+  "print": {
+    "every": [0, 1, 3, 7, 12, 25, 38, 51],
+    "fields": [
+      "buildings[t5_a2:plots].acct.made",
+      "buildings[t5_a2:plots].acct.eaten",
+      "buildings[t5_a2:plots].acct.spoiled",
+      "buildings[t5_a2:plots].acct.revenue",
+      "buildings[t5_a2:plots].cash",
+      "households.wl[t5_a2][cottagers]",
+      "labour.wage[t5_a2][cottagers]",
+      "labour.plotWage[t5_a2]",
+      "markets.price[t5_a2][grain]"
+    ]
+  },
+  "expect": [
+    { "name": "no sale: plot revenue 0 every week", "expect": "buildings[t5_a2:plots].acct.revenue == 0 from week 0 to week 51" },
+    { "name": "no money on the plot (no sale, no dues)", "expect": "buildings[t5_a2:plots].cash == 0 from week 0 to week 51" },
+    { "name": "goods: made = eaten + spoiled every week", "expect": "abs(buildings[t5_a2:plots].acct.made - buildings[t5_a2:plots].acct.eaten - buildings[t5_a2:plots].acct.spoiled) < 0.000000001 from week 0 to week 51" },
+    { "name": "the families eat what they grow", "expect": "buildings[t5_a2:plots].acct.eaten > 0 at week 0" },
+    { "name": "they cannot eat it all: the rest spoils (kept off the market)", "expect": "buildings[t5_a2:plots].acct.spoiled > 0 at week 0" },
+    { "name": "plot families' wealth falls (income in kind only; low living standard)", "expect": "households.wl[t5_a2][cottagers] < 45 at end" },
+    { "name": "Cottager wage = food eaten in kind per worker, under the old sold-plot wage 5.538", "expect": "labour.wage[t5_a2][cottagers] < 5.538 from week 0 to week 51" }
+  ]
+}

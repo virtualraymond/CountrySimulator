@@ -25,7 +25,7 @@ export const TEMPLATES = {
   'price.normal': ['check', 'neutral', (r, c) => `${what(r, c)} is back in the normal band in ${who(r, c)}`],
   'ration.ration': ['warning', 'warn', (r, c) => `${what(r, c)} rationed in ${who(r, c)} (${amt(r)} short)`],
   // C2 (trade)
-  'trade.route': ['trade', 'info', (r, c) => `Traders opened a ${what(r, c)} route ${where(r)}`],
+  'trade.route': ['trade', 'info', (r, c) => { const w = what(r, c); return `Traders opened ${/^[aeiou]/i.test(w) ? "an" : "a"} ${w} route ${where(r)}`; }],
   'trade.drop': ['cross', 'neutral', (r, c) => `Traders dropped the ${what(r, c)} route ${where(r)}`],
   'trade.start': ['trade', 'pos', (r, c) => `${what(r, c)} starts to flow ${where(r)}`],
   'trade.stop': ['cross', 'warn', (r, c) => `${what(r, c)} stops flowing ${where(r)}`],

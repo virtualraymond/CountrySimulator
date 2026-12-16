@@ -95,20 +95,20 @@ export function update(snap, ctx) {
   const head = end
     ? `<p class="note tn ${v.over.kind === 'verdict' ? 'tn-info' : 'tn-neg'}">${icon(v.over.kind === 'verdict' ? 'laurel' : 'warning')}${esc(end)}</p>`
     : `<p class="note">${icon('calendar')}Scored at the end of every year from the last five years; final at the end of 1900.${v.scored ? '' : ' The first scores come at the end of the first year.'}</p>`;
-  const total = `<div class="vd-total">${icon('laurel', { size: 24 })}<b>Total</b> ${value(me.total, 'qty', { icon: 'laurel', explain: `verdict:${nid}:total` })} <small>of 100</small> ${gradeChip(me.grade)}`
+  const total = `<div class="vd-total">${icon('laurel', { size: 24 })}<b>Total</b> ${value(me.total, 'score', { icon: 'laurel', explain: `verdict:${nid}:total` })} <small>of 100</small> ${gradeChip(me.grade)}`
     + ` ${ranked(me.rank) ? `<span class="num">${icon('crown')}rank ${num(me.rank)} of ${num(v.all.filter((r) => ranked(r.rank)).length || ids.length)}</span>` : notYet()}`
     + ` <span class="num ex" data-explain="standing:${esc(nid)}" tabindex="0">${icon('laurel')}Standing ${ok(me.standing) ? num(me.standing, 0) : DASH}</span></div>`;
   const cards = MEASURES.map((m, j) => {
     const x = me.measures[j];
     return `<div class="vd-m"><h3>${icon(m.icon)}${esc(m.name)} <small>× ${num(m.w * 100)}% of the total</small></h3>`
-      + `${value(x, 'qty', { icon: 'laurel', explain: `verdict:${nid}:${m.key}` })} <small>of 100</small> ${pctBar(x, { max: 100, marks: [50] })}<p><small>${esc(m.about)}</small></p></div>`;
+      + `${value(x, 'score', { icon: 'laurel', explain: `verdict:${nid}:${m.key}` })} <small>of 100</small> ${pctBar(x, { max: 100, marks: [50] })}<p><small>${esc(m.about)}</small></p></div>`;
   }).join('');
   const marks = ok(me.marks) ? `<p>${me.marks > 0 ? chip('warn', `${num(me.marks)} Stability points lost`, { icon: 'warning' }) : chip('pos', 'No Stability marks', { icon: 'check' })}</p>` : '';
   // P10 final check: the unclaimed pseudo-nation is not ranked (core rank 0) and is left out of the table
   const rows = v.all.filter((r) => ranked(r.rank) || r.n === ctx.me).map((r) => ({ key: r.id, cls: r.n === ctx.me ? 'me' : null, cells: {
     rank: ranked(r.rank) ? `${icon('crown')}${num(r.rank)}` : DASH,
     nation: `${icon('flag')}${esc(name(ctx, r.id))}${r.n === ctx.me ? ' <small>(you)</small>' : ''}`,
-    total: value(r.total, 'qty', { icon: 'laurel', explain: `verdict:${r.id}:total` }),
+    total: value(r.total, 'score', { icon: 'laurel', explain: `verdict:${r.id}:total` }),
     grade: gradeChip(r.grade),
   } }));
   const tbl = v.has ? table({ cols: [{ key: 'rank', label: 'Rank', icon: 'crown', num: true }, { key: 'nation', label: 'Nation', icon: 'flag' },

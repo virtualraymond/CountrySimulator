@@ -18,7 +18,7 @@
 //   is highest and at least own bond rate + 1 point, relations >= 0, while it is short (fiscal/abroad.js rules):
 //   amount = min(cash - hi, 25% of treasury - already owed by it). lend_abroad { to, amount }.
 
-import { projectSize } from '../finance/investment.js';
+import { projectSize, staffCap, INVEST } from '../finance/investment.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
@@ -48,6 +48,9 @@ export function worksStateBuild(ctx, n, best, bar) {
   if (c.leg !== undefined) {   // P10 rail lines: the candidate's leg; state_build counts track levels
     args.leg = ctx.tables.legs.rows[c.leg].id;
     args.size = size = Math.max(0.1, Math.min(size, c.maxSize) / legSizeOf(ctx, c.leg));
+  } else {                     // owner decision (c) of 16 Dec 2026: no more than the free workers can staff (rule 1)
+    args.size = size = staffCap(c, size);
+    if (size < INVEST.MIN_SIZE) return false;
   }
   if (stateBuild.check(ctx, n, args)) return false;
   if (!issue(ctx, n, 'state_build', args)) return false;

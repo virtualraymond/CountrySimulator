@@ -116,11 +116,18 @@ export function subsidyRate(world, tables, exporter, g) {
  *   landed   = border + freight.after + duty - sub + margin
  */
 export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 0, minMargin = 0.03 }) {
-  const border = (srcPrice + freight.before) * rateSrcToDst / (1 - FX_FEE);
+  return landedInto({}, srcPrice, freight.before, freight.after, rateSrcToDst, tariff, subsidy, minMargin);
+}
+
+/** landedInto(o, srcPrice, before, after, rate, tariff, subsidy, minMargin) -> o with landedCost's parts written into it
+ *  (border, duty, sub, margin, landed; the same sums). Phase 10 (speed): traders.routeCosts passes a kept object. */
+export function landedInto(o, srcPrice, before, after, rate, tariff, subsidy, minMargin) {
+  const border = (srcPrice + before) * rate / (1 - FX_FEE);
   const duty = tariff * border;
-  const sub = subsidy * srcPrice * rateSrcToDst;
-  const margin = minMargin * srcPrice * rateSrcToDst;
-  return { border, duty, sub, margin, landed: border + freight.after + duty - sub + margin };
+  const sub = subsidy * srcPrice * rate;
+  const margin = minMargin * srcPrice * rate;
+  o.border = border; o.duty = duty; o.sub = sub; o.margin = margin; o.landed = border + after + duty - sub + margin;
+  return o;
 }
 
 /**

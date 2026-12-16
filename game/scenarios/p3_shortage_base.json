@@ -86,8 +86,8 @@
   },
   "expect": [
     {
-      "name": "farm projects start in t5_a0 and t5_a2 at the first month end",
-      "expect": "sites.started[t5_a0] + sites.started[t5_a2] >= 2 at week 3"
+      "name": "farm projects start at the first month end where t5_a's grain sells (owner rule 1 of 16 Dec 2026: growth is placed where the good sells, t5_a1 at run 1; t5_a0 / t5_a2 glut to run < 0.75. Was: t5_a0 + t5_a2 >= 2)",
+      "expect": "sites.started[t5_a1] >= 1 at week 3"
     },
     {
       "name": "no shortage: iron filled",

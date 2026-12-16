@@ -1,5 +1,7 @@
 // Tutorial chapter 1: Feed your people (specs/P9-screens.md s.11; TUT ch1). Live numbers; the ledger's old
-// "£0.04 rounding" is shown as its real lines: traders' margin and the gap above landed cost.
+// "£0.04 rounding" is shown as its real lines: freight, traders' margin and the gap left over. Before the first week
+// has run no trade route is priced, so the price ledger is the start price alone (worker/explain/prices.js); the cards
+// say to run a week first. A 'rounding' line can still appear: that is display rounding only (kit, P9 s.5.1 T-K2).
 import { on, command, count, cell, ownSum, live } from '../runner.js';
 
 const ID = 'price:jorosum:grain';
@@ -9,9 +11,9 @@ export default {
     { id: 'overlay', showMe: '#nav [data-open="map"]', tick: on('overlay', (p) => p.id === 'prices' && p.good === 'grain'),
       card: (c) => `Bread is dear in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices overlay and choose grain to see where it is cheap and where it is dear.` },
     { id: 'tip', tick: on('tip', (p) => p.explainId === ID),
-      card: 'Hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
+      card: 'Run one week (Play, then Pause), then hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
     { id: 'pin', tick: on('pin', (p) => p.explainId === ID),
-      card: "Click the price to pin its ledger in the Explain drawer. Look for the traders' margin and the gap above the landed cost: each is a named line of its own." },
+      card: "Click the price to pin its ledger in the Explain drawer. Look for the freight, the traders' margin and the gap left over: each is a named line of its own." },
     { id: 'build', owed: 'build command', tick: count(command('build', (a) => a.type === 'farm'), 2),
       card: 'Build two farms in your own states so Jorosum is fed from home.' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),

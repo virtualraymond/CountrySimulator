@@ -1,0 +1,35 @@
+{
+  "about": "Owner rule 4 and decision (b) of 16 Dec 2026: the warm-up runs the real budgets and borrows with bonds. init.stageA = the warm-up's stage A (tools/stagea.js): banks, firms, investment, population, politics and AI off (finance false), the budgets on (core/fiscal initFiscal: taxes, spending lines, poor relief; fiscal.weekly at the finance stage, the budget's automatic rules) and then bonds.weekly (real bond rules: a treasury below 0 issues a 10-year deficit bond; with no banks the owners' pool buys, at most 15% of its cash an issue); the works programme off (WORKS line 0). Checks over one year on test5: taxes are collected and spent in both nations, no works, the poor-relief deficit (unemployment ~20%: t5_a head tax ~4,000 a year against relief ~50,300) is borrowed, not run as a negative treasury: t5_a debt ~41,200 at the year end held by its owners (the same map with finance on borrows 129,581 in the year), the treasury never below 0, coupons paid (INTEREST line), money conserved (phase 2 ledger: fixed money). Not checked: balance; the warm-up's own maps are where the 1836 debt is judged.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "init": { "stageA": true },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "nations.treasury[*]",
+      "fiscal.revTotal[t5_a][head]",
+      "fiscal.revTotal[t5_a][duty]",
+      "fiscal.spendTotal[t5_a][admin]",
+      "fiscal.spendTotal[t5_a][relief]",
+      "fiscal.spendTotal[t5_a][works]",
+      "fiscal.spendTotal[t5_a][interest]",
+      "nations.debt[*]",
+      "nations.ownersCash[*]",
+      "fiscal.revTotal[t5_b][head]",
+      "fiscal.spendTotal[t5_b][relief]",
+      "money.total"
+    ]
+  },
+  "expect": [
+    { "name": "taxes collected in t5_a (head tax)", "expect": "fiscal.revTotal[t5_a][head] > 0 at end" },
+    { "name": "taxes collected in t5_b (head tax)", "expect": "fiscal.revTotal[t5_b][head] > 0 at end" },
+    { "name": "spending paid in t5_a (poor relief; test5 has no public buildings, so no administration line spend)", "expect": "fiscal.spendTotal[t5_a][relief] > 0 at end" },
+    { "name": "spending paid in t5_b (poor relief)", "expect": "fiscal.spendTotal[t5_b][relief] > 0 at end" },
+    { "name": "no works programme in stage A (the investment stage builds it)", "expect": "fiscal.spendTotal[t5_a][works] + fiscal.spendTotal[t5_b][works] == 0 at end" },
+    { "name": "decision (b): the deficit is borrowed (t5_a debt at the year end)", "expect": "nations.debt[t5_a] > 30000 at end" },
+    { "name": "decision (b): no negative treasury (the owners' pool bought every issue)", "expect": "nations.treasury[t5_a] >= -0.000001 always" },
+    { "name": "decision (b): coupons paid on the INTEREST line", "expect": "fiscal.spendTotal[t5_a][interest] > 0 at end" },
+    { "name": "money conserved (fixed money: budgets move money, never make it)", "expect": "abs(money.total - money.total@-1) < 0.000001 * money.total@-1 at end" }
+  ]
+}

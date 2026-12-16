@@ -1,6 +1,8 @@
 // Money tab 6: Investment (P9 s.8 T13). Building sites of our nation (month block `sites`, `project:<site>`
 // ledgers), what is being built per good (`nComing`, NG axis; crane "+x% coming" red ▼ above INVEST.DEMAND_GROWTH,
 // `coming:n:g`), the investors' held decision (`month.invest.held`) and the owners' share of new buildings.
+// P10 owner rule 1: each building type's expected return against the investors' hurdle (`month.invest.types`, the
+// best state of the type by return − hurdle; `typeret:n:type`), with why investors hold back where they do.
 
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
@@ -19,6 +21,42 @@ export { ICON as icon };
 export const DEMAND_GROWTH = 0.03;
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Why investors hold back from a type (core/finance/investment.js placeHold codes, staffCap). */
+export const HOLD_WORDS = Object.freeze({
+  below_hurdle: 'return not above the hurdle', no_imports: 'new line: the state makes as much as it buys',
+  unsold: 'its goods do not sell (run under 75%)', no_staff: 'no free workers to staff it',
+});
+
+/**
+ * returnsHtml(m) -> table of building types: return, hurdle, the gap in points and the investors' verdict, best gap
+ * first (month block `invest.types`; "not yet" before the first month end or with investment off).
+ */
+export function returnsHtml(m) {
+  const types = m.month?.invest?.types;
+  if (!Array.isArray(types)) return notYet();
+  const nid = m.meId;
+  const sorted = [...types].sort((a, b) => b.gap - a.gap || String(a.type).localeCompare(String(b.type)));
+  const rows = sorted.map((r) => {
+    const up = r.gap > 0;
+    const verdict = r.hold
+      ? chip('warn', `held: ${HOLD_WORDS[r.hold] ?? String(r.hold).replace(/_/g, ' ')}`, { icon: 'hard-hat' })
+      : chip('pos', `builds: ${r.places} state${r.places === 1 ? '' : 's'}`, { icon: 'crane' });
+    return { key: r.type, cells: {
+      type: `${icon(`b-${r.type}`, { label: m.bName(r.type) })}<span class="ex" data-explain="typeret:${esc(nid)}:${esc(r.type)}" tabindex="0">${esc(m.bName(r.type))}</span>`
+        + (r.has ? '' : ` ${chip('info', 'new to us', { icon: 'info' })}`),
+      ret: value(r.ret, 'pct', { icon: 'trend', explain: `typeret:${nid}:${r.type}`, tone: up ? 'pos' : 'neg', arrow: up ? '▲' : '▼' }),
+      hurdle: value(r.hurdle, 'pct', { icon: 'hurdle' }),
+      gap: `<span class="num">${up ? '+' : r.gap < 0 ? '−' : '±'}${esc(pct(Math.abs(r.gap)))}</span>`,
+      best: `${icon('state')}${esc(m.sName(r.state))}`,
+      verdict,
+    } };
+  });
+  return `<div class="tblwrap">${table({ cols: [{ key: 'type', label: 'Building type', icon: 'building' }, { key: 'ret', label: 'Return a year', icon: 'trend', num: true },
+    { key: 'hurdle', label: 'Hurdle', icon: 'hurdle', num: true }, { key: 'gap', label: 'Gap', icon: 'scales', num: true }, { key: 'best', label: 'Best place', icon: 'state' },
+    { key: 'verdict', label: 'Investors', icon: 'crane' }], rows, empty: 'No building types open to investors' })}</div>`
+    + noteHtml('trend', 'A type is judged by its return across the nation. Investors build only above the hurdle, only where its goods sell and workers are free, and a new line only where the state buys more than it makes. As of the last month end.');
+}
 
 /** comingHtml(v, explainId) -> -1 "new good"; > 3% red ▼ crane "+x% coming"; else neutral crane. */
 export function comingHtml(v, explain) {
@@ -83,5 +121,6 @@ export function html(m) {
       empty: 'Nothing being built' }) + noteHtml('crane', `Red ▼ when more is coming than the ${Math.round(DEMAND_GROWTH * 100)}% demand growth expected over a build.`);
   }
 
-  return lede + `<div class="grid">${top}${cardHtml('Being built, by good', 'crane', comingHtmlAll)}</div>` + cardHtml('Building sites', 'building', sitesHtml);
+  return lede + `<div class="grid">${top}${cardHtml('Being built, by good', 'crane', comingHtmlAll)}</div>`
+    + cardHtml('Returns against the hurdle, by building type', 'trend', returnsHtml(m)) + cardHtml('Building sites', 'building', sitesHtml);
 }

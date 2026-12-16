@@ -7,10 +7,10 @@
 import { MODE, MODE_SERVICE, CLS as BULK_CLS, freightUnits, transitWeeks, goodFreight, legGraph, cheapestPaths, SEA_WEEKS_PER_HOP, seaHopWeeks } from './legs.js';
 import * as legs from './legs.js';
 import * as tariffs from './tariffs.js';
-import { GOLD, fxRate, convert, landedCost, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
+import { GOLD, fxRate, convert, landedInto, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
 import * as overseas from './overseas.js';
 import { noteTrade } from './book.js';
-import { sellers as railSellers } from './rail.js';
+import { sellers as railSellers, pinRail } from './rail.js';
 import { HOLDER, pay } from '../money.js';
 import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
@@ -70,16 +70,18 @@ export const regionOf = (x) => -1 - x;
 // ---- small helpers ----
 
 const serviceCache = new WeakMap();
-/** serviceOfMode(tables, mode) -> service axis index of the mode's freight service, or -1. */
-function serviceOfMode(tables, mode) {
+/** modeServices(tables) -> Int32Array: per MODE, the service axis index of its freight service, or -1. */
+function modeServices(tables) {
   let m = serviceCache.get(tables);
   if (!m) {
     const list = listServices(tables);
     m = Int32Array.from(MODE_SERVICE, (id) => list.findIndex((sv) => sv.id === id));
     serviceCache.set(tables, m);
   }
-  return m[mode];
+  return m;
 }
+/** serviceOfMode(tables, mode) -> service axis index of the mode's freight service, or -1. */
+const serviceOfMode = (tables, mode) => modeServices(tables)[mode];
 const nServices = (world) => world.services.band.length / world.dims.nStates;
 const servicePrice = (world, s, k) => (k < 0 ? 0 : world.services.price[s * nServices(world) + k]);
 
@@ -186,7 +188,7 @@ function unitsOf(tables, graph, P, route) {
 /** stepUnitsNow(...) -> the same record, not kept: findRoutes' candidates (most are dropped at once). */
 function stepUnitsNow(tables, graph, P, route) {
   const g = route.good, { bulk, cls } = goodFreight(tables), n = route.legs.length;
-  const plan = new Float64Array(n), road = new Float64Array(n);
+  const plan = new Array(n), road = new Array(n);   // (plain arrays: cheaper to make than typed ones; the same numbers)
   for (let i = 0; i < n; i++) {
     const m = route.modes[i];
     plan[i] = legUnits(graph, route.legs[i], m, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, m), hopWeeks(graph, route, i));
@@ -218,30 +220,40 @@ export function excessCash(cash, startCash, boughtWeek) {
  * the destination nation, and the whole sea part, are "before the border" (converted to the source currency); the
  * rest is "after". Same nation: no fee, no duty (payAcross charges no fee at home). Overseas source: the region's
  * ask in gold; overseas destination: dst currency is gold, no tariff.
+ * u: the route's unit record (unitsOf), else looked up; out: an object to write the answer into (else a new one).
  */
-export function routeCosts(ctx, route, graph, u = null) {
+export function routeCosts(ctx, route, graph, u = null, out = null) {
   const { world, tables } = ctx;
   const g = route.good, { bulk, cls } = goodFreight(tables);
   const srcN = nationOfEnd(world, route.src), dstN = nationOfEnd(world, route.dst);
   const srcPrice = isRegionEnd(route.src)
     ? overseas.askPrice(world, regionOf(route.src), g) : world.markets.price[at(world, route.src, g)];
   let before = 0, after = 0;
-  const P = legs.ports(world, tables);
-  u ??= candidateUnits ? stepUnitsNow(tables, graph, P, route) : unitsOf(tables, graph, P, route);
-  for (let i = 0; i < route.legs.length; i++) {
-    const mode = legModeOf(route, i), s = legStart(graph, route, i), sN = world.states.nation[s];
-    const units = stepUnits(u, route, i, mode);
-    const sh = shareOf(route, i);
+  u ??= candidateUnits ? stepUnitsNow(tables, graph, legs.ports(world, tables), route)
+    : unitsOf(tables, graph, legs.ports(world, tables), route);
+  // (Phase 10, speed; the same sums in the same order: service indices and prices read directly, and a step that is
+  // not rail has one seller, its start state, at weight 1, so no sellers list is built for it)
+  const svc = modeServices(tables), nK = nServices(world), sp = world.services.price, nat = world.states.nation;
+  const lm = route.legMode, modes = route.modes, nL = route.legs.length;
+  for (let i = 0; i < nL; i++) {
+    const mode = lm ? lm[i] : modes[i], s = legStart(graph, route, i), sN = nat[s];
+    const units = mode === modes[i] ? u.plan[i] : u.road[i];
+    const sh = route.legShare && lm && mode !== MODE.ROAD ? route.legShare[i] : 1;
     if (units > 0) {   // P10 rail lines: rail freight is bought from the owning railways, each in its own currency
-      const k = serviceOfMode(tables, mode);
-      for (const [t, w] of sellersOf(world, tables, graph, route, i, mode)) {
-        const c = sh * units * w * servicePrice(world, t, k), tN = world.states.nation[t];
-        if (tN === dstN) after += c; else before += convert(world, c, tN, srcN);
+      const k = svc[mode];
+      if (mode === MODE.RAIL) {
+        for (const [t, w] of sellersOf(world, tables, graph, route, i, mode)) {
+          const c = sh * units * w * (k < 0 ? 0 : sp[t * nK + k]), tN = nat[t];
+          if (tN === dstN) after += c; else before += convert(world, c, tN, srcN);
+        }
+      } else {
+        const c = sh * units * (k < 0 ? 0 : sp[s * nK + k]);   // x weight 1 (exact)
+        if (sN === dstN) after += c; else before += convert(world, c, sN, srcN);
       }
     }
     if (sh < 1) {   // over capacity: the rest of the goods go by road on this leg (legs.allocateCapacity)
-      const ru = u.road[i];
-      const cost = ru > 0 ? (1 - sh) * ru * servicePrice(world, s, serviceOfMode(tables, MODE.ROAD)) : 0;
+      const ru = u.road[i], kR = svc[MODE.ROAD];
+      const cost = ru > 0 ? (1 - sh) * ru * (kR < 0 ? 0 : sp[s * nK + kR]) : 0;
       if (sN === dstN) after += cost; else before += convert(world, cost, sN, srcN);
     }
   }
@@ -260,13 +272,24 @@ export function routeCosts(ctx, route, graph, u = null) {
   } else {
     tariff = isRegionEnd(route.dst) ? 0 : Math.max(0, tariffOf(world, tables, dstN, srcN, g));
     subsidy = srcN === GOLD ? 0 : subsidyOf(world, tables, srcN, g);
-    const r = landedCost({ srcPrice, freight: { before, after }, rateSrcToDst: fx, tariff, subsidy, minMargin: TRADE.MIN_MARGIN });
+    // tariffs.landedCost's sums (landedInto), written into a kept object (Phase 10, speed: no objects per route)
+    const r = landedInto(LANDED, srcPrice, before, after, fx, tariff, subsidy, TRADE.MIN_MARGIN);
     landed = r.landed; border = r.border; margin = r.margin;
   }
   const costUnit = landed - margin;
-  return { srcPrice, before, after, seaUnits, fx, tariff, subsidy, border, landed, costUnit,
-    costN: convert(world, costUnit, dstN, route.nation) };
+  const costN = convert(world, costUnit, dstN, route.nation);
+  if (out) {   // the caller's kept object (planFlows: copied onto the route at once by storeCosts)
+    out.srcPrice = srcPrice; out.before = before; out.after = after; out.seaUnits = seaUnits; out.fx = fx;
+    out.tariff = tariff; out.subsidy = subsidy; out.border = border; out.landed = landed; out.costUnit = costUnit;
+    out.costN = costN;
+    return out;
+  }
+  return { srcPrice, before, after, seaUnits, fx, tariff, subsidy, border, landed, costUnit, costN };
 }
+const LANDED = { border: 0, duty: 0, sub: 0, margin: 0, landed: 0 };
+/** costsOut() -> a fresh object of routeCosts' shape, for routeCosts(..., out) (one per planFlows call). */
+const costsOut = () => ({ srcPrice: 0, before: 0, after: 0, seaUnits: 0, fx: 0, tariff: 0, subsidy: 0, border: 0, landed: 0,
+  costUnit: 0, costN: 0 });
 
 // Phase 10 (speed; same numbers): tariff and subsidy rates per (importer, exporter, good) are looked up once per
 // findRoutes / planFlows call (nothing they read, laws, exceptions, overrides, treaties, changes inside the freight
@@ -274,8 +297,16 @@ export function routeCosts(ctx, route, graph, u = null) {
 let rateMemo = null;
 function withRates(world, fn) {
   const nN = world.dims.nNations, nG = world.dims.nGoods;
+  // mayBlock: false when blockedBy is null for every route (no embargo exception, no embargo or export-ban override,
+  // no closed leg): blockOf then answers at once (the same null).
+  const ex = world.trade?.exceptions ?? [], ov = world.trade?.overrides ?? [];
+  const mayBlock = ex.some((e) => e.kind === tariffs.EXCEPTION.EMBARGO) || !!world.legs?.closed?.some((x) => x)
+    || ov.some((o) => o.kind === tariffs.OVERRIDE.EMBARGO || o.kind === tariffs.OVERRIDE.EXPORT_BAN);
+  // stateBan: an export ban names a state; without one, blockedBy's answer does not depend on the source state.
+  const stateBan = ov.some((o) => o.kind === tariffs.OVERRIDE.EXPORT_BAN && o.state != null);
+  const anyClosed = !!world.legs?.closed?.some((x) => x);
   rateMemo = { nN, nG, tariff: new Float64Array(nN * (nN + 1) * nG).fill(NaN), subsidy: new Float64Array(nN * nG).fill(NaN),
-    block: new Map(), guarantee: new Map() };
+    block: new Map(), guarantee: new Map(), mayBlock, stateBan, anyClosed };
   try { return fn(); } finally { rateMemo = null; }
 }
 function tariffOf(world, tables, imp, exp, g) {
@@ -539,22 +570,29 @@ function makeRoute(tables, n, g, src, dst, path, sea) {
 
 /** blockArgs(world, route) -> the blockedBy query of a route. */
 function blockOf(ctx, route, land = null) {
-  const { world, tables } = ctx;
-  const q = {
-    trader: route.nation, srcNation: nationOfEnd(world, route.src), dstNation: nationOfEnd(world, route.dst),
-    srcState: isRegionEnd(route.src) ? null : route.src, good: route.good, legs: land ?? landLegs(route),
-  };
   const m = rateMemo;
-  if (!m) return tariffs.blockedBy(world, tables, q);
+  if (m && !m.mayBlock) return null;
+  const { world, tables } = ctx;
+  const srcNation = nationOfEnd(world, route.src), dstNation = nationOfEnd(world, route.dst);
+  const srcState = isRegionEnd(route.src) ? null : route.src;
+  if (!m) {
+    return tariffs.blockedBy(world, tables, { trader: route.nation, srcNation, dstNation, srcState, good: route.good,
+      legs: land ?? landLegs(route) });
+  }
   // Phase 10 (speed; same result): the codes before 'closed_leg' depend only on the two nations, the source state and
   // the good, so they are looked up once per call; 'closed_leg' (checked last by blockedBy) is checked per route.
-  const key = ((q.srcNation + 1) * (m.nN + 1) + q.dstNation + 1) * (world.dims.nStates + 1) * m.nG
-    + ((q.srcState ?? -1) + 1) * m.nG + q.good;
+  // The source state enters blockedBy only through an export ban that names a state (stateBan); without one the
+  // answer is the same for every source state of a nation, so the key leaves it out (fewer look-ups).
+  const sKey = m.stateBan ? (srcState ?? -1) + 1 : 0;
+  const key = ((srcNation + 1) * (m.nN + 1) + dstNation + 1) * (world.dims.nStates + 1) * m.nG + sKey * m.nG + route.good;
   let code = m.block.get(key);
-  if (code === undefined) m.block.set(key, code = tariffs.blockedBy(world, tables, { ...q, legs: null }));
+  if (code === undefined) {
+    m.block.set(key, code = tariffs.blockedBy(world, tables, { trader: route.nation, srcNation, dstNation, srcState,
+      good: route.good, legs: null }));
+  }
   if (code != null) return code;
   const closed = world.legs?.closed;
-  if (closed && q.legs) for (const l of q.legs) if (closed[l]) return 'closed_leg';
+  if (closed && m.anyClosed) for (const l of land ?? landLegs(route)) if (closed[l]) return 'closed_leg';
   return null;
 }
 /** guaranteeAt(world, tables, dst, g) -> tariffs.guaranteeOf, looked up once per (state, good) within a call. */
@@ -601,7 +639,8 @@ function searchRoutes(ctx) {
   const dLo = all ? 0 : wk, dStep = all ? 1 : K;   // destination states d = dLo, dLo + dStep, ... < nS
   const inSlice = (x) => all || (isRegionEnd(x) ? regionOf(x) : x) % K === wk;
   trade.routes = trade.routes.filter((r) => r.kept || r.flow > 0 || r.waiting > 0 || !inSlice(r.dst));
-  const byKey = new Map(trade.routes.map((r, i) => [r.key, i]));
+  const byKey = new Map();   // (a loop, not a list of pairs: the same map, in the same order)
+  for (let i = 0; i < trade.routes.length; i++) byKey.set(trade.routes[i].key, i);
   const wasKept = trade.routes.map((r) => r.kept);
   for (const r of trade.routes) if (inSlice(r.dst)) r.kept = 0;
 
@@ -612,10 +651,11 @@ function searchRoutes(ctx) {
   const o = hasOverseas(world) ? world.continent.overseas : null;
   const nR = o ? o.purse.length : 0;
   const ports = [];               // ports[r] = [{ p, sea }] (state order)
+  const lvAt = new Float64Array(nS).fill(NaN);   // (speed) portLevels once per state, not once per region
   for (let r = 0; r < nR; r++) {
     ports.push([]);
     for (let p = 0; p < nS; p++) {
-      const sr = overseas.seaRoute(world, tables, p, r);
+      const sr = overseas.seaRoute(world, tables, p, r, lvAt);
       if (sr) ports[r].push({ p, sea: { port: p, region: r, sailWeeks: sr.sailWeeks, steam: sr.steam } });
     }
   }
@@ -884,7 +924,7 @@ function stepFlows(ctx) {
   const { world, tables } = ctx;
   const nat = world.nations, trade = world.trade, nN = world.dims.nNations;
   nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); world.legs?.used?.fill(0);
-  const graph = legGraph(tables);
+  const graph = legGraph(tables), svc = modeServices(tables);
   // Phase 10 (speed): a route that is not kept, carries nothing (flow 0) and holds nothing (waiting 0) cannot start
   // again before the next search (only the search keeps a route; only a kept or guaranteed route gets a target), and
   // the search removes it. It is removed here, up to 3 weeks sooner: no goods, money or other route change.
@@ -899,6 +939,7 @@ function stepFlows(ctx) {
     || ov.some((o) => o.kind === tariffs.OVERRIDE.EMBARGO || o.kind === tariffs.OVERRIDE.EXPORT_BAN);
   const mayGuarantee = ov.some((o) => o.kind === tariffs.OVERRIDE.GUARANTEE);
   const us = new Array(routes.length);
+  const cOut = costsOut();   // routeCosts' answer for one route at a time (copied onto the route by storeCosts)
 
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
@@ -906,7 +947,7 @@ function stepFlows(ctx) {
     route.bought = 0;
     const u = us[k] = unitsOf(tables, graph, P, route);
     route.blocked = mayBlock ? blockOf(ctx, route, u.land) : null;
-    const c = routeCosts(ctx, route, graph, u);
+    const c = routeCosts(ctx, route, graph, u, cOut);
     storeCosts(world, route, c);
     const srcN = nationOfEnd(world, route.src), dstN = nationOfEnd(world, route.dst);
     let slopeSrc = endSlope(world, tables, route.src, g, false) * c.fx;
@@ -952,7 +993,7 @@ function stepFlows(ctx) {
   const needed = new Float64Array(nN);
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
-    if (route.legMode && changed[k]) storeCosts(world, route, routeCosts(ctx, route, graph, us[k]));
+    if (route.legMode && changed[k]) storeCosts(world, route, routeCosts(ctx, route, graph, us[k], cOut));
     if (route.order > 0) needed[route.nation] += route.order * route.costN;
     if (!isRegionEnd(route.src) && route.waiting > 0) {
       needed[route.nation] += carried(route) * convert(world, route.freightUnit, nationOfEnd(world, route.dst), route.nation);
@@ -985,14 +1026,14 @@ function stepFlows(ctx) {
     for (let i = 0; i < nL; i++) {
       const mode = legModeOf(route, i);
       const units = stepUnits(u, route, i, mode);
-      route.fill[i] = units > 0 && serviceOfMode(tables, mode) >= 0 ? 0 : 1;
-      if (shareOf(route, i) < 1 && u.road[i] > 0 && serviceOfMode(tables, MODE.ROAD) >= 0) route.fillRoad[i] = 0;
+      route.fill[i] = units > 0 && svc[mode] >= 0 ? 0 : 1;
+      if (shareOf(route, i) < 1 && u.road[i] > 0 && svc[MODE.ROAD] >= 0) route.fillRoad[i] = 0;
       if (mode === MODE.RAIL && route.fill[i] === 0 && sellersOf(world, tables, graph, route, i, mode).length > 1) route.fillRail2[i] = 0;
     }
-    if (route.sea) route.fill[nL] = route.seaUnits > 0 && serviceOfMode(tables, MODE.SEA) >= 0 ? 0 : 1;
+    if (route.sea) route.fill[nL] = route.seaUnits > 0 && svc[MODE.SEA] >= 0 ? 0 : 1;
     // Reasons on change only.
     if (route.blocked != null && prevBlocked[idx] == null) {
-      ctx.reason({ ...flowReasonBase(tables, route), act: 'blocked', amount: route.flow, because: [{ factor: route.blocked, value: 1 }] });
+      ctx.reason(flowReason(tables, route, 'blocked', route.flow, [{ factor: route.blocked, value: 1 }]));
     }
     const f = route.flow, noted = route.noted;
     let act = null;
@@ -1001,11 +1042,14 @@ function stepFlows(ctx) {
     else if (noted > 0 && Math.abs(f - noted) >= TRADE.NOTE_MOVE * noted) act = f > noted ? 'raise' : 'cut';
     if (act) {
       route.noted = f;
-      ctx.reason({ ...flowReasonBase(tables, route), act, amount: f, because: [{ factor: 'margin', value: route.margin },
-        { factor: 'target_flow', value: route.target }, { factor: 'cash_scale', value: scale[route.nation] }] });
+      ctx.reason(flowReason(tables, route, act, f, [{ factor: 'margin', value: route.margin },
+        { factor: 'target_flow', value: route.target }, { factor: 'cash_scale', value: scale[route.nation] }]));
     }
   }
-  if (ctx.scratch) ctx.scratch.routeIndex = null;   // the clearing hooks index the steps as planned here
+  if (ctx.scratch) {
+    ctx.scratch.routeIndex = null;   // the clearing hooks index the steps as planned here
+    ctx.scratch.planUnits = { routes, n: routes.length, us };   // (speed) routeIndex reads the same unit records
+  }
 }
 
 /** isDead(world, tables, r): not kept, no flow, nothing waiting, no supply guarantee (planFlows removes it). */
@@ -1018,12 +1062,14 @@ function guaranteedTo(world, tables, r) {
   return isRegionEnd(r.dst) || !(world.trade.overrides?.length) ? -1 : guaranteeAt(world, tables, r.dst, r.good);
 }
 
-/** flowReasonBase(tables, route) -> the common part of planFlows' 'trade' reasons (built only when one is written). */
-function flowReasonBase(tables, route) {
+/** flowReason(tables, route, act, amount, because) -> one of planFlows' 'trade' reasons (built only when one is written;
+ *  the same fields in the same order as before, in one object). */
+function flowReason(tables, route, act, amount, because) {
   return {
     kind: 'trade', actor: { type: 'trader', id: nationId(tables, route.nation) },
     target: { type: 'good', id: tables.goods.rows[route.good].id },
     where: { from: endId(tables, route.src), to: endId(tables, route.dst) },
+    act, amount, because,
   };
 }
 
@@ -1052,34 +1098,47 @@ function routeIndex(ctx) {
   const c = sc.routeIndex;
   if (c && c.routes === routes && c.n === routes.length) return c;
   const nG = world.dims.nGoods, graph = legGraph(tables);
-  const bySrcGood = new Map(), freight = new Map();
-  const add = (m, k, i) => { const a = m.get(k); if (!a) m.set(k, [i]); else if (a[a.length - 1] !== i) a.push(i); };
-  // Phase 10 (speed): freight.get(s * nServices + k) lists the freight orders postFreightBuys posts in state s for
+  // (Phase 10, speed: dense arrays by key instead of Maps; the same lists)
+  const bySrcGood = new Array(world.dims.nStates * nG).fill(undefined), freight = new Array(world.dims.nStates * nServices(world)).fill(undefined);
+  const add = (m, k, i) => { const a = m[k]; if (!a) m[k] = [i]; else if (a[a.length - 1] !== i) a.push(i); };
+  // Phase 10 (speed): freight[s * nServices + k] lists the freight orders postFreightBuys posts in state s for
   // service k, in its order (route index, then step, the mode part before the road part, the sea part last), as
   // [route index, tag, a, b] with qty = basis x a x b (a = share, b = units; the same products in the same order).
   // Step modes, shares, units and seaUnits are set by planFlows (stage 3), before clearing reads them.
-  const nK = nServices(world), P = legs.ports(world, tables);
-  const kRoad = serviceOfMode(tables, MODE.ROAD), kSea = serviceOfMode(tables, MODE.SEA);
-  const push4 = (key, a, b, c, d) => { const x = freight.get(key); if (!x) freight.set(key, [a, b, c, d]); else x.push(a, b, c, d); };
-  for (let i = 0; i < routes.length; i++) {
-    const r = routes[i];
-    if (!isRegionEnd(r.src)) add(bySrcGood, r.src * nG + r.good, i);
-    const nL = r.legs.length;
-    let u = null;
-    for (let j = 0; j < nL; j++) {
-      const mode = legModeOf(r, j), sh = shareOf(r, j), s = legStart(graph, r, j);
-      const kM = serviceOfMode(tables, mode), kR = sh < 1 ? kRoad : -1;
-      if (kM < 0 && kR < 0) continue;
-      u ??= unitsOf(tables, graph, P, r);
-      if (kM >= 0) {
-        if (mode === MODE.RAIL) {   // P10 rail lines: each owning railway sells its share of the step (slot j, RAIL2 + j)
-          const sl = sellersOf(world, tables, graph, r, j, mode);
-          for (let q = 0; q < sl.length; q++) push4(sl[q][0] * nK + kM, i, i * TAG + (q ? RAIL2 : 0) + j, sh * sl[q][1], stepUnits(u, r, j, mode));
-        } else push4(s * nK + kM, i, i * TAG + j, sh, stepUnits(u, r, j, mode));
+  const nK = nServices(world), P = legs.ports(world, tables), svc = modeServices(tables);
+  const kRoad = svc[MODE.ROAD], kSea = svc[MODE.SEA];
+  // (speed) planFlows' unit records for these routes (the same records unitsOf returns: no path, good or port changed
+  // since stage 3); checked per route as unitsOf checks them, else unitsOf.
+  const pu = sc.planUnits, us = pu && pu.routes === routes && pu.n === routes.length ? pu.us : null;
+  const push4 = (key, a, b, c, d) => { const x = freight[key]; if (!x) freight[key] = [a, b, c, d]; else x.push(a, b, c, d); };
+  const wasPinned = pinRail(world, tables, true);   // (speed) nothing here changes railways: rail.sellers' answer holds
+  try {
+    for (let i = 0; i < routes.length; i++) {
+      const r = routes[i];
+      if (!isRegionEnd(r.src)) add(bySrcGood, r.src * nG + r.good, i);
+      const nL = r.legs.length;
+      let u = null;
+      for (let j = 0; j < nL; j++) {
+        const mode = legModeOf(r, j), sh = shareOf(r, j), s = legStart(graph, r, j);
+        const kM = svc[mode], kR = sh < 1 ? kRoad : -1;
+        if (kM < 0 && kR < 0) continue;
+        if (u === null) {
+          const v = us ? us[i] : null;
+          u = v && v.P === P && v.legs === r.legs && v.modes === r.modes && v.dir === r.dir && v.sea === r.sea && v.good === r.good
+            && v.graph === graph ? v : unitsOf(tables, graph, P, r);
+        }
+        if (kM >= 0) {
+          if (mode === MODE.RAIL) {   // P10 rail lines: each owning railway sells its share of the step (slot j, RAIL2 + j)
+            const sl = sellersOf(world, tables, graph, r, j, mode);
+            for (let q = 0; q < sl.length; q++) push4(sl[q][0] * nK + kM, i, i * TAG + (q ? RAIL2 : 0) + j, sh * sl[q][1], stepUnits(u, r, j, mode));
+          } else push4(s * nK + kM, i, i * TAG + j, sh, stepUnits(u, r, j, mode));
+        }
+        if (kR >= 0) push4(s * nK + kR, i, i * TAG + OVER + j, 1 - sh, u.road[j]);   // part over capacity, by road
       }
-      if (kR >= 0) push4(s * nK + kR, i, i * TAG + OVER + j, 1 - sh, u.road[j]);   // part over capacity, by road
+      if (r.sea && kSea >= 0) push4(r.sea.port * nK + kSea, i, i * TAG + nL, r.seaUnits, r.sea.steam ? 1 : 1 - overseas.OVERSEAS.CARRIER_SHARE);
     }
-    if (r.sea && kSea >= 0) push4(r.sea.port * nK + kSea, i, i * TAG + nL, r.seaUnits, r.sea.steam ? 1 : 1 - overseas.OVERSEAS.CARRIER_SHARE);
+  } finally {
+    pinRail(world, tables, wasPinned);
   }
   const out = { routes, n: routes.length, bySrcGood, freight };
   if (ctx.scratch) ctx.scratch.routeIndex = out;
@@ -1095,7 +1154,7 @@ function routeIndex(ctx) {
 export function postBuys(ctx, book, s, g) {
   const { world } = ctx;
   const routes = world.trade.routes, sN = world.states.nation[s];
-  for (const i of routeIndex(ctx).bySrcGood.get(s * world.dims.nGoods + g) ?? NONE) {
+  for (const i of routeIndex(ctx).bySrcGood[s * world.dims.nGoods + g] ?? NONE) {
     const r = routes[i];
     if (r.src !== s || r.good !== g || !(r.order > 0)) continue;
     const bid = convert(world, dstPrice(world, r), nationOfEnd(world, r.dst), sN);
@@ -1114,7 +1173,7 @@ export function postBuys(ctx, book, s, g) {
 export function postFreightBuys(ctx, book, s, k) {
   const { world } = ctx;
   const routes = world.trade.routes;
-  const list = routeIndex(ctx).freight.get(s * nServices(world) + k);
+  const list = routeIndex(ctx).freight[s * nServices(world) + k];
   if (!list) return;
   const bid = servicePrice(world, s, k) * TRADE.BID_CEIL;
   for (let x = 0; x < list.length; x += 4) {
@@ -1144,8 +1203,9 @@ export function noteBuy(ctx, n, tag, qty, got, cost, isService) {
     const i = slot >= RAIL2 ? slot - RAIL2 : slot >= OVER ? slot - OVER : slot;
     if (slot >= RAIL2) r.fillRail2[i] = f; else if (slot >= OVER) r.fillRoad[i] = f; else r.fill[i] = f;
     const graph = legGraph(tables), mode = i < r.legs.length ? legModeOf(r, i) : -1;
+    // (a step that is not rail has one seller, its start state: sellersOf is only asked for rail steps; same answer)
     const s = i >= r.legs.length ? r.sea.port
-      : slot < OVER || slot >= RAIL2 ? (sellersOf(world, tables, graph, r, i, mode)[slot >= RAIL2 ? 1 : 0] ?? [legStart(graph, r, i)])[0]
+      : mode === MODE.RAIL && (slot < OVER || slot >= RAIL2) ? (sellersOf(world, tables, graph, r, i, mode)[slot >= RAIL2 ? 1 : 0] ?? [legStart(graph, r, i)])[0]
         : legStart(graph, r, i);
     spent(ctx)[n] += convert(world, cost, world.states.nation[s], n);
     return;
@@ -1189,14 +1249,12 @@ export function dispatch(ctx) {
   const nG = world.dims.nGoods;
   const { qty, inTransit } = world.stocks;
   const { shippedOut, shippedIn } = world.flows;
-  const sp = spent(ctx);
+  const sp = spent(ctx), graph = legGraph(tables);
   for (const r of world.trade.routes) {
     const basis = basisOf(r);
     if (!(basis > 0)) continue;
     let minFill = 1;
-    for (const f of r.fill) if (f < minFill) minFill = f;
-    for (const f of r.fillRoad ?? []) if (f < minFill) minFill = f;
-    for (const f of r.fillRail2 ?? []) if (f < minFill) minFill = f;
+    minFill = minOf(r.fill, minFill); minFill = minOf(r.fillRoad, minFill); minFill = minOf(r.fillRail2, minFill);
     r.carry = nextCarry(r.carry, basis, minFill);
     if (!(minFill > 0)) continue;
     const g = r.good, n = r.nation;
@@ -1244,11 +1302,19 @@ export function dispatch(ctx) {
           target: { type: 'good', id: tables.goods.rows[g].id }, amount: loss });
       }
     }
-    const modes = r.legs.map((_, i) => legModeOf(r, i));
-    const weeks = transitWeeks(modes, sailWeeksOf(r, legGraph(tables)), r.sea ? r.sea.steam : false);
+    // (Phase 10, speed: route.legMode, set for every route by planFlows, else route.modes, is the list legModeOf reads)
+    const lms = r.legMode ?? r.modes, modes = lms.length === r.legs.length ? lms : r.legs.map((_, i) => legModeOf(r, i));
+    const weeks = transitWeeks(modes, sailWeeksOf(r, graph), r.sea ? r.sea.steam : false);
     world.trade.lots.push({ route: r.key, nation: n, good: g, src: r.src, dst: r.dst, qty: q,
       arrive: world.week + weeks, unitCost: r.costUnit });
   }
+}
+
+/** minOf(a, m) -> the smallest of m and a's entries (a may be missing). (Phase 10, speed: an index loop, no iterator) */
+function minOf(a, m) {
+  if (!a) return m;
+  for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i];
+  return m;
 }
 
 /**

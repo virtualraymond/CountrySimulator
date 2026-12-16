@@ -34,12 +34,21 @@ export function legSize(world, tables, l) {
   return r == null || !(r > 0) ? 0 : G.length[l] * r;
 }
 
-/** railOut(tables, b) -> railfreight a week per unit of capacity of building record b's recipe (0 if none). */
+/** railOut(tables, b) -> railfreight a week per unit of capacity of building record b's recipe (0 if none).
+ *  Phase 10 (speed; same value): recipeOf reads only the tables, b.type and b.method, so the answer is kept per
+ *  (tables, type, method). */
+const railOutCache = new WeakMap();
 function railOut(tables, b) {
-  const k = serviceIndex(tables, RAIL_SERVICE);
-  if (k < 0) return 0;
-  const o = recipeOf(tables, b).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-  return o ? o.perCap : 0;
+  let m = railOutCache.get(tables);
+  if (!m) railOutCache.set(tables, m = new Map());
+  const key = `${b.type}\u0000${typeof b.method}\u0000${b.method}`;   // (typeof: a number method is not its string)
+  let v = m.get(key);
+  if (v === undefined) {
+    const k = serviceIndex(tables, RAIL_SERVICE);
+    const o = k < 0 ? null : recipeOf(tables, b).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    m.set(key, v = o ? o.perCap : 0);
+  }
+  return v;
 }
 
 /** bulkPerLevel(tables) -> bulk-units a week one new level carries (start method output / rail mode factor). */
@@ -94,16 +103,19 @@ const netCache = new WeakMap();
  * Kept while the railway buildings' capacity, method and state and railOwn are unchanged.
  */
 export function railNet(world, tables) {
-  const L = world.legs, B = world.buildings, G = legGraph(tables), nS = world.dims.nStates;
-  if (!L.railOwn) initRail(world, tables);
+  const L = world.legs, B = world.buildings;
   let c = netCache.get(world);
+  if (c && c.pinned && c.res && L.railOwn) return c.res;   // pinRail (traders.runFreight): nothing there changes it
+  const G = legGraph(tables), nS = world.dims.nStates;
+  if (!L.railOwn) initRail(world, tables);
   if (!c || c.list !== B || c.n !== B.length || c.last !== B[B.length - 1]) {
     const idx = [];
     for (let i = 0; i < B.length; i++) if (B[i].type === RAIL_TYPE) idx.push(i);
-    c = { list: B, n: B.length, last: B[B.length - 1], idx, res: null };
+    c = { list: B, n: B.length, last: B[B.length - 1], idx, res: null, pinned: false, scratch: null };
     netCache.set(world, c);
   }
-  const out = new Float64Array(nS);
+  // (Phase 10, speed: the check sums into a kept scratch array; a fresh one is made only when the answer changes)
+  const out = c.scratch && c.scratch.length === nS ? c.scratch.fill(0) : (c.scratch = new Float64Array(nS));
   for (const i of c.idx) {
     const b = B[i];
     if (b.type !== RAIL_TYPE) { netCache.delete(world); return railNet(world, tables); }
@@ -112,6 +124,7 @@ export function railNet(world, tables) {
   }
   if (c.res && c.ver === L.railVer && c.own === L.railOwn && sameVals(c.lv, L.railLevels) && sameVals(c.pass, L.passBuilt)
     && sameVals(c.res.out, out)) return c.res;
+  c.scratch = null;   // `out` becomes the answer's own array
   const own = L.railOwn, size = new Float64Array(G.n), T = new Float64Array(nS);
   for (let l = 0; l < G.n; l++) {
     size[l] = legSize(world, tables, l);
@@ -132,9 +145,20 @@ export function railNet(world, tables) {
     cap[l] = c0 + c1;
     if (cap[l] > 0) { w[2 * l] = c0 / cap[l]; w[2 * l + 1] = c1 / cap[l]; }
   }
-  c.res = { cap, w, levels, legacy, out, size };
+  c.res = { cap, w, levels, legacy, out, size, sellers: new Map() };   // sellers: sellers()' answers for this answer
   c.ver = L.railVer; c.own = L.railOwn; c.lv = Float64Array.from(L.railLevels); c.pass = L.passBuilt ? Uint8Array.from(L.passBuilt) : null;
   return c.res;
+}
+
+/** pinRail(world, tables, on) (speed, as legs.pinPorts): while on, railNet returns its last answer without re-checking
+ *  the railway records, railOwn, railLevels or passes. traders.runFreight pins it for the freight stage only (that stage
+ *  never changes buildings, track or passes). Returns whether it was pinned before (to restore it). */
+export function pinRail(world, tables, on) {
+  const was = !!netCache.get(world)?.pinned;
+  if (on) railNet(world, tables);
+  const c = netCache.get(world);
+  if (c) c.pinned = !!on;
+  return was;
 }
 
 /** railCap(world, tables, l) -> rail capacity of leg l (bulk-units a week; legacy legs goods). */
@@ -146,9 +170,18 @@ export const railLevelsOn = (world, tables, l) => railNet(world, tables).levels[
 /**
  * sellers(world, tables, l, fromState) -> [[state, weight], ...]: who sells rail freight for leg l, main seller first
  * (the larger weight; ties: the from end). Legacy legs: [[fromState, 1]].
+ * Phase 10 (speed): the answer is kept with railNet's answer it comes from (the same list until railNet changes), so the
+ * list is shared: callers read it and never change it.
  */
 export function sellers(world, tables, l, fromState) {
-  const N = railNet(world, tables);
+  const N = railNet(world, tables), key = l * world.dims.nStates + fromState;
+  let a = N.sellers?.get(key);
+  if (a) return a;
+  a = sellersOf(N, tables, l, fromState);
+  N.sellers?.set(key, a);
+  return a;
+}
+function sellersOf(N, tables, l, fromState) {
   if (N.legacy[l] || !(N.cap[l] > 0)) return [[fromState, 1]];
   const G = legGraph(tables), w0 = N.w[2 * l], w1 = N.w[2 * l + 1];
   if (!(w1 > 0)) return [[G.from[l], 1]];

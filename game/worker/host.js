@@ -7,6 +7,11 @@
 //   schedule(fn, ms)     : run fn later (default setTimeout); returns a handle for cancel(handle)
 //   cancel(handle)       : default clearTimeout
 //   now()                : ms clock for the speed probe (default performance.now)
+//   warmWeeks            : weeks of a throwaway game run once, at the first INIT, before the real game is made
+//                          (default 0; worker.js: WARM_WEEKS). Speed only: the JavaScript engine compiles the weekly
+//                          code there, so the player's first months do not run on cold code (P10 speed: months 1-3
+//                          took up to ~350 ms, steady ~105-130). The throwaway game is a separate sim (own world, own
+//                          rng); nothing of it is kept, so the real game is the same with or without it.
 //
 // The host only reads the world between weeks (P9 R3): snapshots (worker/snapshot.js), history (worker/history.js,
 // not saved) and detail replies (worker/detail.js) never write it, never draw from sim.rng. The one exception is
@@ -52,7 +57,9 @@ export function createHost({
   schedule = (fn, ms) => setTimeout(fn, ms),
   cancel = (h) => clearTimeout(h),
   now = () => performance.now(),
+  warmWeeks = 0,
 } = {}) {
+  let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
   let sim = null;
   let ledger = null;
   let speed = 0;          // weeks per second; 0 = paused; Infinity = as fast as possible
@@ -153,6 +160,20 @@ export function createHost({
     timer = schedule(loop, delay);
   }
 
+  /** warmUp(tables, hash, seed, startYear) -> { weeks, ms }: run warmWeeks weeks of a throwaway game from the start
+   *  (with the weekly checks, as the game runs them), then drop it. Made before the real game (createSim last), so
+   *  the real game's set-up is the last one done. A failure here only ends the warm-up. */
+  function warmUp(tables, hash, seed, startYear) {
+    const t0 = now();
+    let weeks = 0;
+    try {
+      const w = createSim({ tables, tablesHash: hash, seed, startYear });
+      const led = createLedger(w.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
+      for (; weeks < warmWeeks; weeks++) runWeek(w, { ledger: led });
+    } catch { /* the real game reports its own errors */ }
+    return { weeks, ms: now() - t0 };
+  }
+
   async function init(msg) {
     stop();
     queue.length = 0;
@@ -161,6 +182,8 @@ export function createHost({
     autoOn = auto !== false && !!globalThis.indexedDB;
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
+    let warm = null;        // READY.warm: { weeks, ms } when this INIT ran the warm-up
+    if (!warmed && warmWeeks > 0) { warmed = true; warm = warmUp(tables, hash, seed, startYear); }
     let notes = [];
     if (envelope) {
       const opened = openEnvelope(envelope, { tables, tablesHash: hash });
@@ -185,6 +208,7 @@ export function createHost({
     post({
       type: OUT.READY, protocol: PROTOCOL_VERSION, tablesHash: hash, dims: sim.world.dims,
       week: sim.world.week, date: full.date, full, me, static: stat, month: full.month, history: hist.info(),
+      warm,   // { weeks, ms } of the JIT warm-up (first INIT of a worker only), else null
       // protocol 1 fields kept for the debug page (debug.html, ui/panels.js)
       ids: { states: stat.ids.states, nations: stat.ids.nations, goods: stat.ids.goods, services: stat.ids.services },
       goodsBase: stat.goodsBase,

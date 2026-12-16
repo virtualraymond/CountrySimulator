@@ -69,6 +69,7 @@ function overview(store, tables, m, detail) {
   const out = [];
   out.push(kv('coin', 'Households\' cash', value(A.hhCash?.[s], 'money')));
   out.push(kv('worker', 'Jobless', value(A.jobless?.[s], 'qty', { icon: 'worker', explain: `jobless:${m.sid}` })));
+  if (A.onPlot) out.push(kv('plot', 'On family plots (at work)', value(A.onPlot[s], 'qty', { icon: 'plot', explain: `plots:${m.sid}` })));   // P10 owner Q1
   out.push(kv('grain', 'Fed (staple filled)', value(A.fed?.[s], 'pct', { icon: 'grain', explain: `fed:${m.sid}` })));
   out.push(kv('unrest', 'Unrest', value(A.unrest?.[s], 'pct', { icon: 'unrest', explain: `unrest:${m.sid}` })));
   const short = [];
@@ -140,22 +141,26 @@ export function marketActionsHtml(store, tables, m, good) {
 function workforce(store, tables, m) {
   const A = A_(store), s = m.s, prof = store.static.ids.professions ?? [], nP = prof.length;
   const fields = ['pHead', 'pJobless', 'pWage', 'pRealWage', 'pOpen', 'pLiteracy'];
+  const plots = !!A.pOnPlot, levels = !!A.pWl;   // P10: on family plots beside jobless; living-standard level 0..99
   if (!nP || fields.every((f) => !A[f])) return `<p>${notYet('workforce (P4 labour)')}</p>`;
   const rows = prof.map((pid, p) => {
     const i = s * nP + p;
     const name = tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid;
     return { key: pid, cells: { p: `<span class="pf" style="--pf:var(--pf-${p})">${icon('worker', { label: name })}${esc(name)}</span>`,
       h: value(A.pHead?.[i], 'qty', { icon: 'people' }), j: value(A.pJobless?.[i], 'qty', { icon: 'worker', explain: `jobless:${m.sid}` }),
+      pl: value(A.pOnPlot?.[i], 'qty', { icon: 'plot', explain: `plots:${m.sid}` }), lv: value(A.pWl?.[i], 'qty', { icon: 'level', explain: `needs:${m.sid}:${pid}` }),
       w: value(A.pWage?.[i], 'money', { explain: `wage:${m.sid}:${pid}` }), r: value(A.pRealWage?.[i], 'money', { explain: `realwage:${m.sid}:${pid}` }),
       o: value(A.pOpen?.[i], 'qty', { icon: 'hard-hat' }), l: value(A.pLiteracy?.[i], 'pct', { icon: 'book', explain: `literacy:${m.sid}` }) } };
   });
   return table({ cols: [{ key: 'p', label: 'Profession', icon: 'worker' }, { key: 'h', label: 'Heads', icon: 'people', num: true }, { key: 'j', label: 'Jobless', icon: 'worker', num: true },
+    ...(plots ? [{ key: 'pl', label: 'On plots', icon: 'plot', num: true }] : []), ...(levels ? [{ key: 'lv', label: 'Living (0-99)', icon: 'level', num: true }] : []),
     { key: 'w', label: 'Wage a week', icon: 'coin', num: true }, { key: 'r', label: 'Real wage', icon: 'coin', num: true }, { key: 'o', label: 'Openings', icon: 'hard-hat', num: true },
     { key: 'l', label: 'Literacy', icon: 'book', num: true }], rows });
 }
 
 const PEOPLE = [
-  ['fed', 'Fed (staple filled)', 'grain', 'pct', 'fed'], ['jobless', 'Jobless', 'worker', 'qty', 'jobless'], ['literacy', 'Literacy', 'book', 'pct', 'literacy'],
+  ['fed', 'Fed (staple filled)', 'grain', 'pct', 'fed'], ['jobless', 'Jobless', 'worker', 'qty', 'jobless'], ['onPlot', 'On family plots (at work)', 'plot', 'qty', 'plots'],
+  ['literacy', 'Literacy', 'book', 'pct', 'literacy'],
   ['disease', 'Cholera', 'warning', 'pct', 'disease'], ['births', 'Births last month', 'people', 'qty', null], ['deaths', 'Deaths last month', 'people', 'qty', 'deaths'],
   ['migIn', 'Moved in last month', 'migration', 'qty', 'migration'], ['migOut', 'Moved out last month', 'migration', 'qty', 'migration'],
   ['cityShare', 'Living in towns', 'building', 'pct', null], ['rent', 'Rent (lodging price)', 'coin', 'money', 'rent'], ['housing', 'Housing places', 'state', 'qty', null],
@@ -183,10 +188,11 @@ function buildings(store, tables, m) {
   const rows = [];
   list.forEach((b, i) => {
     if (b.state !== m.s) return;
-    const typeName = tables?.buildings?.rows?.find((r) => r.id === b.type)?.name ?? b.type;
+    // P10 final check: the family plot has no building-table row; name and icon it (was the id 'plots' with a missing icon)
+    const typeName = tables?.buildings?.rows?.find((r) => r.id === b.type)?.name ?? (b.type === 'plots' ? 'Family plots' : b.type);
     const profit = A.bProfit?.[i];
     rows.push({ key: b.id, cells: {
-      b: `<button type="button" data-open-building="${esc(b.id)}" title="open the building page">${icon(`b-${b.type}`, { label: typeName })}${esc(typeName)}</button>`,
+      b: `<button type="button" data-open-building="${esc(b.id)}" title="open the building page">${icon(b.type === 'plots' ? 'plot' : `b-${b.type}`, { label: typeName })}${esc(typeName)}</button>`,
       c: capacityBar(A.bCap?.[i], A.bBuilt?.[i]),
       u: value(A.bRun?.[i], 'pct', { icon: 'gear-run', explain: `buse:${b.id}` }),
       p: ok(profit) && profit < 0 ? value(profit, 'money', { explain: `bprofit:${b.id}`, tone: 'neg', arrow: '▼' }) : value(profit, 'money', { explain: `bprofit:${b.id}` }),

@@ -30,7 +30,10 @@ export const startMarkets = {
 };
 export const startNations = {
   table: 'startNations', required: false,
-  fields: { id: { type: 'ref', table: 'nations', required: true }, ownersCash: num, treasury: num, traderCash: num, bankLoans: num0 },
+  // debt / debtRate / debtWeeks: the warm-up's stage A bonds (owner decision (b) of 16 Dec 2026), one owners-held 10-year
+  // bond at the start (bonds.init): face, face-weighted coupon (yearly), face-weighted weeks to redemption
+  fields: { id: { type: 'ref', table: 'nations', required: true }, ownersCash: num, treasury: num, traderCash: num, bankLoans: num0,
+    debt: num0, debtRate: num0, debtWeeks: num0 },
 };
 export const startFlows = {
   table: 'startFlows', required: false,

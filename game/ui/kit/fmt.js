@@ -20,6 +20,7 @@ export function dpOf(kind, v) {
   const a = Math.abs(v);
   if (kind === 'money') return a < 10 ? 2 : 0;
   if (kind === 'pct') return a * 100 < 10 ? 1 : 0;
+  if (kind === 'score') return 0;   // 0-100 scores (verdict measures): whole numbers at every size
   return a < 10 ? 2 : 0;
 }
 
@@ -90,7 +91,7 @@ export function band(r) {
   return { k: b.k, word: b.word, arrow: b.arrow, cls: `px-${b.k}` };
 }
 
-const FMT = { money, pct, qty: num, ratio: (v) => num(v, 2), weeks: (v) => (ok(v) ? `${num(v, 0)} wk` : DASH), word: (v) => (v == null ? DASH : String(v)) };
+const FMT = { money, pct, qty: num, score: (v) => num(v, 0), ratio: (v) => num(v, 2), weeks: (v) => (ok(v) ? `${num(v, 0)} wk` : DASH), word: (v) => (v == null ? DASH : String(v)) };
 export const fmtOf = (unit) => FMT[unit] ?? num;
 
 /**

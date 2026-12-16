@@ -1,0 +1,43 @@
+{
+  "about": "Owner rule 1 of 16 Dec 2026 (reference: a building type is judged by its return across the nation): t5_a's investors see farm profits of +20 a unit a month in t5_a0 and t5_a2 (300 levels each) and -10 in t5_a1 (200 levels), so the nation's farm ring is (300 x 20 + 300 x 20 - 200 x 10) / 800 = +12.5 a unit a month and every farm candidate in t5_a carries the nation's return (~0.18 against a hurdle of ~0.126; under the old per-state rule t5_a1's own -10 ring meant no farm there). Growth is placed where the good sells and staff exist: by the first month end t5_a0 and t5_a2's farms glut (planned run < 0.75: the start's grain stock and pinned rings), t5_a1's farm runs at 1, so the farm projects start in t5_a1 only ('unsold' holds for the others); t5_a2 gets its starts once its farm runs at 0.75 or more again (week 7), t5_a0 (run 0.2-0.7 all year) none. Shrinking: nothing in the game shrinks a building faster than idle decay (0.4% a month of the idle share) unless its firm mothballs or closes it: t5_a0's farm, idle most of the year, keeps at least 300 x 0.996^12 = 285.7. Iron is plentiful (3,000 in t5_a0 and t5_a2, as p3_shortage_base) so no shortage cut.",
+  "map": "test5",
+  "seed": 1,
+  "years": 1,
+  "start": {
+    "buildings": [
+      { "op": "add", "id": "t5_a0:ironworks", "type": "ironworks", "state": "t5_a0", "capacity": 20 },
+      { "op": "add", "id": "t5_a2:ironworks", "type": "ironworks", "state": "t5_a2", "capacity": 20 }
+    ],
+    "stocks": [
+      { "state": "t5_a0", "good": "iron", "qty": 3000, "owner": "t5_a0:ironworks" },
+      { "state": "t5_a2", "good": "iron", "qty": 3000, "owner": "t5_a2:ironworks" }
+    ],
+    "profits": [
+      { "state": "t5_a0", "type": "farm", "perUnit": 20 },
+      { "state": "t5_a1", "type": "farm", "perUnit": -10 },
+      { "state": "t5_a2", "type": "farm", "perUnit": 20 }
+    ]
+  },
+  "print": {
+    "every": "monthly",
+    "fields": [
+      "buildings[t5_a0:farm].run",
+      "buildings[t5_a1:farm].run",
+      "buildings[t5_a2:farm].run",
+      "sites.started[t5_a0:farm]",
+      "sites.started[t5_a1:farm]",
+      "sites.started[t5_a2:farm]",
+      "buildings[t5_a1:farm].capacity"
+    ],
+    "reasons": { "kinds": ["invest"], "limit": 8, "to": 7 }
+  },
+  "expect": [
+    { "name": "a farm project starts in t5_a1 at the first month end although t5_a1's own farm ring is -10 (the nation's is +12.5)", "expect": "sites.started[t5_a1:farm] >= 1 at week 3" },
+    { "name": "none where the grain does not sell (t5_a0, t5_a2: planned run < 0.75)", "expect": "sites.started[t5_a0:farm] + sites.started[t5_a2:farm] == 0 at week 3" },
+    { "name": "t5_a0's farm plans under 0.75 at the first month end (glut)", "expect": "buildings[t5_a0:farm].run < 0.75 at week 3" },
+    { "name": "t5_a0 gets no farm start all year (its grain never sells at 0.75)", "expect": "sites.started[t5_a0:farm] == 0 at end" },
+    { "name": "t5_a2 gets farm starts once its farm runs at 0.75 again", "expect": "sites.started[t5_a2:farm] >= 1 at end" },
+    { "name": "t5_a0 farm shrinks only by idle decay: capacity >= 300 x 0.996^12 = 285.7", "expect": "buildings[t5_a0:farm].capacity >= 285.7 at end" },
+    { "name": "t5_a1's farm plans 1 (its grain sells)", "expect": "buildings[t5_a1:farm].run >= 0.75 at week 3" }
+  ]
+}

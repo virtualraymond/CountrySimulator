@@ -70,7 +70,7 @@ test('worked numbers: expected profit, hurdle, shortage cut, build time, shrink 
 test('candidates: extrapolated profit, cost with materials and crews, hurdle, size (test-model form)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30);
+  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30); // the nation's mills (owner rule 1: the type's return in n)
   const ctx = ctxOf(tables, world);
   const c = inv.candidates(ctx, 0).find((x) => x.state === 0 && x.type === 'mill');
   const E = 12 * (30 + 0.5 * 10) * 1.06;                     // 445.2 a year per job
@@ -94,7 +94,7 @@ test('candidates: extrapolated profit, cost with materials and crews, hurdle, si
 test('candidates: iron shortage cuts the return and dearer iron raises the cost (capital s.3.3)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30);
+  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30);
   const iron = tables.goods.index.get('iron');
   world.invest.fillLast[0 * world.dims.nGoods + iron] = 0.9;
   world.invest.priceLast[0 * world.dims.nGoods + iron] = 80;
@@ -108,7 +108,7 @@ test('candidates: iron shortage cuts the return and dearer iron raises the cost 
 test('candidates: building under way counted half own state, half whole market, less 3% (R4 rule 1, mild)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30);
+  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30);
   world.sites.push({ id: 0, type: 'mill', state: 0, nation: 0, owner: 0, size: 1, cost: 0, crewWeeks: 86.67, workDone: 0,
     mat: { iron: 20 }, got: { iron: 5 }, want: { iron: 0 }, gotWeek: { iron: 0 }, weeks: 104, age: 0, stall: 0,
     stuck: 0, cash: 0, loanId: -1, credit: 0, priority: false, done: false, abandoned: false });
@@ -122,6 +122,34 @@ test('candidates: building under way counted half own state, half whole market, 
   close(world.invest.pipeline[cloth], 6 / 13);
   close(world.invest.coming[cloth], 0.1);
   close(world.invest.owed[iron], 15);
+});
+
+test('candidates: owner rule 1 (16 Dec 2026): the type is judged by its return across the nation', () => {
+  const tables = makeTables();
+  const world = world2(tables);
+  ring(world, 0, MILL, 20, 30);                               // 10 units earning 30 a month per unit lately
+  ring(world, 1, MILL, -10, -6);                              // 30 units losing 6
+  const c = inv.candidates(ctxOf(tables, world), 0).filter((x) => x.type === 'mill');
+  // nation ring = (10 x ring_0 + 30 x ring_1) / 40: recent (300 - 180) / 40 = 3, older (200 - 300) / 40 = -2.5
+  const E = inv.expectedProfit(3, -2.5, 60);
+  for (const x of c) close(x.perUnit.exp + x.perUnit.coming * 52 * (6 / 13) * 40, E);   // the same type return in both states
+  assert.equal(c.length, 2);
+});
+
+test('candidates / plan: owner rule 2: a new line only where the state bought more of the good than it made', () => {
+  const tables = makeTables();
+  const world = world2(tables);
+  const farm = tables.buildings.index.get('farm'), nT = tables.buildings.rows.length, nG = world.dims.nGoods;
+  const grain = tables.goods.index.get('grain'), nI = world.invest.buyLast.length / 2;
+  // no farm anywhere: a new line in both states; s0 bought 50 grain and made 20 last month, s1 bought 10 and made 30
+  world.invest.buyLast[0 * nI + grain] = 50; world.invest.makeLast[0 * nI + grain] = 20;
+  world.invest.buyLast[1 * nI + grain] = 10; world.invest.makeLast[1 * nI + grain] = 30;
+  const c = inv.candidates(ctxOf(tables, world), 0).filter((x) => x.type === 'farm');
+  assert.equal(c.length, 2);
+  const by = (s) => c.find((x) => x.state === s).place;
+  assert.equal(by(0).newLine, true); assert.equal(by(0).imports, true);
+  assert.equal(by(1).newLine, true); assert.equal(by(1).imports, false);
+  assert.ok(farm >= 0 && nT > 0 && nG > 0);
 });
 
 test('recordProfits: per-unit month profit into the 36-month ring and the nation profit ring', () => {
@@ -166,7 +194,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
   { skip: siteCash ? false : 'needs HOLDER.SITE in money.cashCell (package A)' }, () => {
     const tables = makeTables();
     const world = world2(tables);
-    ring(world, 0, MILL, 40, 60);                             // the mill ranks first (return ~56%)
+    ring(world, 0, MILL, 40, 60); ring(world, 1, MILL, 40, 60); // the mill ranks first (return ~56%)
     world.nations.banking = Int8Array.of(banks.BANKING.NONE); // No banking: owners pay 100%, no loans
     world.nations.ownersCash[0] = 10000;                     // budget 1500: the project is built smaller
     const ctx = ctxOf(tables, world, true);

@@ -202,6 +202,8 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
       fill: f64(),                   // share of buy orders filled this week (0..1)
       band: new Int8Array(cells),    // -1 at the floor, +1 at the ceiling, 0 between (for reasons / badges)
       hhFill: f64(),                 // households' fill share this week (Phase 4 famine reads it)
+      buyLocal: f64(),               // this week's buy orders of the state's own buyers (not traders buying to ship
+                                     // out): what the state wants to buy (owner rule 2 of 16 Dec 2026, new lines)
     },
     stocks: {                        // per state x good; qty = sum of buildings' held + store
       qty: f64(), inTransit: f64(),  // inTransit = goods on legs (Phase 2)

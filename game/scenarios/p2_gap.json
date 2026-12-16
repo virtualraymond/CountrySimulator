@@ -134,8 +134,8 @@
       "expect": "route.flow[t5_a0>t5_a1:grain] == prev + 0.25*(route.target[t5_a0>t5_a1:grain] - prev) from week 5 to week 12"
     },
     {
-      "name": "settled gap = freight + 3% minimum margin (within 2% of the source price), weeks 30-42 (before the a0 haulage price rises at week 43)",
-      "expect": "abs(markets.price[t5_a1][grain] - markets.price[t5_a0][grain] - route.freight[t5_a0>t5_a1:grain] - 0.03*markets.price[t5_a0][grain]) <= 0.02*markets.price[t5_a0][grain] from week 30 to week 42"
+      "name": "settled gap = freight + 3% minimum margin (within 2% of the source price), weeks 31-36 (before the a0 haulage price rises at week 37; P10 final check: settle window re-derived, was weeks 30-42 with the rise at week 43)",
+      "expect": "abs(markets.price[t5_a1][grain] - markets.price[t5_a0][grain] - route.freight[t5_a0>t5_a1:grain] - 0.03*markets.price[t5_a0][grain]) <= 0.02*markets.price[t5_a0][grain] from week 31 to week 36"
     },
     {
       "name": "gap back under 50% at year end (freight alone is 20-26% of the grain price on this leg)",

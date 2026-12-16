@@ -54,8 +54,16 @@ export function cityShare(world, s) {
   return H.pop[s] > 0 ? t / H.pop[s] : 0;
 }
 
-/** fed(world, s, p) -> staple food got ÷ ordered this week (households.foodFill; 1 when nothing was ordered). */
+/** fed(world, s, p) -> staple fed share this week: (own plot food eaten + bought) ÷ (eaten + ordered) (households.foodFill; 1 when nothing was needed). */
 export const fed = (world, s, p) => world.households.foodFill[groupOf(world, s, p)];
+
+/** fedState(world, s, fallback) -> heads-weighted fed share of state s (households.foodFill), fallback when nobody lives there. */
+export function fedState(world, s, fallback = 1) {
+  const H = world.households, nP = H.heads.length / world.dims.nStates;
+  let h = 0, f = 0;
+  for (let p = 0; p < nP; p++) { const g = s * nP + p, x = H.heads[g]; if (x > 0) { h += x; f += x * H.foodFill[g]; } }
+  return h > 0 ? f / h : fallback;
+}
 
 /** famine(world, s) -> 1 while s (or any of its groups) is in famine (P4-population pop.famine), else 0. */
 export function famine(world, s) {

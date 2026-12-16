@@ -306,18 +306,21 @@ export function settleBook(ctx, book, price) {
 
 /**
  * recordMarket(world, book, s, g): markets.supply = sellTotal, demand = buyTotal, fill = bought / buyTotal
- * (1 when nothing was ordered), hhFill = households' got / ordered (1 when households ordered nothing).
+ * (1 when nothing was ordered), hhFill = households' got / ordered (1 when households ordered nothing), buyLocal =
+ * units ordered by every buyer but the trade sectors (owner rule 2 of 16 Dec 2026: what the state itself wants).
  */
 export function recordMarket(world, book, s, g) {
   const i = at(world, s, g);
-  let got = 0, hhQ = 0, hhGot = 0;
+  let got = 0, hhQ = 0, hhGot = 0, local = 0;
   for (let b = 0; b < book.nBuy; b++) {
     got += book.bGot[b];
     if (book.bType[b] === HOLDER.HOUSEHOLDS) { hhQ += book.bQty[b]; hhGot += book.bGot[b]; }
+    if (book.bType[b] !== HOLDER.TRADER) local += book.bQty[b];
   }
   const m = world.markets;
   m.supply[i] = book.sellTotal;
   m.demand[i] = book.buyTotal;
+  if (m.buyLocal) m.buyLocal[i] = local;
   m.fill[i] = book.buyTotal > 0 ? Math.min(1, got / book.buyTotal) : 1;
   m.hhFill[i] = hhQ > 0 ? Math.min(1, hhGot / hhQ) : 1;
 }

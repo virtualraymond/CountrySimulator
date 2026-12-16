@@ -1,5 +1,5 @@
 {
-  "about": "P10 s.8 family plots (owner Q1: plot workers are at work, not jobless; owner Q5: an employed worker quits to a plot only for >= 10% more income, at most 2% of a line a week). t5_a0 heads farmhands 1000, hands 140, operatives 40; staff set full (farm 300, plantation 560, mill 40, wagons 140); margins pinned 0.12 (dead band: no hiring, no cuts), runs pinned 1. Rural, P0 = 0.1 x 1000 start workers = 100, cap 400. Land tenure estates (dues 25%); plot income per su starts at 10 x 0.775385 x 0.75 = 5.815385, below 1.10 x 6.923077 = 7.615, so Farmhands and Operatives stay at work; the wagons pay 3.5 (floor 3.461538): 1.10 x 3.5 = 3.85 is below the plot, so Hands quit 2% a week (onPlot = 140 (1 - 0.98^(w+1))) until the plot income falls below 3.85: the grain glut (runs pinned, plot food) halves the t5_a0 grain price within weeks, so quits stop after week 3 (onPlot hands 10.868458, wagons staff 129.131542) and stay stopped. Farmhands: J0 = 140, 10% of the excess over 3% of 1000 a week: onPlot = 110 (1 - 0.9^(w+1)). made = y x (P <= 100 ? P : 100 sqrt(P/100)), y = 0.8 x 6.923077 / 10 x 1.4 = 0.775385: linear at week 14 (P 98.22), sqrt from week 15 (P 100.49). Spec corrections: (1) under owner Q5 the spec's set-up (dues 0, every wage 6.923077: plot 7.754 > 7.615) would send every Farmhand line to the plot too, so estates dues keep the spec's Farmhand absorption numbers and the low wagons wage tests Q5; (2) P (and made) include the Hands on the plot. Checked to week 25: pinned losers are mothballed from week 26 (26 loss weeks), which adds jobless.",
+  "about": "P10 s.8 family plots (owner Q1: plot workers are at work, not jobless; owner Q5: an employed worker quits to a plot only for >= 10% more income, at most 2% of a line a week). t5_a0 heads farmhands 1000, hands 140, operatives 40; staff set full (farm 300, plantation 560, mill 40, wagons 140); margins pinned 0.12 (dead band: no hiring, no cuts), runs pinned 1. Rural, P0 = 0.1 x 1000 start workers = 100, cap 400. Land tenure estates (dues 25%); plot income per su starts at 10 x 0.775385 x 0.75 = 5.815385, below 1.10 x 6.923077 = 7.615, so Farmhands and Operatives stay at work; the wagons pay 3.5 (floor 3.461538): 1.10 x 3.5 = 3.85 is below the plot, so Hands quit 2% a week (onPlot = 140 (1 - 0.98^(w+1))) until the plot income falls below 3.85: the grain glut (runs pinned, plot food) halves the t5_a0 grain price within weeks, so quits stop after week 3 (onPlot hands 10.868458, wagons staff 129.131542) and stay stopped. Farmhands: J0 = 140, 10% of the excess over 3% of 1000 a week: onPlot = 110 (1 - 0.9^(w+1)). made = y x (P <= 100 ? P : 100 sqrt(P/100)), y = 0.8 x 6.923077 / 10 x 1.4 = 0.775385: linear at week 14 (P 98.22), sqrt from week 15 (P 100.49). Spec corrections: (1) under owner Q5 the spec's set-up (dues 0, every wage 6.923077: plot 7.754 > 7.615) would send every Farmhand line to the plot too, so estates dues keep the spec's Farmhand absorption numbers and the low wagons wage tests Q5; (2) P (and made) include the Hands on the plot. Checked to week 25: pinned losers are mothballed from week 26 (26 loss weeks), which adds jobless. Owner rule 3 of 16 Dec 2026 (subsistence plots: families eat what they grow, no sale, so no money dues; plot income = food eaten per plot worker, valued at the grain price) re-expects: at week 0 every plot family eats all it grows, plot income 10 x 0.775385 = 7.753846 >= 7.615, so 2% of the 860 farm and plantation Farmhands quit to the plot at week 1 (+17.2 on every later Farmhand figure: @1 20.9 -> 38.1, @10 75.480834 -> 92.680834, @22 100.250768 -> 117.450768); Hands quit while plot income >= 3.85 (weeks 0-4, and once more at week 8 after plot income 4.000013 at week 7), then stay at 15.982067 (was 10.868458 from week 3); wagons staff 140 - 15.982067 = 124.017933 (was 129.131542); P passes 100 between weeks 7 and 8, so the linear / sqrt check moves to made @7 72.963456 (P 94.10) and @8 78.066181 (P 101.37) (was @14 / @15); made @22 89.835204 (was 81.735699). Jobless @25 37.10719 unchanged.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -124,16 +124,16 @@
       "expect": "abs(households.onPlot[t5_a0][farmhands]@0 - 11) < 0.000001 at week 0"
     },
     {
-      "name": "farmhands on plot @1 20.9",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@1 - 20.9) < 0.000001 at week 1"
+      "name": "farmhands on plot @1 38.1 (owner rule 3: + 17.2 quits at week 1; was 20.9)",
+      "expect": "abs(households.onPlot[t5_a0][farmhands]@1 - 38.1) < 0.000001 at week 1"
     },
     {
-      "name": "farmhands on plot @10 75.480834",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@10 - 75.480834) < 0.000001 at week 10"
+      "name": "farmhands on plot @10 92.680834 (was 75.480834)",
+      "expect": "abs(households.onPlot[t5_a0][farmhands]@10 - 92.680834) < 0.000001 at week 10"
     },
     {
-      "name": "farmhands on plot @22 100.250768",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@22 - 100.250768) < 0.000001 at week 22"
+      "name": "farmhands on plot @22 117.450768 (was 100.250768)",
+      "expect": "abs(households.onPlot[t5_a0][farmhands]@22 - 117.450768) < 0.000001 at week 22"
     },
     {
       "name": "hands quit to the plot @0 2.8",
@@ -144,32 +144,32 @@
       "expect": "abs(households.onPlot[t5_a0][hands]@3 - 10.868458) < 0.000001 at week 3"
     },
     {
-      "name": "plot income below 1.10 x 3.5 from week 3",
-      "expect": "labour.plotWage[t5_a0] < 3.85 from week 3 to week 25"
+      "name": "plot income below 1.10 x 3.5 from week 8 (owner rule 3; was from week 3)",
+      "expect": "labour.plotWage[t5_a0] < 3.85 from week 8 to week 25"
     },
     {
-      "name": "no more quits once the plot pays less (hands @22 = @3)",
-      "expect": "abs(households.onPlot[t5_a0][hands]@22 - households.onPlot[t5_a0][hands]@3) < 0.000000001 at week 22"
+      "name": "no more quits once the plot pays less (hands @22 = @8 = 15.982067; was @3)",
+      "expect": "abs(households.onPlot[t5_a0][hands]@22 - households.onPlot[t5_a0][hands]@8) < 0.000000001 at week 22"
     },
     {
-      "name": "wagons staff @22 129.131542",
-      "expect": "abs(buildings[t5_a0:wagons].empTotal@22 - 129.131542) < 0.000001 at week 22"
+      "name": "wagons staff @22 124.017933 (was 129.131542)",
+      "expect": "abs(buildings[t5_a0:wagons].empTotal@22 - 124.017933) < 0.000001 at week 22"
     },
     {
       "name": "made @0 10.700308 (P 13.8)",
       "expect": "abs(buildings[t5_a0:plots].acct.made@0 - 10.700308) < 0.000001 at week 0"
     },
     {
-      "name": "made @14 76.158613 (P 98.22, linear)",
-      "expect": "abs(buildings[t5_a0:plots].acct.made@14 - 76.158613) < 0.000001 at week 14"
+      "name": "made @7 72.963456 (P 94.10, linear; was @14)",
+      "expect": "abs(buildings[t5_a0:plots].acct.made@7 - 72.963456) < 0.000001 at week 7"
     },
     {
-      "name": "made @15 77.726356 (P 100.49, sqrt branch)",
-      "expect": "abs(buildings[t5_a0:plots].acct.made@15 - 77.726356) < 0.000001 at week 15"
+      "name": "made @8 78.066181 (P 101.37, sqrt branch; was @15)",
+      "expect": "abs(buildings[t5_a0:plots].acct.made@8 - 78.066181) < 0.000001 at week 8"
     },
     {
-      "name": "made @22 81.735699",
-      "expect": "abs(buildings[t5_a0:plots].acct.made@22 - 81.735699) < 0.000001 at week 22"
+      "name": "made @22 89.835204 (was 81.735699)",
+      "expect": "abs(buildings[t5_a0:plots].acct.made@22 - 89.835204) < 0.000001 at week 22"
     },
     {
       "name": "jobless @25 = farmhands only 37.10719 (plot workers are not jobless)",
