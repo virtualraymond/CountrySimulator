@@ -266,6 +266,29 @@ export function homestead(ctx) {
   }
 }
 
+/**
+ * settle(ctx): month end (Raymond 17 Dec, collapse item 7): wage workers parked on the family plot become Peasants
+ * (Cottagers) with their families, PLOT_SETTLE of them a month (~13 weeks on the plot). The plot's workers P do not
+ * change (onPlot falls, free Cottagers rise by the same), so this only needs room the plot already gave them: the
+ * jobless reach the plot only while it is under PLOT_CAP x P0 (absorb), the state's arable land. Returns workers moved.
+ */
+export function settle(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), nP = LP.nP, H = world.households;
+  if (LP.co < 0 || LP.test || !H.onPlot) return 0;
+  let moved = 0;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    for (let p = 0; p < nP; p++) {
+      const g = s * nP + p;
+      if (p === LP.co || !(H.onPlot[g] > 1e-9)) continue;
+      const x = Math.min(H.onPlot[g], P10.PLOT_SETTLE * H.onPlot[g], workers(world, LP, s, p));
+      const m = moveFamilies(ctx, s, p, LP.co, x);
+      if (m > 0) { H.onPlot[g] = Math.max(0, H.onPlot[g] - m); moved += m; }
+    }
+  }
+  return moved;
+}
+
 /** sumPlots(world): households.onPlotS[s] = Σ_p onPlot. */
 export function sumPlots(world, nP) {
   const H = world.households;

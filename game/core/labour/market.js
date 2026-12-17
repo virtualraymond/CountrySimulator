@@ -14,7 +14,7 @@ import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
 } from './params.js';
-import { absorb, plotWorkers, landOf, sumPlots, capPlots, homestead, moveFamilies, freePeasants } from './plots.js';
+import { absorb, plotWorkers, landOf, sumPlots, capPlots, homestead, settle, moveFamilies, freePeasants } from './plots.js';
 import { landReformOf, trackLandReform } from './landReform.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
@@ -1133,6 +1133,7 @@ export function monthEnd(ctx) {
       L.svLast[s] = now;
     }
   }
+  settle(ctx);                                               // plot workers become Peasants (collapse item 7)
   homestead(ctx);                                            // Homesteading: spare land opens plots (DEPEASANTING s.5)
   L.months += 1;
   for (let n = 0; n < world.dims.nNations; n++) {

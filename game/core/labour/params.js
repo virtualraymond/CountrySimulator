@@ -115,6 +115,8 @@ export const P10 = Object.freeze({
   EXP_STRATA: Object.freeze({ lower: 24.75, middle: 49.5, upper: 74.25 }), EXP_LIT: 24.75,
   PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
   PLOT_BASE: 0.10, PLOT_CAP: 4,                  // own (spec s.2): plot land of a rural state, hard cap 4 x P0
+  PLOT_SETTLE: 0.28,                             // Raymond 17 Dec (collapse item 7): wage workers on the plot become
+                                                 // Peasants after ~13 weeks: 1 - e^(-52/12/13) = 0.28 of them a month
   RURAL_SHARE: 0.5,                              // own (spec s.2)
   SUB_LIT: 0.25,             // reference (owner rule 3, 16 Dec 2026): literacy adds only 25% as much to the expected
                              // level of people on subsistence plots
