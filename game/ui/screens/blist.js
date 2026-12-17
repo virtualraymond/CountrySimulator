@@ -206,6 +206,7 @@ export function createList(kind) {
     const top = el.querySelector('.bl-top');
     if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-tilebox"></div><div class="bl-gtabbox"></div>${controlsHtml(m.present, UI)}<div class="bl-stripbox"></div>`;
     top.querySelector('.bl-tilebox').innerHTML = tilesHtml(m.totals);
+    top.querySelector('.bl-gtabbox').innerHTML = groupTabsHtml(m.all, UI);
     top.querySelector('.bl-stripbox').innerHTML = strip(UI.sort, PANEL_COLS);
     el.querySelector('.bl-list').innerHTML = listHtml(m.types, UI);
   };
@@ -233,12 +234,13 @@ export function createList(kind) {
     if (t.closest('th[data-sort-scope^="auto:"]')) { clearTimeout(procTimer); procTimer = setTimeout(placeProc, 0); return; }
     const band = t.closest('[data-bl-band]');
     if (band) { const k = band.dataset.blBand; if (UI.shut.has(k)) UI.shut.delete(k); else UI.shut.add(k); paint(); return; }
+    const gt = t.closest('[data-bl-group]');
+    if (gt) { UI.group = gt.dataset.blGroup; paint(); return; }
     const v = t.closest('[data-bl-view]');
     if (v) { UI.view = v.dataset.blView; paint(); return; }
     const act = t.closest('[data-act]');
     if (act && act.dataset.type) {
       if (act.dataset.act === 'show') showOnMap(act.dataset.type);
-    top.querySelector('.bl-gtabbox').innerHTML = groupTabsHtml(m.all, UI);
       else if (act.dataset.act === 'pin') {   // the Outliner pins one building: the type's most profitable site
         const best = siteModel(ctx.store, ctx.tables, ctx.me).filter((s) => s.type === act.dataset.type).sort((a, b) => (b.profitWeek ?? -Infinity) - (a.profitWeek ?? -Infinity))[0];
         if (best) { const b = document.createElement('button'); b.dataset.watch = JSON.stringify({ kind: 'building', building: best.id }); el.append(b); b.click(); b.remove(); }
@@ -266,8 +268,6 @@ export function createList(kind) {
 
   // ---- bulk actions on the ticked rows (Registry)
   function bulkAction(what) {
-    const gt = t.closest('[data-bl-group]');
-    if (gt) { UI.group = gt.dataset.blGroup; paint(); return; }
     const all = siteModel(ctx.store, ctx.tables, ctx.me), picked = all.filter((s) => UI.sel.has(s.id));
     if (!picked.length) return;
     const types = [...new Set(picked.map((s) => s.type))];
