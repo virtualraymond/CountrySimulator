@@ -16,7 +16,8 @@ import { ECON, at, mothCap, openCap } from '../state.js';
 import * as firms from '../finance/firms.js';
 import * as investment from '../finance/investment.js';
 import { PLAN_DEFAULT } from '../market/rationing.js';
-import { methodOpen } from '../research/gates.js';
+import { mixLock } from '../research/gates.js';
+import { replacePart, idOf, canonical } from '../pm.js';
 import { HOLDER } from '../money.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
 import { COMMANDS as CENTRAL_COMMANDS } from '../finance/centralbank.js';
@@ -116,13 +117,17 @@ export const COMMANDS = {
     if (b < 0) return reject(ctx, cmd, 'unknown_building');
     const bd = world.buildings[b];
     if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
-    const M = tables.methods, mi = M?.index?.get(method);
-    if (mi === undefined || M.rows[mi].building !== bd.type) return reject(ctx, cmd, 'unknown_method');
-    if (bd.method === method) return reject(ctx, cmd, 'same_method');
+    // TECH-REWORK s.2: `method` names a technique, a step of another group (power, labour, secondary: it replaces that group's
+    // step and keeps the rest), a whole mix ('technique+step+step') or an id of before the rework (core/pm.js)
+    const parts = tables.methods ? replacePart(tables, bd.method, method) : null;
+    if (!parts) return reject(ctx, cmd, 'unknown_method');
+    const target = idOf(tables, parts);
+    if (canonical(tables, bd.method) === target) return reject(ctx, cmd, 'same_method');
     const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
     const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
     if (!stateOwned && world.nations.econ[n] !== ECON.PLANNED) return reject(ctx, cmd, 'private_owners_choose');
-    if (!methodOpen(world, tables, n, mi)) return reject(ctx, cmd, 'method_locked');
+    const lock = mixLock(world, tables, n, target, bd.state);   // a technique or step not known yet, a group below the step a gate names, a water wheel without a river
+    if (lock) return reject(ctx, cmd, lock.code === 'gate' ? 'gate_locked' : lock.code === 'river' ? 'no_river' : 'method_locked');
     if (bd.methodWeek != null && world.week - bd.methodWeek < METHOD_LOCK_WEEKS) return reject(ctx, cmd, 'changed_recently');
     // DEPEASANTING s.8: a switch is a project. The treasury pays the equipment bill (the methods table's list, else 50% of the
     // building's per-level material bill), bought from the market; the method changes when the goods are in and then the
@@ -130,12 +135,12 @@ export const COMMANDS = {
     if (investment.liveRetools(world).has(b)) return reject(ctx, cmd, 'retooling');
     const row2 = tables.buildings.rows[tables.buildings.index.get(bd.type)], nG = world.dims.nGoods, mats = {};
     let cost = 0;
-    for (const m of investment.equipBill(tables, row2, method)) {
+    for (const m of investment.equipBill(tables, row2, target, bd.method)) {
       const q = m.q * bd.capacity;
       mats[m.id] = q; cost += q * world.markets.price[bd.state * nG + m.g];
     }
     if (!(world.nations.treasury[n] >= cost)) return reject(ctx, cmd, 'no_funds');
-    investment.startRetool(ctx, { b, method, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity: Math.min(world.nations.treasury[n], cost * 1.3) });
+    investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity: Math.min(world.nations.treasury[n], cost * 1.3) });
   },
 
   // Idle or reopen one level of a building (screens bible s.5 "close or leave idle levels"):

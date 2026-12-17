@@ -249,7 +249,7 @@ function ensureCss() {
 export function pageHtml(m, tabId) {
   const tab = tabById(tabId) ?? TABS[0];
   const tabs = TABS.map((t) => `<button type="button" role="tab" data-tab="${esc(t.id)}"${t.id === tab.id ? ' class="on" aria-selected="true"' : ''}>${icon(t.icon)}${esc(t.name)}</button>`).join('');
-  return `<div class="mhead"><h2>${icon('money', { size: 20 })}Money: ${esc(m.nName(m.me))}</h2></div>`
+  return `<div class="mhead"><h2>${esc(m.nName(m.me))}</h2></div>`
     + `<div class="tabs" role="tablist">${tabs}</div><div class="mbody" data-tabbody="${esc(tab.id)}">${tab.html(m)}</div>`;
 }
 

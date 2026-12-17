@@ -1,10 +1,10 @@
-// Construction: pick a building on the left, see what it is and where it pays, build in the best state, watch the works queue.
-//   left   building picker (icon tiles by group, site count badge, locked ones greyed)
-//   top    the chosen building: cost, what it makes, methods, one investor chip
-//   middle one row per state, best first: room, free workers, expected balance a week per level (V3's Balance), investors' view, one Build button.
+// Construction, laid out like Victoria 3's Construction Interaction:
+//   top    "Select in which State to build X", cost per level, Levels 1 / 5 / 10 / Max, the (Build All) bar
+//   middle one row per state, best first: levels / room, free workers (✓ enough), expected balance a week per level (V3's Balance),
+//          investors' view, a square + that queues government construction at once (no confirm dialog).
 //          The government may always build where there is room: investors' figures inform, they never block
-//   bottom the works queue: under-way projects, then waiting state projects with move up / down and cancel (state_build_move,
-//          state_build_cancel; a waiting project has been paid nothing, so cancelling it costs nothing)
+//   below  investors' verdict, subsidy, the queue in one line (the Construction queue panel moves and cancels)
+//   bottom the construction bar, pinned: one tab per building group, cards with count, icon, name and cost
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { money, num, pct, kHeads } from '../kit/fmt.js';
@@ -14,6 +14,7 @@ import { buildingIcon } from './goodcard.js';
 import { openDialog } from '../kit/dialog.js';
 import { knownFn } from './building.js';
 import { siteModel } from './bmodel.js';
+import { morph } from './morph.js';
 
 export const id = 'planner';
 const reasons = {
@@ -21,6 +22,7 @@ const reasons = {
   law_share: 'Private construction first: while private projects wait, your Economic System guarantees the state only its share (Traditionalism 75%, Laissez-faire 25%, Interventionism 50%, Command Economy 90%).',
   locked: 'Research the technology that unlocks this building first.',
   full: 'The construction queue is full. Wait for a project to start, or cancel one.',
+  no_room: 'No room left in this state: built levels, building sites and the projects waiting in the queue already fill it.',
   not_own: 'This state is not yours.',
   no_leg: 'No rail connection here can take another level.',
   bad_leg: 'This rail connection cannot be built. Try another state.',
@@ -127,30 +129,54 @@ export function isLocked(ctx, type) {
   return ms.length > 0 && ms.every(m => (m.needs ?? []).some(x => !known(x)));
 }
 
-/** siteCounts(ctx) -> Map(type -> the player's buildings of that type). */
+/** siteCounts(ctx) -> Map(type -> levels of that type built in the player's states; one a building without level figures). */
 function siteCounts(ctx) {
-  const out = new Map(), sn = ctx.store?.static?.stateNation;
-  for (const b of ctx.store?.lists?.buildings ?? []) if (!sn || sn[b.state] === ctx.me) out.set(b.type, (out.get(b.type) ?? 0) + 1);
+  const out = new Map(), sn = ctx.store?.static?.stateNation, A = ctx.store?.snap?.arrays ?? {};
+  (ctx.store?.lists?.buildings ?? []).forEach((b, i) => {
+    if (sn && sn[b.state] !== ctx.me) return;
+    const lv = A.bLevels || A.bBuilt ? (A.bLevels?.[i] || A.bBuilt?.[i] || 0) : 1;
+    out.set(b.type, (out.get(b.type) ?? 0) + lv);
+  });
+  return out;
+}
+/** busyLevels(wq, type, sent) -> Map(type -> levels waiting in the construction queue or under construction), from the
+ *  worksQueue detail, plus this week's orders of the open type (view.sent: they are not in the queue until the week runs). */
+export function busyLevels(wq, type = null, sent = null) {
+  const out = new Map(), add = (k, n) => { if (k && n > 0) out.set(k, (out.get(k) ?? 0) + n); };
+  for (const x of wq?.queue ?? []) add(x.type, x.size ?? 1);
+  for (const s of wq?.sites ?? []) add(s.type, s.size ?? 1);
+  add(type, Object.values(sent ?? {}).reduce((a, n) => a + n, 0));
   return out;
 }
 
-/** pickerHtml(ctx) -> the left column: icon tiles by group; the chosen type highlighted; locked ones greyed. */
-export function pickerHtml(ctx) {
+/** pickerHtml(ctx, view) -> Victoria 3's construction bar: one tab per building group, then that group's cards
+ *  (levels built in your states top left, levels queued or under construction top right, icon, name, cost per level at the
+ *  foot); the chosen type highlighted; locked ones greyed. It is drawn in its own strip along the foot of the screen
+ *  (#pn-bar, below the map), as in Victoria 3, not inside the panel.
+ *  The open tab is view.ptab, else the chosen building's group, else the first. */
+export function pickerHtml(ctx, view = {}, busy = new Map()) {
   const rows = ctx.tables?.buildings?.rows ?? [], counts = siteCounts(ctx), sel = ctx.args?.type, sid = ctx.args?.state;
-  const groups = new Map();
+  const groups = new Map(), headOf = (r) => String(r.group ?? 'Other').split(':')[0];
   for (const r of rows) {
     const [head, ...rest] = String(r.group ?? 'Other').split(':');
     if (!groups.has(head)) groups.set(head, { note: rest.join(':').trim(), list: [] });
     groups.get(head).list.push(r);
   }
-  return `<nav class="pn-picker" aria-label="Buildings">${[...groups].map(([head, g]) =>
-    `<h3 title="${esc(g.note)}">${esc(head)}</h3><div class="pn-tiles">${g.list.map(r => {
-      const locked = isLocked(ctx, r.id), n = counts.get(r.id) ?? 0;
-      const tip = locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : `${r.name ?? r.id}${n ? ` · you have ${n}` : ''}`;
-      return `<button type="button" class="pn-tile${r.id === sel ? ' on' : ''}${locked ? ' locked' : ''}" data-open="planner" data-args="${esc(JSON.stringify(sid ? { type: r.id, state: sid } : { type: r.id }))}" title="${esc(tip)}" aria-pressed="${r.id === sel}">`
-        + `${icon(buildingIcon(r.id), { size: 40 })}<span class="pn-tn">${esc(r.name ?? r.id)}</span>`
-        + (locked ? `<span class="pn-badge lk">${icon('lock', { size: 11 })}</span>` : n ? `<span class="pn-badge" title="${n} built">${num(n)}</span>` : '') + '</button>';
-    }).join('')}</div>`).join('')}</nav>`;
+  const selRow = rows.find((r) => r.id === sel);
+  const tab = groups.has(view.ptab) ? view.ptab : selRow ? headOf(selRow) : [...groups.keys()][0];
+  const tabs = [...groups].map(([head, g]) => `<button type="button" role="tab" class="pn-ptab${head === tab ? ' on' : ''}" data-ptab="${esc(head)}" aria-selected="${head === tab}" title="${esc(head + (g.note ? ': ' + g.note : ''))}">${icon(buildingIcon(g.list[0]?.id), { size: 16 })}<span>${esc(head.split(/,| and |\(/)[0].trim())}</span></button>`).join('');
+  const cards = (groups.get(tab)?.list ?? []).map(r => {
+    const locked = isLocked(ctx, r.id), n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0;
+    const lv = (x) => `${num(x)} level${x === 1 ? '' : 's'}`;
+    const tip = locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : `${r.name ?? r.id}${n ? ` · ${lv(n)} built` : ''}${b ? ` · ${lv(b)} queued or under construction` : ''}`;
+    return `<button type="button" class="pn-tile${r.id === sel ? ' on' : ''}${locked ? ' locked' : ''}" data-open="planner" data-args="${esc(JSON.stringify(sid ? { type: r.id, state: sid } : { type: r.id }))}" title="${esc(tip)}" aria-pressed="${r.id === sel}">`
+      + (n ? `<span class="pn-badge" title="${lv(n)} built">${num(n)}</span>` : '')
+      + (locked ? `<span class="pn-badge lk">${icon('lock', { size: 11 })}</span>` : b ? `<span class="pn-badge bz" title="${lv(b)} queued or under construction">${num(b)}</span>` : '')
+      + `<span class="pn-ti">${icon(buildingIcon(r.id), { size: 44 })}</span><span class="pn-tn">${esc(r.name ?? r.id)}</span>`
+      + (r.build?.cost != null ? `<span class="pn-tc" title="Construction cost of one level at standard prices">${icon('crane', { size: 13 })}${esc(money(r.build.cost))}</span>` : '') + '</button>';
+  }).join('');
+  return `<nav class="pn-picker" aria-label="Buildings"><div class="pn-ptabs" role="tablist">${tabs}</div><div class="pn-tiles">${cards}</div>`
+    + `<button type="button" class="pn-barx" data-bar-close title="Close construction" aria-label="Close construction">${icon('cross', { size: 16 })}</button></nav>`;
 }
 
 /** investorChip(ctx, q) -> ONE chip for the investors' verdict; the long explanation is its tooltip. */
@@ -215,32 +241,54 @@ export function typeFigures(ctx, q, rows = stateRows(ctx, q)) {
   const prods = sites.map((s) => s.productivity).filter((x) => Number.isFinite(x));
   const bals = rows.map((r) => r.bal).filter((x) => Number.isFinite(x));
   return { ret: rets.length ? Math.max(...rets) : null, pw: pws.length ? Math.max(...pws) : null, bal: bals.length ? Math.max(...bals) : null,
-    productivity: prods.length ? avgOf(prods) : null,   // V3 Productivity (siteModel), £ a year per 1,000 workers (the wage unit) weeks: medianOf((q.states ?? []).map((s) => s.weeks)),
-    perLevel: medianOf((q.states ?? []).map((s) => (s.cost != null && q.size > 0 ? s.cost / q.size : null))) };
+    productivity: prods.length ? avgOf(prods) : null,   // V3 Productivity (siteModel), £ a year per 1,000 workers (the wage unit)
+    weeks: medianOf((q.states ?? []).map((s) => s.weeks)),
+    perLevel:medianOf((q.states ?? []).map((s) => (s.cost != null && q.size > 0 ? s.cost / q.size : null))) };
 }
 
-/** heroHtml(ctx, q, view) -> the chosen building: tile, name with "change", cost line, stat tiles, quantity presets, investors' chip, subsidy. */
+/** costHtml(ctx, q, b, per, weeks) -> Victoria 3's "⚒ 200 Construction" line under the prompt: the cost of ONE level, large and gold,
+ *  then "per level · N weeks to build". The tooltip says what the money buys and how it differs by state. */
+export function costHtml(ctx, q, b, per, weeks) {
+  const lvl = (q?.states ?? []).map((s) => (s.cost != null && q.size > 0 ? s.cost / q.size : null)).filter((x) => Number.isFinite(x));
+  const lo = lvl.length ? Math.min(...lvl) : null, hi = lvl.length ? Math.max(...lvl) : null;
+  const m = (q?.states ?? []).find((s) => s.materials?.length)?.materials ?? [];
+  const mats = m.length ? ` the materials (${m.map((x) => `${goodName(ctx.tables, x.good)} ${num(x.qty / Math.max(1, q.size))}`).join(', ')}) at local prices and` : '';
+  const spread = lo != null && hi - lo >= 1 ? ` It differs by state with local prices: ${money(lo)} to ${money(hi)}.` : '';
+  const tip = `Construction cost of one level: about ${money(per)}, paid from the construction budget while it is built. It buys${mats} pays the construction workers.${spread}${weeks ? ` One level takes ${num(weeks)} weeks.` : ''}${b?.build?.cost != null ? ` At standard prices it costs ${money(b.build.cost)} (the figure on the building card).` : ''}`;
+  return `<div class="pn-cost" title="${esc(tip)}">${icon('crane', { size: 20 })}<b>${esc(money(per))}</b><span>Construction</span></div>`
+    + `<div class="pn-costsub">per level${weeks ? ` · ${num(weeks)} weeks to build` : ''}</div>`;
+}
+
+/** heroHtml(ctx, q, view) -> Victoria 3's head: "Select in which State to build X", cost per level, the Levels buttons, the Build All bar. */
 function heroHtml(ctx, q, view) {
   const { args, tables } = ctx, type = args.type, b = tables.buildings?.rows?.find(r => r.id === type);
-  const known = knownFn(ctx.store, ctx.me), good = args.good && goodName(tables, args.good);
+  const good = args.good && goodName(tables, args.good);
+  const f =typeFigures(ctx, q), n = view.max ? null : view.size;
+  const per = f.perLevel ?? b?.build?.cost ?? null;
+  const cost = per != null ? costHtml(ctx, q, b, per, f.weeks) : '';
+  const presets = `<div class="pn-presets" role="group" aria-label="levels per order"><span>Levels:</span>${PRESETS.map((p) => `<button type="button" data-size="${p}" class="${(p === 'max' ? view.max : !view.max && view.size === p) ? 'on' : ''}" aria-pressed="${p === 'max' ? !!view.max : !view.max && view.size === p}"${p === 'max' ? ' title="Build as many levels as each state has room for"' : ''}>${p === 'max' ? 'Max' : p}</button>`).join('')}</div>`;
+  const allWhat = view.max ? 'every level of room' : `${num(n)} level${n === 1 ? '' : 's'}`;
+  const all = `<button type="button" class="pn-all" data-build-all title="Queue government construction in every state that has room, up to the queue limit">(Build All) Queue ${allWhat} in every state with room</button>`;
+  return `<header class="pn-top"><div class="pn-ask">Select in which <b>State</b> to build <span class="pn-what">${esc(typeName(ctx, type))}</span></div>${cost}`
+    + (good ? `<div class="pn-dim">${args.role === 'input' ? 'Uses' : 'Makes'} ${esc(good)} · <button type="button" class="lnk" data-return-good>Back to ${esc(good)}</button></div>` : '') + `</header>`
+    + presets + all;
+}
+
+/** notesHtml(ctx, q, view) -> under the table: the investors' verdict, the subsidy, better methods to come. */
+function notesHtml(ctx, q, view) {
+  const { tables } = ctx, type = ctx.args.type, known = knownFn(ctx.store, ctx.me);
   const ms = (tables.methods?.rows ?? []).filter(m => m.building === type);
   const techName = (x) => tables.techs?.rows?.find((r) => r.id === x)?.name ?? x;
   const later = known ? ms.filter(m => (m.needs ?? []).length && !m.needs.every(x => known(x))) : [];
   const laterTechs = [...new Set(later.flatMap(m => m.needs.filter(x => !known(x))))];
   const note = laterTechs.length ? `<p class="pn-dim">${icon('rp', { size: 14 })}Better production methods to come: ${laterTechs.slice(0, 3).map(x => link(techName(x), 'techtree', { tech: x })).join(' ')}${laterTechs.length > 3 ? ` +${laterTechs.length - 3}` : ''}</p>` : '';
-  const f = typeFigures(ctx, q), n = view.max ? null : view.size;
-  const costLine = f.perLevel != null ? `${money(f.perLevel)} per level${n ? ` · ${num(n)} level${n === 1 ? '' : 's'} = ${money(f.perLevel * n)}` : ''}${f.weeks ? ` · ${num(f.weeks)} weeks` : ''}` : (b?.build?.cost != null ? `${money(b.build.cost)} per level (design cost)` : '');
-  const tile = (cls, big, small, tip) => `<div class="st ${cls}" title="${esc(tip)}"><b>${big}</b><span>${small}</span></div>`;
-  const tiles = `<div class="bl-tiles pn-tiles">`
-    + tile(f.bal > 0 ? 'pos' : f.bal < 0 ? 'neg' : '', f.bal != null ? esc(money(f.bal)) : '—', 'balance/wk per level', 'Balance = revenue − inputs − wages, a week. Expected for one new level, best state shown.')
-    + tile('', f.productivity != null ? esc(money(f.productivity)) : '—', 'productivity/yr per 1k workers', 'Productivity (as in Victoria 3) = (revenue − inputs) ÷ workers × 52: the value 1,000 workers add in a year. Average of the ones you already have.')
-    + tile('gold', f.weeks != null ? `${num(f.weeks)} wks` : '—', 'build time', 'Weeks to build a level')
-    + `</div>`;
-  const presets = `<div class="pn-presets" role="group" aria-label="levels per order"><span>Levels</span>${PRESETS.map((p) => `<button type="button" data-size="${p}" class="${(p === 'max' ? view.max : !view.max && view.size === p) ? 'on' : ''}" aria-pressed="${p === 'max' ? !!view.max : !view.max && view.size === p}"${p === 'max' ? ' title="Build as many levels as each state has room for"' : ''}>${p === 'max' ? 'Max' : p}</button>`).join('')}`
-    + `<button type="button" class="pn-all" data-build-all title="Queue government construction in every state that has room, up to the queue limit">${icon('crane', { size: 14 })}Build in every state with room</button></div>`;
-  return `<header class="pn-hero">${icon(buildingIcon(type), { size: 48 })}<div class="pn-hd"><h2>${esc(typeName(ctx, type))} <button type="button" class="pn-change" data-pick="1" aria-expanded="${!!view.pick}">change ▾</button></h2>`
-    + `<div class="pn-dim">${esc(costLine)}${good ? ` · ${args.role === 'input' ? 'uses' : 'for'} ${esc(good)}` : ''}</div></div>${good ? `<div class="pn-side"><button type="button" class="lnk" data-return-good>Back to ${esc(good)}</button></div>` : ''}</header>`
-    + tiles + presets + `<div class="pn-line">${investorChip(ctx, q)}</div>${subsidyHtml(ctx, q, view)}${note}`;
+  return `<section class="pn-notes"><div class="pn-line">${investorChip(ctx, q)}</div>${subsidyHtml(ctx, q, view)}${note}</section>`;
+}
+
+/** queueLine(q) -> one line: how much is under way and waiting, with a link to the Construction queue panel. */
+function queueLine(q) {
+  const under = (q.states ?? []).reduce((a, s) => a + (s.projects?.length ?? 0), 0), wait = q.queue?.length ?? 0;
+  return `<p class="pn-qline">${icon('crane', { size: 16 })}Construction queue: <b>${num(under)}</b> under way · <b>${num(wait)}</b> of ${num(q.maxQueue ?? 0)} waiting ${link('Open queue', 'works')} ${link('Construction budget', 'money', { tab: 'budget' })}</p>`;
 }
 
 function staffingText(r) {
@@ -271,6 +319,12 @@ function blockOf(s, r, roomLv, cap) {
 /** BUILD_OFF: why the government's Build button is greyed, by order refusal code (short label for the tooltip head). */
 const BUILD_OFF = { law: 'Infrastructure only', law_share: 'Private construction first', locked: 'Locked', not_own: 'Not your state', full: 'Queue full' };
 
+/** sentTip(sent, queued, under): what the row's +N adds up: levels under construction, waiting in the queue, and ordered since the last week ran. */
+function sentTip(sent, queued, under) {
+  const lv = (n) => `${num(n)} level${n === 1 ? '' : 's'}`;
+  return [under ? `${lv(under)} under construction` : '', queued ? `${lv(queued)} waiting in the construction queue` : '',
+    sent ? `${lv(sent)} just ordered: ${sent === 1 ? 'it joins' : 'they join'} the queue when the next week runs` : ''].filter(Boolean).join('; ') + '.';
+}
 /** stateRows(ctx, q) -> one model per state, best first: buildable ones by return, then the rest by return. */
 export function stateRows(ctx, q) {
   const invBy = new Map((q?.investors?.states ?? []).map(r => [r.state, r]));
@@ -309,7 +363,7 @@ function roomCell(r) {
   const what = { land: 'land', deposit: 'deposit', harbour: 'harbour' }[r.limitKind] ?? null;
   const other = Math.max(0, Math.round(used - r.built));
   const tip = `Room for ${num(cap, 0)} level${cap === 1 ? '' : 's'}${what ? ` (${what})` : ''} in this state: ${num(r.built, 0)} used by this type`
-    + (other > 0 ? `, ${num(other, 0)} by other buildings${what ? ` on the same ${what}` : ''} or building sites` : '')
+    + (other > 0 ? `, ${num(other, 0)} by other buildings${what ? ` on the same ${what}` : ''}, building sites or projects waiting in the construction queue` : '')
     + `; ${num(left, 0)} free.`;
   return `<span class="pn-room" title="${esc(tip)}"><b>${num(used, 0)}</b>/${num(cap, 0)}</span>`;
 }
@@ -319,6 +373,8 @@ const ECON_NAME = ['Traditionalism', 'Laissez-faire', 'Interventionism', 'Comman
 /** buildFace(ctx, q, r, view) -> { label, icon, why, off } the Build button's face: the order, or the reason it is greyed. */
 export function buildFace(ctx, q, r, view) {
   const size = orderSize(r, view);
+  if (r.canBuild && freeRoom(r, view) != null && freeRoom(r, view) < 1)
+    return { label: 'No room', icon: 'barred-gate', off: true, size, why: reason('no_room') + ' Levels ordered this week count too.' };
   if (r.canBuild) return { label: `Build ×${num(size)}`, icon: 'crane', off: false, size, why: `The government builds ${num(size)} new level${size === 1 ? '' : 's'} here, paid from the budget${r.cost != null ? `: about ${money(perLevel(r, q) * size)}` : ''}.` };
   const code = r.q.reason, offWhy = code ? reason(code) : (r.block?.why ?? '');
   const techName = (x) => ctx.tables?.techs?.rows?.find((t) => t.id === x)?.name ?? x;
@@ -328,10 +384,14 @@ export function buildFace(ctx, q, r, view) {
   return { label, icon: 'lock', off: true, size, why: `${BUILD_OFF[code] ?? r.block?.label ?? 'Cannot build'}: ${offWhy}` };
 }
 
+/** freeRoom(row, view) -> whole levels of room left once this week's orders are in (null: no limit). The quote's room already
+ *  leaves out the projects waiting in the queue; view.sent holds the orders the next week has not taken yet. */
+export const freeRoom = (r, view) => r.room == null ? null : Math.max(0, r.room - (view?.sent?.[r.state] ?? 0));
 /** orderSize(row, view) -> the levels a Build order adds in this state: the preset, or (Max) all the room, never more than the room. */
 export const orderSize = (r, view) => {
-  const want = view.max ? Math.max(1, r.room ?? 1) : view.size;
-  return r.room != null && r.room >= 1 ? Math.min(want, r.room) : want;
+  const room = freeRoom(r, view);
+  const want = view.max ? Math.max(1, room ?? 1) : view.size;
+  return room != null && room >= 1 ? Math.min(want, room) : want;
 };
 const perLevel = (r, q) => (r.cost != null && q.size > 0 ? r.cost / q.size : null);
 
@@ -359,20 +419,23 @@ function statesHtml(ctx, q, view) {
   const rows = sortRows(stateRows(ctx, q), pnSort, { name: r => r.name, room: r => (r.cap == null ? r.built : r.room ?? 0), staff: r => r.staffFree, ret: r => r.bal, pw: r => r.pw, inv: r => (r.inv?.candidate && !r.block ? 2 : r.inv?.candidate ? 1 : 0) });
   const sh = (k, label) => sortAttrs('planner', k, pnSort, label);
   const body = rows.map(r => {
-    const open = view.state === r.state && !view.order;
-    const face = buildFace(ctx, q, r, view), sel = open && !face.off;
-    const act = `<button type="button" class="pn-build${sel ? ' sel' : ''}" data-build="${esc(r.state)}" title="${esc(face.why)}"${face.off || view.order ? ' disabled' : ''}>${icon(face.icon, { size: 13 })}${esc(sel && r.cost != null ? `Build ${num(face.size)} · ${money(perLevel(r, q) * face.size)}` : face.label)}</button>`;
-    const inv = r.block && r.block.key !== r.q.reason && !r.block.good ? chipHtml(r.block.key === 'room' ? 'warn' : 'neutral', r.block.label, r.block.icon, r.block.why)
-      : r.inv?.candidate && !r.block ? `<span class="pn-yes" title="Private investors find it worth building here">${icon('check', { size: 14, label: 'investors will build' })}</span>` : r.inv?.candidate ? `<span class="pn-dim" title="${esc(r.block?.why ?? '')}">◐</span>` : '<span class="pn-dim">—</span>';
-    const free = r.staffFree != null ? `<span title="${esc(staffingText(r))}"><b>${esc(kHeads(r.staffFree))}</b></span>` : '<span class="pn-dim">—</span>';
+    const open = view.state === r.state;
+    const face = buildFace(ctx, q, r, view), sent = view.sent?.[r.state] ?? 0, queued = r.q?.queued ?? 0, under = r.q?.building ?? 0, more = sent + queued + under;
+    const tip = face.off ? face.why : `${face.why} Click to queue it now.`;
+    const act = `<button type="button" class="pn-build${face.off ? ' off' : ''}" data-build="${esc(r.state)}" title="${esc(tip)}" aria-label="${esc(face.off ? face.label : `Queue ${face.size} level${face.size === 1 ? '' : 's'} in ${r.name}`)}"${face.off ? ' disabled' : ''}>${face.off ? icon('lock', { size: 13 }) : '+'}</button>`;
+    const inv = r.block && r.block.key !== r.q.reason && !r.block.good ? `<span class="pn-iv ${r.block.key === 'room' ? 'warn' : 'hold'}" title="${esc(`${r.block.label}: ${r.block.why}`)}">${icon(r.block.icon, { size: 15, label: r.block.label })}</span>`
+      : r.inv?.candidate && !r.block ? `<span class="pn-iv yes" title="Investors will build: private investors find it worth building here">${icon('check', { size: 15, label: 'investors will build' })}</span>` : r.inv?.candidate ? `<span class="pn-dim" title="${esc(r.block?.why ?? '')}">◐</span>` : '<span class="pn-dim">—</span>';
+    const enough = r.staffFree != null && r.staffPerUnit > 0 ? r.staffFree >= r.staffPerUnit : null;
+    const free = r.staffFree != null ? `<span class="pn-free" title="${esc(staffingText(r))}"><b>${esc(kHeads(r.staffFree))}</b>${enough == null ? '' : enough ? '<i class="ok">✓</i>' : '<i class="bad">✗</i>'}</span>` : '<span class="pn-dim">—</span>';
     return `<tr class="pn-row${open ? ' open' : ''}${face.off ? ' blocked' : ''}" data-row="${esc(r.state)}" aria-expanded="${open}">
       <td class="l"><button type="button" class="pn-sl" data-open="state" data-args="${esc(JSON.stringify({ state: r.state, tab: 'buildings' }))}">${esc(r.name)}</button></td>
-      <td>${roomCell(r)}</td><td>${free}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
+      <td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
       + (open ? `<tr class="pn-more"><td colspan="7">${unfoldHtml(ctx, q, r, view)}</td></tr>` : '');
   }).join('');
-  return `<div class="pn-table"><table><thead><tr><th class="l" ${sh('name', 'State')}>State${sortMark(pnSort, 'name')}</th><th ${sh('room', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for')}>Room${sortMark(pnSort, 'room')}</th><th ${sh('staff', 'Local workers who could fill new jobs')}>${icon('worker', { size: 13, label: 'free workers' })}Free${sortMark(pnSort, 'staff')}</th>
-    <th ${sh('ret', 'Expected Balance of one new level a week: revenue − inputs − wages')}>Balance/wk${sortMark(pnSort, 'ret')}</th><th ${sh('pw', 'Expected balance a year per 1,000 workers of a new level')}>£/1k wkr${sortMark(pnSort, 'pw')}</th><th ${sh('inv', 'what private investors make of this state')}>Inv.${sortMark(pnSort, 'inv')}</th><th>Build</th></tr></thead><tbody>${body}</tbody></table></div>
-    <p class="pn-dim">Best states first. <b>Build</b> has the government build it, paid from the budget; you can always build where there is room. Private investors build on their own when the balance is high enough for the cost. Click a row for materials, funding and fixes.</p>`;
+  const th = (k, label, tip, ic) => `<th ${sh(k, tip)}${k === 'name' ? ' class="l"' : ''}>${ic ? icon(ic, { size: 14, label }) : ''}<span>${label}</span>${sortMark(pnSort, k)}</th>`;
+  return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}${th('room', 'Levels', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for', 'barred-gate')}${th('staff', 'Workers', 'Local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
+    + `${th('ret', 'Balance', 'Expected Balance of one new level a week: revenue − inputs − wages', 'coin')}${th('pw', '£/1k', 'Expected balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="pn-dim">Best states first. <b>+</b> queues government construction there at once, paid from the construction budget; the government may build wherever there is room. Private investors build on their own when the balance pays for the cost. Click a row for materials, funding and fixes.</p>`;
 }
 
 /** queueHtml(ctx, q, view) -> the works queue: projects under way in your states, then state projects waiting for money. */
@@ -405,123 +468,129 @@ export function queueHtml(ctx, q, view) {
 
 /** plannerHtml(ctx, q, view) -> the whole screen. q is null until the first quote (or without a type): picker and a prompt. */
 export function plannerHtml(ctx, q, view) {
-  const picker = (view.pick || !ctx.args?.type) ? pickerHtml(ctx) : '';
   if (!ctx.args?.type || !q) {
-    return `<div class="pn-wrap"><section class="pn">${picker}<div class="pn-main"><h2>${icon('crane', { size: 24 })}Construction${ctx.args?.state ? ` in ${esc(stateName(ctx.tables, ctx.args.state))}` : ''}</h2>
-      <p class="pn-prompt">${ctx.args?.type ? 'Checking costs and investors…' : 'Pick a building'}</p></div></section></div>`;
+    return `<div class="pn-wrap"><section class="pn"><div class="pn-main"><header class="pn-top"><div class="pn-ask">${ctx.args?.type ? 'Checking costs and investors…' : `Pick a building to construct${ctx.args?.state ? ` in <b>${esc(stateName(ctx.tables, ctx.args.state))}</b>` : ''}`}</div></header>
+      <p class="pn-prompt">${ctx.args?.type ? '' : 'Pick a building from the bar along the bottom of the screen.'}</p></div></section></div>`;
   }
-  const order = view.order, result = q.receipt;
-  const status = order && (result ? (result.accepted ?
+  // the last order: builds go out at once (no dialog); this line says what was sent and, once the week runs, whether it was taken
+  const order = view.order ?? view.last, result = q.receipt;
+  const status = order && (order.kind === 'note' ? 'Nothing queued' : result ? (result.accepted ?
     (order.kind === 'state_build' ? 'Added to the construction queue' : order.stop ? 'Subsidy stopped' : 'Subsidy started') + ' · Week ' + result.week
-    : 'Refused: ' + reason(result.reason)) : 'Order sent: it takes effect when the next week runs');
-  const receipt = !order ? '' : `<article class="pn-receipt" role="status"><strong>${icon(result?.accepted ? 'check' : 'timer', { size: 16 })}${esc(status)}</strong>
-    <span class="pn-dim">${esc(order.label)}</span>${result ? action('OK', 'reset') : ''}</article>`;
-  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${heroHtml(ctx, q, view)}${picker}${receipt}${statesHtml(ctx, q, view)}${queueHtml(ctx, q, view)}</div></section></div>`;
+    : 'Refused: ' + reason(result.reason)) : order.kind === 'state_build' ? 'Ordered: joins the construction queue when the week runs' : 'Order sent: it takes effect when the next week runs');
+  const receipt = !order ? '' : `<article class="pn-receipt${result && !result.accepted ? ' bad' : ''}" role="status">${icon(result?.accepted ? 'check' : result ? 'warning' : 'timer', { size: 15 })}<strong>${esc(status)}</strong>
+    <span class="pn-dim">${esc(order.label)}</span><button type="button" class="pn-x" data-plan-action="reset" title="Hide" aria-label="Hide">${icon('cross', { size: 12 })}</button></article>`;
+  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${heroHtml(ctx, q, view)}${receipt}${statesHtml(ctx, q, view)}${notesHtml(ctx, q, view)}${queueLine(q)}</div></section></div>`;
 }
 
 // ---- styles, injected once (the market screen's way)
 const CSS = `
 .pn-wrap { container-type: inline-size }
-.pn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; font-variant-numeric: tabular-nums; min-width: 0 }
+.pn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; font-variant-numeric: tabular-nums; min-width: 0 }
 .pn h2, .pn h3, .pn p { margin: 0 } .pn h3 { font-size: 13px }
 .pn-dim { color: var(--dim); font-size: 12px }
 .pn-warn { color: var(--warn); font-size: 12px }
-.pn-main { display: grid; gap: 12px; min-width: 0 }
-.pn-picker { max-height: 300px; overflow-y: auto; display: grid; gap: 4px; padding: 8px; background: #00000030; border: 1px solid var(--line); border-radius: 5px }
-.pn-picker h3 { color: var(--gold); margin-top: 6px; text-transform: uppercase; letter-spacing: .06em; font-size: 12px }
-.pn-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px }
-.pn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; min-height: 76px; line-height: 1.1; font-size: 11px; text-align: center }
-.pn-tile.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #6a5524, #4a3a18 60%, #3a2d12); color: var(--gold-hi) }
-.pn-tile.locked { opacity: .55 } .pn-tile.locked .ic { filter: grayscale(1) }
-.pn-tn { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word }
-.pn-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--gold-dk); color: var(--gold-hi); border: 1px solid var(--gold-lo); font-size: 10px; font-weight: 700; line-height: 14px }
-.pn-hero { display: flex; gap: 14px; align-items: flex-start; padding: 10px 14px; background: linear-gradient(110deg, #324350, #202722); border-bottom: 1px solid var(--gold) }
-.pn-hd { flex: 1; display: grid; gap: 6px; min-width: 0 } .pn-hd h2 { font-size: 22px; color: var(--gold-hi) }
+.pn-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0 }
 .pn-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-.pn-fact { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; background: #00000038; border-radius: 4px; font-size: 14px }
-.pn-methods { display: inline-flex; gap: 3px; margin-left: 6px } .pn-meth { display: inline-flex; align-items: flex-end } .pn-meth.locked .ic:first-child { opacity: .45 }
-.pn-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap }
+/* head: Victoria 3's centred prompt, cost, Levels buttons and the (Build All) bar */
+.pn-top { display: grid; justify-items: center; gap: 3px; padding: 4px 8px 2px; text-align: center }
+.pn-ask { font: 16px var(--title); color: var(--ink) } .pn-ask b { color: #fff; font-weight: 700 }
+.pn-what { color: var(--gold-hi); font-weight: 700 }
+.pn-cost { display: inline-flex; align-items: center; gap: 6px; font: 17px var(--title); color: var(--gold-hi); cursor: help } .pn-cost b { font-size: 19px; font-weight: 700; color: #ffd98a }
+.pn-costsub { margin-top: -3px; font-size: 12px; color: var(--ink-dim, #a9b4bb) }
+.pn-presets { display: flex; gap: 6px; align-items: center; justify-content: center } .pn-presets > span { color: var(--ink); font-size: 13px; margin-right: 2px }
+.pn .pn-presets button { min-height: 22px; min-width: 46px; padding: 0 10px; font-size: 13px; background: linear-gradient(180deg, #34404c, #232c35); border: 1px solid #6d7d8c; border-radius: 3px; box-shadow: none; color: var(--ink) }
+.pn .pn-presets button.on { border-color: #e9d9a8; background: linear-gradient(180deg, #4b5b6b, #33404c); color: #fff; box-shadow: inset 0 0 0 1px #e9d9a855 }
+.pn button.pn-all { width: 100%; min-height: 26px; padding: 2px 10px; font-size: 13px; color: #e6ecf2; border: 1px solid #8193a6; border-radius: 4px; background: linear-gradient(180deg, #4c5f77, #36475c 55%, #2c3b4e); box-shadow: inset 0 1px 0 #ffffff22 }
+.pn button.pn-all:hover { filter: brightness(1.15) }
+/* the state table */
+.pn-table { overflow-x: auto }
+.pn table { width: 100%; border-collapse: separate; border-spacing: 0 3px; white-space: nowrap }
+.pn th { font-size: 11.5px; font-weight: 600; color: #cfd6dd; text-align: center; padding: 3px 4px; background: linear-gradient(180deg, #2b343e, #1c232b); border: 1px solid #4d5b69; border-left: none }
+.pn th:first-child { border-left: 1px solid #4d5b69 }
+.pn th .ic { margin-right: 3px; vertical-align: -3px } .pn th > span { vertical-align: middle }
+.pn th.act { width: 34px; background: none; border: none }
+.pn td { text-align: center; padding: 0 6px; height: 28px; font-size: 13px; color: #f1f4ee }
+.pn th.l, .pn td.l { text-align: left }
+.pn tbody tr.pn-row td { background: linear-gradient(180deg, #3f6e36, #2e5628); border-top: 1px solid #6a9a5a55; border-bottom: 1px solid #0006 }
+.pn tbody tr.pn-row td.l { padding: 0; background: linear-gradient(180deg, #33465a, #233243); border: 1px solid #5d7389; border-radius: 3px 0 0 3px }
+.pn tbody tr.pn-row td.act { background: none; border: none; padding: 0 0 0 4px; width: 30px }
+.pn tbody tr.pn-row.blocked td:not(.l):not(.act) { background: linear-gradient(180deg, #4a3f3a, #362d29); color: #c9bfb6 }
+.pn tbody tr.pn-row:hover td:not(.act) { filter: brightness(1.15) }
+.pn tbody tr.pn-row.open td:not(.act) { filter: brightness(1.22) }
+.pn-row { cursor: pointer }
+.pn td button.pn-sl { display: block; width: 100%; min-width: 110px; text-align: left; background: none; border: none; box-shadow: none; padding: 4px 8px; color: #f3ead2; font-size: 13px; min-height: 0; text-decoration: none }
+.pn td button.pn-sl:hover { color: #fff; text-decoration: underline }
+.pn-room b { color: #fff; font-weight: 600 }
+.pn-sent { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #e9d9a8; color: #2a2008; font-size: 11px; font-weight: 700 }
+.pn-free b { font-weight: 600 } .pn-free i { font-style: normal; margin-left: 3px; font-weight: 700 } .pn-free i.ok { color: #9ff08a } .pn-free i.bad { color: #ff8a7a }
+.pn-ret b { font-size: 13px } .pn-ret.ok b { color: #a9f59a } .pn-ret.bad b { color: #ff9a8a }
+.pn-iv { display: inline-flex; vertical-align: middle } .pn-iv.yes { color: #a9f59a } .pn-iv.warn { color: var(--warn) } .pn-iv.hold { color: #d8cfc4 }
+.pn button.pn-build { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; min-height: 0; padding: 0; font: 700 20px/1 var(--body, sans-serif); color: #fff; border: 1px solid #9fb6d0; border-radius: 3px; background: linear-gradient(180deg, #4d73a5, #2f5080 55%, #24406a); box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #0008 }
+.pn button.pn-build:hover { filter: brightness(1.2) } .pn button.pn-build:active { transform: translateY(1px) }
+.pn button.pn-build:disabled { background: linear-gradient(180deg, #3b4148, #2a2f35); border-color: #59616a; color: #9aa3ab; cursor: not-allowed }
+.pn-more td { text-align: left; background: #00000038; padding: 8px 14px 10px 14px; height: auto; white-space: normal }
+.pn-open { display: grid; gap: 6px } .pn-fixes button, .pn-open .pn-line button { min-height: 26px; padding: 2px 9px; font-size: 12px }
+.pn-facts { gap: 6px 14px } .pn-facts span { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--dim) } .pn-facts b { color: var(--ink) }
+/* the last order, one quiet line */
+.pn-receipt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 8px; background: #2c3a2a; border: 1px solid #5d8a4f; border-radius: 4px; font-size: 12.5px }
+.pn-receipt.bad { background: #3a2a28; border-color: var(--neg) } .pn-receipt strong { font-weight: 600 }
+.pn button.pn-x { margin-left: auto; min-height: 0; width: 22px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center }
+/* under the table: investors, subsidy, queue line */
+.pn-notes { display: grid; gap: 6px; padding: 6px 8px; background: #00000026; border: 1px solid var(--line); border-radius: 4px }
+.pn-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap }
 .pn-pos { color: var(--pos); background: var(--pos-bg) } .pn-neg { color: var(--neg); background: var(--neg-bg) } .pn-warn.pn-chip, .pn-chip.pn-warn { color: var(--warn); background: var(--warn-bg) }
 .pn-chip.pn-good { color: var(--pos); background: var(--pos-bg) }
 .pn-info { color: var(--info); background: var(--info-bg) } .pn-neutral { color: var(--neutral); background: #ffffff10 }
-.pn-size { font-size: 12px; color: var(--dim) } .pn-size select { margin-left: 4px }
-.pn-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; background: #35434b; border: 1px solid var(--gold-lo); border-radius: 5px }
-.pn-table { overflow-x: auto }
-.pn table { width: 100%; border-collapse: collapse; white-space: nowrap }
-.pn th { color: var(--gold-hi); font-size: 12px; text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--gold-lo) }
-.pn th .ic { margin-right: 4px; vertical-align: -3px }
-.pn td { text-align: right; padding: 0 5px; height: 42px; border-bottom: 1px solid #ffffff1c; font-size: 14px }
-.pn th.l, .pn td.l { text-align: left }
-.pn-row { cursor: pointer } .pn-row:hover { background: #ffffff10 } .pn-row.open { background: #775d3240 }
-.pn-row.blocked td:not(.act) { opacity: .92 }
-.pn-fold { display: inline-block; width: 14px; color: var(--dim) }
-.pn td button.pn-sl { background: none; border: none; box-shadow: none; padding: 2px 4px; color: #ffe6aa; font-size: 14px; min-height: 0; text-decoration: none }
-.pn td button.pn-sl:hover { text-decoration: underline }
-.pn-room { display: inline-flex; align-items: center; gap: 6px } .pn-room b { color: var(--ink) }
-.pn-rbar { position: relative; display: inline-block; width: 34px; height: 8px; background: #00000055; border-radius: 4px; overflow: hidden; vertical-align: middle }
-.pn-rbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--info) }
-.pn-rbar s { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); text-decoration: none }
-.pn-ret { display: inline-flex; align-items: center; gap: 7px } .pn-ret b { min-width: 48px; text-align: right; font-size: 15px }
-.pn-ret.ok b { color: var(--pos) } .pn-ret.ok .pn-rbar i { background: var(--pos) }
-.pn-ret.bad b { color: var(--neg) } .pn-ret.bad .pn-rbar i { background: var(--neg) }
-.pn-rbar { overflow: visible } .pn-ret .pn-rbar { width: 40px }
-.pn-staff { display: inline-flex; align-items: center; gap: 4px } .pn-staff small { color: var(--dim); display: block; font-size: 11px; line-height: 1.1; max-width: 90px }
-.pn td.act { width: 96px; white-space: nowrap } .pn-cost { display: block; font-size: 11px; color: var(--dim); text-align: center; margin-top: 1px }
-.pn td.act .pn-build { padding: 3px 14px }
-.pn button.pn-build { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 18px; font-weight: 700; color: #2a2008; border: 1px solid var(--gold-hi); background: linear-gradient(180deg, var(--gold-hi), var(--gold) 45%, var(--gold-lo)) }
-.pn button.pn-build:hover { filter: brightness(1.1) } .pn button.pn-build:disabled { opacity: .5; filter: grayscale(.6) }
-.pn button.pn-build.alt { padding: 3px 10px; font-weight: 600 }
-.pn-more td { text-align: left; background: #00000030; padding: 8px 14px 10px 30px; height: auto; white-space: normal }
-.pn-open { display: grid; gap: 6px } .pn-fixes button, .pn-open .pn-line button { min-height: 26px; padding: 2px 9px; font-size: 12px }
-.pn-queue { display: grid; gap: 6px; padding: 10px 12px; background: #00000028; border: 1px solid var(--line); border-radius: 5px }
-.pn-queue h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--gold-hi); font-size: 15px }
-.pn-queue ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
-.pn-q { display: grid; grid-template-columns: 24px minmax(120px, 220px) minmax(100px, 1fr) 130px 96px; gap: 10px; align-items: center; min-height: 30px }
-.pn-prog { height: 10px; background: #00000066; border-radius: 5px; overflow: hidden } .pn-prog i { display: block; height: 100%; background: var(--pos) } .pn-prog.wait { background: repeating-linear-gradient(45deg, #ffffff14 0 6px, #00000055 6px 12px) }
-.pn-qact { display: inline-flex; gap: 3px; justify-content: flex-end }
-.pn-qact button { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 26px; padding: 0 }
-.pn-qact button[data-qcancel]:not(:disabled):hover { color: var(--bad, #e07a6a); border-color: currentColor }
-.pn-qact button:disabled { opacity: .35 }
-.pn-qw { font-size: 12px; color: var(--dim); display: inline-flex; align-items: center; gap: 4px }
-.pn-seg { display: inline-flex; gap: 0 } .pn-seg button { min-height: 24px; padding: 1px 10px; font-size: 12px; border-radius: 0 }
-.pn-prompt { font-size: 18px; color: var(--dim); padding: 24px 4px }
-.pn button:focus-visible, .pn-row:focus-visible { outline: 2px solid var(--gold-hi) }
-.pn-side { display: grid; gap: 8px; justify-items: end }
-.pn-mlab { margin-left: 10px }
-.pn-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; padding: 6px 10px; border-left: 3px solid var(--gold); background: linear-gradient(90deg, #4a3a1855, #00000000) }
-.pn-sub.on { border-left-color: var(--pos) }
+.pn-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0 }
 .pn-sbh { display: inline-flex; align-items: center; gap: 5px; font: 600 13px var(--title); font-variant: small-caps; letter-spacing: .05em; color: var(--gold-hi) }
-.pn button.pn-subbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 14px; font-weight: 600 }
+.pn button.pn-subbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 2px 12px; font-weight: 600; font-size: 12px }
 .pn button.pn-subbtn:disabled { opacity: .5 }
 .pn button.pn-subbtn.stop:hover { color: var(--neg); border-color: currentColor }
+.pn-qline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--dim) } .pn-qline b { color: var(--ink) }
 .pn button.lnk { background: none; border: none; box-shadow: none; min-height: 0; padding: 2px 4px; color: #9fd0ff; font-size: 12.5px; text-decoration: underline dotted; text-underline-offset: 3px }
 .pn button.lnk:hover { color: #d4ecff; text-decoration-style: solid }
-.pn-facts { gap: 6px 14px } .pn-facts span { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--dim) } .pn-facts b { color: var(--ink) }
-.pn table { border-collapse: separate; border-spacing: 0 4px }
-.pn tbody tr.pn-row td { background: linear-gradient(180deg, #2f3b44, #26313a); border-bottom: none; border-top: 1px solid #ffffff12 }
-.pn tbody tr.pn-row td:first-child { border-left: 3px solid var(--pos); border-radius: 4px 0 0 4px }
-.pn tbody tr.pn-row.blocked td:first-child { border-left-color: var(--line) }
-.pn tbody tr.pn-row td:last-child { border-radius: 0 4px 4px 0 }
-.pn tbody tr.pn-row:hover td { background: linear-gradient(180deg, #3a4954, #2e3b45) }
-.pn tbody tr.pn-row.open td { background: linear-gradient(180deg, #4a3f28, #382f1d) }
-.pn button.pn-build:disabled { opacity: .45; filter: grayscale(1); cursor: not-allowed }
-.pn-hero { padding: 6px 8px } .pn-hd h2 { font-size: 18px } .pn-change { min-height: 0; padding: 0 6px; font-size: 11px; vertical-align: middle }
-.pn-tiles { grid-template-columns: repeat(4, 1fr) !important } .pn-presets { display: flex; gap: 4px; align-items: center; flex-wrap: wrap } .pn-presets > span { color: var(--dim); font-size: 12px }
-.pn-presets button { min-height: 24px; padding: 0 10px } .pn-presets button.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #6a5524, #4a3a18); color: var(--gold-hi) } .pn-all { margin-left: auto }
-.pn td { height: 30px; font-size: 13px } .pn th { font-size: 11.5px; padding: 3px 4px } .pn td.act { width: 120px }
-.pn button.pn-build { padding: 2px 8px; min-height: 24px; font-size: 12px; white-space: nowrap } .pn button.pn-build.sel { outline: 1px solid var(--gold-hi) } .pn-yes { color: var(--pos) }
-.pn-q { grid-template-columns: 24px minmax(80px, 1fr) minmax(60px, 90px) auto auto !important }
-/* Construction needs a wider side panel than the 440px default so the state table's Build column fits */
+.pn-prompt { font-size: 14px; color: var(--dim); padding: 12px 4px; text-align: center }
+.pn button:focus-visible, .pn-row:focus-visible { outline: 2px solid var(--gold-hi) }
+/* the construction bar, pinned to the foot of the panel: group tabs over a row of cards (Victoria 3) */
+/* the construction bar: Victoria 3's strip along the foot of the screen (below the map), group tabs on top, cards below */
+#pn-bar { position: absolute; z-index: 18; left: var(--nav-w); right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none }
+#pn-bar .pn-picker { pointer-events: auto; zoom: var(--ui, 1); position: relative; width: 100%; padding: 0 44px 6px; box-sizing: border-box;
+  background: linear-gradient(180deg, #20272e 0, #14191e 30px, #0f1317); border-top: 1px solid #00000080; box-shadow: 0 -4px 14px #000a }
+#pn-bar .pn-ptabs { display: flex; justify-content: center; gap: 3px; margin-top: -1px }
+#pn-bar .pn-ptab { flex: 0 1 150px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 25px; padding: 0 10px;
+  font: 600 12px var(--title); letter-spacing: .02em; color: #8f99a2; background: linear-gradient(180deg, #252d35, #1a2027); border: 1px solid #3c4650; border-top: none;
+  border-radius: 0 0 6px 6px; box-shadow: none; cursor: pointer; white-space: nowrap }
+#pn-bar .pn-ptab span { overflow: hidden; text-overflow: ellipsis }
+#pn-bar .pn-ptab .ic { opacity: .6 }
+#pn-bar .pn-ptab:hover { color: #d9dfe4 }
+#pn-bar .pn-ptab.on { color: var(--gold-hi); background: linear-gradient(180deg, #3a4651, #28313a); border-color: var(--gold-lo); box-shadow: inset 0 -2px 0 var(--gold) }
+#pn-bar .pn-ptab.on .ic { opacity: 1 }
+#pn-bar .pn-tiles { display: flex; justify-content: safe center; gap: 4px; overflow-x: auto; padding: 7px 2px 2px; scrollbar-width: thin }
+#pn-bar .pn-tile { position: relative; flex: 0 0 66px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; height: 84px; overflow: hidden;
+  line-height: 1.05; font-size: 10.5px; text-align: center; color: #e8ecef; cursor: pointer;
+  background: linear-gradient(180deg, #4b6672, #2b3d46 55%, #1e2a31); border: 1px solid #6b8591; border-radius: 3px; box-shadow: inset 0 1px 0 #ffffff26, 0 2px 4px #0008 }
+#pn-bar .pn-tile:hover { filter: brightness(1.18) }
+#pn-bar .pn-tile.on { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 10px #f2d27a66, inset 0 1px 0 #ffffff26 }
+#pn-bar .pn-tile.locked { opacity: .5 } #pn-bar .pn-tile.locked .ic { filter: grayscale(1) }
+#pn-bar .pn-ti { display: flex; align-items: center; justify-content: center; height: 40px; margin-top: 4px }
+#pn-bar .pn-tn { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; min-height: 22px; padding: 0 2px; text-shadow: 0 1px 1px #000 }
+#pn-bar .pn-tc { margin-top: auto; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 2px; height: 16px; font-size: 11px; font-weight: 700; color: #ffd98a; background: #0000006b }
+#pn-bar .pn-badge { position: absolute; top: 2px; left: 3px; font: 700 13px var(--serif); color: #b6e39a; line-height: 14px; text-shadow: 0 1px 2px #000 }
+#pn-bar .pn-badge.bz { left: auto; right: 3px; color: #8fd0ff }
+#pn-bar .pn-badge.lk { left: auto; right: 2px }
+#pn-bar .pn-barx { position: absolute; right: 8px; top: 34px; width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid var(--gold-lo); background: linear-gradient(180deg, #3b4652, #232b33); color: #e4ddc8; cursor: pointer }
+#pn-bar .pn-barx:hover { filter: brightness(1.25) }
+/* while the bar is up, the panel, the dock and the map mode bar sit above it */
+#app:has(#pn-bar) #panel[data-kind="side"] { bottom: calc(var(--pn-bar-h, 0px) / var(--ui, 1)) }
+#app:has(#pn-bar) #dock { bottom: calc(var(--pn-bar-h, 0px) / var(--ui, 1) + 8px) }          /* the panel, dock and map mode bar are zoomed: undo it */
+#app:has(#pn-bar) #world .mp-bar { bottom: calc(var(--pn-bar-h, 0px) / var(--ui, 1) + 10px) }
+/* Construction needs a wider side panel than the 440px default so the state table fits */
 #panel[data-kind="side"]:has(.pn) { width: 600px }
 #app:has(#panel[data-kind="side"]:not([hidden]) .pn) #world .mp-bar, #app:has(#panel[data-kind="side"]:not([hidden]) .pn) #world .mp-sub { left: calc(var(--nav-w) + 600px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 600px - 500px) }
 #app:has(#panel[data-kind="side"]:not([hidden]) .pn) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 600px - 40px) }
-/* narrow panel (large interface size): picker on top, capped and scrollable; details get the full width */
-@container (max-width: 860px) {
-  .pn { grid-template-columns: minmax(0, 1fr) }
-  .pn-picker { position: static; max-height: 260px }
-  .pn-tiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)) }
-  .pn-hero { flex-wrap: wrap } .pn-hd { flex-basis: 220px } .pn-side { justify-items: start }
-  .pn-q { grid-template-columns: 24px minmax(80px, 1fr) minmax(60px, 1fr) auto auto }
+@container (max-width: 560px) {
+  .pn td { padding: 0 3px } .pn th { font-size: 11px } .pn th > span { display: none }
   .pn-more .pn-open { position: sticky; left: 0; max-width: calc(100cqw - 48px) }
 }
 `;
@@ -533,19 +602,37 @@ function injectCss() {
 // ---- the screen: quote, paint, orders
 let root, ctx, view, quote, request = 0;
 let pnSort = { key: null, dir: -1 };   // the states table sort, kept for the session
-let receiptNumber = 0, snapWeek = null;
+let receiptNumber = 0, snapWeek = null, fetchedKey = null;
+// patched in place, not rebuilt: rebuilding every icon and card each tick made the panel flash (morph.js)
 function paint() {
   const scroll = root.scrollTop;
-  root.innerHTML = plannerHtml(ctx, quote, view);
+  morph(root, plannerHtml(ctx, quote, view));
   root.scrollTop = scroll;
+  paintBar();
+}
+let bar = null, wq = null;   // the construction bar along the foot of the screen, and the worksQueue reply it counts from
+function paintBar() {
+  if (!bar || !ctx) return;
+  morph(bar, pickerHtml(ctx, view, busyLevels(wq, ctx.args?.type, view.sent)));
+  bar.parentElement?.style.setProperty('--pn-bar-h', bar.offsetHeight + 'px');   // the panel, dock and map mode bar sit above it
+}
+function barClick(e) {
+  const pt = e.target.closest('[data-ptab]');
+  if (pt) { view.ptab = pt.dataset.ptab; paintBar(); return; }
+  if (e.target.closest('[data-bar-close]')) document.querySelector('#panel [data-close]')?.click();
+  // a card carries data-open: the app's own click handler on #app opens it
+}
+function fetchQueue() {
+  ctx.detail('worksQueue', null, {}).then(next => { if (!bar) return; wq = next; paintBar(); }, () => {});
 }
 
 async function refresh() {
-  if (!ctx.args?.type) { root.innerHTML = plannerHtml(ctx, null, view); return; }   // no type: the picker and a prompt
+  fetchQueue();
+  if (!ctx.args?.type) { morph(root, plannerHtml(ctx, null, view)); paintBar(); return; }   // no type: the bar and a prompt
   const token = ++request;
   try {
     const next = await ctx.detail('buildPlan', ctx.args.type, {
-      size: view.size, rate: subsidyRate, weeks: subsidyWeeks, receiptId: view.order?.receiptId
+      size: view.size, rate: subsidyRate, weeks: subsidyWeeks, receiptId: view.order?.receiptId ?? view.last?.receiptId
     });
     if (token !== request) return;
     quote = next;
@@ -580,20 +667,33 @@ function review(kind) {
       paint();
     } }] });
 }
-/** buildAll(): one confirm, then a Build order in every state that can take one, up to the free places in the queue. */
+/** buildNow(state): as in Victoria 3, the + button queues government construction at once (no dialog). Several clicks send several orders;
+ *  the row counts what was ordered this week and the receipt line follows the last one. */
+function buildNow(state) {
+  const rr = stateRows(ctx, quote).find(x => x.state === state);
+  if (!rr || !rr.canBuild || buildFace(ctx, quote, rr, view).off || quote.size !== (view.max ? 1 : view.size)) return;   // presets changed and the quote is not back yet
+  const type = ctx.args.type, size = orderSize(rr, view);
+  const receiptId = 'plan-' + (++receiptNumber);
+  view.state = null;
+  view.last = { kind: 'state_build', label: `${typeName(ctx, type)} in ${rr.name}: ${size} level${size === 1 ? '' : 's'}, about ${money((perLevel(rr, quote) ?? 0) * size)}`, receiptId };
+  view.sent = { ...(view.sent ?? {}), [state]: (view.sent?.[state] ?? 0) + size };
+  quote = { ...quote, receipt: null };
+  ctx.send({ kind: 'state_build', args: { type, state, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
+  paint();
+}
+/** buildAll(): at once, a Build order in every state that can take one, up to the free places in the queue. */
 function buildAll() {
   const type = ctx.args.type, name = typeName(ctx, type), free = Math.max(0, (quote.maxQueue ?? 8) - (quote.queue?.length ?? 0));
-  const rows = stateRows(ctx, quote).filter(r => r.canBuild && (r.room == null || r.room >= 1)).slice(0, free);
-  if (!rows.length) { openDialog({ title: 'Nowhere to build', icon: 'crane', body: `<p>${free ? 'No state has room and may build it now.' : 'The construction queue is full.'}</p>`, actions: [{ label: 'OK', icon: 'check' }] }); return; }
+  const rows = stateRows(ctx, quote).filter(r => r.canBuild && !buildFace(ctx, quote, r, view).off).slice(0, free);
+  if (!rows.length) { view.last = { kind: 'note', label: free ? 'No state has room and may build it now.' : 'The construction queue is full.' }; paint(); return; }
   const lines = rows.map(r => ({ r, size: orderSize(r, view) })), total = lines.reduce((a, x) => a + (perLevel(x.r, quote) ?? 0) * x.size, 0);
-  const origin = view;
-  openDialog({ title: `Build ${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}?`, icon: 'crane',
-    body: `<p>${lines.map(x => `${esc(x.r.name)} ×${num(x.size)}`).join(', ')}</p><p>About ${esc(money(total))} in all, paid from the construction budget as it allows. Projects wait in the queue (${num(free)} free places).</p>`,
-    actions: [{ label: 'Cancel', icon: 'cross' }, { label: 'Build', icon: 'check', onClick() {
-      if (!root || view !== origin) return;
-      for (const x of lines) ctx.send({ kind: 'state_build', args: { type, state: x.r.state, size: x.size, ...(x.r.q.leg != null ? { leg: x.r.q.leg } : {}) } });
-      view.queueBusy = true; paint();
-    } }] });
+  view.sent = { ...(view.sent ?? {}) };
+  for (const x of lines) {
+    ctx.send({ kind: 'state_build', args: { type, state: x.r.state, size: x.size, ...(x.r.q.leg != null ? { leg: x.r.q.leg } : {}) } });
+    view.sent[x.r.state] = (view.sent[x.r.state] ?? 0) + x.size;
+  }
+  view.last = { kind: 'state_build', label: `${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}, about ${money(total)}` };
+  view.queueBusy = true; paint();
 }
 /** stopSubsidy(id): ask, then cancel the national subsidy on this building type (the same order the building page sends). */
 function stopSubsidy(id) {
@@ -632,7 +732,6 @@ function click(e) {
   if (e.target.closest('[data-return-good]')) return ctx.returnToGood(ctx.args.good);
   const pz = e.target.closest('.pn-presets [data-size]');
   if (pz) { const v = pz.dataset.size; view.max = v === 'max'; view.size = v === 'max' ? 1 : Number(v); root.querySelectorAll('[data-build]').forEach(b => { b.disabled = true; }); refresh(); return; }
-  if (e.target.closest('[data-pick]')) { view.pick = !view.pick; paint(); return; }
   if (e.target.closest('[data-build-all]')) { if (!view.order && quote) buildAll(); return; }
   const scope = e.target.closest('[data-queue-scope]');
   if (scope) { view.queueAll = scope.dataset.queueScope === 'all'; paint(); return; }
@@ -643,14 +742,14 @@ function click(e) {
   const stop = e.target.closest('[data-sub-stop]');
   if (stop) { if (!stop.disabled && !view.order) stopSubsidy(Number(stop.dataset.subStop)); return; }
   const build = e.target.closest('[data-build]');
-  if (build) { if (!view.order && quote) { view.state = build.dataset.build; review('state_build'); } return; }
+  if (build) { if (!build.disabled && quote) buildNow(build.dataset.build); return; }
   const site = e.target.closest('[data-site]');
   if (site && !view.order) { view.state = site.dataset.site; paint(); return; }
   const cmd = e.target.closest('[data-plan-action]')?.dataset.planAction;
-  if (cmd) { if (cmd === 'reset') { view.order = null; paint(); } else if (cmd === 'retry') refresh(); else review(cmd); return; }
+  if (cmd) { if (cmd === 'reset') { view.order = null; view.last = null; paint(); } else if (cmd === 'retry') refresh(); else review(cmd); return; }
   // a click on the row itself (not on a link or button inside it) folds or unfolds it
   const row = e.target.closest('tr.pn-row');
-  if (row && !e.target.closest('button, a, select, input, [data-open]') && !view.order) {
+  if (row && !e.target.closest('button, a, select, input, [data-open]')) {
     view.state = view.state === row.dataset.row ? null : row.dataset.row;
     paint();
   }
@@ -659,21 +758,31 @@ function resizeOrder() {}
 export function captureVisit() { return { ...view, scroll: root.scrollTop }; }
 export function restoreVisit(data) { view = { ...data }; }
 export function mount(target, context) {
-  root = target; ctx = context; quote = null;
+  root = target; ctx = context; quote = null; fetchedKey = null;
   view = { size: 1, state: ctx.args?.plan ? ctx.args.state : null, queueAll: true };
   injectCss();
   root.innerHTML = ctx.args?.type ? '<p>Checking costs and investors…</p>' : plannerHtml(ctx, null, view);
   root.addEventListener('click', click);
   root.addEventListener('change', resizeOrder);
+  const app = document.getElementById('app');
+  if (app) {
+    document.getElementById('pn-bar')?.remove();
+    bar = document.createElement('div'); bar.id = 'pn-bar'; app.append(bar);
+    bar.addEventListener('click', barClick);
+    paintBar();
+  }
 }
 export function update(snap, context) {
   ctx = context;
-  if (snap?.week != null && snap.week !== snapWeek) { snapWeek = snap.week; if (view) view.queueBusy = false; }   // a week ran: queue orders are settled
-  refresh();
+  if (snap?.week != null && snap.week !== snapWeek) { snapWeek = snap.week; if (view) { view.queueBusy = false; view.sent = {}; } }   // a week ran: queue orders are settled
+  // the quote changes once a week: fetch then (or when the building or state changes), not on every snapshot
+  const key = `${snap?.week}|${ctx.args?.type ?? ''}|${ctx.args?.state ?? ''}`;
+  if (key !== fetchedKey) { fetchedKey = key; refresh(); }
 }
 export function unmount() {
   request++;
   root.removeEventListener('click', click);
   root.removeEventListener('change', resizeOrder);
   root = null;
+  bar?.parentElement?.style.removeProperty('--pn-bar-h'); bar?.remove(); bar = null; wq = null;
 }

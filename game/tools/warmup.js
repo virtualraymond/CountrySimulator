@@ -74,7 +74,7 @@ import { stageAInit, stageAStages, syncPeopleToHeads, topUpPools } from './stage
 import { LedgerError } from '../core/ledger.js';
 import { unmetStaple } from '../core/households.js';
 import { initFiscal } from '../core/fiscal/index.js';
-import { N_TAX, N_BAND, LINE, N_LINE, TAX_IDS, BAND_IDS, LINE_IDS } from '../core/fiscal/consts.js';
+import { N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, TAX, RATE, TAX_IDS, BAND_IDS, LINE_IDS } from '../core/fiscal/consts.js';
 import { TARIFF_LAW_IDS } from '../core/trade/tariffs.js';
 import { initPop } from '../core/pop/state.js';
 import { createRng } from '../core/rng.js';
@@ -85,7 +85,7 @@ const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const WARM = Object.freeze({
   SEED: 'warmup-1836', START_YEAR: 1776, YEARS: 60, FROM: 10, PASS_YEARS: 2,
   // DEPEASANTING s.1: the start is seeded (pops, plot land, capital) and not converged; stage A only settles prices, stocks, debts
-  SETTLE_YEARS: 1, FARM_SHARE: 0.125, CAPITAL_PEASANT: 0.5, CAPITAL_FARM: 0.4, PEASANT_MAX: 0.95,
+  SETTLE_YEARS: 3, FARM_SHARE: 0.125, CAPITAL_PEASANT: 0.5, CAPITAL_FARM: 0.4, PEASANT_MAX: 0.95,
   ROOM_FULL: 0.96, ROOM_CAP: 0.02, PROFIT_WEEKS: 13, LOAN_WEEKS: 52,
   // P10 s.11.3 step 2 with the owner's rule 1 of 16 Dec 2026 (reference): monthly, per nation n and type t, ret_nt =
   // Σ_b 52 x mean13(π_b) ÷ Σ_b K_b x cost(t, s_b) over the type's buildings in n; g = clamp(GROW_K x (ret_nt - h_A), 0,
@@ -132,6 +132,7 @@ export const WARM = Object.freeze({
   // fitStart: the share of a profession's workers the start buildings may need, the most a building grows, the whole level that may
   // overshoot the offer, and the Engel order of the rounding
   FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'potfarm', 'fishery', 'textile', 'woolmill', 'garment', 'timbercamp', 'coalmine', 'shops'],
+  MEASURE_FROM: 8, MEASURE_END: 34,
   SIZE_WEEKS: 52, SIZE_MEASURE: 8, SIZE_MIN: 0.1, SIZE_ROUNDS: 6, SIZE_ROUND: 0,
   SETTLE_MULT: 1, FREE_PROFS: ['servants', 'merchants', 'professionals'],
   MOVE_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
@@ -192,6 +193,22 @@ export function seedPeople(tables) {
     return { ...r, people };
   });
   return { states, startStates };
+}
+
+/**
+ * refreshPlots(tables) -> tables: plot land P0 = c x the state's peasant workers, read from the people the start has NOW
+ * (DEPEASANTING s.1 defines c as P0 over the start's peasants). seedPeople sets it from the seed's peasants; the
+ * sizing steps (sizeToRun) then move the staff of cut buildings onto the plots, so the seeded P0 left those states'
+ * peasants at several times their plot places (Elelard 355%). Called after the sizing, before stage A.
+ */
+export function refreshPlots(tables) {
+  const LP = labourParams(tables), byId = new Map(tables.startStates.rows.map((r) => [r.id, r]));
+  tables.states.rows.forEach((r, s) => {
+    const mix = archMixOf(tables, s), peas = r.people?.cottagers ?? 0;
+    if (!mix || !(peas > 0)) return;
+    byId.set(r.id, { ...(byId.get(r.id) ?? { id: r.id }), rural: true, plotP0: mix.c * peas * LP.PART[LP.co] });
+  });
+  return { ...tables, startStates: mk('startStates', [...byId.values()]) };
 }
 
 /**
@@ -1070,7 +1087,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     // the start: sized to the workforce, the services cut to their markets (whole levels), the jobless heads of the unstaffed professions moved, sized again
     tables = rightSize(fitStart(tables, log, tpl.rows, tpl.staffMult), hash, log, true).tables;
     tables = fitStart(seedJobs(tables, hash, log), log, tables.startBuildings.rows, staff.mult);
-    tables = sizeToRun(tables, hash, log);
+    tables = refreshPlots(sizeToRun(tables, hash, log));
   }   // settle: the start buildings fit the seeded workforce
   const HA = hurdleA(tables), hA = HA.h;
   log(`stage A hurdle h_A = hurdle(${HA.rate.toFixed(4)}) ÷ ${(INVEST.CONF_BASE + INVEST.CONF_K * HA.conf / 100).toFixed(2)} = ${hA.toFixed(4)}`);
@@ -1545,6 +1562,65 @@ export function reloadCheck(tables, frozen) {
  * AI on; harvest off; every ledger check every week). B1-B6 are read from the world through the tool's hooks; the
  * scenario's own expectations (B2-B5 as pseudo paths) are reported with it.
  */
+/**
+ * measureStart(outDir) -> per nation { profitMonth, spend, taxes } (the first MEASURE_END weeks of the written start run as
+ * stage B runs them; weeks before MEASURE_FROM are the start's own settling and left out). profitMonth: the mean of the
+ * month's profit of the non-plot buildings (what the banks' profit ring records); spend / taxes: a year of the treasury's
+ * spending (not the AI's works and state-building lines, which it funds from a surplus, nor debt service) and of its
+ * revenue by tax (index TAX_IDS, then tariffs) at the rates the start carries. Seeds only: the game does not read them.
+ */
+export async function measureStart(outDir) {
+  const { runScenarioSpec } = await import('./scenario.js');
+  const spec = JSON.parse(await readFile(path.join(GAME, 'scenarios/p8_start_year.json'), 'utf8'));
+  spec.map = path.relative(path.join(GAME, 'maps'), outDir).split(path.sep).join('/');
+  spec.seed = WARM.B_SEED; spec.years = 1;
+  let nN = 0, F0 = null, weeks = 0, profit = null;
+  const taxes = [], spend = [];
+  const skip = new Set([LINE.WORKS, LINE.STATE_WORKS, LINE.INTEREST, LINE.REPAY].map((x) => LINE_IDS[x]));
+  const snap = (w) => ({ rv: Float64Array.from(w.fiscal.revTotal), sp: Float64Array.from(w.fiscal.spendTotal) });
+  let ids = [];
+  const onStart = (run) => { const w = run.sim.world; nN = w.dims.nNations; ids = run.sim.tables.nations.rows.map((r) => r.id); profit = new Float64Array(nN); };
+  const onWeek = (run) => {
+    const w = run.sim.world;
+    if (w.week === WARM.MEASURE_FROM) F0 = snap(w);
+    if (w.week >= WARM.MEASURE_FROM) {
+      weeks++;
+      for (const b of w.buildings) if (!b.closed && !b.plot) profit[w.states.nation[b.state]] += b.acct?.profit ?? 0;
+    }
+    if (w.week >= WARM.MEASURE_END) {
+      const F1 = snap(w), k = 52 / Math.max(1, w.week - WARM.MEASURE_FROM);
+      for (let n = 0; n < nN; n++) {
+        taxes.push(Array.from({ length: N_TAX_SLOTS }, (_, t) => (F1.rv[n * N_TAX_SLOTS + t] - F0.rv[n * N_TAX_SLOTS + t]) * k));
+        let sp = 0;
+        for (let l = 0; l < N_LINE; l++) if (!skip.has(LINE_IDS[l])) sp += (F1.sp[n * N_LINE + l] - F0.sp[n * N_LINE + l]) * k;
+        spend.push(sp);
+      }
+      throw new Error('measureStart: done');
+    }
+  };
+  try { await runScenarioSpec(spec, { onStart, onWeek }); } catch (e) { if (!/measureStart: done/.test(String(e.message))) throw e; }
+  return ids.map((id, n) => ({ id, profitMonth: profit[n] / Math.max(1, weeks) * 52 / 12, spend: spend[n], taxes: taxes[n] }));
+}
+
+/**
+ * balanceBudget(row, m) -> the startNations row with its tax rates raised until the year's revenue covers the year's
+ * spending m measured (the AI Treasury desk's deficit order closes the gap the same way, but only once the treasury runs
+ * below its band, and stage A's one year never got there). The head tax first, then the land tax, each up to its law maximum;
+ * the rest of the gap stays (the game's desk answers it). A seed of the start budget, no rule.
+ */
+export function balanceBudget(row, m) {
+  const rate = { ...(row.taxRate ?? {}) };
+  let gap = m.spend - m.taxes.reduce((a, x) => a + x, 0);
+  for (const [id, t] of [['head', TAX.HEAD], ['land', TAX.LAND]]) {
+    const rev = m.taxes[t], r = rate[id] ?? RATE.START[t];
+    if (!(gap > 0) || !(rev > 0) || !(r > 0)) continue;
+    const to = Math.min(RATE.MAX[t], r * (1 + gap / rev));
+    gap -= rev * (to / r - 1);
+    rate[id] = sig(to);
+  }
+  return { ...row, taxRate: rate };
+}
+
 export async function stageB(outDir) {
   const { runScenarioSpec } = await import('./scenario.js');
   const spec = JSON.parse(await readFile(path.join(GAME, 'scenarios/p8_start_year.json'), 'utf8'));
@@ -1934,6 +2010,18 @@ async function main() {
           await writeTables(opt.out, { startBuildings: fr.tables.startBuildings });
           console.log(`start wages raised to the week-0 floor: ${up.size} buildings`);
         }
+      }
+      // the start's first months as the game runs them: the banks' profit history and a balanced start budget (seeds)
+      {
+        const M = await measureStart(opt.out);
+        fr.tables.startNations = fr.tables.startNations.map((r) => {
+          const m = M.find((x) => x.id === r.id);
+          if (!m) return r;
+          const b = r.taxOn && m.spend > 0 ? balanceBudget(r, m) : r;
+          return { ...b, profitMonth: sig(m.profitMonth) };
+        });
+        await writeTables(opt.out, { startNations: fr.tables.startNations });
+        console.log('start measured: ' + M.map((m) => `${m.id} profit/month ${m.profitMonth.toFixed(0)} spend ${m.spend.toFixed(0)} taxes ${m.taxes.reduce((a, x) => a + x, 0).toFixed(0)}`).join('; '));
       }
       const { tables } = await loadTables([pathToFileURL(path.join(GAME, 'data/tables/')), pathToFileURL(opt.out + path.sep)]);
       reload = reloadCheck(tables, fr.tables);

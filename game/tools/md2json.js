@@ -441,7 +441,7 @@ function convertTechs(doc, sink) {
       const unlocks = clean(x[c.unl]);
       out.push({
         id: `${m[1]}-${m[2]}`, name: plain(x[c.name]), branch: m[1], strand, source: src(b, r),
-        decade: num(x[c.dec]), tier: tierCell[0], modifiers: tierCell.slice(1),
+        decade: num(x[c.dec]), tier: tierCell[0],
         startPool: !!m[3], needs: techIds(x[c.needs]),
         unlocks: unlocks.replace(/`/g, ''), unlockIds: [...new Set([...unlocks.matchAll(/`([a-z0-9_]+)`/g)].map((k) => k[1]))],
         expFrom: textOrNull(x[c.exp]), anchor: textOrNull(x[c.anchor]),

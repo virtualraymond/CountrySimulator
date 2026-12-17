@@ -10,7 +10,6 @@
 //   }
 
 export const TIER = Object.freeze({ I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
-export const MOD = Object.freeze({ K: 1.25, light: 0.6, heavy: 1.5 });
 export const FLAG_STEAM = 1;   // "any building on a steam method"
 export const FLAG_BANK = 2;    // "bank loans"
 
@@ -47,12 +46,7 @@ export function treeOf(tables) {
     const tier = TIER[r.tier];
     if (tier !== undefined) {
       real[t] = 1;
-      let c = tier;
-      for (const m of r.modifiers ?? []) {
-        if (MOD[m] === undefined) warnings.push(`${r.id}: unknown modifier "${m}"`);
-        else c *= MOD[m];
-      }
-      baseCost[t] = c;
+      baseCost[t] = tier;                       // the era's cost; no cost modifiers (TECH-REWORK s.4)
     }
     decadeYear[t] = Number.isInteger(r.decade) ? r.decade : 0;
     const nd = [];

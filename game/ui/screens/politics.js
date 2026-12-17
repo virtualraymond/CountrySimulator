@@ -38,7 +38,7 @@ export function view(defaultTab) {
   }
 
   return {
-    id: 'politics',
+    id: defaultTab === 'government' ? 'interests' : 'laws',   // the registry id it is opened as (screens.js: laws, interests)
     mount(target, ctx) {
       el = target; ctxRef = ctx;
       laws.ensureStyle('css-pol', CSS);

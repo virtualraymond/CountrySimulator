@@ -14,6 +14,7 @@ import { methodOpen } from './gates.js';
 import * as people from '../people.js';
 import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
+import { techId } from '../pm.js';
 
 export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
 export const UNI_RP = 10;             // RP a week per university level (design)
@@ -22,7 +23,6 @@ export const LAB_RP = 8;              // per research laboratory level (design)
 export const PUB_STEP = 40000;        // 1 RP per 40,000 literate people (V3WAY s.6)
 export const PUB_KNEE = 1000000;      // square-rooted above 1 million (V3WAY s.6; continuous at the knee, P)
 export const PRESS_SHARE = 0.25;      // press: 0.25 x public RP (P)
-export const PRESS_S_PR3 = 1.5;       // x1.5 with S-PR3 (design)
 export const ACADEMY_RP = 8;          // per nation (P)
 export const PAT_STRONG_RP = 1.10;    // Strong patents: research x1.10 (design)
 export const EXP_MAX = 0.35;          // full experience discount (design)
@@ -129,7 +129,7 @@ export function rateOf(world, tables, n) {
   }
   const pub = publicRP(literate(world, n).L);
   const pressOn = knowsId('S-PR1') && (world.nations.pressFree?.[n] ?? 1) === 1;
-  const press = pressOn ? PRESS_SHARE * pub * (knowsId('S-PR3') ? PRESS_S_PR3 : 1) : 0;
+  const press = pressOn ? PRESS_SHARE * pub : 0;
   const src = [uni, lab, pub, press, ACADEMY_RP];
   const sum = uni + lab + pub + press + ACADEMY_RP;
   return { rate: sum * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1), src };
@@ -185,7 +185,7 @@ export function expTargets(world, tables) {
       if (sn[bd.state] !== n) continue;
       const ty = tables.buildings?.index?.get(bd.type);
       if (ty === undefined) continue;
-      const counted = !M || !typeHasMethods[ty] || (best[ty] >= 0 && bd.method === M.rows[best[ty]].id);
+      const counted = !M || !typeHasMethods[ty] || (best[ty] >= 0 && techId(tables, bd.method) === M.rows[best[ty]].id);
       if (counted) {
         capType[ty] += bd.capacity;
         const k = bd.state * nB + ty;

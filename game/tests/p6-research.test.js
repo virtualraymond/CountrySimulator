@@ -20,12 +20,12 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 124 techs, totals per decade and 330,635 in all (V3WAY s.6 tier costs 400/900/1800/3000/5000/7000)', () => {
+test('tree: 129 techs, totals per decade and 362,400 in all (V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK)', () => {
   const tr = treeOf(full.tables);
-  assert.equal(tr.nT, 124);
+  assert.equal(tr.nT, 129);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 330635);
-  assert.deepEqual(byDecade, { 1836: 9600, 1846: 21105, 1856: 37530, 1866: 55200, 1876: 96250, 1888: 110950 });
+  assert.equal(total, 362400);
+  assert.deepEqual(byDecade, { 1836: 10000, 1846: 21600, 1856: 37800, 1866: 63000, 1876: 90000, 1888: 140000 });
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
@@ -40,12 +40,13 @@ function gateWorld(known) {
 }
 
 test('gates: methodOpen with two needs, bestMethod, buildingOpen, lawOpen', () => {
-  const tb = full.tables, m = 'cottonp.steam_gin_and_fertiliser';                 // needs P-38 and P-02
+  const tb = full.tables, m = 'rubberp.groves_and_smoke_house';                   // needs P-22 and P-38
   assert.equal(methodOpen(gateWorld(['P-38']), tb, 0, m), false);
-  assert.equal(methodOpen(gateWorld(['P-38', 'P-02']), tb, 0, m), true);
-  assert.equal(methodOpen(gateWorld(['P-21']), tb, 0, 'cementworks.rotary_kilns'), false);   // openTech: never open
+  assert.equal(methodOpen(gateWorld(['P-38', 'P-22']), tb, 0, m), true);
+  assert.equal(methodOpen(gateWorld(['P-21']), tb, 0, 'cementworks.rotary_kilns'), false);   // needs P-16 (it had no tech before the rework)
+  assert.equal(methodOpen(gateWorld(['P-21', 'P-16']), tb, 0, 'cementworks.rotary_kilns'), true);
   assert.equal(bestMethod(gateWorld(['P-27']), tb, 0, 'textile'), tb.methods.index.get('textile.water_frames_and_hand_looms'));
-  assert.equal(bestMethod(gateWorld(['P-27', 'P-29']), tb, 0, 'textile'), tb.methods.index.get('textile.steam_spinning_power_looms'));
+  assert.equal(bestMethod(gateWorld(['P-27', 'P-29']), tb, 0, 'textile'), tb.methods.index.get('textile.power_looms'));   // (TECH-REWORK: the steam spinning ladder step became technique Power looms + the power group)
   assert.equal(bestMethod(gateWorld([]), tb, 0, 'textile'), -1);
   assert.equal(buildingOpen(gateWorld([]), tb, 0, 'textile'), false);              // start building, no open method (D10)
   assert.equal(buildingOpen(gateWorld(['P-27']), tb, 0, 'textile'), true);

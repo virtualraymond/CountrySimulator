@@ -30,7 +30,7 @@ function goodTables() {
     needs: [{ id: 'staple_food', name: 'Staple food', level: 1, goods: [{ good: 'grain', weight: 1 }], basket: { subsistence: 1, basic: 1.1 } }],
     techs: [
       { id: 'P-01', name: 'Rotation', branch: 'P', decade: 1836, tier: 'I', modifiers: [], startPool: true, needs: [], unlocks: 'Crop rotation (`farm`)', unlockIds: ['farm'] },
-      { id: 'P-02', name: 'Better rotation', branch: 'P', decade: 1846, tier: 'II', modifiers: ['K'], startPool: false, needs: ['P-01'], unlocks: 'Farm output shown in text only.' },
+      { id: 'P-02', name: 'Better rotation', branch: 'P', decade: 1846, tier: 'II', modifiers: [], startPool: false, needs: ['P-01'], unlocks: 'Farm output shown in text only.' },
     ],
     interest_groups: [{ id: 'grange', name: 'The Grange', short: 'Gr', icon: 'wheat sheaf', colourToken: '--ig-grange', leanings: { farmhands: 100, hands: 100 } }],
     laws: [

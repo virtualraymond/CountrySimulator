@@ -8,6 +8,7 @@ import { HOLDER } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
 import { treeOf } from './tree.js';
 import { learn, researchable } from './research.js';
+import { techId } from '../pm.js';
 
 export const LIC_SHARE = 0.40;     // price share of base cost (P)
 export const LIC_PER_RP = 3;       // money per RP (design)
@@ -62,7 +63,7 @@ export function payRoyalties(ctx, w) {
     for (let b = 0; b < B.length; b++) {
       const bd = B[b];
       if (sn[bd.state] !== L.buyer || bd.method == null) continue;
-      const mi = M.index.get(bd.method);
+      const mi = M.index.get(techId(tables, bd.method));
       if (mi === undefined || !tr.methodNeeds[mi].includes(L.tech)) continue;
       const due = ROYALTY * bd.acct.revenue * w;
       const amt = Math.min(due, Math.max(0, bd.cash));

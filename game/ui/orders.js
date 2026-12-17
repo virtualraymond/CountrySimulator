@@ -59,6 +59,8 @@ const REASONS = {
   private_owners_choose: 'private owners choose this building\'s production method (you can switch state-owned buildings, or any under a Command Economy)',
   changed_recently: 'this building changed production method less than 8 weeks ago',
   method_locked: 'the production method needs a technology you do not know yet',
+  gate_locked: 'a production method group is not far enough: the method needs a higher power step here (for example Steam power)',
+  no_river: 'a water wheel or water turbine needs a river in the state',
   same_method: 'the building already uses that production method',
   nothing_open: 'no level is running, so there is nothing to idle',
   nothing_idle: 'no level is idle, so there is nothing to reopen',

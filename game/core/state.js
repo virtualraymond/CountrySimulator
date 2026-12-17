@@ -16,6 +16,7 @@ import { initHarvest } from './events/harvest.js';
 import { labourParams, P10 } from './labour/params.js';
 import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
 import { sumPlots } from './labour/plots.js';
+import { canonical } from './pm.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
 export const START_YEAR = 1836;
@@ -101,7 +102,7 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
     const ms = tables.methods ? tables.methods.rows.filter((m) => m.building === type) : [];
     const start = ms.filter((m) => m.start).sort((a, b) => a.order - b.order)[0] ?? ms.sort((a, b) => a.order - b.order)[0];
     method = start ? start.id : null;
-  }
+  } else if (typeof method === 'string' && tables.methodsteps) method = canonical(tables, method) ?? method;   // an id of before the rework -> its technique + steps
   return {
     id, type, method, state,
     capacity,          // current capacity (float; idle decay lowers it)

@@ -12,6 +12,10 @@ import { ok } from '../kit/fmt.js';
 import { marketModel, ownStates, capitalOf } from './market.js';
 import { siteModel, processOf, currentMethod } from './bmodel.js';
 import { knownFn } from './building.js';
+import { composeRow } from '../../core/pm.js';
+
+/** The recipe a building runs: its technique with the steps of the other groups (a secondary can make another good), else the technique row. */
+const recipeRow = (tables, type, id) => (typeof id === 'string' && id.includes('+') ? composeRow(tables, id) : null) ?? currentMethod(tables, type, id);
 
 const goodIdx = (store, gid) => (store?.static?.ids?.goods ?? []).indexOf(gid);
 
@@ -50,7 +54,7 @@ export function localRows(store, tables, me, gid) {
   const maker = new Map();   // state index -> levels of buildings whose method makes the good
   (store.lists?.buildings ?? []).forEach((b, i) => {
     if (b.plot || b.type === 'plots') return;
-    const m = currentMethod(tables, b.type, b.method);
+    const m = recipeRow(tables, b.type, b.method);
     if (!m?.outputs?.some((x) => x.good === gid)) return;
     maker.set(b.state, (maker.get(b.state) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0));
   });
@@ -67,7 +71,7 @@ export function localRows(store, tables, me, gid) {
 export function producerSites(store, tables, me, gid, role = 'output') {
   const key = role === 'output' ? 'outputs' : 'inputs';
   return siteModel(store, tables, me).filter((s) => {
-    const m = currentMethod(tables, s.type, s.methodId);
+    const m = recipeRow(tables, s.type, s.methodId);   // the mix, so a secondary's by-product (slag fertilizer) lists its works
     return m?.[key]?.some((x) => x.good === gid && x.qty > 0);
   }).map((s) => ({ ...s, process: processOf(store, tables, s.i) })).sort((a, b) => (b.levels - a.levels) || a.i - b.i);
 }
@@ -84,6 +88,18 @@ export function usesRows(store, tables, me, gid) {
       const needs = [...new Set([...(m.needs ?? []), ...(bRow?.unlockTechs ?? [])])].filter((t) => known && !known(t));
       out.push({ role, method: m.id, methodName: m.name, building: m.building, buildingName: bRow?.name ?? m.building, qty: x.qty,
         sites: sites.filter((s) => s.type === m.building && s.methodId === m.id).length, locked: needs.length > 0, needs });
+    }
+  }
+  // steps of the other groups that make or use the good (a secondary's by-product, a power step's coal): one row per step
+  for (const st of tables?.methodsteps?.rows ?? []) {
+    if (st.group === 'alias' || !st.delta || st.building === 'plots') continue;
+    const bRow = tables?.buildings?.rows?.find((b) => b.id === st.building);
+    for (const role of ['output', 'input']) {
+      const x = (st.delta[role === 'output' ? 'outputs' : 'inputs'] ?? []).find((q) => q.good === gid && q.qty > 0);
+      if (!x) continue;
+      const needs = (st.needs ?? []).filter((t) => known && !known(t));
+      out.push({ role, method: st.id, methodName: st.name, group: st.group, building: st.building, buildingName: bRow?.name ?? st.building, qty: x.qty,
+        sites: sites.filter((s) => String(s.methodId ?? '').split('+').includes(st.id)).length, locked: needs.length > 0, needs });
     }
   }
   return out.sort((a, b) => (a.role === b.role ? Number(a.locked) - Number(b.locked) || b.sites - a.sites : a.role === 'output' ? -1 : 1));

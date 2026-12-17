@@ -23,6 +23,7 @@ import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf } from './labour/plots.js';
+import { composeRow } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -157,7 +158,7 @@ export function compileRecipes(tables) {
   const { item, prof, base } = resolver(tables);
   const sm = tables.startMeta?.rows?.[0]?.staffMult;
   const staffMult = typeof sm === 'number' && sm > 0 ? sm : 1;
-  const byId = new Map(), list = [];
+  const byId = new Map(), list = [], build = new Map();   // build: building type -> (methods-shaped row) => Recipe (the mixes of method groups compile through it, lazily: recipeById)
   const add = (r) => { freezeRecipe(r); byId.set(r.id, r); list.push(r); };
   const methodsOf = new Map();
   for (const m of tables.methods?.rows ?? []) {
@@ -201,10 +202,10 @@ export function compileRecipes(tables) {
       });
       return;
     }
-    for (const m of ms) {
+    const make = (m) => {
       const w = `method "${m.id}"`;
       const outputs = goodsOf(m.outputs, w, staffMult);
-      add({
+      return {
         id: m.id, type: b.id, typeIdx,
         inputs: markMinor(withShares(goodsOf(m.inputs, w, staffMult), base), outputs, base),
         outputs,
@@ -212,10 +213,12 @@ export function compileRecipes(tables) {
         upkeepStaff: staffOf(b.upkeep?.staff, where, staffMult),
         upkeepGoods: goodsOf(b.upkeep?.materials, where, staffMult),
         decayWeek, yieldApplies,
-      });
-    }
+      };
+    };
+    build.set(b.id, make);
+    for (const m of ms) add(make(m));
   });
-  out = { byId, list, byType: new Map() };   // byType: recipeOf's fallback per type (filled on use)
+  out = { byId, list, byType: new Map(), build };   // byType: recipeOf's fallback per type (filled on use)
   recipeCache.set(tables, out);
   return out;
 }
@@ -225,12 +228,30 @@ export function compileRecipes(tables) {
  * (tables order), else an empty recipe (a type no longer in the tables makes and pays nothing; its held stock
  * still sells and spoils, so a save from older tables keeps its stock ledger whole).
  */
+/**
+ * recipeById(tables, id) -> Recipe | undefined: a methods row's recipe, else the mix of method groups the id names
+ * (core/pm.js: technique + the deltas of power, labour and secondary steps; compiled on first use, then kept, so the
+ * same id is always the same object), else an old method id's alias. Unknown id: undefined.
+ */
+export function recipeById(tables, id) {
+  const rc = compileRecipes(tables);
+  let r = rc.byId.get(id);
+  if (r !== undefined || !tables.methodsteps) return r;
+  const row = composeRow(tables, id);
+  const make = row ? rc.build.get(row.building) : null;
+  if (!make) return undefined;
+  r = rc.byId.get(row.id);
+  if (r === undefined) { r = make(row); freezeRecipe(r); rc.byId.set(row.id, r); }
+  rc.byId.set(id, r);
+  return r;
+}
+
 export function recipeOf(tables, building) {
   const rc = compileRecipes(tables), m = building.method;
   // P10 speed-cold (the same recipe): a named method is looked up as before; the fallback for a type ('<type>#default',
   // else the type's first method) is found once per type and kept (no '<type>#default' string per call). EMPTY is
   // not kept (a fresh frozen record per call, as before).
-  if (m != null) { const r = rc.byId.get(m); if (r !== undefined) return r; }
+  if (m != null) { const r = rc.byId.get(m) ?? (tables.methodsteps ? recipeById(tables, m) : undefined); if (r !== undefined) return r; }
   let r = rc.byType.get(building.type);
   if (r === undefined) {
     r = rc.byId.get(`${building.type}#default`) ?? rc.list.find((x) => x.type === building.type) ?? null;

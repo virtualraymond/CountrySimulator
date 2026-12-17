@@ -8,8 +8,9 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, compileRecipes, SHORT_THROUGHPUT, RAMP_START, rampMonths } from '../production.js';
-import { methodOpen } from '../research/gates.js';
+import { recipeOf, recipeById, SHORT_THROUGHPUT, RAMP_START, rampMonths } from '../production.js';
+import { mixLock } from '../research/gates.js';
+import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage, isShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
@@ -212,6 +213,18 @@ export function limitRoom(ctx, s, type, used = limitUse(ctx)) {
   const lim = levelLimit(ctx.tables, { type, state: s });
   if (lim === Infinity) return Infinity;
   return Math.max(0, lim - (used.get(`${s}|${limitKey(type)}`) ?? 0));
+}
+
+/**
+ * queuedLevels(ctx, s, type) -> levels the waiting state construction queue (world.fiscal.queue) holds in state s under the
+ * same level limit as `type` (rail items excluded: no limit). They are not built yet, so limitRoom leaves them out; the
+ * player's Build order and the Construction screen subtract them so the queue can never hold more than the room.
+ */
+export function queuedLevels(ctx, s, type) {
+  const k = limitKey(type);
+  let n = 0;
+  for (const q of ctx.world.fiscal?.queue ?? []) if (q.state === s && !(q.leg >= 0) && limitKey(q.type) === k) n += q.size;
+  return n;
 }
 
 /** limitUse(ctx) -> Map('s|limitKey' -> capacity of open buildings (not plots, not closed) + live sites' size). */
@@ -500,7 +513,7 @@ export function recordProfits(ctx) {
     const t = tables.buildings?.index?.get(b.type);
     const p = b.acct?.profit ?? 0;
     if (t !== undefined) inv.profitCell[b.state * nT + t] += p;
-    inv.natProfit[nat[b.state]] += p;
+    if (!b.plot) inv.natProfit[nat[b.state]] += p;   // a family plot's eaten food is no bank profit (the nation's profit ring is confidence's input)
   }
   // Market memory for investors: 12-month mean price, this month's fill, nation output + net imports.
   const m = world.markets, f = world.flows;
@@ -1142,34 +1155,53 @@ export function plan(ctx) {
 }
 
 const methodsByType = new WeakMap();
-/** methodsOf(tables, type) -> [{ mi, id, recipe }] of the type's methods (tables order); [] without a methods table. */
+/**
+ * methodsOf(tables, type) -> [{ id, recipe }] of the type's method mixes (core/pm.js: every gate-legal technique x power x
+ * labour x secondary; a type without steps lists its techniques, tables order); [] without a methods table.
+ */
 function methodsOf(tables, type) {
   let m = methodsByType.get(tables);
-  if (!m) {
-    m = new Map();
-    const rc = compileRecipes(tables);
-    tables.methods?.rows.forEach((row, mi) => {
-      const recipe = rc.byId.get(row.id);
-      if (recipe) { if (!m.has(row.building)) m.set(row.building, []); m.get(row.building).push({ mi, id: row.id, recipe }); }
-    });
-    methodsByType.set(tables, m);
+  if (!m) { m = new Map(); methodsByType.set(tables, m); }
+  let list = m.get(type);
+  if (!list) {
+    list = [];
+    if (tables.methods) for (const p of legalMixes(tables, type)) {
+      const id = idOf(tables, p), recipe = recipeById(tables, id);
+      if (recipe) list.push({ id, recipe });
+    }
+    m.set(type, list);
   }
-  return m.get(type) ?? [];
+  return list;
 }
 
 /**
- * equipBill(tables, row, methodId) -> [{ g, id, q }] goods per level that retooling a building of type `row` to the method
- * buys (DEPEASANTING s.8): the methods table's equipment list when the method has one, else EQUIP_SHARE (50%) of the
- * building's per-level material bill.
+ * equipBill(tables, row, methodId, fromId) -> [{ g, id, q }] goods per level that retooling a building of type `row` to the
+ * method buys (DEPEASANTING s.8). Technique: the methods table's equipment list when the technique has one, else
+ * EQUIP_SHARE (50%) of the building's per-level material bill; none when the technique is the one already running (fromId).
+ * Power, labour and secondary steps: the equipment of every step above the one running (from its default step when fromId
+ * is absent), as the methodsteps table lists it; stepping down buys nothing.
  */
-export function equipBill(tables, row, methodId) {
-  const mrow = tables.methods?.rows?.[tables.methods?.index?.get(methodId)];
-  const listed = Array.isArray(mrow?.equipment) && mrow.equipment.length ? mrow.equipment : null;
-  const list = listed ?? matPerUnit(tables, row).map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }));
+export function equipBill(tables, row, methodId, fromId) {
+  const to = partsOf(tables, methodId), from = fromId != null ? partsOf(tables, fromId) : null;
+  const tid = to?.technique ?? methodId;
+  const list = [];
+  if (!from || from.technique !== tid) {
+    const mrow = tables.methods?.rows?.[tables.methods?.index?.get(tid)];
+    const listed = Array.isArray(mrow?.equipment) && mrow.equipment.length ? mrow.equipment : null;
+    list.push(...(listed ?? matPerUnit(tables, row).map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }))));
+  }
+  for (const g of ['power', 'labour', 'secondary']) {
+    const t = to?.[g] ? stepRow(tables, to[g]) : null;
+    if (!t) continue;
+    const f = from?.[g] ? stepRow(tables, from[g]) : null, f0 = f ? f.step : 0;
+    for (const s of stepsOf(tables, row.id, g)) if (s.step > f0 && s.step <= t.step) list.push(...(s.equipment ?? []));
+  }
+  const sum = new Map();
+  for (const m of list) sum.set(m.good, (sum.get(m.good) ?? 0) + m.qty);
   const out = [];
-  for (const m of list) {
-    const g = tables.goods.index.get(m.good);
-    if (g !== undefined && m.qty > 0) out.push({ g, id: m.good, q: m.qty });
+  for (const [good, qty] of sum) {
+    const g = tables.goods.index.get(good);
+    if (g !== undefined && qty > 0) out.push({ g, id: good, q: qty });
   }
   return out;
 }
@@ -1204,7 +1236,7 @@ export function liveRetools(world) {
 function rampWeeks(world, tables, site) {
   const bd = world.buildings[site.retool.b];
   if (!bd) return 1;
-  const n = world.states.nation[bd.state], rec = compileRecipes(tables).byId.get(site.retool.method);
+  const n = world.states.nation[bd.state], rec = recipeById(tables, site.retool.method);
   let tot = bd.capacity, on = 0;
   for (const o of world.buildings) {
     if (o === bd || o.closed || o.plot || !(o.capacity > 0) || o.type !== bd.type || world.states.nation[o.state] !== n) continue;
@@ -1228,28 +1260,32 @@ export function switchCandidates(ctx, n, need) {
   if (HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return [];
   const nG = world.dims.nGoods, out = [];
   let lv = null, busy = null;
+  const open = new Map(), margins = new Map();   // per call: the type's mixes open to n; margin per (state, recipe)
+  const marginOf = (s, r) => { const k = `${s}|${r.id}`; let v = margins.get(k); if (v === undefined) margins.set(k, v = marginWeek(world, tables, s, r)); return v; };
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
     if (bd.closed || bd.plot || bd.hold || bd.ramp || !(bd.capacity > 0)) continue;
     if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
     if (bd.methodWeek != null && world.week - bd.methodWeek < INVEST.METHOD_LOCK_WEEKS) continue;
-    const alts = methodsOf(tables, bd.type);
+    let alts = open.get(bd.type);
+    if (!alts) open.set(bd.type, alts = methodsOf(tables, bd.type).filter((a) => !mixLock(world, tables, n, a.id)));
     if (alts.length < 2) continue;
     const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
     if (!row || row.public) continue;
     busy ??= liveRetools(world);
     if (busy.has(b)) continue;
     lv ??= levelsByMethod(ctx);
-    const cur = recipeOf(tables, bd), curM = marginWeek(world, tables, bd.state, cur);
+    const cur = recipeOf(tables, bd), curM = marginOf(bd.state, cur);
     const ent = lv.get(`${n}|${bd.type}`);
     let best = null;
     for (const a of alts) {
-      if (a.recipe === cur || a.id === bd.method || !methodOpen(world, tables, n, a.mi)) continue;
-      const gain = (marginWeek(world, tables, bd.state, a.recipe) - curM) * 52;
+      if (a.recipe === cur || a.id === bd.method) continue;
+      if (needsRiver(tables, a.id) && !hasRiver(tables, bd.state)) continue;   // a water wheel needs a river in the state
+      const gain = (marginOf(bd.state, a.recipe) - curM) * 52;
       if (!(gain > 0)) continue;
       let gross = 0;
       for (const o of a.recipe.outputs) gross += outPerUnit(world, tables, bd.state, a.recipe, o) * itemPrice(world, tables, bd.state, o.item);
-      const bill = equipBill(tables, row, a.id);
+      const bill = equipBill(tables, row, a.id, bd.method);
       let equip = 0;
       for (const m of bill) equip += m.q * world.markets.price[bd.state * nG + m.g];
       const k = ent && ent.total > 0 ? (ent.by.get(a.recipe) ?? 0) / ent.total : 0;

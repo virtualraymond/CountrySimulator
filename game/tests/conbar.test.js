@@ -28,3 +28,13 @@ test('empty rows say so', () => {
   const html = conbarHtml({ tables }, { queue: [], sites: [] });
   assert.match(html, /Nothing queued/); assert.match(html, /Investors are building nothing/);
 });
+
+test('government +N counts every queued project, orders just sent included', () => {
+  const q = { queue: [{ type: 'wagons', state: 't5_a0', size: 1 }, { type: 'wagons', state: 't5_a0', size: 5 }], sites: [] };
+  const sent = [{ type: 'wagons', state: 't5_a0', size: 1, sent: true }];
+  const gov = conbarHtml({ tables }, q, sent).split('data-kind="priv"')[0];
+  assert.match(gov, /cb-m[^>]*>\+3</);
+  assert.match(gov, /just ordered/);
+  const many = { queue: Array.from({ length: MAX_TILES + 2 }, () => ({ type: 'wagons', state: 't5_a0', size: 1 })), sites: [] };
+  assert.match(conbarHtml({ tables }, many).split('data-kind="priv"')[0], /cb-m[^>]*>\+9</);
+});

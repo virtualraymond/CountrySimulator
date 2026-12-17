@@ -12,6 +12,7 @@
 //   STATUS (id -> label), statusOf(...), sectorOfType(tables, type)
 
 import { ok } from '../kit/fmt.js';
+import { techId } from '../../core/pm.js';
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
@@ -41,7 +42,7 @@ export function methodIconId(m) {
 }
 
 /** currentMethod(tables, type, id) -> the method row in use (the type's first when none is named, as production.js recipeOf). */
-export const currentMethod = (tables, type, id) => { const ms = methodRows(tables, type); return ms.find((m) => m.id === id) ?? ms[0] ?? null; };
+export const currentMethod = (tables, type, id) => { const ms = methodRows(tables, type), tid = techId(tables, id); return ms.find((m) => m.id === tid) ?? ms[0] ?? null; };   // id may be a mix of method groups (core/pm.js): its technique row is the card's face
 
 export function statusOf({ closed, mothballed, strike, short, staff, profit }) {
   if (closed) return 'closed';

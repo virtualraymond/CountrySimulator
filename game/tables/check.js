@@ -13,7 +13,7 @@ import { SCHEMAS } from './schemas/index.js';
 import { checkRow } from './schema.js';
 import { mapChecks } from './map-checks.js';
 
-const EXPECTED_COUNTS = { professions: 11, techs: 124, interest_groups: 6, difficulty: 3 };
+const EXPECTED_COUNTS = { professions: 11, techs: 129, interest_groups: 6, difficulty: 3 };
 const EXPECTED_LAW_GROUPS = 17;
 
 function rowsOf(t) {
@@ -99,6 +99,8 @@ export function checkTables(tables, { partial = false, schemas = SCHEMAS } = {})
     const usedBy = new Map(R('techs').map((t) => [t.id, []]));
     const use = (techId, what) => { if (usedBy.has(techId)) usedBy.get(techId).push(what); };
     for (const m of R('methods')) for (const t of m.needs || []) use(t, `method ${m.id}`);
+    for (const m of R('methodsteps')) for (const t of m.needs || []) use(t, `step ${m.id}`);
+    for (const t of R('techs')) for (const g of t.grants || []) use(t.id, `${g.kind} ${g.id}`);   // instruments, projects and orders the tables cannot name
     for (const b of R('buildings')) for (const t of b.unlockTechs || []) use(t, `building ${b.id}`);
     for (const l of R('laws')) for (const t of l.needs || []) use(t, `law ${l.id}`);
     for (const g of [...R('goods'), ...R('services')]) for (const t of g.eraTechs || []) use(t, `good ${g.id}`);
@@ -120,7 +122,7 @@ export function checkTables(tables, { partial = false, schemas = SCHEMAS } = {})
           if (!['goods', 'services', 'methods'].some((n) => ctx.hasId(n, u)) && rows.buildings) warnings.push(`${L('techs', t)}: unlock text names \`${u}\`, which is not a building, good, service or method id (a field name, or a missing row?)`);
           continue;
         }
-        const linked = (b.unlockTechs || []).includes(t.id) || R('methods').some((m) => m.building === u && (m.needs || []).includes(t.id));
+        const linked = (b.unlockTechs || []).includes(t.id) || [...R('methods'), ...R('methodsteps')].some((m) => m.building === u && (m.needs || []).includes(t.id));
         if (!linked) warnings.push(`${L('techs', t)}: unlock text names \`${u}\` but neither that building nor any of its methods needs ${t.id}`);
       }
     }

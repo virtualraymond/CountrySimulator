@@ -125,30 +125,58 @@ a { color: var(--info); }
 /* left rail (V3): a dark olive column; a rank medallion on top; slate-blue discs with thin gold rims, gold curls between groups;
    the open screen's disc glows and points right */
 #nav { position: absolute; left: 0; top: var(--topbar-h); bottom: 0; width: var(--nav-w); z-index: 15; display: flex; flex-direction: column; align-items: center;
-  gap: 7px; padding: 6px 0 12px; overflow-y: auto; overflow-x: visible; scrollbar-width: none;
+  --rb: clamp(30px, 4.7cqh, 48px);   /* disc size: every button fits on screen, as in V3, from about 768px tall */
+  container-type: size; gap: 4px; padding: 6px 0 12px; overflow-y: auto; overflow-x: visible; scrollbar-width: none;
   background: var(--noise), linear-gradient(90deg, #262722 0%, #34352e 60%, #2a2b25 100%); border-right: 2px solid var(--gold-lo); box-shadow: 4px 0 12px #0009; }
 #nav::-webkit-scrollbar { display: none; }
 #rail-rank { flex: none; width: 54px; height: 62px; padding: 0; margin-bottom: 4px; border: none; border-radius: 0; box-shadow: none; justify-content: center; align-items: flex-start;
   background: linear-gradient(180deg, transparent 40px, transparent 0), none; position: relative; }
 #rail-rank::before { content: ''; position: absolute; left: 50%; top: 34px; width: 22px; height: 26px; transform: translateX(-50%);
   background: linear-gradient(180deg, #b8462e, #7a2416); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
-#rail-rank span { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font: 700 21px/1 var(--title); color: #f4ecd6; text-shadow: 0 1px 2px #000;
-  background: radial-gradient(circle at 50% 38%, #3a2c1c, #17110a 75%); border: 3px solid var(--gold); box-shadow: 0 0 0 1px #000, 0 0 0 5px #8a6a2c66, inset 0 2px 4px #fff3, 0 3px 6px #000c; }
+#rail-rank span { position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin-top: 5px; border-radius: 50%; font: 700 19px/1 var(--title); color: #f4ecd6; text-shadow: 0 1px 2px #000;
+  background: radial-gradient(circle at 50% 38%, #3a2c1c, #17110a 75%); border: 3px solid var(--gold); box-shadow: 0 0 0 1px #000, 0 0 0 3px #8a6a2c66, inset 0 2px 4px #fff3, 0 3px 6px #000c; }
 #rail-rank:hover span { border-color: var(--gold-hi); }
-/* group dividers carry a small caption (UI rework s.1: Economy, People, Politics, Progress) */
-.rail-sep { width: 58px; height: 16px; flex: none; margin: 2px 0 -2px; display: flex; align-items: center; gap: 3px; color: var(--gold); }
-.rail-sep::before, .rail-sep::after { content: ''; flex: 1; height: 1px; background: #b8954a88; }
-.rail-sep span { font: 600 9px/1 var(--title); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+#rail-rank::after { content: ''; position: absolute; left: 50%; top: 0; width: 62px; height: 50px; transform: translateX(-50%); pointer-events: none;   /* V3's laurel wings behind the rank */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 50'%3E%3Cg%3E%3Cpath d='M28 45Q7 40 8 9' fill='none' stroke='%238a6a2c' stroke-width='1.3'/%3E%3Cg fill='%23d6b161' stroke='%235e4418' stroke-width='.6'%3E%3Cellipse cx='22' cy='43' rx='4.6' ry='1.9' transform='rotate(-15 22 43)'/%3E%3Cellipse cx='15' cy='40' rx='4.6' ry='1.9' transform='rotate(-35 15 40)'/%3E%3Cellipse cx='10' cy='34' rx='4.6' ry='1.9' transform='rotate(-55 10 34)'/%3E%3Cellipse cx='7' cy='27' rx='4.6' ry='1.9' transform='rotate(-70 7 27)'/%3E%3Cellipse cx='5.5' cy='20' rx='4.6' ry='1.9' transform='rotate(-82 5.5 20)'/%3E%3Cellipse cx='5.5' cy='13' rx='4.6' ry='1.9' transform='rotate(-95 5.5 13)'/%3E%3Cellipse cx='17' cy='35' rx='3.8' ry='1.6' transform='rotate(25 17 35)'/%3E%3Cellipse cx='12' cy='28' rx='3.8' ry='1.6' transform='rotate(10 12 28)'/%3E%3Cellipse cx='10' cy='20' rx='3.8' ry='1.6' transform='rotate(0 10 20)'/%3E%3C/g%3E%3C/g%3E%3Cg transform='matrix(-1 0 0 1 62 0)'%3E%3Cpath d='M28 45Q7 40 8 9' fill='none' stroke='%238a6a2c' stroke-width='1.3'/%3E%3Cg fill='%23d6b161' stroke='%235e4418' stroke-width='.6'%3E%3Cellipse cx='22' cy='43' rx='4.6' ry='1.9' transform='rotate(-15 22 43)'/%3E%3Cellipse cx='15' cy='40' rx='4.6' ry='1.9' transform='rotate(-35 15 40)'/%3E%3Cellipse cx='10' cy='34' rx='4.6' ry='1.9' transform='rotate(-55 10 34)'/%3E%3Cellipse cx='7' cy='27' rx='4.6' ry='1.9' transform='rotate(-70 7 27)'/%3E%3Cellipse cx='5.5' cy='20' rx='4.6' ry='1.9' transform='rotate(-82 5.5 20)'/%3E%3Cellipse cx='5.5' cy='13' rx='4.6' ry='1.9' transform='rotate(-95 5.5 13)'/%3E%3Cellipse cx='17' cy='35' rx='3.8' ry='1.6' transform='rotate(25 17 35)'/%3E%3Cellipse cx='12' cy='28' rx='3.8' ry='1.6' transform='rotate(10 12 28)'/%3E%3Cellipse cx='10' cy='20' rx='3.8' ry='1.6' transform='rotate(0 10 20)'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px #000c); }
+#rail-rank span { z-index: 1; }
+/* group dividers: V3 draws no words, only a gold curl; the caption spans stay in the markup for screen readers */
+.rail-sep { display: none; }
 .rail-cap { display: none; max-width: 62px; margin-top: -4px; text-align: center; font: 600 10.5px/1.1 var(--serif); color: #d9d2bd; text-shadow: 0 1px 1px #000; }
 html.ui-cap .rail-cap { display: block; }   /* a name under each icon from interface scale 1.2 up (kit/scale.js sets .ui-cap); the hover label (title) is always there */
-.rail-b { position: relative; flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; justify-content: center; color: #e4ddc8;
+.rail-b { position: relative; flex: none; width: var(--rb); height: var(--rb); padding: 0; border-radius: 50%; justify-content: center; color: #e4ddc8;
   background: var(--noise), radial-gradient(circle at 50% 35%, #45627e 0%, #2b4258 55%, #182838 100%);
   border: 2px solid #a98b48; box-shadow: 0 0 0 1px #000, inset 0 2px 3px #ffffff33, inset 0 -3px 6px #000a, 0 2px 4px #000c; }
 .rail-b:hover:not([disabled]) { border-color: var(--gold-hi); background: var(--noise), radial-gradient(circle at 50% 35%, #5a7d9c 0%, #35536e 55%, #1c3044 100%); }
 .rail-b.on { border-color: var(--gold-hi); box-shadow: 0 0 0 1px #000, 0 0 12px 3px #f2d27a88, inset 0 2px 3px #fff5; }
 .rail-b.on::after { content: ''; position: absolute; right: -11px; top: 50%; width: 10px; height: 14px; transform: translateY(-50%); background: var(--gold); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .rail-b .ic { filter: drop-shadow(0 1px 1px #000a); }
-.rail-b img.ic { width: 36px !important; height: 36px !important; }
+.rail-b img.ic { width: calc(var(--rb) * .75) !important; height: calc(var(--rb) * .75) !important; }
+.rail-b svg.ic { width: calc(var(--rb) * .54); height: calc(var(--rb) * .54); }
+/* V3 order and grouping: government and economy (Politics, Budget, Buildings, Market, then the rest), a curl, the nation's
+   people and progress, a curl, the game. Order is CSS so screens.js keeps its own list; a new rail screen lands before the game group. */
+#nav > .rail-b, #nav > .rail-cap { order: 19; }
+#nav > #rail-rank { order: 0; }
+#nav > [data-open="laws"], #nav > [data-open="laws"] + .rail-cap { order: 1; }
+#nav > [data-open="money"], #nav > [data-open="money"] + .rail-cap { order: 2; }
+#nav > [data-open="building"], #nav > [data-open="building"] + .rail-cap { order: 3; }
+#nav > [data-open="market"], #nav > [data-open="market"] + .rail-cap { order: 4; }
+#nav > [data-open="state"], #nav > [data-open="state"] + .rail-cap { order: 5; }
+#nav > [data-open="overseas"], #nav > [data-open="overseas"] + .rail-cap { order: 6; }
+#nav > [data-open="techtree"], #nav > [data-open="techtree"] + .rail-cap { order: 11; }
+#nav > [data-open="population"], #nav > [data-open="population"] + .rail-cap { order: 12; }
+#nav > [data-open="workforce"], #nav > [data-open="workforce"] + .rail-cap { order: 13; }
+#nav > [data-open="log"], #nav > [data-open="log"] + .rail-cap { order: 14; }
+#nav > [data-open="gazette"], #nav > [data-open="gazette"] + .rail-cap { order: 15; }
+#nav > [data-open="verdict"].rail-b, #nav > [data-open="verdict"].rail-b + .rail-cap { order: 16; }
+#nav > [data-open="saves"], #nav > [data-open="saves"] + .rail-cap { order: 21; }
+#nav > [data-open="setup"], #nav > [data-open="setup"] + .rail-cap { order: 22; }
+#nav > #music-b { order: 30; }
+#nav > #settings { order: 31; }
+/* the gold curl above the first disc of the second and third groups */
+#nav > [data-open="techtree"], #nav > [data-open="saves"] { margin-top: 16px; }
+#nav > [data-open="techtree"]::before, #nav > [data-open="saves"]::before { content: ''; position: absolute; left: 50%; top: -19px; width: 56px; height: 14px; transform: translateX(-50%); pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 14'%3E%3Cg fill='none' stroke='%23c9a55a' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M28 7c-4-5-9-5-11-2s1 5 3 3-1-3-2-1M28 7c4-5 9-5 11-2s-1 5-3 3 1-3 2-1'/%3E%3Cpath d='M17 5C12 9 6 9 2 6M39 5c5 4 11 4 15 1' stroke-width='1'/%3E%3C/g%3E%3Ccircle cx='28' cy='7' r='1.8' fill='%23e3c47a'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 #000a); }
 #nav #settings { margin-top: auto; position: sticky; bottom: 0; z-index: 2; background: radial-gradient(circle, #34352e 60%, #262722); }   /* settings gear pinned to the foot of the rail, even when the rail scrolls */
 .set-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .set-l { display: inline-flex; align-items: center; gap: 6px; min-width: 130px; }
@@ -158,6 +186,12 @@ html.ui-cap .rail-cap { display: block; }   /* a name under each icon from inter
 .set-note { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
 .set-cap { color: var(--gold); margin-top: 4px; } .set-cap:empty { display: none; }
 .rail-tip { display: none; }
+/* hover label for rail and dock buttons (kit/navtip.js): framed name beside the rail, above the dock, shown at once */
+.navtip { position: fixed; z-index: 60; zoom: var(--ui, 1); pointer-events: none; white-space: nowrap; padding: 4px 10px; border: 1px solid var(--gold); border-radius: 3px;
+  background: linear-gradient(180deg, #33414c, #1d262d); color: #f4ecd6; font: 600 13px/1.2 var(--title); font-variant: small-caps; letter-spacing: .03em;
+  box-shadow: 0 0 0 1px #000, 0 4px 10px #000c, inset 0 1px 0 #ffffff22; }
+.navtip::before { content: ''; position: absolute; left: -7px; top: 50%; transform: translateY(-50%); border: 6px solid transparent; border-left: 0; border-right-color: var(--gold); }
+.navtip.up::before { left: 50%; top: auto; bottom: -7px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: var(--gold); }
 
 /* dock (V3 bottom-right): large slate discs in a gold frame with crests between, small discs at the ends */
 #dock { position: absolute; z-index: 16; right: 14px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding: 6px 14px 4px;
@@ -337,6 +371,7 @@ table.kt .empty-row { color: var(--dim); }
 #topbar .tb-s > .ic { width: 20px !important; height: 20px !important; font-size: 17px !important; color: var(--gold); }
 #topbar .tb-s .num.ex { text-decoration: none; }
 #topbar .tb-i .lbl { color: #a99f86; font: italic 11px var(--serif); }
+#topbar .tb-pre { display: inline-flex; flex-direction: column; line-height: 1.1; } #topbar .tb-pre small { color: var(--dim); font: 10.5px var(--serif); white-space: nowrap; }   /* prestige before the first year-end score */
 #topbar .tb-badge { font-size: 11px; margin: 0 4px; }
 
 /* Keep both rows reachable if a late-game balance or a long date needs extra room. */

@@ -56,7 +56,8 @@ test('funding floor: the loan rate alone, no premium for any group, no land cut'
 });
 
 test('plan: best return first, stops when the pool is empty, and records the unfunded queue', () => {
-  const n = AUR.nations.index.get('ulith');
+  // wensolmark: at the 1836 start Ulith (81% peasants) has no project that beats the rate, so its queue is empty; Wensolmark's is not
+  const n = AUR.nations.index.get('wensolmark');
   // an empty pool funds nothing; every placeable project that beats the rate joins the unfunded queue
   {
     const { w, ctx } = mk();

@@ -15,8 +15,9 @@ import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
-import { recipeOf, yieldOf, RETOOL_SHARE } from '../core/production.js';
-import { methodOpen } from '../core/research/gates.js';
+import { recipeOf, recipeById, yieldOf, RETOOL_SHARE } from '../core/production.js';
+import { mixLock } from '../core/research/gates.js';
+import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures } from '../core/pm.js';
 import { wageWeek, linesOf, joblessOf } from '../core/labour/market.js';
 import { labourParams, KEEP } from '../core/labour/params.js';
 import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/state.js';
@@ -77,7 +78,7 @@ function building(env, id) {
       missedMonths: L.missedMonths ?? 0, foreign: L.foreign ? 1 : 0 }));
   rec.owners = { nation: bd.ownerNation ?? w.states.nation[bd.state], type: bd.ownerType ?? 'owners' };
   rec.methods = methodCards(env, b);
-  if (rec.methods) methodExtras(env, bd, rec.methods.cards);
+  if (rec.methods) for (const g of rec.methods.groups) methodExtras(env, bd, g.cards);
   rec.hires = hiresOf(env, bd);
   rec.levels = levelsOf(env, bd);
   rec.nudges = nudgesOf(env, bd);
@@ -143,7 +144,12 @@ function levelsOf(env, bd) {
 }
 
 /**
- * methodCards(env, b) -> { canSwitch, why, lockWeeks, retool, retoolWeeks, retoolShare, cards[] } | null (no methods).
+ * methodCards(env, b) -> { canSwitch, why, lockWeeks, retool, retoolWeeks, retoolShare, cards[], groups[] } | null (no methods).
+ * groups = [{ group, label, cards }] one per method group the type has (technique always; power, labour, secondary where
+ * the methodsteps table gives the type options; TECH-REWORK s.2). A card is an option of its group: its figures are the
+ * building's EFFECTIVE recipe with that option in the group and the other groups as they are now; `id` is what set_method
+ * takes (a technique id or a step id), `mix` the resulting method id, `lock` { code: 'tech' | 'gate', text } when not
+ * choosable ("needs Steam engine here"). `cards` = the technique group's cards (as before the rework).
  * Priority 4 (screens bible s.5): each method of the building's type with its weekly inputs, outputs and staff at the
  * building's capacity, and its profit a week at today's local prices and going wages (run 1, before taxes and
  * interest; the same yield for every method). staffDelta per profession is the change against the current method
@@ -162,8 +168,20 @@ function methodCards(env, b) {
   const yieldF = (r) => (r.yieldApplies ? yieldOf(w, t, s) : 1);
   const staffBy = (r) => { const o = {}; for (const x of r.staff) { const id = x.prof >= 0 ? P.rows[x.prof].id : 'workers'; o[id] = (o[id] ?? 0) + x.perCap * cap; } return o; };
   const cur = recipeOf(t, bd), curStaff = staffBy(cur);
-  const cards = rows.map(([row, k]) => {
-    const r = recipeOf(t, { type: bd.type, method: row.id }), y = yieldF(r);
+  const curParts = partsOf(t, bd.method);
+  const LABEL = { technique: 'Technique', power: 'Power', labour: 'Labour saving', secondary: 'Secondary' };
+  const optionsOf = (g) => (g === 'technique' ? rows.map(([r]) => r) : stepsOf(t, bd.type, g));
+  const cardOf = (row, group) => {
+    let parts = replacePart(t, bd.method, row.id);
+    const lock = parts ? mixLock(w, t, n, idOf(t, parts), bd.state) : null;
+    // a card behind a gate shows the figures of the mix that reaches it (the step it names added): what choosing it really costs
+    for (let i = 0; parts && i < 3; i++) {
+      const bad = gateFailures(t, parts);
+      if (!bad.length) break;
+      for (const f of bad) { const up = stepsOf(t, bd.type, f.group).find((r) => r.step >= f.min); if (up) parts = { ...parts, [f.group]: up.id }; }
+    }
+    const mix = parts ? idOf(t, parts) : row.id;
+    const r = recipeById(t, mix) ?? recipeOf(t, { type: bd.type, method: row.id }), y = yieldF(r);
     const outputs = r.outputs.map((o) => ({ good: goodId(o.item), qty: o.perCap * cap * y, value: o.perCap * cap * y * price(o.item) }));
     const inputs = r.inputs.map((x) => ({ good: goodId(x.item), qty: x.perCap * cap, cost: x.perCap * cap * price(x.item) }));
     const staff = staffBy(r);
@@ -180,16 +198,24 @@ function methodCards(env, b) {
       const d = (staff[id] ?? 0) - (curStaff[id] ?? 0);
       if (Math.abs(d) > 1e-9) staffDelta[id] = d;
     }
-    return { id: row.id, name: row.name, order: row.order, current: bd.method === row.id, open: methodOpen(w, t, n, k),
-      needs: row.needs ?? [], needsText: row.needsText ?? '', inputs, outputs, staff, upkeepStaff, staffDelta,
+    const current = group === 'technique' ? curParts?.technique === row.id : (curParts?.[group] ?? null) === row.id;
+    return { id: row.id, name: row.name, group, step: row.step ?? row.order, mix, order: row.order, current: current || (!curParts && bd.method === row.id), open: !lock, lock,
+      needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, upkeepStaff, staffDelta,
       revenue, inputCost: inCost, wages, upkeep, profit: revenue - inCost - wages - upkeep };
-  });
+  };
+  const groups = [];
+  for (const g of GROUPS) {
+    const opts = optionsOf(g);
+    if (!opts.length || (g !== 'technique' && opts.length < 2)) continue;
+    groups.push({ group: g, label: LABEL[g], cards: opts.map((o) => cardOf(o, g)) });
+  }
+  const cards = groups[0].cards;
   const row = t.buildings?.rows[t.buildings.index.get(bd.type)];
   const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
   const planned = w.nations.econ?.[n] === ECON.PLANNED;
   const lockLeft = bd.methodWeek != null ? Math.max(0, METHOD_LOCK_WEEKS - (w.week - bd.methodWeek)) : 0;
   return { nation: n, canSwitch: n === env.me && (stateOwned || planned), stateOwned, planned, lockLeft,
-    retool: bd.retool ?? 0, retoolWeeks: RETOOL_WEEKS, retoolShare: RETOOL_SHARE, cards };
+    retool: bd.retool ?? 0, retoolWeeks: RETOOL_WEEKS, retoolShare: RETOOL_SHARE, cards, groups };
 }
 
 /**
@@ -370,7 +396,7 @@ function employersOf(env, n, p) {
 function state(env, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateIdx(t, id), nG = w.dims.nGoods, m = w.markets;
   const buildings = [];
-  w.buildings.forEach((b, i) => { if (b.state === s) buildings.push({ index: i, id: b.id, type: b.type, method: b.method, capacity: b.capacity,
+  w.buildings.forEach((b, i) => { if (b.state === s) buildings.push({ index: i, id: b.id, type: b.type, method: techId(t, b.method), capacity: b.capacity,
     built: b.built, run: b.run, profit: b.acct.profit, closed: b.closed ? 1 : 0, mothballed: b.mothballed ? 1 : 0 }); });
   const sites = (w.sites ?? []).filter((x) => x.state === s && !x.done && !x.abandoned)
     .map((x) => ({ id: x.id, type: x.type, size: x.size, frac: x.crewWeeks > 0 ? x.workDone / x.crewWeeks : 1, weeks: x.weeks, stall: x.stall }));

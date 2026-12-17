@@ -334,7 +334,13 @@ export function initFinance(world, tables, rng = null) {
       if (t === undefined || b.closed) continue;
       start[world.states.nation[b.state]] += b.capacity * inv.profitRing[(b.state * nT + t) * R + R - 1];
     }
-    for (let n = 0; n < nN; n++) B.profitRing.fill(start[n], n * 36, n * 36 + 36);
+    // a frozen start carries the nation's profit a month as the first year's accounts show it (startNations profitMonth,
+    // measured by tools/warmup.js on the written start); without it the start margins are the history
+    const sn = new Map((tables.startNations?.rows ?? []).map((r) => [r.id, r]));
+    for (let n = 0; n < nN; n++) {
+      const pm = sn.get(tables.nations.rows[n].id)?.profitMonth;
+      B.profitRing.fill(typeof pm === 'number' ? pm : start[n], n * 36, n * 36 + 36);
+    }
   }
   world.fin = { on: true };
   for (let n = 0; n < nN; n++) roomOf(world, n, tables);

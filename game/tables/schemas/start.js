@@ -55,6 +55,9 @@ export const startNations = {
     // outputWeek / revenueWeek: the 13-week averages of a week's value added and of the treasury's revenue at the freeze
     // (V3WAY-17DEC s.3); bonds.init starts outputYear / revenueYear at 52 x these, so week 0 reads correctly
     outputWeek: num0, revenueWeek: num0,
+    // profitMonth: the nation's monthly profit of non-plot buildings as the start's first months show it (tools/warmup.js
+    // measures it on the written start); banks.init fills the profit ring (confidence's profit surprise) with it
+    profitMonth: { type: 'number' },
     taxOn: { type: 'map', keys: TAX_KEYS, value: { type: 'int', min: 0, max: 1 } },
     taxRate: { type: 'map', keys: TAX_KEYS, value: { type: 'number', min: 0 } },
     bands: { type: 'map', keys: BAND_KEYS, value: { type: 'number', min: 0 } },

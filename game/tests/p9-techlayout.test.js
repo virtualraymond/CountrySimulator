@@ -7,10 +7,10 @@ import { crumbPush, crumbBack, MAX_CRUMB, trailRows, MAX_TRAIL } from '../ui/scr
 
 const rows = JSON.parse(readFileSync(new URL('../data/tables/techs.json', import.meta.url), 'utf8')).rows;
 
-test('L1: 124 nodes, no overlaps, every needs id is an edge, no edge goes right to left', () => {
+test('L1: 129 nodes, no overlaps, every needs id is an edge, no edge goes right to left', () => {
   const L = layoutTree(rows);
-  assert.equal(rows.length, 124);
-  assert.equal(L.nodes.length, 124);
+  assert.equal(rows.length, 129);
+  assert.equal(L.nodes.length, 129);
   assert.ok(L.nodes.every(Boolean));
   assert.deepEqual(overlaps(L.nodes), []);
   const want = rows.flatMap((r) => r.needs.map((n) => `${n}>${r.id}`)).sort();

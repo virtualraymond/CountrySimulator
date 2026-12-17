@@ -139,6 +139,9 @@ export function check(ctx, n, a) {
   }
   const F = ensureState(world);
   if (F.queue.filter((q) => q.nation === n).length >= SB.MAX_QUEUE) return 'full';
+  // the level limit: built levels, live sites and the projects already waiting in the queue all take room
+  if (!(a.type === rail.RAIL_TYPE && rail.linesOn(world, tables))
+    && investment.limitRoom(ctx, s, a.type) - investment.queuedLevels(ctx, s, a.type) + 1e-9 < (a.size ?? SB.DEFAULT_SIZE)) return 'no_room';
   if (!shareAllows(ctx, n, a.type)) return 'law_share';
   return null;
 }
@@ -240,6 +243,16 @@ export function startQueued(ctx, n, nextMonth, monthWeeks) {
   }
   const row = tables.buildings.rows[tables.buildings.index.get(q.type)];
   const weeks = investment.buildWeeks(investment.crewPerUnit(row));
+  if (q.ai !== 1 && !(q.leg >= 0)) {                       // the room may have been taken while it waited (private builds): fit it, or drop it
+    const fit = Math.floor(investment.limitRoom(ctx, q.state, q.type) + 1e-9);
+    if (fit < 1) {
+      F.queue.splice(at, 1);
+      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+        where: { state: q.state }, amount: q.size, because: [{ factor: 'no_room', value: 1 }] });
+      return;
+    }
+    if (fit < q.size) q.size = fit;
+  }
   const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
   if (!(size > 0)) { F.queue.splice(at, 1); return; }
   const cost = investment.projectCost(ctx, q.type, q.state, size);

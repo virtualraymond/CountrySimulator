@@ -1,5 +1,5 @@
 {
-  "about": "Tutorial chapter 3 set-up (specs/P9-screens.md s.11). Supply chains: a small steelworks in Jorosum with no iron in store, so its use line and the iron ceiling alert show. The frozen 1836 start already has a Jorosum steelworks (warm-up of 16 Dec 2026), so the set-up sets its levels to 5 instead of adding one.",
+  "about": "Tutorial chapter 3 set-up (specs/P9-screens.md s.11). Supply chains: a small steelworks in Jorosum with no iron in store, so its use line and the iron ceiling alert show. The frozen 1836 start has no Jorosum steelworks (the warm-up's sizing removed it), so the set-up adds one.",
   "nation": "cascoren",
   "map": "../data/aurelith",
   "tables": "data/tables",
@@ -9,8 +9,10 @@
   "start": {
     "buildings": [
       {
-        "op": "level",
+        "op": "add",
         "id": "jorosum:steelworks",
+        "type": "steelworks",
+        "state": "jorosum",
         "capacity": 5
       }
     ],

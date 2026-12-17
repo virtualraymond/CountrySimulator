@@ -1,0 +1,197 @@
+// Production-method groups (TECH-REWORK s.2): a building holds one active method per group.
+//   technique  : a row of the `methods` table (the building's recipe: inputs, outputs, staff)
+//   power, labour, secondary : rows of the `methodsteps` table; each carries `delta` = what it adds to (or removes from)
+//                the technique's recipe (inputs, outputs, staff; staff deltas are negative when workers go).
+// Effective recipe = technique + the deltas of the active steps. Gates (`gates: [{ group, min }]`, on a technique row or
+// a step row) say which other group's step must be at least `min` before this one may be chosen.
+//
+// building.method stays ONE string. Every group on its default step (power muscle, labour none, secondary none) is
+// just the technique id (the id of today), so start files, old saves and every method-id reader keep working. Any
+// other mix is `technique+step+step`, e.g. 'farm.crop_rotation+farm.power.horse+farm.labour.1'. The ids in a mix are
+// ordered by group (power, labour, secondary). Tables without `methodsteps` behave exactly as before.
+
+export const GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
+const STEP_GROUPS = ['power', 'labour', 'secondary'];
+export const SEP = '+';
+
+const cache = new WeakMap();
+
+/** index(tables) -> { steps: Map id -> row, byType: Map type -> { power: row[], labour: row[], secondary: row[] } (by step), alias: Map id -> row, tech: Map type -> technique rows (by order) } */
+function index(tables) {
+  let c = cache.get(tables);
+  if (c) return c;
+  c = { steps: new Map(), byType: new Map(), alias: new Map(), tech: new Map() };
+  for (const r of tables.methodsteps?.rows ?? []) {
+    if (r.group === 'alias') { c.alias.set(r.id, r); continue; }
+    c.steps.set(r.id, r);
+    let t = c.byType.get(r.building);
+    if (!t) c.byType.set(r.building, t = { power: [], labour: [], secondary: [] });
+    t[r.group]?.push(r);
+  }
+  for (const t of c.byType.values()) for (const g of STEP_GROUPS) t[g].sort((a, b) => a.step - b.step);
+  for (const r of tables.methods?.rows ?? []) {
+    if (!c.tech.has(r.building)) c.tech.set(r.building, []);
+    c.tech.get(r.building).push(r);
+  }
+  cache.set(tables, c);
+  return c;
+}
+
+/** hasSteps(tables, type) -> the building type has power, labour or secondary steps. */
+export const hasSteps = (tables, type) => !!tables.methodsteps && index(tables).byType.has(type);
+
+/** techOf(id) -> the technique id inside a method id (the id before the first '+'; an alias is resolved by partsOf). */
+export const techOf = (id) => (typeof id === 'string' ? id.split(SEP, 1)[0] : id);
+
+/** stepRow(tables, id) -> a methodsteps row (not an alias), or undefined. */
+export const stepRow = (tables, id) => index(tables).steps.get(id);
+
+/** stepsOf(tables, type, group) -> the group's step rows by step number ([] when the type has none). */
+export const stepsOf = (tables, type, group) => index(tables).byType.get(type)?.[group] ?? [];
+
+/** defaultStep(tables, type, group) -> the group's step-0 row (or its lowest step), or undefined. */
+export const defaultStep = (tables, type, group) => stepsOf(tables, type, group)[0];
+
+/** techniqueRow(tables, id) -> the methods row of a technique id, or undefined. */
+export const techniqueRow = (tables, id) => tables.methods?.rows[tables.methods.index.get(id)];
+
+/**
+ * partsOf(tables, id) -> { type, technique, power, labour, secondary } of ids ({ group: null } where the type has none)
+ * | null (an unknown id). Accepts a technique id, a mix id, or an old method id with an alias (migration: the alias row
+ * names the technique and steps today's method maps to; unnamed groups stay on their default).
+ */
+export function partsOf(tables, id) {
+  if (typeof id !== 'string') return null;
+  const c = index(tables);
+  const al = c.alias.get(id);
+  const bits = al ? al.parts : id.split(SEP);
+  const trow = techniqueRow(tables, bits[0]);
+  if (!trow) return null;
+  const type = trow.building, out = { type, technique: trow.id, power: null, labour: null, secondary: null };
+  for (const g of STEP_GROUPS) out[g] = defaultStep(tables, type, g)?.id ?? null;
+  for (let i = 1; i < bits.length; i++) {
+    const r = c.steps.get(bits[i]);
+    if (!r || r.building !== type) return null;
+    out[r.group] = r.id;
+  }
+  return out;
+}
+
+/** idOf(tables, parts) -> the method id of a mix: the technique id when every other group is on its default step. */
+export function idOf(tables, p) {
+  let id = p.technique;
+  for (const g of STEP_GROUPS) {
+    const r = p[g] ? stepRow(tables, p[g]) : null;
+    if (r && r.step > 0) id += SEP + r.id;
+  }
+  return id;
+}
+
+/** canonical(tables, id) -> the method id with aliases resolved and defaults dropped; null for an unknown id. */
+export function canonical(tables, id) {
+  const p = partsOf(tables, id);
+  return p ? idOf(tables, p) : null;
+}
+
+const stepNo = (tables, p, g) => (g === 'technique' ? techniqueRow(tables, p.technique)?.order ?? 0 : (p[g] ? stepRow(tables, p[g])?.step ?? 0 : 0));
+
+/**
+ * gateFailures(tables, parts) -> [{ by, group, min, have }]: every gate of the technique and the steps in `parts` that the
+ * other groups of `parts` do not reach. `by` is the row that is gated (its id and name), `group` the group that must be
+ * higher. Empty = a legal mix.
+ */
+export function gateFailures(tables, p) {
+  const out = [];
+  const rows = [techniqueRow(tables, p.technique)];
+  for (const g of STEP_GROUPS) if (p[g]) rows.push(stepRow(tables, p[g]));
+  for (const r of rows) {
+    for (const gt of r?.gates ?? []) {
+      const have = stepNo(tables, p, gt.group);
+      if (have < gt.min) out.push({ by: r, group: gt.group, min: gt.min, have });
+    }
+  }
+  return out;
+}
+
+/** stepName(tables, type, group, n) -> the display name of step n of a group ('Steam power'). */
+export const stepName = (tables, type, group, n) => stepsOf(tables, type, group).find((r) => r.step === n)?.name ?? `step ${n}`;
+
+/**
+ * gateText(tables, failure) -> 'needs Steam power here' (the lock reason UI shows): names the group's first step that
+ * reaches the gate.
+ */
+export function gateText(tables, f) {
+  const type = f.by.building;
+  const need = stepsOf(tables, type, f.group).find((r) => r.step >= f.min);
+  const label = need?.name ?? `${f.group} step ${f.min}`;
+  return `needs ${label} here`;
+}
+
+/** legalMixes(tables, type) -> every gate-legal parts record of the type (technique x power x labour x secondary). */
+export function legalMixes(tables, type) {
+  const c = index(tables), techs = c.tech.get(type) ?? [], st = c.byType.get(type);
+  const out = [];
+  const opts = (g) => (st?.[g]?.length ? st[g].map((r) => r.id) : [null]);
+  for (const t of techs) {
+    for (const pw of opts('power')) for (const lb of opts('labour')) for (const sc of opts('secondary')) {
+      const p = { type, technique: t.id, power: pw, labour: lb, secondary: sc };
+      if (!gateFailures(tables, p).length) out.push(p);
+    }
+  }
+  return out;
+}
+
+const addTo = (list, d, sign = 1) => {
+  for (const x of d ?? []) {
+    const key = x.good ?? x.profession, hit = list.find((y) => (y.good ?? y.profession) === key);
+    if (hit) hit.qty += sign * x.qty;
+    else list.push({ ...x, qty: sign * x.qty });
+  }
+};
+const clean = (list) => list.filter((x) => x.qty > 1e-9).map((x) => ({ ...x, qty: Math.round(x.qty * 1e6) / 1e6 }));
+
+/** composeRow(tables, id) -> a methods-shaped row { id, building, inputs, outputs, staff } of the effective recipe, or null. */
+export function composeRow(tables, id) {
+  const p = partsOf(tables, id);
+  if (!p) return null;
+  const t = techniqueRow(tables, p.technique);
+  const inputs = t.inputs.map((x) => ({ ...x })), outputs = t.outputs.map((x) => ({ ...x })), staff = t.staff.map((x) => ({ ...x }));
+  for (const g of STEP_GROUPS) {
+    const r = p[g] ? stepRow(tables, p[g]) : null;
+    if (!r?.delta) continue;
+    addTo(inputs, r.delta.inputs); addTo(outputs, r.delta.outputs); addTo(staff, r.delta.staff);
+  }
+  return { ...t, id: idOf(tables, p), inputs: clean(inputs), outputs: clean(outputs), staff: clean(staff) };
+}
+
+/**
+ * replacePart(tables, currentId, id) -> parts | null: what a switch order naming `id` means for a building now running
+ * `currentId`. A mix id or an old (alias) id is taken whole; a step id replaces that group's step; a technique id replaces
+ * the technique and keeps the steps. null = unknown, or for another building type.
+ */
+export function replacePart(tables, currentId, id) {
+  const cur = partsOf(tables, currentId);
+  if (!cur || typeof id !== 'string') return null;
+  const c = index(tables);
+  let p;
+  if (id.includes(SEP) || c.alias.has(id)) p = partsOf(tables, id);
+  else if (c.steps.has(id)) { const r = c.steps.get(id); p = { ...cur, [r.group]: r.id }; if (r.building !== cur.type) return null; }
+  else if (techniqueRow(tables, id)) p = { ...cur, technique: id };
+  else return null;
+  return p && p.type === cur.type ? p : null;
+}
+
+/**
+ * needsRiver(tables, id) -> the mix id uses a row flagged `river` (a water wheel, a water-turbine station): it runs only in a
+ * state with a river. hasRiver(tables, s) -> state s (dense index) has a river (the states table's `river`).
+ */
+export function needsRiver(tables, id) {
+  const p = partsOf(tables, id);
+  if (!p) return false;
+  if (techniqueRow(tables, p.technique)?.river) return true;
+  return STEP_GROUPS.some((g) => (p[g] ? stepRow(tables, p[g])?.river === true : false));
+}
+export const hasRiver = (tables, s) => !!tables.states?.rows?.[s]?.river;
+
+/** techId(tables, id) -> the technique (methods row id) a method id runs; the id itself when it names no known mix. */
+export const techId = (tables, id) => partsOf(tables, id)?.technique ?? id;

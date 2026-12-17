@@ -3,7 +3,7 @@
 import { labourParams, DEP, P10, stapleGood } from '../core/labour/params.js';
 import { plotWorkers, effLand } from '../core/labour/plots.js';
 import { wageWeek } from '../core/labour/market.js';
-import { recipeOf, rampMonths } from '../core/production.js';
+import { recipeOf, recipeById, rampMonths } from '../core/production.js';
 import { equipBill } from '../core/finance/investment.js';
 import { staffNumbers } from './explain/staff.js';
 import { piWeek } from '../core/labour/params.js';
@@ -97,7 +97,12 @@ function wageOfStaff(w, t, bd) {
   return tot;
 }
 
-/** methodExtras(env, bd, cards) -> adds equipBill, equipCost, rampMonths, breakEven to each non-current card (mutates). */
+/**
+ * methodExtras(env, bd, cards) -> adds equipBill, equipCost, rampMonths, breakEven to each non-current card (mutates).
+ * card.unskilled (a card that saves workers: labour steps, and technique steps that need fewer hands) = the break-even
+ * wage of the profession it saves most, at LOCAL prices: the weekly wage at which the card's mix and the active mix earn
+ * the same with every other price and wage as now. { prof, wStar, wageNow, pays }: it pays when the wage is above wStar.
+ */
 export function methodExtras(env, bd, cards, rows) {
   const w = env.sim.world, t = env.sim.tables, s = bd.state, nG = w.dims.nGoods, n = w.states.nation[s];
   const row = t.buildings?.rows[t.buildings.index.get(bd.type)];
@@ -107,13 +112,21 @@ export function methodExtras(env, bd, cards, rows) {
     const id = recipeOf(t, o).id; total += o.capacity; by.set(id, (by.get(id) ?? 0) + o.capacity);
   }
   const cap = bd.capacity, cur = cards.find((c) => c.current);
+  const recipeFor = (c) => recipeById(t, c.mix ?? c.id) ?? recipeOf(t, { type: bd.type, method: c.id });
   for (const c of cards) {
-    const k = total > 0 ? (by.get(recipeOf(t, { type: bd.type, method: c.id }).id) ?? 0) / total : 0;
+    const k = total > 0 ? (by.get(recipeFor(c).id) ?? 0) / total : 0;
     c.knowHow = k; c.rampMonths = rampMonths(k);
     if (c.current) continue;
-    const bill = row ? equipBill(t, row, c.id).map((x) => ({ good: x.id, qty: x.q * cap, cost: x.q * cap * w.markets.price[s * nG + x.g] })) : [];
+    const bill = row ? equipBill(t, row, c.mix ?? c.id, bd.method).map((x) => ({ good: x.id, qty: x.q * cap, cost: x.q * cap * w.markets.price[s * nG + x.g] })) : [];
     c.equip = bill; c.equipCost = bill.reduce((a, x) => a + x.cost, 0);
     if (!cur) continue;
+    const saved = Object.entries(c.staffDelta ?? {}).filter(([, d]) => d < -1e-9).sort((a, b) => a[1] - b[1])[0];
+    if (saved) {
+      const pid = t.professions.index.get(saved[0]), wU = pid === undefined ? 0 : wageWeek(w, t, s, pid);
+      const rest = (x) => x.inputCost + x.upkeep + x.wages - (x.staff[saved[0]] ?? 0) * wU - x.revenue;   // costs but the unskilled wage, less revenue
+      const dL = (cur.staff[saved[0]] ?? 0) - (c.staff[saved[0]] ?? 0);
+      if (dL > 1e-9 && wU > 0) { const wStar = (rest(c) - rest(cur)) / dL; c.unskilled = { prof: saved[0], wStar, wageNow: wU, pays: wU >= wStar }; }
+    }
     // profit at a wage level f x today's: fixed - f x wages, where fixed = revenue - inputs - upkeep (wages are the only part that moves)
     const wC = cur.wages, wM = c.wages, fixedM = c.profit + c.wages, fixedC = cur.profit + cur.wages;
     const staffC = Object.values(cur.staff).reduce((x, y) => x + y, 0), wavg = staffC > 0 ? wC / staffC : 0;

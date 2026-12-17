@@ -1,7 +1,9 @@
 // Construction strip under the clock (Victoria 3's construction widget below the time controls): two rows, government and
 // private. Each row: its kind, the number of projects under way, then one building icon per project with a progress bar
-// (amber when stalled), government waiting projects after them (hatched), and "+N" for what does not fit. A click opens
-// the Construction queue panel (works.js). Reads the worksQueue detail once a week and patches in place (morph.js).
+// (amber when stalled), government waiting projects after them (hatched), and "+N": on the government row every project
+// waiting in the queue, orders just sent included (they show at once, even paused); on the private row what does not fit.
+// A click opens the Construction queue panel (works.js). Reads the worksQueue detail once a week and patches in place
+// (morph.js); build orders sent in between come from the bus ('command').
 import { esc } from '../kit/html.js';
 import { num, pct } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
@@ -20,7 +22,8 @@ function tileHtml(tables, p, waiting) {
   const shorts = (p.shortages ?? []).map(g => goodName(tables, g));
   const stall = !waiting && (p.stalled || shorts.length > 0);
   const f = waiting || p.work == null ? 0 : Math.max(0, Math.min(1, p.work));
-  const tip = waiting ? `${name}: waiting for the construction budget`
+  const tip = p.sent ? `${name}: just ordered, joins the construction queue when the next week runs`
+    : waiting ? `${name}: waiting for the construction budget`
     : `${name}: ${pct(f)} built${stall ? ', stalled' + (shorts.length ? ': waiting for ' + shorts.join(', ') : '') : p.weeksLeft != null ? `, ${num(p.weeksLeft)} wk left` : ''}`;
   return `<span class="cb-t${stall ? ' st' : ''}${waiting ? ' wt' : ''}" title="${esc(tip)}">${icon(buildingIcon(p.type), { size: 30 })}`
     + `${stall ? `<span class="cb-w">${icon('warning', { size: 11 })}</span>` : ''}<i><b style="width:${(f * 100).toFixed(0)}%"></b></i></span>`;
@@ -32,21 +35,23 @@ function rowHtml(tables, kind, sites, waiting = []) {
   const shown = all.slice(0, MAX_TILES), more = all.length - shown.length;
   const label = kind === 'gov' ? 'Government construction' : 'Private construction';
   const head = kind === 'gov'
-    ? `${label}: ${sites.length} under way, ${waiting.length} waiting for the budget`
+    ? `${label}: ${sites.length} under way, ${waiting.length} queued`
     : `${label}: investors have ${sites.length} project${sites.length === 1 ? '' : 's'} under way`;
   return `<div class="cb-r" data-kind="${kind}">
-    <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? 'crown' : 'coin', { size: 18, label })}<b>${num(sites.length)}</b>${kind === 'gov' && waiting.length ? `<small>+${num(waiting.length)}</small>` : ''}</span>
+    <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? 'crown' : 'coin', { size: 18, label })}<b>${num(sites.length)}</b></span>
     <span class="cb-s">${shown.length ? shown.map(([p, w]) => tileHtml(tables, p, w)).join('') : `<em>${kind === 'gov' ? 'Nothing queued' : 'Investors are building nothing'}</em>`}</span>
-    <span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span></div>`;
+    ${kind === 'gov' && waiting.length
+    ? `<span class="cb-m" title="${esc(`${waiting.length} project${waiting.length === 1 ? '' : 's'} queued${more ? `, ${more} not shown` : ''}`)}">+${num(waiting.length)}</span>`
+    : `<span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span>`}</div>`;
 }
 
-/** conbarHtml(ctx, q) -> the strip; '' until the first reply. q is the worksQueue detail. */
-export function conbarHtml(ctx, q) {
+/** conbarHtml(ctx, q, sent) -> the strip; '' until the first reply. q is the worksQueue detail; sent: build orders not yet in it. */
+export function conbarHtml(ctx, q, sent = []) {
   if (!q) return '';
   const tables = ctx.tables, sites = q.sites ?? [];
   const gov = sites.filter(s => s.public);
   const priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
-  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, q.queue ?? [])}${rowHtml(tables, 'priv', priv)}</div>`;
+  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent])}${rowHtml(tables, 'priv', priv)}</div>`;
 }
 
 const CSS = `
@@ -76,14 +81,21 @@ function injectCss() {
 }
 
 // ---- the slot
-let el = null, C = null, data = null, fetchedWeek, request = 0;
-const paint = () => { if (el && C) morph(el, conbarHtml(C, data)); };
+let el = null, C = null, data = null, fetchedWeek, request = 0, offCmd = null;
+let sent = [];   // build orders sent since the reply was asked for: { type, state, size, sent: true, week }
+const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent)); };
+const onCommand = (c) => {
+  if (c?.kind !== 'state_build' || !c.args?.type) return;
+  sent.push({ type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
+  paint();
+};
 
 async function refresh() {
   const token = ++request;
   try {
-    const next = await C.detail('worksQueue', null, {});
+    const asked = fetchedWeek, next = await C.detail('worksQueue', null, {});
     if (token !== request || !el) return;
+    sent = sent.filter(x => x.week === asked);   // orders from earlier weeks are in the reply now
     data = next; paint();
   } catch { /* not there yet */ }
 }
@@ -91,12 +103,13 @@ const key = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closes
 
 export function mount(target, ctx) {
   injectCss();
-  el = target; C = ctx; data = null; fetchedWeek = undefined;
+  el = target; C = ctx; data = null; fetchedWeek = undefined; sent = [];
   el.addEventListener('keydown', key);
+  offCmd = ctx.bus?.on?.('command', onCommand) ?? null;
 }
 export function update(snap, ctx) {
   if (!el) return;
   C = ctx;
   if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
 }
-export function unmount() { request++; el?.removeEventListener('keydown', key); if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { request++; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); if (el) el.innerHTML = ''; el = null; C = null; }

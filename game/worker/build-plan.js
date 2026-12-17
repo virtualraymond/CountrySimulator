@@ -7,7 +7,7 @@ import { levelOf, bufferOf, capOf } from '../core/fiscal/budget.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
-import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom } from '../core/finance/investment.js';
+import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
 
@@ -31,7 +31,7 @@ export function investorView(sim, me, type) {
     if (w.states.nation[s] !== me) continue;
     const st = tables.states.rows[s];
     const cap = levelLimit(tables, { type, state: s });
-    const room = limitRoom(ctx, s, type);
+    const room = limitRoom(ctx, s, type) - queuedLevels(ctx, s, type);   // waiting state projects take room too
     const dep = lim?.[0] === 'dep' ? (st.deposits ?? []).find((d) => d.good === lim[1]) ?? null : null;
     const c = all.find((x) => x.state === s) ?? null;
     let hold = null, u = null, pl = null;

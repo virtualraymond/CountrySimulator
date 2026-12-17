@@ -2,6 +2,7 @@
 
 import { listServices } from '../state.js';
 import { unemployment } from '../people.js';
+import { techId } from '../pm.js';
 
 export const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 
@@ -91,7 +92,7 @@ export function mainGood(tables, b) {
   const row = t === undefined ? null : tables.buildings.rows[t];
   let id = row?.output ?? null;
   if (!id && tables.methods) {
-    const mi = typeof b.method === 'number' ? b.method : tables.methods.index?.get(b.method);
+    const mi = typeof b.method === 'number' ? b.method : tables.methods.index?.get(techId(tables, b.method));
     id = tables.methods.rows[mi]?.outputs?.[0]?.good ?? null;
   }
   const g = id ? tables.goods.index.get(id) : undefined;

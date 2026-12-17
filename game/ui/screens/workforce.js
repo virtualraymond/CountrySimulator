@@ -61,9 +61,9 @@ export function shortages(rows, open, jobless, statik, own, names, nP) {
 
 function shortHtml(list) {
   if (!list?.length) return '';
-  return `<div class="wf-short">${list.map((x) => `<p class="tn tn-warn">${icon('warning')}<b>Short of ${esc(x.name)}:</b> ${esc(kHeads(x.open))} jobs open against ${esc(kHeads(x.jobless ?? 0))} unemployed in your states (most in ${esc(x.atName)}). `
+  return `<div class="wf-short">${list.map((x) => `<p class="tn tn-warn">${icon('warning')}<span class="wf-sh-t"><b>Short of ${esc(x.name)}:</b> ${esc(kHeads(x.open))} jobs open against ${esc(kHeads(x.jobless ?? 0))} unemployed in your states (most in ${esc(x.atName)}). `
     + (x.near ? `Nearest unemployed ${esc(x.name)}: ${esc(x.near.name)}, ${x.near.hops === 1 ? 'next door' : `${x.near.hops} states away`} (${esc(kHeads(x.near.jobless))} unemployed).` : `No unemployed ${esc(x.name)} anywhere on the continent.`)
-    + ` <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}'>${icon('map')}See unemployed ${esc(x.name)} on the map</button></p>`).join('')}</div>`;
+    + `</span><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}'>${icon('map')}See unemployed ${esc(x.name)} on the map</button></p>`).join('')}</div>`;
 }
 
 /** workforceModel(tables, snap, statik, me, state) -> rows of the table plus the state the wage columns show. */
@@ -131,11 +131,11 @@ const plotSu = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${
 function extraLine(r, model, cols) {
   const sid = model.stateIds[model.at] ?? '';
   if (r.id === 'cottagers') {
-    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}">${icon('info')}Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils (rule of 16 Dec 2026). Farm buildings they invest in show on each state's Buildings list.</td></tr>`;
+    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}" class="wf-note" title="Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.">${icon('info')}Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils (rule of 16 Dec 2026). Farm buildings they invest in show on each state's Buildings list.</td></tr>`;
   }
   if (r.id === 'servants') {
     const fh = model.rows.find((q) => q.id === 'farmhands');
-    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}">${icon('info')}Servants work for Aristocrats, Capitalists and well-off pops. Wage ${value(r.wage, 'money', { explain: `wage:${sid}:${r.p}` })} a week against Farm Laborers ${value(fh?.wage, 'money', { explain: fh ? `wage:${sid}:${fh.p}` : null })}</td></tr>`;
+    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}" class="wf-note" title="Servants work for Aristocrats, Capitalists and well-off pops.">${icon('info')}Servants work for Aristocrats, Capitalists and well-off pops. Wage ${value(r.wage, 'money', { explain: `wage:${sid}:${r.p}` })} a week against Farm Laborers ${value(fh?.wage, 'money', { explain: fh ? `wage:${sid}:${fh.p}` : null })}</td></tr>`;
   }
   return '';
 }
@@ -262,7 +262,8 @@ export function workforceHtml(model, open = new Set(), sort = null, info = new M
 const WF_CSS = `
 .wf-wrap { overflow-x: auto; container-type: inline-size; }
 .wf-wrap table.wf th, .wf-wrap table.wf td { padding-left: 6px; padding-right: 6px; } .wf-wrap table.wf th { white-space: normal; line-height: 1.15; }
-.wf-short p { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.wf-short p { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; } .wf-short .wf-sh-t { flex: 1 1 320px; min-width: 0; } .wf-short p > button { flex: none; }
+.wf-wrap table.kt.wf td.wf-note[colspan] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }   /* the explanation stays one line; its cell title holds the rest */
 table.kt.wf thead th { top: 0; background-color: #2b312f; }
 table.kt.wf tbody th { position: static; }
 @container (max-width: 1280px) {

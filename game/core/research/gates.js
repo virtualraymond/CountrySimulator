@@ -6,6 +6,8 @@
 // taxes follow fiscal.testTech (P5-budget: head, land, duty open; profit, income closed until a scenario opens them),
 // the central-bank tools stay closed (centralbank.hasTech, P3 unchanged).
 
+import { partsOf, stepRow, gateFailures, gateText, techniqueRow, needsRiver, hasRiver } from '../pm.js';
+
 export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);
 /** Tech each tax needs (P6-research s.6 / tech_tree S-AD1, T-28, T-36, T-42); drawback rides with duty. */
 export const TAX_TECH = Object.freeze({ head: 'S-AD1', land: 'S-AD1', duty: 'T-28', drawback: 'T-28', profit: 'T-36', income: 'T-42' });
@@ -34,6 +36,35 @@ export function methodOpen(world, tables, n, m) {
   if (row.openTech) return false;
   if (row.start) return true;
   return (row.needs ?? []).every((t) => knows(world, tables, n, t));
+}
+
+/** stepOpen(world, tables, n, step) -> a methodsteps row is open: not openTech, and (start, or every needs known). */
+export function stepOpen(world, tables, n, step) {
+  if (!tables.techs) return true;
+  if (!step || step.openTech) return false;
+  if (step.start) return true;
+  return (step.needs ?? []).every((t) => knows(world, tables, n, t));
+}
+
+/**
+ * mixLock(world, tables, n, id) -> null when nation n may run the method mix `id` (a technique id, a mix id, or an old id
+ * with an alias), else { code, text, group }: 'unknown', 'tech' (a technique or step not yet known: text names it) or 'gate'
+ * (a group must reach a higher step first: "needs Steam engine here"; core/pm.js) or 'river' (a water wheel or turbine in a
+ * state with no river; only when `state`, the building's dense state index, is given). One rule for every chooser: owners,
+ * the set_method command, the AI and the building page's lock reason.
+ */
+export function mixLock(world, tables, n, id, state) {
+  const p = partsOf(tables, id);
+  if (!p) return { code: 'unknown', text: 'unknown method', group: null };
+  if (!methodOpen(world, tables, n, p.technique)) return { code: 'tech', text: `needs ${techniqueRow(tables, p.technique)?.needsText ?? 'a technology'}`, group: 'technique' };
+  for (const g of ['power', 'labour', 'secondary']) {
+    const r = p[g] ? stepRow(tables, p[g]) : null;
+    if (r && !stepOpen(world, tables, n, r)) return { code: 'tech', text: `needs ${r.needsText ?? 'a technology'}`, group: g };
+  }
+  const bad = gateFailures(tables, p);
+  if (bad.length) return { code: 'gate', text: gateText(tables, bad[0]), group: bad[0].group };
+  if (state != null && needsRiver(tables, id) && !hasRiver(tables, state)) return { code: 'river', text: 'needs a river in the state', group: 'power' };
+  return null;
 }
 
 /** bestMethod(world, tables, n, type) -> methods index of the open method of building type `type` with the highest order, or -1. */

@@ -1,0 +1,40 @@
+// State construction and the level limit (17 Dec 2026): projects waiting in the construction queue take room, so the
+// player cannot queue more levels than a state has room for (core/fiscal/statebuild.js check -> 'no_room';
+// investment.queuedLevels). Light: the Aurelith start, no weeks run.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { dateOf } from '../core/state.js';
+import { createSim } from '../core/tick.js';
+import { COMMANDS } from '../core/fiscal/index.js';
+import { limitRoom, queuedLevels } from '../core/finance/investment.js';
+
+const FULL = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
+const { tables } = await loadTables(FULL);
+
+test('queued levels use up the room; the order past it is refused with no_room', () => {
+  const sim = createSim({ tables, tablesHash: 'h', seed: 'room', startYear: 1836 });
+  const w = sim.world, alerts = [];
+  const ctx = { world: w, tables, rng: sim.rng, date: dateOf(3, w.startYear), scratch: {}, issue() {}, reason() {}, alert(a) { alerts.push(a); } };
+  // a state of nation 0 with a little room for a limited type the state may build now
+  let pick = null;
+  for (const type of ['farm', 'logging_camp', 'coal_mine', 'iron_mine']) {
+    if (!tables.buildings.index.has(type)) continue;
+    for (let s = 0; s < w.dims.nStates && !pick; s++) {
+      if (w.states.nation[s] !== 0) continue;
+      const room = Math.floor(limitRoom(ctx, s, type) + 1e-9);
+      if (room >= 1 && room <= 6) pick = { type, s, room };
+    }
+    if (pick) break;
+  }
+  assert.ok(pick, 'a state with 1-6 levels of room');
+  const nation = tables.nations.rows[0].id, state = tables.states.rows[pick.s].id;
+  const send = (size) => COMMANDS.state_build(ctx, { kind: 'state_build', nation, args: { type: pick.type, state, size } });
+  const rejected = () => alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code);
+  for (let i = 0; i < pick.room; i++) send(1);
+  if (rejected().length) return;   // another rule (law share, tech) stops this type here: nothing to check
+  assert.equal(queuedLevels(ctx, pick.s, pick.type), pick.room);
+  send(1);
+  assert.deepEqual(rejected(), ['no_room']);
+  assert.equal(queuedLevels(ctx, pick.s, pick.type), pick.room);
+});

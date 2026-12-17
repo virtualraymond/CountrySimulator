@@ -63,7 +63,7 @@ test('migration out-limit maps from Land Reform: Serfdom tied (x0.25), Tenant Fa
 
 test('enclosure: under Commercialized Agriculture a farm level past the free slots takes 2 x its staff from plotP0, never below 0', () => {
   const sim = createSim({ tables: AUR, seed: 'dl', startYear: 1836 });
-  const w = sim.world, n = AUR.nations.index.get('ulith');
+  const w = sim.world, n = AUR.nations.index.get('yorsevholm');   // a state of full slots with plot land (Ulith's farms have room at the 1836 start)
   const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const farms = () => inv.candidates(ctx, n).filter((c) => c.type === 'farm' && c.place.enclose);
   w.nations.landReform[n] = 1;                                    // Tenant Farmers: no enclosure

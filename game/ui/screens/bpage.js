@@ -114,6 +114,8 @@ export function methodSlotsHtml(tables, site, rec) {
   const ms = methodRows(tables, site.type);
   if (!ms.length) return '';
   const active = ms.find((m) => m.id === site.methodId) ?? ms[0];
+  const groups = rec?.methods?.groups ?? [];
+  if (groups.some((g) => g.group !== 'technique')) return groupSlotsHtml(tables, site, rec, groups);   // TECH-REWORK s.2: one slot per group
   const cards = rec?.methods?.cards ?? [];
   const locked = cards.filter((c) => !c.open && !c.current);
   const more = ms.length - 1;
@@ -178,6 +180,22 @@ export function tabHtml(tab, ctx) {
   return `<section class="bp-sec bp-tabs"><div class="bp-tabbar" role="tablist">${TABS.map(([k, label, ic]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic, { size: 14 })}${label}</button>`).join('')}</div><div class="bp-tabbody">${body}</div></section>`;
 }
 
+/** lockTextOf(card) -> why a card cannot be chosen now: the technology it needs, or the group step a gate names ("needs Steam engine here"); '' when open. */
+export const lockTextOf = (c) => (c.open || c.current ? '' : c.lock?.code === 'gate' ? c.lock.text : c.lock?.text ?? `needs ${c.needsText ?? ''}`);
+
+/** groupSlotsHtml(tables, site, rec, groups) -> one slot per method group (technique, power, labour saving, secondary): the active option, and the next locked one with its reason. */
+function groupSlotsHtml(tables, site, rec, groups) {
+  const slots = groups.map((g) => {
+    const on = g.cards.find((c) => c.current) ?? g.cards[0], next = g.cards.find((c) => !c.current && !c.open && c.step > on.step) ?? g.cards.find((c) => !c.current && !c.open);
+    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === on.id) ?? on) : 'gear-run';
+    return `<button type="button" class="bp-slot on" data-compare="1" title="${esc(`${g.label}: ${on.name}`)}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
+      + (next ? `<em title="${esc(next.name)}">${icon('lock', { size: 11 })}${esc(next.name)} ${esc(lockTextOf(next))}</em>` : `<em>${icon('check', { size: 11 })}active</em>`) + '</span></button>';
+  });
+  const locked = groups.reduce((a, g) => a + g.cards.filter((c) => !c.open && !c.current).length, 0), total = groups.reduce((a, g) => a + g.cards.length, 0);
+  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${slots.join('')}</div>`
+    + `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(total)} methods</button>${locked ? ` <small>${num(locked)} locked</small>` : ''}</p></section>`;
+}
+
 // ---------------------------------------------------------------- the method comparison
 
 /** predictCard(card, cur, store, tables, site, lvl) -> the V3-style prediction for switching to `card`:
@@ -222,28 +240,34 @@ export function predictHtml(p, tables) {
 export function compareHtml({ rec, tables, site, store, me }) {
   const mc = rec?.methods;
   if (!mc?.cards?.length) return `<section class="bp-sec"><h3>${icon('scales', { size: 16 })}Compare methods</h3><p class="na">${icon('info')}This building has a single production method.</p></section>`;
-  const cur = mc.cards.find((c) => c.current) ?? mc.cards[0], info = goodsInfo(store, tables, site);
+  const groups = mc.groups?.length ? mc.groups : [{ group: 'technique', label: 'Technique', cards: mc.cards }];
+  const all = groups.flatMap((g) => g.cards);
+  const cur = all.find((c) => c.current) ?? mc.cards[0], info = goodsInfo(store, tables, site);
   const lvl = rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels);
   const sid = site.stateId, techName = (x) => tables?.techs?.rows?.find((r) => r.id === x)?.name ?? x;
   const why = mc.canSwitch ? (mc.lockLeft > 0 ? `Changed recently: the next change is allowed in ${num(mc.lockLeft)} weeks.` : '')
     : 'Private owners run this building and keep its production method. You can switch state-owned buildings, or any building under a Command Economy.';
-  const rows = mc.cards.map((c) => {
+  const rowOf = (c) => {
     const dP = c.profit - cur.profit;
     const chipOf = (x) => { const g = info(x.good); return `<span class="cp-g">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 14 })}${esc(num1((x.qty ?? 0) / lvl))}${x.good.startsWith('service:') ? '' : ` ${priceChip(g.price, g.base, { good: x.good, name: goodName(tables, x.good), explain: priceId(sid, x.good), open: false, icon: false })}`}</span>`; };
     const outs = c.outputs.map(chipOf).join(' '), ins = c.inputs.length ? c.inputs.map(chipOf).join(' ') : '<span class="na">no inputs</span>';
     const heads = Object.values(c.staff).reduce((a, x) => a + x, 0) / lvl;
     const be = c.breakEven;
-    const brk = c.current ? '' : be?.any === 'always' ? `<span class="rt-up" title="Earns more than the active method at every wage level, at today's prices">${ARROW.up} better at any wage</span>`
+    const un = c.unskilled;
+    const brk = c.current ? '' : un ? `<span class="${un.pays ? 'rt-up' : 'rt-down'}" title="Saves ${esc(un.prof)}: it pays when their weekly wage is above ${esc(money(un.wStar))} (now ${esc(money(un.wageNow))}), at today's prices.">${un.pays ? ARROW.up : ARROW.down} ${esc(money(un.wStar))}<small> better above</small></span>`
+      : be?.any === 'always' ? `<span class="rt-up" title="Earns more than the active method at every wage level, at today's prices">${ARROW.up} better at any wage</span>`
       : be?.any === 'never' ? `<span class="rt-down" title="Earns less than the active method at every wage level, at today's prices">${ARROW.down} never better</span>`
         : be ? `<span class="${be.pays ? 'rt-up' : 'rt-down'}" title="The wage level at which this method and the active one earn the same at today's prices. Pays ${be.side === 'below' ? 'below' : 'above'} it. Wage now ${esc(money(be.wageNow))}.">${be.pays ? ARROW.up : ARROW.down} ${esc(money(be.wage))}<small>${be.side === 'below' ? ' worse above' : ' better above'}</small></span>` : '';
-    const lock = !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(c.needsText)}</span>` : '';
+    const lock = !c.open && !c.current && c.lock?.code === 'gate' ? `<span class="cp-lock">${icon('lock', { size: 12 })}${esc(c.lock.text)}</span>`
+      : !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(c.needsText)}</span>` : '';
     const sw = c.current ? `<span class="cp-now">${icon('check', { size: 12 })}active</span>`
       : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="The equipment bill ${esc(money(c.equipCost ?? 0))} is bought from the market, then output ramps from 50% to full over ${esc(num(c.rampMonths ?? 12, 1))} months.">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))} · ${esc(num(c.rampMonths ?? 12, 0))} mo</button>` : '';
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
       + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
       + `<div class="cp-2"><span class="cp-io">${outs} <i>←</i> ${ins}</span><span class="cp-x" title="Staff per level">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>${lock}${sw}</div></div>`;
-  }).join('');
+  };
+  const rows = groups.map((g) => (groups.length > 1 ? `<h4 class="cp-grp">${esc(g.label)}</h4>` : '') + g.cards.map(rowOf).join('')).join('');
   return `<section class="bp-sec bp-cmp"><h3>${icon('scales', { size: 16 })}Compare methods<small>per level a week · profit is for the whole building at today's prices</small><button type="button" class="bp-x" data-compare="0" title="Back to the building" aria-label="close the comparison">${icon('cross', { size: 14 })}</button></h3>`
     + `<div class="cp-head"><span>Method · output ← inputs · staff</span><span>Profit/wk</span><span>Δ vs active</span><span>Break-even wage</span></div>${rows}`
     + (why ? `<p class="bp-note">${icon('lock')}${esc(why)}</p>` : '') + `<p class="bp-note">${icon('info')}Hover a method for what switching would do; click it to pin the card. ${esc(rampNote)}</p></section>`;
@@ -300,7 +324,8 @@ export function createPage() {
   function showCard(row, pin) {
     const { site } = find(); const mc = rec?.methods;
     if (!site || !mc) return;
-    const c = mc.cards.find((x) => x.id === row.dataset.card), cur = mc.cards.find((x) => x.current) ?? mc.cards[0];
+    const all = (mc.groups?.length ? mc.groups.flatMap((g) => g.cards) : mc.cards);
+    const c = all.find((x) => x.id === row.dataset.card), cur = all.find((x) => x.current) ?? mc.cards[0];
     if (!c || c.current) return hideCard();
     hideCard();
     const box = document.createElement('div'); box.className = `bp-pred${pin ? ' pinned' : ''}`;
@@ -333,8 +358,8 @@ export function createPage() {
   };
   const switchMethod = (btn) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = rec?.methods?.cards?.find((x) => x.id === method), bname = typeName(ctx.tables, rb.type);
-    const go = () => { pending = method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
+    const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method), bname = typeName(ctx.tables, rb.type);
+    const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
       body: `<p>${icon('wrench')}The ${esc(bname)} retools: the equipment bill ${esc(money(c?.equipCost ?? 0))} is bought from the market, then its output starts at 50% and climbs to 100% over ${esc(num(c?.rampMonths ?? 12, 1))} months while inputs are still bought in full.</p>`
         + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks.</p>`,

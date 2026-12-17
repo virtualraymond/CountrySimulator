@@ -46,7 +46,7 @@ function techcost(env, args, id) {
   const c = costOf(w, t, n, tt, dateOf(w.week, w.startYear).year);
   const early = base * (c.early - 1), disc = Math.min(0.70, c.dExp + c.dSpr), cut = base * c.early * disc;
   const shareExp = c.dExp + c.dSpr > 0 ? c.dExp / (c.dExp + c.dSpr) : 0;
-  const parts = [line('base', 'Base cost (Era × modifiers)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
+  const parts = [line('base', 'Base cost (Era)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
     line('exp', 'Experience: our buildings that use it', 'gear-run', -cut * shareExp), line('spread', 'Spread from nations that know it', 'diplomacy', -cut * (1 - shareExp))];
   const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
   const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),

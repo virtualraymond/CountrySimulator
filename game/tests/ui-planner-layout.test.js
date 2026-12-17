@@ -1,7 +1,7 @@
 // Construction screen: the pure HTML builders (picker, state rows, queue). No DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plannerHtml, stateRows, pickerHtml, queueHtml } from '../ui/screens/planner.js';
+import { plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels } from '../ui/screens/planner.js';
 
 const tables = {
   states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar' }, { id: 'd', name: 'Dune' }] },
@@ -79,12 +79,29 @@ test('room shows whole levels and the balance sits on one bar', () => {
   assert.match(html, /pn-ret ok/);
 });
 
-test('picker: groups, site badge, locked tile greyed with its tech', () => {
+test('picker: a tab per group (the chosen building\'s open), site badge, cost, locked card greyed with its tech', () => {
   const html = pickerHtml(ctx);
-  assert.match(html, /<h3[^>]*>Land<\/h3>/);
+  assert.match(html, /class="pn-ptab on" data-ptab="Land"/);
+  assert.match(html, /data-ptab="Industry"/);
   assert.match(html, /pn-tile on/);
-  assert.match(html, /pn-badge" title="2 built">2</);
-  assert.match(html, /pn-tile locked[^>]*title="Needs Steam/);
+  assert.match(html, /pn-badge" title="2 levels built">2</);
+  assert.match(html, /class="pn-tc"[^>]*>.*data-ic="crane".*£600<\/span>/);
+  assert.doesNotMatch(html, /Mill/);                                    // other tabs' cards stay hidden
+  assert.match(pickerHtml(ctx, { ptab: 'Industry' }), /pn-tile locked[^>]*title="Needs Steam/);  // Victoria 3's second count, top right: levels queued or under construction (queue + sites + this week's orders)
+  const busy = busyLevels({ queue: [{ type: ctx.args.type, size: 2 }], sites: [{ type: ctx.args.type, size: 1 }] }, ctx.args.type, { a: 1 });
+  assert.match(pickerHtml(ctx, {}, busy), /pn-badge bz" title="4 levels queued or under construction">4</);
+});
+
+test('Build is one click: a square + button, no confirm dialog', () => {
+  const html = plannerHtml(ctx, q, view);
+  assert.match(html, /data-build="b"[^>]*>\+<\/button>/);
+  assert.match(html, /\(Build All\) Queue 1 level in every state with room/);
+  assert.match(html, /Select in which <b>State<\/b> to build <span class="pn-what">Grain farm/);
+  assert.match(plannerHtml(ctx, q, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+2</);
+  // the +N keeps counting after the week runs: levels waiting in the queue and under construction add to the ones just ordered
+  const q2 = { ...q, states: q.states.map(s => s.state === 'b' ? { ...s, queued: 3, building: 1 } : s) };
+  assert.match(plannerHtml(ctx, q2, view), /pn-sent[^>]*>\+4</);
+  assert.match(plannerHtml(ctx, q2, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+6</);
 });
 
 test('no type: picker and the prompt', () => {

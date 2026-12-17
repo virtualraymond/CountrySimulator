@@ -21,7 +21,7 @@ import { tone } from '../kit/tone.js';
 import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeCurveDown, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
-import { TIER, MOD } from '../../core/research/tree.js';
+import { TIER } from '../../core/research/tree.js';
 import { openDialog } from '../kit/dialog.js';
 
 export const id = 'techtree';
@@ -127,7 +127,7 @@ const CSS = `
   box-shadow: 0 3px 8px #000c, inset 0 1px 0 #ffffff14; font-size: 11.5px; line-height: 1.2; transition: opacity .12s; }
 .tt-node .tt-med { width: 40px; height: 40px; }
 .tt-node .tt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.tt-node .nm { font: 600 11.5px/1.12 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 8px; }
+.tt-node .nm { font: 600 11px/1.05 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
 .tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
 .tt-node .r2 .tier { font: 600 10.5px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
 .tt-node .r2 .ul { display: inline-flex; gap: 2px; align-items: center; }
@@ -208,7 +208,7 @@ export const techName = (n) => (typeof n === 'string' ? n.replace(/\s*\[[^\]]*\]
 const chainFor = (tid) => { if (!chains.has(tid)) chains.set(tid, chainOf(rows, tid)); return chains.get(tid); };
 const nationName = (n) => ctxRef.tables?.nations?.rows?.[n]?.name ?? ctxRef.store?.id?.('nations', n) ?? `nation ${n}`;
 const nationColour = (n) => ctxRef.store?.static?.nationColour?.[n] ?? 'var(--dim)';
-const tierText = (r) => `${r.tier}${(r.modifiers ?? []).length ? ` · ${r.modifiers.join(' ')}` : ''}`;
+const tierText = (r) => `${r.tier}`;
 const branchName = (b) => (b === 'T' ? 'Transport and money' : LANE_NAMES[b] ?? b);
 const emblem = (b, size) => icon(EMBLEM[b] ?? 'tech', { size, label: `${branchName(b)} branch` });
 
@@ -270,12 +270,10 @@ function studyShare(tid) {
   return ok(left) && ok(studyCost) && studyCost > 0 && studyCostFor === tid ? Math.max(0, Math.min(1, 1 - left / studyCost)) : null;
 }
 
-/** baseRp(row) -> the tech's base cost in research points (core/research/tree.js: tier x modifiers); 0 if none. Night 3 (bible s.14 "cost in rp"). */
+/** baseRp(row) -> the tech's base cost in research points (core/research/tree.js: the era tier); 0 if none. Night 3 (bible s.14 "cost in rp"). */
 export function baseRp(r) {
-  let c = TIER[r?.tier];
-  if (!(c > 0)) return 0;
-  for (const m of r.modifiers ?? []) if (MOD[m] !== undefined) c *= MOD[m];
-  return c;
+  const c = TIER[r?.tier];
+  return c > 0 ? c : 0;
 }
 /** rpShort(1500) -> '1.5k rp'; 12000 -> '12k rp'. */
 export const rpShort = (v) => `${v >= 1000 ? `${num(v / 1000, v % 1000 === 0 || v >= 10000 ? 0 : 1)}k` : num(v)} rp`;
@@ -289,7 +287,7 @@ function nodeInner(r, st) {
     + `<div class="r2"><span class="tier" data-explain="techcost:${esc(meId)}:${esc(r.id)}" title="Era ${esc(tierText(r))}: base cost ${esc(num(baseRp(r)))} Innovation (early study adds to it; experience, spread and licences take off; click for yours)">${esc(r.tier)}${(r.modifiers ?? []).length ? `<small> ${esc(r.modifiers.join(' '))}</small>` : ''}${baseRp(r) > 0 ? `<small class="rp"> ${esc(rpShort(baseRp(r)).replace(' rp', ''))}</small>` : ''}</span>`
     + `${st.queued ? `<span class="q">${icon('log', { size: 12, label: 'queued' })}#${st.queued}</span>` : ''}`
     + `${st.ahead ? `<span class="${tone('warn', { icon: 'timer' }).cls}" title="ahead of its time">${icon('timer', { size: 12 })}</span>` : ''}`
-    + `<span class="ul">${unlocksHtml(r, Math.max(0, 2 - ((r.modifiers ?? []).length ? 1 : 0) - (other.length ? 1 : 0)))}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
+    + `<span class="ul">${unlocksHtml(r, Math.max(0, 2 - (other.length ? 1 : 0)))}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
   if (st.state === 'known') parts.push(`<span class="ck">${icon('check', { label: look.word })}</span>`);
   else if (st.state === 'locked' || st.state === 'none') parts.push(`<span class="lk">${icon('lock', { label: look.word })}</span>`);
   else if (st.state === 'available') parts.push(`<span class="sr">${look.word}</span>`);

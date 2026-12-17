@@ -10,6 +10,7 @@
 
 import { OUT } from './protocol.js';
 import { listServices, dateOf } from '../core/state.js';
+import { techId } from '../core/pm.js';
 import * as people from '../core/people.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
 import { PHASE_IDS, BANK, backed, bankRateOf, reservesValue } from '../core/finance/banks.js';
@@ -669,7 +670,7 @@ export function createListWatch() {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: w.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: b.method })),
+        buildings: w.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method })),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
         exceptions: w.trade?.exceptions ?? [],
         overrides: w.trade?.overrides ?? [],
         cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3
