@@ -12,7 +12,7 @@ import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
-import { lineOf, bookSpend, bookUnpaid, isPublicRow, capped } from '../fiscal/budget.js';
+import { lineOf, bookSpend, bookUnpaid, bookPaid, isPublicRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
@@ -171,6 +171,42 @@ function forceOverdraft(ctx, b) {
     (bd.loanIds ??= []).push(loan.id);
   }
   banks.bankOp(ctx, n, banks.OP.LEND, HOLDER.BUILDING, b, -bd.cash, loan);
+}
+
+/**
+ * takeOver(ctx, b, all) -> amount the treasury paid. Owner answer NQ5 (b) of 16 Dec 2026 (REVIEW-MONEY-FLOW s.8.5): when
+ * a treasury-owned building is scrapped or goes bankrupt, its treasury takes over its unpaid loss, never the bank (was:
+ * forceOverdraft lent the hole from the home bank and wrote it off, Yorsevholm's Panic at week 3). The treasury pays
+ * the building's negative cash in (TREASURY -> building), then its loans: all that is owed when `all` (scrap: the
+ * building is gone), else their arrears (bankruptcy: the loans run on); each loan payment is repaid at once (REPAY).
+ * Not capped by the revenue cap (N2 (a)): a treasury below 0 then goes the bond / cap way. Booked on the building's
+ * line: the hole as paid only (spendTotal; it was booked as the month's spending when it arose, R2-Q4 (b)), the loans
+ * as spending (bookSpend). Nothing for a building of the owners.
+ */
+function takeOver(ctx, b, all) {
+  const { world, tables } = ctx, bd = world.buildings[b], own = ownerOf(world, bd);
+  if (own.type !== HOLDER.TREASURY) return 0;
+  const line = lineOf(tables, bd);
+  let paid = 0;
+  if (bd.cash < 0) {
+    const x = -bd.cash;
+    pay(world, HOLDER.TREASURY, own.id, HOLDER.BUILDING, b, x);
+    if (world.fiscal && line >= 0) bookPaid(world, own.id, line, x);
+    paid += x;
+    // review fix (NQ5 round): the hole is paid, so cover's unpaid mark restarts at 0 (else a new hole would not be booked
+    // as the month's spending, R2-Q4 (b), until it outgrew the old one)
+    if (bd.unpaid !== undefined) bd.unpaid = 0;
+  }
+  for (const id of bd.loanIds ?? []) {
+    const l = loanById(world, id);
+    const x = l ? (all ? owed(l) : Math.max(0, l.arrears ?? 0)) : 0;
+    if (!(x > 0)) continue;
+    pay(world, HOLDER.TREASURY, own.id, HOLDER.BUILDING, b, x);
+    if (world.fiscal && line >= 0) bookSpend(world, own.id, line, x);
+    banks.bankOp(ctx, l.bank, banks.OP.REPAY, HOLDER.BUILDING, b, x, l);
+    paid += x;
+  }
+  return paid;
 }
 
 // ---------------------------------------------------------------- stage functions
@@ -380,9 +416,11 @@ function monthStep(ctx, B, world, tables) {
     }
     if (isDefault(bd.missedMonths)) bankrupt(ctx, b);
   }
+  // owner answer NQ5 (c) of 16 Dec 2026 (REVIEW-MONEY-FLOW s.8.5): the idle rule never scraps a public building (its
+  // run is its budget line's level, runCaps: a line at 0 runs it at 0 without making it idle plant)
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (!bd.closed && !bd.plot && shouldScrap(bd.capacity, bd.built, bd.run)) scrap(ctx, b);
+    if (!bd.closed && !bd.plot && !isPublicRow(tables, bd.type) && shouldScrap(bd.capacity, bd.built, bd.run)) scrap(ctx, b);
   }
   const S = world.sites ?? [];
   for (let i = 0; i < S.length; i++) {
@@ -414,6 +452,19 @@ export function bankrupt(ctx, b) {
   const { world, tables } = ctx;
   const bd = world.buildings[b];
   const n = world.states.nation[bd.state];
+  // owner answer NQ5 (b): a treasury-owned building's default passes to its treasury, never to the bank: the treasury
+  // pays its hole and its loans' arrears (takeOver); the loans run on, the building stays the state's (no sale)
+  const own = ownerOf(world, bd);
+  if (own.type === HOLDER.TREASURY) {
+    const paid = takeOver(ctx, b, false);
+    bd.missedMonths = 0; bd.arrearsWeek = -1;
+    // (review fix: the paying treasury is the owner's, own.id, which differs from the state's nation after a cession)
+    ctx.reason({
+      kind: 'default', actor: { type: 'nation', id: nationId(tables, own.id) }, act: 'takeover', target: { type: 'building', id: bd.id },
+      amount: paid, because: [{ factor: 'missed_months', value: FIRM.MISSED_MONTHS }, { factor: 'treasury_cash', value: world.nations.treasury[own.id] }],
+    });
+    return;
+  }
   forceOverdraft(ctx, b);
   const loans = [];
   for (const id of bd.loanIds ?? []) { const l = loanById(world, id); if (l && owed(l) > 0) loans.push(l); }
@@ -521,6 +572,7 @@ export function openVintage(ctx, i) {
 export function scrap(ctx, b) {
   const { world, tables } = ctx;
   const bd = world.buildings[b];
+  takeOver(ctx, b, true);            // owner answer NQ5 (b): a treasury-owned building's hole and loans: its treasury's
   forceOverdraft(ctx, b);
   let lost = 0;
   for (const id of bd.loanIds ?? []) {

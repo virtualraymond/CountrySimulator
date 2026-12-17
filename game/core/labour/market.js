@@ -723,6 +723,11 @@ export function match(ctx) {
  * at once, so the stocks never outnumber the people): plot workers capped at the workers; building staff, crews and
  * servants allocated again over the workers off the plots (own first, then donors); what cannot be filled scales that
  * profession's lines, crews and servants (forced, counted as quits). employed, hired and jobless follow. No money moves.
+ * Owner answer NQ8 (a) of 16 Dec 2026 (WARMUP-REPORT run 4; traced: the candidate start's week-33 break at
+ * jorosum:mechanics was a textile works the finance stage had mothballed whole that week: its staff stayed on its
+ * lines until the next week's labour stage, and this fit skipped it, so the check's staff sum ran 0.44% over the
+ * people after the month's ageing and moves): first the staff of every building that is not active (mothballed whole,
+ * closed, no capacity) are let go, as the labour stage does (reason 'fire' / 'mothball', firedMonth), then the fit.
  */
 export function fitStaff(ctx) {
   const { world, tables } = ctx;
@@ -732,6 +737,16 @@ export function fitStaff(ctx) {
   const byState = Array.from({ length: nS }, () => []);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
+    if (!bd.plot && !isActive(bd) && Array.isArray(bd.emp)) {
+      let sE = 0;
+      for (let l = 0; l < bd.emp.length; l++) sE += bd.emp[l];
+      if (sE > 0) {
+        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'mothball', amount: sE,
+          because: [{ factor: 'need', value: 0 }, { factor: 'employed', value: sE }] });
+        bd.firedMonth = (bd.firedMonth ?? 0) + sE;
+        bd.emp.fill(0);
+      }
+    }
     if (!isActive(bd) || !Array.isArray(bd.emp)) continue;
     const lines = linesOf(tables, LP, bd);
     for (let l = 0; l < lines.length && l < bd.emp.length; l++) byState[bd.state].push({ b, l, p: lines[l].p });

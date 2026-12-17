@@ -134,8 +134,12 @@ test('owner decision (c): the AI\'s state building projects follow the private i
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
   const ai = sim.world.ai;
   for (let n = 0; n < ai.isAI.length; n++) ai.isAI[n] = 1;
+  // The run 5 start (WARMUP-REPORT, 16 Dec 2026) freezes the state works line at 0 in most nations, so the line is held
+  // at least 1 here: the test checks that the AI's builds follow the private rules, not whether a budget funds them.
+  const F = sim.world.fiscal;
   let built = 0;
   for (let w = 0; w < 26; w++) {
+    for (let n = 0; n < ai.isAI.length; n++) F.level[n * N_LINE + LINE.STATE_WORKS] = Math.max(1, F.level[n * N_LINE + LINE.STATE_WORKS]);
     runWeek(sim, {});
     for (const c of sim.inbox) {                                    // AI commands issued this week (applied next week)
       if (c.kind !== 'state_build' || c.args.leg !== undefined) continue;

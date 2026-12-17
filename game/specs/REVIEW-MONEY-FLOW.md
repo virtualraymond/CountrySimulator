@@ -323,3 +323,70 @@ so it is a Panic: the month's write-offs above a third of normal capital.
   is spent to 0 by every month end owes T x 1.095^years (about 15 x T after 30 years). Only a claim, never carried (NQ3 (a)),
   but it can swamp the report. Options: (a) as built; (b) no interest accrues while the claim is at or above LIMIT x T;
   (c) the part above LIMIT x T is written off (a stand-in default). **Recommend (b).**
+
+## 9. Round 4: the build of the owner's answers NQ1-NQ8 (16 Dec 2026)
+
+Maths review by reading the code (branch v2 at bcb8be1 plus the uncommitted build). No simulations. `node --test`
+passes 557/557 (the NQ5 test extended by the fixes below). Nothing is committed.
+
+### 9.1 Each answer against the code
+
+- **NQ7 (d): matches; conserved; cannot overshoot.** `ownersLend`, its state and its report columns are gone (no other
+  reference left). `stagea.topUpPools` runs once in `warmup.freeze`, after the last match and before anything reads
+  the holders' cash (loan rebase, `startNations.ownersCash`). In gold: Σ T_n x par_n = k x Σ outputYear x par = Σ max(0,
+  cash) x par, so with no pool below 0, Σ need = Σ offer and every pool ends at exactly T; with a pool below 0, Σ need >
+  Σ offer, M = Σ offer, the pools above T end at T and the pools below get M x need_n / Σ need < need_n. Each receiver
+  gets at most need_n (never above T), each giver pays at most offer_m (never below T). Each pair is `payAcross` OWNERS m
+  -> OWNERS n of g / ((1 - FX_FEE) par_m): m loses g / par_m net of the fee it keeps, n gains (1 - fee) a x par_m /
+  par_n = g / par_n; m != n always (need and offer exclude each other). Stage A runs with finance off, so no deposits or
+  metal move; `goldNet` changes but is not written to the start.
+- **NQ5 (b) + (c): matches; no state building loss reaches a bank.** `takeOver` pays the hole (TREASURY -> building,
+  `pay`, cash ends at exactly 0) and, at scrap, every loan's principal + arrears (REPAY: arrears first, the loan ends at
+  0, so scrap's write-off loop finds nothing); at bankruptcy the arrears only (no sale, no 10% cut, `bankrupt` returns
+  before `forceOverdraft`). State works and state sites carry no bank loan (`loan: 0, bank: -1`), so `abandonSite`
+  cannot hit a bank for the state either. (Sovereign default on bank-held bonds stays a bank loss by design.) The idle
+  rule skips public rows. Bookings: the hole by `bookPaid` (spendWeek, spendTotal only). It cannot double count: a
+  treasury-owned building only keeps a hole while its treasury is capped (uncapped, `cover` pays it all), and then
+  `bookUnpaid` already counted it as the month's spending.
+- **NQ8 (a): matches.** Buildings go inactive only in the finance stage (mothball, bankrupt, scrap), which runs before
+  the population stage; `fitStaff` (after ageing, deaths, professions, moves) now zeroes inactive staff as the labour
+  stage does, then `allocate` rebuilds `from` over the active staff only, so Σ staff <= own + donor workers at the month
+  end. Nothing after the population stage (politics, AI) deactivates a building.
+- **NQ4 (b): matches** (`holeOf`: premium total less `debt_level` and `debt_step`, the names `premium` uses).
+- **NQ1 (a), NQ2 (a): unchanged.** NQ3, NQ6 moot (no owners' loans).
+
+### 9.2 Pools after the build (changes to s.1, s.7.2 and s.8.2 only)
+
+| Pool | Stage A | Game |
+| --- | --- | --- |
+| Owners' pool | **No route between nations any more** (as s.1); once, at the freeze, topped up to the fair pool from the pools above it | Unchanged |
+| Owners' loan claims | **Gone** | None |
+| Negative cash of a treasury-owned building | As s.8.2 (no returner while the treasury stays below 0; written as is at the freeze) | **Returner: its treasury**, by `cover` when the treasury is above 0 or uncapped, else by `takeOver` at the 3rd missed month (bankruptcy) or at scrap; never the bank |
+| Treasury | Unchanged | **New spender: `takeOver`**, not capped (NQ10) |
+
+Every pool keeps a spender or a returner. No new creation or destruction of money.
+
+### 9.3 Fixes (plain bugs; test extended, `ANSWER NQ5 (b) + (c)` in `tests/warmup-confirm.test.js`)
+
+1. **`takeOver` left `cover`'s unpaid mark (`bd.unpaid`) at the old hole.** After a bankruptcy takeover the building
+   runs on; a new hole under the cap was then booked as the month's spending only once it outgrew the old, paid one
+   (R2-Q4 (b) cut short). Now the mark restarts at 0 when the hole is paid.
+2. **The takeover reason named the state's nation and its treasury**, not the owner (`own.id`; they differ after a
+   cession). Now the owner's.
+3. The warm-up report's money table still said the trade balance was "goldNet less the owners' loans"; text fixed.
+
+### 9.4 Model questions for the owner (not picked)
+
+- **NQ9 (builder's): a state building's loans at bankruptcy.** (a) the treasury pays the arrears, the loans run on
+  (built); (b) it repays them whole. **Recommend (a).**
+- **NQ10 (builder's, widened): a capped treasury taking over a hole.** Not only the unclaimed lands: a treasury-owned
+  building only has a hole while its treasury is capped (N2 (a)), so every takeover's hole part is paid by a capped
+  treasury, uncapped, every 3 months while the cap lasts (bankruptcy resets the missed months). The builder's (b) "the
+  rest is written off" cannot be built as stated: setting a negative cash to 0 either creates money or needs a payer
+  (the bank, against NQ5). Options: (a) as built (the treasury may go below 0; the cap's own path then repays it from
+  revenue); (c) it pays only from cash above 0, the rest stays the building's hole (and at scrap stays on the closed
+  building until the treasury has cash, which needs a new returner). **Recommend (a).**
+- **NQ11: the loans a treasury pays at a takeover are booked as the line's spending** (`bookSpend` on STATE_WORKS /
+  the public line, so in the month's spending and the cap), though every payment is principal (interest is never
+  carried in arrears). Options: (a) as built; (b) book them on REPAY (outside the month's spending, like other debt
+  repayment). **Recommend (b).**

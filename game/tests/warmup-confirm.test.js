@@ -29,7 +29,10 @@ import { cover } from '../core/finance/firms.js';
 import { HOLDER } from '../core/money.js';
 import { moneyYear, agesRow, holeOf } from '../tools/warmup.js';
 import { initOverseas, passOn, yardstick, sellerYardstick, goldGrowth } from '../core/trade/overseas.js';
-import { ownersLend, OWNERS_LEND } from '../tools/stagea.js';
+import { topUpPools, stageAStages, stageAInit } from '../tools/stagea.js';
+import { scrap, bankrupt, weekly } from '../core/finance/firms.js';
+import { fitStaff, linesOf } from '../core/labour/market.js';
+import { employmentCheck } from '../core/labour/checks.js';
 import { workers } from '../core/labour/market.js';
 import { UNCLAIMED_DESKS } from '../core/ai/index.js';
 import { moneyTotal } from '../core/money.js';
@@ -438,24 +441,65 @@ test('ANSWER R2-Q5 (b) (REVIEW-MONEY-FLOW): in a game the unclaimed lands\' desk
   assert.ok(!sent.some((c) => c.kind === 'startCampaign'));
 });
 
-test('ANSWER N1 / R2-Q1 (b): in stage A a full owners\' pool lends to an empty one abroad at the foreign loan rate; the loan is serviced; money conserved', () => {
-  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, finance: false }), w = sim.world, nat = w.nations, nN = w.dims.nNations;
-  nat.outputYear = Float64Array.from({ length: nN }, () => 1000);
-  nat.ownersCash[A] = 1000; nat.ownersCash[B] = 0;
-  const m0 = moneyTotal(w), ctx = ctxOf(sim, 3);
-  ownersLend(ctx);                                                               // fair pools 500 each: A offers 75, B asks 250
-  const OL = w.credit.ownerLoans, owed = OL.owed[A * nN + B];
-  assert.ok(Math.abs(nat.ownersCash[A] - (1000 - 75 * 0.995)) < 1e-9, 'A lends 15% of its cash above its fair pool (fee back home)');
-  assert.ok(Math.abs(nat.ownersCash[B] - owed) < 1e-9 && owed > 0, 'B holds what arrived and owes it');
+test('ANSWER NQ7 (d) (WARMUP-REPORT run 4): no owners\' loans in stage A; at the freeze every owners\' pool below its fair pool T is topped up to T from the pools above T; money conserved', () => {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, finance: false }), w = sim.world, nat = w.nations;
+  nat.outputYear = Float64Array.from({ length: w.dims.nNations }, () => 1000);
+  nat.ownersCash[A] = 900; nat.ownersCash[B] = 100;                              // continent 1000: fair pools 500 each
+  const m0 = moneyTotal(w), r = topUpPools(ctxOf(sim, 3));
+  assert.deepEqual(r.T, [500, 500]);
+  assert.ok(Math.abs(nat.ownersCash[A] - 500) < 1e-9 && Math.abs(nat.ownersCash[B] - 500) < 1e-9, 'B topped up to T; A gives its cash above T (the FX fee stays home)');
+  assert.equal(r.transfers.length, 1); assert.ok(Math.abs(r.transfers[0].gold - 400) < 1e-9 && r.transfers[0].from === A && r.transfers[0].to === B);
   assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-9);
-  nat.outputYear[B] = 0;                                                         // (no new loan this month: service only)
-  const a1 = nat.ownersCash[A];
-  ownersLend(ctxOf(sim, 7));                                                     // a month later: B pays interest + 1/120
-  const due = owed * OWNERS_LEND.RATE / 12 + owed / OWNERS_LEND.TERM_MONTHS;
-  assert.ok(Math.abs(OL.owed[A * nN + B] - (owed - owed / OWNERS_LEND.TERM_MONTHS)) < 1e-9, 'interest paid, 1/120 repaid');
-  assert.ok(Math.abs(nat.ownersCash[B] - (owed - 0.995 * due)) < 1e-9 && nat.ownersCash[A] > a1);   // (the FX fee stays home)
-  assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-9);
-  assert.ok(Math.abs(OWNERS_LEND.RATE - 0.091) < 1e-12);
+  const fin = stageAStages().find((x) => x.id === STAGE_A.FISCAL_ONLY);
+  stageAInit(w, T5, sim.rng); fin.run(ctxOf(sim, 3));                            // a stage A month end: no loans across borders
+  assert.equal(w.credit?.ownerLoans, undefined);
+});
+
+test('ANSWER NQ5 (b) + (c) (REVIEW-MONEY-FLOW s.8.5): a state building scrapped or bankrupt hands its hole to its treasury, never the bank; the idle rule never scraps a public building', () => {
+  const sim = fresh(), w = sim.world, F = w.fiscal, nN = w.dims.nNations, kL = F.spendTotal.length / nN;
+  const mine = w.buildings.map((x, b) => b).filter((b) => w.states.nation[w.buildings[b].state] === A && !w.buildings[b].plot && w.buildings[b].capacity > 0);
+  const [b1, b2, b3] = mine, cap0 = w.banks.capital[A], m0 = moneyTotal(w);
+  for (const b of [b1, b2]) { w.buildings[b].ownerType = HOLDER.TREASURY; w.buildings[b].purpose = 'state'; }
+  w.buildings[b1].cash = -100; w.buildings[b2].cash = -50; w.nations.treasury[A] += 150;
+  const t0 = w.nations.treasury[A], S0 = F.spendMonth[A], P0 = F.spendTotal[A * kL + LINE.STATE_WORKS];
+  scrap(ctxOf(sim, 3), b1);
+  assert.ok(w.buildings[b1].closed && w.buildings[b1].cash === 0 && Math.abs(w.nations.treasury[A] - (t0 - 100)) < 1e-9, 'the treasury paid the scrapped hole');
+  assert.equal(F.spendTotal[A * kL + LINE.STATE_WORKS] - P0, 100); assert.equal(F.spendMonth[A], S0, 'booked as paid, not again as the month\'s spending');
+  const c2 = w.buildings[b2].capacity, cx2 = ctxOf(sim, 3);
+  w.buildings[b2].unpaid = 50; w.buildings[b2].unpaidWk = 3;                      // cover's unpaid mark (R2-Q4 (b))
+  bankrupt(cx2, b2);
+  assert.ok(w.buildings[b2].cash === 0 && w.buildings[b2].ownerType === HOLDER.TREASURY && w.buildings[b2].capacity === c2, 'bankrupt: the treasury pays, no sale, no closure');
+  assert.equal(w.buildings[b2].unpaid, 0, 'review fix: the paid hole restarts cover\'s unpaid mark');
+  assert.equal(cx2.reasons.find((r) => r.act === 'takeover')?.actor.id, T5.nations.rows[A].id);
+  assert.equal(w.banks.capital[A], cap0, 'the bank wrote nothing off');
+  assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-6);
+  const sc = w.buildings[b3];                                                     // a public building at line level 0: run 0
+  sc.type = 'school'; sc.ownerType = HOLDER.TREASURY; sc.run = 0; sc.capacity = 0.3 * sc.built;
+  weekly(ctxOf(sim, 3));
+  assert.ok(ctxOf(sim, 3).date.monthEnd && !sc.closed, 'not scrapped by the idle rule');
+});
+
+test('ANSWER NQ8 (a) (WARMUP-REPORT run 4): the month-end fit lets go the staff of a building mothballed whole, so staff never exceed the people', () => {
+  const sim = fresh(), w = sim.world, LP = labourParams(T5), nP = LP.nP;
+  const b = w.buildings.findIndex((x) => !x.plot && Array.isArray(x.emp) && x.emp.some((e) => e > 0)), bd = w.buildings[b];
+  const sE = bd.emp.reduce((a, x) => a + x, 0);
+  bd.moth = bd.capacity; bd.mothballed = true; bd.run = 0;                        // mothballed whole this week (finance stage)
+  // the month's people change: the group's working-age people fall to what the open buildings employ
+  let D = 0;
+  for (const x of w.buildings) if (x !== bd && !x.plot && x.state === bd.state && Array.isArray(x.emp) && !x.mothballed) D += x.emp[0] ?? 0;
+  const g = bd.state * nP + linesOf(T5, LP, bd)[0].p;
+  if (w.pop?.on) w.pop.n[g * 3 + 1] = Math.min(w.pop.n[g * 3 + 1], (D + 1e-6) / LP.PW[linesOf(T5, LP, bd)[0].p]);
+  fitStaff(ctxOf(sim, 3));
+  assert.ok(bd.emp.every((e) => e === 0) && Math.abs(bd.firedMonth - sE) < 1e-12);
+  assert.deepEqual(employmentCheck.end(w, T5).filter((x) => /staff/.test(x.expected)), []);
+});
+
+test('ANSWER NQ4 (b) (WARMUP-REPORT run 4): the start hole bond carries no debt premium', () => {
+  const sim = fresh(), w = sim.world;
+  w.nations.treasury[A] = -500; w.nations.outputYear[A] = 1000; w.nations.debt[A] = 5000;   // debt 5 x output: far past the credit limit
+  const p = premiumOf(w, A);
+  assert.ok(p.parts.debt_step > 0, 'the bond rule would add the debt step');
+  assert.ok(Math.abs(holeOf(w, A).rate - bondRate(bankRateOf(w, A), p.total - p.parts.debt_level - p.parts.debt_step)) < 1e-15);
 });
 
 test('ANSWER Q-C (WARMUP-REPORT): the report has the treasury and spending by line per year; a negative treasury becomes start bond debt at the nation\'s rate', () => {

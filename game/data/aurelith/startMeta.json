@@ -3,6 +3,6 @@
   "schemaVersion": 1,
   "generatedBy": "tools/warmup.js (specs/P10-employment.md s.11.3)",
   "rows": [
-    {"id":"aurelith","staffMult":3,"years":60,"priceIndex":0.826705,"seed":"warmup-1836","startYear":1836,"converged":false,"hurdle":0.109434,"verified":false}
+    {"id":"aurelith","staffMult":3,"years":60,"priceIndex":0.940596,"seed":"warmup-1836","startYear":1836,"converged":false,"hurdle":0.109434,"verified":false}
   ]
 }

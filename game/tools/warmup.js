@@ -69,7 +69,7 @@ import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { plotGood } from '../core/households.js';
 import * as bonds from '../core/finance/bonds.js';
-import { stageAInit, stageAStages, syncPeopleToHeads } from './stagea.js';
+import { stageAInit, stageAStages, syncPeopleToHeads, topUpPools } from './stagea.js';
 import { LedgerError } from '../core/ledger.js';
 import { unmetStaple } from '../core/households.js';
 import { initFiscal } from '../core/fiscal/index.js';
@@ -236,8 +236,8 @@ export function rescale(world, k) {
   for (const b of world.credit?.bonds ?? []) b.face *= k;
   for (const a of [nat.debt, nat.revRing, nat.outRing, nat.revSum, nat.outSum, nat.revenueYear, nat.outputYear, nat.serviceYear,
     F?.spendMonth, F?.taxRing, F?.taxYear, F?.taxPrev, F?.intRing, F?.interestYear, F?.interestPrev,
-    nat.resRing, nat.resSum, nat.ownBondBase, nat.ownBondBought, F?.lineMonth, F?.siteMonth, world.ai?.taxBaseE, world.ai?.otherE,
-    world.credit?.ownerLoans?.owed]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;   // N1 (b): owners' loans abroad
+    nat.resRing, nat.resSum, nat.ownBondBase, nat.ownBondBought, F?.lineMonth, F?.siteMonth, world.ai?.taxBaseE, world.ai?.otherE])
+    if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
   const after = cashTotals(world);
   return after.map((x, n) => x - before[n]);
 }
@@ -812,24 +812,19 @@ export function rightSize(tables, hash, log = () => {}) {
  * duties and licence fees); and the overseas purses at the year end (gold, with their start size). Owner answer to
  * WARMUP-REPORT Q-C (trace, 16 Dec 2026): also the treasury at the year end and the year's spending by budget line
  * (spendTotal deltas, LINE_IDS order: what the treasury paid, building covers on their lines, interest, repayment).
- * Owner answer N1 / R2-Q1 (b): the owners' loans across borders (stagea.ownersLend) are left out of the trade balance
- * and shown apart: loan = their gold in over the year (+ = borrowed or repaid to n), claims = owed to n's owners (n's
- * money), debts = owed by n's owners, at the year end.
+ * (Owner answer NQ7 (d): the owners' loans across borders of N1 (b) are dropped, so their columns are gone.)
  */
 export function moneyYear(world, m0, m1) {
   const nN = world.dims.nNations, nat = world.nations, neg = new Float64Array(nN), k = m1.rev.length / nN;
   for (const bd of world.buildings) if (bd.cash < 0 && !bd.closed) neg[world.states.nation[bd.state]] += bd.cash;
-  const kL = m1.lines ? m1.lines.length / nN : 0, OL = world.credit?.ownerLoans;
+  const kL = m1.lines ? m1.lines.length / nN : 0;
   const nations = Array.from({ length: nN }, (_, n) => {
     const tax = Array.from({ length: k }, (_, j) => m1.rev[n * k + j] - m0.rev[n * k + j]);
     let levy = 0;
     for (let j = 0; j < 3; j++) levy += (m1.levy[n * 3 + j] ?? 0) - (m0.levy[n * 3 + j] ?? 0);
     const spend = Array.from({ length: kL }, (_, l) => m1.lines[n * kL + l] - (m0.lines?.[n * kL + l] ?? 0));
-    const loan = (m1.loanGold?.[n] ?? 0) - (m0.loanGold?.[n] ?? 0);
-    let claims = 0, debts = 0;
-    if (OL) for (let m = 0; m < nN; m++) { claims += OL.owed[n * nN + m] * (nat.par?.[m] || 1) / (nat.par?.[n] || 1); debts += OL.owed[m * nN + n]; }
-    return { owners: nat.ownersCash[n], trade: m1.goldNet[n] - m0.goldNet[n] - loan, tariff: nat.tariffLevel?.[n] ?? 0, tax, levy, negCash: neg[n],
-      treasury: nat.treasury[n], spend, loan, claims, debts };
+    return { owners: nat.ownersCash[n], trade: m1.goldNet[n] - m0.goldNet[n], tariff: nat.tariffLevel?.[n] ?? 0, tax, levy, negCash: neg[n],
+      treasury: nat.treasury[n], spend };
   });
   const o = world.continent?.overseas;
   return { nations, purses: o ? Array.from(o.purse) : [], normal: o ? Array.from(o.normalPurse) : [] };
@@ -893,7 +888,6 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       // the owner's report items of 16 Dec 2026 (money by nation and year): revenue by tax slot, levies, gold across borders
       rev: Float64Array.from(F.revTotal), levy: Float64Array.from(F.levyTotal ?? new Float64Array(nN * 3)),
       lines: Float64Array.from(F.spendTotal),           // owner answer Q-C: spending by line (treasury column per year)
-      loanGold: Float64Array.from(world.credit?.ownerLoans?.gold ?? new Float64Array(nN)),   // N1 (b): owners' loans' gold
       goldNet: Float64Array.from(world.nations.goldNet ?? new Float64Array(nN)) };
   };
   const budget0 = budgetMark();
@@ -1061,8 +1055,11 @@ export function freeze(run) {
   const { sim, tables, profit52 } = run, world = sim.world;
   // the last month end moved people between professions (movePeople) after the week's labour match: one more match
   // (the game's own rule, as the start pass runs it) so the written staff fits the written heads and reloads as written
-  { const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: world.week };
-    needs(ctx); match(ctx); }
+  const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: world.week };
+  needs(ctx); match(ctx);
+  // owner answer NQ7 (d) of 16 Dec 2026: every owners' pool below its fair pool T is topped up to T from the pools above T
+  // in proportion (stagea.topUpPools; money moved, not created; reported), before the loan rebase reads the holders' cash
+  const topUp = topUpPools(ctx);
   const nS = world.dims.nStates, nG = world.dims.nGoods, nN = world.dims.nNations, LP = run.LP, nP = LP.nP;
   const sid = (s) => tables.states.rows[s].id, gid = (g) => tables.goods.rows[g].id, nid = (n) => tables.nations.rows[n].id;
   // (1) trader goods: held + route waiting (in the source stock) + land lots landing at their destination
@@ -1175,22 +1172,24 @@ export function freeze(run) {
   const last = run.history.at(-1);
   const startMeta = [{ id: 'aurelith', staffMult: run.staff.mult, years: run.years, priceIndex: sig(last?.pi ?? 1), seed: WARM.SEED, startYear: 1836,
     converged: run.converged, hurdle: sig(run.hA) }];
-  // owner answer N1 / R2-Q1 (b): the owners' loans across borders are a stage A stand-in; not written (reported)
-  const OL = world.credit?.ownerLoans, ownerLoans = [];
-  if (OL) for (let m = 0; m < nN; m++) for (let n = 0; n < nN; n++) if (OL.owed[m * nN + n] > 0) ownerLoans.push({ lender: nid(m), borrower: nid(n), owed: OL.owed[m * nN + n] });
-  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, ownerLoans: OL ? ownerLoans : null };
+  const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
+    transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
+  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, poolTopUp };
 }
 
 /**
  * holeOf(world, n) -> { amount, rate, weeks } when nation n's treasury is below 0 at the freeze, else null (owner answer
  * to WARMUP-REPORT Q-C, 16 Dec 2026): the hole becomes start bond debt (amount = -treasury) at the nation's rate now,
  * bondRate(bank rate, premiumOf), as a new 10-year bond (weeks to redemption = its term); the freeze writes the treasury
- * as 0. Needs the bond book (world.credit).
+ * as 0. Needs the bond book (world.credit). Owner answer NQ4 (b) of 16 Dec 2026 (WARMUP-REPORT run 4: Cascoren's hole
+ * bond came out at 62%): the hole bond carries no debt premium: the premium less its debt parts (debt_level,
+ * debt_step); the base, past defaults, low confidence, standard and politics parts stay.
  */
 export function holeOf(world, n) {
   const T = world.nations.treasury[n];
   if (!(T < 0) || !world.credit) return null;
-  return { amount: -T, rate: bonds.bondRate(bankRateOf(world, n), bonds.premiumOf(world, n).total), weeks: bonds.BOND.KINDS['10y'] };
+  const p = bonds.premiumOf(world, n), prem = p.total - (p.parts.debt_level ?? 0) - (p.parts.debt_step ?? 0);
+  return { amount: -T, rate: bonds.bondRate(bankRateOf(world, n), prem), weeks: bonds.BOND.KINDS['10y'] };
 }
 
 /**
@@ -1563,7 +1562,7 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
   const hm = run.history.filter((h) => h.money);
   if (hm.length) {
     L.push('## Money by nation and year (stage A, reported)', '');
-    L.push('Own currency, except the trade balance (gold). Owners\' pool, tariff law and negative building cash (the sum of the buildings\' cash below 0) at the year end; trade balance (gold received minus paid across borders, nations.goldNet less the owners\' loans across borders; + = more in) and revenue by tax over the year (levies: stamp duties and licence fees).', '');
+    L.push('Own currency, except the trade balance (gold). Owners\' pool, tariff law and negative building cash (the sum of the buildings\' cash below 0) at the year end; trade balance (gold received minus paid across borders, nations.goldNet; + = more in) and revenue by tax over the year (levies: stamp duties and licence fees).', '');
     L.push(`| year | nation | owners' pool | trade balance | tariff | ${REV_IDS.join(' | ')} | levies | negative building cash |`, `| --- | --- | --- | --- | --- | ${REV_IDS.map(() => '---').join(' | ')} | --- | --- |`);
     for (const h of hm) h.money.nations.forEach((x, n) => L.push(`| ${h.year} | ${tables.nations.rows[n].id} | ${x.owners.toFixed(0)} | ${x.trade.toFixed(0)} | ${TARIFF_LAW_IDS[x.tariff] ?? x.tariff} | ${x.tax.map((v) => v.toFixed(0)).join(' | ')} | ${x.levy.toFixed(0)} | ${x.negCash.toFixed(0)} |`));
     L.push('');
@@ -1572,10 +1571,6 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
       L.push('Treasury at the year end and the year\'s spending by budget line (what the treasury paid; building covers are on their lines):', '');
       L.push(`| year | nation | treasury | ${LINE_IDS.join(' | ')} | total |`, `| --- | --- | --- | ${LINE_IDS.map(() => '---').join(' | ')} | --- |`);
       for (const h of hm) h.money.nations.forEach((x, n) => L.push(`| ${h.year} | ${tables.nations.rows[n].id} | ${x.treasury.toFixed(0)} | ${x.spend.map((v) => v.toFixed(0)).join(' | ')} | ${x.spend.reduce((a, v) => a + v, 0).toFixed(0)} |`));
-      L.push('');
-      L.push('Owners\' loans across borders (owner answer N1 / R2-Q1 (b), stage A only; left out of the trade balance above): gold in over the year (+ = borrowed or repaid to the nation), claims (owed to its owners) and debts (owed by them) at the year end:', '');
-      L.push('| year | nation | gold in | claims | debts |', '| --- | --- | --- | --- | --- |');
-      for (const h of hm) h.money.nations.forEach((x, n) => L.push(`| ${h.year} | ${tables.nations.rows[n].id} | ${(x.loan ?? 0).toFixed(0)} | ${(x.claims ?? 0).toFixed(0)} | ${(x.debts ?? 0).toFixed(0)} |`));
       L.push('');
     }
     const regions = hm[0].money.purses.map((_, r) => tables.overseas_regions?.rows?.[r]?.id ?? String(r));
@@ -1590,7 +1585,13 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
     L.push('## Freeze', '', `Lots landed as trader stock: ${fr.landed.toFixed(1)} units; lots bound overseas left out: ${fr.abroad.toFixed(1)} units.`, '');
     const hl = Object.entries(fr.holes ?? {});
     L.push(`Negative treasuries written as start bond debt (owner answer Q-C; treasury 0, a 10-year owners-held bond at the nation's rate; the start holds this much more money than stage A's end): ${hl.length ? hl.map(([id, x]) => `${id} ${x.amount.toFixed(0)} at ${(100 * x.rate).toFixed(2)}%`).join(', ') : 'none'}.`, '');
-    if (fr.ownerLoans) L.push(`Owners' loans across borders outstanding at the freeze (owner answer N1 / R2-Q1 (b); not carried into the start): ${fr.ownerLoans.length ? fr.ownerLoans.map((x) => `${x.lender}>${x.borrower} ${x.owed.toFixed(0)}`).join(', ') : 'none'}.`, '');
+    if (fr.poolTopUp) {
+      const pt = fr.poolTopUp;
+      L.push(`Owners' pools topped up to the fair pool T = output x ${pt.k.toFixed(4)} (owner answer NQ7 (d); money moved from the pools above T in proportion, gold): ${pt.transfers.length ? pt.transfers.map((x) => `${x.from}>${x.to} ${x.gold.toFixed(0)}`).join(', ') : 'none'}.`, '',
+        '| nation | T | pool before | pool after |', '| --- | --- | --- | --- |');
+      for (const x of pt.nations) L.push(`| ${x.id} | ${x.T.toFixed(0)} | ${x.before.toFixed(0)} | ${x.after.toFixed(0)} |`);
+      L.push('');
+    }
     L.push(`Loan rebase (P8 s.6.5): bankLoans = 0.5 x holders' cash, capped per building at service ≤ 50% of its profit; yearly service at (start rate ${run.HA.rate.toFixed(4)} + 10%):`, '', '| nation | bankLoans | service | profit | check |', '| --- | --- | --- | --- | --- |');
     for (const [id, x] of Object.entries(fr.loans)) L.push(`| ${id} | ${x.bankLoans.toFixed(0)} | ${x.service.toFixed(0)} | ${x.profit.toFixed(0)} | ${x.service <= 0.5 * Math.max(0, x.profit) + 1e-6 ? 'ok' : '**warn: over 50%**'} |`);
     L.push('', `Rows: ${Object.entries(fr.tables).map(([k, v]) => `${k} ${v.length}`).join(', ')}.`, '');

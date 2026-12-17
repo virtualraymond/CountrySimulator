@@ -61,6 +61,18 @@ export function bookUnpaid(world, n, line, amount) {
   if (line >= 0 && line <= LINE.RELIEF) ensureMonth(F, world.dims.nNations).lineMonth[n] += amount;
 }
 
+/**
+ * bookPaid(world, n, line, amount): the treasury paid a building's hole it takes over at scrap or bankruptcy (owner
+ * answer NQ5 (b), firms.takeOver): booked as paid on the line (spendWeek, spendTotal), not again as the month's
+ * spending (the hole was, bookUnpaid, when it arose).
+ */
+export function bookPaid(world, n, line, amount) {
+  if (!(amount > 0) || !world.fiscal) return;
+  const i = n * N_LINE + line;
+  world.flows.spendWeek[i] += amount;
+  world.fiscal.spendTotal[i] += amount;
+}
+
 /** bookSite(world, n, amount): the part of a STATE_WORKS payment that funds a state works site or named project (after bookSpend). */
 export function bookSite(world, n, amount) {
   if (amount > 0) ensureMonth(world.fiscal, world.dims.nNations).siteMonth[n] += amount;
