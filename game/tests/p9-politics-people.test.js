@@ -131,8 +131,9 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal((html.match(/<tr data-prof=/g) ?? []).length, 11);
   const order = [...html.matchAll(/<tr data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
-  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Peasants work one plot of subsistence farming per state[\s\S]*?surplus spoils/);
-  assert.match(html, /data-prof="servants"[\s\S]*?class="wf-extra"[\s\S]*?Servants work for[\s\S]*?Farm Laborers/);
+  assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*surplus spoils/);   // batch 3: the note is a hover, not a row
+  assert.match(html, /data-prof="servants"[\s\S]*?title="[^"]*Servants work for/);
+  assert.doesNotMatch(html, /wf-extra|rule of/);
   assert.doesNotMatch(html, BAD);
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 2).at, 2);
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 3).at, 1, 'a foreign state falls back to the capital');

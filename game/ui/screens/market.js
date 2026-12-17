@@ -182,11 +182,14 @@ export function priceLevel(rows) {
 export const MK_TABS = Object.freeze([
   { id: 'goods', label: 'Goods', icon: 'market' },
   { id: 'food', label: 'Food', icon: 'basket' },
-  { id: 'byGood', label: 'Imports & Exports', icon: 'ship', open: ['trade', { tab: 'goods' }] },
-  { id: 'routes', label: 'Routes', icon: 'trade', open: ['trade', { tab: 'routes' }] },
-  { id: 'tariff', label: 'Tariffs', icon: 'tax', open: ['trade', { tab: 'tariff' }] },
-  { id: 'overrides', label: 'Trade orders', icon: 'shield', open: ['trade', { tab: 'overrides' }] },
+  { id: 'overview', label: 'Overview', icon: 'trade', trade: 'overview' },
+  { id: 'byGood', label: 'Imports & Exports', icon: 'ship', trade: 'goods', withGood: true },
+  { id: 'routes', label: 'Routes', icon: 'trade', trade: 'routes', withGood: true },
+  { id: 'tariff', label: 'Tariffs', icon: 'tax', trade: 'tariff' },
+  { id: 'overrides', label: 'Trade orders', icon: 'shield', trade: 'overrides', withGood: true },
+  { id: 'agreements', label: 'Agreements', icon: 'diplomacy', trade: 'agreements' },
 ]);
+/** The one tab strip of Market and Trade (Trade marks its own tab with the same ids). */
 export const tabsHtml = (on = 'goods') => `<nav class="vtabs" role="tablist">${MK_TABS.map((t) => `<button type="button" role="tab" data-mtab="${t.id}"${t.id === on ? ' class="on" aria-selected="true"' : ''}>${esc(t.label)}</button>`).join('')}</nav>`;
 
 const stat = (ic, label, html, title = '', cls = '') => `<span class="mk-stat${cls}" title="${esc(title || label)}">${icon(ic, { size: 14, label })}<small>${esc(label)}</small><b>${html}</b></span>`;
@@ -411,9 +414,9 @@ export function foodHtml(f) {
 
 /** Shared V3 tab strip style (Trade uses it too). */
 export const TABS_CSS = `
-.vtabs { display: flex; gap: 3px; padding: 0 2px; border-bottom: 2px solid #6f6038; margin: -2px 0 8px; }
-.vtabs button { flex: 1; justify-content: center; position: relative; border-radius: 3px 3px 0 0; border: 1px solid #5c4f2c; border-bottom: none; padding: 6px 10px; gap: 6px;
-  font: 15px var(--serif); color: #b7ad94; text-shadow: 0 1px 2px #000;
+.vtabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 2px; border-bottom: 2px solid #6f6038; margin: -2px 0 8px; }
+.vtabs button { flex: 1 1 auto; justify-content: center; position: relative; border-radius: 3px 3px 0 0; border: 1px solid #5c4f2c; border-bottom: none; padding: 5px 8px; gap: 6px;
+  font: 14px var(--serif); color: #b7ad94; text-shadow: 0 1px 2px #000;
   background: var(--noise), linear-gradient(180deg, #34424a, #39444a 70%, #1c252b); box-shadow: inset 0 1px 0 #ffffff1a, inset 0 -6px 10px #0005; }
 .vtabs button.on { color: #fff4d6; font-weight: 700; border-color: var(--gold); top: 2px; padding-bottom: 8px; z-index: 1;
   background: var(--noise), linear-gradient(180deg, #4a5a63, #45525a 55%, #3c464e); box-shadow: inset 0 1px 0 #f6e3a655, inset 0 0 0 1px #00000060; }
@@ -552,6 +555,16 @@ table.mk tr.mk-row.sel { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000
 .mk-food { display: grid; gap: 8px; overflow: auto; } .mk-fnote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold-lo); background: #ffffff0a; color: #d8cfb6; }
 .mk-fh3 { margin: 4px 0 0; display: flex; gap: 6px; align-items: center; font: 700 14px var(--title); font-variant: small-caps; color: var(--gold-hi); }
 table.mk-ft { width: 100%; border-spacing: 0 2px; } table.mk-ft th { text-align: left; padding: 3px 8px; color: var(--dim); font: 600 12px var(--serif); border-bottom: 1px solid var(--gold-lo); cursor: pointer; } table.mk-ft td { padding: 4px 8px; background: var(--row, #2a343b); } table.mk-ft .n { text-align: right; }
+/* wide panel (about 690 px at 1024): no sideways scroll. Fewer columns; an open good takes the whole panel instead of squeezing the table. */
+.mk-screen { container: mk / inline-size; }
+@container mk (max-width: 820px) {
+  .mk-split.has-good { grid-template-columns: minmax(0, 1fr); }
+  .mk-split.has-good .mk-main { display: none; }
+  table.mk th.c-rank, table.mk td.c-rank, table.mk th.c-made, table.mk td.c-made, table.mk th.c-stock, table.mk td.c-stock { display: none; }
+  table.mk th.c-good { width: 170px; } table.mk th.c-bal { width: 120px; } table.mk th.c-where { min-width: 100px; }
+  table.mk th.c-sell, table.mk th.c-buy { width: 66px; } table.mk th.c-trade { width: 88px; }
+  .mk-bal .bal-bar { width: 80px; }
+}
 `;
 function injectCss(key, css) {
   if (typeof document === 'undefined' || document.getElementById(key)) return;
@@ -600,7 +613,7 @@ function onClick(e) {
   const t = e.target.closest('[data-mtab]');
   if (t) {
     const tab = MK_TABS.find((x) => x.id === t.dataset.mtab);
-    if (tab?.open) ctxR.open(tab.open[0], { ...tab.open[1], ...(selected ? { good: selected } : {}) });   // the open good goes along
+    if (tab?.trade) ctxR.open('trade', { tab: tab.trade, ...(tab.withGood && selected ? { good: selected } : {}) });   // the open good goes along
     else { view = tab?.id === 'food' ? 'food' : 'goods'; drawFrame(); draw(); drawGood(); }
     return;
   }

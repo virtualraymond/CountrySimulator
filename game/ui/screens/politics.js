@@ -1,11 +1,11 @@
-// Politics screen (Victoria 3 layout): one screen with tabs Overview · Government · Laws · Steps and stances.
+// Politics screen (Victoria 3 layout): one screen with tabs Overview · Government · Laws · Interest Groups.
 // Government is the Interest Groups screen; the other tabs are the Laws screen's own tabs (its tab strip and
 // title are hidden here). Both modules keep their own state; this file only switches between them.
 // Opened as 'laws' (Laws tab) or 'interests' (Government tab); see ui/screens.js.
 import * as laws from './laws.js';
 import * as interests from './interests.js';
 
-export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['board', 'Steps and stances']]);
+export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['board', 'Interest Groups']]);
 const modOf = (tab) => (tab === 'government' ? interests : laws);
 
 /** startTab(defaultTab, args) -> the tab a visit opens on, from the link's args. Pure. */

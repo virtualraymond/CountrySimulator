@@ -63,6 +63,7 @@ const CSS = `
 .lgx-bar h2 { margin: 0 12px 0 0; font-size: 18px; display: flex; gap: 6px; align-items: center; }
 .lgx-tbl { overflow: auto; max-height: calc(var(--uih) * .75); }
 .lgx-tbl td { white-space: normal !important; }
+.lgx-empty { text-align: center; color: var(--dim, #8a8a8a); padding: 14px 0; font-size: 13px; }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-log')) return;
@@ -84,7 +85,7 @@ function render() {
   }
   const y0 = startYear();
   const rows = logRows(reasons, alerts, { filter, mineOnly, me: C.me, meId: C.meId, name: nameFn(C.tables) }).slice(0, 400);
-  el.querySelector('.lgx-tbl').innerHTML = table({ sortId: 'log',
+  el.querySelector('.lgx-tbl').innerHTML = !rows.length ? `<div class="lgx-empty">${icon('info')} Nothing recorded yet</div>` : table({ sortId: 'log',
     cols: [{ key: 'date', sort: true, label: 'Date', icon: 'calendar' }, { key: 'kind', sort: true, label: 'Kind', icon: 'log' }, { key: 'text', sort: true, label: 'What happened', icon: 'scroll' }, { key: 'why', label: 'Why?', icon: 'why' }],
     rows: rows.map((r) => ({ sv: { date: r.week }, cells: { date: `<span class="count">${esc(weekText(r.week, y0))}</span>`, kind: toneCell(r), text: `${icon(r.icon)} ${esc(r.text)}`,
       why: r.ref ? `<button type="button"${attrs({ 'data-why': r.ref })}>${icon('why')}Why?</button>` : '' } })),

@@ -120,21 +120,21 @@ export function dangerHtml(L, profName = (x) => x, nid = null) {
   const seg = (k) => [0, 1].map((i) => `<i class="vd-seg ${i < k ? 'on' : ''}"></i>`).join('');
   const rk = L.defaults >= 1 ? 'neg' : 'neutral';
   const rec = `<p><b>${icon('scroll')}Receivership</b> <span class="vd-segs">${seg(L.defaults)}</span> <span class="tn tn-${rk}${exA(`debt:${nid}`)}">${L.defaults >= 1 ? icon('warning', { size: 12 }) : ''}${num(L.defaults, 0)} of 2 defaults in ten years</span>`
-    + `${L.defaults >= 1 && L.untilYear != null ? ` <small>· last in ${L.lastYear}; one more before ${L.untilYear} ends the game on Standard</small>` : ''}`
+    + `${L.defaults >= 1 && L.untilYear != null ? ` <small title="one more default before ${L.untilYear} ends the game on Standard">· last in ${L.lastYear}</small>` : ''}`
     + ` <button type="button" data-open="money" data-args='{"tab":"debt"}'>${icon('scroll')}Open Debt</button></p>`;
   const tw = L.treasuryWeeks, ck = tw == null ? 'neutral' : tw < L.collapseWeeks ? 'neg' : tw < 8 ? 'warn' : 'pos';
   const uk = L.unrest == null ? 'neutral' : L.unrest >= L.dangerUnrest ? 'neg' : L.unrest >= 30 ? 'warn' : 'pos';
   const col = `<p><b>${icon('warning')}Collapse</b> <span class="tn tn-${ck}${exA(`balance:${nid}`)}">${tw == null ? notYet() : tw < 0 ? 'treasury overdrawn' : `${tw >= 104 ? spanText(tw) : `${num(tw, 1)} weeks`} of spending in the treasury`}</span>`
     // night 3: was "(a regime that falls below 2 weeks collapses)"; the rule (progress/losses.js isCollapse) is a regime fall
     // while the treasury holds under 2 weeks of spending
-    + ` <small>(${tw != null && tw < L.collapseWeeks ? 'under' : 'collapse comes if the regime falls with under'} ${num(L.collapseWeeks, 0)} weeks of spending in hand${tw != null && tw < L.collapseWeeks ? ': a regime fall now would be a collapse' : ''})</small> · <span class="tn tn-${uk}${exA(`unrest:${nid}`)}">turmoil ${L.unrest == null ? DASH : num(L.unrest, 0)}</span> <small>(regime danger from ${num(L.dangerUnrest, 0)})</small>`
+    + ` <small title="${esc(`${tw != null && tw < L.collapseWeeks ? 'under' : 'collapse comes if the regime falls with under'} ${num(L.collapseWeeks, 0)} weeks of spending in hand${tw != null && tw < L.collapseWeeks ? ': a regime fall now would be a collapse' : ''}`)}">(line ${num(L.collapseWeeks, 0)} weeks)</small> · <span class="tn tn-${uk}${exA(`unrest:${nid}`)}">turmoil ${L.unrest == null ? DASH : num(L.unrest, 0)}</span> <small title="regime danger from ${num(L.dangerUnrest, 0)}">(danger ${num(L.dangerUnrest, 0)})</small>`
     + ` <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('coin')}Open Budget</button> <button type="button" data-open="interests">${icon('ig')}Open Interest Groups</button></p>`;
   // night 3: diverging bars from a zero line (a below-memory gap grew rightward like the others, read as a positive)
   const negMax = Math.max(0, ...L.gap.map((g) => -g.gap)), posMax = Math.max(0, ...L.gap.map((g) => g.gap));
   const span = Math.max(1, negMax + posMax), z = negMax / span * 100;
   const bars = L.gap.map((g) => { const k = g.gap < 0 ? 'neg' : 'pos', w = Math.abs(g.gap) / span * 100, left = g.gap < 0 ? z - w : z;
     return `<div class="vd-gap"><span>${esc(profName(g.prof))}</span><span class="vd-gb">${z > 0 ? `<b class="vd-z" style="left:${z.toFixed(1)}%"></b>` : ''}<i class="tn-bg-${k}" style="left:${left.toFixed(1)}%;width:${w.toFixed(1)}%"></i></span><span class="tn tn-${k}${exA(`egap:${nid}:${g.prof}`)}">${g.gap < 0 ? '▼ −' : '▲ +'}${num(Math.abs(g.gap), 1)}</span></div>`; }).join('');
-  const gap = L.gap.length ? `<h4>${icon('worker')}Gap to Expected Standard of Living <small>living level against what a worker expects (below zero: living below their memory)</small></h4>${bars}` : '';
+  const gap = L.gap.length ? `<h4 title="living level against what a worker expects (below zero: living below their memory)">${icon('worker')}Gap to Expected Standard of Living</h4>${bars}` : '';
   return `<div class="vd-danger">${rec}${col}${gap}</div>`;
 }
 /**
@@ -170,10 +170,11 @@ export const trendChip = (t) => (!t ? '' : ` <small class="tn ${t.d > 0.5 ? 'tn-
 export function counterweightHtml(cw, nextName = '') {
   if (!cw) return '';
   const word = cw.tone === 'neg' ? 'over the line' : cw.tone === 'warn' ? 'close to the line' : 'well below the line';
-  return `<p><b>${icon('scales')}Counterweight</b> <span class="tn tn-${cw.tone}">${cw.tone !== 'pos' ? icon('warning', { size: 12 }) : ''}${word}</span>`
+  const tip = `Over either line you become the continent's hegemon: every other pair of nations gains +${num(DIPLO.HEGEMON, 0)} relations with each other (Diplomacy).`;
+  return `<p title="${esc(tip)}"><b>${icon('scales')}Counterweight</b> <span class="tn tn-${cw.tone}">${cw.tone !== 'pos' ? icon('warning', { size: 12 }) : ''}${word}</span>`
     + ` · output ${Number.isFinite(cw.lead) ? `${num(cw.lead, 2)}×` : 'far ahead of'} ${nextName ? esc(nextName) : 'the next nation'} <small>(line ${num(CW_LEAD, 1)}×)</small>`
     + ` · ${num(cw.share * 100, 1)}% of the continent <small>(line ${num(CW_SHARE * 100, 0)}%)</small>`
-    + `<br><small>Over either line you become the continent's hegemon: every other pair of nations gains +${num(DIPLO.HEGEMON, 0)} relations with each other (Diplomacy). The other counterweight moves (tariff blocs, refused licences, recruiting your migrants) are not built yet.</small></p>`;
+    + `</p>`;
 }
 const DANGER_CSS = '.vd-segs{display:inline-flex;gap:2px;vertical-align:middle}.vd-seg{display:inline-block;width:16px;height:8px;border:1px solid var(--neg);border-radius:2px}.vd-seg.on{background:var(--neg)}'
   + '.vd-gap{display:grid;grid-template-columns:130px 1fr 60px;gap:6px;align-items:center;font-size:12px}.vd-gb{position:relative;height:8px;background:#ffffff12;border-radius:3px;overflow:hidden}.vd-gb i{position:absolute;top:0;bottom:0}.vd-gb .vd-z{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ffffffa0;z-index:1}'
@@ -202,7 +203,7 @@ function causesHtml(list, tables, startYear) {
   const body = list.length ? list.map((r) => { const t = reasonText(r, { name }); const ref = r.i != null ? `reason:${r.week}:${r.i}` : null;
     return `<p class="vd-cause">${icon(t.icon ?? 'info')}<small>${startYear + Math.floor(r.week / 52)}</small> ${esc(t.text)}${ref ? ` <button type="button" data-why="${esc(ref)}">${icon('why')}Why?</button>` : ''}</p>`; }).join('')
     : `<p>${icon('check')}No panics or defaults so far.</p>`;
-  return `<div class="sect-h">${icon('why')}Your century's causes <small>so far: continent-wide panics, then your own panics and defaults</small></div>${body}`;
+  return `<div class="sect-h" title="so far: continent-wide panics, then your own panics and defaults">${icon('why')}Your century's causes</div>${body}`;
 }
 
 const HC_FMT = { pct: (v) => `${num(v * 100, v < 0.1 ? 1 : 0)}%`, x: (v) => `${num(v, 1)}×`, n: (v) => num(v, 0) };
@@ -223,10 +224,13 @@ export function historyHtml(h, { folded = false } = {}) {
   return folded ? `<details class="vd-more"><summary>${icon('scroll')}More: History check</summary>${html}</details>` : html;
 }
 
+/** debugOn() -> true with ?debug=1 in the URL: the History check is a tester's table, not the player's. */
+export const debugOn = () => typeof location !== 'undefined' && /[?&]debug=1\b/.test(location.search ?? '');
+
 export function mount(target, ctx) {
   el = target; mctx = ctx ?? null; danger = null; dangerWeek = -99; histCheck = null;
   if (typeof document !== 'undefined' && !document.getElementById('css-vd-danger')) { const st = document.createElement('style'); st.id = 'css-vd-danger'; st.textContent = DANGER_CSS; document.head.append(st); }
-  el.innerHTML = `<section class="screen verdict" data-screen="verdict"><h2>${icon('verdict', { size: 20 })}The Verdict of 1900</h2><div class="vd-body"></div></section>`;
+  el.innerHTML = `<section class="screen verdict" data-screen="verdict"><h2 title="Scored at the end of every year from the last five years; final at the end of 1900. The first scores come at the end of the first year.">${icon('verdict', { size: 20 })}The Verdict of 1900</h2><div class="vd-body"></div></section>`;
   last = ''; causes = null;
   el.querySelector?.('section')?.addEventListener?.('click', (e) => { const b = e.target.closest('[data-why]'); if (b && mctx?.why) { mctx.bus?.emit?.('whyLink', { ref: b.dataset.why }); mctx.why(b.dataset.why); } });
 }
@@ -251,17 +255,23 @@ export function update(snap, ctx) {
   const end = endText(v.over, v.endLine);
   const head = end
     ? `<p class="note tn ${v.over.kind === 'verdict' ? 'tn-info' : 'tn-neg'}">${icon(v.over.kind === 'verdict' ? 'laurel' : 'warning')}${esc(end)}</p>`
-    : `<p class="note">${icon('calendar')}Scored at the end of every year from the last five years; final at the end of 1900.${v.scored ? '' : ' The first scores come at the end of the first year.'}</p>`;
+    : '';
   const total = `<div class="vd-total">${icon('laurel', { size: 24 })}<b>Total</b> ${value(me.total, 'score', { icon: 'laurel', explain: `verdict:${nid}:total` })} <small>of 100</small>${trendChip(verdictTrend(vYears, -1))} ${gradeChip(me.grade)}`
     + ` ${ranked(me.rank) ? `<span class="num">${icon('crown')}rank ${num(me.rank)} of ${num(v.all.filter((r) => ranked(r.rank)).length || ids.length)}</span>` : notYet()}`
     + ` <span class="num ex" data-explain="standing:${esc(nid)}" tabindex="0">${icon('laurel')}Prestige ${ok(me.standing) ? num(me.standing, 0) : DASH}</span></div>`;
   const moveBtn = (k) => { const g = MOVED_BY[k]; return g ? ` <button type="button" class="vd-go" data-open="${g.open}"${g.args ? ` data-args='${JSON.stringify(g.args)}'` : ''} title="the screen that moves ${esc(k === 'pros' ? 'Prosperity' : k)}">${icon(g.icon, { size: 12 })}${esc(g.label)}</button>` : ''; };
-  const cards = MEASURES.map((m, j) => {
+  const scoreRows = MEASURES.map((m, j) => {
     const x = me.measures[j], st = measureStanding(v.all, ctx.me, j);
-    const rivals = st.top.length ? `<p class="vd-riv"><small>${icon('crown', { size: 12 })}${st.rank ? `you are ${num(st.rank)} of ${num(st.of)}${st.tied ? ` (tied with ${num(st.tied)})` : ''} · ` : ''}best: ${st.top.map((t) => `${esc(name(ctx, t.id))} ${esc(num(t.v, 0))}`).join(' · ')}</small></p>` : '';
-    return `<div class="vd-m"><h3>${icon(m.icon)}${esc(m.name)} <small>× ${num(m.w * 100)}% of the total</small></h3>`
-      + `${value(x, 'score', { icon: 'laurel', explain: `verdict:${nid}:${m.key}` })} <small>of 100</small>${trendChip(verdictTrend(vYears, j))} ${pctBar(x, { max: 100, marks: [50] })}${rivals}<p><small>${esc(m.about)}</small>${moveBtn(m.key)}</p></div>`;
-  }).join('');
+    const best = st.top.map((t) => `${name(ctx, t.id)} ${num(t.v, 0)}`).join(', ');
+    return { key: m.key, cells: {
+      m: `<span title="${esc(`${m.about}. ${num(m.w * 100)}% of the total${best ? `. Best rivals: ${best}` : ''}`)}">${icon(m.icon)}${esc(m.name)}</span>`,
+      w: `<small>${num(m.w * 100)}%</small>`,
+      s: `${value(x, 'score', { icon: null, explain: `verdict:${nid}:${m.key}` })}${pctBar(x, { max: 100, marks: [50] })}`,
+      r: st.rank ? `<span class="num" title="${st.tied ? `tied with ${num(st.tied)}` : ''}">${icon('crown', { size: 12 })}${num(st.rank)} of ${num(st.of)}</span>` : DASH,
+      t: trendChip(verdictTrend(vYears, j)) || DASH,
+      go: moveBtn(m.key) } };
+  });
+  const cards = table({ sortId: 'vd-score', cols: [{ key: 'm', label: 'Score', icon: 'scales' }, { key: 'w', label: 'Weight', num: true }, { key: 's', label: 'Out of 100', num: true }, { key: 'r', label: 'Rank', icon: 'crown' }, { key: 't', label: 'Trend', icon: 'trend' }, { key: 'go', label: '' }], rows: scoreRows });
   const rankedRows = v.all.filter((r) => ranked(r.rank));
   const median = MEASURES.map((_, j) => { const xs = rankedRows.map((r) => r.measures[j]).filter(ok).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : null; });
   const radar = v.has ? `<div class="vd-rad">${radarSvg(me.measures, median, MEASURES.map((m) => m.name))}<p><small>${icon('verdict', { size: 12 })}<b style="color:var(--gold)">You</b> against the continent median (dashed).</small></p></div>` : '';
@@ -278,9 +288,9 @@ export function update(snap, ctx) {
   const tbl = v.has ? table({ sortId: 'verdict-rank', cols: [{ key: 'rank', sort: true, label: 'Rank', icon: 'crown', num: true }, { key: 'nation', sort: true, label: 'Nation', icon: 'flag' },
     { key: 'total', sort: true, label: 'Total', icon: 'laurel', num: true }, { key: 'grade', sort: true, label: 'Grade', icon: 'verdict' }], rows, caption: 'All nations' }) : '';
   el.querySelector('.vd-body').innerHTML = v.has
-    ? `${head}${total}${dz}${radar}<div class="vd-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${cards}</div>${marks}${tbl}${causesHtml(causes, ctx.tables, v.year != null ? v.year - Math.floor((snap?.week ?? 0) / 52) : 1836)}${historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 })}`
+    ? `${head}${total}${dz}${radar}<div class="vd-score">${cards}</div>${marks}${tbl}${causesHtml(causes, ctx.tables, v.year != null ? v.year - Math.floor((snap?.week ?? 0) / 52) : 1836)}${debugOn() ? historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 }) : ''}`
     : `${head}${dz}<p>${notYet('Verdict scores')} ${v.present ? 'The first scores come at the end of the first year.' : 'Scores are not running in this game yet.'}</p>`
-      + `<p>${lockChip('not yet')} ${esc(MEASURES.map((m) => m.name).join(' · '))}</p>${historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 })}`;
+      + `<p>${lockChip('not yet')} ${esc(MEASURES.map((m) => m.name).join(' · '))}</p>${debugOn() ? historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 }) : ''}`;
 }
 
 export function unmount() { if (el) el.innerHTML = ''; el = null; last = ''; }

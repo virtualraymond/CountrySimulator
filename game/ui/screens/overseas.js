@@ -1,7 +1,7 @@
 // Overseas (P9 U6; specs/P9-screens.md s.8 T7): one card per overseas region (table order): what it buys and sells
 // (static table labels), the live routes to and from it (snapshot trade section), and its market (price, normal,
 // purse, glut, appetite) from `detail overseas` when the worker answers it; until then that block says "not yet"
-// (R8). Appetite > 100% ⇒ --warn + "sagging". Emigration panel: detail 'emigration' (bible s.8.2), emigrationHtml. Buy-abroad actions: owed (none here).
+// (R8). Demand (appetite) > 100% ⇒ --warn + "sagging". Emigration panel: detail 'emigration' (bible s.8.2), emigrationHtml. Buy-abroad actions: owed (none here).
 //
 // Pure parts (Node-testable): regionModel(store, tables), regionCardHtml(region, market), appetiteChip(x).
 
@@ -72,13 +72,15 @@ export function regionCardHtml(reg, market, store, tables, sail = null) {
   let mk;
   if (!market) mk = `<p>${notYet('overseas market')}</p>`;
   else {
-    mk = `<div class="os-kv">${icon('coin')}<span>Purse</span>${value(market.purse, 'money', { icon: 'gold' })}${market.normalPurse > 0 ? ` <small>of normal ${esc(money(market.normalPurse))} (${esc(pct(market.purse / market.normalPurse))})</small>` : ''}${purseChgHtml(market.purseChg, market.purseWks)}</div>`
+    mk = `<div class="os-kv">${icon('coin')}<span>Spending power</span>${value(market.purse, 'money', { icon: 'gold' })}${market.normalPurse > 0 ? ` <small>of normal ${esc(money(market.normalPurse))} (${esc(pct(market.purse / market.normalPurse))})</small>` : ''}${purseChgHtml(market.purseChg, market.purseWks)}</div>`
       + (() => { const md = regionMood(market.purse, market.normalPurse); return md ? `<div class="os-kv">${icon('trend')}<span>Trade there</span>${chip(md.tone, md.word, { icon: md.icon })}</div>` : ''; })()
       + (market.ports?.length ? portsHtml(market.ports, tables) : sail != null ? `<div class="os-kv">${icon('ship')}<span>Sea time</span>${sail >= 0 ? `${esc(num(sail, 0))} weeks from your nearest port` : 'no sea route from your ports'}</div>` : '')
-      + `<div class="os-kv">${icon('basket')}<span>Appetite</span>${appetiteChip(market.appetite)}</div>`
-      + table({ sortId: 'os-goods', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'market' }, { key: 's', sort: true, label: 'The region', icon: 'trade' }, { key: 'p', sort: true, label: 'Price', icon: 'coin', num: true },
-        { key: 'n', sort: true, label: 'Normal', icon: 'scales', num: true }, { key: 't', label: 'Price over a year', icon: 'trend', title: 'its price there, week by week' }, { key: 'v', sort: true, label: 'Trade vs normal', icon: 'crate', num: true, title: 'what Aurelith shipped to it (or bought from it) over the last 52 weeks ÷ its normal yearly trade. The window starts full at the normal pace in 1836, so in the first year this includes the weeks before the game began. Over 100%: its buying price sags' }],
-      rows: (market.goods ?? []).map((g) => {
+      + `<div class="os-kv">${icon('basket')}<span>Demand</span>${appetiteChip(market.appetite)}</div>`
+      + (() => { const gl = market.goods ?? [], noHist = gl.every((g) => (g.hist?.filter(Number.isFinite).length ?? 0) <= 1), allNormal = gl.every((g) => g.share == null || Math.abs(g.share - 1) < 0.005);
+        const hide = new Set([...(noHist ? ['t'] : []), ...(allNormal ? ['v'] : [])]); return table({ sortId: 'os-goods', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'market' }, { key: 's', sort: true, label: 'Buys / Sells', icon: 'trade' }, { key: 'p', sort: true, label: 'Price', icon: 'coin', num: true },
+        { key: 'n', sort: true, label: 'Normal', icon: 'scales', num: true }, { key: 't', label: 'Price over a year', icon: 'trend', title: 'its price there, week by week' }, { key: 'v', sort: true, label: 'Trade vs normal', icon: 'crate', num: true, title: 'what Aurelith shipped to it (or bought from it) over the last 52 weeks ÷ its normal yearly trade. The window starts full at the normal pace in 1836, so in the first year this includes the weeks before the game began. Over 100%: its buying price sags' }
+      ].filter((c) => !hide.has(c.key)),
+      rows: gl.map((g) => {
         const d = g.normal > 0 ? g.price / g.normal - 1 : null;
         return { key: g.good, cells: { g: goodChip(g.good, goodName(tables, g.good)),
           s: g.side === 'buys' ? `${icon('ship')}buys` : `${icon('crate')}sells`,
@@ -86,19 +88,22 @@ export function regionCardHtml(reg, market, store, tables, sail = null) {
           n: value(g.normal, 'money', { icon: null }),
           t: (g.hist?.filter(Number.isFinite).length ?? 0) > 1 ? spark(g.hist, { width: 90, height: 18, label: `${goodName(tables, g.good)} price in ${reg.name}` }) : `<small class="tn tn-neutral">${icon('timer')}gathering</small>`,
           v: g.share == null ? '' : value(g.share, 'pct', { icon: null }) } };
-      }), empty: 'It trades nothing with Aurelith' });
+      }), empty: 'It trades nothing with Aurelith' }); })()
   }
-  const routes = table({ sortId: 'os-routes', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'market' }, { key: 'd', sort: true, label: 'Direction', icon: 'ship' }, { key: 's', sort: true, label: 'Home port', icon: 'state' },
-    { key: 'n', sort: true, label: 'Traders', icon: 'flag' }, { key: 'f', sort: true, label: 'Flow a week', icon: 'crate', num: true }],
-  rows: reg.routes.slice(0, 8).map((x) => ({ key: String(x.key), cells: {
-    g: goodChip(x.good, goodName(tables, x.good)),
-    d: x.out ? `${icon('ship')}<b class="ar">▶</b> sold there` : `${icon('ship')}<b class="ar">◀</b> bought there`,
-    s: esc(stateName(tables, ids.states?.[x.state])), n: x.nation != null ? `${icon('flag')}${esc(nationName(tables, ids.nations?.[x.nation]))}` : '',
-    // night 3 (bible s.0.4): the flow opens the route's own ledger (prices at both ends, freight, tariff, margin)
-    f: x.blocked ? chip('neg', 'blocked', { icon: 'barred-gate' }) : value(x.flow, 'qty', { icon: 'crate', explain: x.key != null ? `route:${x.key}` : null }) } })), empty: 'No live routes' });
+  // one line per good (total a week, number of traders) unfolding to the traders
+  const byGood = new Map();
+  for (const x of reg.routes) { const k = `${x.good}:${x.out ? 'o' : 'i'}`; if (!byGood.has(k)) byGood.set(k, []); byGood.get(k).push(x); }
+  const routeLine = (list) => {
+    const x0 = list[0], total = list.reduce((a, x) => a + (x.blocked ? 0 : (x.flow ?? 0)), 0), traders = new Set(list.map((x) => x.nation ?? x.key)).size;
+    const dir = x0.out ? `${icon('ship')}<b class="ar">▶</b> sold there` : `${icon('ship')}<b class="ar">◀</b> bought there`;
+    const one = (x) => `<div class="os-tr">${icon('flag')}${x.nation != null ? esc(nationName(tables, ids.nations?.[x.nation])) : 'trader'} · ${icon('state')}${esc(stateName(tables, ids.states?.[x.state]))} · `
+      + `${x.blocked ? chip('neg', 'blocked', { icon: 'barred-gate' }) : value(x.flow, 'qty', { icon: 'crate', explain: x.key != null ? `route:${x.key}` : null })} a week</div>`;
+    return `<details class="os-rt"><summary>${goodChip(x0.good, goodName(tables, x0.good))} ${dir} · ${value(total, 'qty', { icon: 'crate' })} a week · <small>${num(traders, 0)} trader${traders === 1 ? '' : 's'}</small></summary>${list.slice(0, 8).map(one).join('')}</details>`;
+  };
+  const routes = byGood.size ? [...byGood.values()].sort((a, b) => b.reduce((s2, x) => s2 + (x.flow ?? 0), 0) - a.reduce((s2, x) => s2 + (x.flow ?? 0), 0)).map(routeLine).join('') : `<p><small>No live routes</small></p>`;
   return `<article class="os-card" data-region="${esc(reg.rid)}"><h3>${icon('overseas')}${esc(reg.name)}</h3>`
-    + `<div class="os-kv">${icon('basket')}<span>Buys</span><span>${list(reg.buys, 'basket')}</span></div>`
-    + `<div class="os-kv">${icon('crate')}<span>Sells</span><span>${list(reg.sells, 'crate')}</span></div>`
+    + (market ? '' : `<div class="os-kv">${icon('basket')}<span>Buys</span><span>${list(reg.buys, 'basket')}</span></div>`
+      + `<div class="os-kv">${icon('crate')}<span>Sells</span><span>${list(reg.sells, 'crate')}</span></div>`)
     + `<h4>${icon('scales')}Market there</h4>${mk}<h4>${icon('trade')}Live routes</h4>${routes}</article>`;
 }
 
@@ -106,12 +111,14 @@ export function regionCardHtml(reg, market, store, tables, sail = null) {
 
 const CSS = `
 .os-head h2 { margin: 0 0 10px; font-size: 18px; display: flex; gap: 8px; align-items: center; }
-.os-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 700px), 1fr)); gap: 12px; align-items: start; }   /* each region card holds a ~700px goods table */
+.os-grid { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start; }   /* each region card holds a ~700px goods table */
 .os-card, .os-block { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; }
 .os-card h3, .os-block h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 6px; align-items: center; }
 .os-card h4 { margin: 8px 0 3px; font-size: 12.5px; color: var(--dim); display: flex; gap: 4px; align-items: center; }
 .os-kv { display: flex; gap: 6px; align-items: center; padding: 2px 0; flex-wrap: wrap; } .os-kv > span:first-of-type { min-width: 60px; color: var(--dim); }
 .os-block { margin-top: 12px; }
+.os-rt { padding: 2px 0; } .os-rt summary { cursor: pointer; } .os-tr { padding: 1px 0 1px 22px; font-size: 12.5px; }
+.os-card table th, .os-card table td { padding-left: 4px; padding-right: 4px; }
 `;
 function injectCss(key, css) {
   if (typeof document === 'undefined' || document.getElementById(key)) return;

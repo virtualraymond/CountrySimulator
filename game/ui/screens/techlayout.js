@@ -132,6 +132,30 @@ export function techStates({ rows, simIds = [], tech = null, me = 0, studying = 
 }
 
 /**
+ * elbowPoints(a, b, boxes, o, width) -> the orthogonal route from a's bottom-centre to b's top-centre: down into the gap
+ * under a's row, across, down a free lane (a column no node covers) to the gap above b's row, across, down into b.
+ * Horizontal runs stay in the gaps between rows, the long vertical run uses a lane between nodes, so no edge crosses a node.
+ */
+function elbowPoints(a, b, boxes, o, width) {
+  const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
+  const half = Math.min(o.gapY, 18) / 2;
+  const ya = y1 + half, yb = y2 - half;
+  const between = boxes.filter((n) => n.id !== a.id && n.id !== b.id && n.y < yb && n.y + n.h > ya);
+  if (!between.length) {
+    const ym = Math.round((y1 + y2) / 2);
+    return x1 === x2 ? [[x1, y1], [x2, y2]] : [[x1, y1], [x1, ym], [x2, ym], [x2, y2]];
+  }
+  // free lanes: gaps between the covered x ranges, the one nearest the middle of the two ends
+  const cov = between.map((n) => [n.x - 3, n.x + n.w + 3]).sort((p, q) => p[0] - q[0]);
+  const lanes = []; let at = 0;
+  for (const [l, r] of cov) { if (l - at >= 6) lanes.push((at + l) / 2); at = Math.max(at, r); }
+  if (width - at >= 6) lanes.push((at + width) / 2);
+  const mid = (x1 + x2) / 2;
+  const xc = lanes.length ? lanes.reduce((best, x) => (Math.abs(x - mid) < Math.abs(best - mid) ? x : best)) : x1;
+  return [[x1, y1], [x1, ya], [xc, ya], [xc, yb], [x2, yb], [x2, y2]].map(([x, y]) => [Math.round(x), Math.round(y)]);
+}
+
+/**
  * layoutDown(rows, opts) -> { nodes, edges, eras: [{ decade, y, h }], width, height }: the V3-style downward tree for
  * one branch (rows = that branch's techs). Rows of the tree = decades (a need inside the same decade puts the tech
  * one tier lower); a tier wider than `perRow` wraps. Inside a tier the techs sit under the mean x of their needs
@@ -195,10 +219,25 @@ export function layoutDown(rows, opts = {}) {
     const b = pos.get(r.id);
     for (const n of r.needs ?? []) {
       const a = pos.get(n);
-      if (a) edges.push({ from: n, to: r.id, points: [[a.x + a.w / 2, a.y + a.h], [b.x + b.w / 2, b.y]] });
+      if (a) edges.push({ from: n, to: r.id, points: elbowPoints(a, b, [...pos.values()], o, width) });
     }
   }
   return { nodes, edges, eras, width, height: y - o.eraGap + o.gapY + o.padY };
+}
+
+/** edgeElbow(points, r) -> SVG path d through an orthogonal route with rounded corners of radius r. */
+export function edgeElbow(points, r = 6) {
+  const f = (v) => Math.round(v * 10) / 10;
+  const pts = points.filter((p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]);
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const k = Math.min(r, (Math.abs(cx - px) + Math.abs(cy - py)) / 2, (Math.abs(nx - cx) + Math.abs(ny - cy)) / 2);
+    const sx = Math.sign(cx - px), sy = Math.sign(cy - py), ex = Math.sign(nx - cx), ey = Math.sign(ny - cy);
+    d += `L${f(cx - sx * k)} ${f(cy - sy * k)}Q${f(cx)} ${f(cy)} ${f(cx + ex * k)} ${f(cy + ey * k)}`;
+  }
+  const e = pts[pts.length - 1];
+  return `${d}L${f(e[0])} ${f(e[1])}`;
 }
 
 /** edgeCurveDown(points) -> SVG path d: a vertical S-curve from the need's bottom to the tech's top. */

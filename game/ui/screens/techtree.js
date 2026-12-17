@@ -19,7 +19,7 @@ import { icon, iconTier } from '../kit/icons.js';
 import { lockChip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { ok, clean, num, money } from '../kit/fmt.js';
-import { layoutDown, chainOf, techStates, edgeCurveDown, LANE_NAMES, LANES } from './techlayout.js';
+import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
 import { TIER } from '../../core/research/tree.js';
 import { openDialog } from '../kit/dialog.js';
@@ -32,11 +32,11 @@ const JOINT = new Set(['T-31', 'T-33', 'T-37', 'T-45']);
 const CB_TOOLS = new Set(['T-29', 'T-38', 'T-44']);
 const EMBLEM = Object.freeze({ P: 'tc-production', T: 'tc-statecraft', S: 'tc-society' });
 const BRANCH_TINT = Object.freeze({ P: 'var(--tc-production)', T: 'var(--tc-statecraft)', S: 'var(--tc-society)' });
-const OPTS = Object.freeze({ nodeW: 150, nodeH: 52, gapX: 12, gapY: 20, eraGap: 30, eraH: 30, padX: 22, padY: 8 });
+const OPTS = Object.freeze({ nodeW: 168, nodeH: 60, gapX: 14, gapY: 24, eraGap: 30, eraH: 30, padX: 22, padY: 8 });
 
 const CSS = `
 .tt { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 8px; box-sizing: border-box; }
-#panel[data-screen="techtree"] #screen { padding: 10px 12px 12px; overflow: hidden; }
+#panel[data-screen="techtree"] #screen { padding: 10px 12px; overflow: hidden; }
 /* current-research banner */
 .tt-ban { flex: none; display: grid; grid-template-columns: minmax(330px, 1.25fr) minmax(260px, 1fr) auto; gap: 0; align-items: stretch;
   background: var(--noise), var(--damask), linear-gradient(180deg, #4b5861 0%, #384249 60%, #15222c 100%);
@@ -83,9 +83,12 @@ const CSS = `
 .tt-tab-t .tb i { display: block; height: 100%; background: var(--tint); box-shadow: 0 0 6px var(--tint); }
 .tt-tab.on { border-color: var(--gold-hi); background: var(--noise), linear-gradient(180deg, #5c4a22 0%, #3c2f15 60%, #2a200e 100%); box-shadow: 0 0 0 1px #000, 0 0 12px #e6c66f55, inset 0 1px 0 #fff4; }
 .tt-tab.on b { color: var(--gold-hi); text-shadow: 0 1px 2px #000; }
-.tt-legend { flex: none; display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--dim); padding: 0 2px; }
+.tt-legend { flex: none; display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); padding: 0 2px; }
 .tt-legend span { display: inline-flex; gap: 4px; align-items: center; }
 .tt-legend i.sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; border: 1px solid; }
+.tt-legend i.ln { display: inline-block; width: 18px; height: 0; border-top: 2px solid #9c8150; }
+.tt-legend i.ln.k { border-top-color: #dcc187; }
+.tt-hc.in { position: static; width: auto; pointer-events: auto; border-width: 1px; background: none; box-shadow: none; outline: 0; padding: 8px 0 0; }
 /* canvas: dark green-grey slate, faint branch emblem behind, eras as bands, the tree flows downward */
 .tt-main { flex: 1; min-height: 0; display: flex; gap: 10px; }
 .tt-scroll { flex: 1; min-width: 0; overflow: auto; position: relative; border: 1px solid var(--gold-lo); border-radius: 2px;
@@ -115,21 +118,21 @@ const CSS = `
 .tt-hc .hc-t b { font: 600 15px var(--title); font-variant: small-caps; color: var(--gold-hi); }
 .tt-hc .hc-t small { display: block; color: var(--dim); }
 .tt-hc .hc-r { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.tt-hc .hc-h { color: var(--gold); font: 600 11.5px var(--title); font-variant: small-caps; letter-spacing: .05em; margin-top: 2px; }
+.tt-hc .hc-h { color: var(--gold); font: 600  12px var(--title); font-variant: small-caps; letter-spacing: .05em; margin-top: 2px; }
 .tt-hc .hc-n { display: flex; flex-direction: column; gap: 2px; padding-left: 6px; border-left: 2px solid var(--gold-lo); }
 .tt-hc .hc-n span { display: flex; gap: 5px; align-items: center; }
 .tt-hc .hc-u { display: flex; flex-direction: column; gap: 2px; }
 .tt-hc .hc-u span { display: flex; gap: 5px; align-items: center; }
-.tt-hc .hc-f { color: var(--dim); font-style: italic; font-size: 11.5px; }
+.tt-hc .hc-f { color: var(--dim); font-style: italic; font-size:  12px; }
 /* nodes */
 .tt-node { position: absolute; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 4px 7px 4px 4px; cursor: pointer;
   border-radius: 26px 5px 5px 26px; border: 1.5px solid #4c4330; background: linear-gradient(180deg, #3d4850, #1a242b 60%, #151d23); color: var(--ink);
-  box-shadow: 0 3px 8px #000c, inset 0 1px 0 #ffffff14; font-size: 11.5px; line-height: 1.2; transition: opacity .12s; }
+  box-shadow: 0 3px 8px #000c, inset 0 1px 0 #ffffff14; font-size: 12px; line-height: 1.2; transition: opacity .12s; }
 .tt-node .tt-med { width: 40px; height: 40px; }
 .tt-node .tt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.tt-node .nm { font: 600 11px/1.05 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
+.tt-node .nm { font: 600 12px/1.1 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
 .tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
-.tt-node .r2 .tier { font: 600 10.5px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
+.tt-node .r2 .tier { font: 600 12px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
 .tt-node .r2 .ul { display: inline-flex; gap: 2px; align-items: center; }
 .tt-node .r2 .ul .ic { width: 13px !important; height: 13px !important; }
 .tt-node .q { color: var(--gold-hi); font-weight: 700; display: inline-flex; gap: 2px; align-items: center; }
@@ -177,6 +180,7 @@ const CSS = `
 
 let el = null, ctxRef = null, rows = [], L = null, byId = new Map(), states = new Map(), sig = '', sel = null, queue = [];
 let chains = new Map(), selDetail = null, selWeek = null, studyCost = null, studyCostFor = null, hoverOff = null, loading = null;
+let hov = null;                 // the tech under the pointer (the right column previews it while none is picked)
 let branch = 'P', inBranch = new Set();
 let lastBranch = 'P';            // the tab last used (kept for the session)
 let restoreSel = null;           // Back: the tech that was selected (applied once the rows load)
@@ -320,7 +324,7 @@ function buildCanvas() {
     return `<div class="${nodeClass(st)}${sel === n.id ? ' sel' : ''}" role="button" tabindex="0" data-tech="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">${nodeInner(r, st)}</div>`;
   }).join('');
   const edges = L.edges.map((e) => {
-    const d = edgeCurveDown(e.points);
+    const d = edgeElbow(e.points);
     return `<path class="sh" d="${d}"/><path class="ln ${edgeCls(e)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="${d}" marker-end="url(#tt-arrow)"/>`;
   }).join('');
   const eras = L.eras.map((e, i) => `<div class="tt-era${i % 2 ? ' alt' : ''}" style="top:${e.y}px;height:${e.h + OPTS.eraGap - 4}px"><b>${eraLabel(i)}</b></div>`).join('');
@@ -425,9 +429,10 @@ const LEGEND = () => `<div class="tt-legend" aria-label="legend">`
   + `<span><i class="sw" style="background:#4b5962;border-color:var(--info)"></i>${icon('rp', { size: 12 })}Studying</span>`
   + `<span><i class="sw" style="background:#34495a;border-color:var(--gold)"></i>${icon('tech', { size: 12 })}Available (all needs known)</span>`
   + `<span><i class="sw" style="background:#354045;border-color:#4c4330"></i>${icon('lock', { size: 12 })}Locked</span>`
-  + `<span>${icon('log', { size: 12 })}#n Queued</span>`
+  + `<span><i class="ln"></i>Needs</span><span><i class="ln k"></i>Needs, known</span>`
+  + `<span>${icon('log', { size: 12 })}#1 Queued</span>`
   + `<span class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer', { size: 12 })}Ahead of its time</span>`
-  + `<span>${icon('flag', { size: 12 })}Rivals who know it</span>`
+  + `<span>${icon('flag', { size: 12 })}Rivals know it</span>`
   + `<span>${emblem('S', 12)}Needs a tech of another branch</span>`
   + `<span>${icon('building', { size: 12 })}${icon('tax', { size: 12 })}${icon('bank', { size: 12 })}Unlocks</span></div>`;
 
@@ -442,7 +447,9 @@ function queueHtml() {
 }
 
 function sideHtml() {
-  if (!sel) return `<div class="sect-h">${icon('info')}Pick a tech</div><p>${icon('info')}Hover lights its whole chain; click shows who knows it and what it costs you.</p>`
+  if (!sel && hov && byId.has(hov)) return `<div class="sect-h">${icon('info')}Tech</div><div class="tt-hc in">${hoverCardHtml(hov)}</div>`
+    + `<div class="sect-h">${icon('log')}Research queue</div>${queueHtml()}`;
+  if (!sel) return `<div class="sect-h">${icon('info')}Pick a tech</div><p>${icon('info')}Hover a tech to read it here; click it for its cost and the queue.</p>`
     + `<div class="sect-h">${icon('log')}Research queue</div>${queueHtml()}`;
   const r = byId.get(sel), st = states.get(sel) ?? { state: 'none', queued: 0, rivals: [] };
   const look = STATE_LOOK[st.state]();
@@ -616,8 +623,8 @@ function wireCanvas() {
   hoverOff?.(); hoverOff = null;
   const cv = el?.querySelector('.tt-canvas');
   if (!cv) return;
-  const over = (e) => { const n = e.target.closest?.('.tt-node'); if (n) { hoverOn(n.dataset.tech); showCard(n); } };
-  const out = (e) => { if (!e.relatedTarget?.closest?.('.tt-node')) { hoverClear(); hideCard(); } };
+  const over = (e) => { const n = e.target.closest?.('.tt-node'); if (n) { hoverOn(n.dataset.tech); if (sel) showCard(n); else if (hov !== n.dataset.tech) { hov = n.dataset.tech; paintSide(); } } };
+  const out = (e) => { if (!e.relatedTarget?.closest?.('.tt-node')) { hoverClear(); hideCard(); if (hov) { hov = null; if (!sel) paintSide(); } } };
   cv.addEventListener('pointerover', over); cv.addEventListener('pointerout', out);
   cv.addEventListener('focusin', over); cv.addEventListener('focusout', out);
   hoverOff = () => { cv.removeEventListener('pointerover', over); cv.removeEventListener('pointerout', out); cv.removeEventListener('focusin', over); cv.removeEventListener('focusout', out); };

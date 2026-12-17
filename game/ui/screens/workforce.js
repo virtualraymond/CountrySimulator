@@ -37,8 +37,8 @@ const sp = (a, nS, nP) => (a && nP > 0 && a.length === nS * nP ? a : undefined);
  * your states exceed their jobless there; `at` = your state with the most openings, `near` = the closest state by land
  * legs (any owner) holding at least 1 jobless of that profession. At most 3, the largest gap first.
  */
-export function shortages(rows, open, jobless, statik, own, names, nP) {
-  if (!open || !jobless || !own.length) return [];
+export function shortages(rows, open, jobless, statik, own, names, nP, hireable = 0) {
+  if (!open || !jobless || !own.length) return { short: [], covered: [] };
   const nS = statik?.stateNation?.length ?? 0, adj = Array.from({ length: nS }, () => []);
   for (const l of statik?.legs ?? []) if (l.from >= 0 && l.to >= 0 && l.from < nS && l.to < nS) { adj[l.from].push(l.to); adj[l.to].push(l.from); }
   const out = [];
@@ -54,16 +54,28 @@ export function shortages(rows, open, jobless, statik, own, names, nP) {
       if (s !== at && jobless[s * nP + p] >= 1) { near = { s, name: names[s] ?? String(s), hops: h, jobless: jobless[s * nP + p] }; break; }
       for (const t of adj[s]) if (!seen[t]) { seen[t] = 1; q.push([t, h + 1]); }
     }
-    out.push({ p, id: r.id, name: r.name, open: r.open, jobless: r.jobless, gap, at, atName: names[at] ?? String(at), near });
+    out.push({ p, id: r.id, name: r.name, education: r.education ?? '', open: r.open, jobless: r.jobless, gap, at, atName: names[at] ?? String(at), near });
   }
-  return out.sort((a, b) => b.gap - a.gap).slice(0, 3);
+  out.sort((a, b) => b.gap - a.gap);
+  // peasants in subsistence farming can take jobs that need no schooling; one pool, the largest gap first
+  let pool = Math.max(0, hireable || 0);
+  const short = [], covered = [];
+  for (const x of out) {
+    if (/^none/.test(x.education) && x.id !== 'cottagers' && pool > 0) {
+      const take = Math.min(pool, x.gap); pool -= take;
+      if (x.gap - take < 1) { covered.push(x); continue; }
+      x.jobless = (x.jobless ?? 0) + take; x.gap -= take; x.peasants = take;
+    }
+    short.push(x);
+  }
+  return { short: short.slice(0, 3), covered };
 }
 
-function shortHtml(list) {
-  if (!list?.length) return '';
-  return `<div class="wf-short">${list.map((x) => `<p class="tn tn-warn">${icon('warning')}<span class="wf-sh-t"><b>Short of ${esc(x.name)}:</b> ${esc(kHeads(x.open))} jobs open against ${esc(kHeads(x.jobless ?? 0))} unemployed in your states (most in ${esc(x.atName)}). `
-    + (x.near ? `Nearest unemployed ${esc(x.name)}: ${esc(x.near.name)}, ${x.near.hops === 1 ? 'next door' : `${x.near.hops} states away`} (${esc(kHeads(x.near.jobless))} unemployed).` : `No unemployed ${esc(x.name)} anywhere on the continent.`)
-    + `</span><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}'>${icon('map')}See unemployed ${esc(x.name)} on the map</button></p>`).join('')}</div>`;
+function shortHtml(list, covered = []) {
+  const warn = (list ?? []).map((x) => `<p class="tn tn-warn" title="${esc(x.near ? `Nearest unemployed ${x.name}: ${x.near.name}, ${x.near.hops === 1 ? 'next door' : `${x.near.hops} states away`} (${kHeads(x.near.jobless)} unemployed).` : `No unemployed ${x.name} anywhere on the continent.`)}">${icon('warning')}<span class="wf-sh-t"><b>Short of ${esc(x.name)}:</b> ${esc(kHeads(x.open))} jobs open, ${esc(kHeads(x.jobless ?? 0))} to fill them${x.peasants ? ' (peasants included)' : ''} · most in ${esc(x.atName)}</span><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}' title="See unemployed ${esc(x.name)} on the map">${icon('map')}Map</button></p>`).join('');
+  const open = (covered ?? []).reduce((a, x) => a + (x.open ?? 0), 0);
+  const neutral = covered?.length ? `<p class="tn tn-neutral" title="${esc(covered.map((x) => `${x.name}: ${kHeads(x.open)} jobs open`).join('; '))}">${icon('info')}<span class="wf-sh-t">${esc(kHeads(open))} jobs open; peasants can fill them</span></p>` : '';
+  return warn || neutral ? `<div class="wf-short">${warn}${neutral}</div>` : '';
 }
 
 /** workforceModel(tables, snap, statik, me, state) -> rows of the table plus the state the wage columns show. */
@@ -89,10 +101,11 @@ export function workforceModel(tables, snap, statik, me = 0, state = null) {
     return { id: pid, p, name: r.name ?? pid, education: r.education ?? '', heads: sum(head, p), open: sum(open, p), jobless: sum(jobless, p),
       onPlot: sum(onPlot, p), wage: one(wage, p), real: one(real, p), living: one(living, p), fed: one(fed, p), literacy: one(lit, p), byState };
   });
+  const hireable = onPlot ? own.reduce((t, s) => { for (let p = 0; p < nP; p++) t += onPlot[s * nP + p] || 0; return t; }, 0) : 0;
   const stateIds = statik?.ids?.states ?? [];
   const stateNames = stateIds.map((sid) => tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid);
   return { rows: list, own, at, stateIds, stateNames, hasPeople: !!head, levels: !!wl, plots: !!onPlot, nid: statik?.ids?.nations?.[me] ?? null,
-    short: shortages(list, open, jobless, statik, own, stateNames, nP) };
+    ...(() => { const r = shortages(list, open, jobless, statik, own, stateNames, nP, hireable); return { short: r.short, covered: r.covered }; })() };
 }
 
 const heads = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${explain ? ` data-explain="${esc(explain)}"` : ''}>${icon('people', { label: 'people' })}${esc(kHeads(v))}</span>` : notYet());
@@ -128,16 +141,16 @@ export function fedHtml(v) {
 
 const plotSu = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${explain ? ` data-explain="${esc(explain)}"` : ''}>${icon('plot', { label: 'on subsistence farming' })}${esc(kHeads(v))}</span>` : notYet());
 
-function extraLine(r, model, cols) {
-  const sid = model.stateIds[model.at] ?? '';
-  if (r.id === 'cottagers') {
-    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}" class="wf-note" title="Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.">${icon('info')}Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils (rule of 16 Dec 2026). Farm buildings they invest in show on each state's Buildings list.</td></tr>`;
-  }
+/** profNote(r, model) -> the hover on a profession's name: its schooling, plus the Cottagers and Servants notes. */
+function profNote(r, model) {
+  const parts = [];
+  if (r.education) parts.push(`Needs: ${r.education}`);
+  if (r.id === 'cottagers') parts.push("Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.");
   if (r.id === 'servants') {
     const fh = model.rows.find((q) => q.id === 'farmhands');
-    return `<tr class="wf-extra"><td></td><td colspan="${cols - 1}" class="wf-note" title="Servants work for Aristocrats, Capitalists and well-off pops.">${icon('info')}Servants work for Aristocrats, Capitalists and well-off pops. Wage ${value(r.wage, 'money', { explain: `wage:${sid}:${r.p}` })} a week against Farm Laborers ${value(fh?.wage, 'money', { explain: fh ? `wage:${sid}:${fh.p}` : null })}</td></tr>`;
+    parts.push(`Servants work for Aristocrats, Capitalists and well-off pops.${Number.isFinite(r.wage) ? ` Wage ${money(r.wage)} a week` : ''}${Number.isFinite(fh?.wage) ? ` against Farm Laborers ${money(fh.wage)}` : ''}.`);
   }
-  return '';
+  return parts.join('. ').replace(/\.\./g, '.');
 }
 
 /**
@@ -165,10 +178,10 @@ function subRows(r, model, open, sort = null) {
     return `<tr class="wf-sub${open ? ' on' : ''}" data-of="${esc(r.id)}"><th scope="row"><button type="button" class="wf-st" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: sid, tab: 'workforce' }) })}>${icon('state', { size: 13 })}${esc(model.stateNames?.[x.s] ?? sid)}</button></th>`
       + `<td class="n">${bar(x.heads, top, `var(--pf-${r.p})`)}${heads(x.heads)}</td><td class="n">${su(x.jobless, `jobless:${sid}`)}</td><td class="n">${plotSu(x.onPlot, `plots:${sid}`)}</td><td class="n">${su(x.open)}</td>`
       // night 3: a state with none of this profession showed living 99 and wages for nobody; say so instead
-      + (!(x.heads >= 0.05) ? `<td class="n" colspan="5" style="white-space:normal"><span style="color:var(--dim)">none here</span></td><td></td><td></td></tr>` : '')
+      + (!(x.heads >= 0.05) ? `<td class="n" colspan="5" style="white-space:normal"><span style="color:var(--dim)">none here</span></td></tr>` : '')
       + (!(x.heads >= 0.05) ? '' : ownerProf(r) && !(x.wage > 0) ? `<td class="n" colspan="2"><span style="color:var(--dim)">${/land/.test(r.education) ? 'rent' : 'dividends'}</span></td>`
         : `<td class="n">${value(x.wage, 'money', { explain: `wage:${sid}:${r.p}` })}</td><td class="n">${value(x.real, 'money', { explain: `realwage:${sid}:${r.p}` })}</td>`)
-      + (!(x.heads >= 0.05) ? '' : `<td class="n">${model.levels ? value(x.living, 'qty', { icon: 'level', explain: `needs:${sid}:${r.p}` }) : value(x.living, 'ratio', { icon: null, explain: `needs:${sid}:${r.p}` })}</td><td class="n">${fedHtml(x.fed)}</td><td class="n">${value(x.literacy, 'pct', { icon: null, explain: `literacy:${sid}:${r.p}` })}</td><td></td><td></td></tr>`);
+      + (!(x.heads >= 0.05) ? '' : `<td class="n">${model.levels ? value(x.living, 'qty', { icon: 'level', explain: `needs:${sid}:${r.p}` }) : value(x.living, 'ratio', { icon: null, explain: `needs:${sid}:${r.p}` })}</td><td class="n">${fedHtml(x.fed)}</td><td class="n">${value(x.literacy, 'pct', { icon: null, explain: `literacy:${sid}:${r.p}` })}</td></tr>`);
   }).join('');
 }
 
@@ -228,31 +241,30 @@ export const ownerProf = (r) => /^by ownership/.test(r?.education ?? '');
 export function workforceHtml(model, open = new Set(), sort = null, info = new Map(), tables = null, land = null, peas = null) {
   const sid = model.stateIds[model.at] ?? '';
   const picker = model.own.length ? `<div class="wf-pick"><span>${icon('state')}Wages in</span>${model.own.map((s) => `<button type="button" ${attrs({ class: s === model.at ? 'on' : null, 'data-s': s })}>${esc(model.stateNames?.[s] ?? model.stateIds[s] ?? s)}</button>`).join('')}</div>` : '';
-  const cols = 12;
+  const cols = 10;
   const plotsEx = model.nid ? `plots:${model.nid}` : null;
   const topH = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.heads) ? r.heads : 0)));
   const topJ = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.jobless) ? r.jobless : 0)));
   const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('workforce', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
   const th = `<tr>${h('name', 'worker', 'Profession', false)}${h('heads', 'people', 'People')}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In subsistence farming')}${h('open', 'building', 'Vacancies')}`
-    + `${h('wage', 'coin', 'Wage a week')}${h('real', 'coin', 'Real wage')}${h('living', model.levels ? 'level' : 'basket', 'Standard of living')}${h('fed', 'grain', 'Fed')}${h('literacy', 'book', 'Literacy')}<th>${icon('book')}Education</th><th></th></tr>`;
+    + `${h('wage', 'coin', 'Wage a week')}${h('real', 'coin', 'Real wage')}${h('living', model.levels ? 'level' : 'basket', 'Standard of living')}${h('fed', 'grain', 'Fed')}${h('literacy', 'book', 'Literacy')}</tr>`;
   const body = sortRows(model.rows, sort, WF_SORT).map((r) => {
     const isOpen = open.has(r.id);
     return `<tr data-prof="${esc(r.id)}" class="wf-row${isOpen ? ' open' : ''}" style="--gc:var(--pf-${r.p})"><th scope="row"><span class="wf-pn">`
     + `${r.byState?.length ? `<button type="button" class="wf-chev" data-toggle-prof="${esc(r.id)}" aria-expanded="${isOpen}" title="${isOpen ? 'hide' : 'show'} each state">${isOpen ? '⌄' : '›'}</button>` : ''}`
-    + `<span class="medal wf-md">${pfIcon(r.id, r.name, r.p)}</span>${esc(r.name)}</span></th>`
+    + `<span class="medal wf-md">${pfIcon(r.id, r.name, r.p)}</span><span title="${esc(profNote(r, model))}">${esc(r.name)}</span></span></th>`
     + `<td class="n">${bar(r.heads, topH, `var(--pf-${r.p})`)}${heads(r.heads)}${headChgHtml(r.p)}</td><td class="n">${bar(r.jobless, topJ, 'var(--neg)')}${su(r.jobless, `jobless:${sid}`)}</td><td class="n">${plotSu(r.onPlot, plotsEx)}</td><td class="n">${su(r.open)}${openRatioHtml(r.open, r.jobless)}</td>`
     // night 3: these five cells are for the state picked; with none of this profession there they read living 99 and a wage
-    + (pickedNone(r, model) ? `<td class="n" colspan="5" style="white-space:normal"><span style="color:var(--dim)">${icon('info', { size: 12 })}none in ${esc(model.stateNames?.[model.at] ?? 'the state picked')}: open › for each state</span></td>` : '')
+    + (pickedNone(r, model) ? `<td class="n" colspan="5" style="white-space:normal"><span style="color:var(--dim)" title="Open the row (›) for each state">${icon('info', { size: 12 })}none in ${esc(model.stateNames?.[model.at] ?? 'the state picked')}</span></td>` : '')
     + (pickedNone(r, model) ? '' : ownerProf(r) && !(r.wage > 0)   // night 3: owners showed "£0.00" wage and real wage; they live on dividends or rent
       ? `<td class="n" colspan="2"><span style="color:var(--dim)" title="No wage: ${esc(r.name)} live on ${/land/.test(r.education) ? 'rent from their land' : 'dividends from what they own'}. Their standard of living shows how well.">${icon('info', { size: 12 })}${/land/.test(r.education) ? 'rent' : 'dividends'}, no wage</span></td>`
       : `<td class="n">${value(r.wage, 'money', { explain: `wage:${sid}:${r.p}` })}${wageChgHtml(r.p)}</td><td class="n">${value(r.real, 'money', { explain: `realwage:${sid}:${r.p}` })}</td>`)
     + (pickedNone(r, model) ? '' : `<td class="n">${model.levels ? value(r.living, 'qty', { icon: 'level', explain: `needs:${sid}:${r.p}` }) : value(r.living, 'ratio', { icon: null, explain: `needs:${sid}:${r.p}` })}</td><td class="n">${fedHtml(r.fed)}</td><td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${sid}:${r.p}` })}</td>`)
-    + `<td class="wf-ed" title="${esc(r.education)}">${esc(r.education)}</td><td></td></tr>${extraLine(r, model, cols)}${isOpen ? linksRow(r, info.get(r.id), tables, cols, model) : ''}${subRows(r, model, isOpen, sort)}`;
+    + `</tr>${isOpen ? linksRow(r, info.get(r.id), tables, cols, model) : ''}${subRows(r, model, isOpen, sort)}`;
   }).join('');
   const note = model.hasPeople ? '' : `<p class="note tn tn-neutral">${icon('lock')}Professions: not yet (the labour system is not running).</p>`;
-  return `${note}<div class="sect-h">${icon('worker')}Professions<small class="wf-sm">people, unemployed, subsistence farmers and vacancies across your states; wages, standard of living, fed and literacy for the state picked</small></div>`
-    + `${shortHtml(model.short)}${picker}<div class="wf-wrap"><table class="kt wf"><thead>${th}</thead><tbody>${body}</tbody></table></div>`
-    + `<p class="lw-dim">${icon('info')}Workers in subsistence farming are at work, not unemployed. Open a profession (›) for each of your states.</p>`
+  return `${note}<div class="sect-h" title="People, unemployed, subsistence farmers and vacancies across your states; wages, standard of living, fed and literacy for the state picked. Workers in subsistence farming are at work, not unemployed. Open a profession (›) for each of your states.">${icon('worker')}Professions</div>`
+    + `${shortHtml(model.short, model.covered)}${picker}<div class="wf-wrap"><table class="kt wf"><thead>${th}</thead><tbody>${body}</tbody></table></div>`
     + `<p class="wf-links">${icon('map')}On the map: <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: '' }))}'>${icon('worker')}See unemployment</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'living', prof: '' }))}'>${icon('basket')}See standard of living</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'wages', prof: 'hands' }))}'>${icon('coin')}See wages</button></p>`
     + peasantGaugeHtml(peas)
     + landHtml(land?.now, land?.years)
@@ -266,6 +278,13 @@ const WF_CSS = `
 .wf-wrap table.kt.wf td.wf-note[colspan] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }   /* the explanation stays one line; its cell title holds the rest */
 table.kt.wf thead th { top: 0; background-color: #2b312f; }
 table.kt.wf tbody th { position: static; }
+@container (max-width: 760px) {
+  table.kt.wf :is(th, td) { padding-inline: 3px; font-size: 12px; }
+  table.kt.wf th .ic { display: none; }
+  table.wf .wf-bar { display: none; }
+  .wf-pn { gap: 3px; } .wf-md { width: 22px; height: 22px; font-size: 12px; }
+  table.kt.wf tbody th[scope=row] { white-space: normal; }
+}
 @container (max-width: 1280px) {
   table.kt.wf :is(th, td) { padding-inline: 4px; }
   table.wf .wf-ed { white-space: normal; min-width: 92px; overflow-wrap: anywhere; }

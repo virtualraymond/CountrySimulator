@@ -15,7 +15,7 @@ import { treemap } from '../kit/treemap.js';
 
 /** Sort keys of the states table. */
 export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.people, fed: (r) => r.fed, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot,
-  unrest: (r) => r.unrest, literacy: (r) => r.literacy, city: (r) => r.city, housing: (r) => r.housing, rent: (r) => r.rent, disease: (r) => r.disease,
+  unrest: (r) => r.unrest, living: (r) => r.living, literacy: (r) => r.literacy, city: (r) => r.city, housing: (r) => r.housing, rent: (r) => r.rent, disease: (r) => r.disease,
   births: (r) => r.births, deaths: (r) => r.deaths, migIn: (r) => r.migIn, migOut: (r) => r.migOut });
 
 export const id = 'population';
@@ -79,6 +79,15 @@ export function unrestCell(v, explain) {
   return `<span class="num ex" data-explain="${esc(explain)}" tabindex="0">${icon('unrest', { size: 14 })}${t}</span>`;
 }
 
+/** stateLiving(A, s, nP) -> head-weighted mean living-standard level of a state (pWl 0..99, else pLiving), or undefined. */
+function stateLiving(A, s, nP) {
+  const lv = A.pWl ?? A.pLiving, hd = A.pHead;
+  if (!lv || !hd || !(nP > 0) || lv.length < (s + 1) * nP) return undefined;
+  let w = 0, t = 0;
+  for (let p = 0; p < nP; p++) { const h = hd[s * nP + p], v = lv[s * nP + p]; if (h > 0 && Number.isFinite(v)) { w += h; t += h * v; } }
+  return w > 0 ? t / w : undefined;
+}
+
 export function staplePick(tables) {
   const rows = tables?.goods?.rows ?? [];
   return rows.find((r) => r.need === 'staple')?.id ?? rows.find((r) => r.id === 'grain')?.id ?? null;
@@ -109,9 +118,17 @@ export function populationModel(tables, snap, statik, me = 0, watch = createFami
     rows.push({ s, id: ids[s], name: names(s), people, profs, fed: g('fed'), famine: coreFamine(A, s) ?? famineOf(watch, s), jobless: g('jobless'), onPlot: g('onPlot'), unrest: g('unrest'),
       literacy: g('literacy'), city: g('cityShare'), housing: g('housing'), rent: g('rent'), disease: g('disease'),
       births: g('births'), deaths: g('deaths'), migIn: g('migIn'), migOut: g('migOut'), outCapped: g('outCapped') === 1,
+      living: stateLiving(A, s, nP),
       ages: A.ageS?.length === nS * 3 ? [A.ageS[s * 3], A.ageS[s * 3 + 1], A.ageS[s * 3 + 2]] : null, slum: g('slumS') });
   }
-  return { rows, staple: staplePick(tables), watched: watch.week != null || !!A.famineS, nat: nationalRates(rows), nid: statik?.ids?.nations?.[me] ?? null };
+  return { rows, staple: staplePick(tables), watched: watch.week != null || !!A.famineS, nat: nationalRates(rows), nid: statik?.ids?.nations?.[me] ?? null, lit: litShare(rows) };
+}
+
+/** litShare(rows) -> people-weighted literacy (0..1) over the rows, or null. */
+export function litShare(rows) {
+  let P = 0, t = 0;
+  for (const r of rows) if (r.people > 0 && Number.isFinite(r.literacy)) { P += r.people; t += r.literacy * r.people; }
+  return P > 0 ? t / P : null;
 }
 
 /**
@@ -136,21 +153,24 @@ export function nationalRates(rows) {
     ages: anyAge && agT > 0 ? ag.map((x) => x / agT) : null, slum: anySlum && c > 0 ? sl / c : anySlum ? 0 : null };
 }
 
-function natHtml(n, nid = null) {
-  if (!n) return '';
+function natHtml(n, nid = null, lit = null, tot = null) {
+  const DASH = '<span class="num" title="fills after the first week">—</span>';
   const f = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 1)}`;
-  // night 3 (bible s.0.4): births, deaths, growth and movement open the worker's own ledger (explain vital: by state)
-  const VX = { Births: 'births', Deaths: 'deaths', 'Natural growth': 'natural', 'Net movement': 'net' };
-  const cell = (ic, label, v, cls = 'tn-neutral', mark = '') => `<span class="pp-nat-c chip tn ${cls}">${icon(ic)}${esc(label)} <b${nid != null && VX[label] ? ` class="ex" data-explain="${esc(`vital:${nid}:${VX[label]}`)}" tabindex="0"` : ''}>${mark}${esc(v)}</b></span>`;
+  const cell = (ic, label, v, cls, title, explain = null) => `<span class="pp-nat-c chip tn ${cls}" title="${esc(title)}">${icon(ic)}${esc(label)} <b${explain ? ` class="ex" data-explain="${esc(explain)}" tabindex="0"` : ''}>${v}</b></span>`;
+  const zero = !n || (n.births === 0 && n.deaths === 0);
+  const hov = n ? `Births ${num(n.births, 1)}‰, deaths ${num(n.deaths, 1)}‰, net movement ${f(n.net)}‰ (per 1,000 people a year, last month; movement counts other states and overseas)`
+    + (n.ages ? `. Ages: ${num(n.ages[0] * 100, 0)}% children, ${num(n.ages[1] * 100, 0)}% working, ${num(n.ages[2] * 100, 0)}% old` : '')
+    + (n.slum != null ? `. In slums: ${num(n.slum * 100, 0)}% of city people` : '') : 'fills after the first week';
+  const growth = zero ? DASH : `${n.natural < 0 ? '▼ ' : '▲ '}${esc(f(n.natural))}‰`;
+  const city = n && n.city > 0 ? `${esc(num(n.city * 100, 0))}%` : DASH;
+  const litV = Number.isFinite(lit) && lit > 0 ? `${esc(num(lit * 100, 0))}%` : DASH;
+  const peopleV = Number.isFinite(tot) && tot > 0 ? esc(kHeads(tot)) : DASH;
   return `<div class="pp-nat">`
-    + cell('people', 'Births', `${num(n.births, 1)}‰`)
-    + cell('cross', 'Deaths', `${num(n.deaths, 1)}‰`, n.deaths > n.births ? 'tn-neg' : 'tn-neutral', n.deaths > n.births ? '▲ ' : '')
-    + cell('people', 'Natural growth', `${f(n.natural)}‰`, n.natural < 0 ? 'tn-neg' : 'tn-pos', n.natural < 0 ? '▼ ' : '▲ ')
-    + cell('migration', 'Net movement', `${f(n.net)}‰`, n.net < -2 ? 'tn-neg' : n.net > 2 ? 'tn-pos' : 'tn-neutral', n.net < -2 ? '▼ ' : n.net > 2 ? '▲ ' : '')
-    + cell('building', 'In cities', `${num(n.city * 100, 0)}%`)
-    + (n.slum != null ? cell('warning', 'In slums', `${num(n.slum * 100, 0)}% of city people`, n.slum > 0.2 ? 'tn-neg' : n.slum > 0.05 ? 'tn-warn' : 'tn-neutral') : '')
-    + (n.ages ? cell('people', 'Ages', `${num(n.ages[0] * 100, 0)}% children · ${num(n.ages[1] * 100, 0)}% working · ${num(n.ages[2] * 100, 0)}% old`) : '')
-    + `<small>last month, per 1,000 people a year; movement counts other states and overseas</small></div>`;
+    + cell('people', 'People', peopleV, 'tn-neutral', 'everyone living in your states')
+    + cell('people', 'Growth', growth, zero ? 'tn-neutral' : n.natural < 0 ? 'tn-neg' : 'tn-pos', hov, !zero && nid != null ? `vital:${nid}:natural` : null)
+    + cell('building', 'In cities', city, 'tn-neutral', 'share of your people who live in cities')
+    + cell('book', 'Literacy', litV, 'tn-neutral', 'share of your people who can read, averaged over your states')
+    + `</div>`;
 }
 
 /** heads(v, explain) -> a monthly head count (v in thousands) as whole people: "1,430", not a bare "1.43" (night 3). */
@@ -165,14 +185,26 @@ function diseaseCell(v, sid) {
 
 const sbar = (v, colour) => (Number.isFinite(v) ? `<span class="pp-bar" style="--c:${colour}"><i style="width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%"></i></span>` : '');
 
-/** profRow(r, open) -> the nested row of one state: who lives there (stacked bar by profession + the larger groups). */
-function profRow(r, open) {
-  if (!r.profs?.length || !(r.people > 0)) return '';
-  const segs = r.profs.filter((x) => x.heads > 0).map((x) => `<i style="width:${(x.heads / r.people * 100).toFixed(2)}%;background:var(--pf-${x.p})" title="${esc(x.name)} ${esc(num(x.heads, 1))}k"></i>`).join('');
-  const top = r.profs.filter((x) => x.heads > 0).sort((a, b) => b.heads - a.heads).slice(0, 6)
-    .map((x) => `<span class="pp-pf"><i style="background:var(--pf-${x.p})"></i>${esc(x.name)} <b>${esc(num(x.heads, x.heads < 10 ? 1 : 0))}k</b> <small>${esc(num(x.heads / r.people * 100, 0))}%</small></span>`).join('');
-  return `<tr class="pp-sub${open ? ' on' : ''}" data-of="${esc(r.id)}"><td colspan="16"><div class="pp-comp"><span class="pp-stack" role="img" aria-label="people by profession">${segs}</span><div class="pp-pfs">${top}`
-    + `<button type="button" ${attrs({ 'data-open': 'workforce', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('worker')}See workers in ${esc(r.name)}</button></div></div></td></tr>`;
+/** profRow(r, open, model) -> the unfolded row of one state: who lives there, then the figures that are not in the table. */
+function profRow(r, open, model) {
+  const facts = `<div class="pp-facts">`
+    + `<span title="people working a family plot of subsistence farming">${icon('plot')}In subsistence farming ${heads(r.onPlot, `plots:${r.id}`)}</span>`
+    + `<span>${icon('building')}Housing ${k(r.housing)}</span><span>${icon('coin')}Rent ${value(r.rent, 'money', { explain: `rent:${r.id}` })}</span>`
+    + `<span>${icon('warning')}Disease ${diseaseCell(r.disease, r.id)}</span>`
+    + `<span>${icon('people')}Births a month ${heads(r.births)}</span><span>${icon('cross')}Deaths a month ${heads(r.deaths, `deaths:${r.id}`)}</span>`
+    + `<span>${icon('migration')}Moved in ${heads(r.migIn, `migration:${r.id}`)}</span>`
+    + `<span>${icon('migration')}Moved out ${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state hit the monthly limit: at most a set share of its people a month can leave">capped</small>' : ''}</span></div>`;
+  const relief = r.famine.weeks > 0 && model?.staple
+    ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
+  let comp = '';
+  if (r.profs?.length && r.people > 0) {
+    const segs = r.profs.filter((x) => x.heads > 0).map((x) => `<i style="width:${(x.heads / r.people * 100).toFixed(2)}%;background:var(--pf-${x.p})" title="${esc(x.name)} ${esc(num(x.heads, 1))}k"></i>`).join('');
+    const top = r.profs.filter((x) => x.heads > 0).sort((a, b) => b.heads - a.heads).slice(0, 6)
+      .map((x) => `<span class="pp-pf"><i style="background:var(--pf-${x.p})"></i>${esc(x.name)} <b>${esc(num(x.heads, x.heads < 10 ? 1 : 0))}k</b> <small>${esc(num(x.heads / r.people * 100, 0))}%</small></span>`).join('');
+    comp = `<span class="pp-stack" role="img" aria-label="people by profession">${segs}</span><div class="pp-pfs">${top}`
+      + `<button type="button" ${attrs({ 'data-open': 'workforce', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('worker')}See workers in ${esc(r.name)}</button></div>`;
+  }
+  return `<tr class="pp-sub${open ? ' on' : ''}" data-of="${esc(r.id)}"><td colspan="8"><div class="pp-comp">${comp}${facts}${relief ? `<div class="pp-pfs">${relief}</div>` : ''}</div></td></tr>`;
 }
 
 /**
@@ -187,33 +219,24 @@ export function compositionHtml(model) {
   return `<div class="pp-tms"><div>${tm([...byProf.values()], 'People by profession')}</div><div>${tm(byState, 'People by state')}</div></div>`;
 }
 
-/** populationHtml(model, open) -> the screen (open = Set of state ids whose profession row shows). */
+/** populationHtml(model, open) -> the screen (open = Set of state ids whose unfolded row shows). */
 export function populationHtml(model, open = new Set(), sort = null) {
   const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('population', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
-  const th = `<tr>${h('name', 'state', 'State', false)}${h('people', 'people', 'People')}${h('fed', 'grain', 'Fed', false)}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In subsistence farming')}`
-    + `${h('unrest', 'unrest', 'Turmoil', false)}${h('literacy', 'book', 'Literacy')}${h('city', 'building', 'In cities')}${h('housing', 'building', 'Housing')}`
-    + `${h('rent', 'coin', 'Rent')}${h('disease', 'warning', 'Disease', false)}${h('births', 'people', 'Births / mo')}${h('deaths', 'cross', 'Deaths / mo')}`
-    + `${h('migIn', 'migration', 'In / mo')}${h('migOut', 'migration', 'Out / mo')}<th>${icon('cards')}Relief</th></tr>`;
+  const th = `<tr>${h('name', 'state', 'State', false)}${h('people', 'people', 'People')}${h('living', 'level', 'Standard of living')}${h('fed', 'grain', 'Fed', false)}${h('jobless', 'worker', 'Unemployed')}`
+    + `${h('literacy', 'book', 'Literacy')}${h('city', 'building', 'In cities')}${h('unrest', 'unrest', 'Turmoil', false)}</tr>`;
   const body = sortRows(model.rows, sort, PP_SORT).map((r) => {
-    const relief = r.famine.weeks > 0 && model.staple
-      ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
     const isOpen = open.has(r.id);
-    return `<tr data-state="${esc(r.id)}" class="pp-row${isOpen ? ' open' : ''}"><th scope="row">${r.profs?.length ? `<button type="button" class="pp-chev" data-toggle-state="${esc(r.id)}" aria-expanded="${isOpen}" title="${isOpen ? 'hide' : 'show'} who lives here">${isOpen ? '⌄' : '›'}</button>` : ''}<button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id, tab: 'people' }) })}>${icon('state')}${esc(r.name)}</button></th>`
-      + `<td class="n">${k(r.people)}</td><td>${sbar(r.fed, r.fed < 0.8 ? 'var(--neg)' : r.fed < 1 ? 'var(--warn)' : 'var(--pos)')}${fedCell(r.fed, r.famine, `fed:${r.id}`)}</td>`
-      + `<td class="n">${heads(r.jobless, `jobless:${r.id}`)}</td><td class="n">${heads(r.onPlot, `plots:${r.id}`)}</td><td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td>`
+    return `<tr data-state="${esc(r.id)}" class="pp-row${isOpen ? ' open' : ''}"><th scope="row"><button type="button" class="pp-chev" data-toggle-state="${esc(r.id)}" aria-expanded="${isOpen}" title="${isOpen ? 'hide' : 'show'} who lives here and the rest of the figures">${isOpen ? '⌄' : '›'}</button><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id, tab: 'people' }) })}>${icon('state')}${esc(r.name)}</button></th>`
+      + `<td class="n">${k(r.people)}</td><td class="n">${value(r.living, 'qty', { icon: 'level', explain: `needs:${r.id}` })}</td>`
+      + `<td>${sbar(r.fed, r.fed < 0.8 ? 'var(--neg)' : r.fed < 1 ? 'var(--warn)' : 'var(--pos)')}${fedCell(r.fed, r.famine, `fed:${r.id}`)}</td>`
+      + `<td class="n">${heads(r.jobless, `jobless:${r.id}`)}</td>`
       + `<td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })}</td><td class="n">${sbar(r.city, 'var(--info)')}${value(r.city, 'pct', { icon: null })}</td>`
-      + `<td class="n">${k(r.housing)}</td><td class="n">${value(r.rent, 'money', { explain: `rent:${r.id}` })}</td><td>${diseaseCell(r.disease, r.id)}</td>`
-      + `<td class="n">${heads(r.births)}</td><td class="n">${heads(r.deaths, `deaths:${r.id}`)}</td>`
-      + `<td class="n">${heads(r.migIn, `migration:${r.id}`)}</td><td class="n">${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state hit the monthly limit: at most a set share of its people a month can leave">capped</small>' : ''}</td>`
-      + `<td>${relief}</td></tr>${profRow(r, isOpen)}`;
+      + `<td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td></tr>${profRow(r, isOpen, model)}`;
   }).join('');
   const anyFamine = model.rows.some((r) => r.famine.famine);
   const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under 80% of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}.</p>` : '';
-  const watch = model.watched ? '' : `<p class="lw-dim">${icon('timer')}Famine watch starts with the next week.</p>`;
   const tot = model.rows.reduce((a, r) => a + (Number.isFinite(r.people) ? r.people : 0), 0);
-  return `${alarm}${watch}${natHtml(model.nat, model.nid)}${compositionHtml(model)}<div class="sect-h">${icon('state')}Your states<small class="pp-sm">${model.rows.length} states · ${Number.isFinite(tot) && tot > 0 ? `${esc(num(tot, 0))}k people` : 'people: not yet'} · open a state (›) for who lives there</small></div>`
-    + `<div class="pp-wrap"><table class="kt pp"><thead>${th}</thead><tbody>${body}</tbody></table></div>`
-    + `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
+  const decisions = `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
     // night 3: the button gave no sign the ban was on (it showed only on Trade › Overrides): now it says so and how long
     + (model.staple ? (model.banLeft > 0 ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' })
       : `<button type="button" class="pp-ban" data-good="${esc(model.staple)}">${icon('crossed-export')}Ban ${esc(model.staple)} exports</button>`) : '')
@@ -222,11 +245,14 @@ export function populationHtml(model, open = new Set(), sort = null) {
     + `<div class="pp-acts"><b>${icon('laws')}Laws</b><button type="button" data-open="laws">${icon('laws')}Open Laws: housing and migration</button></div>`
     // bible s.13: sanitation and tenements (links to build), through the building planner (night 3)
     + `<div class="pp-acts"><b>${icon('crane')}Build</b>${[['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${attrs({ 'data-open': 'planner', 'data-args': JSON.stringify({ type: t }) })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('')}</div>`;
+  return `${alarm}${decisions}${natHtml(model.nat, model.nid, model.lit, tot)}${compositionHtml(model)}<div class="sect-h" title="open a state (›) for who lives there, housing, rent, disease, births, deaths and movement">${icon('state')}Your states<small class="pp-sm">${model.rows.length} states</small></div>`
+    + `<div class="pp-wrap"><table class="kt pp"><thead>${th}</thead><tbody>${body}</tbody></table></div>`;
 }
 
 const CSS = `
-.pp-tms { display: flex; flex-wrap: wrap; gap: 24px; margin: 8px 0 12px; }
-.pp-wrap { overflow-x: auto; }
+.pp-tms { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
+.pp-wrap { overflow-x: hidden; }
+.pp-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; } .pp-facts > span { display: inline-flex; gap: 4px; align-items: center; }
 .pp-fm { display: block; margin-top: 2px; } .pp-fm .chip { font-size: 11px; padding: 0 5px; }
 .pp-wrap table.kt th, .pp-wrap table.kt td { padding-left: 6px; padding-right: 6px; } .pp-wrap table.kt th { white-space: normal; line-height: 1.15; }
 .pp-wrap table.kt th[scope="row"] { white-space: nowrap; }   /* night 3: Kelquinsund wrapped under its chevron */
@@ -235,14 +261,14 @@ const CSS = `
 .pp-open:hover:not([disabled]) { background: #ffffff10; }
 .pp-row { cursor: pointer; }
 .pp-chev { width: 18px; height: 22px; padding: 0; justify-content: center; background: none; border: none; box-shadow: none; color: var(--gold); font-size: 17px; }
-.pp-bar { display: inline-block; width: 46px; height: 7px; margin-right: 5px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; }
+.pp-bar { display: inline-block; width: 28px; height: 7px; margin-right: 5px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; }
 .pp-bar i { display: block; height: 100%; background: var(--c); }
 tr.pp-row.open { background: var(--row-hi); }
 table.kt tbody tr.pp-sub { display: none; background: linear-gradient(180deg, #1c262d, #162026); }
 table.kt tbody tr.pp-sub.on { display: table-row; }
 table.kt tbody tr.pp-sub td { white-space: normal; padding: 6px 10px 8px 34px; }
 .pp-comp { display: flex; flex-direction: column; gap: 6px; }
-.pp-stack { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid #000; box-shadow: inset 0 1px 0 #fff3; max-width: 640px; }
+.pp-stack { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid #000; box-shadow: inset 0 1px 0 #fff3; max-width: 100%; }
 .pp-stack i { display: block; height: 100%; box-shadow: inset -1px 0 0 #0006; }
 .pp-pfs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
 .pp-pf { display: inline-flex; gap: 4px; align-items: center; } .pp-pf i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid #000; }

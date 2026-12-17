@@ -147,6 +147,22 @@ export function adviceHtml({ tone = 'info', title, meaning = '', why = [], todo 
     + `</div>`;
 }
 
+/** plainText(html) -> the text of an HTML fragment (tags dropped, entities undone), for a title= hover. */
+export function plainText(h) {
+  return String(h ?? '').replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * statusHtml({ tone, title, meaning, why, todo }) -> ONE status line (icon, headline, the lever buttons); what it means and
+ * why sit in the hover. meaning is plain text, why items are HTML (their tags are dropped for the hover).
+ */
+export function statusHtml({ tone = 'info', title, meaning = '', why = [], todo = [] }) {
+  const ic = { pos: 'check', warn: 'warning', neg: 'warning', info: 'info' }[tone] ?? 'info';
+  const hover = [meaning, ...why.map(plainText), 'Hover an underlined number for its ledger.'].filter(Boolean).join('\n');
+  return `<div class="adv-line adv-${esc(tone)}" title="${esc(hover)}">${icon(ic, { size: 16 })}<b>${esc(title)}</b>`
+    + (todo.length ? `<span class="adv-do">${todo.join('')}</span>` : '') + `</div>`;
+}
+
 /** lawGroupIndex(tables, re) -> index of the law group (laws screen order) whose id or name matches re, or -1. */
 export function lawGroupIndex(tables, re) {
   const seen = new Map();
@@ -232,6 +248,11 @@ const STYLE = `
 .money .adv-do { display: flex; gap: 5px; flex-wrap: wrap; }
 .money .adv-go { padding: 2px 8px; font-size: 12.5px; gap: 4px; }
 .money .ctl-tab td { vertical-align: middle; } .money .ctl-tab input[type=number] { width: 70px; }
+.money .adv-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 4px; padding: 5px 10px; margin-bottom: 10px; background: #0000002a; font-size: 13.5px; }
+.money .adv-line.adv-pos { border-left-color: var(--pos); } .money .adv-line.adv-warn { border-left-color: var(--warn); } .money .adv-line.adv-neg { border-left-color: var(--neg); }
+.money .adv-line .adv-do { margin-left: auto; }
+.money table.kt td { white-space: normal; } .money table.kt td.n, .money table.kt td .num, .money table.kt td .chip { white-space: nowrap; }
+.money .ctl-tab .ctl { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .money .chg-up { color: var(--pos); } .money .chg-dn { color: var(--neg); }
 .money [data-anchor].flash { box-shadow: 0 0 0 2px var(--gold-hi); transition: box-shadow .6s; }
 `;

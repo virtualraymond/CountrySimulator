@@ -1,11 +1,11 @@
 // Laws (P9 U8; specs/P9-screens.md s.8 T14, design ui_screens.md s.10), politics-screen layout (design/v3-reference
-// 9-11): tabs Overview / Laws / Steps and stances.
+// 9-11): tabs Overview / Laws / Interest Groups.
 //   Laws: the 17 law groups in three category columns (LAW_COLUMNS) under dim painted banners; each card the law in
 //         force with its bronze statuette (law-<id>), grey group name, law name, step pips, campaign status.
 //         Click a card: the law-group view (one group opened): the law in force on the left with For / Indifferent /
 //         Against as Interest medallion rows with voice-share bars and its effects; every step on the right as a
 //         wide card with for / against / indifferent bars and the campaign button.
-//   Steps and stances: the full board (one row per group, every step, the six Interests' table stances).
+//   Interest Groups: the full board (one row per group, every step, the six Interests' table stances).
 //   Overview: the campaign, each Interest against the laws in force, the Joint-stock / Taxation pointers.
 // Campaigns go to P5-politics `startCampaign { lawGroup, step }` / `cancelCampaign {}` (P5-politics s.12). Reads `law`,
 // `voice` (NL, NI) with ?. (R8): before P5 the board shows "not yet". Support shares: table stances weighted by Voice.
@@ -207,34 +207,35 @@ function patronDialog(id) {
 const campaignLg = (model) => (model.campaign && typeof model.campaign.lg === 'number' ? model.campaign.lg : -1);
 
 /** One law-group card of the grid (V3 9.webp): statuette, grey group name, law name, level, pips, status. */
-function lawCard(model, g, lg, me) {
+function lawCard(model, g, lg, me, igs = []) {
   const st = g.cur != null ? g.steps[g.cur] : null;
   const camp = campaignLg(model) === lg ? model.campaign : null;
   const ex = model.hasLaw ? `lawstep:${me}:${lg}` : null;
-  const pips = g.steps.map((s, k) => `<i class="${k === g.cur ? 'on' : ''}${camp && camp.target === k ? ' tg' : ''}" title="${esc(s.name)}"></i>`).join('');
   const open = g.cur == null ? 0 : g.steps.filter((_, k) => canCampaign(g, k)).length;
+  const alts = Math.max(0, g.steps.length - 1);
+  const altWord = `${alts} ${alts === 1 ? 'alternative' : 'alternatives'}, ${open} can be enacted`;
   const status = camp ? `<span class="lw-st camp" title="enactment running">${icon('scales', { size: 13 })}enacting</span>`
     : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
     : g.lock > 0 ? `<span class="lw-st tn tn-warn" title="a changed law is locked for 26 weeks">${icon('lock', { size: 12 })}${icon('timer', { size: 12 })}locked ${g.lock} wk</span>`
-    : `<span class="lw-st" title="steps an enactment can reach now">${icon('scales', { size: 12 })}${open} in reach</span>`;
+    : `<span class="lw-st" title="other laws in this group, and how many an enactment can reach now">${icon('scales', { size: 12 })}${altWord}</span>`;
+  const sp = st && igs.length && model.voice ? supportOf(st, igs, model.voice) : null;
+  const ig = (list) => list.slice(0, 4).map(({ r }) => igIcon(r)).join('');
+  const support = sp ? `<span class="lw-sup">${sp.igsFor.length ? `<span class="tn tn-pos" title="Interest groups for this law">${icon('check', { size: 12 })}${ig(sp.igsFor)}</span>` : ''}${sp.igsAgainst.length ? `<span class="tn tn-neg" title="Interest groups against this law">${icon('warning', { size: 12 })}${ig(sp.igsAgainst)}</span>` : ''}</span>` : '';
   return `<div class="lw-card" role="button" tabindex="0" data-open-lg="${lg}" aria-label="${esc(`${g.name}: ${st?.name ?? 'not yet'}`)}">`
     + `<span${attrs({ class: 'lw-card-art', 'data-explain': ex })}>${lawArt(st ?? g.steps[0], g, 84)}</span>`
-    + `<span class="lw-card-t"><small>${esc(g.name)}</small><b>${esc(st?.name ?? '—')}</b>${status}</span>`
-    // V3: how many other laws can be reached, over a swap mark; the ladder position stays as small pips under it
-    + `<span class="lw-card-r" title="${esc(g.cur == null ? 'not yet' : `step ${g.cur + 1} of ${g.steps.length}; ${open} other laws in reach`)}"><span${attrs({ class: 'lw-lvl', 'data-explain': ex })}>${g.cur == null ? '—' : open}</span>`
-    + `<span class="lw-swap">${icon('trade', { size: 18, label: 'other laws' })}</span><span class="lw-pips">${pips}</span></span>`
+    + `<span class="lw-card-t"><small>${esc(g.name)}</small><b>${esc(st?.name ?? '—')}</b>${status}${support}</span>`
     + `</div>`;
 }
 
 let lawSort = { key: null, dir: -1 };   // the card grid sort strip, kept for the session
 const LAW_SORT = { name: (c) => c.g.name, law: (c) => c.g.cur != null ? c.g.steps[c.g.cur]?.name : null, level: (c) => (c.g.cur != null ? c.g.cur + 1 : null),
   reach: (c) => (c.g.cur == null ? null : c.g.steps.filter((_, k) => canCampaign(c.g, k)).length) };
-const lawSortStrip = (sort) => `<p class="lw-sortbar"><small class="lw-dim">Sort</small>${[['name', 'Group'], ['law', 'Law in force'], ['level', 'Level'], ['reach', 'In reach']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('laws', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
+const lawSortStrip = (sort) => `<p class="lw-sortbar"><small class="lw-dim">Sort</small>${[['name', 'Group'], ['law', 'Law in force'], ['level', 'Level'], ['reach', 'Can be enacted']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('laws', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
 
-function gridHtml(model, me) {
+function gridHtml(model, me, igs = []) {
   if (lawSort.key) {   // sorted: one flat grid of cards, no thematic columns
     const all = sortRows(model.groups.map((g, lg) => ({ g, lg })), lawSort, LAW_SORT);
-    return `${lawSortStrip(lawSort)}<div class="lw-flat">${all.map((c) => lawCard(model, c.g, c.lg, me)).join('')}</div>`;
+    return `${lawSortStrip(lawSort)}<div class="lw-flat">${all.map((c) => lawCard(model, c.g, c.lg, me, igs)).join('')}</div>`;
   }
   const byId = new Map(model.groups.map((g, lg) => [g.id, lg]));
   const used = new Set();
@@ -242,7 +243,7 @@ function gridHtml(model, me) {
   const rest = model.groups.map((g, lg) => (used.has(g.id) ? -1 : lg)).filter((lg) => lg >= 0);
   if (rest.length) cols[cols.length - 1].lgs.push(...rest);
   return `${lawSortStrip(lawSort)}<div class="lw-grid">${cols.map((c) => `<section class="lw-col" style="--bn:var(--${c.banner}, none)">`
-    + `<h3 class="lw-col-h">${esc(c.name)}</h3><div class="lw-col-b">${c.lgs.map((lg) => lawCard(model, model.groups[lg], lg, me)).join('')}</div></section>`).join('')}</div>`;
+    + `<h3 class="lw-col-h">${esc(c.name)}</h3><div class="lw-col-b">${c.lgs.map((lg) => lawCard(model, model.groups[lg], lg, me, igs)).join('')}</div></section>`).join('')}</div>`;
 }
 
 const shareTxt = (v, known) => (known ? pct(v) : '—');
@@ -326,7 +327,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     + `<div class="lw-gv-b">${left}<div class="lw-alts">${cards}</div></div></div>`;
 }
 
-/** Board of every step (the T14 board, kept as the "Steps and stances" tab). */
+/** Board of every step (the T14 board, kept as the "Interest Groups" tab). */
 function boardHtml(model, igs, me) {
   const legend = `<p class="lw-legend">${igs.map((r) => `<span>${igIcon(r)}${esc(r.name)}</span>`).join('')}`
     + ` <span class="tn tn-pos"><b>▲</b> for</span> <span class="tn tn-neg"><b>▼</b> against</span> <span class="tn tn-neutral"><b>·</b> indifferent</span>`
@@ -367,7 +368,7 @@ function overviewHtml(model, igs, me) {
     + (model.hasLaw ? `<div class="lw-ov-list">${rows}</div>` : `<p>${notYet()}</p>`) + `</section></div>`;
 }
 
-export const LAW_TABS = Object.freeze([['overview', 'Overview'], ['laws', 'Laws'], ['board', 'Steps and stances']]);
+export const LAW_TABS = Object.freeze([['overview', 'Overview'], ['laws', 'Laws'], ['board', 'Interest Groups']]);
 
 /** lawsHtml(model, tables, { me, tab, open }) -> the screen; every tab is in the document (inactive ones hidden). */
 export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, previews = null } = {}) {
@@ -375,9 +376,9 @@ export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, pre
   const pointers = `<div class="lw-ptr">`
     + `<p>${icon('tech')}<b>Joint-stock companies</b> are not a law: they open with research in finance and industry. <button type="button" data-open="techtree">${icon('tech')}Open Technology</button></p>`
     + `<p>${icon('tax')}<b>Taxation</b> is not a law: research opens new taxes (Profit tax T-36, Income tax T-42) and the Budget sets them. <button type="button" data-open="techtree">${icon('tech')}Open Technology</button> <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('money')}Open Budget</button></p></div>`;
-  const status = model.hasLaw ? '' : `<p class="note tn tn-neutral">${icon('lock')}Laws in force: not yet (the politics system is not running). Steps and stances below come from the laws table.</p>`;
+  const status = model.hasLaw ? '' : `<p class="note tn tn-neutral">${icon('lock')}Laws in force: not yet (the politics system is not running). Interest groups below come from the laws table.</p>`;
   const tabs = `<nav class="lw-tabs" role="tablist">${LAW_TABS.map(([k, n]) => `<button type="button" role="tab" class="lw-tab${k === tab ? ' on' : ''}" data-tab="${k}" aria-selected="${k === tab}">${esc(n)}</button>`).join('')}</nav>`;
-  const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me, previews }) : gridHtml(model, me);
+  const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me, previews }) : gridHtml(model, me, tables?.interest_groups?.rows ?? []);
   const pane = (k, html) => `<div class="lw-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html}</div>`;
   return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}`
     + pane('overview', overviewHtml(model, igs, me) + pointers)
@@ -448,6 +449,7 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-pips i.on{background:radial-gradient(circle at 40% 35%,var(--gold-hi),var(--gold) 60%,var(--gold-lo));border-color:var(--gold-hi)}
 .lw-pips i.tg{box-shadow:0 0 0 2px var(--for)}
 .lw-st{display:inline-flex;gap:3px;align-items:center;font-size:12px;color:#a6b0b8}.lw-st.camp{color:var(--gold-hi)}
+.lw-sup{display:flex;gap:8px;flex-wrap:wrap;margin-top:3px;font-size:12px}.lw-sup .tn{display:inline-flex;gap:3px;align-items:center}
 .lw-gv-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.lw-gv-top h3{margin:0;font:600 22px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#f4ecd6;text-shadow:0 2px 3px #000}
 .lw-gv-top .lw-dim{margin-left:auto;display:flex;gap:5px;align-items:center}
 .lw-gv-b{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:16px;align-items:start}

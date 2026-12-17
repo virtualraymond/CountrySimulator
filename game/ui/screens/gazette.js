@@ -138,7 +138,7 @@ export function gazetteOf(records, { year, startYear = 1836, me = 0, meId = null
 }
 
 const CSS = `
-.gz { max-width: 860px; display: flex; flex-direction: column; gap: 10px; }
+.gz { max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .gz-h { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .gz-h h2 { margin: 0; font-size: 22px; font-family: Georgia, serif; display: flex; gap: 8px; align-items: center; }
 .gz-sec { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
@@ -147,6 +147,7 @@ const CSS = `
 .gz-it .tx { flex: 1; }
 .gz-it button { padding: 0 6px; font-size: 11.5px; }
 .gz-cause { font-size: 13px; padding: 3px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.gz-empty { text-align: center; color: var(--dim, #8a8a8a); padding: 4px 0; font-size: 12.5px; }
 .gz-big { font-size: 17px; font-family: Georgia, serif; }
 `;
 function injectCss() {
@@ -180,7 +181,7 @@ function render() {
   const head = `<div class="gz-h"><h2>${icon('gazette', { size: 22 })}The Gazette</h2><label>${icon('calendar')} Year <select class="gz-y" aria-label="year">`
     + `${years.map((y) => `<option value="${y}"${y === year ? ' selected' : ''}>${y}${y === yNow ? ' (so far)' : ''}</option>`).join('')}</select></label></div>`;
   if (!paper) { el.innerHTML = `<section class="gz" data-screen="gazette">${head}<p>${icon('timer')}Setting the type…</p></section>`; return; }
-  const secs = paper.sections.map((s) => `<div class="gz-sec"><h3>${icon(s.icon)}${esc(s.title)}</h3>${s.items.length ? s.items.map(itemHtml).join('') : `<div class="gz-it">${icon('info')}<span class="tx">Nothing of note.</span></div>`}</div>`).join('');
+  const secs = paper.sections.map((s) => `<div class="gz-sec"><h3>${icon(s.icon)}${esc(s.title)}</h3>${s.items.length ? s.items.map(itemHtml).join('') : `<div class="gz-empty">${icon('info')} Nothing of note.</div>`}</div>`).join('');
   const capList = capped.filter((a) => a.week >= (year - y0) * 52 && a.week < (year - y0 + 1) * 52 && a.mine !== false);
   const capHtml = capList.length ? `<div class="gz-sec"><h3>${icon('cards')}Decided for you (more than six cards this year)</h3>${capList.map((a) => `<div class="gz-it">${icon('cards')}<span class="count">wk ${(a.week % 52) + 1}</span><span class="tx">${esc(a.info?.text ?? a.event)}</span></div>`).join('')}</div>` : '';
   const causeHtml = paper.crises.length
