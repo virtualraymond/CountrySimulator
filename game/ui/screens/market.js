@@ -263,10 +263,10 @@ export const TABS_CSS = `
 .vtabs { display: flex; gap: 3px; padding: 0 2px; border-bottom: 2px solid #6f6038; margin: -2px 0 8px; }
 .vtabs button { flex: 1; justify-content: center; position: relative; border-radius: 3px 3px 0 0; border: 1px solid #5c4f2c; border-bottom: none; padding: 6px 10px; gap: 6px;
   font: 15px var(--serif); color: #b7ad94; text-shadow: 0 1px 2px #000;
-  background: var(--noise), linear-gradient(180deg, #34424a, #232e35 70%, #1c252b); box-shadow: inset 0 1px 0 #ffffff1a, inset 0 -6px 10px #0005; }
+  background: var(--noise), linear-gradient(180deg, #34424a, #39444a 70%, #1c252b); box-shadow: inset 0 1px 0 #ffffff1a, inset 0 -6px 10px #0005; }
 .vtabs button.on { color: #fff4d6; font-weight: 700; border-color: var(--gold); top: 2px; padding-bottom: 8px; z-index: 1;
-  background: var(--noise), linear-gradient(180deg, #4a5a63, #2f3d45 55%, #24313a); box-shadow: inset 0 1px 0 #f6e3a655, inset 0 0 0 1px #00000060; }
-.vtabs button:not(.on):hover:not([disabled]) { color: var(--gold-hi); background: var(--noise), linear-gradient(180deg, #3e4d56, #29353c); }
+  background: var(--noise), linear-gradient(180deg, #4a5a63, #45525a 55%, #3c464e); box-shadow: inset 0 1px 0 #f6e3a655, inset 0 0 0 1px #00000060; }
+.vtabs button:not(.on):hover:not([disabled]) { color: var(--gold-hi); background: var(--noise), linear-gradient(180deg, #3e4d56, #3f4b52); }
 `;
 
 const CSS = TABS_CSS + `
@@ -291,7 +291,7 @@ const CSS = TABS_CSS + `
 .mk-list:has(.mk-flt:not(.open)) .mk-scroll { max-height: calc(var(--uih) - 315px); }
 table.mk { border-spacing: 0 3px; font-size: 13.5px; }
 table.mk thead th { top: 0; padding: 3px 6px 4px; text-align: center; border-bottom: 1px solid #6f6038;
-  background: linear-gradient(180deg, #2a363d, #1b252b); box-shadow: inset 0 1px 0 #ffffff14; }
+  background: linear-gradient(180deg, #404c53, #1b252b); box-shadow: inset 0 1px 0 #ffffff14; }
 table.mk thead th .ic { color: var(--gold-hi); filter: drop-shadow(0 1px 1px #000); }
 table.mk thead th.c-good { text-align: left; padding-left: 40px; }
 table.mk tbody tr.mk-cat { background: none; box-shadow: none; }
@@ -303,8 +303,8 @@ table.mk tr.mk-cat th { position: static; padding: 6px 0 1px; background: none; 
 .mk-tog small { font: 12px var(--serif); font-variant: normal; letter-spacing: 0; display: inline-flex; gap: 3px; align-items: center; }
 .mk-cnt { margin-left: auto; min-width: 26px; padding: 0 7px; border-radius: 9px; text-align: center; font: 600 12px var(--serif); color: #1c1407; text-shadow: none;
   background: radial-gradient(circle at 50% 30%, #f6e3a6, #c49a40 70%, #7d6128); box-shadow: 0 0 0 1px #000, inset 0 1px 0 #fff8; }
-table.mk tr.mk-row { background: linear-gradient(180deg, #3a5568 0%, #2b4252 50%, #223645 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
-table.mk tr.mk-row:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #2a4252 100%); }
+table.mk tr.mk-row { background: linear-gradient(180deg, #3a5568 0%, #49565f 50%, #404b53 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
+table.mk tr.mk-row:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #49565f 100%); }
 table.mk tr.mk-row td { padding: 3px 6px; vertical-align: middle; height: 44px; }
 table.mk tr.mk-row td:first-child { border-left: 4px solid var(--gc, #6f6038); border-radius: 2px 0 0 2px; padding-left: 2px; }
 table.mk tr.mk-row td:last-child { border-radius: 0 2px 2px 0; }

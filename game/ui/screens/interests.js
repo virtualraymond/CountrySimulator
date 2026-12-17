@@ -198,7 +198,7 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
  background:linear-gradient(180deg,color-mix(in srgb,var(--igc) 85%,#fff),color-mix(in srgb,var(--igc) 70%,#000));border-right:1px solid #0008}
 .ig-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .ig-ch{display:flex;gap:8px;align-items:center;margin:0 0 4px;padding:5px 10px;font:600 17px var(--title);font-variant:small-caps;letter-spacing:.05em;color:#e8dfc6;
- background:linear-gradient(90deg,#2c4252,#1d2c37 70%,transparent);border-bottom:1px solid var(--gold-lo)}.ig-ch small{color:var(--dim);font-size:13px}
+ background:linear-gradient(90deg,#4a5660,#374148 70%,transparent);border-bottom:1px solid var(--gold-lo)}.ig-ch small{color:var(--dim);font-size:13px}
 .ig-opp .ig-ch{background:linear-gradient(90deg,#4a2c2a,#2c1f1f 70%,transparent)}
 .ig-card{position:relative;margin:0 0 2px;border-bottom:1px solid #ffffff14;background:linear-gradient(90deg,color-mix(in srgb,var(--igc) 14%,transparent),transparent 45%),linear-gradient(180deg,#ffffff08,#0000);}
 .ig-card:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--igc) 22%,transparent),transparent 55%),#ffffff08}
@@ -213,7 +213,7 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
 .ig-voice .pb{width:96px}.ig-voice .pb i{background:var(--igc)}.ig-vlab{display:inline-flex;gap:3px;align-items:center;font-size:11.5px;color:var(--dim)}
 .ig-x{width:26px;height:26px;padding:0;border-radius:50%;justify-content:center;flex:none;font-size:13px}
 .ig-pt{position:relative;display:inline-grid;place-items:center;width:68px;height:68px;flex:none;border-radius:50%;overflow:visible;
- background:radial-gradient(circle at 50% 35%,#4a6176,#1a2a36);border:2px solid var(--gold);box-shadow:0 0 0 1px #000,0 0 0 4px color-mix(in srgb,var(--igc) 50%,transparent),inset 0 2px 4px #0008}
+ background:radial-gradient(circle at 50% 35%,#4a6176,#363f46);border:2px solid var(--gold);box-shadow:0 0 0 1px #000,0 0 0 4px color-mix(in srgb,var(--igc) 50%,transparent),inset 0 2px 4px #0008}
 .ig-pt>.ic-art{width:64px!important;height:64px!important;border-radius:50%;object-fit:cover}.ig-pt-x{color:#9fb2c2;display:grid;place-items:center}
 .ig-pt>.ig-med{position:absolute;right:-6px;bottom:-4px}
 .ig-more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;padding:4px 12px 12px 76px;background:#0000002a;border-top:1px solid #ffffff10}

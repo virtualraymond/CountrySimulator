@@ -325,8 +325,8 @@ export const POLITICS_CSS = `.ig-med{display:inline-grid;place-items:center;widt
  border:1px solid #e0b987;box-shadow:inset 0 2px 3px #fff8,inset 0 -4px 7px #000a,0 2px 5px #000c;filter:sepia(.5) saturate(.8)}
 .pol-tabs{display:flex;gap:4px;margin:-4px 0 10px;border-bottom:2px solid var(--gold-lo)}
 .pol-tab,.lw-tab{flex:1;justify-content:center;border-radius:4px 4px 0 0;border:1px solid var(--gold-lo);border-bottom:none;font:600 14px var(--title);font-variant:small-caps;letter-spacing:.05em;color:#c9bfa5;
- background:linear-gradient(180deg,#24343f,#1a252d)}
-.pol-tab.on,.lw-tab.on{color:var(--gold-hi);background:linear-gradient(180deg,#3c5466,#263844);border-color:var(--gold)}
+ background:linear-gradient(180deg,#3e4950,#1a252d)}
+.pol-tab.on,.lw-tab.on{color:var(--gold-hi);background:linear-gradient(180deg,#3c5466,#414d54);border-color:var(--gold)}
 .pol-bar{position:relative;display:block;width:96px;height:6px;border-radius:3px;background:#0006;overflow:hidden;box-shadow:inset 0 1px 1px #000a}.pol-bar i,.lw-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--k,var(--gold))}`;
 
 const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
@@ -335,11 +335,11 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .lw-col{border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1b2a35d0,#15212be8 160px,#141e26f2),var(--bn) center top/cover no-repeat,#17232c;box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
 .lw-col-h{margin:0;padding:5px 10px;text-align:center;font:600 16px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#d9cfb4;
- background:linear-gradient(180deg,#3a5568,#223646);border-bottom:2px solid var(--gold-lo);text-shadow:0 1px 2px #000}
+ background:linear-gradient(180deg,#3a5568,#404b53);border-bottom:2px solid var(--gold-lo);text-shadow:0 1px 2px #000}
 .lw-col-b{display:flex;flex-direction:column;gap:6px;padding:8px}
 .lw-card{display:flex;align-items:center;gap:12px;min-height:80px;padding:6px 12px 6px 8px;border-radius:3px;cursor:pointer;
- border:1px solid #7f9ab255;background:linear-gradient(180deg,#3f5b78 0%,#2d465e 45%,#22384c 100%);box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 4px #0006,0 2px 3px #000a}
-.lw-card:hover,.lw-card:focus-visible{border-color:var(--gold);background:linear-gradient(180deg,#4b6c8c 0%,#35526d 45%,#29425a 100%)}
+ border:1px solid #7f9ab255;background:linear-gradient(180deg,#3f5b78 0%,#4f5b67 45%,#434d57 100%);box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 4px #0006,0 2px 3px #000a}
+.lw-card:hover,.lw-card:focus-visible{border-color:var(--gold);background:linear-gradient(180deg,#4b6c8c 0%,#35526d 45%,#4c5763 100%)}
 .lw-card-t{flex:1;display:flex;flex-direction:column;min-width:0;gap:1px}
 .lw-card-t small{color:#a6b0b8;font-size:12.5px}.lw-card-t b{font:600 17px/1.2 var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
 .lw-card-r{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none}
@@ -351,7 +351,7 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-gv-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.lw-gv-top h3{margin:0;font:600 22px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#f4ecd6;text-shadow:0 2px 3px #000}
 .lw-gv-top .lw-dim{margin-left:auto;display:flex;gap:5px;align-items:center}
 .lw-gv-b{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:16px;align-items:start}
-.lw-active{padding:12px 14px;border:1px solid var(--gold-lo);border-radius:3px;background:var(--noise),linear-gradient(180deg,#2d3e48,#1f2c34);box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
+.lw-active{padding:12px 14px;border:1px solid var(--gold-lo);border-radius:3px;background:var(--noise),linear-gradient(180deg,#46535b,#374147);box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
 .lw-active-h{display:flex;gap:14px;align-items:center;margin-bottom:10px}.lw-active-h small{color:#c9bfa5;font-variant:small-caps;font-size:15px}
 .lw-active-h h3{margin:2px 0 0;font:600 25px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
 .lw-mrow{display:flex;gap:10px;align-items:center;padding:7px 9px;margin:6px 0;border:1px solid #ffffff1e;border-radius:3px;background:#00000033;box-shadow:inset 0 1px 0 #ffffff10}
@@ -364,8 +364,8 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-campnote{display:flex;gap:6px;align-items:center;margin-top:8px}
 .lw-alts{display:flex;flex-direction:column;gap:8px;padding-left:12px}
 .lw-alt{position:relative;display:flex;gap:14px;align-items:center;padding:8px 10px 8px 12px;border-radius:3px;border:1px solid #7f9ab255;
- background:linear-gradient(180deg,#3f5b78 0%,#2d465e 45%,#22384c 100%);box-shadow:inset 0 1px 0 #ffffff30,0 2px 3px #000a}
-.lw-alt.on{border:2px solid var(--gold);background:linear-gradient(180deg,#4f5e4b 0%,#38463b 50%,#2c3830 100%);box-shadow:0 0 0 1px #000,0 0 14px #e6c66f40}
+ background:linear-gradient(180deg,#3f5b78 0%,#4f5b67 45%,#434d57 100%);box-shadow:inset 0 1px 0 #ffffff30,0 2px 3px #000a}
+.lw-alt.on{border:2px solid var(--gold);background:linear-gradient(180deg,#4f5e4b 0%,#38463b 50%,#3f5045 100%);box-shadow:0 0 0 1px #000,0 0 14px #e6c66f40}
 .lw-alt.far{filter:saturate(.5) brightness(.8)}
 .lw-arrow{position:absolute;left:-13px;top:50%;margin-top:-14px;border-style:solid;border-width:14px 11px 14px 0;border-color:transparent var(--gold) transparent transparent}
 .lw-alt-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.lw-alt-t>b{font:600 19px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}

@@ -37,7 +37,7 @@ const CSS = `
 #panel[data-screen="techtree"] #screen { padding: 10px 12px 12px; overflow: hidden; }
 /* current-research banner */
 .tt-ban { flex: none; display: grid; grid-template-columns: minmax(330px, 1.25fr) minmax(260px, 1fr) auto; gap: 0; align-items: stretch;
-  background: var(--noise), var(--damask), linear-gradient(180deg, #2d4354 0%, #1c2d3a 60%, #15222c 100%);
+  background: var(--noise), var(--damask), linear-gradient(180deg, #4b5861 0%, #384249 60%, #15222c 100%);
   border: 1px solid var(--gold-lo); box-shadow: inset 0 1px 0 #f6e3a633, inset 0 -10px 18px #0007, 0 2px 6px #000a; border-radius: 3px; }
 .tt-ban > div { padding: 8px 14px; min-width: 0; }
 .tt-ban > div + div { border-left: 1px solid #00000090; box-shadow: inset 1px 0 0 #f6e3a622; }
@@ -65,14 +65,14 @@ const CSS = `
 .tt-inno small { color: var(--dim); font-size: 11.5px; display: flex; gap: 4px; align-items: center; }
 /* medallions */
 .tt-med { flex: none; display: grid; place-items: center; border-radius: 50%; overflow: hidden; width: 30px; height: 30px;
-  background: radial-gradient(circle at 50% 35%, #3f5f78, #1a2c3a 70%, #0e1820); border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff3, inset 0 -3px 6px #000a, 0 2px 4px #000a; }
+  background: radial-gradient(circle at 50% 35%, #3f5f78, #374148 70%, #0e1820); border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff3, inset 0 -3px 6px #000a, 0 2px 4px #000a; }
 .tt-med .ic { filter: drop-shadow(0 1px 1px #000c); }
 .tt-med.big { width: 66px; height: 66px; border-width: 3px; }
 .tt-med.sm { width: 22px; height: 22px; border-width: 1px; }
 /* branch tabs */
 .tt-tabs { flex: none; display: flex; gap: 8px; align-items: stretch; }
 .tt-tab { flex: 1; min-width: 0; padding: 6px 14px 6px 8px; gap: 10px; border-radius: 4px 4px 2px 2px; border: 2px solid #6f6038; justify-content: flex-start;
-  background: var(--noise), linear-gradient(180deg, #34495a 0%, #22323f 55%, #1a2630 100%); box-shadow: inset 0 1px 0 #ffffff22, inset 0 -4px 8px #0008, 0 2px 4px #000a; }
+  background: var(--noise), linear-gradient(180deg, #34495a 0%, #3d474f 55%, #333b42 100%); box-shadow: inset 0 1px 0 #ffffff22, inset 0 -4px 8px #0008, 0 2px 4px #000a; }
 .tt-tab .tt-med { width: 42px; height: 42px; }
 .tt-tab-t { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; text-align: left; }
 .tt-tab-t b { font: 600 16px/1 var(--title); font-variant: small-caps; letter-spacing: .05em; color: #e9e0c9; }
@@ -107,7 +107,7 @@ const CSS = `
 .tt-canvas.hov .tt-node:not(.lit):not(.hv) { opacity: .32; }
 /* hover card */
 .tt-hc { position: fixed; z-index: 55; width: 300px; pointer-events: none; padding: 8px 11px; font-size: 12.5px; display: flex; flex-direction: column; gap: 5px;
-  background: var(--noise), linear-gradient(180deg, #2a3e4c, #1a2730); border: 2px solid var(--gold); outline: 1px solid #000; box-shadow: 0 10px 26px #000d; }
+  background: var(--noise), linear-gradient(180deg, #46535b, #333c42); border: 2px solid var(--gold); outline: 1px solid #000; box-shadow: 0 10px 26px #000d; }
 .tt-hc[hidden] { display: none; }
 .tt-hc .hc-t { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--gold-lo); padding-bottom: 5px; }
 .tt-hc .hc-t b { font: 600 15px var(--title); font-variant: small-caps; color: var(--gold-hi); }
@@ -121,7 +121,7 @@ const CSS = `
 .tt-hc .hc-f { color: var(--dim); font-style: italic; font-size: 11.5px; }
 /* nodes */
 .tt-node { position: absolute; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 4px 7px 4px 4px; cursor: pointer;
-  border-radius: 26px 5px 5px 26px; border: 1.5px solid #4c4330; background: linear-gradient(180deg, #26333c, #1a242b 60%, #151d23); color: var(--ink);
+  border-radius: 26px 5px 5px 26px; border: 1.5px solid #4c4330; background: linear-gradient(180deg, #3d4850, #1a242b 60%, #151d23); color: var(--ink);
   box-shadow: 0 3px 8px #000c, inset 0 1px 0 #ffffff14; font-size: 11.5px; line-height: 1.2; transition: opacity .12s; }
 .tt-node .tt-med { width: 40px; height: 40px; }
 .tt-node .tt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -143,8 +143,8 @@ const CSS = `
 .tt-node .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #4f9ccc, #a9dcf6); box-shadow: 0 0 6px #86c3ea; }
 .tt-node.st-known { border-color: #a48a4c; background: linear-gradient(180deg, #4a4026, #332c1a 60%, #262014); }
 .tt-node.st-known .tt-med { border-color: var(--gold-hi); box-shadow: 0 0 0 1px #000, 0 0 10px #e6c66f66, inset 0 2px 3px #fff4; }
-.tt-node.st-available { border-color: var(--gold); background: linear-gradient(180deg, #34495a, #22323f 60%, #1b2833); box-shadow: 0 0 0 1px #000, 0 0 10px #e6c66f44, 0 3px 8px #000c, inset 0 1px 0 #ffffff22; }
-.tt-node.st-studying { border-color: var(--info); background: linear-gradient(180deg, #24465e, #183247 60%, #12283a); box-shadow: 0 0 0 1px #000, 0 0 14px #86c3ea77, inset 0 1px 0 #ffffff22; }
+.tt-node.st-available { border-color: var(--gold); background: linear-gradient(180deg, #34495a, #3d474f 60%, #353d45); box-shadow: 0 0 0 1px #000, 0 0 10px #e6c66f44, 0 3px 8px #000c, inset 0 1px 0 #ffffff22; }
+.tt-node.st-studying { border-color: var(--info); background: linear-gradient(180deg, #4b5962, #3c464e 60%, #343c43); box-shadow: 0 0 0 1px #000, 0 0 14px #86c3ea77, inset 0 1px 0 #ffffff22; }
 .tt-node.st-studying .tt-med { border-color: #bfe4fa; }
 .tt-node.st-locked, .tt-node.st-none { filter: saturate(.35) brightness(.78); }
 .tt-node.st-locked .nm, .tt-node.st-none .nm { color: #b9b09a; }
@@ -154,7 +154,7 @@ const CSS = `
 .tt-node:focus-visible, .tt-node.sel { outline: 2px solid var(--gold-hi); outline-offset: 2px; z-index: 3; filter: none; box-shadow: 0 0 0 1px #000, 0 0 18px #f6e3a688; }
 /* side panel */
 .tt-side { width: 262px; flex: none; overflow: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px;
-  background: var(--noise), linear-gradient(180deg, #263844, #1a2730); border: 2px solid var(--gold-lo); border-radius: 3px; box-shadow: inset 0 0 20px #0008; }
+  background: var(--noise), linear-gradient(180deg, #414d54, #333c42); border: 2px solid var(--gold-lo); border-radius: 3px; box-shadow: inset 0 0 20px #0008; }
 .tt-side .sect-h { margin: 8px -10px 2px; }
 .tt-side .sd-top { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
 .tt-side .sd-top h3 { margin: 0 0 2px; font-size: 16px; line-height: 1.15; color: var(--gold-hi); text-shadow: 0 1px 2px #000; }
@@ -401,9 +401,9 @@ function tabsHtml() {
 
 const LEGEND = () => `<div class="tt-legend" aria-label="legend">`
   + `<span><i class="sw" style="background:#4a4026;border-color:#a48a4c"></i>${icon('check', { size: 12 })}Known</span>`
-  + `<span><i class="sw" style="background:#24465e;border-color:var(--info)"></i>${icon('rp', { size: 12 })}Studying</span>`
+  + `<span><i class="sw" style="background:#4b5962;border-color:var(--info)"></i>${icon('rp', { size: 12 })}Studying</span>`
   + `<span><i class="sw" style="background:#34495a;border-color:var(--gold)"></i>${icon('tech', { size: 12 })}Available (all needs known)</span>`
-  + `<span><i class="sw" style="background:#1f2a30;border-color:#4c4330"></i>${icon('lock', { size: 12 })}Locked</span>`
+  + `<span><i class="sw" style="background:#354045;border-color:#4c4330"></i>${icon('lock', { size: 12 })}Locked</span>`
   + `<span>${icon('log', { size: 12 })}#n Queued</span>`
   + `<span class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer', { size: 12 })}Ahead of its time</span>`
   + `<span>${icon('flag', { size: 12 })}Rivals who know it</span>`

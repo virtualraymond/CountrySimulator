@@ -276,7 +276,7 @@ export const CARD_CSS = `
   background: radial-gradient(circle at 50% 40%, #3b4a52 0%, #1c262c 70%, #10171b 100%);
   border: 5px solid #5c4a24; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--gold-lo), 0 6px 16px #000c, inset 0 0 22px #000; }
 .gc-ring .ic { width: 112px !important; height: 112px !important; filter: drop-shadow(0 6px 6px #000c); }
-.gc-pbox { padding: 8px 14px; border: 1px solid #5c4f2c; border-radius: 3px; background: linear-gradient(180deg, #2e3a41, #1d262c); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 6px #000a; }
+.gc-pbox { padding: 8px 14px; border: 1px solid #5c4f2c; border-radius: 3px; background: linear-gradient(180deg, #435057, #1d262c); box-shadow: inset 0 1px 0 #ffffff14, 0 2px 6px #000a; }
 .gc-ph { display: flex; align-items: center; gap: 8px; color: var(--gold-hi); font-size: 15px; } .gc-ph span { flex: 1; }
 .gc-pbig { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; font-size: 26px; }
 .gc-pbig > .num { font-size: 26px; font-weight: 600; color: #fff2cf; } .gc-pbig .dl { font-size: 14px; }
@@ -286,7 +286,7 @@ export const CARD_CSS = `
 .gc-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .gc-tags .gchip { text-transform: capitalize; }
 .gc-dim { color: var(--dim); font-size: 12.5px; margin: 2px 0 0; display: flex; gap: 5px; align-items: center; }
 .gc-band { margin: 6px 0 4px; padding: 4px 8px; text-align: center; font: 17px var(--serif); color: #c9bfa5; display: flex; gap: 6px; justify-content: center; align-items: center;
-  background: linear-gradient(180deg, #3d4e5a, #26333c); border-top: 1px solid #ffffff1a; border-bottom: 2px solid #6f6038; box-shadow: 0 2px 4px #0008; }
+  background: linear-gradient(180deg, #3d4e5a, #3d4850); border-top: 1px solid #ffffff1a; border-bottom: 2px solid #6f6038; box-shadow: 0 2px 4px #0008; }
 .gc-st { margin: 0 0 4px; font: 16px var(--serif); color: var(--gold-hi); font-variant: normal; letter-spacing: 0; }
 .gc-st small { color: var(--dim); font-size: 12px; margin-left: 6px; font-style: italic; }
 .gc-pol { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid #4c4126; border-radius: 3px; background: #0000002e; box-shadow: inset 0 1px 4px #0008; }
@@ -315,7 +315,7 @@ export const CARD_CSS = `
 .gc-top5 .gc-st { flex: 1; display: inline-flex; gap: 4px; align-items: center; min-width: 90px; font-size: 13px; color: var(--ink); margin: 0; }
 .gc-loc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .gc-loc li { display: grid; grid-template-columns: auto 1fr 150px 130px 100px auto; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 2px;
-  background: linear-gradient(180deg, #3a5568, #2b4252 50%, #223645); box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #000a; }
+  background: linear-gradient(180deg, #3a5568, #49565f 50%, #404b53); box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #000a; }
 .gc-ln { display: flex; gap: 6px; align-items: center; } .gc-lb { display: inline-flex; gap: 6px; align-items: center; }
 .gc-sent { color: var(--pos); display: flex; gap: 6px; align-items: center; justify-content: center; }
 `;

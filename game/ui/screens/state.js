@@ -271,7 +271,7 @@ export function summaryHtml(store, m) {
 // ---------------------------------------------------------------- browser part
 
 const CSS = `
-.sv-ban { display: flex; gap: 12px; align-items: center; padding: 8px 10px; background: var(--noise), var(--damask), linear-gradient(180deg, #34506a, #1d3043);
+.sv-ban { display: flex; gap: 12px; align-items: center; padding: 8px 10px; background: var(--noise), var(--damask), linear-gradient(180deg, #34506a, #3d464f);
   border: 1px solid var(--gold-lo); box-shadow: inset 0 1px 0 #f6e3a633, inset 0 -8px 14px #0006; }
 .sv-crest { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: #f6e3a6;
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--nc) 70%, #fff 10%), color-mix(in srgb, var(--nc) 55%, #000)); border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff4; }
@@ -286,8 +286,8 @@ const CSS = `
 .sv-fig small { color: var(--dim); font-size: 11px; }
 .sv-tabs { display: flex; gap: 3px; margin: 10px 0 8px; border-bottom: 2px solid var(--gold-lo); }
 .sv-tabs button { flex: 1; justify-content: center; border-radius: 4px 4px 0 0; border-bottom: none; padding: 6px 4px; font: 600 13px var(--title); font-variant: small-caps; letter-spacing: .03em;
-  background: linear-gradient(180deg, #2c3c48, #1c2830); color: var(--dim); }
-.sv-tabs button.on { background: linear-gradient(180deg, #4a5f70, #2c3e4c); color: var(--gold-hi); border-color: var(--gold); box-shadow: inset 0 1px 0 #fff3, 0 -2px 8px #e6c66f33; }
+  background: linear-gradient(180deg, #45515a, #343d43); color: var(--dim); }
+.sv-tabs button.on { background: linear-gradient(180deg, #4a5f70, #47535c); color: var(--gold-hi); border-color: var(--gold); box-shadow: inset 0 1px 0 #fff3, 0 -2px 8px #e6c66f33; }
 .sv-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 12px; align-items: start; }
 .sv-sect { margin-bottom: 4px; min-width: 0; }
 .sv-sect .sect-h { margin: 6px 0 4px; }

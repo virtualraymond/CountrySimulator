@@ -125,7 +125,7 @@ table.kt.wf th[scope=row] { font-weight: 600; }
 table.kt tbody tr.wf-sub { display: none; background: linear-gradient(180deg, #1c262d, #162026); font-size: 12.5px; }
 table.kt tbody tr.wf-sub.on { display: table-row; }
 table.kt tbody tr.wf-sub th { padding-left: 34px; }
-.wf-st { padding: 1px 8px; font-size: 12.5px; background: linear-gradient(180deg, #33455a, #223142); }
+.wf-st { padding: 1px 8px; font-size: 12.5px; background: linear-gradient(180deg, #33455a, #3e4751); }
 tr.wf-row.open { background: var(--row-hi); }
 .wf-pick { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
 .wf-pick > span { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; margin-right: 4px; }

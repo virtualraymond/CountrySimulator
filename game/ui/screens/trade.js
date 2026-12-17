@@ -284,10 +284,10 @@ const CSS = TABS_CSS + KIT_CSS + `
 .vtabs .chip.lock { font-size: 10px; padding: 0 4px; }
 .tr-body { overflow-x: auto; }
 .tr table.kt { border-spacing: 0 3px; }
-.tr table.kt thead th { top: 0; text-align: center; background: linear-gradient(180deg, #2a363d, #1b252b); border-bottom: 1px solid #6f6038; }
+.tr table.kt thead th { top: 0; text-align: center; background: linear-gradient(180deg, #404c53, #1b252b); border-bottom: 1px solid #6f6038; }
 .tr table.kt thead th .ic { color: var(--gold-hi); filter: drop-shadow(0 1px 1px #000); }
-.tr table.kt tbody tr { background: linear-gradient(180deg, #3a5568 0%, #2b4252 50%, #223645 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
-.tr table.kt tbody tr:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #2a4252 100%); }
+.tr table.kt tbody tr { background: linear-gradient(180deg, #3a5568 0%, #49565f 50%, #404b53 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
+.tr table.kt tbody tr:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #49565f 100%); }
 .tr table.kt tbody td { padding: 3px 7px; height: 40px; vertical-align: middle; }
 .tr table.kt tbody td:first-child { border-left: 3px solid var(--gold-lo); }
 .tr table.kt tr.sel, .tr table.kt tr.opened { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000c; }
@@ -306,11 +306,11 @@ const CSS = TABS_CSS + KIT_CSS + `
 .tr-block { padding: 0 0 10px; margin-bottom: 10px; max-width: 980px; border: 1px solid #4c4126; border-radius: 3px; background: #0000002e; box-shadow: inset 0 1px 4px #0008; }
 .tr-block > *:not(.tr-band):not(table) { margin-left: 12px; margin-right: 12px; }
 .tr-band { margin: 0 0 8px; padding: 5px 8px; text-align: center; font: 17px var(--serif); font-variant: normal; letter-spacing: 0; color: #c9bfa5; display: flex; gap: 6px; justify-content: center; align-items: center;
-  background: linear-gradient(180deg, #3d4e5a, #26333c); border-bottom: 2px solid #6f6038; box-shadow: 0 2px 4px #0008; }
+  background: linear-gradient(180deg, #3d4e5a, #3d4850); border-bottom: 2px solid #6f6038; box-shadow: 0 2px 4px #0008; }
 .tr-levels { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; } .tr-levels button { flex: 1; justify-content: center; padding: 8px; font-size: 15px; }
 .tr-kv { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ffffff0d; } .tr-kv > :nth-child(2) { flex: 1; color: var(--dim); }
 .tr-exl { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.tr-exl li { display: flex; gap: 8px; align-items: center; padding: 3px 8px; background: linear-gradient(180deg, #3a5568, #223645); border-radius: 2px; } .tr-exl li a.lk { flex: 1; }
+.tr-exl li { display: flex; gap: 8px; align-items: center; padding: 3px 8px; background: linear-gradient(180deg, #3a5568, #404b53); border-radius: 2px; } .tr-exl li a.lk { flex: 1; }
 .tr-dim { color: var(--dim); display: flex; gap: 5px; align-items: center; }
 .tr-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tr-form label { display: inline-flex; gap: 4px; align-items: center; color: var(--dim); }
