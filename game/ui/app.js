@@ -20,6 +20,7 @@ import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
 import { MAPS, DEFAULT_MAP } from './session.js';
 import { applyScale } from './kit/scale.js';
+import { applyBanners } from './screens/laws.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -60,7 +61,11 @@ function speedDial() {
 const DOCK_BIG = Object.freeze(['building', 'laws', 'diplomacy', 'trade']);
 const DOCK_SMALL = Object.freeze(['paths', 'map']);
 /** Painted art when it exists (art/ui-<screen>), else the screen's glyph. */
-const screenIcon = (s, size) => icon(iconTier(`ui-${s.id}`) !== 'missing' ? `ui-${s.id}` : s.icon, { size });
+const DOCK_ART = Object.freeze({ building: 'ui-dock-construction', laws: 'ui-dock-laws', diplomacy: 'ui-dock-diplomacy', trade: 'ui-dock-trade' });
+const screenIcon = (s, size, dock = false) => {
+  const id = (dock && DOCK_ART[s.id]) || `ui-rail-${s.id}`;
+  return icon(iconTier(id) === 'art' ? id : s.icon, { size });
+};
 
 function shellHtml() {
   const groups = [];
@@ -68,7 +73,7 @@ function shellHtml() {
   for (const s of SCREENS) if (onRail(s) && !groups.includes(s.group)) groups.push(s.group);
   const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
     .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button>`).join('')).join('');
-  const dockB = (id, big) => { const s = screenById(id); return s ? `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 40 : 24)}</button>` : ''; };
+  const dockB = (id, big) => { const s = screenById(id); return s ? `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}</button>` : ''; };
   const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
   return `<div id="world"></div>
     <header id="topbar">
@@ -176,6 +181,7 @@ async function boot() {
     const panel = $('#panel');
     panel.hidden = false;
     panel.dataset.size = PANEL_SIZE[screenId] ?? 'std';
+    panel.dataset.screen = screenId;
     panel.dataset.screen = screenId;
     $('#pn-ic').innerHTML = icon(def.icon, { size: 26 });
     $('#pn-name').textContent = def.name;
@@ -294,6 +300,7 @@ async function boot() {
   });
   $('#help').addEventListener('click', () => openDialog({ title: 'Keys and help', icon: 'help', body: HELP, actions: [{ label: 'Close', icon: 'check' }] }));
   attachTips(document.body, ctx);
+  applyBanners(document.documentElement);   // --bn-* / --bg-* paintings for panel backgrounds (theme.css)
   setSpeed(0);   // light the dial at its last speed and show the pause plate
 
   function ownStates() {

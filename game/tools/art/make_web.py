@@ -40,7 +40,8 @@ USES = {
     "card":    (320, 640),    # building / good pictures on pages and cards, nation vignettes
     "emblem":  (128, 256),    # interest-group and tech-category emblems
     "picture": (640, 1280),   # event pictures
-    "title":   (1280, 1920),  # title screen (1280 window, 1920 full HD)
+    "title":   (1280, 1920),  # title screen (1280 window, 1920 full HD); also full-panel background paintings
+    "flag":    (64, 128),     # small flat nation flags on rows, labels and trade partners
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
@@ -56,6 +57,14 @@ PROFILES = {
     "professions": ["icon", "emblem"],
     "portraits":   ["emblem", "picture"],  # 128/256 round avatars, 640/1280 large portrait
     "banners":     ["picture"],            # faint 3:1 backgrounds behind panel rows
+    # v3-UI set 2 (art/gen_v3art.py): nation flags, rulers, painted top-bar / rail / dock icons, panel backgrounds.
+    "flagsflat":   ["flag"],               # fl-<nation>-flat: flat 3:2 flag, 64/128 wide
+    "flags":       ["emblem"],             # fl-<nation>: painted cloth 3:2 flag for the top-left corner, 128/256 wide
+    "rulers":      ["emblem", "card"],     # ru-<nation>: 3:4 half-figure, 128/256 and 320/640 for the large card
+    "avatars":     ["icon", "emblem"],     # ru-<nation>-av: round ruler avatar
+    "uiicons":     ["icon"],               # ui-<stat>, ui-rail-<screen>: painted top-bar and rail icons
+    "dock":        ["icon", "emblem"],     # ui-dock-<name>: four large dock buttons
+    "backgrounds": ["title"],              # bg-<panel>: dim 16:9 paintings behind full panels, 1280/1920
 }
 # Encoder settings. Part of each picture's settings key: changing them re-encodes.
 ENCODER = {"format": "WEBP", "quality": 82, "alpha_quality": 100, "method": 6, "resample": "LANCZOS"}

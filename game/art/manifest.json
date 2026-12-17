@@ -30,15 +30,601 @@
   "title": [
    1280,
    1920
+  ],
+  "flag": [
+   64,
+   128
   ]
  },
  "totals": {
-  "images": 165,
-  "files": 596,
-  "bytes": 16021804,
-  "firstScreenBytes": 3450840
+  "images": 243,
+  "files": 796,
+  "bytes": 18015570,
+  "firstScreenBytes": 4196956
  },
  "images": [
+  {
+   "id": "ru-cascoren-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-cascoren-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "b5302affea344c736590be51a701bca7e38b48da9301a2e77a14902d85ed90db",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-cascoren-av-48.webp",
+     "bytes": 1134,
+     "hash": "120d3029e778ac8725e82e97b56e33f27658a8f61c4893ed30d9db89713d9eb9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-cascoren-av-96.webp",
+     "bytes": 2844,
+     "hash": "b47d332e0380d227c85dfbd2872e1ae60b47969cf62ee451d337e5f59dab3e9b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-cascoren-av-128.webp",
+     "bytes": 4000,
+     "hash": "8872a7d6e7f62fe58ababaec3b6bc44de6f07a15cd2872da649624b57c06428a"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-cascoren-av-256.webp",
+     "bytes": 10256,
+     "hash": "2b97620013e748ca4000bcc512431ae355cfae5f2fcc8d7dcc6e4b5c51dc3649"
+    }
+   ]
+  },
+  {
+   "id": "ru-joror-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-joror-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "cbe136042ec91a273ff34d3d9ed914e904e1f0dc785c40e87fa26e9f0b9d2d9c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-joror-av-48.webp",
+     "bytes": 1200,
+     "hash": "5e6d93b01460d659533c88fe73276534eab5896475f3eb9f12cf1a3b50ce9cc4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-joror-av-96.webp",
+     "bytes": 3012,
+     "hash": "cf33df35062d3230fc3f8895329a5edddf0db9f44bdc6ea659a8a729a87fabea"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-joror-av-128.webp",
+     "bytes": 4418,
+     "hash": "055cbec2023d53530c191a6f170068085f9ab23f954179b6cfb651630b8bfbc3"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-joror-av-256.webp",
+     "bytes": 11288,
+     "hash": "7ffa2c3546d20c5bd11d1c1ae94415160e3ba30bfbe41f4e69e2818961f33d76"
+    }
+   ]
+  },
+  {
+   "id": "ru-ranova-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-ranova-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "57db3f01d216a583dc3b2302511623a8ddf7e5607012da33726b5c98d6297981",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-ranova-av-48.webp",
+     "bytes": 1156,
+     "hash": "74ccc5c2e340ad409f589c19927e93552e111adccf318b05bcb10c9226599c53"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-ranova-av-96.webp",
+     "bytes": 2776,
+     "hash": "9569d74965cf88af5006fc0603f815d399aa5f129b45972617f0d13736132e68"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-ranova-av-128.webp",
+     "bytes": 4012,
+     "hash": "db78271f4233cd9f8e16c26b90005710cc496c13cc8ef59b0aa448009d73f923"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-ranova-av-256.webp",
+     "bytes": 10636,
+     "hash": "7b54dbbd2a6b6b066cfb88553c2f8493f0076130dede73316938d715351960ee"
+    }
+   ]
+  },
+  {
+   "id": "ru-roslunsund-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-roslunsund-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "e644031c945bbfd6168d33a560596f7f0e97147f465fdb73a771d6a91c76f9d3",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-roslunsund-av-48.webp",
+     "bytes": 1114,
+     "hash": "6c11a63d6b0f05c22409b77157bb802cdfe37a7739ba5c1f0ca3d59f1e6b22bf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-roslunsund-av-96.webp",
+     "bytes": 2696,
+     "hash": "3bd2913475b8b68b81e6e410fd0f3a8431b6d11f512be444f461c7afdc603d61"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-roslunsund-av-128.webp",
+     "bytes": 3812,
+     "hash": "acda1b8f3c91fac5425213a544ccc664bcdb60e5e84c957d3e1546e1757237cc"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-roslunsund-av-256.webp",
+     "bytes": 9434,
+     "hash": "f5118f31bd2afb7f5ed2482d85c6261c3e139c5835c47071e2bd894114fe2cac"
+    }
+   ]
+  },
+  {
+   "id": "ru-rosrosmark-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-rosrosmark-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "88543e531892e117d35326d831a7de5eb83a6946b32043cb777c8738e5d9172c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-rosrosmark-av-48.webp",
+     "bytes": 1252,
+     "hash": "c0094f8c506979db3647e9cf5916f14bd5232904e3c498b00d1b2e5e8d354636"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-rosrosmark-av-96.webp",
+     "bytes": 3252,
+     "hash": "0fb73670646b9f6635e1670680c7b9d7a9a00afbdee1530ae31362e6c65d1d18"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-rosrosmark-av-128.webp",
+     "bytes": 4718,
+     "hash": "db815053d19d09e3a78632df6567b5060f6b440fb6906abd64e0f4ca523652a8"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-rosrosmark-av-256.webp",
+     "bytes": 12656,
+     "hash": "366bb23ca815f2f0dc7a41bef5cd6c26727966b9fa92d90cb094c8bff94afb3d"
+    }
+   ]
+  },
+  {
+   "id": "ru-tirholm-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-tirholm-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "74c63155c3d8b21736307c6e7953b29667b5b80bbfce90e37b7fe786a7a06f9e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-tirholm-av-48.webp",
+     "bytes": 1168,
+     "hash": "20566cacf71b6cfce2c5798b7d115666da9f5272e92a21b6304b389302d90bed"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-tirholm-av-96.webp",
+     "bytes": 2844,
+     "hash": "e881cba1cf98161057b83e38720c6c8275ee1981bee55025ffb5d23a98c10b5c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-tirholm-av-128.webp",
+     "bytes": 4094,
+     "hash": "376694175cd517b53352926f7eb1359f0f9e0f27567a50cc486f3e4d81c749b0"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-tirholm-av-256.webp",
+     "bytes": 11474,
+     "hash": "2e3393bcfa046f9f2cfa94148d21c5519976e2da8b2dce6557500792f3768165"
+    }
+   ]
+  },
+  {
+   "id": "ru-ulith-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-ulith-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "2db36340372355b4b4ba06772faecffb0334f287798ab1af4bae6525c370e43e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-ulith-av-48.webp",
+     "bytes": 1126,
+     "hash": "8347e4b7cf8ba39c5378e402fef3fffd4c1317053c77fdc4250e07a7734cfba8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-ulith-av-96.webp",
+     "bytes": 2790,
+     "hash": "6e6d60858c4d3afdc571bd134d99bb178c38f091a6b589e768ddbd8ab5ee1d6c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-ulith-av-128.webp",
+     "bytes": 3952,
+     "hash": "6a5033422b4377dcb280b15490038b26dbb7b56449714cf0a457b5af38cc0870"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-ulith-av-256.webp",
+     "bytes": 9394,
+     "hash": "3d9143b0447c5f8050097187c6df9f39412c9e3e8084344ad4585ff0ad2638c2"
+    }
+   ]
+  },
+  {
+   "id": "ru-wensolmark-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-wensolmark-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "80fa40240dd15578b8a76647f05598c074f0c7d6401f00180266442cb6da6282",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-wensolmark-av-48.webp",
+     "bytes": 1176,
+     "hash": "8f34de61eb3e3e8bdd8ff9f5c8efa49c11e0577578e9eab0b37eb8cec02b5b6b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-wensolmark-av-96.webp",
+     "bytes": 2734,
+     "hash": "9a795b08591f2c9764761d286f61314de3ea29df2863466387be34ed7b9621d4"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-wensolmark-av-128.webp",
+     "bytes": 4046,
+     "hash": "11faa9527afeeb802d3256513c10aa980e8e6cc6f6ea6bedbe5f4578ac209634"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-wensolmark-av-256.webp",
+     "bytes": 10732,
+     "hash": "d5b48bb80088098a428ae23739d4036b7399c12e28276367da0c1f928f0c681d"
+    }
+   ]
+  },
+  {
+   "id": "ru-yorsevholm-av",
+   "category": "avatars",
+   "alpha": true,
+   "source": "avatars/ru-yorsevholm-av.png",
+   "sourceSize": [
+    608,
+    608
+   ],
+   "sourceHash": "ddcbb233ee4e0e2da155517a95b017e5814ac234f01c8d066ff43ffc82c029a2",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "avatars/ru-yorsevholm-av-48.webp",
+     "bytes": 1202,
+     "hash": "ddb8dc4cccf4fbccd2585415670ad0a241e9596e0d99d7f49ef6bc7ef8a1ab09"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "avatars/ru-yorsevholm-av-96.webp",
+     "bytes": 2944,
+     "hash": "5683e0dc5a4cb355de6c6433e3ae9c654b044137a52ba5558c7bcef266d7d85a"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "avatars/ru-yorsevholm-av-128.webp",
+     "bytes": 4126,
+     "hash": "5568e41cb53301602e616da91da5a6e13bdd7f0d4c3d191c2806fd506c602374"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "avatars/ru-yorsevholm-av-256.webp",
+     "bytes": 10472,
+     "hash": "23fbdca156b6ce7d4942a5fafdba17ac6c9ee32c5482a39b3ecc1d764e6a39e9"
+    }
+   ]
+  },
+  {
+   "id": "bg-buildings",
+   "category": "backgrounds",
+   "alpha": false,
+   "source": "backgrounds/bg-buildings.png",
+   "sourceSize": [
+    1672,
+    941
+   ],
+   "sourceHash": "27636045c9ed8517004b462a1c1eab38fce80ec35dfc0bb4d483d059c4072493",
+   "settings": "636d1038672f6a8c",
+   "files": [
+    {
+     "use": "title",
+     "scale": 1,
+     "width": 1280,
+     "height": 720,
+     "file": "backgrounds/bg-buildings-1280.webp",
+     "bytes": 62946,
+     "hash": "87612ca3033336c45c2b06480d2dac845898c9b7e347ad85da08503df2e1bd42"
+    },
+    {
+     "use": "title",
+     "scale": 2,
+     "width": 1672,
+     "height": 941,
+     "file": "backgrounds/bg-buildings-1672.webp",
+     "bytes": 106888,
+     "hash": "261f0e7c93ec493e361a30c17793bdfa637f952af002fe071f29e1007e81eeda",
+     "capped": 1920
+    }
+   ]
+  },
+  {
+   "id": "bg-market",
+   "category": "backgrounds",
+   "alpha": false,
+   "source": "backgrounds/bg-market.png",
+   "sourceSize": [
+    1672,
+    941
+   ],
+   "sourceHash": "fa777f7c63cf740800c308cc23bd4e53658631964902e899b3b65e34846142b6",
+   "settings": "636d1038672f6a8c",
+   "files": [
+    {
+     "use": "title",
+     "scale": 1,
+     "width": 1280,
+     "height": 720,
+     "file": "backgrounds/bg-market-1280.webp",
+     "bytes": 75568,
+     "hash": "5e753eed58b26ad6bf811687c718f917959b37991034819cd0ce587669985493"
+    },
+    {
+     "use": "title",
+     "scale": 2,
+     "width": 1672,
+     "height": 941,
+     "file": "backgrounds/bg-market-1672.webp",
+     "bytes": 122224,
+     "hash": "da8686066a1903c000e5fb0a07884ca1f2bda457a34d62d418ff60f044876f91",
+     "capped": 1920
+    }
+   ]
+  },
+  {
+   "id": "bg-politics",
+   "category": "backgrounds",
+   "alpha": false,
+   "source": "backgrounds/bg-politics.png",
+   "sourceSize": [
+    1672,
+    941
+   ],
+   "sourceHash": "d7688208a6f2189ce4d280a19cf1f8a2861c721a806c7508712913f026e59e42",
+   "settings": "636d1038672f6a8c",
+   "files": [
+    {
+     "use": "title",
+     "scale": 1,
+     "width": 1280,
+     "height": 720,
+     "file": "backgrounds/bg-politics-1280.webp",
+     "bytes": 40600,
+     "hash": "30b11ccda19aa5377c8ce975783c1738aed65798cdc03a892828ab98f3107a9f"
+    },
+    {
+     "use": "title",
+     "scale": 2,
+     "width": 1672,
+     "height": 941,
+     "file": "backgrounds/bg-politics-1672.webp",
+     "bytes": 68826,
+     "hash": "8cd190d6c2eaa041e225aa5441b7ff1cc32c1055f2d168468cd6740355da480c",
+     "capped": 1920
+    }
+   ]
+  },
+  {
+   "id": "bg-techtree",
+   "category": "backgrounds",
+   "alpha": false,
+   "source": "backgrounds/bg-techtree.png",
+   "sourceSize": [
+    1672,
+    941
+   ],
+   "sourceHash": "9dd052602c0b59840f369f923f4b7011505d8a9bbde80394a99138bce39a44a2",
+   "settings": "636d1038672f6a8c",
+   "files": [
+    {
+     "use": "title",
+     "scale": 1,
+     "width": 1280,
+     "height": 720,
+     "file": "backgrounds/bg-techtree-1280.webp",
+     "bytes": 31064,
+     "hash": "fa3105fa81512f6385eea38b3cfc5060da8497267d3e17bb399a54880d474e5b"
+    },
+    {
+     "use": "title",
+     "scale": 2,
+     "width": 1672,
+     "height": 941,
+     "file": "backgrounds/bg-techtree-1672.webp",
+     "bytes": 52924,
+     "hash": "67d65c36154ef127808605a104589e2d9099248810177b14c2e205c82aa0b512",
+     "capped": 1920
+    }
+   ]
+  },
   {
    "id": "bn-bank",
    "category": "banners",
@@ -1546,6 +2132,206 @@
    ]
   },
   {
+   "id": "ui-dock-construction",
+   "category": "dock",
+   "alpha": true,
+   "source": "dock/ui-dock-construction.png",
+   "sourceSize": [
+    1373,
+    1373
+   ],
+   "sourceHash": "0ae66d44fe42ee4274c8cd5461d1ebbeaced912e0fe5609cf5e283622c595173",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "dock/ui-dock-construction-48.webp",
+     "bytes": 2426,
+     "hash": "4d79dc16de1aab5fb2f24ac466ff898b92b0e3569664347663168ec25d019c47"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "dock/ui-dock-construction-96.webp",
+     "bytes": 6280,
+     "hash": "78465607a6f1595ca6dd30b8c1686f1ddfbb5ebb5dda9262dca80f84acfd2ef5"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "dock/ui-dock-construction-128.webp",
+     "bytes": 9294,
+     "hash": "340bb6912395f317343dc4704df3051abcf94d50ee121df59c1e513dfcfa7525"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "dock/ui-dock-construction-256.webp",
+     "bytes": 23416,
+     "hash": "2bf9220603426a3a53627492eb7dc2cd4bf7c77ff9364c716cca9629f1ec4f42"
+    }
+   ]
+  },
+  {
+   "id": "ui-dock-diplomacy",
+   "category": "dock",
+   "alpha": true,
+   "source": "dock/ui-dock-diplomacy.png",
+   "sourceSize": [
+    1355,
+    1355
+   ],
+   "sourceHash": "8c1d27a2cf02bb988087e18c468be3f228a03da36f29f1ab67097654a7a32ea2",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "dock/ui-dock-diplomacy-48.webp",
+     "bytes": 2084,
+     "hash": "1b82f0c0b2a6ed79384d50cae533f15b32a8054d61a18636fbacd715ca901ca6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "dock/ui-dock-diplomacy-96.webp",
+     "bytes": 5104,
+     "hash": "13b68eee1109014d1407da36a01c88b33c596c9cdf3995ea01001320b0bb835f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "dock/ui-dock-diplomacy-128.webp",
+     "bytes": 7598,
+     "hash": "e07bc79d9b180e3372cb7de9347973e5aada0f3d5b606d00152a0dc2d11b121f"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "dock/ui-dock-diplomacy-256.webp",
+     "bytes": 20842,
+     "hash": "b9a64687d038f3f1fb9fcdfb2426d507d674bae5e1d1fb07ae98aa5ffb424d06"
+    }
+   ]
+  },
+  {
+   "id": "ui-dock-laws",
+   "category": "dock",
+   "alpha": true,
+   "source": "dock/ui-dock-laws.png",
+   "sourceSize": [
+    1354,
+    1354
+   ],
+   "sourceHash": "776f381cfcb3826057b7ce37e05cf8f387805c61b63f7f2d5798cffdf0d1e1fd",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "dock/ui-dock-laws-48.webp",
+     "bytes": 1810,
+     "hash": "8222aee6914e983f9ae7395af7f08eb5adf4bb08fcf04b13c98fded2bc55f314"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "dock/ui-dock-laws-96.webp",
+     "bytes": 4344,
+     "hash": "45e69a79fec9853e2b3f1404d8fb399068d5632c9e3ce3455b36b7bf56c6580c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "dock/ui-dock-laws-128.webp",
+     "bytes": 6580,
+     "hash": "3645531f1281e36a2f9e87a5178653965898885474ced11f5f95f9610fb46e0f"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "dock/ui-dock-laws-256.webp",
+     "bytes": 17330,
+     "hash": "558cdb66acf1991e18e9bd08c3ede8b291797c27b4c108eeec1f0692c249865d"
+    }
+   ]
+  },
+  {
+   "id": "ui-dock-trade",
+   "category": "dock",
+   "alpha": true,
+   "source": "dock/ui-dock-trade.png",
+   "sourceSize": [
+    1365,
+    1365
+   ],
+   "sourceHash": "cbc30673d94fe9b708033024842c75cdc76e89999ac72f4540b41d089ab979b1",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "dock/ui-dock-trade-48.webp",
+     "bytes": 2202,
+     "hash": "19617fae93f813a094fa14500d4dbcef1b2e61d95f104c4c65448db913b1b174"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "dock/ui-dock-trade-96.webp",
+     "bytes": 5756,
+     "hash": "6f0ecd6fa270aa285e14570bbc9414bc20f1b3993ced65d877fa79eb8fd1bb8c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "dock/ui-dock-trade-128.webp",
+     "bytes": 8756,
+     "hash": "de2faf7a9069f3b909505deb204d81881b1cdc01bef089d539e8cc609fe3c881"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "dock/ui-dock-trade-256.webp",
+     "bytes": 23170,
+     "hash": "557e3b20d3fb1b92df074d1ee17b7458c80e70cdc5f550ad40b6f2333379c502"
+    }
+   ]
+  },
+  {
    "id": "ig-exchange",
    "category": "emblems",
    "alpha": true,
@@ -2590,6 +3376,710 @@
      "file": "events/ev-strike-1280.webp",
      "bytes": 256020,
      "hash": "716722634d86373cb4c58999132ce60ac970818106cce296e8454e6beca1e6d4"
+    }
+   ]
+  },
+  {
+   "id": "fl-cascoren",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-cascoren.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "702bc67223a74fb0bc8e3ebad5383f49d89875d68f899fed1b3868f36ad3ba5d",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-cascoren-128.webp",
+     "bytes": 2084,
+     "hash": "db74c21f4805e65973c3e33e2fae5ad85649802259cd84b46f0b0311ca79f769"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-cascoren-256.webp",
+     "bytes": 5006,
+     "hash": "61cfc63186da8797c60fb6cdbfbd618e0366241774b3edd7d75b28cb8e416655"
+    }
+   ]
+  },
+  {
+   "id": "fl-joror",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-joror.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "64c99af30af600d882c846cc562b52dd215b667b19f4f22c0c4ff10a27f87d2d",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-joror-128.webp",
+     "bytes": 3250,
+     "hash": "d30767eacac228066e1f7831aee25d07371bd4872a15cc260907b5c3559219e2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-joror-256.webp",
+     "bytes": 7348,
+     "hash": "8d119feb1684ed2c56eec2fb752956c24a1fbd79eadb60af1f7f8b4c3902b78a"
+    }
+   ]
+  },
+  {
+   "id": "fl-ranova",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-ranova.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "152f243b44c4442eb3a0dd8fb9e8e6edc735c8179d5d7f12550e3e0ec3ed91fe",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-ranova-128.webp",
+     "bytes": 2298,
+     "hash": "4e4b65f1f08f4adcdada3b1162b3470f9942cbc35c0483e25cff5534c765e44e"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-ranova-256.webp",
+     "bytes": 5588,
+     "hash": "ce75fcf6d248d3050a03e83683b068a07d58986ba4e6674f0b1c16bf197009e9"
+    }
+   ]
+  },
+  {
+   "id": "fl-roslunsund",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-roslunsund.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "c485610c8a96301913fe6f4e2c0a89c3b6ebe0c53cbf30ecea672affd03428c0",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-roslunsund-128.webp",
+     "bytes": 2270,
+     "hash": "9d1be9bad65274ccff2e99150116754486d957cb0fb3b2550dd3d873a634b0db"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-roslunsund-256.webp",
+     "bytes": 5292,
+     "hash": "a0903125ae906872335e6d775810eb0cf4b58cb55ff7cea01a97b32bd715ea2c"
+    }
+   ]
+  },
+  {
+   "id": "fl-rosrosmark",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-rosrosmark.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "74ef19f4a1684faf542ed386df2b775ead131bcd04fdc2b29563f8bc3306b8d8",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-rosrosmark-128.webp",
+     "bytes": 2888,
+     "hash": "fcad4fa7650dd2cc3195714003dd0f8abd736cf88648ac7da294c39a4d07a391"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-rosrosmark-256.webp",
+     "bytes": 8388,
+     "hash": "015250c386cbefe43ecd3073f38647f61f503ec48bf9910ed89416b846ddc683"
+    }
+   ]
+  },
+  {
+   "id": "fl-tirholm",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-tirholm.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "c8103c7f6ba6c7b601c559b18452ceb0f931a8cef1e0467d982ead3179e0a118",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-tirholm-128.webp",
+     "bytes": 2170,
+     "hash": "76cc9eeca24aaacb39973507d88cc3d1179a8728c499d2035203a7c17a0c7037"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-tirholm-256.webp",
+     "bytes": 5046,
+     "hash": "2a808c133b648c5910aa0c710540d8f71fafd277b4b587ca6aef004f5df29ddb"
+    }
+   ]
+  },
+  {
+   "id": "fl-ulith",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-ulith.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "59554a35446ff3e938870d01e1c70f3af5a990a52997c8d68ac86812b6b12259",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-ulith-128.webp",
+     "bytes": 2168,
+     "hash": "6f66c99f6a6c1058e88542b2239485a3d641e329e22a81f2d07c946c14de5592"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-ulith-256.webp",
+     "bytes": 5724,
+     "hash": "7054dac3cb3b6d7e156ec9c371ad7c746389047d65e04fa07ab43b4db1e0d417"
+    }
+   ]
+  },
+  {
+   "id": "fl-unclaimed",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-unclaimed.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "f6d13917587be461b8f066b0b494669c8619538d3d7b7a7011aa46f8bdb94647",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-unclaimed-128.webp",
+     "bytes": 948,
+     "hash": "ca0ec6d1d2f0d1490bdd1d7e19bea949a00d9a52f587f66a75372fb4cd8b67a9"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-unclaimed-256.webp",
+     "bytes": 2534,
+     "hash": "4b97f2c77bef8438e5bf323b00679a1fd618422e4c29db62bb0bdfeecf3542f9"
+    }
+   ]
+  },
+  {
+   "id": "fl-unorganised",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-unorganised.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "f6d13917587be461b8f066b0b494669c8619538d3d7b7a7011aa46f8bdb94647",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-unorganised-128.webp",
+     "bytes": 948,
+     "hash": "ca0ec6d1d2f0d1490bdd1d7e19bea949a00d9a52f587f66a75372fb4cd8b67a9"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-unorganised-256.webp",
+     "bytes": 2534,
+     "hash": "4b97f2c77bef8438e5bf323b00679a1fd618422e4c29db62bb0bdfeecf3542f9"
+    }
+   ]
+  },
+  {
+   "id": "fl-wensolmark",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-wensolmark.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "aa2c979a2f21fd1dbb1cec3f411c38097ec6462f62a5caf56d79ed44063cdd3b",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-wensolmark-128.webp",
+     "bytes": 2562,
+     "hash": "684e45d40f9e0e4e23ec35476d2a324dd2b9716b5bd6647fa02625db6abf7131"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-wensolmark-256.webp",
+     "bytes": 6574,
+     "hash": "d320cf1c625e260e0268a0a9a2c99ef03c91cec223d906e5a1964fb579ee6816"
+    }
+   ]
+  },
+  {
+   "id": "fl-yorsevholm",
+   "category": "flags",
+   "alpha": false,
+   "source": "flags/fl-yorsevholm.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "2c1b52e8b8f9f94a44e08b7d2b55a984d4bf89cc61d15ba0af31ec21e2becdad",
+   "settings": "976487f5fe1191bb",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 85,
+     "file": "flags/fl-yorsevholm-128.webp",
+     "bytes": 1770,
+     "hash": "0f3473bb2a9de4730ff77205bb869d3396f536d44ae24a6cfcff6ec53c9408fb"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 171,
+     "file": "flags/fl-yorsevholm-256.webp",
+     "bytes": 4126,
+     "hash": "d37312690d30a302dd5e80d5b719894e2250422ebbc7916b5fb4e923343319fa"
+    }
+   ]
+  },
+  {
+   "id": "fl-cascoren-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-cascoren-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "28f19ba77a39ab8078e06bcdca6c0e75fb3f764148836d291a5a7b23a7280349",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-cascoren-flat-64.webp",
+     "bytes": 590,
+     "hash": "6f6970b785f07e2fd20cdbfdf47c813913dd086d9572be064a546f5098375fbc"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-cascoren-flat-128.webp",
+     "bytes": 1326,
+     "hash": "b5067dfc90e232e538de4fae9738b5fb6cd9bc42da0d310a5c8160543159c7a4"
+    }
+   ]
+  },
+  {
+   "id": "fl-joror-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-joror-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "c2129caf56434beaf817a63d6658ca14e39e43cabc6a88d024e6e9a71dd56e49",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-joror-flat-64.webp",
+     "bytes": 854,
+     "hash": "450d0744f5512bd90ae1422f68689f29424a9fb9923ad1c9c6b02c4d502b42a5"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-joror-flat-128.webp",
+     "bytes": 1882,
+     "hash": "7b62125b371848fe9d80973310c802bed1224b05f914c1fa50f147991e5e6a21"
+    }
+   ]
+  },
+  {
+   "id": "fl-ranova-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-ranova-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "8266e279ed352e5ece821e73809d8e3df45bcddefae703f82571f89c0193ebcf",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-ranova-flat-64.webp",
+     "bytes": 566,
+     "hash": "f63e544b3d76d67bdd0be1ede47fd1813de03a5ec0011b6aa88c3db65e5d2ddb"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-ranova-flat-128.webp",
+     "bytes": 1274,
+     "hash": "e5f2f04bd60af284174584a79af596e89a42a917a4c0644ddbe4c05097453758"
+    }
+   ]
+  },
+  {
+   "id": "fl-roslunsund-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-roslunsund-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "5bd47bf82ee293540e19738de35e2acc691d8cdc995d5cd3f45714e3810447f9",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-roslunsund-flat-64.webp",
+     "bytes": 676,
+     "hash": "b5898d22f2de64bdada7d81681c402c6c8c42a4749ffdcf0c56bca0915a7d797"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-roslunsund-flat-128.webp",
+     "bytes": 1458,
+     "hash": "96dd7103fb98059b29c9c295836f8a68b12b575bc85d612708c5b6dd886c0967"
+    }
+   ]
+  },
+  {
+   "id": "fl-rosrosmark-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-rosrosmark-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "add4fbfb41ac7a1f61176ae24e433576db30ece0c0ee963a2ebe96167225c91c",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-rosrosmark-flat-64.webp",
+     "bytes": 738,
+     "hash": "6fc7a7fd55f3057fd9d544ad61c5615ba749670d4394d2bbad87f7bfa019ebbb"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-rosrosmark-flat-128.webp",
+     "bytes": 2094,
+     "hash": "e6737db5bfb5fbf4e9c1f0af9d075ba043a89386a0948b0d7b097dafa54759e5"
+    }
+   ]
+  },
+  {
+   "id": "fl-tirholm-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-tirholm-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "c3465f4132aef5b720ca8f3e5ccc376d2ad8f2963661dfabf39db3fb584d04fc",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-tirholm-flat-64.webp",
+     "bytes": 834,
+     "hash": "626f697a2f5dc61cef962262356c8b4d454bedca0b3bf828a23443a3ea881ba8"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-tirholm-flat-128.webp",
+     "bytes": 1724,
+     "hash": "5ed566e0fb605e39e7f0218cb9fee02c0d2092595a57f1a07ea3e58b38c3b7b2"
+    }
+   ]
+  },
+  {
+   "id": "fl-ulith-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-ulith-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "22c2a4f3873bffd75f54c1514fe292cb095765abdb25f5b848f40a7483203e3b",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-ulith-flat-64.webp",
+     "bytes": 542,
+     "hash": "402d2d80135d3f83034e96cfae9390869084db4897615bb6357ce98c6927b4e3"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-ulith-flat-128.webp",
+     "bytes": 1404,
+     "hash": "389790ee6ccdcf76b849e8335f86fc746868a35850ca055f0a1304fab84aac8a"
+    }
+   ]
+  },
+  {
+   "id": "fl-unclaimed-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-unclaimed-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "0e3374a44d34592139d2b4c525199ea13f0fb80fdb9860847c3ab6c3db2c5044",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-unclaimed-flat-64.webp",
+     "bytes": 180,
+     "hash": "d59612b8fc92c664b4d317c5f844d8ec070f3b03d5bf8efeed1c790ec7be2437"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-unclaimed-flat-128.webp",
+     "bytes": 562,
+     "hash": "bd6c2c968f34c925e5d5eaad6e8d0177d055c15dc345e9d2c124d90e0e64bc89"
+    }
+   ]
+  },
+  {
+   "id": "fl-unorganised-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-unorganised-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "0e3374a44d34592139d2b4c525199ea13f0fb80fdb9860847c3ab6c3db2c5044",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-unorganised-flat-64.webp",
+     "bytes": 180,
+     "hash": "d59612b8fc92c664b4d317c5f844d8ec070f3b03d5bf8efeed1c790ec7be2437"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-unorganised-flat-128.webp",
+     "bytes": 562,
+     "hash": "bd6c2c968f34c925e5d5eaad6e8d0177d055c15dc345e9d2c124d90e0e64bc89"
+    }
+   ]
+  },
+  {
+   "id": "fl-wensolmark-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-wensolmark-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "89a20e5ad2a093d868a61c8d1ca7744f484d9bf83ef327f7af9e36e6362a580c",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-wensolmark-flat-64.webp",
+     "bytes": 710,
+     "hash": "dab8503ab000b68e9e0db8644e36830c13e06c40efdd92c8ccfa69062951dabd"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-wensolmark-flat-128.webp",
+     "bytes": 1850,
+     "hash": "f5a2fcecb182823ca2dad63b3c42863011b03e4261c121fc6c196dd1e185a335"
+    }
+   ]
+  },
+  {
+   "id": "fl-yorsevholm-flat",
+   "category": "flagsflat",
+   "alpha": false,
+   "source": "flagsflat/fl-yorsevholm-flat.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "91f090fdc23fc60cf3d4a866976388dc227e88ab0ccb5ac28f589ee686ce4b2c",
+   "settings": "97d5466971068a96",
+   "files": [
+    {
+     "use": "flag",
+     "scale": 1,
+     "width": 64,
+     "height": 43,
+     "file": "flagsflat/fl-yorsevholm-flat-64.webp",
+     "bytes": 380,
+     "hash": "7cd22c17959bd85222a5ba1611da86b1b56c2775c3a6d01035789c21f87e21a2"
+    },
+    {
+     "use": "flag",
+     "scale": 2,
+     "width": 128,
+     "height": 85,
+     "file": "flagsflat/fl-yorsevholm-flat-128.webp",
+     "bytes": 736,
+     "hash": "bd8a2210ba8783e47225989f7f49f5f988a235e45ebccb7665ac7cabb912c9df"
     }
    ]
   },
@@ -7688,6 +9178,456 @@
    ]
   },
   {
+   "id": "ru-cascoren",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-cascoren.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "a3b5490d6f7a4b260d3dea5315f6390526587f105a14931c097673f687a732ed",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-cascoren-128.webp",
+     "bytes": 3612,
+     "hash": "dda61614de23311b02de2a3f98ca01eff0b452eceecd6352f6472f790c3dae73"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-cascoren-256.webp",
+     "bytes": 9972,
+     "hash": "2e1414a8a7872f29f2e6c466aa69697e6acbc470ce82d4a6d21cdceb175118ba"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-cascoren-320.webp",
+     "bytes": 14004,
+     "hash": "56c03931506080c2e1eb40153619315ccc75b71eef90dea4a3457381871f51f3"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-cascoren-640.webp",
+     "bytes": 47650,
+     "hash": "363e125901dc35bc1878f967492c7916f37d0a5d4ff8665f7960cf04467af429"
+    }
+   ]
+  },
+  {
+   "id": "ru-joror",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-joror.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "7fa1a64ae3ec8624d9ad1074e411ba287a3f7815d540e8e2e4ad81e8b7349f64",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-joror-128.webp",
+     "bytes": 4488,
+     "hash": "cd1138a61ccc41330805b9faf5d37174dd79ccb85e9447d7e427f70590d28674"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-joror-256.webp",
+     "bytes": 12670,
+     "hash": "ab2ebdb1646614725d8bb8fccf4bea590970b728f6333c6aa45c2ba493792010"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-joror-320.webp",
+     "bytes": 17198,
+     "hash": "b083a4ba5b16e56f041f0d4c55a3ac80fe587f1e6ac1443956fd37aa1edebd00"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-joror-640.webp",
+     "bytes": 59902,
+     "hash": "1fe2b233514bd904362d290025e01521118008b7ca1196f5d9fb54421e68e840"
+    }
+   ]
+  },
+  {
+   "id": "ru-ranova",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-ranova.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "548142b73cf52b8c05610386a6a777e5c07c33a395752ec0559de40385f6811a",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-ranova-128.webp",
+     "bytes": 4498,
+     "hash": "bd63e87f5b738e1d66f306ff19e0ac0b995faa2c2e9780d7ff23d0ac46787f70"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-ranova-256.webp",
+     "bytes": 12860,
+     "hash": "632fa7892eb8d9e63e84ec56985c4c52eeed6be1c12ecd681966edf5b4bd977b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-ranova-320.webp",
+     "bytes": 18216,
+     "hash": "fd4d9d390a5e9aba7affadbf258be1176042289a479402c061ae1f8130c21651"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-ranova-640.webp",
+     "bytes": 57384,
+     "hash": "abeb2293069a22a8cca91443fd38238f33a26930f0ccc1cb5253f2f720a33d0f"
+    }
+   ]
+  },
+  {
+   "id": "ru-roslunsund",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-roslunsund.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "b87efb25408ed592bf5d6b4c385685465e666d98add07195fea7a46f1adf6c82",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-roslunsund-128.webp",
+     "bytes": 4330,
+     "hash": "3fd5be48b427e1f3940ca408801e8f052481d98df936a31e266d0288632386a2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-roslunsund-256.webp",
+     "bytes": 12572,
+     "hash": "95c0119bd6fcc657b2816a003044ee7c68930b06cbfb5b4bd3cffe961200b7bb"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-roslunsund-320.webp",
+     "bytes": 17620,
+     "hash": "0fde01650eacaf5f18e9e0d8524a87ec0440876557ed4eb7b57946dd0985a302"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-roslunsund-640.webp",
+     "bytes": 58020,
+     "hash": "7deb88811c30def90859b12dc1de48fa4924f19aee2b45ccee490eca62258071"
+    }
+   ]
+  },
+  {
+   "id": "ru-rosrosmark",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-rosrosmark.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "28c12aefe6f2c1fdfb6727a196fc18197634ca4808e79455b62dfeb276f7796d",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-rosrosmark-128.webp",
+     "bytes": 5404,
+     "hash": "994c73b139d0c34537be289f89eaf0b84da42076ad71cf5a4b11db8ca4fe1e76"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-rosrosmark-256.webp",
+     "bytes": 15556,
+     "hash": "14f2e2d4b8ec58c51738669ee5fbcc6d5e6942bd2fd76932113b95d390b801ce"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-rosrosmark-320.webp",
+     "bytes": 22482,
+     "hash": "147d3b37cb572a62310cc301d4bb0e3f2c641708476f9a33b06bb464eb111735"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-rosrosmark-640.webp",
+     "bytes": 83068,
+     "hash": "bfc39fcbed258f0616803ba677774b01c2d4b50022d66015ce1ea4bff49dd5c8"
+    }
+   ]
+  },
+  {
+   "id": "ru-tirholm",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-tirholm.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "19051b8443f6b195800a83812e7c5fc2962131e2f03fe759dd616da5e0e0d20c",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-tirholm-128.webp",
+     "bytes": 3842,
+     "hash": "63c9e6168907af387b38cc146c52e5368e9a96f9617798c3f631eafbb9306b9b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-tirholm-256.webp",
+     "bytes": 10644,
+     "hash": "321fa880b6768c54afe1c3343a52f885acf82547f272cdd2cea35697d85a7a15"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-tirholm-320.webp",
+     "bytes": 15494,
+     "hash": "17c31358e4bd9dbac4dc8ddc2a6f7e603ab4b89796b2086ea10047850665cecc"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-tirholm-640.webp",
+     "bytes": 55898,
+     "hash": "1b9703349b5314fa1e085e1d95f601a2a4617847cc7ac54405952171b47fc2c3"
+    }
+   ]
+  },
+  {
+   "id": "ru-ulith",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-ulith.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "0fbc4bdbddfb08f7ec88bf8e730556a0a1251d4f1c9fba731d8eb1077542cdcc",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-ulith-128.webp",
+     "bytes": 4348,
+     "hash": "ec4c6aedb9e2723d491796a82665eaea22425bc7aa7b6faa4a4cdef69ad6a035"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-ulith-256.webp",
+     "bytes": 12664,
+     "hash": "e0a8e1c5cd4b71580f9f2fdf179d09a5b768d020544578f77aea4d88ceda34b1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-ulith-320.webp",
+     "bytes": 17698,
+     "hash": "bfb8a7aec9f991e59f57aa3c1c7fe471aec67c23c1b0730bf8c15583b8400bad"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-ulith-640.webp",
+     "bytes": 61090,
+     "hash": "f9c131f2b34c9e032c6e47b5659aae145bb78c7f4a573d713bd5016ff0b3a47b"
+    }
+   ]
+  },
+  {
+   "id": "ru-wensolmark",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-wensolmark.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "286f90c5568c91c430205b47763017c683c4ed122a9b194b4d1357532d58c71f",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-wensolmark-128.webp",
+     "bytes": 3886,
+     "hash": "170798ba10b5a1cce747edf70767adde8d329d5d16887c23bf5141c4499096b2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-wensolmark-256.webp",
+     "bytes": 11148,
+     "hash": "d12c12634bc13f027dd6a6a7f32c4210a3c56ed41b5629418d9a2cfa8d8707d8"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-wensolmark-320.webp",
+     "bytes": 15670,
+     "hash": "33cb2ef8a18a87d7917a94b724be363a2dace3eda80a0477dbec006d7de4456f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-wensolmark-640.webp",
+     "bytes": 49232,
+     "hash": "67a130f4ab26084657f4f5b009b53171847222569a63dfdd27c7591d47340035"
+    }
+   ]
+  },
+  {
+   "id": "ru-yorsevholm",
+   "category": "rulers",
+   "alpha": false,
+   "source": "rulers/ru-yorsevholm.png",
+   "sourceSize": [
+    1086,
+    1448
+   ],
+   "sourceHash": "ec11c91293e58f7ae0f4e2f307f49ee23b59053ece37ab343f3df4a903a38189",
+   "settings": "5397385943bc3d33",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 171,
+     "file": "rulers/ru-yorsevholm-128.webp",
+     "bytes": 3852,
+     "hash": "ff8acb6af2955067dab666b0d32a1e1485ff87a4655eccba6d0ca1ce2a306729"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 341,
+     "file": "rulers/ru-yorsevholm-256.webp",
+     "bytes": 10306,
+     "hash": "d755b305ebbe7de611c89a524600dbfc365ba9567aeb9aeef84729772ff30713"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 427,
+     "file": "rulers/ru-yorsevholm-320.webp",
+     "bytes": 14000,
+     "hash": "4f33d2d4f34873ea9f20743a41b2fe7064c72c13f7a3b5397d1f192351170293"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 853,
+     "file": "rulers/ru-yorsevholm-640.webp",
+     "bytes": 40862,
+     "hash": "e0018d06269c51f92a7f46fc3af33854acd1b932d951b30b443083ef81cd3b86"
+    }
+   ]
+  },
+  {
    "id": "title",
    "category": "title",
    "alpha": false,
@@ -7717,6 +9657,966 @@
      "bytes": 431294,
      "hash": "508dc98c6fc51cc64a8e12c768ce9ebdc90cf1a829eaa71890c1ff3539e6c21b",
      "capped": 1920
+    }
+   ]
+  },
+  {
+   "id": "ui-bankrate",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-bankrate.png",
+   "sourceSize": [
+    1222,
+    1222
+   ],
+   "sourceHash": "379bd6260a22f00cf7021a91a8db815b4aeecc7f823f073eae99a85d5d0ba31b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-bankrate-48.webp",
+     "bytes": 1910,
+     "hash": "3f55b0545fded12c02423d3c697b11318105058b14b2d8a8d128af36e2914a0e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-bankrate-96.webp",
+     "bytes": 4888,
+     "hash": "af1402fb51638d9db0e87573bd3f1348df6084c214c0793625cb3b0a918170e7"
+    }
+   ]
+  },
+  {
+   "id": "ui-contentment",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-contentment.png",
+   "sourceSize": [
+    1202,
+    1202
+   ],
+   "sourceHash": "624cbd357f6a00dce97225b255b9607d8cdf6fbf9ac40196945c634f6f1037e8",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-contentment-48.webp",
+     "bytes": 1426,
+     "hash": "11648253f820e9e9a6f038cfc9bc0d42646c33246a9d0403687ca1bca4452d09"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-contentment-96.webp",
+     "bytes": 3052,
+     "hash": "f10a16658ad8932e9f606ec3f2f9995be2f7202555033df13cae78414b50b704"
+    }
+   ]
+  },
+  {
+   "id": "ui-expansion",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-expansion.png",
+   "sourceSize": [
+    1390,
+    1390
+   ],
+   "sourceHash": "bcfac1eb4353c5e9a6c55ce898dfba948974e08ade6d2132be1b7af137130546",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-expansion-48.webp",
+     "bytes": 2146,
+     "hash": "cf53efc297c7d05f264e532cd7d9fdb4c1abbde3622e8ca0c4656fb5387685af"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-expansion-96.webp",
+     "bytes": 5432,
+     "hash": "efff0fd7e366dfb3b82a30ac6dca2f7f9f773c8b5c2c6a2647d1a060fe5640d8"
+    }
+   ]
+  },
+  {
+   "id": "ui-food",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-food.png",
+   "sourceSize": [
+    1301,
+    1301
+   ],
+   "sourceHash": "d16d0296daeed371a66ba999a3c762bbe8ba1c7124640260f51f9d146c39c40e",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-food-48.webp",
+     "bytes": 1944,
+     "hash": "ca5a5e28d0130bb4c893855b2e040a8c1c724e7c67ba9b352573c04911278b6b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-food-96.webp",
+     "bytes": 4996,
+     "hash": "24ab14be40fcd739b94b7bb979e729bb83c525ef797b43f5d64882318d12686b"
+    }
+   ]
+  },
+  {
+   "id": "ui-gdp",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-gdp.png",
+   "sourceSize": [
+    1281,
+    1281
+   ],
+   "sourceHash": "bc3365acf9918b8ca87d779abd5f99db9007705cb93d36718751fd58da9bb252",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-gdp-48.webp",
+     "bytes": 2168,
+     "hash": "2d19aa38aff842b128e12337a6717fa1e6c6388e5a788433a2b502434464ade0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-gdp-96.webp",
+     "bytes": 5330,
+     "hash": "4fa8f0f6d589595621ce29825e8aaa8753ee7a912593b10cb4f444d84b944b40"
+    }
+   ]
+  },
+  {
+   "id": "ui-literacy",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-literacy.png",
+   "sourceSize": [
+    1378,
+    1378
+   ],
+   "sourceHash": "b04962795d79507d3a3e7bbe98491bc30c68d3db17254f5e32784649baa21f2e",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-literacy-48.webp",
+     "bytes": 1642,
+     "hash": "02ce520bcf4b32358ebd949d822e6b10d4085e2f93aa0bdc7b81103cf4ce2fab"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-literacy-96.webp",
+     "bytes": 3686,
+     "hash": "ef477c527c2118a2395c28b99dbe8d9d5f88dba4f123cd62842c692807e89c0c"
+    }
+   ]
+  },
+  {
+   "id": "ui-living",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-living.png",
+   "sourceSize": [
+    1383,
+    1383
+   ],
+   "sourceHash": "afdcad115c21bea39108682f8516f8af79840a41df01b45019da86583abcc1d8",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-living-48.webp",
+     "bytes": 1954,
+     "hash": "eb39da63d5968df66d7eea847ce8dfc1396364f84a436efc1f0faca68aefb403"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-living-96.webp",
+     "bytes": 4694,
+     "hash": "7b821f84d981ed56160b1dbd73adc54391190f064f8fe579ce692ab527ad7035"
+    }
+   ]
+  },
+  {
+   "id": "ui-population",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-population.png",
+   "sourceSize": [
+    1379,
+    1379
+   ],
+   "sourceHash": "abd7bc30999d6b4ffe463b05eaa4415c3523f01a5da23cf92a4def5262e31d14",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-population-48.webp",
+     "bytes": 2114,
+     "hash": "0044732bd62657573b7615d705e6d155588f39cf3954c630d50f7adce647f58f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-population-96.webp",
+     "bytes": 5178,
+     "hash": "fd051eec96d706aa267481ea7504010b7ac0114556b6ce0e1f010828c6a25461"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-building",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-building.png",
+   "sourceSize": [
+    1274,
+    1274
+   ],
+   "sourceHash": "16713d7dfc16a4cdc1bdfa1aa90e263c49baaa63cfb7c6dc295a775de433b983",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-building-48.webp",
+     "bytes": 1942,
+     "hash": "bd7cf7bb598ae5e8b133af3f48006b3873c882f563c885e753123e3e2dd275b8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-building-96.webp",
+     "bytes": 4976,
+     "hash": "2caec332d3c2962048d30dee2706ed9987ada3b143c72ceb13111a766236df1c"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-diplomacy",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-diplomacy.png",
+   "sourceSize": [
+    1336,
+    1336
+   ],
+   "sourceHash": "eb370e7b7e8d3b04bb2b295ed2a8ddeed5240036e6cec1e51ee2e2e5a5a5f13f",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-diplomacy-48.webp",
+     "bytes": 2018,
+     "hash": "4c424aa49e00bc04faf92bd30265343abf18155a0394945fc2329b1d64529edf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-diplomacy-96.webp",
+     "bytes": 4878,
+     "hash": "8f0e7769fb55b74e981f191c948b723374398a0afd8c3ffcdf3c0f848f414328"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-gazette",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-gazette.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "40866f375f356021bd896dfa40fb0837c2bbbc33c52f9c788cd325af29fe6883",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-gazette-48.webp",
+     "bytes": 1782,
+     "hash": "0479e5063aab19be0349746d9ffbbeeb4f124afe46b93ad6bd15fd96b22d4b8c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-gazette-96.webp",
+     "bytes": 4252,
+     "hash": "2e89129e97781b5dafcc4dd898c8281457806745942a00ef28d54c5973e02c11"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-interests",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-interests.png",
+   "sourceSize": [
+    1199,
+    1199
+   ],
+   "sourceHash": "532eb99c12cd55973b9498208731aaf32ee1d5e0f8da25aa149c943811a1da15",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-interests-48.webp",
+     "bytes": 2210,
+     "hash": "831214d1ba7f8c23e8ea5d0d567a516ccacb0c2e43812f94594cfdf316b565c7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-interests-96.webp",
+     "bytes": 5444,
+     "hash": "4ebb2c5c0870cf01869e3f2f0d76346daed24b0955dee88bda73e966dc0192e7"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-laws",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-laws.png",
+   "sourceSize": [
+    1300,
+    1300
+   ],
+   "sourceHash": "358835396434d8247a9e5132c6582ed6c795d0d35fc470d461c3107285b0fac1",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-laws-48.webp",
+     "bytes": 1878,
+     "hash": "50b7f646e0f785cee5cf320af6004ebcf95868bb051a3972acf3129cfb735bf7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-laws-96.webp",
+     "bytes": 4552,
+     "hash": "d17cb2142091883538a94c56f9b322709656a3ee7df7e27134c3ca8b274bf287"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-log",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-log.png",
+   "sourceSize": [
+    1267,
+    1267
+   ],
+   "sourceHash": "66ca99756b1f0055a4debaa9738685c146ad93d0679b21fab6ce1081e5d110f7",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-log-48.webp",
+     "bytes": 1752,
+     "hash": "42e92c3aba0d64c4bc14afa2c0c4dc1a874542a44e232b7922d2b6d1d8b066dc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-log-96.webp",
+     "bytes": 4168,
+     "hash": "87c1351406f2a7ef40e4d0f09d4e8365bba42dc467c17c319093fc642f322e13"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-map",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-map.png",
+   "sourceSize": [
+    1383,
+    1383
+   ],
+   "sourceHash": "f7e527f0a1fad5e501611b9385d87470ac43e6fa4551e52fa2670617b2b46ab6",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-map-48.webp",
+     "bytes": 1622,
+     "hash": "8c4e16fd6e72c03d49dd72e94677f9c282942600c265c888d2335ddd346c1115"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-map-96.webp",
+     "bytes": 3758,
+     "hash": "2df5686faa7b036c0edc34d1e4df3e1bd0c7b6d66e305107b20129f1323abad5"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-market",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-market.png",
+   "sourceSize": [
+    1285,
+    1285
+   ],
+   "sourceHash": "ef8a3aa17140c81edf1f8e1f91e86eb21195b54b3c6517bcdc3ecf5d107645ea",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-market-48.webp",
+     "bytes": 1782,
+     "hash": "0853c93275565b9525119961ee7b228085c6c18c5a9c93a4a2c635ff4dc87e9b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-market-96.webp",
+     "bytes": 4882,
+     "hash": "6fe13dbbcdad9fec1c522c2754d5b001fc67019da266db37cfaa5bee581466e0"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-money",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-money.png",
+   "sourceSize": [
+    1205,
+    1205
+   ],
+   "sourceHash": "18602bc65c7d823e1a7ecb465ceafae067270b30755eec686a4a251f85626ee3",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-money-48.webp",
+     "bytes": 1800,
+     "hash": "f852365e41813bc446a05b9a3407e9e9c747c9d0d8785c0b98567f85f77cbdf6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-money-96.webp",
+     "bytes": 4538,
+     "hash": "4fab21cac2523fb6f7514a9aa767abfdc521023d19e6c7db7d941279059f2359"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-overseas",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-overseas.png",
+   "sourceSize": [
+    1334,
+    1334
+   ],
+   "sourceHash": "480eda90ff0d0993ad85f834627eba554286a1676629a6b90a51ae1738607fb5",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-overseas-48.webp",
+     "bytes": 2222,
+     "hash": "768d68e09580ed8392bc6cb6f1ec777c28792caeed5328e660268d0bb48f766f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-overseas-96.webp",
+     "bytes": 5662,
+     "hash": "882040b6ea327358c08cece4c50de3f7a87f2bf634508d130d97b313b4921bfe"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-paths",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-paths.png",
+   "sourceSize": [
+    1341,
+    1341
+   ],
+   "sourceHash": "05d5bfef28af5cc96ec8f07f449bd75ebb8bf53eff970a62c1637de34f8046c6",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-paths-48.webp",
+     "bytes": 1862,
+     "hash": "586430fd78cc54d5079697c689e2750dd4df5a54bbc6fd7ac126ad40712331c1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-paths-96.webp",
+     "bytes": 4236,
+     "hash": "f2a61d4751d22d5661efd6001e98ff13fbd8bbe7092357af67cb3bb5c64aa9fe"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-population",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-population.png",
+   "sourceSize": [
+    1378,
+    1378
+   ],
+   "sourceHash": "c6701b28630745f3bb703745b745a50f793b04cf74a8ee4b6381da4a98712339",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-population-48.webp",
+     "bytes": 2110,
+     "hash": "eb8a3f185abfd11de608e698f42ed98fff4a3b62feaadeb1de7c9a48f59dce5f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-population-96.webp",
+     "bytes": 5534,
+     "hash": "dfbc255ab83dbb2c401166bb19732c6b1fe6e8562648144f56b9912c3434e3e8"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-saves",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-saves.png",
+   "sourceSize": [
+    1354,
+    1354
+   ],
+   "sourceHash": "7e050c65e412769f4c8fb5ab4aa4120b94d883b476d7a526397ec2ee454d04c2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-saves-48.webp",
+     "bytes": 1874,
+     "hash": "6df7b2e4f7e5cdc5e6580b896868e163893c83a83abc23fcac20a4eaac736153"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-saves-96.webp",
+     "bytes": 4438,
+     "hash": "db9339d9299f7d1c322943f9ddd7279239242e0e1a3182105af530d39cf717cc"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-setup",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-setup.png",
+   "sourceSize": [
+    1336,
+    1336
+   ],
+   "sourceHash": "255b9d901c3d4c305bcbc0cdb94cb347f2b72b9a91bb68f609260b04acdd76db",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-setup-48.webp",
+     "bytes": 2180,
+     "hash": "9b560755b38ceb9abe6c19b360f91971c932d96cc7269ddd39804a0319263130"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-setup-96.webp",
+     "bytes": 5218,
+     "hash": "639203b4819cc1eb5a1ac8678a865450f7822579d9ac9fb86ccddeb8d2917bb5"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-state",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-state.png",
+   "sourceSize": [
+    1315,
+    1315
+   ],
+   "sourceHash": "2ac33f241e3eb5148e20a6810e2a2466fa97806b9baa76a81dbac8e7e7b7737c",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-state-48.webp",
+     "bytes": 2016,
+     "hash": "d964351af3be58c94cfc0f9a66dc5ee229a9c336ab7f5356375aa28d6f8f5f54"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-state-96.webp",
+     "bytes": 5160,
+     "hash": "38280f6469e6ea9d9a11af3bf27bc89862a5496318682146996315b72292f17a"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-techtree",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-techtree.png",
+   "sourceSize": [
+    1346,
+    1346
+   ],
+   "sourceHash": "2fda4e69e5aa01bda5f30f6aaffe93e635b4a3db8e2dca68327c9e8c676872e7",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-techtree-48.webp",
+     "bytes": 1986,
+     "hash": "e7c568505887acfbe3a4cbd01dc3681b165734160a92d5664fb05b1f3adb0c84"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-techtree-96.webp",
+     "bytes": 4536,
+     "hash": "4b9e405e61bbb744680e0d9063ea25e21e96b71d4f810896f6d5781bdddd3a12"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-trade",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-trade.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "87dc74e71841fb5d464c88a7ac28bce5b47bd888388fcab6a689cad11c60af8b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-trade-48.webp",
+     "bytes": 2082,
+     "hash": "8873e26b7f9461b1040f31a47adee4c6007d0a893e486e35a93662709f4d25ba"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-trade-96.webp",
+     "bytes": 5106,
+     "hash": "351dc1d7dcc11e30b0fe9cffdcd785e40d2db905dd7d030ae6c96eaa36186ff3"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-verdict",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-verdict.png",
+   "sourceSize": [
+    1372,
+    1372
+   ],
+   "sourceHash": "de5892f0d496968bc9a4a1ba5bc161134e16da667a33ad63aafc0ade26886bba",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-verdict-48.webp",
+     "bytes": 2378,
+     "hash": "1e2c0becb4c996bf4344f9a6d2082ab820195783ed7a4f8e1a3a5af9cd63c5e2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-verdict-96.webp",
+     "bytes": 5736,
+     "hash": "a570eae5b19d2f458eaf001c0f54599c68f30471db869f854495931af85fb9bf"
+    }
+   ]
+  },
+  {
+   "id": "ui-rail-workforce",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-rail-workforce.png",
+   "sourceSize": [
+    1351,
+    1351
+   ],
+   "sourceHash": "9568881060519883c98d6f2beda85d0e1c86492f8a55f73901e30eac80b3627e",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-rail-workforce-48.webp",
+     "bytes": 2266,
+     "hash": "8af42afc083ad53c8803ee6f5372c7b0fa88aeca83fb9d2830dfa9dfe4f63ecf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-rail-workforce-96.webp",
+     "bytes": 5310,
+     "hash": "28f7439e13f2af8792d81ac2144a1625e83cdebe3d4bc2ced6025320e461c010"
+    }
+   ]
+  },
+  {
+   "id": "ui-research",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-research.png",
+   "sourceSize": [
+    1369,
+    1369
+   ],
+   "sourceHash": "00cfddcc7306974cf9fa2f2cd9f33dfb26681e1cc7e2d9e1d3cc9df1aeeadf72",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-research-48.webp",
+     "bytes": 1740,
+     "hash": "dd46f8d3ce4ccc1be27359c74aafb1d5295695ff3564af00bd05916ab467ad14"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-research-96.webp",
+     "bytes": 4046,
+     "hash": "855eafe0d142fd5be183af0d5f03fe75089b4e3f507a80a9f6d29707631a3f84"
+    }
+   ]
+  },
+  {
+   "id": "ui-treasury",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-treasury.png",
+   "sourceSize": [
+    1171,
+    1171
+   ],
+   "sourceHash": "036b89d80fc7aadb41b069520478a9a9d4d4ef86f4ea41e3c2bae14828f6c649",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-treasury-48.webp",
+     "bytes": 2050,
+     "hash": "bad8bc0d300fb2fe52336012b942457b8b3e881974afbd66318d8d34c56bd1f2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-treasury-96.webp",
+     "bytes": 5254,
+     "hash": "5fc4454fc32d1f4cde360e465df33423e1122db4d2244ae5cfb4103c484bf5e8"
+    }
+   ]
+  },
+  {
+   "id": "ui-unrest",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-unrest.png",
+   "sourceSize": [
+    1303,
+    1303
+   ],
+   "sourceHash": "9c373cb9d987ea0775cf744ce7097217e8cf59888cfce8eac835ad9db672c79b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-unrest-48.webp",
+     "bytes": 1620,
+     "hash": "672bf0c3a89a2f47d219e46bd1c2dc3801a880cd1e1a0c6f22e3c3287a1d18be"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-unrest-96.webp",
+     "bytes": 3600,
+     "hash": "00bb5eb07562b8dccb2bfd9d4eee682623791acf4544e1b8dcca147c790bef03"
     }
    ]
   }

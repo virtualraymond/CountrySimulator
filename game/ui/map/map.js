@@ -360,7 +360,7 @@ const nationShort = (n) => { const id = C?.store?.static?.ids?.nations?.[n]; ret
 /** flagHtml(n) -> the nation's painted flag (art id fl-<nation>) when it exists, else a swatch in its colour. */
 function flagHtml(n) {
   const id = C?.store?.static?.ids?.nations?.[n];
-  if (id && iconTier(`fl-${id}`) === 'art') return `<span class="fl">${icon(`fl-${id}`, { size: 20, label: nationShort(n) })}</span>`;
+  if (id && iconTier(`fl-${id}-flat`) === 'art') return `<span class="fl">${icon(`fl-${id}-flat`, { size: 20, label: nationShort(n) })}</span>`;
   const col = C?.store?.static?.nationColour?.[n] ?? '#566';
   return `<span class="fl" style="background:${esc(col)}"></span>`;
 }

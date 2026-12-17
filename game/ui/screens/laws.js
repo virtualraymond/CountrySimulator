@@ -301,7 +301,7 @@ export function loadBanners() {
   const base = new URL('art/', document.baseURI);
   bannerLoad = fetch(new URL('manifest.json', base)).then((r) => (r.ok ? r.json() : { images: [] })).then((m) => {
     for (const img of m.images ?? []) {
-      if (!/^bn-/.test(img.id)) continue;
+      if (!/^(bn|bg)-/.test(img.id)) continue;   // bn- banners, bg- panel background paintings
       const f = [...(img.files ?? [])].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0];
       if (f) BANNERS.set(img.id, new URL(f.file, base).href);
     }

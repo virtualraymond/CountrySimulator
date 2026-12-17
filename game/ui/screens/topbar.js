@@ -77,6 +77,8 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   return m;
 }
 
+/** art(id, fallback, label, size) -> the painted icon when the art exists, else the glyph. */
+const art = (id, fb, label, size) => icon(iconTier(id) === 'art' ? id : fb, { label, size });
 const item = (screen, args, body, title) =>
   `<button type="button" class="tb-i"${attrs({ 'data-open': screen, 'data-args': args ? JSON.stringify(args) : null, title })}>${body}</button>`;
 const ex = (explainId, html) => `<span class="num ex" data-explain="${esc(explainId)}" tabindex="0">${html}</span>`;
@@ -96,12 +98,12 @@ export function topbarHtml(m) {
       week = ex(`balance:${m.nid}`, `<span class="dl ${t.cls}"><b class="ar">${T.week > 0 ? ARROW.up : ARROW.down}</b>${T.week > 0 ? '+' : MINUS}${esc(shown)}<small>/wk</small></span>`); }
   } else if (ok(T.cash)) week = ex(`balance:${m.nid}`, `<span class="dl tn tn-neutral">${esc(money(T.cash))}</span>`);
   const E = m.econ ?? {};
-  r1.push(meter('money', { tab: 'budget' }, icon('treasury', { label: 'treasury', size: 30 }), week, ok(T.cash) && E.rev > 0 ? T.cash / E.rev : null, ok(T.cash) && T.cash < 0 ? 'neg' : 'gold', 'Weekly balance; bar: cash against a year of revenue. Opens the Budget'));
+  r1.push(meter('money', { tab: 'budget' }, art('ui-treasury', 'treasury', 'treasury', 30), week, ok(T.cash) && E.rev > 0 ? T.cash / E.rev : null, ok(T.cash) && T.cash < 0 ? 'neg' : 'gold', 'Weekly balance; bar: cash against a year of revenue. Opens the Budget'));
   // GDP a year; bar against the largest economy
-  r1.push(meter('money', { tab: 'budget' }, icon('gdp', { label: 'output', size: 30 }), ok(E.gdp) ? `<span class="tb-big">${esc(money(E.gdp))}<small>/yr</small></span>` : notYet(), E.gdpBest > 0 ? E.gdp / E.gdpBest : null, 'pos', 'Output a year (GDP); bar: against the largest economy'));
+  r1.push(meter('money', { tab: 'budget' }, art('ui-gdp', 'gdp', 'output', 30), ok(E.gdp) ? `<span class="tb-big">${esc(money(E.gdp))}<small>/yr</small></span>` : notYet(), E.gdpBest > 0 ? E.gdp / E.gdpBest : null, 'pos', 'Output a year (GDP); bar: against the largest economy'));
   // Research (P6)
   const R = m.research;
-  r1.push(meter('techtree', null, icon('rp', { label: 'research points', size: 30 }), ok(R.rp)
+  r1.push(meter('techtree', null, art('ui-research', 'rp', 'research points', 30), ok(R.rp)
     ? `${ex(`rp:${m.nid}`, `<span class="tb-big tn tn-info">+${esc(num(R.rp, 1))}<small>/wk</small></span>`)}` : notYet(), R.best > 0 ? R.rp / R.best : null, 'info',
     `Research a week${R.studying ? `, studying ${R.studying}${ok(R.left) ? ` (${num(R.left, 0)} RP left)` : ''}` : R.studying === null ? ', nothing studied' : ''}. Opens the Tech tree`));
   // Standing (P6)
@@ -113,11 +115,11 @@ export function topbarHtml(m) {
   else r1.push(item('money', { tab: 'credit' }, `${icon('gauge', { size: 30 })}<span class="lbl">credit</span> ${notYet()}`, 'Credit').replace('class="tb-i"', 'class="tb-i tb-m"'));
   // row 2: small icon + value pairs
   const small = (screen, args, ic, body, title) => r2.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
-  small('money', { tab: 'budget' }, icon('gold', { label: 'cash', size: 20 }), ok(T.cash) ? ex(`balance:${m.nid}`, esc(money(T.cash))) : notYet(), 'Cash in the treasury');
+  small('money', { tab: 'budget' }, art('ui-treasury', 'gold', 'cash', 20), ok(T.cash) ? ex(`balance:${m.nid}`, esc(money(T.cash))) : notYet(), 'Cash in the treasury');
   if (ok(E.debt) && E.debt > 0) small('money', { tab: 'credit' }, icon('scroll', { label: 'debt', size: 20 }), `<span class="tn tn-warn">${esc(money(E.debt))}</span>`, 'National debt');
   const P = m.people ?? {};
-  if (ok(P.pop)) small('population', null, icon('people', { label: 'people', size: 20 }), esc(num(P.pop, 0)), 'People in your states');
-  if (ok(P.literacy)) small('population', null, icon('book', { label: 'literacy', size: 20 }), esc(pct(P.literacy)), 'Literacy');
+  if (ok(P.pop)) small('population', null, art('ui-population', 'people', 'people', 20), esc(num(P.pop, 0)), 'People in your states');
+  if (ok(P.literacy)) small('population', null, art('ui-literacy', 'book', 'literacy', 20), esc(pct(P.literacy)), 'Literacy');
   const J = m.jobless;
   small('workforce', null, icon('worker', { label: 'jobless', size: 20 }), ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(num(J.count, 0)))}<span class="lbl">jobless</span>` : `<span class="lbl">jobless</span> ${notYet()}`, 'Jobless: opens Workforce');
   if (ok(J.onPlot)) small('workforce', null, icon('plot', { label: 'on family plots', size: 20 }), `${ex(`plots:${m.nid}`, esc(num(J.onPlot, 0)))}<span class="lbl">on plots</span>`, 'On family plots');
@@ -130,9 +132,9 @@ export function topbarHtml(m) {
     const t = k ? tone(k, { icon: 'warning' }) : null;
     food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))}${k === 'neg' ? ' famine' : k === 'warn' ? ' short' : ''}</span>`);
   }
-  small('population', null, icon('grain', { label: 'food', size: 20 }), food, 'Fed in your worst state: opens Population');
+  small('population', null, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
-  if (ok(P.unrest)) small('interests', null, icon('unrest', { label: 'unrest', size: 20 }), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Unrest (0 to 100)');
+  if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Unrest (0 to 100)');
   r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig')}<span class="lbl">voice</span> ${notYet()}`, 'Interests: voice and mood').replace('class="tb-i"', 'class="tb-i tb-s"'));
   return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div><div class="tb-r2">${r2.join('')}</div></div>`;
 }
