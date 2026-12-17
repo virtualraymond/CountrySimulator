@@ -19,12 +19,12 @@ import { FINANCE_CHECKS, moneyBanksCheck } from '../core/finance/checks.js';
 import { moneyNation } from '../core/trade/checks.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_LINE, LINE, FISCAL, RATE } from '../core/fiscal/consts.js';
 import { collectWeekly, buildingTax, isFarm } from '../core/fiscal/taxes.js';
-import { clampLevels, capToRevenue, repay, bufferOf, spellPartial as spellPartialOf } from '../core/fiscal/budget.js';
+import { clampLevels, capToRevenue, repay, bufferOf, spellPartial as spellPartialOf, capped } from '../core/fiscal/budget.js';
 import { fund as worksFund } from '../core/fiscal/works.js';
 import { BANKING } from '../core/finance/banks.js';
 import { raiseTaxes } from '../core/fiscal/events.js';
 import { target as worksTarget } from '../core/fiscal/works.js';
-import { COMMANDS as FISCAL_COMMANDS } from '../core/fiscal/index.js';
+import { COMMANDS as FISCAL_COMMANDS, fiscalWeekly } from '../core/fiscal/index.js';
 import * as treasury from '../core/ai/treasury.js';
 import { dialsOf } from '../core/ai/personality.js';
 import { BAND, taxPick } from '../core/ai/score.js';
@@ -657,6 +657,64 @@ test('ANSWER N1: in a spell, a month whose interest + works + sites exceed its r
   // out of the spell: never
   nat.spell[A] = 0;
   assert.equal(month(19, 0, 600).did, false);
+});
+
+// ---------------------------------------------------------------- 5d. owner answers of 16 Dec 2026 to integration I1, I2
+
+test('ANSWER I1 (b): an unsold overdraft carried BELOW the limit caps spending at revenue (month end) until it is paid', () => {
+  const sim = fresh(), w = sim.world, F = w.fiscal, nat = w.nations;
+  noBankRoom(w, A);
+  for (const b of w.buildings) b.cash = 0;
+  giveOutput(w, A, 100);                                            // limit 2,600 once recorded
+  nat.ownersCash[A] = 0;                                            // no buyer
+  assert.equal(nat.carry, undefined, 'no carry field before a nation carries one (hash unchanged)');
+  nat.treasury[A] = -1000;
+  bonds.weekly(ctxOf(sim, 1));
+  assert.equal(nat.spell[A], 0, 'below the limit: no spell (N3)');
+  assert.equal(bonds.carrying(w, A), true);
+  assert.equal(capped(T5, w, A), true, 'carried: spending capped at revenue');
+  assert.equal(capped(T5, w, B), false);
+  // the month end's revenue cap runs for the carrying nation only (fiscalWeekly), and pays the overdraft from revenue
+  let me = 2; while (!dateOf(me, w.startYear).monthEnd) me++;
+  for (let l = 0; l <= LINE.RELIEF; l++) F.level[A * N_LINE + l] = F.level[B * N_LINE + l] = 1;
+  const c = ctxOf(sim, me);
+  fiscalWeekly(c);
+  const cap = c.reasons.filter((r) => r.act === 'revenue_cap');
+  assert.ok(cap.some((r) => r.actor.id === T5.nations.rows[A].id), 'A is capped at its month end');
+  assert.ok(!cap.some((r) => r.actor.id === T5.nations.rows[B].id), 'B (no overdraft) is not');
+  for (let l = 0; l <= LINE.RELIEF; l++) assert.ok(F.level[A * N_LINE + l] < 1 - 1e-9, `line ${l} cut`);
+  // paid: a buyer returns, the bond sells, the cap ends
+  nat.ownersCash[A] = 1e6;
+  bonds.weekly(ctxOf(sim, me + 1));
+  assert.ok(nat.treasury[A] >= -1e-9);
+  assert.equal(bonds.carrying(w, A), false);
+  assert.equal(capped(T5, w, A), false);
+  // AT the limit the unsold week opens a spell instead (spell caps; no carry): the owners buy up to the limit
+  nat.treasury[A] = -1e5;
+  bonds.weekly(ctxOf(sim, me + 2));
+  assert.equal(nat.spell[A], 1);
+  assert.equal(bonds.carrying(w, A), false);
+  assert.equal(capped(T5, w, A), true);
+});
+
+test('ANSWER I2 (a): one partial default per spell (as built): a second over-revenue month in the same spell does not default again; a new spell may', () => {
+  const sim = fresh(), w = sim.world, F = w.fiscal, nat = w.nations, W = 52;
+  bonds.issue(ctxOf(sim, 0), A, { face: 10000 });
+  const d0 = nat.debt[A];
+  const month = (wk) => {
+    F.taxRing.fill(0, A * W, A * W + W);
+    for (let j = 0; j < 4; j++) F.taxRing[A * W + ((wk - j) % W)] = 100;   // revenue 400
+    F.spendMonth[A] = 800; F.lineMonth[A] = 200; F.siteMonth[A] = 0;      // paid first 600 > 400
+    return spellPartialOf(ctxOf(sim, wk), A, 4);
+  };
+  nat.spell[A] = 1; nat.spellWeek[A] = 4;
+  assert.deepEqual([11, 15, 19, 23, 27].map(month), [true, false, false, false, false], 'months 2-5 of the spell: no more');
+  near(nat.debt[A], 0.5 * d0);
+  nat.spell[A] = 0;                                                 // the spell ends; a later one starts at week 40
+  nat.spell[A] = 1; nat.spellWeek[A] = 40;
+  assert.equal(month(47), true, 'a new spell has its own one');
+  near(nat.debt[A], 0.25 * d0);
+  assert.equal(w.credit.defaults.filter((d) => d.kind === 'partial').length, 2);
 });
 
 test('BUG 7 central bank: the AI rate rule reads the nation\'s jobless share (cold above 8%: the target falls)', () => {

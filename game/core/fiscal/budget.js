@@ -133,10 +133,11 @@ export function spellPartial(ctx, n, monthWeeks) {
 }
 
 /**
- * capped(tables, world, n) -> the nation's spending is capped at revenue this month: the unclaimed lands (noBorrow)
- * or a nation in a default spell (bonds.inSpell, owner answer K (a)).
+ * capped(tables, world, n) -> the nation's spending is capped at revenue this month: the unclaimed lands (noBorrow),
+ * a nation in a default spell (bonds.inSpell, owner answer K (a)) or one carrying an unsold overdraft below its credit
+ * limit (bonds.carrying, owner answer to I1 (b) of 16 Dec 2026: until it is paid).
  */
-export const capped = (tables, world, n) => noBorrow(tables, n) || bonds.inSpell(world, n);
+export const capped = (tables, world, n) => noBorrow(tables, n) || bonds.inSpell(world, n) || bonds.carrying(world, n);
 
 /** capOf(world, n) -> slider cap of the Public spending law step (100 / 125 / 150%). */
 export const capOf = (world, n) => FISCAL.CAP[world.nations.publicSpending[n]] ?? FISCAL.CAP[0];

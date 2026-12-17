@@ -28,6 +28,8 @@ export const FIRM = Object.freeze({
   TEST_LEVEL_SHARE: 0.1,    // test model (capacity in jobs): one level = 10% of the building's built capacity (firms
                             // audit Q5 (a), owner 16 Dec 2026); a buildings row's own `levelSize` wins (levelOf)
   SCRAP_SHARE: 0.40,        // idle capacity below 40% of built -> scrapped (closed)
+  COVER_MOTH_WEEKS: 4,      // owner answer to I3 (16 Dec 2026): an uncovered loss mothballs at most one level per 4 weeks
+                            // per building (the labour cooldown P10.COOL); was every week, a cascade once the pool was empty
 });
 
 /** A building whose open levels fall to this share of its capacity is mothballed whole (rounding guard). */
@@ -201,7 +203,9 @@ export function initFirm(world, tables, b) {
  * building with no reserve left passes its loss to its owners as a negative dividend: OWNERS[nation] -> building.
  * The owners' pool has a floor at 0 (firms audit Q4 (b), owner answer of 16 Dec 2026: owners cannot spend money they
  * do not have): they pay min(amount, their cash); when they cannot pay it all, the building mothballs a level at once
- * (mothballLevel, because 'owners_cash': a fast exit instead of 26 loss weeks), and what is left unpaid stays a hole in
+ * (mothballLevel, because 'owners_cash': a fast exit instead of 26 loss weeks), at most one such level per
+ * COVER_MOTH_WEEKS (4) weeks per building (owner answer to I3, 16 Dec 2026; bd.coverMothWk = the week of its last one,
+ * set only when it happens, so buildings that never had one keep their hash), and what is left unpaid stays a hole in
  * its cash: its loan service then falls into arrears at stage 6.3 and the missed-months default path takes it
  * (monthStep, bankrupt). A state-owned building: the treasury pays it all, booked on its budget line (P5-budget s.5.4).
  */
@@ -214,7 +218,9 @@ export function cover(ctx, b, amount) {
   if (own.type === HOLDER.OWNERS) paid = Math.min(amount, Math.max(0, world.nations.ownersCash[own.id]));
   if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
   if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid);
-  if (paid < amount && !bd.plot && !bd.closed && !bd.mothballed) {
+  if (paid < amount && !bd.plot && !bd.closed && !bd.mothballed
+    && world.week - (bd.coverMothWk ?? -Infinity) >= FIRM.COVER_MOTH_WEEKS) {
+    bd.coverMothWk = world.week;
     mothballLevel(ctx, b, [{ factor: 'owners_cash', value: world.nations.ownersCash[own.id] }, { factor: 'unpaid', value: amount - paid }]);
   }
   return paid;

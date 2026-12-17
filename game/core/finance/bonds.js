@@ -201,6 +201,22 @@ export const atLimit = (world, n) => { const L = limitOf(world, n); return world
 export const inSpell = (world, n) => world.nations.spell?.[n] === 1;
 
 /**
+ * carrying(world, n) -> nation n carries an unsold overdraft BELOW its credit limit (fiscal N3: no spell there). Owner
+ * answer to I1 (b), 16 Dec 2026: while it carries one its spending is capped at revenue (fiscal/budget.js capped ->
+ * capToRevenue, which also pays the overdraft back from revenue) until it is paid (a bond sells or revenue clears it).
+ * nations.carry (1 while carried) is created the first time a nation carries one, so worlds that never do keep their hash.
+ */
+export const carrying = (world, n) => world.nations.carry?.[n] === 1;
+
+/** setCarry(world, n, on): nations.carry[n] = on (weekly, after the deficit issue). */
+function setCarry(world, n, on) {
+  const nat = world.nations;
+  if (!on && !nat.carry) return;
+  nat.carry ??= new Uint8Array(world.dims.nNations);
+  nat.carry[n] = on ? 1 : 0;
+}
+
+/**
  * defaults30(world, n) -> defaults of nation n in the last 30 years (premium memory). With the budget on (P5-budget
  * s.6, D3) weighted: reschedule 1, partial 2, full 2 (premium +3 / +6 points).
  */
@@ -440,6 +456,8 @@ export function weekly(ctx) {
       // buyer: no bank room, owners' pool capped) the short treasury is carried to next week's issue
       if (nat.treasury[n] < -1e-9 && atLimit(world, n)) enterSpell(ctx, n, short);
     }
+    // owner answer to I1 (b), 16 Dec 2026: an overdraft carried below the limit caps spending at revenue until paid
+    setCarry(world, n, nat.treasury[n] < -1e-9 && !inSpell(world, n));
   }
   if (!date.monthEnd) return;
   for (let n = 0; n < nN; n++) {

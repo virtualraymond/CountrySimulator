@@ -113,6 +113,29 @@ test('cover: a building with no reserve left passes its loss to its owners up to
   assert.ok(w.nations.ownersCash[n] >= 0);
 });
 
+// Owner answer to I3 (b), 16 Dec 2026 (specs/AUDIT-INTEGRATION.md): was a level every week once the pool was empty
+test('ANSWER I3 (b): an uncovered loss forces at most ONE mothballed level per building per 4 weeks; money conserved', async () => {
+  const { tables, w, ctx, idx, reasons } = await world();
+  const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state], lvl = levelOf(tables, bd);
+  bd.revE = 50; bd.costE = 100; bd.cash = 0;
+  w.nations.ownersCash[n] = 0;                                      // the owners' pool is empty all along
+  const m0 = moneyTotal(w), w0 = w.week, moth = [];
+  for (let k = 0; k < 9; k++) {
+    w.week = w0 + k;
+    settleWeek(ctx, b, 50, 100);
+    moth.push(mothCap(bd) / lvl);
+  }
+  assert.deepEqual(moth.map((x) => Math.round(x * 1e9) / 1e9), [1, 1, 1, 1, 2, 2, 2, 2, 3], 'one level at weeks 0, 4 and 8 only');
+  assert.equal(reasons.filter((r) => r.act === 'mothball' && r.because[0].factor === 'owners_cash').length, 3);
+  assert.equal(bd.coverMothWk, w0 + 8);
+  assert.ok(bd.cash < 0, 'the unpaid losses stay a hole in its cash (arrears / default path)');
+  assert.ok(w.nations.ownersCash[n] >= 0);
+  assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-6);
+  // a building that never had a cover mothball carries no new field (its hash is unchanged)
+  assert.equal('coverMothWk' in w.buildings[idx('t5_a0:farm')], false);
+  assert.equal(FIRM.COVER_MOTH_WEEKS, 4);
+});
+
 test('cover: the loan service set aside is covered too, so stage 6.3 finds the cash (no arrears path for buildings)', async () => {
   const { w, ctx, idx } = await world();
   const b = idx('t5_a1:mill'), bd = w.buildings[b];

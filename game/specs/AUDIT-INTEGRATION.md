@@ -103,7 +103,18 @@ week. Results:
 Observation, no question: the P5 works programme builds wagon yards whatever their return (9 live works sites in t5_a
 at the year end). Wagons sit at the hurdle on test5, so there is no conflict there today.
 
-## 5. New model questions (not picked; the build uses the first option)
+## 5. New model questions: ANSWERED 16 Dec 2026 (I3 (b), I1 (b), I2 (a)), coded with one test each
+
+| Answer | Code | Test |
+| --- | --- | --- |
+| I3 (b): an uncovered loss forces at most one mothballed level per building per 4 weeks | `firms.cover`: `FIRM.COVER_MOTH_WEEKS` 4, `bd.coverMothWk` (set only when it happens) | audit-firms `ANSWER I3 (b) ...` (FIXED; was a level every week) |
+| I1 (b): below the limit, a carried unsold overdraft caps spending at revenue until paid | `bonds.weekly` sets `nations.carry` after the deficit issue (`bonds.carrying`); `budget.capped` adds it, so the month end runs `capToRevenue` | audit-fiscal `ANSWER I1 (b) ...` |
+| I2 (a): one partial default per spell | no change (`budget.spellPartial`) | audit-fiscal `ANSWER I2 (a) ...` |
+
+Gates after them: `node --test` 529/529 (0 todo); every scenario one year, one seed: 100 of 101 pass (p8_start_year
+waits for the warm-up); `npm run harness` 9/9 PASS, goldens unchanged.
+
+The questions as asked:
 
 - **I1 (from fiscal N3) An overdraft below the limit with no buyer is carried with no interest and no end.**
   - Example: banks frozen and the owners' pool capped at 15% a month.
@@ -151,3 +162,23 @@ at the year end). Wagons sit at the hurdle on test5, so there is no conflict the
 
 From the earlier interrupted run (kept): `core/ai/trade.js`, `harness/lib/phase1.js`, the warm-up rescale, and the
 scenario files in section 3.
+
+## 7. Warm-up confirmation run (after the I1-I3 answers): not converged
+
+One run of `node tools/warmup.js`: stage A was **not passed** after 60 years (exit 1, nothing written, no stage B). It
+fails T1, T4 (12.0%, 18 states over 12%), T6 and T7. `data/aurelith` was not frozen, and `scenarios/p8_start_year`
+still fails. No rule was patched and nothing tuned. The mechanism behind it is money draining into two sinks no rule
+spends (details and numbers in `WARMUP-REPORT.md`, last section):
+
+- **W1**: the unclaimed lands have no Proprietor or Gentry heads, so `households.ownersDraw` never spends their owners'
+  pool. It grew from 14,800 to 195,263.
+- **W2**: tariffs (a law, unchanged in stage A) keep the treasuries in surplus once taxes are at their minimum and lines
+  0-7 at their cap. The desk has no lever left (works and loans abroad are off in stage A). The treasuries grew from
+  about 11,500 to 252,000 in total.
+- **Effect**: the other owners' pools fell from about 271,000 to 44,000, and seven of ten are at 0. Uncovered losses
+  then force mothballs (Q4 (b), I3 (b)): 21.8% of capacity is mothballed, capacity shrinks, and unemployment rises
+  from 3.6% to 12%.
+- **Tests**: `tests/warmup-confirm.test.js` `W1 ...` and `W2 ...` (passing, describing the behaviour).
+- **Not code bugs** against an agreed rule. They are model questions W1 and W2, with options and a recommendation in
+  the report: W1 (c) give the unclaimed lands a few Proprietors; W2 (a) the desk's last surplus step lowers the tariff
+  law.
