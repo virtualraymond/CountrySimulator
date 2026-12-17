@@ -297,7 +297,9 @@ test('step 6: qtyText formats quantities (0.6, 4.0, 340, 3,420, 12k, 1.4M)', () 
 test('step 6: market table has the Rank column and no Price column, sorts by it, and no sub-rows; GDP treemap and Food tab render clean', () => {
   const m = market.marketModel(store, tables, store.me);
   const html = market.marketHtml(m, 'all');
-  assert.match(html, /c-rank/); assert.doesNotMatch(html, /c-price/); assert.doesNotMatch(html, /data-exp=|Back to all goods/);
+  assert.match(html, /c-rank/); assert.doesNotMatch(html, /c-price/);
+  assert.match(html, /c-where/); assert.match(market.whereHtml({ shortStates: 2, glutStates: 1 }), /short in 2 states[\s\S]*glut in 1 state</);
+  assert.match(market.balHtml({ supply: 60, demand: 49 }), /\+11<small>\+22%/); assert.doesNotMatch(html, /data-exp=|Back to all goods/);
   clean('market table', html);
   for (const key of ['rank', 'bal']) clean(`market sorted ${key}`, market.marketHtml(m, 'all', null, new Set(), { sort: { key, dir: -1 } }));
   const items = market.gdpItems(m);

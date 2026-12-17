@@ -18,7 +18,7 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, chip } from '../kit/chips.js';
 import { balanceBar } from '../kit/bar.js';
-import { ok, num, pct, money, qtyText, ARROW, DASH } from '../kit/fmt.js';
+import { ok, num, pct, money, qtyText, ARROW, DASH, MINUS } from '../kit/fmt.js';
 import { comingChip, priceId, spriceId, goodName, stateName, KIT_CSS } from '../kit/pricetip.js';
 import { priceChip } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
@@ -116,6 +116,7 @@ export function marketModel(store, tables, me) {
     const baseAt = j => A.goodsLocalBase?.[j] ?? store.static?.goodsBase?.[g] ?? row?.basePrice;
     const bandAt = j => inputBand(A.price?.[j], baseAt(j), A.band?.[j]);
     const shortStates = own.filter(s => bandAt(s * nG + g) > 0).length;
+    const glutStates = A.band ? own.filter(s => A.band[s * nG + g] < 0).length : 0;
     const unfilled = A.fill && A.demand ? own.reduce((t, s) => {
       const j = s * nG + g;
       return t + A.demand[j] * Math.max(0, 1 - A.fill[j]);
@@ -124,13 +125,13 @@ export function marketModel(store, tables, me) {
     const valueOf = (arr) => (arr && A.price ? own.reduce((t, s) => t + (arr[s * nG + g] || 0) * (A.price[s * nG + g] || 0), 0) : undefined);
     byCat.get(cat).push({
       gid, name: goodName(tables, gid), cat, makers: makersOf(gid),
-      price: A.price?.[i], last: A.lastPrice?.[i], base: baseAt(i), band: bandAt(i), shortStates, unfilled,
+      price: A.price?.[i], last: A.lastPrice?.[i], base: baseAt(i), band: bandAt(i), shortStates, glutStates, unfilled,
       supply: sumOver(A.supply, own, nG, g), demand: sumOver(A.demand, own, nG, g),
       stock: A.stock ? sumOver(A.stock, own, nG, g) + (A.store ? sumOver(A.store, own, nG, g) : 0) : undefined,
       imports: sumOver(A.shippedIn, own, nG, g), exports: sumOver(A.shippedOut, own, nG, g),
       wantedV: valueOf(A.demand), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: valueOf(A.shippedIn), exportsV: valueOf(A.shippedOut),
       coming: nc, comingExplain: nationId ? `coming:${nationId}:${gid}` : null,
-      short: shortStates > 0, glut: anyOver(A.band, own, nG, g, (b) => b < 0),
+      short: shortStates > 0, glut: glutStates > 0,
       explain: capId ? priceId(capId, gid) : null,
     });
   }
@@ -142,6 +143,7 @@ export function marketModel(store, tables, me) {
       price: A.sPrice?.[i], last: A.sLastPrice?.[i], base: A.sBase?.[i], band: serviceBand(i),
       supply: sumOver(A.sSupply, own, nK, k), demand: sumOver(A.sDemand, own, nK, k),
       wantedV: A.sDemand && A.sPrice ? own.reduce((t, s) => t + (A.sDemand[s * nK + k] || 0) * (A.sPrice[s * nK + k] || 0), 0) : undefined,
+      shortStates: own.filter(s => serviceBand(s * nK + k) > 0).length, glutStates: A.sBand ? own.filter(s => A.sBand[s * nK + k] < 0).length : 0,
       short: own.some(s => serviceBand(s * nK + k) > 0), glut: anyOver(A.sBand, own, nK, k, (b) => b < 0),
       explain: capId ? spriceId(capId, kid) : null });
   }
@@ -214,21 +216,22 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
   const fl = FILTERS.find((f) => f.id === filter)?.label ?? 'All';
   const summary = `${filter === 'all' ? 'All goods' : fl}${cat !== 'all' ? `, ${cat}` : ''}${search ? `, “${search}”` : ''}`;
   return `<div class="mk-flt${open ? ' open' : ''}">
-    <button type="button" class="mk-fh" data-fopen aria-expanded="${open}"><b class="mk-chev">${open ? '▼' : '▶'}</b>Filters<span>${esc(summary)}</span></button>
+    <div class="mk-fhrow"><button type="button" class="mk-fh" data-fopen aria-expanded="${open}"><b class="mk-chev">${open ? '▼' : '▶'}</b>Filters</button>
+    <label class="mk-search">${icon('why', { size: 16, label: 'search' })}<input type="search" data-search placeholder="Search goods…" value="${esc(search)}"></label><span class="mk-fsum">${esc(summary)}</span></div>
     ${open ? `<div class="mk-frow"><span>Show</span><span class="mk-sq">${FILTERS.map((f) => `<button type="button" class="sqt${f.id === filter ? ' on' : ''}" data-filter="${f.id}" title="${esc(f.label)}" aria-pressed="${f.id === filter}">${icon(f.icon, { size: 16, label: f.label })}</button>`).join('')}</span></div>
     <div class="mk-frow"><span>Category</span><span class="mk-sq"><button type="button" class="sqt${cat === 'all' ? ' on' : ''}" data-fcat="all" title="every category">${icon('market', { size: 16, label: 'all' })}</button>${cats.map((c) => `<button type="button" class="sqt${c === cat ? ' on' : ''}" data-fcat="${esc(c)}" title="${esc(c)}">${icon(catIcon(model, c), { size: 20, label: c })}</button>`).join('')}</span></div>` : ''}
-    <label class="mk-search">${icon('why', { size: 16, label: 'search' })}<input type="search" data-search placeholder="Search…" value="${esc(search)}"></label>
   </div>`;
 }
 
 const COLS = [
   ['rank', 'Rank', 'trend', 'Your rank among the nations by output of the good, and your share of the world\'s output'],
   ['good', 'Good', 'market', 'Click a row to open the good beside the table'],
-  ['bal', 'Balance (sell − buy)', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage'],
-  ['sell', 'Sell', 'pallet', 'Offered for sale a week in your states'],
-  ['buy', 'Buy', 'demand', 'Wanted a week in your states'],
+  ['bal', 'Balance /wk', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; the small figure is the gap as a share of buy orders'],
+  ['where', 'Short / glut', 'state', 'How many of your states are short of the good (red) or have it piling up unsold (blue)'],
+  ['sell', 'Sell /wk', 'pallet', 'Offered for sale a week in your states'],
+  ['buy', 'Buy /wk', 'demand', 'Wanted a week in your states'],
   ['stock', 'Stocks', 'crate', 'Stocks and state stores in your states'],
-  ['trade', 'Imp / Exp', 'ship', 'Imports (▼) and exports (▲) a week'],
+  ['trade', 'Imp / Exp /wk', 'ship', 'Imports (▼) and exports (▲) a week'],
   ['made', 'Made by', 'building', 'Buildings that make it (the number is how many sites you have)'],
 ];
 const NC = COLS.length;
@@ -240,6 +243,7 @@ export const MK_SORT = Object.freeze({
   good: (r) => r.name,
   made: (r) => (r.makers ? r.makers.reduce((t, m) => t + m.sites, 0) : null),
   bal: (r) => (ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null),
+  where: (r) => (r.shortStates || r.glutStates ? (r.shortStates ?? 0) - (r.glutStates ?? 0) / 100 : null),
   sell: (r) => r.supply,
   buy: (r) => r.demand,
   stock: (r) => r.stock,
@@ -268,6 +272,27 @@ export function rankHtml(r) {
   return `<span class="mk-rk" title="Rank among the nations by output, and your share of the world's output"><b>#${esc(num(w.rank))}</b> · ${esc(pct(w.share))}</span>`;
 }
 
+/** balHtml(r) -> the balance as a readable signed number, its share of buy orders, and a centre bar (length = gap ÷ larger side). */
+export function balHtml(r) {
+  const s = shown(r.supply), d = shown(r.demand);
+  if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
+  const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
+  const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
+  const w = Math.min(50, Math.abs(gap) / top * 50);
+  const share = !even && d > 0 ? `${sign}${pct(Math.abs(gap) / d)}` : '';
+  return `<div class="mk-bal" title="${esc(`offered ${num(s)} · wanted ${num(d)} a week`)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}${share ? `<small>${esc(share)}</small>` : ''}</span>`
+    + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
+}
+
+/** whereHtml(r) -> how many of your states are short of it / have a glut ("—" when neither). */
+export function whereHtml(r) {
+  const n = (x) => `${num(x)} state${x === 1 ? '' : 's'}`;
+  const parts = [];
+  if (r.shortStates > 0) parts.push(`<span class="mk-sh" title="${esc(`short in ${n(r.shortStates)} of yours`)}">${icon('basket', { size: 13 })}short in ${n(r.shortStates)}</span>`);
+  if (r.glutStates > 0) parts.push(`<span class="mk-gl" title="${esc(`piling up unsold in ${n(r.glutStates)} of yours`)}">${icon('pallet', { size: 13 })}glut in ${n(r.glutStates)}</span>`);
+  return parts.length ? `<div class="mk-wh">${parts.join('')}</div>` : `<span class="mk-z">${DASH}</span>`;
+}
+
 function goodRow(r, sel) {
   const dead = noMarket(r);
   const chips = [r.service || r.coming === undefined ? '' : comingChip(r.coming, { explain: r.comingExplain })].filter(Boolean).join('');
@@ -275,7 +300,8 @@ function goodRow(r, sel) {
     rank: rankHtml(r),
     good: `<div class="mk-g1">${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 28, label: r.name })}<span class="mk-nm"><b class="mk-nmt">${esc(r.name)}</b>${chips ? `<span class="mk-chips">${chips}</span>` : ''}</span></div>`,
     made: makersHtml(r),
-    bal: dead ? '<span class="mk-none" title="Nobody in your nation makes, buys or trades it yet">— no market</span>' : balanceBar(shown(r.supply), shown(r.demand), { width: 84 }),
+    bal: dead ? '<span class="mk-none" title="Nobody in your nation makes, buys or trades it yet">— not traded</span>' : balHtml(r),
+    where: dead ? '' : whereHtml(r),
     sell: dead ? '' : q(r.supply), buy: dead ? '' : q(r.demand),
     stock: r.service || dead ? '' : q(r.stock),
     trade: r.service || dead ? '' : !(r.imports > 5e-4) && !(r.exports > 5e-4) ? '<span class="mk-z" title="no imports or exports">—</span>'
@@ -295,17 +321,27 @@ const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', 
  * marketHtml(model, filter, selected, collapsed, { cat, search, sort }) -> the table (one tbody per category, then services; a header click
  * sorts and flattens the bands). A row opens the good beside the table (market.js), so there are no sub-rows.
  */
-export function marketHtml(model, filter = 'all', selected = null, collapsed = new Set(), { cat = 'all', search = '', sort = null } = {}) {
+export function marketHtml(model, filter = 'all', selected = null, collapsed = new Set(), { cat = 'all', search = '', sort = null, deadOpen = new Set() } = {}) {
   const head = `<thead><tr>${COLS.map(([k, label, ic, title]) => `<th scope="col" class="c-${k}${NUMCOL.has(k) ? ' n' : ''}" ${sortAttrs('market', k, sort, title)}>${icon(ic, { size: 16, label: label || title })}<span class="mk-hl">${esc(label)}</span>${sortMark(sort, k)}</th>`).join('')}</tr></thead>`;
   const text = String(search ?? '').trim().toLowerCase();
   let body = '', count = 0;
+  // goods nobody makes, buys or trades fold into one line at the end of their band (a search shows them unfolded)
+  const rowsHtml = (key, rows) => {
+    const live = rows.filter((r) => !noMarket(r)), dead = rows.filter(noMarket);
+    if (!dead.length) return live.map((r) => goodRow(r, selected)).join('');
+    const open = !!text || deadOpen.has(key);
+    const names = dead.map((r) => r.name).join(', ');
+    return live.map((r) => goodRow(r, selected)).join('')
+      + `<tr class="mk-deadh"><td colspan="${NC}"><button type="button" class="mk-dt" data-dead="${esc(key)}" aria-expanded="${open}"><b class="mk-chev">${open ? '▼' : '▶'}</b>Not traded (${num(dead.length)})<small>${esc(names)}</small></button></td></tr>`
+      + (open ? dead.map((r) => goodRow(r, selected)).join('') : '');
+  };
   const block = (c, ic, rows) => {
     if (cat !== 'all' && cat !== c) return;
     const kept = rows.filter((r) => keep(r, filter) && (!text || r.name.toLowerCase().includes(text) || r.gid.includes(text)));
     if (!kept.length) return;
     count += kept.length;
     const shut = collapsed.has(c);
-    body += `<tbody class="mk-g${shut ? ' shut' : ''}">${catHead(c, ic, kept, shut)}${shut ? '' : kept.map((r) => goodRow(r, selected)).join('')}</tbody>`;
+    body += `<tbody class="mk-g${shut ? ' shut' : ''}">${catHead(c, ic, kept, shut)}${shut ? '' : rowsHtml(c, kept)}</tbody>`;
   };
   if (sort?.key) {
     const all = [...model.categories.flatMap((c) => c.rows), ...model.services]
@@ -314,7 +350,7 @@ export function marketHtml(model, filter = 'all', selected = null, collapsed = n
     if (all.length) {
       count = all.length;
       body = `<tbody class="mk-g"><tr class="mk-cat"><th colspan="${NC}" scope="rowgroup"><span class="mk-tog mk-sorted">${icon('trend', { size: 18 })}<span class="mk-cn">Sorted by ${esc(label.toLowerCase())}</span><button type="button" class="mk-unsort" data-sort-clear>${icon('cross', { size: 12 })}Show categories</button><span class="mk-cnt">${num(all.length)}</span></span></th></tr>`
-        + sortRows(all, sort, MK_SORT).map((r) => goodRow(r, selected)).join('') + `</tbody>`;
+        + rowsHtml('_sorted', sortRows(all, sort, MK_SORT)) + `</tbody>`;
     }
   } else {
     for (const { cat: c, rows } of model.categories) block(c, catIcon(model, c), rows);
@@ -386,14 +422,14 @@ export const TABS_CSS = `
 
 const CSS = TABS_CSS + `
 .mk-flt { margin-bottom: 6px; }
-.mk-fh { width: 100%; justify-content: flex-start; gap: 10px; padding: 5px 10px; border: none; border-radius: 0; box-shadow: none; font: 17px var(--serif); color: #c9bfa5;
-  background: linear-gradient(90deg, #ffffff10, #ffffff06 60%, #ffffff00); border-bottom: 1px solid #ffffff12; }
-.mk-fh span { margin-left: auto; color: #f1e6c8; font-size: 14px; font-weight: 600; }
-.mk-fh:hover:not([disabled]) { background: linear-gradient(90deg, #ffffff18, #ffffff08 60%, #ffffff00); border-color: #ffffff12; }
+.mk-fhrow { display: flex; align-items: center; gap: 14px; padding-right: 10px; background: linear-gradient(90deg, #ffffff10, #ffffff06 60%, #ffffff00); border-bottom: 1px solid #ffffff12; }
+.mk-fh { justify-content: flex-start; gap: 10px; padding: 5px 10px; border: none; border-radius: 0; box-shadow: none; background: none; font: 17px var(--serif); color: #c9bfa5; }
+.mk-fh:hover:not([disabled]) { background: #ffffff10; }
+.mk-fsum { margin-left: auto; color: #f1e6c8; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .mk-frow { display: flex; align-items: center; gap: 10px; padding: 3px 10px 3px 32px; }
 .mk-frow > span:first-child { width: 80px; color: var(--dim); font-size: 13px; }
 .mk-sq { display: flex; gap: 4px; flex-wrap: wrap; }
-.mk-search { display: flex; align-items: center; gap: 6px; margin: 5px auto 0; width: 60%; }
+.mk-search { display: flex; align-items: center; gap: 6px; flex: 1; max-width: 420px; }
 .mk-search .ic { color: var(--gold); }
 .mk-search input { flex: 1; font: 14px var(--serif); color: var(--ink); background: #0c1317; border: 1px solid #4c4126; border-radius: 2px; padding: 4px 8px; box-shadow: inset 0 2px 4px #000a; }
 .mk-chev { display: inline-block; width: 12px; font-size: 10px; color: var(--gold); text-align: center; }
@@ -496,7 +532,19 @@ const CSS_EXTRA = `
 .mk-rk b { color: var(--gold-hi); } .mk-rk { white-space: nowrap; }
 table.mk th.c-rank { width: 78px; } table.mk td.c-rank { text-align: left; padding-left: 6px; }
 table.mk th.c-good { width: 190px; padding-left: 8px; } table.mk td.c-price { text-align: left; white-space: nowrap; } table.mk th.c-price { width: 140px; }
-table.mk th.c-made { width: 110px; } table.mk th.c-bal { width: 150px; }
+table.mk th.c-good { width: 210px; }
+table.mk th.c-bal { width: 140px; } table.mk th.c-where { width: auto; min-width: 140px; } table.mk th.c-sell, table.mk th.c-buy, table.mk th.c-stock { width: 84px; }
+table.mk th.c-trade { width: 100px; } table.mk th.c-made { width: 150px; }
+.mk-bal { display: inline-grid; justify-items: center; gap: 2px; } .mk-bal .bal-bar { width: 110px; height: 8px; }
+.mk-bn { font: 600 15px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; }
+.mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
+.mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }
+td.c-where { text-align: left; } .mk-wh { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; white-space: nowrap; }
+.mk-wh span { display: inline-flex; gap: 4px; align-items: center; } .mk-sh { color: var(--neg); } .mk-gl { color: var(--info); }
+table.mk tr.mk-deadh td { padding: 0 0 0 4px; border: none; background: none; }
+.mk-dt { width: 100%; justify-content: flex-start; gap: 8px; padding: 3px 10px; border: 1px dashed #6f603866; border-radius: 2px; background: #00000030; box-shadow: none; font: 13px var(--serif); color: var(--dim); }
+.mk-dt small { margin-left: 6px; font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mk-dt:hover:not([disabled]) { color: var(--gold-hi); border-color: var(--gold-lo); }
 table.mk tr.mk-row td { height: 34px; }
 .mk-split.has-good table.mk th.c-made, .mk-split.has-good table.mk td.c-made, .mk-split.has-good table.mk th.c-stock, .mk-split.has-good table.mk td.c-stock { display: none; }
 .mk-in { color: var(--info, #78b4e6); } .mk-out { color: var(--pos); } .mk-io { align-items: flex-end; }
@@ -512,7 +560,7 @@ function injectCss(key, css) {
 
 let el = null, ctxR = null, filter = 'all', selected = null, view = 'goods', gdpOpen = false, gpane = null, gpaneOn = false;
 let fCat = 'all', search = '', fOpen = false, sort = { key: null, dir: -1 };
-const collapsed = new Set();
+const collapsed = new Set(), deadOpen = new Set();
 
 /** Show or hide the good beside the table (a second Good page instance in the left pane; the table shrinks). */
 function drawGood() {
@@ -560,6 +608,8 @@ function onClick(e) {
   if (e.target.closest('[data-fopen]')) { fOpen = !fOpen; drawFilters(); draw(); return; }
   const fc = e.target.closest('[data-fcat]');
   if (fc) { fCat = fc.dataset.fcat; drawFilters(); draw(); return; }
+  const dd = e.target.closest('[data-dead]');
+  if (dd) { const k = dd.dataset.dead; if (deadOpen.has(k)) deadOpen.delete(k); else deadOpen.add(k); draw(); return; }
   const c = e.target.closest('[data-cat]');
   if (c) { const k = c.dataset.cat; if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k); draw(); return; }
   const f = e.target.closest('[data-filter]');
@@ -571,7 +621,7 @@ function onClick(e) {
 function onInput(e) {
   if (!e.target.matches?.('[data-search]')) return;
   search = e.target.value; draw();
-  const sum = el.querySelector('.mk-fh span');
+  const sum = el.querySelector('.mk-fsum');
   if (sum) sum.textContent = search ? `“${search}”` : 'All goods';
 }
 
@@ -598,7 +648,7 @@ function draw() {
   el.querySelector('.mk-gdpbox').innerHTML = gdpHtml(model, gdpOpen);
   if (!el.querySelector('.mk-fbox').innerHTML) drawFilters();
   const sc = el.querySelector('.mk-scroll'), top = sc.scrollTop;
-  sc.innerHTML = marketHtml(model, filter, selected, collapsed, { cat: fCat, search, sort });
+  sc.innerHTML = marketHtml(model, filter, selected, collapsed, { cat: fCat, search, sort, deadOpen });
   sc.scrollTop = top;
 }
 
