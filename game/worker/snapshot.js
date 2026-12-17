@@ -40,7 +40,7 @@ const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
 
 /** Budget line order (P5-budget LINE; same list as tools/scenario.js LINE_IDS). */
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);
 
 /** Bank health words (s.8 M4), worst first; cracks = 4 - index. */
 export const HEALTH_IDS = Object.freeze(['failing', 'rebuilding', 'weak', 'stretched', 'sound']);

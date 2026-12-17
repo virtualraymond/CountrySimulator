@@ -8,6 +8,8 @@
 // index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Free press (s.2; P6 reads it as a flag).
 
 import { HOLDER, pay } from '../money.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import * as gates from '../research/gates.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
 import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
@@ -249,6 +251,7 @@ export function runBuyout(ctx, n, w) {
     if (spent >= budget) { left = true; break; }
     const book = b.book ?? b.capacity;
     pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, n, book);     // treasury may go negative (Part A bonds cover)
+    if (world.fiscal) bookSpend(world, n, LINE.BUYOUT, book);    // the budget's BUYOUT line (spending paid first under a cap)
     b.ownerType = HOLDER.TREASURY;                               // R12: P5-budget routes TREASURY-owned buildings
     spent += book;
     ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'buyout',

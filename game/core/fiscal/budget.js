@@ -39,11 +39,13 @@ export function ensureMonth(F, nN) {
 }
 
 /**
- * Lines that are paid as the week's trade and levy orders come in, not as a slider (V3WAY-17DEC s.1): the building-subsidy
- * nudges (SUBSIDIES), food guarantees and export subsidies. Their need is the average of the last 4 weeks' spending
+ * Lines that are paid as the week's trade, levy and political orders come in, not as a slider (V3WAY-17DEC s.1): the
+ * building-subsidy nudges (SUBSIDIES), food guarantees, export subsidies, law campaigns / patronage / press bureau /
+ * political events (POLITICS), the Planned-economy buy-out (BUYOUT), assisted-passage fares (MIGRATION), bank rescues
+ * (BANK_RESCUE) and patent licences bought (LICENCES). Their need is the average of the last 4 weeks' spending
  * (F.obl4, nN x 3 x 4, kept by noteObligations at the end of 6.3b: subsidyWeek is zeroed in planFlows before runCaps).
  */
-export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY]);
+export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY, LINE.POLITICS, LINE.BUYOUT, LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES]);
 const OBL_WEEKS = 4;
 function oblRing(world) {
   const F = world.fiscal, nN = world.dims.nNations;
@@ -255,18 +257,37 @@ export function avgU(world, n, k) {
   return t / m;
 }
 
-/** reliefNeed(world, tables, s) -> k(poorRelief) x Wf(s) x J(s), J = u(s) x L(s) (weekly). */
-export function reliefNeed(world, tables, s) {
-  const n = world.states.nation[s];
-  const k = FISCAL.RELIEF_K[world.nations.poorRelief[n]] ?? 0;
-  if (!(k > 0)) return 0;
-  return k * Wf(world, tables, s) * unemp(world, s) * Math.max(0, people.labourForce(world, s));
+/**
+ * reliefCovered(world, step, p) -> the poor relief step insures profession p: a wage profession (not Peasants, Gentry...)
+ * that the step does not exclude (FISCAL.RELIEF_EXCLUDE: relief insurance leaves out Servants and Cottagers). No relief: none.
+ */
+export function reliefCovered(world, step, p) {
+  if (!((FISCAL.RELIEF_K[step] ?? 0) > 0)) return false;
+  const L = world.labour;
+  return !!L?.wp?.[p] && !(FISCAL.RELIEF_EXCLUDE[step] ?? []).includes(L.profIds[p]);
 }
 
-/** reliefPerWorker(world, s) -> k(poorRelief) x Wf(s) (R23 wage floor; HOOKS.reliefPerWorker; Wf cached in fiscal.wf). */
-export function reliefPerWorker(world, s) {
-  const n = world.states.nation[s];
-  return (FISCAL.RELIEF_K[world.nations.poorRelief[n]] ?? 0) * world.fiscal.wf[s];
+/** reliefBase(world, tables, s, step) -> Wf(s) x J_cov(s): the wage base of the relief a step pays in s, J_cov = the jobless of the professions it covers. */
+export function reliefBase(world, tables, s, step) {
+  return Wf(world, tables, s) * people.joblessIn(world, s, (p) => reliefCovered(world, step, p));
+}
+
+/** reliefNeed(world, tables, s) -> k(poorRelief) x reliefBase (weekly): k x Wf(s) x the jobless of the insured professions. */
+export function reliefNeed(world, tables, s) {
+  const step = world.nations.poorRelief[world.states.nation[s]];
+  const k = FISCAL.RELIEF_K[step] ?? 0;
+  if (!(k > 0)) return 0;
+  return k * reliefBase(world, tables, s, step);
+}
+
+/**
+ * reliefPerWorker(world, s, p) -> the reservation wage relief gives profession p in s: k(poorRelief) x Wf(s) when the step
+ * in force covers p, else 0 (R23 wage floor; HOOKS.reliefPerWorker; Wf cached in fiscal.wf).
+ */
+export function reliefPerWorker(world, s, p) {
+  const step = world.nations.poorRelief[world.states.nation[s]];
+  if (!reliefCovered(world, step, p)) return 0;
+  return (FISCAL.RELIEF_K[step] ?? 0) * world.fiscal.wf[s];
 }
 
 /** interestWeek(world, n) -> Σ rate / 52 x face over n's bonds (the coupons bonds.weekly pays this week). */
@@ -331,13 +352,14 @@ export function payBonus(ctx) {
   }
 }
 
-/** payRelief(ctx): weekly, each state: f x k x Wf(s) x J(s), TREASURY -> households of s ('jobless'). */
+/** payRelief(ctx): weekly, each state: f x k x Wf(s) x J_cov(s), TREASURY -> the insured professions of s, split by their jobless. */
 export function payRelief(ctx) {
   const { world, tables } = ctx, nat = world.states.nation;
   for (let s = 0; s < world.dims.nStates; s++) {
     const n = nat[s], amt = levelOf(world, n, LINE.RELIEF) * reliefNeed(world, tables, s);
     if (!(amt > 0)) continue;
-    bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, 'jobless'));
+    const step = world.nations.poorRelief[n];
+    bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { jobless: (p) => reliefCovered(world, step, p) }));
   }
 }
 

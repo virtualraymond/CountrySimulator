@@ -6,6 +6,8 @@
 
 import { cashCell, nationCash, HOLDER, householdNation, noteTreasuryOut } from '../money.js';
 import { HOOKS } from '../hooks.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import * as currency from './currency.js';
 import * as centralbank from './centralbank.js';
 import * as firms from './firms.js';
@@ -801,7 +803,8 @@ export function fail(ctx, n, { bailout = false } = {}) {
   const capital0 = B.capital[n], deposits0 = B.deposits[n];
   if (bailout) {
     const hole = -B.capital[n] + BANK.MIN_CAPITAL * Math.max(0, B.deposits[n]);
-    bankOp(ctx, n, OP.BAILOUT, HOLDER.TREASURY, n, Math.min(hole, Math.max(0, world.nations.treasury[n])));
+    const rescued = bankOp(ctx, n, OP.BAILOUT, HOLDER.TREASURY, n, Math.min(hole, Math.max(0, world.nations.treasury[n])));
+    if (world.fiscal) bookSpend(world, n, LINE.BANK_RESCUE, rescued);      // the budget's bank-rescue line
   }
   let cut = 0, share = 0;
   if (B.capital[n] < 0) {

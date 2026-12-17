@@ -161,7 +161,7 @@ function recordSpend(world) {
  * runBudgetDesks(ctx, nations, opts): the warm-up's stage A AI (owner Q7 of 16 Dec 2026: every nation's budget is run
  * by the Treasury desk's deficit and surplus orders, as for AI nations in a game; tools/stagea.js). The weekly
  * spending rings (recordSpend), then for each nation listed, in order: the Treasury desk (treasury.run with opts) and,
- * with opts.cards, the Cabinet's crisis window (cabinet.crisis: the answers to the budget's M09 tax-crisis / default
+ * with opts.cards, the Cabinet's crisis window (cabinet.crisis: the answers to the budget's M09 default
  * cards, as an AI nation's; no bank panic without banks). No other desk, no work-unit cap. Commands only (next week).
  */
 export function runBudgetDesks(ctx, nations, opts = {}) {

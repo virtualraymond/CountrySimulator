@@ -5,6 +5,8 @@
 
 import { HOLDER, pay } from '../money.js';
 import * as people from '../people.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import { registerEvent, openCard } from '../events/cards.js';
 import { G, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, CLS, EVENTS, DEFIANT, CAMPAIGN, LAW, clamp } from './consts.js';
 import { lawInfo, lawRow, enact, lawOpen, addMemory, addUnrest, openWindow, clsOf } from './laws.js';
@@ -206,7 +208,8 @@ registerEvent('L10', {
     if (ch === 'A') {
       addUnrest(P, s, -20);
       const c = ctx.scratch.politicsPin ? weeklyCost(world, ctx.scratch.politicsPin, n) : 0;
-      people.hhPayIn(world, HOLDER.TREASURY, n, s, EVENTS.GARRISON_WEEKS * c, 'heads');
+      const paid = people.hhPayIn(world, HOLDER.TREASURY, n, s, EVENTS.GARRISON_WEEKS * c, 'heads');
+      if (world.fiscal) bookSpend(world, n, LINE.POLITICS, paid);
     } else if (ch === 'B') P.mods.push({ nation: n, state: s, field: 'stateTaxMult', cls: -1, mult: EVENTS.STATE_TAX, until: week + EVENTS.STATE_TAX_WEEKS, code: 'L10' });
     else {
       // Phase 10 (politics.md s.4 Secession): the vote goes to the neighbour whose income a head is 1.25x n's or more
@@ -401,16 +404,27 @@ export function payQueue(ctx, pin, w) {
     for (let n = 0; n < nN; n++) {
       if (P.law[n * NLG + L.PRESS] !== 0) continue;
       const cap = capitalState(world, tables, n), amt = LAW.PRESS_UPKEEP * pin.weekOutput[n];
-      if (cap >= 0 && amt > 0) people.hhPayIn(world, HOLDER.TREASURY, n, cap, amt, { prof: 'professionals' });
+      if (cap >= 0 && amt > 0) {
+        const paid = people.hhPayIn(world, HOLDER.TREASURY, n, cap, amt, { prof: 'professionals' });
+        if (world.fiscal) bookSpend(world, n, LINE.POLITICS, paid);         // the budget's POLITICS line
+      }
     }
     for (const q of P.queue) {
       if (!(q.weeks > 0)) continue;
-      if (q.kind === 'mediate') people.hhPayIn(world, HOLDER.TREASURY, q.nation, q.state, q.perWeek, 'wages');
+      if (q.kind === 'mediate') {
+        const paid = people.hhPayIn(world, HOLDER.TREASURY, q.nation, q.state, q.perWeek, 'wages');
+        if (world.fiscal) bookSpend(world, q.nation, LINE.POLITICS, paid);
+      }
       else if (q.kind === 'seedRepay') people.hhPayOut(world, q.state, HOLDER.TREASURY, q.nation, q.perWeek, { prof: 'cottagers' });
       q.weeks -= 1;
     }
   }
-  for (const q of P.queue) if (q.kind === 'patron') { pay(world, HOLDER.TREASURY, q.nation, HOLDER.OWNERS, q.nation, q.amount); q.weeks = 0; }
+  for (const q of P.queue) {
+    if (q.kind !== 'patron') continue;
+    pay(world, HOLDER.TREASURY, q.nation, HOLDER.OWNERS, q.nation, q.amount);
+    if (world.fiscal) bookSpend(world, q.nation, LINE.POLITICS, q.amount);
+    q.weeks = 0;
+  }
   P.queue = P.queue.filter((q) => q.weeks > 0);
 }
 

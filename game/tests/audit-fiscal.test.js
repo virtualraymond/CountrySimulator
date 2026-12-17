@@ -23,7 +23,6 @@ import { collectWeekly, buildingTax, isFarm } from '../core/fiscal/taxes.js';
 import { clampLevels, capToRevenue, repay, bufferOf, spellPartial as spellPartialOf, capped } from '../core/fiscal/budget.js';
 import { fund as worksFund } from '../core/fiscal/works.js';
 import { BANKING } from '../core/finance/banks.js';
-import { raiseTaxes } from '../core/fiscal/events.js';
 import { target as worksTarget } from '../core/fiscal/works.js';
 import { COMMANDS as FISCAL_COMMANDS, fiscalWeekly } from '../core/fiscal/index.js';
 import * as treasury from '../core/ai/treasury.js';
@@ -92,17 +91,7 @@ test('taxes: land / profit tax only on a positive month profit, capped by the bu
   assert.equal(F.on[A * N_TAX + TAX.LAND], 1);
 });
 
-test('tax crisis step: rate += 0.25 x (max - rate) closes a quarter of the gap each time and never passes the max', () => {
-  const sim = fresh(), w = sim.world, F = w.fiscal, ctx = ctxOf(sim, 3);
-  let prev = F.rate[A * N_TAX + TAX.HEAD];
-  for (let k = 0; k < 40; k++) {
-    raiseTaxes(ctx, A);
-    const r = F.rate[A * N_TAX + TAX.HEAD], max = RATE.MAX[TAX.HEAD];
-    assert.ok(r <= max + 1e-15 && r >= prev);
-    near(max - r, 0.75 * (max - prev), 1e-12);
-    prev = r;
-  }
-});
+// (the scripted tax-crisis raise was removed 17 Dec 2026: tests/money-mechanisms.test.js checks that debt above 0.8 x output changes no tax)
 
 // ---------------------------------------------------------------- 2. budget lines, repayment
 

@@ -55,7 +55,7 @@ export const AGE_IDS = Object.freeze(['child', 'work', 'old']);                 
 export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);              // P5-budget TAX
 export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);                            // P5-budget BAND
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy']);                        // P5-budget LINE
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);                        // P5-budget LINE
 
 export const GAME_DIR = new URL('../', import.meta.url);
 export const SCENARIOS_DIR = new URL('scenarios/', GAME_DIR);

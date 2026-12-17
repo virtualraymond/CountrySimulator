@@ -4,6 +4,8 @@
 import { HOLDER } from '../money.js';
 import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import { TAX_IDS } from '../research/gates.js';
 import { G, NG, NLG, L, LG_IDS, CAMPAIGN, TAX_STANCE, CLOUT, clamp } from './consts.js';
 import { lawInfo, lawRow, enact, lawOpen, windowOpen, reservesOk, addMemory } from './laws.js';
@@ -107,7 +109,10 @@ export function runCampaigns(ctx, pin, w) {
     const k = Math.min(w, world.week + 1 - c.start);
     for (let i = 0; i < k; i++) {
       if (world.nations.treasury[n] >= cost) {
-        if (cost > 0 && cap >= 0) people.hhPayIn(world, HOLDER.TREASURY, n, cap, cost, { prof: 'professionals' });
+        if (cost > 0 && cap >= 0) {
+          const paid = people.hhPayIn(world, HOLDER.TREASURY, n, cap, cost, { prof: 'professionals' });
+          if (world.fiscal) bookSpend(world, n, LINE.POLITICS, paid);       // the budget's POLITICS line
+        }
         c.paidWeeks += 1; c.spent += cost; P.spent[n] += cost;
         if (c.stalled) {
           c.stalled = 0;

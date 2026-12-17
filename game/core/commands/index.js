@@ -19,6 +19,8 @@ import { PLAN_DEFAULT } from '../market/rationing.js';
 import { mixLock } from '../research/gates.js';
 import { replacePart, idOf, canonical } from '../pm.js';
 import { HOLDER } from '../money.js';
+import { lineOf, bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
 import { COMMANDS as CENTRAL_COMMANDS } from '../finance/centralbank.js';
 import { COMMANDS as CURRENCY_COMMANDS } from '../finance/currency.js';
@@ -140,7 +142,9 @@ export const COMMANDS = {
       mats[m.id] = q; cost += q * world.markets.price[bd.state * nG + m.g];
     }
     if (!(world.nations.treasury[n] >= cost)) return reject(ctx, cmd, 'no_funds');
-    investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity: Math.min(world.nations.treasury[n], cost * 1.3) });
+    const equity = Math.min(world.nations.treasury[n], cost * 1.3);
+    investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity });
+    if (world.fiscal && equity > 0) { const l = lineOf(tables, bd); bookSpend(world, n, l >= 0 ? l : LINE.STATE_WORKS, equity); }   // the treasury's equipment bill, on the building's own line
   },
 
   // Idle or reopen one level of a building (screens bible s.5 "close or leave idle levels"):

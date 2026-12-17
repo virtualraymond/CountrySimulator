@@ -62,7 +62,7 @@ const DEFAULTS = Object.freeze({
   /** privateInvest(world, n) -> 0 stops private starts in n (Planned economy), 1 allows them (P5-politics). */
   privateInvest: () => 1,
   // ---- wage floors (called by P4-labour's updateWages)
-  /** reliefPerWorker(world, s) -> poor relief per worker per week in s, a wage floor (P5-budget). */
+  /** reliefPerWorker(world, s, p) -> poor relief per worker of profession p per week in s (0 if the step in force does not insure p), a wage floor (P5-budget). */
   reliefPerWorker: () => 0,
   /** lawWageFloor(world, s, p) -> wage floor of profession p in s from laws: max(minWage, union) (P5-politics); 0 = none. */
   lawWageFloor: () => 0,

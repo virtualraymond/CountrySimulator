@@ -20,9 +20,12 @@ import { cashBand, bandState, BAND_IDS } from '../../core/ai/score.js';
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
 export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
   infra: 'Infrastructure', state_works: 'State works', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
-  repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Export subsidies' };
+  repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Export subsidies',
+  politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Buy-out of private owners',
+  assisted_passage: 'Assisted passage fares', bank_rescue: 'Bank rescues', licences: 'Patent licences' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',
-  state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll', food_guarantee: 'grain', export_subsidy: 'push-arrow' };
+  state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll', food_guarantee: 'grain', export_subsidy: 'push-arrow',
+  politics: 'scroll', buyout: 'building', assisted_passage: 'ship', bank_rescue: 'broken-bank', licences: 'book' };
 const SLOT_IDS = [...TAX_IDS, 'tariffs'];
 
 const needFiscal = (w) => { if (!w.fiscal || !w.flows.taxWeek) throw new Error('explain: the budget (P5) is off in this game'); };
@@ -126,7 +129,12 @@ function spend(env, args, id) {
   if (l === LINE.REPAY) lines.push(info('pace', 'Repayment pace (share of debt a month)', 'timer', F.pace[n], { unit: 'pct' }));
   const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Farm Laborer wage × the unemployed.'
     : l === LINE.INTEREST ? 'Coupons due on bonds: fixed (skipping them is default).'
-      : l <= LINE.HEALTH ? 'Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.' : undefined;
+      : l === LINE.MIGRATION ? 'The treasury\'s share of each arrival\'s fare under Assisted passage: paid as people arrive, ahead of the sliders.'
+      : l === LINE.BANK_RESCUE ? 'Cash put into a failing bank when you choose the bailout: paid at once, ahead of the sliders.'
+      : l === LINE.LICENCES ? 'Patent licences bought from another nation (the seller books it as income): paid at once, ahead of the sliders.'
+      : l === LINE.POLITICS ? 'Law campaigns (a weekly cost while one runs), patronage, the press bureau\'s upkeep, lockout mediation and garrisons: paid as they come, ahead of the sliders.'
+        : l === LINE.BUYOUT ? 'The Planned-economy buy-out of private buildings at book value: paid as the buy-out runs, ahead of the sliders.'
+          : l <= LINE.HEALTH ? 'Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.' : undefined;
   return { id, title: `${LINE_LABEL[lid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: LINE_ICON[lid], unit: 'money', value: v, sum: false, lines, hint,
     links: [`balance:${nid(t, n)}`, ...(l === LINE.WORKS ? [`works:${nid(t, n)}`] : []), ...(l >= LINE.INTEREST ? [`debt:${nid(t, n)}`] : [])] };
 }

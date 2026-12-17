@@ -24,7 +24,7 @@ export const BOND = Object.freeze({
   LOW_CONF: 0.02, LOW_CONF_BELOW: 30, // +2% if confidence < 30
   PAPER: 0.015, GOLD: -0.005,         // +1.5% Paper money, -0.5% gold standard
   CEILING: 0.5, STEP_PER_TENTH: 0.01, // above 0.5 x yearly output: +1 point per 0.1 x output
-  CRISIS: 0.8,              // above 0.8 x yearly output: tax-crisis event
+  CRISIS: 0.8,              // above 0.8 x yearly output: tax-crisis alert (a warning only; the bond market does the rest)
   DEFAULT_SERVICE: 0.40,    // default when debt service passes 40% of revenue, or a week's service cannot be paid
   RESCHEDULE: Object.freeze({ loss: 0.20, premium: 0.03 }),
   PARTIAL: Object.freeze({ loss: 0.50, premium: 0.06 }),
@@ -489,7 +489,6 @@ export function weekly(ctx) {
       ctx.alert({ kind: 'tax-crisis', nation: nid(ctx, n), debt: nat.debt[n], output: out, debt_output: nat.debt[n] / out });
     }
     nat.taxCrisis[n] = crisis;
-    if (world.fiscal) fiscalEvents.onTaxCrisis(ctx, n, crisis);   // P5-budget s.6: before the default test
     // the debt service test (kept beside the credit limit, answer M4 (a)); one default per spell (M3): none in a spell.
     // An unsold week no longer fails this test: it starts a default spell at once (enterSpell).
     // Without the budget (Phase 3 worlds, fiscal off) revenue is only the tariff stand-in: no revenue there means none

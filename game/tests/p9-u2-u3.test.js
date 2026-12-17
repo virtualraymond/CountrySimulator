@@ -247,7 +247,6 @@ test('U2 T22: every events-table card parses to 2–4 options; M09 uses the code
     const html = eventCardHtml({ id: 1, event: r.id, due: 8 }, r, { weeksLeft: 4, whyRef: 'alert:3' });
     assert.ok(!BAD.test(text(html)), r.id);
   }
-  assert.deepEqual(optionsFor({ event: 'M09', stage: 'crisis' }, null).map((x) => x.id), ['raise', 'cut', 'risk']);
   assert.deepEqual(optionsFor({ event: 'M09', stage: 'default' }, null).map((x) => x.id), ['reschedule', 'partial', 'full']);
   const opts = crisisOptions((f) => ({ cbOn: [0], banking: [1], standard: [2] })[f], { me: 0, techs: [] });
   assert.deepEqual(opts.map((o) => o.card), ['lend', 'bailout', 'fail', 'suspend_gold']);

@@ -82,16 +82,10 @@ export function parseChoices(text) {
 }
 
 /**
- * Cards whose code choice ids are not the table's letters (P5-budget M09: stage 'crisis' raise / cut / risk; stage
- * 'default' reschedule / partial / full; table M09 lists A forced budget, B reschedule, C partial, D full).
+ * Cards whose code choice ids are not the table's letters (P5-budget M09: stage 'default' reschedule / partial / full; table M09 lists A forced budget, B reschedule, C partial, D full).
  */
 export const CODE_CHOICES = Object.freeze({
   M09: {
-    crisis: [
-      { id: 'raise', label: 'Raise taxes', text: 'Every tax that is on rises a quarter of the way to its maximum.', chips: [], tone: 'mixed' },
-      { id: 'cut', label: 'Cut spending', text: 'Forced budget: spending is cut and the works programme slows.', chips: [], tone: 'mixed' },
-      { id: 'risk', label: 'Ride it out', text: 'Change nothing now and risk a default test.', chips: [], tone: 'bad' },
-    ],
     default: [
       { id: 'reschedule', label: 'Reschedule', text: 'holders −20%, premium +3%', chips: ['−20%', '+3%'], chipTones: ['pos', 'neg'], tone: 'mixed' },
       { id: 'partial', label: 'Partial default', text: 'holders −50%, premium +6%, creditor relations −30', chips: ['−50%', '+6%', '−30'], chipTones: ['pos', 'neg', 'neg'], tone: 'bad' },

@@ -72,7 +72,7 @@ export function crisis(ctx, n, d) {
       aiReason(ctx, n, 'cabinet', 'card', { target: { type: 'card', id: 'suspend_gold' }, amount: lost, because: [{ factor: 'gold_lost', value: lost }] });
     }
   }
-  // Open event cards (R9): the scored choice (P7b: M09 tax crisis / default level, P5_DEFAULT creditor), else the
+  // Open event cards (R9): the scored choice (P7b: M09 default level, P5_DEFAULT creditor), else the
   // default; issued once (the card is applied at the next cards step).
   for (const card of openCards(world, n)) {
     units += 1;
@@ -92,8 +92,7 @@ export const DEFAULT_WEEKS = 520;         // ... partial before full: full only 
 const COMMISSION_ARCH = new Set(['counting_house_republic', 'bullion_state']);
 
 /**
- * chooseCard(ctx, n, d, card) -> choice id. M09 crisis stage: 'raise' (the AI raises taxes rather than stop works).
- * M09 default stage: 'reschedule', unless debt > 0.8 x output or interest / revenue > the ceiling C, with the cash band
+ * chooseCard(ctx, n, d, card) -> choice id. M09 default stage: 'reschedule', unless debt > 0.8 x output or interest / revenue > the ceiling C, with the cash band
  * frozen (cash < 4 weeks and the last issue unsold): 'partial', or 'full' after a partial default in the last 520
  * weeks. P5_DEFAULT (a debtor defaulted on n): Counting-House and Bullion 'C' (debt commission) when open, else 'B'
  * (reschedule); a default that makes Receivership: 'C' for every creditor when open (PROVISIONAL). M07 gold drain: see
@@ -104,7 +103,6 @@ export function chooseCard(ctx, n, d, card) {
   const pick = (id) => (available(ctx, card, id) ? id : defaultChoice(ctx, card));
   if (card.event === 'M07') return goldCard(ctx, n, d, card, pick);
   if (card.event === 'M09') {
-    if (card.stage === 'crisis') return pick('raise');
     const out = nat.outputYear?.[n] ?? 0, rev = nat.revenueYear?.[n] ?? 0;
     const intYear = world.fiscal?.interestYear?.[n] ?? 0;
     const over = (out > 0 && nat.debt[n] / out > DEFAULT_DEBT) || (rev > 0 && intYear / rev > d.C);

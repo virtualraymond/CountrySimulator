@@ -5,7 +5,7 @@
 //     (3) month end: unemployment ring, works switch / target / sites / funding, infrastructure decay, repayment;
 //     issue_bond orders (every week); (4) interest and tax rings, year-end values.
 //   COMMANDS: set_tax_on, set_tax, set_duty, set_spending, set_works, set_repay, repay_now, issue_bond (s.7). Commands only
-//   set fields; money moves at 6.3b. The M09 crisis / default cards are answered with event_choose (R9).
+//   set fields; money moves at 6.3b. The M09 default card are answered with event_choose (R9).
 //   Phase 10 scope-gaps (INDEX s.7): state_build (statebuild.js: state works queue, named levee / irrigation projects),
 //   set_stamp and nudge (levies.js: stamp duties T-31 / T-36, subsidy, licence fee, guarantee, invitation),
 //   lend_abroad (abroad.js: government loans abroad). Their weekly steps run at 6.3b after the taxes (stamps, nudges,
@@ -19,7 +19,7 @@ import * as bonds from '../finance/bonds.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
-  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations } from './budget.js';
+  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations, OBL_LINES } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
 import * as stateBuild from './statebuild.js';
@@ -56,7 +56,7 @@ export function initFiscal(world, tables) {
     crisis: new Uint8Array(nN), crisisQ: new Int32Array(nN).fill(-1), defaultOpen: new Int32Array(nN).fill(-1),
     forced: new Uint8Array(nN),
     revTotal: new Float64Array(nN * N_TAX_SLOTS), baseTotal: new Float64Array(nN * N_TAX_SLOTS),
-    spendTotal: new Float64Array(nN * N_LINE), spendMonth: new Float64Array(nN), obl4: new Float64Array(nN * 3 * 4),
+    spendTotal: new Float64Array(nN * N_LINE), spendMonth: new Float64Array(nN), obl4: new Float64Array(nN * OBL_LINES.length * 4),
     lineMonth: new Float64Array(nN), siteMonth: new Float64Array(nN),   // the month's lines 0-7 / site spending (answer M5)
     worksIssued: new Float64Array(nN), worksPaid: new Float64Array(nN),
     repaying: new Uint8Array(nN), repayOrder: new Float64Array(nN), issueOrders: [],
@@ -414,7 +414,7 @@ registerHooks({
   upkeepFund: (world, b) => (world.fiscal ? world.buildings[b].upkeepFund ?? 1 : 1),
   noteIncome: (world, band, id, amount) => noteIncome(world, band, id, amount),
   noteBuy: (world, s, g, cost) => noteDuty(world, s, g, cost),
-  reliefPerWorker: (world, s) => (world.fiscal ? reliefPerWorker(world, s) : 0),   // R23: k[poorRelief] x Wf(s)
+  reliefPerWorker: (world, s, p) => (world.fiscal ? reliefPerWorker(world, s, p) : 0),   // R23: k[poorRelief] x Wf(s) for a covered profession
   taxActPassed: (ctx, n, tax) => {                                                 // R30: the budget act passed
     if (!ctx.world.fiscal) return;
     const t = taxIndex(tax);

@@ -170,10 +170,12 @@ test('income upper band: OWNERS[n] -> TREASURY[n]; relief need = k x Wf x u x L;
   collectWeekly(ctx);
   near(own0 - world.nations.ownersCash[A], 0.6 * 0.05 * 2000);
   const s = S('t5_a0');
-  F.uOverride[s] = 0.1;
-  near(reliefNeed(world, T5, s), 0.4 * Wf(world, T5, s) * 0.1 * people.labourForce(world, s));
+  const H = world.households, nP = T5.professions.rows.length, g = s * nP + 1;    // 10 of 100 Farmhands jobless
+  world.labour.supply[g] = 100; H.employed[g] = 90; if (H.onPlot) H.onPlot[g] = 0;
+  assert.ok(people.joblessGroup(world, s, 1) >= 10 - 1e-9);
+  near(reliefNeed(world, T5, s), 0.4 * Wf(world, T5, s) * people.joblessIn(world, s));   // parish relief covers every wage profession
   F.wf[s] = Wf(world, T5, s);
-  near(HOOKS.reliefPerWorker(world, s), 0.4 * F.wf[s]);
+  near(HOOKS.reliefPerWorker(world, s, 1), 0.4 * F.wf[s]);
 });
 
 test('redeemEarly: dearest coupon first, ties by lower id; holders paid, debt cut', () => {

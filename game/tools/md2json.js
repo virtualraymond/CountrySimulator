@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Re-runnable converter: design Markdown tables -> JSON data tables.
 //
-//   node tools/md2json.js [--design <dir>] [--out <dir>] [--map-out <dir>] [--quiet]
+//   node tools/md2json.js [--design <dir>] [--out <dir>] [--map-out <dir>] [--quiet] [--force | --check]
+//
+// A content table whose JSON on disk differs from what this converter would generate was edited by hand (the JSON is then
+// the source of truth): it is skipped with a message, never overwritten, unless --force. --check lists the tables that
+// differ and writes nothing.
 //
 // Reads  lon/design/tables/*.md (never writes there).
 // Writes game/data/tables/<name>.json + manifest.json   (content tables)
@@ -784,10 +788,41 @@ const SOURCE_FILE = { goods: 'goods.md', services: 'goods.md', needs: 'goods.md 
   events: 'events.md', archetypes: 'ai_personalities.md', difficulty: 'ai_personalities.md', nations: 'map.md', states: 'map.md', legs: 'map.md',
   sea_zones: 'map.md', sea_legs: 'map.md', rivers: 'map.md + map_edits.md', seedBuildings: 'map.md', seedMoney: 'map.md' };
 
-export async function writeTables(tables, outDir, names) {
+/** handEdited(onDisk, generated) -> the JSON on disk exists and differs from what the converter generates (line endings ignored). Pure. */
+export function handEdited(onDisk, generated) {
+  if (onDisk == null) return false;
+  return onDisk.replace(/\r\n/g, '\n') !== generated.replace(/\r\n/g, '\n');
+}
+
+const readIfThere = (file) => readFile(file, 'utf8').catch(() => null);
+
+/** diffTables(tables, outDir, names) -> the names whose JSON on disk exists and differs from the generated one. Writes nothing. */
+export async function diffTables(tables, outDir, names) {
+  const out = [];
+  for (const n of names) {
+    if (handEdited(await readIfThere(path.join(outDir, `${n}.json`)), tableJson(n, tables[n], `lon/design/tables/${SOURCE_FILE[n]}`))) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * writeTables(tables, outDir, names, { guard, force }) -> the names skipped. With guard (the content tables), a table whose
+ * JSON on disk was edited by hand (differs from the generated one) is not written unless force; the manifest is always written.
+ */
+export async function writeTables(tables, outDir, names, { guard = false, force = false } = {}) {
   await mkdir(outDir, { recursive: true });
-  for (const n of names) await writeFile(path.join(outDir, `${n}.json`), tableJson(n, tables[n], `lon/design/tables/${SOURCE_FILE[n]}`));
+  const skipped = [];
+  for (const n of names) {
+    const file = path.join(outDir, `${n}.json`), text = tableJson(n, tables[n], `lon/design/tables/${SOURCE_FILE[n]}`);
+    if (guard && !force && handEdited(await readIfThere(file), text)) {
+      skipped.push(n);
+      console.log(`skipped ${n}: data/tables/${n}.json was edited by hand (use --force to overwrite)`);
+      continue;
+    }
+    await writeFile(file, text);
+  }
   await writeFile(path.join(outDir, 'manifest.json'), JSON.stringify({ schemaVersion: SCHEMA_VERSION, generatedBy: 'tools/md2json.js', tables: names }, null, 2) + '\n');
+  return skipped;
 }
 
 async function main(argv) {
@@ -797,12 +832,19 @@ async function main(argv) {
     else if (argv[i] === '--out') opt.out = path.resolve(argv[++i]);
     else if (argv[i] === '--map-out') opt.mapOut = path.resolve(argv[++i]);
     else if (argv[i] === '--quiet') opt.quiet = true;
+    else if (argv[i] === '--force') opt.force = true;
+    else if (argv[i] === '--check') opt.check = true;
     else { console.error(`md2json: unknown option ${argv[i]}`); process.exit(2); }
   }
   const { tables, problems } = await convertAll(opt.design);
-  await writeTables(tables, opt.out, CONTENT_TABLES);
+  if (opt.check) {
+    const d = await diffTables(tables, opt.out, CONTENT_TABLES);
+    console.log(d.length ? `md2json --check: differ from the generated form: ${d.join(', ')}` : 'md2json --check: every content table equals its generated form');
+    return;
+  }
+  const skipped = await writeTables(tables, opt.out, CONTENT_TABLES, { guard: true, force: opt.force });
   await writeTables(tables, opt.mapOut, MAP_TABLES);
-  console.log(`md2json: wrote ${CONTENT_TABLES.length} tables to ${path.relative(GAME, opt.out)} and ${MAP_TABLES.length} to ${path.relative(GAME, opt.mapOut)}`);
+  console.log(`md2json: wrote ${CONTENT_TABLES.length - skipped.length} tables (${skipped.length} skipped) to ${path.relative(GAME, opt.out)} and ${MAP_TABLES.length} to ${path.relative(GAME, opt.mapOut)}`);
   console.log('rows: ' + [...CONTENT_TABLES, ...MAP_TABLES].map((n) => `${n} ${tables[n].length}`).join(', '));
   console.log(`rows or parts not read: ${problems.length}`);
   if (!opt.quiet) for (const p of problems) console.log(`  ${p.where}  ${p.reason}`);

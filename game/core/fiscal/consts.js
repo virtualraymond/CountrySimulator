@@ -16,10 +16,11 @@ export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);
 /** Budget lines. Slider lines 0-7 and WORKS take a level 0..CAP[publicSpending]; INTEREST fixed; REPAY uses pace.
  *  FOOD_GUARANTEE and EXPORT_SUBSIDY (V3WAY-17DEC s.1) are obligation lines: no slider, set by the trade orders. */
 export const LINE = Object.freeze({ ADMIN: 0, EDUCATION: 1, HEALTH: 2, POLICE: 3, SUBSIDIES: 4, INFRA: 5, STATE_WORKS: 6,
-  RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10, FOOD_GUARANTEE: 11, EXPORT_SUBSIDY: 12 });
-export const N_LINE = 13;
+  RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10, FOOD_GUARANTEE: 11, EXPORT_SUBSIDY: 12, POLITICS: 13, BUYOUT: 14,
+  MIGRATION: 15, BANK_RESCUE: 16, LICENCES: 17 });
+export const N_LINE = 18;
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);
 
 /** Start rates and ranges (s.3.1; income start = band minimums, D10). */
 export const RATE = Object.freeze({
@@ -60,6 +61,7 @@ export const FISCAL = Object.freeze({
   // lines (s.5)
   CAP: Object.freeze([1.00, 1.25, 1.50]),   // slider cap by Public spending law step (Frugal, Public works, Grand projects)
   RELIEF_K: Object.freeze([0, 0.4, 0.18, 0.6]), // poor relief law: none, parish, workhouses (0.3 x 0.6), insurance
+  RELIEF_EXCLUDE: Object.freeze([[], [], [], ['servants', 'cottagers']]), // wage professions a step does NOT cover: insurance insures the trades
   INFRA_DECAY: 0.004, INFRA_DECAY_WORKS: 0.0025, // month-end decay of underfunded infrastructure (buildings.md rule 3)
   // works programme (s.5.2)
   WORKS_ON: 0.07, WORKS_OFF: 0.055,         // auto switch on avg3
@@ -74,7 +76,6 @@ export const FISCAL = Object.freeze({
   PACE: 0.015, PACE_MAX: 0.03,              // repayment pace (share of debt a month)
   BUFFER_WEEKS: 13,                         // treasury kept back: 13 x mean weekly spending of the last month
   GOOD_YEAR_U: 0.05,                        // auto repays only when avg12 < 5% and works off
-  CRISIS_STEP: 0.25,                        // tax crisis: rate += 0.25 x (max - rate)
   FORCED_CAP: 0.8,                          // forced budget / cut spending: lines 0-7 at most 0.8
   DEFAULT_WEIGHT: Object.freeze({ reschedule: 1, partial: 2, full: 2 }),
   BOND_KINDS: Object.freeze(['10y', '20y', 'perpetual']),

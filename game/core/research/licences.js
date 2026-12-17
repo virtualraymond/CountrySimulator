@@ -5,6 +5,8 @@
 //            for 520 weeks, on the buyer's buildings whose method needs the tech.
 
 import { HOLDER } from '../money.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import { payAcross } from '../trade/tariffs.js';
 import { treeOf } from './tree.js';
 import { learn, researchable } from './research.js';
@@ -39,6 +41,7 @@ export function processOrders(ctx) {
       const amountFrom = licencePrice(tables, t) / world.nations.par[n];
       if (world.nations.treasury[n] < amountFrom) { reject(ctx, o, 'cash'); continue; }
       payAcross(ctx, HOLDER.TREASURY, n, HOLDER.TREASURY, m, amountFrom);
+      if (world.fiscal) bookSpend(world, n, LINE.LICENCES, amountFrom);      // buyer side only; the seller's receipt stays income
       money = amountFrom;
     }
     R.sunk[n] += R.prog[n * nT + t];                 // the licensed tech's sunk progress is dropped

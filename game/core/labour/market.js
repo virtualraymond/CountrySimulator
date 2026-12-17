@@ -373,11 +373,10 @@ export function peasantFloor(world, LP, s) {
 export function floorOf(world, LP, bd, lines) {
   const s = bd.state;
   let f = P10.BW_MIN * (world.labour.w0Fa?.[s] ?? 0);
-  const relief = HOOKS.reliefPerWorker(world, s);
   const pf = peasantFloor(world, LP, s);
   for (const x of lines) {
     if (!(x.lad > 0)) continue;
-    const v = Math.max(relief, HOOKS.lawWageFloor(world, s, x.p), pf) / x.lad;
+    const v = Math.max(HOOKS.reliefPerWorker(world, s, x.p), HOOKS.lawWageFloor(world, s, x.p), pf) / x.lad;
     if (v > f) f = v;
   }
   return f;
@@ -1022,7 +1021,7 @@ export function derive(ctx) {
     let w2 = w;
     if (t > w) w2 = w + RISE * (t - w); else if (t < w) w2 = t;
     if (LP.svCap >= 0 && L.wage[o + LP.svCap] > 0) w2 = Math.min(w2, Math.max(SERVANT_CAP_MULT * L.wage[o + LP.svCap], w));
-    w2 = Math.max(w2, STICKY * L.wageMonth[g], HOOKS.reliefPerWorker(world, s));
+    w2 = Math.max(w2, STICKY * L.wageMonth[g], HOOKS.reliefPerWorker(world, s, LP.sv));
     L.wage[g] = w2;
     const noted = L.noted[g];
     if (noted > 0 ? Math.abs(w2 / noted - 1) >= WAGE_NOTE : w2 > 0) {

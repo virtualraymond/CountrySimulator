@@ -26,7 +26,14 @@ export const LINES = Object.freeze([
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
   ['state_works', 'Government construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
-  ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Export subsidies', 'push-arrow']]);
+  ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Export subsidies', 'push-arrow'],
+  ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Buy-out of private owners', 'building'],
+  ['assisted_passage', 'Assisted passage fares', 'ship'], ['bank_rescue', 'Bank rescues', 'broken-bank'], ['licences', 'Patent licences', 'book']]);
+/** Obligation lines (no slider), from this index of LINES: what sets each. */
+const OBLIGATION_FROM = 11;
+const OBLIGATION_NOTE = Object.freeze({ food_guarantee: 'set by your trade orders', export_subsidy: 'set by your trade orders',
+  politics: 'set by your law campaigns, press bureau and events', buyout: 'set by the Planned-economy buy-out',
+  assisted_passage: 'set by the Assisted passage law and arrivals', bank_rescue: 'set by bank failures you rescue', licences: 'set by the licences you buy' });
 
 /** M3 cash band: 13-26 weeks of spending x the archetype factor (P7 `cashBand`; test maps: granary_crown = 1). */
 export const CASH_BAND = Object.freeze({ LO: 13, HI: 26 });
@@ -273,7 +280,7 @@ export function spendControlsHtml(m, spend) {
       <td><span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}</td><td><small class="tn tn-${eff.tone}">${esc(eff.text)}</small></td></tr>`;
   }).join('')
     // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
-    + LINES.slice(LINES.length - 2).map(([k, label, ic], j) => { const i = LINES.length - 2 + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">set by your trade orders</small></td><td></td></tr>`; }).join('');
+    + LINES.slice(OBLIGATION_FROM).map(([k, label, ic], j) => { const i = OBLIGATION_FROM + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">${esc(OBLIGATION_NOTE[k] ?? 'set by your orders')}</small></td><td></td></tr>`; }).join('');
   return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap">${table({ sortId: 'ctl-spend', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Line' }, { key: 'b', sort: true, label: 'Level', num: true }, { key: 'c', sort: true, label: 'This week', num: true }, { key: 'd', label: 'Change (points)' }, { key: 'e', sort: true, label: 'What it does now' }], rows: rowsFromHtml(5, rows) })}</div>`
     + noteHtml('info', `100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)
     // night 3: core/fiscal/budget.js capToRevenue scales lines 0-7 at each month end to what the month's taxes plus the

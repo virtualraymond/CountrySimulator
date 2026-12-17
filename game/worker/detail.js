@@ -28,8 +28,8 @@ import { FISCAL, TAX, N_TAX, LINE, N_LINE, LINE_IDS } from '../core/fiscal/const
 import { duesOf, eff as taxEff } from '../core/fiscal/taxes.js';
 import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
 import { BOND } from '../core/finance/bonds.js';
-import { unemp } from '../core/fiscal/budget.js';
-import { labourForce, solOf } from '../core/people.js';
+import { reliefBase, reliefCovered } from '../core/fiscal/budget.js';
+import { joblessIn, solOf } from '../core/people.js';
 import { privateOf, lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
 import { odds as campaignOddsOf, weeklyCost as campaignCostOf, stanceGains as campaignGainsOf } from '../core/politics/campaigns.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
@@ -302,9 +302,13 @@ function lawPreview(env, { group, step, nation } = {}) {
     }
   } else if (LG_IDS[lg] === 'poor_relief') {
     const K = FISCAL.RELIEF_K, k0 = K[now] ?? 0, k1 = K[step] ?? 0;
-    let base = 0, jl = 0;
-    for (const s of mine) { const j = unemp(w, s) * Math.max(0, labourForce(w, s)); jl += j; base += (w.fiscal?.wf?.[s] ?? 0) * j; }
-    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people)`, value: base * k1, was: base * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -base * (k1 - k0) });
+    // each step is priced with its own coverage (relief insurance leaves out Servants and Cottagers): k x Wf x the jobless it insures
+    let b0 = 0, b1 = 0, jl = 0;
+    for (const s of mine) {
+      b0 += reliefBase(w, t, s, now); b1 += reliefBase(w, t, s, step);
+      jl += joblessIn(w, s, (p) => reliefCovered(w, step, p));
+    }
+    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people covered)`, value: b1 * k1, was: b0 * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -(b1 * k1 - b0 * k0) });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
     let total = 0, count = 0;
     for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book ?? b.capacity; count++; }

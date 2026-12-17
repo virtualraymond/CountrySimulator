@@ -120,21 +120,37 @@ export function stateSums(world) {
   return out;
 }
 
+/** joblessGroup(world, s, p) -> jobless su of wage profession p in s (supply - employed - on a family plot; 0 for a non-wage profession). */
+export function joblessGroup(world, s, p) {
+  const L = world.labour, H = world.households, g = s * nProfOf(world) + p;
+  return L.wp[p] ? Math.max(0, L.supply[g] - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0)) : 0;
+}
+
+/** joblessIn(world, s, covers) -> Σ jobless su over the professions p with covers(p) (every wage profession without covers). */
+export function joblessIn(world, s, covers) {
+  let j = 0;
+  for (let p = 0, nP = nProfOf(world); p < nP; p++) if (!covers || covers(p)) j += joblessGroup(world, s, p);
+  return j;
+}
+
 /**
  * weightsOf(world, s, basis) -> F64 nP (sum 1): split of the groups of s. 'heads' and 'adults' heads (adults per group
  * are P4-population's); 'cash' max(0, cash); 'jobless' jobless su of the wage professions; 'wages' wage x employed of
- * the wage professions; { prof: id | index } that group only. All zero -> heads; still zero -> the first group.
+ * the wage professions; { prof: id | index } that group only; { jobless: covers } the jobless of the professions p with
+ * covers(p) (poor relief's insured trades). All zero -> heads; still zero -> the first group.
  */
 function weightsOf(world, s, basis) {
   const nP = nProfOf(world), H = world.households, L = world.labour, o = s * nP, w = new Float64Array(nP);
-  if (basis && typeof basis === 'object') {
+  if (basis && typeof basis === 'object' && basis.jobless) {
+    for (let p = 0; p < nP; p++) w[p] = basis.jobless(p) ? joblessGroup(world, s, p) : 0;
+  } else if (basis && typeof basis === 'object') {
     const p = typeof basis.prof === 'number' ? basis.prof : L.profIds.indexOf(basis.prof);
     if (p >= 0 && p < nP) w[p] = 1;
   } else {
     for (let p = 0; p < nP; p++) {
       const g = o + p;
       if (basis === 'cash') w[p] = Math.max(0, H.cash[g]);
-      else if (basis === 'jobless') w[p] = L.wp[p] ? Math.max(0, L.supply[g] - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0)) : 0;
+      else if (basis === 'jobless') w[p] = joblessGroup(world, s, p);
       else if (basis === 'wages') w[p] = L.wp[p] ? L.wage[g] * H.employed[g] : 0;
       else w[p] = Math.max(0, H.heads[g]);
     }

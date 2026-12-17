@@ -269,7 +269,7 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
  *   (4) fund Works: the Works desk's state_build at its 0.8 bar; (5) lend abroad (gaps.lendStep); (6) subsidies: Works desk nudges.
  *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
  *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
- *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3 / P5's tax crisis card).
+ *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3's tax-crisis alert, then the bond market).
  *   adopt Profit tax / Income tax once their gate is open, collection >= 80% and the band is short or frozen (Q1 (b): only
  *   when the desk needs revenue, never in a surplus; set_tax_on; P5 runs the budget act).
  */
