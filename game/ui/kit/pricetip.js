@@ -9,6 +9,8 @@
 //   comingChip(x, { explain, mark })                 nComing: −1 new good; > mark (3%) -> red ▼ crane "+x% coming"
 //   vsBase(price, base, { explain })                 price ÷ base as a coloured signed % with arrow (green cheap / red dear)
 //   baseGauge(price, base)                           small "barrel" gauge: 0.5× .. 2× of base (log), base tick, marker
+//   openLink(screen, args, html, { title })          a name that opens that thing's panel (app.js [data-open]; Back works)
+//   goodLink / stateLink / buildingLink              the same for a good (Market panel), a state, a building
 //   KIT_CSS                                          styles for vsBase / baseGauge / balanceBar (screens inject it)
 //   goodName(tables, gid) / stateName(tables, sid)   static labels (R1)
 
@@ -58,6 +60,15 @@ export function baseGauge(price, base, { width = 70 } = {}) {
   return `<span class="bg-g" style="width:${width}px" role="img" aria-label="price ${esc(pct(price / base))} of base"><i class="bg-f bgf-${k}" style="left:${lo.toFixed(1)}%;width:${w.toFixed(1)}%"></i><s></s><b style="left:${x.toFixed(1)}%"></b></span>`;
 }
 
+/** openLink(screen, args, html) -> a link-styled name that opens another panel through the shell's [data-open] handler. */
+export const openLink = (screen, args, html, { title = null } = {}) =>
+  `<a class="lk" role="link" tabindex="0" data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args ?? {}))}"${title ? ` title="${esc(title)}"` : ''}>${html}</a>`;
+export const goodLink = (gid, name, { icon: withIcon = false } = {}) =>
+  openLink('market', { good: gid }, `${withIcon ? icon(`g-${gid}`, { label: name }) : ''}${esc(name)}`, { title: `open ${name}` });
+export const stateLink = (sid, name, { tab = 'markets', good = null } = {}) =>
+  openLink('state', { state: sid, tab, ...(good ? { good } : {}) }, esc(name), { title: `open ${name}` });
+export const buildingLink = (bid, name) => openLink('building', { building: bid }, esc(name), { title: `open this ${name}` });
+
 /** Styles for the kit pieces above and bar.js balanceBar (theme.css belongs to the shell; screens inject this once). */
 export const KIT_CSS = `
 .vb { display: inline-flex; gap: 2px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; text-shadow: 0 1px 1px #000; }
@@ -79,6 +90,14 @@ export const KIT_CSS = `
 .bal-n { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; gap: 3px; align-items: center; text-shadow: 0 1px 1px #000; }
 .bal-n.sur { color: var(--pos); } .bal-n.sho { color: var(--neg); } .bal-n.even { color: var(--neutral); }
 .bal.na { color: var(--dim); }
+a.lk { color: #f1e6c8; cursor: pointer; text-decoration: underline; text-decoration-color: #d8b86688; text-underline-offset: 3px; display: inline-flex; gap: 4px; align-items: center; }
+a.lk:hover, a.lk:focus-visible { color: var(--gold-hi); text-decoration-color: var(--gold-hi); }
+.rbtn { width: 28px; height: 28px; padding: 0; border-radius: 50%; justify-content: center; flex: none;
+  background: radial-gradient(circle at 50% 35%, var(--enamel-hi), var(--enamel) 50%, var(--enamel-dk)); border: 2px solid var(--gold-lo); box-shadow: 0 0 0 1px #000, inset 0 2px 2px #fff3, inset 0 -2px 4px #0009; }
+.rbtn:hover:not([disabled]) { border-color: var(--gold-hi); background: radial-gradient(circle at 50% 35%, #6d9cc4, #3b6589 50%, #183049); }
+.rbtn .ic { width: 15px; height: 15px; }
+.sqt { width: 34px; height: 26px; padding: 0; justify-content: center; border-radius: 3px; }
+.sqt.on { box-shadow: inset 0 0 0 1px var(--gold-hi), 0 0 6px #e6c66f66; }
 `;
 
 /** flagChip(b) -> ceiling / floor flag of a market (band array: +1 ceiling, −1 floor, 0 none -> ''). */

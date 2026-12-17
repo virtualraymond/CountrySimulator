@@ -1,21 +1,26 @@
-// Interests (P9 U8; specs/P9-screens.md s.8 T15, design ui_screens.md s.11). Six cards in interest_groups table
-// order and colours: Voice (P5 `voice` NI = politics.clout share), Mood (P5 `mood` NI = politics.mood, −2..+1), what
-// the mood does to the economy now (P5-politics s.5.5, in words), who backs it (table). Marginal Interests (voice
-// under 5%, CLOUT.MARGINAL) are dimmed with the word "marginal". Fields read with ?. (R8).
+// Interests (P9 U8; specs/P9-screens.md s.8 T15, design ui_screens.md s.11), politics "government" layout (design/
+// v3-reference 8): a Voice strip (every Interest's share as one bar), then the Interests as rows in two columns, those
+// content with you and those against you (by Mood), marginal ones (voice under 5%, CLOUT.MARGINAL) folded at the foot.
+// A row: enamel medallion (ig-<id>), name, Mood word (P5 `mood` NI, −2..+1) and what it does to the economy now
+// (P5-politics s.5.5, in words), the laws in force they feel most strongly about, Voice % with its bar (P5 `voice` NI),
+// the leader's portrait (pt-<id>). The chevron opens the details: story and backers, wants, stance on every law group,
+// members by profession (pf-<id>; heads in your states × the table leanings). Fields read with ?. (R8).
 //
-// Pure builders (Node-testable): interestModel(tables, snap, me), interestsHtml(model, me), moodOf(v).
+// Pure builders (Node-testable): interestModel(tables, snap, me, statik), interestsHtml(model, me, { open }), moodOf(v).
 
 import { esc } from '../kit/html.js';
-import { icon } from '../kit/icons.js';
+import { icon, iconTier } from '../kit/icons.js';
 import { notYet, chip, value, lockChip } from '../kit/chips.js';
 import { pctBar } from '../kit/bar.js';
+import { tone } from '../kit/tone.js';
+import { num, pct } from '../kit/fmt.js';
+import { lawModel, lawArt, igMedal, stanceMark, POLITICS_CSS, ensureStyle, applyBanners } from './laws.js';
 
 export const id = 'interests';
 
 /** Voice share under which an Interest is marginal (P5-politics CLOUT.MARGINAL). */
 export const MARGINAL = 0.05;
 
-const IG_GLYPH = { millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢' };
 const glyph = (g, label, colourVar = null, size = 16) =>
   `<span class="ic ic-glyph" role="img" aria-label="${esc(label)}" style="font-size:${Math.round(size * 0.85)}px${colourVar ? `;color:var(${colourVar})` : ''}">${g}</span>`;
 
@@ -41,70 +46,229 @@ export const MOOD_EFFECT = Object.freeze({
   reform_clubs: { pleased: 'research up (to +8%)', angry: 'unrest rises faster (to +20%)' },
 });
 
-/** interestModel(tables, snap, me) -> { cards: [{ id, name, short, colour, story, backers, voice, mood, marginal }], hasVoice, hasMood }. */
-export function interestModel(tables, snap, me = 0) {
+/** members(tables, snap, statik, me, igId) -> [{ id, name, lean, heads }] professions leaning to the Interest (table leanings). */
+function membersOf(tables, snap, statik, me, ig) {
+  const profs = tables?.professions?.rows ?? [];
+  const sn = statik?.stateNation ?? [], nS = sn.length, nP = statik?.ids?.professions?.length ?? 0;
+  const ph = snap?.arrays?.pHead;
+  const head = ph && nP > 0 && nS > 0 && ph.length === nS * nP ? ph : null;
+  const pIdx = new Map((statik?.ids?.professions ?? []).map((p, i) => [p, i]));
+  const out = [];
+  for (const p of profs) {
+    const lean = ig.leanings?.[p.id];
+    if (lean === 0 || lean === undefined) continue;
+    let heads;
+    const pi = pIdx.get(p.id);
+    if (head && pi !== undefined) { heads = 0; for (let s = 0; s < nS; s++) if (sn[s] === me) heads += head[s * nP + pi]; }
+    out.push({ id: p.id, name: p.name ?? p.id, lean, heads, members: Number.isFinite(heads) && typeof lean === 'number' ? heads * lean / 100 : undefined });
+  }
+  out.sort((a, b) => (b.members ?? -1) - (a.members ?? -1) || (b.lean ?? 101) - (a.lean ?? 101));
+  return out;
+}
+
+/** interestModel(tables, snap, me, statik) -> { cards: [{ id, name, short, story, backers, voice, mood, marginal, laws, members }], hasVoice, hasMood, hasLaw }. */
+export function interestModel(tables, snap, me = 0, statik = null) {
   const rows = tables?.interest_groups?.rows ?? [];
   const nI = rows.length;
   const voice = snap?.arrays?.voice, mood = snap?.arrays?.mood;
   const hasVoice = !!voice && voice.length >= (me + 1) * nI;
   const hasMood = !!mood && mood.length >= (me + 1) * nI;
+  const lm = lawModel(tables, snap, me);
   const cards = rows.map((r, g) => {
     const v = hasVoice ? voice[me * nI + g] : undefined;
+    const laws = lm.groups.map((gr, lg) => {
+      const cur = gr.cur != null ? gr.steps[gr.cur] : null;
+      let best = 0;
+      gr.steps.forEach((st, k) => { if ((st.stances?.[r.id] ?? 0) > (gr.steps[best].stances?.[r.id] ?? 0)) best = k; });
+      return { lg, group: gr, cur, stance: cur ? (cur.stances?.[r.id] ?? 0) : null, best: gr.steps[best] };
+    });
     return {
-      id: r.id, name: r.name ?? r.id, short: r.short ?? '', story: r.story ?? '', backers: r.backers ?? '',
+      id: r.id, name: r.name ?? r.id, short: r.short ?? '', story: r.story ?? '', backers: r.backers ?? '', row: r,
       voice: v, mood: hasMood ? mood[me * nI + g] : undefined, marginal: Number.isFinite(v) && v < MARGINAL,
+      laws, members: membersOf(tables, snap, statik, me, r),
     };
   });
-  return { cards, hasVoice, hasMood };
+  return { cards, hasVoice, hasMood, hasLaw: lm.hasLaw };
 }
 
-function card(c, me, g) {
+function moodHtml(c, me, g) {
   const m = moodOf(c.mood);
-  const moodHtml = m ? (m.kind === 'neutral'
-    ? `<span class="chip tn tn-neutral" data-explain="mood:${me}:${g}">${glyph(m.face, 'mood')}${m.word}</span>`
-    : chip(m.kind, m.word, { icon: m.icon, explain: `mood:${me}:${g}` })) : notYet();
-  const eff = m && (m.k === 'pleased' || m.k === 'angry' || m.k === 'hostile')
-    ? `<p class="ig-eff">${icon(m.kind === 'pos' ? 'check' : 'warning')}${esc(m.word)}: ${esc(MOOD_EFFECT[c.id]?.[m.k === 'pleased' ? 'pleased' : 'angry'] ?? '')}${m.k === 'hostile' ? '; may act against you (defiant)' : ''}</p>`
-    : m ? `<p class="ig-eff lw-dim">${icon('info')}Content: no effect on the economy now.</p>` : '';
-  const marg = c.marginal ? `<p>${chip('warn', 'marginal: cannot campaign', { icon: 'warning' })}</p>` : '';
-  return `<article class="ig-card${c.marginal ? ' marginal' : ''}" style="--igc:var(--ig-${esc(c.id)})" data-ig="${esc(c.id)}">`
-    + `<h3>${glyph(IG_GLYPH[c.id] ?? '👥', c.name, `--ig-${c.id}`, 22)}${esc(c.name)}</h3>`
-    + `<p class="ig-row">${glyph('📣', 'voice')}Voice ${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })} ${Number.isFinite(c.voice) ? pctBar(c.voice, { marks: [MARGINAL] }) : ''}</p>`
-    + `<p class="ig-row">${glyph('🙂', 'mood')}Mood ${moodHtml}</p>${eff}${marg}`
-    + `<p class="ig-story">${esc(c.story)}</p><p class="ig-back">${icon('people')}<small>${esc(c.backers)}</small></p>`
-    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Laws board</button> ${lockChip('concessions, patronage: not yet')}</p></article>`;
+  if (!m) return notYet();
+  return m.kind === 'neutral'
+    ? `<span class="chip tn tn-neutral ig-mood" data-explain="mood:${me}:${g}">${glyph(m.face, 'mood')}${m.word}</span>`
+    : chip(m.kind, m.word, { icon: m.icon, explain: `mood:${me}:${g}` });
 }
 
-export function interestsHtml(model, me = 0) {
-  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Voice and Mood: not yet (the politics system is not running).</p>`;
-  return `<h2>${icon('interests', { size: 20 })}Interests</h2>${note}`
-    + `<p class="lw-dim">${icon('info')}Voice is each Interest's share of power; under 5% an Interest is marginal and cannot back a campaign.</p>`
-    + `<div class="ig-grid">${model.cards.map((c, g) => card(c, me, g)).join('')}</div>`;
-}
-
-const CSS = `.ig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-.ig-card{border:1px solid var(--line);border-top:4px solid var(--igc,var(--line));border-radius:8px;padding:6px 12px;background:var(--card)}
-.ig-card.marginal{opacity:.6}.ig-card h3{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:16px}
-.ig-card p{margin:4px 0}.ig-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ig-story{color:var(--dim);font-style:italic}
-.ig-eff{display:flex;gap:5px;align-items:center}.ig-back small{color:var(--dim)}.ig-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lw-dim{color:var(--dim)}`;
-
-let el = null, lastKey = null;
-
-export function mount(target) {
-  el = target; lastKey = null;
-  if (typeof document !== 'undefined' && !document.getElementById('css-interests')) {
-    const s = document.createElement('style'); s.id = 'css-interests'; s.textContent = CSS; document.head.append(s);
+function effHtml(c) {
+  const m = moodOf(c.mood);
+  if (!m) return '';
+  if (m.k === 'pleased' || m.k === 'angry' || m.k === 'hostile') {
+    return `<span class="ig-eff">${icon(m.kind === 'pos' ? 'check' : 'warning', { size: 13 })}${esc(m.word)}: ${esc(MOOD_EFFECT[c.id]?.[m.k === 'pleased' ? 'pleased' : 'angry'] ?? '')}${m.k === 'hostile' ? '; may act against you (defiant)' : ''}</span>`;
   }
+  return `<span class="ig-eff ig-dim">${icon('info', { size: 13 })}Content: no effect on the economy now.</span>`;
+}
+
+/** The laws in force an Interest feels most strongly about (V3 trait / want icons). */
+function lawIcons(c) {
+  const L = c.laws.filter((x) => x.cur && x.stance).sort((a, b) => Math.abs(b.stance) - Math.abs(a.stance) || b.stance - a.stance).slice(0, 5);
+  if (!L.length) return '';
+  return `<span class="ig-laws">${L.map((x) => {
+    const m = stanceMark(x.stance);
+    return `<span class="ig-law ig-${m.kind}" title="${esc(`${x.group.name}: ${x.cur.name} (${m.word})`)}">${lawArt(x.cur, x.group, 34)}<b>${m.sign}</b></span>`;
+  }).join('')}</span>`;
+}
+
+function portrait(c) {
+  const aid = `pt-${c.id}`;
+  const face = iconTier(aid) === 'art' ? icon(aid, { size: 64, label: `${c.name} leader` })
+    : `<span class="ig-pt-x" role="img" aria-label="${esc(`${c.name} leader`)}">${icon('worker', { size: 34 })}</span>`;
+  return `<span class="ig-pt" title="${esc(`Leader of the ${c.name}`)}">${face}${igMedal(c.row ?? { id: c.id, name: c.name }, 22)}</span>`;
+}
+
+function details(c, me, g, model) {
+  const about = `<div class="ig-col"><h4 class="sect-h">${icon('info')}About</h4><p class="ig-story">${esc(c.story)}</p>`
+    + `<p class="ig-back">${icon('people')}<small>${esc(c.backers)}</small></p>`
+    + `<p>${icon('scroll')}<span class="ig-want" data-explain="wants:${me}:${g}" tabindex="0">Their top demand</span></p>`
+    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Laws</button> ${lockChip('concessions, patronage: not yet')}</p></div>`;
+  const stances = `<div class="ig-col"><h4 class="sect-h">${icon('scales')}Stance on the laws</h4>`
+    + (model.hasLaw ? `<div class="ig-st">${c.laws.map((x) => {
+      const m = stanceMark(x.stance);
+      const t = tone(m.kind, { sign: m.sign });
+      return `<div class="ig-st-r"><small>${esc(x.group.name)}</small><span class="ig-st-l">${x.cur ? lawArt(x.cur, x.group, 22) : ''}${esc(x.cur?.name ?? '—')}</span>`
+        + `<span class="ig-st-m ${t.cls}" title="${esc(m.word)}"><b>${m.sign}</b></span><span class="ig-st-b" title="the step they like best">${x.best === x.cur ? icon('check', { size: 12, label: 'their favourite' }) : `${icon('scales', { size: 12, label: 'they want' })}${esc(x.best?.name ?? '')}`}</span></div>`;
+    }).join('')}</div>` : `<p>${notYet()}</p>`) + `</div>`;
+  const anyHeads = c.members.some((p) => Number.isFinite(p.heads));
+  const mem = `<div class="ig-col"><h4 class="sect-h">${icon('worker')}Members by profession</h4>`
+    + (c.members.length ? `<div class="ig-mem">${c.members.map((p) => `<div class="ig-mem-r">${icon(`pf-${p.id}`, { size: 26, label: p.name })}<span>${esc(p.name)}</span>`
+      + `<small>${typeof p.lean === 'number' ? `${num(p.lean)}% lean` : 'by their assets'}</small><b>${Number.isFinite(p.members) ? num(Math.round(p.members)) : ''}</b></div>`).join('')}</div>`
+      + `<p class="ig-dim"><small>${anyHeads ? 'Heads in your states × the table leanings (shifted yearly by wages and land).' : 'Table leanings; head counts: not yet.'}</small></p>` : `<p>${notYet()}</p>`) + `</div>`;
+  return `<div class="ig-more" id="ig-more-${esc(c.id)}">${about}${stances}${mem}</div>`;
+}
+
+function card(c, me, g, model, open) {
+  const isOpen = open?.has?.(c.id);
+  const marg = c.marginal ? chip('warn', 'marginal: cannot campaign', { icon: 'warning' }) : '';
+  return `<article class="ig-card${c.marginal ? ' marginal' : ''}" style="--igc:var(--ig-${esc(c.id)})" data-ig="${esc(c.id)}">`
+    + `<div class="ig-row">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
+    + `<div class="ig-main"><h3>${esc(c.name)}</h3><div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
+    + `${lawIcons(c)}`
+    + `<div class="ig-voice"><span class="ig-vlab">${glyph('📣', 'voice', null, 13)}Voice</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
+    + `${Number.isFinite(c.voice) ? pctBar(c.voice, { max: 0.5, marks: [MARGINAL] }) : ''}</div>`
+    + `<button type="button" class="ig-x${isOpen ? ' on' : ''}" data-ig-x="${esc(c.id)}" aria-expanded="${!!isOpen}" aria-controls="ig-more-${esc(c.id)}" title="details">${isOpen ? '▾' : '▸'}</button>`
+    + `${portrait(c)}</div>${isOpen ? details(c, me, g, model) : ''}</article>`;
+}
+
+function voiceStrip(model) {
+  if (!model.hasVoice) return '';
+  const cards = model.cards.filter((c) => Number.isFinite(c.voice)).sort((a, b) => b.voice - a.voice);
+  const tot = cards.reduce((t, c) => t + c.voice, 0) || 1;
+  const counts = { pos: 0, neutral: 0, neg: 0 };
+  for (const c of model.cards) { const m = moodOf(c.mood); if (m) counts[m.kind] += c.voice ?? 0; }
+  return `<div class="ig-strip"><div class="ig-strip-h"><b>Voice</b><small class="ig-dim">each Interest's share of power</small>`
+    + (model.hasMood ? `<span class="ig-tally"><span class="ig-pos">${icon('check', { size: 13 })}pleased ${pct(counts.pos)}</span><span>· content ${pct(counts.neutral)}</span><span class="ig-neg">${icon('cross', { size: 13 })}angry ${pct(counts.neg)}</span></span>` : '')
+    + `</div><div class="ig-seg">${cards.map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}">${c.voice / tot > 0.07 ? esc(c.short || c.name) : ''}</span>`).join('')}</div></div>`;
+}
+
+/** interestsHtml(model, me, { open: Set of ids expanded }) -> the screen. */
+export function interestsHtml(model, me = 0, { open = null } = {}) {
+  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Voice and Mood: not yet (the politics system is not running).</p>`;
+  const idx = new Map(model.cards.map((c, g) => [c.id, g]));
+  const byVoice = (a, b) => (b.voice ?? -1) - (a.voice ?? -1);
+  const main = model.cards.filter((c) => !c.marginal).sort(byVoice);
+  const marg = model.cards.filter((c) => c.marginal).sort(byVoice);
+  const draw = (L) => L.map((c) => card(c, me, idx.get(c.id), model, open)).join('');
+  let cols;
+  if (model.hasMood) {
+    const happy = main.filter((c) => (c.mood ?? 0) >= 0), cross = main.filter((c) => (c.mood ?? 0) < 0);
+    cols = `<div class="ig-cols"><section class="ig-colm"><h3 class="ig-ch">${icon('check')}Content with you <small>${happy.length}</small></h3>${draw(happy) || '<p class="ig-dim">none</p>'}</section>`
+      + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>`;
+  } else cols = `<div class="ig-one">${draw(main)}</div>`;
+  const margHtml = marg.length ? `<details class="ig-marg"${marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginal Interests (${marg.length}) <small class="ig-dim">under 5% voice: cannot back a campaign</small></summary>${draw(marg)}</details>` : '';
+  return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interests</h2>${note}${voiceStrip(model)}${cols}${margHtml}`;
+}
+
+const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
+.scr-interests .ig-h2{display:none}
+.ig-strip{margin:0 0 12px;padding:8px 12px;border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1b2a35d8,#15212bf0),var(--bn-parliament,none) center/cover,#17232c;box-shadow:inset 0 0 0 1px #f6e3a61a}
+.ig-strip-h{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.ig-strip-h b{font:600 16px var(--title);font-variant:small-caps;color:var(--gold-hi)}
+.ig-tally{margin-left:auto;display:flex;gap:12px;font-size:13px}.ig-tally span{display:inline-flex;gap:3px;align-items:center}
+.ig-pos{color:var(--for)}.ig-neg{color:var(--against)}
+.ig-seg{display:flex;height:22px;border:1px solid #000;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px var(--gold-lo)}
+.ig-seg span{display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;min-width:2px;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--igc) 85%,#fff),color-mix(in srgb,var(--igc) 70%,#000));border-right:1px solid #0008}
+.ig-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ig-ch{display:flex;gap:8px;align-items:center;margin:0 0 4px;padding:5px 10px;font:600 17px var(--title);font-variant:small-caps;letter-spacing:.05em;color:#e8dfc6;
+ background:linear-gradient(90deg,#2c4252,#1d2c37 70%,transparent);border-bottom:1px solid var(--gold-lo)}.ig-ch small{color:var(--dim);font-size:13px}
+.ig-opp .ig-ch{background:linear-gradient(90deg,#4a2c2a,#2c1f1f 70%,transparent)}
+.ig-card{position:relative;margin:0 0 2px;border-bottom:1px solid #ffffff14;background:linear-gradient(90deg,color-mix(in srgb,var(--igc) 14%,transparent),transparent 45%),linear-gradient(180deg,#ffffff08,#0000);}
+.ig-card:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--igc) 22%,transparent),transparent 55%),#ffffff08}
+.ig-card.marginal{opacity:.62}
+.ig-row{display:flex;gap:12px;align-items:center;padding:8px 10px;min-height:84px}
+.ig-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ig-main h3{margin:0;font:600 19px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000;letter-spacing:0}
+.ig-sub{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ig-eff{display:flex;gap:4px;align-items:center;font-size:12.5px;color:#cfc6ae}
+.ig-laws{display:flex;gap:2px;flex:none}.ig-law{position:relative;display:inline-grid}.ig-law b{position:absolute;right:-2px;bottom:-3px;font-size:9px;padding:0 2px;border-radius:3px;background:#000c}
+.ig-law.ig-pos b{color:var(--for)}.ig-law.ig-neg b{color:var(--against)}.ig-law.ig-neg .lw-art{filter:saturate(.6) brightness(.85)}
+.ig-voice{display:flex;flex-direction:column;align-items:flex-end;gap:3px;width:104px;flex:none}.ig-voice .num{font:600 19px var(--serif);color:#f4ecd6}
+.ig-voice .pb{width:96px}.ig-voice .pb i{background:var(--igc)}.ig-vlab{display:inline-flex;gap:3px;align-items:center;font-size:11.5px;color:var(--dim)}
+.ig-x{width:26px;height:26px;padding:0;border-radius:50%;justify-content:center;flex:none;font-size:13px}
+.ig-pt{position:relative;display:inline-grid;place-items:center;width:68px;height:68px;flex:none;border-radius:50%;overflow:visible;
+ background:radial-gradient(circle at 50% 35%,#4a6176,#1a2a36);border:2px solid var(--gold);box-shadow:0 0 0 1px #000,0 0 0 4px color-mix(in srgb,var(--igc) 50%,transparent),inset 0 2px 4px #0008}
+.ig-pt>.ic-art{width:64px!important;height:64px!important;border-radius:50%;object-fit:cover}.ig-pt-x{color:#9fb2c2;display:grid;place-items:center}
+.ig-pt>.ig-med{position:absolute;right:-6px;bottom:-4px}
+.ig-more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;padding:4px 12px 12px 76px;background:#0000002a;border-top:1px solid #ffffff10}
+.ig-cols .ig-more{grid-template-columns:1fr 1fr;padding-left:12px}.ig-cols .ig-more>.ig-col:nth-child(2){grid-column:1/-1;order:3}.ig-cols .ig-st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px}
+.ig-col .sect-h{margin:8px 0 4px;font-size:13.5px}.ig-col p{margin:4px 0;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.ig-story{color:#cfc6ae;font-style:italic}.ig-back small,.ig-dim{color:var(--dim)}
+.ig-want{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px;color:#f3d98c;cursor:help}
+.ig-st{display:flex;flex-direction:column;gap:1px;font-size:12.5px}
+.ig-st-r{display:grid;grid-template-columns:104px minmax(0,1fr) 26px minmax(0,.9fr);gap:6px;align-items:center;padding:1px 4px;background:#ffffff06}
+.ig-st-r small{color:var(--dim)}.ig-st-l{display:flex;gap:4px;align-items:center;min-width:0}.ig-st-m{display:inline-flex;justify-content:center;border-radius:3px;font-size:11px}
+.ig-st-b{display:flex;gap:3px;align-items:center;color:#cfc6ae;font-size:12px}
+.ig-mem{display:flex;flex-direction:column;gap:2px}.ig-mem-r{display:grid;grid-template-columns:28px 1fr auto 60px;gap:6px;align-items:center;font-size:13px}
+.ig-mem-r small{color:var(--dim)}.ig-mem-r b{text-align:right;font-variant-numeric:tabular-nums}
+.ig-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ig-marg{margin-top:12px;border-top:1px solid var(--gold-lo)}.ig-marg summary{cursor:pointer;display:flex;gap:6px;align-items:center;padding:6px 10px;font:600 15px var(--title);font-variant:small-caps;color:#e8b86a}
+@media (max-width:1150px){.ig-cols{grid-template-columns:1fr}.ig-laws{display:none}}`;
+
+let el = null, lastKey = null, ctxRef = null, onClick = null;
+const open = new Set();
+
+function draw(snap, ctx) {
+  const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
+  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open });
+}
+
+export function mount(target, ctx) {
+  el = target; lastKey = null; ctxRef = ctx;
+  ensureStyle('css-politics', POLITICS_CSS);
+  ensureStyle('css-interests', CSS);
   el.innerHTML = '<section class="scr-interests"></section>';
+  applyBanners(el.firstElementChild);
+  if (ctx?.args?.ig) open.add(ctx.args.ig);
+  onClick = (e) => {
+    const x = e.target.closest('[data-ig-x]');
+    if (!x || !ctxRef) return;
+    const k = x.dataset.igX;
+    if (open.has(k)) open.delete(k); else open.add(k);
+    draw(ctxRef.store.snap, ctxRef);
+  };
+  el.addEventListener('click', onClick);
 }
 
 export function update(snap, ctx) {
   if (!el) return;
+  ctxRef = ctx;
   const model = interestModel(ctx.tables, snap, ctx.me);
-  const key = JSON.stringify(model.cards.map((c) => [c.voice, c.mood]));
+  const law = snap?.arrays?.law;
+  const key = JSON.stringify([model.cards.map((c) => [c.voice, c.mood]), law ? Array.from(law) : null, open.size ? snap?.week : 0]);
   if (key === lastKey) return;
   lastKey = key;
-  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me);
+  draw(snap, ctx);
 }
 
-export function unmount() { if (el) el.innerHTML = ''; el = null; }
+export function unmount() {
+  if (el && onClick) el.removeEventListener('click', onClick);
+  if (el) el.innerHTML = '';
+  el = null; ctxRef = null; onClick = null;
+}

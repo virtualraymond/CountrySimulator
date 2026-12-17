@@ -88,15 +88,19 @@ export async function loadArt(manifestUrl) {
   artBase = new URL('.', manifestUrl).href;
   let n = 0;
   for (const img of m.images ?? []) {
-    const f48 = img.files?.find((f) => f.use === 'icon' && f.width === 48);
-    const f96 = img.files?.find((f) => f.use === 'icon' && f.width === 96);
-    if (f48) { ART.set(img.id, { x1: artBase + f48.file, x2: f96 ? artBase + f96.file : null }); n++; }
+    // every square size (icon 48/96, emblem 128/256) so big icons and portraits stay sharp
+    const sq = (img.files ?? []).filter((f) => f.use === 'icon' || f.use === 'emblem').sort((a, b) => a.width - b.width);
+    if (!sq.length) continue;
+    ART.set(img.id, { sizes: sq.map((f) => [f.width, artBase + f.file]) });
+    n++;
   }
   return n;
 }
 
 /** registerArt(id, url48, url96) (tests, late art). */
-export function registerArt(id, x1, x2 = null) { ART.set(id, { x1, x2 }); }
+export function registerArt(id, x1, x2 = null) { ART.set(id, { sizes: [[48, x1], ...(x2 ? [[96, x2]] : [])] }); }
+/** pick(sizes, px) -> the smallest file at least px wide (else the largest). */
+const pick = (sizes, px) => (sizes.find(([w]) => w >= px) ?? sizes[sizes.length - 1])[1];
 
 export function iconTier(id) {
   if (ART.has(id)) return 'art';
@@ -118,7 +122,8 @@ export function icon(id, { size = 16, label = null } = {}) {
   const st = `width:${size}px;height:${size}px`;
   if (tier === 'art') {
     const a = ART.get(id);
-    return `<img class="ic ic-art" role="img" alt="${aria}" aria-label="${aria}" data-ic="${esc(id)}" style="${st}" src="${esc(a.x1)}"${a.x2 ? ` srcset="${esc(a.x1)} 1x, ${esc(a.x2)} 2x"` : ''}>`;
+    const x1 = pick(a.sizes, size), x2 = pick(a.sizes, size * 2);
+    return `<img class="ic ic-art" role="img" alt="${aria}" aria-label="${aria}" data-ic="${esc(id)}" style="${st}" src="${esc(x1)}"${x2 !== x1 ? ` srcset="${esc(x1)} 1x, ${esc(x2)} 2x"` : ''}>`;
   }
   if (tier === 'svg') return `<svg class="ic" role="img" aria-label="${aria}" data-ic="${esc(id)}" viewBox="0 0 24 24" style="${st}" fill="currentColor">${SVG[id]}</svg>`;
   const g = GLYPH[id] ?? '•';

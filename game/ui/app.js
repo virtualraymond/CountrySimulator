@@ -36,7 +36,7 @@ function pickSources() {
 }
 
 /** Panel sizes (V3-style frame): screens open as a framed panel over the map; a few need the whole width. */
-const PANEL_SIZE = Object.freeze({ techtree: 'full', paths: 'full', verdict: 'wide', market: 'wide', trade: 'wide', money: 'wide', gazette: 'wide', log: 'wide', title: 'full', setup: 'full' });
+const PANEL_SIZE = Object.freeze({ techtree: 'full', laws: 'full', interests: 'full', diplomacy: 'wide', paths: 'full', verdict: 'wide', market: 'wide', trade: 'wide', money: 'wide', gazette: 'wide', log: 'wide', title: 'full', setup: 'full' });
 
 function shellHtml() {
   const groups = [];

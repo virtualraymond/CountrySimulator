@@ -50,6 +50,12 @@ PROFILES = {
     "nations":   ["card"],
     "events":    ["picture"],
     "title":     ["title"],
+    # v3-UI set (art/gen_v3ui.py): law figurines, profession figures, IG leader portraits, wide banners.
+    # IG medallions (ig-<id>) live in "emblems" above.
+    "laws":        ["icon", "emblem"],   # 48/96 in lists, 128/256 in law rows
+    "professions": ["icon", "emblem"],
+    "portraits":   ["emblem", "picture"],  # 128/256 round avatars, 640/1280 large portrait
+    "banners":     ["picture"],            # faint 3:1 backgrounds behind panel rows
 }
 # Encoder settings. Part of each picture's settings key: changing them re-encodes.
 ENCODER = {"format": "WEBP", "quality": 82, "alpha_quality": 100, "method": 6, "resample": "LANCZOS"}

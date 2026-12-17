@@ -1,20 +1,28 @@
-// Laws board (P9 U8; specs/P9-screens.md s.8 T14, design ui_screens.md s.10). One row per law group (17, laws table
-// group order), steps left to right, the step in force lit, the six Interests' table stances under every step
-// (Interest icon + ▲ for / ▼ against / · indifferent). Joint-stock and Taxation are techs and budget choices: one
-// pointer line each to the Tech tree. Campaigns go to P5-politics `startCampaign { lawGroup, step }` /
-// `cancelCampaign {}` (P5-politics s.12). Reads `law` (NL) with ?. (R8): before P5 the board shows "not yet".
+// Laws (P9 U8; specs/P9-screens.md s.8 T14, design ui_screens.md s.10), politics-screen layout (design/v3-reference
+// 9-11): tabs Overview / Laws / Steps and stances.
+//   Laws: the 17 law groups in three category columns (LAW_COLUMNS) under dim painted banners; each card the law in
+//         force with its bronze statuette (law-<id>), grey group name, law name, step pips, campaign status.
+//         Click a card: the law-group view (one group opened): the law in force on the left with For / Indifferent /
+//         Against as Interest medallion rows with voice-share bars and its effects; every step on the right as a
+//         wide card with for / against / indifferent bars and the campaign button.
+//   Steps and stances: the full board (one row per group, every step, the six Interests' table stances).
+//   Overview: the campaign, each Interest against the laws in force, the Joint-stock / Taxation pointers.
+// Campaigns go to P5-politics `startCampaign { lawGroup, step }` / `cancelCampaign {}` (P5-politics s.12). Reads `law`,
+// `voice` (NL, NI) with ?. (R8): before P5 the board shows "not yet". Support shares: table stances weighted by Voice.
 //
-// Pure builders (Node-testable): lawModel(tables, snap, me), lawsHtml(model, tables), stanceMark(v), campaignOf(snap, me).
+// Pure builders (Node-testable): lawModel(tables, snap, me), lawsHtml(model, tables, { me, tab, open }),
+// groupHtml(model, tables, lg, { me }), supportOf(step, igs, voice), stanceMark(v), campaignOf(snap, me).
 
 import { esc, attrs } from '../kit/html.js';
-import { icon } from '../kit/icons.js';
+import { icon, iconTier } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
+import { pct } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
 
 export const id = 'laws';
 
-/** Law-group glyphs (law group ids, laws table). */
+/** Law-group glyphs (law group ids, laws table): fallback when the bronze statuette art is missing. */
 export const LG_GLYPH = Object.freeze({
   economic_system: '⚙', tariff: '🛃', monetary_standard: '🪙', banking: '🏦', working_hours: '⏱', combination: '✊',
   poor_relief: '🍲', land_tenure: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
@@ -23,11 +31,36 @@ export const LG_GLYPH = Object.freeze({
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
 export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢' });
 
+/** The three category columns of the laws grid (law group ids) with their banner art. */
+export const LAW_COLUMNS = Object.freeze([
+  { id: 'state', name: 'State and Voice', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'movement'] },
+  { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_tenure'] },
+  { id: 'society', name: 'Labour and Society', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'factory_smoke', 'housing'] },
+]);
+
 /** glyph(g, label, colourVar?) -> an icon element (.ic, role img, aria-label) like the kit's third tier. */
 export function glyph(g, label, colourVar = null) {
   return `<span class="ic ic-glyph" role="img" aria-label="${esc(label)}"${colourVar ? ` style="color:var(${colourVar})"` : ''}>${g}</span>`;
 }
 export const igIcon = (r) => glyph(IG_GLYPH[r.id] ?? '👥', r.name ?? r.id, `--ig-${r.id}`);
+
+/** lawIconId('tariff.free_trade_0') -> 'law-tariff-free_trade_0' (art id of the bronze statuette). */
+export const lawIconId = (stepId) => `law-${String(stepId).replace(/\./g, '-')}`;
+
+/** lawArt(step, group, size) -> the statuette (art) or the group glyph on a bronze disc. */
+export function lawArt(step, g, size = 56) {
+  const aid = lawIconId(step?.id ?? '');
+  if (step && iconTier(aid) === 'art') return `<span class="lw-art" style="--sz:${size}px">${icon(aid, { size, label: step.name })}</span>`;
+  return `<span class="lw-art lw-art-g" style="--sz:${size}px" role="img" aria-label="${esc(step?.name ?? g.name)}">${g.glyph}</span>`;
+}
+
+/** igMedal(r, size, extraAttrs) -> the Interest's enamel medallion (ig-<id> art, else its glyph on its colour). */
+export function igMedal(r, size = 30, extra = '') {
+  const aid = `ig-${r.id}`;
+  const inner = iconTier(aid) === 'art' ? icon(aid, { size: Math.round(size * 0.9), label: r.name ?? r.id })
+    : glyph(IG_GLYPH[r.id] ?? '👥', r.name ?? r.id);
+  return `<span class="ig-med" style="--igc:var(--ig-${esc(r.id)});--sz:${size}px"${extra}>${inner}</span>`;
+}
 
 /** stanceMark(v) -> { sign, kind, word }: +2 ▲▲, +1 ▲ (pos, for), 0 · (neutral), −1 ▼, −2 ▼▼ (neg, against). */
 export function stanceMark(v) {
@@ -45,7 +78,7 @@ export function campaignOf(snap, me) {
   return c;
 }
 
-/** lawModel(tables, snap, me) -> { groups: [{ id, name, glyph, steps, cur }], hasLaw, campaign }. */
+/** lawModel(tables, snap, me) -> { groups: [{ id, name, glyph, steps, cur }], hasLaw, campaign, voice: { igId: share } | null }. */
 export function lawModel(tables, snap, me = 0) {
   const rows = tables?.laws?.rows ?? [];
   const groups = [];
@@ -65,13 +98,28 @@ export function lawModel(tables, snap, me = 0) {
     const v = hasLaw ? law[me * nLG + lg] : undefined;
     g.cur = Number.isInteger(v) && v >= 0 && v < g.steps.length ? v : null;
   });
-  return { groups, hasLaw, campaign: campaignOf(snap, me) };
+  const igs = tables?.interest_groups?.rows ?? [];
+  const vs = snap?.arrays?.voice, nI = igs.length;
+  const voice = vs && nI && vs.length >= (me + 1) * nI ? Object.fromEntries(igs.map((r, g) => [r.id, vs[me * nI + g]])) : null;
+  return { groups, hasLaw, campaign: campaignOf(snap, me), voice };
 }
 
 /** canCampaign(group, step index) -> one step from the step in force (Housing: any other step), P5-politics s.4.1. */
 export function canCampaign(g, k) {
   if (g.cur == null || k === g.cur) return false;
   return g.id === 'housing' ? true : Math.abs(k - g.cur) === 1;
+}
+
+/** supportOf(step, igs, voice) -> { for, against, indiff (voice shares), igsFor, igsAgainst, igsIndiff: [{ r, s, v }], known }. */
+export function supportOf(step, igs, voice) {
+  const out = { for: 0, against: 0, indiff: 0, igsFor: [], igsAgainst: [], igsIndiff: [], known: !!voice };
+  for (const r of igs) {
+    const s = step?.stances?.[r.id] ?? 0, v = voice ? (voice[r.id] ?? 0) : 0;
+    const item = { r, s, v };
+    if (s > 0) { out.for += v; out.igsFor.push(item); } else if (s < 0) { out.against += v; out.igsAgainst.push(item); } else { out.indiff += v; out.igsIndiff.push(item); }
+  }
+  for (const k of ['igsFor', 'igsAgainst', 'igsIndiff']) out[k].sort((a, b) => b.v - a.v || Math.abs(b.s) - Math.abs(a.s));
+  return out;
 }
 
 export function stanceDots(step, igs) {
@@ -84,25 +132,105 @@ export function stanceDots(step, igs) {
 
 function campaignPanel(model, me, groups) {
   const c = model.campaign;
-  const head = `<h3>${icon('scales')}Campaign</h3>`;
+  const head = `<h3 class="sect-h">${icon('scales')}Campaign</h3>`;
   if (c === undefined) {
     return `<section class="lw-camp">${head}<p>${notYet('campaign status (odds, weeks left, cost a week)')}</p>`
-      + `<p class="lw-dim">${icon('info')}Pick a step next to the one in force to start a campaign. One campaign at a time; a changed law is locked for 26 weeks.</p>`
+      + `<p class="lw-dim">${icon('info')}Open a law and pick a step next to the one in force to start a campaign. One campaign at a time; a changed law is locked for 26 weeks.</p>`
       + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon a running campaign</button> ${lockChip('concessions and patronage: not yet')}</p></section>`;
   }
-  if (c === null) return `<section class="lw-camp">${head}<p>${icon('info')}No campaign running. Pick a step next to the one in force to start one.</p></section>`;
+  if (c === null) return `<section class="lw-camp">${head}<p>${icon('info')}No campaign running. Open a law and pick a step next to the one in force to start one.</p></section>`;
   const lg = typeof c.lg === 'number' ? groups[c.lg] : null;
   const target = lg?.steps?.[c.target];
   const what = lg ? `${esc(lg.name)}: ${esc(target?.name ?? '—')}` : esc(String(c.lg ?? '—'));
-  return `<section class="lw-camp">${head}<p>${lg ? glyph(lg.glyph, lg.name) : icon('tax')} <b>${what}</b></p>`
+  return `<section class="lw-camp">${head}<p>${lg ? lawArt(target, lg, 40) : icon('tax')} <b>${what}</b></p>`
     + `<p>${icon('timer')}progress ${value(c.progress, 'pct', { icon: null, explain: `campaign:${me}` })}`
     + `${c.unpaid > 0 ? ` ${chip('warn', `unpaid ${c.unpaid} wk`, { icon: 'timer' })}` : ''}</p>`
     + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon the campaign</button> ${lockChip('concessions and patronage: not yet')}</p></section>`;
 }
 
-/** lawsHtml(model, tables, { me }) -> the board. */
-export function lawsHtml(model, tables, { me = 0 } = {}) {
+const campaignLg = (model) => (model.campaign && typeof model.campaign.lg === 'number' ? model.campaign.lg : -1);
+
+/** One law-group card of the grid (V3 9.webp): statuette, grey group name, law name, level, pips, status. */
+function lawCard(model, g, lg, me) {
+  const st = g.cur != null ? g.steps[g.cur] : null;
+  const camp = campaignLg(model) === lg ? model.campaign : null;
+  const ex = model.hasLaw ? `lawstep:${me}:${lg}` : null;
+  const pips = g.steps.map((s, k) => `<i class="${k === g.cur ? 'on' : ''}${camp && camp.target === k ? ' tg' : ''}" title="${esc(s.name)}"></i>`).join('');
+  const open = g.cur == null ? 0 : g.steps.filter((_, k) => canCampaign(g, k)).length;
+  const status = camp ? `<span class="lw-st camp" title="campaign running">${icon('scales', { size: 13 })}campaigning</span>`
+    : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
+    : `<span class="lw-st" title="steps a campaign can reach now">${icon('scales', { size: 12 })}${open} in reach</span>`;
+  return `<div class="lw-card" role="button" tabindex="0" data-open-lg="${lg}" aria-label="${esc(`${g.name}: ${st?.name ?? 'not yet'}`)}">`
+    + `<span${attrs({ class: 'lw-card-art', 'data-explain': ex })}>${lawArt(st ?? g.steps[0], g, 58)}</span>`
+    + `<span class="lw-card-t"><small>${esc(g.name)}</small><b>${esc(st?.name ?? '—')}</b>${status}</span>`
+    + `<span class="lw-card-r"><span${attrs({ class: 'lw-lvl', 'data-explain': ex })}>${g.cur == null ? '—' : g.cur + 1}<small>/${g.steps.length}</small></span><span class="lw-pips">${pips}</span></span>`
+    + `</div>`;
+}
+
+function gridHtml(model, me) {
+  const byId = new Map(model.groups.map((g, lg) => [g.id, lg]));
+  const used = new Set();
+  const cols = LAW_COLUMNS.map((c) => ({ ...c, lgs: c.groups.filter((gid) => byId.has(gid)).map((gid) => { used.add(gid); return byId.get(gid); }) }));
+  const rest = model.groups.map((g, lg) => (used.has(g.id) ? -1 : lg)).filter((lg) => lg >= 0);
+  if (rest.length) cols[cols.length - 1].lgs.push(...rest);
+  return `<div class="lw-grid">${cols.map((c) => `<section class="lw-col" style="--bn:var(--${c.banner}, none)">`
+    + `<h3 class="lw-col-h">${esc(c.name)}</h3><div class="lw-col-b">${c.lgs.map((lg) => lawCard(model, model.groups[lg], lg, me)).join('')}</div></section>`).join('')}</div>`;
+}
+
+const shareTxt = (v, known) => (known ? pct(v) : '—');
+const barW = (v, known) => (known ? Math.min(100, Math.max(0, v * 100)) : 0).toFixed(1);
+
+function medalRow(kind, label, share, items, known) {
+  const mark = kind === 'for' ? '✓' : kind === 'against' ? '✕' : '·';
+  return `<div class="lw-mrow lw-${kind}"><span class="lw-mrow-n"><span><b class="sg">${mark}</b> ${esc(label)}</span><b class="lw-big">${shareTxt(share, known)}</b>`
+    + `<span class="lw-bar"><i style="width:${barW(share, known)}%"></i></span></span>`
+    + `<span class="lw-meds">${items.length ? items.map(({ r, s, v }) => `<span class="lw-medw">${igMedal(r, 36, ` title="${esc(`${r.name}: ${stanceMark(s).word}${known ? `, voice ${pct(v)}` : ''}`)}"`)}`
+      + `${Math.abs(s) > 1 ? `<b class="lw-strong">${stanceMark(s).sign}</b>` : ''}</span>`).join('') : '<small class="lw-dim">none</small>'}</span></div>`;
+}
+
+function supportBars(sp) {
+  const one = (k, m, v) => `<span class="lw-sb lw-${k}"><b class="sg">${m}</b><span class="lw-sbn">${shareTxt(v, sp.known)}</span><span class="lw-bar"><i style="width:${barW(v, sp.known)}%"></i></span></span>`;
+  return `<span class="lw-sbars">${one('for', '✓', sp.for)}${one('against', '✕', sp.against)}${one('indiff', '·', sp.indiff)}</span>`;
+}
+
+/** groupHtml(model, tables, lg, { me }) -> one law group opened (V3 10.webp). */
+export function groupHtml(model, tables, lg, { me = 0 } = {}) {
+  const g = model.groups[lg];
+  if (!g) return '';
   const igs = tables?.interest_groups?.rows ?? [];
+  const cur = g.cur != null ? g.steps[g.cur] : null;
+  const sp = cur ? supportOf(cur, igs, model.voice) : null;
+  const camp = campaignLg(model) === lg ? model.campaign : null;
+  const left = `<aside class="lw-active">`
+    + `<div class="lw-active-h">${lawArt(cur ?? g.steps[0], g, 96)}<div><small>${cur ? 'Law in force' : 'Law in force: not yet'}</small>`
+    + `<h3${attrs({ 'data-explain': model.hasLaw ? `lawstep:${me}:${lg}` : null })}>${esc(cur?.name ?? g.name)}</h3></div></div>`
+    + (sp ? medalRow('for', 'For', sp.for, sp.igsFor, sp.known) + medalRow('indiff', 'Indifferent', sp.indiff, sp.igsIndiff, sp.known) + medalRow('against', 'Against', sp.against, sp.igsAgainst, sp.known)
+      + (sp.known ? '' : `<p>${notYet('voice shares')}</p>`) : `<p>${notYet()}</p>`)
+    + (cur ? `<h4 class="lw-sub">Effects</h4><p class="lw-eff">${esc(cur.effects)}</p>` : '')
+    + (camp ? `<p class="lw-campnote">${icon('scales')}Campaign running for <b>${esc(g.steps[camp.target]?.name ?? '—')}</b>: ${value(camp.progress, 'pct', { icon: null, explain: `campaign:${me}` })}</p>` : '')
+    + `</aside>`;
+  const cards = g.steps.map((st, k) => {
+    const on = g.cur === k;
+    const can = model.hasLaw && canCampaign(g, k);
+    const tgt = camp && camp.target === k;
+    const act = on ? `<span class="lw-tag on">${icon('check', { size: 13 })}Active law</span>`
+      : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Campaign running</span> <button type="button" data-cancel="1">${icon('cross')}Abandon</button>`
+      : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}campaign</button>`
+      : model.hasLaw ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'out of reach' })}one step at a time</small>` : '';
+    const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc(st.needs.join(', '))}</small>` : '';
+    return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
+      + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
+      + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span><small class="lw-alt-e">${esc(st.effects)}</small>`
+      + `<span class="lw-alt-ig">${igs.map((r) => { const m = stanceMark(st.stances?.[r.id]); return `<span class="lw-ist lw-${m.kind}" title="${esc(`${r.name}: ${m.word}`)}">${igMedal(r, 22)}<b>${m.sign}</b></span>`; }).join('')}</span></div>`
+      + `${supportBars(supportOf(st, igs, model.voice))}</article>`;
+  }).join('');
+  return `<div class="lw-gv"><div class="lw-gv-top"><button type="button" class="lw-back" data-close-lg="1">${icon('back')}All laws</button><h3>${esc(g.name)}</h3>`
+    + `<small class="lw-dim">${icon('info')}Shares of your Voice by each Interest's table stance (leaders and wants can shift them).</small></div>`
+    + `<div class="lw-gv-b">${left}<div class="lw-alts">${cards}</div></div></div>`;
+}
+
+/** Board of every step (the T14 board, kept as the "Steps and stances" tab). */
+function boardHtml(model, igs, me) {
   const legend = `<p class="lw-legend">${igs.map((r) => `<span>${igIcon(r)}${esc(r.name)}</span>`).join('')}`
     + ` <span class="tn tn-pos"><b>▲</b> for</span> <span class="tn tn-neg"><b>▼</b> against</span> <span class="tn tn-neutral"><b>·</b> indifferent</span>`
     + ` <small>(table stances; leaders and wants can shift them)</small></p>`;
@@ -113,43 +241,197 @@ export function lawsHtml(model, tables, { me = 0 } = {}) {
       const top = on ? chip('pos', 'in force', { icon: 'check', explain: `lawstep:${me}:${lg}` })
         : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}campaign</button>` : '';
       const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc(st.needs.join(', '))}</small>` : '';
-      return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
+      return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${lawArt(st, g, 26)}${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
     }).join('');
     const pad = Math.max(0, 4 - g.steps.length);
-    return `<tr data-lg="${lg}"><th scope="row">${glyph(g.glyph, g.name)}${esc(g.name)}${g.cur == null ? `<div>${notYet()}</div>` : ''}</th>${cells}${'<td class="lw-empty"></td>'.repeat(pad)}</tr>`;
+    return `<tr data-lg="${lg}"><th scope="row"><button type="button" class="lw-rowh" data-open-lg="${lg}">${glyph(g.glyph, g.name)}${esc(g.name)}</button>${g.cur == null ? `<div>${notYet()}</div>` : ''}</th>${cells}${'<td class="lw-empty"></td>'.repeat(pad)}</tr>`;
   }).join('');
+  return `${legend}<div class="lw-wrap"><table class="kt lw"><tbody>${rows}</tbody></table></div>`;
+}
+
+function overviewHtml(model, igs, me) {
+  const voice = model.voice;
+  const rows = igs.map((r, g) => {
+    const proL = [], conL = [];
+    model.groups.forEach((gr, lg) => {
+      if (gr.cur == null) return;
+      const st = gr.steps[gr.cur], s = st.stances?.[r.id] ?? 0;
+      if (s > 0) proL.push({ st, gr, s, lg }); else if (s < 0) conL.push({ st, gr, s, lg });
+    });
+    const few = (L) => L.sort((a, b) => Math.abs(b.s) - Math.abs(a.s)).slice(0, 6).map(({ st, gr, lg }) =>
+      `<button type="button" class="lw-mini" data-open-lg="${lg}" title="${esc(`${gr.name}: ${st.name}`)}">${lawArt(st, gr, 30)}</button>`).join('');
+    return `<div class="lw-ov-r">${igMedal(r, 42)}<div class="lw-ov-n"><b>${esc(r.name)}</b>`
+      + `<span>${icon('people', { size: 13 })}voice ${value(voice ? voice[r.id] : undefined, 'pct', { icon: null, explain: voice ? `voice:${me}:${g}` : null })}</span></div>`
+      + `<div class="lw-ov-l lw-for" title="laws in force they back"><b class="sg">✓ ${proL.length}</b>${few(proL)}</div>`
+      + `<div class="lw-ov-l lw-against" title="laws in force they oppose"><b class="sg">✕ ${conL.length}</b>${few(conL)}</div></div>`;
+  }).join('');
+  return `<div class="lw-ov">${campaignPanel(model, me, model.groups)}`
+    + `<section><h3 class="sect-h">${icon('interests')}Interests and the laws in force</h3>`
+    + (model.hasLaw ? `<div class="lw-ov-list">${rows}</div>` : `<p>${notYet()}</p>`) + `</section></div>`;
+}
+
+export const LAW_TABS = Object.freeze([['overview', 'Overview'], ['laws', 'Laws'], ['board', 'Steps and stances']]);
+
+/** lawsHtml(model, tables, { me, tab, open }) -> the screen; every tab is in the document (inactive ones hidden). */
+export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null } = {}) {
+  const igs = tables?.interest_groups?.rows ?? [];
   const pointers = `<div class="lw-ptr">`
     + `<p>${icon('tech')}<b>Joint-stock companies</b> are not a law: research opens them (T-31, T-33, T-37, T-45). <button type="button" data-open="techtree">${icon('tech')}Tech tree</button></p>`
     + `<p>${icon('tax')}<b>Taxation</b> is not a law: research opens new taxes (Profit tax T-36, Income tax T-42) and the Budget sets them. <button type="button" data-open="techtree">${icon('tech')}Tech tree</button> <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('money')}Budget</button></p></div>`;
   const status = model.hasLaw ? '' : `<p class="note tn tn-neutral">${icon('lock')}Laws in force: not yet (the politics system is not running). Steps and stances below come from the laws table.</p>`;
-  return `<h2>${icon('laws', { size: 20 })}Laws</h2>${status}${campaignPanel(model, me, model.groups)}${legend}`
-    + `<div class="lw-wrap"><table class="kt lw"><tbody>${rows}</tbody></table></div>${pointers}`;
+  const tabs = `<nav class="lw-tabs" role="tablist">${LAW_TABS.map(([k, n]) => `<button type="button" role="tab" class="lw-tab${k === tab ? ' on' : ''}" data-tab="${k}" aria-selected="${k === tab}">${esc(n)}</button>`).join('')}</nav>`;
+  const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me }) : gridHtml(model, me);
+  const pane = (k, html) => `<div class="lw-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html}</div>`;
+  return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}`
+    + pane('overview', overviewHtml(model, igs, me) + pointers)
+    + pane('laws', lawsPane)
+    + pane('board', boardHtml(model, igs, me));
 }
 
-const CSS = `.lw-wrap{overflow-x:auto}.lw th{vertical-align:top;white-space:nowrap}.lw td.lw-step{vertical-align:top;white-space:normal;min-width:150px;border-left:1px solid var(--line)}
-.lw td.lw-step.on{background:#e2c27c14;box-shadow:inset 0 0 0 1px var(--gold)}.lw-name{font-weight:600}.lw-needs{display:block;color:var(--dim)}
+// ---------------------------------------------------------------- banners (dim painted section backgrounds)
+
+const BANNERS = new Map();
+let bannerLoad = null;
+/** loadBanners() -> Map bn-<topic> -> url (widest file of each bn- image in art/manifest.json); browser only, once. */
+export function loadBanners() {
+  if (bannerLoad) return bannerLoad;
+  if (typeof fetch === 'undefined' || typeof document === 'undefined') return Promise.resolve(BANNERS);
+  const base = new URL('art/', document.baseURI);
+  bannerLoad = fetch(new URL('manifest.json', base)).then((r) => (r.ok ? r.json() : { images: [] })).then((m) => {
+    for (const img of m.images ?? []) {
+      if (!/^bn-/.test(img.id)) continue;
+      const f = [...(img.files ?? [])].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0];
+      if (f) BANNERS.set(img.id, new URL(f.file, base).href);
+    }
+    if (!BANNERS.size) bannerLoad = null;   // art not generated yet: look again next time a screen opens
+    return BANNERS;
+  }).catch(() => { bannerLoad = null; return BANNERS; });
+  return bannerLoad;
+}
+/** applyBanners(node): sets --bn-<topic> on the node for every banner found. */
+export function applyBanners(node) {
+  loadBanners().then((b) => { if (node?.style) for (const [k, u] of b) node.style.setProperty(`--${k}`, `url("${u}")`); });
+}
+
+// ---------------------------------------------------------------- styles (shared politics look; interests.js reuses .ig-med)
+
+export const POLITICS_CSS = `.ig-med{display:inline-grid;place-items:center;width:var(--sz);height:var(--sz);flex:none;border-radius:50%;font-size:calc(var(--sz)*.5);overflow:hidden;
+ background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--igc) 80%,#fff),color-mix(in srgb,var(--igc) 55%,#0b1a26) 55%,#0d1822);
+ border:2px solid var(--gold);box-shadow:0 0 0 1px #000,inset 0 2px 3px #fff4,inset 0 -3px 5px #0009}
+.ig-med .ic-glyph{filter:drop-shadow(0 1px 1px #000)}.ig-med .ic-art{width:100%!important;height:100%!important}
+.lw-art{display:inline-grid;place-items:center;width:var(--sz);height:var(--sz);flex:none}
+.lw-art .ic-art{width:var(--sz)!important;height:var(--sz)!important;filter:drop-shadow(0 2px 3px #000d)}
+.lw-art-g{border-radius:50%;font-size:calc(var(--sz)*.46);background:radial-gradient(circle at 40% 28%,#f0d6a8,#b48650 42%,#6b4622 80%,#3c2511);
+ border:1px solid #e0b987;box-shadow:inset 0 2px 3px #fff8,inset 0 -4px 7px #000a,0 2px 5px #000c;filter:sepia(.5) saturate(.8)}
+.pol-tabs{display:flex;gap:4px;margin:-4px 0 10px;border-bottom:2px solid var(--gold-lo)}
+.pol-tab,.lw-tab{flex:1;justify-content:center;border-radius:4px 4px 0 0;border:1px solid var(--gold-lo);border-bottom:none;font:600 14px var(--title);font-variant:small-caps;letter-spacing:.05em;color:#c9bfa5;
+ background:linear-gradient(180deg,#24343f,#1a252d)}
+.pol-tab.on,.lw-tab.on{color:var(--gold-hi);background:linear-gradient(180deg,#3c5466,#263844);border-color:var(--gold)}
+.pol-bar{position:relative;display:block;width:96px;height:6px;border-radius:3px;background:#0006;overflow:hidden;box-shadow:inset 0 1px 1px #000a}.pol-bar i,.lw-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--k,var(--gold))}`;
+
+const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
+.scr-laws .lw-h2{display:none}
+.lw-tabs{display:flex;gap:4px;margin:-4px 0 10px;border-bottom:2px solid var(--gold-lo)}
+.lw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.lw-col{border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1b2a35d0,#15212be8 160px,#141e26f2),var(--bn) center top/cover no-repeat,#17232c;box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
+.lw-col-h{margin:0;padding:5px 10px;text-align:center;font:600 16px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#d9cfb4;
+ background:linear-gradient(180deg,#3a5568,#223646);border-bottom:2px solid var(--gold-lo);text-shadow:0 1px 2px #000}
+.lw-col-b{display:flex;flex-direction:column;gap:6px;padding:8px}
+.lw-card{display:flex;align-items:center;gap:12px;min-height:80px;padding:6px 12px 6px 8px;border-radius:3px;cursor:pointer;
+ border:1px solid #7f9ab255;background:linear-gradient(180deg,#3f5b78 0%,#2d465e 45%,#22384c 100%);box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 4px #0006,0 2px 3px #000a}
+.lw-card:hover,.lw-card:focus-visible{border-color:var(--gold);background:linear-gradient(180deg,#4b6c8c 0%,#35526d 45%,#29425a 100%)}
+.lw-card-t{flex:1;display:flex;flex-direction:column;min-width:0;gap:1px}
+.lw-card-t small{color:#a6b0b8;font-size:12.5px}.lw-card-t b{font:600 17px/1.2 var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
+.lw-card-r{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none}
+.lw-lvl{font:700 18px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}.lw-lvl small{font-size:11px;color:#a6b0b8}
+.lw-pips{display:flex;gap:3px}.lw-pips i{width:8px;height:8px;border-radius:50%;background:#0007;border:1px solid #c8a76077}
+.lw-pips i.on{background:radial-gradient(circle at 40% 35%,var(--gold-hi),var(--gold) 60%,var(--gold-lo));border-color:var(--gold-hi)}
+.lw-pips i.tg{box-shadow:0 0 0 2px var(--for)}
+.lw-st{display:inline-flex;gap:3px;align-items:center;font-size:12px;color:#a6b0b8}.lw-st.camp{color:var(--gold-hi)}
+.lw-gv-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.lw-gv-top h3{margin:0;font:600 22px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#f4ecd6;text-shadow:0 2px 3px #000}
+.lw-gv-top .lw-dim{margin-left:auto;display:flex;gap:5px;align-items:center}
+.lw-gv-b{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.lw-active{padding:12px 14px;border:1px solid var(--gold-lo);border-radius:3px;background:var(--noise),linear-gradient(180deg,#2d3e48,#1f2c34);box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
+.lw-active-h{display:flex;gap:14px;align-items:center;margin-bottom:10px}.lw-active-h small{color:#c9bfa5;font-variant:small-caps;font-size:15px}
+.lw-active-h h3{margin:2px 0 0;font:600 25px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
+.lw-mrow{display:flex;gap:10px;align-items:center;padding:7px 9px;margin:6px 0;border:1px solid #ffffff1e;border-radius:3px;background:#00000033;box-shadow:inset 0 1px 0 #ffffff10}
+.lw-mrow-n{display:flex;flex-direction:column;gap:2px;width:104px;flex:none;font-size:13px;color:#c9c2ae}.lw-big{font:600 17px var(--serif);color:#f4ecd6}
+.lw-meds{display:flex;flex-wrap:wrap;gap:5px}.lw-medw{position:relative}.lw-strong{position:absolute;right:-4px;bottom:-4px;font-size:9px;padding:0 2px;border-radius:3px;background:#000c;color:var(--k)}
+.lw-bar{position:relative;display:block;width:96px;height:6px;border-radius:3px;background:#0007;overflow:hidden;box-shadow:inset 0 1px 1px #000a}
+.lw-for{--k:var(--for)}.lw-against{--k:var(--against)}.lw-indiff{--k:var(--indiff)}
+.scr-laws .sg{color:var(--k);font-weight:700}
+.lw-sub{margin:12px 0 2px;font-size:14px;color:#c9bfa5;font-variant:small-caps}.lw-eff{margin:0;color:#e6dcc4;font-size:13.5px}
+.lw-campnote{display:flex;gap:6px;align-items:center;margin-top:8px}
+.lw-alts{display:flex;flex-direction:column;gap:8px;padding-left:12px}
+.lw-alt{position:relative;display:flex;gap:14px;align-items:center;padding:8px 10px 8px 12px;border-radius:3px;border:1px solid #7f9ab255;
+ background:linear-gradient(180deg,#3f5b78 0%,#2d465e 45%,#22384c 100%);box-shadow:inset 0 1px 0 #ffffff30,0 2px 3px #000a}
+.lw-alt.on{border:2px solid var(--gold);background:linear-gradient(180deg,#4f5e4b 0%,#38463b 50%,#2c3830 100%);box-shadow:0 0 0 1px #000,0 0 14px #e6c66f40}
+.lw-alt.far{filter:saturate(.5) brightness(.8)}
+.lw-arrow{position:absolute;left:-13px;top:50%;margin-top:-14px;border-style:solid;border-width:14px 11px 14px 0;border-color:transparent var(--gold) transparent transparent}
+.lw-alt-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.lw-alt-t>b{font:600 19px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
+.lw-alt-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.lw-alt-e{color:#b9c2c8;font-size:12.5px}
+.lw-alt-ig{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.lw-ist{display:inline-flex;gap:2px;align-items:center;font-size:11px}
+.lw-ist.lw-pos b{color:var(--for)}.lw-ist.lw-neg b{color:var(--against)}.lw-ist.lw-neutral{opacity:.55}
+.lw-tag{display:inline-flex;gap:4px;align-items:center;font-variant:small-caps;color:var(--gold-hi)}
+.lw-sbars{display:flex;flex-direction:column;gap:3px;flex:none;padding:5px 9px;border:1px solid #ffffff1a;background:#0000003a;border-radius:2px}
+.lw-sb{display:flex;gap:6px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}.lw-sb .sg{width:12px;text-align:center}.lw-sbn{width:46px;text-align:right}
+.lw-ov-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lw-ov-r{display:flex;gap:12px;align-items:center;padding:7px 12px;border-radius:3px;background:var(--row);border:1px solid #6f603888;box-shadow:inset 0 1px 0 #ffffff14,0 2px 4px #0009}
+.lw-ov-n{display:flex;flex-direction:column;width:150px;flex:none}.lw-ov-n b{font-size:16px}
+.lw-ov-l{display:flex;gap:3px;align-items:center;flex:1;min-width:0}.lw-ov-l>b{width:36px;flex:none}
+.lw-mini{padding:0;border:none;background:none;box-shadow:none;min-height:0}
+.lw-camp p{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 6px}
+.lw-wrap{overflow-x:auto}.lw th{vertical-align:top;white-space:nowrap}.lw td.lw-step{vertical-align:top;white-space:normal;min-width:150px;border-left:1px solid var(--line)}
+.lw td.lw-step.on{background:#e2c27c14;box-shadow:inset 0 0 0 1px var(--gold)}.lw-name{font-weight:600;display:flex;gap:6px;align-items:center}.lw-needs{display:inline-flex;gap:3px;align-items:center;color:var(--dim)}
+.lw-rowh{background:none;border:none;box-shadow:none;padding:0;color:var(--gold);font:inherit;font-weight:600;cursor:pointer}
 .lw-dots{display:flex;flex-wrap:wrap;gap:2px 6px;margin:3px 0;font-size:12px}.lw-dot{display:inline-flex;gap:1px;align-items:center}
 .lw-act{min-height:24px}.lw-go{padding:1px 7px;font-size:12px}.lw-legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px}
-.lw-legend small,.lw-dim{color:var(--dim)}.lw-camp{border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin:8px 0;background:var(--card)}
-.lw-camp h3{margin:2px 0;display:flex;gap:6px;align-items:center;font-size:15px}.lw-ptr p{display:flex;gap:6px;align-items:center;flex-wrap:wrap}`;
+.lw-legend small,.lw-dim{color:var(--dim)}.lw-ptr p{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+@media (max-width:1100px){.lw-grid{grid-template-columns:1fr 1fr}.lw-gv-b{grid-template-columns:1fr}.lw-ov-list{grid-template-columns:1fr}}`;
 
-let el = null, ctxRef = null, lastKey = null, onClick = null;
+/** ensureStyle(id, css) -> one <style> per screen (rewritten on mount so a reload of the module takes effect). */
+export function ensureStyle(sid, css) {
+  if (typeof document === 'undefined') return;
+  let s = document.getElementById(sid);
+  if (!s) { s = document.createElement('style'); s.id = sid; document.head.append(s); }
+  if (s.textContent !== css) s.textContent = css;
+}
 
-function ensureCss() {
-  if (typeof document === 'undefined' || document.getElementById('css-laws')) return;
-  const s = document.createElement('style'); s.id = 'css-laws'; s.textContent = CSS; document.head.append(s);
+let el = null, ctxRef = null, lastKey = null, onClick = null, onKey = null, tab = 'laws', openLg = null;
+
+function render() {
+  if (!el || !ctxRef) return;
+  const model = lawModel(ctxRef.tables, ctxRef.store.snap, ctxRef.me);
+  el.firstElementChild.innerHTML = lawsHtml(model, ctxRef.tables, { me: ctxRef.me, tab, open: openLg });
 }
 
 export function mount(target, ctx) {
   el = target; ctxRef = ctx; lastKey = null;
-  ensureCss();
+  const args = ctx?.args ?? {};
+  if (args.tab && LAW_TABS.some(([k]) => k === args.tab)) tab = args.tab;
+  if (Number.isInteger(args.lg)) { openLg = args.lg; tab = 'laws'; }
+  ensureStyle('css-politics', POLITICS_CSS);
+  ensureStyle('css-laws', CSS);
   el.innerHTML = `<section class="scr-laws"></section>`;
+  applyBanners(el.firstElementChild);
   onClick = (e) => {
     const go = e.target.closest('.lw-go');
     if (go) { startDialog(Number(go.dataset.lg), Number(go.dataset.step)); return; }
-    if (e.target.closest('[data-cancel]')) ctxRef.send({ kind: 'cancelCampaign', args: {} });
+    if (e.target.closest('[data-cancel]')) { ctxRef.send({ kind: 'cancelCampaign', args: {} }); return; }
+    const t = e.target.closest('[data-tab]');
+    if (t) {
+      tab = t.dataset.tab;
+      for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+      for (const p of el.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== tab;
+      return;
+    }
+    const o = e.target.closest('[data-open-lg]');
+    if (o) { openLg = Number(o.dataset.openLg); tab = 'laws'; render(); el.closest('#screen')?.scrollTo?.(0, 0); return; }
+    if (e.target.closest('[data-close-lg]')) { openLg = null; render(); }
   };
+  onKey = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.lw-card')) { e.preventDefault(); e.target.click(); } };
   el.addEventListener('click', onClick);
+  el.addEventListener('keydown', onKey);
 }
 
 function startDialog(lg, k) {
@@ -170,14 +452,16 @@ export function update(snap, ctx) {
   if (!el) return;
   ctxRef = ctx;
   const model = lawModel(ctx.tables, snap, ctx.me);
-  const key = JSON.stringify([model.groups.map((g) => g.cur), model.hasLaw, model.campaign ?? 'x']);
-  if (key === lastKey) return;          // the board only changes when a law or the campaign changes
+  const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
+  const key = JSON.stringify([model.groups.map((g) => g.cur), model.hasLaw, model.campaign ?? 'x', vKey]);
+  if (key === lastKey) return;          // redraw only when a law, the campaign or a voice share (0.1%) changes
   lastKey = key;
-  el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me });
+  el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg });
 }
 
 export function unmount() {
   if (el && onClick) el.removeEventListener('click', onClick);
+  if (el && onKey) el.removeEventListener('keydown', onKey);
   if (el) el.innerHTML = '';
-  el = null; ctxRef = null; onClick = null;
+  el = null; ctxRef = null; onClick = null; onKey = null;
 }

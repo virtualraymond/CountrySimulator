@@ -15,6 +15,8 @@ import { supplyDemand, capacityBar, pctBar } from '../kit/bar.js';
 import { pct, num, ok } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { priceCell, flagChip, priceId, spriceId, goodName, stateName, nationName } from '../kit/pricetip.js';
+import { registryModel, registryHtml, knownFn, ROW_CSS, injectCss as putCss } from './building.js';
+import { money } from '../kit/fmt.js';
 
 export const id = 'state';
 
@@ -60,6 +62,9 @@ export function stateModel(store, tables, me, s) {
 
 const A_ = (store) => store.snap?.arrays ?? {};
 const kv = (ic, label, html) => `<div class="sv-kv"><span>${icon(ic)}${esc(label)}</span><span>${html}</span></div>`;
+/** sect(key, ic, title, body, extra) -> a collapsible section band (V3 style); closed keys kept in `shutSects`. */
+const shutSects = new Set();
+const sect = (key, ic, title, body, extra = '') => `<div class="sv-sect${shutSects.has(key) ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${esc(key)}" aria-expanded="${!shutSects.has(key)}"><span class="chev">${shutSects.has(key) ? '›' : '⌄'}</span>${icon(ic, { size: 16 })}${esc(title)}${extra}</button><div class="sv-in">${body}</div></div>`;
 
 // ---------------------------------------------------------------- tabs
 
@@ -90,13 +95,12 @@ function overview(store, tables, m, detail) {
   let diplo = '';
   if (!m.own) {
     const nN = store.dims?.nNations ?? 0, rel = m.n >= 0 ? A.relations?.[m.me * nN + m.n] : undefined;
-    diplo = `<div class="sv-block"><h3>${icon('diplomacy')}Diplomacy with ${esc(m.nationName)}</h3>`
+    diplo = `<div class="sv-sect"><div class="sect-h">${icon('diplomacy')}Diplomacy with ${esc(m.nationName)}</div><div class="sv-in">`
       + (m.n < 0 ? `<p>${icon('info')}No nation holds this state.</p>`
         : `${kv('diplomacy', 'Relations (−100 to 100)', value(rel, 'qty', { icon: 'diplomacy', explain: m.meId && m.nid ? `relations:${m.meId}:${m.nid}` : null }))}`
-          + `<p><button type="button" data-open="diplomacy">${icon('diplomacy')}Open Diplomacy</button></p>`) + '</div>';
+          + `<p><button type="button" data-open="diplomacy">${icon('diplomacy')}Open Diplomacy</button></p>`) + '</div></div>';
   }
-  return `<div class="sv-cols"><div class="sv-block"><h3>${icon('state')}At a glance</h3>${out.join('')}</div>`
-    + `<div class="sv-block"><h3>${icon('market')}Largest markets here</h3>${top}</div></div>${diplo}`;
+  return `<div class="sv-cols">${sect('glance', 'state', 'At a glance', out.join(''))}${sect('top', 'market', 'Largest markets here', top)}</div>${diplo}`;
 }
 
 function markets(store, tables, m, sel) {
@@ -169,7 +173,7 @@ const PEOPLE = [
 
 function people(store, tables, m) {
   const A = A_(store), s = m.s;
-  return `<div class="sv-block">${PEOPLE.map(([f, label, ic, unit, ex]) => kv(ic, label, value(A[f]?.[s], unit, { icon: unit === 'money' ? 'coin' : ic, explain: ex ? `${ex}:${m.sid}` : null }))).join('')}</div>`;
+  return `<div class="sv-in">${PEOPLE.map(([f, label, ic, unit, ex]) => kv(ic, label, value(A[f]?.[s], unit, { icon: unit === 'money' ? 'coin' : ic, explain: ex ? `${ex}:${m.sid}` : null }))).join('')}</div>`;
 }
 
 /** statusChips(i, A) -> closed / mothballed / idle (warn + timer, decay explain) / short of inputs (B arrays). */
@@ -183,23 +187,12 @@ export function statusChips(A, i, bid) {
   return out.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
 
+/** buildingsUi: open type rows, shut sectors and filters of the Buildings tab (kept for the session). */
+export const buildingsUi = { open: new Set(), shut: new Set(), sector: 'all', status: 'all' };
+
 function buildings(store, tables, m) {
-  const A = A_(store), list = store.lists?.buildings ?? [];
-  const rows = [];
-  list.forEach((b, i) => {
-    if (b.state !== m.s) return;
-    // P10 final check: the family plot has no building-table row; name and icon it (was the id 'plots' with a missing icon)
-    const typeName = tables?.buildings?.rows?.find((r) => r.id === b.type)?.name ?? (b.type === 'plots' ? 'Family plots' : b.type);
-    const profit = A.bProfit?.[i];
-    rows.push({ key: b.id, cells: {
-      b: `<button type="button" data-open-building="${esc(b.id)}" title="open the building page">${icon(b.type === 'plots' ? 'plot' : `b-${b.type}`, { label: typeName })}${esc(typeName)}</button>`,
-      c: capacityBar(A.bCap?.[i], A.bBuilt?.[i]),
-      u: value(A.bRun?.[i], 'pct', { icon: 'gear-run', explain: `buse:${b.id}` }),
-      p: ok(profit) && profit < 0 ? value(profit, 'money', { explain: `bprofit:${b.id}`, tone: 'neg', arrow: '▼' }) : value(profit, 'money', { explain: `bprofit:${b.id}` }),
-      s: statusChips(A, i, b.id) } });
-  });
-  return table({ cols: [{ key: 'b', label: 'Building', icon: 'building' }, { key: 'c', label: 'Capacity (worn part hatched)', icon: 'gear-run' }, { key: 'u', label: 'In use', icon: 'gear-run', num: true },
-    { key: 'p', label: 'Profit a week', icon: 'coin', num: true }, { key: 's', label: 'Status', icon: 'info' }], rows, empty: 'No buildings in this state' });
+  const model = registryModel(store, tables, m.me, { state: m.s, sector: buildingsUi.sector, status: buildingsUi.status });
+  return registryHtml(model, { ...buildingsUi, state: m.s, known: knownFn(store, m.me) });
 }
 
 function land(store, tables, m, detail) {
@@ -219,12 +212,12 @@ function land(store, tables, m, detail) {
   }
   const nW = A.works ? A.works[m.n] : undefined;
   const works = m.n < 0 ? '' : nW === undefined ? notYet('works programme (P5)') : nW ? chip('info', 'works programme on', { icon: 'shovel-rail' }) : `<span class="num">${icon('shovel-rail')}off</span>`;
-  return `<div class="sv-cols"><div class="sv-block"><h3>${icon('terrain')}Land</h3>`
+  return `<div class="sv-cols"><div class="sv-sect"><div class="sect-h">${icon('terrain')}Land</div><div class="sv-in">`
     + kv('terrain', 'Terrain', row.terrain ? `<span>${esc(row.terrain)}</span>` : notYet())
     + kv('g-raw', 'Deposits', dep.length ? dep.map((d) => goodChip(d, goodName(tables, d))).join(' ') : `<span>${icon('info')}none listed</span>`)
     + kv('building', 'Only here', allowed.length ? allowed.map((b) => `${icon(`b-${b}`, { label: b })}${esc(b)}`).join(', ') : `<span>${icon('info')}none</span>`)
     + kv('shovel-rail', 'Public works', works)
-    + `</div><div class="sv-block"><h3>${icon('crane')}Being built</h3>${sites}</div></div>`;
+    + `</div></div>${sect('sites', 'crane', 'Being built', sites, detail?.sites ? `<small>${num(detail.sites.length)}</small>` : '')}</div>`;
 }
 
 /** tabHtml(tab, store, tables, m, detail, good) -> the body of one tab. */
@@ -239,29 +232,72 @@ export function tabHtml(tab, store, tables, m, detail = null, good = null) {
   }
 }
 
-/** headHtml(m) -> title line: state, owner nation (colour swatch + flag), own / foreign chip. */
-export function headHtml(m) {
-  return `<h2>${icon('state', { size: 20 })}${esc(m.name)}${m.isCapital ? ` ${icon('crown', { label: 'capital' })}` : ''}</h2>`
-    + `<span class="sv-nat"><i class="sw" style="background:${esc(m.colour ?? 'var(--line)')}"></i>${icon('flag')}${esc(m.nationName)}</span>`
-    + (m.own ? `<span class="chip tn tn-neutral">${icon('check')}your state</span>` : lockChip('foreign: read-only'));
+/** headHtml(m, store) -> state banner (name, capital crown, owner nation swatch + flag, own / foreign chip) and, with
+ *  the store, the summary strip: people, employed, jobless, output a week (Σ building revenue), building profit, fed, unrest. */
+export function headHtml(m, store = null) {
+  const top = `<div class="sv-ban"><span class="sv-crest" style="--nc:${esc(m.colour ?? 'var(--line)')}">${icon(m.isCapital ? 'crown' : 'state', { size: 26, label: m.isCapital ? 'capital' : 'state' })}</span>`
+    + `<div class="sv-bt"><h2>${esc(m.name)}${m.isCapital ? ` ${icon('crown', { label: 'capital' })}` : ''}</h2>`
+    + `<span class="sv-nat"><i class="sw" style="background:${esc(m.colour ?? 'var(--line)')}"></i>${icon('flag')}${esc(m.nationName)}</span></div>`
+    + (m.own ? `<span class="chip tn tn-neutral">${icon('check')}your state</span>` : lockChip('foreign: read-only')) + '</div>';
+  if (!store?.snap) return top;
+  return top + summaryHtml(store, m);
+}
+
+/** summaryHtml(store, m) -> the strip of round-medal figures under the banner. */
+export function summaryHtml(store, m) {
+  const A = A_(store), s = m.s, nP = store.static?.ids?.professions?.length ?? 0;
+  let people;
+  if (A.pHead && nP && A.pHead.length >= (s + 1) * nP) { people = 0; for (let p = 0; p < nP; p++) people += A.pHead[s * nP + p]; }
+  let emp = 0, rev = 0, prof = 0, nb = 0, any = false;
+  (store.lists?.buildings ?? []).forEach((b, i) => {
+    if (b.state !== s) return;
+    nb++;
+    if (ok(A.bEmp?.[i])) { emp += A.bEmp[i]; any = true; }
+    if (ok(A.bRevenue?.[i])) rev += A.bRevenue[i];
+    if (ok(A.bProfit?.[i])) prof += A.bProfit[i];
+  });
+  const cell = (ic, label, html) => `<div class="sv-fig"><span class="medal">${icon(ic, { size: 20 })}</span><div><b>${html}</b><small>${esc(label)}</small></div></div>`;
+  return `<div class="sv-sum">`
+    + cell('people', 'people', ok(people) ? `<span class="num">${esc(num(people, people < 10 ? 1 : 0))}k</span>` : notYet())
+    + cell('worker', 'staff in buildings', any ? `<span class="num" data-explain="jobless:${esc(m.sid)}">${esc(num(emp, 0))}</span>` : notYet())
+    + cell('hard-hat', 'jobless', value(A.jobless?.[s], 'qty', { icon: null, explain: `jobless:${m.sid}` }))
+    + cell('gdp', 'output a week', `<span class="num">${esc(money(rev))}</span>`)
+    + cell('coin', `profit of ${nb} buildings`, `<span class="num ${prof < 0 ? 'pf-neg' : 'pf-pos'}">${prof < 0 ? '▼' : ''}${esc(money(prof))}</span>`)
+    + cell('grain', 'fed', value(A.fed?.[s], 'pct', { icon: null, explain: `fed:${m.sid}` }))
+    + cell('unrest', 'unrest (0-100)', value(A.unrest?.[s], 'qty', { icon: null, explain: `unrest:${m.sid}` }))
+    + `</div>`;
 }
 
 // ---------------------------------------------------------------- browser part
 
 const CSS = `
-.sv-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.sv-head h2 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
-.sv-nat { display: inline-flex; gap: 5px; align-items: center; }
-.sv-nat .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid #0006; }
-.sv-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0; }
-.sv-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
-.sv-block { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
-.sv-block h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 6px; align-items: center; }
-.sv-kv { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid #ffffff0d; flex-wrap: wrap; }
+.sv-ban { display: flex; gap: 12px; align-items: center; padding: 8px 10px; background: var(--noise), var(--damask), linear-gradient(180deg, #34506a, #1d3043);
+  border: 1px solid var(--gold-lo); box-shadow: inset 0 1px 0 #f6e3a633, inset 0 -8px 14px #0006; }
+.sv-crest { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: #f6e3a6;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--nc) 70%, #fff 10%), color-mix(in srgb, var(--nc) 55%, #000)); border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff4; }
+.sv-bt { flex: 1; min-width: 0; }
+.sv-bt h2 { margin: 0; font-size: 22px; display: flex; gap: 8px; align-items: center; color: #f4ecd6; text-shadow: 0 2px 2px #000; }
+.sv-nat { display: inline-flex; gap: 5px; align-items: center; color: var(--dim); }
+.sv-nat .sw { width: 14px; height: 10px; border-radius: 1px; display: inline-block; border: 1px solid #000; }
+.sv-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 0; background: var(--row); border: 1px solid #6f603866; border-top: none; box-shadow: 0 2px 4px #0009; }
+.sv-fig { display: flex; gap: 7px; align-items: center; padding: 6px 8px; border-right: 1px solid #00000066; }
+.sv-fig .medal { width: 32px; height: 32px; color: var(--gold-hi); }
+.sv-fig b { display: block; font: 600 15px var(--serif); }
+.sv-fig small { color: var(--dim); font-size: 11px; }
+.sv-tabs { display: flex; gap: 3px; margin: 10px 0 8px; border-bottom: 2px solid var(--gold-lo); }
+.sv-tabs button { flex: 1; justify-content: center; border-radius: 4px 4px 0 0; border-bottom: none; padding: 6px 4px; font: 600 13px var(--title); font-variant: small-caps; letter-spacing: .03em;
+  background: linear-gradient(180deg, #2c3c48, #1c2830); color: var(--dim); }
+.sv-tabs button.on { background: linear-gradient(180deg, #4a5f70, #2c3e4c); color: var(--gold-hi); border-color: var(--gold); box-shadow: inset 0 1px 0 #fff3, 0 -2px 8px #e6c66f33; }
+.sv-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 12px; align-items: start; }
+.sv-sect { margin-bottom: 4px; min-width: 0; }
+.sv-sect .sect-h { margin: 6px 0 4px; }
+.sv-sect.shut > .sv-in { display: none; }
+.sv-in { padding: 0 2px; overflow-x: auto; }
+.sv-kv { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 4px 8px; margin-bottom: 2px; flex-wrap: wrap; background: var(--row); box-shadow: inset 0 1px 0 #ffffff10, 0 1px 2px #0007; }
 .sv-kv > span:first-child { color: var(--dim); display: inline-flex; gap: 5px; align-items: center; }
-.sv-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.sv-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; padding: 8px 10px; background: var(--row); border: 1px solid #6f603866; }
 .sv-acts label { display: inline-flex; gap: 5px; align-items: center; }
-.sv-acts input { width: 80px; } .sv-acts select, .sv-acts input { background: var(--pan2); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; }
+.sv-acts input { width: 80px; } .sv-acts select, .sv-acts input { background: #101a21; color: var(--ink); border: 1px solid var(--gold-lo); border-radius: 3px; padding: 3px 5px; }
 .sv-acts small { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; }
 .sv-sent { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; }
 .sv-body { overflow-x: auto; }
@@ -295,7 +331,7 @@ function model() { return stateModel(ctxR.store, ctxR.tables, ctxR.me, s); }
 function drawBody() {
   if (!el || !ctxR.store.snap) return;
   const m = model();
-  el.querySelector('.sv-head').innerHTML = headHtml(m);
+  el.querySelector('.sv-head').innerHTML = headHtml(m, ctxR.store);
   el.querySelector('.sv-body').innerHTML = tabHtml(tab, ctxR.store, ctxR.tables, m, detail?.index === s ? detail : null, good);
 }
 
@@ -311,6 +347,14 @@ function onClick(e) {
   if (t) { tab = lastTab = t.dataset.tab; sent = ''; ctxR.bus.emit('open', { screen: 'state', tab }); drawTab(); return; }
   const ob = e.target.closest('[data-open-building]');
   if (ob) { ctxR.open('building', { building: ob.dataset.openBuilding }); return; }
+  const tt = e.target.closest('[data-toggle-type]');
+  if (tt) { const k = tt.dataset.toggleType, o = buildingsUi.open; if (o.has(k)) o.delete(k); else o.add(k); drawBody(); return; }
+  const ts = e.target.closest('[data-toggle-sect]');
+  if (ts) { const k = ts.dataset.toggleSect, set = tab === 'buildings' ? buildingsUi.shut : shutSects; if (set.has(k)) set.delete(k); else set.add(k); drawBody(); return; }
+  const fs = e.target.closest('[data-f-sector]');
+  if (fs) { buildingsUi.sector = fs.dataset.fSector; drawBody(); return; }
+  const fst = e.target.closest('[data-f-status]');
+  if (fst) { buildingsUi.status = fst.dataset.fStatus; drawBody(); return; }
   const a = e.target.closest('[data-act]');
   if (!a) return;
   const m = model();
@@ -330,6 +374,7 @@ function onClick(e) {
 }
 
 export function mount(target, ctx) {
+  putCss('css-brow', ROW_CSS);
   injectCss('css-state', CSS);
   el = target; ctxR = ctx; detail = null; detailWeek = -1; sent = '';
   s = stateIndex(ctx.store, ctx.args, ctx.me);

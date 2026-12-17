@@ -192,7 +192,12 @@ table.kt .empty-row { color: var(--dim); }
 .dialw-t { display: inline-flex; gap: 3px; align-items: center; }
 
 /* tooltip */
-#tipbox { position: fixed; z-index: 50; max-width: 340px; pointer-events: none; }
+.tipbox { position: fixed; z-index: 50; width: max-content; max-width: 340px; pointer-events: none; }
+.tipbox.locked { pointer-events: auto; }
+.tipbox.locked .tip { border-color: var(--gold-hi); }
+.tipbox .tip { position: relative; }
+.tipbox.locked .tip::after { content: '\1F512  Locked'; position: absolute; right: -2px; bottom: -2px; font-size: 10.5px; padding: 1px 6px; color: var(--gold-hi); background: #1a2730; border: 1px solid var(--gold-lo); }
+.tipbox .tip-l, .tipbox [data-explain] { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; color: #f3d98c; cursor: help; }
 .tip { background: var(--noise), linear-gradient(180deg, #2a3e4c, #1a2730); border: 2px solid var(--gold); outline: 1px solid #000; border-radius: 2px; padding: 8px 11px; box-shadow: 0 8px 22px #000c, inset 0 0 0 1px #f6e3a622; font-size: 13px; }
 .tip-h { font-family: var(--title); font-variant: small-caps; color: var(--gold-hi); border-bottom: 1px solid var(--gold-lo); padding-bottom: 3px; }
 .tip-h { font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
@@ -253,3 +258,12 @@ table.kt .empty-row { color: var(--dim); }
 #app:has(#panel:not([hidden])) #world .mp-head { display: none; }
 
 #screen .dup-title { display: none; }
+/* wide and full panels take the outliner's place (V3 hides the outliner under big screens) */
+#app:has(#panel:not([hidden])[data-size="wide"]) #outliner, #app:has(#panel:not([hidden])[data-size="full"]) #outliner { display: none; }
+#app:has(#panel:not([hidden])[data-size="full"]) #panel { right: 12px; }
+/* outliner rows (alerts.js): V3 journal-entry style, text on its own line, levers wrap underneath */
+#outliner .alb { max-height: none; background: none; border: none; padding: 4px; gap: 4px; }
+#outliner .al { flex-wrap: wrap; align-items: flex-start; padding: 6px 8px; border-radius: 0; background: var(--row); box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #0009; border-left-width: 3px; }
+#outliner .al-t { flex: 1 1 180px; font-size: 13.5px; line-height: 1.3; }
+#outliner .al-a { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+#outliner .al-a button { font-size: 11.5px; padding: 1px 6px; }

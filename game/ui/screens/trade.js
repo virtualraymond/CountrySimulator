@@ -5,15 +5,20 @@
 //
 // args: { tab?: TABS id, good?: good id (By good: the row to mark) }
 // Pure parts (Node-testable): TABS, EXC, exceptionFlow(ctx, {good, kind}, confirm), byGoodModel(...), byGoodHtml(...),
-//   routesHtml(...), routeReasonMap(records), overridesHtml(...), tariffHtml(...), levelOf(entry).
+//   routesHtml(...), routeReasonMap(records), overridesHtml(...), tariffHtml(...), levelOf(entry), summaryHtml(...).
+//
+// Look (V3, nested): bevelled tabs (a lead "Goods" tab back to the Market), a summary strip, rows as bevelled bars with
+// round medallion buttons on the right; a By-good row's chevron opens its largest live routes as sub-rows; every good,
+// state, region and nation name opens that panel (shell [data-open]; Back works).
 
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
-import { value, notYet, lockChip, chip, goodChip } from '../kit/chips.js';
-import { pct, num, ok } from '../kit/fmt.js';
+import { value, notYet, lockChip, chip } from '../kit/chips.js';
+import { pct, num, ok, money } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { reasonText } from '../kit/reasons.js';
-import { priceCell, priceId, goodName, stateName, nationName } from '../kit/pricetip.js';
+import { priceCell, priceId, goodName, stateName, nationName, goodLink, stateLink, openLink, KIT_CSS } from '../kit/pricetip.js';
+import { TABS_CSS } from './market.js';
 
 export const id = 'trade';
 
@@ -93,18 +98,43 @@ export function byGoodModel(store, tables, me) {
   return out;
 }
 
-export function byGoodHtml(rows, selected = null) {
+const rbtn = (ic, title, attrsHtml) => `<button type="button" class="rbtn" title="${esc(title)}" ${attrsHtml}>${icon(ic, { size: 15, label: title })}</button>`;
+const gName = (gid, name) => `<span class="tr-g">${icon(`g-${gid}`, { size: 28, label: name })}${goodLink(gid, name)}</span>`;
+const flowBar = (v, top, cls) => (ok(v) && top > 0 ? `<span class="tr-fb"><i class="${cls}" style="width:${Math.min(100, v / top * 100).toFixed(1)}%"></i></span>` : '');
+
+/**
+ * byGoodHtml(rows, selected, { expanded, flows, store, tables }) -> one bar per good (icon + link, price, imports /
+ * exports with bars, exception, round exception buttons); an expanded good gets its ≤ 5 largest live routes as sub-rows.
+ */
+export function byGoodHtml(rows, selected = null, { expanded = new Set(), flows = null, store = null, tables = null } = {}) {
+  const topI = Math.max(0, ...rows.map((r) => (ok(r.imports) ? r.imports : 0))), topE = Math.max(0, ...rows.map((r) => (ok(r.exports) ? r.exports : 0)));
+  const out = [];
+  for (const r of rows) {
+    const open = expanded.has(r.gid);
+    out.push({ key: r.gid, cls: `tr-row${r.gid === selected ? ' sel' : ''}${open ? ' opened' : ''}`, cells: {
+      g: `<span class="tr-g1"><button type="button" class="tr-exp" data-exp="${esc(r.gid)}" aria-expanded="${open}" title="${open ? 'fold' : 'show'} its routes"><b>${open ? '▼' : '▶'}</b></button>${gName(r.gid, r.name)}</span>`,
+      p: priceCell(r.price, r.last, { explain: r.explainPrice }),
+      i: `${value(r.imports, 'qty', { icon: 'crate' })}${flowBar(r.imports, topI, 'in')}`,
+      e: `${value(r.exports, 'qty', { icon: 'ship' })}${flowBar(r.exports, topE, 'out')}`,
+      x: r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield')}${esc(r.exception)}</span>`
+        : `<span class="num" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon('tax')}national rate</span>`,
+      a: `<span class="tr-acts">${EXC.map((x) => `<button type="button" class="rbtn${r.exception === x.kind ? ' on' : ''}" data-exc="${x.kind}" data-good="${esc(r.gid)}" title="${esc(x.label)} (preview first)"${r.exception === x.kind ? ' disabled' : ''}>${icon(x.icon, { size: 15, label: x.kind })}</button>`).join('')}`
+        + (r.exception ? `<button type="button" class="rbtn" data-exc="" data-good="${esc(r.gid)}" title="remove the exception">${icon('cross', { size: 13, label: 'remove' })}</button>` : '') + '</span>',
+    } });
+    if (!open) continue;
+    const st = store?.static;
+    const arrows = (flows?.arrows ?? []).filter((x) => x.good === r.gid).slice(0, 5);
+    if (!flows) out.push({ cls: 'tr-sub none', cells: { g: `<span class="tr-dim">${icon('timer')}reading routes…</span>` } });
+    else if (!arrows.length) out.push({ cls: 'tr-sub none', cells: { g: `<span class="tr-dim">${icon('info')}no live route for this good</span>` } });
+    for (const x of arrows) out.push({ cls: 'tr-sub', cells: {
+      g: `<span class="tr-w">${endLink(st, tables, x.src)}<b>▶</b>${endLink(st, tables, x.dst)}</span>`,
+      p: `${value(x.value, 'money')}<small class="tr-dim"> value/wk</small>`, i: value(x.flow, 'qty', { icon: 'crate' }), e: x.sea ? `<span class="num">${icon('ship')}by sea</span>` : '',
+    } });
+  }
   return table({ cols: [{ key: 'g', label: 'Good', icon: 'market' }, { key: 'p', label: 'Price at capital', icon: 'coin' },
     { key: 'i', label: 'Imports a week', icon: 'crate', num: true }, { key: 'e', label: 'Exports a week', icon: 'ship', num: true },
-    { key: 'x', label: 'Exception', icon: 'shield' }, { key: 'a', label: 'Set an exception (preview first)', icon: 'tax' }],
-  rows: rows.map((r) => ({ key: r.gid, cls: r.gid === selected ? 'sel' : null, cells: {
-    g: goodChip(r.gid, r.name, { cat: r.cat }), p: priceCell(r.price, r.last, { explain: r.explainPrice }),
-    i: value(r.imports, 'qty', { icon: 'crate' }), e: value(r.exports, 'qty', { icon: 'ship' }),
-    x: r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield')}${esc(r.exception)}</span>`
-      : `<span class="num" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon('tax')}national rate</span>`,
-    a: EXC.map((x) => `<button type="button" class="sm${r.exception === x.kind ? ' on' : ''}" data-exc="${x.kind}" data-good="${esc(r.gid)}" title="${esc(x.label)}"${r.exception === x.kind ? ' disabled' : ''}>${icon(x.icon)}${esc(x.kind)}</button>`).join('')
-      + (r.exception ? `<button type="button" class="sm" data-exc="" data-good="${esc(r.gid)}">${icon('cross')}remove</button>` : ''),
-  } })), cls: 'tr-goods' });
+    { key: 'x', label: 'Tariff / exception', icon: 'tax' }, { key: 'a', label: 'Set an exception (preview first)', icon: 'shield' }],
+  rows: out, cls: 'tr-goods', iconHead: true });
 }
 
 /** endName(static, tables, x) -> state name, or the overseas region name for region ends (x < 0: region −1 − x). */
@@ -113,6 +143,12 @@ export function endName(st, tables, x) {
   return stateName(tables, st?.ids?.states?.[x]);
 }
 const endId = (st, x) => (x < 0 ? st?.regions?.[-1 - x] : st?.ids?.states?.[x]);
+/** endLink(static, tables, x) -> the end's name as a link: a state opens its panel, an overseas region the Overseas screen. */
+export function endLink(st, tables, x) {
+  const name = endName(st, tables, x), id = endId(st, x);
+  if (id == null) return esc(name);
+  return x < 0 ? openLink('overseas', { region: id }, `${icon('overseas', { size: 13 })}${esc(name)}`, { title: `open ${name}` }) : stateLink(id, name);
+}
 
 /** routeReasonMap(records) -> Map 'good|from|to' -> the latest trade record of that route (C2 s.6). */
 export function routeReasonMap(records) {
@@ -142,26 +178,26 @@ export function routesHtml(store, tables, flows, reasonMap = new Map()) {
     const rt = rec ? reasonText(rec, nameCtx) : null;
     const modes = (r.modes ?? []).map((md) => icon(md === 'road' ? 'road' : md === 'sea' || md === 'coast' ? 'ship' : md, { label: md })).join('') || (a.sea ? icon('ship') : '');
     return { key: String(a.key), cells: {
-      g: goodChip(a.good, goodName(tables, a.good)), w: `${esc(endName(st, tables, a.src))} ▶ ${esc(endName(st, tables, a.dst))}`, m: modes || `<span>${icon('info')}—</span>`,
+      g: gName(a.good, goodName(tables, a.good)), w: `<span class="tr-w">${endLink(st, tables, a.src)}<b>▶</b>${endLink(st, tables, a.dst)}</span>`, m: modes || `<span>${icon('info')}—</span>`,
       f: value(a.flow, 'qty', { icon: 'crate' }), l: value(r.landed, 'money', { explain: a.dst >= 0 ? priceId(endId(st, a.dst), a.good) : null }),
-      v: value(a.value, 'money'), n: r.nation != null ? `${icon('flag')}${esc(nationName(tables, st.ids.nations[r.nation]))}` : '',
+      v: value(a.value, 'money'), n: r.nation != null ? openLink('diplomacy', { nation: st.ids.nations[r.nation] }, `${icon('flag')}${esc(nationName(tables, st.ids.nations[r.nation]))}`) : '',
       t: rt ? `<span class="tn tn-${rt.tone}">${icon(rt.icon)}${esc(rt.text)}</span>` : `<span class="tr-dim">${icon('info')}no record in the ring yet</span>`,
     } };
-  }), empty: 'No live routes this week' });
+  }), empty: 'No live routes this week', cls: 'tr-routes', iconHead: true });
 }
 
 /** tariffHtml(store, tables, me, level) -> the tariff panel (level buttons, revenue, exceptions count). */
 export function tariffHtml(store, tables, me, level) {
   const A = store.snap?.arrays ?? {}, nid = store.static?.ids?.nations?.[me];
   const exc = (store.lists?.exceptions ?? []).filter((e) => e.nation === nid);
-  return `<div class="tr-block"><h3>${icon('tax')}National tariff</h3>
+  return `<div class="tr-block"><h3 class="tr-band">${icon('tax')}National tariff</h3>
     <div class="tr-levels" role="group" aria-label="tariff level">${LEVELS.map((x) => `<button type="button" data-level="${x.level}"${level === x.level ? ' class="on" aria-pressed="true"' : ''}>${icon(level === x.level ? 'check' : 'tax')}${esc(x.label)} ${esc(pct(x.rate))}</button>`).join('')}</div>
     ${level == null ? `<p>${icon('timer')}reading the current level…</p>` : ''}
     <p class="tr-dim">${icon('info')}Charged on the border value (source price + freight before the border). Phase 5 moves this behind the tariff law.</p>
     <div class="tr-kv">${icon('coin')}<span>Tariff revenue this week</span>${value(A.tariffWeek?.[me], 'money', { icon: 'treasury' })}</div>
     <div class="tr-kv">${icon('push-arrow')}<span>Export subsidies paid this week</span>${value(A.subsidyWeek?.[me], 'money', { icon: 'treasury' })}</div>
     <div class="tr-kv">${icon('shield')}<span>Exceptions in force</span><span class="num count">${num(exc.length)}</span></div>
-    ${exc.length ? `<p>${exc.map((e) => `<span class="chip tn tn-info">${icon(EXC_ICON[e.kind] ?? 'shield')}${esc(e.kind)}: ${esc(goodName(tables, e.good))}</span>`).join(' ')}</p>` : ''}</div>`;
+    ${exc.length ? `<ul class="tr-exl">${exc.map((e) => `<li>${icon(`g-${e.good}`, { size: 24 })}${goodLink(e.good, goodName(tables, e.good))}<span class="chip tn tn-info">${icon(EXC_ICON[e.kind] ?? 'shield')}${esc(e.kind)}</span><button type="button" class="rbtn" data-exc="" data-good="${esc(e.good)}" title="remove the exception">${icon('cross', { size: 13, label: 'remove' })}</button></li>`).join('')}</ul>` : ''}</div>`;
 }
 
 const OV_ICON = { embargo: 'barred-gate', export_ban: 'crossed-export', guarantee: 'padlocked-crate', close_leg: 'cross' };
@@ -176,12 +212,14 @@ export function overridesListHtml(store, tables, me) {
     const left = (o.until ?? week) - week;
     const what = o.kind === 'embargo' ? `${nationName(tables, o.target)}${o.good ? `: ${goodName(tables, o.good)}` : ': all goods'}`
       : o.kind === 'close_leg' ? `leg ${o.leg}` : `${o.good ? goodName(tables, o.good) : 'all goods'}${o.state ? ` in ${stateName(tables, o.state)}` : ''}`;
+    const whatHtml = o.kind === 'embargo' || o.kind === 'close_leg' ? esc(what)
+      : `${o.good ? goodLink(o.good, goodName(tables, o.good), { icon: true }) : 'all goods'}${o.state ? ` in ${stateLink(o.state, stateName(tables, o.state))}` : ''}`;
     rows.push({ key: String(i), cells: {
-      k: `${icon(OV_ICON[o.kind] ?? 'shield')}${esc(o.kind.replace('_', ' '))}`, w: esc(what),
+      k: `${icon(OV_ICON[o.kind] ?? 'shield')}${esc(o.kind.replace('_', ' '))}`, w: whatHtml,
       l: left <= 2 ? chip('warn', `${num(left)} wk left`, { icon: 'timer' }) : `<span class="num">${icon('timer')}${esc(num(left))} wk</span>`,
-      c: `<button type="button" class="sm" data-cancel="${i}">${icon('cross')}cancel</button>` } });
+      c: `<button type="button" class="rbtn" data-cancel="${i}" title="cancel this order">${icon('cross', { size: 13, label: 'cancel' })}</button>` } });
   });
-  return `<div class="tr-block"><h3>${icon('shield')}Your overrides</h3>${table({ cols: [{ key: 'k', label: 'Order', icon: 'shield' }, { key: 'w', label: 'On', icon: 'market' },
+  return `<div class="tr-block"><h3 class="tr-band">${icon('shield')}Your overrides</h3>${table({ cols: [{ key: 'k', label: 'Order', icon: 'shield' }, { key: 'w', label: 'On', icon: 'market' },
     { key: 'l', label: 'Left', icon: 'timer' }, { key: 'c', label: '', icon: 'cross' }], rows, empty: 'No overrides in force' })}</div>`;
 }
 
@@ -202,7 +240,7 @@ export function overrideFormHtml(store, tables, me) {
     <label>${icon('timer')}Weeks <input type="number" data-f="weeks" min="1" max="${OVERRIDE_WEEKS}" step="1" value="${OVERRIDE_WEEKS}"></label>
     <button type="button" data-act="override">${icon('check')}Give the order</button></div>
     <p class="tr-dim">${icon('info')}Guarantee needs a state and a good; embargo needs a nation; close a leg needs a leg. Orders last up to ${OVERRIDE_WEEKS} weeks; re-issuing renews.</p>`;
-  return `<div class="tr-block"><h3>${icon('check')}New order</h3>${form}</div>`;
+  return `<div class="tr-block"><h3 class="tr-band">${icon('check')}New order</h3>${form}</div>`;
 }
 
 export const overridesHtml = (store, tables, me) => overridesListHtml(store, tables, me) + overrideFormHtml(store, tables, me);
@@ -220,26 +258,67 @@ export function overrideArgs(f) {
   }
 }
 
+/** summaryHtml(store, tables, me, rows) -> the strip: nation, tariff revenue, subsidies, exceptions, orders, trade value. */
+export function summaryHtml(store, tables, me, rows) {
+  const A = store.snap?.arrays ?? {}, nid = store.static?.ids?.nations?.[me];
+  const exc = (store.lists?.exceptions ?? []).filter((e) => e.nation === nid).length;
+  const ovs = (store.lists?.overrides ?? []).filter((o) => o.nation === nid).length;
+  const val = (k) => rows.reduce((t, r) => t + (ok(r[k]) && ok(r.price) ? r[k] * r.price : 0), 0);
+  const st = (ic, label, html, title = label) => `<span class="mk-stat" title="${esc(title)}">${icon(ic, { size: 16, label })}<small>${esc(label)}</small><b>${html}</b></span>`;
+  return `<div class="mk-sum">${st('flag', 'Nation', esc(nationName(tables, nid)))}`
+    + st('crate', 'Imports', `${esc(money(val('imports')))}<i>/wk</i>`, 'Σ imports × capital price, a week')
+    + st('ship', 'Exports', `${esc(money(val('exports')))}<i>/wk</i>`, 'Σ exports × capital price, a week')
+    + st('coin', 'Tariffs', ok(A.tariffWeek?.[me]) ? esc(money(A.tariffWeek[me])) : '—', 'tariff revenue this week')
+    + st('push-arrow', 'Subsidies', ok(A.subsidyWeek?.[me]) ? esc(money(A.subsidyWeek[me])) : '—', 'export subsidies paid this week')
+    + st('shield', 'Exceptions', esc(num(exc))) + st('padlocked-crate', 'Orders', esc(num(ovs)), 'overrides in force') + `</div>`;
+}
+
 // ---------------------------------------------------------------- browser part
 
-const CSS = `
-.tr-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.tr-head h2 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
-.tr-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0; }
+const CSS = TABS_CSS + KIT_CSS + `
+.mk-sum { display: flex; flex-wrap: wrap; row-gap: 3px; padding: 4px 6px; margin-bottom: 8px; font-size: 13px;
+  background: linear-gradient(180deg, #0f171c, #18232a); border: 1px solid #4c4126; border-radius: 3px; box-shadow: inset 0 2px 5px #000b; }
+.mk-stat { display: inline-flex; gap: 5px; align-items: center; padding: 0 8px; border-right: 1px solid #ffffff14; white-space: nowrap; }
+.mk-stat:last-child { border-right: none; } .mk-stat .ic { color: var(--gold); }
+.mk-stat small { color: var(--dim); font-size: 12px; } .mk-stat b { color: #f1e6c8; font-weight: 600; } .mk-stat b i { color: var(--dim); font-weight: 400; font-size: 11px; }
+.vtabs .chip.lock { font-size: 10px; padding: 0 4px; }
 .tr-body { overflow-x: auto; }
-.tr-block { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; max-width: 980px; }
-.tr-block h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 6px; align-items: center; }
-.tr-levels { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
-.tr-kv { display: flex; gap: 6px; align-items: center; padding: 3px 0; } .tr-kv span:first-of-type { flex: 1; }
+.tr table.kt { border-spacing: 0 3px; }
+.tr table.kt thead th { top: 0; text-align: center; background: linear-gradient(180deg, #2a363d, #1b252b); border-bottom: 1px solid #6f6038; }
+.tr table.kt thead th .ic { color: var(--gold-hi); filter: drop-shadow(0 1px 1px #000); }
+.tr table.kt tbody tr { background: linear-gradient(180deg, #3a5568 0%, #2b4252 50%, #223645 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
+.tr table.kt tbody tr:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #2a4252 100%); }
+.tr table.kt tbody td { padding: 3px 7px; height: 40px; vertical-align: middle; }
+.tr table.kt tbody td:first-child { border-left: 3px solid var(--gold-lo); }
+.tr table.kt tr.sel, .tr table.kt tr.opened { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000c; }
+.tr table.kt tr.tr-sub { background: linear-gradient(180deg, #4b6273, #3a5061 60%, #30454f); }
+.tr table.kt tr.tr-sub td { height: 30px; font-size: 12.5px; } .tr table.kt tr.tr-sub td:first-child { border-left: none; padding-left: 44px; box-shadow: inset 36px 0 0 #1a242b; }
+.tr table.kt td.n { text-align: right; }
+.tr-g1 { display: flex; align-items: center; gap: 4px; }
+.tr table.tr-routes td:last-child { white-space: normal; min-width: 170px; font-size: 12.5px; line-height: 1.2; }
+.tr-exp { width: 20px; height: 26px; padding: 0; justify-content: center; background: none; border: none; box-shadow: none; color: var(--gold); font-size: 10px; }
+.tr-exp:hover:not([disabled]) { background: #ffffff12; }
+.tr-g { display: inline-flex; gap: 7px; align-items: center; } .tr-g .ic { filter: drop-shadow(0 2px 2px #000c); } .tr-g a.lk { font-size: 14.5px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+.tr-w { display: inline-flex; gap: 6px; align-items: center; } .tr-w b { color: var(--gold); font-size: 10px; }
+.tr-fb { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: #0000005a; overflow: hidden; }
+.tr-fb i { display: block; height: 100%; } .tr-fb i.in { background: var(--info); } .tr-fb i.out { background: var(--fame); }
+.tr-acts { display: inline-flex; gap: 4px; } .rbtn.on { border-color: var(--gold-hi); background: radial-gradient(circle at 50% 35%, #f3d98c, #c39a3e 50%, #6a4b16); color: #2a1a05; opacity: 1; }
+.tr-block { padding: 0 0 10px; margin-bottom: 10px; max-width: 980px; border: 1px solid #4c4126; border-radius: 3px; background: #0000002e; box-shadow: inset 0 1px 4px #0008; }
+.tr-block > *:not(.tr-band):not(table) { margin-left: 12px; margin-right: 12px; }
+.tr-band { margin: 0 0 8px; padding: 5px 8px; text-align: center; font: 17px var(--serif); font-variant: normal; letter-spacing: 0; color: #c9bfa5; display: flex; gap: 6px; justify-content: center; align-items: center;
+  background: linear-gradient(180deg, #3d4e5a, #26333c); border-bottom: 2px solid #6f6038; box-shadow: 0 2px 4px #0008; }
+.tr-levels { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; } .tr-levels button { flex: 1; justify-content: center; padding: 8px; font-size: 15px; }
+.tr-kv { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ffffff0d; } .tr-kv > :nth-child(2) { flex: 1; color: var(--dim); }
+.tr-exl { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.tr-exl li { display: flex; gap: 8px; align-items: center; padding: 3px 8px; background: linear-gradient(180deg, #3a5568, #223645); border-radius: 2px; } .tr-exl li a.lk { flex: 1; }
 .tr-dim { color: var(--dim); display: flex; gap: 5px; align-items: center; }
 .tr-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tr-form label { display: inline-flex; gap: 4px; align-items: center; }
-.tr-form select, .tr-form input { background: var(--pan2); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; }
+.tr-form label { display: inline-flex; gap: 4px; align-items: center; color: var(--dim); }
+.tr-form select, .tr-form input { font: 13.5px var(--serif); background: #0c1317; color: var(--ink); border: 1px solid #4c4126; border-radius: 2px; padding: 3px 5px; box-shadow: inset 0 2px 4px #000a; }
 .tr-form input { width: 64px; }
 button.sm { padding: 2px 7px; font-size: 12px; }
 .tr-pv { display: flex; gap: 6px; align-items: center; padding: 2px 0; } .tr-pv span { flex: 1; }
-.tr-note { color: var(--dim); display: flex; gap: 5px; align-items: center; margin: 4px 0; }
-table.kt tr.sel td { background: #e2c27c14; }
+.tr-note { color: var(--dim); display: flex; gap: 5px; align-items: center; margin: 4px 0; font-style: italic; }
 `;
 function injectCss(key, css) {
   if (typeof document === 'undefined' || document.getElementById(key)) return;
@@ -248,6 +327,7 @@ function injectCss(key, css) {
 
 let el = null, ctxR = null, tab = 'goods', good = null, level = null, levelWeek = -1, flows = null, flowsWeek = -1,
   reasonMap = new Map(), reasonWeek = -99, busy = false, note = '';
+const expanded = new Set();
 
 async function fetchFor(force = false) {
   if (!el || busy) return;
@@ -257,7 +337,7 @@ async function fetchFor(force = false) {
     const g = ids.goods.find((x) => !(ids.services ?? []).includes(x)) ?? ids.goods[0];
     jobs.push(ctxR.detail('explain', `tariff:${ctxR.meId}:${g}`).then((e) => { level = levelOf(e) ?? level; levelWeek = w; }).catch(() => { levelWeek = w; }));
   }
-  if (tab === 'routes') {
+  if (tab === 'routes' || (tab === 'goods' && expanded.size)) {
     if (force || flowsWeek !== w) jobs.push(ctxR.detail('overlay', 'flows', {}).then((f) => { flows = f; flowsWeek = w; }).catch((e) => { flows = { error: e.message }; flowsWeek = w; }));
     if (force || w - reasonWeek >= 4) jobs.push(ctxR.detail('reasons', null, { kinds: ['trade'], limit: 200 }).then((r) => { reasonMap = routeReasonMap(r); reasonWeek = w; }).catch(() => { reasonWeek = w; }));
   }
@@ -270,9 +350,10 @@ async function fetchFor(force = false) {
 function drawBody() {
   if (!el || !ctxR.store.snap) return;
   const { store, tables, me } = ctxR;
+  el.querySelector('.tr-sumbox').innerHTML = summaryHtml(store, tables, me, byGoodModel(store, tables, me));
   const body = el.querySelector('.tr-body');
   switch (tab) {
-    case 'goods': body.innerHTML = byGoodHtml(byGoodModel(store, tables, me), good); break;
+    case 'goods': body.innerHTML = `<p class="tr-note">${icon('info')}▶ opens a good's largest live routes; the round buttons set a tariff exception (a preview comes first).</p>${byGoodHtml(byGoodModel(store, tables, me), good, { expanded, flows, store, tables })}`; break;
     case 'routes': body.innerHTML = `<p class="tr-note">${icon('info')}The ${ROUTES_SHOWN} largest live routes by flow × landed cost. Row text: the traders' latest recorded move.</p>${routesHtml(store, tables, flows, reasonMap)}`; break;
     case 'tariff': body.innerHTML = tariffHtml(store, tables, me, level); break;
     case 'overrides': {   // only the list: the form is drawn once (drawTab) so a weekly update never wipes what was typed
@@ -310,6 +391,10 @@ function confirmDialog(pv, good, kind) {
 }
 
 function onClick(e) {
+  if (e.target.closest('[data-open]')) return;   // the shell opens linked panels (Back works)
+  const xp = e.target.closest('[data-exp]');
+  if (xp) { const g = xp.dataset.exp; if (expanded.has(g)) expanded.delete(g); else expanded.add(g); drawBody(); fetchFor(false); return; }
+  if (e.target.closest('[data-mk]')) { ctxR.open('market'); return; }
   const t = e.target.closest('[data-tab]');
   if (t) { tab = t.dataset.tab; note = ''; ctxR.bus.emit('open', { screen: 'trade', tab }); drawTab(); fetchFor(true); return; }
   const x = e.target.closest('[data-exc]');
@@ -347,9 +432,9 @@ export function mount(target, ctx) {
   el = target; ctxR = ctx; note = ''; flows = null; flowsWeek = -1; reasonWeek = -99;
   tab = TABS.some((x) => x.id === ctx.args?.tab) ? ctx.args.tab : (ctx.args?.good ? 'goods' : tab);
   good = ctx.args?.good ?? null;
-  el.innerHTML = `<section class="tr" data-screen="trade"><div class="tr-head"><h2>${icon('trade', { size: 20 })}Trade</h2>
-      <span class="tr-dim">${icon('flag')}${esc(nationName(ctx.tables, ctx.meId))}</span></div>
-    <div class="tr-tabs" role="tablist">${TABS.map((x) => `<button type="button" role="tab" data-tab="${x.id}">${icon(x.icon)}${esc(x.label)}${x.id === 'savings' || x.id === 'agreements' ? ` ${lockChip('not yet')}` : ''}</button>`).join('')}</div>
+  el.innerHTML = `<section class="tr" data-screen="trade">
+    <nav class="vtabs" role="tablist"><button type="button" role="tab" data-mk title="the goods market">Goods</button>${TABS.map((x) => `<button type="button" role="tab" data-tab="${x.id}"${x.id === 'savings' || x.id === 'agreements' ? ' title="not yet"' : ''}>${esc(x.label)}${x.id === 'savings' || x.id === 'agreements' ? ` ${icon('lock', { size: 12, label: 'not yet' })}` : ''}</button>`).join('')}</nav>
+    <div class="tr-sumbox"></div>
     <div class="tr-body"></div></section>`;
   el.addEventListener('click', onClick);
   if (ctx.store.snap) { drawTab(); fetchFor(true); }

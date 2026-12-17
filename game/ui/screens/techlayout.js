@@ -132,6 +132,84 @@ export function techStates({ rows, simIds = [], tech = null, me = 0, studying = 
 }
 
 /**
+ * layoutDown(rows, opts) -> { nodes, edges, eras: [{ decade, y, h }], width, height }: the V3-style downward tree for
+ * one branch (rows = that branch's techs). Rows of the tree = decades (a need inside the same decade puts the tech
+ * one tier lower); a tier wider than `perRow` wraps. Inside a tier the techs sit under the mean x of their needs
+ * (else at their strand's share of the width), spread so no two overlap. Edges: need bottom-centre -> tech top-centre.
+ * A need missing from `rows` (another branch) draws no edge.
+ */
+export function layoutDown(rows, opts = {}) {
+  const o = { perRow: 7, nodeW: 158, nodeH: 50, gapX: 14, gapY: 18, eraGap: 44, eraH: 26, padX: 18, padY: 10, ...opts };
+  const at = new Map(rows.map((r) => [r.id, r]));
+  const strands = [];
+  for (const r of rows) if (!strands.includes(r.strand ?? '')) strands.push(r.strand ?? '');
+  const decades = [...new Set(rows.map((r) => r.decade))].sort((a, b) => a - b);
+  const innerW = o.perRow * (o.nodeW + o.gapX) - o.gapX;
+  const width = innerW + 2 * o.padX;
+  const pos = new Map(), eras = [];
+  let y = o.padY;
+  for (const d of decades) {
+    const list = rows.filter((r) => r.decade === d);
+    // depth inside the decade (same-decade needs go first)
+    const depth = new Map();
+    const dep = (r, seen = new Set()) => {
+      if (depth.has(r.id)) return depth.get(r.id);
+      if (seen.has(r.id)) return 0;
+      seen.add(r.id);
+      let v = 0;
+      for (const n of r.needs ?? []) { const q = at.get(n); if (q && q.decade === d) v = Math.max(v, dep(q, seen) + 1); }
+      depth.set(r.id, v);
+      return v;
+    };
+    for (const r of list) dep(r);
+    const era = { decade: d, y, h: 0 };
+    y += o.eraH;
+    const maxDepth = Math.max(0, ...list.map((r) => depth.get(r.id)));
+    for (let k = 0; k <= maxDepth; k++) {
+      const tier = list.filter((r) => depth.get(r.id) === k);
+      const key = (r) => {
+        const xs = (r.needs ?? []).map((n) => pos.get(n)).filter(Boolean).map((p) => p.x + p.w / 2);
+        if (xs.length) return xs.reduce((a, b) => a + b, 0) / xs.length;
+        return o.padX + ((strands.indexOf(r.strand ?? '') + 0.5) / Math.max(1, strands.length)) * innerW;
+      };
+      const keyed = tier.map((r, i) => ({ r, k: key(r), i })).sort((a, b) => (a.k - b.k) || (a.i - b.i));
+      for (let s = 0; s < keyed.length; s += o.perRow) {
+        const chunk = keyed.slice(s, s + o.perRow);
+        const step = o.nodeW + o.gapX;
+        const xs = chunk.map((c) => c.k - o.nodeW / 2);
+        for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + step);
+        const right = o.padX + innerW - o.nodeW;
+        for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i], i === xs.length - 1 ? right : xs[i + 1] - step);
+        for (let i = 0; i < xs.length; i++) xs[i] = Math.max(xs[i], i === 0 ? o.padX : xs[i - 1] + step);
+        chunk.forEach((c, i) => pos.set(c.r.id, { id: c.r.id, x: Math.round(xs[i]), y, w: o.nodeW, h: o.nodeH, decade: d, tier: k, strand: c.r.strand ?? '' }));
+        y += o.nodeH + o.gapY;
+      }
+    }
+    era.h = y - era.y - o.gapY;
+    eras.push(era);
+    y += o.eraGap - o.gapY;
+  }
+  const nodes = rows.map((r) => pos.get(r.id));
+  const edges = [];
+  for (const r of rows) {
+    const b = pos.get(r.id);
+    for (const n of r.needs ?? []) {
+      const a = pos.get(n);
+      if (a) edges.push({ from: n, to: r.id, points: [[a.x + a.w / 2, a.y + a.h], [b.x + b.w / 2, b.y]] });
+    }
+  }
+  return { nodes, edges, eras, width, height: y - o.eraGap + o.gapY + o.padY };
+}
+
+/** edgeCurveDown(points) -> SVG path d: a vertical S-curve from the need's bottom to the tech's top. */
+export function edgeCurveDown(points) {
+  const [x1, y1] = points[0], [x2, y2] = points[points.length - 1];
+  const f = (v) => Math.round(v * 10) / 10;
+  const dy = Math.max(18, (y2 - y1) * 0.5);
+  return `M${f(x1)} ${f(y1)}C${f(x1)} ${f(y1 + dy)} ${f(x2)} ${f(y2 - dy)} ${f(x2)} ${f(y2)}`;
+}
+
+/**
  * edgeCurve(points) -> SVG path `d`: a smooth cubic bezier between an edge's first and last point (the drawn line;
  * the orthogonal `points` stay the layout's routing record). A same-decade edge (ends on the tech's right side) bows
  * out to the right and comes back.

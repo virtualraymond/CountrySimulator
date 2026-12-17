@@ -33,12 +33,268 @@
   ]
  },
  "totals": {
-  "images": 74,
-  "files": 248,
-  "bytes": 11339060,
-  "firstScreenBytes": 521012
+  "images": 165,
+  "files": 596,
+  "bytes": 16021804,
+  "firstScreenBytes": 3450840
  },
  "images": [
+  {
+   "id": "bn-bank",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-bank.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "0b70efdf7dcecaebee7bc320b476f9dbf73c5329d680610133b37a6928583f41",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-bank-640.webp",
+     "bytes": 8418,
+     "hash": "472bdf38a93c54773e9be54a32a97c53a785f98ebaf5da2275ad2062ed27e9a4"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-bank-1280.webp",
+     "bytes": 28758,
+     "hash": "96be710f8cb97d3cabed692b2e42a094bcb13977a8ec2bc3014ea198e8a87a92"
+    }
+   ]
+  },
+  {
+   "id": "bn-factory",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-factory.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "9bac9896bbf20c8388ff44988e7e1fb522facbefdd4de538e6fff1ab630d46b0",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-factory-640.webp",
+     "bytes": 10832,
+     "hash": "db5c7d88055aac64ee0809a63d021b93de538b0d88ad99eeef8adb5671c151ca"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-factory-1280.webp",
+     "bytes": 41032,
+     "hash": "0074d9a33c783a9f81a7d38bd5c55ef653b3a4c095591dd1f569a3414b660bc3"
+    }
+   ]
+  },
+  {
+   "id": "bn-harvest",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-harvest.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "73a952be9528610a720fcaf93f5c4b4c9af36de7137c2ebbba86a24e2296af78",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-harvest-640.webp",
+     "bytes": 5998,
+     "hash": "5e5a65cdc0d3a27336be539a6d3881abfc9365314edfef93ad91cbebab76f2db"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-harvest-1280.webp",
+     "bytes": 21824,
+     "hash": "8d354bb4018ee5543cab71d9b57e32171cc4ab4db366bd10289c751c7eab973e"
+    }
+   ]
+  },
+  {
+   "id": "bn-laboratory",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-laboratory.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "b62fad1983f28a9a0de7381d48f199f0ecab4e2bb5df9255d3552c393b31f3c2",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-laboratory-640.webp",
+     "bytes": 6874,
+     "hash": "e59b709246055c8e62a9ae9621facd092d93c4e313e740a73ba427f925b3f034"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-laboratory-1280.webp",
+     "bytes": 23266,
+     "hash": "e0a7aaffccc0d75b14f7c70ccc660b948d209f1ae0be68b4a85dd1ab790a73e0"
+    }
+   ]
+  },
+  {
+   "id": "bn-market",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-market.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "dfff07b547b162c98751165f173a5986a7e1061e179db47f1624ae23c4fbc2e2",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-market-640.webp",
+     "bytes": 11188,
+     "hash": "cf77e7b61c33becd2ff70cf745080c5ee2ae5a90ed5a87be14742653ab356bba"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-market-1280.webp",
+     "bytes": 41356,
+     "hash": "6141e64dfc6a7b462043d616023fbd644995b466cbcd16196daf88fee7fe25ae"
+    }
+   ]
+  },
+  {
+   "id": "bn-parliament",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-parliament.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "6c93d2617413dd2bcf080d7cc6aca23deef3ba20a75611f46d64637ee4440c95",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-parliament-640.webp",
+     "bytes": 8706,
+     "hash": "f0d6ad41b4e2f80ef68743e791c9b2ff7c3a7dd6921a8001ee64c50959e42f96"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-parliament-1280.webp",
+     "bytes": 29050,
+     "hash": "d06f8a018404fb105bbe43781a4602f97b646b5380d28f9e10653b049c761600"
+    }
+   ]
+  },
+  {
+   "id": "bn-port",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-port.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "b20c29c6a4675cc0da2aba8d4873f70448d93084fc4701bbad961e09eda61823",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-port-640.webp",
+     "bytes": 13856,
+     "hash": "82c962a8c2ab2806e245be24cad3a84dbf753c3a91c6f5e6cc0fe8d7d6840a1c"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-port-1280.webp",
+     "bytes": 55802,
+     "hash": "b8be070ef98782b2eadf43e149cb64e6f1dfa6b305842a2000e45fe5617fed2a"
+    }
+   ]
+  },
+  {
+   "id": "bn-workers",
+   "category": "banners",
+   "alpha": false,
+   "source": "banners/bn-workers.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "b1b16b8355b87a30b7a4e3c7a451b7241e24849ee964109414f1000bf9f60af6",
+   "settings": "223cf3dc65bfdde9",
+   "files": [
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 213,
+     "file": "banners/bn-workers-640.webp",
+     "bytes": 22466,
+     "hash": "a3423f8b77d925d0ce22c7e50bf2c57be091c6fe205759f112e635158e56980a"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1280,
+     "height": 427,
+     "file": "banners/bn-workers-1280.webp",
+     "bytes": 90324,
+     "hash": "84bbe21ec311e5aeea51c12af21c5b189f2a525c8c8bac4c93dd1536230a59dd"
+    }
+   ]
+  },
   {
    "id": "b-autos",
    "category": "buildings",
@@ -1290,6 +1546,106 @@
    ]
   },
   {
+   "id": "ig-exchange",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-exchange.png",
+   "sourceSize": [
+    1369,
+    1369
+   ],
+   "sourceHash": "e9e55d2e3c958ca6a4cc2780dae6dcee594b1acc472fe120fe6bc44eeba66a19",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-exchange-48.webp",
+     "bytes": 2262,
+     "hash": "3b2e6e74c2c47a49bfa7dbcf2828f0b54020a255de16cfa3fa26541699dc9f47"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-exchange-96.webp",
+     "bytes": 5934,
+     "hash": "72bf48239e3feebe63af2758e9ff235e0b73b1c8b93b05d940b1b268d25fcff8"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-exchange-128.webp",
+     "bytes": 8860,
+     "hash": "533ca9fa8cd99ad8a6e0657e6d8edba9bdf2ed8b5303799a27d710d4392461b9"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-exchange-256.webp",
+     "bytes": 22422,
+     "hash": "25cc81b3c4cd3742b16eb8f2453e9e65e85abe75e84ac9798757b7522a7db51d"
+    }
+   ]
+  },
+  {
+   "id": "ig-grange",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-grange.png",
+   "sourceSize": [
+    1379,
+    1379
+   ],
+   "sourceHash": "d39066b0c5ddbfe9b260d332fdb462996424feddf49b33677fbc1daa8441d583",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-grange-48.webp",
+     "bytes": 2338,
+     "hash": "d05b5c662ee3ecf033d0e84daa3690249dac969bb1d84e7a34000dcd18cb857d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-grange-96.webp",
+     "bytes": 6196,
+     "hash": "6e281923dd57ca137f70010518168aa30330cc64d6be043370885a631c0c835f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-grange-128.webp",
+     "bytes": 9632,
+     "hash": "dccdde0833d70cf7cf907b2bf51558c8a19ab0a7bf344ce438cf4f55c144fc08"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-grange-256.webp",
+     "bytes": 25168,
+     "hash": "c2767939fd71ad2b0d3e73d0ca9b12e9f9a449f18cc35082954882bcd4ccca8c"
+    }
+   ]
+  },
+  {
    "id": "ig-ind",
    "category": "emblems",
    "alpha": true,
@@ -1386,6 +1742,206 @@
      "file": "emblems/ig-land-256.webp",
      "bytes": 25888,
      "hash": "7474a8a28d6c123501236010da63fa62b6be3132e18c47008b91d7cc63fe1d68"
+    }
+   ]
+  },
+  {
+   "id": "ig-leagues",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-leagues.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "9fb1cfc16c14cc3f686a62b5c82e2f639ab7a9a89cc8a19b1b86e9694efb0002",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-leagues-48.webp",
+     "bytes": 2114,
+     "hash": "c5e426b5ef070c30b925c95e7a49bf57fc298924d44663e26e3f247d9e21d15f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-leagues-96.webp",
+     "bytes": 5568,
+     "hash": "d2b0371256c38ed51ab05ce1ab135a88b13b5231595f2ae481c65bd32a718ed4"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-leagues-128.webp",
+     "bytes": 8520,
+     "hash": "9c3d78aa55faded3df8711055548c54ff155c12eb58f5d461cc581c2862f78b2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-leagues-256.webp",
+     "bytes": 21788,
+     "hash": "9821fd80960f06dff274be7e9118419e0000b81bd1a99c5f1a0ce4b80c833036"
+    }
+   ]
+  },
+  {
+   "id": "ig-millmasters",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-millmasters.png",
+   "sourceSize": [
+    1373,
+    1373
+   ],
+   "sourceHash": "588df24b173ac76b497ec0ccbfec860805187e25dee6431266afa664daff707c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-millmasters-48.webp",
+     "bytes": 2162,
+     "hash": "8d25f48c1d0aff4b1176294f11b72fa14ab4a25e6fdf65222cf80f718e99752f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-millmasters-96.webp",
+     "bytes": 5648,
+     "hash": "33eda0785cd97a2b9062f55a31622200ff27c61fd871be7b325a05dd4811347b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-millmasters-128.webp",
+     "bytes": 8456,
+     "hash": "b96b7f218fc3bff42e25130584ec8d4d12a4bb870570f71c50064be91e1b52c2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-millmasters-256.webp",
+     "bytes": 21412,
+     "hash": "30bd6c4f4aa3bbaac04c6ef9da77e9445c65eb45c1df23f20c8c9bd79254bf80"
+    }
+   ]
+  },
+  {
+   "id": "ig-reform_clubs",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-reform_clubs.png",
+   "sourceSize": [
+    1372,
+    1372
+   ],
+   "sourceHash": "a2319aeb827953a23ed894434d964efbe24bfabb6d3c1b7f90b1a8781395e734",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-reform_clubs-48.webp",
+     "bytes": 2194,
+     "hash": "461be1072c8ea4968e28275e3e18ed69db315ae72f517dc03829d6c4781887d3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-reform_clubs-96.webp",
+     "bytes": 5828,
+     "hash": "9ebabc974861dcdeb85165d6cca5b9f611265200b8c8f0bcab675e3778a2c51b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-reform_clubs-128.webp",
+     "bytes": 8930,
+     "hash": "863a6a89ca76ae50f185d24fb0f7ff54ced814b8f52f1c09b7a57d1e7678e1e9"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-reform_clubs-256.webp",
+     "bytes": 22594,
+     "hash": "7530668d328f1a44691a796827d54d7ddd9a8c82162c7c5e68ea15ccd97a494e"
+    }
+   ]
+  },
+  {
+   "id": "ig-squires",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-squires.png",
+   "sourceSize": [
+    1385,
+    1385
+   ],
+   "sourceHash": "8e69681dc8481481c35d3cc8361ce6b1f497066d4d64a61901db1ac2983721b8",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-squires-48.webp",
+     "bytes": 2170,
+     "hash": "8a81d86dff133d0c5f5e531a834f8448e739a14972d0d271729a7a6532d6869e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-squires-96.webp",
+     "bytes": 5616,
+     "hash": "13ee16ca72a12d785a4b6dfcd04480c828e6aa9da11c20cc36c60704d6a7d00a"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-squires-128.webp",
+     "bytes": 8246,
+     "hash": "f9e4e1f66f6e206dcb555efbb86d5c1a760deca108e1fa5ca7d487e6bc04be2f"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-squires-256.webp",
+     "bytes": 20772,
+     "hash": "e910336d440422a5dcfebf0674557251c1266b11c2bdc364cb92b40d6106862d"
     }
    ]
   },
@@ -2988,6 +3544,3006 @@
    ]
   },
   {
+   "id": "law-banking-central_bank",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-banking-central_bank.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "14bafc357a8ca01837a1a8c2067744a91c7934e6df5e6d4b80c8b00f0cd2e20f",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-banking-central_bank-48.webp",
+     "bytes": 1586,
+     "hash": "3db9917d81f42057b2d0d7b17e4901d9a79c90720ca1504bebdedce8aa852d42"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-banking-central_bank-96.webp",
+     "bytes": 3774,
+     "hash": "10e20a37f749609c08088b17933960d0c96ffd8e72b5440590d27f2a65ad7fe9"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-banking-central_bank-128.webp",
+     "bytes": 5754,
+     "hash": "a9bd01e121422485160b964c31f787a3929813638394a2c5d7b0b86e2eb0d21c"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-banking-central_bank-256.webp",
+     "bytes": 14708,
+     "hash": "ce24ab3591ddbed00bdcf648e3e17f82796d17580a2c5412e6816d558a50247d"
+    }
+   ]
+  },
+  {
+   "id": "law-banking-chartered_banks",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-banking-chartered_banks.png",
+   "sourceSize": [
+    1386,
+    1386
+   ],
+   "sourceHash": "2dbda9d73dbadbb025b90a53b0ea7fe2331415d5fab54ef565bd6249af8331e0",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-banking-chartered_banks-48.webp",
+     "bytes": 1980,
+     "hash": "5cd120e444055dba824fa99befac9bd4395f73b15c91c7fbd5b83ba936c718a4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-banking-chartered_banks-96.webp",
+     "bytes": 4784,
+     "hash": "55a14938cc6009667b0f6c2cffea7633b846275a6c863ab387cb2876d66aeaf3"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-banking-chartered_banks-128.webp",
+     "bytes": 6964,
+     "hash": "373e1dce1046891240d3bec16878ff29e3bbb9a4a56ead173f7fb7e0c581aaef"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-banking-chartered_banks-256.webp",
+     "bytes": 17336,
+     "hash": "8afab66589c2d05a687efca4a64bc187e78734002aa08d50c6672e255ef791ab"
+    }
+   ]
+  },
+  {
+   "id": "law-banking-free_banking",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-banking-free_banking.png",
+   "sourceSize": [
+    1358,
+    1358
+   ],
+   "sourceHash": "e3806deedd04b6f45cd975e016de3effa8a442f3943725b84f87a6b0f000c12d",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-banking-free_banking-48.webp",
+     "bytes": 2148,
+     "hash": "5afc5d3dada2f1c19a94f0eda491aed2b550b5bfeb4f3459790cf3b60a02165e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-banking-free_banking-96.webp",
+     "bytes": 5762,
+     "hash": "f9ff49a8becd785e7166d48fb7d2afb705fb573bf84fc3a5050575a532dfc256"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-banking-free_banking-128.webp",
+     "bytes": 8858,
+     "hash": "6b49189c9913e33fbd454763262937b2a6a95889252a84d813854dd929034209"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-banking-free_banking-256.webp",
+     "bytes": 23762,
+     "hash": "ad84aa6506edd7f04d62aa039be836b426175b13d01a34569fc5c58a2a6b4fbe"
+    }
+   ]
+  },
+  {
+   "id": "law-banking-no_banking",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-banking-no_banking.png",
+   "sourceSize": [
+    1371,
+    1371
+   ],
+   "sourceHash": "1ae71b0302722d4bbd9e464e23740a15c848037d7eb1335d9fe2041b95f6364e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-banking-no_banking-48.webp",
+     "bytes": 2108,
+     "hash": "6386ae89b3aa874053d4fe195da35fe588919081ebd0fbe6cba46ae643409b09"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-banking-no_banking-96.webp",
+     "bytes": 5620,
+     "hash": "41b744461abb66904cab3638f5224c8e1c521abda815949986b28ce198ab44d6"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-banking-no_banking-128.webp",
+     "bytes": 8376,
+     "hash": "a11a94641b4007ddcdd9caa0ed3c1f4a75e578b3d1f094c6e0d344ec70f6e80d"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-banking-no_banking-256.webp",
+     "bytes": 23054,
+     "hash": "eda5c6b58e6c8c9d5f41d68f0c7b9d1e565f665057f9243e256201afc4c62ad8"
+    }
+   ]
+  },
+  {
+   "id": "law-combination-unions_banned",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-combination-unions_banned.png",
+   "sourceSize": [
+    1360,
+    1360
+   ],
+   "sourceHash": "83f6f79723812b505b0d3e9a8365671f2788f1e9cb6296765b6c082279a1f811",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-combination-unions_banned-48.webp",
+     "bytes": 2566,
+     "hash": "db9cd7a58cbfdc176d251f562ecd3f8356f61f2222f6f3b9cf4d00b154669705"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-combination-unions_banned-96.webp",
+     "bytes": 6758,
+     "hash": "f143bc04408ac29af3a604365f29df4eaa64f5be4c12633d35443adb06295daf"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-combination-unions_banned-128.webp",
+     "bytes": 10156,
+     "hash": "1cfd4cf71408f02d2e3ae9c879687f66b8f9d3595a36ae57616aebf30aaba342"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-combination-unions_banned-256.webp",
+     "bytes": 25458,
+     "hash": "b60b1d8a31ff082d78285e19522c83e406b6e3cd73b49ff3e75bad7bc9f268db"
+    }
+   ]
+  },
+  {
+   "id": "law-combination-unions_recognised",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-combination-unions_recognised.png",
+   "sourceSize": [
+    1371,
+    1371
+   ],
+   "sourceHash": "6d9d493756b4b87958cdee4cedef8ed98ea9494e1aec5d32978731a28fd5ca7e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-combination-unions_recognised-48.webp",
+     "bytes": 2098,
+     "hash": "cd3f235a97f8108fa9effcc2dd5de88fa6afdb4f9ebbcac1d5ceac8e3c574844"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-combination-unions_recognised-96.webp",
+     "bytes": 5290,
+     "hash": "f08b355c3a8e783a649d2b8645681fa1b669c7424f57bc25afc0fea4a72f748a"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-combination-unions_recognised-128.webp",
+     "bytes": 7734,
+     "hash": "d5730cf2f77a862b1958d7d7cfa333ec71d61bddbb81ec506eb929e7da97dde0"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-combination-unions_recognised-256.webp",
+     "bytes": 18582,
+     "hash": "ed84671fc505d851cda0e276b74153ecd84feb793e9969b524f2c7153167f57a"
+    }
+   ]
+  },
+  {
+   "id": "law-combination-unions_tolerated",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-combination-unions_tolerated.png",
+   "sourceSize": [
+    1371,
+    1371
+   ],
+   "sourceHash": "4a5062564f6990160e4997c8fe9683a81659197f7c605fac5a7a906a256376b4",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-combination-unions_tolerated-48.webp",
+     "bytes": 2836,
+     "hash": "4352be146de5f6c8d793eb2aa12194edde9428ec54e313f535a727ec66a9da54"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-combination-unions_tolerated-96.webp",
+     "bytes": 7530,
+     "hash": "389acd427dee5511fe0674f8bfbac5f4c1eed3a788a005302fa990d5c628a988"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-combination-unions_tolerated-128.webp",
+     "bytes": 11070,
+     "hash": "e10693ed6745adac9ccc734508e41a24ed52276755d57ab1ebc69e814556b2e7"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-combination-unions_tolerated-256.webp",
+     "bytes": 28480,
+     "hash": "95421ccea60af209584d6e9c15502ea5bcae28532a47a065b18fe58493ca1776"
+    }
+   ]
+  },
+  {
+   "id": "law-economic_system-market_economy",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-economic_system-market_economy.png",
+   "sourceSize": [
+    1370,
+    1370
+   ],
+   "sourceHash": "bf46e52f2b0e5f1eab0061824c37dae3329c9a42526b78c825dd5ffd153036ee",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-economic_system-market_economy-48.webp",
+     "bytes": 2804,
+     "hash": "06152e6e3ca8077affaa4440ca266d04446adfd07930bdfc1a0e6f1b96f03cc1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-economic_system-market_economy-96.webp",
+     "bytes": 7724,
+     "hash": "10482b685c1fba79a7ccef553e0d1788d368156b274e6d0075642b04f5a413b7"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-economic_system-market_economy-128.webp",
+     "bytes": 11644,
+     "hash": "59932b4d6a7d68922e2729995fb1b445133ceb4a3d519cd1d836939d6ed05d3d"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-economic_system-market_economy-256.webp",
+     "bytes": 29384,
+     "hash": "22890824f21907e0dbf2d46042fbaf2ec662349488807bf867bdde898e75e050"
+    }
+   ]
+  },
+  {
+   "id": "law-economic_system-mixed_economy",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-economic_system-mixed_economy.png",
+   "sourceSize": [
+    1335,
+    1335
+   ],
+   "sourceHash": "fcafb4c7eb64a7ecde1648427531349471b2ee25d0a3c5ade4270467d0716842",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-economic_system-mixed_economy-48.webp",
+     "bytes": 2240,
+     "hash": "0293f9d9c9bd2ad988d9fe185fb472eab70fce9e77e86ddd2bcd5423a9ae185f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-economic_system-mixed_economy-96.webp",
+     "bytes": 5468,
+     "hash": "4716fa411bc59f2d9c9bba8cb11d9eb0dbb314c9e67eea9c710e97e13d63ae50"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-economic_system-mixed_economy-128.webp",
+     "bytes": 7974,
+     "hash": "6b406bc62ef436183b47fc66ad977a8acba21438b044ae59dee63eeb8e084134"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-economic_system-mixed_economy-256.webp",
+     "bytes": 20312,
+     "hash": "cdc8a99c4a1588b24b71f29b2447268837736cd686214a1468e56099b7357fe2"
+    }
+   ]
+  },
+  {
+   "id": "law-economic_system-planned_economy",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-economic_system-planned_economy.png",
+   "sourceSize": [
+    1375,
+    1375
+   ],
+   "sourceHash": "56144c4973f72e8d65f3ceb5ac77424cedd8c11dcb044268ebd31deb49f235a7",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-economic_system-planned_economy-48.webp",
+     "bytes": 2086,
+     "hash": "61dc413df4e245c06c8d64083ae2d26d6067139239c93e7f24f08f3643e3d0b7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-economic_system-planned_economy-96.webp",
+     "bytes": 5022,
+     "hash": "36b31123fa56b8a15f5630beea173757a08c34c1342d0eed417edc8637dc881f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-economic_system-planned_economy-128.webp",
+     "bytes": 7414,
+     "hash": "503b063f75db80221d6bf88524bf98139a9fc8f5da01a94ed8a4d3ef9eb20d97"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-economic_system-planned_economy-256.webp",
+     "bytes": 19090,
+     "hash": "9636abee34ea7e8c36a5dc825d6ec3ced1d223d2b51623961028734e98d85c24"
+    }
+   ]
+  },
+  {
+   "id": "law-economic_system-traditional_order",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-economic_system-traditional_order.png",
+   "sourceSize": [
+    1334,
+    1334
+   ],
+   "sourceHash": "a61ff7b8f7a3a8ec9f2d245f6aee1c255b6db10ea6cda50c02b6b458b93f3a4b",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-economic_system-traditional_order-48.webp",
+     "bytes": 2182,
+     "hash": "ff45a073877ce25edacd17bbcf6894bcdcb2e4111b26dbcbfe39fc2baca07673"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-economic_system-traditional_order-96.webp",
+     "bytes": 5304,
+     "hash": "fe45ef6482d7df78594aaceefb9b7e1454bc2b373e350aa489eaa54c5268d975"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-economic_system-traditional_order-128.webp",
+     "bytes": 7708,
+     "hash": "ef92dd28300db1de68d4c86743434541f83b9170463a5dd8a333b1804d14e658"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-economic_system-traditional_order-256.webp",
+     "bytes": 19736,
+     "hash": "284426bb5c89f96c7a2410daf05f19f3b9bb5f7b50e3a1e2976a7143e0dac942"
+    }
+   ]
+  },
+  {
+   "id": "law-education-board_schools",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-education-board_schools.png",
+   "sourceSize": [
+    1386,
+    1386
+   ],
+   "sourceHash": "60dacc637efe90d576e2023c51bc4201946e6835f4165be79887c1e5c4cd3c07",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-education-board_schools-48.webp",
+     "bytes": 2100,
+     "hash": "7097ea61a381a40a4d836044385637c68ca641bafc431d042ebaf115612d58d7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-education-board_schools-96.webp",
+     "bytes": 5160,
+     "hash": "1298395d609ecd5cc622a0bad8a42f1a60a5e5699631a60cc31493d5465a5a3d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-education-board_schools-128.webp",
+     "bytes": 7554,
+     "hash": "53ea7e9887849c81be7f55086eb5bebc9d49f8f55ba15c6017124580da8b4523"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-education-board_schools-256.webp",
+     "bytes": 19538,
+     "hash": "5e0d88f7b647eb34a202f75a1e074b74cdd90ebc191a353971af2d776a7db122"
+    }
+   ]
+  },
+  {
+   "id": "law-education-compulsory_schooling",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-education-compulsory_schooling.png",
+   "sourceSize": [
+    1382,
+    1382
+   ],
+   "sourceHash": "5f0a4bde40e65d19ea792e4026b29da7835d31702da0f79a8ca7ddbe682343cb",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-education-compulsory_schooling-48.webp",
+     "bytes": 2224,
+     "hash": "235161f33ec4a75b92cf1ae399927ef08b91dc0d30cc84cc4130e5ad18ba7eeb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-education-compulsory_schooling-96.webp",
+     "bytes": 5698,
+     "hash": "056f9306bf378ee521e9532112ef9d78273e4fbff37741a0d1de67ba399b4c53"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-education-compulsory_schooling-128.webp",
+     "bytes": 8438,
+     "hash": "40f98c0a70b2f8894cfc4a519625183a026d79c1232641ed2e7059c72908ba8f"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-education-compulsory_schooling-256.webp",
+     "bytes": 21430,
+     "hash": "472e1270b8bde44661a10394b350e8e99fcc39e66bebb146830a5aa667710454"
+    }
+   ]
+  },
+  {
+   "id": "law-education-no_public_schools",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-education-no_public_schools.png",
+   "sourceSize": [
+    1389,
+    1389
+   ],
+   "sourceHash": "756052aedaacdfd51e474fb07af3d56a009a38e4d9c9450fbc655bfcd33ea1f0",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-education-no_public_schools-48.webp",
+     "bytes": 2004,
+     "hash": "16414ef5c624561b852abd0233c9e45e197b73d68eef73bbc18b45aea5f31894"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-education-no_public_schools-96.webp",
+     "bytes": 4892,
+     "hash": "2ca519f5dc210821930e8053312e975fc21668ea1cdfd3cab23e8c07338ccbee"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-education-no_public_schools-128.webp",
+     "bytes": 6980,
+     "hash": "4301a20dfb26c45bd1106f8f6a887d87372bf4592ac9bf1b674290b56c871707"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-education-no_public_schools-256.webp",
+     "bytes": 18088,
+     "hash": "3d54444d4c6eff509da558e8c60dadad85825b524692f364e1590cbefade7957"
+    }
+   ]
+  },
+  {
+   "id": "law-education-parish_schools",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-education-parish_schools.png",
+   "sourceSize": [
+    1378,
+    1378
+   ],
+   "sourceHash": "7bd864996571eafdfb98d1773c72f86d791730d6015d439a130c3bf6e9684ea4",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-education-parish_schools-48.webp",
+     "bytes": 1836,
+     "hash": "ff847f9ceef67c2cf09be463b1bbb64cb8a319af88b3afee8c314d96f769e4b4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-education-parish_schools-96.webp",
+     "bytes": 4416,
+     "hash": "19b1406d6250ef3bb61d1b6170013bfcaa521b174dc61dd3981809d753c6e4b1"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-education-parish_schools-128.webp",
+     "bytes": 6774,
+     "hash": "95918c308fdb1c41d9c76c855c6df50437364056c10e7789f58be559132235d2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-education-parish_schools-256.webp",
+     "bytes": 17084,
+     "hash": "fbb45533e49f38c831f0e68e356df770e19ace02c2c76acd634f79ea21f9599b"
+    }
+   ]
+  },
+  {
+   "id": "law-factory_smoke-nuisance_laws",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-factory_smoke-nuisance_laws.png",
+   "sourceSize": [
+    1311,
+    1311
+   ],
+   "sourceHash": "51f8f9367594c77d78233037c62dd04083ed9c262015d462e78c880f729ac87a",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-factory_smoke-nuisance_laws-48.webp",
+     "bytes": 2124,
+     "hash": "c17a191f9457d3c04478fdb8e929ffe5b70486a6a972812d9716dd859b457637"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-factory_smoke-nuisance_laws-96.webp",
+     "bytes": 4974,
+     "hash": "2f4fb6a1924b9a8180328888a8a345adacce3fa4f76c209696912623a60aac19"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-factory_smoke-nuisance_laws-128.webp",
+     "bytes": 7448,
+     "hash": "d9cebdc031ff7034e4961cc8a141d3ddef687256f5e4d947f74ebfc407118234"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-factory_smoke-nuisance_laws-256.webp",
+     "bytes": 18104,
+     "hash": "19253ea827390b664db642d6163a8d5bfac48dff2a6b1e6145c26a4bb356e857"
+    }
+   ]
+  },
+  {
+   "id": "law-factory_smoke-smoke_abatement",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-factory_smoke-smoke_abatement.png",
+   "sourceSize": [
+    1232,
+    1232
+   ],
+   "sourceHash": "41cb9be80a3514894c41fc1e291f909539ec69b90480d504f9f29bc8eff30804",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-factory_smoke-smoke_abatement-48.webp",
+     "bytes": 2620,
+     "hash": "a81f41021ae888c291365bf927e57fdb7086bc7984705866fa7f9d23c28d2b0d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-factory_smoke-smoke_abatement-96.webp",
+     "bytes": 6800,
+     "hash": "19e514890792b0c5ff549338f23e60ffa8c7d0ab93648eadb9457412b6714b43"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-factory_smoke-smoke_abatement-128.webp",
+     "bytes": 10180,
+     "hash": "4d73d57b943cb492e49869706ab300de71d97b7824cf0f7f25ee670dfd4bdc52"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-factory_smoke-smoke_abatement-256.webp",
+     "bytes": 27202,
+     "hash": "d9ab70f1d43a33eeec68a29153a8986383153dd3d6a95e8187fb2fb6dbe8ec45"
+    }
+   ]
+  },
+  {
+   "id": "law-factory_smoke-unchecked",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-factory_smoke-unchecked.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "2a3f57487f1e2b85fe7fbf6ed66e60ff9621c89281e46a0fe01ca969b85bb497",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-factory_smoke-unchecked-48.webp",
+     "bytes": 1906,
+     "hash": "3a15b56f61794328bb664b1831727c2384c3fc1f022dcd0b579d099d74e3eaab"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-factory_smoke-unchecked-96.webp",
+     "bytes": 4750,
+     "hash": "5f7a89165dc2640b38e2ee7a08363afd4850c3a3520230a9f21a017b1de8156d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-factory_smoke-unchecked-128.webp",
+     "bytes": 7040,
+     "hash": "90e234ac93e67019702e06ae4aa66e4c3a56aab7e8713429c5e2373c345edfbb"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-factory_smoke-unchecked-256.webp",
+     "bytes": 17992,
+     "hash": "1211af521bb502c31d5a13750a5810487655f53e92a3fb9e73bc5884e8590d04"
+    }
+   ]
+  },
+  {
+   "id": "law-franchise-broad_franchise",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-franchise-broad_franchise.png",
+   "sourceSize": [
+    1397,
+    1397
+   ],
+   "sourceHash": "32279fc1539b8cadd2c57c3bae6fba1162bba5bfd2e6ee2d8c681c5ca6e9d253",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-franchise-broad_franchise-48.webp",
+     "bytes": 2290,
+     "hash": "fe5e81db6995e4881bc769c6de6a27ec092d392f3908fc52f7079d402985cbc9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-franchise-broad_franchise-96.webp",
+     "bytes": 5650,
+     "hash": "f4fc24609b30bb3de51ea9ab497008b801339b8a44e65813a3d01e15a998cc95"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-franchise-broad_franchise-128.webp",
+     "bytes": 8270,
+     "hash": "b3d6eecf4e32ac83d0ca99e0a9ce68e20635f7be5da3074495fe79f8dca7facf"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-franchise-broad_franchise-256.webp",
+     "bytes": 20452,
+     "hash": "80ade7866f1f3a84ba54d89235341dc0ac0a03023518b8f9a515533bae88be0a"
+    }
+   ]
+  },
+  {
+   "id": "law-franchise-crown_council",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-franchise-crown_council.png",
+   "sourceSize": [
+    1367,
+    1367
+   ],
+   "sourceHash": "f2218852c3f74abe690721e353d4a6f430c1f2cbf814c77f42372983892357ef",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-franchise-crown_council-48.webp",
+     "bytes": 2378,
+     "hash": "d231cf6b8d6173e32caecbb70feb0134f85344d4f55ef201dc9900dbea3a2020"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-franchise-crown_council-96.webp",
+     "bytes": 5724,
+     "hash": "8d683e8dae55fe600d7c487e6d5ba811c05943ac8a3655c8896fad20e523a977"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-franchise-crown_council-128.webp",
+     "bytes": 8496,
+     "hash": "62a545e0b9cc63e409344549493d73245e71b9fa80859bd089a80ed5b393d2be"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-franchise-crown_council-256.webp",
+     "bytes": 21930,
+     "hash": "fedb217a2359b070c53ee151b1f68ab0fbd4c590ab958452f7ae53f6b914c686"
+    }
+   ]
+  },
+  {
+   "id": "law-franchise-property_franchise",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-franchise-property_franchise.png",
+   "sourceSize": [
+    1344,
+    1344
+   ],
+   "sourceHash": "f7a06fac907a2b60c259eb978474729e439c5a64f3a2506adf64c40cdcc1eca5",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-franchise-property_franchise-48.webp",
+     "bytes": 1890,
+     "hash": "59124725b0530e4a8e76bbef0a828970898973ff8fb39591edee430c6b41e91a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-franchise-property_franchise-96.webp",
+     "bytes": 4646,
+     "hash": "d5d00b1d845737f18d22d3fabca21b45f9834058506a75637771012f2415220f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-franchise-property_franchise-128.webp",
+     "bytes": 6788,
+     "hash": "a2a20eadbc5cf70da6102518ab4c16fd248e2364b62c7d35cb2c666628cfaf86"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-franchise-property_franchise-256.webp",
+     "bytes": 17084,
+     "hash": "5de261ea9c14b732111135e49821094e1a11f98e40546fce4b8aad4b135b9574"
+    }
+   ]
+  },
+  {
+   "id": "law-housing-building_codes",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-housing-building_codes.png",
+   "sourceSize": [
+    1372,
+    1372
+   ],
+   "sourceHash": "d97d47cf8c4287eb4d8969eea37ae1b3400f6c16f9912fb0566afb6bd356efeb",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-housing-building_codes-48.webp",
+     "bytes": 2210,
+     "hash": "15819f27688c6ddec4c39d8920f31c956b11e67b586e5723bcf7cd68c9792c84"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-housing-building_codes-96.webp",
+     "bytes": 5928,
+     "hash": "89b3810d9ce3125cd1e95604646c2ab39fcb4f49c9e425778a5fd362da21c67f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-housing-building_codes-128.webp",
+     "bytes": 9030,
+     "hash": "b46f85cdb107e5103d73da99feb938c45b42e055b102bbe726acce5688a6597d"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-housing-building_codes-256.webp",
+     "bytes": 24036,
+     "hash": "b2c7cda2cee4582e9970fd897667059866d28633916784e5b6f5160d2a5d67a3"
+    }
+   ]
+  },
+  {
+   "id": "law-housing-no_housing_rules",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-housing-no_housing_rules.png",
+   "sourceSize": [
+    1384,
+    1384
+   ],
+   "sourceHash": "57519466207258a294524fc4bd6e88d56f0ce2aac249e7d3f8130f8c1baf6ba0",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-housing-no_housing_rules-48.webp",
+     "bytes": 2008,
+     "hash": "847f61756c19e3a575a807afffd97bb27a34449f6c6a2c461629e097e1bc862a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-housing-no_housing_rules-96.webp",
+     "bytes": 4922,
+     "hash": "90509365aa49b5bffc385dd6b51fc2c2822da678981e755a9ea2b59bcb09b00f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-housing-no_housing_rules-128.webp",
+     "bytes": 7644,
+     "hash": "f76e9b8e297426e93e5db89e29f59d29524e342e4f41a9c198d6341cb170e105"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-housing-no_housing_rules-256.webp",
+     "bytes": 22128,
+     "hash": "3f689899c822432a6e4a8e6add6c4b3a2226f000d26b744459dd71fc96365967"
+    }
+   ]
+  },
+  {
+   "id": "law-housing-public_housing",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-housing-public_housing.png",
+   "sourceSize": [
+    1337,
+    1337
+   ],
+   "sourceHash": "34550c7e8580b315f08098e0739bd886a85ee17503203f51ceabfb89b154390c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-housing-public_housing-48.webp",
+     "bytes": 2236,
+     "hash": "9ec48f0eb7d9e6c69f3292c001c82a66a42980f5b1baf5843638a7cfc5022982"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-housing-public_housing-96.webp",
+     "bytes": 5796,
+     "hash": "ca840a74b2fb801654068e6f23a5cd4f8e374c36dd008b9c25892ffa56696589"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-housing-public_housing-128.webp",
+     "bytes": 8864,
+     "hash": "3b095e9245f352a9f42f7f44102b51905d1f3f67b22482cf7f953833abaface8"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-housing-public_housing-256.webp",
+     "bytes": 22702,
+     "hash": "3c7c4c0a9d009e028e785ea03a37d91f5ce6c9d462aee43554f0cb0a327522d1"
+    }
+   ]
+  },
+  {
+   "id": "law-housing-rent_controls",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-housing-rent_controls.png",
+   "sourceSize": [
+    1371,
+    1371
+   ],
+   "sourceHash": "beb097b323d276be697cf23818545f276281495cb955f02c663eb7fd6006d483",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-housing-rent_controls-48.webp",
+     "bytes": 2532,
+     "hash": "87de6894c37e27aa155826946272fa682dc9c400a8c10a6d75904b744a199a7a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-housing-rent_controls-96.webp",
+     "bytes": 6200,
+     "hash": "0a42d81586150896d23217a405e45759052e8771fa9528e7bd5e91620fa38ed9"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-housing-rent_controls-128.webp",
+     "bytes": 8946,
+     "hash": "e204872bb4306498ab2d064e0a009b1bdc7cf830ffb146b1f0d6c924b694b3f0"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-housing-rent_controls-256.webp",
+     "bytes": 22428,
+     "hash": "cd21e3d5ae8a9395a0706aa82e2fa55ff422fc87408f81936320153c6ebbcc3e"
+    }
+   ]
+  },
+  {
+   "id": "law-immigration-assisted_passage",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-immigration-assisted_passage.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "7132b8164700d0efa10ce0598b909b8b93c633ed1f7a3e663b2c15a7743f804d",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-immigration-assisted_passage-48.webp",
+     "bytes": 2096,
+     "hash": "bc45c6ec4c68360a3e18c2ae45553d8617c69e90f75ea678b5baef5b46cc093d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-immigration-assisted_passage-96.webp",
+     "bytes": 5472,
+     "hash": "f23898a963f409e778453b7b5599a2d6718cf41dd00324531c13d2198cb5cdc1"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-immigration-assisted_passage-128.webp",
+     "bytes": 8290,
+     "hash": "52983b98456ff386f62f0781d522d11f4d85615728e6e193ab6a05b8ce9f1d66"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-immigration-assisted_passage-256.webp",
+     "bytes": 22206,
+     "hash": "867ea123e01521b44f8a13916ffe00024ca0fac3b2ba18a6de862be9e48a0f82"
+    }
+   ]
+  },
+  {
+   "id": "law-immigration-closed",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-immigration-closed.png",
+   "sourceSize": [
+    1392,
+    1392
+   ],
+   "sourceHash": "8dc988c7ac17c546122aab4391344c02dbd31ba44a6f931dbe8214b2b8df66e8",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-immigration-closed-48.webp",
+     "bytes": 2602,
+     "hash": "7d8354c2a381042ced716e241324923346f006fd9645fce3338dbd4332be9fba"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-immigration-closed-96.webp",
+     "bytes": 7354,
+     "hash": "cd0e7eb25a4bc31d9f876be70d2292c53a83f6c487fc50dd4de9238fc310c56c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-immigration-closed-128.webp",
+     "bytes": 11276,
+     "hash": "feac838acf176e42592ea0c6c2ec3135c92358917a81fe9f5fe7b6c3519d81f2"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-immigration-closed-256.webp",
+     "bytes": 30858,
+     "hash": "39b29c3acfd2ace01673230cf04c92d825814a630828586e82f9950df23cbd96"
+    }
+   ]
+  },
+  {
+   "id": "law-immigration-open_door",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-immigration-open_door.png",
+   "sourceSize": [
+    1352,
+    1352
+   ],
+   "sourceHash": "a67dd16cb2e9053cc6b35cb5cc9f5f1dfccac2f5dd5633ac46d0e15a475ebc99",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-immigration-open_door-48.webp",
+     "bytes": 2276,
+     "hash": "cfcbddf43114c415409546b4993ecd49a17aa0e34f3032fee0dabab4a52bf8e0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-immigration-open_door-96.webp",
+     "bytes": 5786,
+     "hash": "1871463b3fcfaf18c87e383f9f870e782cb8ff4ceb2231af87d8b084c45b8644"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-immigration-open_door-128.webp",
+     "bytes": 8580,
+     "hash": "ee6e1578e84ee4e0d4a180a47ba00669d35c51b36346bf0ab8d097fbe62e74c4"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-immigration-open_door-256.webp",
+     "bytes": 22356,
+     "hash": "9e88c8b1f939201ed235d3cdb7e3c891a90882974e352a6fda22845bc9c1b353"
+    }
+   ]
+  },
+  {
+   "id": "law-immigration-passports_and_quotas",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-immigration-passports_and_quotas.png",
+   "sourceSize": [
+    1358,
+    1358
+   ],
+   "sourceHash": "f3ece0aa1888376e190f6cf815e73aeb0b4677dcf8001841971ecd564455da56",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-immigration-passports_and_quotas-48.webp",
+     "bytes": 2112,
+     "hash": "877e2711b1a109a7c289ccbde8106ed4ac292ee5646246adc06541c44bf1e7c1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-immigration-passports_and_quotas-96.webp",
+     "bytes": 5400,
+     "hash": "9027a8ee4c6b724d96d318754383b009cbbcd61327bde990366ec5e50cd6704e"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-immigration-passports_and_quotas-128.webp",
+     "bytes": 7922,
+     "hash": "e72f559bdf86784479486da87f1dcd2b5af13ad3989c81b0ccebffd6ad2c5e9e"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-immigration-passports_and_quotas-256.webp",
+     "bytes": 20896,
+     "hash": "b81432fd31d814eb96c78ed972d51cb08a94d4ad2562dbcc557f1478a91969bc"
+    }
+   ]
+  },
+  {
+   "id": "law-land_tenure-bonded_tenancy",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-land_tenure-bonded_tenancy.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "f8506b0c5ada7f8bf046dd0721420181fc8db5b73f044bf71c5497328a70ac45",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-land_tenure-bonded_tenancy-48.webp",
+     "bytes": 2118,
+     "hash": "c6790587a1cd4b893548367d13c4627cc1e02a3ca079c0bd4c37ad6d01c635ed"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-land_tenure-bonded_tenancy-96.webp",
+     "bytes": 5118,
+     "hash": "661ef1cbb99e6d586ff3d02a36412ec89d031cb946919544a08d9dc26796efe9"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-land_tenure-bonded_tenancy-128.webp",
+     "bytes": 7548,
+     "hash": "d4c0e4bf34b719f5fd79409ab89ebc46dc1b3d866e5c98feda4da5cde947f523"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-land_tenure-bonded_tenancy-256.webp",
+     "bytes": 18774,
+     "hash": "b6f1dc2318f9f41da63a23fb82ab3013023a838b1d03be6252daf93f49bb80f4"
+    }
+   ]
+  },
+  {
+   "id": "law-land_tenure-common_land",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-land_tenure-common_land.png",
+   "sourceSize": [
+    1364,
+    1364
+   ],
+   "sourceHash": "1cebe11ea65c629709c07752d48bb16d32f000dec4e94c5a1205e4e4fd902e99",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-land_tenure-common_land-48.webp",
+     "bytes": 2420,
+     "hash": "baeb698473630b0c8efc8c4f125dee44f7507ce1bf0d64833caec0bae1c3d003"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-land_tenure-common_land-96.webp",
+     "bytes": 6332,
+     "hash": "e477e02f40b6d8900691561cd04c576f306b454df7695279b84ed892fab4bf5d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-land_tenure-common_land-128.webp",
+     "bytes": 9518,
+     "hash": "51c355ff791eb0b7ad1bad969336115bb4d36ee0a338e8d063026c78457861da"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-land_tenure-common_land-256.webp",
+     "bytes": 25536,
+     "hash": "242a4e8b73d4494dc1d37ec62b8476e18c35993669705372942773f7605ceb10"
+    }
+   ]
+  },
+  {
+   "id": "law-land_tenure-estates_enclosure",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-land_tenure-estates_enclosure.png",
+   "sourceSize": [
+    1322,
+    1322
+   ],
+   "sourceHash": "fc86e3b5c3ff709479ca3bdcca6afd4b97a14e9e6ef67b4995089260fc78a56e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-land_tenure-estates_enclosure-48.webp",
+     "bytes": 2072,
+     "hash": "2325630f209753cb927c0b781743c98fac43fdeb984e4bedec4a34f43809cbc1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-land_tenure-estates_enclosure-96.webp",
+     "bytes": 5494,
+     "hash": "bc242fed25bb1343a3f25172f123d8c966d419533ce0ece295700a6e2f7793a8"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-land_tenure-estates_enclosure-128.webp",
+     "bytes": 8400,
+     "hash": "af5d72a36b321313c050ab5f6760a9160f0322e929b4da4c40b5440af9654688"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-land_tenure-estates_enclosure-256.webp",
+     "bytes": 25218,
+     "hash": "cc8d4382828dd93e5e8c7aa9debfdf38da251d50a63a66aee267aba0edbabd1a"
+    }
+   ]
+  },
+  {
+   "id": "law-land_tenure-settlers_grants",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-land_tenure-settlers_grants.png",
+   "sourceSize": [
+    1369,
+    1369
+   ],
+   "sourceHash": "5b374161ad821a065276ce31616ef55bfea140e7b844df5773f10ca64eece7d9",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-land_tenure-settlers_grants-48.webp",
+     "bytes": 2450,
+     "hash": "9a34c76a84984834bac15d32178d5f4913c0cc04f05ec448780fda49ff84d1e4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-land_tenure-settlers_grants-96.webp",
+     "bytes": 6200,
+     "hash": "5af7cbeacb607f9a909f5ba34998141af02e51f9f7504726f4c1b3367a40f4a4"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-land_tenure-settlers_grants-128.webp",
+     "bytes": 9268,
+     "hash": "9d3923cccdc64e629a96a41a5e934557d66ff1aed011753865cd0405ec4f311f"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-land_tenure-settlers_grants-256.webp",
+     "bytes": 23176,
+     "hash": "ae055099b6d1183a0e8f63324bbb77a9409c871840a275774ecf4ccb64968960"
+    }
+   ]
+  },
+  {
+   "id": "law-monetary_standard-bimetallic",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-monetary_standard-bimetallic.png",
+   "sourceSize": [
+    1404,
+    1404
+   ],
+   "sourceHash": "d907376ff3e91db72028a94dcaec82e3f65f494db49eb04b16cad9a8bdadb889",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-monetary_standard-bimetallic-48.webp",
+     "bytes": 2378,
+     "hash": "2b6bdb25df795822bda2386f907f90e7fc8d2d155e4d43ed3d38e2a03cc495b0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-monetary_standard-bimetallic-96.webp",
+     "bytes": 6036,
+     "hash": "f5f2be598857ea20638b510112bb62a5dce62469250071751c70554bcbe0d28b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-monetary_standard-bimetallic-128.webp",
+     "bytes": 8846,
+     "hash": "559881e83b79d2b25a0d7511e8794e6400bc27d067a6114a7a5a3ae0649588b6"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-monetary_standard-bimetallic-256.webp",
+     "bytes": 21984,
+     "hash": "23de7b9842d96996c7c7621deaf13f8d3ff57028ac29cc33bc4a30cfb580a97b"
+    }
+   ]
+  },
+  {
+   "id": "law-monetary_standard-gold_standard",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-monetary_standard-gold_standard.png",
+   "sourceSize": [
+    1369,
+    1369
+   ],
+   "sourceHash": "ab74ea6f259e104f1354327b4a4434c71cd23deb15021a4d6449ef5ca54ebe00",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-monetary_standard-gold_standard-48.webp",
+     "bytes": 2262,
+     "hash": "9a272405896bfb40423501265f3b3ea850db3738713629a8bca55a1b140d30de"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-monetary_standard-gold_standard-96.webp",
+     "bytes": 5706,
+     "hash": "e2f7c200164bd80a044efc447057473eeb5e8c511cfb2a6ecad7d0d31e6a3b25"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-monetary_standard-gold_standard-128.webp",
+     "bytes": 8390,
+     "hash": "f027211dc9e1b9b5200bf72b5163a096d9616df9f8d495b589818474d30b1372"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-monetary_standard-gold_standard-256.webp",
+     "bytes": 21228,
+     "hash": "e1c42fe964475c334ea6f580060cafe3264823df2bd293452865ecc79d33ecfa"
+    }
+   ]
+  },
+  {
+   "id": "law-monetary_standard-paper_money",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-monetary_standard-paper_money.png",
+   "sourceSize": [
+    1372,
+    1372
+   ],
+   "sourceHash": "f29d0d640b060681147655e8a3fcfbb0f3f06daebc28906a87357848b35778c7",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-monetary_standard-paper_money-48.webp",
+     "bytes": 2112,
+     "hash": "84d0f7a7960051cb19faff83eb8bcbb95827d6ba8b3ebd84cfa6a5222fed5d46"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-monetary_standard-paper_money-96.webp",
+     "bytes": 5286,
+     "hash": "18fa08a386ad06c43524549264cb553e7336c7f150fdef5a51cab7f4d7df4fae"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-monetary_standard-paper_money-128.webp",
+     "bytes": 7786,
+     "hash": "d17b080ff0666aea2c5f8a16125a4400cae578856e5a9f03c9bf2aa1d2626af6"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-monetary_standard-paper_money-256.webp",
+     "bytes": 21320,
+     "hash": "5a5b55726d9dcac806bfe30dcf12f5c87eff937be9f8d1f8f94ec6386c540521"
+    }
+   ]
+  },
+  {
+   "id": "law-monetary_standard-silver",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-monetary_standard-silver.png",
+   "sourceSize": [
+    1370,
+    1370
+   ],
+   "sourceHash": "181bdca6ddd49453614b9bfc0c37eeed91e52fc9bdeda98d4d7047dfff4a2be3",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-monetary_standard-silver-48.webp",
+     "bytes": 1938,
+     "hash": "5958c1df9a5f4234d50cfcf0467cabb27f55789856af025dbd72177ae95faf2f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-monetary_standard-silver-96.webp",
+     "bytes": 4704,
+     "hash": "4c6dabcbdc1d6503d9355b6c401f89b954dbc3be0c31492c0f492b64859b7a32"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-monetary_standard-silver-128.webp",
+     "bytes": 7054,
+     "hash": "7f469d82c99e8a59288b13f7ecdd645cd048526fece8483c69665427dec5746a"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-monetary_standard-silver-256.webp",
+     "bytes": 16740,
+     "hash": "1b8c74d546a5ad783c554529d6bce7d2448c42a60d9b3f3c809ea3500ab7474e"
+    }
+   ]
+  },
+  {
+   "id": "law-movement-free_movement",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-movement-free_movement.png",
+   "sourceSize": [
+    1382,
+    1382
+   ],
+   "sourceHash": "a796846db929edd2450d67f96c5bcdd0b1cac1fdae226351f5428eb0be96bd3a",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-movement-free_movement-48.webp",
+     "bytes": 2408,
+     "hash": "a05ce29fa6774fc0b873e54b0539fceedbef6c485f0c9a99e568ed4121ddcd43"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-movement-free_movement-96.webp",
+     "bytes": 6006,
+     "hash": "1848507b6ff8d3f734597b91ea6ae9925cfa11810d7e2c35548d2cb63edb2857"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-movement-free_movement-128.webp",
+     "bytes": 8576,
+     "hash": "ec57e4088660dbc19f9dd491fef1e99ef1b867f7a444bcb830d654f3b6b9642b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-movement-free_movement-256.webp",
+     "bytes": 21586,
+     "hash": "f702d7bf9aa00a4718121911888fde55f89b579893604cc6c99d24fe8f1aa9a7"
+    }
+   ]
+  },
+  {
+   "id": "law-movement-internal_passports",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-movement-internal_passports.png",
+   "sourceSize": [
+    1378,
+    1378
+   ],
+   "sourceHash": "9a803c24ffde6848d6f5a4448bb961237051c2a20ab1be52cb1cc9196783e9eb",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-movement-internal_passports-48.webp",
+     "bytes": 1878,
+     "hash": "a870f907e341f48557b151c7578d5e89a61b2ca4150339697c42454e932724fa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-movement-internal_passports-96.webp",
+     "bytes": 4562,
+     "hash": "ea0fb714253afe2845e81e4d97b9a5139ee44ecdcba3108dfb752da89f0aeef5"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-movement-internal_passports-128.webp",
+     "bytes": 6624,
+     "hash": "b611948b122d62da14e76ba417dcf4ebf0d7e0fdf2eeb2df932b4a0a44809b22"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-movement-internal_passports-256.webp",
+     "bytes": 17150,
+     "hash": "3df2d392cfe0acaa5ee7ecaaa3d0a29d2a00087cfcf74401f1aa69a7b28a359b"
+    }
+   ]
+  },
+  {
+   "id": "law-movement-tied_to_the_land",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-movement-tied_to_the_land.png",
+   "sourceSize": [
+    1363,
+    1363
+   ],
+   "sourceHash": "9a04ab7be74993b21c0d602a50344ec0f564515f8b30b609f5a45248524db548",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-movement-tied_to_the_land-48.webp",
+     "bytes": 2306,
+     "hash": "f4816f28e0f6795ac2ad0bfd41e1bd8f3d0726598ed72b4140732878e4b5dcfb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-movement-tied_to_the_land-96.webp",
+     "bytes": 5824,
+     "hash": "045cda3ba8322f24964c89bbde8cb245e9a09e24aafdb9ceaea7974274ada190"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-movement-tied_to_the_land-128.webp",
+     "bytes": 8440,
+     "hash": "16a88d3a695151e2af404eb83350a8c89e63b90c103ce0a84f963bac133df6e3"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-movement-tied_to_the_land-256.webp",
+     "bytes": 21600,
+     "hash": "fa6479c0556572d3b0276d4b9f1efcf47827a01dbe55c0eda7c703483efbeb62"
+    }
+   ]
+  },
+  {
+   "id": "law-patents-none",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-patents-none.png",
+   "sourceSize": [
+    1309,
+    1309
+   ],
+   "sourceHash": "09d239cbb28206dfd2a3d4db1f2c2368ac08b307a7ecf32ddfbe271ca455d216",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-patents-none-48.webp",
+     "bytes": 2432,
+     "hash": "7b8b636ef733b5b6dfd5fefeecdf8df2d40992695095c8e85411c9bc4e351155"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-patents-none-96.webp",
+     "bytes": 6350,
+     "hash": "3dfd9d05d07a13cbf2373435e16ed68ad0155b3e3bea63352132e0fa343a66ee"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-patents-none-128.webp",
+     "bytes": 9678,
+     "hash": "e9560c1e465cc3f77d4c916da7fecc64801f1efe188ffe562a19f8f9a9cd62f8"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-patents-none-256.webp",
+     "bytes": 24468,
+     "hash": "1da7222e63ddf7b716753ebe37bee89cf8726076c352c15916930e4c30c229e0"
+    }
+   ]
+  },
+  {
+   "id": "law-patents-registry",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-patents-registry.png",
+   "sourceSize": [
+    1382,
+    1382
+   ],
+   "sourceHash": "4be49c851fb580ad1aceef09964adcf2d36f66c9782abcfc0b93f2a6018f9aba",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-patents-registry-48.webp",
+     "bytes": 2066,
+     "hash": "19260885220be11f03f726a90ef94e479ce98d39019d32fc0d9e4a29c15df139"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-patents-registry-96.webp",
+     "bytes": 5280,
+     "hash": "00ab99fed86a421ab4874389e6db88451902b0c845b7c059011478cac4d14339"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-patents-registry-128.webp",
+     "bytes": 7724,
+     "hash": "0a65db29b89ce55284fbcabd693d8376693b0d2d07e544e797847e5c0ed57d85"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-patents-registry-256.webp",
+     "bytes": 19352,
+     "hash": "091153717f50d97525790efd6e3fc20d037510060bfcaeae9f84be1fbb2c976d"
+    }
+   ]
+  },
+  {
+   "id": "law-patents-strong_patents",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-patents-strong_patents.png",
+   "sourceSize": [
+    1358,
+    1358
+   ],
+   "sourceHash": "6bd5cdd7638f50bbdc934e0f017c5403ef1d6a9daa770fc719b6e6ce6ed8a0cf",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-patents-strong_patents-48.webp",
+     "bytes": 3048,
+     "hash": "6d3939d545361c27e9d4c3ab6572cf5466308e2a4c49406345e56c4c312d9bb8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-patents-strong_patents-96.webp",
+     "bytes": 8062,
+     "hash": "17b20a8ef299fda42c18c0206984f2e7e9913c86e5f56ff48d9d4e7c996b9a82"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-patents-strong_patents-128.webp",
+     "bytes": 11930,
+     "hash": "8da583d7c1d97a966ab113bf9afb16163274f12c195d4ddd1c149570ca7aad0a"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-patents-strong_patents-256.webp",
+     "bytes": 29770,
+     "hash": "70ad9f4ceee11af93b74a31d66a45b5e96ee95b501cfe6a560ba976138358d4d"
+    }
+   ]
+  },
+  {
+   "id": "law-poor_relief-none",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-poor_relief-none.png",
+   "sourceSize": [
+    1393,
+    1393
+   ],
+   "sourceHash": "a1064bc1433c5c99087f0b43ec46eb024d79e4b0d3f51d3625f942b8547e1578",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-poor_relief-none-48.webp",
+     "bytes": 1748,
+     "hash": "2d6b66a282abeef0f3af2a8f6b4c5f054f6d334c2b8b1cca43ecff9d0881da75"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-poor_relief-none-96.webp",
+     "bytes": 4272,
+     "hash": "e9ddfb4132157caf92e22e0d489c3fbae8427b35b73d6af25865363c642b8826"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-poor_relief-none-128.webp",
+     "bytes": 6502,
+     "hash": "508f0474b427a10cd38f1ffa71b488ef4f0d77f285e0bcfdba115d97d16b9947"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-poor_relief-none-256.webp",
+     "bytes": 17392,
+     "hash": "9cd1f931a4aa5f65119de90f1c4f8de6aef9f3f55a1e8f27905d5fa2ab78374d"
+    }
+   ]
+  },
+  {
+   "id": "law-poor_relief-parish_relief",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-poor_relief-parish_relief.png",
+   "sourceSize": [
+    1373,
+    1373
+   ],
+   "sourceHash": "7ca12ab8ddd7e3677691fe1c27f2c73ecaaae05ddae9067dc88a135df7744966",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-poor_relief-parish_relief-48.webp",
+     "bytes": 2002,
+     "hash": "e141e45a99b514b6b1cafb5d4c65954ef8d20b357067cedecd86f023082e367e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-poor_relief-parish_relief-96.webp",
+     "bytes": 5036,
+     "hash": "fcd94ecba1f468c8885428675ccc47c3fffc596bf65ef5944f21a9a240777ee1"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-poor_relief-parish_relief-128.webp",
+     "bytes": 7266,
+     "hash": "1bf070cce033da887e0f69d9f79d780c9db04216edba343f8c7a616476f6b166"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-poor_relief-parish_relief-256.webp",
+     "bytes": 18954,
+     "hash": "33cc58c9323f94e6c79b6d3c2207a258a310a945737289caa50d70ca12687638"
+    }
+   ]
+  },
+  {
+   "id": "law-poor_relief-relief_insurance",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-poor_relief-relief_insurance.png",
+   "sourceSize": [
+    1389,
+    1389
+   ],
+   "sourceHash": "0495b889e76e5bc54077e9031102bd2728b0df21d426bfe45c0611fd3d0f0e5d",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-poor_relief-relief_insurance-48.webp",
+     "bytes": 1806,
+     "hash": "569dbdf7a36993dad487996d7d1fadba7c18b0aae080485536586ba9027457ea"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-poor_relief-relief_insurance-96.webp",
+     "bytes": 4392,
+     "hash": "7f8e0da50cf9a68ca75abfc02280d74e7cc58d08168aef3f37f3443477573d87"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-poor_relief-relief_insurance-128.webp",
+     "bytes": 6482,
+     "hash": "b3fe3302874d13af935570215826a618b33da425f965591728cb64453bfc9edc"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-poor_relief-relief_insurance-256.webp",
+     "bytes": 16798,
+     "hash": "2849860bc134cc2ee0f14714d780c3eb8ac642f5f991927704c10cc988085386"
+    }
+   ]
+  },
+  {
+   "id": "law-poor_relief-workhouses",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-poor_relief-workhouses.png",
+   "sourceSize": [
+    1392,
+    1392
+   ],
+   "sourceHash": "a65ecdf3fa888251ce63ca0d98219be41d7e273181d529af82fde3c074d20411",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-poor_relief-workhouses-48.webp",
+     "bytes": 2184,
+     "hash": "2ecff05b66d623b89cd59e55b63d971c9aaa2a1a5d4dbaa68dff948c880b88dd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-poor_relief-workhouses-96.webp",
+     "bytes": 5854,
+     "hash": "74d8632d8ddfd6b0b5718e75d3419b558740225add414d010653cf1c6de0e273"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-poor_relief-workhouses-128.webp",
+     "bytes": 9008,
+     "hash": "b694a4e39b0db5651873abf7244ab9966eec27727be9bed3eaff4ae274f81fb5"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-poor_relief-workhouses-256.webp",
+     "bytes": 25532,
+     "hash": "aa359cde3b272e1af3c7e07734dc7f49e1649cf70c26aaa09dc08d11b4942ad3"
+    }
+   ]
+  },
+  {
+   "id": "law-press-free_press",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-press-free_press.png",
+   "sourceSize": [
+    1360,
+    1360
+   ],
+   "sourceHash": "975f2bc015e3e4e8b06632b32be8c62068165966b86a4ba7f040ad4d0abf8949",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-press-free_press-48.webp",
+     "bytes": 2168,
+     "hash": "e8b3b3a0e0fc5ddb23a922b0f61c5bc411a519f6bab6210789ffa3840dd53fd3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-press-free_press-96.webp",
+     "bytes": 5464,
+     "hash": "b3bf84bdcd43b4d32c760277bd0761ef171d4cb0db52984e3019c0a275d2a13c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-press-free_press-128.webp",
+     "bytes": 7932,
+     "hash": "b1f133b0cc909bfdf29c03d9b3ac3647c83687a7e806c18ae8335114f165f39b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-press-free_press-256.webp",
+     "bytes": 19506,
+     "hash": "16c61c33a036d7ca466c225e7ce6588d063b414ea6b241e4fb781dfd2b7bf8ed"
+    }
+   ]
+  },
+  {
+   "id": "law-press-licensed_press",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-press-licensed_press.png",
+   "sourceSize": [
+    1376,
+    1376
+   ],
+   "sourceHash": "69fa4b462ebccec52dce8fff77f54450438fda073767a7ab73e4330e04409317",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-press-licensed_press-48.webp",
+     "bytes": 2458,
+     "hash": "b5f11029ed074be9b81fff66ce82c4b65b44cf436179ff7b160605e8586f748f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-press-licensed_press-96.webp",
+     "bytes": 6046,
+     "hash": "3d83544c6b74e8be7905fe3b89009239e2dbd39547093ac81e9df1600411e4f6"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-press-licensed_press-128.webp",
+     "bytes": 8658,
+     "hash": "aa37445954a32797653077ff54255df2c1303a44635c83dfcf6f0b1434f412e4"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-press-licensed_press-256.webp",
+     "bytes": 21578,
+     "hash": "87d2eb94d50ff0c4bafe91a2b82504125f7296e41b8595576a075f6c066ceed4"
+    }
+   ]
+  },
+  {
+   "id": "law-press-press_bureau",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-press-press_bureau.png",
+   "sourceSize": [
+    1378,
+    1378
+   ],
+   "sourceHash": "9284331d245ce62ef2feb6ad0d3935609e9692c51c6f6474b7fd4f00b1065474",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-press-press_bureau-48.webp",
+     "bytes": 1684,
+     "hash": "6190defd3167b1a41c41a048fc2c4383fdb473e88a4b187d9e0333d18442c97a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-press-press_bureau-96.webp",
+     "bytes": 3892,
+     "hash": "eb2f0aadb7bfa1668bf8b2e2d4dc2aa2abdaa876ae35d6f12e81261918ffacf6"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-press-press_bureau-128.webp",
+     "bytes": 5586,
+     "hash": "403d7b30727a0724267d798c47b5cd1750055eb4a03cc36318015c61a95870ca"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-press-press_bureau-256.webp",
+     "bytes": 13616,
+     "hash": "76882f05452978c687ddba392876e8d36411add8765b2eeda3e60d7a26679842"
+    }
+   ]
+  },
+  {
+   "id": "law-public_spending-frugal_treasury",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-public_spending-frugal_treasury.png",
+   "sourceSize": [
+    1388,
+    1388
+   ],
+   "sourceHash": "dc8dc1233e06e111680dd278789ead79ad0c32ac1766bc8d1e74e54934c49f87",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-public_spending-frugal_treasury-48.webp",
+     "bytes": 1938,
+     "hash": "132c1d0d201f3a6e6961c8ec761353eb1db7a42b2bd4aea56e93ae9b5ec3e183"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-public_spending-frugal_treasury-96.webp",
+     "bytes": 4724,
+     "hash": "681b74551b0330c2e11bba4b02f1fda33ad6ec8b6795759f1d60ce7849d188e0"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-public_spending-frugal_treasury-128.webp",
+     "bytes": 6912,
+     "hash": "1b31b85c236f695ae3b51688f0dbaea2183249c36e34e773994054106665cc69"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-public_spending-frugal_treasury-256.webp",
+     "bytes": 17622,
+     "hash": "f840b8523ddd94327cd042d0d2fd364b71d00e06865f4b121f569b1e7774462f"
+    }
+   ]
+  },
+  {
+   "id": "law-public_spending-grand_projects",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-public_spending-grand_projects.png",
+   "sourceSize": [
+    1383,
+    1383
+   ],
+   "sourceHash": "cdff4a99ae383d666a8076e46d04ae6daa2c97d341494a953d5ff1fbe07cc717",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-public_spending-grand_projects-48.webp",
+     "bytes": 2342,
+     "hash": "3afe950905d595ef20a351875cf677f179dd69585c4c17ac4e644270e15e05aa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-public_spending-grand_projects-96.webp",
+     "bytes": 6610,
+     "hash": "f9905a4a129f1c018333bbe5c3fbd8f2318e2bcc5975b19e3f250e19382faae7"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-public_spending-grand_projects-128.webp",
+     "bytes": 10316,
+     "hash": "fafb0bb318c594162b8c51cddfe8d90bc18d7e6abe592ae7f63aa78356eb080a"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-public_spending-grand_projects-256.webp",
+     "bytes": 29094,
+     "hash": "481093f658b1feafd15e7069861197ddda3fb9ecf7542d5b8a7899878b969d06"
+    }
+   ]
+  },
+  {
+   "id": "law-public_spending-public_works",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-public_spending-public_works.png",
+   "sourceSize": [
+    1388,
+    1388
+   ],
+   "sourceHash": "b96eec910a2f7a40923877153edac6a7a9d19e23495c8635afd3441d0bb4b0b1",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-public_spending-public_works-48.webp",
+     "bytes": 2394,
+     "hash": "8e9b51ee9d5be2049ca9048e6936dd13928af127ecbb23d7540600b19d8a933b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-public_spending-public_works-96.webp",
+     "bytes": 5810,
+     "hash": "7ab7a54a169c79a7e0c832a3591996a45d931e2f3c7f96b362c73314175bcc40"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-public_spending-public_works-128.webp",
+     "bytes": 8534,
+     "hash": "ca6a295b06bb58dd8fca1e4b0fdefabe3bfa3ca98b0d308c1eb823fc52412260"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-public_spending-public_works-256.webp",
+     "bytes": 21260,
+     "hash": "24ff0d0976163e1759198ea42597a858855ad3f8d8ed7525fecf7c9756e21f2e"
+    }
+   ]
+  },
+  {
+   "id": "law-tariff-free_trade_0",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-tariff-free_trade_0.png",
+   "sourceSize": [
+    1390,
+    1390
+   ],
+   "sourceHash": "915073438cbebd3728dda9453b4b9eea465d90f11e849b15372b992cfab82133",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-tariff-free_trade_0-48.webp",
+     "bytes": 2100,
+     "hash": "293dcfeff488e5b80a22b8bb78959942d5aaf4412587f079581b6f39029f096a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-tariff-free_trade_0-96.webp",
+     "bytes": 5158,
+     "hash": "de1f1af77ef8f4963ed14aa0cdb2ed8a9be91e3e98bef9f8372734227eaaf03d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-tariff-free_trade_0-128.webp",
+     "bytes": 7716,
+     "hash": "973206dc886168c3b4d8f44599e19853da5f03f4cbc5c62726125ee5e1d56fe6"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-tariff-free_trade_0-256.webp",
+     "bytes": 20124,
+     "hash": "e12ddc2ec83e2a514172a4db5b2f39e77cd6b91de314b17a1fddf85a640e68fb"
+    }
+   ]
+  },
+  {
+   "id": "law-tariff-moderate_10",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-tariff-moderate_10.png",
+   "sourceSize": [
+    1332,
+    1332
+   ],
+   "sourceHash": "33883600fcdc08f15a9570f89df2574840c5aa2392bbb3d5c58f59994a00e723",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-tariff-moderate_10-48.webp",
+     "bytes": 2114,
+     "hash": "ea6a669b94d7338b5e6b8a07298ecaaede72cc7b070611679b1fbba668b0be84"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-tariff-moderate_10-96.webp",
+     "bytes": 5418,
+     "hash": "17f725abece9092f7a3a6f544c001d19dd1a57b2bb20bb61c8c0c66e5c076150"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-tariff-moderate_10-128.webp",
+     "bytes": 7954,
+     "hash": "c05d1ad29c3ae6fcdcb0c5e4fd2038f25195c920e926559f2341301dbce4c949"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-tariff-moderate_10-256.webp",
+     "bytes": 21174,
+     "hash": "1397c2d6b7ca4e9df54e545aaa75254c95f64bbc2bc5298f1a1cfdd7d359c13a"
+    }
+   ]
+  },
+  {
+   "id": "law-tariff-protectionist_25",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-tariff-protectionist_25.png",
+   "sourceSize": [
+    1370,
+    1370
+   ],
+   "sourceHash": "3f4a596889c87e86d9939198cf01c8a5339ba61fd4674adc063f3a6a36f34274",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-tariff-protectionist_25-48.webp",
+     "bytes": 2148,
+     "hash": "94a99d620f5492e238f4d326de720ae72a925db5bbf34fd452af58c7e5db4fc9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-tariff-protectionist_25-96.webp",
+     "bytes": 5716,
+     "hash": "a5f27541e4862d9f81d01bd342502752d8a4c2229001d6737cb2b95c736c1642"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-tariff-protectionist_25-128.webp",
+     "bytes": 8464,
+     "hash": "13c6be8d21dde6e36fdc9860cb4481afb02e3be6d472a3848e9be1692c4902bc"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-tariff-protectionist_25-256.webp",
+     "bytes": 21346,
+     "hash": "b2895b3ff7d014ad45c9ae89abb83c78581cfec546872f384ffa1838c7ce9c82"
+    }
+   ]
+  },
+  {
+   "id": "law-working_hours-customary_hours",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-working_hours-customary_hours.png",
+   "sourceSize": [
+    1393,
+    1393
+   ],
+   "sourceHash": "097daac397c608aed4b75666c62bc15bd9865272fedb5db6869bcd4203f01f36",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-working_hours-customary_hours-48.webp",
+     "bytes": 2362,
+     "hash": "0afe3fa10e4ce3dfc427344dd04da066b2e287b21d12a9ed3fbd798ffb4214e1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-working_hours-customary_hours-96.webp",
+     "bytes": 5732,
+     "hash": "e97de0f17c12db58f71a244f49ec513bb0d82773c83c20f9198e4dae9941cc7d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-working_hours-customary_hours-128.webp",
+     "bytes": 8660,
+     "hash": "267ed05090d29e38b5c0d7173301a5198535942b631a1f4d284ecb5196c2c9d3"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-working_hours-customary_hours-256.webp",
+     "bytes": 21442,
+     "hash": "245af7f8d0834d6d705b4ba5165b6443628364ca1a9e3b04620582fe80be98a8"
+    }
+   ]
+  },
+  {
+   "id": "law-working_hours-factory_acts",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-working_hours-factory_acts.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "e5caf6af990e0f753add7ca6c08a5a1e2c6d52e418c90039fc5db67e47077d99",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-working_hours-factory_acts-48.webp",
+     "bytes": 1994,
+     "hash": "9e9d069c4bb4a67ad4918c1d332111e8cf6212ee9d24d022ce3cba55cbe32c3b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-working_hours-factory_acts-96.webp",
+     "bytes": 4644,
+     "hash": "3d2a009c65673d2229fd7b2c38c3d4782e08a33b237c7dadd2cca5108fbb6d3d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-working_hours-factory_acts-128.webp",
+     "bytes": 6914,
+     "hash": "123dbec4420dff4a28d34b9b98d771c2241f21c78ee638ebc36446d2c62929fa"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-working_hours-factory_acts-256.webp",
+     "bytes": 17100,
+     "hash": "5b219fb49f96fb1ca94843f1bfe795b77d859700eb081d0216b31b7b8f7002d7"
+    }
+   ]
+  },
+  {
+   "id": "law-working_hours-long_hours",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-working_hours-long_hours.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "e03444a7f59f4a0467e7c09475c2eacb864bd72ff126bfad76c586370d2a09b9",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-working_hours-long_hours-48.webp",
+     "bytes": 2058,
+     "hash": "5b8e0cc2beacddea00a930663ded0db5440498ea34a8ee75ceec9dfc76126319"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-working_hours-long_hours-96.webp",
+     "bytes": 4976,
+     "hash": "e2cb3b331c9e35d614a40e393751f33e4a78e26ba69ba80d74a51ebc9f15a85f"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-working_hours-long_hours-128.webp",
+     "bytes": 7586,
+     "hash": "49ddaf9dd0ae6b6705ca0d94a53a7d4907c9714044fa720dd098ed89d6833d9e"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-working_hours-long_hours-256.webp",
+     "bytes": 20026,
+     "hash": "93f1e35e2483c5c5a3a6e1f391ae6b57847a61d57a2560679177afdbc74e5f8c"
+    }
+   ]
+  },
+  {
+   "id": "law-working_hours-wage_boards",
+   "category": "laws",
+   "alpha": true,
+   "source": "laws/law-working_hours-wage_boards.png",
+   "sourceSize": [
+    1387,
+    1387
+   ],
+   "sourceHash": "ab5907c0e4994c739288ed5ecf0ccddbe98dcc188878121079be136ec6c8fd68",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "laws/law-working_hours-wage_boards-48.webp",
+     "bytes": 2436,
+     "hash": "d5e47014d3cb0593ce47eb9b8ddae31c27ab10055316af9321e08f2e3c8b93d5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "laws/law-working_hours-wage_boards-96.webp",
+     "bytes": 6450,
+     "hash": "1a4c5fec88853f7e072e042e8ea424029d006ee03056e19f5960ed37731415c1"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "laws/law-working_hours-wage_boards-128.webp",
+     "bytes": 9678,
+     "hash": "e62ee20328c11533ed8960c24fb5802b10780861fb45be9be788e611a57121a7"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "laws/law-working_hours-wage_boards-256.webp",
+     "bytes": 25582,
+     "hash": "37ea7d4e3eef8d555a046a2deba98aba226654c5c087be1fa3a356d5bc248f49"
+    }
+   ]
+  },
+  {
    "id": "arch-bullion",
    "category": "nations",
    "alpha": false,
@@ -3272,6 +6828,862 @@
      "file": "nations/arch-teeming-640.webp",
      "bytes": 91394,
      "hash": "7c903e238136a4b4bf377f5412ed26aaf15a5bf9f807c1bef3a74da87872dc78"
+    }
+   ]
+  },
+  {
+   "id": "pt-exchange",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-exchange.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "79bcf9adb35e2da8a71e9afeabdd1d668a8340d761ee8426ed05e23100fbf057",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-exchange-128.webp",
+     "bytes": 2466,
+     "hash": "75534dd6460a03fbc571ddbe580cc86334080c32f47dbce99e43031d3a1d28fb"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-exchange-256.webp",
+     "bytes": 6284,
+     "hash": "cf3a5ea68d2c8a00a2a09c56b728bdaf4038e74713fda9ca8be9ca8ef5b245ed"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-exchange-640.webp",
+     "bytes": 28226,
+     "hash": "cce666795af8ae648c84658b4189018fa549eb04d0c12b2de76b1e44c91d6bd8"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-exchange-1254.webp",
+     "bytes": 108020,
+     "hash": "13b1f02be6e23af866cb7bafa1e87e903f3f5c783fb9efdf2c0146e539742983",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pt-grange",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-grange.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dc0592d89edf1070d2847c3baab326299147bd8671f5594828db1e4feff3da44",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-grange-128.webp",
+     "bytes": 3682,
+     "hash": "5fdc88a6789306067baf3c96c7954c3dcafbef5fbffb10929c77350506c02fd5"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-grange-256.webp",
+     "bytes": 11102,
+     "hash": "3e765bc96b5bd6c2265a46126060aafab11439b1f0e0a9252bca99fa98c885f1"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-grange-640.webp",
+     "bytes": 59320,
+     "hash": "2a792ab73fb7de31e5f3e210c0c330ce14114c18ee50842dc4ff209503335252"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-grange-1254.webp",
+     "bytes": 202692,
+     "hash": "eb55dcf44d5396f65dc17e5cb629e0b2c8a47c32dc1926712ff700e096d01620",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pt-leagues",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-leagues.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dbf6b22bd0556c628809451f9e8288f00b52891d33575a1f36f316a8a4d25f15",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-leagues-128.webp",
+     "bytes": 3844,
+     "hash": "45d8f93547b51bf36d03b6adab03f008ed4bf1364e77c3a15224a3081352d50b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-leagues-256.webp",
+     "bytes": 12150,
+     "hash": "1c164af7f95fcdf2a73142f74ad99c4bc735579886ba9547aa67767abe30eeb6"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-leagues-640.webp",
+     "bytes": 69242,
+     "hash": "4dee980b24657a7ee579d4310f4493ba0d989ec0b87890461702db37e41c1877"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-leagues-1254.webp",
+     "bytes": 235742,
+     "hash": "3a6ce541aee40b32882ce0ed1147cabbb0f82d47f143c11485787798e8a01f76",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pt-millmasters",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-millmasters.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "43963cb740de2d711327ddd597dd6d9e2b991757b54300030a69a003b4ca351d",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-millmasters-128.webp",
+     "bytes": 3226,
+     "hash": "6b7d8105172a6e72cfb041af73ff37b8fead3e27f872e15989065970a1835816"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-millmasters-256.webp",
+     "bytes": 9558,
+     "hash": "8c4ec04dbd86b9394ec03db317663d6bbcbb25990f0f6e5cbc9009595f8ebf73"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-millmasters-640.webp",
+     "bytes": 42202,
+     "hash": "be32e23a45216824f75df291fbfe10803a4c54d83ffa2714adf3b86ef0649fd2"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-millmasters-1254.webp",
+     "bytes": 138120,
+     "hash": "b4bfaef8366ddc67003537a357bb0c37f53a39ea1eccd6161dfe59a536cc5b73",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pt-reform_clubs",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-reform_clubs.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "da4171b6b9f6eb1359980a0f43f195c720022c5a6867f720408bb2cae4107754",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-reform_clubs-128.webp",
+     "bytes": 3396,
+     "hash": "718fdf64382e4f27281b15ebf861ff60bafa4d9aff3798c1733c531832946928"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-reform_clubs-256.webp",
+     "bytes": 9186,
+     "hash": "cca0a893660c70b6653de0bfbe77ead7fedbc4c9ee1d508a4b388b89de6bfbbc"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-reform_clubs-640.webp",
+     "bytes": 42466,
+     "hash": "b7683ecd7b8c4348494468daad25287b1d862a73b58b0def8c4baa176fb7b235"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-reform_clubs-1254.webp",
+     "bytes": 156484,
+     "hash": "563efcb6a118c25ad9a21fc256a3a0e22ec7acb5597db3412e029f486d282269",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pt-squires",
+   "category": "portraits",
+   "alpha": false,
+   "source": "portraits/pt-squires.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "414a3f46a4025f8a028d560367cbd0c499b6f4503d8bbbcffc53094706438264",
+   "settings": "2da23d3197222f4c",
+   "files": [
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "portraits/pt-squires-128.webp",
+     "bytes": 3128,
+     "hash": "14cee13f87329560527921a12d3e0a1088868142b45194493c79d6b413b64939"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "portraits/pt-squires-256.webp",
+     "bytes": 9876,
+     "hash": "a18989e240b23be283e9b896b54be643228797427745ac70518430f0f67ae9fc"
+    },
+    {
+     "use": "picture",
+     "scale": 1,
+     "width": 640,
+     "height": 640,
+     "file": "portraits/pt-squires-640.webp",
+     "bytes": 54954,
+     "hash": "c36e88e4a10c68fef2c77434622415236d3b37d8072fa85fbcbbe69cf6e2939e"
+    },
+    {
+     "use": "picture",
+     "scale": 2,
+     "width": 1254,
+     "height": 1254,
+     "file": "portraits/pt-squires-1254.webp",
+     "bytes": 195698,
+     "hash": "dcea30f65f30220affcb5fd6504b630592b4f3b8fb710ba89f705dc35c230e97",
+     "capped": 1280
+    }
+   ]
+  },
+  {
+   "id": "pf-bookkeepers",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-bookkeepers.png",
+   "sourceSize": [
+    1395,
+    1395
+   ],
+   "sourceHash": "9beec482948a90a528d3793bb8bafa1cbfd8e0befd41da774bfc3988fc225bf6",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-bookkeepers-48.webp",
+     "bytes": 2064,
+     "hash": "687596f1de74f78735d43c95a41f12e22bb2638a001306de8d33445bf0ecb6de"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-bookkeepers-96.webp",
+     "bytes": 5266,
+     "hash": "0356213eb966b50bbd8fc41cc4d185f19b0415931895dc9667d0c58e6a0b42b0"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-bookkeepers-128.webp",
+     "bytes": 7920,
+     "hash": "38a6698997fbdb723e843e4d87235b625f4a51bc20d265dadc58479cddb87f0c"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-bookkeepers-256.webp",
+     "bytes": 20394,
+     "hash": "3a99bf348fc2ffd78fb791fd49bfe18d0299a440c55ed95ff0dcf675abc957e8"
+    }
+   ]
+  },
+  {
+   "id": "pf-cottagers",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-cottagers.png",
+   "sourceSize": [
+    1397,
+    1397
+   ],
+   "sourceHash": "401e88572ed7cd87c9b6ca21033122c892b27b1fd64c8861e3bbd4c09427708d",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-cottagers-48.webp",
+     "bytes": 1776,
+     "hash": "eff45c37a5b20949191fe92d6653a123eea35e1db2cf7efb7a60fb8682a42887"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-cottagers-96.webp",
+     "bytes": 4412,
+     "hash": "a621bff77c8dff128764f218a6285cd83af571a00f93b660e0895cb39b19ec59"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-cottagers-128.webp",
+     "bytes": 6712,
+     "hash": "5803aa7db35156d5a0a02922148fea72ab2d3442aa982d61958f328ae1323e36"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-cottagers-256.webp",
+     "bytes": 18296,
+     "hash": "4a4f2958e3008b82ebc5fd22cdd6b27d37521aca6a665ba28a0854d97f7ac505"
+    }
+   ]
+  },
+  {
+   "id": "pf-farmhands",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-farmhands.png",
+   "sourceSize": [
+    1396,
+    1396
+   ],
+   "sourceHash": "8a4a80c34d68ce1489d69bb1943166daea20cef9459abbd98bcb2ef033a5ec1e",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-farmhands-48.webp",
+     "bytes": 2310,
+     "hash": "44dd2c14d7fd697d693a31d6be328350e84d0da66c4e5bca7efb437a5f464567"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-farmhands-96.webp",
+     "bytes": 5990,
+     "hash": "5af5f1f4003099c4a3614a4ecddc63f51e8232b45718d210209af94e69030c02"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-farmhands-128.webp",
+     "bytes": 8918,
+     "hash": "b5d46d3dd4732f3d92fbccdb3bb9d439d0f027e9372db7f4ebf5f9392c334a6b"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-farmhands-256.webp",
+     "bytes": 23662,
+     "hash": "033c86788815d62bbd50e07aeed14442b57ed765e5ded82e660f3f62d419aeaf"
+    }
+   ]
+  },
+  {
+   "id": "pf-gentry",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-gentry.png",
+   "sourceSize": [
+    1396,
+    1396
+   ],
+   "sourceHash": "d2c2cd50aa0b7243b9caa208980aa0f48799fee658454509bc1e185c45752d93",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-gentry-48.webp",
+     "bytes": 2032,
+     "hash": "02092e3c6f59a45bd860f38988f3673dd29a1a451029266153e08a4704866cc6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-gentry-96.webp",
+     "bytes": 5126,
+     "hash": "c75028858a4378fa13d3154c18a1a5747435916edf513e90d0c27a5539cbe90c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-gentry-128.webp",
+     "bytes": 7352,
+     "hash": "0af3c1f1c309385c3bc436123e898f6b6c131d21abb28c1f1e5eae39b4317854"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-gentry-256.webp",
+     "bytes": 18536,
+     "hash": "f760532b359c60d2bea42656c7bb66133cc87733db5a6bc4ee846679a3155571"
+    }
+   ]
+  },
+  {
+   "id": "pf-hands",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-hands.png",
+   "sourceSize": [
+    1401,
+    1401
+   ],
+   "sourceHash": "a5b5717ffab73c624ed12430e73668568cecae0ce8e00e7db1c67302451ed72d",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-hands-48.webp",
+     "bytes": 2248,
+     "hash": "f2b8a8a0d1037d4b9f44e3943abeeeb608af54e1bfd85bb95cd2dc7ec1c29682"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-hands-96.webp",
+     "bytes": 5758,
+     "hash": "8fe66d674b50d3d7a7b7df4c6bc1fdf80ac2c8a52b4af6a679c0bc3a746f925a"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-hands-128.webp",
+     "bytes": 8346,
+     "hash": "41b67cb0d57379a1c70aa57ff07cd1a58c268f09eb3b5530e0aa2770463badfd"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-hands-256.webp",
+     "bytes": 21522,
+     "hash": "081d51113e3276360e6e0e1947b0b9b294b0cceed99b840a007c02f5c0a0c4d4"
+    }
+   ]
+  },
+  {
+   "id": "pf-mechanics",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-mechanics.png",
+   "sourceSize": [
+    1404,
+    1404
+   ],
+   "sourceHash": "60bbe0524e16ed270092cf0f76855caaf98167f4151ee5af99fa5b643c1bb1ad",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-mechanics-48.webp",
+     "bytes": 2068,
+     "hash": "c82bff1044dbd2f86e1c3245875832eb956aea206fe8d646151b94164fe287a9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-mechanics-96.webp",
+     "bytes": 5460,
+     "hash": "76f9357b4f2c4f8a14ec8c0b963c6b368915ea8855f5782904e964a6ae0edcc0"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-mechanics-128.webp",
+     "bytes": 7990,
+     "hash": "0aa071a31a4f50cb05c919b8fdc1db9ac6ca8d59d08ec8224b1ba856f30e9b57"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-mechanics-256.webp",
+     "bytes": 21108,
+     "hash": "1d4cf0f6a8638e6db2b9ed5387b71e19fba43b4bea91d1515e7797755c5d6f9d"
+    }
+   ]
+  },
+  {
+   "id": "pf-merchants",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-merchants.png",
+   "sourceSize": [
+    1404,
+    1404
+   ],
+   "sourceHash": "786d1eb9d6600f40910fb4b37583258bcbaab232a6b1511cae52be93afb9e162",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-merchants-48.webp",
+     "bytes": 2116,
+     "hash": "9ba6832e49d7a73232973a3a010a2d8d765a6c1f481d9b0e3ef24ec192ffa3b8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-merchants-96.webp",
+     "bytes": 5344,
+     "hash": "7fd9d8e350c023041921e8f871ba5f37a1607059a6defc4d1d3bdeb023d92205"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-merchants-128.webp",
+     "bytes": 7856,
+     "hash": "470b8925cc287db4f3e77d4bb5294159158d3c1653e00d5636b3d35f457a9a29"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-merchants-256.webp",
+     "bytes": 21004,
+     "hash": "2837179636c4cdf59141ef8cd4c2de216be857630bfbbeaf6500da71d5fedd02"
+    }
+   ]
+  },
+  {
+   "id": "pf-operatives",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-operatives.png",
+   "sourceSize": [
+    1396,
+    1396
+   ],
+   "sourceHash": "3c3853ad7a088b75c4cc4544ebcf75282ec86258c06c877b47a4938a0fb5abe7",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-operatives-48.webp",
+     "bytes": 2066,
+     "hash": "5416a7a8c46a382d93ffbe1b723f2d68f25f540e276a2c76f1d1475845da79db"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-operatives-96.webp",
+     "bytes": 5194,
+     "hash": "f20fce613fa69e4e6de28c84ba0a3fad54cd2ad1d32ab4f51254a39c13539dbc"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-operatives-128.webp",
+     "bytes": 7620,
+     "hash": "d8c51a745b38f47a23be7f4933747f08e9afc9c7e0dba335cd7f0437f699497a"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-operatives-256.webp",
+     "bytes": 20018,
+     "hash": "ade958e4245e8b817ddb044393f8b572e3aead3f6e14a56f9582d5292a8ffd1a"
+    }
+   ]
+  },
+  {
+   "id": "pf-professionals",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-professionals.png",
+   "sourceSize": [
+    1404,
+    1404
+   ],
+   "sourceHash": "eaf48da593b3570238210ec563b3c274cd8a384d6f2fe3367eecc3d1f7c0fcb5",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-professionals-48.webp",
+     "bytes": 1836,
+     "hash": "aa73c0d87a819bb1eae6045cd29f477a83a86c5d291be5cf9d0e5f4f3abaf3e8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-professionals-96.webp",
+     "bytes": 4438,
+     "hash": "d2bc4583a86683f87b255ea13489ea1fd289dbe303103452a58bc162555c3370"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-professionals-128.webp",
+     "bytes": 6456,
+     "hash": "fb4d94ad9aa07e8785e173f24014087c55e3f0f7d50ad6c58551b6ab6f1d24da"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-professionals-256.webp",
+     "bytes": 16618,
+     "hash": "c909f9eaa48100fac06d1fcd740d16e83677e19900d16eb69bdc11e6ae30e3b1"
+    }
+   ]
+  },
+  {
+   "id": "pf-proprietors",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-proprietors.png",
+   "sourceSize": [
+    1402,
+    1402
+   ],
+   "sourceHash": "e1978c8803ea96cb9e29a6a7e480a394e9f8026528c1a20b129266eed920540c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-proprietors-48.webp",
+     "bytes": 1622,
+     "hash": "ceab83487f426ce4fed4dc5f0b8795b74b7e69a63cc2db3fa8a003f95c713ea1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-proprietors-96.webp",
+     "bytes": 4118,
+     "hash": "bd0b43e2b63536cbaf7c0b279a9a5a5a92914efa4a51be807feaa846bbfcd9ef"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-proprietors-128.webp",
+     "bytes": 5952,
+     "hash": "ca06342fa5102fa349ce6d182a30983c8dfcfeecbb82c7bddef8bd49d4aa9d99"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-proprietors-256.webp",
+     "bytes": 15850,
+     "hash": "e833c1b028cbfdbb85acc1c095ac70c46632cb20b74f9b87e075a2a99cdba9fe"
+    }
+   ]
+  },
+  {
+   "id": "pf-servants",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-servants.png",
+   "sourceSize": [
+    1394,
+    1394
+   ],
+   "sourceHash": "a1199838973b042e53c57b4515ce7c2bcf556e9485d5871e07417d4ba09ccc1a",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-servants-48.webp",
+     "bytes": 1790,
+     "hash": "ef33718f12fa68715b738b430ac988928d48e1873ebabf1a8da14ab63053ea2d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-servants-96.webp",
+     "bytes": 4536,
+     "hash": "f7a628d47306d32a780327b4ec7a2db4c652926fc5b834fce4a76956d020e602"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-servants-128.webp",
+     "bytes": 6522,
+     "hash": "36e9023b0e93536ebe6294415d4980804e71f32afd57ee827c985b1965313413"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-servants-256.webp",
+     "bytes": 16632,
+     "hash": "e16f4f0140d5905e5dc8223510337154777ba3b4cca580f821e92ca06b02cc10"
     }
    ]
   },
