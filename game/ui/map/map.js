@@ -8,6 +8,7 @@
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { lockChip } from '../kit/chips.js';
+import { runningMap } from '../session.js';
 import { money, pct, ARROW, MINUS, DASH, ok, num } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
 import { layout, legLine, edgePoint } from './geometry.js';
@@ -281,7 +282,7 @@ function terrainAsync() {
 
 /** The map's geometry.json (named maps only; test maps have none) + the terrain, cached for remounts. */
 async function load3d(ctx) {
-  const map = (new URLSearchParams(location.search).get('map') || '').replace(/[^a-z0-9_-]/gi, '');
+  const map = runningMap();
   const rows = ctx.tables?.states?.rows ?? [];
   if (map !== 'aurelith' || !rows.length) return null;
   const key = `${map}:${rows.map((r) => r.id).join(',')}`;

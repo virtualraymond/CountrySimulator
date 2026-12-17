@@ -2,7 +2,7 @@
 // fixed interface: id, mount(el, ctx), update(snap, ctx), unmount()). The shell never shows a sim number itself
 // except the date and the run state; everything else is a screen's job.
 //
-// URL options: ?map=test5|mid12 (default test5), ?tables=<url> (default maps/testmodel/), ?nation=<id>, ?seed=,
+// URL options: ?map=aurelith|test5|mid12 (default aurelith), ?tables=<url> (default maps/testmodel/), ?nation=<id>, ?seed=,
 //   ?mode=main|worker, ?checks=0 (no weekly ledger checks: dev only), ?screen=<id> (first screen, default map), ?selfcheck=1 (G1-G6 report; &weeks=N steps first).
 // Keys (R7, no others): Space pause/run, Escape close (dialog, then drawer), ? / H help, V / Shift+V overlay cycle,
 //   + / − zoom, [ / ] previous / next own state, Enter / Space on a focused item (native buttons).
@@ -18,7 +18,7 @@ import { dateText } from './kit/fmt.js';
 import { attachTips } from './kit/tooltip.js';
 import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
-import { MAPS } from './session.js';
+import { MAPS, DEFAULT_MAP } from './session.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -27,7 +27,7 @@ const $ = (sel) => document.querySelector(sel);
 export const SPEEDS = Object.freeze([1, 2, 5, 20, 'max']);
 
 function pickSources() {
-  const map = (params.get('map') || 'test5').replace(/[^a-z0-9_-]/gi, '');
+  const map = (params.get('map') || DEFAULT_MAP).replace(/[^a-z0-9_-]/gi, '');
   // seam-2: a named map (ui/session.js MAPS, e.g. aurelith = data/tables + data/aurelith) loads from its own folders
   const m = MAPS.find((x) => x.id === map);
   if (m) return [params.get('tables') || m.tables, m.map];

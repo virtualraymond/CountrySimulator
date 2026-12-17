@@ -3,7 +3,7 @@
 // send protocol messages through it (IN.INIT / IN.SAVE / IN.LOAD, worker/protocol.js) and hand the new READY to the
 // store, so every mounted screen redraws from the new game. Browser only (uses location and window.__lon).
 //
-//   currentMap()                         -> map folder of this page (?map=, default test5)
+//   currentMap()                         -> map folder of this page (?map=, default DEFAULT_MAP = aurelith)
 //   sourcesOf(map)                       -> [tablesUrl, mapUrl] absolute (aurelith: data/tables + data/aurelith)
 //   restart({ seed, nation, envelope, map, autosave }) -> Promise<READY>   new game or a save, same page
 //   saveNow()                            -> Promise<envelope>   the running game's envelope (IN.SAVE -> SAVED)
@@ -12,6 +12,9 @@ import { IN, OUT } from '../worker/protocol.js';
 import { loadTables } from '../data/load.js';
 
 /** Maps the game page can start (folders under maps/, plus the Aurelith continent from data/). */
+/** Map a page opens when the address names none: the real continent (the hosted preview cannot pass ?map=). */
+export const DEFAULT_MAP = 'aurelith';
+
 export const MAPS = Object.freeze([
   { id: 'test5', name: 'Test model: 5 states', tables: 'maps/testmodel/', map: 'maps/test5/' },
   { id: 'mid12', name: 'Test model: 12 states', tables: 'maps/testmodel/', map: 'maps/mid12/' },
@@ -26,7 +29,7 @@ const lon = () => {
 
 export function currentMap() {
   const p = new URLSearchParams(globalThis.location?.search ?? '');
-  return (p.get('map') || 'test5').replace(/[^a-z0-9_-]/gi, '');
+  return (p.get('map') || DEFAULT_MAP).replace(/[^a-z0-9_-]/gi, '');
 }
 
 let liveMap = null;   // map of the running game when restart() changed it
