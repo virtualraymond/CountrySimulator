@@ -198,7 +198,7 @@ a { color: var(--info); }
 #drawer { position: absolute; z-index: 14; right: 10px; top: calc(var(--topbar-h) + 10px); bottom: 12px; width: var(--drawer-w); overflow-y: auto;
   background: var(--noise), var(--body); border: 3px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 10px 30px #000d; }
 #drawer:empty, #drawer[hidden] { display: none; }
-#toasts { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; z-index: 30; }
+#toasts { position: fixed; right: 14px; bottom: 110px; display: flex; flex-direction: column; gap: 6px; z-index: 9; }
 #boot { position: fixed; inset: 0; display: grid; place-items: center; font: 600 22px var(--title); font-variant: small-caps; letter-spacing: .08em; color: var(--gold);
   background: radial-gradient(ellipse at center, #1d3446, #0b1318 70%); }
 #boot.error { color: var(--neg); }

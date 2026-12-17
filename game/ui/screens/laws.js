@@ -161,9 +161,11 @@ function lawCard(model, g, lg, me) {
     : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
     : `<span class="lw-st" title="steps a campaign can reach now">${icon('scales', { size: 12 })}${open} in reach</span>`;
   return `<div class="lw-card" role="button" tabindex="0" data-open-lg="${lg}" aria-label="${esc(`${g.name}: ${st?.name ?? 'not yet'}`)}">`
-    + `<span${attrs({ class: 'lw-card-art', 'data-explain': ex })}>${lawArt(st ?? g.steps[0], g, 58)}</span>`
+    + `<span${attrs({ class: 'lw-card-art', 'data-explain': ex })}>${lawArt(st ?? g.steps[0], g, 84)}</span>`
     + `<span class="lw-card-t"><small>${esc(g.name)}</small><b>${esc(st?.name ?? '—')}</b>${status}</span>`
-    + `<span class="lw-card-r"><span${attrs({ class: 'lw-lvl', 'data-explain': ex })}>${g.cur == null ? '—' : g.cur + 1}<small>/${g.steps.length}</small></span><span class="lw-pips">${pips}</span></span>`
+    // V3: how many other laws can be reached, over a swap mark; the ladder position stays as small pips under it
+    + `<span class="lw-card-r" title="${esc(g.cur == null ? 'not yet' : `step ${g.cur + 1} of ${g.steps.length}; ${open} other laws in reach`)}"><span${attrs({ class: 'lw-lvl', 'data-explain': ex })}>${g.cur == null ? '—' : open}</span>`
+    + `<span class="lw-swap">${icon('trade', { size: 18, label: 'other laws' })}</span><span class="lw-pips">${pips}</span></span>`
     + `</div>`;
 }
 
@@ -333,17 +335,18 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .scr-laws .lw-h2{display:none}
 .lw-tabs{display:flex;gap:4px;margin:-4px 0 10px;border-bottom:2px solid var(--gold-lo)}
 .lw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.lw-col{border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1b2a35d0,#15212be8 160px,#141e26f2),var(--bn) center top/cover no-repeat,#17232c;box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
+.lw-col{border:1px solid #6f6a55;border-radius:3px;background:linear-gradient(180deg,#2c2d27c8,#26272210 160px,#24251ff0),var(--bn) center top/cover no-repeat,#26271f;box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
 .lw-col-h{margin:0;padding:5px 10px;text-align:center;font:600 16px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#d9cfb4;
- background:linear-gradient(180deg,#3a5568,#404b53);border-bottom:2px solid var(--gold-lo);text-shadow:0 1px 2px #000}
+ background:linear-gradient(180deg,#5c6b79,#3f4a55);border-bottom:2px solid var(--gold-lo);text-shadow:0 1px 2px #000}
 .lw-col-b{display:flex;flex-direction:column;gap:6px;padding:8px}
-.lw-card{display:flex;align-items:center;gap:12px;min-height:80px;padding:6px 12px 6px 8px;border-radius:3px;cursor:pointer;
- border:1px solid #7f9ab255;background:linear-gradient(180deg,#3f5b78 0%,#4f5b67 45%,#434d57 100%);box-shadow:inset 0 1px 0 #ffffff30,inset 0 -2px 4px #0006,0 2px 3px #000a}
-.lw-card:hover,.lw-card:focus-visible{border-color:var(--gold);background:linear-gradient(180deg,#4b6c8c 0%,#35526d 45%,#4c5763 100%)}
+.lw-card{display:flex;align-items:center;gap:14px;min-height:98px;padding:6px 14px 6px 6px;border-radius:3px;cursor:pointer;
+ border:1px solid #1e252c;background:var(--row);box-shadow:inset 0 1px 0 #ffffff38,inset 0 -2px 4px #0006,0 2px 3px #000a}
+.lw-card:hover,.lw-card:focus-visible{border-color:var(--silver);background:var(--row-hi)}
+.lw-swap{color:var(--gold);filter:drop-shadow(0 1px 1px #000)}
 .lw-card-t{flex:1;display:flex;flex-direction:column;min-width:0;gap:1px}
-.lw-card-t small{color:#a6b0b8;font-size:12.5px}.lw-card-t b{font:600 17px/1.2 var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
+.lw-card-t small{color:#b9c1c8;font-size:13px}.lw-card-t b{font:600 19px/1.2 var(--serif);color:#fbf6e8;text-shadow:0 1px 2px #000}
 .lw-card-r{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none}
-.lw-lvl{font:700 18px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}.lw-lvl small{font-size:11px;color:#a6b0b8}
+.lw-lvl{font:700 22px/1 var(--serif);color:#fbf6e8;text-shadow:0 1px 2px #000}.lw-lvl small{font-size:11px;color:#a6b0b8}
 .lw-pips{display:flex;gap:3px}.lw-pips i{width:8px;height:8px;border-radius:50%;background:#0007;border:1px solid #c8a76077}
 .lw-pips i.on{background:radial-gradient(circle at 40% 35%,var(--gold-hi),var(--gold) 60%,var(--gold-lo));border-color:var(--gold-hi)}
 .lw-pips i.tg{box-shadow:0 0 0 2px var(--for)}

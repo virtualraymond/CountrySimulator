@@ -169,8 +169,56 @@ function voiceStrip(model) {
     + `</div><div class="ig-seg">${cards.map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}">${c.voice / tot > 0.07 ? esc(c.short || c.name) : ''}</span>`).join('')}</div></div>`;
 }
 
+/** seatsOf(cards, n) -> [{ id, name, seats }] by largest remainder over voice (pure). */
+export function seatsOf(cards, n = 100) {
+  const L = cards.filter((c) => Number.isFinite(c.voice) && c.voice > 0).sort((a, b) => b.voice - a.voice);
+  const tot = L.reduce((t, c) => t + c.voice, 0);
+  if (!tot) return [];
+  const raw = L.map((c) => ({ id: c.id, name: c.name, q: (c.voice / tot) * n }));
+  raw.forEach((r) => { r.seats = Math.floor(r.q); });
+  let left = n - raw.reduce((t, r) => t + r.seats, 0);
+  for (const r of [...raw].sort((a, b) => (b.q - b.seats) - (a.q - a.seats))) { if (left <= 0) break; r.seats++; left--; }
+  return raw.map(({ id, name, seats }) => ({ id, name, seats }));
+}
+
+/** parliamentSvg(seats) -> a half-circle of seats, groups left to right in voice order (V3 government screen). */
+export function parliamentSvg(seats, { w = 360 } = {}) {
+  const n = seats.reduce((t, s) => t + s.seats, 0);
+  if (!n) return '';
+  const rows = 5, R = w / 2 - 8, r0 = R * 0.42, cy = R + 6, cx = w / 2;
+  const radii = Array.from({ length: rows }, (_, i) => r0 + (R - r0) * (i / (rows - 1)));
+  const tot = radii.reduce((t, r) => t + r, 0);
+  const per = radii.map((r) => Math.round((n * r) / tot));
+  per[rows - 1] += n - per.reduce((t, k) => t + k, 0);
+  const spots = [];
+  radii.forEach((r, i) => { for (let k = 0; k < per[i]; k++) { const a = Math.PI * (1 - (per[i] === 1 ? 0.5 : k / (per[i] - 1))); spots.push({ a, x: cx + r * Math.cos(a), y: cy - r * Math.sin(a) }); } });
+  spots.sort((p, q) => q.a - p.a);   // left to right
+  const dot = Math.max(3, (R - r0) / rows * 0.42);
+  let k = 0, out = '';
+  for (const g of seats) for (let j = 0; j < g.seats; j++, k++) {
+    const p = spots[k]; if (!p) break;
+    out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${dot.toFixed(1)}" fill="var(--ig-${esc(g.id)}, var(--neutral))"><title>${esc(`${g.name}: ${g.seats} seats`)}</title></circle>`;
+  }
+  return `<svg class="ig-parl" viewBox="0 0 ${w} ${(cy + 6).toFixed(0)}" role="img" aria-label="parliament seats by voice">${out}</svg>`;
+}
+
+/** govHtml(model, gov) -> the government column: the nation's card (flag, name, kind, leading interest) and parliament. */
+export function govHtml(model, gov = {}) {
+  const seats = seatsOf(model.cards);
+  const lead = seats[0];
+  const flag = gov.id && iconTier(`fl-${gov.id}`) !== 'missing' ? icon(`fl-${gov.id}`, { size: 72, label: 'flag' }) : `<span class="ig-flag" style="background:${esc(gov.colour ?? 'var(--gold-lo)')}"></span>`;
+  const head = gov.id && iconTier(`ru-${gov.id}`) === 'art' ? `<div class="ig-ruler">${icon(`ru-${gov.id}`, { size: 180, label: 'head of state' })}<small>Head of state</small></div>` : '';
+  const card = `<div class="ig-gov frame-card">${head}<div class="ig-gov-t"><div class="ig-gov-n">${flag}<div><h3>${esc(gov.name ?? 'Your nation')}</h3>`
+    + `${gov.kind ? `<div class="ig-dim">${esc(gov.kind)}</div>` : ''}</div></div>`
+    + (lead ? `<p>${igMedal(model.cards.find((c) => c.id === lead.id)?.row ?? { id: lead.id, name: lead.name }, 30)}<span>Leading interest: <b class="kw">${esc(lead.name)}</b>, ${lead.seats} of 100 seats</span></p>` : '')
+    + `</div></div>`;
+  const parl = seats.length ? `<div class="ig-parlw frame-card"><h4 class="sect-h">${icon('verdict')}Parliament <small class="ig-dim">100 seats shared by voice</small></h4>${parliamentSvg(seats)}`
+    + `<div class="ig-pleg">${seats.map((g) => `<span><i style="background:var(--ig-${esc(g.id)})"></i>${esc(g.name)} <b>${g.seats}</b></span>`).join('')}</div></div>` : '';
+  return `<aside class="ig-govc">${card}${parl}</aside>`;
+}
+
 /** interestsHtml(model, me, { open: Set of ids expanded }) -> the screen. */
-export function interestsHtml(model, me = 0, { open = null } = {}) {
+export function interestsHtml(model, me = 0, { open = null, gov = null } = {}) {
   const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Voice and Mood: not yet (the politics system is not running).</p>`;
   const idx = new Map(model.cards.map((c, g) => [c.id, g]));
   const byVoice = (a, b) => (b.voice ?? -1) - (a.voice ?? -1);
@@ -180,14 +228,26 @@ export function interestsHtml(model, me = 0, { open = null } = {}) {
   let cols;
   if (model.hasMood) {
     const happy = main.filter((c) => (c.mood ?? 0) >= 0), cross = main.filter((c) => (c.mood ?? 0) < 0);
-    cols = `<div class="ig-cols"><section class="ig-colm"><h3 class="ig-ch">${icon('check')}Content with you <small>${happy.length}</small></h3>${draw(happy) || '<p class="ig-dim">none</p>'}</section>`
-      + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>`;
+    cols = `<div class="ig-gl"><div class="ig-lists"><section class="ig-colm"><h3 class="ig-ch">${icon('check')}Content with you <small>${happy.length}</small></h3>${draw(happy) || '<p class="ig-dim">none</p>'}</section>`
+      + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>${govHtml(model, gov ?? {})}</div>`;
   } else cols = `<div class="ig-one">${draw(main)}</div>`;
   const margHtml = marg.length ? `<details class="ig-marg"${marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginal Interests (${marg.length}) <small class="ig-dim">under 5% voice: cannot back a campaign</small></summary>${draw(marg)}</details>` : '';
   return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interests</h2>${note}${voiceStrip(model)}${cols}${margHtml}`;
 }
 
 const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
+.ig-gl{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:16px;align-items:start}
+.ig-lists{display:flex;flex-direction:column;gap:10px}
+.ig-govc{display:flex;flex-direction:column;gap:12px}
+.ig-gov{display:flex;gap:12px;padding:12px}
+.ig-ruler{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}.ig-ruler .ic{border:3px solid var(--gold);border-radius:4px;box-shadow:0 3px 8px #000b}
+.ig-gov-t{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ig-gov-n{display:flex;gap:10px;align-items:center}.ig-gov-n h3{margin:0;font-size:19px}
+.ig-flag{display:block;width:72px;height:48px;flex:none;border:2px solid var(--gold-lo);box-shadow:inset 0 0 10px #0008,0 2px 4px #000a;background-image:linear-gradient(100deg,#0000 20%,#ffffff26 32%,#0000 45%,#0000004d 65%,#0000 85%)!important}
+.ig-gov p{display:flex;gap:8px;align-items:center;margin:0}
+.ig-parlw{padding:0 12px 12px}.ig-parlw .sect-h{margin:0 -12px 8px}
+.ig-parl{display:block;width:100%;max-width:380px;height:auto;margin:0 auto}
+.ig-pleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px}.ig-pleg span{display:inline-flex;gap:5px;align-items:center}.ig-pleg i{width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1px #000a}
 .scr-interests .ig-h2{display:none}
 .ig-strip{margin:0 0 12px;padding:8px 12px;border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1b2a35d8,#15212bf0),var(--bn-parliament,none) center/cover,#17232c;box-shadow:inset 0 0 0 1px #f6e3a61a}
 .ig-strip-h{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.ig-strip-h b{font:600 16px var(--title);font-variant:small-caps;color:var(--gold-hi)}
@@ -217,7 +277,7 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
 .ig-pt>.ic-art{width:64px!important;height:64px!important;border-radius:50%;object-fit:cover}.ig-pt-x{color:#9fb2c2;display:grid;place-items:center}
 .ig-pt>.ig-med{position:absolute;right:-6px;bottom:-4px}
 .ig-more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;padding:4px 12px 12px 76px;background:#0000002a;border-top:1px solid #ffffff10}
-.ig-cols .ig-more{grid-template-columns:1fr 1fr;padding-left:12px}.ig-cols .ig-more>.ig-col:nth-child(2){grid-column:1/-1;order:3}.ig-cols .ig-st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px}
+.ig-gl .ig-more{grid-template-columns:1fr 1fr;padding-left:12px}.ig-gl .ig-more>.ig-col:nth-child(2){grid-column:1/-1;order:3}.ig-gl .ig-st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px}
 .ig-col .sect-h{margin:8px 0 4px;font-size:13.5px}.ig-col p{margin:4px 0;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .ig-story{color:#cfc6ae;font-style:italic}.ig-back small,.ig-dim{color:var(--dim)}
 .ig-want{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px;color:#f3d98c;cursor:help}
@@ -229,14 +289,25 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
 .ig-mem-r small{color:var(--dim)}.ig-mem-r b{text-align:right;font-variant-numeric:tabular-nums}
 .ig-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ig-marg{margin-top:12px;border-top:1px solid var(--gold-lo)}.ig-marg summary{cursor:pointer;display:flex;gap:6px;align-items:center;padding:6px 10px;font:600 15px var(--title);font-variant:small-caps;color:#e8b86a}
-@media (max-width:1150px){.ig-cols{grid-template-columns:1fr}.ig-laws{display:none}}`;
+@media (max-width:1150px){.ig-cols,.ig-gl{grid-template-columns:1fr}.ig-laws{display:none}}`;
 
 let el = null, lastKey = null, ctxRef = null, onClick = null;
 const open = new Set();
 
 function draw(snap, ctx) {
   const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
-  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open });
+  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx) });
+}
+
+/** govOf(ctx) -> the nation's id, name, kind of government (from its name) and map colour. */
+const KINDS = [['Free City', 'Free city: ruled by its council'], ['Commonwealth', 'Commonwealth'], ['Grand Duchy', 'Grand duchy'], ['Electorate', 'Electorate'],
+  ['Empire', 'Empire'], ['Union', 'Federal union'], ['Republic', 'Republic'], ['Principality', 'Principality'], ['Kingdom', 'Kingdom']];
+function govOf(ctx) {
+  const id = ctx.meId, rows = ctx.tables?.nations?.rows ?? [];
+  const r = rows.find((x) => x.id === id) ?? rows[ctx.me];
+  const name = r?.name ?? id;
+  const kind = KINDS.find(([w]) => String(name).startsWith(w))?.[1] ?? null;
+  return { id, name, kind, colour: ctx.store?.static?.nationColour?.[ctx.me] };
 }
 
 export function mount(target, ctx) {
