@@ -226,6 +226,120 @@ export function nationField(m, stateNation) {
   return chamfer(W, H, src, 8);
 }
 
+/** borderField(model) -> per px distance (cap 12) to the nearest state edge (another state or the sea): hover glow and
+ *  the selected state's rim in the shader. */
+export function borderField(m) {
+  const { W, H, sid } = m, N = W * H;
+  const src = (i) => {
+    const s = sid[i], x = i % W;
+    return (x > 0 && sid[i - 1] !== s) || (x < W - 1 && sid[i + 1] !== s) || (i >= W && sid[i - W] !== s) || (i < N - W && sid[i + W] !== s);
+  };
+  return chamfer(W, H, src, 12);
+}
+
+/**
+ * labelCurves(model, groupOf, { maxBend }) -> one curved label path per group (V3: names follow the long axis of the
+ * land and bend with it). Each: { n, area, pts: [[x, y] ...] along the usable middle line (left to right), thick: the
+ * thinnest land across that line (map px) }. The middle line is a quadratic fitted through the land's mid points along
+ * its principal axis; the span keeps only the part where the land is at least ~40% of its widest.
+ */
+export function labelCurves(m, groupOf, { maxBend = 0.14, step = 1 } = {}) {
+  const { W, H, sid } = m;
+  const groups = new Map();
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+    const s = sid[y * W + x];
+    if (s < 0) continue;
+    const n = groupOf(s);
+    if (n == null || n < 0) continue;
+    let g = groups.get(n);
+    if (!g) groups.set(n, (g = { xs: [], ys: [] }));
+    g.xs.push(x + 0.5); g.ys.push(y + 0.5);
+  }
+  const out = [];
+  for (const [n, g] of groups) {
+    const c = g.xs.length;
+    if (c < 12) continue;
+    let mx = 0, my = 0;
+    for (let i = 0; i < c; i++) { mx += g.xs[i]; my += g.ys[i]; }
+    mx /= c; my /= c;
+    let vxx = 0, vyy = 0, vxy = 0;
+    for (let i = 0; i < c; i++) { const dx = g.xs[i] - mx, dy = g.ys[i] - my; vxx += dx * dx; vyy += dy * dy; vxy += dx * dy; }
+    vxx /= c; vyy /= c; vxy /= c;
+    let th = 0.5 * Math.atan2(2 * vxy, vxx - vyy);
+    // nearly round shapes: keep the name level (V3 never tilts a name on a blob)
+    const tr = (vxx + vyy) / 2, det = Math.sqrt(Math.max(0, ((vxx - vyy) / 2) ** 2 + vxy * vxy));
+    if ((tr + det) / Math.max(1e-6, tr - det) < 1.35) th = 0;
+    if (Math.cos(th) < 0) th += Math.PI;
+    if (th > Math.PI / 2) th -= Math.PI;
+    if (th < -Math.PI * 0.42) th += Math.PI;    // steep up-left: read top to bottom instead
+    const ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux;
+    let a0 = Infinity, a1 = -Infinity;
+    const A = new Float32Array(c), B = new Float32Array(c);
+    for (let i = 0; i < c; i++) {
+      const dx = g.xs[i] - mx, dy = g.ys[i] - my;
+      A[i] = dx * ux + dy * uy; B[i] = dx * vx + dy * vy;
+      if (A[i] < a0) a0 = A[i]; if (A[i] > a1) a1 = A[i];
+    }
+    const K = 24, span = Math.max(1e-6, a1 - a0);
+    const lo = new Float32Array(K).fill(Infinity), hi = new Float32Array(K).fill(-Infinity), cnt = new Float32Array(K), sb = new Float32Array(K);
+    for (let i = 0; i < c; i++) {
+      const k = Math.min(K - 1, Math.floor(((A[i] - a0) / span) * K));
+      if (B[i] < lo[k]) lo[k] = B[i]; if (B[i] > hi[k]) hi[k] = B[i];
+      cnt[k]++; sb[k] += B[i];
+    }
+    const ak = (k) => a0 + ((k + 0.5) / K) * span;
+    // thickness per bin = land pixels across the axis (robust to holes and bays)
+    const thick = Array.from(cnt, (v) => v * step * step / (span / K));
+    const mid = Array.from(sb, (v, k) => (cnt[k] ? v / cnt[k] : 0));
+    // weighted least squares: mid(a) = q0 + q1 a + q2 a^2
+    const S = [0, 0, 0, 0, 0], T = [0, 0, 0];
+    for (let k = 0; k < K; k++) {
+      if (!cnt[k]) continue;
+      const w = thick[k], a = ak(k), b = mid[k];
+      S[0] += w; S[1] += w * a; S[2] += w * a * a; S[3] += w * a ** 3; S[4] += w * a ** 4;
+      T[0] += w * b; T[1] += w * a * b; T[2] += w * a * a * b;
+    }
+    const M = [[S[0], S[1], S[2]], [S[1], S[2], S[3]], [S[2], S[3], S[4]]];
+    let q = solve3(M, T) ?? [0, 0, 0];
+    // gentle bends only: the sagitta over the span stays under maxBend of the span; the line stays inside the land
+    const half = span / 2;
+    const maxQ2 = (maxBend * span) / (half * half);
+    q[2] = Math.max(-maxQ2, Math.min(maxQ2, q[2]));
+    // usable span: the longest run of bins that are thick enough and whose curve point is on land
+    const tMax = Math.max(...thick);
+    let best = [0, -1], cur = -1;
+    for (let k = 0; k < K; k++) {
+      const a = ak(k), b = q[0] + q[1] * a + q[2] * a * a;
+      const okk = cnt[k] && thick[k] >= 0.4 * tMax && b >= lo[k] - 1 && b <= hi[k] + 1;
+      if (okk) { if (cur < 0) cur = k; if (k - cur > best[1] - best[0]) best = [cur, k]; } else cur = -1;
+    }
+    if (best[1] < best[0]) continue;
+    const s0 = a0 + (best[0] / K) * span, s1 = a0 + ((best[1] + 1) / K) * span;
+    let tMin = Infinity;
+    for (let k = best[0]; k <= best[1]; k++) tMin = Math.min(tMin, thick[k]);
+    const pts = [];
+    const NP = 32;
+    for (let i = 0; i <= NP; i++) {
+      const a = s0 + ((s1 - s0) * i) / NP, b = q[0] + q[1] * a + q[2] * a * a;
+      pts.push([mx + a * ux + b * vx, my + a * uy + b * vy]);
+    }
+    out.push({ n, area: c * step * step, pts, thick: tMin, angle: th });
+  }
+  return out;
+}
+
+function solve3(M, T) {
+  const a = M.map((r, i) => [...r, T[i]]);
+  for (let i = 0; i < 3; i++) {
+    let p = i;
+    for (let r = i + 1; r < 3; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r;
+    if (Math.abs(a[p][i]) < 1e-9) return null;
+    [a[i], a[p]] = [a[p], a[i]];
+    for (let r = 0; r < 3; r++) if (r !== i) { const f = a[r][i] / a[i][i]; for (let k = i; k < 4; k++) a[r][k] -= f * a[i][k]; }
+  }
+  return [a[0][3] / a[0][0], a[1][3] / a[1][1], a[2][3] / a[2][2]];
+}
+
 /** labelFrames(model, groupOf) -> one label frame per group: centre, angle (principal axis), length, thickness. */
 export function labelFrames(m, groupOf, maxAngle = 0.4) {
   const { W, H, sid } = m;

@@ -4,9 +4,14 @@
 // Click a state: State view (on the Markets tab for the good under the Prices overlay). Right-click: a short menu
 // (build: not yet; guarantee supply: confirm first; Why? on its unrest). Screens read only snapshots, detail replies
 // and static labels (R1); every phase field is read with ?. (R8).
+// 3D map (V3 look): opens tilted and close on the player's nation; names painted on the ground (nation names far out,
+// state names close in, dark at middle zoom and pale when close); a few resource pins per state; a soft white glow
+// traces the hovered state and a chip names it; the selected state is filled teal; market modes darken the land and
+// show roads, rivers and the market's name at the capital; no legend on the political map.
 
 import { esc, attrs } from '../kit/html.js';
-import { icon } from '../kit/icons.js';
+import { icon, iconTier } from '../kit/icons.js';
+import { uiScale } from '../kit/scale.js';
 import { lockChip } from '../kit/chips.js';
 import { runningMap } from '../session.js';
 import { money, pct, ARROW, MINUS, DASH, ok, num } from '../kit/fmt.js';
@@ -14,7 +19,7 @@ import { openDialog } from '../kit/dialog.js';
 import { layout, legLine, edgePoint } from './geometry.js';
 import { OVERLAY_MENU, GROUPS, cycle, lockedSet, cellStyle, overlayById } from './overlays.js';
 import { legendHtml } from './legend.js';
-import { buildModel, nationField } from './painted.js';
+import { buildModel, nationField, borderField } from './painted.js';
 import { createGlobe } from './gl3d.js';
 import { linesCanvas, labelsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
@@ -69,6 +74,31 @@ const CSS = `
 .mp-tipa { position: absolute; width: 1px; height: 1px; pointer-events: none; }
 .mp-menu { position: fixed; z-index: 40; background: var(--pan); border: 1px solid var(--gold); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 230px; }
 .mp-menu button { justify-content: flex-start; }
+/* world map, V3 look: no legend for maps that need no scale; a small one for data maps */
+#world .mp-legend:empty { display: none; }
+#world .mp-legend { width: 210px; }
+#world .mp-legend .lg { max-height: 26vh; font-size: 11.5px; padding: 6px 8px; gap: 2px; }
+/* hover chip (V3: "[flag] Vologda (Incorporated State) in Russia"): dark, gold frame, colour-coded sans-serif */
+.mp-chip { position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none; display: none; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 4px 10px 4px 6px; font: 600 14px/1.25 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #b9b2a2;
+  background: linear-gradient(180deg, #2b2620f2, #1a1612f2); border: 1px solid #b08a3e; box-shadow: 0 0 0 1px #000, 0 4px 12px #000a; }
+.mp-chip.on { display: inline-flex; }
+.mp-chip .cn { color: #f3e6a8; font-weight: 700; }
+.mp-chip .ck { color: #e58f3a; font-weight: 500; }
+.mp-chip .ci { color: #a29c90; font-weight: 400; }
+.mp-chip .fl { width: 20px; height: 14px; border: 1px solid #000a; box-shadow: inset 0 0 0 1px #fff3; flex: none; display: inline-block; }
+.mp-chip .fl img { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* map pins: round painted discs with a goods picture (V3 resource pins) */
+.mp-pin { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; gap: 2px; will-change: transform; }
+.mp-pin i { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3f6f68, #173431 75%); border: 2px solid #c9b57d; box-shadow: 0 0 0 1px #0009, 0 2px 4px #000a; }
+.mp-pin i img, .mp-pin i .ic { width: 22px !important; height: 22px !important; max-width: none; }
+/* market mode: the market's name at its capital (V3 ref 2) */
+.mp-mkt { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mp-mkt .crest { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #c9a24e; background: linear-gradient(180deg, #e6c463, #9c7422); box-shadow: 0 2px 6px #000c; }
+.mp-mkt .crest .fl { width: 20px; height: 14px; display: block; border: 1px solid #0008; }
+.mp-mkt .crest .fl img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.mp-mkt b { font: 400 15px/1.2 var(--title, 'Palatino Linotype', serif); color: #e9e3d0; padding: 3px 12px; background: #1d2a33ee; border: 1px solid #5d6f78; box-shadow: 0 2px 6px #000c; white-space: nowrap; }
 `;
 
 function injectCss() {
@@ -257,13 +287,18 @@ function drawMap() {
   drawHead();
 }
 
+/** Map modes whose colours need no key (V3: the political map has no legend; names, pins and the hover chip say it all). */
+export const NO_LEGEND = Object.freeze(['political']);
+function needsLegend() { return !g3 || !NO_LEGEND.includes(view.overlay) || !!reply?.locked; }
+
 function drawHead() {
   const colours = C.store.static?.nationColour ?? [];
   const head = el.querySelector('.mp-head');
   const o = overlayById(view.overlay);
   if (reply?.id === 'prices' && !reply.locked) head.innerHTML = pricesHeader(reply, { goodName: goodRows().find((r) => r.id === reply.good)?.name });
   else head.innerHTML = `${icon(o?.icon ?? 'map')}<b>${esc(o?.name ?? '')}</b>${reply?.locked ? lockChip(`not yet${o?.phase ? `: ${o.phase}` : ''}`) : ''}`;
-  el.querySelector('.mp-legend').innerHTML = legendHtml(reply, { nationColour: colours, top: legendTop() });
+  // V3 shows no legend on the political map; data maps get a small one (the flat fallback map keeps it always)
+  el.querySelector('.mp-legend').innerHTML = needsLegend() ? legendHtml(reply, { nationColour: colours, top: legendTop() }) : '';
 }
 
 // ------------------------------------------------------------------ 3D map (maps with a geometry.json: Aurelith)
@@ -290,7 +325,8 @@ async function load3d(ctx) {
   const [geo, terrain] = await Promise.all([fetch(new URL(`data/${map}/geometry.json`, location.href)).then((r) => (r.ok ? r.json() : null)), terrainAsync()]);
   const model = geo && buildModel(geo, rows);
   if (!model || terrain.W !== model.W || terrain.H !== model.H) return null;
-  Object.assign(cache3, { key, model, terrain });
+  model.bdist = borderField(model);
+  Object.assign(cache3, { key, model, terrain, lines: new Map(), labels: new Map() });
   return cache3;
 }
 
@@ -318,19 +354,78 @@ function shortNation(name) {
   const i = s.lastIndexOf(' of ');
   return i >= 0 ? s.slice(i + 4) : s;
 }
+const nationRow = (n) => { const id = C?.store?.static?.ids?.nations?.[n]; return (C?.tables?.nations?.rows ?? []).find((r) => r.id === id) ?? null; };
+const nationShort = (n) => { const id = C?.store?.static?.ids?.nations?.[n]; return id === 'unclaimed' ? 'Unorganised lands' : shortNation(nationRow(n)?.name ?? id ?? ''); };
 
+/** flagHtml(n) -> the nation's painted flag (art id fl-<nation>) when it exists, else a swatch in its colour. */
+function flagHtml(n) {
+  const id = C?.store?.static?.ids?.nations?.[n];
+  if (id && iconTier(`fl-${id}`) === 'art') return `<span class="fl">${icon(`fl-${id}`, { size: 20, label: nationShort(n) })}</span>`;
+  const col = C?.store?.static?.nationColour?.[n] ?? '#566';
+  return `<span class="fl" style="background:${esc(col)}"></span>`;
+}
+
+/** Ground layers: borders / rivers (normal or market look) and painted names; canvases cached per nation layout. */
 function build3dLayers() {
   const st = C.store.static ?? {};
   const sn = st.stateNation ?? [];
   const nIds = st.ids?.nations ?? [];
   const natRows = C.tables?.nations?.rows ?? [];
-  const nationNames = nIds.map((id, n) => (id === 'unclaimed' ? null : shortNation(natRows.find((r) => r.id === id)?.name ?? id)));
+  const nationNames = nIds.map((id) => (id === 'unclaimed' ? null : shortNation(natRows.find((r) => r.id === id)?.name ?? id)));
   const font = (getComputedStyle(document.documentElement).getPropertyValue('--title') || '').trim() || "'Palatino Linotype', Georgia, serif";
   const { model, globe } = g3;
+  const sig = sn.join(',');
   globe.setNationField(nationField(model, sn.map((n) => (nIds[n] === 'unclaimed' ? -1 : n))));
-  globe.setLines(linesCanvas(model, { stateNation: sn, me: C.me, S: 3 }));
-  globe.setLabels(labelsCanvas(model, { stateNation: sn, stateNames: names(), nationNames, font, S: 3 }));
-  g3.nationSig = sn.join(',');
+  const lk = `${sig}|lab`;
+  if (!cache3.labels.has(lk)) { cache3.labels.clear(); cache3.labels.set(lk, labelsCanvas(model, { stateNation: sn, stateNames: names(), nationNames, font, S: 4 })); }
+  globe.setLabels(cache3.labels.get(lk));
+  g3.nationSig = sig; g3.linesKey = null;
+  setLines3d();
+}
+
+/** The market map modes use the market look of the ground lines (roads, bright rivers); swap only on a change. */
+function setLines3d() {
+  const market = overlayById(view.overlay)?.group === 'market' && !!reply && !reply.locked;
+  const key = `${g3.nationSig}|${market ? 'm' : 'n'}`;
+  if (g3.linesKey === key) return;
+  if (!cache3.lines.has(key)) cache3.lines.set(key, linesCanvas(g3.model, { stateNation: C.store.static?.stateNation ?? [], S: 3, market }));
+  g3.globe.setLines(cache3.lines.get(key));
+  g3.linesKey = key; g3.market = market;
+}
+
+/** pinsFor(s) -> up to 3 art ids of a state's main goods (V3 resource pins): what its start buildings make (by value),
+ *  then known deposits, then its land slots. Static (start data), computed once per mount. */
+const GOOD_ART = { sulphur: 'sulfur' };
+const SLOT_GOOD = { arable: 'grain', forest: 'timber', fish: 'fish', cotton: 'cotton', rubber: 'rubber' };
+function computePins() {
+  const T = C.tables ?? {};
+  const rows = T.states?.rows ?? [];
+  const sIdx = new Map(rows.map((r, i) => [r.id, i]));
+  const gIds = C.store.static?.ids?.goods ?? [];
+  const base = C.store.static?.goodsBase ?? [];
+  const price = (g) => base[gIds.indexOf(g)] ?? (T.goods?.rows ?? []).find((r) => r.id === g)?.basePrice ?? 1;
+  const meth = new Map((T.methods?.rows ?? []).map((m) => [m.id, m]));
+  const artOf = (g) => { const id = `g-${GOOD_ART[g] ?? g}`; return iconTier(id) === 'art' ? id : null; };
+  const score = rows.map(() => new Map());
+  for (const b of T.startBuildings?.rows ?? []) {
+    const s = sIdx.get(b.state);
+    if (s == null) continue;
+    for (const o of meth.get(b.method)?.outputs ?? []) {
+      const id = artOf(o.good);
+      if (id) score[s].set(id, (score[s].get(id) ?? 0) + o.qty * (b.levels ?? 1) * price(o.good));
+    }
+  }
+  return rows.map((r, s) => {
+    const sc = score[s];
+    const out = [...sc.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+    for (const d of [...(r.deposits ?? [])].filter((x) => x.known > 0).sort((a, b) => b.known * price(b.good) - a.known * price(a.good))) {
+      const id = artOf(d.good); if (id && !out.includes(id)) out.push(id);
+    }
+    for (const [k, v] of Object.entries(r.slots ?? {}).sort((a, b) => b[1] - a[1])) {
+      const id = v > 0 && SLOT_GOOD[k] ? artOf(SLOT_GOOD[k]) : null; if (id && !out.includes(id)) out.push(id);
+    }
+    return out.slice(0, 3);
+  });
 }
 
 function setPalette3d() {
@@ -363,13 +458,18 @@ function setPalette3d() {
   g3.political = political;
 }
 
-/** Zoom-dependent look: strong washes zoomed out (map-mode), lighter zoomed in; nation names fade as states take over. */
+/** Zoom bands (camera zoom 0 = whole continent .. 1 = closest): nation names far out, state names close in. */
+export const ZB = Object.freeze({ natOut: [0.2, 0.29], stateIn: [0.3, 0.38], light: [0.66, 0.84], pins: 0.3, pins2: 0.4, pins3: 0.62 });
+const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Zoom-dependent look: strong washes zoomed out, lighter zoomed in; one name set at a time; name colour by zoom. */
 function style3d() {
   const z = g3.globe.cam.zoom;
-  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  g3.globe.setStyle(g3.political
-    ? { wash: 0.95 - 0.5 * ss(0, 0.75, z), glow: 1, natLab: 1 - 0.85 * ss(0.2, 0.6, z), stateLab: 0.5 + 0.5 * ss(0.05, 0.35, z) }
-    : { wash: 1, glow: 0.45, natLab: 0.25 * (1 - ss(0.1, 0.4, z)), stateLab: 0.75 + 0.25 * ss(0.05, 0.35, z) });
+  const natLab = 1 - ss(ZB.natOut[0], ZB.natOut[1], z), stateLab = ss(ZB.stateIn[0], ZB.stateIn[1], z);
+  g3.globe.setStyle({
+    wash: g3.political ? 0.95 - 0.5 * ss(0, 0.75, z) : 1, glow: 0, dark: g3.market ? 1 : 0,
+    natLab: g3.political ? natLab : natLab * 0.6, stateLab, labLight: g3.market ? 1 : ss(ZB.light[0], ZB.light[1], z),
+  });
 }
 
 /** Overlay data that is not a state colour: label chips at seats, freight / rail legs, trade-flow arrows (screen space). */
@@ -377,17 +477,39 @@ function draw3d() {
   if (!g3) return;
   if (g3.nationSig !== (C.store.static?.stateNation ?? []).join(',')) build3dLayers();
   setPalette3d();
+  setLines3d();
   const nm = names();
   const states = reply && !reply.locked ? reply.states ?? [] : [];
   const zf = zoomFactor();
   g3.zoomBand = zf >= LABEL_ZOOM;
   g3.labels = [];
   const seat = (s) => g3.model.seats[s];
-  for (let s = 0; s < g3.model.nS; s++) {
-    const html = stateLabel(states[s] ?? { band: 'none' }, reply, { zoom: zf, name: '' });
-    if (!/class="(ics|v)"/.test(html)) continue;
-    const [x, y] = seat(s);
-    g3.labels.push({ x, y, dy: 16, html: `<span class="mp-lb">${html}</span>` });
+  // data chips only on data maps (the political map shows names and pins, like V3; no flag chips)
+  if (!g3.political) {
+    for (let s = 0; s < g3.model.nS; s++) {
+      const html = stateLabel(states[s] ?? { band: 'none' }, reply, { zoom: zf, name: '' });
+      if (!/class="(ics|v)"/.test(html)) continue;
+      const [x, y] = seat(s);
+      g3.labels.push({ x, y, dy: 16, html: `<span class="mp-lb">${html}</span>` });
+    }
+  }
+  // resource pins on the political and land maps (V3: a few round painted pins per state, hidden far out)
+  if (g3.political || overlayById(view.overlay)?.group === 'land') {
+    g3.pins ??= computePins();
+    for (let s = 0; s < g3.model.nS; s++) {
+      const ids = g3.pins[s] ?? [];
+      if (!ids.length) continue;
+      const [x, y] = seat(s);
+      g3.labels.push({ x, y, dy: 0, pin: ids.length, html: `<div class="mp-pin">${ids.map((id) => `<i>${icon(id, { size: 22, label: id.slice(2) })}</i>`).join('')}</div>` });
+    }
+  }
+  // market map: the market's name at its capital
+  if (g3.market) {
+    const cap = C.store.static?.capital?.[C.me];
+    if (cap >= 0 && seat(cap)) {
+      const [x, y] = seat(cap);
+      g3.labels.push({ x, y, dy: -8, mkt: true, html: `<div class="mp-mkt"><span class="crest">${flagHtml(C.me)}</span><b>${esc(nationShort(C.me))} Market</b></div>` });
+    }
   }
   g3.shapes = [];
   const titleOf = (t) => `<title>${esc(t)}</title>`;
@@ -421,6 +543,11 @@ function draw3d() {
   lab.innerHTML = g3.labels.map((l) => `<div class="mp-l3i" style="position:absolute;left:0;top:0">${l.html}</div>`).join('') + '<span class="mp-tipa"></span>';
   g3.labelEls = [...lab.querySelectorAll('.mp-l3i')];
   g3.tipa = lab.querySelector('.mp-tipa');
+  for (let i = 0; i < g3.labels.length; i++) {
+    const e = g3.labelEls[i], l = g3.labels[i];
+    if (l.pin) { l.el = e.firstElementChild; l.discs = [...l.el.children]; l.w = 0; }
+  }
+  g3.pinSig = null;
   style3d();
   kick();
 }
@@ -430,12 +557,28 @@ function place3d() {
   const { globe } = g3;
   const view3 = g3.view;
   const w = view3.clientWidth, h = view3.clientHeight;
+  const z = globe.cam.zoom;
+  // pins: how many per state and how big depend on the zoom; set the size once per zoom step, not every frame
+  const nPins = z < ZB.pins ? 0 : z < ZB.pins2 ? 1 : z < ZB.pins3 ? 2 : 3;
+  const pk = Math.round((0.78 + 0.5 * ss(ZB.pins, 1, z)) * uiScale() * 40) / 40;
+  const pinSig = `${nPins}|${pk}`;
+  const newPins = pinSig !== g3.pinSig;
+  g3.pinSig = pinSig;
   g3.labels.forEach((l, i) => {
     const e = g3.labelEls[i];
+    if (l.pin && newPins) {
+      l.discs.forEach((d, k) => { d.style.display = k < nPins ? '' : 'none'; });
+      l.el.style.zoom = String(pk);
+      l.w = (Math.min(nPins, l.pin) * 30 - 2) * pk;
+    }
+    if (l.pin && !nPins) { e.style.display = 'none'; return; }
     const [sx, sy, front] = globe.project(l.x, l.y, 1);
     const vis = front && sx > -60 && sy > -30 && sx < w + 60 && sy < h + 30;
     e.style.display = vis ? '' : 'none';
-    if (vis) e.style.transform = `translate(${sx.toFixed(1)}px, ${(sy + l.dy).toFixed(1)}px)`;
+    if (!vis) return;
+    if (l.pin) e.style.transform = `translate(${(sx - l.w / 2).toFixed(1)}px, ${(sy - 14 * pk).toFixed(1)}px)`;
+    else if (l.mkt) e.style.transform = `translate(${sx.toFixed(1)}px, ${(sy + l.dy).toFixed(1)}px) translate(-50%, -100%)`;
+    else e.style.transform = `translate(${sx.toFixed(1)}px, ${(sy + l.dy).toFixed(1)}px)`;
   });
   const svg = g3.view.querySelector('.mp-ov3');
   if (!g3.shapes.length) { if (svg.innerHTML) svg.innerHTML = ''; return; }
@@ -466,6 +609,11 @@ function frame(now) {
     globe.update();
     const after = g3.anchor ? globe.groundAt(g3.anchor[0], g3.anchor[1]) : null;
     if (before && after) { cam.tx += before[0] - after[0]; cam.tz += before[1] - after[1]; }
+    // zooming out to the whole continent: drift to its middle so all of it comes into view
+    if (g3.goal < cam.zoom && cam.zoom < 0.3) {
+      const L = g3.model.land, k = 0.12 * (1 - cam.zoom / 0.3);
+      cam.tx += ((L.x0 + L.x1) / 2 - cam.tx) * k; cam.tz += ((L.y0 + L.y1) / 2 - cam.tz) * k;
+    }
     g3.dirty = true; g3.moved = true;
     if ((zoomFactor() >= LABEL_ZOOM) !== g3.zoomBand) { draw3d(); }
     style3d();
@@ -476,6 +624,18 @@ function frame(now) {
   g3.last = now;
   if (g3.dirty) place3d();
   g3.dirty = false;
+}
+
+/** The hover chip sits just right of and above the cursor, kept inside the map (its own size is in UI-scaled px). */
+function moveChip() {
+  const chip = g3?.chip;
+  if (!chip?.classList.contains('on')) return;
+  const k = uiScale() || 1;
+  const vw = g3.view.clientWidth, cw = chip.offsetWidth * k;
+  let x = g3.mouse[0] + 18, y = g3.mouse[1] - 34;
+  if (x + cw > vw - 8) x = g3.mouse[0] - cw - 14;
+  if (y < 4) y = g3.mouse[1] + 22;
+  chip.style.left = `${(x / k).toFixed(1)}px`; chip.style.top = `${(y / k).toFixed(1)}px`;
 }
 
 function stateAt3(e) {
@@ -496,7 +656,17 @@ function setHover3(s) {
   g3.globe.setHover(s);
   const st = C.store.static ?? {};
   const data = reply && !reply.locked ? reply.states?.[s] : null;
-  g3.view.title = s >= 0 ? `${names()[s] ?? st.ids?.states?.[s] ?? ''}${data?.note ? `: ${data.note}` : ''}` : '';
+  g3.view.title = s >= 0 && data?.note ? `${names()[s] ?? ''}: ${data.note}` : '';
+  const chip = g3.chip;
+  if (chip) {
+    if (s >= 0) {
+      const n = st.stateNation?.[s];
+      const kind = n === C.me ? 'Your State' : st.ids?.nations?.[n] === 'unclaimed' || n == null || n < 0 ? 'Unclaimed' : 'Foreign State';
+      chip.innerHTML = `${flagHtml(n)}<span><span class="cn">${esc(names()[s] ?? st.ids?.states?.[s] ?? '')}</span> <span class="ck">(${kind})</span> <span class="ci">in</span> <span class="cn">${esc(nationShort(n))}</span></span>`;
+      chip.classList.add('on');
+      moveChip();
+    } else chip.classList.remove('on');
+  }
   if (s >= 0 && data?.explain && tipa) {
     tipa.dataset.explain = data.explain;
     tipa.style.transform = `translate(${g3.mouse[0]}px, ${g3.mouse[1] + 12}px)`;
@@ -515,25 +685,26 @@ async function start3d(ctx, gen) {
     const cv = document.createElement('canvas');
     cv.className = 'mp-cv';
     try {
-      globe = createGlobe(cv, { ...got.terrain, sid: got.model.sid, forest: got.model.fields.forest, land: got.model.land });
+      globe = createGlobe(cv, { ...got.terrain, sid: got.model.sid, forest: got.model.fields.forest, land: got.model.land, bdist: got.model.bdist });
     } catch (e) { console.warn('map: WebGL map failed', e); globe = null; }
     if (globe) {
       viewEl.classList.add('g3');
       viewEl.prepend(cv);
-      viewEl.insertAdjacentHTML('beforeend', '<svg class="mp-ov3" aria-hidden="true"></svg><div class="mp-labels mp-l3"></div>');
+      viewEl.insertAdjacentHTML('beforeend', '<svg class="mp-ov3" aria-hidden="true"></svg><div class="mp-labels mp-l3"></div><div class="mp-chip mp-ui" role="status"></div>');
     }
   }
   if (!globe) { mode = 'flat'; drawMap(); return; }
   mode = '3d';
   g3 = { globe, model: got.model, view: viewEl, canvas: viewEl.querySelector('.mp-cv'), goal: 0, anchor: null, hover: -1, mouse: [0, 0],
-    dirty: true, last: 0, raf: 0, labels: [], labelEls: [], shapes: [], palSig: null, nationSig: null, political: true, zoomBand: false };
+    dirty: true, last: 0, raf: 0, labels: [], labelEls: [], shapes: [], palSig: null, nationSig: null, political: true, zoomBand: false,
+    chip: viewEl.querySelector('.mp-chip'), sel: -1, market: false, linesKey: null, pins: null, pinSig: null };
   globalThis.__lonMap3d = g3;   // debug handle (camera: __lonMap3d.globe.cam, zoom goal: __lonMap3d.goal)
   const resize = () => {
     const w = viewEl.clientWidth, h = viewEl.clientHeight;
     if (!w || !h) return;
     const first = !g3.sized;
     globe.resize(w, h, Math.min(1.5, window.devicePixelRatio || 1));
-    if (first) { globe.fit(); g3.sized = true; }
+    if (first) { homeView(); g3.sized = true; }
     kick();
   };
   const ro = new ResizeObserver(resize); ro.observe(viewEl);
@@ -556,7 +727,7 @@ async function start3d(ctx, gen) {
       }
       return;
     }
-    if (e.target === g3.canvas) setHover3(stateAt3(e));
+    if (e.target === g3.canvas) { setHover3(stateAt3(e)); moveChip(); }
   };
   const up = () => {
     if (drag?.moved) { g3.suppress = true; setTimeout(() => { if (g3) g3.suppress = false; }, 0); }
@@ -580,6 +751,33 @@ async function start3d(ctx, gen) {
   build3dLayers();
   drawMap();
   g3.raf = requestAnimationFrame(frame);
+}
+
+/** Opening view (V3): tilted and close on the player's nation, not the whole continent from above. */
+function homeView() {
+  const { globe, model } = g3;
+  const sn = C.store.static?.stateNation ?? [];
+  const { W, H, sid } = model;
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const s = sid[y * W + x];
+    if (s >= 0 && sn[s] === C.me) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 <= x0) { globe.fit(); return; }
+  globe.fit();
+  // frame the nation with some room around it, then sit a little south so the tilt looks across it
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, bw = Math.max(250, (x1 - x0) * 1.3), bh = Math.max(170, (y1 - y0) * 1.3);
+  const z = Math.max(0.36, globe.zoomFor({ x0: cx - bw / 2, x1: cx + bw / 2, y0: cy - bh / 2, y1: cy + bh / 2 }));
+  globe.cam.zoom = z; g3.goal = z;
+  globe.cam.tx = cx; globe.cam.tz = cy;
+  globe.update();
+}
+
+function setSelected3(s) {
+  if (!g3 || g3.sel === s) return;
+  g3.sel = s;
+  g3.globe.setSelected(s);
+  kick();
 }
 
 function stop3d() {
@@ -703,6 +901,7 @@ export function mount(target, ctx) {
       e.stopPropagation();   // a click on a state opens it; hovering it still shows the price tooltip
       const sid = ctx.store.static?.ids?.states?.[s];
       ctx.bus.emit('select', { type: 'state', id: sid });
+      setSelected3(s);
       ctx.open('state', view.overlay === 'prices' ? { state: sid, tab: 'markets', good: view.good } : { state: sid });
     }
   };
@@ -726,6 +925,11 @@ export function mount(target, ctx) {
       if (!p?.cycle) return;      // our own 'overlay' events carry an id, not a cycle
       setOverlay(cycle(view.overlay, p.cycle === 'group' ? 'group' : 'next', lockedSet(unlocked)));
     }),
+    ctx.bus.on('select', (p) => {
+      if (p?.type !== 'state') return;
+      setSelected3((ctx.store.static?.ids?.states ?? []).indexOf(p.id));
+    }),
+    ctx.bus.on('open', (p) => { if (p?.screen && p.screen !== 'state') setSelected3(-1); }),
     ctx.bus.on('zoom', (p) => {
       if (g3) {
         g3.goal = Math.max(0, Math.min(1, g3.goal + (p?.dir > 0 ? 0.15 : -0.15)));

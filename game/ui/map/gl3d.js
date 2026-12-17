@@ -8,7 +8,9 @@
 //   globe.setPalette(colours Uint8Array(64*4), flags Uint8Array(64*4))   flags: r = pattern (1 hatch, 2 dots)
 //   globe.setNationField(Float32Array W*H)   distance to another nation's land (cap 8): white national borders
 //   globe.setLines(canvas) / globe.setLabels(canvas)   (any size covering the W x H map)
-//   globe.setHover(s) · globe.setStyle({ wash, glow, natLab, stateLab }) · globe.cam { tx, tz, zoom 0..1 }
+//   globe.setHover(s) · globe.setSelected(s) · globe.setStyle({ wash, glow, natLab, stateLab, dark, labLight })
+//   globe.cam { tx, tz, zoom 0..1 } · globe.zoomFor({ x0, y0, x1, y1 }) -> zoom that frames that box
+//   createGlobe(..., bdist): per px distance to the nearest state edge (painted.js borderField): hover glow, selection rim
 //   globe.resize(cssW, cssH, dpr) · globe.render(tSeconds) · globe.fit()
 //   globe.groundAt(sx, sy) -> [x, z] on the sea-level plane | null · globe.pick(sx, sy) -> [x, z] on the terrain | null
 //   globe.project(x, z, lift) -> [sx, sy, inFront] · globe.yAt(x, z) · globe.destroy()
@@ -26,9 +28,9 @@ export function yOf(h) {
 
 /** pitch (radians above the horizon) and distance factor for a zoom 0..1. */
 export function camShape(zoom) {
-  const t = Math.max(0, Math.min(1, (zoom - 0.25) / 0.75));
+  const t = Math.max(0, Math.min(1, zoom / 0.62));
   const s = t * t * (3 - 2 * t);
-  return { pitch: (80 - 34 * s) * Math.PI / 180 };
+  return { pitch: (78 - 38 * s) * Math.PI / 180 };    // 78 deg (whole continent, near top-down) -> 40 deg (close, V3 tilt)
 }
 
 // ------------------------------------------------------------------ small mat4 (column-major)
@@ -98,7 +100,7 @@ const FS = `#version 300 es
 precision highp float; precision highp usampler2D;
 in vec3 vW; out vec4 o;
 uniform sampler2D tD, tLines, tLab, tPal; uniform usampler2D tId;
-uniform vec3 uEye; uniform float uTime, uWash, uGlow, uNatLab, uStateLab, uDist; uniform int uHover;
+uniform vec3 uEye; uniform float uTime, uWash, uGlow, uNatLab, uStateLab, uDist, uDark, uLabLight; uniform int uHover, uSel;
 ${NOISE}
 const vec3 SUN = normalize(vec3(-.5, .78, -.42));
 float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
@@ -137,6 +139,8 @@ void main(){
     float dif = max(dot(n, SUN), 0.);
     float ao = .85 + .15 * smoothstep(-.5, .5, Y(p) - (Y(p + vec2(3, 0)) + Y(p - vec2(3, 0)) + Y(p + vec2(0, 3)) + Y(p - vec2(0, 3))) * .25);
     col = c * (.48 + .7 * dif) * ao;
+    // market map mode (V3 ref 2): dark, desaturated land so only roads, rivers and the market stand out
+    col = mix(col, vec3(lum(col)) * vec3(.42, .44, .40), uDark * .82);
   } else {
     float d = inMap ? -h : 1.;
     vec3 LAG = vec3(.36, .58, .58), SHA = vec3(.22, .45, .52), MID = vec3(.12, .32, .43), DEE = vec3(.08, .22, .33), ABY = vec3(.055, .16, .25);
@@ -156,7 +160,7 @@ void main(){
       float foam = (1. - smoothstep(0., .007, d)) * (.6 + .4 * sin(d * 700. - t * 1.7 + vnoise(p * .7) * 6.));
       c = mix(c, vec3(.86, .9, .88), clamp(foam, 0., 1.) * .55);
     }
-    col = c;
+    col = mix(c, c * vec3(.5, .55, .6), uDark);
   }
   if (inMap) {
     // political / overlay wash: soft at state edges, terrain shows through
@@ -167,8 +171,9 @@ void main(){
       int pat = int(fl.r * 255. + .5);
       if (pat == 1 && fract((p.x + p.y) / 3.) < .3) w = vec4(mix(w.rgb, vec3(1), .55), max(w.a, .85));
       if (pat == 2 && length(fract(p / 3.) - .5) < .17) w = vec4(mix(w.rgb, vec3(1), .6), max(w.a, .9));
-      vec3 tint = w.rgb * (.42 + 1.05 * lum(col));
-      col = mix(col, tint, clamp(w.a * uWash, 0., 1.) * (h > 0. ? 1. : 0.));
+      vec3 tint = w.rgb * mix(.42 + 1.05 * lum(col), .6, uDark);
+      tint = mix(tint, vec3(lum(tint)), uDark * .3);      // market map: muted colours on the dark land
+      col = mix(col, tint, clamp(w.a * uWash * (1. - uDark * .45), 0., 1.) * (h > 0. ? 1. : 0.));
     }
     // national borders: white glow (V3)
     float nd = texture(tD, uv).b * 8.;
@@ -176,19 +181,45 @@ void main(){
       col = mix(col, vec3(.97, .96, .92), (1. - smoothstep(.5, 1.7, nd)) * .85 * uGlow);
       col = mix(col, vec3(.95, .94, .9), (1. - smoothstep(1.5, 5.5, nd)) * .18 * uGlow);
     }
-    // hover: lighter wash, gold edge
-    if (uHover >= 0 && idc == uint(uHover + 1)) {
-      col = mix(col, vec3(1., .97, .88), .16);
-      float edge = 0.;
-      for (int k = 0; k < 4; k++){ vec2 dd = vec2(k == 0 ? 1.4 : k == 1 ? -1.4 : 0., k == 2 ? 1.4 : k == 3 ? -1.4 : 0.); if (idAt(ivec2(floor(p + dd))) != idc) edge = 1.; }
-      col = mix(col, vec3(.95, .78, .35), edge * .85);
+    float bd = texture(tD, uv).a * 12.;     // distance to the nearest state edge (map px)
+    // selected state (V3 ref 1, Moscow): solid teal fill, a lighter inner rim, a darker edge
+    if (uSel >= 0 && idc == uint(uSel + 1) && h > 0.) {
+      col = mix(col, vec3(.13, .42, .42) * (.75 + .5 * lum(col)), .72);
+      col = mix(col, vec3(.45, .74, .70), (1. - smoothstep(.8, 3.2, bd)) * smoothstep(.0, .9, bd) * .55);
+      col = mix(col, vec3(.05, .17, .18), (1. - smoothstep(.0, .9, bd)) * .8);
     }
     vec4 L = texture(tLines, uv);
     col = col * (1. - L.a) + L.rgb;
-    vec3 lb = texture(tLab, uv).rgb;
-    col = mix(col, vec3(.08, .06, .04), lb.g * .55 * uStateLab);
-    col = mix(col, vec3(.97, .95, .88), lb.r * .95 * uStateLab);
-    col = mix(col, vec3(.10, .08, .06), lb.b * .55 * uNatLab);
+    // hover (V3 refs 2, 5): a soft white glow band traced along the state's outline, inside and just outside
+    if (uHover >= 0 && h > 0.) {
+      uint hid = uint(uHover + 1);
+      float g = 0.;
+      if (idc == hid) g = 1. - smoothstep(.0, 5.5, bd);
+      else if (bd < 3.5) {
+        float near = 0.;
+        for (int k = 0; k < 12; k++) { float an = float(k) * .5236; vec2 dd = vec2(cos(an), sin(an)) * (bd + 1.6); if (idAt(ivec2(floor(p + dd))) == hid) near = 1.; }
+        g = near * (1. - smoothstep(.0, 3.5, bd));
+      }
+      g *= .75 + .5 * fbm(p / 2.2 + uTime * .05);
+      col = mix(col, vec3(.97, .97, .95), clamp(g, 0., 1.) * .66);
+    }
+    // names painted on the ground; fills are alpha-tested so they stay sharp when the camera is close
+    vec4 lt = texture(tLab, uv);
+    // texels per screen pixel: < 1 when magnified (alpha-test the edge), >= 1 when minified (plain coverage)
+    vec2 tdx = fwidth(uv * vec2(textureSize(tLab, 0)));
+    float soft = smoothstep(.6, 1.4, max(tdx.x, tdx.y));
+    float fw = max(fwidth(lt.r), 1e-3);
+    float sf = mix(smoothstep(.5 - fw, .5 + fw, lt.r), lt.r, soft);
+    float fwb = max(fwidth(lt.b), 1e-3);
+    float nf = mix(smoothstep(.5 - fwb, .5 + fwb, lt.b), lt.b, soft);
+    float nHalo = texture(tLab, uv, 2.5).b;
+    // state names: dark brown-black at middle zoom (ref 5), pale grey-white with a soft dark halo when close (ref 1)
+    vec3 sCol = mix(vec3(.11, .08, .05), vec3(.93, .92, .88), uLabLight);
+    col = mix(col, vec3(.05, .04, .03), lt.g * .42 * uLabLight * uStateLab);
+    col = mix(col, sCol, sf * mix(.78, .95, uLabLight) * uStateLab);
+    // nation names (zoomed out): pale grey-white with a soft dark halo
+    col = mix(col, vec3(.06, .05, .04), clamp(nHalo * 1.6, 0., 1.) * .45 * uNatLab);
+    col = mix(col, vec3(.94, .93, .89), nf * .95 * uNatLab);
   }
   float dist = length(uEye - vW);
   float hz = clamp((dist / uDist - 1.15) * .4, 0., .4);
@@ -203,7 +234,7 @@ function compile(gl, type, src) {
   return s;
 }
 
-export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
+export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const prog = gl.createProgram();
@@ -214,7 +245,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`map shader link: ${gl.getProgramInfoLog(prog)}`);
   gl.useProgram(prog);
   const U = {};
-  for (const n of ['uVP', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uHover', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uVP', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uDark', 'uLabLight', 'uHover', 'uSel', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId']) U[n] = gl.getUniformLocation(prog, n);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
@@ -251,7 +282,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
   for (let i = 0; i < W * H; i++) {
     dBytes[4 * i] = Math.max(0, Math.min(255, mo[i] * 255));
     dBytes[4 * i + 1] = Math.max(0, Math.min(255, (forest?.[i] ?? 0) * 255));
-    dBytes[4 * i + 2] = 255; dBytes[4 * i + 3] = 255;
+    dBytes[4 * i + 2] = 255; dBytes[4 * i + 3] = bdist ? Math.max(0, Math.min(255, (bdist[i] / 12) * 255)) : 255;
   }
   const tD = tex(1, () => { params(gl.LINEAR, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, dBytes); });
   const idBytes = new Uint8Array(W * H);
@@ -272,12 +303,13 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
   gl.uniform1i(U.tH, 0); gl.uniform1i(U.tD, 1); gl.uniform1i(U.tId, 2); gl.uniform1i(U.tPal, 3); gl.uniform1i(U.tLines, 4); gl.uniform1i(U.tLab, 5);
   gl.uniform2f(U.uSize, W, H); gl.uniform1f(U.uHS, HS);
 
-  const style = { wash: 0.7, glow: 1, natLab: 1, stateLab: 1 };
+  const style = { wash: 0.7, glow: 0, natLab: 1, stateLab: 1, dark: 0, labLight: 0 };
+  let sel = -1;
   let hover = -1, vw = 1, vh = 1, dpr = 1, VP = null, IVP = null, eye = [0, 0, 0], dist = 1;
   const cam = { tx: (land.x0 + land.x1) / 2, tz: (land.y0 + land.y1) / 2, zoom: 0 };
   const lw = land.x1 - land.x0, lh = land.y1 - land.y0;
   const dMax = () => Math.max(lh * 0.56 / Math.tan(FOV / 2), lw * 0.56 / (Math.tan(FOV / 2) * (vw / vh)));
-  const D_MIN = 140;
+  const D_MIN = 150;
 
   function update() {
     const zoom = Math.max(0, Math.min(1, cam.zoom));
@@ -323,6 +355,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
     setLines(cv) { canvasTex(tLines, 4, cv, true); },
     setLabels(cv) { canvasTex(tLab, 5, cv, false); },
     setHover(s) { hover = s ?? -1; },
+    setSelected(s) { sel = s ?? -1; },
     setStyle(s) { Object.assign(style, s); },
     resize(w, h, r) {
       vw = Math.max(1, w); vh = Math.max(1, h); dpr = r;
@@ -330,6 +363,12 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
       update();
     },
     fit() { cam.tx = (land.x0 + land.x1) / 2; cam.tz = (land.y0 + land.y1) / 2 + lh * 0.02; cam.zoom = 0; update(); },
+    /** zoomFor(box) -> the zoom (0..1) at which a box of land { x0, y0, x1, y1 } fills the view. */
+    zoomFor(b) {
+      const need = Math.max(((b.y1 - b.y0) * 0.5) / Math.tan(FOV / 2), ((b.x1 - b.x0) * 0.5) / (Math.tan(FOV / 2) * (vw / vh)));
+      const z = Math.log(Math.max(D_MIN, need) / dMax()) / Math.log(D_MIN / dMax());
+      return Math.max(0, Math.min(1, z));
+    },
     update,
     render(t = 0) {
       update();
@@ -341,7 +380,8 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) {
       gl.uniform3f(U.uEye, eye[0], eye[1], eye[2]);
       gl.uniform1f(U.uTime, t); gl.uniform1f(U.uDist, dist);
       gl.uniform1f(U.uWash, style.wash); gl.uniform1f(U.uGlow, style.glow); gl.uniform1f(U.uNatLab, style.natLab); gl.uniform1f(U.uStateLab, style.stateLab);
-      gl.uniform1i(U.uHover, hover);
+      gl.uniform1i(U.uHover, hover); gl.uniform1i(U.uSel, sel);
+      gl.uniform1f(U.uDark, style.dark); gl.uniform1f(U.uLabLight, style.labLight);
       gl.uniform1f(U.uFlat, 1); gl.bindVertexArray(sea.vao); gl.drawElements(gl.TRIANGLES, sea.n, gl.UNSIGNED_INT, 0);
       gl.uniform1f(U.uFlat, 0); gl.bindVertexArray(grid.vao); gl.drawElements(gl.TRIANGLES, grid.n, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
