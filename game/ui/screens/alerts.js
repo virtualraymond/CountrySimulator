@@ -174,7 +174,7 @@ export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false } 
     const t = tone(S.tone, { icon: S.icon });
     const levers = g.info.levers.map((l) => `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}${esc(l.label)}</button>`).join('');
     const why = g.latest.index != null ? `<button type="button" class="al-why" data-why="alert:${g.latest.index}" title="Why?">${icon('why')}Why?</button>` : '';
-    return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`
+    return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" data-sev="${g.sev}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`
       + `${icon(g.info.icon)}<span class="al-t">${esc(g.info.text)}</span>${g.count > 1 ? `<span class="count chip tn tn-neutral">×${g.count}</span>` : ''}`
       + `<span class="al-a">${levers}${why}<button type="button" class="al-x" data-dismiss="${esc(g.kind)}" aria-label="dismiss">${icon('close')}</button></span></div>`;
   });
@@ -183,10 +183,19 @@ export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false } 
   return rows.length ? `<div class="alb" role="region" aria-label="alerts">${rows.join('')}</div>` : '';
 }
 
+/** badgesHtml(groups) -> the top bar's alert medallions (V3): one per severity that has alerts, with its count (pure). */
+export function badgesHtml(groups) {
+  const WORD = { red: 'act soon', amber: 'worth fixing', blue: 'news' };
+  return ['red', 'amber', 'blue'].map((sev) => {
+    const n = groups.filter((g) => g.sev === sev).length;
+    return n ? `<button type="button" class="al-md ${sev}" data-al-sev="${sev}" title="${n} ${WORD[sev]}: show in the outliner">${n}${sev === 'blue' ? '' : '<i>!</i>'}</button>` : '';
+  }).join('');
+}
+
 // ------------------------------------------------------------------ screen
 
 const CSS = `
-.alb { display: flex; flex-direction: column; gap: 3px; padding: 4px 10px; background: var(--pan2); border-bottom: 1px solid var(--line); max-height: 30vh; overflow-y: auto; }
+.alb { display: flex; flex-direction: column; gap: 3px; padding: 4px 10px; background: var(--pan2); border-bottom: 1px solid var(--line); max-height: calc(var(--uih) * .3); overflow-y: auto; }
 .al { display: flex; gap: 6px; align-items: center; padding: 3px 8px; border-left: 3px solid var(--tc); background: var(--tbg); border-radius: 4px; font-size: 13px; }
 .al-t { flex: 1; min-width: 0; color: var(--ink); }
 .al-a { display: inline-flex; gap: 4px; align-items: center; flex: none; }
@@ -234,7 +243,12 @@ function render() {
   const week = C.store.week ?? 0;
   for (const [k, until] of snooze) if (until <= week) snooze.delete(k);
   const list = feed.filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
-  el.innerHTML = barHtml(groupAlerts(list, { week }), { snoozed: snooze.size, open: openRed });
+  const groups = groupAlerts(list, { week });
+  el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed });
+  const bd = typeof document !== 'undefined' && document.getElementById('tb-badges');
+  if (bd) bd.innerHTML = badgesHtml(groups);
+  const on = typeof document !== 'undefined' && document.getElementById('ol-n');
+  if (on) on.textContent = groups.length ? String(groups.length) : '';
 }
 
 export function mount(target, ctx) {

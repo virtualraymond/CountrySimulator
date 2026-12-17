@@ -12,13 +12,14 @@ import { loadTables } from '../data/load.js';
 import { createStore } from './store.js';
 import { bus } from './bus.js';
 import { SCREENS, screenById } from './screens.js';
-import { icon, loadArt } from './kit/icons.js';
+import { icon, iconTier, loadArt } from './kit/icons.js';
 import { esc } from './kit/html.js';
 import { dateText } from './kit/fmt.js';
 import { attachTips } from './kit/tooltip.js';
 import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
 import { MAPS, DEFAULT_MAP } from './session.js';
+import { applyScale } from './kit/scale.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -38,36 +39,61 @@ function pickSources() {
 /** Panel sizes (V3-style frame): screens open as a framed panel over the map; a few need the whole width. */
 const PANEL_SIZE = Object.freeze({ techtree: 'full', laws: 'full', interests: 'full', diplomacy: 'wide', paths: 'full', verdict: 'wide', market: 'wide', trade: 'wide', money: 'wide', gazette: 'wide', log: 'wide', title: 'full', setup: 'full' });
 
+/** The speed dial (V3 clock): a half wheel of five maroon segments I–V round a blue centre, pause on a red plate, play on a green one. */
+function speedDial() {
+  const cx = 70, cy = 66, R = 62, r = 30, N = SPEEDS.length, ROM = ['I', 'II', 'III', 'IV', 'V'];
+  const P = (rad, a) => `${(cx + rad * Math.cos(a)).toFixed(1)} ${(cy - rad * Math.sin(a)).toFixed(1)}`;
+  let segs = '';
+  for (let i = 0; i < N; i++) {
+    const a0 = Math.PI * (1 - i / N), a1 = Math.PI * (1 - (i + 1) / N), am = (a0 + a1) / 2;
+    const [tx, ty] = P((R + r) / 2, am).split(' ');
+    segs += `<g class="spd-n" data-speed="${SPEEDS[i]}" role="button" tabindex="0" aria-label="speed ${i + 1}"><title>${SPEEDS[i] === 'max' ? 'top speed' : `${SPEEDS[i]} weeks a second`}</title>`
+      + `<path d="M${P(R, a0)}A${R} ${R} 0 0 1 ${P(R, a1)}L${P(r, a1)}A${r} ${r} 0 0 0 ${P(r, a0)}Z"/><text x="${tx}" y="${(+ty + 5).toFixed(1)}">${ROM[i]}</text></g>`;
+  }
+  return `<button type="button" class="spd-p" data-speed="0" title="pause (Space)">${icon('pause', { size: 18 })}<span class="sr">pause</span></button>`
+    + `<button type="button" class="spd-go" data-play title="run (Space)">${icon('play', { size: 18 })}<span class="sr">run</span></button>`
+    + `<svg class="spd-w" viewBox="0 0 140 70" width="140" height="70">${segs}<circle class="spd-c" cx="${cx}" cy="${cy}" r="${r - 3}"/>`
+    + `<g class="spd-gear"><circle cx="${cx}" cy="${cy}" r="11"/><circle cx="${cx}" cy="${cy}" r="4"/></g><line id="spd-needle" x1="${cx}" y1="${cy}" x2="${cx - 50}" y2="${cy}"/></svg>`;
+}
+
+/** The dock (V3 bottom-right): four large buttons and two small ones; these screens leave the rail. */
+const DOCK_BIG = Object.freeze(['building', 'laws', 'diplomacy', 'trade']);
+const DOCK_SMALL = Object.freeze(['paths', 'map']);
+/** Painted art when it exists (art/ui-<screen>), else the screen's glyph. */
+const screenIcon = (s, size) => icon(iconTier(`ui-${s.id}`) !== 'missing' ? `ui-${s.id}` : s.icon, { size });
+
 function shellHtml() {
   const groups = [];
-  for (const s of SCREENS) if (s.slot === 'main' && s.nav !== false && s.id !== 'map') {
-    if (!groups.includes(s.group)) groups.push(s.group);
-  }
-  const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"></div>` + SCREENS.filter((s) => s.slot === 'main' && s.nav !== false && s.group === g && s.id !== 'map')
-    .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${icon(s.icon, { size: 22 })}<span class="rail-tip">${esc(s.name)}</span></button>`).join('')).join('');
+  const onRail = (s) => s.slot === 'main' && s.nav !== false && !DOCK_BIG.includes(s.id) && !DOCK_SMALL.includes(s.id);
+  for (const s of SCREENS) if (onRail(s) && !groups.includes(s.group)) groups.push(s.group);
+  const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
+    .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button>`).join('')).join('');
+  const dockB = (id, big) => { const s = screenById(id); return s ? `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 40 : 24)}</button>` : ''; };
+  const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
   return `<div id="world"></div>
     <header id="topbar">
-      <button type="button" class="tb-crest" data-open="state" title="Your nation">${icon('crown', { size: 30 })}</button>
-      <div class="slot" id="slot-topbar"></div>
+      <div class="tb-left">
+        <button type="button" class="tb-crest" data-open="state" title="Your nation"><span id="tb-flag">${icon('crown', { size: 40 })}</span></button>
+        <div class="slot" id="slot-topbar"></div>
+      </div>
+      <div class="tb-mid"><div class="tb-delft" aria-hidden="true"></div><div id="tb-badges"></div></div>
       <div class="clock">
-        <div class="clock-d"><span id="date" class="num">${icon('calendar', { size: 14 })}<span id="datetext">—</span></span>
-          <span id="runstate" class="chip tn tn-neutral">${icon('pause')}paused</span></div>
-        <span id="speed" role="group" aria-label="speed">
-          <button type="button" class="spd-p" data-speed="0" title="pause (Space)">${icon('pause', { size: 15 })}<span class="sr">pause</span></button>
-          ${SPEEDS.map((v, i) => `<button type="button" class="spd-n" data-speed="${v}" title="${v === 'max' ? 'top speed' : `${v} weeks a second`}"><span class="pip"></span><span class="sr">${i + 1}</span></button>`).join('')}
-          <button type="button" class="spd-s" data-step="1" title="one week">${icon('step', { size: 14 })}<span class="sr">1 wk</span></button>
-        </span>
-        <button type="button" id="help" class="spd-s" title="help (? or H)">${icon('help', { size: 14 })}</button>
+        <div class="clock-d"><span id="date" class="num"><span id="datetext">—</span></span>
+          <span class="clock-day"><span id="daytext">—</span><span id="dayfill"></span><span id="dayicon">${icon('sun', { size: 14 })}</span></span>
+          <span id="runstate">(Paused)</span></div>
+        <span id="speed" role="group" aria-label="speed">${speedDial()}</span>
+        <span class="clock-btns"><button type="button" id="help" title="help (? or H)">${icon('help', { size: 16 })}</button><button type="button" class="spd-st" data-step="1" title="one week, then pause">${icon('step', { size: 15 })}<span class="sr">1 wk</span></button></span>
       </div>
     </header>
-    <nav id="nav" aria-label="screens"><button type="button" class="rail-b rail-map" data-open="map" title="Map" aria-label="Map">${icon('map', { size: 22 })}<span class="rail-tip">Map</span></button>${nav}</nav>
+    <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}</nav>
+    ${dock}
     <section id="panel" hidden>
       <div class="pn-head"><button type="button" class="pn-btn" data-back title="back">${icon('back', { size: 18 })}</button>
         <h1 class="pn-title"><span id="pn-ic"></span><span id="pn-name"></span></h1>
         <button type="button" class="pn-btn" data-close title="close (Escape)">${icon('close', { size: 18 })}</button></div>
       <main id="screen" tabindex="-1"></main>
     </section>
-    <aside id="outliner"><div class="ol-h">${icon('alert', { size: 14 })}Outliner</div><div id="alerts"><div id="slot-alerts"></div></div></aside>
+    <aside id="outliner"><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
@@ -78,6 +104,7 @@ const HELP = `<p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} 
   <p>${icon('info')} Hover an underlined number for its ledger; click it to pin it in the Explain drawer.</p>`;
 
 async function boot() {
+  applyScale(); window.addEventListener('resize', applyScale);   // the UI grows with the window height (kit/scale.js)
   const app = $('#app');
   const status = (text, err = false) => { const b = $('#boot'); if (b) { b.textContent = text; b.className = err ? 'error' : ''; } };
   status('Loading tables…');
@@ -128,7 +155,7 @@ async function boot() {
     current = null;
     $('#panel').hidden = true;
     $('#screen').innerHTML = '';
-    for (const b of document.querySelectorAll('#nav [data-open]')) b.classList.toggle('on', b.dataset.open === 'map');
+    for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === 'map');
     bus.emit('open', { screen: 'map', tab: null });
   }
   async function open(screenId, args = {}, { back = false } = {}) {
@@ -160,7 +187,7 @@ async function boot() {
     mod.mount(el, { ...ctx, args });
     if (store.snap) mod.update(store.snap, { ...ctx, args });
     hideDupTitle();
-    for (const b of document.querySelectorAll('#nav [data-open]')) b.classList.toggle('on', b.dataset.open === screenId);
+    for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === screenId);
     if (args.state != null) selState = typeof args.state === 'number' ? args.state : store.idx('states', args.state);
     bus.emit('open', { screen: screenId, tab: args.tab ?? null });
   }
@@ -192,7 +219,9 @@ async function boot() {
   function draw() {
     pending = false;
     const snap = store.snap;
-    $('#datetext').textContent = dateText(snap.date);
+    clockText(snap.date);
+    const rk = snap.arrays?.verdictRank?.[ctx.me];
+    $('#rank-n').textContent = Number.isFinite(rk) && rk > 0 ? String(rk) : '–';
     for (const mod of slots.values()) { try { mod.update(snap, ctx); } catch (e) { console.error(e); } }
     if (worldMod) { try { worldMod.update(snap, ctx); } catch (e) { console.error(e); } }
     if (current) { try { current.mod.update(snap, { ...ctx, args: current.args }); } catch (e) { console.error(e); } }
@@ -202,6 +231,25 @@ async function boot() {
   const drawDue = () => { if (pending) draw(); };
   store.subscribe(() => { if (!pending) { pending = true; requestAnimationFrame(drawDue); setTimeout(drawDue, 250); } });
 
+  // the clock: month and year large, the week of the month on a bar with a sun / moon (V3 day bar)
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  let flagDone = false;
+  function clockText(d) {
+    if (!d) return;
+    $('#datetext').textContent = `${MONTH_NAMES[d.month] ?? dateText(d)} ${d.year}`;
+    const wk = (d.weekOfMonth ?? 0) + 1;
+    $('#daytext').textContent = `Week ${wk}`;
+    $('#dayfill').style.width = `${Math.min(100, wk * 25)}%`;
+    const night = (d.week ?? wk) % 2 === 1;
+    const di = $('#dayicon'); if (di && di.dataset.n !== String(night)) { di.dataset.n = String(night); di.innerHTML = icon(night ? 'moon' : 'sun', { size: 14 }); }
+    if (!flagDone && ctx.meId) {   // the nation's flag in the crest (art/fl-<nation>; until it exists, a banner in the nation's colour)
+      flagDone = true;
+      const f = $('#tb-flag'), col = store.static?.nationColour?.[ctx.me];
+      if (iconTier(`fl-${ctx.meId}`) !== 'missing') f.innerHTML = icon(`fl-${ctx.meId}`, { size: 96 });
+      else if (col) f.parentElement.style.setProperty('--flag', Array.isArray(col) ? `rgb(${col.join(',')})` : String(col));
+    }
+  }
+
   function setSpeed(v) {
     speed = v;
     if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v); }
@@ -209,11 +257,14 @@ async function boot() {
     for (const b of document.querySelectorAll('#speed [data-speed]')) {
       b.classList.toggle('on', String(b.dataset.speed) === String(v));
       const bi = SPEEDS.indexOf(b.dataset.speed === 'max' ? 'max' : Number(b.dataset.speed));
-      b.classList.toggle('lit', v !== 0 && bi >= 0 && bi < si);
+      b.classList.toggle('lit', bi >= 0 && bi <= (v === 0 ? SPEEDS.indexOf(lastSpeed) : si));
     }
+    const needle = $('#spd-needle');
+    if (needle) { const k = v === 0 ? SPEEDS.indexOf(lastSpeed) : si, a = Math.PI * (1 - (k + 0.5) / SPEEDS.length);
+      needle.setAttribute('x2', (70 + 50 * Math.cos(a)).toFixed(1)); needle.setAttribute('y2', (66 - 50 * Math.sin(a)).toFixed(1)); }
+    $('#topbar')?.classList.toggle('running', v !== 0);
     const rs = $('#runstate');
-    rs.className = `chip tn ${v === 0 ? 'tn-neutral' : 'tn-info'}`;
-    rs.innerHTML = v === 0 ? `${icon('pause')}paused` : `${icon('play')}${v === 'max' ? 'top speed' : `${v} wk/s`}`;
+    rs.textContent = v === 0 ? '(Paused)' : v === 'max' ? '(Top speed)' : `(${v} weeks a second)`;
   }
 
   sim.on('snapshot', (s) => store.snapshot(s));
@@ -230,16 +281,20 @@ async function boot() {
 
   app.addEventListener('click', (e) => {
     if (e.target.closest('#panel [data-close]')) { closePanel(); return; }
+    const md = e.target.closest('#tb-badges [data-al-sev]');   // a medallion: bring its first row into view in the outliner and flash it
+    if (md) { const row = document.querySelector(`#outliner .al[data-sev="${md.dataset.alSev}"]`); if (row) { row.scrollIntoView({ block: 'nearest' }); row.animate([{ background: '#f2d27a40' }, { background: 'transparent' }], 900); } return; }
     if (e.target.closest('#panel [data-back]')) { goBack(); return; }
     const o = e.target.closest('[data-open]');
     if (o) { open(o.dataset.open, o.dataset.args ? JSON.parse(o.dataset.args) : {}); return; }
-    const sp = e.target.closest('[data-speed]');
+    const sp = e.target.closest('#speed [data-speed]');
     if (sp) { setSpeed(sp.dataset.speed === 'max' ? 'max' : Number(sp.dataset.speed)); return; }
-    const st = e.target.closest('[data-step]');
+    if (e.target.closest('#speed [data-play]')) { setSpeed(speed === 0 ? lastSpeed : speed); return; }
+    const st = e.target.closest('#topbar [data-step]');   // only the clock's step (laws.js buttons carry data-step too)
     if (st) { setSpeed(0); sim.step(Number(st.dataset.step)); }
   });
   $('#help').addEventListener('click', () => openDialog({ title: 'Keys and help', icon: 'help', body: HELP, actions: [{ label: 'Close', icon: 'check' }] }));
   attachTips(document.body, ctx);
+  setSpeed(0);   // light the dial at its last speed and show the pause plate
 
   function ownStates() {
     const sn = store.static?.stateNation ?? [];

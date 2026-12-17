@@ -131,7 +131,7 @@ export function crisisCardHtml(options, entries = {}, { nid = '' } = {}) {
 // ------------------------------------------------------------------ screen
 
 const CSS = `
-.cds { position: fixed; right: 14px; top: calc(var(--topbar-h) + 50px); z-index: 45; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 120px); overflow-y: auto; width: 420px; }
+.cds { position: fixed; right: 14px; top: calc(var(--topbar-h) + 50px); z-index: 45; display: flex; flex-direction: column; gap: 10px; max-height: calc(var(--uih) - 120px); overflow-y: auto; width: 420px; }
 .cd { background: var(--pan); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 22px #000a; }
 .cd-crisis { border-color: var(--neg); }
 .cd-h { display: flex; gap: 8px; align-items: center; } .cd-h h3 { margin: 0; flex: 1; font-size: 15px; }

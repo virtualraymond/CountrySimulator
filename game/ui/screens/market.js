@@ -287,8 +287,8 @@ const CSS = TABS_CSS + `
 .mk-search .ic { color: var(--gold); }
 .mk-search input { flex: 1; font: 14px var(--serif); color: var(--ink); background: #0c1317; border: 1px solid #4c4126; border-radius: 2px; padding: 4px 8px; box-shadow: inset 0 2px 4px #000a; }
 .mk-chev { display: inline-block; width: 12px; font-size: 10px; color: var(--gold); text-align: center; }
-.mk-scroll { overflow: auto; max-height: calc(100vh - 385px); padding-right: 2px; }
-.mk-list:has(.mk-flt:not(.open)) .mk-scroll { max-height: calc(100vh - 315px); }
+.mk-scroll { overflow: auto; max-height: calc(var(--uih) - 385px); padding-right: 2px; }
+.mk-list:has(.mk-flt:not(.open)) .mk-scroll { max-height: calc(var(--uih) - 315px); }
 table.mk { border-spacing: 0 3px; font-size: 13.5px; }
 table.mk thead th { top: 0; padding: 3px 6px 4px; text-align: center; border-bottom: 1px solid #6f6038;
   background: linear-gradient(180deg, #2a363d, #1b252b); box-shadow: inset 0 1px 0 #ffffff14; }

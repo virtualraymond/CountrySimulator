@@ -20,6 +20,7 @@ import { lockChip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { ok, clean, num } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeCurveDown, LANE_NAMES, LANES } from './techlayout.js';
+import { uiScale } from '../kit/scale.js';
 
 export const id = 'techtree';
 const QUEUE_MAX = 4;
@@ -331,10 +332,10 @@ function showCard(node) {
   if (!hc) { hc = document.createElement('div'); hc.id = 'tt-hc'; hc.className = 'tt-hc'; document.body.append(hc); }
   hc.innerHTML = clean(hoverCardHtml(node.dataset.tech));
   hc.hidden = false;
-  const b = node.getBoundingClientRect(), w = 300, h = hc.offsetHeight;
+  const z = uiScale(), b = node.getBoundingClientRect(), hb = hc.getBoundingClientRect(), w = hb.width || 300 * z, h = hb.height;
   let x = b.right + 10; if (x + w > innerWidth - 8) x = b.left - w - 10;
   let y = Math.min(Math.max(8, b.top - 6), innerHeight - h - 8);
-  hc.style.left = `${Math.max(8, x)}px`; hc.style.top = `${y}px`;
+  hc.style.left = `${Math.max(8, x) / z}px`; hc.style.top = `${y / z}px`;   // the card has zoom: var(--ui)
 }
 function hideCard() { const hc = document.getElementById('tt-hc'); if (hc) hc.hidden = true; }
 

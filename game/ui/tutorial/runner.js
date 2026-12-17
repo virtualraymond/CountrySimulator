@@ -183,7 +183,7 @@ function spotlight(sel) {
   return true;
 }
 
-const STYLE = `#tutorial{position:fixed;left:12px;bottom:12px;width:360px;max-height:60vh;overflow:auto;z-index:40;
+const STYLE = `#tutorial{position:fixed;left:12px;bottom:12px;width:360px;max-height:calc(var(--uih) * .6);zoom:var(--ui,1);overflow:auto;z-index:40;
   background:var(--panel,#1c1a17);color:var(--ink,#eee);border:1px solid var(--info,#6fb6de);border-radius:6px;padding:10px;
   box-shadow:0 4px 18px #0008;font-size:13px}#tutorial .tut-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #tutorial .tut-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#tutorial h3{font-size:13px;margin:8px 0 4px}

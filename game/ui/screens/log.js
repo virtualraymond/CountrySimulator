@@ -63,7 +63,7 @@ const CSS = `
 .lgx { display: flex; flex-direction: column; gap: 8px; }
 .lgx-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lgx-bar h2 { margin: 0 12px 0 0; font-size: 18px; display: flex; gap: 6px; align-items: center; }
-.lgx-tbl { overflow: auto; max-height: 75vh; }
+.lgx-tbl { overflow: auto; max-height: calc(var(--uih) * .75); }
 .lgx-tbl td { white-space: normal !important; }
 `;
 function injectCss() {

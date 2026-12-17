@@ -77,7 +77,7 @@ const GLYPH = {
   'g-raw': '◆', terrain: '⛰', crown: '♛', prestige: '✪', 'ph-recovery': '✚', 'ph-expansion': '⬆', 'ph-overheating': '🔥',
   'ph-panic': '🏚', 'ph-depression': '◔', 'not-yet': '🔒',
   // P10 employment screens: family plot, hiring / lay-off, building reserve, margin, living-standard level, investors' hurdle
-  plot: '🌱', hire: '➕', layoff: '➖', reserve: '🏺', margin: '±', level: '📶', hurdle: '⛳',
+  sun: '☀', moon: '☾', plot: '🌱', hire: '➕', layoff: '➖', reserve: '🏺', margin: '±', level: '📶', hurdle: '⛳',
 };
 
 /** loadArt(manifestUrl) -> number of icons registered from the art manifest (art/manifest.json). */

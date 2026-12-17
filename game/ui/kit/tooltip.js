@@ -9,6 +9,7 @@ import { esc } from './html.js';
 import { icon } from './icons.js';
 import { notYet } from './chips.js';
 import { displayLines, fmtOf, MINUS, DASH, ok } from './fmt.js';
+import { uiScale } from './scale.js';
 
 export const MAX_TIP_LINES = 12;
 export const MAX_LEDGER_LINES = 8;
@@ -58,11 +59,12 @@ export function attachTips(root, ctx) {
   let touch = false, closeTimer = null, seq = 0;
   const mkBox = () => { const b = document.createElement('div'); b.className = 'tipbox'; b.setAttribute('role', 'tooltip'); document.body.append(b); return b; };
   const place = (box, el, depth) => {
-    const r = el.getBoundingClientRect(), w = 340;
+    // viewport px; the box has zoom: var(--ui), so its left / top are divided by the scale
+    const z = uiScale(), r = el.getBoundingClientRect(), w = box.getBoundingClientRect().width || 340 * z, h = box.getBoundingClientRect().height;
     let left = depth ? r.right + 8 : r.left, top = depth ? r.top - 6 : r.bottom + 6;
     if (left + w > window.innerWidth - 4) left = depth ? Math.max(4, r.left - w - 8) : window.innerWidth - w - 4;
-    box.style.left = `${Math.max(4, left)}px`;
-    box.style.top = `${Math.max(4, Math.min(window.innerHeight - box.offsetHeight - 4, top))}px`;
+    box.style.left = `${Math.max(4, left) / z}px`;
+    box.style.top = `${Math.max(4, Math.min(window.innerHeight - h - 4, top)) / z}px`;
   };
   const closeFrom = (depth) => { while (stack.length > depth) { const t = stack.pop(); clearTimeout(t.timer); t.box.remove(); } };
   const levelOf = (node) => stack.findIndex((t) => t.box.contains(node));
