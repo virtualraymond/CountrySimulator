@@ -169,7 +169,7 @@ function render() {
   const model = topbarModel((f) => S.get(f), { me: C.me, meId: C.meId, ids: S.static?.ids ?? {}, stateNation: S.static?.stateNation ?? [], treasuryWeek: tWeek });
   // P10 final check: show the tech's name, not its id (the tech tree screen does the same)
   const T = C.tables?.techs, sid = model.research?.studying;
-  if (sid && T?.index?.has?.(sid)) model.research.studying = T.rows[T.index.get(sid)].name ?? sid;
+  if (sid && T?.index?.has?.(sid)) model.research.studying = (T.rows[T.index.get(sid)].name ?? sid).replace(/\s*\[[^\]]*\]\s*$/, '');
   el.innerHTML = topbarHtml(model);
 }
 

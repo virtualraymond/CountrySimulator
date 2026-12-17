@@ -89,6 +89,8 @@ export function attachTips(root, ctx) {
   // a screen that redraws under a tip removes its source: close that tip (and deeper) unless the pointer is inside one
   const sweep = setInterval(() => {
     if (!stack.length) return;
+    // safety net: nothing under the pointer or focused (a missed pointerout, a screen that opened) -> close every tip
+    if (!touch && !stack.some((t) => t.box.matches(':hover') || t.el.matches(':hover') || t.el.matches(':focus'))) { closeFrom(0); return; }
     const k = stack.findIndex((t) => !t.el.isConnected);
     if (k < 0) return;
     if (stack.some((t, i) => i >= k && t.box.matches(':hover'))) return;
@@ -133,8 +135,9 @@ export function attachTips(root, ctx) {
   root.addEventListener('click', click); root.addEventListener('touchstart', ts, { passive: true });
   document.addEventListener('pointerover', docOver); document.addEventListener('pointerout', docOut); document.addEventListener('click', click, true);
   document.addEventListener('keydown', key);
+  const offOpen = ctx.bus?.on?.('open', hideAll);   // a screen opening closes every tip (a locked tip used to stay over the new screen)
   return () => {
-    clearInterval(sweep); hideAll();
+    clearInterval(sweep); hideAll(); offOpen?.();
     root.removeEventListener('pointerover', over); root.removeEventListener('pointerout', out);
     root.removeEventListener('focusin', over); root.removeEventListener('focusout', out);
     root.removeEventListener('click', click); root.removeEventListener('touchstart', ts);

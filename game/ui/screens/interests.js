@@ -95,7 +95,7 @@ function moodHtml(c, me, g) {
   const m = moodOf(c.mood);
   if (!m) return notYet();
   return m.kind === 'neutral'
-    ? `<span class="chip tn tn-neutral ig-mood" data-explain="mood:${me}:${g}">${glyph(m.face, 'mood')}${m.word}</span>`
+    ? `<span class="chip tn tn-neutral ig-mood" data-explain="mood:${me}:${g}">${m.icon ? icon(m.icon) : ''}${m.word}</span>`
     : chip(m.kind, m.word, { icon: m.icon, explain: `mood:${me}:${g}` });
 }
 
@@ -152,7 +152,7 @@ function card(c, me, g, model, open) {
     + `<div class="ig-row">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
     + `<div class="ig-main"><h3>${esc(c.name)}</h3><div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
     + `${lawIcons(c)}`
-    + `<div class="ig-voice"><span class="ig-vlab">${glyph('📣', 'voice', null, 13)}Voice</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
+    + `<div class="ig-voice"><span class="ig-vlab">${icon('ig', { size: 13 })}Voice</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
     + `${Number.isFinite(c.voice) ? pctBar(c.voice, { max: 0.5, marks: [MARGINAL] }) : ''}</div>`
     + `<button type="button" class="ig-x${isOpen ? ' on' : ''}" data-ig-x="${esc(c.id)}" aria-expanded="${!!isOpen}" aria-controls="ig-more-${esc(c.id)}" title="details">${isOpen ? '▾' : '▸'}</button>`
     + `${portrait(c)}</div>${isOpen ? details(c, me, g, model) : ''}</article>`;

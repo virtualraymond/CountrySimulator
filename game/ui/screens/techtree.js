@@ -186,11 +186,16 @@ function injectCss() {
 
 /** techRows(ctx) -> the techs table rows: the loaded tables, else the content table file (static labels, R1). */
 async function techRows(ctx) {
-  if (ctx.tables?.techs?.rows?.length) return ctx.tables.techs.rows;
-  const res = await fetch(new URL('../../data/tables/techs.json', import.meta.url));
-  if (!res.ok) throw new Error(`techs table: HTTP ${res.status}`);
-  return (await res.json()).rows ?? [];
+  let raw = ctx.tables?.techs?.rows;
+  if (!raw?.length) {
+    const res = await fetch(new URL('../../data/tables/techs.json', import.meta.url));
+    if (!res.ok) throw new Error(`techs table: HTTP ${res.status}`);
+    raw = (await res.json()).rows ?? [];
+  }
+  return raw.map((r) => ({ ...r, name: techName(r.name) }));   // display copies (the table rows are frozen)
 }
+/** techName("Limited liability [D4 joint-stock]") -> "Limited liability": the bracket is a designers' note, not for players. */
+export const techName = (n) => (typeof n === 'string' ? n.replace(/\s*\[[^\]]*\]\s*$/, '') : n);
 
 const chainFor = (tid) => { if (!chains.has(tid)) chains.set(tid, chainOf(rows, tid)); return chains.get(tid); };
 const nationName = (n) => ctxRef.tables?.nations?.rows?.[n]?.name ?? ctxRef.store?.id?.('nations', n) ?? `nation ${n}`;

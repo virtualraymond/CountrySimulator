@@ -151,7 +151,7 @@ const pfSpan = (v, explain = null) => {
 
 /** methodTiles(t, item, known) -> square tiles of every method of the type, the one in use lit, locked ones dimmed. */
 function methodTiles(t, item, known) {
-  if (!t.all?.length) return `<span class="br-nomethod">${icon('info')}one way of working</span>`;
+  if (!t.all?.length) return `<span class="br-nomethod">${icon('info')}single production method</span>`;
   return t.all.map((m) => {
     const on = item?.method === m.id;
     const locked = !on && known && m.needs.length && !m.needs.every((x) => known(x));
@@ -205,7 +205,7 @@ function typeRowHtml(t, { open = new Set(), state = null, known = null } = {}) {
     + `<div class="br-card">${thumb(t.type, 64, t.name, lv(t.levels))}<div class="br-mid">`
     + `<div class="br-top"><button type="button" class="br-chev" data-toggle-type="${esc(t.type)}" aria-expanded="${isOpen}" title="${isOpen ? 'close' : 'show each'} ${state == null ? 'state' : 'building'}">${isOpen ? '⌄' : '›'}</button>`
     + `<span class="br-name">${esc(t.name)}</span>${t.n > 1 ? `<small class="br-n">×${t.n}</small>` : ''}<span class="br-range">${range}</span></div>`
-    + `<div class="br-row2"><span class="br-ms">${ms || `<span class="br-nomethod">${icon('info')}one way of working</span>`}</span><span class="br-acts">${acts}</span></div></div></div>`
+    + `<div class="br-row2"><span class="br-ms">${ms || `<span class="br-nomethod">${icon('info')}single production method</span>`}</span><span class="br-acts">${acts}</span></div></div></div>`
     + `<div class="br-sub">${t.items.map((it) => itemRowHtml(t, it, { showState: state == null, known })).join('')}</div></div>`;
 }
 

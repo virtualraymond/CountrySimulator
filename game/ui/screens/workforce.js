@@ -8,7 +8,7 @@
 // Pure builders (Node-testable): workforceModel(tables, snap, statik, me, state), workforceHtml(model).
 
 import { esc, attrs } from '../kit/html.js';
-import { icon } from '../kit/icons.js';
+import { icon, iconTier } from '../kit/icons.js';
 import { notYet, value } from '../kit/chips.js';
 import { num } from '../kit/fmt.js';
 
@@ -19,7 +19,7 @@ export const PF_GLYPH = Object.freeze({
   cottagers: '🏡', farmhands: '🌾', servants: '🧹', hands: '⚒', operatives: '🧵', mechanics: '🔧', bookkeepers: '📒',
   merchants: '💼', professionals: '🎓', proprietors: '🏭', gentry: '🎩',
 });
-export const pfIcon = (pid, name, p) => `<span class="ic ic-glyph" role="img" aria-label="${esc(name)}" style="color:var(--pf-${p})">${PF_GLYPH[pid] ?? '👷'}</span>`;
+export const pfIcon = (pid, name, p) => iconTier(`pf-${pid}`) === 'art' ? icon(`pf-${pid}`, { size: 22, label: name }) : `<span class="ic ic-glyph" role="img" aria-label="${esc(name)}" style="color:var(--pf-${p})">${PF_GLYPH[pid] ?? '👷'}</span>`;
 
 /** sp(a, nS, nP) -> the array only when it really is state x profession (length nS x nP), else undefined (R8). */
 const sp = (a, nS, nP) => (a && nP > 0 && a.length === nS * nP ? a : undefined);
