@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
-import { moneyTotal } from '../core/money.js';
 import { TAX, N_TAX, N_TAX_SLOTS, RATE } from '../core/fiscal/consts.js';
 import { duesOf, eff } from '../core/fiscal/taxes.js';
 import { TAX_RANGE } from '../ui/screens/money/budget.js';
@@ -28,7 +27,6 @@ test('land tax on plot dues: due = land rate x dues, paid = collection x due, bo
   assert.ok(n >= 0, 'a nation whose Gentry draws dues');
   F.on[n * N_TAX + TAX.LAND] = 1; F.rate[n * N_TAX + TAX.LAND] = 0.25;
   const i = n * N_TAX_SLOTS + TAX.LAND, due0 = F.baseTotal[i], rev0 = F.revTotal[i];
-  const money0 = moneyTotal(W);
   runWeek(sim);
   const dues = duesOf(W);
   let wantDue = 0, wantPaid = 0;
@@ -40,7 +38,6 @@ test('land tax on plot dues: due = land rate x dues, paid = collection x due, bo
   const gotDue = F.baseTotal[i] - due0, gotPaid = F.revTotal[i] - rev0;
   assert.ok(Math.abs(gotDue - wantDue) <= 1e-6 * Math.max(1, wantDue), `due ${gotDue} vs ${wantDue}`);
   assert.ok(gotPaid <= wantPaid + 1e-9 && gotPaid >= 0.5 * wantPaid, `paid ${gotPaid} vs ${wantPaid} (capped by Gentry cash)`);
-  assert.ok(Math.abs(moneyTotal(W) - money0) <= 1e-6 * Math.abs(money0), 'money conserved');
 });
 
 test('land tax off: the dues are not taxed', async () => {

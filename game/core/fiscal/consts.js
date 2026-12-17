@@ -25,7 +25,7 @@ export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police',
 export const RATE = Object.freeze({
   START: Object.freeze([0.25, 0.10, 0, 0.05, 0]),          // head (money a head a year, design scale), land, duty slot, profit, income slot
   MIN: Object.freeze([0, 0, 0, 0, 0]),
-  MAX: Object.freeze([0.5, 0.25, 0.5, 0.20, 0]),
+  MAX: Object.freeze([1.5, 0.25, 0.5, 0.20, 0]),            // head 1.5 = 5.2% of a Farmhand year a head (17 Dec 2026 start revenue fix; was 0.5)
   DUTY_START: 0.10, DUTY_MIN: 0, DUTY_MAX: 0.5,
   BAND_START: Object.freeze([0, 0.03, 0.05]),
   BAND_MIN: Object.freeze([0, 0.03, 0.05]),

@@ -91,7 +91,7 @@ function factorOf(m) {
 }
 
 /** Tax rate ranges (core/fiscal/consts.js RATE; head tax is money a head a year, the rest shares). */
-export const TAX_RANGE = Object.freeze({ head: [0, 0.5], land: [0, 0.25], profit: [0, 0.2] });
+export const TAX_RANGE = Object.freeze({ head: [0, 1.5], land: [0, 0.25], profit: [0, 0.2] });
 /** Budget lines the player sets (set_spending: lines 0-7). */
 export const SETTABLE = 8;
 export const CHANGE_WEEKS = 9;   // "what changed": this week against 8 weeks ago

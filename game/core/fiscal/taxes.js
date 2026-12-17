@@ -6,6 +6,7 @@
 import { HOLDER, pay } from '../money.js';
 import { dateOf } from '../state.js';
 import * as people from '../people.js';
+import { labourParams } from '../labour/params.js';
 import { taxOpen as gateTaxOpen } from '../research/gates.js';
 import { TAX, N_TAX, N_TAX_SLOTS, TARIFF_SLOT, BAND, N_BAND, NEED_POINTS, FISCAL, TEST_FARMS, LAND_NOT_FARM } from './consts.js';
 
@@ -105,7 +106,14 @@ export function collection(world, tables, s) {
   return FISCAL.COLLECT_BASE + FISCAL.COLLECT_SPAN * r;
 }
 
-/** book(world, n, slot, due, paid): baseTotal += due, revTotal += paid, flows.taxWeek += paid. */
+/** duesOf(world) -> Float64Array by state: this week's dues and rent proceeds of peasant plots (acct.revDues), the land-tax base of the Gentry. */
+export function duesOf(world) {
+  const out = new Float64Array(world.dims.nStates);
+  for (const bd of world.buildings) if (bd.plot && bd.acct?.revDues > 0) out[bd.state] += bd.acct.revDues;
+  return out;
+}
+
+/** book(world, n, slot, due, paid):baseTotal += due, revTotal += paid, flows.taxWeek += paid. */
 export function book(world, n, slot, due, paid) {
   const F = world.fiscal, i = n * N_TAX_SLOTS + slot;
   F.baseTotal[i] += due;
@@ -158,6 +166,20 @@ export function collectWeekly(ctx) {
     if (!(due > 0)) continue;
     const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.HEAD, week) * due, 'adults');
     book(world, n, TAX.HEAD, due, paid);
+  }
+  // land tax on plot dues (17 Dec 2026, start revenue fix): the dues and rent the Gentry of s drew from peasant plots this
+  // week (production.settlePlot pays them acct.revDues), taxed at the land rate and paid by the Gentry (capped by cash)
+  const ge = tables.methods ? labourParams(tables).ge : -1;
+  if (ge >= 0) {
+    const duesBase = duesOf(world);
+    for (let s = 0; s < nS; s++) {
+      const n = nat[s];
+      if (!on(n, TAX.LAND) || !(duesBase[s] > 0)) continue;
+      const due = F.rate[n * N_TAX + TAX.LAND] * duesBase[s];
+      if (!(due > 0)) continue;
+      const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.LAND, week) * due, { prof: ge });
+      book(world, n, TAX.LAND, due, paid);
+    }
   }
   // income tax, lower band: wages and crews paid in s this week
   for (let s = 0; s < nS; s++) {

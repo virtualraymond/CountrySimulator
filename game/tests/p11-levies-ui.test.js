@@ -317,7 +317,7 @@ test('night 3: a tax whose technology is unknown shows a lock, and the deficit a
 test('night 3: deficit advice does not offer "Raise a tax" with every tax at its maximum, nor borrowing in a default spell', async () => {
   const { budgetAdvice, cashBand } = await import('../ui/screens/money/budget.js');
   const { modelOf } = await import('../ui/screens/money/index.js');
-  const snap = { week: 5, arrays: { taxOn: [1, 1, 0, 0, 0], taxRate: [0.5, 0.25, 0, 0.05, 0], taxOpen: [1, 1, 1, 0, 0], spell: [1], treasury: [-6700] } };
+  const snap = { week: 5, arrays: { taxOn: [1, 1, 0, 0, 0], taxRate: [1.5, 0.25, 0, 0.05, 0], taxOpen: [1, 1, 1, 0, 0], spell: [1], treasury: [-6700] } };
   const m = modelOf({ snap, stat: { ids: { nations: ['a'] } }, me: 0, tables: {} });
   const taxes = [7.5, 0, 0, 0, 0], spend = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17];
   const h = JSON.stringify(budgetAdvice(m, { tTax: 7.5, tSpend: 17, cb: cashBand(-6700, 17), taxes, spend }));
