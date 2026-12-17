@@ -118,14 +118,16 @@ test('owner decision (b): stage A borrows with bonds (real bond rules, owners\' 
   assert.deepEqual([sb[0].face, sb[0].rate, sb[0].holderType, sb[0].start + sb[0].term], [5000, 0.06, 'owners', w2.week + 100]);
 });
 
-test('owner decision (a): family plots owe no dues: the plot floor is the whole yield at the local price', async () => {
+test('DEPEASANTING s.5: the plot floor is the yield net of dues at the local price (land reform steps)', async () => {
   const tables = await load();
   const w = createSim({ tables, seed: 'rules', startYear: 1836, finance: false, pop: false }).world;
   const LP = labourParams(tables), g = stapleGood(tables, LP), s = 0, nG = w.dims.nGoods;
   const want = w.labour.plotYield[s] * w.states.fertility[s] * w.mods.output[s * nG + g] * w.markets.price[s * nG + g];
-  for (const lt of [0, 1, 2, 3]) {                                  // bonded tenancy / estates / common land / settlers
-    w.nations.landTenure[w.states.nation[s]] = lt;
-    assert.ok(Math.abs(plotFloor(w, tables, s) - want) <= 1e-12 * Math.max(1, want), `land tenure ${lt}`);
+  const dues = [0.25, 0.15, 0, 0];                                  // serfdom / tenant farmers / commercialized agriculture / homesteading
+  for (const lt of [0, 1, 2, 3]) {
+    w.nations.landReform[w.states.nation[s]] = lt;
+    const x = want * (1 - dues[lt]);
+    assert.ok(Math.abs(plotFloor(w, tables, s) - x) <= 1e-12 * Math.max(1, x), `land reform ${lt}`);
   }
 });
 

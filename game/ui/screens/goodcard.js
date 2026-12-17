@@ -28,7 +28,7 @@ import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink 
 // A policy cap can trigger rationing below the actual shortage threshold.
 export const inputBand = (price, base, band) => isShortage(price, base) ? 1 : band < 0 ? -1 : 0;
 export const inputFlag = band => band > 0
-  ? chip('neg', 'short', { icon: 'lid', title: 'Local price +75%. Input shortages halve throughput once.' })
+  ? chip('neg', 'short', { icon: 'lid', title: 'Local price +75%. A short input halves output once.' })
   : flagChip(band);
 
 export const CARD_WEEKS = 26;
@@ -223,7 +223,7 @@ function userCol(role, gid, facts, hh = null, tables = null) {
   const rows = groups.map(({ type, name, sites, amount }) => {
     const args = { good: gid, type, role };
     const plan = site => `<button type="button" class="gc-plan" ${openArgs('planner', { ...args, plan: true, state: site?.sid })}
-      aria-label="Plan ${esc(name)}${site ? ' in ' + esc(site.state) : ''}">${site ? 'Plan here' : '+ Plan'}</button>`;
+      aria-label="Build ${esc(name)}${site ? ' in ' + esc(site.state) : ''}">${site ? 'Build here' : 'Build'}</button>`;
     const count = sites.filter(s => s.matches).length;
     const label = !sites.length ? 'No domestic sites' : count === sites.length
       ? sites.length + (sites.length === 1 ? ' site' : ' sites') : count + ' of ' + sites.length + ' sites use this production method';
@@ -233,7 +233,7 @@ function userCol(role, gid, facts, hh = null, tables = null) {
     if (!sites.length) return head;
     const entries = sites.map(s => `<li><span></span><span class="gc-un">
       <button type="button" class="lk" ${openArgs('building', { building: s.id, good: gid, role })}>${esc(name)} · ${esc(s.state)}</button>
-      <small>${stateLink(s.sid, 'State buildings', { tab: 'buildings' })}${s.matches ? '' : ' · Other production method'}</small></span>
+      <small>${stateLink(s.sid, 'See buildings here', { tab: 'buildings' })}${s.matches ? '' : ' · Other production method'}</small></span>
       <span class="num">${s.matches ? estimate(s.amount) : DASH}</span>${plan(s)}</li>`).join('');
     return head + `<li class="gc-locations"><details data-visit-key="${esc([gid, role, type].join(':'))}">
       <summary>${esc(name)} by state</summary><ul class="gc-users">${entries}</ul></details></li>`;
@@ -333,15 +333,15 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
     const st = (facts?.states ?? []).slice().sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
     body = `<h4 class="gc-band">Prices in your states</h4>` + (st.length ? `<ul class="gc-loc">${st.map((s) => `<li>${icon('state', { size: 18 })}<span class="gc-ln">${stateLink(s.sid, s.name, { good: gid })}${inputFlag(s.band)}</span>`
       + `<span class="gc-lp">${priceCell(s.price, s.last, { explain: s.explain })}</span><span class="gc-lb">${vsBase(s.price, s.base ?? base)}${baseGauge(s.price, s.base ?? base, { width: 64 })}</span>`
-      + `${balanceBar(s.supply, s.demand, { width: 80 })}${rbtn('state', `open ${s.name}`, openArgs('state', { state: s.sid, tab: 'markets', good: gid }))}</li>`).join('')}</ul>` : `<p class="gc-none">${icon('info')}no states</p>`);
+      + `${balanceBar(s.supply, s.demand, { width: 80 })}${rbtn('state', `See ${s.name}`, openArgs('state', { state: s.sid, tab: 'markets', good: gid }))}</li>`).join('')}</ul>` : `<p class="gc-none">${icon('info')}no states</p>`);
   } else {
     body = `${facts ? `<small class="gc-dim">${icon('info')}${facts.opening ? 'No weekly activity recorded yet. Sites show installed capacity.' : 'Site inputs show recipe requirements at this output. Actual deliveries may be lower. Totals show recorded quantities.'}</small>
       <div class="gc-sb">${userCol('output', gid, facts)}${userCol('input', gid, facts, card?.hh, tables)}</div>` : ''}
       <div class="gc-pol">
         <div><h4 class="gc-st">Trade policy</h4>${kv('tax', 'Tariff on imports', tariffHtml)}${kv('shield', 'Exception', exc ? chip('info', exc, { icon: 'shield' }) : `<span class="num">${icon('check')}none</span>`)}
           <div class="gc-pa">${rbtn('shield', 'tariff exception…', `data-act="trade" data-gid="${esc(gid)}"`)}${rbtn('crossed-export', 'ban export', `data-act="ban" data-gid="${esc(gid)}"`)}${rbtn('padlocked-crate', 'guarantee supply at the capital', `data-act="guarantee" data-gid="${esc(gid)}" data-cap="${esc(capId)}"${capId ? '' : ' disabled'}`)}</div></div>
-        <div><h4 class="gc-st">Stocks & trade</h4>
-          ${row.service ? '' : kv('crate', 'Stocks + stores', value(row.stock, 'qty', { icon: 'crate' }))}
+        <div><h4 class="gc-st">Stocks and trade</h4>
+          ${row.service ? '' : kv('crate', 'Stocks and stores', value(row.stock, 'qty', { icon: 'crate' }))}
           ${row.service ? '' : kv('crate', 'Imports a week', value(row.imports, 'qty', { icon: 'crate' }))}
           ${row.service ? '' : kv('ship', 'Exports a week', value(row.exports, 'qty', { icon: 'ship' }))}
           ${row.service ? '' : kv('crane', 'Being built', row.coming === undefined ? notYet() : comingChip(row.coming, { explain: row.comingExplain }) || '<span class="num">±0</span>')}</div>
@@ -351,13 +351,13 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
   }
   return `<aside class="gcard" data-good-card="${esc(gid)}">
     <div class="gc-bar">
-      <button type="button" class="x" data-act="close" data-gid="${esc(gid)}" aria-label="back to all goods">${icon('back')}All goods</button>
+      <button type="button" class="x" data-act="close" data-gid="${esc(gid)}" aria-label="back to all goods">${icon('back')}Back to all goods</button>
       <h3 class="gc-title">${esc(row.name)} <small>in the ${esc(nName)} market</small></h3>
-      <span class="gc-nav">${nav?.prev ? `<button type="button" class="rbtn" data-good="${esc(nav.prev)}" title="previous good: ${esc(nav.prev)}">◀</button>` : ''}${nav?.next ? `<button type="button" class="rbtn" data-good="${esc(nav.next)}" title="next good: ${esc(nav.next)}">▶</button>` : ''}</span>
+      <span class="gc-nav">${nav?.prev ? `<button type="button" class="rbtn" data-good="${esc(nav.prev)}" title="Previous good">◀</button>` : ''}${nav?.next ? `<button type="button" class="rbtn" data-good="${esc(nav.next)}" title="Next good">▶</button>` : ''}</span>
     </div>
     ${tabs}${hero}
     ${!row.service && (row.short || row.unfilled > 0) ? `<p class="gc-notes">${ok(row.unfilled) ? `${icon('warning', { size: 13 })}${esc(num(row.unfilled))} units of orders went unfilled this week${ok(row.demand) && row.demand > 0 ? ` (${esc(pct(Math.max(0, 1 - row.unfilled / row.demand)))} of ${esc(num(row.demand))} filled)` : ''}. ` : ''}
-      ${row.short ? `<button class="lk" type="button" data-gtab="local">Shortage in ${num(row.shortStates)} ${row.shortStates === 1 ? 'state' : 'states'}</button> · At 175% of base, a required input halves local throughput. Multiple shortages apply this cut only once.` : 'No local price has reached the +75% shortage threshold.'}</p>` : ''}
+      ${row.short ? `<button class="lk" type="button" data-gtab="local">See shortage in ${num(row.shortStates)} ${row.shortStates === 1 ? 'state' : 'states'}</button> · At 175% of base, a required input halves local output. Multiple shortages apply this cut only once.` : 'No local price has reached the +75% shortage threshold.'}</p>` : ''}
     ${body}
     ${sent ? `<p class="gc-sent">${icon('check')}${esc(sent)}</p>` : ''}
   </aside>`;

@@ -20,7 +20,7 @@ export default {
     // (no screen issues nudge or state_build yet). Under a Mixed or Planned economy two state_build farms also tick.
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'farm'), count(command('state_build', (a) => a.type === 'farm'), 2)),
       act: [{ label: 'Subsidise farms (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'farm', rate: 0.05 } }) }],
-      card: 'Feed Jorosum from home. Under Laissez-Faire the state may build only railways, ports, canals and public buildings: farms are built by your owners when farming pays. Subsidise farms with the button below (the treasury pays 5% of every farm\'s sales), so owners build more of them where grain is dear.' },
+      card: 'Feed Jorosum from home. Under Laissez-Faire the state can Build only railways, ports, canals and public buildings, so farms are built by your owners when farming pays. To get more of them, Subsidise farms with the button below: the treasury pays owners 5% of every farm\'s sales, so they build where grain is dear. (Under a more state-run economic system you can Build farms yourself in Construction.)' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),
       card: 'In the drawer, follow the freight link from the price to its route: the breadcrumb shows where you came from.' },
     // night 3, bible s.20: every chapter ends with a Why? trail (Next skips it)

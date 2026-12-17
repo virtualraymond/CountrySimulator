@@ -4,13 +4,13 @@
 //
 // Mirrors (R8): politics.law[n, lg] is the step in force; nations.{econ, tariffLevel, standard, banking} stay the
 // P1-P3 source of truth (syncMirrors copies them back each month end); nations.{hours, combination, poorRelief,
-// landTenure, immigration, education, press, publicSpending, smoke, franchise, patents, movement, housing} = step
-// index, written by initLaws / enact only; nations.pressFree = 1 iff Free press (s.2; P6 reads it as a flag).
+// landReform, immigration, education, press, publicSpending, smoke, franchise, patents, housing} = step
+// index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Free press (s.2; P6 reads it as a flag).
 
 import { HOLDER, pay } from '../money.js';
 import * as gates from '../research/gates.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
-import { G, NG, NLG, LG_IDS, MIRROR, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
+import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
 
 // ---------------------------------------------------------------- law table index
 
@@ -92,6 +92,7 @@ function mirrorArray(world, field) {
 export function writeMirror(world, n, lg, step) {
   if (lg < 4) return;
   mirrorArray(world, MIRROR[lg])[n] = step;
+  if (lg === L.LAND_REFORM) mirrorArray(world, 'movement')[n] = MOVEMENT_OF[step] ?? 2;
   if (lg === L.PRESS) mirrorArray(world, 'pressFree')[n] = step === 2 ? 1 : 0;
 }
 
@@ -180,7 +181,7 @@ export function lawOpen(ctx, people, n, lg, step) {
     const i = n * NLG + lg;
     if (!(P.law[i] === 1 && world.week - P.since[i] >= LAW.UNIONS_RECOGNISE_AFTER)) return { ok: false, code: 'gate' };
   }
-  if (lg === L.LAND_TENURE && step === 3) {
+  if (lg === L.LAND_REFORM && step === 3) {
     let any = false;
     for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n && world.pop?.arable?.[s] > 0) any = true;
     if (!any) return { ok: false, code: 'gate' };
@@ -268,7 +269,7 @@ export function compensate(ctx, n, bookValue) {
       start: world.week, term: 1040, holderType: 'owners', holder: n, purpose: 'land_reform' });
     world.nations.debt[n] += bookValue;
   }
-  const row = lawRow(info, L.LAND_TENURE, 2);
+  const row = lawRow(info, L.LAND_REFORM, 3);
   if (row >= 0) P.stanceMods.push({ nation: n, group: 1, step: row, add: 1, until: world.week + 52 * LAW.LAND_COMP_YEARS, code: 'land_comp' });
 }
 
@@ -278,14 +279,15 @@ export function compensate(ctx, n, bookValue) {
 export function applyFx(world, P) {
   const nN = world.dims.nNations;
   const F = world.lawFx ??= {};
-  for (const k of ['hurdleAdd', 'privateInvest', 'stateBuild', 'coops', 'unrestMult', 'reliefJobless', 'smokeWorks',
+  for (const k of ['hurdleAdd', 'privateInvest', 'stateBuild', 'privatize', 'coops', 'unrestMult', 'reliefJobless', 'smokeWorks',
     'confSpeed', 'pressUnrest']) if (!F[k] || F[k].length !== nN) F[k] = new Float64Array(nN);
   if (!F.emigMult || F.emigMult.length !== nN) F.emigMult = new Float64Array(nN).fill(1);
   for (let n = 0; n < nN; n++) {
     const s = (lg) => P.law[n * NLG + lg];
     F.hurdleAdd[n] = FX.hurdleAdd[s(L.ECONOMIC_SYSTEM)];
     F.privateInvest[n] = FX.privateInvest[s(L.ECONOMIC_SYSTEM)];
-    F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];
+    F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];   // the state's guaranteed construction share (V3), private first
+    F.privatize[n] = FX.privatize[s(L.ECONOMIC_SYSTEM)];     // Laissez-faire sells one state building a month; no nationalisation action exists, so none to ban
     F.coops[n] = FX.coops[s(L.ECONOMIC_SYSTEM)];
     F.pressUnrest[n] = FX.pressUnrest[s(L.PRESS)];
     F.unrestMult[n] = FX.pressUnrest[s(L.PRESS)] * FX.combUnrest[s(L.COMBINATION)] * FX.hoursUnrest[s(L.WORKING_HOURS)];

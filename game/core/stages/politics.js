@@ -115,7 +115,7 @@ function edges(ctx, pin) {
     }
     let fam = false;
     for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n && pin.famine[s]) fam = true;
-    if (fam) { openWindow(P, n, L.POOR_RELIEF, week); openWindow(P, n, L.MOVEMENT, week); }
+    if (fam) { openWindow(P, n, L.POOR_RELIEF, week); openWindow(P, n, L.LAND_REFORM, week); }
   }
 }
 

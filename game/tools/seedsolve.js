@@ -62,16 +62,16 @@ const PLAN = {
   land: ['farm', 'timbercamp', 'coalmine', 'ironmine', 'cottonp', 'sugarp', 'tobaccop', 'sulfurpit'],
   free: ['textile', 'furniture', 'brewery', 'glasshouse', 'pottery', 'papermill', 'brickworks', 'toolworks', 'steelworks'],
 };
-// land types by the slot they use, in fill order (buildings.md: sugar and tobacco on subtropical arable = cotton slots)
+// land types by the slot they use, in fill order (buildings.md: each plantation crop has its own slot)
 const LAND = [
   { slot: 'arable', types: ['farm'] }, { slot: 'forest', types: ['timbercamp'] },
-  { slot: 'cotton', types: ['cottonp', 'sugarp', 'tobaccop'] },
+  { slot: 'cotton', types: ['cottonp'] }, { slot: 'sugar', types: ['sugarp'] }, { slot: 'tobacco', types: ['tobaccop'] },
   { dep: 'coal', types: ['coalmine'] }, { dep: 'iron', types: ['ironmine'] }, { dep: 'sulphur', types: ['sulfurpit'] },
 ];
 // Share of Aurelith's use bought overseas (overseas.md s.2 selling regions, "x% of Aurelith's use"; a good no
 // Aurelith building makes at the start is all imported). Imports land at the ports and are carried in.
 const IMPORT_SHARE = { sugar: 0.8, coffee: 1, tea: 1, silk: 1, tobacco: 0.4, spices: 1, porcelain: 0.5, machinery: 1, tools: 0.15, cloth: 0.1 };
-const LIMIT_SLOT = { farm: 'arable', timbercamp: 'forest', fishery: 'fish', cottonp: 'cotton', sugarp: 'cotton', tobaccop: 'cotton' };
+const LIMIT_SLOT = { farm: 'arable', timbercamp: 'forest', fishery: 'fish', cottonp: 'cotton', sugarp: 'sugar', tobaccop: 'tobacco' };
 const LIMIT_DEP = { coalmine: 'coal', ironmine: 'iron', sulfurpit: 'sulphur' };
 
 const mk = (name, rows) => Object.freeze({ table: name, schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
@@ -411,7 +411,7 @@ export function demandPass(world, tables, LP, c) {
   return { need, needK, jobs, X, profitN, plots, made, grainGross, impV, expV, F, exports, unmet: new Float64Array(nG) };
 }
 
-const duesOf = (world, s) => DUES[world.nations.landTenure?.[world.states.nation[s]] ?? 2] ?? 0;
+const duesOf = (world, s) => DUES[world.nations.landReform?.[world.states.nation[s]] ?? 2] ?? 0;
 
 function reportOf(stage, LP, res, h, seedH, lv, rows) {
   const nP = LP.nP, nS = stage.states.rows.length, ids = LP.ids;

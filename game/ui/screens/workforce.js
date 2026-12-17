@@ -12,6 +12,7 @@ import { icon, iconTier } from '../kit/icons.js';
 import { notYet, value, goodChip } from '../kit/chips.js';
 import { num, pct, money } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
+import { peasantGaugeHtml, PEAS_CSS } from '../kit/peasants.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 
 /** Sort keys of the professions table (also used for the per-state rows of an open profession). */
@@ -62,7 +63,7 @@ function shortHtml(list) {
   if (!list?.length) return '';
   return `<div class="wf-short">${list.map((x) => `<p class="tn tn-warn">${icon('warning')}<b>Short of ${esc(x.name)}:</b> ${esc(kHeads(x.open))} jobs open against ${esc(kHeads(x.jobless ?? 0))} unemployed in your states (most in ${esc(x.atName)}). `
     + (x.near ? `Nearest unemployed ${esc(x.name)}: ${esc(x.near.name)}, ${x.near.hops === 1 ? 'next door' : `${x.near.hops} states away`} (${esc(kHeads(x.near.jobless))} unemployed).` : `No unemployed ${esc(x.name)} anywhere on the continent.`)
-    + ` <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}'>${icon('map')}Unemployed ${esc(x.name)} on the map</button></p>`).join('')}</div>`;
+    + ` <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: x.id }))}'>${icon('map')}See unemployed ${esc(x.name)} on the map</button></p>`).join('')}</div>`;
 }
 
 /** workforceModel(tables, snap, statik, me, state) -> rows of the table plus the state the wage columns show. */
@@ -111,9 +112,9 @@ export function pickedNone(r, model) {
  */
 export function openRatioHtml(open, jobless) {
   if (!(Number.isFinite(open) && open > 0.05)) return '';
-  if (!(Number.isFinite(jobless) && jobless > 0.05)) return `<small class="wf-or tn tn-warn" title="openings wait and nobody of this profession is looking">no unemployed</small>`;
+  if (!(Number.isFinite(jobless) && jobless > 0.05)) return `<small class="wf-or tn tn-warn" title="vacancies wait and nobody of this profession is looking">no unemployed</small>`;
   const r = open / jobless;
-  return `<small class="wf-or tn tn-${r > 1 ? 'warn' : 'neutral'}" title="openings for each unemployed worker of this profession (staff units)">${num(r, r < 10 ? 1 : 0)} per unemployed</small>`;
+  return `<small class="wf-or tn tn-${r > 1 ? 'warn' : 'neutral'}" title="vacancies for each unemployed worker of this profession">${num(r, r < 10 ? 1 : 0)} per unemployed</small>`;
 }
 
 /** fedHtml(v) -> bible s.12 'share of needs met' (staple needs met: own plot food + bought ÷ ration), warn under 95%, neg under 80%. Pure (night 3). */
@@ -193,7 +194,7 @@ export function linksRow(r, info, tables, cols, model = null) {
     + ` <b>· Unemployed</b>: ${idle.length ? idle.map((x) => `${sl(x)} ${esc(kHeads(x.jobless))}`).join(', ') : 'none'}`
     + (opens.length && idle.length && opens[0].s !== idle[0].s ? ` <small>${icon('info', { size: 12 })}vacancies and unemployed are in different states: people move with migration (Population), or build where they live.</small>` : '') + `</div>` : '';
   const mapBtn = (ov, label, ic) => `<button type="button" class="lk" ${attrs({ 'data-open': 'map', 'data-args': JSON.stringify({ overlay: ov, prof: r.id }) })}>${icon(ic, { size: 13 })}${esc(label)}</button>`;
-  const maps = `<div>${icon('map')}<b>On the map</b>: ${mapBtn('wages', `${r.name ?? r.id} wages`, 'coin')} · ${mapBtn('jobless', 'jobless', 'worker')} · ${mapBtn('living', 'standard of living', 'basket')}</div>`;
+  const maps = `<div>${icon('map')}<b>On the map</b>: ${mapBtn('wages', `See ${r.name ?? r.id} wages`, 'coin')} · ${mapBtn('jobless', 'See unemployment', 'worker')} · ${mapBtn('living', 'See standard of living', 'basket')}</div>`;
   return `<tr class="wf-extra wf-links-row"><td></td><td colspan="${cols - 1}">${gap}${maps}`
     + (!info ? `<div>${icon('timer')}loading where they work and what they buy…</div></td></tr>`
       : `<div>${icon('building')}<b>Works in</b> (workers employed): ${work || '<span>no buildings employ them</span>'}</div>`
@@ -224,7 +225,7 @@ export function landHtml(now, years = []) {
 /** ownerProf(row) -> true for professions that own rather than earn (Proprietors, Gentry: education "by ownership"). */
 export const ownerProf = (r) => /^by ownership/.test(r?.education ?? '');
 
-export function workforceHtml(model, open = new Set(), sort = null, info = new Map(), tables = null, land = null) {
+export function workforceHtml(model, open = new Set(), sort = null, info = new Map(), tables = null, land = null, peas = null) {
   const sid = model.stateIds[model.at] ?? '';
   const picker = model.own.length ? `<div class="wf-pick"><span>${icon('state')}Wages in</span>${model.own.map((s) => `<button type="button" ${attrs({ class: s === model.at ? 'on' : null, 'data-s': s })}>${esc(model.stateNames?.[s] ?? model.stateIds[s] ?? s)}</button>`).join('')}</div>` : '';
   const cols = 12;
@@ -232,8 +233,8 @@ export function workforceHtml(model, open = new Set(), sort = null, info = new M
   const topH = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.heads) ? r.heads : 0)));
   const topJ = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.jobless) ? r.jobless : 0)));
   const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('workforce', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
-  const th = `<tr>${h('name', 'worker', 'Profession', false)}${h('heads', 'people', 'People')}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In Subsistence Farming')}${h('open', 'building', 'Vacancies')}`
-    + `${h('wage', 'coin', 'Wage / wk')}${h('real', 'coin', 'Real wage')}${h('living', model.levels ? 'level' : 'basket', model.levels ? 'Living (0-99)' : 'Living')}${h('fed', 'grain', 'Fed')}${h('literacy', 'book', 'Literacy')}<th>${icon('book')}Education</th><th></th></tr>`;
+  const th = `<tr>${h('name', 'worker', 'Profession', false)}${h('heads', 'people', 'People')}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In subsistence farming')}${h('open', 'building', 'Vacancies')}`
+    + `${h('wage', 'coin', 'Wage a week')}${h('real', 'coin', 'Real wage')}${h('living', model.levels ? 'level' : 'basket', 'Standard of living')}${h('fed', 'grain', 'Fed')}${h('literacy', 'book', 'Literacy')}<th>${icon('book')}Education</th><th></th></tr>`;
   const body = sortRows(model.rows, sort, WF_SORT).map((r) => {
     const isOpen = open.has(r.id);
     return `<tr data-prof="${esc(r.id)}" class="wf-row${isOpen ? ' open' : ''}" style="--gc:var(--pf-${r.p})"><th scope="row"><span class="wf-pn">`
@@ -243,18 +244,19 @@ export function workforceHtml(model, open = new Set(), sort = null, info = new M
     // night 3: these five cells are for the state picked; with none of this profession there they read living 99 and a wage
     + (pickedNone(r, model) ? `<td class="n" colspan="5" style="white-space:normal"><span style="color:var(--dim)">${icon('info', { size: 12 })}none in ${esc(model.stateNames?.[model.at] ?? 'the state picked')}: open › for each state</span></td>` : '')
     + (pickedNone(r, model) ? '' : ownerProf(r) && !(r.wage > 0)   // night 3: owners showed "£0.00" wage and real wage; they live on dividends or rent
-      ? `<td class="n" colspan="2"><span style="color:var(--dim)" title="No wage: ${esc(r.name)} live on ${/land/.test(r.education) ? 'rent from their land' : 'dividends from what they own'}. Their Living level shows how well.">${icon('info', { size: 12 })}${/land/.test(r.education) ? 'rent' : 'dividends'}, no wage</span></td>`
+      ? `<td class="n" colspan="2"><span style="color:var(--dim)" title="No wage: ${esc(r.name)} live on ${/land/.test(r.education) ? 'rent from their land' : 'dividends from what they own'}. Their standard of living shows how well.">${icon('info', { size: 12 })}${/land/.test(r.education) ? 'rent' : 'dividends'}, no wage</span></td>`
       : `<td class="n">${value(r.wage, 'money', { explain: `wage:${sid}:${r.p}` })}${wageChgHtml(r.p)}</td><td class="n">${value(r.real, 'money', { explain: `realwage:${sid}:${r.p}` })}</td>`)
     + (pickedNone(r, model) ? '' : `<td class="n">${model.levels ? value(r.living, 'qty', { icon: 'level', explain: `needs:${sid}:${r.p}` }) : value(r.living, 'ratio', { icon: null, explain: `needs:${sid}:${r.p}` })}</td><td class="n">${fedHtml(r.fed)}</td><td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${sid}:${r.p}` })}</td>`)
     + `<td class="wf-ed" title="${esc(r.education)}">${esc(r.education)}</td><td></td></tr>${extraLine(r, model, cols)}${isOpen ? linksRow(r, info.get(r.id), tables, cols, model) : ''}${subRows(r, model, isOpen, sort)}`;
   }).join('');
   const note = model.hasPeople ? '' : `<p class="note tn tn-neutral">${icon('lock')}Professions: not yet (the labour system is not running).</p>`;
-  return `${note}<div class="sect-h">${icon('worker')}Professions<small class="wf-sm">people, unemployed, in Subsistence Farming and jobs open (workers) in all your states; wages, living, fed and literacy in the state picked</small></div>`
+  return `${note}<div class="sect-h">${icon('worker')}Professions<small class="wf-sm">people, unemployed, subsistence farmers and vacancies across your states; wages, standard of living, fed and literacy for the state picked</small></div>`
     + `${shortHtml(model.short)}${picker}<div class="wf-wrap"><table class="kt wf"><thead>${th}</thead><tbody>${body}</tbody></table></div>`
     + `<p class="lw-dim">${icon('info')}Workers in subsistence farming are at work, not unemployed. Open a profession (›) for each of your states.</p>`
-    + `<p class="wf-links">${icon('map')}On the map: <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: '' }))}'>${icon('worker')}Unemployed</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'living', prof: '' }))}'>${icon('basket')}Standard of Living</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'wages', prof: 'hands' }))}'>${icon('coin')}Wages</button></p>`
+    + `<p class="wf-links">${icon('map')}On the map: <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: '' }))}'>${icon('worker')}See unemployment</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'living', prof: '' }))}'>${icon('basket')}See standard of living</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'wages', prof: 'hands' }))}'>${icon('coin')}See wages</button></p>`
+    + peasantGaugeHtml(peas)
     + landHtml(land?.now, land?.years)
-    + `<div class="sect-h">${icon('laws')}Laws that move these numbers</div><p class="wf-links"><button type="button" data-open="laws">${icon('laws')}Education System, Welfare, Labor Rights, Trade Unions</button></p>`;
+    + `<div class="sect-h">${icon('laws')}Laws that move these numbers</div><p class="wf-links"><button type="button" data-open="laws">${icon('laws')}Open Laws: Education System, Welfare, Labor Rights, Trade Unions</button></p>`;
 }
 
 const WF_CSS = `
@@ -275,6 +277,7 @@ table.kt.wf tbody th { position: static; }
 }
 table.kt.wf th[scope=row] { font-weight: 600; }
 .wf-pn { display: inline-flex; gap: 6px; align-items: center; }
+.wf-row { cursor: pointer; }
 .wf-chev { width: 18px; height: 22px; padding: 0; justify-content: center; background: none; border: none; box-shadow: none; color: var(--gold); font-size: 17px; }
 .wf-md { width: 28px; height: 28px; font-size: 15px; overflow: hidden; }
 .wf-bar { display: inline-block; width: 54px; height: 7px; margin-right: 6px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; }
@@ -305,6 +308,7 @@ let openProfs = new Set(), wfSort = { key: null, dir: -1 };
 const profInfo = new Map();   // profession id -> 'hhbuy' prof detail (priority 5), refreshed each 4 weeks
 let infoWeek = -1, focusProf = null, mountCtx = null, landYears = [], landWeek = -99;
 /** Wage change over the weeks held (up to 52) in the state the wage columns show: wageChg[p] (bible s.12 "wage ▲▼ a year"). */
+let peasData = null, peasWeek = -99;
 let wageChg = null, wageAt = -1, wageWeek = -99, wageWeeks = 0;
 
 let el = null, ctxRef = null, pickState = null, onClick = null, lastKey = null;
@@ -317,7 +321,7 @@ export function mount(target, ctx) {
   if (typeof document !== 'undefined') {
     let s = document.getElementById('css-workforce');
     if (!s) { s = document.createElement('style'); s.id = 'css-workforce'; document.head.append(s); }
-    s.textContent = WF_CSS + SORT_CSS;
+    s.textContent = WF_CSS + PEAS_CSS + SORT_CSS;
   }
   if (ctx.args?.state != null) { const i = ctx.store.idx?.('states', ctx.args.state); if (i >= 0) pickState = i; }
   if (ctx.args?.prof) { openProfs.add(ctx.args.prof); focusProf = ctx.args.prof; }
@@ -327,6 +331,9 @@ export function mount(target, ctx) {
     if (so) { wfSort = nextSort(wfSort, so.dataset.sort, so.dataset.sort !== 'name'); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const t = e.target.closest('[data-toggle-prof]');
     if (t) { const k = t.dataset.toggleProf; if (openProfs.has(k)) openProfs.delete(k); else openProfs.add(k); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    const pr = e.target.closest('tr.wf-row');   // a click anywhere on a profession row opens/closes its states
+    if (pr && pr.querySelector('.wf-chev') && !e.target.closest('button, a, input, select, [data-explain], [data-open]')) {
+      const k = pr.dataset.prof; if (openProfs.has(k)) openProfs.delete(k); else openProfs.add(k); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const b = e.target.closest('.wf-pick [data-s]');
     if (b) { pickState = Number(b.dataset.s); lastKey = null; update(ctxRef.store.snap, ctxRef); }
   };
@@ -341,7 +348,7 @@ export function update(snap, ctx) {
   if (key === lastKey) return;
   lastKey = key;
   const land = { now: snap.arrays?.farmShare?.[ctx.me], years: landYears };
-  el.firstElementChild.innerHTML = workforceHtml(model, openProfs, wfSort, profInfo, ctx.tables, land);
+  el.firstElementChild.innerHTML = workforceHtml(model, openProfs, wfSort, profInfo, ctx.tables, land, peasData);
   if (focusProf) { const row = el.querySelector(`tr[data-prof="${String(focusProf).replace(/[^a-z0-9_-]/gi, '')}"]`); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); focusProf = null; } }
   fetchInfo(snap.week, model.at);
   fetchHeads(mountCtx?.detail ?? ctx.detail, model.own, snap.week);
@@ -401,6 +408,10 @@ function fetchInfo(week, at = -1) {
   if (!detail) return;
   if (week - infoWeek >= 4) { profInfo.clear(); infoWeek = week; }
   fetchWages(detail, at, week);
+  if (week - peasWeek >= 4) {   // the peasant pool gauge (DEPEASANTING s.9): refreshed each 4 weeks
+    peasWeek = week;
+    detail('depeasant', null, {}).then((d) => { if (d?.states) { peasData = d; lastKey = null; if (ctxRef?.store?.snap) update(ctxRef.store.snap, ctxRef); } }).catch(() => {});
+  }
   if (week - landWeek >= 13) {
     landWeek = week;
     detail('series', null, { yearFarm: ctxRef?.me ?? 0 }).then((d) => { if (Array.isArray(d)) { landYears = d; lastKey = null; if (ctxRef?.store?.snap) update(ctxRef.store.snap, ctxRef); } }).catch(() => {});

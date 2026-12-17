@@ -56,7 +56,7 @@ export function computeLean(ctx, pin, n) {
     const h = pin.heads[s * nP + PI.cottagers]; yh += h; yy += h * pin.yeoman[s];
   }
   const y = yh > 0 ? yy / yh : 0;
-  const tenure = P.law[n * NLG + L.LAND_TENURE];
+  const tenure = P.law[n * NLG + L.LAND_REFORM];
   for (let p = 0; p < nP; p++) {
     const pid = PI.ids[p] ?? '';
     const lean = new Float64Array(NG);
@@ -505,7 +505,7 @@ export function calcWants(ctx, pin, n) {
     [LG, L.IMMIGRATION, jobless < 0.04, { 1: 1, 2: 0, 3: -1 }, null],
     [LG, L.FACTORY_SMOKE, dh > 0 && dr / dh > 30, { 2: 1 }, null],
     [GR, L.TARIFF, grainExporter, { 0: 2, 1: 0, 2: -1 }, null],
-    [GR, L.IMMIGRATION, P.law[n * NLG + L.LAND_TENURE] === 3, { 2: 1, 3: 2 }, null],
+    [GR, L.IMMIGRATION, P.law[n * NLG + L.LAND_REFORM] === 3, { 2: 1, 3: 2 }, null],
   ];
   for (const [g, lg, on, tv, fv] of rules) {
     const vals = on ? tv : fv ?? {};

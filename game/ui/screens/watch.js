@@ -88,7 +88,7 @@ const fmt = (v, unit) => (!ok(v) ? '—' : unit === 'money' ? money(v) : unit ==
 /** watchHtml(rows, { adding }) -> the section. rows: [{ w, r, hit, i }]. */
 export function watchHtml(rows, { adding = false } = {}) {
   const head = `<div class="wt-h">${icon('pin', { size: 14 })}Outliner<b>${rows.length ? rows.length : ''}</b><span class="sp"></span>`
-    + `<button type="button" class="wt-add" data-wt-menu title="watch the treasury or credit">+ add</button></div>`;
+    + `<button type="button" class="wt-add" data-wt-menu title="watch the treasury or credit">+ Pin to Outliner</button></div>`;
   const menu = adding ? `<div class="wt-menu">${['treasury', 'conf'].map((k) => `<button type="button" ${attrs({ 'data-watch': JSON.stringify({ kind: k }) })}>${icon(KINDS[k].icon(), { size: 13 })}${esc(KINDS[k].label())}</button>`).join('')}`
     + `<small>${icon('info', { size: 12 })}Pin prices from a good's card and buildings from their page.</small></div>` : '';
   if (!rows.length) return head + menu + (adding ? '' : `<div class="wt-empty">${icon('pin', { size: 12 })}Pin a price or a building to follow it in the Outliner.</div>`);

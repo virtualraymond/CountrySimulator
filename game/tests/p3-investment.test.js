@@ -51,9 +51,9 @@ const ring = (world, s, t, older, recent) => {
 test('worked numbers: expected profit, hurdle, shortage cut, build time, shrink (money s.6, capital s.3-5)', () => {
   // Expected profit: 12 x (6 + 0.5 x (6 - 4)) x (0.7 + 0.6 x 0.6) = 12 x 7 x 1.06.
   close(inv.expectedProfit(6, 4, 60), 89.04);
-  // Hurdle: loan rate at bank rate 5%, confidence 60 = 8.6%; + 4% Proprietors; abroad +6%, -2 with Invite investment.
-  close(inv.hurdle(banks.loanRate(0.05, 60)), 0.126);
-  close(inv.hurdle(0.086, 'abroad', true), 0.126);
+  // Hurdle: loan rate at bank rate 5%, confidence 60 = 8.6%; no premium for any owner group (DEPEASANTING s.8).
+  close(inv.hurdle(banks.loanRate(0.05, 60)), 0.086);
+  close(inv.hurdle(0.086, 'abroad', true), 0.086);
   close(inv.shortageSignal(0.9, 80, 50), 0);
   close(inv.shortageSignal(0, 50, 50), 0);
   close(inv.shortageSignal(1, 87.5, 50), 1);
@@ -78,11 +78,11 @@ test('candidates: extrapolated profit, cost with materials and crews, hurdle, si
   close(c.perUnit.exp, E);
   close(c.perUnit.cost, cost);
   close(c.perUnit.ret, E / cost);
-  close(c.perUnit.hurdle, 0.126);
+  close(c.perUnit.hurdle, 0.086);                             // the loan rate alone: no premium (DEPEASANTING s.8)
   assert.equal(c.perUnit.signal, 0);
   assert.equal(c.scale, 10);                                  // a present line: its own capacity (investment audit M2 (a), 16 Dec 2026; was max(10, 5, 3% of 1000))
-  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / cost - 0.126) / 0.05));
-  // Sorted best first by return - hurdle.
+  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / cost - 0.086) / 0.05));
+  // Sorted best first by return per pound.
   const list = inv.candidates(ctx, 0);
   for (let i = 1; i < list.length; i++) {
     assert.ok(list[i - 1].perUnit.ret - list[i - 1].perUnit.hurdle >= list[i].perUnit.ret - list[i].perUnit.hurdle);

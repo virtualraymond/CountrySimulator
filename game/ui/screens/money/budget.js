@@ -6,9 +6,10 @@ import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet, chip, delta, lockChip } from '../../kit/chips.js';
 import { TAX_TECH } from '../../../core/research/gates.js';
-import { table } from '../../kit/table.js';
+import { table, rowsFromHtml } from '../../kit/table.js';
 import { kvHtml, cardHtml, actButton, pvSlot, noteHtml, numInput, adviceHtml, openBtn, tabBtn, jumpBtn } from './index.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
+import { treemap } from '../../kit/treemap.js';
 
 export const id = 'budget';
 export const name = 'Budget';
@@ -23,7 +24,7 @@ export const TAX_SLOTS = Object.freeze([
 export const LINES = Object.freeze([
   ['admin', 'Administration', 'scroll'], ['education', 'Education', 'book'], ['health', 'Health', 'bandage'],
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
-  ['state_works', 'State works', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
+  ['state_works', 'Government construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
   ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Export subsidies', 'push-arrow']]);
 
@@ -157,7 +158,7 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
   if (!moves.length) why.push(`${icon('timer', { size: 13 })}No change in the last weeks yet (history fills week by week).`);
   const works = m.v('works') === 1;
   // night 3: in a default spell no bond sells (finance/bonds.js), so borrowing is not offered as a fix
-  const debtLink = m.v('spell') === 1 ? tabBtn('debt', 'Default spell: no bond sells', 'cracked-coin') : tabBtn('debt', 'Borrow: issue bonds', 'scroll');
+  const debtLink = m.v('spell') === 1 ? tabBtn('debt', 'Open Debt (no bonds sell in a default)', 'cracked-coin') : tabBtn('debt', 'Open Debt to issue bonds', 'scroll');
   let tone, title, meaning, todo;
   if (bal < 0) {
     tone = cb.k === 'low' ? 'neg' : 'warn';
@@ -177,14 +178,14 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
     todo = [offTaxes.length ? jumpBtn('taxes', `Switch on the ${offTaxes[0][1].toLowerCase()}`, 'tax') : raisable && !raisable.length ? '' : jumpBtn('taxes', 'Raise a tax', 'tax'),
       cuttable ? jumpBtn('spending', 'Cut a spending line', 'coin') : '', debtLink,
       works ? actButton({ cmd: 'set_works', args: { on: false }, label: 'Stop the works programme', icon: 'shovel-rail', slot: 'works' }) : '',
-      openBtn('laws', { tab: 'laws' }, 'Tax laws (new taxes)', 'laws')].filter(Boolean);
+      openBtn('laws', { tab: 'laws' }, 'Open Laws to add taxes', 'laws')].filter(Boolean);
   } else {
     tone = cb.k === 'high' ? 'info' : 'pos';
     title = bal > 0 ? `Surplus of ${fmtMoney(bal)} a week${thisWeek}` : `Budget balanced${thisWeek}`;
     meaning = `Taxes cover spending. ${cb.k === 'high' ? `The treasury holds ${spanText(cb.weeks)} of spending, above the band: idle money could work for you.` : ''}`;
     todo = cb.k === 'high'
-      ? [jumpBtn('spending', 'Fund education, health or infrastructure', 'book'), jumpBtn('taxes', 'Cut a tax', 'tax'), tabBtn('debt', 'Repay debt early', 'scroll'), openBtn('planner', { type: 'railway', plan: true }, 'Build public works', 'building')]
-      : [jumpBtn('spending', 'Review spending', 'coin'), jumpBtn('taxes', 'Review taxes', 'tax')];
+      ? [jumpBtn('spending', 'Raise spending', 'book'), jumpBtn('taxes', 'Cut a tax', 'tax'), tabBtn('debt', 'Open Debt to repay early', 'scroll'), openBtn('planner', { type: 'railway', plan: true }, 'Build a railway', 'building')]
+      : [jumpBtn('spending', 'Change spending', 'coin'), jumpBtn('taxes', 'Change taxes', 'tax')];
   }
   return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
 }
@@ -192,7 +193,7 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
 /** taxLockHtml(m, k) -> night 3: a locked chip naming the technology a tax needs (core/research/gates.js TAX_TECH). */
 export function taxLockHtml(m, k) {
   const tid = TAX_TECH[k], name = m.tables?.techs?.rows?.find((r) => r.id === tid)?.name ?? tid ?? 'a technology';
-  return `${lockChip(`needs ${name}`)} ${openBtn('techtree', { tech: tid }, 'Technology', 'rp')}`;
+  return `${lockChip(`needs ${name}`)} ${openBtn('techtree', { tech: tid }, 'Open Technology', 'rp')}`;
 }
 
 /** taxControlsHtml(m, taxes) -> one row per tax: on / off, rate, revenue; set rate, switch on / off (once a quarter). */
@@ -223,7 +224,7 @@ export function taxControlsHtml(m, taxes) {
         confirm: on[t] ? `Stop collecting the ${label.toLowerCase()}?` : `Start collecting the ${label.toLowerCase()}? The first time may need a budget act in parliament.` }))
       + `</span>${pvSlot(`tax-${k}`)}</td></tr>`;
   }).join('');
-  return `<div data-anchor="taxes">${cardHtml('Set taxes', 'tax', `<div class="tblwrap"><table class="kt ctl-tab"><thead><tr><th>Tax</th><th>State</th><th class="n">Rate</th><th class="n">This week</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>`
+  return `<div data-anchor="taxes">${cardHtml('Set taxes', 'tax', `<div class="tblwrap">${table({ sortId: 'ctl-tax', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Tax' }, { key: 'b', sort: true, label: 'State' }, { key: 'c', sort: true, label: 'Rate', num: true }, { key: 'd', sort: true, label: 'This week', num: true }, { key: 'e', label: 'Change' }], rows: rowsFromHtml(5, rows) })}</div>`
     + noteHtml('info', 'Each tax changes at most once a quarter. Higher rates bring more in now, but weigh on wages, profits and the approval of those who pay.'))}</div>`;
 }
 
@@ -250,7 +251,7 @@ export function lineEffect(k, f) {
       return { text: `Unkept: telegraphs lose about ${p(yr(0.004))} of capacity a year, railways and ports ${p(yr(0.0025))}`, tone: 'neg' };
     }
     case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the relief the unemployed are owed` : 'No relief paid to the unemployed', tone: f < 0.5 ? 'warn' : 'neutral' };
-    case 'state_works': return { text: !(f > 0) ? 'No state building: the queue waits' : under ? `State building sites get ${p(f)} of the money they need each week` : over ? `State building sites paid ${p(f)} of their need: they finish sooner` : 'State building sites paid in full', tone: under ? 'warn' : 'neutral' };
+    case 'state_works': return { text: !(f > 0) ? 'No government construction: the queue waits' : under ? `State building sites get ${p(f)} of the money they need each week` : over ? `State building sites paid ${p(f)} of their need: they finish sooner` : 'State building sites paid in full', tone: under ? 'warn' : 'neutral' };
     case 'police': case 'subsidies': return { text: 'No effect in this build yet', tone: 'neutral' };
     default: return { text: '', tone: 'neutral' };
   }
@@ -273,7 +274,7 @@ export function spendControlsHtml(m, spend) {
   }).join('')
     // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
     + LINES.slice(LINES.length - 2).map(([k, label, ic], j) => { const i = LINES.length - 2 + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">set by your trade orders</small></td><td></td></tr>`; }).join('');
-  return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap"><table class="kt ctl-tab"><thead><tr><th>Line</th><th class="n">Level</th><th class="n">This week</th><th>Change (points)</th><th>What it does now</th></tr></thead><tbody>${rows}</tbody></table></div>`
+  return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap">${table({ sortId: 'ctl-spend', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Line' }, { key: 'b', sort: true, label: 'Level', num: true }, { key: 'c', sort: true, label: 'This week', num: true }, { key: 'd', label: 'Change (points)' }, { key: 'e', sort: true, label: 'What it does now' }], rows: rowsFromHtml(5, rows) })}</div>`
     + noteHtml('info', `100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)
     // night 3: core/fiscal/budget.js capToRevenue scales lines 0-7 at each month end to what the month's taxes plus the
     // treasury cover after interest and repayment; with the treasury overdrawn that is usually zero, so a raise lasts weeks
@@ -300,6 +301,18 @@ function outlookHtml(o) {
   if (!o) return notYet();
   if (o.kind === 'runs-out') return `${chip('neg', `cash runs out in ${o.weeks} weeks (${o.when})`, { icon: 'timer' })}`;
   return value(o.in5, 'money', { tone: o.in5 < 0 ? 'neg' : 'pos', word: 'in 5 years' });
+}
+
+/** compositionItems(list, arr) -> treemap items (£ a week) for the tax slots or budget lines, with their icon; null / empty when the row is missing. */
+export function compositionItems(list, arr) {
+  if (!arr) return [];
+  return list.map(([k, label, ic], i) => ({ label, icon: ic, value: arr[i] })).filter((x) => Number.isFinite(x.value) && x.value > 0);
+}
+
+/** budgetTreemapsHtml(taxes, spend) -> UI rework s.10: where the money comes from and where it goes, as two composition treemaps. */
+export function budgetTreemapsHtml(taxes, spend) {
+  const tm = (items, title) => treemap(items, { w: 220, h: 150, top: 5, fmt: fmtMoney, title });
+  return `<div class="grid">${cardHtml('Revenue by tax', 'tax', tm(compositionItems(TAX_SLOTS, taxes), 'Taxes this week'))}${cardHtml('Spending by line', 'coin', tm(compositionItems(LINES, spend), 'Spending this week'))}</div>`;
 }
 
 export function html(m) {
@@ -335,7 +348,7 @@ export function html(m) {
   else {
     const on = works === 1;
     worksBody = kvHtml([
-      ['shovel-rail', 'Works programme', on ? chip('info', 'on: hiring the unemployed', { icon: 'shovel-rail' }) : chip('neutral', 'off', { icon: 'shovel-rail' })],
+      ['shovel-rail', 'Works programme (jobs for the unemployed)', on ? chip('info', 'on: hiring the unemployed', { icon: 'shovel-rail' }) : chip('neutral', 'off', { icon: 'shovel-rail' })],
       ['coin', 'Spent on it this week', value(m.v('worksWeek'), 'money', { explain: `works:${nid}` })],
     ]) + `<div class="ctl" style="margin-top:8px">${actButton({ cmd: 'set_works', args: { on: !on }, label: on ? 'Stop the works programme' : 'Start the works programme', icon: 'shovel-rail', slot: 'works' })}</div>${pvSlot('works')}`
       + noteHtml('info', 'Jobs in a slump come from the works programme, not from the bank rate.');
@@ -355,28 +368,29 @@ export function html(m) {
   const rowsOf = (list, arr, explainOf) => list.map(([k, label, ic], i) => ({ key: k, cells: {
     what: `${icon(ic)}${esc(label)}${k === 'land' || k === 'profit' ? ' <small class="lw-dim">(paid at the month end)</small>' : ''}`,
     week: arr ? value(arr[i], 'money', { explain: explainOf(k) }) : notYet() } }));
-  const cols = [{ key: 'what', label: 'Kind' }, { key: 'week', label: 'This week', num: true, icon: 'coin' }];
+  const cols = [{ key: 'what', sort: true, label: 'Kind' }, { key: 'week', sort: true, label: 'This week', num: true, icon: 'coin' }];
   const taxRows = rowsOf(TAX_SLOTS, taxes, (k) => (k === 'tariffs' ? null : `taxrate:${nid}:${k}`));
   if (taxes) taxRows.push({ key: 'total', cls: 'total', cells: { what: `${icon('coin')}<b>Total taxes</b>`, week: value(tTax, 'money') } });
   const spendRows = rowsOf(LINES, spend, (k) => `spend:${nid}:${k}`);
   if (spend) spendRows.push({ key: 'total', cls: 'total', cells: { what: `${icon('coin')}<b>Total spending</b>`, week: value(tSpend, 'money') } });
 
   const funding = m.get('stateWorks');
-  const worksPlan = funding?.cap ? cardHtml('State works', 'building',
-    `<p>Funding ${Math.round(funding.allocation*100)}% · ${funding.queue.length} / ${funding.maxQueue} projects waiting</p>
-    <p>Applies to all state construction. At zero, new projects wait and active sites receive no new funding.</p>
+  const worksPlan = funding?.cap ? cardHtml('Government construction', 'building',
+    `<p>Funded at ${Math.round(funding.allocation*100)}%; ${funding.queue.length} of ${funding.maxQueue} places in the construction queue used.</p>
+    <p>Applies to all government construction. At zero, new projects wait and active sites get no new money.</p>
     <div class="ctl">${[...new Set([0,0.5,1,funding.cap])].filter(x => x <= funding.cap).map(level =>
-      actButton({cmd:'set_spending',args:{line:'state_works',level},label:Math.round(level*100)+'%',icon:level===funding.allocation?'check':'coin',
-        slot:'stateWorks',on:level===funding.allocation,confirm:'Set national state works funding to '+Math.round(level*100)+'%?'})).join('')}</div>
+      actButton({cmd:'set_spending',args:{line:'state_works',level},label:'Fund '+Math.round(level*100)+'%',icon:level===funding.allocation?'check':'coin',
+        slot:'stateWorks',on:level===funding.allocation,confirm:'Fund government construction at '+Math.round(level*100)+'%?'})).join('')}</div>
     ${pvSlot('stateWorks')}
     ${funding.queue.map(q => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({state:q.state,type:q.type,plan:true}))}">${esc(m.tables.buildings.rows.find(b => b.id===q.type)?.name ?? q.type)} · ${esc(m.tables.states.rows.find(s => s.id===q.state)?.name ?? q.state)} × ${q.size}</button>`).join(' ')}`) : '';
 
   return `<p class="lede">${icon('info')}Money in from taxes, out on the budget lines, this week. Hover an underlined number for its ledger.</p>`
     + budgetAdvice(m, { tTax, tSpend, cb, taxes, spend })
     + `<div class="grid">${top}${cardHtml('Works programme', 'shovel-rail', worksBody)}</div>`
+    + budgetTreemapsHtml(taxes, spend)
     + worksPlan
     + `<div class="grid stack">${taxControlsHtml(m, taxes)}${spendControlsHtml(m, spend)}${stampHtml(m)}</div>`
-    + `<details data-ui="budgetTables"${m.ui.budgetTables ? ' open' : ''}><summary>${icon('menu')}Every tax and budget line this week</summary><div class="grid">${cardHtml('Taxes', 'tax', table({ cols, rows: taxRows, empty: 'No taxes' }))}${cardHtml('Spending', 'coin', table({ cols, rows: spendRows, empty: 'No spending' }))}</div></details>`;
+    + `<details data-ui="budgetTables"${m.ui.budgetTables ? ' open' : ''}><summary>${icon('menu')}Every tax and budget line this week</summary><div class="grid">${cardHtml('Taxes', 'tax', table({ sortId: 'bud-tax', cols, rows: taxRows, empty: 'No taxes' }))}${cardHtml('Spending', 'coin', table({ sortId: 'bud-spend', cols, rows: spendRows, empty: 'No spending' }))}</div></details>`;
 }
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -403,5 +417,5 @@ export function stampHtml(m) {
       + `<td class="n">${s.open ? fmtPct(s.rate, 1) : '—'}<div class="note">0–${fmtPct(s.max, 0)}</div></td>`
       + `<td class="n">${s.open ? esc(fmtMoney(s.collected)) : '—'}</td><td>${ctl}</td></tr>`;
   }).join('');
-  return `<div data-anchor="stamp">${cardHtml('Stamp duties', 'scroll', `<div class="tblwrap"><table class="kt ctl-tab"><thead><tr><th>Duty</th><th class="n">Rate</th><th class="n">Collected</th><th>Change (once a quarter)</th></tr></thead><tbody>${rows}</tbody></table></div>`)}</div>`;
+  return `<div data-anchor="stamp">${cardHtml('Stamp duties', 'scroll', `<div class="tblwrap">${table({ sortId: 'ctl-duty', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Duty' }, { key: 'b', sort: true, label: 'Rate', num: true }, { key: 'c', sort: true, label: 'Collected', num: true }, { key: 'd', label: 'Change (once a quarter)' }], rows: rowsFromHtml(4, rows) })}</div>`)}</div>`;
 }

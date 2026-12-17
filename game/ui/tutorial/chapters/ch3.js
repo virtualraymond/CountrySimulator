@@ -12,7 +12,7 @@ export default {
     // night 3: was owed on a 'build' command no screen sends; Market economy: subsidy on the card (as ch1), or two state orders
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'ironmine'), builds('ironmine', 2)),
       act: [{ label: 'Subsidise iron mines (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'ironmine', rate: 0.05 } }) }],
-      card: 'Get iron mined: Zanaror next door has the ore. Under Laissez-Faire your owners build mines when they pay; subsidise iron mines with the button below so they build sooner.' },
+      card: 'Get iron mined: Zanaror next door has the ore. Under Laissez-Faire the state cannot Build mines: your owners do when they pay. Subsidise iron mines with the button below (the treasury pays owners 5% of their sales) so they build sooner.' },
     { id: 'steel', next: true, tick: (c) => (ownSum(c, 'made', 'steel') ?? 0) >= 5,
       card: (c) => `Wait until Cascoren makes 5 steel a week (now ${live(ownSum(c, 'made', 'steel'), 'qty')}).` },
     { id: 'pin', tick: on('pin', (p) => String(p.explainId).startsWith('buse:')),

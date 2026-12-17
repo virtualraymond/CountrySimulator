@@ -95,7 +95,7 @@ test('T5: constants match the core (being-built mark, tariff steps, override wee
   assert.deepEqual(trade.EXC.map((x) => x.kind).sort(), Object.values(EXCEPTION).sort());
 });
 
-test('T5: market rows by category then services; every price cell has the price:capital:g tooltip; filters', () => {
+test('T5: market rows by category then services; no price column (markets-trade.md); filters', () => {
   const m = market.marketModel(store, tables, store.me);
   const capId = store.static.ids.states[store.static.capital[store.me]];
   assert.equal(m.capId, capId);
@@ -108,12 +108,10 @@ test('T5: market rows by category then services; every price cell has the price:
     clean(`market ${f.id}`, html);
   }
   const html = market.marketHtml(m, 'all');
-  for (const g of goods) assert.ok(html.includes(`data-explain="${priceId(capId, g)}"`), `price cell for ${g} has its tooltip`);
-  for (const k of store.static.ids.services) assert.ok(html.includes(`data-explain="sprice:${capId}:${k}"`), `service price ${k}`);
+  assert.ok(!/class="pc px-/.test(html) && !html.includes('data-explain="price:') && !/c-price/.test(html), 'the national Market table shows no prices (design/markets-trade.md)');
   // filters keep exactly the flagged rows
   const all = m.categories.flatMap((c) => c.rows);
   assert.deepEqual(all.filter((r) => market.keep(r, 'import')).map((r) => r.gid), all.filter((r) => r.imports > 0).map((r) => r.gid));
-  assert.deepEqual(all.filter((r) => market.keep(r, 'short')).map((r) => r.gid), all.filter((r) => r.short).map((r) => r.gid));
   // national sums are over own states only (Σ shippedIn over own states)
   const A = store.snap.arrays, nG = store.static.ids.goods.length, own = market.ownStates(store, store.me);
   const g = store.static.ids.goods.indexOf(goods[0]);
@@ -283,4 +281,80 @@ test('T7: overseas: one card per region (table order); appetite > 100% ⇒ warn 
   const withMarket = overseas.regionCardHtml(regs[0], { purse: 1000, appetite: 1.1, goods: [{ good: 'grain', price: 1.2, normal: 1, glut: 1 }] }, store, tables);
   clean('region with market', withMarket);
   assert.match(withMarket, /sagging/);
+});
+
+// ---------------------------------------------------------------- UI rework steps 6-8: Market table, Good page, Trade overview
+
+import * as gmodel from '../ui/screens/gmodel.js';
+import * as good from '../ui/screens/good.js';
+import { qtyText } from '../ui/kit/fmt.js';
+
+test('step 6: qtyText formats quantities (0.6, 4.0, 340, 3,420, 12k, 1.4M)', () => {
+  assert.equal(qtyText(0.56), '0.6'); assert.equal(qtyText(4.02), '4.0'); assert.equal(qtyText(340.4), '340');
+  assert.equal(qtyText(3420), '3,420'); assert.equal(qtyText(12400), '12.4k'); assert.equal(qtyText(1.4e6), '1.4M'); assert.equal(qtyText(0), '0'); assert.equal(qtyText(NaN), '—');
+});
+
+test('step 6: market table has the Rank column and no Price column, sorts by it, and no sub-rows; GDP treemap and Food tab render clean', () => {
+  const m = market.marketModel(store, tables, store.me);
+  const html = market.marketHtml(m, 'all');
+  assert.match(html, /c-rank/); assert.doesNotMatch(html, /c-price/); assert.doesNotMatch(html, /data-exp=|Back to all goods/);
+  clean('market table', html);
+  for (const key of ['rank', 'bal']) clean(`market sorted ${key}`, market.marketHtml(m, 'all', null, new Set(), { sort: { key, dir: -1 } }));
+  const items = market.gdpItems(m);
+  assert.ok(items.every((i) => i.value > 0 && i.label));
+  clean('gdp', market.gdpHtml(m, true)); clean('gdp shut', market.gdpHtml(m, false));
+  const f = market.foodModel(store, tables, store.me, m);
+  assert.ok(f.staples.every((r) => r.cat === 'staple'));
+  clean('food', market.foodHtml(f));
+  assert.ok(market.MK_TABS.some((t) => t.id === 'food'));
+  assert.ok(market.summaryHtml(m, market.marketSummary(m, store, store.me)).includes('Sold'));
+});
+
+test('step 7: world share ranks nations by output and shares add up; sentences state the gap; sumSeries adds weeks', () => {
+  const goods = store.static.ids.goods, me = store.me;
+  const g = goods.find((x) => gmodel.worldShare(store, me, x).world > 0);
+  const w = gmodel.worldShare(store, me, g);
+  assert.ok(w.rank >= 1 && w.share >= 0 && w.share <= 1 && w.own <= w.world);
+  assert.match(gmodel.goodSentence('Cloth', { supply: 300, demand: 80, price: 9, base: 10 }), /surplus.*220 a week more.*10% under base/);
+  assert.match(gmodel.goodSentence('Cloth', { supply: 80, demand: 300, price: 12, base: 10 }), /short.*220 a week more.*20% over base/);
+  assert.match(gmodel.goodSentence('Cloth', { supply: 100, demand: 100, price: 10, base: 10 }), /balanced.*at its base/);
+  assert.deepEqual(gmodel.sumSeries([[1, 2, null], [3, null, null]]), [4, 2, null]);
+});
+
+test('step 7: good page model: local rows per own state, producers are building rows of makers, uses list the methods', () => {
+  const me = store.me, own = market.ownStates(store, me);
+  for (const g of store.static.ids.goods.slice(0, 12)) {
+    const rows = gmodel.localRows(store, tables, me, g);
+    assert.equal(rows.length, own.length);
+    assert.ok(rows.every((r) => r.explain.startsWith('price:') && (r.off == null || Number.isFinite(r.off))));
+    for (const s of gmodel.producerSites(store, tables, me, g, 'output')) {
+      const meth = tables.methods.rows.find((x) => x.id === s.methodId);
+      assert.ok(meth.outputs.some((o) => o.good === g), `${s.id} makes ${g}`);
+    }
+    const u = gmodel.usesRows(store, tables, me, g);
+    assert.ok(u.every((x) => ['output', 'input'].includes(x.role) && typeof x.locked === 'boolean'));
+  }
+});
+
+test('step 7: good page renders every tab clean, with price chip, Build button, and a side-panel registry entry', () => {
+  const me = store.me, g = store.static.ids.goods[0];
+  const mdl = good.goodModel(store, tables, me, g);
+  for (const [tab] of good.GOOD_TABS) clean(`good ${tab}`, good.goodHtml(mdl, { tab }, { world: { ov: null, abroad: [] } }));
+  const mine = good.goodHtml(mdl, { tab: 'mine' }, { series: { fromWeek: 0, price: [1, 2, 3], supply: [3, 2, 1], demand: [1, 1, 1] } });
+  assert.match(mine, /class="pc px-/); assert.match(mine, /Producers/); assert.match(mine, /Taxes and tariffs/);
+  const withBuild = good.goodHtml({ ...mdl, buildType: { type: 'farm', name: 'Farm' } }, { tab: 'mine' });
+  assert.match(withBuild, /data-build-direct=/);
+  assert.equal(good.goodHtml({ ...mdl, row: null }, { tab: 'mine' }).includes('not in the market'), true);
+});
+
+test('step 8: trade Overview: treemap items are positive £ a week, partners come from border-crossing routes, renders clean and leads the tabs', async () => {
+  assert.equal(trade.TABS[0].id, 'overview');
+  const flows = await detail('overlay', 'flows', {});
+  const m = trade.overviewModel(store, tables, store.me, flows);
+  for (const k of ['exports', 'imports', 'surplus', 'deficit', 'expPartners', 'impPartners']) assert.ok(m[k].every((i) => i.value > 0 && i.label), k);
+  const sn = store.static.stateNation;
+  const crossing = (flows.arrows ?? []).filter((a) => a.value > 0 && a.src >= 0 && sn[a.src] === store.me && (a.dst < 0 || sn[a.dst] !== store.me)).reduce((t, a) => t + a.value, 0);
+  assert.ok(Math.abs(m.expPartners.reduce((t, i) => t + i.value, 0) - crossing) < 1e-6, 'export partners add up to the border-crossing flows');
+  clean('trade overview', trade.overviewHtml(m));
+  clean('trade overview empty', trade.overviewHtml(trade.overviewModel(store, tables, store.me, null), true));
 });

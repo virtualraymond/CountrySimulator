@@ -35,7 +35,7 @@ test('public planner quotes owned states without mutating saves and distinguishe
   assert.equal(works.states[0].reason, null);
   assert.equal(works.states[0].cost, projectCost(sim, 'wagons', 0, 2));
   assert.ok(works.states[0].weeks > 0 && works.states[0].need > 0);
-  assert.equal((await plan('mill')).states[0].reason, 'law');
+  assert.equal((await plan('mill')).states[0].reason, null);   // no private construction: the state may use it all
   assert.equal(hashWorld(sim.world), original);
   await send('state_build', { type: 'wagons', size: 2, state: 't5_a0', receiptId: 'yes' });
   await send('state_build', { type: 'mill', state: 't5_a0', receiptId: 'no' });
@@ -46,7 +46,7 @@ test('public planner quotes owned states without mutating saves and distinguishe
   assert.equal(after.states[0].queued, 2);
   assert.equal(after.queue[0].state, 't5_a0');
   assert.deepEqual((await plan('mill', { receiptId: 'no' })).receipt,
-    { id: 'no', kind: 'state_build', week: 1, accepted: false, reason: 'law' });
+    { id: 'no', kind: 'state_build', week: 1, accepted: true, reason: null });
 });
 
 test('a funding order updates budget and planner from the same state works line', async () => {

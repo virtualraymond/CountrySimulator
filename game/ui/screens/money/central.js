@@ -172,7 +172,7 @@ function rateRow(m, t) {
     + `<span>now ${value(now, 'pct', { icon: 'bank', explain: `conf:${m.meId}` })}</span><span>target ${value(target, 'pct', { icon: 'bank' })}</span>`
     + `<span>rule of thumb ${m.has('rateRule') ? value(m.v('rateRule'), 'pct', { icon: 'bank' }) : notYet()}</span>`
     + `${numInput(m, 'rate', ok(target) ? Math.round(target * 1000) / 10 : 4, { min: 2, max: 10, step: 0.5, label: 'bank rate %' })}<span class="count">%</span>`
-    + `${actButton({ preview: 'bankRate', input: 'rate', arg: 'rate', scale: 0.01, slot: 'rate', label: 'Preview' })}`
+    + `${actButton({ preview: 'bankRate', input: 'rate', arg: 'rate', scale: 0.01, slot: 'rate', label: 'Show effect' })}`
     + `${actButton({ cmd: 'setBankRate', input: 'rate', arg: 'rate', scale: 0.01, slot: 'rate', label: 'Set', icon: 'bank', after: { autoRate: false } })}`
     + `<label class="auto"><input type="checkbox" data-ui="autoRate" data-auto-cmd="setBankRate"${auto ? ' checked' : ''}>bank desk sets it (auto)</label>`
     + `</div>${pvSlot('rate')}${noteHtml('info', 'Moves at most 0.5 point every 4 weeks. Steers prices and the currency; little effect on how deep a slump goes.')}</div>`;
@@ -199,12 +199,12 @@ function limitRows(m, t) {
   const autoL = m.ui.autoLimit ?? true, autoS = m.ui.autoShare ?? true;
   return `<div class="tool first">${limHead}<div class="ctl"><span>now ${value(f, 'ratio', { icon: 'bank', word: '× the capital rule' })}</span>`
     + `${numInput(m, 'limit', ok(f) ? Math.round(f * 100) / 100 : 1, { min: 0.75, max: 1.75, step: 0.05, label: 'lending limit factor' })}<span class="count">×</span>`
-    + `${actButton({ preview: 'lendingLimit', input: 'limit', arg: 'factor', slot: 'limit', label: 'Preview' })}`
+    + `${actButton({ preview: 'lendingLimit', input: 'limit', arg: 'factor', slot: 'limit', label: 'Show effect' })}`
     + `${actButton({ cmd: 'setLendingLimit', input: 'limit', arg: 'factor', slot: 'limit', label: 'Set', icon: 'bank', after: { autoLimit: false } })}`
     + `<label class="auto"><input type="checkbox" data-ui="autoLimit" data-auto-cmd="setLendingLimit"${autoL ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('limit')}</div>`
     + `<div class="tool">${shHead}<div class="ctl"><span>now ${value(s, 'pct', { icon: 'coin' })}</span>`
     + `${numInput(m, 'share', ok(s) ? Math.round(s * 100) : 30, { min: 15, max: 80, step: 1, label: "owners' share %" })}<span class="count">%</span>`
-    + `${actButton({ preview: 'ownersShare', input: 'share', arg: 'share', scale: 0.01, slot: 'share', label: 'Preview' })}`
+    + `${actButton({ preview: 'ownersShare', input: 'share', arg: 'share', scale: 0.01, slot: 'share', label: 'Show effect' })}`
     + `${actButton({ cmd: 'setOwnersShare', input: 'share', arg: 'share', scale: 0.01, slot: 'share', label: 'Set', icon: 'building', after: { autoShare: false } })}`
     + `<label class="auto"><input type="checkbox" data-ui="autoShare" data-auto-cmd="setOwnersShare"${autoS ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('share')}</div>`;
 }
@@ -231,31 +231,31 @@ export function creditAdvice(m) {
   const g = m.v('lendGrowth');
   if (ok(g)) why.push(g < 0 ? `Bank lending shrank ${Math.abs(Math.round(g * 100))}% in 12 months.` : `Bank lending grew ${Math.round(g * 100)}% in 12 months${g > 0.15 ? ' (over 15%: overheating)' : ''}.`);
   if (!entry) why.push(`${icon('timer', { size: 13 })}Working out the causes…`);
-  const rateTool = t.rate ? jumpBtn('tools', 'Bank rate', 'bank') : lawBtn(m, /central|bank/i, 'Central bank law');
+  const rateTool = t.rate ? jumpBtn('tools', 'Set the bank rate', 'bank') : lawBtn(m, /central|bank/i, 'Central bank law');
   const lockedTech = !t.known || t.rate ? '' : openBtn('techtree', { tech: GATES.RATE }, `Research ${GATES.RATE}`, 'tech');
   let tone = 'info', title, meaning, todo = [];
   if (panic) {
     tone = 'neg'; title = 'Bank panic';
     meaning = 'Bad loans have eaten a third of the banks’ normal capital. Depositors run, banks call in loans and firms lose credit. Play a crisis card above, or the banks fail by themselves.';
-    todo = [t.lolr ? jumpBtn('tools', 'Last-resort lending', 'life-ring') : openBtn('techtree', { tech: GATES.LOLR }, `Research ${GATES.LOLR} (last-resort lending)`, 'tech'), tabBtn('banks', 'Bank health', 'bank'), tabBtn('budget', 'Works programme for the unemployed', 'shovel-rail')];
+    todo = [t.lolr ? jumpBtn('tools', 'Set up last-resort lending', 'life-ring') : openBtn('techtree', { tech: GATES.LOLR }, `Research ${GATES.LOLR} (last-resort lending)`, 'tech'), tabBtn('banks', 'Open Banks to see bank health', 'bank'), tabBtn('budget', 'Open Budget: works programme', 'shovel-rail')];
   } else if (ph === 'depression' || conf < 40) {
     tone = 'warn'; title = `Credit is scarce (confidence ${Math.round(conf)})`;
     meaning = 'Banks lend little and charge more, so fewer buildings are expanded and firms hold back. Confidence returns slowly as bad loans age out of the 12-month window.';
-    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Raise the lending limit', 'bank') : '', tabBtn('budget', 'Start the works programme', 'shovel-rail'), tabBtn('invest', 'Fund state projects instead', 'building'), lockedTech].filter(Boolean);
+    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Raise the lending limit', 'bank') : '', tabBtn('budget', 'Open Budget to start the works programme', 'shovel-rail'), tabBtn('invest', 'Open Investment: government construction', 'building'), lockedTech].filter(Boolean);
   } else if (ph === 'overheating') {
     tone = 'warn'; title = 'Credit is overheating';
     meaning = 'Lending grows faster than 15% a year. Prices and wages rise, and loans made now are the bad loans of the next downturn.';
-    todo = [t.rate ? jumpBtn('tools', 'Raise the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Tighten the lending limit', 'bank') : '', tabBtn('budget', 'Run a surplus', 'treasury'), lockedTech].filter(Boolean);
+    todo = [t.rate ? jumpBtn('tools', 'Raise the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Tighten the lending limit', 'bank') : '', tabBtn('budget', 'Open Budget to run a surplus', 'treasury'), lockedTech].filter(Boolean);
   } else if (ok(target) && target < conf - 10) {
     tone = 'warn'; title = `Credit confidence is sliding (${Math.round(conf)}, heading for ${Math.round(target)})`;
     meaning = 'Lenders expect worse. Below 40 credit dries up and investment stalls. Act on the biggest cause below before it gets there.';
-    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, tabBtn('banks', 'Bank health', 'bank'), tabBtn('invest', 'Why profits are low: investment', 'building'), lockedTech].filter(Boolean);
+    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, tabBtn('banks', 'Open Banks to see bank health', 'bank'), tabBtn('invest', 'Open Investment to see why profits are low', 'building'), lockedTech].filter(Boolean);
   } else {
     tone = 'pos'; title = `Credit is healthy (${ph ?? 'steady'}, confidence ${Math.round(conf)})`;
     meaning = 'Banks lend at normal rates; investors can borrow for new buildings.';
-    todo = [tabBtn('invest', 'See what investors are building', 'building'), t.rate ? jumpBtn('tools', 'Bank rate', 'bank') : rateTool].filter(Boolean);
+    todo = [tabBtn('invest', 'Open Investment to see what investors build', 'building'), t.rate ? jumpBtn('tools', 'Set the bank rate', 'bank') : rateTool].filter(Boolean);
   }
-  if (parts.some((x) => x.k === 'part_politics' && x.v < -0.5)) todo.push(openBtn('interests', {}, 'Who is unhappy', 'ig'));
+  if (parts.some((x) => x.k === 'part_politics' && x.v < -0.5)) todo.push(openBtn('interests', {}, 'Open Interest groups to see who is unhappy', 'ig'));
   todo.push(openBtn('map', { overlay: 'confidence' }, 'Every nation\u2019s credit on the map', 'map'));
   return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
 }

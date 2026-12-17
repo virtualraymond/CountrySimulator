@@ -8,10 +8,13 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, SHORT_THROUGHPUT } from '../production.js';
+import { recipeOf, compileRecipes, SHORT_THROUGHPUT, RAMP_START, rampMonths } from '../production.js';
+import { methodOpen } from '../research/gates.js';
+import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage, isShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
 import { wageWeek, plotGood, unmetStaple } from '../households.js';
+import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
@@ -23,9 +26,10 @@ import * as rail from '../trade/rail.js';
 export const INVEST = Object.freeze({
   EXTRAP: 0.5,              // expected = recent + 0.5 x (recent - older)
   CONF_BASE: 0.7, CONF_K: 0.6, // x (0.7 + 0.6 x conf/100)
-  NEW_LINE: 0.7,            // a type new to the state: today's margin x 0.7
-  HURDLE: Object.freeze({ proprietors: 0.04, gentry: 0.02, cottagers: 0.03, abroad: 0.06 }),
-  INVITE_CUT: 0.02,         // "Invite investment" decree: abroad hurdle - 2 points in one state
+  NEW_LINE: 0.7,            // a type new to the state: today's margin (today's wages and prices, output at its best market after freight) x 0.7
+  METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
+  EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
+  ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
   SHORT_CUT: 0.5, // One penalty at the local price ceiling.
   START_LIMIT_MONTHS: 12,   // materials owed to sites <= 12 months of output + imports
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build, netted off the pipeline share
@@ -44,7 +48,7 @@ export const INVEST = Object.freeze({
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the
   // nation; growth goes only to states where it can be staffed and its good sells; a new line (a state without the
-  // type) opens only where the state bought more of the good than it made last month.
+  // type) is valued at today's wages and prices (DEPEASANTING s.8, 17 Dec 2026; the 'state buys more than it makes' rule is gone).
   SELLS_RUN: 0.75,          // "does not sell" line of the warm-up's seed right-sizing (tools/warmup.js rightSize). No
                             // longer a growth gate: under the reference oversupply rule every building plans run 1, so
                             // the investment audit (16 Dec 2026) replaced the sells gate by the state's own return
@@ -71,9 +75,12 @@ export function ringMeans(ring36) {
   return { recent12: r / 12, older24: o / Math.max(1, n - 12) };
 }
 
-/** hurdle(loanRate, group = 'proprietors', invited = false) -> required yearly return. DONE (money s.6). */
-export function hurdle(loanRate, group = 'proprietors', invited = false) {
-  return loanRate + INVEST.HURDLE[group] - (group === 'abroad' && invited ? INVEST.INVITE_CUT : 0);
+/**
+ * hurdle(loanRate) -> required yearly return = the loan rate itself (DEPEASANTING s.8: no premium for any owner group, abroad
+ * included; the interest rate moves on its own with credit and confidence). Extra arguments are ignored (old callers).
+ */
+export function hurdle(loanRate) {
+  return loanRate;
 }
 
 // Keep the historical signature for callers. Fill rates no longer define shortages.
@@ -159,15 +166,15 @@ const pipeMin = (row) => (isTestModel(row) ? INVEST.PIPE_MIN_UNITS : INVEST.MIN_
 /**
  * Building type -> its level limit (buildings.md, P8 s.4.5 / C8): a states slots key or a deposit good (moved here from
  * tools/warmup.js, investment audit B3 of 16 Dec 2026, so the game and the warm-up use one rule). potfarm shares the
- * arable slots with farm; sugarp and tobaccop share the subtropical (cotton) slots with cottonp (PROVISIONAL:
- * buildings.md "subtropical arable"; the states table has no separate sugar / tobacco slot). Types that need a slot the
- * states table does not have (stock: pasture, vineyard: warm-dry arable) have limit 0. Ports: the harbour cap.
+ * arable slots with farm. Each plantation crop has its own climate-gated slot (cotton, sugar, tobacco, vine: a share of the
+ * state's arable by climate, tools/slot-rules.js) so crops do not crowd each other; stock runs use grazing land (pasture:
+ * steppe, hills, highland). A type with no entry (or ['none']) is unlimited. Ports: the harbour cap.
  */
 export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
-  cottonp: ['slot', 'cotton'], sugarp: ['slot', 'cotton'], tobaccop: ['slot', 'cotton'],
+  cottonp: ['slot', 'cotton'], sugarp: ['slot', 'sugar'], tobaccop: ['slot', 'tobacco'],
   rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
   silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
-  stock: ['none'], vineyard: ['none'] });
+  stock: ['slot', 'pasture'], vineyard: ['slot', 'vine'] });
 export const HARBOUR_CAP = Object.freeze([0, 1, 3, 5]);
 
 /**
@@ -185,7 +192,7 @@ export function levelLimit(tables, bd, buildings = null) {
   if (bd.type === 'brickworks') return (row.pop ?? 0) / 100;          // buildings.md: 1 per 100k people (pop in thousands)
   const l = LIMIT[bd.type];
   if (!l) return Infinity;
-  if (l[0] === 'none') return 0;
+  if (l[0] === 'none') return Infinity;
   let lim = l[0] === 'slot' ? row.slots?.[l[1]] ?? 0 : (row.deposits ?? []).find((d) => d.good === l[1])?.known ?? 0;
   if (buildings && l[0] === 'slot') {
     for (const o of buildings) if (o !== bd && o.state === bd.state && !o.plot && LIMIT[o.type]?.[1] === l[1] && LIMIT[o.type]?.[0] === 'slot') lim -= o.capacity;
@@ -288,6 +295,38 @@ function itemPrice(world, tables, s, item) {
   return world.services?.price?.[s * nK + item.idx] ?? 1;
 }
 
+const pathsCache = new WeakMap();
+/** freight paths per bulk class, once per week (cheapestPaths is a whole-map search). */
+function pathsFor(world, tables, cls) {
+  let c = pathsCache.get(world);
+  if (!c || c.week !== world.week) { c = { week: world.week, paths: [] }; pathsCache.set(world, c); }
+  return (c.paths[cls] ??= cheapestPaths(world, tables, cls, 8));
+}
+
+/**
+ * bestItemPrice(world, tables, s, item) -> the price a unit of output made in s fetches at its best market after
+ * freight (DEPEASANTING s.8): max over the states m reachable by legs of (price_m - bulk x freight(s -> m)) in the
+ * currency of s (cheapestPaths: cost per unit of bulk in the destination's currency). Goods only and only with a leg
+ * graph (world.legs); services, local goods and test maps without legs: the local price. Tariffs are not netted.
+ */
+function bestItemPrice(world, tables, s, item) {
+  const local = itemPrice(world, tables, s, item);
+  if (item.kind !== 'good' || !world.legs || !tables.goods) return local;
+  const gf = goodFreight(tables), g = item.idx;
+  if (gf.cls[g] > BULK_CLS.FINE) return local;
+  const { nStates: nS, nGoods: nG } = world.dims, P = pathsFor(world, tables, gf.cls[g]);
+  const par = world.nations.par, nat = world.states.nation, ps = par ? par[nat[s]] : 1;
+  let best = local;
+  for (let m = 0; m < nS; m++) {
+    if (m === s) continue;
+    const c = P.cost[s * nS + m];
+    if (!(c < Infinity)) continue;
+    const net = (world.markets.price[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
+    if (net > best) best = net;
+  }
+  return best;
+}
+
 /** mainOut(recipe) -> first output (good or service) or null. */
 const mainOut = (r) => r.outputs[0] ?? null;
 
@@ -300,9 +339,9 @@ function outPerUnit(world, tables, s, r, o) {
 }
 
 /** marginWeek(world, tables, s, recipe) -> profit per unit of capacity per week at today's prices and wages. */
-function marginWeek(world, tables, s, r) {
+function marginWeek(world, tables, s, r, outPrice = itemPrice) {
   let m = 0;
-  for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * itemPrice(world, tables, s, o.item);
+  for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
   for (const x of r.inputs) m -= x.perCap * itemPrice(world, tables, s, x.item);
   for (const x of r.upkeepGoods) m -= x.perCap * itemPrice(world, tables, s, x.item);
   for (const x of r.staff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
@@ -364,6 +403,8 @@ export function init(world, tables) {
     coming: new Float64Array(nS * nG),
     owed: new Float64Array(nN * nG),
     held: Array(nN).fill(null),
+    unfunded: new Float64Array(nN),             // DEPEASANTING s.8: projects that beat the rate but found no money this month, per nation
+    unfundedCost: new Float64Array(nN),         // their total cost
     avgPrice: Float64Array.from(price),
     fillAcc: new Float64Array(nS * nG),
     fillLast: new Float64Array(nS * nG).fill(1),
@@ -566,7 +607,7 @@ function outputNow(ctx) {
     if (o) cur[b.state * nI + itemKey(o.item, nG)] += openCap(b) * outPerUnit(world, tables, b.state, r, o);   // mothballed levels make nothing (owner answer E)
   }
   for (const site of world.sites) {
-    if (!isLive(site)) continue;
+    if (!isLive(site) || site.retool) continue;
     const r = recipeOfType(tables, site.type), o = mainOut(r);
     if (o) bld[site.state * nI + itemKey(o.item, nG)] += site.size * outPerUnit(world, tables, site.state, r, o);
   }
@@ -603,18 +644,18 @@ function foreignOk(ctx, m, n) {
 }
 
 /**
- * sitesNow(ctx, nT) -> { liveST: live sites per state x type, staffSP: full staff (su) the live sites of each state
+ * sitesNow(ctx, nT, n) -> { liveST: live sites per state x type, staffSP: full staff (su) the live sites of each state
  * will want plus the unfilled jobs of its open buildings, per state x profession } (owner rule 1: workers already
  * promised to sites are not free for another; investment audit M3 (a), 16 Dec 2026: nor are those a building still
  * hiring wants: vacancies = Σ_lines max(0, perCap x capacity x planned run (at most the open share; the open share
  * before its first plan) - employed), so a finished vintage or a reopened level is not staffed twice).
  */
-function sitesNow(ctx, nT) {
+function sitesNow(ctx, nT, n) {
   const { world, tables } = ctx, nS = world.dims.nStates;
   const LP = labourParams(tables), nP = LP.nP;
   const liveST = new Float64Array(nS * nT), staffSP = new Float64Array(nS * Math.max(1, nP));
   for (const site of world.sites ?? []) {
-    if (!isLive(site)) continue;
+    if (!isLive(site) || site.retool) continue;
     const t = tables.buildings.index.get(site.type);
     if (t !== undefined) liveST[site.state * nT + t] += 1;
     if (!(nP > 0)) continue;
@@ -638,18 +679,39 @@ function sitesNow(ctx, nT) {
       }
     }
   }
-  return { liveST, staffSP };
+  // A peasant can change profession only once. Reserve the shortfall across all
+  // eligible lines before offering the remaining pool to any new project.
+  const peasants = new Float64Array(nS);
+  if (!LP.test && LP.co >= 0 && world.households?.employed && world.labour) {
+    for (let s = 0; s < nS; s++) {
+      if (world.states.nation[s] !== n || !(world.labour.plotWage?.[s] > 0)) continue;
+      let left = freePeasants(world, tables, s);
+      for (let p = 0; p < nP && left > 0; p++) {
+        const jobs = staffSP[s * nP + p];
+        if (jobs > 0 && LP.WP[p] && p !== LP.sv)
+          left -= Math.max(0, jobs - localStaff(world, LP, s, p));
+      }
+      peasants[s] = Math.max(0, left);
+    }
+  }
+  return { liveST, staffSP, peasants };
+}
+
+function localStaff(world, LP, s, p) {
+  let free = joblessOf(world, LP, s, p) + (world.households.onPlot?.[s * LP.nP + p] ?? 0);
+  for (const q of LP.donors?.[p] ?? []) free += joblessOf(world, LP, s, q);
+  return free;
 }
 
 /**
- * staffRoom(ctx, s, r, staffSP) -> capacity units the free workers of state s could staff for recipe r (owner rule 1,
+ * staffRoom(ctx, s, r, staffSP, peasants) -> capacity units the free workers of state s could staff for recipe r (owner rule 1,
  * "where it can be staffed"): main line = the production staff line with the largest perCap, profession p;
  * free = jobless p + p on family plots (they take a wage job; s.8.4) + jobless of p's donor professions (P4 s.4.2)
  * - staff promised to live sites in s - unfilled jobs of p in s's open buildings (audit M3, sitesNow)
- * -> { prof: p, perCap, free: max(0, free) su }; prof -1 (no limit) with no staff
+ * -> { prof: p, perCap, pool, free: max(0, free) + available peasant pool (su) }; prof -1 (no limit) with no staff
  * line or no labour model. Capacity it can staff = free ÷ perCap.
  */
-function staffRoom(ctx, s, r, staffSP) {
+function staffRoom(ctx, s, r, staffSP, peasants) {
   const { world, tables } = ctx;
   const none = { prof: -1, perCap: 0, free: Infinity };
   if (!r.staff.length || !world.households?.employed || !world.labour) return none;
@@ -658,11 +720,11 @@ function staffRoom(ctx, s, r, staffSP) {
   for (const x of r.staff) if (x.perCap > main.perCap) main = x;
   const p = profOf(LP, main.prof);
   if (p < 0 || !(main.perCap > 0)) return none;
-  const H = world.households;
-  let free = joblessOf(world, LP, s, p) + (H.onPlot ? H.onPlot[s * nP + p] : 0);
-  for (const q of LP.donors?.[p] ?? []) free += joblessOf(world, LP, s, q);
-  free -= staffSP[s * nP + p];
-  return { prof: p, perCap: main.perCap, free: Math.max(0, free) };
+  const local = Math.max(0, localStaff(world, LP, s, p) - staffSP[s * nP + p]);
+  // Potential recruits over the life of a level. Actual hires still face the
+  // wage test and weekly land-reform quota in labour/market.js.
+  const pool = LP.WP[p] && p !== LP.sv ? peasants[s] : 0;
+  return { prof: p, perCap: main.perCap, free: local + pool, pool };
 }
 
 /**
@@ -690,7 +752,8 @@ export function candidates(ctx, n) {
   const conf = confOf(world, n);
   const confK = INVEST.CONF_BASE + INVEST.CONF_K * clamp(conf, 0, 100) / 100;
   const rate = cheapestRate(ctx, n);
-  const need = hurdle(rate, 'proprietors') + HOOKS.hurdleAdd(world, n);   // P5-politics laws (default 0)
+  const need = hurdle(rate) + HOOKS.hurdleAdd(world, n);   // the loan rate (+ P5-politics law add, default 0)
+  const enclosing = world.nations.landReform?.[n] === 2 && !!world.labour?.plotP0;   // Commercialized Agriculture: enclosure
   const { cur, bld, nI } = outputNow(ctx);
   // Whole-market totals per item (Phase 3: the continent is one market for traded goods).
   const curAll = new Float64Array(nI), bldAll = new Float64Array(nI);
@@ -721,7 +784,7 @@ export function candidates(ctx, n) {
     }
   }
   for (let t = 0; t < nT; t++) if (natCap[t] > 0) for (let i = 0; i < R; i++) natRing[t * R + i] /= natCap[t];
-  const { liveST, staffSP } = sitesNow(ctx, nT);
+  const { liveST, staffSP, peasants } = sitesNow(ctx, nT, n);
   const used = limitUse(ctx);
   const out = [];
   for (let s = 0; s < nS; s++) {
@@ -738,9 +801,11 @@ export function candidates(ctx, n) {
         continue;
       }
       const capNow = capST[s * nT + t];
-      const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r) * confK;
+      // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
+      const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
+      const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, bestItemPrice) * confK;
       let exp, trend = 0;
-      if (natCap[t] > 0) {
+      if (natCap[t] > 0 && !newLine) {
         const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R));
         exp = expectedProfit(recent12, older24, conf);
         trend = recent12 - older24;
@@ -755,10 +820,9 @@ export function candidates(ctx, n) {
       // Placement (rules 1 and 2): a new line needs the state to have bought more of the good than it made last
       // month; any growth needs the state's own return, no idle (mothballed) levels, room under the level limit and
       // workers (staff room, su).
-      const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
       const buys = (inv.buyLast?.[s * nI + itemKey(o.item, nG)] ?? 0), makes = (inv.makeLast?.[s * nI + itemKey(o.item, nG)] ?? 0);
       const imports = buys > makes;
-      const staff = staffRoom(ctx, s, r, staffSP);
+      const staff = staffRoom(ctx, s, r, staffSP, peasants);
       // Pipeline (mild): expected price falls 1:1 with the share of supply being built.
       const q1 = outPerUnit(world, tables, s, r, o);
       let coming = 0;
@@ -785,12 +849,24 @@ export function candidates(ctx, n) {
       const ret = shortageCut(raw, signal);
       const own = { exp: ownExp, ret: shortageCut(ownExp / cost, signal), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
-      const room = limitRoom(ctx, s, row.id, used);
+      let room = limitRoom(ctx, s, row.id, used), enclose = null;
+      // Enclosure (DEPEASANTING s.5): under Commercialized Agriculture farm levels may also be built on plot land, each
+      // taking 2 x its staff from plotP0; room = free slots + the levels the remaining plot land could give up
+      if (enclosing && row.id === 'farm' && LIMIT.farm) {
+        let staffPer = 0;
+        for (const x of r.staff) staffPer += x.perCap;
+        const landPerLevel = INVEST.ENCLOSE_LAND * staffPer, p0 = world.labour.plotP0[s];
+        if (landPerLevel > 0 && p0 > 0) {
+          const extra = isTestModel(row) ? p0 / landPerLevel : Math.ceil(p0 / landPerLevel);
+          enclose = { slotRoom: room, landPerLevel };
+          room += extra;
+        }
+      }
       out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, coming, trend, hurdle: need }, scale,
-        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff } });
+        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, enclose } });
     }
   }
-  out.sort((a, b) => (b.perUnit.ret - b.perUnit.hurdle) - (a.perUnit.ret - a.perUnit.hurdle)); // stable: dense ties
+  out.sort((a, b) => b.perUnit.ret - a.perUnit.ret); // best expected return per pound first (one hurdle per nation); stable: dense ties
   return out;
 }
 
@@ -867,8 +943,7 @@ function noteHold(ctx, n, c, why) {
  * placeHold(c) -> null when candidate c (from candidates) may be built under owner rules 1-2 of 16 Dec 2026 and the
  * owner's answers to the investment audit (same day), else the hold code: 'below_hurdle' (the type's return in the
  * nation is not above the hurdle: whether to build), 'limit' (under MIN_SIZE left below its level limit, B3),
- * 'no_imports' (a new line where the state's own buyers did not order more of the good than the state made last
- * month), 'state_return' (the state's own return is below the hurdle: where to build, M6 (a); replaces the sells gate
+ * 'state_return' (the state's own return is below the hurdle: where to build, M6 (a); replaces the sells gate
  * 'unsold'; where the state has open levels of the type its own ring, and since the owner answer to investment N1 (b)
  * of 16 Dec 2026 also for a NEW line: its own estimate there, today's full-run margin, place.own; was rule 2 alone),
  * 'mothballed' (the state still has mothballed levels of the type: they reopen first, M5).
@@ -879,7 +954,6 @@ export function placeHold(c) {
   const u = c.perUnit, pl = c.place;
   if (!(u.ret > u.hurdle)) return 'below_hurdle';
   if (pl?.room !== undefined && !(pl.room >= minSizeOf(c))) return 'limit';
-  if (pl?.newLine && !pl.imports) return 'no_imports';
   if (pl?.own && (pl.own.ring || pl.newLine) && !(pl.own.ret >= u.hurdle)) return 'state_return';   // N1 (b): new lines too
   if (pl?.moth) return 'mothballed';
   return null;
@@ -889,8 +963,7 @@ export function placeHold(c) {
  * sizeOf(c) -> capacity units of a project for candidate c before the staff, start-limit and cash caps (0 at or below
  * the hurdle): projectSize(scale, ret, hurdle) (scale: candidates; a present line's own open capacity, audit M2 (a)), at
  * least MIN_SIZE (audit M1 (a): a type above the hurdle builds at least half a level when staff, materials and cash
- * allow, so growth stops at the hurdle, not 1.25 ÷ scale above it); a new line at most its import gap (gapUnits, at
- * least MIN_SIZE; audit M4 (a)); at most the room under the level limit (B3). P10 rail lines: at most maxSize, no floor.
+ * allow, so growth stops at the hurdle, not 1.25 ÷ scale above it); at most the room under the level limit (B3). P10 rail lines: at most maxSize, no floor.
  */
 export function sizeOf(c) {
   const u = c.perUnit, pl = c.place;
@@ -899,7 +972,6 @@ export function sizeOf(c) {
   let size = projectSize(c.scale, u.ret, u.hurdle);
   if (c.maxSize !== undefined) return Math.min(size, c.maxSize);
   size = Math.max(INVEST.MIN_SIZE, size);
-  if (pl?.newLine && pl.gapUnits !== undefined) size = Math.min(size, Math.max(INVEST.MIN_SIZE, pl.gapUnits));
   if (pl?.room !== undefined) size = Math.min(size, pl.room);
   return size;
 }
@@ -937,6 +1009,11 @@ export function queuedCheck(ctx, n, q) {
   return { size: c.whole ? 1 : size };
 }
 
+/** Placement verdict before cash and materials, using the same minimum as plan(). */
+export function investorHold(c) {
+  return placeHold(c) ?? (staffCap(c, Infinity) < minSizeOf(c) ? 'no_staff' : null);
+}
+
 /**
  * staffCap(c, size, promised = 0) -> size capped by the workers free to staff it (owner rule 1, "where it can be
  * staffed"): min(size, (free - promised) ÷ perCap) on the candidate's main staff line; size unchanged with no limit.
@@ -961,6 +1038,8 @@ export function plan(ctx) {
   const { world, tables } = ctx;
   const inv = world.invest;
   const { nStates: nS, nNations: nN, nGoods: nG } = world.dims;
+  if (inv.unfunded?.length !== nN) { inv.unfunded = new Float64Array(nN); inv.unfundedCost = new Float64Array(nN); }
+  inv.unfunded.fill(0); inv.unfundedCost.fill(0);
   const rows = typeRows(tables);
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
@@ -982,8 +1061,16 @@ export function plan(ctx) {
     const conf = confOf(world, n);
     let blocked = null;
     const block = (c, why) => { if (!blocked) blocked = { c, why }; };
+    const unf = (cost) => { inv.unfunded[n] += 1; inv.unfundedCost[n] += cost; };   // beat the rate, found no money: the unfunded queue
+    const peasantsUsed = new Map();
     const promised = new Map();                               // su promised this month per 'state|profession'
-    for (const c of cands) {
+    // production method switches compete in the same ranking (return per pound), not a separate pass
+    const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n));
+    let queue = cands.map((c) => ({ c, ret: c.perUnit.ret }));
+    if (sw.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
+    for (const it of queue) {
+      if (it.sw) { fundSwitch(ctx, n, it, { budget, share, roomLeft, matRoom, conf, unf, set: (v) => { budget = v; } }); continue; }
+      const c = it.c;
       const u = c.perUnit, pl = c.place;
       // owner rules 1-2 (16 Dec 2026): return above the hurdle, then placement in the nation's states (placeHold)
       const why = placeHold(c);
@@ -998,7 +1085,8 @@ export function plan(ctx) {
       if (size < mn) continue;
       const sk = `${c.state}|${pl.staff.prof}`;
       if (pl.staff.prof >= 0) {
-        size = staffCap(c, size, promised.get(sk) ?? 0);
+        const shared = pl.staff.pool ? peasantsUsed.get(c.state) ?? 0 : 0;
+        size = staffCap(c, size, (promised.get(sk) ?? 0) + shared);
         if (size < mn) { block(c, 'no_staff'); continue; }
       }
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
@@ -1007,23 +1095,28 @@ export function plan(ctx) {
       const planned = size;
       let cost = size * u.cost, equity = share * cost;
       const shr = shrinkToCash(size, equity, budget, mn);
-      if (!(shr.size > 0)) { block(c, 'owners_cash'); continue; }
+      if (!(shr.size > 0)) { block(c, 'owners_cash'); unf(planned * u.cost); continue; }
       if (shr.size !== size) { size = shr.size; cost = size * u.cost; equity = shr.equity; }
       let loan = cost - equity, lender = null;
       if (loan > EPS) {
         lender = findLender(ctx, n, loan, roomLeft);
         if (!lender) {
-          if (cost <= budget) { equity = cost; loan = 0; } else { block(c, 'no_credit'); continue; }
+          if (cost <= budget) { equity = cost; loan = 0; } else { block(c, 'no_credit'); unf(cost); continue; }
         }
       } else loan = 0;
       budget -= equity;
-      if (pl.staff.prof >= 0) promised.set(sk, (promised.get(sk) ?? 0) + size * pl.staff.perCap);
+      if (pl.staff.prof >= 0) {
+        const total = (promised.get(sk) ?? 0) + size * pl.staff.perCap;
+        const local = Math.min(total, pl.staff.free - (pl.staff.pool ?? 0));
+        promised.set(sk, local);
+        if (total > local) peasantsUsed.set(c.state, (peasantsUsed.get(c.state) ?? 0) + total - local);
+      }
       for (const mt of mats) matRoom[mt.g] -= size * mt.q;
       if (lender) roomLeft[lender.bank] -= lender.amt;
       live[c.state] += 1;
       const i = startSite(ctx, {
         state: c.state, type: c.type, owner: n, size, cost, equity, loan,
-        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end,
+        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end, enclose: pl.enclose ?? undefined,
       });
       ctx.reason({
         kind: 'invest', actor: { type: 'owners', id: n }, act: 'build',
@@ -1046,6 +1139,175 @@ export function plan(ctx) {
     }
     noteHold(ctx, n, blocked?.c ?? null, blocked?.why);
   }
+}
+
+const methodsByType = new WeakMap();
+/** methodsOf(tables, type) -> [{ mi, id, recipe }] of the type's methods (tables order); [] without a methods table. */
+function methodsOf(tables, type) {
+  let m = methodsByType.get(tables);
+  if (!m) {
+    m = new Map();
+    const rc = compileRecipes(tables);
+    tables.methods?.rows.forEach((row, mi) => {
+      const recipe = rc.byId.get(row.id);
+      if (recipe) { if (!m.has(row.building)) m.set(row.building, []); m.get(row.building).push({ mi, id: row.id, recipe }); }
+    });
+    methodsByType.set(tables, m);
+  }
+  return m.get(type) ?? [];
+}
+
+/**
+ * equipBill(tables, row, methodId) -> [{ g, id, q }] goods per level that retooling a building of type `row` to the method
+ * buys (DEPEASANTING s.8): the methods table's equipment list when the method has one, else EQUIP_SHARE (50%) of the
+ * building's per-level material bill.
+ */
+export function equipBill(tables, row, methodId) {
+  const mrow = tables.methods?.rows?.[tables.methods?.index?.get(methodId)];
+  const listed = Array.isArray(mrow?.equipment) && mrow.equipment.length ? mrow.equipment : null;
+  const list = listed ?? matPerUnit(tables, row).map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }));
+  const out = [];
+  for (const m of list) {
+    const g = tables.goods.index.get(m.good);
+    if (g !== undefined && m.qty > 0) out.push({ g, id: m.good, q: m.qty });
+  }
+  return out;
+}
+
+/** levelsByMethod(ctx) -> Map 'nation|type' -> { total levels, by: Map(recipe -> levels on it) }: the nation's know-how table. */
+function levelsByMethod(ctx) {
+  const { world, tables } = ctx, nat = world.states.nation, out = new Map();
+  for (const bd of world.buildings) {
+    if (bd.closed || bd.plot || !(bd.capacity > 0)) continue;
+    const key = `${nat[bd.state]}|${bd.type}`;
+    let e = out.get(key);
+    if (!e) out.set(key, e = { total: 0, by: new Map() });
+    const r = recipeOf(tables, bd);
+    e.total += bd.capacity;
+    e.by.set(r, (e.by.get(r) ?? 0) + bd.capacity);
+  }
+  return out;
+}
+
+/** liveRetools(world) -> Set of building indices with a retool site under way. */
+export function liveRetools(world) {
+  const s = new Set();
+  for (const site of world.sites ?? []) if (site.retool && isLive(site)) s.add(site.retool.b);
+  return s;
+}
+
+/**
+ * rampWeeks(world, tables, site) -> weeks of the learning ramp of a finished retool site: R = 3 + 9 x (1 - k) months,
+ * k = the share of the building type's levels in the nation already on the method now (the retooled building itself counts
+ * in the total, on its old method). Nothing is scripted: know-how is what the nation's buildings already run.
+ */
+function rampWeeks(world, tables, site) {
+  const bd = world.buildings[site.retool.b];
+  if (!bd) return 1;
+  const n = world.states.nation[bd.state], rec = compileRecipes(tables).byId.get(site.retool.method);
+  let tot = bd.capacity, on = 0;
+  for (const o of world.buildings) {
+    if (o === bd || o.closed || o.plot || !(o.capacity > 0) || o.type !== bd.type || world.states.nation[o.state] !== n) continue;
+    tot += o.capacity;
+    if (recipeOf(tables, o) === rec) on += o.capacity;
+  }
+  return rampMonths(tot > 0 ? on / tot : 0) * 52 / 12;
+}
+
+/**
+ * switchCandidates(ctx, n, need) -> candidates for nation n's production method switches, ranked in plan() with the
+ * building projects (DEPEASANTING s.8). A private (owners') building with another open method: gain a year per level at
+ * today's wages and prices (marginWeek, current vs alternative; owners do not foresee other switchers) over the cost
+ * per level = the equipment bill at today's prices + the ramp's lost output (output 50% rising to 100% over R months
+ * loses (1 - RAMP_START) / 2 of R months of the new method's output). ret = gain / cost; kept when it beats the rate
+ * `need`. One candidate per building (its best method). The 8-week lock and a retool under way keep a building out.
+ */
+export function switchCandidates(ctx, n, need) {
+  const { world, tables } = ctx;
+  if (!tables.methods?.rows?.length || !tables.techs) return [];
+  if (HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return [];
+  const nG = world.dims.nGoods, out = [];
+  let lv = null, busy = null;
+  for (let b = 0; b < world.buildings.length; b++) {
+    const bd = world.buildings[b];
+    if (bd.closed || bd.plot || bd.hold || bd.ramp || !(bd.capacity > 0)) continue;
+    if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
+    if (bd.methodWeek != null && world.week - bd.methodWeek < INVEST.METHOD_LOCK_WEEKS) continue;
+    const alts = methodsOf(tables, bd.type);
+    if (alts.length < 2) continue;
+    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
+    if (!row || row.public) continue;
+    busy ??= liveRetools(world);
+    if (busy.has(b)) continue;
+    lv ??= levelsByMethod(ctx);
+    const cur = recipeOf(tables, bd), curM = marginWeek(world, tables, bd.state, cur);
+    const ent = lv.get(`${n}|${bd.type}`);
+    let best = null;
+    for (const a of alts) {
+      if (a.recipe === cur || a.id === bd.method || !methodOpen(world, tables, n, a.mi)) continue;
+      const gain = (marginWeek(world, tables, bd.state, a.recipe) - curM) * 52;
+      if (!(gain > 0)) continue;
+      let gross = 0;
+      for (const o of a.recipe.outputs) gross += outPerUnit(world, tables, bd.state, a.recipe, o) * itemPrice(world, tables, bd.state, o.item);
+      const bill = equipBill(tables, row, a.id);
+      let equip = 0;
+      for (const m of bill) equip += m.q * world.markets.price[bd.state * nG + m.g];
+      const k = ent && ent.total > 0 ? (ent.by.get(a.recipe) ?? 0) / ent.total : 0;
+      const lost = (1 - RAMP_START) / 2 * rampMonths(k) * 52 / 12 * gross;
+      const cost = equip + lost;
+      const ret = cost > EPS ? gain / cost : Infinity;
+      if (!(ret > need)) continue;
+      if (!best || ret > best.ret) best = { sw: true, ret, b, alt: a, gain, lost, k, levels: bd.capacity, bill, equipVal: equip * bd.capacity };
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+
+/** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (equity share
+ * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, matRoom, conf, unf, set }. */
+function fundSwitch(ctx, n, it, o) {
+  const { world, tables } = ctx;
+  const mats = {};
+  for (const m of it.bill) {
+    const q = m.q * it.levels;
+    if (o.matRoom[m.g] < q) return;                         // start limit: the supply could not deliver that much
+    mats[m.id] = q;
+  }
+  const cost = it.equipVal;
+  let equity = o.share * cost;
+  if (equity > o.budget) { o.unf(cost); return; }
+  let loan = cost - equity, lender = null;
+  if (loan > EPS) {
+    lender = findLender(ctx, n, loan, o.roomLeft);
+    if (!lender) {
+      if (cost <= o.budget) { equity = cost; loan = 0; } else { o.unf(cost); return; }
+    }
+  } else loan = 0;
+  o.set(o.budget - equity);
+  for (const m of it.bill) o.matRoom[m.g] -= m.q * it.levels;
+  if (lender) o.roomLeft[lender.bank] -= lender.amt;
+  const bd = world.buildings[it.b];
+  const i = startRetool(ctx, { b: it.b, method: it.alt.id, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity, loan, bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0 });
+  ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'retool', target: { type: 'building', id: bd.type }, where: { state: bd.state }, amount: cost,
+    because: [{ factor: 'expected_return', value: it.ret }, { factor: 'hurdle', value: hurdle(cheapestRate(ctx, n)) },
+      { factor: 'gain_year_per_level', value: it.gain }, { factor: 'ramp_loss_per_level', value: it.lost }, { factor: 'know_how', value: it.k }, { factor: 'conf', value: o.conf }], site: i });
+}
+
+/**
+ * startRetool(ctx, { b, method, owner, ownerType, mats, cost, equity, loan, bank, rate }) -> site index. A method switch is a
+ * project (DEPEASANTING s.8): a site on building b with the equipment bill `mats` ({ good id: qty }) to buy from the
+ * market and no crews; shortages delay it. When the goods are in, the building takes the method and its learning ramp
+ * starts (firms.finishRetool). The 8-week lock runs from the order. Shared by the owners' funding and the set_method command
+ * (the state pays: ownerType TREASURY, equity pre-funds the bill).
+ */
+export function startRetool(ctx, spec) {
+  const { world } = ctx, bd = world.buildings[spec.b];
+  const i = startSite(ctx, { state: bd.state, type: bd.type, owner: spec.owner, ownerType: spec.ownerType, purpose: 'retool', size: bd.capacity,
+    cost: spec.cost, equity: spec.equity ?? 0, loan: spec.loan ?? 0, bank: spec.bank ?? -1, rate: spec.rate, priority: false,
+    retool: { b: spec.b, method: spec.method, mats: spec.mats } });
+  bd.methodWeek = world.week;
+  return i;
 }
 
 /** hasMoth(world, n) -> true when a building in a state of nation n has a mothballed level (owner answer E). */
@@ -1092,25 +1354,32 @@ export function startSite(ctx, spec) {
   const row = typeRows(tables)[tables.buildings.index.get(spec.type)];
   // V3WAY s.5: a site of the full tables (not rail legs) is whole levels: one for private sites (planned at 1), the nearest
   // whole number (at least 1) for state works / queued items; cost, equity and loan scale with it
-  if (!isTestModel(row) && !(spec.leg >= 0) && spec.size > 0 && spec.size !== Math.max(1, Math.round(spec.size))) {
+  if (!spec.retool && !isTestModel(row) && !(spec.leg >= 0) && spec.size > 0 && spec.size !== Math.max(1, Math.round(spec.size))) {
     const lv = Math.max(1, Math.round(spec.size)), k = lv / spec.size;
     spec = { ...spec, size: lv, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k };
   }
   const i = world.sites.length;
-  const mat = {}, got = {}, want = {}, gotWeek = {};
-  for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size; got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }
-  const cpu = crewPerUnit(row);
+  const mat = {}, got = {}, want = {}, gotWeek = {}, rt = spec.retool;   // rt: a method switch (equipment bill, no crews)
+  if (rt) for (const id of Object.keys(rt.mats)) { mat[id] = rt.mats[id]; got[id] = 0; want[id] = 0; gotWeek[id] = 0; }
+  else for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size; got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }
+  const cpu = rt ? 0 : crewPerUnit(row);
   const site = {
     id: i, type: spec.type, state: spec.state, nation: world.states.nation[spec.state], owner: spec.owner,
     size: spec.size, cost: spec.cost, crewWeeks: cpu * spec.size, workDone: 0,
     mat, got, want, gotWeek,
-    weeks: buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
+    weeks: rt ? 1 : buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
     loanId: -1, credit: 0, priority: !!spec.priority, done: false, abandoned: false,
   };
+  if (rt) site.retool = { b: rt.b, method: rt.method };
   if (spec.leg !== undefined && spec.leg >= 0) { site.leg = spec.leg; site.end = spec.end ? 1 : 0; }   // P10 rail lines
   if (world.fiscal || spec.ownerType !== undefined) {        // P5-budget: who funds and owns it, and why
     site.ownerType = spec.ownerType ?? HOLDER.OWNERS;
     site.purpose = spec.purpose ?? 'private';
+  }
+  if (spec.enclose && world.labour?.plotP0) {   // enclosure: the levels past the free slots take plot land
+    const extra = Math.max(0, spec.size - spec.enclose.slotRoom), p0 = world.labour.plotP0;
+    site.enclosed = Math.min(p0[spec.state], extra * spec.enclose.landPerLevel);
+    p0[spec.state] -= site.enclosed;
   }
   world.sites.push(site);
   if (spec.equity > 0) {
@@ -1231,16 +1500,23 @@ export function progress(ctx) {
         target: { type: 'site', id: i }, amount: site.workDone / Math.max(EPS, site.crewWeeks) });
     }
     // A partially funded week with real progress is not inactivity.
-    const idle = site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !arrived;
+    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !arrived;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;
     if (site.stuck >= INVEST.STUCK_WEEKS) {
       firms.abandonSite(ctx, i);
       site.abandoned = true;
+      if (site.enclosed > 0 && world.labour?.plotP0) { world.labour.plotP0[site.state] += site.enclosed; site.enclosed = 0; }   // the plot land comes back
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'abandon', target: { type: 'site', id: i }, amount: site.cost,
         because: [{ factor: stalled ? 'no_cash' : 'no_progress', value: INVEST.STUCK_WEEKS }] });
       continue;
     }
-    if (site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
+    const equipped = !site.retool || Object.keys(site.mat).every((id) => site.got[id] >= DONE_SHARE * site.mat[id] - EPS);
+    if (equipped && site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
+      if (site.retool) {
+        const R = rampWeeks(world, tables, site);
+        if (firms.finishRetool(ctx, i, R)) ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'method', target: { type: 'building', id: site.type }, where: { state: s }, amount: R / (52 / 12) });
+        continue;
+      }
       const b = firms.openVintage(ctx, i);
       site.done = true;
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'finish', target: { type: 'site', id: i }, amount: site.size, building: b });

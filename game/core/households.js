@@ -16,10 +16,11 @@ import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
   labourParams, WF, MIX_STEP, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
-  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl,
+  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
-import { effLand, landOf } from './labour/plots.js';
+import { effLand, landOf, cottageOf } from './labour/plots.js';
+import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
 
 export { wageWeek };
@@ -208,7 +209,7 @@ function hh(ctx) {
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
     spent: new Float64Array(G), Veat: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
     stapleGot: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates), eatG: new Float64Array(G),
-    plotPrice: new Float64Array(world.dims.nStates), services: false,
+    plotPrice: new Float64Array(world.dims.nStates), dues: new Float64Array(world.dims.nStates), services: false,
   };
   return ctx.scratch.hh;
 }
@@ -305,7 +306,7 @@ export function levelStep(wl, incE, C, pin = null) {
  */
 export function plotShares(world, tables, LP, s, coOwn = world.labour.coOwnS?.[s] ?? 0) {
   const nP = LP.nP, H = world.households, out = new Float64Array(nP);
-  const wco = LP.co >= 0 ? Math.max(0, workers(world, LP, s, LP.co) - coOwn) : 0;
+  const wco = LP.co >= 0 ? Math.max(0, workers(world, LP, s, LP.co) - coOwn - (world.labour.crewPeas?.[s] ?? 0)) : 0;   // peasants on a site give up the share (s.6)
   let P = wco;
   for (let p = 0; p < nP; p++) if (H.onPlot && p !== LP.co) P += H.onPlot[s * nP + p];
   if (!(P > 0)) return out;
@@ -352,6 +353,12 @@ export function setBudgets(ctx, opts = {}) {
     }
     sc.plotPrice[s] = pStaple;
     sc.eat[s] = 0;
+    // DEPEASANTING s.5: dues are a share of the plot product, sold as grain for the Gentry (production.plotSell); the
+    // families share and eat the rest. The staple price a peasant values the plot at is a 13-week average (s.2)
+    const dues = LP.co >= 0 ? landReformOf(world, tables, s).dues : 0;
+    if (Lb.pAvg) Lb.pAvg[s] += (pStaple - Lb.pAvg[s]) / DEP.PRICE_WEEKS;
+    sc.dues[s] = dues;
+    made *= 1 - dues;                                               // the families' part (the dues part is sold, plotSell)
     let basicC = 0, basicW = 0;                                     // Wage boards floor (L5): Basic basket per worker
     for (let p = 0; p < nP; p++) {
       const g = o + p, heads = H.heads[g];
@@ -484,7 +491,19 @@ export function setBudgets(ctx, opts = {}) {
     // nobody on it, what one worker's output is worth at the local price. The JOB_SWITCH bar both ways (s.8.4, Q5)
     if (LP.co >= 0 && Lb.plotWage) {
       const y = gStaple >= 0 ? Lb.plotYield[s] * (world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s)) * world.mods.output[s * nG + gStaple] : 0;
-      Lb.plotWage[s] = P > 0 && made > 0 ? Veats / P : y * pStaple;
+      // DEPEASANTING s.2: peasant income = (1 - dues) x the plot product per worker x the 13-week staple price + cottage
+      // cash (the whole share counts; physically they still eat up to their need and the rest spoils, rule 3)
+      const avgProd = P > 0 && made > 0 ? made / ((1 - dues) * P) : y;
+      const cot = cottageOf(world, tables, s);
+      Lb.plotWage[s] = (1 - dues) * avgProd * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + cot.cash;
+      if (Lb.fabD0 && world.week < 5 && !LP.test) {              // the state's start fabric demand (the cottage cap), read off the first weeks' orders
+        const gC = tables.goods.index.get('cloth');
+        if (gC !== undefined) {
+          let q = 0;
+          for (let p = 0; p < nP; p++) q += sc.qG[(s * nP + p) * nG + gC];
+          Lb.fabD0[s] = Math.max(Lb.fabD0[s], world.markets.demand[s * nG + gC], q);
+        }
+      }
     }
   }
 }

@@ -179,9 +179,9 @@ export function syncPeopleToHeads(world, tables) {
  * card answers for every nation (Q7). afterHouseholds(ctx), when given, runs after the households
  * stage (the warm-up reads the week's unmet staple need there, Q6: the week's scratch is gone after runWeek).
  */
-export function stageAStages({ afterHouseholds = null } = {}) {
+export function stageAStages({ afterHouseholds = null, mothball = true } = {}) {
   const finance = (ctx) => {
-    syncAdults(ctx.world); fiscalWeekly(ctx); bonds.weekly(ctx); mothballStep(ctx);
+    syncAdults(ctx.world); fiscalWeekly(ctx); bonds.weekly(ctx); if (mothball) mothballStep(ctx);
   };
   const ai = (ctx) => runBudgetDesks(ctx, Array.from({ length: ctx.world.dims.nNations }, (_, n) => n), STAGE_A.DESKS);
   return STAGES.map((s) => {

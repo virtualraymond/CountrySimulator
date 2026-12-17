@@ -152,7 +152,7 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
   close(fb.acct.wages, wl);
   close(fb.acct.upkeep, ul);
   close(fb.acct.upkeepWages, fb.acct.upkeep);
-  close(w('farmhands'), 2.4 * W);
+  close(w('farmhands'), 0.8 * 1.15 * 2.4 * W);     // DEPEASANTING s.2: the start wage is 1.15 PI, 1 PI = 0.8 x the old anchor
 });
 
 test('decay: only idle capacity decays; month-end reason; building-worn alert once when crossing 40%', async () => {

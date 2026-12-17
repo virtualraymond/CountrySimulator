@@ -1,7 +1,7 @@
 // Explain entries: building staff and pay, family plots, type returns (P10 s.5-8, owner rules 1-2; specs/P10-employment.md
 // s.12.5 "building wage / reserve / staff lines shown"). Read-only: every number is a world field or the output of an
 // exported core helper (labour/market.js signals / floorOf / linesOf / workers / joblessOf, labour/plots.js landOf,
-// finance/investment.js candidates / placeHold).
+// finance/investment.js candidates / investorHold).
 //
 // Ids (a building by its id or dense index; a state or nation by id or index):
 //   bstaff:<b>    what the building does next with its staff (hire, cut, lay off, ride out ...) and why
@@ -19,7 +19,7 @@ import { info, line, ledger, buildingIdx, idx } from './lines.js';
 import { labourParams, P10, KEEP } from '../../core/labour/params.js';
 import { linesOf, signals, floorOf, workers, decisionMargin } from '../../core/labour/market.js';
 import { landOf } from '../../core/labour/plots.js';
-import { candidates, placeHold, INVEST } from '../../core/finance/investment.js';
+import { candidates, investorHold } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
 import { openCap } from '../../core/state.js';
 
@@ -216,14 +216,14 @@ function plots(env, args, id) {
 export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return not above the hurdle', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
-  limit: 'no room left (land, deposits or harbour)', no_staff: 'no free workers to staff it',
+  limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
 });
 
 /**
  * typeReturns(world, tables, n) -> [{ type, state, ret, hurdle, gap, hold, has, places, exp, cost, raw, signal, coming }]
  * one row per building type n may build: the best (state) candidate by return − hurdle (investment.candidates, owner
  * rule 1: the type's return across the nation once it has open levels of it). hold = placeHold of that candidate, or
- * 'no_staff' when no worker is free to staff MIN_SIZE (staffCap); null = investors would build. places = candidates of
+ * 'no_staff' when local recruits cannot staff the minimum project size; null = investors would build. places = candidates of
  * the type that pass. [] when investment is off.
  */
 export function typeReturns(world, tables, n) {
@@ -235,8 +235,7 @@ export function typeReturns(world, tables, n) {
     capNT.set(bd.type, (capNT.get(bd.type) ?? 0) + openCap(bd));   // the nation's return reads its open levels (audit B1, B5)
   }
   for (const c of all) {
-    let hold = placeHold(c);
-    if (!hold && c.place?.staff && c.place.staff.prof >= 0 && c.place.staff.perCap > 0 && c.place.staff.free / c.place.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
+    const hold = investorHold(c);
     const u = c.perUnit, gap = u.ret - u.hurdle;
     const r = by.get(c.type);
     if (!r) {
@@ -263,8 +262,7 @@ function typeret(env, args, id) {
       hint: w.invest?.profitRing ? 'Investors of this nation cannot build this type now (law, technology or resource).' : 'Investment is not in this game.', links: [] };
   }
   const u = c.perUnit, sid = t.states.rows[c.state].id;
-  let hold = placeHold(c);
-  if (!hold && c.place?.staff && c.place.staff.prof >= 0 && c.place.staff.perCap > 0 && c.place.staff.free / c.place.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
+  const hold = investorHold(c);
   const lines = [
     info('exp', 'Expected profit a year per unit (the nation\'s 36 months of this type, or a new line\'s margin)', 'coin', u.exp, { unit: 'money' }),
     info('cost', 'Cost to build a unit (construction and materials, + 10%)', 'crane', u.cost, { unit: 'money' }),

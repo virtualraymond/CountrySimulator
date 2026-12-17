@@ -49,7 +49,7 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
       assert.equal(buf.length, f.bytes, f.file + ' bytes');
       assert.equal(createHash('sha256').update(buf).digest('hex'), f.hash, f.file + ' hash');
       assert.deepEqual(webpSize(buf), [f.width, f.height], f.file + ' size');
-      assert.equal(f.width, f.capped ? Math.min(f.capped, img.sourceSize[0]) : man.uses[f.use][f.scale - 1], f.file + ' width');
+      assert.equal(f.width, f.capped ? Math.min(f.capped, img.sourceSize[0]) : (man.sizeOverrides?.[`${img.category}/${f.use}`] ?? man.uses[f.use])[f.scale - 1], f.file + ' width');
       (byUse[f.use] ??= {})[f.scale] = f;
       bytes += f.bytes;
     }

@@ -23,10 +23,10 @@ const tm = (name) => JSON.parse(readFileSync(new URL(`../maps/testmodel/${name}.
 const R = inv.INVEST.RING;
 
 // ---- hand-built world: test-model goods and types, nation na (s0, s1), nation nb (s2); no professions (no staff gate)
-function makeTables() {
+function makeTables(only = null) {   // only: a list of building ids (the other types would open lines too, now that new lines need no imports)
   return {
     goods: tbl(tm('goods')),
-    buildings: tbl(tm('buildings')),
+    buildings: tbl(only ? tm('buildings').filter((r) => only.includes(r.id)) : tm('buildings')),
     states: tbl([
       { id: 's0', nation: 'na', pop: 1000, wageWeek: 5, allowed: [] },
       { id: 's1', nation: 'na', pop: 1000, wageWeek: 5, allowed: [] },
@@ -179,7 +179,7 @@ test('step size: projectSize grows with (return - hurdle), is 0 at or below the 
 
 test('FIXED M1 equilibrium: every profitable, placeable type can start at least MIN_SIZE when cash, staff and materials allow',
   () => {
-    const tables = makeTables();
+    const tables = makeTables(['mill']);
     const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 30 }]);   // scale 30
     const ctx = ctxOf(tables, world, true);
     const c0 = cand(ctx, 0, 0, 'mill');
@@ -278,7 +278,7 @@ test('FIXED B3 level limit: a (state, type) at its level limit (arable slots, de
 // 4. New lines only where the state imports (rule 2)
 // =====================================================================================================================
 
-test('rule 2: last month\'s buys (buyLocal) vs makes (made less plot output) decide imports; a new line opens only with buys > makes', () => {
+test('rule 2 removed (DEPEASANTING s.8): buys vs makes are still recorded, but a new line no longer needs buys > makes', () => {
   const tables = makeTables();
   const world = worldWith(tables, []);
   const nG = world.dims.nGoods, grain = tables.goods.index.get('grain');
@@ -296,11 +296,11 @@ test('rule 2: last month\'s buys (buyLocal) vs makes (made less plot output) dec
   const f0 = cand(ctx, 0, 0, 'farm'), f1 = cand(ctx, 0, 1, 'farm');
   assert.equal(f0.place.newLine, true); assert.equal(f0.place.imports, true);
   assert.equal(f1.place.newLine, true); assert.equal(f1.place.imports, false);
-  const hi = { ...f1, perUnit: { ...f1.perUnit, ret: f1.perUnit.hurdle + 1 } };
-  assert.equal(inv.placeHold(hi), 'no_imports');
+  const hi = { ...f1, perUnit: { ...f1.perUnit, ret: f1.perUnit.hurdle + 1 }, place: { ...f1.place, own: { ...f1.place.own, ret: f1.perUnit.hurdle + 1 } } };
+  assert.equal(inv.placeHold(hi), null, 'no imports needed');
 });
 
-test('FIXED M4 rule 2: a new line is no bigger than the import gap it fills (at least MIN_SIZE)',
+test('DEPEASANTING s.8: a new line is valued at today\'s prices and is not capped by an import gap (at least MIN_SIZE)',
   () => {
     const tables = makeTables();
     const world = worldWith(tables, [{ id: 'a', state: 1, capacity: 100 }]);   // the nation has mills (ret_nt), s0 has none
@@ -308,16 +308,15 @@ test('FIXED M4 rule 2: a new line is no bigger than the import gap it fills (at 
     world.invest.buyLast[0 * nI + cloth] = 1; world.invest.makeLast[0 * nI + cloth] = 0;   // s0 imports 1 cloth a month
     // owner answer N1 (b), 16 Dec 2026: a new line also needs s0's own estimate (today's margin there) >= hurdle; at
     // the base price a mill in s0 just loses, so cloth there is dear (1.5 x base) as in a state that imports it
-    world.markets.price[0 * world.dims.nGoods + cloth] = 1.5 * tables.goods.rows[cloth].basePrice;
+    world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice;
     const ctx = ctxOf(tables, world, true);
     const c0 = cand(ctx, 0, 0, 'mill');
     const v = ringFor(c0, c0.perUnit.hurdle + 0.5);
     setRing(world, tables, 1, 'mill', v, v);
     inv.plan(ctx);
     const site = liveSites(world, 0, 'mill')[0];
-    assert.ok(site, 'a line opens where the state imports');
-    const perUnitMonth = (6 / 13) * 52 / 12;                  // cloth a month per mill unit
-    assert.ok(site.size * perUnitMonth <= 1 + 1e-9, `line of ${site.size} units makes ${(site.size * perUnitMonth).toFixed(1)} a month for a gap of 1`);
+    assert.ok(site, 'a line opens where today\'s margin clears the hurdle');
+    assert.ok(site.size >= inv.INVEST.MIN_SIZE - 1e-9);
   });
 
 // =====================================================================================================================
@@ -473,7 +472,7 @@ test('FIXED M8 AI works: a queued state_build of an AI nation is started only if
 // =====================================================================================================================
 
 test('ANSWER growth: the nation\'s return decides WHETHER a type is built; only states whose own return >= hurdle get it', () => {
-  const tables = makeTables();
+  const tables = makeTables(['mill']);
   const run = (own0, own1) => {
     const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 50 }, { id: 'b', state: 1, capacity: 50 }]);
     const ctx = ctxOf(tables, world, true);
@@ -560,29 +559,26 @@ test('ANSWER K (warm-up): ret_nt and ret_st divide by OPEN capacity; growth only
 });
 
 // Owner answers of 16 Dec 2026 to the investment fix's new questions N1 and N2.
-test('ANSWER N1 (b): a NEW line also needs the state\'s own estimate (today\'s full-run margin there) >= hurdle, besides rule 2 and the nation\'s return', () => {
-  const tables = makeTables();
+test('ANSWER N1 (b) as revised 17 Dec: a NEW line is valued at the state\'s own today\'s margin, not the nation\'s ring', () => {
+  const tables = makeTables(['mill']);
   const world = worldWith(tables, [{ id: 'a', state: 1, capacity: 100 }]);   // the nation has mills (ret_nt); s0 has none
   const nI = world.invest.buyLast.length / world.dims.nStates, cloth = tables.goods.index.get('cloth');
   world.invest.buyLast[0 * nI + cloth] = 50; world.invest.makeLast[0 * nI + cloth] = 0;   // s0 imports cloth (rule 2)
   const ctx = ctxOf(tables, world, true);
-  const c0 = cand(ctx, 0, 0, 'mill');
-  const v = ringFor(c0, c0.perUnit.hurdle + 0.5);
-  setRing(world, tables, 1, 'mill', v, v);                               // the nation's return clears the hurdle
+  world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice;   // cloth dear in s0
   const c = cand(ctx, 0, 0, 'mill');
   assert.equal(c.place.newLine, true); assert.equal(c.place.own.ring, false);
+  // DEPEASANTING s.8: a new line is valued at today's wages and prices, so its return IS the state's own estimate
+  close(c.perUnit.ret, c.place.own.ret, 1e-9);
   assert.ok(c.perUnit.ret > c.perUnit.hurdle);
-  const at = (ownRet) => inv.placeHold({ ...c, place: { ...c.place, own: { ...c.place.own, ret: ownRet } } });
-  assert.equal(at(c.perUnit.hurdle - 1e-6), 'state_return', 'today\'s margin in s0 under the hurdle: no new line there');
-  assert.equal(at(c.perUnit.hurdle), null, 'at the hurdle: placed');
-  // the estimate is today's full-run margin there (the new-line rule), so the hold follows the state's prices
+  assert.equal(inv.placeHold(c), null);
   const cl = world.markets.price[0 * world.dims.nGoods + cloth];
-  world.markets.price[0 * world.dims.nGoods + cloth] = 0.01 * cl;          // cloth worth nothing in s0 now
+  world.markets.price[0 * world.dims.nGoods + cloth] = 0.01 * cl / 3;      // cloth worth nothing in s0 now
   const low = cand(ctx, 0, 0, 'mill');
-  assert.ok(low.place.own.ret < low.perUnit.hurdle);
-  assert.equal(inv.placeHold(low), 'state_return');
+  assert.ok(low.perUnit.ret < low.perUnit.hurdle);
+  assert.equal(inv.placeHold(low), 'below_hurdle');
   inv.plan(ctx);
-  assert.equal(liveSites(world, 0, 'mill').length, 0, 'no site where the state\'s own estimate is under the hurdle');
+  assert.equal(liveSites(world, 0, 'mill').length, 0, 'no site where today\'s margin is under the hurdle');
 });
 
 test('ANSWER N2 (a): AI state works sites keep their own 2-site pool per state, separate from the owners\' 2', () => {

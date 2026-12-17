@@ -567,6 +567,32 @@ export function openVintage(ctx, i) {
 }
 
 /**
+ * finishRetool(ctx, i, rampWeeks): a retool site (DEPEASANTING s.8: equipment bought, no crews) is complete: the building
+ * takes the new method and starts its learning ramp (output 50% rising to 100% over rampWeeks); the method lock starts
+ * now. The site's loan becomes a term loan of the building; its cash left returns to whoever funded it. A building
+ * closed meanwhile makes it an abandoned site instead.
+ */
+export function finishRetool(ctx, i, rampWeeks) {
+  const { world } = ctx;
+  const site = world.sites[i], b = site.retool.b, bd = world.buildings[b];
+  if (!bd || bd.closed) { abandonSite(ctx, i); return false; }
+  bd.method = site.retool.method;
+  bd.ramp = { w0: world.week, len: Math.max(1, rampWeeks) };
+  bd.retool = Math.ceil(rampWeeks) + 1;
+  bd.methodWeek = world.week;
+  const loan = loanById(world, site.loanId);
+  if (loan) {
+    loan.kind = 'term'; loan.bType = HOLDER.BUILDING; loan.bId = b;
+    loan.start = world.week; loan.weekly = loan.principal / banks.BANK.TERM_WEEKS;
+    if (owed(loan) > 0) (bd.loanIds ??= []).push(loan.id);
+  }
+  if (site.cash > 0) pay(world, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);
+  site.done = true;
+  if (ctx.scratch) ctx.scratch.prod = null;
+  return true;
+}
+
+/**
  * scrap(ctx, b): closed = true, run 0, capacity 0; held goods stay owned until sold; loans left are written off
  * (a negative cash first becomes a forced overdraft, so it is written off too). Reason 'scrap', amount written off.
  */

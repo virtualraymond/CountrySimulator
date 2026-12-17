@@ -247,7 +247,7 @@ function gdp(env, args, id) {
   const rows = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   const extra = rows.map(([s, x]) => info(`s_${t.states.rows[s].id}`, `This week in ${t.states.rows[s].name ?? t.states.rows[s].id}`, 'state', x, { unit: 'money', link: `output:${t.states.rows[s].id}` }));
   return { id, title: `Output a year: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'gdp', unit: 'money', value: v, sum: true,
-    lines: [...lines, ...extra], extraInfo: extra.length, links: [`debt:${t.nations.rows[n].id}`],
+    lines: [...lines, ...extra], extraInfo: extra.length, links: [`debt:${t.nations.rows[n].id}`], spark: { field: 'outputYear', axis: 'N', index: n },
     hint: 'Value added: what buildings sold less the goods they used up. subsistence farming and pops\' own work are not in it.' };
 }
 

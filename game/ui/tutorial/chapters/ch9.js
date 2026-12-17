@@ -9,7 +9,7 @@ export default {
     { id: 'panic', next: true, tick: (c) => nationVal(c, 'phase') === PHASE_NO.panic,
       card: 'When the panic comes the game pauses. Wait for it (or press Next).' },
     { id: 'card', tick: command('crisisCard'), card: "Choose a crisis card for Cascoren's banks. With no card, they are let fail." },
-    { id: 'works', next: true, tick: command('set_works'), card: 'Start the works programme for the unemployed, or press Next.' },
+    { id: 'works', next: true, tick: command('set_works'), card: 'Start public works for the unemployed, or press Next.' },
     { id: 'recover', tick: either((c) => nationVal(c, 'phase') === PHASE_NO.recovery, weeks(26)), card: 'Wait for recovery, at most 26 weeks.' },
     { id: 'link', tick: on('whyLink'), card: 'Open Why? on the confidence and follow it to your own crisis-card decision.' },
   ],

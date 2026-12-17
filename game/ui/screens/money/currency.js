@@ -53,8 +53,8 @@ export function currencyAdvice(m) {
   const title = trickle ? 'Gold is trickling out' : out ? 'Gold is flowing out' : ok(g) && g > 0 ? 'Gold is flowing in' : 'Currency steady';
   const meaning = out ? `Less metal behind the money tightens credit${st === GOLD ? ' and, on the gold standard, can force a suspension' : ''}. Sell more abroad or buy less.`
     : 'Metal behind the money is safe; credit can grow.';
-  const todo = out ? [openBtn('trade', { tab: 'goods' }, 'Imports and exports', 'trade'), openBtn('market', {}, 'Goods we import', 'market'), tabBtn('central', 'Raise the bank rate', 'bank')]
-    : [openBtn('trade', { tab: 'goods' }, 'Trade', 'trade')];
+  const todo = out ? [openBtn('trade', { tab: 'goods' }, 'See imports and exports', 'trade'), openBtn('market', {}, 'See goods in the market', 'market'), tabBtn('central', 'Set the bank rate', 'bank')]
+    : [openBtn('trade', { tab: 'goods' }, 'Open Trade', 'trade')];
   return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
 }
 
@@ -92,12 +92,12 @@ export function html(m) {
       rate: e ? value(e.value, 'ratio', { icon: 'coin', explain: `fx:${nid}:${m.nid(n)}` }) : err ? notYet() : `<span class="count">${icon('timer')}asking…</span>`,
     } });
   }
-  const fx = cardHtml('Exchange', 'trade', `<div class="tblwrap">${table({ cols: [{ key: 'nation', label: 'Nation' }, { key: 'standard', label: 'Standard' },
-    { key: 'rate', label: 'One of ours buys', num: true }], rows, empty: 'No other nations' })}</div>${noteHtml('info', 'Rates include the exchange fee. Hover a rate for its parts.')}`);
+  const fx = cardHtml('Exchange', 'trade', `<div class="tblwrap">${table({ sortId: 'fx', cols: [{ key: 'nation', sort: true, label: 'Nation' }, { key: 'standard', sort: true, label: 'Standard' },
+    { key: 'rate', sort: true, label: 'One of ours buys', num: true }], rows, empty: 'No other nations' })}</div>${noteHtml('info', 'Rates include the exchange fee. Hover a rate for its parts.')}`);
 
   const isGold = st === GOLD;
   const suspend = `<div class="tool first"><div class="nm">${icon('gold')}Suspend gold payments</div><div class="ctl">`
-    + (isGold ? actButton({ cmd: 'suspendGold', slot: 'suspend', label: 'Suspend', icon: 'gold',
+    + (isGold ? actButton({ cmd: 'suspendGold', slot: 'suspend', label: 'Suspend gold payments', icon: 'gold',
       confirm: 'The currency leaves gold for paper at once. Going back needs metal worth a third of the notes.', confirmTitle: 'Suspend gold payments', confirmOk: 'Suspend' })
       : chip('neutral', 'only on the gold standard', { icon: 'lock' }))
     + `</div>${pvSlot('suspend')}</div>`;
@@ -105,8 +105,8 @@ export function html(m) {
     + `${numInput(m, 'foreignShare', 20, { min: 0, max: 40, step: 1, label: 'share of loans abroad %' })}<span class="count">% of loans</span>`
     + `${actButton({ cmd: 'setForeignLimit', input: 'foreignShare', arg: 'share', scale: 0.01, slot: 'foreign', label: 'Set', icon: 'flag' })}</div>${pvSlot('foreign')}</div>`;
   const controls = `<div class="tool"><div class="nm">${icon('barred-gate')}Capital controls</div><div class="ctl">`
-    + `${actButton({ cmd: 'capitalControls', args: { on: true }, slot: 'controls', label: 'Impose', icon: 'barred-gate' })}`
-    + `${actButton({ cmd: 'capitalControls', args: { on: false }, slot: 'controls', label: 'Lift', icon: 'check' })}</div>${pvSlot('controls')}</div>`;
+    + `${actButton({ cmd: 'capitalControls', args: { on: true }, slot: 'controls', label: 'Impose capital controls', icon: 'barred-gate' })}`
+    + `${actButton({ cmd: 'capitalControls', args: { on: false }, slot: 'controls', label: 'Lift capital controls', icon: 'check' })}</div>${pvSlot('controls')}</div>`;
   const tools = cardHtml('Money abroad', 'flag', suspend + foreign + controls
     + noteHtml('info', 'Decisions take effect at the next week. Their effect shows in our banks\' claims abroad above.'));
 

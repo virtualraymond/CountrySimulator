@@ -105,7 +105,7 @@ export function debtAdvice(m, x, sv, newRate) {
   if (tone === 'pos') {
     title = `Debt is light${ok(x) ? ` (${x.toFixed(2)} × yearly output)` : ''}`;
     meaning = `You can borrow${ok(newRate) ? ` at about ${(newRate * 100).toFixed(1)}% a year` : ''}. Borrowing pays when the money builds something that earns more than that.`;
-    todo = [jumpBtn('borrow', 'Issue bonds', 'scroll'), tabBtn('invest', 'Fund state projects', 'building'), openBtn('planner', { type: 'railway', plan: true }, 'Plan a railway', 'rail')];
+    todo = [jumpBtn('borrow', 'Issue bonds', 'scroll'), tabBtn('invest', 'Open Investment: government construction', 'building'), openBtn('planner', { type: 'railway', plan: true }, 'Build a railway', 'rail')];
   } else {
     title = tone === 'neg' ? 'Debt is dangerous' : 'Debt is getting heavy';
     // night 3: say what set the tone: the debt level, or the interest's share of revenue (debt 0.26 x output read "dangerous")
@@ -113,7 +113,7 @@ export function debtAdvice(m, x, sv, newRate) {
     meaning = bySvc
       ? `Interest takes ${Math.round(sv.s * 100)}% of revenue${ok(x) ? `, though debt is only ${x.toFixed(2)} × yearly output` : ''}. Over 40% lenders fear a default. Raise revenue or cut the debt the interest is paid on.`
       : `${ok(x) ? `Debt is ${x.toFixed(2)} × yearly output. ` : ''}Above 0.5 every new bond costs more; at 0.8 a tax crisis can come. Pay down debt, or grow output faster than the debt.`;
-    todo = [tabBtn('budget', 'Raise taxes or cut spending', 'treasury'), jumpBtn('borrow', 'Repay early', 'coin'), tabBtn('central', 'Credit confidence', 'gauge'), tabBtn('invest', 'Grow output (investment)', 'building')];
+    todo = [tabBtn('budget', 'Open Budget to close the gap', 'treasury'), jumpBtn('borrow', 'Repay a bond early', 'coin'), tabBtn('central', 'Open credit tools', 'gauge'), tabBtn('invest', 'Open Investment to grow output', 'building')];
   }
   if (!entry) why.push(`${icon('timer', { size: 13 })}Working out the bond rate…`);
   return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
@@ -217,15 +217,15 @@ export function html(m) {
   ]) + interestBarsHtml(m.v('serviceYear'), m.v('revenueYear'), sv, raceOf(m)) + raceNote(raceOf(m)));
 
   const bonds = m.month?.bonds;
-  const cols = [{ key: 'kind', label: 'Bond' }, { key: 'face', label: 'Face', num: true, icon: 'coin' }, { key: 'rate', label: 'Rate', num: true },
-    { key: 'start', label: 'Issued', num: true }, { key: 'term', label: 'Term', num: true }, { key: 'holder', label: 'Held by' }];
+  const cols = [{ key: 'kind', sort: true, label: 'Bond' }, { key: 'face', sort: true, label: 'Face', num: true, icon: 'coin' }, { key: 'rate', sort: true, label: 'Rate', num: true },
+    { key: 'start', sort: true, label: 'Issued', num: true }, { key: 'term', sort: true, label: 'Term', num: true }, { key: 'holder', sort: true, label: 'Held by' }];
   let bondsHtml;
   if (!Array.isArray(bonds)) bondsHtml = notYet();
   else {
     const own = bonds.filter((b) => b.issuer === m.me).sort((a, b) => b.face - a.face || a.id - b.id);
     const theirs = bonds.filter((b) => b.issuer !== m.me).sort((a, b) => b.face - a.face || a.id - b.id);
-    bondsHtml = `<div class="tblwrap">${table({ cols, rows: bondRows(m, own.slice(0, 40)), empty: 'No bonds out', caption: own.length > 40 ? `40 largest of ${own.length}` : null })}</div>`
-      + (theirs.length ? `<h3 style="margin-top:12px">${icon('bank')}Other nations' bonds held by our banks</h3><div class="tblwrap">${table({ cols, rows: bondRows(m, theirs.slice(0, 20)), empty: 'None' })}</div>` : '')
+    bondsHtml = `<div class="tblwrap">${table({ sortId: 'bonds-own', cols, rows: bondRows(m, own.slice(0, 40)), empty: 'No bonds out', caption: own.length > 40 ? `40 largest of ${own.length}` : null })}</div>`
+      + (theirs.length ? `<h3 style="margin-top:12px">${icon('bank')}Other nations' bonds held by our banks</h3><div class="tblwrap">${table({ sortId: 'bonds-their', cols, rows: bondRows(m, theirs.slice(0, 20)), empty: 'None' })}</div>` : '')
       + crowdHtml(m, own)
       + noteHtml('timer', 'Bond list as of the last month end.');
   }
@@ -233,8 +233,8 @@ export function html(m) {
   const fiscalOn = m.has('taxWeek');
   const issue = `<div class="tool first"><div class="nm">${icon('scroll')}Issue bonds</div><div class="ctl">`
     + `${numInput(m, 'bondFace', 1000, { min: 1, step: 100, label: 'face value' })} ${selectInput(m, 'bondKind', BOND_KINDS, '20y', 'bond kind')}`
-    + `${actButton({ preview: 'bondIssue', input: 'bondFace', arg: 'amount', slot: 'bond', label: 'Preview' })}`
-    + `${actButton({ cmd: 'issue_bond', input: 'bondFace', arg: 'face', input2: 'bondKind', arg2: 'kind', slot: 'bond', label: 'Issue', icon: 'scroll', disabled: !fiscalOn })}`
+    + `${actButton({ preview: 'bondIssue', input: 'bondFace', arg: 'amount', slot: 'bond', label: 'Show effect' })}`
+    + `${actButton({ cmd: 'issue_bond', input: 'bondFace', arg: 'face', input2: 'bondKind', arg2: 'kind', slot: 'bond', label: 'Issue bonds', icon: 'scroll', disabled: !fiscalOn })}`
     + `${fiscalOn ? '' : lockChip('not yet: budget')}</div>${pvSlot('bond')}</div>`;
   const repay = `<div class="tool"><div class="nm">${icon('coin')}Repay early</div><div class="ctl">`
     + `${numInput(m, 'repayAmt', 1000, { min: 1, step: 100, label: 'amount' })}`
@@ -254,7 +254,7 @@ export function html(m) {
     + `${actButton({ cmd: 'set_repay', input: 'repayPace', arg: 'pace', scale: 0.01, slot: 'pace', label: 'Set pace', icon: 'timer', disabled: !fiscalOn || !ok(pace) })}`
     + `${fiscalOn && ok(pace) ? '' : lockChip('not yet: budget')}</div>`
     + `<span class="note">Now ${ok(pace) ? `${esc(String(Math.round(pace * 1000) / 10))}% a month` : 'n/a'}: debt cleared ${esc(clearYear(pace) ?? 'n/a')}. Paid only in good years, after keeping 13 weeks of spending.</span>${pvSlot('pace')}</div>`;
-  const print = `<div class="tool"><div class="nm">${icon('coin')}Print money</div><div class="ctl">${lockChip('not yet')}<span class="note">No printing command exists yet (owed).</span></div></div>`;
+  const print = `<div class="tool"><div class="nm">${icon('coin')}Print money</div><div class="ctl">${lockChip('not yet')}<span class="note">Not available yet.</span></div></div>`;
 
   return `<p class="lede">${icon('info')}Government bonds: how much is owed, what it costs, and what a new loan would cost.</p>${spellHtml(m)}`
     + debtAdvice(m, x, sv, newRate)

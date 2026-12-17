@@ -60,8 +60,8 @@ export function banksAdvice(m) {
     failing: 'Capital is gone. Without a bailout or last-resort lending, depositors lose money.',
     rebuilding: 'After a failure the banks rebuild capital before lending normally again.',
   }[h.health];
-  const todo = h.health === 'sound' ? [tabBtn('invest', 'What investors build', 'building')]
-    : [tabBtn('central', 'Central bank tools', 'bank'), tabBtn('budget', 'Works programme', 'shovel-rail'), tabBtn('debt', 'Treasury room for a bailout', 'treasury')];
+  const todo = h.health === 'sound' ? [tabBtn('invest', 'Open Investment to see what investors build', 'building')]
+    : [tabBtn('central', 'Open credit tools', 'bank'), tabBtn('budget', 'Open Budget: works programme', 'shovel-rail'), tabBtn('debt', 'Open Debt to check room for a bailout', 'treasury')];
   return adviceHtml({ tone, title: `Our banks: ${HEALTH[h.health].word}`, meaning: esc(meaning), why, todo });
 }
 
@@ -110,10 +110,10 @@ export function html(m) {
       timers: timers || `<span class="count">${icon('check')}none</span>`,
     } });
   }
-  const cols = [{ key: 'nation', label: 'Nation' }, { key: 'health', label: 'Health', icon: 'bank' }, { key: 'deposits', label: 'Deposits', num: true },
-    { key: 'loans', label: 'Loans', num: true }, { key: 'capital', label: 'Capital', num: true }, { key: 'ratio', label: 'Capital ÷ loans', num: true },
-    { key: 'conf', label: 'Confidence', num: true }, { key: 'phase', label: 'Phase' }, { key: 'failures', label: 'Failures', num: true },
-    { key: 'timers', label: 'Weeks left' }];
+  const cols = [{ key: 'nation', sort: true, label: 'Nation' }, { key: 'health', sort: true, label: 'Health', icon: 'bank' }, { key: 'deposits', sort: true, label: 'Deposits', num: true },
+    { key: 'loans', sort: true, label: 'Loans', num: true }, { key: 'capital', sort: true, label: 'Capital', num: true }, { key: 'ratio', sort: true, label: 'Capital ÷ loans', num: true },
+    { key: 'conf', sort: true, label: 'Confidence', num: true }, { key: 'phase', sort: true, label: 'Credit cycle' }, { key: 'failures', sort: true, label: 'Failures', num: true },
+    { key: 'timers', sort: true, label: 'Weeks left' }];
   const legend = noteHtml('info', 'Failing: capital below 0 · Rebuilding: 26 weeks after a failure · Weak: capital below 1.6% of deposits · Stretched: capital below 8% of loans, or calling in loans · else Sound.');
-  return lede + banksAdvice(m) + cardHtml('Banks by nation', 'bank', `<div class="tblwrap">${table({ cols, rows, empty: 'No nations' })}</div>${legend}`);
+  return lede + banksAdvice(m) + cardHtml('Banks by nation', 'bank', `<div class="tblwrap">${table({ sortId: 'banks', cols, rows, empty: 'No nations' })}</div>${legend}`);
 }

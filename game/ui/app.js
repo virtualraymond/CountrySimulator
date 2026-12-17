@@ -11,7 +11,7 @@ import { startSim } from '../worker/client.js';
 import { loadTables } from '../data/load.js';
 import { createStore } from './store.js';
 import { bus } from './bus.js';
-import { SCREENS, screenById } from './screens.js';
+import { SCREENS, screenById, panelKind, mapModeOf } from './screens.js';
 import { icon, iconTier, loadArt } from './kit/icons.js';
 import { esc } from './kit/html.js';
 import { dateText } from './kit/fmt.js';
@@ -19,7 +19,7 @@ import { attachTips } from './kit/tooltip.js';
 import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
 import { MAPS, DEFAULT_MAP } from './session.js';
-import { applyScale } from './kit/scale.js';
+import { applyScale, uiSize, setUiSize, SIZE_STEP, SIZE_MIN, SIZE_MAX, scaleFor } from './kit/scale.js';
 import { applyBanners } from './screens/laws.js';
 import { createOrders } from './orders.js';
 
@@ -37,10 +37,6 @@ function pickSources() {
   const tablesUrl = params.get('tables') || 'maps/testmodel/';
   return [tablesUrl, `maps/${map}/`];
 }
-
-/** Panel sizes (V3-style frame): screens open as a framed panel over the map; a few need the whole width. */
-const PANEL_SIZE = Object.freeze({ workforce: 'full', techtree: 'full', laws: 'full', interests: 'full', diplomacy: 'wide', paths: 'full', verdict: 'full', market: 'full', planner: 'wide', trade: 'wide', money: 'full', gazette: 'wide', log: 'wide', title: 'full', setup: 'full',
-  population: 'full', overseas: 'full', state: 'wide', building: 'wide' });   // 17 Dec sweep: their tables were 1.2-2.5x the default panel   // population: a 16-column state table; overseas: a grid of 700px region tables
 
 /** The speed dial (V3 clock): a half wheel of five maroon segments I–V round a blue centre, pause on a red plate, play on a green one. */
 function speedDial() {
@@ -71,10 +67,11 @@ const screenIcon = (s, size, dock = false) => {
 
 function shellHtml() {
   const groups = [];
-  const onRail = (s) => s.slot === 'main' && s.nav !== false && !DOCK_BIG.includes(s.id) && !DOCK_SMALL.includes(s.id);
+  const onRail = (s) => s.slot === 'main' && s.nav !== false && (s.id === 'building' || s.id === 'laws' || !DOCK_BIG.includes(s.id)) && !DOCK_SMALL.includes(s.id);   // Buildings and Laws sit on the rail and on the dock (UI rework s.1)
   for (const s of SCREENS) if (onRail(s) && !groups.includes(s.group)) groups.push(s.group);
-  const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
-    .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button>`).join('')).join('');
+  groups.sort((a, b) => (b === 'Politics') - (a === 'Politics'));   // Politics heads the rail, as in Victoria 3
+  const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"><span>${esc(g)}</span></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
+    .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button><span class="rail-cap" aria-hidden="true">${esc(s.name)}</span>`).join('')).join('');
   const dockB = (id, big) => { const s = screenById(id); return s ? `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}</button>` : ''; };
   const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
   return `<div id="world"></div>
@@ -83,7 +80,7 @@ function shellHtml() {
         <button type="button" class="tb-crest" data-open="state" title="Your nation"><span id="tb-flag">${icon('crown', { size: 40 })}</span></button>
         <div class="slot" id="slot-topbar"></div>
       </div>
-      <div class="tb-mid"><div class="tb-delft" aria-hidden="true"></div><div id="tb-badges"></div></div>
+      <div class="tb-mid"><div class="tb-delft" aria-hidden="true"></div><div class="tb-notes"><div id="tb-warn-slot"></div><div id="tb-badges"></div></div></div>
       <div class="clock">
         <div class="clock-d"><span id="date" class="num"><span id="datetext">—</span></span>
           <span class="clock-day"><span id="daytext">—</span><span id="dayfill"></span><span id="dayicon">${icon('sun', { size: 14 })}</span></span>
@@ -92,7 +89,7 @@ function shellHtml() {
         <span class="clock-btns"><button type="button" id="help" title="help (? or H)">${icon('help', { size: 16 })}</button><button type="button" class="spd-st" data-step="1" title="one week, then pause">${icon('step', { size: 15 })}<span class="sr">1 wk</span></button></span>
       </div>
     </header>
-    <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}</nav>
+    <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}<button type="button" class="rail-b" id="settings" title="Settings" aria-label="Settings">${icon('gear', { size: 24 })}<span class="rail-tip">Settings</span></button></nav>
     ${dock}
     <section id="panel" hidden>
       <div class="pn-head"><button type="button" class="pn-btn" data-back title="back">${icon('back', { size: 18 })}</button>
@@ -100,12 +97,25 @@ function shellHtml() {
         <button type="button" class="pn-btn" data-close title="close (Escape)">${icon('close', { size: 18 })}</button></div>
       <main id="screen" tabindex="-1"></main>
     </section>
-    <aside id="outliner"><div id="slot-watch"></div><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
+    <aside id="outliner"><div id="slot-conbar"></div><div id="slot-watch"></div><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
 
-const HELP = `<p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
+const pct = (x) => `${Math.round(x * 100)}%`;
+/** True when a larger size would not grow the UI any more (the top bar must still fit the window: kit/scale.js). */
+const sizeCapped = () => uiSize() > 1 && scaleFor(innerHeight, innerWidth, uiSize()) <= scaleFor(innerHeight, innerWidth, uiSize() - SIZE_STEP);
+const capText = () => (sizeCapped() ? 'Largest that fits this window: a wider window allows more.' : '');
+/** Settings dialog: interface size (kit/scale.js; kept in localStorage). The slider applies on release, so the dialog does not resize under the pointer. */
+const SETTINGS = () => `<div class="set-row"><span class="set-l">${icon('gear')} Interface size</span>
+  <span class="uisz"><button type="button" data-uisize="-1" title="smaller">−</button>
+  <input type="range" id="uisz-r" min="${Math.round(SIZE_MIN * 100)}" max="${Math.round(SIZE_MAX * 100)}" step="${Math.round(SIZE_STEP * 100)}" value="${Math.round(uiSize() * 100)}" aria-label="Interface size">
+  <button type="button" data-uisize="1" title="larger">+</button> <b>${pct(uiSize())}</b>
+  <button type="button" data-uisize="reset" title="back to 100%">Reset</button></span></div>
+  <p class="set-note set-cap">${capText()}</p>
+  <p class="set-note">Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window; it is saved for next time.</p>`;
+const openSettings = () => openDialog({ title: 'Settings', icon: 'gear', body: SETTINGS(), actions: [{ label: 'Close', icon: 'check' }] });
+const HELP = () => `<p>${icon('gear')} Interface size: <b>Settings</b> (gear at the foot of the left rail)</p><p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
   <p>${icon('map')} <b>V</b> next map mode in the group · <b>Shift+V</b> next group · <b>+</b> / <b>−</b> zoom</p>
   <p>${icon('state')} <b>[</b> / <b>]</b> previous / next of your states · <b>Enter</b> or <b>Space</b> opens the focused item</p>
   <p>${icon('info')} Hover an underlined number for its ledger; click it to pin it in the Explain drawer.</p>`;
@@ -162,6 +172,7 @@ async function boot() {
   };
 
   let worldMod = null;
+  import('./kit/directbuild.js').then((m) => m.installDirectBuild(ctx));   // Build and + buttons build at once (owner rule)
   const history = [];
   let visitToken = 0;
   ctx.returnToMarketList = () => {
@@ -180,16 +191,19 @@ async function boot() {
     if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
     current = null;
     $('#panel').hidden = true;
+    delete $('#panel').dataset.size; delete $('#panel').dataset.kind;
     $('#screen').innerHTML = '';
+    worldMod?.follow?.(null);   // the map goes back to the player's own mode
     for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === 'map');
     bus.emit('open', { screen: 'map', tab: null });
   }
   async function open(screenId, args = {}, { back = false, restore = null } = {}) {
+    if (screenId === 'market' && args?.good && current?.def.id !== 'market') screenId = 'good';   // a good opens as a side panel (map in price mode); inside the Market it opens beside the table (market.js)
     const def = screenById(screenId);
     if (!def || def.slot !== 'main') { console.warn(`open: no screen "${screenId}"`); return; }
     if (screenId === 'map') {
       closePanel();
-      if (worldMod && (args.overlay || args.good || args.ref)) {   // a map link with an overlay: remount the world map on it
+      if (worldMod && (args.overlay || args.good || args.ref || args.type)) {   // a map link with an overlay: remount the world map on it
         try { worldMod.unmount(); } catch (e) { console.error(e); }
         worldMod.mount($('#world'), { ...ctx, args });
         if (store.snap) worldMod.update(store.snap, { ...ctx, args });
@@ -204,7 +218,8 @@ async function boot() {
     current = null;
     const panel = $('#panel');
     panel.hidden = false;
-    panel.dataset.size = PANEL_SIZE[screenId] ?? 'std';
+    panel.dataset.size = panel.dataset.kind = panelKind(def);   // 'side' (440 px, map live) or 'full' (UI rework s.1)
+    worldMod?.follow?.(panelKind(def) === 'side' ? mapModeOf(def, args, store) : null);   // a side panel sets its map mode; closing it restores the player's
     panel.dataset.screen = screenId;
     $('#pn-ic').innerHTML = icon(def.icon, { size: 26 });
     $('#pn-name').textContent = def.name;
@@ -223,7 +238,7 @@ async function boot() {
       putScrolls(el, restore.inner);
       setTimeout(() => { if (token === visitToken) { putScrolls(el, restore.inner); if (el.scrollTop !== restore.scroll) el.scrollTop = restore.scroll; } }, 350);
     }
-    for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === screenId);
+    for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === screenId || b.dataset.open === def.rail);
     if (args.state != null) selState = typeof args.state === 'number' ? args.state : store.idx('states', args.state);
     bus.emit('open', { screen: screenId, tab: args.tab ?? null });
   }
@@ -348,7 +363,27 @@ async function boot() {
     const st = e.target.closest('#topbar [data-step]');   // only the clock's step (laws.js buttons carry data-step too)
     if (st) { setSpeed(0); sim.step(Number(st.dataset.step)); }
   });
-  $('#help').addEventListener('click', () => openDialog({ title: 'Keys and help', icon: 'help', body: HELP, actions: [{ label: 'Close', icon: 'check' }] }));
+  const syncSize = (row) => {   // show the size in force on the settings row
+    const v = row?.querySelector('b'); if (v) v.textContent = pct(uiSize());
+    const r = row?.querySelector('#uisz-r'); if (r) r.value = String(Math.round(uiSize() * 100));
+    const c = document.querySelector('.dlg .set-cap'); if (c) c.textContent = capText();
+  };
+  document.addEventListener('click', (e) => {   // interface size buttons in the settings dialog (kit/scale.js)
+    const b = e.target.closest('[data-uisize]'); if (!b) return;
+    const d = b.dataset.uisize;
+    setUiSize(d === 'reset' ? 1 : uiSize() + Number(d) * SIZE_STEP);
+    syncSize(b.closest('.uisz'));
+  });
+  document.addEventListener('input', (e) => {   // slider drag: preview the number only
+    if (e.target.id !== 'uisz-r') return;
+    const v = e.target.closest('.uisz')?.querySelector('b'); if (v) v.textContent = `${e.target.value}%`;
+  });
+  document.addEventListener('change', (e) => {   // slider release: apply
+    if (e.target.id !== 'uisz-r') return;
+    setUiSize(Number(e.target.value) / 100); syncSize(e.target.closest('.uisz'));
+  });
+  $('#settings').addEventListener('click', openSettings);
+  $('#help').addEventListener('click', () => openDialog({ title: 'Keys and help', icon: 'help', body: HELP(), actions: [{ label: 'Close', icon: 'check' }] }));
   attachTips(document.body, ctx);
   applyBanners(document.documentElement);   // --bn-* / --bg-* paintings for panel backgrounds (theme.css)
   setSpeed(0);   // light the dial at its last speed and show the pause plate
@@ -363,13 +398,14 @@ async function boot() {
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const k = e.key;
+    if ((k === 'Enter' || k === ' ') && e.target?.matches?.('[data-sort]')) { e.preventDefault(); e.target.click(); return; }   // a sortable column header sorts
     if (k === ' ') {
       if (tag === 'BUTTON' || e.target?.getAttribute?.('role') === 'button' || e.target?.dataset?.explain) return;   // Space on a focused item opens it
       e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0);
     } else if (k === 'Escape') {
       if (!closeTop()) { const d = $('#drawer'); if (!d.hidden) d.hidden = true; else if (current) closePanel(); }
     } else if (k === '?' || k === 'h' || k === 'H') {
-      openDialog({ title: 'Keys and help', icon: 'help', body: HELP, actions: [{ label: 'Close', icon: 'check' }] });
+      openDialog({ title: 'Keys and help', icon: 'help', body: HELP(), actions: [{ label: 'Close', icon: 'check' }] });
     } else if (k === 'v' || k === 'V') {
       bus.emit('overlay', { cycle: e.shiftKey ? 'group' : 'next' });
     } else if (k === '+' || k === '=' || k === '-' || k === '−') {
@@ -391,7 +427,7 @@ async function boot() {
   const first = params.get('screen') || 'map';
   if (first === 'map') closePanel(); else await open(first);
   draw();
-  window.__lon = { sim, store, bus, ctx, open, closePanel, SCREENS };
+  window.__lon = { sim, store, bus, ctx, open, closePanel, SCREENS, goBack };
 
   if (params.get('selfcheck') === '1') {
     const weeks = Math.max(0, Number(params.get('weeks')) || 0);

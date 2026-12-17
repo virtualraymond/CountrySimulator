@@ -1,0 +1,35 @@
+// Construction queue (the dedicated panel): every project the player's states have under way, government and private,
+// plus the government waiting queue and its funding. Read-only; the numbers are buildPlan's (state sites, stalls,
+// shortages, work done, build weeks).
+import * as works from '../core/fiscal/statebuild.js';
+import { levelOf } from '../core/fiscal/budget.js';
+import { LINE } from '../core/fiscal/consts.js';
+import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
+
+/**
+ * worksQueue(sim, me) -> { week, queue, maxQueue, allocation, sites }
+ * sites: { type, state, size, public, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids] }
+ */
+export function worksQueue(sim, me) {
+  const { tables, world: w } = sim;
+  const stateId = (s) => tables.states.rows[s].id;
+  const F = w.fiscal ?? null;
+  const queue = (F?.queue ?? []).filter((q) => q.nation === me).map((q) => ({
+    state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week,
+  }));
+  const sites = [];
+  for (const site of w.sites ?? []) {
+    if (site.done || site.abandoned || w.states.nation[site.state] !== me) continue;
+    const row = tables.buildings?.rows[tables.buildings.index.get(site.type)];
+    const crew = row ? crewPerUnit(row) : 0;
+    const weeks = crew > 0 ? buildWeeks(crew) : null;
+    const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
+    sites.push({
+      type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site),
+      work, weeksLeft: work == null || !weeks ? null : Math.max(1, Math.ceil(weeks * (1 - work))),
+      stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
+      shortages: siteShortages(w, tables, site),
+    });
+  }
+  return { week: w.week, queue, maxQueue: works.SB.MAX_QUEUE, allocation: F ? levelOf(w, me, LINE.STATE_WORKS) : 0, sites };
+}

@@ -154,6 +154,7 @@ export function fiscalWeekly(ctx) {
       aiSwitch(ctx, n);
       target(ctx, n);
       fund(ctx, n, next);
+      stateBuild.privatize(ctx, n);
       stateBuild.startQueued(ctx, n, next, MONTH_WEEKS[date.month]);
       stateBuild.fundState(ctx, n, next);
     }
@@ -346,6 +347,28 @@ export const COMMANDS = {
     const code = stateBuild.check(ctx, n, a);
     if (code) return reject(ctx, cmd, code);
     stateBuild.enqueue(ctx, n, a, cmd.src === 'ai');   // an AI item is checked again at its start (investment audit M8)
+  },
+  /**
+   * state_build_move { index, dir: 'up' | 'down', state?, type? }: move the nation's index-th waiting state project one
+   * place (statebuild.js). Rejects: range, no_project, stale (state / type no longer match), edge (already first / last).
+   */
+  state_build_move(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = stateBuild.checkQueueOrder(ctx, n, a, true);
+    if (code) return reject(ctx, cmd, code);
+    stateBuild.moveQueued(ctx, n, a);
+  },
+  /**
+   * state_build_cancel { index, state?, type? }: drop the nation's index-th waiting state project. Nothing was paid on it
+   * (pay as you go), so nothing is lost or refunded. Rejects: range, no_project, stale.
+   */
+  state_build_cancel(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = stateBuild.checkQueueOrder(ctx, n, a);
+    if (code) return reject(ctx, cmd, code);
+    stateBuild.cancelQueued(ctx, n, a);
   },
   /** set_stamp { kind: 'shares' | 'building', rate }: stamp duty (levies.js). Rejects: unknown_kind, locked, range, quarter. */
   set_stamp(ctx, cmd) {

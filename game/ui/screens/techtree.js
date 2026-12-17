@@ -461,9 +461,9 @@ function sideHtml() {
   if (!researchOn()) acts.push(lockChip('not yet: research'));
   else if (st.state === 'known') acts.push(`<span class="${tone('pos', { icon: 'check' }).cls}">${icon('check')}known</span>`);
   else if (st.queued) {
-    acts.push(`<button type="button" data-q="first">${icon('play')}Study first</button>`);
-    acts.push(`<button type="button" data-q="drop">${icon('close')}Take out of the queue</button>`);
-  } else acts.push(`<button type="button" data-q="add" ${queue.length >= QUEUE_MAX ? 'disabled' : ''}>${icon('log')}Add to the queue (${queue.length}/${QUEUE_MAX})</button>`);
+    acts.push(`<button type="button" data-q="first">${icon('play')}Study next</button>`);
+    acts.push(`<button type="button" data-q="drop">${icon('close')}Remove from queue</button>`);
+  } else acts.push(`<button type="button" data-q="add" ${queue.length >= QUEUE_MAX ? 'disabled' : ''}>${icon('log')}Add to research queue (${queue.length}/${QUEUE_MAX})</button>`);
   out.push(`<div class="acts">${acts.join('')}</div>`);
   if ((r.needs ?? []).length) out.push(`<div class="sect-h">${icon('back')}Needs</div><div class="needs">${r.needs.map((n) => { const s2 = states.get(n); const lk = STATE_LOOK[s2?.state ?? 'none'](); return `<button type="button" data-pick="${esc(n)}">${icon(lk.ic, { label: lk.word })}${esc(byId.get(n)?.name ?? n)}</button>`; }).join('')}</div>`);
   if (r.unlocks) out.push(`<div class="sect-h">${icon('play')}Unlocks</div><div class="ulk">${unlocksHtml(r, 12)}</div><p><small>${esc(r.unlocks)}</small></p>`);
@@ -474,7 +474,7 @@ function sideHtml() {
     out.push(`<div class="sect-h">${icon('gdp')}In your economy now</div><ul class="tt-eco">${eco.map((x) => `<li>${icon('building', { size: 14 })}<span><b>${esc(x.name)}</b> for your ${x.sites} ${esc(bname(x.building))}${x.sites === 1 ? '' : ' sites'}: `
       + (x.better ? `${x.better} would earn more, <b class="pos">+${esc(money(x.gain))} a week</b> together` : 'none would earn more at today\u2019s prices')
       + `${x.alsoNeeds?.length ? ` <small>(also needs ${esc(x.alsoNeeds.map((n) => byId.get(n)?.name ?? n).join(', '))})</small>` : ''}`
-      + `${x.better && st.state === 'known' ? ` <button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type: x.building }))}'>${icon('building', { size: 13 })}Your sites</button>` : ''}</span></li>`).join('')}</ul>`
+      + `${x.better && st.state === 'known' ? ` <button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type: x.building }))}'>${icon('building', { size: 13 })}Build…</button>` : ''}</span></li>`).join('')}</ul>`
       + `<p><small>${icon('info', { size: 12 })}At this week\u2019s local prices and wages. Private owners keep their production method; you switch state-owned buildings, or any building under a Command Economy.</small></p>`);
   }
   const lic = d?.licence;
@@ -484,8 +484,8 @@ function sideHtml() {
       : !lic.sellers.length ? `<p><small>${icon('lock', { size: 12 })}No nation that knows it will sell a licence.</small></p>`
       : !lic.open ? `<p><small>${icon('lock', { size: 12 })}Learn what it needs first; a licence cannot skip the tree.</small></p>`
       : `<p><small>Lump sum ${esc(money(lic.price))} (you hold ${esc(money(lic.treasury))}), or ${esc(num(lic.royalty * 100, 0))}% of the revenue of your buildings that use it for ${esc(num(lic.royaltyYears, 0))} years. Settled at the month end; progress you made on it is dropped.</small></p>`
-        + `<div class="acts">${lic.sellers.slice(0, 3).map((nid) => `<button type="button" data-lic="${esc(nid)}" data-mode="sum" ${lic.treasury < lic.price ? 'disabled' : ''}>${icon('coin')}Buy from ${esc(nm(nid))}</button>`
-          + `<button type="button" data-lic="${esc(nid)}" data-mode="royalty">${icon('scroll')}Royalty to ${esc(nm(nid))}</button>`).join('')}</div>`;
+        + `<div class="acts">${lic.sellers.slice(0, 3).map((nid) => `<button type="button" data-lic="${esc(nid)}" data-mode="sum" ${lic.treasury < lic.price ? 'disabled' : ''}>${icon('coin')}Buy licence from ${esc(nm(nid))}</button>`
+          + `<button type="button" data-lic="${esc(nid)}" data-mode="royalty">${icon('scroll')}Pay royalty to ${esc(nm(nid))}</button>`).join('')}</div>`;
     out.push(`<div class="sect-h">${icon('coin')}Licence</div>${body}`);
   }
   const knownBy = d?.known ?? null;

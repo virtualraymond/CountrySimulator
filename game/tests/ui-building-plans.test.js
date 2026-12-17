@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registryModel, registryHtml, pageHtml, captureVisit, restoreVisit, buildingIndex } from '../ui/screens/building.js';
+import { registryModel, registryHtml, pageHtml, buildingIndex } from '../ui/screens/building.js';
+import { createList } from '../ui/screens/blist.js';
 
 const store = {
   static: { ids: { states: ['port', 'bay'] }, stateNation: [0, 1] },
@@ -30,8 +31,9 @@ test('Operation retains the market relationship and opens market for method good
 });
 
 test('Registry and report state are restored per visit without shared references', () => {
+  const { captureVisit, restoreVisit } = createList('panel');
   const original = captureVisit();
-  const view = { open: ['farm'], shut: ['works'], sector: 'land', status: 'idle', sort: { key: 'profit', dir: -1 }, pageShut: ['profit'] };
+  const view = { q: 'mill', owner: 'state', view: 'type', open: ['farm'], rowsOpen: ['b1'], shut: ['works'], sector: 'land', status: 'losing', sort: { key: 'profit', dir: -1 } };
   restoreVisit(view);
   const captured = captureVisit();
   restoreVisit(original);

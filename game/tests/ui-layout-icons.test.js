@@ -11,6 +11,13 @@ test('a tall preview leaves room for both the clock and national statistics', ()
   assert.equal(scaleFor(1224, 968), 0.8);
 });
 
+test('a 4K screen gets a bigger UI, and the interface size grows it down to the compact top bar', () => {
+  assert.ok(scaleFor(1290, 2560) >= 1.65);   // 4K at 150% Windows scaling (was 1.43)
+  assert.equal(scaleFor(1290, 2560, 1.6), Math.round(2560 / 1110 * 1000) / 1000);   // capped by the 1,110-px top bar (strip + notifications + compact clock)
+  assert.ok(scaleFor(2000, 3840, 1.2) > scaleFor(2000, 3840));
+  assert.equal(scaleFor(900, 1440, 0.8), 0.8);
+});
+
 test('all goods, services, buildings and people have usable icons', async (t) => {
   const read = url => JSON.parse(readFileSync(url, 'utf8'));
   const manifest = new URL('../art/manifest.json', import.meta.url);

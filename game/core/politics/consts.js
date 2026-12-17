@@ -8,17 +8,21 @@ export const NG = 6;
 
 /** Law groups in laws groupOrder (= dense index lg). */
 export const LG_IDS = Object.freeze(['economic_system', 'tariff', 'monetary_standard', 'banking', 'working_hours',
-  'combination', 'poor_relief', 'land_tenure', 'immigration', 'education', 'press', 'public_spending', 'factory_smoke',
-  'franchise', 'patents', 'movement', 'housing']);
-export const NLG = 17;
+  'combination', 'poor_relief', 'land_reform', 'immigration', 'education', 'press', 'public_spending', 'factory_smoke',
+  'franchise', 'patents', 'housing']);
+export const NLG = 16;
 export const L = Object.freeze(Object.fromEntries(LG_IDS.map((id, i) => [id.toUpperCase(), i])));
 
 /** Mirrors (R8): nations.<field> = step index, in law-group order. lg 0-3 are the P1-P3 fields. */
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
-  'landTenure', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'movement', 'housing']);
+  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing']);
+
+/** Land Reform step -> the movement step the migration out-limit reads (nations.movement is derived from it, V3WAY s.2):
+ * Serfdom 0 (tied to the land), Tenant Farmers 1 (internal passports), Commercialized Agriculture and Homesteading 2 (free movement). */
+export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 1, 0, 1, 2, 1, 1, 1, 0, 1, 1, 1, 2, 0]);
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 1, 0, 1, 3, 1, 1, 1, 0, 1, 1, 1, 0]);
 
 /** Building classes (s.2 outMult): farm 0, mine 1, works 2, other 3. */
 export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });
@@ -123,7 +127,7 @@ export const LAW = Object.freeze({ LOCK_WEEKS: 26, WINDOW_WEEKS: 52, UNIONS_RECO
 
 /** Law effects this spec consumes (s.4.3), by step. */
 export const FX = Object.freeze({
-  hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0, 0, 1, 1], coops: [0, 0, 1, 1],
+  hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0], coops: [0, 0, 1, 1],
   hoursUnrest: [1, 1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.7, 0.4],
   pressUnrest: [0.6, 1, 1.2], pressResearch: [0.5, 1, 1.5], prestigeWeek: [-0.01, 0, 0], confSpeed: [0.75, 1, 1.25],
   greatWorks: [0, 0, 1], smokeWorks: [1.03, 1, 0.96], smokeHarm: [1.5, 1, 0],

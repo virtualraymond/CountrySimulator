@@ -10,6 +10,7 @@ import { icon } from './icons.js';
 import { notYet } from './chips.js';
 import { displayLines, fmtOf, MINUS, DASH, ok, band } from './fmt.js';
 import { uiScale } from './scale.js';
+import { spark } from './spark.js';
 
 export const MAX_TIP_LINES = 12;
 export const MAX_LEDGER_LINES = 8;
@@ -44,7 +45,7 @@ export function priceHeadline(entry) {
   return `<div class="tip-vs ${esc(bd.cls)}"><b class="ar">${esc(bd.arrow ?? '')}</b> ${esc(bd.word)} · ${esc(txt)} (${esc(fmtOf('money')(b.base))})</div>`;
 }
 
-export function tipHtml(entry) {
+export function tipHtml(entry, series = null) {
   if (!entry) return '';
   if (entry.pending) return `<div class="tip"><div class="tip-h">${icon(entry.icon ?? 'lock')}${esc(entry.title)}</div><div class="tip-r">${notYet()}</div></div>`;
   const { rows, total } = entryLines(entry);
@@ -61,6 +62,8 @@ export function tipHtml(entry) {
   budget -= show.length;
   if (rows.length > show.length && budget > 0) { out.push(`<div class="tip-more">… ${rows.length - show.length} more in the drawer</div>`); budget--; }
   if (entry.bandBar && ok(entry.bandBar.at)) out.push(`<div class="tip-band">${icon('scales')}${esc(fmtOf(entry.unit)(entry.bandBar.lo))} … ${esc(fmtOf(entry.unit)(entry.bandBar.hi))}: now ${esc(fmtOf(entry.unit)(entry.bandBar.at))}</div>`);
+  const sv = series?.values?.[0]?.filter((x) => Number.isFinite(x));   // UI rework s.10: a 52-week line for entries that keep a history (top bar GDP, state output)
+  if (entry.spark && sv && sv.length >= 2) out.push(`<div class="tip-spark">${icon('trend')}${spark(sv, { width: 200, height: 30, label: 'history' })}<small>${sv.length} weeks</small></div>`);
   if (entry.hint) out.push(`<div class="tip-hint">${icon('info')}${esc(entry.hint)}</div>`);
   return `<div class="tip">${out.slice(0, MAX_TIP_LINES).join('')}<div class="tip-foot">${icon('pin')}click to pin</div></div>`;
 }
@@ -94,7 +97,11 @@ export function attachTips(root, ctx) {
     t.box.hidden = true;
     stack[depth] = t;
     let html;
-    try { html = tipHtml(await ctx.detail('explain', id)); }
+    try {
+      const entry = await ctx.detail('explain', id);
+      const ser = entry?.spark ? await ctx.detail('series', null, { field: entry.spark.field, axis: entry.spark.axis, index: entry.spark.index, weeks: 52 }).catch(() => null) : null;
+      html = tipHtml(entry, ser);
+    }
     catch { html = `<div class="tip"><div class="tip-h">${icon('info')}${esc(id)}</div><div class="tip-r">${notYet()}</div></div>`; }
     if (stack[depth] !== t || my !== seq && !stack.includes(t)) return;
     t.box.innerHTML = html; t.box.hidden = false; place(t.box, el, depth);

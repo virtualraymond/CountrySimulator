@@ -210,7 +210,7 @@ export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false } 
   const rows = shown.map((g) => {
     const S = SEV[g.sev];
     const t = tone(S.tone, { icon: S.icon });
-    const levers = g.info.levers.map((l) => `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}${esc(l.label)}</button>`).join('');
+    const levers = g.info.levers.map((l) => `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}Open ${esc(l.label)}</button>`).join('');
     const wref = g.latest.whyRef ?? (g.latest.index != null ? `alert:${g.latest.index}` : null);
     const why = wref ? `<button type="button" class="al-why" data-why="${esc(wref)}" title="Why?">${icon('why')}Why?</button>` : '';
     return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" data-sev="${g.sev}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`

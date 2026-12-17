@@ -19,22 +19,23 @@ import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { pct, money } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
+import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 
 export const id = 'laws';
 
 /** Law-group glyphs (law group ids, laws table): fallback when the bronze statuette art is missing. */
 export const LG_GLYPH = Object.freeze({
   economic_system: '⚙', tariff: '🛃', monetary_standard: '🪙', banking: '🏦', working_hours: '⏱', combination: '✊',
-  poor_relief: '🍲', land_tenure: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
-  factory_smoke: '🏭', franchise: '🗳', patents: '💡', movement: '🚶', housing: '🏠',
+  poor_relief: '🍲', land_reform: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
+  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠',
 });
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
 export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢' });
 
 /** The three category columns of the laws grid (law group ids) with their banner art. */
 export const LAW_COLUMNS = Object.freeze([
-  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'movement'] },
-  { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_tenure'] },
+  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration'] },
+  { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_reform'] },
   { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'factory_smoke', 'housing'] },
 ]);
 
@@ -152,7 +153,7 @@ function campaignPanel(model, me, groups) {
   if (c === undefined) {
     return `<section class="lw-camp">${head}<p>${notYet('enactment status (odds, weeks left, cost a week)')}</p>`
       + `<p class="lw-dim">${icon('info')}Open a law and pick a step next to the one in force to start an enactment. One enactment at a time; a changed law is locked for 26 weeks.</p>`
-      + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon a running enactment</button> ${lockChip('concessions and patronage: not yet')}</p></section>`;
+      + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button> ${lockChip('concessions and patronage: not yet')}</p></section>`;
   }
   if (c === null) return `<section class="lw-camp">${head}<p>${icon('info')}No enactment running. Open a law and pick a step next to the one in force to start one.</p></section>`;
   const lg = typeof c.lg === 'number' ? groups[c.lg] : null;
@@ -165,7 +166,7 @@ function campaignPanel(model, me, groups) {
     + (Number.isFinite(c.W) ? `<p>${icon('calendar')}about ${esc(String(Math.max(0, Math.ceil((1 - (c.progress ?? 0)) * c.W))))} weeks left <small>(a week: ${esc(pct(c.p ?? 0))} forward, ${esc(pct(c.q ?? 0))} back; the month's weeks are drawn at each month end)</small></p>` : '')   // night 3: progress sat at 0% for weeks and looked stuck
     + (Number.isFinite(c.cost) ? `<p>${icon('coin')}costs ${value(c.cost, 'money', { icon: null })} a week <small>(spent ${esc(money(c.spent ?? 0))} so far)</small></p>` : '')
     + oppHtml(c)
-    + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon the enactment</button></p></section>`;
+    + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button></p></section>`;
 }
 
 /** The groups a running campaign hurts, each with Concede (one per campaign) and Patronage (s.6.3). */
@@ -179,7 +180,7 @@ function oppHtml(c) {
     + (o.conceded ? chip('pos', 'conceded: opposition halved', { icon: 'check' })
       : `<button type="button" data-concede="${esc(o.id)}"${c.concededAny || !o.promise ? ' disabled' : ''} title="${esc(o.promise ? `promise ${o.promise.name} within ${Math.round((c.promiseWeeks ?? 520) / 52)} years; their opposition halves. One concession per enactment; a broken promise angers them for 5 years.` : 'nothing they want to be promised')}">${icon('scroll')}Concede</button>`)
     + (o.patron ? chip('pos', 'patronage paid: silenced', { icon: 'check' })
-      : `<button type="button" data-patron="${esc(o.id)}" title="${esc(`pay ${pat != null ? money(pat) : '10 weeks of enactment cost'} to their owners: their weight in the odds falls to 0. Intelligentsia approve less for 2 years.`)}">${icon('coin')}Patronage${pat != null ? ` ${esc(money(pat))}` : ''}</button>`)
+      : `<button type="button" data-patron="${esc(o.id)}" title="${esc(`pay ${pat != null ? money(pat) : '10 weeks of enactment cost'} to their owners: their weight in the odds falls to 0. Intelligentsia approve less for 2 years.`)}">${icon('coin')}Pay patronage${pat != null ? ` ${esc(money(pat))}` : ''}</button>`)
     + `</li>`).join('')}</ul>`;
 }
 
@@ -187,9 +188,9 @@ function concedeDialog(id) {
   const c = campaignOf(ctxRef.store.snap, ctxRef.me), o = c?.opp?.find((x) => x.id === id);
   if (!o?.promise) return;
   const name = (ctxRef.tables?.interest_groups?.rows ?? []).find((r) => r.id === id)?.name ?? id;
-  openDialog({ title: 'Make a concession', icon: 'scroll',
+  openDialog({ title: 'Promise a concession?', icon: 'scroll',
     body: `<p>Promise <b>${esc(name)}</b> the law <b>${esc(o.promise.name)}</b> within ${Math.round((c.promiseWeeks ?? 520) / 52)} years.</p><p>Their opposition to this enactment halves. One concession per enactment. If the promise is not kept in time they turn against you for 5 years.</p>`,
-    actions: [{ label: 'Promise it', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'concede', args: { group: id, lawGroup: o.promise.law.split('.')[0], step: o.promise.law } }) },
+    actions: [{ label: 'Promise', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'concede', args: { group: id, lawGroup: o.promise.law.split('.')[0], step: o.promise.law } }) },
       { label: 'Cancel', icon: 'cross' }] });
 }
 
@@ -197,9 +198,9 @@ function patronDialog(id) {
   const c = campaignOf(ctxRef.store.snap, ctxRef.me);
   const name = (ctxRef.tables?.interest_groups?.rows ?? []).find((r) => r.id === id)?.name ?? id;
   const pat = Number.isFinite(c?.cost) ? c.cost * (c.patronMult ?? 10) : null;
-  openDialog({ title: 'Patronage', icon: 'coin',
+  openDialog({ title: 'Pay patronage?', icon: 'coin',
     body: `<p>Pay ${pat != null ? `<b>${esc(money(pat))}</b>` : 'ten weeks of enactment cost'} from the treasury to the owners close to <b>${esc(name)}</b>.</p><p>Their weight in this enactment's odds falls to 0. The Intelligentsia think less of you for 2 years; with Protected Speech, turmoil rises a little for 26 weeks.</p>`,
-    actions: [{ label: 'Pay', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'patronage', args: { group: id } }) },
+    actions: [{ label: 'Pay patronage', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'patronage', args: { group: id } }) },
       { label: 'Cancel', icon: 'cross' }] });
 }
 
@@ -225,13 +226,22 @@ function lawCard(model, g, lg, me) {
     + `</div>`;
 }
 
+let lawSort = { key: null, dir: -1 };   // the card grid sort strip, kept for the session
+const LAW_SORT = { name: (c) => c.g.name, law: (c) => c.g.cur != null ? c.g.steps[c.g.cur]?.name : null, level: (c) => (c.g.cur != null ? c.g.cur + 1 : null),
+  reach: (c) => (c.g.cur == null ? null : c.g.steps.filter((_, k) => canCampaign(c.g, k)).length) };
+const lawSortStrip = (sort) => `<p class="lw-sortbar"><small class="lw-dim">Sort</small>${[['name', 'Group'], ['law', 'Law in force'], ['level', 'Level'], ['reach', 'In reach']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('laws', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
+
 function gridHtml(model, me) {
+  if (lawSort.key) {   // sorted: one flat grid of cards, no thematic columns
+    const all = sortRows(model.groups.map((g, lg) => ({ g, lg })), lawSort, LAW_SORT);
+    return `${lawSortStrip(lawSort)}<div class="lw-flat">${all.map((c) => lawCard(model, c.g, c.lg, me)).join('')}</div>`;
+  }
   const byId = new Map(model.groups.map((g, lg) => [g.id, lg]));
   const used = new Set();
   const cols = LAW_COLUMNS.map((c) => ({ ...c, lgs: c.groups.filter((gid) => byId.has(gid)).map((gid) => { used.add(gid); return byId.get(gid); }) }));
   const rest = model.groups.map((g, lg) => (used.has(g.id) ? -1 : lg)).filter((lg) => lg >= 0);
   if (rest.length) cols[cols.length - 1].lgs.push(...rest);
-  return `<div class="lw-grid">${cols.map((c) => `<section class="lw-col" style="--bn:var(--${c.banner}, none)">`
+  return `${lawSortStrip(lawSort)}<div class="lw-grid">${cols.map((c) => `<section class="lw-col" style="--bn:var(--${c.banner}, none)">`
     + `<h3 class="lw-col-h">${esc(c.name)}</h3><div class="lw-col-b">${c.lgs.map((lg) => lawCard(model, model.groups[lg], lg, me)).join('')}</div></section>`).join('')}</div>`;
 }
 
@@ -284,8 +294,8 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     const can = model.hasLaw && canCampaign(g, k);
     const tgt = camp && camp.target === k;
     const act = on ? `<span class="lw-tag on">${icon('check', { size: 13 })}Active law</span>`
-      : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> <button type="button" data-cancel="1">${icon('cross')}Abandon</button>`
-      : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}enact</button>`
+      : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> <button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button>`
+      : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>`
       : model.hasLaw ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'out of reach' })}one step at a time</small>` : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
@@ -309,7 +319,7 @@ function boardHtml(model, igs, me) {
       const on = g.cur === k;
       const can = model.hasLaw && canCampaign(g, k);
       const top = on ? chip('pos', 'in force', { icon: 'check', explain: `lawstep:${me}:${lg}` })
-        : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}enact</button>` : '';
+        : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>` : '';
       const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
       return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${lawArt(st, g, 26)}${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
     }).join('');
@@ -346,8 +356,8 @@ export const LAW_TABS = Object.freeze([['overview', 'Overview'], ['laws', 'Laws'
 export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, previews = null } = {}) {
   const igs = tables?.interest_groups?.rows ?? [];
   const pointers = `<div class="lw-ptr">`
-    + `<p>${icon('tech')}<b>Joint-stock companies</b> are not a law: research opens them (T-31, T-33, T-37, T-45). <button type="button" data-open="techtree">${icon('tech')}Technology</button></p>`
-    + `<p>${icon('tax')}<b>Taxation</b> is not a law: research opens new taxes (Profit tax T-36, Income tax T-42) and the Budget sets them. <button type="button" data-open="techtree">${icon('tech')}Technology</button> <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('money')}Budget</button></p></div>`;
+    + `<p>${icon('tech')}<b>Joint-stock companies</b> are not a law: they open with research in finance and industry. <button type="button" data-open="techtree">${icon('tech')}Open Technology</button></p>`
+    + `<p>${icon('tax')}<b>Taxation</b> is not a law: research opens new taxes (Profit tax T-36, Income tax T-42) and the Budget sets them. <button type="button" data-open="techtree">${icon('tech')}Open Technology</button> <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('money')}Open Budget</button></p></div>`;
   const status = model.hasLaw ? '' : `<p class="note tn tn-neutral">${icon('lock')}Laws in force: not yet (the politics system is not running). Steps and stances below come from the laws table.</p>`;
   const tabs = `<nav class="lw-tabs" role="tablist">${LAW_TABS.map(([k, n]) => `<button type="button" role="tab" class="lw-tab${k === tab ? ' on' : ''}" data-tab="${k}" aria-selected="${k === tab}">${esc(n)}</button>`).join('')}</nav>`;
   const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me, previews }) : gridHtml(model, me);
@@ -402,6 +412,8 @@ export const POLITICS_CSS = `.ig-med{display:inline-grid;place-items:center;widt
 const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .scr-laws .lw-h2{display:none}
 .lw-tabs{display:flex;gap:4px;margin:-4px 0 10px;border-bottom:2px solid var(--gold-lo)}
+.lw-sortbar{display:flex;gap:6px;align-items:center;margin:0 0 8px}
+.lw-flat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .lw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .lw-col{border:1px solid #6f6a55;border-radius:3px;background:linear-gradient(180deg,#2c2d27c8,#26272210 160px,#24251ff0),var(--bn) center top/cover no-repeat,#26271f;box-shadow:inset 0 0 0 1px #f6e3a61a,0 2px 6px #0009}
 .lw-col-h{margin:0;padding:5px 10px;text-align:center;font:600 16px var(--title);font-variant:small-caps;letter-spacing:.06em;color:#d9cfb4;
@@ -461,7 +473,7 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-dots{display:flex;flex-wrap:wrap;gap:2px 6px;margin:3px 0;font-size:12px}.lw-dot{display:inline-flex;gap:1px;align-items:center}
 .lw-act{min-height:24px}.lw-go{padding:1px 7px;font-size:12px}.lw-legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:12.5px}
 .lw-legend small,.lw-dim{color:var(--dim)}.lw-ptr p{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-@media (max-width:1100px){.lw-grid{grid-template-columns:1fr 1fr}.lw-gv-b{grid-template-columns:1fr}.lw-ov-list{grid-template-columns:1fr}}`;
+@media (max-width:1100px){.lw-grid,.lw-flat{grid-template-columns:1fr 1fr}.lw-gv-b{grid-template-columns:1fr}.lw-ov-list{grid-template-columns:1fr}}`;
 
 /** ensureStyle(id, css) -> one <style> per screen (rewritten on mount so a reload of the module takes effect). */
 export function ensureStyle(sid, css) {
@@ -506,10 +518,12 @@ export function mount(target, ctx) {
     if (k >= 0) { openLg = k; tab = 'laws'; }
   }
   ensureStyle('css-politics', POLITICS_CSS);
-  ensureStyle('css-laws', CSS);
+  ensureStyle('css-laws', CSS + SORT_CSS);
   el.innerHTML = `<section class="scr-laws"></section>`;
   applyBanners(el.firstElementChild);
   onClick = (e) => {
+    const so = e.target.closest('[data-sort-scope="laws"]');
+    if (so) { lawSort = nextSort(lawSort, so.dataset.sort, so.dataset.sort !== 'name' && so.dataset.sort !== 'law'); render(); return; }
     const go = e.target.closest('.lw-go');
     if (go) { startDialog(Number(go.dataset.lg), Number(go.dataset.step)); return; }
     if (e.target.closest('[data-cancel]')) { ctxRef.send({ kind: 'cancelCampaign', args: {} }); return; }
@@ -560,9 +574,9 @@ function startDialog(lg, k) {
     + `<p>${esc(st.effects)}</p>${previewHtml(previews.get(`${g.id}:${k}`))}<p class="lw-dlg-dots">${stanceDots(st, igs)}</p>`
     + `<p class="lw-odds">${icon('timer')}Working out the odds…</p>`
     + `<p class="lw-dim">${icon('info')}Concessions and patronage can improve the odds once it runs. An enactment needs at least one Interest Group in favour with 5% clout or more.</p>`;
-  openDialog({ title: 'Enact', icon: 'scales', body, actions: [
+  openDialog({ title: `Enact ${st.name}?`, icon: 'scales', body, actions: [
     { label: 'Enact', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'startCampaign', args: { lawGroup: g.id, step: st.id } }) },
-    { label: 'Not now', icon: 'close' },
+    { label: 'Cancel', icon: 'close' },
   ] });
   Promise.resolve(ctxRef.detail?.('campaignOdds', null, { lawGroup: g.id, step: st.id })).catch(() => null)
     .then((o) => { const p = typeof document !== 'undefined' ? document.querySelector('.lw-odds') : null; if (p) p.innerHTML = oddsHtml(o, ctxRef.store?.get?.('treasury', ctxRef.me));

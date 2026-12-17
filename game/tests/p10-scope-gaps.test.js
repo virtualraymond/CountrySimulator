@@ -13,7 +13,7 @@ import * as investment from '../core/finance/investment.js';
 import { LINE, N_LINE, FISCAL } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
-import { startQueued, fundState, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
+import { privatize, isInfra, startQueued, fundState, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
 import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
 import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
@@ -44,10 +44,9 @@ const rejects = (ctx) => ctx.alerts.filter((a) => a.kind === 'command-rejected')
 test('state_build: checks, queue, month-end start when treasury - buffer covers 1.2 x weeks x cost / buildWeeks, funding on STATE_WORKS', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 3);
   cmd(ctx, 'state_build', { state: 't5_b3', type: 'wagons' });
-  cmd(ctx, 'state_build', { state: 't5_a0', type: 'mill' });            // Market economy: infrastructure only
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'school' });           // no build rule on the test model
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: -1 });
-  assert.deepEqual(rejects(ctx), ['not_own', 'law', 'unknown_type', 'range']);
+  assert.deepEqual(rejects(ctx), ['not_own', 'unknown_type', 'range']);
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 2 });
   assert.equal(F.queue.length, 1);
   world.nations.treasury[A] = 0;
@@ -240,6 +239,42 @@ test('AI: the lend step is gone (V3WAY s.7); works desk queues an allowed best p
   assert.equal(worksStateBuild(ctx, A, { R: 1.5, c }, 1.2), true);
   assert.equal(ctx.issued.at(-1).kind, 'state_build');
   near(ctx.issued.at(-1).args.size, 50 * 0.02 * Math.min(5, (0.15 - 0.1) / 0.05));
-  assert.equal(worksStateBuild(ctx, A, { R: 1.5, c: { ...c, type: 'mill' } }, 1.2), false);   // Market economy: not infrastructure
+  assert.equal(worksStateBuild(ctx, A, { R: 1.5, c: { ...c, type: 'mill' } }, 1.2), true);    // Laissez-faire: no private construction, the state may use it all
   assert.equal(worksStateBuild(ctx, A, { R: 1.0, c }, 1.2), false);     // under the bar
+});
+
+test('state_build law share (V3 numbers): per step, state under / over its share with private waiting; no private = unlimited', () => {
+  const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 3);
+  const cost = investment.projectCost(ctx, 'mill', S('t5_a0'), 1);
+  const site = (ownerType, purpose, c) => ({ owner: A, ownerType, purpose, type: ownerType === HOLDER.TREASURY ? 'mill' : 'wagons', cost: c, state: S('t5_a0') });
+  const rej = () => { ctx.alerts.length = 0; world.fiscal.queue.length = 0; cmd(ctx, 'state_build', { state: 't5_a0', type: 'mill' }); return rejects(ctx); };
+  for (const [share, stateC] of [[0.75, 2.9], [0.25, 1 / 3], [0.5, 1], [0.9, 8.9]]) {   // state cost vs private 1: under, then over the share
+    world.lawFx.stateBuild[A] = share;
+    world.sites = [site(HOLDER.TREASURY, 'state', cost * 9)];            // no private construction: unlimited
+    assert.deepEqual(rej(), [], `no private, share ${share}`);
+    const under = stateC * 0.9 / (stateC * 0.9 + 1) < share;
+    world.sites = [site(HOLDER.OWNERS, 'private', cost), site(HOLDER.TREASURY, 'state', cost * stateC * 0.9)];
+    assert.deepEqual(rej(), under ? [] : ['law_share'], `under ${share}`);
+    world.sites = [site(HOLDER.OWNERS, 'private', cost), site(HOLDER.TREASURY, 'state', cost * stateC * 1.2)];
+    assert.deepEqual(rej(), ['law_share'], `over ${share}`);
+  }
+});
+
+test('privatize: Laissez-faire sells one state building a month to the owners\' pool at book, money conserved; other steps do nothing', () => {
+  const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 3);
+  const b = world.buildings.findIndex((x) => x.ownerType !== HOLDER.TREASURY && x.capacity > 0 && !isInfra(T5, x.type));
+  assert.ok(b >= 0);
+  const bd = world.buildings[b], n = world.states.nation[bd.state];
+  bd.ownerType = HOLDER.TREASURY; bd.ownerNation = n;
+  world.lawFx.privatize[n] = 0; privatize(ctx, n);
+  assert.equal(bd.ownerType, HOLDER.TREASURY);
+  world.lawFx.privatize[n] = 1;
+  world.nations.ownersCash[n] = 0; privatize(ctx, n);                     // pool cannot pay: skipped
+  assert.equal(bd.ownerType, HOLDER.TREASURY);
+  world.nations.ownersCash[n] = 1e12;
+  const total = moneyTotal(world), tr = world.nations.treasury[n];
+  privatize(ctx, n);
+  assert.equal(bd.ownerType, HOLDER.OWNERS);
+  assert.ok(world.nations.treasury[n] > tr);
+  near(moneyTotal(world), total, 1e-9);
 });

@@ -9,6 +9,7 @@
 // Pure builders (Node-testable): interestModel(tables, snap, me, statik), interestsHtml(model, me, { open }), moodOf(v).
 
 import { esc } from '../kit/html.js';
+import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
 import { notYet, chip, value, lockChip } from '../kit/chips.js';
 import { pctBar } from '../kit/bar.js';
@@ -154,7 +155,7 @@ function details(c, me, g, model) {
   const about = `<div class="ig-col"><h4 class="sect-h">${icon('info')}About</h4><p class="ig-story">${esc(c.story)}</p>`
     + `<p class="ig-back">${icon('people')}<small>${esc(c.backers)}</small></p>`
     + `<p>${icon('scroll')}<span class="ig-want" data-explain="wants:${me}:${g}" tabindex="0">Their top demand</span></p>${topWantsHtml(c.laws)}`
-    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Laws</button> <small class="ig-hint">concessions and patronage: on a running enactment in Laws</small></p></div>`;
+    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Open Laws</button> <small class="ig-hint">Concede or pay patronage on a running enactment in Laws</small></p></div>`;
   const stances = `<div class="ig-col"><h4 class="sect-h">${icon('scales')}Stance on the laws</h4>`
     + (model.hasLaw ? `<div class="ig-st">${c.laws.map((x) => {
       const m = stanceMark(x.stance);
@@ -209,7 +210,7 @@ function card(c, me, g, model, open) {
   const isOpen = open?.has?.(c.id);
   const marg = c.marginal ? chip('warn', 'Marginalized: cannot enact', { icon: 'warning' }) : '';
   return `<article class="ig-card${c.marginal ? ' marginal' : ''}" style="--igc:var(--ig-${esc(c.id)})" data-ig="${esc(c.id)}">`
-    + `<div class="ig-row">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
+    + `<div class="ig-row" data-ig-x="${esc(c.id)}">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
     + `<div class="ig-main"><h3>${esc(c.name)}</h3><div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
     + `${lawIcons(c)}`
     + `<div class="ig-voice"><span class="ig-vlab">${icon('ig', { size: 13 })}Clout</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
@@ -225,7 +226,7 @@ function voiceStrip(model) {
   const counts = { pos: 0, neutral: 0, neg: 0 };
   for (const c of model.cards) { const m = moodOf(c.mood); if (m) counts[m.kind] += c.voice ?? 0; }
   return `<div class="ig-strip"><div class="ig-strip-h"><b>Clout</b><small class="ig-dim">each Interest Group's share of power</small>`
-    + (model.hasMood ? `<span class="ig-tally"><span class="ig-pos">${icon('check', { size: 13 })}loyal ${pct(counts.pos)}</span><span>· happy ${pct(counts.neutral)}</span><span class="ig-neg">${icon('cross', { size: 13 })}unhappy ${pct(counts.neg)}</span></span>` : '')
+    + (model.hasMood ? `<span class="ig-tally"><span class="ig-pos">${icon('check', { size: 13 })}happy ${pct(counts.pos)}</span><span>· neutral ${pct(counts.neutral)}</span><span class="ig-neg">${icon('cross', { size: 13 })}unhappy ${pct(counts.neg)}</span></span>` : '')
     + `</div><div class="ig-seg">${cards.map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}">${c.voice / tot > 0.07 ? esc(c.short || c.name) : ''}</span>`).join('')}</div></div>`;
 }
 
@@ -280,12 +281,17 @@ export function govHtml(model, gov = {}, me = null) {
 }
 
 /** interestsHtml(model, me, { open: Set of ids expanded }) -> the screen. */
-export function interestsHtml(model, me = 0, { open = null, gov = null } = {}) {
+const IG_SORT = { name: (c) => c.name, voice: (c) => c.voice, mood: (c) => c.mood };
+let igSort = { key: null, dir: -1 };   // the sort strip, kept for the session
+const sortStrip = (sort) => `<p class="ig-sortbar"><span class="ig-dim">Sort</span>${[['voice', 'Clout'], ['mood', 'Mood'], ['name', 'Name']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('interests', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
+
+export function interestsHtml(model, me = 0, { open = null, gov = null, sort = null } = {}) {
   const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Clout and Approval: not yet (the politics system is not running).</p>`;
   const idx = new Map(model.cards.map((c, g) => [c.id, g]));
   const byVoice = (a, b) => (b.voice ?? -1) - (a.voice ?? -1);
-  const main = model.cards.filter((c) => !c.marginal).sort(byVoice);
-  const marg = model.cards.filter((c) => c.marginal).sort(byVoice);
+  const ord = (L) => (sort?.key ? sortRows(L.slice().sort(byVoice), sort, IG_SORT) : L.sort(byVoice));
+  const main = ord(model.cards.filter((c) => !c.marginal));
+  const marg = ord(model.cards.filter((c) => c.marginal));
   const draw = (L) => L.map((c) => card(c, me, idx.get(c.id), model, open)).join('');
   let cols;
   if (model.hasMood) {
@@ -294,7 +300,7 @@ export function interestsHtml(model, me = 0, { open = null, gov = null } = {}) {
       + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>${govHtml(model, gov ?? {}, me)}</div>`;
   } else cols = `<div class="ig-one">${draw(main)}</div>`;
   const margHtml = marg.length ? `<details class="ig-marg"${marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${marg.length}) <small class="ig-dim">under 5% clout: cannot back an enactment</small></summary>${draw(marg)}</details>` : '';
-  return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}${voiceStrip(model)}${cols}${margHtml}`;
+  return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}${voiceStrip(model)}${sortStrip(sort)}${cols}${margHtml}`;
 }
 
 const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
@@ -359,7 +365,7 @@ const open = new Set();
 
 function draw(snap, ctx) {
   const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
-  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx) }) + voiceChartHtml(voiceYrs, ctx.tables?.interest_groups?.rows ?? []);
+  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx), sort: igSort }) + voiceChartHtml(voiceYrs, ctx.tables?.interest_groups?.rows ?? []);
 }
 
 /** govOf(ctx) -> the nation's id, name, kind of government (from its name) and map colour. */
@@ -376,13 +382,17 @@ function govOf(ctx) {
 export function mount(target, ctx) {
   el = target; lastKey = null; ctxRef = ctx; trendWeek = -99;
   ensureStyle('css-politics', POLITICS_CSS);
-  ensureStyle('css-interests', CSS);
+  ensureStyle('css-interests', CSS + SORT_CSS + '.ig-sortbar{display:flex;gap:6px;align-items:center;margin:6px 0}');
   el.innerHTML = '<section class="scr-interests"></section>';
   applyBanners(el.firstElementChild);
   if (ctx?.args?.ig) open.add(ctx.args.ig);
   onClick = (e) => {
+    const so = e.target.closest('[data-sort-scope="interests"]');
+    if (so && ctxRef) { igSort = nextSort(igSort, so.dataset.sort, so.dataset.sort !== 'name'); draw(ctxRef.store.snap, ctxRef); return; }
     const x = e.target.closest('[data-ig-x]');
     if (!x || !ctxRef) return;
+    const inner = e.target.closest('button, a, input, select, [data-open], [data-explain]');
+    if (inner && inner !== x && x.contains(inner)) return;   // the row's own buttons and explain targets keep their action
     const k = x.dataset.igX;
     if (open.has(k)) open.delete(k); else open.add(k);
     draw(ctxRef.store.snap, ctxRef);

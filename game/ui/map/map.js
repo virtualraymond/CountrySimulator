@@ -113,6 +113,7 @@ export function argsFor(v) {
   if (v.overlay === 'prices') return { good: v.good, ref: v.ref };
   if (v.overlay === 'freight') return { service: v.service };
   if (v.overlay === 'industry') return { idleOnly: v.idleOnly };
+  if (v.overlay === 'room') return { type: v.type };
   if (v.overlay === 'wages') return { prof: v.prof ?? 'hands' };
   if (v.overlay === 'jobless' || v.overlay === 'living') return v.prof ? { prof: v.prof } : {};
   return {};
@@ -161,7 +162,11 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
         : `<span class="v"><b>${arrow}</b> ${esc(st.band)}</span>`;
     }
   } else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
-  else if (reply?.id === 'industry' && ok(st?.idleShare) && st.idleShare > 0) val = `<span class="v">${esc(pct(st.idleShare))} idle</span>`;
+  else if (reply?.id === 'room' && st && st.band !== 'none') {
+    const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:none': DASH }[st.band] ?? '';
+    const lv = `${num(st.levels ?? 0, 0)}${ok(st.cap) ? `/${num(st.cap, 0)}` : ''}`;
+    val = st.band === 'room:full' ? `<span class="v">${esc(lv)} <b>✕</b> full</span>` : `<span class="v">${esc(lv)} <b>${A}</b> ${ok(st.ret) ? esc(pct(st.ret)) : DASH}</span>`;
+  } else if (reply?.id === 'industry' && ok(st?.idleShare) && st.idleShare > 0) val = `<span class="v">${esc(pct(st.idleShare))} idle</span>`;
   else if (reply?.id === 'jobless' && ok(st?.v)) val = `<span class="v">${esc(pct(st.v))} unemployed</span>`;
   else if (reply?.id === 'wages' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'living' && ok(st?.v)) val = `<span class="v">${esc(num(st.v, 0))}</span>`;
@@ -178,7 +183,7 @@ let homeMe = null;
  * world map (mounted once) kept it after a new game: own-state tint, "X Market" label, "Your State" and the right-click
  * Build / Guarantee lock all used the old nation (night 3). store.me follows every new game. */
 const meN = () => C?.store?.me ?? C?.me;   // night 3: the nation the camera last framed; a new game or tutorial reframes on the new nation
-const view = { overlay: 'political', good: null, ref: 'median', service: 'haulage', idleOnly: false, zoom: 0 };
+const view = { overlay: 'political', good: null, ref: 'median', service: 'haulage', idleOnly: false, type: null, zoom: 0 };
 const unlocked = new Set();
 
 const names = () => C?.tables?.states?.rows?.map((r) => r.name ?? r.id) ?? C?.store?.static?.ids?.states ?? [];
@@ -221,6 +226,10 @@ function subHtml() {
     const all = view.overlay === 'wages' ? '' : `<button type="button" data-prof="" class="${!view.prof ? 'on' : ''}">${icon('people')}Everyone</button>`;
     const cur = view.overlay === 'wages' ? (view.prof ?? 'hands') : view.prof;
     return all + P.filter((r) => view.overlay !== 'wages' || !['proprietors', 'gentry', 'cottagers'].includes(r.id)).map((r) => `<button type="button" data-prof="${esc(r.id)}" class="${cur === r.id ? 'on' : ''}">${esc(r.name)}</button>`).join('');
+  }
+  if (view.overlay === 'room') {
+    const nm = reply?.id === 'room' ? reply.typeName : null;
+    return `<span class="goods">${icon('crane')}<b>${esc(nm ?? 'Pick a building')}</b> <small>room and return: levels built / cap · return a year</small></span>`;
   }
   if (view.overlay === 'industry') {
     return `<button type="button" data-idle="1" class="${view.idleOnly ? 'on' : ''}">${icon('warning')}${view.idleOnly ? 'Showing idle only' : 'Show idle only'}</button>`;
@@ -318,7 +327,7 @@ function drawMap() {
       extra.push(`<span class="mp-ar" style="left:${at(hx, W)};top:${at(hy, H)}">${icon(`g-${a.good}`, { size: 14, label: a.good })}${a.sea ? icon('ship', { size: 12 }) : ''}</span>`);
     }
   }
-  const labels = lay.cells.map((c) => `<span class="mp-lb" style="left:${at(c.cx, W)};top:${at(c.cy, H)}">${stateLabel(states[c.s] ?? { band: 'none' }, reply, { zoom: zoomFactor(), name: nm[c.s] ?? '' })}</span>`).join('');
+  const labels = lay.cells.map((c) => `<span class="mp-lb" style="left:${at(c.cx, W)};top:${at(c.cy, H)}">${stateLabel(states[c.s] ?? { band: 'none' }, reply, { zoom: priceLabels() ? 9 : zoomFactor(), name: nm[c.s] ?? '' })}</span>`).join('');
   const zoomEl = el.querySelector('.mp-zoom');
   zoomEl.style.width = `${(zoomFactor() * 100).toFixed(0)}%`;
   zoomEl.innerHTML = `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="map: ${esc(overlayById(view.overlay)?.name ?? '')}">${defs}${cells}${lines}</svg>`
@@ -521,7 +530,7 @@ function draw3d() {
   setLines3d();
   const nm = names();
   const states = reply && !reply.locked ? reply.states ?? [] : [];
-  const zf = zoomFactor();
+  const zf = priceLabels() ? 9 : zoomFactor();
   g3.zoomBand = zf >= LABEL_ZOOM;
   g3.labels = [];
   const seat = (s) => g3.model.seats[s];
@@ -850,6 +859,7 @@ async function request() {
     if (want.overlay !== view.overlay || JSON.stringify(argsFor(want)) !== JSON.stringify(argsFor(view))) { again = true; return; }
     if (r && !r.locked && o?.phase) unlocked.add(o.id);
     reply = r;
+    if (r?.id === 'room') drawChrome();   // the sub bar names the building type
     drawMap();
   } catch (e) {
     if (!el) return;
@@ -869,6 +879,28 @@ function setOverlay(idNew, extra = {}) {
   drawChrome(); drawMap();
   C?.bus?.emit('overlay', { id: view.overlay, good: view.overlay === 'prices' ? view.good : undefined, ref: view.overlay === 'prices' ? view.ref : undefined });
   request();
+}
+
+/** A good's side panel holds the price map: its £ and % labels show at every zoom (UI rework s.7). */
+const priceLabels = () => !!followSaved && view.overlay === 'prices';
+
+/** follow(mode) (UI rework step 1): a side panel sets the map mode while it is open ({ overlay, good?, ref?, prof? }); follow(null) puts the
+ *  player's own choice back. Picking a mode on the map's own bar while a panel holds one makes that pick the player's choice. */
+let followSaved = null;
+export function follow(mode) {
+  if (!el) return;
+  if (!mode) {
+    if (!followSaved) return;
+    const s = followSaved; followSaved = null;
+    Object.assign(view, { good: s.good, ref: s.ref, prof: s.prof, type: s.type });
+    if (view.overlay !== s.overlay) setOverlay(s.overlay); else { reply = null; dirty = true; drawChrome(); drawMap(); request(); }
+    return;
+  }
+  if (!followSaved) followSaved = { overlay: view.overlay, good: view.good, ref: view.ref, prof: view.prof, type: view.type };
+  if (mode.type !== undefined) view.type = mode.type;
+  if (mode.good) view.good = mode.good;
+  if ('prof' in mode) view.prof = mode.prof || null;
+  setOverlay(mode.overlay, { ref: mode.ref });
 }
 
 function closeMenu() { menuEl?.remove(); menuEl = null; }
@@ -921,6 +953,7 @@ export function mount(target, ctx) {
   const a = ctx.args ?? {};
   if (a.overlay && overlayById(a.overlay)) view.overlay = a.overlay;
   if (a.good) view.good = a.good;
+  if (a.type) view.type = a.type;
   if (a.ref) view.ref = a.ref === 'capital' ? 'capital' : 'median';
   if ('prof' in a) view.prof = a.prof || null;
   el.innerHTML = `<section class="mp" data-screen="map"><div class="mp-bar" role="toolbar" aria-label="overlays"></div><div class="mp-sub"></div>`
@@ -936,16 +969,16 @@ export function mount(target, ctx) {
   };
   const click = (e) => {
     const ov = e.target.closest('[data-ov]');
-    if (ov) { setOverlay(ov.dataset.ov); return; }
+    if (ov) { followSaved = null; setOverlay(ov.dataset.ov); return; }
     const g = e.target.closest('[data-good]');
-    if (g) { view.good = g.dataset.good; setOverlay('prices'); return; }
+    if (g) { followSaved = null; view.good = g.dataset.good; setOverlay('prices'); return; }
     const r = e.target.closest('[data-ref]');
-    if (r) { setOverlay('prices', { ref: r.dataset.ref }); return; }
+    if (r) { followSaved = null; setOverlay('prices', { ref: r.dataset.ref }); return; }
     const sv = e.target.closest('[data-svc]');
-    if (sv) { view.service = sv.dataset.svc; setOverlay('freight'); return; }
-    if (e.target.closest('[data-idle]')) { view.idleOnly = !view.idleOnly; setOverlay('industry'); return; }
+    if (sv) { followSaved = null; view.service = sv.dataset.svc; setOverlay('freight'); return; }
+    if (e.target.closest('[data-idle]')) { followSaved = null; view.idleOnly = !view.idleOnly; setOverlay('industry'); return; }
     const pf = e.target.closest('.mp-sub [data-prof]');
-    if (pf) { view.prof = pf.dataset.prof || null; setOverlay(view.overlay); return; }
+    if (pf) { followSaved = null; view.prof = pf.dataset.prof || null; setOverlay(view.overlay); return; }
     if (g3?.suppress) return;   // the end of a drag, not a click
     const s = cellAt(e);
     if (s >= 0) {
@@ -986,6 +1019,7 @@ export function mount(target, ctx) {
     () => document.removeEventListener('pointerdown', outside), () => document.removeEventListener('keydown', escKey),
     ctx.bus.on('overlay', (p) => {
       if (!p?.cycle) return;      // our own 'overlay' events carry an id, not a cycle
+      followSaved = null;
       setOverlay(cycle(view.overlay, p.cycle === 'group' ? 'group' : 'next', lockedSet(unlocked)));
     }),
     ctx.bus.on('select', (p) => {

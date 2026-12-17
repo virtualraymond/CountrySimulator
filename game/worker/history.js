@@ -9,6 +9,11 @@
 //   hist.reasonAt(week, i) -> one record by its Why? ref (any ring), or null
 //   hist.alert(i) / hist.alertList({ from }) -> alerts by history index (last 500; the Why? trail's alert refs)
 //   hist.info() -> { weeks, fromWeek, fields, reasons, alerts, years }
+//
+// Building rings (UI rework step 2, docs/ledger/UI-REWORK.md "Costs and risks"): bProfit, bMade (output) and bEmp (staff) per
+// building, 52 weeks each, as series({ field: 'bProfit', index: buildingIndex }). One Float32Array(52) per building and field,
+// made at the building's first snapshot (weeks before it are null), so a building built mid-game still reads right.
+// Good price, supply and demand are the 'price', 'supply', 'demand' rings above (index = state x nGoods + good).
 
 import { TAX_IDS, LINE_IDS } from '../core/fiscal/consts.js';
 
@@ -24,12 +29,16 @@ export const ALERT_RING = 500;
 export const LOUD_KINDS = Object.freeze(['trade']);
 export const KEPT_RING = 1000;
 export const ROUTE_LAST = 20000;
+/** Per-building weekly fields (snapshot arrays bProfit, bMade, bEmp: profit £/wk, output units/wk, staff). */
+export const BUILDING_FIELDS = Object.freeze(['bProfit', 'bMade', 'bEmp']);
 
 /** Weekly fields kept and their axis (C = state x good, SV = state x service, N = nation, S = state). */
 export const HISTORY_FIELDS = Object.freeze({
   price: 'C', sPrice: 'SV', supply: 'C', demand: 'C', shippedIn: 'C',
+  outputYear: 'N',   // UI rework s.10: the top bar's GDP hover sparkline
   conf: 'N', treasury: 'N', bankRate: 'N', lendGrowth: 'N', debtRatio: 'N',
   // P4-P6 sparklines of the explain entries (p9-explain): absent before their phase -> NaN slots ('since' restarts)
+  sOutput: 'S',   // UI rework s.10: state output a week (sum of building sales), the State panel's GDP chart
   jobless: 'S', fed: 'S', unrest: 'S', rpWeek: 'N', standing: 'N', farmShare: 'N',
   // Budget tab "what changed": taxes by kind (5 taxes + tariffs) and spending by line, per nation (index n x width + k)
   taxWeek: 'NT', spendWeek: 'NL',
@@ -49,6 +58,7 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
   const size = { C: dims.nStates * dims.nGoods, SV: dims.nStates * nServices, N: dims.nNations, S: dims.nStates,
     NT: dims.nNations * (TAX_IDS.length + 1), NL: dims.nNations * LINE_IDS.length, SP: dims.nStates * nProf, NI: dims.nNations * nIG, R: nRegions, RG: nRegions * dims.nGoods };
   const rings = {};
+  const bRings = Object.fromEntries(BUILDING_FIELDS.map((f) => [f, []]));   // field -> [Float32Array(WEEKS) per building index]
   for (const [f, ax] of Object.entries(HISTORY_FIELDS)) rings[f] = { ax, w: size[ax], data: new Float32Array(size[ax] * WEEKS), has: false };
   let count = 0, lastWeek = -1;           // weeks pushed; week of the newest slot
   const reasons = new Array(REASON_RING);
@@ -83,6 +93,11 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
         const v = valuesOf(snap, f);
         if (!v || v.length !== r.w) { r.data.fill(NaN, slot * r.w, slot * r.w + r.w); continue; }
         r.data.set(v, slot * r.w); r.has = true;
+      }
+      for (const f of BUILDING_FIELDS) {
+        const v = snap.arrays?.[f], R = bRings[f];
+        if (v) while (R.length < v.length) R.push(new Float32Array(WEEKS).fill(NaN));
+        for (let i = 0; i < R.length; i++) R[i][slot] = v && i < v.length ? v[i] : NaN;
       }
       count++; lastWeek = snap.week;
       (snap.reasons ?? []).forEach((rec, k) => { reasons[rHead] = { ...rec, i: k };   // i = index in its week (why refs reason:<week>:<i>)
@@ -120,7 +135,8 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
 
     /** series: values[k][j] = value of index k at week fromWeek + j (oldest first). */
     series({ field, index, indices, weeks = WEEKS } = {}) {
-      const r = rings[field];
+      const br = bRings[field];
+      const r = br ? { w: br.length } : rings[field];
       if (!r) throw new Error(`series: no history for "${field}" (kept: ${Object.keys(rings).join(', ')})`);
       const want = Math.max(1, Math.min(WEEKS, Math.floor(weeks) || WEEKS));
       const held = Math.min(count, WEEKS, want);
@@ -130,7 +146,7 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
         const out = new Array(held);
         for (let j = 0; j < held; j++) {
           const slot = (count - held + j) % WEEKS;
-          const v = r.data[slot * r.w + k];
+          const v = br ? br[k][slot] : r.data[slot * r.w + k];
           out[j] = Number.isFinite(v) ? v : null;
         }
         return out;
@@ -230,7 +246,7 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
 
     info() {
       return { weeks: Math.min(count, WEEKS), fromWeek: count ? lastWeek - Math.min(count, WEEKS) + 1 : null,
-        fields: Object.keys(rings), reasons: rCount, alerts: aCount, years: years.size };
+        fields: [...Object.keys(rings), ...BUILDING_FIELDS], reasons: rCount, alerts: aCount, years: years.size };
     },
   };
 }

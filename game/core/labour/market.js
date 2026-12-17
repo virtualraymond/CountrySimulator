@@ -12,9 +12,10 @@ import { recipeOf } from '../production.js';
 import { openCap } from '../state.js';
 import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
-  WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10,
+  WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
 } from './params.js';
-import { absorb, plotWorkers, landOf, sumPlots } from './plots.js';
+import { absorb, plotWorkers, landOf, sumPlots, capPlots, homestead, moveFamilies, freePeasants } from './plots.js';
+import { landReformOf, trackLandReform } from './landReform.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
 const yieldOf = (tables, s) => { const r = tables.states.rows[s]; return r.farmYield ?? r.fertility ?? 1; };
@@ -54,7 +55,7 @@ export function plotFloor(world, tables, s) {
   if (g < 0) return 0;
   const i = s * world.dims.nGoods + g;
   const f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
-  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i];
+  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i] * (1 - landReformOf(world, tables, s).dues);
 }
 
 /** payToGroup(world, fromType, fromId, s, p, amount, note) = pay + incomeAcc[g] += amount (note: noteIncome LOWER). */
@@ -66,8 +67,8 @@ export function payToGroup(world, fromType, fromId, s, p, amount, note = false) 
   if (note) HOOKS.noteIncome(world, INCOME.LOWER, s, amount);
 }
 
-/** donors(world, s, p) -> [[q, share], ...] = from[s][p][q] / hired_p (empty when nobody is hired). */
-export function donors(world, s, p) {
+/** donorsBase(world, s, p) -> [[q, share], ...] = from[s][p][q] / hired_p (empty when nobody is hired). */
+function donorsBase(world, s, p) {
   const L = world.labour, nP = world.households.cash.length / world.dims.nStates, h = L.hired[s * nP + p];
   const out = [];
   if (!(h > 0)) return out;
@@ -76,10 +77,24 @@ export function donors(world, s, p) {
   return out;
 }
 
+/**
+ * donors(world, s, p) -> [[q, share], ...]: who a payment for profession p's work goes to. For the Laborers (the
+ * crews' profession, investment pays construction crews over it) the share of the peasants hired directly onto this
+ * week's sites (labour.crewPeas, DEPEASANTING s.6) goes to the Peasants group.
+ */
+export function donors(world, s, p) {
+  const out = donorsBase(world, s, p), L = world.labour, peas = L.crewPeas?.[s] ?? 0;
+  if (!(peas > 0) || L.profIds[p] !== 'hands') return out;
+  const co = L.profIds.indexOf('cottagers'), lab = L.crewLab?.[s] ?? 0, f = peas / (peas + lab);
+  const res = out.map(([q, sh]) => [q, sh * (1 - f)]);
+  res.push([co, f]);
+  return res;
+}
+
 /** payDonors: amount for staff of p split over the donors q of p (to p itself when nobody is allocated). */
 function payDonors(world, type, id, s, p, amount) {
   if (!(amount > 0)) return;
-  const dn = donors(world, s, p);
+  const dn = donorsBase(world, s, p);
   if (!dn.length) { payToGroup(world, type, id, s, p, amount); return; }
   for (const [q, sh] of dn) payToGroup(world, type, id, s, q, amount * sh);
 }
@@ -254,6 +269,7 @@ export function needs(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), e = emp(ctx), B = world.buildings;
   e.lay.fill(0);
+  trackLandReform(world, tables);                           // DEPEASANTING s.5: emancipation week for the redemption dues
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     bd.runPlan = bd.run;
@@ -347,14 +363,21 @@ export function signals(world, tables, b) {
   return out;
 }
 
+/** peasantFloor(world, LP, s) -> the country floor 1.1 x peasant income, only in states with peasants (DEPEASANTING s.2); 0 elsewhere and in the test model. */
+export function peasantFloor(world, LP, s) {
+  if (LP.test || LP.co < 0 || !(world.households.heads[s * LP.nP + LP.co] > 0)) return 0;
+  return DEP.FLOOR_MULT * (world.labour.plotWage?.[s] ?? 0);
+}
+
 /** floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, relief and law floors ÷ LADDER per line). */
 export function floorOf(world, LP, bd, lines) {
   const s = bd.state;
   let f = P10.BW_MIN * (world.labour.w0Fa?.[s] ?? 0);
   const relief = HOOKS.reliefPerWorker(world, s);
+  const pf = peasantFloor(world, LP, s);
   for (const x of lines) {
     if (!(x.lad > 0)) continue;
-    const v = Math.max(relief, HOOKS.lawWageFloor(world, s, x.p)) / x.lad;
+    const v = Math.max(relief, HOOKS.lawWageFloor(world, s, x.p), pf) / x.lad;
     if (v > f) f = v;
   }
   return f;
@@ -446,7 +469,8 @@ export function decide(ctx) {
     if (age < P10.NEW_FREEZE) hire = true;
     else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
       const room = layoffRoom(bd.emp, need);
-      if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS) {
+      // DEPEASANTING s.2: wages are sticky downward: no cut while a vacancy is still being filled (staffed only)
+      if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS && (LP.test || fill >= HIRE_NOTE)) {
         setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
         bd.cool = P10.COOL;
       } else if (sig.rho <= P10.RHO_LAYOFF && sig.m < P10.M_LAYOFF && room > EPS) {
@@ -462,10 +486,12 @@ export function decide(ctx) {
       // owner answer M3 (16 Dec 2026): a raise only if the margin after it, m - WAGE_STEP x wages ÷ revenue, stays at or
       // above the hiring band (15%), so a 10% raise decided on the lagging EMA cannot land in the cut zone (AUDIT L3)
       const after = sig.m - P10.WAGE_STEP * dm.wageShare;
-      if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && bd.cool === 0
-        && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) {
+      // DEPEASANTING s.2: a wage rises only when the building's vacancies stayed open VAC_WEEKS weeks with no candidate at
+      // the going wage (vacancies blocked by the Serfdom quota do not count; the margin test stays); the test model keeps rho
+      const vacancy = LP.test ? (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP)) : (bd.vacWk ?? 0) >= DEP.VAC_WEEKS;
+      if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && bd.cool === 0 && vacancy) {
         setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
-        bd.cool = P10.COOL; bd.hireWait = 0;
+        bd.cool = P10.COOL; bd.hireWait = 0; bd.vacWk = 0;
       }
       hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && sE < P10.RES_HIRE_EMP * sFull) || age < P10.NEW_AGE;
     } else if (age < P10.NEW_AGE) hire = true;     // a new building losing money in its first quarter still staffs up
@@ -592,6 +618,8 @@ export function match(ctx) {
     for (let l = 0; l < lines.length; l++) byState[bd.state].push({ b, l, p: lines[l].p, lad: lines[l].lad });
   }
   e.crewNeed.fill(0); e.crewGot.fill(0); e.svNeed.fill(0); e.svGot.fill(0);
+  L.crewPeas ??= new Float64Array(nS); L.crewLab ??= new Float64Array(nS); L.quotaHit ??= new Uint8Array(nS);
+  L.crewPeas.fill(0); L.crewLab.fill(0); L.quotaHit.fill(0);
   if (LP.ha >= 0) for (const st of world.sites ?? []) if (isLiveSite(st)) e.crewNeed[st.state] += crewWkOf(st) * LP.CREW;
   if (LP.sv >= 0) for (let s = 0; s < nS; s++) { let w = 0; for (let q = 0; q < nP; q++) w += H.svcWant[s * nP + q]; e.svNeed[s] = w; }
   const avail = new Float64Array(nP), jl = new Float64Array(nP), un = new Float64Array(nP), D = new Float64Array(nP);
@@ -645,6 +673,25 @@ export function match(ctx) {
         jl[q] -= fillFrom(RL[p], jl[q]);
       }
     }
+    // (b') DEPEASANTING s.3: hires from the peasant pool. A line paying >= JOB_SWITCH x peasant income takes free peasant
+    // workers; they change profession with their families (moveFamilies). Serfdom: at most 0.2% of the peasant workers
+    // leave a week (quotaHit when it stopped a hire: such vacancies are not counted toward a wage rise)
+    if (!LP.test && LP.co >= 0 && L.plotWage[s] > 0) {
+      const lr = landReformOf(world, tables, s), free0 = freePeasants(world, tables, s);
+      const quota0 = lr.quotaWeek >= 1 ? Infinity : lr.quotaWeek * workers(world, LP, s, LP.co);
+      let quota = quota0, free = free0;
+      for (let p = 0; p < nP && free > EPS; p++) {
+        if (!RL[p].length || !LP.WP[p] || p === LP.sv) continue;
+        const el = RL[p].filter((x) => open(x) > EPS && B[x.b].wage * x.lad >= P10.JOB_SWITCH * L.plotWage[s]);
+        if (!el.length) continue;
+        const room = Math.min(free, quota);
+        if (!(room > EPS)) continue;
+        const gb = fillFrom(el, room);
+        if (gb > 0) { moveFamilies(ctx, s, LP.co, p, gb); free -= gb; quota -= gb; }
+      }
+      // the quota (not the pool) was what stopped hires this week: those vacancies are not counted toward a wage rise
+      if (free0 > EPS && quota <= EPS && quota0 < free0 - EPS && lines.some((x) => open(x) > EPS)) L.quotaHit[s] = 1;
+    }
     for (let p = 0; p < nP; p++) {
       const rl = RL[p];
       if (!rl.length) continue;
@@ -679,6 +726,12 @@ export function match(ctx) {
         const t = Math.min(left, Math.max(0, jl[q]));
         if (t > 0) { jl[q] -= t; left -= t; e.crewGot[s] += t; }
       }
+      // DEPEASANTING s.6: then peasants directly (no profession change) at the crew wage, at most SITE_MAX of the state's
+      // peasant workers; they give up that week's plot share (plotWorkers drops them), paid through donors()
+      if (!LP.test && left > 0 && LP.co >= 0) {
+        const t = Math.min(left, DEP.SITE_MAX * workers(world, LP, s, LP.co), freePeasants(world, tables, s));
+        if (t > 0) { L.crewPeas[s] = t; left -= t; }
+      }
     }
     if (LP.sv >= 0 && e.svNeed[s] > 0) {
       const t = Math.min(e.svNeed[s], Math.max(0, jl[LP.sv]));
@@ -700,8 +753,15 @@ export function match(ctx) {
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     if (!isActive(bd) || isPublic(bd, tables)) continue;
-    let r = 0, g = 0;
-    for (let l = 0; l < e.req[b].length; l++) { r += e.req[b][l]; g += e.got[b][l]; }
+    let r = 0, g = 0, sN = 0, sE = 0;
+    for (let l = 0; l < e.req[b].length; l++) { r += e.req[b][l]; g += e.got[b][l]; sN += e.need[b][l]; sE += bd.emp[l]; }
+    // DEPEASANTING s.2: weeks the building's vacancies stayed open with no candidate at the going wage (quota-blocked
+    // weeks do not count); a filled request or a full staff resets
+    if (!LP.test) {
+      const openV = sN - sE > 0.01 * sN;
+      if (!openV || (r > 0 && g >= P10.HIRE_OK * r)) bd.vacWk = 0;
+      else if (!L.quotaHit[bd.state] && (r > 0 || bd.hireFail === 1)) bd.vacWk = (bd.vacWk ?? 0) + 1;
+    }
     if (!(r > 0)) continue;
     const phi = g / r;
     if (phi >= P10.HIRE_OK) { bd.hireRate = Math.min(P10.HIRE_MAX, bd.hireRate + P10.HIRE_ADAPT); bd.hireFail = 0; }
@@ -715,7 +775,10 @@ export function match(ctx) {
     }
   }
   L.crewFill ??= new Float64Array(nS).fill(1);
-  for (let s = 0; s < nS; s++) L.crewFill[s] = e.crewNeed[s] > 0 ? e.crewGot[s] / e.crewNeed[s] : 1;
+  for (let s = 0; s < nS; s++) {
+    L.crewLab[s] = e.crewGot[s];
+    L.crewFill[s] = e.crewNeed[s] > 0 ? (e.crewGot[s] + L.crewPeas[s]) / e.crewNeed[s] : 1;
+  }
 }
 
 /**
@@ -794,6 +857,7 @@ export function plotsStep(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), lab = scratchOf(ctx);
   coOwnOf(world, tables, LP, lab.coOwn);
+  capPlots(ctx);                                            // peasants above PLOT_CAP x P0 after an enclosure cut become jobless
   absorb(ctx, emp(ctx).J, lab.coOwn);
 }
 
@@ -822,7 +886,7 @@ export function settleGroups(ctx) {
   }
   for (let s = 0; s < nS; s++) {
     const o = s * nP, f0 = o * nP;
-    if (LP.ha >= 0) { L.openProd[o + LP.ha] += e.crewNeed[s]; eProd[o + LP.ha] += e.crewGot[s]; }
+    if (LP.ha >= 0) { L.openProd[o + LP.ha] += e.crewNeed[s]; eProd[o + LP.ha] += e.crewGot[s] + (L.crewPeas?.[s] ?? 0); }
     if (LP.sv >= 0) { L.openProd[o + LP.sv] += e.svNeed[s]; eProd[o + LP.sv] += e.svGot[s]; }
     let pop = 0, lab0 = 0, job = 0;
     for (let p = 0; p < nP; p++) {
@@ -1070,6 +1134,7 @@ export function monthEnd(ctx) {
       L.svLast[s] = now;
     }
   }
+  homestead(ctx);                                            // Homesteading: spare land opens plots (DEPEASANTING s.5)
   L.months += 1;
   for (let n = 0; n < world.dims.nNations; n++) {
     const u = unemployment(world, n);

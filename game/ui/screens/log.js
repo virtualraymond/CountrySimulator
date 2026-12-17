@@ -84,9 +84,9 @@ function render() {
   }
   const y0 = startYear();
   const rows = logRows(reasons, alerts, { filter, mineOnly, me: C.me, meId: C.meId, name: nameFn(C.tables) }).slice(0, 400);
-  el.querySelector('.lgx-tbl').innerHTML = table({
-    cols: [{ key: 'date', label: 'Date', icon: 'calendar' }, { key: 'kind', label: 'Kind', icon: 'log' }, { key: 'text', label: 'What happened', icon: 'scroll' }, { key: 'why', label: 'Why?', icon: 'why' }],
-    rows: rows.map((r) => ({ cells: { date: `<span class="count">${esc(weekText(r.week, y0))}</span>`, kind: toneCell(r), text: `${icon(r.icon)} ${esc(r.text)}`,
+  el.querySelector('.lgx-tbl').innerHTML = table({ sortId: 'log',
+    cols: [{ key: 'date', sort: true, label: 'Date', icon: 'calendar' }, { key: 'kind', sort: true, label: 'Kind', icon: 'log' }, { key: 'text', sort: true, label: 'What happened', icon: 'scroll' }, { key: 'why', label: 'Why?', icon: 'why' }],
+    rows: rows.map((r) => ({ sv: { date: r.week }, cells: { date: `<span class="count">${esc(weekText(r.week, y0))}</span>`, kind: toneCell(r), text: `${icon(r.icon)} ${esc(r.text)}`,
       why: r.ref ? `<button type="button"${attrs({ 'data-why': r.ref })}>${icon('why')}Why?</button>` : '' } })),
     empty: 'Nothing recorded yet',
   });

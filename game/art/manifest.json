@@ -36,11 +36,17 @@
    128
   ]
  },
+ "sizeOverrides": {
+  "pmicons/icon": [
+   32,
+   64
+  ]
+ },
  "totals": {
-  "images": 243,
-  "files": 796,
-  "bytes": 18015570,
-  "firstScreenBytes": 4196956
+  "images": 438,
+  "files": 1306,
+  "bytes": 26840268,
+  "firstScreenBytes": 5018042
  },
  "images": [
   {
@@ -878,6 +884,3006 @@
      "file": "banners/bn-workers-1280.webp",
      "bytes": 90324,
      "hash": "84bbe21ec311e5aeea51c12af21c5b189f2a525c8c8bac4c93dd1536230a59dd"
+    }
+   ]
+  },
+  {
+   "id": "bi-brewery",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-brewery.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "92cf710f1a3173debea3453a7e90fd96c85aec327e01c37f8230b15698c6ea0f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-brewery-48.webp",
+     "bytes": 1042,
+     "hash": "db248b95557582ab9b7d74a63aa76ace391164064b30eccd7422078f7fd411a8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-brewery-96.webp",
+     "bytes": 3072,
+     "hash": "3190bf73a25e4b54adea392bb5742482f90725ef606a708f825fd2508efe5835"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-brewery-320.webp",
+     "bytes": 25312,
+     "hash": "dd5b5ca93d08764162bd3fd4842c7d7cd0c0b224f59331602ac6fc616c13c35e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-brewery-640.webp",
+     "bytes": 91250,
+     "hash": "508c0a1ce557d3d53ccd0d0686b003bca94c1fe5f7b31f1b58a233c3d2a6655b"
+    }
+   ]
+  },
+  {
+   "id": "bi-brickworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-brickworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "57d4e94a6aa5a8f2195fc8e9980eeb93032ff79bb07d3d7ce0c84c92858d19a4",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-brickworks-48.webp",
+     "bytes": 1076,
+     "hash": "22689f7cfa34ef33efb6fa433c5c50105c6408bb7229d4b5133af90d57ba5690"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-brickworks-96.webp",
+     "bytes": 3080,
+     "hash": "80a2ef2328d4e21e9c7f482d1980b32cea287eddd5208cb1f349a5f06ec312a7"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-brickworks-320.webp",
+     "bytes": 24368,
+     "hash": "b8552f4eb86985a49fa534f8e00a2c9df9edf0afffd708b354c04684a0c243a6"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-brickworks-640.webp",
+     "bytes": 92140,
+     "hash": "bf2cf98fb6fcb5268a687d8f53c92a64bcf2bc3fb50b2acf1b27cd4d94a5d75d"
+    }
+   ]
+  },
+  {
+   "id": "bi-cable_station",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-cable_station.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4fee9bc226b81e5780557087e702529873d293ad3211b2bf2759505759fdcdff",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-cable_station-48.webp",
+     "bytes": 1124,
+     "hash": "dd176b386995a304f29e88e1585e2dbdd80b81492505aa86fe96311e059bc6f1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-cable_station-96.webp",
+     "bytes": 3564,
+     "hash": "c9e0195ca28e6c5c5a9ab6b50c7b9af4d7f56fafe4069e4eec7cbbdd2070462a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-cable_station-320.webp",
+     "bytes": 33704,
+     "hash": "13b2cd366e24be5178fd7ec3b7e596441ab7b5d0040f6c5134884cd1af7f820d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-cable_station-640.webp",
+     "bytes": 118354,
+     "hash": "24cc6d41eee060204f3fa5caad7373b8116ff6d6752b028bd508dd49b343ef39"
+    }
+   ]
+  },
+  {
+   "id": "bi-cannery",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-cannery.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3353d9f02d6c9747268ce52450d2eb5ee00f0af9581d02c7c3f05ae45be86330",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-cannery-48.webp",
+     "bytes": 1144,
+     "hash": "ebced2453c09805f292bcc2b92a5f4113663f7db1b3de505d58f6ab904cf7211"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-cannery-96.webp",
+     "bytes": 3488,
+     "hash": "1d7202e3a588937f154602cf315eede85c7fd91c7fa8ad56b82dd1b5b31b2ac4"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-cannery-320.webp",
+     "bytes": 28928,
+     "hash": "b86ccba5836eaa2336ea70fdabb98710aeae20bcac62da8e20305655e950da71"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-cannery-640.webp",
+     "bytes": 107822,
+     "hash": "3c24da47bd11128ec408b4d6b87f3a14807c668eaad5cff19a626bf73c366b5b"
+    }
+   ]
+  },
+  {
+   "id": "bi-cementworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-cementworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a851a18ff9b19ef80bb37b17313d61207b563519ec626790ca10e002609b8989",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-cementworks-48.webp",
+     "bytes": 1102,
+     "hash": "382f02dc0564b37aa5f85482952be62f8a143192b06d670384bb8b9e8fcc2da8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-cementworks-96.webp",
+     "bytes": 3376,
+     "hash": "4d4fe16478120903608e3464399e6122c5c02407bb9e923938c1c51e28458ef9"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-cementworks-320.webp",
+     "bytes": 31234,
+     "hash": "55487533ae23e668139d2ab8e8378c8ce3a20ece896ecd66c3d00ae2aa0e08ff"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-cementworks-640.webp",
+     "bytes": 128038,
+     "hash": "f0e6e1e1275a01d3a25f8c406d49ac3e7d0cc723b8945db9279bb4a50f51b285"
+    }
+   ]
+  },
+  {
+   "id": "bi-chemworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-chemworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "04949c2ba28058d028e3853198ce07c4c86ec17f43a9de79943b7dcdb13fda85",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-chemworks-48.webp",
+     "bytes": 1120,
+     "hash": "34f44dd8673c651ee4ae6f4752df72587bea9ae19748165c0912abe2d95386fb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-chemworks-96.webp",
+     "bytes": 3298,
+     "hash": "eddb637a2e9c5cd282d1c98be755085caf3734ba1492e256bb2f6680a8ba7da6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-chemworks-320.webp",
+     "bytes": 24830,
+     "hash": "b090899f9073fb94ad45c5e61396c7d357b763a9b82481822a5a09fd93994f6e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-chemworks-640.webp",
+     "bytes": 81642,
+     "hash": "8cb8a9614d85836bc823c7e6b1a49b97529d95f5659164563417f1625a4717d0"
+    }
+   ]
+  },
+  {
+   "id": "bi-coalmine",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-coalmine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "df760cb94448733155d592429eec73eccd1755ebc89dd34836e7e151e6224749",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-coalmine-48.webp",
+     "bytes": 1150,
+     "hash": "08a04e859d0fff321ac8d369a334fc7b68d1ae65fee1140778add13846557020"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-coalmine-96.webp",
+     "bytes": 3800,
+     "hash": "b7c4533a9ed6986cd7449c136a6aa7eb2d810a5299d9ac35cbd7d75a51305d86"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-coalmine-320.webp",
+     "bytes": 33128,
+     "hash": "69d6f79884211d7bf91fc7e7a87eba72407ea48fa1db89ccdc451c0717b49495"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-coalmine-640.webp",
+     "bytes": 114076,
+     "hash": "67b280c47f4d5f04057e41f716c3ddfb68ef62d8d4c654cb32e28aecbf27da8e"
+    }
+   ]
+  },
+  {
+   "id": "bi-coppermine",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-coppermine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0e3de3909ef530c39472007686a2e063777cb0bedc171393d74615d6a0cfda06",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-coppermine-48.webp",
+     "bytes": 1218,
+     "hash": "99792f90b59a0824eb26cb555af37ae335e31a3326416558ae02887f9c63007c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-coppermine-96.webp",
+     "bytes": 3812,
+     "hash": "0c6836dafcff45c122224e25aab11d9031b8eb7b3d7c1f0de9a41b4a052ce588"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-coppermine-320.webp",
+     "bytes": 33910,
+     "hash": "d7fbaca9d3406c71388652503ad475728eebb9b37fe39b5ce68212a62ab36c0e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-coppermine-640.webp",
+     "bytes": 115276,
+     "hash": "295d37103d49bf396c98bb30ac4ca79c2f1717af4d08e9c5496fec20aef795f3"
+    }
+   ]
+  },
+  {
+   "id": "bi-cottonp",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-cottonp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c6c7b27ca97ca2e1cda800fb2abde84b454946c552fdec7cb4cc7bdaecbcd55f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-cottonp-48.webp",
+     "bytes": 1168,
+     "hash": "49623e347a9c854da4d6f8c8d9f3c5d58a8448ca2bc2060f0a8d6ad90f6b8360"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-cottonp-96.webp",
+     "bytes": 3548,
+     "hash": "5b2f96141663e1e194e881ffd80863f442c505bac7c0a25def93220385298a6f"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-cottonp-320.webp",
+     "bytes": 28850,
+     "hash": "1ab0c140e6fd23efe757e45dfd4cf0b881febf4a5d2cedf46fb715b60b378ce8"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-cottonp-640.webp",
+     "bytes": 102844,
+     "hash": "f5811357fc1d71b0da7ce0b91f439835fb3b6ab1e96723fc5d9efb3bd5deacf4"
+    }
+   ]
+  },
+  {
+   "id": "bi-derrick",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-derrick.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d05fcca7cc50b42ed5975a317999d908986d3fad6cf78b8f47abf74fdda195e9",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-derrick-48.webp",
+     "bytes": 1130,
+     "hash": "266bcf6ac73988d8719ab42f5c72e652612d8341cc85a6498338d428f58f33be"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-derrick-96.webp",
+     "bytes": 3700,
+     "hash": "eb19f980485a67fc0b769343e4ef8f97681837c8079a041f14afba088cc5d4f1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-derrick-320.webp",
+     "bytes": 31014,
+     "hash": "b81c41882347410fe3501eecf09f7af0a8d7ed2573288566f280275d0f7e2758"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-derrick-640.webp",
+     "bytes": 103526,
+     "hash": "c0c418e33c1ad2b34c7c6d6e65fdbc60d7ad824d90487b16e39e1975c4dac560"
+    }
+   ]
+  },
+  {
+   "id": "bi-electrical",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-electrical.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5160211140ccaa21c5a40574400d3d131573f239c6af2847ff9509280815d4b6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-electrical-48.webp",
+     "bytes": 1118,
+     "hash": "ccc9a6ce3a0ce25d8f92d716ffc1527151933d95f197fe182fcf1b5497a69b4e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-electrical-96.webp",
+     "bytes": 3474,
+     "hash": "8f24d3edef16409765418b63f9c77e41d23fcbe6d8e498821f4f31b5f9dc7806"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-electrical-320.webp",
+     "bytes": 29626,
+     "hash": "2604d42e1d364d4c1e2c515678e3c1af6644a15b9e70f89c4d064cb8f036efc5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-electrical-640.webp",
+     "bytes": 104412,
+     "hash": "153d7538026bdf573cade0d60769909cf93a009b9c6b7c0305611aeb23eb07f1"
+    }
+   ]
+  },
+  {
+   "id": "bi-explosives",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-explosives.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9dd2fc6a24f9391188b84054344b92489c95a6e92dd3f818c5edffaa1b602a11",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-explosives-48.webp",
+     "bytes": 1232,
+     "hash": "fd3cdcdf0c0811c0042fb46e7ec56cbe66c4b4af389989118feba90f3d090fd1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-explosives-96.webp",
+     "bytes": 3922,
+     "hash": "710502a1d3112e20d0800c9515a35a46f1b490b343f89e0a1c2a44e1a2bef917"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-explosives-320.webp",
+     "bytes": 34792,
+     "hash": "47842d5aed9e333cd05ce7e078de0b7696575b54ae3b7af523a8114ca803e976"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-explosives-640.webp",
+     "bytes": 112386,
+     "hash": "e5801b46ca823fff45cbad5910f8c8b5ba2241c67f12b64785c2e01a50e5658d"
+    }
+   ]
+  },
+  {
+   "id": "bi-farm",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-farm.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f1525e94e911e4a4ea8ad22ed34fd43274afc5477b94b87471fe115be5fc93bf",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-farm-48.webp",
+     "bytes": 1084,
+     "hash": "343defbcc291cac102f2992d2019f0ec314b943920005d6b5fa47546b2fa4052"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-farm-96.webp",
+     "bytes": 3548,
+     "hash": "f01f8b317e0f9d47e5cc29bdce4c553b3d7aa1e87b286d74ac1c62e08a55695e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-farm-320.webp",
+     "bytes": 33632,
+     "hash": "6dbfa70bad0c42d569d2eccca63ff66a88081a155e92689eda05d5944f8df4d4"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-farm-640.webp",
+     "bytes": 111512,
+     "hash": "aab7d03a838ec9720be3b0087661c2dabda092ae85dbb9411785cfbbea9624d8"
+    }
+   ]
+  },
+  {
+   "id": "bi-fishery",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-fishery.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a2332ff8a5a196cba484789e7e735af4b674d2788e5e8d8708cfad82abb5a730",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-fishery-48.webp",
+     "bytes": 1414,
+     "hash": "63d47c96a9aa5c9278f2e66da1e9cdb6387e5bdf25c51ac8600db930528f0507"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-fishery-96.webp",
+     "bytes": 4568,
+     "hash": "9850e299de6eaf491c95253ccdfb3256b1c704ff4cab5d654b56db675240ea08"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-fishery-320.webp",
+     "bytes": 39222,
+     "hash": "53cd8c7b564dadd15025581ebb42f9a2e68b1671f00a25b7b5f38a60bf43be72"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-fishery-640.webp",
+     "bytes": 135184,
+     "hash": "de9b2f42dedd1fd1516f759db6abaae5eb8a59f243da61ae45124cdd0a6b80b9"
+    }
+   ]
+  },
+  {
+   "id": "bi-furniture",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-furniture.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d887e91df2b386ca8e8d50386999a333e2b7af0cae21bf1a1e2c1cb028d7fb58",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-furniture-48.webp",
+     "bytes": 1124,
+     "hash": "ed53aa7317c099635333dce81f9d28601270e1a1d075786ff29241dc02f24594"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-furniture-96.webp",
+     "bytes": 3354,
+     "hash": "3ca0e01778dec6dd74c2741b1c766e84a995e7cb707c5d089e5321e57c64b8e4"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-furniture-320.webp",
+     "bytes": 29078,
+     "hash": "498169ebfa37df955900ecbc14989a8a5f6f91fc37ed84cf1fdecbd6bdc6c186"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-furniture-640.webp",
+     "bytes": 94626,
+     "hash": "b3b78442f6bfaa52d119041ec00bcc6cc567761c98af17cf972182ef8d327e28"
+    }
+   ]
+  },
+  {
+   "id": "bi-garment",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-garment.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f7474e3e4b05808e9684e5200e34178ab37558c6eafce688b258d8592e50d3ed",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-garment-48.webp",
+     "bytes": 1178,
+     "hash": "3f992911dbe01215f9fb60f9ba201ac06b541b3cd519bf3fa7f0f971eb7ea929"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-garment-96.webp",
+     "bytes": 3514,
+     "hash": "220da1123951728bd37af717ee698d73cb3149409292a7901f2ea9b4395ef00e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-garment-320.webp",
+     "bytes": 25386,
+     "hash": "2e94a235952d2facd608b067a528a514a15fad88cc8f07a96f58f8e500ff700b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-garment-640.webp",
+     "bytes": 92316,
+     "hash": "60d0b8c08aa25bed5db3de49cbb3b1bb49ccb254a81f0bd83758d47e2826d231"
+    }
+   ]
+  },
+  {
+   "id": "bi-gasworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-gasworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4f2babeec105d42fc14b8e28e0319b0fbc6701dc7a8eb96ef83a423805631989",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-gasworks-48.webp",
+     "bytes": 1018,
+     "hash": "0d4aa0001429bfee994cf8f5189c464799673e12f2d7cce6e8c82a05efafe32c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-gasworks-96.webp",
+     "bytes": 3264,
+     "hash": "92d64af2a08b546daed46aac45ae75390b17debaf1a3d916876458e174eaea4c"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-gasworks-320.webp",
+     "bytes": 30266,
+     "hash": "e780dae42d17b88e04c36ee52db84acf1ee70a453a326ab69fd2bbd5118c699c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-gasworks-640.webp",
+     "bytes": 117072,
+     "hash": "0b1d810a0b272271eaa27d4807f89688faf5df38f6d1e43402934823a70a5d20"
+    }
+   ]
+  },
+  {
+   "id": "bi-glasshouse",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-glasshouse.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0dedff9d5d10d24b2ed93e207d677713012210b463314262984baa85760e1af6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-glasshouse-48.webp",
+     "bytes": 1138,
+     "hash": "362fecff13cdc0b036ce6fe0c8c216f6e8a1015f8af89b69b46e84676ac29d7e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-glasshouse-96.webp",
+     "bytes": 3392,
+     "hash": "3a12502de7bbd0a9f743c5b6918bec1e6945bc363b4395811886f0284b8452ed"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-glasshouse-320.webp",
+     "bytes": 27750,
+     "hash": "9b086df393ba98eb51372d6f099cacd89003503a1bdb2df38d5d7d7203dde987"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-glasshouse-640.webp",
+     "bytes": 91634,
+     "hash": "c3182eebdfd340fa396bb26dfa217f57bf04aaeff0a014218bad6b1c64a9b6a2"
+    }
+   ]
+  },
+  {
+   "id": "bi-goldmine",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-goldmine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "482697948fba991f972e9936ecb6e9ba9de1bf37d54375047cf50cc6c418eaf8",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-goldmine-48.webp",
+     "bytes": 1196,
+     "hash": "ca1010f7696becb6d4126824ef51a72003e7e62bc1e632a56bedaa9cbc97c128"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-goldmine-96.webp",
+     "bytes": 3750,
+     "hash": "3c233ddf18d0eb86b3940379d70a9828359900a7bdb70696da8e7a981e30ac92"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-goldmine-320.webp",
+     "bytes": 32806,
+     "hash": "55ccf44b51d519fc60c73d5b599eeb91b388c257566f9e18643a3df1e7994ac8"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-goldmine-640.webp",
+     "bytes": 113072,
+     "hash": "0cff19c4bd61c17b6897b67d4438b96cbc639be0f26f5e156c12aa251fd1c3bf"
+    }
+   ]
+  },
+  {
+   "id": "bi-government_offices",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-government_offices.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b8a402b4ef717874cb02f66aad23b983c15ddfce288c2069f80ef85b57a40baa",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-government_offices-48.webp",
+     "bytes": 1108,
+     "hash": "cd832cb47dc2a7e7cb8fca64efcfd38d2be3c8bc66c65c10d791c8de01ddb743"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-government_offices-96.webp",
+     "bytes": 3136,
+     "hash": "1f2ae6621b6f44a31711aab21fc129862d1beabcc6e288650502681aada432da"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-government_offices-320.webp",
+     "bytes": 21972,
+     "hash": "bb3cd78f2d684d92e2aad0df473459e135a0697c2a7717345c30f47e016f9d2d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-government_offices-640.webp",
+     "bytes": 71284,
+     "hash": "6e12066a81e914f05218471ecb9afe1a4e5c7e5ae2481df87cd0301dc31597a5"
+    }
+   ]
+  },
+  {
+   "id": "bi-grain_elevator",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-grain_elevator.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ec4daa1993c0458f601f9bdf14021d205d3d5b395fc7f7a1f930e3cb997a4942",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-grain_elevator-48.webp",
+     "bytes": 1092,
+     "hash": "6362b9f7af67636efbe34b247bfa8756f8d6a4adcfe1da5a2544f046d2d6691d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-grain_elevator-96.webp",
+     "bytes": 3536,
+     "hash": "ab5d99149c05f3625339303e9cfe3a7e4ed84b76a609bc5ed3e5c6cc5c6ca7e6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-grain_elevator-320.webp",
+     "bytes": 33994,
+     "hash": "92c3650c18f50d521a09da004e61b5ee8204efa4db762c6b9425d23c63f5eb9f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-grain_elevator-640.webp",
+     "bytes": 127710,
+     "hash": "1cf8a03f452f4d4835e26a5031de47821fcbdc41a11a5a33186503a21cad704c"
+    }
+   ]
+  },
+  {
+   "id": "bi-hospital",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-hospital.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "69cb172e1d4e674b41dda3ce0fbf4e26d3cc35c03df33937ff897aa1881d0203",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-hospital-48.webp",
+     "bytes": 1166,
+     "hash": "9b7823988a256a64a47fc050530fe2d823d831965755d3a6b220fc55da95a9d0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-hospital-96.webp",
+     "bytes": 3524,
+     "hash": "802dd77bb43f38ee2152c135271130e63c8e549495e0bcae2ebaa4d177bcb5b4"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-hospital-320.webp",
+     "bytes": 27984,
+     "hash": "53c1d5de1ae12133c0e81f45882c61701e501b2727ab540e538f2d8a95ac21d5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-hospital-640.webp",
+     "bytes": 107548,
+     "hash": "398a68a12e3663040d463882a8c9f58dc352cd6d026c9319145b62365739e2d9"
+    }
+   ]
+  },
+  {
+   "id": "bi-ironmine",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-ironmine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3398d8b3c34340160b21834c497bd65f46e5983f23ac2e4ac0004f5658de695f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-ironmine-48.webp",
+     "bytes": 1274,
+     "hash": "4db21da1d3836fe6d0a06bebb706555f5a03c8101005c56b44cbff41c638f0c9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-ironmine-96.webp",
+     "bytes": 4090,
+     "hash": "0f418cbfd72b11c14e2662c93005d637c313bbed3e543d5ce2cb84bffe4f506e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-ironmine-320.webp",
+     "bytes": 39850,
+     "hash": "f9848b16ed35d98e24ed784cd74c56212583ce60200eda8f9217a25199b7ef60"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-ironmine-640.webp",
+     "bytes": 145232,
+     "hash": "3c9f6a002ad76f978436846d537f80e284112f089b80a25eb7b7b9d53a7bb6ce"
+    }
+   ]
+  },
+  {
+   "id": "bi-machineworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-machineworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ba971d3d2bdebe8e158417d6b854301a0f869f74d0a7220e314bcc74b85fef95",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-machineworks-48.webp",
+     "bytes": 1264,
+     "hash": "7f63e2b06a742df2b982b226a3eb86a7b5d9958bafd03dba2087c3eaf1c39440"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-machineworks-96.webp",
+     "bytes": 3864,
+     "hash": "77f6c84b8cc6de65f59e8d2019d3ce3d025419f3172abf3e3425d8807d03356b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-machineworks-320.webp",
+     "bytes": 28692,
+     "hash": "93971ec4035afafc83c8170731d790ebc229783d8e2459439e9db8338738277a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-machineworks-640.webp",
+     "bytes": 96110,
+     "hash": "ba40e02cc13b5f5ed86edb47bc716605ef04dca2b7ba357f714d70c9a54e87d4"
+    }
+   ]
+  },
+  {
+   "id": "bi-motorworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-motorworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1dfec49fc4266098222967f5e57e8be90350c2f8e33d83204e7aac4cb0d696b7",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-motorworks-48.webp",
+     "bytes": 1044,
+     "hash": "52e5a94004b2f16db836c52f540faf095b62ad402be43d8f9d9fa42207acc914"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-motorworks-96.webp",
+     "bytes": 3504,
+     "hash": "2eee0074076af0bdb60019a5a52cd177b01e2bbe5cfe7c809a5f62bcc5446841"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-motorworks-320.webp",
+     "bytes": 31376,
+     "hash": "6046809b465b764198331eda1b0ac8611f7816aefd2f9cd257b35d79fff95dde"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-motorworks-640.webp",
+     "bytes": 104326,
+     "hash": "83add3c233d189d11e0ae594d917be42f497783d19343c8afdd7dd6c0a20827a"
+    }
+   ]
+  },
+  {
+   "id": "bi-papermill",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-papermill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a95a64491484f05bb5c7805df72cdd166572ffc1ba379b53901b37f7790ce5a3",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-papermill-48.webp",
+     "bytes": 1034,
+     "hash": "89a8cdef6173468b3648fe5c6ffc8482e9449fada7c0b1785ee7b682662508e9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-papermill-96.webp",
+     "bytes": 2978,
+     "hash": "45d555d97e4702865f6e03176af4bd98ea52af1d6df9f8d2913a5821c6c67710"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-papermill-320.webp",
+     "bytes": 24682,
+     "hash": "e572bac4650d034a47f4c066f740ff69d4b0c8b3fb35246a8811c1410419037d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-papermill-640.webp",
+     "bytes": 90204,
+     "hash": "8fd8405a32a39a12971e0863366ee8917c3710af0c9370179508a51ba400a7ba"
+    }
+   ]
+  },
+  {
+   "id": "bi-plots",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-plots.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "25e432dab984a013af2ce92292156ac70f8fc08a3c3886522ec774f0dcd6355e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-plots-48.webp",
+     "bytes": 1288,
+     "hash": "67747289945dcaa7076e5f3022c96b2839521919c9750cdf508bfa2a64337c68"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-plots-96.webp",
+     "bytes": 4196,
+     "hash": "5b82b237bf067681d0ad8fe0665efe1296d7c69c50cad460ee47ab1151305df2"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-plots-320.webp",
+     "bytes": 39862,
+     "hash": "118c633bbd2ee5dfe61123925bcfd73390d6a2d6f795c6b6df2c9920b6673051"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-plots-640.webp",
+     "bytes": 140982,
+     "hash": "6d05541ccc577ef1640ed45e49ce154aa2aa900e31c2cbaf1ecbaa8887e6e361"
+    }
+   ]
+  },
+  {
+   "id": "bi-port",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-port.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "89e697db9a2ee57a8fb749e47cb67bfe3abeca8121e97955310dceb13fa444f0",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-port-48.webp",
+     "bytes": 1146,
+     "hash": "6110f04afa195b4e0f591ae77be65ceee16f214185332c26d4067e394d425bda"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-port-96.webp",
+     "bytes": 3566,
+     "hash": "19a902334ca5ed5711d2c11b68d9418003b64c38f29a0c7557443f6e3523f393"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-port-320.webp",
+     "bytes": 27280,
+     "hash": "2601be01df5dfe08ec69f9aaee4936cf588f6f7c38ad12eaa35467e298f735fe"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-port-640.webp",
+     "bytes": 93692,
+     "hash": "1112f63faf48c8e5f190e3ad6999ee1828165d3f63b73424b1e6b87cff6a0289"
+    }
+   ]
+  },
+  {
+   "id": "bi-potfarm",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-potfarm.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "47b21d746ee1628a2694789a250c09b1c4f92ebc72852372092a1132df02a06f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-potfarm-48.webp",
+     "bytes": 1210,
+     "hash": "253064ff10a1844eebcca34cdda94ffa85b01ed437a0d0476ce21b017238072b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-potfarm-96.webp",
+     "bytes": 4204,
+     "hash": "d6059f3d2dfce23c434f8c17b52d73db0dab89f57f06602ae8525e10135384c6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-potfarm-320.webp",
+     "bytes": 38624,
+     "hash": "ad3748c49c92f6ee0c510dfb0285e502352f17e5031e0dbf3f52e190113e067c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-potfarm-640.webp",
+     "bytes": 127232,
+     "hash": "5d181c3b0575073845eb20b9fa806974d0e229118dff6a589e1c8e6d3982ad4d"
+    }
+   ]
+  },
+  {
+   "id": "bi-pottery",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-pottery.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7b994feaf21bc55e97175d7d80a45938b5e68996b4ae5adb7fd269397c532b3b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-pottery-48.webp",
+     "bytes": 992,
+     "hash": "e458f72703c39d581f2b65458ffb84a6d245e39b822d52a4662dfecd79edf457"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-pottery-96.webp",
+     "bytes": 3058,
+     "hash": "55cd2c7728bf3d3549a5250f48c7dc54bc75f649676de46cae7e42508fac9c21"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-pottery-320.webp",
+     "bytes": 25700,
+     "hash": "45bbd72c87049b8ae1e2e9618b51724d34e54e4fe73f8366259758e7781784f2"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-pottery-640.webp",
+     "bytes": 76910,
+     "hash": "ddb277a9d4041406b408bb8060af2374dad0e14561e697462d3c70fb139d66cb"
+    }
+   ]
+  },
+  {
+   "id": "bi-powerstation",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-powerstation.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "20ba8f45624d729ba7f653f236380425f261f6e702402aa403fc75f070ed9767",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-powerstation-48.webp",
+     "bytes": 1064,
+     "hash": "4da605cc9a751ba443cdd57ccbda94ed1d22980be4b0e0a6ee07008564b2a093"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-powerstation-96.webp",
+     "bytes": 3252,
+     "hash": "ae2b2d89f7045fc56748c984460605804a1d9b487d80d2350ca1ba2348f3ec7c"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-powerstation-320.webp",
+     "bytes": 27460,
+     "hash": "6e9f7ef297664b752381001b6b49465531e798bbd5bf1932513a7ffc48ed385e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-powerstation-640.webp",
+     "bytes": 96808,
+     "hash": "adcba14dd348eb9c85982b3699dbd69d24ddf0c2405aa004e7c0bc4cc805afa7"
+    }
+   ]
+  },
+  {
+   "id": "bi-railway",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-railway.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "809c2f41cd310e7be97b9756555c6dd9cb220ea358416a66d3e0fe1c8c29e82a",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-railway-48.webp",
+     "bytes": 1180,
+     "hash": "1f81ef2b9290f878e7fa2525751bf1e01252844bfbb648d1b85746a0a19de956"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-railway-96.webp",
+     "bytes": 3838,
+     "hash": "b3edea6715d646ff7bf7334f82c03e03be99c235b93dbefc2b159beec53188b2"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-railway-320.webp",
+     "bytes": 31820,
+     "hash": "6a9536484b3aa80f6b957e6ad67956ce4a7eb048bae84f3d5a16c828d9d9fe7d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-railway-640.webp",
+     "bytes": 94894,
+     "hash": "ab2f8b4c384855b1eb9fe54cd8264e9257ce5be3f73bbee5b212a9e8803acfe6"
+    }
+   ]
+  },
+  {
+   "id": "bi-refinery",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-refinery.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b8302cc60d5507c8a15831be56750799c4c57b6b2ed1959852f56223f51fa0a4",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-refinery-48.webp",
+     "bytes": 984,
+     "hash": "5c08a538a0f6fa9ce17b1488a82f31fa3ea5a59314e6a1c70a435b96773ac040"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-refinery-96.webp",
+     "bytes": 2868,
+     "hash": "ffc95072613742749959d5110c857e756545dcfda8ae72044facbe3ab34967fe"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-refinery-320.webp",
+     "bytes": 22114,
+     "hash": "b8fca468f1da0c0dc187510a482bd4368df1b983386a2e2a8ddc0aea68b4023b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-refinery-640.webp",
+     "bytes": 62168,
+     "hash": "7e829651c65d49bb230c6d197f51de16f24a88f434d891d453f09eb64693b483"
+    }
+   ]
+  },
+  {
+   "id": "bi-research_laboratory",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-research_laboratory.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b04c13b0bc2bab6e8360c3e7cd293a5542e8994dce2b1fdefefba5ddd810c0db",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-research_laboratory-48.webp",
+     "bytes": 1234,
+     "hash": "fcc04c06679099925ac77ab39038856000763f861ac18fc48359bb482508a839"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-research_laboratory-96.webp",
+     "bytes": 3864,
+     "hash": "3832f3405530239110feb0707d1382c8046373793bd3b9f3fa684be0ac8cfc69"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-research_laboratory-320.webp",
+     "bytes": 31510,
+     "hash": "429a70956f6d8498fe57e3abec3256d3f3ce31c135dc7576bdf76d748facd614"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-research_laboratory-640.webp",
+     "bytes": 102874,
+     "hash": "e01a1637d3fd928f86a3f93c530ebab4b4962409c5428b38009dca8a09dba333"
+    }
+   ]
+  },
+  {
+   "id": "bi-rubberp",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-rubberp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8c0ac038676737982e5fcf80838e9aba7cb7437ae351f1bb44c0fcc396915c3f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-rubberp-48.webp",
+     "bytes": 1092,
+     "hash": "bb475b3bdf00efc9edd36a4ff2f5e0c249dc02c3bd0550c50718ee64d8f89c4c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-rubberp-96.webp",
+     "bytes": 3700,
+     "hash": "3c3bacbc5fb27057b83b13eadf964e35d9b5557eb9de78c12c6813f5fe8328d6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-rubberp-320.webp",
+     "bytes": 35750,
+     "hash": "36ad133ee2393e27fc5ab480855676de03cf1a93aa5e17b57b356a79f91f0531"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-rubberp-640.webp",
+     "bytes": 116156,
+     "hash": "e440478188e9a14e7bd429089d2edfa0fb7c826bbfeb59d3e82182585600a654"
+    }
+   ]
+  },
+  {
+   "id": "bi-sanitation_works",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-sanitation_works.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3baf6d65e25737feda091243196ecba0320502dab223ddb2f1aecd2fb8216e39",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-sanitation_works-48.webp",
+     "bytes": 1200,
+     "hash": "cdf01247e08956fe3df2ac693add009478c32db36002fa4187b97f92a62f9045"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-sanitation_works-96.webp",
+     "bytes": 3712,
+     "hash": "5c2a0daa5a9d11623f264460348e2e5e2ac25a524e7b8396190bb902d65d9994"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-sanitation_works-320.webp",
+     "bytes": 35146,
+     "hash": "c36961487eaad49c8503b8b1c8d60c33d581a2786e6efe3c53923d2807360aaa"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-sanitation_works-640.webp",
+     "bytes": 127234,
+     "hash": "61349d1d82ac6acf2e2351f8fcf9723bfb844a295cd278f90710f3838eec8845"
+    }
+   ]
+  },
+  {
+   "id": "bi-school",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-school.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "16003162c786b5d5ba957aa80ef0a5e658612843b92fe21f4ea1a2b2c09771e2",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-school-48.webp",
+     "bytes": 1186,
+     "hash": "109efc1e66402d0f0895e8142d263b9f5085124609250844d4b7e938b4461bbf"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-school-96.webp",
+     "bytes": 3448,
+     "hash": "f7967f1c11e5e8b0c56221a5b2e631ecf53c50d252ac487605ccb6a20995bf86"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-school-320.webp",
+     "bytes": 26096,
+     "hash": "b35f345b798dd74a3e3c4d164f2604b303cf1ab972115202d04c9ea61d341711"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-school-640.webp",
+     "bytes": 92884,
+     "hash": "8a6637691f4d4e11fa65ca73af7e0f07d9e6935eccbc58f0dc6afa4f52fad10f"
+    }
+   ]
+  },
+  {
+   "id": "bi-shipyard",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-shipyard.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "116f4cefba894f9b77e44300918098702d78ce9cc8f2bd5f55d8400d0b6e51f6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-shipyard-48.webp",
+     "bytes": 1258,
+     "hash": "7d327d8be3c0b9bc6cea12b973c0be86c1ce23d7da945503e5cd47d734f6db99"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-shipyard-96.webp",
+     "bytes": 3988,
+     "hash": "fe59b3a4d013b8228c45756be12a18288db3b2f8517f83d9754ffb864ca49654"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-shipyard-320.webp",
+     "bytes": 32602,
+     "hash": "f3e78cf8c91a9a5022895628c7d98355c2f3e28fadc083d32ed746f83c83e63c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-shipyard-640.webp",
+     "bytes": 110478,
+     "hash": "75f722673474511acb5fd965664baa4807f62a0331e5610b678bead4a8d30ea7"
+    }
+   ]
+  },
+  {
+   "id": "bi-shops",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-shops.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9e98e431bf833fdc4f579052dab18b00cfce16eeef9bae198a90cbad4ea49476",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-shops-48.webp",
+     "bytes": 1370,
+     "hash": "72b89f623c4c6484e2fdae35af536c7ca71cec407edc00af31a7b2ff58a41a29"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-shops-96.webp",
+     "bytes": 4258,
+     "hash": "6882dd89f5206ccb438744ad3c8733177870af88b191d5ca0b98bef457156574"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-shops-320.webp",
+     "bytes": 31618,
+     "hash": "bd7e4f19bd08a23afc3e1ec6925ca515d87992e170b0268d442063e3ec76eb92"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-shops-640.webp",
+     "bytes": 99480,
+     "hash": "f8b4821cf4c9f1647f83e42decbcd7217a657b1ba5467284afd9509b7526f5a2"
+    }
+   ]
+  },
+  {
+   "id": "bi-silvermine",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-silvermine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ead7e380277b807d18dc6726c7780a00bb270f59e89dbe0125d99778d90b9c64",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-silvermine-48.webp",
+     "bytes": 1288,
+     "hash": "7756d74631656f24e1551bf7b6d197ce9cb1303a175cfd9a445a0012b9ff7dff"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-silvermine-96.webp",
+     "bytes": 4188,
+     "hash": "95e6aa429858b3871ac058149a7fd49872250ea97d38db4d178ad8bf1e33b3b5"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-silvermine-320.webp",
+     "bytes": 35036,
+     "hash": "c85b775895bd47b8cb06ef12f76e1125f5108fbb2172a4d7e3c231977caac9d1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-silvermine-640.webp",
+     "bytes": 122058,
+     "hash": "d47dc14dfa4d5bbe440701e630b3ac12336bb60cf79e1d64907821e0d24abc6a"
+    }
+   ]
+  },
+  {
+   "id": "bi-steelworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-steelworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3ebd82312e8a1d96b7fa2d9d05cb49ad318411a16b514ca2268da5c2f5fed836",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-steelworks-48.webp",
+     "bytes": 1178,
+     "hash": "fb8d53b69377719ce27002559dc099d00a375002e6372dca9537409beccab7c8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-steelworks-96.webp",
+     "bytes": 3482,
+     "hash": "9bb53bdaab555eabbc3490aad60b781aba3424152ec1f842817ebeced6e9b99c"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-steelworks-320.webp",
+     "bytes": 27908,
+     "hash": "dad2b06ae9ebf1c5b63dfaecdd3db6f00003e7aab5b801a05f8042e0c6780f92"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-steelworks-640.webp",
+     "bytes": 91638,
+     "hash": "94fafb9618ee36425e6a6490d67fff534abe4e81ee289093e27d30777e6bc58d"
+    }
+   ]
+  },
+  {
+   "id": "bi-stock",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-stock.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e3e8f1c8bb0a2e32ff00e59142979a66873c6309c535b2ffb0f7f844b8e1bb17",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-stock-48.webp",
+     "bytes": 1112,
+     "hash": "a7d99925d30e670c0e09a6f4329b69edb428439d6d1b728a6d02404098db8a49"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-stock-96.webp",
+     "bytes": 3486,
+     "hash": "b912374c8b2d9959c181b0bd09032de8f8b45e4fe68df03ff198fe1dc50ec044"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-stock-320.webp",
+     "bytes": 30440,
+     "hash": "8b5fce3f1883896fd269ded054d75a766349b819a7eb8d243f47378e378d2fe1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-stock-640.webp",
+     "bytes": 108678,
+     "hash": "b6b2e847ca32fbe908aaabf9730232fbd1cecd90db298e647a377cebffec434b"
+    }
+   ]
+  },
+  {
+   "id": "bi-stock_exchange",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-stock_exchange.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "213e4f25cfacf98cddd66946e0ce5f887c29648558ce327257b5325ac17969bc",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-stock_exchange-48.webp",
+     "bytes": 1304,
+     "hash": "922fc155c1b79184384c707e7e975f80f6f5da4bf2d927882679ef312e4757a4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-stock_exchange-96.webp",
+     "bytes": 4058,
+     "hash": "83ce8cbb3101b7532c43a9e31cf60cfbb3f2a8a0c8d152a201d665cad25b92a6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-stock_exchange-320.webp",
+     "bytes": 30726,
+     "hash": "c4b98ee37dd6a15501470ee01ec0f73f326c361f49fbcf4dd165527683db6cb1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-stock_exchange-640.webp",
+     "bytes": 95728,
+     "hash": "0a911d38c04581b7c83a2f45e7042335349017a8464c7d763c4eb031040e4ec5"
+    }
+   ]
+  },
+  {
+   "id": "bi-sugarp",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-sugarp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "85b94fc39c61489b23f5f1ef5048885fbc810e3d585ce046957def23bff28491",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-sugarp-48.webp",
+     "bytes": 1240,
+     "hash": "49219214c7704967b57f6a4809d86d460d98b10fce098099ee7d33fc0d21ce27"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-sugarp-96.webp",
+     "bytes": 3704,
+     "hash": "feba62ad5fe42c5568d93b5688940d7cfaa63d00ab9ee5705dc3a4dda91051a4"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-sugarp-320.webp",
+     "bytes": 30096,
+     "hash": "3613375de64c06981738a69640b4f2a121f53d2208fecc7af33150776babd2f6"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-sugarp-640.webp",
+     "bytes": 98024,
+     "hash": "41946c7db11c14b76cab6d9b2f5aa3560ea55dab75424e0659b1ca7cab1cd68a"
+    }
+   ]
+  },
+  {
+   "id": "bi-sulfurpit",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-sulfurpit.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "09c9cff5fd2e7a0a0fce3fa9b1faa4c60416517384f49d599bcaf5b46caff3a9",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-sulfurpit-48.webp",
+     "bytes": 1178,
+     "hash": "ef6868f4709990ac272a5df37eccbb3af4dc77e849689c5c6759489b3f39d739"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-sulfurpit-96.webp",
+     "bytes": 3862,
+     "hash": "408ae9c3b03b9e602825669cda7af922cb555de292dff8e30fcf4dc2a023726c"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-sulfurpit-320.webp",
+     "bytes": 33688,
+     "hash": "e022206a8e64bf27d1f180916be0a764f0c3ecdc1ef29b0ffbcc3f9dfe096e94"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-sulfurpit-640.webp",
+     "bytes": 114828,
+     "hash": "753023a4671d94cd4086b53763fd88b9451bddb6578b8a124b1e02df9f703fc7"
+    }
+   ]
+  },
+  {
+   "id": "bi-tax_offices",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-tax_offices.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "61fc1348719d731e6d0ba3436c1c396b8cec3a5759c82866181adcfbaffd399d",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-tax_offices-48.webp",
+     "bytes": 1064,
+     "hash": "25411d6f954a150fe604b56006f2ca7007aca7873ac8bee5adb1021d930a7f4c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-tax_offices-96.webp",
+     "bytes": 3120,
+     "hash": "4120e35b3d46362d598fceb08f6c6ffdb784114bfa12675425af196195c087ca"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-tax_offices-320.webp",
+     "bytes": 24342,
+     "hash": "81954e032fbb6e066c9ebb29166d57fcef0287c7e92f660ede2a0b4680fc35f0"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-tax_offices-640.webp",
+     "bytes": 78632,
+     "hash": "10384511c079218d8df713c39c1124e68faa54b55b5b8eb8ac48c8f99e231c99"
+    }
+   ]
+  },
+  {
+   "id": "bi-telegraph_office",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-telegraph_office.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5e4059ef77b2e30f2df79c1a8dbf225a7cf1eaf8378dbdfd11d887ef23e2afb0",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-telegraph_office-48.webp",
+     "bytes": 1320,
+     "hash": "bf1354449a38a23f054f31594350716878563c1d2cff29286c14633f52861807"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-telegraph_office-96.webp",
+     "bytes": 4066,
+     "hash": "13961c378419a8f51cd88380646151eb5ce775b6430387db5c0ef92f149259d8"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-telegraph_office-320.webp",
+     "bytes": 33138,
+     "hash": "df6b5568bbd459cd5d3efe052c99a1492baf52af430fc9c5b13fdbf92cafabfd"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-telegraph_office-640.webp",
+     "bytes": 104078,
+     "hash": "9f4a60a1c4e9989b05ae34be42025838456259daf3a1dc385b8c1203d5b1a120"
+    }
+   ]
+  },
+  {
+   "id": "bi-telephone_exchange",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-telephone_exchange.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "12205bbe90463d0817f4639df59c467e13445cb0335b67ae7a8e3e136ecbfe12",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-telephone_exchange-48.webp",
+     "bytes": 944,
+     "hash": "c3b63e1abf13df658837a1e621386f76a5aca420d74ec5988ab22003e3d798fb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-telephone_exchange-96.webp",
+     "bytes": 3174,
+     "hash": "27a740f51ec9d667e460cc07c2ec159bf3e036d1fe5ed0749e21a22d811c2760"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-telephone_exchange-320.webp",
+     "bytes": 26902,
+     "hash": "4edbec41dd5ff7671e1e24dd95fbe95e33ec83df81edfe32ac7e5372378fa09f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-telephone_exchange-640.webp",
+     "bytes": 91576,
+     "hash": "4e7831ed9061556cb4400fd55a178e7821032219d4261e4f1e7e7f8f3d8560bb"
+    }
+   ]
+  },
+  {
+   "id": "bi-tenements",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-tenements.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1a5210f2a5d9e4d1472105f407f76b73b8e50a5189e0401d943443ab3aa3537e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-tenements-48.webp",
+     "bytes": 1210,
+     "hash": "9608e7855939e668089ed1f2880da6fdb0d71d4ac530fb146609725c45382b72"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-tenements-96.webp",
+     "bytes": 3692,
+     "hash": "773c9c302465b98a7e761ff5493ed26f7b917347b1e58fef08d9bd65dae2782d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-tenements-320.webp",
+     "bytes": 26558,
+     "hash": "4aa22bffe29785e09c47f771cf87e1d44657edb7b7ff7b36f443556cd0ac4500"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-tenements-640.webp",
+     "bytes": 76480,
+     "hash": "0bc1f76ff6191224613ca0ca874f5fbc8645a4e0a3f9604de7ea24838a8bb864"
+    }
+   ]
+  },
+  {
+   "id": "bi-textile",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-textile.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "fb678de965cc81e99e7b96eeb8c514b6511906fe2f08050726f0c1a65c23c21c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-textile-48.webp",
+     "bytes": 1060,
+     "hash": "eaeb70c0f26263fd542fb4f89c223208a0c9702f75b16cf6c5c61bf9880c1320"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-textile-96.webp",
+     "bytes": 3052,
+     "hash": "9c6410faa13532a295194d29467be42fe8e34ac9c5aefe9eefd634b8f5c363bb"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-textile-320.webp",
+     "bytes": 25248,
+     "hash": "2249b1418a407f96fcc29ff2c877914478e294588c28c2eff32ec3884e7d17d6"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-textile-640.webp",
+     "bytes": 109606,
+     "hash": "6148d1fdbd52d6056121eb49e6f47dc46b7b5b8c8b6b561812797c1a5a2172e2"
+    }
+   ]
+  },
+  {
+   "id": "bi-timbercamp",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-timbercamp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6e68939acc9f2573d835fa6010150c1a2a3eb3b0af89178b5545fdf1d1385d53",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-timbercamp-48.webp",
+     "bytes": 1150,
+     "hash": "9628139d0c91fe285e2213e809c2d821df58aeb76941fd645b77b45e39d5c908"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-timbercamp-96.webp",
+     "bytes": 3560,
+     "hash": "fc1c44f69d3bdac9befd712f6d5f55f7057a30f64426be1095966df7e4c3d10e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-timbercamp-320.webp",
+     "bytes": 32754,
+     "hash": "f9ab850fde8dd1253da0ab3d022e9a0262d3cab3aef3fd486be94538a3971c4b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-timbercamp-640.webp",
+     "bytes": 113580,
+     "hash": "aa6f6c9fee3672111fe1ae11cbeea916b78bcb5906045d9d45d0480280b193ad"
+    }
+   ]
+  },
+  {
+   "id": "bi-tobaccop",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-tobaccop.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5603cf0ccce028ace7a18b92b43d219339a821a110c8b0eb007f4eeab128758b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-tobaccop-48.webp",
+     "bytes": 1186,
+     "hash": "aa7356aa4d706cf8ee8d68a24002446d96d1354704cc73864b7fd88a3d295cfa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-tobaccop-96.webp",
+     "bytes": 4018,
+     "hash": "0e8480cb6fc2d4edc635d5cfb4ed4bf140df6e4140471387253fef22d3a92258"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-tobaccop-320.webp",
+     "bytes": 35590,
+     "hash": "72000b81a4d14f6058d489fde808b3240677fb80419a1a556eba1c4167b7c007"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-tobaccop-640.webp",
+     "bytes": 115696,
+     "hash": "ab390c4cdd6245c1f312f75367442d078c843d00ee8d6e93ba66e158959ac635"
+    }
+   ]
+  },
+  {
+   "id": "bi-toolworks",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-toolworks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a6b12e6a4d3473af203a40982b97a3205d457f3e915299f6789e5c5a3abd056f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-toolworks-48.webp",
+     "bytes": 1012,
+     "hash": "eae5fb13cea6a3840cd11913386c3e83e0491fd42ae65b7586630e0e6e73d850"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-toolworks-96.webp",
+     "bytes": 3086,
+     "hash": "90c6de649bbb2be6b033ee27d9a27d538534c0dedfc01783d65f4c97a0314237"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-toolworks-320.webp",
+     "bytes": 25012,
+     "hash": "3044b967c7daa72b1295e93460bd2e0be54794e5074c59654060738fc0601487"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-toolworks-640.webp",
+     "bytes": 81374,
+     "hash": "581f6a67ddec4a20d35001a4527902535173f6d2d77e2de8ea0b078d676f8994"
+    }
+   ]
+  },
+  {
+   "id": "bi-trade_centre",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-trade_centre.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dda345bfe4bd293f94f4909be99d5e64e1058cccf379aca8d98aa9ed578c7218",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-trade_centre-48.webp",
+     "bytes": 1166,
+     "hash": "4e5cbc6509ac773ee8c42bb28336144624f4eef3517779cdcedbc637ea7eae45"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-trade_centre-96.webp",
+     "bytes": 3652,
+     "hash": "e1ec2bd15e7566ce10c37cb8e4fe39b7acd0aa79f9e5c592de03f81c141231a9"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-trade_centre-320.webp",
+     "bytes": 27920,
+     "hash": "0f67d679e1cb47b20a24ac6a970516104520c43b114f3683633bc2852c2f1f13"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-trade_centre-640.webp",
+     "bytes": 87634,
+     "hash": "9d7cb6fa0ec845e1967e39a5f90efc0057750d563d8ad08c39e45c3d08559da1"
+    }
+   ]
+  },
+  {
+   "id": "bi-trade_school",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-trade_school.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "358936c9d968d785cee5c21e7f0f5d4eae4a593a3b36c933add512e34753168a",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-trade_school-48.webp",
+     "bytes": 1304,
+     "hash": "392a170690aab1016ed565013d15fec7acb836afce607664ddb64b7cda84d551"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-trade_school-96.webp",
+     "bytes": 3856,
+     "hash": "79406a87b4a385598980d1f26993d5880be70bef668d023f7e2e371b1ad4bfc9"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-trade_school-320.webp",
+     "bytes": 29430,
+     "hash": "f884cd24e9fd2b91e803001cbe66d3b91c0ce6a69eb8b8db465c495f81e51bc5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-trade_school-640.webp",
+     "bytes": 107810,
+     "hash": "d7b8909196fdf0455f6bdffd4ce51a07da1ba858cc9e8db00ef54514b7370be1"
+    }
+   ]
+  },
+  {
+   "id": "bi-tramway",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-tramway.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a08965fb8daaed96269388799c9540a90ba282a6e9bed425ff7a3f9936e09c7e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-tramway-48.webp",
+     "bytes": 1068,
+     "hash": "0f7056934c4305dda198963f5be6525147ce9e8c7485ad28a14664a8d0898686"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-tramway-96.webp",
+     "bytes": 3272,
+     "hash": "68761ab5ff8ffc0966ff430970ff77a1a49d8573e5e9f553940daad1e2053f19"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-tramway-320.webp",
+     "bytes": 26670,
+     "hash": "2d909a1755bcac48bd0a342e229bdabe37cf75c700b4af169bf96591821cbf02"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-tramway-640.webp",
+     "bytes": 78140,
+     "hash": "d6b66ea6bdba797425bed7a4f82b591a57fa5fcf541b04785a3840c8070a4d0f"
+    }
+   ]
+  },
+  {
+   "id": "bi-university",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-university.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a9786f0ad7288f01240f889c40dc4f04ac90a4c8a09b30bd54974b56e19b7597",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-university-48.webp",
+     "bytes": 1110,
+     "hash": "af48e8d3eefe3a18bba0d82c649c409efd1c0f41b660150ef288d595ee53053f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-university-96.webp",
+     "bytes": 3162,
+     "hash": "86d883d6aed93951ebe41a6f1db1b8ebf05a55548882e4652a3ff6b834ba3a50"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-university-320.webp",
+     "bytes": 23476,
+     "hash": "b54bc586e2134027ef189f1dd64809f86df51794e6fad6cbe9c771b8adf8a6a1"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-university-640.webp",
+     "bytes": 79518,
+     "hash": "b43bfa5a5050f044e3ab5a752978a01ef3d70e855ed667e63dd69038648db6e0"
+    }
+   ]
+  },
+  {
+   "id": "bi-vineyard",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-vineyard.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0bf5238badc8386a83863802560c90e466f450e11e18e404bc581bd5b9b94572",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-vineyard-48.webp",
+     "bytes": 1134,
+     "hash": "4437bcec523a6e2197dfbab983ce709b69bff41c8b0f970324afbd79949aa16e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-vineyard-96.webp",
+     "bytes": 3532,
+     "hash": "cd6b9b95dce4b02dfceefe824bcee94e58fff0e84795b8e4a927657c32f9e489"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-vineyard-320.webp",
+     "bytes": 27618,
+     "hash": "bbed4b9c9811e664fabf57bbbed9acec153897be5222f1dae4ecda1a3862ae60"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-vineyard-640.webp",
+     "bytes": 89830,
+     "hash": "56455e97d3650eaed8056fe978e9170889d07c3b83d0aac2e622fd5a2de88197"
+    }
+   ]
+  },
+  {
+   "id": "bi-wagonyard",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-wagonyard.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "fd676cfde82895ea8c31e6261174f7ca79fcfd31233c4f7268b2293db2ddf084",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-wagonyard-48.webp",
+     "bytes": 1142,
+     "hash": "7d3489f087c254386de4f35250fede295e9a399912280da2058f2e35c454ce8e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-wagonyard-96.webp",
+     "bytes": 3758,
+     "hash": "8c82f32da0d84739c35039cfaf6ab09f3168d09bef4d9c2bc6bba09c9cce88d5"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-wagonyard-320.webp",
+     "bytes": 33164,
+     "hash": "6cfee0945e50259e0a5a84e3dc3163ccc3d20e94e332c351f7108074a5e0e4a4"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-wagonyard-640.webp",
+     "bytes": 114858,
+     "hash": "81e745b4ee54f247be3958fddff008d519bb01b37109651ebce6e113ad404fa9"
+    }
+   ]
+  },
+  {
+   "id": "bi-woolmill",
+   "category": "bicons",
+   "alpha": false,
+   "source": "bicons/bi-woolmill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6d43ab8ef2e9a5e9da35d8f76f291d348f1e361d6139abafa1386d9b6814b98b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "bicons/bi-woolmill-48.webp",
+     "bytes": 1202,
+     "hash": "a10991313d6b84a583ded6bc4411ee0d0706d7e6e8edb83d920c854d14096714"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "bicons/bi-woolmill-96.webp",
+     "bytes": 3862,
+     "hash": "df25d53c443e675e176c75434baf9d828bde768ed8fb9644ed82bd572705635d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "bicons/bi-woolmill-320.webp",
+     "bytes": 33400,
+     "hash": "fed7f71226eb66c93e12e773cd936b28d5758b6f1dd88ba3b45f136f98631e3e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "bicons/bi-woolmill-640.webp",
+     "bytes": 121374,
+     "hash": "2768bacaf1dca893448a3f75a926f65bc05462acedb7f8c1680e9103726f4fa7"
     }
    ]
   },
@@ -8318,6 +11324,4326 @@
      "file": "nations/arch-teeming-640.webp",
      "bytes": 91394,
      "hash": "7c903e238136a4b4bf377f5412ed26aaf15a5bf9f807c1bef3a74da87872dc78"
+    }
+   ]
+  },
+  {
+   "id": "pm-brewery.cold_lager_and_bottling",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brewery.cold_lager_and_bottling.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e18011ad1bf81e94b7bf9d793be476b5bd219c7dbb09032ae1297f06169e6797",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brewery.cold_lager_and_bottling-32.webp",
+     "bytes": 1202,
+     "hash": "0fbffff09583fe7d4dc3c231df03fe334fa3193197eff387eb61c4d85afad38e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brewery.cold_lager_and_bottling-64.webp",
+     "bytes": 2920,
+     "hash": "db7df37f856f2d90e906ea9b1234da3f3578c9ef1a727785f883218798f3e9c7"
+    }
+   ]
+  },
+  {
+   "id": "pm-brewery.malt_house_and_casks",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brewery.malt_house_and_casks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3a82592d71b0a957f6ac90b3048c5ca7abb49613624f09fd6adc0bbee2021ad2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brewery.malt_house_and_casks-32.webp",
+     "bytes": 1110,
+     "hash": "319e1c9c36ecb1f19daccf8c8717db20422347ae571fca8d022e675c72023234"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brewery.malt_house_and_casks-64.webp",
+     "bytes": 2656,
+     "hash": "d40a39db59446d0a094a7cdb35373df97bf01e5c5c3b7da327b85ad5c14d4c6d"
+    }
+   ]
+  },
+  {
+   "id": "pm-brewery.steam_brewing",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brewery.steam_brewing.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ac36d5b35c0f4603e5697152400415602780f97f228b57198bda137c9f3c4674",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brewery.steam_brewing-32.webp",
+     "bytes": 1112,
+     "hash": "17640f793240249c80fc5335186d925e5f4360a676060124caa2fb6c270ce8db"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brewery.steam_brewing-64.webp",
+     "bytes": 2630,
+     "hash": "08418b827f1e8ac7aeb3ae35394278da4fe65e972a062d1ccecc35359c5e01f2"
+    }
+   ]
+  },
+  {
+   "id": "pm-brickworks.clamp_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brickworks.clamp_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3e645eefdee35298b724e683a544c2f0c535346203de59376c9f541bd8318628",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brickworks.clamp_kilns-32.webp",
+     "bytes": 1020,
+     "hash": "dda84855b3a97b2be7ecba1bc5780eda91a9d485da1c79a2313a055c18b28634"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brickworks.clamp_kilns-64.webp",
+     "bytes": 2282,
+     "hash": "101be84598d46be38c318e67eafabb3061b7eebee3fecc182a71a291994317d9"
+    }
+   ]
+  },
+  {
+   "id": "pm-brickworks.coal_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brickworks.coal_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "28c94fbaf7984cc36523d8a9f51b30904ae8924cac16e1a091a9588dc485c728",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brickworks.coal_kilns-32.webp",
+     "bytes": 1048,
+     "hash": "34915e49c5626e54811dbbeb8974f0c52fd4ad4e7f976f049ae80c6cda2b7e14"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brickworks.coal_kilns-64.webp",
+     "bytes": 2544,
+     "hash": "431086cde4d917c87e4c292ca47d67adfeb63d56d10d8b837fd4d58a1759ce2b"
+    }
+   ]
+  },
+  {
+   "id": "pm-brickworks.ring_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-brickworks.ring_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6f3799984741176bbb7b29a7c9d35e412f25f54915e9e65ee78394e1f9aee128",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-brickworks.ring_kilns-32.webp",
+     "bytes": 1038,
+     "hash": "bd41387dfe7462edda052b61f4e0912f36f2e3228ba28171719a8076a7051af8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-brickworks.ring_kilns-64.webp",
+     "bytes": 2248,
+     "hash": "c8d627b8afb2929c76d4842e737601bffd6d3e6ee1e6517f92691d3d5a403560"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.machine_cans_and_retorts",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cannery.machine_cans_and_retorts.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5a7fe737ad93f9508a0a3239a7faf7a6a25a363a3ab255618b2a8f1ded1bc890",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.machine_cans_and_retorts-32.webp",
+     "bytes": 1278,
+     "hash": "17a40c3d6d677f8c2f487a22de299775ec1f21fdae8196f5169e61f1bdfdbae1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.machine_cans_and_retorts-64.webp",
+     "bytes": 3034,
+     "hash": "57e81c095c46ebd247cda9c5ee6bee4286c08c67ffc50047fa106acbd9663f6c"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.tinned_fish",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cannery.tinned_fish.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3a49e506afa4a2db9d23065799717db1744586c5f9717b95bdda3cd48fbc4003",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.tinned_fish-32.webp",
+     "bytes": 1136,
+     "hash": "8aaa71f338bd2ac2ba062d575cc6496a3ca72d54664c72ea52fb53a7623b903d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.tinned_fish-64.webp",
+     "bytes": 2484,
+     "hash": "e5d9983eda834f76d6a6f0233eccb5b6373a2546db8611836ea551233c181fc1"
+    }
+   ]
+  },
+  {
+   "id": "pm-cannery.tinned_meat",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cannery.tinned_meat.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d17d740016f89ee73f3c9594f3cd2b76c1891d368c2a0d025db73c17209e2e8b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cannery.tinned_meat-32.webp",
+     "bytes": 1058,
+     "hash": "8cbd9b7135acbff5eb9094b869b9acf00f1dc6f8d587e1e5b3036c407a9be82f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cannery.tinned_meat-64.webp",
+     "bytes": 2484,
+     "hash": "8145aa514879f70981f63a0809313e9cafa64707ad5e6f647f2ae517034d4812"
+    }
+   ]
+  },
+  {
+   "id": "pm-cementworks.rotary_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cementworks.rotary_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "cc7eba37316c6eff225870788d83f8cab50539ded659fe8f99a21fcb3e99172a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cementworks.rotary_kilns-32.webp",
+     "bytes": 1078,
+     "hash": "f12cf2539ed6720b024910fba1064235604d4a63a0e0329685e8d4265614135a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cementworks.rotary_kilns-64.webp",
+     "bytes": 2308,
+     "hash": "04ed92b5a62cf909b8ba1c61fbffaf386964fa3436fd26ed52f2d5eda0a4d400"
+    }
+   ]
+  },
+  {
+   "id": "pm-cementworks.shaft_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cementworks.shaft_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "801d6ed39886247db9a151315d8dee8d245dd6f37da5bd082efac676c7a5e06c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cementworks.shaft_kilns-32.webp",
+     "bytes": 1018,
+     "hash": "3832b377752acb31e682d1d44a94b72445ac05ae019ab144f5c18ca032fa395e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cementworks.shaft_kilns-64.webp",
+     "bytes": 2132,
+     "hash": "5a0e560931dc8252effed22292ab795f6061c582f19ffeb27e792d86a670d8f7"
+    }
+   ]
+  },
+  {
+   "id": "pm-chemworks.ammonia_soda",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-chemworks.ammonia_soda.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a859f03564bb5096016c7bf4e6734f5fdc01a83d690c41f56779db8ca3762e68",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-chemworks.ammonia_soda-32.webp",
+     "bytes": 1198,
+     "hash": "e4885045c3eeca6897862ee10e9485e57ea68484bf5ec3526ee622bcf484731b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-chemworks.ammonia_soda-64.webp",
+     "bytes": 2620,
+     "hash": "469677526156ee5bba579e23461e3856aa6140a1cab16bfdedd075c98e3c6cde"
+    }
+   ]
+  },
+  {
+   "id": "pm-chemworks.bone_and_acid_works",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-chemworks.bone_and_acid_works.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c528e1e891a7ed0da70869dc44e99c40ec808f83d5e93055e437133d4d5d88db",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-chemworks.bone_and_acid_works-32.webp",
+     "bytes": 1198,
+     "hash": "98655d53eaaa99fd74acf50012f585e04a2362fe6a48214a7b8790f72c2a1c68"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-chemworks.bone_and_acid_works-64.webp",
+     "bytes": 2694,
+     "hash": "484a85ae6724794be384d7a26e8a3e7e99de2e76d0759ecd4ef4722e3516e893"
+    }
+   ]
+  },
+  {
+   "id": "pm-chemworks.electrolysis",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-chemworks.electrolysis.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7cc546e7565d170cfe7ac3357c56f72ef3a7dc1e51649159ac55de397059047e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-chemworks.electrolysis-32.webp",
+     "bytes": 1156,
+     "hash": "1ba86ef3983fba922766f4d5f277138791a97966cb0d13f55f5ae41145a28ad7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-chemworks.electrolysis-64.webp",
+     "bytes": 2764,
+     "hash": "19f82f8bb034e98c7c8aef1ec2b6f2ccfe7ba87aa6a48240f03f7c9284ba5c76"
+    }
+   ]
+  },
+  {
+   "id": "pm-chemworks.superphosphate",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-chemworks.superphosphate.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1a2eca6bca5205ac7f01abbce2a0965764bd1094fd952029083384b4e137848b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-chemworks.superphosphate-32.webp",
+     "bytes": 1060,
+     "hash": "308a54b4aa5ab9c5d89e4d3c1167e1021dd7f7ed04459f81ce7100c634af772f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-chemworks.superphosphate-64.webp",
+     "bytes": 2254,
+     "hash": "2a5ca807cbb4e8e948d8d05fac812a7767eb4533bfb6deec504c29167c27d92a"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.blasted_galleries",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coalmine.blasted_galleries.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3a102826bd967a1d136ff5835a73a8737771c7f87841bea9d4e991a9fac4469f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.blasted_galleries-32.webp",
+     "bytes": 1120,
+     "hash": "bce70e0ab0565787235e4d7cba328abc21487d19f518e4be0cc6eaf33b90bed4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.blasted_galleries-64.webp",
+     "bytes": 2552,
+     "hash": "2c04fbbe9ad32c9b80850a3e851c41445c4e0c219c646c740a10d72ef60d4942"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.electric_cutters",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coalmine.electric_cutters.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1c69fca8a7972fc203ba9b5e77f608fb45b5499ded834a7a19a1c3bd8301dda5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.electric_cutters-32.webp",
+     "bytes": 1380,
+     "hash": "108fa3101e10892ffc368abd644121c7a01999c34353911e5c15ae8c934652a4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.electric_cutters-64.webp",
+     "bytes": 3350,
+     "hash": "1d4b13352ef18a86a9c15ef11ca01152e0d5a848a378d1189c4e61e9832b5a17"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.pick_and_basket",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coalmine.pick_and_basket.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0f9ecf4d32e67b194ee6a527c2517fb98bdf80bcb7ca94453dd9fbcec044eecb",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.pick_and_basket-32.webp",
+     "bytes": 1300,
+     "hash": "4c006f3d49f46db43145503bec02dea3663bec77cbbe154b27716e61bdcdecff"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.pick_and_basket-64.webp",
+     "bytes": 2980,
+     "hash": "a814012f56f6f64f6611b98dd6557ebdc44b7a0fd975d4e9d2b6bf55c7f9f456"
+    }
+   ]
+  },
+  {
+   "id": "pm-coalmine.steam_pumping",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coalmine.steam_pumping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f748cd758f6814500256366a426dbfab82057ee6136d7d5f6e99a8a112d25ec6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coalmine.steam_pumping-32.webp",
+     "bytes": 1250,
+     "hash": "9d867a1eea196972091fcb7dd08192c8a5799c095a1a94faa66c7e65c6c8e616"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coalmine.steam_pumping-64.webp",
+     "bytes": 3000,
+     "hash": "b53183dbd2a35d9da0e3dc1d4d72c28d790c7b5a49bdaf6f692606fbc514fc73"
+    }
+   ]
+  },
+  {
+   "id": "pm-coppermine.blasted_galleries",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coppermine.blasted_galleries.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d7bb7292732a515c35a1009fe108025dd009011db21d6d2ba4e2182e7ec66dc7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coppermine.blasted_galleries-32.webp",
+     "bytes": 1138,
+     "hash": "a171d3b63e904ca6d4358618a6cf163ff160388a533d28b3523eeff121eeadc2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coppermine.blasted_galleries-64.webp",
+     "bytes": 2616,
+     "hash": "aef4fb17bc0d17084f14bdeee70aaaf8e6ad97bfe3c38d962c709da87424883e"
+    }
+   ]
+  },
+  {
+   "id": "pm-coppermine.pick_and_basket",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coppermine.pick_and_basket.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8d8960db067604ed0cd1f7e879862fe6535219c56262147c2a038d72087097d8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coppermine.pick_and_basket-32.webp",
+     "bytes": 1270,
+     "hash": "fa6debd90a04cb507ca9f4d3b421f9fb78290aa0236db09618d605f34fd0eca5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coppermine.pick_and_basket-64.webp",
+     "bytes": 3082,
+     "hash": "b5dfeaeb14e7a93747d1e8115b16d72f3db2a02a49efbca02961d67ac8cfdf5b"
+    }
+   ]
+  },
+  {
+   "id": "pm-coppermine.steam_pumping",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-coppermine.steam_pumping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "89125698fbbd8e3103e79e13efe069598225a8a5ec2d3ad7bd23d3352a5b6d7e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-coppermine.steam_pumping-32.webp",
+     "bytes": 1324,
+     "hash": "d61fd3968bee4b1e6353a0c72af5e2ad1fef2127a518324e3aa774fcc7ac6c10"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-coppermine.steam_pumping-64.webp",
+     "bytes": 3020,
+     "hash": "d9ceb0c10286c5943fdf474ba1fef52c2d91419b9b98b7e4e6ff46771ea0e0b3"
+    }
+   ]
+  },
+  {
+   "id": "pm-cottonp.ginned_bales",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cottonp.ginned_bales.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "86377e4d2f2592e5b33059a7b1b78df1107866f70e53ed7390bc00e1fe3989dd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.ginned_bales-32.webp",
+     "bytes": 1162,
+     "hash": "eb9656c62ba24a55759fb7037f8e9f4286d1ef9fc6353e37ed832ab32a897a9f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.ginned_bales-64.webp",
+     "bytes": 2600,
+     "hash": "91555a3a58a3f53bbab37d4965ac70a4bc9879e4ad06871d704cf268275614e8"
+    }
+   ]
+  },
+  {
+   "id": "pm-cottonp.hand_picked_rows",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cottonp.hand_picked_rows.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c165cd68eb9fb53f4de4a4ac9aad6fada341bd4357b3b6482cbae1bd6f126db0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.hand_picked_rows-32.webp",
+     "bytes": 1156,
+     "hash": "a343c7d64bb873ebbbfc8a25d57ad0ab0577046c83cd38241ba4f444885332e1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.hand_picked_rows-64.webp",
+     "bytes": 2584,
+     "hash": "0f46503fcdd75444db9da5b43100ac104692bee7d1cad9793ea44dc86ad3a03c"
+    }
+   ]
+  },
+  {
+   "id": "pm-cottonp.steam_gin_and_fertiliser",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-cottonp.steam_gin_and_fertiliser.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "2e1843d28e4719ef9767f2dde85bba8b4a6809b32c9b5108710cec0bd38c34fa",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-cottonp.steam_gin_and_fertiliser-32.webp",
+     "bytes": 1184,
+     "hash": "3f60d937832a276514b3e33b9dbdce425cf80d3219c89df7d18903ef2a5168d7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-cottonp.steam_gin_and_fertiliser-64.webp",
+     "bytes": 2738,
+     "hash": "22d805cb733ccb83cc99eb2e279f874c164b84bf83447742226d2fc6519d7754"
+    }
+   ]
+  },
+  {
+   "id": "pm-derrick.cable_tool_well",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-derrick.cable_tool_well.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "597b5560c834b49b4de59939a9ccc9458a6326aaeb9a7e7cf3e804454db99931",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-derrick.cable_tool_well-32.webp",
+     "bytes": 1294,
+     "hash": "1cdf1669ae0f67bdec4c2671b8a0722c0158a2024d8a322eff1b053d71926901"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-derrick.cable_tool_well-64.webp",
+     "bytes": 3194,
+     "hash": "b5181de178929427a22e9b899084072ff2fb01bfb8b025b67629586afd779584"
+    }
+   ]
+  },
+  {
+   "id": "pm-derrick.rotary_drilling_and_pipes",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-derrick.rotary_drilling_and_pipes.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bffc9f946574fa0a05874a124d9fe22d120c8c0a5c285f4d8602e0efaf018702",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-derrick.rotary_drilling_and_pipes-32.webp",
+     "bytes": 1232,
+     "hash": "8b1373897fc5aa15987a0edd42400bf88b8419304a17e39460c7cd11c70a4875"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-derrick.rotary_drilling_and_pipes-64.webp",
+     "bytes": 2688,
+     "hash": "3d1de985e43198c4db15c9e07153beaf6e1ef14085332505e17bcaf79b64f04d"
+    }
+   ]
+  },
+  {
+   "id": "pm-electrical.lamps_and_wire",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-electrical.lamps_and_wire.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4d1107b00c15a2e6bf1eea4f3de1cab9b80ce5cabf575eb9c274c4c138c325a1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-electrical.lamps_and_wire-32.webp",
+     "bytes": 1066,
+     "hash": "c46c2a0cfcec8f1452a2a2c68732142b07edc40b94315a35c865c4224715a20d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-electrical.lamps_and_wire-64.webp",
+     "bytes": 2440,
+     "hash": "7f1ecb8269977a2da0dbf0bca79b9657a33ff0feffc4f2128209b72350584311"
+    }
+   ]
+  },
+  {
+   "id": "pm-electrical.motors_and_apparatus",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-electrical.motors_and_apparatus.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1184d8d4d72a60270afd8dbbe1d27040b6509d059cddd00a8970bc2dc407c21d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-electrical.motors_and_apparatus-32.webp",
+     "bytes": 1322,
+     "hash": "984e444e5d66d56d160229adb819b77eacf17e9eb866253334984aeaeef22084"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-electrical.motors_and_apparatus-64.webp",
+     "bytes": 3110,
+     "hash": "92e64a7db8ac20e558aa2ee6667a2d625b02cef091fef1b45e56cc0679246350"
+    }
+   ]
+  },
+  {
+   "id": "pm-explosives.blasting_oil",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-explosives.blasting_oil.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "67c0cbdf7971b4a7646930b9c80328ac4d3476a375f4e5b0fa65c3ddff0dda8f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-explosives.blasting_oil-32.webp",
+     "bytes": 992,
+     "hash": "f614df269af798f923a4df4ea77d437f574f2c065ffdf4fe7cc92bbce75a66d4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-explosives.blasting_oil-64.webp",
+     "bytes": 2064,
+     "hash": "1faeb7d3d2ced827f8c1112201a83e19bfffd2186bf235a3c484d0db2342714a"
+    }
+   ]
+  },
+  {
+   "id": "pm-explosives.smokeless_powders",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-explosives.smokeless_powders.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e0fd0334d71eb93e557ad8e2ead84e94960fa2b343f06b444768ab879cafe751",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-explosives.smokeless_powders-32.webp",
+     "bytes": 982,
+     "hash": "c59694285f455a38318dc176b3b733b49fc8b8d5555452ce2b6585f6e74834f3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-explosives.smokeless_powders-64.webp",
+     "bytes": 1992,
+     "hash": "25d488e8b9f5d129af06eea40fea2c4383a5dbacdecab5ecc803dba2a893a81c"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.beet_rows_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.beet_rows_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "00e96423d540464a85b34b952a524629a966cf1105272aec36a219833bd2a21a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.beet_rows_new-32.webp",
+     "bytes": 1260,
+     "hash": "39d4f70f27d7170bf65d1d33f4ccfdc9e4ac9cd64d2c2972ffca0893708e040c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.beet_rows_new-64.webp",
+     "bytes": 2988,
+     "hash": "b3f657d4e4d2840039caa3f5a6ce91ab252948285f4906a949b51b2eca591310"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.crop_rotation",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.crop_rotation.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "858af5676c1d1e3e22ea99b8af866dc5efc3e9106491f1edd60a93c3951ae6d5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.crop_rotation-32.webp",
+     "bytes": 1512,
+     "hash": "9018015d71d761539260a5821721eb0f173779f20b8bba07fea3528f467607a2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.crop_rotation-64.webp",
+     "bytes": 3810,
+     "hash": "cdee54f38fd3bbf562c1fcf28c0a7486a1d2f82cf9cd58c48c50ed1894c51f1e"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.horse_machinery_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.horse_machinery_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "2f01fd247f784cc28e7462088529ed58c97fb0707ccdef669821ad6688f252e6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.horse_machinery_new-32.webp",
+     "bytes": 1390,
+     "hash": "04fb51a85eeea782f4a30d1d6c19a588d36abf726085674a44bb5725e0128b0a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.horse_machinery_new-64.webp",
+     "bytes": 3570,
+     "hash": "28a2a9546da04555e7a742bf9e05bf6353e3576b2a301b7ce0512eb8c4200ee3"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.machine_estate",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.machine_estate.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "27dfb7b773f9a9781f8aa147aae35b5c17f6b72ca094f0b08ac0efbed4c9679f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.machine_estate-32.webp",
+     "bytes": 1122,
+     "hash": "ae9689874be62aaa6ddbc62c9789828becca9898d425927c3009cc4f07990653"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.machine_estate-64.webp",
+     "bytes": 2504,
+     "hash": "91097a07eec9dfc95646b44cc0ea0f36d9c8287d909b09c73098bd7d17914ebe"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.manured_fields",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.manured_fields.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9cba1a8ef9acbac390df50182b9bfd993b28d87afaba4ad9b5ab5e153fc0185a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.manured_fields-32.webp",
+     "bytes": 1264,
+     "hash": "20a4bdd10bff55a6361b6ec24da5b5da17dcdf1deeb149e1661e2a05869be5e8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.manured_fields-64.webp",
+     "bytes": 3112,
+     "hash": "339ee950cbe005bc8c531d8febecdb4edb350bf26a75fc7b541fee7e6e3e55e5"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.open_fields",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.open_fields.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3156bb14a76ea7171fd5ba0e8248bc4a71c39a77bf7f69ecd1871fec73d1cdc7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.open_fields-32.webp",
+     "bytes": 1220,
+     "hash": "b548c5c3430e942e270dda1a9fc1581e8d14a7a2be6b6d414714cd50264fe2c5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.open_fields-64.webp",
+     "bytes": 3010,
+     "hash": "5979b53e66cafe837445deb52c01ee618559760bead85600390fd95272374588"
+    }
+   ]
+  },
+  {
+   "id": "pm-farm.steam_threshing_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-farm.steam_threshing_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "11115e708cedc375a6769a7eb2fc3a6c76c69e72bac2f3b1575aa3902ff89013",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-farm.steam_threshing_new-32.webp",
+     "bytes": 1236,
+     "hash": "8a7f624a87dd70646f840d8a84721ee5bd327a01e16375eaa9d2977b8d99bbba"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-farm.steam_threshing_new-64.webp",
+     "bytes": 3144,
+     "hash": "5df2b89f6bd09665067e1752119a0c200aaafa80a4899ea7acab3fefef3c12ee"
+    }
+   ]
+  },
+  {
+   "id": "pm-fishery.larger_decked_boats",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-fishery.larger_decked_boats.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c0822f1556c77c1e4dab260654a880721535ae20d226b93e2f0cb8e0c64d6690",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-fishery.larger_decked_boats-32.webp",
+     "bytes": 1154,
+     "hash": "818e2a0d2890383b2b43c0e15d36d46e00be2cce36e2702cf0a7d5c5267fbd55"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-fishery.larger_decked_boats-64.webp",
+     "bytes": 2712,
+     "hash": "c513ea0398dfd408bf6ba06c2c47995690907e18e1d52cbb974df54623bbca70"
+    }
+   ]
+  },
+  {
+   "id": "pm-fishery.sail_boats",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-fishery.sail_boats.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "613ae53909501975f658dfa8fd72df9035b9cc693687ce464c4b024f49036b8b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-fishery.sail_boats-32.webp",
+     "bytes": 1218,
+     "hash": "eac252c8dbc9de25e75dc0b2f5531a5a8f0f70fc2f386ac5a1dfbe8f2561d10c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-fishery.sail_boats-64.webp",
+     "bytes": 2810,
+     "hash": "200c6854eb8e90716a7b77675035e6ae1844eacaf18359b984f8987a478d3a9f"
+    }
+   ]
+  },
+  {
+   "id": "pm-fishery.steam_trawlers",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-fishery.steam_trawlers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "cbf99a0d52db1b0a101d652da4fdb666b3277dc0dc225e398188486e581fab29",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-fishery.steam_trawlers-32.webp",
+     "bytes": 1210,
+     "hash": "ad3f159ba18dd7275d454c7a2923bc00c41ffb58c428bd3b22b8dfcdbdcee107"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-fishery.steam_trawlers-64.webp",
+     "bytes": 2894,
+     "hash": "0555c4d6bd58f7cbfc57f0450686d5a31c89dfc0ddfc51b0d599215415106531"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.cabinet_makers_fine",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-furniture.cabinet_makers_fine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5c461c454a50d26ace21256350f8da4e4ab91ec0b329e9f330c70008021012bf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.cabinet_makers_fine-32.webp",
+     "bytes": 1072,
+     "hash": "807ec4e8008ed55b3601a7e9c924d631476bb606c970bb132703db2bd5b259a8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.cabinet_makers_fine-64.webp",
+     "bytes": 2700,
+     "hash": "37a625d9bcc444acdf1f231e1913b72347409946b59d9b032e690798ad37a60b"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.joiners_benches",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-furniture.joiners_benches.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "37abed891d80b247ba362ef7199329225212514a343f35235c124ca716b36b19",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.joiners_benches-32.webp",
+     "bytes": 1294,
+     "hash": "b4860e9fcace73e5d54117a1858125f55287b8cb814ed9a3efd2be41bb49eaf7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.joiners_benches-64.webp",
+     "bytes": 3078,
+     "hash": "70b768c524cdb14d418bdaa802275314a6ab0c740d1d11e3ff310e3cd45b5fcc"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.machine_made_sets",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-furniture.machine_made_sets.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0e949d0f157388e3c818610f5ddcbbaec4c073e05bda2d04e0e8db818f7bae71",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.machine_made_sets-32.webp",
+     "bytes": 1214,
+     "hash": "690897850bac909a326663f5e8393a1d33af73974145e15c03a3283a65eaf214"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.machine_made_sets-64.webp",
+     "bytes": 3004,
+     "hash": "1d5262f350b0307bbd67910f6dab1b88f9dd4c22ecb1474d61e35fec3bfdeb47"
+    }
+   ]
+  },
+  {
+   "id": "pm-furniture.steam_saws_and_lathes",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-furniture.steam_saws_and_lathes.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "eb8efc6ccba129a5b428382b4222d641962785bee77ed6bf6e22100060287af0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-furniture.steam_saws_and_lathes-32.webp",
+     "bytes": 1122,
+     "hash": "1db6ed64e9c8001b16ee2fde1382c1c72fc10cb788af9ca8f50c1768a329d69c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-furniture.steam_saws_and_lathes-64.webp",
+     "bytes": 2472,
+     "hash": "ebb0f9ecfec4438f68e6ccb8c692bee7ccf821c4779839076f6d738571c2fce5"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.cutting_room_and_steam",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-garment.cutting_room_and_steam.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "88ced0ece278e7ca9693350f4341e7dd478394075710042d9356e85dc12afa90",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.cutting_room_and_steam-32.webp",
+     "bytes": 1218,
+     "hash": "72eb3da982895ff91ba006c7f26cf425ab5623aded486194008d10c2ab7981b0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.cutting_room_and_steam-64.webp",
+     "bytes": 2882,
+     "hash": "32648573e63eb1f85b30132ca0c0cb831c0b0ee63f588e9e7c0bb0e7ea2fed41"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.sewing_rooms",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-garment.sewing_rooms.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1a89f948bbbac2b7de6fbcf8879c8e625303a3e8c156535b5e1c4ecd4d5f265b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.sewing_rooms-32.webp",
+     "bytes": 1510,
+     "hash": "dd0a54041817b25c83340803ffc207e588c431d355749d8b7593485f5312bcf8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.sewing_rooms-64.webp",
+     "bytes": 4058,
+     "hash": "81f8cc88c82d41aae271a5c504a5457f9e67bc30b0f93db8ab3bd45bc7615458"
+    }
+   ]
+  },
+  {
+   "id": "pm-garment.small_engine_workshop",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-garment.small_engine_workshop.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "de2c3f0d39e3c2aad5e790f61f243baf5a60eafa42ef65f2b03592dacef81d48",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-garment.small_engine_workshop-32.webp",
+     "bytes": 1400,
+     "hash": "e927b559f04061f88a8c6a3f608eba6da750aa5621f9c1b64a0a5a5da96c5a73"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-garment.small_engine_workshop-64.webp",
+     "bytes": 3470,
+     "hash": "5ab549af1688d406822eab8d4f4f4ff9af5b28332cc406cdb94683b5e5042961"
+    }
+   ]
+  },
+  {
+   "id": "pm-gasworks.coal_gas_retorts",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-gasworks.coal_gas_retorts.png",
+   "sourceSize": [
+    2172,
+    724
+   ],
+   "sourceHash": "e9e0d9ecb483840766a293f187fbc05cb2a16de4b5b011ee7921cc0f42efd436",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 11,
+     "file": "pmicons/pm-gasworks.coal_gas_retorts-32.webp",
+     "bytes": 556,
+     "hash": "280a9a2ecf734cf999efc7dd132e6b7375f6d4910ebd245346399cf6c922a7d7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 21,
+     "file": "pmicons/pm-gasworks.coal_gas_retorts-64.webp",
+     "bytes": 1094,
+     "hash": "2a003993195aee02645194fce04e86a9935bde67dc2167bfa90a5780d8a76ea6"
+    }
+   ]
+  },
+  {
+   "id": "pm-gasworks.regenerative_retorts",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-gasworks.regenerative_retorts.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "198d6e82bcbcb99c545360b26b99781142849786dd47c82f9b54816b455330ee",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-gasworks.regenerative_retorts-32.webp",
+     "bytes": 1192,
+     "hash": "9b6844a0d9d1144d141d0a27af6fad4422176aa342b2614e0938530da5b52646"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-gasworks.regenerative_retorts-64.webp",
+     "bytes": 2846,
+     "hash": "0b4fc1b5a9b02e212a1717b063cd66c553b24b3be6198d34611f872b5c76a4d3"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.blown_glass",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-glasshouse.blown_glass.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9c07a5311b1b53338666d7affdbcac2f106d4f6895bbc57f410b6eedec50bf18",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.blown_glass-32.webp",
+     "bytes": 880,
+     "hash": "1bb9eeeb746655bd9503c4a920cc95a57b75e41f09221250fcc40ad414a032f4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.blown_glass-64.webp",
+     "bytes": 1714,
+     "hash": "912443d12da9a39330962e0b1c2d8d7c0e1ba75f44e7998b72f994a98bc8bccc"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.gas_tank_furnace",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-glasshouse.gas_tank_furnace.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "757e936e8605ced4e816001c872dbe2de83cf36d467caa7bd8c7100cdf878414",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.gas_tank_furnace-32.webp",
+     "bytes": 1118,
+     "hash": "e2eda46a491052f55f04e25f6fb9452848c8b8f838a3b9fe5153c00eb2991609"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.gas_tank_furnace-64.webp",
+     "bytes": 2600,
+     "hash": "fb510b419ef0421a723f5bc6e110666a05932825871408e82da39e53ceb1cebc"
+    }
+   ]
+  },
+  {
+   "id": "pm-glasshouse.pressed_and_cast_glass",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-glasshouse.pressed_and_cast_glass.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ddf6e35e896a8a2a321eac0671cab69cf9f7495e6d9cbfa765a1ea1605234ff2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-glasshouse.pressed_and_cast_glass-32.webp",
+     "bytes": 1232,
+     "hash": "2c9f05aa39fa525f81dc3150825397ddc3aefb48a571aa38edc5caf41567ba03"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-glasshouse.pressed_and_cast_glass-64.webp",
+     "bytes": 2826,
+     "hash": "e53e1e2e86ea69035fe585022ce21fb32b58d4f40e2a2de619d78787322a6fd4"
+    }
+   ]
+  },
+  {
+   "id": "pm-goldmine.chemical_extraction",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-goldmine.chemical_extraction.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6ed82b150ffdf16de05f41676eb70013ffdcb80e1ad15af03648897ed7dc4b0b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-goldmine.chemical_extraction-32.webp",
+     "bytes": 1142,
+     "hash": "77c24519d418ec61614d43862cb20bdf1eda0b3ac8c3cf0c3f1333695df9ef40"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-goldmine.chemical_extraction-64.webp",
+     "bytes": 2702,
+     "hash": "10721b7cb4af573502b72db5916b2e88f97d8a9849e7aae5aa8b53e8e3c43a7b"
+    }
+   ]
+  },
+  {
+   "id": "pm-goldmine.deep_lode_and_stamp_mill",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-goldmine.deep_lode_and_stamp_mill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0a0cff87f9e6c9efaa19bfd864a20ecbc60bdd4b6513e159c2be40756b182d2d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-goldmine.deep_lode_and_stamp_mill-32.webp",
+     "bytes": 1360,
+     "hash": "807cab9ad71548792cb1266529dce64a58e000e70ccfb7165bc26a4911e0e896"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-goldmine.deep_lode_and_stamp_mill-64.webp",
+     "bytes": 3460,
+     "hash": "60aace88c7daac372fe6e65ac8feadaa0577ad38430cbc353b5d08273e2a1098"
+    }
+   ]
+  },
+  {
+   "id": "pm-goldmine.hydraulic_sluicing",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-goldmine.hydraulic_sluicing.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e41553849f9eb9474f0726d96fc1dc853acde8b70c5004bd13ed11b9ec69dc13",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-goldmine.hydraulic_sluicing-32.webp",
+     "bytes": 1018,
+     "hash": "28603811955f3720c6aa341096fa44fd248b73f852a119e54246f6d11ab61021"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-goldmine.hydraulic_sluicing-64.webp",
+     "bytes": 2250,
+     "hash": "87d0725ec194655e37e6e91a37c6374ad6807ce2f554ed7168195dbea182392d"
+    }
+   ]
+  },
+  {
+   "id": "pm-goldmine.placer_panning",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-goldmine.placer_panning.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f224ca726990e42e7e1a1fc802fee356ad6d7bdf610c43656a429155e855eea9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-goldmine.placer_panning-32.webp",
+     "bytes": 1112,
+     "hash": "36bd4cfe04850f968b9fb537587ca781d47ca6a79ec3eac6f128340cb9fd05fe"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-goldmine.placer_panning-64.webp",
+     "bytes": 2738,
+     "hash": "4d96f4b2cb5c663aaae022679a6194c352da49680a873cdb61d22251a6644093"
+    }
+   ]
+  },
+  {
+   "id": "pm-ironmine.blasted_galleries",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-ironmine.blasted_galleries.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9b6b4ac40df4f3e7dcd62734c742820f1f786f49fc595dfb9602695bd0ad3977",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-ironmine.blasted_galleries-32.webp",
+     "bytes": 1168,
+     "hash": "2afc3130859c1fbe516098f10546d0d01c88a0dacceced3081f6e3e264e12798"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-ironmine.blasted_galleries-64.webp",
+     "bytes": 2852,
+     "hash": "2368e7f7233df19d58bbce0fe601b7a48ddc030702ba1b8d00e7d864c6264a9b"
+    }
+   ]
+  },
+  {
+   "id": "pm-ironmine.electric_drills",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-ironmine.electric_drills.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4430f18152c6b2a318c0febf007261dbb291c3167da313218cf72ce983999cc9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-ironmine.electric_drills-32.webp",
+     "bytes": 1228,
+     "hash": "285d6a4c8a0c3188db2c702db18836ddf5be2de5e19696bb8a8409349ec5f0ef"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-ironmine.electric_drills-64.webp",
+     "bytes": 2758,
+     "hash": "620eb53397cbea3f0b1585f2b0e560693d657da189ccc38c1d2480552d64d5ec"
+    }
+   ]
+  },
+  {
+   "id": "pm-ironmine.pick_and_basket",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-ironmine.pick_and_basket.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b94b47bf8bb091237da1adf0632007cdd19dd7a8527f8e4b5f1217c68d0d2705",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-ironmine.pick_and_basket-32.webp",
+     "bytes": 1270,
+     "hash": "f559792be96885c7c010c36aee942239976d61d15730656345647995a8f6fd86"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-ironmine.pick_and_basket-64.webp",
+     "bytes": 3034,
+     "hash": "d9ec662fea45cb3f1899ed271213de1b6ddb8b5b1f4b75fa4f0683564c895810"
+    }
+   ]
+  },
+  {
+   "id": "pm-ironmine.steam_pumping",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-ironmine.steam_pumping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5d0b56658d7204ec59dc8d0ceefc42bef8cff00b6cf2b9d0c12f2602d6071cf9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-ironmine.steam_pumping-32.webp",
+     "bytes": 1254,
+     "hash": "2d75cfe1477da6692a9cdc1fd1e66559ccd8660f8075ef4cc81d51c73d753f9d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-ironmine.steam_pumping-64.webp",
+     "bytes": 2782,
+     "hash": "343a076a7b8a1e2e8efc70d0df3b4c2cc1bf39054d843f385125890345a13c22"
+    }
+   ]
+  },
+  {
+   "id": "pm-machineworks.electric_shop",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-machineworks.electric_shop.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "81b3e71594f4bfb21911b67d48197022d59f759a8e647b57738efd788b8b482a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-machineworks.electric_shop-32.webp",
+     "bytes": 1028,
+     "hash": "21fc866134d0a65c63e74742a8ea1944e1a22e8619dcbbd19ad3a89b39078dc5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-machineworks.electric_shop-64.webp",
+     "bytes": 2114,
+     "hash": "c1283051fdac4af1ca92afd4af5a1d095b5ec8e35d12fe60afa8f555ce6125c1"
+    }
+   ]
+  },
+  {
+   "id": "pm-machineworks.engine_shop",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-machineworks.engine_shop.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0a8a9e0cd7cbb232adeb5e9a106a0f3471b472e5d66400938bb037f32a6a93dd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-machineworks.engine_shop-32.webp",
+     "bytes": 1286,
+     "hash": "113853acb6fc7d931c4aae33a777a2695a5b56058c93534d3c46340799bd1575"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-machineworks.engine_shop-64.webp",
+     "bytes": 2982,
+     "hash": "d1d429141798b4ae072b3f1be0245e7f0de3363d1cbdc0f843ae6854227709b5"
+    }
+   ]
+  },
+  {
+   "id": "pm-machineworks.jig_and_gauge_parts",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-machineworks.jig_and_gauge_parts.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5523915a80dda8ec0b0ed1d9f924f279432d6b6f74d1bada5b98f6586cf56313",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-machineworks.jig_and_gauge_parts-32.webp",
+     "bytes": 1400,
+     "hash": "3ee32a540b3ac48c2451a59583014b437c1dcbb7b6a4ce7f8a1413e1edda76c1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-machineworks.jig_and_gauge_parts-64.webp",
+     "bytes": 3768,
+     "hash": "2a6ca269e6fc80320ca21a6d7218b75ad7f090fc935f0ceebee94faf216a9ad8"
+    }
+   ]
+  },
+  {
+   "id": "pm-motorworks.coach_built_motorcars",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-motorworks.coach_built_motorcars.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "902c6788907de29aa934badd4828b87544daa872d826df1c1f757e898e78232c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-motorworks.coach_built_motorcars-32.webp",
+     "bytes": 1274,
+     "hash": "1e0d33b8a65ced54e795772ae0a473b221bdec04a7a4578c4253662ab929294d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-motorworks.coach_built_motorcars-64.webp",
+     "bytes": 3132,
+     "hash": "b310090fffe3822b7e1d3f8cb7bbc76bbe09ec3c126f0ed7ec321417876db862"
+    }
+   ]
+  },
+  {
+   "id": "pm-motorworks.safety_bicycles",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-motorworks.safety_bicycles.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "f7e61901dbcdb56c174aaabe4ee6e15a90d61ee062f514250c78587b367612d0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 21,
+     "file": "pmicons/pm-motorworks.safety_bicycles-32.webp",
+     "bytes": 1164,
+     "hash": "736fa7c0122066af44526cc9e82b0a48b800e823717f89c47d0681f21bb5196a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 43,
+     "file": "pmicons/pm-motorworks.safety_bicycles-64.webp",
+     "bytes": 3030,
+     "hash": "54c6eec120f6796f89e393d22b14653fa5b7cbc23611ce4811c9b0cce92a2654"
+    }
+   ]
+  },
+  {
+   "id": "pm-motorworks.standard_parts_assembly",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-motorworks.standard_parts_assembly.png",
+   "sourceSize": [
+    1312,
+    1199
+   ],
+   "sourceHash": "77953873d0bf89c10383e2c3bf081b6547c3c2f44114d7e06f220d1b88a3ce35",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 29,
+     "file": "pmicons/pm-motorworks.standard_parts_assembly-32.webp",
+     "bytes": 1138,
+     "hash": "228017f54a07f4aaccd3e91242f2c782d4fb0cbfd65287088c7ea4f946af3467"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 58,
+     "file": "pmicons/pm-motorworks.standard_parts_assembly-64.webp",
+     "bytes": 2680,
+     "hash": "ade6ba5df7832ba51e7ab6fc4c6a571a47734b97a50aa5001c127a641f53e18a"
+    }
+   ]
+  },
+  {
+   "id": "pm-papermill.rag_paper",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-papermill.rag_paper.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6daf54dcff4948ecc66066f7bc7c4795fa05f411e00610a22779c62cbce41e2a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-papermill.rag_paper-32.webp",
+     "bytes": 1154,
+     "hash": "a6bcad70bca4b43729613e38fe02592034375c168c6cb079a1c3b407b90a0e6c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-papermill.rag_paper-64.webp",
+     "bytes": 2552,
+     "hash": "c56a39688f7c28578fc1093bbd8e74daa055728ad59bbc47772e342ca088f2d6"
+    }
+   ]
+  },
+  {
+   "id": "pm-papermill.wood_pulp",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-papermill.wood_pulp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3a36d2386706f3098c0f4771598359c5904a73b27a4dee33c9181e7e9691a0c1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-papermill.wood_pulp-32.webp",
+     "bytes": 1096,
+     "hash": "769c02e35b7a489bf076fbb205bcf11fbffdc7940cb1150e33fead7ee3f5b240"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-papermill.wood_pulp-64.webp",
+     "bytes": 2466,
+     "hash": "46a0a55319595ff77e72fcf9cf3362cbb5cb4fd63aed01350efc3e6f53ea390e"
+    }
+   ]
+  },
+  {
+   "id": "pm-port.deep_water_docks",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-port.deep_water_docks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d33b9a6dec991f6ccba775e3f83fb332d0f2365f80475ad214957a9ed67f70f9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.deep_water_docks-32.webp",
+     "bytes": 1342,
+     "hash": "4e776d911f12b2dd4df51ddccc282f3b38da988adb62954b1333e75588830421"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.deep_water_docks-64.webp",
+     "bytes": 3486,
+     "hash": "7d738164297729077d9d47884d276b14aaaf449f618f0900e381a764c678c0b6"
+    }
+   ]
+  },
+  {
+   "id": "pm-port.sailing_quays",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-port.sailing_quays.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d56e36de3c71f0a8cb84ecd8fd330fd8ef692624b08e9ff6ce5c2b71bd3f73c1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.sailing_quays-32.webp",
+     "bytes": 1292,
+     "hash": "6da98a6757bb7a8ec97431b90c79c0ef73afd5231feceede8e95914ccd0afa9e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.sailing_quays-64.webp",
+     "bytes": 3040,
+     "hash": "ef70c90755d8d3f324048bb4981781bd5c60a4dbfa5ce85bbec5767e0cab63f1"
+    }
+   ]
+  },
+  {
+   "id": "pm-port.steam_berths",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-port.steam_berths.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e69d2ad638a2385b8a4c185c812665b39bc23ff709bd858bc31d0f81b1b304bc",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.steam_berths-32.webp",
+     "bytes": 1164,
+     "hash": "569f1bb8d4867865e97847258d6e8cf97ff57fb69aaa590c15ff083430395e68"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.steam_berths-64.webp",
+     "bytes": 2668,
+     "hash": "13c9c1c692af8b7992bb509728cee7f2358c9717057998fd31a53e90468907b7"
+    }
+   ]
+  },
+  {
+   "id": "pm-port.steel_liners_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-port.steel_liners_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7346918054e3e63806bad9f76fb08370e32060c4324394cccb339dbdef42f741",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-port.steel_liners_new-32.webp",
+     "bytes": 1116,
+     "hash": "009ba7335dfbb04cb9297109762c1500848848c0ac8a70dc0c7854f9545f8924"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-port.steel_liners_new-64.webp",
+     "bytes": 2384,
+     "hash": "206e48a4a9d6038b68a1fb4e194f078255cb41f2991b142f2e34aec4e6020376"
+    }
+   ]
+  },
+  {
+   "id": "pm-potfarm.manured",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-potfarm.manured.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c249db031d9b881c068f705cc084b258626b2a6bd3ec20552cee9be387aaa4a8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-potfarm.manured-32.webp",
+     "bytes": 1292,
+     "hash": "d0f5b3d9d8aa64f511bfa10210873e54a2123144d1bcf6764b3c86cb95fd8a9f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-potfarm.manured-64.webp",
+     "bytes": 3134,
+     "hash": "8d7ac591e7ca018d9febc2b1ad70858b4f16d9b793d28fcb763ab839084ea494"
+    }
+   ]
+  },
+  {
+   "id": "pm-potfarm.potato_plots",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-potfarm.potato_plots.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d49ff625169d37f1fddf82e9c1cc192996d663c3e6b1bc8360ef89fea6e4b32c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-potfarm.potato_plots-32.webp",
+     "bytes": 1178,
+     "hash": "71c6a6afe4486d84656d5469f723cf4f5aa1ec005f051c38aaee3b70f06a658f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-potfarm.potato_plots-64.webp",
+     "bytes": 2644,
+     "hash": "93d4652e6f2a06a1417003680e572167bf1669d4d6ea7c6eed34b4d65519e78c"
+    }
+   ]
+  },
+  {
+   "id": "pm-pottery.bottle_kilns",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-pottery.bottle_kilns.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d97a8087a4bb03dc3eafce40794ee130d8b5be5d5adf700a08c1fe5dbba9baa4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-pottery.bottle_kilns-32.webp",
+     "bytes": 968,
+     "hash": "bd52c6f8cef8671973ea1edae729da2ac7706157248df93f3f3f20d2c4c1e89e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-pottery.bottle_kilns-64.webp",
+     "bytes": 1946,
+     "hash": "686df8eef179a5860540cf081da6e732cc1c142fb102269d7eb83cc8591ad41f"
+    }
+   ]
+  },
+  {
+   "id": "pm-pottery.steam_slip_and_jiggers",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-pottery.steam_slip_and_jiggers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e0032b91a35e4e29b305297668365d9cd5d5564ded79ad44d24da607062adeee",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-pottery.steam_slip_and_jiggers-32.webp",
+     "bytes": 1300,
+     "hash": "f43fe505d380717112bcfca50faee6001948c081c7b2631547765823c7c979e4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-pottery.steam_slip_and_jiggers-64.webp",
+     "bytes": 3144,
+     "hash": "6329f573ce42019947bdf207f18cbfcfd2e152cf3f3a693ea03205fab808d60e"
+    }
+   ]
+  },
+  {
+   "id": "pm-powerstation.coal_dynamos",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-powerstation.coal_dynamos.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b99f7a91918800a46da2b4e60c75ecef5f72c9f3a7cee0bd8d1da9d0580d448f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-powerstation.coal_dynamos-32.webp",
+     "bytes": 1324,
+     "hash": "3089e95027792ff292aedc6361a94b1cbc34bc9ab68324e639221ba830b96e7b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-powerstation.coal_dynamos-64.webp",
+     "bytes": 3136,
+     "hash": "b1da32c6bdf1b9a73f240233e8099bc8f0b2d6cdbff382188c0fd463beb3ed1e"
+    }
+   ]
+  },
+  {
+   "id": "pm-powerstation.steam_turbines",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-powerstation.steam_turbines.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "23d1505e0408e0484631d80d7530b122415e0272cc84898a82f87453e8645056",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-powerstation.steam_turbines-32.webp",
+     "bytes": 1036,
+     "hash": "9a58684b78b624812a8ce1352089e176032827ab9fe457201568c3c189d1410e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-powerstation.steam_turbines-64.webp",
+     "bytes": 2192,
+     "hash": "113530d3793b393d2dfabb5fe4eec87961967dd614df0d5df851e5655216fe6e"
+    }
+   ]
+  },
+  {
+   "id": "pm-powerstation.water_turbines_river_sites",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-powerstation.water_turbines_river_sites.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f54a63ff6722be401a87f4044e1b9faa62a73526a6342abd0ddcfbffd51e3831",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-powerstation.water_turbines_river_sites-32.webp",
+     "bytes": 1456,
+     "hash": "6f122c8b77abcbf4e973b6b407084e5ee9c19d31bda7748751d7d7b6e2759035"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-powerstation.water_turbines_river_sites-64.webp",
+     "bytes": 3816,
+     "hash": "17bf5f65b2cc5e4b260e78bf1d292df539c62e6f2c7cb4f746c904f544fde432"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.heavy_trains",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-railway.heavy_trains.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "890c64b8f4a6151825e5680cb3ebacdf0d2781615c87077480339bc9242032bc",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.heavy_trains-32.webp",
+     "bytes": 1242,
+     "hash": "592043e819066ff813dcc7e6d9400ecb971f8e5c1259ab6fbe91787c2f674300"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.heavy_trains-64.webp",
+     "bytes": 2984,
+     "hash": "355cb3a69b5b320bfd5fc869498f699658307f2317baf168e4f12f3a28b4946f"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.iron_rails",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-railway.iron_rails.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7c6031ebed25aba282afa1a9697523b50ebb12760dccf5b1e307e50a3f022907",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.iron_rails-32.webp",
+     "bytes": 1032,
+     "hash": "236c4949ae7dee02555febf4e84f625a6c5c90efc0480a259c08bc04be4e0454"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.iron_rails-64.webp",
+     "bytes": 2192,
+     "hash": "87b6f544505f11e8c3660a5e20beb12d546ea82585ef0d4c3e1b03de49fa58ab"
+    }
+   ]
+  },
+  {
+   "id": "pm-railway.steel_rails",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-railway.steel_rails.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "08c031bd97620acf501f3317c7a51b8b3bfc700ac7322374edd523a21f240688",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-railway.steel_rails-32.webp",
+     "bytes": 1020,
+     "hash": "2bf8eb99d4fe0b4b7a8e0a515a30976810fc46c46fe9e798b71a51f75fba93c3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-railway.steel_rails-64.webp",
+     "bytes": 2084,
+     "hash": "44a92167eb271659732cc8adfbacb055db35c55f4903a0b858da2ec3f517fe14"
+    }
+   ]
+  },
+  {
+   "id": "pm-refinery.continuous_still_and_cracking",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-refinery.continuous_still_and_cracking.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9475b97728036ab44c98f86272bc902cdd113b07ebc1fe7bec67f5d77760ead3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-refinery.continuous_still_and_cracking-32.webp",
+     "bytes": 1044,
+     "hash": "5b02e1b469e1002adef6f867d356060e2ef5b9b07ef8f6a8f5255f2dec35ec8c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-refinery.continuous_still_and_cracking-64.webp",
+     "bytes": 2130,
+     "hash": "013a2fc64f94a9d091d4341b2bedbb485883a7d3670b07c40fcb22cb330005b7"
+    }
+   ]
+  },
+  {
+   "id": "pm-refinery.kettle_still",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-refinery.kettle_still.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a621338ecc1c8d8ebc9df0add080515630869d4b49e2f0fd6509e917f7a15c14",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-refinery.kettle_still-32.webp",
+     "bytes": 1266,
+     "hash": "ae290077ced8d52f724cb7ddf3283d6224a2f658418dbcc4a614610dfa5f821e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-refinery.kettle_still-64.webp",
+     "bytes": 3000,
+     "hash": "023eb016afe84aa6bcc25105c0e2ba2f38c0bf7a3a5edbb741bc14d51dfa60da"
+    }
+   ]
+  },
+  {
+   "id": "pm-rubberp.groves_and_smoke_house",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-rubberp.groves_and_smoke_house.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e91612506c5cf3de3e92995ea562d1f1989f09428737332229f74bed39a5da26",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-rubberp.groves_and_smoke_house-32.webp",
+     "bytes": 1266,
+     "hash": "e2849d10870bd6bf835e88ae9acca5a3f75fc48360bdfc290dd8c7d01c9f24c2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-rubberp.groves_and_smoke_house-64.webp",
+     "bytes": 2996,
+     "hash": "4572f1f1986a90f275df242fbc0a5002da587c705ee9280ebbb14726063ea1d3"
+    }
+   ]
+  },
+  {
+   "id": "pm-rubberp.planted_groves",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-rubberp.planted_groves.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8035549fb86823becaa68a6fb2bab606b30bb61b4b9a6b3c976b6117b952064b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-rubberp.planted_groves-32.webp",
+     "bytes": 1206,
+     "hash": "0d7fd4feb818cad2a22b855f892ccd2ba457f223cbc1579b88bd42eb0d0525f9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-rubberp.planted_groves-64.webp",
+     "bytes": 2820,
+     "hash": "8f7e3d4959774f480cd49f6d2b1a9c56007998b7c33aba93abbc86ef30a332ea"
+    }
+   ]
+  },
+  {
+   "id": "pm-rubberp.wild_tapping",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-rubberp.wild_tapping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "53eb63b32c39fc374d5117067b205fac598b10c65bd202b699b61f8a0f3d0c32",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-rubberp.wild_tapping-32.webp",
+     "bytes": 1240,
+     "hash": "15424824c748c14992e636f4d5f980428db11701bc3d54b1c55cc660c80532f9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-rubberp.wild_tapping-64.webp",
+     "bytes": 2902,
+     "hash": "f9f970c75a21ad8e83f7eb9deb5e533eac5f4cecd3117b93790411b23605b73d"
+    }
+   ]
+  },
+  {
+   "id": "pm-shipyard.iron_steamers",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shipyard.iron_steamers.png",
+   "sourceSize": [
+    1536,
+    1024
+   ],
+   "sourceHash": "073f94c9cf577c284ea6208bcf6f3a70dd11cb33e56645c0ce8ff03beb203000",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 21,
+     "file": "pmicons/pm-shipyard.iron_steamers-32.webp",
+     "bytes": 940,
+     "hash": "1de6c5e25a482520d09e6963549c8a2dd3a02171709fed4972e6db38d978ef71"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 43,
+     "file": "pmicons/pm-shipyard.iron_steamers-64.webp",
+     "bytes": 2172,
+     "hash": "3ee59b35139fa67620d26b83cc55a241668ca04510f6811b4ce5862fb84893a9"
+    }
+   ]
+  },
+  {
+   "id": "pm-shipyard.steel_steamers",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shipyard.steel_steamers.png",
+   "sourceSize": [
+    1283,
+    1226
+   ],
+   "sourceHash": "a68720d8500c6d8f9cf5a7d30186e1420008736d0c3fd7bf2946548aaed092ae",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 31,
+     "file": "pmicons/pm-shipyard.steel_steamers-32.webp",
+     "bytes": 1086,
+     "hash": "42f9c13f4e61262c6d2836be0d6bb9efecf3ad2d6fa50f81c0930868eb74aff2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 61,
+     "file": "pmicons/pm-shipyard.steel_steamers-64.webp",
+     "bytes": 2442,
+     "hash": "e4c8795f9b3f840359027272c9966c425aebb408813a400877ac2a3a52ea2cea"
+    }
+   ]
+  },
+  {
+   "id": "pm-shipyard.wooden_sail",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shipyard.wooden_sail.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "10ef2f4837ce05fc09a3fe74fe31ad2fce48dc21d3b839c71fca0b61827be105",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shipyard.wooden_sail-32.webp",
+     "bytes": 1308,
+     "hash": "eb58e595bf6fb6e760ffab86a39c67790914102661b7046dc9be64a74deb1f53"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-shipyard.wooden_sail-64.webp",
+     "bytes": 3290,
+     "hash": "090a7ac19105a81edbc3440995fa58ffad0f9222fa2ffec6798b87d7e16eb2c4"
+    }
+   ]
+  },
+  {
+   "id": "pm-shops.department_stores",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shops.department_stores.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dfcaabeb954ca740b32cce780cbef88c2b8cc6348baef9fad5891d5e53fc1f0b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shops.department_stores-32.webp",
+     "bytes": 1210,
+     "hash": "09a6126703c13369118b599cf5e9baceb1e6aee695563e49b715ad9c1c51e92b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-shops.department_stores-64.webp",
+     "bytes": 3408,
+     "hash": "5cc2a9f7dd1b801b8d8d99c99397a69ac5127fcbb1794111d7ad62acb308ddd8"
+    }
+   ]
+  },
+  {
+   "id": "pm-shops.high_street_shops",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shops.high_street_shops.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f28accc2984225b3f1fe8f75cce56edf112d9ed3df7c21d0dd991b88557a9f6b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shops.high_street_shops-32.webp",
+     "bytes": 1064,
+     "hash": "e57601b006064b4dbb70f371af06179a0532aa636c34d23ca066ee99dc37dee2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-shops.high_street_shops-64.webp",
+     "bytes": 2264,
+     "hash": "597df5961139a60a8cbfca3068c50a5c85f1ee6a414a8cd0c0a96ed770fdb042"
+    }
+   ]
+  },
+  {
+   "id": "pm-shops.market_stalls_and_pedlars",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-shops.market_stalls_and_pedlars.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "24b7f33969abbb497e010c0807462ed9707d57eb1b9b35164a102876cac7ff4f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-shops.market_stalls_and_pedlars-32.webp",
+     "bytes": 1218,
+     "hash": "1424ca9c61753f5b574b27fea941c023413b2067eb580bec08d47170f913bd32"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-shops.market_stalls_and_pedlars-64.webp",
+     "bytes": 2480,
+     "hash": "9a7ebbfc0fc72b33be97aaf7c19604901173dccb0857a6c3b0631a6f915f274b"
+    }
+   ]
+  },
+  {
+   "id": "pm-silvermine.blasting_and_smelting",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-silvermine.blasting_and_smelting.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "731a9653a58afb4bf9c61029750b5f32d941ced3305ced1312e24a7bbec58255",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-silvermine.blasting_and_smelting-32.webp",
+     "bytes": 1072,
+     "hash": "45b4f615d0935f6c366b6c11a539755cf9224dacdabd0e434f7c7107b7440753"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-silvermine.blasting_and_smelting-64.webp",
+     "bytes": 2308,
+     "hash": "bcb9dc5dd93ab10e5792f4bfd8f1c21394bd78b66939e1c00f2d465055937a36"
+    }
+   ]
+  },
+  {
+   "id": "pm-silvermine.shaft_and_patio_refining",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-silvermine.shaft_and_patio_refining.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1158d2e84caad7f37def8bc474eeafc6a1c82671ac0293384645618900f7aa16",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-silvermine.shaft_and_patio_refining-32.webp",
+     "bytes": 1320,
+     "hash": "6844733f1cce2121678890ebfa1621d06003070132da15c07dc4a3bc431c43d1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-silvermine.shaft_and_patio_refining-64.webp",
+     "bytes": 3176,
+     "hash": "92b1b4b9b7ed080fac4cbac2745cd931f50ddaa3e3af3b3c7beb0871da8d9015"
+    }
+   ]
+  },
+  {
+   "id": "pm-silvermine.steam_hoists",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-silvermine.steam_hoists.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a9977079418870d97ce9faa979817e1543187a06f0453cf47c4b467ab8bc3e59",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-silvermine.steam_hoists-32.webp",
+     "bytes": 1416,
+     "hash": "eb907cef0d77fff858f0e201af3e3e5fb7f948f79d7e6f253f7f4cbbf005c092"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-silvermine.steam_hoists-64.webp",
+     "bytes": 3828,
+     "hash": "e2a18af5367c5efaf6c07654d6ad5a0dc50b1fffdaca815ce6118a792c6d3386"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.charcoal_forge",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-steelworks.charcoal_forge.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a9dad64e93e471c64be6082091bc02f117e8e3798ed7ef9ffe61ca41c171f0e0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.charcoal_forge-32.webp",
+     "bytes": 1272,
+     "hash": "4e05bf1bd20e035a8f2704e11a06d5d2625fe14a98a26c02933113549ee2322a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.charcoal_forge-64.webp",
+     "bytes": 2956,
+     "hash": "ae0b16d977e388e84c712d8b57061a3a4b903019dbb9f77010f06e90a33f2627"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.coke_furnace_and_puddling",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-steelworks.coke_furnace_and_puddling.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6b4b5a73b12831762b907f58030c0c42f93066f04f3e4cbc0930f865191b6fa1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.coke_furnace_and_puddling-32.webp",
+     "bytes": 1024,
+     "hash": "1f36887c04326eb9ae80f236568fb87a8167fa82342198dc2eb7e5d70ab99661"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.coke_furnace_and_puddling-64.webp",
+     "bytes": 2232,
+     "hash": "dcb3242d0e19535d381bd6a5489498822223ac9e6133edbef7046372c58b36b6"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.converter_steel",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-steelworks.converter_steel.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bd1e058ce012f439c375f3bbee589ccb446cb0e28e103c51eb4803a799585c48",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.converter_steel-32.webp",
+     "bytes": 1072,
+     "hash": "0065002ffb25d73552c81a7ff4d1467e0f5d71bc2e5c0f6fcee5aadc6dfcefe1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.converter_steel-64.webp",
+     "bytes": 2434,
+     "hash": "5d12488ba531fa2f46eb5aec13c3dc5e678baa93cf316794dc33e85ff7ae1c7c"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.hearth_steel",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-steelworks.hearth_steel.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e48af4dd043056a6c5b6b22012459475b6f101096f55deafef406c64c3b2bb47",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.hearth_steel-32.webp",
+     "bytes": 1100,
+     "hash": "8bcda15290610732b4d4a11b2e439ed18aa9e5de68f951fcec3d29c5d28cdfb8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.hearth_steel-64.webp",
+     "bytes": 2474,
+     "hash": "a9514240753325429ec90eef0386f9e9976e212edb5048c17286a8c34993e216"
+    }
+   ]
+  },
+  {
+   "id": "pm-steelworks.hot_blast_furnace_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-steelworks.hot_blast_furnace_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bbe5d5a082448202289f6f430f17548c73885ce7b6f913b394e27b5ef68a03fe",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-steelworks.hot_blast_furnace_new-32.webp",
+     "bytes": 1116,
+     "hash": "cd90c571e1d2b975e4126b48fdddf3555d573d77561f10823d4b3b6f5e5f06b4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-steelworks.hot_blast_furnace_new-64.webp",
+     "bytes": 2528,
+     "hash": "e53372b9bcae786b92dcb93e729333a549735df0ab45ab68b600cc35f74513db"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.fenced_pasture",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-stock.fenced_pasture.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "360fc66bc7fe6f4a6e695e8224eb5d34778ff8b9e39d1cd1c1baa23d1ab16cf1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.fenced_pasture-32.webp",
+     "bytes": 1264,
+     "hash": "d051c77e5c32111f11fbb20449302ea12a78c264ff3ec51e887958b41b091f35"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.fenced_pasture-64.webp",
+     "bytes": 2926,
+     "hash": "0f262e4463c782d17483723fab691103b9411c93339e095bf39dad4108ab1660"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.fenced_range",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-stock.fenced_range.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "46eb6789150ea7d71783300477439768d8b7136ef342979b2e8423d5aea29ae3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.fenced_range-32.webp",
+     "bytes": 1256,
+     "hash": "497499802d710980710f32bc67f38be443a59a238148b4e69e9b63724e728cee"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.fenced_range-64.webp",
+     "bytes": 2834,
+     "hash": "75e347404ceb504fb99655bc924a6564efa036ed2c19631698a24c42c3a4d5c8"
+    }
+   ]
+  },
+  {
+   "id": "pm-stock.open_range",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-stock.open_range.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f3884bc59ab53e9894333f0bcf0be8323897d38e9a4bfcb99611a296e54f8089",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-stock.open_range-32.webp",
+     "bytes": 1260,
+     "hash": "b3380e42fbf3a456d291c8675abb93b678a1191b086933f916c4400ab865e510"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-stock.open_range-64.webp",
+     "bytes": 2862,
+     "hash": "be0fa09bbeadd5a740431f93de68487dcea04379e04b791e1fe7ec922cb944ae"
+    }
+   ]
+  },
+  {
+   "id": "pm-sugarp.cane_and_boiling_house",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sugarp.cane_and_boiling_house.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5b546bb758b69ed6c01798159c99aa0ac5d2a8dd58a6a62bc8e2f2b8f9adf2c5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.cane_and_boiling_house-32.webp",
+     "bytes": 1136,
+     "hash": "152360beefa00a2accaa13881fccb37e74bf1fc05d49b30b61afddc6fa63742d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.cane_and_boiling_house-64.webp",
+     "bytes": 2622,
+     "hash": "0025027a42e4c26ea8c729c2ab2712b0208134d4563baecdb9eee84b36a1ad9e"
+    }
+   ]
+  },
+  {
+   "id": "pm-sugarp.central_factory",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sugarp.central_factory.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a64b4f474786e3972bc9831da5be62d0dfd023a73222da6223a3fdfab5189d2d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.central_factory-32.webp",
+     "bytes": 1042,
+     "hash": "a286be6440e2376f4daca68c1502bb8079b1eefb293461669af66770a360eeb1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.central_factory-64.webp",
+     "bytes": 2374,
+     "hash": "90e277fd3aa0b61dd166fe059ecae9b7bfdf0b6ec856477520d571ba106cc791"
+    }
+   ]
+  },
+  {
+   "id": "pm-sugarp.steam_mill",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sugarp.steam_mill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "fba58726934723478317fd93aa51946275a182be44f04313ef5dd7300a7b5db4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sugarp.steam_mill-32.webp",
+     "bytes": 1260,
+     "hash": "34242a72131ec4e59b65b4dae32a22d23c7fc384c25c93b95e2d60c03c7cb5f2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sugarp.steam_mill-64.webp",
+     "bytes": 2858,
+     "hash": "ebeeb126b06f98499cfbc1d59b6a89f0e085096d0bcf9faa613159e0176049b3"
+    }
+   ]
+  },
+  {
+   "id": "pm-sulfurpit.hot_water_pumping",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sulfurpit.hot_water_pumping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b45e1d4b154d7c38ae5e958530ea2e98b7355ecdaa26c397b5c113a272c466b8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sulfurpit.hot_water_pumping-32.webp",
+     "bytes": 1148,
+     "hash": "7db7e4d377dbc59fa31713d4344051770cf61f2ca9c44dc43fbd7eee3574521e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sulfurpit.hot_water_pumping-64.webp",
+     "bytes": 2352,
+     "hash": "07f9e42e53262a06db722a66d36ea62a3ed4e193a3d3b4a67771366f5e5c4d08"
+    }
+   ]
+  },
+  {
+   "id": "pm-sulfurpit.open_digging",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sulfurpit.open_digging.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1062f58b72f59880e93e4cfb519abd4f171c0107460e636b2687f1f39b498bca",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sulfurpit.open_digging-32.webp",
+     "bytes": 1010,
+     "hash": "df39e2991cf028782f229792b3fa9eaa650200bbc716ab42fb41b04df04e5963"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sulfurpit.open_digging-64.webp",
+     "bytes": 2334,
+     "hash": "bee4e72d8714eb57c683e360550b61c4390ddc1685fa4b7b69d84e8f4165c45f"
+    }
+   ]
+  },
+  {
+   "id": "pm-sulfurpit.steam_melting",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-sulfurpit.steam_melting.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "672e0b927ab00867495db8fd050fd2a66551440d5bb0b303e0e7e42428a109f9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-sulfurpit.steam_melting-32.webp",
+     "bytes": 1122,
+     "hash": "c859643dd7dda3891255b15fa891b3e6c91821252f01223e4b02a4819e5fd98a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-sulfurpit.steam_melting-64.webp",
+     "bytes": 2512,
+     "hash": "5cfa55181dc82f284327a627dd643017849a9e277da1da81e31d21982bb78e0c"
+    }
+   ]
+  },
+  {
+   "id": "pm-tenements.brick_terraces",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-tenements.brick_terraces.png",
+   "sourceSize": [
+    1312,
+    1199
+   ],
+   "sourceHash": "de1fa78e8a4f506dfaaf8324749ba9b7bffdfaf6376bbdf4e7ee507f549816ca",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 29,
+     "file": "pmicons/pm-tenements.brick_terraces-32.webp",
+     "bytes": 1090,
+     "hash": "9b9b137f288d46f8b2812836aff1d2ea55be104159ff50441b9107f0c41f4b38"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 58,
+     "file": "pmicons/pm-tenements.brick_terraces-64.webp",
+     "bytes": 2514,
+     "hash": "8961bf73b07a20511cc448972304b8ec3235e2a653e92312d3410983d0b800a2"
+    }
+   ]
+  },
+  {
+   "id": "pm-tenements.model_dwellings",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-tenements.model_dwellings.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "185e725365dad971a140111e839b3d480668e12683548f96a163579d7b9dce20",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tenements.model_dwellings-32.webp",
+     "bytes": 1146,
+     "hash": "bd908cb7031a7785dad2dcfa8c7658b4b1b6ba43d514c11d6f7b126c797f3ce6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tenements.model_dwellings-64.webp",
+     "bytes": 2562,
+     "hash": "7f9c56862448713d764133d1fec5864d6123f74bf44d8cb456f11e1eb544d977"
+    }
+   ]
+  },
+  {
+   "id": "pm-tenements.timber_rows",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-tenements.timber_rows.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6304891f97df8fbaf932b2486deb621cb31c2cd342afeaac696a78ec8821c62f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tenements.timber_rows-32.webp",
+     "bytes": 1002,
+     "hash": "83975d522c42af499f7a525eaa1c356db30f2f1ff13ca20fc56363c74cd05a60"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tenements.timber_rows-64.webp",
+     "bytes": 2032,
+     "hash": "4cca60d93ca11fd147baafd0cd8b1b63b4be65610367809f0ccf7eee0a685503"
+    }
+   ]
+  },
+  {
+   "id": "pm-textile.electric_mill",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-textile.electric_mill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "626f17b88397298363e82bdd5ceec0fb840ac861e20b7975551ed4fc763e01da",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-textile.electric_mill-32.webp",
+     "bytes": 1362,
+     "hash": "aba2accef03c6b2c0bb8a901f5447e72f3dd0078a72ba0f8628df31d8dad7654"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-textile.electric_mill-64.webp",
+     "bytes": 3322,
+     "hash": "58462377aab4ef2ecd6b3bc0cb669025cb2e202dc0d1ce077595973bc38fb2d3"
+    }
+   ]
+  },
+  {
+   "id": "pm-textile.ring_frames_and_dye_house",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-textile.ring_frames_and_dye_house.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5ad1bce1da2fe998663dc3a1a359e0d8753f742dace4192730a9fabccdcf3082",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-textile.ring_frames_and_dye_house-32.webp",
+     "bytes": 1528,
+     "hash": "d8ed9d0d39edc7535ce0f397b579d9d315be3b2c5e0530057c14fc2c3dd2cc97"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-textile.ring_frames_and_dye_house-64.webp",
+     "bytes": 4060,
+     "hash": "1653cc85e75b84060778b219bb18e623310b200e2a20b011a23f9fde46a22e41"
+    }
+   ]
+  },
+  {
+   "id": "pm-textile.self_acting_spinning_new",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-textile.self_acting_spinning_new.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c2fa780b337edbaea9b72325ad0962843e39b38f2cfdd023e98d00465c4ba689",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-textile.self_acting_spinning_new-32.webp",
+     "bytes": 1266,
+     "hash": "e6e1c7852ecf39f653a755b65faa560cfc296c89c0a3f9108a90abe363b61597"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-textile.self_acting_spinning_new-64.webp",
+     "bytes": 3408,
+     "hash": "4f6fa2ffad17ab0c4130522268759871be4eed470dc5481d12e3bc84455bdb34"
+    }
+   ]
+  },
+  {
+   "id": "pm-textile.steam_spinning_power_looms",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-textile.steam_spinning_power_looms.png",
+   "sourceSize": [
+    1312,
+    1199
+   ],
+   "sourceHash": "71f348697caaec16b21eec6945dd73398e71655b92562a14378cef3bbf823add",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 29,
+     "file": "pmicons/pm-textile.steam_spinning_power_looms-32.webp",
+     "bytes": 1336,
+     "hash": "158112e8d6f61419c6a916a3f54f5f0322be1900282b363653936f3e8ca64e86"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 58,
+     "file": "pmicons/pm-textile.steam_spinning_power_looms-64.webp",
+     "bytes": 3622,
+     "hash": "f7d7848f92332c741b1625d35b9b40ead997a95f00cf7d5147aa8c0f671111b8"
+    }
+   ]
+  },
+  {
+   "id": "pm-textile.water_frames_and_hand_looms",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-textile.water_frames_and_hand_looms.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "39de211925ca85e9a94c25d296fb46a7f1eceb5f8328fee39fb8f0f2a789b1c1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-textile.water_frames_and_hand_looms-32.webp",
+     "bytes": 1294,
+     "hash": "c75098212782737f35d1c7d938f49ca88389c7596b0aa78a637741c4a3d2b903"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-textile.water_frames_and_hand_looms-64.webp",
+     "bytes": 3080,
+     "hash": "d6a5e6326bb5f61ac99e7391eba10e6bbfccfc496f088f7fd15a283d794d2f3d"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.axe_and_saw",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-timbercamp.axe_and_saw.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f96bb195a00f1a97dc3cbd17843cebad7be6db7c560d46bff47d6a01035f32d0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.axe_and_saw-32.webp",
+     "bytes": 1218,
+     "hash": "2d9cda0173cb3be1b3be6878804a8c4c17b479a9ff33660921ee4c387a50258a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.axe_and_saw-64.webp",
+     "bytes": 2794,
+     "hash": "61958d609e57d2090352e09b08b416812b57db99809ca94163fb1bedc62003be"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.steam_sawmill",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-timbercamp.steam_sawmill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7fe8e9d5f3ffd26eb614f3d1bb187e6c6fc041f0f44527acb8e3d16006521544",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.steam_sawmill-32.webp",
+     "bytes": 1224,
+     "hash": "f17bdbedea5746b9a371efd0c465b7d8b00ec37bd565494a808d68b0d1fa905e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.steam_sawmill-64.webp",
+     "bytes": 2742,
+     "hash": "b6729eaa0d17c69c60171d89dae1450f57a36adba2f73cfcd4dce529d1fef62a"
+    }
+   ]
+  },
+  {
+   "id": "pm-timbercamp.water_sawmill",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-timbercamp.water_sawmill.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0bd26cea5a9d16b135cec101045ce3b89636ebed48b06f64f8cc911ea0f1f753",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-timbercamp.water_sawmill-32.webp",
+     "bytes": 1380,
+     "hash": "ff79374207afccae40e85bd62b868a4ba4495222ee1a9b5485ed2ea5d3dfe0d3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-timbercamp.water_sawmill-64.webp",
+     "bytes": 3460,
+     "hash": "00fb7e183d29742046aae8533fbb244ab1451833bb871f47335b1773a0f470f8"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.field_and_barn",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-tobaccop.field_and_barn.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "96b3702e6f3cc832c30aa565b982a9eff11dc78ab2487818ed60e1e62bcac841",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.field_and_barn-32.webp",
+     "bytes": 1050,
+     "hash": "048c8562f946ce14c24f1f4dccabb16f7b896ecf9ee6f2f7563e4870d93b7014"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.field_and_barn-64.webp",
+     "bytes": 2476,
+     "hash": "6d99e2c800d35a767b4c3a5ca2ece5d19711ef8453e1d1003401da0af9e46c34"
+    }
+   ]
+  },
+  {
+   "id": "pm-tobaccop.flue_curing",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-tobaccop.flue_curing.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0cd21fa712d83df5c30c2e9278035e59e2e3ab9058a39157f2c071c95616d303",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-tobaccop.flue_curing-32.webp",
+     "bytes": 1270,
+     "hash": "63448bf878731ca6b23a430fdaef369bbb2ade9cacd2224c3499760862755cfc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-tobaccop.flue_curing-64.webp",
+     "bytes": 3150,
+     "hash": "618f35cc6cecb87e8127728984ff1aca533353b38198ac582a248ca3d06bd50e"
+    }
+   ]
+  },
+  {
+   "id": "pm-toolworks.machine_cut_tools",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-toolworks.machine_cut_tools.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "29fc5140c7cd2963c0f08f09bd0c46c9b2831576ab697b2a5db6f36d9e2bfbd4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.machine_cut_tools-32.webp",
+     "bytes": 1210,
+     "hash": "4498ac7c8d538e9c7c31851a1ccdd05d3b3e7084bcf9508edb9904f17a43915e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.machine_cut_tools-64.webp",
+     "bytes": 2878,
+     "hash": "283dd8e8ced0b93e59518f728ef7681054cdf6ef4b983947451871cb843ceba6"
+    }
+   ]
+  },
+  {
+   "id": "pm-toolworks.smithy_and_forge",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-toolworks.smithy_and_forge.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f1581d2730f0e359055c7a35cbd89445693ce2ad06f624d4c7802a8d1ccd428e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.smithy_and_forge-32.webp",
+     "bytes": 1148,
+     "hash": "34bf41b6bc15084822e6424b95128c027624201a10e4108ca563f39bc10e5a97"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.smithy_and_forge-64.webp",
+     "bytes": 2578,
+     "hash": "a05f34f75476e2ee866c7e1b4e64b51ca52ddb0cc048e2495bd7d1d15f384c25"
+    }
+   ]
+  },
+  {
+   "id": "pm-toolworks.steam_hammers",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-toolworks.steam_hammers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "022a9135599c6d077f075b78502014546969d414bd1c17ae79444dbc4df000d3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-toolworks.steam_hammers-32.webp",
+     "bytes": 1210,
+     "hash": "fb6b7954a57b2eeae7a8f4f7595f3eb2a3777d64e0455ae597dff235f1591d17"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-toolworks.steam_hammers-64.webp",
+     "bytes": 2530,
+     "hash": "21c111f99892c6d0f4d5bddd997bc7edf4777913dd6139cda9f5474d9dc818c7"
+    }
+   ]
+  },
+  {
+   "id": "pm-vineyard.cellars_and_bottling",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-vineyard.cellars_and_bottling.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7fbc30fa37923631da8952cbf7ad69017e222f00fdc20d84cacb7336c606fdfe",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-vineyard.cellars_and_bottling-32.webp",
+     "bytes": 1088,
+     "hash": "ffac4210568f898018e2ee295b273d9473d5da33112cb0d040222344cd482f67"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-vineyard.cellars_and_bottling-64.webp",
+     "bytes": 2242,
+     "hash": "5b7ce6123a77e3dae1114010af9dc14a0923d59915d3250b176590ab132e0023"
+    }
+   ]
+  },
+  {
+   "id": "pm-vineyard.terraces_and_press",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-vineyard.terraces_and_press.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e4f1c84fda90248052765dcc18e8132f5f98598a8c27c40f64ad397070c7314f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-vineyard.terraces_and_press-32.webp",
+     "bytes": 1384,
+     "hash": "332c23cd9c235f74fcd4d505a9e7d140935d7b70740c5414a2295ade679f3bee"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-vineyard.terraces_and_press-64.webp",
+     "bytes": 3402,
+     "hash": "ed2895116de2e5a115eb16ae930c68e61c07872850b569d53a3fc0abfb84053d"
+    }
+   ]
+  },
+  {
+   "id": "pm-wagonyard.horse_wagons",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-wagonyard.horse_wagons.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "804776dfd1150eaf14b2b25ff35e643f486aa1b3965e39e963876d28d54acd45",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-wagonyard.horse_wagons-32.webp",
+     "bytes": 1064,
+     "hash": "50d5b3dc2e873d227d955cea1d94a92362341a5b26c8b1c2339509e367253833"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-wagonyard.horse_wagons-64.webp",
+     "bytes": 2536,
+     "hash": "cece925b1f1c6fccb9905e27e11e092f8a9838e02844ebb2b47d1d7f9e344482"
+    }
+   ]
+  },
+  {
+   "id": "pm-wagonyard.motor_lorries",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-wagonyard.motor_lorries.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ffe7fa8ee60e2928b0ff0da23c8b551fb59b50387656d764728b038a6dc8750f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-wagonyard.motor_lorries-32.webp",
+     "bytes": 1088,
+     "hash": "b4a744043656227c19a40fcaa18ac6c09f2bfda7f92e997c0dc06cb69cc7ef36"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-wagonyard.motor_lorries-64.webp",
+     "bytes": 2324,
+     "hash": "6e11334d1979b06e2a7a781feb72c53ece11f9ae0327f17157e28ea6660ff83c"
+    }
+   ]
+  },
+  {
+   "id": "pm-wagonyard.sprung_wagons",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-wagonyard.sprung_wagons.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9e2da08d8f932c1303274442c968c5c39d3cb71ae63e5bbad704d32765fa0701",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-wagonyard.sprung_wagons-32.webp",
+     "bytes": 1358,
+     "hash": "e2fa8b8f11c0e63dbc87d9044cc8449ba472c27bd67fc6aa9737569efe4a4b13"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-wagonyard.sprung_wagons-64.webp",
+     "bytes": 3314,
+     "hash": "656a63f0221c02757acf6c9a574e013ee039bde779ce7ea3f5a467ce4c3bc432"
+    }
+   ]
+  },
+  {
+   "id": "pm-woolmill.carding_and_hand_looms",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-woolmill.carding_and_hand_looms.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f8a53ebda993dd27f2b1245eab5a75ca19eb07f0f761d03119db5f7151e978fd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-woolmill.carding_and_hand_looms-32.webp",
+     "bytes": 1188,
+     "hash": "228cc8a9747aa2dbede8d6a5f7f27c5b3f8c15b4a3aeb8518dcdbade1b66cc95"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-woolmill.carding_and_hand_looms-64.webp",
+     "bytes": 2704,
+     "hash": "840eff00a3b810a77559bfef2f39b33751413697422f7cf0fe2a99b75c0e09df"
+    }
+   ]
+  },
+  {
+   "id": "pm-woolmill.combing_machines",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-woolmill.combing_machines.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4c9b4adb3a03af7c2111d985f4e26fc243557fb379d4fe3a8d055bbc4f83472f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-woolmill.combing_machines-32.webp",
+     "bytes": 1256,
+     "hash": "c546beb49ab7859b803a5eceb39cd085ef8d0ab18ce293a229f6e81628803f44"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-woolmill.combing_machines-64.webp",
+     "bytes": 3014,
+     "hash": "e54163f8e94f092c991c47770d42687852c2a9a3739179b9bf2eba68731148b5"
+    }
+   ]
+  },
+  {
+   "id": "pm-woolmill.steam_mules",
+   "category": "pmicons",
+   "alpha": true,
+   "source": "pmicons/pm-woolmill.steam_mules.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6b2474832d36130ad1582287a45616bacefca1b98dc2cc426066149dcb7d4e05",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "pmicons/pm-woolmill.steam_mules-32.webp",
+     "bytes": 1414,
+     "hash": "3e18179c040ec2570306d07590ca53eb0e60a2a128486f8140f48821200ddbb9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "pmicons/pm-woolmill.steam_mules-64.webp",
+     "bytes": 3790,
+     "hash": "9b0db56bd53f4d47257968cac5084127651a749d767f6c774a739bdefd47192e"
     }
    ]
   },

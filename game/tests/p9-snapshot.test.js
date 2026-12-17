@@ -34,7 +34,7 @@ function requests(ready, week) {
     ['explain', `crisis:${st.nations[0]}:fail`], ['explain', `coming:${st.nations[0]}:${st.goods[1]}`], ['explain', `wage:${st.states[0]}:0`],
     ['why', `explain:price:${st.states[1]}:${st.goods[1]}`], ['why', `explain:conf:${st.nations[0]}`],
     ['series', null, { field: 'price', index: 1, weeks: 52 }],
-    ['buildPlan', 'farm'], ['building', '0'], ['hhbuy', null, { good: st.goods[1] }], ['lawpreview', null, { group: 'tariff', step: 2 }], ['agreements', null, {}], ['campaignOdds', null, { lawGroup: 'tariff', step: 'moderate' }], ['savings', null, {}], ['emigration', null, {}], ['losses', null, {}], ['historyCheck', null, {}], ['overseasPrices', null, { good: st.goods[1] }], ['overseas', null, {}], ['claims', null, { holder: st.nations?.[1] ?? 1 }], ['levies', null, {}], ['debtsWith', null, { other: st.nations?.[1] ?? 1 }], ['state', st.states[1]], ['tech', 'T-29'], ['reasons', null, { limit: 20 }],
+    ['buildPlan', 'farm'], ['worksQueue', null, {}], ['building', '0'], ['hhbuy', null, { good: st.goods[1] }], ['lawpreview', null, { group: 'tariff', step: 2 }], ['agreements', null, {}], ['depeasant', null, {}], ['campaignOdds', null, { lawGroup: 'tariff', step: 'moderate' }], ['savings', null, {}], ['emigration', null, {}], ['losses', null, {}], ['historyCheck', null, {}], ['overseasPrices', null, { good: st.goods[1] }], ['overseas', null, {}], ['claims', null, { holder: st.nations?.[1] ?? 1 }], ['levies', null, {}], ['debtsWith', null, { other: st.nations?.[1] ?? 1 }], ['state', st.states[1]], ['tech', 'T-29'], ['reasons', null, { limit: 20 }],
     ['preview', null, { kind: 'bankRate', args: { nation: st.nations[0], rate: 0.05 } }],
     ['preview', null, { kind: 'bondIssue', args: { nation: st.nations[0], amount: 10000 } }],
   ];
@@ -146,11 +146,11 @@ test('history: rings keep 52 weeks oldest first; series "since" restarts; reason
   assert.throws(() => hs.series({ field: 'nope' }));
 });
 
-test('overlays: bandOf boundaries left-closed; median odd/even; 24 overlays in 7 groups', () => {
+test('overlays: bandOf boundaries left-closed; median odd/even; 25 overlays in 7 groups', () => {
   assert.deepEqual([0.7499, 0.75, 0.8999, 0.9, 1.1499, 1.15, 1.2999, 1.3].map(bandOf),
     ['cheap', 'low', 'low', 'normal', 'normal', 'high', 'high', 'dear']);
   assert.equal(median([1, 2, 9]), 2);
   assert.equal(median([1, 2, 3, 9]), 2.5);
-  assert.equal(OVERLAYS.length, 24);
+  assert.equal(OVERLAYS.length, 25);
   assert.equal(new Set(OVERLAYS.map((o) => o.group)).size, 7);
 });

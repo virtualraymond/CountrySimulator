@@ -22,6 +22,7 @@ import { dig } from './map/reserves.js';
 import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
+import { cottageOf } from './labour/plots.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -64,6 +65,18 @@ export const MINOR_INPUT = 0.15;
 export const WORN_SHARE = 0.4;
 /** Output share while a building retools after a method change (commands set_method; PM-DESIGN s.3: 50%). */
 export const RETOOL_SHARE = 0.5;
+/**
+ * Learning ramp after a production method switch (DEPEASANTING s.8): output starts at RAMP_START and climbs linearly to 1
+ * over rampMonths(k) months, k = the nation's know-how = the share of that building type's levels already on the method.
+ */
+export const RAMP_START = 0.5;
+export const rampMonths = (k) => 3 + 9 * (1 - Math.min(1, Math.max(0, k)));
+/** rampFactor(bd, week) -> output factor of a building in its learning ramp (1 when none). */
+export function rampFactor(bd, week) {
+  const r = bd.ramp;
+  if (!r) return 1;
+  return RAMP_START + (1 - RAMP_START) * Math.min(1, Math.max(0, (week - r.w0) / Math.max(1, r.len)));
+}
 
 /**
  * @typedef {{ kind: 'good'|'service', idx: number }} ItemRef  goods index or service index (listServices order)
@@ -244,9 +257,14 @@ function prep(ctx) {
   const rail = new Uint8Array(nS);
   const cell = (it, s) => (it.kind === 'good' ? s * nG + it.idx : s * nK + it.idx);
   const plotGood = households.plotGood(tables);
+  const cottageG = labourParams(tables).test ? -1 : (tables.goods.index.get('cloth') ?? -1);
   for (let b = 0; b < B.length; b++) {
     const r = recipes[b], s = B[b].state;
-    if (B[b].plot) { if (plotGood >= 0) sellG[s * nG + plotGood].push(b); continue; } // plots (P4-labour s.6)
+    if (B[b].plot) {                                                                   // plots (P4-labour s.6)
+      if (plotGood >= 0) sellG[s * nG + plotGood].push(b);                            // dues are sold as grain (DEPEASANTING s.5)
+      if (cottageG >= 0) sellG[s * nG + cottageG].push(b);                            // cottage industry: fabric (s.4)
+      continue;
+    }
     for (const o of r.outputs) {
       (o.item.kind === 'good' ? sellG : sellK)[cell(o.item, s)].push(b);
       if (o.item.kind === 'service' && o.item.idx === kRail && B[b].capacity > 0) rail[s] = 1;
@@ -264,10 +282,12 @@ function prep(ctx) {
 export function beginWeek(ctx) {
   const B = ctx.world.buildings;
   for (const bd of B) {
-    if (bd.retool > 0) bd.retool -= 1;               // set_method retooling (weeks left; this week counts)
+    if (bd.retool > 0) bd.retool -= 1;               // learning ramp: weeks left (display; this week counts)
+    if (bd.ramp && ctx.world.week >= bd.ramp.w0 + bd.ramp.len) delete bd.ramp;
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
+    if (bd.plot) { a.revDues = 0; a.revFab = 0; a.madeF = 0; }   // DEPEASANTING: plot sales of dues grain / cottage fabric this week
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
     else a.unsold = 0;                           // reference oversupply rule: goods offered and not sold this week (lost)
@@ -430,7 +450,7 @@ export function postSells(ctx, book, s, g) {
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
     if (om !== 1) made *= om;
-    if (bd.retool > 0) made *= RETOOL_SHARE;         // priority 4: a method change retools (set_method)
+    if (bd.ramp) made *= rampFactor(bd, world.week);  // a method switch: output ramps from 50% to 100% (DEPEASANTING s.8)
     made = dig(ctx, b, s, g, made);                  // P8-map reserves (specs/P8-map-start.md s.8.3; unchanged without one)
     if (made > 0) {
       stocks.addHeld(world, tables, bd, g, made);
@@ -454,26 +474,52 @@ export function postSells(ctx, book, s, g) {
 function plotSell(ctx, book, b, g) {
   const { world, tables } = ctx;
   const bd = world.buildings[b], i = at(world, bd.state, g);
+  if (g !== households.plotGood(tables)) { cottageSell(ctx, book, b, g); return; }
   const made = households.plotMade(world, tables, bd);
+  // DEPEASANTING s.5: dues (a share of the product) are offered as grain at the state price; the families (1 - dues)
+  // eat their plan and the rest spoils as before (rule 3). Goods are conserved: made = eaten + spoiled + offered
+  const dues = ctx.scratch.hh?.dues?.[bd.state] ?? 0;
+  let offer = 0;
   if (made > 0) {
     stocks.addHeld(world, tables, bd, g, made);
     world.flows.made[i] += made;
     bd.acct.made += made;
-    let eaten = Math.min(made, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
-    if (made - eaten <= 1e-9 * made) eaten = made;      // Σ of the groups' shares: no float crumbs left to spoil
+    const net = made * (1 - dues);
+    let eaten = Math.min(net, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
+    if (net - eaten <= 1e-9 * made) eaten = net;        // Σ of the groups' shares: no float crumbs left to spoil
     if (eaten > 0) {
       stocks.takeHeld(world, tables, bd, g, eaten);
       world.flows.used[i] += eaten;
       bd.acct.eaten += eaten;
     }
+    offer = Math.min(made * dues, stocks.heldOf(tables, bd, g));
   }
-  const left = stocks.heldOf(tables, bd, g);
+  const left = stocks.heldOf(tables, bd, g) - offer;
   if (left > 0) {
     stocks.takeHeld(world, tables, bd, g, left);
     world.flows.used[i] += left;
     world.flows.spoiled[i] += left;
     bd.acct.spoiled = (bd.acct.spoiled ?? 0) + left;
   }
+  if (offer > 0) book.addSellAt(HOLDER.BUILDING, b, offer, -1);
+}
+
+/**
+ * cottageSell(ctx, book, b, g): the plot's second output (DEPEASANTING s.4): homespun fabric made by the free peasant
+ * workers in spare time from their own flax and wool (no inputs), offered at the state price; the buyers pay and the
+ * cash goes to the peasants (settlePlot). Unsold fabric is lost (loseUnsold).
+ */
+function cottageSell(ctx, book, b, g) {
+  const { world, tables } = ctx;
+  const bd = world.buildings[b], i = at(world, bd.state, g);
+  const made = cottageOf(world, tables, bd.state).made;
+  if (made > 0) {
+    stocks.addHeld(world, tables, bd, g, made);
+    world.flows.made[i] += made;
+    bd.acct.madeF = (bd.acct.madeF ?? 0) + made;
+  }
+  const held = stocks.heldOf(tables, bd, g);
+  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1);
 }
 
 /** Output value and input cost per unit of capacity per week at the state's current prices. */
@@ -573,6 +619,11 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
   bd.acct.sold += got;
   bd.acct.revenue += revenue;
   if (isService) return;
+  if (bd.plot) {                                     // plot sales: dues grain (Gentry) or cottage fabric (peasants), paid out by settlePlot
+    if (idx === households.plotGood(tables)) bd.acct.revDues = (bd.acct.revDues ?? 0) + revenue;
+    else bd.acct.revFab = (bd.acct.revFab ?? 0) + revenue;
+    return;
+  }
   const P = prep(ctx);
   const main = mainOutput(P.recipes[b]);
   if (main && main.item.idx === idx) bd.acct.mainSold = (bd.acct.mainSold ?? 0) + got;
@@ -694,6 +745,16 @@ function settlePlot(ctx, b) {
   const co = households.cottagersOf(tables);
   if (!(bd.cash > 0) || co < 0) return;
   const nP = households.nProfOf(world), LP = labourParams(tables);
+  // DEPEASANTING: the dues grain's proceeds go to the aristocrat group (Gentry) of the state, the cottage fabric's to the
+  // peasant group (counted as its income); buyers paid, so money is conserved
+  if (a.revDues > 0 && LP.ge >= 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + LP.ge, Math.min(a.revDues, bd.cash));
+  if (a.revFab > 0 && bd.cash > 0) {
+    const x = Math.min(a.revFab, bd.cash);
+    pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + co, x);
+    world.households.incomeAcc[s * nP + co] += x;
+    HOOKS.noteIncome(world, INCOME.LOWER, s, x);
+  }
+  if (!(bd.cash > 0)) return;
   const sh = households.plotShares(world, tables, LP, s, ctx.scratch.lab?.coOwn?.[s] ?? 0);
   let last = -1, tot = 0;
   for (let p = 0; p < nP; p++) if (sh[p] > 0) { last = p; tot += sh[p]; }

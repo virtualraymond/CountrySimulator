@@ -51,9 +51,9 @@ test('nations: laws, own-currency treasury, pars, the unclaimed pseudo-nation (s
   assert.equal(ros.par0, 0.5);
   assert.equal(ros.silverPar, 0.5 * 15.5);
   assert.equal(ros.goldPar, undefined);                                // silver standard
-  assert.equal(ros.laws.land_tenure, 'land_tenure.estates_enclosure'); // fixed map
+  assert.equal(ros.laws.land_reform, 'land_reform.serfdom'); // DEPEASANTING s.5 start holders
   assert.equal(ros.economicSystem, ros.laws.economic_system);
-  assert.equal(Object.keys(ros.laws).length, 17);
+  assert.equal(Object.keys(ros.laws).length, 16);
   const yor = row(tables.nations, 'yorsevholm');
   assert.equal(yor.tariff, 'tariff.free_trade_0');
   assert.equal(yor.monetaryStandard, 'monetary_standard.gold_standard');
@@ -76,7 +76,7 @@ test('states: zones, slots, minerals and reserves (s.4.2, s.8.3 worked example)'
   const { tables } = await full();
   const h = row(tables.states, 'halsund');
   assert.equal(h.seaZone, 'lantern_straits');
-  assert.deepEqual(h.slots, { arable: 9, forest: 2, fish: 5, cotton: 0, rubber: 0 });
+  assert.deepEqual(h.slots, { arable: 21, forest: 2, fish: 12, cotton: 4, rubber: 0, sugar: 0, tobacco: 6, vine: 8, pasture: 4 });
   const coal = h.deposits.find((d) => d.good === 'coal');
   assert.equal(coal.reserve, 410400);                                  // 12 x (19 x 12/52) x 52 x 150
   assert.equal(h.irrigationMax, 2);                                    // min(2, drought 2)

@@ -18,6 +18,7 @@ import { workers, joblessOf } from '../core/labour/market.js';
 import * as people from '../core/people.js';
 import { COL as PCOL, NCOL_MONTH } from '../core/pop/params.js';
 import { DIPLO } from '../core/politics/consts.js';
+import { investorView } from './build-plan.js';
 
 /** [id, group, player name, phase that fills it (null = data now)] in menu order; V cycles inside a group. */
 const LIST = [
@@ -25,7 +26,7 @@ const LIST = [
   ['terrain', 'land', 'Terrain', null], ['resources', 'land', 'Resources', null], ['weather', 'land', 'Weather and harvest', null],
   ['prices', 'market', 'Prices', null], ['freight', 'market', 'Freight', null], ['shortages', 'market', 'Shortages', null], ['flows', 'market', 'Flows', null],
   ['confidence', 'money', 'Confidence', null], ['foreign', 'money', 'Foreign capital', null],
-  ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['railways', 'economy', 'Railways', null],
+  ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['room', 'economy', 'Room and return', null], ['railways', 'economy', 'Railways', null],
   ['living', 'people', 'Standard of Living', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Unemployment', null],
   ['workers', 'people', 'Workers', null], ['literacy', 'people', 'Literacy', null], ['cottagers', 'people', 'Peasant share', null],
   ['migration', 'people', 'Migration', null], ['health', 'people', 'Health and housing', null],
@@ -236,6 +237,42 @@ function industry(env, args) {
   }
   return { id: 'industry', group: 'economy', compare: 'Building capacity; idle share',
     legend: [{ band: 'running', word: 'running', icon: 'gear-run' }, { band: 'idle', word: 'idle over 5%', icon: 'warning' }], states };
+}
+
+/**
+ * room(env, args) -> UI rework steps 3-5 "Room and return" for one building type (args.type): per state of the player's nation
+ * the levels built, the cap (levels it has room for) and the return investors expect a year (the construction table's numbers,
+ * worker/build-plan.js investorView). Bands: room:up (return at or above what investors need), room:mid (positive, below it),
+ * room:down (nothing or a loss), room:full (levels = cap), room:none (no figure: the state builds it, or no data).
+ */
+function room(env, args) {
+  const { sim } = env, w = sim.world, t = sim.tables, type = args.type ?? null, nS = w.dims.nStates;
+  const states = Array.from({ length: nS }, () => ({ v: null, band: 'none', label: '', mark: null }));
+  const row = type ? t.buildings?.rows[t.buildings.index.get(type)] : null;
+  const compare = 'Levels built / room, and the return investors expect a year';
+  const LEG = (hurdle) => [
+    { band: 'room:up', word: hurdle != null ? `return at or above the ${Math.round(hurdle * 1000) / 10}% investors need` : 'return above what investors need', icon: '▲' },
+    { band: 'room:mid', word: 'positive, but below what investors need', icon: '●' },
+    { band: 'room:down', word: 'no return or a loss', icon: '▼' },
+    { band: 'room:full', word: 'no room (levels = cap)', icon: '✕' },
+    { band: 'room:none', word: 'no figure (the state builds it)', icon: '—' }];
+  if (!row) return { id: 'room', group: 'economy', compare, legend: LEG(null), states, note: 'Pick a building in Buildings or Construction to see room and return per state.' };
+  const lv = new Float64Array(nS);
+  for (const b of w.buildings) if (b.type === type && !b.closed && !b.plot) lv[b.state] += b.levels || b.built || 0;
+  const iv = investorView(sim, env.me, type);
+  const hs = [];
+  for (const r of iv?.states ?? []) {
+    const s = t.states.index.get(r.state);
+    if (s == null) continue;
+    const ret = Number.isFinite(r.ret) ? r.ret : Number.isFinite(r.ownRet) ? r.ownRet : null;
+    const cap = Number.isFinite(r.cap) ? r.cap : null, left = Number.isFinite(r.room) ? r.room : null;
+    const full = cap != null && (left ?? 0) < 1;
+    if (Number.isFinite(r.hurdle)) hs.push(r.hurdle);
+    const band = full ? 'room:full' : ret == null ? 'room:none' : ret >= (Number.isFinite(r.hurdle) ? r.hurdle : 0.05) ? 'room:up' : ret > 0 ? 'room:mid' : 'room:down';
+    states[s] = { v: ret, band, label: '', mark: null, levels: lv[s], cap, room: left, ret, hurdle: Number.isFinite(r.hurdle) ? r.hurdle : null };
+  }
+  hs.sort((a, b) => a - b);
+  return { id: 'room', group: 'economy', compare: `${row.name ?? type}: ${compare}`, type, typeName: row.name ?? type, legend: LEG(hs.length ? hs[hs.length >> 1] : null), states };
 }
 
 function railways(env) {
@@ -519,7 +556,7 @@ function health(env) {
     explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
 }
 
-const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, shortages, flows, confidence, industry, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
+const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
 
 /** overlay(env, id, args) -> overlay data (s.9); a phase not built yet -> { locked: true, phase }. */
 export function overlay(env, id, args = {}) {

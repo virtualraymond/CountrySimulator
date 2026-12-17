@@ -164,11 +164,11 @@ export function blendLead(ctx, n) {
 export const LAW_LEAN = Object.freeze({
   merchant_admiralty: ['economic_system.market_economy', 'tariff.free_trade_0', 'monetary_standard.gold_standard'],
   forge_kingdom: ['economic_system.market_economy', 'economic_system.mixed_economy', 'tariff.protectionist_25'],
-  granary_crown: ['economic_system.traditional_order', 'economic_system.market_economy', 'land_tenure.estates_enclosure'],
-  planters_republic: ['economic_system.market_economy', 'land_tenure.bonded_tenancy'],
+  granary_crown: ['economic_system.traditional_order', 'economic_system.market_economy', 'land_reform.tenant_farmers'],
+  planters_republic: ['economic_system.market_economy', 'land_reform.serfdom'],
   bullion_state: ['monetary_standard.gold_standard', 'banking.chartered_banks', 'banking.central_bank'],
   lyceum_realm: ['education.board_schools', 'education.compulsory_schooling', 'press.free_press'],
-  frontier_union: ['land_tenure.settlers_grants', 'immigration.open_door'],
+  frontier_union: ['land_reform.homesteading', 'immigration.open_door'],
   teeming_empire: ['economic_system.traditional_order', 'poor_relief.workhouses'],
   counting_house_republic: ['economic_system.market_economy', 'monetary_standard.gold_standard', 'banking.central_bank'],
 });

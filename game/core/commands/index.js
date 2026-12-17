@@ -14,6 +14,7 @@
 
 import { ECON, at, mothCap, openCap } from '../state.js';
 import * as firms from '../finance/firms.js';
+import * as investment from '../finance/investment.js';
 import { PLAN_DEFAULT } from '../market/rationing.js';
 import { methodOpen } from '../research/gates.js';
 import { HOLDER } from '../money.js';
@@ -105,8 +106,8 @@ export const COMMANDS = {
   // Priority 4 (screens bible s.5 "change method (state-owned buildings, or where the law allows)"; PM-DESIGN s.3):
   //   set_method { nation, args: { building, method } }. Allowed for a building of the nation's own state that the
   //   state owns (public row or ownerType TREASURY), or any of its buildings under a Planned economy. The method must
-  //   be the building type's, open to the nation (techs). Retooling: output x RETOOL_SHARE for RETOOL_WEEKS weeks
-  //   (inputs bought in full); the same building cannot change again for METHOD_LOCK_WEEKS weeks.
+  //   be the building type's, open to the nation (techs). Switching is a project (the treasury buys the equipment bill, then
+  //   a learning ramp: output 50% rising to 100%; DEPEASANTING s.8); the same building cannot change again for METHOD_LOCK_WEEKS weeks.
   set_method(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const { building, method } = cmd.args ?? {};
@@ -123,10 +124,18 @@ export const COMMANDS = {
     if (!stateOwned && world.nations.econ[n] !== ECON.PLANNED) return reject(ctx, cmd, 'private_owners_choose');
     if (!methodOpen(world, tables, n, mi)) return reject(ctx, cmd, 'method_locked');
     if (bd.methodWeek != null && world.week - bd.methodWeek < METHOD_LOCK_WEEKS) return reject(ctx, cmd, 'changed_recently');
-    bd.method = method;
-    bd.retool = RETOOL_WEEKS + 1;   // commands run before production.beginWeek, which counts the first week down
-    bd.methodWeek = world.week;
-    if (ctx.scratch) ctx.scratch.prod = null;   // the recipe index is rebuilt with the new method
+    // DEPEASANTING s.8: a switch is a project. The treasury pays the equipment bill (the methods table's list, else 50% of the
+    // building's per-level material bill), bought from the market; the method changes when the goods are in and then the
+    // learning ramp runs (output 50% rising to 100%, production.rampFactor).
+    if (investment.liveRetools(world).has(b)) return reject(ctx, cmd, 'retooling');
+    const row2 = tables.buildings.rows[tables.buildings.index.get(bd.type)], nG = world.dims.nGoods, mats = {};
+    let cost = 0;
+    for (const m of investment.equipBill(tables, row2, method)) {
+      const q = m.q * bd.capacity;
+      mats[m.id] = q; cost += q * world.markets.price[bd.state * nG + m.g];
+    }
+    if (!(world.nations.treasury[n] >= cost)) return reject(ctx, cmd, 'no_funds');
+    investment.startRetool(ctx, { b, method, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity: Math.min(world.nations.treasury[n], cost * 1.3) });
   },
 
   // Idle or reopen one level of a building (screens bible s.5 "close or leave idle levels"):

@@ -14,6 +14,7 @@ import { dial } from '../kit/gauge.js';
 import { money, pct, num, ok, MINUS, ARROW, kHeads } from '../kit/fmt.js';
 import { tone } from '../kit/tone.js';
 import { cashBand, spanText } from './money/budget.js';
+import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
 
 export const id = 'topbar';
 
@@ -34,7 +35,7 @@ const CSS = `
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-topbar')) return;
-  const st = document.createElement('style'); st.id = 'css-u2-topbar'; st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.id = 'css-u2-topbar'; st.textContent = CSS + PEAS_CSS; document.head.append(st);
 }
 
 const at = (a, i) => (a === undefined || a === null ? undefined : a[i]);
@@ -102,6 +103,12 @@ const item = (screen, args, body, title) =>
   `<button type="button" class="tb-i"${attrs({ 'data-open': screen, 'data-args': args ? JSON.stringify(args) : null, title })}>${body}</button>`;
 const ex = (explainId, html) => `<span class="num ex" data-explain="${esc(explainId)}" tabindex="0">${html}</span>`;
 
+/** worksChip(w) -> the construction indicator: crane + "N under way · M waiting"; opens the Construction queue. */
+export function worksChip(w) {
+  const n = Number(w?.underway) || 0, q = Number(w?.waiting) || 0;
+  return item('works', null, `${icon('crane', { label: 'construction', size: 20 })}<span>${num(n, 0)} under way · ${num(q, 0)} waiting</span>`, `Construction: ${n} project${n === 1 ? '' : 's'} under way, ${q} waiting for the budget. Opens the Construction queue`).replace('class="tb-i"', 'class="tb-i tb-s"');
+}
+
 /** topbarHtml(model) -> the top bar items (s.8 T1). */
 export function topbarHtml(m) {
   const r1 = [], r2 = [];
@@ -133,6 +140,7 @@ export function topbarHtml(m) {
   if (Cr.on) r1.push(item('money', { tab: 'credit' }, `<span data-explain="conf:${esc(m.nid)}" tabindex="0">${dial({ conf: Cr.conf, phase: Cr.phase, panic: Cr.panic, strain: Cr.strain, size: 50 })}</span>${ok(Cr.bankRate) ? `<span class="tb-mv"><span class="lbl">bank rate</span>${ex(`conf:${m.nid}`, `<span class="tb-big">${esc(pct(Cr.bankRate))}</span>`)}</span>` : ''}`, creditTip(Cr)).replace('class="tb-i"', 'class="tb-i tb-m tb-cr"'));
   else r1.push(item('money', { tab: 'credit' }, `${icon('gauge', { size: 30 })}<span class="lbl">credit</span> ${notYet()}`, 'Credit').replace('class="tb-i"', 'class="tb-i tb-m"'));
   // row 2: small icon + value pairs
+  const warn = [];   // warnings sit in the top bar's right half beside the alert medallions (theme.css .tb-warn), not in row 2
   const small = (screen, args, ic, body, title) => r2.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
   const cb = ok(T.cash) ? cashBand(T.cash, T.spend, m.cashFactor ?? 1) : null;
   const cbHtml = cb && cb.k && cb.k !== 'in' ? ` <span class="tn tn-warn">${icon('warning', { size: 12 })}${cb.weeks < 0 ? 'overdrawn' : spanText(cb.weeks, true)}</span>` : cb?.k === 'in' ? ` <small>${spanText(cb.weeks, true)}</small>` : '';
@@ -147,12 +155,12 @@ export function topbarHtml(m) {
   const jr = J.rate, jk = ok(jr) ? (jr > 0.15 ? 'neg' : jr > 0.05 ? 'warn' : null) : null;
   const jrHtml = ok(jr) ? ` <span class="${jk ? `tn tn-${jk}` : ''}">${jk ? icon('warning', { size: 12 }) : ''}${esc(pct(jr))}</span>` : '';
   small('workforce', null, icon('worker', { label: 'unemployment', size: 20 }), ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(kHeads(J.count)))}<span class="lbl">unemployment</span>${jrHtml}` : `<span class="lbl">unemployment</span> ${notYet()}`, `Unemployment${ok(jr) ? ` (${pct(jr)} of the labour force)` : ''}: opens Workforce`);
-  if (m.research?.studying === null) r2.push(`<span class="tb-badge tn tn-warn" data-open="techtree" title="Nothing is being researched: opens the Technology">${icon('warning', { size: 12 })}Innovation unused</span>`);
-  if (ok(jr) && jr > 0.07 && !J.works) r2.push(`<span class="tb-badge tn tn-warn" data-open="money" data-args='{"tab":"budget"}' title="Unemployment is past 7% and the works programme is off: opens the Budget">${icon('warning', { size: 12 })}${icon('shovel-rail', { size: 14 })}start works?</span>`);
+  if (m.research?.studying === null) warn.push(`<span class="tb-badge tn tn-warn" data-open="techtree" title="Nothing is being researched: opens Technology">${icon('warning', { size: 12 })}Innovation unused</span>`);
+  if (ok(jr) && jr > 0.07 && !J.works) warn.push(`<span class="tb-badge tn tn-warn" data-open="money" data-args='{"tab":"budget"}' title="Unemployment is past 7% and public works are off: opens the Budget">${icon('warning', { size: 12 })}${icon('shovel-rail', { size: 14 })}start public works</span>`);
   if (ok(J.onPlot)) small('workforce', null, icon('plot', { label: 'on subsistence farming', size: 20 }), `${ex(`plots:${m.nid}`, esc(kHeads(J.onPlot)))}<span class="lbl">in Subsistence Farming</span>`, 'In Subsistence Farming');
   // no player nation yet (world.setup.player = -1, R10): the AI runs this nation too and overrides any order given here
-  if (m.aiRuns) r2.push(`<button type="button" class="tb-badge tn tn-warn" data-tb="takeover" title="No player nation is set, so the AI runs this nation and will undo your decisions. Click to take it over now (the game goes on from here).">${icon('warning', { size: 14 })}<span class="tb-long">AI is running this nation: take over</span><span class="tb-short">AI runs: take over</span></button>`);
-  if (J.works) r2.push(`<span class="tb-badge tn tn-info" data-open="money" data-args='{"tab":"budget"}' title="public works running: opens the Budget">${icon('shovel-rail', { label: 'public works' })}works</span>`);
+  if (m.aiRuns) warn.push(`<button type="button" class="tb-badge tn tn-warn" data-tb="takeover" title="No player nation is set, so the AI runs this nation and will undo your decisions. Click to take it over now (the game goes on from here).">${icon('warning', { size: 14 })}<span class="tb-long">AI is running this nation: take over</span><span class="tb-short">AI runs: take over</span></button>`);
+  if (J.works) warn.push(`<span class="tb-badge tn tn-info" data-open="money" data-args='{"tab":"budget"}' title="public works running: opens the Budget">${icon('shovel-rail', { label: 'public works' })}public works</span>`);
   const F = m.food;
   let food;
   if (!ok(F.fed)) food = `<span class="lbl">fed</span> ${notYet()}`;
@@ -164,8 +172,10 @@ export function topbarHtml(m) {
   small('population', null, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
+  if (m.works) r2.push(worksChip(m.works));
+  if (m.binding) r2.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
   r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig')}<span class="lbl">clout</span> ${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));
-  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div><div class="tb-r2">${r2.join('')}</div></div>`;
+  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div><div class="tb-r2">${r2.join('')}</div></div>${warn.length ? `<div class="tb-warn" role="group" aria-label="warnings">${warn.join('')}</div>` : ''}`;
 }
 
 /** voiceRing(list, nid) -> small SVG ring + mood glyphs (pure). */
@@ -209,6 +219,7 @@ export function voiceRing(list, nid) {
 
 // ------------------------------------------------------------------ screen
 
+let bindData = null, bindWeek = -99, worksData = null;
 let el = null, C = null, tWeek = null, lastWeek = null, offClick = null, offCmd = null;
 // night 3: a player set by progress_setup lands at the next week; until then do not say the AI runs this nation
 const setupSent = { week: null, player: null };
@@ -226,7 +237,22 @@ function render() {
   model.aiRuns = !!su && su.player !== C.me && su.player !== C.meId && !sentNow;
   // night 3: the voice-ring tooltips showed table ids ("reform_clubs: 5.8% voice"); name the groups
   { const igRows = C.tables?.interest_groups?.rows ?? []; for (const g of model.voice ?? []) g.name = igRows.find((r) => r.id === g.id)?.name; }
+  model.binding = bindData;
+  model.works = worksData;
   el.innerHTML = topbarHtml(model);
+  // warnings show in the right half, in a row with the alert medallions (app.js #tb-warn-slot); the clicks still come here
+  const w = el.querySelector('.tb-warn'), dst = document.getElementById('tb-warn-slot');
+  if (dst) dst.replaceChildren(...(w ? [w] : []));
+}
+
+async function fetchBinding(week) {
+  if (!C?.detail || week - bindWeek < 4) return;
+  bindWeek = week;
+  try { const r = await C.detail('depeasant', null, {}); bindData = r?.binding ?? null; render(); } catch { /* not there yet */ }
+}
+
+async function fetchWorks() {
+  try { const r = await C.detail('worksQueue', null, {}); worksData = { underway: r.sites.length, waiting: r.queue.length }; render(); } catch { /* not there yet */ }
 }
 
 async function fetchWeek() {
@@ -244,24 +270,27 @@ export function mount(target, ctx) {
   // a click on an underlined number pins its Explain entry instead of opening the item's screen
   const click = (e) => {
     const x = e.target.closest('[data-explain]');
-    if (x && el.contains(x)) { e.stopPropagation(); ctx.pin(x.dataset.explain); return; }
+    const mine = (n) => n && (el.contains(n) || document.getElementById('tb-warn-slot')?.contains(n));
+    if (mine(x)) { e.stopPropagation(); ctx.pin(x.dataset.explain); return; }
     // no player nation (R10 player -1): take this one over without restarting (progress_setup { player })
     const tk = e.target.closest('[data-tb="takeover"]');
-    if (tk && el.contains(tk)) {
+    if (mine(tk)) {
       e.stopPropagation();
       const nid = C.meId ?? C.store?.id?.('nations', C.me);
       if (nid != null) { C.send({ kind: 'progress_setup', args: { player: nid } }); tk.disabled = true; tk.textContent = 'Taking over next week…'; }
     }
   };
   el.addEventListener('click', click);
-  offClick = () => el?.removeEventListener('click', click);
+  const slot = document.getElementById('tb-warn-slot');
+  slot?.addEventListener('click', click);
+  offClick = () => { el?.removeEventListener('click', click); slot?.removeEventListener('click', click); slot?.replaceChildren(); };
   offCmd = C.bus?.on?.('command', (p) => { if (p?.kind === 'progress_setup' && p.args?.player != null) { setupSent.week = C.store?.week ?? null; setupSent.player = p.args.player; render(); } }) ?? null;
   render();
 }
 
 export function update(snap) {
   if (!el) return;
-  if (snap?.week !== lastWeek) { lastWeek = snap?.week; fetchWeek(); }
+  if (snap?.week !== lastWeek) { lastWeek = snap?.week; fetchWeek(); fetchBinding(snap?.week ?? 0); fetchWorks(); }
   render();
 }
 

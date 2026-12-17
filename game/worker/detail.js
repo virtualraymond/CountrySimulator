@@ -5,6 +5,8 @@
 //     env = { sim, hist, me }   (hist: worker/history.js; me: the player's nation index)
 
 import { buildPlan } from './build-plan.js';
+import { worksQueue } from './works-queue.js';
+import { depeasant, hiresOf, methodExtras } from './depeasant.js';
 import { DETAIL_KINDS } from './protocol.js';
 import { explain, PREVIEWS } from './explain/index.js';
 import { overlay } from './overlays.js';
@@ -75,10 +77,39 @@ function building(env, id) {
       missedMonths: L.missedMonths ?? 0, foreign: L.foreign ? 1 : 0 }));
   rec.owners = { nation: bd.ownerNation ?? w.states.nation[bd.state], type: bd.ownerType ?? 'owners' };
   rec.methods = methodCards(env, b);
+  if (rec.methods) methodExtras(env, bd, rec.methods.cards);
+  rec.hires = hiresOf(env, bd);
   rec.levels = levelsOf(env, bd);
   rec.nudges = nudgesOf(env, bd);
   rec.staffShort = staffShortOf(env, bd);
+  rec.workforce = workforceOf(env, bd);
   return rec;
+}
+
+/**
+ * workforceOf(env, bd) -> the building page's Workforce tab (UI rework step 4): per profession the building employs, staff against need
+ * (thousands of workers), the going wage a week, the group's standard of living, and the goods that profession spent most on last week.
+ */
+function workforceOf(env, bd) {
+  const w = env.sim.world, t = env.sim.tables, LP = labourParams(t), P = t.professions?.rows ?? [], nG = w.dims.nGoods, s = bd.state;
+  if (bd.plot) return [];
+  const lines = linesOf(t, LP, bd), cap = Math.max(0, bd.capacity), ru = bd.run ?? 0, on = !bd.closed && !bd.mothballed;
+  const by = new Map();
+  lines.forEach((l, k) => {
+    const o = by.get(l.p) ?? { p: l.p, full: 0, employed: 0, need: 0 }, f = l.perCap * cap;
+    o.full += f; o.employed += bd.emp?.[k] ?? 0; o.need += !on ? 0 : l.up ? f * ru : f * Math.max(ru, KEEP);
+    by.set(l.p, o);
+  });
+  const H = env.hhBuy, n = w.states.nation[s];
+  return [...by.values()].map((o) => {
+    const spend = [];
+    if (H && H.nP === (LP.nP ?? H.nP)) {
+      for (let g = 0; g < nG; g++) { const v = H.val[(n * H.nP + o.p) * nG + g]; if (v > 0) spend.push({ good: t.goods.rows[g].id, value: v }); }
+      spend.sort((a, b) => b.value - a.value);
+    }
+    return { prof: P[o.p]?.id ?? String(o.p), name: P[o.p]?.name ?? String(o.p), employed: o.employed, need: o.need, full: o.full,
+      wage: wageWeek(w, t, s, o.p), sol: solOf(w, s * (LP.nP ?? P.length) + o.p), spend: spend.slice(0, 3) };
+  });
 }
 
 /**
@@ -837,6 +868,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'series': return args?.yearLean != null ? env.hist.yearLean(args.yearLean, (env.sim.tables.professions?.rows?.length ?? 0) * (env.sim.tables.interest_groups?.rows?.length ?? 0)) : args?.yearFarm != null ? env.hist.yearFarm(args.yearFarm) : args?.yearVerdict != null ? env.hist.yearVerdict(args.yearVerdict) : args?.yearVoice != null ? env.hist.yearVoice(args.yearVoice) : plain(env.hist.series(args ?? {}));
     case 'overlay': return plain(overlay(env, id, args ?? {}));
     case 'building': return building(env, id);
+    case 'depeasant': return plain(depeasant(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
     case 'lawpreview': return lawPreview(env, args ?? {});
     case 'agreements': return agreements(env);
@@ -851,6 +883,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'levies': return levies(env);
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'buildPlan': return plain(buildPlan(env, id, args ?? {}));
+    case 'worksQueue': return plain(worksQueue(env.sim, env.me));
     case 'state': return state(env, id);
     case 'route': return route(env, id);
     case 'preview': return plain(preview(env, args ?? { kind: id }));

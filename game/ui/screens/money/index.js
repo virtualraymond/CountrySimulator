@@ -75,7 +75,7 @@ export function modelOf({ snap = null, month = null, stat = null, me = 0, tables
 
 /** kvHtml([[icon, label, html], ...]) -> two-column label / value grid. */
 export function kvHtml(rows) {
-  return `<div class="kv">${rows.filter(Boolean).map(([ic, label, html]) => `<span>${icon(ic)}${esc(label)}</span><span>${html}</span>`).join('')}</div>`;
+  return `<div class="kv">${rows.filter(Boolean).map(([ic, label, html]) => `<div class="kvt">${icon(ic)}<span>${esc(label)}</span><span>${html}</span></div>`).join('')}</div>`;
 }
 
 /** cardHtml(title, icon, body, cls?) */
@@ -169,11 +169,12 @@ const STYLE = `
 .money { max-width: 1180px; }
 .money .mhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .money .mhead h2 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 19px; }
-.money .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.money .tabs button.on { border-color: var(--gold); background: #e2c27c22; }
+.money .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 12px; border-bottom: 2px solid var(--gold-lo); padding-bottom: 0; }
+.money .tabs button { border-radius: 4px 4px 0 0; border-bottom: none; margin-bottom: -2px; padding: 6px 14px; }
+.money .tabs button.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #6a5524, #3a2d12); color: var(--gold-hi); box-shadow: 0 -2px 8px #e6c66f33; }
 .money .lede { color: var(--dim); margin: 4px 0 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .money .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-bottom: 12px; }
-.money .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; margin-bottom: 12px; }
+.money .card { background: linear-gradient(180deg, #2c3841, #1f2830); border: 1px solid #6f603888; border-radius: 4px; padding: 0 12px 12px; min-width: 0; margin-bottom: 12px; box-shadow: inset 0 1px 0 #ffffff12, 0 2px 6px #0009; }
 .money .grid .card { margin-bottom: 0; }
 .money .grid.stack { grid-template-columns: minmax(0, 1fr); }
 /* investors' returns: the type, why and action columns wrap so the table fits the panel (was 1233 / 1155 px) */
@@ -191,10 +192,12 @@ const STYLE = `
 .money .cb-nb { display: flex; align-items: center; gap: 8px; min-width: 200px; }
 .money .cb-nbt { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }   /* control tables (rate / level / effect columns) need the full width */
 .money .grid > * { min-width: 0; }
-.money .card h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
-.money .kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: center; font-size: 13px; }
-.money .kv > span:nth-child(odd) { color: var(--dim); display: inline-flex; gap: 5px; align-items: center; }
-.money .kv > span:nth-child(even) { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.money .card h3 { margin: 0 -12px 10px; padding: 6px 12px; font: 600 15px var(--title); font-variant: small-caps; letter-spacing: .05em; color: var(--gold-hi); display: flex; gap: 7px; align-items: center; background: linear-gradient(180deg, #3d4b55, #2a353d); border-bottom: 1px solid var(--gold-lo); }
+.money .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.money .kvt { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 6px 9px; border-radius: 4px; background: #00000030; border: 1px solid #ffffff12; border-left: 3px solid var(--gold-lo); }
+.money .kvt > .ic { grid-row: 1 / span 2; width: 22px !important; height: 22px !important; }
+.money .kvt > span:nth-of-type(1) { font-size: 12px; color: var(--dim); line-height: 1.2; }
+.money .kvt > span:nth-of-type(2) { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 15px; font-weight: 700; }
 .money .tool { display: grid; grid-template-columns: 230px 1fr; gap: 8px 14px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line); }
 .money .tool.first { border-top: 0; }
 .money .tool .nm { display: flex; gap: 6px; align-items: center; font-weight: 600; flex-wrap: wrap; }

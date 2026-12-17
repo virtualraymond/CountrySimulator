@@ -7,7 +7,7 @@
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet, chip, goodChip } from '../../kit/chips.js';
-import { table } from '../../kit/table.js';
+import { table, rowsFromHtml } from '../../kit/table.js';
 import { pctBar } from '../../kit/bar.js';
 import { pct } from '../../kit/fmt.js';
 import { kvHtml, cardHtml, noteHtml, adviceHtml, tabBtn, actButton, selectInput } from './index.js';
@@ -25,7 +25,7 @@ const sidOf = (m, s) => (typeof s === 'number' ? m.ids.states?.[s] : s);
 const openBtn = (screen, args, html, title, cls = 'lk') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
 const typeLink = (m, type, state) => openBtn('planner', { type, state: sidOf(m, state) ?? undefined }, esc(m.bName(type)), `open ${m.bName(type)}: your sites, why investors act or wait, and plans`);
 const stateLink = (m, state) => openBtn('state', { state: sidOf(m, state), tab: 'buildings' }, `${icon('state')}${esc(m.sName(state))}`, `open ${m.sName(state)}: buildings, room and deposits`);
-const planBtn = (m, type, state, label = 'Plan') => openBtn('planner', { type, state: sidOf(m, state) ?? undefined, plan: true }, `${icon('crane', { size: 14 })}${esc(label)}`, `plan a ${m.bName(type)}${state != null ? ` in ${m.sName(state)}` : ''}: cost, time and what is missing`, 'sm');
+const planBtn = (m, type, state, label = 'Build') => openBtn('planner', { type, state: sidOf(m, state) ?? undefined, plan: true }, `${icon('crane', { size: 14 })}${esc(label)}`, `Build a ${m.bName(type)}${state != null ? ` in ${m.sName(state)}` : ''}: cost, time and what is missing`, 'sm');
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -34,7 +34,7 @@ export function wants() { return [{ key: 'levies', what: 'levies', every: 1 }]; 
 const NUDGE_TEXT = { subsidy: ['coin', 'Subsidy'], licence: ['tax', 'Licence fee'], guarantee: ['shield', 'Return guarantee'], invite: ['flag', 'Invitation to investors'] };
 
 /**
- * nudgesHtml(m) -> "Your nudges" (bible s.9.6 Actions: subsidise, guarantee a return, invite foreign investment): the
+ * nudgesHtml(m) -> "Your incentives" (bible s.9.6 Actions: subsidise, guarantee a return, invite foreign investment): the
  * running nudges with Stop, and an invite row (one per state every 5 years: investors' pool x1.2 for 5 years).
  * Subsidies, licence fees and guarantees are offered on each building's page.
  */
@@ -51,21 +51,21 @@ export function nudgesHtml(m) {
     const stop = x.kind === 'invite' ? '' : actButton({ cmd: 'nudge', args: { cancel: x.id }, label: 'Stop', icon: 'cross', confirm: `Stop the ${word.toLowerCase()}?` });
     return `<tr><td>${icon(ic, { size: 14 })}${esc(word)}</td><td>${what}</td><td>${esc(rate)}</td><td>${esc(left)}</td><td>${stop}</td></tr>`;
   }).join('');
-  const list = rows ? `<div class="tblwrap"><table class="kt"><thead><tr><th>Nudge</th><th>On</th><th>Rate</th><th>Time</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-    : `<p class="note">No nudges running. Subsidies, licence fees and return guarantees are set on a building's page.</p>`;
+  const list = rows ? `<div class="tblwrap">${table({ sortId: 'incent', cols: [{ key: 'a', sort: true, label: 'Incentive' }, { key: 'b', sort: true, label: 'On' }, { key: 'c', sort: true, label: 'Rate' }, { key: 'd', sort: true, label: 'Time' }, { key: 'e', label: '' }], rows: rowsFromHtml(5, rows) })}</div>`
+    : `<p class="note">No incentives running. Subsidies, licence fees and return guarantees are set on a building's page.</p>`;
   const opts = Object.entries(L.inviteLeft ?? {}).map(([sid, left]) => [sid, `${m.sName(m.ids.states?.indexOf(sid) ?? sid)}${left > 0 ? ` (again in ${Math.ceil(left / 52 * 10) / 10} yr)` : ''}`]);
   const open = Object.entries(L.inviteLeft ?? {}).find(([, left]) => left === 0);
   const invite = opts.length ? `<p>${icon('flag', { size: 14 })}<b>Invite foreign investment</b> into ${selectInput(m, 'inviteState', opts, open?.[0] ?? opts[0][0], 'state to invite investors to')} `
-    + `${actButton({ cmd: 'nudge', args: { kind: 'invite' }, input: 'inviteState', arg: 'state', label: 'Invite', icon: 'flag', disabled: !open })}</p>`
+    + `${actButton({ cmd: 'nudge', args: { kind: 'invite' }, input: 'inviteState', arg: 'state', label: 'Invite investors', icon: 'flag', disabled: !open })}</p>`
     + `<p class="note">Investors' pool ×1.2 for 5 years; one invitation per state every 5 years.</p>` : '';
-  return cardHtml('Your nudges', 'coin', list + invite);
+  return cardHtml('Your incentives', 'coin', list + invite);
 }
 
 /** Why investors hold back from a type (core/finance/investment.js placeHold codes, staffCap). */
 export const HOLD_WORDS = Object.freeze({
-  below_hurdle: 'return not above the hurdle', no_imports: 'new line: buyers here order no more than the state already makes',
+  below_hurdle: 'return is below what investors need', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
-  limit: 'no room left (land, deposits or harbour)', no_staff: 'no free workers to staff it',
+  limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
 });
 
 /**
@@ -90,13 +90,13 @@ export function returnsHtml(m) {
       gap: `<span class="num">${up ? '+' : r.gap < 0 ? '−' : '±'}${esc(pct(Math.abs(r.gap)))}</span>`,
       best: r.state != null ? stateLink(m, r.state) : notYet(),
       verdict,
-      act: `${planBtn(m, r.type, r.state, r.hold ? 'Investigate' : 'Plan')}${r.hold === 'limit' ? ` ${openBtn('map', { overlay: 'resources' }, `${icon('map', { size: 14 })}Other states`, 'see deposits and room on the map', 'sm')}` : ''}`,
+      act: `${planBtn(m, r.type, r.state, r.hold ? 'See why' : 'Build')}${r.hold === 'limit' ? ` ${openBtn('map', { overlay: 'resources' }, `${icon('map', { size: 14 })}See other states`, 'see deposits and room on the map', 'sm')}` : ''}`,
     } };
   });
-  return `<div class="tblwrap">${table({ cols: [{ key: 'type', label: 'Building type', icon: 'building' }, { key: 'ret', label: 'Return a year', icon: 'trend', num: true },
-    { key: 'hurdle', label: 'Hurdle', icon: 'hurdle', num: true }, { key: 'gap', label: 'Gap', icon: 'scales', num: true }, { key: 'best', label: 'Best place', icon: 'state' },
-    { key: 'verdict', label: 'Investors', icon: 'crane' }, { key: 'act', label: '', icon: 'setup' }], rows, cls: 'iv-ret', empty: 'No building types open to investors' })}</div>`
-    + noteHtml('trend', 'A type is judged by its return across the nation. Investors build only above the hurdle, only in states where it pays there too and workers are free (idle levels reopen first), and a new line only where the state buys more than it makes. As of the last month end.');
+  return `<div class="tblwrap">${table({ sortId: 'inv-types', cols: [{ key: 'type', sort: true, label: 'Building type', icon: 'building' }, { key: 'ret', sort: true, label: 'Return a year', icon: 'trend', num: true },
+    { key: 'hurdle', sort: true, label: 'Needed return', icon: 'hurdle', num: true }, { key: 'gap', sort: true, label: 'Margin', icon: 'scales', num: true }, { key: 'best', sort: true, label: 'Best place', icon: 'state' },
+    { key: 'verdict', sort: true, label: 'Investors', icon: 'crane' }, { key: 'act', label: '', icon: 'setup' }], rows, cls: 'iv-ret', empty: 'No building types open to investors' })}</div>`
+    + noteHtml('trend', 'A type is judged by its return across the nation. Investors build only where the return beats what they need, only in states where it pays there too and workers are free (idle levels reopen first), and a new line only where the state buys more than it makes. As of the last month end.');
 }
 
 /** comingHtml(v, explainId) -> -1 "new good"; > 3% red ▼ crane "+x% coming"; else neutral crane. */
@@ -108,12 +108,12 @@ export function comingHtml(v, explain) {
 }
 
 const HOLD_FIX = {
-  below_hurdle: ['Returns too low', (m, list) => [tabBtn('central', 'Cheaper credit', 'bank'), openBtn('planner', { type: list[0].type, state: sidOf(m, list[0].state) ?? undefined, plan: true }, `${icon('building', { size: 14 })}Build ${esc(m.bName(list[0].type))} as a state project`, 'state money builds what investors will not', 'adv-go')]],
-  no_staff: ['No free workers', (m) => [openBtn('workforce', {}, `${icon('worker', { size: 14 })}Workforce`, 'who is idle and where', 'adv-go'), openBtn('population', {}, `${icon('people', { size: 14 })}Population`, 'growth and migration', 'adv-go')]],
-  limit: ['No room (land, deposits or harbour)', (m) => [openBtn('map', { overlay: 'resources' }, `${icon('map', { size: 14 })}Deposits on the map`, 'where room is left', 'adv-go')]],
-  no_imports: ['Nothing to replace (buyers here order no more than the state makes)', (m) => [openBtn('trade', { tab: 'goods' }, `${icon('trade', { size: 14 })}Imports`, 'what we buy abroad', 'adv-go')]],
+  below_hurdle: ['Returns too low', (m, list) => [tabBtn('central', 'Open credit tools', 'bank'), openBtn('planner', { type: list[0].type, state: sidOf(m, list[0].state) ?? undefined, plan: true }, `${icon('building', { size: 14 })}Build ${esc(m.bName(list[0].type))}`, 'government construction builds what investors will not', 'adv-go')]],
+  no_staff: ['Too few workers', (m) => [openBtn('workforce', {}, `${icon('worker', { size: 14 })}See workforce`, 'who is idle and where', 'adv-go'), openBtn('population', {}, `${icon('people', { size: 14 })}See population`, 'growth and migration', 'adv-go')]],
+  limit: ['No room (land, deposits or harbour)', (m) => [openBtn('map', { overlay: 'resources' }, `${icon('map', { size: 14 })}See deposits on the map`, 'where room is left', 'adv-go')]],
+  no_imports: ['Nothing to replace (buyers here order no more than the state makes)', (m) => [openBtn('trade', { tab: 'goods' }, `${icon('trade', { size: 14 })}See imports`, 'what we buy abroad', 'adv-go')]],
   state_return: ['Pays elsewhere, not where room is', (m) => []],
-  mothballed: ['Idle levels reopen first', (m) => [openBtn('building', {}, `${icon('building', { size: 14 })}Buildings`, 'idle levels', 'adv-go')]],
+  mothballed: ['Idle levels reopen first', (m) => [openBtn('building', {}, `${icon('building', { size: 14 })}See buildings`, 'idle levels', 'adv-go')]],
 };
 
 /** investAdvice(m) -> how many types investors build or hold (and why, by count), stalled sites and what they wait for. */
@@ -134,12 +134,12 @@ export function investAdvice(m) {
   }
   const main = [...byWhy.entries()].sort((a, b) => b[1].length - a[1].length)[0];
   const todo = main ? (HOLD_FIX[main[0]]?.[1](m, main[1]) ?? []) : [];
-  if (stalled.length) todo.push(tabBtn('budget', 'State works funding', 'building'));
+  if (stalled.length) todo.push(tabBtn('budget', 'Open government construction funding', 'building'));
   const tone = stalled.length > sites.length / 3 || (!builds.length && held.length) ? 'warn' : builds.length ? 'pos' : 'info';
   // night 3: "building nothing new" sat above a "+144% coming" table: new starts and sites under way are different things
   const underWay = sites.length ? `; ${sites.length} site${sites.length === 1 ? '' : 's'} already under way` : '';
   const title = builds.length ? `Investors are building ${builds.length} type${builds.length === 1 ? '' : 's'}${underWay}` : `Investors start nothing new${underWay}`;
-  const meaning = held.length ? `${held.length} more type${held.length === 1 ? ' would' : 's would'} pay above the hurdle but something blocks them. Clear the block and private money builds for you.`
+  const meaning = held.length ? `${held.length} more type${held.length === 1 ? ' would' : 's would'} pay above the return investors need but something blocks them. Clear the block and private money builds for you.`
     : 'Nothing profitable is being held back.';
   return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
 }
@@ -160,7 +160,7 @@ export function boomHtml(m) {
   const list = over.slice(0, 4).map((x) => openBtn('market', { good: x.g }, goodChip(x.g, m.gName(x.g)), `open the ${m.gName(x.g)} market`, 'gbtn')).join(' ');
   return `<div class="iv-boom">${icon('flame')}<b>Investment boom${hot ? ': credit is overheating' : ''}.</b> `
     + (over.length ? `More is being built than demand will need in ${over.length} good${over.length === 1 ? '' : 's'} ${list}: prices will fall when they open. ` : '')
-    + `${tabBtn('central', 'Credit tools', 'bank')}</div>`;
+    + `${tabBtn('central', 'Open credit tools', 'bank')}</div>`;
 }
 
 export function html(m) {
@@ -174,14 +174,14 @@ export function html(m) {
   let heldHtml;
   if (held === undefined) heldHtml = notYet();
   else if (!h) heldHtml = chip('pos', 'none: investors are not holding back', { icon: 'check' });
-  else heldHtml = chip('warn', `holding back from ${m.bName(h.type)} in ${m.sName(h.state)}${h.why ? `: ${String(h.why).replace(/_/g, ' ')}` : ''}`, { icon: 'hard-hat' })
-    + ` ${planBtn(m, h.type, h.state, 'Investigate')}`;
+  else heldHtml = chip('warn', `holding back from ${m.bName(h.type)} in ${m.sName(h.state)}${h.why ? `: ${HOLD_WORDS[h.why] ?? String(h.why).replace(/_/g, ' ')}` : ''}`, { icon: 'hard-hat' })
+    + ` ${planBtn(m, h.type, h.state, 'See why')}`;
   const top = cardHtml('Investors', 'crane', kvHtml([
     // night 3: bible s.9.6 "investor pool size": the owners' cash they build, buy bonds and live from
-    ['money', "Investment Pool", value(m.v('ownersCash'), 'money', { explain: `pool:${m.meId}` })],
+    ['money', "Investment pool", value(m.v('ownersCash'), 'money', { explain: `pool:${m.meId}` })],
     ['building', "Owners' share of a new building", value(m.v('ownersShare'), 'pct', { icon: 'coin' })],
     ['hard-hat', 'Held back', heldHtml],
-  ]) + noteHtml('info', "The rest is borrowed from the banks. The owners' share is a central bank tool (T-44) under Credit."));
+  ]) + noteHtml('info', "The rest is borrowed from the banks. The owners' share is set under Credit tools."));
 
   // sites
   const sites = m.month?.sites;
@@ -199,14 +199,14 @@ export function html(m) {
       // night 3: an idle site (no work done, nothing arriving) read "working"; it is abandoned after 52 idle weeks
       stall: s.stall > 0 ? chip('warn', `stalled ${s.stall} wk`, { icon: 'timer' })
         : s.stuck >= 2 ? (() => { const noCrew = (s.crew ?? 1) < 0.01;
-          const why = noCrew ? `no construction workers: nobody in ${m.sName?.(s.state) ?? 'this state'} is left to hire: construction takes only unemployed Laborers (and the professions that fill in for them), after the buildings have hired` : s.pub ? 'state works funding' : '';
-          return `<span title="${esc(`no work done and nothing delivered for ${s.stuck} weeks; abandoned after 52${why ? `. Cause: ${why}` : ''}`)}">${chip('warn', `idle ${s.stuck} wk${noCrew ? ': no construction workers' : s.pub ? ': state works funding' : ''}`, { icon: 'timer' })}</span>`; })()
+          const why = noCrew ? `no construction workers: nobody in ${m.sName?.(s.state) ?? 'this state'} is left to hire: construction takes only unemployed Laborers (and the professions that fill in for them), after the buildings have hired` : s.pub ? 'government construction funding' : '';
+          return `<span title="${esc(`no work done and nothing delivered for ${s.stuck} weeks; abandoned after 52${why ? `. Cause: ${why}` : ''}`)}">${chip('warn', `idle ${s.stuck} wk${noCrew ? ': no construction workers' : s.pub ? ': government construction funding' : ''}`, { icon: 'timer' })}</span>`; })()
         : chip('neutral', 'working', { icon: 'crane' }),
       want: Object.entries(s.want ?? {}).filter(([, q]) => q > 0).slice(0, 3).map(([g, q]) => openBtn('market', { good: g }, goodChip(g, m.gName(g), { amount: q }), `open the ${m.gName(g)} market: who makes it, imports, price`, 'gbtn')).join(' ') || `<span class="count">${icon('check')}nothing</span>`,
     } }));
-    sitesHtml = `<div class="tblwrap">${table({ cols: [{ key: 'what', label: 'Building' }, { key: 'state', label: 'State' }, { key: 'size', label: 'Size', num: true },
-      { key: 'done', label: 'Done' }, { key: 'weeks', label: 'Build time', num: true }, { key: 'age', label: 'Age', num: true },
-      { key: 'stall', label: 'Work' }, { key: 'want', label: 'Waiting for' }], rows, empty: 'No sites being built',
+    sitesHtml = `<div class="tblwrap">${table({ sortId: 'inv-sites', cols: [{ key: 'what', sort: true, label: 'Building' }, { key: 'state', sort: true, label: 'State' }, { key: 'size', sort: true, label: 'Size', num: true },
+      { key: 'done', sort: true, label: 'Done' }, { key: 'weeks', sort: true, label: 'Build time', num: true }, { key: 'age', sort: true, label: 'Age', num: true },
+      { key: 'stall', sort: true, label: 'Status' }, { key: 'want', sort: true, label: 'Waiting for' }], rows, empty: 'No sites being built',
       caption: own.length > 60 ? `60 furthest along of ${own.length}` : null })}</div>${noteHtml('timer', 'Sites as of the last month end.')}`;
   }
 
@@ -222,11 +222,11 @@ export function html(m) {
       rows.push({ v, row: { key: gid, cells: { good: openBtn('market', { good: gid }, goodChip(gid, m.gName(gid)), `open the ${m.gName(gid)} market`, 'gbtn'), coming: comingHtml(v, `coming:${nid}:${gid}`) } } });
     }
     rows.sort((a, b) => (b.v === -1 ? 1e9 : b.v) - (a.v === -1 ? 1e9 : a.v));
-    comingHtmlAll = table({ cols: [{ key: 'good', label: 'Good' }, { key: 'coming', label: 'Being built ÷ made now', num: true }], rows: rows.map((r) => r.row),
+    comingHtmlAll = table({ sortId: 'inv-coming', cols: [{ key: 'good', sort: true, label: 'Good' }, { key: 'coming', sort: true, label: 'Being built vs made now', num: true }], rows: rows.map((r) => r.row),
       // night 3: the headline said "2 sites already under way" above "Nothing being built": those sites make no traded good
-      empty: (() => { const k = Array.isArray(sites) ? sites.filter((s) => s.nation === me).length : 0; return k ? `No site under way makes a traded good (the ${k} site${k === 1 ? '' : 's'} under way ${k === 1 ? 'is' : 'are'} services such as freight or housing, or public works)` : 'Nothing being built'; })() }) + noteHtml('crane', `Red ▼ when more is coming than the ${Math.round(DEMAND_GROWTH * 100)}% demand growth expected over a build.`);
+      empty: (() => { const k = Array.isArray(sites) ? sites.filter((s) => s.nation === me).length : 0; return k ? `No site under way makes a traded good (the ${k} site${k === 1 ? '' : 's'} under way ${k === 1 ? 'is' : 'are'} services such as freight or housing, or government construction)` : 'Nothing being built'; })() }) + noteHtml('crane', `Red ▼ when more is coming than the ${Math.round(DEMAND_GROWTH * 100)}% demand growth expected over a build.`);
   }
 
   return lede + boomHtml(m) + investAdvice(m) + `<div class="grid">${top}${cardHtml('Being built, by good', 'crane', comingHtmlAll)}</div>`
-    + cardHtml('Returns against the hurdle, by building type', 'trend', returnsHtml(m)) + nudgesHtml(m) + cardHtml('Building sites', 'building', sitesHtml);
+    + cardHtml('Investor returns by building type', 'trend', returnsHtml(m)) + nudgesHtml(m) + cardHtml('Building sites', 'building', sitesHtml);
 }

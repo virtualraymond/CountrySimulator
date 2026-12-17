@@ -43,7 +43,7 @@ test('start (s.9): test-model heads by jobs, Proprietors 1% in the capital, cash
   near(H.svcWant[gi(S('t5_a1'), 'proprietors')], 0.6 * 27);      // Prosperous: 0.6 servants per head
   near(plotYieldOf(T5, LP, 0), 0.8 * W0 / 10);
   assert.equal(world.buildings.filter((b) => b.plot).length, 5);
-  assert.deepEqual([...world.nations.landTenure, ...world.nations.combination], [2, 2, 0, 0]);
+  assert.deepEqual([...world.nations.landReform, ...world.nations.combination], [3, 3, 0, 0]);
 });
 
 test('targetWage (s.4.4; the servants wage since P10): gap over the smaller side, clamp [0.5w, 2w], empty sides', () => {
@@ -154,7 +154,7 @@ test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the re
   const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2');
   H.heads[gi(a2, 'cottagers')] = 100;
   H.cash[gi(a2, 'cottagers')] = 1000; H.cash[gi(a2, 'farmhands')] -= 1000;
-  world.nations.landTenure[0] = 1;                    // estates: dues 25%
+  world.nations.landReform[0] = 2;                    // commercialized agriculture: no dues
   const plot = world.buildings.findIndex((b) => b.id === 't5_a2:plots');
   const m0 = moneyTotal(world);
   runWeek(s0);
@@ -165,7 +165,7 @@ test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the re
   assert.equal(bd.acct.revenue, 0); assert.equal(bd.cash, 0);       // no sale, so no dues and no money
   // the Cottagers' plot income is the food they ate, at the local price 10, per Cottager worker (100 su)
   near(world.labour.wage[gi(a2, 'cottagers')], bd.acct.eaten * 10 / 100);
-  near(world.labour.plotWage[a2], bd.acct.eaten * 10 / 100);         // the job-switch bar: food per plot worker
+  near(world.labour.plotWage[a2], bd.acct.made * 10 / 100);          // the job-switch bar (DEPEASANTING s.2): the whole share (no dues here) at the staple price, per plot worker
   assert.equal(H.tier[a2], 0);                                       // r = eaten value per worker / Farmhand wage < 0.9
   void m0;                                                          // overseas purses add money here (finance off)
 });

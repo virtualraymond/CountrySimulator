@@ -16,7 +16,7 @@
 //   One nudge a desk run.
 // (The AI lend step, surplus order step 5, is gone: no state-to-state loans, V3WAY-17DEC s.7. lend_abroad is refused.)
 
-import { projectSize, sizeOf, staffCap, INVEST } from '../finance/investment.js';
+import { projectSize, sizeOf, staffCap, minSizeOf } from '../finance/investment.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
@@ -49,7 +49,7 @@ export function worksStateBuild(ctx, n, best, bar) {
     args.size = size = Math.max(0.1, Math.min(size, c.maxSize) / legSizeOf(ctx, c.leg));
   } else {                     // owner decision (c) of 16 Dec 2026: no more than the free workers can staff (rule 1)
     args.size = size = staffCap(c, size);
-    if (size < INVEST.MIN_SIZE) return false;
+    if (size < minSizeOf(c)) return false;
   }
   if (stateBuild.check(ctx, n, args)) return false;
   if (!issue(ctx, n, 'state_build', args)) return false;
@@ -99,7 +99,7 @@ export function worksNudge(ctx, n, d, all, S) {
   if (!floor || world.ai.band[n] === BAND.SURPLUS) return false;
   const types = new Set();
   for (const site of world.sites ?? []) {
-    if (site.done || site.abandoned || site.owner !== n || (site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
+    if (site.done || site.abandoned || site.retool || site.owner !== n || (site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
     types.add(site.type);
   }
   for (const type of [...types].sort()) {

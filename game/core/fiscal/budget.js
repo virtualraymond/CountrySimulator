@@ -309,7 +309,7 @@ export function runCaps(ctx) {
   }
   for (let s = 0; s < world.dims.nStates; s++) need[nat[s] * N_LINE + LINE.RELIEF] += reliefNeed(world, tables, s);
   for (const site of world.sites ?? []) {
-    if (site.done || site.abandoned || site.ownerType !== HOLDER.TREASURY) continue;
+    if (site.done || site.abandoned || site.retool || site.ownerType !== HOLDER.TREASURY) continue;   // a retool site is pre-funded
     const line = site.purpose === 'state' ? LINE.STATE_WORKS : LINE.WORKS;
     need[site.owner * N_LINE + line] += (site.cost ?? 0) / Math.max(1, site.weeks);
   }

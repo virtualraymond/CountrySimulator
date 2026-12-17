@@ -9,8 +9,8 @@ import { meta } from './state.js';
 import { moveGroup, familyTake } from './move.js';
 import { lowerJobs } from './inputs.js';
 
-/** Land tenure law steps (nations.landTenure mirror, P5-politics; default 2 common land). */
-const TENURE = { BONDED: 0, ESTATES: 1, COMMON: 2, SETTLERS: 3 };
+/** Land Reform law steps (nations.landReform mirror, P5-politics; test-map default 3 homesteading: no dues, free land open). */
+const TENURE = { SERFDOM: 0, TENANT: 1, COMMERCIAL: 2, HOMESTEAD: 3 };
 export const MAX_SLOTS = 64;
 
 const slotCache = new WeakMap();
@@ -65,7 +65,7 @@ export function month(ctx, I, mf) {
   const { world, tables } = ctx;
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP, n = Pp.n, nat = world.states.nation;
   const L = slotsOf(tables);
-  const tenure = world.nations.landTenure;
+  const tenure = world.nations.landReform;
   // poor months of proprietors and gentry (level < 3 Comfortable)
   for (let s = 0; s < S; s++) for (const p of [M.pr, M.ge]) {
     if (p < 0) continue;
@@ -74,7 +74,7 @@ export function month(ctx, I, mf) {
   }
   let moved = 0;
   for (let s = 0; s < S; s++) {
-    const ten = tenure ? tenure[nat[s]] : TENURE.COMMON;
+    const ten = tenure ? tenure[nat[s]] : TENURE.HOMESTEAD;
     const X = POP.X_MONTHS * I.wfh[s];
     const x = new Float64Array(L.length), gapOf = new Float64Array(L.length);
     for (let i = 0; i < L.length; i++) {
@@ -88,7 +88,7 @@ export function month(ctx, I, mf) {
         case 'plot': ok = I.wage[s * P + r.to] > 1.2 * I.plotIncome[s]; break;
         case 'savings': ok = cashHead >= POP.SAVINGS_WEEKS * I.spendWeek[gf]; break;
         case 'X': ok = cashHead >= X; break;
-        case 'Xestates': ok = cashHead >= X && ten === TENURE.ESTATES; break;
+        case 'Xestates': ok = cashHead >= X && ten <= TENURE.COMMERCIAL; break;      // landed-estate regimes (Serfdom, Tenant Farmers, Commercialized)
         case 'land': ok = Pp.freeLand[s] > 0; break;
         case 'noland': ok = !(Pp.freeLand[s] > 0); break;
         case 'poor12': ok = Pp.poorMonths[gf] >= 12; break;
@@ -108,7 +108,7 @@ export function month(ctx, I, mf) {
       const base = r.base === 'lit' ? lit * work : r.base === 'jobless' ? I.u[gf] * work : work;
       let v = k * mf * base;
       if (r.split === 'lit') v *= lit; else if (r.split === 'illit') v *= 1 - lit;
-      if (r.from === M.co && ten === TENURE.BONDED) v *= POP.BONDED;
+      if (r.from === M.co && ten === TENURE.SERFDOM) v *= POP.BONDED;
       x[i] = Math.min(v, work);
     }
     // openings: Σ x x PW[q] <= openings_q (pro rata over the rules that need openings)

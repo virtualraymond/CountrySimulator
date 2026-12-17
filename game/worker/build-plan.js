@@ -7,13 +7,13 @@ import { levelOf, bufferOf, capOf } from '../core/fiscal/budget.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
-import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, placeHold, LIMIT, levelLimit, limitRoom } from '../core/finance/investment.js';
+import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
- * the monthly plan uses: candidates + placeHold): return, hurdle, the hold code, room under the level limit and what
+ * the monthly plan uses: candidates + investorHold): return, hurdle, the hold code, room under the level limit and what
  * limits it (a deposit, a land slot, the harbour), whether the state imports the good, free workers. States where
  * investors may not build it at all carry no candidate (public type, missing technology).
  */
@@ -37,21 +37,20 @@ export function investorView(sim, me, type) {
     let hold = null, u = null, pl = null;
     if (c) {
       u = c.perUnit; pl = c.place;
-      hold = placeHold(c);
-      if (!hold && pl?.staff && pl.staff.prof >= 0 && pl.staff.perCap > 0 && pl.staff.free / pl.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
+      hold = investorHold(c);
     }
     states.push({
       state: st.id, candidate: !!c, hold,
       ret: u?.ret ?? null, raw: u?.raw ?? null, hurdle: u?.hurdle ?? null, signal: u?.signal ?? null, coming: u?.coming ?? null,
       exp: u?.exp ?? null, cost: u?.cost ?? null, ownRet: pl?.own?.ret ?? null,
       newLine: !!pl?.newLine, imports: pl ? !!pl.imports : null, buys: pl?.buys ?? null, makes: pl?.makes ?? null,
-      staffFree: pl?.staff?.free != null && Number.isFinite(pl.staff.free) ? pl.staff.free : null, staffPerUnit: pl?.staff?.perCap ?? null,
-      staffProf: pl?.staff?.prof >= 0 ? tables.professions?.rows?.[pl.staff.prof]?.name ?? null : null,   // night 3: whose jobless the column counts
+      staffPool: pl?.staff?.pool ?? 0, staffFree: pl?.staff?.free != null && Number.isFinite(pl.staff.free) ? pl.staff.free : null, staffPerUnit: pl?.staff?.perCap ?? null,
+      staffProf: pl?.staff?.prof >= 0 ? tables.professions?.rows?.[pl.staff.prof]?.name ?? null : null,
       cap: Number.isFinite(cap) ? cap : null, room: Number.isFinite(room) ? room : null,
       deposit: dep ? { good: dep.good, known: dep.known ?? 0, potential: dep.potential ?? null } : null,
     });
   }
-  return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: INVEST.MIN_SIZE, states };
+  return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states };
 }
 
 export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rate = .05, weeks = 260, receiptId } = {}) {

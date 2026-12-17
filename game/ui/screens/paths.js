@@ -122,7 +122,7 @@ export function update(snap, ctx) {
   if (key === last) return;
   last = key;
   const body = el.querySelector('.pt-body');
-  if (arch === undefined) { body.innerHTML = `<p>${notYet('national paths')} Paths come with the progress stage (Phase 6).</p>`; return; }
+  if (arch === undefined) { body.innerHTML = `<p>${notYet('national paths')} Paths are not running in this game yet.</p>`; return; }
   const sets = GOALS[archId];
   if (!sets || !(arch >= 0)) { body.innerHTML = `<p>${chip('info', 'No national path', { icon: 'info' })} ${esc(label(ctx.tables, 'nations', nid))} has no archetype, so its Destiny counts great works only.</p>`; return; }
   const fs = forkState(year, fork, arch);

@@ -9,10 +9,7 @@ export const RISE = 0.25;                   // share of the gap to target closed
 export const STICKY = 0.99;                 // wage >= STICKY x wage at month start
 // Q1 (decided 16 Dec 2026, PROVISIONAL): the wage-share target starts at 0.75 (the test model's value) and the
 // half-rate down-drift patch (0.0015, only when L > D) is dropped: down-drift at the full 0.003 a month.
-export const SHARE = 0.75;
-export const DRIFT_UP = 0.003;
-export const DRIFT_UP_SLACK = 0.0015;
-export const DRIFT_DOWN = 0.003;
+export const SHARE = 0.75;                  // statistics / explain only: no wage drifts toward a share any more (DEPEASANTING s.2)
 export const GUARD = 0.9;                   // no market raise when the state's share12 >= GUARD (s.12 issue 3)
 export const MIX_STEP = 0.10;               // within-need shares move 10% to target a month
 export const OWNERS_SPEND_WEEK = 0.06 * WF; // owners' draw (Phase 1 rate, kept)
@@ -47,7 +44,27 @@ export const COMBINATION_SHARE = Object.freeze([-0.05, 0, 0.05]);
 export const WAGE_BOARDS_STEP = 3;          // nations.hours step "Wage boards": SHARE + 0.03 (R8)
 export const WAGE_BOARDS_SHARE = 0.03;
 /** Law mirror defaults (R8): created by initPeople if P5-politics has not. */
-export const LAW_DEFAULTS = Object.freeze({ landTenure: 2, combination: 0, hours: 0 });
+export const LAW_DEFAULTS = Object.freeze({ landReform: 2, combination: 0, hours: 0 });
+
+// ---- DEPEASANTING (docs/ledger/DEPEASANTING.md; maths reviewed 17 Dec 2026). Unit PI = the average peasant worker's
+// weekly income at the 1836 start of the state: 1 PI in money = PI_SHARE x the old Farm laborer start wage (ANCHOR_WEEK)
+// x a land factor (frontier_union and unclaimed 1.3). All numbers are named here.
+export const DEP = Object.freeze({
+  PI_SHARE: 0.8,             // 1 PI = 0.8 x the old farm-laborer start wage (the old PLOT_SHARE base)
+  LAND_FACTOR: 1.3,          // frontier_union and the unclaimed nation: labour is dear
+  CASH_PI: 0.1,              // cottage cash at start: 0.1 PI a worker (s.2, s.4)
+  PRICE_WEEKS: 13,           // the staple price a peasant's plot income is valued at: a 13-week average (s.2)
+  CAP_SHARE: 0.6,            // cottage fabric <= 60% of the state's start fabric demand (s.4)
+  TAPER_HI: 0.6, TAPER_LO: 0.4,   // cottage output: full at 60% of the base fabric price, zero at 40% (s.4)
+  QUOTA: 0.002,              // Serfdom: at most 0.2% of peasant workers leave a week (s.5)
+  REDEEM: 0.125, REDEEM_WEEKS: 1040,   // leaving Serfdom: 12.5% of plot product for 20 years, in kind (s.5)
+  SITE_MAX: 0.30,            // at most 30% of a state's peasant workers on construction sites (s.6)
+  VAC_WEEKS: 4,              // a wage rises when vacancies stay open 4 weeks with no candidate (s.2)
+  FLOOR_MULT: 1.1,           // country floor: no wage below 1.1 x peasant income, states with peasants only (s.2)
+  SPARE_MULT: 3, HOME_MONTH: 0.005, HOME_LOAD: 0.9,   // Homesteading: spare land 3 x start P0; 0.5% a month while P > 0.9 P0 (s.5)
+  DUES: Object.freeze({ serfdom: 0.25, tenant_farmers: 0.15, commercialized_agriculture: 0, homesteading: 0 }),
+});
+// Start wage ladder (PROF_ROWS below) is in PI (s.2 seeds): farm laborer 1.15, laborer 1.3, machinist 1.6, clerk 1.8, engineer 2.2, academic 3.0.
 
 // ---- P10 (specs/P10-employment.md; its OWNER DECISION block of 16 Dec 2026 overrides the body: "use the Victoria 3
 // rule"). Per-building wages, staff stocks, reserves and dividends, wealth levels, family plots. Reference values are
@@ -149,10 +166,10 @@ export const BOARD_LODGING = 0.5;
  */
 const PROF_ROWS = {
   cottagers:     { part: 0.45, ladder: null, rate: 0,    bline: 'C1',   seeks: false, town: false, pw: 0.45 / 0.56 },
-  farmhands:     { part: 0.45, ladder: 1.0,  rate: 0.01, bline: 'C0',   seeks: true,  town: false, pw: 0.45 / 0.56 },
-  servants:      { part: 0.70, ladder: 0.9,  rate: 0.03, bline: 'zero', seeks: true,  town: false, pw: 0.70 / 0.93 },
-  hands:         { part: 0.45, ladder: 1.15, rate: 0.02, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  operatives:    { part: 0.45, ladder: 1.3,  rate: 0.04, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  farmhands:     { part: 0.45, ladder: 1.15, rate: 0.01, bline: 'C0',   seeks: true,  town: false, pw: 0.45 / 0.56 },
+  servants:      { part: 0.70, ladder: 1.125, rate: 0.03, bline: 'zero', seeks: true,  town: false, pw: 0.70 / 0.93 },
+  hands:         { part: 0.45, ladder: 1.3,  rate: 0.02, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  operatives:    { part: 0.45, ladder: 1.6,  rate: 0.04, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   mechanics:     { part: 0.45, ladder: 2.2,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   bookkeepers:   { part: 0.45, ladder: 1.8,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   merchants:     { part: 0.45, ladder: 2.0,  rate: 0.15, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
@@ -311,8 +328,19 @@ export function startWage(tables, LP, s, p) {
   if (!(LP.LADDER[p] > 0)) return 0;
   const ww = tables.states.rows[s].wageWeek;
   if (LP.test && typeof ww === 'number') return ww * LP.LADDER[p];
-  // P8-start s.8.4: the wage anchor in the state's own currency (÷ par0 of its nation; 1 without the column)
-  return LP.ANCHOR_WEEK * LP.LADDER[p] / par0OfState(tables, s);
+  if (LP.test) return LP.ANCHOR_WEEK * LP.LADDER[p] / par0OfState(tables, s);   // P8-start s.8.4: the old anchor (test model)
+  return piWeek(tables, s) * LP.LADDER[p];                                       // DEPEASANTING s.2: seeds in PI
+}
+
+/** landFactor(tables, s) -> 1.3 in frontier_union and unclaimed states (dear labour), else 1 (DEPEASANTING unit note). */
+export function landFactor(tables, s) {
+  const n = tables.nations.index.get(tables.states.rows[s].nation), r = n === undefined ? null : tables.nations.rows[n];
+  return r && (r.archetype === 'frontier_union' || r.id === 'unclaimed') ? DEP.LAND_FACTOR : 1;
+}
+
+/** piWeek(tables, s) -> 1 PI in the state's own money a week: PI_SHARE x ANCHOR_WEEK (the old farm-laborer start wage) ÷ par0 x land factor. */
+export function piWeek(tables, s) {
+  return DEP.PI_SHARE * (2.4 * WF) / par0OfState(tables, s) * landFactor(tables, s);
 }
 
 /** par0OfState(tables, s) -> nations row par0 of state s's nation (P8-map s.4.1), 1 when absent. */
@@ -327,6 +355,18 @@ export function stapleGood(tables, LP) {
   const n = LP.needs.staple;
   if (n >= 0) { const it = LP.needs.list[n].items[0]; if (it.kind === 'good') return it.idx; }
   return tables.goods.index.get('grain') ?? -1;
+}
+
+/**
+ * plotYieldDep(tables, LP, s, c, dues) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI
+ * with (1 - dues) y sqrt(c) + 0.1 = 1 (c < 1) or (1 - dues) y + 0.1 = 1 (c >= 1), in staple at the local base price.
+ */
+export function plotYieldDep(tables, LP, s, c, dues) {
+  const g = stapleGood(tables, LP);
+  if (g < 0) return 0;
+  const base = (tables.goods.rows[g].basePrice ?? 1) / par0OfState(tables, s);
+  const y = (1 - DEP.CASH_PI) / ((1 - dues) * (c < 1 ? Math.sqrt(Math.max(c, 1e-9)) : 1));
+  return y * piWeek(tables, s) / base;
 }
 
 /** plotYieldOf(tables, LP, s) -> plot output per Cottager su per week at fertility 1 (s.6.1; start w0, base price). */

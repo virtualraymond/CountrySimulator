@@ -10,8 +10,36 @@
 // 2026, reference subsistence): the families eat what they grow and nothing is sold; the surplus spoils. So the plot
 // income that hiring and quits compare with a wage (labour.plotWage) is the food eaten per plot worker, in kind.
 
-import { labourParams, P10, stapleGood } from './params.js';
+// DEPEASANTING (docs/ledger/DEPEASANTING.md s.1, s.2, s.4, s.5, s.6): plot land is P0 only (peasants crowd it with the
+// wage workers parked on it); peasant income plotWage = (1 - dues) x plot product per worker x the 13-week staple price
+// + cottage cash; a cottage industry (fabric, no inputs) is the plot's second output; dues are sold as grain for the
+// Gentry; Homesteading opens spare land; peasants above PLOT_CAP x P0 after an enclosure cut become jobless; hires from
+// the pool move whole families (moveFamilies).
+
+import { HOLDER, pay } from '../money.js';
+import { labourParams, P10, DEP, stapleGood, plotYieldDep, plotYieldOf, piWeek } from './params.js';
 import { workers } from './market.js';
+import { landReformOf } from './landReform.js';
+import { familyTake, moveGroup } from '../pop/move.js';
+
+/** Start mix by archetype (DEPEASANTING s.1): peasant share of people, c = P0 / start peasant workers, towns share. */
+export const ARCH_MIX = Object.freeze({
+  teeming_empire: { peas: 0.70, c: 0.50, towns: 0.12 },
+  granary_crown: { peas: 0.65, c: 0.60, towns: 0.15 },
+  planters_republic: { peas: 0.55, c: 0.65, towns: 0.12 },
+  bullion_state: { peas: 0.55, c: 0.65, towns: 0.18 },
+  frontier_union: { peas: 0.50, c: 1.30, towns: 0.15 },
+  lyceum_realm: { peas: 0.45, c: 0.75, towns: 0.22 },
+  merchant_admiralty: { peas: 0.40, c: 0.75, towns: 0.25 },
+  forge_kingdom: { peas: 0.35, c: 0.80, towns: 0.28 },
+  counting_house_republic: { peas: 0.25, c: 0.90, towns: 0.35 },
+  unclaimed: { peas: 0.85, c: 1.50, towns: 0.05 },
+});
+/** archMixOf(tables, s) -> the ARCH_MIX row of state s's nation (the unclaimed nation by id), or null. */
+export function archMixOf(tables, s) {
+  const n = tables.nations?.index?.get(tables.states.rows[s].nation), r = n === undefined ? null : tables.nations.rows[n];
+  return r ? (ARCH_MIX[r.archetype] ?? ARCH_MIX[r.id] ?? null) : null;
+}
 
 /** initPlots(world, tables): rural flag and plot land per state from the start heads (s.8.1); onPlot 0; plotWage. */
 export function initPlots(world, tables) {
@@ -23,6 +51,10 @@ export function initPlots(world, tables) {
   L.plotWage = new Float64Array(nS);
   L.plotIn = new Float64Array(nS); L.plotOut = new Float64Array(nS);   // su this month (reasons)
   L.plotFull = new Uint8Array(nS);
+  L.pAvg = new Float64Array(nS); L.spareLand = new Float64Array(nS); L.p0Start = new Float64Array(nS);
+  L.emancWeek = new Int32Array(world.dims.nNations).fill(-1); L.lrPrev = new Int8Array(world.dims.nNations).fill(2);
+  L.crewLab = new Float64Array(nS);
+  L.fabD0 = new Float64Array(nS); L.crewPeas = new Float64Array(nS); L.quotaHit = new Uint8Array(nS);
   const sr = tables.startStates?.rows ?? [];
   for (let s = 0; s < nS; s++) {
     const o = s * nP;
@@ -34,14 +66,81 @@ export function initPlots(world, tables) {
     for (let p = 0; p < nP; p++) if (LP.WP[p]) wWP += workers(world, LP, s, p);
     let base = rural ? P10.PLOT_BASE * wWP : 0;
     const row = tables.states.rows[s];
+    const wCo = LP.co >= 0 ? workers(world, LP, s, LP.co) : 0, mix = LP.test ? null : archMixOf(tables, s);
     if (typeof row.rural === 'boolean') rural = row.rural && LP.co >= 0;
     const st = sr.find((r) => r.id === row.id);
     if (st) { if (typeof st.rural === 'boolean') rural = st.rural && LP.co >= 0; if (typeof st.plotP0 === 'number') base = st.plotP0; }
+    else if (mix && wCo > 0) { rural = true; base = mix.c * wCo; }       // no frozen start: c x the start peasant workers (s.1)
     else if (rural && !(base > 0)) base = P10.PLOT_BASE * wWP;
     H.rural[s] = rural ? 1 : 0;
-    L.plotP0[s] = rural ? base : 0;
-    L.plotWage[s] = plotYieldNow(world, tables, s) * priceOf(world, tables, s);   // setBudgets: food eaten per worker
+    // plot land is P0 only (s.0): a state without a rural flag but with peasants keeps one plot per peasant (c = 1)
+    L.plotP0[s] = rural ? base : wCo;
+    L.p0Start[s] = L.plotP0[s];
+    const nat = tables.nations.rows[tables.nations.index.get(row.nation)];
+    L.spareLand[s] = nat && (nat.archetype === 'frontier_union' || nat.id === 'unclaimed') ? DEP.SPARE_MULT * L.plotP0[s] : 0;
+    // plot yield: the old reference for the test model; else y from c and the start dues so the start income is 1 PI (s.2)
+    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s)
+      : plotYieldDep(tables, LP, s, wCo > 0 && L.plotP0[s] > 0 ? L.plotP0[s] / wCo : 1, landReformOf(world, tables, s).dues);
+    L.pAvg[s] = priceOf(world, tables, s);
+    const avg = wCo > 0 ? plotYieldNow(world, tables, s) * effLand(wCo, L.plotP0[s]) / wCo : plotYieldNow(world, tables, s);
+    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * avg * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s));
   }
+}
+
+/** peasantIncome(world, tables, s, avgProd, price) -> (1 - dues) x plot product per worker x staple price + cottage cash (s.2). */
+export function peasantIncome(world, tables, s, avgProd, price, dues) {
+  return (1 - dues) * avgProd * price + cottageOf(world, tables, s).cash;
+}
+
+/**
+ * cottageOf(world, tables, s) -> { q, made, cash, price, taper } (s.4): fabric per free peasant worker a week
+ * q = 0.1 PI ÷ the base fabric price x taper (full at 60% of base, zero at 40%), the state's total capped at 60% of its
+ * start fabric demand (labour.fabD0); made = q x free peasant workers; cash = q x the fabric price (income per peasant).
+ */
+export function cottageOf(world, tables, s) {
+  const none = { q: 0, made: 0, cash: 0, price: 0, taper: 0 };
+  const LP = labourParams(tables);
+  if (LP.test || LP.co < 0) return none;
+  const g = tables.goods.index.get('cloth');
+  if (g === undefined) return none;
+  const nG = world.dims.nGoods, i = s * nG + g, L = world.labour;
+  const price = world.markets.price[i], base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1);
+  if (!(price > 0) || !(base > 0)) return none;
+  const taper = Math.max(0, Math.min(1, (price / base - DEP.TAPER_LO) / (DEP.TAPER_HI - DEP.TAPER_LO)));
+  const free = freePeasants(world, tables, s);
+  const q0 = DEP.CASH_PI * piWeek(tables, s) / base;
+  const cap = DEP.CAP_SHARE * (L.fabD0?.[s] ?? 0);
+  const q = (free > 0 ? Math.min(q0, cap / free) : q0) * taper;
+  return { q, made: q * free, cash: q * price, price, taper };
+}
+
+/** freePeasants(world, tables, s) -> peasant workers on the plot: Cottagers not on their own levels and not on a construction site (su). */
+export function freePeasants(world, tables, s) {
+  const LP = labourParams(tables);
+  if (LP.co < 0) return 0;
+  return Math.max(0, workers(world, LP, s, LP.co) - (world.labour.coOwnS?.[s] ?? 0) - (world.labour.crewPeas?.[s] ?? 0));
+}
+
+/**
+ * moveFamilies(ctx, s, from, to, wk) -> workers moved: wk workers of profession `from` change to profession `to` with
+ * their families (the group's workers-to-heads ratio: heads and the children and old move with the working-age).
+ * Cash moves with the heads (pay HOUSEHOLDS to HOUSEHOLDS). With the people on (pop.on) the ages move by familyTake.
+ */
+export function moveFamilies(ctx, s, from, to, wk) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), nP = LP.nP, H = world.households;
+  if (!(wk > 0) || from === to) return 0;
+  const gf = s * nP + from, gt = s * nP + to;
+  if (world.pop?.on && world.pop.n.length === H.heads.length * 3) {
+    const take = familyTake(world, gf, wk / LP.PW[from]);
+    return moveGroup(ctx, gf, gt, take) > 0 ? wk : 0;
+  }
+  const Wf = workers(world, LP, s, from);
+  if (!(Wf > 0)) return 0;
+  const f = Math.min(1, wk / Wf), h = H.heads[gf] * f, amount = Math.max(0, H.cash[gf]) * f;
+  if (amount > 0) pay(world, HOLDER.HOUSEHOLDS, gf, HOLDER.HOUSEHOLDS, gt, amount);
+  H.heads[gf] -= h; H.heads[gt] += h;
+  return Wf * f;
 }
 
 /** plotYieldNow(world, tables, s) -> staple per plot su per week (plotYield x fertility x mods.output). */
@@ -59,20 +158,19 @@ function priceOf(world, tables, s) {
 }
 
 /**
- * landOf(world, tables, s) -> P0 (su): the state's plot land; Cottagers always work their own land, so P0 is at least
- * the Cottager workers of now (own reading of s.8.1: a non-rural state has no land for wage workers, P0 = W_co, and a
- * Cottager group that grows keeps the old constant returns).
+ * landOf(world, tables, s) -> P0 (su): the state's plot land, and nothing else (DEPEASANTING s.2: peasants crowd it, no
+ * max with their workers). The test model (no methods table) keeps the old max: its peasants are set by the tests and
+ * scenarios after the start, with no start mix to seed land from.
  */
 export function landOf(world, tables, s) {
-  const LP = labourParams(tables);
-  const wco = LP.co >= 0 ? workers(world, LP, s, LP.co) : 0;
-  return Math.max(wco, world.labour.plotP0?.[s] ?? 0);
+  const P0 = world.labour.plotP0?.[s] ?? 0, LP = labourParams(tables);
+  return LP.test && LP.co >= 0 ? Math.max(workers(world, LP, s, LP.co), P0) : P0;
 }
 
 /** plotWorkers(world, tables, s, coOwn) -> P = free Cottager workers + Σ onPlot (su). */
 export function plotWorkers(world, tables, s, coOwn) {
   const LP = labourParams(tables), H = world.households, nP = LP.nP;
-  let P = LP.co >= 0 ? Math.max(0, workers(world, LP, s, LP.co) - coOwn) : 0;
+  let P = LP.co >= 0 ? Math.max(0, workers(world, LP, s, LP.co) - coOwn - (world.labour.crewPeas?.[s] ?? 0)) : 0;   // peasants on a site give up the plot share (s.6)
   if (H.onPlot) for (let p = 0; p < nP; p++) P += H.onPlot[s * nP + p];
   return P;
 }
@@ -109,6 +207,46 @@ export function absorb(ctx, J, coOwnS) {
       L.plotFull[s] = 1;
       ctx.alert({ kind: 'plots-full', state: tables.states.rows[s].id, amount: cap });
     } else if (k >= 1 && L.plotFull[s] && P + tot < cap) L.plotFull[s] = 0;
+  }
+}
+
+/**
+ * capPlots(ctx): the plot holds at most PLOT_CAP x P0 workers (an enclosure cut lowers P0, s.5): the excess wage workers
+ * on the plot go back to the jobless, then the excess peasants become jobless Farm laborers (their families move
+ * with them; they look for wage work, another state or the ships). Returns the peasant workers moved.
+ */
+export function capPlots(ctx) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), nP = LP.nP, H = world.households, L = world.labour;
+  let moved = 0;
+  if (LP.co < 0 || LP.fa < 0 || LP.test) return 0;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    const cap = P10.PLOT_CAP * landOf(world, tables, s);
+    let over = plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0) - cap;
+    if (!(over > 1e-9)) continue;
+    for (let p = 0; p < nP && over > 1e-9; p++) {
+      const g = s * nP + p, x = Math.min(over, H.onPlot[g]);
+      if (x > 0) { H.onPlot[g] -= x; over -= x; }
+    }
+    if (over > 1e-9) moved += moveFamilies(ctx, s, LP.co, LP.fa, Math.min(over, freePeasants(world, tables, s)));
+  }
+  return moved;
+}
+
+/**
+ * homestead(ctx): month end, Homesteading only (s.5): in a state with spare land (frontier_union and unclaimed: 3 x the
+ * start P0) P0 grows by HOME_MONTH of the spare land a month while P > HOME_LOAD x P0 (the plot is full).
+ */
+export function homestead(ctx) {
+  const { world, tables } = ctx;
+  const L = world.labour;
+  if (!L.spareLand) return;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (!(L.spareLand[s] > 0) || !landReformOf(world, tables, s).homestead) continue;
+    const P = plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0);
+    if (!(P > DEP.HOME_LOAD * L.plotP0[s])) continue;
+    const d = DEP.HOME_MONTH * L.spareLand[s];
+    L.plotP0[s] += d; L.spareLand[s] -= d;
   }
 }
 

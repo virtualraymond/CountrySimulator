@@ -64,7 +64,7 @@ function draw() {
   const rows = slotRows(entries).map((r) => {
     const m = r.meta;
     const who = r.kind === 'auto' ? `${icon('timer')}Autosave ${r.n}` : `${icon('save')}Slot ${r.n}`;
-    return { key: r.slot, cells: {
+    return { key: r.slot, sv: { slot: (r.kind === 'auto' ? 1000 : 0) + r.n, date: m ? Number(m.date) || null : null, saved: m ? (Number(m.savedAt) || null) : null }, cells: {
       slot: who,
       game: m ? `${icon('flag')}${esc(nationName(m.nation))} <small>${icon('map')}${esc(m.map ?? '?')}</small>` : `<span class="na">${icon('info')}empty</span>`,
       date: m ? `${icon('calendar')}${esc(dateText(m.date))}` : '',
@@ -78,8 +78,8 @@ function draw() {
   el.querySelector('.sv-body').innerHTML =
     (sealed ? `<p>${lockChip('Sealed ledger')} Loading and importing are locked in a Sealed ledger game; saving goes on.</p>` : '')
     + `<p><label>${icon('scroll')}Import a save file (.lonsave): <input type="file" accept=".lonsave,.json,.gz,application/gzip,application/json" data-sv="import"${sealed ? ' disabled' : ''}></label></p>`
-    + table({ cols: [{ key: 'slot', label: 'Slot', icon: 'save' }, { key: 'game', label: 'Game', icon: 'flag' }, { key: 'date', label: 'Game date', icon: 'calendar' },
-      { key: 'saved', label: 'Saved at', icon: 'timer' }, { key: 'act', label: 'Actions', icon: 'menu' }], rows, caption: `${MANUAL_SLOTS} slots and ${AUTO_SLOTS} rolling autosaves (every 13 weeks)` });
+    + table({ sortId: 'saves', cols: [{ key: 'slot', sort: true, label: 'Slot', icon: 'save' }, { key: 'game', sort: true, label: 'Game', icon: 'flag' }, { key: 'date', sort: true, label: 'Game date', icon: 'calendar' },
+      { key: 'saved', sort: true, label: 'Saved at', icon: 'timer' }, { key: 'act', label: 'Actions', icon: 'menu' }], rows, caption: `${MANUAL_SLOTS} slots and ${AUTO_SLOTS} rolling autosaves (every 13 weeks)` });
 }
 
 async function startFrom(envelope, map) {

@@ -11,6 +11,7 @@ import { icon } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { num, pct, kHeads } from '../kit/fmt.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
+import { treemap } from '../kit/treemap.js';
 
 /** Sort keys of the states table. */
 export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.people, fed: (r) => r.fed, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot,
@@ -171,19 +172,31 @@ function profRow(r, open) {
   const top = r.profs.filter((x) => x.heads > 0).sort((a, b) => b.heads - a.heads).slice(0, 6)
     .map((x) => `<span class="pp-pf"><i style="background:var(--pf-${x.p})"></i>${esc(x.name)} <b>${esc(num(x.heads, x.heads < 10 ? 1 : 0))}k</b> <small>${esc(num(x.heads / r.people * 100, 0))}%</small></span>`).join('');
   return `<tr class="pp-sub${open ? ' on' : ''}" data-of="${esc(r.id)}"><td colspan="16"><div class="pp-comp"><span class="pp-stack" role="img" aria-label="people by profession">${segs}</span><div class="pp-pfs">${top}`
-    + `<button type="button" ${attrs({ 'data-open': 'workforce', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('worker')}Workforce</button></div></div></td></tr>`;
+    + `<button type="button" ${attrs({ 'data-open': 'workforce', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('worker')}See workers in ${esc(r.name)}</button></div></div></td></tr>`;
+}
+
+/**
+ * compositionHtml(model) -> UI rework s.10: your people by profession and by state, as two treemaps (the sim keeps no culture per person,
+ * so the second cut is the state they live in).
+ */
+export function compositionHtml(model) {
+  const byProf = new Map();
+  for (const r of model.rows) for (const q of r.profs ?? []) if (q.heads > 0) { const c = byProf.get(q.id) ?? { label: q.name, value: 0, icon: 'worker', color: `var(--pf-${q.p})`, href: { open: 'workforce', args: { prof: q.id } } }; c.value += q.heads; byProf.set(q.id, c); }
+  const byState = model.rows.filter((r) => r.people > 0).map((r) => ({ label: r.name, value: r.people, icon: 'state', href: { open: 'state', args: { state: r.id } } }));
+  const tm = (items, title) => treemap(items, { w: 220, h: 150, top: 5, fmt: (v) => kHeads(v), title });
+  return `<div class="pp-tms"><div>${tm([...byProf.values()], 'People by profession')}</div><div>${tm(byState, 'People by state')}</div></div>`;
 }
 
 /** populationHtml(model, open) -> the screen (open = Set of state ids whose profession row shows). */
 export function populationHtml(model, open = new Set(), sort = null) {
   const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('population', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
-  const th = `<tr>${h('name', 'state', 'State', false)}${h('people', 'people', 'People')}${h('fed', 'grain', 'Fed', false)}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In Subsistence Farming')}`
+  const th = `<tr>${h('name', 'state', 'State', false)}${h('people', 'people', 'People')}${h('fed', 'grain', 'Fed', false)}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In subsistence farming')}`
     + `${h('unrest', 'unrest', 'Turmoil', false)}${h('literacy', 'book', 'Literacy')}${h('city', 'building', 'In cities')}${h('housing', 'building', 'Housing')}`
     + `${h('rent', 'coin', 'Rent')}${h('disease', 'warning', 'Disease', false)}${h('births', 'people', 'Births / mo')}${h('deaths', 'cross', 'Deaths / mo')}`
     + `${h('migIn', 'migration', 'In / mo')}${h('migOut', 'migration', 'Out / mo')}<th>${icon('cards')}Relief</th></tr>`;
   const body = sortRows(model.rows, sort, PP_SORT).map((r) => {
     const relief = r.famine.weeks > 0 && model.staple
-      ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}guarantee ${esc(model.staple)}</button>` : '';
+      ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
     const isOpen = open.has(r.id);
     return `<tr data-state="${esc(r.id)}" class="pp-row${isOpen ? ' open' : ''}"><th scope="row">${r.profs?.length ? `<button type="button" class="pp-chev" data-toggle-state="${esc(r.id)}" aria-expanded="${isOpen}" title="${isOpen ? 'hide' : 'show'} who lives here">${isOpen ? '⌄' : '›'}</button>` : ''}<button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id, tab: 'people' }) })}>${icon('state')}${esc(r.name)}</button></th>`
       + `<td class="n">${k(r.people)}</td><td>${sbar(r.fed, r.fed < 0.8 ? 'var(--neg)' : r.fed < 1 ? 'var(--warn)' : 'var(--pos)')}${fedCell(r.fed, r.famine, `fed:${r.id}`)}</td>`
@@ -198,20 +211,21 @@ export function populationHtml(model, open = new Set(), sort = null) {
   const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under 80% of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}.</p>` : '';
   const watch = model.watched ? '' : `<p class="lw-dim">${icon('timer')}Famine watch starts with the next week.</p>`;
   const tot = model.rows.reduce((a, r) => a + (Number.isFinite(r.people) ? r.people : 0), 0);
-  return `${alarm}${watch}${natHtml(model.nat, model.nid)}<div class="sect-h">${icon('state')}Your states<small class="pp-sm">${model.rows.length} states · ${Number.isFinite(tot) && tot > 0 ? `${esc(num(tot, 0))}k people` : 'people: not yet'} · open a state (›) for who lives there</small></div>`
+  return `${alarm}${watch}${natHtml(model.nat, model.nid)}${compositionHtml(model)}<div class="sect-h">${icon('state')}Your states<small class="pp-sm">${model.rows.length} states · ${Number.isFinite(tot) && tot > 0 ? `${esc(num(tot, 0))}k people` : 'people: not yet'} · open a state (›) for who lives there</small></div>`
     + `<div class="pp-wrap"><table class="kt pp"><thead>${th}</thead><tbody>${body}</tbody></table></div>`
     + `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
     // night 3: the button gave no sign the ban was on (it showed only on Trade › Overrides): now it says so and how long
-    + (model.staple ? (model.banLeft > 0 ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it on Trade › Overrides' })
+    + (model.staple ? (model.banLeft > 0 ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' })
       : `<button type="button" class="pp-ban" data-good="${esc(model.staple)}">${icon('crossed-export')}Ban ${esc(model.staple)} exports</button>`) : '')
-    + `${lockChip('open granaries, soup kitchens, buy abroad: not yet')}</div>`
+    + `${lockChip('Open granaries, soup kitchens and buying abroad: not yet available')}</div>`
     + `<div class="pp-acts"><b>${icon('warning')}Disease</b><button type="button" class="pp-q" data-on="1">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button></div>`
-    + `<div class="pp-acts"><b>${icon('laws')}Laws</b><button type="button" data-open="laws">${icon('laws')}Housing, Immigration, Movement</button></div>`
+    + `<div class="pp-acts"><b>${icon('laws')}Laws</b><button type="button" data-open="laws">${icon('laws')}Open Laws: housing and migration</button></div>`
     // bible s.13: sanitation and tenements (links to build), through the building planner (night 3)
-    + `<div class="pp-acts"><b>${icon('crane')}Build</b>${[['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${attrs({ 'data-open': 'planner', 'data-args': JSON.stringify({ type: t }) })}>${icon('crane')}${esc(l)}</button>`).join('')}</div>`;
+    + `<div class="pp-acts"><b>${icon('crane')}Build</b>${[['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${attrs({ 'data-open': 'planner', 'data-args': JSON.stringify({ type: t }) })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('')}</div>`;
 }
 
 const CSS = `
+.pp-tms { display: flex; flex-wrap: wrap; gap: 24px; margin: 8px 0 12px; }
 .pp-wrap { overflow-x: auto; }
 .pp-fm { display: block; margin-top: 2px; } .pp-fm .chip { font-size: 11px; padding: 0 5px; }
 .pp-wrap table.kt th, .pp-wrap table.kt td { padding-left: 6px; padding-right: 6px; } .pp-wrap table.kt th { white-space: normal; line-height: 1.15; }
@@ -219,6 +233,7 @@ const CSS = `
 .pp-nat { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; } .pp-nat small { color: var(--dim); font-style: italic; }
 .pp-open { background: transparent; border-color: transparent; box-shadow: none; padding: 1px 4px; font-weight: 600; }
 .pp-open:hover:not([disabled]) { background: #ffffff10; }
+.pp-row { cursor: pointer; }
 .pp-chev { width: 18px; height: 22px; padding: 0; justify-content: center; background: none; border: none; box-shadow: none; color: var(--gold); font-size: 17px; }
 .pp-bar { display: inline-block; width: 46px; height: 7px; margin-right: 5px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; }
 .pp-bar i { display: block; height: 100%; background: var(--c); }
@@ -264,6 +279,9 @@ export function mount(target, ctx) {
     if (so) { ppSort = nextSort(ppSort, so.dataset.sort, so.dataset.sort !== 'name'); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const t = e.target.closest('[data-toggle-state]');
     if (t) { const k2 = t.dataset.toggleState; if (openStates.has(k2)) openStates.delete(k2); else openStates.add(k2); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    const pr = e.target.closest('tr.pp-row');   // a click anywhere on a state row opens/closes who lives there
+    if (pr && pr.querySelector('.pp-chev') && !e.target.closest('button, a, input, select, [data-explain], [data-open]')) {
+      const k2 = pr.dataset.state; if (openStates.has(k2)) openStates.delete(k2); else openStates.add(k2); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const g = e.target.closest('.pp-guar');
     if (g) { ctxRef.send({ kind: 'override', args: { kind: 'guarantee', state: g.dataset.state, good: staplePick(ctxRef.tables) } });
       g.outerHTML = chip('info', 'guarantee ordered: from next week', { icon: 'shield' }); return; }

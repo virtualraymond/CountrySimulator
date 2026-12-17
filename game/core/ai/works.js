@@ -15,7 +15,7 @@
 // starts (investment.queuedCheck, M8). The nudges still read every candidate (they steer private investment, which
 // applies the rules itself).
 
-import { candidates, placeHold, staffCap, INVEST } from '../finance/investment.js';
+import { candidates, investorHold } from '../finance/investment.js';
 import { baseOf } from '../state.js';
 import { INFRA_TYPES } from '../fiscal/consts.js';
 import { buildWeight } from './personality.js';
@@ -52,7 +52,7 @@ export function run(ctx, n, d) {
   const { world, tables } = ctx, ai = world.ai;
   if (!world.invest) return 1;
   const all = candidates(ctx, n);
-  const ok = all.filter((c) => !placeHold(c) && staffCap(c, Infinity) >= INVEST.MIN_SIZE);   // owner decision (c)
+  const ok = all.filter((c) => !investorHold(c));   // owner decision (c)
   // 6 states by price signal (ties: lower index)
   const states = [];
   for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) states.push([s, priceSignal(world, tables, s)]);

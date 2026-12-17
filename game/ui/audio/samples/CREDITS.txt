@@ -1,0 +1,12 @@
+Orchestral samples
+
+Taken from VSCO 2 Community Edition by Versilian Studios LLC (https://github.com/sgossner/VSCO-2-CE),
+released under Creative Commons Zero (CC0 1.0): free to use, change and ship, no attribution required.
+Credit is given gladly.
+
+Upright piano: sampled by Simon Dalzell of Ivy Audio (2015-16); Versilian Studios grants the right to
+redistribute it.
+
+What was changed for Ledger of Nations (17 Dec 2026): one dynamic layer per instrument, mixed to mono,
+trimmed, pitch-checked, sustains given crossfaded loops, levels evened out, encoded as Ogg Vorbis.
+The processing scripts are in tools/music/ (see its README.md).

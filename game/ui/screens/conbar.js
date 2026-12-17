@@ -1,0 +1,102 @@
+// Construction strip under the clock (Victoria 3's construction widget below the time controls): two rows, government and
+// private. Each row: its kind, the number of projects under way, then one building icon per project with a progress bar
+// (amber when stalled), government waiting projects after them (hatched), and "+N" for what does not fit. A click opens
+// the Construction queue panel (works.js). Reads the worksQueue detail once a week and patches in place (morph.js).
+import { esc } from '../kit/html.js';
+import { num, pct } from '../kit/fmt.js';
+import { icon } from '../kit/icons.js';
+import { goodName, stateName } from '../kit/pricetip.js';
+import { buildingIcon } from './goodcard.js';
+import { morph } from './morph.js';
+
+export const id = 'conbar';
+export const MAX_TILES = 7;
+
+const typeName = (tables, type) => tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
+
+/** tileHtml(tables, p, waiting) -> one project: building icon, progress bar, tooltip with name, state, progress or stall. */
+function tileHtml(tables, p, waiting) {
+  const name = `${typeName(tables, p.type)} · ${stateName(tables, p.state)} × ${num(p.size)}`;
+  const shorts = (p.shortages ?? []).map(g => goodName(tables, g));
+  const stall = !waiting && (p.stalled || shorts.length > 0);
+  const f = waiting || p.work == null ? 0 : Math.max(0, Math.min(1, p.work));
+  const tip = waiting ? `${name}: waiting for the construction budget`
+    : `${name}: ${pct(f)} built${stall ? ', stalled' + (shorts.length ? ': waiting for ' + shorts.join(', ') : '') : p.weeksLeft != null ? `, ${num(p.weeksLeft)} wk left` : ''}`;
+  return `<span class="cb-t${stall ? ' st' : ''}${waiting ? ' wt' : ''}" title="${esc(tip)}">${icon(buildingIcon(p.type), { size: 30 })}`
+    + `${stall ? `<span class="cb-w">${icon('warning', { size: 11 })}</span>` : ''}<i><b style="width:${(f * 100).toFixed(0)}%"></b></i></span>`;
+}
+
+/** rowHtml(tables, kind, sites, waiting) -> one row; waiting projects (government only) follow the sites under way. */
+function rowHtml(tables, kind, sites, waiting = []) {
+  const all = [...sites.map(s => [s, false]), ...waiting.map(x => [x, true])];
+  const shown = all.slice(0, MAX_TILES), more = all.length - shown.length;
+  const label = kind === 'gov' ? 'Government construction' : 'Private construction';
+  const head = kind === 'gov'
+    ? `${label}: ${sites.length} under way, ${waiting.length} waiting for the budget`
+    : `${label}: investors have ${sites.length} project${sites.length === 1 ? '' : 's'} under way`;
+  return `<div class="cb-r" data-kind="${kind}">
+    <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? 'crown' : 'coin', { size: 18, label })}<b>${num(sites.length)}</b>${kind === 'gov' && waiting.length ? `<small>+${num(waiting.length)}</small>` : ''}</span>
+    <span class="cb-s">${shown.length ? shown.map(([p, w]) => tileHtml(tables, p, w)).join('') : `<em>${kind === 'gov' ? 'Nothing queued' : 'Investors are building nothing'}</em>`}</span>
+    <span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span></div>`;
+}
+
+/** conbarHtml(ctx, q) -> the strip; '' until the first reply. q is the worksQueue detail. */
+export function conbarHtml(ctx, q) {
+  if (!q) return '';
+  const tables = ctx.tables, sites = q.sites ?? [];
+  const gov = sites.filter(s => s.public);
+  const priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
+  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, q.queue ?? [])}${rowHtml(tables, 'priv', priv)}</div>`;
+}
+
+const CSS = `
+#slot-conbar:empty { display: none }
+.cb { display: grid; gap: 3px; padding: 5px 6px; cursor: pointer; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #3b4a59, #26313c); border-bottom: 2px solid var(--gold-lo) }
+.cb:hover { filter: brightness(1.12) }
+.cb-r { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px; gap: 5px; align-items: center }
+.cb-k, .cb-m { display: flex; align-items: center; justify-content: center; gap: 4px; height: 34px; border-radius: 3px;
+  background: #00000045; box-shadow: inset 0 1px 3px #000a; color: #f1e6c8; text-shadow: 0 1px 1px #000 }
+.cb-k b { font: 600 15px var(--serif) } .cb-k small { color: var(--dim); font-size: 11px }
+.cb-m { font: 600 13px var(--serif); color: #d9d2bd }
+.cb-s { display: flex; gap: 3px; min-width: 0; height: 34px; align-items: center; padding: 0 3px; border-radius: 3px; background: #0000002e; overflow: hidden }
+.cb-s em { color: #a99f86; font-size: 12px; padding-left: 4px; white-space: nowrap }
+.cb-t { position: relative; flex: none; width: 30px; height: 30px; border: 1px solid #6f6a55; border-radius: 2px; overflow: hidden; background: #000 }
+.cb-t > .ic { display: block }
+.cb-t > i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #000000b0 }
+.cb-t > i > b { display: block; height: 100%; background: var(--pos) }
+.cb-t.st { border-color: var(--warn) } .cb-t.st > i > b { background: var(--warn) }
+.cb-t.wt > .ic { opacity: .45; filter: grayscale(.7) }
+.cb-t.wt > i { height: 100%; background: repeating-linear-gradient(45deg, #ffffff12 0 4px, #00000040 4px 8px) }
+.cb-w { position: absolute; top: 0; right: 0; display: flex; padding: 1px; background: #000000b0; color: var(--warn); border-bottom-left-radius: 3px }
+`;
+function injectCss() {
+  if (typeof document === 'undefined' || document.getElementById('css-conbar')) return;
+  const st = document.createElement('style'); st.id = 'css-conbar'; st.textContent = CSS; document.head.append(st);
+}
+
+// ---- the slot
+let el = null, C = null, data = null, fetchedWeek, request = 0;
+const paint = () => { if (el && C) morph(el, conbarHtml(C, data)); };
+
+async function refresh() {
+  const token = ++request;
+  try {
+    const next = await C.detail('worksQueue', null, {});
+    if (token !== request || !el) return;
+    data = next; paint();
+  } catch { /* not there yet */ }
+}
+const key = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.cb')) { e.preventDefault(); e.target.closest('.cb').click(); } };
+
+export function mount(target, ctx) {
+  injectCss();
+  el = target; C = ctx; data = null; fetchedWeek = undefined;
+  el.addEventListener('keydown', key);
+}
+export function update(snap, ctx) {
+  if (!el) return;
+  C = ctx;
+  if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
+}
+export function unmount() { request++; el?.removeEventListener('keydown', key); if (el) el.innerHTML = ''; el = null; C = null; }

@@ -18,7 +18,7 @@ const LIST = [
   ['prices', 'market', 'Prices', 'scales', null], ['freight', 'market', 'Freight', 'wagon', null],
   ['shortages', 'market', 'Shortages', 'lid', null], ['flows', 'market', 'Flows', 'trade', null],
   ['confidence', 'money', 'Confidence', 'gauge', null], ['foreign', 'money', 'Foreign capital', 'coin', null],
-  ['output', 'economy', 'Output', 'gdp', null], ['industry', 'economy', 'Industry', 'building', null],
+  ['output', 'economy', 'Output', 'gdp', null], ['industry', 'economy', 'Industry', 'building', null], ['room', 'economy', 'Room and return', 'crane', null],
   ['railways', 'economy', 'Railways', 'rail', null],
   ['living', 'people', 'Standard of Living', 'basket', null], ['wages', 'people', 'Wages', 'coin', null],
   ['jobless', 'people', 'Unemployment', 'worker', null], ['workers', 'people', 'Workers', 'worker', null],
@@ -91,6 +91,7 @@ export function bandFill(band, nationColour = []) {
   if (b.startsWith('depth:')) return `color-mix(in srgb, var(--gold) ${20 + 18 * Number(b.slice(6))}%, ${BASE})`;
   if (b.startsWith('pf:')) return `var(--pf-${b.slice(3)}, ${BASE})`;
   if (b.startsWith('ph:')) return `var(--ph-${b.slice(3)}, ${BASE})`;
+  if (b.startsWith('room:')) return { up: 'color-mix(in srgb, var(--pos) 70%, #2a3a2a)', mid: 'color-mix(in srgb, var(--warn) 55%, #3a3a2a)', down: 'color-mix(in srgb, var(--neg) 75%, #3a2a2a)', full: '#59616a' }[b.slice(5)] ?? BASE;
   if (b.startsWith('lv:')) return ['var(--neg)', 'color-mix(in srgb, var(--warn) 70%, #3a3a2a)', 'var(--neutral)', 'color-mix(in srgb, var(--pos) 70%, #2a3a2a)', 'var(--pos)'][Number(b.slice(3))] ?? BASE;
   switch (b) {
     case 'raw': return 'var(--gc-raw)';

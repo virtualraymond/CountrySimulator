@@ -13,6 +13,7 @@ import { phaseTone, PHASE_ICON } from '../kit/tone.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { num, MINUS, money } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
+import { table } from '../kit/table.js';
 
 export const id = 'diplomacy';
 
@@ -105,7 +106,7 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     // night 3: below the relations line the button sent a proposal that was always rejected ("relations too poor")
     const low = Number.isFinite(r) && r < a.rel, off = !Number.isFinite(r) || low;
     return `<button type="button" class="dp-prop${low ? ' dp-low' : ''}" ${attrs({ 'data-kind': a.kind, 'data-to': nid, disabled: off, title: low ? `relations ${Math.round(r)}: needs ${a.rel} or more` : `needs relations ${a.rel} or more` })}>${icon(low ? 'lock' : a.icon)}${esc(a.label)} <small>≥ ${a.rel}</small></button>`;
-  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}">${icon('barred-gate')}Embargo…</button><button type="button" class="dp-claim" data-to="${esc(nid)}">${icon('flag')}Claim a state…</button> <small class="lw-dim">loans and bonds: on the Money screen</small></div>`;
+  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}">${icon('barred-gate')}Embargo…</button><button type="button" class="dp-claim" data-to="${esc(nid)}">${icon('flag')}Claim a state…</button> <small class="lw-dim">loans and bonds are in Money</small></div>`;
   return `<article class="dp-card"><h3>${icon('flag', { size: 20 })}${esc(names[m])}${self ? ' <small>(you)</small>' : ''}</h3>`
     + (self ? '' : `<p class="ig-row">Relations with you ${relChip(r, `relations:${ids[me]}:${nid}`)}</p>`)
     + `<p class="ig-row">${icon('bank')}Credit phase ${phHtml} ${icon('gauge')}confidence ${value(conf?.[m], 'qty', { icon: null, explain: `conf:${nid}` })}</p>`
@@ -307,10 +308,10 @@ export function claimHtml(d) {
   const rows = d.states.map((s) => {
     const ok = Number.isFinite(s.ratio) && s.ratio >= d.bar;
     const r = Number.isFinite(s.ratio) ? `${num(s.ratio, 2)}×` : '—';
-    return `<tr><td>${icon('state')}${esc(s.name)}</td><td class="num"><span class="tn ${ok ? 'tn-pos' : 'tn-neg'}">${esc(r)}</span></td>`
-      + `<td>${s.code ? `<small class="lw-dim">${esc(CLAIM_WHY[s.code] ?? s.code)}</small>` : `<button type="button" data-press="${esc(s.state)}">${icon('flag')}Press${ok ? '' : ' (will fail)'}</button>`}</td></tr>`;
-  }).join('');
-  return head + `<table class="kt"><thead><tr><th>State</th><th class="num">Power ratio</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    return { key: s.state, sv: { s: s.name.toLowerCase(), p: Number.isFinite(s.ratio) ? s.ratio : null }, cells: { s: `${icon('state')}${esc(s.name)}`, p: `<span class="tn ${ok ? 'tn-pos' : 'tn-neg'}">${esc(r)}</span>`,
+      a: `${s.code ? `<small class="lw-dim">${esc(CLAIM_WHY[s.code] ?? s.code)}</small>` : `<button type="button" data-press="${esc(s.state)}">${icon('flag')}Press claim${ok ? '' : ' (will fail)'}</button>`}` } };
+  });
+  return head + table({ sortId: 'claims', cols: [{ key: 's', sort: true, label: 'State' }, { key: 'p', sort: true, label: 'Power ratio', num: true }, { key: 'a', label: '' }], rows });
 }
 
 function claimDialog(holder) {

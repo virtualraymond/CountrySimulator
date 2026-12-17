@@ -158,3 +158,14 @@ export function kHeads(v) {
   if (a >= 1) return `${num(v, a < 10 ? 1 : 0)}k`;
   return num(Math.round(v * 1000), 0);
 }
+
+/** qtyText(v) -> a goods quantity for tables (UI rework s.6): 0.6, 4.0, 340, 3,420, 12k, 1.4M (no raw 0.56 or 4.02). */
+export function qtyText(v) {
+  if (!ok(v)) return DASH;
+  const a = Math.abs(v), s = v < 0 ? MINUS : '';
+  if (a < 0.05) return a === 0 ? '0' : '<0.1';
+  if (a < 10) return `${s}${a.toFixed(1)}`;
+  if (a < 1e4) return `${s}${group(Math.round(a).toString())}`;
+  if (a < 1e6) return `${s}${(a / 1e3).toFixed(a < 1e5 ? 1 : 0)}k`;
+  return `${s}${(a / 1e6).toFixed(a < 1e7 ? 1 : 0)}M`;
+}

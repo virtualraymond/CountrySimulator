@@ -29,6 +29,9 @@ import { entryLines } from '../kit/tooltip.js';
 import { goodName, stateName, nationName, priceCell, flagChip, priceId } from '../kit/pricetip.js';
 import { buildingCatalogue, ownSites } from './market.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
+import { PEAS_CSS, hiresHtml, methodCostHtml, rampNote } from '../kit/peasants.js';
+import { createList } from './blist.js';
+import { createPage } from './bpage.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
 import { DECAY_MONTH, DECAY_MONTH_WORKS, isWorks } from '../../core/production.js';   // night 3: the idle wear rate (bible s.5)
 
@@ -95,6 +98,9 @@ function methodArt(m) {
   return 'gear-run';
 }
 
+/** methodIcon(m) -> the method's own painted icon (pm-<id>) when loaded, else its methodArt. */
+const methodIcon = (m) => (iconTier(`pm-${m.id}`) === 'art' ? `pm-${m.id}` : methodArt(m));
+
 /**
  * registryModel(store, tables, me, { state, sector, status }) -> { sectors: [{ id, name, icon, n, types: [...] }], total, sectorIds }
  *   type: { type, name, sector, levels, n, pMin, pMax, methods: [{ id, name, art, count }], items: [item] }
@@ -128,10 +134,10 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     t.levels = t.items.reduce((a, x) => a + (ok(x.levels) ? x.levels : 0), 0);
     t.n = t.items.length;
     const all = methods.filter((m) => m.building === t.type).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    t.all = all.map((m) => ({ id: m.id, name: m.name ?? m.id, art: methodArt(m), needs: m.needs ?? [], needsText: m.needsText ?? '', order: m.order }));
+    t.all = all.map((m) => ({ id: m.id, name: m.name ?? m.id, art: methodArt(m), pm: methodIcon(m), needs: m.needs ?? [], needsText: m.needsText ?? '', order: m.order }));
     const counts = new Map();
     for (const x of t.items) if (x.method) counts.set(x.method, (counts.get(x.method) ?? 0) + 1);
-    t.methods = [...counts].map(([mid, count]) => { const m = t.all.find((q) => q.id === mid); return { id: mid, name: m?.name ?? mid, art: m?.art ?? 'gear-run', count }; });
+    t.methods = [...counts].map(([mid, count]) => { const m = t.all.find((q) => q.id === mid); return { id: mid, name: m?.name ?? mid, art: m?.art ?? 'gear-run', pm: m?.pm ?? m?.art ?? 'gear-run', count }; });
     out.find((s) => s.id === t.sector).types.push(t);
   }
   for (const s of out) { s.types.sort((a, b) => b.levels - a.levels); s.n = s.types.reduce((a, t) => a + t.n, 0); }
@@ -151,7 +157,7 @@ function methodTiles(t, item, known) {
     const on = item?.method === m.id;
     const locked = !on && known && m.needs.length && !m.needs.every((x) => known(x));
     const title = `${m.name}${on ? ' (in use)' : locked ? ` (needs ${m.needsText || m.needs.join(', ')})` : ''}`;
-    return `<span class="br-tile${on ? ' on' : ''}${locked ? ' lk' : ''}" title="${esc(title)}">${icon(m.art, { size: 30, label: m.name })}${locked ? `<i>${icon('lock', { size: 11, label: 'locked' })}</i>` : ''}${on ? `<i class="ck">${icon('check', { size: 10, label: 'in use' })}</i>` : ''}</span>`;
+    return `<span class="br-tile${on ? ' on' : ''}${locked ? ' lk' : ''}" title="${esc(title)}">${icon(m.pm ?? m.art, { size: 30, label: m.name })}${locked ? `<i>${icon('lock', { size: 11, label: 'locked' })}</i>` : ''}${on ? `<i class="ck">${icon('check', { size: 10, label: 'in use' })}</i>` : ''}</span>`;
   }).join('');
 }
 
@@ -223,7 +229,7 @@ export function nudgeBtns(nu, me, typeLabel) {
   const sub = nu.subsidy ? b(`data-nudge-cancel="${esc(String(nu.subsidy.id))}" data-nudge-what="the ${esc(typeLabel)} subsidy"`, 'coin', `Stop subsidy (${pct(nu.subsidy.rate)})`)
     : nu.subsidyTypes >= nu.subsidyMax ? `<span class="na" title="At most ${esc(num(nu.subsidyMax))} building types can be subsidised at once">${icon('lock', { size: 13 })}subsidy limit reached</span>`
       : b(`data-nudge="subsidy"`, 'coin', `Subsidise ${typeLabel} (5% of sales)`, `The treasury pays every private ${typeLabel} in your nation 5% of its sales each week (Subsidies line).`);
-  const gua = nu.guarantee ? b(`data-nudge-cancel="${esc(String(nu.guarantee.id))}" data-nudge-what="the return guarantee"`, 'shield', 'Cancel guarantee')
+  const gua = nu.guarantee ? b(`data-nudge-cancel="${esc(String(nu.guarantee.id))}" data-nudge-what="the return guarantee"`, 'shield', 'Stop guarantee')
     : b(`data-nudge="guarantee"`, 'shield', `Guarantee a ${pct(nu.guaranteeReturn)} return`, `For ${num(nu.guaranteeYears)} years the treasury tops up the owners' return to ${pct(nu.guaranteeReturn)} a year of the book value when profit falls short.`);
   return sub + gua;
 }
@@ -287,9 +293,10 @@ export function methodCardsHtml(mc, tables, bd, pending = null) {
       + (replaced || added ? `<div class="mc-r"><span class="mc-k"></span><span>${replaced}${added}</span></div>` : '')
       + `<div class="mc-p" title="revenue ${esc(money(c.revenue))} − inputs ${esc(money(c.inputCost))} − wages ${esc(money(c.wages))} − upkeep ${esc(money(c.upkeep ?? 0))}, at full run and today's local prices">`
       + `${icon('coin', { size: 14 })}<span class="num${c.profit < 0 ? ' tn-neg' : ''}">${esc(money(c.profit))}</span><small>a week</small>`
-      + (c.current ? '' : `<span class="num mc-d ${tone}">${signed(money, dP) === '±0' ? '' : dP >= 0 ? '▲ ' : '▼ '}${esc(signed(money, dP))}</span>`) + `</div></div>`;
+      + (c.current ? '' : `<span class="num mc-d ${tone}">${signed(money, dP) === '±0' ? '' : dP >= 0 ? '▲ ' : '▼ '}${esc(signed(money, dP))}</span>`) + `</div>`
+      + (c.current ? (ok(c.rampMonths) ? `<div class="mc-cost"><span title="Months a switch to this method would take to reach full output at the nation's know-how">${icon('timer', { size: 13 })}Learning ramp if switched to: <b>${esc(num(c.rampMonths, 1))} months</b></span></div>` : '') : methodCostHtml(c, (g) => g.replace(/^service:/, ''))) + `</div>`;
   }).join('');
-  return `<p class="mc-note">${icon('info')}Profit a week at full run, today's local prices and going wages, before taxes and interest. A switch retools the building: output ${esc(pct(mc.retoolShare))} for ${esc(num(mc.retoolWeeks))} weeks; then no change for 8 weeks.</p>`
+  return `<p class="mc-note">${icon('info')}Profit a week at full run, today's local prices and going wages, before taxes and interest. ${esc(rampNote)}</p>`
     + (why ? `<p class="mc-why">${why}</p>` : '') + `<div class="mc-grid">${cards}</div>`;
 }
 
@@ -331,13 +338,13 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
 function typeRowHtml(t, { open = new Set(), state = null, known = null } = {}) {
   const isOpen = open.has(t.type);
   const range = t.pMin == null ? '<span class="na">—</span>' : t.pMin === t.pMax || t.n === 1 ? pfSpan(t.pMin) : `${pfSpan(t.pMin)}<span class="br-dash">–</span>${pfSpan(t.pMax)}`;
-  const ms = t.methods.map((m) => `<span class="br-mi" title="${esc(m.name)}: ${m.count} in use">${icon(m.art, { size: 24, label: m.name })}<b>${m.count}</b></span>`).join('');
+  const ms = t.methods.map((m) => `<span class="br-mi" title="${esc(m.name)}: ${m.count} in use">${icon(m.pm ?? m.art, { size: 24, label: m.name })}<b>${m.count}</b></span>`).join('');
   const sid = state == null ? undefined : t.items[0].sid;
   const isPlot = t.type === 'plots';
   const name = isPlot ? `<span class="br-name">${esc(t.name)}</span>` : plannerLink(t.type, t.domestic ? sid : undefined, false, t.name, {}, 'br-name');
-  const acts = isPlot || !t.domestic ? '' : plannerLink(t.type, sid, true, sid ? 'Plan here' : 'Plan');
+  const acts = isPlot || !t.domestic ? '' : plannerLink(t.type, sid, true, sid ? 'Build here' : 'Build');
   return `<div class="br-type${isOpen ? ' open' : ''}" data-type="${esc(t.type)}">`
-    + `<div class="br-card">${thumb(t.type, 64, t.name, lv(t.levels))}<div class="br-mid">`
+    + `<div class="br-card" data-toggle-type="${esc(t.type)}">${thumb(t.type, 64, t.name, lv(t.levels))}<div class="br-mid">`
     + `<div class="br-top"><button type="button" class="br-chev" data-toggle-type="${esc(t.type)}" aria-expanded="${isOpen}" title="${isOpen ? 'close' : 'show each'} ${state == null ? 'state' : 'building'}">${isOpen ? '⌄' : '›'}</button>`
     + `${name}${t.n > 1 ? `<small class="br-n">×${t.n}</small>` : ''}<span class="br-range">${range}</span></div>`
     + `<div class="br-row2"><span class="br-ms">${ms || `<span class="br-nomethod">${icon('info')}single production method</span>`}</span><span class="br-acts">${acts}</span></div></div></div>`
@@ -401,12 +408,13 @@ export function supplyHtml(store, tables, me, i, mc = null) {
       <td><span class="bd-gos">${ob('trade', { tab: 'routes', good: x.good }, icon('trade', { size: 15 }), `routes carrying ${goodName(tables, x.good)}`)}${ob('state', { state: sid, tab: 'markets', good: x.good }, icon('state', { size: 15 }), `${goodName(tables, x.good)} in ${stateName(tables, sid)}'s market`)}</span></td></tr>`;
   };
   const block = (key, role, label, who) => {
-    const list = (m[key] ?? []).filter((x) => !(x.qty <= 0));
+    const val = (x) => { const g = goods.indexOf(x.good), q = (x.qty ?? 0) * (card ? 1 : levels), p = g >= 0 ? A.price?.[s * nG + g] : undefined; return { q, p: ok(p) ? p : null, v: ok(p) ? q * p : null }; };
+    const list = sortRows((m[key] ?? []).filter((x) => !(x.qty <= 0)), supSort, { good: (x) => goodName(tables, x.good), qty: (x) => val(x).q, price: (x) => val(x).p, value: (x) => val(x).v });   // sorts inside each group
     if (!list.length) return '';
     return `<tr class="bd-sh"><th colspan="6">${icon(role === 'input' ? 'demand' : 'supply', { size: 14 })}${esc(label)}</th></tr>` + list.map((x) => row(x, role)).join('')
       + `<tr class="bd-hint"><td colspan="6"><small>${esc(who)}</small></td></tr>`;
   };
-  return `<table class="kt bd-sup"><thead><tr><th>Good</th><th class="n">A week</th><th class="n">Price here</th><th class="n">Value</th><th>At home</th><th></th></tr></thead><tbody>`
+  return `<table class="kt bd-sup"><thead><tr><th ${sortAttrs('bd-sup', 'good', supSort, 'Good')}>Good${sortMark(supSort, 'good')}</th><th class="n" ${sortAttrs('bd-sup', 'qty', supSort, 'A week')}>A week${sortMark(supSort, 'qty')}</th><th class="n" ${sortAttrs('bd-sup', 'price', supSort, 'Price here')}>Price here${sortMark(supSort, 'price')}</th><th class="n" ${sortAttrs('bd-sup', 'value', supSort, 'Value')}>Value${sortMark(supSort, 'value')}</th><th>At home</th><th></th></tr></thead><tbody>`
     + block('inputs', 'input', 'Inputs', 'At home: the building types that make this input (your sites). Click one to see where, and whether to build more.')
     + block('outputs', 'output', 'Outputs', 'At home: the building types that use this output (your sites): your own customers.')
     + `</tbody></table><p class="na">${icon('info')}Amounts at a full run of ${card ? 'its capacity today (after wear), as the production method card' : `${esc(num(levels, 1))} level${levels === 1 ? '' : 's'}`}; prices in ${esc(stateName(tables, sid))}.</p>`;
@@ -498,10 +506,10 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const known = knownFn(store, me);
   const sid = store.static.ids.states[b.state];
   const context = ui.good ? marketLink(tables, ui.good, ui.role === 'input' ? 'Input ' : 'Output ') : '';
-  const links = b.type === 'plots' || b.plot ? '' : plannerLink(b.type, undefined, false, 'Compare states', ui)
-    + (store.static.stateNation[b.state] === me ? plannerLink(b.type, sid, true, 'Plan here', ui) : '');
-  const mapBtn = `<button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'industry' }))}' title="Building capacity and idle share in every state">${icon('map', { size: 15 })}Industry on map</button>`;
-  const acts = `<div class="bd-acts">${context}${links}${nudgeBtns(rec?.nudges, me, typeName(tables, b.type))}${mapBtn}<button type="button" data-watch='${esc(JSON.stringify({ kind: 'building', building: b.id }))}' title="Pin its weekly profit in the Outliner, with an alert when it falls below zero">${icon('pin', { size: 15 })}Watch</button></div>`;
+  const links = b.type === 'plots' || b.plot ? '' : plannerLink(b.type, undefined, false, 'Build in another state', ui)
+    + (store.static.stateNation[b.state] === me ? plannerLink(b.type, sid, true, 'Build more here', ui) : '');
+  const mapBtn = `<button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'industry' }))}' title="Building capacity and idle share in every state">${icon('map', { size: 15 })}Show industry on map</button>`;
+  const acts = `<div class="bd-acts">${context}${links}${nudgeBtns(rec?.nudges, me, typeName(tables, b.type))}${mapBtn}<button type="button" data-watch='${esc(JSON.stringify({ kind: 'building', building: b.id }))}' title="Pin its weekly profit in the Outliner, with an alert when it falls below zero">${icon('pin', { size: 15 })}Pin to Outliner</button></div>`;
   const strip = `<div class="bd-strip"><div class="br-tiles">${methodTiles(t, it, known)}</div>${acts}</div>`;
   const kv = (ic, label, html) => `<div class="bd-kv">${icon(ic)}<span>${esc(label)}</span>${html}</div>`;
   const capBlock = `${capacityBar(cap, built)}`
@@ -516,7 +524,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
       return kv('timer', 'Idle wear', `<span class="num tn tn-warn" title="only the idle share wears; running capacity is kept up by its upkeep">${icon('wrench')}${MINUS}${esc(pct(mo))} a month <small>(${MINUS}${esc(pct(yr))} a year while idle)</small></span>`);
     })()
     + kv('wrench', 'Lost this month', value(A.bDecay?.[i], 'qty', { icon: 'wrench', explain: `decay:${bid}` }))
-    + (b.plot ? '' : kv('wrench', 'Upkeep crew at work', upkeepHtml(A.bUpkFill?.[i])));
+    + (b.plot ? '' : kv('wrench', 'Upkeep crew present', upkeepHtml(A.bUpkFill?.[i])));
   // staff: the P1 staff fill; P10 per-building wage, margin, reserve, employed / needed and the hiring / lay-off outlook
   const p10 = !!A.bWage && !b.plot;
   const fill = ok(A.bEmp?.[i]) && ok(A.bNeed?.[i]) && A.bNeed[i] > 0 ? Math.min(1, A.bEmp[i] / A.bNeed[i]) : null;
@@ -524,11 +532,12 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const bars = `<div class="br-bars wide"><div class="bb blue" data-explain="bstaff:${esc(bid)}"><i style="width:${((fill ?? 0) * 100).toFixed(1)}%"></i><b>${icon('worker', { size: 13 })}${ok(A.bEmp?.[i]) ? `${esc(kHeads(A.bEmp[i]))} / ${esc(kHeads(A.bNeed?.[i]))} workers` : 'workers —'}</b></div>`
     + `<div class="bb gold" data-explain="breserve:${esc(bid)}"><i style="width:${((reserve ?? 0) * 100).toFixed(1)}%"></i><b>${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : '£ —')}${reserve != null ? ` <small>reserve ${esc(pct(A.bReserve[i]))}</small>` : ''}</b></div></div>`;
   const staff = (p10 ? bars + kv('hire', 'Hiring and lay-offs', outlookChip(d.bstaff, bid))
-      + kv('coin', 'Wage a week (per Farm Laborer-equivalent)', value(A.bWage?.[i], 'money', { explain: `bwage:${bid}` }))
-      + kv('margin', 'Margin', value(A.bMargin?.[i], 'pct', { icon: 'margin', explain: `bmargin:${bid}` }))
-      + kv('reserve', 'Reserve (share of 4 weeks of costs)', value(A.bReserve?.[i], 'pct', { icon: 'reserve', explain: `breserve:${bid}` }))
-      + `<div class="bd-kv">${icon('worker')}<span>Employed / needed (thousands of workers)</span><span>${value(A.bEmp?.[i], 'qty', { icon: 'worker', explain: `bstaff:${bid}` })} / ${value(A.bNeed?.[i], 'qty', { icon: 'hard-hat' })}</span></div>` : '')
-    + kv('worker', 'Jobs filled', rec ? value(rec.staffFill, 'pct', { icon: 'worker' }) : `<span class="na">${icon('timer')}loading</span>`);
+      + kv('coin', 'Wage a week', value(A.bWage?.[i], 'money', { explain: `bwage:${bid}` }))
+      + kv('margin', 'Profit margin', value(A.bMargin?.[i], 'pct', { icon: 'margin', explain: `bmargin:${bid}` }))
+      + kv('reserve', 'Cash reserve (of 4 weeks of costs)', value(A.bReserve?.[i], 'pct', { icon: 'reserve', explain: `breserve:${bid}` }))
+      : '')
+    + kv('worker', 'Jobs filled', rec ? value(rec.staffFill, 'pct', { icon: 'worker' }) : `<span class="na">${icon('timer')}loading</span>`)
+    + (rec?.hires ? hiresHtml(rec.hires) : '');
   let held = `<p class="na">${icon('timer')}loading…</p>`;
   if (rec) {
     const ids = store.static.ids.goods;
@@ -539,8 +548,8 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
     : kv('gear-run', 'Now', `<span>${esc(t.all?.find((m) => m.id === b.method)?.name ?? b.method ?? 'standard')}</span>`);
   let loans = `<p class="na">${icon('timer')}loading…</p>`;
   if (rec) {
-    loans = table({ cols: [{ key: 'k', label: 'Loan', icon: 'bank' }, { key: 'p', label: 'Owed', icon: 'coin', num: true }, { key: 'r', label: 'Rate', icon: 'trend', num: true },
-      { key: 'w', label: 'A week', icon: 'coin', num: true }, { key: 'a', label: 'Arrears', icon: 'warning', num: true }],
+    loans = table({ sortId: 'bd-loans', cols: [{ key: 'k', sort: true, label: 'Loan', icon: 'bank' }, { key: 'p', sort: true, label: 'Owed', icon: 'coin', num: true }, { key: 'r', sort: true, label: 'Rate', icon: 'trend', num: true },
+      { key: 'w', sort: true, label: 'A week', icon: 'coin', num: true }, { key: 'a', sort: true, label: 'Arrears', icon: 'warning', num: true }],
     rows: (rec.loans ?? []).map((Ln) => ({ key: String(Ln.id), cells: {
       k: `${icon('bank')}${esc(Ln.kind ?? 'loan')}${Ln.foreign ? ` ${chip('info', 'foreign', { icon: 'flag' })}` : ''}`,
       p: value(Ln.principal, 'money'), r: value(Ln.rate, 'pct', { icon: 'trend' }), w: value(Ln.weekly, 'money'),
@@ -563,7 +572,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
     + `<div class="bd-grid">${sect('profit', 'coin', 'Profit this week', ledgerHtml(d.bprofit))}${sect('use', 'gear-run', 'In use', ledgerHtml(d.buse))}</div>`
     + sect('staff', 'worker', 'Staff and pay', staff)
     + sect('cap', 'gear-run', 'Capacity', capBlock + levelsHtml(rec?.levels))
-    + sect('method', 'gear-run', 'Production Methods', method, rec?.methods?.retool > 0 ? ` ${chip('warn', `retooling ${rec.methods.retool} wk`, { icon: 'wrench' })}` : '')
+    + sect('method', 'gear-run', 'Production Methods', method, rec?.methods?.retool > 0 ? ` ${chip('warn', `retooling ${rec.methods.retool} wk`, { icon: 'wrench' })}` : rec?.ramp ? ` ${chip('warn', `learning: ${pct(Math.min(1, 0.5 + 0.5 * Math.max(0, (rec.week ?? store.week ?? rec.ramp.w0) - rec.ramp.w0) / Math.max(1, rec.ramp.len)))} output`, { icon: 'timer' })}` : '')
     + sect('supply', 'trade', 'Supply chain: inputs and outputs', supplyHtml(store, tables, me, i, rec?.methods))
     + sect('held', 'crate', 'Goods held', held)
     + `<div class="bd-grid">${sect('loans', 'bank', 'Loans', debt + loans)}${sect('owners', 'ig', 'Owners', owners + cash)}</div>`
@@ -594,7 +603,7 @@ button.sq.on { border-color: var(--gold-hi); background: linear-gradient(180deg,
 .br-sh small { margin-left: auto; font: 12px var(--serif); color: var(--dim); }
 .br-sect.shut > .br-list, .bd-sect.shut > .bd-in { display: none; }
 .br-type { margin: 0 0 4px; }
-.br-card { display: flex; gap: 10px; padding: 5px 8px 5px 5px; background: var(--noise), var(--row); border: 1px solid #6f603866; box-shadow: inset 0 1px 0 #ffffff14, 0 2px 4px #0009; }
+.br-card { cursor: pointer; display: flex; gap: 10px; padding: 5px 8px 5px 5px; background: var(--noise), var(--row); border: 1px solid #6f603866; box-shadow: inset 0 1px 0 #ffffff14, 0 2px 4px #0009; }
 .br-type.open > .br-card { border-color: var(--gold-lo); background: var(--noise), var(--row-hi); }
 .br-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
 .br-top { display: flex; gap: 6px; align-items: center; padding: 2px 6px; background: linear-gradient(90deg, #00000055, #0000002a); border-radius: 2px; }
@@ -666,9 +675,17 @@ button.bd-good { padding: 2px 5px; gap: 4px; }
 .bd-sect { margin-bottom: 4px; min-width: 0; }
 .bd-sect .sect-h { margin: 8px 0 4px; }
 .bd-in { padding: 2px 6px; overflow-x: auto; }
-.bd-row, .bd-kv { display: flex; gap: 6px; align-items: center; padding: 3px 6px; flex-wrap: wrap; background: linear-gradient(90deg, #ffffff08, transparent); border-bottom: 1px solid #ffffff0a; }
-.bd-row > span:not(.ic), .bd-kv > .ic + span { flex: 1; }
-.bd-row > .ic, .bd-kv > .ic { width: 18px !important; text-align: center; }
+.bd-row { display: flex; gap: 6px; align-items: center; padding: 3px 6px; flex-wrap: wrap; background: linear-gradient(90deg, #ffffff08, transparent); border-bottom: 1px solid #ffffff0a; }
+.bd-row > span:not(.ic) { flex: 1; }
+.bd-row > .ic { width: 18px !important; text-align: center; }
+/* key figures as stat tiles, not spreadsheet rows: icon, small label, big value */
+.bd-in:has(> .bd-kv) { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; padding: 4px 2px 8px; }
+.bd-in:has(> .bd-kv) > :not(.bd-kv) { grid-column: 1 / -1; }
+.bd-kv { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 6px 10px; border-radius: 4px; background: linear-gradient(180deg, #34424c, #252f37); border: 1px solid #ffffff14; border-left: 3px solid var(--gold-lo); box-shadow: 0 1px 3px #0008; }
+.bd-kv:hover { border-left-color: var(--gold-hi); }
+.bd-kv > .ic { grid-row: 1 / span 2; width: 24px !important; height: 24px !important; font-size: 20px !important; }
+.bd-kv > .ic + span { font-size: 12px; color: var(--dim); line-height: 1.2; white-space: normal; }
+.bd-kv > :last-child:not(.ic + span) { grid-column: 2; justify-self: start; font-size: 16px; font-weight: 700; color: var(--ink); }
 .bd-row.info { color: var(--dim); }
 .bd-row.tot { border-top: 1px solid var(--gold-lo); margin-top: 3px; padding-top: 4px; font-weight: 700; background: #0003; }
 .bd-row.tot span { display: inline-flex; gap: 5px; align-items: center; }
@@ -704,155 +721,26 @@ export function injectCss(key, css) {
   st.textContent = css;
 }
 
-let el = null, ctxR = null, bi = -1, d = {}, dWeek = -1, request = null, mode = 'page';
-const ui = { open: new Set(), shut: new Set(), sector: 'all', status: 'all', sort: { key: null, dir: -1 } };
-const pageShut = new Set();
+// ---------------------------------------------------------------- the screen (UI rework step 3-4): no building -> the Buildings
+// panel (ui/screens/blist.js); a building -> its page (ui/screens/bpage.js). The old registry and page markup above stays for the
+// State screen's Buildings tab and the tests.
+let supSort = { key: null, dir: -1 };   // the supplier table sort (supplyHtml), kept for the session
+let impl = null;
+let visit = null;
 
-async function fetchAll(force = false) {
-  if (!el || bi < 0 || mode !== 'page') return;
-  const store = ctxR.store;
-  if (!force && (dWeek === store.week || request?.week === store.week)) return;
-  const token = request = { week: store.week };
-  const want = bi, bid = store.lists.buildings[want].id;
-  const get = (what, x) => ctxR.detail(what, x).catch((e) => ({ error: e.message }));
-  try {
-    const [rec, bprofit, buse, decay, bstaff] = await Promise.all([get('building', String(want)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`),
-      get('explain', `decay:${bid}`), get('explain', `bstaff:${bid}`)]);
-    if (request !== token) return;
-    d = { rec, bprofit, buse, decay, bstaff }; dWeek = token.week;
-  } finally { if (request === token) request = null; }
-  draw();
-}
-
-function draw() {
-  if (!el || !ctxR.store.snap) return;
-  const head = el.querySelector('.bd-head'), body = el.querySelector('.bd-body');
-  if (mode === 'registry') {
-    head.innerHTML = '';
-    const m = registryModel(ctxR.store, ctxR.tables, ctxR.me, { sector: ui.sector, status: ui.status });
-    body.innerHTML = registryHtml(m, { ...ui, known: knownFn(ctxR.store, ctxR.me) });
-    return;
-  }
-  if (bi < 0) { head.innerHTML = ''; body.innerHTML = `<p>${icon('info')}This building is no longer available.</p>`; return; }
-  head.innerHTML = headerHtml(ctxR.store, ctxR.tables, bi);
-  if (pendingMethod && d.rec?.method === pendingMethod) pendingMethod = null;
-  body.innerHTML = pageHtml(ctxR.store, ctxR.tables, ctxR.me, bi, d, { shut: pageShut, good: ctxR.args?.good, role: ctxR.args?.role, pending: pendingMethod });
-}
-
-function onClick(e) {
-  const so = e.target.closest('[data-sort-scope="registry"]');
-  if (so) { ui.sort = nextSort(ui.sort, so.dataset.sort, so.dataset.sort !== 'name'); draw(); return; }
-  const js = e.target.closest('[data-jump-sect]');
-  if (js && el.contains(js)) { const k = js.dataset.jumpSect; pageShut.delete(k); draw(); el.querySelector(`[data-toggle-sect="${k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-  const ng = e.target.closest('[data-nudge],[data-nudge-cancel]');
-  if (ng && el.contains(ng)) { nudge(ng); return; }
-  const sm = e.target.closest('[data-set-method]');
-  if (sm && el.contains(sm)) { switchMethod(sm); return; }
-  const si = e.target.closest('[data-set-idle]');
-  if (si && el.contains(si) && !si.disabled) { setIdle(si.dataset.setIdle); return; }
-  const ob = e.target.closest('[data-open-building]');
-  if (ob && el.contains(ob)) { ctxR.open('building', { building: ob.dataset.openBuilding, good: ctxR.args?.good, role: ctxR.args?.role }); return; }
-  const tt = e.target.closest('[data-toggle-type]');
-  if (tt) { const k = tt.dataset.toggleType; if (ui.open.has(k)) ui.open.delete(k); else ui.open.add(k); draw(); return; }
-  const ts = e.target.closest('[data-toggle-sect]');
-  if (ts) { const set = mode === 'page' ? pageShut : ui.shut, k = ts.dataset.toggleSect; if (set.has(k)) set.delete(k); else set.add(k); draw(); return; }
-  const fs = e.target.closest('[data-f-sector]');
-  if (fs) { ui.sector = fs.dataset.fSector; draw(); return; }
-  const fst = e.target.closest('[data-f-status]');
-  if (fst) { ui.status = fst.dataset.fStatus; draw(); }
-}
-
-function nudge(btn) {
-  const bdRec = ctxR.store.lists.buildings[bi];
-  if (!bdRec) return;
-  const bname = typeName(ctxR.tables, bdRec.type), nu = d.rec?.nudges;
-  let args, title, body;
-  if (btn.dataset.nudgeCancel != null) {
-    args = { cancel: Number(btn.dataset.nudgeCancel) };
-    title = `Stop ${btn.dataset.nudgeWhat}?`;
-    body = `<p>${icon('info')}The treasury stops paying from the next week.</p>`;
-  } else if (btn.dataset.nudge === 'subsidy') {
-    args = { kind: 'subsidy', type: bdRec.type, rate: 0.05 };
-    title = `Subsidise every ${bname}?`;
-    body = `<p>${icon('coin')}Each week the treasury pays every private ${esc(bname)} in your nation 5% of its sales, booked on the Subsidies spending line. Their profit rises by the same amount, so owners expect a better return when they choose what to build.</p>`
-      + `<p>${icon('info')}At most ${esc(num(nu?.subsidyMax ?? 2))} building types can be subsidised at once. You can stop it at any time from any of their pages.</p>`;
-  } else {
-    args = { kind: 'guarantee', building: bdRec.id };
-    title = `Guarantee this ${bname}'s return?`;
-    body = `<p>${icon('shield')}For ${esc(num(nu?.guaranteeYears ?? 20))} years, whenever its profit falls short of ${esc(pct(nu?.guaranteeReturn ?? 0.05))} a year of its book value (${esc(money(nu?.book ?? 0))}), the treasury pays the difference.</p>`
-      + `<p>${icon('warning')}The guarantees you hold may not exceed 2 years of tax revenue in book value.</p>`;
-  }
-  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title, icon: 'coin', body,
-    actions: [{ label: 'Take the decision', icon: 'check', kind: 'info', onClick: () => { ctxR.send({ kind: 'nudge', args: { ...args, buildingName: bname } }); } }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
-}
-
-function setIdle(op) {
-  const bdRec = ctxR.store.lists.buildings[bi];
-  if (!bdRec) return;
-  const bname = typeName(ctxR.tables, bdRec.type), idle = op === 'idle';
-  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: idle ? `Idle one level of the ${bname}?` : `Reopen one level of the ${bname}?`,
-    icon: idle ? 'gear-idle' : 'gear-run',
-    body: idle
-      ? `<p>${icon('coin')}An idle level pays no wages and no upkeep, but idle levels wear away slowly.</p><p>${icon('lock')}Owners will not reopen a level you idled; reopen it yourself when you want it back.</p>`
-      : `<p>${icon('worker')}One idle level runs again and hires its staff from next week.</p>`,
-    actions: [{ label: idle ? 'Idle a level' : 'Reopen a level', icon: 'check', kind: 'info',
-      onClick: () => { ctxR.send({ kind: 'set_idle', args: { building: bdRec.id, op, buildingName: bname } }); } }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
-}
-
-let pendingMethod = null;
-function switchMethod(btn) {
-  const bdRec = ctxR.store.lists.buildings[bi];
-  if (!bdRec) return;
-  const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit);
-  const bname = typeName(ctxR.tables, bdRec.type);
-  const go = () => {
-    pendingMethod = method;
-    ctxR.send({ kind: 'set_method', args: { building: bdRec.id, method, methodName: name, buildingName: bname } });
-    draw();
-  };
-  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
-    body: `<p>${icon('wrench')}The ${esc(bname)} retools: its output is ${esc(pct(d.rec?.methods?.retoolShare ?? 0.5))} for ${esc(num(d.rec?.methods?.retoolWeeks ?? 4))} weeks while inputs are still bought in full.</p>`
-      + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : '—'}</b> a week.</p>`
-      + `<p>${icon('timer')}No further change for 8 weeks.</p>`,
-    actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
-}
-
-export function captureVisit() {
-  return { sector: ui.sector, status: ui.status, sort: ui.sort, open: [...ui.open], shut: [...ui.shut], pageShut: [...pageShut] };
-}
-
-export function restoreVisit(data) {
-  if (!data) return;
-  ui.sector = data.sector;
-  ui.status = data.status;
-  if (data.sort) ui.sort = data.sort;
-  ui.open = new Set(data.open);
-  ui.shut = new Set(data.shut);
-  pageShut.clear();
-  for (const key of data.pageShut) pageShut.add(key);
-}
+export function captureVisit() { return impl?.captureVisit?.() ?? null; }
+export function restoreVisit(data) { visit = data; impl?.restoreVisit?.(data); }
 
 export function mount(target, ctx) {
-  pageShut.clear();
-  injectCss('css-brow', ROW_CSS);
-  injectCss('css-building', CSS + SORT_CSS + `table.bd-sup { width: 100%; } table.bd-sup tr.bd-sh th { text-align: left; color: var(--gold-hi); padding-top: 6px; } table.bd-sup tr.bd-hint td { color: var(--dim); padding: 0 6px 4px; }
-.bd-gos { display: inline-flex; gap: 3px; flex-wrap: wrap; align-items: center; } .bd-go { padding: 1px 4px; min-height: 0; background: none; box-shadow: none; border-color: #6f603866; gap: 2px; } .bd-go:hover:not([disabled]) { border-color: var(--gold-hi); background: #ffffff10; } .bd-go.gb { border: none; padding: 0; } .bd-go small { font-size: 10.5px; color: var(--gold-hi); }
-.br-sortable > span, .br-c2 > span { padding: 1px 4px; border-radius: 2px; } .br-c2 { display: inline-flex; gap: 4px; }`);
-  el = target; ctxR = ctx; d = {}; dWeek = -1; pendingMethod = null;
-  injectCss('css-mcards', MC_CSS);
-  mode = ctx.args?.building == null ? 'registry' : 'page';
-  bi = buildingIndex(ctx.store, ctx.args, ctx.me);
-  el.innerHTML = `<section class="bd" data-screen="building"><div class="bd-head"></div><div class="bd-body"></div></section>`;
-  el.addEventListener('click', onClick);
-  if (mode === 'page' && bi >= 0) ctx.bus.emit('select', { type: 'building', id: ctx.store.lists.buildings[bi].id });
-  if (ctx.store.snap) { draw(); fetchAll(true); }
+  const page = ctx.args?.building != null;
+  injectCss('css-building', CSS + SORT_CSS);
+  injectCss('css-mcards', PEAS_CSS);
+  impl = page ? createPage() : createList('panel');
+  impl.mount(target, ctx);
+  if (visit) impl.restoreVisit?.(visit);
+  if (ctx.store?.snap) impl.update(ctx.store.snap, ctx);
 }
 
-export function update(snap, ctx) {
-  if (!el) return;
-  ctxR = { ...ctxR, ...ctx };
-  draw();
-  fetchAll(false);
-}
+export function update(snap, ctx) { impl?.update(snap, ctx); }
 
-export function unmount() { el?.removeEventListener('click', onClick); el = null; request = null; d = {}; }
+export function unmount() { impl?.unmount(); impl = null; }

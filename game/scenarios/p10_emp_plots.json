@@ -11,7 +11,7 @@
   "start": {
     "laws": {
       "t5_a": {
-        "land_tenure": "estates_enclosure"
+        "land_reform": "commercialized_agriculture"
       }
     },
     "set": {

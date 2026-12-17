@@ -4,6 +4,7 @@
 import { POP, HOUSING, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN } from './state.js';
 import { fedWeek, pinOf } from './inputs.js';
+import { weekWatch } from './distress.js';
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
@@ -34,6 +35,7 @@ export function fI(r) {
  */
 export function famineWeek(ctx) {
   const { world, tables } = ctx;
+  weekWatch(ctx);                                  // DEPEASANTING s.7: weeks below Subsistence (distress emigration)
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP;
   for (let s = 0; s < S; s++) {
     for (let p = 0; p < P; p++) {

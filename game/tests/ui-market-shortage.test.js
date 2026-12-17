@@ -30,17 +30,15 @@ test('policy rationing and unmet orders below the local ceiling do not imply sho
   const {model,row,card} = example(34.999);
   assert.equal(row.unfilled,1);
   assert.equal(row.band,0);
-  assert.equal(keep(row,'short'),false);
   assert.equal(marketSummary(model).short,0);
   assert.match(card,/No local price has reached/);
 });
 
-test('noncapital shortage at exactly +75% opens local prices and counts the good once', () => {
+test('noncapital shortage at exactly +75% is counted once; the national table shows no price flags', () => {
   const {model,row,facts,card} = example(35);
   assert.equal(row.shortStates,1);
-  assert.equal(keep(row,'short'),true);
   assert.equal(marketSummary(model).short,1);
   assert.deepEqual(facts.states.map(s => s.band),[0,1]);
-  assert.match(marketHtml(model,'short'),/local shortage/);
+  assert.doesNotMatch(marketHtml(model,'all'),/local shortage|at ceiling/);
   assert.match(card,/Multiple shortages apply this cut only once/);
 });

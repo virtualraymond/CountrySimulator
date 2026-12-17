@@ -199,7 +199,8 @@ export const KEY_AXES = {
   'flows.treasuryOut': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
   'households.avail': ['states', 'goods'],
   'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
-  'labour.wp': [], 'labour.unemp': ['nations'],
+  'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation
+  'labour.wp': [], 'labour.unemp': ['nations'], 'labour.emancWeek': ['nations'], 'labour.lrPrev': ['nations'],
   'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'], 'pop.regionChol': [],
   'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],
   'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.sway': ['nations', 'nations'],

@@ -4,7 +4,7 @@
 // law mirrors, and one planning pass so week 0 already hires servants.
 
 import { makeBuilding } from '../state.js';
-import { labourParams, startWage, plotYieldOf, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10 } from './params.js';
+import { labourParams, startWage, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10 } from './params.js';
 import { startStaff, scratchOf, workers, profOf } from './market.js';
 import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
@@ -121,7 +121,7 @@ export function initPeople(world, tables) {
     // scenario pins (tools only), shape marker
     w0Fa: f(nS), plotQuit: f(nS), crewFill: f(nS).fill(1), wk: { maxStep: 0, coolBreaks: 0 }, pins: [], p10: 2,   // p10 2: wealth levels on the 0..99 scale (owner decision 16 Dec 2026; 1 = the old 0..40)
   };
-  for (let s = 0; s < nS; s++) L.plotYield[s] = plotYieldOf(tables, LP, s);
+  initPlots(world, tables);                                          // P10 s.8.1 + DEPEASANTING s.1, s.2: rural, plot land P0, plot yield, plotWage (before the wages, which seed in PI)
 
   // plots: one per state, after the start buildings (s.6.1); capacity = Cottager workers
   if (LP.co >= 0) {
@@ -150,7 +150,7 @@ export function initPeople(world, tables) {
     for (let p = 0; p < nP; p++) {
       if (!LP.WP[p]) continue;
       const w0 = startWage(tables, LP, s, p);
-      L.wage[o + p] = p === LP.sv ? w0 : Math.max(w0, pf);
+      L.wage[o + p] = p === LP.sv || !LP.test ? w0 : Math.max(w0, pf);   // DEPEASANTING s.2: wages seed in PI; the country floor (1.1 x peasant income) is the plot's pull now
     }
     if (LP.co >= 0) {
       const W = workers(world, LP, s, LP.co);
@@ -159,7 +159,6 @@ export function initPeople(world, tables) {
   }
   L.wageMonth.set(L.wage); L.noted.set(L.wage);
   for (let s = 0; s < nS; s++) L.w0Fa[s] = LP.fa >= 0 ? L.wage[s * nP + LP.fa] : 0;
-  initPlots(world, tables);                                          // P10 s.8.1: rural, plot land, plotWage
 
   // cash: the state's household money over its non-owner groups by heads; Proprietors and Gentry 0 (s.9)
   for (let s = 0; s < nS; s++) {
@@ -213,6 +212,13 @@ export function initPeople(world, tables) {
   }
   setBudgets(ctx, { start: true });
   planServants(ctx);
+  // the servants the start households want are in work at the start (week 1's match hires the same: payWages svcHired = fill x svcWant), so the
+  // start does not open with every servant jobless
+  if (LP.sv >= 0) for (let s = 0; s < nS; s++) {
+    let want = 0;
+    for (let q = 0; q < nP; q++) want += H.svcWant[s * nP + q];
+    H.employed[s * nP + LP.sv] = Math.min(want, workers(world, LP, s, LP.sv));
+  }
   H.incomeAcc.fill(0);
   H.budget.fill(0);
   // the planning pass changed spendRef (EMA step): back to the start rule

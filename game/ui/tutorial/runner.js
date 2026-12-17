@@ -26,9 +26,9 @@ export const PHASE_NO = Object.freeze({ recovery: 0, expansion: 1, overheating: 
 
 /** Systems a chapter needs (s.11 "Needs"); ok(snap, seen) says whether the running game has them. */
 export const NEEDS = Object.freeze({
-  p4: { label: 'people and wages (Phase 4)', ok: (snap) => snap?.arrays?.pWage !== undefined },
-  p5: { label: 'laws and the budget (Phase 5)', ok: (snap) => snap?.arrays?.voice !== undefined },
-  p7: { label: "rival nations' plans (Phase 7)", ok: (snap, seen) => !!seen?.ai || snap?.cont?.aiOn === 1 },
+  p4: { label: 'people and wages', ok: (snap) => snap?.arrays?.pWage !== undefined },
+  p5: { label: 'laws and the budget', ok: (snap) => snap?.arrays?.voice !== undefined },
+  p7: { label: "rival nations' plans", ok: (snap, seen) => !!seen?.ai || snap?.cont?.aiOn === 1 },
 });
 
 /** needsMet(chapter, snap, seen) -> [missing need labels] (empty = playable). */

@@ -13,7 +13,7 @@ export const PHASE_TONE = Object.freeze({ recovery: 'info', expansion: 'pos', ov
 export const PHASE_ICON = Object.freeze({ recovery: 'bandage', expansion: 'up-arrow', overheating: 'flame', panic: 'broken-bank', depression: 'cracked-coin' });
 
 /** Glyphs and words that count as the second signal (R5). Icons render as .ic elements (checked by the DOM pass). */
-export const PAIR_RE = /[▲▼▶±+−✓✔✕✖⚠⏱·!]|\b(idle|short|glut|dear|cheap|low|high|normal|not yet|warning|check|info|sound|weak|stretched|failing|rebuilding|hostile|angry|uneasy|content|pleased)\b/i;
+export const PAIR_RE = /[▲▼▶±+−✓✔✕✖⚠⏱·!]|\b(idle|short|glut|dear|cheap|low|high|normal|not yet|warning|check|info|sound|weak|stretched|failing|loss|rebuilding|hostile|angry|uneasy|content|pleased)\b/i;
 
 let strict = true;
 /** setStrict(false) turns the dev throw into a console warning (production build). */

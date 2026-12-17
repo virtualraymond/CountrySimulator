@@ -20,7 +20,7 @@ export const GOALS = Object.freeze({
     [made('machinery', 0.30), made('tools', 0.30), g('techs', 95)]],
   granary_crown: [[made('grain', 0.25), made('meat', 0.20), g('pop_ratio', 2.0)],
     [made('machinery', 0.15), made('fertilizer', 0.25), g('wage_g', 1.6)]],
-  planters_republic: [[g('law_not', 1, { group: 'land_tenure', step: 'bonded_tenancy' }), made('cloth', 0.20), g('literacy', 0.40)],
+  planters_republic: [[g('law_not', 1, { group: 'land_reform', step: 'serfdom' }), made('cloth', 0.20), g('literacy', 0.40)],
     [made('cotton', 0.40), made('rubber', 0.40), made('sugar', 0.30)]],
   bullion_state: [[made('steel', 0.15), made('copper', 0.30), made('explosives', 0.30)],
     [g('foreign', 0.40), made('gold', 0.40), g('deposits_share', 0.20)]],

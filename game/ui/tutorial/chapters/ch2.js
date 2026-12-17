@@ -13,7 +13,7 @@ export default {
     // Mixed or Planned economy.
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'coalmine'), builds('coalmine')),
       act: [{ label: 'Subsidise coal mines (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'coalmine', rate: 0.05 } }) }],
-      card: 'Get a coal mine dug in Garranova. Under Laissez-Faire mines are built by your owners when they pay: the Coal mine plans show what Garranova\'s coal would return them. Subsidise coal mines with the button below (the treasury pays 5% of their sales) so owners build sooner.' },
+      card: 'Get a coal mine dug in Garranova. Under Laissez-Faire the state cannot Build mines: your owners build them when they pay, and the Coal mine page shows what Garranova\'s coal would return them. Subsidise coal mines with the button below (the treasury pays owners 5% of their sales) so they build sooner.' },
     { id: 'pin', tick: on('pin', (p) => p.explainId === 'price:garranova:coal'),
       card: (c) => `Pin the coal price of Garranova (${live(cell(c, 'price', 'garranova', 'coal'))}). When Garranova sells coal away, the ledger reads in its exporting form: the price buyers elsewhere pay, less the haulage.` },
     { id: 'back', tick: on('back'), card: 'Use the back arrow in the drawer to return to the entry before.' },

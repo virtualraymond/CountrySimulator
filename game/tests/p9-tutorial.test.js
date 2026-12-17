@@ -153,7 +153,7 @@ test('U12 worlds: make-tutorials writes week-0 Aurelith envelopes for cascoren w
   }
 });
 
-test('U12 ch1 step 4: the card command is accepted in the chapter world (a state farm is refused under the Market economy)', async () => {
+test('U12 ch1 step 4: the card command is accepted in the chapter world (a state farm is allowed under Laissez-faire while no private construction is live)', async () => {
   const ch = await loadChapter(1);
   const step = ch.steps.find((s) => s.id === 'build');
   const out = [];
@@ -167,7 +167,7 @@ test('U12 ch1 step 4: the card command is accepted in the chapter world (a state
   await h.handle({ type: IN.COMMAND, cmd: { nation: 'cascoren', kind: 'state_build', args: { state: 'garranova', type: 'farm' } } });
   await h.handle({ type: IN.STEP, weeks: 1 });
   const rejected = out.filter((m) => m.type === OUT.SNAPSHOT).flatMap((m) => m.alerts ?? []).filter((a) => a.kind === 'command-rejected');
-  assert.deepEqual(rejected.map((a) => `${a.command}:${a.code}`), ['state_build:law']);
+  assert.deepEqual(rejected.map((a) => `${a.command}:${a.code}`), []);
 });
 
 // ------------------------------------------------------------------ U13 end, setup, saves

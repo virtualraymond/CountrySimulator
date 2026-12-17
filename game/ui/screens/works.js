@@ -1,0 +1,146 @@
+// Construction queue (Victoria 3's): every project in your states in one place. Government sites under way, then the waiting
+// queue (move up / down, cancel: state_build_move / state_build_cancel, as Construction does), then private sites under way.
+// Reads the worksQueue detail (worker/works-queue.js), refreshed each week.
+import { esc } from '../kit/html.js';
+import { num, pct } from '../kit/fmt.js';
+import { icon } from '../kit/icons.js';
+import { goodName, stateName } from '../kit/pricetip.js';
+import { buildingIcon } from './goodcard.js';
+import { openDialog } from '../kit/dialog.js';
+import { morph } from './morph.js';
+
+export const id = 'works';
+
+const typeName = (tables, type) => tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
+const open = (name, screen, args = {}) =>
+  `<button type="button" class="lnk" data-open="${screen}" data-args="${esc(JSON.stringify(args))}">${esc(name)}</button>`;
+
+const tile = (ic, big, label, title) => `<div class="wk-tile" title="${esc(title)}">${icon(ic, { size: 22 })}<b>${big}</b><span>${esc(label)}</span></div>`;
+
+/** siteRow(tables, s) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
+function siteRow(tables, s) {
+  const shorts = (s.shortages ?? []).map(g => goodName(tables, g));
+  const stall = s.stalled || shorts.length;
+  const status = stall
+    ? `<span class="wk-stall" title="${esc(shorts.length ? 'Waiting for ' + shorts.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}stalled${shorts.length ? ': ' + esc(shorts.slice(0, 2).join(', ')) + (shorts.length > 2 ? '…' : '') : ''}</span>`
+    : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
+  const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
+  return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
+    <span class="wk-n">${open(typeName(tables, s.type), 'building', { type: s.type })} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.size)}</span>
+    <span class="wk-bar${stall ? ' stall' : ''}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
+    <span class="wk-pc" title="${s.work == null ? '' : pct(s.work) + ' built'}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}</li>`;
+}
+
+/** worksHtml(ctx, q, view) -> the whole screen. q is null until the first reply; view.busy locks the queue buttons. */
+export function worksHtml(ctx, q, view = {}) {
+  const tables = ctx.tables;
+  if (!q) return '<div class="wk"><p class="wk-dim">Loading the construction queue…</p></div>';
+  const sites = q.sites ?? [], waiting = q.queue ?? [];
+  const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
+  const busy = !!view.busy, off = no => (busy || no ? ' disabled' : '');
+  const tools = waiting.map((x, k) => {
+    const name = `${typeName(tables, x.type)} in ${stateName(tables, x.state)}`, why = busy ? 'Order sent: advance one week' : null;
+    return `<li class="wk-r">${icon(buildingIcon(x.type), { size: 24 })}
+      <span class="wk-n">${open(typeName(tables, x.type), 'building', { type: x.type })} · ${open(stateName(tables, x.state), 'state', { state: x.state, tab: 'buildings' })} × ${num(x.size)}</span>
+      <span class="wk-bar wait"><i style="width:0"></i></span><span class="wk-pc">waiting</span>
+      <span class="wk-q">${icon('timer', { size: 13 })}place ${num(k + 1)} of ${num(q.maxQueue)}</span>
+      <span class="wk-act">
+        <button type="button" data-qmove="${k}" data-dir="up" title="${esc(why ?? 'Start sooner: move ' + name + ' up one place')}"${off(k === 0)}>${icon('up-arrow', { size: 13 })}</button>
+        <button type="button" data-qmove="${k}" data-dir="down" title="${esc(why ?? 'Start later: move ' + name + ' down one place')}"${off(k === waiting.length - 1)}>${icon('down-arrow', { size: 13 })}</button>
+        <button type="button" data-qcancel="${k}" title="${esc(why ?? 'Cancel ' + name + ': nothing has been paid on it yet')}"${off(false)}>${icon('cross', { size: 13 })}</button></span></li>`;
+  });
+  const list = (rows, empty) => rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="wk-dim">${empty}</p>`;
+  return `<div class="wk">
+    <h2>${icon('timer', { size: 22 })}Construction queue</h2>
+    <div class="wk-tiles">
+      ${tile('crane', `${num(gov.length)} <small>+ ${num(priv.length)}</small>`, 'under way', `${gov.length} government and ${priv.length} private projects under way`)}
+      ${tile('timer', `${num(waiting.length)} <small>of ${num(q.maxQueue)}</small>`, 'waiting', 'Government projects waiting for the construction budget')}
+      ${tile('coin', num(q.allocation ?? 0), 'budget level', 'Government construction budget level (Money, Budget)')}
+    </div>
+    <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
+      <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
+    ${!q.allocation ? `<p class="wk-warn">${icon('warning', { size: 14 })}Government construction has no budget: waiting projects do not start. ${open('Open Budget', 'money', { tab: 'budget' })}</p>` : ''}
+    <section><h3>Government</h3>
+      ${list([...gov.map(s => siteRow(tables, s)), ...tools], 'No government projects.')}
+      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
+    <section><h3>Private</h3>
+      ${list(priv.map(s => siteRow(tables, s)), 'Investors are building nothing now.')}</section></div>`;
+}
+
+const CSS = `
+.wk { display: grid; gap: 12px; padding: 10px 12px; font-variant-numeric: tabular-nums; min-width: 0 }
+.wk h2, .wk h3, .wk p { margin: 0 } .wk h2 { display: flex; align-items: center; gap: 8px; color: var(--gold-hi); font-size: 20px }
+.wk h3 { color: var(--gold); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; margin-bottom: 4px }
+.wk section { display: grid; gap: 4px; padding: 8px 10px; background: #00000028; border: 1px solid var(--line); border-radius: 5px }
+.wk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.wk-dim { color: var(--dim); font-size: 12px } .wk-warn { color: var(--warn); font-size: 12px }
+.wk-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+.wk-tile { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; background: #00000030; border: 1px solid var(--line); border-radius: 5px }
+.wk-tile b { font-size: 18px } .wk-tile small { color: var(--dim); font-weight: 400; font-size: 12px } .wk-tile span { color: var(--dim); font-size: 11px }
+.wk-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.wk-go { display: inline-flex; align-items: center; gap: 5px }
+.wk-r { display: grid; grid-template-columns: 24px minmax(0, 1fr) 90px auto; grid-template-areas: "i n n n" ". b p s"; gap: 3px 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #ffffff10 }
+.wk-r > :nth-child(1) { grid-area: i } .wk-n { grid-area: n; min-width: 0 } .wk-bar { grid-area: b } .wk-pc { grid-area: p; color: var(--dim); font-size: 12px }
+.wk-r > :nth-child(5), .wk-r > :nth-child(6) { grid-area: s; justify-self: end; font-size: 12px }
+.wk-act { display: inline-flex; gap: 3px; justify-content: flex-end }
+.wk-bar { height: 10px; background: #00000066; border-radius: 5px; overflow: hidden } .wk-bar i { display: block; height: 100%; background: var(--pos) }
+.wk-bar.stall i { background: var(--warn) } .wk-bar.wait { background: repeating-linear-gradient(45deg, #ffffff14 0 6px, #00000055 6px 12px) }
+.wk-stall { color: var(--warn) } .wk-q { color: var(--dim) }
+.wk .lnk { padding: 0; background: none; border: 0; color: var(--info); cursor: pointer; font: inherit } .wk .lnk:hover { text-decoration: underline }
+`;
+function injectCss() {
+  if (typeof document === 'undefined' || document.getElementById('css-works')) return;
+  const st = document.createElement('style'); st.id = 'css-works'; st.textContent = CSS; document.head.append(st);
+}
+
+// ---- the screen
+let root, ctx, view, data, request = 0, snapWeek = null, fetchedWeek;
+// patched in place, not rebuilt: rebuilding every icon each week made the panel flash (morph.js)
+function paint() { const y = root.scrollTop; morph(root, worksHtml(ctx, data, view)); root.scrollTop = y; }
+
+async function refresh() {
+  const token = ++request;
+  try {
+    const next = await ctx.detail('worksQueue', null, {});
+    if (token !== request || !root) return;
+    data = next; paint();
+  } catch (err) {
+    if (token === request && root) root.innerHTML = `<p class="wk-dim">Could not load the queue. ${esc(err.message)}</p>`;
+  }
+}
+
+function queueOrder(kind, k, dir) {
+  const x = data?.queue?.[k];
+  if (!x || view.busy) return;
+  const args = { index: k, state: x.state, type: x.type, ...(dir ? { dir } : {}) };
+  const origin = view;
+  const send = () => {
+    if (!root || view !== origin || view.busy) return;
+    view.busy = true;
+    ctx.send({ kind, args });
+    paint();
+  };
+  if (kind !== 'state_build_cancel') return send();
+  openDialog({ title: 'Cancel this state project?', icon: 'crane',
+    body: `<p>${esc(typeName(ctx.tables, x.type))} · ${esc(stateName(ctx.tables, x.state))} × ${esc(num(x.size))}</p><p>It leaves the construction queue. Nothing has been paid on it yet, so nothing is lost; queue it again later from Construction.</p>`,
+    actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Cancel project', icon: 'cross', onClick: send }] });
+}
+function click(e) {
+  const mv = e.target.closest('[data-qmove]');
+  if (mv) { if (!mv.disabled) queueOrder('state_build_move', Number(mv.dataset.qmove), mv.dataset.dir); return; }
+  const cx = e.target.closest('[data-qcancel]');
+  if (cx) { if (!cx.disabled) queueOrder('state_build_cancel', Number(cx.dataset.qcancel)); }
+}
+export function mount(target, context) {
+  root = target; ctx = context; data = null; view = { busy: false }; fetchedWeek = undefined;
+  injectCss();
+  root.innerHTML = worksHtml(ctx, null, view);
+  root.addEventListener('click', click);
+}
+export function update(snap, context) {
+  ctx = context;
+  if (snap?.week != null && snap.week !== snapWeek) { snapWeek = snap.week; if (view) view.busy = false; }
+  // the queue changes once a week: fetch then, not on every snapshot
+  if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
+}
+export function unmount() { request++; root?.removeEventListener('click', click); root = null; }

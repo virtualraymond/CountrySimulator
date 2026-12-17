@@ -8,11 +8,12 @@ import { meta, stateN } from './state.js';
 import { pinOf } from './inputs.js';
 import { moveGroup, familyTake } from './move.js';
 import { emigrate } from './abroad.js';
+import { month as distressMonth } from './distress.js';
 import { legGraph } from '../trade/legs.js';
 import { railNet } from '../trade/rail.js';
 
-/** Land tenure steps whose free land is open to settlers (landPath): none set, Common land, Settlers' grants. */
-const LAND_OPEN = new Set([2, 3]);
+/** Land Reform steps whose free land is open to settlers (landPath): Homesteading (3) only. */
+const LAND_OPEN = new Set([3]);                                  // Land Reform: only Homesteading opens free land
 const BIG = 1e18;
 const MONTH = 52 / 12;
 
@@ -58,7 +59,7 @@ const par = (world, n) => world.nations.par?.[n] ?? 1;
 /** landPath(world, tables, I, t) -> plot income per worker on free land in t (0 if closed or no free land). */
 export function landPath(world, tables, I, t) {
   if (!(world.pop.freeLand[t] > 0)) return 0;
-  const ten = world.nations.landTenure?.[world.states.nation[t]];
+  const ten = world.nations.landReform?.[world.states.nation[t]];
   return ten === undefined || LAND_OPEN.has(ten) ? I.plotIncome[t] : 0;
 }
 
@@ -285,5 +286,6 @@ export function run(ctx, exits, mf, date) {
           { factor: 'famine', value: e.famine }] : [] });
     }
   }
+  if (Pp.switch.overseas) distressMonth(ctx, mf);        // DEPEASANTING s.7: distress emigration (after the moves)
 }
 

@@ -1,17 +1,22 @@
 // Priority 4 (screens bible s.5 "change method (state-owned buildings, or where the law allows)"): set_method
-// rules, retooling (output x RETOOL_SHARE for RETOOL_WEEKS weeks) and the change lock. One short run on Aurelith.
+// rules, the switch as a project (equipment bill bought from the market, the treasury pays), the learning ramp
+// (DEPEASANTING s.8) and the change lock. One short run on Aurelith.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { ECON } from '../core/state.js';
-import { HOLDER } from '../core/money.js';
+import { L, NLG } from '../core/politics/consts.js';
+import { applyFx } from '../core/politics/laws.js';
+import { HOLDER, pay } from '../core/money.js';
 import { methodOpen } from '../core/research/gates.js';
-import { RETOOL_WEEKS, METHOD_LOCK_WEEKS } from '../core/commands/index.js';
+import { METHOD_LOCK_WEEKS } from '../core/commands/index.js';
+import { liveRetools } from '../core/finance/investment.js';
+import { rampFactor } from '../core/production.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 
-test('set_method: private owners choose, the state switches its own works, retooling halves output, then a lock', async () => {
+test('set_method: private owners choose, the state switches its own works, the switch is a funded project with a learning ramp, then a lock', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'pm', startYear: 1836 });
   const w = sim.world, M = tables.methods;
@@ -35,21 +40,35 @@ test('set_method: private owners choose, the state switches its own works, retoo
   assert.equal(bd.method, before, 'private owners choose under a market economy');
   // the state buys it: now the nation may switch
   bd.ownerType = HOLDER.TREASURY;
+  if (w.politics) { w.politics.law[n * NLG + L.ECONOMIC_SYSTEM] = 2; w.nations.econ[n] = ECON.MIXED; applyFx(w, w.politics); }   // Laissez-faire would sell this state building within weeks
+  pay(w, HOLDER.OWNERS, n, HOLDER.TREASURY, n, Math.max(0, -w.nations.treasury[n]) + 1000);   // the state pays the equipment bill: fund the treasury (money moves, none made)
   send({ method: alt });
   runWeek(sim);
-  assert.equal(bd.method, alt);
-  assert.equal(bd.retool, RETOOL_WEEKS, 'first retooling week counted');
-  for (let k = 1; k < RETOOL_WEEKS; k++) runWeek(sim);
-  assert.equal(bd.retool, 1);
-  runWeek(sim);
-  assert.equal(bd.retool, 0, `retooling lasts ${RETOOL_WEEKS} weeks`);
+  // a project: a retool site with the equipment bill; the method changes when the goods are in
+  assert.ok(liveRetools(w).has(b) || bd.method === alt, 'a retool site is under way (or the goods came at once)');
+  const site = w.sites.find((x) => x.retool?.b === b);
+  assert.ok(site && Object.keys(site.mat).length > 0, 'the equipment bill is goods to buy');
+  assert.equal(site.crewWeeks, 0, 'no crews');
+  assert.ok(site.cash > 0, 'the treasury paid in the bill');
+  for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];   // the market delivered the goods (shortages would delay this)
+  let weeks = 0;
+  while (bd.method !== alt && weeks++ < 40) runWeek(sim);
+  assert.equal(bd.method, alt, 'the method changes once the equipment is bought');
+  assert.ok(bd.ramp, 'the learning ramp starts');
+  assert.ok(rampFactor(bd, w.week) >= 0.5 && rampFactor(bd, w.week) < 1, 'output starts at 50% and climbs');
+  assert.ok(bd.ramp.len >= 3 * 52 / 12 - 1e-9 && bd.ramp.len <= 52 + 1e-9, 'R is 3 to 12 months');
   // the lock: switching back before METHOD_LOCK_WEEKS is refused
   send({ method: before });
   runWeek(sim);
   assert.equal(bd.method, alt, 'changed recently');
-  for (let k = RETOOL_WEEKS + 2; k < METHOD_LOCK_WEEKS + 1; k++) runWeek(sim);
+  for (let k = 1; k < METHOD_LOCK_WEEKS; k++) runWeek(sim);
   send({ method: before });
   runWeek(sim);
+  const site2 = w.sites.filter((x) => x.retool?.b === b).at(-1);
+  assert.ok(site2 && site2 !== site, 'a second retool site after the lock');
+  for (const id of Object.keys(site2.mat)) site2.got[id] = site2.mat[id];
+  weeks = 0;
+  while (bd.method !== before && weeks++ < 40) runWeek(sim);
   assert.equal(bd.method, before, 'after the lock the switch goes through');
 });
 

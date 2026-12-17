@@ -243,7 +243,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bSold = f64(nB), bHeld = f64(nB), bShort = new Int8Array(nB);
   const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB), bOutM = f64(nB), bStrike = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
-    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB);
+    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB), bOwn = new Uint8Array(nB);   // bOwn: 0 private owners, 1 the state, 2 a foreign owner (UI rework: owner bar)
   const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
   const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
@@ -257,6 +257,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bStrike[i] = (w.politics?.strikes ?? []).some((x) => x.state === b.state && x.until > w.week) && bOutM[i] === 0 ? 1 : 0;
     bMothballed[i] = b.mothballed ? 1 : 0; bClosed[i] = b.closed ? 1 : 0; bDebt[i] = debtOf.get(i) ?? 0;
     bRevenue[i] = b.acct.revenue ?? 0; bWages[i] = b.acct.wages ?? 0; bInputs[i] = b.acct.inputs ?? 0;
+    bOwn[i] = b.ownerType === HOLDER.TREASURY ? 1 : b.ownerNation != null && b.ownerNation !== w.states.nation[b.state] ? 2 : 0;
     bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0; bUpkFill[i] = b.upkeepFill ?? 1;
     if (p10 && !b.plot && Array.isArray(b.emp)) {
       const n = staffNumbers(w, t, b), sg = signals(w, t, i);
@@ -274,9 +275,12 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
     bCap, bBuilt, bLevels, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
-    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill,
+    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill, bOwn,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
+  {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
+    const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i]; arrays.sOutput = so;
+  }
   // P1-2: C axis
   put(arrays, 'used', copy(w.flows.used));
   put(arrays, 'hhFill', copy(m.hhFill));

@@ -19,7 +19,7 @@ export const id = 'overseas';
 export function appetiteChip(x) {
   if (x === undefined) return notYet();
   if (x === null || !Number.isFinite(x)) return `<span class="num" title="it buys nothing from Aurelith yet">${icon('basket')}—</span>`;
-  if (x > 1) return chip('warn', `appetite ${pct(x)}: sagging`, { icon: 'warning' });
+  if (x > 1) return chip('warn', `${pct(x)} of normal trade: price sagging`, { icon: 'warning' });
   return `<span class="num">${icon('basket')}${esc(pct(x))}</span>`;
 }
 
@@ -70,14 +70,14 @@ export function regionCardHtml(reg, market, store, tables, sail = null) {
   const ids = store.static?.ids ?? {};
   const list = (gs, ic) => (gs.length ? gs.map((g) => goodChip(g, goodName(tables, g))).join(' ') : `<span>${icon(ic)}none</span>`);
   let mk;
-  if (!market) mk = `<p>${notYet('overseas market (worker detail)')}</p>`;
+  if (!market) mk = `<p>${notYet('overseas market')}</p>`;
   else {
     mk = `<div class="os-kv">${icon('coin')}<span>Purse</span>${value(market.purse, 'money', { icon: 'gold' })}${market.normalPurse > 0 ? ` <small>of normal ${esc(money(market.normalPurse))} (${esc(pct(market.purse / market.normalPurse))})</small>` : ''}${purseChgHtml(market.purseChg, market.purseWks)}</div>`
       + (() => { const md = regionMood(market.purse, market.normalPurse); return md ? `<div class="os-kv">${icon('trend')}<span>Trade there</span>${chip(md.tone, md.word, { icon: md.icon })}</div>` : ''; })()
       + (market.ports?.length ? portsHtml(market.ports, tables) : sail != null ? `<div class="os-kv">${icon('ship')}<span>Sea time</span>${sail >= 0 ? `${esc(num(sail, 0))} weeks from your nearest port` : 'no sea route from your ports'}</div>` : '')
       + `<div class="os-kv">${icon('basket')}<span>Appetite</span>${appetiteChip(market.appetite)}</div>`
-      + table({ cols: [{ key: 'g', label: 'Good', icon: 'market' }, { key: 's', label: 'The region', icon: 'trade' }, { key: 'p', label: 'Price', icon: 'coin', num: true },
-        { key: 'n', label: 'Normal', icon: 'scales', num: true }, { key: 't', label: 'Price, last year', icon: 'trend', title: 'its price there week by week (bible s.8 price charts per region)' }, { key: 'v', label: 'Year vs normal', icon: 'crate', num: true, title: 'what Aurelith shipped to it (or bought from it) over the last 52 weeks ÷ its normal yearly trade. The window starts full at the normal pace in 1836, so in the first year this includes the weeks before the game began. Over 100%: its buying price sags' }],
+      + table({ sortId: 'os-goods', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'market' }, { key: 's', sort: true, label: 'The region', icon: 'trade' }, { key: 'p', sort: true, label: 'Price', icon: 'coin', num: true },
+        { key: 'n', sort: true, label: 'Normal', icon: 'scales', num: true }, { key: 't', label: 'Price over a year', icon: 'trend', title: 'its price there, week by week' }, { key: 'v', sort: true, label: 'Trade vs normal', icon: 'crate', num: true, title: 'what Aurelith shipped to it (or bought from it) over the last 52 weeks ÷ its normal yearly trade. The window starts full at the normal pace in 1836, so in the first year this includes the weeks before the game began. Over 100%: its buying price sags' }],
       rows: (market.goods ?? []).map((g) => {
         const d = g.normal > 0 ? g.price / g.normal - 1 : null;
         return { key: g.good, cells: { g: goodChip(g.good, goodName(tables, g.good)),
@@ -88,8 +88,8 @@ export function regionCardHtml(reg, market, store, tables, sail = null) {
           v: g.share == null ? '' : value(g.share, 'pct', { icon: null }) } };
       }), empty: 'It trades nothing with Aurelith' });
   }
-  const routes = table({ cols: [{ key: 'g', label: 'Good', icon: 'market' }, { key: 'd', label: 'Direction', icon: 'ship' }, { key: 's', label: 'Home port', icon: 'state' },
-    { key: 'n', label: 'Traders', icon: 'flag' }, { key: 'f', label: 'Flow a week', icon: 'crate', num: true }],
+  const routes = table({ sortId: 'os-routes', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'market' }, { key: 'd', sort: true, label: 'Direction', icon: 'ship' }, { key: 's', sort: true, label: 'Home port', icon: 'state' },
+    { key: 'n', sort: true, label: 'Traders', icon: 'flag' }, { key: 'f', sort: true, label: 'Flow a week', icon: 'crate', num: true }],
   rows: reg.routes.slice(0, 8).map((x) => ({ key: String(x.key), cells: {
     g: goodChip(x.good, goodName(tables, x.good)),
     d: x.out ? `${icon('ship')}<b class="ar">▶</b> sold there` : `${icon('ship')}<b class="ar">◀</b> bought there`,
@@ -135,8 +135,8 @@ export function emigrationHtml(em, tables) {
     s: `<button type="button" class="lnk" data-open="state" data-args='${esc(JSON.stringify({ state: r.state, tab: 'people' }))}'>${esc(stateName(tables, r.state))}</button>`,
     out: `<span class="tn tn-neg">▼ ${ppl(r.year.out)}</span>`, inn: `<span class="tn tn-pos">▲ ${ppl(r.year.in)}</span>`, back: ppl(r.year.back),
     lout: ppl(r.last.out) } }));
-  const st = rows.length ? table({ cols: [{ key: 's', label: 'State', icon: 'state' }, { key: 'out', label: 'Left', num: true }, { key: 'inn', label: 'Arrived', num: true },
-    { key: 'back', label: 'Came back', num: true }, ...(hasLast ? [{ key: 'lout', label: 'Left last year', num: true }] : [])], rows, caption: 'Your states this year' }) : `<p>${icon('check')}Nobody has left or arrived yet.</p>`;
+  const st = rows.length ? table({ sortId: 'os-emig', cols: [{ key: 's', sort: true, label: 'State', icon: 'state' }, { key: 'out', sort: true, label: 'Left', num: true }, { key: 'inn', sort: true, label: 'Arrived', num: true },
+    { key: 'back', sort: true, label: 'Came back', num: true }, ...(hasLast ? [{ key: 'lout', sort: true, label: 'Left last year', num: true }] : [])], rows, caption: 'Your states this year' }) : `<p>${icon('check')}Nobody has left or arrived yet.</p>`;
   const home = em.homeMonth;
   const reg = em.regions.map((r) => {
     // night 3: the region wages rest on the continent's Hands wage, fixed at the first month end; before it they read £0.00 (0%)
@@ -145,8 +145,8 @@ export function emigrationHtml(em, tables) {
     return `<li>${icon('overseas', { size: 14 })}<b>${esc(r.name)}</b>: a hand earns about ${esc(money(r.there))} a month there${ratio != null ? ` (<span class="tn ${pull ? 'tn-warn' : 'tn-neutral'}">${num(ratio * 100, 0)}% of yours</span>)` : ''}`
       + `${r.sail >= 0 ? ` · ${num(r.sail, 0)} weeks' sail from your nearest port` : ' · no sea route from your ports'}${r.push > 1 ? ` · <span class="tn tn-warn">hard times push people out (×${num(r.push, 1)})</span>` : ''}</li>`;
   }).join('');
-  const why = home > 0 ? `<p>${icon('worker')}Your hands earn about <b>${esc(money(home))}</b> a month. People leave for regions that pay clearly more, if a port near them has berths; higher wages at home, or the Movement law, keep them.</p>` : '';
-  const levers = `<p class="os-lev">${icon('laws')}<button type="button" data-open="laws" data-args='{"group":"movement"}'>Movement law</button> <button type="button" data-open="laws" data-args='{"group":"immigration"}'>Migration law</button> <button type="button" data-open="planner" data-args='{"type":"port"}'>${icon('ship')}Expand a port</button> <button type="button" data-open="workforce">${icon('worker')}Wages</button></p>`;
+  const why = home > 0 ? `<p>${icon('worker')}Your laborers earn about <b>${esc(money(home))}</b> a month. People leave for regions that pay clearly more, if a port near them has berths; higher wages at home, or the Movement law, keep them.</p>` : '';
+  const levers = `<p class="os-lev">${icon('laws')}<button type="button" data-open="laws" data-args='{"group":"movement"}'>Open Movement law</button> <button type="button" data-open="laws" data-args='{"group":"immigration"}'>Open Migration law</button> <button type="button" data-open="planner" data-args='{"type":"port"}'>${icon('ship')}Build a port</button> <button type="button" data-open="workforce">${icon('worker')}See wages</button></p>`;
   return head + st + why + `<ul class="os-reg">${reg}</ul>` + levers;
 }
 

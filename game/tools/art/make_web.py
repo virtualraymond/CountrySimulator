@@ -47,6 +47,8 @@ USES = {
 PROFILES = {
     "goods":     ["icon", "card"],
     "buildings": ["icon", "card"],
+    "pmicons":   ["icon"],           # pm-<building>.<method>: production-method icons (Codex), shown at 24-30 px
+    "bicons":    ["icon", "card"],   # bi-<type>: one painted still-life per building type (Codex), used for b-<type> icons
     "emblems":   ["icon", "emblem"],
     "nations":   ["card"],
     "events":    ["picture"],
@@ -66,6 +68,14 @@ PROFILES = {
     "dock":        ["icon", "emblem"],     # ui-dock-<name>: four large dock buttons
     "backgrounds": ["title"],              # bg-<panel>: dim 16:9 paintings behind full panels, 1280/1920
 }
+# Folder-specific sizes: method icons never show above 30 px, so 32/64 keeps the first-screen load small.
+SIZE_OVERRIDE = {("pmicons", "icon"): (32, 64)}
+
+
+def sizes(cat, use):
+    return SIZE_OVERRIDE.get((cat, use), USES[use])
+
+
 # Encoder settings. Part of each picture's settings key: changing them re-encodes.
 ENCODER = {"format": "WEBP", "quality": 82, "alpha_quality": 100, "method": 6, "resample": "LANCZOS"}
 FIRST_SCREEN_USES = {"icon", "emblem"}          # loaded at start (6.6 budget: under 5 MB)
@@ -85,8 +95,8 @@ def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def settings_key(uses):
-    blob = json.dumps({"uses": {u: USES[u] for u in uses}, "encoder": ENCODER,
+def settings_key(cat, uses):
+    blob = json.dumps({"uses": {u: sizes(cat, u) for u in uses}, "encoder": ENCODER,
                        "pillow": PIL.__version__}, sort_keys=True)
     return sha256_bytes(blob.encode())[:16]
 
@@ -179,7 +189,7 @@ def main(argv=None):
             continue
         uses = PROFILES[cat]
         src_hash = sha256_file(src_path)
-        key = settings_key(uses)
+        key = settings_key(cat, uses)
         prev = previous.get(name)
         if prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
@@ -195,7 +205,7 @@ def main(argv=None):
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
-            for scale, want in zip((1, 2), USES[use]):
+            for scale, want in zip((1, 2), sizes(cat, use)):
                 width = min(want, mw)
                 data, height = encode(img, width, has_alpha)
                 rel = f"{cat}/{name}-{width}.webp"
@@ -235,6 +245,7 @@ def main(argv=None):
         "generator": "tools/art/make_web.py",
         "encoder": dict(ENCODER, pillow=PIL.__version__),
         "uses": {u: list(w) for u, w in USES.items()},
+        "sizeOverrides": {f"{c}/{u}": list(w) for (c, u), w in SIZE_OVERRIDE.items()},
         "totals": {"images": len(images), "files": sum(len(e["files"]) for e in images),
                    "bytes": total, "firstScreenBytes": first},
         "images": images,

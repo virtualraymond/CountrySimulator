@@ -8,7 +8,7 @@ import { DIPLO } from '../../core/politics/consts.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { chip, notYet, value, lockChip } from '../kit/chips.js';
-import { table } from '../kit/table.js';
+import { table, rowsFromHtml } from '../kit/table.js';
 import { pctBar } from '../kit/bar.js';
 import { num, ok, DASH } from '../kit/fmt.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
@@ -27,12 +27,12 @@ export const MEASURES = Object.freeze([
 
 /** Bible s.19.1 "each measure links to the screen that moves it" (night 3): the screen, its label and icon. */
 export const MOVED_BY = Object.freeze({
-  weight: { open: 'planner', label: 'Build', icon: 'crane' },
-  pros: { open: 'market', label: 'Market', icon: 'coin' },
-  welfare: { open: 'workforce', label: 'Workforce', icon: 'worker' },
-  knowledge: { open: 'techtree', label: 'Research', icon: 'tech' },
-  stability: { open: 'money', label: 'Debt', icon: 'scroll', args: { tab: 'debt' } },
-  destiny: { open: 'paths', label: 'Paths', icon: 'paths' },
+  weight: { open: 'planner', label: 'Build…', icon: 'crane' },
+  pros: { open: 'market', label: 'See Market', icon: 'coin' },
+  welfare: { open: 'workforce', label: 'See Workforce', icon: 'worker' },
+  knowledge: { open: 'techtree', label: 'See Technology', icon: 'tech' },
+  stability: { open: 'money', label: 'See Debt', icon: 'scroll', args: { tab: 'debt' } },
+  destiny: { open: 'paths', label: 'See Paths', icon: 'paths' },
 });
 
 /** Grade words (P6 s.6.3: ≥ 80, ≥ 65, ≥ 50, ≥ 35, else) with tone and icon (R5). */
@@ -121,14 +121,14 @@ export function dangerHtml(L, profName = (x) => x, nid = null) {
   const rk = L.defaults >= 1 ? 'neg' : 'neutral';
   const rec = `<p><b>${icon('scroll')}Receivership</b> <span class="vd-segs">${seg(L.defaults)}</span> <span class="tn tn-${rk}${exA(`debt:${nid}`)}">${L.defaults >= 1 ? icon('warning', { size: 12 }) : ''}${num(L.defaults, 0)} of 2 defaults in ten years</span>`
     + `${L.defaults >= 1 && L.untilYear != null ? ` <small>· last in ${L.lastYear}; one more before ${L.untilYear} ends the game on Standard</small>` : ''}`
-    + ` <button type="button" data-open="money" data-args='{"tab":"debt"}'>${icon('scroll')}Debt</button></p>`;
+    + ` <button type="button" data-open="money" data-args='{"tab":"debt"}'>${icon('scroll')}Open Debt</button></p>`;
   const tw = L.treasuryWeeks, ck = tw == null ? 'neutral' : tw < L.collapseWeeks ? 'neg' : tw < 8 ? 'warn' : 'pos';
   const uk = L.unrest == null ? 'neutral' : L.unrest >= L.dangerUnrest ? 'neg' : L.unrest >= 30 ? 'warn' : 'pos';
   const col = `<p><b>${icon('warning')}Collapse</b> <span class="tn tn-${ck}${exA(`balance:${nid}`)}">${tw == null ? notYet() : tw < 0 ? 'treasury overdrawn' : `${tw >= 104 ? spanText(tw) : `${num(tw, 1)} weeks`} of spending in the treasury`}</span>`
     // night 3: was "(a regime that falls below 2 weeks collapses)"; the rule (progress/losses.js isCollapse) is a regime fall
     // while the treasury holds under 2 weeks of spending
     + ` <small>(${tw != null && tw < L.collapseWeeks ? 'under' : 'collapse comes if the regime falls with under'} ${num(L.collapseWeeks, 0)} weeks of spending in hand${tw != null && tw < L.collapseWeeks ? ': a regime fall now would be a collapse' : ''})</small> · <span class="tn tn-${uk}${exA(`unrest:${nid}`)}">turmoil ${L.unrest == null ? DASH : num(L.unrest, 0)}</span> <small>(regime danger from ${num(L.dangerUnrest, 0)})</small>`
-    + ` <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('coin')}Budget</button> <button type="button" data-open="interests">${icon('ig')}Interest Groups</button></p>`;
+    + ` <button type="button" data-open="money" data-args='{"tab":"budget"}'>${icon('coin')}Open Budget</button> <button type="button" data-open="interests">${icon('ig')}Open Interest Groups</button></p>`;
   // night 3: diverging bars from a zero line (a below-memory gap grew rightward like the others, read as a positive)
   const negMax = Math.max(0, ...L.gap.map((g) => -g.gap)), posMax = Math.max(0, ...L.gap.map((g) => g.gap));
   const span = Math.max(1, negMax + posMax), z = negMax / span * 100;
@@ -218,7 +218,7 @@ export function historyHtml(h, { folded = false } = {}) {
       + `<td class="n">${f(r, r.you)}</td><td class="n">${f(r, r.cont)}</td><td><span class="chip tn tn-${tn}">${icon(ic)}${esc(word)}</span></td><td><small>${esc(r.note ?? '')}</small></td></tr>`;
   }).join('');
   const html = `<div class="sect-h">${icon('scroll')}History check <small>${h.from ? `recorded ${h.from}–${h.to}` : 'no year recorded yet'} · the bible's history targets; the game should reach them on its own</small></div>`
-    + `<div style="overflow-x:auto"><table class="kt vd-hc"><thead><tr><th>Target</th><th>Real 1836–1900</th><th>Pass for Aurelith</th><th class="n">You</th><th class="n">Continent</th><th>Check</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    + `<div style="overflow-x:auto">${table({ sortId: 'vd-hc', cls: 'vd-hc', cols: [{ key: 'a', sort: true, label: 'Target' }, { key: 'b', sort: true, label: 'Real 1836–1900' }, { key: 'c', sort: true, label: 'Pass for Aurelith' }, { key: 'd', sort: true, label: 'You', num: true }, { key: 'e', sort: true, label: 'Continent', num: true }, { key: 'f', sort: true, label: 'Check' }, { key: 'g', label: 'Notes' }], rows: rowsFromHtml(7, rows) })}</div>`;
   // bible s.22: on a Sealed ledger (Ironman) game the panel sits behind a "More" fold to keep the ending clean
   return folded ? `<details class="vd-more"><summary>${icon('scroll')}More: History check</summary>${html}</details>` : html;
 }
@@ -275,11 +275,11 @@ export function update(snap, ctx) {
     total: value(r.total, 'score', { icon: 'laurel', explain: `verdict:${r.id}:total` }),
     grade: gradeChip(r.grade),
   } }));
-  const tbl = v.has ? table({ cols: [{ key: 'rank', label: 'Rank', icon: 'crown', num: true }, { key: 'nation', label: 'Nation', icon: 'flag' },
-    { key: 'total', label: 'Total', icon: 'laurel', num: true }, { key: 'grade', label: 'Grade', icon: 'verdict' }], rows, caption: 'All nations' }) : '';
+  const tbl = v.has ? table({ sortId: 'verdict-rank', cols: [{ key: 'rank', sort: true, label: 'Rank', icon: 'crown', num: true }, { key: 'nation', sort: true, label: 'Nation', icon: 'flag' },
+    { key: 'total', sort: true, label: 'Total', icon: 'laurel', num: true }, { key: 'grade', sort: true, label: 'Grade', icon: 'verdict' }], rows, caption: 'All nations' }) : '';
   el.querySelector('.vd-body').innerHTML = v.has
     ? `${head}${total}${dz}${radar}<div class="vd-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px">${cards}</div>${marks}${tbl}${causesHtml(causes, ctx.tables, v.year != null ? v.year - Math.floor((snap?.week ?? 0) / 52) : 1836)}${historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 })}`
-    : `${head}${dz}<p>${notYet('Verdict scores')} ${v.present ? 'The first scores come at the end of the first year.' : 'The scores come from the Verdict stage (Phase 6).'}</p>`
+    : `${head}${dz}<p>${notYet('Verdict scores')} ${v.present ? 'The first scores come at the end of the first year.' : 'Scores are not running in this game yet.'}</p>`
       + `<p>${lockChip('not yet')} ${esc(MEASURES.map((m) => m.name).join(' · '))}</p>${historyHtml(histCheck, { folded: (snap?.cont?.setup?.difficulty ?? -1) === 3 })}`;
 }
 

@@ -33,6 +33,8 @@ export default {
       arable: { type: 'int', min: 0, required: true }, forest: { type: 'int', min: 0, required: true },
       fish: { type: 'int', min: 0, required: true }, cotton: { type: 'int', min: 0, required: true },
       rubber: { type: 'int', min: 0, required: true },
+      sugar: { type: 'int', min: 0, required: true }, tobacco: { type: 'int', min: 0, required: true },
+      vine: { type: 'int', min: 0, required: true }, pasture: { type: 'int', min: 0, required: true },
     } },
     irrigationMax: { type: 'int', min: 0, max: 2 },
     drainageMax: { type: 'int', min: 0, max: 2 },

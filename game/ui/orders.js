@@ -9,7 +9,7 @@
 //   reasonWords(code)                 -> plain words for a rejection code                              (pure)
 
 const KIND_WORDS = {
-  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction',
+  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project',
   nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
   // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
@@ -45,6 +45,8 @@ export function orderLabel(cmd, tables = null) {
   }
   if (cmd?.kind === 'progress_setup' && a.difficulty === undefined && a.player != null) return `take over ${nameIn(tables, 'nations', a.player) ?? 'this nation'}`;
   if (cmd?.kind === 'issue_bond') return `issue ${Number.isFinite(a.face) ? `£${Math.round(a.face).toLocaleString('en-GB')} of ` : ''}${a.kind === 'perpetual' ? 'perpetual' : a.kind === '20y' ? '20-year' : '10-year'} bonds`;
+  if (cmd?.kind === 'state_build_move') return `move ${a.type ? nameIn(tables, 'buildings', a.type) : 'a state project'}${state ? ` in ${state}` : ''} ${a.dir === 'up' ? 'up' : 'down'} the works queue`;
+  if (cmd?.kind === 'state_build_cancel') return `cancel ${a.type ? nameIn(tables, 'buildings', a.type) : 'a state project'}${state ? ` in ${state}` : ''} (nothing was paid yet)`;
   if (cmd?.kind === 'set_works') return a.on ? 'start the works programme' : 'stop the works programme';
   if (cmd?.kind === 'set_method') return `switch to ${a.methodName ?? nameIn(tables, 'methods', a.method) ?? 'another production method'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   if (cmd?.kind === 'set_idle') return `${a.op === 'open' ? 'reopen a level' : 'idle a level'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
@@ -77,6 +79,9 @@ const REASONS = {
   cap: 'it is at its cap',
   over_cap: 'it would go over its cap',
   queue: 'the queue is full',
+  no_project: 'that project is no longer waiting in the queue (it may have started)',
+  stale: 'the queue changed since you looked: check it and try again',
+  edge: 'it is already at that end of the queue',
   busy: 'an enactment is already running',
   no_campaign: 'no enactment is running',
   not_own_state: 'that state is not yours',
@@ -99,6 +104,8 @@ const ACCEPTED_NOTE = {
   truce: ' They answered this week: the Diplomacy screen shows the result.',
   press_claim: ' The claim stands: the Diplomacy screen shows it.',
   quarantine: ' In force from this week.',
+  state_build_move: ' The Construction screen shows the new order.',
+  state_build_cancel: ' It has left the State works queue.',
 };
 
 export function createOrders(bus, tables = null) {

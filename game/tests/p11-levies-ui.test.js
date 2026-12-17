@@ -34,7 +34,7 @@ test('nudges: running nudges listed with Stop (not for invitations), state names
   assert.match(h, /&quot;cancel&quot;:3/); assert.ok(!/&quot;cancel&quot;:4/.test(h), 'an invitation cannot be stopped');
   assert.match(h, /One/); assert.match(h, /again in 5 yr/);
   assert.match(h, /data-cmd="nudge"[^>]*&quot;kind&quot;:&quot;invite&quot;/);
-  assert.match(nudgesHtml(model({ ...L, nudges: [] })), /No nudges running/);
+  assert.match(nudgesHtml(model({ ...L, nudges: [] })), /No incentives running/);
 });
 
 test('neighbours: the largest other economies by output in gold, the pseudo-nation left out', () => {
@@ -322,9 +322,9 @@ test('night 3: deficit advice does not offer "Raise a tax" with every tax at its
   const taxes = [7.5, 0, 0, 0, 0], spend = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17];
   const h = JSON.stringify(budgetAdvice(m, { tTax: 7.5, tSpend: 17, cb: cashBand(-6700, 17), taxes, spend }));
   assert.doesNotMatch(h, /Raise a tax/);
-  assert.doesNotMatch(h, /Borrow: issue bonds/);
+  assert.doesNotMatch(h, /Open Debt to issue bonds/);
   assert.match(h, /at the maximum/);
-  assert.match(h, /Default spell: no bond sells/);
+  assert.match(h, /no bonds sell in a default/);
 });
 
 test('night 3: the creditors-restless alert names the 10-year window, not a deadline to pay', async () => {
