@@ -307,7 +307,8 @@ test('step 6: market table has the Rank column and no Price column, sorts by it,
   assert.ok(f.staples.every((r) => r.cat === 'staple'));
   clean('food', market.foodHtml(f));
   assert.ok(market.MK_TABS.some((t) => t.id === 'food'));
-  assert.ok(market.summaryHtml(m, market.marketSummary(m, store, store.me)).includes('Sold'));
+  const sum = market.summaryHtml(m, market.marketSummary(m, store, store.me));
+  assert.ok(sum.includes('GDP') && sum.includes('Balance')); assert.doesNotMatch(sum, /Imports|Exports|Tariffs/);
 });
 
 test('step 7: world share ranks nations by output and shares add up; sentences state the gap; sumSeries adds weeks', () => {

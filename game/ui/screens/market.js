@@ -8,7 +8,7 @@
 // Pure parts (Node-testable): marketModel(store, tables, me), marketHtml(model, filter, selected, collapsed, opts), keep(),
 //   FILTERS, marketSummary(model, store, me), summaryHtml, filtersHtml, tabsHtml(on), TABS_CSS.
 //
-// Look (V3 market panel, nested): bevelled tabs, a summary strip, a collapsible Filters block (label + square icon
+// Look (V3 market panel, nested): bevelled tabs, a thin market-wide line (balance, GDP, shortages, gluts), a shut GDP block, a collapsible Filters block (label + square icon
 // toggles, search), collapsible category bands with counts, one row per good (icon, name, makers,
 // surplus / shortage over a centre bar, sell / buy orders, stocks, imports / exports, round action buttons).
 // Clicking a row (or its chevron) opens nested sub-rows: its orders in each of your states, the buildings that make it and those that use
@@ -163,7 +163,7 @@ export function marketSummary(model, store, me) {
   const val = (k) => rows.reduce((t, r) => t + (ok(r[k + 'V']) ? r[k + 'V'] : 0), 0);
   return {
     goods: rows.length, short: rows.filter((r) => r.short).length + model.services.filter((r) => r.short).length,
-    glut: rows.filter((r) => r.glut).length, sold: val('made'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
+    glut: rows.filter((r) => r.glut).length, sold: val('made'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
     tariff: store?.snap?.arrays?.tariffWeek?.[me],
     level: priceLevel(rows),
   };
@@ -187,16 +187,21 @@ export const MK_TABS = Object.freeze([
 ]);
 export const tabsHtml = (on = 'goods') => `<nav class="vtabs" role="tablist">${MK_TABS.map((t) => `<button type="button" role="tab" data-mtab="${t.id}"${t.id === on ? ' class="on" aria-selected="true"' : ''}>${esc(t.label)}</button>`).join('')}</nav>`;
 
-const stat = (ic, label, html, title = '') => `<span class="mk-stat" title="${esc(title || label)}">${icon(ic, { size: 16, label })}<small>${esc(label)}</small><b>${html}</b></span>`;
+const stat = (ic, label, html, title = '', cls = '') => `<span class="mk-stat${cls}" title="${esc(title || label)}">${icon(ic, { size: 14, label })}<small>${esc(label)}</small><b>${html}</b></span>`;
 
-/** summaryHtml(model, sum) -> the one-line strip under the tabs (V3: Balance · GDP · …). */
+/**
+ * summaryHtml(model, sum) -> the thin market-wide line above every tab (V3: Balance · GDP · …). Only figures about the
+ * whole market: imports, exports and tariffs belong to the trade tabs, per-good figures to the table.
+ */
 export function summaryHtml(model, sum) {
+  const made = ok(sum.sold) && sum.sold > 0;   // week 0 has no output yet: show a dash, not a false deficit
+  const bal = made && ok(sum.goodsWanted) ? sum.sold - sum.goodsWanted : null;
+  const sign = ok(bal) && Math.abs(bal) >= 0.005 ? (bal > 0 ? ' pos' : ' neg') : '';
   return `<div class="mk-sum">`
-    + stat('basket', 'Bought', `${esc(money(sum.wanted))}<i>/wk</i>`, 'what your states buy a week, each state at its own price')
-    + stat('pallet', 'Sold', `${esc(money(sum.sold))}<i>/wk</i>`, 'what your states make a week, each state at its own price')
-    + stat('crate', 'Imports', `${esc(money(sum.imports))}<i>/wk</i>`, 'imports a week, each state at its own price')
-    + stat('ship', 'Exports', `${esc(money(sum.exports))}<i>/wk</i>`, 'exports a week, each state at its own price')
-    + stat('coin', 'Tariffs', ok(sum.tariff) ? esc(money(sum.tariff)) : '—', 'tariff revenue this week')
+    + stat('trade', 'Balance', ok(bal) ? `${bal > 0 ? '+' : ''}${esc(money(bal))}` : DASH, 'Goods your states sell minus goods they buy, a week, each state at its own price', sign)
+    + stat('coin', 'GDP', made ? `${esc(money(sum.sold))}<i>/wk</i>` : DASH, 'What your states make a week, each state at its own price')
+    + stat('basket', 'Shortages', num(sum.short), 'Goods and services short in at least one of your states', sum.short ? ' neg' : '')
+    + stat('pallet', 'Gluts', num(sum.glut), 'Goods piling up unsold in at least one of your states')
     + `</div>`;
 }
 
@@ -329,10 +334,11 @@ export function gdpItems(model) {
     .map((r) => ({ label: r.name, value: r.madeV, icon: `g-${r.gid}`, color: CAT_COLOURS[r.cat], href: { open: 'market', args: { good: r.gid } } }));
 }
 
-/** gdpHtml(model, open) -> the collapsible GDP-by-good block. */
-export function gdpHtml(model, open = true) {
-  const items = gdpItems(model), total = items.reduce((a, i) => a + i.value, 0);
-  return `<section class="mk-gdp"><button type="button" class="mk-gh" data-gdp aria-expanded="${open}"><b class="mk-chev">${open ? '▼' : '▶'}</b>${icon('coin', { size: 16 })}<span>GDP by good</span><small>${esc(money(total))} a week · ${num(items.length)} goods</small><span class="mk-gc">${open ? 'collapse' : 'expand'}</span></button>`
+/** gdpHtml(model, open) -> the collapsible GDP-composition block (V3: shut by default; nothing while no good is made). */
+export function gdpHtml(model, open = false) {
+  const items = gdpItems(model);
+  if (!items.length) return '';
+  return `<section class="mk-gdp"><button type="button" class="mk-gh" data-gdp aria-expanded="${open}"><b class="mk-chev">${open ? '▼' : '▶'}</b><span>GDP composition</span><small>each good's share of what your states make</small></button>`
     + (open ? treemap(items, { w: 520, h: 130, top: 5, fmt: money, title: '' }) : '') + `</section>`;
 }
 
@@ -379,11 +385,6 @@ export const TABS_CSS = `
 `;
 
 const CSS = TABS_CSS + `
-.mk-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.mk-stat { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 6px 10px; white-space: nowrap; border-radius: 4px;
-  background: linear-gradient(180deg, #34424c, #222c33); border: 1px solid #6f603866; border-left: 3px solid var(--gold); box-shadow: inset 0 1px 0 #ffffff12, 0 1px 3px #0009; }
-.mk-stat .ic { grid-row: 1 / span 2; width: 28px !important; height: 28px !important; color: var(--gold); }
-.mk-stat small { color: var(--dim); font-size: 12px; } .mk-stat b { color: #f1e6c8; font: 700 17px var(--serif); } .mk-stat b i { color: var(--dim); font: 400 11px var(--serif); }
 .mk-flt { margin-bottom: 6px; }
 .mk-fh { width: 100%; justify-content: flex-start; gap: 10px; padding: 5px 10px; border: none; border-radius: 0; box-shadow: none; font: 17px var(--serif); color: #c9bfa5;
   background: linear-gradient(90deg, #ffffff10, #ffffff06 60%, #ffffff00); border-bottom: 1px solid #ffffff12; }
@@ -483,12 +484,14 @@ const CSS_EXTRA = `
 .mk-gbody { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 12px; font-size: 13px; }
 .mk-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .mk-main .mk-sumbox, .mk-main .mk-list { max-width: none; }
-.mk-sum { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.mk-stat { display: grid; justify-items: center; grid-template-columns: none; row-gap: 0; padding: 4px 8px; border-left: 1px solid #6f603866; text-align: center; }
-.mk-stat .ic { display: none; } .mk-stat b { grid-row: 1; font-size: 18px; } .mk-stat small { grid-row: 2; }
+.mk-sum { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; margin: 0 0 6px; padding: 3px 10px; border-radius: 3px; background: #0005; border: 1px solid #6f603844; }
+.mk-stat { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.mk-stat .ic { align-self: center; color: var(--gold); } .mk-stat small { color: var(--dim); font-size: 12px; }
+.mk-stat b { color: #f1e6c8; font: 600 13.5px var(--serif); } .mk-stat b i { color: var(--dim); font: 400 11px var(--serif); }
+.mk-stat.pos b { color: var(--pos); } .mk-stat.neg b { color: var(--neg, #e07a6a); }
 .mk-gdp { margin: 0 0 8px; border: 1px solid #6f603866; border-radius: 4px; background: #0003; }
 .mk-gh { width: 100%; justify-content: flex-start; gap: 8px; border: none; border-radius: 0; background: linear-gradient(90deg, #ffffff10, #ffffff06 60%, #ffffff00); font: 700 14px var(--title); font-variant: small-caps; color: var(--gold-hi); }
-.mk-gh small { color: var(--dim); font: 12px var(--serif); } .mk-gc { margin-left: auto; color: var(--dim); font: 12px var(--serif); }
+.mk-gh small { color: var(--dim); font: 12px var(--serif); font-variant: normal; }
 .mk-gdp .tm { display: flex; gap: 14px; align-items: flex-start; padding: 6px 10px 8px; } .mk-gdp .tm-lg { min-width: 220px; }
 .mk-rk b { color: var(--gold-hi); } .mk-rk { white-space: nowrap; }
 table.mk th.c-rank { width: 78px; } table.mk td.c-rank { text-align: left; padding-left: 6px; }
@@ -507,7 +510,7 @@ function injectCss(key, css) {
   const st = document.createElement('style'); st.id = key; st.textContent = css; document.head.append(st);
 }
 
-let el = null, ctxR = null, filter = 'all', selected = null, view = 'goods', gdpOpen = true, gpane = null, gpaneOn = false;
+let el = null, ctxR = null, filter = 'all', selected = null, view = 'goods', gdpOpen = false, gpane = null, gpaneOn = false;
 let fCat = 'all', search = '', fOpen = false, sort = { key: null, dir: -1 };
 const collapsed = new Set();
 
