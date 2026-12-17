@@ -687,3 +687,46 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .pn td:nth-child(6) .pn-chip { white-space: normal; max-width: 82px; line-height: 1.1; font-size: 10.5px; padding: 1px 4px; } .pn td:nth-child(6) .pn-chip .ic { width: 13px; height: 13px; }
 .pn td.act { width: 96px; } .pn button.pn-build { font-size: 11px; padding: 2px 5px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; } .pn-sl { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .pn td:nth-child(6) .pn-chip { max-width: 62px } .pn td.act { width: 88px } .pn button.pn-build { max-width: 88px; font-size: 10.5px }
+/* Production-method plates (Victoria 3): a square plate per method, a count badge, a crossed plate for "none", and a dot when
+   technology has opened a later option in that group (ui/kit/buildrow.js pmPlate; the building page's method slots). */
+.pms { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; min-width: 0; }
+.pm { position: relative; display: inline-grid; place-items: center; padding: 3px; border: 1px solid #6b5a36; border-radius: 3px;
+  background: linear-gradient(180deg, #3d3a30, #24221c); box-shadow: inset 0 1px 0 #ffffff1a, 0 1px 2px #0009; }
+.pm small { position: absolute; top: -6px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 10px/15px var(--serif, serif);
+  text-align: center; color: #fff; background: #3b3f44; border: 1px solid #8b8f94; }
+.pm-none .ic { opacity: .45; filter: grayscale(.7); } .pm-none::after { content: ''; position: absolute; inset: 18%; border-radius: 50%; border: 2px solid #b58ad6aa;
+  background: linear-gradient(45deg, transparent 46%, #b58ad6aa 46% 54%, transparent 54%); pointer-events: none; }
+.pm-dot, .bp-dot { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c8ffb8, #4fc23a 60%, #2a7a1c);
+  border: 1px solid #0b2a06; box-shadow: 0 0 6px #6fe25a; animation: pm-pulse 1.6s ease-in-out infinite; pointer-events: none; }
+.pm-dot { top: -4px; left: -4px; } .pm small + .pm-dot { left: -4px; }
+.bp-slot { position: relative; } .bp-dot { top: 4px; right: 4px; } .bp-slot em.bp-new { color: var(--pos); }
+@keyframes pm-pulse { 50% { box-shadow: 0 0 1px #6fe25a; } }
+/* Victoria 3 Buildings panel and Registry: method plates in the type row, the per-state rows (ui/kit/buildrow.js typeRow, stateRow) */
+.bl .tr > .pms, .bl .tr.tr-v3 > .pms { grid-area: m; display: flex; gap: 3px; flex-wrap: wrap; min-width: 0 }
+.bl .tr.tr-v3 .tr-prod { font: 600 15px var(--serif); color: var(--gold) } .bl .tr.tr-v3 .tr-lo, .bl .tr.tr-v3 .tr-hi { color: var(--pos) }
+.bl .tr.tr-v3 .pm .ic { width: 26px !important; height: 26px !important }
+/* Victoria 3's per-state row: line 1 state plate, productivity, level box, owner chip, menu; line 2 method plates, staff and cash bars */
+.bl .br.br-v3 { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 5px 6px; margin: 0 0 4px; border: 1px solid #3a4652; border-radius: 3px;
+  background: linear-gradient(180deg, #232d36, #1a2229); cursor: pointer; min-height: 0 }
+.bl .br.br-v3:hover { background: linear-gradient(180deg, #2c3843, #1f2932) }
+.bl .br-v3 .sr-1 { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.bl .br-v3 .sr-state { flex: 1 1 auto; min-width: 0; padding: 2px 8px; border-radius: 3px; background: linear-gradient(180deg, #34465a, #243243); border: 1px solid #4d6075;
+  font: 500 14px var(--serif); color: #e6edf3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bl .br-v3 .sr-prod { font: 600 14px var(--serif); color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap } .bl .br-v3 .sr-prod.hi { color: var(--pos) }
+.bl .br-v3 .sr-lv { display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 1px 6px; border: 1px solid #55606b; border-radius: 3px; background: #0004 }
+.bl .br-v3 .sr-lv b { font: 700 13px var(--serif); color: #fff; line-height: 1 } .bl .br-v3 .sr-lv small { color: var(--info); font-size: 10px; margin-left: 2px }
+.bl .br-v3 .sr-pips { display: flex; gap: 1px } .bl .br-v3 .sr-pips i { width: 5px; height: 4px; border-radius: 1px; background: #d98a4e } .bl .br-v3 .sr-pips i.on { background: #6fb6d8 }
+.bl .br-v3 .sr-own { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #8a7440; background: radial-gradient(circle at 35% 30%, #4b6070, #1f2c36) }
+.bl .br-v3 .sr-menu { width: 24px; height: 24px; padding: 0; font-size: 15px }
+.bl .br-v3 .sr-2 { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.bl .br-v3 .sr-2 .pms { flex: 0 1 auto } .bl .br-v3 .sr-2 .pm .ic { width: 38px !important; height: 38px !important }
+.bl .br-v3 .sr-bars { flex: 1 1 120px; display: grid; gap: 4px; min-width: 90px }
+.bl .br-v3 .sr-bar { position: relative; display: block; height: 18px; border-radius: 3px; overflow: hidden; background: #0006; border: 1px solid #ffffff22 }
+.bl .br-v3 .sr-bar i { position: absolute; inset: 0 auto 0 0; display: block } .bl .br-v3 .sr-staff i { background: linear-gradient(180deg, #4d93ad, #2c6479) }
+.bl .br-v3 .sr-cash i { background: linear-gradient(180deg, #c99a52, #8a6228) }
+.bl .br-v3 .sr-bar b { position: relative; padding-left: 8px; font: 600 12px/18px var(--serif); color: #fff; text-shadow: 0 1px 2px #000 }
+.bl .tr.tr-v3 .br-m { display: inline-grid; place-items: center; position: relative; width: 26px; height: 26px; border-radius: 50%; background: #0005; border: 1px solid #5d7180 }
+.bl .tr.tr-v3 .br-m small { position: absolute; top: -4px; right: -4px; font-size: 9.5px; color: #fff; text-shadow: 0 0 2px #000 }
+.bl .tr.tr-v3 .tr-act { grid-area: a; display: flex; position: static; transform: none; gap: 4px; padding: 0; background: none; border: 0; justify-content: flex-end }
+.bl .tr.tr-v3 .tr-act .rb { width: 26px; height: 26px; padding: 0; font-size: 16px }
+.bl .tr.tr-v3 .tr-act .rb-add { background: radial-gradient(circle at 35% 30%, #5c86b5, #2b4d76 70%) }

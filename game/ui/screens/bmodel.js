@@ -10,9 +10,13 @@
 //   processOf(store, tables, i) -> { inputs, outputs, wages, upkeep, profit, throughput }   per good, at last week's accounts: the
 //       method's recipe gives the mix, the building's own accounts (revenue, inputs, wages, upkeep) give the totals, so the lines add up
 //   STATUS (id -> label), statusOf(...), sectorOfType(tables, type)
+//   pmsOf(tables, type, mix, known, state) -> [pm]   Victoria 3's production-method plates: one per method group the type has
+//       (technique; power, labour, secondary where the type has 2+ options), the active option, and `fresh` = the later options
+//       of that group a known technology has opened that this building does not use yet (the plate's dot).
+//   knownOf(store, me) -> (techId) => known by me | null (no research data)
 
 import { ok } from '../kit/fmt.js';
-import { techId } from '../../core/pm.js';
+import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver } from '../../core/pm.js';
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
@@ -43,6 +47,50 @@ export function methodIconId(m) {
 
 /** currentMethod(tables, type, id) -> the method row in use (the type's first when none is named, as production.js recipeOf). */
 export const currentMethod = (tables, type, id) => { const ms = methodRows(tables, type), tid = techId(tables, id); return ms.find((m) => m.id === tid) ?? ms[0] ?? null; };   // id may be a mix of method groups (core/pm.js): its technique row is the card's face
+
+const PM_GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
+const PM_LABEL = Object.freeze({ technique: 'Technique', power: 'Power', labour: 'Labour saving', secondary: 'Secondary' });
+const PM_FALLBACK = Object.freeze({ technique: 'gear-run', power: 'gear-run', labour: 'worker', secondary: 'gear-idle' });
+
+/** knownOf(store, me) -> (techId) => nation me knows it, or null without research data. */
+export function knownOf(store, me) {
+  const tech = store?.snap?.arrays?.tech, ids = store?.static?.ids?.techs ?? [];
+  if (!tech || !ids.length) return null;
+  const at = new Map(ids.map((x, i) => [x, i]));
+  return (t) => { const i = at.get(t); return i != null && tech[me * ids.length + i] === 1; };
+}
+
+/** stepIconId(row, group) -> a step's painted icon, else the good it adds or its equipment, else the group's icon. */
+function stepIconId(r, group) {
+  if (iconTier(`pm-${r.id}`) === 'art') return `pm-${r.id}`;
+  for (const x of [...(r.delta?.inputs ?? []), ...(r.equipment ?? [])]) if (x.good && iconTier(`g-${x.good}`) !== 'missing') return `g-${x.good}`;
+  return PM_FALLBACK[group];
+}
+
+/** rowOpen(row, known) -> a methods or methodsteps row is open to the nation (core/research/gates.js methodOpen / stepOpen). */
+const rowOpen = (r, known) => !!r && !r.openTech && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
+
+/** pmsOf(tables, type, mix, known, state) -> [{ group, label, id, name, icon, none, fresh: [{ id, name, needsText }] }]. */
+export function pmsOf(tables, type, mix, known = null, state = null) {
+  const techs = methodRows(tables, type);
+  if (!techs.length) return [];
+  if (!tables.methods?.index) return [];   // bare test tables: the rows fall back to their one-method list
+  const p = partsOf(tables, mix) ?? partsOf(tables, techs[0].id);
+  if (!p) return [];
+  const out = [];
+  for (const g of PM_GROUPS) {
+    const opts = g === 'technique' ? techs : stepsOf(tables, type, g);
+    if (!opts.length || (g !== 'technique' && opts.length < 2)) continue;
+    const on = opts.find((r) => r.id === p[g]) ?? opts[0], rank = (r) => (g === 'technique' ? r.order ?? 0 : r.step ?? 0);
+    // a dot only for what technology opened (not start options) and what could run here (a river step needs a river)
+    const fresh = opts.filter((r) => r !== on && !r.start && rank(r) > rank(on) && rowOpen(r, known)
+      && !(state != null && tables?.states?.rows && needsRiver(tables, idOf(tables, { ...p, [g]: r.id })) && !hasRiver(tables, state)))
+      .map((r) => ({ id: r.id, name: r.name, needsText: r.needsText ?? '' }));
+    out.push({ group: g, label: PM_LABEL[g], id: on.id, name: on.name, icon: g === 'technique' ? methodIconId(on) : stepIconId(on, g),
+      none: g !== 'technique' && rank(on) === 0, fresh: known ? fresh : [] });
+  }
+  return out;
+}
 
 export function statusOf({ closed, mothballed, strike, short, staff, profit }) {
   if (closed) return 'closed';
@@ -85,7 +133,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
   const sites = store.month?.sites ?? [];
   const building = new Map();   // "type|state index" -> levels under construction (private and state projects of the nation)
   for (const s of sites) if (s.nation === me) building.set(`${s.type}|${s.state}`, (building.get(`${s.type}|${s.state}`) ?? 0) + (s.size || 0));
-  const out = [], seen = new Set(), avg = productivityAverages(store);
+  const out = [], seen = new Set(), avg = productivityAverages(store), known = knownOf(store, me);
   list.forEach((b, i) => {
     if (b.plot || b.type === 'plots') return;
     if (!any && st.stateNation?.[b.state] !== me) return;
@@ -108,6 +156,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
+      pms: pmsOf(tables, b.type, b.mix ?? b.method, known, b.state),
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
       wages: A.bWages?.[i], upkeep: A.bUpkeep?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: m?.id ?? null,
     });
@@ -128,10 +177,18 @@ export function typeModel(sites, tables) {
     const prods = t.items.map((x) => x.productivity).filter(ok);
     const mc = new Map();
     for (const x of t.items) for (const m of x.methods) mc.set(m.id, { ...m, count: (mc.get(m.id)?.count ?? 0) + 1 });
+    // Victoria 3's type row: each production method in use, with how many of the type's buildings run it; a dot when any
+    // of them has a newly opened option in that group
+    const pc = new Map();
+    for (const x of t.items) for (const q of x.pms ?? []) {
+      const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [] };
+      c.count++; for (const f of q.fresh) if (!c.fresh.some((y) => y.id === f.id)) c.fresh.push(f);
+      pc.set(k, c);
+    }
     const profit = sum('profitWeek'), heads = t.items.some((x) => ok(x.heads)) ? sum('heads') : null;
     const buildCost = t.items.every((x) => ok(x.buildCost)) ? sum('buildCost') : null;
     out.push({
-      ...t, levels: sum('levels'), building: sum('building'), sites: t.items.length, methods: [...mc.values()],
+      ...t, levels: sum('levels'), building: sum('building'), sites: t.items.length, methods: [...mc.values()], pms: [...pc.values()].sort((a, b) => PM_GROUPS.indexOf(a.group) - PM_GROUPS.indexOf(b.group) || b.count - a.count),
       prodLo: prods.length ? Math.min(...prods) : null, prodHi: prods.length ? Math.max(...prods) : null, profitWeek: profit,
       ratios: ratiosOf({ profitWeek: profit, revenueWeek: sum('revenue'), inputsWeek: sum('inputs'), staff: heads, ...(t.items[0]?.avgs ?? {}) }),
       buildCost, buildable: true,

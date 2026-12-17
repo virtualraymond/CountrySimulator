@@ -121,7 +121,11 @@ export function methodSlotsHtml(tables, site, rec) {
   const more = ms.length - 1;
   const slot = (m, on, lk, tip) => `<button type="button" class="bp-slot${on ? ' on' : ''}${lk ? ' lk' : ''}" data-compare="1" title="${esc(tip)}">${icon(methodIconId(ms.find((x) => x.id === m.id) ?? m), { size: 34, label: m.name })}<span><small>Method</small><b>${esc(m.name)}</b>${on ? `<em>${icon('check', { size: 11 })}active</em>` : lk ? `<em>${icon('lock', { size: 11 })}${esc(m.needsText || (m.needs ?? []).join(', '))}</em>` : ''}</span></button>`;
   const next = cards.find((c) => !c.current && !c.open);
-  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${slot(active, true, false, 'Compare this method with the others')}`
+  const fresh = freshOf(cards, cards.find((c) => c.current) ?? cards[0]);
+  const first = fresh.length ? slot(active, true, false, `Compare this method with the others\nNew from technology: ${fresh.map((c) => c.name).join(', ')}`)
+    .replace(/<em>.*?<\/em>/, `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`).replace(/<\/button>$/, '<i class="bp-dot" aria-label="new method available"></i></button>')
+    : slot(active, true, false, 'Compare this method with the others');
+  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${first}`
     + (next ? slot({ id: next.id, name: next.name, needsText: next.needsText, needs: next.needs }, false, true, `${next.name}: locked`) : '')
     + `</div>${more > 0 ? `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(ms.length)} methods</button>${locked.length ? ` <small>${num(locked.length)} locked by technology</small>` : ''}</p>` : ''}</section>`;
 }
@@ -183,13 +187,20 @@ export function tabHtml(tab, ctx) {
 /** lockTextOf(card) -> why a card cannot be chosen now: the technology it needs, or the group step a gate names ("needs Steam engine here"); '' when open. */
 export const lockTextOf = (c) => (c.open || c.current ? '' : c.lock?.code === 'gate' ? c.lock.text : c.lock?.text ?? `needs ${c.needsText ?? ''}`);
 
+/** freshOf(cards, on) -> the group's options a technology opened (not start options) that rank above the active one and are not in
+ *  use: the slot's dot (Victoria 3 style: where the player sees what a new technology did). */
+export const freshOf = (cards, on) => cards.filter((c) => c.open && !c.current && (c.needs ?? []).length > 0 && (c.step ?? c.order ?? 0) > (on?.step ?? on?.order ?? 0));
+
 /** groupSlotsHtml(tables, site, rec, groups) -> one slot per method group (technique, power, labour saving, secondary): the active option, and the next locked one with its reason. */
 function groupSlotsHtml(tables, site, rec, groups) {
   const slots = groups.map((g) => {
     const on = g.cards.find((c) => c.current) ?? g.cards[0], next = g.cards.find((c) => !c.current && !c.open && c.step > on.step) ?? g.cards.find((c) => !c.current && !c.open);
-    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === on.id) ?? on) : 'gear-run';
-    return `<button type="button" class="bp-slot on" data-compare="1" title="${esc(`${g.label}: ${on.name}`)}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
-      + (next ? `<em title="${esc(next.name)}">${icon('lock', { size: 11 })}${esc(next.name)} ${esc(lockTextOf(next))}</em>` : `<em>${icon('check', { size: 11 })}active</em>`) + '</span></button>';
+    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === on.id) ?? on) : (site.pms?.find((x) => x.group === g.group)?.icon ?? 'gear-run');
+    const fresh = freshOf(g.cards, on);
+    return `<button type="button" class="bp-slot on" data-compare="1" title="${esc(`${g.label}: ${on.name}${fresh.length ? `\nNew from technology: ${fresh.map((c) => c.name).join(', ')}` : ''}`)}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
+      + (fresh.length ? `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`
+        : next ? `<em title="${esc(next.name)}">${icon('lock', { size: 11 })}${esc(next.name)} ${esc(lockTextOf(next))}</em>` : `<em>${icon('check', { size: 11 })}active</em>`)
+      + `</span>${fresh.length ? '<i class="bp-dot" aria-label="new method available"></i>' : ''}</button>`;
   });
   const locked = groups.reduce((a, g) => a + g.cards.filter((c) => !c.open && !c.current).length, 0), total = groups.reduce((a, g) => a + g.cards.length, 0);
   return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${slots.join('')}</div>`
@@ -242,6 +253,7 @@ export function compareHtml({ rec, tables, site, store, me }) {
   if (!mc?.cards?.length) return `<section class="bp-sec"><h3>${icon('scales', { size: 16 })}Compare methods</h3><p class="na">${icon('info')}This building has a single production method.</p></section>`;
   const groups = mc.groups?.length ? mc.groups : [{ group: 'technique', label: 'Technique', cards: mc.cards }];
   const all = groups.flatMap((g) => g.cards);
+  const freshIds = new Set(groups.flatMap((g) => freshOf(g.cards, g.cards.find((c) => c.current) ?? g.cards[0]).map((c) => c.id)));
   const cur = all.find((c) => c.current) ?? mc.cards[0], info = goodsInfo(store, tables, site);
   const lvl = rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels);
   const sid = site.stateId, techName = (x) => tables?.techs?.rows?.find((r) => r.id === x)?.name ?? x;
@@ -263,7 +275,7 @@ export function compareHtml({ rec, tables, site, store, me }) {
     const sw = c.current ? `<span class="cp-now">${icon('check', { size: 12 })}active</span>`
       : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="The equipment bill ${esc(money(c.equipCost ?? 0))} is bought from the market, then output ramps from 50% to full over ${esc(num(c.rampMonths ?? 12, 1))} months.">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))} · ${esc(num(c.rampMonths ?? 12, 0))} mo</button>` : '';
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
-      + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}</b>`
+      + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}${freshIds.has(c.id) ? ` <em class="bp-new" title="Opened by a technology you know; not in use here">● new</em>` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
       + `<div class="cp-2"><span class="cp-io">${outs} <i>←</i> ${ins}</span><span class="cp-x" title="Staff per level">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>${lock}${sw}</div></div>`;
   };

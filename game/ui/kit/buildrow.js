@@ -70,22 +70,67 @@ export function buildingRow(b, { open = false } = {}) {
     + `<div class="br-proc">${processLine(b.process)}</div></div>`;
 }
 
-export function typeRow(t) {
-  const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? money(t.prodLo) : `${money(t.prodLo)}–${money(t.prodHi)}`) : DASH;
-  const c = ratioCells(t.ratios ?? {});
-  const args = (a) => esc(JSON.stringify(a));
-  return `<div class="tr" role="row" data-type="${esc(t.id)}">`
-    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 32, label: t.name })}<b class="tr-lv" title="levels built${t.building > 0 ? ' + being built' : ''}">${num(t.levels)}${t.building > 0 ? `+${num(t.building)}` : ''}</b></span>`
-    + `<span class="tr-name"><b>${esc(t.name)}</b>${ok(t.sites) ? `<small>${num(t.sites)} site${t.sites === 1 ? '' : 's'}</small>` : ''}</span>`
-    + `<span class="br-ms">${methodIcons(t.methods)}</span>`
-    + `<span class="tr-prod" title="${esc(RATIO_COLS[2].title)}">${range}</span>`
-    + `<span class="tr-pf" title="${esc(balanceTip(t.ratios?.revenue) + ' All sites.')}">${profitCell(t.profitWeek)}</span>`
-    + RATIO_COLS.map((col) => `<span class="tr-rt" title="${esc(col.title)}">${c[col.key]}</span>`).join('')
-    + `<span class="tr-act">`
-    + (t.buildable === false ? '' : `<button type="button" class="rb" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">${icon('crane', { size: 16 })}</button><button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 16 })}</button>`)
-    + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 16 })}</button>`
-    + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 16 })}</button></span></div>`;
+/** pmPlate(pm, { size, count }) -> one Victoria 3 production-method plate: the method's icon on a square plate, a count badge
+ *  (how many buildings run it), a crossed plate for a group on its "none" step, and a dot when technology has opened a later
+ *  option in that group that is not in use (`pm.fresh`; the tooltip names them). */
+export function pmPlate(pm, { size = 30, count = true } = {}) {
+  const fresh = pm.fresh ?? [];
+  const tip = `${pm.label ? `${pm.label}: ` : ''}${pm.name}${count && pm.count > 1 ? ` · ${pm.count} buildings` : ''}`
+    + (fresh.length ? `\nNew from technology: ${fresh.map((f) => f.name).join(', ')}` : '');
+  return `<span class="pm${pm.none ? ' pm-none' : ''}${fresh.length ? ' pm-new' : ''}" data-group="${esc(pm.group ?? '')}" title="${esc(tip)}">`
+    + icon(pm.icon ?? `m-${pm.id}`, { size, label: pm.name })
+    + (count && pm.count > 0 ? `<small>${num(pm.count)}</small>` : '')
+    + (fresh.length ? `<i class="pm-dot" aria-label="new method available"></i>` : '') + '</span>';
 }
+
+/** pmPlates(pms, opts) -> the plates in group order (falls back to the old one-method list when a row has no pms). */
+export const pmPlates = (pms = [], opts) => `<span class="pms">${pms.map((x) => pmPlate(x, opts)).join('')}</span>`;
+
+/** typeRow(t): Victoria 3's Buildings panel row, in its order. A picture card (levels built + being built at its foot); the name
+ *  line (a fold arrow: click unfolds its buildings) with the productivity range at the right; then the production methods in use
+ *  (one plate per method, a badge with how many buildings run it, a dot when technology opened a new one) and round action
+ *  buttons (show on map, pin, choose a state to build in, + build a level in the best state). Balance and the ratios are in the
+ *  row's tooltip. */
+export function typeRow(t) {
+  const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? esc(money(t.prodLo)) : `<span class="tr-lo">${esc(money(t.prodLo))}</span> - <span class="tr-hi">${esc(money(t.prodHi))}</span>`) : DASH;
+  const c = t.ratios ?? {};
+  const args = (a) => esc(JSON.stringify(a));
+  const tip = [`Balance ${ok(t.profitWeek) ? money(t.profitWeek) : DASH} a week (all sites)`, ...RATIO_COLS.map((col) => `${col.label} ${ok(c[col.key]) ? (col.key === 'productivity' ? money(c[col.key]) : pct(c[col.key])) : DASH}`)].join(' · ');
+  const pms = t.pms?.length ? pmPlates(t.pms) : `<span class="pms">${methodIcons(t.methods)}</span>`;
+  return `<div class="tr tr-v3" role="row" data-type="${esc(t.id)}" title="${esc(tip)}">`
+    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="levels built${t.building > 0 ? ' + being built' : ''}">${num(t.levels)}${t.building > 0 ? `+${num(t.building)}` : ''}</b></span>`
+    + `<span class="tr-name"><span class="tr-chev" aria-hidden="true">›</span><b>${esc(t.name)}</b></span>`
+    + `<span class="tr-figs"><span class="tr-prod tr-f" title="${esc(RATIO_COLS[2].title + ' Lowest to highest across its buildings.')}">${range}</span></span>`
+    + pms
+    + `<span class="tr-act">`
+    + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
+    + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
+    + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button><button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)
+    + `</span></div>`;
+}
+
+/** stateRow(b, { hi }): Victoria 3's per-state row under an unfolded type, in its order. Line 1: state plate, productivity (green
+ *  when above the type's average, `hi`), the level box (levels, a pip per level: blue staffed, orange empty), the owner chip and
+ *  the menu button (opens the building page). Line 2: one large plate per production-method group (the active option, a dot
+ *  when technology opened a later one), the staff bar (workers) and the cash bar. b = a siteModel() row. */
+export function stateRow(b, { hi = false } = {}) {
+  const lv = Math.max(0, Math.round(b.levels ?? 0)), pips = Math.min(lv, 12), full = ok(b.staff) ? Math.round(b.staff * pips) : pips;
+  const own = b.owner?.state ? ['state', 'State-owned'] : b.owner?.foreign ? ['for', 'Foreign-owned'] : ['priv', 'Privately owned'];
+  const bar = (kind, v, text, title) => `<span class="sr-bar sr-${kind}" title="${esc(title)}"><i style="width:${(share(v) * 100).toFixed(1)}%"></i><b>${text}</b></span>`;
+  const pms = b.pms?.length ? pmPlates(b.pms, { size: 40, count: false }) : `<span class="pms">${methodIcons(b.methods)}</span>`;
+  return `<div class="br br-v3" role="row" tabindex="0" data-bid="${esc(b.id)}"${b.stateId ? ` data-state="${esc(b.stateId)}"` : ''}>`
+    + `<span class="sr-1"><b class="sr-state" title="${esc(b.status ? `${b.stateName}: ${b.status}` : b.stateName ?? '')}">${esc(b.stateName ?? '')}${b.statusId && b.statusId !== 'running' ? ` ${icon('warning', { size: 12, label: b.status })}` : ''}</b>`
+    + `<span class="sr-prod${hi ? ' hi' : ''}" title="${esc(RATIO_COLS[2].title)}">${ok(b.productivity) ? esc(money(b.productivity)) : DASH}</span>`
+    + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.building > 0 ? ` (+${num(b.building)} being built)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.building > 0 ? `<small>+${num(b.building)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
+    + `<span class="sr-own sr-own-${own[0]}" title="${esc(own[1])}">${icon(own[0] === 'state' ? 'flag' : 'coin', { size: 14, label: own[1] })}</span>`
+    + `<button type="button" class="rb sr-menu" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}" title="Open the building page" aria-label="Open the building page">≡</button></span>`
+    + `<span class="sr-2">${pms}<span class="sr-bars">`
+    + bar('staff', b.staff, ok(b.heads) ? esc(kHeadsText(b.heads)) : DASH, `Workers employed${ok(b.staff) ? `: ${Math.round(share(b.staff) * 100)}% of the jobs filled` : ''}`)
+    + bar('cash', b.cash, ok(b.cash) ? `${Math.round(share(b.cash) * 100)}%` : DASH, 'Cash held, against the reserve it wants (four weeks of costs)')
+    + `</span></span></div>`;
+}
+
+const kHeadsText = (h) => (h >= 1e6 ? `${(h / 1e6).toFixed(1)}M` : h >= 1000 ? `${(h / 1000).toFixed(1)}K` : `${Math.round(h)}`);
 
 /** Click a row to open the building's page through open(id) (Victoria 3: a building in a list opens its panel). Without open, the
  *  click unfolds the process line instead (aria-expanded follows). Space or Enter on a focused row does the same. */

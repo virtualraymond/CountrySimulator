@@ -32,6 +32,8 @@ import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.j
 import { PEAS_CSS, hiresHtml, methodCostHtml, rampNote } from '../kit/peasants.js';
 import { createList } from './blist.js';
 import { createPage } from './bpage.js';
+import { pmsOf, knownOf } from './bmodel.js';
+import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
 import { DECAY_MONTH, DECAY_MONTH_WORKS, isWorks } from '../../core/production.js';   // night 3: the idle wear rate (bible s.5)
 
@@ -110,7 +112,7 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
   const A = store.snap?.arrays ?? {}, st = store.static ?? {}, list = store.lists?.buildings ?? [];
   const sids = st.ids?.states ?? [];
   const methods = tables?.methods?.rows ?? [];
-  const types = new Map(), present = new Set();
+  const types = new Map(), present = new Set(), known = knownOf(store, me);
   list.forEach((b, i) => {
     if (state != null ? b.state !== state : st.stateNation?.[b.state] !== me) return;
     const sec = sectorOf(tables, b.type);
@@ -119,7 +121,8 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
       colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bLevels?.[i] || A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
       emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, run: A.bRun?.[i],
       closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
-      isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public };
+      isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public,
+      pms: b.plot || b.type === 'plots' ? [] : pmsOf(tables, b.type, b.mix ?? b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
     if (sector !== 'all' && sec !== sector) return;
     if (status === 'losing' && !(ok(it.profit) && it.profit < 0)) return;
     if (status === 'idle' && !(ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0)) return;
@@ -137,6 +140,10 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     t.all = all.map((m) => ({ id: m.id, name: m.name ?? m.id, art: methodArt(m), pm: methodIcon(m), needs: m.needs ?? [], needsText: m.needsText ?? '', order: m.order }));
     const counts = new Map();
     for (const x of t.items) if (x.method) counts.set(x.method, (counts.get(x.method) ?? 0) + 1);
+    const pc = new Map();   // V3 type row: each production method in use with its count; a dot when any building has a newly opened one
+    for (const x of t.items) for (const q of x.pms ?? []) { const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [] }; c.count++; for (const f of q.fresh) if (!c.fresh.some((y) => y.id === f.id)) c.fresh.push(f); pc.set(k, c); }
+    const G = ['technique', 'power', 'labour', 'secondary'];
+    t.pms = [...pc.values()].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group) || b.count - a.count);
     t.methods = [...counts].map(([mid, count]) => { const m = t.all.find((q) => q.id === mid); return { id: mid, name: m?.name ?? mid, art: m?.art ?? 'gear-run', pm: m?.pm ?? m?.art ?? 'gear-run', count }; });
     out.find((s) => s.id === t.sector).types.push(t);
   }
@@ -327,7 +334,7 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
     + `<span class="br-lv" data-explain="buse:${esc(it.id)}" title="levels built; staff filled"><b>${esc(lv(it.levels))}</b><span class="seg">${seg}</span></span>`
     + `<span class="br-own" title="owners">${owner}</span>`
     + `<button type="button" class="md sm" data-open-building="${esc(it.id)}" title="open the building page">${icon('menu', { size: 14, label: 'open' })}</button></div>`;
-  const body = `<div class="br-it-b"><div class="br-tiles">${methodTiles(t, it, known)}</div><div class="br-bars">`
+  const body = `<div class="br-it-b"><div class="br-tiles">${it.pms?.length ? pmPlates(it.pms, { size: 34, count: false }) : methodTiles(t, it, known)}</div><div class="br-bars">`
     + `<div class="bb blue" data-explain="bstaff:${esc(it.id)}" title="staff employed / needed"><i style="width:${(fill * 100).toFixed(1)}%"></i><b>${icon('worker', { size: 13 })}${esc(empTxt)}</b></div>`
     + `<div class="bb gold" data-explain="breserve:${esc(it.id)}" title="cash; the fill is the reserve share of 4 weeks of costs"><i style="width:${(reserve * 100).toFixed(1)}%"></i><b>${esc(ok(it.cash) ? money(it.cash) : '£ —')}${ok(it.reserve) ? ` <small>reserve ${esc(pct(it.reserve))}</small>` : ''}</b></div>`
     + `</div></div>`;
@@ -338,7 +345,7 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
 function typeRowHtml(t, { open = new Set(), state = null, known = null } = {}) {
   const isOpen = open.has(t.type);
   const range = t.pMin == null ? '<span class="na">—</span>' : t.pMin === t.pMax || t.n === 1 ? pfSpan(t.pMin) : `${pfSpan(t.pMin)}<span class="br-dash">–</span>${pfSpan(t.pMax)}`;
-  const ms = t.methods.map((m) => `<span class="br-mi" title="${esc(m.name)}: ${m.count} in use">${icon(m.pm ?? m.art, { size: 24, label: m.name })}<b>${m.count}</b></span>`).join('');
+  const ms = t.pms?.length ? pmPlates(t.pms, { size: 26 }) : t.methods.map((m) => `<span class="br-mi" title="${esc(m.name)}: ${m.count} in use">${icon(m.pm ?? m.art, { size: 24, label: m.name })}<b>${m.count}</b></span>`).join('');
   const sid = state == null ? undefined : t.items[0].sid;
   const isPlot = t.type === 'plots';
   const name = isPlot ? `<span class="br-name">${esc(t.name)}</span>` : plannerLink(t.type, t.domestic ? sid : undefined, false, t.name, {}, 'br-name');

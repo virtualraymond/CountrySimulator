@@ -66,7 +66,7 @@ test('building row and type row: the columns of the design, unfold line, escaped
   assert.doesNotMatch(buildingRow({ id: 'x', type: 't', levels: 1 }), BAD);
   assert.match(processLine(null), /^$/); assert.match(ownerBar(null), /—/); assert.match(meter(NaN, 'cash'), /—/);
   const t = typeRow({ id: 'textile_mill', name: 'Textile mill', levels: 43, building: 2, sites: 9, profitWeek: 5100, prodLo: 90, prodHi: 140, ratios: ratiosOf({ profitWeek: 5100, revenueWeek: 20000, inputsWeek: 9000, staff: 1200, typeAvg: 4e5 }), methods: [{ id: 'loom', name: 'Looms', count: 3 }] });
-  for (const re of [/43\+2/, /9 sites/, /£90–£140/, /Build/, /data-act="show"/, /data-act="pin"/, /data-open="planner"/]) assert.match(t, re);
+  for (const re of [/43\+2/, /£90<\/span> - <span class="tr-hi">£140/, /Build/, /data-act="show"/, /data-act="pin"/, /data-open="planner"/]) assert.match(t, re);
   assert.doesNotMatch(t, BAD); assert.doesNotMatch(typeRow({ id: 'a', name: 'A', buildable: false, levels: 1 }), /data-open="planner"/);
 });
 

@@ -14,12 +14,12 @@ import { icon } from '../kit/icons.js';
 import { money, num, ok, DASH, ARROW, kHeads } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
-import { buildingRow, typeRow, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
+import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE } from '../kit/ratios.js';
 import { siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
-export const UI = { q: '', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'flat', sel: new Set() };
+export const UI = { q: '', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set() };   // view: the Registry opens on Victoria 3's rows
 
 const OWNERS = [['all', 'Any owner'], ['private', 'Private'], ['state', 'State'], ['foreign', 'Foreign']];
 
@@ -42,7 +42,7 @@ const SITE_GET = {
 };
 const TYPE_GET = {
   name: (t) => t.name, levels: (t) => t.levels, profit: (t) => t.profitWeek, profitability: (t) => t.ratios?.profitability, profitabilityAll: (t) => t.ratios?.profitabilityAll,
-  productivity: (t) => t.ratios?.productivity ?? t.prodHi,
+  productivity: (t) => t.ratios?.productivity ?? t.prodHi, sector: (t) => SECTORS.findIndex((x) => x.id === t.sector),
 };
 export const sortSites = (sites, sort) => sortRows(sites, sort, SITE_GET);
 export const sortTypes = (types, sort) => sortRows(types, sort, TYPE_GET);
@@ -68,7 +68,7 @@ export function controlsHtml(present, f = UI, { registry = false } = {}) {
   const sectors = [['all', 'All sectors'], ...SECTORS.filter((s) => present.has(s.id)).map((s) => [s.id, s.name])];
   const status = [['all', 'Any status'], ...STATUS_IDS.map((k) => [k, STATUS[k]])];
   return `<div class="bl-tools"><label class="bl-search">${icon('search', { size: 14 })}<input type="search" data-bl="q" placeholder="Search type, state, owner…" value="${esc(f.q)}" aria-label="search buildings"></label>`
-    + (registry ? `<span class="bl-seg" role="group" aria-label="layout"><button type="button" data-bl-view="flat" class="${f.view === 'flat' ? 'on' : ''}">${icon('list', { size: 14 })}Flat</button><button type="button" data-bl-view="type" class="${f.view === 'type' ? 'on' : ''}">${icon('building', { size: 14 })}Grouped by type</button></span>` : '')
+    + (registry ? `<span class="bl-seg" role="group" aria-label="layout"><button type="button" data-bl-view="type" class="${f.view === 'type' ? 'on' : ''}">${icon('building', { size: 14 })}By type</button><button type="button" data-bl-view="flat" class="${f.view === 'flat' ? 'on' : ''}">${icon('list', { size: 14 })}Table</button></span>` : '')
     + `</div><div class="bl-filters">${sel('sector', f.sector, sectors, 'Sector')}${sel('status', f.status, status, 'Status')}${sel('owner', f.owner, OWNERS, 'Owner')}`
     + `${registry ? '<span class="bl-legend">Owner bar: <i class="ob-priv"></i>private <i class="ob-state"></i>state <i class="ob-for"></i>foreign · staff <i class="mt-staff"></i> · cash <i class="mt-cash"></i></span>' : ''}</div>`;
 }
@@ -77,28 +77,31 @@ const strip = (sort, cols) => `<div class="bl-strip" role="row">${cols.map(([k, 
   ? `<span class="${cls}" role="columnheader" ${sortAttrs('bl', k, sort, tip ?? label)}>${esc(label)}${sortMark(sort, k)}</span>`
   : `<span class="${cls}" role="columnheader">${esc(label)}</span>`)).join('')}</div>`;
 
-const PANEL_COLS = [['levels', 'Lv', 'c-lv', 'Levels'], ['name', 'Name', 'c-name', 'Name'], ['profit', 'Balance', 'c-n', BALANCE_TITLE + ' Hover a row for its revenue.'], ['profitability', 'Prof.', 'c-n', RATIO_COLS[0].title],
-  ['profitabilityAll', 'vs all', 'c-n', RATIO_COLS[1].title], ['productivity', 'Prod.', 'c-n', RATIO_COLS[2].title]];
+// Victoria 3's column strip: Name, Size, Building Type, Productivity (Balance stays a sort, at the end)
+const PANEL_COLS = [['name', 'Name', 'c-name', 'Name'], ['levels', 'Size', 'c-lv', 'Levels built'], ['sector', 'Building Type', 'c-n', 'Sector'],
+  ['productivity', 'Productivity', 'c-n', RATIO_COLS[2].title], ['profit', 'Balance', 'c-n', BALANCE_TITLE]];
 
-/** bandHtml(sector, types, ui, sites) -> one sector band: a header (click folds it) and its type rows; an open type shows its building rows. */
+/** typeGroupHtml(t, ui) -> a type row; unfolded, its per-state rows (Victoria 3: state, productivity, levels, owner, menu; then the
+ *  production-method plates, staff and cash). */
+export function typeGroupHtml(t, f = UI) {
+  const open = f.open.has(t.id);
+  const prods = t.items.map((s) => s.productivity).filter(ok), avgP = prods.length ? prods.reduce((a, x) => a + x, 0) / prods.length : null;
+  const sites = open ? sortSites(t.items, f.sort.key === 'sector' ? { key: 'levels', dir: -1 } : f.sort).map((s) => stateRow(s, { hi: ok(avgP) && ok(s.productivity) && t.items.length > 1 && s.productivity > avgP * 1.05 })).join('') : '';
+  return `<div class="tg${open ? ' tg-open' : ''}" data-tg="${esc(t.id)}" aria-expanded="${open}">${typeRow(t)}${open ? `<div class="tg-sites">${sites}</div>` : ''}</div>`;
+}
+
+/** bandHtml(sector, types, ui) -> one sector band (kept for callers; the panel itself is one flat list, as in Victoria 3). */
 export function bandHtml(sec, types, f = UI) {
   const shut = f.shut.has(sec.id), levels = types.reduce((a, t) => a + t.levels, 0), profit = types.reduce((a, t) => a + (t.profitWeek ?? 0), 0);
-  const rows = shut ? '' : types.map((t) => {
-    const open = f.open.has(t.id);
-    const sites = open ? sortSites(t.items, f.sort).map((s) => buildingRow(s, { open: f.rowsOpen.has(s.id) })).join('') : '';
-    return `<div class="tg${open ? ' tg-open' : ''}" data-tg="${esc(t.id)}" aria-expanded="${open}">${typeRow(t)}${open ? `<div class="tg-sites">${sites}</div>` : ''}</div>`;
-  }).join('');
+  const rows = shut ? '' : types.map((t) => typeGroupHtml(t, f)).join('');
   return `<section class="bl-band${shut ? ' shut' : ''}"><button type="button" class="bl-bh" data-bl-band="${esc(sec.id)}" aria-expanded="${!shut}"><span class="chev">${shut ? '›' : '⌄'}</span>${icon(sec.icon, { size: 18 })}<b>${esc(sec.name)}</b>`
     + `<small>${num(types.length)} type${types.length === 1 ? '' : 's'} · ${num(levels)} levels · <span class="${profit >= 0 ? 'rt-up' : 'rt-down'}">${profitText(profit)}/wk</span></small></button>${rows}</section>`;
 }
 
-/** listHtml(types, ui) -> the bands (sorted, filtered types already) or an empty note. */
+/** listHtml(types, ui) -> one flat sortable list of type rows, as Victoria 3's Buildings panel (no sector headers), or an empty note. */
 export function listHtml(types, f = UI) {
   if (!types.length) return `<p class="bl-empty">${icon('info', { size: 14 })}No building matches. Clear the search or a filter.</p>`;
-  return SECTORS.map((sec) => {
-    const ts = sortTypes(types.filter((t) => t.sector === sec.id), f.sort);
-    return ts.length ? bandHtml(sec, ts, f) : '';
-  }).join('');
+  return sortTypes(types, f.sort).map((t) => typeGroupHtml(t, f)).join('');
 }
 
 // ---- the Registry's flat table
@@ -130,7 +133,7 @@ export function registryRows(sites, f = UI) {
         state: `<button type="button" class="lnk" data-open="state" data-args="${esc(JSON.stringify({ state: s.stateId, tab: 'buildings' }))}">${esc(s.stateName)}</button>`,
         owner: `<span class="rg-o">${ownerBar(s.owner)}<small>${esc(ownerWords(s.owner))}</small></span>`,
         levels: `${num(s.levels)}${s.building > 0 ? ` <small class="br-bld" title="levels under construction">+${num(s.building)} ${icon('crane', { size: 11, label: 'building' })}</small>` : ''}`,
-        methods: `<span class="br-ms">${s.methods.map((m) => `<span class="br-m" title="${esc(m.name)}">${icon(m.icon, { size: 22, label: m.name })}</span>`).join('')}</span>`,
+        methods: s.pms?.length ? pmPlates(s.pms, { size: 22, count: false }) : `<span class="br-ms">${s.methods.map((m) => `<span class="br-m" title="${esc(m.name)}">${icon(m.icon, { size: 22, label: m.name })}</span>`).join('')}</span>`,
         staff: meter(s.staff, 'staff', 'staff filled'), cash: meter(s.cash, 'cash', 'cash held'),
         profit: ok(s.profitWeek) ? `<span class="${s.profitWeek >= 0 ? 'rt-up' : 'rt-down'}">${profitText(s.profitWeek)}</span>` : DASH,
         rev: c.revenue, ret: c.profitability, pw: c.profitabilityAll, prod: c.productivity,
