@@ -303,8 +303,8 @@ table.mk tr.mk-cat th { position: static; padding: 6px 0 1px; background: none; 
 .mk-tog small { font: 12px var(--serif); font-variant: normal; letter-spacing: 0; display: inline-flex; gap: 3px; align-items: center; }
 .mk-cnt { margin-left: auto; min-width: 26px; padding: 0 7px; border-radius: 9px; text-align: center; font: 600 12px var(--serif); color: #1c1407; text-shadow: none;
   background: radial-gradient(circle at 50% 30%, #f6e3a6, #c49a40 70%, #7d6128); box-shadow: 0 0 0 1px #000, inset 0 1px 0 #fff8; }
-table.mk tr.mk-row { background: linear-gradient(180deg, #3a5568 0%, #49565f 50%, #404b53 100%); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
-table.mk tr.mk-row:hover { background: linear-gradient(180deg, #46667c 0%, #34505f 50%, #49565f 100%); }
+table.mk tr.mk-row { background: linear-gradient(90deg, color-mix(in srgb, var(--gc, #6f6038) 30%, transparent) 0%, color-mix(in srgb, var(--gc, #6f6038) 14%, transparent) 38%, transparent 55%), var(--row); box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 0 1px 2px #000a; }
+table.mk tr.mk-row:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--gc, #6f6038) 34%, transparent) 0%, transparent 55%), var(--row-hi); }
 table.mk tr.mk-row td { padding: 3px 6px; vertical-align: middle; height: 44px; }
 table.mk tr.mk-row td:first-child { border-left: 4px solid var(--gc, #6f6038); border-radius: 2px 0 0 2px; padding-left: 2px; }
 table.mk tr.mk-row td:last-child { border-radius: 0 2px 2px 0; }
