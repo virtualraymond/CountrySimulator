@@ -50,7 +50,10 @@ export const startNations = {
     taxRate: { type: 'map', keys: TAX_KEYS, value: { type: 'number', min: 0 } },
     bands: { type: 'map', keys: BAND_KEYS, value: { type: 'number', min: 0 } },
     lines: { type: 'map', keys: LINE_KEYS, value: { type: 'number', min: 0 } },
-    repayPace: num0, repayKeep: num0 },
+    repayPace: num0, repayKeep: num0,
+    // tariff: the tariff law the Treasury desk left at the end of stage A (owner answer W2 (a) of 16 Dec 2026: its last
+    // surplus step lowers it one level); createWorld and initLaws load it over the nations row
+    tariff: { type: 'enum', values: ['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25'] } },
 };
 export const startFlows = {
   table: 'startFlows', required: false,

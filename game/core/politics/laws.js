@@ -122,7 +122,10 @@ function writeP13(world, n, lg, step) {
 export function initLaws(world, tables, P) {
   const info = lawInfo(tables), nN = world.dims.nNations;
   for (let n = 0; n < nN; n++) {
-    const given = tables.nations.rows[n].laws ?? {};
+    let given = tables.nations.rows[n].laws ?? {};
+    // owner answer W2 (a) of 16 Dec 2026: a frozen start's tariff law (startNations `tariff`, the stage A Treasury desk's) wins
+    const st = tables.startNations?.rows?.find((r) => r.id === tables.nations.rows[n].id);
+    if (st?.tariff != null) given = { ...given, tariff: st.tariff };
     for (let lg = 0; lg < NLG; lg++) {
       let step = -1;
       const id = given[LG_IDS[lg]];

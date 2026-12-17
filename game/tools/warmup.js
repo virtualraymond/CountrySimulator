@@ -74,6 +74,7 @@ import { LedgerError } from '../core/ledger.js';
 import { unmetStaple } from '../core/households.js';
 import { initFiscal } from '../core/fiscal/index.js';
 import { N_TAX, N_BAND, LINE, N_LINE, TAX_IDS, BAND_IDS, LINE_IDS } from '../core/fiscal/consts.js';
+import { TARIFF_LAW_IDS } from '../core/trade/tariffs.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -1087,7 +1088,7 @@ export function freeze(run) {
   for (let n = 0; n < nN; n++) {
     startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(world.nations.treasury[n]), traderCash: sig(world.trade.cash[n]), bankLoans: sig(loansN[n]),
       ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
-      ...budgetRow(world.fiscal, n) });
+      ...budgetRow(world.fiscal, n), ...tariffRow(world, tables, n) });
   }
   const flows = new Map();
   const endId = (x) => (isRegionEnd(x) ? tables.overseas_regions.rows[regionOf(x)].id : sid(x));
@@ -1126,6 +1127,18 @@ export function budgetRow(F, n) {
   return { taxOn, taxRate, bands, lines, repayPace: sig(F.pace[n]), repayKeep: sig(F.keep[n]) };
 }
 
+/**
+ * tariffRow(world, tables, n) -> { tariff: law id } of nation n at the end of stage A (owner answer W2 (a) of 16 Dec 2026:
+ * the Treasury desk's last surplus step lowers the tariff law, so the law it left is part of the stage A budget and is
+ * written into the start; createWorld / initLaws load it over the nations row). {} for a nation with no tariff law
+ * (the unclaimed lands).
+ */
+export function tariffRow(world, tables, n) {
+  const row = tables.nations.rows[n];
+  if ((row.laws?.tariff ?? row.tariff) == null || !world.nations.tariffLevel) return {};
+  return { tariff: TARIFF_LAW_IDS[world.nations.tariffLevel[n]] };
+}
+
 /** reloadCheck(tablesWithStart, frozen) -> mismatches (createWorld from the written tables vs the frozen rows, 6 s.f.). */
 export function reloadCheck(tables, frozen) {
   const w = createWorld(tables), out = [];
@@ -1158,6 +1171,7 @@ export function reloadCheck(tables, frozen) {
   frozen.startNations.forEach((r, n) => {
     if (!close(w.nations.ownersCash[n], r.ownersCash) || !close(w.nations.treasury[n], r.treasury) || !close(w.trade.cash[n], r.traderCash)) out.push(`nation ${r.id}: cash`);
     if (!close(w.nations.debt[n], r.debt ?? 0)) out.push(`nation ${r.id}: debt`);
+    if (r.tariff != null && TARIFF_LAW_IDS[w.nations.tariffLevel[n]] !== r.tariff) out.push(`nation ${r.id}: tariff`);   // W2 (a)
   });
   // owner answer A of 16 Dec 2026: the start budget (taxes, bands, line levels, repayment) is loaded by initFiscal
   initFiscal(w, tables);

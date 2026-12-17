@@ -11,6 +11,7 @@
 // the column and comes back to the tech's right side, so an edge never ends left of where it starts.
 //
 //   chainOf(rows, id) -> { back: Set, fwd: Set }   every need behind id and every tech that needs it (hover light)
+//   edgeCurve(points) -> SVG path d (the screen draws edges as smooth bronze curves between the routed end points)
 
 export const DECADES = Object.freeze([1836, 1846, 1856, 1866, 1876, 1888]);
 export const LANES = Object.freeze(['P', 'T', 'S']);
@@ -128,6 +129,22 @@ export function techStates({ rows, simIds = [], tech = null, me = 0, studying = 
     out.set(r.id, { state, queued: q, ahead, rivals });
   }
   return out;
+}
+
+/**
+ * edgeCurve(points) -> SVG path `d`: a smooth cubic bezier between an edge's first and last point (the drawn line;
+ * the orthogonal `points` stay the layout's routing record). A same-decade edge (ends on the tech's right side) bows
+ * out to the right and comes back.
+ */
+export function edgeCurve(points) {
+  const [x1, y1] = points[0], [x2, y2] = points[points.length - 1];
+  const f = (v) => Math.round(v * 10) / 10;
+  if (x2 > x1 + 4) {
+    const dx = Math.max(24, (x2 - x1) * 0.5);
+    return `M${f(x1)} ${f(y1)}C${f(x1 + dx)} ${f(y1)} ${f(x2 - dx)} ${f(y2)} ${f(x2)} ${f(y2)}`;
+  }
+  const bow = 30 + Math.abs(y2 - y1) * 0.18;
+  return `M${f(x1)} ${f(y1)}C${f(x1 + bow)} ${f(y1)} ${f(x2 + bow)} ${f(y2)} ${f(x2)} ${f(y2)}`;
 }
 
 /** overlaps(nodes) -> pairs of node ids whose boxes intersect (the acceptance test wants none). */

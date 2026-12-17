@@ -227,10 +227,14 @@ export function ownersDraw(ctx) {
   if (!own.length) return;
   const hs = new Float64Array(world.dims.nNations);
   for (let s = 0; s < nat.length; s++) for (const p of own) hs[nat[s]] += H.heads[s * nP + p];
+  // REVIEW-MONEY-FLOW fix (16 Dec 2026): I_n is read ONCE per nation from the pool before this week's draws (s.7); it
+  // was read per state from what the earlier states had left, so a nation's later states drew a little less
+  const In0 = new Float64Array(world.dims.nNations);
+  for (let n = 0; n < In0.length; n++) In0[n] = OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]);
   for (let s = 0; s < nat.length; s++) {
     const n = nat[s];
     if (!(hs[n] > 0)) continue;
-    const In = OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]);
+    const In = In0[n];
     for (const p of own) {
       const g = s * nP + p, Ig = In * H.heads[g] / hs[n];
       lab.ownI[g] = Ig;

@@ -65,9 +65,10 @@ test('nations: laws, own-currency treasury, pars, the unclaimed pseudo-nation (s
   assert.equal(u.banking, 'banking.no_banking');
   assert.equal(u.laws.tariff, null);
   assert.equal(tables.states.rows.filter((s) => s.nation === 'unclaimed').length, 3);
-  const rosen = row(tables.states, 'rosen');                            // Q10: Cottagers and Hands only, pop kept
-  assert.deepEqual(Object.entries(rosen.people).filter(([, k]) => k > 0).map(([p]) => p).sort(), ['cottagers', 'hands']);
-  assert.equal(rosen.people.cottagers + rosen.people.hands, 808);
+  const rosen = row(tables.states, 'rosen');                            // Q10: Cottagers and Hands, pop kept; W1 (c): a few owners
+  assert.deepEqual(Object.entries(rosen.people).filter(([, k]) => k > 0).map(([p]) => p).sort(), ['cottagers', 'gentry', 'hands', 'proprietors']);
+  assert.deepEqual([rosen.people.proprietors, rosen.people.gentry], [Math.round(808 * 0.0127), Math.round(808 * 0.0133)]);
+  assert.equal(rosen.people.cottagers + rosen.people.hands + rosen.people.proprietors + rosen.people.gentry, 808);
   assert.ok(createWorld(tables).dims.nNations === 10);                // every state's nation resolves
 });
 

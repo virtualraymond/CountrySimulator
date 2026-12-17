@@ -7,12 +7,15 @@
 //   priceCell(price, last, { explain })              price + neutral ▲/▼ week change (prices: neutral tone, UI 0.1)
 //   flagChip(b, { service })                         band[s,g] +1 -> lid "short" (ceiling); -1 -> pallet "glut" (floor)
 //   comingChip(x, { explain, mark })                 nComing: −1 new good; > mark (3%) -> red ▼ crane "+x% coming"
+//   vsBase(price, base, { explain })                 price ÷ base as a coloured signed % with arrow (green cheap / red dear)
+//   baseGauge(price, base)                           small "barrel" gauge: 0.5× .. 2× of base (log), base tick, marker
+//   KIT_CSS                                          styles for vsBase / baseGauge / balanceBar (screens inject it)
 //   goodName(tables, gid) / stateName(tables, sid)   static labels (R1)
 
 import { esc } from './html.js';
 import { icon } from './icons.js';
-import { value, delta, chip } from './chips.js';
-import { pct, ok, ARROW } from './fmt.js';
+import { value, chip } from './chips.js';
+import { pct, ok, ARROW, DASH, move } from './fmt.js';
 
 /** INVEST.DEMAND_GROWTH (core/finance/investment.js): demand growth expected over a build (s.8 T5, s.13 item 15). */
 export const DEMAND_GROWTH = 0.03;
@@ -20,11 +23,63 @@ export const DEMAND_GROWTH = 0.03;
 export const priceId = (sid, gid) => `price:${sid}:${gid}`;
 export const spriceId = (sid, kid) => `sprice:${sid}:${kid}`;
 
+/** weekMove(price, last) -> the week's change, coloured by direction (dearer: --px-high, cheaper: --px-low) with ▲ / ▼. */
+export function weekMove(price, last) {
+  const m = move(price, last);
+  if (m.ratio == null) return `<span class="dl tn tn-neutral">${DASH}</span>`;
+  if (m.arrow === '±') return `<span class="dl tn tn-neutral"><b class="ar">±</b>0</span>`;
+  return `<span class="dl ${m.ratio > 0 ? 'px-high' : 'px-low'}" title="change since last week"><b class="ar">${esc(m.arrow)}</b>${esc(m.text)}</span>`;
+}
+
 /** priceCell(price, last, { explain }) -> price with the coin icon and its Explain id, then the week's change. */
 export function priceCell(price, last = null, { explain = null } = {}) {
   const v = value(price, 'money', { explain });
-  return ok(last) && ok(price) ? `${v} ${delta(price, last)}` : v;
+  return ok(last) && ok(price) ? `${v} ${weekMove(price, last)}` : v;
 }
+
+const baseTone = (r) => (r < 0.75 ? 'cheap' : r < 0.99 ? 'low' : r <= 1.01 ? 'normal' : r < 1.3 ? 'high' : 'dear');
+
+/** vsBase(price, base) -> '▼ −20%' green (below base) / '▲ +35%' red (above base); '±0' grey at base; '' if absent. */
+export function vsBase(price, base, { explain = null, title = 'against the base price' } = {}) {
+  if (!ok(price) || !ok(base) || base <= 0) return '';
+  const r = price / base, k = baseTone(r), d = r - 1;
+  const txt = k === 'normal' ? '±0%' : `${d > 0 ? '+' : '−'}${pct(Math.abs(d))}`;
+  const ar = k === 'normal' ? '·' : d > 0 ? ARROW.up : ARROW.down;
+  return `<span class="vb px-${k}" title="${esc(title)}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''}><b class="ar">${ar}</b>${esc(txt)}</span>`;
+}
+
+/** baseGauge(price, base) -> a small barrel gauge: log scale 0.5× .. 2× of base, centre tick = base, filled to the price. */
+export function baseGauge(price, base, { width = 70 } = {}) {
+  if (!ok(price) || !ok(base) || base <= 0) return '';
+  const r = Math.max(0.5, Math.min(2, price / base));
+  const x = (Math.log2(r) + 1) / 2 * 100;   // 0.5 -> 0, 1 -> 50, 2 -> 100
+  const k = baseTone(price / base);
+  const lo = Math.min(50, x), w = Math.abs(x - 50);
+  return `<span class="bg-g" style="width:${width}px" role="img" aria-label="price ${esc(pct(price / base))} of base"><i class="bg-f bgf-${k}" style="left:${lo.toFixed(1)}%;width:${w.toFixed(1)}%"></i><s></s><b style="left:${x.toFixed(1)}%"></b></span>`;
+}
+
+/** Styles for the kit pieces above and bar.js balanceBar (theme.css belongs to the shell; screens inject this once). */
+export const KIT_CSS = `
+.vb { display: inline-flex; gap: 2px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; text-shadow: 0 1px 1px #000; }
+.vb.px-cheap, .dl.px-low, .vb.px-low { color: var(--px-cheap); } .vb.px-dear, .vb.px-high, .dl.px-high { color: var(--px-dear); } .vb.px-normal { color: var(--px-norm); }
+.vb.px-low { color: var(--px-low); } .vb.px-high { color: var(--px-high); }
+.bg-g { position: relative; display: inline-block; height: 9px; border-radius: 5px; vertical-align: middle; overflow: hidden;
+  background: linear-gradient(180deg, #0b1116, #1f2a31 60%, #0e151a); border: 1px solid #6f6038aa; box-shadow: inset 0 1px 2px #000c, 0 1px 0 #ffffff12; }
+.bg-g .bg-f { position: absolute; top: 0; bottom: 0; }
+.bgf-cheap, .bgf-low { background: linear-gradient(180deg, #9fe88f, #3f9a45); } .bgf-high, .bgf-dear { background: linear-gradient(180deg, #ff9a86, #b23a28); } .bgf-normal { background: #b3ab98; }
+.bg-g s { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--gold-hi); text-decoration: none; }
+.bg-g b { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 3px #000; border-radius: 1px; }
+.bal { display: inline-grid; grid-template-columns: auto; justify-items: center; gap: 1px; }
+.bal-bar { position: relative; display: block; height: 12px; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(180deg, #0b1116, #1d282f 60%, #0e151a); border: 1px solid #6f6038aa; box-shadow: inset 0 1px 3px #000d, 0 1px 0 #ffffff12; }
+.bal-bar i { position: absolute; top: 1px; bottom: 1px; }
+.bal-bar i.sur { left: 50%; border-radius: 0 5px 5px 0; background: linear-gradient(180deg, #a6ee95, #4fa84f 55%, #2c6e30); }
+.bal-bar i.sho { right: 50%; border-radius: 5px 0 0 5px; background: linear-gradient(180deg, #ffa08c, #c8452f 55%, #7c2114); }
+.bal-bar s { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--gold); text-decoration: none; box-shadow: 0 0 2px #000; }
+.bal-n { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; gap: 3px; align-items: center; text-shadow: 0 1px 1px #000; }
+.bal-n.sur { color: var(--pos); } .bal-n.sho { color: var(--neg); } .bal-n.even { color: var(--neutral); }
+.bal.na { color: var(--dim); }
+`;
 
 /** flagChip(b) -> ceiling / floor flag of a market (band array: +1 ceiling, −1 floor, 0 none -> ''). */
 export function flagChip(b, { service = false } = {}) {

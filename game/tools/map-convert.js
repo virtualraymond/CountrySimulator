@@ -68,8 +68,17 @@ export const SEED = { HH_MONTHS: 2.5, OWNER_MONTHS: 6, WORK_SHARE: 0.5, WAGE_ANC
 export const SILVER_RATIO = 15.5;
 /** The unclaimed pseudo-nation (issue D2). */
 export const UNCLAIMED = 'unclaimed';
-/** INDEX Q10 (decided): unclaimed states hold Cottagers and Hands only; farm people -> Cottagers, town people -> Hands. */
+/** INDEX Q10 (decided): unclaimed states hold Cottagers and Hands (farm people -> Cottagers, town people -> Hands), plus
+ * the few owners of answer W1 (c) below. */
 const FARM_SIDE = new Set(['cottagers', 'farmhands', 'gentry']);
+/**
+ * Owner answer W1 (c) of 16 Dec 2026: the unclaimed lands also get a few owner-class people, so `households.ownersDraw`
+ * spends their owners' pool as elsewhere. Sized like a poor nation's share: the rural states of Yorsevholm (the lowest
+ * seed wage bill per head, 1.17 a month): Proprietors 1.27%, Gentry 1.33% of the state's people (heads rounded), Gentry
+ * taken from the Cottagers (farm side), Proprietors from the Hands (town side); the state's people total is kept.
+ */
+export const UNCLAIMED_OWNERS = Object.freeze({ proprietors: 0.0127, gentry: 0.0133 });
+const OWNER_FROM = Object.freeze({ proprietors: 'hands', gentry: 'cottagers' });
 
 const terrainRank = (row) => (typeof row.roadFactor === 'number' ? row.roadFactor : 1);
 
@@ -182,6 +191,11 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
         let farm = 0, town = 0;
         for (const [p, k] of Object.entries(people)) { if (FARM_SIDE.has(p)) farm += k; else town += k; people[p] = 0; }
         people.cottagers = farm; people.hands = town;
+        const tot = farm + town;                       // W1 (c): a few owners, taken from the farm / town side
+        for (const [p, sh] of Object.entries(UNCLAIMED_OWNERS)) {
+          const k = Math.min(people[OWNER_FROM[p]], Math.round(tot * sh));
+          people[p] = k; people[OWNER_FROM[p]] -= k;
+        }
       }
       s.people = people;
     }

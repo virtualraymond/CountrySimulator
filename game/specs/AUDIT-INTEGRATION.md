@@ -182,3 +182,13 @@ spends (details and numbers in `WARMUP-REPORT.md`, last section):
 - **Not code bugs** against an agreed rule. They are model questions W1 and W2, with options and a recommendation in
   the report: W1 (c) give the unclaimed lands a few Proprietors; W2 (a) the desk's last surplus step lowers the tariff
   law.
+
+**ANSWERED 16 Dec 2026: W1 (c), W2 (a); coded, one test each (`tests/warmup-confirm.test.js` `ANSWER W1 (c) ...`,
+`ANSWER W2 (a) ...`; details in the P10-employment owner block):**
+
+- **W1 (c)**: each unclaimed state has Proprietors 1.27% and Gentry 1.33% of its people (Yorsevholm's rural share; taken
+  from the Hands / Cottagers), in `states.json` (warm-up seed), `startHouseholds.json` and the converter, so
+  `households.ownersDraw` draws their pool and they spend it like owners elsewhere.
+- **W2 (a)**: the Treasury desk's surplus step 3c (`treasury.tariffStep`): every tax at its minimum and lines 0-7 full,
+  the tariff law goes down one level (`setTariff`, works with politics off), in stage A and the game; the law left by
+  stage A is frozen into startNations `tariff` (reload check; `createWorld` / `initLaws` load it).

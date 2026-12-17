@@ -3,6 +3,8 @@
 //   supplyDemand(supply, demand) -> two-tone bar: supply (pallet) against demand (basket), with the words
 //   capacityBar(capacity, built) -> capacity with the lost part (built − capacity) hatched and "−x%"
 //   pctBar(v, { max = 1, kind = 'neutral', marks = [] }) -> simple bar 0..max (tone needs its own pair outside)
+//   balanceBar(supply, demand, { width }) -> diverging bar from a centre line: surplus (offered − wanted) green to the
+//     right, shortage red to the left, length = |gap| ÷ max(offered, wanted); signed number under it (styles: pricetip KIT_CSS)
 
 import { icon } from './icons.js';
 import { DASH, num, pct, ok, MINUS } from './fmt.js';
@@ -27,4 +29,17 @@ export function pctBar(v, { max = 1, marks = [] } = {}) {
   if (!ok(v)) return `<span class="pb na">${DASH}</span>`;
   const w = Math.max(0, Math.min(100, (v / max) * 100));
   return `<span class="pb"><i style="width:${w.toFixed(1)}%"></i>${marks.map((m) => `<s style="left:${Math.min(100, m / max * 100).toFixed(1)}%"></s>`).join('')}</span>`;
+}
+
+export function balanceBar(supply, demand, { width = 120 } = {}) {
+  if (!ok(supply) || !ok(demand)) return `<span class="bal na">${DASH}</span>`;
+  const gap = supply - demand, top = Math.max(supply, demand, 1e-9);
+  const w = Math.min(50, Math.abs(gap) / top * 50);
+  const even = num(Math.abs(gap)) === num(0);
+  const k = even ? 'even' : gap > 0 ? 'sur' : 'sho';
+  const word = even ? 'balanced' : gap > 0 ? 'surplus' : 'shortage';
+  const ic = even ? 'scales' : gap > 0 ? 'pallet' : 'basket';
+  return `<span class="bal" role="img" aria-label="${word}: offered ${num(supply)} against wanted ${num(demand)}" title="offered ${num(supply)} · wanted ${num(demand)}">`
+    + `<span class="bal-bar" style="width:${width}px">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span>`
+    + `<span class="bal-n ${k}">${icon(ic, { size: 12, label: word })}${even ? '±0' : `${gap > 0 ? '+' : MINUS}${num(Math.abs(gap))}`}</span></span>`;
 }

@@ -408,3 +408,20 @@ Neither is a code bug against an agreed rule, so neither is fixed.
     - (b) cash above the band's top returns to the households as relief / a rebate (stage A stand-in only);
     - (c) let surplus step 5 (loans abroad) or the works programme run in stage A.
   - **Recommend (a)**: tariff revenue is a tax, and a lower tariff also cuts the over-pricing of imports. It needs the law change without politics in stage A.
+
+## Confirmation run 2 (16 Dec 2026, after W1 (c), W2 (a) and the money-flow review's 2 fixes): not converged
+
+One run of `node tools/warmup.js` (60 years, exit 1, stage B not reached, nothing written; the tool's full report of this run was kept outside the repo, this file keeps the earlier rounds). No rule was patched and nothing tuned.
+
+Year 60: unemployment 8.3% (limit 8%), 10 states over 12% (wenverith 71.6%, ethay 67.4%, alverane 52.4%, jorholm 34.1%, osgarane 33.9%, isranith 29.4%), mothballed 8.3%, T7 17.8% (limit 10%), T1 9 pairs, T3/T5/T6 pass, PI 0.87, rescale guard never acted. Better than run 1 (12.0% jobless, 18 states, 21.8% mothballed), but not passing and turning worse after year 52 (jobless 7.0% to 8.3%, reserve under half 9.3% to 17.8%, mothballed 3.5% to 8.3%).
+
+**Mechanism: W1 is closed, W2 only partly; the money still leaves six nations' private economies.**
+- **W1 closed:** the unclaimed lands' owners' pool ends at 24,040 (run 1: 195,263).
+- **W2 partly:** treasuries end at 136,411 in total in the six in surplus (run 1: about 252,000) and still gain about 7,100 a year: Ranova +2,917 (taxes 3,096, spending 179), Roslunsund +1,511 (2,355 / 845), Wensolmark +627 (717 / 90), Rosrosmark +617 (713 / 96; treasury 52,469), Yorsevholm +584, Joror +350, Cascoren +292, Tirholm +186. Spending is 4-15% of taxes in six nations. That is the review's Q1: revenue the desk cannot cut after the last tariff step (duties, the income tax's minimum band, licence fees, profit and income taxes adopted in surplus). The tool does not print the tariff level or revenue by tax, so the split between them is not measured.
+- **Owners' pools:** six of ten end at 0 (Yorsevholm, Wensolmark, Ulith, Rosrosmark, Cascoren, Tirholm), while Joror's pool is 197,929 (run 1: 20,266), Ranova 80,386 (23,568) and Roslunsund 26,623 (0). The money freed from the unclaimed lands ended in two nations' owners' pools, not in the six empty ones. The draw is proportional, so those two pools are not sinks by rule; but no rule moves money back to a nation whose pool is empty (stage A has no currency stage, banks or loans abroad), so the six nations' losses go uncovered and are force-mothballed, as in run 1.
+- **Yorsevholm's treasury is -20,096 with no bond debt:** its owners' pool, the only bond buyer in stage A, is at 0, so the deficit was carried as negative treasury cash, not as bonds.
+
+**Model questions (not picked):**
+- **Q1 (from REVIEW-MONEY-FLOW.md) is now measured to bind:** recommend (a) + (b) as the review does (the desk cuts duties; profit and income taxes are adopted only outside a surplus and can be switched off).
+- **N1. Money moving between nations' owners' pools in stage A.** Options: (a) run the currency stage in stage A so a deficit nation's rate falls; (b) a surplus pool lends to empty pools abroad (loans abroad between owners' pools, stage A stand-in for the banks); (c) accept it and report the per-nation pools and trade balances. Recommend (a): one rule for stage A and the game. The next report should print each nation's owners' pool by year, its trade balance, tariff level and revenue by tax, to confirm the route before the pick.
+- **N2. A deficit when the owners' pool is empty (Yorsevholm).** Options: (a) spending capped at revenue while no bond can be sold (the unclaimed lands' rule); (b) carry the negative treasury, as now. Recommend (a).

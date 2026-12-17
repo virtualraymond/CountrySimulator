@@ -35,28 +35,39 @@ function pickSources() {
   return [tablesUrl, `maps/${map}/`];
 }
 
+/** Panel sizes (V3-style frame): screens open as a framed panel over the map; a few need the whole width. */
+const PANEL_SIZE = Object.freeze({ techtree: 'full', paths: 'full', verdict: 'wide', market: 'wide', trade: 'wide', money: 'wide', gazette: 'wide', log: 'wide', title: 'full', setup: 'full' });
+
 function shellHtml() {
   const groups = [];
-  for (const s of SCREENS) if (s.slot === 'main' && s.nav !== false) {
+  for (const s of SCREENS) if (s.slot === 'main' && s.nav !== false && s.id !== 'map') {
     if (!groups.includes(s.group)) groups.push(s.group);
   }
-  const nav = groups.map((g) => `<div class="grp">${esc(g)}</div>` + SCREENS.filter((s) => s.slot === 'main' && s.nav !== false && s.group === g)
-    .map((s) => `<button type="button" data-open="${esc(s.id)}">${icon(s.icon)}${esc(s.name)}</button>`).join('')).join('');
-  return `<header id="topbar">
-      <span class="brand">${icon('title', { label: 'Ledger of Nations' })}Ledger of Nations</span>
-      <span id="date" class="num">${icon('calendar')}<span id="datetext">—</span></span>
-      <span id="speed" role="group" aria-label="speed">
-        <button type="button" data-speed="0" title="pause (Space)">${icon('pause')}<span class="sr">pause</span></button>
-        ${SPEEDS.map((v, i) => `<button type="button" data-speed="${v}" title="${v === 'max' ? 'top speed' : `${v} weeks a second`}">${icon('play')}${i + 1}</button>`).join('')}
-        <button type="button" data-step="1" title="one week">${icon('step')}1 wk</button>
-      </span>
-      <span id="runstate" class="chip tn tn-neutral">${icon('pause')}paused</span>
+  const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"></div>` + SCREENS.filter((s) => s.slot === 'main' && s.nav !== false && s.group === g && s.id !== 'map')
+    .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${icon(s.icon, { size: 22 })}<span class="rail-tip">${esc(s.name)}</span></button>`).join('')).join('');
+  return `<div id="world"></div>
+    <header id="topbar">
+      <button type="button" class="tb-crest" data-open="state" title="Your nation">${icon('crown', { size: 30 })}</button>
       <div class="slot" id="slot-topbar"></div>
-      <button type="button" id="help" title="help (? or H)">${icon('help')}</button>
+      <div class="clock">
+        <div class="clock-d"><span id="date" class="num">${icon('calendar', { size: 14 })}<span id="datetext">—</span></span>
+          <span id="runstate" class="chip tn tn-neutral">${icon('pause')}paused</span></div>
+        <span id="speed" role="group" aria-label="speed">
+          <button type="button" class="spd-p" data-speed="0" title="pause (Space)">${icon('pause', { size: 15 })}<span class="sr">pause</span></button>
+          ${SPEEDS.map((v, i) => `<button type="button" class="spd-n" data-speed="${v}" title="${v === 'max' ? 'top speed' : `${v} weeks a second`}"><span class="pip"></span><span class="sr">${i + 1}</span></button>`).join('')}
+          <button type="button" class="spd-s" data-step="1" title="one week">${icon('step', { size: 14 })}<span class="sr">1 wk</span></button>
+        </span>
+        <button type="button" id="help" class="spd-s" title="help (? or H)">${icon('help', { size: 14 })}</button>
+      </div>
     </header>
-    <div id="alerts"><div id="slot-alerts"></div></div>
-    <nav id="nav" aria-label="screens">${nav}</nav>
-    <main id="screen" tabindex="-1"></main>
+    <nav id="nav" aria-label="screens"><button type="button" class="rail-b rail-map" data-open="map" title="Map" aria-label="Map">${icon('map', { size: 22 })}<span class="rail-tip">Map</span></button>${nav}</nav>
+    <section id="panel" hidden>
+      <div class="pn-head"><button type="button" class="pn-btn" data-back title="back">${icon('back', { size: 18 })}</button>
+        <h1 class="pn-title"><span id="pn-ic"></span><span id="pn-name"></span></h1>
+        <button type="button" class="pn-btn" data-close title="close (Escape)">${icon('close', { size: 18 })}</button></div>
+      <main id="screen" tabindex="-1"></main>
+    </section>
+    <aside id="outliner"><div class="ol-h">${icon('alert', { size: 14 })}Outliner</div><div id="alerts"><div id="slot-alerts"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
@@ -110,20 +121,60 @@ async function boot() {
     get speed() { return speed; },
   };
 
-  async function open(screenId, args = {}) {
+  let worldMod = null;
+  const history = [];
+  function closePanel() {
+    if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
+    current = null;
+    $('#panel').hidden = true;
+    $('#screen').innerHTML = '';
+    for (const b of document.querySelectorAll('#nav [data-open]')) b.classList.toggle('on', b.dataset.open === 'map');
+    bus.emit('open', { screen: 'map', tab: null });
+  }
+  async function open(screenId, args = {}, { back = false } = {}) {
     const def = screenById(screenId);
     if (!def || def.slot !== 'main') { console.warn(`open: no screen "${screenId}"`); return; }
+    if (screenId === 'map') {
+      closePanel();
+      if (worldMod && (args.overlay || args.good || args.ref)) {   // a map link with an overlay: remount the world map on it
+        try { worldMod.unmount(); } catch (e) { console.error(e); }
+        worldMod.mount($('#world'), { ...ctx, args });
+        if (store.snap) worldMod.update(store.snap, { ...ctx, args });
+      }
+      return;
+    }
     if (current?.def.id === screenId && JSON.stringify(current.args) === JSON.stringify(args)) return;
+    if (current && !back) { history.push({ id: current.def.id, args: current.args }); if (history.length > 20) history.shift(); }
     if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
+    const panel = $('#panel');
+    panel.hidden = false;
+    panel.dataset.size = PANEL_SIZE[screenId] ?? 'std';
+    panel.dataset.screen = screenId;
+    $('#pn-ic').innerHTML = icon(def.icon, { size: 26 });
+    $('#pn-name').textContent = def.name;
     const el = $('#screen');
     el.innerHTML = '';
+    el.scrollTop = 0;
     const mod = await def.load();
     current = { def, mod, args };
     mod.mount(el, { ...ctx, args });
     if (store.snap) mod.update(store.snap, { ...ctx, args });
+    hideDupTitle();
     for (const b of document.querySelectorAll('#nav [data-open]')) b.classList.toggle('on', b.dataset.open === screenId);
     if (args.state != null) selState = typeof args.state === 'number' ? args.state : store.idx('states', args.state);
     bus.emit('open', { screen: screenId, tab: args.tab ?? null });
+  }
+  // the panel cartouche already names the screen: hide a screen's own heading when it only repeats that name
+  function hideDupTitle() {
+    if (!current) return;
+    const name = current.def.name.trim().toLowerCase();
+    for (const h of document.querySelectorAll('#screen h1, #screen h2')) {
+      if (h.textContent.trim().toLowerCase() === name) { h.classList.add('dup-title'); break; }
+    }
+  }
+  function goBack() {
+    const h = history.pop();
+    if (h) open(h.id, h.args, { back: true }); else closePanel();
   }
 
   async function mountSlots() {
@@ -143,7 +194,9 @@ async function boot() {
     const snap = store.snap;
     $('#datetext').textContent = dateText(snap.date);
     for (const mod of slots.values()) { try { mod.update(snap, ctx); } catch (e) { console.error(e); } }
+    if (worldMod) { try { worldMod.update(snap, ctx); } catch (e) { console.error(e); } }
     if (current) { try { current.mod.update(snap, { ...ctx, args: current.args }); } catch (e) { console.error(e); } }
+    hideDupTitle();
   }
   // seam-1: a background pane never fires requestAnimationFrame, so a timer draws too (whichever comes first)
   const drawDue = () => { if (pending) draw(); };
@@ -152,7 +205,12 @@ async function boot() {
   function setSpeed(v) {
     speed = v;
     if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v); }
-    for (const b of document.querySelectorAll('#speed [data-speed]')) b.classList.toggle('on', String(b.dataset.speed) === String(v));
+    const si = SPEEDS.indexOf(v);
+    for (const b of document.querySelectorAll('#speed [data-speed]')) {
+      b.classList.toggle('on', String(b.dataset.speed) === String(v));
+      const bi = SPEEDS.indexOf(b.dataset.speed === 'max' ? 'max' : Number(b.dataset.speed));
+      b.classList.toggle('lit', v !== 0 && bi >= 0 && bi < si);
+    }
     const rs = $('#runstate');
     rs.className = `chip tn ${v === 0 ? 'tn-neutral' : 'tn-info'}`;
     rs.innerHTML = v === 0 ? `${icon('pause')}paused` : `${icon('play')}${v === 'max' ? 'top speed' : `${v} wk/s`}`;
@@ -171,6 +229,8 @@ async function boot() {
   });
 
   app.addEventListener('click', (e) => {
+    if (e.target.closest('#panel [data-close]')) { closePanel(); return; }
+    if (e.target.closest('#panel [data-back]')) { goBack(); return; }
     const o = e.target.closest('[data-open]');
     if (o) { open(o.dataset.open, o.dataset.args ? JSON.parse(o.dataset.args) : {}); return; }
     const sp = e.target.closest('[data-speed]');
@@ -195,7 +255,7 @@ async function boot() {
       if (tag === 'BUTTON' || e.target?.getAttribute?.('role') === 'button' || e.target?.dataset?.explain) return;   // Space on a focused item opens it
       e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0);
     } else if (k === 'Escape') {
-      if (!closeTop()) { const d = $('#drawer'); if (!d.hidden) d.hidden = true; }
+      if (!closeTop()) { const d = $('#drawer'); if (!d.hidden) d.hidden = true; else if (current) closePanel(); }
     } else if (k === '?' || k === 'h' || k === 'H') {
       openDialog({ title: 'Keys and help', icon: 'help', body: HELP, actions: [{ label: 'Close', icon: 'check' }] });
     } else if (k === 'v' || k === 'V') {
@@ -215,9 +275,11 @@ async function boot() {
 
   store.ready(sim.ready);
   await mountSlots();
-  await open(params.get('screen') || 'map');
+  { const mapDef = screenById('map'); worldMod = await mapDef.load(); worldMod.mount($('#world'), { ...ctx, args: {} }); }
+  const first = params.get('screen') || 'map';
+  if (first === 'map') closePanel(); else await open(first);
   draw();
-  window.__lon = { sim, store, bus, ctx, open, SCREENS };
+  window.__lon = { sim, store, bus, ctx, open, closePanel, SCREENS };
 
   if (params.get('selfcheck') === '1') {
     const weeks = Math.max(0, Number(params.get('weeks')) || 0);

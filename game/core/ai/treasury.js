@@ -15,6 +15,7 @@ import { NG, TAX_STANCE } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
 import { lendStep } from './gaps.js';
+import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
 export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
@@ -253,7 +254,8 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
  *   can be cut and no line raised (step 3b); the deficit order stops once the gap at the current rates, currentRevenue, is closed.)
  *   surplus (13 weeks above 1.5 x hi, Q6): (1) repay_now { cash - hi } if in debt; (2) cut the most hated tax 1 point;
  *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap; (3b) no hated
- *   tax to cut and no line to raise: cut the tax with the highest rate 1 point (fiscal N2 (b), 16 Dec 2026);
+ *   tax to cut and no line to raise: cut the tax with the highest rate 1 point (fiscal N2 (b), 16 Dec 2026); (3c) every
+ *   tax at its minimum and lines 0-7 full: lower the tariff law one level (tariffStep; owner answer W2 (a), 16 Dec 2026);
  *   (4) fund Works: the Works desk's state_build at its 0.8 bar; (5) lend abroad (gaps.lendStep); (6) subsidies: Works desk nudges.
  *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
  *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
@@ -286,6 +288,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true) {
       const t = highestRate(view);
       if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'highest_rate', value: view.rate[t] }]);
     }
+    if (!done) done = tariffStep(ctx, n, view, cash, hi);      // step 3c (owner answer W2 (a), 16 Dec 2026)
     if (!done && lend) done = lendStep(ctx, n, cash - hi);     // step 5 (Phase 10)
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
@@ -325,6 +328,30 @@ export function collectionOf(world, n) {
   let t = 0, k = 0;
   for (let s = 0; s < nat.length; s++) if (nat[s] === n) { t += F.collect[s]; k++; }
   return k ? t / k : 0;
+}
+
+/**
+ * tariffStep(ctx, n, view, cash, hi) -> true when setTariff lowered n's tariff law one level (owner answer W2 (a) of
+ * 16 Dec 2026, the surplus order's last tax step, stage A and the game): only when no tax can be cut (every steppable tax
+ * at its minimum: no hated tax, no highest rate) and lines 0-7 are at their cap, and n's tariff is above free trade.
+ * The tariff law's own field (nations.tariffLevel, the P1-P3 source of truth) is set by the setTariff command, so it
+ * works with politics off (stage A); with politics on, the month-end sync copies it into the law in force, and the
+ * step waits while a campaign runs (as tax adoption does).
+ */
+function tariffStep(ctx, n, view, cash, hi) {
+  const { world } = ctx, F = world.fiscal, lvl = world.nations.tariffLevel?.[n] ?? 0;
+  if (!(lvl > 0) || world.politics?.campaign?.[n]) return false;
+  if (taxPick(view, 'cut') >= 0 || highestRate(view) >= 0) return false;
+  // "lines 0-7 full" = no line the desk could raise (raiseLine's own test): a line with no need (no hospitals, no
+  // subsidies, no state sites) spends nothing at any level and raiseLine never lifts it, so it must not block the step
+  // (REVIEW-MONEY-FLOW fix, 16 Dec 2026: after a revenue cap, capToRevenue, had scaled such a line down, the tariff
+  // step could never fire again)
+  const cap = Math.min(1, capOf(world, n));
+  for (let l = 0; l <= LINE.RELIEF; l++) if (F.level[n * N_LINE + l] < cap - 1e-9 && F.need[n * N_LINE + l] > 0) return false;
+  if (!issue(ctx, n, 'setTariff', { level: lvl - 1 })) return false;
+  aiReason(ctx, n, 'treasury', 'tariff', { target: { type: 'law', id: TARIFF_LAW_IDS[lvl - 1] }, amount: lvl - 1,
+    because: [{ factor: 'surplus', value: cash - hi }, { factor: 'tariff_was', value: TARIFF_LEVELS[lvl] }, { factor: 'band_high', value: hi }] });
+  return true;
 }
 
 /** raiseLine(ctx, n) -> true when set_spending raised the most underfunded line ((1 - level) x need, lines 0-7) 10 points. */
