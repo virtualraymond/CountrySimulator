@@ -13,7 +13,7 @@
 // bond rules, bought by the owners' pool, tools/stagea.js); banks / firms / investment / population / politics / ai
 // are no-ops (private cover = owners), harvest quality 1 and overseas prices at reference (cycleOn 0). Between
 // weeks the tool (never the game) grows building capacity monthly by each type's return in its nation against the
-// investors' hurdle h_A (step 2, owner rule 1: placed where the good sells and staff exist; no building shrinks but by
+// investors' hurdle h_A (step 2, owner rule 1: placed in states whose own return clears h_A and staff exist; no building shrinks but by
 // the game's idle decay), opens new lines where a state imports the good (step 3, owner rule 2), moves
 // people between wage professions (step 4) and, only as a sanity guard, rescales money when the year's price index
 // leaves [0.5, 1.5] (step 5). From year `--from` it runs the s.11.2 pass test each year end (owner Q7: T1 investment
@@ -25,6 +25,21 @@
 // finance, fiscal, pop, investment and AI on; harvest off; every ledger check every week) as
 // scenarios/p8_start_year.json, with the tables' map; B1-B6 are measured through the scenario tool's hooks. Failing
 // B writes startMeta.verified = false, lists the failures in the report and exits 1. The tool tunes nothing to pass B.
+//
+// Owner answers of 16 Dec 2026 to the third report's questions 1-8 (specs/P10-employment.md, top owner block): before
+// stage A the seed is right-sized to its markets (rightSize, Q4); stage A runs every nation's budget by the AI Treasury
+// desk and Cabinet card answers (Q7), the firms rule's mothballing (Q8) and the population stage's migration (Q3)
+// (tools/stagea.js); the households' unmet need for a missing staple counts in rule 2's imports test (Q6); the pass
+// test judges T1 per (nation, type) (Q5), T3 on capacity only (prices reported, Q1), T4 without a plot cap (shares
+// reported, Q2) and T7 over the (nation, type)s at or above h_A (Q4).
+// Owner answers of 16 Dec 2026 to the convergence round's E-H and the unclaimed lands (same block): mothballing is per
+// level and a mothballed level reopens (reopenStep, E); service buildings' sales EMA is frozen into the start (J, kept
+// as data); T1 counts a pair held by any growth gate as constrained (t1Wrong, G); the
+// unclaimed lands' spending is capped at revenue with no borrowing (core/fiscal capToRevenue, bonds.weekly).
+// Owner answers of 16 Dec 2026 to the market and investment audits: the reference oversupply rule (every building plans
+// run 1; the glut rule and F are gone); K of a type's return = its OPEN levels (replaces I); the nation's return decides
+// whether a type grows, the state's own return where (capacityStep, reopenStep; replaces the sells gate); mothballed
+// levels reopen before new levels grow; the level limit is core's investment.levelLimit (limitOf).
 //
 // Ledger: the Phase 2 checks every week in stage A (a break stops stage A: nothing is frozen, even with --force; the
 // report is written from the last whole year with the break and each nation's treasury, debt and owners' pool at it; exit 1). Capacity moves are not money or goods;
@@ -38,7 +53,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES } from '../core/tick.js';
-import { createWorld, dateOf, makeBuilding, listServices } from '../core/state.js';
+import { createWorld, dateOf, makeBuilding, listServices, mothCap, openCap } from '../core/state.js';
+import { reopenLevel } from '../core/finance/firms.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { recipeOf } from '../core/production.js';
@@ -47,14 +63,17 @@ import { profOf, needs, match } from '../core/labour/market.js';
 import { wageWeek } from '../core/households.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
 import { parseVolume } from '../core/trade/overseas.js';
-import { projectCost, hurdle, INVEST } from '../core/finance/investment.js';
+import { projectCost, hurdle, INVEST, levelLimit } from '../core/finance/investment.js';
 import { loanRate, bankRateOf, BANK, BANKING } from '../core/finance/banks.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { plotGood } from '../core/households.js';
 import * as bonds from '../core/finance/bonds.js';
-import { stageAFiscal, stageAStages } from './stagea.js';
+import { stageAInit, stageAStages, syncPeopleToHeads } from './stagea.js';
 import { LedgerError } from '../core/ledger.js';
+import { unmetStaple } from '../core/households.js';
+import { initFiscal } from '../core/fiscal/index.js';
+import { N_TAX, N_BAND, LINE, N_LINE, TAX_IDS, BAND_IDS, LINE_IDS } from '../core/fiscal/consts.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -64,8 +83,10 @@ export const WARM = Object.freeze({
   ROOM_FULL: 0.96, ROOM_CAP: 0.02, PROFIT_WEEKS: 13, LOAN_WEEKS: 52,
   // P10 s.11.3 step 2 with the owner's rule 1 of 16 Dec 2026 (reference): monthly, per nation n and type t, ret_nt =
   // Σ_b 52 x mean13(π_b) ÷ Σ_b K_b x cost(t, s_b) over the type's buildings in n; g = clamp(GROW_K x (ret_nt - h_A), 0,
-  // GROW_MAX); the growth g x Σ K_b is placed pro rata to capacity over the buildings whose good sells (month mean
-  // run >= GROW_RUN) and that have labour room, each at most its room (<= ROOM_CAP) and its level limit. No building
+  // GROW_MAX); the growth g x Σ K_b is placed pro rata to capacity over the buildings of the states whose own return
+  // ret_st >= h_A, with no mothballed level of the type left there (investment audit answers, 16 Dec 2026: replaces the
+  // sells gate, month run >= GROW_RUN; K = open levels) and that have labour room, each at most its room (<= ROOM_CAP)
+  // and its level limit. GROW_RUN is kept as data only (old reports). No building
   // shrinks by the step: a losing one loses capacity only by the game's idle decay (0.4% a month at run 0)
   GROW_K: 0.2, GROW_MAX: 0.02, GROW_RUN: 0.75,
   // step 3: a start-method type absent from a state (under NEW_DEAD levels there: a line that shrank to almost
@@ -77,9 +98,15 @@ export const WARM = Object.freeze({
   NEW_LEVEL: 0.25, NEW_GAP: 0.02, NEW_DEAD: 0.01,
   // step 5: money rescale only when the year's price index leaves [PI_LO, PI_HI], damped to 1 ± RESCALE_MAX
   PI_LO: 0.5, PI_HI: 1.5, RESCALE_MAX: 0.1,
-  // s.11.1-11.2 pass test
+  // s.11.1-11.2 pass test, with the owner's answers of 16 Dec 2026 (Q1: prices reported, PRICE_MOVE only reports the
+  // cells that moved; Q2: plot shares reported, PLOT_MAX only reports the states over it; Q5: T1 per (nation, type),
+  // UNCON_SHARE of the nation's private capacity; Q4: T7 over the (nation, type)s at or above h_A)
   T_GAP: 0.02, T1_DOWN: 0.01, T1_UP: 0.005, UNCON_FULL: 0.98, UNCON_SHARE: 0.005, T2_MEAN: 0.02, T2_MAX: 0.04,
   CAP_MOVE: 0.02, PRICE_MOVE: 0.03, UNEMP_LO: 0.02, UNEMP_HI: 0.08, UNEMP_STATE: 0.12, PLOT_MAX: 0.25,
+  // owner Q4 (16 Dec 2026), a data step before stage A (rightSize): the seed world runs RIGHT_WEEKS weeks as stage A and
+  // each market's demand is measured over the last RIGHT_MEASURE of them; a market whose buildings would run under
+  // INVEST.SELLS_RUN at full output ("does not sell") is cut to its demand
+  RIGHT_WEEKS: 26, RIGHT_MEASURE: 13,
   WAGE_LATE: 13, WAGE_CHANGED: 0.10, WAGE_LN: 0.03, WL_MOVE: 2.475 /* 99-level scale; was 1.0 on 40 */, RES_LOW: 0.10,
   // stage B (s.11.3 step 7). B6's largest weekly wage step is the game's WAGE_STEP: the spec's 4% was its own step
   // size, which the owner's "use the reference rule" decision replaced by the reference 10% (core/labour/params.js)
@@ -100,17 +127,6 @@ export const WARM = Object.freeze({
   STAFF_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers'],
   // stages off in stage A and the budgets (owner rule 4 of 16 Dec 2026): tools/stagea.js
 });
-/** Seed building type -> its level limit (s.4.5 / C8): a states slots key or a deposit good; ports: harbour cap. */
-// potfarm shares the arable slots with farm; sugarp and tobaccop share the subtropical (cotton) slots with cottonp
-// (PROVISIONAL: buildings.md "subtropical arable"; the states table has no separate sugar / tobacco slot). Types that
-// need a slot the states table does not have (stock: pasture, vineyard: warm-dry arable) open no new lines.
-const LIMIT = { farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
-  cottonp: ['slot', 'cotton'], sugarp: ['slot', 'cotton'], tobaccop: ['slot', 'cotton'],
-  rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
-  silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
-  stock: ['none'], vineyard: ['none'] };
-const HARBOUR_CAP = [0, 1, 3, 5];
-
 const sig = (x) => (Number.isFinite(x) ? Number(x.toPrecision(WARM.SIG)) : x);
 const mk = (name, rows) => Object.freeze({ table: name, schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -119,22 +135,10 @@ const isPublicType = (tables, type) => tables.buildings.rows[tables.buildings.in
 
 /**
  * limitOf(tables, bd, buildings?) -> the most levels building bd may have (Infinity when unlimited). With the world's
- * buildings given, a shared slot (arable, subtropical) is net of the other buildings of the state that use it.
+ * buildings given, a shared slot (arable, subtropical) is net of the other buildings of the state that use it. The rule
+ * lives in core since the investment audit (B3, 16 Dec 2026): investment.levelLimit, used by the game's candidates too.
  */
-export function limitOf(tables, bd, buildings = null) {
-  const row = tables.states.rows[bd.state];
-  if (bd.type === 'port') return HARBOUR_CAP[row.harbour ?? 0] ?? 0;
-  if (bd.type === 'shipyard') return (row.harbour ?? 0) > 0 ? Infinity : 0;
-  if (bd.type === 'brickworks') return (row.pop ?? 0) / 100;          // buildings.md: 1 per 100k people (pop in thousands)
-  const l = LIMIT[bd.type];
-  if (!l) return Infinity;
-  if (l[0] === 'none') return 0;
-  let lim = l[0] === 'slot' ? row.slots?.[l[1]] ?? 0 : (row.deposits ?? []).find((d) => d.good === l[1])?.known ?? 0;
-  if (buildings && l[0] === 'slot') {
-    for (const o of buildings) if (o !== bd && o.state === bd.state && !o.plot && LIMIT[o.type]?.[1] === l[1] && LIMIT[o.type]?.[0] === 'slot') lim -= o.capacity;
-  }
-  return Math.max(0, lim);
-}
+export const limitOf = levelLimit;
 
 /**
  * stageTables(tables, staffMult) -> the stage A tables: seed buildings as startBuildings, states hhCash and nations
@@ -208,9 +212,12 @@ function cashTotals(world) {
  * Farmhand wage (the bw floor), households' income EMA / last income / this week's income, spending reference, and
  * each building's revenue and cost EMAs (margin unchanged, reserve share unchanged). The stage A bonds (owner decision
  * (b)) are money claims: their face and the debt, and the bond book's revenue / output / service memories and the
- * budget's month spending (repayment buffer) and tax / interest rings move with the money too.
+ * budget's month spending (repayment buffer) and tax / interest rings move with the money too. Integration audit (16 Dec
+ * 2026): so do the round-6 fiscal memories, the building reserves' 52-week ring (credit limit, answer M6), the owners'
+ * monthly bond-buying base (F7), the month's line / site spending (forced budget, answer M5) and the AI desk's measured
+ * tax bases (deficit order, answer M2). The labour baskets (payC, basicCost) are recomputed from prices every week.
  */
-function rescale(world, k) {
+export function rescale(world, k) {
   const before = cashTotals(world), H = world.households, L = world.labour;
   for (let g = 0; g < H.cash.length; g++) H.cash[g] *= k;
   for (const a of [world.nations.ownersCash, world.nations.treasury, world.trade.cash, world.trade.startCash]) for (let i = 0; i < a.length; i++) a[i] *= k;
@@ -225,7 +232,8 @@ function rescale(world, k) {
   const nat = world.nations, F = world.fiscal;
   for (const b of world.credit?.bonds ?? []) b.face *= k;
   for (const a of [nat.debt, nat.revRing, nat.outRing, nat.revSum, nat.outSum, nat.revenueYear, nat.outputYear, nat.serviceYear,
-    F?.spendMonth, F?.taxRing, F?.taxYear, F?.taxPrev, F?.intRing, F?.interestYear, F?.interestPrev]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
+    F?.spendMonth, F?.taxRing, F?.taxYear, F?.taxPrev, F?.intRing, F?.interestYear, F?.interestPrev,
+    nat.resRing, nat.resSum, nat.ownBondBase, nat.ownBondBought, F?.lineMonth, F?.siteMonth, world.ai?.taxBaseE, world.ai?.otherE]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
   const after = cashTotals(world);
   return after.map((x, n) => x - before[n]);
 }
@@ -321,7 +329,8 @@ function marginWeekAt(world, tables, s, r, price) {
  * newLines(world, tables, LP, room, Mo, hA, lines): P10 s.11.3 step 3, after the monthly capacity step. For each
  * state, every type with a start method (else the method its seed buildings use) whose level limit leaves room, not
  * yet in the state (or below NEW_LEVEL there), with new-line return NEW_LINE x 52 x marginWeek ÷ cost (investment
- * rule at the month's mean prices) >= h_A + NEW_GAP and labour room for its main staff profession > 0: the best return
+ * rule at the month's mean prices) >= h_A + NEW_GAP (the nation's return of the type when it has one, and since the owner
+ * answer to investment N1 (b) of 16 Dec 2026 the state's own estimate as well) and labour room for its main staff profession > 0: the best return
  * opens NEW_LEVEL levels (makeBuilding; no money moves; capacity is not money or goods). At most one a state a month.
  */
 function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
@@ -345,8 +354,11 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
       const c = cost(t.type, s);
       if (!(c > 0)) continue;
       const rn = retNT.get(`${n}|${t.type}`);                   // owner rule 1: the type's return in the nation
-      const ret = rn !== undefined ? rn : INVEST.NEW_LINE * 52 * marginWeekAt(world, tables, s, t.recipe, price) / c;
+      const own = INVEST.NEW_LINE * 52 * marginWeekAt(world, tables, s, t.recipe, price) / c;
+      const ret = rn !== undefined ? rn : own;
       if (!(ret >= hA + WARM.NEW_GAP)) continue;
+      // owner answer to investment N1 (b), 16 Dec 2026: the state's own estimate (today's margin there) clears the bar too
+      if (!(own >= hA + WARM.NEW_GAP)) continue;
       let main = t.recipe.staff[0], mx = -1;
       for (const x of t.recipe.staff) if (x.perCap > mx) { mx = x.perCap; main = x; }
       if (!main || !(room[s * nP + profOf(LP, main.prof)] > 0)) continue;
@@ -354,67 +366,117 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
     }
     if (!best || !(best.size > 1e-6)) continue;
     const id = `${tables.states.rows[s].id}:${best.t.type}`;
-    const old = world.buildings.find((bd) => bd.state === s && bd.type === best.t.type && !bd.plot);
+    // a wholly mothballed building reopens only level by level (reopenStep, owner answer E): a new line is a new record
+    const old = world.buildings.find((bd) => bd.state === s && bd.type === best.t.type && !bd.plot && !bd.mothballed && !bd.closed);
     if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); }
     else {
       const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.method });
       bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1; bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
       world.buildings.push(bd);       // labour.needs gives it the P10 fields next week (bw = state mean, staff 0, hires)
     }
-    lines.push({ week: world.week, state: tables.states.rows[s].id, type: best.t.type, size: best.size, ret: best.ret });
+    lines.push({ week: world.week, state: tables.states.rows[s].id, nation: n, type: best.t.type, size: best.size, ret: best.ret });
   }
 }
 
 /**
- * capacityStep(world, tables, LP, bs, room, cost, hA, moves, dec) -> Map('n|type' -> ret_nt): P10 s.11.3 step 2 with
- * the owner's rule 1 of 16 Dec 2026 (see WARM.GROW_K). Monthly. ret_nt over the nation's moving buildings of the type
- * with a 13-week ring; g = clamp(GROW_K x (ret_nt - h_A), 0, GROW_MAX); growth G = g x Σ K placed pro rata over the
- * buildings whose good sells (month mean run >= GROW_RUN), with labour room and under the level limit, each at most
- * its room. dec(type) -> the year's split record (up; held back by run / room / limit; down stays 0: no shrinking).
+ * capacityStep(world, tables, LP, bs, room, cost, hA, moves, dec) -> Map('n|type' -> ret_nt) with .byState
+ * Map('s|type' -> ret_st): P10 s.11.3 step 2 with the owner's rule 1 of 16 Dec 2026 and the owner's answers to the
+ * investment audit (same day). Monthly. ret over the moving buildings of the type with a 13-week ring and open levels,
+ * K = their OPEN capacity (mothballed levels out of K; replaces answer I): ret_nt in the nation decides WHETHER the type
+ * grows, g = clamp(GROW_K x (ret_nt - h_A), 0, GROW_MAX); growth G = g x Σ K is placed pro rata over the buildings of the
+ * states WHERE the state's own return ret_st >= h_A (replaces the sells gate GROW_RUN, moot under the reference
+ * oversupply rule: every building plans run 1), with no mothballed level of the type left in the state (they reopen
+ * first: reopenStep), with labour room and under the level limit (investment.levelLimit), each at most its room.
+ * dec(type, n) -> the year's split record of the type in nation n (up; held back by own return / mothballed / room /
+ * limit; down stays 0: no shrinking).
  */
 export function capacityStep(world, tables, LP, bs, room, cost, hA, moves, dec) {
-  const by = new Map();
+  const by = new Map(), bySt = new Map(), mothST = new Set();
   world.buildings.forEach((bd, b) => {
-    if (!moves(bd) || !(bd.capacity > 0) || !(bs.n13[b] > 0)) return;
+    if (moves(bd) && !bd.closed && mothCap(bd) > 0) mothST.add(`${bd.state}|${bd.type}`);
+    const K = openCap(bd);
+    if (!moves(bd) || !(K > 0) || !(bs.n13[b] > 0)) return;
     const c = cost(bd.type, bd.state);
     if (!(c > 0)) return;
+    let sp = 0;
+    for (let j = 0; j < WARM.PROFIT_WEEKS; j++) sp += bs.ring13[b][j];
+    const pi = 52 * sp / bs.n13[b];
     const k = `${world.states.nation[bd.state]}|${bd.type}`;
     const e = by.get(k) ?? { num: 0, den: 0, cap: 0, list: [] };
     by.set(k, e);
-    let sp = 0;
-    for (let j = 0; j < WARM.PROFIT_WEEKS; j++) sp += bs.ring13[b][j];
-    e.num += 52 * sp / bs.n13[b]; e.den += bd.capacity * c; e.cap += bd.capacity; e.list.push(b);
+    e.num += pi; e.den += K * c; e.cap += K; e.list.push(b);
+    const ks = `${bd.state}|${bd.type}`;
+    const f = bySt.get(ks) ?? { num: 0, den: 0 };
+    bySt.set(ks, f);
+    f.num += pi; f.den += K * c;
   });
-  const ret = new Map();
+  const ret = new Map(), retSt = new Map();
+  for (const [k, f] of bySt) retSt.set(k, f.num / f.den);
+  ret.byState = retSt;
   for (const [k, e] of by) {
     const r = e.num / e.den;
     ret.set(k, r);
     const g = clamp(WARM.GROW_K * (r - hA), 0, WARM.GROW_MAX);
-    const D = dec(world.buildings[e.list[0]].type);
+    const D = dec(world.buildings[e.list[0]].type, world.states.nation[world.buildings[e.list[0]].state]);
     const elig = [];
     let capE = 0;
     for (const b of e.list) {
-      const bd = world.buildings[b];
+      const bd = world.buildings[b], K = openCap(bd), ks = `${bd.state}|${bd.type}`;
       if (!(g > 0)) break;
-      if (bs.runM[b] / Math.max(1, bs.wkM[b]) < WARM.GROW_RUN) { D.run += bd.capacity * g; continue; }
+      if (!(retSt.get(ks) >= hA)) { D.own += K * g; continue; }
+      if (mothST.has(ks)) { D.moth += K * g; continue; }
       const rm = roomOfBuilding(tables, LP, room, bd), lim = limitOf(tables, bd, world.buildings);
-      if (!(rm > 0)) { D.room += bd.capacity * g; continue; }
-      if (!(bd.capacity < lim)) { D.limit += bd.capacity * g; continue; }
-      elig.push({ b, rm }); capE += bd.capacity;
+      if (!(rm > 0)) { D.room += K * g; continue; }
+      if (!(bd.capacity < lim)) { D.limit += K * g; continue; }
+      elig.push({ b, rm }); capE += K;
     }
     const share = capE > 0 ? g * e.cap / capE : 0;
     for (const { b, rm } of elig) {
-      const bd = world.buildings[b], c0 = bd.capacity;
+      const bd = world.buildings[b], c0 = bd.capacity, K = openCap(bd);
       let gb = share;
-      if (rm < gb) { D.room += c0 * (gb - rm); gb = rm; }
+      if (rm < gb) { D.room += K * (gb - rm); gb = rm; }
       const lim = limitOf(tables, bd, world.buildings);
-      if (c0 * (1 + gb) > lim) D.limit += c0 * (1 + gb) - lim;
-      bd.capacity = Math.min(lim, c0 * (1 + gb));
+      const grown = c0 + K * gb;                               // growth adds open levels (eligible: none mothballed)
+      if (grown > lim) D.limit += grown - lim;
+      bd.capacity = Math.min(lim, grown);
       D.up += bd.capacity - c0;
     }
     for (const b of e.list) world.buildings[b].built = world.buildings[b].capacity;
   }
   return ret;
+}
+
+/**
+ * reopenStep(world, tables, bs, retNT, cost, Mo, hA, moves, dec): monthly, after capacityStep (owner answer E of 16 Dec
+ * 2026, with the owner's answers to the investment audit: a mothballed level reopens when the type's return in that
+ * nation is at or above the hurdle AND the state's own return of the type is too; reopen before new levels:
+ * capacityStep grows no (state, type) that still has mothballed levels). Each moving building with a mothballed level:
+ * r = ret_nt (capacityStep's map, K = open levels; a nation with no open level of the type has none: the investment
+ * new-line rule NEW_LINE x 52 x marginWeek ÷ cost at the month's mean prices, as newLines); own = ret_st
+ * (retNT.byState; a state with no open level of the type: the same new-line rule there; no month data (Mo null): r).
+ * r >= h_A and own >= h_A: ONE level reopens (firms.reopenLevel). Replaces the sells gate (month run >= GROW_RUN).
+ * dec(type, n).reopen += the levels reopened (report).
+ */
+export function reopenStep(world, tables, bs, retNT, cost, Mo, hA, moves, dec) {
+  const nG = world.dims.nGoods, nK = listServices(tables).length;
+  const ctx = { world, tables, reason() {} };
+  const estimate = (bd) => {
+    const s = bd.state, c = cost(bd.type, s);
+    if (!(c > 0) || !(Mo?.weeks > 0)) return undefined;
+    const price = (it) => (it.kind === 'good' ? Mo.meanP[s * nG + it.idx] : Mo.k[s * nK + it.idx] / Mo.weeks);
+    return INVEST.NEW_LINE * 52 * marginWeekAt(world, tables, s, recipeOf(tables, bd), price) / c;
+  };
+  for (let b = 0; b < world.buildings.length; b++) {
+    const bd = world.buildings[b];
+    if (!moves(bd) || bd.closed || !(mothCap(bd) > 0)) continue;
+    const s = bd.state, n = world.states.nation[s];
+    const r = retNT.get(`${n}|${bd.type}`) ?? estimate(bd);
+    if (!(r >= hA)) continue;
+    const own = retNT.byState?.get(`${s}|${bd.type}`) ?? estimate(bd) ?? r;
+    if (!(own >= hA)) continue;
+    const got = reopenLevel(ctx, b);
+    if (got > 0) dec(bd.type, n).reopen += got;
+  }
 }
 
 /**
@@ -479,26 +541,37 @@ function overseasUse(world, tables, yearlyUse) {
 }
 
 /**
- * typeReturns(world, tables, bs, costOf, hA, capStartOf, priv) -> per type rows (P10 s.11.1):
- * { type, cap, cap0, dcap, ret, share, limit, uncon, wrong }. ret_t = Σ 52 x mean weekly profit ÷ Σ cap x cost_{t,s}
- * over the type's private buildings (railways excluded); a building's mean is over the weeks it existed this year.
+ * typeReturns(world, tables, bs, costOf, hA, capStartOf, moves, decOf) -> per type rows (P10 s.11.1), each with its
+ * per nation rows (owner rule 1; owner Q5 of 16 Dec 2026: T1 is judged per (nation, type)):
+ * { type, cap, cap0, dcap, ret, share, limit, byN: Map(n -> { num, den, cap, cap0, limit, ret, dcap, share, uncon,
+ * gated, wrong, dec }), wrong (some nation row wrong) }. ret = Σ 52 x mean weekly profit ÷ Σ cap x cost_{t,s} over
+ * the private buildings (railways excluded); a building's mean is over the weeks it existed this year. Per nation: share
+ * = the (nation, type)'s capacity ÷ the nation's private capacity; unconstrained = capacity < UNCON_FULL x its level
+ * limit and share >= UNCON_SHARE; wrong way = unconstrained and (ret >= h_A + T_GAP and shrank more than T1_DOWN, unless
+ * its growth was held back by any of the growth gates: decOf(type, n).own, .moth, .room or .limit > 0 (owner answer G
+ * of 16 Dec 2026: counts as constrained; the sells gate .run became the state's own return .own, investment audit), or
+ * ret <= h_A - T_GAP and grew more than T1_UP). ret is over the OPEN capacity: mothballed levels out of K (owner answer
+ * to the investment audit, 16 Dec 2026; replaces answer I).
  */
-function typeReturns(world, tables, bs, costOf, hA, capStartOf, moves) {
-  const by = new Map();
+function typeReturns(world, tables, bs, costOf, hA, capStartOf, moves, decOf = () => null) {
+  const by = new Map(), nN = world.dims.nNations, capN = new Float64Array(nN);
   let capAll = 0;
   world.buildings.forEach((bd, b) => {
     if (!moves(bd)) return;
+    const n = world.states.nation[bd.state];
     const t = by.get(bd.type) ?? { type: bd.type, cap: 0, cap0: 0, num: 0, den: 0, limit: 0, n: 0, byN: new Map() };
     by.set(bd.type, t);
-    const c = costOf(bd.type, bd.state), wk = bs.wkY[b] ?? 0;
-    t.cap += bd.capacity; t.cap0 += capStartOf(b); t.n++;
-    capAll += bd.capacity;
-    if (wk > 0 && c > 0) {
-      t.num += 52 * bs.profY[b] / wk; t.den += bd.capacity * c;
-      const n = world.states.nation[bd.state], e = t.byN.get(n) ?? { num: 0, den: 0, cap: 0, cap0: 0 };   // per nation (owner rule 1)
-      e.num += 52 * bs.profY[b] / wk; e.den += bd.capacity * c; e.cap += bd.capacity; e.cap0 += capStartOf(b); t.byN.set(n, e);
+    const e = t.byN.get(n) ?? { num: 0, den: 0, cap: 0, cap0: 0, limit: 0 };
+    t.byN.set(n, e);
+    const c = costOf(bd.type, bd.state), wk = bs.wkY[b] ?? 0, lim = limitOf(tables, bd, world.buildings);
+    t.cap += bd.capacity; t.cap0 += capStartOf(b); t.n++; t.limit += lim;
+    e.cap += bd.capacity; e.cap0 += capStartOf(b); e.limit += lim;
+    capAll += bd.capacity; capN[n] += bd.capacity;
+    if (wk > 0 && c > 0) {   // K = open capacity, mothballed levels out (investment audit answer; was in: answer I)
+      const K = openCap(bd);
+      t.num += 52 * bs.profY[b] / wk; t.den += K * c;
+      e.num += 52 * bs.profY[b] / wk; e.den += K * c;
     }
-    t.limit += limitOf(tables, bd, world.buildings);
   });
   const out = [];
   for (const t of by.values()) {
@@ -506,20 +579,67 @@ function typeReturns(world, tables, bs, costOf, hA, capStartOf, moves) {
     t.dcap = (t.cap - t.cap0) / Math.max(t.cap0, t.cap, 1e-12);
     t.share = capAll > 0 ? t.cap / capAll : 0;
     t.uncon = t.cap < WARM.UNCON_FULL * t.limit && t.share >= WARM.UNCON_SHARE;
-    t.wrong = t.uncon && Number.isFinite(t.ret)
-      && ((t.ret >= hA + WARM.T_GAP && t.dcap < -WARM.T1_DOWN) || (t.ret <= hA - WARM.T_GAP && t.dcap > WARM.T1_UP));
+    t.wrong = false;
+    for (const [n, e] of t.byN) {
+      e.ret = e.den > 0 ? e.num / e.den : NaN;
+      e.dcap = (e.cap - e.cap0) / Math.max(e.cap0, e.cap, 1e-12);
+      e.share = capN[n] > 0 ? e.cap / capN[n] : 0;
+      e.uncon = e.cap < WARM.UNCON_FULL * e.limit && e.share >= WARM.UNCON_SHARE;
+      e.dec = decOf(t.type, n);
+      e.wrong = t1Wrong(e, hA);
+      if (e.wrong) t.wrong = true;
+    }
     out.push(t);
   }
   out.sort((a, b) => b.cap - a.cap || (a.type < b.type ? -1 : 1));
   return out;
 }
 
-/** The yearly pass test (P10 s.11.2; owner Q7: T1, T3-T7 tested, T2 reported). Returns { pass, ...parts, worst }. */
+/**
+ * t1Wrong(e, hA) -> true when a (nation, type) row moves the wrong way (T1): unconstrained (e.uncon) and either ret >=
+ * h_A + T_GAP and it shrank more than T1_DOWN while not gated, or ret <= h_A - T_GAP and it grew more than T1_UP. Owner
+ * answer G (16 Dec 2026): gated = its growth was held back by ANY of the growth gates (e.dec.own: the state's own return
+ * under h_A, which replaced the sells gate .run (investment audit, 16 Dec 2026; .run still read for old records);
+ * .moth: mothballed levels reopen first; .room: labour room / staff; .limit: level limit), and a pair flagged here
+ * shrank, so it was not grown: constrained (was Q5: the sells gate alone). Sets e.gated.
+ */
+export function t1Wrong(e, hA) {
+  const D = e.dec;
+  e.gated = !!D && ((D.own ?? 0) > 1e-9 || (D.run ?? 0) > 1e-9 || (D.moth ?? 0) > 1e-9 || D.room > 1e-9 || D.limit > 1e-9);
+  return !!e.uncon && Number.isFinite(e.ret)
+    && ((e.ret >= hA + WARM.T_GAP && e.dcap < -WARM.T1_DOWN && !e.gated) || (e.ret <= hA - WARM.T_GAP && e.dcap > WARM.T1_UP));
+}
+
+/**
+ * goodPrices(Y, tables, nS) -> F64 nG: per good, the value-weighted mean over its traded states of the year's mean price
+ * ÷ local base (owner Q1 of 16 Dec 2026: prices are reported, not tested). Weight of (s, g): its year quantity (local
+ * orders + output) x mean price ÷ local base x the good's table base price (its value at the cell's price, in the
+ * common gold base, so states of different currencies weigh alike). NaN for a good nobody traded.
+ */
+function goodPrices(Y, tables, nS) {
+  const nG = tables.goods.rows.length, num = new Float64Array(nG), den = new Float64Array(nG);
+  for (let i = 0; i < nS * nG; i++) {
+    if (!Y.traded[i]) continue;
+    const g = i % nG, r = Y.meanPrice[i] / Y.base[i], w = (Y.qty?.[i] ?? 0) * r * (tables.goods.rows[g].basePrice ?? 1);
+    if (!(w > 0) || !Number.isFinite(r)) continue;
+    num[g] += w * r; den[g] += w;
+  }
+  return Float64Array.from(num, (x, g) => (den[g] > 0 ? x / den[g] : NaN));
+}
+
+/**
+ * The yearly pass test (P10 s.11.2 with the owner's answers of 16 Dec 2026). Tested: T1 investment direction per
+ * (nation, type) (Q5), T3 capacity stationarity, T4 continent unemployment and every state's jobless share (migration
+ * runs, Q3), T5, T6, T7 reserves over the (nation, type)s at or above h_A (Q4). Reported only: T2 returns against the
+ * hurdle (owner Q7 of the first set), prices (Q1: the cells that moved more than PRICE_MOVE of base, and per good the
+ * value-weighted mean, goodPrices), plot shares (Q2: the states over PLOT_MAX). Returns { pass, ...parts, worst }.
+ */
 function testYear(Y, prev, tables, hA) {
   const worst = [], nG = tables.goods.rows.length;
-  // T1 no wrong-way growth
-  const wrong = Y.types.filter((t) => t.wrong);
-  for (const t of wrong) worst.push({ what: `T1 ${t.type} ret ${t.ret.toFixed(4)} capacity ${pct(t.dcap, 2)}`, value: t.ret - hA, limit: t.ret >= hA ? WARM.T_GAP : -WARM.T_GAP });
+  // T1 no wrong-way growth, per (nation, type)
+  const wrong = [];
+  for (const t of Y.types) for (const [n, e] of t.byN) if (e.wrong) wrong.push({ type: t.type, n, e });
+  for (const x of wrong) worst.push({ what: `T1 ${tables.nations.rows[x.n].id}:${x.type} ret ${x.e.ret.toFixed(4)} capacity ${pct(x.e.dcap, 2)}`, value: x.e.ret - hA, limit: x.e.ret >= hA ? WARM.T_GAP : -WARM.T_GAP });
   // T2 returns converge (reported)
   let wsum = 0, gap = 0, maxUp = -Infinity;
   for (const t of Y.types) {
@@ -528,7 +648,7 @@ function testYear(Y, prev, tables, hA) {
   }
   const t2 = { mean: wsum > 0 ? gap / wsum : NaN, max: maxUp };
   t2.ok = wsum > 0 && t2.mean <= WARM.T2_MEAN && t2.max <= WARM.T2_MAX;
-  // T3 stationary: capacity and prices (the price level is reported, not tested)
+  // T3 stationary: capacity (tested); prices per cell (reported, Q1)
   const capOk = Y.capMove <= WARM.CAP_MOVE * Y.capTotal;
   if (!capOk) worst.push({ what: 'T3 capacity moved', value: Y.capMove / Y.capTotal, limit: WARM.CAP_MOVE });
   let priceBad = 0, transitBad = 0, nTraded = 0, nTransit = 0;   // transit: no local orders and no local output all year
@@ -537,17 +657,16 @@ function testYear(Y, prev, tables, hA) {
     nTraded++;
     const transit = !(Y.local?.[i] > 0);
     if (transit) nTransit++;
-    const d = Math.abs(Y.meanPrice[i] - prev.meanPrice[i]), lim = WARM.PRICE_MOVE * Y.base[i];
-    if (d > lim) { priceBad++; if (transit) transitBad++; worst.push({ what: `T3 price ${tables.states.rows[Math.floor(i / nG)].id}:${tables.goods.rows[i % nG].id}`, value: d / Y.base[i], limit: WARM.PRICE_MOVE }); }
+    if (Math.abs(Y.meanPrice[i] - prev.meanPrice[i]) > WARM.PRICE_MOVE * Y.base[i]) { priceBad++; if (transit) transitBad++; }
   }
-  // T4 jobs
+  // T4 jobs (plot shares reported, Q2)
   const uOk = Y.unempAll >= WARM.UNEMP_LO && Y.unempAll <= WARM.UNEMP_HI;
   if (!uOk) worst.push({ what: 'T4 continent unemployment', value: Y.unempAll, limit: Y.unempAll < WARM.UNEMP_LO ? WARM.UNEMP_LO : WARM.UNEMP_HI });
-  let jobsBad = 0, plotsBad = 0;
+  let jobsBad = 0, plotsOver = 0;
   Y.unemp.forEach((u, s) => {
     if (Number.isFinite(u) && u > WARM.UNEMP_STATE) { jobsBad++; worst.push({ what: `T4 jobs ${tables.states.rows[s].id}`, value: u, limit: WARM.UNEMP_STATE }); }
     const ps = Y.plotShare[s];
-    if (Y.rural[s] && Number.isFinite(ps) && ps > WARM.PLOT_MAX) { plotsBad++; worst.push({ what: `T4 plots ${tables.states.rows[s].id}`, value: ps, limit: WARM.PLOT_MAX }); }
+    if (Y.rural[s] && Number.isFinite(ps) && ps > WARM.PLOT_MAX) plotsOver++;
   });
   // T5 wages settled
   const wageOk = Y.wageLate <= WARM.WAGE_CHANGED && Y.wageLn <= WARM.WAGE_LN;
@@ -555,31 +674,146 @@ function testYear(Y, prev, tables, hA) {
   // T6 levels settled
   const wlOk = Y.wlMove <= WARM.WL_MOVE;
   if (!wlOk) worst.push({ what: 'T6 wealth levels moved', value: Y.wlMove, limit: WARM.WL_MOVE });
-  // T7 reserves
+  // T7 reserves, over the (nation, type)s at or above the hurdle (Q4)
   const resOk = Y.resLow <= WARM.RES_LOW;
-  if (!resOk) worst.push({ what: 'T7 capacity with reserve under half', value: Y.resLow, limit: WARM.RES_LOW });
+  if (!resOk) worst.push({ what: 'T7 capacity at or above h_A with reserve under half', value: Y.resLow, limit: WARM.RES_LOW });
   worst.sort((a, b) => Math.abs(b.value - b.limit) - Math.abs(a.value - a.limit));
-  const t1 = wrong.length === 0, t3 = capOk && priceBad === 0, t4 = uOk && jobsBad === 0 && plotsBad === 0;
-  return { pass: !!prev && t1 && t3 && t4 && wageOk && wlOk && resOk, t1, wrong: wrong.map((t) => t.type), t2, t3, capOk, priceBad, transitBad, nTraded, nTransit,
-    t4, uOk, jobsBad, plotsBad, t5: wageOk, t6: wlOk, t7: resOk, worst: worst.slice(0, WARM.WORST) };
+  const t1 = wrong.length === 0, t3 = capOk, t4 = uOk && jobsBad === 0;
+  return { pass: !!prev && t1 && t3 && t4 && wageOk && wlOk && resOk, t1, wrong: wrong.map((x) => `${tables.nations.rows[x.n].id}:${x.type}`), t2, t3, capOk, priceBad, transitBad, nTraded, nTransit,
+    t4, uOk, jobsBad, plotsOver, t5: wageOk, t6: wlOk, t7: resOk, worst: worst.slice(0, WARM.WORST) };
+}
+
+/**
+ * stageASim(tables, hash, afterHouseholds?) -> { sim, world, stages }: the stage A world (finance and pop off at
+ * createSim, then stageAInit: budgets, bonds, the people for migration; harvest quality 1) and its stage list.
+ */
+function stageASim(tables, hash, afterHouseholds = null) {
+  const sim = createSim({ tables, tablesHash: hash, seed: WARM.SEED, startYear: WARM.START_YEAR, finance: false, pop: false });
+  const world = sim.world;
+  if (world.harvest) world.harvest.on = 0;                     // harvest quality 1
+  stageAInit(world, tables, sim.rng);
+  return { sim, world, stages: stageAStages({ afterHouseholds }) };
+}
+
+/**
+ * primeWeek(world, w): the tool's per-week settings before week w (PROVISIONAL priming, P8 economy closure: in the
+ * first PRIME_YEARS a minor input does not limit output; the floor then falls to 0 over PRIME_RAMP years, before the
+ * tests start; and stage A's stand-in for the banks, households dissaving cash above HOARD_WEEKS of income).
+ */
+function primeWeek(world, w) {
+  const floor = Math.min(1, Math.max(0, 1 - (w / 52 - WARM.PRIME_YEARS) / WARM.PRIME_RAMP));
+  world.warm = { minorFloor: floor, dissave: { weeks: WARM.HOARD_WEEKS, rate: WARM.DISSAVE } };
+}
+
+/** afterFirstWeek(world, tables): overseas prices at reference (cycleOn 0) and the regions' selling side sized on use. */
+function afterFirstWeek(world, tables) {
+  if (world.week !== 1 || !world.continent.overseas) return;
+  world.continent.overseas.cycleOn = 0;
+  const nG = world.dims.nGoods, use = new Float64Array(nG);
+  for (let i = 0; i < world.markets.demand.length; i++) use[i % nG] += 52 * world.markets.demand[i];
+  overseasUse(world, tables, use);
+}
+
+/** fullOutput(world, tables, bd) -> { item, q }: the building's main output and its full-run output a week (run 1, inputs full). */
+function fullOutput(world, tables, bd) {
+  const r = recipeOf(tables, bd), o = r.outputs[0];
+  if (!o) return null;
+  let q = o.perCap * bd.capacity;
+  if (o.item.kind === 'good') {
+    q *= world.mods?.output?.[bd.state * world.dims.nGoods + o.item.idx] ?? 1;
+    if (r.yieldApplies) q *= world.states.fertility?.[bd.state] ?? 1;
+  }
+  return { item: o.item, q };
+}
+
+/**
+ * rightSize(tables, hash, log) -> { tables, rows } (owner Q4 of 16 Dec 2026: before stage A, right-size the seed's
+ * capacity where it far exceeds its market's demand; a data step of the tool, written to the report). The stage A world
+ * of `tables` runs RIGHT_WEEKS weeks exactly as stage A starts (same seed, set-up and priming) and is thrown away; over
+ * its last RIGHT_MEASURE weeks the tool measures each market's mean weekly demand D and the full-run output Q (run 1,
+ * inputs full) of the buildings whose main output it is:
+ *   service market (state, service): D = services.demand; Q over the state's buildings of the service;
+ *   goods market (the continent: goods trade between states and overseas): D = Σ_s markets.buyLocal (Aurelith's own
+ *     buyers: households, buildings, sites, treasury) + Σ_r overseas wkSold (sold to the regions); Q over every
+ *     building of the good (yield and output modifiers in).
+ * A market is far over its demand when its buildings would run under INVEST.SELLS_RUN at full output (Q x SELLS_RUN >
+ * D: the good "does not sell", owner rule 1). A far-over SERVICE market has each of its buildings scaled by D ÷ Q (levels
+ * and built; capacity is not money or goods; cash, stock and loans stay), so it runs full at the measured demand. A
+ * far-over GOODS market is reported, not cut (open question C of the report): half a year of the seed does not measure
+ * a traded good's demand (lots to other states and overseas are still under way; the measure gives iron 8.9 a week
+ * against 108 of output, rubber 0, fish 206 against 548, while the 30-year run kept about 7.6 iron mine levels and grew
+ * fisheries at an 18.6% return). Railways (track levels, P10 rail lines), public types and family plots are left alone.
+ * Rows: { market, item, D, Q, factor, cut, buildings, before, after } (after = before for a goods row).
+ */
+export function rightSize(tables, hash, log = () => {}) {
+  const { sim, world, stages } = stageASim(tables, hash);
+  const nG = world.dims.nGoods, nK = world.services.price.length / world.dims.nStates, nS = world.dims.nStates;
+  const dK = new Float64Array(nS * nK), dG = new Float64Array(nG);
+  const from = WARM.RIGHT_WEEKS - WARM.RIGHT_MEASURE;
+  for (let w = 0; w < WARM.RIGHT_WEEKS; w++) {
+    primeWeek(world, w);
+    runWeek(sim, { stages });
+    afterFirstWeek(world, tables);
+    if (w < from) continue;
+    const m = world.markets, o = world.continent.overseas;
+    for (let i = 0; i < m.price.length; i++) dG[i % nG] += (m.buyLocal ? m.buyLocal[i] : m.demand[i]) / WARM.RIGHT_MEASURE;
+    if (o?.wkSold) for (let i = 0; i < o.wkSold.length; i++) dG[i % nG] += o.wkSold[i] / WARM.RIGHT_MEASURE;
+    for (let i = 0; i < dK.length; i++) dK[i] += world.services.demand[i] / WARM.RIGHT_MEASURE;
+  }
+  // markets and their buildings (the seed rows, by id)
+  const mk2 = new Map();
+  for (const bd of world.buildings) {
+    if (bd.plot || bd.type === 'railway' || isPublicType(tables, bd.type)) continue;
+    const f = fullOutput(world, tables, bd);
+    if (!f || !(f.q > 0)) continue;
+    const key = f.item.kind === 'good' ? `g|${f.item.idx}` : `k|${bd.state}|${f.item.idx}`;
+    const e = mk2.get(key) ?? { item: f.item, s: f.item.kind === 'good' ? -1 : bd.state, Q: 0, ids: [] };
+    e.Q += f.q; e.ids.push(bd.id); mk2.set(key, e);
+  }
+  const cut = new Map(), rows = [];
+  for (const e of mk2.values()) {
+    const D = e.item.kind === 'good' ? dG[e.item.idx] : dK[e.s * nK + e.item.idx];
+    if (!(e.Q * INVEST.SELLS_RUN > D)) continue;
+    const k = Math.max(0, D) / e.Q, isCut = e.item.kind !== 'good';
+    let before = 0, after = 0;
+    for (const id of e.ids) {
+      const bd = world.buildings.find((x) => x.id === id);
+      if (isCut) cut.set(id, k);
+      before += bd.capacity; after += bd.capacity * (isCut ? k : 1);
+    }
+    const name = e.item.kind === 'good' ? tables.goods.rows[e.item.idx].id : `${tables.states.rows[e.s].id}:${tables.services.rows[e.item.idx].id}`;
+    rows.push({ market: e.item.kind === 'good' ? 'goods (continent): reported, not cut' : 'service (state)', item: name, D, Q: e.Q, factor: k, cut: isCut, buildings: e.ids.length, before, after });
+  }
+  rows.sort((a, b) => (b.before - b.after) - (a.before - a.after) || (a.item < b.item ? -1 : 1));
+  const sb = tables.startBuildings.rows.map((r) => {
+    const k = cut.get(r.id);
+    if (k === undefined) return r;
+    const lv = r.levels ?? r.jobs ?? 1;
+    return { ...r, levels: lv * k, ...(typeof r.built === 'number' ? { built: r.built * k } : {}) };
+  });
+  log(`right-size (owner Q4): ${rows.filter((x) => x.cut).length} service markets cut (${rows.filter((x) => !x.cut).length} goods markets over, reported), ${rows.reduce((a, x) => a + x.before - x.after, 0).toFixed(1)} levels off: ${rows.filter((x) => x.cut).slice(0, 12).map((x) => `${x.item} x${x.factor.toFixed(2)}`).join(', ')}`);
+  return { tables: { ...tables, startBuildings: mk('startBuildings', sb) }, rows };
 }
 
 /**
  * runWarmup({ years, from, log }) -> { converged, sim, tables (stage A), years, history, staff, injected, profit52,
  * hA, types, ... }. Deterministic: same tables -> same run.
  */
-export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = () => {}, sources, staffMult = null } = {}) {
+export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = () => {}, sources, staffMult = null, onYear = null, onWeek = null } = {}) {
   const { tables: loaded, hash } = await loadTables(sources ?? [pathToFileURL(path.join(GAME, 'data/tables/')), pathToFileURL(path.join(GAME, 'data/aurelith/'))]);
   const staff = staffMultOf(loaded);
   if (staffMult != null) staff.mult = staffMult;          // --staff-mult (diagnostic override)
-  const tables = stageTables(loaded, staff.mult);
+  const RS = rightSize(stageTables(loaded, staff.mult), hash, log);   // owner Q4: the seed right-sized to its markets
+  const tables = RS.tables;
   const HA = hurdleA(tables), hA = HA.h;
   log(`stage A hurdle h_A = hurdle(${HA.rate.toFixed(4)}) ÷ ${(INVEST.CONF_BASE + INVEST.CONF_K * HA.conf / 100).toFixed(2)} = ${hA.toFixed(4)}`);
-  const sim = createSim({ tables, tablesHash: hash, seed: WARM.SEED, startYear: WARM.START_YEAR, finance: false, pop: false });
-  const world = sim.world;
-  if (world.harvest) world.harvest.on = 0;                     // harvest quality 1
-  stageAFiscal(world, tables);
-  const stages = stageAStages();
+  // owner Q6: the households' unmet need for a missing staple counts as the state's orders (rule 2's imports test),
+  // read in the week (the households stage's scratch) into this month's buys
+  let Mo = null;
+  const { sim, world, stages } = stageASim(tables, hash, (ctx) => {
+    const u = unmetStaple(ctx);
+    if (u && Mo) for (let i = 0; i < u.length; i++) Mo.buy[i] += u[i];
+  });
   const ledger = createLedger(PHASE2_CHECKS);
   const LP = labourParams(tables), nP = LP.nP, nG = world.dims.nGoods, nS = world.dims.nStates;
   const ps = WARM.STAFF_PROFS.map((id) => LP.ids.indexOf(id)).filter((p) => p >= 0);
@@ -618,22 +852,26 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     // weekly low / high of price ÷ base per cell (reported: the within-year price swing behind T3), local orders per cell
     pLo: new Float64Array(nCell).fill(Infinity), pHi: new Float64Array(nCell).fill(-Infinity), local: new Float64Array(nCell),
     pv: 0, bv: 0, sumPrice: new Float64Array(nCell), sumFill: new Float64Array(nCell), traded: new Uint8Array(nCell),
+    qty: new Float64Array(nCell),   // local orders + output per cell (Q1: the per-good value weights)
     joblessW: 0, labourW: 0, jobS: new Float64Array(nS), labS: new Float64Array(nS), plotS: new Float64Array(nS),
     weeks: 0, rev: 0, wag: 0, lines: lines.length, use: new Float64Array(nG),
     wl0: Uint8Array.from(world.households.wl),
-    dec: new Map(),        // per type: capacity moved by the step (up / down), new lines, and growth held back (run / room / limit)
+    dec: new Map(),        // per 'nation|type': capacity moved by the step (up / down), new lines, growth held back (run / room / limit)
   });
+  const decOf = (D, type, n) => {
+    const k = `${n}|${type}`;
+    let e = D.get(k);
+    if (!e) { e = { up: 0, down: 0, lines: 0, own: 0, moth: 0, room: 0, limit: 0, reopen: 0 }; D.set(k, e); }
+    return e;
+  };
   let Y = newYear();
   const nKc = world.services.price.length, gPlot = plotGood(tables);
   const newMonth = () => ({ p: new Float64Array(nCell), f: new Float64Array(nCell), k: new Float64Array(nKc), weeks: 0,
     buy: new Float64Array(nCell), make: new Float64Array(nCell), kd: new Float64Array(nKc), ks: new Float64Array(nKc) });
-  let Mo = newMonth();
+  Mo = newMonth();
   const totalWeeks = years * 52;
   for (let w = 0; w < totalWeeks; w++) {
-    // PROVISIONAL priming (P8 economy closure): in the first PRIME_YEARS a minor input does not limit output; the
-    // floor then falls to 0 over PRIME_RAMP years, before the tests start.
-    const floor = Math.min(1, Math.max(0, 1 - (w / 52 - WARM.PRIME_YEARS) / WARM.PRIME_RAMP));
-    world.warm = { minorFloor: floor, dissave: { weeks: WARM.HOARD_WEEKS, rate: WARM.DISSAVE } };
+    primeWeek(world, w);
     let r;
     try { r = runWeek(sim, { stages, ledger }); } catch (e) {
       // a ledger break stops stage A (nothing is frozen); the report is still written from the last whole year, with
@@ -645,12 +883,8 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       log(`stage A stopped: ${e.message}`);
       break;
     }
-    if (world.week === 1 && world.continent.overseas) {
-      world.continent.overseas.cycleOn = 0;   // prices at reference
-      const use = new Float64Array(nG);
-      for (let i = 0; i < world.markets.demand.length; i++) use[i % nG] += 52 * world.markets.demand[i];
-      overseasUse(world, tables, use);
-    }
+    afterFirstWeek(world, tables);
+    if (onWeek) onWeek(world, w, tables);                // diagnostics only (no effect on the run)
     ensure();
     const slot13 = w % WARM.PROFIT_WEEKS, slot52 = w % WARM.LOAN_WEEKS;
     world.buildings.forEach((bd, b) => {
@@ -659,7 +893,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       bs.ring13[b][slot13] = bd.acct.profit; bs.n13[b] = Math.min(WARM.PROFIT_WEEKS, bs.n13[b] + 1);
       bs.ring52[b][slot52] = bd.acct.profit;
       bs.profY[b] += bd.acct.profit; bs.wkY[b] += 1;
-      bs.runM[b] += bd.run; bs.wkM[b] += 1;
+      bs.runM[b] += bd.moth > 0 ? (openCap(bd) > 0 ? bd.run * bd.capacity / openCap(bd) : 0) : bd.run; bs.wkM[b] += 1;   // run of the open levels (owner answer E)
       if (bd.wage !== bs.bwLast[b]) { bs.bwWeek[b] = w; bs.bwLast[b] = bd.wage; }
     });
     // yearly and monthly sums
@@ -669,6 +903,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       Y.sumPrice[i] += m.price[i]; Y.sumFill[i] += m.fill[i] ?? 1;
       { const r = m.price[i] / m.base[i]; if (r < Y.pLo[i]) Y.pLo[i] = r; if (r > Y.pHi[i]) Y.pHi[i] = r; }
       Y.local[i] += (m.buyLocal ? m.buyLocal[i] : m.demand[i]) + made[i];
+      Y.qty[i] += (m.buyLocal ? m.buyLocal[i] : m.demand[i]) + made[i];
       Y.use[i % nG] += m.demand[i];
       if (made[i] > 0 || m.demand[i] > 0) Y.traded[i] = 1;
       Mo.p[i] += m.price[i]; Mo.f[i] += m.fill[i] ?? 1;
@@ -686,15 +921,13 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     if (r.date.monthEnd) {
       Mo.meanP = Mo.p.map((x) => x / Mo.weeks); Mo.meanF = Mo.f.map((x) => x / Mo.weeks);
       const room = roomOf(world, LP), cost = costFn(world, tables, Mo.meanP, Mo.meanF);
-      const retNT = capacityStep(world, tables, LP, bs, room, cost, hA, moves, (type) => {
-        const D = Y.dec.get(type) ?? { up: 0, down: 0, lines: 0, run: 0, room: 0, limit: 0 };
-        Y.dec.set(type, D);
-        return D;
-      });
+      const retNT = capacityStep(world, tables, LP, bs, room, cost, hA, moves, (type, n) => decOf(Y.dec, type, n));
+      reopenStep(world, tables, bs, retNT, cost, Mo, hA, moves, (type, n) => decOf(Y.dec, type, n));   // owner answer E
       const nl = lines.length;
       newLines(world, tables, LP, room, Mo, hA, lines, retNT);
-      for (const x of lines.slice(nl)) { const D = Y.dec.get(x.type) ?? { up: 0, down: 0, lines: 0, run: 0, room: 0, limit: 0 }; D.lines += x.size; Y.dec.set(x.type, D); }
+      for (const x of lines.slice(nl)) decOf(Y.dec, x.type, x.nation).lines += x.size;
       movePeople(world, LP, moved);
+      syncPeopleToHeads(world, tables);                     // Q3: the people (migration) follow the tool's moves
       ensure();
       bs.runM.fill(0); bs.wkM.fill(0);
       Mo = newMonth();
@@ -705,19 +938,24 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       const pi = Y.bv > 0 ? Y.pv / Y.bv : 1;
       const meanPrice = Y.sumPrice.map((x) => x / Y.weeks), meanFill = Y.sumFill.map((x) => x / Y.weeks);
       const costY = costFn(world, tables, meanPrice, meanFill);
-      const types = typeReturns(world, tables, bs, costY, hA, (b) => bs.cap0[b] ?? 0, moves);
+      const types = typeReturns(world, tables, bs, costY, hA, (b) => bs.cap0[b] ?? 0, moves, (type, n) => Y.dec.get(`${n}|${type}`) ?? null);
       for (const t of types) {
-        t.dec = Y.dec.get(t.type) ?? { up: 0, down: 0, lines: 0, run: 0, room: 0, limit: 0 };
+        t.dec = { up: 0, down: 0, lines: 0, own: 0, moth: 0, room: 0, limit: 0, reopen: 0 };
+        for (const [k, D] of Y.dec) if (k.slice(k.indexOf('|') + 1) === t.type) for (const f of Object.keys(t.dec)) t.dec[f] += D[f];
         t.decay = (t.cap - t.cap0) - t.dec.up - t.dec.down - t.dec.lines;     // the game's own idle decay (production.decay)
       }
-      let capMove = 0, capTotal = 0, privCap = 0, resLowCap = 0, wCap = 0, wLn = 0, nPriv = 0, nLate = 0;
-      const resLowBy = new Map();   // T7: capacity with reserve under half, per type
+      const retAt = (bd) => types.find((t) => t.type === bd.type)?.byN.get(world.states.nation[bd.state])?.ret;   // T7 (Q4)
+      let capMove = 0, capTotal = 0, mothK = 0, privCap = 0, resLowCap = 0, wCap = 0, wLn = 0, nPriv = 0, nLate = 0, hurdleCap = 0, resLowAll = 0;
+      const resLowBy = new Map();   // T7: capacity with reserve under half, per type (every type; the test counts those at or above h_A)
       world.buildings.forEach((bd, b) => {
-        if (moves(bd)) { capMove += Math.abs(bd.capacity - (bs.cap0[b] ?? 0)); capTotal += bd.capacity; }
+        if (moves(bd)) { capMove += Math.abs(bd.capacity - (bs.cap0[b] ?? 0)); capTotal += bd.capacity; mothK += mothCap(bd); }   // reported: mothballed share (owner Q8; per level, answer E)
         if (!priv(bd) || !(bd.capacity > 0)) return;
         privCap += bd.capacity; nPriv++;
         const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
-        if (!(Rs > 0) || bd.cash / Rs < P10.RES_RIDE) { resLowCap += bd.capacity; resLowBy.set(bd.type, (resLowBy.get(bd.type) ?? 0) + bd.capacity); }
+        const low = !(Rs > 0) || bd.cash / Rs < P10.RES_RIDE, rt = retAt(bd);
+        const tested = moves(bd) ? Number.isFinite(rt) && rt >= hA : false;   // T7 over the (nation, type)s at or above h_A (railways: no return)
+        if (low) { resLowAll += bd.capacity; resLowBy.set(bd.type, (resLowBy.get(bd.type) ?? 0) + bd.capacity); }
+        if (tested) { hurdleCap += bd.capacity; if (low) resLowCap += bd.capacity; }
         if (bs.bwWeek[b] >= w - (WARM.WAGE_LATE - 1)) nLate++;
         if (bs.bw0[b] > 0 && bd.wage > 0) { wCap += bd.capacity; wLn += bd.capacity * Math.abs(Math.log(bd.wage / bs.bw0[b])); }
       });
@@ -731,10 +969,11 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         plotShare: Array.from(Y.plotS, (x, s) => (Y.labS[s] > 0 ? x / Y.labS[s] : NaN)),
         rural: Uint8Array.from(H.rural ?? new Uint8Array(nS)),
         wageLate: nPriv > 0 ? nLate / nPriv : 0, wageLn: wCap > 0 ? wLn / wCap : 0, wlMove: hw > 0 ? dwl / hw : 0,
-        resLow: privCap > 0 ? resLowCap / privCap : 0,
+        resLow: hurdleCap > 0 ? resLowCap / hurdleCap : 0, resLowAll: privCap > 0 ? resLowAll / privCap : 0, hurdleCap,
         budget: { start: budget0, year: Y.budget, end: budgetMark() },
-        pLo: Y.pLo, pHi: Y.pHi, local: Y.local, resLowBy, privCap,
+        pLo: Y.pLo, pHi: Y.pHi, local: Y.local, qty: Y.qty, resLowBy, privCap,
       };
+      yr.goodPrice = goodPrices(yr, tables, nS);           // Q1: per good, value-weighted (reported)
       let res = null;
       if (year >= from) {
         res = testYear(yr, prev, tables, hA);
@@ -747,12 +986,13 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         d.forEach((x, n) => { injected[n] += x; inj += x; });
       }
       history.push({ year, pi, injected: inj, test: res, unempAll: yr.unempAll, capTotal, capMove, wageLate: yr.wageLate, wageLn: yr.wageLn,
-        wlMove: yr.wlMove, resLow: yr.resLow, wrong: types.filter((t) => t.wrong).map((t) => t.type) });
+        wlMove: yr.wlMove, resLow: yr.resLow, moth: capTotal > 0 ? mothK / capTotal : 0, wrong: types.flatMap((t) => [...t.byN].filter(([, e]) => e.wrong).map(([n]) => `${tables.nations.rows[n].id}:${t.type}`)) });
       const plotAll = Y.plotS.reduce((a, x) => a + x, 0) / Math.max(1e-9, Y.labourW);
       const t = res;
-      log(`year ${year} (${dateOf(world.week - 1, WARM.START_YEAR).year}): PI ${pi.toFixed(3)}${inj ? ` rescaled (injected ${inj.toFixed(0)})` : ''}, capacity ${capTotal.toFixed(0)} moved ${pct(capMove / capTotal, 2)}, unemployment ${pct(yr.unempAll)} (max state ${pct(Math.max(...yr.unemp.filter(Number.isFinite)))}), on plots ${pct(plotAll)}, wages changed late ${pct(yr.wageLate)} |ln bw| ${yr.wageLn.toFixed(3)}, |Δwl| ${yr.wlMove.toFixed(2)}, reserve<0.5 ${pct(yr.resLow)}, wrong-way ${history.at(-1).wrong.length}, new lines ${lines.length - Y.lines}, heads moved ${moved.heads.toFixed(0)}`
-        + (t ? ` | T1 ${t.t1 ? 'ok' : 'x'} T2 ${t.t2.ok ? 'ok' : 'x'}(${t.t2.mean.toFixed(3)}/${t.t2.max.toFixed(3)}) T3 ${t.t3 ? 'ok' : `x(cap ${t.capOk ? 'ok' : 'x'}, prices ${t.priceBad})`} T4 ${t.t4 ? 'ok' : `x(${t.uOk ? '' : 'all '}${t.jobsBad} states, plots ${t.plotsBad})`} T5 ${t.t5 ? 'ok' : 'x'} T6 ${t.t6 ? 'ok' : 'x'} T7 ${t.t7 ? 'ok' : 'x'}${t.pass ? ' PASS' : ''}` : ''));
-      lastYear = { ...yr, plotS: Y.plotS.map((x) => x / Y.weeks), labS: Y.labS.map((x) => x / Y.weeks), test: res };
+      log(`year ${year} (${dateOf(world.week - 1, WARM.START_YEAR).year}): PI ${pi.toFixed(3)}${inj ? ` rescaled (injected ${inj.toFixed(0)})` : ''}, capacity ${capTotal.toFixed(0)} moved ${pct(capMove / capTotal, 2)}, unemployment ${pct(yr.unempAll)} (max state ${pct(Math.max(...yr.unemp.filter(Number.isFinite)))}), on plots ${pct(plotAll)}, wages changed late ${pct(yr.wageLate)} |ln bw| ${yr.wageLn.toFixed(3)}, |Δwl| ${yr.wlMove.toFixed(2)}, reserve<0.5 ${pct(yr.resLow)}, mothballed ${pct(capTotal > 0 ? mothK / capTotal : 0)}, wrong-way ${history.at(-1).wrong.length}, new lines ${lines.length - Y.lines}, heads moved ${moved.heads.toFixed(0)}`
+        + (t ? ` | T1 ${t.t1 ? 'ok' : 'x'} T2 ${t.t2.ok ? 'ok' : 'x'}(${t.t2.mean.toFixed(3)}/${t.t2.max.toFixed(3)}) T3 ${t.t3 ? 'ok' : 'x'} (prices moved ${t.priceBad}, reported) T4 ${t.t4 ? 'ok' : `x(${t.uOk ? '' : 'all '}${t.jobsBad} states)`} (plots over 25% ${t.plotsOver}, reported) T5 ${t.t5 ? 'ok' : 'x'} T6 ${t.t6 ? 'ok' : 'x'} T7 ${t.t7 ? 'ok' : 'x'}${t.pass ? ' PASS' : ''}` : ''));
+      if (onYear) onYear(world, yr, tables);              // diagnostics only (no effect on the run)
+      lastYear = { ...yr, goodPricePrev: prev?.goodPrice ?? null, plotS: Y.plotS.map((x) => x / Y.weeks), labS: Y.labS.map((x) => x / Y.weeks), test: res };
       prev = yr;
       // year-start marks for the next year
       Y = newYear();
@@ -761,7 +1001,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     }
   }
   const profit52 = world.buildings.map((bd, b) => (bs.ring52[b] ? bs.ring52[b].reduce((a, x) => a + x, 0) : 0));
-  return { converged, stopped, sim, tables, loaded, years: history.length, history, staff, injected, profit52, ps, LP, lines, moved, hA, HA, lastYear };
+  return { converged, stopped, sim, tables, loaded, years: history.length, history, staff, injected, profit52, ps, LP, lines, moved, hA, HA, lastYear, rightSize: RS.rows };
 }
 
 /** freeze(run) -> { tables: { name: rows }, loans: { nation: { bankLoans, service, profit } } } (P8 s.6.4, P10 s.11.3 step 6). */
@@ -805,8 +1045,14 @@ export function freeze(run) {
     const held = {};
     for (const [k, v] of Object.entries(bd.held)) if (v > 0) held[k] = sig(v);
     const p10 = Array.isArray(bd.emp) ? { wage: sig(bd.wage), emp: bd.emp.map((x) => sig(Math.max(0, x))), hireRate: sig(bd.hireRate ?? P10.HIRE_START) } : {};
+    // owner Q8: stage A's loss weeks and mothballing carry into the start (firms.initFirm keeps them)
+    // owner answer E: per-level mothballing, the mothballed levels as moth (whole building: mothballed too)
+    const mk = mothCap(bd);
+    const fm = { ...(bd.mothballed ? { mothballed: true } : {}), ...(mk > 0 && !bd.mothballed ? { moth: sig(mk) } : {}), ...(bd.lossWeeks > 0 ? { lossWeeks: bd.lossWeeks } : {}) };
     startBuildings.push({ id: bd.id, state: sid(bd.state), type: bd.type, ...(bd.method ? { method: bd.method } : {}),
-      levels: sig(bd.capacity), built: sig(bd.built), cash: sig(bd.cash), held, ...(bd.sales != null ? { sales: sig(bd.sales) } : {}), loan: loan[b], ...p10 });
+      levels: sig(bd.capacity), built: sig(bd.built), cash: sig(bd.cash), held, ...(bd.sales != null ? { sales: sig(bd.sales) } : {}),
+      // owner answer J (16 Dec 2026): a service building's sales EMA, so 1836 opens at its stage A run (production.svcRun)
+      ...(bd.svcSales != null ? { svcSales: sig(Math.max(0, bd.svcSales)) } : {}), loan: loan[b], ...p10, ...fm });
   });
   const H = world.households, L = world.labour, startHouseholds = [];
   for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
@@ -840,7 +1086,8 @@ export function freeze(run) {
   const startNations = [];
   for (let n = 0; n < nN; n++) {
     startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(world.nations.treasury[n]), traderCash: sig(world.trade.cash[n]), bankLoans: sig(loansN[n]),
-      ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}) });
+      ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
+      ...budgetRow(world.fiscal, n) });
   }
   const flows = new Map();
   const endId = (x) => (isRegionEnd(x) ? tables.overseas_regions.rows[regionOf(x)].id : sid(x));
@@ -865,6 +1112,20 @@ export function freeze(run) {
   return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta, startStates }, loans, landed, abroad };
 }
 
+/**
+ * budgetRow(F, n) -> the startNations budget fields of nation n (owner answer A of 16 Dec 2026: the tax rates and
+ * spending levels the AI Treasury desk set in stage A are written into the start; core/fiscal startBudget loads them):
+ * taxOn / taxRate per tax, income bands, levels of lines 0-7, repayment pace and weeks kept. {} without fiscal.
+ */
+export function budgetRow(F, n) {
+  if (!F) return {};
+  const taxOn = {}, taxRate = {}, bands = {}, lines = {};
+  for (let t = 0; t < N_TAX; t++) { taxOn[TAX_IDS[t]] = F.on[n * N_TAX + t] ? 1 : 0; taxRate[TAX_IDS[t]] = sig(F.rate[n * N_TAX + t]); }
+  for (let b = 0; b < N_BAND; b++) bands[BAND_IDS[b]] = sig(F.band[n * N_BAND + b]);
+  for (let l = 0; l <= LINE.RELIEF; l++) lines[LINE_IDS[l]] = sig(F.level[n * N_LINE + l]);
+  return { taxOn, taxRate, bands, lines, repayPace: sig(F.pace[n]), repayKeep: sig(F.keep[n]) };
+}
+
 /** reloadCheck(tablesWithStart, frozen) -> mismatches (createWorld from the written tables vs the frozen rows, 6 s.f.). */
 export function reloadCheck(tables, frozen) {
   const w = createWorld(tables), out = [];
@@ -874,6 +1135,8 @@ export function reloadCheck(tables, frozen) {
     if (!bd || bd.id !== r.id) { out.push(`building ${r.id}: order`); return; }
     if (!close(bd.capacity, r.levels) || !close(bd.cash, r.cash) || !close(bd.built, r.built)) out.push(`building ${r.id}: levels / cash / built`);
     if (r.wage != null && !close(bd.wage, r.wage)) out.push(`building ${r.id}: wage`);
+    if ((r.sales != null && !close(bd.sales ?? NaN, r.sales)) || (r.svcSales != null && !close(bd.svcSales ?? NaN, r.svcSales))) out.push(`building ${r.id}: sales`);
+    if (!!bd.mothballed !== !!r.mothballed || (bd.lossWeeks ?? 0) !== (r.lossWeeks ?? 0) || !close(bd.mothballed ? 0 : mothCap(bd), r.moth ?? 0)) out.push(`building ${r.id}: mothballed / loss weeks`);
     if (Array.isArray(r.emp) && (!Array.isArray(bd.emp) || bd.emp.length !== r.emp.length || r.emp.some((x, l) => !close(bd.emp[l], x)))) out.push(`building ${r.id}: staff`);
     for (const [g, q] of Object.entries(r.held)) if (!close(bd.held[g] ?? 0, q)) out.push(`building ${r.id}: held ${g}`);
   });
@@ -895,6 +1158,14 @@ export function reloadCheck(tables, frozen) {
   frozen.startNations.forEach((r, n) => {
     if (!close(w.nations.ownersCash[n], r.ownersCash) || !close(w.nations.treasury[n], r.treasury) || !close(w.trade.cash[n], r.traderCash)) out.push(`nation ${r.id}: cash`);
     if (!close(w.nations.debt[n], r.debt ?? 0)) out.push(`nation ${r.id}: debt`);
+  });
+  // owner answer A of 16 Dec 2026: the start budget (taxes, bands, line levels, repayment) is loaded by initFiscal
+  initFiscal(w, tables);
+  frozen.startNations.forEach((r, n) => {
+    const b = budgetRow(w.fiscal, n);
+    const same = (x, y) => Object.keys(y ?? {}).every((k) => close(x[k], y[k])) && Object.keys(x).length === Object.keys(y ?? {}).length;
+    if (!same(b.taxOn, r.taxOn) || !same(b.taxRate, r.taxRate) || !same(b.bands, r.bands)) out.push(`nation ${r.id}: taxes`);
+    if (!same(b.lines, r.lines) || !close(b.repayPace, r.repayPace) || !close(b.repayKeep, r.repayKeep)) out.push(`nation ${r.id}: budget lines / repayment`);
   });
   return out;
 }
@@ -1020,39 +1291,76 @@ export async function stageB(outDir) {
   return { pass: Object.values(tests).every((t) => t.pass), tests, h, types, nations, sites: M.sites, scenario: res };
 }
 
-// Economic-model questions still open after the owner rules of 16 Dec 2026 (P10 task rule: no provisional answer; the
-// owner decides). The four questions of the first report were answered by those rules (1 type return in the nation,
-// 2 new lines only where the state imports, 3 subsistence plots, 4 budgets in stage A); the four of the second report
-// by the owner's decisions (a)-(c) of the same day (no plot dues, stage A bonds, AI state builds under rules 1-2).
-// Questions 7-8 were raised by the 60-year run on those rules (stage A stops at year 31 on a budget debt spiral).
+// Economic-model questions of the warm-up (P10 task rule: no provisional answer; the owner decides). The four questions
+// of the first report were answered by the owner rules of 16 Dec 2026 (1 type return in the nation, 2 new lines only
+// where the state imports, 3 subsistence plots, 4 budgets in stage A); the four of the second report by the owner's
+// decisions (a)-(c) of the same day; questions 1-8 of the third report (the 30-year run that stopped at year 31) by the
+// owner's answers of the same day, listed as answered below. New questions raised while building those answers follow.
 const OPEN_QUESTIONS = [
-  '## Open model questions (owner decision needed; nothing provisional was picked)', '',
-  'Answered (owner, 16 Dec 2026; specs/P10-employment.md, top blocks): the capacity step judges a type by its return in the nation and never shrinks a building (idle decay only); new lines open only where the state imports the good; plot output is subsistence, eaten at home and kept off the market; stage A runs the budgets; family plots owe no dues (land tax only; the start wage floor takes none off); stage A deficits are borrowed with bonds by the real bond rules (bought by the owners\' pool, no banks in stage A), so 1836 may open with debt; the AI\'s state building projects follow the private investment rules (type return in the nation above the hurdle, sells, staff, new lines only where the state imports). Still open:', '',
-  'Raised by the runs (the tests that still fail, and what stops stage A at year 31):',
-  '1. **T3 price stationarity per cell against the weekly price swing.** Most traded cells swing between near the floor and the ceiling within a year (see the T3 prices line under Prices vs base), so the yearly means of many cells differ by more than 3% of base from one year to the next even with capacity, wages and levels settled (T3 capacity, T5, T6 pass). Part of them are transit cells (traders only: lots land, the stock sinks the price to the floor, traders buy it out, the price jumps); the rest swing with the glut rule\'s run planning on stocks. Capacity is not what moves them. Options: (a) keep T3 per cell (it cannot pass with this market model); (b) test prices per good, value-weighted over states (or leave out transit cells); (c) make prices reported only, as the price level already is (owner: the economy is judged by building equilibrium); (d) damp the market (trader lots, run planning): a model change. Recommendation: (c), with (b) shown in the report.',
-  '2. **T4 plots ≤ 25% of labour against subsistence plots (rule 3).** Plots are now subsistence farms, as in the reference game, where subsistence work is the main job of many 1836 states. Poor rural states keep up to 95% of their labour on plots: their families eat their own crop, have little cash, so their states import little (no new lines, rule 2) and their buildings do not sell more (no growth, rule 1). Options: (a) keep the 25% cap (cannot pass while rules 1-3 hold); (b) drop the plot cap from T4 (plot workers are at work, Q1) and report the shares; (c) a higher cap. Recommendation: (b).',
-  '3. **T4 jobs ≤ 12% per state with no migration in stage A.** Urban states (no plot land) and rural states whose plots are full (cap 4 x P0) keep their jobless: population is off in stage A, so nobody moves between states, and rules 1-2 grow buildings only where the good sells and new lines only where the state imports. Options: (a) keep the per-state test (needs migration); (b) run the population stage\'s migration in stage A; (c) test unemployment per nation or continent only. Recommendation: (b) if migration is meant to clear it in game, else (c).',
-  '4. **T7 reserves against "no building shrinks but by idle decay" (rule 1).** The seed tables give some service types far more capacity than their market takes (port, wagonyard, shops in most nations; see the T7 line): they lose money every year, run on owners and empty reserves, and idle decay (0.4% a month of the idle share) takes decades to shrink them. Options: (a) keep T7 as is (passes only after decades of decay); (b) test T7 on types at or above the hurdle only (losing types are expected to have low reserves); (c) right-size the seed service capacity to demand before stage A (a data change). Recommendation: (c) then (b).',
-  '5. **T1 is continent-wide, rule 1 is per nation; growth held because the good does not sell counts as unconstrained.** A type can be under the hurdle continent-wide and over it in one nation, so that nation grows it (new lines too), and T1 flags it (see the per-nation returns under "Why the wrong-way types"). A profitable type whose good does not sell (month run < 0.75) is held by rule 1 and loses capacity to idle decay, and T1 flags that too. Options: (a) keep T1 continent-wide; (b) T1 per (nation, type), and a type held back by the sells gate counts as constrained. Recommendation: (b), it tests the rule the owner set.',
-  '6. **Rule 2 cannot open a line for a good nobody can buy yet.** No state makes potatoes, so nobody orders them (buy orders exist only for goods on the market) and no potato farm line ever opens (an earlier run opened them by return alone). Options: (a) keep (a missing good stays missing until the game\'s own investors or techs add it); (b) count the households\' unmet staple need as orders for a missing staple. Recommendation: (a) for now; it matters only for goods absent at the seed.',
-  '7. **Stage A budgets have no rule that closes a deficit or spends a surplus (owner rule 4 and decision (b)).** Stage A runs fiscal.weekly with the automatic rules only (fiscal.auto: repay in good years, taxes up only in a tax crisis, debt > 0.8 x output; reschedule on a failed default test); the rules that balance a rule-run nation in the game are the AI treasury desk\'s deficit and surplus orders (core/ai/treasury.js), and the AI is off in stage A. Yorsevholm collects about 600 a year and spends about 1,100-1,400 (administration, education, poor relief) from year 1: it borrows every week, its service passes 40% of revenue in year 7, it reschedules every year (20% cut, +3 points of premium each, 30-year memory), its premium reaches about 50% by year 22, and once the debt passes 0.5 x output the debt-step premium (+1 point per 0.1 x output above it) makes every new bond dearer as the debt grows, so the debt compounds faster than exponentially (year 30: 3.1 million, 76 x yearly output; week 1591: 4.0e10). In year 31 its weekly coupons (about 1.8e11) break the money-nation check on rounding (2.7e-4), which stops stage A. Wensolmark follows (debt 1.1 x output at year 30). Surplus nations hoard instead (year 30 treasuries: ulith 73k, rosrosmark 59k, tirholm 52k). Options: (a) run the AI treasury desk (deficit order: tax steps; surplus order: repayment, lines, tax cuts) for every nation in stage A, as for AI nations in a game; (b) a stage A balance rule: each year the slider lines are set so spending = revenue; (c) keep (stage A stops at year 31; no start can be written). Recommendation: (a), the game\'s own rule for rule-run nations; the 1836 budgets would then open as an AI keeps them.',
-  '8. **The owners\' pool goes below zero without limit in stage A.** A building with no reserve passes its loss to its owners in full (owner Q2); stage A has no banks and no firms stage (no mothballing after 26 loss weeks), and rule 1 shrinks nothing but by idle decay, so a type that loses money while its good still sells (wagonyard ret -0.49 at full run, port, shops, tenements in most nations) is paid for by the owners for ever: at year 30 rosrosmark\'s pool is -213k (about -20k a year), tirholm -48k, cascoren -1k. That money is spent as wages and ends as household cash and taxes (rosrosmark\'s treasury 59k). Options: (a) run the firms stage\'s loss weeks and mothballing in stage A (a mothballed building runs 0, so idle decay shrinks it; nothing shrinks faster than decay, rule 1 holds); (b) stop the cover at the owners\' cash (unpaid losses become lay-offs); (c) keep. Recommendation: (a), the game\'s own rule; stage B (B4) then starts from buildings that already passed it.', ''];
+  '## Model questions', '',
+  'Answered (owner, 16 Dec 2026; specs/P10-employment.md, top blocks): the capacity step judges a type by its return in the nation and never shrinks a building (idle decay only); new lines open only where the state imports the good; plot output is subsistence, eaten at home and kept off the market; stage A runs the budgets; family plots owe no dues (land tax only; the start wage floor takes none off); stage A deficits are borrowed with bonds by the real bond rules (bought by the owners\' pool, no banks in stage A), so 1836 may open with debt; the AI\'s state building projects follow the private investment rules (type return in the nation above the hurdle, sells, staff, new lines only where the state imports).', '',
+  'Answered (owner, 16 Dec 2026), the previous report\'s questions 1-8, now in the tool:',
+  '1. **T3 prices per cell**: prices are reported, not tested. T3 tests capacity stationarity only; the report shows per good the value-weighted mean of price ÷ base and its change, and the per-cell moves and swings.',
+  '2. **T4 plots ≤ 25% of labour**: no cap; the plot share of every state is reported (table above).',
+  '3. **T4 jobs per state with no migration**: the population stage\'s migration runs in stage A (internal and cross-border moves; births, deaths, epidemics, profession changes and overseas emigration stay off). Per-state unemployment ≤ 12% stays tested.',
+  '4. **T7 reserves against the seed\'s service capacity**: before stage A the seed is right-sized to its markets (section "Seed right-sized"; a data step of the tool), and T7 counts only the (nation, type)s at or above h_A.',
+  '5. **T1 continent-wide against rule 1 per nation**: T1 is judged per (nation, type) against that nation\'s return; a profitable (nation, type) held back only because its good does not sell (month run < 0.75, no labour-room or level-limit hold) counts as constrained.',
+  '6. **A first line of a missing staple**: the households\' unmet staple need (staple ordered - bought, after their own plot food) counts as the state\'s orders for every staple good nobody in the state could order, in rule 2\'s imports test (game: investment; warm-up: new lines).',
+  '7. **Stage A budgets**: every nation\'s budget is run by the AI Treasury desk (deficit order: tax steps; surplus order: repayment, tax cuts, line raises), as for AI nations in a game: the budget\'s automatic rules are off (fiscal.auto 0) and the AI Cabinet answers the M09 tax-crisis and default cards (the cards step runs in stage A for them).',
+  '8. **The owners\' pool below zero**: losing buildings mothball after the firms rule\'s 26 loss weeks in a row (now one level at a time, and a level reopens: answer E below); the start tables carry mothballed levels and loss weeks.', '',
+  'Answered (owner, 16 Dec 2026), the rules round\'s questions A-C and Q9, now in the tool and the game:',
+  'A. **The stage A budget reaches the 1836 start**: each nation\'s tax switches and rates, income bands, spending line levels (lines 0-7) and repayment pace are frozen into startNations and loaded by initFiscal (core/fiscal startBudget); the reload check compares them.',
+  'B. **Loans abroad stay off in stage A** (Treasury desk surplus step 5).',
+  'C. **Right-size services only** (goods markets over the line are listed, not cut).',
+  'Q9. **The unclaimed lands\' budget in a game is run by the AI Treasury desk, as in stage A** (core/ai runAiStage: Treasury desk and the Cabinet\'s M09 card answers for the playable: false nation, no works switch, no loans abroad).', '',
+  'Fixed in the convergence round (code bugs, not model choices; nothing tuned):',
+  '- **Migration paid servants\' board to the jobless** (core/pop/migration.js prospects; P4-population s.8.1 updated): board is part of a servant\'s pay, bought by the employer for hired servants only, but the prospects formula added it in full, outside the job chance (1 - jobless share). A state whose servants were 98% jobless still drew migrants as servants (stage A year 12: Garbrisund 1,207 su of servants, 13 employed; Jorholm 2,031 su). Now (wage + board) x (1 - jobless share).',
+  '- **Public buildings were mothballed** (core/finance/firms.js mothballStep, stage A and the game): schools, offices and trade centres sell nothing by design (their costs are their budget line), so every one counted 26 loss weeks and was mothballed for good in its first half year. Public types no longer count loss weeks.',
+  '',
+  'Answered (owner, 16 Dec 2026), the convergence round\'s questions E-H and the unclaimed lands, now in the tool and the game:',
+  'E. **Mothballing per level, and reopening** (capital.md s.2.4, money.md s.7): after 26 loss weeks in a row ONE level is mothballed (firms.mothballStep: building.moth, capacity units; its last level = the whole building, run 0) and the count starts again; mothballed levels have no staff and run 0, and wear at the idle rate. A mothballed level reopens (one a month, firms.reopenLevel) when the type\'s return in that nation is at or above the hurdle and its good sells (month run of the open levels ≥ 0.75): game investment.reopen at the month end before the owners\' plans, warm-up reopenStep after the capacity step. Mothballed levels were out of K of ret_nt (now in K: answer I below) and are out of the sells run.',
+  'F. **The glut rule for service buildings** (production.plan svcRun): run = sales EMA ÷ full output (svcSales; a week whose whole offer sold counts as full output sold, the goods rule\'s ramp at no stock held), the KEEP staff floor as for goods. Public buildings keep their budget line\'s run.',
+  'G. **T1**: a profitable (nation, type) held back by any of rule 1\'s gates (its good does not sell, labour room / staff, level limit) and not grown counts as constrained.',
+  'H. **Budgets**: no change; re-run after E and F (this report is the re-run when it was written by the tool).',
+  'Unclaimed lands: the AI still runs their budget (Q9; stage A Q7), but their spending is capped at revenue, no borrowing (fiscal/budget.js capToRevenue at the month end: lines 0-7 scaled to the month\'s taxes, a treasury below 0 paid back first; bonds.weekly issues them no deficit bond), in stage A and in the game.', '',
+  'Answered (owner, 16 Dec 2026), the rules round\'s open questions I and J, now in the tool and the game:',
+  'I. (REPLACED 16 Dec 2026 by the owner\'s answer to the investment audit: mothballed levels are OUT of K, and the state\'s own return replaced the sells gate.) **Mothballed levels count in K of ret_nt** (option (b)): a type\'s return in a nation is its profit over all its capacity, mothballed levels included (game: investment.recordProfits rings and the nation ring of the candidates; warm-up: capacityStep and the T1/T2 tables). The sells run stays the run of the open levels (answer E), and capacityStep\'s growth stays on the open levels. A (nation, type) whose levels are all mothballed now has a return (near 0 or below), so it neither grows nor reopens.',
+  'J. **Service buildings at the start, and the freight ratchet** (option (d)): (b) each service building\'s sales EMA (svcSales) is frozen into the 1836 start tables (startBuildings `svcSales`; createWorld loads it; the reload check compares it and `sales`), so 1836 opens at its stage A run; (c) while the carriers selling a route step\'s freight in a state plan to run under 1 (production.svcUnder: the glut rule\'s planned run of the open levels; a staff shortage does not count), the route\'s carry cap is lifted (traders.dispatch: carry = null), so the traders ask for all their waiting goods\' freight and the carriers see the demand.',
+  '',
+  'Found in this run (warm-up converge round 6; light checks, one seed): stage A does not converge, and it stops in year 28 (week 1425) on a money-nation ledger break at Yorsevholm (question K).',
+  '- **Unemployment rises from year 8** (3.6% to 14.1% at year 25; 14 states over 12%), with mothballed levels at 17-19% of private capacity and private capacity shrinking from year 18 (T3 2.6-3.1% a year). Most types return under h_A (tenements 0.092, timbercamp 0.060, farm 0.091, fishery 0.088 against 0.109), so idle decay beats growth and jobs fall while the people stay; urban states have no plots (tirlunith, valquinvale, dorvale, ethay: 19-38% jobless) and some rural states keep 30-60% jobless beside their plots (iselsund, dorgaror, wenverith, isranith). Same code with answer I undone (mothballed levels out of K, warm-up only, an experiment, not kept): year 25 unemployment 8.1%, mothballed 8.3%, capacity 628 (here 586); still 10 states over 12% at year 27. With J (c) undone instead: no change (14.9%). So I roughly doubles the jobless and the mothballed share, and neither variant passes T4.',
+  '',
+  'Open (raised in this run; nothing provisional was picked):',
+  'K. **A nation borrowing past its credit limit in stage A (Yorsevholm).** Its taxes are about 320 a year on an output of about 15,000; bonds.weekly borrows every week\'s deficit, and the credit limit (owner Q4, bonds.creditLimit) is soft: it only adds 1 point of premium per 0.1 x output of debt above it, with no top, so at debt 18 x output (year 27) the coupon is far above any tax step and interest grows the debt faster each year; the AI Cabinet\'s M09 answers do not stop it. By week 1425 the treasury is -3.8e13 and the owners\' pool +3.8e13, and the money-nation check (tolerance 1e-9 of the nation\'s net money, small because those two cancel) fails on rounding (0.006 on 1e13 moved; every bond payment is the same nation\'s treasury and owners, no money leaves). Options: (a) the reference rule: the credit limit is hard: no deficit bond past it, the unpaid part puts the nation in default (bankruptcy, as in the reference game) and its spending is cut to its revenue, as for the unclaimed lands, in stage A and the game; (b) keep borrowing but cap the premium; (c) stage A only: every nation\'s spending capped at revenue (the unclaimed lands\' rule). Recommendation: (a).',
+  ''];
 
-function reportOf(run, fr, wrote, reload, B, ms) {
+export function reportOf(run, fr, wrote, reload, B, ms) {
   const { tables, sim } = run, world = sim.world, last = run.history.at(-1), Yl = run.lastYear;
   const nS = world.dims.nStates, nG = world.dims.nGoods, hA = run.hA;
   const L = [];
   L.push('# Warm-up report (tools/warmup.js; specs/P10-employment.md s.11, specs/P8-map-start.md s.6)', '');
   L.push(`Generated by \`node tools/warmup.js\`. Seed \`${WARM.SEED}\`, stage A from ${WARM.START_YEAR}, ${run.years} years, ${(ms / 1000).toFixed(0)} s. ${run.converged ? `**Stage A passed** (2 passing years in a row from year ${WARM.FROM}); start tables written: ${wrote ? 'yes' : 'no (--no-write)'}.` : `**Stage A did not pass**${wrote ? ': tables written anyway with --force (startMeta.converged = false; for checking the start path only)' : ': nothing written'}.`}${B ? ` Stage B: **${B.pass ? 'passed' : 'FAILED'}** (startMeta.verified = ${B.pass}).` : ''}`, '');
-  if (run.stopped) L.push(`**Stage A stopped by a ledger break in year ${run.stopped.year} (week ${run.stopped.week})**: ${run.stopped.message}. Nothing was frozen. The tables below are the last whole year (year ${run.years}); the nations at the break are under "Budgets per nation" (open question 7).`, '');
+  if (run.stopped) L.push(`**Stage A stopped by a ledger break in year ${run.stopped.year} (week ${run.stopped.week})**: ${run.stopped.message}. Nothing was frozen. The tables below are the last whole year (year ${run.years}); the nations at the break are under "Budgets per nation".`, '');
   L.push(`Owner decisions of 16 Dec 2026 ("use the reference rule") apply: the pass test is T1 (investment direction) with T3-T7; T2 (returns against the hurdle) is reported, not tested (Q7). Plot workers are at work, not unemployed (Q1).`, '');
+  L.push(`Owner answers of 16 Dec 2026 to this report's questions 1-8 apply (specs/P10-employment.md, top owner block): every nation's budget is run by the AI Treasury desk in stage A (Q7); losing buildings are mothballed after the firms rule's loss weeks (Q8); prices are reported, not tested (T3 tests capacity only; Q1); plot shares are reported, not capped (Q2); the population stage's migration runs (Q3); the seed is right-sized to its markets before stage A and T7 counts only the (nation, type)s at or above h_A (Q4); T1 is judged per (nation, type) against the nation's return, and a profitable one held back only because its good does not sell counts as constrained (Q5); the households' unmet need for a missing staple counts as orders for rule 2 (Q6).`, '');
+  L.push('Owner answers of 16 Dec 2026 to questions E-H of the previous report and the unclaimed lands apply (specs/P10-employment.md, top owner block): after 26 loss weeks one level is mothballed, not the building, and a mothballed level reopens when the type\'s return in its nation is at or above the hurdle and its good sells (month run ≥ 0.75), its levels in K of ret_nt (I; was out of K); service buildings follow the glut rule (run = sales EMA ÷ full output, KEEP staff floor; F), their sales EMA is frozen into the start tables and the traders ask for all their freight while a step\'s carriers run under 1 (J); a profitable (nation, type) held back by any of rule 1\'s gates counts as constrained in T1 (G); H unchanged (re-run after E and F); the unclaimed lands\' spending is capped at revenue, no borrowing.', '');
   L.push('## Hurdle and staff multiplier', '');
   L.push(`h_A = investment.hurdle(${run.HA.rate.toFixed(4)}) ÷ (${INVEST.CONF_BASE} + ${INVEST.CONF_K} x ${run.HA.conf / 100}) = **${hA.toFixed(4)}** (cheapest start loan rate from banks.js at confidence ${run.HA.conf}).`, '');
   L.push(`STAFF_MULT = Σ 0.96 x L ÷ seed staff units = ${run.staff.L.toFixed(0)} ÷ ${run.staff.units.toFixed(0)} -> **${run.staff.mult}** (written to \`startMeta.staffMult\`).`, '');
-  L.push('## Stage A years', '', '| year | PI | injected | capacity | moved | unemployment | wages changed late | mean |ln bw| | |Δwl| | reserve < 0.5 | wrong-way types | test |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+  if (run.rightSize) {
+    const RS = run.rightSize;
+    L.push('## Seed right-sized to its markets (owner Q4; a data step before stage A)', '');
+    L.push(`The seed world ran ${WARM.RIGHT_WEEKS} weeks as stage A (thrown away); over the last ${WARM.RIGHT_MEASURE} weeks each market's mean weekly demand D was measured (service: per state, services.demand; good: the continent, Aurelith's own buyers' orders + goods sold to the regions) against the full-run output Q of the buildings whose main output it is. A service market with Q x ${INVEST.SELLS_RUN} > D (its buildings would run under ${INVEST.SELLS_RUN}: "does not sell") had each of its buildings scaled by D ÷ Q (levels and built); a goods market over the same line is listed but not cut (open question C). Railways, public types and family plots are left alone. ${RS.filter((x) => x.cut).length} service markets cut, ${RS.reduce((a, x) => a + x.before - x.after, 0).toFixed(1)} levels off in all.`, '');
+    if (RS.length) {
+      L.push('| market | good / state:service | demand D a week | full output Q a week | factor D ÷ Q | buildings | levels before | levels after |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
+      for (const x of RS) L.push(`| ${x.market} | ${x.item} | ${x.D.toFixed(2)} | ${x.Q.toFixed(2)} | ${x.factor.toFixed(3)} | ${x.buildings} | ${x.before.toFixed(2)} | ${x.after.toFixed(2)} |`);
+      L.push('');
+    }
+  }
+  L.push('## Stage A years', '', '| year | PI | injected | capacity | moved | unemployment | wages changed late | mean |ln bw| | |Δwl| | reserve < 0.5 | mothballed | wrong-way types | test |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const h of run.history) {
     const t = h.test;
-    L.push(`| ${h.year} | ${h.pi.toFixed(4)} | ${h.injected.toFixed(0)} | ${h.capTotal.toFixed(1)} | ${pct(h.capMove / h.capTotal, 2)} | ${pct(h.unempAll)} | ${pct(h.wageLate)} | ${h.wageLn.toFixed(3)} | ${h.wlMove.toFixed(2)} | ${pct(h.resLow)} | ${h.wrong.join(' ') || '-'} | ${t ? `${t.pass ? 'PASS' : 'fail'} (T1 ${t.t1 ? 'ok' : 'x'}, T2 ${t.t2.ok ? 'ok' : 'x'}, T3 ${t.t3 ? 'ok' : `x: cap ${t.capOk ? 'ok' : 'x'}, prices ${t.priceBad}`}, T4 ${t.t4 ? 'ok' : `x: ${t.uOk ? '' : 'continent, '}${t.jobsBad} states, plots ${t.plotsBad}`}, T5 ${t.t5 ? 'ok' : 'x'}, T6 ${t.t6 ? 'ok' : 'x'}, T7 ${t.t7 ? 'ok' : 'x'})` : '-'} |`);
+    L.push(`| ${h.year} | ${h.pi.toFixed(4)} | ${h.injected.toFixed(0)} | ${h.capTotal.toFixed(1)} | ${pct(h.capMove / h.capTotal, 2)} | ${pct(h.unempAll)} | ${pct(h.wageLate)} | ${h.wageLn.toFixed(3)} | ${h.wlMove.toFixed(2)} | ${pct(h.resLow)} | ${pct(h.moth ?? 0)} | ${h.wrong.join(' ') || '-'} | ${t ? `${t.pass ? 'PASS' : 'fail'} (T1 ${t.t1 ? 'ok' : 'x'}, T2 ${t.t2.ok ? 'ok' : 'x'}, T3 ${t.t3 ? 'ok' : 'x'}, T4 ${t.t4 ? 'ok' : `x: ${t.uOk ? '' : 'continent, '}${t.jobsBad} states`}, T5 ${t.t5 ? 'ok' : 'x'}, T6 ${t.t6 ? 'ok' : 'x'}, T7 ${t.t7 ? 'ok' : 'x'})` : '-'} |`);
   }
   L.push('', `Money injected by the rescale guard, per nation (own currency): ${tables.nations.rows.map((r, n) => `${r.id} ${run.injected[n].toFixed(0)}`).join(', ')}.`, '');
   if (last?.test && !last.test.pass) {
@@ -1063,27 +1371,28 @@ function reportOf(run, fr, wrote, reload, B, ms) {
   if (Yl) {
     const t2 = Yl.test?.t2;
     L.push('## Returns per type (stage A, last year)', '');
-    L.push(`ret_t = Σ 52 x mean weekly profit ÷ Σ capacity x cost per level (investment.projectCost at the year's mean prices and fills); h_A = ${hA.toFixed(4)}. T1 flags an unconstrained type (capacity < 98% of its limit and ≥ 0.5% of private capacity) with ret ≥ h_A + 0.02 that shrank > 1%, or ret ≤ h_A - 0.02 that grew > 0.5%.${t2 ? ` T2 (reported): capacity-weighted mean |ret - h_A| = ${t2.mean.toFixed(4)} (target ≤ ${WARM.T2_MEAN}), max (ret - h_A) = ${t2.max.toFixed(4)} (target ≤ ${WARM.T2_MAX}).` : ''}`, '');
-    L.push('Δ capacity split (levels over the year): step up / step down (owner rule 1: the type\'s return in its nation, placed where it sells and has staff; step down is always 0), new lines (owner rule 2: where the state imports), idle decay (the game\'s production.decay, the rest); growth the step wanted but held back: month run < 0.75, labour room, level limit.', '');
-    L.push('| type | capacity | share | Δ capacity | ret | ret - h_A | unconstrained | T1 | step up | step down | new lines | idle decay | held: run | held: room | held: limit |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+    L.push(`ret_t = Σ 52 x mean weekly profit ÷ Σ open capacity x cost per level (mothballed levels out of K) (investment.projectCost at the year's mean prices and fills); h_A = ${hA.toFixed(4)}. T1 (owner Q5) is judged per (nation, type), against the type's return in that nation: it flags an unconstrained (nation, type) (capacity < 98% of its level limit and ≥ 0.5% of the nation's private capacity) with ret ≥ h_A + 0.02 that shrank > 1% (unless its growth was held back by any of the growth gates: the state's own return under h_A, mothballed levels waiting, labour room or level limit; owner answer G: counts as constrained), or ret ≤ h_A - 0.02 that grew > 0.5%. The type table below is continent-wide (T1 column: the nations flagged).${t2 ? ` T2 (reported): capacity-weighted mean |ret - h_A| = ${t2.mean.toFixed(4)} (target ≤ ${WARM.T2_MEAN}), max (ret - h_A) = ${t2.max.toFixed(4)} (target ≤ ${WARM.T2_MAX}).` : ''}`, '');
+    L.push('Δ capacity split (levels over the year): step up / step down (owner rule 1: the type\'s return in its nation, placed in the states whose own return clears h_A, with no mothballed level waiting, and with staff; step down is always 0), new lines (owner rule 2: where the state imports), idle decay (the game\'s production.decay, the rest); growth the step wanted but held back: the state\'s own return, mothballed levels, labour room, level limit. Mothballing (one level after 26 loss weeks) and reopening (owner answer E) move no capacity: they change the open levels only.', '');
+    L.push('| type | capacity | share | Δ capacity | ret | ret - h_A | unconstrained | T1 | step up | step down | new lines | idle decay | held: own return | held: mothballed | held: room | held: limit |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
     const f3 = (x) => (Math.abs(x) < 5e-4 ? '0' : x.toFixed(3));
-    for (const t of Yl.types) L.push(`| ${t.type} | ${t.cap.toFixed(2)} | ${pct(t.share, 2)} | ${pct(t.dcap, 2)} | ${Number.isFinite(t.ret) ? t.ret.toFixed(4) : 'n/a'} | ${Number.isFinite(t.ret) ? (t.ret - hA).toFixed(4) : 'n/a'} | ${t.uncon ? 'yes' : 'no'} | ${t.wrong ? '**wrong way**' : 'ok'} | ${f3(t.dec.up)} | ${f3(t.dec.down)} | ${f3(t.dec.lines)} | ${f3(t.decay)} | ${f3(t.dec.run)} | ${f3(t.dec.room)} | ${f3(t.dec.limit)} |`);
+    for (const t of Yl.types) L.push(`| ${t.type} | ${t.cap.toFixed(2)} | ${pct(t.share, 2)} | ${pct(t.dcap, 2)} | ${Number.isFinite(t.ret) ? t.ret.toFixed(4) : 'n/a'} | ${Number.isFinite(t.ret) ? (t.ret - hA).toFixed(4) : 'n/a'} | ${t.uncon ? 'yes' : 'no'} | ${t.wrong ? `**${[...t.byN].filter(([, e]) => e.wrong).map(([n]) => tables.nations.rows[n].id).join(' ')}**` : 'ok'} | ${f3(t.dec.up)} | ${f3(t.dec.down)} | ${f3(t.dec.lines)} | ${f3(t.decay)} | ${f3(t.dec.own)} | ${f3(t.dec.moth)} | ${f3(t.dec.room)} | ${f3(t.dec.limit)} |`);
     L.push('');
     if (Yl.resLowBy && Yl.privCap > 0) {
       const rl = [...Yl.resLowBy].sort((a, b) => b[1] - a[1]).filter((x) => x[1] / Yl.privCap >= 0.001);
-      L.push(`T7: ${pct(Yl.resLow, 1)} of private capacity ends the year with a reserve under half (limit 10%); by type, share of private capacity: ${rl.map(([t, c]) => `${t} ${pct(c / Yl.privCap, 1)}`).join(', ')}.`, '');
+      L.push(`T7 (owner Q4: over the (nation, type)s at or above h_A, ${pct((Yl.hurdleCap ?? 0) / Yl.privCap, 1)} of private capacity): ${pct(Yl.resLow, 1)} of that capacity ends the year with a reserve under half (limit 10%). All private capacity (reported): ${pct(Yl.resLowAll ?? Yl.resLow, 1)}; by type, share of private capacity: ${rl.map(([t, c]) => `${t} ${pct(c / Yl.privCap, 1)}`).join(', ')}.`, '');
     }
-    const wrongT = Yl.types.filter((t) => t.wrong);
-    if (wrongT.length) {
-      L.push('### Why the wrong-way types move the wrong way (from the split above)', '');
-      for (const t of wrongT) {
-        // owner rule 1 judges the type per nation; T1 judges it continent-wide: the nations' own returns and moves
-        const perN = [...(t.byN ?? [])].filter(([, e]) => e.den > 0).sort((a, b) => b[1].cap - a[1].cap).map(([n, e]) => `${tables.nations.rows[n].id} ${(e.num / e.den).toFixed(3)} (${e.cap0 > 0 ? pct((e.cap - e.cap0) / e.cap0, 1) : 'new'})`).join(', ');
-        if (t.ret >= hA) {
-          const held = [['month run under 0.75: the glut rule kept output below capacity', t.dec.run], ['no labour room for its staff', t.dec.room], ['level limit', t.dec.limit]].filter((x) => x[1] > 5e-4).map((x) => `${x[1].toFixed(3)} levels (${x[0]})`);
-          L.push(`- **${t.type}** earns ${t.ret.toFixed(4)} (≥ h_A + 0.02) but shrank ${pct(t.dcap, 2)}: idle decay took ${(-t.decay).toFixed(3)} levels while the step grew it only ${t.dec.up.toFixed(3)}${held.length ? `; growth the return asked for but was held back: ${held.join(', ')}` : ''}. Its buildings stand idle (glut or no staff) where they are, and the growth found few buildings that sell and have staff. Per nation (return, Δ capacity): ${perN}.`);
+    const wrongNT = [];
+    for (const t of Yl.types) for (const [n, e] of t.byN) if (e.wrong) wrongNT.push({ t, n, e });
+    if (wrongNT.length) {
+      L.push('### Why the flagged (nation, type)s move the wrong way (T1, owner Q5)', '');
+      for (const { t, n, e } of wrongNT) {
+        const D = e.dec ?? { up: 0, down: 0, lines: 0, own: 0, moth: 0, room: 0, limit: 0 }, decay = (e.cap - e.cap0) - D.up - D.down - D.lines;
+        const id = `${tables.nations.rows[n].id}:${t.type}`;
+        if (e.ret >= hA) {
+          const held = [['the state\'s own return under h_A', D.own], ['mothballed levels reopen first', D.moth], ['no labour room for its staff', D.room], ['level limit', D.limit]].filter((x) => x[1] > 5e-4).map((x) => `${x[1].toFixed(3)} levels (${x[0]})`);
+          L.push(`- **${id}** earns ${e.ret.toFixed(4)} (≥ h_A + 0.02) in its nation but shrank ${pct(e.dcap, 2)}: idle decay took ${(-decay).toFixed(3)} levels while the step grew it ${D.up.toFixed(3)}${held.length ? `; growth held back: ${held.join(', ')}` : ''}.`);
         } else {
-          L.push(`- **${t.type}** earns ${t.ret.toFixed(4)} (≤ h_A - 0.02) but grew ${pct(t.dcap, 2)}: ${[t.dec.lines > 5e-4 ? `new lines added ${t.dec.lines.toFixed(3)} levels (step 3 opens a line where the state imports the good and the return promised ≥ h_A + 0.02 that month; the type's return then fell)` : '', t.dec.up > 5e-4 ? `the step grew it ${t.dec.up.toFixed(3)} levels in nations whose own return was over the hurdle that month` : ''].filter(Boolean).join(' and ') || 'idle decay was smaller than the year\'s other moves'}. Per nation (return, Δ capacity): ${perN}.`);
+          L.push(`- **${id}** earns ${e.ret.toFixed(4)} (≤ h_A - 0.02) in its nation but grew ${pct(e.dcap, 2)}: ${[D.lines > 5e-4 ? `new lines added ${D.lines.toFixed(3)} levels (a line opens where the state imports the good and the return promised ≥ h_A + 0.02 that month)` : '', D.up > 5e-4 ? `the step grew it ${D.up.toFixed(3)} levels in months when its 13-week return was over the hurdle` : ''].filter(Boolean).join(' and ') || 'idle decay was smaller than the year\'s other moves'}.`);
         }
       }
       L.push('');
@@ -1098,18 +1407,20 @@ function reportOf(run, fr, wrote, reload, B, ms) {
   const q = (f) => ratios.length ? ratios[Math.min(ratios.length - 1, Math.floor(f * ratios.length))].r : NaN;
   L.push('## Prices vs base (reported, not tested)', '');
   L.push(`Last year's mean price ÷ local base over ${ratios.length} traded (state, good) cells: price index (output-weighted) ${last?.pi.toFixed(4)}; quantiles 10% ${q(0.1).toFixed(3)}, 25% ${q(0.25).toFixed(3)}, median ${q(0.5).toFixed(3)}, 75% ${q(0.75).toFixed(3)}, 90% ${q(0.9).toFixed(3)}.`, '');
-  const byGood = new Map();
-  for (const x of ratios) { const g = x.i % nG, e = byGood.get(g) ?? { n: 0, s: 0 }; e.n++; e.s += x.r; byGood.set(g, e); }
-  L.push('Per good (mean of price ÷ base over the states that trade it): ' + [...byGood].sort((a, b) => a[0] - b[0]).map(([g, e]) => `${tables.goods.rows[g].id} ${(e.s / e.n).toFixed(3)}`).join(', ') + '.', '');
+  if (Yl?.goodPrice) {
+    const gp = Yl.goodPrice, gq = Yl.goodPricePrev;
+    L.push('Per good (owner Q1: reported, not tested): the value-weighted mean of price ÷ base over the states that trade it (weight: the year\'s local orders + output x price ÷ base x the good\'s table base price), last year' + (gq ? ' (change from the year before)' : '') + ': '
+      + tables.goods.rows.map((r, g) => (Number.isFinite(gp[g]) ? `${r.id} ${gp[g].toFixed(3)}${gq && Number.isFinite(gq[g]) ? ` (${gp[g] - gq[g] >= 0 ? '+' : ''}${(gp[g] - gq[g]).toFixed(3)})` : ''}` : null)).filter(Boolean).join(', ') + '.', '');
+  }
   // T3 price cells and the within-year swing (weekly high - low of price ÷ base over the last year)
   const tl = Yl?.test;
   if (Yl?.pLo && tl) {
     const sw = ratios.map((x) => Yl.pHi[x.i] - Yl.pLo[x.i]).filter(Number.isFinite).sort((a, b) => a - b);
     const qs = (f) => (sw.length ? sw[Math.min(sw.length - 1, Math.floor(f * sw.length))] : NaN);
-    L.push(`T3 prices: ${tl.priceBad} of ${tl.nTraded} traded cells moved more than 3% of base between the last two yearly means; ${tl.transitBad} of them are transit cells (${tl.nTransit} cells with no local orders and no local output all year: traders only). Within the last year the weekly price ÷ base swings (high - low) by: median ${qs(0.5).toFixed(3)}, 75% ${qs(0.75).toFixed(3)}, 90% ${qs(0.9).toFixed(3)}; ${sw.filter((x) => x > 0.5).length} cells swing by more than half the base.`, '');
+    L.push(`Prices per cell (reported, Q1): ${tl.priceBad} of ${tl.nTraded} traded cells moved more than 3% of base between the last two yearly means; ${tl.transitBad} of them are transit cells (${tl.nTransit} cells with no local orders and no local output all year: traders only). Within the last year the weekly price ÷ base swings (high - low) by: median ${qs(0.5).toFixed(3)}, 75% ${qs(0.75).toFixed(3)}, 90% ${qs(0.9).toFixed(3)}; ${sw.filter((x) => x > 0.5).length} cells swing by more than half the base.`, '');
   }
   // unemployment and plot shares per state
-  L.push('## Unemployment and family plots per state (stage A, last year means)', '', '| state | nation | rural | labour (su) | unemployment | on plots | plot land P0 |', '| --- | --- | --- | --- | --- | --- | --- |');
+  L.push('## Unemployment and family plots per state (stage A, last year means; plot shares reported, not capped: owner Q2)', '', '| state | nation | rural | labour (su) | unemployment | on plots | plot land P0 |', '| --- | --- | --- | --- | --- | --- | --- |');
   for (let s = 0; s < nS; s++) {
     const row = tables.states.rows[s];
     L.push(`| ${row.id} | ${tables.nations.rows[world.states.nation[s]].id} | ${H.rural?.[s] ? 'yes' : 'no'} | ${(Yl?.labS[s] ?? H.labour[s]).toFixed(1)} | ${pct(Yl?.unemp[s])} | ${pct(Yl?.plotShare[s])} | ${(world.labour.plotP0?.[s] ?? 0).toFixed(1)} |`);
@@ -1157,7 +1468,7 @@ function reportOf(run, fr, wrote, reload, B, ms) {
     for (const t of B.types) if (t.cap > 0 || t.sites > 0) L.push(`| ${t.type} | ${t.cap.toFixed(2)} | ${pct(t.share, 2)} | ${Number.isFinite(t.ret) ? t.ret.toFixed(4) : 'n/a'} | ${Number.isFinite(t.ret) ? (t.ret - B.h).toFixed(4) : 'n/a'} | ${t.sites.toFixed(2)} |`);
     L.push('', '### Scenario output', '', '```', B.scenario.text.split('\n').filter((l) => /^\s*(\[PASS\]|\[FAIL\])|^RESULT|^week|^\s+st |^\s*\d+ \w{3} \d{4}/.test(l)).join('\n'), '```', '');
   }
-  if (!run.converged) L.push(...OPEN_QUESTIONS);
+  L.push(...OPEN_QUESTIONS);
   return L.join('\n');
 }
 

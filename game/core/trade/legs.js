@@ -3,7 +3,7 @@
 // Contract: core/trade/CONTRACTS.md. Spec: markets.md s.3, world.md s.1-3, goods.md s.1 and s.2.7.
 // Pure helpers marked DONE are fixed by the contract; the package A bodies follow them.
 
-import { listServices } from '../state.js';
+import { listServices, openCap } from '../state.js';
 import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
 import { PRICE } from '../market/clearing.js';
 import { recipeOf } from '../production.js';
@@ -108,14 +108,20 @@ export function terrainFactors(legRow) {
  * Check (markets worked example 3): grain bulk 1.0 Highlands + Hills + Plains by road = 5.0; by rail 0.71.
  */
 export function freightUnits(bulk, cls, mode, { length = 1, terrain = [1, 1], downstream = true, steam = false, sailWeeks = 0 } = {}) {
+  return freightUnitsAt(bulk, cls, mode, length, terrain[0], terrain[1], downstream, steam, sailWeeks);
+}
+/** freightUnitsAt(bulk, cls, mode, length, tRoad, tRail, downstream, steam, sailWeeks): freightUnits with the options
+ *  as plain arguments (terrain = [tRoad, tRail]; tRail null = no rail). P10 speed-cold: the hot callers (traders.legUnits,
+ *  modeUnits) make no options object or terrain array per call; the same products in the same order. */
+export function freightUnitsAt(bulk, cls, mode, length, tRoad, tRail, downstream, steam, sailWeeks) {
   if (cls === CLS.LOCAL) return Infinity;
   if (cls === CLS.SELF) return 0;
   const k = CLASS_MODE[cls]?.[mode] ?? 1;
   switch (mode) {
-    case MODE.ROAD: return bulk * length * terrain[0] * MODE_FACTOR.road * k;
-    case MODE.RIVER: return bulk * length * terrain[0] * (downstream ? MODE_FACTOR.riverDown : MODE_FACTOR.riverUp) * k;
-    case MODE.CANAL: return bulk * length * terrain[0] * MODE_FACTOR.canal * k;
-    case MODE.RAIL: return terrain[1] == null ? Infinity : bulk * length * terrain[1] * MODE_FACTOR.rail * k;
+    case MODE.ROAD: return bulk * length * tRoad * MODE_FACTOR.road * k;
+    case MODE.RIVER: return bulk * length * tRoad * (downstream ? MODE_FACTOR.riverDown : MODE_FACTOR.riverUp) * k;
+    case MODE.CANAL: return bulk * length * tRoad * MODE_FACTOR.canal * k;
+    case MODE.RAIL: return tRail == null ? Infinity : bulk * length * tRail * MODE_FACTOR.rail * k;
     case MODE.COAST: return bulk * (steam ? MODE_FACTOR.coastSteam : MODE_FACTOR.coastSail) * k;
     case MODE.SEA: return bulk * sailWeeks * (steam ? MODE_FACTOR.seaSteam : MODE_FACTOR.seaSail) * k;
     default: throw new Error(`legs: unknown mode ${mode}`);
@@ -318,8 +324,9 @@ export function initLegs(world, tables) {
 
 /**
  * ports(world, tables) -> { levels: Float64Array(nStates), steam: Uint8Array(nStates) }: port building levels per
- * state (capacity of PORT_TYPE buildings) and whether any of them runs a steam method (method id without 'sail';
- * test-model ports have no method: sail). Scanned on call (buildings change).
+ * state (OPEN capacity of PORT_TYPE buildings: closed ports, mothballed ports and mothballed levels carry nothing,
+ * market audit T8 of 16 Dec 2026) and whether any of them runs a steam method (method id without 'sail'; test-model
+ * ports have no method: sail). Scanned on call (buildings change).
  */
 export function ports(world, tables) {
   // P8-start (speed on the full map: routeCosts calls this per route): the port buildings' indices are cached per
@@ -341,19 +348,21 @@ export function ports(world, tables) {
     let same = true;
     for (let j = 0; j < c.idx.length; j++) {
       const b = B[c.idx[j]];
-      if (b.type !== PORT_TYPE || b.capacity !== c.cap[j] || b.method !== c.meth[j] || b.state !== c.st[j]) { same = false; break; }
+      if (b.type !== PORT_TYPE || b.capacity !== c.cap[j] || b.method !== c.meth[j] || b.state !== c.st[j]
+        || openCap(b) !== c.open[j] || !!b.closed !== c.shut[j]) { same = false; break; }
     }
     if (same) return c.res;
   }
   const nS = world.dims.nStates, levels = new Float64Array(nS), steam = new Uint8Array(nS);
   const nP = c.idx.length;
-  c.cap = new Array(nP); c.meth = new Array(nP); c.st = new Array(nP);
+  c.cap = new Array(nP); c.meth = new Array(nP); c.st = new Array(nP); c.open = new Array(nP); c.shut = new Array(nP);
   for (let j = 0; j < nP; j++) {
     const b = B[c.idx[j]];
     if (b.type !== PORT_TYPE) { portCache.delete(world); return ports(world, tables); } // reordered: rescan
-    c.cap[j] = b.capacity; c.meth[j] = b.method; c.st[j] = b.state;
-    if (!(b.capacity > 0)) continue;
-    levels[b.state] += b.capacity;
+    const open = openCap(b);
+    c.cap[j] = b.capacity; c.meth[j] = b.method; c.st[j] = b.state; c.open[j] = open; c.shut[j] = !!b.closed;
+    if (b.closed || !(open > 0)) continue;           // market audit T8: only open levels of a working port carry
+    levels[b.state] += open;
     if (typeof b.method === 'string' && !/sail/i.test(b.method)) steam[b.state] = 1;
   }
   c.res = { levels, steam };
@@ -405,12 +414,15 @@ function servicePrice(world, tables, s, mode) {
  * is not given). Land terrain: legTerrain (a built pass).
  */
 function modeUnits(world, tables, l, mode, fromState, bulk, cls, steam = false, toState = -1) {
-  if (mode === MODE.COAST) return freightUnits(bulk, cls, mode, { steam });
+  // (P10 speed-cold: freightUnitsAt, the same units without an options object or a terrain array)
+  if (mode === MODE.COAST) return freightUnitsAt(bulk, cls, mode, 1, 1, 1, true, steam, 0);
   const G = legGraph(tables);
-  if (mode === MODE.SEA) return freightUnits(bulk, cls, mode, { sailWeeks: seaHopWeeks(G, fromState, toState), steam });
+  if (mode === MODE.SEA) return freightUnitsAt(bulk, cls, mode, 1, 1, 1, true, steam, seaHopWeeks(G, fromState, toState));
   if (!(legCapacity(world, tables, l, mode) > 0)) return Infinity;
   const downstream = (fromState === G.from[l]) === (G.river[l] > 0);
-  return freightUnits(bulk, cls, mode, { length: G.length[l], terrain: legTerrain(world, G, l), downstream });
+  const open = passOpen(world, G, l);   // legTerrain's two factors
+  return freightUnitsAt(bulk, cls, mode, G.length[l], open ? PASS_BUILT.road : G.road[l],
+    open ? PASS_BUILT.rail : (Number.isNaN(G.rail[l]) ? null : G.rail[l]), downstream, false, 0);
 }
 
 /** legUnitsAt(world, tables, l, mode, fromState, bulk, cls, toState) -> freight units (not money) of one unit of goods
@@ -498,65 +510,77 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   // point), in the destination's currency. Every path pathOf can trace costs at least this much, so traders.findRoutes
   // uses it as an exact lower bound to skip candidates before tracing and pricing them. cost / prev* are unchanged.
   const floor = new Float64Array(nS * nS).fill(Infinity);
-  const cur = new Float64Array(nS), nxt = new Float64Array(nS);
-  // Phase 10 (speed; the same arrays): a round relaxes only from states whose cost changed in the round before (act).
-  // A state whose cost did not change was relaxed with that same cost a round earlier, so it cannot strictly improve
-  // any state now: the strict improvements, and so cost / prev*, are the ones the full scan makes, in the same order.
-  const act = new Uint8Array(nS);
-  const relax = (cu, u, arr) => {
-    let changed = false;
-    for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
-      const v = G.adjTo[j], c = cu + eCost[j];
-      if (c < arr[v]) { arr[v] = c; changed = true; }
-    }
-    const iu = portAt[u];
-    if (iu >= 0) {
-      for (let iv = 0; iv < nP; iv++) {
-        const v = portList[iv];
-        if (v === u) continue;
-        const c = cu + seaOut[iu * nP + iv] + coastIn[v];
-        if (c < arr[v]) { arr[v] = c; changed = true; }
-      }
-    }
-    return changed;
-  };
+  let cur = new Float64Array(nS), nxt = new Float64Array(nS);
+  // Phase 10 (speed; the same arrays): a round relaxes only from states whose cost changed in the round before (the
+  // active list, in state order). A state whose cost did not change was relaxed with that same cost a round earlier, so
+  // it cannot strictly improve any state now: the strict improvements, and so cost / prev*, are the ones the full scan
+  // makes, in the same order.
+  // P10 speed-cold (the same arrays): the CSR lists and per-port arrays are read from locals; a port's sea hop to itself
+  // is skipped by its Infinity entry in seaOut (never a strict improvement) instead of a test; the two cost buffers
+  // swap instead of copying back; the floor's fixed point is reached by a work list (below).
+  const adjStart = G.adjStart, adjTo = G.adjTo, adjLeg = G.adjLeg;
+  const coastInP = new Float64Array(nP);
+  for (let i = 0; i < nP; i++) coastInP[i] = coastIn[portList[i]];
+  const goldOf = new Float64Array(nS);
+  for (let s = 0; s < nS; s++) goldOf[s] = gold(s);
+  const act = new Int32Array(nS), queue = new Int32Array(nS), inQ = new Uint8Array(nS);
   for (let src = 0; src < nS; src++) {
     const o = src * nS;
     cur.fill(Infinity); cur[src] = 0;
-    act.fill(0); act[src] = 1;
-    let changed = true;
+    act[0] = src;
+    let nAct = 1, changed = true;
     for (let round = 0; round < maxLegs; round++) {
       nxt.set(cur);
       changed = false;
-      for (let u = 0; u < nS; u++) {
-        if (!act[u]) continue;
-        const cu = cur[u];
+      for (let a = 0; a < nAct; a++) {
+        const u = act[a], cu = cur[u];
         if (cu === Infinity) continue;
-        for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
-          const v = G.adjTo[j], c = cu + eCost[j];
-          if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = G.adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; changed = true; }
+        for (let j = adjStart[u], jEnd = adjStart[u + 1]; j < jEnd; j++) {
+          const v = adjTo[j], c = cu + eCost[j];
+          if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; changed = true; }
         }
         const iu = portAt[u];
         if (iu >= 0) {
+          const row = iu * nP;
           for (let iv = 0; iv < nP; iv++) {
-            const v = portList[iv];
-            if (v === u) continue;
-            const c = cu + seaOut[iu * nP + iv] + coastIn[v];
+            const v = portList[iv], c = cu + seaOut[row + iv] + coastInP[iv];
             if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = -1; prevMode[o + v] = MODE.SEA; prevFrom[o + v] = u; changed = true; }
           }
         }
       }
-      for (let v = 0; v < nS; v++) act[v] = nxt[v] !== cur[v] ? 1 : 0;
-      cur.set(nxt);
+      nAct = 0;
+      for (let v = 0; v < nS; v++) if (nxt[v] !== cur[v]) act[nAct++] = v;
+      const t = cur; cur = nxt; nxt = t;
       if (!changed) break;
     }
-    for (let d = 0; d < nS; d++) cost[o + d] = cur[d] === Infinity ? Infinity : cur[d] / gold(d);
-    // floor: keep relaxing in place (no prev updates) until nothing improves (a fixed point = the unlimited minimum)
-    while (changed) {
-      changed = false;
-      for (let u = 0; u < nS; u++) if (cur[u] !== Infinity && relax(cur[u], u, cur)) changed = true;
+    for (let d = 0; d < nS; d++) cost[o + d] = cur[d] === Infinity ? Infinity : cur[d] / goldOf[d];
+    // floor: keep relaxing in place (no prev updates) until nothing improves. With costs that only add (a <= b gives
+    // a + e <= b + e in floating point too) that fixed point is unique: each state's cheapest walk summed from the
+    // source, whatever order the relaxations run in. P10 speed-cold: a work list of the states whose cost moved (first
+    // the ones the last round changed; a state not changed since it was relaxed cannot improve another) instead of
+    // full passes: the same floor.
+    if (changed) {
+      let qh = 0, qn = 0;
+      for (let a = 0; a < nAct; a++) { const u = act[a]; queue[qn++] = u; inQ[u] = 1; }
+      while (qn > 0) {
+        const u = queue[qh]; qh = qh + 1 === nS ? 0 : qh + 1; qn--; inQ[u] = 0;
+        const cu = cur[u];
+        if (cu === Infinity) continue;
+        for (let j = adjStart[u], jEnd = adjStart[u + 1]; j < jEnd; j++) {
+          const v = adjTo[j], c = cu + eCost[j];
+          if (c < cur[v]) { cur[v] = c; if (!inQ[v]) { inQ[v] = 1; queue[(qh + qn) % nS] = v; qn++; } }
+        }
+        const iu = portAt[u];
+        if (iu >= 0) {
+          const row = iu * nP;
+          for (let iv = 0; iv < nP; iv++) {
+            const v = portList[iv], c = cu + seaOut[row + iv] + coastInP[iv];
+            if (c < cur[v]) { cur[v] = c; if (!inQ[v]) { inQ[v] = 1; queue[(qh + qn) % nS] = v; qn++; } }
+          }
+        }
+      }
     }
-    for (let d = 0; d < nS; d++) floor[o + d] = cur[d] === Infinity ? Infinity : cur[d] / gold(d);
+    for (let d = 0; d < nS; d++) floor[o + d] = cur[d] === Infinity ? Infinity : cur[d] / goldOf[d];
   }
   // The bound holds while traders' freight units (static terrain, traders.legUnits) are at least these edges' units
   // (legTerrain: a built pass). On a built pass whose static factor is under PASS_BUILT (none on Aurelith: the pass legs
@@ -621,17 +645,21 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   const P = ports(world, tables);
   L.used.fill(0); L.portUsed.fill(0);
   const say = typeof reason === 'function' ? reason : () => {};
-  // 1. closed legs
-  for (const r of routes) {
+  // 1. closed legs (P10 speed-cold: skipped when no leg is closed; it changes nothing then)
+  if (L.closed.some((x) => x)) for (const r of routes) {
     if (!(r.order > 0)) continue;
     const modes = r.modes ?? [];
     for (let i = 0; i < modes.length; i++) if (modes[i] <= MODE.RAIL && L.closed[r.legs[i]]) { r.order = 0; break; }
   }
   // 2. coast
   const portReq = new Float64Array(nS);
-  const rp = routes.map(routePorts);   // (Phase 10, speed: once per route, not three times)
+  // (Phase 10, speed: routePorts once per route, not three times; P10 speed-cold: only the routes with a port are listed,
+  // pk / pp, in route order: the others add nothing below and their share is 1)
+  const pk = [], pp = [];
   for (let k = 0; k < routes.length; k++) {   // (index loops: no iterators; the same sums in the same order)
-    const r = routes[k], ps = rp[k];
+    const r = routes[k], ps = routePorts(r);
+    if (ps.length === 0) continue;
+    pk.push(k); pp.push(ps);
     if (r.order > 0) for (let j = 0; j < ps.length; j++) portReq[ps[j]] += r.order;
   }
   const portShare = new Float64Array(nS).fill(1);
@@ -645,8 +673,8 @@ export function allocateCapacity(world, tables, routes, reason = null) {
         target: { type: 'mode', id: 'coast' }, amount: full ? req - cap : 0 });
     }
   }
-  for (let k = 0; k < routes.length; k++) {
-    const r = routes[k], ps = rp[k];
+  for (let a = 0; a < pk.length; a++) {
+    const r = routes[pk[a]], ps = pp[a];
     if (!(r.order > 0)) continue;
     let sh = 1;
     for (let j = 0; j < ps.length; j++) sh = Math.min(sh, portShare[ps[j]]);

@@ -16,9 +16,10 @@
     { "name": "m12_a is the hegemon after the first month end", "expect": "diplo.hegemon == 0 at week 3" },
     { "name": "the player is not AI", "expect": "ai.isAI[m12_a] == 0 always" },
     { "name": "m12_c aims at the hegemon at its week-11 review", "expect": "ai.aimed[m12_c] >= 1 at week 11" },
-    { "name": "m12_b aims 2 (the cap) at its week-12 review", "expect": "ai.aimed[m12_b] == 2 at week 12" },
+    { "name": "m12_b is the hegemon from the week-12 month end (re-expected 16 Dec 2026, integration audit: under the oversupply reference rule m12_a's mills sell cloth below the cost of their cotton, so its yearly value added falls (630,000 -> 486,000 by week 12, was 637,000) while m12_b's rises (445,000 -> 625,000), and m12_b is the leader from the week-12 month end; was: m12_b aims 2 (the cap) at m12_a at week 12 and keeps them)", "expect": "diplo.hegemon == 1 from week 12" },
     { "name": "never more than 2 aimed at one nation", "expect": "ai.aimed[m12_b] <= 2 always" },
-    { "name": "kept while m12_a leads", "expect": "ai.aimed[m12_b] == 2 at end" },
+    { "name": "m12_b, the leader itself, aims at nobody", "expect": "ai.aimed[m12_b] == 0 always" },
+    { "name": "m12_c's aimed exception at m12_a is dropped at its week-24 review once m12_a no longer leads (dropped when the reason ends)", "expect": "ai.aimed[m12_c] == 0 at week 24" },
     { "name": "no AI command rejected", "expect": "alerts[command-rejected] == 0 at end" }
   ],
   "ledger": "all"

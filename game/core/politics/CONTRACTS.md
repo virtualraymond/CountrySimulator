@@ -29,6 +29,6 @@ gather -> diplomacy -> mirrors -> clout (first run: leanings, leaders, ruling) -
 - `lendOpen` cannot tell who is lending: the owners' `agree >= 2` rule is not applied (relations rule only).
 - Union members are not barred from embargoing each other (that check sits in `trade/tariffs.js`, not this package).
 - L06 moratorium writes `loan.pausedUntil`; P3 does not read it yet.
-- `lawWageFloor`: Wage boards = 1.2 x `households.basicCost[s]` (0 until P4-labour fills it); union floor 0.
+- `lawWageFloor`: Wage boards = 1.2 x `households.basicCost[s]` (Basic basket per worker of the state's wage professions, written weekly by `households.setBudgets`, AUDIT-labour L5); union floor 0.
 - AI answers proposals at once (`aiAccepts`); L11 and other cards of AI nations are answered by P7's cabinet at the next cards step.
 - Scenario-tool `politics.fix` also takes `lsr` (living-standard ratio per state x profession) to pin the wage term of unrest.

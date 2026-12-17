@@ -34,11 +34,13 @@ export function roll(world, month) {
   const cells = b.month.length, ring = b.ring, y = b.year;
   ring.set(b.month, month * cells);
   y.fill(0);
-  for (let m = 0; m < 12; m++) {
-    const o = m * cells;
-    for (let i = 0; i < cells; i++) y[i] += ring[o + i];
-  }
+  for (let m = 0; m < 12; m++) addRow(y, ring, m * cells, cells);
   b.month.fill(0);
+}
+/** addRow(y, ring, o, n): y[i] += ring[o + i]. P10 speed-cold: a function per ring month (12 calls a month end), so the
+ *  engine optimises it at once instead of running roll's loop cold at each month end; the same sums in the same order. */
+function addRow(y, ring, o, n) {
+  for (let i = 0; i < n; i++) y[i] += ring[o + i];
 }
 
 /** tradeYear(world, a, b) -> gold value of goods trade between nations a and b over the last 12 closed months (both ways). */

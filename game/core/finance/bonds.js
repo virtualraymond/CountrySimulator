@@ -12,6 +12,7 @@ import { HOLDER, pay, REDEEM_PURPOSE } from '../money.js';
 import { HOOKS } from '../hooks.js';
 import { FISCAL, N_TAX_SLOTS } from '../fiscal/consts.js';
 import * as fiscalEvents from '../fiscal/events.js';
+import { dateOf } from '../state.js';
 
 /** Bond constants (money s.12; PROVISIONAL values, tune in build). Rates yearly. */
 export const BOND = Object.freeze({
@@ -40,7 +41,9 @@ export const BOND = Object.freeze({
 export const debtStep = (ratio) => (ratio > BOND.CEILING ? BOND.STEP_PER_TENTH * (ratio - BOND.CEILING) / 0.1 : 0);
 
 /**
- * creditLimit(output, reserves) -> the soft ceiling of state borrowing (P10 owner decision Q4, reference rule: a base +
+ * creditLimit(output, reserves) -> the HARD ceiling of state borrowing (owner answer K (a), 16 Dec 2026: no bond sells
+ * past it, limitOf / issue; the debt step above it stays in the premium for debt already over it, e.g. after output
+ * falls) (P10 owner decision Q4, reference rule: a base +
  * the nation's building reserves + a share of yearly output): CREDIT_BASE + reserves + CEILING x output. CREDIT_BASE
  * is 0 (own, units: the reference base is a fixed sum with no equivalent at our money scale; with no reserves this is
  * the P3 ceiling 0.5 x output, unchanged).
@@ -92,14 +95,19 @@ export const bondRate = (bankRate, premium) => bankRate + premium;
 /** taxCrisis(debt, output) -> true above 0.8 x yearly output. DONE. */
 export const taxCrisis = (debt, output) => output > 0 && debt / output > BOND.CRISIS;
 
-/** mustDefault({ serviceYear, revenueYear, paidWeek }) -> service > 40% of revenue, or this week's service unpaid. DONE. */
+/**
+ * mustDefault({ serviceYear, revenueYear, paidWeek }) -> service > 40% of revenue, or this week's service unpaid.
+ * Audit F4 (AUDIT-fiscal BUG 6): with no revenue any service is more than 40% of it (it used to pass for ever).
+ */
 export const mustDefault = ({ serviceYear, revenueYear, paidWeek = true }) =>
-  !paidWeek || (revenueYear > 0 && serviceYear / revenueYear > BOND.DEFAULT_SERVICE);
+  !paidWeek || (revenueYear > 0 ? serviceYear / revenueYear > BOND.DEFAULT_SERVICE : serviceYear > 0);
 
 // ---------------------------------------------------------------- world state and stage functions
 
 const WEEKS_YEAR = 52;
-const OWNERS_SHARE_CAP = 0.15;          // owners' pool buys at most 15% of its cash (capital s.3.4 monthly commit)
+const OWNERS_SHARE_CAP = 0.15;          // owners' pool buys at most 15% of its cash a month (capital s.3.4 monthly commit)
+/** Default spell (owner answer K (a) and its details, 16 Dec 2026): left when debt <= SPELL_EXIT x the credit limit and treasury >= 0. */
+export const SPELL_EXIT = 0.9;
 const DEFAULT_COOLDOWN = 52;            // PROVISIONAL: no second default test within a year of a default
 const LOSS = Object.freeze({ reschedule: BOND.RESCHEDULE.loss, partial: BOND.PARTIAL.loss, full: 1 });
 const ACT = Object.freeze({ reschedule: 'reschedule', partial: 'partial_default', full: 'default' });
@@ -136,6 +144,8 @@ export function init(world, tables) {
   nat.unpaid = new Uint8Array(nN);          // a week this month whose service could not be paid
   nat.bondBanUntil = new Int32Array(nN).fill(-1); // full default: no foreign lending until this week
   nat.lastDefault = new Int32Array(nN).fill(-1e9);
+  nat.spell = null;                         // the hard credit limit's fields (ensureBook)
+  ensureBook(world);
   for (const r of tables?.startNations?.rows ?? []) {
     const n = tables.nations.index.get(r.id);
     if (n === undefined || !(r.debt > 0)) continue;
@@ -146,6 +156,49 @@ export function init(world, tables) {
     nat.debt[n] += r.debt;
   }
 }
+
+/**
+ * ensureBook(world): the hard credit limit's fields (owner answers of 16 Dec 2026: K (a) and its details; created here
+ * for worlds and saves from before them, so they start empty): nations.spell (1 while in a default spell) and
+ * spellWeek (its first week); resRing / resSum / resWeeks (52-week ring of the building reserves, reservesOf, read as
+ * their mean by the credit limit, answer M6); ownBondKey / ownBondBase / ownBondBought (the owners' pool's bond buys
+ * this month, capital s.3.4: at most 15% of its cash at the month's first issue, audit F7).
+ */
+export function ensureBook(world) {
+  const nat = world.nations, nN = world.dims.nNations;
+  if (nat.spell?.length === nN) return;
+  nat.spell = new Uint8Array(nN);
+  nat.spellWeek = new Int32Array(nN).fill(-1);
+  nat.resRing = new Float64Array(nN * WEEKS_YEAR);
+  nat.resSum = new Float64Array(nN);
+  nat.resWeeks = 0;
+  nat.ownBondKey = new Int32Array(nN).fill(-1);
+  nat.ownBondBase = new Float64Array(nN);
+  nat.ownBondBought = new Float64Array(nN);
+}
+
+/** reservesMean(world, n) -> the 52-week mean of reservesOf(world, n) (answer M6); before the first week recorded, the reserves now. */
+export function reservesMean(world, n) {
+  const nat = world.nations;
+  return nat.resWeeks > 0 ? nat.resSum[n] / nat.resWeeks : reservesOf(world, n);
+}
+
+/**
+ * limitOf(world, n) -> nation n's hard credit limit now (owner answer K (a)): creditLimit(outputYear, 52-week mean of
+ * the reserves). Infinity before the bond book has recorded a week of output (outputYear not known yet: a bond ordered
+ * at the start or at week 0's 6.3b, before the first bonds.weekly, is not limited).
+ */
+export function limitOf(world, n) {
+  const nat = world.nations;
+  if (!(nat.ringWeeks > 0)) return Infinity;
+  return creditLimit(nat.outputYear[n], reservesMean(world, n));
+}
+
+/** atLimit(world, n) -> nation n's debt is at its hard credit limit (fiscal N3, 16 Dec 2026: only then does an unsold week open a spell). */
+export const atLimit = (world, n) => { const L = limitOf(world, n); return world.nations.debt[n] >= L - 1e-9 * Math.max(1, Math.abs(L)); };
+
+/** inSpell(world, n) -> nation n is in a default spell: no bond sells, the budget is capped at revenue (fiscal/budget.js capToRevenue). */
+export const inSpell = (world, n) => world.nations.spell?.[n] === 1;
 
 /**
  * defaults30(world, n) -> defaults of nation n in the last 30 years (premium memory). With the budget on (P5-budget
@@ -169,7 +222,7 @@ export function premiumOf(world, n) {
   // With the budget on, the debt-to-revenue term is dropped (INDEX Q3, P5-budget D1): output step + default memory.
   const p = riskPremium({ debt: nat.debt[n], revenue: world.fiscal ? 0 : nat.revenueYear[n], output: nat.outputYear[n],
     defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2,
-    reserves: reservesOf(world, n) });
+    reserves: reservesMean(world, n) });
   const add = HOOKS.premiumAdd(world, n);
   if (add) { p.parts.politics = add; p.total += add; }
   return p;
@@ -213,10 +266,16 @@ function newBond(ctx, n, kind, face, rate, holderType, holder, purpose) {
 export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) {
   const { world, tables } = ctx;
   if (!(face > 0) || BOND.KINDS[kind] === undefined) return [];
+  ensureBook(world);
   const prem = premiumOf(world, n);
   const rate = bondRate(banks.bankRateOf(world, n), prem.total);
   const ids = [];
-  let left = face;
+  // Hard credit limit (owner answer K (a) and its details, 16 Dec 2026): every bond (deficit, works, named, any other)
+  // sells at most limit - debt; none while the nation is in a default spell. The rest is unsold like a buyer shortfall.
+  const limit = limitOf(world, n), spell = inSpell(world, n);
+  const limitRoom = spell ? 0 : Math.max(0, limit - world.nations.debt[n]);
+  const barred = Math.max(0, face - limitRoom);
+  let left = face - barred;
   // 1. home banks (a bank buying a bond is a loan to the treasury: deposits are created)
   const room = !world.fin || HOOKS.bondRefuse(world, n) ? 0 : banks.roomOf(world, n, tables);   // P5-politics: run on the treasury
   if (left > 0 && room > 0) {
@@ -225,13 +284,18 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
     banks.bankOp(ctx, n, OP.BOND_BUY, HOLDER.TREASURY, n, f, bond);
     ids.push(bond.id); left -= f;
   }
-  // 2. the owners' pool (crowding out building): a plain payment
-  const own = world.nations.ownersCash[n];
+  // 2. the owners' pool (crowding out building): a plain payment, at most 15% of its cash A MONTH (capital s.3.4;
+  // audit F7: it was 15% every issue, and the deficit issue runs weekly): the cap is 15% of the pool's cash at the
+  // month's first issue, less what it already bought this month.
+  const nat0 = world.nations, own = nat0.ownersCash[n];
+  const d = ctx.date?.year != null ? ctx.date : dateOf(world.week, world.startYear), key = d.year * 12 + d.month;
+  if (nat0.ownBondKey[n] !== key) { nat0.ownBondKey[n] = key; nat0.ownBondBase[n] = Math.max(0, own); nat0.ownBondBought[n] = 0; }
   if (left > 0 && own > 0) {
-    const f = Math.min(left, OWNERS_SHARE_CAP * own);
+    const f = Math.min(left, own, OWNERS_SHARE_CAP * nat0.ownBondBase[n] - nat0.ownBondBought[n]);
     if (f > 0) {
       const bond = newBond(ctx, n, kind, f, rate, 'owners', n, purpose);
       pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, f);
+      nat0.ownBondBought[n] += f;
       ids.push(bond.id); left -= f;
     }
   }
@@ -247,9 +311,11 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
     ids.push(bond.id); left -= f;
   }
   const nat = world.nations;
+  left += barred;
   ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: 'issue', amount: face - left,
     because: factors({ premium: prem.total, ...Object.fromEntries(Object.entries(prem.parts).map(([k, v]) => [`premium_${k}`, v])),
-      rate, kind, purpose, unsold: left,
+      rate, kind, purpose, unsold: left, credit_limit: Number.isFinite(limit) ? limit : null, over_limit: barred,
+      in_default: spell ? 1 : 0,
       debt_output: nat.outputYear[n] > 0 ? nat.debt[n] / nat.outputYear[n] : null,
       service_revenue: nat.revenueYear[n] > 0 ? nat.serviceYear[n] / nat.revenueYear[n] : null }) });
   return ids;
@@ -303,23 +369,28 @@ export function redeemEarly(ctx, n, R) {
  */
 function recordWeek(world) {
   const nat = world.nations, nN = world.dims.nNations, slot = world.week % WEEKS_YEAR;
-  const out = new Float64Array(nN), nation = world.states.nation;
+  const out = new Float64Array(nN), res = new Float64Array(nN), nation = world.states.nation;
   for (const b of world.buildings) {
-    const a = b.acct;
-    if (a) out[nation[b.state]] += a.revenue - a.inputs;
+    const a = b.acct, n = nation[b.state];
+    if (a) out[n] += a.revenue - a.inputs;
+    // building reserves (reservesOf's sum) for their 52-week mean in the credit limit (answer M6)
+    if (b.cash > 0 && !b.plot && !b.closed && b.ownerType !== HOLDER.TREASURY) res[n] += b.cash;
   }
   nat.ringWeeks = Math.min(WEEKS_YEAR, nat.ringWeeks + 1);
+  nat.resWeeks = Math.min(WEEKS_YEAR, nat.resWeeks + 1);
   const scale = WEEKS_YEAR / nat.ringWeeks;
+  const lw = world.fiscal ? world.flows.levyWeek : null;
   for (let n = 0; n < nN; n++) {
     const i = n * WEEKS_YEAR + slot;
     let rev = nat.tariffWeek?.[n] ?? 0;            // Phase 3: tariffs only
     const tw = world.fiscal ? world.flows.taxWeek : null;
     if (tw) {                                      // P5-budget s.6: every tax paid this week (slot 5 = tariffs)
-      rev = 0;
+      rev = lw ? lw[n] : 0;                        // audit F5: stamp duties and licence fees count, as in the budget's tax ring
       for (let k = 0; k < N_TAX_SLOTS; k++) rev += tw[n * N_TAX_SLOTS + k];
     }
     nat.revSum[n] += rev - nat.revRing[i]; nat.revRing[i] = rev;
     nat.outSum[n] += out[n] - nat.outRing[i]; nat.outRing[i] = out[n];
+    nat.resSum[n] += res[n] - nat.resRing[i]; nat.resRing[i] = res[n];
     nat.revenueYear[n] = nat.revSum[n] * scale;
     nat.outputYear[n] = nat.outSum[n] * scale;
   }
@@ -330,21 +401,24 @@ function recordWeek(world) {
  * banks, pay / payAcross for owners and foreign); treasury < 0 -> issue('10y', purpose 'deficit'); month end:
  * debt, premium, taxCrisis alert, mustDefault -> default (AI chooses reschedule; player gets the event in Phase 5).
  * Coupons are paid in full (the treasury may dip below 0) and refinanced the same week; a week whose deficit could
- * not be sold counts as unpaid service (mustDefault's paidWeek).
+ * not be sold AT the credit limit starts a default spell (enterSpell; owner answer K (a); fiscal N3: below the limit
+ * with no buyer the short is carried a week), which ends at a month end once debt <= 0.9 x limit and treasury >= 0.
+ * A bond sold this week pays no coupon this week (audit F3).
  */
 export function weekly(ctx) {
   const { world, date } = ctx, cr = world.credit, nat = world.nations;
   if (!cr?.bonds) return;
   const nN = world.dims.nNations, week = world.week;
+  ensureBook(world);
   recordWeek(world);
-  const due = new Uint8Array(nN);
   nat.serviceYear.fill(0);
   let spent = false;
   for (const bond of cr.bonds) {
     if (!(bond.face > 0)) { spent = true; continue; }
     const n = bond.issuer;
-    payHolder(ctx, bond, bond.rate / WEEKS_YEAR * bond.face, OP.COUPON);
-    due[n] = 1;
+    // audit F3: a bond sold this week (works and named bonds at 6.3b) pays its first coupon next week; the INTEREST
+    // line, booked at 6.3b before they are sold, holds exactly the coupons paid here
+    if (bond.start !== week) payHolder(ctx, bond, bond.rate / WEEKS_YEAR * bond.face, OP.COUPON);
     if (bond.term > 0 && week >= bond.start + bond.term) {
       payHolder(ctx, bond, bond.face, OP.REDEEM);
       nat.debt[n] -= bond.face; bond.face = 0; spent = true;
@@ -356,9 +430,15 @@ export function weekly(ctx) {
   if (spent) cr.bonds = cr.bonds.filter((b) => b.face > 0);
   for (let n = 0; n < nN; n++) {
     const short = -nat.treasury[n];
-    if (short > 1e-9) {
+    // owner answer of 16 Dec 2026: the unclaimed lands (playable: false) never borrow; their spending is capped at
+    // revenue (fiscal/budget.js capToRevenue), so a short week is paid back from the next months' revenue
+    if (ctx.tables?.nations?.rows?.[n]?.playable === false) continue;
+    // in a default spell no bond sells (the budget is capped at revenue until the spell ends)
+    if (short > 1e-9 && !inSpell(world, n)) {
       issue(ctx, n, { face: short, kind: '10y', purpose: 'deficit' });
-      if (due[n] && nat.treasury[n] < -1e-9) nat.unpaid[n] = 1;
+      // owner answer to fiscal N3 (16 Dec 2026): only an unsold week AT the credit limit opens a spell; below it (no
+      // buyer: no bank room, owners' pool capped) the short treasury is carried to next week's issue
+      if (nat.treasury[n] < -1e-9 && atLimit(world, n)) enterSpell(ctx, n, short);
     }
   }
   if (!date.monthEnd) return;
@@ -366,20 +446,53 @@ export function weekly(ctx) {
     const rev = nat.revenueYear[n], out = nat.outputYear[n];
     const prem = premiumOf(world, n);
     nat.premium[n] = prem.total;
+    // the spell ends at a month end once debt <= 0.9 x the credit limit and the treasury is back to >= 0
+    if (inSpell(world, n) && nat.debt[n] <= SPELL_EXIT * limitOf(world, n) + 1e-9 && nat.treasury[n] >= 0) {
+      nat.spell[n] = 0;
+      ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: 'default_end', amount: nat.debt[n],
+        because: factors({ debt: nat.debt[n], credit_limit: limitOf(world, n), treasury: nat.treasury[n], weeks: week - nat.spellWeek[n] }) });
+    }
     const crisis = taxCrisis(nat.debt[n], out) ? 1 : 0;
     if (crisis && !nat.taxCrisis[n]) {
       ctx.alert({ kind: 'tax-crisis', nation: nid(ctx, n), debt: nat.debt[n], output: out, debt_output: nat.debt[n] / out });
     }
     nat.taxCrisis[n] = crisis;
     if (world.fiscal) fiscalEvents.onTaxCrisis(ctx, n, crisis);   // P5-budget s.6: before the default test
-    const test = nat.debt[n] > 0 && week - nat.lastDefault[n] >= DEFAULT_COOLDOWN
-      && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: rev, paidWeek: !nat.unpaid[n] });
+    // the debt service test (kept beside the credit limit, answer M4 (a)); one default per spell (M3): none in a spell.
+    // An unsold week no longer fails this test: it starts a default spell at once (enterSpell).
+    // Without the budget (Phase 3 worlds, fiscal off) revenue is only the tariff stand-in: no revenue there means none
+    // measured, not none earned, so F4's zero-revenue rule applies only with the budget on.
+    const test = nat.debt[n] > 0 && week - nat.lastDefault[n] >= DEFAULT_COOLDOWN && !inSpell(world, n)
+      && (world.fiscal || rev > 0) && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: rev, paidWeek: !nat.unpaid[n] });
     nat.unpaid[n] = 0;
     if (test) {
       if (world.fiscal) fiscalEvents.onDefaultTest(ctx, n);       // P5-budget: auto reschedules, else the M09 card
       else defaultOn(ctx, n, 'reschedule');        // Phase 3: every government reschedules
     }
   }
+}
+
+/**
+ * enterSpell(ctx, n, short): the first week a deficit issue is left unsold (owner answer K (a) and its details, 16 Dec
+ * 2026: at the credit limit; since the answer to fiscal N3 ONLY there, weekly carries an unsold week below it): the nation defaults
+ * ONCE for the whole spell (a reschedule: holders lose 20%, +3 premium points for 30 years; no record when it has no
+ * debt), and its budget is forced: no bond sells while the spell lasts, the works programme is paid first within
+ * revenue (fiscal/works.js fund) and lines 0-7 are cut to max(0, revenue - interest - works - sites) at each month end
+ * (fiscal/budget.js capToRevenue). Ends at a month end once debt <= 0.9 x the limit and the treasury >= 0 (weekly).
+ * Reason 'bond' / 'default_spell'; alert 'forced-budget'.
+ */
+export function enterSpell(ctx, n, short) {
+  const { world } = ctx, nat = world.nations;
+  ensureBook(world);
+  if (nat.spell[n]) return;
+  nat.spell[n] = 1;
+  nat.spellWeek[n] = world.week;
+  const limit = limitOf(world, n);
+  ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: 'default_spell', amount: -nat.treasury[n],
+    because: factors({ short, unsold: -nat.treasury[n], debt: nat.debt[n], credit_limit: Number.isFinite(limit) ? limit : null,
+      cause: nat.debt[n] >= limit - 1e-9 ? 'credit_limit' : 'no_buyer' }) });
+  if (nat.debt[n] > 0) defaultOn(ctx, n, 'reschedule');
+  ctx.alert({ kind: 'forced-budget', nation: nid(ctx, n) });
 }
 
 /**

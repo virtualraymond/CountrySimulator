@@ -19,7 +19,7 @@ import * as bonds from '../finance/bonds.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
-  isPublicRow, reliefPerWorker } from './budget.js';
+  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
 import * as stateBuild from './statebuild.js';
@@ -57,6 +57,7 @@ export function initFiscal(world, tables) {
     forced: new Uint8Array(nN),
     revTotal: new Float64Array(nN * N_TAX_SLOTS), baseTotal: new Float64Array(nN * N_TAX_SLOTS),
     spendTotal: new Float64Array(nN * N_LINE), spendMonth: new Float64Array(nN),
+    lineMonth: new Float64Array(nN), siteMonth: new Float64Array(nN),   // the month's lines 0-7 / site spending (answer M5)
     worksIssued: new Float64Array(nN), worksPaid: new Float64Array(nN),
     repaying: new Uint8Array(nN), repayOrder: new Float64Array(nN), issueOrders: [],
     need: new Float64Array(nN * N_LINE),
@@ -102,6 +103,7 @@ export function initFiscal(world, tables) {
     for (const g of dutyG) F.duty[n * nG + g] = RATE.DUTY_START;
     for (let l = 0; l < N_LINE; l++) F.level[n * N_LINE + l] = l === LINE.REPAY ? 0 : 1;
   }
+  startBudget(world, tables);
   for (let s = 0; s < nS; s++) F.wf[s] = Wf(world, tables, s);
   for (const bd of world.buildings) {
     bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
@@ -169,7 +171,12 @@ export function fiscalWeekly(ctx) {
     F.taxYear[n] += tax - F.taxRing[i]; F.taxRing[i] = tax;
     F.interestYear[n] += intWeek[n] - F.intRing[i]; F.intRing[i] = intWeek[n];
   }
-  if (date.monthEnd) F.spendMonth.fill(0);
+  // owner answers of 16 Dec 2026: the unclaimed lands' spending is capped at revenue (no borrowing), stage A and game;
+  // so is a nation's in a default spell (hard credit limit, K (a): the forced budget; bonds.enterSpell)
+  // a default spell whose month's interest + works + sites exceed its revenue: one partial default (fiscal N1, 16 Dec 2026)
+  if (date.monthEnd) for (let n = 0; n < nN; n++) spellPartial(ctx, n, MONTH_WEEKS[date.month]);
+  if (date.monthEnd) for (let n = 0; n < nN; n++) if (capped(tables, world, n)) capToRevenue(ctx, n, MONTH_WEEKS[date.month]);
+  if (date.monthEnd) { F.spendMonth.fill(0); ensureMonth(F, nN); F.lineMonth.fill(0); F.siteMonth.fill(0); }
   if (date.weekOfYear === WEEKS_YEAR - 1) { F.interestPrev.set(F.interestYear); F.taxPrev.set(F.taxYear); }
 }
 
@@ -194,6 +201,30 @@ function switchOn(ctx, n, t) {
   const F = ctx.world.fiscal, i = n * N_TAX + t;
   F.on[i] = 1;
   if (!F.passed[i]) { F.passed[i] = 1; F.onWeek[i] = ctx.world.week; }
+}
+
+/**
+ * startBudget(world, tables): the frozen start's budget over the law defaults (owner answer A of 16 Dec 2026: the tax
+ * rates and spending levels the AI Treasury desk set in the warm-up's stage A are written into startNations). Per
+ * row, each field given replaces the default: taxOn (a tax on in the start counts as passed, no ramp: onWeek -1),
+ * taxRate, bands (income-tax bands), lines (levels of lines 0-7), repayPace / repayKeep. A row without them (seed and
+ * test maps) keeps initFiscal's defaults. Plain data copied, no money moves.
+ */
+export function startBudget(world, tables) {
+  const F = world.fiscal, nIdx = tables.nations.index;
+  for (const r of tables.startNations?.rows ?? []) {
+    const n = nIdx.get(r.id);
+    if (n === undefined) continue;
+    for (let t = 0; t < N_TAX; t++) {
+      const i = n * N_TAX + t, id = TAX_IDS[t];
+      if (r.taxOn?.[id] != null) { F.on[i] = r.taxOn[id] ? 1 : 0; F.passed[i] = F.on[i] ? 1 : F.passed[i]; }
+      if (r.taxRate?.[id] != null) F.rate[i] = r.taxRate[id];
+    }
+    for (let b = 0; b < N_BAND; b++) if (r.bands?.[BAND_IDS[b]] != null) F.band[n * N_BAND + b] = r.bands[BAND_IDS[b]];
+    for (let l = 0; l <= LINE.RELIEF; l++) if (r.lines?.[LINE_IDS[l]] != null) F.level[n * N_LINE + l] = r.lines[LINE_IDS[l]];
+    if (r.repayPace != null) F.pace[n] = r.repayPace;
+    if (r.repayKeep != null) F.keep[n] = r.repayKeep;
+  }
 }
 
 export const COMMANDS = {
@@ -293,7 +324,7 @@ export const COMMANDS = {
     const a = cmd.args ?? {};
     const code = stateBuild.check(ctx, n, a);
     if (code) return reject(ctx, cmd, code);
-    stateBuild.enqueue(ctx, n, a);
+    stateBuild.enqueue(ctx, n, a, cmd.src === 'ai');   // an AI item is checked again at its start (investment audit M8)
   },
   /** set_stamp { kind: 'shares' | 'building', rate }: stamp duty (levies.js). Rejects: unknown_kind, locked, range, quarter. */
   set_stamp(ctx, cmd) {

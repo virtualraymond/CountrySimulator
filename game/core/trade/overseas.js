@@ -228,6 +228,23 @@ export function bidPrice(world, r, g) {
   return o.price[i];
 }
 
+/**
+ * planBid(world, r, g) -> gold per unit the region's bid is heading for with every shipment already made or under way:
+ * ref x cycle x depthFactor(shipped over the last 52 weeks + inbound, normal) x purseFactor (weekly's target with the
+ * goods at sea counted); 0 when the region does not buy g or is at barter. Traders plan exports on it (market audit T4
+ * of 16 Dec 2026: the bid itself moves 1/13 a week on a year's shipments, so planning on it flooded the region and the
+ * flows boomed and bust). Pure read.
+ */
+export function planBid(world, r, g) {
+  const o = world.continent?.overseas;
+  if (!o) return 0;
+  const i = r * world.dims.nGoods + g;
+  if (o.side[i] !== 1) return 0;
+  const pf = purseFactor(o.purse[r], o.normalPurse[r]);
+  if (pf === 0) return 0;
+  return o.ref[i] * o.cycle[i] * depthFactor(ringSum(o.shipped, i) + Math.max(0, o.inbound[i]), o.normal[i]) * pf;
+}
+
 /** askPrice(world, r, g) -> gold per unit the region asks (Infinity if it does not sell g). */
 export function askPrice(world, r, g) {
   const o = world.continent.overseas;

@@ -25,7 +25,8 @@ const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 /** Why investors hold back from a type (core/finance/investment.js placeHold codes, staffCap). */
 export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return not above the hurdle', no_imports: 'new line: the state makes as much as it buys',
-  unsold: 'its goods do not sell (run under 75%)', no_staff: 'no free workers to staff it',
+  state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
+  limit: 'no room left (land, deposits or harbour)', no_staff: 'no free workers to staff it',
 });
 
 /**
@@ -55,7 +56,7 @@ export function returnsHtml(m) {
   return `<div class="tblwrap">${table({ cols: [{ key: 'type', label: 'Building type', icon: 'building' }, { key: 'ret', label: 'Return a year', icon: 'trend', num: true },
     { key: 'hurdle', label: 'Hurdle', icon: 'hurdle', num: true }, { key: 'gap', label: 'Gap', icon: 'scales', num: true }, { key: 'best', label: 'Best place', icon: 'state' },
     { key: 'verdict', label: 'Investors', icon: 'crane' }], rows, empty: 'No building types open to investors' })}</div>`
-    + noteHtml('trend', 'A type is judged by its return across the nation. Investors build only above the hurdle, only where its goods sell and workers are free, and a new line only where the state buys more than it makes. As of the last month end.');
+    + noteHtml('trend', 'A type is judged by its return across the nation. Investors build only above the hurdle, only in states where it pays there too and workers are free (idle levels reopen first), and a new line only where the state buys more than it makes. As of the last month end.');
 }
 
 /** comingHtml(v, explainId) -> -1 "new good"; > 3% red ▼ crane "+x% coming"; else neutral crane. */

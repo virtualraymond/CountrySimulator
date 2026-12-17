@@ -122,6 +122,6 @@
     "central.card[t5_b] == 0 at week 15",
     "central.card[t5_b] == 3 at week 16",
     "reasons.event.choose == 1",
-    "reasons.event.fire == reasons.event.fire@15"
+    { "name": "no batch-1 event fires after week 15 except the M06 Gazette (re-expected 16 Dec 2026, integration audit: M06 now fires once, for t5_a at week 38 at 7.7% unemployment, instead of at weeks 14-15; M04 still does not fire twice)", "expect": "reasons.event.fire <= reasons.event.fire@15 + 1" }
   ]
 }

@@ -128,6 +128,8 @@ function bondWorld() {
 
 test('bonds: a deficit is sold to the owners pool (15% of its cash) at bank rate + premium; money conserved (money s.12)', () => {
   const { world, ctx, reasons } = bondWorld();
+  // owner answer K (a), 16 Dec 2026: the credit limit is hard (0.5 x output); value added 10 a week gives it room (260)
+  world.buildings.push({ state: 0, cash: 0, acct: { revenue: 10, inputs: 0 } });
   world.nations.treasury[0] = -100; world.nations.ownersCash[0] = 2000;
   const total = cashTotal(world);
   at(ctx, 1); bonds.weekly(ctx);
@@ -149,26 +151,35 @@ test('bonds: a deficit is sold to the owners pool (15% of its cash) at bank rate
   close(world.nations.ownersCash[0], back * 0.85, 1e-9);
   close(world.nations.treasury[0], -back * 0.85, 1e-9);
   close(cashTotal(world), t2);
-  assert.equal(world.nations.unpaid[0], 1);
+  // re-expected for the owner answer to fiscal N3 (16 Dec 2026): the debt (0) is under the limit, so the week unsold for
+  // want of a buyer is carried to the next issue; only an unsold week AT the limit starts a default spell (was: spell 1)
+  assert.equal(world.nations.spell[0], 0);
 });
 
 test('bonds: premium from state, tax-crisis alert past 0.8 x output, reschedule cuts 20% and adds 3% (money s.12, capital s.6.4)', () => {
+  // Re-expected for owner answer K (a), 16 Dec 2026 (hard credit limit): a debt of 600 on an output of 520 can only
+  // come from a bond sold before the limit is known (the start); the first deficit week over the limit (week 1's
+  // coupon) then starts a default spell with ONE reschedule, and no second default follows inside the spell.
   const { world, ctx, reasons } = bondWorld();
   world.buildings.push({ state: 0, cash: 0, acct: { revenue: 10, inputs: 0 } }); // value added 10 a week -> 520 a year
-  world.nations.treasury[0] = -500; world.nations.ownersCash[0] = 1e6;
+  world.nations.treasury[0] = -600; world.nations.ownersCash[0] = 1e6;
+  at(ctx, 0); bonds.issue(ctx, 0, { face: 600 });             // the deficit, sold (treasury back to 0)
+  close(world.nations.debt[0], 600);
   for (let w = 0; w <= 3; w++) { at(ctx, w); bonds.weekly(ctx); }
   close(world.nations.outputYear[0], 520);
-  const debt = world.nations.debt[0];
-  assert.ok(debt > 500 && debt < 505);
-  // debt / output ~0.96: base 0.5% - 0.5% gold + step 1% x (0.96 - 0.5) / 0.1
-  close(world.nations.premium[0], 0.01 * (debt / 520 - 0.5) / 0.1);
-  const alert = world.alerts.find((a) => a.kind === 'tax-crisis');
-  assert.ok(alert && alert.nation === 'aa');
-  // a week whose service cannot be paid -> default at month end (Phase 3: reschedule)
-  world.nations.ownersCash[0] = 0;
-  for (let w = 4; w <= 7; w++) { at(ctx, w); bonds.weekly(ctx); }
+  assert.equal(world.nations.spell[0], 1);
   const d = reasons.find((r) => r.act === 'reschedule');
   assert.ok(d);
+  assert.equal(world.credit.defaults.length, 1);
+  const debt = world.nations.debt[0];
+  close(debt, 480);
+  // debt / output ~0.92: base 0.5% - 0.5% gold + 3% past default + step 1% x (0.92 - 0.5) / 0.1
+  close(world.nations.premium[0], 0.03 + 0.01 * (debt / 520 - 0.5) / 0.1);
+  const alert = world.alerts.find((a) => a.kind === 'tax-crisis');
+  assert.ok(alert && alert.nation === 'aa');
+  // weeks whose service cannot be paid inside the spell: no second default (one per spell)
+  world.nations.ownersCash[0] = 0;
+  for (let w = 4; w <= 7; w++) { at(ctx, w); bonds.weekly(ctx); }
   assert.equal(world.credit.defaults.length, 1);
   assert.equal(bonds.defaults30(world, 0), 1);
   const owed = world.credit.bonds.reduce((a, b) => a + b.face, 0);
@@ -180,6 +191,7 @@ test('bonds: premium from state, tax-crisis alert past 0.8 x output, reschedule 
 
 test('bonds: full default bans foreign buyers for 15 years; partial cuts 50% (money s.12)', () => {
   const { world, ctx } = bondWorld();
+  world.buildings.push({ state: 0, cash: 0, acct: { revenue: 10, inputs: 0 } }); // credit limit 260 (owner answer K (a))
   world.nations.treasury[0] = -100; world.nations.ownersCash[0] = 1e4;
   at(ctx, 1); bonds.weekly(ctx);
   const lost = bonds.defaultOn(ctx, 0, 'partial');

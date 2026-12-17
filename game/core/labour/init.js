@@ -72,6 +72,9 @@ export function initPeople(world, tables) {
     labour: f(nS), jobless: f(nS), cpi: f(nS).fill(1),
     lit0: f(nS), staple: stapleGood(tables, LP),
     wl: new Uint8Array(G), incE: f(G), rho: f(G).fill(1),          // P10 s.3.2 (onPlot, onPlotS, rural: initPlots)
+    // owner answer M1 / AUDIT-labour L5 (16 Dec 2026; set by setBudgets): expected level, a worker family's baskets and
+    // saving rule per worker (the buildings' ρ), Basic basket per worker (Wage boards floor)
+    wlE: f(G), payC: f(G * 4), payS: f(G), payB: f(G), basicCost: f(nS),
   });
   for (let s = 0; s < nS; s++) {
     let t = 0;
@@ -189,7 +192,7 @@ export function initPeople(world, tables) {
     H.spendRef[g] = LP.WP[p] ? L.wage[g] * LP.PART[p] / LP.HPS * (1 - LP.RATE[p]) : p === LP.co ? L.wage[g] * LP.PART[p] / LP.HPS : 0;
   }
   // the start pass cut run rates by staff fill: the start buildings start at run 1 (production.plan sets the run every week)
-  for (const bd of world.buildings) if (!bd.plot) { bd.run = 1; delete bd.runPlan; }
+  for (const bd of world.buildings) if (!bd.plot) { bd.run = bd.mothballed ? 0 : 1; delete bd.runPlan; }   // mothballed (start tables, owner Q8): 0
 }
 
 /**

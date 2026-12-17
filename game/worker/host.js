@@ -12,6 +12,10 @@
 //                          code there, so the player's first months do not run on cold code (P10 speed: months 1-3
 //                          took up to ~350 ms, steady ~105-130). The throwaway game is a separate sim (own world, own
 //                          rng); nothing of it is kept, so the real game is the same with or without it.
+//   warmGames            : how many such throwaway games, one after the other (default 1; worker.js: WARM_GAMES). P10
+//                          speed-cold: the engine drops part of its compiled code when a new game's world is made; a
+//                          second throwaway game takes that hit, so the player's game starts on settled code (months
+//                          1-3 about 166 / 135 / 159 ms with one game of 8 weeks, about 126 / 133 / 126 with two; Node).
 //
 // The host only reads the world between weeks (P9 R3): snapshots (worker/snapshot.js), history (worker/history.js,
 // not saved) and detail replies (worker/detail.js) never write it, never draw from sim.rng. The one exception is
@@ -32,6 +36,11 @@ import { answerDetail } from './detail.js';
 export { buildSnapshot, tradeSnapshot, financeSnapshot } from './snapshot.js';
 
 const transferOf = (snap) => Object.values(snap.arrays).map((a) => a.buffer);
+/** detach(snap): move the snapshot's buffers away, as a transfer by postMessage does (warm-up only; P10 speed-cold). */
+const detach = (snap) => {
+  if (typeof structuredClone !== 'function') return;
+  for (const b of transferOf(snap)) structuredClone(b, { transfer: [b] });
+};
 
 /** Game version written into save envelopes (P9 U13). */
 export const GAME_VERSION = '2.0.0-dev';
@@ -58,6 +67,7 @@ export function createHost({
   cancel = (h) => clearTimeout(h),
   now = () => performance.now(),
   warmWeeks = 0,
+  warmGames = 1,
 } = {}) {
   let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
   let sim = null;
@@ -160,18 +170,35 @@ export function createHost({
     timer = schedule(loop, delay);
   }
 
-  /** warmUp(tables, hash, seed, startYear) -> { weeks, ms }: run warmWeeks weeks of a throwaway game from the start
-   *  (with the weekly checks, as the game runs them), then drop it. Made before the real game (createSim last), so
-   *  the real game's set-up is the last one done. A failure here only ends the warm-up. */
+  /** warmUp(tables, hash, seed, startYear) -> { weeks, games, ms }: run warmWeeks weeks of a throwaway game from the
+   *  start (with the weekly checks, as the game runs them), warmGames times, then drop them. Made before the real game
+   *  (createSim last), so the real game's set-up is the last one done. A failure here only ends the warm-up.
+   *  P10 speed-cold: each warm week also builds its snapshot (with the list watch and history, as oneWeek does) and
+   *  detaches the snapshot's buffers, as posting them to the page does. In the browser the first detached buffers of a
+   *  worker slowed the next weeks of the player's game (months 1-3 about 175 / 115 / 130 ms; with this, about 110 / 105
+   *  / 105). Nothing of the throwaway games reaches the page or the real game. */
   function warmUp(tables, hash, seed, startYear) {
     const t0 = now();
-    let weeks = 0;
+    let weeks = 0, games = 0;
     try {
-      const w = createSim({ tables, tablesHash: hash, seed, startYear });
-      const led = createLedger(w.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
-      for (; weeks < warmWeeks; weeks++) runWeek(w, { ledger: led });
+      for (; games < warmGames; games++) {
+        const w = createSim({ tables, tablesHash: hash, seed, startYear });
+        const led = createLedger(w.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
+        const wh = createHistory({ dims: w.world.dims, nServices: listServices(tables).length }), wl = createListWatch();
+        const f0 = buildSnapshot(w, { me: 0 });
+        f0.month = monthOf(w, 0); f0.lists = wl.next(w); wh.push(f0); detach(f0);
+        for (let k = 0; k < warmWeeks; k++, weeks++) {
+          const res = runWeek(w, { ledger: led });
+          const snap = buildSnapshot(w, { reasons: res.reasons, timing: { msWeek: 0, lastMonthMs: null, maxMonthMs: 0 }, me: 0 });
+          if (res.date.monthEnd) snap.month = monthOf(w, 0);
+          const ch = wl.next(w);
+          if (ch) snap.lists = ch;
+          wh.push(snap);
+          detach(snap);
+        }
+      }
     } catch { /* the real game reports its own errors */ }
-    return { weeks, ms: now() - t0 };
+    return { weeks, games, ms: now() - t0 };
   }
 
   async function init(msg) {
@@ -182,7 +209,7 @@ export function createHost({
     autoOn = auto !== false && !!globalThis.indexedDB;
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
-    let warm = null;        // READY.warm: { weeks, ms } when this INIT ran the warm-up
+    let warm = null;        // READY.warm: { weeks, games, ms } when this INIT ran the warm-up
     if (!warmed && warmWeeks > 0) { warmed = true; warm = warmUp(tables, hash, seed, startYear); }
     let notes = [];
     if (envelope) {

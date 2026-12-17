@@ -43,12 +43,12 @@
       "expect": "continent.bullion.goldStock == start at end"
     },
     {
-      "name": "no gold mined",
-      "expect": "money.created[t5_b] < 1000 at end"
+      "name": "no gold mined (re-expected 16 Dec 2026, integration audit: money.created[t5_b] now also counts banks buying t5_b's bonds, 1,929 on this run, so the check reads the mines' output itself)",
+      "expect": "flows.metalMade[0] == 0 always"
     },
     {
-      "name": "west purse stays thin and shrinks (bids x (0.5 + share) < 1 all year)",
-      "expect": "continent.overseas.purse[test_west] < 132866 at end"
+      "name": "west purse stays thin, under half its normal size 295,258 (bids x (0.5 + share) < 1 all year) (re-expected 16 Dec 2026, integration audit: with no new gold it now ends flat at 135,259 instead of shrinking to 132,777, because the route search keeps settled import routes from the west, owner answer to market Q2 (b); was: < 132,866 at end)",
+      "expect": "continent.overseas.purse[test_west] < 0.5 * 132866 / 0.45 from week 1"
     }
   ],
   "events": [

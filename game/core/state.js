@@ -103,6 +103,23 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
 }
 
 /**
+ * Mothballed levels (owner answer E of 16 Dec 2026; capital.md s.2.4 "owners mothball one level", money.md s.7 "a
+ * mothballed level ... can reopen"). building.moth = capacity units mothballed (absent = 0; set only once a level is
+ * mothballed, so saves and hashes of buildings that never lost 26 weeks are unchanged); building.mothballed = every
+ * level mothballed (run 0, no staff; the old whole-building flag, kept for screens and old saves). Mothballed levels
+ * are inside capacity (they are idle: no staff, no upkeep, idle decay), run 0 on them, and out of K (open capacity)
+ * wherever a type's return or its run per unit is measured.
+ * mothCap(bd) -> mothballed capacity in [0, capacity]; openCap(bd) -> capacity - mothCap (the levels that may run).
+ */
+export function mothCap(bd) {
+  const K = bd.capacity > 0 ? bd.capacity : 0;
+  if (bd.mothballed) return K;
+  const m = bd.moth > 0 ? bd.moth : 0;
+  return m < K ? m : K;
+}
+export const openCap = (bd) => (bd.capacity > 0 ? bd.capacity : 0) - mothCap(bd);
+
+/**
  * createWorld(tables, { startYear }) -> world
  * Needs tables.goods (main tables) and tables.states, tables.nations (map source).
  * states rows: { id, nation: <nation id>, pop?, hhCash?, wageWeek?, ... };  goods rows: { id, basePrice?, ... }.
@@ -169,6 +186,13 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     if (typeof r.built === 'number') bd.built = r.built;
     if (typeof r.cash === 'number') bd.cash = r.cash;
     if (typeof r.sales === 'number') bd.sales = r.sales;
+    // owner answer J (16 Dec 2026): a service building's sales EMA from stage A (the service glut rule reads it in week 0)
+    if (typeof r.svcSales === 'number') bd.svcSales = r.svcSales;
+    // owner Q8 (16 Dec 2026): the warm-up's stage A mothballs losing buildings; the frozen row carries it (firms.initFirm keeps it)
+    // owner answer E (16 Dec 2026): mothballing is per level; `moth` = the mothballed levels, `mothballed` = all of them
+    if (typeof r.moth === 'number' && r.moth > 0) bd.moth = r.moth;
+    if (r.mothballed === true) { bd.mothballed = true; bd.run = 0; }
+    if (typeof r.lossWeeks === 'number' && r.lossWeeks > 0) bd.lossWeeks = r.lossWeeks;
     return bd;
   });
 

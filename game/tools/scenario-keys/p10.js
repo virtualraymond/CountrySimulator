@@ -10,7 +10,7 @@
 //          continent.ret[<type>] (capacity-weighted (revE - costE) ÷ costE of the type's private buildings),
 //          ui.debtMark[<nation>] (credit limit ÷ yearly output: where the debt step starts, owner Q4)
 import { registerScenarioKeys } from './registry.js';
-import { creditLimit, reservesOf } from '../../core/finance/bonds.js';
+import { creditLimit, reservesMean } from '../../core/finance/bonds.js';
 import { labourParams, P10 } from '../../core/labour/params.js';
 import { joblessOf, ensureStaff } from '../../core/labour/market.js';
 import { HOLDER } from '../../core/money.js';
@@ -110,7 +110,7 @@ registerScenarioKeys('p10', {
     } },
     { re: /^ui\.debtMark\[(\w+)\]$/, read: (run, m) => {
       const w = run.sim.world, N = w.nations, n = run.sim.tables.nations.index.get(m[1]), out = N.outputYear?.[n] ?? 0;
-      return out > 0 ? creditLimit(out, reservesOf(w, n)) / out : undefined;
+      return out > 0 ? creditLimit(out, reservesMean(w, n)) / out : undefined;   // reserves as their 52-week mean (answer M6)
     } },
   ],
 });

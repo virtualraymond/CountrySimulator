@@ -9,6 +9,7 @@
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf } from '../production.js';
+import { openCap } from '../state.js';
 import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10,
@@ -257,7 +258,11 @@ export function needs(ctx) {
     ensureStaff(world, tables, bd);
     const lines = linesOf(tables, LP, bd), n = lines.length;
     const full = new Float64Array(n), need = new Float64Array(n);
-    const cap = Math.max(0, bd.capacity), ru = bd.run, on = isActive(bd);
+    let cap = Math.max(0, bd.capacity), ru = bd.run;
+    const on = isActive(bd);
+    // owner answer E (16 Dec 2026): mothballed levels have no staff (workers dismissed): full staff and the KEEP floor
+    // are on the open levels; ru (a share of the whole capacity) becomes the open levels' share
+    if (bd.moth > 0 && on) { const K = cap; cap = openCap(bd); ru = cap > 0 ? Math.min(1, ru * K / cap) : 0; }
     for (let l = 0; l < n; l++) {
       full[l] = lines[l].perCap * cap;
       need[l] = !on ? 0 : lines[l].up ? full[l] * ru : full[l] * Math.max(ru, KEEP);
@@ -280,9 +285,40 @@ function pinOf(world, bd) {
 }
 
 /**
- * signals(world, tables, b) -> { m, res, rho, Rs } (s.5.2): margin of the revenue / cost EMAs, reserve = cash over
- * RES_WEEKS x costE, and ρ_b = Σ E_l x rho[s, p_l] ÷ Σ E_l (E all 0: rho of the line with the largest perCap), where
- * households.rho = wl ÷ (WAGE_TARGET x expected level) (owner Q6). A scenario pin replaces any of them.
+ * payLevel(H, g, pay) -> the wealth level (0..WL_MAX, fractional) one worker family of group g affords on pay a week
+ * (owner answer M1 of 16 Dec 2026, AUDIT-labour L1): spendable Y = pay - payS_g x max(0, pay - payB_g) (the group's
+ * saving rule per worker), λ = the basket position of Y on the group's four table baskets per worker payC_g (as
+ * households.levelOf), level = WL_PER x λ. -1 while the group has no baskets yet (no heads or no workers last week).
+ */
+export function payLevel(H, g, pay) {
+  const C = H.payC, o = g * 4;
+  if (!C || !(C[o] > 0)) return -1;
+  const Y = Math.max(0, pay - (H.payS?.[g] ?? 0) * Math.max(0, pay - (H.payB?.[g] ?? 0)));
+  let lam = 4;
+  if (Y < C[o]) lam = Y / C[o];
+  else {
+    for (let k = 0; k < 3; k++) {
+      const a = C[o + k], c = C[o + k + 1];
+      if (Y < c) { lam = k + 1 + (c > a ? (Y - a) / (c - a) : 1); break; }
+    }
+  }
+  return Math.min(P10.WL_MAX, P10.WL_PER * lam);
+}
+
+/** payRho(H, g, pay) -> payLevel ÷ (WAGE_TARGET x the group's expected level) (M1; the group's rho until it has baskets). */
+export function payRho(H, g, pay) {
+  const L = payLevel(H, g, pay), e = H.wlE?.[g] ?? 0;
+  if (L < 0 || !(e > 0)) return H.rho ? H.rho[g] : 1;
+  return L / (P10.WAGE_TARGET * e);
+}
+
+/**
+ * signals(world, tables, b) -> { m, res, rho, Rs, pm } (s.5.2): margin of the revenue / cost EMAs, reserve = cash over
+ * RES_WEEKS x costE, and ρ_b = Σ E_l x ρ_l ÷ Σ E_l (E all 0: ρ of the line with the largest perCap). Owner answer M1
+ * (16 Dec 2026): ρ_l is the building's OWN pay, payRho(state x p_l, bw x LADDER_l): the wealth level one worker family
+ * affords on it ÷ (WAGE_TARGET x expected level), so the group's jobless and plot workers no longer move it (was: the
+ * whole group's households.rho = wl ÷ (WAGE_TARGET x expected), AUDIT-labour L1). A scenario pin replaces any of them
+ * (pm: the margin is pinned).
  */
 export function signals(world, tables, b) {
   const bd = world.buildings[b], LP = labourParams(tables), H = world.households;
@@ -290,18 +326,18 @@ export function signals(world, tables, b) {
   const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
   const res = Rs > 0 ? bd.cash / Rs : 0;
   const lines = linesOf(tables, LP, bd), o = bd.state * LP.nP;
-  const rhoOf = (p) => (H.rho ? H.rho[o + p] : 1);
+  const rhoOf = (x) => payRho(H, o + x.p, (bd.wage ?? 0) * x.lad);
   let se = 0, sr = 0, big = -1, bp = -1;
   for (let l = 0; l < lines.length; l++) {
     const E = bd.emp?.[l] ?? 0;
-    if (E > 0) { se += E; sr += E * rhoOf(lines[l].p); }
+    if (E > 0) { se += E; sr += E * rhoOf(lines[l]); }
     if (lines[l].perCap > bp) { bp = lines[l].perCap; big = l; }
   }
-  const rho = se > 0 ? sr / se : big >= 0 ? rhoOf(lines[big].p) : 1;
-  const out = { m, res, rho, Rs };
+  const rho = se > 0 ? sr / se : big >= 0 ? rhoOf(lines[big]) : 1;
+  const out = { m, res, rho, Rs, pm: false };
   const pin = pinOf(world, bd);
   if (pin) {
-    if (typeof pin.margin === 'number') out.m = pin.margin;
+    if (typeof pin.margin === 'number') { out.m = pin.margin; out.pm = true; }
     if (typeof pin.rho === 'number') out.rho = pin.rho;
     if (typeof pin.reserve === 'number') out.res = pin.reserve;
   }
@@ -321,6 +357,33 @@ export function floorOf(world, LP, bd, lines) {
   return f;
 }
 
+/**
+ * decisionMargin(world, tables, bd, lines, sig, sE, sNeed) -> { m, wageShare, under }: the margin decide steers by and
+ * the wage share of revenue its raise test uses (M3). Owner answer M5 (16 Dec 2026, AUDIT-labour L6): while staff is
+ * under UNDER_STAFF (50%) of need, the EMAs say nothing about the building (no staff, no sales: m = -1 or frozen at a
+ * dead building's losing value), so m = the full-run week at today's prices and this wage (expectedWeek) and wageShare
+ * = its wage bill ÷ its revenue. Otherwise the EMA margin, wageShare = this week's wage bill Σ E x bw x LADDER ÷ revE.
+ * A pinned margin (scenario tool) is kept.
+ */
+export function decisionMargin(world, tables, bd, lines, sig, sE, sNeed) {
+  let wb = 0;
+  if (sNeed > 0 && sE < P10.UNDER_STAFF * sNeed && !sig.pm) {
+    const x = expectedWeek(world, tables, bd, lines, bd.wage);
+    for (const l of lines) wb += l.perCap * bd.wage * l.lad;
+    wb *= bd.capacity;
+    return { m: x.rev > 0 ? (x.rev - x.cost) / x.rev : -1, wageShare: x.rev > 0 ? wb / x.rev : 1, under: true };
+  }
+  for (let l = 0; l < lines.length; l++) wb += (bd.emp?.[l] ?? 0) * bd.wage * lines[l].lad;
+  return { m: sig.m, wageShare: bd.revE > 0 ? wb / bd.revE : 1, under: false };
+}
+
+/** layoffRoom(E, need) -> staff one loss lay-off sheds: Σ_l min(LAYOFF_STEP x E_l, max(0, E_l - KEEP x need_l)) (M2). */
+export function layoffRoom(E, need) {
+  let x = 0;
+  for (let l = 0; l < E.length; l++) x += Math.min(P10.LAYOFF_STEP * E[l], Math.max(0, E[l] - KEEP * need[l]));
+  return x;
+}
+
 /** setWage(ctx, bd, bw, act, sig, fill): bd.wage = bw; statistics (largest step, cooldown breaks); reason 'wage'. */
 function setWage(ctx, bd, bw, act, sig, fill) {
   const L = ctx.world.labour, old = bd.wage;
@@ -338,11 +401,14 @@ function setWage(ctx, bd, bw, act, sig, fill) {
 
 /**
  * decide(ctx): stage 2c (s.5.3 with owner Q3), one decision per building in dense order from last week's signals.
+ * m = decisionMargin (the EMA margin; the full-run margin at today's prices while staff < 50% of need, M5).
  * 0 floor; 1 new (no wage change in the first 2 weeks; hire); 2 losing (m <= 10%), reserve under half, old, no cooldown:
- * cut wages 10% only if the workers are at or above 1.2 x target, lay off 5% only at or below 0.66 x target, else
- * neither (no cooldown); 3 losing on a reserve above half: ride out; 4 margin >= 20%, no cooldown and the workers at or
- * below 0.9 x target, or a failed hire while employment < 50% of full staff (reference): raise 10%; 5 hire (margin >=
- * 15%, or reserve >= 75% with employment < 50%, or new) without a hiring pause: request min(need - E, hireRate x full).
+ * cut wages 10% only if the workers are at or above 1.2 x target, lay off 5% only at or below 0.66 x target and at a
+ * real loss m < 0, never below KEEP x need (M2), else neither (no cooldown); 3 losing on a reserve above half: ride out;
+ * 4 margin >= 20% and still >= 15% after the raise (M3), no cooldown, and the workers at or below 0.9 x target, or a
+ * failed hire while employment < 50% of full staff (reference): raise 10%; 5 hire (margin >= 15%, or reserve >= 75%
+ * with employment < 50%, or new) without a hiring pause: request min(need - E, hireRate x full). Workers' wealth ρ is
+ * the building's own pay (signals, M1).
  * Public buildings pay the state's private mean, never cut, request up to 10% of full staff a week, never poach.
  */
 export function decide(ctx) {
@@ -371,22 +437,30 @@ export function decide(ctx) {
     bd.floorWk = floor;
     const fill = sNeed > 0 ? sE / sNeed : 1;
     if (bd.wage < floor - EPS) setWage(ctx, bd, floor, 'floor', sig, fill);
+    const dm = decisionMargin(world, tables, bd, lines, sig, sE, sNeed);
+    sig.m = dm.m;
     let hire = false;
     if (age < P10.NEW_FREEZE) hire = true;
     else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
+      const room = layoffRoom(bd.emp, need);
       if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS) {
         setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
         bd.cool = P10.COOL;
-      } else if (sig.rho <= P10.RHO_LAYOFF && sE > 0) {
+      } else if (sig.rho <= P10.RHO_LAYOFF && sig.m < P10.M_LAYOFF && room > EPS) {
+        // owner answer M2 (16 Dec 2026): a loss lay-off only at a real loss (m < 0), never below KEEP x need a line
         e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
-        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: P10.LAYOFF_STEP * sE,
+        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: room,
           because: [{ factor: 'margin', value: sig.m }, { factor: 'reserve_share', value: sig.res }, { factor: 'rho', value: sig.rho }] });
       }
     } else if (sig.m <= P10.M_CUT && sig.res >= P10.RES_RIDE) {
       // ride out: the reserve absorbs the loss
     } else if (!(sig.m <= P10.M_CUT)) {
       const empShare = sFull > 0 ? sE / sFull : 1;
-      if (sig.m >= P10.M_RAISE && bd.cool === 0 && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) {
+      // owner answer M3 (16 Dec 2026): a raise only if the margin after it, m - WAGE_STEP x wages ÷ revenue, stays at or
+      // above the hiring band (15%), so a 10% raise decided on the lagging EMA cannot land in the cut zone (AUDIT L3)
+      const after = sig.m - P10.WAGE_STEP * dm.wageShare;
+      if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && bd.cool === 0
+        && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) {
         setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
         bd.cool = P10.COOL; bd.hireWait = 0;
       }
@@ -453,7 +527,13 @@ export function separate(ctx) {
         if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], P10.LAYOFF_STEP * E[l]); E[l] -= x; bd.excessMonth += x; }
       }
     }
-    if (e.lay[b]) for (let l = 0; l < E.length; l++) { const x = P10.LAYOFF_STEP * E[l]; E[l] -= x; bd.firedMonth += x; }
+    // loss lay-off (decided): 5% of a line, never below KEEP x its need (owner answer M2, 16 Dec 2026)
+    if (e.lay[b]) {
+      for (let l = 0; l < E.length; l++) {
+        const x = Math.min(P10.LAYOFF_STEP * E[l], Math.max(0, E[l] - KEEP * need[l]));
+        if (x > 0) { E[l] -= x; bd.firedMonth += x; }
+      }
+    }
     if (!H.rural[s] || !(room[s] > 0)) continue;
     const pw = L.plotWage[s];
     for (let l = 0; l < E.length; l++) {
@@ -489,8 +569,9 @@ function allocate(L, LP, s, D, avail, jl, un) {
 
 /**
  * match(ctx): stage 2e (s.5.7), per state. 1 stocks allocated over workers off the plots (own first, then donors); what
- * cannot be filled scales the lines of that profession (forced). 2 requests per profession in table order, pro rata:
- * (a) own jobless, (b) own plot workers for pay >= 1.10 x plot income, (c) donors' jobless in donor order, (d) poaching:
+ * cannot be filled scales the lines of that profession (forced). 2 requests, pro rata, each step for every profession
+ * (table order) before the next step (L4): (a) own jobless, (b) own plot workers for pay >= 1.10 x plot income, (c)
+ * donors' jobless in donor order, (d) poaching:
  * requesting lines (highest pay first) take up to POACH_MAX a week of the staff of lower-paid lines (pay x 1.10 <=
  * theirs) of the same profession in other buildings, lowest paid first. 3 crews (Hands, then their donors) and servants
  * (own) from the jobless left, afresh each week. 4 allocation recomputed with all demand; jobless left -> scratch J for
@@ -531,30 +612,39 @@ export function match(ctx) {
       }
       D[p] -= un[p]; un[p] = 0;
     }
-    // 2. requests
+    // 2. requests, each step over every profession before the next step (AUDIT-labour L4; P4 s.4.2 step 1, cited by
+    // P10 s.5.7: own workers for every profession first): (a) own jobless, (b) own plot workers, (c) donors' jobless
+    // in table order, (d) poaching. Was: (a)-(d) per profession in table order, so an earlier profession's openings
+    // took a later profession's jobless as donors before that profession's own openings were served.
     const E0 = new Map(), given = new Map();
-    for (let p = 0; p < nP; p++) {
-      const rl = lines.filter((x) => x.p === p && e.req[x.b][x.l] > 0);
-      if (!rl.length) continue;
-      const open = (x) => e.req[x.b][x.l] - e.got[x.b][x.l];
-      const fillFrom = (list, amount) => {
-        let R = 0;
-        for (const x of list) R += Math.max(0, open(x));
-        if (!(R > 0) || !(amount > 0)) return 0;
-        const give = Math.min(R, amount);
-        for (const x of list) e.got[x.b][x.l] += Math.max(0, open(x)) * give / R;
-        return give;
-      };
-      jl[p] -= fillFrom(rl, jl[p]);                                          // (a)
-      if (LP.WP[p] && H.onPlot[o + p] > 0) {                                  // (b) owner Q5
-        const el = rl.filter((x) => B[x.b].wage * x.lad >= P10.JOB_SWITCH * L.plotWage[s]);
-        const gb = fillFrom(el, H.onPlot[o + p]);
-        H.onPlot[o + p] -= gb; L.plotOut[s] += gb;
-      }
-      for (const q of LP.donors[p]) {                                         // (c)
+    const open = (x) => e.req[x.b][x.l] - e.got[x.b][x.l];
+    const fillFrom = (list, amount) => {
+      let R = 0;
+      for (const x of list) R += Math.max(0, open(x));
+      if (!(R > 0) || !(amount > 0)) return 0;
+      const give = Math.min(R, amount);
+      for (const x of list) e.got[x.b][x.l] += Math.max(0, open(x)) * give / R;
+      return give;
+    };
+    const RL = new Array(nP);
+    for (let p = 0; p < nP; p++) RL[p] = lines.filter((x) => x.p === p && e.req[x.b][x.l] > 0);
+    for (let p = 0; p < nP; p++) if (RL[p].length) jl[p] -= fillFrom(RL[p], jl[p]);          // (a)
+    for (let p = 0; p < nP; p++) {                                                           // (b) owner Q5
+      if (!RL[p].length || !LP.WP[p] || !(H.onPlot[o + p] > 0)) continue;
+      const el = RL[p].filter((x) => B[x.b].wage * x.lad >= P10.JOB_SWITCH * L.plotWage[s]);
+      const gb = fillFrom(el, H.onPlot[o + p]);
+      H.onPlot[o + p] -= gb; L.plotOut[s] += gb;
+    }
+    for (let p = 0; p < nP; p++) {                                                           // (c)
+      if (!RL[p].length) continue;
+      for (const q of LP.donors[p]) {
         if (!LP.WP[q] || !(jl[q] > 0)) continue;
-        jl[q] -= fillFrom(rl, jl[q]);
+        jl[q] -= fillFrom(RL[p], jl[q]);
       }
+    }
+    for (let p = 0; p < nP; p++) {
+      const rl = RL[p];
+      if (!rl.length) continue;
       const req = rl.filter((x) => open(x) > EPS && !isPublic(B[x.b], tables))       // (d)
         .sort((a, c) => B[c.b].wage - B[a.b].wage || a.b - c.b || a.l - c.l);
       if (req.length) {

@@ -11,7 +11,7 @@ import * as investment from '../finance/investment.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
 import { LINE, FISCAL } from './consts.js';
-import { levelOf, unemp, avgU, bookSpend } from './budget.js';
+import { levelOf, unemp, avgU, bookSpend, monthTax, monthInterest } from './budget.js';
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
 
@@ -127,6 +127,23 @@ export function fund(ctx, n, nextMonth) {
     if (w > 0) { wants.push([i, w]); tot += w; }
   }
   if (!(tot > 0)) return;
+  if (bonds.inSpell(world, n)) {
+    // Default spell (owner answer K (a), 16 Dec 2026): no bond sells; the works programme is paid first within revenue:
+    // at most the month's taxes less the overdraft and the month's interest; each site gets the same share of its want.
+    const mw = MONTH_WEEKS[(nextMonth + 11) % 12];
+    const avail = Math.max(0, monthTax(world, n, mw) + Math.min(0, world.nations.treasury[n]) - monthInterest(world, n, mw));
+    const f = Math.min(1, avail / tot);
+    let paid = 0;
+    for (const [i, w] of wants) {
+      const x = w * f;
+      if (!(x > 0)) continue;
+      pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, x);
+      bookSpend(world, n, LINE.WORKS, x);
+      paid += x;
+    }
+    F.worksPaid[n] += paid;
+    return;
+  }
   const before = world.nations.debt[n];
   bonds.issue(ctx, n, { face: tot, kind: FISCAL.WORKS_BOND, purpose: 'works' });
   // sold = the debt delta; a full sale is booked as exactly tot (the delta of a large debt carries float noise, which

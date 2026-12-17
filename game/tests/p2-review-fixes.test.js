@@ -39,7 +39,8 @@ test('fix 1: freight carry caps the target flow and the goods freight is bought 
   // pure rule: short -> basis x fill (at least CARRY_MIN); full while capped -> +25%; full, not capped -> no limit
   close(traders.nextCarry(null, 100, 0.2), 20);
   close(traders.nextCarry(null, 10, 0.1), traders.TRADE.CARRY_MIN);
-  close(traders.nextCarry(20, 20, 1), 25);
+  close(traders.nextCarry(20, 20, 1, true), 25);   // market audit T3 (16 Dec 2026): grows only with spare freight offer
+  close(traders.nextCarry(20, 20, 1), 20);         // a full freight market: the carry holds (was +25% then a cut)
   assert.equal(traders.nextCarry(20, 12, 1), null);
 
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
@@ -59,6 +60,7 @@ test('fix 1: freight carry caps the target flow and the goods freight is bought 
   traders.noteBuy(ctx, 0, 0, 8 * units, 8 * units, 1, true);
   traders.noteBuy(ctx, 0, 1, 8 * units, 8 * units, 1, true);
   const t0 = total(world);
+  world.services.supply.fill(1e9);                               // the haulage market had spare offer (audit T3)
   traders.dispatch(ctx);
   close(route.waiting, 92); close(world.stocks.inTransit[at(world, 2, GRAIN)], 8);
   close(total(world), t0);                                       // goods conserved

@@ -1,11 +1,38 @@
 {
   "finance": false,
-  "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin. seam-1 (wave 1 join): population off, AI off and unrest held at 0 in every state, so only the trade rule moves this gap: with them on, P4-population moves people, P7 AI bans and guarantees change grain trade, and P5-politics strikes cut the haulage that caps the flow (route.carry), so the gap settles near 45-57% instead of freight + 3%.",
+  "about": "Price gap closed by trade (markets.md s.4.3): grain t5_a0 (surplus) -> t5_a1 over one plains road leg; the other legs are closed so this is the only trade. Routes are first searched at week 4, so a gap over 50% forms first; then the flow moves a quarter of the way to its target each week and the gap falls to about freight + the 3% minimum margin. seam-1 (wave 1 join): population off, AI off and unrest held at 0 in every state, so only the trade rule moves this gap: with them on, P4-population moves people, P7 AI bans and guarantees change grain trade, and P5-politics strikes cut the haulage that caps the flow (route.carry), so the gap settles near 45-57% instead of freight + 3%. Round 5 (owner answer F of 16 Dec 2026): the wagon yards run at 1 all year (pinned), as before that answer; under the service glut rule their haulage would ramp up with the freight sold, and the trade flow would settle later than this check's window.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,
   "start": {
+    "buildings": [
+      {
+        "op": "run",
+        "id": "t5_a0:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a1:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a2:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_b3:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_b4:wagons",
+        "run": 1
+      }
+    ],
     "commands": [
       {
         "kind": "override",

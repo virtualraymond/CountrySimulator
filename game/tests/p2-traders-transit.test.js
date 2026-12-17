@@ -147,5 +147,7 @@ test('pure helpers: freight units per leg, sea units, cash payout', () => {
   close(traders.seaUnitsOf(1, CLS.BULK, { sailWeeks: 4, steam: false }), 0.15 + 0.24);
   close(traders.excessCash(1000, 100, 50), 600);      // keep max(100, 8 x 50)
   close(traders.excessCash(150, 200, 0), 0);
-  close(traders.marketSlope(10, 100, 50), 0.15);
+  // market audit T2 (16 Dec 2026): the slope on the side the route adds to (was 0.75 x 10 / min = 0.15 either way)
+  close(traders.marketSlope(10, 100, 50), 0.3);        // landed goods on the short sell side: K x base x buy / sell^2
+  close(traders.marketSlope(10, 100, 50, true), 0.15); // orders on the long buy side: K x base / sell
 });

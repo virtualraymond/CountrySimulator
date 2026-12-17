@@ -26,10 +26,11 @@ export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.y
   const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear, finance: scenario.finance === true });
   sim.switches = { ...scenario.switches };
   // "noTrade": Phase 1 samples run without Phase 2 traders: the trade sector's start cash goes back to the owners
-  // (money unchanged), so no route can buy and the Phase 1 measures see Phase 1 alone.
+  // (money unchanged), so no route can buy and the Phase 1 measures see Phase 1 alone. Its start cash is 0 too, so the
+  // owners do not top it back up (market audit T7 of 16 Dec 2026, traders.settle).
   if (scenario.noTrade && sim.world.trade) {
-    const own = sim.world.nations.ownersCash, cash = sim.world.trade.cash;
-    for (let n = 0; n < cash.length; n++) { own[n] += cash[n]; cash[n] = 0; }
+    const own = sim.world.nations.ownersCash, cash = sim.world.trade.cash, start = sim.world.trade.startCash;
+    for (let n = 0; n < cash.length; n++) { own[n] += cash[n]; cash[n] = 0; if (start) start[n] = 0; }
   }
   const useStages = stages ?? withProbe(STAGES, scenario.probe);
   // Ledger: the real stages run with every Phase 1 check (money and stock owners too); the Phase 0 probes

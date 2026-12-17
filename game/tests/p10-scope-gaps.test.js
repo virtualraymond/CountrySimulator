@@ -240,11 +240,12 @@ test('AI: surplus step 5 lends to the short neighbour at its bond rate (>= own +
   assert.deepEqual(ctx.issued.at(-1), { kind: 'lend_abroad', nation: 't5_a', args: { to: 't5_b', amount: 5000 }, src: 'ai' });
   world.nations.debt[B] = 0; world.nations.outputYear[B] = 1e9;
   assert.equal(lendStep(ctx, A, 5000), false);                          // no rate margin: no loan
-  const c = { state: S('t5_a0'), type: 'wagons', perUnit: { hurdle: 0.1, cost: 100 }, scale: 50 };
+  // sized by the private rule on the return (investment audit M8 (a), 16 Dec 2026: investment.sizeOf; was R x hurdle)
+  const c = { state: S('t5_a0'), type: 'wagons', perUnit: { ret: 0.15, hurdle: 0.1, cost: 100 }, scale: 50 };
   world.ai.band[A] = 2;
   assert.equal(worksStateBuild(ctx, A, { R: 1.5, c }, 1.2), true);
   assert.equal(ctx.issued.at(-1).kind, 'state_build');
-  near(ctx.issued.at(-1).args.size, 50 * 0.02 * Math.min(5, (1.5 * 0.1 - 0.1) / 0.05));
+  near(ctx.issued.at(-1).args.size, 50 * 0.02 * Math.min(5, (0.15 - 0.1) / 0.05));
   assert.equal(worksStateBuild(ctx, A, { R: 1.5, c: { ...c, type: 'mill' } }, 1.2), false);   // Market economy: not infrastructure
   assert.equal(worksStateBuild(ctx, A, { R: 1.0, c }, 1.2), false);     // under the bar
 });

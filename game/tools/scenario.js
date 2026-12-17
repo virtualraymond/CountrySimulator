@@ -16,7 +16,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES, COMMAND_HANDLERS } from '../core/tick.js';
-import { stageAFiscal, stageAStages } from './stagea.js';
+import { stageAInit, stageAStages } from './stagea.js';
 import { createLedger, LedgerError, PHASE1_CHECKS, DEFAULT_CHECKS } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { isRegionEnd, regionOf, takeTraderHeld } from '../core/trade/traders.js';
@@ -924,7 +924,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   if (finance && !['phase3', 'default', 'all'].includes(ledgerId)) throw new Error(`ledger "${ledgerId}" assumes fixed money: use "phase3", "all" or set "finance": false`);
   const sim = createSim({ tables, tablesHash: hash, seed: String(spec.seed), startYear: spec.startYear, finance,
     fiscal: init.fiscal !== false, pop: !stageA && init.pop !== false });
-  if (stageA) stageAFiscal(sim.world, tables);
+  if (stageA) stageAInit(sim.world, tables, sim.rng);
   const baseStages = stageA ? stageAStages() : STAGES;
   sim.switches = { ...(spec.switches ?? {}) };
   const ax = axesOf(tables);

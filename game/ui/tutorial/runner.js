@@ -1,11 +1,13 @@
 // Tutorial runner (P9 U12; specs/P9-screens.md s.11; TUT, AIUI s.13).
 // A chapter = a prepared world (data/tutorial/ch<N>.json, made by tools/make-tutorials.js from
 // tutorial/ch<N>.scenario.json) + a chapter file ui/tutorial/chapters/ch<N>.js:
-//   { id, title, needs: [need id], steps: [{ id, card(ctx), showMe?, tick(ctx), owed?, wait? }], skips,
+//   { id, title, needs: [need id], steps: [{ id, card(ctx), showMe?, tick(ctx), owed?, wait?, act? }], skips,
 //     success: { check(ctx), table: [{ label, icon, unit, value(ctx) }] }, learned: [text] }
 // Steps tick on bus events (ui/bus.js) and snapshot predicates; "Show me" rings a selector (CSS spotlight); "Skip"
 // runs 13 weeks (`step {weeks: 13}`; `skips` per chapter); a step that needs an owed command shows a lock chip and a
-// Next button. Card numbers are live (read from the snapshot). The player's own saves are untouched (autosave off).
+// Next button; `act: [{ label, icon?, cmd(ctx) -> { kind, args } }]` puts command buttons on the card for a step whose
+// command no screen issues yet (sent through the app's ctx.send: IN.COMMAND and the bus 'command' event the tick reads).
+// Card numbers are live (read from the snapshot). The player's own saves are untouched (autosave off).
 //
 // Pure part (Node-testable, tests/p9-tutorial.test.js): createRun, the predicate helpers, NEEDS, needsMet.
 // Browser part: startTutorial(n), chapterList().
@@ -164,6 +166,7 @@ function cardHtml(run) {
   return `<div class="tut-h">${icon('book')}<b>Chapter ${esc(ch.id)}: ${esc(ch.title)}</b> <small>${icon('check')}step ${run.step + 1} of ${ch.steps.length}</small></div>`
     + `<p>${esc(text)}</p>${owed}`
     + `<div class="tut-a">`
+    + (def.act ?? []).map((a, i) => `<button type="button" data-tut="act" data-i="${i}">${icon(a.icon ?? 'play')}${esc(a.label)}</button>`).join('')
     + (def.showMe ? `<button type="button" data-tut="show">${icon('why')}Show me</button>` : '')
     + (def.owed || def.next ? `<button type="button" data-tut="next">${icon('play')}Next</button>` : '')
     + `<button type="button" data-tut="skip"${run.skipsLeft > 0 ? '' : ' disabled'} title="run ${SKIP_WEEKS} weeks">${icon('step')}Skip ${SKIP_WEEKS} weeks (${run.skipsLeft} left)</button>`
@@ -225,6 +228,10 @@ export async function startTutorial(n) {
     if (what === 'close') { stopTutorial(); return; }
     if (what === 'show') spotlight(run.stepDef?.showMe);
     if (what === 'next') run.next();
+    if (what === 'act') {
+      const a = run.stepDef?.act?.[Number(b.dataset.i)];
+      if (a) g.ctx.send(a.cmd({ store: run.store, me: run.store.me, week: run.store.week, memo: run.memo, run }));
+    }
     if (what === 'skip' && run.useSkip()) { g.ctx.setSpeed?.(0); g.sim.step(SKIP_WEEKS); }
     draw();
   });

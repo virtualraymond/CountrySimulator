@@ -6,7 +6,8 @@
 // P7b (wave 2): scored card answers (default level, creditor choice) and the yearly Cabinet ((w + 4n) % 52 === 0):
 // law campaigns and concessions, pacts. Loans abroad have no command yet (INDEX s.7).
 
-import { BANKING } from '../finance/banks.js';
+import { BANKING, bankRateOf } from '../finance/banks.js';
+import { bondRate, premiumOf } from '../finance/bonds.js';
 import { tools } from '../finance/centralbank.js';
 import { STANDARD } from '../finance/currency.js';
 import { defaultChoice, available } from '../events/cards.js';
@@ -20,6 +21,7 @@ import { checkPropose } from '../politics/diplomacy.js';
 import { TARIFF_LEVELS } from '../trade/tariffs.js';
 import { LAW_LEAN, LEAN_VALUE, PUSH_VALUE } from './personality.js';
 import { aiReason } from './reasons.js';
+import { DEBT_GUARD } from './treasury.js';
 import { issue, goldOf, monthNo, nid } from './util.js';
 
 const GOLD_RING = 4;                     // = index.js GOLD_RING (month-end gold ring)
@@ -94,11 +96,13 @@ const COMMISSION_ARCH = new Set(['counting_house_republic', 'bullion_state']);
  * M09 default stage: 'reschedule', unless debt > 0.8 x output or interest / revenue > the ceiling C, with the cash band
  * frozen (cash < 4 weeks and the last issue unsold): 'partial', or 'full' after a partial default in the last 520
  * weeks. P5_DEFAULT (a debtor defaulted on n): Counting-House and Bullion 'C' (debt commission) when open, else 'B'
- * (reschedule); a default that makes Receivership: 'C' for every creditor when open (PROVISIONAL). Other events: their default choice.
+ * (reschedule); a default that makes Receivership: 'C' for every creditor when open (PROVISIONAL). M07 gold drain: see
+ * goldCard. Other events: their default choice.
  */
 export function chooseCard(ctx, n, d, card) {
   const { world } = ctx, nat = world.nations;
   const pick = (id) => (available(ctx, card, id) ? id : defaultChoice(ctx, card));
+  if (card.event === 'M07') return goldCard(ctx, n, d, card, pick);
   if (card.event === 'M09') {
     if (card.stage === 'crisis') return pick('raise');
     const out = nat.outputYear?.[n] ?? 0, rev = nat.revenueYear?.[n] ?? 0;
@@ -119,6 +123,26 @@ export function chooseCard(ctx, n, d, card) {
     return pick(wantC ? 'C' : 'B');
   }
   return defaultChoice(ctx, card);
+}
+
+/**
+ * goldCard(ctx, n, d, card, pick) -> M07 (gold drain) answer. 'A' (rate +2 points) when the nation has the rate tools
+ * (the card's default order). Else 'B' (a 10y bond of 0.10 x bank deposits, P6 s.230) only when the AI's own bond
+ * rules pass for it: debt after the bond <= DEBT_GUARD x output (treasury.js, s.4.3 debt guard) and
+ * (interest a year + face x rate) / revenue <= C (s.4.2 ordinary bonds); otherwise 'C' (suspend gold).
+ * Phase 10 AI check (Aurelith all-AI year 1836): the default took 'B' whatever its size; Roslunsund's bond of 5,625
+ * (revenue 595 a year) lifted debt / output from 0.16 to 0.92 in one week, which set off the M09 tax crisis, a
+ * reschedule and a Panic (confidence 28 -> 10).
+ */
+export function goldCard(ctx, n, d, card, pick) {
+  const { world } = ctx, nat = world.nations;
+  if (available(ctx, card, 'A')) return 'A';
+  const face = 0.10 * (world.banks?.deposits?.[n] ?? 0);
+  const out = nat.outputYear?.[n] ?? 0, rev = nat.revenueYear?.[n] ?? 0;
+  const rate = bondRate(bankRateOf(world, n), premiumOf(world, n).total);
+  const intYear = world.fiscal?.interestYear?.[n] ?? 0;
+  const ok = out > 0 && rev > 0 && (nat.debt[n] + face) / out <= DEBT_GUARD && (intYear + face * rate) / rev <= d.C;
+  return pick(ok ? 'B' : 'C');
 }
 
 // ---------------------------------------------------------------- P7b: the yearly Cabinet (s.8, tbl-ai 3.1, 3.6)

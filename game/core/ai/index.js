@@ -54,6 +54,7 @@ export function initAi(world, tables, rng) {
     lastTax: new Int32Array(nN).fill(-1000000),            // P7b: last AI tax step (debt guard, adoption: one a quarter)
     repayPace: f64().fill(-1), repayKeep: f64(),           // last set_repay issued (-1 none yet)
     worksOn: new Uint8Array(nN), worksWeeks: i16(),
+    worksHold: new Uint8Array(nN),                         // works stopped by a frozen band: held off until cash >= band low
     qIn: f64(4),                                           // priceRise, lendGrowth, jobless, goldLost (last quarter end)
     priceRing: f64(PRICE_RING), goldRing: f64(GOLD_RING),
     stuckWeeks: i16(), stuck: new Uint8Array(nN),
@@ -114,14 +115,9 @@ export function aiStream(ctx, n) {
  * ends the price and gold rings; at quarter ends (months 3/6/9/12) the late inputs qIn; the rate-stuck counter.
  */
 function record(ctx) {
-  const { world, tables, date } = ctx, ai = world.ai, nN = world.dims.nNations, w = world.week;
-  const out = world.flows.treasuryOut;
-  // Phase 10 AI check: weeks recorded, so the first 12 weeks' band uses the mean of the weeks seen (old saves: full ring)
-  ai.spendWeeks = ai.spendWeeks == null ? 13 : Math.min(13, ai.spendWeeks + 1);
+  const { world, tables, date } = ctx, ai = world.ai, nN = world.dims.nNations;
+  recordSpend(world);
   for (let n = 0; n < nN; n++) {
-    const sp = out?.[n] ?? 0;
-    ai.spendRing[n * 13 + (w % 13)] = sp;
-    ai.spend52[n * 52 + (w % 52)] = sp;
     const c = world.central;
     if (c && c.on[n] && (c.rate[n] <= 0.02 + 1e-12 || c.rate[n] >= 0.10 - 1e-12)) {
       if (ai.stuckWeeks[n] < 32000) ai.stuckWeeks[n] += 1;
@@ -145,6 +141,49 @@ function record(ctx) {
     ai.qIn[n * 4 + 3] = G3 > 0 ? Math.max(0, 1 - G / G3) : 0;
   }
 }
+
+/**
+ * recordSpend(world): record's weekly spending rings (spendRing for the Treasury desk's S, spend52), every nation.
+ * Phase 10 AI check: weeks recorded, so the first 12 weeks' band uses the mean of the weeks seen (old saves: full ring).
+ */
+function recordSpend(world) {
+  const ai = world.ai, nN = world.dims.nNations, w = world.week, out = world.flows.treasuryOut;
+  ai.spendWeeks = ai.spendWeeks == null ? 13 : Math.min(13, ai.spendWeeks + 1);
+  for (let n = 0; n < nN; n++) {
+    const sp = out?.[n] ?? 0;
+    ai.spendRing[n * 13 + (w % 13)] = sp;
+    ai.spend52[n * 52 + (w % 52)] = sp;
+  }
+}
+
+/**
+ * runBudgetDesks(ctx, nations, opts): the warm-up's stage A AI (owner Q7 of 16 Dec 2026: every nation's budget is run
+ * by the Treasury desk's deficit and surplus orders, as for AI nations in a game; tools/stagea.js). The weekly
+ * spending rings (recordSpend), then for each nation listed, in order: the Treasury desk (treasury.run with opts) and,
+ * with opts.cards, the Cabinet's crisis window (cabinet.crisis: the answers to the budget's M09 tax-crisis / default
+ * cards, as an AI nation's; no bank panic without banks). No other desk, no work-unit cap. Commands only (next week).
+ */
+export function runBudgetDesks(ctx, nations, opts = {}) {
+  const { world, tables } = ctx;
+  if (!world.ai) return;
+  recordSpend(world);
+  for (const n of nations) runDesksFor(ctx, n, dialsOf(world, tables, n), opts);
+}
+
+/** runDesksFor(ctx, n, dials, opts) -> work units: the Treasury desk (treasury.run with opts), then with opts.cards the Cabinet's crisis window. */
+function runDesksFor(ctx, n, d, opts) {
+  let units = treasury.run(ctx, n, d, opts) ?? 1;
+  if (opts.cards) units += cabinet.crisis(ctx, n, d) ?? 0;
+  return units;
+}
+
+/**
+ * The unclaimed lands' budget desks in a game (owner answer Q9 of 16 Dec 2026: "run by the AI treasury desk, as in
+ * stage A"): the stage A set (tools/stagea.js STAGE_A.DESKS): no works programme switch, no loans abroad, the M09
+ * card answers on.
+ */
+export const UNCLAIMED_DESKS = Object.freeze({ works: false, lend: false, cards: true });
+const unclaimed = (tables, n) => tables.nations.rows[n]?.playable === false;
 
 /** The desks in run order per nation (s.3): due(w, n, ctx) and cost(ctx, n, dials) (work-unit estimate). */
 const DESKS = Object.freeze([
@@ -194,6 +233,10 @@ export function runAiStage(ctx) {
       units += desk.run(ctx, n, dials(n)) ?? est;
     }
   }
+  // owner answer Q9 of 16 Dec 2026: the unclaimed lands' budget (the playable: false pseudo-nation, never an AI nation)
+  // is run by the Treasury desk and the Cabinet's card answers, as in the warm-up's stage A (runBudgetDesks with
+  // UNCLAIMED_DESKS); outside the work-unit cap (one desk run and its open cards a week)
+  for (let n = 0; n < nN; n++) if (unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), UNCLAIMED_DESKS);
   ai.deferred = later;
   ai.units = units;
   if (t0) {

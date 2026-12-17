@@ -7,6 +7,22 @@ import { moneyMemo, moneyChange, nationCash } from '../money.js';
 import { transitTotals } from './traders.js';
 import { overseasGoodsCheck, shipmentsCheck } from './overseas.js';
 
+/**
+ * nationCashGross(world) -> Float64Array(nNations): Σ |cash| over every holder of each nation (nationCash's cells,
+ * unsigned). The money checks' tolerance scale (AUDIT-fiscal F2): a treasury of -4e13 against owners of +4e13 nets to
+ * the ordinary money stock, but each payment into either cell rounds at the size of the cells, not of the net.
+ */
+export function nationCashGross(world) {
+  const nat = world.states.nation, out = new Float64Array(world.dims.nNations);
+  const hh = world.households.cash, nP = hh.length / nat.length;
+  for (let g = 0; g < hh.length; g++) out[nat[Math.floor(g / nP)]] += Math.abs(hh[g]);
+  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
+  for (let n = 0; n < out.length; n++) out[n] += Math.abs(own[n]) + Math.abs(tre[n]) + (tr ? Math.abs(tr[n]) : 0);
+  for (const b of world.buildings) out[nat[b.state]] += Math.abs(b.cash);
+  if (world.sites) for (const st of world.sites) out[st.nation] += Math.abs(st.cash);
+  return out;
+}
+
 const cellName = (world, tables, i) => {
   const nG = world.dims.nGoods;
   return `state:${tables.states.rows[Math.floor(i / nG)].id} good:${tables.goods.rows[i % nG].id}`;
@@ -42,12 +58,13 @@ export const moneyNation = {
     return { cash: nationCash(world), gold: Float64Array.from(world.nations.goldNet ?? new Float64Array(world.dims.nNations)) };
   },
   end(world, tables, memo) {
-    const cash = nationCash(world), par = world.nations.par, gn = world.nations.goldNet, out = [];
+    const cash = nationCash(world), gross = nationCashGross(world), par = world.nations.par, gn = world.nations.goldNet, out = [];
     for (let n = 0; n < cash.length; n++) {
       const p = par ? par[n] : 1;
       const dCash = (cash[n] - memo.cash[n]) * p, dGold = (gn ? gn[n] : 0) - memo.gold[n];
-      // relative to the nation's money stock: a large cash pool makes tiny rounding look big in absolute terms
-      const scale = Math.max(1, Math.abs(cash[n] * p), Math.abs(dCash), Math.abs(dGold));
+      // relative to the nation's money held, gross (AUDIT-fiscal F2): a large cash pool makes tiny rounding look big in
+      // absolute terms, and two large offsetting cells (treasury below 0, owners above) round at their own size
+      const scale = Math.max(1, Math.abs(cash[n] * p), gross[n] * p, Math.abs(dCash), Math.abs(dGold));
       if (Math.abs(dCash - dGold) > 1e-9 * scale) {
         out.push({ check: 'money-nation', week: world.week, holder: `nation:${tables.nations.rows[n].id}`, expected: dGold, actual: dCash });
       }

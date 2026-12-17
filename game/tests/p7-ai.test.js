@@ -168,18 +168,74 @@ test('P7b desks: Works plan, Cabinet year and Trade review run on mid12 (all AI)
   const runOnce = () => {
     const sim = createSim({ tables: m12, tablesHash: 'h', seed: '7', startYear: 1836 });
     const alerts = [];
-    for (let w = 0; w < 30; w++) { runWeek(sim); alerts.push(...sim.world.alerts.splice(0)); }
-    return { sim, alerts };
+    let scored = false;   // the works desk scored a plan in some week (its plan is cleared once queued)
+    for (let w = 0; w < 30; w++) {
+      runWeek(sim); alerts.push(...sim.world.alerts.splice(0));
+      if ([...sim.world.ai.planR].some((r) => r > 0)) scored = true;
+    }
+    return { sim, alerts, scored };
   };
   const a = runOnce(), b = runOnce();
   assert.equal(hashWorld(a.sim.world), hashWorld(b.sim.world));
   assert.equal(a.alerts.filter((x) => x.kind === 'command-rejected' || x.kind === 'command-unknown').length, 0);
   const ai = a.sim.world.ai;
-  assert.ok([...ai.planR].some((r) => r > 0), 'works desk scored a plan');
+  assert.ok(a.scored, 'works desk scored a plan');
   assert.ok(ai.aimed.length <= 2 * a.sim.world.dims.nNations);
   // save at week 30 (budget, politics, AI plans and aimed exceptions in the world) -> load -> same hash 10 weeks on
   const env = parseSave(serialiseSave(makeEnvelope(b.sim)));
   const { sim: c } = openEnvelope(env, { tables: m12, tablesHash: 'h' });
   for (let w = 0; w < 10; w++) { runWeek(b.sim); runWeek(c); }
   assert.equal(hashWorld(c.world), hashWorld(b.sim.world));
+});
+
+// Phase 10 AI check (Aurelith all-AI year): the M07 gold-drain card. The default answer took B (a bond of 0.10 x bank
+// deposits) whatever its size; the AI now takes B only within its own bond rules (debt guard 0.7 x output, interest
+// over revenue <= C), else C (suspend gold); A (rate) first when the rate tools are open.
+import { goldCard } from '../core/ai/cabinet.js';
+import { available } from '../core/events/cards.js';
+import '../core/progress/triggers.js';   // registers M07
+
+test('M07 gold drain: the AI answers B only when the bond passes its debt guard and ceiling, else C; A when open', () => {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
+  const w = sim.world, ctx = { world: w, tables: T5 }, n = 0;
+  if (!w.fiscal || !w.banks) return;
+  const card = { id: 1, event: 'M07', nation: n, choice: -1, week: 0 };
+  const d = dialsOf(w, T5, n);
+  const pick = (id) => id;
+  w.nations.outputYear[n] = 1000; w.nations.revenueYear[n] = 100; w.nations.debt[n] = 100;
+  w.fiscal.interestYear[n] = 0;
+  const rateOpen = available(ctx, card, 'A');
+  w.banks.deposits[n] = 1000;           // bond 100: debt 0.2 x output, interest ~4.5% x 100 / 100 = 0.05 <= C
+  assert.equal(goldCard(ctx, n, d, card, pick), rateOpen ? 'A' : 'B');
+  w.banks.deposits[n] = 7000;           // bond 700: debt 0.8 x output > 0.7
+  assert.equal(goldCard(ctx, n, d, card, pick), rateOpen ? 'A' : 'C');
+  w.banks.deposits[n] = 3000; w.fiscal.interestYear[n] = 0.99 * d.C * 100;   // debt 0.4, but the ceiling is passed
+  assert.equal(goldCard(ctx, n, d, card, pick), rateOpen ? 'A' : 'C');
+});
+
+test('Phase 10 works switch: a stop on a frozen band holds the programme off while short; back in band it restarts after the lag', () => {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, fiscal: true });
+  const w = sim.world, n = 0;
+  if (!w.fiscal) return;
+  const sent = [];
+  const ctx = { world: w, tables: T5, handlers: COMMAND_HANDLERS, scratch: {}, reason() {}, alert() {}, issue: (c) => sent.push(c) };
+  const d = dialsOf(w, T5, n);
+  w.ai.override.q = { [n]: { jobless: 0.10 } };
+  w.nations.revenueYear[n] = 1000; w.nations.serviceYear[n] = 0;
+  const step = (band, k = 1) => { for (let i = 0; i < k; i++) { w.ai.band[n] = band; treasury.worksSwitch(ctx, n, d); } };
+  const works = () => sent.filter((c) => c.kind === 'set_works').map((c) => c.args.on);
+  step(BAND.SHORT, d.lag);
+  assert.deepEqual(works(), [true]);                        // on after the lag, short is allowed
+  w.fiscal.works[n] = 1;
+  step(BAND.FREEZE);
+  assert.deepEqual(works(), [true, false]);                 // frozen: off at once, held
+  assert.equal(w.ai.worksHold[n], 1);
+  w.fiscal.works[n] = 0;
+  step(BAND.SHORT, 3 * d.lag);
+  assert.deepEqual(works(), [true, false]);                 // still short: no restart
+  step(BAND.IN, d.lag - 1);
+  assert.equal(w.ai.worksHold[n], 0);                       // back in band: the hold lifts
+  assert.deepEqual(works(), [true, false]);
+  step(BAND.IN);
+  assert.deepEqual(works(), [true, false, true]);           // restart after the lag
 });

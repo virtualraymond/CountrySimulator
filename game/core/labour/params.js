@@ -60,6 +60,10 @@ export const P10 = Object.freeze({
   RHO_RAISE: 0.90,           // reference: raise when workers' wealth is at or below 0.9 x target (owner Q3)
   RHO_CUT: 1.20,             // reference: cut wages only when workers are at or above 1.2 x target (owner Q3)
   RHO_LAYOFF: 0.66,          // reference: lay off only at or below 0.66 x target; between the bands: neither (owner Q3)
+  M_LAYOFF: 0,               // owner answer M2 (16 Dec 2026): a loss lay-off only at a real loss (margin < 0), and
+                             // never below KEEP x need: at constant returns a lay-off cannot restore the margin
+  UNDER_STAFF: 0.5,          // owner answer M5 (16 Dec 2026): under 50% of need a building steers by its full-run
+                             // margin at today's prices (expectedWeek), not the EMAs of a week it barely worked
   WAGE_TARGET: 0.67,         // reference: buildings target 2/3 of the expected living standard (owner Q6)
   RAISE_EMP: 0.5,            // reference: raise for unfilled jobs only while employment < 50% of full staff
   BW_MIN: 0.5,               // own (spec s.2): absolute floor = 0.5 x the state's start Farmhand wage

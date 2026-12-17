@@ -7,10 +7,10 @@
 // never writes a cash field or a bank total itself.
 
 import { HOLDER, pay, cashCell } from '../money.js';
-import { makeBuilding } from '../state.js';
+import { makeBuilding, mothCap, openCap } from '../state.js';
 import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
-import { ensureStaff } from '../labour/market.js';
+import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
 import { lineOf, bookSpend, isPublicRow } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
@@ -22,9 +22,29 @@ export const FIRM = Object.freeze({
   CLOSE_SHARE: 0.10,        // 10% of the plant closes for good on bankruptcy (flagged: bust depth depends on it)
   FIRESALE_K: 0.6, FIRESALE_CONF: 0.3, // test model: 0.6 x capacity x unit cost x (0.3 + conf/100)
   OWNERS_CASH_SHARE: 0.5,   // the buyer pays at most half its cash
-  MOTHBALL_WEEKS: 26,       // 26 loss weeks in a row -> mothball (run 0)
+  MOTHBALL_WEEKS: 26,       // 26 loss weeks in a row -> mothball one level (owner answer E; the last level: run 0)
+  MOTHBALL_LEVEL: 1,        // capacity units a mothball step takes (one level; capital.md s.2.4): full tables
+  REOPEN_LEVEL: 1,          // capacity units a month-end reopening gives back (one level; owner answer E): full tables
+  TEST_LEVEL_SHARE: 0.1,    // test model (capacity in jobs): one level = 10% of the building's built capacity (firms
+                            // audit Q5 (a), owner 16 Dec 2026); a buildings row's own `levelSize` wins (levelOf)
   SCRAP_SHARE: 0.40,        // idle capacity below 40% of built -> scrapped (closed)
 });
+
+/** A building whose open levels fall to this share of its capacity is mothballed whole (rounding guard). */
+const MOTH_EPS = 1e-9;
+
+/**
+ * levelOf(tables, bd, full = MOTHBALL_LEVEL) -> capacity units of one level of building bd (mothball and reopen steps):
+ * the buildings row's `levelSize` when it has one; a test-model row (capacity in jobs: `output` given) TEST_LEVEL_SHARE x
+ * built (firms audit Q5 (a), owner answer of 16 Dec 2026: one job was 0.2-4% of a test building, so mothballing never
+ * showed in a test scenario); full tables `full` (one level). 0 for a building with nothing built.
+ */
+export function levelOf(tables, bd, full = FIRM.MOTHBALL_LEVEL) {
+  const row = tables.buildings?.rows[tables.buildings.index?.get(bd.type)];
+  if (typeof row?.levelSize === 'number' && row.levelSize > 0) return row.levelSize;
+  if (typeof row?.output === 'string') return FIRM.TEST_LEVEL_SHARE * Math.max(0, bd.built ?? bd.capacity ?? 0);
+  return full;
+}
 
 // ---------------------------------------------------------------- pure helpers (DONE)
 
@@ -169,25 +189,35 @@ export function initFirm(world, tables, b) {
   bd.loanIds = [];
   bd.arrearsWeek = -1;
   bd.missedMonths = 0;
-  bd.lossWeeks = 0;
-  bd.mothballed = false;
+  // owner Q8 of 16 Dec 2026: the warm-up's stage A runs the loss weeks and mothballing, so a frozen start row may carry
+  // them (startBuildings lossWeeks / mothballed, set by createWorld); any other building starts at 0 / not mothballed
+  bd.lossWeeks = bd.lossWeeks > 0 ? bd.lossWeeks : 0;
+  bd.mothballed = bd.mothballed === true;
   bd.closed = false;
 }
 
 /**
  * cover(ctx, b, amount) -> amount covered (P10 s.6.2 with the owner decision Q2 of 16 Dec 2026, reference rule): a
- * building with no reserve left passes its loss to its owners as a negative dividend: OWNERS[nation] -> building,
- * in full (the pool may go below 0, its own limit: the owners-overdrawn alert); a state-owned building: the treasury,
- * booked on its budget line (P5-budget s.5.4). No overdraft, arrears or default path for buildings.
+ * building with no reserve left passes its loss to its owners as a negative dividend: OWNERS[nation] -> building.
+ * The owners' pool has a floor at 0 (firms audit Q4 (b), owner answer of 16 Dec 2026: owners cannot spend money they
+ * do not have): they pay min(amount, their cash); when they cannot pay it all, the building mothballs a level at once
+ * (mothballLevel, because 'owners_cash': a fast exit instead of 26 loss weeks), and what is left unpaid stays a hole in
+ * its cash: its loan service then falls into arrears at stage 6.3 and the missed-months default path takes it
+ * (monthStep, bankrupt). A state-owned building: the treasury pays it all, booked on its budget line (P5-budget s.5.4).
  */
 export function cover(ctx, b, amount) {
   const { world } = ctx;
   if (!(amount > 0)) return 0;
   const bd = world.buildings[b];
   const own = ownerOf(world, bd);
-  pay(world, own.type, own.id, HOLDER.BUILDING, b, amount);
-  if (world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), amount);
-  return amount;
+  let paid = amount;
+  if (own.type === HOLDER.OWNERS) paid = Math.min(amount, Math.max(0, world.nations.ownersCash[own.id]));
+  if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
+  if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid);
+  if (paid < amount && !bd.plot && !bd.closed && !bd.mothballed) {
+    mothballLevel(ctx, b, [{ factor: 'owners_cash', value: world.nations.ownersCash[own.id] }, { factor: 'unpaid', value: amount - paid }]);
+  }
+  return paid;
 }
 
 /** monthArrears(world, bd, monthStart) -> true when the building had arrears this month or still owes arrears. */
@@ -210,22 +240,103 @@ function monthArrears(world, bd, monthStart) {
 export function weekly(ctx) {
   const { world, tables } = ctx;
   const B = world.buildings;
+  mothballStep(ctx);
+  if (!ctx.date?.monthEnd) return;
+  monthStep(ctx, B, world, tables);
+}
+
+/**
+ * mothballStep(ctx): weekly loss weeks and mothballing (the first step of weekly): an open non-plot building whose
+ * margin EMA is below 0 this week (revE < costE: the signal the wage rules use; firms audit Q3 (a), owner answer of
+ * 16 Dec 2026: one profitable week no longer restarts the count of a building losing on average) counts a loss week,
+ * else 0; whatever its run (firms audit B1: a building planned or staffed down to run 0 still pays its staff, upkeep and
+ * loans); at MOTHBALL_WEEKS in a row one level is mothballed (mothballLevel). Also run alone by the warm-up's stage A
+ * (owner Q8 of 16 Dec 2026, tools/stagea.js), which has no firms stage.
+ */
+export function mothballStep(ctx) {
+  const { world, tables } = ctx;
+  const B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     if (bd.plot) continue;                                   // Cottagers' plots are no firm (P4-labour s.2)
-    if (bd.closed || bd.mothballed || !(bd.run > 0) || !(bd.capacity > 0)) { bd.lossWeeks = 0; continue; }
-    bd.lossWeeks = bd.acct.profit < 0 ? (bd.lossWeeks ?? 0) + 1 : 0;
+    // warm-up converge fix: a public building (school, offices, ...) sells nothing by design: its costs are its budget
+    // line (P5-budget R11; its run follows the line's level), so its "loss" is not a firm's loss. Was: every public
+    // building had 26 loss weeks in its first half year and was mothballed for good (stage A, and in a game)
+    if (tables.buildings?.rows[tables.buildings.index?.get(bd.type)]?.public === true) { bd.lossWeeks = 0; continue; }
+    if (bd.closed || bd.mothballed || !(bd.capacity > 0)) { bd.lossWeeks = 0; continue; }
+    bd.lossWeeks = bd.revE < bd.costE ? (bd.lossWeeks ?? 0) + 1 : 0;
     if (bd.lossWeeks >= FIRM.MOTHBALL_WEEKS) {
-      bd.mothballed = true; bd.run = 0; bd.lossWeeks = 0;
-      const own = ownerOf(world, bd);
-      ctx.reason({
-        kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, own.id) },
-        act: 'mothball', target: { type: 'building', id: bd.id }, amount: bd.capacity,
-        because: [{ factor: 'loss_weeks', value: FIRM.MOTHBALL_WEEKS }, { factor: 'book', value: bd.book ?? 0 }],
-      });
+      bd.lossWeeks = 0;
+      mothballLevel(ctx, b, [{ factor: 'loss_weeks', value: FIRM.MOTHBALL_WEEKS }]);
     }
   }
-  if (!ctx.date?.monthEnd) return;
+}
+
+/**
+ * mothballLevel(ctx, b, because) -> capacity units mothballed: owner answer E (16 Dec 2026; capital.md s.2.4 "owners
+ * mothball one level"): ONE level (levelOf, at most the open levels) of building b is mothballed, not the building;
+ * its loss count starts again. Its last level mothballed = the whole building (mothballed, run 0). Called after 26
+ * loss weeks (mothballStep) or at once when its owners cannot cover its loss (cover; firms audit Q4 (b)).
+ * Reason 'default' / 'mothball' (because: the caller's, then book, mothballed and capacity).
+ */
+export function mothballLevel(ctx, b, because = []) {
+  const { world, tables } = ctx, bd = world.buildings[b];
+  const open = openCap(bd), lvl = Math.min(levelOf(tables, bd), open);
+  bd.lossWeeks = 0;
+  if (!(lvl > 0)) return 0;
+  bd.moth = mothCap(bd) + lvl;
+  if (!(open - lvl > MOTH_EPS * bd.capacity)) { bd.moth = bd.capacity; bd.mothballed = true; bd.run = 0; }
+  else bd.run = Math.min(bd.run, (bd.capacity - bd.moth) / bd.capacity);
+  const own = ownerOf(world, bd);
+  ctx.reason({
+    kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, own.id) },
+    act: 'mothball', target: { type: 'building', id: bd.id }, amount: lvl,
+    because: [...because, { factor: 'book', value: bd.book ?? 0 },
+      { factor: 'mothballed', value: bd.moth }, { factor: 'capacity', value: bd.capacity }],
+  });
+  return lvl;
+}
+
+/**
+ * reopenLevel(ctx, b, because = []) -> capacity units reopened (0 when none is mothballed): owner answer E of 16 Dec 2026
+ * (money.md s.7 "a mothballed level ... can reopen"): ONE mothballed level (levelOf with REOPEN_LEVEL, at most the
+ * mothballed capacity) runs again; what idle decay took from it stays lost (capital.md s.2.3). The callers check the
+ * gates once a month (game: investment.reopen; warm-up: tools/warmup.js reopenStep). Staff are hired back by the labour
+ * rules (no money moves): firms audit B2 (16 Dec 2026), the building restarts like a new vintage: its margin EMAs are
+ * set to the expected full-run week of its open levels at today's prices and its wage (labour expectedWeek, as
+ * ensureStaff does for a new building; was: the EMAs had decayed together while it was mothballed, so the old losing
+ * margin stayed and the labour rules never hired), opened = this week (it hires for its first quarter), loss count 0.
+ * Reason 'default' / 'reopen' (because: the callers' return, hurdle and run).
+ */
+export function reopenLevel(ctx, b, because = []) {
+  const { world, tables } = ctx, bd = world.buildings[b];
+  const m = mothCap(bd);
+  if (!(m > 0) || bd.closed) return 0;
+  const lvl = Math.min(levelOf(tables, bd, FIRM.REOPEN_LEVEL), m), left = m - lvl;
+  bd.mothballed = false;
+  if (left > MOTH_EPS * bd.capacity) bd.moth = left; else delete bd.moth;
+  if (!bd.plot && Array.isArray(bd.emp) && bd.capacity > 0 && world.labour?.wage) {
+    const e = expectedWeek(world, tables, bd, linesOf(tables, labourParams(tables), bd), bd.wage);
+    const share = openCap(bd) / bd.capacity;
+    bd.revE = e.rev * share; bd.costE = e.cost * share;
+    bd.opened = world.week;
+  }
+  bd.lossWeeks = 0;
+  const own = ownerOf(world, bd);
+  ctx.reason({
+    kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, own.id) },
+    act: 'reopen', target: { type: 'building', id: bd.id }, amount: lvl,
+    because: [...because, { factor: 'mothballed', value: left > MOTH_EPS * bd.capacity ? left : 0 }],
+  });
+  return lvl;
+}
+
+/**
+ * monthStep: weekly's month-end part (missed months, bankruptcy, scrap, sites). Buildings (firms audit B4, kept): with
+ * the owners' pool floored at 0 (cover, audit Q4 (b)) a building whose owners cannot cover it is left short of its loan
+ * service (arrears at stage 6.3) or below 0 cash, so this missed-months path to bankrupt is live again.
+ */
+function monthStep(ctx, B, world, tables) {
   const monthStart = world.week - (ctx.date.weekOfMonth ?? 0);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
@@ -315,6 +426,7 @@ export function bankrupt(ctx, b) {
   bd.ownerType = buyer.type; bd.ownerNation = n;
   bd.book = price;
   bd.mothballed = false;
+  if (bd.moth !== undefined) delete bd.moth;   // the new owner runs every level (owner answer E: per-level mothballing)
 }
 
 /** abandonSite(ctx, i): an unfinished site is lost: its loan written off; its cash left goes to its owners. Reason 'abandon'. */
@@ -391,7 +503,7 @@ export function scrap(ctx, b) {
   }
   const cap = bd.capacity;
   bd.loanIds = [];
-  bd.closed = true; bd.run = 0; bd.capacity = 0; bd.mothballed = false;
+  bd.closed = true; bd.run = 0; bd.capacity = 0; bd.mothballed = false; if (bd.moth !== undefined) delete bd.moth;
   const own = ownerOf(world, bd);
   ctx.reason({
     kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, own.id) },

@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Rationing at the 1.75x ceiling under the market economic system (markets.md s.2; converted from harness p1_ration_market). From week 8 nation t5_b has this law, crown stores buy 60 grain a week in its capital t5_b4 (short of grain) and 100 cotton a week in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (harness lib/phase1.js measure 'ration'). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. seam-1 (wave 1 join): P4 households now bid the 1.75x ceiling like the stores, so in the last rationing both have the same bid and the same fill share (markets.md s.2: whoever pays most; equal bids pro rata); the law check itself is violations == 0. P10: in the last grain rationing of t5_b4 the order is \"stores > households\" (was \"households = stores\"): spending is the basket of the wealth level, so the households' bids no longer all reach the ceiling there; the law check (violations == 0) still holds. P10 warm-up round: the owners' level now steps on their draw share (P10 s.7.2, was the cash top-up, which ran their spending down to nothing), so the Proprietors of t5_b4 bid the ceiling too: \"stores > households\" -> \"elite = households = stores\"; the law check still holds.",
+  "about": "Rationing at the 1.75x ceiling under the market economic system (markets.md s.2; converted from harness p1_ration_market). From week 8 nation t5_b has this law, crown stores buy 60 grain a week in its capital t5_b4 (short of grain) and 100 cotton a week in t5_b3, where cotton output is cut to 10%. Every rationing is checked against the law's order (harness lib/phase1.js measure 'ration'). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. seam-1 (wave 1 join): P4 households now bid the 1.75x ceiling like the stores, so in the last rationing both have the same bid and the same fill share (markets.md s.2: whoever pays most; equal bids pro rata); the law check itself is violations == 0. P10: in the last grain rationing of t5_b4 the order is \"stores > households\" (was \"households = stores\"): spending is the basket of the wealth level, so the households' bids no longer all reach the ceiling there; the law check (violations == 0) still holds. P10 warm-up round: the owners' level now steps on their draw share (P10 s.7.2, was the cash top-up, which ran their spending down to nothing), so the Proprietors of t5_b4 bid the ceiling too: \"stores > households\" -> \"elite = households = stores\"; the law check still holds. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -78,7 +78,9 @@
   "start": {
     "set": {
       "trade.cash[t5_a]": 0,
+      "trade.startCash[t5_a]": 0,
       "trade.cash[t5_b]": 0,
+      "trade.startCash[t5_b]": 0,
       "nations.ownersCash[t5_a]": 400000,
       "nations.ownersCash[t5_b]": 400000
     }

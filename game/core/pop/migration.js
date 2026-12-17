@@ -5,6 +5,7 @@
 
 import { POP, LOW_PROFS, RENT_PAYERS } from './params.js';
 import { meta, stateN } from './state.js';
+import { pinOf } from './inputs.js';
 import { moveGroup, familyTake } from './move.js';
 import { emigrate } from './abroad.js';
 import { legGraph } from '../trade/legs.js';
@@ -13,6 +14,7 @@ import { railNet } from '../trade/rail.js';
 /** Land tenure steps whose free land is open to settlers (landPath): none set, Common land, Settlers' grants. */
 const LAND_OPEN = new Set([2, 3]);
 const BIG = 1e18;
+const MONTH = 52 / 12;
 
 /**
  * landWeeks(world, tables) -> F64 S x S: transit weeks of the cheapest land path with at most 8 legs (road 1 a leg,
@@ -28,22 +30,26 @@ export function landWeeks(world, tables) {
     if (G.river[l] !== 0 || Lg?.canal?.[l]) c = Math.min(c, POP.LEG_WATER);
     cost[l] = Lg?.closed?.[l] ? BIG : c;
   }
-  let d = new Float64Array(S), nd = new Float64Array(S);
-  for (let s = 0; s < S; s++) {
-    d.fill(BIG); d[s] = 0;
-    for (let k = 0; k < POP.MAX_LEGS; k++) {
-      nd.set(d);
-      for (let l = 0; l < G.n; l++) {
-        if (cost[l] >= BIG) continue;
-        const a = G.from[l], b = G.to[l];
-        if (d[a] + cost[l] < nd[b]) nd[b] = d[a] + cost[l];
-        if (d[b] + cost[l] < nd[a]) nd[a] = d[b] + cost[l];
-      }
-      [d, nd] = [nd, d];
-    }
-    out.set(d, s * S);
-  }
+  const d = new Float64Array(S), nd = new Float64Array(S);
+  for (let s = 0; s < S; s++) landFrom(G, cost, s, d, nd, out, s * S);
   return out;
+}
+/** landFrom(G, cost, s, d, nd, out, o): landWeeks' MAX_LEGS rounds from state s into out[o ..]. P10 speed-cold: a
+ *  function per source (called S times a month end, so it is optimised at the first month end instead of running
+ *  cold); the same rounds and sums. d / nd are scratch rows (the round's result is copied back, not swapped). */
+function landFrom(G, cost, s, d, nd, out, o) {
+  d.fill(BIG); d[s] = 0;
+  for (let k = 0; k < POP.MAX_LEGS; k++) {
+    nd.set(d);
+    for (let l = 0; l < G.n; l++) {
+      if (cost[l] >= BIG) continue;
+      const a = G.from[l], b = G.to[l];
+      if (d[a] + cost[l] < nd[b]) nd[b] = d[a] + cost[l];
+      if (d[b] + cost[l] < nd[a]) nd[a] = d[b] + cost[l];
+    }
+    d.set(nd);
+  }
+  out.set(d, o);
 }
 export const UNREACHABLE = BIG;
 
@@ -57,23 +63,50 @@ export function landPath(world, tables, I, t) {
 }
 
 /**
- * prospects(world, tables, I, t, q) -> P(t, q) per working-age person per month, gold (s.8.1):
- * par x max(wage (1 - jobless share) + board - rent + 0.02 x wage_farmhands x ls, landPath). q = -1: the land path.
+ * prospects(world, tables, I, t, q, plot = 0) -> P(t, q) per working-age person per month, gold (s.8.1):
+ * par x max((wage + board)(1 - jobless share) + plot - rent + 0.02 x wage_farmhands x ls, landPath). q = -1: the land
+ * path. plot: plot income per worker of the group (homeProspects only, owner answer M4).
  */
-export function prospects(world, tables, I, t, q) {
+export function prospects(world, tables, I, t, q, plot = 0) {
   const M = meta(tables), pn = par(world, world.states.nation[t]);
   const land = landPath(world, tables, I, t);
   if (q < 0) return pn * land;
   const g = t * M.nP + q;
   const board = q === M.sv ? POP.BOARD * I.wfh[t] : 0;
   const rent = RENT_PAYERS.includes(M.ids[q]) ? I.rent[t] * POP.BASIC_PLACE / POP.RENT_WORKERS : 0;
-  return pn * Math.max(I.wage[g] * (1 - I.u[g]) + board - rent + POP.LS_K * I.wfh[t] * I.ls[g], land);
+  // warm-up converge fix (spec join, P4-population s.8.1 / s.7 "servants' wage counts board"): board is part of a
+  // servant's pay, given only with the job (households buy board for hired servants, households.js svcHired), so it
+  // carries the same job chance (1 - jobless share) as the wage. Was: board added in full, so a state with 98% of its
+  // servants jobless still drew migrants as servants (stage A: 1,200 su of servants in Garbrisund, 2% employed).
+  return pn * Math.max((I.wage[g] + board) * (1 - I.u[g]) + plot - rent + POP.LS_K * I.wfh[t] * I.ls[g], land);
 }
 
-/** homeProspects: P(s, p) with the floor 0.1 x par x wage_farmhands(s). */
+/**
+ * plotHome(world, tables, s, p) -> plot income per worker of group (s, p) a month (owner answer M4, 16 Dec 2026,
+ * AUDIT-labour): plotWage x MONTH x the group's share of its workers on the family plot (onPlot ÷ workers, P10 s.8;
+ * the jobless share u counts them as job-seekers, so the wage term alone gave them no income at home). 0 for the
+ * Cottagers (their wage is the plot's income already) and without plots. Scenario pins (pop.pin): plotShare (0..1)
+ * replaces the share, plotHome (a month) the whole term.
+ */
+export function plotHome(world, tables, s, p) {
+  const M = meta(tables), H = world.households, pw = world.labour?.plotWage;
+  if (p === M.co) return 0;
+  const pin = pinOf(world, tables, 'plotHome', s, p);
+  if (pin !== undefined) return pin;
+  if (!H?.onPlot || !pw) return 0;
+  const g = s * M.nP + p, W = world.pop.n[g * 3 + 1] * M.pw[p];
+  const ps = pinOf(world, tables, 'plotShare', s, p);
+  const share = ps !== undefined ? ps : W > 0 ? Math.min(1, H.onPlot[g] / W) : 0;
+  return share > 0 ? pw[s] * MONTH * share : 0;
+}
+
+/**
+ * homeProspects: P(s, p) with the floor 0.1 x par x wage_farmhands(s). Owner answer M4 (16 Dec 2026): at home the
+ * income term is wage x employed share + plot income x plot share (plotHome); was the wage term alone.
+ */
 export function homeProspects(world, tables, I, s, p) {
   const floor = POP.HOME_FLOOR * par(world, world.states.nation[s]) * I.wfh[s];
-  return Math.max(prospects(world, tables, I, s, p), floor);
+  return Math.max(prospects(world, tables, I, s, p, plotHome(world, tables, s, p)), floor);
 }
 
 /** mobility(world, tables, I, s, p) -> m_p (cottagers: yeoman share at 0.5; Tied to the land: co / fa 0 unless consent). */
@@ -118,8 +151,14 @@ export function plan(ctx, I, mf, LW) {
   const low = new Uint8Array(P);
   for (const id of LOW_PROFS) { const p = M.ids.indexOf(id); if (p >= 0) low[p] = 1; }
   const ext = [M.ha, M.sv].filter((q) => q >= 0);
+  // P10 speed-cold (the same exits, bit for bit): moveCost and chain depend only on (s, t), so they are worked out once
+  // per state s, not once per profession and class; and the options of a class (its professions, then the land path)
+  // are put in their sorted order once per class, not sorted again for every destination t (the order is by q, then
+  // land, never by the prospects). The loop then reads Pd directly, with no objects per destination.
+  const mcW = new Float64Array(S), mcCh = new Float64Array(S), mcOk = new Uint8Array(S), mcX = new Uint8Array(S);
   for (let s = 0; s < S; s++) {
     const Ns = stateN(world, s);
+    let mcDone = false;
     for (let p = 0; p < P; p++) {
       const g = s * P + p, o = g * 3, work = n[o + 1];
       if (!(work > 0)) continue;
@@ -132,22 +171,25 @@ export function plan(ctx, I, mf, LW) {
       const push = Pp.famine[g] ? POP.FAMINE_PUSH : 1;
       for (const cl of classes) {
         if (!(cl.mobile > 0)) continue;
-        let best = null;
-        for (let t = 0; t < S; t++) {
-          if (t === s) continue;
-          const mc = moveCost(world, s, t, LW);
-          if (mc.banned) continue;
-          const ch = chain(mc.weeks, Pp.ties[s * S + t], Ns);
-          const opts = cl.qs.map((q) => ({ q, land: false, pd: Pd[t * (P + 1) + q] }));
-          if (cl.land && M.co >= 0) opts.push({ q: M.co, land: true, pd: Pd[t * (P + 1) + P] });
-          opts.sort((a, b) => a.q - b.q || (a.land ? 1 : 0) - (b.land ? 1 : 0));
-          for (const op of opts) {
-            const gap = op.pd / pHome - 1 - ch / 52;
-            if (!(gap > 0)) continue;
-            if (!best || gap > best.gap) best = { t, q: op.q, land: op.land, gap, pDest: op.pd, cost: mc.weeks, chain: ch, cross: mc.cross };
+        if (!mcDone) {
+          mcDone = true;
+          for (let t = 0; t < S; t++) {
+            if (t === s) continue;
+            const mc = moveCost(world, s, t, LW);
+            mcOk[t] = mc.banned ? 0 : 1;
+            if (mc.banned) continue;
+            mcW[t] = mc.weeks; mcX[t] = mc.cross ? 1 : 0;
+            mcCh[t] = chain(mc.weeks, Pp.ties[s * S + t], Ns);
           }
         }
-        if (!best) continue;
+        const opts = cl.qs.map((q) => ({ q, land: false }));
+        if (cl.land && M.co >= 0) opts.push({ q: M.co, land: true });
+        opts.sort((a, b) => a.q - b.q || (a.land ? 1 : 0) - (b.land ? 1 : 0));
+        const oCol = opts.map((op) => (op.land ? P : op.q));
+        const bt = bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol);
+        if (bt < 0) continue;
+        const bk = BEST.k;
+        const best = { t: bt, q: opts[bk].q, land: opts[bk].land, gap: BEST.gap, pDest: BEST.pd, cost: mcW[bt], chain: mcCh[bt], cross: mcX[bt] === 1 };
         const entry = best.cross ? POP.IMM_LAW[world.nations.immigration[nat[best.t]]] ?? 1 : 1;
         const rate = Math.min(1, POP.MIG_K * best.gap * push * entry * mf);
         const xw = rate * cl.mobile;
@@ -158,6 +200,31 @@ export function plan(ctx, I, mf, LW) {
     }
   }
   return out;
+}
+
+/**
+ * bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) -> the best destination t of one class, or -1: the largest net gap
+ * pd / pHome - 1 - chain / 52 > 0 over t (dense order) and the class's options (oCol: Pd columns, in their sorted
+ * order); the first one wins a tie. BEST.k / gap / pd hold the option index, gap and prospect. P10 speed-cold: a small
+ * function called per class, so the engine optimises it within the first month end (plan ran cold, 4-6 ms, in the
+ * first months of a game); the same comparisons in the same order.
+ */
+const BEST = { k: -1, gap: 0, pd: 0 };
+function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) {
+  let bt = -1, bk = -1, bg = 0, bp = 0;
+  const nO = oCol.length;
+  for (let t = 0; t < S; t++) {
+    if (t === s || !mcOk[t]) continue;
+    const ch = mcCh[t], base = t * (P + 1);
+    for (let k = 0; k < nO; k++) {
+      const pd = Pd[base + oCol[k]];
+      const gap = pd / pHome - 1 - ch / 52;
+      if (!(gap > 0)) continue;
+      if (bt < 0 || gap > bg) { bt = t; bk = k; bg = gap; bp = pd; }
+    }
+  }
+  BEST.k = bk; BEST.gap = bg; BEST.pd = bp;
+  return bt;
 }
 
 /** Destination key of an exit for the dense order and the reason memory (states 0..S-1, regions S + r). */

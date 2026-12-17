@@ -260,7 +260,9 @@ registerHooks({
   investMult: (world, n) => (NO(world) ? 1 : world.politics.investMult[n]),
   hurdleAdd: (world, n) => (NO(world) ? 0 : FX.hurdleAdd[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
-  /** lawWageFloor: Wage boards = 1.2 x the Basic basket cost (households.basicCost from P4-labour; 0 until it exists). */
+  /** lawWageFloor: Wage boards = 1.2 x the Basic basket per worker at last week's prices (households.basicCost[s], written
+   *  by households.setBudgets since AUDIT-labour L5; was never written, so the floor was 0). Per worker's pay (labour
+   *  floorOf divides by the line's LADDER). */
   lawWageFloor(world, s) {
     const P = world.politics;
     if (!P) return 0;

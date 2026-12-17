@@ -6,6 +6,7 @@
 
 import { BANKING, RATIOS, OWNERS_SHARE } from './banks.js';
 import * as currency from './currency.js';
+import { unemployment as joblessShare } from '../people.js';
 
 /** Tech gates (tech_tree.md owns ids). */
 export const GATE = Object.freeze({
@@ -46,7 +47,8 @@ export function stepRate(rate, target) {
 /**
  * climate({ lendGrowth, unemployment, conf }) -> 'hot' | 'cold' | 'normal'. DONE (money s.10 AI rules).
  * hot: lending growth > 10%/yr and unemployment < 6%; cold: unemployment > 8% or conf < 30.
- * Phase 3 has no unemployment yet (labour is Phase 4): callers pass null and only conf / growth count.
+ * Phase 3 has no unemployment (labour is Phase 4): callers pass null and only conf / growth count; weekly passes the
+ * jobless share once world.labour runs (AUDIT-fiscal BUG 7).
  */
 export function climate({ lendGrowth, unemployment = null, conf }) {
   const un = unemployment ?? 0.05;
@@ -219,7 +221,7 @@ function lolrNow(ctx, n) {
   if (lent > 0) {
     ctx.reason({ kind: 'central', actor: { type: 'nation', id: nid(ctx, n) }, act: 'lolr', amount: lent,
       because: [{ factor: 'conf', value: b.conf[n] }, { factor: 'lend_growth', value: lendGrowth(world, n) },
-        { factor: 'unemployment', value: null }, { factor: 'card', value: CARD_IDS[c.card[n]] }] });
+        { factor: 'unemployment', value: world.labour ? joblessShare(world, n) : null }, { factor: 'card', value: CARD_IDS[c.card[n]] }] });
   }
   return lent;
 }
@@ -240,8 +242,10 @@ export function weekly(ctx) {
     c.on[n] = t.rate ? 1 : 0;
     const conf = b?.conf?.[n] ?? 60;
     const growth = lendGrowth(world, n);
-    const clim = climate({ lendGrowth: growth, unemployment: null, conf });
-    const because = { lend_growth: growth, unemployment: null, conf };
+    // AUDIT-fiscal BUG 7 (money s.10): the climate reads the nation's jobless share once P4 labour runs (null before)
+    const un = world.labour ? joblessShare(world, n) : null;
+    const clim = climate({ lendGrowth: growth, unemployment: un, conf });
+    const because = { lend_growth: growth, unemployment: un, conf };
     const actor = { type: 'nation', id: nid(ctx, n) };
 
     // Bank rate: moves at most 0.5 point every 4 weeks toward the player's or the AI desk's target.

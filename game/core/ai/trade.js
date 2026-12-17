@@ -181,7 +181,9 @@ export function scores(ctx, n, g, d) {
 export function review(ctx, n, d) {
   const { world, tables } = ctx, id = nid(tables, n);
   const list = reviewList(ctx, n, d);
-  let own = (world.trade?.exceptions ?? []).filter((e) => e.nation === id).length;
+  // Commands are queued, not applied, so the desk keeps its own running count of exceptions this week (with the goods it
+  // added) and hands it to aims(): the two must not queue more than the cap between them (P7b desks: over_cap).
+  const run = { own: (world.trade?.exceptions ?? []).filter((e) => e.nation === id).length, added: new Set() };
   const cap = exceptionCap(world, tables, n);
   for (const g of list) {
     const gid = tables.goods.rows[g].id;
@@ -191,21 +193,21 @@ export function review(ctx, n, d) {
     if (cur === EXCEPTION.PROTECT || cur === EXCEPTION.SUBSIDISE) {
       const v = cur === EXCEPTION.PROTECT ? sc.protect : sc.subsidise;
       if (!(v >= BAR_KEEP) && issue(ctx, n, 'tariffException', { good: gid, kind: null })) {
-        own--;
+        run.own--;
         aiReason(ctx, n, 'trade', 'drop', { target: { type: 'good', id: gid }, amount: v ?? 0, because: [{ factor: 'score', value: v ?? 0 }, { factor: 'kind', value: cur }] });
       }
       continue;
     }
-    if (cur !== null || own >= cap) continue;                  // an embargo exception, or no room
+    if (cur !== null || run.own >= cap) continue;                  // an embargo exception, or no room
     const p = sc.protect ?? -Infinity, s = sc.subsidise ?? -Infinity;
     const kind = p >= s ? EXCEPTION.PROTECT : EXCEPTION.SUBSIDISE, v = Math.max(p, s);
     if (v >= BAR_ADD && issue(ctx, n, 'tariffException', { good: gid, kind })) {
-      own++;
+      run.own++; run.added.add(gid);
       aiReason(ctx, n, 'trade', kind === EXCEPTION.PROTECT ? 'protect' : 'subsidise', { target: { type: 'good', id: gid }, amount: v,
         because: [{ factor: 'score', value: v }, { factor: 'bar', value: BAR_ADD }] });
     }
   }
-  return Math.max(1, list.length) + diplo(ctx, n, d) + aims(ctx, n, d);
+  return Math.max(1, list.length) + diplo(ctx, n, d) + aims(ctx, n, d, run);
 }
 
 // ---------------------------------------------------------------- P7b: embargo, truce, hegemon, the player (s.7, tbl-ai 3.3 / 3.6)
@@ -333,7 +335,7 @@ const homeMakes = (ctx, n, g) => ctx.world.buildings.some((b) => !b.closed && ct
  * Only goods n makes at home; at most 2 exceptions aimed at one nation; within the exception cap. Kept while the
  * reason holds (the review's score rule does not drop them), dropped when it ends.
  */
-export function aims(ctx, n, d) {
+export function aims(ctx, n, d, run = null) {
   const { world, tables } = ctx, ai = world.ai, id = nid(tables, n);
   const ex = () => world.trade?.exceptions ?? [];
   const targets = aimTargets(ctx, n, d);
@@ -349,7 +351,9 @@ export function aims(ctx, n, d) {
       aiReason(ctx, n, 'trade', 'drop', { target: { type: 'good', id: a.good }, because: [{ factor: a.why, value: 0 }] });
     }
   }
-  let own = ex().filter((e) => e.nation === id).length;
+  // run: the review's running count this week (queued adds and drops); without it, the applied list.
+  let own = run ? run.own : ex().filter((e) => e.nation === id).length;
+  const added = run ? run.added : new Set();
   const cap = exceptionCap(world, tables, n);
   for (const t of targets) {
     let count = ai.aimed.filter((x) => x.n === n && x.at === t.at).length;
@@ -357,9 +361,9 @@ export function aims(ctx, n, d) {
       units++;
       if (count >= AIMED_MAX || own >= cap) break;
       const gid = tables.goods.rows[g].id;
-      if (ex().some((e) => e.nation === id && e.good === gid) || !homeMakes(ctx, n, g)) continue;
+      if (added.has(gid) || ex().some((e) => e.nation === id && e.good === gid) || !homeMakes(ctx, n, g)) continue;
       if (issue(ctx, n, 'tariffException', { good: gid, kind: EXCEPTION.PROTECT })) {
-        own++; count++;
+        own++; count++; added.add(gid);
         ai.aimed.push({ n, good: gid, at: t.at, why: t.why });
         aiReason(ctx, n, 'trade', 'protect', { target: { type: 'good', id: gid },
           because: [{ factor: t.why, value: 1 }, { factor: 'imports_from', value: bookYear(world, n, t.at, g) },

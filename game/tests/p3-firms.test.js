@@ -8,6 +8,7 @@ import { loadTables } from '../data/load.js';
 import { createWorld, dateOf } from '../core/state.js';
 import { HOLDER, moneyTotal } from '../core/money.js';
 import * as firms from '../core/finance/firms.js';
+const { FIRM } = firms;
 import { initFinance } from '../core/finance/banks.js';
 import { createRng } from '../core/rng.js';
 
@@ -62,38 +63,53 @@ test('initFirm: vintage -1, book = capacity x unit build cost at base prices (te
   assert.deepEqual([b.loanIds, b.arrearsWeek, b.missedMonths, b.lossWeeks, b.mothballed, b.closed], [[], -1, 0, 0, false, false]);
 });
 
-test('cover (P10 owner Q2, reference rule): the owners pay the whole loss in (pool may go below 0), no overdraft or arrears', async () => {
-  const { world, ctx, bi } = await setup();
+// firms audit Q4 (b), owner answer of 16 Dec 2026: the owners' pool has a floor at 0 (was: it went below 0)
+test('cover (P10 owner Q2, floor Q4 (b)): the owners pay the loss in up to their cash; short -> a level mothballs at once', async () => {
+  const { world, ctx, reasons, bi } = await setup();
   const b = bi('t5_a0:mill'), bd = world.buildings[b], n = world.states.nation[bd.state];
-  world.nations.ownersCash[n] = 100;
+  world.nations.ownersCash[n] = 400;
   bd.cash = -250;
-  const m0 = moneyTotal(world);
-  const got = firms.cover(ctx, b, 250);
-  close(got, 250);
+  let m0 = moneyTotal(world);
+  close(firms.cover(ctx, b, 250), 250);                 // enough: the whole loss, as before
   close(bd.cash, 0);
-  close(world.nations.ownersCash[n], -150);             // negative dividend: the pool goes below 0 (its own limit)
-  assert.notEqual(bd.arrearsWeek, world.week);          // no arrears path for buildings
+  close(world.nations.ownersCash[n], 150);
+  assert.ok(!(bd.moth > 0));
+  close(moneyTotal(world), m0, 1e-12);
+  bd.cash = -250;
+  m0 = moneyTotal(world);
+  close(firms.cover(ctx, b, 250), 150);                 // short: what they have, the pool stops at 0
+  close(bd.cash, -100);
+  close(world.nations.ownersCash[n], 0);
+  assert.equal(bd.moth, firms.levelOf(ctx.tables, bd));   // and one level mothballs at once
+  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 1);
+  assert.notEqual(bd.arrearsWeek, world.week);          // arrears come from the loan service at stage 6.3, not here
   close(moneyTotal(world), m0, 1e-12);                  // no bank money: a plain transfer
   world.nations.banking[n] = 0;                         // No banking: the same rule
-  bd.cash = -50;
-  close(firms.cover(ctx, b, 50), 50);
-  close(bd.cash, 0);
-  close(world.nations.ownersCash[n], -200);
+  close(firms.cover(ctx, b, 50), 0);
+  close(world.nations.ownersCash[n], 0);
 });
 
-test('weekly: 26 loss weeks -> mothball (run 0); idle under 40% of built -> scrap', async () => {
+test('weekly: 26 loss weeks -> one level mothballed (owner answer E: run 0 on it); idle under 40% of built -> scrap', async () => {
   const { world, ctx, reasons, bi } = await setup();
-  const b = bi('t5_a0:mill'), bd = world.buildings[b];
+  const b = bi('t5_a0:mill'), bd = world.buildings[b], K = bd.capacity;
+  assert.ok(K > 1);
+  // firms audit (16 Dec 2026): a loss week is a margin EMA below 0 (Q3 (a)); a test-model level is 10% of built (Q5 (a))
+  const L = firms.levelOf(ctx.tables, bd);
   for (let w = 0; w < 26; w++) {
     world.week = w; ctx.date = { ...dateOf(w), monthEnd: false };
-    bd.run = bd.mothballed ? 0 : 1; bd.acct.profit = -1;
+    bd.run = bd.mothballed ? 0 : 1; bd.revE = 1; bd.costE = 2;
     firms.weekly(ctx);
-    if (w < 25) assert.equal(bd.mothballed, false);
+    if (w < 25) assert.equal(bd.moth ?? 0, 0);
   }
-  assert.equal(bd.mothballed, true);
-  assert.equal(bd.run, 0);
-  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 1);
-  bd.capacity = 0.39 * bd.built;
+  assert.equal(bd.mothballed, false);
+  assert.equal(bd.moth, L);
+  assert.equal(bd.run, (K - L) / K);
+  assert.equal(bd.lossWeeks, 0);
+  // (other start buildings whose margin EMA is below 0 count too in this firms-only loop: only the mill's are checked)
+  const mr = reasons.filter((r) => r.act === 'mothball' && r.target.id === bd.id);
+  assert.equal(mr.length, 1);
+  assert.equal(mr[0].amount, L);
+  bd.run = 0; bd.capacity = 0.39 * bd.built;
   world.week = MONTH_ENDS[6]; ctx.date = dateOf(world.week);
   firms.weekly(ctx);
   assert.equal(bd.closed, true);

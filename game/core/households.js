@@ -314,7 +314,10 @@ export function plotShares(world, tables, LP, s, coOwn = world.labour.coOwnS?.[s
  * expected made, V_plot, plot shares per group, plotWage (per su; read next week by hiring and quits), the
  * Cottagers' wage. Per group with heads: I (+ plot share V_g), tier (Cottagers), S, incE (EMA of I - S), wealth
  * level step, X = min(C(wl) (+ f x the excess at wl 40), cash + V_eat + servant wages paid), plan, eaten plot food,
- * orders, budget, spendPlan, rho = wl ÷ (WAGE_TARGET x expected level, owner Q6); 'needs' reason when floor(wl/WL_PER)
+ * orders, budget, spendPlan, rho = wl ÷ (WAGE_TARGET x expected level, owner Q6), wlE (an EMPLOYED worker's expected
+ * level: strata and literacy with no plot share, owner answer to labour N1 (b), 16 Dec 2026), payC / payS / payB
+ * (a worker family's baskets and saving rule per worker, read by the buildings' ρ, M1), basicCost[s] (Basic basket per
+ * worker, the Wage boards floor, L5); 'needs' reason when floor(wl/WL_PER)
  * (the table basket) changes. opts.start: the start planning pass (P4 s.9 income-based X; sets wl = floor(WL_PER λ0), incE = I - S; no
  * orders, no reasons).
  */
@@ -345,6 +348,7 @@ export function setBudgets(ctx, opts = {}) {
     }
     sc.plotPrice[s] = pStaple;
     sc.eat[s] = 0;
+    let basicC = 0, basicW = 0;                                     // Wage boards floor (L5): Basic basket per worker
     for (let p = 0; p < nP; p++) {
       const g = o + p, heads = H.heads[g];
       const madeG = share[p] * made;
@@ -366,7 +370,7 @@ export function setBudgets(ctx, opts = {}) {
       const I = (LP.OWNER[p] ? lab.ownI[g] : H.incomeAcc[g]) + Veat;
       H.incomeLast[g] = I; H.incomeAcc[g] = 0;
       if (p === LP.co) Lb.wage[o + LP.co] = Wco > 0 ? Veat / Wco : 0;   // the Cottagers' income per worker: food in kind
-      if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; continue; }
+      if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; if (H.payC) H.payC.fill(0, g * 4, g * 4 + 4); continue; }
       if (p === LP.co) {                                            // tier from this week's income (P4 s.6.1)
         const wf = LP.fa >= 0 ? Lb.wage[o + LP.fa] : 0;
         const r = Wco > 0 && wf > 0 ? (I / Wco) / wf : 0;
@@ -383,6 +387,14 @@ export function setBudgets(ctx, opts = {}) {
       const rate = p === LP.co ? CO_RATE[H.tier[s]] : LP.RATE[p];
       const bl = LP.BLINE[p] === 1 ? C[0] : LP.BLINE[p] === 2 ? C[1] : 0;
       const S = rate * fear * Math.max(0, I - bl);
+      // owner answer M1 (16 Dec 2026): what one worker family of the group affords on a wage, read next week by the
+      // buildings' ρ (labour.payLevel): the four table baskets per worker (C ÷ workers) and the saving rule per worker
+      const Wg = workers(world, LP, s, p);
+      if (H.payC) {
+        for (let k = 0; k < 4; k++) H.payC[g * 4 + k] = Wg > 0 ? C[k] / Wg : 0;
+        H.payS[g] = rate * fear; H.payB[g] = Wg > 0 ? bl / Wg : 0;
+      }
+      if (LP.WP[p] && Wg > 0) { basicC += C[1]; basicW += Wg; }
       const cashAv = Math.max(0, H.cash[g]) + lab.svcPaid[g];       // servant wages paid this week are part of X
       const f = LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND;
       // tools/warmup.js stage A only (world.warm.dissave; never in a game): stage A has no banks, so the stand-in
@@ -418,11 +430,13 @@ export function setBudgets(ctx, opts = {}) {
       sc.eat[s] += eaten;
       // owner rule 3 (reference): literacy adds only a quarter to the expected level of subsistence work; a group's
       // subsistence share = its workers on the plot (Cottagers: those not on their own levels)
-      const Wg = workers(world, LP, s, p);
       const sub = p === LP.co ? (Wco > 0 ? Math.max(0, Wco - lab.coOwn[s]) / Wco : 0)
         : (LP.WP[p] && Wg > 0 && H.onPlot ? Math.min(1, H.onPlot[g] / Wg) : 0);
-      const wlE = expectedWl(LP, p, literacy(world, s, p), sub);
+      const lit = literacy(world, s, p), wlE = expectedWl(LP, p, lit, sub);
       H.rho[g] = wlE > 0 ? H.wl[g] / (P10.WAGE_TARGET * wlE) : 1;
+      // owner answer to labour N1 (b), 16 Dec 2026: a building's ρ (labour.payRho) divides by an employed worker's own
+      // expected level (sub 0), so the group's plot workers do not lower it (was: the group's level, wlE above)
+      if (H.wlE) H.wlE[g] = expectedWl(LP, p, lit, 0);
       // orders
       if (!opts.start) {
         N.list.forEach((nd, i) => {
@@ -459,6 +473,9 @@ export function setBudgets(ctx, opts = {}) {
         H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
       }
     }
+    // AUDIT-labour L5: the Basic basket (table basket 2) per worker of the state's wage professions at this week's
+    // prices, Σ C1 ÷ Σ workers; the Wage boards law floor is 1.2 x it (stages/politics.js lawWageFloor), read next week
+    if (H.basicCost) H.basicCost[s] = basicW > 0 ? basicC / basicW : 0;
     // the plot's income per worker, in kind (owner rule 3): the food its families ate ÷ the plot's workers; with
     // nobody on it, what one worker's output is worth at the local price. The JOB_SWITCH bar both ways (s.8.4, Q5)
     if (LP.co >= 0 && Lb.plotWage) {
@@ -483,7 +500,7 @@ export function postBuys(ctx, book, s, g) {
     if (!(want > 0)) continue;
     const left = Math.max(0, world.households.budget[G]);
     const qty = Math.min(want, left / price);
-    if (qty > 0) book.addBuy({ type: HOLDER.HOUSEHOLDS, id: G, qty, bid: left / qty, cls: LP.OWNER[p] ? CLS.ELITE : CLS.HH });
+    if (qty > 0) book.addBuyAt(HOLDER.HOUSEHOLDS, G, qty, left / qty, LP.OWNER[p] ? CLS.ELITE : CLS.HH, -1, -1, -1);
   }
 }
 
@@ -506,7 +523,7 @@ export function postServiceBuys(ctx, book, s, k) {
     if (!(want > 0)) continue;
     const left = Math.max(0, world.households.budget[G]);
     const qty = Math.min(want, left / price);
-    if (qty > 0) book.addBuy({ type: HOLDER.HOUSEHOLDS, id: G, qty, bid: left / qty, cls: LP.OWNER[p] ? CLS.ELITE : CLS.HH });
+    if (qty > 0) book.addBuyAt(HOLDER.HOUSEHOLDS, G, qty, left / qty, LP.OWNER[p] ? CLS.ELITE : CLS.HH, -1, -1, -1);
   }
 }
 
@@ -590,6 +607,38 @@ export function planServants(ctx) {
   const LP = labourParams(tables), H = world.households, sc = ctx.scratch.hh;
   if (!sc) return;
   for (let g = 0; g < H.heads.length; g++) H.svcWant[g] = H.heads[g] > 0 ? sc.ds[g] * H.heads[g] / LP.HPS : 0;
+}
+
+/**
+ * unmetStaple(ctx) -> F64 nS x nG, or null when nothing is unmet (owner Q6 of 16 Dec 2026: the households' unmet need
+ * for a missing staple counts as demand (orders), so a first line of it can open; read by owner rule 2's imports test
+ * only: investment noteTrade and the warm-up's new lines). Read after afterMarket, the same week. Per state s:
+ * U_s = Σ_groups max(0, staple ordered - staple bought) this week (scratch.hh stapleQ / stapleGot: the staple of each
+ * group's basket at its level, plot food eaten already off). A good of the staple need is missing in s when the
+ * state's households ordered none of it this week (not on sale there, households.avail: its share of the need was 0);
+ * every missing staple good gets U_s as orders. A staple good the households did order is already in markets.buyLocal.
+ */
+export function unmetStaple(ctx) {
+  const sc = ctx.scratch?.hh;
+  if (!sc) return null;
+  const { world, tables } = ctx, LP = labourParams(tables), N = LP.needs;
+  if (!(N.staple >= 0)) return null;
+  const nS = world.dims.nStates, nG = world.dims.nGoods, nP = LP.nP;
+  const goods = [...new Set(N.list[N.staple].items.filter((it) => it.kind === 'good').map((it) => it.idx))];
+  let out = null;
+  for (let s = 0; s < nS; s++) {
+    let U = 0;
+    for (let p = 0; p < nP; p++) { const g = s * nP + p; U += Math.max(0, sc.stapleQ[g] - sc.stapleGot[g]); }
+    if (!(U > 0)) continue;
+    for (const k of goods) {
+      let ordered = 0;
+      for (let p = 0; p < nP; p++) ordered += sc.qG[(s * nP + p) * nG + k];
+      if (ordered > 0) continue;
+      out ??= new Float64Array(nS * nG);
+      out[s * nG + k] = U;
+    }
+  }
+  return out;
 }
 
 /** plotGood(tables) -> goods index the plots grow (the staple; -1 if none). */

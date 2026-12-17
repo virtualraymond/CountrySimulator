@@ -6,7 +6,7 @@ import { HOLDER } from '../money.js';
 import * as people from '../people.js';
 import * as bonds from '../finance/bonds.js';
 import { isWorks } from '../production.js';
-import { LINE, N_LINE, LINE_OF_TYPE, LINE_OF_NAME, INFRA_TYPES, FISCAL } from './consts.js';
+import { LINE, N_LINE, LINE_OF_TYPE, LINE_OF_NAME, INFRA_TYPES, FISCAL, N_TAX_SLOTS } from './consts.js';
 import { Wf, noteIncome } from './taxes.js';
 import { BAND } from './consts.js';
 
@@ -28,6 +28,16 @@ export function isPublicRow(tables, type) {
   return i !== undefined && tables.buildings.rows[i].public === true;
 }
 
+/**
+ * ensureMonth(F, nN) -> F: the month's spending split for the revenue cap (answer M5; created here for saves from
+ * before it): lineMonth[n] = this month's spending on lines 0-7, siteMonth[n] = the part of it paid to state works
+ * sites and named projects (statebuild.js; not scaled by the cut). Reset with spendMonth at the month end.
+ */
+export function ensureMonth(F, nN) {
+  if (F.lineMonth?.length !== nN) { F.lineMonth = new Float64Array(nN); F.siteMonth = new Float64Array(nN); }
+  return F;
+}
+
 /** bookSpend(world, n, line, amount): flows.spendWeek, spendTotal; the month's spending (buffer) leaves REPAY out. */
 export function bookSpend(world, n, line, amount) {
   if (!(amount > 0)) return;
@@ -35,7 +45,98 @@ export function bookSpend(world, n, line, amount) {
   world.flows.spendWeek[i] += amount;
   F.spendTotal[i] += amount;
   if (line !== LINE.REPAY) F.spendMonth[n] += amount;
+  if (line <= LINE.RELIEF) ensureMonth(F, world.dims.nNations).lineMonth[n] += amount;
 }
+
+/** bookSite(world, n, amount): the part of a STATE_WORKS payment that funds a state works site or named project (after bookSpend). */
+export function bookSite(world, n, amount) {
+  if (amount > 0) ensureMonth(world.fiscal, world.dims.nNations).siteMonth[n] += amount;
+}
+
+/**
+ * monthTax(world, n, monthWeeks) -> this month's taxes so far, this week's included (flows.taxWeek + levyWeek: the
+ * week's ring slot is written at step 4, after the month-end steps), earlier weeks from taxRing. Same at step 3 and 4.
+ */
+export function monthTax(world, n, monthWeeks) {
+  const F = world.fiscal, W = 52, tw = world.flows.taxWeek, lw = world.flows.levyWeek;
+  let R = lw ? lw[n] : 0;
+  for (let k = 0; k < N_TAX_SLOTS; k++) R += tw[n * N_TAX_SLOTS + k];
+  for (let j = 1; j < monthWeeks; j++) R += F.taxRing[n * W + (((world.week - j) % W) + W) % W];
+  return R;
+}
+
+/** monthInterest(world, n, monthWeeks) -> this month's interest booked (this week's from the bond book, earlier from intRing). */
+export function monthInterest(world, n, monthWeeks) {
+  const F = world.fiscal, W = 52;
+  let I = interestWeek(world, n);
+  for (let j = 1; j < monthWeeks; j++) I += F.intRing[n * W + (((world.week - j) % W) + W) % W];
+  return I;
+}
+
+/**
+ * noBorrow(tables, n) -> true for the unclaimed lands (the playable: false pseudo-nation, P8 s.4.1). Owner answer of
+ * 16 Dec 2026: the AI still runs their budget (Q9; stage A Q7), but their spending is capped at revenue: no borrowing
+ * (bonds.weekly issues them no deficit bond; capToRevenue caps their lines), in stage A and in the game.
+ */
+export const noBorrow = (tables, n) => tables.nations?.rows?.[n]?.playable === false;
+
+/**
+ * capToRevenue(ctx, n, monthWeeks): month end, after the month's spending and the week's tax ring (fiscalWeekly step 4),
+ * for the unclaimed lands (owner answer of 16 Dec 2026: spending capped at revenue, no borrowing) and for a nation in a
+ * default spell (owner answer K (a): the forced budget, bonds.enterSpell). R = the month's taxes (taxRing, the last
+ * monthWeeks weeks, levies in), S = the month's spending (spendMonth: every line but REPAY), A = R + min(0, treasury) (a
+ * treasury below 0 is paid back from revenue, never carried: that would be borrowing). Answer M5 (the cut only scales
+ * lines 0-7): P = the month's spending on lines 0-7 less what state works sites and named projects took, Q = S - P
+ * (interest, works programme, sites: paid first). S > A: every slider line and poor relief (lines 0-7) is scaled by
+ * max(0, A - Q) ÷ P for the next month (spending follows the levels), so P + Q <= A in one step when the levels drive
+ * P; Q > A cuts them to 0. The AI Treasury desk keeps setting levels and taxes as before, under this cap. Reason
+ * 'budget' / 'revenue_cap'.
+ */
+export function capToRevenue(ctx, n, monthWeeks) {
+  const { world } = ctx, F = ensureMonth(world.fiscal, world.dims.nNations), W = 52;
+  let R = 0;
+  for (let j = 0; j < monthWeeks; j++) R += F.taxRing[n * W + (((world.week - j) % W) + W) % W];
+  const S = F.spendMonth[n], A = R + Math.min(0, world.nations.treasury[n]);
+  if (!(S > A) || !(S > 0)) return;
+  const P = Math.max(0, F.lineMonth[n] - F.siteMonth[n]), Q = Math.max(0, S - P);
+  if (!(P > 0)) return;                                   // nothing the levels scale
+  const k = Math.min(1, Math.max(0, A - Q) / P);
+  for (let l = 0; l <= LINE.RELIEF; l++) F.level[n * N_LINE + l] *= k;
+  ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: 'revenue_cap', amount: k,
+    because: [{ factor: 'revenue', value: R }, { factor: 'spending', value: S }, { factor: 'lines_0_7', value: P },
+      { factor: 'paid_first', value: Q }, { factor: 'treasury', value: world.nations.treasury[n] }] });
+}
+
+/**
+ * spellPartial(ctx, n, monthWeeks) -> true when it defaulted. Owner answer to fiscal N1 (16 Dec 2026): in a default
+ * spell, a month whose interest + works + sites exceed its revenue (the treasury still sinks under the forced budget)
+ * ends in a PARTIAL default (holders lose 50%, bonds.defaultOn 'partial'). Month end, before capToRevenue: R = the
+ * month's taxes (taxRing, levies in), Q = the month's spending less lines 0-7 net of sites = interest + works programme
+ * + sites (capToRevenue's "paid first"). Only a month spent wholly inside the spell is judged (its interest is after
+ * the entry reschedule), and at most one partial default per spell (the entry reschedule stays the spell's first).
+ * Reason 'bond' / 'partial_default' (defaultOn) with 'spell_over_revenue'.
+ */
+export function spellPartial(ctx, n, monthWeeks) {
+  const { world } = ctx, F = ensureMonth(world.fiscal, world.dims.nNations), nat = world.nations, W = 52;
+  if (!bonds.inSpell(world, n) || !(nat.debt[n] > 0)) return false;
+  const from = nat.spellWeek?.[n] ?? -1;
+  if (from < 0 || from > world.week - monthWeeks + 1) return false;                 // the month began before the spell
+  if ((world.credit?.defaults ?? []).some((d) => d.nation === n && d.kind === 'partial' && d.week >= from)) return false;
+  let R = 0;
+  for (let j = 0; j < monthWeeks; j++) R += F.taxRing[n * W + (((world.week - j) % W) + W) % W];
+  const Q = Math.max(0, F.spendMonth[n] - Math.max(0, F.lineMonth[n] - F.siteMonth[n]));
+  if (!(Q > R + 1e-9)) return false;
+  ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: 'spell_over_revenue', amount: Q - R,
+    because: [{ factor: 'revenue', value: R }, { factor: 'paid_first', value: Q }, { factor: 'debt', value: nat.debt[n] }] });
+  bonds.defaultOn(ctx, n, 'partial');
+  return true;
+}
+
+/**
+ * capped(tables, world, n) -> the nation's spending is capped at revenue this month: the unclaimed lands (noBorrow)
+ * or a nation in a default spell (bonds.inSpell, owner answer K (a)).
+ */
+export const capped = (tables, world, n) => noBorrow(tables, n) || bonds.inSpell(world, n);
 
 /** capOf(world, n) -> slider cap of the Public spending law step (100 / 125 / 150%). */
 export const capOf = (world, n) => FISCAL.CAP[world.nations.publicSpending[n]] ?? FISCAL.CAP[0];

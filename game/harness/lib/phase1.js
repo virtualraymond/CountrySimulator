@@ -185,7 +185,16 @@ function rationMeasure(sim) {
           const f = key[i] === null ? -1 : fill[i];
           groups.set(lab, Math.max(groups.get(lab) ?? -Infinity, f));
         }
-        const sorted = [...groups.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        const byFill = [...groups.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        // Ties (fills within 1e-9) are written in label order, so a last-digit difference cannot swap the text
+        // (integration audit, 16 Dec 2026: "households = elite" vs "elite = households" flipped between runs).
+        const sorted = [];
+        for (let k = 0; k < byFill.length;) {
+          let j = k + 1;
+          while (j < byFill.length && Math.abs(byFill[j][1] - byFill[j - 1][1]) <= 1e-9) j++;
+          sorted.push(...byFill.slice(k, j).sort((a, b) => a[0].localeCompare(b[0])));
+          k = j;
+        }
         let text = '';
         sorted.forEach(([lab, f], k) => { text += k === 0 ? lab : `${Math.abs(f - sorted[k - 1][1]) <= 1e-9 ? ' = ' : ' > '}${lab}`; });
         orders.set(`${tables.states.rows[book.state].id}.${tables.goods.rows[book.item]?.id ?? book.item}`, text);

@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Merchants with no money cannot buy goods or freight (R4 rule 6, firm; markets.md s.4.3): t5_a's trade sector starts with 0 cash (its 10% stays with the owners, so money is unchanged). Its routes are found and planned, but cashScale is 0, so no orders reach any book, nothing waits for freight and nothing ships into t5_a's states; t5_b's traders (40000) trade as usual.",
+  "about": "Merchants with no money cannot buy goods or freight (R4 rule 6, firm; markets.md s.4.3): t5_a's trade sector starts with 0 cash (its 10% stays with the owners, so money is unchanged). Its routes are found and planned, but cashScale is 0, so no orders reach any book, nothing waits for freight and nothing ships into t5_a's states; t5_b's traders (40000) trade as usual. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -8,6 +8,7 @@
   "start": {
     "set": {
       "trade.cash[t5_a]": 0,
+      "trade.startCash[t5_a]": 0,
       "nations.ownersCash[t5_a]": 400000
     }
   },

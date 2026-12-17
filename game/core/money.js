@@ -29,6 +29,28 @@ export function cashCell(world, type, id) {
   }
 }
 
+/**
+ * addCash(world, type, id, delta): the holder's cash cell (cashCell's cells) += delta. Phase 10 speed (P10 speed-cold):
+ * pay / payAcross used to build two { obj, key } cell objects per payment; this writes the cell directly. x += -a is
+ * exactly x -= a (IEEE), so the sums are the same to the last bit.
+ */
+export function addCash(world, type, id, delta) {
+  switch (type) {
+    case HOLDER.BUILDING: world.buildings[id].cash += delta; return;
+    case HOLDER.HOUSEHOLDS: world.households.cash[id] += delta; return;
+    case HOLDER.OWNERS: world.nations.ownersCash[id] += delta; return;
+    case HOLDER.TREASURY: world.nations.treasury[id] += delta; return;
+    case HOLDER.TRADER: world.trade.cash[id] += delta; return;
+    case HOLDER.SITE: world.sites[id].cash += delta; return;
+    case HOLDER.OVERSEAS: world.continent.overseas.purse[id] += delta; return;
+    default: throw new Error(`money: holder type ${type} has no cash in Phase 1`);
+  }
+}
+/** cashCheck(world, type): throws as cashCell does for a holder type without cash (no object made). */
+export function cashCheck(world, type) {
+  if (!(type >= HOLDER.BUILDING && type <= HOLDER.OVERSEAS)) throw new Error(`money: holder type ${type} has no cash in Phase 1`);
+}
+
 /** Purpose of a payment that is not treasury spending (flows.treasuryOut leaves it out): a bond redemption. */
 export const REDEEM_PURPOSE = 'redeem';
 
@@ -52,9 +74,9 @@ export function noteTreasuryOut(world, n, amount) {
  */
 export function pay(world, fromType, fromId, toType, toId, amount, purpose = null) {
   if (!(amount > 0)) return;
-  const a = cashCell(world, fromType, fromId), b = cashCell(world, toType, toId);
-  a.obj[a.key] -= amount;
-  b.obj[b.key] += amount;
+  cashCheck(world, toType);   // (an unknown payee type throws before the payer is charged, as cashCell did)
+  addCash(world, fromType, fromId, -amount);
+  addCash(world, toType, toId, amount);
   if (fromType === HOLDER.TREASURY && purpose !== REDEEM_PURPOSE) noteTreasuryOut(world, fromId, amount);
 }
 

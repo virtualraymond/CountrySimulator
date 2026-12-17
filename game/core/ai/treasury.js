@@ -62,8 +62,12 @@ export function goodYear(world, n) {
   return j === null || j < GOOD_JOBLESS;
 }
 
-/** run(ctx, n, dials) -> work units (1). */
-export function run(ctx, n, d) {
+/**
+ * run(ctx, n, dials, opts) -> work units (1). opts (the warm-up's stage A only, owner Q7 of 16 Dec 2026, tools/stagea.js):
+ * works = false skips the works programme switch (stage A keeps the programme off: the investment stage builds it);
+ * lend = false skips surplus step 5 (loans abroad: the frozen start has no table for government loans).
+ */
+export function run(ctx, n, d, { works = true, lend = true } = {}) {
   const { world } = ctx, ai = world.ai, nat = world.nations;
   const S = spendS(world, n);
   const { lo, hi } = cashBand({ S, B: d.B });
@@ -95,8 +99,9 @@ export function run(ctx, n, d) {
   }
 
   if (!world.fiscal) return 1;
-  worksSwitch(ctx, n, d);
-  orders(ctx, n, d, { S, hi, cash, st });
+  trackBases(world, n, !!ctx.date?.monthEnd);
+  if (works) worksSwitch(ctx, n, d);
+  orders(ctx, n, d, { S, hi, cash, st }, lend);
   return 1;
 }
 
@@ -118,13 +123,21 @@ export function worksSwitch(ctx, n, d) {
   const broke = service >= WORKS_SERVICE_OFF || frozen;               // affordability stop (PROVISIONAL)
   // P5 turns works off under a forced budget; once it lifts, the AI's programme is switched back on (no new reason).
   if (on && !broke && !F.works[n] && !F.forced[n] && j >= WORKS_OFF) issue(ctx, n, 'set_works', { on: true, level: worksLevel({ k: d.k, cap: capOf(world, n) }) });
-  const trig = on ? j < WORKS_OFF || broke : j > d.worksOn && service < WORKS_SERVICE_ON && !frozen;
+  // Freeze stop hysteresis (Phase 10 AI tuning, PROVISIONAL): a programme stopped because the band froze (a deficit
+  // issue went unsold) stays off until the treasury is back in its band (cash >= band low). Before, 'freeze' and
+  // 'short' alternated as the weekly issues sold or not, and the switch flipped on and off every 4-5 weeks
+  // (Aurelith all-AI year on the current start: Rosrosmark on at weeks 3, 11, 24, 37 and off at 7, 12, 25, 38).
+  const hold = ai.worksHold;
+  if (hold && hold[n] && ai.band[n] !== BAND.SHORT && !frozen) hold[n] = 0;
+  const held = !!(hold && hold[n]);
+  const trig = on ? j < WORKS_OFF || broke : j > d.worksOn && service < WORKS_SERVICE_ON && !frozen && !held;
   ai.worksWeeks[n] = trig ? Math.min(32000, ai.worksWeeks[n] + 1) : 0;
   if ((ai.worksWeeks[n] < d.lag && !(on && broke)) || (!on && F.forced[n])) return;
   const level = worksLevel({ k: d.k, cap: capOf(world, n) });
   if (!issue(ctx, n, 'set_works', on ? { on: false } : { on: true, level })) return;
   ai.worksOn[n] = on ? 0 : 1;
   ai.worksWeeks[n] = 0;
+  if (on && frozen && hold) hold[n] = 1;
   aiReason(ctx, n, 'treasury', on ? 'works_off' : 'works_on', { amount: on ? 0 : level,
     because: [{ factor: 'jobless', value: j }, { factor: 'threshold', value: on ? WORKS_OFF : d.worksOn }, { factor: 'service_revenue', value: service },
       { factor: 'weeks_held', value: d.lag }, { factor: 'slump_response', value: d.k }] });
@@ -149,8 +162,75 @@ export function taxView(world, n) {
     v.weight[t] = wt;
     const revYear = F.revTotal[n * N_TAX_SLOTS + t] / w1 * 52;
     v.base[t] = v.rate[t] > 0 ? revYear / v.rate[t] : 0;
+    const be = world.ai.taxBaseE, ok = world.ai.taxBaseOk;          // measured base (trackBases), when there is one
+    if (be?.length === world.dims.nNations * N_TAX && ok[n * N_TAX + t]) v.base[t] = 52 * be[n * N_TAX + t];
   }
   return v;
+}
+
+export const BASE_EMA = 1 / 3;        // monthly smoothing of the measured tax bases (about a quarter)
+
+/**
+ * trackBases(world, n, monthEnd): called every week before the orders; measures at month ends only, so a monthly tax
+ * (land, profit: paid at the month end) is counted once a window. Per steppable tax t the revenue since the last
+ * month end (revTotal), ÷ the weeks since, ÷ the rate in force = its base (money a week per unit of rate), smoothed
+ * (BASE_EMA a month) in ai.taxBaseE; the other revenue (duties, tariffs) a week likewise in ai.otherE. A tax at rate 0
+ * keeps its last base. The first month end only records where revTotal stands (a whole month is measured from the
+ * second). Fields created here (older saves too).
+ */
+export function trackBases(world, n, monthEnd) {
+  const ai = world.ai, F = world.fiscal, nN = world.dims.nNations;
+  if (ai.taxBaseE?.length !== nN * N_TAX) {
+    ai.taxBaseE = new Float64Array(nN * N_TAX); ai.taxBaseOk = new Uint8Array(nN * N_TAX);
+    ai.otherE = new Float64Array(nN); ai.otherOk = new Uint8Array(nN);
+    ai.taxSeen = new Float64Array(nN * N_TAX_SLOTS); ai.taxSeenWeek = new Int32Array(nN).fill(-1);
+  }
+  if (!monthEnd) return;
+  const last = ai.taxSeenWeek[n], dw = world.week - last;
+  const view = last >= 0 && dw > 0 ? taxView(world, n) : null;
+  let other = 0;
+  for (let k = 0; k < N_TAX_SLOTS; k++) {
+    const i = n * N_TAX_SLOTS + k, rev = F.revTotal[i] - ai.taxSeen[i];
+    ai.taxSeen[i] = F.revTotal[i];
+    if (!view) continue;
+    if (k >= N_TAX || !view.on[k]) { other += rev / dw; continue; }
+    const r = view.rate[k];
+    if (!(r > 0)) continue;
+    const j = n * N_TAX + k, b = rev / dw / r;
+    ai.taxBaseE[j] = ai.taxBaseOk[j] ? ai.taxBaseE[j] + BASE_EMA * (b - ai.taxBaseE[j]) : b;
+    ai.taxBaseOk[j] = 1;
+  }
+  if (view) {
+    ai.otherE[n] = ai.otherOk[n] ? ai.otherE[n] + BASE_EMA * (other - ai.otherE[n]) : other;
+    ai.otherOk[n] = 1;
+  }
+  ai.taxSeenWeek[n] = world.week;
+}
+
+/**
+ * currentRevenue(world, n, view) -> a year's taxes at today's rates: 52 x (Σ_t on rate_t x base_t + other), from the
+ * measured bases (trackBases); null until every open steppable tax has one.
+ */
+export function currentRevenue(world, n, view) {
+  const ai = world.ai, be = ai.taxBaseE;
+  if (!(be?.length === world.dims.nNations * N_TAX) || !ai.otherOk?.[n]) return null;
+  let wk = ai.otherE[n];
+  for (let t = 0; t < N_TAX; t++) {
+    if (!view.on[t]) continue;
+    if (!ai.taxBaseOk[n * N_TAX + t]) { if (view.rate[t] > 0) return null; continue; }
+    wk += view.rate[t] * be[n * N_TAX + t];
+  }
+  return 52 * wk;
+}
+
+/** highestRate(view) -> the open tax with the highest rate that can still be cut a point (ties: lower index); -1 if none. */
+export function highestRate(view) {
+  let best = -1;
+  for (let t = 0; t < view.on.length; t++) {
+    if (!view.on[t] || !(view.rate[t] - 0.01 >= view.min[t] - 1e-12)) continue;
+    if (best < 0 || view.rate[t] > view.rate[best] + 1e-12) best = t;
+  }
+  return best;
 }
 
 /** taxStep(ctx, n, t, dir, why, view, extra, points = 1) -> true when set_tax (1 point = 0.01; income: the upper band) was issued. */
@@ -169,17 +249,21 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
 
 /**
  * orders(ctx, n, d, band) (s.4.2-4.3; one step a quarter per nation, ai.lastStep):
+ *   (owner answers of 16 Dec 2026, audit M2: the surplus order falls back to the tax with the highest rate when no hated tax
+ *   can be cut and no line raised (step 3b); the deficit order stops once the gap at the current rates, currentRevenue, is closed.)
  *   surplus (13 weeks above 1.5 x hi, Q6): (1) repay_now { cash - hi } if in debt; (2) cut the most hated tax 1 point;
- *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap;
+ *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap; (3b) no hated
+ *   tax to cut and no line to raise: cut the tax with the highest rate 1 point (fiscal N2 (b), 16 Dec 2026);
  *   (4) fund Works: the Works desk's state_build at its 0.8 bar; (5) lend abroad (gaps.lendStep); (6) subsidies: Works desk nudges.
  *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
  *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
  *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3 / P5's tax crisis card).
  *   adopt Profit tax / Income tax once their gate is open and collection >= 80% (set_tax_on; P5 runs the budget act).
  */
-function orders(ctx, n, d, { S, hi, cash, st }) {
+function orders(ctx, n, d, { S, hi, cash, st }, lend = true) {
   const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
   const view = taxView(world, n);
+  const revNow = currentRevenue(world, n, view);           // a year's taxes at today's rates (null until measured)
   const stepFree = w - ai.lastStep[n] >= QUARTER;
   if (ai.surplusWeeks[n] >= SURPLUS_WEEKS && stepFree) {
     let done = false;
@@ -190,17 +274,27 @@ function orders(ctx, n, d, { S, hi, cash, st }) {
         because: [{ factor: 'cash', value: cash }, { factor: 'band_high', value: hi }, { factor: 'debt', value: nat.debt[n] }] });
     }
     if (!done) {
-      const t = taxPick(view, 'cut');
-      if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[t] / Math.max(1e-9, view.base[t]) }]);
+      // owner answer of 16 Dec 2026 (audit M2 (a), F6): the most hated tax first
+      const hated = taxPick(view, 'cut');
+      if (hated >= 0) done = taxStep(ctx, n, hated, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[hated] / Math.max(1e-9, view.base[hated]) }]);
     }
     if (!done) done = raiseLine(ctx, n);
-    if (!done) done = lendStep(ctx, n, cash - hi);             // step 5 (Phase 10)
+    if (!done) {
+      // when no hated tax is left above its minimum and no line is underfunded: the tax with the highest rate (a tax no
+      // group dislikes, raised by the deficit order, is cut back too: no ratchet). Owner answer to fiscal N2 (b), 16 Dec
+      // 2026: this comes AFTER raising an underfunded line (was: before it, at step 2)
+      const t = highestRate(view);
+      if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'highest_rate', value: view.rate[t] }]);
+    }
+    if (!done && lend) done = lendStep(ctx, n, cash - hi);     // step 5 (Phase 10)
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
+    // owner answer of 16 Dec 2026 (audit M2): the order stops once the gap at the CURRENT rates is closed (a year's
+    // spending vs a year's taxes at today's rates), not when 13 weeks of cash are saved (that wound up 30% past balance)
     const t = taxPick(view, 'raise');
-    const gap = 52 * S - (nat.revenueYear?.[n] ?? 0);
+    const gap = 52 * S - (revNow ?? nat.revenueYear?.[n] ?? 0);
     const pts = t >= 0 && view.base[t] > 0 && gap > 0 ? Math.min(DEFICIT_MAX_POINTS, Math.max(1, Math.ceil(100 * gap / view.base[t] / 4 - 1e-9))) : 1;
-    if (t >= 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }, { factor: 'gap_year', value: gap }], pts)) ai.lastStep[n] = w;
+    if (t >= 0 && gap > 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }, { factor: 'gap_year', value: gap }], pts)) ai.lastStep[n] = w;
   }
   // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
   const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;

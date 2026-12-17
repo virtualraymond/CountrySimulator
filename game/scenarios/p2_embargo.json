@@ -1,10 +1,39 @@
 {
   "finance": false,
-  "about": "Embargo (markets.md s.5, player override): t5_a embargoes t5_b at week 26 (all goods, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks (blocked routes drop to 0 the same week; lots already shipped still land) and the price gap between the two states must open by at least the freight cost per unit.",
+  "about": "Embargo (markets.md s.5, player override): t5_a embargoes t5_b at week 26 (all goods, 26 weeks). The cross-border cotton flow t5_b3 -> t5_a2 (one road leg, run by t5_a's traders) must stop within 2 weeks (blocked routes drop to 0 the same week; lots already shipped still land) and the price gap between the two states must open by at least the freight cost per unit. Round 5 (owner answer F of 16 Dec 2026): the wagon yards run at 1 all year (pinned), as before that answer; under the service glut rule their haulage would ramp up with the freight sold, and the flow would not have reached 50 by week 25.",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
   "years": 1,
+  "start": {
+    "buildings": [
+      {
+        "op": "run",
+        "id": "t5_a0:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a1:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_a2:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_b3:wagons",
+        "run": 1
+      },
+      {
+        "op": "run",
+        "id": "t5_b4:wagons",
+        "run": 1
+      }
+    ]
+  },
   "events": [
     {
       "week": 26,

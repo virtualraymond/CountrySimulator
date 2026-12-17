@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Starting overrides and building ops. The t5_a1 mill is pinned at half run for 10 weeks: wages = the mill's own wage x its staff (P10 s.5.8: staff is a stock, idle staff are paid; before P10 wageWeek 6.923 x capacity x 0.5). A new 100-job farm in t5_a2, the t5_a2 wagons removed, cloth in t5_a1 starts at 60 (1.5x base) with 200 cloth held by the mill, and t5_a0 households start with 20,000 more cash. Checks: the pinned wage formula, the half-way price step (cloth is short everywhere, so the target is the 1.75x ceiling: 60 -> 65), and that cash set at the start is part of the money total. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. seam-1 (wave 1 join): wages are now paid by the P4 labour stage (P4-labour s.5: perCap x cap x run x fillProd x wage, the Operatives wage moves 1%/month with unemployment), and P4 household needs leave cloth demand at 161 vs supply 100 at week 0, so the half-way step uses the gap target (60 -> 59.16) instead of the ceiling.",
+  "about": "Starting overrides and building ops. The t5_a1 mill is pinned at half run for 10 weeks: wages = the mill's own wage x its staff (P10 s.5.8: staff is a stock, idle staff are paid; before P10 wageWeek 6.923 x capacity x 0.5). A new 100-job farm in t5_a2, the t5_a2 wagons removed, cloth in t5_a1 starts at 60 (1.5x base) with 200 cloth held by the mill, and t5_a0 households start with 20,000 more cash. Checks: the pinned wage formula, the half-way price step (cloth is short everywhere, so the target is the 1.75x ceiling: 60 -> 65), and that cash set at the start is part of the money total. Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. seam-1 (wave 1 join): wages are now paid by the P4 labour stage (P4-labour s.5: perCap x cap x run x fillProd x wage, the Operatives wage moves 1%/month with unemployment), and P4 household needs leave cloth demand at 161 vs supply 100 at week 0, so the half-way step uses the gap target (60 -> 59.16) instead of the ceiling. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -38,7 +38,9 @@
       "households.cash[t5_a0]": 95000,
       "nations.ownersCash[t5_a]": 400000,
       "trade.cash[t5_a]": 0,
+      "trade.startCash[t5_a]": 0,
       "trade.cash[t5_b]": 0,
+      "trade.startCash[t5_b]": 0,
       "nations.ownersCash[t5_b]": 400000
     }
   },

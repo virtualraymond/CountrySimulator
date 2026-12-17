@@ -1,0 +1,20 @@
+{
+  "about": "Owner answers of 16 Dec 2026, round 5 (specs/P10-employment.md top block), game side on test5 over one year (light rule). E: after 26 loss weeks in a row the owners mothball ONE level (here capacity units of the test model: 1 job), not the building: the three losing mills (t5_a1, t5_a2, t5_b4) each mothball one unit at week 25 and again at week 51, and keep running on their open levels (whole-building mothballing set run 0). Reopening (ret >= hurdle and the good sells) is checked in tests/p10-round5-answers.test.js. F: the glut rule for service buildings: a wagon yard runs at its haulage sales EMA over full output; at the start the traders find no route before week 4, so t5_a0's yard cuts to a few % and ramps up as freight sells. G (warm-up T1) and the unclaimed lands' revenue cap: unit tests (test5 has no unclaimed nation). Re-expected 16 Dec 2026 (market and firms audits, owner answers): answer F is replaced by the reference oversupply rule (every building plans run 1), and the loss count (margin EMA), the 10% test-model level and the owners' cash floor make more buildings mothball by the year end.",
+  "map": "test5",
+  "tables": "maps/testmodel",
+  "seed": 1,
+  "years": 1,
+  "print": {
+    "every": "monthly",
+    "fields": ["buildings[t5_a1:mill].run", "buildings[t5_a1:mill].capacity", "buildings[t5_a0:wagons].run"],
+    "reasons": { "kinds": ["default"], "limit": 12 }
+  },
+  "expect": [
+    { "name": "E: three losing mills mothball one level each at week 25", "expect": "reasons.default.mothball == 3 at week 25" },
+    { "name": "E: and more by the year end (re-expected 16 Dec 2026, firms audit Q3 (a) / Q5 (a) / Q4 (b): other buildings losing on their margin EMA mothball too, levels are 10% of built)", "expect": "reasons.default.mothball >= 6 at end" },
+    { "name": "E: t5_a1's mill keeps running on its open levels after week 25 (was run 0)", "expect": "buildings[t5_a1:mill].run > 0.8 from week 26" },
+    { "name": "F replaced (reference oversupply rule of 16 Dec 2026): t5_a0's wagon yard plans a full run from the start (its run is the staff it has)", "expect": "buildings[t5_a0:wagons].run > 0.75 at week 3" },
+    { "name": "F: and ramps up as freight sells", "expect": "buildings[t5_a0:wagons].run > 0.6 at end" }
+  ],
+  "ledger": "all"
+}

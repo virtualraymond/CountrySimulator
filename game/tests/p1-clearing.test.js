@@ -204,12 +204,14 @@ test('updatePrice: half-way to target, snaps to the ceiling, one reason per band
   assert.deepEqual(r.actor, { type: 'state', id: tables.states.rows[0].id });
   assert.deepEqual(r.target, { type: 'good', id: 'grain' });
   assert.deepEqual(r.because.map((x) => x.factor), ['buy', 'sell']);
-  world.markets.demand[i] = 0; world.markets.supply[i] = 0; // no trade: unchanged
+  // no trade: half-way back to base (owner answer of 16 Dec 2026 to the market audit's Q4; was: unchanged)
+  world.markets.demand[i] = 0; world.markets.supply[i] = 0;
   updatePrice(ctx, 0, g);
-  assert.equal(world.markets.price[i], base * PRICE.CEIL); assert.equal(reasons.length, 1);
-  world.markets.demand[i] = 10; world.markets.supply[i] = 10; // back toward base: 'normal'
-  updatePrice(ctx, 0, g);
+  close(world.markets.price[i], base * (PRICE.CEIL + 1) / 2);
   assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'normal');
+  world.markets.demand[i] = 10; world.markets.supply[i] = 10; // toward base: still 'normal', no new reason
+  updatePrice(ctx, 0, g);
+  assert.equal(reasons.length, 2);
   assert.equal(bandOf(base * PRICE.FLOOR, base), -1);
 });
 

@@ -194,9 +194,9 @@ Bonded tenancy: rules from cottagers × 0.25. Literate-only rules move people wi
 
 ### 8.1 Prospects (per working-age person per month, gold)
 ```
-P(s,q) = par_n × max( wage[s,q] × (1 − jobless/seekers) + board_q − rent_q(s) + 0.02 × wage_farmhands(s) × ls[s,q],
+P(s,q) = par_n × max( (wage[s,q] + board_q) × (1 − jobless/seekers) − rent_q(s) + 0.02 × wage_farmhands(s) × ls[s,q],
                       landPath(s) )
-board_q = servants ? 0.3 × wage_farmhands(s) : 0
+board_q = servants ? 0.3 × wage_farmhands(s) : 0      (board comes with the job, so it carries the job chance; warm-up converge fix, was added in full)
 rent_q(s) = rent-paying city profession ? price_lodging(s) × 0.5 ÷ 0.45 : 0         (Basic place per head ÷ workers per head)
 landPath(s) = freeLand_s > 0 and Land tenure ∈ {none set, Common land, Settlers' grants} ? plotIncome[s] : 0
 P_home floor: 0.1 × par × wage_farmhands(s)

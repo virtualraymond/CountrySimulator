@@ -4,7 +4,7 @@
 
 import { near } from '../ledger.js';
 import { nationCash } from '../money.js';
-import { PHASE2_CHECKS } from '../trade/checks.js';
+import { PHASE2_CHECKS, nationCashGross } from '../trade/checks.js';
 import { OP_MONEY, BORROWER, fx } from './banks.js';
 
 const nationName = (tables, n) => `nation:${tables.nations.rows[n]?.id ?? n}`;
@@ -20,12 +20,13 @@ export const moneyBanksCheck = {
   begin(world) { return world.fin ? nationCash(world) : null; },
   end(world, tables, memo) {
     if (!memo) return [];
-    const cash = nationCash(world), nN = world.dims.nNations, ops = world.flows.bankOp, cross = world.flows.bankCross;
+    const cash = nationCash(world), gross = nationCashGross(world), nN = world.dims.nNations, ops = world.flows.bankOp, cross = world.flows.bankCross;
     const out = [];
     for (let n = 0; n < nN; n++) {
       let d = cross[n] - cross[nN + n];
       for (let op = 0; op < OP_MONEY.length; op++) d += OP_MONEY[op] * ops[op * nN + n];
-      if (!close(memo[n] + d, cash[n], Math.abs(cash[n]))) out.push(brk('money-banks', world, nationName(tables, n), memo[n] + d, cash[n]));
+      // tolerance scaled by the nation's gross cash (AUDIT-fiscal F2), not the net, which offsetting cells can make small
+      if (!close(memo[n] + d, cash[n], gross[n])) out.push(brk('money-banks', world, nationName(tables, n), memo[n] + d, cash[n]));
     }
     return out;
   },

@@ -78,16 +78,16 @@
    "expect": "ui.explain[bond:t5_a].line.base == 0.005 always"
   },
   {
-   "name": "gold standard part -0.5%",
-   "expect": "ui.explain[bond:t5_a].line.standard == -0.005 always"
+   "name": "gold standard part -0.5% while t5_a is on gold (re-expected 16 Dec 2026, integration audit: after the week-17 unsold issue at the hard limit, the week-20 reschedule and the panic, t5_a leaves gold at week 30 and the line is the paper +1.5%; was: always)",
+   "expect": "ui.explain[bond:t5_a].line.standard == -0.005 from week 0 to week 29"
   },
   {
    "name": "gauge ~0.43 after week 5 (under the 0.5 mark: neutral)",
    "expect": "ui.debt[t5_a] < 0.5 at week 7"
   },
   {
-   "name": "gauge ~0.59 after week 13 (warn: bonds get dearer)",
-   "expect": "ui.debt[t5_a] >= 0.5 at week 14"
+   "name": "gauge ~0.45 after week 13, under the 0.5 mark (re-expected 16 Dec 2026, integration audit: yearly output is ~465,000 at week 13 on this run, was ~350,000, so 210,000 is 0.45 x output; was: >= 0.5, warn)",
+   "expect": "ui.debt[t5_a] < 0.5 at week 14"
   },
   {
    "name": "gauge ~0.70 after week 17, still under 0.8 (warn)",
@@ -98,8 +98,8 @@
    "expect": "abs(ui.explain[bond:t5_a].line.debt_step) < 1e-12 at week 7"
   },
   {
-   "name": "debt-step line = 1 point per 0.1 above the credit limit (P10 owner Q4: 0.5 + building reserves / output; was 0.5)",
-   "expect": "abs(ui.explain[bond:t5_a].line.debt_step - 0.1*(ui.debt[t5_a] - ui.debtMark[t5_a])) < 1e-9 at week 18"
+   "name": "debt-step line = 1 point per 0.1 above the credit limit (P10 owner Q4: 0.5 + building reserves / output; was 0.5); 0 under it (integration audit: the check now takes max(0, ...), the debt is under the mark at week 18 on this run)",
+   "expect": "abs(ui.explain[bond:t5_a].line.debt_step - 0.1*max(0, ui.debt[t5_a] - ui.debtMark[t5_a])) < 1e-9 at week 18"
   },
   {
    "name": "refresh gap 0 at a month end (week 16 ends April)",

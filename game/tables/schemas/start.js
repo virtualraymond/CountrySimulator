@@ -5,6 +5,11 @@ const str = { type: 'string', required: true };
 const num = { type: 'number' };
 const num0 = { type: 'number', min: 0 };
 const qtyMap = { type: 'map', value: { type: 'number', min: 0 } };
+// startNations budget keys (core/fiscal/consts.js TAX_IDS, BAND_IDS, LINE_IDS 0-7; written out here so the schemas
+// import no game code)
+const TAX_KEYS = ['head', 'land', 'duty', 'profit', 'income'];
+const BAND_KEYS = ['lower', 'middle', 'upper'];
+const LINE_KEYS = ['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works', 'relief'];
 
 export const startBuildings = {
   table: 'startBuildings', required: false,
@@ -12,6 +17,9 @@ export const startBuildings = {
     id: str, state: { type: 'ref', table: 'states', required: true }, type: { type: 'ref', table: 'buildings', required: true },
     method: { type: 'ref', table: 'methods' }, levels: num0, jobs: num0, built: num0, cash: num, held: qtyMap, sales: num0, loan: num0,
     wage: num0, emp: { type: 'any' }, hireRate: { type: 'number', min: 0, max: 1 },   // P10 s.3.1: bw, staff per line, hiring rate
+    lossWeeks: { type: 'int', min: 0 }, mothballed: { type: 'bool' },   // owner Q8 (16 Dec 2026): stage A's firms loss weeks / mothball
+    moth: num0,   // owner answer E (16 Dec 2026): mothballed levels (capacity units) of a building not mothballed whole
+    svcSales: num0,   // owner answer J (16 Dec 2026): a service building's sales EMA (production.svcRun), frozen from stage A
   },
 };
 export const startHouseholds = {
@@ -32,8 +40,17 @@ export const startNations = {
   table: 'startNations', required: false,
   // debt / debtRate / debtWeeks: the warm-up's stage A bonds (owner decision (b) of 16 Dec 2026), one owners-held 10-year
   // bond at the start (bonds.init): face, face-weighted coupon (yearly), face-weighted weeks to redemption
+  // taxOn / taxRate / bands / lines / repayPace / repayKeep: the budget the AI Treasury desk left at the end of stage A
+  // (owner answer A of 16 Dec 2026: written into the start; core/fiscal initFiscal loads them over the law defaults):
+  // taxes switched on (1) or off (0) and their rates, the income-tax band rates, spending line levels (lines 0-7: the
+  // slider lines and poor relief) and the repayment pace / weeks of spending kept
   fields: { id: { type: 'ref', table: 'nations', required: true }, ownersCash: num, treasury: num, traderCash: num, bankLoans: num0,
-    debt: num0, debtRate: num0, debtWeeks: num0 },
+    debt: num0, debtRate: num0, debtWeeks: num0,
+    taxOn: { type: 'map', keys: TAX_KEYS, value: { type: 'int', min: 0, max: 1 } },
+    taxRate: { type: 'map', keys: TAX_KEYS, value: { type: 'number', min: 0 } },
+    bands: { type: 'map', keys: BAND_KEYS, value: { type: 'number', min: 0 } },
+    lines: { type: 'map', keys: LINE_KEYS, value: { type: 'number', min: 0 } },
+    repayPace: num0, repayKeep: num0 },
 };
 export const startFlows = {
   table: 'startFlows', required: false,

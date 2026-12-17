@@ -47,15 +47,16 @@ function setUp(tables, rets, runs) {
   });
   const room = new Float64Array(world.dims.nStates * LP.nP).fill(WARM.ROOM_CAP);
   const dec = new Map();
-  const D = (t) => { if (!dec.has(t)) dec.set(t, { up: 0, down: 0, lines: 0, run: 0, room: 0, limit: 0 }); return dec.get(t); };
+  const D = (t) => { if (!dec.has(t)) dec.set(t, { up: 0, down: 0, lines: 0, own: 0, moth: 0, room: 0, limit: 0 }); return dec.get(t); };
   const moves = (bd, b = world.buildings.indexOf(bd)) => mills.includes(b);
   return { world, LP, bs, room, mills, D, dec, moves, type, cap0: mills.map((b) => world.buildings[b].capacity) };
 }
 
-test('owner rule 1 (warm-up): growth by the type\'s return in the nation, placed where it sells; nothing shrinks', async () => {
+test('owner rule 1 (warm-up): growth by the type\'s return in the nation, placed where the state\'s own return clears h_A; nothing shrinks', async () => {
   const tables = await loadSeed();
   const hA = 0.1;
-  // a0 +0.3, a1 -0.2 (and unsold: run 0.5), a2 +0.3 -> nation ret > hA: a0 and a2 grow, a1 keeps its size
+  // a0 +0.3, a1 -0.2, a2 +0.3 -> nation ret > hA: a0 and a2 grow, a1 (its state's own return -0.2) keeps its size
+  // (investment audit answer of 16 Dec 2026: the state's own return replaced the sells gate; the run is not read)
   const X = setUp(tables, [0.3, -0.2, 0.3], [1, 0.5, 1]);
   const K = X.cap0, tot = K[0] + K[1] + K[2];
   const retN = (0.3 * K[0] - 0.2 * K[1] + 0.3 * K[2]) / tot;
@@ -66,10 +67,10 @@ test('owner rule 1 (warm-up): growth by the type\'s return in the nation, placed
   const share = Math.min(WARM.ROOM_CAP, g * tot / (K[0] + K[2]));
   const cap = X.mills.map((b) => X.world.buildings[b].capacity);
   assert.ok(Math.abs(cap[0] - K[0] * (1 + share)) < 1e-9, `a0 ${cap[0]}`);
-  assert.equal(cap[1], K[1]);                                    // the losing, unsold mill holds its size
+  assert.equal(cap[1], K[1]);                                    // the mill losing where it stands holds its size
   assert.ok(Math.abs(cap[2] - K[2] * (1 + share)) < 1e-9, `a2 ${cap[2]}`);
   assert.equal(X.dec.get(X.type).down, 0);
-  assert.ok(X.dec.get(X.type).run > 0);                           // a1's share held back by the run test
+  assert.ok(X.dec.get(X.type).own > 0);                           // a1's share held back by its state's own return
   // nation return under the hurdle: no building moves, the profitable one included (no shrink by the step)
   const Y = setUp(tables, [0.15, -0.3, -0.3], [1, 1, 1]);
   capacityStep(Y.world, tables, Y.LP, Y.bs, Y.room, () => 100, hA, Y.moves, Y.D);
@@ -81,8 +82,8 @@ test('owner rule 4 (warm-up): stage A runs the budgets (fiscal on, works off), t
   const sim = createSim({ tables, seed: 'rules', startYear: 1836, finance: false, pop: false });
   const w = sim.world;
   stageAFiscal(w, tables);
-  // the budget's own automatic rules; the works programme off by its line level
-  assert.ok(w.fiscal && w.fiscal.works.every((x) => x === 0) && w.fiscal.auto.every((x) => x === 1));
+  // the AI desks run the budget (Q7: auto off); the works programme off by its line level
+  assert.ok(w.fiscal && w.fiscal.works.every((x) => x === 0) && w.fiscal.auto.every((x) => x === 0));   // owner Q7: AI-run budgets (auto off)
   for (let n = 0; n < w.dims.nNations; n++) assert.equal(w.fiscal.level[n * N_LINE + LINE.WORKS], 0);
   assert.equal(w.households.adults[0], w.households.pop[0]);       // head tax base: the people.js stand-in
   const stages = stageAStages();

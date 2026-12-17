@@ -2,7 +2,7 @@
 // "£0.04 rounding" is shown as its real lines: freight, traders' margin and the gap left over. Before the first week
 // has run no trade route is priced, so the price ledger is the start price alone (worker/explain/prices.js); the cards
 // say to run a week first. A 'rounding' line can still appear: that is display rounding only (kit, P9 s.5.1 T-K2).
-import { on, command, count, cell, ownSum, live } from '../runner.js';
+import { on, command, count, either, cell, ownSum, live } from '../runner.js';
 
 const ID = 'price:jorosum:grain';
 export default {
@@ -14,8 +14,13 @@ export default {
       card: 'Run one week (Play, then Pause), then hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
     { id: 'pin', tick: on('pin', (p) => p.explainId === ID),
       card: "Click the price to pin its ledger in the Explain drawer. Look for the freight, the traders' margin and the gap left over: each is a named line of its own." },
-    { id: 'build', owed: 'build command', tick: count(command('build', (a) => a.type === 'farm'), 2),
-      card: 'Build two farms in your own states so Jorosum is fed from home.' },
+    // Phase 10: the player's build command is state_build (P5 works queue), but Cascoren's Market economy lets the state
+    // build only infrastructure and public buildings (statebuild.lawAllows), so a farm is refused ('law'). Farms are
+    // built by private owners; the step offers the market tool, a farm subsidy (nudge, levies.js), on the card itself
+    // (no screen issues nudge or state_build yet). Under a Mixed or Planned economy two state_build farms also tick.
+    { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'farm'), count(command('state_build', (a) => a.type === 'farm'), 2)),
+      act: [{ label: 'Subsidise farms (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'farm', rate: 0.05 } }) }],
+      card: 'Feed Jorosum from home. Under your Market economy the state may build only railways, ports, canals and public buildings: farms are built by your owners when farming pays. Subsidise farms with the button below (the treasury pays 5% of every farm\'s sales), so owners build more of them where grain is dear.' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),
       card: 'In the drawer, follow the freight link from the price to its route: the breadcrumb shows where you came from.' },
   ],

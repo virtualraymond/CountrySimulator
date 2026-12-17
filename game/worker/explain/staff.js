@@ -17,10 +17,11 @@
 
 import { info, line, ledger, buildingIdx, idx } from './lines.js';
 import { labourParams, P10, KEEP } from '../../core/labour/params.js';
-import { linesOf, signals, floorOf, workers } from '../../core/labour/market.js';
+import { linesOf, signals, floorOf, workers, decisionMargin } from '../../core/labour/market.js';
 import { landOf } from '../../core/labour/plots.js';
 import { candidates, placeHold, INVEST } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
+import { openCap } from '../../core/state.js';
 
 /** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). */
 export const STAFF_OUTLOOK = Object.freeze({
@@ -72,6 +73,8 @@ export function staffOutlook(world, tables, b) {
   if (isPublic(bd, tables)) return { id: n.E < n.need ? 'public' : 'staffed', wait: 0, ...n };
   const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
   const sig = signals(world, tables, b), age = world.week - (bd.opened ?? -52);
+  const dm = decisionMargin(world, tables, bd, lines, sig, n.E, n.need);   // M5: the full-run margin under 50% of need
+  sig.m = dm.m;
   const floor = floorOf(world, LP, bd, lines);
   const cool = Math.max(0, (bd.cool ?? 0) - 1), wait = Math.max(0, (bd.hireWait ?? 0) - 1);
   const out = (id, w = 0) => ({ id, wait: w, sig, floor, age, ...n });
@@ -81,7 +84,7 @@ export function staffOutlook(world, tables, b) {
     if (sig.res < P10.RES_RIDE && age >= P10.NEW_AGE) {
       if (cool > 0) return out(trim ? 'trim' : 'losing', cool);
       if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - 1e-12) return out('cut');
-      if (sig.rho <= P10.RHO_LAYOFF && n.E > 0) return out('layoff');
+      if (sig.rho <= P10.RHO_LAYOFF && sig.m < P10.M_LAYOFF && n.E > KEEP * n.need) return out('layoff');   // M2
       return out(trim ? 'trim' : 'losing');
     }
     if (sig.res >= P10.RES_RIDE) return out('ride');
@@ -89,7 +92,8 @@ export function staffOutlook(world, tables, b) {
   }
   if (trim) return out('trim');
   const empShare = n.full > 0 ? n.E / n.full : 1;
-  if (sig.m >= P10.M_RAISE && cool === 0 && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) return out('raise');
+  if (sig.m >= P10.M_RAISE && sig.m - P10.WAGE_STEP * dm.wageShare >= P10.M_HIRE && cool === 0   // M3
+    && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) return out('raise');
   const hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && n.E < P10.RES_HIRE_EMP * n.full) || age < P10.NEW_AGE;
   if (!hire) return out('holding');
   if (wait > 0) return out('paused', wait);
@@ -109,9 +113,9 @@ function bstaff(env, args, id) {
     info('need', 'Needed at the planned run', 'hard-hat', o.need, { unit: 'qty' }),
     info('full', 'Full staff at capacity', 'gear-run', o.full, { unit: 'qty' })];
   if (o.sig) {
-    lines.push(info('margin', 'Margin (cut at 10% or less, hire at 15%, raise at 20%)', 'margin', o.sig.m, { unit: 'pct', link: `bmargin:${bd.id}` }),
+    lines.push(info('margin', 'Margin (cut at 10% or less, lay off only at a loss, hire at 15%, raise at 20% if 15% is left after it; under half staffed: the full-run margin at today\'s prices)', 'margin', o.sig.m, { unit: 'pct', link: `bmargin:${bd.id}` }),
       info('reserve', 'Reserve (rides out a loss above 50%)', 'reserve', o.sig.res, { unit: 'pct', link: `breserve:${bd.id}` }),
-      info('rho', "Workers' wealth ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)", 'basket', o.sig.rho, { unit: 'ratio' }),
+      info('rho', "Wealth a worker family affords on this pay ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)", 'basket', o.sig.rho, { unit: 'ratio' }),
       info('hire_rate', 'Hiring rate a week (share of full staff)', 'hire', bd.hireRate ?? null, { unit: 'pct' }),
       info('cool', 'Weeks before the next wage change or lay-off', 'timer', Math.max(0, (bd.cool ?? 0) - 1), { unit: 'weeks' }),
       info('wait', 'Weeks before hiring may resume', 'timer', Math.max(0, (bd.hireWait ?? 0) - 1), { unit: 'weeks' }),
@@ -211,13 +215,14 @@ function plots(env, args, id) {
 
 export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return not above the hurdle', no_imports: 'new line: the state makes as much as it buys',
-  unsold: 'its goods do not sell here (run under 75%)', no_staff: 'no free workers to staff it',
+  state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
+  limit: 'no room left (land, deposits or harbour)', no_staff: 'no free workers to staff it',
 });
 
 /**
  * typeReturns(world, tables, n) -> [{ type, state, ret, hurdle, gap, hold, has, places, exp, cost, raw, signal, coming }]
  * one row per building type n may build: the best (state) candidate by return − hurdle (investment.candidates, owner
- * rule 1: the type's return across the nation once it has PIPE_MIN_UNITS of it). hold = placeHold of that candidate, or
+ * rule 1: the type's return across the nation once it has open levels of it). hold = placeHold of that candidate, or
  * 'no_staff' when no worker is free to staff MIN_SIZE (staffCap); null = investors would build. places = candidates of
  * the type that pass. [] when investment is off.
  */
@@ -227,7 +232,7 @@ export function typeReturns(world, tables, n) {
   const capNT = new Map();
   for (const bd of world.buildings) {
     if (bd.closed || world.states.nation[bd.state] !== n) continue;
-    capNT.set(bd.type, (capNT.get(bd.type) ?? 0) + bd.capacity);
+    capNT.set(bd.type, (capNT.get(bd.type) ?? 0) + openCap(bd));   // the nation's return reads its open levels (audit B1, B5)
   }
   for (const c of all) {
     let hold = placeHold(c);
@@ -235,7 +240,7 @@ export function typeReturns(world, tables, n) {
     const u = c.perUnit, gap = u.ret - u.hurdle;
     const r = by.get(c.type);
     if (!r) {
-      by.set(c.type, { type: c.type, state: c.state, ret: u.ret, hurdle: u.hurdle, gap, hold, has: (capNT.get(c.type) ?? 0) >= INVEST.PIPE_MIN_UNITS,
+      by.set(c.type, { type: c.type, state: c.state, ret: u.ret, hurdle: u.hurdle, gap, hold, has: (capNT.get(c.type) ?? 0) > 0,
         places: hold ? 0 : 1, exp: u.exp, cost: u.cost, raw: u.raw, signal: u.signal, coming: u.coming });
     } else if (!hold) r.places += 1;
   }
@@ -272,7 +277,7 @@ function typeret(env, args, id) {
     info('verdict', hold ? `Held: ${HOLD_WORDS[hold] ?? hold}` : 'Investors would build it', hold ? 'warning' : 'check', null, { word: true }),
   ];
   return { id, title: `Return: ${name}`, icon: 'trend', unit: 'pct', value: u.ret, sum: false, lines,
-    hint: 'A type is judged by its return across the nation; it grows only where its goods sell and workers are free.',
+    hint: 'A type is judged by its return across the nation; it grows only where it pays in the state itself and workers are free.',
     links: [] };
 }
 

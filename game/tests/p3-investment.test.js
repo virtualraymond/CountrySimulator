@@ -80,8 +80,8 @@ test('candidates: extrapolated profit, cost with materials and crews, hurdle, si
   close(c.perUnit.ret, E / cost);
   close(c.perUnit.hurdle, 0.126);
   assert.equal(c.perUnit.signal, 0);
-  assert.equal(c.scale, 30);                                  // max(capacity 10, 5, 3% of 1000 people)
-  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 30 * 0.02 * ((E / cost - 0.126) / 0.05));
+  assert.equal(c.scale, 10);                                  // a present line: its own capacity (investment audit M2 (a), 16 Dec 2026; was max(10, 5, 3% of 1000))
+  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / cost - 0.126) / 0.05));
   // Sorted best first by return - hurdle.
   const list = inv.candidates(ctx, 0);
   for (let i = 1; i < list.length; i++) {

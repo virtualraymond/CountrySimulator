@@ -2,13 +2,13 @@
  "scenario": "p1_ration_market",
  "tablesHash": "fb18bbb90e9b805d",
  "startYear": 1836,
- "recorded": "2026-12-16",
+ "recorded": "2026-12-17",
  "seeds": {
   "1": {
    "trace": [
     {
      "year": 1836,
-     "hash": "174df31bc3d493c2"
+     "hash": "a33671effd6d4cea"
     }
    ],
    "series": {
@@ -16,13 +16,13 @@
      1836
     ],
     "priceIndex": [
-     1.1352554059733377
+     1.1210901228355596
     ],
     "priceGap": [
-     3
+     6
     ],
     "stocks": [
-     3597.584800205298
+     3190.9530726993585
     ],
     "unemployment": [
      null

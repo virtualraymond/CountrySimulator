@@ -25,7 +25,7 @@ import * as investment from '../finance/investment.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
 import { LINE, FISCAL, INFRA_TYPES } from './consts.js';
-import { levelOf, bookSpend, bufferOf, isPublicRow } from './budget.js';
+import { levelOf, bookSpend, bookSite, bufferOf, isPublicRow } from './budget.js';
 
 export const SB = Object.freeze({
   MAX_QUEUE: 8,              // queued projects per nation (PROV)
@@ -95,11 +95,12 @@ export function check(ctx, n, a) {
   return null;
 }
 
-/** enqueue(ctx, n, a): push (priority: before the nation's other items). */
-export function enqueue(ctx, n, a) {
+/** enqueue(ctx, n, a, ai = false): push (priority: before the nation's other items); ai: issued by the AI (item.ai = 1). */
+export function enqueue(ctx, n, a, ai = false) {
   const { world, tables } = ctx, F = ensureState(world);
   const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
   const item = { nation: n, state: s, type: a.type, size: a.size ?? SB.DEFAULT_SIZE, week: world.week, priority: a.priority ? 1 : 0 };
+  if (ai) item.ai = 1;
   if (a.type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {   // P10 rail lines: size = track levels on item.leg
     const x = a.leg !== undefined ? rail.legsAt(world, tables, s).find((y) => y.leg === rail.legIndex(tables, a.leg)) : rail.bestLegAt(world, tables, s);
     if (x) { item.leg = x.leg; item.end = x.end; }
@@ -115,7 +116,9 @@ export const firstMonth = (cost, weeks, wk) => FISCAL.FUND_MARGIN * wk * cost / 
 
 /**
  * startQueued(ctx, n, nextMonth): month end. Head of n's queue: dropped (alert) when the state is no longer n's;
- * started when level(STATE_WORKS) > 0 and treasury - buffer >= first month's cash.
+ * an AI item (q.ai: issued by the AI) is checked by the private investment rules again (investment.queuedCheck, audit M8: dropped when
+ * held, waits for a site slot or the start limit, size re-capped); started when level(STATE_WORKS) > 0 and treasury -
+ * buffer >= first month's cash.
  */
 export function startQueued(ctx, n, nextMonth, monthWeeks) {
   const { world, tables } = ctx, F = ensureState(world);
@@ -129,6 +132,17 @@ export function startQueued(ctx, n, nextMonth, monthWeeks) {
     return;
   }
   if (!(levelOf(world, n, LINE.STATE_WORKS) > 0) || F.forced[n]) return;
+  if (q.ai === 1 && world.invest) {                         // investment audit M8 (a): an AI item meets the private rules again
+    const chk = investment.queuedCheck(ctx, n, q);
+    if (chk.wait) return;
+    if (chk.drop) {
+      F.queue.splice(at, 1);
+      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+        where: { state: q.state }, amount: q.size, because: [{ factor: chk.drop, value: 1 }] });
+      return;
+    }
+    q.size = chk.size;
+  }
   const row = tables.buildings.rows[tables.buildings.index.get(q.type)];
   const weeks = investment.buildWeeks(investment.crewPerUnit(row));
   const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
@@ -159,6 +173,7 @@ export function fundState(ctx, n, nextMonth) {
     pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, want);
     F.statePaid[n] += want;
     bookSpend(world, n, LINE.STATE_WORKS, want);
+    bookSite(world, n, want);                               // "sites": paid first under a revenue cap (budget.capToRevenue)
   }
 }
 
@@ -193,6 +208,7 @@ export function runProjects(ctx) {
     if (world.states.nation[p.state] === p.nation) {
       const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid);
+      bookSite(world, p.nation, paid);
       ensureState(world).statePaid[p.nation] += paid;
       p.weeks -= 1;
     } else p.weeks = 0;                                     // the state changed hands: the works stop

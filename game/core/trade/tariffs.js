@@ -3,7 +3,7 @@
 // Every cross-border payment goes through payAcross: it converts at the fixed rate, takes the 0.5% fee and books the
 // gold that moves between nations (nations.goldNet), so the 'money-gold' and 'money-nation' checks hold.
 
-import { pay, cashCell, HOLDER, householdNation, noteTreasuryOut, REDEEM_PURPOSE } from '../money.js';
+import { pay, addCash, cashCheck, HOLDER, householdNation, noteTreasuryOut, REDEEM_PURPOSE } from '../money.js';
 import { HOOKS } from '../hooks.js';
 import { shipMetal } from '../finance/currency.js';
 
@@ -168,9 +168,9 @@ export function payAcross(ctx, fromType, fromId, toType, toId, amountFrom, purpo
   const r = fxRate(world, pn, qn);
   const fee = FX_FEE * amountFrom;                 // payer currency
   const got = (1 - FX_FEE) * amountFrom * r;       // payee currency
-  const a = cashCell(world, fromType, fromId), b = cashCell(world, toType, toId);
-  a.obj[a.key] -= amountFrom;
-  b.obj[b.key] += got;
+  cashCheck(world, toType);   // (P10 speed-cold: the cells are written directly, as money.pay does)
+  addCash(world, fromType, fromId, -amountFrom);
+  addCash(world, toType, toId, got);
   const gn = world.nations.goldNet;
   const fin = world.fin ? world : null;            // Phase 3 (finance on): deposits, cross flows and metal (CONTRACTS s.4.3)
   const nN = world.dims.nNations;

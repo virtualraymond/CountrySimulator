@@ -23,7 +23,7 @@ export function postBuys(ctx, book, s, g) {
     if (o.state !== sid || o.good !== gid) continue;
     const n = tables.nations.index.get(o.nation);
     if (n === undefined) continue;
-    book.addBuy({ type: HOLDER.TREASURY, id: n, qty: o.qtyWeek, bid: STORE_BID, cls: CLS.STORE });
+    book.addBuyAt(HOLDER.TREASURY, n, o.qtyWeek, STORE_BID, CLS.STORE, -1, -1, -1);
   }
 }
 

@@ -9,9 +9,11 @@
 // gaps.worksNudge). The plan fields stay as before.
 // Owner decision (c) of 16 Dec 2026: the AI's state building projects follow the private investment rules (owner rules
 // 1-2): only candidates the owners' pool could build are shortlisted (investment.placeHold: the type's return in the
-// nation above the hurdle, its good sells where it has buildings, a new line only where the state imports the good;
-// investment.staffCap: free workers for at least MIN_SIZE). The nudges still read every candidate (they steer private
-// investment, which applies the rules itself).
+// nation above the hurdle, the state's own return at least the hurdle, no mothballed levels of the type waiting there,
+// room under the level limit, a new line only where the state imports the good; investment.staffCap: free workers for
+// at least MIN_SIZE; owner answers of 16 Dec 2026 to the investment audit). A queued item is checked again when it
+// starts (investment.queuedCheck, M8). The nudges still read every candidate (they steer private investment, which
+// applies the rules itself).
 
 import { candidates, placeHold, staffCap, INVEST } from '../finance/investment.js';
 import { baseOf } from '../state.js';

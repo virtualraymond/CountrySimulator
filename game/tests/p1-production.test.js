@@ -95,46 +95,18 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   assert.equal(P.recipeOf(tables, { type: 'nosuch', method: null }).outputs.length, 0);
 });
 
-test('plan: glut rule makes sales plus a share of the gap to 2 weeks of sales held; reasons on moves of 0.05 or more', async () => {
+// Market audit (owner answer of 16 Dec 2026, reference oversupply rule): no glut output cut; was the glut rule test.
+test('plan: reference rule, every private building plans a full run whatever its sales and stock; no glut reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a0:farm'), bd = world.buildings[b];
   const full = bd.capacity * tables.buildings.rows[tables.buildings.index.get('farm')].outPerJobWeek * 1.4; // farmYield 1.4
-  // planRun: no history -> assume full output sells; held 2 weeks of sales -> make the sales.
-  assert.equal(P.planRun(100, null, 0), 1);
-  close(P.planRun(100, 50, 100), 0.5);
-  assert.equal(P.planRun(100, 50, 0), 1);                       // nothing held: short, not glutted -> full run
-  close(P.planRun(100, 50, 25), 0.6875 + 0.3125 * 0.5);          // half-way to the low mark: half-way up to 1
-  assert.equal(P.planRun(100, 0, 0), 1);                         // no sales and no stock: an idle building restarts
-  assert.equal(P.planRun(100, 0, 500), 0);
-  assert.equal(P.planRun(0, 10, 0), 1);
   P.beginWeek(ctx); P.plan(ctx);
   assert.equal(bd.run, 1); assert.equal(reasons.length, 0);
-  bd.sales = 0.5 * full;                                         // sells half its full output
-  stocks.addHeld(world, tables, bd, G('grain'), 2 * bd.sales);  // and holds 2 weeks of sales
+  bd.sales = 0.1 * full;                                         // sells a tenth of its full output
+  stocks.addHeld(world, tables, bd, G('grain'), 20 * bd.sales);  // and holds 20 weeks of sales
   P.plan(ctx);
-  close(bd.run, 0.5);
-  assert.equal(reasons.length, 1);
-  assert.deepEqual({ ...reasons[0], because: undefined }, {
-    kind: 'produce', actor: { type: 'building', id: 't5_a0:farm' }, act: 'cut', target: { type: 'good', id: 'grain' },
-    amount: bd.run, because: undefined,
-  });
-  close(reasons[0].because[0].value, 2);
-  // Small moves are not recorded, but they add up against the last recorded run.
-  stocks.addHeld(world, tables, bd, G('grain'), 0.12 * full);   // run 0.47: moved 0.03
-  P.plan(ctx);
-  assert.equal(reasons.length, 1);
-  stocks.addHeld(world, tables, bd, G('grain'), 0.12 * full);   // run 0.44: 0.06 below the recorded 0.5
-  P.plan(ctx);
-  assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'cut');
-  stocks.takeHeld(world, tables, bd, G('grain'), stocks.heldOf(tables, bd, G('grain')));
-  bd.sales = full;
-  P.plan(ctx);
-  assert.equal(bd.run, 1); assert.equal(reasons.at(-1).act, 'raise');
-  // A harvest cut (mods.output) lowers full output, so the same sales need a higher run.
-  world.mods.output[at(world, bd.state, G('grain'))] = 0.6;
-  bd.sales = 0.5 * full; stocks.addHeld(world, tables, bd, G('grain'), 2 * bd.sales);
-  P.plan(ctx);
-  close(bd.run, 0.5 / 0.6);
+  assert.equal(bd.run, 1);
+  assert.equal(reasons.filter((r) => r.kind === 'produce' && (r.act === 'cut' || r.act === 'raise')).length, 0);
   // Service-only buildings (wagons) always run at 1.
   assert.equal(world.buildings[bi('t5_a0:wagons')].run, 1);
 });

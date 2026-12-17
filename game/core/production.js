@@ -13,7 +13,7 @@ import { HOLDER, pay } from './money.js';
 import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
 import { CLS } from './market/rationing.js';
-import { at, listServices } from './state.js';
+import { at, listServices, mothCap } from './state.js';
 import * as households from './households.js';
 import * as firms from './finance/firms.js';
 import { HOOKS, INCOME } from './hooks.js';
@@ -37,18 +37,18 @@ export function isWorks(row) {
   return (row.group === 'Transport' && row.id !== 'wagonyard') || row.public === true;
 }
 /**
- * Glut cut (PROVISIONAL, tune in build; markets.md s.1.3 "producers holding stock cut output"). A building
- * plans to make what it sells, plus or minus closing the gap between its held stock and a target of
- * TARGET_WEEKS weeks of sales over CLOSE_WEEKS weeks: want = sales + (TARGET_WEEKS x sales - held) / CLOSE_WEEKS,
- * r = want / full-run output, clamped 0..1. Below LOW_SHARE of the target stock the run ramps up to 1 at
- * no stock held: a building that sells all it offers is short, not glutted, and its sales only show what it
- * could make (without the ramp an input-starved mill would cut its own orders week after week, and an idle
- * building with nothing held would never restart). Sales are an average of recent weeks (SALES_EMA per week).
- * Why this shape: the steady held stock is then a fixed number of weeks of sales whatever the capacity, so a
- * glutted market settles at a fixed price while idle capacity slowly decays (a cut keyed to weeks of capacity
- * output let the price drift for decades as capacity decayed: Phase 1 settle check).
+ * Oversupply: the REFERENCE RULE (owner answer of 16 Dec 2026 to the market audit's Q1 and the firms audit's Q1;
+ * replaces the glut cut of markets.md s.1.3 and the service glut rule of answer F). There is no glut output cut:
+ * every building (goods and services) plans to run all its open levels (run 1, capped only by its budget line and its
+ * mothballed levels) and offers all it makes; the price falls with over-capacity (the state price rule reads the whole
+ * offer), and profits, wages and jobs fall instead through the labour rules. A building keeps no working stock: what it
+ * offers in a week and does not sell is lost that week (lostUnsold: flows.used and the visible flows.spoiled line,
+ * acct.unsold), as the reference game's unsold output; older held stock (start tables, saves, goods withheld by
+ * HOOKS.offerMult) is still offered back by stocks.offerQty's share, so it drains. SALES_EMA: weight of this week in
+ * building.sales (average weekly sales of the main output; a statistic: the warm-up freezes it, the reason records'
+ * held_weeks read it).
  */
-export const GLUT = Object.freeze({ TARGET_WEEKS: 2, CLOSE_WEEKS: 4, LOW_SHARE: 0.5, SALES_EMA: 0.25 });
+export const GLUT = Object.freeze({ SALES_EMA: 0.25 });
 /** Payout buffer (PROVISIONAL): a building keeps 4 weeks of its costs as working cash. */
 export const BUFFER_WEEKS = 4;
 /** Local carting (markets.md s.1.2): 0.1 x bulk haulage units per unit sold, halved with a railway in the state. */
@@ -199,7 +199,7 @@ export function compileRecipes(tables) {
       });
     }
   });
-  out = { byId, list };
+  out = { byId, list, byType: new Map() };   // byType: recipeOf's fallback per type (filled on use)
   recipeCache.set(tables, out);
   return out;
 }
@@ -210,11 +210,17 @@ export function compileRecipes(tables) {
  * still sells and spoils, so a save from older tables keeps its stock ledger whole).
  */
 export function recipeOf(tables, building) {
-  const { byId, list } = compileRecipes(tables);
-  return byId.get(building.method ?? `${building.type}#default`)
-    ?? byId.get(`${building.type}#default`)
-    ?? list.find((r) => r.type === building.type)
-    ?? EMPTY(building.type);
+  const rc = compileRecipes(tables), m = building.method;
+  // P10 speed-cold (the same recipe): a named method is looked up as before; the fallback for a type ('<type>#default',
+  // else the type's first method) is found once per type and kept (no '<type>#default' string per call). EMPTY is
+  // not kept (a fresh frozen record per call, as before).
+  if (m != null) { const r = rc.byId.get(m); if (r !== undefined) return r; }
+  let r = rc.byType.get(building.type);
+  if (r === undefined) {
+    r = rc.byId.get(`${building.type}#default`) ?? rc.list.find((x) => x.type === building.type) ?? null;
+    rc.byType.set(building.type, r);
+  }
+  return r ?? EMPTY(building.type);
 }
 
 /**
@@ -260,59 +266,44 @@ export function beginWeek(ctx) {
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
+    else a.unsold = 0;                           // reference oversupply rule: goods offered and not sold this week (lost)
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
   prep(ctx);
 }
 
-/** The first output that is a good (its held stock drives the glut cut), else null. */
+/** The first output that is a good (the main output: building.sales and the held_weeks reason), else null. */
 const mainOutput = (r) => r.outputs.find((o) => o.item.kind === 'good') ?? null;
 
-/**
- * planRun(full, sales, held) -> run rate 0..1 (GLUT rule above). full = output at run 1 this week;
- * sales = average weekly sales of the main output (null before the first week: assume full output sells).
- */
-export function planRun(full, sales, held) {
-  if (!(full > 0)) return 1;
-  const S = sales ?? full;
-  const target = GLUT.TARGET_WEEKS * S;
-  const r = Math.min(1, Math.max(0, (S + (target - held) / GLUT.CLOSE_WEEKS) / full));
-  const low = GLUT.LOW_SHARE * target;
-  if (held >= low && !(held <= 0)) return r;              // enough stock held: the glut rule decides
-  const frac = low > 0 ? Math.max(0, held) / low : 0;     // 0 with nothing held .. 1 at the low mark
-  return r + (1 - r) * (1 - frac);
-}
+/** The first output of a building with no good output when it is a service (a carrier, a shop), else null. */
+export const mainService = (r) => (r.outputs.length && r.outputs[0].item.kind === 'service' && !mainOutput(r) ? r.outputs[0] : null);
 
 /**
- * plan(ctx): for each building (dense order) set building.run by the GLUT rule from its held stock and average
- * sales of its main output: full = capacity x perCap x mods.output[s,g] (x yield); run = planRun(full, sales, held).
- * Buildings with no good output (services only, public buildings) run at 1. Reason when run has moved by
- * >= 0.05 since the last recorded run (building.runNoted; CONTRACTS.md s.6), so slow drifts are recorded too.
- * because: held_weeks = held / average weekly sales. No random draws.
+ * plan(ctx): for each building (dense order) set building.run, the share of its capacity it plans to run this week.
+ * Reference oversupply rule (owner answer of 16 Dec 2026; GLUT above): no glut cut, so every private building, goods
+ * and services, runs 1; public buildings run at their line's level (HOOKS.runCap, P5-budget R11); mothballed levels
+ * (owner answer E) run 0: run <= open capacity ÷ capacity; mothballed whole, closed: 0; plots 1. Labour then sets the
+ * staffed run (labour.needs keeps this plan as runPlan). Reason when run has moved by >= 0.05 since the last recorded
+ * run (building.runNoted; CONTRACTS.md s.6), because: held_weeks = held / average weekly sales. No random draws.
  */
 export function plan(ctx) {
   const { world, tables } = ctx;
   const { recipes } = prep(ctx);
   const B = world.buildings;
-  const nG = world.dims.nGoods;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b], r = recipes[b], main = mainOutput(r);
     if (bd.mothballed || bd.closed) { bd.run = 0; continue; } // Phase 3 firms: mothballed / scrapped stay idle
     if (bd.plot) { bd.run = bd.capacity > 0 ? 1 : 0; continue; } // plots run 1 (P4-labour s.3)
     let run = 1, hw = 0;
     const cap = HOOKS.runCap(world, b);              // P5-budget line caps (1 = none)
-    // P5-budget (R11): a public row runs at min(1, its line's level) through runCap, with no glut rule
-    if (main && tables.buildings?.rows[r.typeIdx]?.public !== true) {
-      const g = main.item.idx;
-      const held = stocks.heldOf(tables, bd, g);
-      let full = bd.capacity * main.perCap * world.mods.output[bd.state * nG + g];
-      if (r.yieldApplies) full *= yieldOf(world, tables, bd.state);
-      const S = bd.sales ?? full;
+    if (main) {                                      // held_weeks: the reason's measure only (no cut)
+      const held = stocks.heldOf(tables, bd, main.item.idx), S = bd.sales ?? 0;
       hw = held > 0 ? (S > 0 ? held / S : 1e9) : 0;
-      run = planRun(full, bd.sales ?? null, held);
     }
     if (cap < run) run = Math.max(0, cap);
+    // owner answer E (16 Dec 2026): mothballed levels run 0 (run is a share of the whole capacity)
+    if (bd.moth > 0) { const mo = mothCap(bd); if (mo > 0) run = Math.min(run, (bd.capacity - mo) / bd.capacity); }
     const noted = bd.runNoted ?? 1;
     if (Math.abs(run - noted) >= RUN_NOTE) {
       const rec = {
@@ -343,6 +334,8 @@ export function decay(ctx) {
     const bd = B[b];
     if (bd.plot) continue;
     const lost = bd.capacity * (1 - bd.run * (bd.upkeepFill ?? 1)) * recipes[b].decayWeek;
+    // owner answer E: mothballed levels are idle (run 0 on them), so they wear at the idle rate inside `lost`
+    if (bd.moth > 0) bd.moth = Math.max(0, bd.moth - bd.moth * recipes[b].decayWeek);
     if (lost > 0) { bd.capacity -= lost; bd.decayMonth += lost; }
     if (monthEnd && bd.decayMonth > 0) {
       ctx.reason({
@@ -441,7 +434,7 @@ export function postSells(ctx, book, s, g) {
     let offer = stocks.offerQty(heldBefore, made, ratio);
     const fm = HOOKS.offerMult(world, s, b);         // P5-politics: goods withheld stay held (conserved)
     if (fm !== 1) offer *= fm;
-    book.addSell({ type: HOLDER.BUILDING, id: b, qty: offer });
+    book.addSellAt(HOLDER.BUILDING, b, offer, -1);
   }
 }
 
@@ -514,7 +507,7 @@ export function postBuys(ctx, book, s, idx, isService) {
       : (v.out - v.inp) * running / qty;
     if (!(bid > 0)) bid = 0;
     if (tag >= 0) bd.inFill[tag] = 0;
-    book.addBuy({ type: HOLDER.BUILDING, id: b, qty, bid, cls: CLS.BUILDING, build: r.typeIdx, tag });
+    book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag);
   }
 }
 
@@ -529,8 +522,34 @@ export function postServiceSells(ctx, book, s, k) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
+    const q = o.perCap * bd.capacity * bd.run * f.factor;
     if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
-    book.addSell({ type: HOLDER.BUILDING, id: b, qty: o.perCap * bd.capacity * bd.run * f.factor });
+    book.addSellAt(HOLDER.BUILDING, b, q, -1);
+  }
+}
+
+/**
+ * loseUnsold(ctx, book): reference oversupply rule (GLUT above; owner answer of 16 Dec 2026). After a GOODS book of
+ * (state s, good g) has cleared and settled: every building that offered goods (postSells) and did not sell them
+ * all loses the rest this week: unsold = offer - sold (book sQty - sGot), at most what it still holds;
+ * stocks.takeHeld, flows.used and flows.spoiled at (s, g) += unsold (the visible sink), acct.unsold += unsold.
+ * Goods conserved (made = sold + lost + still held). Withheld goods (HOOKS.offerMult) were not offered: they stay.
+ * Services books: nothing (a service is never stored). Trade sectors' landed goods are not buildings' (kept).
+ */
+export function loseUnsold(ctx, book) {
+  if (book.isService) return;
+  const { world, tables } = ctx;
+  const s = book.state, g = book.item, i = at(world, s, g);
+  const { sType, sId, sQty, sGot } = book;
+  for (let j = 0; j < book.nSell; j++) {
+    if (sType[j] !== HOLDER.BUILDING) continue;
+    const bd = world.buildings[sId[j]];
+    const lost = Math.min(sQty[j] - sGot[j], stocks.heldOf(tables, bd, g));
+    if (!(lost > 0)) continue;
+    stocks.takeHeld(world, tables, bd, g, lost);
+    world.flows.used[i] += lost;
+    world.flows.spoiled[i] += lost;
+    bd.acct.unsold = (bd.acct.unsold ?? 0) + lost;
   }
 }
 
@@ -564,10 +583,13 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
  *   month end (fiscal): buildingTax, tax_b = what it paid; svc = Σ banks.serviceDue of the building's loans (0
  *   without finance); π_net = profit - svc - tax_b;
  *   avail = cash - svc < 0: the owners (treasury for a state-owned building) pay -avail in: a negative dividend
- *   (reference rule, owner Q2: no overdraft, arrears or default path for buildings; the pool may go below 0);
+ *   (reference rule, owner Q2); the owners' pool has a floor at 0 (firms.cover, firms audit Q4 (b): what they cannot
+ *   pay mothballs a level at once and leaves the loan service to arrears and the default path);
  *   else dividend = max((1 - k) x π_net if π_net > 0, avail - R*) clamped to [0, avail], k = the share that fills an
  *   empty reserve in 26 / 52 / 78 weeks at return 25% / 15% / 5% (profit ÷ costs), within 25-50% (reference).
  *   acct.dividend (negative = paid in by the owners), acct.retained = π_net - dividend, acct.svc = svc.
+ * Income-tax base (firms audit Q6 (a)): per nation, HOOKS.noteIncome(UPPER) once a week with the owners' dividends less
+ * the covers they paid in, floor 0.
  * Reasons: 'finance' reserve_low / reserve_full on the reserve share crossing 0.5 down / 1.0 up; 'cover' once a month
  * per building whose owners paid in that month. Alert 'owners-overdrawn' at month end for every nation below 0.
  */
@@ -575,13 +597,16 @@ export function settle(ctx) {
   const { world, tables } = ctx;
   const B = world.buildings;
   const monthEnd = !!ctx.date?.monthEnd;
+  // Owner answer of 16 Dec 2026 (firms audit Q6 (a)): the UPPER income-tax base is the owners' dividends net of the
+  // covers they paid in, per nation per week, floor 0 (noted once per nation after the loop)
+  const nN = world.dims.nNations, upDiv = new Float64Array(nN), upCover = new Float64Array(nN);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b], a = bd.acct;
     const n = world.states.nation[bd.state];
     if (bd.plot) { settlePlot(ctx, b); continue; }
     const costs = a.wages + a.inputs + a.upkeep;
     a.profit = a.revenue - costs;
-    // Average weekly sales of the main output (the glut rule in plan reads it next week).
+    // Average weekly sales of the main output (a statistic: the held_weeks reason, the warm-up's start tables).
     const sold = a.mainSold ?? 0;
     bd.sales = bd.sales == null ? sold : bd.sales + GLUT.SALES_EMA * (sold - bd.sales);
     if (bd.revE == null || bd.costE == null) { bd.revE = a.revenue; bd.costE = costs; }
@@ -604,6 +629,7 @@ export function settle(ctx) {
     if (avail < 0) {
       const amount = owned ? firms.cover(ctx, b, -avail) : -avail;
       if (!owned) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
+      if (own.type === HOLDER.OWNERS) upCover[own.id] += amount;
       div = -amount;
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + a.profit;
@@ -614,7 +640,7 @@ export function settle(ctx) {
       const c0 = bd.cash;
       if (div > 0) {
         pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
-        if (own.type === HOLDER.OWNERS) HOOKS.noteIncome(world, INCOME.UPPER, own.id, div);
+        if (own.type === HOLDER.OWNERS) upDiv[own.id] += div;
       }
       const W = world.labour?.wk;                     // P10 s.12.3 statistics for the 'employment' check and the keys
       if (W) {
@@ -637,6 +663,10 @@ export function settle(ctx) {
       });
       bd.coverMonth = 0; bd.lossMonth = 0;
     }
+  }
+  for (let k = 0; k < nN; k++) {
+    const base = upDiv[k] - upCover[k];
+    if (base > 0) HOOKS.noteIncome(world, INCOME.UPPER, k, base);
   }
   if (monthEnd) {
     const oc = world.nations.ownersCash;

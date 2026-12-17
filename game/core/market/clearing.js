@@ -8,7 +8,8 @@
 //              stores.postBuys (treasury standing orders)
 //              (Phase 2 traders, Phase 3 building sites and state stores post here too)
 //   4. clearBook   (pro rata; rationing.allocate when the price is at the ceiling and buy > sell)
-//   5. settleBook  (buyer pays seller at the posted price; goods leave held stock; buyers use them)
+//   5. settleBook  (buyer pays seller at the posted price; goods leave held stock; buyers use them);
+//      production.loseUnsold (reference oversupply rule: what a building offered and did not sell is lost)
 //   6. recordMarket (supply, demand, fill, hhFill)
 //   7. updatePrice (target from this week's buy / sell, half-way, snap to the band edge; band reasons)
 
@@ -36,10 +37,12 @@ export const PRICE = Object.freeze({
 
 /**
  * targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL, current = base) -> number
- * Both sides zero: no trade, target = current price. One side zero: floor (no buyers) or ceiling (no sellers).
+ * Both sides zero: no trade, target = base (owner answer of 16 Dec 2026 to the market audit's Q4, reference rule: an
+ * empty market drifts half-way back to base each week, nextPrice's step; `current` is no longer read). One side zero:
+ * floor (no buyers) or ceiling (no sellers).
  */
 export function targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL, current = base) {
-  if (buy <= 0 && sell <= 0) return current;
+  if (buy <= 0 && sell <= 0) return base;
   if (buy <= 0) return base * floorMult;
   if (sell <= 0) return base * ceilMult;
   const t = base * (1 + PRICE.K * (buy - sell) / Math.min(buy, sell));
@@ -90,6 +93,11 @@ export class Book {
   }
   /** addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) -> entry index. qty <= 0 is ignored (-1). */
   addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) {
+    return this.addBuyAt(type, id, qty, bid, cls, prof, build, tag);
+  }
+  /** addBuyAt(type, id, qty, bid, cls, prof, build, tag): addBuy with plain arguments (P10 speed-cold: the hot posters
+   *  make no entry object; every argument given, -1 where addBuy's default applies). */
+  addBuyAt(type, id, qty, bid, cls, prof, build, tag) {
     if (!(qty > 0)) return -1;
     if (this.nBuy === this.bQty.length) this._alloc(this.nBuy * 2, this.sQty.length);
     const i = this.nBuy++;
@@ -100,6 +108,10 @@ export class Book {
   }
   /** addSell({ type, id, qty, tag = -1 }) -> entry index. qty <= 0 is ignored (-1). */
   addSell({ type, id, qty, tag = -1 }) {
+    return this.addSellAt(type, id, qty, tag);
+  }
+  /** addSellAt(type, id, qty, tag): addSell with plain arguments (P10 speed-cold; tag -1 where addSell's default applies). */
+  addSellAt(type, id, qty, tag) {
     if (!(qty > 0)) return -1;
     if (this.nSell === this.sQty.length) this._alloc(this.bQty.length, this.nSell * 2);
     const j = this.nSell++;
@@ -272,7 +284,7 @@ export function settleBook(ctx, book, price) {
     if (bN !== sN) cost /= 1 - FX_FEE;                     // what the buyer really paid, in the book state's money
     if (bType[i] === HOLDER.BUILDING) production.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost);
     else if (bType[i] === HOLDER.HOUSEHOLDS) households.noteBuy(ctx, bId[i], g, bQty[i], got, cost);
-    else if (bType[i] === HOLDER.TRADER && book.isService) traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost, true);
+    else if (bType[i] === HOLDER.TRADER && book.isService) traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost, true, s);
   }
   for (let j = 0; j < nS; j++) {
     if (!(sGot[j] > 0)) continue;
@@ -338,16 +350,25 @@ export function bandOf(price, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CE
 }
 
 /**
- * stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState) -> void
- * Shared by goods (updatePrice) and services (services.js may call it with world.services and
- * target { type: 'service', id }). arrays = { price, lastPrice, band }.
+ * capCeil(base, cap) -> the ceiling multiple under a price cap: min(CEIL, cap ÷ base) (cap Infinity = CEIL).
+ * Market audit B10 (16 Dec 2026): a P5 price cap is the market's ceiling while it lasts, for the band (badge and
+ * reasons) and for clearBook's rationing by the Economic system law.
  */
-export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState) {
+export const capCeil = (base, cap) => (cap < base * PRICE.CEIL ? cap / base : PRICE.CEIL);
+
+/**
+ * stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState, cap = Infinity) -> void
+ * Shared by goods (updatePrice) and services (services.js may call it with world.services and
+ * target { type: 'service', id }). arrays = { price, lastPrice, band }. cap: the P5 price cap (HOOKS.priceCap): the
+ * new price is at most cap, and the band reads the capped ceiling (capCeil), so a capped market shows 'ceiling'.
+ */
+export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState, cap = Infinity) {
   const p = arrays.price[i];
   arrays.lastPrice[i] = p;
-  const next = nextPrice(p, targetPrice(base, buy, sell, floorMult, PRICE.CEIL, p), base, floorMult, PRICE.CEIL);
+  let next = nextPrice(p, targetPrice(base, buy, sell, floorMult, PRICE.CEIL, p), base, floorMult, PRICE.CEIL);
+  if (next > cap) next = cap;
   arrays.price[i] = next;
-  const band = bandOf(next, base, floorMult, PRICE.CEIL);
+  const band = bandOf(next, base, floorMult, capCeil(base, cap));
   if (band !== arrays.band[i]) {
     arrays.band[i] = band;
     ctx.reason({
@@ -364,9 +385,9 @@ export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, ac
 }
 
 /**
- * updatePrice(ctx, s, g): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply, ...)).
- * Sets markets.band (-1 floor, +1 ceiling, 0) and emits a reason when the band changes (CONTRACTS.md s.6).
- * Then price = min(price, HOOKS.priceCap(world, s, g)) (P5-politics price ceilings; Infinity = none).
+ * updatePrice(ctx, s, g): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply, ...)), at most
+ * HOOKS.priceCap(world, s, g) (P5-politics price ceilings; Infinity = none), applied before the band (market audit B10).
+ * Sets markets.band (-1 floor, +1 ceiling or at the cap, 0) and emits a reason when the band changes (CONTRACTS.md s.6).
  */
 export function updatePrice(ctx, s, g) {
   const { world, tables } = ctx;
@@ -374,9 +395,8 @@ export function updatePrice(ctx, s, g) {
   const row = tables.goods.rows[g];
   const m = world.markets;
   // P8-start s.8.4: the local base (goods base ÷ par0 of the state's nation) for target, clamp and floor
-  stepPrice(ctx, m, i, m.base ? m.base[i] : (row.basePrice ?? 1), m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s);
-  const cap = HOOKS.priceCap(world, s, g);
-  if (m.price[i] > cap) m.price[i] = cap;
+  stepPrice(ctx, m, i, m.base ? m.base[i] : (row.basePrice ?? 1), m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s,
+    HOOKS.priceCap(world, s, g));
 }
 
 /** clearGood(ctx, book, s, g): one state x good, steps 1-7 above. The order of calls is fixed here. */
@@ -392,8 +412,10 @@ export function clearGood(ctx, book, s, g) {
   traders.postBuys(ctx, book, s, g);           // 2.iv(b) route orders at their source state (Phase 2)
   if (world.fin) investment.postSiteBuys(ctx, book, s, g); // 2.iv(c) building sites' materials (Phase 3)
   const base = world.markets.base ? world.markets.base[i] : (ctx.tables.goods.rows[g].basePrice ?? 1); // P8 s.8.4 local base
-  clearBook(ctx, book, { price: world.markets.price[i], base });
+  // market audit B10: under a P5 price cap the cap is the ceiling, so a capped shortage is rationed by the law
+  clearBook(ctx, book, { price: world.markets.price[i], base, ceilMult: capCeil(base, HOOKS.priceCap(world, s, g)) });
   settleBook(ctx, book, world.markets.price[i]);
+  production.loseUnsold(ctx, book);            // reference oversupply rule: goods offered and not sold are lost
   recordMarket(world, book, s, g);
   updatePrice(ctx, s, g);
 }

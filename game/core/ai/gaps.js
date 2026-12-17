@@ -6,8 +6,8 @@
 //   stateBuild: the desk's best option passes its bar (1.2; 0.8 when the band is over / surplus or the works programme
 //     is on = surplus step 4 "fund the best Works project above 0.8"), the Economic system lets the state build it,
 //     the STATE_WORKS slider is above 0, the band is not short / freeze and n has nothing queued:
-//     state_build { state, type, size = projectSize(scale, R x hurdle, hurdle) } (P3 sizing with R as the return
-//     ratio; PROVISIONAL).
+//     state_build { state, type, size = investment.sizeOf (the private rule on the return; audit M8) } (rail lines:
+//     projectSize(scale, R x hurdle, hurdle) with R as the return ratio; PROVISIONAL).
 //   nudge subsidy: a type on the archetype chain (build weight > 1) whose return is under the hurdle by at most 3 points
 //     and whose site inputs or good are short (shortage signal > 0), cost 5% x its private buildings' weekly revenue
 //     <= 5% of S (tbl-ai 3.5): nudge { subsidy, type, rate 0.05 } for 260 weeks (PROVISIONAL rate and length).
@@ -18,7 +18,7 @@
 //   is highest and at least own bond rate + 1 point, relations >= 0, while it is short (fiscal/abroad.js rules):
 //   amount = min(cash - hi, 25% of treasury - already owed by it). lend_abroad { to, amount }.
 
-import { projectSize, staffCap, INVEST } from '../finance/investment.js';
+import { projectSize, sizeOf, staffCap, INVEST } from '../finance/investment.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
@@ -43,7 +43,9 @@ export function worksStateBuild(ctx, n, best, bar) {
   if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
   if ((F.queue ?? []).some((q) => q.nation === n)) return false;
   const c = best.c, u = c.perUnit;
-  let size = Math.max(0.5, projectSize(c.scale, best.R * u.hurdle, u.hurdle));
+  // investment audit M8 (a), 16 Dec 2026: sized by the private rule on the return (investment.sizeOf: projectSize(scale,
+  // ret, hurdle), at least MIN_SIZE, a new line at most its import gap, under the level limit); was the benefit ratio R
+  let size = c.leg !== undefined ? Math.max(0.5, projectSize(c.scale, best.R * u.hurdle, u.hurdle)) : sizeOf(c);
   const args = { state: ctx.tables.states.rows[c.state].id, type: c.type, size };
   if (c.leg !== undefined) {   // P10 rail lines: the candidate's leg; state_build counts track levels
     args.leg = ctx.tables.legs.rows[c.leg].id;

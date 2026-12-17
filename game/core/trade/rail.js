@@ -8,6 +8,7 @@
 import { legGraph, legTerrain, MODE_FACTOR, CAPACITY } from './legs.js';
 import { recipeOf } from '../production.js';
 import { serviceIndex } from '../services.js';
+import { openCap } from '../state.js';
 
 export const RAIL_TYPE = 'railway';
 export const RAIL_SERVICE = 'railfreight';
@@ -119,8 +120,10 @@ export function railNet(world, tables) {
   for (const i of c.idx) {
     const b = B[i];
     if (b.type !== RAIL_TYPE) { netCache.delete(world); return railNet(world, tables); }
-    if (b.closed || !(b.capacity > 0)) continue;
-    out[b.state] += b.capacity * railOut(tables, b);
+    // market audit T8 (16 Dec 2026): mothballed levels (and a railway mothballed whole) carry nothing
+    const open = b.closed ? 0 : openCap(b);
+    if (!(open > 0)) continue;
+    out[b.state] += open * railOut(tables, b);
   }
   if (c.res && c.ver === L.railVer && c.own === L.railOwn && sameVals(c.lv, L.railLevels) && sameVals(c.pass, L.passBuilt)
     && sameVals(c.res.out, out)) return c.res;

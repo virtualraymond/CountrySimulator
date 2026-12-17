@@ -97,8 +97,10 @@ test('decide (P10 s.5.3, owner Q3 bands): cut at rho >= 1.2, lay off at rho <= 0
   };
   let r = run({ margin: 0.05, rho: 1.25, reserve: 0.2 });
   near(r.bd.wage, 0.9 * r.w0); assert.equal(r.bd.cool, 4); near(r.bd.emp[0], r.E0);
-  r = run({ margin: 0.05, rho: 0.6, reserve: 0.2 });
+  r = run({ margin: -0.05, rho: 0.6, reserve: 0.2 });                   // a real loss (owner answer M2): lay off 5%
   near(r.bd.wage, r.w0); near(r.bd.emp[0], 0.95 * r.E0); assert.equal(r.bd.hireWait, 4);
+  r = run({ margin: 0.05, rho: 0.6, reserve: 0.2 });                    // M2: margin 0-10% is no loss: neither
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0); assert.equal(r.bd.cool, 0);
   r = run({ margin: 0.05, rho: 1.0, reserve: 0.2 });
   near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0); assert.equal(r.bd.cool, 0);
   r = run({ margin: -0.05, rho: 0.6, reserve: 0.6 });                    // ride out on the reserve

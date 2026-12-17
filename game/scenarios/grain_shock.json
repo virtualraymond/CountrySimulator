@@ -1,6 +1,6 @@
 {
   "finance": false,
-  "about": "Grain output in t5_b4 (a capital short of grain) cut 40% from week 8 for 16 weeks. Spec (markets.md s.1-2): price rises every week for the first 4 shock weeks, heads for the 1.75x ceiling, and is back within 10% of its pre-shock level 26 weeks after output returns (week 49). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone.",
+  "about": "Grain output in t5_b4 (a capital short of grain) cut 40% from week 8 for 16 weeks. Spec (markets.md s.1-2): price rises every week for the first 4 shock weeks, heads for the 1.75x ceiling, and is back within 10% of its pre-shock level 26 weeks after output returns (week 49). Phase 1 check: trade sectors start with no money (their 10% goes back to the owners, so money is as in Phase 1), so no trade runs (R4 rule 6) and each state market clears alone. Market audit T7 (16 Dec 2026): owners now top a trade sector up to its start cash, so its start cash is set to 0 too (no trade sector money, no top-up).",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -15,7 +15,9 @@
     ],
     "set": {
       "trade.cash[t5_a]": 0,
+      "trade.startCash[t5_a]": 0,
       "trade.cash[t5_b]": 0,
+      "trade.startCash[t5_b]": 0,
       "nations.ownersCash[t5_a]": 400000,
       "nations.ownersCash[t5_b]": 400000
     }

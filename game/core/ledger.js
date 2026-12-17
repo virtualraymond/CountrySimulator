@@ -90,10 +90,14 @@ export const stockOwnership = {
     const { qty, store } = world.stocks;
     const nG = world.dims.nGoods;
     const owned = Float64Array.from(store);
+    // (P10 speed-cold: for-in walks the same own keys in the same order as Object.entries, without a pair array per
+    // building; held is a plain record, so nothing inherited is enumerable)
+    const gIdx = tables.goods.index;
     for (const b of world.buildings) {
-      for (const [gid, q] of Object.entries(b.held)) {
-        const g = tables.goods.index.get(gid);
-        if (g !== undefined) owned[b.state * nG + g] += q;
+      const held = b.held;
+      for (const gid in held) {
+        const g = gIdx.get(gid);
+        if (g !== undefined) owned[b.state * nG + g] += held[gid];
       }
     }
     const trade = world.trade;
