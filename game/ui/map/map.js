@@ -360,7 +360,8 @@ const nationShort = (n) => { const id = C?.store?.static?.ids?.nations?.[n]; ret
 /** flagHtml(n) -> the nation's painted flag (art id fl-<nation>) when it exists, else a swatch in its colour. */
 function flagHtml(n) {
   const id = C?.store?.static?.ids?.nations?.[n];
-  if (id && iconTier(`fl-${id}-flat`) === 'art') return `<span class="fl">${icon(`fl-${id}-flat`, { size: 20, label: nationShort(n) })}</span>`;
+  const fid = iconTier(`fl-${id}-flat`) === 'art' ? `fl-${id}-flat` : `fl-${id}`;   // flat flag for small chips, else the cloth one
+  if (id && iconTier(fid) === 'art') return `<span class="fl">${icon(fid, { size: 20, label: nationShort(n) })}</span>`;
   const col = C?.store?.static?.nationColour?.[n] ?? '#566';
   return `<span class="fl" style="background:${esc(col)}"></span>`;
 }
