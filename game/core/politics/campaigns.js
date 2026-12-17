@@ -64,7 +64,7 @@ export function odds(world, tables, n, lg, target, camp = null) {
   return { S, W, p, q, a, st };
 }
 
-/** weeklyCost(world, pin, n) -> c = 0.012 x weekOutput x campaignCostMult (s.6.2). */
+/** weeklyCost(world, pin, n) -> c = CAMPAIGN.COST (0.006) x weekOutput x campaignCostMult (s.6.2). */
 export const weeklyCost = (world, pin, n) => CAMPAIGN.COST * pin.weekOutput[n] * world.politics.campaignCostMult[n];
 
 /** newCampaign(world, n, lg, target, extra) -> the record (s.2); lg is a law-group index or 'tax:<id>'. */

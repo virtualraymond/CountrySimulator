@@ -19,12 +19,15 @@ import { recipeOf, recipeById, yieldOf, RETOOL_SHARE } from '../core/production.
 import { mixLock } from '../core/research/gates.js';
 import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures } from '../core/pm.js';
 import { wageWeek, linesOf, joblessOf } from '../core/labour/market.js';
-import { labourParams, KEEP } from '../core/labour/params.js';
+import { labourParams, KEEP, DEP } from '../core/labour/params.js';
 import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/state.js';
 import { levelOf } from '../core/finance/firms.js';
 import { RETOOL_WEEKS, METHOD_LOCK_WEEKS } from '../core/commands/index.js';
 import { TARIFF_LEVELS } from '../core/trade/tariffs.js';
-import { FISCAL } from '../core/fiscal/consts.js';
+import { FISCAL, TAX, N_TAX, LINE, N_LINE, LINE_IDS } from '../core/fiscal/consts.js';
+import { duesOf, eff as taxEff } from '../core/fiscal/taxes.js';
+import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
+import { BOND } from '../core/finance/bonds.js';
 import { unemp } from '../core/fiscal/budget.js';
 import { labourForce, solOf } from '../core/people.js';
 import { privateOf, lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
@@ -232,6 +235,44 @@ function methodCards(env, b) {
  * (Planned: the buy-out bill). Other groups: no lines (the law's effects text stands). Same imports / jobless assumed:
  * the lines say "before people react".
  */
+/** lawPreviewMore(env, w, t, n, lg, now, step, mine, out): the treasury lines of the groups beyond tariff, relief and Planned. */
+function lawPreviewMore(env, w, t, n, lg, now, step, mine, out) {
+  const id = LG_IDS[lg], F = w.fiscal, N = w.nations;
+  const wkOut = w.politics?.weekOutput?.[n] ?? (N.outputYear?.[n] ?? 0) / 52;
+  if (id === 'land_reform') {
+    // dues and rent the Landowners draw, and the land tax on them (17 Dec 2026), at this week's plot product and prices
+    const ids = ['serfdom', 'tenant_farmers', 'commercialized_agriculture', 'homesteading'];
+    const e = w.labour?.emancWeek?.[n] ?? -1, redeeming = (now === 0 && step > 0) || (e >= 0 && w.week - e < DEP.REDEEM_WEEKS);
+    const d1 = Math.min(DUES_CAP, (DEP.DUES[ids[step]] ?? 0) + (redeeming ? DEP.REDEEM : 0));
+    const dues = duesOf(w), landOn = F?.on?.[n * N_TAX + TAX.LAND] === 1, rate = landOn ? F.rate[n * N_TAX + TAX.LAND] : 0;
+    let D0 = 0, D1 = 0, T0 = 0, T1 = 0, known = true;
+    for (const s of mine) {
+      const d0 = landReformOf(w, t, s).dues;
+      if (!(dues[s] > 0)) continue;
+      if (!(d0 > 0)) { known = false; continue; }
+      const x1 = dues[s] * d1 / d0, k = rate * taxEff(w, n, s, TAX.LAND);
+      D0 += dues[s]; D1 += x1; T0 += k * dues[s]; T1 += k * x1;
+    }
+    if (D0 > 0 && known) {
+      out.lines.push({ icon: 'coin', tone: D1 < D0 ? 'warn' : 'info', text: `Dues and rent to the Landowners: ${Math.round(d1 * 100)}% of the plot product${redeeming && d1 > 0 ? ' (with the 20-year redemption)' : ''}`, value: D1, was: D0, unit: 'money_week', note: 'at this week\u2019s plot product and grain price, before people react' });
+      if (landOn && rate > 0) out.lines.push({ icon: 'tax', tone: T1 >= T0 ? 'pos' : 'neg', text: 'Land tax on those dues', value: T1, was: T0, unit: 'money_week', note: `at your ${Math.round(rate * 100)}% land tax`, delta: T1 - T0 });
+    } else if (d1 > 0 && !(D0 > 0)) {
+      out.lines.push({ icon: 'coin', tone: 'info', text: `Peasants would owe ${Math.round(d1 * 100)}% of the plot product to the Landowners; land tax falls on it`, unit: null });
+    }
+  } else if (id === 'press') {
+    const up = LAW.PRESS_UPKEEP * wkOut, u0 = now === 0 ? up : 0, u1 = step === 0 ? up : 0;
+    if (u0 !== u1) out.lines.push({ icon: 'treasury', tone: u1 > u0 ? 'neg' : 'pos', text: 'Press bureau upkeep', value: u1, was: u0, unit: 'money_week', note: 'paid to Professionals, outside the budget lines', delta: u0 - u1 });
+  } else if (id === 'monetary_standard') {
+    const prem = (k) => (k === 2 ? BOND.GOLD : k === 3 ? BOND.PAPER : 0), dp = prem(step) - prem(now), debt = N.debt?.[n] ?? 0;
+    if (dp !== 0) out.lines.push({ icon: 'treasury', tone: dp > 0 ? 'neg' : 'pos', text: `Bond premium ${dp > 0 ? '+' : '\u2212'}${Math.abs(dp * 100).toFixed(1)} points on new bonds`, value: debt * dp / 52, unit: debt > 0 ? 'money_week' : null, note: debt > 0 ? 'on today\u2019s debt once it is all refinanced' : 'you have no debt now', delta: debt > 0 ? -debt * dp / 52 : undefined });
+  } else if (id === 'public_spending' && F) {
+    const cap1 = FISCAL.CAP[step], cut = [];
+    for (let l = 0; l <= LINE.RELIEF; l++) if (F.level[n * N_LINE + l] > cap1 + 1e-9) cut.push(LINE_IDS[l]);
+    out.lines.push(cut.length ? { icon: 'treasury', tone: 'warn', text: `${cut.length} budget line${cut.length > 1 ? 's' : ''} above ${Math.round(cap1 * 100)}% would be cut to it (${cut.join(', ').replace(/_/g, ' ')})`, unit: null }
+      : { icon: 'treasury', tone: 'info', text: `Budget lines may run up to ${Math.round(cap1 * 100)}% of need`, unit: null });
+  }
+}
+
 function lawPreview(env, { group, step, nation } = {}) {
   const w = env.sim.world, t = env.sim.tables;
   const n = nation == null ? env.me : (typeof nation === 'number' ? nation : t.nations.index.get(nation));
@@ -256,18 +297,26 @@ function lawPreview(env, { group, step, nation } = {}) {
       }
     }
     if (base != null) {
-      out.lines.push({ icon: 'tax', tone: r1 > r0 ? 'pos' : 'neg', text: `Customs duty: ${Math.round(r1 * 100)}% instead of ${Math.round(r0 * 100)}%`, value: base * r1, was: base * r0, unit: 'money_week', note });
+      out.lines.push({ icon: 'tax', tone: r1 > r0 ? 'pos' : 'neg', text: `Customs duty: ${Math.round(r1 * 100)}% instead of ${Math.round(r0 * 100)}%`, value: base * r1, was: base * r0, unit: 'money_week', note, delta: base * (r1 - r0) });
       out.lines.push({ icon: 'trade', tone: r1 > r0 ? 'warn' : 'info', text: r1 > r0 ? 'Imports cost more at the border: dearer foreign goods, more room for your own makers' : 'Imports get cheaper at the border: cheaper foreign goods, more competition for your makers', unit: null });
     }
   } else if (LG_IDS[lg] === 'poor_relief') {
     const K = FISCAL.RELIEF_K, k0 = K[now] ?? 0, k1 = K[step] ?? 0;
     let base = 0, jl = 0;
     for (const s of mine) { const j = unemp(w, s) * Math.max(0, labourForce(w, s)); jl += j; base += (w.fiscal?.wf?.[s] ?? 0) * j; }
-    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people)`, value: base * k1, was: base * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react' });
+    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people)`, value: base * k1, was: base * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -base * (k1 - k0) });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
     let total = 0, count = 0;
     for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book ?? b.capacity; count++; }
-    out.lines.push({ icon: 'treasury', tone: 'neg', text: `Buy out ${count} private buildings at book value`, value: total, unit: 'money', perWeek: total / LAW.BUYOUT_WEEKS, note: `paid from the treasury over ${Math.round(LAW.BUYOUT_WEEKS / 52)} years` });
+    out.lines.push({ icon: 'treasury', tone: 'neg', text: `Buy out ${count} private buildings at book value`, value: total, unit: 'money', perWeek: total / LAW.BUYOUT_WEEKS, note: `paid from the treasury over ${Math.round(LAW.BUYOUT_WEEKS / 52)} years`, delta: -total / LAW.BUYOUT_WEEKS });
+  }
+  lawPreviewMore(env, w, t, n, lg, now, step, mine, out);
+  // V3 law tooltip: the net a week of the treasury lines, the enactment (same odds as the Enact dialog) and approval
+  const ds = out.lines.filter((x) => typeof x.delta === 'number' && Number.isFinite(x.delta));
+  out.net = ds.length ? ds.reduce((a, x) => a + x.delta, 0) : null;
+  if (n === (env.me ?? 0)) {
+    const o = campaignOdds(env, { lawGroup: LG_IDS[lg], step });
+    if (o) { out.enact = { W: o.W, p: o.p, q: o.q, cost: o.cost }; out.approval = o.gains; }
   }
   return out;
 }

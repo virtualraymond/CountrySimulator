@@ -7,6 +7,7 @@
 // one test per answer (hard credit limit and its default spell, revenue cap M5, reserves mean M6, Treasury desk M2,
 // central bank jobless). Tests changed by an answer say so in one line.
 import { test } from 'node:test';
+import { TAX_STANCE } from '../core/politics/consts.js';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
@@ -580,6 +581,10 @@ test('answer M2: surplus cuts the highest rate when no hated tax can be cut; the
 test('ANSWER N2 (b): the surplus order raises an underfunded line BEFORE it cuts the highest-rate tax; the cut comes once no line is short', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, n = A, d = dialsOf(w, T5, n), ai = w.ai;
   F.on.fill(0, n * N_TAX, n * N_TAX + N_TAX); F.on[n * N_TAX + TAX.HEAD] = 1; F.rate[n * N_TAX + TAX.HEAD] = 0.30;   // no hated tax open
+  // 17 Dec 2026: the head tax has opponents now (TAX_STANCE head row); their clout 0 keeps it unhated for this check
+  const HS = TAX_STANCE[TAX.HEAD], nG = HS.length;
+  if (!w.politics) w.politics = { clout: Float64Array.from({ length: w.dims.nNations * nG }, () => 1 / nG) };
+  for (let g = 0; g < nG; g++) if (HS[g] < 0) w.politics.clout[n * nG + g] = 0;
   ai.override.spend = { [n]: 100 };
   w.nations.treasury[n] = 1e6; w.nations.debt[n] = 0;
   F.need.fill(0); F.need[n * N_LINE + LINE.RELIEF] = 50; F.level[n * N_LINE + LINE.RELIEF] = 0.5;   // relief underfunded

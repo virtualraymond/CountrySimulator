@@ -262,16 +262,33 @@ function supportBars(sp) {
 }
 
 /**
- * previewHtml(p) -> "In your economy now" lines of a step (worker detail lawpreview; priority 8): the number at this
- * step against the law in force, with the worker's caveat. Empty when the worker has no lines for the group.
+ * previewHtml(p, igs) -> the step's cost and benefit (worker detail lawpreview; V3 law tooltip): the treasury lines at this step
+ * against the law in force with the worker's caveat, the net a week, the enactment (weeks, cost a week, total; only for a
+ * step one away) and each Interest's approval change. Empty when the worker sent nothing.
  */
-export function previewHtml(p) {
-  if (!p?.lines?.length) return '';
+export function previewHtml(p, igs = []) {
+  const lines = p?.lines ?? [], en = p?.enact, gains = p?.approval;
+  const moved = gains ? igs.filter((r) => Math.abs(gains[r.id] ?? 0) >= 0.05) : [];
+  if (!lines.length && !en && !moved.length) return '';
   const fmt = (v, unit) => (typeof v !== 'number' || !Number.isFinite(v) ? '' : unit === 'money_week' ? `${money(v)} a week` : money(v));
-  return `<div class="lw-prev"><small>${icon('gdp', { size: 12 })}In your economy now</small>${p.lines.map((x) => `<div class="lw-prev-l tn-${esc(x.tone ?? 'info')}">${icon(x.icon ?? 'info', { size: 13 })}<span>${esc(x.text)}`
+  const sgn = (v) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`;
+  // V3's law tooltip, in one block: the budget before people react, the enactment's price and time, who approves more or less
+  const net = typeof p?.net === 'number' && Number.isFinite(p.net) && Math.abs(p.net) >= 0.005
+    ? `<div class="lw-prev-l lw-prev-net tn-${p.net >= 0 ? 'pos' : 'neg'}">${icon('treasury', { size: 13 })}<span>Treasury: <b>${esc(sgn(p.net))} a week</b> <i>net of the lines above</i></span></div>` : '';
+  const enact = en && Number.isFinite(en.W) ? `<div class="lw-prev-l">${icon('scales', { size: 13 })}<span>Enactment: about <b>${esc(String(Math.max(1, Math.round(en.W))))} weeks</b>`
+    + (Number.isFinite(en.cost) ? `, ${esc(money(en.cost))} a week (about <b>${esc(money(en.cost * en.W))}</b> in all)` : '')
+    + ` <i>${esc(`${pct(en.p ?? 0)} a week forward${en.q > 0 ? `, ${pct(en.q)} back` : ''}`)}</i></span></div>` : '';
+  const appr = moved.length ? `<div class="lw-prev-l">${icon('ig', { size: 13 })}<span>Approval: ${moved.map((r) => {
+    const v = gains[r.id], m = stanceMark(v), t = tone(m.kind, { sign: m.sign });
+    return `<span class="lw-dot ${t.cls}" title="${esc(`${r.name}: ${v > 0 ? '+' : ''}${v.toFixed(1)} approval from this law`)}">${igIcon(r)}<b>${esc(`${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}</b></span>`;
+  }).join(' ')}</span></div>` : '';
+  return `<div class="lw-prev"><small>${icon('gdp', { size: 12 })}Cost and benefit, in your economy now</small>${lines.map((x) => `<div class="lw-prev-l tn-${esc(x.tone ?? 'info')}">${icon(x.icon ?? 'info', { size: 13 })}<span>${esc(x.text)}`
     + (x.unit ? `: <b>${esc(fmt(x.value, x.unit))}</b>${typeof x.was === 'number' ? ` <s>(now ${esc(fmt(x.was, x.unit))})</s>` : ''}${typeof x.perWeek === 'number' ? ` (${esc(money(x.perWeek))} a week)` : ''}` : '')
-    + `${x.note ? ` <i>${esc(x.note)}</i>` : ''}</span></div>`).join('')}</div>`;
+    + `${x.note ? ` <i>${esc(x.note)}</i>` : ''}</span></div>`).join('')}${net}${enact}${appr}</div>`;
 }
+
+/** noEnact(p, can) -> p without its enactment line when the step cannot be campaigned for (one step at a time). */
+const noEnact = (p, can) => (p && !can ? { ...p, enact: null } : p);
 
 /** groupHtml(model, tables, lg, { me, previews }) -> one law group opened (V3 10.webp). */
 export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
@@ -300,7 +317,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
       + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
-      + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span><small class="lw-alt-e">${esc(st.effects)}</small>${on ? '' : previewHtml(previews?.get(`${g.id}:${k}`))}`
+      + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span><small class="lw-alt-e">${esc(st.effects)}</small>${on ? '' : previewHtml(noEnact(previews?.get(`${g.id}:${k}`), can), igs)}`
       + `<span class="lw-alt-ig">${igs.map((r) => { const m = stanceMark(st.stances?.[r.id]); return `<span class="lw-ist lw-${m.kind}" title="${esc(`${r.name}: ${m.word}`)}">${igMedal(r, 22)}<b>${m.sign}</b></span>`; }).join('')}</span></div>`
       + `${supportBars(supportOf(st, igs, model.voice))}</article>`;
   }).join('');

@@ -70,7 +70,8 @@ export const ORG_LAW = Object.freeze({
 
 export const APPROVAL = Object.freeze({
   MIN: -10, MAX: 10, LAW_CAP: 6, LAW_DIV: 6, CUSTOM_PER: 0.25, CUSTOM_CAP: 2, CUSTOM_WEEKS: 1040,
-  TAX_UNIT: 0.10, TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
+  // TAX_UNITS (17 Dec 2026): head tax in £ a head a year (£0.75 = one stance point), the other taxes as shares
+  TAX_UNIT: 0.10, TAX_UNITS: Object.freeze([0.75, 0.10, 0.10, 0.10, 0.10]), TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
   SLUMP_JOBLESS: 0.055, DEBT_FROM: 0.5, DEBT_STEP: 0.1, DEBT_CAP: 3,
   RW_MULT: 20, RW_MIN: -3, RW_MAX: 2, LG_JOBLESS_FROM: 0.06, LG_JOBLESS_MULT: 50, LG_JOBLESS_CAP: 3,
   PHASE_FADE: 26, ORBIT_SWAY: 60, ORBIT: -2,
@@ -78,7 +79,7 @@ export const APPROVAL = Object.freeze({
 });
 /** Tax stances (s.5.4) per tax head, land, consumption (duty), profit, income; by group. */
 export const TAX_STANCE = Object.freeze([
-  [0, 0, 0, 0, 0, 0],          // head
+  [0, 1, 0, -1, -2, -1],       // head (17 Dec 2026: a poll tax falls on the poor; Landowners prefer it to land tax)
   [1, -2, 0, 1, -1, 1],        // land
   [0, 0, 0, -1, -1, 0],        // consumption
   [-2, 0, -1, 1, 0, 1],        // profit
@@ -134,7 +135,8 @@ export const FX = Object.freeze({
   minWageBasket: [0, 0, 0, 1.2],
 });
 
-export const CAMPAIGN = Object.freeze({ COST: 0.012, W0: 26, WS: 14, HALF: 0.5, LEAD_PLEASED_W: 0.8, P0: 0.70, PS: 0.25,
+export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 2026 (was 0.012: one campaign cost more than a start nation's whole revenue)
+  W0: 26, WS: 14, HALF: 0.5, LEAD_PLEASED_W: 0.8, P0: 0.70, PS: 0.25,
   P_MIN: 0.35, P_MAX: 0.95, P_BOOST: 0.10, P_BOOST_CAP: 0.97, Q_FROM: -0.1, Q_MULT: 0.45, Q_MAX: 0.30, Q_ANGRY: 0.05,
   Q_ANGRY_CAP: 0.35, Q_ANGRY_CLOUT: 0.25, BACK: 0.6, PLEASED_M: 1.25, CONCEDE: 0.5, PROMISE_WEEKS: 520,
   BROKEN: -4, BROKEN_WEEKS: 260, PATRON_MULT: 10, PATRON_REF: -2, PATRON_WEEKS: 104, PATRON_UNREST: 2,

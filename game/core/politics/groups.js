@@ -232,7 +232,7 @@ export function computeApproval(ctx, pin, n) {
     parts[1] = Math.min(APPROVAL.CUSTOM_CAP, custom);
     // taxes (customs left out; stamp duty 0, R22)
     let tax = 0;
-    for (let t = 0; t < 5; t++) tax += clamp(TAX_STANCE[t][g] * pin.taxRate[n * 5 + t] / APPROVAL.TAX_UNIT, -APPROVAL.TAX_CAP, APPROVAL.TAX_CAP);
+    for (let t = 0; t < 5; t++) tax += clamp(TAX_STANCE[t][g] * pin.taxRate[n * 5 + t] / APPROVAL.TAX_UNITS[t], -APPROVAL.TAX_CAP, APPROVAL.TAX_CAP);
     parts[2] = tax;
     parts[3] = BUDGET_STANCE[g] * clamp((pin.spendRatio[n] - 1) / APPROVAL.BUDGET_UNIT, -APPROVAL.BUDGET_CAP, APPROVAL.BUDGET_CAP);
     // works programme and debt
