@@ -623,7 +623,7 @@ test('M4: home prospects = wage x employed share + plot income x plot share: plo
   assert.ok(flowOf(inputs(ctx, base, { t5_a0: 0.4 })) > ref * 1.5);
 });
 
-test('migration (cross-border): border 13 weeks, the destination\'s immigration factor (Passports 0.6); out-caps 1% a month, 6% a year', () => {
+test('migration (cross-border): border 13 weeks, the destination\'s immigration factor (Passports 0.6); monthly out-limit R_W x weeks x N x law factor', () => {
   const s0 = popSim({ 't5_a2:hands': [0, 1000, 0] });
   const ctx = ctxOf(s0, 3), w = s0.world, LW = landWeeks(w, T5), a2 = S('t5_a2'), b3 = S('t5_b3');
   const mc = moveCost(w, a2, b3, LW);
@@ -634,18 +634,19 @@ test('migration (cross-border): border 13 weeks, the destination\'s immigration 
   assert.equal(ex.length, 1); assert.equal(ex[0].t, b3);
   const gap = (par(b3) * 300) / (par(a2) * 100) - 1 - mc.weeks / 52;
   near(ex[0].xw, Math.min(1, POP.MIG_K * gap * POP.IMM_LAW[w.nations.immigration[w.states.nation[b3]]] * MF4) * 1000, 1e-9);
-  // caps: a huge gap moves everyone in the plan; run() moves at most 1% x mf of the state's people this month
+  // caps: a huge gap moves everyone in the plan; run() moves at most R_W x weeks x N x LAW_OUT of the state's people this month
   const big = migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW);
   const N = stateN(w, a2);
   migRun(ctx, big, MF4, ctx.date);
-  assert.ok(N - stateN(w, a2) <= POP.OUT_MONTH * MF4 * N + 1e-9);
-  near(N - stateN(w, a2), POP.OUT_MONTH * MF4 * N, 1e-9);
-  // the year cap: 6% already gone in the last 11 months -> nothing moves
-  const s1 = popSim({ 't5_a2:hands': [0, 1000, 0] }), c1 = ctxOf(s1, 3), w1 = s1.world;
-  const N1 = stateN(w1, a2);
-  for (let m = 1; m < 12; m++) w1.pop.outRing[a2 * 12 + m] = POP.OUT_YEAR * N1 / 11;
-  migRun(c1, migPlan(c1, inputs(c1, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, landWeeks(w1, T5)), MF4, c1.date);
-  near(stateN(w1, a2), N1);
+  const lawOut = POP.LAW_OUT[w.nations.movement[w.states.nation[a2]]];
+  const lim = POP.R_W * (MF4 * 52 / 12) * N * lawOut;
+  assert.ok(N - stateN(w, a2) <= lim + 1e-9);
+  near(N - stateN(w, a2), lim, 1e-9);
+  assert.ok(w.pop.outNoted[a2] < 1, 'capped tag set');
+  // memoryless: nothing about earlier months changes the limit (a second run next month moves the same share again)
+  const N2 = stateN(w, a2);
+  migRun(ctx, migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW), MF4, ctx.date);
+  near(N2 - stateN(w, a2), POP.R_W * (MF4 * 52 / 12) * N2 * lawOut, 1e-9);
 });
 
 void KEEP;

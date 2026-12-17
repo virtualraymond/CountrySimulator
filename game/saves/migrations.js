@@ -18,7 +18,30 @@
 //
 // The chain is run by migrate() for n = env.saveVersion .. SAVE_VERSION - 1.
 
+import { N_LINE } from '../core/fiscal/consts.js';
+
 export const SAVE_VERSION = 1;
+
+/**
+ * restrideLines(world) -> names re-strided. V3WAY-17DEC s.1: the budget has 13 lines (was 11). A save made with 11 has every
+ * nNations x 11 array one stride short; each is copied into the new stride, the two new lines at 0. Arrays already at the
+ * new length are left alone.
+ */
+export function restrideLines(world) {
+  const nN = world.dims?.nNations;
+  if (!(nN > 0)) return [];
+  const old = 11, done = [];
+  const fix = (obj, key, name) => {
+    const a = obj?.[key];
+    if (!ArrayBuffer.isView(a) || a.length !== nN * old || old === N_LINE) return;
+    const b = new a.constructor(nN * N_LINE);
+    for (let n = 0; n < nN; n++) for (let l = 0; l < old; l++) b[n * N_LINE + l] = a[n * old + l];
+    obj[key] = b; done.push(name);
+  };
+  fix(world.fiscal, 'level', 'fiscal.level'); fix(world.fiscal, 'need', 'fiscal.need'); fix(world.fiscal, 'spendTotal', 'fiscal.spendTotal');
+  fix(world.flows, 'spendWeek', 'flows.spendWeek');
+  return done;
+}
 
 /** MIGRATIONS[n]: (envelope at version n, tables) -> envelope at version n + 1. Empty at v2 release. */
 export const MIGRATIONS = Object.freeze([]);
@@ -89,7 +112,7 @@ export function fillMissing(world, fresh) {
     const [sec, k] = path.split('.');
     if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
   }
-  const filled = [];
+  const filled = restrideLines(world).map((x) => `restride:${x}`);
   for (const [sec, val] of Object.entries(fresh)) {
     if (val === undefined) continue;
     if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }

@@ -563,6 +563,7 @@ export function afterMarket(ctx) {
       // staple and could not buy the rest read 0% fed and went into famine)
       const eat = sc.eatG[G], qF = sc.stapleQ[G] + eat;
       H.foodFill[G] = qF > 0 ? Math.min(1, (sc.stapleGot[G] + eat) / qF) : 1;
+      if (H.fE) H.fE[G] += P10.FE_RATE * (H.foodFill[G] - H.fE[G]);   // V3WAY s.4: weekly fed share, 25% a week toward this week's fill
       if (!(heads > 0)) { H.level[G] = 0; H.realSpend[G] = 0; continue; }
       const act = sc.spent[G] + sc.Veat[G] + lab.svcPaid[G];
       H.level[G] = levelOf(act, sc.C.subarray(G * 4, G * 4 + 4));

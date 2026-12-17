@@ -105,6 +105,7 @@ export const mustDefault = ({ serviceYear, revenueYear, paidWeek = true }) =>
 // ---------------------------------------------------------------- world state and stage functions
 
 const WEEKS_YEAR = 52;
+export const AVG_WEEKS = 13;     // V3WAY-17DEC s.3: a yearly figure = 52 x a 13-week average
 const OWNERS_SHARE_CAP = 0.15;          // owners' pool buys at most 15% of its cash a month (capital s.3.4 monthly commit)
 /** Default spell (owner answer K (a) and its details, 16 Dec 2026): left when debt <= SPELL_EXIT x the credit limit and treasury >= 0. */
 export const SPELL_EXIT = 0.9;
@@ -134,11 +135,12 @@ export function init(world, tables) {
   nat.outputYear = new Float64Array(nN);    // value added of the nation's buildings over the last 52 weeks (same)
   nat.premium = new Float64Array(nN).fill(riskPremium({ debt: 0, revenue: 0, output: 0 }).total);
   // contract additions (reports and memory, plain data):
-  nat.revRing = new Float64Array(nN * WEEKS_YEAR);
-  nat.outRing = new Float64Array(nN * WEEKS_YEAR);
-  nat.revSum = new Float64Array(nN);        // raw sums over the ring
-  nat.outSum = new Float64Array(nN);
-  nat.ringWeeks = 0;                        // weeks recorded (annualises the first year)
+  // V3WAY-17DEC s.3: a yearly figure is 52 x a 13-week average (xbar += (x - xbar) / 13), no ring. avgSet 0 = no week
+  // yet (the first week sets xbar = the week; a startNations outputWeek / revenueWeek sets it at the start).
+  nat.revAvg = new Float64Array(nN);        // 13-week average of the week's revenue
+  nat.outAvg = new Float64Array(nN);        // 13-week average of the week's value added
+  nat.avgSet = new Uint8Array(nN);
+  nat.ringWeeks = 0;                        // weeks recorded (the limit is known from week 1)
   nat.serviceYear = new Float64Array(nN);   // interest + principal falling due a year
   nat.taxCrisis = new Uint8Array(nN);       // above 0.8 x output (alert on change)
   nat.unpaid = new Uint8Array(nN);          // a week this month whose service could not be paid
@@ -148,6 +150,11 @@ export function init(world, tables) {
   ensureBook(world);
   for (const r of tables?.startNations?.rows ?? []) {
     const n = tables.nations.index.get(r.id);
+    if (n !== undefined && (r.outputWeek != null || r.revenueWeek != null)) {   // the freeze's weekly figures (tools/warmup.js)
+      nat.outAvg[n] = r.outputWeek ?? 0; nat.revAvg[n] = r.revenueWeek ?? 0;
+      nat.outputYear[n] = WEEKS_YEAR * nat.outAvg[n]; nat.revenueYear[n] = WEEKS_YEAR * nat.revAvg[n];
+      nat.avgSet[n] = 1;
+    }
     if (n === undefined || !(r.debt > 0)) continue;
     const term = BOND.KINDS['10y'], left = Math.min(term, Math.max(1, Math.round(r.debtWeeks ?? term)));
     const rate = r.debtRate > 0 ? r.debtRate : bondRate(banks.BANK.CONTINENT_RATE, BOND.BASE);
@@ -186,11 +193,12 @@ export function reservesMean(world, n) {
 /**
  * limitOf(world, n) -> nation n's hard credit limit now (owner answer K (a)): creditLimit(outputYear, 52-week mean of
  * the reserves). Infinity before the bond book has recorded a week of output (outputYear not known yet: a bond ordered
- * at the start or at week 0's 6.3b, before the first bonds.weekly, is not limited).
+ * at the start or at week 0's 6.3b, before the first bonds.weekly, is not limited). A start with outputWeek (the freeze)
+ * knows its output from week 0, so it is limited from then.
  */
 export function limitOf(world, n) {
   const nat = world.nations;
-  if (!(nat.ringWeeks > 0)) return Infinity;
+  if (!(nat.ringWeeks > 0) && !nat.avgSet?.[n]) return Infinity;
   return creditLimit(nat.outputYear[n], reservesMean(world, n));
 }
 
@@ -381,7 +389,8 @@ export function redeemEarly(ctx, n, R) {
 
 /**
  * recordWeek(world): this week's treasury revenue (Phase 3: tariff revenue, PROVISIONAL until taxes in Phase 5) and
- * value added (building revenue - inputs) into the 52-week rings; revenueYear / outputYear = sums x 52 / weeks seen.
+ * value added (building revenue - inputs); revenueYear / outputYear = 52 x a 13-week average (V3WAY-17DEC s.3): xbar
+ * moves 1/13 of the way to the week; the first week recorded sets it (no ramp). reservesMean keeps its own 52-week ring.
  */
 function recordWeek(world) {
   const nat = world.nations, nN = world.dims.nNations, slot = world.week % WEEKS_YEAR;
@@ -394,7 +403,6 @@ function recordWeek(world) {
   }
   nat.ringWeeks = Math.min(WEEKS_YEAR, nat.ringWeeks + 1);
   nat.resWeeks = Math.min(WEEKS_YEAR, nat.resWeeks + 1);
-  const scale = WEEKS_YEAR / nat.ringWeeks;
   const lw = world.fiscal ? world.flows.levyWeek : null;
   for (let n = 0; n < nN; n++) {
     const i = n * WEEKS_YEAR + slot;
@@ -404,11 +412,17 @@ function recordWeek(world) {
       rev = lw ? lw[n] : 0;                        // audit F5: stamp duties and licence fees count, as in the budget's tax ring
       for (let k = 0; k < N_TAX_SLOTS; k++) rev += tw[n * N_TAX_SLOTS + k];
     }
-    nat.revSum[n] += rev - nat.revRing[i]; nat.revRing[i] = rev;
-    nat.outSum[n] += out[n] - nat.outRing[i]; nat.outRing[i] = out[n];
     nat.resSum[n] += res[n] - nat.resRing[i]; nat.resRing[i] = res[n];
-    nat.revenueYear[n] = nat.revSum[n] * scale;
-    nat.outputYear[n] = nat.outSum[n] * scale;
+    if (nat.avgSet[n]) {
+      nat.revAvg[n] += (rev - nat.revAvg[n]) / AVG_WEEKS;
+      nat.outAvg[n] += (out[n] - nat.outAvg[n]) / AVG_WEEKS;
+    } else {   // first week (an old save seeds from its yearly figures)
+      nat.revAvg[n] = nat.revenueYear[n] > 0 ? nat.revenueYear[n] / WEEKS_YEAR : rev;
+      nat.outAvg[n] = nat.outputYear[n] > 0 ? nat.outputYear[n] / WEEKS_YEAR : out[n];
+      nat.avgSet[n] = 1;
+    }
+    nat.revenueYear[n] = WEEKS_YEAR * nat.revAvg[n];
+    nat.outputYear[n] = WEEKS_YEAR * nat.outAvg[n];
   }
 }
 

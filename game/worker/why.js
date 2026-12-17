@@ -131,7 +131,7 @@ function walkConf(env, n, out) {
       const parts = [
         { icon: 'coin', label: `Bank profits against their trend in ${nId}`, value: 100 * profitSurprise(B.profitRing.subarray(n * 36, n * 36 + 36)), ref: `explain:health:${nId}` },
         { icon: 'broken-bank', label: `Bad loans of the last 12 months in ${nId}`, value: -BANK.LOSS_WEIGHT * (B.loss12[n] ?? 0) / Math.max(nc, 1), ref: `explain:health:${nId}` },
-        { icon: 'ig', label: `Politics (moods, unrest) in ${nId}`, value: HOOKS.confAdd(w, n) || 0, ref: `explain:conf:${nId}` },
+        { icon: 'ig', label: `Politics (approvals, turmoil) in ${nId}`, value: HOOKS.confAdd(w, n) || 0, ref: `explain:conf:${nId}` },
       ].filter((p) => Number.isFinite(p.value) && p.value < 0).sort((a, b) => a.value - b.value);
       if (parts.length) {
         out.links.push({ week: w.week, icon: parts[0].icon, label: parts[0].label, value: parts[0].value, unit: 'qty', ref: parts[0].ref });
@@ -202,7 +202,7 @@ function walkUnrest(env, n, out, sFixed = -1) {
   let best = sFixed;
   if (best < 0) {
     const nId = t.nations.rows[n].id;
-    out.links.push({ week: w.week, icon: 'unrest', label: `unrest in ${nId}`, value: nationUnrest(w, pin, n), unit: 'qty', ref: `explain:unrest:${nId}` });
+    out.links.push({ week: w.week, icon: 'unrest', label: `turmoil in ${nId}`, value: nationUnrest(w, pin, n), unit: 'qty', ref: `explain:unrest:${nId}` });
     let bv = -1;
     for (let s = 0; s < w.dims.nStates; s++) {
       if (w.states.nation[s] !== n) continue;
@@ -212,10 +212,10 @@ function walkUnrest(env, n, out, sFixed = -1) {
   }
   if (best < 0) { out.stop = 'start'; return true; }
   const sId = t.states.rows[best].id;
-  out.links.push({ week: w.week, icon: 'unrest', label: `unrest in ${sId}`, value: P.unrest[best], unit: 'qty', ref: `explain:unrest:${sId}` });
+  out.links.push({ week: w.week, icon: 'unrest', label: `turmoil in ${sId}`, value: P.unrest[best], unit: 'qty', ref: `explain:unrest:${sId}` });
   const tp = targetParts(w, t, pin, best, breadFlags(w, t, pin)[best]);
-  const terms = [['Real wages below what people expect', 'coin', tp.Wg], ['Joblessness', 'worker', tp.J], ['Bread dear', 'grain', tp.B],
-    ['Angry interest groups', 'ig', tp.A], ['Events', 'scroll', tp.S]].filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
+  const terms = [['Real wages below what people expect', 'coin', tp.Wg], ['Unemployment', 'worker', tp.J], ['Bread dear', 'grain', tp.B],
+    ['Unhappy interest groups', 'ig', tp.A], ['Events', 'scroll', tp.S]].filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
   const sum = terms.reduce((a, x) => a + x[2], 0);
   if (terms.length) {
     out.links.push({ week: w.week, icon: terms[0][1], label: terms[0][0], value: terms[0][2], unit: 'qty', ref: `explain:unrest:${sId}` });
@@ -249,10 +249,10 @@ function walkAlert(env, a, out) {
       // night 3: these stopped at themselves; the jobless share and the state with the most jobless
       if (n < 0 || !w.households?.jobless) break;
       const nId = t.nations.rows[n].id;
-      out.links.push({ week: w.week, icon: 'worker', label: `jobless in ${nId}`, value: w.labour?.unemp?.[n] ?? a.amount ?? a.avg3 ?? null, unit: 'pct', ref: `explain:jobless:${nId}` });
+      out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${nId}`, value: w.labour?.unemp?.[n] ?? a.amount ?? a.avg3 ?? null, unit: 'pct', ref: `explain:jobless:${nId}` });
       let best = -1, bv = 0;
       for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n && w.households.jobless[s] > bv) { bv = w.households.jobless[s]; best = s; }
-      if (best >= 0) out.links.push({ week: w.week, icon: 'worker', label: `jobless in ${t.states.rows[best].id}`, value: bv, unit: 'heads', ref: `explain:jobless:${t.states.rows[best].id}` });
+      if (best >= 0) out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${t.states.rows[best].id}`, value: bv, unit: 'heads', ref: `explain:jobless:${t.states.rows[best].id}` });
       out.stop = 'start'; return out;
     }
     case 'famine': {
@@ -292,8 +292,8 @@ function walkAlert(env, a, out) {
       const s = a.state != null ? stateIdx(t, a.state) : -1;
       if (s < 0) break;
       const sId = t.states.rows[s].id;
-      out.links.push({ week: w.week, icon: 'plot', label: `On family plots in ${sId}: full`, value: w.households?.onPlotS?.[s] ?? null, unit: 'heads', ref: `explain:plots:${sId}` });
-      out.links.push({ week: w.week, icon: 'worker', label: `jobless in ${sId}`, value: w.households?.jobless?.[s] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
+      out.links.push({ week: w.week, icon: 'plot', label: `On subsistence farming in ${sId}: full`, value: w.households?.onPlotS?.[s] ?? null, unit: 'heads', ref: `explain:plots:${sId}` });
+      out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${sId}`, value: w.households?.jobless?.[s] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
       out.stop = 'start';
       return;
     }
@@ -305,7 +305,7 @@ function walkAlert(env, a, out) {
       const pS = t.professions?.rows?.findIndex((r) => r.id === 'servants') ?? -1, nP = t.professions?.rows?.length ?? 0;
       const wg = pS >= 0 ? w.labour?.wage?.[s * nP + pS] : null;
       out.links.push({ week: w.week, icon: 'coin', label: `servants' going wage in ${sId}`, value: wg ?? null, unit: wg != null ? 'money' : 'word', ref: `explain:wage:${sId}:servants` });
-      out.links.push({ week: w.week, icon: 'worker', label: `jobless in ${sId}`, value: w.households?.jobless?.[s] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
+      out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${sId}`, value: w.households?.jobless?.[s] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
       out.stop = 'event';
       return;
     }

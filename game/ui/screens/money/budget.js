@@ -23,8 +23,9 @@ export const TAX_SLOTS = Object.freeze([
 export const LINES = Object.freeze([
   ['admin', 'Administration', 'scroll'], ['education', 'Education', 'book'], ['health', 'Health', 'bandage'],
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
-  ['state_works', 'State works', 'building'], ['relief', 'Poor relief', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
-  ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll']]);
+  ['state_works', 'State works', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
+  ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
+  ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Export subsidies', 'push-arrow']]);
 
 /** M3 cash band: 13-26 weeks of spending x the archetype factor (P7 `cashBand`; test maps: granary_crown = 1). */
 export const CASH_BAND = Object.freeze({ LO: 13, HI: 26 });
@@ -269,7 +270,9 @@ export function spendControlsHtml(m, spend) {
     if (!(L > 0) && spend && spend[i] > 0.005) eff.text += `. This week's ${fmtMoney(spend[i])} paid the losses and debts of its state buildings, not their running`;
     return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">${esc(fmtPct(L))}</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td>
       <td><span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}</td><td><small class="tn tn-${eff.tone}">${esc(eff.text)}</small></td></tr>`;
-  }).join('');
+  }).join('')
+    // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
+    + LINES.slice(LINES.length - 2).map(([k, label, ic], j) => { const i = LINES.length - 2 + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">set by your trade orders</small></td><td></td></tr>`; }).join('');
   return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap"><table class="kt ctl-tab"><thead><tr><th>Line</th><th class="n">Level</th><th class="n">This week</th><th>Change (points)</th><th>What it does now</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + noteHtml('info', `100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)
     // night 3: core/fiscal/budget.js capToRevenue scales lines 0-7 at each month end to what the month's taxes plus the

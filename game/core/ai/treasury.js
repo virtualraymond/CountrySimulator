@@ -14,7 +14,8 @@ import { capOf } from '../fiscal/budget.js';
 import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS, CLOUT } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
-import { lendStep } from './gaps.js';
+import { tradeYear } from './trade.js';
+import { EXCEPTION, EXPORT_SUBSIDY } from '../trade/tariffs.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
 import { lawOpen } from '../politics/laws.js';
@@ -303,11 +304,17 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
     if (!done) done = offStep(ctx, n, view);                   // step 3d: an adopted tax still collecting at its floor off
     if (!done) done = licenceStep(ctx, n);                     // step 3e: a licence fee cancelled
     if (!done && !noTariff) done = tariffStep(ctx, n, view, cash, hi, direct); // step 3f (owner answer W2 (a); Q2 (b); Q7 (a): before loans abroad)
-    if (!done && lend) done = lendStep(ctx, n, cash - hi);     // step 5 (Phase 10)
+    // step 5 (loans abroad) was removed: no state-to-state loans (V3WAY-17DEC s.7); `lend` is kept as an ignored option
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
     // owner answer of 16 Dec 2026 (audit M2): the order stops once the gap at the CURRENT rates is closed (a year's
     // spending vs a year's taxes at today's rates), not when 13 weeks of cash are saved (that wound up 30% past balance)
+    // V3WAY-17DEC s.1: before the first tax rise, drop the costliest export-subsidy exception while guarantees + subsidies
+    // are over 10% of weekly revenue (the treasury desk never cancels a guarantee)
+    if (obligationStep(ctx, n)) ai.lastStep[n] = w;
+    else deficitTax();
+  }
+  function deficitTax() {
     const t = taxPick(view, 'raise');
     const gap = 52 * S - (revNow ?? nat.revenueYear?.[n] ?? 0);
     const pts = t >= 0 && view.base[t] > 0 && gap > 0 ? Math.min(DEFICIT_MAX_POINTS, Math.max(1, Math.ceil(100 * gap / view.base[t] / 4 - 1e-9))) : 1;
@@ -337,6 +344,39 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
       }
     }
   }
+}
+
+/**
+ * obligationStep(ctx, n) -> true when it dropped an export-subsidy exception (V3WAY-17DEC s.1). Export subsidy spend > 0 and
+ * (food guarantees + export subsidies, 4-week average need) > 10% of weekly revenue (revenueYear / 52): the costliest
+ * subsidise exception (10% of its good's exports) goes, by the player's own command (tariffException, kind null). Never a
+ * guarantee. Also notes, once a quarter, when the guarantee line alone is over 25% of weekly revenue.
+ */
+export const OBLIGATION_SHARE = 0.10, GUARANTEE_NOTE_SHARE = 0.25;
+export function obligationStep(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal, ai = world.ai;
+  const rev = (world.nations.revenueYear?.[n] ?? 0) / 52;
+  if (!F || !(rev > 0)) return false;
+  const guar = F.need[n * N_LINE + LINE.FOOD_GUARANTEE], sub = F.need[n * N_LINE + LINE.EXPORT_SUBSIDY];
+  if (guar > GUARANTEE_NOTE_SHARE * rev && world.week - ai.lastGuaranteeNote[n] >= QUARTER) {
+    ai.lastGuaranteeNote[n] = world.week;
+    aiReason(ctx, n, 'treasury', 'guarantee_cost', { amount: guar / rev,
+      because: [{ factor: 'guarantee_share', value: guar / rev }, { factor: 'guarantee_week', value: guar }, { factor: 'revenue_week', value: rev }] });
+  }
+  if (!(sub > 0) || !(guar + sub > OBLIGATION_SHARE * rev)) return false;
+  const id = tables.nations.rows[n].id;
+  let best = null, cost = -1;
+  for (const e of world.trade?.exceptions ?? []) {
+    if (e.nation !== id || e.kind !== EXCEPTION.SUBSIDISE) continue;
+    const g = tables.goods.index.get(e.good);
+    if (g === undefined) continue;
+    const c = EXPORT_SUBSIDY * tradeYear(world, n, g, 'out');
+    if (c > cost) { cost = c; best = e.good; }
+  }
+  if (best === null || !issue(ctx, n, 'tariffException', { good: best, kind: null })) return false;
+  aiReason(ctx, n, 'treasury', 'drop_subsidy', { target: { type: 'good', id: best }, amount: cost,
+    because: [{ factor: 'obligations_share', value: (guar + sub) / rev }, { factor: 'bar', value: OBLIGATION_SHARE }, { factor: 'subsidy_week', value: sub }] });
+  return true;
 }
 
 /** collectionOf(world, n) -> mean P5 collection rate over n's states. */

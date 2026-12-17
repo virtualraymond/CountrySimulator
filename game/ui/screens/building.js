@@ -110,7 +110,7 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     const sec = sectorOf(tables, b.type);
     present.add(sec);
     const it = { i, id: b.id, type: b.type, state: b.state, sid: sids[b.state], stateName: stateName(tables, sids[b.state]),
-      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
+      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bLevels?.[i] || A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
       emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, run: A.bRun?.[i],
       closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
       isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public };
@@ -239,13 +239,14 @@ export function levelsHtml(lv) {
   if (!lv || !(lv.level > 0)) return '';
   const lv1 = (x) => esc(num(Math.round((x / lv.level) * 10) / 10));
   const total = lv.open + lv.idle;
+  const lv1b = (x) => x / lv.level;
   const nothingOpen = !(lv.open > 0), nothingIdle = !(lv.idle > 0);
   const why = lv.closed ? 'closed for good' : !lv.canChange ? 'owners decide (private building outside a Command Economy)' : '';
   const btn = (op, label, ic, off, reason) => {
     const dis = !!(why || off);
     return `<button type="button" class="gbtn" data-set-idle="${op}"${dis ? ` disabled title="${esc(why || reason)}"` : ''}>${icon(ic, { size: 14 })}${label}</button>`;
   };
-  return `<div class="bd-levels"><p>${icon('gear-run')}Open <b>${lv1(lv.open)}</b> of <b>${lv1(total)}</b> levels · <b>${lv1(lv.idle)}</b> idle <small>(open levels keep their staff and upkeep; how hard they run is shown under Wear while idle)</small></p>`
+  return `<div class="bd-levels"><p>${icon('gear-run')}<b>${esc(num(lv.levels ?? Math.round(lv1b(total))))}</b> levels · <b>${lv1(lv.idle)}</b> idle · staffing <b>${esc(pct(lv.staffing ?? 1))}</b> <small>(open levels keep their staff and upkeep; how hard they run is shown under Wear while idle)</small></p>`
     + (lv.hold ? `<p>${icon('lock')}Held idle by you: owners will not reopen it.</p>` : '')
     + `<div class="bd-levels-b">${btn('idle', 'Idle one level', 'gear-idle', nothingOpen, 'no level is open')}${btn('open', 'Reopen one level', 'gear-run', nothingIdle, 'nothing is idle')}</div>`
     + (why ? `<p class="na">${icon('ig')}${esc(why.charAt(0).toUpperCase() + why.slice(1))}.</p>` : '') + `</div>`;
@@ -382,7 +383,7 @@ export function supplyHtml(store, tables, me, i, mc = null) {
     : tables?.methods?.rows?.find((x) => x.id === b.method);
   if (!m) return `<p class="na">${icon('info')}No production method recipe.</p>`;
   const ids = store.static.ids, goods = ids.goods ?? [], nG = goods.length, s = b.state, sid = ids.states[s];
-  const levels = ok(A.bBuilt?.[i]) ? A.bBuilt[i] : 1;
+  const levels = A.bLevels?.[i] > 0 ? A.bLevels[i] : ok(A.bBuilt?.[i]) ? A.bBuilt[i] : 1;
   const cat = buildingCatalogue(tables), mine = ownSites(store, me);
   const bName = (t) => typeName(tables, t);
   const ob = (screen, args, html, title, cls = 'bd-go') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
@@ -473,12 +474,12 @@ export function headerHtml(store, tables, i) {
   const n = store.static.stateNation?.[b.state];
   const colour = store.static.nationColour?.[n];
   const p = A.bProfit?.[i];
-  return `<div class="bd-hero">${thumb(b.type, 96, name, lv(A.bBuilt?.[i]))}<div class="bd-hero-b">`
+  return `<div class="bd-hero">${thumb(b.type, 96, name, lv(A.bLevels?.[i] || A.bBuilt?.[i]))}<div class="bd-hero-b">`
     + `<h2>${esc(name)}</h2>`
     + `<div class="bd-hero-r"><button type="button" class="br-st" data-open="state" data-args='${esc(JSON.stringify({ state: sid, tab: 'buildings' }))}'><i class="flag" style="background:${esc(colour ?? 'var(--line)')}"></i>${esc(stateName(tables, sid))}</button>`
     + `${idleChip(A, i, b.id)}</div>`
     + `<div class="bd-hero-r"><span class="bd-big">${pfSpan(p, `bprofit:${b.id}`)}<small>profit a week</small></span>`
-    + `<span class="bd-big"><span class="num">${esc(lv(A.bBuilt?.[i]))}</span><small>levels built</small></span>`
+    + `<span class="bd-big"><span class="num">${esc(lv(A.bLevels?.[i] || A.bBuilt?.[i]))}</span><small>levels built</small></span>`
     + `<span class="bd-big"><span class="num">${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : '—')}</span><small>cash</small></span></div></div></div>`;
 }
 

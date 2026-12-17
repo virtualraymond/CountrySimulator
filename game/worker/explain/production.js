@@ -73,7 +73,7 @@ function output(env, args, id) {
   const lines = rows.slice(0, 9).map(([type, k]) => line(`b:${type}`, `${nm(type)}${k.n > 1 ? ` (${k.n})` : ''}`, `b-${type}`, k.v));
   if (rows.length > 9) lines.push(line('rest', `${rows.length - 9} other building types`, 'building', rows.slice(9).reduce((a, [, k]) => a + k.v, 0)));
   return { id, title: `Output: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'gdp', unit: 'money', value: total, sum: true, lines, links: [],
-    hint: 'What the buildings here sold this week. Farms on family plots and households\' own work are not in it.' };
+    hint: 'What the buildings here sold this week. Farms in subsistence farming and pops\' own work are not in it.' };
 }
 
 /** sprofit:<state> -> profit of all buildings in a state this week, building by building (night 3: the State screen's figure had no ledger). */

@@ -74,6 +74,22 @@ export function listServices(tables) {
   return out;
 }
 
+/** levelsOf(built) -> the whole levels a building of that built size has: max(1, ceil(built - 1e-6)) (V3WAY s.5). */
+export const levelsOf = (built) => Math.max(1, Math.ceil(built - 1e-6));
+
+/**
+ * upgradeLevels(world): saves made before whole levels: every building but plots gets `levels` (V3WAY s.5).
+ * Returns how many it set.
+ */
+export function upgradeLevels(world) {
+  let n = 0;
+  for (const bd of world.buildings ?? []) {
+    if (bd.plot || typeof bd.levels === 'number') continue;
+    bd.levels = levelsOf(Math.max(bd.built ?? 0, bd.capacity ?? 0)); n++;
+  }
+  return n;
+}
+
 /**
  * makeBuilding(tables, { id, type, state, capacity, method }) -> building record (plain data, saved).
  * type: buildings id; state: dense state index; capacity: levels (full tables) or jobs (test model).
@@ -90,6 +106,7 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
     id, type, method, state,
     capacity,          // current capacity (float; idle decay lowers it)
     built: capacity,   // capacity when built / last repaired (scrap rule: below 40% of this)
+    levels: levelsOf(capacity), // whole levels built (V3WAY s.5); capacity (float, <= levels) is the size in use; plots have none
     run: 1,            // planned run rate 0..1 this week (production.plan); idle share = 1 - run decays
     cash: 0,           // working cash: revenue in, wages / inputs / upkeep out; settled with owners weekly
     held: {},          // unsold stock owned by this building, by good id -> qty (part of world.stocks.qty)
@@ -184,7 +201,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     if (s === undefined) throw new Error(`createWorld: start building "${r.id}" has unknown state "${r.state}"`);
     const bd = makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
     // frozen start (P8-start s.6.4): built, working cash, average sales; held goods are set below (stock helpers)
-    if (typeof r.built === 'number') bd.built = r.built;
+    if (typeof r.built === 'number') { bd.built = r.built; bd.levels = levelsOf(Math.max(r.built, bd.capacity)); }
     if (typeof r.cash === 'number') bd.cash = r.cash;
     if (typeof r.sales === 'number') bd.sales = r.sales;
     // owner answer J (16 Dec 2026): a service building's sales EMA from stage A (the service glut rule reads it in week 0)

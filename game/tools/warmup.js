@@ -234,8 +234,8 @@ export function rescale(world, k) {
   for (const a of [L.wage, L.wageMonth, L.noted, L.w0Fa, H.spendRef, H.incomeLast, H.incomeAcc, H.incE]) if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
   const nat = world.nations, F = world.fiscal;
   for (const b of world.credit?.bonds ?? []) b.face *= k;
-  for (const a of [nat.debt, nat.revRing, nat.outRing, nat.revSum, nat.outSum, nat.revenueYear, nat.outputYear, nat.serviceYear,
-    F?.spendMonth, F?.taxRing, F?.taxYear, F?.taxPrev, F?.intRing, F?.interestYear, F?.interestPrev,
+  for (const a of [nat.debt, nat.revAvg, nat.outAvg, nat.revenueYear, nat.outputYear, nat.serviceYear,
+    F?.taxAvg, F?.intAvg, F?.spendMonth, F?.taxRing, F?.taxYear, F?.taxPrev, F?.intRing, F?.interestYear, F?.interestPrev,
     nat.resRing, nat.resSum, nat.ownBondBase, nat.ownBondBought, F?.lineMonth, F?.siteMonth, world.ai?.taxBaseE, world.ai?.otherE])
     if (a) for (let i = 0; i < a.length; i++) a[i] *= k;
   const after = cashTotals(world);
@@ -372,7 +372,7 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
     const id = `${tables.states.rows[s].id}:${best.t.type}`;
     // a wholly mothballed building reopens only level by level (reopenStep, owner answer E): a new line is a new record
     const old = world.buildings.find((bd) => bd.state === s && bd.type === best.t.type && !bd.plot && !bd.mothballed && !bd.closed);
-    if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); }
+    if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); old.levels = Math.max(old.levels ?? 1, Math.max(1, Math.ceil(old.built - 1e-6))); }
     else {
       const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.method });
       bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1; bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
@@ -1152,6 +1152,8 @@ export function freeze(run) {
   for (let n = 0; n < nN; n++) {
     startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(tre[n]), traderCash: sig(world.trade.cash[n]), bankLoans: sig(loansN[n]),
       ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
+      // V3WAY-17DEC s.3: the 13-week averages of the week's value added and revenue (outputYear / revenueYear = 52 x these)
+      ...(world.nations.avgSet?.[n] ? { outputWeek: sig(world.nations.outAvg[n]), revenueWeek: sig(world.nations.revAvg[n]) } : {}),
       ...budgetRow(world.fiscal, n), ...tariffRow(world, tables, n) });
   }
   const flows = new Map();

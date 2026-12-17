@@ -102,7 +102,7 @@ test('overseas: region mood is boom at 1.5x the normal purse, bust at half, else
 test('diplomacy: sway line shows both directions and marks the orbit side', async () => {
   const { swayHtml } = await import('../ui/screens/diplomacy.js');
   const h = swayHtml({ over: { b: 12 }, under: { b: 71 }, orbit: 60 }, 'b');
-  assert.match(h, /yours over them <span class="num">12/); assert.match(h, /theirs over you <span class="num tn tn-warn">71<\/span>  \(in orbit\)/);
+  assert.match(h, /yours over them <span class="num">12/); assert.match(h, /theirs over you <span class="num tn tn-warn">71<\/span>  \(in Power Bloc\)/);
   assert.equal(swayHtml({ over: {}, under: {} }, 'b'), '');
 });
 
@@ -162,7 +162,7 @@ test('diplomacy: answer score line names the group parts both ways', async () =>
 
 test('diplomacy: answer line for a Free trade nation says why it accepts', async () => {
   const { answerHtml } = await import('../ui/screens/diplomacy.js');
-  assert.match(answerHtml({ score: 0, freeTrade: true, parts: [] }), /already Free trade/);
+  assert.match(answerHtml({ score: 0, freeTrade: true, parts: [] }), /already Free Trade/);
 });
 
 test('interests: voice chart waits for two year ends, then draws one line per Interest', async () => {
@@ -192,10 +192,10 @@ test('night 3: oddsHtml warns that a campaign would stall when the treasury cann
 test('night 3: openRatioHtml shows openings per jobless worker (bible s.12)', async () => {
   const { openRatioHtml } = await import('../ui/screens/workforce.js');
   assert.equal(openRatioHtml(0, 5), '');
-  assert.match(openRatioHtml(12, 5), /2\.4 per jobless/);
+  assert.match(openRatioHtml(12, 5), /2\.4 per unemployed/);
   assert.match(openRatioHtml(12, 5), /tn-warn/);
-  assert.match(openRatioHtml(1, 10), /0\.1 per jobless/);
-  assert.match(openRatioHtml(3, 0), /no jobless/);
+  assert.match(openRatioHtml(1, 10), /0\.1 per unemployed/);
+  assert.match(openRatioHtml(3, 0), /no unemployed/);
 });
 
 test('night 3: nationalRates adds age bands and the slum share of city people (bible s.13)', async () => {
@@ -237,7 +237,7 @@ test('night 3: intentionsHtml shows a nation\'s running campaign and queued stat
   const { intentionsHtml } = await import('../ui/screens/diplomacy.js');
   const tables = { states: { rows: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }] }, buildings: { rows: [{ id: 'railway', name: 'Railway' }] } };
   const h = intentionsHtml({ campaign: { group: 'tariff', law: 'Protectionist 25%', progress: 0.4 }, works: [{ type: 'railway', state: 'a', to: 'b' }] }, tables);
-  assert.match(h, /campaigns for <b>Protectionist 25%<\/b> <small>\(40%\)/);
+  assert.match(h, /enacts <b>Protectionist 25%<\/b> <small>\(40%\)/);
   assert.match(h, /plans a railway in Alpha to Beta/);
   assert.match(intentionsHtml({ campaign: null, works: [] }, tables), /none announced/);
   assert.equal(intentionsHtml(null, tables), '');
@@ -359,7 +359,7 @@ test('night 3: state-level event cards (strike) name their state with a link; na
 test('night 3: a strike card shows the state unrest now', async () => {
   const { whereHtml } = await import('../ui/screens/cards.js');
   const w = whereHtml({ event: 'L01', unit: 0 }, { states: { rows: [{ id: 'h', name: 'Halsund' }] } }, ['h'], [41.6]);
-  assert.match(w, /unrest <b class="neg">42<\/b> now/);
+  assert.match(w, /turmoil <b class="neg">42<\/b> now/);
 });
 
 test('night 3: state overview living standard is head-weighted; jobless share of workers', async () => {
@@ -546,8 +546,8 @@ test('night 3: workforce national row says "none in" when the state picked has n
 
 test('night 3: tech nodes show their base cost in research points', async () => {
   const { baseRp, rpShort } = await import('../ui/screens/techtree.js');
-  assert.equal(baseRp({ tier: 'I' }), 1500);
-  assert.equal(rpShort(baseRp({ tier: 'II', modifiers: ['K'] })), '3.1k rp');
+  assert.equal(baseRp({ tier: 'I' }), 400);
+  assert.equal(rpShort(baseRp({ tier: 'II', modifiers: ['K'] })), '1.1k rp');
   assert.equal(rpShort(12000), '12k rp');
   assert.equal(baseRp({ tier: 'x' }), 0);
 });
@@ -555,7 +555,7 @@ test('night 3: tech nodes show their base cost in research points', async () => 
 test('night 3: the good card spells out the goods table need notes', async () => {
   const { needWords } = await import('../ui/screens/goodcard.js');
   assert.equal(needWords('Staple food N1, everyone (weight 1.0)'), 'Staple food, everyone (share weight 1.0)');
-  assert.equal(needWords('Small comforts N2 (Ha+, ◐ Co Fa Sv; weight 0.9)'), 'Small comforts (Hands and up, partly Cottagers, Farmhands, Servants; share weight 0.9)');
+  assert.equal(needWords('Small comforts N2 (Ha+, ◐ Co Fa Sv; weight 0.9)'), 'Small comforts (Laborers and up, partly Peasants, Farm Laborers, Servants; share weight 0.9)');
   assert.equal(needWords(null), null);
 });
 
@@ -652,7 +652,7 @@ test('night 3: needs:<state> is the people-weighted living standard, one line pe
   const e = explain({ sim, me: 0 }, 'needs:elelard');
   assert.ok(e.value > 0 && e.value < 100);
   assert.ok(e.lines.length >= 3 && e.lines.every((l) => /^needs:elelard:/.test(l.link)));
-  assert.match(explain({ sim, me: 0 }, 'needs:elelard:hands').title, /Hands/);
+  assert.match(explain({ sim, me: 0 }, 'needs:elelard:hands').title, /Laborers/);
 });
 
 test('night 3: output:<state> sums building sales by type (bible s.4 Overview)', async () => {
@@ -876,7 +876,7 @@ test('night 3: top-bar people and literacy have nation ledgers that sum (bible s
   }
 });
 
-test('night 3: the top-bar output a year has a ledger: ring sum plus the scale-up (bible s.2)', async () => {
+test('night 3: the top-bar output a year has a ledger: 13-week average plus the times-52 step (bible s.2, V3WAY s.3)', async () => {
   const { loadTables, DEFAULT_TABLES_URL } = await import('../data/load.js');
   const { createSim, runWeek } = await import('../core/tick.js');
   const { explain } = await import('../worker/explain/index.js');

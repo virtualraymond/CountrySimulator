@@ -39,7 +39,7 @@ const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
 
 /** Budget line order (P5-budget LINE; same list as tools/scenario.js LINE_IDS). */
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy']);
 
 /** Bank health words (s.8 M4), worst first; cracks = 4 - index. */
 export const HEALTH_IDS = Object.freeze(['failing', 'rebuilding', 'weak', 'stretched', 'sound']);
@@ -141,6 +141,13 @@ function copy(a) {
   return undefined;
 }
 const f64 = (n) => new Float64Array(n);
+/** solArray(w, H) -> the standard of living per group (people.solOf: wl lowered by hunger, V3WAY s.4); undefined without wl. */
+function solArray(w, H) {
+  if (!H?.wl) return undefined;
+  const a = f64(H.wl.length);
+  for (let g = 0; g < a.length; g++) a[g] = people.solOf(w, g);
+  return a;
+}
 /** verdict measures in snapshot order (arrays.verdict is N×6). */
 export const VERDICT_MEASURES = Object.freeze(['weight', 'pros', 'welfare', 'knowledge', 'stability', 'destiny']);
 
@@ -232,7 +239,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const { nStates: nS, nNations: nN, nGoods: nG } = w.dims;
   const f = (a) => Float64Array.from(a);
   const B = w.buildings, nB = B.length;
-  const bCap = f64(nB), bBuilt = f64(nB), bRun = f64(nB), bCash = f64(nB), bProfit = f64(nB), bMade = f64(nB),
+  const bCap = f64(nB), bBuilt = f64(nB), bLevels = f64(nB), bRun = f64(nB), bCash = f64(nB), bProfit = f64(nB), bMade = f64(nB),
     bSold = f64(nB), bHeld = f64(nB), bShort = new Int8Array(nB);
   const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB), bOutM = f64(nB), bStrike = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
@@ -242,7 +249,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const debtOf = loansByBuilding(w);
   for (let i = 0; i < nB; i++) {
     const b = B[i];
-    bCap[i] = b.capacity; bBuilt[i] = b.built; bRun[i] = b.run; bCash[i] = b.cash;
+    bCap[i] = b.capacity; bBuilt[i] = b.built; bLevels[i] = b.levels ?? 0; bRun[i] = b.run; bCash[i] = b.cash;
     bProfit[i] = b.acct.profit; bMade[i] = b.acct.made; bSold[i] = b.acct.sold; bShort[i] = b.short ? 1 : 0;
     let h = 0; for (const q of Object.values(b.held)) h += q; bHeld[i] = h;
     bVintage[i] = b.vintage ?? -1; bArrears[i] = b.arrearsWeek ?? 0; bMissed[i] = b.missedMonths ?? 0;
@@ -266,7 +273,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     hhCash: f(people.stateSums(w).cash),   // per state: the sum of its household groups (wave 0)
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
-    bCap, bBuilt, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
+    bCap, bBuilt, bLevels, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
     bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
@@ -406,7 +413,7 @@ function reserved(arrays, sim) {
   put(arrays, 'pOnPlot', copy(H?.onPlot));     // P10 s.8: su of each group on the state's family plot
   put(arrays, 'onPlot', copy(H?.onPlotS));     // P10 s.8: Σ per state (shown beside jobless)
   put(arrays, 'pFed', copy(H?.foodFill));      // night 3, bible s.12 'share of needs met': staple needs met (plot food + bought ÷ ration)
-  put(arrays, 'pWl', copy(H?.wl));             // P10 s.7: living-standard level 0..99 per group
+  put(arrays, 'pWl', solArray(w, H));             // P10 s.7: living-standard level 0..99 per group
   put(arrays, 'pWage', copy(L?.wage));
   if (L?.wage && H?.cpi) {
     const nP = L.wage.length / nS, a = f64(L.wage.length);
@@ -443,16 +450,10 @@ function reserved(arrays, sim) {
       migIn[s] = month[o + COL.IN] + month[o + COL.IMMIG] + month[o + COL.RET]; migOut[s] = month[o + COL.OUT] + month[o + COL.EMIG];
     }
     Object.assign(arrays, { births, deaths, migIn, migOut });
-    // night 3: 1 where the state has used its yearly move-out cap (core/pop/migration.js run), so a 0 in Out / mo says why
-    const ring = P.outRing;
-    if (ring?.length === nS * 12) {
+    // 1 where the state hit its monthly move-out limit at the last month end (core/pop/migration.js run; outNoted holds the scale when capped)
+    if (P.outNoted?.length === nS) {
       const capped = new Uint8Array(nS);
-      for (let s = 0; s < nS; s++) {
-        let y = 0;
-        for (let m = 0; m < 12; m++) y += ring[s * 12 + m];
-        const N = popStateN(w, s);
-        capped[s] = N > 0 && y >= POP_P.OUT_YEAR * N * 0.98 ? 1 : 0;
-      }
+      for (let s = 0; s < nS; s++) capped[s] = P.outNoted[s] < 1 ? 1 : 0;
       arrays.outCapped = capped;
     }
   }

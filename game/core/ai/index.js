@@ -51,6 +51,7 @@ export function initAi(world, tables, rng) {
     spendWeeks: 0,                                         // weeks in spendRing so far (0..13; spendS averages over them)
     surplusWeeks: i16(), shortWeeks: i16(),
     lastStep: new Int32Array(nN).fill(-1000000),
+    lastGuaranteeNote: new Int32Array(nN).fill(-1000000),  // V3WAY s.1: last 'Food guarantees cost N% of revenue' note (one a quarter)
     lastTax: new Int32Array(nN).fill(-1000000),            // P7b: last AI tax step (debt guard, adoption: one a quarter)
     repayPace: f64().fill(-1), repayKeep: f64(),           // last set_repay issued (-1 none yet)
     worksOn: new Uint8Array(nN), worksWeeks: i16(),

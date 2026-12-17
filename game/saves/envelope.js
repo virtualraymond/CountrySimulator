@@ -7,7 +7,7 @@
 //
 // A save never half-loads: every check and every migration runs on a copy before a sim is returned.
 
-import { createWorld, dateOf, STATE_SHAPE_VERSION } from '../core/state.js';
+import { createWorld, dateOf, STATE_SHAPE_VERSION, upgradeLevels } from '../core/state.js';
 import { remapBuildings } from '../core/production.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
@@ -139,6 +139,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
+  upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);
   else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ
 

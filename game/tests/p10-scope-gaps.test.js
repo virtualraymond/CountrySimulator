@@ -15,7 +15,7 @@ import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
 import { startQueued, fundState, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
 import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
-import { runLoans, borrowRate } from '../core/fiscal/abroad.js';
+import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
 import { landState } from '../core/politics/diplomacy.js';
 import { eventHandler } from '../core/events/cards.js';
@@ -125,14 +125,15 @@ test('nudges: subsidy 10% of revenue to private buildings (line SUBSIDIES, acct.
   assert.ok(world.politics.mods.some((m) => m.code === 'invite' && m.nation === A && m.field === 'investMult' && m.mult === 1.2));
 });
 
-test('lend_abroad: paid across at 6.3b (0.5% fee), month-end service i = owed x r / 12, due = i + orig / 120', () => {
+test('lend_abroad is refused (no_state_loans, V3WAY s.7); an old save\'s loan is still paid across at 6.3b (0.5% fee) and serviced: i = owed x r / 12, due = i + orig / 120', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 1);
   world.nations.treasury[A] = 1e6; world.nations.treasury[B] = -100;
   cmd(ctx, 'lend_abroad', { to: 't5_a', amount: 10 });
   cmd(ctx, 'lend_abroad', { to: 't5_b', amount: 3e5 });
-  cmd(ctx, 'lend_abroad', { to: 't5_b', amount: 1000, years: 2 });
-  assert.deepEqual(rejects(ctx), ['self', 'limit', 'range']);
   cmd(ctx, 'lend_abroad', { to: 't5_b', amount: 1000 });
+  assert.deepEqual(rejects(ctx), ['no_state_loans', 'no_state_loans', 'no_state_loans']);
+  assert.equal(F.govLoans.length, 0, 'no new loan is ever started');
+  orderLoan(ctx, A, { to: 't5_b', amount: 1000 });                     // the record an old save holds
   assert.equal(F.govLoans.length, 1); assert.equal(F.govLoans[0].pending, 1000); assert.equal(F.govLoans[0].owed, 0);
   const m0 = moneyTotal(world), o0 = world.nations.ownersCash[A];
   runLoans(ctx);
@@ -145,9 +146,6 @@ test('lend_abroad: paid across at 6.3b (0.5% fee), month-end service i = owed x 
   const i = got * L.rate / 12, due = i + got / 120;
   near(tB - world.nations.treasury[B], due); near(world.nations.treasury[A] - tA, due * 0.995);
   near(L.owed, got + i - due);
-  world.nations.treasury[B] = 1e6;
-  cmd(ctx, 'lend_abroad', { to: 't5_b', amount: 10 });
-  assert.equal(rejects(ctx).at(-1), 'refused');
 });
 
 /** runWith(sim, n, extra): n weeks with the Phase 3 ledger checks; `extra(ctx)` runs as a last stage in the first week. */
@@ -229,17 +227,13 @@ test('explain: answer (yes / no from aiAccepts) and gap (ledger of the six weigh
   near(got[1].value, -got[2].value);                                     // two nations: each is the other's rival
 });
 
-test('AI: surplus step 5 lends to the short neighbour at its bond rate (>= own + 1 point); works desk queues an allowed best plan', async () => {
-  const { lendStep, worksStateBuild } = await import('../core/ai/gaps.js');
+test('AI: the lend step is gone (V3WAY s.7); works desk queues an allowed best plan', async () => {
+  const gaps = await import('../core/ai/gaps.js');
+  const { worksStateBuild } = gaps;
+  assert.equal(gaps.lendStep, undefined);
   const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 1);
   world.nations.treasury[A] = 1e6; world.nations.treasury[B] = -100;
   world.nations.outputYear[B] = 1000; world.nations.debt[B] = 800;       // debt / output 0.8: B's premium climbs
-  const rA = borrowRate(world, A), rB = borrowRate(world, B);
-  const ok = lendStep(ctx, A, 5000);
-  assert.ok(rB >= rA + 0.01 && ok, `rates ${rA} / ${rB}`);            // 0.05 / 0.08 (+3 points: debt 0.8 x output)
-  assert.deepEqual(ctx.issued.at(-1), { kind: 'lend_abroad', nation: 't5_a', args: { to: 't5_b', amount: 5000 }, src: 'ai' });
-  world.nations.debt[B] = 0; world.nations.outputYear[B] = 1e9;
-  assert.equal(lendStep(ctx, A, 5000), false);                          // no rate margin: no loan
   // sized by the private rule on the return (investment audit M8 (a), 16 Dec 2026: investment.sizeOf; was R x hurdle)
   const c = { state: S('t5_a0'), type: 'wagons', perUnit: { ret: 0.15, hurdle: 0.1, cost: 100 }, scale: 50 };
   world.ai.band[A] = 2;

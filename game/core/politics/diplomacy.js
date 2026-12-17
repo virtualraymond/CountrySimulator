@@ -308,13 +308,13 @@ export const TERRITORY = Object.freeze({
 
 /**
  * landState(ctx, m, n) -> the state debtor n gives creditor m for its debt, or -1: n's debt > 3 x its yearly taxes
- * (fiscal.taxYear, else revenueYear), and a state of n that borders m (road or rail leg) and may change hands (not the
+ * (fiscal.taxYear, 52 x a 13-week average, else revenueYear), and a state of n that borders m (road or rail leg) and may change hands (not the
  * capital, not the last); the one with the fewest people (ties: lower index). PROVISIONAL choice of state.
  */
 export function landState(ctx, m, n) {
   const { world, tables } = ctx;
   if (!(n >= 0) || m === n) return -1;
-  const tax = Math.max(world.fiscal?.taxYear?.[n] ?? 0, world.nations.revenueYear?.[n] ?? 0);
+  const tax = world.fiscal?.taxYear ? world.fiscal.taxYear[n] : world.nations.revenueYear?.[n] ?? 0;
   if (!((world.nations.debt?.[n] ?? 0) > TERRITORY.DEBT_YEARS * tax)) return -1;
   let best = -1;
   for (const s of statesOf(world, n)) {

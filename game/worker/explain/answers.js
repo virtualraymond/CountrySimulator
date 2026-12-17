@@ -17,7 +17,7 @@ import { aiAccepts, KINDS } from '../../core/politics/diplomacy.js';
 import { WEIGHTS } from '../../core/progress/verdict.js';
 
 const nid = (t, n) => t.nations.rows[n].id;
-const GROUP_LABEL = { millmasters: 'Millmasters', squires: 'Squires', exchange: 'Exchange', leagues: 'Leagues', grange: 'Grange', reform_clubs: 'Reform clubs' };
+const GROUP_LABEL = { millmasters: 'Industrialists', squires: 'Landowners', exchange: 'Exchange', leagues: 'Trade Unions', grange: 'Rural Folk', reform_clubs: 'Intelligentsia' };
 const MEASURES = ['weight', 'pros', 'welfare', 'knowledge', 'stability', 'destiny'];
 const MEASURE_LABEL = { weight: 'Weight', pros: 'Prosperity', welfare: 'Welfare', knowledge: 'Knowledge', stability: 'Stability', destiny: 'Destiny' };
 const MEASURE_ICON = { weight: 'scales', pros: 'trend', welfare: 'worker', knowledge: 'book', stability: 'flag', destiny: 'paths' };
@@ -37,7 +37,7 @@ function answer(env, args, id) {
     for (let g = 0; g < NG; g++) {
       const c = w.politics.clout[b * NG + g], d = stance(w, t, b, g, free) - stance(w, t, b, g, own), v = c * d;
       sum += v;
-      lines.push(info(`g_${G[g]}`, `${GROUP_LABEL[G[g]] ?? G[g]}: Voice ${Math.round(100 * c)}% x stance on freer trade ${d >= 0 ? '+' : ''}${d}`, 'people', v, { unit: 'qty' }));
+      lines.push(info(`g_${G[g]}`, `${GROUP_LABEL[G[g]] ?? G[g]}: Clout ${Math.round(100 * c)}% x stance on freer trade ${d >= 0 ? '+' : ''}${d}`, 'people', v, { unit: 'qty' }));
     }
     lines.push(info('stance', 'Groups\' weighted stance on freer trade (needs 0 or more)', 'scales', sum, { unit: 'qty' }));
   }

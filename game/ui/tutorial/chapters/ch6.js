@@ -9,7 +9,7 @@ export default {
   steps: [
     { id: 'laws', tick: on('open', (p) => p.screen === 'laws'), card: 'Open the Laws board.' },
     { id: 'tip', tick: on('tip', (p, c) => String(p.explainId).includes('squires') || String(p.explainId) === `voice:${c.me}:${SQUIRES}`), card: "Hover the Landowners' Clout: how much they count when a law is weighed." },
-    { id: 'preview', tick: on('preview', (p) => String(p.id ?? p.kind).includes('school')), card: 'Preview the board schools step of the Education law.' },
+    { id: 'preview', tick: on('preview', (p) => String(p.id ?? p.kind).includes('school')), card: 'Preview the Public Schools step of the Education System law.' },
     { id: 'campaign', tick: command('startCampaign'), card: 'Start an enactment for it.' },
     { id: 'passed', next: true, tick: (c) => { const l = c.store?.get('law'); if (!l) return false; const k = JSON.stringify(Array.from(l)); c.memo.law0 ??= k; return k !== c.memo.law0; }, card: 'Wait until the law passes (or press Next).' },
     { id: 'pin', tick: on('pin', (p) => String(p.explainId).startsWith('campaign')), card: 'Pin the enactment entry: its chance line adds up its parts.' },

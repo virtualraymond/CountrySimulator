@@ -301,7 +301,7 @@ test('ANSWER Q6 (b) (REVIEW-MONEY-FLOW): the unclaimed lands\' revenue cap count
   assert.equal(cut(-100), 0, 'a treasury below 0 is paid back first, as before');
 });
 
-test('ANSWER Q7 (a) (REVIEW-MONEY-FLOW): the tariff step comes before loans abroad', () => {
+test('ANSWER Q7 (a) (REVIEW-MONEY-FLOW), V3WAY s.7: the tariff step runs, and the desk never lends abroad (no state loans)', () => {
   const setUp = (tariff) => {
     const sim = surplusWorld({ tariff }), w = sim.world;
     w.nations.treasury[B] = -1e3;                                              // B is short: it wants a loan
@@ -309,7 +309,7 @@ test('ANSWER Q7 (a) (REVIEW-MONEY-FLOW): the tariff step comes before loans abro
     return sim;
   };
   const lendOn = { works: false, lend: true, cards: true, tariff: 'direct' };
-  assert.ok(runDesk(setUp(0), 14, lendOn).some((c) => c.kind === 'lend_abroad'), 'at free trade the desk lends abroad');
+  assert.ok(!runDesk(setUp(0), 14, lendOn).some((c) => c.kind === 'lend_abroad'), 'at free trade the desk no longer lends abroad');
   const sent = runDesk(setUp(1), 14, lendOn);
   assert.ok(sent.some((c) => c.kind === 'setTariff') && !sent.some((c) => c.kind === 'lend_abroad'));
 });

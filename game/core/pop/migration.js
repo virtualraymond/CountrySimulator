@@ -231,9 +231,9 @@ function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) {
 const destKey = (S, e) => (e.kind === 'move' ? e.t : S + e.r);
 
 /**
- * run(ctx, exits, mf, date): out-cap per state (month <= 0.01 x mf x N_s; Σ of the last 12 month ends <= 0.06 x N_s;
- * over -> every exit of s scaled by one factor; reason 'cap' on change), then the moves in dense order (state,
- * profession, destination). Internal ties += movers. Writes pop.outRing and the migrate reasons.
+ * run(ctx, exits, mf, date): memoryless monthly out-limit per state (R_W x weeks in the month x N_s x LAW_OUT[movement
+ * law]; over -> every exit of s scaled by one factor; reason 'cap' on change), then the moves in dense order (state,
+ * profession, destination). Internal ties += movers. Writes the migrate reasons.
  */
 export function run(ctx, exits, mf, date) {
   const { world, tables } = ctx;
@@ -243,14 +243,13 @@ export function run(ctx, exits, mf, date) {
   const scale = new Float64Array(S).fill(1);
   for (let s = 0; s < S; s++) {
     const N = stateN(world, s);
-    let prev = 0;
-    for (let m = 0; m < 12; m++) if (m !== date.month) prev += Pp.outRing[s * 12 + m];
-    const capM = POP.OUT_MONTH * mf * N, capY = Math.max(0, POP.OUT_YEAR * N - prev);
-    if (tot[s] > 0) scale[s] = Math.min(1, capM / tot[s], capY / tot[s]);
+    const mv = world.nations.movement?.[world.states.nation[s]] ?? POP.LAW_DEFAULTS.movement;
+    const capM = POP.R_W * (mf * 52 / 12) * N * POP.LAW_OUT[mv];
+    if (tot[s] > 0) scale[s] = Math.min(1, capM / tot[s]);
     const was = Pp.outNoted[s] < 1, now = tot[s] > 0 && scale[s] < 1;
     if (was !== now) {
       ctx.reason({ kind: 'migrate', actor: { type: 'state', id: tables.states.rows[s].id }, act: 'cap', amount: now ? scale[s] : 1,
-        because: [{ factor: 'planned', value: tot[s] }, { factor: 'cap_month', value: capM }, { factor: 'cap_year', value: capY }] });
+        because: [{ factor: 'planned', value: tot[s] }, { factor: 'cap_limit', value: capM }] });
       Pp.outNoted[s] = now ? scale[s] : 1;
     }
   }
@@ -271,7 +270,6 @@ export function run(ctx, exits, mf, date) {
     flow[k] += m;
     info[k] = e;
   }
-  for (let s = 0; s < S; s++) Pp.outRing[s * 12 + date.month] = done[s];
   // reasons: a (state, destination) flow starts, stops or moves >= 25% since its last record
   for (let s = 0; s < S; s++) {
     for (let d = 0; d < S + R; d++) {

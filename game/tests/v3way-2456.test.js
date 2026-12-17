@@ -1,0 +1,124 @@
+// V3WAY-17DEC sections 2 (monthly migration limit), 4 (famine and the standard of living), 5 (whole levels), 6 (research pace).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { createSim, runWeek } from '../core/tick.js';
+import { levelsOf } from '../core/state.js';
+import { solOf, famineFactor, lsRatio } from '../core/people.js';
+import { P10 } from '../core/labour/params.js';
+import { POP } from '../core/pop/params.js';
+import { INVEST, sizeOf, placeHold, shrinkToCash, minSizeOf, startSite } from '../core/finance/investment.js';
+import { publicRP, UNI_RP, UNI_RP_ED4, LAB_RP, ACADEMY_RP } from '../core/research/research.js';
+import { TIER } from '../core/research/tree.js';
+import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
+
+const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
+
+test('s2: R_W and LAW_OUT replace the monthly and yearly caps', () => {
+  assert.equal(POP.R_W, 0.0023);
+  assert.deepEqual([...POP.LAW_OUT], [0.25, 0.5, 1]);
+  assert.equal(POP.OUT_MONTH, undefined);
+  assert.equal(POP.OUT_YEAR, undefined);
+});
+
+// a minimal world for the standard-of-living rules
+const mock = (wl, fE, famine = 0) => ({
+  households: { wl: Uint8Array.of(wl), fE: Float64Array.of(fE), heads: Float64Array.of(1), realSpend: Float64Array.of(10) },
+  pop: { on: true, famine: Uint8Array.of(famine), E: Float64Array.of(10) },
+  dims: { nStates: 1 },
+});
+
+test('s4: sol = wl - 50 (1 - fE), clamped, at most 24 in famine; phi = sol / wl scales lsr', () => {
+  near(solOf(mock(60, 1), 0), 60);
+  near(solOf(mock(60, 0.8), 0), 50);
+  near(solOf(mock(10, 0.5), 0), 0);                    // clamped at 0
+  near(solOf(mock(90, 0.9, 1), 0), 24);                // famine cap
+  near(solOf(mock(20, 1, 1), 0), 20);                  // under the cap already
+  assert.equal(famineFactor(mock(60, 1), 0), 1);
+  near(famineFactor(mock(60, 0.8), 0), 50 / 60);
+  assert.equal(famineFactor(mock(0, 0.5), 0), 1);
+  near(famineFactor(mock(80, 0.9, 1), 0), 24 / 80);
+});
+
+test('s4: weekly fed share moves 25% toward the fill; the standard falls with it', async () => {
+  const { tables } = await loadTables(SRC);
+  const sim = createSim({ tables, seed: 'v3', startYear: 1836 });
+  const H = sim.world.households;
+  assert.ok(H.fE instanceof Float64Array && H.fE.length === H.wl.length);
+  assert.ok(H.fE.every((x) => x === 1), 'start fE = 1');
+  runWeek(sim);
+  for (let g = 0; g < H.fE.length; g++) {
+    assert.ok(H.fE[g] >= 0 && H.fE[g] <= 1 + 1e-12);
+    assert.ok(solOf(sim.world, g) <= H.wl[g] + 1e-12);
+  }
+  assert.equal(P10.FE_RATE, 0.25);
+});
+
+test('s5: every building but plots has whole levels >= capacity; start rows ceil; save round trip keeps them', async () => {
+  const { tables } = await loadTables(SRC);
+  const sim = createSim({ tables, seed: 'v3', startYear: 1836 });
+  let n = 0;
+  for (const bd of sim.world.buildings) {
+    if (bd.plot) { assert.equal(bd.levels, undefined); continue; }
+    n++;
+    assert.ok(Number.isInteger(bd.levels) && bd.levels >= 1, bd.id);
+    assert.equal(bd.levels, levelsOf(bd.built));
+    assert.ok(bd.capacity <= bd.levels + 1e-9, bd.id);
+  }
+  assert.ok(n > 100);
+  assert.equal(levelsOf(0.3), 1); assert.equal(levelsOf(2), 2); assert.equal(levelsOf(2.0000001), 2); assert.equal(levelsOf(2.5), 3);
+  const bd = sim.world.buildings.find((b) => !b.plot);
+  const env = parseSave(serialiseSave(makeEnvelope(sim)));
+  const { sim: b } = openEnvelope(env, { tables });
+  assert.equal(b.world.buildings.find((x) => x.id === bd.id).levels, bd.levels);
+  // an old save without levels gets them
+  const old = parseSave(serialiseSave(makeEnvelope(sim)));
+  const { sim: c } = openEnvelope(old, { tables });
+  for (const x of c.world.buildings) if (!x.plot) delete x.levels;
+  const { upgradeLevels } = await import('../core/state.js');
+  assert.ok(upgradeLevels(c.world) > 100);
+  assert.equal(c.world.buildings.find((x) => x.id === bd.id).levels, bd.levels);
+});
+
+test('s5: a full-table project is one whole level, all or nothing; rail legs and the test model keep fractions', async () => {
+  const c = { whole: true, perUnit: { ret: 0.3, hurdle: 0.1 }, place: { room: 4 }, scale: 3 };
+  assert.equal(minSizeOf(c), 1);
+  assert.equal(sizeOf(c), 1);
+  assert.equal(sizeOf({ ...c, place: { room: 0.7 } }), 0);
+  assert.equal(placeHold({ ...c, place: { room: 0.7 } }), 'limit');
+  assert.equal(placeHold({ ...c, place: { room: 1 } }), null);
+  assert.equal(sizeOf({ ...c, perUnit: { ret: 0.05, hurdle: 0.1 } }), 0);
+  // owners' cash: 1 level costs 10 equity; 9 in the budget -> nothing (not a smaller level)
+  assert.equal(shrinkToCash(1, 10, 9, 1).size, 0);
+  assert.equal(shrinkToCash(1, 10, 10, 1).size, 1);
+  const f = { perUnit: { ret: 0.3, hurdle: 0.1 }, place: { room: 4 }, scale: 3, maxSize: 0.4 };
+  assert.equal(minSizeOf(f), INVEST.MIN_SIZE);
+  assert.ok(sizeOf(f) > 0 && sizeOf(f) < 1 && sizeOf(f) <= 0.4);   // fractional, capped by maxSize
+});
+
+test('s5: startSite on the full tables makes whole levels; new building = 1 level, capacity = built = levels', async () => {
+  const { tables } = await loadTables(SRC);
+  const sim = createSim({ tables, seed: 'v3', startYear: 1836 });
+  const w = sim.world, ctx = { world: w, tables, reason() {}, alert() {} };
+  const i = startSite(ctx, { state: 0, type: 'farm', owner: 0, size: 0.3, cost: 30, equity: 0, loan: 0, bank: -1 });
+  assert.equal(w.sites[i].size, 1);
+  near(w.sites[i].cost, 100);
+  const j = startSite(ctx, { state: 0, type: 'farm', owner: 0, size: 1, cost: 30, equity: 0, loan: 0, bank: -1 });
+  assert.equal(w.sites[j].size, 1); assert.equal(w.sites[j].cost, 30);
+  const { openVintage } = await import('../core/finance/firms.js');
+  const b = openVintage(ctx, j);
+  const bd = w.buildings[b];
+  assert.equal(bd.capacity, 1); assert.equal(bd.built, 1); assert.equal(bd.levels, 1);
+});
+
+test('s6: research pace constants, public RP and tier costs', () => {
+  assert.equal(ACADEMY_RP, 8); assert.equal(UNI_RP, 10); assert.equal(UNI_RP_ED4, 15); assert.equal(LAB_RP, 8);
+  near(publicRP(400000), 10);
+  near(publicRP(1000000), 25);
+  near(publicRP(4000000), 50);
+  near(publicRP(1000000 + 1) - publicRP(1000000), 0, 1e-4);   // continuous at the knee
+  assert.deepEqual({ ...TIER }, { I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
+  near(publicRP(353000) + ACADEMY_RP, 16.825);                // Joror: about 16.8 RP a week
+  near(400 / 16.825, 23.8, 0.01);                             // an Era I tech of base 400: about 24 weeks
+});

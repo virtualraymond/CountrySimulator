@@ -16,5 +16,5 @@ export default {
   success: { check: () => true, table: [
     { label: 'Steel price in Jorosum', icon: 'g-steel', unit: 'money', value: (c) => cell(c, 'price', 'jorosum', 'steel') },
   ] },
-  learned: ['A Production Method changes what a building uses and whom it hires.', 'Skilled professions need schooling before they can be hired.', 'Wages follow the openings left unfilled.'],
+  learned: ['A Production Method changes what a building uses and whom it hires.', 'Skilled professions need schooling before they can be hired.', 'Wages follow the vacancies left unfilled.'],
 };

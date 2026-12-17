@@ -5,7 +5,7 @@
 //
 // Ids (a building by its id or dense index; a state or nation by id or index):
 //   bstaff:<b>    what the building does next with its staff (hire, cut, lay off, ride out ...) and why
-//   bwage:<b>     its wage (money per Farmhand-equivalent staff unit a week) and the pay of each staff line
+//   bwage:<b>     its wage (money per Farm Laborer-equivalent staff unit a week) and the pay of each staff line
 //   bmargin:<b>   its margin = (revenue EMA − cost EMA) ÷ revenue EMA and the bands that act on it
 //   breserve:<b>  its reserve = cash ÷ (RES_WEEKS × cost EMA)
 //   plots:<s|n>   workers on family plots (at work, not jobless: owner Q1), by profession or by state
@@ -26,7 +26,7 @@ import { openCap } from '../../core/state.js';
 /** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). */
 export const STAFF_OUTLOOK = Object.freeze({
   idle: { word: 'idle: no staff', tone: 'neutral', icon: 'gear-idle' },
-  plot: { word: 'family plot', tone: 'neutral', icon: 'plot' },
+  plot: { word: 'subsistence farming', tone: 'neutral', icon: 'plot' },
   public: { word: "public: pays the state's going wage, hires to need", tone: 'info', icon: 'treasury' },
   new: { word: 'new: staffing up', tone: 'info', icon: 'hire' },
   cut: { word: 'losing: cutting wages', tone: 'neg', icon: 'layoff' },
@@ -102,7 +102,7 @@ export function staffOutlook(world, tables, b) {
 
 const bName = (bd, t = null) => (t ? `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}` : bd.id);   // titles: names
 const pname = (t, p) => t.professions?.rows?.[p]?.name ?? String(p);
-const plotNote = (bd) => (bd.plot ? 'A family plot has no wage, margin or reserve: families eat what they grow.' : null);
+const plotNote = (bd) => (bd.plot ? 'Subsistence farming has no wage, margin or reserve: families eat what they grow.' : null);
 
 // ---------------------------------------------------------------- buildings
 
@@ -137,11 +137,11 @@ function bwage(env, args, id) {
       seen.add(x.p);
       lines.push(info(`p_${x.p}`, `${pname(t, x.p)}: wage × pay ladder ${x.lad}`, 'worker', (bd.wage ?? 0) * x.lad, { unit: 'money' }));
     }
-    lines.push(info('floor', 'Floor (half the start Farmhand wage, poor relief, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
+    lines.push(info('floor', 'Floor (half the start Farm Laborer wage, welfare, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
     if (bd.wageWk != null) lines.push(info('changed', 'Last changed in week', 'calendar', bd.wageWk, { unit: 'qty' }));
   }
   return { id, title: `Wage: ${bName(bd, t)}`, icon: 'coin', unit: 'money', value: bd.plot ? null : bd.wage ?? null, sum: false, lines,
-    hint: plotNote(bd) ?? `One wage per building, per Farmhand-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
+    hint: plotNote(bd) ?? `One wage per building, per Farm Laborer-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
     links: bd.plot ? [] : [`bstaff:${bd.id}`, `bmargin:${bd.id}`] };
 }
 
@@ -182,8 +182,8 @@ function plots(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households, L = w.labour, at = where(t, args[0]);
   const sid = (s) => t.states.rows[s].id;
   if (!H?.onPlot) {
-    return { id, title: 'On family plots', icon: 'plot', unit: 'qty', value: 0, sum: false, lines: [],
-      hint: 'Family plots of jobless workers are not in this game.', links: [] };
+    return { id, title: 'In Subsistence Farming', icon: 'plot', unit: 'qty', value: 0, sum: false, lines: [],
+      hint: 'Subsistence farming for unemployed workers is not in this game.', links: [] };
   }
   const LP = labourParams(t);
   if (at.s != null) {
@@ -192,13 +192,13 @@ function plots(env, args, id) {
     const v = H.onPlotS?.[s] ?? parts.reduce((a, x) => a + x.value, 0);
     const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
     const rural = !!H.rural?.[s], P0 = rural ? landOf(w, t, s) : 0;
-    const extra = [info('rural', rural ? 'Rural state: the jobless may take up a family plot' : 'Not rural: no family plots for the jobless', 'state', null, { word: true }),
+    const extra = [info('rural', rural ? 'Rural state: the unemployed may take up subsistence farming' : 'Not rural: no subsistence farming for the unemployed', 'state', null, { word: true }),
       info('land', 'Plot land (staff units at full yield)', 'plot', P0, { unit: 'qty' }),
       info('cap', `At most ${P10.PLOT_CAP} × the land`, 'lock', P10.PLOT_CAP * (L.plotP0?.[s] ?? 0), { unit: 'qty' }),
       info('income', 'Food a plot worker eats a week (valued at the staple price)', 'grain', L.plotWage?.[s] ?? null, { unit: 'money' }),
       info('rule', `They take a wage job paying ${Math.round((P10.JOB_SWITCH - 1) * 100)}% more than the plot`, 'hire', null, { word: true })];
-    return { id, title: `On family plots in ${t.states.rows[s].name ?? sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],
-      extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless. They eat what they grow; nothing is sold.',
+    return { id, title: `In Subsistence Farming in ${t.states.rows[s].name ?? sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],
+      extraInfo: extra.length, hint: 'At work on the family land, not counted as unemployed. They eat what they grow; nothing is sold.',
       links: [`jobless:${sid(s)}`] };
   }
   const n = at.n, parts = [];
@@ -207,8 +207,8 @@ function plots(env, args, id) {
   let lab = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lab += H.labour[s];
   const lines = ledger(tot, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('share', 'Share of workers', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
-  return { id, title: `On family plots in ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'plot', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless.', links: [`jobless:${t.nations.rows[n].id}`] };
+  return { id, title: `In Subsistence Farming in ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'plot', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, hint: 'At work on the family land, not counted as unemployed.', links: [`jobless:${t.nations.rows[n].id}`] };
 }
 
 // ---------------------------------------------------------------- type returns (owner rule 1)
@@ -267,7 +267,7 @@ function typeret(env, args, id) {
   if (!hold && c.place?.staff && c.place.staff.prof >= 0 && c.place.staff.perCap > 0 && c.place.staff.free / c.place.staff.perCap < INVEST.MIN_SIZE) hold = 'no_staff';
   const lines = [
     info('exp', 'Expected profit a year per unit (the nation\'s 36 months of this type, or a new line\'s margin)', 'coin', u.exp, { unit: 'money' }),
-    info('cost', 'Cost to build a unit (crews and materials, + 10%)', 'crane', u.cost, { unit: 'money' }),
+    info('cost', 'Cost to build a unit (construction and materials, + 10%)', 'crane', u.cost, { unit: 'money' }),
     info('raw', 'Return = profit ÷ cost', 'trend', u.raw, { unit: 'pct' }),
     info('short', 'Scarce building materials: return × (1 − half the shortage signal), change', 'warning', u.ret - u.raw, { unit: 'pct' }),
     info('ret', 'Return', 'trend', u.ret, { unit: 'pct' }),

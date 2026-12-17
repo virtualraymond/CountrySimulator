@@ -10,6 +10,7 @@
 
 import { BUILDING_ART } from './building-art.js';
 import { GOODS_SVG } from './goods-svg.js';
+import { emblemType, emblemInner } from './building-emblems.js';
 import { esc } from './html.js';
 
 const ART = new Map();          // id -> { x1, x2 } urls (48 and 96 px)
@@ -170,6 +171,7 @@ export function registerArt(id, x1, x2 = null) { ART.set(id, { sizes: [[48, x1],
 const pick = (sizes, px) => (sizes.find(([w]) => w >= px) ?? sizes[sizes.length - 1])[1];
 
 export function iconTier(id) {
+  if (String(id).startsWith('b-') && emblemType(id)) return 'art'; // building emblems count as building art
   if (ART.has(id)) return 'art';
   if (SVG[id]) return 'svg';
   if (GLYPH[id]) return 'glyph';
@@ -187,6 +189,9 @@ export function icon(id, { size = 16, label = null } = {}) {
   SEEN.set(id, tier);
   const aria = esc(label ?? words(id));
   const st = `width:${size}px;height:${size}px`;
+  if (tier === 'art' && String(id).startsWith('b-') && emblemType(id)) {
+    return `<svg class="ic ic-emb" role="img" aria-label="${aria}" data-ic="${esc(id)}" viewBox="0 0 24 24" style="${st}">${emblemInner(id)}</svg>`;
+  }
   if (tier === 'art') {
     const a = ART.get(id);
     const x1 = pick(a.sizes, size), x2 = pick(a.sizes, size * 2);

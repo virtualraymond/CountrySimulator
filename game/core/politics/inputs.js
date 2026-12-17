@@ -5,6 +5,7 @@
 
 import * as people from '../people.js';
 import { TAX_IDS } from '../research/gates.js';
+import { N_LINE } from '../fiscal/consts.js';
 
 /** professions table helpers (cached per tables object). */
 const profCache = new WeakMap();
@@ -83,7 +84,7 @@ export function gather(ctx) {
       const sw = world.flows.spendWeek, need = F.need;
       if (sw && need) {
         let a = 0, b = 0;
-        for (let l = 0; l < 8; l++) { a += sw[n * 11 + l]; b += need[n * 11 + l]; }
+        for (let l = 0; l < 8; l++) { a += sw[n * N_LINE + l]; b += need[n * N_LINE + l]; }
         pin.spendRatio[n] = b > 0 ? a / b : 1;
       }
     }

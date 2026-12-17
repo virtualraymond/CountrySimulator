@@ -91,7 +91,7 @@ export function initPeople(world, tables) {
   Object.assign(H, {
     heads: startHeads(world, tables, LP),
     incomeAcc: f(G), incomeLast: f(G), spendPlan: f(G), level: f(G), spendRef: f(G), employed: f(G),
-    svcWant: f(G), svcHired: f(G), foodFill: f(G).fill(1), realSpend: f(G), lvlNote: new Int8Array(G),
+    svcWant: f(G), svcHired: f(G), foodFill: f(G).fill(1), fE: f(G).fill(1), realSpend: f(G), lvlNote: new Int8Array(G),
     tier: new Int8Array(nS), mix: f(nS * LP.needs.nSlots), avail: new Uint8Array(nS * nG), availK: new Uint8Array(nS * nK),
     labour: f(nS), jobless: f(nS), cpi: f(nS).fill(1),
     lit0: f(nS), staple: stapleGood(tables, LP),
@@ -127,7 +127,7 @@ export function initPeople(world, tables) {
   if (LP.co >= 0) {
     tables.states.rows.forEach((row, s) => {
       const bd = makeBuilding(tables, { id: `${row.id}:plots`, type: 'plots', state: s, capacity: workers(world, LP, s, LP.co), method: null });
-      bd.plot = true; bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1;
+      bd.plot = true; delete bd.levels; bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1;
       bd.acct.upkeepWages = 0; bd.acct.eaten = 0; bd.acct.spoiled = 0;   // spoiled: owner rule 3 (subsistence surplus)
       world.buildings.push(bd);
     });

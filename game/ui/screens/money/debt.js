@@ -195,11 +195,8 @@ export function html(m) {
   const d = m.v('debt'), out = m.v('outputYear');
   const x = debtRatio(d, out);
   const ser0 = m.get(`series:debtRatio:${m.me}`), all = ser0?.values?.[0] ?? null;
-  // night 3: yearly output is annualised from the weeks held (bonds.js: sum x 52 / ringWeeks), and the first weeks run at
-  // about half pace, so the first quarter's ratio reads about 2x high ("▼ −75% since 21 weeks ago" with debt only halved).
-  // In the first year the arrow compares from game week 13 on.
-  const from = ser0?.fromWeek ?? 0, skip = all && from < 13 ? Math.min(all.length, 13 - from) : 0;
-  const ser = all ? all.slice(skip) : null;
+  // V3WAY-17DEC s.3: yearly output is 52 x a 13-week average from the first week (no ramp), so the first weeks need no skip.
+  const ser = all ?? null;
   const held = ser && ser.length >= 4 ? ser.length : 0;
   const x0 = held ? ser.find((v) => ok(v)) ?? null : null;
   const sv = serviceShare(m.v('serviceYear'), m.v('revenueYear'));

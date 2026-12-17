@@ -21,15 +21,15 @@ import { DIPLO } from '../core/politics/consts.js';
 
 /** [id, group, player name, phase that fills it (null = data now)] in menu order; V cycles inside a group. */
 const LIST = [
-  ['political', 'nation', 'Political', null], ['relations', 'nation', 'Relations', null], ['orbits', 'nation', 'Orbits', null],
+  ['political', 'nation', 'Political', null], ['relations', 'nation', 'Relations', null], ['orbits', 'nation', 'Power Blocs', null],
   ['terrain', 'land', 'Terrain', null], ['resources', 'land', 'Resources', null], ['weather', 'land', 'Weather and harvest', null],
   ['prices', 'market', 'Prices', null], ['freight', 'market', 'Freight', null], ['shortages', 'market', 'Shortages', null], ['flows', 'market', 'Flows', null],
   ['confidence', 'money', 'Confidence', null], ['foreign', 'money', 'Foreign capital', null],
   ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['railways', 'economy', 'Railways', null],
-  ['living', 'people', 'Living standards', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Jobless', null],
-  ['workers', 'people', 'Workers', null], ['literacy', 'people', 'Literacy', null], ['cottagers', 'people', 'Cottager share', null],
+  ['living', 'people', 'Standard of Living', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Unemployment', null],
+  ['workers', 'people', 'Workers', null], ['literacy', 'people', 'Literacy', null], ['cottagers', 'people', 'Peasant share', null],
   ['migration', 'people', 'Migration', null], ['health', 'people', 'Health and housing', null],
-  ['unrest', 'politics', 'Unrest', null],
+  ['unrest', 'politics', 'Turmoil', null],
 ];
 export const OVERLAY_GROUPS = Object.freeze(['nation', 'land', 'market', 'money', 'economy', 'people', 'politics']);
 export const OVERLAYS = Object.freeze(LIST.map(([id, group, name, phase]) => Object.freeze({ id, group, name, phase, data: phase == null })));
@@ -268,7 +268,7 @@ function jobless(env, args) {
   }
   const pn = p0 >= 0 ? t.professions.rows[p0].name : null;
   return { id: 'jobless', group: 'people', prof: p0 >= 0 ? t.professions.rows[p0].id : null,
-    compare: `Jobless share of ${pn ? pn : 'all workers'} in each state (on a family plot counts as at work)`,
+    compare: `Unemployed share of ${pn ? pn : 'all workers'} in each state (in Subsistence Farming counts as at work)`,
     legend: [{ band: 'jl-ok', word: 'under 5%', icon: '·' }, { band: 'jl-warn', word: '5–15%', icon: '▲' }, { band: 'jl-neg', word: 'over 15%', icon: 'warning' }, { band: 'none', word: 'no workers', icon: '—' }],
     states, explain: (s) => `jobless:${t.states.rows[s].id}` };
 }
@@ -301,19 +301,19 @@ function wages(env, args) {
 function living(env, args) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
   const L = H?.wl ?? null;
-  if (!L) return peopleOff('living', 'Living standards are not tracked in this game.');
+  if (!L) return peopleOff('living', 'Standard of Living is not tracked in this game.');
   const nS = w.dims.nStates, nP = L.length / nS, p0 = profIdx(t, args.prof);
   const states = [];
   for (let s = 0; s < nS; s++) {
     let a = 0, h = 0;
-    for (let p = 0; p < nP; p++) { if (p0 >= 0 && p !== p0) continue; const hd = H.heads?.[s * nP + p] ?? 1; a += L[s * nP + p] * hd; h += hd; }
+    for (let p = 0; p < nP; p++) { if (p0 >= 0 && p !== p0) continue; const hd = H.heads?.[s * nP + p] ?? 1; a += people.solOf(w, s * nP + p) * hd; h += hd; }   // V3WAY s.4: standard of living (hunger lowers it)
     if (!(h > 0)) { states.push({ v: null, band: 'none', label: '—', mark: null }); continue; }
     const v = a / h, k = Math.max(0, Math.min(4, Math.floor(v / 24.75)));
     states.push({ v, band: `lv:${k}`, label: v, mark: v < 24.75 ? 'warning' : null, foreign: w.states.nation[s] !== env.me });
   }
   const pn = p0 >= 0 ? t.professions.rows[p0].name : null;
   return { id: 'living', group: 'people', prof: p0 >= 0 ? t.professions.rows[p0].id : null,
-    compare: `Living standard (0–99) of ${pn ?? 'everyone (weighted by people)'}; baskets at 25 / 50 / 74 / 99`,
+    compare: `Standard of Living (0–99) of ${pn ?? 'everyone (weighted by people)'}; Pop Needs levels at 25 / 50 / 74 / 99`,
     legend: [{ band: 'lv:0', word: 'below Subsistence (under 25)', icon: 'warning' }, { band: 'lv:1', word: 'Subsistence (25–49)', icon: '·' },
       { band: 'lv:2', word: 'Basic (50–74)', icon: '·' }, { band: 'lv:3', word: 'Comfortable (75–98)', icon: '▲' }, { band: 'lv:4', word: 'Prosperous (99)', icon: '▲' }],
     states, explain: (s) => (states[s].v == null ? null : p0 >= 0 ? `needs:${t.states.rows[s].id}:${t.professions.rows[p0].id}` : `needs:${t.states.rows[s].id}`) };
@@ -343,10 +343,10 @@ function literacy(env) {
 /** unrest(env): unrest 0..100 per state, bands as on the top bar (10 / 30). */
 function unrest(env) {
   const { sim } = env, w = sim.world, t = sim.tables, un = w.politics?.unrest;
-  if (!un) return { id: 'unrest', group: 'politics', locked: true, note: 'Unrest is not tracked in this game.', legend: [], states: [] };
+  if (!un) return { id: 'unrest', group: 'politics', locked: true, note: 'Turmoil is not tracked in this game.', legend: [], states: [] };
   const states = Array.from({ length: w.dims.nStates }, (_, s) => { const v = un[s] ?? 0;
     return { v, band: v >= 30 ? 'jl-neg' : v >= 10 ? 'jl-warn' : 'jl-ok', label: Math.round(v), mark: v >= 45 ? 'warning' : null, foreign: w.states.nation[s] !== env.me }; });
-  return { id: 'unrest', group: 'politics', compare: 'Unrest (0–100) in each state; regime danger from 45',
+  return { id: 'unrest', group: 'politics', compare: 'Turmoil (0–100) in each state; regime danger from 45',
     legend: [{ band: 'jl-ok', word: 'calm (under 10)', icon: '·' }, { band: 'jl-warn', word: 'restless (10–30)', icon: '▲' }, { band: 'jl-neg', word: 'unruly (30+)', icon: 'warning' }],
     states, explain: (s) => `unrest:${t.states.rows[s].id}` };
 }
@@ -372,12 +372,12 @@ function relations(env) {
 function cottagers(env) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
   const ids = (t.professions?.rows ?? []).map((r) => r.id), co = ids.indexOf('cottagers'), fa = ids.indexOf('farmhands');
-  if (!H?.heads || co < 0 || fa < 0) return peopleOff('cottagers', 'Cottagers are not tracked in this game.');
+  if (!H?.heads || co < 0 || fa < 0) return peopleOff('cottagers', 'Peasants are not tracked in this game.');
   const nS = w.dims.nStates, nP = H.heads.length / nS;
   const states = Array.from({ length: nS }, (_, s) => { const c = H.heads[s * nP + co] || 0, f = H.heads[s * nP + fa] || 0;
     if (!(c + f > 0.001)) return { v: null, band: 'none', label: '—', mark: null, note: 'no farm people' };
     const v = c / (c + f); return { v, band: depth(v), label: v, unit: 'pct', mark: null, foreign: w.states.nation[s] !== env.me }; });
-  return { id: 'cottagers', group: 'people', compare: 'Cottagers as a share of farm people (the land law decides who may leave)',
+  return { id: 'cottagers', group: 'people', compare: 'Peasants as a share of farm people (the land law decides who may leave)',
     legend: [0, 1, 2, 3, 4].map((k) => ({ band: `depth:${k}`, word: `${k * 20}–${k * 20 + 20}%`, icon: '·' })), states,
     explain: (s) => (states[s].v != null ? `plots:${t.states.rows[s].id}` : null) };
 }
@@ -438,12 +438,12 @@ function orbits(env) {
     const inOrbit = lead[n] >= 0 && top[n] >= DIPLO.SWAY_ORBIT;
     states.push({ v: top[n], band: inOrbit ? `nation:${lead[n]}` : 'none', label: Math.round(top[n]), unit: 'qty',
       mark: leaders.has(n) ? 'flag' : null,
-      note: inOrbit ? `in the orbit of ${nname(t, lead[n])}` : `own course (top sway ${Math.round(top[n])}${lead[n] >= 0 ? `: ${nname(t, lead[n])}` : ''})`,
+      note: inOrbit ? `in the Power Bloc of ${nname(t, lead[n])}` : `own course (top sway ${Math.round(top[n])}${lead[n] >= 0 ? `: ${nname(t, lead[n])}` : ''})`,
       leader: inOrbit ? t.nations.rows[lead[n]].id : null, foreign: n !== env.me });
   }
-  return { id: 'orbits', group: 'nation', compare: `In the orbit of the nation with the most sway over it (${DIPLO.SWAY_ORBIT}+ of 100: imports, bonds held, customs union)`,
+  return { id: 'orbits', group: 'nation', compare: `In the Power Bloc of the nation with the most sway over it (${DIPLO.SWAY_ORBIT}+ of 100: imports, bonds held, customs union)`,
     legend: [{ band: 'none', word: `own course (sway under ${DIPLO.SWAY_ORBIT})`, icon: '—' },
-      ...[...leaders].sort((a, b) => a - b).map((m) => ({ band: `nation:${m}`, word: `orbit of ${nname(t, m)}`, icon: 'crown' }))], states };
+      ...[...leaders].sort((a, b) => a - b).map((m) => ({ band: `nation:${m}`, word: `Power Bloc of ${nname(t, m)}`, icon: 'crown' }))], states };
 }
 
 /** weather(env): this year's harvest multiplier per state (q, 1 = normal), or the spring outlook before it is drawn. */
@@ -525,7 +525,7 @@ const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, 
 export function overlay(env, id, args = {}) {
   const o = OVERLAYS.find((x) => x.id === id);
   if (!o) throw new Error(`overlay: unknown id "${id}" (known: ${OVERLAYS.map((x) => x.id).join(', ')})`);
-  if (!o.data) return { id, group: o.group, locked: true, phase: o.phase, legend: [], states: [], note: `Not yet: ${o.phase} fills this overlay.` };
+  if (!o.data) return { id, group: o.group, locked: true, phase: o.phase, legend: [], states: [], note: `Not yet: ${o.phase} fills this map mode.` };
   const out = BUILD[id](env, args ?? {});
   const explain = out.explain; delete out.explain;
   if (explain) out.states.forEach((x, s) => { x.explain = explain(s); });

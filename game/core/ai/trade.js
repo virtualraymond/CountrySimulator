@@ -145,7 +145,7 @@ function reviewList(ctx, n, d) {
 export const reviewCost = (ctx, n, d) => Math.max(1, reviewList(ctx, n, d).length) + (ctx.world.diplo ? ctx.world.dims.nNations : 0) + 1 + 2 * PLAYER_TOP;
 
 /** yearly own-currency value of good g bought from (dir 'in') or sold to (dir 'out') other nations (trade book). */
-function tradeYear(world, n, g, dir) {
+export function tradeYear(world, n, g, dir) {
   const b = world.trade?.book;
   if (!b) return 0;
   const nN = world.dims.nNations, nG = world.dims.nGoods, par = world.nations.par?.[n] || 1;

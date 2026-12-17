@@ -7,7 +7,7 @@
 //   pressure (city.js), spendWeek (spending per head per week).
 
 import { meta } from './state.js';
-import { wageWeek, incomeWeek, cpi as facadeCpi, fed as facadeFed } from '../people.js';
+import { wageWeek, incomeWeek, cpi as facadeCpi, fed as facadeFed, famineFactor } from '../people.js';
 
 const MONTH = 52 / 12;
 
@@ -107,7 +107,7 @@ export function read(ctx) {
       I.level[g] = plv !== undefined ? plv : lvOwn !== undefined ? lvOwn : 2;
       const pls = pinOf(world, tables, 'ls', s, p);
       const slumShare = Pp.city[g] > 0 ? Pp.slum[g] / Pp.city[g] : 0;
-      I.ls[g] = pls !== undefined ? pls : lvOwn !== undefined ? 5 * lvOwn - 1.5 * slumShare : 7;
+      I.ls[g] = pls !== undefined ? pls : lvOwn !== undefined ? famineFactor(world, g) * (5 * lvOwn - 1.5 * slumShare) : 7;   // V3WAY s.4: x phi
       const psw = pinOf(world, tables, 'spendWeek', s, p);
       I.spendWeek[g] = psw !== undefined ? psw : I.realSpend[g] * c / MONTH;
       const plit = pinOf(world, tables, 'lit', s, p);

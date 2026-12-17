@@ -12,7 +12,7 @@ import { healthOf } from '../snapshot.js';
 import { OWNERS_SPEND_WEEK } from '../../core/labour/params.js';
 
 const PART_LABEL = { base: 'Base', debt_level: 'Debt level (against revenue)', past_default: 'Past defaults',
-  low_conf: 'Low confidence', standard: 'Monetary standard', politics: 'Politics (exchange mood)',
+  low_conf: 'Low confidence', standard: 'Monetary standard', politics: 'Politics (exchange approval)',
   debt_step: 'Debt step (1 point per 0.1 × output above the credit limit: 0.5 × output + building reserves)' };
 const PART_ICON = { base: 'coin', debt_level: 'treasury', past_default: 'broken-bank', low_conf: 'gauge', standard: 'gold', politics: 'ig', debt_step: 'warning' };
 
@@ -66,7 +66,7 @@ function conf(env, args, id) {
     lines.push(info('part_start', 'Target: starting level', 'gauge', BANK.CONF_START));
     lines.push(info('part_profit', 'Target: bank profits against their trend', 'coin', 100 * sur));
     lines.push(info('part_loss', 'Target: bad loans of the last 12 months', 'broken-bank', -BANK.LOSS_WEIGHT * (B.loss12[n] ?? 0) / Math.max(nc, 1)));
-    lines.push(info('part_politics', 'Target: politics (moods, unrest)', 'ig', pol));
+    lines.push(info('part_politics', 'Target: politics (approvals, turmoil)', 'ig', pol));
   } catch { /* finance tables of an older save: the parts are left out */ }
   for (const b of rec?.because ?? []) lines.push(info(b.factor, b.factor.replace(/_/g, ' '), 'info', b.value));
   lines.push(info('bank_rate', 'Bank rate', 'bank', bankRateOf(w, n), { unit: 'pct' }));
@@ -78,7 +78,7 @@ function conf(env, args, id) {
       : info('since_panic', 'No Panic since the game began', 'timer', null, { word: true })); }
   return { id, title: `Credit confidence: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'gauge', unit: 'qty', value: B.conf[n], sum: false, lines,
     spark: { field: 'conf', axis: 'N', index: n }, links: [`phase:${t.nations.rows[n].id}`], fromRecord: rec ? rec.week : null,
-    hint: 'It moves toward the target each week. Bank profits above their trend raise the target; bad loans, unhappy groups and unrest lower it. Below 40 and not rising means Depression.' };
+    hint: 'It moves toward the target each week. Bank profits above their trend raise the target; bad loans, unhappy groups and turmoil lower it. Below 40 and not rising means Depression.' };
 }
 
 function phase(env, args, id) {
@@ -180,7 +180,7 @@ function pool(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   const cash = w.nations.ownersCash[n], pos = Math.max(0, cash);
   const mult = HOOKS.investMult(w, n);
-  return { id, title: `Owners' pool: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'money', unit: 'money', value: cash, sum: false,
+  return { id, title: `Investment Pool: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'money', unit: 'money', value: cash, sum: false,
     lines: [info('cash', 'Cash the owners hold', 'money', cash, { unit: 'money' }),
       info('build', `New buildings: up to ${Math.round(INVEST.POOL_MONTH * mult * 100)}% of it a month`, 'crane', INVEST.POOL_MONTH * mult * pos, { unit: 'money' }),
       info('bonds', 'State bonds: up to 15% of it a month', 'scroll', 0.15 * pos, { unit: 'money' }),
@@ -235,13 +235,12 @@ const PREVIEWS = {
   },
 };
 
-/** gdp:<nation> -> the top bar's output a year: value added (building sales less inputs) over the 52-week ring, scaled
- *  to a year while fewer weeks are seen (bonds.recordWeek); this week's value added by state as info (night 3, bible s.2). */
+/** gdp:<nation> -> the top bar's output a year: 52 x the 13-week average of the week's value added (building sales less
+ *  inputs; bonds.recordWeek, V3WAY-17DEC s.3); this week's value added by state as info (night 3, bible s.2). */
 function gdp(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), N = w.nations;
-  const seen = N.ringWeeks ?? 0, sum = N.outSum?.[n] ?? 0, v = N.outputYear?.[n] ?? 0;
-  const parts = [line('seen', `Value added in the last ${seen} week${seen === 1 ? '' : 's'}`, 'gdp', sum)];
-  if (seen > 0 && seen < 52) parts.push(line('scale', `Scaled up to a year (× 52 ÷ ${seen})`, 'calendar', v - sum));
+  const avg = N.outAvg?.[n] ?? 0, v = N.outputYear?.[n] ?? 0;
+  const parts = [line('avg', 'Value added a week, averaged over 13 weeks', 'gdp', avg), line('scale', 'Times 52 weeks', 'calendar', v - avg)];
   const lines = ledger(v, parts, { key: 'rounding', label: 'rounding', icon: 'info' });
   const by = new Map();
   for (const b of w.buildings) if (w.states.nation[b.state] === n && b.acct) by.set(b.state, (by.get(b.state) ?? 0) + (b.acct.revenue - b.acct.inputs));
@@ -249,7 +248,7 @@ function gdp(env, args, id) {
   const extra = rows.map(([s, x]) => info(`s_${t.states.rows[s].id}`, `This week in ${t.states.rows[s].name ?? t.states.rows[s].id}`, 'state', x, { unit: 'money', link: `output:${t.states.rows[s].id}` }));
   return { id, title: `Output a year: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'gdp', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, links: [`debt:${t.nations.rows[n].id}`],
-    hint: 'Value added: what buildings sold less the goods they used up. Family plots and households\' own work are not in it.' };
+    hint: 'Value added: what buildings sold less the goods they used up. subsistence farming and pops\' own work are not in it.' };
 }
 
 export const EXPLAIN = { gdp, bond, debt, conf, phase, health, crisis, gold, coming, project, pool };

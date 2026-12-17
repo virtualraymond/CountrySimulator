@@ -38,7 +38,7 @@ const DIRECTION_F = new Set(['deficit', 'surplus', 'debt_output']);
 // night 3 (Gazette read at week 52): engine factor names in plain words; "kind protect", "crews live 2.8",
 // "band high £205", "payers clout 1.1" and "premium standard 1.5%" read as code.
 export const FACTOR_WORDS = {
-  band_high: 'upper cash band', band_low: 'lower cash band', crews_target: 'building crews wanted', crews_live: 'crews at work',
+  band_high: 'upper cash band', band_low: 'lower cash band', crews_target: 'construction workers wanted', crews_live: 'construction workers at work',
   payers_clout: 'payers\u2019 clout', hated_per_pound: 'resentment per pound', premium_base: 'base premium',
   premium_standard: 'standard-credit premium', premium_low_conf: 'low-confidence premium', premium_debt: 'debt premium',
   highest_rate: 'highest rate', score: 'case for it', bar: 'bar to act',

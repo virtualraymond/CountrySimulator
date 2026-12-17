@@ -132,8 +132,8 @@ export function setStamp(ctx, n, a) {
 
 // ---------------------------------------------------------------- nudges
 
-/** revenueYear(world, n) -> 52-week taxes (fiscal.taxYear) or nations.revenueYear. */
-const revenueYear = (world, n) => Math.max(world.fiscal?.taxYear?.[n] ?? 0, world.nations.revenueYear?.[n] ?? 0);
+/** revenueYear(world, n) -> 52 x the 13-week average of taxes (fiscal.taxYear), or nations.revenueYear without a budget. */
+const revenueYear = (world, n) => (world.fiscal?.taxYear ? world.fiscal.taxYear[n] : world.nations.revenueYear?.[n] ?? 0);
 
 /** checkNudge(ctx, n, a) -> reject code or null. */
 export function checkNudge(ctx, n, a) {

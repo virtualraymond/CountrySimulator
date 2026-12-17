@@ -12,6 +12,8 @@ import * as overseas from './overseas.js';
 import { noteTrade } from './book.js';
 import { sellers as railSellers, pinRail, railNet } from './rail.js';
 import { HOLDER, pay } from '../money.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
 import { targetPrice, PRICE } from '../market/clearing.js';   // (import cycle: read at call time only)
@@ -1539,7 +1541,10 @@ export function dispatch(ctx) {
     if (r.guaranteed >= 0 && !isRegionEnd(r.dst)) {
       const loss = Math.max(0, r.costUnit - world.markets.price[at(world, r.dst, g)]) * q;
       if (loss > 0) {
-        pay(world, HOLDER.TREASURY, r.guaranteed, HOLDER.TRADER, n, loss);
+        // loss is in the destination's money (costUnit): convert to the guarantor's, pay across, book on the budget line
+        const paid = convert(world, loss, world.states.nation[r.dst], r.guaranteed);
+        tariffs.payAcross(ctx, HOLDER.TREASURY, r.guaranteed, HOLDER.TRADER, n, paid);
+        if (world.fiscal) bookSpend(world, r.guaranteed, LINE.FOOD_GUARANTEE, paid);
         ctx.reason({ kind: 'finance', actor: { type: 'nation', id: nationId(tables, r.guaranteed) }, act: 'guarantee',
           target: { type: 'good', id: tables.goods.rows[g].id }, amount: loss });
       }

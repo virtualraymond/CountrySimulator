@@ -15,8 +15,8 @@ import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.j
 import { goalsOf, goalPoints } from '../../core/progress/paths.js';
 import { dateOf } from '../../core/state.js';
 
-const SRC = [['uni', 'Universities', 'book'], ['lab', 'Laboratories', 'gear-run'], ['public', 'Literate people (1 RP per 100,000)', 'people'],
-  ['press', 'Free press (a quarter of the public share)', 'scroll'], ['academy', 'Academies', 'laurel']];
+const SRC = [['uni', 'Universities', 'book'], ['lab', 'Laboratories', 'gear-run'], ['public', 'Literate people (1 Innovation per 100,000)', 'people'],
+  ['press', 'Protected Speech (a quarter of the public share)', 'scroll'], ['academy', 'Academies', 'laurel']];
 const nationOf = (t, x) => idx(t, 'nations', x);
 const nid = (t, n) => t.nations.rows[n].id;
 const needResearch = (w) => { if (!w.research) throw new Error('explain: research (P6) is off in this game (no techs table)'); };
@@ -34,7 +34,7 @@ function rp(env, args, id) {
   const nT = treeOf(t).nT, head = R.queue[n * (R.queue.length / w.dims.nNations)];
   const links = head >= 0 && head < nT ? [`techcost:${nid(t, n)}:${t.techs.rows[head].id}`] : [];
   return { id, title: `Research: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
-    spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'RP a week, recomputed at month ends.', links };
+    spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'Innovation a week, recomputed at month ends.', links };
 }
 
 /** techcost:n:t -> research.cost (month-end snapshot) = base × early × (1 − min(0.70, experience + spread)). */
@@ -46,7 +46,7 @@ function techcost(env, args, id) {
   const c = costOf(w, t, n, tt, dateOf(w.week, w.startYear).year);
   const early = base * (c.early - 1), disc = Math.min(0.70, c.dExp + c.dSpr), cut = base * c.early * disc;
   const shareExp = c.dExp + c.dSpr > 0 ? c.dExp / (c.dExp + c.dSpr) : 0;
-  const parts = [line('base', 'Base cost (tier × modifiers)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
+  const parts = [line('base', 'Base cost (Era × modifiers)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
     line('exp', 'Experience: our buildings that use it', 'gear-run', -cut * shareExp), line('spread', 'Spread from nations that know it', 'diplomacy', -cut * (1 - shareExp))];
   const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
   const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),
@@ -97,7 +97,7 @@ function verdict(env, args, id) {
         { hint: 'Scored at every year end from the last five years; final at the end of 1900.', links: [] });
     }
     case 'weight':
-      return done('Weight', at('weight'), [line('standing', 'Standing: share of the continent\'s real output × 60%', 'laurel', 0.6 * at('standing'), { link: `standing:${nid(t, n)}` }),
+      return done('Weight', at('weight'), [line('standing', 'Prestige: share of the continent\'s real output × 60%', 'laurel', 0.6 * at('standing'), { link: `standing:${nid(t, n)}` }),
         line('rise', 'Rise of that share since the first year × 40%', 'trend', 0.4 * at('wRise'))], none,
       [info('share', 'Share of real output, last 5 years', 'scales', at('share'), { unit: 'pct' })]);
     case 'pros':
@@ -134,9 +134,9 @@ function standing(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needVerdict(w);
   const V = w.verdict;
-  return { id, title: `Standing: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'laurel', unit: 'qty', value: V.standing[n], sum: false,
+  return { id, title: `Prestige: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'laurel', unit: 'qty', value: V.standing[n], sum: false,
     lines: [info('share', 'Share of the continent\'s real output, last 5 years', 'scales', V.share[n], { unit: 'pct' }),
-      info('full', 'Full standing (100) at a 20% share', 'laurel', null, { word: true })],
+      info('full', 'Full Prestige (100) at a 20% share', 'laurel', null, { word: true })],
     spark: { field: 'standing', axis: 'N', index: n }, hint: V.standing[n] > 0 ? 'Updated at year ends.' : 'The first score comes at the end of the first year.',
     links: [`verdict:${nid(t, n)}:weight`, `verdict:${nid(t, n)}:total`] };   // night 3: bible s.2 wants the six measures one click away
 }

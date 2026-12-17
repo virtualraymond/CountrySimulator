@@ -7,8 +7,8 @@ import { TRADE, nationOfEnd, isRegionEnd, regionOf } from '../../core/trade/trad
 import { bidPrice, OVERSEAS, depthFactor, askFactor, purseFactor, yardstick } from '../../core/trade/overseas.js';
 import { PRICE } from '../../core/market/clearing.js';
 
-const ECON_RULE = ['Traditional order: the crown first, then the Gentry, then the rest', 'Market: highest bidders first',
-  'Mixed: staples to households first, then highest bidders', 'Planned: the plan order'];
+const ECON_RULE = ['Traditionalism: the crown first, then the Aristocrats, then the rest', 'Laissez-Faire: highest bidders first',
+  'Interventionism: staples to pops first, then highest bidders', 'Command Economy: the plan order'];
 
 /** endName(sim, x) -> state or overseas region id of a route end. */
 export function endName(sim, x) {

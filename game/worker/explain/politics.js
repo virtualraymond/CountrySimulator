@@ -26,7 +26,7 @@ const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standin
   memory: 'Remembered favours and grievances', orbit: 'Foreign pull' };
 const PART_ICON = { law: 'scales', custom: 'calendar', tax: 'tax', budget: 'coin', works: 'shovel-rail', cond: 'basket', phase: 'gauge',
   memory: 'scroll', orbit: 'diplomacy' };
-const MOOD_WORD = { 1: 'Pleased', 0: 'Content', [-1]: 'Angry', [-2]: 'Defiant' };
+const MOOD_WORD = { 1: 'Happy', 0: 'Neutral', [-1]: 'Unhappy', [-2]: 'Angry' };
 
 const needPol = (w) => { if (!w.politics) throw new Error('explain: politics (P5) is off in this game'); };
 const nationOf = (t, x) => idx(t, 'nations', x);
@@ -54,8 +54,8 @@ function voice(env, args, id) {
   if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sname(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
   const v = P.clout[n * NG + g];
   const lines = ledger(v, parts, { key: 'other', label: tot > 0 ? 'Set by a scenario' : 'No political weight yet: an even share', icon: 'info' });
-  const extra = [info('marginal', `Marginal below ${Math.round(CLOUT.MARGINAL * 100)}%: cannot campaign, strike or block`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
-  return { id, title: `Voice: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
+  const extra = [info('marginal', `Marginalized below ${Math.round(CLOUT.MARGINAL * 100)}%: cannot enact, strike or block`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
+  return { id, title: `Clout: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Weight = (people × franchise + 2 × spare income) × organisation, split by leaning; recomputed at month ends.',
     links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
@@ -67,8 +67,8 @@ function mood(env, args, id) {
   const P = w.politics, k = n * NG + g, A = P.approval[k];
   const parts = PARTS.map((p, i) => line(p, PART_LABEL[p], PART_ICON[p], P.parts[k * PARTS.length + i]));
   const lines = ledger(A, parts, { key: 'clamp', label: 'Kept within −10..+10 (or set by a scenario)', icon: 'lock' });
-  const extra = [info('mood', `Mood: ${MOOD_WORD[P.mood[k]] ?? '?'} (pleased ≥ ${APPROVAL.PLEASED}, angry ≤ −${-APPROVAL.ANGRY}, defiant ≤ −${-APPROVAL.DEFIANT})`, 'ig', null, { word: true })];
-  return { id, title: `Mood: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
+  const extra = [info('mood', `Approval: ${MOOD_WORD[P.mood[k]] ?? '?'} (happy ≥ ${APPROVAL.PLEASED}, unhappy ≤ −${-APPROVAL.ANGRY}, angry ≤ −${-APPROVAL.DEFIANT})`, 'ig', null, { word: true })];
+  return { id, title: `Approval: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Recomputed at month ends.', links: [`voice:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
 
@@ -91,18 +91,18 @@ function campaign(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needPol(w);
   const c = w.politics.campaign[n];
-  if (!c) return { id, title: `Campaign: ${nname(t, n)}`, icon: 'scales', unit: 'pct', value: null, sum: false, lines: [], hint: 'No campaign is running.', links: [] };
+  if (!c) return { id, title: `Enactment: ${nname(t, n)}`, icon: 'scales', unit: 'pct', value: null, sum: false, lines: [], hint: 'No enactment is running.', links: [] };
   const o = odds(w, t, n, c.lg, c.target, c);
   const pin = gather({ world: w, tables: t });
   const what = typeof c.lg === 'string' ? `Budget act: ${c.lg.slice(4)} tax` : (() => { const li = lawInfo(t); return li ? lawName(li, lawRow(li, c.lg, c.target)) : String(c.target); })();
-  const lines = [info('support', 'Support −1..+1 (voice × stance change of each group)', 'ig', o.S, { unit: 'ratio' }),
-    info('W', 'Expected weeks for the whole campaign', 'timer', o.W, { unit: 'weeks' }),
+  const lines = [info('support', 'Support −1..+1 (clout × stance change of each group)', 'ig', o.S, { unit: 'ratio' }),
+    info('W', 'Expected weeks for the whole enactment', 'timer', o.W, { unit: 'weeks' }),
     info('p', 'Chance a week goes forward', 'up', o.p, { unit: 'pct' }),
     info('q', 'Chance a week goes back', 'down', o.q, { unit: 'pct' }),
     info('left', 'Weeks left at these odds', 'timer', Math.ceil((1 - c.progress) * o.W), { unit: 'weeks' }),
     info('cost', 'Cost a week (1.2% of weekly output)', 'coin', weeklyCost(w, pin, n), { unit: 'money' }),
     info('unpaid', 'Weeks the treasury could not pay', 'warning', c.unpaid ?? 0, { unit: 'weeks' })];
-  return { id, title: `Campaign: ${what}`, icon: 'scales', unit: 'pct', value: c.progress, sum: false, lines,
+  return { id, title: `Enactment: ${what}`, icon: 'scales', unit: 'pct', value: c.progress, sum: false, lines,
     hint: 'Odds are recomputed at month ends; a concession halves one opponent, patronage silences one.',
     links: typeof c.lg === 'number' ? [`lawstep:${nid(t, n)}:${LG_IDS[c.lg]}`] : [] };
 }
@@ -116,19 +116,19 @@ function unrest(env, args, id) {
     const n = t.nations.index.get(args[0]), v = nationUnrest(w, pin, n);
     const lines = [];
     for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lines.push(info(`s_${sid(t, s)}`, sname(t, s), 'state', P.unrest[s], { unit: 'qty', link: `unrest:${sid(t, s)}` }));
-    return { id, title: `Unrest in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
-      hint: 'National unrest: the states weighted by their people.', links: [] };
+    return { id, title: `Turmoil in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
+      hint: 'National turmoil: the states weighted by their people.', links: [] };
   }
   const s = idx(t, 'states', args[0]), bread = breadFlags(w, t, pin)[s], tp = targetParts(w, t, pin, s, bread);
   const raw = tp.Wg + tp.J + tp.B + tp.A + tp.S;
-  const parts = [line('wages', 'Real wages below what people expect', 'coin', tp.Wg), line('jobless', 'Joblessness (above 5%, eased by relief)', 'worker', tp.J),
-    line('bread', 'Bread: grain dearer than 1.4 × its 5-year mean', 'grain', tp.B), line('angry', 'Angry interest groups here', 'ig', tp.A),
+  const parts = [line('wages', 'Real wages below what people expect', 'coin', tp.Wg), line('jobless', 'Unemployment (above 5%, eased by relief)', 'worker', tp.J),
+    line('bread', 'Bread: grain dearer than 1.4 × its 5-year mean', 'grain', tp.B), line('angry', 'Unhappy interest groups here', 'ig', tp.A),
     line('events', 'Events (bank failures, patronage, …)', 'scroll', tp.S), line('law', 'Laws (press, unions, hours)', 'scales', tp.T - raw)];
   const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'gap', label: 'Gap still closing (a fifth a week, at month ends) or direct events', icon: 'timer' });
-  const extra = [info('target', 'Where unrest is heading (target now)', 'unrest', tp.T, { unit: 'qty' }),
-    info('out', 'Output lost to unrest', 'gear-short', UNREST.OUT * P.unrest[s], { unit: 'pct' })];
-  return { id, title: `Unrest in ${sname(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s }, hint: 'Strikes come at 35 (25 with angry Leagues); revolution brews above 60.',
+  const extra = [info('target', 'Where turmoil is heading (target now)', 'unrest', tp.T, { unit: 'qty' }),
+    info('out', 'Output lost to turmoil', 'gear-short', UNREST.OUT * P.unrest[s], { unit: 'pct' })];
+  return { id, title: `Turmoil in ${sname(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s }, hint: 'Strikes come at 35 (25 with unhappy Trade Unions); revolution brews above 60.',
     links: [`jobless:${sid(t, s)}`, `fed:${sid(t, s)}`] };
 }
 
@@ -140,15 +140,15 @@ function lawstep(env, args, id) {
   if (lg < 0) throw new Error(`explain lawstep: unknown law group "${args[1]}"`);
   const P = w.politics, li = lawInfo(t), k = n * NLG + lg, step = P.law[k], row = li ? lawRow(li, lg, step) : -1;
   const lines = [info('since', 'In force since week', 'calendar', P.since[k], { unit: 'qty' })];
-  if (P.lockUntil[k] > w.week) lines.push(info('lock', 'No campaign before week', 'lock', P.lockUntil[k], { unit: 'qty' }));
-  if (P.window[k] > w.week) lines.push(info('window', 'Window open (campaigns take half the time) until week', 'timer', P.window[k], { unit: 'qty' }));
+  if (P.lockUntil[k] > w.week) lines.push(info('lock', 'No enactment before week', 'lock', P.lockUntil[k], { unit: 'qty' }));
+  if (P.window[k] > w.week) lines.push(info('window', 'Window open (enactments take half the time) until week', 'timer', P.window[k], { unit: 'qty' }));
   if (row >= 0) for (let g = 0; g < NG; g++) {
     const st = stance(w, t, n, g, row);
-    lines.push(info(`g_${G[g]}`, `${gName(t, g)} (voice ${Math.round(100 * P.clout[n * NG + g])}%): ${st > 0 ? 'for' : st < 0 ? 'against' : 'indifferent'}`,
+    lines.push(info(`g_${G[g]}`, `${gName(t, g)} (clout ${Math.round(100 * P.clout[n * NG + g])}%): ${st > 0 ? 'for' : st < 0 ? 'against' : 'indifferent'}`,
       st > 0 ? 'up' : st < 0 ? 'down' : 'info', st, { unit: 'qty', link: `mood:${nid(t, n)}:${G[g]}` }));
   }
   return { id, title: `Law in force: ${li ? lawName(li, row) : `${LG_IDS[lg]} step ${step}`}`, icon: 'scales', unit: 'word',
-    value: li ? lawName(li, row) : step, sum: false, lines: lines.slice(0, 12), hint: 'Stances −2..+2 feed each group\'s mood (the law part).',
+    value: li ? lawName(li, row) : step, sum: false, lines: lines.slice(0, 12), hint: 'Stances −2..+2 feed each group\'s approval (the law part).',
     links: [`campaign:${nid(t, n)}`] };
 }
 
@@ -195,7 +195,7 @@ function pull(env, args, id) {
     info('held', `${nname(t, b)} bonds held by ${nname(t, a)} banks`, 'scroll', held, { unit: 'money' }),
       info('debt', `${nname(t, b)} debt`, 'treasury', debt, { unit: 'money' }),
       info('union', `Customs-union leader: ${D.union[b] === a ? 'yes (+' + DIPLO.SWAY_UNION + ')' : 'no'}`, 'crown', null, { word: true }),
-      info('orbit', `Above ${APPROVAL.ORBIT_SWAY}: Squires, Leagues and Grange resent it`, 'warning', null, { word: true })],
+      info('orbit', `Above ${APPROVAL.ORBIT_SWAY}: Landowners, Trade Unions and Rural Folk resent it`, 'warning', null, { word: true })],
     hint: 'Sway = 100 × (share of imports from it + 1.5 × share of debt its banks hold), capped at 100; recomputed at month ends.',
     links: [`relations:${nid(t, a)}:${nid(t, b)}`] };
 }

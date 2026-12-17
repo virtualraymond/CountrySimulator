@@ -111,11 +111,17 @@ export function projectSize(scale, ret, need) {
  * shrinkToCash(size, equity, budget) -> { size, equity }: built smaller in proportion when owners' budget < equity;
  * size 0 when it falls under MIN_SIZE (the project waits). DONE (capital s.3.4).
  */
-export function shrinkToCash(size, equity, budget) {
+export function shrinkToCash(size, equity, budget, min = INVEST.MIN_SIZE) {
   if (equity <= budget) return { size, equity };
   const s = equity > 0 ? size * budget / equity : 0;
-  return s < INVEST.MIN_SIZE ? { size: 0, equity: 0 } : { size: s, equity: budget };
+  return s < min ? { size: 0, equity: 0 } : { size: s, equity: budget };
 }
+
+/**
+ * minSizeOf(c) -> the smallest project of candidate c: 1 whole level on the full tables (V3WAY s.5: a site is exactly one
+ * level, all-or-nothing; c.whole), MIN_SIZE for the test model and P10 rail legs (which keep fractional sizes).
+ */
+export const minSizeOf = (c) => (c?.whole ? 1 : INVEST.MIN_SIZE);
 
 // ---------------------------------------------------------------- stage functions
 
@@ -780,7 +786,7 @@ export function candidates(ctx, n) {
       const own = { exp: ownExp, ret: shortageCut(ownExp / cost, signal), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
       const room = limitRoom(ctx, s, row.id, used);
-      out.push({ state: s, type: row.id, perUnit: { exp, cost, ret, raw, signal, coming, trend, hurdle: need }, scale,
+      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, coming, trend, hurdle: need }, scale,
         place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff } });
     }
   }
@@ -872,7 +878,7 @@ function noteHold(ctx, n, c, why) {
 export function placeHold(c) {
   const u = c.perUnit, pl = c.place;
   if (!(u.ret > u.hurdle)) return 'below_hurdle';
-  if (pl?.room !== undefined && !(pl.room >= INVEST.MIN_SIZE)) return 'limit';
+  if (pl?.room !== undefined && !(pl.room >= minSizeOf(c))) return 'limit';
   if (pl?.newLine && !pl.imports) return 'no_imports';
   if (pl?.own && (pl.own.ring || pl.newLine) && !(pl.own.ret >= u.hurdle)) return 'state_return';   // N1 (b): new lines too
   if (pl?.moth) return 'mothballed';
@@ -889,6 +895,7 @@ export function placeHold(c) {
 export function sizeOf(c) {
   const u = c.perUnit, pl = c.place;
   if (!(u.ret > u.hurdle)) return 0;
+  if (c.whole) return pl?.room !== undefined && !(pl.room >= 1) ? 0 : 1;   // V3WAY s.5: one whole level; staff, cash, start limit and room decide whether
   let size = projectSize(c.scale, u.ret, u.hurdle);
   if (c.maxSize !== undefined) return Math.min(size, c.maxSize);
   size = Math.max(INVEST.MIN_SIZE, size);
@@ -913,9 +920,10 @@ export function queuedCheck(ctx, n, q) {
   if (!c) return { drop: 'not_buildable' };
   const why = placeHold(c);
   if (why) return { drop: why };
+  const mn = minSizeOf(c);
   let size = Math.min(q.size, sizeOf(c));
   if (c.place?.staff?.prof >= 0) size = staffCap(c, size);
-  if (!(size >= INVEST.MIN_SIZE)) return { drop: 'no_staff' };
+  if (!(size >= mn)) return { drop: 'no_staff' };
   let live = 0;
   for (const site of world.sites ?? []) {
     if (isLive(site) && site.state === q.state && site.owner === n && site.ownerType === HOLDER.TREASURY && site.purpose === 'state') live += 1;
@@ -925,8 +933,8 @@ export function queuedCheck(ctx, n, q) {
   for (const mt of matPerUnit(tables, typeRows(tables)[tables.buildings.index.get(q.type)])) {
     size = Math.min(size, Math.max(0, INVEST.START_LIMIT_MONTHS * inv.supplyMonth[n * nG + mt.g] - inv.owed[n * nG + mt.g]) / mt.q);
   }
-  if (!(size >= INVEST.MIN_SIZE)) return { wait: 'start_limit' };
-  return { size };
+  if (!(size >= mn)) return { wait: 'start_limit' };
+  return { size: c.whole ? 1 : size };
 }
 
 /**
@@ -985,19 +993,20 @@ export function plan(ctx) {
       }
       if (why) { block(c, why); continue; }
       if (live[c.state] >= INVEST.MAX_SITES) continue;
-      let size = sizeOf(c);                                     // audit M1, M2, M4, B3; P10 rail lines: no more track than traffic
-      if (size < INVEST.MIN_SIZE) continue;
+      const mn = minSizeOf(c);
+      let size = sizeOf(c);                                     // audit M1, M2, M4, B3; P10 rail lines: no more track than traffic; V3WAY s.5: one level
+      if (size < mn) continue;
       const sk = `${c.state}|${pl.staff.prof}`;
       if (pl.staff.prof >= 0) {
         size = staffCap(c, size, promised.get(sk) ?? 0);
-        if (size < INVEST.MIN_SIZE) { block(c, 'no_staff'); continue; }
+        if (size < mn) { block(c, 'no_staff'); continue; }
       }
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
       for (const mt of mats) size = Math.min(size, Math.max(0, matRoom[mt.g]) / mt.q);
-      if (size < INVEST.MIN_SIZE) { block(c, 'start_limit'); continue; }
+      if (size < mn) { block(c, 'start_limit'); continue; }
       const planned = size;
       let cost = size * u.cost, equity = share * cost;
-      const shr = shrinkToCash(size, equity, budget);
+      const shr = shrinkToCash(size, equity, budget, mn);
       if (!(shr.size > 0)) { block(c, 'owners_cash'); continue; }
       if (shr.size !== size) { size = shr.size; cost = size * u.cost; equity = shr.equity; }
       let loan = cost - equity, lender = null;
@@ -1081,6 +1090,12 @@ export function reopen(ctx, n, cands) {
 export function startSite(ctx, spec) {
   const { world, tables } = ctx;
   const row = typeRows(tables)[tables.buildings.index.get(spec.type)];
+  // V3WAY s.5: a site of the full tables (not rail legs) is whole levels: one for private sites (planned at 1), the nearest
+  // whole number (at least 1) for state works / queued items; cost, equity and loan scale with it
+  if (!isTestModel(row) && !(spec.leg >= 0) && spec.size > 0 && spec.size !== Math.max(1, Math.round(spec.size))) {
+    const lv = Math.max(1, Math.round(spec.size)), k = lv / spec.size;
+    spec = { ...spec, size: lv, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k };
+  }
   const i = world.sites.length;
   const mat = {}, got = {}, want = {}, gotWeek = {};
   for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size; got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }

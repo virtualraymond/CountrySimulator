@@ -146,7 +146,7 @@ export function emigrationHtml(em, tables) {
       + `${r.sail >= 0 ? ` · ${num(r.sail, 0)} weeks' sail from your nearest port` : ' · no sea route from your ports'}${r.push > 1 ? ` · <span class="tn tn-warn">hard times push people out (×${num(r.push, 1)})</span>` : ''}</li>`;
   }).join('');
   const why = home > 0 ? `<p>${icon('worker')}Your hands earn about <b>${esc(money(home))}</b> a month. People leave for regions that pay clearly more, if a port near them has berths; higher wages at home, or the Movement law, keep them.</p>` : '';
-  const levers = `<p class="os-lev">${icon('laws')}<button type="button" data-open="laws" data-args='{"group":"movement"}'>Movement law</button> <button type="button" data-open="laws" data-args='{"group":"immigration"}'>Immigration law</button> <button type="button" data-open="planner" data-args='{"type":"port"}'>${icon('ship')}Expand a port</button> <button type="button" data-open="workforce">${icon('worker')}Wages</button></p>`;
+  const levers = `<p class="os-lev">${icon('laws')}<button type="button" data-open="laws" data-args='{"group":"movement"}'>Movement law</button> <button type="button" data-open="laws" data-args='{"group":"immigration"}'>Migration law</button> <button type="button" data-open="planner" data-args='{"type":"port"}'>${icon('ship')}Expand a port</button> <button type="button" data-open="workforce">${icon('worker')}Wages</button></p>`;
   return head + st + why + `<ul class="os-reg">${reg}</ul>` + levers;
 }
 

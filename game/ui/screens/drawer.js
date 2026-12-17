@@ -178,7 +178,7 @@ const shortTitle = (s) => (String(s).length > 28 ? `${String(s).slice(0, 27)}…
 // night 3: the drawer's click-through links printed raw explain ids ("route:yorsevholm:elelard>old_realms:grain")
 const LINK_KIND = { egap: 'Gap to Expected Standard of Living', route: 'Trade route', price: 'Price', wage: 'Wage', rent: 'Rent', fed: 'Fed share', buse: 'Building', bprofit: 'Profit',
   balance: 'Treasury balance', spend: 'Spending', debt: 'Debt', disease: 'Disease', jobless: 'Unemployed', plots: 'Subsistence Farming', conf: 'Credit confidence',
-  relations: 'Relations', campaign: 'Enactment', verdict: 'Verdict', rp: 'Research', unrest: 'Turmoil', leg: 'Freight leg', tariff: 'Tariff',
+  relations: 'Relations', campaign: 'Enactment', verdict: 'Verdict', rp: 'Innovation', unrest: 'Turmoil', leg: 'Freight leg', tariff: 'Tariff',
   cashband: 'Cash band', bond: 'Bond', needs: 'Standard of Living', sprice: 'Service price', ration: 'Rationing', deaths: 'Deaths', phase: 'Credit phase',
   pull: 'Sway', mix: 'What people buy', output: 'Output', literacy: 'Literacy', migration: 'Migration', realwage: 'Real wage', pool: "Investment Pool",
   vital: 'Population rate', works: 'Works programme', bmargin: 'Margin', breserve: 'Reserve', bstaff: 'Staff', bwage: 'Wages paid', health: 'Bank health',
@@ -203,8 +203,9 @@ export function humanize(label, tables) {
   if (!tables || typeof label !== 'string') return label;
   const nm = (kind) => new Map((tables[kind]?.rows ?? []).map((r) => [r.id, r.name ?? r.id]));
   const S = nm('states'), G = nm('goods'), Bt = nm('buildings'), Nn = nm('nations'), R = nm('overseas_regions');
+  const Ig = nm('interest_groups'), Pf = nm('professions');
   let s = label.replace(/\b([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\b/g, (m, a, b) => (S.has(a) && Bt.has(b) ? `${S.get(a)} ${Bt.get(b).toLowerCase()}` : m));
-  s = s.replace(/\b[a-z][a-z0-9_]*\b/g, (w) => S.get(w) ?? Nn.get(w) ?? R.get(w) ?? (G.has(w) ? G.get(w).toLowerCase() : w));
+  s = s.replace(/\b[a-z][a-z0-9_]*\b/g, (w) => S.get(w) ?? Nn.get(w) ?? R.get(w) ?? Ig.get(w) ?? Pf.get(w) ?? (G.has(w) ? G.get(w).toLowerCase() : w));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

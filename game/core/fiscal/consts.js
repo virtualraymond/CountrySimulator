@@ -13,12 +13,13 @@ export const BAND = Object.freeze({ LOWER: 0, MIDDLE: 1, UPPER: 2 });
 export const N_BAND = 3;
 export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);
 
-/** Budget lines. Slider lines 0-7 and WORKS take a level 0..CAP[publicSpending]; INTEREST fixed; REPAY uses pace. */
+/** Budget lines. Slider lines 0-7 and WORKS take a level 0..CAP[publicSpending]; INTEREST fixed; REPAY uses pace.
+ *  FOOD_GUARANTEE and EXPORT_SUBSIDY (V3WAY-17DEC s.1) are obligation lines: no slider, set by the trade orders. */
 export const LINE = Object.freeze({ ADMIN: 0, EDUCATION: 1, HEALTH: 2, POLICE: 3, SUBSIDIES: 4, INFRA: 5, STATE_WORKS: 6,
-  RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10 });
-export const N_LINE = 11;
+  RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10, FOOD_GUARANTEE: 11, EXPORT_SUBSIDY: 12 });
+export const N_LINE = 13;
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy']);
 
 /** Start rates and ranges (s.3.1; income start = band minimums, D10). */
 export const RATE = Object.freeze({

@@ -180,7 +180,7 @@ test('unclaimed lands: with a fixed revenue the monthly cap converges to spendin
 /**
  * deskLoop(years, { headShare }): the Treasury desk alone against a fixed budget. Spending S = 1,000 a week (the
  * desk's override); revenue a week = head rate x hb + land rate x lb, so the balancing rates are known; the deficit
- * is bond-financed (treasury floored at 0, as bonds.weekly does). revenueYear is the 52-week ring (bonds.recordWeek),
+ * is bond-financed (treasury floored at 0, as bonds.weekly does). revenueYear is 52 x a 13-week average (bonds.recordWeek, V3WAY s.3),
  * revTotal the running sum (taxView's base). The desk's set_tax commands are applied the next week, as in the game.
  */
 function deskLoop(years, { hb, lb, land = true }) {
@@ -190,8 +190,7 @@ function deskLoop(years, { hb, lb, land = true }) {
   F.need.fill(0);                                                   // no underfunded line to raise (lines at their need)
   w.ai.override.spend = { [n]: S };
   nat.treasury[n] = 0; nat.outputYear[n] = 0; F.revTotal.fill(0);
-  const ring = new Float64Array(52);
-  let ringSum = 0;
+  let xbar = 0;
   const inbox = [], rows = [];
   const ctx = { world: w, tables: T5, handlers: COMMAND_HANDLERS, scratch: {}, reason() {}, alert() {}, issue: (c) => inbox.push(c) };
   for (let k = 0; k < 52 * years; k++) {
@@ -200,8 +199,8 @@ function deskLoop(years, { hb, lb, land = true }) {
     const rh = F.rate[n * N_TAX + TAX.HEAD], rl = F.on[n * N_TAX + TAX.LAND] ? F.rate[n * N_TAX + TAX.LAND] : 0;
     const revH = rh * hb, revL = rl * lb, rev = revH + revL;
     F.revTotal[n * N_TAX_SLOTS + TAX.HEAD] += revH; F.revTotal[n * N_TAX_SLOTS + TAX.LAND] += revL;
-    ringSum += rev - ring[k % 52]; ring[k % 52] = rev;
-    nat.revenueYear[n] = ringSum * 52 / Math.min(52, k + 1);
+    xbar = k === 0 ? rev : xbar + (rev - xbar) / 13;
+    nat.revenueYear[n] = xbar * 52;
     nat.treasury[n] = Math.max(0, nat.treasury[n] + rev - S);
     treasury.run(ctx, n, d, { works: false, lend: false });
     rows.push({ k, rh, rl, cash: nat.treasury[n], band: w.ai.band[n], hi: w.ai.bandHi[n], lo: w.ai.bandLo[n] });

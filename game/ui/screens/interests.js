@@ -33,8 +33,8 @@ export function moodOf(v) {
   if (!Number.isFinite(v)) return null;
   if (v <= -2) return { k: 'hostile', word: 'Angry', kind: 'neg', icon: 'warning', face: '😠' };
   if (v === -1) return { k: 'angry', word: 'Unhappy', kind: 'neg', icon: 'cross', face: '☹' };
-  if (v >= 1) return { k: 'pleased', word: 'Loyal', kind: 'pos', icon: 'check', face: '☺' };
-  return { k: 'content', word: 'Happy', kind: 'neutral', icon: null, face: '😐' };
+  if (v >= 1) return { k: 'pleased', word: 'Happy', kind: 'pos', icon: 'check', face: '☺' };
+  return { k: 'content', word: 'Neutral', kind: 'neutral', icon: null, face: '😐' };
 }
 
 /** What a mood does now (P5-politics s.5.5; strength grows with voice up to 25%). Words only: the numbers are P5's. */

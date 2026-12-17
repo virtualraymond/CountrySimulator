@@ -20,7 +20,7 @@ export const id = 'topbar';
 /** Credit phases by index (core/finance/banks.js PHASE_IDS; tests/p9-u2-topbar.test.js pins the order). */
 export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 'panic', 'depression']);
 /** Mood by value (P5 politics.mood: −2 defiant .. 1 pleased) -> word + glyph (s.0 R9 "Mood"). */
-export const MOOD_WORDS = Object.freeze({ '-2': ['hostile', '✕', 'neg'], '-1': ['angry', '✕', 'neg'], 0: ['content', '·', 'neutral'], 1: ['pleased', '▲', 'pos'] });
+export const MOOD_WORDS = Object.freeze({ '-2': ['angry', '✕', 'neg'], '-1': ['unhappy', '✕', 'neg'], 0: ['neutral', '·', 'neutral'], 1: ['happy', '▲', 'pos'] });
 
 const FED_WARN = 0.9, FED_FAMINE = 0.8;     // UI s.2 Food: under 90% warn, under 80% (famine line) neg
 

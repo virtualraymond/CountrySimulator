@@ -65,10 +65,10 @@ test('U12 chapters: nine files with the fixed shape (id, title, steps with tick,
     assert.ok(ch.learned.length >= 2);
     for (const k of ch.needs) assert.ok(NEEDS[k], `ch${n} need ${k}`);
   }
-  // R9 names: no design words in player text
+  // R9 names: no design words in player text (17 Dec 2026: Victoria 3 terms such as clout, approval, prestige, interest groups, production method are now the game words)
   const text = (await Promise.all(CHAPTER_IDS.map((n) => readFile(new URL(`ui/tutorial/chapters/ch${n}.js`, GAME), 'utf8')))).join('\n');
   const cards = [...text.matchAll(/card: (?:'|`|")([^\n]*)/g)].map((m) => m[1]).join('\n');
-  assert.doesNotMatch(cards, /\b(lens|interest groups?|clout|approval|prestige|decree|Ironman|Policies|production method)\b/i);
+  assert.doesNotMatch(cards, /\b(lens|decree|Ironman|Policies)\b/i);
   assert.doesNotMatch(cards, /Bank of Garranova|4 hops|rounding/);
 });
 

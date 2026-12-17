@@ -33,9 +33,9 @@ export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', ex
 
 /** The three category columns of the laws grid (law group ids) with their banner art. */
 export const LAW_COLUMNS = Object.freeze([
-  { id: 'state', name: 'State and Clout', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'movement'] },
+  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'movement'] },
   { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_tenure'] },
-  { id: 'society', name: 'Labour and Society', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'factory_smoke', 'housing'] },
+  { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'factory_smoke', 'housing'] },
 ]);
 
 /** glyph(g, label, colourVar?) -> an icon element (.ic, role img, aria-label) like the kit's third tier. */
@@ -198,7 +198,7 @@ function patronDialog(id) {
   const name = (ctxRef.tables?.interest_groups?.rows ?? []).find((r) => r.id === id)?.name ?? id;
   const pat = Number.isFinite(c?.cost) ? c.cost * (c.patronMult ?? 10) : null;
   openDialog({ title: 'Patronage', icon: 'coin',
-    body: `<p>Pay ${pat != null ? `<b>${esc(money(pat))}</b>` : 'ten weeks of enactment cost'} from the treasury to the owners close to <b>${esc(name)}</b>.</p><p>Their weight in this enactment's odds falls to 0. The Intelligentsia think less of you for 2 years; with a free press, turmoil rises a little for 26 weeks.</p>`,
+    body: `<p>Pay ${pat != null ? `<b>${esc(money(pat))}</b>` : 'ten weeks of enactment cost'} from the treasury to the owners close to <b>${esc(name)}</b>.</p><p>Their weight in this enactment's odds falls to 0. The Intelligentsia think less of you for 2 years; with Protected Speech, turmoil rises a little for 26 weeks.</p>`,
     actions: [{ label: 'Pay', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'patronage', args: { group: id } }) },
       { label: 'Cancel', icon: 'cross' }] });
 }
@@ -212,7 +212,7 @@ function lawCard(model, g, lg, me) {
   const ex = model.hasLaw ? `lawstep:${me}:${lg}` : null;
   const pips = g.steps.map((s, k) => `<i class="${k === g.cur ? 'on' : ''}${camp && camp.target === k ? ' tg' : ''}" title="${esc(s.name)}"></i>`).join('');
   const open = g.cur == null ? 0 : g.steps.filter((_, k) => canCampaign(g, k)).length;
-  const status = camp ? `<span class="lw-st camp" title="enactment running">${icon('scales', { size: 13 })}campaigning</span>`
+  const status = camp ? `<span class="lw-st camp" title="enactment running">${icon('scales', { size: 13 })}enacting</span>`
     : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
     : g.lock > 0 ? `<span class="lw-st tn tn-warn" title="a changed law is locked for 26 weeks">${icon('lock', { size: 12 })}${icon('timer', { size: 12 })}locked ${g.lock} wk</span>`
     : `<span class="lw-st" title="steps an enactment can reach now">${icon('scales', { size: 12 })}${open} in reach</span>`;
@@ -285,7 +285,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     const tgt = camp && camp.target === k;
     const act = on ? `<span class="lw-tag on">${icon('check', { size: 13 })}Active law</span>`
       : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> <button type="button" data-cancel="1">${icon('cross')}Abandon</button>`
-      : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}campaign</button>`
+      : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}enact</button>`
       : model.hasLaw ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'out of reach' })}one step at a time</small>` : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
@@ -309,7 +309,7 @@ function boardHtml(model, igs, me) {
       const on = g.cur === k;
       const can = model.hasLaw && canCampaign(g, k);
       const top = on ? chip('pos', 'in force', { icon: 'check', explain: `lawstep:${me}:${lg}` })
-        : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}campaign</button>` : '';
+        : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}enact</button>` : '';
       const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
       return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${lawArt(st, g, 26)}${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
     }).join('');

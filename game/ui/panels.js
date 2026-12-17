@@ -136,7 +136,7 @@ export function createPanels(root, ready) {
 
     const nat = ready.stateNation?.[s];
     $('p1-summary').textContent = nat === undefined ? '' :
-      `👪 household cash ${n2(a.hhCash[s])} · 🎩 owners ${n2(a.ownersCash[nat])} · 👑 treasury ${n2(a.treasury[nat])}`;
+      `👪 pop cash ${n2(a.hhCash[s])} · 🎩 owners ${n2(a.ownersCash[nat])} · 👑 treasury ${n2(a.treasury[nat])}`;
   }
 
   const placeName = (x) => (x < 0 ? `🌊 ${esc(ready.regions?.[-1 - x] ?? `region ${-1 - x}`)}` : `🗺 ${esc(ids.states[x] ?? x)}`);
@@ -252,7 +252,7 @@ export function createPanels(root, ready) {
 
     const sRows = F.sites.slice().sort((a, b) => (b.state === s) - (a.state === s) || a.id - b.id).map((x) => {
       const bar = (v) => `${v >= 0.999 ? '<span class="good">✔' : '<span class="warn">◐'} ${pct(v)}</span>`;
-      const status = x.stall ? '<span class="bad">⏸ ✖ stalled (no money for crews)</span>' : '<span class="good">▶ ✔ building</span>';
+      const status = x.stall ? '<span class="bad">⏸ ✖ stalled (no money for construction)</span>' : '<span class="good">▶ ✔ building</span>';
       const credit = x.credit > 0 ? `<span class="good">＋ ${n2(x.credit)} left</span>` : '<span class="flat">· none left</span>';
       return `<tr><td>${x.state === s ? '★ ' : ''}🏗 ${x.id}</td><td>${iconOf(BUILDING_ICON, x.type)} ${esc(x.type)} × ${n2(x.size)}</td>` +
         `<td>🗺 ${esc(ids.states[x.state] ?? x.state)}</td><td>💲 ${n2(x.cost)}</td><td>👷 ${bar(x.work)}</td><td>⛓ ${bar(x.mats)}</td>` +

@@ -9,7 +9,7 @@
 //     uniType, labType (building indices or -1), steamMethod U8 per method, warnings [string]
 //   }
 
-export const TIER = Object.freeze({ I: 1500, II: 2500, III: 4000, IV: 6000, V: 9000, VI: 12000 });
+export const TIER = Object.freeze({ I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
 export const MOD = Object.freeze({ K: 1.25, light: 0.6, heavy: 1.5 });
 export const FLAG_STEAM = 1;   // "any building on a steam method"
 export const FLAG_BANK = 2;    // "bank loans"

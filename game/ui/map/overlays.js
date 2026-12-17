@@ -21,7 +21,7 @@ const LIST = [
   ['output', 'economy', 'Output', 'gdp', null], ['industry', 'economy', 'Industry', 'building', null],
   ['railways', 'economy', 'Railways', 'rail', null],
   ['living', 'people', 'Standard of Living', 'basket', null], ['wages', 'people', 'Wages', 'coin', null],
-  ['jobless', 'people', 'Unemployed', 'worker', null], ['workers', 'people', 'Workers', 'worker', null],
+  ['jobless', 'people', 'Unemployment', 'worker', null], ['workers', 'people', 'Workers', 'worker', null],
   ['literacy', 'people', 'Literacy', 'book', null], ['cottagers', 'people', 'Peasant share', 'people', null],
   ['migration', 'people', 'Migration', 'migration', null], ['health', 'people', 'Health and housing', 'warning', null],
   ['unrest', 'politics', 'Turmoil', 'unrest', null],

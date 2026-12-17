@@ -91,11 +91,11 @@ test('M1 debt gauge and M2 service share bands', () => {
     serviceYear: Float64Array.from([3, 0]), premium: Float64Array.from([0.009, 0]) },
   { cache: new Map([['series:debtRatio:0', { data: { fromWeek: 20, values: [[0.43, 0.5, 0.55, 0.59]] }, week: 30 }]]) });
   const h = debt.html(m);
-  // night 3: the first 13 game weeks (annualised output still warming up) are not compared against
+  // V3WAY-17DEC s.3: yearly output is 52 x a 13-week average from week 1 (no warm-up ramp), so every week held is compared
   const mWarm = model({ debt: Float64Array.from([59, 0]), outputYear: Float64Array.from([100, 0]), revenueYear: Float64Array.from([10, 0]),
     serviceYear: Float64Array.from([3, 0]), premium: Float64Array.from([0.009, 0]) },
   { cache: new Map([['series:debtRatio:0', { data: { fromWeek: 0, values: [[1.04, 0.9, 0.8, 0.7, 0.65, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.58, 0.58, 0.59, 0.59]] }, week: 17 }]]) });
-  assert.ok(text(debt.html(mWarm)).includes('since 5 weeks ago'), 'compares from week 13, not the warm-up');
+  assert.ok(text(debt.html(mWarm)).includes('since 18 weeks ago'), 'compares from the first week held');
   assert.ok(/tn-warn[^>]*>.*bonds get dearer/.test(h), 'x = 0.59: warn + "bonds get dearer"');
   assert.ok(text(h).includes('▲') && text(h).includes('since 4 weeks ago'), '▲ against the oldest week held');
   assert.ok(h.includes('data-explain="debt:na"') && h.includes('data-explain="bond:na"'));

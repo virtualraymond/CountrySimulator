@@ -20,12 +20,12 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 124 techs, totals per decade and 651,875 in all (tech_tree s.7.1)', () => {
+test('tree: 124 techs, totals per decade and 330,635 in all (V3WAY s.6 tier costs 400/900/1800/3000/5000/7000)', () => {
   const tr = treeOf(full.tables);
   assert.equal(tr.nT, 124);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 651875);
-  assert.deepEqual(byDecade, { 1836: 36000, 1846: 58625, 1856: 83400, 1866: 110400, 1876: 173250, 1888: 190200 });
+  assert.equal(total, 330635);
+  assert.deepEqual(byDecade, { 1836: 9600, 1846: 21105, 1856: 37530, 1866: 55200, 1876: 96250, 1888: 110950 });
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
@@ -56,18 +56,20 @@ test('gates: methodOpen with two needs, bestMethod, buildingOpen, lawOpen', () =
   assert.equal(lawOpen(gateWorld(['S-ST1']), tb, 0, 'economic_system.mixed_economy'), true);
 });
 
-test('points: public RP knee and the test5 rates (A 10.1, B 8.0 a week)', () => {
-  near(publicRP(810000), 8.1);
-  near(publicRP(2000000), 20);
-  near(publicRP(8000000), 40);
+test('points: public RP knee and the test5 rates (V3WAY s.6)', () => {
+  near(publicRP(810000), 20.25);
+  near(publicRP(1000000), 25);
+  near(publicRP(2000000), 25 * Math.sqrt(2));
+  near(publicRP(8000000), 25 * Math.sqrt(8));
+  near(publicRP(353000) + 8, 16.8250);   // Joror (spec check: about 16.8 RP a week)
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
   // P4-labour s.9 adds Proprietors (1% of nation pop) in each capital: A pop 2,727k -> public 8.181; B 2,020k -> 6.06 (seam-1)
-  near(rateOf(sim.world, T5, 0).rate, 10.181);
-  near(rateOf(sim.world, T5, 1).rate, 8.06);
+  near(rateOf(sim.world, T5, 0).rate, 8.181 * 100000 / 40000 + 8);
+  near(rateOf(sim.world, T5, 1).rate, 6.06 * 100000 / 40000 + 8);
   sim.world.research.extraUni[0] = 5;
-  near(rateOf(sim.world, T5, 0).rate, 30.181);
+  near(rateOf(sim.world, T5, 0).rate, 8.181 * 100000 / 40000 + 8 + 50);   // 5 extra uni levels x 10
   sim.world.nations.patents = Uint8Array.from([2, 1]);
-  near(rateOf(sim.world, T5, 0).rate, 30.181 * 1.10);
+  near(rateOf(sim.world, T5, 0).rate, (8.181 * 100000 / 40000 + 8 + 50) * 1.10);
 });
 
 test('cost: each discount alone, the early penalty and the 70% cap', () => {
@@ -76,23 +78,23 @@ test('cost: each discount alone, the early penalty and the 70% cap', () => {
   const c = (w, year = 1836) => costOf(w, T5, 0, t, year).cost;
   let w = mk();
   assert.equal(w.research.exp[t], 0);                     // trade centre: not on the test model
-  near(c(w), 1500);
-  near(c(w, 1826), 3000);                                 // ten whole years early: x2
-  w.research.exp[t] = 1; near(c(w), 975);                 // experience alone: 35%
+  near(c(w), 400);
+  near(c(w, 1826), 800);                                 // ten whole years early: x2
+  w.research.exp[t] = 1; near(c(w), 260);                 // experience alone: 35%
   w = mk(); w.nations.tech[nT + t] = 1;                   // B knows it: neighbour 6% x absorb 30/60
-  near(c(w), 1455);
+  near(c(w), 388);
   for (let s = 0; s < 3; s++) w.research.lit[s] = 0.6;    // full absorption
-  near(c(w), 1410);
-  w.diplo = { pact: Uint8Array.from([0, 1, 1, 0]) }; near(c(w), 1350);     // + pact 4%
+  near(c(w), 376);
+  w.diplo = { pact: Uint8Array.from([0, 1, 1, 0]) }; near(c(w), 360);     // + pact 4%
   w.diplo = null;
-  w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e6; near(c(w), 1260);       // + trade 0.01 x 10
-  w.nations.patents = Uint8Array.from([0, 1]); near(c(w), 1500 * (1 - 0.16 * 1.5));   // own Patents none: x1.5 after the cap
+  w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e6; near(c(w), 336);       // + trade 0.01 x 10
+  w.nations.patents = Uint8Array.from([0, 1]); near(c(w), 400 * (1 - 0.16 * 1.5));   // own Patents none: x1.5 after the cap
   w.nations.patents = Uint8Array.from([1, 2]); w.research.first[t] = 1; w.research.firstWeek[t] = 0;
-  near(c(w), 1500 * (1 - 0.16 * 0.5));                    // inventor's Strong patents halve the spread
+  near(c(w), 400 * (1 - 0.16 * 0.5));                    // inventor's Strong patents halve the spread
   w.research.first[t] = -1; w.nations.patents = null;
   w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e8;         // spread capped at 40%
-  near(c(w), 900);
-  w.research.exp[t] = 1; near(c(w), 450);                 // 35% + 40% -> 70% cap
+  near(c(w), 240);
+  w.research.exp[t] = 1; near(c(w), 120);                 // 35% + 40% -> 70% cap
 });
 
 function runYears(sim, weeks, ledger) { for (let k = 0; k < weeks; k++) runWeek(sim, { ledger }); }

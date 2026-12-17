@@ -191,7 +191,7 @@ export function populationHtml(model, open = new Set(), sort = null) {
       + `<td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })}</td><td class="n">${sbar(r.city, 'var(--info)')}${value(r.city, 'pct', { icon: null })}</td>`
       + `<td class="n">${k(r.housing)}</td><td class="n">${value(r.rent, 'money', { explain: `rent:${r.id}` })}</td><td>${diseaseCell(r.disease, r.id)}</td>`
       + `<td class="n">${heads(r.births)}</td><td class="n">${heads(r.deaths, `deaths:${r.id}`)}</td>`
-      + `<td class="n">${heads(r.migIn, `migration:${r.id}`)}</td><td class="n">${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state has sent out 6% of its people in the last 12 months, the yearly cap: no more move out until older months drop off">capped</small>' : ''}</td>`
+      + `<td class="n">${heads(r.migIn, `migration:${r.id}`)}</td><td class="n">${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state hit the monthly limit: at most a set share of its people a month can leave">capped</small>' : ''}</td>`
       + `<td>${relief}</td></tr>${profRow(r, isOpen)}`;
   }).join('');
   const anyFamine = model.rows.some((r) => r.famine.famine);

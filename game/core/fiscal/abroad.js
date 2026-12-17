@@ -50,7 +50,7 @@ export function owedTo(world, n, d) {
 
 /** wantsLoan(world, d) -> the borrower is short: treasury < 25% of its yearly taxes (PROVISIONAL). */
 export function wantsLoan(world, d) {
-  const tax = Math.max(world.fiscal?.taxYear?.[d] ?? 0, world.nations.revenueYear?.[d] ?? 0);
+  const tax = world.fiscal?.taxYear ? world.fiscal.taxYear[d] : world.nations.revenueYear?.[d] ?? 0;
   return world.nations.treasury[d] < ABROAD.SHORT_SHARE * tax;
 }
 

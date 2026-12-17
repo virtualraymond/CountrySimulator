@@ -23,7 +23,7 @@ import { RETOOL_WEEKS, METHOD_LOCK_WEEKS } from '../core/commands/index.js';
 import { TARIFF_LEVELS } from '../core/trade/tariffs.js';
 import { FISCAL } from '../core/fiscal/consts.js';
 import { unemp } from '../core/fiscal/budget.js';
-import { labourForce } from '../core/people.js';
+import { labourForce, solOf } from '../core/people.js';
 import { privateOf, lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
 import { odds as campaignOddsOf, weeklyCost as campaignCostOf, stanceGains as campaignGainsOf } from '../core/politics/campaigns.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
@@ -105,7 +105,9 @@ function levelsOf(env, bd) {
   if (bd.plot) return null;
   const row = t.buildings?.rows[t.buildings.index.get(bd.type)];
   const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
-  return { open: openCap(bd), idle: mothCap(bd), level: levelOf(t, bd), hold: bd.hold === true, closed: !!bd.closed,
+  // V3WAY s.5: levels = whole levels built; staffing = capacity x staffFill / levels (share of the built levels' jobs filled)
+  const levels = bd.levels ?? Math.max(1, Math.ceil((bd.built ?? bd.capacity ?? 0) - 1e-6));
+  return { open: openCap(bd), idle: mothCap(bd), level: levelOf(t, bd), levels, staffing: Math.min(1, Math.max(0, (bd.capacity > 0 ? bd.capacity : 0) * (bd.staffFill ?? 1) / levels)), hold: bd.hold === true, closed: !!bd.closed,
     canChange: n === env.me && (stateOwned || w.nations.econ?.[n] === ECON.PLANNED), nation: n };
 }
 
@@ -204,7 +206,7 @@ function lawPreview(env, { group, step, nation } = {}) {
     const K = FISCAL.RELIEF_K, k0 = K[now] ?? 0, k1 = K[step] ?? 0;
     let base = 0, jl = 0;
     for (const s of mine) { const j = unemp(w, s) * Math.max(0, labourForce(w, s)); jl += j; base += (w.fiscal?.wf?.[s] ?? 0) * j; }
-    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s jobless (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people)`, value: base * k1, was: base * k0, unit: 'money_week', note: 'at this week\u2019s jobless and wages, before people react' });
+    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people)`, value: base * k1, was: base * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react' });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
     let total = 0, count = 0;
     for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book ?? b.capacity; count++; }
@@ -753,7 +755,7 @@ function historyCheck(env) {
     add({ id: 'land', label: 'Leaving the land', real: 'Britain 25% → 9%', pass: 'Leaders below 30%; laggards above 60%', unit: 'pct', you: mine,
       cont: lo, hi, status: judge(lo < 0.3 && hi > 0.6), note: `farm-worker share: lowest ${(lo * 100).toFixed(0)}%, highest ${(hi * 100).toFixed(0)}%` });
   }
-  add({ id: 'wages', label: 'Living standards', real: "leaders' real wages ×2 from 1850", pass: 'Leaders +60% to +120%; laggards near flat', note: 'scored as the Verdict\u2019s Welfare measure' });
+  add({ id: 'wages', label: 'Standard of Living', real: "leaders' real wages ×2 from 1850", pass: 'Leaders +60% to +120%; laggards near flat', note: 'scored as the Verdict\u2019s Welfare measure' });
   if (ys.length) {
     const y = ys.at(-1), iph = ns.map((n) => (V.pop[y * nN + n] > 0 ? V.inc[y * nN + n] / V.pop[y * nN + n] : null)).filter((x) => x > 0);
     const d = iph.length >= 2 ? Math.max(...iph) / Math.min(...iph) : null;
@@ -779,7 +781,7 @@ function losses(env) {
   const H = w.households, LP = labourParams(t), nP = LP.nP, nS = w.dims.nStates, gap = [];
   if (H?.wl && H?.wlE && H?.heads) for (let p = 0; p < nP; p++) {
     let h = 0, a = 0, e = 0;
-    for (let s = 0; s < nS; s++) if (w.states.nation[s] === me) { const g = s * nP + p, x = H.heads[g] || 0; h += x; a += x * (H.wl[g] || 0); e += x * (H.wlE[g] || 0); }
+    for (let s = 0; s < nS; s++) if (w.states.nation[s] === me) { const g = s * nP + p, x = H.heads[g] || 0; h += x; a += x * solOf(w, g); e += x * (H.wlE[g] || 0); }   // V3WAY s.4: standard of living, not the spending level
     if (h > 0.001 && e > 0) gap.push({ prof: LP.ids[p], heads: h, wl: a / h, expect: e / h, gap: a / h - e / h });
   }
   gap.sort((x, y) => x.gap - y.gap);

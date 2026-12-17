@@ -340,7 +340,7 @@ export function agreementsHtml(ag, tables) {
   const rel = (v) => `<span class="num ${v < -10 ? 'tn-neg' : v >= 30 ? 'tn-pos' : ''}">${v > 0 ? '+' : ''}${esc(num(v, 0))}</span>`;
   const list = ag.list.length ? `<ul class="tr-ag">${ag.list.map((a) => `<li>${icon(a.kind ? 'diplomacy' : 'shield')}${nat(a.nation)}`
     + `${a.kind ? ` <b>${esc(a.kind)}</b>: tariffs cut ${esc(pct(a.cut))}` : ''}${a.ally ? ` · ${esc(a.ally)}` : ''} · relations ${rel(a.rel)}</li>`).join('')}</ul>`
-    : `<p class="tr-dim">${icon('info')}No treaties, pacts or unions. Offer one on the Diplomacy screen.</p>`;
+    : `<p class="tr-dim">${icon('info')}No treaties, trade agreements or unions. Offer one on the Diplomacy screen.</p>`;
   const wars = ag.wars.length ? `<ul class="tr-ag">${ag.wars.map((x) => `<li class="tn-neg">${icon('barred-gate')}Tariff war with ${nat(x.with)}${x.good ? ` over ${esc(goodName(tables, x.good))}` : ''}`
     + ` · ${esc(num(x.rounds, 0))} round${x.rounds === 1 ? '' : 's'} · relations ${rel(x.rel)}`
     + `<button type="button" class="sm" data-truce="${esc(x.with)}"${x.rel < -40 ? ' disabled title="relations below −40: they will refuse"' : ' title="offer a truce"'}>${icon('diplomacy', { size: 13 })}Offer truce</button></li>`).join('')}</ul>`

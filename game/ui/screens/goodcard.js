@@ -241,7 +241,7 @@ function userCol(role, gid, facts, hh = null, tables = null) {
   if (!output && hh?.rows?.length && !facts.opening) {
     // priority 5: which of your people buy it (households by profession, last week; worker/detail.js hhbuy)
     const pn = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
-    const top = hh.rows.slice(0, 5).map((r) => `<li><span></span><span class="gc-un"><button type="button" class="lk" ${openArgs('workforce', { prof: r.prof })}>${esc(pn(r.prof))}</button><small>${esc(pct(r.share))} of household buying · ${esc(money(r.value))} a week</small></span><span class="num">≈${esc(num(r.qty))}</span><span></span></li>`).join('');
+    const top = hh.rows.slice(0, 5).map((r) => `<li><span></span><span class="gc-un"><button type="button" class="lk" ${openArgs('workforce', { prof: r.prof })}>${esc(pn(r.prof))}</button><small>${esc(pct(r.share))} of pop buying · ${esc(money(r.value))} a week</small></span><span class="num">≈${esc(num(r.qty))}</span><span></span></li>`).join('');
     // night 3: "25% of all buying" divided by every order, the unfilled ones too; it is 43 of the 98 used
     rows.push(`<li><span class="gc-bic">${icon('people', { size: 26 })}</span><span class="gc-un"><b>Pops</b><small>${esc(pct(ok(total) && total > 0 ? Math.min(1, hh.qty / total) : 0))} of what is used at home</small></span><span class="num">≈${esc(num(hh.qty))}</span><span></span></li>${top}`);
     // and what households do not explain (traders buying to export, the treasury and its stores): the Users list added to 62 of 98

@@ -80,11 +80,11 @@ test('T15 Interests: 6 cards in table colours; marginal (< 5% voice) dimmed with
   assert.deepEqual(m.cards.map((c) => c.marginal), [false, false, true, false, false, false]);
   const html = interests.interestsHtml(m, 0);
   assert.equal((html.match(/class="ig-card marginal"/g) ?? []).length, 1);
-  assert.match(html, /data-ig="exchange"[^>]*>[\s\S]*?marginal: cannot campaign/);
+  assert.match(html, /data-ig="exchange"[^>]*>[\s\S]*?Marginalized: cannot enact/);
   for (const r of tables.interest_groups.rows) assert.ok(html.includes(`--ig-${r.id}`), r.id);
-  assert.deepEqual([-2, -1, 0, 1].map((v) => interests.moodOf(v).word), ['Hostile', 'Angry', 'Content', 'Pleased']);
+  assert.deepEqual([-2, -1, 0, 1].map((v) => interests.moodOf(v).word), ['Angry', 'Unhappy', 'Neutral', 'Happy']);
   assert.equal(interests.moodOf(undefined), null);
-  assert.match(html, /Pleased: private investment up/);
+  assert.match(html, /Happy: private investment up/);
   assert.equal(pairsOk(html), 0);
   assert.doesNotMatch(html, BAD);
 });
@@ -101,7 +101,7 @@ test('T19 Diplomacy: relations words and signs, matrix, nation card with the pla
   assert.doesNotMatch(diplomacy.matrixHtml(ids, names, undefined, 0), BAD);
   const card = diplomacy.nationCardHtml({ ids, names, me: 0, m: 1, rel, phase: Int8Array.from([1, 3, 0]), conf: [50, 20, 60],
     moves: [{ week: 12, kind: 'trade', act: 'route', target: { type: 'good', id: 'grain' } }, { week: 10, kind: 'zzz', act: 'odd' }], ctxName: (t, x) => String(x) });
-  assert.match(card, /Private plans: hidden \(shared with pact partners only\)/);   // night 3: public plans show as Intentions
+  assert.match(card, /Private plans: hidden \(shared with Trade Agreement partners only\)/);   // night 3: public plans show as Intentions
   assert.match(card, /class="ic"[^>]*aria-label="locked"|aria-label="locked"/);
   assert.match(card, /panic/); assert.match(card, /wk 12/); assert.match(card, /zzz odd/);
   assert.equal((card.match(/class="dp-prop/g) ?? []).length, 5);
@@ -131,8 +131,8 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal((html.match(/<tr data-prof=/g) ?? []).length, 11);
   const order = [...html.matchAll(/<tr data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
-  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Cottagers work one family plot per state[\s\S]*?surplus spoils/);
-  assert.match(html, /data-prof="servants"[\s\S]*?class="wf-extra"[\s\S]*?Servants work for[\s\S]*?Farmhands/);
+  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Peasants work one plot of subsistence farming per state[\s\S]*?surplus spoils/);
+  assert.match(html, /data-prof="servants"[\s\S]*?class="wf-extra"[\s\S]*?Servants work for[\s\S]*?Farm Laborers/);
   assert.doesNotMatch(html, BAD);
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 2).at, 2);
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 3).at, 1, 'a foreign state falls back to the capital');

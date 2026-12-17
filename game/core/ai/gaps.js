@@ -14,15 +14,12 @@
 //   nudge licence: a type whose main good sat at the floor 26+ weeks (ai.tw.floor) while a private site of it is being
 //     built: nudge { licence, type, rate 0.05 } for 52 weeks.
 //   One nudge a desk run.
-// Treasury desk, surplus order step 5 (after repay, tax cut, line raise): lend abroad to the borrower whose bond rate
-//   is highest and at least own bond rate + 1 point, relations >= 0, while it is short (fiscal/abroad.js rules):
-//   amount = min(cash - hi, 25% of treasury - already owed by it). lend_abroad { to, amount }.
+// (The AI lend step, surplus order step 5, is gone: no state-to-state loans, V3WAY-17DEC s.7. lend_abroad is refused.)
 
 import { projectSize, sizeOf, staffCap, INVEST } from '../finance/investment.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
-import * as abroad from '../fiscal/abroad.js';
 import { LINE, N_LINE } from '../fiscal/consts.js';
 import { HOLDER } from '../money.js';
 import { buildWeight } from './personality.js';
@@ -115,25 +112,4 @@ export function worksNudge(ctx, n, d, all, S) {
     return true;
   }
   return false;
-}
-
-/** lendStep(ctx, n, spare) -> true when lend_abroad was issued (surplus step 5). */
-export function lendStep(ctx, n, spare) {
-  const { world } = ctx;
-  if (!world.fiscal || !(spare > 0)) return false;
-  abroad.ensureAbroad(world);
-  const own = abroad.borrowRate(world, n), room = abroad.ABROAD.LIMIT * Math.max(0, world.nations.treasury[n]);
-  let best = -1, bestRate = 0, amt = 0;
-  for (let m = 0; m < world.dims.nNations; m++) {
-    if (m === n) continue;
-    const r = abroad.borrowRate(world, m);
-    if (!(r >= own + GAPS.LEND_MARGIN) || (best >= 0 && r <= bestRate)) continue;
-    const a = Math.min(spare, room - abroad.owedTo(world, n, m));
-    if (!(a > 0) || abroad.check(ctx, n, { to: m, amount: a })) continue;
-    best = m; bestRate = r; amt = a;
-  }
-  if (best < 0 || !issue(ctx, n, 'lend_abroad', { to: nid(ctx.tables, best), amount: amt })) return false;
-  aiReason(ctx, n, 'treasury', 'lend_abroad', { target: { type: 'nation', id: nid(ctx.tables, best) }, amount: amt,
-    because: [{ factor: 'rate', value: bestRate }, { factor: 'own_rate', value: own }, { factor: 'spare_cash', value: spare }] });
-  return true;
 }

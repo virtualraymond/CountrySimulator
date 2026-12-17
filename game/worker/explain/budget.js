@@ -19,10 +19,10 @@ import { cashBand, bandState, BAND_IDS } from '../../core/ai/score.js';
 
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
 export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
-  infra: 'Infrastructure', state_works: 'State works', relief: 'Poor relief', works: 'Works programme', interest: 'Interest on bonds',
-  repay: 'Debt repayment' };
+  infra: 'Infrastructure', state_works: 'State works', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
+  repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Export subsidies' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',
-  state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll' };
+  state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll', food_guarantee: 'grain', export_subsidy: 'push-arrow' };
 const SLOT_IDS = [...TAX_IDS, 'tariffs'];
 
 const needFiscal = (w) => { if (!w.fiscal || !w.flows.taxWeek) throw new Error('explain: the budget (P5) is off in this game'); };
@@ -52,16 +52,13 @@ function balance(env, args, id) {
   }
   const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('treasury', 'Cash in the treasury now', 'treasury', w.nations.treasury[n], { unit: 'money' })];
-  // night 3: the treasury also pays out off the budget lines (finding for Raymond): food-guarantee losses
-  // (core/trade/traders.js, pay TREASURY -> TRADER, no bookSpend) and export subsidies (tariffs.paySubsidy, booked only in
-  // nations.subsidyWeek). flows.treasuryOut counts every treasury payment, so its excess over the booked lines is that.
+  // A check: food guarantees and export subsidies are budget lines now (V3WAY-17DEC s.1), so flows.treasuryOut (every
+  // treasury payment) should equal the booked lines. Anything left over is shown, and only when it is over 0.5% of the booked spend.
   let booked = 0;
   for (let l = 0; l < N_LINE; l++) booked += sw[n * N_LINE + l];
-  const off = (w.flows.treasuryOut?.[n] ?? 0) - booked, subs = w.nations.subsidyWeek?.[n] ?? 0;
-  if (off > 0.005) {
+  const off = (w.flows.treasuryOut?.[n] ?? 0) - booked;
+  if (off > 0.005 && off > 0.005 * booked) {
     extra.push(info('off_lines', 'Also paid this week, not on a budget line', 'warning', -off, { unit: 'money' }));
-    if (subs > 0.005) extra.push(info('off_subsidy', '… of which export subsidies', 'coin', -subs, { unit: 'money' }));
-    if (off - subs > 0.005) extra.push(info('off_guarantee', '… of which food guarantees and other', 'grain', -(off - subs), { unit: 'money' }));
   }
   return { id, title: `This week's budget: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'treasury', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, spark: { field: 'treasury', axis: 'N', index: n },
@@ -104,7 +101,7 @@ function taxrate(env, args, id) {
   } else if (k === TAX.INCOME) {
     ['lower', 'middle', 'upper'].forEach((b, j) => lines.push(info(`band_${b}`, `Income band ${b}`, 'tax', F.band[n * 3 + j], { unit: 'pct' })));
   } else if (k === TAX.HEAD) {
-    lines.push(info('rate', `A head a year (against a ${FISCAL.HEAD_FARMHAND_YEAR} Farmhand year)`, 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
+    lines.push(info('rate', `A head a year (against a ${FISCAL.HEAD_FARMHAND_YEAR} Farm Laborer year)`, 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
   } else {
     lines.push(info('rate', 'Rate on month profit', 'tax', F.rate[n * N_TAX + k], { unit: 'pct' }));
   }
@@ -127,7 +124,7 @@ function spend(env, args, id) {
   lines.push(info('need', 'Need this week', 'scroll', F.need[n * N_LINE + l], { unit: 'money' }),
     info('total', 'Spent on it since the start', 'coin', F.spendTotal[n * N_LINE + l], { unit: 'money' }));
   if (l === LINE.REPAY) lines.push(info('pace', 'Repayment pace (share of debt a month)', 'timer', F.pace[n], { unit: 'pct' }));
-  const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Farmhand wage × the jobless.'
+  const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Farm Laborer wage × the unemployed.'
     : l === LINE.INTEREST ? 'Coupons due on bonds: fixed (skipping them is default).'
       : l <= LINE.HEALTH ? 'Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.' : undefined;
   return { id, title: `${LINE_LABEL[lid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: LINE_ICON[lid], unit: 'money', value: v, sum: false, lines, hint,
@@ -146,14 +143,14 @@ function works(env, args, id) {
     const c = liveCrews(w, s); live += c.crews; sites += c.count;
   }
   const lines = [info('on', 'Programme on', 'shovel-rail', F.works[n] ? 'yes' : 'no', { word: true }),
-    info('avg3', 'Jobless, mean of the last 3 months', 'worker', avgU(w, n, 3), { unit: 'pct' }),
+    info('avg3', 'Unemployed, mean of the last 3 months', 'worker', avgU(w, n, 3), { unit: 'pct' }),
     info('rule', `Advised on above ${Math.round(FISCAL.WORKS_ON * 100)}%, off below ${(FISCAL.WORKS_OFF * 100).toFixed(1)}%`, 'info', null, { word: true }),
-    info('want', 'Crews wanted (ramped 25% a month)', 'hard-hat', want, { unit: 'qty' }),
-    info('live', `Crews at work on ${sites} sites`, 'crane', live, { unit: 'qty' }),
+    info('want', 'Construction workers wanted (ramped 25% a month)', 'hard-hat', want, { unit: 'qty' }),
+    info('live', `Construction workers at work on ${sites} sites`, 'crane', live, { unit: 'qty' }),
     info('issued', 'Works bonds sold since the start', 'scroll', F.worksIssued[n], { unit: 'money' }),
     info('paid', 'Paid to works sites since the start', 'coin', F.worksPaid[n], { unit: 'money' })];
   return { id, title: `Works programme: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'shovel-rail', unit: 'money', value: v, sum: false, lines,
-    hint: 'Paid at month ends from 20-year bonds; crews are hired from the jobless.', links: [`jobless:${nid(t, n)}`, `balance:${nid(t, n)}`] };
+    hint: 'Paid at month ends from 20-year bonds; construction workers are hired from the unemployed.', links: [`jobless:${nid(t, n)}`, `balance:${nid(t, n)}`] };
 }
 
 export const EXPLAIN = { balance, cashband, taxrate, spend, works };

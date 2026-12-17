@@ -48,7 +48,7 @@ test('U3: the overlay menu is the worker list (24 overlays, 7 groups, same order
   assert.equal(OVERLAY_MENU.length, 24);
   assert.deepEqual(OVERLAY_MENU.map((o) => [o.id, o.group, o.phase ?? null]), OVERLAYS.map((o) => [o.id, o.group, o.phase ?? null]));
   assert.deepEqual([...new Set(OVERLAY_MENU.map((o) => o.group))], GROUPS.map((g) => g.id));
-  assert.ok(OVERLAY_MENU.some((o) => o.name === 'Orbits') && !OVERLAY_MENU.some((o) => /sphere/i.test(o.name)), 'Spheres is called Orbits (R9)');
+  assert.ok(OVERLAY_MENU.some((o) => o.name === 'Power Blocs') && !OVERLAY_MENU.some((o) => /sphere/i.test(o.name)), 'Spheres is called Orbits (R9, now Power Blocs)');
 });
 
 test('U3: V cycles inside the group and skips locked overlays; Shift+V goes to the first open overlay of the next group', () => {

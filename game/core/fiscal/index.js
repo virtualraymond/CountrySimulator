@@ -19,7 +19,7 @@ import * as bonds from '../finance/bonds.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
-  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial } from './budget.js';
+  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
 import * as stateBuild from './statebuild.js';
@@ -56,12 +56,13 @@ export function initFiscal(world, tables) {
     crisis: new Uint8Array(nN), crisisQ: new Int32Array(nN).fill(-1), defaultOpen: new Int32Array(nN).fill(-1),
     forced: new Uint8Array(nN),
     revTotal: new Float64Array(nN * N_TAX_SLOTS), baseTotal: new Float64Array(nN * N_TAX_SLOTS),
-    spendTotal: new Float64Array(nN * N_LINE), spendMonth: new Float64Array(nN),
+    spendTotal: new Float64Array(nN * N_LINE), spendMonth: new Float64Array(nN), obl4: new Float64Array(nN * 3 * 4),
     lineMonth: new Float64Array(nN), siteMonth: new Float64Array(nN),   // the month's lines 0-7 / site spending (answer M5)
     worksIssued: new Float64Array(nN), worksPaid: new Float64Array(nN),
     repaying: new Uint8Array(nN), repayOrder: new Float64Array(nN), issueOrders: [],
     need: new Float64Array(nN * N_LINE),
     interestYear: new Float64Array(nN), taxYear: new Float64Array(nN),
+    taxAvg: new Float64Array(nN), intAvg: new Float64Array(nN), taxSet: new Uint8Array(nN), intSet: new Uint8Array(nN),   // V3WAY s.3: 13-week averages (xbar), set at the first week
     interestPrev: new Float64Array(nN), taxPrev: new Float64Array(nN),
     intRing: new Float64Array(nN * WEEKS_YEAR), taxRing: new Float64Array(nN * WEEKS_YEAR),
     capital: new Int32Array(nN).fill(-1), tariffState: new Uint8Array(nS),
@@ -139,6 +140,7 @@ export function fiscalWeekly(ctx) {
   // Phase 10: building stamp duty on new private sites, nudges, named projects, loans abroad (orders and month-end service)
   levies.chargeStamps(ctx);
   levies.runNudges(ctx);
+  noteObligations(world);      // V3WAY s.1: the guarantee / export-subsidy / nudge lines' need = their 4-week average spend
   stateBuild.runProjects(ctx);
   abroad.runLoans(ctx);
   // interest due this week (paid by bonds.weekly at 6.4; booked on the INTEREST line from the same sum)
@@ -168,8 +170,13 @@ export function fiscalWeekly(ctx) {
     let tax = lw ? lw[n] : 0;                               // Phase 10: stamp duties and licence fees count as taxes
     for (let k = 0; k < N_TAX_SLOTS; k++) tax += tw[n * N_TAX_SLOTS + k];
     const i = n * WEEKS_YEAR + slot;
-    F.taxYear[n] += tax - F.taxRing[i]; F.taxRing[i] = tax;
-    F.interestYear[n] += intWeek[n] - F.intRing[i]; F.intRing[i] = intWeek[n];
+    F.taxRing[i] = tax; F.intRing[i] = intWeek[n];           // the rings stay: the month's revenue and interest read them
+    // V3WAY-17DEC s.3: taxYear / interestYear = 52 x a 13-week average, the first week sets it (no ramp)
+    if (F.taxSet[n]) F.taxAvg[n] += (tax - F.taxAvg[n]) / bonds.AVG_WEEKS;
+    else { F.taxAvg[n] = F.taxYear[n] > 0 ? F.taxYear[n] / WEEKS_YEAR : tax; F.taxSet[n] = 1; }
+    if (F.intSet[n]) F.intAvg[n] += (intWeek[n] - F.intAvg[n]) / bonds.AVG_WEEKS;
+    else { F.intAvg[n] = F.interestYear[n] > 0 ? F.interestYear[n] / WEEKS_YEAR : intWeek[n]; F.intSet[n] = 1; }
+    F.taxYear[n] = WEEKS_YEAR * F.taxAvg[n]; F.interestYear[n] = WEEKS_YEAR * F.intAvg[n];
   }
   // owner answers of 16 Dec 2026: the unclaimed lands' spending is capped at revenue (no borrowing), stage A and game;
   // so is a nation's in a default spell (hard credit limit, K (a): the forced budget; bonds.enterSpell)
@@ -222,6 +229,7 @@ export function startBudget(world, tables) {
     }
     for (let b = 0; b < N_BAND; b++) if (r.bands?.[BAND_IDS[b]] != null) F.band[n * N_BAND + b] = r.bands[BAND_IDS[b]];
     for (let l = 0; l <= LINE.RELIEF; l++) if (r.lines?.[LINE_IDS[l]] != null) F.level[n * N_LINE + l] = r.lines[LINE_IDS[l]];
+    if (r.revenueWeek != null) { F.taxAvg[n] = r.revenueWeek; F.taxYear[n] = WEEKS_YEAR * r.revenueWeek; F.taxSet[n] = 1; }   // V3WAY s.3: the freeze's weekly revenue
     if (r.repayPace != null) F.pace[n] = r.repayPace;
     if (r.repayKeep != null) F.keep[n] = r.repayKeep;
   }
@@ -358,13 +366,13 @@ export const COMMANDS = {
     if (code) return reject(ctx, cmd, code);
     levies.addNudge(ctx, n, a);
   },
-  /** lend_abroad { to, amount, years? }: a government loan, paid at 6.3b (abroad.js). Rejects: unknown_nation, self, range, relations, closed, limit, refused. */
+  /**
+   * lend_abroad { to, amount, years? }: refused with 'no_state_loans' (V3WAY-17DEC s.7: no state-to-state loans). abroad.js stays
+   * for old saves that hold loans (runLoans still services them); no new loan is ever started.
+   */
   lend_abroad(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
-    const a = cmd.args ?? {};
-    const code = abroad.check(ctx, n, a);
-    if (code) return reject(ctx, cmd, code);
-    abroad.order(ctx, n, a);
+    return reject(ctx, cmd, 'no_state_loans');
   },
   /** issue_bond { face, kind }: a named project loan (kind 10y, 20y, perpetual), sold at this week's 6.3b. */
   issue_bond(ctx, cmd) {

@@ -6,6 +6,8 @@
 import { pay, addCash, cashCheck, HOLDER, householdNation, noteTreasuryOut, REDEEM_PURPOSE } from '../money.js';
 import { HOOKS } from '../hooks.js';
 import { shipMetal } from '../finance/currency.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
 
 /** Tariff law steps (laws ids tariff.free_trade_0 / moderate_10 / protectionist_25) -> rate on the border value. */
 export const TARIFF_LAW_IDS = Object.freeze(['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25']);
@@ -216,13 +218,14 @@ export function chargeTariff(ctx, nation, borderValue, rate, good) {
 /**
  * paySubsidy(ctx, exporter, traderNation, exportValue, rate) -> amount.
  * TREASURY[exporter] -> TRADER[traderNation] via payAcross (crosses a border when the trader is foreign);
- * nations.subsidyWeek[exporter] += amount.
+ * nations.subsidyWeek[exporter] += amount; booked on the EXPORT_SUBSIDY budget line (V3WAY-17DEC s.1).
  */
 export function paySubsidy(ctx, exporter, traderNation, exportValue, rate) {
   const amount = rate > 0 && exportValue > 0 ? rate * exportValue : 0;   // exporter's currency
   if (amount > 0) {
     payAcross(ctx, HOLDER.TREASURY, exporter, HOLDER.TRADER, traderNation, amount);
     ctx.world.nations.subsidyWeek[exporter] += amount;
+    if (ctx.world.fiscal) bookSpend(ctx.world, exporter, LINE.EXPORT_SUBSIDY, amount);
   }
   return amount;
 }

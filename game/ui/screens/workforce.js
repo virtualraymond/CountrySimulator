@@ -122,7 +122,7 @@ export function fedHtml(v) {
   const tone = v < 0.8 ? 'neg' : v < 0.95 ? 'warn' : 'pos';
   // bible s.0.1 colour is never alone: "61%" in red and "93%" in amber had no word (the State header says "hungry" / "short")
   const word = v < 0.8 ? ' hungry' : v < 0.95 ? ' short' : '';
-  return `<span class="num tn-${tone}" title="share of its staple food needs met this week (own plot food and food bought, against the ration)">${esc(pct(v))}${word ? `<small>${word}</small>` : ''}</span>`;
+  return `<span class="num tn-${tone}" title="share of its staple food needs met this week (subsistence food and food bought, against the ration)">${esc(pct(v))}${word ? `<small>${word}</small>` : ''}</span>`;
 }
 
 const plotSu = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${explain ? ` data-explain="${esc(explain)}"` : ''}>${icon('plot', { label: 'on subsistence farming' })}${esc(kHeads(v))}</span>` : notYet());
@@ -191,7 +191,7 @@ export function linksRow(r, info, tables, cols, model = null) {
   const idle = bs.filter((x) => x.jobless > 0.5).sort((a, b) => b.jobless - a.jobless).slice(0, 3);
   const gap = opens.length || idle.length ? `<div>${icon('hire')}<b>Jobs open</b>: ${opens.length ? opens.map((x) => `${sl(x)} ${esc(kHeads(x.open))}`).join(', ') : 'none'}`
     + ` <b>· Unemployed</b>: ${idle.length ? idle.map((x) => `${sl(x)} ${esc(kHeads(x.jobless))}`).join(', ') : 'none'}`
-    + (opens.length && idle.length && opens[0].s !== idle[0].s ? ` <small>${icon('info', { size: 12 })}openings and unemployed are in different states: people move with migration (Population), or build where they live.</small>` : '') + `</div>` : '';
+    + (opens.length && idle.length && opens[0].s !== idle[0].s ? ` <small>${icon('info', { size: 12 })}vacancies and unemployed are in different states: people move with migration (Population), or build where they live.</small>` : '') + `</div>` : '';
   const mapBtn = (ov, label, ic) => `<button type="button" class="lk" ${attrs({ 'data-open': 'map', 'data-args': JSON.stringify({ overlay: ov, prof: r.id }) })}>${icon(ic, { size: 13 })}${esc(label)}</button>`;
   const maps = `<div>${icon('map')}<b>On the map</b>: ${mapBtn('wages', `${r.name ?? r.id} wages`, 'coin')} · ${mapBtn('jobless', 'jobless', 'worker')} · ${mapBtn('living', 'standard of living', 'basket')}</div>`;
   return `<tr class="wf-extra wf-links-row"><td></td><td colspan="${cols - 1}">${gap}${maps}`
@@ -232,7 +232,7 @@ export function workforceHtml(model, open = new Set(), sort = null, info = new M
   const topH = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.heads) ? r.heads : 0)));
   const topJ = Math.max(0, ...model.rows.map((r) => (Number.isFinite(r.jobless) ? r.jobless : 0)));
   const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('workforce', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
-  const th = `<tr>${h('name', 'worker', 'Profession', false)}${h('heads', 'people', 'People')}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In Subsistence Farming')}${h('open', 'building', 'Openings')}`
+  const th = `<tr>${h('name', 'worker', 'Profession', false)}${h('heads', 'people', 'People')}${h('jobless', 'worker', 'Unemployed')}${h('onPlot', 'plot', 'In Subsistence Farming')}${h('open', 'building', 'Vacancies')}`
     + `${h('wage', 'coin', 'Wage / wk')}${h('real', 'coin', 'Real wage')}${h('living', model.levels ? 'level' : 'basket', model.levels ? 'Living (0-99)' : 'Living')}${h('fed', 'grain', 'Fed')}${h('literacy', 'book', 'Literacy')}<th>${icon('book')}Education</th><th></th></tr>`;
   const body = sortRows(model.rows, sort, WF_SORT).map((r) => {
     const isOpen = open.has(r.id);
@@ -254,7 +254,7 @@ export function workforceHtml(model, open = new Set(), sort = null, info = new M
     + `<p class="lw-dim">${icon('info')}Workers in subsistence farming are at work, not unemployed. Open a profession (›) for each of your states.</p>`
     + `<p class="wf-links">${icon('map')}On the map: <button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'jobless', prof: '' }))}'>${icon('worker')}Unemployed</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'living', prof: '' }))}'>${icon('basket')}Standard of Living</button><button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'wages', prof: 'hands' }))}'>${icon('coin')}Wages</button></p>`
     + landHtml(land?.now, land?.years)
-    + `<div class="sect-h">${icon('laws')}Laws that move these numbers</div><p class="wf-links"><button type="button" data-open="laws">${icon('laws')}Education, Poor relief, Working hours, Combination</button></p>`;
+    + `<div class="sect-h">${icon('laws')}Laws that move these numbers</div><p class="wf-links"><button type="button" data-open="laws">${icon('laws')}Education System, Welfare, Labor Rights, Trade Unions</button></p>`;
 }
 
 const WF_CSS = `

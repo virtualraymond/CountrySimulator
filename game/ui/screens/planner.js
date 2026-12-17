@@ -40,8 +40,9 @@ export function compareStates(ctx, quote) {
   (store.lists.buildings ?? []).forEach((b, i) => {
     const row = rows.get(b.state);
     if (!row || b.type !== args.type) return;
-    row.sites.push({ id: b.id, levels: a.bBuilt?.[i], profit: a.bProfit?.[i] });
-    row.levels += a.bBuilt?.[i] ?? 0;
+    const lvN = a.bLevels?.[i] ?? a.bBuilt?.[i];   // V3WAY s.5: whole levels built
+    row.sites.push({ id: b.id, levels: lvN, profit: a.bProfit?.[i] });
+    row.levels += lvN ?? 0;
     row.profit += a.bProfit?.[i] ?? 0;
   });
   return [...rows.values()];
@@ -217,9 +218,9 @@ export function plannerHtml(ctx, q, view) {
     'Abandoned after '+last.stuck+' weeks without progress' : 'Completed'}</p>` : '';
   const progress = selected?.projects.map(site =>
     `<article><h3>${site.public ? 'State' : 'Private'} project · ${esc(selected.name)} · ${site.stalled ? 'Stalled' : 'Under construction'}</h3>
-      ${site.stuck ? `<p>No progress for ${site.stuck} of ${site.limit} weeks before abandonment. ${site.stalled ? 'Crews are short of funds.' : 'Check deliveries below.'}</p>` : ''}
+      ${site.stuck ? `<p>No progress for ${site.stuck} of ${site.limit} weeks before abandonment. ${site.stalled ? 'Construction is short of funds.' : 'Check deliveries below.'}</p>` : ''}
       ${site.shortages.length ? `<p>Half speed · ${site.shortages.map(g => esc(goodName(tables,g))).join(', ')} at +75%. The penalty applies once.</p>` : ''}
-      <p>Crew work completed · ${pct(site.work)}. Materials delivered / planned</p>
+      <p>Construction completed · ${pct(site.work)}. Materials delivered / planned</p>
       <div class="bp-line">${site.materials.map(m => link(goodName(tables,m.good)+' · '+num(m.got)+' / '+num(m.total),'market',{good:m.good})).join('')}</div></article>`).join('') ?? '';
   const sites = rows.map(r => {
     const controls = r.sites.map((b,i) => link(r.sites.length===1?'Inspect':'Site '+(i+1),'building',{building:b.id, good:args.good,role:args.role})).join(' ');

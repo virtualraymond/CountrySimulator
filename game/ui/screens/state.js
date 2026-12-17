@@ -247,7 +247,7 @@ function workforce(store, tables, m, d = null) {
   return mixBar(prof.map((pid, p) => ({ p, name: tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid, h: A.pHead?.[s * nP + p] })))
     + shortHtml + acts + movesHtml + table({ cols: [{ key: 'p', label: 'Profession', icon: 'worker' }, { key: 'h', label: 'Population', icon: 'people', num: true }, { key: 'j', label: 'Unemployed', icon: 'worker', num: true },
     ...(plots ? [{ key: 'pl', label: 'In Subsistence Farming', icon: 'plot', num: true }] : []), ...(levels ? [{ key: 'lv', label: 'Living (0-99)', icon: 'level', num: true }] : []),
-    { key: 'w', label: 'Wage a week', icon: 'coin', num: true }, { key: 'r', label: 'Real wage', icon: 'coin', num: true }, { key: 'o', label: 'Openings', icon: 'hard-hat', num: true },
+    { key: 'w', label: 'Wage a week', icon: 'coin', num: true }, { key: 'r', label: 'Real wage', icon: 'coin', num: true }, { key: 'o', label: 'Vacancies', icon: 'hard-hat', num: true },
     { key: 'l', label: 'Literacy', icon: 'book', num: true }], rows });
 }
 
@@ -359,7 +359,7 @@ export function landLevelsHtml(store, tables, m, A) {
   const transport = [];
   list.forEach((b, i) => {
     if (b.state !== s) return;
-    const lv = A.bBuilt[i] ?? 0, r = rowOf(b.type);
+    const lv = (b.type === 'plots' || b.plot ? A.bBuilt[i] : A.bLevels?.[i] || A.bBuilt[i]) ?? 0, r = rowOf(b.type);
     if (b.type === 'plots' || b.plot) { plots += lv; return; }
     if (r?.group?.startsWith('Land')) farms += lv;
     else if (r?.group === 'Transport' && lv > 0) transport.push({ type: b.type, name: r.name ?? b.type, lv, run: A.bRun?.[i] });

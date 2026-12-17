@@ -16,14 +16,14 @@ import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
 
 export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
-export const UNI_RP = 4;              // RP a week per university level (design)
-export const UNI_RP_ED4 = 6;          // with S-ED4 (design)
-export const LAB_RP = 3;              // per research laboratory level (design)
-export const PUB_STEP = 100000;       // 1 RP per 100,000 literate people (design)
-export const PUB_KNEE = 2000000;      // square-rooted above 2 million (design; continuous at the knee, P)
+export const UNI_RP = 10;             // RP a week per university level (design)
+export const UNI_RP_ED4 = 15;         // with S-ED4 (design)
+export const LAB_RP = 8;              // per research laboratory level (design)
+export const PUB_STEP = 40000;        // 1 RP per 40,000 literate people (V3WAY s.6)
+export const PUB_KNEE = 1000000;      // square-rooted above 1 million (V3WAY s.6; continuous at the knee, P)
 export const PRESS_SHARE = 0.25;      // press: 0.25 x public RP (P)
 export const PRESS_S_PR3 = 1.5;       // x1.5 with S-PR3 (design)
-export const ACADEMY_RP = 2;          // per nation (P)
+export const ACADEMY_RP = 8;          // per nation (P)
 export const PAT_STRONG_RP = 1.10;    // Strong patents: research x1.10 (design)
 export const EXP_MAX = 0.35;          // full experience discount (design)
 export const EXP_FULL = 40;           // levels for full experience (P)
@@ -95,7 +95,7 @@ export function literate(world, n) {
   return { L, people: P };
 }
 
-/** publicRP(L) -> L / 100,000 up to 2 million literate; 20 x sqrt(L / 2 M) above (continuous). */
+/** publicRP(L) -> L / 40,000 up to 1 million literate; 25 x sqrt(L / 1 M) above (continuous). */
 export function publicRP(L) {
   return L <= PUB_KNEE ? L / PUB_STEP : (PUB_KNEE / PUB_STEP) * Math.sqrt(L / PUB_KNEE);
 }

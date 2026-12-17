@@ -212,7 +212,7 @@ function limitRows(m, t) {
 const PART_WORDS = {
   part_profit: ['bank profits', 'Bank profits are above their 3-year trend', 'Bank profits are below their 3-year trend'],
   part_loss: ['bad loans', '', 'Loans gone bad in the last 12 months (borrowers who could not pay)'],
-  part_politics: ['politics', 'Loyal Exchange and calm streets', 'Unhappy interest groups or turmoil'],
+  part_politics: ['politics', 'A happy Exchange and calm streets', 'Unhappy interest groups or turmoil'],
 };
 
 /** creditAdvice(m) -> what confidence and the phase mean, the parts pulling it, and the tools for this phase. */

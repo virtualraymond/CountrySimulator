@@ -38,6 +38,34 @@ export function ensureMonth(F, nN) {
   return F;
 }
 
+/**
+ * Lines that are paid as the week's trade and levy orders come in, not as a slider (V3WAY-17DEC s.1): the building-subsidy
+ * nudges (SUBSIDIES), food guarantees and export subsidies. Their need is the average of the last 4 weeks' spending
+ * (F.obl4, nN x 3 x 4, kept by noteObligations at the end of 6.3b: subsidyWeek is zeroed in planFlows before runCaps).
+ */
+export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY]);
+const OBL_WEEKS = 4;
+function oblRing(world) {
+  const F = world.fiscal, nN = world.dims.nNations;
+  if (F.obl4?.length !== nN * OBL_LINES.length * OBL_WEEKS) F.obl4 = new Float64Array(nN * OBL_LINES.length * OBL_WEEKS);
+  return F.obl4;
+}
+/** oblAvg(world, n, k): the 4-week average spend of OBL_LINES[k] (weeks not yet recorded count as 0). */
+export function oblAvg(world, n, k) {
+  const r = oblRing(world), b = (n * OBL_LINES.length + k) * OBL_WEEKS;
+  return (r[b] + r[b + 1] + r[b + 2] + r[b + 3]) / OBL_WEEKS;
+}
+/** noteObligations(world): this week's spend on OBL_LINES into the ring; need = the 4-week average. */
+export function noteObligations(world) {
+  const F = world.fiscal, nN = world.dims.nNations, r = oblRing(world), slot = world.week % OBL_WEEKS;
+  for (let n = 0; n < nN; n++) {
+    for (let k = 0; k < OBL_LINES.length; k++) {
+      r[(n * OBL_LINES.length + k) * OBL_WEEKS + slot] = world.flows.spendWeek[n * N_LINE + OBL_LINES[k]];
+      F.need[n * N_LINE + OBL_LINES[k]] = oblAvg(world, n, k);
+    }
+  }
+}
+
 /** bookSpend(world, n, line, amount): flows.spendWeek, spendTotal; the month's spending (buffer) leaves REPAY out. */
 export function bookSpend(world, n, line, amount) {
   if (!(amount > 0)) return;
@@ -275,7 +303,7 @@ export function runCaps(ctx) {
   const fund = world.research?.fund;
   for (let n = 0; n < nN; n++) {
     if (fund) fund[n] = Math.min(1, levelOf(world, n, LINE.EDUCATION));
-    need[n * N_LINE + LINE.SUBSIDIES] = world.nations.subsidyWeek?.[n] ?? 0;
+    for (let k = 0; k < OBL_LINES.length; k++) need[n * N_LINE + OBL_LINES[k]] = oblAvg(world, n, k);
     need[n * N_LINE + LINE.INTEREST] = interestWeek(world, n);
     need[n * N_LINE + LINE.REPAY] = F.pace[n] * world.nations.debt[n];
   }

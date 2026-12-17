@@ -52,6 +52,9 @@ export const startNations = {
   // slider lines and poor relief) and the repayment pace / weeks of spending kept
   fields: { id: { type: 'ref', table: 'nations', required: true }, ownersCash: num, treasury: num, traderCash: num, bankLoans: num0,
     debt: num0, debtRate: num0, debtWeeks: num0,
+    // outputWeek / revenueWeek: the 13-week averages of a week's value added and of the treasury's revenue at the freeze
+    // (V3WAY-17DEC s.3); bonds.init starts outputYear / revenueYear at 52 x these, so week 0 reads correctly
+    outputWeek: num0, revenueWeek: num0,
     taxOn: { type: 'map', keys: TAX_KEYS, value: { type: 'int', min: 0, max: 1 } },
     taxRate: { type: 'map', keys: TAX_KEYS, value: { type: 'number', min: 0 } },
     bands: { type: 'map', keys: BAND_KEYS, value: { type: 'number', min: 0 } },

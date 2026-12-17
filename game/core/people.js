@@ -6,6 +6,7 @@
 import { HOLDER, pay } from './money.js';
 import { nProfOf } from './households.js';
 import * as market from './labour/market.js';
+import { P10 } from './labour/params.js';
 
 /** nProf(tables) -> professions per state (1 without a professions table). */
 export const nProf = (tables) => Math.max(1, tables.professions?.rows?.length ?? 0);
@@ -78,11 +79,29 @@ export function famine(world, s) {
 /** cpi(world, s) -> Basic basket at this week's prices ÷ at base prices (households.cpi, R5). */
 export const cpi = (world, s) => world.households.cpi[s];
 
-/** lsRatio(world, s, p) -> realSpend ÷ P4-population's 5-year expectation pop.E (R5); 1 without it. */
+/**
+ * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE), 0, 99), at most 24 while the
+ * group is in famine. wl stays the spending level (basket, rho); sol is how well people live.
+ */
+export function solOf(world, g) {
+  const H = world.households, wl = H.wl?.[g] ?? 0;
+  const fE = H.fE ? H.fE[g] : 1;
+  let sol = Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE)));
+  if (world.pop?.on && world.pop.famine?.[g]) sol = Math.min(sol, P10.SOL_FAMINE_CAP);
+  return sol;
+}
+
+/** famineFactor(world, g) -> phi = min(1, sol ÷ wl) (1 when fed or wl = 0): scales lsr and the migration ls term. */
+export function famineFactor(world, g) {
+  const wl = world.households.wl?.[g] ?? 0;
+  return wl > 0 ? Math.min(1, solOf(world, g) / wl) : 1;
+}
+
+/** lsRatio(world, s, p) -> phi x realSpend ÷ P4-population's 5-year expectation pop.E (R5); 1 without it. */
 export function lsRatio(world, s, p) {
   const E = world.pop?.on ? world.pop.E : null, g = groupOf(world, s, p);
   if (!E || E.length !== world.households.heads.length || !(E[g] > 0)) return 1;
-  return world.households.realSpend[g] / E[g];
+  return famineFactor(world, g) * world.households.realSpend[g] / E[g];
 }
 
 /** staffFill(world, b) -> share of building b's production staff filled this week (1 before the first hiring). */
