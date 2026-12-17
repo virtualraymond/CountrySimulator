@@ -29,6 +29,21 @@ export const STATUS_IDS = Object.freeze(['running', 'short-inputs', 'short-staff
 export const OWNER_KIND = Object.freeze(['private', 'state', 'foreign']);
 
 export const sectorOfType = (tables, type) => sectorOf(tables, type);
+
+/** Victoria 3's building groups, the Buildings panel and Registry tabs: Government (public buildings, railways, ports,
+ *  construction), Rural (land and mines), Industrial (factories, town services, wagon yards). */
+export const BGROUPS = Object.freeze([
+  { id: 'government', name: 'Government', icon: 'treasury' },
+  { id: 'rural', name: 'Rural', icon: 'grain' },
+  { id: 'industrial', name: 'Industrial', icon: 'gear-run' },
+]);
+const GOV_TYPES = new Set(['railway', 'port', 'construction']);
+/** groupOf(tables, type) -> 'government' | 'rural' | 'industrial'. */
+export function groupOf(tables, type) {
+  if (GOV_TYPES.has(type)) return 'government';
+  const sec = sectorOf(tables, type);
+  return sec === 'public' ? 'government' : sec === 'land' || sec === 'mines' ? 'rural' : 'industrial';
+}
 export { SECTORS };
 
 const typeRow = (tables, type) => tables?.buildings?.rows?.find((r) => r.id === type) ?? null;
@@ -152,7 +167,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     const avgs = { typeAvg: avg.byType.get(b.type)?.avg ?? null, allAvg: avg.all };
     const ratios = ratiosOf({ profitWeek: profit, revenueWeek: rev, inputsWeek: inp, staff: heads, ...avgs });
     out.push({
-      buildable: st.stateNation?.[b.state] === me, i, id: b.id, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
+      buildable: st.stateNation?.[b.state] === me, i, id: b.id, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],

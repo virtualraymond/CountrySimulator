@@ -730,3 +730,9 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .bl .tr.tr-v3 .tr-act { grid-area: a; display: flex; position: static; transform: none; gap: 4px; padding: 0; background: none; border: 0; justify-content: flex-end }
 .bl .tr.tr-v3 .tr-act .rb { width: 26px; height: 26px; padding: 0; font-size: 16px }
 .bl .tr.tr-v3 .tr-act .rb-add { background: radial-gradient(circle at 35% 30%, #5c86b5, #2b4d76 70%) }
+/* Buildings panel and Registry group tabs (Victoria 3's group filter): All, Government, Rural, Industrial */
+.bl-gtabs { display: flex; gap: 3px; padding: 4px 6px 2px; }
+.bl-gtab { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 5px 6px; border: 1px solid #4b5864; border-bottom-width: 2px;
+  border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #2a333c, #1b2128); font: 600 12.5px var(--title, serif); color: #c9d2da; white-space: nowrap; cursor: pointer; }
+.bl-gtab small { color: var(--dim); font-size: 10.5px; } .bl-gtab:hover { filter: brightness(1.15); }
+.bl-gtab.on { border-color: var(--gold-lo); border-bottom-color: var(--gold); background: linear-gradient(180deg, #4a3c1c, #2c2410); color: var(--gold-hi); }

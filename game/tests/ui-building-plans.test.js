@@ -33,7 +33,7 @@ test('Operation retains the market relationship and opens market for method good
 test('Registry and report state are restored per visit without shared references', () => {
   const { captureVisit, restoreVisit } = createList('panel');
   const original = captureVisit();
-  const view = { q: 'mill', owner: 'state', view: 'type', open: ['farm'], rowsOpen: ['b1'], shut: ['works'], sector: 'land', status: 'losing', sort: { key: 'profit', dir: -1 } };
+  const view = { q: 'mill', group: 'rural', owner: 'state', view: 'type', open: ['farm'], rowsOpen: ['b1'], shut: ['works'], sector: 'land', status: 'losing', sort: { key: 'profit', dir: -1 } };
   restoreVisit(view);
   const captured = captureVisit();
   restoreVisit(original);

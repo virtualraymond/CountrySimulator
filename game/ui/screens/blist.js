@@ -16,10 +16,10 @@ import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE } from '../kit/ratios.js';
-import { siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows } from './bmodel.js';
+import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
-export const UI = { q: '', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set() };   // view: the Registry opens on Victoria 3's rows
+export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set() };   // view: the Registry opens on Victoria 3's rows
 
 const OWNERS = [['all', 'Any owner'], ['private', 'Private'], ['state', 'State'], ['foreign', 'Foreign']];
 
@@ -27,6 +27,7 @@ const OWNERS = [['all', 'Any owner'], ['private', 'Private'], ['state', 'State']
 export function filterSites(sites, f = UI) {
   const words = String(f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return sites.filter((s) => {
+    if (f.group && f.group !== 'all' && s.group !== f.group) return false;
     if (f.sector !== 'all' && s.sector !== f.sector) return false;
     if (f.status !== 'all' && s.statusId !== f.status) return false;
     if (f.owner !== 'all' && s.ownerKind !== f.owner) return false;
@@ -62,6 +63,14 @@ export function tilesHtml(t) {
 }
 
 const sel = (key, value, opts, label) => `<label class="bl-sel" title="${esc(label)}"><select data-bl="${key}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+
+/** groupTabsHtml(all, ui) -> Victoria 3's group tabs over the list: All, Government, Rural, Industrial, each with its count of building
+ *  types (all = every site of the nation, before the other filters). */
+export function groupTabsHtml(all, f = UI) {
+  const n = (g) => new Set(all.filter((s) => g === 'all' || s.group === g).map((s) => s.type)).size;
+  const tab = (id, name, ic) => `<button type="button" role="tab" class="bl-gtab${(f.group ?? 'all') === id ? ' on' : ''}" data-bl-group="${id}" aria-selected="${(f.group ?? 'all') === id}">${icon(ic, { size: 16 })}${esc(name)}<small>${num(n(id))}</small></button>`;
+  return `<div class="bl-gtabs" role="tablist" aria-label="building group">${tab('all', 'All', 'building')}${BGROUPS.map((g) => tab(g.id, g.name, g.icon)).join('')}</div>`;
+}
 
 /** controlsHtml(sectors, ui, { registry }) -> search box and the three filters (and the Registry's view switch). */
 export function controlsHtml(present, f = UI, { registry = false } = {}) {
@@ -144,8 +153,8 @@ export function registryRows(sites, f = UI) {
 }
 
 /** registryBodyHtml({ sites, types, totals, present }, ui) -> tiles, controls and the flat table (or the grouped bands). */
-export function registryBodyHtml({ sites, types, totals, present }, f = UI) {
-  const head = tilesHtml(totals) + controlsHtml(present, f, { registry: true });
+export function registryBodyHtml({ all, sites, types, totals, present }, f = UI) {
+  const head = tilesHtml(totals) + groupTabsHtml(all ?? sites, f) + controlsHtml(present, f, { registry: true });
   if (f.view === 'type') return `${head}${strip(f.sort, PANEL_COLS)}<div class="bl-list">${listHtml(types, f)}</div>`;
   const rows = registryRows(sortSites(sites, { key: 'profit', dir: -1 }), f);
   return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f)}`;
@@ -195,7 +204,7 @@ export function createList(kind) {
       return;
     }
     const top = el.querySelector('.bl-top');
-    if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-tilebox"></div>${controlsHtml(m.present, UI)}<div class="bl-stripbox"></div>`;
+    if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-tilebox"></div><div class="bl-gtabbox"></div>${controlsHtml(m.present, UI)}<div class="bl-stripbox"></div>`;
     top.querySelector('.bl-tilebox').innerHTML = tilesHtml(m.totals);
     top.querySelector('.bl-stripbox').innerHTML = strip(UI.sort, PANEL_COLS);
     el.querySelector('.bl-list').innerHTML = listHtml(m.types, UI);
@@ -229,6 +238,7 @@ export function createList(kind) {
     const act = t.closest('[data-act]');
     if (act && act.dataset.type) {
       if (act.dataset.act === 'show') showOnMap(act.dataset.type);
+    top.querySelector('.bl-gtabbox').innerHTML = groupTabsHtml(m.all, UI);
       else if (act.dataset.act === 'pin') {   // the Outliner pins one building: the type's most profitable site
         const best = siteModel(ctx.store, ctx.tables, ctx.me).filter((s) => s.type === act.dataset.type).sort((a, b) => (b.profitWeek ?? -Infinity) - (a.profitWeek ?? -Infinity))[0];
         if (best) { const b = document.createElement('button'); b.dataset.watch = JSON.stringify({ kind: 'building', building: best.id }); el.append(b); b.click(); b.remove(); }
@@ -256,6 +266,8 @@ export function createList(kind) {
 
   // ---- bulk actions on the ticked rows (Registry)
   function bulkAction(what) {
+    const gt = t.closest('[data-bl-group]');
+    if (gt) { UI.group = gt.dataset.blGroup; paint(); return; }
     const all = siteModel(ctx.store, ctx.tables, ctx.me), picked = all.filter((s) => UI.sel.has(s.id));
     if (!picked.length) return;
     const types = [...new Set(picked.map((s) => s.type))];
@@ -295,7 +307,7 @@ export function createList(kind) {
       for (const [ev, fn] of [['click', click], ['change', change], ['input', input], ['keydown', key]]) el.removeEventListener(ev, fn);
       unbindRows?.(); clearTimeout(procTimer); el = null;
     },
-    captureVisit() { return { q: UI.q, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view }; },
-    restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
+    captureVisit() { return { q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view }; },
+    restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
   };
 }
