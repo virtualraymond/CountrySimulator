@@ -16,6 +16,7 @@
     "startNations",
     "startFlows",
     "startOverseas",
-    "startMeta"
+    "startMeta",
+    "startStates"
   ]
 }

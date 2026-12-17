@@ -63,12 +63,18 @@ export function askFactor(bought52, normal) {
   return Math.min(OVERSEAS.ASK_CAP, 1 + OVERSEAS.ASK_RISE * over);
 }
 
-/** purseFactor(purse, normalPurse) -> bid multiplier: 1 at or above THIN; 0.5 + share below; 0 under BARTER. DONE. */
+/**
+ * purseFactor(purse, normalPurse) -> bid multiplier: 0 under BARTER; 0.5 + share under THIN; 1 from THIN to 1 / THIN
+ * (2 x normal); above it share ÷ (0.5 x share + 1), the mirror of THIN in ratio terms (1 / (0.5 + 1 / share): 1 at 2 x
+ * normal, 1.2 at 3 x, toward 2), so a purse grown on Aurelith's net imports buys more of its exports and the gold comes
+ * back as export demand (owner answer to REVIEW-MONEY-FLOW Q5 (b), 16 Dec 2026; was 1 above THIN: no ceiling rule).
+ */
 export function purseFactor(purse, normalPurse) {
   if (!(normalPurse > 0)) return 1;
   const share = purse / normalPurse;
   if (share < OVERSEAS.BARTER) return 0;
   if (share < OVERSEAS.THIN) return 0.5 + share;
+  if (share > 1 / OVERSEAS.THIN) return share / (OVERSEAS.THIN * share + 1);
   return 1;
 }
 

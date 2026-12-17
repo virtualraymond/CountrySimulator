@@ -48,8 +48,10 @@ export const STAGE_A = Object.freeze({
   FISCAL_ONLY: 'finance',
   // Q3: the population stage runs with these switches only (migration)
   POP_SWITCH: Object.freeze({ vital: 0, professions: 0, migration: 1, overseas: 0, epidemics: 0 }),
-  // Q7: the budget desks' options in stage A (core/ai/treasury.js run; cards: the Cabinet's M09 answers)
-  DESKS: Object.freeze({ works: false, lend: false, cards: true }),
+  // Q7: the budget desks' options in stage A (core/ai/treasury.js run; cards: the Cabinet's M09 answers); tariff 'direct':
+  // the W2 (a) tariff step sets the law itself (politics is off in stage A; in a game it is a law campaign, owner answer
+  // to REVIEW-MONEY-FLOW Q2 (b) of 16 Dec 2026)
+  DESKS: Object.freeze({ works: false, lend: false, cards: true, tariff: 'direct' }),
 });
 
 /**

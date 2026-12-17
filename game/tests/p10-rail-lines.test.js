@@ -15,6 +15,12 @@ const full = async () => {
   const { tables } = await loadTables([DEFAULT_TABLES_URL, AURELITH]);
   return { tables, world: createWorld(tables) };
 };
+// the frozen start's railways may be decayed or mothballed (warm-up of 16 Dec 2026: 0.17 levels, mothballed): the
+// mechanics tests below set every railway to one open level, as the hand-made start had
+const openRails = (world) => {
+  for (const bd of world.buildings) if (bd.type === 'railway') { bd.capacity = 1; bd.built = 1; bd.mothballed = false; bd.moth = 0; }
+  return world;
+};
 const legOf = (tables, a, b) => tables.legs.index.get(`${a}-${b}`) ?? tables.legs.index.get(`${b}-${a}`);
 const ctxOf = (world, tables) => ({ world, tables, reason() {}, scratch: {} });
 
@@ -51,6 +57,7 @@ test('a state that lays a second line shares its rolling stock by track (levels 
 
 test('both ends own levels: both railways sell, weights by capacity; legacy leg sells at its start', async () => {
   const { tables, world } = await full();
+  openRails(world);
   const G = legs.legGraph(tables), l = legOf(tables, 'elelard', 'halsund');
   const fromS = G.from[l], toS = G.to[l];
   const own0 = world.legs.railOwn[2 * l];
@@ -103,6 +110,7 @@ test('builders: no gap, no railway candidate; a gap gives a leg candidate capped
 
 test('allocateCapacity: rail requests in bulk-units; traffic average follows road and rail orders', async () => {
   const { tables, world } = await full();
+  openRails(world);
   const l = legOf(tables, 'elelard', 'halsund'), G = legs.legGraph(tables);
   const bulk = legs.goodFreight(tables).bulk;
   const g = bulk.findIndex((b) => b > 1);

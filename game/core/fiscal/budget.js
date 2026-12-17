@@ -90,13 +90,17 @@ export const noBorrow = (tables, n) => tables.nations?.rows?.[n]?.playable === f
  * (interest, works programme, sites: paid first). S > A: every slider line and poor relief (lines 0-7) is scaled by
  * max(0, A - Q) ÷ P for the next month (spending follows the levels), so P + Q <= A in one step when the levels drive
  * P; Q > A cuts them to 0. The AI Treasury desk keeps setting levels and taxes as before, under this cap. Reason
- * 'budget' / 'revenue_cap'.
+ * 'budget' / 'revenue_cap'. Owner answer to REVIEW-MONEY-FLOW Q6 (b), 16 Dec 2026: for the unclaimed lands (noBorrow) a
+ * treasury above 0 counts too, above the band's low (the Treasury desk's ai.bandLo; without the AI, the buffer bufferOf):
+ * A = R + (T < 0 ? T : max(0, T - low)), so their positive treasury is spent down to the band instead of only growing.
  */
 export function capToRevenue(ctx, n, monthWeeks) {
   const { world } = ctx, F = ensureMonth(world.fiscal, world.dims.nNations), W = 52;
   let R = 0;
   for (let j = 0; j < monthWeeks; j++) R += F.taxRing[n * W + (((world.week - j) % W) + W) % W];
-  const S = F.spendMonth[n], A = R + Math.min(0, world.nations.treasury[n]);
+  const T = world.nations.treasury[n], nb = noBorrow(ctx.tables, n);
+  const low = nb && T > 0 ? (world.ai?.bandLo?.[n] ?? bufferOf(world, n, monthWeeks)) : 0;
+  const S = F.spendMonth[n], A = R + (T < 0 ? T : nb ? Math.max(0, T - low) : 0);
   if (!(S > A) || !(S > 0)) return;
   const P = Math.max(0, F.lineMonth[n] - F.siteMonth[n]), Q = Math.max(0, S - P);
   if (!(P > 0)) return;                                   // nothing the levels scale

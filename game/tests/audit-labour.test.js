@@ -330,6 +330,7 @@ test('FIXED L1 (owner M1): a building\'s rho is its own pay: the group\'s jobles
     const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2'), g = gi(a2, 'hands');
     const b = bOf(world, 't5_a2:wagons'), wage = world.labour.wage[g], employed = 30;
     H.heads[g] *= headsMult; H.cash[g] = 1e9;
+    world.warm = { dissave: { weeks: 0, rate: 0 } };                // the 1e9 cash only stops cash binding: no dissave (Q4 (a))
     for (let w = 0; w < 60; w++) {
       const ctx = ctxOf(s0, w);
       H.incomeAcc[g] = employed * wage;                             // only the employed earn
@@ -354,7 +355,7 @@ test('M1: at full employment on one wage the group\'s level settles within 2 lev
   for (const wage of [3, 6, 9, 14, 25]) {
     const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2'), p = LP.ids.indexOf('hands'), g = gi(a2, 'hands');
     const W = LM.workers(world, LP, a2, p);
-    H.cash[g] = 1e9;
+    H.cash[g] = 1e9; world.warm = { dissave: { weeks: 0, rate: 0 } };   // the 1e9 cash only stops cash binding: no dissave (Q4 (a))
     for (let w = 0; w < 120; w++) { H.incomeAcc[g] = W * wage; HH.setBudgets(ctxOf(s0, w)); }
     const L = LM.payLevel(H, g, wage);
     assert.ok(Math.abs(L - H.wl[g]) <= 2, `wage ${wage}: payLevel ${L.toFixed(2)} vs wl ${H.wl[g]}`);

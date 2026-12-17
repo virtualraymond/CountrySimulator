@@ -149,3 +149,81 @@ empties (a floor).
     - (a) before loans abroad, as coded;
     - (b) after them.
   - **Recommend (a):** the same as the builder.
+
+## 7. Round 2: the build of the owner's answers to Q1-Q7, N1 and N2 (16 Dec 2026)
+
+Maths review by reading the code (branch v2 at d56584c plus the uncommitted build). No simulations. `node --test` passes
+546/546 (the builder's 546, one test extended by the fix below). Nothing is committed.
+
+### 7.1 Each answer against the code
+
+- **Q1 (a) + (b): matches.** `treasury.orders` surplus order after the highest-rate cut: 3c `dutyStep` (highest duty
+  -1 point, `set_duty`; P5's one duty change a quarter respected; duties reach exactly 0, `DUTY_MIN` = 0), 3d `offStep`
+  (`set_tax_on { on: false }` for an adopted tax at a floor above 0: only the income tax, upper band 5%; the profit tax
+  has floor 0 and collects nothing there), 3e `licenceStep` (`nudge { cancel }`, a valid command), 3f the tariff, which
+  now also waits for 3c-3e. Adoption runs only when the band is SHORT or FREEZE; `gaps.worksNudge` adds no licence fee in
+  SURPLUS. The deficit order cannot raise a duty (`taxView` leaves duties out), so duty cuts are permanent for the AI:
+  agreed (Q3 (a): deficits raise taxes).
+- **Q2 (b): matches.** The campaign path repeats `startCampaign`'s own checks (lock, adjacent step, `lawOpen`, a supporter
+  at marginal clout), sets the Cabinet's 520-week no-reversal memory (`ai.lawFrom/lawAt`), skips a union member that does
+  not lead (`diplo.union[n] !== n`, the leader's law is the one `unionLevel` applies). Law step = `tariffLevel` index
+  (0 = free trade). Stage A passes `tariff: 'direct'`. See R2-Q5 for the unclaimed lands.
+- **Q3 (a), Q7 (a): matches** (no code change; a test each).
+- **Q4 (a): matches.** `DISSAVE` { 8 weeks, 5% } is the game default in `setBudgets`; the warm-up reads the same
+  constants, so the 1836 start keeps stage A's spending. The three re-expected tests are consistent with the rule.
+- **Q5 (b): matches.** `purseFactor` = 1 / (0.5 + 1 / share) above 2 x normal (continuous at 2, 1.2 at 3, < 2); it
+  multiplies the bid target and `planBid`, so the traders plan exports on it. No check bounds bids at ref. See R2-Q2.
+- **Q6 (b): matches.** `capToRevenue`: A = R + (T < 0 ? T : max(0, T - bandLo)) for `playable: false` only; the desk
+  runs for the unclaimed lands in stage A and the game, so `ai.bandLo` is set.
+- **N2 (a): matches, with one interaction (R2-Q4).** `firms.cover` pays only from treasury cash above 0 while `capped`
+  (unclaimed lands, spell, `carry`). Yorsevholm's case is `carry` (bond issued, no buyer, below the limit). The other
+  treasury spending under the cap is the line levels (scaled) and bonds (none sell): no other unscaled outflow in stage A.
+- **N1 (a): not built; the builder's reading is right.** `currency.weekly` sets metal pars from the metal alone and
+  `paperTarget` returns today's par; nothing reads the trade balance. In the game the adjustment under a metal standard is
+  the gold drain through the banks' vaults (credit), not a rate. Stage A has no vaults.
+- **Report: matches** (`moneyYear`: revenue slots = 5 taxes + tariffs, levies = 3 slots, `goldNet` deltas, year-end
+  owners' pool, tariff law, negative building cash; purses with start size).
+
+### 7.2 Pools after the build (changes to s.1 only)
+
+| Pool | Stage A | Game |
+| --- | --- | --- |
+| Household groups | Bounded (dissave) | **Now bounded** (same rule, Q4 (a)) |
+| Owners' pool | Bounded per nation; **no route between nations** (N1 open): 6 of 10 pools at 0 in run 2 | Same, plus banks and loans abroad move money between nations |
+| Building reserves | Ceiling as before; under the N2 cap a state firm's or public building's loss is a hole, paid first once the treasury is above 0 | Same |
+| Treasury | Surplus order now reaches every tax lever (3c-3f). Left with no returner once all are spent: dividends of state-owned firms (works and loans abroad are off in stage A). Small; measure as treasury change - taxes + spending in the next report | Same levers, then Works and loans abroad: OK |
+| Unclaimed lands' treasury | **Spent down to the band's low** (Q6 (b)) | Same |
+| Overseas purses | **Soft ceiling** above 2 x normal (Q5 (b)); between 1 and 2 x normal Aurelith money can still leave (provisional dead band) | The world gold timeline also fills them: see R2-Q2 |
+
+No new creation or destruction of money: every new flow is `pay` (covers) or a command; `cover` pays less, never more.
+
+### 7.3 Fix (plain bug; test extended, `ANSWER N2 (a)` in `tests/warmup-confirm.test.js`)
+
+1. **`firms.cover`: the mothball reason of a state firm named the owners' pool.** Under the N2 cap a state firm mothballs
+   a level, but the reason's first factor was `owners_cash` with the nation's owners' pool. It now reads `treasury_cash`
+   with the treasury for a treasury owner (owners' buildings unchanged).
+
+### 7.4 Model questions for the owner (not picked)
+
+- **R2-Q1 (= N1, the builder's).** Money between nations' owners' pools in stage A. Options: (a) a new trade-balance rate
+  rule; (b) surplus owners' pools lend to empty pools abroad (stand-in for the banks' cross-border lending and loans
+  abroad); (c) run banks and currency in stage A; (d) report only. **Recommend (b), after one run reads the new
+  trade-balance column** (as the builder): (a) has no game rule behind it, (c) brings in the whole bank model.
+- **R2-Q2. World gold and Q5 (b) in the game.** `currency.worldOutput` adds 1-4.3% a year (by era) of the world stock (Aurelith's
+  money gold / 0.15, about 6.7 x Aurelith's gold) to the purses, whose start total is about 80,750. Mining alone can take a
+  purse past 2 x normal within a decade, and then every bid for Aurelith's exports rises (up to 2 x ref), whatever
+  Aurelith's own trade. Options: (a) accept (world gold raises world prices); (b) the yardstick grows with the world
+  stock (`normalPurse x goldStock / goldStock0`), so only Aurelith's own imbalance moves bids; (c) world output fills a
+  purse only up to 2 x normal. **Recommend (b):** Q5 (b) was meant to return Aurelith's own outflow.
+- **R2-Q3. Order of the new surplus steps** (builder's choice): duty, then income tax off, then licence fee. Options:
+  (a) as coded; (b) licence fees first (they fall on one building type, a distortion). **Recommend (a)** (largest revenue
+  first; licences are rare).
+- **R2-Q4. Public buildings' holes under the cap.** `capToRevenue` measures the month's booked spending; an uncovered
+  loss is not booked, so the cap sees less spending and stops scaling the lines while the holes grow; they are paid in
+  one go once the treasury is back above 0, which opens a new overdraft (a cycle, bounded by revenue over time). Options:
+  (a) as coded (the builder's choice); (b) count the unpaid cover in the month's spending, so the lines are scaled down
+  and the holes stop growing. **Recommend (b).**
+- **R2-Q5. The unclaimed lands' tariff step in a game.** `UNCLAIMED_DESKS` (Q9: "as in stage A") has no
+  `tariff: 'direct'`, so in a game the pseudo-nation, which has no Cabinet desk, would start a law campaign. Options:
+  (a) as coded (campaign); (b) `tariff: 'direct'` as in stage A. **Recommend (b).**
+- **Provisional (builder's), no pick needed now:** the purse dead band between 1 and 2 x normal.

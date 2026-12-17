@@ -59,7 +59,7 @@ test('Q3 / Q7: stage A has the people with migration only, AI-run budgets (auto 
   for (const [k, v] of Object.entries(STAGE_A.POP_SWITCH)) assert.equal(w.pop.switch[k], v, k);
   assert.equal(STAGE_A.POP_SWITCH.migration, 1);
   assert.ok(w.fiscal.auto.every((x) => x === 0));
-  assert.deepEqual(STAGE_A.DESKS, { works: false, lend: false, cards: true });
+  assert.deepEqual(STAGE_A.DESKS, { works: false, lend: false, cards: true, tariff: 'direct' });   // tariff: REVIEW-MONEY-FLOW Q2 (b)
   const ids = stageAStages().map((s) => s.id);
   for (const id of ['finance', 'investment', 'population', 'ai']) assert.ok(ids.includes(id), id);
 });

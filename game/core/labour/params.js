@@ -16,6 +16,10 @@ export const DRIFT_DOWN = 0.003;
 export const GUARD = 0.9;                   // no market raise when the state's share12 >= GUARD (s.12 issue 3)
 export const MIX_STEP = 0.10;               // within-need shares move 10% to target a month
 export const OWNERS_SPEND_WEEK = 0.06 * WF; // owners' draw (Phase 1 rate, kept)
+// owner answer to REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: households.setBudgets' dissave rule (was stage A only, the
+// warm-up's stand-in for the banks) runs in the game too: a non-owner group spends down cash above `weeks` of its weekly
+// income at `rate` a week (PROVISIONAL values of stage A), so savings stay bounded and 1836 starts at stage A's equilibrium
+export const DISSAVE = Object.freeze({ weeks: 8, rate: 0.05 });
 export const PLOT_SHARE = 0.8;              // plot output value per Cottager worker / Farmhand start wage
 export const SPEND_REF_WEEKS = 13;          // spendRef EMA
 export const AVAIL_WEEKS = 4;               // a good stays "available" 4 weeks after the last week it was offered

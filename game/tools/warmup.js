@@ -58,7 +58,7 @@ import { reopenLevel } from '../core/finance/firms.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { recipeOf } from '../core/production.js';
-import { labourParams, P10 } from '../core/labour/params.js';
+import { labourParams, P10, DISSAVE as HH_DISSAVE } from '../core/labour/params.js';
 import { profOf, needs, match } from '../core/labour/market.js';
 import { wageWeek } from '../core/households.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
@@ -121,8 +121,8 @@ export const WARM = Object.freeze({
   // the next PRIME_RAMP years their floor fill falls linearly from 1 to 0 (real rules from then on)
   PRIME_YEARS: 6, PRIME_RAMP: 2,
   // stage A's stand-in for the banks (households.setBudgets, world.warm.dissave): a non-owner group spends down
-  // cash above HOARD_WEEKS of its weekly income at DISSAVE a week
-  HOARD_WEEKS: 8, DISSAVE: 0.05,
+  // cash above HOARD_WEEKS of its weekly income at DISSAVE a week (the game's own rule since REVIEW-MONEY-FLOW Q4 (a))
+  HOARD_WEEKS: HH_DISSAVE.weeks, DISSAVE: HH_DISSAVE.rate,
   MOVE_COTTAGERS: true,
   MOVE_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
   STAFF_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers'],
@@ -800,6 +800,36 @@ export function rightSize(tables, hash, log = () => {}) {
  * runWarmup({ years, from, log }) -> { converged, sim, tables (stage A), years, history, staff, injected, profit52,
  * hA, types, ... }. Deterministic: same tables -> same run.
  */
+/**
+ * moneyYear(world, m0, m1) -> the year's money by nation (owner request of 16 Dec 2026, after WARMUP-REPORT N1 / N2;
+ * reported, no effect on the run): per nation at the year end its owners' pool, tariff level and the sum of its
+ * buildings' negative cash (holes no owner covered), and over the year its trade balance (gold received minus paid
+ * across borders: nations.goldNet, in stage A the traders' purchases and sales abroad, freight and the overseas carriers'
+ * share; + = more in) and its revenue by tax (revTotal slots head, land, duty, profit, income, tariffs; levies: stamp
+ * duties and licence fees); and the overseas purses at the year end (gold, with their start size).
+ */
+export function moneyYear(world, m0, m1) {
+  const nN = world.dims.nNations, nat = world.nations, neg = new Float64Array(nN), k = m1.rev.length / nN;
+  for (const bd of world.buildings) if (bd.cash < 0 && !bd.closed) neg[world.states.nation[bd.state]] += bd.cash;
+  const nations = Array.from({ length: nN }, (_, n) => {
+    const tax = Array.from({ length: k }, (_, j) => m1.rev[n * k + j] - m0.rev[n * k + j]);
+    let levy = 0;
+    for (let j = 0; j < 3; j++) levy += (m1.levy[n * 3 + j] ?? 0) - (m0.levy[n * 3 + j] ?? 0);
+    return { owners: nat.ownersCash[n], trade: m1.goldNet[n] - m0.goldNet[n], tariff: nat.tariffLevel?.[n] ?? 0, tax, levy, negCash: neg[n] };
+  });
+  const o = world.continent?.overseas;
+  return { nations, purses: o ? Array.from(o.purse) : [], normal: o ? Array.from(o.normalPurse) : [] };
+}
+
+/** moneyLog(money, tables) -> the year's money lines for the console (one per nation, then the purses). */
+function moneyLog(m, tables) {
+  const f = (x) => x.toFixed(0);
+  const out = m.nations.map((x, n) => `  ${tables.nations.rows[n].id}: owners ${f(x.owners)}, trade ${f(x.trade)}, tariff ${TARIFF_LAW_IDS[x.tariff] ?? x.tariff}, revenue ${x.tax.map((v, j) => `${REV_IDS[j] ?? j} ${f(v)}`).join(' ')} levies ${f(x.levy)}, negative building cash ${f(x.negCash)}`);
+  if (m.purses.length) out.push(`  overseas purses: ${m.purses.map((p, r) => `${tables.overseas_regions?.rows?.[r]?.id ?? r} ${f(p)} (start ${f(m.normal[r])})`).join(', ')}`);
+  return out;
+}
+const REV_IDS = [...TAX_IDS, 'tariffs'];
+
 export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = () => {}, sources, staffMult = null, onYear = null, onWeek = null } = {}) {
   const { tables: loaded, hash } = await loadTables(sources ?? [pathToFileURL(path.join(GAME, 'data/tables/')), pathToFileURL(path.join(GAME, 'data/aurelith/'))]);
   const staff = staffMultOf(loaded);
@@ -845,7 +875,10 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     const F = world.fiscal, kT = F.revTotal.length / nN, kL = F.spendTotal.length / nN;
     const sumOf = (a, k) => Array.from({ length: nN }, (_, n) => { let x = 0; for (let j = 0; j < k; j++) x += a[n * k + j]; return x; });
     return { treasury: Float64Array.from(world.nations.treasury), owners: Float64Array.from(world.nations.ownersCash), tax: sumOf(F.revTotal, kT), spend: sumOf(F.spendTotal, kL),
-      debt: Float64Array.from(world.nations.debt ?? new Float64Array(nN)) };
+      debt: Float64Array.from(world.nations.debt ?? new Float64Array(nN)),
+      // the owner's report items of 16 Dec 2026 (money by nation and year): revenue by tax slot, levies, gold across borders
+      rev: Float64Array.from(F.revTotal), levy: Float64Array.from(F.levyTotal ?? new Float64Array(nN * 3)),
+      goldNet: Float64Array.from(world.nations.goldNet ?? new Float64Array(nN)) };
   };
   const budget0 = budgetMark();
   const newYear = () => ({
@@ -975,6 +1008,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         pLo: Y.pLo, pHi: Y.pHi, local: Y.local, qty: Y.qty, resLowBy, privCap,
       };
       yr.goodPrice = goodPrices(yr, tables, nS);           // Q1: per good, value-weighted (reported)
+      yr.money = moneyYear(world, yr.budget.year, yr.budget.end);   // owner, 16 Dec 2026: money by nation and year (reported)
       let res = null;
       if (year >= from) {
         res = testYear(yr, prev, tables, hA);
@@ -987,11 +1021,12 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
         d.forEach((x, n) => { injected[n] += x; inj += x; });
       }
       history.push({ year, pi, injected: inj, test: res, unempAll: yr.unempAll, capTotal, capMove, wageLate: yr.wageLate, wageLn: yr.wageLn,
-        wlMove: yr.wlMove, resLow: yr.resLow, moth: capTotal > 0 ? mothK / capTotal : 0, wrong: types.flatMap((t) => [...t.byN].filter(([, e]) => e.wrong).map(([n]) => `${tables.nations.rows[n].id}:${t.type}`)) });
+        wlMove: yr.wlMove, resLow: yr.resLow, moth: capTotal > 0 ? mothK / capTotal : 0, money: yr.money, wrong: types.flatMap((t) => [...t.byN].filter(([, e]) => e.wrong).map(([n]) => `${tables.nations.rows[n].id}:${t.type}`)) });
       const plotAll = Y.plotS.reduce((a, x) => a + x, 0) / Math.max(1e-9, Y.labourW);
       const t = res;
       log(`year ${year} (${dateOf(world.week - 1, WARM.START_YEAR).year}): PI ${pi.toFixed(3)}${inj ? ` rescaled (injected ${inj.toFixed(0)})` : ''}, capacity ${capTotal.toFixed(0)} moved ${pct(capMove / capTotal, 2)}, unemployment ${pct(yr.unempAll)} (max state ${pct(Math.max(...yr.unemp.filter(Number.isFinite)))}), on plots ${pct(plotAll)}, wages changed late ${pct(yr.wageLate)} |ln bw| ${yr.wageLn.toFixed(3)}, |Δwl| ${yr.wlMove.toFixed(2)}, reserve<0.5 ${pct(yr.resLow)}, mothballed ${pct(capTotal > 0 ? mothK / capTotal : 0)}, wrong-way ${history.at(-1).wrong.length}, new lines ${lines.length - Y.lines}, heads moved ${moved.heads.toFixed(0)}`
         + (t ? ` | T1 ${t.t1 ? 'ok' : 'x'} T2 ${t.t2.ok ? 'ok' : 'x'}(${t.t2.mean.toFixed(3)}/${t.t2.max.toFixed(3)}) T3 ${t.t3 ? 'ok' : 'x'} (prices moved ${t.priceBad}, reported) T4 ${t.t4 ? 'ok' : `x(${t.uOk ? '' : 'all '}${t.jobsBad} states)`} (plots over 25% ${t.plotsOver}, reported) T5 ${t.t5 ? 'ok' : 'x'} T6 ${t.t6 ? 'ok' : 'x'} T7 ${t.t7 ? 'ok' : 'x'}${t.pass ? ' PASS' : ''}` : ''));
+      for (const x of moneyLog(yr.money, tables)) log(x);
       if (onYear) onYear(world, yr, tables);              // diagnostics only (no effect on the run)
       lastYear = { ...yr, goodPricePrev: prev?.goodPrice ?? null, plotS: Y.plotS.map((x) => x / Y.weeks), labS: Y.labS.map((x) => x / Y.weeks), test: res };
       prev = yr;
@@ -1454,6 +1489,21 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
     if (run.stopped) {
       L.push(`At the ledger break (year ${run.stopped.year}, week ${run.stopped.week}):`, '', '| nation | treasury | bond debt | debt ÷ yearly output | owners\' pool |', '| --- | --- | --- | --- | --- |');
       run.stopped.nations.forEach((x, n) => L.push(`| ${tables.nations.rows[n].id} | ${x.treasury.toExponential(3)} | ${x.debt.toExponential(3)} | ${x.output > 0 ? (x.debt / x.output).toFixed(3) : 'n/a'} | ${x.owners.toExponential(3)} |`));
+      L.push('');
+    }
+  }
+  // money by nation and year (owner request of 16 Dec 2026, after N1 / N2; reported)
+  const hm = run.history.filter((h) => h.money);
+  if (hm.length) {
+    L.push('## Money by nation and year (stage A, reported)', '');
+    L.push('Own currency, except the trade balance (gold). Owners\' pool, tariff law and negative building cash (the sum of the buildings\' cash below 0) at the year end; trade balance (gold received minus paid across borders, nations.goldNet; + = more in) and revenue by tax over the year (levies: stamp duties and licence fees).', '');
+    L.push(`| year | nation | owners' pool | trade balance | tariff | ${REV_IDS.join(' | ')} | levies | negative building cash |`, `| --- | --- | --- | --- | --- | ${REV_IDS.map(() => '---').join(' | ')} | --- | --- |`);
+    for (const h of hm) h.money.nations.forEach((x, n) => L.push(`| ${h.year} | ${tables.nations.rows[n].id} | ${x.owners.toFixed(0)} | ${x.trade.toFixed(0)} | ${TARIFF_LAW_IDS[x.tariff] ?? x.tariff} | ${x.tax.map((v) => v.toFixed(0)).join(' | ')} | ${x.levy.toFixed(0)} | ${x.negCash.toFixed(0)} |`));
+    L.push('');
+    const regions = hm[0].money.purses.map((_, r) => tables.overseas_regions?.rows?.[r]?.id ?? String(r));
+    if (regions.length) {
+      L.push('Overseas purses at the year end (gold; start size in the header):', '', `| year | ${regions.map((id, r) => `${id} (${hm[0].money.normal[r].toFixed(0)})`).join(' | ')} |`, `| --- | ${regions.map(() => '---').join(' | ')} |`);
+      for (const h of hm) L.push(`| ${h.year} | ${h.money.purses.map((p) => p.toFixed(0)).join(' | ')} |`);
       L.push('');
     }
   }

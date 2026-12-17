@@ -96,9 +96,10 @@ export function worksNudge(ctx, n, d, all, S) {
       return true;
     }
   }
-  // licence fee
+  // licence fee; none while the cash band is in surplus (owner answer to REVIEW-MONEY-FLOW Q1, 16 Dec 2026: the surplus
+  // order cancels licence fees, treasury.js step 3e, and the desk adds no new revenue in a surplus)
   const nG = world.dims.nGoods, floor = world.ai.tw?.floor;
-  if (!floor) return false;
+  if (!floor || world.ai.band[n] === BAND.SURPLUS) return false;
   const types = new Set();
   for (const site of world.sites ?? []) {
     if (site.done || site.abandoned || site.owner !== n || (site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;

@@ -12,7 +12,7 @@ import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
-import { lineOf, bookSpend, isPublicRow } from '../fiscal/budget.js';
+import { lineOf, bookSpend, isPublicRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
@@ -207,7 +207,12 @@ export function initFirm(world, tables, b) {
  * COVER_MOTH_WEEKS (4) weeks per building (owner answer to I3, 16 Dec 2026; bd.coverMothWk = the week of its last one,
  * set only when it happens, so buildings that never had one keep their hash), and what is left unpaid stays a hole in
  * its cash: its loan service then falls into arrears at stage 6.3 and the missed-months default path takes it
- * (monthStep, bankrupt). A state-owned building: the treasury pays it all, booked on its budget line (P5-budget s.5.4).
+ * (monthStep, bankrupt). A state-owned building: the treasury pays it all, booked on its budget line (P5-budget s.5.4),
+ * except while the nation's spending is capped at revenue (fiscal/budget.js capped: the unclaimed lands, a default
+ * spell, an unsold overdraft carried with no bond buyer): owner answer to WARMUP-REPORT N2 (a), 16 Dec 2026, the treasury
+ * then pays only from cash above 0, like an owners' pool (the covers were the one treasury spending the cap's line
+ * levels did not reach); the rest stays a hole in the building's cash, paid first when the treasury has cash again, and
+ * a state-owned firm (not a public building: its run is its line's level, runCaps) mothballs a level as above.
  */
 export function cover(ctx, b, amount) {
   const { world } = ctx;
@@ -216,12 +221,18 @@ export function cover(ctx, b, amount) {
   const own = ownerOf(world, bd);
   let paid = amount;
   if (own.type === HOLDER.OWNERS) paid = Math.min(amount, Math.max(0, world.nations.ownersCash[own.id]));
+  const capT = own.type === HOLDER.TREASURY && world.fiscal && capped(ctx.tables, world, own.id);
+  if (capT) paid = Math.min(amount, Math.max(0, world.nations.treasury[own.id]));
   if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
   if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid);
+  if (capT && isPublicRow(ctx.tables, bd.type)) return paid;
   if (paid < amount && !bd.plot && !bd.closed && !bd.mothballed
     && world.week - (bd.coverMothWk ?? -Infinity) >= FIRM.COVER_MOTH_WEEKS) {
     bd.coverMothWk = world.week;
-    mothballLevel(ctx, b, [{ factor: 'owners_cash', value: world.nations.ownersCash[own.id] }, { factor: 'unpaid', value: amount - paid }]);
+    // the payer's own cash (REVIEW-MONEY-FLOW round 2: a state firm under the N2 (a) cap reported the owners' pool)
+    const payer = own.type === HOLDER.TREASURY ? { factor: 'treasury_cash', value: world.nations.treasury[own.id] }
+      : { factor: 'owners_cash', value: world.nations.ownersCash[own.id] };
+    mothballLevel(ctx, b, [payer, { factor: 'unpaid', value: amount - paid }]);
   }
   return paid;
 }

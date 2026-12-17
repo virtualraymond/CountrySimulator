@@ -18,6 +18,16 @@ import { STAGE_A } from '../tools/stagea.js';
 import { stageTables } from '../tools/warmup.js';
 import { createWorld } from '../core/state.js';
 import { OWNERS_SPEND_WEEK } from '../core/labour/params.js';
+import { DISSAVE } from '../core/labour/params.js';
+import { TAX } from '../core/fiscal/consts.js';
+import { setBudgets } from '../core/households.js';
+import * as levies from '../core/fiscal/levies.js';
+import { NLG, NG, L as PL } from '../core/politics/consts.js';
+import { purseFactor } from '../core/trade/overseas.js';
+import { capToRevenue, ensureMonth } from '../core/fiscal/budget.js';
+import { cover } from '../core/finance/firms.js';
+import { HOLDER } from '../core/money.js';
+import { moneyYear } from '../tools/warmup.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -152,4 +162,179 @@ test('FIXED (REVIEW-MONEY-FLOW): a slider line with no need (it spends nothing a
   }
   assert.ok(!sent.some((c) => c.kind === 'set_spending'), 'nothing to raise');
   assert.deepEqual(sent.filter((c) => c.kind === 'setTariff').map((c) => c.args.level), [0], 'the tariff step fires');
+});
+
+// ---------------------------------------------------------------- owner answers of 16 Dec 2026 to REVIEW-MONEY-FLOW
+// Q1-Q7 and WARMUP-REPORT N2, and the report's money by nation and year (specs/P10-employment.md, top owner block)
+
+/** a world whose nation A is in a surplus with every tax rate at 0, lines 0-7 full and no debt (the W2 set-up). */
+function surplusWorld({ tariff = 0, politics = false } = {}) {
+  const sim = fresh(), w = sim.world, F = w.fiscal;
+  if (!politics) w.politics = null;
+  for (let t = 0; t < N_TAX; t++) F.rate[A * N_TAX + t] = 0;
+  for (let l = 0; l <= LINE.RELIEF; l++) F.level[A * N_LINE + l] = 2;
+  w.nations.debt[A] = 0; w.nations.treasury[A] = 1e6; w.nations.tariffLevel[A] = tariff;
+  return sim;
+}
+/** runDesk(sim, weeks, opts, tables, apply) -> commands the Treasury desk sent; the kinds in `apply` are carried out. */
+function runDesk(sim, weeks, opts, tables = T5, apply = []) {
+  const sent = [];
+  for (let k = 0; k < weeks; k++) {
+    const ctx = { ...ctxOf(sim, k), tables };
+    treasury.run(ctx, A, dialsOf(sim.world, T5, A), opts);
+    for (const c of ctx.sent) { sent.push({ ...c, week: k }); if (apply.includes(c.kind)) COMMAND_HANDLERS[c.kind](ctx, c); }
+  }
+  return sent;
+}
+
+test('ANSWER Q1 (a) (REVIEW-MONEY-FLOW): with no tax rate left to cut, the surplus order cuts the highest consumption duty 1 point a quarter, before any tariff step', () => {
+  // the test model has no dutiable good: grain and cotton stand in for sugar and tea (renamed in a copy of the tables)
+  const g1 = T5.goods.index.get('grain'), g2 = T5.goods.index.get('cotton');
+  const rows = T5.goods.rows.map((r, g) => (g === g1 ? { ...r, id: 'sugar' } : g === g2 ? { ...r, id: 'tea' } : r));
+  const T = { ...T5, goods: { ...T5.goods, rows, index: new Map([...T5.goods.index, ['sugar', g1], ['tea', g2]]) } };
+  const sim = surplusWorld({ tariff: 2 }), F = sim.world.fiscal, nG = sim.world.dims.nGoods;
+  F.duty[A * nG + g1] = 0.10; F.duty[A * nG + g2] = 0.05;
+  const sent = runDesk(sim, 40, STAGE_A.DESKS, T, ['set_duty']);
+  assert.deepEqual(sent.filter((c) => c.kind === 'set_duty').map((c) => [c.args.good, c.args.rate]), [['sugar', 0.09], ['sugar', 0.08], ['sugar', 0.07]]);
+  assert.ok(!sent.some((c) => c.kind === 'setTariff'), 'no tariff step while a duty is left');
+  assert.ok(Math.abs(F.duty[A * nG + g1] - 0.07) < 1e-12);
+});
+
+test('ANSWER Q1 (b) (REVIEW-MONEY-FLOW): an adopted income tax at its 5% floor is switched off in a surplus; profit and income taxes are adopted only when the band is short', () => {
+  const sim = surplusWorld({ tariff: 1 }), w = sim.world, F = w.fiscal, i = A * N_TAX + TAX.INCOME;
+  F.on[i] = 1; F.passed[i] = 1;                                                // adopted, upper band at its 5% floor
+  const sent = runDesk(sim, 14, STAGE_A.DESKS, T5, ['set_tax_on']);
+  assert.deepEqual(sent.filter((c) => c.kind === 'set_tax_on').map((c) => [c.args.tax, c.args.on]), [['income', false]]);
+  assert.equal(F.on[i], 0);
+  assert.ok(!sent.some((c) => c.kind === 'setTariff'), 'the tax goes before the tariff');
+  // adoption: gate open, collection 0.95 (test map), but in a surplus nothing is adopted; short of cash it is
+  const open = (sim) => { const F3 = sim.world.fiscal; F3.testTech[i] = 1; F3.collect.fill(0.95); sim.world.ai.override = { spend: { [A]: 100 } }; return sim; };
+  const s2 = open(surplusWorld());
+  assert.ok(!runDesk(s2, 30, STAGE_A.DESKS).some((c) => c.kind === 'set_tax_on'), 'never in a surplus');
+  const s3 = open(fresh()); s3.world.nations.treasury[A] = 0;
+  const on = runDesk(s3, 30, STAGE_A.DESKS).filter((c) => c.kind === 'set_tax_on' && c.args.on);
+  assert.ok(on.length >= 1 && s3.world.ai.band[A] < 0, 'adopted while the band is short');
+});
+
+test('ANSWER Q1 (REVIEW-MONEY-FLOW): a licence fee is cancelled by the surplus order before the tariff step', () => {
+  const sim = surplusWorld({ tariff: 1 });
+  const id = levies.addNudge({ world: sim.world, tables: T5 }, A, { kind: 'licence', type: 'ironworks', rate: 0.05, weeks: 52 });
+  const sent = runDesk(sim, 14, STAGE_A.DESKS, T5, ['nudge']);
+  assert.deepEqual(sent.filter((c) => c.kind === 'nudge').map((c) => c.args), [{ cancel: id }]);
+  assert.ok(!levies.ensureLevies(sim.world).nudges.some((x) => x.kind === 'licence'));
+  assert.ok(!sent.some((c) => c.kind === 'setTariff'));
+});
+
+test('ANSWER Q2 (b) (REVIEW-MONEY-FLOW): in a game the desk asks for the lower-tariff law campaign (no direct setTariff); a customs-union member that does not lead is skipped', () => {
+  const setUp = () => {
+    const sim = surplusWorld({ tariff: 1, politics: true }), P = sim.world.politics;
+    P.law[A * NLG + PL.TARIFF] = 1;
+    for (let g = 0; g < NG; g++) P.clout[A * NG + g] = 1 / NG;                // every group above the marginal clout
+    return sim;
+  };
+  const sent = runDesk(setUp(), 14, {});
+  assert.deepEqual(sent.filter((c) => c.kind === 'startCampaign').map((c) => c.args), [{ lawGroup: 'tariff', step: 'tariff.free_trade_0' }]);
+  assert.ok(!sent.some((c) => c.kind === 'setTariff'));
+  const sim2 = setUp();
+  sim2.world.diplo.union[A] = B; sim2.world.diplo.union[B] = B;                // A is a member, B leads
+  assert.ok(!runDesk(sim2, 14, {}).some((c) => c.kind === 'startCampaign' || c.kind === 'setTariff'));
+});
+
+test('ANSWER Q3 (a) (REVIEW-MONEY-FLOW): the deficit order and the debt guard raise taxes, never the tariff the desk lowered', () => {
+  const sim = fresh(), w = sim.world;
+  w.politics = null; w.nations.treasury[A] = 0; w.nations.tariffLevel[A] = 0;
+  w.ai.override = { spend: { [A]: 100 } };                                     // spending 100 a week, no revenue: short
+  const sent = runDesk(sim, 104, STAGE_A.DESKS, T5, ['set_tax']);
+  assert.ok(sent.some((c) => c.kind === 'set_tax' && c.args.rate > 0), 'a tax is raised');
+  assert.ok(!sent.some((c) => c.kind === 'setTariff' || c.kind === 'startCampaign'));
+  assert.equal(w.nations.tariffLevel[A], 0);
+});
+
+test('ANSWER Q4 (a) (REVIEW-MONEY-FLOW): in a game (no warm-up settings) a household group spends down cash above 8 weeks of income, as in stage A', () => {
+  const incE = (warm) => {
+    const sim = fresh(), w = sim.world, H = w.households, LP = labourParams(T5);
+    if (warm) w.warm = warm;
+    const s = 0, g = s * LP.nP + LP.ids.indexOf('hands');
+    H.cash[g] = 1e5; H.incomeAcc[g] = 10;
+    setBudgets(ctxOf(sim, 1));
+    return H.incE[g];
+  };
+  const game = incE(null), off = incE({ dissave: { weeks: 0, rate: 0 } }), stageA = incE({ dissave: { weeks: DISSAVE.weeks, rate: DISSAVE.rate } });
+  assert.ok(game > off + 100, `spends down the hoard: ${game} vs ${off}`);
+  assert.equal(game, stageA, 'one rule: the game uses stage A\'s values');
+});
+
+test('ANSWER Q5 (b) (REVIEW-MONEY-FLOW): an overseas purse above 2 x normal raises the region\'s bids (the mirror of THIN), so the gold comes back as export demand', () => {
+  assert.equal(purseFactor(1, 1), 1);
+  assert.equal(purseFactor(2, 1), 1);                                          // continuous at 1 / THIN
+  assert.ok(Math.abs(purseFactor(3, 1) - 1.2) < 1e-12);
+  assert.ok(purseFactor(4, 1) > purseFactor(3, 1) && purseFactor(1e9, 1) < 2);
+  assert.ok(Math.abs(purseFactor(3, 1) - 1 / purseFactor(1 / 3, 1)) < 1e-12, 'the ratio mirror of 0.5 + share');
+});
+
+test('ANSWER Q6 (b) (REVIEW-MONEY-FLOW): the unclaimed lands\' revenue cap counts their treasury above the band\'s low, so a positive treasury is spent down', () => {
+  const rows = T5.nations.rows.map((r, n) => (n === B ? { ...r, playable: false } : r));
+  const T = { ...T5, nations: { ...T5.nations, rows } };
+  const cut = (treasuryB) => {
+    const sim = fresh(), w = sim.world, F = w.fiscal;
+    ensureMonth(F, w.dims.nNations);
+    for (let j = 0; j < 52; j++) F.taxRing[B * 52 + j] = 25;                   // R = 4 x 25 = 100 a month
+    F.spendMonth[B] = 500; F.lineMonth[B] = 500; F.siteMonth[B] = 0;
+    for (let l = 0; l <= LINE.RELIEF; l++) F.level[B * N_LINE + l] = 1;
+    w.nations.treasury[B] = treasuryB; w.ai.bandLo[B] = 400;
+    capToRevenue({ ...ctxOf(sim, 20), tables: T }, B, 4);
+    return F.level[B * N_LINE + LINE.ADMIN];
+  };
+  assert.equal(cut(1000), 1, 'A = 100 + (1000 - 400) >= 500: no cut (was cut to 0.2)');
+  assert.ok(Math.abs(cut(450) - 0.3) < 1e-12, 'A = 100 + 50');
+  assert.ok(Math.abs(cut(300) - 0.2) < 1e-12, 'under the band\'s low: revenue only');
+  assert.equal(cut(-100), 0, 'a treasury below 0 is paid back first, as before');
+});
+
+test('ANSWER Q7 (a) (REVIEW-MONEY-FLOW): the tariff step comes before loans abroad', () => {
+  const setUp = (tariff) => {
+    const sim = surplusWorld({ tariff }), w = sim.world;
+    w.nations.treasury[B] = -1e3;                                              // B is short: it wants a loan
+    for (let k = 0; k < 4; k++) w.credit.defaults.push({ nation: B, week: 0, kind: 'full' });   // and pays a high rate
+    return sim;
+  };
+  const lendOn = { works: false, lend: true, cards: true, tariff: 'direct' };
+  assert.ok(runDesk(setUp(0), 14, lendOn).some((c) => c.kind === 'lend_abroad'), 'at free trade the desk lends abroad');
+  const sent = runDesk(setUp(1), 14, lendOn);
+  assert.ok(sent.some((c) => c.kind === 'setTariff') && !sent.some((c) => c.kind === 'lend_abroad'));
+});
+
+test('ANSWER N2 (a) (WARMUP-REPORT): a nation carrying an unsold overdraft (no bond buyer) covers its buildings\' losses only from treasury cash above 0', () => {
+  const run = (carry) => {
+    const sim = fresh(), w = sim.world, b = w.buildings.findIndex((x) => w.states.nation[x.state] === A && !x.plot && x.capacity > 1);
+    const bd = w.buildings[b];
+    bd.ownerType = HOLDER.TREASURY; bd.cash = -50;
+    w.nations.treasury[A] = -100;
+    if (carry) { w.nations.carry = new Uint8Array(w.dims.nNations); w.nations.carry[A] = 1; }
+    const ctx = ctxOf(sim, 30), paid = cover(ctx, b, 50);
+    return { paid, t: w.nations.treasury[A], bd, reasons: ctx.reasons };
+  };
+  const free = run(false);
+  assert.equal(free.paid, 50); assert.equal(free.t, -150);                      // not capped: the treasury pays it all
+  const capd = run(true);
+  assert.equal(capd.paid, 0); assert.equal(capd.t, -100, 'capped at revenue: nothing paid from below 0');
+  assert.equal(capd.bd.cash, -50, 'the hole stays in the building');
+  assert.equal(capd.bd.coverMothWk, 30, 'a state firm mothballs a level, as an owners\' building');
+  // FIXED (REVIEW-MONEY-FLOW round 2): the mothball reason names the payer's own cash (the treasury), not the owners' pool
+  const why = capd.reasons.find((r) => r.act === 'mothball')?.because?.[0];
+  assert.deepEqual(why, { factor: 'treasury_cash', value: -100 });
+});
+
+test('warm-up report (owner, 16 Dec 2026): money by nation and year: owners\' pool, trade balance, tariff, revenue by tax, levies, negative building cash, overseas purses', () => {
+  const sim = fresh(), w = sim.world, nN = w.dims.nNations, k = w.fiscal.revTotal.length / nN;
+  const mark = () => ({ rev: Float64Array.from(w.fiscal.revTotal), levy: new Float64Array(nN * 3), goldNet: Float64Array.from(w.nations.goldNet) });
+  const m0 = mark();
+  w.fiscal.revTotal[A * k + 1] += 70; w.nations.goldNet[A] -= 12;
+  w.buildings.find((x) => w.states.nation[x.state] === B).cash = -33;
+  const m = moneyYear(w, m0, mark());
+  assert.equal(m.nations[A].tax[1], 70); assert.equal(m.nations[A].trade, -12);
+  assert.equal(m.nations[A].owners, w.nations.ownersCash[A]);
+  assert.equal(m.nations[A].tariff, w.nations.tariffLevel[A]);
+  assert.ok(m.nations[B].negCash <= -33);
+  assert.equal(m.purses.length, w.continent.overseas?.purse.length ?? 0);
 });

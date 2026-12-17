@@ -8,14 +8,18 @@
 
 import { PHASE } from '../finance/banks.js';
 import { BAND, BAND_IDS, cashBand, bandState, spendBase, worksLevel, taxPick } from './score.js';
-import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, LINE_IDS, RATE, TAX_IDS } from '../fiscal/consts.js';
+import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, LINE_IDS, RATE, TAX_IDS, DUTY_GOODS } from '../fiscal/consts.js';
 import { quarterOf, taxOpen } from '../fiscal/taxes.js';
 import { capOf } from '../fiscal/budget.js';
-import { NG, TAX_STANCE } from '../politics/consts.js';
+import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS, CLOUT } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
 import { lendStep } from './gaps.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
+import { ensureLevies } from '../fiscal/levies.js';
+import { lawOpen } from '../politics/laws.js';
+import { stanceGains } from '../politics/campaigns.js';
+import * as people from '../people.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
 export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
@@ -66,9 +70,11 @@ export function goodYear(world, n) {
 /**
  * run(ctx, n, dials, opts) -> work units (1). opts (the warm-up's stage A only, owner Q7 of 16 Dec 2026, tools/stagea.js):
  * works = false skips the works programme switch (stage A keeps the programme off: the investment stage builds it);
- * lend = false skips surplus step 5 (loans abroad: the frozen start has no table for government loans).
+ * lend = false skips surplus step 5 (loans abroad: the frozen start has no table for government loans);
+ * tariff = 'direct' lowers the tariff law with setTariff (stage A, politics off); the default 'campaign' asks for the
+ * law campaign (owner answer to REVIEW-MONEY-FLOW Q2 (b), 16 Dec 2026).
  */
-export function run(ctx, n, d, { works = true, lend = true } = {}) {
+export function run(ctx, n, d, { works = true, lend = true, tariff = 'campaign' } = {}) {
   const { world } = ctx, ai = world.ai, nat = world.nations;
   const S = spendS(world, n);
   const { lo, hi } = cashBand({ S, B: d.B });
@@ -102,7 +108,7 @@ export function run(ctx, n, d, { works = true, lend = true } = {}) {
   if (!world.fiscal) return 1;
   trackBases(world, n, !!ctx.date?.monthEnd);
   if (works) worksSwitch(ctx, n, d);
-  orders(ctx, n, d, { S, hi, cash, st }, lend);
+  orders(ctx, n, d, { S, hi, cash, st }, lend, tariff === 'direct');
   return 1;
 }
 
@@ -254,15 +260,19 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
  *   can be cut and no line raised (step 3b); the deficit order stops once the gap at the current rates, currentRevenue, is closed.)
  *   surplus (13 weeks above 1.5 x hi, Q6): (1) repay_now { cash - hi } if in debt; (2) cut the most hated tax 1 point;
  *   (3) raise the most underfunded line (lines 0-7) 10 points, up to its need (level 1) and the law cap; (3b) no hated
- *   tax to cut and no line to raise: cut the tax with the highest rate 1 point (fiscal N2 (b), 16 Dec 2026); (3c) every
- *   tax at its minimum and lines 0-7 full: lower the tariff law one level (tariffStep; owner answer W2 (a), 16 Dec 2026);
+ *   tax to cut and no line to raise: cut the tax with the highest rate 1 point (fiscal N2 (b), 16 Dec 2026); then (owner
+ *   answer to REVIEW-MONEY-FLOW Q1 (a) + (b), 16 Dec 2026) (3c) the highest consumption duty -1 point (dutyStep), (3d) an
+ *   adopted tax still collecting at its floor switched off (offStep: the income tax's 5% upper band), (3e) a licence fee
+ *   cancelled (licenceStep); (3f) every tax lever spent and lines 0-7 full: lower the tariff law one level (tariffStep;
+ *   owner answer W2 (a); in a game by the law campaign, Q2 (b); before loans abroad, Q7 (a));
  *   (4) fund Works: the Works desk's state_build at its 0.8 bar; (5) lend abroad (gaps.lendStep); (6) subsidies: Works desk nudges.
  *   deficit ('short' or 'freeze' for lag weeks): (1) the tax whose payers have least clout +1 point; (2) delay Works:
  *   no state works queue yet; (3) bonds: P3 issues when the treasury is below 0.
  *   debt guard (debt / output >= 0.7): tax +1 point a quarter (works kept on; > 0.8 is P3 / P5's tax crisis card).
- *   adopt Profit tax / Income tax once their gate is open and collection >= 80% (set_tax_on; P5 runs the budget act).
+ *   adopt Profit tax / Income tax once their gate is open, collection >= 80% and the band is short or frozen (Q1 (b): only
+ *   when the desk needs revenue, never in a surplus; set_tax_on; P5 runs the budget act).
  */
-function orders(ctx, n, d, { S, hi, cash, st }, lend = true) {
+function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false) {
   const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
   const view = taxView(world, n);
   const revNow = currentRevenue(world, n, view);           // a year's taxes at today's rates (null until measured)
@@ -288,7 +298,11 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true) {
       const t = highestRate(view);
       if (t >= 0) done = taxStep(ctx, n, t, -1, 'surplus', view, [{ factor: 'highest_rate', value: view.rate[t] }]);
     }
-    if (!done) done = tariffStep(ctx, n, view, cash, hi);      // step 3c (owner answer W2 (a), 16 Dec 2026)
+    // owner answer to REVIEW-MONEY-FLOW Q1 (a) + (b), 16 Dec 2026: the revenue the desk could not cut before the tariff
+    if (!done) done = dutyStep(ctx, n);                        // step 3c: the highest consumption duty -1 point
+    if (!done) done = offStep(ctx, n, view);                   // step 3d: an adopted tax still collecting at its floor off
+    if (!done) done = licenceStep(ctx, n);                     // step 3e: a licence fee cancelled
+    if (!done) done = tariffStep(ctx, n, view, cash, hi, direct); // step 3f (owner answer W2 (a); Q2 (b); Q7 (a): before loans abroad)
     if (!done && lend) done = lendStep(ctx, n, cash - hi);     // step 5 (Phase 10)
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {
@@ -305,8 +319,11 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true) {
     const t = taxPick(view, 'raise');
     if (t >= 0) taxStep(ctx, n, t, +1, 'debt_output', view, [{ factor: 'debt_output', value: debt / out }]);
   }
-  // Adopt Profit / Income tax (tbl-ai 3.2): gate open, national collection >= 80%, one a quarter, no campaign running.
-  if (w - ai.lastTax[n] >= QUARTER && !world.politics?.campaign?.[n]) {
+  // Adopt Profit / Income tax (tbl-ai 3.2): gate open, national collection >= 80%, one a quarter, no campaign running;
+  // owner answer to REVIEW-MONEY-FLOW Q1 (b), 16 Dec 2026: only when the desk needs revenue (band short or frozen),
+  // never in a surplus (was: whenever the gate was open, a one-way ratchet on revenue)
+  const needs = st === BAND.SHORT || st === BAND.FREEZE;
+  if (needs && w - ai.lastTax[n] >= QUARTER && !world.politics?.campaign?.[n]) {
     const coll = collectionOf(world, n);
     for (const t of [TAX.PROFIT, TAX.INCOME]) {
       const i = n * N_TAX + t;
@@ -331,26 +348,110 @@ export function collectionOf(world, n) {
 }
 
 /**
- * tariffStep(ctx, n, view, cash, hi) -> true when setTariff lowered n's tariff law one level (owner answer W2 (a) of
- * 16 Dec 2026, the surplus order's last tax step, stage A and the game): only when no tax can be cut (every steppable tax
- * at its minimum: no hated tax, no highest rate) and lines 0-7 are at their cap, and n's tariff is above free trade.
- * The tariff law's own field (nations.tariffLevel, the P1-P3 source of truth) is set by the setTariff command, so it
- * works with politics off (stage A); with politics on, the month-end sync copies it into the law in force, and the
- * step waits while a campaign runs (as tax adoption does).
+ * dutyPick(ctx, n) -> the dutiable good with the highest consumption duty above 0 that set_duty can lower now (duty tax
+ * on, its gate open, no duty change this quarter; ties: the lower good index), else -1.
  */
-function tariffStep(ctx, n, view, cash, hi) {
-  const { world } = ctx, F = world.fiscal, lvl = world.nations.tariffLevel?.[n] ?? 0;
-  if (!(lvl > 0) || world.politics?.campaign?.[n]) return false;
-  if (taxPick(view, 'cut') >= 0 || highestRate(view) >= 0) return false;
+export function dutyPick(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal, nG = world.dims.nGoods, i = n * N_TAX + TAX.DUTY;
+  if (!F.on[i] || !taxOpen(world, tables, n, TAX.DUTY)) return -1;
+  let best = -1;
+  for (const id of DUTY_GOODS) {
+    const g = tables.goods.index.get(id);
+    if (g === undefined || !(F.duty[n * nG + g] > 1e-12)) continue;
+    if (best < 0 || F.duty[n * nG + g] > F.duty[n * nG + best] + 1e-12 || (Math.abs(F.duty[n * nG + g] - F.duty[n * nG + best]) <= 1e-12 && g < best)) best = g;
+  }
+  return best;
+}
+
+/**
+ * dutyStep(ctx, n) -> true when set_duty cut the highest consumption duty 1 point (surplus step 3c; owner answer to
+ * REVIEW-MONEY-FLOW Q1 (a), 16 Dec 2026: duties were revenue the desk never cut). One duty change a quarter (P5).
+ */
+function dutyStep(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal, g = dutyPick(ctx, n);
+  if (g < 0 || F.lastQ[n * N_TAX + TAX.DUTY] === quarterOf(world, world.week + 1)) return false;
+  const was = F.duty[n * world.dims.nGoods + g], rate = Math.max(RATE.DUTY_MIN, Math.round((was - 0.01) * 1e6) / 1e6);
+  const good = tables.goods.rows[g].id;
+  if (!issue(ctx, n, 'set_duty', { good, rate })) return false;
+  world.ai.lastTax[n] = world.week;
+  aiReason(ctx, n, 'treasury', 'duty', { target: { type: 'good', id: good }, amount: rate,
+    because: [{ factor: 'surplus', value: -1 }, { factor: 'duty_was', value: was }] });
+  return true;
+}
+
+/**
+ * offPick(view) -> an adopted tax (profit, income) that is on, at its floor and still collecting there (floor above 0:
+ * the income tax's upper band, 5%), else -1 (owner answer to REVIEW-MONEY-FLOW Q1 (b), 16 Dec 2026).
+ */
+export function offPick(view) {
+  for (const t of [TAX.PROFIT, TAX.INCOME]) if (view.on[t] && view.min[t] > 0 && view.rate[t] <= view.min[t] + 1e-12) return t;
+  return -1;
+}
+
+/** offStep(ctx, n, view) -> true when set_tax_on { on: false } switched off offPick's tax (surplus step 3d). */
+function offStep(ctx, n, view) {
+  const { world } = ctx, F = world.fiscal, t = offPick(view);
+  if (t < 0 || F.lastQ[n * N_TAX + t] === quarterOf(world, world.week + 1)) return false;
+  if (!issue(ctx, n, 'set_tax_on', { tax: TAX_IDS[t], on: false })) return false;
+  world.ai.lastTax[n] = world.week;
+  aiReason(ctx, n, 'treasury', 'drop_tax', { target: { type: 'tax', id: TAX_IDS[t] }, amount: 0,
+    because: [{ factor: 'surplus', value: -1 }, { factor: 'rate_floor', value: view.min[t] }] });
+  return true;
+}
+
+/** licencePick(world, n) -> the id of n's oldest licence-fee nudge, else -1. */
+export function licencePick(world, n) {
+  if (!world.fiscal) return -1;
+  let id = -1;
+  for (const x of ensureLevies(world).nudges) if (x.nation === n && x.kind === 'licence' && (id < 0 || x.id < id)) id = x.id;
+  return id;
+}
+
+/** licenceStep(ctx, n) -> true when nudge { cancel } ended a licence fee (surplus step 3e; owner answer to Q1, 16 Dec 2026). */
+function licenceStep(ctx, n) {
+  const id = licencePick(ctx.world, n);
+  if (id < 0 || !issue(ctx, n, 'nudge', { cancel: id })) return false;
+  aiReason(ctx, n, 'treasury', 'licence_off', { target: { type: 'nudge', id }, amount: 0, because: [{ factor: 'surplus', value: -1 }] });
+  return true;
+}
+
+/**
+ * tariffStep(ctx, n, view, cash, hi, direct) -> true when n's tariff law was stepped down one level (owner answer W2 (a)
+ * of 16 Dec 2026, the surplus order's last tax step, stage A and the game): only when no tax lever is left (no hated
+ * tax, no highest rate, no duty, no adopted tax at its floor, no licence fee: steps 2-3e) and lines 0-7 are at their
+ * cap, and n's tariff is above free trade. Owner answer to REVIEW-MONEY-FLOW Q2 (b), 16 Dec 2026: in a game the desk
+ * asks for the lower-tariff law campaign (startCampaign, checked with the command's own rules; the Cabinet's 10-year
+ * no-reversal memory is set), and a customs-union member that does not lead its union is skipped (the leader's law
+ * applies to its imports from outside); only stage A (direct, politics off) sets the law's own field with setTariff
+ * (nations.tariffLevel, the P1-P3 source of truth; with politics off in a game too). The step waits while a campaign runs.
+ */
+function tariffStep(ctx, n, view, cash, hi, direct = false) {
+  const { world, tables } = ctx, F = world.fiscal, P = world.politics, lvl = world.nations.tariffLevel?.[n] ?? 0;
+  if (!(lvl > 0) || P?.campaign?.[n]) return false;
+  const U = world.diplo?.union;
+  if (U && U[n] >= 0 && U[n] !== n) return false;
+  if (taxPick(view, 'cut') >= 0 || highestRate(view) >= 0 || dutyPick(ctx, n) >= 0 || offPick(view) >= 0 || licencePick(world, n) >= 0) return false;
   // "lines 0-7 full" = no line the desk could raise (raiseLine's own test): a line with no need (no hospitals, no
   // subsidies, no state sites) spends nothing at any level and raiseLine never lifts it, so it must not block the step
   // (REVIEW-MONEY-FLOW fix, 16 Dec 2026: after a revenue cap, capToRevenue, had scaled such a line down, the tariff
   // step could never fire again)
   const cap = Math.min(1, capOf(world, n));
   for (let l = 0; l <= LINE.RELIEF; l++) if (F.level[n * N_LINE + l] < cap - 1e-9 && F.need[n * N_LINE + l] > 0) return false;
-  if (!issue(ctx, n, 'setTariff', { level: lvl - 1 })) return false;
-  aiReason(ctx, n, 'treasury', 'tariff', { target: { type: 'law', id: TARIFF_LAW_IDS[lvl - 1] }, amount: lvl - 1,
-    because: [{ factor: 'surplus', value: cash - hi }, { factor: 'tariff_was', value: TARIFF_LEVELS[lvl] }, { factor: 'band_high', value: hi }] });
+  const because = [{ factor: 'surplus', value: cash - hi }, { factor: 'tariff_was', value: TARIFF_LEVELS[lvl] }, { factor: 'band_high', value: hi }];
+  if (direct || !P?.law) {
+    if (!issue(ctx, n, 'setTariff', { level: lvl - 1 })) return false;
+    aiReason(ctx, n, 'treasury', 'tariff', { target: { type: 'law', id: TARIFF_LAW_IDS[lvl - 1] }, amount: lvl - 1, because });
+    return true;
+  }
+  const i = n * NLG + LAWG.TARIFF, cur = P.law[i], step = cur - 1;
+  if (!(step >= 0) || P.lockUntil[i] > world.week + 1 || !lawOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
+  const st = stanceGains(world, tables, n, LAWG.TARIFF, step);
+  let sup = false;
+  for (let g = 0; g < NG; g++) if (st[g] > 0 && P.clout[n * NG + g] >= CLOUT.MARGINAL) sup = true;
+  if (!sup || !issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[LAWG.TARIFF], step: TARIFF_LAW_IDS[step] })) return false;
+  const ai = world.ai;
+  if (ai.lawFrom) { ai.lawFrom[i] = cur; ai.lawAt[i] = world.week; }
+  aiReason(ctx, n, 'treasury', 'tariff_campaign', { target: { type: 'law', id: TARIFF_LAW_IDS[step] }, amount: step, because });
   return true;
 }
 

@@ -15,7 +15,7 @@ import { HOOKS } from './hooks.js';
 import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
-  labourParams, WF, MIX_STEP, OWNERS_SPEND_WEEK, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
+  labourParams, WF, MIX_STEP, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
@@ -401,10 +401,10 @@ export function setBudgets(ctx, opts = {}) {
       if (LP.WP[p] && Wg > 0) { basicC += C[1]; basicW += Wg; }
       const cashAv = Math.max(0, H.cash[g]) + lab.svcPaid[g];       // servant wages paid this week are part of X
       const f = LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND;
-      // tools/warmup.js stage A only (world.warm.dissave; never in a game): stage A has no banks, so the stand-in
-      // for "savings go to the banking sector" (labour.md s.9) is that a group spends down cash above `weeks` of its
-      // income at `rate` a week (PROVISIONAL, economy closure)
-      const dv = world.warm?.dissave;
+      // a group spends down cash above `weeks` of its income at `rate` a week (PROVISIONAL, economy closure): stage A's
+      // stand-in for "savings go to the banking sector" (labour.md s.9), kept in the game too (owner answer to
+      // REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: one bounded rule, no week-0 demand drop); world.warm.dissave overrides
+      const dv = world.warm?.dissave ?? DISSAVE;
       const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
       const Y = I - S + dis;
       const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
