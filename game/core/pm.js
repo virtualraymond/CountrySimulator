@@ -156,10 +156,20 @@ export function composeRow(tables, id) {
   if (!p) return null;
   const t = techniqueRow(tables, p.technique);
   const inputs = t.inputs.map((x) => ({ ...x })), outputs = t.outputs.map((x) => ({ ...x })), staff = t.staff.map((x) => ({ ...x }));
+  // outMult (a step row): the step makes that many times the output per level; the technique's own inputs scale with it (its
+  // materials are per unit made), the staff does not. Steps multiply. delta.perOutput: inputs per unit of the first output.
+  let mult = 1;
+  for (const g of STEP_GROUPS) { const r = p[g] ? stepRow(tables, p[g]) : null; if (r?.outMult > 0) mult *= r.outMult; }
+  if (mult !== 1) for (const x of inputs.concat(outputs)) x.qty *= mult;
   for (const g of STEP_GROUPS) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     if (!r?.delta) continue;
     addTo(inputs, r.delta.inputs); addTo(outputs, r.delta.outputs); addTo(staff, r.delta.staff);
+  }
+  for (const g of STEP_GROUPS) {
+    const r = p[g] ? stepRow(tables, p[g]) : null;
+    const per = r?.delta?.perOutput;
+    if (per?.length && outputs[0]) addTo(inputs, per.map((x) => ({ ...x, qty: x.qty * outputs[0].qty })));
   }
   return { ...t, id: idOf(tables, p), inputs: clean(inputs), outputs: clean(outputs), staff: clean(staff) };
 }

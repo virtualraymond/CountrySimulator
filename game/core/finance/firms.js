@@ -14,6 +14,7 @@ import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
 import { lineOf, bookSpend, bookUnpaid, bookPaid, isPublicRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
+import { serviceOf, ownCostPerCp, cpPrice } from './construction.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
 export const FIRM = Object.freeze({
@@ -102,7 +103,15 @@ export function unitBuildCost(world, tables, type, s, { base = false } = {}) {
   }
   // crew cost CREW x the Hands wage (P4-labour s.4.5: CREW 20 full tables, 1 in the test model)
   const LP = labourParams(tables);
-  let cost = crew * LP.CREW * wageWeek(world, tables, s, LP.ha);
+  let perCp = LP.CREW * wageWeek(world, tables, s, LP.ha);
+  if (row.build && serviceOf(tables) >= 0) {
+    // construction sector (specs/CONSTRUCTION-SECTOR.md s.4): a CP costs what its own crews cost (the crew-week plus the
+    // timber-and-brick bill); today's cost is the construction price when that is lower; the bill left is the fittings
+    perCp = ownCostPerCp(world, tables, s, (g) => (base ? (tables.goods.rows[g].basePrice ?? 1) : world.markets.price[s * nG + g]));
+    const p = base ? 0 : cpPrice(world, tables, s);
+    if (p > 0 && p < perCp) perCp = p;
+  }
+  let cost = crew * perCp;
   for (const m of mats) cost += m.qty * priceOf(m.good);
   return cost;
 }

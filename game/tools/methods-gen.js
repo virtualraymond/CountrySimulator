@@ -276,7 +276,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
 const fmt = (rows) => rows.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
 export function write(out) {
   const mt = `{\n  "table": "methods",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js (rows of buildings without a spec: tools/methods-legacy.json)",\n  "rows": [\n${fmt(out.methods)}\n  ]\n}\n`;
-  const st = `{\n  "table": "methodsteps",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js",\n  "rows": [\n${fmt([...out.steps, ...COTTAGE])}\n  ]\n}\n`;
+  const st = `{\n  "table": "methodsteps",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js",\n  "rows": [\n${fmt([...out.steps, ...COTTAGE, ...CONSTRUCTION_STEPS])}\n  ]\n}\n`;
   fs.writeFileSync(path.join(ROOT, 'data/tables/methods.json'), mt.replace(/\n/g, '\r\n'));
   fs.writeFileSync(path.join(ROOT, 'data/tables/methodsteps.json'), st.replace(/\n/g, '\r\n'));
 }
@@ -288,6 +288,19 @@ export function write(out) {
 export const COTTAGE = [
   { id: 'plots.secondary.none', name: 'None', building: 'plots', group: 'secondary', step: 0, order: 0, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, delta: { inputs: [], outputs: [], staff: [] }, equipment: [] },
   { id: 'plots.secondary.cottage_spinning', name: 'Home spinning and hand weaving', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [{ good: 'wool', qty: 4.5 }], outputs: [{ good: 'cloth', qty: 5.3 }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
+];
+
+// Construction sector (specs/CONSTRUCTION-SECTOR.md s.3): the site-power group. outMult multiplies the level's output (and the
+// technique's materials with it: they are per point made); delta.perOutput is the input per point made; staff is added per level.
+const power = (id, name, n, needs, needsText, outMult, perOutput, mech) => ({
+  id: `construction.power.${id}`, name, building: 'construction', group: 'power', step: n, order: n, source: 'specs/CONSTRUCTION-SECTOR.md',
+  needs, needsText, start: needs.length === 0, openTech: false, ...(outMult !== 1 ? { outMult } : {}),
+  delta: { inputs: [], outputs: [], ...(perOutput ? { perOutput } : {}), staff: mech ? [{ profession: 'mechanics', qty: mech }] : [] }, equipment: [],
+});
+export const CONSTRUCTION_STEPS = [
+  power('hand', 'Hand and horse', 0, [], 'start', 1, null, 0),
+  power('steam', 'Steam cranes', 1, ['T-12'], 'T-12 Steam cranes and elevators', 1.3, [{ good: 'coal', qty: 0.4 }], 0.4),
+  power('electric', 'Electric cranes', 2, ['P-04'], 'P-04 Dynamo', 1.6, [{ good: 'electricity', qty: 0.3 }], 0.6),
 ];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

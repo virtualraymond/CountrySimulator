@@ -4,7 +4,7 @@
 // Pure helpers marked DONE are fixed by the contract; the package A bodies follow them.
 
 import { listServices, openCap } from '../state.js';
-import { FREIGHT_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
+import { RUNNING_COST_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
 import { PRICE } from '../market/clearing.js';
 import { recipeOf } from '../production.js';
 import { wageWeek } from '../households.js';
@@ -316,7 +316,7 @@ export function initLegs(world, tables) {
     const list = listServices(tables), nK = list.length;
     const floor = new Float64Array(nS * nK);
     for (let s = 0; s < nS; s++) for (let k = 0; k < nK; k++) {
-      floor[s * nK + k] = FREIGHT_SERVICES.includes(list[k].id) ? FREIGHT_FLOOR : PRICE.FLOOR;
+      floor[s * nK + k] = RUNNING_COST_SERVICES.includes(list[k].id) ? FREIGHT_FLOOR : PRICE.FLOOR;
     }
     world.services.floor = floor;
   }
@@ -779,7 +779,7 @@ export function monthEnd(ctx) {
   const { world, tables } = ctx;
   if (!world.services.floor) initLegs(world, tables);
   const nS = world.dims.nStates, nK = nServicesOf(world);
-  for (const id of FREIGHT_SERVICES) {
+  for (const id of RUNNING_COST_SERVICES) {
     const k = serviceIndex(tables, id);
     if (k < 0) continue;
     for (let s = 0; s < nS; s++) world.services.floor[s * nK + k] = runningCostFloor(world, tables, s, k);

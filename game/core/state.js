@@ -17,6 +17,7 @@ import { labourParams, P10 } from './labour/params.js';
 import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
 import { sumPlots } from './labour/plots.js';
 import { canonical } from './pm.js';
+import { initConstructionBase } from './finance/construction.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
 export const START_YEAR = 1836;
@@ -284,6 +285,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
   applyStartHouseholds(world, tables); // P8-start s.7: frozen per-group cash, wages, spending reference
   initPopShape(world, tables);       // P4-population shape (stub: nothing)
   initHarvest(world, tables);        // P8 events (Q7): harvest quality, weather runs, blights, disasters
+  initConstructionBase(world, tables); // construction points: base price from the start wages (specs/CONSTRUCTION-SECTOR.md s.2)
   return world;
 }
 

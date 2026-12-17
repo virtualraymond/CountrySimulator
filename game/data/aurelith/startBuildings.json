@@ -295,6 +295,12 @@
     {"id":"marane:tenements","state":"marane","type":"tenements","method":"tenements.timber_rows","levels":3.72165,"built":4,"cash":10.0442,"held":{},"sales":0,"loan":563.972,"wage":0.492308,"emp":[1.86168,1.11701],"hireRate":0.1},
     {"id":"valquinvale:ironmine","state":"valquinvale","type":"ironmine","method":"ironmine.pick_and_basket","levels":0.999969,"built":1,"cash":35.1781,"held":{},"sales":3.69219,"loan":318.071,"wage":0.486305,"emp":[7.99975,0.299991,0.499985,0.799975],"hireRate":0.1},
     {"id":"garbrisund:tenements","state":"garbrisund","type":"tenements","method":"tenements.timber_rows","levels":7.4433,"built":8,"cash":13.7449,"held":{},"sales":0,"loan":72.8364,"wage":0.443077,"emp":[3.72337,2.23402],"hireRate":0.05},
-    {"id":"wentaveck:potfarm","state":"wentaveck","type":"potfarm","method":"potfarm.potato_plots","levels":0.999765,"built":1,"cash":27.0523,"held":{},"sales":5.54031,"loan":282.177,"wage":0.474617,"emp":[8.99788,0.499882,0.499882],"hireRate":0.1}
+    {"id":"wentaveck:potfarm","state":"wentaveck","type":"potfarm","method":"potfarm.potato_plots","levels":0.999765,"built":1,"cash":27.0523,"held":{},"sales":5.54031,"loan":282.177,"wage":0.474617,"emp":[8.99788,0.499882,0.499882],"hireRate":0.1},
+    {"id":"elelard:construction","state":"elelard","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":14.887,"loan":0},
+    {"id":"iselsund:construction","state":"iselsund","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":8.6,"loan":0},
+    {"id":"verethard:construction","state":"verethard","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":8.928,"loan":0},
+    {"id":"marane:construction","state":"marane","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":7.334,"loan":0},
+    {"id":"kelmark:construction","state":"kelmark","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":7.409,"loan":0},
+    {"id":"wentaveck:construction","state":"wentaveck","type":"construction","method":"construction.timber_and_brick","levels":1,"built":1,"cash":200,"held":{},"sales":7.409,"loan":0}
   ]
 }

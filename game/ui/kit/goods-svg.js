@@ -42,6 +42,7 @@ export const GOODS_SVG = {
   'g-munitions': [2,10,18].map(x=>shape(rust,`M${x} 10v-4l2-5 2 5v4z`)+line(gold,`M${x+2} 10v10`,5)+line(cream,`M${x} 19h4`)).join(''),
   'g-warships': shape('#97aabb','M1 14h22l-4 7H5zM5 10h13v4H5zM9 3h4v7H9z')+line(gold,'M2 15h20M16 11l6-4')+line('#35415a','M7 18h1m3 0h1m3 0h1',2),
   'g-haulage': shape('#bf864d','M1 6h17v10H3z')+line(gold,'M2 7h16M3 11h15l5-4')+wheel(6,17,4)+wheel(16,17,4),
+  'g-construction': shape('#c25f43','M3 21V9h8v12z')+line(gold,'M14 21V3h7M14 6l7 0M18 6v6',2)+shape(cream,'M16 12h4v3h-4z')+line('#39291c','M2 21h20',2),
   'g-lodging': shape(rust,'M4 10l8-7 8 7v11H4z')+line(cream,'M2 11L12 2l10 9',2)+shape(gold,'M9 13h6v8H9z'),
   'g-railfreight': shape(blue,'M2 4h8v11H2zm8 5h10v7H10zM15 3h4v7h-4z')+shape('#233748','M4 6h4v5H4z')+line(gold,'M2 15h19')+wheel(6,17,4)+wheel(17,17,4),
   'g-service': disc(12,5,2,gold)+shape('#c4d2d9','M3 16Q4 7 12 7T21 16z')+line('#fff','M6 14q1-4 5-5')+podium,

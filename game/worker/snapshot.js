@@ -653,6 +653,7 @@ export function monthOf(sim, me = 0) {
     id: s.id, type: s.type, state: s.state, nation: s.nation, size: s.size,
     frac: s.crewWeeks > 0 ? s.workDone / s.crewWeeks : 1, weeks: s.weeks, age: s.age, stall: s.stall, stuck: s.stuck ?? 0,
     priority: s.priority ?? 0, want: { ...(s.want ?? {}) },
+    cp: { bought: s.cpLast ?? 0, own: s.ownLast ?? 0 },   // construction points this week: from the sector / by the site's own crews
     // night 3: a state works site (paid from the treasury's works funding), so an idle one can say why
     pub: s.ownerType === HOLDER.TREASURY && s.purpose === 'state' ? 1 : 0,
     crew: w.labour ? siteFill(w, sim.tables, s.state) : 1 }));   // share of building crews the state's labour market fills

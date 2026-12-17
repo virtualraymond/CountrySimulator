@@ -22,6 +22,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
+import { serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -249,7 +250,7 @@ export function crewPerUnit(row) {
 export function projectCost(ctx, type, s, size) {
   const { world, tables } = ctx, inv = world.invest, nG = world.dims.nGoods;
   const row = typeRows(tables)[tables.buildings.index.get(type)];
-  let cost = crewPerUnit(row) * crewWage(world, tables, s);
+  let cost = crewPerUnit(row) * cpCost(world, tables, s);
   for (const mt of matPerUnit(tables, row)) {
     const i = s * nG + mt.g;
     const price = inv?.avgPrice?.[i] ?? world.markets.price[i];
@@ -284,6 +285,24 @@ export function matPerUnit(tables, row) {
 function crewWage(world, tables, s) {
   const LP = labourParams(tables);
   return LP.ha < 0 ? wageWeek(world, tables, s, -1) : LP.CREW * wageWeek(world, tables, s, LP.ha);
+}
+
+/**
+ * cpCost(world, tables, s) -> money per construction point (CP, = a crew-week of work) that owners count in a project's
+ * cost (specs/CONSTRUCTION-SECTOR.md s.4): the 12-month mean construction price, capped by what the site's own crews cost
+ * (the crew-week plus the timber-and-brick bill at the 12-month mean prices / fill), since a site that cannot buy CP does
+ * the work itself. Tables without the service (test models): the crew-week alone, the materials are in the bill.
+ */
+export function cpCost(world, tables, s) {
+  let own = crewWage(world, tables, s);
+  if (serviceOf(tables) < 0) return own;
+  const inv = world.invest, nG = world.dims.nGoods;
+  for (const m of fallbackBill(tables)) {
+    const i = s * nG + m.g;
+    own += m.q * (inv?.avgPrice?.[i] ?? world.markets.price[i]) / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
+  }
+  const p = meanCpPrice(world, tables, s);
+  return p > 0 ? Math.min(own, p) : own;
 }
 
 /** buildable(world, tables, n, s, row): the owners' pool of n may build this type in state s now. */
@@ -521,6 +540,7 @@ export function recordProfits(ctx) {
     inv.avgPrice[i] += (m.price[i] - inv.avgPrice[i]) * AVG_PRICE_WEEK;
     inv.fillAcc[i] += m.fill[i];
   }
+  noteCpPrice(world, tables, AVG_PRICE_WEEK);   // construction points: 12-month mean price per state
   for (let s = 0; s < nS; s++) {
     const n = nat[s];
     for (let g = 0; g < nG; g++) {
@@ -802,7 +822,7 @@ export function candidates(ctx, n) {
   const out = [];
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
-    const wage = crewWage(world, tables, s);
+    const wage = cpCost(world, tables, s);
     const pop = world.households?.pop?.[s] ?? tables.states.rows[s].pop ?? 0;
     for (let t = 0; t < nT; t++) {
       const row = rows[t];
@@ -854,6 +874,10 @@ export function candidates(ctx, n) {
       for (const mt of matPerUnit(tables, row)) {
         const i = s * nG + mt.g;
         cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
+        signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
+      }
+      for (const mt of fallbackBill(tables)) {   // the fallback crews' timber, bricks and tools
+        const i = s * nG + mt.g;
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
       cost *= INVEST.COST_MARKUP;
@@ -1188,7 +1212,8 @@ export function equipBill(tables, row, methodId, fromId) {
   if (!from || from.technique !== tid) {
     const mrow = tables.methods?.rows?.[tables.methods?.index?.get(tid)];
     const listed = Array.isArray(mrow?.equipment) && mrow.equipment.length ? mrow.equipment : null;
-    list.push(...(listed ?? matPerUnit(tables, row).map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }))));
+    const bill = row.build?.fullBill ? row.build.fullBill.map((m) => ({ id: m.good, q: m.qty })) : matPerUnit(tables, row);   // the whole bill, before it was split into fittings and construction points
+    list.push(...(listed ?? bill.map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }))));
   }
   for (const g of ['power', 'labour', 'secondary']) {
     const t = to?.[g] ? stepRow(tables, to[g]) : null;
@@ -1402,7 +1427,7 @@ export function startSite(ctx, spec) {
   const site = {
     id: i, type: spec.type, state: spec.state, nation: world.states.nation[spec.state], owner: spec.owner,
     size: spec.size, cost: spec.cost, crewWeeks: cpu * spec.size, workDone: 0,
-    mat, got, want, gotWeek,
+    mat, got, want, gotWeek, fb: {}, cpWk: 0, cpLast: 0, ownLast: 0, cpSector: 0, cpOwn: 0,   // fb: materials owed for fallback work; cp*: CP bought this week / last week from the sector, done by own crews
     weeks: rt ? 1 : buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
     loanId: -1, credit: 0, priority: !!spec.priority, done: false, abandoned: false,
   };
@@ -1438,7 +1463,11 @@ export function startSite(ctx, spec) {
 function setWant(ctx, site) {
   const crewWk = site.crewWeeks > 0 ? site.crewWeeks / Math.max(1, site.weeks) : 0;
   const frac = site.crewWeeks > 0 ? Math.min(1, (site.workDone + crewWk) / site.crewWeeks) : Math.min(1, (site.age + 1) / Math.max(1, site.weeks));
-  for (const id of Object.keys(site.mat)) site.want[id] = Math.max(0, site.mat[id] * frac - site.got[id]);
+  const fb = site.fb;   // fallback crews' materials (timber, bricks, tools) are owed in full once the work is done; the bill's fittings follow the work
+  for (const id of Object.keys(site.mat)) {
+    const f = fb?.[id] ?? 0;
+    site.want[id] = Math.max(0, (site.mat[id] - f) * frac + f - site.got[id]);
+  }
 }
 
 /**
@@ -1465,6 +1494,45 @@ export function postSiteBuys(ctx, book, s, g) {
     const q = Math.min(qty, Math.max(0, site.cash) / price);
     book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
+}
+
+/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate (at most what is left), cut by a shortage. */
+function sitePlan(world, tables, site) {
+  if (!(site.crewWeeks > 0) || site.retool) return 0;
+  const thr = siteShortages(world, tables, site).length ? SHORT_THROUGHPUT : 1;
+  const remaining = Math.max(0, site.crewWeeks - site.workDone);
+  return Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / thr) * thr;
+}
+
+/**
+ * postSiteServiceBuys(ctx, book, s, k): the clearing of the construction service in state s. Every live site of s posts a buy
+ * of its week's construction points (CP) at the service price (x 1.2 for a priority site), as postSiteBuys does for goods;
+ * what the site cannot buy (no sector in the state, or it sold out) its own crews do in progress.
+ */
+export function postSiteServiceBuys(ctx, book, s, k) {
+  const { world, tables } = ctx;
+  const sites = world.sites;
+  if (!sites?.length) return;
+  const price = world.services.price[s * (world.services.band.length / world.dims.nStates) + k];
+  if (!(price > 0)) return;
+  for (let i = 0; i < sites.length; i++) {
+    const site = sites[i];
+    if (site.state !== s || !isLive(site)) continue;
+    const w = sitePlan(world, tables, site);
+    if (!(w > EPS)) continue;
+    const qty = Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    if (!(qty > EPS)) continue;
+    const short = qty * price - site.cash;
+    if (short > 0) draw(ctx, i, short);
+    const q = Math.min(qty, Math.max(0, site.cash) / price);
+    if (q > EPS) book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
+  }
+}
+
+/** noteSiteService(ctx, i, units): the SITE branch of a service settlement: CP bought by site i (progress adds them to workDone). */
+export function noteSiteService(ctx, i, units) {
+  const site = ctx.world.sites[i];
+  site.cpWk = (site.cpWk ?? 0) + units;
 }
 
 /**
@@ -1499,7 +1567,8 @@ export function progress(ctx) {
     site.age += 1;
     const wage = crewWage(world, tables, s);
     // Owners top up an overrun when their pool holds 10x the shortfall (test model progress()).
-    let left = Math.max(0, site.crewWeeks - site.workDone) * wage;
+    const cpk = serviceOf(tables) >= 0 ? cpPrice(world, tables, s) : 0;
+    let left = Math.max(0, site.crewWeeks - site.workDone) * Math.max(wage, cpk);
     for (const id of Object.keys(site.mat)) {
       left += Math.max(0, site.mat[id] - site.got[id]) * world.markets.price[s * nG + tables.goods.index.get(id)];
     }
@@ -1510,7 +1579,17 @@ export function progress(ctx) {
     }
     const throughput = siteShortages(world, tables, site).length ? SHORT_THROUGHPUT : 1;
     const remaining = Math.max(0, site.crewWeeks - site.workDone);
-    const crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / throughput);
+    let crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / throughput);
+    // Construction points bought from the sector this week count as work done; the site's own crews do the rest (the fallback).
+    const bought = Math.min(site.cpWk ?? 0, remaining);
+    site.cpWk = 0;
+    if (bought > 0) {
+      site.workDone = Math.min(site.crewWeeks, site.workDone + bought);
+      site.cpSector = (site.cpSector ?? 0) + bought;
+      const planned = crewWk * throughput;
+      crewWk = planned > EPS ? Math.max(0, planned - bought) / planned * crewWk : 0;
+    }
+    site.cpLast = bought;
     const want = crewWk * wage;
     let wShare = 1;
     if (want > EPS) {
@@ -1525,7 +1604,15 @@ export function progress(ctx) {
       else payToGroup(world, HOLDER.SITE, i, s, 0, work * wage);
       HOOKS.noteIncome(world, INCOME.LOWER, s, work * wage);   // crews: lower income band (P5-budget)
       site.workDone = Math.min(site.crewWeeks, site.workDone + work);
+      site.cpOwn = (site.cpOwn ?? 0) + work;
+      for (const m of fallbackBill(tables)) {   // the own crews' timber, bricks and tools, bought from next week's clearing
+        const id = m.id, q = m.q * work;
+        if (!(id in site.mat)) { site.mat[id] = 0; site.got[id] = 0; site.want[id] = 0; site.gotWeek[id] = 0; }
+        site.mat[id] += q;
+        (site.fb ??= {})[id] = (site.fb[id] ?? 0) + q;
+      }
     }
+    site.ownLast = work > 0 ? work : 0;
     let arrived = false;
     for (const id of Object.keys(site.gotWeek)) { if (site.gotWeek[id] > EPS) arrived = true; site.gotWeek[id] = 0; }
     // Stall: cash + credit cannot pay the week's crews.
@@ -1536,7 +1623,7 @@ export function progress(ctx) {
         target: { type: 'site', id: i }, amount: site.workDone / Math.max(EPS, site.crewWeeks) });
     }
     // A partially funded week with real progress is not inactivity.
-    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !arrived;   // a retool waits on its goods
+    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !(bought > EPS) && !arrived;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;
     if (site.stuck >= INVEST.STUCK_WEEKS) {
       firms.abandonSite(ctx, i);

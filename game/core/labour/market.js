@@ -38,7 +38,7 @@ export function workers(world, LP, s, p) {
 }
 
 /** crewWkOf(site) -> crew-weeks this week (as investment.progress). */
-export const crewWkOf = (st) => (st.crewWeeks > 0 ? Math.min(st.crewWeeks / Math.max(1, st.weeks), st.crewWeeks - st.workDone) : 0);
+export const crewWkOf = (st) => (st.crewWeeks > 0 ? Math.max(0, Math.min(st.crewWeeks / Math.max(1, st.weeks), st.crewWeeks - st.workDone) - (st.cpLast ?? 0)) : 0);   // only the site's own (fallback) crews: construction points bought from the sector are the sector's staff
 
 /** wageWeek(world, tables, s, prof) -> labour.wage[s x nP + prof] (prof < 0: farmhands; the derived state mean, s.5.9). */
 export function wageWeek(world, tables, s, prof) {

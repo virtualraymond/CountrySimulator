@@ -268,6 +268,7 @@ export function settleBook(ctx, book, price) {
     if (bType[i] === HOLDER.BUILDING) production.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost);
     else if (bType[i] === HOLDER.HOUSEHOLDS) households.noteBuy(ctx, bId[i], g, bQty[i], got, cost);
     else if (bType[i] === HOLDER.TRADER && book.isService) traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], got, cost, true, s);
+    else if (bType[i] === HOLDER.SITE && book.isService) investment.noteSiteService(ctx, bId[i], got);   // construction points bought by a site
   }
   for (let j = 0; j < nS; j++) {
     if (!(sGot[j] > 0)) continue;

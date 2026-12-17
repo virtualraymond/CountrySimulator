@@ -13,12 +13,16 @@ import * as production from './production.js';
 import * as households from './households.js';
 import { HOOKS } from './hooks.js';
 import * as traders from './trade/traders.js';
+import * as investment from './finance/investment.js';
+import { CONSTRUCTION, initConstructionBase } from './finance/construction.js';
 
 export { listServices };
 
 /** Freight services' price floor = carrier running cost, about 0.7 x base (decided); others use PRICE.FLOOR. */
 export const FREIGHT_SERVICES = Object.freeze(['haulage', 'railfreight', 'shipping']);
 export const FREIGHT_FLOOR = 0.7;
+/** Services whose floor is the makers' running cost (freight, and construction points: specs/CONSTRUCTION-SECTOR.md s.2). */
+export const RUNNING_COST_SERVICES = Object.freeze([...FREIGHT_SERVICES, CONSTRUCTION]);
 
 /**
  * Domestic service made by one Servants staff-week (PROVISIONAL, tune in build). No building makes it
@@ -55,7 +59,7 @@ export function serviceIndex(tables, id) {
 export function floorMult(tables, k, world = null, s = -1) {
   const f = world?.services?.floor;
   if (f && s >= 0) return f[s * nServicesOf(world) + k];
-  return FREIGHT_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : clearing.PRICE.FLOOR;
+  return RUNNING_COST_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : clearing.PRICE.FLOOR;
 }
 
 /** nServicesOf(world) -> length of the service axis (not in world.dims). */
@@ -78,6 +82,7 @@ export function initBases(world, tables) {
   const sv = world.services;
   for (let k = 0; k < nK; k++) {
     if (list[k].basePrice != null) continue;
+    if (list[k].id === CONSTRUCTION) { initConstructionBase(world, tables); continue; }   // a CP: the crew-week at today's wage + the bill at local base prices
     for (let s = 0; s < nS; s++) {
       const i = s * nK + k;
       const base = households.wageWeek(world, tables, s, prof) / SERVANT_OUT_WEEK;
@@ -137,11 +142,13 @@ export function updateServicePrice(ctx, s, k) {
 /** clearService(ctx, book, s, k): one state x service, in the contract order (CONTRACTS.md s.2 step 4). */
 export function clearService(ctx, book, s, k) {
   const { world } = ctx;
+  const list = listServices(ctx.tables);
   const i = atS(world, s, k), sv = world.services;
   book.reset(s, k, true);
   production.postServiceSells(ctx, book, s, k);
   production.postBuys(ctx, book, s, k, true);
   households.postServiceBuys(ctx, book, s, k);
+  if (list[k]?.id === CONSTRUCTION) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: clearing.PRICE.CEIL });
   clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows

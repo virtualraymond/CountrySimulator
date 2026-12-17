@@ -93,9 +93,9 @@ test('switch is a project: the equipment bill is bought from the market; money c
   const bd = w.buildings[b], n = w.states.nation[bd.state];
   const alt = M.rows.find((r) => r.building === bd.type && r.id !== bd.method).id;
   const row = AUR.buildings.rows[AUR.buildings.index.get(bd.type)];
-  // bill: no equipment list in the table -> 50% of the building's per-level material bill
+  // bill: no equipment list in the table -> 50% of the building's per-level material bill (the whole bill, before construction points took timber, bricks and tools out of it)
   const bill = inv.equipBill(AUR, row, alt);
-  const want = row.build.materials.map((m) => [m.good, m.qty * 0.5]);
+  const want = (row.build.fullBill ?? row.build.materials).map((m) => [m.good, m.qty * 0.5]);
   assert.deepEqual(bill.map((x) => [x.id, x.q]), want);
   const mats = {};
   let cost = 0;
