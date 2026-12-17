@@ -40,7 +40,8 @@ export function delta(now, before, { upIsGood = null } = {}) {
   const m = move(now, before, upIsGood);
   if (m.ratio == null) return `<span class="dl tn tn-neutral">${DASH}</span>`;
   const t = tone(m.tone, { sign: m.arrow || '±' });
-  return `<span class="dl ${t.cls}"><b class="ar">${esc(m.arrow)}</b>${esc(m.text)}</span>`;
+  // night 3: no change printed "±±0" (the arrow and the text both carry the sign)
+  return `<span class="dl ${t.cls}">${m.text.startsWith(m.arrow) ? '' : `<b class="ar">${esc(m.arrow)}</b>`}${esc(m.text)}</span>`;
 }
 
 /** bandChip(r) -> '<span class="chip px px-dear">▲ dear</span>' (band word + arrow; colour from --px-*). */

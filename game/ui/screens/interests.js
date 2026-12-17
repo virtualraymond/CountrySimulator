@@ -13,7 +13,8 @@ import { icon, iconTier } from '../kit/icons.js';
 import { notYet, chip, value, lockChip } from '../kit/chips.js';
 import { pctBar } from '../kit/bar.js';
 import { tone } from '../kit/tone.js';
-import { num, pct } from '../kit/fmt.js';
+import { num, pct, kHeads } from '../kit/fmt.js';
+import { G as IG_ORDER } from '../../core/politics/consts.js';
 import { lawModel, lawArt, igMedal, stanceMark, POLITICS_CSS, ensureStyle, applyBanners } from './laws.js';
 
 export const id = 'interests';
@@ -30,10 +31,10 @@ const glyph = (g, label, colourVar = null, size = 16) =>
  */
 export function moodOf(v) {
   if (!Number.isFinite(v)) return null;
-  if (v <= -2) return { k: 'hostile', word: 'Hostile', kind: 'neg', icon: 'warning', face: '😠' };
-  if (v === -1) return { k: 'angry', word: 'Angry', kind: 'neg', icon: 'cross', face: '☹' };
-  if (v >= 1) return { k: 'pleased', word: 'Pleased', kind: 'pos', icon: 'check', face: '☺' };
-  return { k: 'content', word: 'Content', kind: 'neutral', icon: null, face: '😐' };
+  if (v <= -2) return { k: 'hostile', word: 'Angry', kind: 'neg', icon: 'warning', face: '😠' };
+  if (v === -1) return { k: 'angry', word: 'Unhappy', kind: 'neg', icon: 'cross', face: '☹' };
+  if (v >= 1) return { k: 'pleased', word: 'Loyal', kind: 'pos', icon: 'check', face: '☺' };
+  return { k: 'content', word: 'Happy', kind: 'neutral', icon: null, face: '😐' };
 }
 
 /** What a mood does now (P5-politics s.5.5; strength grows with voice up to 25%). Words only: the numbers are P5's. */
@@ -43,24 +44,33 @@ export const MOOD_EFFECT = Object.freeze({
   exchange: { pleased: 'bank confidence up (to +5)', angry: 'bank confidence down (to −10); bonds dearer (to +1 point)' },
   leagues: { pleased: 'works and mine output up (to +3%)', angry: 'strikes start sooner' },
   grange: { pleased: 'farm output up (to +4%)', angry: 'grain held back from market (to −10%)' },
-  reform_clubs: { pleased: 'research up (to +8%)', angry: 'unrest rises faster (to +20%)' },
+  reform_clubs: { pleased: 'research up (to +8%)', angry: 'turmoil rises faster (to +20%)' },
 });
 
-/** members(tables, snap, statik, me, igId) -> [{ id, name, lean, heads }] professions leaning to the Interest (table leanings). */
-function membersOf(tables, snap, statik, me, ig) {
+/**
+ * members(tables, snap, statik, me, ig, leanYears) -> [{ id, name, lean, heads, members, drift }] professions leaning to the
+ * Interest: the engine's yearly leanings (snapshot `lean`, nation x profession x interest, %) when present, else the
+ * table's; drift = points moved since the first year held (bible s.11 'leaning drift per profession'). Pure.
+ */
+export function membersOf(tables, snap, statik, me, ig, leanYears = null) {
   const profs = tables?.professions?.rows ?? [];
   const sn = statik?.stateNation ?? [], nS = sn.length, nP = statik?.ids?.professions?.length ?? 0;
   const ph = snap?.arrays?.pHead;
   const head = ph && nP > 0 && nS > 0 && ph.length === nS * nP ? ph : null;
   const pIdx = new Map((statik?.ids?.professions ?? []).map((p, i) => [p, i]));
+  const NG = IG_ORDER.length, gi = IG_ORDER.indexOf(ig.id), L = snap?.arrays?.lean;
+  const live = L && gi >= 0 && nP > 0 && L.length >= (me + 1) * nP * NG;
+  const first = Array.isArray(leanYears) && leanYears.length > 1 ? leanYears[0] : null;
   const out = [];
   for (const p of profs) {
-    const lean = ig.leanings?.[p.id];
-    if (lean === 0 || lean === undefined) continue;
+    const pl = pIdx.get(p.id);
+    const lean = live && pl !== undefined ? L[(me * nP + pl) * NG + gi] : ig.leanings?.[p.id];
+    const drift = live && first && pl !== undefined && Number.isFinite(first.v?.[pl * NG + gi]) ? lean - first.v[pl * NG + gi] : null;
+    if (!(lean > 0.05) && typeof lean === 'number' || lean === undefined) continue;
     let heads;
     const pi = pIdx.get(p.id);
     if (head && pi !== undefined) { heads = 0; for (let s = 0; s < nS; s++) if (sn[s] === me) heads += head[s * nP + pi]; }
-    out.push({ id: p.id, name: p.name ?? p.id, lean, heads, members: Number.isFinite(heads) && typeof lean === 'number' ? heads * lean / 100 : undefined });
+    out.push({ id: p.id, name: p.name ?? p.id, lean, drift, since: first?.year ?? null, live: !!live, heads, members: Number.isFinite(heads) && typeof lean === 'number' ? heads * lean / 100 : undefined });
   }
   out.sort((a, b) => (b.members ?? -1) - (a.members ?? -1) || (b.lean ?? 101) - (a.lean ?? 101));
   return out;
@@ -85,7 +95,7 @@ export function interestModel(tables, snap, me = 0, statik = null) {
     return {
       id: r.id, name: r.name ?? r.id, short: r.short ?? '', story: r.story ?? '', backers: r.backers ?? '', row: r,
       voice: v, mood: hasMood ? mood[me * nI + g] : undefined, marginal: Number.isFinite(v) && v < MARGINAL,
-      laws, members: membersOf(tables, snap, statik, me, r),
+      laws, members: membersOf(tables, snap, statik, me, r, leanYrs),
     };
   });
   return { cards, hasVoice, hasMood, hasLaw: lm.hasLaw };
@@ -105,7 +115,7 @@ function effHtml(c) {
   if (m.k === 'pleased' || m.k === 'angry' || m.k === 'hostile') {
     return `<span class="ig-eff">${icon(m.kind === 'pos' ? 'check' : 'warning', { size: 13 })}${esc(m.word)}: ${esc(MOOD_EFFECT[c.id]?.[m.k === 'pleased' ? 'pleased' : 'angry'] ?? '')}${m.k === 'hostile' ? '; may act against you (defiant)' : ''}</span>`;
   }
-  return `<span class="ig-eff ig-dim">${icon('info', { size: 13 })}Content: no effect on the economy now.</span>`;
+  return `<span class="ig-eff ig-dim">${icon('info', { size: 13 })}Happy: no effect on the economy now.</span>`;
 }
 
 /** The laws in force an Interest feels most strongly about (V3 trait / want icons). */
@@ -125,11 +135,26 @@ function portrait(c) {
   return `<span class="ig-pt" title="${esc(`Leader of the ${c.name}`)}">${face}${igMedal(c.row ?? { id: c.id, name: c.name }, 22)}</span>`;
 }
 
+/**
+ * topWants(laws) -> the 3 law groups they care most about (|stance| largest), each { group, best, cur, met } (bible s.11
+ * "top 3 wants with ▲ if met and ▼ if not"): met = the step in force is the one they like best.
+ */
+export function topWants(laws = []) {
+  return laws.filter((x) => x.best && Math.abs(x.stance ?? 0) > 0).sort((a, b) => Math.abs(b.stance) - Math.abs(a.stance)).slice(0, 3)
+    .map((x) => ({ group: x.group, best: x.best, cur: x.cur, met: x.best === x.cur }));
+}
+
+function topWantsHtml(laws) {
+  const ws = topWants(laws);
+  if (!ws.length) return '';
+  return `<ul class="ig-wants">${ws.map((x) => `<li class="tn ${x.met ? 'tn-pos' : 'tn-neg'}"><b>${x.met ? '▲' : '▼'}</b> ${esc(x.group.name)}: ${x.met ? `${esc(x.best.name)} (in force)` : `want ${esc(x.best.name)}, now ${esc(x.cur?.name ?? '—')}`}</li>`).join('')}</ul>`;
+}
+
 function details(c, me, g, model) {
   const about = `<div class="ig-col"><h4 class="sect-h">${icon('info')}About</h4><p class="ig-story">${esc(c.story)}</p>`
     + `<p class="ig-back">${icon('people')}<small>${esc(c.backers)}</small></p>`
-    + `<p>${icon('scroll')}<span class="ig-want" data-explain="wants:${me}:${g}" tabindex="0">Their top demand</span></p>`
-    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Laws</button> ${lockChip('concessions, patronage: not yet')}</p></div>`;
+    + `<p>${icon('scroll')}<span class="ig-want" data-explain="wants:${me}:${g}" tabindex="0">Their top demand</span></p>${topWantsHtml(c.laws)}`
+    + `<p class="ig-act"><button type="button" data-open="laws">${icon('laws')}Laws</button> <small class="ig-hint">concessions and patronage: on a running enactment in Laws</small></p></div>`;
   const stances = `<div class="ig-col"><h4 class="sect-h">${icon('scales')}Stance on the laws</h4>`
     + (model.hasLaw ? `<div class="ig-st">${c.laws.map((x) => {
       const m = stanceMark(x.stance);
@@ -140,20 +165,55 @@ function details(c, me, g, model) {
   const anyHeads = c.members.some((p) => Number.isFinite(p.heads));
   const mem = `<div class="ig-col"><h4 class="sect-h">${icon('worker')}Members by profession</h4>`
     + (c.members.length ? `<div class="ig-mem">${c.members.map((p) => `<div class="ig-mem-r">${icon(`pf-${p.id}`, { size: 26, label: p.name })}<span>${esc(p.name)}</span>`
-      + `<small>${typeof p.lean === 'number' ? `${num(p.lean)}% lean` : 'by their assets'}</small><b>${Number.isFinite(p.members) ? num(Math.round(p.members)) : ''}</b></div>`).join('')}</div>`
-      + `<p class="ig-dim"><small>${anyHeads ? 'Heads in your states × the table leanings (shifted yearly by wages and land).' : 'Table leanings; head counts: not yet.'}</small></p>` : `<p>${notYet()}</p>`) + `</div>`;
+      + `<small>${typeof p.lean === 'number' ? `${num(p.lean)}% lean${Number.isFinite(p.drift) && Math.abs(p.drift) >= 0.5 ? ` <span class="tn ${p.drift > 0 ? 'tn-pos' : 'tn-neg'}" title="points since ${esc(String(p.since))}">${p.drift > 0 ? '▲' : '▼'}${num(Math.abs(p.drift), 0)}</span>` : ''}` : 'by their assets'}</small><b title="people of this profession who back them">${Number.isFinite(p.members) ? kHeads(p.members) : ''}</b></div>`).join('')}</div>`
+      + `<p class="ig-dim"><small>${anyHeads ? (c.members.some((p) => p.live) ? 'People in your states × this year\'s leanings (they shift yearly with wages and land; ▲▼ = points since the first year shown).' : 'People in your states × the table leanings.') : 'Table leanings; population counts: not yet.'}</small></p>` : `<p>${notYet()}</p>`) + `</div>`;
   return `<div class="ig-more" id="ig-more-${esc(c.id)}">${about}${stances}${mem}</div>`;
 }
 
+/**
+ * voiceTrend(values) -> the change in voice over the recorded weeks (bible s.11 "clout over time"; history holds a year):
+ * { d (share points, last - first), weeks } or null with under 2 recorded weeks. Pure.
+ */
+export function voiceTrend(values) {
+  const v = (values ?? []).filter(Number.isFinite);
+  if (v.length < 2) return null;
+  return { d: v[v.length - 1] - v[0], weeks: v.length };
+}
+const trendHtml = (t) => (!t ? '' : Math.abs(t.d) < 0.005 ? `<small class="ig-dim" title="clout over the last ${t.weeks} weeks">± steady</small>`
+  : `<small class="tn ${t.d > 0 ? 'tn-pos' : 'tn-neg'}" title="clout over the last ${t.weeks} weeks">${t.d > 0 ? '▲ +' : '▼ −'}${esc(num(Math.abs(t.d) * 100, 1))} pts</small>`);
+const trends = {};   // g -> voice values (series detail, refreshed every 4 weeks)
+/**
+ * voiceChartHtml(years, igs) -> bible s.11 "clout over 20 years": one line per Interest (its group colour) of its voice at
+ * each year's last month end, the last 20 years; a note until two years are known. Pure.
+ */
+export function voiceChartHtml(years, igs) {
+  const ys = (years ?? []).slice(-20);
+  const head = `<div class="sect-h">${icon('ig')}Clout over the years <small>one point a year, last 20 years (this session only: the history is not saved)</small></div>`;
+  if (ys.length < 2) return `${head}<p class="lw-dim">${icon('timer')}The chart starts once two year ends have passed.</p>`;
+  const W = 560, H = 150, L = 34, R = 8, T = 8, B = 20;
+  const top = Math.max(0.1, ...ys.flatMap((y) => y.v.filter(Number.isFinite)));
+  const x = (i) => L + (i * (W - L - R)) / (ys.length - 1), yv = (v) => T + (1 - v / top) * (H - T - B);
+  const grid = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${yv(f * top).toFixed(1)}" y2="${yv(f * top).toFixed(1)}" stroke="#ffffff18"/><text x="${L - 4}" y="${(yv(f * top) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted, #999)">${Math.round(f * top * 100)}%</text>`).join('');
+  const lines = igs.map((g, k) => {
+    const pts = ys.map((y, i) => (Number.isFinite(y.v[k]) ? `${x(i).toFixed(1)},${yv(y.v[k]).toFixed(1)}` : null)).filter(Boolean);
+    return pts.length >= 2 ? `<polyline fill="none" stroke="var(--ig-${esc(g.id)}, var(--neutral))" stroke-width="2" points="${pts.join(' ')}"><title>${esc(g.name)}</title></polyline>` : '';
+  }).join('');
+  const yrs = `<text x="${L}" y="${H - 5}" font-size="9" fill="var(--muted, #999)">${ys[0].year}</text><text x="${W - R}" y="${H - 5}" font-size="9" text-anchor="end" fill="var(--muted, #999)">${ys.at(-1).year}</text>`;
+  const leg = `<div class="ig-pleg">${igs.map((g) => `<span><i style="background:var(--ig-${esc(g.id)})"></i>${esc(g.name)}</span>`).join('')}</div>`;
+  return `${head}<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Interest Group clout by year">${grid}${lines}${yrs}</svg>${leg}`;
+}
+
+let trendWeek = -99, trendBusy = false, voiceYrs = null, leanYrs = null;   // voiceYrs / leanYrs: [{ year, v }] (bible s.11 clout over 20 years; leaning drift per profession)
+
 function card(c, me, g, model, open) {
   const isOpen = open?.has?.(c.id);
-  const marg = c.marginal ? chip('warn', 'marginal: cannot campaign', { icon: 'warning' }) : '';
+  const marg = c.marginal ? chip('warn', 'Marginalized: cannot enact', { icon: 'warning' }) : '';
   return `<article class="ig-card${c.marginal ? ' marginal' : ''}" style="--igc:var(--ig-${esc(c.id)})" data-ig="${esc(c.id)}">`
     + `<div class="ig-row">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
     + `<div class="ig-main"><h3>${esc(c.name)}</h3><div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
     + `${lawIcons(c)}`
-    + `<div class="ig-voice"><span class="ig-vlab">${icon('ig', { size: 13 })}Voice</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
-    + `${Number.isFinite(c.voice) ? pctBar(c.voice, { max: 0.5, marks: [MARGINAL] }) : ''}</div>`
+    + `<div class="ig-voice"><span class="ig-vlab">${icon('ig', { size: 13 })}Clout</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
+    + `${Number.isFinite(c.voice) ? pctBar(c.voice, { max: 0.5, marks: [MARGINAL] }) : ''}${trendHtml(voiceTrend(trends[g]))}</div>`
     + `<button type="button" class="ig-x${isOpen ? ' on' : ''}" data-ig-x="${esc(c.id)}" aria-expanded="${!!isOpen}" aria-controls="ig-more-${esc(c.id)}" title="details">${isOpen ? '▾' : '▸'}</button>`
     + `${portrait(c)}</div>${isOpen ? details(c, me, g, model) : ''}</article>`;
 }
@@ -164,8 +224,8 @@ function voiceStrip(model) {
   const tot = cards.reduce((t, c) => t + c.voice, 0) || 1;
   const counts = { pos: 0, neutral: 0, neg: 0 };
   for (const c of model.cards) { const m = moodOf(c.mood); if (m) counts[m.kind] += c.voice ?? 0; }
-  return `<div class="ig-strip"><div class="ig-strip-h"><b>Voice</b><small class="ig-dim">each Interest's share of power</small>`
-    + (model.hasMood ? `<span class="ig-tally"><span class="ig-pos">${icon('check', { size: 13 })}pleased ${pct(counts.pos)}</span><span>· content ${pct(counts.neutral)}</span><span class="ig-neg">${icon('cross', { size: 13 })}angry ${pct(counts.neg)}</span></span>` : '')
+  return `<div class="ig-strip"><div class="ig-strip-h"><b>Clout</b><small class="ig-dim">each Interest Group's share of power</small>`
+    + (model.hasMood ? `<span class="ig-tally"><span class="ig-pos">${icon('check', { size: 13 })}loyal ${pct(counts.pos)}</span><span>· happy ${pct(counts.neutral)}</span><span class="ig-neg">${icon('cross', { size: 13 })}unhappy ${pct(counts.neg)}</span></span>` : '')
     + `</div><div class="ig-seg">${cards.map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}">${c.voice / tot > 0.07 ? esc(c.short || c.name) : ''}</span>`).join('')}</div></div>`;
 }
 
@@ -199,27 +259,29 @@ export function parliamentSvg(seats, { w = 360 } = {}) {
     const p = spots[k]; if (!p) break;
     out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${dot.toFixed(1)}" fill="var(--ig-${esc(g.id)}, var(--neutral))"><title>${esc(`${g.name}: ${g.seats} seats`)}</title></circle>`;
   }
-  return `<svg class="ig-parl" viewBox="0 0 ${w} ${(cy + 6).toFixed(0)}" role="img" aria-label="parliament seats by voice">${out}</svg>`;
+  return `<svg class="ig-parl" viewBox="0 0 ${w} ${(cy + 6).toFixed(0)}" role="img" aria-label="parliament seats by clout">${out}</svg>`;
 }
 
 /** govHtml(model, gov) -> the government column: the nation's card (flag, name, kind, leading interest) and parliament. */
-export function govHtml(model, gov = {}) {
+export function govHtml(model, gov = {}, me = null) {
   const seats = seatsOf(model.cards);
   const lead = seats[0];
   const flag = gov.id && iconTier(`fl-${gov.id}`) !== 'missing' ? icon(`fl-${gov.id}`, { size: 72, label: 'flag' }) : `<span class="ig-flag" style="background:${esc(gov.colour ?? 'var(--gold-lo)')}"></span>`;
-  const head = gov.id && iconTier(`ru-${gov.id}`) === 'art' ? `<div class="ig-ruler">${icon(`ru-${gov.id}`, { size: 180, label: 'head of state' })}<small>Head of state</small></div>` : '';
+  const head = gov.id && iconTier(`ru-${gov.id}`) === 'art' ? `<div class="ig-ruler">${icon(`ru-${gov.id}`, { size: 180, label: 'head of state' })}<small>Head of State</small></div>` : '';
   const card = `<div class="ig-gov frame-card">${head}<div class="ig-gov-t"><div class="ig-gov-n">${flag}<div><h3>${esc(gov.name ?? 'Your nation')}</h3>`
     + `${gov.kind ? `<div class="ig-dim">${esc(gov.kind)}</div>` : ''}</div></div>`
-    + (lead ? `<p>${igMedal(model.cards.find((c) => c.id === lead.id)?.row ?? { id: lead.id, name: lead.name }, 30)}<span>Leading interest: <b class="kw">${esc(lead.name)}</b>, ${lead.seats} of 100 seats</span></p>` : '')
+    + (lead ? `<p>${igMedal(model.cards.find((c) => c.id === lead.id)?.row ?? { id: lead.id, name: lead.name }, 30)}<span>Leading interest group: <b class="kw">${esc(lead.name)}</b>, ${lead.seats} of 100 seats</span></p>` : '')
     + `</div></div>`;
-  const parl = seats.length ? `<div class="ig-parlw frame-card"><h4 class="sect-h">${icon('verdict')}Parliament <small class="ig-dim">100 seats shared by voice</small></h4>${parliamentSvg(seats)}`
-    + `<div class="ig-pleg">${seats.map((g) => `<span><i style="background:var(--ig-${esc(g.id)})"></i>${esc(g.name)} <b>${g.seats}</b></span>`).join('')}</div></div>` : '';
+  const parl = seats.length ? `<div class="ig-parlw frame-card"><h4 class="sect-h">${icon('verdict')}Parliament <small class="ig-dim">100 seats shared by clout</small></h4>${parliamentSvg(seats)}`
+    // night 3 (bible s.0.4): each seat count opens the voice ledger it is shared from
+    + `<div class="ig-pleg">${seats.map((g) => { const k = model.cards.findIndex((c) => c.id === g.id), ex = me != null && k >= 0 ? ` class="ex" data-explain="voice:${esc(me)}:${k}" tabindex="0"` : '';
+      return `<span><i style="background:var(--ig-${esc(g.id)})"></i>${esc(g.name)} <b${ex}>${g.seats}</b></span>`; }).join('')}</div></div>` : '';
   return `<aside class="ig-govc">${card}${parl}</aside>`;
 }
 
 /** interestsHtml(model, me, { open: Set of ids expanded }) -> the screen. */
 export function interestsHtml(model, me = 0, { open = null, gov = null } = {}) {
-  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Voice and Mood: not yet (the politics system is not running).</p>`;
+  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Clout and Approval: not yet (the politics system is not running).</p>`;
   const idx = new Map(model.cards.map((c, g) => [c.id, g]));
   const byVoice = (a, b) => (b.voice ?? -1) - (a.voice ?? -1);
   const main = model.cards.filter((c) => !c.marginal).sort(byVoice);
@@ -228,14 +290,15 @@ export function interestsHtml(model, me = 0, { open = null, gov = null } = {}) {
   let cols;
   if (model.hasMood) {
     const happy = main.filter((c) => (c.mood ?? 0) >= 0), cross = main.filter((c) => (c.mood ?? 0) < 0);
-    cols = `<div class="ig-gl"><div class="ig-lists"><section class="ig-colm"><h3 class="ig-ch">${icon('check')}Content with you <small>${happy.length}</small></h3>${draw(happy) || '<p class="ig-dim">none</p>'}</section>`
-      + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>${govHtml(model, gov ?? {})}</div>`;
+    cols = `<div class="ig-gl"><div class="ig-lists"><section class="ig-colm"><h3 class="ig-ch">${icon('check')}Happy with you <small>${happy.length}</small></h3>${draw(happy) || '<p class="ig-dim">none</p>'}</section>`
+      + `<section class="ig-colm ig-opp"><h3 class="ig-ch">${icon('warning')}Against you <small>${cross.length}</small></h3>${draw(cross) || '<p class="ig-dim">none</p>'}</section></div>${govHtml(model, gov ?? {}, me)}</div>`;
   } else cols = `<div class="ig-one">${draw(main)}</div>`;
-  const margHtml = marg.length ? `<details class="ig-marg"${marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginal Interests (${marg.length}) <small class="ig-dim">under 5% voice: cannot back a campaign</small></summary>${draw(marg)}</details>` : '';
-  return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interests</h2>${note}${voiceStrip(model)}${cols}${margHtml}`;
+  const margHtml = marg.length ? `<details class="ig-marg"${marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${marg.length}) <small class="ig-dim">under 5% clout: cannot back an enactment</small></summary>${draw(marg)}</details>` : '';
+  return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}${voiceStrip(model)}${cols}${margHtml}`;
 }
 
 const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
+.ig-wants{list-style:none;margin:4px 0 6px;padding:0;font-size:12.5px;display:flex;flex-direction:column;gap:2px}.ig-wants li{background:none}
 .ig-gl{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:16px;align-items:start}
 .ig-lists{display:flex;flex-direction:column;gap:10px}
 .ig-govc{display:flex;flex-direction:column;gap:12px}
@@ -296,7 +359,7 @@ const open = new Set();
 
 function draw(snap, ctx) {
   const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
-  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx) });
+  el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx) }) + voiceChartHtml(voiceYrs, ctx.tables?.interest_groups?.rows ?? []);
 }
 
 /** govOf(ctx) -> the nation's id, name, kind of government (from its name) and map colour. */
@@ -311,7 +374,7 @@ function govOf(ctx) {
 }
 
 export function mount(target, ctx) {
-  el = target; lastKey = null; ctxRef = ctx;
+  el = target; lastKey = null; ctxRef = ctx; trendWeek = -99;
   ensureStyle('css-politics', POLITICS_CSS);
   ensureStyle('css-interests', CSS);
   el.innerHTML = '<section class="scr-interests"></section>';
@@ -327,9 +390,20 @@ export function mount(target, ctx) {
   el.addEventListener('click', onClick);
 }
 
+function loadTrends(ctx) {
+  const wk = ctx.store?.week ?? 0, nI = ctx.tables?.interest_groups?.rows?.length ?? 0;
+  if (trendBusy || !nI || wk - trendWeek < 4) return;
+  trendBusy = true; trendWeek = wk;
+  Promise.all(Array.from({ length: nI }, (_, g) => ctx.detail('series', null, { field: 'voice', axis: 'NI', index: ctx.me * nI + g, weeks: 52 })
+    .then((r) => { trends[g] = r?.values?.[0] ?? null; }).catch(() => {})).concat(ctx.detail('series', null, { yearVoice: ctx.me }).then((r) => { voiceYrs = Array.isArray(r) ? r : null; }).catch(() => {}))
+    .concat(ctx.detail('series', null, { yearLean: ctx.me }).then((r) => { leanYrs = Array.isArray(r) ? r : null; }).catch(() => {})))
+    .then(() => { trendBusy = false; lastKey = null; if (el && ctxRef) draw(ctxRef.store.snap, ctxRef); });
+}
+
 export function update(snap, ctx) {
   if (!el) return;
   ctxRef = ctx;
+  loadTrends(ctx);
   const model = interestModel(ctx.tables, snap, ctx.me);
   const law = snap?.arrays?.law;
   const key = JSON.stringify([model.cards.map((c) => [c.voice, c.mood]), law ? Array.from(law) : null, open.size ? snap?.week : 0]);

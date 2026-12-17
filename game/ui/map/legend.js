@@ -47,7 +47,7 @@ export function swatchHtml(band, nationColour = []) {
 }
 
 export function legendHtml(reply, { nationColour = [], top = '' } = {}) {
-  if (!reply) return `<div class="lg"><div class="lg-cmp">${icon('timer')}Loading the overlay…</div></div>`;
+  if (!reply) return `<div class="lg"><div class="lg-cmp">${icon('timer')}Loading the map mode…</div></div>`;
   if (reply.locked) {
     return `<div class="lg"><div class="lg-cmp">${icon('lock', { label: 'locked' })}${esc(reply.note ?? 'Not yet')}</div></div>`;
   }

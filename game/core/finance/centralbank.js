@@ -245,7 +245,8 @@ export function weekly(ctx) {
     // AUDIT-fiscal BUG 7 (money s.10): the climate reads the nation's jobless share once P4 labour runs (null before)
     const un = world.labour ? joblessShare(world, n) : null;
     const clim = climate({ lendGrowth: growth, unemployment: un, conf });
-    const because = { lend_growth: growth, unemployment: un, conf };
+    // night 3: reason records carry because as a list of { factor, value } (CONTRACTS); the object form crashed the Gazette
+    const because = [{ factor: 'lend_growth', value: growth }, { factor: 'unemployment', value: un }, { factor: 'conf', value: conf }];
     const actor = { type: 'nation', id: nid(ctx, n) };
 
     // Bank rate: moves at most 0.5 point every 4 weeks toward the player's or the AI desk's target.

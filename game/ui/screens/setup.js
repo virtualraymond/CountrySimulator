@@ -6,6 +6,8 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { chip, lockChip } from '../kit/chips.js';
 import { MAPS, runningMap, sourcesOf, restart } from '../session.js';
+import { FORK_NAMES, startHtml } from './paths.js';
+import { money, num } from '../kit/fmt.js';
 
 export const id = 'setup';
 
@@ -20,6 +22,23 @@ export const DIFFS = Object.freeze([
 /** setupCommand(difficulty, nationId) -> the progress_setup command (pure; tests). */
 export const setupCommand = (difficulty, nationId) =>
   ({ kind: 'progress_setup', nation: nationId, args: { difficulty, player: nationId } });
+
+/** archetypeCard(tables, nationId) -> bible s.20 archetype card for the picked nation (pure): archetype, the two
+ *  mid-game forks (1851-1865), and its 1836 start: treasury, debt, states (startNations / states tables). */
+export function archetypeCard(tables, nid) {
+  const r = tables?.nations?.rows?.find((x) => x.id === nid);
+  if (!r) return '';
+  const a = tables?.archetypes?.rows?.find((x) => x.id === r.archetype);
+  const st = tables?.startNations?.rows?.find((x) => x.id === nid);
+  const n = tables?.nations?.rows?.indexOf(r) ?? -1;
+  const states = (tables?.states?.rows ?? []).filter((s) => s.nation === nid || s.owner === nid || s.nation === n).length;
+  const forks = FORK_NAMES[r.archetype];
+  const tr = st?.treasury, debt = st?.debt;
+  return `<div class="su-arch"><h3>${icon('flag')}${esc(r.name ?? nid)}${a ? ` <small>· ${esc(a.name)}</small>` : ''}</h3>`
+    + (forks ? `<p>${icon('paths')}Mid-game paths (choose once, 1851–1865): <b>${esc(forks[0])}</b> or <b>${esc(forks[1])}</b></p>` : '')
+    + `<p>${icon('coin')}Starts with ${typeof tr === 'number' ? `<b>${esc(money(tr))}</b> in the treasury` : 'no treasury figure'}${typeof debt === 'number' && debt > 1 ? `, <span class="tn tn-warn">${esc(money(debt))} of debt</span>` : ', no debt'}${states ? ` · ${num(states, 0)} states` : ''}</p>`
+    + startHtml(r.archetype) + (a?.lawLean ? `<p><small>${icon('laws')}Leans to: ${esc(a.lawLean)}</small></p>` : '') + '</div>';
+}
 
 /** playable(rows) -> nation rows a player can take (not the unclaimed territory). */
 export const playable = (rows = []) => rows.filter((r) => r.id !== 'unclaimed' && r.playable !== false);
@@ -52,6 +71,7 @@ async function draw() {
   el.querySelector('.su-body').innerHTML = `
     <fieldset><legend>${icon('map')}Map</legend>${MAPS.map((m) => `<label><input type="radio" name="su-map" value="${esc(m.id)}"${m.id === form.map ? ' checked' : ''}> ${icon('map')}${esc(m.name)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('flag')}Nation</legend>${rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
+    ${archetypeCard(tables, form.nation)}
     <fieldset><legend>${icon('setup')}Difficulty</legend>${DIFFS.map((d) => `<label><input type="radio" name="su-diff" value="${d.id}"${d.id === form.difficulty ? ' checked' : ''}> ${icon(d.icon)}<b>${esc(d.name)}</b> <small>${esc(d.about)}</small> ${dials(d)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('calendar')}Seed</legend><label>${icon('info')}Same seed, same world: <input type="text" name="su-seed" value="${esc(form.seed)}" size="10" maxlength="20"></label></fieldset>
     <p><button type="button" data-su="start"${form.nation ? '' : ' disabled'}>${icon('play')}Start in 1836</button> <span class="su-msg"></span></p>`;
@@ -60,7 +80,7 @@ async function draw() {
 function onChange(e) {
   const t = e.target;
   if (t.name === 'su-map') { form.map = t.value; draw(); }
-  else if (t.name === 'su-nation') form.nation = t.value;
+  else if (t.name === 'su-nation') { form.nation = t.value; draw(); }
   else if (t.name === 'su-diff') form.difficulty = t.value;
   else if (t.name === 'su-seed') form.seed = t.value.replace(/[^\w-]/g, '') || '1';
 }

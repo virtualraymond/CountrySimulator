@@ -96,3 +96,13 @@ test('item 4: a creditor answers a Receivership default with the debt commission
   world.politics.ruling[m] = SQ;                      // 'C' closed to this creditor (P5): the 3.6 answer stands
   assert.equal(chooseCard(ctx, m, d, card(400)), 'B');
 });
+
+test('bible s.19.2: century causes = continent crises first, then your own panics and defaults; rivals left out', async () => {
+  const { causesOf } = await import('../ui/screens/verdict.js');
+  const recs = [{ kind: 'bank', act: 'crisis', week: 60, i: 3, actor: { type: 'continent' } },
+    { kind: 'bond', act: 'default', week: 80, i: 1, actor: { type: 'nation', id: 'me' } },
+    { kind: 'bond', act: 'default', week: 90, i: 2, actor: { type: 'nation', id: 'rival' } },
+    { kind: 'bank', act: 'panic', week: 70, i: 0, actor: { type: 'nation', id: 'me' } },
+    { kind: 'bond', act: 'issue', week: 95, i: 4, actor: { type: 'nation', id: 'me' } }];
+  assert.deepEqual(causesOf(recs, 'me').map((r) => `${r.act}@${r.week}`), ['crisis@60', 'default@80', 'panic@70']);
+});

@@ -23,7 +23,7 @@
 
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
-import { createSim, runWeek } from '../core/tick.js';
+import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { PHASE3_CHECKS } from '../core/finance/checks.js';
@@ -31,6 +31,7 @@ import { listServices } from '../core/state.js';
 import { openEnvelope, makeEnvelope } from '../saves/envelope.js';
 import { buildSnapshot, staticOf, monthOf, createListWatch } from './snapshot.js';
 import { createHistory } from './history.js';
+import { createForecast } from './forecast.js';
 import { answerDetail } from './detail.js';
 
 export { buildSnapshot, tradeSnapshot, financeSnapshot } from './snapshot.js';
@@ -71,6 +72,7 @@ export function createHost({
 } = {}) {
   let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
   let sim = null;
+  let forecast = null;   // forecast alerts (worker/forecast.js), new per game
   let ledger = null;
   let speed = 0;          // weeks per second; 0 = paused; Infinity = as fast as possible
   let timer = null;
@@ -85,7 +87,7 @@ export function createHost({
   let drainTimer = null;
   let lastInit = null;    // the INIT message (LOAD re-uses its sources)
   let autoOn = false;     // rolling autosave (INIT autosave !== false and IndexedDB present; off for tutorials)
-  let autoFn = null;
+  let autoFn = null, autoChain = Promise.resolve();
 
   const fail = (where, err) => {
     stop();
@@ -98,7 +100,34 @@ export function createHost({
     if (timer !== null) { cancel(timer); timer = null; }
   }
 
-  const env = () => ({ sim, hist, me });
+  // Receipts live only in this worker session. Observe the actual handler, including
+  // rejected commands, so two orders of the same kind in a week remain distinguishable.
+  // Every player order carries a receiptId (ui/app.js ctx.send); this week's receipts ride on the snapshot (snap.receipts)
+  // so the UI can tell submitted from accepted / rejected.
+  const receipts = new Map();
+  const outcomes = new Map();
+  let hhBuy = null;   // priority 5: last week's household purchases by nation x profession x good (detail 'hhbuy')
+  let weekReceipts = [];
+  const handlers = { ...COMMAND_HANDLERS };
+  for (const kind of Object.keys(handlers)) {
+    const handle = handlers[kind];
+    if (typeof handle !== 'function') continue;
+    handlers[kind] = (ctx, cmd) => {
+      const id = cmd.args?.receiptId;
+      if (!id || cmd.src === 'ai') return handle(ctx, cmd);
+      let reason = null;
+      const out = handle({ ...ctx, alert(a) {
+        if (a.kind === 'command-rejected') reason = a.code;
+        ctx.alert(a);
+      } }, cmd);
+      const r = { id, kind, week: ctx.world.week + 1, accepted: !reason, reason };
+      receipts.set(id, r);
+      weekReceipts.push(r);
+      if (receipts.size > 100) receipts.delete(receipts.keys().next().value);
+      return out;
+    };
+  }
+  const env = () => ({ sim, hist, me, receipts, outcomes, hhBuy });
 
   /** Answer every queued detail request, in arrival order (between weeks). */
   function drain() {
@@ -120,11 +149,17 @@ export function createHost({
     let res;
     const t0 = now();
     try {
-      res = runWeek(sim, { ledger });
+      // Hold references across year-end compaction so a finished state site can still be explained.
+      const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
+      res = runWeek(sim, { ledger, handlers });
+      for (const s of publicSites) if (s.done || s.abandoned) {
+        outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, stuck: s.stuck });
+      }
     } catch (e) {
       fail('tick', e);
       return false;
     }
+    try { hhBuy = summariseHouseholds(sim, res.scratch?.hh); } catch (e) { hhBuy = null; }
     const msWeek = now() - t0;
     monthMs += msWeek;
     const timing = { msWeek };
@@ -138,7 +173,9 @@ export function createHost({
     timing.maxMonthMs = maxMonthMs;
     const b0 = now();
     const snap = buildSnapshot(sim, { reasons: res.reasons, timing, me });
+    if (weekReceipts.length) { snap.receipts = weekReceipts; weekReceipts = []; }
     if (res.date.monthEnd) snap.month = monthOf(sim, me);
+    if (forecast) { const fa = forecast.next(sim, hist, me); if (fa.length) snap.alerts.push(...fa); }   // bible s.17 forecast alerts
     const changed = lists.next(sim);
     if (changed) snap.lists = changed;
     hist.push(snap);                       // before the arrays are transferred away
@@ -157,8 +194,12 @@ export function createHost({
   function autoSave() {
     let env;
     try { env = envelopeNow(); } catch (e) { console.warn('autosave:', e.message); return; }
-    (autoFn ? Promise.resolve(autoFn) : autosaver().then((f) => (autoFn = f)))
-      .then((f) => f && f(env, mapOf(lastInit?.sources)))
+    // night 3: writes run one after another. When weeks ran fast, several autosaves listed the slots before any write
+    // finished, all picked the same oldest slot and overwrote each other (a 60-week run kept only its week-13 save).
+    const map = mapOf(lastInit?.sources);
+    autoChain = autoChain
+      .then(() => (autoFn ? autoFn : autosaver().then((f) => (autoFn = f))))
+      .then((f) => f && f(env, map))
       .catch((e) => console.warn('autosave:', e.message));
   }
 
@@ -184,7 +225,7 @@ export function createHost({
       for (; games < warmGames; games++) {
         const w = createSim({ tables, tablesHash: hash, seed, startYear });
         const led = createLedger(w.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
-        const wh = createHistory({ dims: w.world.dims, nServices: listServices(tables).length }), wl = createListWatch();
+        const wh = createHistory({ dims: w.world.dims, nServices: listServices(tables).length, nProf: tables.professions?.rows?.length ?? 0, nIG: tables.interest_groups?.rows?.length ?? 0, nRegions: tables.overseas_regions?.rows?.length ?? 0 }), wl = createListWatch();
         const f0 = buildSnapshot(w, { me: 0 });
         f0.month = monthOf(w, 0); f0.lists = wl.next(w); wh.push(f0); detach(f0);
         for (let k = 0; k < warmWeeks; k++, weeks++) {
@@ -223,8 +264,10 @@ export function createHost({
     if (!(me >= 0 && me < sim.world.dims.nNations)) throw new Error(`init: unknown nation "${pick}"`);
     // the real stages: goods (+ transit), finite, stock owners, overseas; money: fixed (Phase 2) or bank money (Phase 3)
     ledger = checks ? createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS) : null;
+    receipts.clear(); outcomes.clear(); weekReceipts = [];
     seq = 0; monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
-    hist = createHistory({ dims: sim.world.dims, nServices: listServices(tables).length });
+    hist = createHistory({ dims: sim.world.dims, nServices: listServices(tables).length, nProf: tables.professions?.rows?.length ?? 0, nIG: tables.interest_groups?.rows?.length ?? 0, nRegions: tables.overseas_regions?.rows?.length ?? 0 });
+    forecast = createForecast();
     lists = createListWatch();
     const full = buildSnapshot(sim, { me });
     full.month = monthOf(sim, me);
@@ -309,4 +352,31 @@ export function createHost({
     get sim() { return sim; },
     get history() { return hist; },
   };
+}
+
+/**
+ * summariseHouseholds(sim, sc) -> { week, nP, nG, qty, val } | null: this week's household purchases (scratch.hh.got,
+ * per group g = s x nP + p and good) summed per nation x profession x good, and their value at the state's price.
+ * Priority 5 (consumption links): read by the 'hhbuy' detail. Read-only on the world.
+ */
+export function summariseHouseholds(sim, sc) {
+  if (!sc?.got) return null;
+  const w = sim.world, nS = w.dims.nStates, nG = w.dims.nGoods, nN = w.dims.nNations;
+  const nP = Math.round(sc.got.length / (nS * nG));
+  if (!(nP > 0) || nP * nS * nG !== sc.got.length) return null;
+  const qty = new Float64Array(nN * nP * nG), val = new Float64Array(nN * nP * nG), want = new Float64Array(nN * nP * nG);
+  for (let s = 0; s < nS; s++) {
+    const n = w.states.nation[s];
+    if (!(n >= 0)) continue;
+    for (let p = 0; p < nP; p++) {
+      const o = (s * nP + p) * nG, t = (n * nP + p) * nG;
+      for (let g = 0; g < nG; g++) {
+        const q = sc.got[o + g];
+        if (q > 0) { qty[t + g] += q; val[t + g] += q * w.markets.price[s * nG + g]; }
+        const wq = sc.qG?.[o + g];
+        if (wq > 0) want[t + g] += wq;
+      }
+    }
+  }
+  return { week: w.week, nP, nG, qty, val, want };
 }

@@ -8,8 +8,9 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf } from '../production.js';
-import { listServices, openCap, mothCap } from '../state.js';
+import { recipeOf, SHORT_THROUGHPUT } from '../production.js';
+import { goodShortage, isShortage } from '../market/shortage.js';
+import { baseOf, listServices, openCap, mothCap } from '../state.js';
 import { wageWeek, plotGood, unmetStaple } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
@@ -25,7 +26,7 @@ export const INVEST = Object.freeze({
   NEW_LINE: 0.7,            // a type new to the state: today's margin x 0.7
   HURDLE: Object.freeze({ proprietors: 0.04, gentry: 0.02, cottagers: 0.03, abroad: 0.06 }),
   INVITE_CUT: 0.02,         // "Invite investment" decree: abroad hurdle - 2 points in one state
-  SHORT_FROM: 1.4, SHORT_TO: 1.75, SHORT_CUT: 0.5, // shortage signal by price; return x (1 - 0.5 x signal)
+  SHORT_CUT: 0.5, // One penalty at the local price ceiling.
   START_LIMIT_MONTHS: 12,   // materials owed to sites <= 12 months of output + imports
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build, netted off the pipeline share
   PIPE_MIN_UNITS: 5,        // pipeline floor, test model (capacity in jobs): grow = building / max(current, 5 jobs);
@@ -75,13 +76,8 @@ export function hurdle(loanRate, group = 'proprietors', invited = false) {
   return loanRate + INVEST.HURDLE[group] - (group === 'abroad' && invited ? INVEST.INVITE_CUT : 0);
 }
 
-/**
- * shortageSignal(fill, price, base) -> 0..1. DONE (capital s.3.3).
- * max(1 - fill, (price/base - 1.4) / 0.35 clamped 0..1). The caller takes the scarcest construction input (no stacking).
- */
-export function shortageSignal(fill, price, base) {
-  return Math.max(clamp(1 - fill, 0, 1), clamp((price / base - INVEST.SHORT_FROM) / (INVEST.SHORT_TO - INVEST.SHORT_FROM), 0, 1));
-}
+// Keep the historical signature for callers. Fill rates no longer define shortages.
+export const shortageSignal = (_fill, price, base) => Number(isShortage(price, base));
 
 /** shortageCut(ret, signal) -> return x (1 - 0.5 x signal). DONE. */
 export const shortageCut = (ret, signal) => ret * (1 - INVEST.SHORT_CUT * clamp(signal, 0, 1));
@@ -238,7 +234,7 @@ export function projectCost(ctx, type, s, size) {
 
 /** matPerUnit(tables, row) -> [{ g, id, q }] materials per unit of capacity (goods only, table order). */
 const matCache = new WeakMap();
-function matPerUnit(tables, row) {
+export function matPerUnit(tables, row) {
   let byRow = matCache.get(tables);
   if (!byRow) { byRow = new Map(); matCache.set(tables, byRow); }
   let out = byRow.get(row.id);
@@ -500,8 +496,9 @@ export function recordProfits(ctx) {
   if (pr) {
     const PR = pr.length / nN;
     for (let n = 0; n < nN; n++) {
-      pr.copyWithin(n * PR, n * PR + 1, (n + 1) * PR);
-      pr[(n + 1) * PR - 1] = inv.natProfit[n];
+      const o = n * PR;
+      pr.copyWithin(o, o + 1, o + PR);
+      pr[o + PR - 1] = inv.natProfit[n];
     }
   }
   inv.natProfit.fill(0);
@@ -701,7 +698,7 @@ export function candidates(ctx, n) {
     if (t === undefined) continue;
     capST[b.state * nT + t] += openCap(b);
     allST[b.state * nT + t] += b.capacity;
-    if (!b.plot) mothST[b.state * nT + t] += mothCap(b);
+    if (!b.plot && !b.hold) mothST[b.state * nT + t] += mothCap(b);
   }
   // Owner rule 1 (16 Dec 2026, reference): a type's expected return is the nation's. Per-unit monthly profit ring of
   // type t across n's states: Σ_s K_st x ring_st ÷ Σ_s K_st (K = open capacity now: owner answer to the investment
@@ -774,7 +771,7 @@ export function candidates(ctx, n) {
       for (const mt of matPerUnit(tables, row)) {
         const i = s * nG + mt.g;
         cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
-        signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], tables.goods.rows[mt.g].basePrice ?? 1));
+        signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
       cost *= INVEST.COST_MARKUP;
       if (!(cost > 0)) continue;
@@ -805,7 +802,7 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
   for (const mt of matPerUnit(tables, row)) {
     const i = s * nG + mt.g;
     cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
-    signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], tables.goods.rows[mt.g].basePrice ?? 1));
+    signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
   }
   cost *= INVEST.COST_MARKUP;
   if (!(cost > 0)) return;
@@ -1045,7 +1042,7 @@ export function plan(ctx) {
 /** hasMoth(world, n) -> true when a building in a state of nation n has a mothballed level (owner answer E). */
 function hasMoth(world, n) {
   const nat = world.states.nation;
-  for (const bd of world.buildings) if (!bd.closed && !bd.plot && nat[bd.state] === n && mothCap(bd) > 0) return true;
+  for (const bd of world.buildings) if (!bd.closed && !bd.plot && nat[bd.state] === n && !bd.hold && mothCap(bd) > 0) return true;
   return false;
 }
 
@@ -1065,7 +1062,7 @@ export function reopen(ctx, n, cands) {
   for (const c of cands) { const k = `${c.state}|${c.type}`; if (!best.has(k)) best.set(k, c); }   // sorted: best first
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.closed || bd.plot || nat[bd.state] !== n || !(mothCap(bd) > 0)) continue;
+    if (bd.closed || bd.plot || nat[bd.state] !== n || bd.hold || !(mothCap(bd) > 0)) continue;
     const c = best.get(`${bd.state}|${bd.type}`);
     if (!c || !(c.perUnit.ret >= c.perUnit.hurdle)) continue;
     const own = c.place?.own;
@@ -1163,12 +1160,14 @@ export function noteSiteBuy(ctx, i, g, units) {
   site.gotWeek[id] += units;
 }
 
-/**
- * progress(ctx): stage 7.2. For each live site: owners top up overruns (cash > 10 x shortfall); loan draws for
- * the week's bill; crews paid SITE -> HOUSEHOLDS[the state's pool group] (crew-weeks this week x Hands wage); work share and
- * material share this week (got / want); progress = the smaller; stall when it cannot pay; 52 weeks in a row stalled or
- * with no progress (audit M7) -> firms.abandonSite; done (work and materials >= 99% and weeks elapsed) -> firms.openVintage; set want[] for next week.
- */
+// A site uses the current local price of each outstanding input. Only real
+// deliveries enter got[]. A missing delivery never independently blocks handover.
+export function siteShortages(world, tables, site) {
+  return Object.keys(site.mat).filter(id => site.mat[id] - site.got[id] > EPS
+    && goodShortage(world, tables, site.state, tables.goods.index.get(id)));
+}
+
+/** Stage 7.2. Fund crews, apply one ceiling penalty, and finish on work and elapsed time. */
 export function progress(ctx) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -1189,20 +1188,16 @@ export function progress(ctx) {
     if (ownersSite && shortfall > 0 && world.nations.ownersCash[n] > INVEST.TOPUP_COVER * shortfall) {
       pay(world, HOLDER.OWNERS, n, HOLDER.SITE, i, shortfall);
     }
-    // Material share this week (got / want), work share (what cash + credit can pay of this week's crews).
-    let mShare = 1;
-    for (const id of Object.keys(site.want)) {
-      const w = site.want[id];
-      if (w > EPS) mShare = Math.min(mShare, site.gotWeek[id] / w);
-    }
-    const crewWk = site.crewWeeks > 0 ? Math.min(site.crewWeeks / Math.max(1, site.weeks), site.crewWeeks - site.workDone) : 0;
-    const want = crewWk * Math.min(1, mShare) * wage;
+    const throughput = siteShortages(world, tables, site).length ? SHORT_THROUGHPUT : 1;
+    const remaining = Math.max(0, site.crewWeeks - site.workDone);
+    const crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / throughput);
+    const want = crewWk * wage;
     let wShare = 1;
     if (want > EPS) {
       if (site.cash < want) draw(ctx, i, want - site.cash);
       wShare = Math.min(1, Math.max(0, site.cash) / want);
     }
-    const pShare = Math.min(1, mShare) * wShare;
+    const pShare = throughput * wShare;
     const work = crewWk * pShare * siteFill(world, tables, s);   // crews hired through the labour market (P4-labour s.4.5)
     if (work > 0) {
       const ha = labourParams(tables).ha, dn = ha >= 0 ? donors(world, s, ha) : [];
@@ -1213,8 +1208,6 @@ export function progress(ctx) {
     }
     let arrived = false;
     for (const id of Object.keys(site.gotWeek)) { if (site.gotWeek[id] > EPS) arrived = true; site.gotWeek[id] = 0; }
-    let matsDone = true;
-    for (const id of Object.keys(site.mat)) if (site.got[id] < DONE_SHARE * site.mat[id]) matsDone = false;
     // Stall: cash + credit cannot pay the week's crews.
     const stalled = want > EPS && wShare < 1 - EPS;
     if (stalled !== (site.stall === 1)) {
@@ -1222,11 +1215,8 @@ export function progress(ctx) {
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: stalled ? 'stall' : 'resume',
         target: { type: 'site', id: i }, amount: site.workDone / Math.max(EPS, site.crewWeeks) });
     }
-    // Investment audit M7 (a), 16 Dec 2026: any week with no progress counts toward STUCK_WEEKS, not only a money stall
-    // (no work and no materials arrived while work or materials are still missing: materials nobody makes or imports,
-    // crews never hired), so every site ends and a dead one does not hold a state's site slot for ever.
-    const missing = !matsDone || site.workDone < DONE_SHARE * site.crewWeeks;
-    const idle = stalled || (missing && !(work > EPS) && !arrived);
+    // A partially funded week with real progress is not inactivity.
+    const idle = site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !arrived;
     site.stuck = idle ? site.stuck + 1 : 0;
     if (site.stuck >= INVEST.STUCK_WEEKS) {
       firms.abandonSite(ctx, i);
@@ -1235,7 +1225,7 @@ export function progress(ctx) {
         because: [{ factor: stalled ? 'no_cash' : 'no_progress', value: INVEST.STUCK_WEEKS }] });
       continue;
     }
-    if (matsDone && site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
+    if (site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
       const b = firms.openVintage(ctx, i);
       site.done = true;
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'finish', target: { type: 'site', id: i }, amount: site.size, building: b });

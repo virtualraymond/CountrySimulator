@@ -20,7 +20,8 @@ export function month(ctx, I, mf, date) {
     const v = E > 0 ? POP.LS_EXP_K * (rs - E) / E : 0;
     Pp.lsExpect[g] = Math.max(-POP.LS_EXP_CAP, Math.min(POP.LS_EXP_CAP, v));
   }
-  if (date.month === 11) {
+  // stage A (the warm-up) keeps the seed literacy: pop.litFrozen is set by tools/stagea.js stageAInit only (never in a game)
+  if (date.month === 11 && !Pp.litFrozen) {
     const sr = world.progress?.svc?.schoolRate;
     if (sr && sr.length === S) {
       for (let s = 0; s < S; s++) for (let p = 0; p < P; p++) {

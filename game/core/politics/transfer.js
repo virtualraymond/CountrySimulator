@@ -142,7 +142,9 @@ function moveLoans(world, s, n, m) {
 export function neighbours(world, tables, s) {
   const id = tables.states.rows[s].id, own = world.states.nation[s], out = new Set();
   for (const r of tables.legs?.rows ?? []) {
-    if (!(r.modes ?? []).some((x) => x === 'road' || x === 'rail')) continue;
+    // test maps list modes; Aurelith legs have no modes field and are all land legs (legs.js: road on every leg, rail
+    // unless the row says otherwise). Reading only `modes` left every Aurelith state without neighbours (17 Dec fix).
+    if (Array.isArray(r.modes) && !r.modes.some((x) => x === 'road' || x === 'rail')) continue;
     const other = r.from === id ? r.to : r.to === id ? r.from : null;
     if (other == null) continue;
     const t = tables.states.index.get(other);

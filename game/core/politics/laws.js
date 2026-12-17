@@ -227,7 +227,7 @@ export function enact(ctx, n, lg, step, how, because = []) {
 // ---------------------------------------------------------------- Planned buy-out and land compensation (s.4.4)
 
 const isPublicRow = (tables, b) => !!tables.buildings?.rows[tables.buildings.index.get(b.type)]?.public;
-const privateOf = (world, tables, b, n) => world.states.nation[b.state] === n && !b.closed
+export const privateOf = (world, tables, b, n) => world.states.nation[b.state] === n && !b.closed
   && b.ownerType !== HOLDER.TREASURY && !isPublicRow(tables, b);
 
 function startBuyout(world, tables, n) {

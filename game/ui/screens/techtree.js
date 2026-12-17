@@ -18,9 +18,11 @@ import { esc } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
 import { lockChip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
-import { ok, clean, num } from '../kit/fmt.js';
+import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeCurveDown, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
+import { TIER, MOD } from '../../core/research/tree.js';
+import { openDialog } from '../kit/dialog.js';
 
 export const id = 'techtree';
 const QUEUE_MAX = 4;
@@ -126,7 +128,7 @@ const CSS = `
 .tt-node .tt-med { width: 40px; height: 40px; }
 .tt-node .tt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tt-node .nm { font: 600 11.5px/1.12 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 8px; }
-.tt-node .r2 { display: flex; gap: 5px; align-items: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
 .tt-node .r2 .tier { font: 600 10.5px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
 .tt-node .r2 .ul { display: inline-flex; gap: 2px; align-items: center; }
 .tt-node .r2 .ul .ic { width: 13px !important; height: 13px !important; }
@@ -164,6 +166,9 @@ const CSS = `
 .tt-side .needs button { font-size: 11.5px; padding: 1px 7px; }
 .tt-side small { color: var(--dim); }
 .tt-side .ulk { display: flex; gap: 4px; flex-wrap: wrap; }
+.tt-side .tt-eco { list-style: none; padding: 0; margin: 2px 0; display: grid; gap: 3px; font-size: 12.5px; }
+.tt-side .tt-eco li { display: flex; gap: 5px; align-items: baseline; }
+.tt-side .tt-eco b.pos { color: #a8e0a0; }
 .tt-side .ulk .ic { width: 26px !important; height: 26px !important; }
 .tt-side .qlist { display: flex; flex-direction: column; gap: 3px; }
 .tt-side .qlist div { display: flex; gap: 6px; align-items: center; padding: 3px 6px; background: var(--row); border: 1px solid #6f603866; border-radius: 2px; cursor: pointer; }
@@ -174,6 +179,9 @@ let el = null, ctxRef = null, rows = [], L = null, byId = new Map(), states = ne
 let chains = new Map(), selDetail = null, selWeek = null, studyCost = null, studyCostFor = null, hoverOff = null, loading = null;
 let branch = 'P', inBranch = new Set();
 let lastBranch = 'P';            // the tab last used (kept for the session)
+let restoreSel = null;           // Back: the tech that was selected (applied once the rows load)
+export function captureVisit() { return { branch, sel }; }
+export function restoreVisit(v) { if (!v) return; if (v.branch) lastBranch = v.branch; restoreSel = v.sel ?? null; }
 const recent = [];               // techs seen becoming known while the game runs (newest first)
 let seenKnown = null;            // Set of known ids at the last recompute (null before the first)
 
@@ -209,7 +217,7 @@ function artFor(r) {
   const t = ctxRef.tables ?? {};
   for (const u of r.unlockIds ?? []) {
     if (t.buildings?.index?.has(u) && iconTier(`b-${u}`) === 'art') return `b-${u}`;
-    if (t.goods?.index?.has(u) && iconTier(`g-${u}`) === 'art') return `g-${u}`;
+    if (t.goods?.index?.has(u) && iconTier(`g-${u}`) !== 'missing') return `g-${u}`;
   }
   return null;
 }
@@ -226,7 +234,7 @@ function unlockIcon(uid) {
   }
   if (t.goods?.index?.has(uid)) {
     const nm = t.goods.rows[t.goods.index.get(uid)].name ?? uid;
-    return icon(iconTier(`g-${uid}`) === 'art' ? `g-${uid}` : 'crate', { label: nm });
+    return icon(iconTier(`g-${uid}`) !== 'missing' ? `g-${uid}` : 'crate', { label: nm });
   }
   if (t.methods?.index?.has(uid)) return icon('gear-run', { label: t.methods.rows[t.methods.index.get(uid)].name ?? uid });
   return icon('scroll', { label: String(uid).replace(/_/g, ' ') });
@@ -262,16 +270,26 @@ function studyShare(tid) {
   return ok(left) && ok(studyCost) && studyCost > 0 && studyCostFor === tid ? Math.max(0, Math.min(1, 1 - left / studyCost)) : null;
 }
 
+/** baseRp(row) -> the tech's base cost in research points (core/research/tree.js: tier x modifiers); 0 if none. Night 3 (bible s.14 "cost in rp"). */
+export function baseRp(r) {
+  let c = TIER[r?.tier];
+  if (!(c > 0)) return 0;
+  for (const m of r.modifiers ?? []) if (MOD[m] !== undefined) c *= MOD[m];
+  return c;
+}
+/** rpShort(1500) -> '1.5k rp'; 12000 -> '12k rp'. */
+export const rpShort = (v) => `${v >= 1000 ? `${num(v / 1000, v % 1000 === 0 || v >= 10000 ? 0 : 1)}k` : num(v)} rp`;
+
 function nodeInner(r, st) {
   const look = STATE_LOOK[st.state]();
   const meId = ctxRef.meId ?? ctxRef.store?.id?.('nations', ctxRef.me);
   const other = (r.needs ?? []).filter((n) => byId.get(n) && byId.get(n).branch !== r.branch);
   const xb = other.map((n) => `<span class="xb" title="needs ${esc(byId.get(n).name ?? n)} (${esc(branchName(byId.get(n).branch))})">${emblem(byId.get(n).branch, 13)}</span>`).join('');
   const parts = [medal(r, 30), `<div class="tt-tx"><div class="nm" title="${esc(r.name ?? r.id)}">${esc(r.name ?? r.id)}</div>`
-    + `<div class="r2"><span class="tier" data-explain="techcost:${esc(meId)}:${esc(r.id)}" title="tier ${esc(tierText(r))}: discovery cost">${esc(r.tier)}${(r.modifiers ?? []).length ? `<small> ${esc(r.modifiers.join(' '))}</small>` : ''}</span>`
+    + `<div class="r2"><span class="tier" data-explain="techcost:${esc(meId)}:${esc(r.id)}" title="Era ${esc(tierText(r))}: base cost ${esc(num(baseRp(r)))} Innovation (early study adds to it; experience, spread and licences take off; click for yours)">${esc(r.tier)}${(r.modifiers ?? []).length ? `<small> ${esc(r.modifiers.join(' '))}</small>` : ''}${baseRp(r) > 0 ? `<small class="rp"> ${esc(rpShort(baseRp(r)).replace(' rp', ''))}</small>` : ''}</span>`
     + `${st.queued ? `<span class="q">${icon('log', { size: 12, label: 'queued' })}#${st.queued}</span>` : ''}`
     + `${st.ahead ? `<span class="${tone('warn', { icon: 'timer' }).cls}" title="ahead of its time">${icon('timer', { size: 12 })}</span>` : ''}`
-    + `<span class="ul">${unlocksHtml(r, 3)}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
+    + `<span class="ul">${unlocksHtml(r, Math.max(0, 2 - ((r.modifiers ?? []).length ? 1 : 0) - (other.length ? 1 : 0)))}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
   if (st.state === 'known') parts.push(`<span class="ck">${icon('check', { label: look.word })}</span>`);
   else if (st.state === 'locked' || st.state === 'none') parts.push(`<span class="lk">${icon('lock', { label: look.word })}</span>`);
   else if (st.state === 'available') parts.push(`<span class="sr">${look.word}</span>`);
@@ -325,7 +343,7 @@ function hoverCardHtml(tid) {
   const ul = (r.unlockIds ?? []).slice(0, 8).map((u) => `<span>${unlockIcon(u)}${esc(nameOf(u) ?? u)}</span>`).join('');
   const more = (r.unlockIds ?? []).length > 8 ? `<span class="hc-f">and ${(r.unlockIds.length - 8)} more</span>` : '';
   const rv = st.rivals?.length ? `<div class="hc-r">${icon('flag')}Known by ${esc(st.rivals.map(nationName).join(', '))}</div>` : '';
-  return `<div class="hc-t">${medal(r, 34)}<div><b>${esc(r.name ?? r.id)}</b><small>${esc(r.decade)}s · ${esc(r.strand ?? '')} · tier ${esc(tierText(r))}</small></div></div>`
+  return `<div class="hc-t">${medal(r, 34)}<div><b>${esc(r.name ?? r.id)}</b><small>${esc(r.decade)}s · ${esc(r.strand ?? '')} · Era ${esc(tierText(r))}</small></div></div>`
     + `<div class="hc-r"><span class="${look.cls}">${icon(look.ic)}${esc(look.word)}</span>${st.queued ? `<span>${icon('log')}queued #${st.queued}</span>` : ''}${st.ahead ? `<span class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer')}ahead of its time</span>` : ''}</div>`
     + (needs ? `<div class="hc-h">Needs</div><div class="hc-n">${needs}</div>` : '')
     + (ul || TAX.has(r.id) || JOINT.has(r.id) || CB_TOOLS.has(r.id) ? `<div class="hc-h">Unlocks</div><div class="hc-u">${ul}${more}${TAX.has(r.id) ? `<span>${icon('tax')}a new tax</span>` : ''}${JOINT.has(r.id) ? `<span>${icon('scroll')}a joint-stock step</span>` : ''}${CB_TOOLS.has(r.id) ? `<span>${icon('bank')}a central bank tool</span>` : ''}</div>` : '')
@@ -362,7 +380,7 @@ function bannerHtml() {
     cur = `${medal(r, 50, 'big')}<div class="tt-cur-b"><span class="tt-lbl">${icon('rp')}Current research</span>`
       + `<span class="tt-cur-n" data-pick="${esc(sId)}" title="${esc(r.name ?? sId)}">${esc(r.name ?? sId)}</span>`
       + `<div class="tt-pbar" role="img" aria-label="${p == null ? 'progress loading' : `${Math.round(p * 100)}% studied`}"><i style="width:${p == null ? 0 : (p * 100).toFixed(1)}%"></i><b>${p == null ? '…' : `${Math.round(p * 100)}%`}</b></div>`
-      + `<div class="tt-cur-m">${value(left, 'qty', { icon: 'rp', word: 'RP left' })}${weeks != null ? `<span>${icon('timer')}about ${num(weeks)} wk</span>` : ''}`
+      + `<div class="tt-cur-m">${value(left, 'qty', { icon: 'rp', word: 'Innovation left' })}${weeks != null ? `<span>${icon('timer')}about ${num(weeks)} wk</span>` : ''}`
       + `${next.length ? `<span>${icon('log')}next: ${esc(next.join(' → '))}</span>` : ''}</div></div>`;
   } else {
     cur = `<span class="tt-med big">${emblem(branch, 50)}</span><div class="tt-cur-b"><span class="tt-lbl">${icon('rp')}Current research</span>`
@@ -376,7 +394,7 @@ function bannerHtml() {
   let nKnown = 0;
   for (const st of states.values()) if (st.state === 'known') nKnown++;
   const inno = `<span class="tt-lbl">Innovation</span><span class="tt-inno-v">${rp === undefined ? lockChip('not yet') : value(rp, 'qty', { icon: 'rp', explain: `rp:${meId}` })}</span>`
-    + `<small>RP a week</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`;
+    + `<small>Innovation a week</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`;
   return `<div class="tt-cur">${cur}</div><div class="tt-latest">${latest}</div><div class="tt-inno">${inno}</div>`;
 }
 
@@ -417,7 +435,12 @@ const LEGEND = () => `<div class="tt-legend" aria-label="legend">`
 
 function queueHtml() {
   if (!queue.length) return `<p><small>The queue is empty.</small></p>`;
-  return `<div class="qlist">${queue.map((q, i) => `<div data-pick="${esc(q)}">${icon('log', { size: 12 })}#${i + 1} <span>${esc(byId.get(q)?.name ?? q)}</span></div>`).join('')}</div>`;
+  // night 3: each item says where it stands (the old note "A tech whose needs are not known waits" read as if about #1)
+  const sIdx = ctxRef?.store?.get('studying', ctxRef.me), sId = ok(sIdx) && sIdx >= 0 ? ctxRef.store?.id('techs', sIdx) : null;   // as the banner: straight from the store
+  const tag = (q) => { const s = q === sId ? 'studying' : states.get(q)?.state; return s === 'studying' ? ` <small class="${STATE_LOOK.studying().cls}">studying</small>`
+    : s === 'locked' || s === 'none' ? ` <small class="tn tn-warn" title="it starts once you know every tech it needs">${icon('lock', { size: 11 })}waits for its needs</small>`
+    : s === 'known' ? ` <small class="${STATE_LOOK.known().cls}">known</small>` : ' <small class="tn tn-neutral">next</small>'; };
+  return `<div class="qlist">${queue.map((q, i) => `<div data-pick="${esc(q)}">${icon('log', { size: 12 })}#${i + 1} <span>${esc(byId.get(q)?.name ?? q)}</span>${tag(q)}</div>`).join('')}</div>`;
 }
 
 function sideHtml() {
@@ -428,11 +451,11 @@ function sideHtml() {
   const me = ctxRef.me, meId = ctxRef.meId ?? ctxRef.store?.id?.('nations', me);
   const out = [`<div class="sd-top">${medal(r, 44, 'big')}<div><h3>${esc(r.name ?? r.id)}</h3>`
     + `<p><small>${esc(r.id)} · ${esc(branchName(r.branch))} · ${esc(r.strand ?? '')}</small></p></div></div>`,
-    `<p>${icon('calendar')}${esc(r.decade)}s · tier ${esc(tierText(r))} · <span class="${look.cls}">${icon(look.ic)}${esc(look.word)}</span></p>`];
+    `<p>${icon('calendar')}${esc(r.decade)}s · Era ${esc(tierText(r))} · <span class="${look.cls}">${icon(look.ic)}${esc(look.word)}</span></p>`];
   if (st.ahead) out.push(`<p class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer')}Ahead of its time: dearer before ${esc(r.decade)}</p>`);
   const d = selDetail?.id === sel ? selDetail : null;
   const cost = d?.cost?.[me];
-  out.push(`<p>${icon('rp')}Cost for you: ${st.state === 'known' ? `${icon('check')}known` : d ? `<span data-explain="techcost:${esc(meId)}:${esc(sel)}">${value(ok(cost) && cost > 0 ? cost : null, 'qty', { icon: 'rp', word: 'RP' })}</span>` : `${icon('timer')}…`}</p>`);
+  out.push(`<p>${icon('rp')}Cost for you: ${st.state === 'known' ? `${icon('check')}known` : d ? `<span data-explain="techcost:${esc(meId)}:${esc(sel)}">${value(ok(cost) && cost > 0 ? cost : null, 'qty', { icon: 'rp', word: 'Innovation' })}</span>` : `${icon('timer')}…`}</p>`);
   // queue actions (P6 researchQueue { ids }); R4: disabled with a lock chip while research is not built
   const acts = [];
   if (!researchOn()) acts.push(lockChip('not yet: research'));
@@ -444,9 +467,30 @@ function sideHtml() {
   out.push(`<div class="acts">${acts.join('')}</div>`);
   if ((r.needs ?? []).length) out.push(`<div class="sect-h">${icon('back')}Needs</div><div class="needs">${r.needs.map((n) => { const s2 = states.get(n); const lk = STATE_LOOK[s2?.state ?? 'none'](); return `<button type="button" data-pick="${esc(n)}">${icon(lk.ic, { label: lk.word })}${esc(byId.get(n)?.name ?? n)}</button>`; }).join('')}</div>`);
   if (r.unlocks) out.push(`<div class="sect-h">${icon('play')}Unlocks</div><div class="ulk">${unlocksHtml(r, 12)}</div><p><small>${esc(r.unlocks)}</small></p>`);
+  // priority 8: what the new methods would do for the player's own buildings at today's prices (worker techEconomy)
+  const eco = (d?.economy ?? []).filter((x) => x.sites > 0);
+  if (eco.length) {
+    const bname = (id) => ctxRef.tables?.buildings?.rows?.find((b) => b.id === id)?.name ?? id;
+    out.push(`<div class="sect-h">${icon('gdp')}In your economy now</div><ul class="tt-eco">${eco.map((x) => `<li>${icon('building', { size: 14 })}<span><b>${esc(x.name)}</b> for your ${x.sites} ${esc(bname(x.building))}${x.sites === 1 ? '' : ' sites'}: `
+      + (x.better ? `${x.better} would earn more, <b class="pos">+${esc(money(x.gain))} a week</b> together` : 'none would earn more at today\u2019s prices')
+      + `${x.alsoNeeds?.length ? ` <small>(also needs ${esc(x.alsoNeeds.map((n) => byId.get(n)?.name ?? n).join(', '))})</small>` : ''}`
+      + `${x.better && st.state === 'known' ? ` <button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type: x.building }))}'>${icon('building', { size: 13 })}Your sites</button>` : ''}</span></li>`).join('')}</ul>`
+      + `<p><small>${icon('info', { size: 12 })}At this week\u2019s local prices and wages. Private owners keep their production method; you switch state-owned buildings, or any building under a Command Economy.</small></p>`);
+  }
+  const lic = d?.licence;
+  if (lic && researchOn() && st.state !== 'known') {
+    const nm = (nid) => ctxRef.tables?.nations?.rows?.find((x) => x.id === nid)?.name ?? nid;
+    const body = lic.pending ? `<p class="${tone('info', { icon: 'timer' }).cls}">${icon('timer')}Licence ordered: it is settled at the month end.</p>`
+      : !lic.sellers.length ? `<p><small>${icon('lock', { size: 12 })}No nation that knows it will sell a licence.</small></p>`
+      : !lic.open ? `<p><small>${icon('lock', { size: 12 })}Learn what it needs first; a licence cannot skip the tree.</small></p>`
+      : `<p><small>Lump sum ${esc(money(lic.price))} (you hold ${esc(money(lic.treasury))}), or ${esc(num(lic.royalty * 100, 0))}% of the revenue of your buildings that use it for ${esc(num(lic.royaltyYears, 0))} years. Settled at the month end; progress you made on it is dropped.</small></p>`
+        + `<div class="acts">${lic.sellers.slice(0, 3).map((nid) => `<button type="button" data-lic="${esc(nid)}" data-mode="sum" ${lic.treasury < lic.price ? 'disabled' : ''}>${icon('coin')}Buy from ${esc(nm(nid))}</button>`
+          + `<button type="button" data-lic="${esc(nid)}" data-mode="royalty">${icon('scroll')}Royalty to ${esc(nm(nid))}</button>`).join('')}</div>`;
+    out.push(`<div class="sect-h">${icon('coin')}Licence</div>${body}`);
+  }
   const knownBy = d?.known ?? null;
   out.push(`<div class="sect-h">${icon('flag')}Known by</div><p>${knownBy == null ? `${icon('timer')}…` : knownBy.length ? knownBy.map((nid) => { const n = ctxRef.store?.idx('nations', nid) ?? -1; return `<span>${n >= 0 ? `<i class="sw" style="background:${esc(nationColour(n))}"></i>` : ''}${esc(ctxRef.tables?.nations?.rows?.[n]?.name ?? nid)}</span>`; }).join(', ') : 'nobody yet'}</p>`);
-  if (researchOn()) out.push(`<div class="sect-h">${icon('log')}Research queue</div>${queueHtml()}<p><small>A tech whose needs are not known waits in the queue.</small></p>`);
+  if (researchOn()) out.push(`<div class="sect-h">${icon('log')}Research queue</div>${queueHtml()}<p><small>A queued tech whose needs you do not know yet waits until you learn them.</small></p>`);
   return clean(out.join(''));
 }
 
@@ -522,6 +566,17 @@ function sendQueue() {
 }
 
 function onClick(e) {
+  const lb = e.target.closest('[data-lic]');
+  if (lb && el.contains(lb) && sel && !lb.disabled) {
+    const seller = lb.dataset.lic, mode = lb.dataset.mode, lic = selDetail?.licence, tech = sel;
+    const sName = ctxRef.tables?.nations?.rows?.find((x) => x.id === seller)?.name ?? seller, tName = byId.get(tech)?.name ?? tech;
+    openDialog({ title: `Licence ${tName} from ${sName}?`, icon: 'coin',
+      body: mode === 'sum' ? `<p>${icon('coin')}The treasury pays ${esc(money(lic?.price ?? 0))} at the month end and you know ${esc(tName)} at once.</p>`
+        : `<p>${icon('scroll')}Nothing now; your buildings that use ${esc(tName)} pay ${esc(sName)} ${esc(num((lic?.royalty ?? 0.01) * 100, 0))}% of their revenue for ${esc(num(lic?.royaltyYears ?? 10, 0))} years.</p>`,
+      actions: [{ label: 'Cancel', icon: 'close' }, { label: mode === 'sum' ? 'Buy the licence' : 'Agree the royalty', icon: 'check', kind: 'warn',
+        onClick: () => { ctxRef.send({ kind: 'buyLicence', args: { tech, seller, mode } }); if (selDetail?.licence) selDetail.licence.pending = true; paintSide(); } }] });
+    return;
+  }
   const q = e.target.closest('[data-q]');
   if (q && el.contains(q) && sel) {
     const act = q.dataset.q;
@@ -625,6 +680,8 @@ export function mount(target, ctx) {
     recompute(true);
     paintBanner(); paintTabs(); paintEdges();
     if (ctx.args?.tech) select(ctx.args.tech);
+    else if (restoreSel && byId.has(restoreSel)) select(restoreSel);
+    restoreSel = null;
   }).catch((e) => {
     if (el === target) el.innerHTML = `<section class="tt"><p>${lockChip('not yet')} ${esc(clean(e.message))}</p></section>`;
   });
@@ -633,7 +690,8 @@ export function mount(target, ctx) {
 /** update(snap): banner numbers every week; node looks only when a known bit, the studied tech or the year changed. */
 export function update(snap) {
   if (!el || !L) return;
-  recompute(false);
+  // night 3: the side panel (queue tags, the picked tech's state) follows the week too, not only a new pick
+  if (recompute(false)) paintSide();
   paintBanner();
   if (sel && selWeek != null && snap?.week != null && snap.week - selWeek >= 4) { selWeek = snap.week; loadDetail(sel); }
 }

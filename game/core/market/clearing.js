@@ -11,7 +11,7 @@
 //   5. settleBook  (buyer pays seller at the posted price; goods leave held stock; buyers use them);
 //      production.loseUnsold (reference oversupply rule: what a building offered and did not sell is lost)
 //   6. recordMarket (supply, demand, fill, hhFill)
-//   7. updatePrice (target from this week's buy / sell, half-way, snap to the band edge; band reasons)
+//   7. updatePrice (direct local quote from this week's buy / sell; band reasons)
 
 import { pay, HOLDER } from '../money.js';
 import { at } from '../state.js';
@@ -26,22 +26,12 @@ import * as traders from '../trade/traders.js';
 import * as investment from '../finance/investment.js';
 import { holderNation, payAcross, convert, FX_FEE } from '../trade/tariffs.js';
 
-/** Decided price rule constants (markets.md s.1.1). SNAP is an implementation choice (PROVISIONAL). */
-export const PRICE = Object.freeze({
-  K: 0.75,        // target = base x (1 + K x (buy - sell) / min(buy, sell))
-  FLOOR: 0.25,    // x base (freight services: services.floorMult, about 0.7)
-  CEIL: 1.75,     // x base
-  STEP: 0.5,      // move half-way to the target each week
-  SNAP: 0.01,     // within 1% of base of a band edge, the price is set to the edge (so "at the ceiling" is exact)
-});
+import { CEILING } from './shortage.js';
 
-/**
- * targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL, current = base) -> number
- * Both sides zero: no trade, target = base (owner answer of 16 Dec 2026 to the market audit's Q4, reference rule: an
- * empty market drifts half-way back to base each week, nextPrice's step; `current` is no longer read). One side zero:
- * floor (no buyers) or ceiling (no sellers).
- */
-export function targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL, current = base) {
+// Direct local order quotes. All transactions clear at the already posted price.
+export const PRICE = Object.freeze({ K: 0.75, FLOOR: 0.25, CEIL: CEILING });
+
+export function targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
   if (buy <= 0 && sell <= 0) return base;
   if (buy <= 0) return base * floorMult;
   if (sell <= 0) return base * ceilMult;
@@ -49,16 +39,9 @@ export function targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult =
   return Math.min(base * ceilMult, Math.max(base * floorMult, t));
 }
 
-/**
- * nextPrice(price, target, base, floorMult, ceilMult) -> number
- * Half-way step, then snap to the floor / ceiling when within SNAP x base of it.
- */
-export function nextPrice(price, target, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
-  let p = price + PRICE.STEP * (target - price);
-  const lo = base * floorMult, hi = base * ceilMult;
-  if (p >= hi - PRICE.SNAP * base) p = hi;
-  else if (p <= lo + PRICE.SNAP * base) p = lo;
-  return p;
+// No weekly interpolation or near-edge rounding. Keep the posted-price argument for callers.
+export function nextPrice(_price, target, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
+  return Math.min(base * ceilMult, Math.max(base * floorMult, target));
 }
 
 /**
@@ -341,7 +324,7 @@ const BAND_ACT = { '-1': 'floor', 0: 'normal', 1: 'ceiling' };
 
 /**
  * bandOf(price, base, floorMult, ceilMult) -> -1 at (or below) the floor, +1 at (or above) the ceiling, else 0.
- * Exact comparisons: nextPrice snaps to the edges.
+ * Compare the unrounded quote against the exact band edges.
  */
 export function bandOf(price, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
   if (price >= base * ceilMult) return 1;
@@ -350,7 +333,7 @@ export function bandOf(price, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CE
 }
 
 /**
- * capCeil(base, cap) -> the ceiling multiple under a price cap: min(CEIL, cap ÷ base) (cap Infinity = CEIL).
+ * capCeil(base, cap) -> the ceiling multiple under a price cap: min(CEIL, cap 梅 base) (cap Infinity = CEIL).
  * Market audit B10 (16 Dec 2026): a P5 price cap is the market's ceiling while it lasts, for the band (badge and
  * reasons) and for clearBook's rationing by the Economic system law.
  */
@@ -394,7 +377,7 @@ export function updatePrice(ctx, s, g) {
   const i = at(world, s, g);
   const row = tables.goods.rows[g];
   const m = world.markets;
-  // P8-start s.8.4: the local base (goods base ÷ par0 of the state's nation) for target, clamp and floor
+  // P8-start s.8.4: the local base (goods base 梅 par0 of the state's nation) for target, clamp and floor
   stepPrice(ctx, m, i, m.base ? m.base[i] : (row.basePrice ?? 1), m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s,
     HOOKS.priceCap(world, s, g));
 }

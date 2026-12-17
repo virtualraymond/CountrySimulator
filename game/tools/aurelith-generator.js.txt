@@ -1,0 +1,169 @@
+const W=1000,H=640,N=W*H;
+let sd=1847;
+const R=()=>{sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const P=new Float32Array(65536);for(let i=0;i<65536;i++)P[i]=R();
+const sm=t=>t*t*(3-2*t);
+function vn(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=sm(x-xi),yf=sm(y-yi);const g=(a,b)=>P[((b&255)<<8)|(a&255)];const a=g(xi,yi),b=g(xi+1,yi),c=g(xi,yi+1),d=g(xi+1,yi+1);return a+(b-a)*xf+(c-a)*yf+(a-b-c+d)*xf*yf}
+function fbm(x,y,o){let s=0,a=.5,f=1,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f+i*31.7,y*f+i*17.3);n+=a;a*=.5;f*=2.03}return s/n}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- terrain ---------- */
+const el=new Float32Array(N),mo=new Float32Array(N),hg=new Float32Array(N);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,nx=x/W-.5,ny=y/H-.5;
+  const r=1-Math.abs(fbm(x/120+9,y/120+9,5)*2-1);
+  el[i]=fbm(x/210,y/210,7)+r*r*.16-(nx*nx*3.0+ny*ny*3.4)*.9;
+  mo[i]=fbm(x/160+200,y/160+200,5)+(y/H-.5)*.12}
+const smp=[];for(let i=0;i<N;i+=7)smp.push(el[i]);smp.sort((a,b)=>a-b);
+const sea=smp[Math.floor(smp.length*.57)],emax=smp[smp.length-1],emin=smp[0];
+for(let i=0;i<N;i++)hg[i]=el[i]>=sea?(el[i]-sea)/(emax-sea):-(sea-el[i])/(sea-emin);
+const land=i=>hg[i]>0;
+
+/* ---------- states (warped voronoi) ---------- */
+const seeds=[];
+for(let k=0;k<6000&&seeds.length<110;k++){const x=4+Math.floor(R()*(W-8)),y=4+Math.floor(R()*(H-8)),i=y*W+x;
+  if(hg[i]<.02)continue;if(seeds.every(s=>(s[0]-x)**2+(s[1]-y)**2>58*58))seeds.push([x,y])}
+const sid=new Int16Array(N).fill(-1);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!land(i))continue;
+  const wx=x+(fbm(x/45,y/45,3)-.5)*46,wy=y+(fbm(x/45+70,y/45+70,3)-.5)*46;let b=0,bd=1e12;
+  for(let s=0;s<seeds.length;s++){const d=(seeds[s][0]-wx)**2+(seeds[s][1]-wy)**2;if(d<bd){bd=d;b=s}}sid[i]=b}
+
+const SYL=['ar','bel','cor','dun','el','fen','gar','hal','is','jor','kel','lun','mar','nor','os','pel','quin','ros','sol','tav','ul','ver','wen','yor','zan','al','bri','cas','dor','eth','mir','ost','ran','sev','tir','val'];
+const END=['ia','or','en','ay','um','ith','ane','ova','eck','ard','is','mark','vale','holm','sund','ora'];
+const usedN=new Set();
+function nm(){for(;;){let s=SYL[Math.floor(R()*SYL.length)]+(R()<.55?SYL[Math.floor(R()*SYL.length)]:'')+END[Math.floor(R()*END.length)];s=s[0].toUpperCase()+s.slice(1);if(!usedN.has(s)&&s.length<12){usedN.add(s);return s}}}
+
+const S=seeds.map((s,k)=>({id:k,name:nm(),x:0,y:0,area:0,h:0,mtn:0,for:0,moist:0,coast:0,x0:W,y0:H,x1:0,y1:0,nb:new Set(),owner:-1,b:{},infra:0,sol:8,prod:{},eff:1,gdp:0}));
+const forest=new Uint8Array(N);
+for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,s=sid[i];if(s<0)continue;const t=S[s];
+  t.area++;t.x+=x;t.y+=y;t.h+=hg[i];t.moist+=mo[i];if(hg[i]>.55)t.mtn++;
+  const f=mo[i]>.5&&hg[i]<.5&&fbm(x/18,y/18,3)>.47;forest[i]=f?1:0;if(f)t.for++;
+  if(x<t.x0)t.x0=x;if(y<t.y0)t.y0=y;if(x>t.x1)t.x1=x;if(y>t.y1)t.y1=y;
+  for(const j of[i+1,i+W,i-1,i-W]){const o=sid[j];if(o<0)t.coast++;else if(o!==s)t.nb.add(o)}}
+const ST=S.filter(t=>t.area>300);
+const alive=new Set(ST.map(t=>t.id));
+for(const t of S){if(!alive.has(t.id)){t.dead=1;continue}const a=t.area;t.x/=a;t.y/=a;t.h/=a;t.moist/=a;t.mtn/=a;t.for/=a;t.coast=t.coast>25;t.nb=[...t.nb].filter(n=>alive.has(n))}
+/* nearest live seed, using a coarse grid */
+const GC=60,GW=Math.ceil(W/GC)+1,GH=Math.ceil(H/GC)+1,SG=Array.from({length:GW*GH},()=>[]);
+for(const t of ST){const s=seeds[t.id];SG[Math.floor(s[1]/GC)*GW+Math.floor(s[0]/GC)].push(t.id)}
+function nearSeed(wx,wy){const gx0=Math.floor(wx/GC),gy0=Math.floor(wy/GC);let b=-1,bd=1e12;
+  for(let r=0;r<=GW;r++){for(let gy=gy0-r;gy<=gy0+r;gy++)for(let gx=gx0-r;gx<=gx0+r;gx++){if(gx<0||gy<0||gx>=GW||gy>=GH)continue;if(Math.max(Math.abs(gx-gx0),Math.abs(gy-gy0))!==r)continue;
+      for(const k of SG[gy*GW+gx]){const d=(seeds[k][0]-wx)**2+(seeds[k][1]-wy)**2;if(d<bd){bd=d;b=k}}}
+    if(b>=0&&bd<=(r*GC)**2)break}return b}
+const warpX=(x,y)=>x+(fbm(x/45,y/45,3)-.5)*46,warpY=(x,y)=>y+(fbm(x/45+70,y/45+70,3)-.5)*46;
+// pixels of tiny dropped provinces join the nearest live state (no more gaps)
+for(let i=0;i<N;i++){const s=sid[i];if(s>=0&&S[s].dead){const x=i%W,y=(i-x)/W;sid[i]=nearSeed(warpX(x,y),warpY(x,y))}}
+// state map at twice the resolution, so borders stay crisp when zoomed in
+const W2=W*2,H2=H*2,sid2=new Int16Array(W2*H2).fill(-1);
+function hgAt(x,y){const x0=Math.min(W-2,Math.max(0,Math.floor(x))),y0=Math.min(H-2,Math.max(0,Math.floor(y))),fx=x-x0,fy=y-y0,i=y0*W+x0;
+  return hg[i]*(1-fx)*(1-fy)+hg[i+1]*fx*(1-fy)+hg[i+W]*(1-fx)*fy+hg[i+W+1]*fx*fy}
+for(let Y=0;Y<H2;Y++)for(let X=0;X<W2;X++){const x=X/2-.25,y=Y/2-.25;if(hgAt(x,y)<=0)continue;
+  sid2[Y*W2+X]=nearSeed(warpX(x,y),warpY(x,y))}
+// nudge label to an in-state pixel
+for(const t of ST){let i=Math.round(t.y)*W+Math.round(t.x);if(sid[i]!==t.id){let bd=1e9;for(let y=t.y0;y<=t.y1;y+=3)for(let x=t.x0;x<=t.x1;x+=3){if(sid[y*W+x]===t.id){const d=(x-t.x)**2+(y-t.y)**2;if(d<bd){bd=d;t.lx=x;t.ly=y}}}}else{t.lx=t.x;t.ly=t.y}}
+
+/* ---------- goods, buildings ---------- */
+const G={grain:['Grain',2,'#d8b24a'],fish:['Fish',2.2,'#4f9fc0'],timber:['Timber',1.8,'#8a6a3c'],coal:['Coal',2.5,'#3d3d42'],iron:['Iron ore',3,'#b0603f'],gold:['Gold',10,'#f0c83c'],cotton:['Cotton',2.4,'#efe9dc'],rubber:['Rubber',4,'#5d7d3f'],oil:['Oil',4.5,'#24202c'],sulfur:['Sulphur',3.5,'#e4d63e'],cloth:['Cloth',4,'#c0588a'],steel:['Steel',6,'#9ab0c2'],tools:['Tools',5.5,'#c9843f'],furniture:['Furniture',4.5,'#a3714d'],fertilizer:['Fertiliser',3.5,'#86b04f']};
+Object.assign(G,{machinery:['Machinery',8,'#7f8c99'],electricity:['Electricity',5,'#f2e06a'],canned:['Canned food',4,'#c27b52'],autos:['Motorcars',20,'#b53b3b']});
+const LUX={canned:.45,autos:.05};
+const GK=Object.keys(G);
+const RAW=['grain','fish','timber','coal','iron','gold','cotton','rubber','oil','sulfur'];
+const NEED={grain:2.2,fish:.8,cloth:.8,furniture:.45,oil:.12,rubber:.06};
+const B={
+ farm:{n:'Farm',res:'grain',out:{grain:4},emp:10,cost:200,wk:6},
+ fish:{n:'Fishing wharf',res:'fish',out:{fish:3},emp:8,cost:220,wk:6},
+ log:{n:'Logging camp',res:'timber',out:{timber:4},emp:8,cost:180,wk:5},
+ coal:{n:'Coal mine',res:'coal',in:{tools:.3},out:{coal:4},emp:10,cost:340,wk:8},
+ iron:{n:'Iron mine',res:'iron',in:{tools:.3},out:{iron:4},emp:10,cost:360,wk:8},
+ gold:{n:'Gold mine',res:'gold',in:{tools:.3},out:{gold:1},emp:8,cost:450,wk:10},
+ cotton:{n:'Cotton plantation',res:'cotton',out:{cotton:4},emp:12,cost:240,wk:6},
+ rubber:{n:'Rubber plantation',res:'rubber',out:{rubber:2.5},emp:12,cost:320,wk:8},
+ oil:{n:'Oil derrick',res:'oil',in:{tools:.5},out:{oil:3},emp:6,cost:560,wk:10},
+ sulfur:{n:'Sulphur pit',res:'sulfur',in:{tools:.3},out:{sulfur:3},emp:8,cost:340,wk:8},
+ textile:{n:'Textile mill',in:{cotton:3},out:{cloth:4},emp:12,cost:480,wk:10},
+ steel:{n:'Steel works',in:{iron:3,coal:2},out:{steel:3.5},emp:14,cost:700,wk:12},
+ tools:{n:'Tool works',in:{steel:1,iron:.6,timber:1.2},out:{tools:3.5},emp:10,cost:600,wk:10},
+ furn:{n:'Furniture works',in:{timber:2.5},out:{furniture:3},emp:10,cost:420,wk:8},
+ chem:{n:'Chemical plant',in:{sulfur:2,coal:1},out:{fertilizer:3.5},emp:10,cost:650,wk:12},
+ rail:{n:'Railway',in:{tools:.6,steel:.3},out:{},emp:4,cost:550,wk:14,max:3}
+};
+Object.assign(B,{
+ machine:{n:'Machine works',in:{steel:1.5,tools:.5},out:{machinery:3},emp:12,cost:800,wk:12,tech:'parts'},
+ power:{n:'Power station',in:{coal:2},out:{electricity:4},emp:6,cost:900,wk:14,tech:'dynamo'},
+ cannery:{n:'Cannery',in:{fish:2,steel:.3},out:{canned:3},emp:10,cost:500,wk:8,tech:'canning'},
+ autos:{n:'Motor works',in:{steel:2,rubber:1,oil:.8,machinery:.8},out:{autos:1.5},emp:14,cost:1400,wk:16,tech:'combust'}});
+// machinery and electricity no longer boost factories by themselves: production methods (PMG, js-extra2) decide who uses them
+// service buildings make no goods: their effects live in techMul, rpWeek, techSol, techTax and pvMul (see js-tech); sd = build-menu summary, up = extra upkeep £k a week per level
+Object.assign(B,{
+ port:{n:'Port',svc:1,in:{timber:.4,tools:.2},out:{},emp:8,cost:650,wk:12,max:3,tech:'steamship',up:2,sd:'Per level: factories here +5%, fishing +12%, and trade pacts a little stronger'},
+ university:{n:'University',svc:1,in:{furniture:.3},out:{},emp:4,cost:950,wk:16,max:2,tech:'university',up:6,sd:'Research +6% per level, in states of 1.5M people'},
+ hospital:{n:'Hospital',svc:1,in:{cloth:.2},out:{},emp:5,cost:600,wk:10,max:3,tech:'hospital',up:10,sd:'Living standard +0.6 and faster growth here per level'},
+ exchange:{n:'Stock exchange',svc:1,in:{},out:{},emp:3,cost:1500,wk:18,max:1,tech:'exchange',sd:'Capital only: tax income +5%, private investors save 50% more'},
+ levee:{n:'Levee',svc:1,in:{},out:{},emp:2,cost:300,wk:8,max:1,sd:'Holds back river floods; farms here +10%'}});
+const BK=Object.keys(B);
+const price={},avail={};for(const g of GK){price[g]=G[g][1];avail[g]=1}
+let lastS={},lastD={};const PH={};
+// trade flows: each good's surplus nations ship to its deficit nations in proportion; TRF holds the largest pairs by value
+let TRF=[],allFlows=[];function tradeFlows(){const F={};for(const g of GK){const E=[],I=[];let te=0,ti=0;for(const n of NAT){if(n.dead||!n.net)continue;const v=n.net[g]||0;if(v>.5){E.push([n,v]);te+=v}else if(v<-.5){I.push([n,-v]);ti+=-v}}
+    const q=Math.min(te,ti);if(q<=0)continue;for(const[e,a]of E)for(const[i,b]of I){const v=q*(a/te)*(b/ti)*price[g],k=e.id+'>'+i.id,f=F[k]||(F[k]={e,i,v:0,g:{}});f.v+=v;f.g[g]=(f.g[g]||0)+v}}
+  for(const n of NAT){n.xb=0;n.xv=0}for(const f of Object.values(F)){f.e.xb+=f.v;f.e.xv+=f.v;f.i.xb-=f.v}
+  allFlows=Object.values(F);TRF=[...allFlows].sort((a,b)=>b.v-a.v).slice(0,16)}
+// producers of goods that will not sell run below capacity: util[g] eases toward the share of capacity the market can take (demand + 5%), floor 20%
+const util={},CAP={},QCAP={},CPOT={},CPLV={};for(const g of GK){util[g]=1;CAP[g]=0;QCAP[g]=0}const utilOf=d=>{let u=1;for(const g in d.out)u=Math.min(u,util[g]);return u};for(const g of GK)PH[g]=[price[g]];
+
+/* ---------- resources & pop ---------- */
+for(const t of ST){const A=t.area/2600,R2=()=>R();
+  const lo=clamp(1-t.h*1.6,0,1),r={};
+  const set=(k,tot,disc)=>{tot=Math.max(0,Math.round(tot));if(tot)r[k]={tot,disc:Math.min(tot,Math.round(tot*disc))}};
+  set('grain',A*lo*(t.moist>.42?7:3.5),1);
+  set('timber',A*t.for*14+(t.for>.15?1:0),1);
+  if(t.coast)set('fish',2+R2()*4,1);
+  if(R2()<.22+t.h*.9)set('coal',1+R2()*6*A,.4+R2()*.6);
+  if(R2()<.18+t.h*.9)set('iron',1+R2()*5*A,.4+R2()*.6);
+  if(R2()<.05+t.mtn*1.2)set('gold',1+R2()*3,R2()<.4?1:0);
+  if(t.moist>.5&&t.y>H*.5&&lo>.3)set('cotton',1+A*R2()*6,1);
+  if(t.moist>.56&&t.y>H*.58)set('rubber',1+R2()*4,.35+R2()*.65);
+  else if(t.moist>.5&&t.y>H*.5){const hh=(t.id*2654435761>>>0)%1000/1000;if(hh<.55)r.rubber={tot:Math.round(1+hh*6),disc:Math.round((1+hh*6)*.6)}}
+  if(R2()<.13)set('oil',1+R2()*5,0);
+  if(R2()<.1+t.mtn*.6)set('sulfur',1+R2()*4,.5);
+  t.res=r;
+  t.pop=Math.round(A*420*(1.15-t.h)*(.6+t.moist)*(t.coast?1.15:1)+40);
+  t.terrain=t.mtn>.3?'Highlands':t.h>.32?'Hills':t.for>.35?'Forest':t.moist<.42?'Steppe':t.moist>.62?'Wetlands':'Plains';
+}
+
+/* ---------- nations ---------- */
+const COL=['#c84b3c','#3473c0','#d9a22e','#3f9460','#8c55b8','#d0709f','#2aa3a0','#8a7140','#dd7538'];
+const NAT=[];
+const caps=[];
+{const pool=[...ST].sort((a,b)=>b.pop-a.pop);caps.push(pool[0]);
+ while(caps.length<9){let best=null,bd=-1;for(const t of pool.slice(0,70)){const d=Math.min(...caps.map(c=>(c.x-t.x)**2+(c.y-t.y)**2));if(d>bd){bd=d;best=t}}caps.push(best)}}
+const KIND=['Kingdom of ','Republic of ','Grand Duchy of ','Empire of ','Commonwealth of ','Principality of '];
+caps.forEach((c,k)=>{const n={id:k,name:KIND[k%KIND.length]+nm(),short:'',col:COL[k],treas:500,q:[],hist:[],gdp:0,ai:true,tax:.2,cap:c.id};n.short=n.name.split(' of ')[1];NAT.push(n);c.owner=k});
+{const target=NAT.map(()=>5+Math.floor(R()*8));let grew=true;
+ while(grew){grew=false;for(const n of NAT){const mine=ST.filter(t=>t.owner===n.id);if(mine.length>=target[n.id])continue;
+   const fr=[];for(const t of mine)for(const o of t.nb){const s=S[o];if(s.owner<0&&!fr.includes(s))fr.push(s)}
+   if(fr.length){fr.sort((a,b)=>((a.x-S[n.cap].x)**2+(a.y-S[n.cap].y)**2)-((b.x-S[n.cap].x)**2+(b.y-S[n.cap].y)**2));fr[0].owner=n.id;grew=true}}}}
+// starting economy
+for(const t of ST){if(t.owner<0){if(t.res.grain)t.b.farm=Math.min(t.res.grain.disc,1);continue}
+  const r=t.res;
+  if(r.grain)t.b.farm=Math.min(r.grain.disc,Math.max(1,Math.round(t.pop/280)));
+  if(r.timber)t.b.log=1;if(r.fish)t.b.fish=Math.min(r.fish.disc,t.pop>500?2:1);if(r.cotton&&R()<.6)t.b.cotton=1;}
+for(const n of NAT){const c=S[n.cap];c.b.textile=1;c.infra=1;c.b.rail=1;
+  const mine=ST.filter(t=>t.owner===n.id);
+  const cs=mine.find(t=>t.res.coal&&t.res.coal.disc),is=mine.find(t=>t.res.iron&&t.res.iron.disc);
+  if(cs)cs.b.coal=1;if(is)is.b.iron=1;} // steel, tools and furniture now come from each archetype's starting economy (archStart)
+
+/* construction draws building materials from the exchange each week; shortages slow every site */
+const CONS={timber:1.6,steel:.7,tools:.45};
+const conSpeed=()=>clamp(.35+.65*Math.min(avail.timber,(avail.steel+avail.tools)/2),.35,1);
+
+const RIV=[];
+{for(let k=0;k<26;k++){let x=0,y=0;for(let a=0;a<200;a++){x=Math.floor(R()*W);y=Math.floor(R()*H);if(hg[y*W+x]>.42)break}
+   const pts=[[x,y]];const seen=new Set();
+   for(let s=0;s<700;s++){const i=y*W+x;if(hg[i]<=0)break;seen.add(i);let bx=x,by=y,bh=1e9;
+     for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]){const nx=x+dx,ny=y+dy;if(nx<1||ny<1||nx>=W-1||ny>=H-1)continue;const j=ny*W+nx;if(seen.has(j))continue;const v=hg[j]+(R()-.5)*.004;if(v<bh){bh=v;bx=nx;by=ny}}
+     if(bx===x&&by===y)break;x=bx;y=by;pts.push([x,y])}
+   if(pts.length<40||hg[y*W+x]>0)continue;
+   RIV.push(pts.map((p,i)=>{let sx=0,sy=0,n=0;for(let j=Math.max(0,i-3);j<=Math.min(pts.length-1,i+3);j++){sx+=pts[j][0];sy+=pts[j][1];n++}return[sx/n+.5,sy/n+.5]}))}}
+globalThis.__out = { S, ST, sid, RIV, W, H };

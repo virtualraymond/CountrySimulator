@@ -11,20 +11,20 @@
 
 /** [id, group, name, icon, phase (null = data now)]: worker/overlays.js LIST, Spheres renamed Orbits (R9). */
 const LIST = [
-  ['political', 'nation', 'Political', 'flag', null], ['relations', 'nation', 'Relations', 'diplomacy', 'P5'],
-  ['orbits', 'nation', 'Orbits', 'crown', 'P5'],
+  ['political', 'nation', 'Political', 'flag', null], ['relations', 'nation', 'Relations', 'diplomacy', null],
+  ['orbits', 'nation', 'Power Blocs', 'crown', null],
   ['terrain', 'land', 'Terrain', 'terrain', null], ['resources', 'land', 'Resources', 'g-raw', null],
-  ['weather', 'land', 'Weather and harvest', 'grain', 'P8'],
+  ['weather', 'land', 'Weather and harvest', 'grain', null],
   ['prices', 'market', 'Prices', 'scales', null], ['freight', 'market', 'Freight', 'wagon', null],
   ['shortages', 'market', 'Shortages', 'lid', null], ['flows', 'market', 'Flows', 'trade', null],
-  ['confidence', 'money', 'Confidence', 'gauge', null], ['foreign', 'money', 'Foreign capital', 'coin', 'P5'],
-  ['output', 'economy', 'Output', 'gdp', 'P5'], ['industry', 'economy', 'Industry', 'building', null],
+  ['confidence', 'money', 'Confidence', 'gauge', null], ['foreign', 'money', 'Foreign capital', 'coin', null],
+  ['output', 'economy', 'Output', 'gdp', null], ['industry', 'economy', 'Industry', 'building', null],
   ['railways', 'economy', 'Railways', 'rail', null],
-  ['living', 'people', 'Living standards', 'basket', 'P4'], ['wages', 'people', 'Wages', 'coin', 'P4'],
-  ['jobless', 'people', 'Jobless', 'worker', 'P4'], ['workers', 'people', 'Workers', 'worker', 'P4'],
-  ['literacy', 'people', 'Literacy', 'book', 'P4'], ['cottagers', 'people', 'Cottager share', 'people', 'P4'],
-  ['migration', 'people', 'Migration', 'migration', 'P4'], ['health', 'people', 'Health and housing', 'warning', 'P4'],
-  ['unrest', 'politics', 'Unrest', 'unrest', 'P5'],
+  ['living', 'people', 'Standard of Living', 'basket', null], ['wages', 'people', 'Wages', 'coin', null],
+  ['jobless', 'people', 'Unemployed', 'worker', null], ['workers', 'people', 'Workers', 'worker', null],
+  ['literacy', 'people', 'Literacy', 'book', null], ['cottagers', 'people', 'Peasant share', 'people', null],
+  ['migration', 'people', 'Migration', 'migration', null], ['health', 'people', 'Health and housing', 'warning', null],
+  ['unrest', 'politics', 'Turmoil', 'unrest', null],
 ];
 
 export const GROUPS = Object.freeze([
@@ -89,13 +89,18 @@ export function bandFill(band, nationColour = []) {
   if (b.startsWith('nation:')) return nationColour[Number(b.slice(7))] ?? BASE;
   if (b.startsWith('terrain:')) return tint(b.slice(8));
   if (b.startsWith('depth:')) return `color-mix(in srgb, var(--gold) ${20 + 18 * Number(b.slice(6))}%, ${BASE})`;
+  if (b.startsWith('pf:')) return `var(--pf-${b.slice(3)}, ${BASE})`;
   if (b.startsWith('ph:')) return `var(--ph-${b.slice(3)}, ${BASE})`;
+  if (b.startsWith('lv:')) return ['var(--neg)', 'color-mix(in srgb, var(--warn) 70%, #3a3a2a)', 'var(--neutral)', 'color-mix(in srgb, var(--pos) 70%, #2a3a2a)', 'var(--pos)'][Number(b.slice(3))] ?? BASE;
   switch (b) {
     case 'raw': return 'var(--gc-raw)';
     case 'short': return 'var(--warn)';
     case 'vital': return 'var(--neg)';
     case 'idle': return 'var(--warn)';
     case 'running': return 'var(--neutral)';
+    case 'jl-ok': return 'var(--neutral)';
+    case 'jl-warn': return 'var(--warn)';
+    case 'jl-neg': return 'var(--neg)';
     default: return BASE;
   }
 }

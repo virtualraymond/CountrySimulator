@@ -1,15 +1,7 @@
 #!/usr/bin/env node
-// Geometry export (specs/P8-map-start.md s.3): runs the v1 map generator READ-ONLY and writes data/aurelith/geometry.json.
-//
-//   node tools/map-export.js [--html <v1 index.html>] [--design <dir>] [--out <file>]
-//
-// Reads lon/v2/index.html as text (never writes it), takes the generator block from `const W=1000,H=640` (terrain,
-// states, names, resources, nations: every draw of the seeded generator `R`, seed 1847) up to the technology block,
-// adds the v1 river tracer (its 26 tries come next in v1's draw order: nothing between them draws), and runs it in
-// node:vm with a stub document. Per alive state (v1 `ST`, area > 300 px): num (= index in ST, map.md's id), name,
-// seat [lx, ly], centroid [x, y], area, h, mtn, forest, moist, coast (v1 coast flag); raster = the state id per
-// pixel (sid after tiny provinces are merged, as num; -1 sea), 1000 x 640, run-length coded (Int32 pairs value, run,
-// little-endian) in base64; rivers = v1 river polylines that reach the sea.
+// Aurelith geometry export. The standalone seed and river tracer reproduce the original map.
+// node tools/map-export.js [--design <dir>] [--out <file>]
+// Optional --html extracts the same generator from a historical page.
 // Checks (exit 1 on failure): E1 60 alive states, every num and name equals map.md s.7; E2 neighbour pairs = the
 // 145 legs of map.md s.11 (as sets); E3 coastal flags = the 32 states with a sea zone.
 // geometry.json is not in the map manifest (not hashed); the UI and tools/md2json.js read it.
@@ -22,7 +14,7 @@ import { parseMarkdown, splitRow } from './md2json.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EXPORT_DEFAULTS = {
-  html: path.resolve(GAME, '../index.html'),
+  source: path.join(GAME, 'tools/aurelith-generator.js.txt'),
   design: path.resolve(GAME, '../../design/tables'),
   out: path.join(GAME, 'data/aurelith/geometry.json'),
 };
@@ -54,10 +46,10 @@ function stub() {
 }
 
 /** Run the generator. Returns the raw v1 objects. */
-export function runGenerator(html) {
+export function runGenerator(source) {
   const ctx = { document: stub(), window: stub(), console, Math, Set, Map, Float32Array, Int16Array, Uint8Array, Array, Object, String, Number };
   vm.createContext(ctx);
-  vm.runInContext(generatorSource(html), ctx, { timeout: 600000 });
+  vm.runInContext(source.includes(STOP) ? generatorSource(source) : source, ctx, { timeout: 600000 });
   return ctx.__out;
 }
 
@@ -163,8 +155,8 @@ async function main(argv) {
     else { console.error(`map-export: unknown option ${argv[i]}`); process.exit(2); }
   }
   const t0 = Date.now();
-  const html = await readFile(opt.html, 'utf8');
-  const geo = geometryOf(runGenerator(html));
+  const source = await readFile(opt.html ?? opt.source, 'utf8');
+  const geo = geometryOf(runGenerator(source));
   const md = await readMapMd(opt.design);
   const fail = exportChecks(geo, md);
   for (const f of fail) console.log(`  [FAIL] ${f}`);

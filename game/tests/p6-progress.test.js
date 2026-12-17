@@ -69,6 +69,15 @@ test('commands: progress_setup week 0 only; choose_path needs an archetype and t
   sim.world.week = 1;
   COMMANDS.progress_setup(c, { kind: 'progress_setup', args: { player: null } });
   assert.equal(c.alerts.at(-1).code, 'late');
+  COMMANDS.progress_setup(c, { kind: 'progress_setup', args: { player: 't5_a' } });   // a player is set: no take-over
+  assert.equal(sim.world.setup.player, 1);
+  sim.world.setup.player = -1;   // no player: the topbar's take-over passes after week 0, difficulty does not
+  const before = c.alerts.length;
+  COMMANDS.progress_setup(c, { kind: 'progress_setup', args: { player: 't5_a' } });
+  assert.deepEqual([sim.world.setup.player, c.alerts.length], [0, before]);
+  sim.world.setup.player = -1;
+  COMMANDS.progress_setup(c, { kind: 'progress_setup', args: { player: 't5_a', difficulty: 'gentle' } });
+  assert.deepEqual([sim.world.setup.player, c.alerts.at(-1).code], [-1, 'late']);
   COMMANDS.choose_path(c, { kind: 'choose_path', nation: 't5_a', args: { set: 'A' } });
   assert.equal(c.alerts.at(-1).code, 'no_archetype');
   sim.world.progress.archetype[0] = 0;

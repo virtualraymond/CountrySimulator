@@ -108,5 +108,5 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
   const breaks = ledger ? ledger.end(world, tables) : [];
   if (breaks.length) throw new LedgerError(breaks);
   world.week += 1;
-  return { week: world.week - 1, date, reasons, breaks };
+  return { week: world.week - 1, date, reasons, breaks, scratch: ctx.scratch };   // scratch: read-only, for UI summaries (worker/host.js)
 }

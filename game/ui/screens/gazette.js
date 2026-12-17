@@ -10,8 +10,8 @@
 
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
-import { reasonText } from '../kit/reasons.js';
-import { num, pct } from '../kit/fmt.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
+import { num, pct, money } from '../kit/fmt.js';
 
 export const id = 'gazette';
 
@@ -21,11 +21,64 @@ export const SECTIONS = Object.freeze([
   ['industry', 'Building and industry', 'crane', ['invest', 'default'], (r) => ['build', 'finish', 'abandon', 'bankrupt', 'scrap'].includes(r.act)],
   ['trade', 'Trade', 'trade', ['trade'], (r) => ['route', 'blocked', 'drop'].includes(r.act)],
   ['politics', 'Politics and events', 'laws', ['law', 'politics', 'event', 'diplo', 'research', 'ai'], () => true],
+  ['weather', 'Weather and harvests', 'grain', ['harvest'], (r) => ['regime', 'blight', 'flood', 'drought', 'frost'].includes(r.act)],   // bible s.17: the weather regime named
 ]);
 const CRISIS_ACTS = new Set(['bank.panic', 'bank.fail', 'bank.crisis', 'bond.default', 'bond.partial_default']);
 const RIVAL_KINDS = new Set(['invest', 'central', 'bond', 'law', 'ai', 'diplo', 'trade']);
 
-const actorNation = (who) => (who && ['nation', 'bank', 'owners', 'central', 'trader'].includes(who.type) ? who.id : undefined);
+// night 3: group actors carry their nation ({ type: 'group', id, nation }); without it other nations' Millmasters showed as yours
+const actorNation = (who) => (who && ['nation', 'bank', 'owners', 'central', 'trader'].includes(who.type) ? who.id : who?.nation ?? undefined);
+
+/** rivalWhy(because) -> up to 3 factors that are not zero, "premium 2.0%; premium base 0.5%" (night 3: zero factors such
+ * as "premium debt level 0.0%" or "good year 0.0%" read as noise). */
+// night 3: factor-aware wording. "phase 100%", "cash 665.8", "deficit 100%" and "choice A" read as noise or wrong units.
+const PHASES = ['recovery', 'expansion', 'overheating', 'panic', 'depression'];
+const MONEY_F = /^(cash|band_high|band_low|gap_year|debt|treasury|spend|spend_week|revenue|cost|cost_\w+|war_cost|hole|face|loss12|amount)$/;
+const DIRECTION_F = new Set(['deficit', 'surplus', 'debt_output']);
+// night 3 (Gazette read at week 52): engine factor names in plain words; "kind protect", "crews live 2.8",
+// "band high £205", "payers clout 1.1" and "premium standard 1.5%" read as code.
+export const FACTOR_WORDS = {
+  band_high: 'upper cash band', band_low: 'lower cash band', crews_target: 'building crews wanted', crews_live: 'crews at work',
+  payers_clout: 'payers\u2019 clout', hated_per_pound: 'resentment per pound', premium_base: 'base premium',
+  premium_standard: 'standard-credit premium', premium_low_conf: 'low-confidence premium', premium_debt: 'debt premium',
+  highest_rate: 'highest rate', score: 'case for it', bar: 'bar to act',
+  spend_week: 'spending a week', war_cost: 'cost of the war', cost_fail: 'cost of letting banks fail', cost_bailout: 'cost of a bail-out',
+  hole: 'hole in the banks', weeks_low: 'weeks short of food', food_fill: 'food supplied', ban_weeks: 'weeks banned', premium_past_default: 'past-default premium',
+  conf: 'bank confidence', profit_trend: 'profit trend', coming_share: 'share already being built', shortage_cut: 'shortage cut',
+};
+function factorText(f, v) {
+  if (f === 'kind') return v === 'protect' ? 'it was a tariff' : v === 'subsidise' ? 'it was a subsidy' : `it was a ${String(v).replace(/_/g, ' ')}`;
+  const name = FACTOR_WORDS[f] ?? String(f).replace(/_/g, ' ');
+  if (f === 'choice' || f === 'good') return '';   // already in the line's own text
+  if (f === 'good_year' && (v === 1 || v === 0)) return v ? 'a good year' : 'a lean year';
+  if (DIRECTION_F.has(f) && Math.abs(v) === 1) return `to meet a ${name}`;
+  if (f === 'phase') return typeof v === 'number' ? `${PHASES[v] ?? v} phase` : `${v} phase`;
+  if (typeof v !== 'number') return `${name} ${v ?? ''}`;
+  // night 3: the default record's ratios ("debt output 76%; service revenue 57.2" in The year's causes)
+  if (f === 'debt_output') return `debt ${pct(v)} of a year's output`;
+  if (f === 'service_revenue') return v > 1 ? `debt service ${num(v, 1)}× revenue` : `debt service ${pct(v)} of revenue`;
+  if (f === 'premium') return `risk premium ${pct(v)}`;
+  // night 3: the investors' build record read "expected return 2.0" beside "expected return 28%", "conf 50.1" and
+  // "profit trend −31.4" (the change in mean weekly profit, recent 12 weeks against the older 24: money a week)
+  if (f === 'expected_return' || f === 'hurdle' || f === 'coming_share' || f === 'shortage_cut') return `${name} ${pct(v)}`;
+  if (f === 'profit_trend') return `profits ${v < 0 ? 'falling' : 'rising'} ${money(Math.abs(v))} a week`;
+  if (f === 'conf') return `bank confidence ${num(v, 0)}`;
+  if (MONEY_F.test(f)) return `${name} ${money(v)}`;
+  if (/weeks|rounds/.test(f)) return `${name} ${num(v, 0)}`;
+  return `${name} ${Math.abs(v) <= 1 ? pct(v) : num(v, 1)}`;
+}
+export function rivalWhy(because) {
+  // night 3: a record whose because is not a list crashed the whole Gazette (TypeError: filter is not a function)
+  if (typeof because === 'string') return because;
+  const list = Array.isArray(because) ? because : because && typeof because === 'object' ? Object.entries(because).map(([factor, value]) => ({ factor, value })) : [];
+  // night 3: a trade desk drop ({ score: 0, kind: 'protect' }) read "because: it was a tariff": the zero score, the
+  // actual reason, was filtered out as noise. A case that fell to nothing is said as such.
+  const sc = list.find((b) => b.factor === 'score');
+  if (sc && typeof sc.value === 'number' && sc.value <= 5e-4 && list.some((b) => b.factor === 'kind')) return 'the case for it has gone';
+  // a factor that rounds to zero ("resentment per pound 0.0%") reads as noise too
+  return list.filter((b) => b.value != null && b.value !== '' && (typeof b.value !== 'number' || Math.abs(b.value) >= 5e-4)).map((b) => factorText(b.factor, b.value)).filter(Boolean).slice(0, 3).join('; ');
+}
+
 
 /** gazetteOf(records, opts): records of the year (any order) -> the paper (pure). */
 export function gazetteOf(records, { year, startYear = 1836, me = 0, meId = null, name = null } = {}) {
@@ -52,17 +105,24 @@ export function gazetteOf(records, { year, startYear = 1836, me = 0, meId = null
     items.sort((a, b) => a.week - b.week);
     return { id: sid, title, icon: ic, items };
   });
-  const rivals = recs.filter((r) => RIVAL_KINDS.has(r.kind) && actorNation(r.actor) !== undefined && !isMe(actorNation(r.actor))
+  // night 3: the unclaimed land is not a rival ("Unorganised territory treasury is in its surplus band")
+  const rivals = recs.filter((r) => RIVAL_KINDS.has(r.kind) && actorNation(r.actor) !== undefined && !isMe(actorNation(r.actor)) && actorNation(r.actor) !== 'unclaimed'
     && (r.kind !== 'invest' || r.act === 'build') && (r.kind !== 'trade' || r.act === 'route'));
   const byNation = new Map();
   for (const r of rivals) { const n = actorNation(r.actor); if (!byNation.has(n)) byNation.set(n, []); byNation.get(n).push(r); }
   const rivalItems = [];
   for (const [n, list] of byNation) {
-    const big = list.slice(-3);   // the nation's last three big moves of the year
-    for (const r of big) {
+    // night 3: one item per kind of move (the latest, "and N more like it"), so two small bond issues by one rival
+    // don't fill the list; the nation's last three kinds of move of the year
+    const byAct = new Map();
+    for (const r of list) { const k = `${r.kind}.${r.act}`; byAct.delete(k); byAct.set(k, [...(byAct.get(k) ?? []), r]); }
+    const big = [...byAct.values()].slice(-3);
+    for (const same of big) {
+      const r = same[same.length - 1];
       const t = reasonText(r, { name });
-      const why = (r.because ?? []).slice(0, 3).map((b) => `${String(b.factor).replace(/_/g, ' ')} ${typeof b.value === 'number' ? (Math.abs(b.value) <= 1 ? pct(b.value) : num(b.value, 1)) : b.value ?? ''}`).join('; ');
-      rivalItems.push({ key: `${n}.${r.week}.${r.i}`, icon: t.icon, tone: t.tone, text: `${t.text}${why ? ` (because: ${why})` : ''}`, week: r.week, ref: r.i != null ? `reason:${r.week}:${r.i}` : null, nation: n });
+      const why = rivalWhy(r.because);
+      const more = same.length > 1 ? ` (and ${same.length - 1} more like it)` : '';
+      rivalItems.push({ key: `${n}.${r.week}.${r.i}`, icon: t.icon, tone: t.tone, text: `${t.text}${more}${why ? ` (because: ${why})` : ''}`, week: r.week, ref: r.i != null ? `reason:${r.week}:${r.i}` : null, nation: n });
     }
   }
   rivalItems.sort((a, b) => a.week - b.week);
@@ -94,14 +154,13 @@ function injectCss() {
   const s = document.createElement('style'); s.id = 'css-u2-gazette'; s.textContent = CSS; document.head.append(s);
 }
 
-function nameFn(tables) {
-  return (type, x) => {
-    const t = { nation: 'nations', bank: 'nations', owners: 'nations', central: 'nations', trader: 'nations', state: 'states', good: 'goods', tech: 'techs' }[type];
-    if (!t) return x == null ? '' : String(x);
-    const rows = tables?.[t]?.rows ?? [];
-    const r = typeof x === 'number' ? rows[x] : rows.find((y) => y.id === x);
-    return r?.name ?? String(x ?? '');
-  };
+function nameFn(tables) { return reasonNamer(tables); }   // shared namer (buildings, groups, professions, laws)
+
+/** defaultYear(date): the Gazette is yearly, so in the first month it opens on the year just finished, not a
+ * near-empty "(so far)" one ("A quiet year" read wrong in Jan 1837 after a year of defaults). Night 3. Pure. */
+export function defaultYear(date) {
+  const y = date?.year ?? startYear();
+  return date && date.month === 0 && y > startYear() ? y - 1 : y;
 }
 
 let el = null, C = null, year = null, paper = null, causes = new Map(), capped = [], loadingYear = null;
@@ -127,7 +186,15 @@ function render() {
   const causeHtml = paper.crises.length
     ? paper.crises.map((c) => {
       const tr = causes.get(c.ref);
-      const links = tr?.links?.length ? tr.links.slice().reverse().map((l) => `${icon(l.icon ?? 'info')}${esc(l.label)}`).join(` <b class="ar">▶</b> `) : `${icon('timer')}tracing…`;
+      // night 3: a record link is named as the log names it ("bond partial_default" was its raw kind and act); a trail that
+      // is only the crisis itself shows what it was taken on instead of repeating the headline
+      const nm = nameFn(C?.tables);
+      const lab = (l) => (l.rec ? reasonText(l.rec, { name: nm }).text : l.label);
+      const self = tr?.links?.length === 1 && tr.links[0].rec && lab(tr.links[0]) === c.text;
+      const on = self ? rivalWhy(tr.because) : '';
+      const links = !tr ? `${icon('timer')}tracing…`
+        : self ? (on ? `${icon('scales')}taken on ${esc(on)}` : `${icon('info')}no earlier cause recorded`)
+        : tr.links?.length ? tr.links.slice().reverse().map((l) => `${icon(l.icon ?? 'info')}${esc(lab(l))}`).join(` <b class="ar">▶</b> `) : `${icon('info')}no earlier cause recorded`;
       return `<div class="gz-cause"><b>${esc(c.text)}:</b> ${links}${tr?.also?.length ? ` <small>(also: ${tr.also.map((a) => esc(a.label)).join(', ')})</small>` : ''}</div>`;
     }).join('')
     : `<div class="gz-it">${icon('check')}<span class="tx">A quiet year: no panics or defaults.</span></div>`;
@@ -161,7 +228,7 @@ export function mount(target, ctx) {
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
   C = ctx; paper = null;
-  year = ctx.args?.year ?? ctx.store.date?.year ?? startYear();
+  year = ctx.args?.year ?? defaultYear(ctx.store.date);
   el.addEventListener('change', (e) => {
     if (!e.target.classList.contains('gz-y')) return;
     year = Number(e.target.value); paper = null; render(); load(year);

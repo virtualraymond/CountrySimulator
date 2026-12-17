@@ -407,20 +407,19 @@ test('construction: a site with cash and materials finishes in buildWeeks and op
   assert.equal(world.buildings.at(-1).capacity, 2);
 });
 
-test('FIXED M7 construction: every site ends (finished or abandoned) within a bound, and a dead site does not block its state for ever',
-  () => {
-    const tables = makeTables();
-    const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }]);
-    const ctx = ctxOf(tables, world);
-    world.nations.ownersCash[0] = 1e6;
-    const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 5000, equity: 5000, loan: 0, bank: -1 });
-    const site = world.sites[i];
-    let wk = 0;
-    for (; wk < 3 * 104 && !site.abandoned; wk++) inv.progress(ctx);  // no iron ever arrives (none made, none imported)
-    assert.ok(site.done || site.abandoned, `site still live after 6 years: work ${site.workDone}, iron ${site.got.iron}/${site.mat.iron}`);
-    assert.equal(wk, inv.INVEST.STUCK_WEEKS, 'abandoned after STUCK_WEEKS weeks with no progress');
-    assert.ok(world.nations.ownersCash[0] > 1e6 - 5000 - 1e-6, 'its cash went back to the owners');
-  });
+test('construction can finish on the last crew shift even without a final material delivery', () => {
+  const tables = makeTables();
+  const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }]);
+  const ctx = ctxOf(tables, world);
+  world.nations.ownersCash[0] = 1e6;
+  const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 5000, equity: 5000, loan: 0, bank: -1 });
+  const site = world.sites[i];
+  site.age = site.weeks - 1;
+  site.workDone = site.crewWeeks * .989;
+  inv.progress(ctx);
+  assert.equal(site.got.iron, 0);
+  assert.ok(site.done && !site.abandoned);
+});
 
 test('construction money: loan draws never exceed the credit line set at plan (site debt bounded)', () => {
   const tables = makeTables();

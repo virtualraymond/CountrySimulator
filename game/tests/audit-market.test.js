@@ -5,6 +5,7 @@
 // current code: it is a finding (bug or model question), kept so it can be switched on when the rule is fixed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { goodShortage } from '../core/market/shortage.js';
 import { PRICE, targetPrice, nextPrice, Book, clearBook } from '../core/market/clearing.js';
 import { offerQty, offerShare } from '../core/market/stocks.js';
 import { allocate, CLS, PLAN_DEFAULT } from '../core/market/rationing.js';
@@ -38,32 +39,19 @@ test('price rule: for ANY buy/sell sequence the price stays inside [floor, ceili
   }
 });
 
-test('price rule: fixed buy and sell -> monotone convergence to the target, no overshoot, within 1% of base in 7 weeks', () => {
-  const base = 10;
-  for (const [buy, sell] of [[1200, 1000], [1000, 1200], [500, 1000], [1000, 900]]) {
-    const T = targetPrice(base, buy, sell);
-    let p = base, prevGap = Math.abs(T - p);
-    for (let t = 1; t <= 30; t++) {
-      const q = nextPrice(p, targetPrice(base, buy, sell, PRICE.FLOOR, PRICE.CEIL, p), base);
-      assert.ok(Math.sign(T - q) === Math.sign(T - p) || q === T || Math.abs(T - q) < 1e-9, 'no overshoot');
-      assert.ok(Math.abs(T - q) <= prevGap + 1e-12, 'gap never grows');
-      prevGap = Math.abs(T - q); p = q;
-      if (t === 7) assert.ok(Math.abs(T - p) <= 0.01 * base, `week 7 gap ${Math.abs(T - p)}`);
-    }
-  }
-  // design worked example 1 (markets.md s.1.1): 2.00 -> 2.15 -> 2.225 -> 2.2625 at buy 1200, sell 1000
-  let p = 2; const seen = [];
-  for (let t = 0; t < 3; t++) { p = nextPrice(p, targetPrice(2, 1200, 1000, PRICE.FLOOR, PRICE.CEIL, p), 2); seen.push(p); }
-  assert.deepEqual(seen.map((x) => +x.toFixed(4)), [2.15, 2.225, 2.2625]);
+test('input shortages use the exact local ceiling, independent of political rationing flags', () => {
+  const world = { dims: { nGoods: 1 }, markets: { base:[10,2], price:[17.49,3.5], band:[1,1] } };
+  assert.equal(goodShortage(world, {}, 0, 0), false);
+  assert.equal(goodShortage(world, {}, 1, 0), true);
+  world.markets.price[1] = 2;
+  assert.equal(goodShortage(world, {}, 1, 0), false);
 });
 
-test('price rule: the edge snap is sticky, not oscillating (target 1.745 x base ends at the ceiling and stays)', () => {
-  const base = 10; let p = base; const tail = [];
-  for (let t = 0; t < 40; t++) { p = nextPrice(p, 1.745 * base, base); if (t >= 30) tail.push(p); }
-  assert.ok(tail.every((x) => x === PRICE.CEIL * base));
-  // and a target just outside the snap zone converges to the target, not the edge
-  p = base; for (let t = 0; t < 60; t++) p = nextPrice(p, 1.735 * base, base);
-  assert.ok(Math.abs(p - 1.735 * base) < 1e-6);
+test('direct price rule: local orders determine the next quote without interpolation or snapping', () => {
+  for (const [buy, sell, expected] of [[120,100,1.15],[100,120,.85],[199,100,1.7425],[200,100,1.75],[100,200,.25],[0,100,.25],[100,0,1.75]]) {
+    const price = nextPrice(12, targetPrice(10, buy, sell), 10);
+    assert.ok(Math.abs(price - 10 * expected) < 1e-10);
+  }
 });
 
 test('clearBook below the ceiling: sum got (buyers) = sum got (sellers) = min(buy, sell), each within its order', () => {
@@ -571,17 +559,8 @@ test('price cap: the price never passes the cap, the band reads the capped ceili
   assert.match(src, /ceilMult: capCeil\(base, HOOKS\.priceCap\(world, s, g\)\)/);   // clearGood: rationing at the cap
 });
 
-// FIXED (owner answer of 16 Dec 2026 to market audit Q4): a market with no buyers and no sellers drifts half-way to base
-test('empty market: no buy and no sell -> the price moves half-way back to base each week (from the ceiling or the floor)', () => {
-  for (const p0 of [10 * PRICE.CEIL, 10 * PRICE.FLOOR]) {
-    let p = p0;
-    for (let t = 0; t < 3; t++) {
-      const want = p + PRICE.STEP * (10 - p);
-      p = nextPrice(p, targetPrice(10, 0, 0, PRICE.FLOOR, PRICE.CEIL, p), 10);
-      assert.ok(Math.abs(p - want) < 1e-12, `${p} vs ${want}`);
-    }
-    assert.ok(Math.abs(p - 10) < Math.abs(p0 - 10) / 4);
-  }
+test('empty market: no buy and no sell resets directly to base', () => {
+  for (const p of [10 * PRICE.CEIL, 10 * PRICE.FLOOR]) assert.equal(nextPrice(p, targetPrice(10, 0, 0), 10), 10);
 });
 
 // Owner answer to the market fix's question 2 (16 Dec 2026, option (b)): the monthly route search keeps an existing route

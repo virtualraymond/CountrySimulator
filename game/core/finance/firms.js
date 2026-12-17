@@ -504,7 +504,8 @@ export function bankrupt(ctx, b) {
   bd.ownerType = buyer.type; bd.ownerNation = n;
   bd.book = price;
   bd.mothballed = false;
-  if (bd.moth !== undefined) delete bd.moth;   // the new owner runs every level (owner answer E: per-level mothballing)
+  if (bd.moth !== undefined) delete bd.moth;
+  delete bd.hold;   // the new owner runs every level (owner answer E: per-level mothballing)
 }
 
 /** abandonSite(ctx, i): an unfinished site is lost: its loan written off; its cash left goes to its owners. Reason 'abandon'. */
@@ -582,7 +583,7 @@ export function scrap(ctx, b) {
   }
   const cap = bd.capacity;
   bd.loanIds = [];
-  bd.closed = true; bd.run = 0; bd.capacity = 0; bd.mothballed = false; if (bd.moth !== undefined) delete bd.moth;
+  bd.closed = true; bd.run = 0; bd.capacity = 0; bd.mothballed = false; if (bd.moth !== undefined) delete bd.moth; delete bd.hold;
   const own = ownerOf(world, bd);
   ctx.reason({
     kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, own.id) },

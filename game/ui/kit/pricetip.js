@@ -8,12 +8,13 @@
 //   flagChip(b, { service })                         band[s,g] +1 -> lid "short" (ceiling); -1 -> pallet "glut" (floor)
 //   comingChip(x, { explain, mark })                 nComing: −1 new good; > mark (3%) -> red ▼ crane "+x% coming"
 //   vsBase(price, base, { explain })                 price ÷ base as a coloured signed % with arrow (green cheap / red dear)
-//   baseGauge(price, base)                           small "barrel" gauge: 0.5× .. 2× of base (log), base tick, marker
+//   baseGauge(price, base)                           small "barrel" gauge: 0.25× .. 1.75× of base, base tick, marker
 //   openLink(screen, args, html, { title })          a name that opens that thing's panel (app.js [data-open]; Back works)
 //   goodLink / stateLink / buildingLink              the same for a good (Market panel), a state, a building
 //   KIT_CSS                                          styles for vsBase / baseGauge / balanceBar (screens inject it)
 //   goodName(tables, gid) / stateName(tables, sid)   static labels (R1)
 
+import { CEILING, isShortage } from '../../core/market/shortage.js';
 import { esc } from './html.js';
 import { icon } from './icons.js';
 import { value, chip } from './chips.js';
@@ -25,12 +26,13 @@ export const DEMAND_GROWTH = 0.03;
 export const priceId = (sid, gid) => `price:${sid}:${gid}`;
 export const spriceId = (sid, kid) => `sprice:${sid}:${kid}`;
 
-/** weekMove(price, last) -> the week's change, coloured by direction (dearer: --px-high, cheaper: --px-low) with ▲ / ▼. */
+/** weekMove(price, last) -> the week's change with ▲ / ▼ in the neutral price colour (bible s.0.1: price movements are
+ *  neutral-coloured with an arrow; only the band word is coloured. Night 3: it was dearer --px-high, cheaper --px-low). */
 export function weekMove(price, last) {
   const m = move(price, last);
   if (m.ratio == null) return `<span class="dl tn tn-neutral">${DASH}</span>`;
   if (m.arrow === '±') return `<span class="dl tn tn-neutral"><b class="ar">±</b>0</span>`;
-  return `<span class="dl ${m.ratio > 0 ? 'px-high' : 'px-low'}" title="change since last week"><b class="ar">${esc(m.arrow)}</b>${esc(m.text)}</span>`;
+  return `<span class="dl px-normal" title="change since last week"><b class="ar">${esc(m.arrow)}</b>${esc(m.text)}<small class="per"> wk</small></span>`;   // night 3: say the period (next to the "yr" move it was unlabelled)
 }
 
 /** priceCell(price, last, { explain }) -> price with the coin icon and its Explain id, then the week's change. */
@@ -45,16 +47,20 @@ const baseTone = (r) => (r < 0.75 ? 'cheap' : r < 0.99 ? 'low' : r <= 1.01 ? 'no
 export function vsBase(price, base, { explain = null, title = 'against the base price' } = {}) {
   if (!ok(price) || !ok(base) || base <= 0) return '';
   const r = price / base, k = baseTone(r), d = r - 1;
-  const txt = k === 'normal' ? '±0%' : `${d > 0 ? '+' : '−'}${pct(Math.abs(d))}`;
+  // A rounded near-ceiling price must not look like an active shortage.
+  const delta = pct(Math.abs(d));
+  const near = d > 0 && !isShortage(price, base) && delta === pct(CEILING - 1);
+  const txt = k === 'normal' ? '±0%' : `${near ? '<' : ''}${d > 0 ? '+' : '−'}${delta}`;
   const ar = k === 'normal' ? '·' : d > 0 ? ARROW.up : ARROW.down;
-  return `<span class="vb px-${k}" title="${esc(title)}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''}><b class="ar">${ar}</b>${esc(txt)}</span>`;
+  // night 3, bible s.0.1: a price band colour comes with its band word (cheap, low, high, dear), not the arrow alone
+  const word = k === 'normal' ? '' : `<small class="vb-w"> ${k}</small>`;
+  return `<span class="vb px-${k}" title="${esc(title)}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''}><b class="ar">${ar}</b>${esc(txt)}${word}</span>`;
 }
 
-/** baseGauge(price, base) -> a small barrel gauge: log scale 0.5× .. 2× of base, centre tick = base, filled to the price. */
+/** baseGauge(price, base) -> a small barrel gauge: linear scale 0.25× .. 1.75× of base, centre tick = base, filled to the price. */
 export function baseGauge(price, base, { width = 70 } = {}) {
   if (!ok(price) || !ok(base) || base <= 0) return '';
-  const r = Math.max(0.5, Math.min(2, price / base));
-  const x = (Math.log2(r) + 1) / 2 * 100;   // 0.5 -> 0, 1 -> 50, 2 -> 100
+  const x = Math.max(0, Math.min(100, 50 + 50 * (price / base - 1) / (CEILING - 1)));
   const k = baseTone(price / base);
   const lo = Math.min(50, x), w = Math.abs(x - 50);
   return `<span class="bg-g" style="width:${width}px" role="img" aria-label="price ${esc(pct(price / base))} of base"><i class="bg-f bgf-${k}" style="left:${lo.toFixed(1)}%;width:${w.toFixed(1)}%"></i><s></s><b style="left:${x.toFixed(1)}%"></b></span>`;

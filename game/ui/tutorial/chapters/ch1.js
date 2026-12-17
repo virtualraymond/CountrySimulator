@@ -9,7 +9,7 @@ export default {
   id: 1, title: 'Feed your people', needs: [], skips: 1,
   steps: [
     { id: 'overlay', showMe: '#nav [data-open="map"]', tick: on('overlay', (p) => p.id === 'prices' && p.good === 'grain'),
-      card: (c) => `Bread is dear in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices overlay and choose grain to see where it is cheap and where it is dear.` },
+      card: (c) => `Bread is dear in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices map mode and choose grain to see where it is cheap and where it is dear.` },
     { id: 'tip', tick: on('tip', (p) => p.explainId === ID),
       card: 'Run one week (Play, then Pause), then hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
     { id: 'pin', tick: on('pin', (p) => p.explainId === ID),
@@ -20,9 +20,11 @@ export default {
     // (no screen issues nudge or state_build yet). Under a Mixed or Planned economy two state_build farms also tick.
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'farm'), count(command('state_build', (a) => a.type === 'farm'), 2)),
       act: [{ label: 'Subsidise farms (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'farm', rate: 0.05 } }) }],
-      card: 'Feed Jorosum from home. Under your Market economy the state may build only railways, ports, canals and public buildings: farms are built by your owners when farming pays. Subsidise farms with the button below (the treasury pays 5% of every farm\'s sales), so owners build more of them where grain is dear.' },
+      card: 'Feed Jorosum from home. Under Laissez-Faire the state may build only railways, ports, canals and public buildings: farms are built by your owners when farming pays. Subsidise farms with the button below (the treasury pays 5% of every farm\'s sales), so owners build more of them where grain is dear.' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),
       card: 'In the drawer, follow the freight link from the price to its route: the breadcrumb shows where you came from.' },
+    // night 3, bible s.20: every chapter ends with a Why? trail (Next skips it)
+    { id: 'whytrail', next: true, tick: on('why'), card: "Last, the Why? trail. Press Why? on any alert (or on Jorosum's turmoil from the map) and read the chain back to what started it: every crisis walks back in five steps or fewer." },
   ],
   success: {
     check: () => true,
@@ -32,7 +34,7 @@ export default {
     ],
   },
   learned: [
-    'The Prices overlay compares every state with the median price of the good.',
+    'The Prices map mode compares every state with the median price of the good.',
     'A price tooltip is a ledger whose lines add up to the price exactly.',
     "Imported goods carry freight, the traders' margin and any gap above the landed cost.",
   ],

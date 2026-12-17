@@ -55,11 +55,18 @@ test('U3: V cycles inside the group and skips locked overlays; Shift+V goes to t
   const locked = lockedSet();
   assert.equal(cycle('prices', 'next', locked), 'freight');
   assert.equal(cycle('flows', 'next', locked), 'prices', 'wraps inside the market group');
-  assert.equal(cycle('political', 'next', locked), 'political', 'relations and orbits are locked: stays');
+  assert.equal(cycle('political', 'next', locked), 'relations', 'relations has data (17 Dec)');
+  assert.equal(cycle('relations', 'next', locked), 'orbits', 'orbits has data (17 Dec night)');
+  assert.equal(cycle('orbits', 'next', locked), 'political', 'wraps inside the nation group');
   assert.equal(cycle('terrain', 'next', locked), 'resources');
-  assert.equal(cycle('resources', 'next', locked), 'terrain', 'weather (P8) skipped');
+  assert.equal(cycle('resources', 'next', locked), 'weather', 'weather has data (17 Dec night)');
   assert.equal(cycle('political', 'group', locked), 'terrain');
-  assert.equal(cycle('railways', 'group', locked), 'political', 'people and politics are all locked: wraps to nation');
+  assert.equal(cycle('railways', 'group', locked), 'living', 'priority 6: the people group opens on living standards');
+  assert.equal(cycle('living', 'next', locked), 'wages');
+  assert.equal(cycle('jobless', 'next', locked), 'workers', 'workers has data (17 Dec night)');
+  assert.equal(cycle('cottagers', 'next', locked), 'migration', 'migration has data (17 Dec)');
+  assert.equal(cycle('migration', 'next', locked), 'health', 'health has data (17 Dec night)');
+  assert.equal(cycle('unrest', 'next', locked), 'unrest', 'one lens in the politics group');
   assert.equal(cycle('railways', 'group', new Set()), 'living', 'with every phase built the people group opens');
   for (const o of OVERLAY_MENU) assert.ok(!locked.has(cycle(o.id, 'next', locked)) || locked.has(o.id));
 });
@@ -92,6 +99,8 @@ test('U3 T2: every overlay with data has a compare line and a legend naming ever
     const html = legendHtml(r, { nationColour: ready.static.nationColour });
     assert.ok(!BAD.test(text(html)), `${o.id}: legend text clean`);
     if (o.phase) { assert.ok(r.locked && /lock/.test(html), `${o.id}: locked until ${o.phase}`); continue; }
+    // a system this map runs without (test5: no weather) locks the lens with a note, like confidence without finance
+    if (r.locked) { assert.ok(r.note && /lock/.test(html), `${o.id}: locked with a note`); continue; }
     assert.ok(r.compare && r.compare.length > 5, `${o.id}: compare line`);
     assert.match(html, /lg-cmp/);
     const named = new Set(legendEntries(r).map((e) => e.band));
@@ -142,7 +151,7 @@ test('U2 T1: missing phases show "—" + lock "not yet"; present ones carry unit
   assert.equal(m.food.fed, 0.78); assert.equal(m.food.state, 's1');
   const html = topbarHtml(m);
   assert.ok(!BAD.test(text(html)));
-  for (const ex of ['balance:n0', 'conf:n0', 'voice:n0', 'rp:n0', 'standing:n0', 'jobless:n0', 'fed:s1']) assert.match(html, new RegExp(`data-explain="${ex}"`));
+  for (const ex of ['balance:n0', 'conf:n0', 'voice:n0:[a-z_]+', 'rp:n0', 'standing:n0', 'jobless:n0', 'fed:s1']) assert.match(html, new RegExp(`data-explain="${ex}"`));
   assert.match(html, /tn tn-neg[^>]*><b class="ar">▼<\/b>−£25/, 'weekly change: neg with ▼ and −');
   assert.match(html, /shovel-rail/, 'works badge');
   assert.match(html, /famine/, 'fed under 0.8: famine word + warning');

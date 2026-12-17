@@ -94,9 +94,11 @@ test('U12 runner: ch1 ticks on bus events, build step ticks on its card command 
   await h.handle({ type: IN.STEP, weeks: 2 });
   for (const m of out.filter((x) => x.type === OUT.SNAPSHOT)) store.snapshot(m);
   run.feed({ type: 'crumb', payload: { length: 2, last: 'route:x' } });
+  assert.equal(run.stepDef.id, 'whytrail', 'night 3: every chapter ends with a Why? trail (bible s.20)');
+  run.feed({ type: 'why', payload: { ref: 'alert:famine' } });
   assert.equal(run.done, true);
   assert.equal(run.success, true);
-  assert.deepEqual(run.history.map((x) => x.how), ['done', 'done', 'done', 'done', 'done']);
+  assert.deepEqual(run.history.map((x) => x.how), ['done', 'done', 'done', 'done', 'done', 'done']);
   const t = run.table();
   assert.equal(t.length, 2);
   assert.equal(t[0].label, 'Grain price in Jorosum');   // test5 has no Jorosum: the value is absent, the card shows "—"
@@ -118,8 +120,9 @@ test('U12 runner: weeks() and snapshot predicates (ch4 waits six weeks); needs l
     run.feed(null);
   }
   assert.equal(run.stepDef.id, 'pin', 'six weeks passed');
-  const missing = needsMet({ needs: ['p4', 'p5', 'p7'] }, store.snap, { ai: false });
-  assert.ok(missing.includes(NEEDS.p7.label), 'p7 locked until rival records are seen');
+  const missing = needsMet({ needs: ['p4', 'p5', 'p7'] }, { ...store.snap, cont: { ...store.snap.cont, aiOn: 0 } }, { ai: false });
+  assert.ok(missing.includes(NEEDS.p7.label), 'p7 locked with no rival records and no AI running');
+  assert.deepEqual(needsMet({ needs: ['p7'] }, { cont: { aiOn: 1 } }, { ai: false }), [], 'night 3: a running AI opens p7 at week 0');
   assert.deepEqual(needsMet({ needs: ['p7'] }, store.snap, { ai: true }), []);
   assert.equal(needsMet({ needs: ['p4'] }, store.snap).length, store.snap.arrays.pWage === undefined ? 1 : 0);
 });
@@ -137,7 +140,9 @@ test('U12 worlds: make-tutorials writes week-0 Aurelith envelopes for cascoren w
     assert.equal(w.setup.player, cas, 'progress_setup ran: player = cascoren');
     assert.equal(w.setup.difficulty, 0, 'tutorials are Gentle');
     const s = tables.states.index.get('jorosum'), nG = w.dims.nGoods;
-    if (n === 1) assert.equal(w.stocks.qty[s * nG + tables.goods.index.get('grain')], 0, 'ch1: no grain in Jorosum');
+    // ch1: no grain for sale in Jorosum (goods traders bought and are waiting to ship, route.waiting, stay in the stock)
+    const gr = tables.goods.index.get('grain'), waitG = w.trade.routes.reduce((a, r) => a + (r.src === s && r.good === gr ? r.waiting : 0), 0);
+    if (n === 1) assert.ok(Math.abs(w.stocks.qty[s * nG + gr] - waitG) < 1e-9, 'ch1: no grain in Jorosum');
     if (n === 3) assert.ok(w.buildings.some((b) => b.id === 'jorosum:steelworks'), 'ch3: steelworks');
     if (n === 9) assert.equal(w.banks.conf[cas], 30, 'ch9: confidence 30');
   }

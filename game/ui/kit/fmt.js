@@ -21,6 +21,7 @@ export function dpOf(kind, v) {
   if (kind === 'money') return a < 10 ? 2 : 0;
   if (kind === 'pct') return a * 100 < 10 ? 1 : 0;
   if (kind === 'score') return 0;   // 0-100 scores (verdict measures): whole numbers at every size
+  if (kind === 'permille') return 1;   // night 3: per 1,000 people a year (Population rates, explain vital)
   return a < 10 ? 2 : 0;
 }
 
@@ -37,21 +38,28 @@ export function money(v) {
   const a = Math.abs(v), s = v < 0 ? MINUS : '';
   if (a >= 1e6) return `${s}£${fixed(a / 1e6, a < 1e7 ? 1 : 0)}M`;
   if (a >= 1e3) return `${s}£${fixed(a / 1e3, a < 1e4 ? 1 : 0)}k`;
-  return `${s}£${fixed(a, dpOf('money', a))}`;
+  const body = fixed(a, dpOf('money', a));
+  return `${/[1-9]/.test(body) ? s : ''}£${body}`;   // night 3: no "−£0.00" for a loss that rounds to nothing
 }
 
 /** pct(v) -> share as a percentage ('7.5%', '42%'). */
 export function pct(v) {
   if (!ok(v)) return DASH;
   const a = Math.abs(v), s = v < 0 ? MINUS : '';
-  return `${s}${fixed(a * 100, dpOf('pct', a))}%`;
+  const body = fixed(a * 100, dpOf('pct', a));
+  if (!/[1-9]/.test(body)) return '0%';   // night 3: "angry 0.0%" beside "pleased 47%"
+  return `${s}${body}%`;   // night 3: no "−0.0%"
 }
 
 /** num(v, dp) -> '1,234' / '3.25'. */
 export function num(v, dp = null) {
   if (!ok(v)) return DASH;
-  const a = Math.abs(v), s = v < 0 ? MINUS : '';
-  return `${s}${fixed(a, dp ?? (a < 10 && a !== Math.trunc(a) ? 2 : 0))}`;
+  const a = Math.abs(v), body = fixed(a, dp ?? (a < 10 && a !== Math.trunc(a) ? 2 : 0));
+  // night 3: a tiny negative (a stock of −0.00004) printed "−0.00"; no sign when it rounds to zero
+  const s = v < 0 && /[1-9]/.test(body) ? MINUS : '';
+  // night 3: a real but small flow (Gold imports 0.003 a week) read "0.00", the same as none; float noise stays 0.00
+  if (dp == null && v > 0 && a >= 5e-4 && !/[1-9]/.test(body)) return '<0.01';
+  return `${s}${body}`;
 }
 
 /** qty(v) -> goods quantity (same as num). */
@@ -68,7 +76,8 @@ export function signed(fmtFn, v) {
 /** move(now, before, upIsGood?) -> { arrow, text, tone, ratio } (signed % change). */
 export function move(now, before, upIsGood = null) {
   if (!ok(now) || !ok(before) || before === 0) return { arrow: '', text: DASH, tone: 'neutral', ratio: null };
-  const r = now / before - 1;
+  // night 3: against a negative base (an overdraft) now / before - 1 flips the sign: −£6.70k after −£6.69k read "▲ +0.1%"
+  const r = (now - before) / Math.abs(before);
   const shown = pct(Math.abs(r));
   if (shown === pct(0)) return { arrow: '±', text: '±0', tone: 'neutral', ratio: r };
   const up = r > 0;
@@ -91,7 +100,7 @@ export function band(r) {
   return { k: b.k, word: b.word, arrow: b.arrow, cls: `px-${b.k}` };
 }
 
-const FMT = { money, pct, qty: num, score: (v) => num(v, 0), ratio: (v) => num(v, 2), weeks: (v) => (ok(v) ? `${num(v, 0)} wk` : DASH), word: (v) => (v == null ? DASH : String(v)) };
+const FMT = { permille: (v) => (ok(v) ? `${num(v, 1)}‰` : DASH), money, pct, qty: num, heads: (v) => kHeads(v), score: (v) => num(v, 0), ratio: (v) => num(v, 2), weeks: (v) => (ok(v) ? `${num(v, 0)} wk` : DASH), word: (v) => (v == null ? DASH : String(v)) };
 export const fmtOf = (unit) => FMT[unit] ?? num;
 
 /**
@@ -105,15 +114,20 @@ export function displayLines(lines, total, unit = 'money') {
   const dp = unit === 'pct' ? dpOf('pct', total) + 2 : dpOf(unit, total);
   const k = 10 ** dp;
   const unitsOf = (v) => Math.round(v * k);
+  // night 3: a line rounded to whole pounds was printed by money() with two decimals ("£6.00" for £5.69, "+£0.00" for
+  // £0.30 of sales), which read as exact; at whole-unit precision print whole units ("£6", "£0")
+  // night 3: the same for heads ("−6.0k" for 5.54k moved out, "rounding +1.0k", in a 184k migration ledger)
+  const t = (v) => (dp === 0 && (unit === 'money' || unit === 'qty' || unit === 'heads') && Math.abs(v) < 1e3
+    ? `${unit === 'money' ? '£' : ''}${Math.round(Math.abs(v))}${unit === 'heads' && Math.round(Math.abs(v)) ? 'k' : ''}` : f(Math.abs(v)));
   const shownTotal = unitsOf(total);
   let sum = 0;
   const parts = lines.map((l) => {
     const u = unitsOf(l.value) * (l.sign ?? 1);
     sum += u;
-    return { ...l, shown: u / k, text: f(Math.abs(u / k)) };
+    return { ...l, shown: u / k, text: t(u / k) };
   });
   const diff = shownTotal - sum;
-  const rounding = diff !== 0 ? { key: 'rounding', label: 'rounding', value: diff / k, sign: Math.sign(diff), text: f(Math.abs(diff / k)) } : null;
+  const rounding = diff !== 0 ? { key: 'rounding', label: 'rounding', value: diff / k, sign: Math.sign(diff), text: t(diff / k) } : null;
   return { parts, rounding, totalText: f(shownTotal / k) };
 }
 
@@ -134,3 +148,13 @@ export function dateText(d) {
 
 /** clean(text) -> text with any NaN / undefined / Infinity / null words replaced by '—' (last guard, R8). */
 export const clean = (s) => String(s).replace(/\b(NaN|undefined|Infinity|null)\b/g, DASH);
+
+/** kHeads(v) -> a head count held in thousands, with its unit: 11 -> "11k", 1676 -> "1.68M", 0.4 -> "400" (night 3:
+ * the top bar showed "1,676" people and "11 jobless" with no unit, for 1.68 million and 11,000). */
+export function kHeads(v) {
+  if (!ok(v)) return '—';
+  const a = Math.abs(v);
+  if (a >= 1000) return `${num(v / 1000, a >= 10000 ? 1 : 2)}M`;
+  if (a >= 1) return `${num(v, a < 10 ? 1 : 0)}k`;
+  return num(Math.round(v * 1000), 0);
+}

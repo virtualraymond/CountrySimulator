@@ -299,6 +299,19 @@ export const COMMANDS = {
     F.works[n] = a.on ? 1 : 0;
     if (a.level !== undefined) F.level[n * N_LINE + LINE.WORKS] = a.level;
   },
+  /**
+   * set_auto_budget { on } (bible s.9.1, 17 Dec 2026 night): the player's optional auto-budget. While on, the AI Treasury
+   * desk runs this nation's budget each week by the same fiscal rule as an AI nation (cash band orders on taxes, lines
+   * and repayment, the 7% / 5.5% works trigger), through commands, without tariff campaigns, loans abroad or card
+   * answers (ai/index.js runAiStage, AUTO_BUDGET_DESKS). world.ai.autoBudget is made on first use (old saves: none).
+   */
+  set_auto_budget(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const ai = ctx.world.ai;
+    if (!ai) return reject(ctx, cmd, 'no_ai');
+    if (!ai.autoBudget) { if (!cmd.args?.on) return; ai.autoBudget = new Uint8Array(ctx.world.dims.nNations); }
+    ai.autoBudget[n] = cmd.args?.on ? 1 : 0;
+  },
   /** set_repay { pace, keep? }: pace 0-0.03 of the debt a month (range); keep = weeks of spending held back (13). */
   set_repay(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

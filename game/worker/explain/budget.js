@@ -18,7 +18,7 @@ import { dialsOf } from '../../core/ai/personality.js';
 import { cashBand, bandState, BAND_IDS } from '../../core/ai/score.js';
 
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
-const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
+export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
   infra: 'Infrastructure', state_works: 'State works', relief: 'Poor relief', works: 'Works programme', interest: 'Interest on bonds',
   repay: 'Debt repayment' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',
@@ -52,7 +52,18 @@ function balance(env, args, id) {
   }
   const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('treasury', 'Cash in the treasury now', 'treasury', w.nations.treasury[n], { unit: 'money' })];
-  return { id, title: `This week's budget: ${nid(t, n)}`, icon: 'treasury', unit: 'money', value: v, sum: true,
+  // night 3: the treasury also pays out off the budget lines (finding for Raymond): food-guarantee losses
+  // (core/trade/traders.js, pay TREASURY -> TRADER, no bookSpend) and export subsidies (tariffs.paySubsidy, booked only in
+  // nations.subsidyWeek). flows.treasuryOut counts every treasury payment, so its excess over the booked lines is that.
+  let booked = 0;
+  for (let l = 0; l < N_LINE; l++) booked += sw[n * N_LINE + l];
+  const off = (w.flows.treasuryOut?.[n] ?? 0) - booked, subs = w.nations.subsidyWeek?.[n] ?? 0;
+  if (off > 0.005) {
+    extra.push(info('off_lines', 'Also paid this week, not on a budget line', 'warning', -off, { unit: 'money' }));
+    if (subs > 0.005) extra.push(info('off_subsidy', '… of which export subsidies', 'coin', -subs, { unit: 'money' }));
+    if (off - subs > 0.005) extra.push(info('off_guarantee', '… of which food guarantees and other', 'grain', -(off - subs), { unit: 'money' }));
+  }
+  return { id, title: `This week's budget: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'treasury', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, spark: { field: 'treasury', axis: 'N', index: n },
     hint: v < 0 ? 'Deficit: bonds are sold to cover a treasury that runs short.' : v > 0 ? 'Surplus: the treasury grows.' : undefined,
     links: [`cashband:${nid(t, n)}`, `debt:${nid(t, n)}`] };
@@ -75,7 +86,7 @@ function cashband(env, args, id) {
     info('hi', 'Band high: 26 weeks × factor', 'treasury', hi, { unit: 'money' })];
   const rec = env.hist?.reasons({ kinds: ['ai'], actor: { id: nid(t, n) }, acts: ['band', 'freeze'], limit: 1 })?.[0];
   if (rec) lines.push(info('last', `Treasury desk, wk ${rec.week}: band ${rec.target?.id ?? '?'}`, 'scroll', rec.amount ?? null, { unit: 'money' }));
-  return { id, title: `Treasury: ${nid(t, n)}`, icon: 'treasury', unit: 'money', value: cash, sum: false, lines,
+  return { id, title: `Treasury: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'treasury', unit: 'money', value: cash, sum: false, lines,
     bandBar: { lo, hi, at: cash }, spark: { field: 'treasury', axis: 'N', index: n },
     hint: st === 'short' || st === 'freeze' ? 'Below the band: spending is held back and bonds are sold.' : st === 'over' || st === 'surplus' ? 'Above the band: room to repay debt or cut taxes.' : 'Inside the band.',
     links: [`balance:${nid(t, n)}`, `debt:${nid(t, n)}`] };
@@ -100,7 +111,7 @@ function taxrate(env, args, id) {
   lines.push(info('eff', 'Collected share of what is due (offices, ramp)', 'gauge', effNation(w, n, k), { unit: 'pct' }));
   const paid = F.revTotal[n * N_TAX_SLOTS + k], due = F.baseTotal[n * N_TAX_SLOTS + k];
   lines.push(info('paid', 'Paid since the start', 'coin', paid, { unit: 'money' }), info('due', 'Due since the start', 'scroll', due, { unit: 'money' }));
-  return { id, title: `${TAX_LABEL[tid]}: ${nid(t, n)}`, icon: 'tax', unit: 'money', value: v, sum: false, lines,
+  return { id, title: `${TAX_LABEL[tid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'tax', unit: 'money', value: v, sum: false, lines,
     hint: k === TAX.LAND || k === TAX.PROFIT ? 'Paid at month ends on the month\'s profit.' : 'Uncollected tax stays with the taxpayer.',
     links: [`balance:${nid(t, n)}`] };
 }
@@ -119,7 +130,7 @@ function spend(env, args, id) {
   const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Farmhand wage × the jobless.'
     : l === LINE.INTEREST ? 'Coupons due on bonds: fixed (skipping them is default).'
       : l <= LINE.HEALTH ? 'Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.' : undefined;
-  return { id, title: `${LINE_LABEL[lid]}: ${nid(t, n)}`, icon: LINE_ICON[lid], unit: 'money', value: v, sum: false, lines, hint,
+  return { id, title: `${LINE_LABEL[lid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: LINE_ICON[lid], unit: 'money', value: v, sum: false, lines, hint,
     links: [`balance:${nid(t, n)}`, ...(l === LINE.WORKS ? [`works:${nid(t, n)}`] : []), ...(l >= LINE.INTEREST ? [`debt:${nid(t, n)}`] : [])] };
 }
 
@@ -141,7 +152,7 @@ function works(env, args, id) {
     info('live', `Crews at work on ${sites} sites`, 'crane', live, { unit: 'qty' }),
     info('issued', 'Works bonds sold since the start', 'scroll', F.worksIssued[n], { unit: 'money' }),
     info('paid', 'Paid to works sites since the start', 'coin', F.worksPaid[n], { unit: 'money' })];
-  return { id, title: `Works programme: ${nid(t, n)}`, icon: 'shovel-rail', unit: 'money', value: v, sum: false, lines,
+  return { id, title: `Works programme: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'shovel-rail', unit: 'money', value: v, sum: false, lines,
     hint: 'Paid at month ends from 20-year bonds; crews are hired from the jobless.', links: [`jobless:${nid(t, n)}`, `balance:${nid(t, n)}`] };
 }
 

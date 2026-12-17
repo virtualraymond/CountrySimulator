@@ -397,7 +397,7 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
 export function capacityStep(world, tables, LP, bs, room, cost, hA, moves, dec) {
   const by = new Map(), bySt = new Map(), mothST = new Set();
   world.buildings.forEach((bd, b) => {
-    if (moves(bd) && !bd.closed && mothCap(bd) > 0) mothST.add(`${bd.state}|${bd.type}`);
+    if (moves(bd) && !bd.closed && !bd.hold && mothCap(bd) > 0) mothST.add(`${bd.state}|${bd.type}`);
     const K = openCap(bd);
     if (!moves(bd) || !(K > 0) || !(bs.n13[b] > 0)) return;
     const c = cost(bd.type, bd.state);
@@ -472,7 +472,7 @@ export function reopenStep(world, tables, bs, retNT, cost, Mo, hA, moves, dec) {
   };
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (!moves(bd) || bd.closed || !(mothCap(bd) > 0)) continue;
+    if (!moves(bd) || bd.closed || bd.hold || !(mothCap(bd) > 0)) continue;
     const s = bd.state, n = world.states.nation[s];
     const r = retNT.get(`${n}|${bd.type}`) ?? estimate(bd);
     if (!(r >= hA)) continue;
@@ -1062,15 +1062,13 @@ export function freeze(run) {
   const topUp = topUpPools(ctx);
   const nS = world.dims.nStates, nG = world.dims.nGoods, nN = world.dims.nNations, LP = run.LP, nP = LP.nP;
   const sid = (s) => tables.states.rows[s].id, gid = (g) => tables.goods.rows[g].id, nid = (n) => tables.nations.rows[n].id;
-  // (1) trader goods: held + route waiting (in the source stock) + land lots landing at their destination
+  // (1) trader goods: only what traders hold for sale (trade.held). The freight pipeline stays a pipeline: each route's
+  // waiting goes into its startFlows row (waiting) and every lot in transit into startLots (below), so the game does not
+  // offer weeks of pipeline for sale in week 1 (the old fold put them all in traderHeld: tools opened at 0.46 x base).
   const tHeld = new Float64Array(nN * nS * nG);
   tHeld.set(world.trade.held);
-  for (const r of world.trade.routes) if (r.waiting > 0 && !isRegionEnd(r.src)) tHeld[(r.nation * nS + r.src) * nG + r.good] += r.waiting;
-  let landed = 0, abroad = 0;
-  for (const lot of world.trade.lots) {
-    if (isRegionEnd(lot.dst)) { abroad += lot.qty; continue; }  // bound overseas: not part of the start (reported)
-    tHeld[(lot.nation * nS + lot.dst) * nG + lot.good] += lot.qty; landed += lot.qty;
-  }
+  let landed = 0, abroad = 0;     // units kept in transit: heading for a state / heading overseas (reported)
+  for (const lot of world.trade.lots) { if (isRegionEnd(lot.dst)) abroad += lot.qty; else landed += lot.qty; }
   // (2) loan rebase (P8 s.6.5)
   const D = cashTotals(world), isPublic = (bd) => isPublicType(tables, bd.type);
   const wB = world.buildings.map((bd, b) => (!bd.plot && !isPublic(bd) ? bd.capacity * Math.max(0, profit52[b]) : 0));
@@ -1116,6 +1114,10 @@ export function freeze(run) {
   const startMarkets = [], m = world.markets;
   for (let s = 0; s < nS; s++) for (let g = 0; g < nG; g++) {
     const i = s * nG + g, row = { id: `${sid(s)}:${gid(g)}`, price: sig(m.price[i]), lastPrice: sig(m.lastPrice[i]) };
+    // the last week's order book (supply, demand, own buyers, fill rates): week 0's trade plan (traders.planTarget) and
+    // every other reader of last week's market see stage A's market, not an empty one (no first-week target collapse)
+    for (const k of ['supply', 'demand', 'buyLocal']) if (m[k]?.[i] > 0) row[k] = sig(m[k][i]);
+    for (const k of ['fill', 'hhFill']) if (m[k] && m[k][i] < 1) row[k] = sig(m[k][i]);
     if (world.stocks.store[i] > 0) row.store = sig(world.stocks.store[i]);
     const th = {};
     for (let n = 0; n < nN; n++) { const q = tHeld[(n * nS + s) * nG + g]; if (q > 0) th[nid(n)] = sig(q); }
@@ -1155,11 +1157,27 @@ export function freeze(run) {
   const flows = new Map();
   const endId = (x) => (isRegionEnd(x) ? tables.overseas_regions.rows[regionOf(x)].id : sid(x));
   for (const r of world.trade.routes) {
-    if (!(r.flow > 0)) continue;
+    const wait = r.waiting > 0 && !isRegionEnd(r.src) ? r.waiting : 0;   // bought at the source, waiting for freight
+    if (!(r.flow > 0) && !(wait > 0)) continue;
     const id = `${endId(r.src)}>${endId(r.dst)}:${gid(r.good)}`;
-    flows.set(id, (flows.get(id) ?? 0) + r.flow);
+    const f = flows.get(id) ?? { q: 0, wait: 0 };
+    f.q += r.flow > 0 ? r.flow : 0; f.wait += wait;
+    flows.set(id, f);
   }
-  const startFlows = [...flows].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([id, q]) => ({ id, qtyWeek: sig(q) }));
+  const startFlows = [...flows].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([id, f]) => ({ id, qtyWeek: sig(f.q), ...(f.wait > 0 ? { waiting: sig(f.wait) } : {}) }));
+  // lots in transit (overseas-bound ones too), aggregated by route, nation and weeks left (unitCost: quantity-weighted)
+  const lotAgg = new Map();
+  for (const lot of world.trade.lots) {
+    if (!(lot.qty > 0)) continue;
+    const route = `${endId(lot.src)}>${endId(lot.dst)}:${gid(lot.good)}`, weeksLeft = Math.max(0, lot.arrive - world.week);   // 0: lands in the game's first week
+    const id = `${route}|${nid(lot.nation)}|${weeksLeft}`;
+    const a = lotAgg.get(id) ?? { id, route, nation: nid(lot.nation), qty: 0, weeksLeft, cost: 0 };
+    a.qty += lot.qty; a.cost += lot.qty * (lot.unitCost ?? 0);
+    lotAgg.set(id, a);
+  }
+  const startLots = [...lotAgg.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((a) => ({ id: a.id, route: a.route, nation: a.nation, qty: sig(a.qty), weeksLeft: a.weeksLeft, unitCost: sig(a.cost / a.qty) }));
   const o = world.continent.overseas, startOverseas = [];
   tables.overseas_regions.rows.forEach((reg, R) => {
     startOverseas.push({ id: reg.id, purse: sig(o.purse[R]), normalPurse: sig(o.normalPurse[R]) });
@@ -1174,7 +1192,7 @@ export function freeze(run) {
     converged: run.converged, hurdle: sig(run.hA) }];
   const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
     transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
-  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, poolTopUp };
+  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, poolTopUp };
 }
 
 /**
@@ -1268,6 +1286,13 @@ export function reloadCheck(tables, frozen) {
   frozen.startStates.forEach((r, s) => {
     if (!!w.households.rural[s] !== r.rural || !close(w.labour.plotP0[s], r.plotP0)) out.push(`state ${r.id}: rural / plot land`);
   });
+  // the freight pipeline loads as written: route waiting and lots in transit (startLots), goods only
+  const wantWait = (frozen.startFlows ?? []).reduce((a, r) => a + (r.waiting ?? 0), 0), haveWait = w.trade.routes.reduce((a, r) => a + r.waiting, 0)
+    // a waiting row whose route is not seeded (flow 0 at the freeze) loads as trader stock at its source (seedPipeline)
+    + w.trade.held.reduce((a, q) => a + q, 0) - (frozen.startMarkets ?? []).reduce((a, r) => a + Object.values(r.traderHeld ?? {}).reduce((x, q) => x + q, 0), 0);
+  if (!close(wantWait, haveWait)) out.push(`trade: route waiting ${haveWait} (wrote ${wantWait})`);
+  const wantLots = (frozen.startLots ?? []).reduce((a, r) => a + r.qty, 0), haveLots = w.trade.lots.reduce((a, l) => a + l.qty, 0);
+  if (!close(wantLots, haveLots)) out.push(`trade: lots in transit ${haveLots} (wrote ${wantLots})`);
   bonds.init(w, tables);                                       // the start debt is loaded by the bond book (finance on)
   frozen.startNations.forEach((r, n) => {
     if (!close(w.nations.ownersCash[n], r.ownersCash) || !close(w.nations.treasury[n], r.treasury) || !close(w.trade.cash[n], r.traderCash)) out.push(`nation ${r.id}: cash`);
@@ -1582,7 +1607,7 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
   }
   if (run.lines.length) L.push(`New lines opened in stage A: ${run.lines.length} (last: ${run.lines.slice(-8).map((x) => `${x.state}:${x.type} y${Math.floor(x.week / 52) + 1}`).join(', ')}).`, '');
   if (fr) {
-    L.push('## Freeze', '', `Lots landed as trader stock: ${fr.landed.toFixed(1)} units; lots bound overseas left out: ${fr.abroad.toFixed(1)} units.`, '');
+    L.push('## Freeze', '', `Pipeline kept (startFlows waiting, startLots): ${fr.landed.toFixed(1)} units in lots bound for a state; ${fr.abroad.toFixed(1)} units in lots bound overseas.`, '');
     const hl = Object.entries(fr.holes ?? {});
     L.push(`Negative treasuries written as start bond debt (owner answer Q-C; treasury 0, a 10-year owners-held bond at the nation's rate; the start holds this much more money than stage A's end): ${hl.length ? hl.map(([id, x]) => `${id} ${x.amount.toFixed(0)} at ${(100 * x.rate).toFixed(2)}%`).join(', ') : 'none'}.`, '');
     if (fr.poolTopUp) {

@@ -100,7 +100,7 @@ export function staffOutlook(world, tables, b) {
   return out(n.E < n.need - 1e-9 ? 'hiring' : 'staffed');
 }
 
-const bName = (bd) => bd.id;
+const bName = (bd, t = null) => (t ? `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}` : bd.id);   // titles: names
 const pname = (t, p) => t.professions?.rows?.[p]?.name ?? String(p);
 const plotNote = (bd) => (bd.plot ? 'A family plot has no wage, margin or reserve: families eat what they grow.' : null);
 
@@ -109,7 +109,7 @@ const plotNote = (bd) => (bd.plot ? 'A family plot has no wage, margin or reserv
 function bstaff(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
   const o = staffOutlook(w, t, b), d = STAFF_OUTLOOK[o.id];
-  const lines = [info('employed', 'Employed (staff units)', 'worker', o.E, { unit: 'qty' }),
+  const lines = [info('employed', 'Employed (thousands of workers)', 'worker', o.E, { unit: 'qty' }),
     info('need', 'Needed at the planned run', 'hard-hat', o.need, { unit: 'qty' }),
     info('full', 'Full staff at capacity', 'gear-run', o.full, { unit: 'qty' })];
   if (o.sig) {
@@ -122,7 +122,7 @@ function bstaff(env, args, id) {
       info('failed', bd.hireFail === 1 ? 'Last hiring request filled under half' : 'Last hiring request filled', bd.hireFail === 1 ? 'warning' : 'check', null, { word: true }));
   }
   const hint = plotNote(bd) ?? (o.wait > 0 ? `${d.word}; next step in ${o.wait} week${o.wait === 1 ? '' : 's'}.` : `${d.word[0].toUpperCase()}${d.word.slice(1)}.`);
-  return { id, title: `Staff: ${bName(bd)}`, icon: d.icon, unit: 'word', value: d.word, outlook: o.id, wait: o.wait, sum: false, lines,
+  return { id, title: `Staff: ${bName(bd, t)}`, icon: d.icon, unit: 'word', value: d.word, outlook: o.id, wait: o.wait, sum: false, lines,
     hint, links: bd.plot ? [] : [`bwage:${bd.id}`, `bmargin:${bd.id}`, `breserve:${bd.id}`] };
 }
 
@@ -140,7 +140,7 @@ function bwage(env, args, id) {
     lines.push(info('floor', 'Floor (half the start Farmhand wage, poor relief, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
     if (bd.wageWk != null) lines.push(info('changed', 'Last changed in week', 'calendar', bd.wageWk, { unit: 'qty' }));
   }
-  return { id, title: `Wage: ${bName(bd)}`, icon: 'coin', unit: 'money', value: bd.plot ? null : bd.wage ?? null, sum: false, lines,
+  return { id, title: `Wage: ${bName(bd, t)}`, icon: 'coin', unit: 'money', value: bd.plot ? null : bd.wage ?? null, sum: false, lines,
     hint: plotNote(bd) ?? `One wage per building, per Farmhand-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
     links: bd.plot ? [] : [`bstaff:${bd.id}`, `bmargin:${bd.id}`] };
 }
@@ -153,7 +153,7 @@ function bmargin(env, args, id) {
     info('rev_week', 'Sales this week', 'coin', a.revenue ?? 0, { unit: 'money' }),
     info('cost_week', 'Costs this week', 'wrench', (a.wages ?? 0) + (a.inputs ?? 0) + (a.upkeep ?? 0), { unit: 'money' }),
     info('bands', `Bands: losing at ${Math.round(P10.M_CUT * 100)}% or less, hires at ${Math.round(P10.M_HIRE * 100)}%, raises wages at ${Math.round(P10.M_RAISE * 100)}%`, 'scales', null, { word: true })];
-  return { id, title: `Margin: ${bName(bd)}`, icon: 'margin', unit: 'pct', value: sig ? sig.m : null, sum: false, lines,
+  return { id, title: `Margin: ${bName(bd, t)}`, icon: 'margin', unit: 'pct', value: sig ? sig.m : null, sum: false, lines,
     hint: plotNote(bd) ?? 'Before loan service and taxes.', links: bd.plot ? [] : [`bprofit:${bd.id}`, `bstaff:${bd.id}`] };
 }
 
@@ -165,7 +165,7 @@ function breserve(env, args, id) {
     info('dividend', 'Paid to its owners this week (negative: they paid in)', 'ig', a.dividend ?? 0, { unit: 'money' }),
     info('retained', 'Kept from profit this week (negative: drawn)', 'reserve', a.retained ?? 0, { unit: 'money' }),
     info('rules', `Above ${Math.round(P10.RES_RIDE * 100)}% a losing building rides out; above ${Math.round(P10.RES_HIRE * 100)}% it hires while under half staffed`, 'info', null, { word: true })];
-  return { id, title: `Reserve: ${bName(bd)}`, icon: 'reserve', unit: 'pct', value: sig ? sig.res : null, sum: false, lines,
+  return { id, title: `Reserve: ${bName(bd, t)}`, icon: 'reserve', unit: 'pct', value: sig ? sig.res : null, sum: false, lines,
     hint: plotNote(bd) ?? 'With no reserve left, its owners cover the loss.', links: bd.plot ? [] : [`bmargin:${bd.id}`, `bstaff:${bd.id}`] };
 }
 
@@ -197,24 +197,24 @@ function plots(env, args, id) {
       info('cap', `At most ${P10.PLOT_CAP} × the land`, 'lock', P10.PLOT_CAP * (L.plotP0?.[s] ?? 0), { unit: 'qty' }),
       info('income', 'Food a plot worker eats a week (valued at the staple price)', 'grain', L.plotWage?.[s] ?? null, { unit: 'money' }),
       info('rule', `They take a wage job paying ${Math.round((P10.JOB_SWITCH - 1) * 100)}% more than the plot`, 'hire', null, { word: true })];
-    return { id, title: `On family plots in ${sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],
+    return { id, title: `On family plots in ${t.states.rows[s].name ?? sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],
       extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless. They eat what they grow; nothing is sold.',
       links: [`jobless:${sid(s)}`] };
   }
   const n = at.n, parts = [];
-  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n && (H.onPlotS?.[s] ?? 0) > 0) parts.push(line(`s_${sid(s)}`, sid(s), 'state', H.onPlotS[s], { link: `plots:${sid(s)}` }));
+  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n && (H.onPlotS?.[s] ?? 0) > 0) parts.push(line(`s_${sid(s)}`, t.states.rows[s].name ?? sid(s), 'state', H.onPlotS[s], { link: `plots:${sid(s)}` }));
   let tot = 0; for (const x of parts) tot += x.value;
   let lab = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lab += H.labour[s];
   const lines = ledger(tot, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('share', 'Share of workers', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
-  return { id, title: `On family plots in ${t.nations.rows[n].id}`, icon: 'plot', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
+  return { id, title: `On family plots in ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'plot', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'At work on the family land, not counted as jobless.', links: [`jobless:${t.nations.rows[n].id}`] };
 }
 
 // ---------------------------------------------------------------- type returns (owner rule 1)
 
 export const HOLD_WORDS = Object.freeze({
-  below_hurdle: 'return not above the hurdle', no_imports: 'new line: the state makes as much as it buys',
+  below_hurdle: 'return not above the hurdle', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'no free workers to staff it',
 });

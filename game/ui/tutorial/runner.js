@@ -28,7 +28,7 @@ export const PHASE_NO = Object.freeze({ recovery: 0, expansion: 1, overheating: 
 export const NEEDS = Object.freeze({
   p4: { label: 'people and wages (Phase 4)', ok: (snap) => snap?.arrays?.pWage !== undefined },
   p5: { label: 'laws and the budget (Phase 5)', ok: (snap) => snap?.arrays?.voice !== undefined },
-  p7: { label: "rival nations' plans (Phase 7)", ok: (snap, seen) => !!seen?.ai },
+  p7: { label: "rival nations' plans (Phase 7)", ok: (snap, seen) => !!seen?.ai || snap?.cont?.aiOn === 1 },
 });
 
 /** needsMet(chapter, snap, seen) -> [missing need labels] (empty = playable). */
@@ -49,6 +49,16 @@ export const count = (tick, n) => (ctx) => {
 };
 /** weeks(n) -> tick: n weeks after the step began. */
 export const weeks = (n) => (ctx) => ctx.week != null && ctx.memo.startWeek != null && ctx.week - ctx.memo.startWeek >= n;
+/**
+ * builds(type, n = 1) -> tick once n levels of `type` were ordered in this step: the state works order (`state_build`,
+ * size counts) or the old `build` kind. Night 3: chapters waited for a `build` command no screen sends; the planner's
+ * "Review state order" sends state_build.
+ */
+export const builds = (type, n = 1) => (ctx) => {
+  const p = ctx.ev?.type === 'command' ? ctx.ev.payload ?? {} : null;
+  if (p && (p.kind === 'state_build' || p.kind === 'build') && p.args?.type === type) ctx.memo.built = (ctx.memo.built ?? 0) + Math.max(1, Math.round(Number(p.args.size) || 1));
+  return (ctx.memo.built ?? 0) >= n;
+};
 /** either(...ticks) -> tick when any holds. */
 export const either = (...ts) => (ctx) => ts.some((t) => t(ctx));
 
@@ -183,7 +193,8 @@ function spotlight(sel) {
   return true;
 }
 
-const STYLE = `#tutorial{position:fixed;left:12px;bottom:12px;width:360px;max-height:calc(var(--uih) * .6);zoom:var(--ui,1);overflow:auto;z-index:40;
+// night 3: bottom-left covered the map's good picker (Grain, Potatoes, Fish) and the lens bar; right side, above the map buttons
+const STYLE = `#tutorial{position:fixed;right:12px;bottom:150px;width:360px;max-height:calc(var(--uih) * .6);zoom:var(--ui,1);overflow:auto;z-index:40;
   background:var(--panel,#1c1a17);color:var(--ink,#eee);border:1px solid var(--info,#6fb6de);border-radius:6px;padding:10px;
   box-shadow:0 4px 18px #0008;font-size:13px}#tutorial .tut-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   #tutorial .tut-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#tutorial h3{font-size:13px;margin:8px 0 4px}

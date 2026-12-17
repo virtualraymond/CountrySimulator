@@ -1064,7 +1064,8 @@ export function monthEnd(ctx) {
       if (last > 0 && now <= (1 - DISMISS_NOTE) * last) {
         ctx.reason({ kind: 'fire', actor: { type: 'state', id: tables.states.rows[s].id }, act: 'dismiss',
           target: { type: 'profession', id: 'servants' }, amount: last - now, because: [{ factor: 'hired_last_month', value: last }] });
-        if (now <= (1 - DISMISS_ALERT) * last) ctx.alert({ kind: 'servants-dismissed', state: tables.states.rows[s].id, amount: last - now });
+        // night 3: "about 0 people" alerts from states with a handful of servants; alert only from 50 heads (0.05k) lost
+        if (now <= (1 - DISMISS_ALERT) * last && last - now >= 0.05) ctx.alert({ kind: 'servants-dismissed', state: tables.states.rows[s].id, amount: last - now });
       }
       L.svLast[s] = now;
     }

@@ -12,8 +12,11 @@
 //   override { kind: embargo | export_ban | guarantee | close_leg, target?, good?, state?, leg?, weeks } | { cancel }
 // Phase 3 commands (core/finance/centralbank.js, currency.js COMMANDS): central bank tools, crisis cards, standards
 
-import { ECON, at } from '../state.js';
+import { ECON, at, mothCap, openCap } from '../state.js';
+import * as firms from '../finance/firms.js';
 import { PLAN_DEFAULT } from '../market/rationing.js';
+import { methodOpen } from '../research/gates.js';
+import { HOLDER } from '../money.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
 import { COMMANDS as CENTRAL_COMMANDS } from '../finance/centralbank.js';
 import { COMMANDS as CURRENCY_COMMANDS } from '../finance/currency.js';
@@ -30,6 +33,10 @@ import { COMMANDS as CARD_COMMANDS } from '../events/cards.js';
 const LAW_STEPS = { traditional: ECON.TRADITIONAL, market: ECON.MARKET, mixed: ECON.MIXED, planned: ECON.PLANNED,
   'economic_system.traditional_order': ECON.TRADITIONAL, 'economic_system.market_economy': ECON.MARKET,
   'economic_system.mixed_economy': ECON.MIXED, 'economic_system.planned_economy': ECON.PLANNED };
+
+/** Method switching (PM-DESIGN s.3): weeks of retooling, output share while retooling, weeks before the next change. */
+export const RETOOL_WEEKS = 4;   // output share while retooling: production.RETOOL_SHARE
+export const METHOD_LOCK_WEEKS = 8;
 
 function reject(ctx, cmd, code) {
   ctx.alert({ kind: 'command-rejected', command: cmd.kind, code });
@@ -93,6 +100,60 @@ export const COMMANDS = {
     const list = world.nations.storeOrders.filter((o) => !(o.nation === nid && o.state === state && o.good === good));
     if (qtyWeek > 0) list.push({ nation: nid, state, good, qtyWeek });
     world.nations.storeOrders = list;
+  },
+
+  // Priority 4 (screens bible s.5 "change method (state-owned buildings, or where the law allows)"; PM-DESIGN s.3):
+  //   set_method { nation, args: { building, method } }. Allowed for a building of the nation's own state that the
+  //   state owns (public row or ownerType TREASURY), or any of its buildings under a Planned economy. The method must
+  //   be the building type's, open to the nation (techs). Retooling: output x RETOOL_SHARE for RETOOL_WEEKS weeks
+  //   (inputs bought in full); the same building cannot change again for METHOD_LOCK_WEEKS weeks.
+  set_method(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { building, method } = cmd.args ?? {};
+    const { tables, world } = ctx;
+    const b = world.buildings.findIndex((x) => x.id === building);
+    if (b < 0) return reject(ctx, cmd, 'unknown_building');
+    const bd = world.buildings[b];
+    if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
+    const M = tables.methods, mi = M?.index?.get(method);
+    if (mi === undefined || M.rows[mi].building !== bd.type) return reject(ctx, cmd, 'unknown_method');
+    if (bd.method === method) return reject(ctx, cmd, 'same_method');
+    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
+    const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
+    if (!stateOwned && world.nations.econ[n] !== ECON.PLANNED) return reject(ctx, cmd, 'private_owners_choose');
+    if (!methodOpen(world, tables, n, mi)) return reject(ctx, cmd, 'method_locked');
+    if (bd.methodWeek != null && world.week - bd.methodWeek < METHOD_LOCK_WEEKS) return reject(ctx, cmd, 'changed_recently');
+    bd.method = method;
+    bd.retool = RETOOL_WEEKS + 1;   // commands run before production.beginWeek, which counts the first week down
+    bd.methodWeek = world.week;
+    if (ctx.scratch) ctx.scratch.prod = null;   // the recipe index is rebuilt with the new method
+  },
+
+  // Idle or reopen one level of a building (screens bible s.5 "close or leave idle levels"):
+  //   set_idle { nation, args: { building, op } }, op 'idle' | 'open'. Same permission as set_method. Idling a level
+  //   sets bd.hold (present only while true): the owners' month-end reopen and the new-line check leave it alone.
+  set_idle(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { building, op } = cmd.args ?? {};
+    const { tables, world } = ctx;
+    const b = world.buildings.findIndex((x) => x.id === building);
+    if (b < 0) return reject(ctx, cmd, 'unknown_building');
+    const bd = world.buildings[b];
+    if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
+    if (bd.closed) return reject(ctx, cmd, 'closed');
+    if (op !== 'idle' && op !== 'open') return reject(ctx, cmd, 'bad_op');
+    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
+    const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
+    if (!stateOwned && world.nations.econ[n] !== ECON.PLANNED) return reject(ctx, cmd, 'private_owners_choose');
+    if (op === 'idle') {
+      if (!(openCap(bd) > 0)) return reject(ctx, cmd, 'nothing_open');
+      firms.mothballLevel(ctx, b, [{ factor: 'player_order', value: 1 }]);
+      bd.hold = true;
+    } else {
+      if (!(mothCap(bd) > 0)) return reject(ctx, cmd, 'nothing_idle');
+      firms.reopenLevel(ctx, b, [{ factor: 'player_order', value: 1 }]);
+      if (!(mothCap(bd) > 0)) delete bd.hold;
+    }
   },
 
   set_output_mod(ctx, cmd) {

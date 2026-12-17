@@ -113,6 +113,8 @@ export function argsFor(v) {
   if (v.overlay === 'prices') return { good: v.good, ref: v.ref };
   if (v.overlay === 'freight') return { service: v.service };
   if (v.overlay === 'industry') return { idleOnly: v.idleOnly };
+  if (v.overlay === 'wages') return { prof: v.prof ?? 'hands' };
+  if (v.overlay === 'jobless' || v.overlay === 'living') return v.prof ? { prof: v.prof } : {};
   return {};
 }
 
@@ -160,6 +162,9 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
     }
   } else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'industry' && ok(st?.idleShare) && st.idleShare > 0) val = `<span class="v">${esc(pct(st.idleShare))} idle</span>`;
+  else if (reply?.id === 'jobless' && ok(st?.v)) val = `<span class="v">${esc(pct(st.v))} unemployed</span>`;
+  else if (reply?.id === 'wages' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
+  else if (reply?.id === 'living' && ok(st?.v)) val = `<span class="v">${esc(num(st.v, 0))}</span>`;
   else if (reply?.id === 'confidence' && st?.label) val = `<span class="v">${esc(st.label)} ${ok(st.v) ? esc(num(st.v, 0)) : ''}</span>`;
   return `<span class="nm">${esc(name)}</span>${ics || goods ? `<span class="ics">${ics}${goods}</span>` : ''}${val}`;
 }
@@ -168,6 +173,11 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
 
 let el = null, C = null, offs = [], lay = null, reply = null, pending = false, dirty = true, lastWeek = null, menuEl = null;
 let mode = 'flat', g3 = null, mountGen = 0;
+let homeMe = null;
+/** meN(): the player's nation, live. Screens get a spread copy of ctx at mount, so C.me froze at the first nation and the
+ * world map (mounted once) kept it after a new game: own-state tint, "X Market" label, "Your State" and the right-click
+ * Build / Guarantee lock all used the old nation (night 3). store.me follows every new game. */
+const meN = () => C?.store?.me ?? C?.me;   // night 3: the nation the camera last framed; a new game or tutorial reframes on the new nation
 const view = { overlay: 'political', good: null, ref: 'median', service: 'haulage', idleOnly: false, zoom: 0 };
 const unlocked = new Set();
 
@@ -205,6 +215,13 @@ function subHtml() {
   if (view.overlay === 'freight') {
     return FREIGHT.map(([k, n, i]) => `<button type="button" data-svc="${k}" class="${view.service === k ? 'on' : ''}">${icon(i)}${esc(n)}</button>`).join('');
   }
+  if (view.overlay === 'wages' || view.overlay === 'jobless' || view.overlay === 'living') {
+    // priority 6: one profession, or (jobless, living) everyone
+    const P = C?.tables?.professions?.rows ?? [];
+    const all = view.overlay === 'wages' ? '' : `<button type="button" data-prof="" class="${!view.prof ? 'on' : ''}">${icon('people')}Everyone</button>`;
+    const cur = view.overlay === 'wages' ? (view.prof ?? 'hands') : view.prof;
+    return all + P.filter((r) => view.overlay !== 'wages' || !['proprietors', 'gentry', 'cottagers'].includes(r.id)).map((r) => `<button type="button" data-prof="${esc(r.id)}" class="${cur === r.id ? 'on' : ''}">${esc(r.name)}</button>`).join('');
+  }
   if (view.overlay === 'industry') {
     return `<button type="button" data-idle="1" class="${view.idleOnly ? 'on' : ''}">${icon('warning')}${view.idleOnly ? 'Showing idle only' : 'Show idle only'}</button>`;
   }
@@ -221,6 +238,28 @@ function drawChrome() {
   if (!el) return;
   el.querySelector('.mp-bar').innerHTML = toolbarHtml();
   el.querySelector('.mp-sub').innerHTML = subHtml();
+  stackHead();
+  barEdges();
+}
+
+/** barEdges(): mark the lens bar .more-l / .more-r when lenses are hidden off that side (CSS fades the edge). */
+function barEdges() {
+  const bar = el?.querySelector('.mp-bar');
+  if (!bar) return;
+  const max = bar.scrollWidth - bar.clientWidth;
+  bar.classList.toggle('more-l', max > 2 && bar.scrollLeft > 2);
+  bar.classList.toggle('more-r', max > 2 && bar.scrollLeft < max - 2);
+}
+
+/**
+ * stackHead(): the lens header (.mp-head) and the good strip (.mp-sub) are both pinned near the bottom-left, so on the
+ * Prices lens the header covered the strip's first goods (night 3). Lift the header above the strip when the strip shows;
+ * both share the same CSS zoom, so the strip's offsetHeight is in the header's units.
+ */
+function stackHead() {
+  const sub = el?.querySelector('.mp-sub'), head = el?.querySelector('.mp-head');
+  if (!sub || !head) return;
+  head.style.bottom = sub.innerHTML.trim() && sub.offsetHeight > 0 ? `${60 + sub.offsetHeight + 6}px` : '';
 }
 
 const zoomFactor = () => (g3 ? 1 + g3.globe.cam.zoom * 3 : ZOOMS[view.zoom] ?? 1);
@@ -244,7 +283,7 @@ function drawMap() {
     const sty = cellStyle(data ?? { band: 'none' }, { nationColour: colours });
     const sid = st.ids?.states?.[s] ?? String(s);
     const title = `${nm[s] ?? sid}${data?.note ? `: ${data.note}` : ''}`;
-    const mine = st.stateNation?.[s] === C.me;
+    const mine = st.stateNation?.[s] === meN();
     return `<path class="cell${mine ? ' me' : ''}" d="${c.path}" fill="${esc(reply ? sty.fill : '#33434d')}"${attrs({ 'data-s': s, 'data-explain': data?.explain ?? null })}><title>${esc(title)}</title></path>`
       + (sty.pattern ? `<path d="${c.path}" fill="url(#mp-${sty.pattern})" pointer-events="none"/>` : '');
   }).join('');
@@ -299,6 +338,7 @@ function drawHead() {
   else head.innerHTML = `${icon(o?.icon ?? 'map')}<b>${esc(o?.name ?? '')}</b>${reply?.locked ? lockChip(`not yet${o?.phase ? `: ${o.phase}` : ''}`) : ''}`;
   // V3 shows no legend on the political map; data maps get a small one (the flat fallback map keeps it always)
   el.querySelector('.mp-legend').innerHTML = needsLegend() ? legendHtml(reply, { nationColour: colours, top: legendTop() }) : '';
+  stackHead();
 }
 
 // ------------------------------------------------------------------ 3D map (maps with a geometry.json: Aurelith)
@@ -406,7 +446,7 @@ function computePins() {
   const base = C.store.static?.goodsBase ?? [];
   const price = (g) => base[gIds.indexOf(g)] ?? (T.goods?.rows ?? []).find((r) => r.id === g)?.basePrice ?? 1;
   const meth = new Map((T.methods?.rows ?? []).map((m) => [m.id, m]));
-  const artOf = (g) => { const id = `g-${GOOD_ART[g] ?? g}`; return iconTier(id) === 'art' ? id : null; };
+  const artOf = (g) => { const id = `g-${GOOD_ART[g] ?? g}`; return iconTier(id) !== 'missing' ? id : null; };
   const score = rows.map(() => new Map());
   for (const b of T.startBuildings?.rows ?? []) {
     const s = sIdx.get(b.state);
@@ -451,7 +491,7 @@ function setPalette3d() {
     }
     const [r, g, b] = rgbOf(fill);
     col.set([r, g, b, Math.round(a * 255)], 4 * s);
-    fl[4 * s] = pat; fl[4 * s + 1] = n === C.me ? 255 : 0;
+    fl[4 * s] = pat; fl[4 * s + 1] = n === meN() ? 255 : 0;
     sig.push(r, g, b, a, pat);
   }
   const key = sig.join(',');
@@ -506,10 +546,10 @@ function draw3d() {
   }
   // market map: the market's name at its capital
   if (g3.market) {
-    const cap = C.store.static?.capital?.[C.me];
+    const cap = C.store.static?.capital?.[meN()];
     if (cap >= 0 && seat(cap)) {
       const [x, y] = seat(cap);
-      g3.labels.push({ x, y, dy: -8, mkt: true, html: `<div class="mp-mkt"><span class="crest">${flagHtml(C.me)}</span><b>${esc(nationShort(C.me))} Market</b></div>` });
+      g3.labels.push({ x, y, dy: -8, mkt: true, html: `<div class="mp-mkt"><span class="crest">${flagHtml(meN())}</span><b>${esc(nationShort(meN()))} Market</b></div>` });
     }
   }
   g3.shapes = [];
@@ -541,9 +581,10 @@ function draw3d() {
     }
   }
   const lab = el.querySelector('.mp-l3');
-  lab.innerHTML = g3.labels.map((l) => `<div class="mp-l3i" style="position:absolute;left:0;top:0">${l.html}</div>`).join('') + '<span class="mp-tipa"></span>';
+  lab.innerHTML = g3.labels.map((l) => `<div class="mp-l3i" style="position:absolute;left:0;top:0">${l.html}</div>`).join('') + '<span class="mp-tipa" data-anchor=".mp-view"></span>';
   g3.labelEls = [...lab.querySelectorAll('.mp-l3i')];
   g3.tipa = lab.querySelector('.mp-tipa');
+  g3.hover = undefined;   // night 3: a new lens re-opens the ledger of the state under the pointer on the next move
   for (let i = 0; i < g3.labels.length; i++) {
     const e = g3.labelEls[i], l = g3.labels[i];
     if (l.pin) { l.el = e.firstElementChild; l.discs = [...l.el.children]; l.w = 0; }
@@ -662,16 +703,19 @@ function setHover3(s) {
   if (chip) {
     if (s >= 0) {
       const n = st.stateNation?.[s];
-      const kind = n === C.me ? 'Your State' : st.ids?.nations?.[n] === 'unclaimed' || n == null || n < 0 ? 'Unclaimed' : 'Foreign State';
+      const kind = n === meN() ? 'Your State' : st.ids?.nations?.[n] === 'unclaimed' || n == null || n < 0 ? 'Unclaimed' : 'Foreign State';
       chip.innerHTML = `${flagHtml(n)}<span><span class="cn">${esc(names()[s] ?? st.ids?.states?.[s] ?? '')}</span> <span class="ck">(${kind})</span> <span class="ci">in</span> <span class="cn">${esc(nationShort(n))}</span></span>`;
       chip.classList.add('on');
       moveChip();
     } else chip.classList.remove('on');
   }
   if (s >= 0 && data?.explain && tipa) {
-    tipa.dataset.explain = data.explain;
-    tipa.style.transform = `translate(${g3.mouse[0]}px, ${g3.mouse[1] + 12}px)`;
-    tipa.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    // night 3: a fresh anchor per state; the tooltip took the reused one as "already shown" and kept the last state's ledger
+    const fresh = tipa.cloneNode(false);
+    tipa.replaceWith(fresh); g3.tipa = fresh;
+    fresh.dataset.explain = data.explain;
+    fresh.style.transform = `translate(${g3.mouse[0]}px, ${g3.mouse[1] + 12}px)`;
+    fresh.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
   }
   kick();
 }
@@ -757,12 +801,13 @@ async function start3d(ctx, gen) {
 /** Opening view (V3): tilted and close on the player's nation, not the whole continent from above. */
 function homeView() {
   const { globe, model } = g3;
+  homeMe = meN();
   const sn = C.store.static?.stateNation ?? [];
   const { W, H, sid } = model;
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
     const s = sid[y * W + x];
-    if (s >= 0 && sn[s] === C.me) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (s >= 0 && sn[s] === homeMe) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 <= x0) { globe.fit(); return; }
   globe.fit();
@@ -794,7 +839,7 @@ async function request() {
   const want = { ...view };
   const o = overlayById(want.overlay);
   if (lockedSet(unlocked).has(want.overlay)) {
-    reply = { id: want.overlay, locked: true, note: `Not yet: ${o?.phase ?? 'a later phase'} fills this overlay.`, legend: [], states: [] };
+    reply = { id: want.overlay, locked: true, note: `Not yet: ${o?.phase ?? 'a later phase'} fills this map mode.`, legend: [], states: [] };
     drawMap(); return;
   }
   pending = true; dirty = false;
@@ -809,7 +854,7 @@ async function request() {
   } catch (e) {
     if (!el) return;
     const msg = String(e?.message ?? e);
-    if (msg !== 'busy') { reply = { id: want.overlay, locked: true, note: `This overlay could not be drawn: ${msg}`, legend: [], states: [] }; drawMap(); }
+    if (msg !== 'busy') { reply = { id: want.overlay, locked: true, note: `This map mode could not be drawn: ${msg}`, legend: [], states: [] }; drawMap(); }
   } finally {
     pending = false;
     if ((again || dirty) && el) request();
@@ -833,31 +878,33 @@ function openMenu(s, x, y) {
   const st = C.store.static ?? {};
   const sid = st.ids?.states?.[s];
   const nm = names()[s] ?? sid;
-  const mine = st.stateNation?.[s] === C.me;
+  const mine = st.stateNation?.[s] === meN();
   const good = view.overlay === 'prices' || view.overlay === 'shortages' ? view.good : null;
   const hasUnrest = C.store.get('unrest') !== undefined;
+  const gName = good ? (C.tables?.goods?.rows?.find((r) => r.id === good)?.name ?? good) : null;
   menuEl = document.createElement('div');
   menuEl.className = 'mp-menu'; menuEl.setAttribute('role', 'menu');
   menuEl.style.left = `${Math.min(window.innerWidth - 250, x)}px`; menuEl.style.top = `${Math.min(window.innerHeight - 170, y)}px`;
   menuEl.innerHTML = `<b>${icon('state')}${esc(nm)}</b>`
     + `<button type="button" data-m="open">${icon('state')}Open the state</button>`
-    + `<button type="button" disabled>${icon('crane')}Build here ${lockChip('not yet')}</button>`
+    + (mine ? `<button type="button" data-m="build">${icon('crane')}Build here…</button>` : `<button type="button" disabled>${icon('crane')}Build here ${lockChip('your states only')}</button>`)
     + (mine && good
-      ? `<button type="button" data-m="guarantee">${icon('shield')}Guarantee supply of ${esc(good)}…</button>`
+      ? `<button type="button" data-m="guarantee">${icon('shield')}Guarantee supply of ${esc(gName)}…</button>`
       : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(mine ? 'pick a good first' : 'your states only')}</button>`)
-    + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its unrest</button>`
-      : `<button type="button" disabled>${icon('why')}Why? its unrest ${lockChip('not yet')}</button>`);
+    + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
+      : `<button type="button" disabled>${icon('why')}Why? its turmoil ${lockChip('not yet')}</button>`);
   document.body.append(menuEl);
   menuEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]');
     if (!b) return;
     closeMenu();
     if (b.dataset.m === 'open') C.open('state', { state: sid });
+    else if (b.dataset.m === 'build') C.open('planner', { state: sid });   // the planner's type picker, planning in this state
     else if (b.dataset.m === 'why') C.why(`explain:unrest:${sid}`);
     else if (b.dataset.m === 'guarantee') {
       const ctx = C;
-      openDialog({ title: `Guarantee supply of ${good} in ${nm}?`, icon: 'shield',
-        body: `<p>${icon('coin')}The treasury pays to keep ${esc(good)} coming into ${esc(nm)} for 26 weeks, every week while it runs (Trade screen, Overrides).</p>`,
+      openDialog({ title: `Guarantee supply of ${gName} in ${nm}?`, icon: 'shield',
+        body: `<p>${icon('coin')}The treasury pays to keep ${esc(gName)} coming into ${esc(nm)} for 26 weeks, every week while it runs (Trade screen, Overrides).</p>`,
         actions: [{ label: 'Cancel', icon: 'close' },
           { label: 'Guarantee', icon: 'shield', kind: 'warn', onClick: () => ctx.send({ kind: 'override', args: { kind: 'guarantee', state: sid, good } }) }] });
     }
@@ -875,6 +922,7 @@ export function mount(target, ctx) {
   if (a.overlay && overlayById(a.overlay)) view.overlay = a.overlay;
   if (a.good) view.good = a.good;
   if (a.ref) view.ref = a.ref === 'capital' ? 'capital' : 'median';
+  if ('prof' in a) view.prof = a.prof || null;
   el.innerHTML = `<section class="mp" data-screen="map"><div class="mp-bar" role="toolbar" aria-label="overlays"></div><div class="mp-sub"></div>`
     + `<div class="mp-head"></div><div class="mp-body"><div class="mp-view"><div class="mp-zoom"></div></div><div class="mp-legend"></div></div></section>`;
   mode = 'loading'; mountGen++;
@@ -896,6 +944,8 @@ export function mount(target, ctx) {
     const sv = e.target.closest('[data-svc]');
     if (sv) { view.service = sv.dataset.svc; setOverlay('freight'); return; }
     if (e.target.closest('[data-idle]')) { view.idleOnly = !view.idleOnly; setOverlay('industry'); return; }
+    const pf = e.target.closest('.mp-sub [data-prof]');
+    if (pf) { view.prof = pf.dataset.prof || null; setOverlay(view.overlay); return; }
     if (g3?.suppress) return;   // the end of a drag, not a click
     const s = cellAt(e);
     if (s >= 0) {
@@ -903,7 +953,8 @@ export function mount(target, ctx) {
       const sid = ctx.store.static?.ids?.states?.[s];
       ctx.bus.emit('select', { type: 'state', id: sid });
       setSelected3(s);
-      ctx.open('state', view.overlay === 'prices' ? { state: sid, tab: 'markets', good: view.good } : { state: sid });
+      ctx.open('state', view.overlay === 'prices' ? { state: sid, tab: 'markets', good: view.good }
+        : ['wages', 'jobless', 'living'].includes(view.overlay) ? { state: sid, tab: 'workforce' } : { state: sid });
     }
   };
   const ctxMenu = (e) => {
@@ -919,7 +970,18 @@ export function mount(target, ctx) {
   host.addEventListener('contextmenu', ctxMenu);
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', escKey);
+  // night 3: the lens bar scrolls sideways (2,900px of lenses in ~1,000px), but nothing showed it and a plain wheel did
+  // nothing: the wheel now scrolls it sideways, and a fade marks the side with more lenses (barEdges)
+  const bar = el.querySelector('.mp-bar');
+  const barWheel = (e) => {
+    if (!bar || bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); bar.scrollLeft += e.deltaY; barEdges();
+  };
+  bar?.addEventListener('wheel', barWheel, { passive: false });
+  bar?.addEventListener('scroll', barEdges, { passive: true });
+  window.addEventListener('resize', barEdges);
   offs = [
+    () => bar?.removeEventListener('wheel', barWheel), () => bar?.removeEventListener('scroll', barEdges), () => window.removeEventListener('resize', barEdges),
     () => host.removeEventListener('click', click), () => host.removeEventListener('contextmenu', ctxMenu),
     () => document.removeEventListener('pointerdown', outside), () => document.removeEventListener('keydown', escKey),
     ctx.bus.on('overlay', (p) => {
@@ -946,6 +1008,11 @@ export function mount(target, ctx) {
 }
 
 export function update(snap) {
+  if (g3?.sized && C && meN() !== homeMe && (C.store.static?.stateNation?.length ?? 0) > 0) {
+    homeView();
+    Object.assign(g3, { dirty: true, palSig: null, nationSig: null, pinSig: null, linesKey: null });   // own-nation tint and labels redraw
+    dirty = true; lastWeek = null;
+  }
   if (!el || !snap || snap.week === lastWeek) return;
   lastWeek = snap.week;
   dirty = true;

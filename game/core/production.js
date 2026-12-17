@@ -12,6 +12,7 @@
 import { HOLDER, pay } from './money.js';
 import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
+import { CEILING, goodShortage, isShortage } from './market/shortage.js';
 import { CLS } from './market/rationing.js';
 import { at, listServices, mothCap } from './state.js';
 import * as households from './households.js';
@@ -57,10 +58,12 @@ export const CARTING_SERVICE = 'haulage';
 export const RAIL_SERVICE = 'railfreight';
 /** Thresholds for reason records and alerts (CONTRACTS.md s.6). */
 export const RUN_NOTE = 0.05;
-export const SHORT_AT = 0.95;
+export const SHORT_THROUGHPUT = 0.5;
 /** An input worth at most this share of the outputs at base is a supply (markMinor; warm-up priming only). */
 export const MINOR_INPUT = 0.15;
 export const WORN_SHARE = 0.4;
+/** Output share while a building retools after a method change (commands set_method; PM-DESIGN s.3: 50%). */
+export const RETOOL_SHARE = 0.5;
 
 /**
  * @typedef {{ kind: 'good'|'service', idx: number }} ItemRef  goods index or service index (listServices order)
@@ -111,7 +114,7 @@ function withShares(inputs, base) {
 /**
  * markMinor(inputs, outputs, base) -> inputs with `minor` = the input's value at base is at most MINOR_INPUT of the
  * outputs' value at base (supplies: tools in a timber camp or a mine, timber in a tool works). Read only by
- * inputFactor's warm-up priming floor (world.warm.minorFloor); the game's rule never looks at it.
+ * legacy warm-up tooling. Production uses local prices, regardless of cost share.
  */
 function markMinor(inputs, outputs, base) {
   let ob = 0;
@@ -253,7 +256,7 @@ function prep(ctx) {
     if (kCart >= 0) buyK[s * nK + kCart].push([b, -2, 0]);
   }
   if (!ctx.scratch.carting || ctx.scratch.carting.length !== B.length) ctx.scratch.carting = new Float64Array(B.length);
-  ctx.scratch.prod = { recipes, sellG, sellK, buyG, buyK, rail, kCart, nK };
+  ctx.scratch.prod = { recipes, sellG, sellK, buyG, buyK, rail, kCart, nK, factors: new Map() };
   return ctx.scratch.prod;
 }
 
@@ -261,6 +264,7 @@ function prep(ctx) {
 export function beginWeek(ctx) {
   const B = ctx.world.buildings;
   for (const bd of B) {
+    if (bd.retool > 0) bd.retool -= 1;               // set_method retooling (weeks left; this week counts)
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
@@ -351,47 +355,49 @@ export function decay(ctx) {
   }
 }
 
-/**
- * inputFactor(building, recipe, minorFloor = 0) -> { factor, worst }: sum of costShare_i x fill_i, fill_i =
- * building.inFill[i] (this week's fill if input i cleared earlier this week, else last week's; 1 if never bought).
- * worst = slot of the lowest fill (-1 with no inputs). minorFloor (tools/warmup.js priming only, through
- * world.warm.minorFloor; 0 in a game): a minor input (markMinor) counts as at least this filled, so the seed's
- * circular supply chains (timber <- tools <- steel <- iron <- tools), which start nearly empty, can start
- * (PROVISIONAL, P8-start s.6).
- */
-export function inputFactor(bd, r, minorFloor = 0) {
-  if (!r.inputs.length) return { factor: 1, worst: -1 };
-  let f = 0, worst = 0, wf = Infinity;
+/** Input orders and filled quantities still settle at actual cost. Only the local
+ * price at the first output posting determines this week's single throughput cut.
+ * Inputs that clear later, including service inputs, still have last week's quote. */
+export function inputFactor(world, tables, bd, r) {
+  const shortages = [];
   for (let i = 0; i < r.inputs.length; i++) {
-    const own = bd.inFill[i] ?? 1;
-    const fill = minorFloor > 0 && r.inputs[i].minor ? Math.max(own, minorFloor) : own;
-    f += r.inputs[i].costShare * fill;
-    if (fill < wf) { wf = fill; worst = i; }
+    const { item, perCap } = r.inputs[i];
+    if (!(perCap > 0)) continue;
+    if (item.kind === 'good') {
+      if (goodShortage(world, tables, bd.state, item.idx)) shortages.push(i);
+    } else {
+      const j = bd.state * listServices(tables).length + item.idx;
+      if (isShortage(world.services.price[j], world.services.base[j])) shortages.push(i);
+    }
   }
-  return { factor: Math.min(1, Math.max(0, f)), worst };
+  return { factor: shortages.length ? SHORT_THROUGHPUT : 1, shortages };
 }
 
 const itemId = (tables, it) => (it.kind === 'good' ? tables.goods.rows[it.idx].id : listServices(tables)[it.idx].id);
 
-/** 'short' / 'supplied' reason when the input factor crosses SHORT_AT (checked on the building's first output). */
-function noteShort(ctx, bd, r, f) {
-  const short = f.factor < SHORT_AT;
-  if (short === bd.short) return;
-  bd.short = short;
-  const because = [];
-  for (let i = 0; i < r.inputs.length; i++) {
-    const fill = bd.inFill[i] ?? 1;
-    if (fill < 1) because.push({ factor: 'input_fill', value: fill, id: itemId(ctx.tables, r.inputs[i].item) });
+function postingFactor(ctx, P, bd, r) {
+  // Multi-output methods can straddle another market's clearing.
+  // night 3: the cache holds inputFactor's object; returning it made output x object = NaN -> 0 for the second good of a
+  // multi-output method (stock.* meat + wool; latent on Aurelith, no stock buildings)
+  if (P.factors.has(bd)) return P.factors.get(bd).factor;
+  const f = inputFactor(ctx.world, ctx.tables, bd, r);
+  if (r.outputs.length > 1) P.factors.set(bd, f);
+  const short = f.shortages.length > 0;
+  bd.acct.shortInputs = f.shortages;
+  if (short !== bd.short) {
+    bd.short = short;
+    const because = f.shortages.map(i => ({
+      factor: 'input_price_ceiling', value: CEILING, id: itemId(ctx.tables, r.inputs[i].item),
+    }));
+    const rec = { kind: 'produce', actor: { type: 'building', id: bd.id }, act: short ? 'short' : 'supplied', amount: f.factor, because };
+    if (short) rec.target = { type: r.inputs[f.shortages[0]].item.kind, id: because[0].id };
+    ctx.reason(rec);
   }
-  because.sort((a, b) => a.value - b.value);
-  const rec = { kind: 'produce', actor: { type: 'building', id: bd.id }, act: short ? 'short' : 'supplied', amount: f.factor, because };
-  const w = r.inputs[f.worst];
-  if (w) rec.target = { type: w.item.kind, id: itemId(ctx.tables, w.item) };
-  ctx.reason(rec);
+  return f.factor;
 }
 
 /** yieldOf(world, tables, s) -> farm yield: world.states.fertility (P8-start s.7: base + land works), else the row. */
-function yieldOf(world, tables, s) {
+export function yieldOf(world, tables, s) {
   const f = world.states.fertility;
   if (f) return f[s];
   const row = tables.states.rows[s];
@@ -400,7 +406,7 @@ function yieldOf(world, tables, s) {
 
 /**
  * postSells(ctx, book, s, g): for each building in state s whose recipe outputs good g (dense order):
- *   heldBefore = stocks.heldOf; inputFactor = sum over inputs of costShare_i x fill_i;
+ *   heldBefore = stocks.heldOf; inputFactor = 0.5 for any number of inputs at the ceiling, else 1;
  *   made = perCap x capacity x run x inputFactor x world.mods.output[s,g] (x yield if yieldApplies);
  *   stocks.addHeld(made); flows.made += made; acct.made += made;
  *   book.addSell({ type: BUILDING, id: b, qty: stocks.offerQty(heldBefore, made, price / base) }).
@@ -418,13 +424,13 @@ export function postSells(ctx, book, s, g) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (bd.plot) { plotSell(ctx, book, b, g); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
-    const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
-    if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
+    const factor = postingFactor(ctx, P, bd, r);
     const heldBefore = stocks.heldOf(tables, bd, g);
-    let made = o.perCap * bd.capacity * bd.run * f.factor * mod;
+    let made = o.perCap * bd.capacity * bd.run * factor * mod;
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
     if (om !== 1) made *= om;
+    if (bd.retool > 0) made *= RETOOL_SHARE;         // priority 4: a method change retools (set_method)
     made = dig(ctx, b, s, g, made);                  // P8-map reserves (specs/P8-map-start.md s.8.3; unchanged without one)
     if (made > 0) {
       stocks.addHeld(world, tables, bd, g, made);
@@ -521,9 +527,8 @@ export function postServiceSells(ctx, book, s, k) {
   for (const b of P.sellK[s * P.nK + k]) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    const f = inputFactor(bd, r, world.warm?.minorFloor ?? 0);
-    const q = o.perCap * bd.capacity * bd.run * f.factor;
-    if (r.outputs[0] === o) noteShort(ctx, bd, r, f);
+    const factor = postingFactor(ctx, P, bd, r);
+    const q = o.perCap * bd.capacity * bd.run * factor;
     book.addSellAt(HOLDER.BUILDING, b, q, -1);
   }
 }

@@ -150,8 +150,9 @@ test('T5: good card: 26-week series and top-5 dearest / cheapest from the Prices
   ctx.sent.length = 0;
   goodcard.goodCardAction(ctx, 'ban', { gid: 'grain' });
   goodcard.goodCardAction(ctx, 'guarantee', { gid: 'grain', capId: m.capId });
-  assert.deepEqual(ctx.sent, [{ kind: 'override', args: { kind: 'export_ban', good: 'grain' } },
-    { kind: 'override', args: { kind: 'guarantee', state: m.capId, good: 'grain' } }]);
+  await new Promise((r) => setTimeout(r, 0));   // orders are confirmed first (kit/confirm-order.js; yes at once in Node)
+  assert.deepEqual(ctx.sent, [{ kind: 'override', args: { kind: 'export_ban', good: 'grain', state: null, weeks: 26 } },
+    { kind: 'override', args: { kind: 'guarantee', state: m.capId, good: 'grain', weeks: 26 } }]);
 });
 
 // ---------------------------------------------------------------- T3 state view
@@ -187,7 +188,7 @@ test('T3: state view: opens on the last tab used; default state = capital; every
 
 // ---------------------------------------------------------------- T4 building page
 
-test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched with −x%; owed actions disabled with lock', async () => {
+test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched with −x%; planner replaces disabled actions', async () => {
   const A = store.snap.arrays, list = store.lists.buildings;
   assert.equal(building.buildingIndex(store, {}, store.me), list.findIndex((b) => store.static.stateNation[b.state] === store.me));
   assert.equal(building.buildingIndex(store, { building: list[3].id }, store.me), 3);
@@ -206,8 +207,8 @@ test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched wit
       buse: await detail('explain', `buse:${bid}`), decay: await detail('explain', `decay:${bid}`) };
     const html = building.headerHtml(store, tables, i) + building.pageHtml(store, tables, store.me, i, d);
     clean(`building ${bid}`, html);
-    for (const a of building.OWED_ACTIONS) assert.match(html, new RegExp(`<button type="button" disabled title="not yet: ${a.owed.replace('/', '\\/')}">`));
-    assert.match(html, /not yet: methodProfit \(P1\)/);
+    if (list[i].type !== 'plots' && !list[i].plot) assert.match(html, /data-open="planner"/);
+    assert.doesNotMatch(html, /disabled title="not yet:/);
     assert.match(html, new RegExp(`data-explain="bprofit:${bid}"`));
     if (i === worn) { assert.match(html, /class="lost"/); assert.match(html, /−\d/); }
   }
@@ -250,7 +251,7 @@ test('T6: routes: 20 largest by flow × landed (worker Flows order); row text fr
   const end = (x) => (x < 0 ? store.static.regions[-1 - x] : store.static.ids.states[x]);
   const withRec = flows.arrows.slice(0, 20).filter((a) => map.has(`${a.good}|${end(a.src)}|${end(a.dst)}`)).length;
   assert.ok(withRec > 0, 'the reason ring holds moves for the shown routes');
-  assert.equal(html.split('no record in the ring yet').length - 1, Math.min(20, flows.arrows.length) - withRec, 'every route with a record shows its text');
+  assert.equal(html.split('steady: no change recorded').length - 1, Math.min(20, flows.arrows.length) - withRec, 'every route with a record shows its text');
 });
 
 test('T6: tariff panel, by-good, overrides render clean; tariff level read from the tariff explain entry; override form rules', async () => {
@@ -265,7 +266,8 @@ test('T6: tariff panel, by-good, overrides render clean; tariff level read from 
   assert.deepEqual(trade.overrideArgs({ kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: '26' }), { kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: 26 });
   assert.ok(trade.overrideArgs({ kind: 'guarantee', state: '', good: 'grain', weeks: 26 }).error);
   assert.ok(trade.overrideArgs({ kind: 'export_ban', weeks: 27 }).error);
-  assert.deepEqual(trade.overrideArgs({ kind: 'export_ban', good: '', state: '', weeks: 4 }), { kind: 'export_ban', good: null, state: null, weeks: 4 });
+  assert.ok(trade.overrideArgs({ kind: 'export_ban', good: '', state: '', weeks: 4 }).error, 'no good chosen: refused (never all goods by default)');
+  assert.deepEqual(trade.overrideArgs({ kind: 'export_ban', good: '*', state: '', weeks: 4 }), { kind: 'export_ban', good: null, state: null, weeks: 4 });
 });
 
 // ---------------------------------------------------------------- T7 overseas

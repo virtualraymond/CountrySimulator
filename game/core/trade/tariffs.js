@@ -316,6 +316,10 @@ export const COMMANDS = Object.freeze({
     let level = cmd.args?.level;
     if (typeof level === 'string') level = TARIFF_LAW_IDS.indexOf(level);
     if (!Number.isInteger(level) || level < 0 || level >= TARIFF_LEVELS.length) return reject(ctx, cmd, 'bad_level');
+    // night 3 (bible s.10: a law moves by campaign): with politics running, the player's tariff is the Tariff law; a
+    // direct set skipped the campaign. AI nations campaign too (ai/treasury 'campaign'); only stage A (politics off)
+    // and the unclaimed land (no Cabinet) still set it here.
+    if (ctx.world.politics && n === ctx.world.setup?.player && level !== ctx.world.nations.tariffLevel[n]) return reject(ctx, cmd, 'law');
     ctx.world.nations.tariffLevel[n] = level;
   },
 

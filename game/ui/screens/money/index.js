@@ -16,6 +16,7 @@ import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { tipHtml } from '../../kit/tooltip.js';
 import { openDialog } from '../../kit/dialog.js';
+import { money as fmtMoneyI, pct as fmtPctI } from '../../kit/fmt.js';
 import * as budget from './budget.js';
 import * as debt from './debt.js';
 import * as central from './central.js';
@@ -54,6 +55,8 @@ export function modelOf({ snap = null, month = null, stat = null, me = 0, tables
     row(field, n, width) { const x = a[field]; if (!x || !width || x.length < (n + 1) * width) return null; return Array.from(x.slice(n * width, (n + 1) * width)); },
     nid: (n) => nations[n] ?? String(n),
     nName: (n) => rowOf('nations', n)?.name ?? nations[n] ?? String(n),
+    // night 3: the 'unclaimed' unorganised territory (playable false) is not a nation for rate and bank tables
+    isNation: (n) => rowOf('nations', n)?.playable !== false,
     sName: (s) => rowOf('states', s)?.name ?? ids.states?.[s] ?? String(s),
     bName: (type) => tables?.buildings?.rows?.find((r) => r.id === type)?.name ?? String(type ?? ''),
     gName: (g) => tables?.goods?.rows?.find((r) => r.id === g)?.name ?? String(g),
@@ -83,7 +86,8 @@ export function cardHtml(title, ic, body, cls = '') {
 /** numInput(m, key, def, { min, max, step, label }) -> number input whose value survives re-renders (m.ui[key]). */
 export function numInput(m, key, def, { min = null, max = null, step = 'any', label = key } = {}) {
   const v = m.ui[key] ?? def;
-  return `<input type="number" id="mn-${esc(key)}" data-ui="${esc(key)}" aria-label="${esc(label)}" value="${esc(v)}"${min != null ? ` min="${min}"` : ''}${max != null ? ` max="${max}"` : ''} step="${esc(step)}">`;
+  const range = min != null && max != null ? ` title="from ${esc(min)} to ${esc(max)}"` : min != null ? ` title="at least ${esc(min)}"` : max != null ? ` title="at most ${esc(max)}"` : '';
+  return `<input type="number" id="mn-${esc(key)}" data-ui="${esc(key)}" aria-label="${esc(label)}"${range} value="${esc(v)}"${min != null ? ` min="${min}"` : ''}${max != null ? ` max="${max}"` : ''} step="${esc(step)}">`;
 }
 
 /** selectInput(m, key, options [[value, label]], def) */
@@ -105,12 +109,56 @@ export function actButton(o) {
   if (o.input2) at.push(`data-input2="mn-${esc(o.input2)}" data-arg2="${esc(o.arg2)}"${o.scale2 != null ? ` data-scale2="${o.scale2}"` : ''}`);
   if (o.slot) at.push(`data-slot="${esc(o.slot)}"`);
   if (o.confirm) at.push(`data-confirm="${esc(o.confirm)}"${o.confirmTitle ? ` data-confirm-title="${esc(o.confirmTitle)}"` : ''}${o.confirmOk ? ` data-confirm-ok="${esc(o.confirmOk)}"` : ''}`);
+  // night 3: confirmFrom / confirmFmt ('money-head' | 'pct'): the confirm says "from X to Y", and the same value is no order
+  if (o.confirmFrom != null) at.push(`data-confirm-from="${esc(String(o.confirmFrom))}" data-confirm-fmt="${esc(o.confirmFmt ?? '')}"`);
   if (o.after) at.push(`data-after="${esc(JSON.stringify(o.after))}"`);
+  // night 3: o.on marks the choice in force (lit, aria-pressed) instead of a greyed-out disabled button
+  if (o.on) return `<button type="button" class="on" aria-pressed="true" disabled title="in force">${icon(o.icon ?? 'check')}${esc(o.label)}</button>`;
   return `<button type="button" ${at.join(' ')}${o.disabled ? ' disabled' : ''}>${icon(o.icon ?? (o.preview ? 'why' : 'check'))}${esc(o.label)}</button>`;
 }
 
 /** pvSlot(slot) -> the box a preview / order note is drawn into. */
 export const pvSlot = (slot) => `<div class="pv" data-pv="${esc(slot)}"></div>`;
+
+/** openBtn(screen, args, label, icon) -> a button that opens another panel (the shell handles data-open; Back works). */
+export function openBtn(screen, args, label, ic = 'menu') {
+  return `<button type="button" class="adv-go" data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args ?? {}))}">${icon(ic, { size: 14 })}${esc(label)}</button>`;
+}
+/** tabBtn(tab, label, icon) -> a button that switches to another Money tab. */
+export function tabBtn(tab, label, ic = 'menu') {
+  return `<button type="button" class="adv-go" data-tab="${esc(tab)}">${icon(ic, { size: 14 })}${esc(label)}</button>`;
+}
+/** jumpBtn(anchor, label, icon) -> scrolls to a control block on this tab ([data-anchor]). */
+export function jumpBtn(anchor, label, ic = 'setup') {
+  return `<button type="button" class="adv-go" data-jump="${esc(anchor)}">${icon(ic, { size: 14 })}${esc(label)}</button>`;
+}
+
+/**
+ * adviceHtml({ tone, title, meaning, why, todo }) -> the "every important number answers three questions" block:
+ * What it means (one sentence), Why it is happening (a list, largest cause first), What you can do (buttons that open
+ * the lever). tone: pos | warn | neg | info. meaning and why items are HTML (callers escape their own text).
+ */
+export function adviceHtml({ tone = 'info', title, meaning = '', why = [], todo = [] }) {
+  const ic = { pos: 'check', warn: 'warning', neg: 'warning', info: 'info' }[tone] ?? 'info';
+  return `<div class="adv adv-${esc(tone)}"><h3>${icon(ic, { size: 18 })}${esc(title)}</h3>`
+    + `<div class="adv-q"><span>What it means</span><div>${meaning}</div></div>`
+    + (why.length ? `<div class="adv-q"><span>Why</span><ul>${why.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : '')
+    + (todo.length ? `<div class="adv-q"><span>What you can do</span><div class="adv-do">${todo.join('')}</div></div>` : '')
+    + `</div>`;
+}
+
+/** lawGroupIndex(tables, re) -> index of the law group (laws screen order) whose id or name matches re, or -1. */
+export function lawGroupIndex(tables, re) {
+  const seen = new Map();
+  for (const r of tables?.laws?.rows ?? []) if (!seen.has(r.group)) seen.set(r.group, { id: r.group, name: r.groupName ?? r.group, order: r.groupOrder ?? seen.size + 1 });
+  const groups = [...seen.values()].sort((a, b) => a.order - b.order);
+  return groups.findIndex((g) => re.test(g.id) || re.test(g.name));
+}
+/** lawBtn(m, re, label) -> opens the laws screen on that group (or the laws tab when the map has none). */
+export function lawBtn(m, re, label) {
+  const lg = lawGroupIndex(m.tables, re);
+  return openBtn('laws', lg >= 0 ? { lg } : { tab: 'laws' }, label, 'laws');
+}
 
 /** noteHtml(icon, text) */
 export const noteHtml = (ic, text) => `<p class="note">${icon(ic)}${esc(text)}</p>`;
@@ -127,6 +175,22 @@ const STYLE = `
 .money .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .money .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; margin-bottom: 12px; }
 .money .grid .card { margin-bottom: 0; }
+.money .grid.stack { grid-template-columns: minmax(0, 1fr); }
+/* investors' returns: the type, why and action columns wrap so the table fits the panel (was 1233 / 1155 px) */
+.money table.iv-ret td:nth-child(1), .money table.iv-ret td:nth-child(6), .money table.iv-ret td:nth-child(7) { white-space: normal; }
+.money table.iv-ret td:nth-child(6) { min-width: 180px; }
+.money .db-bars { display: grid; gap: 4px; margin: 8px 0 2px; }
+.money .db-bar { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.money .db-bt { height: 9px; background: var(--line, rgba(127,127,127,.18)); border-radius: 2px; overflow: hidden; }
+.money .db-bf { display: block; height: 100%; background: var(--info); }
+.money .db-bf.neg { background: var(--neg); } .money .db-bf.warn { background: var(--warn); } .money .db-bf.pos { background: var(--pos); }
+.money .db-spell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--neg); border-left-width: 4px; border-radius: 3px; background: #b0403a1f; }
+.money .iv-boom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--warn); border-left-width: 4px; border-radius: 3px; background: #c9a22a1c; color: var(--warn); }
+.money .iv-boom b { color: var(--ink, inherit); }
+.money .cb-nbs { display: flex; flex-wrap: wrap; gap: 14px; }
+.money .cb-nb { display: flex; align-items: center; gap: 8px; min-width: 200px; }
+.money .cb-nbt { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }   /* control tables (rate / level / effect columns) need the full width */
+.money .grid > * { min-width: 0; }
 .money .card h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
 .money .kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: center; font-size: 13px; }
 .money .kv > span:nth-child(odd) { color: var(--dim); display: inline-flex; gap: 5px; align-items: center; }
@@ -156,6 +220,17 @@ const STYLE = `
 .money .cracks { letter-spacing: 1px; }
 .money .note { color: var(--dim); font-size: 12.5px; display: flex; gap: 5px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .money .tblwrap { overflow-x: auto; }
+.money .adv { border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; background: #0000002a; }
+.money .adv-pos { border-left-color: var(--pos); } .money .adv-warn { border-left-color: var(--warn); } .money .adv-neg { border-left-color: var(--neg); }
+.money .adv h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 6px; align-items: center; color: #f3dda4; }
+.money .adv-q { display: grid; grid-template-columns: 130px 1fr; gap: 10px; padding: 3px 0; font-size: 13px; }
+.money .adv-q > span { color: var(--dim); font-style: italic; }
+.money .adv-q ul { margin: 0; padding-left: 16px; } .money .adv-q li { margin: 1px 0; }
+.money .adv-do { display: flex; gap: 5px; flex-wrap: wrap; }
+.money .adv-go { padding: 2px 8px; font-size: 12.5px; gap: 4px; }
+.money .ctl-tab td { vertical-align: middle; } .money .ctl-tab input[type=number] { width: 70px; }
+.money .chg-up { color: var(--pos); } .money .chg-dn { color: var(--neg); }
+.money [data-anchor].flash { box-shadow: 0 0 0 2px var(--gold-hi); transition: box-shadow .6s; }
 `;
 
 function ensureCss() {
@@ -241,7 +316,15 @@ function showPreview(slot, html) {
   if (box) box.innerHTML = html;
 }
 
+const orderSlots = new Map();   // receiptId -> preview slot: the slot follows its order (submitted -> accepted / rejected)
+
 function onClick(e) {
+  const j = e.target.closest?.('[data-jump]');
+  if (j && root.contains(j)) {
+    const box = root.querySelector(`[data-anchor="${j.dataset.jump}"]`);
+    if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 900); }
+    return;
+  }
   const t = e.target.closest?.('[data-tab]');
   if (t && root.contains(t)) {
     tabId = t.dataset.tab; lastHtml = '';
@@ -254,13 +337,28 @@ function onClick(e) {
     const args = argsOf(c);
     if (!args) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('warning')}Enter a number first.</span>`); return; }
     const send = () => {
-      ctxRef.send({ kind: c.dataset.cmd, args });
+      const slot = c.dataset.slot ?? c.dataset.cmd;
+      const rid = ctxRef.send({ kind: c.dataset.cmd, args });
+      if (rid) orderSlots.set(rid, slot);
       if (c.dataset.after) Object.assign(ui, JSON.parse(c.dataset.after));
-      showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('check')}Order sent: it takes effect at the start of next week.</span>`);
+      showPreview(slot, `<span class="note">${icon('timer')}Submitted: it takes effect when the next week runs; the result shows here.</span>`);
       lastHtml = ''; render();
     };
+    // night 3: a number outside the input's min / max (head tax "max £0.50" took 0.6) is caught here, not sent
+    const inEl = c.dataset.input ? root.querySelector(`#${CSS.escape(c.dataset.input)}`) : null;
+    if (inEl && inEl.value !== '') {
+      const raw = Number(inEl.value), lo = inEl.min !== '' ? Number(inEl.min) : -Infinity, hi = inEl.max !== '' ? Number(inEl.max) : Infinity;
+      if (raw > hi + 1e-9 || raw < lo - 1e-9) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('warning')}Out of range: enter ${esc(String(lo))} to ${esc(String(hi))}.</span>`); return; }
+    }
+    let fromTo = '';
+    if (c.dataset.confirmFrom != null && c.dataset.arg && Number.isFinite(Number(args[c.dataset.arg]))) {
+      const from = Number(c.dataset.confirmFrom), to = Number(args[c.dataset.arg]);
+      const f = (v) => (c.dataset.confirmFmt === 'pct' ? fmtPctI(v) : c.dataset.confirmFmt === 'money-head' ? `${fmtMoneyI(v)} a head a year` : String(v));
+      if (Math.abs(to - from) < 1e-9) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('info')}That is the rate now (${esc(f(from))}): nothing to change.</span>`); return; }
+      fromTo = ` From ${f(from)} to ${f(to)}.`;
+    }
     if (c.dataset.confirm) {
-      openDialog({ title: c.dataset.confirmTitle || 'Confirm', icon: 'warning', body: `<p>${esc(c.dataset.confirm)}</p>`,
+      openDialog({ title: c.dataset.confirmTitle || 'Confirm', icon: 'warning', body: `<p>${esc(c.dataset.confirm + fromTo)}</p>`,
         actions: [{ label: 'Cancel', icon: 'cross' }, { label: c.dataset.confirmOk || 'Go ahead', icon: 'check', kind: 'warn', onClick: send }] });
     } else send();
     return;
@@ -293,6 +391,9 @@ function onToggle(e) {
 }
 function onFocusOut() { setTimeout(render, 0); }
 
+export function captureVisit() { return { tabId }; }
+export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = v.tabId; lastHtml = ''; } }
+
 export function mount(el, ctx) {
   ensureCss();
   ctxRef = ctx; lastHtml = ''; lastSnap = ctx.store?.snap ?? null;
@@ -307,7 +408,13 @@ export function mount(el, ctx) {
   r.addEventListener('input', onInput);
   r.addEventListener('toggle', onToggle, true);
   r.addEventListener('focusout', onFocusOut);
-  offs = [() => { r.removeEventListener('click', onClick); r.removeEventListener('change', onInput); r.removeEventListener('input', onInput);
+  const offOrder = ctx.bus?.on?.('order', (o) => {
+    const slot = orderSlots.get(o.id);
+    if (!slot || o.status === 'submitted') return;
+    orderSlots.delete(o.id);
+    showPreview(slot, `<span class="note">${icon(o.status === 'accepted' ? 'check' : 'cross')}${esc(o.text)}</span>`);
+  });
+  offs = [() => offOrder?.(), () => { r.removeEventListener('click', onClick); r.removeEventListener('change', onInput); r.removeEventListener('input', onInput);
     r.removeEventListener('toggle', onToggle, true); r.removeEventListener('focusout', onFocusOut); }];
   if (lastSnap) { render(); fetchWants(model()); }
 }

@@ -233,10 +233,10 @@ export function defaults30(world, n) {
  * premiumOf(world, n) -> riskPremium for nation n now (debt, revenue, output, defaults, conf, standard), plus
  * HOOKS.premiumAdd(world, n) as part `politics` when it is not 0 (P5-politics Exchange mood, run on the treasury).
  */
-export function premiumOf(world, n) {
+export function premiumOf(world, n, extraDebt = 0) {   // extraDebt: the Debt tab's preview of a new issue (read-only)
   const nat = world.nations;
   // With the budget on, the debt-to-revenue term is dropped (INDEX Q3, P5-budget D1): output step + default memory.
-  const p = riskPremium({ debt: nat.debt[n], revenue: world.fiscal ? 0 : nat.revenueYear[n], output: nat.outputYear[n],
+  const p = riskPremium({ debt: nat.debt[n] + extraDebt, revenue: world.fiscal ? 0 : nat.revenueYear[n], output: nat.outputYear[n],
     defaults30: defaults30(world, n), conf: world.banks?.conf?.[n] ?? 60, standard: nat.standard?.[n] ?? 2,
     reserves: reservesMean(world, n) });
   const add = HOOKS.premiumAdd(world, n);

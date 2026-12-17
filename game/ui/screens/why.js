@@ -7,7 +7,7 @@
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { notYet } from '../kit/chips.js';
-import { reasonText } from '../kit/reasons.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { tone } from '../kit/tone.js';
 import { clean } from '../kit/fmt.js';
 
@@ -32,10 +32,12 @@ function injectCss() {
   const s = document.createElement('style'); s.id = 'why-css'; s.textContent = CSS; document.head.append(s);
 }
 
-const isMine = (rec, ctx) => rec.actor && (rec.actor.type == null || rec.actor.type === 'nation') && (rec.actor.id === ctx.me || rec.actor.id === ctx.meId);
+// night 3: your banks, central bank, owners and Interest groups are yours too
+const ownerOf = (a) => (!a ? undefined : a.type == null || ['nation', 'bank', 'central', 'owners', 'trader'].includes(a.type) ? a.id : a.nation);
+const isMine = (rec, ctx) => { const n = ownerOf(rec.actor); return n != null && (n === ctx.me || n === ctx.meId); };
 
 function rowHtml(rec) {
-  const t = reasonText(rec);
+  const t = reasonText(rec, { name: reasonNamer(ctxRef?.tables) });
   const tn = t.tone && t.tone !== 'neutral' ? tone(t.tone, { icon: t.icon }).cls : 'tn tn-neutral';
   const ref = `reason:${rec.week}:${rec.i}`;
   return `<li><span class="${tn}">${icon(t.icon)}</span><span class="tx">${esc(clean(t.text))}</span><small>week ${esc(rec.week)}</small>`
@@ -47,8 +49,19 @@ async function refresh() {
   busy = true;
   try {
     const recs = await ctxRef.detail('reasons', null, { limit: 200 });
+    // night 3: the latest 200 of the whole continent are mostly building cash notes, so "Your nation" read "Nothing recorded"
+    // while your debt was being rescheduled; ask for your own actors directly and merge them, newest first
+    const own = [];
+    if (ctxRef.meId != null) {
+      for (const type of ['nation', 'bank', 'central', 'owners']) {
+        try { own.push(...(await ctxRef.detail('reasons', null, { actor: { type, id: ctxRef.meId }, limit: OWN }))); } catch { /* keep the rest */ }
+      }
+    }
     if (!el) return;
-    const mine = recs.filter((r) => isMine(r, ctxRef)).slice(0, OWN);
+    const seen = new Set();
+    const mine = [...own, ...recs.filter((r) => isMine(r, ctxRef))]
+      .filter((r) => { const k = `${r.week}:${r.i}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .sort((a, b) => b.week - a.week || (b.i ?? 0) - (a.i ?? 0)).slice(0, OWN);
     const other = recs.filter((r) => !isMine(r, ctxRef)).slice(0, ELSEWHERE);
     const list = el.querySelector('.why-list');
     list.innerHTML = !recs.length ? `<p>${icon('info')}No records held yet: they start with the first week run (and again after a load).</p>`

@@ -15,6 +15,7 @@
     "startMarkets",
     "startNations",
     "startFlows",
+    "startLots",
     "startOverseas",
     "startMeta",
     "startStates"

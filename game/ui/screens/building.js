@@ -3,9 +3,9 @@
 // Building page (args.building): a hero row card (painted thumbnail with the level count, name, state link, status,
 // profit), the production-method tiles, the action medallions, then collapsible sections: profit ledger
 // (`bprofit:b`), use (`buse:b`), capacity with the worn part hatched ("−x%"), staff and pay (P10: `bWage`, `bMargin`,
-// `bReserve`, `bEmp` / `bNeed`, the `bstaff:b` outlook chip), goods held, method (profit per method needs the owed P1
-// helper `methodProfit`: locked), loans, owners, and the same building type in your other states (nested rows).
-// Change method / subsidise / guarantee / expand are owed commands (P5 / P6): disabled with a lock + "not yet" (R4).
+// `bReserve`, `bEmp` / `bNeed`, the `bstaff:b` outlook chip), goods held, method inputs and outputs,
+// loans, owners, and the same building type in your other states (nested rows).
+// Comparisons and plans retain the good and location of the originating report.
 // Reads the `building` detail and the explain entries once a week while open, plus the B snapshot arrays.
 //
 // Buildings registry (no args.building): every building of yours grouped by sector (collapsible section bands with
@@ -21,44 +21,39 @@
 
 import { esc, attrs } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
-import { value, notYet, lockChip, chip, goodChip } from '../kit/chips.js';
+import { value, notYet, chip, goodChip } from '../kit/chips.js';
 import { capacityBar } from '../kit/bar.js';
-import { pct, num, ok, money, MINUS } from '../kit/fmt.js';
+import { pct, num, ok, money, MINUS, signed } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { entryLines } from '../kit/tooltip.js';
-import { goodName, stateName, nationName } from '../kit/pricetip.js';
+import { goodName, stateName, nationName, priceCell, flagChip, priceId } from '../kit/pricetip.js';
+import { buildingCatalogue, ownSites } from './market.js';
+import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
+import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
+import { DECAY_MONTH, DECAY_MONTH_WORKS, isWorks } from '../../core/production.js';   // night 3: the idle wear rate (bible s.5)
+
+/** Sort keys of the registry (type rows, and the state rows inside an open type). */
+export const BR_SORT = Object.freeze({ name: (t) => t.name, sites: (t) => t.n, levels: (t) => t.levels, profit: (t) => t.pMax });
+export const BR_ITEM_SORT = Object.freeze({ name: (it) => it.stateName, sites: () => null, levels: (it) => it.levels, profit: (it) => it.profit });
 
 export const id = 'building';
 
-/** Owed actions (R4): label, icon, who owes the command. */
-export const OWED_ACTIONS = Object.freeze([
-  { id: 'method', label: 'Change method', icon: 'gear-run', owed: 'P5/P6 setMethod' },
-  { id: 'subsidise', label: 'Subsidise', icon: 'coin', owed: 'P5 budget' },
-  { id: 'guarantee', label: 'Guarantee', icon: 'shield', owed: 'P5 budget' },
-  { id: 'expand', label: 'Expand', icon: 'crane', owed: 'P5/P6 build' },
-]);
+function plannerLink(type, state, plan, label, { good, role } = {}, cls = '') {
+  const args = { type, state, plan, good, role };
+  return `<button type="button"${attrs({ class: cls || null, 'data-open': 'planner', 'data-args': JSON.stringify(args) })}>${plan ? icon('crane', { size: 16 }) : ''}${esc(label)}</button>`;
+}
 
-const OWNER_TYPE = { 1: 'a building', 2: 'households', 3: 'private owners (Gentry and Proprietors)', 4: 'the state', 5: 'traders', 7: 'overseas' };
+function marketLink(tables, good, label, amount) {
+  return `<button type="button" class="bd-good" data-open="market" data-args='${esc(JSON.stringify({ good }))}'>${esc(label)}${goodChip(good, goodName(tables, good), { amount })}</button>`;
+}
 
-/** Painted art per building type (art/buildings): exact b-<type> first, else the nearest painting. */
-export const BUILDING_ART = Object.freeze({
-  farm: 'b-farm', potfarm: 'b-farm', stock: 'b-farm', vineyard: 'b-farm', sugarp: 'b-cotton', tobaccop: 'b-cotton', cottonp: 'b-cotton',
-  rubberp: 'b-rubber', timbercamp: 'b-log', fishery: 'b-fish', plots: 'b-farm', grain_elevator: 'b-farm',
-  coalmine: 'b-coal', ironmine: 'b-iron', coppermine: 'b-iron', goldmine: 'b-gold', silvermine: 'b-gold', sulfurpit: 'b-sulfur', derrick: 'b-oil',
-  brickworks: 'b-tools', cementworks: 'b-chem', textile: 'b-textile', woolmill: 'b-textile', garment: 'b-textile', furniture: 'b-furn',
-  pottery: 'b-furn', glasshouse: 'b-chem', brewery: 'b-cannery', cannery: 'b-cannery', steelworks: 'b-steel', toolworks: 'b-tools',
-  machineworks: 'b-machine', chemworks: 'b-chem', explosives: 'b-chem', papermill: 'b-log', refinery: 'b-oil', powerstation: 'b-power',
-  electrical: 'b-power', motorworks: 'b-autos', shipyard: 'b-port', wagonyard: 'b-rail', railway: 'b-rail', tramway: 'b-rail', port: 'b-port',
-  cable_station: 'b-port', shops: 'b-exchange', tenements: 'b-exchange', gasworks: 'b-power', school: 'b-university', trade_school: 'b-university',
-  university: 'b-university', research_laboratory: 'b-university', hospital: 'b-hospital', sanitation_works: 'b-levee', tax_offices: 'b-exchange',
-  government_offices: 'b-exchange', telegraph_office: 'b-power', telephone_exchange: 'b-power', trade_centre: 'b-exchange', stock_exchange: 'b-exchange',
-});
+const OWNER_TYPE = { 1: 'a building', 2: 'pops', 3: 'private owners (Aristocrats and Capitalists)', 4: 'the state', 5: 'traders', 7: 'overseas' };
+
+export { BUILDING_ART } from '../kit/building-art.js';
 
 /** buildingArt(type) -> art id with a painting (or 'building' / 'plot' glyph ids when none is loaded). */
 export function buildingArt(type) {
   if (iconTier(`b-${type}`) === 'art') return `b-${type}`;
-  const a = BUILDING_ART[type];
-  if (a && iconTier(a) === 'art') return a;
   return type === 'plots' ? 'plot' : 'building';
 }
 
@@ -70,7 +65,7 @@ function thumb(type, size, label, badge = null) {
   return `<span class="bthumb" style="width:${size}px;height:${size}px">${h}${badge != null ? `<b>${esc(badge)}</b>` : ''}</span>`;
 }
 
-const typeName = (tables, type) => tables?.buildings?.rows?.find((r) => r.id === type)?.name ?? (type === 'plots' ? 'Family plots' : type);
+const typeName = (tables, type) => tables?.buildings?.rows?.find((r) => r.id === type)?.name ?? (type === 'plots' ? 'Subsistence Farming' : type);
 
 /** Sectors (section bands): from the building table's group, in this order. */
 export const SECTORS = Object.freeze([
@@ -96,7 +91,7 @@ export const STATUS_FILTERS = Object.freeze([
 
 /** methodArt(m) -> art id for a production method: its first output good with art, else first input, else a gear. */
 function methodArt(m) {
-  for (const x of [...(m?.outputs ?? []), ...(m?.inputs ?? [])]) if (iconTier(`g-${x.good}`) === 'art') return `g-${x.good}`;
+  for (const x of [...(m?.outputs ?? []), ...(m?.inputs ?? [])]) if (iconTier(`g-${x.good}`) !== 'missing') return `g-${x.good}`;
   return 'gear-run';
 }
 
@@ -117,13 +112,13 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     const it = { i, id: b.id, type: b.type, state: b.state, sid: sids[b.state], stateName: stateName(tables, sids[b.state]),
       colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
       emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, run: A.bRun?.[i],
-      closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], plot: !!b.plot || b.type === 'plots',
+      closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
       isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public };
     if (sector !== 'all' && sec !== sector) return;
     if (status === 'losing' && !(ok(it.profit) && it.profit < 0)) return;
     if (status === 'idle' && !(ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0)) return;
     if (status === 'short' && !it.short) return;
-    if (!types.has(b.type)) types.set(b.type, { type: b.type, name: typeName(tables, b.type), sector: sec, items: [] });
+    if (!types.has(b.type)) types.set(b.type, { domestic: st.stateNation?.[b.state] === me, type: b.type, name: typeName(tables, b.type), sector: sec, items: [] });
     types.get(b.type).items.push(it);
   });
   const out = SECTORS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, types: [] }));
@@ -155,9 +150,146 @@ function methodTiles(t, item, known) {
   return t.all.map((m) => {
     const on = item?.method === m.id;
     const locked = !on && known && m.needs.length && !m.needs.every((x) => known(x));
-    const title = `${m.name}${on ? ' (in use)' : locked ? ` (needs ${m.needsText || m.needs.join(', ')})` : ''}: changing method is not yet (P5/P6 setMethod)`;
+    const title = `${m.name}${on ? ' (in use)' : locked ? ` (needs ${m.needsText || m.needs.join(', ')})` : ''}`;
     return `<span class="br-tile${on ? ' on' : ''}${locked ? ' lk' : ''}" title="${esc(title)}">${icon(m.art, { size: 30, label: m.name })}${locked ? `<i>${icon('lock', { size: 11, label: 'locked' })}</i>` : ''}${on ? `<i class="ck">${icon('check', { size: 10, label: 'in use' })}</i>` : ''}</span>`;
   }).join('');
+}
+
+/**
+ * upkeepHtml(f) -> the share of its upkeep crew at work this week (core/labour/market.js upkeepFill; production.js decay: wear runs at
+ * capacity x (1 - run x upkeepFill) x the type's rate, so missing upkeep wears a running building). Night 3.
+ */
+export function upkeepHtml(f) {
+  if (!ok(f)) return notYet();
+  const t = f >= 0.95 ? '' : f >= 0.6 ? ' tn tn-warn' : ' tn tn-neg';
+  return `<span class="num${t}" title="share of its upkeep crew at work this week (the workers who keep it up); the unmanned share wears as if idle">${esc(pct(f))}</span>${f < 0.95 ? ' <small>short: wears faster</small>' : ''}`;
+}
+
+/**
+ * holdBackHtml(tables, b, sid, d, A, i) -> priority 4: one advice strip "What holds this building back" built from the
+ * explain entries already fetched (buse: input fills and throughput; bstaff: employed / needed) and the B arrays
+ * (run, capacity lost to wear, profit). Each cause carries a button to the screen that can fix it. '' when nothing does.
+ * Pure.
+ */
+export function holdBackHtml(tables, b, sid, d, A, i, short = null) {
+  const items = [];
+  const line = (e, k) => e?.lines?.find((x) => x.key === k)?.value;
+  const go = (screen, args, label, ic) => `<button type="button" class="gbtn" data-open="${esc(screen)}" data-args='${esc(JSON.stringify(args))}'>${icon(ic, { size: 14 })}${esc(label)}</button>`;
+  for (const x of d.buse?.lines ?? []) {
+    if (!/^fill_/.test(x.key) || !(x.value < 0.95)) continue;
+    const good = String(x.icon ?? '').replace(/^g-/, '');
+    items.push(`<li>${icon(x.icon ?? 'crate', { size: 14 })}<span>Only <b>${esc(pct(x.value))}</b> of the ${esc(goodName(tables, good))} it needs arrives${/\+75%/.test(x.label) ? ', and its price is at the ceiling (+75%), which halves throughput' : ''}.</span>${go('market', { good }, `${goodName(tables, good)}: market and makers`, 'market')}</li>`);
+  }
+  const emp = line(d.bstaff, 'employed'), need = line(d.bstaff, 'need');
+  if (ok(emp) && ok(need) && need > 0 && emp / need < 0.9) {
+    items.push(`<li>${icon('worker', { size: 14 })}<span>Staffed <b>${esc(kHeads(emp))} / ${esc(kHeads(need))}</b> workers (${esc(pct(emp / need))}); outlook: ${esc(String(d.bstaff?.outlook ?? d.bstaff?.value ?? '—'))}.</span>${go('workforce', { state: sid }, 'Workers here', 'worker')}${go('population', {}, 'Migration', 'state')}</li>`);
+  }
+  // bible s.11 "Short of 400 Mechanics": per profession, with the jobless here and the own state with most of them
+  for (const x of (short ?? []).slice(0, 3)) {
+    const pn = tables?.professions?.rows?.find((r) => r.id === x.prof)?.name ?? x.prof;
+    const sn = (s) => tables?.states?.rows?.find((r) => r.id === s)?.name ?? s;
+    const where = x.joblessHere > 0.05 ? `${num(x.joblessHere, 1)} unemployed ${pn} in this state` : `no unemployed ${pn} in this state`;
+    // night 3: jobless arrays are in thousands, so format as heads (0.5 -> 500), like the rest of the line
+    const near = x.nearest ? `; most unemployed ${pn} in ${sn(x.nearest.state)} (${kHeads(x.nearest.jobless)})` : '';
+    items.push(`<li>${icon('worker', { size: 14 })}<span>Short of <b>${esc(kHeads(x.short))} ${esc(pn)}</b> (has ${esc(kHeads(x.employed))} of ${esc(kHeads(x.need))}): ${esc(where + near)}.</span>${go('workforce', { prof: x.prof }, `${pn}: jobs and unemployed`, 'worker')}</li>`);
+  }
+  // night 3: politics output multiplier (strike = 0; unrest, laws and events below 1)
+  const om = A.bOutM?.[i];
+  if (A.bClosed?.[i]) { /* scrapped: said below; a strike or cut is moot */ }
+  else if (A.bStrike?.[i]) items.push(`<li>${icon('warning', { size: 14 })}<span><b class="tn-neg">On strike</b>: its workers have stopped work, so it makes nothing while it still pays wages and buys inputs. Strikes end on their own; calmer approvals and lower turmoil make them rarer.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
+  else if (ok(om) && om < 0.95 && A.bRun?.[i] > 0) items.push(`<li>${icon('warning', { size: 14 })}<span>Turmoil, laws or events cut its output to <b>${esc(pct(om))}</b>.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
+  const built = A.bBuilt?.[i], cap = A.bCap?.[i];
+  // scrapped (firms.scrap: bankrupt with no buyer, or shouldScrap: idle and worn under SCRAP_SHARE) sets capacity 0 and closed: say so, not "worn away by idle weeks"
+  if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Scrapped</b>: closed for good (it went bankrupt with no buyer, or wore down while idle). Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
+  // night 3: a running building short of upkeep crew wears too (production.decay: 1 - run x upkeepFill), not only idle weeks
+  const uf = A.bUpkFill?.[i], running = (A.bRun?.[i] ?? 0) > 0.05, upShort = ok(uf) && uf < 0.95 && running;
+  if (!A.bClosed?.[i] && ok(built) && built > 0 && ok(cap) && (built - cap) / built > 0.05 && upShort) items.push(`<li>${icon('wrench', { size: 14 })}<span><b>${esc(pct((built - cap) / built))}</b> of its capacity is worn away: it runs, but only <b>${esc(pct(uf))}</b> of its upkeep crew is at work, and the unmanned part wears it as if idle.</span>${go('workforce', {}, 'Workforce', 'worker')}</li>`);
+  else if (!A.bClosed?.[i] && upShort && uf < 0.6) items.push(`<li>${icon('wrench', { size: 14 })}<span>Only <b>${esc(pct(uf))}</b> of its upkeep crew is at work, so it wears while it runs.</span>${go('workforce', {}, 'Workforce', 'worker')}</li>`);
+  else if (!upShort && ok(built) && built > 0 && ok(cap) && (built - cap) / built > 0.05) items.push(`<li>${icon('wrench', { size: 14 })}<span><b>${esc(pct((built - cap) / built))}</b> of its capacity is worn away by idle weeks; running it again stops the wear.</span></li>`);
+  const prof = A.bProfit?.[i];
+  if (ok(prof) && prof < 0) items.push(`<li>${icon('coin', { size: 14 })}<span>It made a <b class="tn-neg">loss</b> of ${esc(money(-prof))} this week.</span>${b.method ? `<button type="button" class="gbtn" data-jump-sect="method">${icon('gear-run', { size: 14 })}Compare production methods</button>` : ''}</li>`);
+  if (!items.length) return '';
+  return `<div class="bd-hold"><div class="bd-hold-h">${icon('warning', { size: 15 })}What holds this building back</div><ul>${items.join('')}</ul></div>`;
+}
+
+/**
+ * nudgeBtns(nu, me, typeLabel) -> priority 4 (screens bible s.5 "subsidise; guarantee return"): buttons for the
+ * subsidy on this building type (5% of sales) and a return guarantee on this building, or to cancel them; nothing
+ * for another nation's building or a state-owned one. nu = the building detail's nudges block. Pure.
+ */
+export function nudgeBtns(nu, me, typeLabel) {
+  if (!nu || nu.nation !== me || !nu.private) return '';
+  const b = (attrs, ic, label, title = '') => `<button type="button" class="gbtn"${title ? ` title="${esc(title)}"` : ''} ${attrs}>${icon(ic, { size: 15 })}${esc(label)}</button>`;
+  const sub = nu.subsidy ? b(`data-nudge-cancel="${esc(String(nu.subsidy.id))}" data-nudge-what="the ${esc(typeLabel)} subsidy"`, 'coin', `Stop subsidy (${pct(nu.subsidy.rate)})`)
+    : nu.subsidyTypes >= nu.subsidyMax ? `<span class="na" title="At most ${esc(num(nu.subsidyMax))} building types can be subsidised at once">${icon('lock', { size: 13 })}subsidy limit reached</span>`
+      : b(`data-nudge="subsidy"`, 'coin', `Subsidise ${typeLabel} (5% of sales)`, `The treasury pays every private ${typeLabel} in your nation 5% of its sales each week (Subsidies line).`);
+  const gua = nu.guarantee ? b(`data-nudge-cancel="${esc(String(nu.guarantee.id))}" data-nudge-what="the return guarantee"`, 'shield', 'Cancel guarantee')
+    : b(`data-nudge="guarantee"`, 'shield', `Guarantee a ${pct(nu.guaranteeReturn)} return`, `For ${num(nu.guaranteeYears)} years the treasury tops up the owners' return to ${pct(nu.guaranteeReturn)} a year of the book value when profit falls short.`);
+  return sub + gua;
+}
+
+const PROF_NAME = (tables, id) => tables.professions?.rows?.find((r) => r.id === id)?.name ?? id;
+const itemChip = (tables, id, qty) => (id.startsWith('service:') ? `<span class="gchip">${icon('gear-run')}${esc(id.slice(8).replace(/_/g, ' '))} <b>${esc(num(qty, 1))}</b></span>` : goodChip(id, goodName(tables, id), { amount: qty }));
+
+/**
+ * levelsHtml(lv) -> the Levels block: "Running N of M levels · K idle", the hold note and the Idle / Reopen buttons
+ * (disabled with the reason). lv = the `building` detail's levels block (worker/detail.js levelsOf). Pure.
+ */
+export function levelsHtml(lv) {
+  if (!lv || !(lv.level > 0)) return '';
+  const lv1 = (x) => esc(num(Math.round((x / lv.level) * 10) / 10));
+  const total = lv.open + lv.idle;
+  const nothingOpen = !(lv.open > 0), nothingIdle = !(lv.idle > 0);
+  const why = lv.closed ? 'closed for good' : !lv.canChange ? 'owners decide (private building outside a Command Economy)' : '';
+  const btn = (op, label, ic, off, reason) => {
+    const dis = !!(why || off);
+    return `<button type="button" class="gbtn" data-set-idle="${op}"${dis ? ` disabled title="${esc(why || reason)}"` : ''}>${icon(ic, { size: 14 })}${label}</button>`;
+  };
+  return `<div class="bd-levels"><p>${icon('gear-run')}Open <b>${lv1(lv.open)}</b> of <b>${lv1(total)}</b> levels · <b>${lv1(lv.idle)}</b> idle <small>(open levels keep their staff and upkeep; how hard they run is shown under Wear while idle)</small></p>`
+    + (lv.hold ? `<p>${icon('lock')}Held idle by you: owners will not reopen it.</p>` : '')
+    + `<div class="bd-levels-b">${btn('idle', 'Idle one level', 'gear-idle', nothingOpen, 'no level is open')}${btn('open', 'Reopen one level', 'gear-run', nothingIdle, 'nothing is idle')}</div>`
+    + (why ? `<p class="na">${icon('ig')}${esc(why.charAt(0).toUpperCase() + why.slice(1))}.</p>` : '') + `</div>`;
+}
+
+/**
+ * methodCardsHtml(mc, tables, bd, pending) -> priority 4 method cards (screens bible s.5): each method of the type with
+ * inputs, outputs, staff by profession and the profit a week at today's local prices; the current one lit; workers a
+ * method replaces in --warn; a Switch button where the nation may choose (state-owned, or Planned economy), else why
+ * not. mc = the `building` detail's methods block (worker/detail.js methodCards). Pure.
+ */
+export function methodCardsHtml(mc, tables, bd, pending = null) {
+  if (!mc?.cards?.length) return `<p class="na">${icon('info')}single production method</p>`;
+  const cur = mc.cards.find((c) => c.current) ?? mc.cards[0];
+  const why = mc.canSwitch ? (mc.lockLeft > 0 ? `${icon('timer')}Changed recently: the next change is allowed in ${num(mc.lockLeft)} weeks.` : '')
+    : mc.nation == null ? '' : `${icon('ig')}Private owners run this building and keep its production method. You can switch state-owned buildings, or any building under a Command Economy.`;
+  const cards = mc.cards.map((c) => {
+    const dP = c.profit - cur.profit;
+    const staff = Object.entries(c.staff).map(([p, q]) => `<span class="mc-st">${icon('worker', { size: 13 })}${esc(PROF_NAME(tables, p))} <b>${esc(kHeads(q))}</b></span>`).join('');
+    const replaced = Object.entries(c.staffDelta ?? {}).filter(([, q]) => q < -0.05)
+      .map(([p, q]) => `<span class="mc-rep">${icon('warning', { size: 13 })}${esc(PROF_NAME(tables, p))} replaced: ${esc(kHeads(-q))}</span>`).join('');
+    const added = Object.entries(c.staffDelta ?? {}).filter(([, q]) => q > 0.05)
+      .map(([p, q]) => `<span class="mc-add">${icon('worker', { size: 13 })}+${esc(kHeads(q))} ${esc(PROF_NAME(tables, p))}</span>`).join('');
+    const ins = c.inputs.length ? c.inputs.map((x) => itemChip(tables, x.good, x.qty)).join(' ') : `<span class="na">none</span>`;
+    const outs = c.outputs.map((x) => itemChip(tables, x.good, x.qty)).join(' ');
+    let act = '';
+    if (c.current) act = `<span class="mc-now">${icon('check', { size: 13 })}in use</span>`;
+    else if (!c.open) act = `<span class="mc-lock">${icon('lock', { size: 13 })}needs ${esc(c.needsText || c.needs.join(', '))}</span>`;
+    else if (pending === c.id) act = `<span class="mc-now">${icon('timer', { size: 13 })}ordered</span>`;
+    else if (mc.canSwitch && !(mc.lockLeft > 0)) act = `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 14 })}Switch</button>`;
+    const tone = c.current ? '' : dP > 0.005 ? 'pos' : dP < -0.005 ? 'neg' : '';
+    return `<div class="mc${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}">`
+      + `<div class="mc-h"><b>${esc(c.name)}</b>${act}</div>`
+      + `<div class="mc-r"><span class="mc-k">${icon('crate', { size: 13 })}Makes</span><span>${outs}</span></div>`
+      + `<div class="mc-r"><span class="mc-k">${icon('trade', { size: 13 })}Uses</span><span>${ins}</span></div>`
+      + `<div class="mc-r"><span class="mc-k">${icon('worker', { size: 13 })}Staff</span><span>${staff}</span></div>`
+      + (Object.keys(c.upkeepStaff ?? {}).length ? `<div class="mc-r"><span class="mc-k" title="upkeep crew: workers who keep it up; unmanned, it wears as if idle">${icon('wrench', { size: 13 })}Upkeep</span><span>${Object.entries(c.upkeepStaff).map(([p, q]) => `<span class="mc-st">${icon('worker', { size: 13 })}${esc(PROF_NAME(tables, p))} <b>${esc(kHeads(q))}</b></span>`).join('')}</span></div>` : '')
+      + (replaced || added ? `<div class="mc-r"><span class="mc-k"></span><span>${replaced}${added}</span></div>` : '')
+      + `<div class="mc-p" title="revenue ${esc(money(c.revenue))} − inputs ${esc(money(c.inputCost))} − wages ${esc(money(c.wages))} − upkeep ${esc(money(c.upkeep ?? 0))}, at full run and today's local prices">`
+      + `${icon('coin', { size: 14 })}<span class="num${c.profit < 0 ? ' tn-neg' : ''}">${esc(money(c.profit))}</span><small>a week</small>`
+      + (c.current ? '' : `<span class="num mc-d ${tone}">${signed(money, dP) === '±0' ? '' : dP >= 0 ? '▲ ' : '▼ '}${esc(signed(money, dP))}</span>`) + `</div></div>`;
+  }).join('');
+  return `<p class="mc-note">${icon('info')}Profit a week at full run, today's local prices and going wages, before taxes and interest. A switch retools the building: output ${esc(pct(mc.retoolShare))} for ${esc(num(mc.retoolWeeks))} weeks; then no change for 8 weeks.</p>`
+    + (why ? `<p class="mc-why">${why}</p>` : '') + `<div class="mc-grid">${cards}</div>`;
 }
 
 function statusMark(it) {
@@ -166,6 +298,7 @@ function statusMark(it) {
   if (it.mothballed) out.push(chip('info', 'mothballed', { icon: 'gear-idle' }));
   if (ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0) out.push(chip('warn', `idle ${pct(1 - it.run)}`, { icon: 'timer', explain: `decay:${it.id}` }));
   if (it.short) out.push(chip('warn', 'short', { icon: 'gear-short', explain: `buse:${it.id}` }));
+  if (it.strike) out.push(chip('neg', 'strike', { icon: 'warning', title: 'on strike: makes nothing' }));
   return out.join('');
 }
 
@@ -176,8 +309,8 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
   const seg = Array.from({ length: segs }, (_, k) => `<i style="--f:${Math.max(0, Math.min(1, fill * segs - k)).toFixed(2)}"></i>`).join('');
   const m = t.all?.find((q) => q.id === it.method);
   const outs = m ? (m.art !== 'gear-run' ? `<span class="br-res">${icon(m.art, { size: 22, label: 'output' })}</span>` : '') : '';
-  const owner = it.isPublic ? icon('treasury', { size: 16, label: 'owned by the state' }) : it.plot ? icon('plot', { size: 16, label: 'households (family plots)' }) : icon('ig', { size: 16, label: 'private owners' });
-  const empTxt = ok(it.emp) && ok(it.need) ? `${num(it.emp, 0)} / ${num(it.need, 0)} staff` : 'staff: —';
+  const owner = it.isPublic ? icon('treasury', { size: 16, label: 'owned by the state' }) : it.plot ? icon('plot', { size: 16, label: 'pops (subsistence farming)' }) : icon('ig', { size: 16, label: 'private owners' });
+  const empTxt = ok(it.emp) && ok(it.need) ? `${kHeads(it.emp)} / ${kHeads(it.need)} workers` : it.plot ? 'worked by the families on them' : 'workers: —';   // night 3: plots hire no staff
   const reserve = ok(it.reserve) ? Math.max(0, Math.min(1, it.reserve)) : 0;
   const head = `<div class="br-it-h">`
     + (showState ? `<button type="button" class="br-st" data-open="state" data-args='${esc(JSON.stringify({ state: it.sid, tab: 'buildings' }))}' title="open ${esc(it.stateName)}"><i class="flag" style="background:${esc(it.colour ?? 'var(--line)')}"></i>${esc(it.stateName)}</button>`
@@ -198,28 +331,31 @@ function typeRowHtml(t, { open = new Set(), state = null, known = null } = {}) {
   const isOpen = open.has(t.type);
   const range = t.pMin == null ? '<span class="na">—</span>' : t.pMin === t.pMax || t.n === 1 ? pfSpan(t.pMin) : `${pfSpan(t.pMin)}<span class="br-dash">–</span>${pfSpan(t.pMax)}`;
   const ms = t.methods.map((m) => `<span class="br-mi" title="${esc(m.name)}: ${m.count} in use">${icon(m.art, { size: 24, label: m.name })}<b>${m.count}</b></span>`).join('');
-  const first = t.items[0];
-  const acts = `<button type="button" class="md" data-open-building="${esc(first.id)}" title="open the building page">${icon('building', { size: 16, label: 'open' })}</button>`
-    + OWED_ACTIONS.filter((a) => a.id !== 'method').map((a) => `<button type="button" class="md" disabled title="not yet: ${esc(a.owed)}">${icon(a.icon, { size: 16, label: a.label })}</button>`).join('');
+  const sid = state == null ? undefined : t.items[0].sid;
+  const isPlot = t.type === 'plots';
+  const name = isPlot ? `<span class="br-name">${esc(t.name)}</span>` : plannerLink(t.type, t.domestic ? sid : undefined, false, t.name, {}, 'br-name');
+  const acts = isPlot || !t.domestic ? '' : plannerLink(t.type, sid, true, sid ? 'Plan here' : 'Plan');
   return `<div class="br-type${isOpen ? ' open' : ''}" data-type="${esc(t.type)}">`
     + `<div class="br-card">${thumb(t.type, 64, t.name, lv(t.levels))}<div class="br-mid">`
     + `<div class="br-top"><button type="button" class="br-chev" data-toggle-type="${esc(t.type)}" aria-expanded="${isOpen}" title="${isOpen ? 'close' : 'show each'} ${state == null ? 'state' : 'building'}">${isOpen ? '⌄' : '›'}</button>`
-    + `<span class="br-name">${esc(t.name)}</span>${t.n > 1 ? `<small class="br-n">×${t.n}</small>` : ''}<span class="br-range">${range}</span></div>`
+    + `${name}${t.n > 1 ? `<small class="br-n">×${t.n}</small>` : ''}<span class="br-range">${range}</span></div>`
     + `<div class="br-row2"><span class="br-ms">${ms || `<span class="br-nomethod">${icon('info')}single production method</span>`}</span><span class="br-acts">${acts}</span></div></div></div>`
     + `<div class="br-sub">${t.items.map((it) => itemRowHtml(t, it, { showState: state == null, known })).join('')}</div></div>`;
 }
 
 /** registryHtml(model, ui) -> filters block, sector bands (collapsible, with counts) and type rows. */
-export function registryHtml(model, { open = new Set(), shut = new Set(), sector = 'all', status = 'all', state = null, known = null, filters = true } = {}) {
+export function registryHtml(model, { open = new Set(), shut = new Set(), sector = 'all', status = 'all', state = null, known = null, filters = true, sort } = {}) {
   const f = !filters ? '' : `<div class="br-filters"><div class="br-fh">${icon('menu', { size: 14 })}Filters<small>${esc(sector === 'all' ? 'all sectors' : SECTORS.find((s) => s.id === sector)?.name ?? sector)}, ${esc(STATUS_FILTERS.find((s) => s.id === status)?.label.toLowerCase() ?? status)}</small></div>`
-    + `<div class="br-fr"><span>Sector</span><div>${[{ id: 'all', name: 'All sectors', icon: 'screens' }, ...SECTORS.filter((s) => model.present.includes(s.id))].map((s) => `<button type="button" class="sq${sector === s.id ? ' on' : ''}" data-f-sector="${s.id}" title="${esc(s.name)}">${icon(s.icon, { size: 18, label: s.name })}</button>`).join('')}</div></div>`
+    + `<div class="br-fr"><span>Sector</span><div>${[{ id: 'all', name: 'All sectors', icon: 'building' }, ...SECTORS.filter((s) => model.present.includes(s.id))].map((s) => `<button type="button" class="sq${sector === s.id ? ' on' : ''}" data-f-sector="${s.id}" title="${esc(s.name)}">${icon(s.icon, { size: 18, label: s.name })}</button>`).join('')}</div></div>`
     + `<div class="br-fr"><span>Status</span><div>${STATUS_FILTERS.map((s) => `<button type="button" class="sq${status === s.id ? ' on' : ''}" data-f-status="${s.id}" title="${esc(s.label)}">${icon(s.icon, { size: 18, label: s.label })}</button>`).join('')}</div></div></div>`;
-  const head = `<div class="br-cols"><span>Name</span><span>Levels · methods</span><span>Profit a week</span></div>`;
+  const col = (k, label, title) => (sort === undefined ? `<span>${esc(label)}</span>` : `<span ${sortAttrs('registry', k, sort, title)}>${esc(label)}${sortMark(sort, k)}</span>`);
+  const head = sort === undefined ? `<div class="br-cols"><span>Name</span><span>Levels · production methods</span><span>Profit a week</span></div>`
+    : `<div class="br-cols br-sortable">${col('name', 'Name', 'building type, A to Z')}<span class="br-c2">${col('sites', 'Sites', 'how many states have one')}${col('levels', 'Levels', 'levels built in all your states')}<span>· production methods</span></span>${col('profit', 'Profit a week', 'best profit a week among its sites')}</div>`;
   if (!model.sectors.length) return `${f}<div class="empty">${icon('building', { size: 28 })}No buildings ${status !== 'all' || sector !== 'all' ? 'match these filters' : state != null ? 'in this state' : 'yet'}</div>`;
   return f + head + model.sectors.map((s) => {
     const closed = shut.has(s.id);
     return `<div class="br-sect${closed ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${s.id}" aria-expanded="${!closed}"><span class="chev">${closed ? '›' : '⌄'}</span>${icon(s.icon, { size: 16 })}${esc(s.name)}<small>${s.types.length} ${s.types.length === 1 ? 'type' : 'types'} · ${s.n}</small></button>`
-      + `<div class="br-list">${s.types.map((t) => typeRowHtml(t, { open, state, known })).join('')}</div></div>`;
+      + `<div class="br-list">${sortRows(s.types, sort, BR_SORT).map((t) => typeRowHtml(sort?.key ? { ...t, items: sortRows(t.items, sort, BR_ITEM_SORT) } : t, { open, state, known })).join('')}</div></div>`;
   }).join('');
 }
 
@@ -229,6 +365,50 @@ export function knownFn(store, me) {
   if (!tech || !ids.length) return null;
   const at = new Map(ids.map((x, i) => [x, i]));
   return (t) => { const i = at.get(t); return i != null && tech[me * ids.length + i] === 1; };
+}
+
+/**
+ * supplyHtml(store, tables, me, i) -> the method's goods as a supply chain: each input and output with its amount a week at
+ * full output, the local price and band, the value, and where to look next: who makes it at home (inputs) or who uses
+ * it (outputs), routes carrying it, its market. Every name opens its panel.
+ */
+export function supplyHtml(store, tables, me, i, mc = null) {
+  const b = store.lists.buildings[i], A = store.snap?.arrays ?? {};
+  // night 3: the table row's qty is the design figure; the engine compiles it (core/production.js recipeOf: cotton mill
+  // cloth 12.5 -> 8.65 a level), so "a week" read 8.1 cloth where the method card and the sales said 5.6. The worker's
+  // method card (recipe x capacity x yield) is used when it has come; the table row x levels built only until then.
+  const card = mc?.cards?.find((c) => c.current) ?? null;
+  const m = card ? { inputs: card.inputs.map((x) => ({ good: x.good, qty: x.qty })), outputs: card.outputs.map((x) => ({ good: x.good, qty: x.qty })) }
+    : tables?.methods?.rows?.find((x) => x.id === b.method);
+  if (!m) return `<p class="na">${icon('info')}No production method recipe.</p>`;
+  const ids = store.static.ids, goods = ids.goods ?? [], nG = goods.length, s = b.state, sid = ids.states[s];
+  const levels = ok(A.bBuilt?.[i]) ? A.bBuilt[i] : 1;
+  const cat = buildingCatalogue(tables), mine = ownSites(store, me);
+  const bName = (t) => typeName(tables, t);
+  const ob = (screen, args, html, title, cls = 'bd-go') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
+  const typeBtns = (types, gid, role) => types.slice(0, 4).map((t) => ob('planner', { type: t, good: gid, role }, `${icon(buildingArt(t), { size: 20, label: bName(t) })}<small>${mine.get(t) ?? 0}</small>`,
+    `${bName(t)}: ${mine.get(t) ?? 0} of your sites ${role === 'output' ? 'make' : 'use'} it. Open this building type`, 'bd-go bt')).join('');
+  const row = (x, role) => {
+    const g = goods.indexOf(x.good), k = s * nG + g;
+    const qty = (x.qty ?? 0) * (card ? 1 : levels), price = g >= 0 ? A.price?.[k] : undefined;
+    const others = role === 'input' ? (cat.output.get(x.good) ?? []) : (cat.input.get(x.good) ?? []).filter((t) => t !== b.type);
+    return `<tr><td>${ob('market', { good: x.good }, goodChip(x.good, goodName(tables, x.good)), `open the ${goodName(tables, x.good)} market`, 'bd-go gb')}</td>
+      <td class="n">${esc(num(qty, qty < 10 ? 1 : 0))}</td>
+      <td class="n">${g >= 0 ? priceCell(price, A.lastPrice?.[k], { explain: priceId(sid, x.good) }) : '—'} ${g >= 0 ? flagChip(A.band?.[k] ?? 0) : ''}</td>
+      <td class="n">${ok(price) ? esc(money(qty * price)) : '—'}</td>
+      <td><span class="bd-gos">${others.length ? typeBtns(others, x.good, role === 'input' ? 'output' : 'input') : `<small class="na">${role === 'input' ? 'nobody makes it' : 'no building uses it'}</small>`}</span></td>
+      <td><span class="bd-gos">${ob('trade', { tab: 'routes', good: x.good }, icon('trade', { size: 15 }), `routes carrying ${goodName(tables, x.good)}`)}${ob('state', { state: sid, tab: 'markets', good: x.good }, icon('state', { size: 15 }), `${goodName(tables, x.good)} in ${stateName(tables, sid)}'s market`)}</span></td></tr>`;
+  };
+  const block = (key, role, label, who) => {
+    const list = (m[key] ?? []).filter((x) => !(x.qty <= 0));
+    if (!list.length) return '';
+    return `<tr class="bd-sh"><th colspan="6">${icon(role === 'input' ? 'demand' : 'supply', { size: 14 })}${esc(label)}</th></tr>` + list.map((x) => row(x, role)).join('')
+      + `<tr class="bd-hint"><td colspan="6"><small>${esc(who)}</small></td></tr>`;
+  };
+  return `<table class="kt bd-sup"><thead><tr><th>Good</th><th class="n">A week</th><th class="n">Price here</th><th class="n">Value</th><th>At home</th><th></th></tr></thead><tbody>`
+    + block('inputs', 'input', 'Inputs', 'At home: the building types that make this input (your sites). Click one to see where, and whether to build more.')
+    + block('outputs', 'output', 'Outputs', 'At home: the building types that use this output (your sites): your own customers.')
+    + `</tbody></table><p class="na">${icon('info')}Amounts at a full run of ${card ? 'its capacity today (after wear), as the production method card' : `${esc(num(levels, 1))} level${levels === 1 ? '' : 's'}`}; prices in ${esc(stateName(tables, sid))}.</p>`;
 }
 
 /** buildingIndex(store, args, me) -> index in lists.buildings (B axis); default: first building in an own state. */
@@ -241,6 +421,7 @@ export function buildingIndex(store, args, me) {
     const i = list.findIndex((b) => b.id === a);
     if (i >= 0) return i;
   }
+  if (a != null) return -1;
   const sn = store.static?.stateNation ?? [];
   const own = list.findIndex((b) => sn[b.state] === me);
   return own >= 0 ? own : list.length ? 0 : -1;
@@ -252,6 +433,7 @@ export function idleChip(A, i, bid) {
   const run = A.bRun?.[i];
   const parts = [];
   if (A.bMothballed?.[i]) parts.push(chip('info', 'mothballed', { icon: 'gear-idle' }));
+  if (A.bStrike?.[i]) parts.push(chip('neg', 'on strike', { icon: 'warning', title: 'its workers have stopped work: it makes nothing' }));
   if (ok(run) && run < 1 && (A.bBuilt?.[i] ?? 0) > 0) parts.push(chip('warn', `idle ${pct(1 - run)}`, { icon: 'timer', explain: `decay:${bid}`, title: 'idle capacity wears out: see the decay ledger' }));
   return parts.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
@@ -292,7 +474,7 @@ export function headerHtml(store, tables, i) {
   const colour = store.static.nationColour?.[n];
   const p = A.bProfit?.[i];
   return `<div class="bd-hero">${thumb(b.type, 96, name, lv(A.bBuilt?.[i]))}<div class="bd-hero-b">`
-    + `<h2>${esc(name)} <small>${esc(b.id)}</small></h2>`
+    + `<h2>${esc(name)}</h2>`
     + `<div class="bd-hero-r"><button type="button" class="br-st" data-open="state" data-args='${esc(JSON.stringify({ state: sid, tab: 'buildings' }))}'><i class="flag" style="background:${esc(colour ?? 'var(--line)')}"></i>${esc(stateName(tables, sid))}</button>`
     + `${idleChip(A, i, b.id)}</div>`
     + `<div class="bd-hero-r"><span class="bd-big">${pfSpan(p, `bprofit:${b.id}`)}<small>profit a week</small></span>`
@@ -308,40 +490,52 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const built = A.bBuilt?.[i], cap = A.bCap?.[i];
   const lost = ok(built) && built > 0 && ok(cap) ? Math.max(0, built - cap) / built : null;
   const sect = (key, ic, title, body, extra = '') => `<div class="bd-sect${shut.has(key) ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${key}"><span class="chev">${shut.has(key) ? '›' : '⌄'}</span>${icon(ic, { size: 16 })}${esc(title)}${extra}</button><div class="bd-in">${body}</div></div>`;
-  // the method strip: tiles of every method of the type + the owed actions as medallions
+  // A site plan does not imply a transfer of ownership.
   const model = registryModel(store, tables, me, { state: b.state });
   const t = model.sectors.flatMap((s) => s.types).find((x) => x.type === b.type) ?? { all: [], items: [] };
   const it = t.items.find((x) => x.id === bid) ?? { method: b.method };
   const known = knownFn(store, me);
-  const acts = `<div class="bd-acts">${OWED_ACTIONS.map((x) => `<button type="button" disabled title="not yet: ${esc(x.owed)}">${icon(x.icon, { size: 18 })}<span class="sr">${esc(x.label)} ${lockChip('not yet')}</span></button>`).join('')}</div>`;
+  const sid = store.static.ids.states[b.state];
+  const context = ui.good ? marketLink(tables, ui.good, ui.role === 'input' ? 'Input ' : 'Output ') : '';
+  const links = b.type === 'plots' || b.plot ? '' : plannerLink(b.type, undefined, false, 'Compare states', ui)
+    + (store.static.stateNation[b.state] === me ? plannerLink(b.type, sid, true, 'Plan here', ui) : '');
+  const mapBtn = `<button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'industry' }))}' title="Building capacity and idle share in every state">${icon('map', { size: 15 })}Industry on map</button>`;
+  const acts = `<div class="bd-acts">${context}${links}${nudgeBtns(rec?.nudges, me, typeName(tables, b.type))}${mapBtn}<button type="button" data-watch='${esc(JSON.stringify({ kind: 'building', building: b.id }))}' title="Pin its weekly profit in the Outliner, with an alert when it falls below zero">${icon('pin', { size: 15 })}Watch</button></div>`;
   const strip = `<div class="bd-strip"><div class="br-tiles">${methodTiles(t, it, known)}</div>${acts}</div>`;
   const kv = (ic, label, html) => `<div class="bd-kv">${icon(ic)}<span>${esc(label)}</span>${html}</div>`;
   const capBlock = `${capacityBar(cap, built)}`
     + kv('gear-run', 'Built', value(built, 'qty', { icon: 'gear-run' }))
-    + kv('wrench', 'Lost to wear', lost == null ? notYet() : lost > 0 ? `<span class="num tn tn-warn">${icon('wrench')}${MINUS}${esc(pct(lost))}</span>` : `<span class="num">±0</span>`)
+    + kv('wrench', 'Lost to wear', lost == null ? notYet() : lost > 0 && /[1-9]/.test(pct(lost)) ? `<span class="num tn tn-warn">${icon('wrench')}${MINUS}${esc(pct(lost))}</span>` : `<span class="num">±0</span>`)
     + kv('timer', 'Wear while idle', idleChip(A, i, bid))
-    + kv('wrench', 'Lost this month', value(A.bDecay?.[i], 'qty', { icon: 'wrench', explain: `decay:${bid}` }));
+    // bible s.5 "a decay timer ('losing 0.4% of capacity a month; −5% a year if still idle'; railways 0.25%)" (production.js)
+    + (() => {
+      const run = A.bRun?.[i], row = tables?.buildings?.rows?.find((x) => x.id === b.type);
+      if (b.plot || !row || !ok(run) || !(run < 1) || !((A.bBuilt?.[i] ?? 0) > 0)) return '';
+      const mo = isWorks(row) ? DECAY_MONTH_WORKS : DECAY_MONTH, yr = 1 - (1 - mo) ** 12;
+      return kv('timer', 'Idle wear', `<span class="num tn tn-warn" title="only the idle share wears; running capacity is kept up by its upkeep">${icon('wrench')}${MINUS}${esc(pct(mo))} a month <small>(${MINUS}${esc(pct(yr))} a year while idle)</small></span>`);
+    })()
+    + kv('wrench', 'Lost this month', value(A.bDecay?.[i], 'qty', { icon: 'wrench', explain: `decay:${bid}` }))
+    + (b.plot ? '' : kv('wrench', 'Upkeep crew at work', upkeepHtml(A.bUpkFill?.[i])));
   // staff: the P1 staff fill; P10 per-building wage, margin, reserve, employed / needed and the hiring / lay-off outlook
   const p10 = !!A.bWage && !b.plot;
   const fill = ok(A.bEmp?.[i]) && ok(A.bNeed?.[i]) && A.bNeed[i] > 0 ? Math.min(1, A.bEmp[i] / A.bNeed[i]) : null;
   const reserve = ok(A.bReserve?.[i]) ? Math.max(0, Math.min(1, A.bReserve[i])) : null;
-  const bars = `<div class="br-bars wide"><div class="bb blue" data-explain="bstaff:${esc(bid)}"><i style="width:${((fill ?? 0) * 100).toFixed(1)}%"></i><b>${icon('worker', { size: 13 })}${ok(A.bEmp?.[i]) ? `${esc(num(A.bEmp[i], 0))} / ${esc(num(A.bNeed?.[i], 0))} staff` : 'staff —'}</b></div>`
+  const bars = `<div class="br-bars wide"><div class="bb blue" data-explain="bstaff:${esc(bid)}"><i style="width:${((fill ?? 0) * 100).toFixed(1)}%"></i><b>${icon('worker', { size: 13 })}${ok(A.bEmp?.[i]) ? `${esc(kHeads(A.bEmp[i]))} / ${esc(kHeads(A.bNeed?.[i]))} workers` : 'workers —'}</b></div>`
     + `<div class="bb gold" data-explain="breserve:${esc(bid)}"><i style="width:${((reserve ?? 0) * 100).toFixed(1)}%"></i><b>${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : '£ —')}${reserve != null ? ` <small>reserve ${esc(pct(A.bReserve[i]))}</small>` : ''}</b></div></div>`;
   const staff = (p10 ? bars + kv('hire', 'Hiring and lay-offs', outlookChip(d.bstaff, bid))
-      + kv('coin', 'Wage a week (per Farmhand-equivalent)', value(A.bWage?.[i], 'money', { explain: `bwage:${bid}` }))
+      + kv('coin', 'Wage a week (per Farm Laborer-equivalent)', value(A.bWage?.[i], 'money', { explain: `bwage:${bid}` }))
       + kv('margin', 'Margin', value(A.bMargin?.[i], 'pct', { icon: 'margin', explain: `bmargin:${bid}` }))
       + kv('reserve', 'Reserve (share of 4 weeks of costs)', value(A.bReserve?.[i], 'pct', { icon: 'reserve', explain: `breserve:${bid}` }))
-      + `<div class="bd-kv">${icon('worker')}<span>Employed / needed (staff units)</span><span>${value(A.bEmp?.[i], 'qty', { icon: 'worker', explain: `bstaff:${bid}` })} / ${value(A.bNeed?.[i], 'qty', { icon: 'hard-hat' })}</span></div>` : '')
-    + kv('worker', 'Jobs filled', rec ? value(rec.staffFill, 'pct', { icon: 'worker' }) : `<span class="na">${icon('timer')}loading</span>`)
-    + kv('people', 'By profession', A.pHead ? lockChip('not yet: building staff list (P4)') : notYet('staff by profession (P4)'));
+      + `<div class="bd-kv">${icon('worker')}<span>Employed / needed (thousands of workers)</span><span>${value(A.bEmp?.[i], 'qty', { icon: 'worker', explain: `bstaff:${bid}` })} / ${value(A.bNeed?.[i], 'qty', { icon: 'hard-hat' })}</span></div>` : '')
+    + kv('worker', 'Jobs filled', rec ? value(rec.staffFill, 'pct', { icon: 'worker' }) : `<span class="na">${icon('timer')}loading</span>`);
   let held = `<p class="na">${icon('timer')}loading…</p>`;
   if (rec) {
     const ids = store.static.ids.goods;
     const goods = (rec.heldByGood ?? []).map((q, g) => [ids[g], q]).filter(([, q]) => q > 0);
-    held = goods.length ? goods.map(([g, q]) => goodChip(g, goodName(tables, g), { amount: q })).join(' ') : `<span>${icon('info')}nothing held</span>`;
+    held = goods.length ? goods.map(([g, q]) => marketLink(tables, g, '', q)).join(' ') : `<span>${icon('info')}nothing held</span>`;
   }
-  const method = kv('gear-run', 'Now', `<span>${esc(t.all?.find((m) => m.id === b.method)?.name ?? b.method ?? 'standard')}</span>`)
-    + kv('coin', 'Profit per method at local prices', lockChip('not yet: methodProfit (P1)'));
+  const method = rec?.methods ? methodCardsHtml(rec.methods, tables, b, ui.pending)
+    : kv('gear-run', 'Now', `<span>${esc(t.all?.find((m) => m.id === b.method)?.name ?? b.method ?? 'standard')}</span>`);
   let loans = `<p class="na">${icon('timer')}loading…</p>`;
   if (rec) {
     loans = table({ cols: [{ key: 'k', label: 'Loan', icon: 'bank' }, { key: 'p', label: 'Owed', icon: 'coin', num: true }, { key: 'r', label: 'Rate', icon: 'trend', num: true },
@@ -364,10 +558,12 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const all = registryModel(store, tables, me, {}).sectors.flatMap((s) => s.types).find((x) => x.type === b.type);
   const others = all ? all.items.filter((x) => x.id !== bid) : [];
   const elsewhere = others.length ? `<div class="br-sub on">${others.map((x) => itemRowHtml(all, x, { showState: true, known })).join('')}</div>` : `<p class="na">${icon('info')}No other ${esc(typeName(tables, b.type))} in your states.</p>`;
-  return `${strip}`
+  return `${strip}${holdBackHtml(tables, b, sid, d, A, i, rec?.staffShort)}`
     + `<div class="bd-grid">${sect('profit', 'coin', 'Profit this week', ledgerHtml(d.bprofit))}${sect('use', 'gear-run', 'In use', ledgerHtml(d.buse))}</div>`
     + sect('staff', 'worker', 'Staff and pay', staff)
-    + `<div class="bd-grid">${sect('cap', 'gear-run', 'Capacity', capBlock)}${sect('method', 'gear-run', 'Method', method)}</div>`
+    + sect('cap', 'gear-run', 'Capacity', capBlock + levelsHtml(rec?.levels))
+    + sect('method', 'gear-run', 'Production Methods', method, rec?.methods?.retool > 0 ? ` ${chip('warn', `retooling ${rec.methods.retool} wk`, { icon: 'wrench' })}` : '')
+    + sect('supply', 'trade', 'Supply chain: inputs and outputs', supplyHtml(store, tables, me, i, rec?.methods))
     + sect('held', 'crate', 'Goods held', held)
     + `<div class="bd-grid">${sect('loans', 'bank', 'Loans', debt + loans)}${sect('owners', 'ig', 'Owners', owners + cash)}</div>`
     + sect('elsewhere', 'state', `${typeName(tables, b.type)} in your other states`, elsewhere, `<small>${others.length}</small>`);
@@ -403,6 +599,8 @@ button.sq.on { border-color: var(--gold-hi); background: linear-gradient(180deg,
 .br-top { display: flex; gap: 6px; align-items: center; padding: 2px 6px; background: linear-gradient(90deg, #00000055, #0000002a); border-radius: 2px; }
 .br-chev { background: none; border: none; box-shadow: none; padding: 0 4px; }
 .br-name { font: 600 16px var(--serif); color: #f4ecd6; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.br-name { min-width: 0; padding: 2px 0; border: none; background: none; box-shadow: none; display: block; text-align: left; }
+button.br-name:hover { color: var(--gold-hi); text-decoration: underline; }
 .br-n { color: var(--dim); }
 .br-range { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; font-size: 14.5px; }
 .br-dash { color: var(--dim); }
@@ -460,10 +658,9 @@ const CSS = `
 .bd-big { display: inline-flex; flex-direction: column; padding: 2px 12px 2px 0; margin-right: 6px; border-right: 1px solid #f6e3a622; }
 .bd-big > .num, .bd-big > .br-pf, .bd-big > .na { font: 600 18px var(--serif); }
 .bd-big small { color: var(--dim); font-size: 11.5px; }
-.bd-strip { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 8px; margin-bottom: 6px; background: var(--row); border: 1px solid #6f603866; }
-.bd-acts { display: flex; gap: 6px; }
-.bd-acts button { width: 38px; height: 38px; padding: 0; border-radius: 50%; justify-content: center;
-  background: radial-gradient(circle at 50% 35%, var(--enamel-hi), var(--enamel) 50%, var(--enamel-dk)); border: 2px solid #9aa7b0; box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff4, inset 0 -3px 6px #0009; }
+.bd-strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 8px; margin-bottom: 6px; background: var(--row); border: 1px solid #6f603866; }
+.bd-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+button.bd-good { padding: 2px 5px; gap: 4px; }
 .bd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .bd-sect { margin-bottom: 4px; min-width: 0; }
 .bd-sect .sect-h { margin: 8px 0 4px; }
@@ -478,6 +675,27 @@ const CSS = `
 .bd-sect .br-sub { margin-left: 0; }
 @media (max-width: 700px) { .bd-grid { grid-template-columns: 1fr; } }
 `;
+const MC_CSS = `.mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.mc { border: 1px solid #6f603866; border-radius: 3px; padding: 6px 8px; background: #00000022; display: flex; flex-direction: column; gap: 3px; }
+.mc.on { border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px #d8b45a55; background: #d8b45a14; }
+.mc.lk { opacity: .62; }
+.mc-h { display: flex; justify-content: space-between; align-items: center; gap: 6px; } .mc-h b { color: #f4ecd6; }
+.mc-r { display: grid; grid-template-columns: 62px 1fr; gap: 4px; align-items: start; font-size: 12.5px; }
+.mc-r > span:last-child { display: flex; flex-wrap: wrap; gap: 3px 6px; }
+.mc-k { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
+.mc-st { display: inline-flex; gap: 3px; align-items: center; } .mc-st b { color: #f4ecd6; font-weight: 600; }
+.mc-rep { color: var(--warn); display: inline-flex; gap: 3px; align-items: center; } .mc-add { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
+.mc-p { display: flex; gap: 5px; align-items: baseline; border-top: 1px solid #ffffff12; padding-top: 3px; margin-top: 2px; } .mc-p small { color: var(--dim); }
+.mc-d { margin-left: auto; } .mc-d.pos { color: var(--pos); } .mc-d.neg { color: var(--neg); }
+.mc-now { color: var(--gold-hi); display: inline-flex; gap: 3px; align-items: center; font-size: 12px; }
+.mc-lock { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; font-size: 11.5px; text-align: right; }
+.bd-hold { border: 1px solid #c9973a66; background: #c9973a12; border-radius: 3px; padding: 6px 10px; margin: 6px 0; }
+.bd-hold-h { color: var(--warn); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.bd-hold ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.bd-hold li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; } .bd-hold li > span { flex: 1 1 260px; }
+.bd-hold li .gbtn { padding: 1px 6px; min-height: 0; font-size: 12px; }
+.mc-note, .mc-why { color: var(--dim); font-size: 12.5px; display: flex; gap: 6px; align-items: center; margin: 0 0 6px; } .mc-why { color: #e8dcc0; }`;
+
 export function injectCss(key, css) {
   if (typeof document === 'undefined') return;
   let st = document.getElementById(key);
@@ -485,22 +703,23 @@ export function injectCss(key, css) {
   st.textContent = css;
 }
 
-let el = null, ctxR = null, bi = -1, d = {}, dWeek = -1, busy = false, mode = 'page';
-const ui = { open: new Set(), shut: new Set(), sector: 'all', status: 'all' };
+let el = null, ctxR = null, bi = -1, d = {}, dWeek = -1, request = null, mode = 'page';
+const ui = { open: new Set(), shut: new Set(), sector: 'all', status: 'all', sort: { key: null, dir: -1 } };
 const pageShut = new Set();
 
 async function fetchAll(force = false) {
-  if (!el || busy || bi < 0 || mode !== 'page') return;
+  if (!el || bi < 0 || mode !== 'page') return;
   const store = ctxR.store;
-  if (!force && dWeek === store.week) return;
-  busy = true;
+  if (!force && (dWeek === store.week || request?.week === store.week)) return;
+  const token = request = { week: store.week };
   const want = bi, bid = store.lists.buildings[want].id;
   const get = (what, x) => ctxR.detail(what, x).catch((e) => ({ error: e.message }));
   try {
     const [rec, bprofit, buse, decay, bstaff] = await Promise.all([get('building', String(want)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`),
       get('explain', `decay:${bid}`), get('explain', `bstaff:${bid}`)]);
-    if (want === bi) { d = { rec, bprofit, buse, decay, bstaff }; dWeek = store.week; }
-  } finally { busy = false; }
+    if (request !== token) return;
+    d = { rec, bprofit, buse, decay, bstaff }; dWeek = token.week;
+  } finally { if (request === token) request = null; }
   draw();
 }
 
@@ -513,14 +732,25 @@ function draw() {
     body.innerHTML = registryHtml(m, { ...ui, known: knownFn(ctxR.store, ctxR.me) });
     return;
   }
-  if (bi < 0) { head.innerHTML = ''; body.innerHTML = `<p>${icon('info')}No buildings on this map yet.</p>`; return; }
+  if (bi < 0) { head.innerHTML = ''; body.innerHTML = `<p>${icon('info')}This building is no longer available.</p>`; return; }
   head.innerHTML = headerHtml(ctxR.store, ctxR.tables, bi);
-  body.innerHTML = pageHtml(ctxR.store, ctxR.tables, ctxR.me, bi, d, { shut: pageShut });
+  if (pendingMethod && d.rec?.method === pendingMethod) pendingMethod = null;
+  body.innerHTML = pageHtml(ctxR.store, ctxR.tables, ctxR.me, bi, d, { shut: pageShut, good: ctxR.args?.good, role: ctxR.args?.role, pending: pendingMethod });
 }
 
 function onClick(e) {
+  const so = e.target.closest('[data-sort-scope="registry"]');
+  if (so) { ui.sort = nextSort(ui.sort, so.dataset.sort, so.dataset.sort !== 'name'); draw(); return; }
+  const js = e.target.closest('[data-jump-sect]');
+  if (js && el.contains(js)) { const k = js.dataset.jumpSect; pageShut.delete(k); draw(); el.querySelector(`[data-toggle-sect="${k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  const ng = e.target.closest('[data-nudge],[data-nudge-cancel]');
+  if (ng && el.contains(ng)) { nudge(ng); return; }
+  const sm = e.target.closest('[data-set-method]');
+  if (sm && el.contains(sm)) { switchMethod(sm); return; }
+  const si = e.target.closest('[data-set-idle]');
+  if (si && el.contains(si) && !si.disabled) { setIdle(si.dataset.setIdle); return; }
   const ob = e.target.closest('[data-open-building]');
-  if (ob && el.contains(ob)) { ctxR.open('building', { building: ob.dataset.openBuilding }); return; }
+  if (ob && el.contains(ob)) { ctxR.open('building', { building: ob.dataset.openBuilding, good: ctxR.args?.good, role: ctxR.args?.role }); return; }
   const tt = e.target.closest('[data-toggle-type]');
   if (tt) { const k = tt.dataset.toggleType; if (ui.open.has(k)) ui.open.delete(k); else ui.open.add(k); draw(); return; }
   const ts = e.target.closest('[data-toggle-sect]');
@@ -531,10 +761,84 @@ function onClick(e) {
   if (fst) { ui.status = fst.dataset.fStatus; draw(); }
 }
 
+function nudge(btn) {
+  const bdRec = ctxR.store.lists.buildings[bi];
+  if (!bdRec) return;
+  const bname = typeName(ctxR.tables, bdRec.type), nu = d.rec?.nudges;
+  let args, title, body;
+  if (btn.dataset.nudgeCancel != null) {
+    args = { cancel: Number(btn.dataset.nudgeCancel) };
+    title = `Stop ${btn.dataset.nudgeWhat}?`;
+    body = `<p>${icon('info')}The treasury stops paying from the next week.</p>`;
+  } else if (btn.dataset.nudge === 'subsidy') {
+    args = { kind: 'subsidy', type: bdRec.type, rate: 0.05 };
+    title = `Subsidise every ${bname}?`;
+    body = `<p>${icon('coin')}Each week the treasury pays every private ${esc(bname)} in your nation 5% of its sales, booked on the Subsidies spending line. Their profit rises by the same amount, so owners expect a better return when they choose what to build.</p>`
+      + `<p>${icon('info')}At most ${esc(num(nu?.subsidyMax ?? 2))} building types can be subsidised at once. You can stop it at any time from any of their pages.</p>`;
+  } else {
+    args = { kind: 'guarantee', building: bdRec.id };
+    title = `Guarantee this ${bname}'s return?`;
+    body = `<p>${icon('shield')}For ${esc(num(nu?.guaranteeYears ?? 20))} years, whenever its profit falls short of ${esc(pct(nu?.guaranteeReturn ?? 0.05))} a year of its book value (${esc(money(nu?.book ?? 0))}), the treasury pays the difference.</p>`
+      + `<p>${icon('warning')}The guarantees you hold may not exceed 2 years of tax revenue in book value.</p>`;
+  }
+  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title, icon: 'coin', body,
+    actions: [{ label: 'Take the decision', icon: 'check', kind: 'info', onClick: () => { ctxR.send({ kind: 'nudge', args: { ...args, buildingName: bname } }); } }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+}
+
+function setIdle(op) {
+  const bdRec = ctxR.store.lists.buildings[bi];
+  if (!bdRec) return;
+  const bname = typeName(ctxR.tables, bdRec.type), idle = op === 'idle';
+  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: idle ? `Idle one level of the ${bname}?` : `Reopen one level of the ${bname}?`,
+    icon: idle ? 'gear-idle' : 'gear-run',
+    body: idle
+      ? `<p>${icon('coin')}An idle level pays no wages and no upkeep, but idle levels wear away slowly.</p><p>${icon('lock')}Owners will not reopen a level you idled; reopen it yourself when you want it back.</p>`
+      : `<p>${icon('worker')}One idle level runs again and hires its staff from next week.</p>`,
+    actions: [{ label: idle ? 'Idle a level' : 'Reopen a level', icon: 'check', kind: 'info',
+      onClick: () => { ctxR.send({ kind: 'set_idle', args: { building: bdRec.id, op, buildingName: bname } }); } }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+}
+
+let pendingMethod = null;
+function switchMethod(btn) {
+  const bdRec = ctxR.store.lists.buildings[bi];
+  if (!bdRec) return;
+  const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit);
+  const bname = typeName(ctxR.tables, bdRec.type);
+  const go = () => {
+    pendingMethod = method;
+    ctxR.send({ kind: 'set_method', args: { building: bdRec.id, method, methodName: name, buildingName: bname } });
+    draw();
+  };
+  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
+    body: `<p>${icon('wrench')}The ${esc(bname)} retools: its output is ${esc(pct(d.rec?.methods?.retoolShare ?? 0.5))} for ${esc(num(d.rec?.methods?.retoolWeeks ?? 4))} weeks while inputs are still bought in full.</p>`
+      + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : '—'}</b> a week.</p>`
+      + `<p>${icon('timer')}No further change for 8 weeks.</p>`,
+    actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+}
+
+export function captureVisit() {
+  return { sector: ui.sector, status: ui.status, sort: ui.sort, open: [...ui.open], shut: [...ui.shut], pageShut: [...pageShut] };
+}
+
+export function restoreVisit(data) {
+  if (!data) return;
+  ui.sector = data.sector;
+  ui.status = data.status;
+  if (data.sort) ui.sort = data.sort;
+  ui.open = new Set(data.open);
+  ui.shut = new Set(data.shut);
+  pageShut.clear();
+  for (const key of data.pageShut) pageShut.add(key);
+}
+
 export function mount(target, ctx) {
+  pageShut.clear();
   injectCss('css-brow', ROW_CSS);
-  injectCss('css-building', CSS);
-  el = target; ctxR = ctx; d = {}; dWeek = -1;
+  injectCss('css-building', CSS + SORT_CSS + `table.bd-sup { width: 100%; } table.bd-sup tr.bd-sh th { text-align: left; color: var(--gold-hi); padding-top: 6px; } table.bd-sup tr.bd-hint td { color: var(--dim); padding: 0 6px 4px; }
+.bd-gos { display: inline-flex; gap: 3px; flex-wrap: wrap; align-items: center; } .bd-go { padding: 1px 4px; min-height: 0; background: none; box-shadow: none; border-color: #6f603866; gap: 2px; } .bd-go:hover:not([disabled]) { border-color: var(--gold-hi); background: #ffffff10; } .bd-go.gb { border: none; padding: 0; } .bd-go small { font-size: 10.5px; color: var(--gold-hi); }
+.br-sortable > span, .br-c2 > span { padding: 1px 4px; border-radius: 2px; } .br-c2 { display: inline-flex; gap: 4px; }`);
+  el = target; ctxR = ctx; d = {}; dWeek = -1; pendingMethod = null;
+  injectCss('css-mcards', MC_CSS);
   mode = ctx.args?.building == null ? 'registry' : 'page';
   bi = buildingIndex(ctx.store, ctx.args, ctx.me);
   el.innerHTML = `<section class="bd" data-screen="building"><div class="bd-head"></div><div class="bd-body"></div></section>`;
@@ -550,4 +854,4 @@ export function update(snap, ctx) {
   fetchAll(false);
 }
 
-export function unmount() { el?.removeEventListener('click', onClick); el = null; d = {}; }
+export function unmount() { el?.removeEventListener('click', onClick); el = null; request = null; d = {}; }

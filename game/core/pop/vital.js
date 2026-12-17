@@ -58,7 +58,9 @@ function note(ctx, s, p, act, fw) {
   const g = s * world.pop.nP + p, weeks = world.pop.weeksAcc + 1;
   ctx.reason({ kind: 'pop', actor: { type: 'state', id: sid }, act, target: { type: 'profession', id: pid }, amount: fw,
     because: [{ factor: 'fed_avg', value: world.pop.fedSum[g] / weeks }, { factor: 'weeks', value: POP.FAM_WEEKS }] });
-  if (act === 'famine') ctx.alert({ kind: 'famine', state: sid, profession: pid, fed: fw });
+  // night 3: groups of under 10 people (Gentry of 0.7 people in Joryorvale) swing between fed 0 and 1 week to week and raised
+  // red famine alerts; the famine state and reason record stay, only the alert needs 10 people or more
+  if (act === 'famine' && groupN(world, g) >= 0.01) ctx.alert({ kind: 'famine', state: sid, profession: pid, fed: fw });
 }
 
 /**

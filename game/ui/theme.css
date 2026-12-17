@@ -51,6 +51,7 @@ button:hover:not([disabled]) { border-color: var(--silver); background: linear-g
 button:active:not([disabled]) { box-shadow: inset 0 2px 4px #000a; }
 button[disabled] { opacity: .5; cursor: default; filter: saturate(.4); }
 button.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #6a5524, #4a3a18 60%, #3a2d12); color: var(--gold-hi); }
+button.on[disabled] { opacity: 1; filter: none; }   /* night 3: the choice in force reads lit, not greyed out */
 a { color: var(--info); }
 :focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -68,7 +69,7 @@ a { color: var(--info); }
 
 /* top bar (V3): a slate block top-left (flag + two rows of meters), the map showing through the middle under a delft band,
    the clock block top-right; gold rims with a curl where each block ends */
-#topbar { position: absolute; left: 0; right: 0; top: 0; height: var(--topbar-h); z-index: 20; display: flex; align-items: stretch; pointer-events: none; }
+#topbar { container-type: inline-size; position: absolute; left: 0; right: 0; top: 0; height: var(--topbar-h); z-index: 20; display: flex; align-items: stretch; pointer-events: none; }
 #topbar > * { pointer-events: auto; }
 .tb-left, .clock { position: relative; display: flex; align-items: stretch;
   background: var(--noise), linear-gradient(180deg, #4a5a6a 0%, #36444f 45%, #28333d 100%);
@@ -81,7 +82,7 @@ a { color: var(--info); }
 .tb-crest { width: 128px; flex: none; justify-content: center; align-items: center; padding: 0; border-radius: 0; border: none; border-right: 2px solid var(--gold-lo); overflow: hidden;
   background: linear-gradient(100deg, #0000 0 18%, #ffffff22 30%, #0000 42%, #00000040 62%, #ffffff18 78%, #0000 90%), var(--flag, linear-gradient(180deg, #c9a04a, #8a6a24));
   box-shadow: inset 0 0 16px #0009; color: #f4e7c0; }
-.tb-crest img.ic { width: 100% !important; height: 100% !important; object-fit: cover; }
+.tb-crest img.ic { object-position: left center; width: 100% !important; height: 100% !important; object-fit: cover; }
 .tb-crest .ic { filter: drop-shadow(0 2px 2px #000a); }
 .tb-crest:hover:not([disabled]) { filter: brightness(1.12); background: linear-gradient(100deg, #0000 0 18%, #ffffff22 30%, #0000 42%, #00000040 62%, #ffffff18 78%, #0000 90%), var(--flag, linear-gradient(180deg, #c9a04a, #8a6a24)); }
 #topbar .slot { display: flex; align-items: stretch; min-width: 0; overflow: hidden; padding: 0 6px 0 4px; }
@@ -272,6 +273,7 @@ table.kt .empty-row { color: var(--dim); }
 .tip-r + .tip-more, .tip-r + .tip-band, .tip-r + .tip-hint { border-top: 1px solid #c9a96a33; padding-top: 3px; }
 .kw { color: var(--kw); }
 .tip-h { font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.tip-vs { font-size: 12px; margin: -2px 0 4px; } .tip-vs .ar { margin-right: 1px; }   /* night 3: price tooltip headline (bible s.6.3) */
 .tip-h b { margin-left: auto; }
 .tip-r { display: flex; gap: 6px; align-items: center; } .tip-r span { flex: 1; } .tip-r.info { color: var(--dim); }
 .tip-more, .tip-hint, .tip-band, .tip-foot { color: var(--dim); display: flex; gap: 5px; align-items: center; margin-top: 3px; }
@@ -299,7 +301,7 @@ table.kt .empty-row { color: var(--dim); }
 .medal .ic { width: 22px; height: 22px; }
 
 /* top bar items (ui/screens/topbar.js): row 1 big meters (icon, coloured number, bar), row 2 small icon + value pairs */
-#topbar .tb { display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 100%; overflow: hidden; min-width: 0; }
+#topbar .tb { align-items: flex-start; display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 100%; overflow: hidden; min-width: 0; }
 #topbar .tb-r1, #topbar .tb-r2 { display: flex; align-items: center; min-width: 0; }
 #topbar .tb-r2 { margin: 0 2px; padding: 0 4px; height: 28px; background: #00000038; border-radius: 4px; box-shadow: inset 0 1px 3px #0008; }
 #topbar .tb-i { border: none; border-radius: 3px; background: none; box-shadow: none; color: #f1e6c8; text-shadow: 0 1px 2px #000; flex: none; }
@@ -324,6 +326,42 @@ table.kt .empty-row { color: var(--dim); }
 #topbar .tb-i .lbl { color: #a99f86; font: italic 11px var(--serif); }
 #topbar .tb-badge { font-size: 11px; margin: 0 4px; }
 
+/* Keep both rows reachable if a late-game balance or a long date needs extra room. */
+#topbar .slot { overflow-x: auto; scrollbar-width: thin; }
+#topbar .tb-short { display: none; }
+#topbar .tb { flex: none; }
+@container (max-width: 1410px) {
+  #topbar .tb-crest { width: 94px; }
+  #topbar .tb-m, #topbar .tb-s { padding-inline: 4px; gap: 4px; }
+  #topbar .tb-bar { width: 76px; }
+  #topbar .clock { padding-inline: 12px 6px; gap: 6px; }
+  #topbar .clock-d, #topbar .clock-day { min-width: 142px; width: 142px; }
+}
+/* night 3: at 1366 and 1600 wide (the top bar is zoomed, so its container measures ~1,600 CSS px either way) row 2
+   overflowed by ~255px and pushed famine, unrest and the voice ring under the clock. Small items keep their icon and
+   tooltip; the AI chip shortens; the mood glyphs give way to the ring (its tooltip names every group and mood). */
+@container (max-width: 1700px) {
+  #topbar .tb-s .lbl { display: none; }
+  #topbar .tb-long { display: none; }
+  #topbar .tb-short { display: inline; }
+  #topbar .tb-ring ~ .tn { display: none; }
+}
+@container (max-width: 1150px) {
+  #topbar .tb-crest { width: 70px; }
+  #topbar .tb-s .lbl, #topbar .tb-bar { display: none; }
+  #topbar .tb-m > .ic { width: 24px !important; height: 24px !important; }
+  #topbar .tb-m .dl, #topbar .tb-big { font-size: 16px; }
+}
+
+@media (max-width: 920px) {
+  :root { --topbar-h: 168px; }
+  #topbar { flex-direction: column; }
+  #topbar .tb-left { height: 92px; flex: none; }
+  #topbar .clock { height: 76px; justify-content: center; }
+  #dock { max-width: calc(var(--uiw) - var(--nav-w) - 24px); overflow-x: auto; }
+  #app #world .mp-bar { bottom: 110px; max-width: calc(var(--uiw) - var(--nav-w) - 28px); }
+}
+
 /* world map (ui/map/map.js mounted in #world): the map fills the window, its lens bar sits at the bottom, legend bottom-right */
 #world .mp { position: absolute; inset: 0; display: block; }
 #world .mp-body { position: absolute; inset: 0; display: block; }
@@ -333,20 +371,36 @@ table.kt .empty-row { color: var(--dim); }
 #world .mp-grp { flex-wrap: nowrap; padding: 0 8px; border-right: 1px solid #f6e3a62e; }
 #world .mp-grp:last-child { border-right: none; }
 #world .mp-bar button { padding: 3px 7px; font-size: 12.5px; white-space: nowrap; }
+/* night 3: fade the side of the lens bar that has more lenses (map.js barEdges) */
+#world .mp-bar.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+#world .mp-bar.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
+#world .mp-bar.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 #world .mp-sub { position: absolute; z-index: 6; left: calc(var(--nav-w) + 12px); bottom: 60px; max-width: calc(var(--uiw) - var(--nav-w) - 500px); }
 #world .mp-sub:empty { display: none; }
 #world .mp-sub:not(:empty) { padding: 4px 8px; background: #0e1a22e6; border: 1px solid var(--gold-lo); }
 #world .mp-head { position: absolute; z-index: 6; left: calc(var(--nav-w) + 16px); bottom: 64px; max-width: 520px; padding: 6px 10px; background: #0e1a22e6; border: 1px solid var(--gold-lo); }
 #world .mp-head:empty { display: none; }
 #world .mp-legend { position: absolute; z-index: 6; right: 10px; bottom: 100px; width: 260px; }
+/* night 3: the outliner (z 12, right column) covered the lens legend, so only its last rows showed; with the outliner up, the legend sits just left of it */
+#app:has(#outliner:not(:empty)) #world .mp-legend { right: calc(var(--outliner-w) + 18px); }
+#app:has(#panel:not([hidden])[data-size="wide"]) #world .mp-legend, #app:has(#panel:not([hidden])[data-size="full"]) #world .mp-legend { right: 10px; }
 #world .lg { max-height: calc(var(--uih) * .36); border-radius: 0; background: var(--noise), linear-gradient(180deg, #24343f, #19242c); border: 2px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 6px 18px #000c; }
 #app:has(#panel:not([hidden])) #world .mp-head { display: none; }
 
 #screen .dup-title { display: none; }
 /* wide and full panels take the outliner's place (V3 hides the outliner under big screens) */
 #app:has(#panel:not([hidden])[data-size="wide"]) #outliner, #app:has(#panel:not([hidden])[data-size="full"]) #outliner { display: none; }
+/* Keep bottom actions clear of open tables. */
 #app:has(#panel:not([hidden])[data-size="full"]) #dock { display: none; }
+#panel[data-size="wide"] { bottom: 106px; }
+@media (max-width: 1080px) { #panel[data-size="std"] { bottom: 106px; } }
+#app:has(#panel:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 684px); }
+@media (max-width: 900px) {
+  #app:has(#panel:not([hidden])) #outliner { display: none; }
+}
 #app:has(#panel:not([hidden])[data-size="full"]) #panel { right: 12px; }
+/* night 3: a pinned Explain drawer covered a full screen's right columns (Population: Births, Disease); the screen makes room */
+#app:has(#drawer:not([hidden]):not(:empty)) #panel[data-size="full"]:not([hidden]) { right: calc(var(--drawer-w) + 22px); }
 /* outliner rows (alerts.js): V3 journal-entry style: icon, bold serif title, a small line under it; levers wrap underneath */
 #outliner .alb { max-height: none; background: none; border: none; padding: 0; gap: 0; }
 #outliner .al { flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; padding: 7px 10px 7px 8px; border-radius: 0; background: none; border-left: 3px solid var(--tc);
@@ -381,3 +435,40 @@ table.kt .empty-row { color: var(--dim); }
 #tb-flag { display: block; width: 100%; height: 100%; }
 #tb-flag:has(img) img { display: block; }
 #toasts { right: calc(var(--outliner-w) + 24px); }
+
+/* Domestic building comparison and public/private plans */
+.bp { display:grid; gap:12px; min-width:0; font-variant-numeric:tabular-nums }
+.bp header,.bp-line { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.bp header { padding:8px 12px; background:linear-gradient(110deg,#324350,#202722); border-bottom:1px solid var(--gold) }
+.bp header div { flex:1 }
+.bp h2,.bp h3,.bp p { margin:0; line-height:1.4 }
+.bp h2,.bp h3,.bp strong { color:#f3dda4 }
+.bp button,.bp select { min-height:32px; padding:5px 10px; font-size:inherit }
+.bp .bp-action { background:linear-gradient(#386456,#21433c); border-color:#bda66c; color:#fff2d0 }
+.bp-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:10px }
+.bp article { display:grid; align-content:start; gap:9px; padding:13px; background:linear-gradient(120deg,#35434b,#20292f); border:1px solid #78694c; border-radius:5px }
+.bp summary { cursor:pointer; color:#f2db9d }
+.bp-table { overflow:auto }
+.bp table { width:100%; border-collapse:collapse; white-space:nowrap }
+.bp th,.bp td { text-align:right; padding:6px; border-bottom:1px solid #ffffff26 }
+.bp th { color:#f3dda4; white-space:normal }
+.bp td:first-child,.bp th:first-child { text-align:left }
+.bp tr:nth-child(even) { background:#ffffff09 }
+.bp tr.bp-on { background:#775d3259; box-shadow:inset 3px 0 #d3b576 }
+.bp td:first-child button { background:none; border:none; color:#ffe6aa; text-decoration:underline; box-shadow:none }
+.bp > button { justify-self:start }
+
+/* Link-like buttons (any screen): a name that opens its panel. */
+button.lk { display: inline-flex; gap: 4px; align-items: center; padding: 0 2px; border: none; border-radius: 0; background: none; box-shadow: none; font: inherit; color: #f1e6c8;
+  text-decoration: underline; text-decoration-color: #d8b86688; text-underline-offset: 3px; cursor: pointer; }
+button.lk:hover:not([disabled]), button.lk:focus-visible { background: none; color: var(--gold-hi); text-decoration-color: var(--gold-hi); }
+button.gbtn { padding: 0; border: none; background: none; box-shadow: none; cursor: pointer; }
+button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
+.bp-inv { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid #6f603866; background: #0000002a; }
+.bp-inv h3 { display: flex; gap: 6px; align-items: center; font-size: 15px; }
+.bp-inv tr.held td { color: #c9bfa5; } .bp-inv tr.go td:first-child { box-shadow: inset 3px 0 0 var(--pos); } .bp-inv tr.held td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.bp-inv td.pos { color: var(--pos); } .bp-inv td.neg { color: var(--neg); }
+.bp-held { color: var(--warn); display: inline-flex; gap: 4px; align-items: center; } .bp-go { color: var(--pos); display: inline-flex; gap: 4px; align-items: center; }
+.bp-fix { display: flex; flex-wrap: wrap; gap: 4px; } .bp-fix button, .bp-inv p button { min-height: 24px !important; padding: 2px 7px !important; font-size: 12px !important; }
+.bp-warn { color: var(--warn); } .bp-dim { color: var(--dim); font-size: 12.5px; }
+.bp-inv span.neg { color: var(--neg); }

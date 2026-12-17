@@ -11,7 +11,7 @@ import { value, notYet, lockChip, chip } from '../../kit/chips.js';
 import { dial } from '../../kit/gauge.js';
 import { phaseTone } from '../../kit/tone.js';
 import { entryLines } from '../../kit/tooltip.js';
-import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml } from './index.js';
+import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml, adviceHtml, openBtn, tabBtn, jumpBtn, lawBtn } from './index.js';
 
 export const id = 'central';
 export const name = 'Credit and central bank';
@@ -35,6 +35,16 @@ const CARD_TEXT = {
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/**
+ * phaseKeptNote(ph, growth) -> a note when the phase word is kept from before (core banks.phaseOf: a phase changes only on a
+ * Panic, lending growth of 5%+ or over 15%, or the way out of a Depression): night 3 the panel read "expansion" while lending
+ * shrank 15% and confidence sat at its floor. Pure.
+ */
+export function phaseKeptNote(ph, growth) {
+  if (ph !== 'expansion' || !Number.isFinite(growth) || growth >= 0.05) return '';
+  return ` <small class="tn tn-warn" title="The phase changes only on a Panic, lending growth of 5% or more (Expansion) or over 15% (Overheating), or on the way out of a Depression">(kept from before: lending ${growth < 0 ? 'is shrinking' : 'grows under 5%'})</small>`;
+}
+
 /** tools(m) -> { rate, lolr, limit } availability with the reason when locked (gate text + tech id). */
 export function toolsOf(m) {
   const on = m.v('cbOn');
@@ -42,6 +52,39 @@ export function toolsOf(m) {
   const law = on === 1;
   const t38 = m.tech(GATES.LOLR), t44 = m.tech(GATES.LIMITS);
   return { known: true, law, rate: law, lolr: law && t38 === true, limit: law && t44 === true };
+}
+
+/**
+ * neighbours(m, k = 5) -> the k largest other economies by yearly output in gold (outputYear x par), each
+ * { n, name, conf, phase, panic, rate } (bible s.9.3 "Neighbours": 5 small gauges, their bank rate and phase).
+ */
+export function neighbours(m, k = 5) {
+  const rows = [];
+  for (let n = 0; n < (m.nNations ?? 0); n++) {
+    if (n === m.me) continue;
+    const row = m.tables?.nations?.rows?.[n];
+    if (row && row.capital == null) continue;   // the 'unclaimed' pseudo-nation (no capital) is not an economy
+    const out = m.v('outputYear', n), par = m.v('par', n) ?? 1;
+    if (!(out > 0)) continue;
+    const ph = m.v('phase', n);
+    rows.push({ n, name: m.nName(n), size: out * (par > 0 ? par : 1), conf: m.v('conf', n), phase: ok(ph) ? PHASE_IDS[ph] ?? null : null,
+      panic: m.v('panic', n) === 1, rate: m.v('bankRate', n) });
+  }
+  return rows.sort((a, b) => b.size - a.size).slice(0, k);
+}
+
+function neighboursHtml(m) {
+  const rows = neighbours(m);
+  if (!rows.length) return '';
+  const cell = (r) => {
+    const pt = r.phase ? phaseTone(r.phase) : null;
+    return `<div class="cb-nb">${dial({ conf: r.conf, phase: r.phase, panic: r.panic ? 1 : 0, strain: 0, size: 74 })}`
+      + `<div class="cb-nbt"><b>${esc(r.name)}</b>`
+      + `${r.phase ? `<span class="chip ${pt.cls}">${icon(`ph-${r.phase}`)}${esc(r.phase)}</span>` : notYet()}`
+      + `<span class="note">${icon('bank', { size: 12 })}rate ${ok(r.rate) ? `${(100 * r.rate).toFixed(1)}%` : '—'}</span></div></div>`;
+  };
+  return cardHtml('Neighbours', 'flag', `<div class="cb-nbs">${rows.map(cell).join('')}</div>`
+    + `<p class="note">The ${rows.length} largest other economies by output. ${openBtn('map', { overlay: 'confidence' }, 'Confidence on the map', 'gauge')}</p>`);
 }
 
 /** showCards(m) -> crisis cards visible iff panic == 1 && card == 0 (acceptance). */
@@ -64,6 +107,7 @@ export function wants(m) {
     { key: `series:conf:${m.me}`, what: 'series', args: { field: 'conf', axis: 'N', index: m.me, weeks: 52 }, every: 1 },
     { key: `reasons:panic:${m.me}`, what: 'reasons', args: { kinds: ['bank'], acts: ['panic'], actor: m.meId, limit: 50 }, every: 4 },
     { key: 'reasons:crisis', what: 'reasons', args: { kinds: ['bank'], acts: ['crisis'], limit: 50 }, every: 4 },
+    { key: `explain:conf:${m.meId}`, what: 'explain', id: `conf:${m.meId}`, every: 4 },
   ];
   if (showCards(m)) for (const c of ['lend', 'bailout', 'fail', 'suspend_gold']) out.push({ key: `explain:crisis:${m.meId}:${c}`, what: 'explain', id: `crisis:${m.meId}:${c}`, every: 1 });
   return out;
@@ -165,6 +209,57 @@ function limitRows(m, t) {
     + `<label class="auto"><input type="checkbox" data-ui="autoShare" data-auto-cmd="setOwnersShare"${autoS ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('share')}</div>`;
 }
 
+const PART_WORDS = {
+  part_profit: ['bank profits', 'Bank profits are above their 3-year trend', 'Bank profits are below their 3-year trend'],
+  part_loss: ['bad loans', '', 'Loans gone bad in the last 12 months (borrowers who could not pay)'],
+  part_politics: ['politics', 'Loyal Exchange and calm streets', 'Unhappy interest groups or turmoil'],
+};
+
+/** creditAdvice(m) -> what confidence and the phase mean, the parts pulling it, and the tools for this phase. */
+export function creditAdvice(m) {
+  const conf = m.v('conf'), ph = PHASE_IDS[m.v('phase')] ?? null, panic = m.v('panic') === 1;
+  if (!ok(conf)) return '';
+  const t = toolsOf(m), entry = m.get(`explain:conf:${m.meId}`);
+  const by = new Map((entry?.lines ?? []).map((l) => [l.key, l.value]));
+  const target = by.get('target');
+  const why = [];
+  if (ok(target)) why.push(Math.abs(target - conf) <= 1
+    ? `Confidence is holding steady: its target is <b>${Math.round(target)}</b>, the same as now.`   // night 3: was "heading nowhere"
+    : `Confidence is heading ${target > conf ? 'up' : 'down'}: target <b>${Math.round(target)}</b> against ${Math.round(conf)} now (moves a little each month end).`);
+  const parts = Object.keys(PART_WORDS).map((k) => ({ k, v: by.get(k) })).filter((x) => ok(x.v) && Math.abs(x.v) >= 0.5).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  for (const { k, v } of parts) why.push(`<span class="${v > 0 ? 'chg-up' : 'chg-dn'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))} points</span>: ${esc(PART_WORDS[k][v > 0 ? 1 : 2] || PART_WORDS[k][0])}.`);
+  const g = m.v('lendGrowth');
+  if (ok(g)) why.push(g < 0 ? `Bank lending shrank ${Math.abs(Math.round(g * 100))}% in 12 months.` : `Bank lending grew ${Math.round(g * 100)}% in 12 months${g > 0.15 ? ' (over 15%: overheating)' : ''}.`);
+  if (!entry) why.push(`${icon('timer', { size: 13 })}Working out the causes…`);
+  const rateTool = t.rate ? jumpBtn('tools', 'Bank rate', 'bank') : lawBtn(m, /central|bank/i, 'Central bank law');
+  const lockedTech = !t.known || t.rate ? '' : openBtn('techtree', { tech: GATES.RATE }, `Research ${GATES.RATE}`, 'tech');
+  let tone = 'info', title, meaning, todo = [];
+  if (panic) {
+    tone = 'neg'; title = 'Bank panic';
+    meaning = 'Bad loans have eaten a third of the banks’ normal capital. Depositors run, banks call in loans and firms lose credit. Play a crisis card above, or the banks fail by themselves.';
+    todo = [t.lolr ? jumpBtn('tools', 'Last-resort lending', 'life-ring') : openBtn('techtree', { tech: GATES.LOLR }, `Research ${GATES.LOLR} (last-resort lending)`, 'tech'), tabBtn('banks', 'Bank health', 'bank'), tabBtn('budget', 'Works programme for the unemployed', 'shovel-rail')];
+  } else if (ph === 'depression' || conf < 40) {
+    tone = 'warn'; title = `Credit is scarce (confidence ${Math.round(conf)})`;
+    meaning = 'Banks lend little and charge more, so fewer buildings are expanded and firms hold back. Confidence returns slowly as bad loans age out of the 12-month window.';
+    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Raise the lending limit', 'bank') : '', tabBtn('budget', 'Start the works programme', 'shovel-rail'), tabBtn('invest', 'Fund state projects instead', 'building'), lockedTech].filter(Boolean);
+  } else if (ph === 'overheating') {
+    tone = 'warn'; title = 'Credit is overheating';
+    meaning = 'Lending grows faster than 15% a year. Prices and wages rise, and loans made now are the bad loans of the next downturn.';
+    todo = [t.rate ? jumpBtn('tools', 'Raise the bank rate', 'bank') : rateTool, t.limit ? jumpBtn('tools', 'Tighten the lending limit', 'bank') : '', tabBtn('budget', 'Run a surplus', 'treasury'), lockedTech].filter(Boolean);
+  } else if (ok(target) && target < conf - 10) {
+    tone = 'warn'; title = `Credit confidence is sliding (${Math.round(conf)}, heading for ${Math.round(target)})`;
+    meaning = 'Lenders expect worse. Below 40 credit dries up and investment stalls. Act on the biggest cause below before it gets there.';
+    todo = [t.rate ? jumpBtn('tools', 'Lower the bank rate', 'bank') : rateTool, tabBtn('banks', 'Bank health', 'bank'), tabBtn('invest', 'Why profits are low: investment', 'building'), lockedTech].filter(Boolean);
+  } else {
+    tone = 'pos'; title = `Credit is healthy (${ph ?? 'steady'}, confidence ${Math.round(conf)})`;
+    meaning = 'Banks lend at normal rates; investors can borrow for new buildings.';
+    todo = [tabBtn('invest', 'See what investors are building', 'building'), t.rate ? jumpBtn('tools', 'Bank rate', 'bank') : rateTool].filter(Boolean);
+  }
+  if (parts.some((x) => x.k === 'part_politics' && x.v < -0.5)) todo.push(openBtn('interests', {}, 'Who is unhappy', 'ig'));
+  todo.push(openBtn('map', { overlay: 'confidence' }, 'Every nation\u2019s credit on the map', 'map'));
+  return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
+}
+
 export function html(m) {
   const nid = m.meId;
   const conf = m.v('conf'), phIdx = m.v('phase'), panic = m.v('panic') ?? 0, strain = m.v('strain') ?? 0;
@@ -183,7 +278,7 @@ export function html(m) {
   const dialCard = cardHtml('Credit confidence', 'gauge',
     `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span data-explain="conf:${esc(nid)}" tabindex="0">${dial({ conf, phase: ph, panic, strain, size: 170 })}</span>`
     + kvHtml([
-      ['gauge', 'Phase', `${phaseChip} ${played}`],
+      ['gauge', 'Phase', `${phaseChip} ${played}${phaseKeptNote(ph, m.v('lendGrowth'))}`],
       ['trend', 'Lending growth, 12 months', value(m.v('lendGrowth'), 'pct', { icon: 'trend', explain: `phase:${nid}` })],
       ['warning', 'Strain', weeksChip('warn', strain, 'warning', 'strain')],
       ['broken-bank', 'Panic', panic === 1 ? chip('neg', 'in a Panic', { icon: 'broken-bank' }) : chip('pos', 'no panic', { icon: 'check' })],
@@ -199,8 +294,8 @@ export function html(m) {
   const cycle = cardHtml('Credit cycle', 'trend', cycleSvg(ser?.values?.[0], ser?.fromWeek ?? 0, pins)
     + `<p class="note">${icon('broken-bank')}▼ bank panic · ${icon('warning')}◆ continent crisis · dashed: Depression line 40, floor 20${held ? ` · <span class="count">last ${held} weeks</span>` : ''}${m.cont?.crisisCount ? ` · <span class="count">${m.cont.crisisCount} continent crises so far</span>` : ''}</p>`);
 
-  const toolsCard = cardHtml('Central bank tools', 'bank', rateRow(m, t) + lolrRow(m, t)
+  const toolsCard = `<div data-anchor="tools"></div>` + cardHtml('Central bank tools', 'bank', rateRow(m, t) + lolrRow(m, t)
     + `<details data-ui="more"${m.ui.more ? ' open' : ''}><summary>${icon('menu')}More tools</summary>${limitRows(m, t)}</details>`);
 
-  return header + (showCards(m) ? cardsHtml(m) : '') + `<div class="grid">${dialCard}${cycle}</div>` + toolsCard;
+  return header + (showCards(m) ? cardsHtml(m) : '') + creditAdvice(m) + `<div class="grid">${dialCard}${cycle}</div>` + toolsCard + neighboursHtml(m);
 }

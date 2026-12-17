@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { icon, iconTier, loadArt } from '../ui/kit/icons.js';
+import { scaleFor } from '../ui/kit/scale.js';
+
+test('a tall preview leaves room for both the clock and national statistics', () => {
+  assert.equal(scaleFor(900, 1440), 1);
+  assert.equal(scaleFor(1800, 2880), 2);
+  assert.ok(1452 / scaleFor(1836, 1452) >= 1439);
+  assert.equal(scaleFor(1224, 968), 0.8);
+});
+
+test('all goods, services, buildings and people have usable icons', async (t) => {
+  const read = url => JSON.parse(readFileSync(url, 'utf8'));
+  const manifest = new URL('../art/manifest.json', import.meta.url);
+  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: () => read(url) }));
+  await loadArt(manifest);
+  const prefixes = { goods: 'g', services: 'g', buildings: 'b', professions: 'pf', interest_groups: 'ig' };
+  for (const [table, prefix] of Object.entries(prefixes)) {
+    const data = read(new URL('../data/tables/' + table + '.json', import.meta.url));
+    for (const { id } of data.rows) {
+      const key = prefix + '-' + id;
+      assert.ok(['art', 'svg'].includes(iconTier(key)), key);
+      const html = icon(key);
+      assert.doesNotMatch(html, /undefined|ic-missing/, key);
+      for (const [, file] of html.matchAll(/(file:[^" ,]+)/g)) {
+        assert.ok(existsSync(new URL(file)), file);
+      }
+    }
+  }
+});

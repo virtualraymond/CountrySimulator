@@ -17,7 +17,10 @@ import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
 import { pct, money, num } from '../kit/fmt.js';
+import { kHeads } from './topbar.js';
 
+// night 3: 'The Leagues' already has its article ("The The Leagues are angry")
+const theGroup = (n) => (/^the /i.test(String(n)) ? n : `The ${n}`);
 export const id = 'alerts';
 
 export const SEV = Object.freeze({ red: { tone: 'neg', icon: 'warning', keep: 13 }, amber: { tone: 'warn', icon: 'timer', keep: 8 }, blue: { tone: 'info', icon: 'info', keep: 4 } });
@@ -39,11 +42,11 @@ const L = {
   overrides: { screen: 'trade', args: { tab: 'overrides' }, label: 'Overrides', icon: 'shield' },
   tariff: { screen: 'trade', args: { tab: 'tariff' }, label: 'Tariffs', icon: 'tax' },
   laws: { screen: 'laws', args: {}, label: 'Laws', icon: 'laws' },
-  interests: { screen: 'interests', args: {}, label: 'Interests', icon: 'interests' },
+  interests: { screen: 'interests', args: {}, label: 'Interest Groups', icon: 'interests' },
   diplomacy: { screen: 'diplomacy', args: {}, label: 'Diplomacy', icon: 'diplomacy' },
   workforce: { screen: 'workforce', args: {}, label: 'Workforce', icon: 'worker' },
   population: { screen: 'population', args: {}, label: 'Population', icon: 'people' },
-  tech: { screen: 'techtree', args: {}, label: 'Tech tree', icon: 'tech' },
+  tech: { screen: 'techtree', args: {}, label: 'Technology', icon: 'tech' },
   verdict: { screen: 'verdict', args: {}, label: 'Verdict', icon: 'verdict' },
   paths: { screen: 'paths', args: {}, label: 'Paths', icon: 'paths' },
   log: { screen: 'log', args: {}, label: 'Log', icon: 'log' },
@@ -57,12 +60,12 @@ const words = (x) => String(x ?? '').replace(/_/g, ' ');
 const A = {
   // C1 (markets, production)
   'owners-overdrawn': ['amber', 'coin', (a, N) => `Owners in ${N.nation(a.nation)} are overdrawn (${money(a.amount)})`, () => [L.invest, L.market]],
-  'building-worn': ['amber', 'wrench', (a) => `${a.building} has worn down to ${num(a.capacity)} of ${num(a.built)} built`, (a) => [bld(a), L.invest]],
+  'building-worn': ['amber', 'wrench', (a, N) => `${N.building ? N.building(a.building) : a.building} has worn down to ${num(a.capacity)} of ${num(a.built)} built`, (a) => [bld(a), L.invest]],
   // C2 (trade)
   'override-expiring': ['amber', 'timer', (a, N) => `Your ${words(a.override)}${a.good ? ` on ${N.good(a.good)}` : ''} ends in 2 weeks`, () => [L.overrides]],
   'override-expired': ['blue', 'info', (a, N) => `Your ${words(a.override)}${a.good ? ` on ${N.good(a.good)}` : ''} has ended`, () => [L.overrides]],
-  'command-rejected': ['amber', 'cross', (a) => `Order "${a.command}" was not carried out (${words(a.code)})`, () => [L.log]],
-  'command-unknown': ['amber', 'cross', (a) => `Order "${a.command}" is not known yet`, () => [L.log]],
+  'command-rejected': ['amber', 'cross', (a) => `Decision "${a.command}" was not carried out (${words(a.code)})`, () => [L.log]],
+  'command-unknown': ['amber', 'cross', (a) => `Decision "${a.command}" is not known yet`, () => [L.log]],
   // C3 (money)
   panic: ['red', 'broken-bank', (a, N) => `Panic in ${N.nation(a.nation)}'s banks: a year's losses are ${pct(a.loss_share)} of their capital`, () => [L.cards, L.rate, L.banks]],
   strain: ['amber', 'timer', (a, N) => `Strain in ${N.nation(a.nation)}'s banks: confidence fell ${num(a.conf_drop, 0)} points; ${a.timer ?? 13} weeks to steady them`, () => [L.rate, L.credit, L.banks]],
@@ -71,23 +74,24 @@ const A = {
   'tax-crisis': ['red', 'scroll', (a, N) => `Tax crisis in ${N.nation(a.nation)}: debt is ${pct(a.debt_output)} of yearly output`, () => [L.debt, L.budget]],
   'gold-drain': ['amber', 'gold', (a, N) => `Gold drain in ${N.nation(a.nation)}: the vault lost ${pct(a.lost)} in 13 weeks`, () => [L.currency, L.rate, L.trade]],
   // P4 (labour, population)
-  unemployment: ['amber', 'worker', (a, N) => `Joblessness in ${N.nation(a.nation)} is ${pct(a.amount)}`, () => [L.works, L.workforce]],
-  'servants-dismissed': ['amber', 'worker', (a, N) => `Servants dismissed in ${N.state(a.state)} (${num(a.amount, 0)})`, (a) => [st(a), L.workforce]],
-  'plots-full': ['amber', 'grain', (a, N) => `Family plots in ${N.state(a.state)} are full: the jobless there stay jobless`, (a) => [st(a), L.workforce]],   // P10 s.12.1
+  unemployment: ['amber', 'worker', (a, N) => `Unemployment in ${N.nation(a.nation)} is ${pct(a.amount)}`, () => [L.works, L.workforce]],
+  'servants-dismissed': ['amber', 'worker', (a, N) => `Servants dismissed in ${N.state(a.state)}: a quarter or more of their places gone this month (about ${kHeads(a.amount)} people)`, (a) => [st(a), L.workforce]],
+  'plots-full': ['amber', 'grain', (a, N) => `Subsistence Farming in ${N.state(a.state)} is full: the unemployed there stay unemployed`, (a) => [st(a), L.workforce]],   // P10 s.12.1
   'mine-exhausted': ['amber', 'g-raw', (a, N) => `The ${N.good(a.good)} deposit in ${N.state(a.state)} is worked out`, (a) => [st(a), L.invest]],
   'disease-pressure': ['amber', 'warning', (a, N) => `Disease pressure is high in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
   cholera: ['red', 'warning', (a, N) => `Cholera in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
-  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: fed ${pct(a.fed)}`, (a) => [st(a), L.population, L.market]],
+  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.profession != null && N.prof ? `${N.prof(a.profession)} ` : ''}fed ${pct(a.fed)}`, (a) => [st(a), L.population, L.market]],
   // P5 (budget, politics, diplomacy)
   'treasury-overdrawn': ['red', 'treasury', (a, N) => `The treasury of ${N.nation(a.nation)} is overdrawn${a.amount != null ? ` (${money(a.amount)})` : ''}`, () => [L.budget, L.debt]],
-  'works-advice': ['amber', 'shovel-rail', (a, N) => `Joblessness in ${N.nation(a.nation)} has stayed past the works line (${pct(a.avg3)})`, () => [L.works, L.workforce]],
-  'budget-act': ['blue', 'tax', (a) => `A budget act for the ${words(a.tax)} tax goes to the Interests`, () => [L.budget, L.laws]],
+  'works-advice': ['amber', 'shovel-rail', (a, N) => `Unemployment in ${N.nation(a.nation)} has stayed past the works line (${pct(a.avg3)})`, () => [L.works, L.workforce]],
+  // night 3: these three fire for every nation; a rival's now names it (the log showed rivals' forks as ours)
+  'budget-act': ['blue', 'tax', (a, N) => `A budget act for the ${words(a.tax)} tax goes to the Interest Groups${N?.notMe?.(a.nation) ? ` in ${N.nation(a.nation)}` : ''}`, () => [L.budget, L.laws]],
   'relations-hit': ['amber', 'diplomacy', (a, N) => `${N.nation(a.nation)}'s partial default hurt relations`, () => [L.diplomacy]],
   'default-card': ['red', 'scroll', (a, N) => `${N.nation(a.nation)} must choose how to meet its debts`, () => [L.debt, L.budget]],
   'forced-budget': ['red', 'treasury', (a, N) => `${N.nation(a.nation)} is on a forced budget`, () => [L.budget, L.debt]],
   'law-enacted': ['blue', 'laws', (a, N) => `${N.nation(a.nation)} enacted ${a.law ? words(a.law) : `the ${words(a.tax)} tax`}`, () => [L.laws]],
-  'campaign-stalled': ['amber', 'timer', (a, N) => `${N.nation(a.nation)}'s law campaign has stalled`, () => [L.laws, L.interests]],
-  'campaign-failed': ['amber', 'cross', (a, N) => `${N.nation(a.nation)}'s law campaign failed`, () => [L.laws, L.interests]],
+  'campaign-stalled': ['amber', 'timer', (a, N) => `${N.nation(a.nation)}'s law enactment has stalled`, () => [L.laws, L.interests]],
+  'campaign-failed': ['amber', 'cross', (a, N) => `${N.nation(a.nation)}'s law enactment failed`, () => [L.laws, L.interests]],
   'reserves-short': ['amber', 'gold', (a, N) => `${N.nation(a.nation)} lacks the reserves the law needs`, () => [L.currency, L.laws]],
   agreement: ['blue', 'diplomacy', (a, N) => `${N.nation(a.nation)} and ${N.nation(a.with)} signed ${a.agreement ? `a ${words(a.agreement)} agreement` : 'an agreement'}`, () => [L.diplomacy]],
   'agreement-strained': ['amber', 'diplomacy', (a, N) => `The ${words(a.agreement)} agreement with ${N.nation(a.with)} is strained`, () => [L.diplomacy]],
@@ -96,25 +100,37 @@ const A = {
   'general-strike': ['red', 'unrest', (a, N) => `General strike in ${N.nation(a.nation)}`, () => [L.workforce, L.laws, L.interests]],
   strike: ['amber', 'unrest', (a, N) => `Strike in ${N.state(a.state)}`, (a) => [st(a), L.workforce]],
   'bread-riot': ['red', 'grain', (a, N) => `Bread riot in ${N.state(a.state)}`, (a) => [st(a), L.market, L.population]],
-  defiant: ['red', 'interests', (a, N) => `The ${N.group(a.group)} defy the government`, () => [L.interests, L.laws]],
-  'group-angry': ['amber', 'interests', (a, N) => `The ${N.group(a.group)} are angry`, () => [L.interests, L.laws]],
-  temperament: ['blue', 'interests', (a, N) => `${a.leader ?? 'A new leader'} leads the ${N.group(a.group)}`, () => [L.interests]],
-  'regime-fall': ['red', 'crown', (a, N) => `The government of ${N.nation(a.nation)} fell; the ${N.group(a.ruling)} rule`, () => [L.interests, L.laws]],
+  defiant: ['red', 'interests', (a, N) => `${theGroup(N.group(a.group))} defy the government${N.notMe?.(a.nation) ? ` of ${N.nation(a.nation)}` : ''}`, () => [L.interests, L.laws]],
+  // night 3: "The Grange are angry" twice in one week: two nations' Granges; a rival's now names its nation
+  'group-angry': ['amber', 'interests', (a, N) => `${theGroup(N.group(a.group))}${N.notMe?.(a.nation) ? ` in ${N.nation(a.nation)}` : ''} are unhappy`, () => [L.interests, L.laws]],
+  temperament: ['blue', 'interests', (a, N) => `${a.leader ?? 'A new leader'} leads ${theGroup(N.group(a.group)).replace(/^The /, "the ")}${N.notMe?.(a.nation) ? ` in ${N.nation(a.nation)}` : ''}`, () => [L.interests]],
+  'regime-fall': ['red', 'crown', (a, N) => `The government of ${N.nation(a.nation)} fell; ${theGroup(N.group(a.ruling)).replace(/^The /, "the ")} rule`, () => [L.interests, L.laws]],
   'revolution-brewing': ['red', 'unrest', (a, N) => `Revolution is brewing in ${N.nation(a.nation)}`, () => [L.interests, L.laws, L.population]],
   revolution: ['red', 'unrest', (a, N) => `Revolution in ${N.nation(a.nation)}`, () => [L.interests, L.laws]],
-  'regime-danger': ['red', 'unrest', (a, N) => `The regime in ${N.nation(a.nation)} is in danger (unrest ${num(a.unrest, 0)})`, () => [L.interests, L.laws, L.population]],
+  'regime-danger': ['red', 'unrest', (a, N) => `The regime in ${N.nation(a.nation)} is in danger (turmoil ${num(a.unrest, 0)})`, () => [L.interests, L.laws, L.population]],
   // P6 (research, paths, verdict, losses)
   tech: ['blue', 'rp', (a, N) => `${N.nation(a.nation)} learned ${N.tech(a.tech)}`, () => [L.tech], false],
-  'research-idle': ['amber', 'rp', (a, N) => `Scholars in ${N.nation(a.nation)} are idle: nothing to study`, () => [L.tech]],
-  'fork-open': ['blue', 'paths', () => 'A fork in the national path is open', () => [L.paths, L.verdict]],
-  'creditors-restless': ['red', 'scroll', (a) => `Creditors are restless: ${a.weeksLeft ?? ''} weeks to pay`, () => [L.debt, L.budget]],
+  'research-idle': ['amber', 'rp', (a, N) => `Innovation in ${N.nation(a.nation)} is unused: nothing to study`, () => [L.tech]],
+  'fork-open': ['blue', 'paths', (a, N) => (N?.notMe?.(a.nation) ? `${N.nation(a.nation)} reaches a fork in its national path` : 'A fork in the national path is open'), () => [L.paths, L.verdict]],
+  // night 3: weeksLeft is the Receivership window (core/progress/losses.js WINDOW), not a deadline to pay: a second
+  // default inside it means a debt commission (the game ends for the player on Standard or harder)
+  'creditors-restless': ['red', 'scroll', (a, N) => `${N.nation(a.nation)} defaulted: creditors are restless. Another default within ${a.weeksLeft >= 52 ? `${num(a.weeksLeft / 52, 0)} years` : `${a.weeksLeft ?? '?'} weeks`} means receivership`, () => [L.debt, L.budget]],
   receivership: ['red', 'scroll', (a, N) => `${N.nation(a.nation)} is under a debt commission`, () => [L.debt, L.budget]],
   collapse: ['red', 'cross', (a, N) => `${N.nation(a.nation)} has collapsed`, () => [L.verdict]],
   'game-over': ['red', 'verdict', (a) => `The game is over (${words(a.end)})`, () => [L.verdict]],
   // P7 (AI) and the shared card store (toasts, cards.js and gazette.js show these; not on the bar)
   'ai-lead': ['blue', 'flag', (a, N) => `${N.nation(a.nation)} takes a new course`, () => [L.diplomacy], false],
-  'event-card': ['blue', 'cards', (a, N) => `A decision is waiting: ${N.event(a.event)}`, () => [], false],
-  gazette: ['blue', 'gazette', (a, N) => `Decided for you and reported in the Gazette: ${N.event(a.event)}`, () => [L.gazette], false],
+  'event-card': ['blue', 'cards', (a, N) => (N.notMe?.(a.nation) ? `${N.nation(a.nation)} faces a decision: ${N.event(a.event)}` : `A decision is waiting: ${N.event(a.event)}`), () => [], false],
+  // forecasts (worker/forecast.js; bible s.17): amber with the timer icon, edge-triggered
+  'shortage-forecast': ['amber', 'timer', (a, N) => `${N.good(a.good)} in ${N.state(a.state)} is on course for the price ceiling in about ${num(a.weeks, 0)} week${a.weeks === 1 ? '' : 's'}`,
+    (a) => [{ screen: 'market', args: { good: a.good }, label: 'Good card', icon: 'market' }, st(a), L.trade]],
+  'debt-nearing': ['amber', 'timer', (a, N) => `Debt in ${N.nation(a.nation)} is ${pct(a.debt_output)} of yearly output: a tax crisis comes at 80%`, () => [L.debt, L.budget]],
+  'service-nearing': ['amber', 'timer', (a, N) => `Debt service takes ${pct(a.service_share)} of ${N.nation(a.nation)}'s revenue: default comes at 40%`, () => [L.debt, L.budget]],
+  'overheat-nearing': ['amber', 'timer', (a) => `Bank lending is up ${num((a.growth ?? 0) * 100, 0)}% on the year and still rising: past 15% the boom overheats`, () => [L.rate, L.credit]],
+  'rent-squeeze': ['amber', 'timer', (a) => `Rents are squeezing: lodging at ${num(a.ratio, 2)}× its usual level in ${num(a.count, 0)} of your states`, () => [L.population, L.laws, L.budget]],
+  'bread-dear': ['amber', 'timer', (a, N) => `${N.good(a.good)} is dear (1.4× normal or more) in ${num(a.count, 0)} of your states`, () => [L.market, L.overrides, L.trade]],
+  // night 3: rivals' cards settled by default read "Decided for you" in the log (a strike in Ranova's Verethard)
+  gazette: ['blue', 'gazette', (a, N) => (N.notMe?.(a.nation) ? `${N.event(a.event)} in ${N.nation(a.nation)}: settled without a card` : `Decided for you and reported in the Gazette: ${N.event(a.event)}`), () => [L.gazette], false],
 };
 
 export const ALERTS = Object.freeze(Object.fromEntries(Object.entries(A).map(([k, [sev, ic, text, levers, bar = true]]) => [k, Object.freeze({ sev, icon: ic, text, levers, bar })])));
@@ -124,14 +140,19 @@ export const CONTRACT_ALERTS = Object.freeze(['owners-overdrawn', 'building-worn
   'command-unknown', 'panic', 'strain', 'continent-crisis', 'bank-failure', 'tax-crisis', 'gold-drain']);
 
 /** names(tables) -> N: ids or indices to player names (static labels, R1). */
-export function names(tables) {
+export function names(tables, meId = null) {
   const by = (t, x) => {
     const rows = tables?.[t]?.rows ?? [];
     const r = typeof x === 'number' ? rows[x] : rows.find((y) => y.id === x);
     return r?.name ?? (x == null ? '?' : String(x));
   };
   return { nation: (x) => by('nations', x), state: (x) => by('states', x), good: (x) => by('goods', x), tech: (x) => by('techs', x),
-    group: (x) => by('interest_groups', x), event: (x) => (x == null ? 'an event' : by('events', x)) };
+    group: (x) => by('interest_groups', x), prof: (x) => by('professions', x),
+    // night 3: building ids are '<state>:<type>' ("ethay:trade_centre" read raw in the log)
+    building: (x) => { const [s, k] = String(x ?? '').split(':'); return k ? `${by('buildings', k)} in ${by('states', s)}` : by('buildings', s); },
+    event: (x) => (x == null ? 'an event' : by('events', x)),
+    // night 3: false only when the nation is known and is not the player's (rivals' cards then name their nation)
+    notMe: (x) => meId != null && x != null && x !== meId && by('nations', x) !== by('nations', meId) };
 }
 
 export function alertInfo(a, N = names(null)) {
@@ -150,18 +171,35 @@ export function isMine(a, { me = 0, meId = null, stateNation = [], stateIdx = ()
   return null;
 }
 
+/** NOISE: kind -> test; an alert that passes is kept in the feed (Ledger log) but not shown in the bar. Night 3: the
+ * core's servants-dismissed fires on a 25% fall from ANY base, so 0.00 staff units read as an amber alert. */
+export const NOISE = Object.freeze({ 'servants-dismissed': (a) => !(a.amount >= 0.05) });
+
 /** groupAlerts(list, { week }) -> groups by kind (still inside their keep window), red, amber, blue; newest first. */
 export function groupAlerts(list, { week = Infinity } = {}) {
   const by = new Map();
   for (const a of list) {
     const info = a.info ?? alertInfo(a);
     if (week - (a.week ?? 0) > SEV[info.sev].keep) continue;
-    const g = by.get(a.kind);
-    if (!g) by.set(a.kind, { kind: a.kind, sev: info.sev, count: 1, latest: a, info });
+    if (NOISE[a.kind]?.(a)) continue;
+    let g = by.get(a.kind);
+    if (!g) { g = { kind: a.kind, sev: info.sev, count: 1, latest: a, info, states: new Map() }; by.set(a.kind, g); }
     else { g.count++; if ((a.index ?? 0) >= (g.latest.index ?? 0)) { g.latest = a; g.info = info; } }
+    // night 3: a repeat in the same state is the same problem; other states are named on the chip (bible s.17 grouping)
+    if (a.state != null) { const k = String(a.state), o = g.states.get(k); if (!o || (a.index ?? 0) >= (o.index ?? 0)) g.states.set(k, { index: a.index, text: info.text }); }
   }
   const order = { red: 0, amber: 1, blue: 2 };
   return [...by.values()].sort((x, y) => order[x.sev] - order[y.sev] || (y.latest.index ?? 0) - (x.latest.index ?? 0));
+}
+
+/** countChip(g): "in N states" (title: each state's line) when the group spans states, else ×count of repeats. */
+function countChip(g) {
+  const n = g.states?.size ?? 0;
+  if (n > 1) {
+    const lines = [...g.states.values()].sort((x, y) => (y.index ?? 0) - (x.index ?? 0)).map((s) => s.text).join('\n');
+    return `<span class="count chip tn tn-neutral" title="${esc(lines)}">in ${n} states</span>`;
+  }
+  return g.count > 1 ? `<span class="count chip tn tn-neutral" title="raised ${g.count} times while it lasts">×${g.count}</span>` : '';
 }
 
 /** barHtml(groups, { maxRed, snoozed, open }) -> the bar (pure). */
@@ -173,9 +211,10 @@ export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false } 
     const S = SEV[g.sev];
     const t = tone(S.tone, { icon: S.icon });
     const levers = g.info.levers.map((l) => `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}${esc(l.label)}</button>`).join('');
-    const why = g.latest.index != null ? `<button type="button" class="al-why" data-why="alert:${g.latest.index}" title="Why?">${icon('why')}Why?</button>` : '';
+    const wref = g.latest.whyRef ?? (g.latest.index != null ? `alert:${g.latest.index}` : null);
+    const why = wref ? `<button type="button" class="al-why" data-why="${esc(wref)}" title="Why?">${icon('why')}Why?</button>` : '';
     return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" data-sev="${g.sev}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`
-      + `${icon(g.info.icon)}<span class="al-t">${esc(g.info.text)}</span>${g.count > 1 ? `<span class="count chip tn tn-neutral">×${g.count}</span>` : ''}`
+      + `${icon(g.info.icon)}<span class="al-t">${esc(g.info.text)}</span>${countChip(g)}`
       + `<span class="al-a">${levers}${why}<button type="button" class="al-x" data-dismiss="${esc(g.kind)}" aria-label="dismiss">${icon('close')}</button></span></div>`;
   });
   if (red.length > nRed) rows.push(`<button type="button" class="al-more tn tn-neg" data-more="1">${icon('warning')}${red.length - nRed} more urgent</button>`);
@@ -221,7 +260,7 @@ function scopeOpts() {
 
 function take(alerts) {
   if (!alerts?.length || !C) return;
-  const N = names(C.tables), opts = scopeOpts();
+  const N = names(C.tables, C.meId), opts = scopeOpts();
   for (const a of alerts) {
     const rec = { ...a, index: count++ };
     rec.info = alertInfo(rec, N);
@@ -237,12 +276,35 @@ function take(alerts) {
   dirty = true;
 }
 
+/**
+ * standingFamine(week) -> famine alerts for the player's states that are still in famine after their alert aged out.
+ * night 3: core raises 'famine' once, when it starts (core/pop/vital.js note); a red alert keeps 13 weeks, so at week 45
+ * Kelquinsund (fed 19%, 85% of its people in famine) had dropped off the bar. The snapshot's famineS (share of people in
+ * famine) keeps it there. It carries the index of the state's last real famine alert, so a dismiss still hides it.
+ */
+function standingFamine(week) {
+  const A = C.store.snap?.arrays, fs = A?.famineS, ids = C.store.static?.ids?.states, sn = C.store.static?.stateNation;
+  if (!fs || !ids || !sn) return [];
+  const N = names(C.tables, C.meId), out = [];
+  for (let s = 0; s < fs.length; s++) {
+    if (sn[s] !== C.me || !(fs[s] >= 0.05)) continue;
+    let last = null;
+    for (let i = feed.length - 1; i >= 0; i--) if (feed[i].kind === 'famine' && feed[i].state === ids[s]) { last = feed[i]; break; }
+    if (last && week - (last.week ?? 0) <= SEV.red.keep) continue;          // its own alert is still on the bar
+    const rec = { kind: 'famine', state: ids[s], fed: A.fed?.[s], week, index: last?.index ?? -1, mine: true, standing: true, whyRef: `explain:fed:${ids[s]}` };
+    const info = alertInfo(rec, N);
+    rec.info = { ...info, text: `${info.text}, ${Math.round(fs[s] * 100)}% of its people in famine (still on)` };
+    out.push(rec);
+  }
+  return out;
+}
+
 function render() {
   if (!el || !dirty) return;
   dirty = false;
   const week = C.store.week ?? 0;
   for (const [k, until] of snooze) if (until <= week) snooze.delete(k);
-  const list = feed.filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
+  const list = [...feed, ...standingFamine(week)].filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
   const groups = groupAlerts(list, { week });
   el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed });
   const bd = typeof document !== 'undefined' && document.getElementById('tb-badges');

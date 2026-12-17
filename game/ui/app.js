@@ -21,6 +21,7 @@ import { setStrict } from './kit/tone.js';
 import { MAPS, DEFAULT_MAP } from './session.js';
 import { applyScale } from './kit/scale.js';
 import { applyBanners } from './screens/laws.js';
+import { createOrders } from './orders.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -38,7 +39,8 @@ function pickSources() {
 }
 
 /** Panel sizes (V3-style frame): screens open as a framed panel over the map; a few need the whole width. */
-const PANEL_SIZE = Object.freeze({ techtree: 'full', laws: 'full', interests: 'full', diplomacy: 'wide', paths: 'full', verdict: 'wide', market: 'wide', trade: 'wide', money: 'wide', gazette: 'wide', log: 'wide', title: 'full', setup: 'full' });
+const PANEL_SIZE = Object.freeze({ workforce: 'full', techtree: 'full', laws: 'full', interests: 'full', diplomacy: 'wide', paths: 'full', verdict: 'full', market: 'full', planner: 'wide', trade: 'wide', money: 'full', gazette: 'wide', log: 'wide', title: 'full', setup: 'full',
+  population: 'full', overseas: 'full', state: 'wide', building: 'wide' });   // 17 Dec sweep: their tables were 1.2-2.5x the default panel   // population: a 16-column state table; overseas: a grid of 700px region tables
 
 /** The speed dial (V3 clock): a half wheel of five maroon segments I–V round a blue centre, pause on a red plate, play on a green one. */
 function speedDial() {
@@ -98,18 +100,18 @@ function shellHtml() {
         <button type="button" class="pn-btn" data-close title="close (Escape)">${icon('close', { size: 18 })}</button></div>
       <main id="screen" tabindex="-1"></main>
     </section>
-    <aside id="outliner"><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
+    <aside id="outliner"><div id="slot-watch"></div><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
 
 const HELP = `<p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
-  <p>${icon('map')} <b>V</b> next overlay in the group · <b>Shift+V</b> next group · <b>+</b> / <b>−</b> zoom</p>
+  <p>${icon('map')} <b>V</b> next map mode in the group · <b>Shift+V</b> next group · <b>+</b> / <b>−</b> zoom</p>
   <p>${icon('state')} <b>[</b> / <b>]</b> previous / next of your states · <b>Enter</b> or <b>Space</b> opens the focused item</p>
   <p>${icon('info')} Hover an underlined number for its ledger; click it to pin it in the Explain drawer.</p>`;
 
 async function boot() {
-  applyScale(); window.addEventListener('resize', applyScale);   // the UI grows with the window height (kit/scale.js)
+  applyScale(); window.addEventListener('resize', applyScale);   // fit the UI to the available window (kit/scale.js)
   const app = $('#app');
   const status = (text, err = false) => { const b = $('#boot'); if (b) { b.textContent = text; b.className = err ? 'error' : ''; } };
   status('Loading tables…');
@@ -137,12 +139,18 @@ async function boot() {
   const slots = new Map();     // slot id -> module
   let selState = -1;
 
+  const orders = createOrders(bus, tables);
+  store.subscribe((snap) => orders.take(snap));
   const ctx = {
     store, bus, tables, me: sim.ready.me ?? 0, meId,
+    /** send(cmd) -> receiptId. The order is 'submitted' now and 'accepted' / 'rejected' after the next week (bus 'order'). */
     send(cmd) {
       const full = { nation: ctx.meId, args: {}, ...cmd };   // seam-1: ctx.meId follows a new game (ui/session.js)
+      full.args = { ...full.args };
+      const id = orders.track(full);
       bus.emit('command', { kind: full.kind, args: full.args });
       sim.command(full);
+      return id;
     },
     detail: (what, id = null, args = null) => sim.detail(what, id, args),
     open: (screenId, args = {}) => open(screenId, args),
@@ -155,7 +163,20 @@ async function boot() {
 
   let worldMod = null;
   const history = [];
+  let visitToken = 0;
+  ctx.returnToMarketList = () => {
+    const last = history.at(-1);
+    if (last?.id === 'market' && !last.visit?.selected) goBack();
+    else open('market');
+  };
+  ctx.returnToGood = (good) => {
+    const index = history.findLastIndex(h => h.id === 'market' && (h.visit?.selected ?? h.args.good) === good);
+    if (index < 0) return open('market', { good });
+    const [h] = history.splice(index);
+    return open(h.id, h.args, { back: true, restore: h });
+  };
   function closePanel() {
+    visitToken++;
     if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
     current = null;
     $('#panel').hidden = true;
@@ -163,7 +184,7 @@ async function boot() {
     for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === 'map');
     bus.emit('open', { screen: 'map', tab: null });
   }
-  async function open(screenId, args = {}, { back = false } = {}) {
+  async function open(screenId, args = {}, { back = false, restore = null } = {}) {
     const def = screenById(screenId);
     if (!def || def.slot !== 'main') { console.warn(`open: no screen "${screenId}"`); return; }
     if (screenId === 'map') {
@@ -175,13 +196,15 @@ async function boot() {
       }
       return;
     }
-    if (current?.def.id === screenId && JSON.stringify(current.args) === JSON.stringify(args)) return;
-    if (current && !back) { history.push({ id: current.def.id, args: current.args }); if (history.length > 20) history.shift(); }
+    if (!back && current?.def.id === screenId && JSON.stringify(current.args) === JSON.stringify(args)) return;
+    if (current && !back) { history.push({ id: current.def.id, args: current.args,
+      visit: current.mod.captureVisit?.(), scroll: $('#screen').scrollTop, inner: innerScrolls($('#screen')) }); if (history.length > 20) history.shift(); }
     if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
+    const token = ++visitToken;
+    current = null;
     const panel = $('#panel');
     panel.hidden = false;
     panel.dataset.size = PANEL_SIZE[screenId] ?? 'std';
-    panel.dataset.screen = screenId;
     panel.dataset.screen = screenId;
     $('#pn-ic').innerHTML = icon(def.icon, { size: 26 });
     $('#pn-name').textContent = def.name;
@@ -189,10 +212,17 @@ async function boot() {
     el.innerHTML = '';
     el.scrollTop = 0;
     const mod = await def.load();
+    if (token !== visitToken) return;
     current = { def, mod, args };
     mod.mount(el, { ...ctx, args });
+    if (restore?.visit) mod.restoreVisit?.(restore.visit);
     if (store.snap) mod.update(store.snap, { ...ctx, args });
     hideDupTitle();
+    if (restore) {   // the screen's own scroll boxes too; again a moment later for screens that draw after a detail reply
+      el.scrollTop = restore.scroll;
+      putScrolls(el, restore.inner);
+      setTimeout(() => { if (token === visitToken) { putScrolls(el, restore.inner); if (el.scrollTop !== restore.scroll) el.scrollTop = restore.scroll; } }, 350);
+    }
     for (const b of document.querySelectorAll('#nav [data-open], #dock [data-open]')) b.classList.toggle('on', b.dataset.open === screenId);
     if (args.state != null) selState = typeof args.state === 'number' ? args.state : store.idx('states', args.state);
     bus.emit('open', { screen: screenId, tab: args.tab ?? null });
@@ -205,9 +235,29 @@ async function boot() {
       if (h.textContent.trim().toLowerCase() === name) { h.classList.add('dup-title'); break; }
     }
   }
+  // innerScrolls(root) -> [[path, top, left]] of scrolled boxes inside the panel (path = child indexes from root)
+  function innerScrolls(root) {
+    const out = [];
+    const walk = (node, path) => {
+      [...node.children].forEach((c, i) => {
+        const p = [...path, i];
+        if (c.scrollTop > 0 || c.scrollLeft > 0) out.push([p, c.scrollTop, c.scrollLeft]);
+        if (p.length < 12) walk(c, p);
+      });
+    };
+    if (root) walk(root, []);
+    return out.slice(0, 20);
+  }
+  function putScrolls(root, list) {
+    for (const [path, top, left] of list ?? []) {
+      let n = root;
+      for (const i of path) { n = n?.children?.[i]; if (!n) break; }
+      if (n) { n.scrollTop = top; n.scrollLeft = left; }
+    }
+  }
   function goBack() {
     const h = history.pop();
-    if (h) open(h.id, h.args, { back: true }); else closePanel();
+    if (h) open(h.id, h.args, { back: true, restore: h }); else closePanel();
   }
 
   async function mountSlots() {

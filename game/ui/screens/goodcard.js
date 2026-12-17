@@ -14,6 +14,8 @@
 // Look (V3 good panel): painted good in a gold-ringed medallion, price block (week change, against base, gauge),
 // market rows, trade policy, price chart, sold-by / bought-by lists with building art, continent spread, actions.
 
+import { isShortage } from '../../core/market/shortage.js';
+import { confirmOrder } from '../kit/confirm-order.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, notYet, bandChip, chip } from '../kit/chips.js';
@@ -21,7 +23,13 @@ import { spark } from '../kit/spark.js';
 import { ok, num, pct, money, DASH } from '../kit/fmt.js';
 import { balanceBar } from '../kit/bar.js';
 import { iconTier } from '../kit/icons.js';
-import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink, buildingLink } from '../kit/pricetip.js';
+import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink } from '../kit/pricetip.js';
+
+// A policy cap can trigger rationing below the actual shortage threshold.
+export const inputBand = (price, base, band) => isShortage(price, base) ? 1 : band < 0 ? -1 : 0;
+export const inputFlag = band => band > 0
+  ? chip('neg', 'short', { icon: 'lid', title: 'Local price +75%. Input shortages halve throughput once.' })
+  : flagChip(band);
 
 export const CARD_WEEKS = 26;
 
@@ -39,26 +47,38 @@ export async function loadGoodCard(ctx, gid) {
   const ids = store.static?.ids ?? {};
   const g = ids.goods.indexOf(gid), nG = ids.goods.length;
   const cap = store.static?.capital?.[ctx.me] ?? 0;
-  const [series, ov, tariff] = await Promise.all([
+  const [series, ov, tariff, hh, abroad] = await Promise.all([
     ctx.detail('series', null, { field: 'price', axis: 'C', index: Math.max(0, cap) * nG + g, weeks: CARD_WEEKS }).catch(() => null),
     ctx.detail('overlay', 'prices', { good: gid, ref: 'median' }).catch(() => null),
     ctx.meId ? ctx.detail('explain', `tariff:${ctx.meId}:${gid}`).catch(() => null) : Promise.resolve(null),
+    ctx.detail('hhbuy', null, { good: gid }).catch(() => null),
+    ctx.detail('overseasPrices', null, { good: gid }).catch(() => null),
   ]);
   const top = ov ? topStates(ov, ids.states ?? []) : null;
+  // bible s.6.2 "with ▲▼ and flags": each listed state carries its owner's id for the flag (night 3)
+  const sn = store.static?.stateNation ?? [];
+  if (top) for (const x of [...top.dear, ...top.cheap]) x.nid = ids.nations?.[sn[x.s]] ?? null;
   const rate = tariff?.lines?.find((l) => l.key === 'level')?.value;
-  return { gid, series, tariff: ok(rate) ? { rate } : null,
+  return { gid, series, tariff: ok(rate) ? { rate } : null, hh: hh?.rows ? hh : null, abroad: Array.isArray(abroad) ? abroad : null,
     overlay: ov ? { median: ov.median, header: ov.header, note: ov.note, capBand: ov.states?.[cap]?.band ?? 'normal', ...top } : null };
+}
+
+/** abroadHtml(rows) -> the overseas regions' prices for this good (bible s.6.2): buying from you or selling to you, against their reference. */
+export function abroadHtml(rows, gid = null) {
+  if (!rows) return '';
+  if (!rows.length) return `<h4 class="gc-band">${icon('ship')}Overseas</h4><p class="gc-dim">${icon('info')}No overseas region trades it.</p>`;
+  return `<h4 class="gc-band">${icon('ship')}Overseas</h4><div class="gc-box">${rows.map((r) => {
+    const d = r.ref > 0 ? r.price / r.ref - 1 : 0;
+    return kv(r.side === 'buys' ? 'ship' : 'crate', `${r.name} ${r.side === 'buys' ? 'buys at' : 'sells at'}`, `${value(r.price, 'money', { explain: gid && r.region ? `oprice:${r.region}:${gid}` : null })}${Math.abs(d) >= 0.01 ? ` <small class="gc-dim">${d > 0 ? '▲' : '▼'}${Math.abs(d * 100).toFixed(0)}% against normal</small>` : ''}`);
+  }).join('')}</div>`;
 }
 
 const stateLabel = (tables, sid) => tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid;
 
 /** Building type -> painted art id (the art set uses short names for some types); 'building' when there is none. */
-const B_ART = { cottonp: 'b-cotton', rubberp: 'b-rubber', timbercamp: 'b-log', fishery: 'b-fish', coalmine: 'b-coal', ironmine: 'b-iron',
-  goldmine: 'b-gold', sulfurpit: 'b-sulfur', derrick: 'b-oil', furniture: 'b-furn', steelworks: 'b-steel', toolworks: 'b-tools',
-  machineworks: 'b-machine', chemworks: 'b-chem', powerstation: 'b-power', motorworks: 'b-autos', railway: 'b-rail', stock_exchange: 'b-exchange' };
 export function buildingIcon(type) {
   if (type === 'plots') return 'plot';
-  const a = B_ART[type] ?? `b-${type}`;
+  const a = `b-${type}`;
   return iconTier(a) === 'art' ? a : 'building';
 }
 
@@ -74,7 +94,7 @@ export function goodFacts(store, tables, me, gid) {
   const goods = ids.goods ?? [], g = goods.indexOf(gid), nG = goods.length;
   const sn = store?.static?.stateNation ?? [];
   const meth = new Map((tables?.methods?.rows ?? []).map((r) => [r.id, r]));
-  const bName = (t) => (t === 'plots' ? 'Family plots' : tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t);
+  const bName = (t) => (t === 'plots' ? 'Subsistence Farming' : tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t);
   const sold = new Map(), bought = new Map(), soldAt = [], boughtAt = [];
   const sIds = ids.states ?? [];
   const add = (m, type, amt, s, i, b) => {
@@ -105,11 +125,14 @@ export function goodFacts(store, tables, me, gid) {
   const states = [];
   if (g >= 0) for (let s = 0; s < sn.length; s++) if (sn[s] === me) {
     const k = s * nG + g;
-    states.push({ s, sid: sIds[s], name: stateLabel(tables, sIds[s]), price: A.price?.[k], last: A.lastPrice?.[k], band: A.band?.[k] ?? 0,
+    const base = A.goodsLocalBase?.[k] ?? store.static.goodsBase?.[g] ?? tables?.goods?.rows?.find(r => r.id === gid)?.basePrice;
+    states.push({ s, base, sid: sIds[s], name: stateLabel(tables, sIds[s]), price: A.price?.[k], last: A.lastPrice?.[k], band: inputBand(A.price?.[k], base, A.band?.[k]),
       supply: A.supply?.[k], demand: A.demand?.[k], explain: priceId(sIds[s], gid) });
   }
   const byAmt = (a, b) => b.amount - a.amount;
-  return { states, soldAt: soldAt.sort(byAmt), boughtAt: boughtAt.sort(byAmt), sold: S, bought: B, made, used, other: ok(made) ? Math.max(0, made - sumS) : null, homes: ok(used) ? Math.max(0, used - sumB) : null, exception };
+  const facts = { opening: store?.snap?.week === 0, states, soldAt: soldAt.sort(byAmt), boughtAt: boughtAt.sort(byAmt), sold: S, bought: B, made, used, other: ok(made) ? Math.max(0, made - sumS) : null, homes: ok(used) ? Math.max(0, used - sumB) : null, exception };
+  for (const role of ['output', 'input']) facts[role] = goodGroups(store, tables, me, gid, facts, role);
+  return facts;
 }
 
 /** priceChart(values, { base }) -> SVG chart: gridlines, dashed gold base line, area + line, last-point dot, min / max labels. */
@@ -152,7 +175,7 @@ function bigArt(id, size, label) {
 
 function topList(list, tables, gid) {
   if (!list?.length) return `<p class="na">${icon('info')}no market</p>`;
-  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${icon('state', { size: 13 })}${stateLink(x.sid, stateLabel(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'at the ceiling' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'at the floor' })}` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${x.nid && iconTier(`fl-${x.nid}`) !== 'missing' ? icon(`fl-${x.nid}`, { size: 14, label: tables?.nations?.rows?.find((r) => r.id === x.nid)?.name ?? x.nid }) : icon('state', { size: 13 })}${stateLink(x.sid, stateLabel(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'at the ceiling' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'at the floor' })}` : ''}</li>`).join('')}</ol>`;
 }
 
 /** Card tabs (V3 good panel: World Market / <Nation> Market / Local Prices). */
@@ -165,17 +188,71 @@ export const CARD_TABS = Object.freeze([
 const rbtn = (ic, title, attrsHtml) => `<button type="button" class="rbtn" title="${esc(title)}" ${attrsHtml}>${icon(ic, { size: 15, label: title })}</button>`;
 const openArgs = (screen, args) => `data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args))}"`;
 
-/** userCol(kind, list, extra, total) -> one V3 "Sold by" / "Bought by" column: order total, then building rows. */
-function userCol(kind, list, extra, total) {
-  const sold = kind === 'sold';
-  const rows = list.slice(0, 8).map((b) => `<li><span class="gc-bic">${icon(buildingIcon(b.type), { size: 30, label: b.name })}</span>`
-    + `<span class="gc-un">${buildingLink(b.id, b.name)}<small>${stateLink(b.sid, b.state, { tab: 'buildings' })}</small></span>`
-    + `<span class="num">≈${esc(num(b.amount))}</span>${rbtn('building', `open this ${b.name}`, openArgs('building', { building: b.id }))}</li>`);
-  if (ok(extra) && extra > 0.005) rows.push(`<li><span class="gc-bic">${icon(sold ? 'plot' : 'people', { size: 26 })}</span><span class="gc-un"><b>${sold ? 'Family plots & other' : 'Households & public'}</b><small>${sold ? 'not from a building method' : 'needs, upkeep, works'}</small></span><span class="num">≈${esc(num(extra))}</span><span></span></li>`);
-  return `<div class="gc-uc"><h4 class="gc-band">${sold ? 'Sold by' : 'Bought by'}</h4>
-    <div class="gc-ord"><span>${sold ? 'Made at home' : 'Used at home'}</span><b>${ok(total) ? esc(num(total)) : DASH}</b></div>
-    ${rows.length ? `<ul class="gc-users">${rows.join('')}</ul>` : `<p class="gc-none">${icon('info')}${sold ? 'Nothing makes it in your states.' : 'Nothing uses it in your states.'}</p>`}
-    ${list.length > 8 ? `<p class="gc-none">${icon('info')}and ${num(list.length - 8)} more</p>` : ''}</div>`;
+// Capabilities come from the method catalogue. Current output alone omits both idle and unbuilt sites.
+export function goodGroups(store, tables, me, gid, facts, role) {
+  const key = role === 'output' ? 'outputs' : 'inputs';
+  const amounts = new Map((role === 'output' ? facts.soldAt : facts.boughtAt).map(b => [b.id, b.amount]));
+  const groups = new Map();
+  for (const m of tables?.methods?.rows ?? []) {
+    if (!m.building || !m[key]?.some(x => x.good === gid && x.qty > 0)) continue;
+    const type = m.building;
+    if (!groups.has(type)) {
+      const name = tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
+      groups.set(type, { type, name, methods: new Set(), sites: [], amount: 0 });
+    }
+    groups.get(type).methods.add(m.id);
+  }
+  for (const b of store?.lists?.buildings ?? []) {
+    const group = groups.get(b.type);
+    if (!group || store.static.stateNation[b.state] !== me) continue;
+    const sid = store.static.ids.states[b.state];
+    const amount = amounts.get(b.id) ?? 0;
+    group.sites.push({ id: b.id, sid, state: stateLabel(tables, sid), amount, matches: group.methods.has(b.method) });
+    group.amount += amount;
+  }
+  for (const g of groups.values()) g.sites.sort((a, b) => b.amount - a.amount || Number(b.matches) - Number(a.matches));
+  return [...groups.values()].sort((a, b) => b.amount - a.amount || b.sites.length - a.sites.length);
+}
+
+function userCol(role, gid, facts, hh = null, tables = null) {
+  const output = role === 'output';
+  const groups = facts[role] ?? [];
+  const total = output ? facts.made : facts.used;
+  const extra = output ? facts.other : facts.homes;
+  const estimate = n => facts.opening ? DASH : '≈' + esc(num(n));
+  const rows = groups.map(({ type, name, sites, amount }) => {
+    const args = { good: gid, type, role };
+    const plan = site => `<button type="button" class="gc-plan" ${openArgs('planner', { ...args, plan: true, state: site?.sid })}
+      aria-label="Plan ${esc(name)}${site ? ' in ' + esc(site.state) : ''}">${site ? 'Plan here' : '+ Plan'}</button>`;
+    const count = sites.filter(s => s.matches).length;
+    const label = !sites.length ? 'No domestic sites' : count === sites.length
+      ? sites.length + (sites.length === 1 ? ' site' : ' sites') : count + ' of ' + sites.length + ' sites use this production method';
+    const head = `<li><span class="gc-bic">${icon(buildingIcon(type), { size: 30, label: name })}</span>
+      <span class="gc-un"><button type="button" class="lk" ${openArgs('planner', { ...args, plan: false })}>${esc(name)}</button><small>${label}</small></span>
+      <span class="num">${count ? estimate(amount) : DASH}</span>${plan()}</li>`;
+    if (!sites.length) return head;
+    const entries = sites.map(s => `<li><span></span><span class="gc-un">
+      <button type="button" class="lk" ${openArgs('building', { building: s.id, good: gid, role })}>${esc(name)} · ${esc(s.state)}</button>
+      <small>${stateLink(s.sid, 'State buildings', { tab: 'buildings' })}${s.matches ? '' : ' · Other production method'}</small></span>
+      <span class="num">${s.matches ? estimate(s.amount) : DASH}</span>${plan(s)}</li>`).join('');
+    return head + `<li class="gc-locations"><details data-visit-key="${esc([gid, role, type].join(':'))}">
+      <summary>${esc(name)} by state</summary><ul class="gc-users">${entries}</ul></details></li>`;
+  });
+  if (!output && hh?.rows?.length && !facts.opening) {
+    // priority 5: which of your people buy it (households by profession, last week; worker/detail.js hhbuy)
+    const pn = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
+    const top = hh.rows.slice(0, 5).map((r) => `<li><span></span><span class="gc-un"><button type="button" class="lk" ${openArgs('workforce', { prof: r.prof })}>${esc(pn(r.prof))}</button><small>${esc(pct(r.share))} of household buying · ${esc(money(r.value))} a week</small></span><span class="num">≈${esc(num(r.qty))}</span><span></span></li>`).join('');
+    // night 3: "25% of all buying" divided by every order, the unfilled ones too; it is 43 of the 98 used
+    rows.push(`<li><span class="gc-bic">${icon('people', { size: 26 })}</span><span class="gc-un"><b>Pops</b><small>${esc(pct(ok(total) && total > 0 ? Math.min(1, hh.qty / total) : 0))} of what is used at home</small></span><span class="num">≈${esc(num(hh.qty))}</span><span></span></li>${top}`);
+    // and what households do not explain (traders buying to export, the treasury and its stores): the Users list added to 62 of 98
+    const rest = ok(extra) ? extra - hh.qty : NaN;
+    if (ok(rest) && rest > 0.005 * Math.max(1, total)) rows.push(`<li><span class="gc-bic">${icon('crate', { size: 26 })}</span><span class="gc-un"><b>Other uses</b><small>Estimated remainder: traders buying to export, the state and its stores</small></span><span class="num">${estimate(rest)}</span><span></span></li>`);
+  }
+  else if (!facts.opening && ok(extra) && extra > 0.005) rows.push(`<li><span class="gc-bic">${icon(output ? 'plot' : 'people', { size: 26 })}</span><span class="gc-un"><b>${output ? 'Subsistence Farming & other' : 'Pops & other uses'}</b><small>Estimated remainder</small></span><span class="num">${estimate(extra)}</span><span></span></li>`);
+  return `<div class="gc-uc"><h4 class="gc-band">${output ? 'Producers' : 'Users'}</h4>
+    <div class="gc-ord"><span>${output ? 'Made at home' : 'Used at home'}</span><b>${!facts.opening && ok(total) ? esc(num(total)) : DASH}</b></div>
+    ${rows.length ? `<ul class="gc-users">${rows.join('')}</ul>` : ''}
+    ${!groups.length ? '<p class="gc-none">No matching building production method.</p>' : ''}</div>`;
 }
 
 const kv = (ic, label, html, title = null) => `<div class="gc-kv"${title ? ` title="${esc(title)}"` : ''}><span>${icon(ic)}${esc(label)}</span><span>${html}</span></div>`;
@@ -184,6 +261,25 @@ const kv = (ic, label, html, title = null) => `<div class="gc-kv"${title ? ` tit
  * goodCardHtml({ row, model, card, sent, tables, facts, nav, tab }) -> the good panel (row = the Market row of the good;
  * facts = goodFacts(...) when the caller has the store; nav = { prev, next } good ids; tab = CARD_TABS id, default 'mine').
  */
+/** Profession short codes used in the goods table's need notes (tables/goods.md). */
+const PROF_CODE = Object.freeze({ Co: 'Peasants', Fa: 'Farm Laborers', Sv: 'Servants', Ha: 'Laborers', Op: 'Machinists', Me: 'Engineers',
+  Bk: 'Clerks', Mr: 'Shopkeepers', Pf: 'Academics', Pr: 'Capitalists', Ge: 'Aristocrats' });
+/**
+ * needWords(text) -> the goods table's need note in words (night 3: the good card showed "Staple food N1, everyone
+ * (weight 1.0)" and "Small comforts N2 (Ha+, ◐ Co Fa Sv; weight 1.0)"). Drops the need-tier codes N1..N4, spells the
+ * profession codes ("Op+" -> "Operatives and up"), "◐" -> "partly", "weight" -> "share of the need". Pure.
+ */
+export function needWords(text) {
+  if (!text) return text;
+  return String(text)
+    .replace(/\s?\bN[1-4]\b/g, '')
+    .replace(/\b(Co|Fa|Sv|Ha|Op|Me|Bk|Mr|Pf|Pr|Ge)(\+?)(?![a-z])/g, (_, c, plus) => `${PROF_CODE[c]}${plus ? ' and up' : ''}`)
+    .replace(new RegExp(`\\b(${Object.values(PROF_CODE).join('|')}) (?=(${Object.values(PROF_CODE).join('|')})\\b)`, 'g'), '$1, ')
+    .replace(/◐\s?/g, 'partly ')
+    .replace(/\bweight (\d)/g, 'share weight $1')
+    .replace(/\(\s*;\s*/g, '(').replace(/\s{2,}/g, ' ').trim();
+}
+
 export function goodCardHtml({ row, model, card = null, sent = null, tables = null, facts = null, nav = null, tab = 'mine' }) {
   if (!row) return '';
   const gid = row.gid;
@@ -210,13 +306,13 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
   const hero = `<div class="gc-hero"${cat ? ` style="--gc:var(--gc-${esc(cat)})"` : ''}>
       <div class="gc-ring">${bigArt(`g-${gid}`, 92, row.name)}</div>
       <div class="gc-pbox">
-        <div class="gc-ph"><span>Price at ${stateLink(capId, model?.capName ?? 'the capital', { good: gid })}</span>${rbtn('map', 'prices on the map', `data-act="map" data-gid="${esc(gid)}"`)}</div>
+        <div class="gc-ph"><span>Price at ${stateLink(capId, model?.capName ?? 'the capital', { good: gid })}</span>${rbtn('map', 'prices on the map', `data-act="map" data-gid="${esc(gid)}"`)}${capId ? rbtn('pin', 'watch this price (set an alert in the Outliner)', `data-watch='${esc(JSON.stringify({ kind: 'price', good: gid, state: capId }))}'`) : ''}</div>
         <div class="gc-pbig">${priceCell(row.price, row.last, { explain: row.explain })}<span class="gc-vb">${vsBase(row.price, base)}${baseGauge(row.price, base, { width: 90 })}</span></div>
         <div class="gc-p3">${balanceBar(row.supply, row.demand, { width: 110 })}
           <span title="sell orders: offered a week">${icon('supply', { size: 18, label: 'sell orders' })}${value(row.supply, 'qty', { icon: null })}</span>
           <span title="buy orders: wanted a week">${icon('demand', { size: 18, label: 'buy orders' })}${value(row.demand, 'qty', { icon: null })}</span></div>
       </div>
-      <div class="gc-tags">${cat ? `<span class="gchip" style="--gc:var(--gc-${esc(cat)})">${icon('market', { size: 13 })}${esc(cat)}</span>` : ''}${flagChip(row.band, { service: row.service })}
+      <div class="gc-tags">${cat ? `<span class="gchip" style="--gc:var(--gc-${esc(cat)})">${icon('market', { size: 13 })}${esc(cat)}</span>` : ''}${row.service ? flagChip(row.band, { service: true }) : inputFlag(row.band)}
         ${row.coming === undefined ? '' : comingChip(row.coming, { explain: row.comingExplain })}${exc ? chip('info', exc, { icon: 'shield', title: 'tariff exception in force' }) : ''}
         <span class="gc-dim">${icon('coin', { size: 12 })}base ${esc(ok(base) ? money(base) : DASH)}</span></div>
     </div>`;
@@ -229,16 +325,19 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
       spread = `<div class="gc-box">${kv('scales', 'Continent median', value(o.median, 'money'))}`
         + (o.header?.spread != null ? kv('trend', 'Spread, dearest ÷ cheapest', `<span class="num">${esc((Math.round(o.header.spread * 100) / 100).toFixed(2))}×</span>`) : '')
         + `</div><div class="gc-two"><div><h4 class="gc-band">${icon('up-arrow')}Dearest</h4>${topList(o.dear, tables, gid)}</div><div><h4 class="gc-band">${icon('trend')}Cheapest</h4>${topList(o.cheap, tables, gid)}</div></div>`
-        + (o.header?.converted ? `<small class="gc-dim">${icon('info')}Foreign prices ${esc(o.header.converted)}.</small>` : '');
-    } else if (card) spread = `<p>${notYet('prices overlay')}</p>`;
+        + (o.header?.converted ? `<small class="gc-dim">${icon('info')}Foreign prices ${esc(o.header.converted)}.</small>` : '')
+        + abroadHtml(card.abroad, gid);
+    } else if (card) spread = `<p>${notYet('prices map mode')}</p>`;
     body = spread;
   } else if (tab === 'local') {
     const st = (facts?.states ?? []).slice().sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
-    body = `<h4 class="gc-band">Prices in your states</h4>` + (st.length ? `<ul class="gc-loc">${st.map((s) => `<li>${icon('state', { size: 18 })}<span class="gc-ln">${stateLink(s.sid, s.name, { good: gid })}${flagChip(s.band)}</span>`
-      + `<span class="gc-lp">${priceCell(s.price, s.last, { explain: s.explain })}</span><span class="gc-lb">${vsBase(s.price, base)}${baseGauge(s.price, base, { width: 64 })}</span>`
+    body = `<h4 class="gc-band">Prices in your states</h4>` + (st.length ? `<ul class="gc-loc">${st.map((s) => `<li>${icon('state', { size: 18 })}<span class="gc-ln">${stateLink(s.sid, s.name, { good: gid })}${inputFlag(s.band)}</span>`
+      + `<span class="gc-lp">${priceCell(s.price, s.last, { explain: s.explain })}</span><span class="gc-lb">${vsBase(s.price, s.base ?? base)}${baseGauge(s.price, s.base ?? base, { width: 64 })}</span>`
       + `${balanceBar(s.supply, s.demand, { width: 80 })}${rbtn('state', `open ${s.name}`, openArgs('state', { state: s.sid, tab: 'markets', good: gid }))}</li>`).join('')}</ul>` : `<p class="gc-none">${icon('info')}no states</p>`);
   } else {
-    body = `<div class="gc-pol">
+    body = `${facts ? `<small class="gc-dim">${icon('info')}${facts.opening ? 'No weekly activity recorded yet. Sites show installed capacity.' : 'Site inputs show recipe requirements at this output. Actual deliveries may be lower. Totals show recorded quantities.'}</small>
+      <div class="gc-sb">${userCol('output', gid, facts)}${userCol('input', gid, facts, card?.hh, tables)}</div>` : ''}
+      <div class="gc-pol">
         <div><h4 class="gc-st">Trade policy</h4>${kv('tax', 'Tariff on imports', tariffHtml)}${kv('shield', 'Exception', exc ? chip('info', exc, { icon: 'shield' }) : `<span class="num">${icon('check')}none</span>`)}
           <div class="gc-pa">${rbtn('shield', 'tariff exception…', `data-act="trade" data-gid="${esc(gid)}"`)}${rbtn('crossed-export', 'ban export', `data-act="ban" data-gid="${esc(gid)}"`)}${rbtn('padlocked-crate', 'guarantee supply at the capital', `data-act="guarantee" data-gid="${esc(gid)}" data-cap="${esc(capId)}"${capId ? '' : ' disabled'}`)}</div></div>
         <div><h4 class="gc-st">Stocks & trade</h4>
@@ -248,9 +347,7 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
           ${row.service ? '' : kv('crane', 'Being built', row.coming === undefined ? notYet() : comingChip(row.coming, { explain: row.comingExplain }) || '<span class="num">±0</span>')}</div>
       </div>
       <div class="gc-chartbox"><h4 class="gc-st">Market price <small>capital, ${CARD_WEEKS} weeks</small></h4>${trend}</div>
-      ${gRow?.need || gRow?.substitutes ? `<div class="gc-notes">${gRow?.need ? `<p class="gc-dim">${icon('basket', { size: 13 })}${esc(gRow.need)}</p>` : ''}${gRow?.substitutes ? `<p class="gc-dim">${icon('trade', { size: 13 })}Stands in for it: ${esc(gRow.substitutes)}</p>` : ''}</div>` : ''}
-      ${facts ? `<div class="gc-sb">${userCol('sold', facts.soldAt, facts.other, facts.made)}${userCol('bought', facts.boughtAt, facts.homes, facts.used)}</div>
-        <small class="gc-dim">${icon('info')}Building amounts are estimates a week from each building's output and its method.</small>` : ''}`;
+      ${gRow?.need || gRow?.substitutes ? `<div class="gc-notes">${gRow?.need ? `<p class="gc-dim">${icon('basket', { size: 13 })}${esc(needWords(gRow.need))}</p>` : ''}${gRow?.substitutes ? `<p class="gc-dim">${icon('trade', { size: 13 })}Stands in for it: ${esc(gRow.substitutes)}</p>` : ''}</div>` : ''}`;
   }
   return `<aside class="gcard" data-good-card="${esc(gid)}">
     <div class="gc-bar">
@@ -258,7 +355,10 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
       <h3 class="gc-title">${esc(row.name)} <small>in the ${esc(nName)} market</small></h3>
       <span class="gc-nav">${nav?.prev ? `<button type="button" class="rbtn" data-good="${esc(nav.prev)}" title="previous good: ${esc(nav.prev)}">◀</button>` : ''}${nav?.next ? `<button type="button" class="rbtn" data-good="${esc(nav.next)}" title="next good: ${esc(nav.next)}">▶</button>` : ''}</span>
     </div>
-    ${tabs}${hero}${body}
+    ${tabs}${hero}
+    ${!row.service && (row.short || row.unfilled > 0) ? `<p class="gc-notes">${ok(row.unfilled) ? `${icon('warning', { size: 13 })}${esc(num(row.unfilled))} units of orders went unfilled this week${ok(row.demand) && row.demand > 0 ? ` (${esc(pct(Math.max(0, 1 - row.unfilled / row.demand)))} of ${esc(num(row.demand))} filled)` : ''}. ` : ''}
+      ${row.short ? `<button class="lk" type="button" data-gtab="local">Shortage in ${num(row.shortStates)} ${row.shortStates === 1 ? 'state' : 'states'}</button> · At 175% of base, a required input halves local throughput. Multiple shortages apply this cut only once.` : 'No local price has reached the +75% shortage threshold.'}</p>` : ''}
+    ${body}
     ${sent ? `<p class="gc-sent">${icon('check')}${esc(sent)}</p>` : ''}
   </aside>`;
 }
@@ -299,11 +399,17 @@ export const CARD_CSS = `
 .gc-chart { display: block; margin: 2px auto; } .gc-chart text { fill: var(--dim); font: 10.5px var(--serif); }
 .gc-chart-empty { color: var(--dim); padding: 24px; display: flex; gap: 6px; align-items: center; justify-content: center; background: #00000030; }
 .gc-notes { padding: 0 6px; }
-.gc-sb { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2px; }
+.gc-sb { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: 0 2px; }
 .gc-uc { background: #0000002a; }
 .gc-ord { display: flex; justify-content: space-between; padding: 4px 10px; font-size: 17px; color: var(--warn); border-bottom: 1px solid #ffffff14; } .gc-ord b { color: #f4ecd6; }
 .gc-users { list-style: none; margin: 0; padding: 0; }
 .gc-users li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid #ffffff10; }
+.gc-users li.gc-locations { display:block; padding: 0; background:#0002; }
+.gc-locations summary { padding:4px 8px; cursor:pointer; color:var(--dim); font-size:13px; }
+.gc-locations summary:hover { color:var(--ink); }
+.gc-users .lk { text-align:left; white-space:normal; padding:0; }
+.gc-users button.lk { padding:3px 6px; align-self:flex-start; }
+.gc-users .gc-plan { font-size:13px; padding:5px 7px; white-space:nowrap; }
 .gc-users li:hover { background: #ffffff0a; } .gc-users .num { font-weight: 600; }
 .gc-bic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 3px; background: #00000045; box-shadow: inset 0 0 0 1px #6f603866; }
 .gc-un { display: flex; flex-direction: column; line-height: 1.2; } .gc-un small { font-size: 11.5px; color: var(--dim); }
@@ -329,15 +435,17 @@ export function goodCardAction(ctx, act, { gid, capId }, done = () => {}) {
       ctx.bus?.emit('overlay', { id: 'prices', good: gid, ref: 'median' });
       ctx.open('map', { overlay: 'prices', good: gid });
       break;
-    case 'ban':
-      ctx.send({ kind: 'override', args: { kind: 'export_ban', good: gid } });
-      done(`Export ban on ${gid} ordered (26 weeks; cancel it on the Trade screen).`);
+    case 'ban': {
+      const args = { kind: 'export_ban', good: gid, state: null, weeks: 26 };
+      confirmOrder(ctx, args).then((ok) => { if (ok) { ctx.send({ kind: 'override', args }); done(`Submitted: ban exports of ${gid} for 26 weeks. It takes effect when the next week runs.`); } });
       break;
-    case 'guarantee':
+    }
+    case 'guarantee': {
       if (!capId) return;
-      ctx.send({ kind: 'override', args: { kind: 'guarantee', state: capId, good: gid } });
-      done(`Supply of ${gid} guaranteed at the capital (26 weeks).`);
+      const args = { kind: 'guarantee', state: capId, good: gid, weeks: 26 };
+      confirmOrder(ctx, args).then((ok) => { if (ok) { ctx.send({ kind: 'override', args }); done(`Submitted: guarantee ${gid} at the capital for 26 weeks. It takes effect when the next week runs.`); } });
       break;
+    }
     default: break;
   }
 }

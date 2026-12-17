@@ -13,13 +13,26 @@ import { listServices, dateOf } from '../core/state.js';
 import * as people from '../core/people.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
 import { PHASE_IDS, BANK, backed, bankRateOf, reservesValue } from '../core/finance/banks.js';
-import { lendGrowth } from '../core/finance/centralbank.js';
+import { lendGrowth, climate, aiRateTarget, CB as CBK } from '../core/finance/centralbank.js';
 import { fxRate, GOLD } from '../core/trade/tariffs.js';
 import { HOLDER } from '../core/money.js';
+import { HOOKS } from '../core/hooks.js';
+import { offeredChoices } from '../core/events/cards.js';
+import { taxOpen } from '../core/research/gates.js';
+import { quarterOf } from '../core/fiscal/taxes.js';
+import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
-import { COL, NCOL_MONTH } from '../core/pop/params.js';
-import { signals } from '../core/labour/market.js';
+import { COL, NCOL_MONTH, POP as POP_P } from '../core/pop/params.js';
+import { stateN as popStateN } from '../core/pop/state.js';
+import { cityPeople } from '../core/pop/city.js';
+import { signals, siteFill } from '../core/labour/market.js';
 import { staffNumbers, typeReturns } from './explain/staff.js';
+import { capOf, unempNation } from '../core/fiscal/budget.js';
+import { odds, weeklyCost, stanceGains } from '../core/politics/campaigns.js';
+import { lawInfo, lawRow } from '../core/politics/laws.js';
+import { stance as igStance } from '../core/politics/groups.js';
+import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
+import { gather } from '../core/politics/inputs.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -62,6 +75,8 @@ export function tradeSnapshot(sim) {
   const routes = w.trade.routes.map((r) => ({
     key: r.key, nation: r.nation, good: r.good, src: r.src, dst: r.dst, flow: r.flow, target: r.target, order: r.order,
     bought: r.bought, margin: r.margin, landed: r.landed, freight: r.freightUnit ?? 0,
+    // night 3 (bible s.7 "freight per unit, tariff"): the duty a unit, buyer's money (tariffs.landedInto: tariff × border)
+    tariffUnit: r.tariff > 0 && r.border > 0 ? r.tariff * r.border : 0,
     modes: Array.from(r.modes ?? [], (m) => MODE_IDS[m] ?? '?'), sea: r.sea ? 1 : 0, blocked: r.blocked ?? null,
   }));
   const N = w.nations;
@@ -155,6 +170,63 @@ function loansByBuilding(world) {
  * P10 (building staff and pay; NaN for family plots and buildings without the P10 fields): bWage (bw a week), bEmp
  * (employed su), bNeed (su needed at the planned run), bMargin (revenue / cost EMAs), bReserve (cash ÷ RES_WEEKS x cost EMA).
  */
+/**
+ * campaignSnap(sim, me) -> per nation the running law campaign or null (the Laws screen's Campaign panel; it showed
+ * "not yet" because nothing sent it): { lg, target, progress, start, unpaid, spent, stalled, W, p, q, cost } with the
+ * odds (s.6.1) and the weekly cost (s.6.2) for the player's own campaign only. undefined without politics.
+ */
+/**
+ * opponents(sim, n, c) -> the groups that lose stance from the campaign (s.6.3 targets of a concession or patronage):
+ * [{ id, gain, conceded, patron, promise: { law, name } | null }]. promise = the law this group most wants that is not in
+ * force (largest stance gap, outside the campaign's own group): what a concession would promise within 520 weeks.
+ */
+function opponents(sim, n, c) {
+  const w = sim.world, t = sim.tables, P = w.politics, info = lawInfo(t), st = stanceGains(w, t, n, c.lg, c.target), out = [];
+  for (let g = 0; g < IG_IDS.length; g++) {
+    if (!(st[g] < 0)) continue;
+    let promise = null, gap = 0;
+    if (info) {
+      for (let lg = 0; lg < NLG; lg++) {
+        if (lg === c.lg) continue;
+        const cur = P.law[n * NLG + lg], sc = igStance(w, t, n, g, lawRow(info, lg, cur));
+        for (let k = 0; k < info.nSteps[lg]; k++) {
+          if (k === cur) continue;
+          const r = lawRow(info, lg, k), d = igStance(w, t, n, g, r) - sc;
+          if (d > gap) { gap = d; promise = { law: info.ids[r], name: info.rows[r].name ?? info.ids[r] }; }
+        }
+      }
+    }
+    out.push({ id: IG_IDS[g], gain: st[g], conceded: c.conceded.includes(g), patron: c.patron.includes(g), promise });
+  }
+  return out;
+}
+
+/**
+ * cardCosts(sim, card) -> { [choice]: £ } the treasury cost of an option where the code knows it (night 3, bible s.18
+ * "[coin] −£200k"): L10 Garrison = GARRISON_WEEKS x the campaign weekly cost (politics/events.js). undefined otherwise.
+ */
+function cardCosts(sim, c) {
+  if (c?.event !== 'L10') return undefined;
+  try { return { A: POL_EVENTS.GARRISON_WEEKS * weeklyCost(sim.world, gather({ world: sim.world, tables: sim.tables }), c.nation) }; } catch { return undefined; }
+}
+
+function campaignSnap(sim, me) {
+  const w = sim.world, P = w.politics;
+  if (!P?.campaign) return undefined;
+  return Array.from({ length: w.dims.nNations }, (_, n) => {
+    const c = P.campaign[n];
+    if (!c) return null;
+    const out = { lg: c.lg, target: c.target, progress: c.progress, start: c.start, unpaid: c.unpaid ?? 0, spent: c.spent ?? 0, stalled: c.stalled ?? 0,
+      concededAny: (c.conceded?.length ?? 0) > 0, patronMult: CAMP.PATRON_MULT, promiseWeeks: CAMP.PROMISE_WEEKS };
+    if (n === me) {
+      try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, p: o.p, q: o.q, S: o.S }); } catch { /* odds need the politics tables */ }
+      try { out.cost = weeklyCost(w, gather({ world: w, tables: sim.tables }), n); } catch { /* inputs not ready */ }
+      try { out.opp = opponents(sim, n, c); } catch { /* laws tables absent */ }
+    }
+    return out;
+  });
+}
+
 export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const w = sim.world, t = sim.tables;
   const { nStates: nS, nNations: nN, nGoods: nG } = w.dims;
@@ -162,9 +234,9 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const B = w.buildings, nB = B.length;
   const bCap = f64(nB), bBuilt = f64(nB), bRun = f64(nB), bCash = f64(nB), bProfit = f64(nB), bMade = f64(nB),
     bSold = f64(nB), bHeld = f64(nB), bShort = new Int8Array(nB);
-  const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB),
+  const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB), bOutM = f64(nB), bStrike = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
-    bUpkeep = f64(nB), bDecay = f64(nB);
+    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB);
   const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
   const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
@@ -174,9 +246,11 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bProfit[i] = b.acct.profit; bMade[i] = b.acct.made; bSold[i] = b.acct.sold; bShort[i] = b.short ? 1 : 0;
     let h = 0; for (const q of Object.values(b.held)) h += q; bHeld[i] = h;
     bVintage[i] = b.vintage ?? -1; bArrears[i] = b.arrearsWeek ?? 0; bMissed[i] = b.missedMonths ?? 0;
+    bOutM[i] = HOOKS.outMult(w, b.state, i);   // night 3: politics output multiplier (unrest, strikes, laws, events)
+    bStrike[i] = (w.politics?.strikes ?? []).some((x) => x.state === b.state && x.until > w.week) && bOutM[i] === 0 ? 1 : 0;
     bMothballed[i] = b.mothballed ? 1 : 0; bClosed[i] = b.closed ? 1 : 0; bDebt[i] = debtOf.get(i) ?? 0;
     bRevenue[i] = b.acct.revenue ?? 0; bWages[i] = b.acct.wages ?? 0; bInputs[i] = b.acct.inputs ?? 0;
-    bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0;
+    bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0; bUpkFill[i] = b.upkeepFill ?? 1;
     if (p10 && !b.plot && Array.isArray(b.emp)) {
       const n = staffNumbers(w, t, b), sg = signals(w, t, i);
       bWage[i] = b.wage; bEmp[i] = n.E; bNeed[i] = n.need; bMargin[i] = sg.m; bReserve[i] = sg.res;
@@ -184,6 +258,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   }
   const m = w.markets, sv = w.services;
   const arrays = {
+    ...(m.base ? { goodsLocalBase: f(m.base) } : {}),
     price: f(m.price), lastPrice: f(m.lastPrice), band: Int8Array.from(m.band), supply: f(m.supply), demand: f(m.demand),
     fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
     sPrice: f(sv.price), sLastPrice: f(sv.lastPrice), sBase: f(sv.base), sBand: Int8Array.from(sv.band),
@@ -192,7 +267,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
     bCap, bBuilt, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
-    bVintage, bArrears, bMissed, bMothballed, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay,
+    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   // P1-2: C axis
@@ -228,12 +303,50 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     if (w.central) arrays.lendGrowth = perNation(nN, (n) => lendGrowth(w, n));
     arrays.bankRate = perNation(nN, (n) => bankRateOf(w, n));
   }
+  // national price level (bible s.6.1, s.9.5 "price level since 1836"): capital price x national wanted over base x wanted,
+  // goods only (services and freight out); 1 = normal 1836 prices. Same rule as ui/screens/market.js priceLevel.
+  {
+    const M = w.markets, nG = w.dims.nGoods, svcG = new Set(listServices(t).map((r) => r.good).filter((g) => g >= 0));
+    const lvl = new Float64Array(nN).fill(NaN), want = new Float64Array(nG);
+    for (let n = 0; n < nN; n++) {
+      const cs = t.states.index?.get(t.nations.rows[n]?.capital);
+      if (cs === undefined || !M.base) continue;
+      want.fill(0);
+      for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) for (let g = 0; g < nG; g++) want[g] += M.demand[s * nG + g];
+      let a = 0, b = 0;
+      for (let g = 0; g < nG; g++) {
+        if (svcG.has(g) || !(want[g] > 0)) continue;
+        const i = cs * nG + g, base = M.base[i];
+        if (!(base > 0) || !(M.price[i] > 0)) continue;
+        a += M.price[i] * want[g]; b += base * want[g];
+      }
+      if (b > 0) lvl[n] = a / b;
+    }
+    arrays.priceLevel = lvl;
+  }
+  // Debt tab (night 3): the default spell (1 while in it; no bond sells, spending capped at revenue), its first week, and the
+  // hard credit limit (bonds.limitOf), per nation; absent on worlds without the bond book
+  if (w.nations?.spell?.length === w.dims.nNations) {
+    const nN = w.dims.nNations, sp = f64(nN), sw = f64(nN), lim = f64(nN);
+    for (let n = 0; n < nN; n++) { sp[n] = w.nations.spell[n]; sw[n] = w.nations.spellWeek?.[n] ?? -1; lim[n] = limitOf(w, n); }
+    arrays.spell = sp; arrays.spellWeek = sw; arrays.creditLimit = lim;
+  }
+  // Overseas screen (bible s.8.1 "purse of bullion with ▲▼"): each region's purse (world gold units, not par-scaled),
+  // so the history ring can give the change; absent on maps without overseas regions
+  if (w.continent?.overseas?.purse?.length) arrays.osPurse = copy(w.continent.overseas.purse);
+  if (w.continent?.overseas?.price?.length) arrays.osPrice = copy(w.continent.overseas.price);   // region x good, gold (history: price charts)
   const cb = w.central;
   if (cb) {
     arrays.cbOn = Uint8Array.from(cb.on); arrays.rateTarget = copy(cb.rateTarget); arrays.limitFactor = copy(cb.limitFactor);
     arrays.ownersShare = copy(cb.ownersShare); arrays.lolrLent = copy(cb.lent); arrays.cbGold = copy(cb.gold);
     arrays.card = Int8Array.from(cb.card);
-    put(arrays, 'rateRule', copy(cb.rateRule));   // owed by P3 (s.14): absent until stored
+    // s.14 "rule of thumb": the rate the bank desk would aim for this month (the AI target from the credit climate),
+    // the same rule centralbank.weekly applies when the player has not set the rate by hand
+    arrays.rateRule = cb.rateRule ? copy(cb.rateRule) : Float64Array.from({ length: w.dims.nNations }, (_, n) => {
+      const un = w.labour ? people.unemployment(w, n) : null;
+      const clim = climate({ lendGrowth: lendGrowth(w, n), unemployment: un, conf: w.banks?.conf?.[n] ?? 60 });
+      return Math.min(CBK.RATE_MAX, Math.max(CBK.RATE_MIN, aiRateTarget(cb.rate[n], CBK.RATE_START, clim)));
+    });
   }
   const N = w.nations;
   put(arrays, 'debt', copy(N.debt)); put(arrays, 'revenueYear', copy(N.revenueYear)); put(arrays, 'outputYear', copy(N.outputYear));
@@ -252,10 +365,12 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     arrays,
     cont: { contRate: w.continent?.rate ?? null, crisisCount: w.continent?.crisis?.count ?? 0,
       over: w.progress?.over ? { ...w.progress.over } : null, verdictFinal: w.verdict?.final ?? 0,
-      endLine: w.verdict?.endLine ?? '', setup: w.setup ? { ...w.setup } : null },
+      endLine: w.verdict?.endLine ?? '', setup: w.setup ? { ...w.setup } : null,
+      aiOn: w.ai ? 1 : 0 },   // night 3: rival AI is running (the tutorial's Phase 7 need; reasons of kind 'ai' are empty at week 0 and after a load)
     alerts,
     reasons,
     timing,
+    campaign: campaignSnap(sim, me),
     trade: tradeSnapshot(sim),
     finance: financeSnapshot(sim),
   };
@@ -275,8 +390,22 @@ function reserved(arrays, sim) {
     // P10 (owner Q1): workers on a family plot are at work, not jobless (core/labour/market.js joblessOf)
     const a = f64(H.employed.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, L.supply[i] - H.employed[i] - (H.onPlot ? H.onPlot[i] : 0)); arrays.pJobless = a;
   }
+  if (H?.labour) {   // bible s.12 "Leaving the land": staff in Land buildings (farms, plantations, timber, fish) + family plots, ÷ labour force, per nation
+    const nN = w.dims.nNations, farm = f64(nN), all = f64(nN), land = new Set();
+    for (const r of t.buildings?.rows ?? []) if (/^Land\b/.test(r.group ?? '')) land.add(r.id);
+    for (let s = 0; s < nS; s++) { const n = w.states.nation[s]; if (n >= 0) { all[n] += Math.max(0, H.labour[s]); farm[n] += H.onPlotS?.[s] ?? 0; } }
+    for (const b of w.buildings) {
+      if (b.plot || b.closed || !land.has(b.type) || !Array.isArray(b.emp)) continue;
+      const n = w.states.nation[b.state];
+      if (n >= 0) for (const e of b.emp) farm[n] += e;
+    }
+    const a = f64(nN);
+    for (let n = 0; n < nN; n++) a[n] = all[n] > 0 ? farm[n] / all[n] : NaN;
+    arrays.farmShare = a;
+  }
   put(arrays, 'pOnPlot', copy(H?.onPlot));     // P10 s.8: su of each group on the state's family plot
   put(arrays, 'onPlot', copy(H?.onPlotS));     // P10 s.8: Σ per state (shown beside jobless)
+  put(arrays, 'pFed', copy(H?.foodFill));      // night 3, bible s.12 'share of needs met': staple needs met (plot food + bought ÷ ration)
   put(arrays, 'pWl', copy(H?.wl));             // P10 s.7: living-standard level 0..99 per group
   put(arrays, 'pWage', copy(L?.wage));
   if (L?.wage && H?.cpi) {
@@ -314,9 +443,51 @@ function reserved(arrays, sim) {
       migIn[s] = month[o + COL.IN] + month[o + COL.IMMIG] + month[o + COL.RET]; migOut[s] = month[o + COL.OUT] + month[o + COL.EMIG];
     }
     Object.assign(arrays, { births, deaths, migIn, migOut });
+    // night 3: 1 where the state has used its yearly move-out cap (core/pop/migration.js run), so a 0 in Out / mo says why
+    const ring = P.outRing;
+    if (ring?.length === nS * 12) {
+      const capped = new Uint8Array(nS);
+      for (let s = 0; s < nS; s++) {
+        let y = 0;
+        for (let m = 0; m < 12; m++) y += ring[s * 12 + m];
+        const N = popStateN(w, s);
+        capped[s] = N > 0 && y >= POP_P.OUT_YEAR * N * 0.98 ? 1 : 0;
+      }
+      arrays.outCapped = capped;
+    }
   }
-  if (P) { const a = f64(nS); for (let s = 0; s < nS; s++) a[s] = people.cityShare(w, s); arrays.cityShare = a; }
+  if (P) { const a = f64(nS); for (let s = 0; s < nS; s++) a[s] = cityPeople(w, t, s); arrays.cityShare = a; }   // the town rule of core/pop/city.js (people.cityShare counts rent payers)
   put(arrays, 'housing', copy(P?.places));
+  // night 3 (bible s.13 age bands, slum share): per state, people (thousands) aged child / work / old, and slum dwellers
+  if (P?.n && P?.slum) {
+    const nPp = t.professions?.rows?.length ?? 0;
+    if (nPp && P.n.length === nS * nPp * 3) {
+      const ages = f64(nS * 3), slum = f64(nS);
+      for (let s = 0; s < nS; s++) for (let p = 0; p < nPp; p++) {
+        const g = s * nPp + p;
+        for (let a = 0; a < 3; a++) ages[s * 3 + a] += P.n[g * 3 + a];
+        slum[s] += P.slum[g];
+      }
+      Object.assign(arrays, { ageS: ages, slumS: slum });
+    }
+  }
+  // night 3 (bible s.13 famine status): core's own famine state (pop/vital.js famineWeek, per state x profession), so the
+  // screen does not keep a second count: famineS = share of the state's people in groups in famine; famCntS = the longest
+  // run (weeks under 80% fed) of a group not yet in famine
+  if (P?.famine && P?.famCnt && w.households?.heads?.length === P.famine.length) {
+    const hh = w.households.heads, nPp = hh.length / nS, fs = f64(nS), fc = f64(nS);
+    for (let s = 0; s < nS; s++) {
+      let h = 0, f = 0, c = 0;
+      for (let p = 0; p < nPp; p++) {
+        const g = s * nPp + p, x = hh[g];
+        if (!(x > 0)) continue;
+        h += x;
+        if (P.famine[g]) f += x; else if (P.famCnt[g] > c) c = P.famCnt[g];
+      }
+      fs[s] = h > 0 ? f / h : 0; fc[s] = c;
+    }
+    Object.assign(arrays, { famineS: fs, famCntS: fc });
+  }
   if (P) {   // rent = the lodging service price
     const k = listServices(t).findIndex((r) => r.id === 'lodging'), nK = listServices(t).length;
     if (k >= 0) { const a = f64(nS); for (let s = 0; s < nS; s++) a[s] = w.services.price[s * nK + k]; arrays.rent = a; }
@@ -325,13 +496,41 @@ function reserved(arrays, sim) {
   const F = w.flows;
   put(arrays, 'taxWeek', copy(F.taxWeek)); put(arrays, 'spendWeek', copy(F.spendWeek));
   put(arrays, 'works', w.fiscal?.works ? Uint8Array.from(w.fiscal.works) : undefined);
+  // Budget controls: which taxes are on, their rates (n x 5, TAX_IDS order), spending levels (n x 11, LINE_IDS order),
+  // the level cap by law and the forced-budget flag (n)
+  if (w.fiscal) {
+    const Fi = w.fiscal, nN = w.dims.nNations;
+    put(arrays, 'taxOn', Fi.on ? Uint8Array.from(Fi.on) : undefined);
+    // night 3: which taxes may be switched on (their technology known; set_tax_on rejects 'locked' otherwise)
+    if (Fi.on) { const o = new Uint8Array(nN * 5); for (let n = 0; n < nN; n++) for (let k = 0; k < 5; k++) o[n * 5 + k] = taxOpen(w, t, n, k) ? 1 : 0; arrays.taxOpen = o; }
+    put(arrays, 'taxRate', copy(Fi.rate)); put(arrays, 'spendLevel', copy(Fi.level));
+    // night 3 (bible s.9.1 "a timer shows when the next change is allowed"): taxQ[n * nT + t] = 1 when the tax was changed
+    // this quarter (set_tax / set_tax_on reject 'quarter'), and the weeks until the next quarter opens
+    if (Fi.lastQ) {
+      const nT = Fi.lastQ.length / nN, q = quarterOf(w, w.week + 1), a = new Uint8Array(Fi.lastQ.length);
+      for (let i = 0; i < a.length; i++) a[i] = Fi.lastQ[i] === q ? 1 : 0;
+      arrays.taxQ = a;
+      let k = 1; while (k < 20 && quarterOf(w, w.week + 1 + k) === q) k++;
+      arrays.taxQWeeks = f64(nN).fill(k);   // the same for every nation (one calendar)
+      if (w.ai) arrays.autoBudget = w.ai.autoBudget ? Uint8Array.from(w.ai.autoBudget) : new Uint8Array(nN);   // bible s.9.1 set_auto_budget
+      void nT;
+    }
+    if (Fi.band) put(arrays, 'taxBand', copy(Fi.band));
+    if (Fi.pace) put(arrays, 'repayPace', copy(Fi.pace));   // bible s.9.2 repayment pace (set_repay)
+    const cap = f64(nN), forced = new Uint8Array(nN);
+    for (let n = 0; n < nN; n++) { try { cap[n] = capOf(w, n); } catch { cap[n] = NaN; } forced[n] = Fi.forced?.[n] ? 1 : 0; }
+    if (Fi.uOverride) { const u = f64(nN); for (let n = 0; n < nN; n++) { try { u[n] = unempNation(w, n); } catch { u[n] = NaN; } } arrays.joblessRate = u; }   // bible s.2 top bar jobless %
+    arrays.spendCap = cap; arrays.forcedBudget = forced;
+  }
   if (F.spendWeek) {
     const nN = w.dims.nNations, nL = F.spendWeek.length / nN, k = LINE_IDS.indexOf('works');
     if (nL === LINE_IDS.length) { const a = f64(nN); for (let n = 0; n < nN; n++) a[n] = F.spendWeek[n * nL + k]; arrays.worksWeek = a; }
   }
   const pol = w.politics;
-  put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
+  put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
+  put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
   put(arrays, 'unrest', copy(pol?.unrest)); put(arrays, 'relations', copy(w.diplo?.rel));
+  if (pol?.lockUntil) { const a = f64(pol.lockUntil.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, pol.lockUntil[i] - w.week); arrays.lawLock = a; }   // bible s.10: weeks a changed law stays locked
   // P6
   const R = w.research;
   put(arrays, 'rpWeek', copy(R?.rate));
@@ -443,11 +642,14 @@ export function monthOf(sim, me = 0) {
   if (w.fin && w.banks) for (let n = 0; n < nN; n++) banks.push(healthOf(w, n));
   const bonds = (w.credit?.bonds ?? []).filter((b) => b.issuer === me || (b.holderType === 'bank' && b.holder === me))
     .map((b) => ({ id: b.id, issuer: b.issuer, kind: b.kind, face: b.face, rate: b.rate, start: b.start, term: b.term,
-      holderType: b.holderType, holder: b.holder }));
+      holderType: b.holderType, holder: b.holder, purpose: b.purpose ?? null }));
   const sites = (w.sites ?? []).filter((s) => !s.done && !s.abandoned).map((s) => ({
     id: s.id, type: s.type, state: s.state, nation: s.nation, size: s.size,
     frac: s.crewWeeks > 0 ? s.workDone / s.crewWeeks : 1, weeks: s.weeks, age: s.age, stall: s.stall, stuck: s.stuck ?? 0,
-    priority: s.priority ?? 0, want: { ...(s.want ?? {}) } }));
+    priority: s.priority ?? 0, want: { ...(s.want ?? {}) },
+    // night 3: a state works site (paid from the treasury's works funding), so an idle one can say why
+    pub: s.ownerType === HOLDER.TREASURY && s.purpose === 'state' ? 1 : 0,
+    crew: w.labour ? siteFill(w, sim.tables, s.state) : 1 }));   // share of building crews the state's labour market fills
   // P10 owner rule 1: each building type's best expected return against the hurdle for our nation (investment.candidates)
   const types = typeReturns(w, sim.tables, me);
   return { banks, bonds, sites, spread: spreadOf(sim), invest: { held: (w.invest?.held ?? []).map((h) => (h ? { ...h, why: h.why ?? null } : null)), types } };
@@ -465,7 +667,7 @@ export function createListWatch() {
         buildings: w.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: b.method })),
         exceptions: w.trade?.exceptions ?? [],
         overrides: w.trade?.overrides ?? [],
-        cards: w.events?.cards ?? [],
+        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3
       };
       let out = null;
       for (const k of Object.keys(now)) {

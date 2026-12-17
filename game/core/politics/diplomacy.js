@@ -107,10 +107,22 @@ export function aiAccepts(ctx, b, a, kind) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), nN = world.dims.nNations;
   if (world.diplo.rel[b * nN + a] < DIPLO.THRESH[kind]) return false;
   if (!info) return true;
+  return answerScore(world, tables, b).score >= 0;
+}
+
+/**
+ * answerScore(world, tables, b) -> { score, parts[NG] }: nation b's answer to any agreement once relations pass the line
+ * (s.10.3): each group's clout x (its stance on Free trade - its stance on b's tariff law); accept iff score >= 0.
+ * Read-only; the Diplomacy card shows it (bible s.15 "each answer's score"). null without the laws table.
+ */
+export function answerScore(world, tables, b) {
+  const P = world.politics, info = lawInfo(tables);
+  if (!info || !P) return null;
   const free = lawRow(info, L.TARIFF, 0), own = lawRow(info, L.TARIFF, P.law[b * NLG + L.TARIFF]);
+  const parts = new Array(NG).fill(0);
   let t = 0;
-  for (let g = 0; g < NG; g++) t += P.clout[b * NG + g] * (stance(world, tables, b, g, free) - stance(world, tables, b, g, own));
-  return t >= 0;
+  for (let g = 0; g < NG; g++) { parts[g] = P.clout[b * NG + g] * (stance(world, tables, b, g, free) - stance(world, tables, b, g, own)); t += parts[g]; }
+  return { score: t, parts, freeTrade: own === free };
 }
 
 /** sign(ctx, a, b, kind): a proposed, b accepted. */

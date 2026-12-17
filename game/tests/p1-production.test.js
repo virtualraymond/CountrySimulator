@@ -211,7 +211,7 @@ test('postSells: output into held stock and flows; offer = new output + offer-ba
   assert.ok([...book.sId.subarray(0, book.nSell)].every((x) => world.buildings[x].state === 0));
 });
 
-test('inputs: orders, bids, fill recorded by noteBuy, input factor cuts output, short/supplied reasons', async () => {
+test('inputs: orders, bids, fill recorded by noteBuy, ceiling price cuts output, short/supplied reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a1:mill'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('mill')];
@@ -229,22 +229,38 @@ test('inputs: orders, bids, fill recorded by noteBuy, input factor cuts output, 
   P.noteBuy(ctx, b, 0, book.bQty[e], book.bQty[e] * 0.5, 123);
   assert.equal(bd.inFill[0], 0.5); assert.equal(bd.acct.inputs, 123);
   book.reset(s, cloth, false);
+  const cell = s * world.dims.nGoods + cotton;
+  world.markets.price[cell] = world.markets.base[cell] * 1.75;
   P.postSells(ctx, book, s, cloth);
   close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
   assert.equal(reasons.length, 1);
   assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.5);
   assert.deepEqual(reasons[0].target, { type: 'good', id: 'cotton' });
-  assert.deepEqual(reasons[0].because, [{ factor: 'input_fill', value: 0.5, id: 'cotton' }]);
+  assert.deepEqual(reasons[0].because, [{ factor: 'input_price_ceiling', value: 1.75, id: 'cotton' }]);
   assert.equal(bd.short, true);
-  P.noteBuy(ctx, b, 0, 10, 10, 1);
+  const { EXPLAIN } = await import('../worker/explain/production.js');
+  const use = EXPLAIN.buse({sim: {world, tables}}, [bd.id], 'buse:' + bd.id);
+  assert.equal(use.value, bd.run * 0.5);
+  assert.deepEqual(use.links, ['price:' + tables.states.rows[s].id + ':cotton']);
+  world.markets.price[cell] = world.markets.base[cell] * 1.74999;
+  bd.inFill[0] = 0; // no physical delivery, but a quote below the ceiling
+  bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity);
   assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'supplied');
   P.postSells(ctx, book, s, cloth);
   assert.equal(reasons.length, 2, 'no repeat while supplied');
-  // Never bought: fill 1. No seller this week (no noteBuy): fill 0.
-  const P2 = (await test5());
-  const m2 = P2.world.buildings[P2.bi('t5_a1:mill')];
-  assert.equal(P.inputFactor(m2, P.recipeOf(P2.tables, m2)).factor, 1);
+});
+
+test('two ceiling prices halve throughput once, independent of fills and input cost shares', async () => {
+  const { tables, world, G } = await test5();
+  const ids = [G('cotton'), G('grain')];
+  const recipe = { inputs: ids.map(idx => ({ item:{kind:'good', idx}, perCap:1 })) };
+  const bd = {state:0, inFill:[1,1]};
+  for (const i of ids) world.markets.price[i] = 1.75 * world.markets.base[i];
+  assert.deepEqual(P.inputFactor(world,tables,bd,recipe), {factor:0.5,shortages:[0,1]});
+  bd.state = 1;
+  assert.equal(P.inputFactor(world,tables,bd,recipe).factor,1);
 });
 
 test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from goods sold, halved with a railway', async () => {
@@ -446,4 +462,18 @@ test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, kee
     assert.ok(a.made > 0 && a.wages > 0, JSON.stringify(a));
     assert.deepEqual(a, b);
   }
+});
+
+test('night 3: a two-output method (stock: meat + wool) makes both goods; the second posting reads the cached input factor as a number', async () => {
+  const { tables, world, ctx, G } = await full();
+  world.buildings.push(makeBuilding(tables, { id: 'r', type: 'stock', state: 0, capacity: 1, method: 'stock.fenced_pasture' }));
+  const bd = world.buildings.at(-1);
+  bd.run = 1;
+  P.beginWeek(ctx);
+  const book = new Book();
+  book.reset(0, G('meat'), false); P.postSells(ctx, book, 0, G('meat'));
+  const afterMeat = bd.acct.made;
+  assert.ok(afterMeat > 0, 'meat made');
+  book.reset(0, G('wool'), false); P.postSells(ctx, book, 0, G('wool'));
+  assert.ok(bd.acct.made > afterMeat, `wool made too (was NaN -> 0): ${bd.acct.made} vs ${afterMeat}`);
 });

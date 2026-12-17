@@ -9,7 +9,7 @@
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
-import { reasonText } from '../kit/reasons.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
 
 export const id = 'toasts';
 
@@ -36,7 +36,8 @@ const PICK = {
 /** kinds of later phases: any record of these kinds toasts (rival ones with Why?) */
 const KIND_PICK = { ai: ['dip', 'rival-too'], law: ['event', 'rival-too'], politics: ['event', 'me'], research: ['tech', 'me'], diplo: ['dip', 'rival-too'], verdict: ['fame', 'me'] };
 
-const nationOf = (who) => (who && (who.type === 'nation' || who.type === 'bank' || who.type === 'owners' || who.type === 'central' || who.type === 'trader') ? who.id : undefined);
+// night 3: group actors carry their nation ({ type: 'group', id, nation }); without it your own Interests' mood toasts never showed
+const nationOf = (who) => (who && (who.type === 'nation' || who.type === 'bank' || who.type === 'owners' || who.type === 'central' || who.type === 'trader') ? who.id : who?.nation ?? undefined);
 
 export function toastOf(rec, { me = 0, meId = null, name = null } = {}) {
   if (!rec) return null;
@@ -51,12 +52,22 @@ export function toastOf(rec, { me = 0, meId = null, name = null } = {}) {
   return { kind, icon: r.icon, text: r.text, rival: mine === false, ref: rec.i != null ? `reason:${rec.week}:${rec.i}` : null };
 }
 
+/** foldToasts(list) -> the week's toasts with 3+ of one key folded into the first: "… (and 8 more like it)" (pure). */
+export function foldToasts(list) {
+  const by = new Map();
+  for (const t of list) { const k = t.key ?? t.text; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const out = [];
+  for (const g of by.values()) out.push(...(g.length >= 3 ? [{ ...g[0], text: `${g[0].text} (and ${g.length - 1} more like it)` }] : g));
+  return out;
+}
+
 /** toastHtml(t) -> one toast (pure). */
 export function toastHtml(t) {
   const K = TOAST_KINDS[t.kind] ?? TOAST_KINDS.event;
   const tn = tone(K.tone, { icon: K.icon });
   return `<div class="toast ${tn.cls}" role="status">${icon(K.icon, { label: t.kind })}${icon(t.icon)}<span class="tx">${esc(t.text)}</span>`
-    + `${t.rival && t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}</div>`;
+    // bible s.0.2: a Why? trail on any toast (was rival toasts only)
+    + `${t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}</div>`;
 }
 
 const CSS = `
@@ -72,25 +83,20 @@ function injectCss() {
 
 let box = null, C = null, offs = [], queue = [];
 
-function nameFn(tables) {
-  return (type, x) => {
-    const t = { nation: 'nations', bank: 'nations', owners: 'nations', central: 'nations', trader: 'nations', state: 'states', good: 'goods', tech: 'techs', building: null }[type];
-    if (!t) return x == null ? '' : String(x);
-    const rows = tables?.[t]?.rows ?? [];
-    const r = typeof x === 'number' ? rows[x] : rows.find((y) => y.id === x);
-    return r?.name ?? String(x ?? '');
-  };
-}
+function nameFn(tables) { return reasonNamer(tables); }   // shared namer (buildings, groups, professions, laws)
 
 function take(snap) {
   if (!snap || !C) return;
   const opts = { me: C.me, meId: C.meId, name: nameFn(C.tables) };
   let n = 0;
-  (snap.reasons ?? []).forEach((rec, i) => {
-    if (n >= PER_WEEK) return;
+  // night 3: one week could raise a dozen "Traders opened a … route" toasts; three or more alike fold into one line
+  for (const t of foldToasts((snap.reasons ?? []).map((rec, i) => {
     const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, opts);
-    if (t) { queue.push(t); n++; }
-  });
+    return t && { ...t, key: `${rec.kind}.${rec.act}` };
+  }).filter(Boolean))) {
+    if (n >= PER_WEEK) break;
+    queue.push(t); n++;
+  }
   for (const a of snap.alerts ?? []) {
     if (n >= PER_WEEK) break;
     if (a.kind === 'tech' && (a.nation === C.me || a.nation === C.meId)) { queue.push({ kind: 'tech', icon: 'rp', text: `Your scholars learned ${opts.name('tech', a.tech)}`, rival: false }); n++; }
@@ -121,7 +127,15 @@ export function mount(target, ctx) {
     if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); }
   };
   box.addEventListener('click', click);
-  offs = [() => box?.removeEventListener('click', click), ctx.store.subscribe((snap) => take(snap))];
+  const order = (o) => {   // order status: submitted (info), accepted (good), rejected (bad); shown at once
+    queue.push({ kind: o.status === 'rejected' ? 'bad' : o.status === 'accepted' ? 'good' : 'trade', icon: o.status === 'rejected' ? 'cross' : o.status === 'accepted' ? 'check' : 'timer', text: o.text, rival: false });
+    flush();
+  };
+  const notice = (n) => {   // priority 7: watch notices (a pinned number crossed its alert; pinned / already pinned)
+    queue.push({ kind: n.tone === 'bad' ? 'bad' : n.tone === 'good' ? 'good' : 'trade', icon: n.icon ?? 'info', text: n.text, rival: false });
+    flush();
+  };
+  offs = [() => box?.removeEventListener('click', click), ctx.store.subscribe((snap) => take(snap)), ctx.bus.on('order', order), ctx.bus.on('notice', notice)];
 }
 
 export function update() { flush(); }

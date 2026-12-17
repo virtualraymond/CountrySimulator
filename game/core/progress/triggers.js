@@ -11,12 +11,19 @@ import { PHASE, BANKING } from '../finance/banks.js';
 import { CARD, tools } from '../finance/centralbank.js';
 import { STANDARD } from '../finance/currency.js';
 import * as bonds from '../finance/bonds.js';
+import { FISCAL, LINE, N_LINE } from '../fiscal/consts.js';
 
 export const RATE_WEEKS = 26;            // a rate choice holds 26 weeks, then the desk takes it back (D19, P)
 export const RATE_MAX = 0.10, RATE_MIN = 0.02;
 export const DEFAULT_COOLDOWN = Object.freeze({ state: 104, nation: 156 });
 /** P5 tools the batch-1 cards offer once P5 lands (boom levy, works programme, relief). False until then. */
-export const P5_TOOLS = { boomLevy: false, works: false, relief: false };
+export const P5_TOOLS = { boomLevy: false, works: true, relief: true };   // 17 Dec 2026: P5 budget is built (set_works, set_spending relief); no boom levy tool yet
+/** M06 B: the works programme can start (budget on, not already running, no forced budget). */
+const worksOpen = (ctx, n) => P5_TOOLS.works && !!ctx.world.fiscal && !ctx.world.fiscal.works[n] && !ctx.world.fiscal.forced[n];
+/** M06 C: poor relief can rise (budget on, below the Public spending cap, no forced budget). */
+const reliefCap = (ctx, n) => FISCAL.CAP[ctx.world.nations.publicSpending?.[n]] ?? FISCAL.CAP[0];
+const reliefOpen = (ctx, n) => P5_TOOLS.relief && !!ctx.world.fiscal && !ctx.world.fiscal.forced[n]
+  && ctx.world.fiscal.level[n * N_LINE + LINE.RELIEF] < reliefCap(ctx, n) - 1e-9;
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
 const fin = (world) => !!(world.banks && world.central);
@@ -96,11 +103,11 @@ export const REGISTRY = {
     because: (ctx, n) => [{ factor: 'phase', value: ctx.world.banks?.phase?.[n] ?? null }, { factor: 'unemp', value: ctx.world.progress.feed.unemp[n] }],
     end: (ctx, n) => !(fin(ctx.world) && ctx.world.banks.phase[n] === PHASE.DEPRESSION) && ctx.world.progress.feed.unemp[n] < 0.055,
     endWeeks: 13,
-    gazetteAlone: true,                  // until P5: only A -> the Gazette, not counted in the cap
+    gazetteAlone: true,                  // only A open (no budget, or works on and relief at the cap): the Gazette, not counted in the cap
     choices: [
       { id: 'A', apply() {} },
-      { id: 'B', needs: () => P5_TOOLS.works, apply() {} },
-      { id: 'C', needs: () => P5_TOOLS.relief, apply() {} },
+      { id: 'B', needs: worksOpen, apply: (ctx, n) => issue(ctx, n, 'set_works', { on: true }) },
+      { id: 'C', needs: reliefOpen, apply: (ctx, n) => issue(ctx, n, 'set_spending', { line: 'relief', level: reliefCap(ctx, n) }) },
     ],
   },
   M07: {

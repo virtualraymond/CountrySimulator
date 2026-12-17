@@ -29,7 +29,7 @@ function answer(env, args, id) {
   const a = idx(t, 'nations', args[0]), b = idx(t, 'nations', args[1]), kind = String(args[2] ?? 'treaty');
   if (!KINDS.includes(kind)) throw new Error(`explain answer: unknown agreement "${kind}" (${KINDS.join(', ')})`);
   const nN = w.dims.nNations, rel = w.diplo.rel[b * nN + a], bar = DIPLO.THRESH[kind];
-  const lines = [info('rel', `Relations of ${nid(t, b)} toward ${nid(t, a)} (needs ${bar} or more)`, 'diplomacy', rel, { unit: 'qty', link: `relations:${nid(t, b)}:${nid(t, a)}` })];
+  const lines = [info('rel', `Relations of ${t.nations.rows[b]?.name ?? nid(t, b)} toward ${t.nations.rows[a]?.name ?? nid(t, a)} (needs ${bar} or more)`, 'diplomacy', rel, { unit: 'qty', link: `relations:${nid(t, b)}:${nid(t, a)}` })];
   const infoL = lawInfo(t);
   let sum = 0;
   if (infoL) {
@@ -43,7 +43,7 @@ function answer(env, args, id) {
   }
   const yes = aiAccepts({ world: w, tables: t }, b, a, kind);
   const human = w.setup?.player === b;
-  return { id, title: `Answer of ${nid(t, b)} to a ${kind} from ${nid(t, a)}`, icon: 'scroll', unit: 'word', value: yes ? 'yes' : 'no', sum: false, lines,
+  return { id, title: `Answer of ${t.nations.rows[b]?.name ?? nid(t, b)} to a ${kind} from ${t.nations.rows[a]?.name ?? nid(t, a)}`, icon: 'scroll', unit: 'word', value: yes ? 'yes' : 'no', sum: false, lines,
     hint: human ? 'You answer this on a card; the lines show what an AI government in your place would weigh.' : 'An AI government answers at once by these two tests.',
     links: [`relations:${nid(t, b)}:${nid(t, a)}`] };
 }
@@ -60,13 +60,13 @@ function gap(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = idx(t, 'nations', args[0]);
   if (!w.verdict || !w.progress) throw new Error('explain: the Verdict (P6) is off in this game');
   const V = w.verdict, nN = w.dims.nNations, r = rivalOf(V, n, nN);
-  if (r < 0) return { id, title: `Gap: ${nid(t, n)}`, icon: 'laurel', unit: 'qty', value: 0, sum: false, lines: [], hint: 'No other nation to compare.' };
+  if (r < 0) return { id, title: `Gap: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'laurel', unit: 'qty', value: 0, sum: false, lines: [], hint: 'No other nation to compare.' };
   const value = V.total[n] - V.total[r];
   const parts = MEASURES.map((k) => line(k, `${MEASURE_LABEL[k]}: ${Math.round(V[k][n])} against ${Math.round(V[k][r])} x ${Math.round(WEIGHTS[k] * 100)}%`,
     MEASURE_ICON[k], WEIGHTS[k] * (V[k][n] - V[k][r]), { link: `verdict:${nid(t, n)}:${k}` }));
   const lines = ledger(value, parts, { key: 'cap', label: 'Early-end cap on either total', icon: 'lock' });
   const lead = V.total[n] >= V.total[r];
-  return { id, title: `${lead ? 'Lead over' : 'Gap to'} ${nid(t, r)}: ${nid(t, n)}`, icon: 'laurel', unit: 'qty', value, sum: true, lines,
+  return { id, title: `${lead ? 'Lead over' : 'Gap to'} ${t.nations.rows[r]?.name ?? nid(t, r)}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'laurel', unit: 'qty', value, sum: true, lines,
     hint: V.rec?.some?.((x) => x) ? 'Verdict points; scored at year ends.' : 'The first score comes at the end of the first year.',
     links: [`verdict:${nid(t, n)}:total`, `verdict:${nid(t, r)}:total`] };
 }

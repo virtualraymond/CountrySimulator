@@ -14,6 +14,8 @@ export default {
       card: (c) => (nationVal(c, 'lendGrowth') === undefined ? 'Lending growth is not stored yet (owed): press Next.' : `Wait until lending grows less than 12% a year (now ${live(nationVal(c, 'lendGrowth'), 'pct')}).`) },
     { id: 'pin', tick: on('pin', (p) => p.explainId === 'bond:cascoren'), card: 'Pin the bond rate of Cascoren: bank rate plus the named parts of the premium.' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2), card: 'Follow one of its links.' },
+    // night 3, bible s.20: every chapter ends with a Why? trail (Next skips it)
+    { id: 'whytrail', next: true, tick: on('why'), card: 'Last, the Why? trail. Press Why? on the treasury or credit alert and follow it back to the bond, the bank rate or the deficit behind it.' },
   ],
   success: { check: () => true, table: [
     { label: 'Bank rate', icon: 'bank', unit: 'pct', value: (c) => nationVal(c, 'bankRate') },

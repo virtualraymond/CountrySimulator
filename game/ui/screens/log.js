@@ -10,7 +10,7 @@ import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
 import { table } from '../kit/table.js';
-import { reasonText } from '../kit/reasons.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
 
 export const id = 'log';
 
@@ -19,17 +19,14 @@ const SEV_TONE = { red: 'neg', amber: 'warn', blue: 'info' };
 
 export const weekText = (w, startYear) => (Number.isFinite(w) ? `wk ${(w % 52) + 1} ${startYear + Math.floor(w / 52)}` : '—');
 
-const actorNation = (who) => (who && ['nation', 'bank', 'owners', 'central', 'trader'].includes(who.type) ? who.id : undefined);
+const actorNation = (who) => (who && ['nation', 'bank', 'owners', 'central', 'trader'].includes(who.type) ? who.id : who?.nation ?? undefined);   // night 3: group actors carry their nation
 
-function nameFn(tables) {
-  return (type, x) => {
-    const t = { nation: 'nations', bank: 'nations', owners: 'nations', central: 'nations', trader: 'nations', state: 'states', good: 'goods', tech: 'techs', group: 'interest_groups' }[type];
-    if (!t) return x == null ? '' : String(x);
-    const rows = tables?.[t]?.rows ?? [];
-    const r = typeof x === 'number' ? rows[x] : rows.find((y) => y.id === x);
-    return r?.name ?? String(x ?? '');
-  };
-}
+/** kindWord(kind) -> the word a player reads for a reason kind. 'default' is the building lifecycle (missed payments,
+ * bankruptcy, mothballing, scrapping), which read as a debt default next to 'bond' (night 3). */
+export const KIND_WORDS = Object.freeze({ default: 'closures', ai: 'AI decisions', produce: 'production', ration: 'rationing' });
+export const kindWord = (k) => KIND_WORDS[k] ?? k;
+
+function nameFn(tables) { return reasonNamer(tables); }   // shared namer (buildings, groups, professions, laws)
 
 /** logRows(...) -> [{ week, kind, icon, text, tone, ref, src: 'reason' | 'alert' }], newest first. */
 export function logRows(reasons = [], alerts = [], { filter = 'all', mineOnly = false, me = 0, meId = null, name = null } = {}) {
@@ -39,6 +36,7 @@ export function logRows(reasons = [], alerts = [], { filter = 'all', mineOnly = 
       if (filter !== 'all' && r.kind !== filter) continue;
       const n = actorNation(r.actor);
       if (mineOnly && !(n === me || (meId != null && n === meId))) continue;
+      if (r.kind === 'ai' && n === 'unclaimed') continue;   // night 3: the unorganised land's treasury bands are not decisions (as the Gazette)
       const t = reasonText(r, { name });
       rows.push({ week: r.week, kind: r.kind, act: r.act, icon: t.icon, text: t.text, tone: t.tone, ref: r.i != null ? `reason:${r.week}:${r.i}` : null, src: 'reason', order: r.week * 1e5 + (r.i ?? 0) });
     }
@@ -56,7 +54,7 @@ export function logRows(reasons = [], alerts = [], { filter = 'all', mineOnly = 
 function toneCell(r) {
   const ic = TONE_ICON[r.tone] ?? null;
   const t = tone(r.tone ?? 'neutral', { icon: ic });
-  return `<span class="chip ${t.cls}">${ic ? icon(ic) : ''}${esc(r.src === 'alert' ? 'note' : r.kind)}</span>`;
+  return `<span class="chip ${t.cls}">${ic ? icon(ic) : ''}${esc(r.src === 'alert' ? 'note' : kindWord(r.kind))}</span>`;
 }
 
 const CSS = `
@@ -82,7 +80,7 @@ function render() {
   const opts = ['all', 'alerts', ...kinds];
   if (sel && sel.dataset.k !== opts.join()) {
     sel.dataset.k = opts.join();
-    sel.innerHTML = opts.map((k) => `<option value="${esc(k)}"${k === filter ? ' selected' : ''}>${esc(k === 'all' ? 'everything' : k === 'alerts' ? 'notes (alerts)' : k)}</option>`).join('');
+    sel.innerHTML = opts.map((k) => `<option value="${esc(k)}"${k === filter ? ' selected' : ''}>${esc(k === 'all' ? 'everything' : k === 'alerts' ? 'notes (alerts)' : kindWord(k))}</option>`).join('');
   }
   const y0 = startYear();
   const rows = logRows(reasons, alerts, { filter, mineOnly, me: C.me, meId: C.meId, name: nameFn(C.tables) }).slice(0, 400);

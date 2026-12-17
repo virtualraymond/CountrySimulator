@@ -32,6 +32,8 @@ const needPol = (w) => { if (!w.politics) throw new Error('explain: politics (P5
 const nationOf = (t, x) => idx(t, 'nations', x);
 const nid = (t, n) => t.nations.rows[n].id;
 const sid = (t, s) => t.states.rows[s].id;
+const sname = (t, s) => t.states.rows[s].name ?? t.states.rows[s].id;   // titles: names (ids stay in links)
+const nname = (t, n) => t.nations.rows[n].name ?? t.nations.rows[n].id;
 function groupOf(t, x) {
   if (/^\d+$/.test(String(x))) { const g = Number(x); if (g >= 0 && g < NG) return g; }
   const g = G.indexOf(String(x));
@@ -49,11 +51,11 @@ function voice(env, args, id) {
   let tot = 0;
   for (let s = 0; s < nS; s++) if (w.states.nation[s] === n) for (let k = 0; k < NG; k++) tot += P.weightS[s * NG + k];
   const parts = [];
-  if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sid(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
+  if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sname(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
   const v = P.clout[n * NG + g];
   const lines = ledger(v, parts, { key: 'other', label: tot > 0 ? 'Set by a scenario' : 'No political weight yet: an even share', icon: 'info' });
   const extra = [info('marginal', `Marginal below ${Math.round(CLOUT.MARGINAL * 100)}%: cannot campaign, strike or block`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
-  return { id, title: `Voice: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
+  return { id, title: `Voice: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Weight = (people × franchise + 2 × spare income) × organisation, split by leaning; recomputed at month ends.',
     links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
@@ -66,7 +68,7 @@ function mood(env, args, id) {
   const parts = PARTS.map((p, i) => line(p, PART_LABEL[p], PART_ICON[p], P.parts[k * PARTS.length + i]));
   const lines = ledger(A, parts, { key: 'clamp', label: 'Kept within −10..+10 (or set by a scenario)', icon: 'lock' });
   const extra = [info('mood', `Mood: ${MOOD_WORD[P.mood[k]] ?? '?'} (pleased ≥ ${APPROVAL.PLEASED}, angry ≤ −${-APPROVAL.ANGRY}, defiant ≤ −${-APPROVAL.DEFIANT})`, 'ig', null, { word: true })];
-  return { id, title: `Mood: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
+  return { id, title: `Mood: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Recomputed at month ends.', links: [`voice:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
 
@@ -80,7 +82,7 @@ function wants(env, args, id) {
     const r = lawRow(li, lg, P.law[n * NLG + lg]), st = stance(w, t, n, g, r);
     if (st !== 0) lines.push(info(`lg_${LG_IDS[lg]}`, `${lawName(li, r)}: ${st > 0 ? 'for' : 'against'}`, st > 0 ? 'up' : 'down', st, { unit: 'qty' }));
   }
-  return { id, title: `Wants: ${gName(t, g)} in ${nid(t, n)}`, icon: 'ig', unit: 'word', value: row >= 0 && li ? lawName(li, row) : null, sum: false,
+  return { id, title: `Wants: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'word', value: row >= 0 && li ? lawName(li, row) : null, sum: false,
     lines: lines.slice(0, 12), links: [`mood:${nid(t, n)}:${G[g]}`] };
 }
 
@@ -89,7 +91,7 @@ function campaign(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needPol(w);
   const c = w.politics.campaign[n];
-  if (!c) return { id, title: `Campaign: ${nid(t, n)}`, icon: 'scales', unit: 'pct', value: null, sum: false, lines: [], hint: 'No campaign is running.', links: [] };
+  if (!c) return { id, title: `Campaign: ${nname(t, n)}`, icon: 'scales', unit: 'pct', value: null, sum: false, lines: [], hint: 'No campaign is running.', links: [] };
   const o = odds(w, t, n, c.lg, c.target, c);
   const pin = gather({ world: w, tables: t });
   const what = typeof c.lg === 'string' ? `Budget act: ${c.lg.slice(4)} tax` : (() => { const li = lawInfo(t); return li ? lawName(li, lawRow(li, c.lg, c.target)) : String(c.target); })();
@@ -113,8 +115,8 @@ function unrest(env, args, id) {
   if (t.nations.index.has(args[0])) {
     const n = t.nations.index.get(args[0]), v = nationUnrest(w, pin, n);
     const lines = [];
-    for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lines.push(info(`s_${sid(t, s)}`, sid(t, s), 'state', P.unrest[s], { unit: 'qty', link: `unrest:${sid(t, s)}` }));
-    return { id, title: `Unrest in ${nid(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
+    for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lines.push(info(`s_${sid(t, s)}`, sname(t, s), 'state', P.unrest[s], { unit: 'qty', link: `unrest:${sid(t, s)}` }));
+    return { id, title: `Unrest in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
       hint: 'National unrest: the states weighted by their people.', links: [] };
   }
   const s = idx(t, 'states', args[0]), bread = breadFlags(w, t, pin)[s], tp = targetParts(w, t, pin, s, bread);
@@ -125,7 +127,7 @@ function unrest(env, args, id) {
   const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'gap', label: 'Gap still closing (a fifth a week, at month ends) or direct events', icon: 'timer' });
   const extra = [info('target', 'Where unrest is heading (target now)', 'unrest', tp.T, { unit: 'qty' }),
     info('out', 'Output lost to unrest', 'gear-short', UNREST.OUT * P.unrest[s], { unit: 'pct' })];
-  return { id, title: `Unrest in ${sid(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
+  return { id, title: `Unrest in ${sname(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s }, hint: 'Strikes come at 35 (25 with angry Leagues); revolution brews above 60.',
     links: [`jobless:${sid(t, s)}`, `fed:${sid(t, s)}`] };
 }
@@ -174,7 +176,7 @@ function relations(env, args, id) {
   parts.push(line('border', 'Shared border, capital controls and the ±100 limit', 'state', target - raw));
   const lines = ledger(D.rel[i], parts.filter((p) => p.value !== 0 || p.key === 'border'), { key: 'gap', label: 'Gap still closing (1% a week, at month ends)', icon: 'timer' });
   const extra = [info('target', 'Where relations are heading (target now)', 'diplomacy', target, { unit: 'qty' }), info('target_month', 'Target set at the last month end', 'calendar', D.relTarget[i], { unit: 'qty' })];
-  return { id, title: `Relations: ${nid(t, a)} and ${nid(t, b)}`, icon: 'diplomacy', unit: 'qty', value: D.rel[i], sum: true,
+  return { id, title: `Relations: ${nname(t, a)} and ${nname(t, b)}`, icon: 'diplomacy', unit: 'qty', value: D.rel[i], sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, hint: 'Targets are recomputed at month ends.', links: [`pull:${nid(t, b)}:${nid(t, a)}`, `pull:${nid(t, a)}:${nid(t, b)}`] };
 }
 
@@ -187,14 +189,14 @@ function pull(env, args, id) {
   for (const x of w.credit?.bonds ?? []) if (x.issuer === b && x.holderType === 'bank' && x.holder === a) held += x.face;
   const debt = w.nations.debt?.[b] ?? 0;
   const bonds = 100 * 1.5 * (debt > 0 ? held / debt : 0), union = D.union[b] === a ? DIPLO.SWAY_UNION : 0;
-  return { id, title: `Pull of ${nid(t, a)} over ${nid(t, b)}`, icon: 'diplomacy', unit: 'qty', value: v, sum: false,
-    lines: [info('imports', `Share of ${nid(t, b)}'s imports bought from ${nid(t, a)} (12 months, at the last month end)`, 'trade',
+  return { id, title: `Sway of ${nname(t, a)} over ${nname(t, b)}`, icon: 'diplomacy', unit: 'qty', value: v, sum: false,
+    lines: [info('imports', `Share of ${nname(t, b)}'s imports bought from ${nname(t, a)} (12 months, at the last month end)`, 'trade',
       v < 100 ? Math.max(0, (v - bonds - union) / 100) : null, { unit: 'pct' }),
-    info('held', `${nid(t, b)} bonds held by ${nid(t, a)} banks`, 'scroll', held, { unit: 'money' }),
-      info('debt', `${nid(t, b)} debt`, 'treasury', debt, { unit: 'money' }),
-      info('union', 'Customs-union leader', 'crown', D.union[b] === a ? 'yes' : 'no', { word: true }),
+    info('held', `${nname(t, b)} bonds held by ${nname(t, a)} banks`, 'scroll', held, { unit: 'money' }),
+      info('debt', `${nname(t, b)} debt`, 'treasury', debt, { unit: 'money' }),
+      info('union', `Customs-union leader: ${D.union[b] === a ? 'yes (+' + DIPLO.SWAY_UNION + ')' : 'no'}`, 'crown', null, { word: true }),
       info('orbit', `Above ${APPROVAL.ORBIT_SWAY}: Squires, Leagues and Grange resent it`, 'warning', null, { word: true })],
-    hint: 'Pull = 100 × (share of imports from it + 1.5 × share of debt its banks hold), capped at 100; recomputed at month ends.',
+    hint: 'Sway = 100 × (share of imports from it + 1.5 × share of debt its banks hold), capped at 100; recomputed at month ends.',
     links: [`relations:${nid(t, a)}:${nid(t, b)}`] };
 }
 

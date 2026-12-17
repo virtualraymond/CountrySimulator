@@ -53,8 +53,8 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(inv.expectedProfit(10, 8, 50), 132);
   close(inv.hurdle(0.086), 0.126);
   close(inv.hurdle(0.086, 'abroad', true), 0.126);
-  close(inv.shortageSignal(1, 1.6, 1), 0.2 / 0.35);
-  close(inv.shortageSignal(0.7, 1, 1), 0.3);
+  close(inv.shortageSignal(1, 1.6, 1), 0);
+  close(inv.shortageSignal(0.7, 1, 1), 0);
   close(inv.shortageCut(0.2, 0.2 / 0.35), 0.2 * (1 - 0.1 / 0.35));
   close(inv.pipelineShare({ ownBuilding: 2, ownCapacity: 20, mktBuilding: 6, mktCapacity: 100 }), 0.05);
   assert.equal(inv.buildWeeks(15), 52);

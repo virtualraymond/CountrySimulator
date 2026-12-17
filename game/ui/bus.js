@@ -1,9 +1,10 @@
 // UI event bus (P9 s.1). The tutorial and selfcheck read it; every screen emits its own events.
 // Events: open {screen, tab}, overlay {id, good?, ref?}, select {type, id}, tip {explainId}, pin {explainId},
-// crumb {length, last}, back {}, why {ref}, whyLink {ref}, command {kind, args}, preview {kind, id}.
+// crumb {length, last}, back {}, why {ref}, whyLink {ref}, command {kind, args}, preview {kind, id},
+// order {id, kind, label, status: submitted | accepted | rejected, text, reason?} (ui/orders.js).
 // Pure (no DOM): Node-testable.
 
-export const BUS_EVENTS = Object.freeze(['open', 'overlay', 'select', 'tip', 'pin', 'crumb', 'back', 'why', 'whyLink', 'command', 'preview']);
+export const BUS_EVENTS = Object.freeze(['open', 'overlay', 'select', 'tip', 'pin', 'crumb', 'back', 'why', 'whyLink', 'command', 'preview', 'order']);
 
 export function createBus({ keep = 200 } = {}) {
   const subs = new Map();

@@ -1,0 +1,132 @@
+// Order tracking (UI). Every command the player sends gets a receiptId; the worker records whether its handler
+// accepted or rejected it and sends this week's receipts on the snapshot (snap.receipts, worker/host.js).
+// An order goes submitted -> accepted | rejected; orders whose effect comes later (a building site) say so when accepted.
+// Each change is emitted on the bus as 'order' { id, status, kind, text, reason }; the toasts show it, and a screen
+// can listen to update its own note.
+//
+//   createOrders(bus, tables)         -> { track(cmd) -> id, take(snap), pending() }
+//   orderLabel(cmd, tables)           -> short words for an order ("ban exports of Tools in Eleard")   (pure)
+//   reasonWords(code)                 -> plain words for a rejection code                              (pure)
+
+const KIND_WORDS = {
+  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction',
+  nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
+  // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
+  researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
+  concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level',
+  set_repay: 'repayment pace', repay_now: 'early repayment', set_stamp: 'stamp duty change', set_store_order: 'store order',
+  setBankRate: 'bank rate change', setOwnersShare: "owners' share change", setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
+  capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', proposeAgreement: 'proposal',
+  truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',
+  progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget',
+};
+
+const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? id;
+
+export function orderLabel(cmd, tables = null) {
+  const a = cmd?.args ?? {};
+  const good = a.good ? nameIn(tables, 'goods', a.good) : null;
+  const state = a.state ? nameIn(tables, 'states', a.state) : null;
+  if (cmd?.kind === 'override') {
+    if (a.cancel != null) return 'cancel an override';
+    const where = state ? ` in ${state}` : ' in the whole nation';
+    switch (a.kind) {
+      case 'export_ban': return `ban exports of ${good ?? 'ALL goods'}${where}`;
+      case 'guarantee': return `guarantee ${good ?? 'a good'} in ${state ?? 'a state'}`;
+      case 'embargo': return `embargo ${a.target ? nameIn(tables, 'nations', a.target) : 'a nation'}${good ? ` (${good})` : ' (all goods)'}`;
+      case 'close_leg': return `close leg ${a.leg}`;
+      default: return a.kind ?? 'order';
+    }
+  }
+  if (cmd?.kind === 'nudge') {
+    if (a.cancel != null) return 'stop an investment nudge';
+    if (a.kind === 'subsidy') return `subsidise ${nameIn(tables, 'buildings', a.type)} (${Math.round((a.rate ?? 0) * 100)}% of sales)`;
+    if (a.kind === 'guarantee') return `guarantee the return of ${a.buildingName ?? 'a building'}`;
+  }
+  if (cmd?.kind === 'progress_setup' && a.difficulty === undefined && a.player != null) return `take over ${nameIn(tables, 'nations', a.player) ?? 'this nation'}`;
+  if (cmd?.kind === 'issue_bond') return `issue ${Number.isFinite(a.face) ? `£${Math.round(a.face).toLocaleString('en-GB')} of ` : ''}${a.kind === 'perpetual' ? 'perpetual' : a.kind === '20y' ? '20-year' : '10-year'} bonds`;
+  if (cmd?.kind === 'set_works') return a.on ? 'start the works programme' : 'stop the works programme';
+  if (cmd?.kind === 'set_method') return `switch to ${a.methodName ?? nameIn(tables, 'methods', a.method) ?? 'another production method'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
+  if (cmd?.kind === 'set_idle') return `${a.op === 'open' ? 'reopen a level' : 'idle a level'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
+  const base = KIND_WORDS[cmd?.kind] ?? String(cmd?.kind ?? 'order').replace(/_/g, ' ');
+  const type = a.type ? nameIn(tables, 'buildings', a.type) : null;
+  return [base, type, good && `(${good})`, state && `in ${state}`].filter(Boolean).join(' ');
+}
+
+const REASONS = {
+  private_owners_choose: 'private owners choose this building\'s production method (you can switch state-owned buildings, or any under a Command Economy)',
+  changed_recently: 'this building changed production method less than 8 weeks ago',
+  method_locked: 'the production method needs a technology you do not know yet',
+  same_method: 'the building already uses that production method',
+  nothing_open: 'no level is running, so there is nothing to idle',
+  nothing_idle: 'no level is idle, so there is nothing to reopen',
+  bad_op: 'the decision was not understood',
+  closed: 'the building is closed for good',
+  not_own_building: 'the building is not in one of your states',
+  not_own: 'it is not a private building in one of your states',
+  duplicate: 'that is already in force',
+  limit: 'the limit is reached (2 subsidised types; guarantees up to 2 years of tax revenue)',
+  // night 3: the commonest core codes in words (the toast read "Reason: range.")
+  range: 'the value is outside the allowed range (the input shows the limits)',
+  quarter: 'it was already changed this quarter',
+  off: 'it is switched off',
+  tech: 'a technology rule blocks it (not yet researched, or already known)',
+  locked: 'it is locked for now (a recent change, or a technology still to research)',
+  late: 'it can only be chosen when the game starts',
+  forced: 'a crisis has fixed it for now',
+  cap: 'it is at its cap',
+  over_cap: 'it would go over its cap',
+  queue: 'the queue is full',
+  busy: 'an enactment is already running',
+  no_campaign: 'no enactment is running',
+  not_own_state: 'that state is not yours',
+  relations: 'relations with that nation are too poor',
+  window: 'that choice is only open in its window of years',
+  no_central_bank: 'you have no central bank (Banking law)',
+  no_tool: 'that tool is not open to you yet',
+  reserves: 'the vault does not hold enough metal',
+  politics: 'politics is not running in this game',
+  law: 'it is a law: start an enactment for it on the Laws board',
+};
+export const reasonWords = (code) => (code ? REASONS[code] ?? String(code).replace(/[-_]/g, ' ') : 'refused');
+
+const LATER = new Set(['state_build']);
+// night 3: what "accepted" means for orders that are not in force at once (the toast said "In force now." for all)
+const ACCEPTED_NOTE = {
+  startCampaign: ' The enactment is running: the Laws board shows its weekly odds, and you will be told when the law passes or the enactment fails.',
+  researchQueue: ' Research takes the queue in order: the Technology shows what is studied now and what waits.',
+  proposeAgreement: ' They answered this week: the Diplomacy screen shows whether it was signed or refused.',
+  truce: ' They answered this week: the Diplomacy screen shows the result.',
+  press_claim: ' The claim stands: the Diplomacy screen shows it.',
+  quarantine: ' In force from this week.',
+};
+
+export function createOrders(bus, tables = null) {
+  let n = 0;
+  const open = new Map();
+  const emit = (o, status, extra = {}) => bus?.emit('order', { id: o.id, kind: o.kind, label: o.label, status, ...extra });
+  return {
+    /** track(cmd) -> receiptId (written into cmd.args); emits 'submitted'. */
+    track(cmd) {
+      cmd.args = cmd.args ?? {};
+      const id = cmd.args.receiptId ?? `ui-${Date.now().toString(36)}-${++n}`;
+      cmd.args.receiptId = id;
+      const o = { id, kind: cmd.kind, label: orderLabel(cmd, tables) };
+      open.set(id, o);
+      if (open.size > 100) open.delete(open.keys().next().value);
+      emit(o, 'submitted', { text: `Submitted: ${o.label}. It takes effect when the next week runs.` });
+      return id;
+    },
+    /** take(snap): match this week's receipts to open orders; emits 'accepted' or 'rejected'. */
+    take(snap) {
+      for (const r of snap?.receipts ?? []) {
+        const o = open.get(r.id);
+        if (!o) continue;
+        open.delete(r.id);
+        if (r.accepted) emit(o, 'accepted', { text: `Accepted: ${o.label}.${o.kind === 'issue_bond' ? ' Offered to buyers this week: what sold is on the Debt tab (none sells in a default spell or over the credit limit).' : LATER.has(o.kind) ? ' It is in the State works queue: building starts when State works funding pays for it (Budget), and you will be told when it is done.' : ACCEPTED_NOTE[o.kind] ?? ' In force now.'}` });
+        else emit(o, 'rejected', { reason: r.reason, text: `Rejected: ${o.label}. Reason: ${reasonWords(r.reason)}.` });
+      }
+    },
+    pending: () => [...open.values()],
+  };
+}

@@ -66,6 +66,16 @@ export function available(ctx, card, choiceId) {
   return !!c && (!c.needs || !!c.needs(ctx, card.nation, card));
 }
 
+/**
+ * offeredChoices(ctx, card) -> ids of the choices the card can take now (registered, `needs` holding), or null when the
+ * event has no handler. Read-only (night 3: the card UI locks table options that core does not offer, e.g. H01 B and C).
+ */
+export function offeredChoices(ctx, card) {
+  const h = REGISTRY.get(card.event);
+  if (!h) return null;
+  return h.choices.filter((c) => { try { return !c.needs || !!c.needs(ctx, card.nation, card); } catch { return false; } }).map((c) => c.id);
+}
+
 /** defaultChoice(ctx, card) -> id of the first available choice, or null. */
 export function defaultChoice(ctx, card) {
   const h = REGISTRY.get(card.event);

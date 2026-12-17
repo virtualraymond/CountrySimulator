@@ -24,7 +24,7 @@ Already done and fixed (lead / this contract): `core/money.js` (`HOLDER`, `pay`,
    2. `production.postSells` — realise output: `made = perCap × capacity × run × inputFactor × mods.output[s,g]` (× yield), `stocks.addHeld`, `flows.made += made`; then offer `offerQty(heldBefore, made, price/base)`.
    3. `production.postBuys(.., g, false)` — inputs (tag = slot), upkeep materials (tag −1).
    4. `households.postBuys` — households of `s`; owners' pool if `s` is the nation's capital.
-   5. `clearBook` — buy ≤ sell: buyers filled, sellers pro rata to offer. buy > sell below the ceiling: sellers sell all, buyers pro rata. buy > sell **at** the ceiling (`price === base × 1.75`, exact thanks to `PRICE.SNAP`): `rationing.allocate(ctx, book, world.states.nation[s])`.
+   5. `clearBook` — buy ≤ sell: buyers filled, sellers pro rata to offer. buy > sell below the ceiling: sellers sell all, buyers pro rata. buy > sell **at** the ceiling (`price === base × 1.75`, or at an explicit policy ceiling): `rationing.allocate(ctx, book, world.states.nation[s])`.
    6. `settleBook` — money and goods (s.3, s.4).
    7. `recordMarket` — `markets.supply/demand/fill/hhFill`.
    8. `updatePrice` — `lastPrice = price`; `price = nextPrice(price, targetPrice(base, demand, supply, 0.25, 1.75, price), base)`; `markets.band`; band reason.
@@ -34,9 +34,9 @@ Already done and fixed (lead / this contract): `core/money.js` (`HOLDER`, `pay`,
 
 **Stage 5 households**: `households.afterMarket` (no-op in Phase 1).
 
-**Input factor** (markets.md s.2): `Σ costShare_i × fill_i`; `fill_i` = this week's fill if input `i` cleared earlier this week, else `building.inFill[i]` from last week (1 if never bought). This breaks cycles (coal ↔ tools ↔ steel) and covers service inputs (cleared after goods). A rationed building still pays full wages and upkeep.
+**Input factor** (16 December 2026). The local price when the first output posts determines the factor for every output of that method this week. If any recipe good or service reaches 175% of its local base, apply 0.5 once to staffed throughput. Otherwise apply 1. Inputs that clear later retain their previous quote at this point. This replaces cost-weighted fill penalties. Actual purchases, wages and upkeep still settle normally.
 
-**Prices.** Rule exactly as decided: target = base × (1 + 0.75 × (buy − sell) ÷ min(buy, sell)), clamp 0.25–1.75 × base, half-way per week; one side zero → floor or ceiling; both zero → unchanged. All trades at the posted price; the price updates after. Implementation choice (PROVISIONAL): snap to the band edge within 1% of base.
+**Prices (16 December 2026).** Each weekly clearing settles trades at the posted price, then directly quotes local base times (1 + 0.75 * (buy - sell) / min(buy, sell)), bounded to 25-175% of base. No buyers gives the floor, no sellers gives the ceiling, and no orders on either side restores base. This replaces weekly smoothing and edge snapping. Existing freight floors and legal caps still apply. Only an actual price of 175% of local base triggers the input shortage penalty. Several short inputs together still halve throughput once. A lower legal cap can ration orders without triggering that penalty.
 
 ## 3. Money flows (every one through `money.pay`; nothing else touches cash)
 
@@ -77,7 +77,7 @@ Ledger `goods` (made − used = Δstock) and `stock-owners` (`stocks.qty = Σ he
 | Module | When | Record |
 | --- | --- | --- |
 | production `plan` | run rate changes by ≥ 0.05 | `kind 'produce'`, actor `{type:'building', id}`, act `'cut'`/`'raise'`, target main output good, amount new run, because `held_weeks` |
-| production `postSells` | input factor crosses 0.95 (sets `short`) | `kind 'produce'`, act `'short'`/`'supplied'`, target worst input, amount input factor, because `input_fill` per short input |
+| production `postSells` or `postServiceSells` | first output detects a change in shortage status | `kind 'produce'`, act `'short'` or `'supplied'`, first short input as target when present, amount input factor, `input_price_ceiling` per short input |
 | production `decay` | month end, `decayMonth > 0` | `kind 'decay'`, actor building, act `'decay'`, amount capacity lost, because `idle_share`; alert `building-worn` below 40% of `built` |
 | production `settle` | owners cover a deficit | `kind 'finance'`, actor `{type:'owners', id: nation id}`, act `'cover'`, target building, amount, because `loss` |
 | clearing `updatePrice`, services | `band` changes | `kind 'price'`, actor `{type:'state', id}`, act `'ceiling'`/`'floor'`/`'normal'`, target `{type:'good'|'service', id}`, amount price, because `buy`, `sell` |
@@ -94,4 +94,4 @@ Book buyer fields: `bType/bId` (HOLDER), `bQty`, `bBid` (money per unit), `bCls`
 - Aurelith's unclaimed states (`nation: null`) make `createWorld` throw (Phase 0 limit; Phase 8).
 - Saves: `REMAP_LISTS.buildings` (pkg B); services restart from base on a tables change (`RESET_ON_REMAP`); `STATE_SHAPE_VERSION` stays 1 (no released v2 saves).
 - Golden traces were re-recorded for the shape change; every package that changes behaviour re-records with `--record` and says so.
-- PROVISIONAL numbers (tune in build): `PRICE.SNAP`, `GLUT_WEEKS`, `HH_SPEND_WEEK`, payout buffer 4 weeks, carting does not block sales, unfilled upkeep materials have no effect yet. No harvest randomness in Phase 1.
+- PROVISIONAL numbers (tune in build): `GLUT_WEEKS`, `HH_SPEND_WEEK`, payout buffer 4 weeks, carting does not block sales, unfilled upkeep materials have no effect yet. No harvest randomness in Phase 1.

@@ -8,6 +8,9 @@ import { icon } from '../kit/icons.js';
 import { chip, lockChip } from '../kit/chips.js';
 import { table } from '../kit/table.js';
 import { dateText, DASH } from '../kit/fmt.js';
+
+/** slotWords('manual-20') -> 'Slot 20'; 'auto-3' -> 'Autosave 3' (the dialogs showed the storage id). Pure. */
+export const slotWords = (slot) => { const m = /^(manual|auto)-(\d+)$/.exec(String(slot)); return m ? `${m[1] === 'auto' ? 'Autosave' : 'Slot'} ${m[2]}` : `Slot ${slot}`; };
 import { openDialog } from '../kit/dialog.js';
 import { MANUAL_SLOTS, AUTO_SLOTS, manualSlot, autoSlot, packSave, metaOf, loadFromSlot, exportSave, importSave } from '../../saves/storage.js';
 import { runningMap, saveNow, restart } from '../session.js';
@@ -20,8 +23,11 @@ export function slotRows(entries = []) {
   const by = new Map(entries.map((e) => [e.slot, e.meta]));
   const rows = [];
   for (let n = 1; n <= MANUAL_SLOTS; n++) { const s = manualSlot(n); rows.push({ slot: s, kind: 'manual', n, meta: by.get(s) ?? null }); }
-  for (let n = 1; n <= AUTO_SLOTS; n++) { const s = autoSlot(n); rows.push({ slot: s, kind: 'auto', n, meta: by.get(s) ?? null }); }
-  return rows;
+  // night 3: autosaves roll, so slot order jumbled the dates; list them newest first (empty ones last)
+  const autos = [];
+  for (let n = 1; n <= AUTO_SLOTS; n++) { const s = autoSlot(n); autos.push({ slot: s, kind: 'auto', n, meta: by.get(s) ?? null }); }
+  autos.sort((a, b) => (b.meta?.savedAt ?? -1) - (a.meta?.savedAt ?? -1) || a.n - b.n);
+  return rows.concat(autos);
 }
 
 /** latest(entries) -> the newest entry's slot (the title screen's Continue), or null. */
@@ -94,7 +100,7 @@ async function onClick(e) {
   busy = true;
   try {
     if (what === 'save') {
-      if (meta && !(await confirm('Overwrite this save?', `Slot ${slot} holds ${nationName(meta.nation)}, ${dateText(meta.date)}. Saving replaces it.`, 'Overwrite', 'warn', 'warning'))) return;
+      if (meta && !(await confirm('Overwrite this save?', `${slotWords(slot)} holds ${nationName(meta.nation)}, ${dateText(meta.date)}. Saving replaces it.`, 'Overwrite', 'warn', 'warning'))) return;
       say(chip('info', 'Saving…', { icon: 'timer' }));
       const env = await saveNow();
       const bytes = await packSave(env);
@@ -102,6 +108,9 @@ async function onClick(e) {
       say(chip('pos', `Saved in ${slot}`, { icon: 'check' }));
       await refresh();
     } else if (what === 'load') {
+      // night 3: loading replaced the running game with no word; the weeks since its last save are lost
+      const cur = ctxRef.store?.snap?.date;
+      if (cur && cur.week > 0 && !(await confirm('Load this save?', `${slotWords(slot)}: ${nationName(meta?.nation)}, ${dateText(meta?.date)}. The game you are playing (${dateText(cur)}) closes; anything since its last save is lost.`, 'Load', 'warn', 'warning'))) return;
       say(chip('info', 'Loading…', { icon: 'timer' }));
       const env = await loadFromSlot(await storage(), slot);
       await startFrom(env, meta?.map);
@@ -114,7 +123,7 @@ async function onClick(e) {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       say(chip('pos', `Exported ${f.name}`, { icon: 'check' }));
     } else if (what === 'delete') {
-      if (!(await confirm('Delete this save?', `Slot ${slot} (${nationName(meta?.nation)}, ${dateText(meta?.date)}) will be deleted for good; it cannot be undone.`, 'Delete', 'neg', 'cross'))) return;
+      if (!(await confirm('Delete this save?', `${slotWords(slot)} (${nationName(meta?.nation)}, ${dateText(meta?.date)}) will be deleted for good; it cannot be undone.`, 'Delete', 'neg', 'cross'))) return;
       await (await storage()).remove(slot);
       say(chip('info', `Deleted ${slot}`, { icon: 'info' }));
       await refresh();
@@ -140,7 +149,9 @@ async function onChange(e) {
 
 export function mount(target, ctx) {
   el = target; ctxRef = ctx;
-  el.innerHTML = `<section class="screen saves" data-screen="saves"><h2>${icon('save', { size: 20 })}Saves</h2><p class="sv-msg"></p><div class="sv-body"></div></section>`;
+  el.innerHTML = `<section class="screen saves" data-screen="saves"><h2>${icon('save', { size: 20 })}Saves</h2><p class="sv-msg"></p><div class="sv-body"></div>`
+    // night 3: the Saves panel is narrow (about 600 px at 1280) and the table ran 390 px past it; cells and buttons wrap
+    + `<style>.saves .sv-body{overflow-x:auto}.saves .sv-body td{white-space:normal}.saves .sv-body td button{margin:2px 2px 2px 0}</style></section>`;
   el.addEventListener('click', onClick);
   el.addEventListener('change', onChange);
   draw();

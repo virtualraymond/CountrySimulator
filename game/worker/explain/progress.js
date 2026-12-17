@@ -33,7 +33,7 @@ function rp(env, args, id) {
     info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' })];
   const nT = treeOf(t).nT, head = R.queue[n * (R.queue.length / w.dims.nNations)];
   const links = head >= 0 && head < nT ? [`techcost:${nid(t, n)}:${t.techs.rows[head].id}`] : [];
-  return { id, title: `Research: ${nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
+  return { id, title: `Research: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
     spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'RP a week, recomputed at month ends.', links };
 }
 
@@ -51,7 +51,7 @@ function techcost(env, args, id) {
   const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
   const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),
     info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' })];
-  return { id, title: `Cost of ${t.techs.rows[tt].name ?? t.techs.rows[tt].id}: ${nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true,
+  return { id, title: `Cost of ${t.techs.rows[tt].name ?? t.techs.rows[tt].id}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, hint: v === 0 ? 'Already known.' : 'Discounts together are capped at 70%.', links: [`rp:${nid(t, n)}`] };
 }
 
@@ -60,7 +60,25 @@ const MEASURE_LABEL = { weight: 'Weight', pros: 'Prosperity', welfare: 'Welfare'
 const MEASURE_ICON = { weight: 'scales', pros: 'trend', welfare: 'worker', knowledge: 'book', stability: 'flag', destiny: 'paths' };
 
 /** goalLabel(goal) -> words for a path goal (paths.js GOALS). */
-const goalLabel = (g) => `${g.kind}${g.id ? ` ${g.id}` : ''}${g.group ? ` ${g.group}` : ''} ≥ ${g.x}`;
+/** goalLabel(g, t) -> the goal in words (night 3: was the raw "deposits_share ≥ 0.25", "wage_g ≥ 1.6"). Mirrors
+ * goalText in ui/screens/paths.js, which the worker cannot import. */
+export function goalLabel(g, t = null) {
+  const pc = (x) => `${Math.round(x * 100)}%`, nm = (tb, id) => t?.[tb]?.rows?.find((r) => r.id === id)?.name ?? String(id).replace(/_/g, ' ');
+  switch (g.kind) {
+    case 'made_share': return `Make ${pc(g.x)} of the continent's ${nm('goods', g.good)}`;
+    case 'svc_share': return `Sell ${pc(g.x)} of the continent's ${nm('services', g.service)}`;
+    case 'foreign': return `Lend abroad ${pc(g.x)} of a year's output`;
+    case 'deposits_share': return `Hold ${pc(g.x)} of the continent's bank deposits`;
+    case 'techs': return `Own ${g.x} techs`;
+    case 'firsts': return `Be first to ${g.x} techs`;
+    case 'literacy': return `Reach ${pc(g.x)} literacy`;
+    case 'pop_ratio': return `Grow your people ${g.x} times over`;
+    case 'wage_g': return `Raise workers' real income ${g.x} times`;
+    case 'works': return `Finish ${g.x} great work${g.x === 1 ? '' : 's'}`;
+    case 'law_not': return `End ${nm('laws', g.step)} (${String(g.group).replace(/_/g, ' ')})`;
+    default: return `${String(g.kind).replace(/_/g, ' ')} ≥ ${g.x}`;
+  }
+}
 
 /** verdict:n:m -> one measure (0-100) as its weighted parts, or the total as the six weighted measures. */
 function verdict(env, args, id) {
@@ -68,7 +86,7 @@ function verdict(env, args, id) {
   needVerdict(w);
   const V = w.verdict, P = w.progress, at = (k) => V[k][n];
   const base = { id, icon: MEASURE_ICON[m] ?? 'laurel', unit: 'score', sum: true };   // whole points 0-100 (kit 'score')
-  const done = (title, value, parts, residual, extra = [], more = {}) => ({ ...base, title: `${title}: ${nid(t, n)}`, value,
+  const done = (title, value, parts, residual, extra = [], more = {}) => ({ ...base, title: `${title}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, value,
     lines: [...ledger(value, parts, residual), ...extra], extraInfo: extra.length, ...more });
   const none = { key: 'clamp', label: 'Kept within 0-100', icon: 'lock' };
   switch (m) {
@@ -102,7 +120,7 @@ function verdict(env, args, id) {
         { key: 'clamp', label: 'Kept within 0-100; an early end scores 0', icon: 'lock' });
     case 'destiny': {
       const goals = goalsOf(w, t, n), parts = [];
-      goals.forEach((g, i) => { const p = V.goal[n * 3 + i]; parts.push(line(`goal${i}`, `Goal: ${goalLabel(g)} (${Math.round(100 * p)}% done)`, 'paths', goalPoints(p))); });
+      goals.forEach((g, i) => { const p = V.goal[n * 3 + i]; parts.push(line(`goal${i}`, `Goal: ${goalLabel(g, t)} (${Math.round(100 * p)}% done)`, 'paths', goalPoints(p))); });
       parts.push(line('works', 'Great works (12.5 each, at most 2)', 'laurel', at('workPts')));
       return done('Destiny', at('destiny'), parts, { key: 'cap', label: 'Capped at 100', icon: 'lock' }, [],
         { hint: 'Each goal: 25 points when met, else 15 × the share done.', links: [] });
@@ -116,11 +134,11 @@ function standing(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needVerdict(w);
   const V = w.verdict;
-  return { id, title: `Standing: ${nid(t, n)}`, icon: 'laurel', unit: 'qty', value: V.standing[n], sum: false,
+  return { id, title: `Standing: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'laurel', unit: 'qty', value: V.standing[n], sum: false,
     lines: [info('share', 'Share of the continent\'s real output, last 5 years', 'scales', V.share[n], { unit: 'pct' }),
       info('full', 'Full standing (100) at a 20% share', 'laurel', null, { word: true })],
     spark: { field: 'standing', axis: 'N', index: n }, hint: V.standing[n] > 0 ? 'Updated at year ends.' : 'The first score comes at the end of the first year.',
-    links: [`verdict:${nid(t, n)}:weight`] };
+    links: [`verdict:${nid(t, n)}:weight`, `verdict:${nid(t, n)}:total`] };   // night 3: bible s.2 wants the six measures one click away
 }
 
 export const EXPLAIN = { rp, techcost, verdict, standing };

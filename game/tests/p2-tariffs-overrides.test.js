@@ -119,3 +119,19 @@ test('overrides: blockedBy codes, guarantee, close leg, expiry alerts', () => {
   const i = world.trade.overrides.findIndex((o) => o.kind === 'export_ban');
   cmd('na', 'override', { cancel: i }); assert.equal(ex(), null);
 });
+
+test('night 3: with politics running the player tariff is the Tariff law (setTariff rejected "law"); AI and politics-off still set it', () => {
+  const { world, alerts, cmd } = setup();
+  world.setup = { player: 0 };
+  world.politics = {};
+  cmd('na', 'setTariff', { level: 2 });
+  assert.equal(world.nations.tariffLevel[0], 1, 'the player cannot skip the campaign');
+  assert.equal(alerts.at(-1)?.code, 'law');
+  cmd('na', 'setTariff', { level: 1 });           // the level it already has: no-op, not a rejection
+  assert.equal(alerts.filter((a) => a.code === 'law').length, 1);
+  cmd('nb', 'setTariff', { level: 2 });           // an AI nation (its own campaign logic decides)
+  assert.equal(world.nations.tariffLevel[1], 2);
+  world.politics = undefined;
+  cmd('na', 'setTariff', { level: 2 });           // stage A: politics off
+  assert.equal(world.nations.tariffLevel[0], 2);
+});

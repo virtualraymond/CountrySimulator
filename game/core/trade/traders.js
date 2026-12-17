@@ -550,6 +550,65 @@ function seedRoutes(world, tables) {
 }
 
 /**
+ * seedPipeline(world, tables): the freight pipeline of the frozen start (called by createWorld's applyStartTrade, after
+ * seedRoutes; fix of the week-1 price crash: the pipeline used to be folded into traderHeld and offered for sale at once).
+ *   startFlows.waiting: goods bought at the source and waiting for freight -> route.waiting of the route seedRoutes made
+ *     for the row (one route a row: its key holds the trader's nation, fixed by the row's ends); stocks.qty[src,g] += it
+ *     (the stock-owners ledger counts route.waiting). A row whose route was not seeded (no path, a good that cannot
+ *     travel) puts its waiting in trade.held at the source instead, so no goods are lost.
+ *   startLots: one lot per row, arrive = week + weeksLeft, route = the key of its route (as routeKey writes it);
+ *     a land destination: stocks.inTransit[dst,g] += qty (ledger 'transit'); a region destination (overseas-bound):
+ *     overseas.inbound[r,g] += qty (sold to the region on arrival; skipped when the start has no overseas state).
+ *     A route that gets lots stops counting its start flow as arrivals (seedWeeks 0: the lots are its arrivals).
+ * Goods only: traders paid for waiting goods and lots in stage A, so no money moves. No rows (test maps, old starts) = no-op.
+ */
+export function seedPipeline(world, tables) {
+  const flowRows = tables.startFlows?.rows ?? [], lotRows = tables.startLots?.rows ?? [];
+  if (!flowRows.some((r) => r.waiting > 0) && !lotRows.length) return;
+  const nS = world.dims.nStates, nG = world.dims.nGoods;
+  const regionIx = new Map((tables.overseas_regions?.rows ?? []).map((r, i) => [r.id, i]));
+  const endOf = (id) => {
+    const s = tables.states.index.get(id);
+    if (s !== undefined) return s;
+    const r = regionIx.get(id);
+    return r === undefined ? null : regionEnd(r);
+  };
+  const parse = (id) => {
+    id = String(id);
+    const k = id.lastIndexOf(':'), j = id.indexOf('>');
+    if (k < 0 || j < 0 || j > k) return null;
+    const src = endOf(id.slice(0, j)), dst = endOf(id.slice(j + 1, k)), g = tables.goods.index.get(id.slice(k + 1));
+    return src == null || dst == null || g === undefined || src === dst || (isRegionEnd(src) && isRegionEnd(dst)) ? null : { src, dst, g };
+  };
+  const byKey = new Map(world.trade.routes.map((r) => [r.key, r]));
+  const { qty, inTransit } = world.stocks;
+  for (const row of flowRows) {
+    if (!(row.waiting > 0)) continue;
+    const p = parse(row.id);
+    if (!p || isRegionEnd(p.src)) continue;
+    const n = isRegionEnd(p.dst) ? world.states.nation[p.src] : world.states.nation[p.dst];
+    const route = byKey.get(routeKey(tables, n, p.src, p.dst, p.g));
+    if (route) route.waiting += row.waiting;
+    else world.trade.held[heldIndex(world, n, p.src, p.g)] += row.waiting;
+    qty[at(world, p.src, p.g)] += row.waiting;
+  }
+  const o = world.continent?.overseas;
+  for (const row of lotRows) {
+    const p = parse(row.route), n = tables.nations.index.get(row.nation);
+    if (!p || n === undefined || !(row.qty > 0)) continue;
+    const key = routeKey(tables, n, p.src, p.dst, p.g);
+    if (isRegionEnd(p.dst)) {
+      if (!o) continue;
+      o.inbound[regionOf(p.dst) * nG + p.g] += row.qty;
+    } else inTransit[at(world, p.dst, p.g)] += row.qty;
+    world.trade.lots.push({ route: key, nation: n, good: p.g, src: p.src, dst: p.dst, qty: row.qty,
+      arrive: world.week + Math.max(0, Math.round(row.weeksLeft ?? 0)), unitCost: row.unitCost ?? 0 });
+    const r = byKey.get(key);
+    if (r) r.seedWeeks = 0;
+  }
+}
+
+/**
  * runFreight(ctx): stage 3 'freight', weekly. The order is part of the contract (CONTRACTS.md s.2).
  *   1. tariffs.expireOverrides(ctx)
  *   2. overseas.weekly(ctx)                       (region prices, pools, rings; before anyone reads them)

@@ -14,6 +14,7 @@ import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
 import * as people from '../../core/people.js';
 import { COL, NCOL_MONTH, POP } from '../../core/pop/params.js';
+import { stateN } from '../../core/pop/state.js';
 import { listServices } from '../../core/state.js';
 import { HOLDER } from '../../core/money.js';
 
@@ -30,6 +31,7 @@ function where(t, x) {
 const stateOf = (t, x) => idx(t, 'states', x);
 const profOf = (t, x) => (t.professions?.rows?.length ? idx(t, 'professions', x) : Number(x) || 0);
 const sid = (t, s) => t.states.rows[s].id;
+const sname = (t, s) => t.states.rows[s].name ?? t.states.rows[s].id;   // titles: the state's name (ids stay in links)
 const pid = (t, p) => t.professions?.rows?.[p]?.id ?? String(p);
 const pname = (t, p) => t.professions?.rows?.[p]?.name ?? pid(t, p);
 const needPop = (w) => { if (!w.pop?.on) throw new Error('explain: population (P4) is off in this game'); };
@@ -61,11 +63,11 @@ function wageP10(w, t, LP, s, p, id) {
   if (parts.length > 8) top.push(line('t_rest', 'Other building types', 'building', parts.slice(8).reduce((a, x) => a + x.value, 0)));
   const lines = ledger(v, top, { key: 'since', label: den > 0 ? 'Changed since the labour stage (closures, mothballs)' : 'Unchanged: no one of this profession employed', icon: 'info' });
   const pf = plotFloor(w, t, s);
-  const extra = [info('employed', 'Employed in private buildings (staff units)', 'worker', den, { unit: 'qty' }),
+  const extra = [info('employed', 'Employed in private buildings (thousands of workers)', 'worker', den, { unit: 'qty' }),
     info('plot', 'A family plot yields a worker (the outside option)', 'plot', L.plotWage?.[s] ?? pf, { unit: 'money' }),
     info('relief', 'Floor: poor relief per worker', 'life-ring', HOOKS.reliefPerWorker(w, s), { unit: 'money' }),
     info('law_floor', 'Floor: minimum wage or union rate (laws)', 'scales', HOOKS.lawWageFloor(w, s, p), { unit: 'money' })];
-  return { id, title: `Going wage: ${pname(t, p)} in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
+  return { id, title: `Going wage: ${pname(t, p)} in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length,
     hint: 'Each building sets its own wage from its margin, its reserve and its workers\' wealth; this is their mean, weighted by staff.',
     links: [`jobless:${sid(t, s)}`, `plots:${sid(t, s)}`, `needs:${sid(t, s)}:${pid(t, p)}`] };
@@ -83,8 +85,8 @@ function wage(env, args, id) {
   const has12 = L.months >= 1 && L.va12[s] > 0, share12 = has12 ? L.wb12[s] / L.va12[s] : null;
   const pf = LP.co >= 0 && p !== LP.sv && H.heads[s * LP.nP + LP.co] > 0 ? plotFloor(w, t, s) : 0;
   const extra = [
-    info('openings', 'Openings this week (staff units)', 'hard-hat', D),
-    info('seekers', 'Workers of this profession (staff units)', 'worker', Lw),
+    info('openings', 'Openings this week (thousands of workers)', 'hard-hat', D),
+    info('seekers', 'Workers of this profession (thousands of workers)', 'worker', Lw),
     info('target', 'Where the market pulls it (target wage)', 'trend', LP.WP[p] ? targetWage(v, D, Lw) : null, { unit: 'money' }),
     info('rise', `Rises close ${Math.round(RISE * 100)}% of the gap a week; falls at once`, 'info', null, { word: true }),
     info('share12', `Wages ÷ value added, 12 months (no raise at ${Math.round(GUARD * 100)}% or more)`, 'coin', share12, { unit: 'pct' }),
@@ -94,7 +96,7 @@ function wage(env, args, id) {
     info('relief', 'Floor: poor relief per worker', 'life-ring', HOOKS.reliefPerWorker(w, s), { unit: 'money' }),
     info('law_floor', 'Floor: minimum wage or union rate (laws)', 'scales', p === LP.sv ? 0 : HOOKS.lawWageFloor(w, s, p), { unit: 'money' }),
   ];
-  return { id, title: `Going wage: ${pname(t, p)} in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
+  return { id, title: `Going wage: ${pname(t, p)} in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length,
     hint: LP.WP[p] ? `A wage reason is recorded on a ${Math.round(WAGE_NOTE * 100)}% move.` : 'Not a wage profession: income comes from plots or ownership.',
     links: [`realwage:${sid(t, s)}:${pid(t, p)}`, `jobless:${sid(t, s)}`, `needs:${sid(t, s)}:${pid(t, p)}`] };
@@ -104,7 +106,7 @@ function wage(env, args, id) {
 function realwage(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), p = profOf(t, args[1]);
   const LP = labourParams(t), g = s * LP.nP + p, wg = w.labour.wage[g], cpi = w.households.cpi[s];
-  return { id, title: `Real wage: ${pname(t, p)} in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: cpi > 0 ? wg / cpi : 0, sum: false,
+  return { id, title: `Real wage: ${pname(t, p)} in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: cpi > 0 ? wg / cpi : 0, sum: false,
     lines: [info('wage', 'Going wage a week', 'coin', wg, { unit: 'money', link: `wage:${sid(t, s)}:${pid(t, p)}` }),
       info('cpi', '÷ cost of living (Basic basket now ÷ at base prices)', 'basket', cpi, { unit: 'ratio' })],
     hint: 'In base-price money: what the wage buys.', links: [`wage:${sid(t, s)}:${pid(t, p)}`, `needs:${sid(t, s)}:${pid(t, p)}`] };
@@ -131,27 +133,42 @@ function jobless(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households, at = where(t, args[0]);
   if (at.s != null) {
     const s = at.s, lines = joblessState(w, t, s), lab = H.labour[s];
-    const extra = [info('labour', 'Workers (staff units)', 'people', lab, { unit: 'qty' }),
+    const extra = [info('labour', 'Workers (thousands of workers)', 'people', lab, { unit: 'qty' }),
       info('rate', 'Jobless share', 'worker', lab > 0 ? H.jobless[s] / lab : 0, { unit: 'pct' })];
     if (H.onPlotS) extra.push(info('plots', 'On family plots (at work, not counted)', 'plot', H.onPlotS[s], { unit: 'qty', link: `plots:${sid(t, s)}` }));
     if (w.fiscal?.jobs) extra.push(info('works', 'Works programme crews wanted here', 'shovel-rail', w.fiscal.jobs[s], { unit: 'qty' }));
-    return { id, title: `Jobless in ${sid(t, s)}`, icon: 'worker', unit: 'qty', value: H.jobless[s], sum: true, lines: [...lines, ...extra],
+    return { id, title: `Jobless in ${sname(t, s)}`, icon: 'worker', unit: 'qty', value: H.jobless[s], sum: true, lines: [...lines, ...extra],
       extraInfo: extra.length, spark: { field: 'jobless', axis: 'S', index: s }, hint: 'Workers of a wage profession with no job and no family plot this week.',
       links: [`wage:${sid(t, s)}:${pid(t, labourParams(t).generic)}`, H.onPlotS ? `plots:${sid(t, s)}` : null, `unrest:${sid(t, s)}`] };
   }
-  const n = at.n, parts = [];
-  let lab = 0;
-  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { parts.push(line(`s_${sid(t, s)}`, sid(t, s), 'state', H.jobless[s], { link: `jobless:${sid(t, s)}` })); lab += H.labour[s]; }
-  let tot = 0; for (const x of parts) tot += x.value;
+  // night 3 (bible s.2 top bar Unemployment: "Explain: jobless by profession"; the state lines read raw ids): the
+  // nation's jobless split by profession over its states (each state's own split, joblessState), states as named links
+  const n = at.n, LP = labourParams(t), L = w.labour, byP = new Float64Array(LP.nP), states = [];
+  let lab = 0, tot = 0;
+  for (let s = 0; s < w.dims.nStates; s++) {
+    if (w.states.nation[s] !== n) continue;
+    lab += H.labour[s]; tot += H.jobless[s]; states.push(s);
+    for (let p = 0; p < LP.nP; p++) {
+      if (!LP.WP[p]) continue;
+      const g = s * LP.nP + p;
+      byP[p] += Math.max(0, L.supply[g] - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0));
+    }
+  }
+  const parts = [];
+  for (let p = 0; p < LP.nP; p++) if (byP[p] >= 0.005) parts.push(line(`p_${pid(t, p)}`, pname(t, p), 'worker', byP[p]));   // under 5 people: in Other
+  parts.sort((a, b) => b.value - a.value);
   const lines = ledger(tot, parts, { key: 'other', label: 'Other', icon: 'info' });
-  const extra = [info('labour', 'Workers (staff units)', 'people', lab, { unit: 'qty' }), info('rate', 'Jobless share', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
+  states.sort((a, b) => H.jobless[b] - H.jobless[a]);
+  const extra = [info('labour', 'Workers (thousands of workers)', 'people', lab, { unit: 'qty' }), info('rate', 'Jobless share', 'worker', lab > 0 ? tot / lab : 0, { unit: 'pct' })];
   if (H.onPlotS) {
     let op = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) op += H.onPlotS[s];
     extra.push(info('plots', 'On family plots (at work, not counted)', 'plot', op, { unit: 'qty', link: `plots:${t.nations.rows[n].id}` }));
   }
-  if (w.fiscal?.works) extra.push(info('works', 'Works programme', 'shovel-rail', w.fiscal.works[n] ? 'on' : 'off', { word: true }));
-  return { id, title: `Jobless in ${t.nations.rows[n].id}`, icon: 'worker', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, links: [w.fiscal ? `works:${t.nations.rows[n].id}` : null, H.onPlotS ? `plots:${t.nations.rows[n].id}` : null] };
+  if (w.fiscal?.works) extra.push(info('works', `Works programme: ${w.fiscal.works[n] ? 'running' : 'off'}`, 'shovel-rail', null, { word: true }));
+  for (const s of states.slice(0, 5)) extra.push(info(`s_${sid(t, s)}`, `In ${sname(t, s)}`, 'state', H.jobless[s], { unit: 'qty', link: `jobless:${sid(t, s)}` }));
+  return { id, title: `Jobless in ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'worker', unit: 'qty', value: tot, sum: true, lines: [...lines, ...extra],
+    extraInfo: extra.length, hint: 'Thousands of workers of a wage profession with no job and no family plot this week, by profession; each state below opens its own.',
+    links: [w.fiscal ? `works:${t.nations.rows[n].id}` : null, H.onPlotS ? `plots:${t.nations.rows[n].id}` : null] };
 }
 
 /** moves:s -> profession moves of the last 13 weeks (P4-pop 'profession' records; monthly rule, no ledger). */
@@ -159,7 +176,7 @@ function moves(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
   const recs = env.hist?.reasons({ kinds: ['profession'], actor: { id: sid(t, s) }, from: w.week - 13, limit: 20 }) ?? [];
   const lines = recs.slice(0, 8).map((r, i) => info(`r${i}`, `wk ${r.week}: ${r.act} to ${r.target?.id ?? '?'}`, r.act === 'promote' ? 'up' : 'down', r.amount ?? null, { unit: 'qty' }));
-  return { id, title: `Job moves in ${sid(t, s)}`, icon: 'worker', unit: 'qty', value: recs.length, sum: false, lines,
+  return { id, title: `Job moves in ${sname(t, s)}`, icon: 'worker', unit: 'qty', value: recs.length, sum: false, lines,
     hint: recs.length ? 'People change profession at month ends when wages or openings differ.' : 'No profession moves recorded in the last 13 weeks.',
     links: [`jobless:${sid(t, s)}`] };
 }
@@ -171,7 +188,34 @@ function moves(env, args, id) {
  * at this week's prices (statePrices / groupQ / costs), the expected level of the profession (owner Q6) and the ratio
  * buildings steer wages by. Old worlds without levels: λ 0..4 (P4 s.5.3).
  */
+/**
+ * needs:<s> (no profession), night 3, bible s.4 Overview "Explain: living standard": the state's people-weighted level
+ * (the Overview and the Living standards lens number), one line per profession living there, largest first, each
+ * opening its own needs:<s>:<p> entry.
+ */
+function needsState(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
+  const H = w.households, L = H?.wl ?? H?.level;
+  if (!L || !H.heads) throw new Error('explain needs: living standards are not tracked in this game');
+  const nP = H.heads.length / w.dims.nStates, sid = t.states.rows[s].id, rows = [];
+  let a = 0, h = 0;
+  for (let p = 0; p < nP; p++) {
+    const hd = H.heads[s * nP + p] || 0;
+    if (!(hd > 0.0005)) continue;
+    const v = L[s * nP + p];
+    a += v * hd; h += hd;
+    const pr = t.professions?.rows?.[p];
+    rows.push({ hd, l: info(`p:${pr?.id ?? p}`, `${pr?.name ?? `profession ${p}`}: ${Math.round(hd * 1000).toLocaleString('en-GB')} people`, 'level', v,
+      { unit: 'qty', link: `needs:${sid}:${pr?.id ?? p}` }) });
+  }
+  rows.sort((x, y) => y.hd - x.hd);
+  return { id, title: `Living standard: ${t.states.rows[s].name ?? sid}`, icon: 'level', unit: 'qty', value: h > 0 ? a / h : null, sum: false,
+    lines: rows.slice(0, 11).map((r) => r.l), links: [`mix:${sid}`],
+    hint: 'Weighted by people. 25 = Subsistence, 50 = Basic, 74 = Comfortable, 99 = Prosperous. Open a profession for its basket and wage.' };
+}
+
 function needs(env, args, id) {
+  if (args.length < 2 || args[1] === '') return needsState(env, args, id);
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), p = profOf(t, args[1]);
   const LP = labourParams(t), H = w.households, g = s * LP.nP + p, heads = H.heads[g];
   const lam = H.level[g], hasWl = !!H.wl;
@@ -197,26 +241,29 @@ function needs(env, args, id) {
   if (hasWl) {
     const wl = H.wl[g], b = Math.floor(wl / P10.WL_PER);
     const at = b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} basket reached` : 'below the Subsistence basket';
-    return { id, title: `Living standard: ${pname(t, p)} in ${sid(t, s)}`, icon: 'level', unit: 'qty', value: wl, sum: false, lines,
+    return { id, title: `Living standard: ${pname(t, p)} in ${sname(t, s)}`, icon: 'level', unit: 'qty', value: wl, sum: false, lines,
       hint: `Level ${wl} of 99: ${at}. It climbs or falls a few levels a week as income covers the next basket or not.`,
-      links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`] };
+      links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`, `mix:${sid(t, s)}`] };
   }
-  return { id, title: `Living level: ${pname(t, p)} in ${sid(t, s)}`, icon: 'basket', unit: 'ratio', value: lam, sum: false, lines,
+  return { id, title: `Living level: ${pname(t, p)} in ${sname(t, s)}`, icon: 'basket', unit: 'ratio', value: lam, sum: false, lines,
     hint: `${word}. Level k + share of the way to the next basket (0 = nothing, 1 Subsistence, 2 Basic, 3 Comfortable, 4 Prosperous).`,
-    links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`] };
+    links: [`wage:${sid(t, s)}:${pid(t, p)}`, `realwage:${sid(t, s)}:${pid(t, p)}`, `fed:${sid(t, s)}`, `mix:${sid(t, s)}`] };
 }
 
 // ---------------------------------------------------------------- population
 
 /** literacy:s -> heads-weighted mean over professions (exact ledger by profession); literacy:s:p -> one group. */
 function literacy(env, args, id) {
-  const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), nP = nProfOf(w), H = w.households;
+  const { sim } = env, w = sim.world, t = sim.tables;
+  const n = t.states.index?.get(args[0]) == null ? t.nations.index?.get(args[0]) : undefined;
+  if (n != null) return literacyNation(env, n, id);
+  const s = stateOf(t, args[0]), nP = nProfOf(w), H = w.households;
   const sr = w.progress?.svc?.schoolRate?.[s];
   const school = [info('school', 'School places ÷ children (literacy moves toward it)', 'book', sr ?? null, { unit: 'pct' }),
     info('step', `Each year-end literacy closes ${Math.round(POP.LIT_STEP * 100)}% of the gap to the school rate`, 'calendar', null, { word: true })];
   if (args[1] != null && args[1] !== '') {
     const p = profOf(t, args[1]);
-    return { id, title: `Literacy: ${pname(t, p)} in ${sid(t, s)}`, icon: 'book', unit: 'pct', value: people.literacy(w, s, p), sum: false,
+    return { id, title: `Literacy: ${pname(t, p)} in ${sname(t, s)}`, icon: 'book', unit: 'pct', value: people.literacy(w, s, p), sum: false,
       lines: school, links: [`literacy:${sid(t, s)}`] };
   }
   let h = 0; for (let p = 0; p < nP; p++) h += H.heads[s * nP + p];
@@ -230,7 +277,7 @@ function literacy(env, args, id) {
     parts.push(line(`p_${pid(t, p)}`, `${pname(t, p)} (${Math.round(100 * x / h)}% of people)`, 'book', c, { link: `literacy:${sid(t, s)}:${pid(t, p)}` }));
   }
   const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
-  return { id, title: `Literacy in ${sid(t, s)}`, icon: 'book', unit: 'pct', value: v, sum: true, lines: [...lines, ...school], extraInfo: school.length,
+  return { id, title: `Literacy in ${sname(t, s)}`, icon: 'book', unit: 'pct', value: v, sum: true, lines: [...lines, ...school], extraInfo: school.length,
     hint: 'Share of people who read: each profession weighted by its people.', links: [] };
 }
 
@@ -250,7 +297,7 @@ function fed(env, args, id) {
     lines.push(info('famine', `Professions in famine (fed < ${Math.round(POP.FAM_IN * 100)}% for ${POP.FAM_WEEKS} weeks)`, 'warning', fam, { unit: 'qty' }));
   }
   const gid = g >= 0 ? t.goods.rows[g].id : null;
-  return { id, title: `Fed in ${sid(t, s)}`, icon: 'grain', unit: 'pct', value: v, sum: false, lines: lines.slice(0, 12),
+  return { id, title: `Fed in ${sname(t, s)}`, icon: 'grain', unit: 'pct', value: v, sum: false, lines: lines.slice(0, 12),
     spark: { field: 'fed', axis: 'S', index: s }, hint: gid ? `Households' ${gid}: share of their staple they ate this week, from their own plots or bought.` : undefined,
     links: gid ? [`price:${sid(t, s)}:${gid}`, `ration:${sid(t, s)}:${gid}`] : [] };
 }
@@ -266,7 +313,7 @@ function disease(env, args, id) {
     info('slum', 'Share of city people in slums (last month)', 'state', P.month[s * NCOL_MONTH + COL.SLUM], { unit: 'pct' }),
     info('epi', 'Died of epidemics last month', 'cross', P.month[s * NCOL_MONTH + COL.EPI], { unit: 'qty' })];
   for (const b of rec?.because ?? []) lines.push(info(`b_${b.factor}`, `Last outbreak (wk ${rec.week}): ${b.factor.replace(/_/g, ' ')}`, 'info', b.value, { unit: 'qty' }));
-  return { id, title: `Disease in ${sid(t, s)}`, icon: 'warning', unit: 'weeks', value: P.cholera[s], sum: false, lines: lines.slice(0, 12),
+  return { id, title: `Disease in ${sname(t, s)}`, icon: 'warning', unit: 'weeks', value: P.cholera[s], sum: false, lines: lines.slice(0, 12),
     hint: P.cholera[s] > 0 ? 'Cholera is running here.' : 'No outbreak now.', links: [`deaths:${sid(t, s)}`, `rent:${sid(t, s)}`] };
 }
 
@@ -274,7 +321,7 @@ function disease(env, args, id) {
 function rent(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
   const svc = listServices(t), k = svc.findIndex((r) => r.id === 'lodging');
-  if (k < 0) return { id, title: `Rent in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: null, sum: false, lines: [],
+  if (k < 0) return { id, title: `Rent in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: null, sum: false, lines: [],
     hint: 'This map has no Lodging service: no rent is paid.', links: [] };
   const v = w.services.price[s * svc.length + k], P = w.pop?.on ? w.pop : null;
   const lines = [info('price', 'Lodging price (a place a month)', 'coin', v, { unit: 'money', link: `sprice:${sid(t, s)}:lodging` })];
@@ -286,8 +333,9 @@ function rent(env, args, id) {
       info('avg', 'Rent remembered (slow average)', 'timer', P.rentAvg[s], { unit: 'money' }),
       info('cap', 'Rent cap (Housing law: rent control)', 'lock', P.rentCap[s] > 0 ? P.rentCap[s] : null, { unit: 'money' }));
   }
-  return { id, title: `Rent in ${sid(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: false, lines,
-    links: [`sprice:${sid(t, s)}:lodging`, `disease:${sid(t, s)}`] };
+  return { id, title: `Rent in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: false, lines,
+    links: [`sprice:${sid(t, s)}:lodging`, `disease:${sid(t, s)}`],
+    hint: 'More lodging places (build Tenements here) lower it; more city people raise it. Rent control in the Housing law caps it.' };
 }
 
 /** deaths:s -> last month: normal deaths + epidemic deaths (pop.month columns), with the death rate. */
@@ -302,7 +350,7 @@ function deaths(env, args, id) {
   for (let p = 0; p < nP; p++) { const g = s * nP + p, x = P.n[g * 3] + P.n[g * 3 + 1] + P.n[g * 3 + 2]; r += P.dRate[g] * x; N += x; }
   const extra = [info('rate', 'Death rate a year per 1,000 (people-weighted)', 'cross', N > 0 ? r / N : null, { unit: 'qty' }),
     info('births', 'Born last month', 'people', P.month[o + COL.BORN], { unit: 'qty' })];
-  return { id, title: `Deaths in ${sid(t, s)} last month`, icon: 'cross', unit: 'qty', value: died + epi, sum: true, lines: [...lines, ...extra],
+  return { id, title: `Deaths in ${sname(t, s)} last month`, icon: 'cross', unit: 'qty', value: died + epi, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Hunger raises deaths up to 4 times; city slums and poor sanitation add more.',
     links: [`fed:${sid(t, s)}`, `disease:${sid(t, s)}`] };
 }
@@ -316,11 +364,181 @@ function migration(env, args, id) {
     line('emig', 'Emigrated overseas', 'ship', -M[o + COL.EMIG]), line('immig', 'Immigrants from overseas', 'ship', M[o + COL.IMMIG])];
   const net = M[o + COL.IN] - M[o + COL.OUT] - M[o + COL.EMIG] + M[o + COL.IMMIG] + M[o + COL.RET];
   const lines = ledger(net, parts, { key: 'returned', label: 'Returned from overseas', icon: 'ship' });
-  const rec = env.hist?.reasons({ kinds: ['migrate'], actor: { id: sid(t, s) }, limit: 1 })?.[0] ?? null;
-  const extra = (rec?.because ?? []).slice(0, 4).map((b) => info(`b_${b.factor}`, `Last move (wk ${rec.week}): ${b.factor.replace(/_/g, ' ')}`, 'info', b.value, { unit: 'qty' }));
-  return { id, title: `Migration in ${sid(t, s)} last month`, icon: 'migration', unit: 'qty', value: net, sum: true, lines: [...lines, ...extra],
+  // night 3 (bible s.13 "migration ledger: in and out by state … and reason"): where they went in the last month (the
+  // move records, summed by destination), then the last move's reasons in words ("p home 2.42; p dest 5.15" was jargon)
+  const since = w.week - 5, me = sid(t, s);
+  // history queries return at most 200 records: filter by actor / target and week in the query itself
+  const recs = env.hist?.reasons({ kinds: ['migrate'], actor: { id: me }, from: since, limit: 200 }) ?? [];
+  const inRecs = env.hist?.reasons({ kinds: ['migrate'], acts: ['move'], target: { type: 'state', id: me }, from: since, limit: 200 }) ?? [];
+  const stName = (x) => t.states.rows.find((r) => r.id === x)?.name ?? x;
+  const sumBy = (list, key) => { const m = new Map(); for (const r of list) if (r.amount > 0) { const k = key(r); if (k) m.set(k, (m.get(k) ?? 0) + r.amount); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  // the four largest, then the rest in one line, so From (and To) add up to the moved-in (moved-out) line
+  const topRest = (list, pre, word) => {
+    const top = list.slice(0, 4).filter(([, q]) => q >= 0.005), rest = list.slice(top.length), q = rest.reduce((a, [, v]) => a + v, 0);
+    return [...top.map(([x, v]) => info(`${pre}_${x}`, `${word} ${stName(x)}`, 'migration', v, { unit: 'heads', link: `migration:${x}` })),
+      ...(q >= 0.005 ? [info(`${pre}_rest`, `${word} ${rest.length} other state${rest.length === 1 ? '' : 's'}`, 'migration', q, { unit: 'heads' })] : [])];
+  };
+  const extra = [
+    ...topRest(sumBy(inRecs, (r) => r.actor?.id), 'from', 'From'),
+    ...topRest(sumBy(recs.filter((r) => r.act === 'move' && r.target?.type === 'state'), (r) => r.target.id), 'to', 'To'),
+  ];
+  // night 3: moves out are capped at POP.OUT_MONTH a month and POP.OUT_YEAR over the last 12 months (core/pop/migration.js
+  // run). Late in the year many states sit at the yearly cap and show 0 in / 0 out with no word why; say how much is used.
+  const ring = w.pop.outRing, N = stateN(w, s);
+  if (ring && N > 0) {
+    let y = 0;
+    for (let m = 0; m < 12; m++) y += ring[s * 12 + m];
+    const used = y / N, full = used >= POP.OUT_YEAR * 0.98;
+    extra.push(info('cap_year', `Moved out in the last 12 months (cap ${Math.round(POP.OUT_YEAR * 100)}% a year${full ? ': reached, no more moves out until older months drop off' : ''})`,
+      full ? 'warning' : 'timer', used, { unit: 'pct' }));
+  }
+  const rec = recs[0] ?? null;
+  const WORDS = { gap: 'how much better the move looked', p_home: 'prospects at home', p_dest: 'prospects there', cost_weeks: 'cost of the move (weeks of pay)' };
+  if (rec) {
+    const to = rec.target?.type === 'region' ? (t.overseas_regions?.rows?.find((r) => r.id === rec.target.id)?.name ?? rec.target.id) : rec.target?.type === 'state' ? (t.states.rows.find((r) => r.id === rec.target.id)?.name ?? rec.target.id) : null;
+    (rec.because ?? []).filter((x) => WORDS[x.factor]).slice(0, 4).forEach((b, k) => {
+      extra.push(info(`b_${b.factor}`, k === 0 ? `Last move (wk ${rec.week}${to ? `, to ${to}` : ''}): ${WORDS[b.factor]}` : `… ${WORDS[b.factor]}`, 'info', b.value, { unit: 'qty' }));
+    });
+  }
+  return { id, title: `Migration in ${sname(t, s)} last month`, icon: 'migration', unit: 'heads', value: net, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'People move where prospects (wages and jobs, less the cost of the move) are better.',
     links: [`jobless:${sid(t, s)}`, `rent:${sid(t, s)}`] };
 }
 
-export const EXPLAIN = { wage, realwage, jobless, moves, needs, literacy, fed, disease, rent, deaths, migration };
+/**
+ * mix:<s>  night 3, bible s.12 "Needs panel: each need group's fill, which goods filled it, and switches with reason
+ * ('Grain at 1.7× normal: 30% switched to potatoes')": per need with more than one good, each good's share of what
+ * households here buy for it (world.households.mix; it moves weekly toward weight ÷ price², core/households.js
+ * mixStep) with its price against the local normal. A good not on sale here has share 0. Shares of a need sum to 1.
+ */
+function mix(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), H = w.households;
+  const N = labourParams(t).needs, nG = w.dims.nGoods;
+  if (!H?.mix || !N?.list) throw new Error('explain mix: household spending mixes are not tracked in this game');
+  const needName = (nid) => t.needs?.rows?.find((r) => r.id === nid)?.name ?? nid.replace(/_/g, ' ');
+  const lines = [], moved = [];
+  for (const n of N.list) {
+    if (n.items.length < 2) continue;
+    const sh = n.items.map((it) => H.mix[s * N.nSlots + it.slot] || 0);
+    const tot = sh.reduce((a, b) => a + b, 0) || 1;
+    n.items.forEach((it, j) => {
+      const share = sh[j] / tot;
+      if (!(share >= 0.005)) return;
+      let rel = null, name = it.id;
+      if (it.kind === 'good') {
+        const i = s * nG + it.idx, base = w.markets.base?.[i] ?? t.goods.rows[it.idx].basePrice ?? 0;
+        rel = base > 0 ? w.markets.price[i] / base : null;
+        name = t.goods.rows[it.idx].name ?? it.id;
+      } else name = t.services?.rows?.[it.idx]?.name ?? it.id;
+      lines.push(info(`${n.id}:${it.id}`, `${needName(n.id)}: ${name}${rel != null ? ` at ${rel.toFixed(2)}× normal` : ''}`, it.kind === 'good' ? `g-${it.id}` : 'coin', share,
+        { unit: 'pct', link: it.kind === 'good' ? `price:${t.states.rows[s].id}:${it.id}` : undefined }));
+      if (j === 0 && rel != null && rel > 1.3 && share < 0.7) moved.push(`${name} at ${rel.toFixed(1)}× normal: ${Math.round((1 - share) * 100)}% of ${needName(n.id).toLowerCase()} bought as other goods`);
+    });
+  }
+  return { id, title: `What people buy: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'basket', unit: 'pct', value: null, sum: false, lines, links: [],
+    hint: (moved.length ? `${moved.join('. ')}. ` : '') + 'Within each need, shares move a little each week toward the cheaper goods (weight ÷ price²). A good not on sale here gets none.' };
+}
+
+/**
+ * egap:<nation>:<profession> -> the Verdict's expectation gap (bible s.19.1; detail.losses gap): the heads-weighted living
+ * level of the profession across the nation's states less the level an employed worker of it expects (households wlE). Sums.
+ * Per-state info lines (largest groups first) link to that state's living standard.
+ */
+function egap(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = idx(t, 'nations', args[0]), p = profOf(t, args[1]);
+  const H = w.households, nP = labourParams(t).nP, nS = w.dims.nStates;
+  if (!H?.wl || !H?.wlE) throw new Error('explain: living levels (P10) are off in this game');
+  let h = 0, a = 0, e = 0;
+  const rows = [];
+  for (let s = 0; s < nS; s++) {
+    if (w.states.nation[s] !== n) continue;
+    const g = s * nP + p, x = H.heads[g] || 0;
+    if (!(x > 0)) continue;
+    h += x; a += x * (H.wl[g] || 0); e += x * (H.wlE[g] || 0);
+    rows.push({ s, x, gap: (H.wl[g] || 0) - (H.wlE[g] || 0) });
+  }
+  const wl = h > 0 ? a / h : 0, ex = h > 0 ? e / h : 0;
+  rows.sort((u, v) => v.x - u.x);
+  const top = rows.filter((r) => r.x >= 0.05).slice(0, 8), kp = (x) => (x < 10 ? x.toFixed(1) : String(Math.round(x)));
+  const lines = [...ledger(wl - ex, [line('wl', 'Living level (people-weighted)', 'basket', wl), line('expect', 'What an employed worker expects', 'worker', -ex)], { key: 'rounding', label: 'Rounding', icon: 'info' }),
+    ...top.map((r) => info(`s_${sid(t, r.s)}`, `${sname(t, r.s)}: gap (${kp(r.x)}k people)`, 'state', r.gap, { unit: 'qty', link: `needs:${sid(t, r.s)}:${pid(t, p)}` }))];
+  return { id, title: `Expectation gap: ${pname(t, p)}, ${t.nations.rows[n]?.name ?? args[0]}`, icon: 'worker', unit: 'qty', value: wl - ex, sum: true, lines, extraInfo: top.length,
+    hint: wl - ex < 0 ? 'Below zero: they live worse than their memory of work says they should.' : 'At or above what they expect.' };
+}
+
+/**
+ * vital:<nation>:<births|deaths|natural|net> -> the Population screen's national rates (bible s.13): last month's count
+ * over the nation's states, per 1,000 people a year (x 12 / people x 1000), people = household heads. A ledger: each state
+ * adds its own month x 12 / national people x 1000, so the lines sum to the rate. Same columns as the snapshot's births,
+ * deaths (age, food and epidemics), migIn (in + immigrants + returns) and migOut (out + emigrants).
+ */
+const VITAL = {
+  births: ['Births', 'people', (M, o) => M[o + COL.BORN], () => null],
+  deaths: ['Deaths', 'cross', (M, o) => M[o + COL.DIED] + M[o + COL.EPI], (s) => `deaths:${s}`],
+  natural: ['Natural growth', 'people', (M, o) => M[o + COL.BORN] - M[o + COL.DIED] - M[o + COL.EPI], (s) => `deaths:${s}`],
+  net: ['Net movement', 'migration', (M, o) => M[o + COL.IN] + M[o + COL.IMMIG] + M[o + COL.RET] - M[o + COL.OUT] - M[o + COL.EMIG], (s) => `migration:${s}`],
+};
+function vital(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = idx(t, 'nations', args[0]), m = String(args[1] ?? 'births'), V = VITAL[m];
+  if (!V) throw new Error(`explain: vital measure "${m}" (births, deaths, natural, net)`);
+  needPop(w);
+  const H = w.households, nP = nProfOf(w), nS = w.dims.nStates, M = w.pop.month;
+  let P = 0;
+  const own = [];
+  for (let s = 0; s < nS; s++) {
+    if (w.states.nation[s] !== n) continue;
+    let h = 0; for (let p = 0; p < nP; p++) h += H.heads[s * nP + p] || 0;
+    P += h; own.push(s);
+  }
+  if (!(P > 0)) return { id, title: `${V[0]}: ${t.nations.rows[n]?.name ?? args[0]}`, icon: V[1], unit: 'permille', value: null, sum: false, lines: [], hint: 'No people counted yet.' };
+  const per = (x) => x * 12 / P * 1000;
+  const parts = own.map((s) => ({ s, v: per(V[2](M, s * NCOL_MONTH)) })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const value = parts.reduce((a, x) => a + x.v, 0);
+  const top = parts.slice(0, 8), rest = parts.slice(8).reduce((a, x) => a + x.v, 0);
+  const lines = ledger(value, [...top.map((x) => line(`s_${sid(t, x.s)}`, sname(t, x.s), 'state', x.v, V[3](sid(t, x.s)) ? { link: V[3](sid(t, x.s)) } : {})),
+    ...(parts.length > 8 ? [line('rest', `${parts.length - 8} more states`, 'state', rest)] : [])], { key: 'rounding', label: 'Rounding', icon: 'info' });
+  return { id, title: `${V[0]}: ${t.nations.rows[n]?.name ?? args[0]}`, icon: V[1], unit: 'permille', value, sum: true, lines,
+    hint: 'Last month, per 1,000 people a year: each state adds its own month against the whole nation\'s people.' };
+}
+
+/** literacy:<nation> -> the top bar's literacy: each state's literacy weighted by its people (night 3, bible s.2). */
+function literacyNation(env, n, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, nP = nProfOf(w), H = w.households, rows = [];
+  let pop = 0;
+  for (let s = 0; s < w.dims.nStates; s++) {
+    if (w.states.nation[s] !== n) continue;
+    let h = 0, r = 0;
+    for (let p = 0; p < nP; p++) { const x = H.heads[s * nP + p] || 0; h += x; r += x * people.literacy(w, s, p); }
+    if (h > 0) { rows.push([s, h, r / h]); pop += h; }
+  }
+  rows.sort((a, b) => b[1] - a[1]);
+  const parts = rows.map(([s, h, l]) => line(`s_${sid(t, s)}`, `${sname(t, s)}: ${(100 * l).toFixed(l < 0.1 ? 1 : 0)}% read (${Math.round(100 * h / pop)}% of people)`, 'book', h * l / pop, { link: `literacy:${sid(t, s)}` }));
+  const v = parts.reduce((a, l) => a + l.sign * l.value, 0);
+  return { id, title: `Literacy in ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'book', unit: 'pct', value: v, sum: true, lines: parts,
+    hint: 'Share of your people who read: each state weighted by its people. Schools and universities raise it at each year end.', links: [] };
+}
+
+/** pop:<state> -> the state's people (thousands) by profession: the State screen's "people" figure (bible s.0.4, night 3). */
+function pop(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
+  if (!H?.heads) throw new Error('explain pop: people are not tracked in this game');
+  const nP = H.heads.length / w.dims.nStates, rows = [];
+  const n = t.states.index?.get(args[0]) == null ? t.nations.index?.get(args[0]) : undefined;
+  if (n != null) {   // pop:<nation> -> the top bar's "people in your states", state by state
+    for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { let h = 0; for (let p = 0; p < nP; p++) h += H.heads[s * nP + p] || 0; if (h > 0) rows.push([s, h]); }
+    rows.sort((a, b) => b[1] - a[1]);
+    const tot = rows.reduce((a, [, h]) => a + h, 0);
+    return { id, title: `People of ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'people', unit: 'heads', value: tot, sum: true,
+      lines: rows.map(([s, h]) => line(`s_${sid(t, s)}`, sname(t, s), 'state', h, { link: `pop:${sid(t, s)}` })), links: [`vital:${t.nations.rows[n].id}:net`],
+      hint: 'Everyone living in your states (thousands). Each state opens its people by profession.' };
+  }
+  const s = stateOf(t, args[0]);
+  for (let p = 0; p < nP; p++) { const h = H.heads[s * nP + p] || 0; if (h > 0) rows.push([p, h]); }
+  rows.sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((a, [, h]) => a + h, 0);
+  const lines = rows.map(([p, h]) => line(`p_${pid(t, p)}`, pname(t, p), 'people', h, { link: `needs:${sid(t, s)}:${pid(t, p)}` }));
+  return { id, title: `People of ${sname(t, s)}`, icon: 'people', unit: 'heads', value: total, sum: true, lines,
+    links: [`migration:${sid(t, s)}`, `jobless:${sid(t, s)}`], hint: 'Everyone living here, by profession (thousands). Each opens that profession\'s living standard.' };
+}
+
+export const EXPLAIN = { pop, wage, realwage, jobless, moves, needs, literacy, fed, disease, rent, deaths, migration, mix, egap, vital };

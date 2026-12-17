@@ -186,6 +186,12 @@ function runDesksFor(ctx, n, d, opts) {
 export const UNCLAIMED_DESKS = Object.freeze({ works: false, lend: false, cards: true, tariff: 'direct' });
 const unclaimed = (tables, n) => tables.nations.rows[n]?.playable === false;
 
+/**
+ * The player's optional auto-budget (bible s.9.1; fiscal set_auto_budget): the Treasury desk with the works switch, no
+ * tariff step (a law is the player's call), no loans abroad, no card answers (the player answers the M09 cards).
+ */
+export const AUTO_BUDGET_DESKS = Object.freeze({ works: true, lend: false, cards: false, tariff: 'off' });
+
 /** The desks in run order per nation (s.3): due(w, n, ctx) and cost(ctx, n, dials) (work-unit estimate). */
 const DESKS = Object.freeze([
   { id: 'treasury', due: () => true, cost: () => 1, run: treasury.run },
@@ -238,6 +244,8 @@ export function runAiStage(ctx) {
   // is run by the Treasury desk and the Cabinet's card answers, as in the warm-up's stage A (runBudgetDesks with
   // UNCLAIMED_DESKS); outside the work-unit cap (one desk run and its open cards a week)
   for (let n = 0; n < nN; n++) if (unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), UNCLAIMED_DESKS);
+  // the player's auto-budget (set_auto_budget): outside the work-unit cap, like the unclaimed lands' desk
+  if (ai.autoBudget) for (let n = 0; n < nN; n++) if (ai.autoBudget[n] && !ai.isAI[n] && !unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), AUTO_BUDGET_DESKS);
   ai.deferred = later;
   ai.units = units;
   if (t0) {

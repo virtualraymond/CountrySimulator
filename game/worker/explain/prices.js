@@ -4,7 +4,8 @@ import { line, info, ledger, idx } from './lines.js';
 import { listServices } from '../../core/state.js';
 import { fxRate, FX_FEE } from '../../core/trade/tariffs.js';
 import { TRADE, nationOfEnd, isRegionEnd, regionOf } from '../../core/trade/traders.js';
-import { bidPrice } from '../../core/trade/overseas.js';
+import { bidPrice, OVERSEAS, depthFactor, askFactor, purseFactor, yardstick } from '../../core/trade/overseas.js';
+import { PRICE } from '../../core/market/clearing.js';
 
 const ECON_RULE = ['Traditional order: the crown first, then the Gentry, then the rest', 'Market: highest bidders first',
   'Mixed: staples to households first, then highest bidders', 'Planned: the plan order'];
@@ -13,6 +14,23 @@ const ECON_RULE = ['Traditional order: the crown first, then the Gentry, then th
 export function endName(sim, x) {
   const t = sim.tables;
   return isRegionEnd(x) ? (t.overseas_regions?.rows?.[regionOf(x)]?.id ?? `region ${regionOf(x)}`) : t.states.rows[x].id;
+}
+
+/** endLabel(sim, x) -> display name of a route end (state or overseas region). */
+export function endLabel(sim, x) {
+  const t = sim.tables;
+  return isRegionEnd(x) ? (t.overseas_regions?.rows?.[regionOf(x)]?.name ?? endName(sim, x)) : (t.states.rows[x].name ?? t.states.rows[x].id);
+}
+
+/** moverLines(sim, g, s) -> info lines for the top 2 sources and top 2 buyers of good g at state s (bible s.6.3 movers). */
+export function moverLines(sim, g, s) {
+  const w = sim.world, gId = sim.tables.goods.rows[g].id, out = [];
+  const live = (w.trade?.routes ?? []).filter((r) => r.good === g && r.flow > 0 && !r.blocked);
+  const top = (test) => live.filter(test).sort((a, b) => b.flow - a.flow || String(a.key).localeCompare(String(b.key))).slice(0, 2);
+  const lnk = (x) => (isRegionEnd(x) ? {} : { link: `price:${endName(sim, x)}:${gId}` });
+  top((r) => r.dst === s).forEach((r, k) => out.push(info(`from${k}`, `Comes from ${endLabel(sim, r.src)} (a week)`, 'crate', r.flow, { unit: 'qty', ...lnk(r.src) })));
+  top((r) => r.src === s).forEach((r, k) => out.push(info(`to${k}`, `Goes to ${endLabel(sim, r.dst)} (a week)`, 'ship', r.flow, { unit: 'qty', ...lnk(r.dst) })));
+  return out;
 }
 
 /**
@@ -36,7 +54,7 @@ export function importParts(sim, r, s) {
   const fx = fxRate(w, srcN, dstN);
   const goodId = sim.tables.goods.rows[g].id;
   const parts = [
-    line('source', `Source price in ${endName(sim, r.src)} × exchange`, 'coin', r.srcPrice * fx,
+    line('source', `Source price in ${endLabel(sim, r.src)}${Math.abs(fx - 1) > 1e-9 ? ', in our money' : ''}`, 'coin', r.srcPrice * fx,
       isRegionEnd(r.src) ? {} : { link: `price:${endName(sim, r.src)}:${goodId}` }),
     line('freight', 'Freight', 'wagon', r.freightUnit ?? 0, { link: `route:${r.key}`, modes: r.modes ? Array.from(r.modes) : [] }),
   ];
@@ -48,6 +66,34 @@ export function importParts(sim, r, s) {
   return parts;
 }
 
+/**
+ * changeHint(lines, price, base, band) -> bible s.6.3 "What would change it": one sentence from the ledger's own lines
+ * (no new model): the biggest cost on an import (freight or tariff) and its share of the price, or, for a local price,
+ * where it sits against normal. Amounts are per unit in the buyer's money.
+ */
+export function changeHint(lines, price, base, band, form) {
+  const v = (k) => lines.find((l) => l.key === k)?.value ?? 0;
+  const p = (x) => `${Math.round((x / price) * 100)}%`;
+  const m = (x) => `£${x >= 10 ? x.toFixed(1) : x.toFixed(2)}`;
+  if (!(price > 0)) return undefined;
+  if (form === 'importing') {
+    const fr = v('freight'), tf = v('tariff');
+    if (tf > fr && tf > 0.05 * price) return `Your tariff adds ${m(tf)} a unit (${p(tf)} of the price): a tariff exception on this good would take it off.`;
+    if (fr > 0.1 * price) return `Freight is ${m(fr)} a unit (${p(fr)} of the price): a railway or a better road on this route would cut it.`;
+    return 'Most of the price is the source price: cheaper makers at the source, or your own, would bring it down.';
+  }
+  if (form === 'exporting') {
+    const fr = -v('freight');
+    if (fr > 0.1 * price) return `Freight to the buyer takes ${m(fr)} a unit (${p(fr)} of the price here): better transport would raise what your makers get.`;
+    return undefined;
+  }
+  if (band > 0) return 'At the ceiling: more makers here, or an import route, would bring it down.';
+  if (band < 0) return 'At the floor: an export route or more local buyers would lift it.';
+  if (base > 0 && price > 1.15 * base) return 'Dear against normal: more makers here, or an import route, would bring it down.';
+  if (base > 0 && price < 0.9 * base) return 'Cheap against normal: an export route or more local buyers would lift it.';
+  return undefined;
+}
+
 function priceEntry(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
   const s = idx(t, 'states', args[0]), g = idx(t, 'goods', args[1]);
@@ -55,27 +101,38 @@ function priceEntry(env, args, id) {
   const sId = t.states.rows[s].id, gId = t.goods.rows[g].id;
   const base = { id, title: `${t.goods.rows[g].name ?? gId} in ${t.states.rows[s].name ?? sId}`, icon: `g-${gId}`, unit: 'money',
     value: price, sum: true, spark: { field: 'price', axis: 'C', index: i },
-    bandBar: { lo: 0.75 * (t.goods.rows[g].basePrice ?? 1), hi: 1.3 * (t.goods.rows[g].basePrice ?? 1), at: price } };
-  const into = liveRoute(w, g, (r) => r.dst === s);
+    bandBar: (() => { const lb = w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1;   // the state's local base (par), not the table's gold base
+      return { lo: 0.75 * lb, hi: 1.3 * lb, at: price, floor: PRICE.FLOOR * lb, ceil: PRICE.CEIL * lb, base: lb }; })() };
+  const movers = moverLines(sim, g, s);
+  // the ledger follows the larger flow: a state that re-exports most of a small import is explained as an exporter
+  const into0 = liveRoute(w, g, (r) => r.dst === s), out0 = liveRoute(w, g, (r) => r.src === s);
+  const into = into0 && (!out0 || into0.flow >= out0.flow) ? into0 : null;
   if (into) {
     const lines = ledger(price, importParts(sim, into, s),
       { key: 'above_landed', label: 'Above landed cost', labelNeg: 'Below landed cost', icon: 'scales' });
-    return { ...base, form: 'importing', route: into.key, lines, links: [lines[0].link, `route:${into.key}`, lines.find((l) => l.key === 'tariff')?.link] };
+    lines.push(...movers);
+    // bible s.6.3 "At the ceiling: Only 70% of orders filled. Rationing: …": an importing state at the ceiling
+    // (Kelquinsund grain, 16% fed) showed only its freight; the local form had this link, the import form did not
+    const atCeil = w.markets.band[i] > 0;
+    if (atCeil) lines.push(info('filled', 'Orders filled (at the ceiling: rationed)', 'warning', w.markets.fill[i], { unit: 'pct', link: `ration:${sId}:${gId}` }));
+    return { ...base, form: 'importing', route: into.key, lines, extraInfo: movers.length + (atCeil ? 1 : 0), hint: changeHint(lines, price, t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'importing'), links: [lines[0].link, `route:${into.key}`, lines.find((l) => l.key === 'tariff')?.link, atCeil ? `ration:${sId}:${gId}` : null] };
   }
-  const out = liveRoute(w, g, (r) => r.src === s);
+  const out = out0;
   if (out) {
     const srcN = w.states.nation[s], dstN = nationOfEnd(w, out.dst);
     const back = fxRate(w, dstN, srcN);
     const dstP = isRegionEnd(out.dst) ? bidPrice(w, regionOf(out.dst), g) : w.markets.price[out.dst * w.dims.nGoods + g];
     const parts = [
-      line('buyer', `Buyer's price in ${endName(sim, out.dst)} ÷ exchange`, 'coin', dstP * back,
+      line('buyer', `Buyer's price in ${endLabel(sim, out.dst)}${Math.abs(back - 1) > 1e-9 ? ', in our money' : ''}`, 'coin', dstP * back,
         isRegionEnd(out.dst) ? {} : { link: `price:${endName(sim, out.dst)}:${gId}` }),
       line('freight', 'Freight', 'wagon', -(out.freightUnit ?? 0) * back, { link: `route:${out.key}` }),
     ];
     if (srcN !== dstN) parts.push(line('tariff', 'Tariff', 'tax', -(out.tariff ?? 0) * (out.border ?? 0) * back));
     parts.push(line('margin', "Traders' margin", 'trade', -TRADE.MIN_MARGIN * out.srcPrice));
-    const lines = ledger(price, parts, { key: 'gap', label: 'Gap', icon: 'scales' });
-    return { ...base, form: 'exporting', route: out.key, lines, links: [lines[0].link, `route:${out.key}`] };
+    // night 3: "Gap" said nothing; it is how far the price here sits above (or below) what exporting would fetch
+    const lines = ledger(price, parts, { key: 'gap', label: 'Above export value', labelNeg: 'Below export value', icon: 'scales' });
+    lines.push(...movers);
+    return { ...base, form: 'exporting', route: out.key, lines, extraInfo: movers.length, hint: changeHint(lines, price, t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'exporting'), links: [lines[0].link, `route:${out.key}`, w.markets.band[i] < 0 ? `glut:${sId}:${gId}` : null] };
   }
   if (w.week === 0) {   // before the first week: the start price is the whole ledger (no last week, no orders, no route costs yet)
     return { ...base, form: 'start', lines: [line('start', 'Start price', 'coin', price)],
@@ -84,8 +141,10 @@ function priceEntry(env, args, id) {
   const lines = ledger(price, [line('last', 'Last week', 'coin', w.markets.lastPrice[i])],
     { key: 'change', label: 'Change this week ▲', labelNeg: 'Change this week ▼', icon: 'trend' });
   lines.push(info('buy', 'Wanted (buy orders)', 'demand', w.markets.demand[i], { unit: 'qty' }), info('sell', 'Offered (sell orders)', 'supply', w.markets.supply[i], { unit: 'qty' }));
-  return { ...base, form: 'local', hint: 'Made and used here: no freight.', lines, extraInfo: 2,
-    links: [w.markets.band[i] > 0 ? `ration:${sId}:${gId}` : null] };
+  const ch = changeHint(lines, price, w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'local');
+  return { ...base, form: 'local', hint: `Made and used here: no freight.${ch ? ` ${ch}` : ''}`, lines, extraInfo: 2,
+    // bible s.6.3 "At the floor: Glut: 18 units a week into stores": the glut ledger was reachable from nowhere
+    links: [w.markets.band[i] > 0 ? `ration:${sId}:${gId}` : w.markets.band[i] < 0 ? `glut:${sId}:${gId}` : null] };
 }
 
 function spriceEntry(env, args, id) {
@@ -100,7 +159,7 @@ function spriceEntry(env, args, id) {
   if (floor != null) lines.push(info('floor', 'Floor (running cost)', 'pallet', floor));
   return { id, title: `${svc[k].name ?? svc[k].id} in ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: `s-${svc[k].id}`,
     unit: 'money', value: sv.price[i], sum: true, lines, extraInfo: floor != null ? 1 : 0, spark: { field: 'sPrice', axis: 'SV', index: i },
-    hint: sv.band[i] < 0 ? 'Running below cost: the carriers sell at their floor.' : undefined, links: [] };
+    hint: sv.band[i] < 0 ? 'Running below cost: the carriers sell at their floor.' : 'Set here, not traded: more buildings that provide it in this state lower it; more people buying it raise it.', links: [] };
 }
 
 function rationEntry(env, args, id) {
@@ -124,4 +183,73 @@ function glutEntry(env, args, id) {
   return { id, title: `Unsold ${t.goods.rows[g].name ?? t.goods.rows[g].id}`, icon: 'pallet', unit: 'qty', value, sum: true, lines, links: [] };
 }
 
-export const EXPLAIN = { price: priceEntry, sprice: spriceEntry, ration: rationEntry, glut: glutEntry };
+/**
+ * oprice:<region>:<good>  night 3, bible s.8.1 "overseas buying price ledger": the region's price for a good, in the
+ * player's money (gold ÷ par). Buying side: reference × own cycle × depth (52 weeks shipped against normal, floor 0.4×)
+ * × purse; selling side: reference × cycle × ask (52 weeks bought against normal, cap 1.75×). The price closes
+ * STEP (1/13) of the gap to that target each week, so "now" lags the target.
+ */
+function opriceEntry(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, o = w.continent?.overseas;
+  if (!o) throw new Error('explain oprice: overseas trade is off in this game');
+  const regions = t.overseas_regions?.rows ?? [];
+  const r = regions.findIndex((x) => x.id === args[0]);
+  const g = t.goods.index.get(args[1]) ?? -1;
+  if (r < 0 || g < 0) throw new Error(`explain oprice: unknown region or good "${args[0]}:${args[1]}"`);
+  const nG = w.dims.nGoods, i = r * nG + g, side = o.side[i];
+  if (!side) throw new Error(`explain oprice: ${args[0]} does not trade ${args[1]}`);
+  const par = env.me >= 0 ? (w.nations.par?.[env.me] || 1) : 1, m = (x) => x / par;
+  const ring = (arr) => { let s = 0; for (let k = 0; k < OVERSEAS.RING; k++) s += arr[i * OVERSEAS.RING + k]; return s; };
+  const ref = o.ref[i], cyc = o.cycle[i], normal = o.normal[i];
+  const lines = [info('ref', 'Reference price', 'coin', m(ref), { unit: 'money' }),
+    info('cycle', 'Its own trade cycle', 'gauge', cyc, { unit: 'ratio' })];
+  let target, hint = 'Its price sits at its reference times its own cycle.';
+  if (side > 0) {
+    const shipped = ring(o.shipped), df = depthFactor(shipped, normal);
+    const Y = yardstick(w, r), pf = purseFactor(o.purse[r], Y);
+    lines.push(info('depth', `Depth: shipped ${Math.round(normal > 0 ? 100 * shipped / normal : 0)}% of normal in 52 weeks (−30% per 100% over, floor 0.4×)`, 'ship', df, { unit: 'ratio' }),
+      info('purse', `Purse: ${Math.round(Y > 0 ? 100 * o.purse[r] / Y : 100)}% of normal (under 50% bids fall; under 20% it barters)`, 'gold', pf, { unit: 'ratio' }));
+    target = ref * cyc * df * pf;
+    if (pf < 1) hint = 'Its purse is short of gold: the price recovers as your imports from it refill the purse.';
+    else if (df < 1) hint = 'Aurelith shipped more than it normally takes: ship less there for a year and the price recovers.';
+  } else {
+    const bought = ring(o.bought), af = askFactor(bought, normal);
+    lines.push(info('ask', `Demand on it: bought ${Math.round(normal > 0 ? 100 * bought / normal : 0)}% of normal in 52 weeks (+30% per 100% over, cap 1.75×)`, 'crate', af, { unit: 'ratio' }));
+    target = ref * cyc * af;
+    if (af > 1) hint = 'Aurelith bought more than it normally sells: buy less there for a year and its asking price falls back.';
+  }
+  lines.push(info('target', 'Where the price is heading', 'up-arrow', m(target), { unit: 'money' }),
+    info('now', 'Price now (closes 1/13 of the gap a week)', 'coin', m(o.price[i]), { unit: 'money' }));
+  const name = regions[r].name ?? regions[r].id, gname = t.goods.rows[g].name ?? t.goods.rows[g].id;
+  return { id, title: `${gname}: ${name} ${side > 0 ? 'buys' : 'sells'}`, icon: 'ship', unit: 'money', value: m(o.price[i]), sum: false, lines, links: [],
+    hint };
+}
+
+/** plevel:<nation> -> the national price level (bible s.6.1 "Prices 147% of 1836"; worker/snapshot.js priceLevel's rule):
+ *  capital price x national wanted over base x wanted, goods only. Ledger: 1.00 at 1836 prices plus each good's push,
+ *  (price - base) x wanted / sum(base x wanted); the 8 largest pushes, the rest as one line. Night 3. */
+function plevelEntry(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, M = w.markets, nG = w.dims.nGoods;
+  const n = idx(t, 'nations', args[0]), cs = t.states.index?.get(t.nations.rows[n]?.capital);
+  if (cs === undefined || !M.base) throw new Error('explain plevel: no capital market');
+  const svcG = new Set(listServices(t).map((r) => r.good).filter((g) => g >= 0)), want = new Float64Array(nG);
+  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) for (let g = 0; g < nG; g++) want[g] += M.demand[s * nG + g];
+  let a = 0, b = 0; const rows = [];
+  for (let g = 0; g < nG; g++) {
+    if (svcG.has(g) || !(want[g] > 0)) continue;
+    const i = cs * nG + g, base = M.base[i];
+    if (!(base > 0) || !(M.price[i] > 0)) continue;
+    a += M.price[i] * want[g]; b += base * want[g]; rows.push([g, (M.price[i] - base) * want[g], M.price[i] / base]);
+  }
+  if (!(b > 0)) throw new Error('explain plevel: nothing wanted');
+  rows.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+  const cap = t.states.rows[cs].name ?? t.states.rows[cs].id;
+  const parts = [line('base', 'At normal 1836 prices', 'calendar', 1)];
+  for (const [g, d, r] of rows.slice(0, 8)) parts.push(line(`g_${t.goods.rows[g].id}`, `${t.goods.rows[g].name ?? t.goods.rows[g].id} (${Math.round(r * 100)}% of normal)`, `g-${t.goods.rows[g].id}`, d / b, { link: `price:${t.states.rows[cs].id}:${t.goods.rows[g].id}` }));
+  if (rows.length > 8) parts.push(line('rest', `${rows.length - 8} other goods`, 'market', rows.slice(8).reduce((x, [, d]) => x + d, 0) / b));
+  return { id, title: `Price level: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'scales', unit: 'ratio', value: a / b, sum: true,
+    lines: ledger(a / b, parts, { key: 'rounding', label: 'rounding', icon: 'info' }), links: [],
+    hint: `Prices at ${cap} against normal 1836 prices, each good weighted by how much your people and buildings want of it. Services are not in it.` };
+}
+
+export const EXPLAIN = { plevel: plevelEntry, price: priceEntry, sprice: spriceEntry, ration: rationEntry, glut: glutEntry, oprice: opriceEntry };

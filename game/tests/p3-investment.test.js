@@ -54,10 +54,10 @@ test('worked numbers: expected profit, hurdle, shortage cut, build time, shrink 
   // Hurdle: loan rate at bank rate 5%, confidence 60 = 8.6%; + 4% Proprietors; abroad +6%, -2 with Invite investment.
   close(inv.hurdle(banks.loanRate(0.05, 60)), 0.126);
   close(inv.hurdle(0.086, 'abroad', true), 0.126);
-  // Iron at 1.6x base: signal (1.6 - 1.4) / 0.35 = 4/7, return x (1 - 2/7); fill 0.5 wins when larger.
-  close(inv.shortageSignal(0.9, 80, 50), 4 / 7);
-  close(inv.shortageSignal(0.5, 50, 50), 0.5);
-  close(inv.shortageCut(0.14, 4 / 7), 0.1);
+  close(inv.shortageSignal(0.9, 80, 50), 0);
+  close(inv.shortageSignal(0, 50, 50), 0);
+  close(inv.shortageSignal(1, 87.5, 50), 1);
+  close(inv.shortageCut(0.14, 1), 0.07);
   // buildings.md: crew-weeks 25 -> 14 months -> 61 weeks; at least 12 months, at most 24.
   assert.equal(inv.buildWeeks(25), 61);
   assert.equal(inv.buildWeeks(0), 52);
@@ -97,12 +97,12 @@ test('candidates: iron shortage cuts the return and dearer iron raises the cost 
   ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30);
   const iron = tables.goods.index.get('iron');
   world.invest.fillLast[0 * world.dims.nGoods + iron] = 0.9;
-  world.invest.priceLast[0 * world.dims.nGoods + iron] = 80;
+  world.invest.priceLast[0 * world.dims.nGoods + iron] = 87.5;
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
   const cost = (86.66666666666666 * 5 + 20 * 50 / 0.9) * 1.1;
-  close(c.perUnit.signal, 4 / 7);
+  close(c.perUnit.signal, 1);
   close(c.perUnit.cost, cost);
-  close(c.perUnit.ret, (445.2 / cost) * (1 - 0.5 * 4 / 7));
+  close(c.perUnit.ret, (445.2 / cost) * 0.5);
 });
 
 test('candidates: building under way counted half own state, half whole market, less 3% (R4 rule 1, mild)', () => {
@@ -222,3 +222,23 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     const after = world.nations.ownersCash[0] + world.households.cash[0] + world.sites.reduce((a, x) => a + x.cash, 0);
     close(after, before);
   });
+
+test('a construction shortage halves one funded shift once, then clears below the ceiling', () => {
+  const tables = makeTables(), world = world2(tables), ctx = ctxOf(tables, world);
+  const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 5000, equity: 5000, loan: 0, bank: -1 });
+  const site = world.sites[i], shift = site.crewWeeks / site.weeks;
+  const iron = tables.goods.index.get('iron'), grain = tables.goods.index.get('grain');
+  assert.ok(Number.isInteger(grain));
+  world.markets.base = new Float64Array(world.markets.price.length).fill(10);
+  site.mat.grain = 3;
+  site.want.grain = 1;
+  site.got.grain = site.gotWeek.grain = 0;
+  world.markets.price[iron] = world.markets.price[grain] = 17.5;
+  inv.progress(ctx);
+  close(site.workDone, shift / 2);
+  assert.equal(site.got.iron, 0);
+  world.markets.price[iron] = world.markets.price[grain] = 17.49;
+  inv.progress(ctx);
+  close(site.workDone, shift * 1.5);
+  assert.equal(site.stuck, 0);
+});

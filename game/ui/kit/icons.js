@@ -8,6 +8,8 @@
 //   iconTier(id) -> 'art' | 'svg' | 'glyph' | 'missing'
 //   missingIcons() -> [ids]
 
+import { BUILDING_ART } from './building-art.js';
+import { GOODS_SVG } from './goods-svg.js';
 import { esc } from './html.js';
 
 const ART = new Map();          // id -> { x1, x2 } urls (48 and 96 px)
@@ -15,7 +17,59 @@ const SEEN = new Map();         // id -> tier
 let artBase = '';
 
 /** Inline SVG symbols (24 x 24 viewBox, currentColor). */
+// Night 3 (bible s.21 "new icons needed"): line drawings for the ids that only had an emoji glyph, in the same
+// 1.7-stroke round style as the screen icons, so they take the tone colour and read the same on every system.
+const ln = (d) => `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</g>`;
+const GEAR = '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>';
+const LINE_ICONS = {
+  scales: ln('<path d="M12 4v16M8 20h8M4 7h16M4 7l-2.5 6M4 7l2.5 6M20 7l-2.5 6M20 7l2.5 6"/><path d="M1.5 13a2.5 2 0 0 0 5 0zM17.5 13a2.5 2 0 0 0 5 0z"/>'),
+  book: ln('<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5zM12 6v14.5"/>'),
+  scroll: ln('<path d="M8 4h10a2 2 0 0 1 0 4h-1v10a2 2 0 0 1-2 2H6a2 2 0 0 1 0-4h2V4z"/><path d="M8 16h7M11 9h3M11 12h3"/>'),
+  flag: ln('<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>'),
+  trend: ln('<path d="M3 17l6-6 4 4 7-8"/><path d="M15 7h5v5"/>'),
+  'up-arrow': ln('<path d="M12 20V5M6 11l6-6 6 6"/>'),
+  'down-arrow': ln('<path d="M12 4v15M6 13l6 6 6-6"/>'),
+  flame: ln('<path d="M12 21c-4 0-6-3-6-6 0-4 4-6 4-10 3 2 4 5 3 8 1-1 2-2 2-4 2 2 3 4 3 6 0 3-2 6-6 6z"/>'),
+  bandage: ln('<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M10.5 12h3M12 10.5v3"/>'),
+  'cracked-coin': ln('<circle cx="12" cy="12" r="8"/><path d="M12 4l-1.5 5 3 3-2.5 4 1 4"/>'),
+  'life-ring': ln('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M6.3 6.3l3.2 3.2M17.7 6.3l-3.2 3.2M6.3 17.7l3.2-3.2M17.7 17.7l-3.2-3.2"/>'),
+  shield: ln('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'),
+  'push-arrow': ln('<path d="M4 7v10M8 12h11M15 8l4 4-4 4"/>'),
+  'barred-gate': ln('<path d="M4 21V4M20 21V4M4 9h16M4 15h16M9 9v6M14 9v6"/>'),
+  'crossed-export': ln('<path d="M3 12h15M14 8l4 4-4 4"/><path d="M6 5l10 14"/>'),
+  'padlocked-crate': ln('<path d="M3 9h12v11H3zM3 14.5h12M9 9v11"/><rect x="14" y="13" width="7" height="6" rx="1"/><path d="M15.8 13v-1.8a1.7 1.7 0 0 1 3.4 0V13"/>'),
+  wagon: ln('<path d="M3 8h15l-2 7H5z"/><circle cx="7" cy="18" r="2"/><circle cx="15" cy="18" r="2"/><path d="M18 8l3-3"/>'),
+  ship: ln('<path d="M3 17h18l-3 4H6z"/><path d="M12 3v14M12 4l6 11h-6M12 6l-5 9h5"/>'),
+  rail: ln('<path d="M8 3L5 21M16 3l3 18M7 7h10M6.3 12h11.4M5.6 17h12.8"/>'),
+  road: ln('<path d="M9 3L4 21M15 3l5 18M12 4v3M12 10v4M12 17v3"/>'),
+  river: ln('<path d="M3 8c3-2 6 2 9 0s6-2 9 0M3 13c3-2 6 2 9 0s6-2 9 0M3 18c3-2 6 2 9 0s6-2 9 0"/>'),
+  canal: ln('<path d="M3 20h18M3 15h6v5M15 9h6v11M9 15v-3h6"/><path d="M4 12c1-1 2 1 3 0M16 6c1-1 2 1 3 0"/>'),
+  tax: ln('<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>'),
+  gold: ln('<path d="M2 20l2-5h6l2 5zM12 20l2-5h6l2 5zM7 15l2-5h6l2 5z"/>'),
+  grain: ln('<path d="M12 21V7"/><path d="M12 8C10 7 9 5 9 3c2 1 3 3 3 5zM12 8c2-1 3-3 3-5-2 1-3 3-3 5zM12 13c-2-1-4-2-4-5 2 1 4 2 4 5zM12 13c2-1 4-2 4-5-2 1-4 2-4 5zM12 18c-2-1-4-2-4-5 2 1 4 2 4 5zM12 18c2-1 4-2 4-5-2 1-4 2-4 5z"/>'),
+  migration: ln('<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>'),
+  unrest: ln('<path d="M8 11V7a1.5 1.5 0 0 1 3 0v4M11 10V6a1.5 1.5 0 0 1 3 0v4M14 10V7a1.5 1.5 0 0 1 3 0v4"/><path d="M17 10a1.5 1.5 0 0 1 3 0v4c0 4-2.5 7-6.5 7H12c-3 0-5-2-5-5v-3c0-1.2.9-2 2-2h3"/>'),
+  plot: ln('<path d="M12 20v-8M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2-5-6-5 0 3 2 5 6 5zM5 20h14"/>'),
+  'gear-run': ln(GEAR), 'gear-short': ln(GEAR), 'gear-idle': ln(GEAR),
+  supply: ln('<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>'),
+  crate: ln('<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>'),
+  demand: ln('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  basket: ln('<path d="M3 10h18l-2 10H5z"/><path d="M7 10l4-6M17 10l-4-6M9 13v4M12 13v4M15 13v4"/>'),
+  level: ln('<path d="M5 20v-4M10 20v-8M15 20V8M20 20V4"/>'),
+  menu: ln('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  pin: ln('<path d="M12 21v-6M8 4h8l-1 6 3 3H6l3-3z"/>'),
+  terrain: ln('<path d="M2 19l6-10 4 6 3-4 7 8z"/>'),
+  cards: ln('<rect x="4" y="6" width="11" height="15" rx="1.5"/><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3H19a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5h-4"/>'),
+  sun: ln('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  moon: ln('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+  'hard-hat': ln('<path d="M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V12M14 7.5V12"/>'),
+  'shovel-rail': ln('<path d="M3 13l7-7M8 4l4 4-2 2-4-4zM13 21l3-11M20 21l-3-11M14.2 14h4.6M13.4 18h6.2"/>'),
+  'g-raw': ln('<path d="M12 3l8 9-8 9-8-9z"/>'),
+};
+
 const SVG = {
+  ...GOODS_SVG,
+  ...LINE_ICONS,
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/>',
   timer: '<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 13V9M9 2h6" stroke="currentColor" stroke-width="2"/>',
   warning: '<path d="M12 3 2 21h20z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10v5M12 17v2" stroke="currentColor" stroke-width="2"/>',
@@ -64,9 +118,16 @@ const SVG = {
   treasury: '<rect x="3" y="8" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8V5h8v3M12 12v4" stroke="currentColor" stroke-width="2"/>',
 };
 
+// aliases: the interest-group and output icons reuse the screen drawings
+SVG.ig = SVG.interests;
+SVG.gdp = SVG.building;
+// credit phases (bible s.21: bandage, upward arrow, flame, broken bank, cracked coin); a phase with art keeps its art
+for (const [ph, d] of [['ph-recovery', 'bandage'], ['ph-expansion', 'up-arrow'], ['ph-overheating', 'flame'], ['ph-panic', 'broken-bank'], ['ph-depression', 'cracked-coin']]) if (!SVG[ph]) SVG[ph] = SVG[d];
+SVG['not-yet'] = SVG.lock;
+
 /** Unicode glyphs (third tier). */
 const GLYPH = {
-  'up-arrow': '⬆', flame: '🔥', 'cracked-coin': '◔', bandage: '✚', 'shovel-rail': '⛏', 'life-ring': '◎', 'hard-hat': '⛑',
+  'up-arrow': '⬆', 'down-arrow': '⬇', flame: '🔥', 'cracked-coin': '◔', bandage: '✚', 'shovel-rail': '⛏', 'life-ring': '◎', 'hard-hat': '⛑',
   'gear-run': '⚙', 'gear-short': '⚙', 'gear-idle': '⚙', shield: '🛡', 'push-arrow': '➹', 'barred-gate': '⛔', 'crossed-export': '⊘',
   'padlocked-crate': '▣', wagon: '🛒', ship: '⛵', rail: '🚂', road: '🛤', river: '〰', canal: '≈', trade: '⇄', tax: '％',
   worker: '👷', scroll: '📜', scales: '⚖', trend: '📈', demand: '🛍', supply: '📦', crate: '📦', basket: '🧺', book: '📖',
@@ -92,7 +153,13 @@ export async function loadArt(manifestUrl) {
     const sq = (img.files ?? []).filter((f) => f.use === 'icon' || f.use === 'emblem').sort((a, b) => a.width - b.width);
     if (!sq.length) continue;
     ART.set(img.id, { sizes: sq.map((f) => [f.width, artBase + f.file]) });
+    if (img.id === 'g-sulfur' && !ART.has('g-sulphur')) ART.set('g-sulphur', ART.get(img.id));
     n++;
+  }
+  // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
+  for (const [type, painting] of Object.entries(BUILDING_ART)) {
+    const id = `b-${type}`;
+    if (!ART.has(id) && ART.has(painting)) ART.set(id, ART.get(painting));
   }
   return n;
 }

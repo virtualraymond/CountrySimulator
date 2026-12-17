@@ -82,7 +82,7 @@ test('T20 drawer: breadcrumb keeps at most 8, back pops; Why trail shows at most
   const trail = { links: Array.from({ length: 7 }, (_, k) => ({ week: k, icon: 'info', label: `l${k}`, value: k, unit: 'qty', ref: null })), also: [], stop: 'depth' };
   const r = trailRows(trail);
   assert.equal(MAX_TRAIL, 5); assert.equal(r.links.length, 5);
-  assert.deepEqual(r.links.map((x) => x.week), [6, 5, 4, 3, 2]);   // newest first
+  assert.deepEqual(r.links.map((x) => x.week), [0, 6, 5, 4, 3]);   // night 3: the start stays on top (bible s.16 chain), then newest first
   assert.match(r.stop.text, /five links|5 links/);
 });
 

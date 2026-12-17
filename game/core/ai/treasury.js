@@ -108,7 +108,7 @@ export function run(ctx, n, d, { works = true, lend = true, tariff = 'campaign' 
   if (!world.fiscal) return 1;
   trackBases(world, n, !!ctx.date?.monthEnd);
   if (works) worksSwitch(ctx, n, d);
-  orders(ctx, n, d, { S, hi, cash, st }, lend, tariff === 'direct');
+  orders(ctx, n, d, { S, hi, cash, st }, lend, tariff === 'direct', tariff === 'off');
   return 1;
 }
 
@@ -272,7 +272,7 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
  *   adopt Profit tax / Income tax once their gate is open, collection >= 80% and the band is short or frozen (Q1 (b): only
  *   when the desk needs revenue, never in a surplus; set_tax_on; P5 runs the budget act).
  */
-function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false) {
+function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noTariff = false) {
   const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
   const view = taxView(world, n);
   const revNow = currentRevenue(world, n, view);           // a year's taxes at today's rates (null until measured)
@@ -302,7 +302,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false) {
     if (!done) done = dutyStep(ctx, n);                        // step 3c: the highest consumption duty -1 point
     if (!done) done = offStep(ctx, n, view);                   // step 3d: an adopted tax still collecting at its floor off
     if (!done) done = licenceStep(ctx, n);                     // step 3e: a licence fee cancelled
-    if (!done) done = tariffStep(ctx, n, view, cash, hi, direct); // step 3f (owner answer W2 (a); Q2 (b); Q7 (a): before loans abroad)
+    if (!done && !noTariff) done = tariffStep(ctx, n, view, cash, hi, direct); // step 3f (owner answer W2 (a); Q2 (b); Q7 (a): before loans abroad)
     if (!done && lend) done = lendStep(ctx, n, cash - hi);     // step 5 (Phase 10)
     if (done) { ai.lastStep[n] = w; ai.surplusWeeks[n] = 0; }
   } else if (ai.shortWeeks[n] >= d.lag && stepFree && (st === BAND.SHORT || st === BAND.FREEZE)) {

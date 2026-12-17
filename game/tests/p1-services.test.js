@@ -90,18 +90,18 @@ test('updateServicePrice: the goods rule with the service floor; lastPrice; reas
   const sv = world.services;
   const set = (s, k, buy, sell) => { const i = services.atS(world, s, k); sv.demand[i] = buy; sv.supply[i] = sell; return i; };
 
-  // Normal step: half-way to the target (buy 120, sell 100 -> target base x 1.15).
+  // Normal step: directly to the target (buy 120, sell 100 -> target base x 1.15).
   const i = set(0, 1, 120, 100);
   services.updateServicePrice(ctx, 0, 1);
   assert.equal(sv.lastPrice[i], 1);
   close(sv.price[i], nextPrice(1, targetPrice(1, 120, 100), 1));
-  close(sv.price[i], 1.075);
+  close(sv.price[i], 1.15);
   assert.equal(sv.band[i], 0);
   assert.equal(reasons.length, 0);
 
   // Freight with no buyers: sinks to 0.7 x base (never the goods floor 0.25), one 'floor' reason.
   const h = set(1, 0, 0, 50);
-  for (let w = 0; w < 30; w++) services.updateServicePrice(ctx, 1, 0);
+  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 1, 0);
   close(sv.price[h], 0.6 * 0.7);
   assert.equal(sv.band[h], -1);
   assert.equal(reasons.length, 1);
@@ -112,13 +112,13 @@ test('updateServicePrice: the goods rule with the service floor; lastPrice; reas
 
   // Shop trade with no buyers uses the goods floor 0.25 x base.
   const st = set(1, 1, 0, 50);
-  for (let w = 0; w < 30; w++) services.updateServicePrice(ctx, 1, 1);
+  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 1, 1);
   assert.equal(sv.price[st], 0.25);
   assert.equal(reasons.at(-1).act, 'floor');
 
   // Lodging with no sellers: rises to exactly 1.75 x base (so clearBook's ceiling test is exact), then back.
   const l = set(0, 2, 40, 0);
-  for (let w = 0; w < 30; w++) services.updateServicePrice(ctx, 0, 2);
+  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 0, 2);
   assert.equal(sv.price[l], 0.3 * 1.75);
   assert.equal(sv.band[l], 1);
   assert.equal(reasons.at(-1).act, 'ceiling');

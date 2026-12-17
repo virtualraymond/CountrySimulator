@@ -34,7 +34,7 @@ function requests(ready, week) {
     ['explain', `crisis:${st.nations[0]}:fail`], ['explain', `coming:${st.nations[0]}:${st.goods[1]}`], ['explain', `wage:${st.states[0]}:0`],
     ['why', `explain:price:${st.states[1]}:${st.goods[1]}`], ['why', `explain:conf:${st.nations[0]}`],
     ['series', null, { field: 'price', index: 1, weeks: 52 }],
-    ['building', '0'], ['state', st.states[1]], ['tech', 'T-29'], ['reasons', null, { limit: 20 }],
+    ['buildPlan', 'farm'], ['building', '0'], ['hhbuy', null, { good: st.goods[1] }], ['lawpreview', null, { group: 'tariff', step: 2 }], ['agreements', null, {}], ['campaignOdds', null, { lawGroup: 'tariff', step: 'moderate' }], ['savings', null, {}], ['emigration', null, {}], ['losses', null, {}], ['historyCheck', null, {}], ['overseasPrices', null, { good: st.goods[1] }], ['overseas', null, {}], ['claims', null, { holder: st.nations?.[1] ?? 1 }], ['levies', null, {}], ['debtsWith', null, { other: st.nations?.[1] ?? 1 }], ['state', st.states[1]], ['tech', 'T-29'], ['reasons', null, { limit: 20 }],
     ['preview', null, { kind: 'bankRate', args: { nation: st.nations[0], rate: 0.05 } }],
     ['preview', null, { kind: 'bondIssue', args: { nation: st.nations[0], amount: 10000 } }],
   ];

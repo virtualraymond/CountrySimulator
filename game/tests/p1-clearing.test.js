@@ -187,16 +187,14 @@ test('recordMarket: supply, demand, fill and households fill', async () => {
   assert.equal(world.markets.fill[i], 1); assert.equal(world.markets.hhFill[i], 1);
 });
 
-test('updatePrice: half-way to target, snaps to the ceiling, one reason per band change', async () => {
+test('updatePrice: direct quote at the ceiling, one reason per band change', async () => {
   const { world, ctx, reasons, G, tables } = await setup();
   const g = G('grain'), i = at(world, 0, g), base = tables.goods.rows[g].basePrice;
   world.markets.demand[i] = 20; world.markets.supply[i] = 10; // target = base x 1.75 (clamped)
   updatePrice(ctx, 0, g);
   assert.equal(world.markets.lastPrice[i], base);
-  close(world.markets.price[i], base * 1.375);
-  assert.equal(world.markets.band[i], 0); assert.equal(reasons.length, 0);
-  for (let k = 0; k < 10; k++) updatePrice(ctx, 0, g);
-  assert.equal(world.markets.price[i], base * PRICE.CEIL); // exact (snap)
+  assert.equal(world.markets.price[i], base * PRICE.CEIL);
+  updatePrice(ctx, 0, g);
   assert.equal(world.markets.band[i], 1);
   assert.equal(reasons.length, 1);
   const r = reasons[0];
@@ -204,10 +202,10 @@ test('updatePrice: half-way to target, snaps to the ceiling, one reason per band
   assert.deepEqual(r.actor, { type: 'state', id: tables.states.rows[0].id });
   assert.deepEqual(r.target, { type: 'good', id: 'grain' });
   assert.deepEqual(r.because.map((x) => x.factor), ['buy', 'sell']);
-  // no trade: half-way back to base (owner answer of 16 Dec 2026 to the market audit's Q4; was: unchanged)
+  // no trade: directly back to base
   world.markets.demand[i] = 0; world.markets.supply[i] = 0;
   updatePrice(ctx, 0, g);
-  close(world.markets.price[i], base * (PRICE.CEIL + 1) / 2);
+  close(world.markets.price[i], base);
   assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'normal');
   world.markets.demand[i] = 10; world.markets.supply[i] = 10; // toward base: still 'normal', no new reason
   updatePrice(ctx, 0, g);

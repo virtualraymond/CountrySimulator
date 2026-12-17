@@ -94,7 +94,7 @@ test('tone: colour needs a pair (R5); neutral does not', () => {
 test('icons: every icon has role=img and an aria-label; tiers; missing ids are listed', () => {
   const svg = icon('lock');
   assert.match(svg, /role="img"/); assert.match(svg, /aria-label="lock"/);
-  assert.equal(iconTier('lock'), 'svg'); assert.equal(iconTier('ship'), 'glyph');
+  assert.equal(iconTier('lock'), 'svg'); assert.equal(iconTier('ship'), 'svg'); assert.equal(iconTier('hurdle'), 'glyph'); // night 3: ship is a line drawing now
   icon('no-such-icon');
   assert.ok(missingIcons().includes('no-such-icon'));
 });

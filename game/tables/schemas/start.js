@@ -39,7 +39,8 @@ export const startStates = {
 };
 export const startMarkets = {
   table: 'startMarkets', required: false,
-  fields: { id: str, price: { type: 'number', min: 0, required: true }, lastPrice: num0, store: num0, traderHeld: qtyMap },
+  fields: { id: str, price: { type: 'number', min: 0, required: true }, lastPrice: num0, store: num0, traderHeld: qtyMap,
+    supply: num0, demand: num0, buyLocal: num0, fill: num0, hhFill: num0 },
 };
 export const startNations = {
   table: 'startNations', required: false,
@@ -62,7 +63,16 @@ export const startNations = {
 };
 export const startFlows = {
   table: 'startFlows', required: false,
-  fields: { id: str, qtyWeek: num0 },                                         // id 'from>to:good' (states or regions)
+  // waiting: goods bought at the source and waiting for freight (route.waiting at the freeze), optional
+  fields: { id: str, qtyWeek: num0, waiting: num0 },                           // id 'from>to:good' (states or regions)
+};
+// startLots: the lots in transit at the freeze (stage A's trade.lots), one row per (route, nation, weeksLeft); optional.
+// id = '<route>|<nation>|<weeksLeft>' (unique), route 'from>to:good' (states or regions; a region end = an overseas-bound
+// or imported lot), nation = the trader's nation, weeksLeft = weeks to arrival (0 = lands in the first week), unitCost = qty-weighted cost a unit.
+// A missing table = no lots.
+export const startLots = {
+  table: 'startLots', required: false,
+  fields: { id: str, route: str, nation: str, qty: num0, weeksLeft: num0, unitCost: num0 },
 };
 export const startOverseas = {
   table: 'startOverseas', required: false,

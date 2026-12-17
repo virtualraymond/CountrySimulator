@@ -1,19 +1,24 @@
 // Tutorial chapter 3: Supply chains (TUT ch3). Zanaror is next door (one highlands leg); its start iron mine is
 // removed in set-up once the start tables place one (P8-start).
-import { on, command, count, ownSum, cell, live } from '../runner.js';
+import { on, command, count, ownSum, cell, live, builds, either } from '../runner.js';
 
 export default {
   id: 3, title: 'Supply chains', needs: [], skips: 1,
   steps: [
-    { id: 'why', showMe: '#alerts', tick: on('why'),
-      card: (c) => `Iron costs ${live(cell(c, 'price', 'jorosum', 'iron'))} in Jorosum and your steelworks is short of it. Press Why? on the alert about it.` },
-    { id: 'overlay', tick: on('overlay', (p) => p.id === 'shortages'), card: 'Switch the map to the Shortages overlay.' },
-    { id: 'build', owed: 'build command', tick: count(command('build', (a) => a.type === 'ironmine'), 2),
-      card: 'Build two iron mines; Zanaror next door has the ore.' },
+    // night 3: no iron alert shows in the first weeks of this world, so the iron price's own ledger also ticks the step
+    { id: 'why', showMe: '#alerts', tick: either(on('why'), on('pin', (p) => p.explainId === 'price:jorosum:iron')),
+      card: (c) => `Iron costs ${live(cell(c, 'price', 'jorosum', 'iron'))} in Jorosum and your steelworks is short of it. Run one week (Play, then Pause), then find out why: click the iron price of Jorosum (Markets tab of the state, or the Prices map mode) to pin its ledger, or press Why? on an alert in Needs your attention.` },
+    { id: 'overlay', tick: on('overlay', (p) => p.id === 'shortages'), card: 'Switch the map to the Shortages map mode.' },
+    // night 3: was owed on a 'build' command no screen sends; Market economy: subsidy on the card (as ch1), or two state orders
+    { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'ironmine'), builds('ironmine', 2)),
+      act: [{ label: 'Subsidise iron mines (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'ironmine', rate: 0.05 } }) }],
+      card: 'Get iron mined: Zanaror next door has the ore. Under Laissez-Faire your owners build mines when they pay; subsidise iron mines with the button below so they build sooner.' },
     { id: 'steel', next: true, tick: (c) => (ownSum(c, 'made', 'steel') ?? 0) >= 5,
       card: (c) => `Wait until Cascoren makes 5 steel a week (now ${live(ownSum(c, 'made', 'steel'), 'qty')}).` },
     { id: 'pin', tick: on('pin', (p) => String(p.explainId).startsWith('buse:')),
       card: 'Pin the use line of the steelworks: its worst input decides how hard it can run.' },
+    // night 3, bible s.20: every chapter ends with a Why? trail (Next skips it)
+    { id: 'whytrail', next: true, tick: on('why'), card: "Last, the Why? trail again. Press Why? on the steelworks' shortage alert (or any alert) and check the chain now ends at the iron you built for." },
   ],
   success: {
     check: (c) => (ownSum(c, 'made', 'steel') ?? 0) >= 5,

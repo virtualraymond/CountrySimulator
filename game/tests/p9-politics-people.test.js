@@ -101,11 +101,13 @@ test('T19 Diplomacy: relations words and signs, matrix, nation card with the pla
   assert.doesNotMatch(diplomacy.matrixHtml(ids, names, undefined, 0), BAD);
   const card = diplomacy.nationCardHtml({ ids, names, me: 0, m: 1, rel, phase: Int8Array.from([1, 3, 0]), conf: [50, 20, 60],
     moves: [{ week: 12, kind: 'trade', act: 'route', target: { type: 'good', id: 'grain' } }, { week: 10, kind: 'zzz', act: 'odd' }], ctxName: (t, x) => String(x) });
-  assert.match(card, /Plans: unknown \(no pact\)/);
+  assert.match(card, /Private plans: hidden \(shared with pact partners only\)/);   // night 3: public plans show as Intentions
   assert.match(card, /class="ic"[^>]*aria-label="locked"|aria-label="locked"/);
   assert.match(card, /panic/); assert.match(card, /wk 12/); assert.match(card, /zzz odd/);
-  assert.equal((card.match(/class="dp-prop"/g) ?? []).length, 5);
-  assert.doesNotMatch(card, /disabled/, 'agreement buttons live once relations exist');
+  assert.equal((card.match(/class="dp-prop/g) ?? []).length, 5);
+  // night 3: at relations −45 every proposal is below its line (20 to 60): locked with the reason, not sent to be rejected
+  assert.equal((card.match(/class="dp-prop dp-low"[^>]* disabled/g) ?? []).length, 5);
+  assert.match(card, /relations −?-?45: needs 20 or more/);
   assert.equal(pairsOk(card), 0);
   assert.doesNotMatch(card, BAD);
   const noRel = diplomacy.nationCardHtml({ ids, names, me: 0, m: 2, rel: undefined, phase: undefined, conf: undefined, moves: null });
@@ -129,7 +131,7 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal((html.match(/<tr data-prof=/g) ?? []).length, 11);
   const order = [...html.matchAll(/<tr data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
-  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Cottagers: share selling surplus/);
+  assert.match(html, /data-prof="cottagers"[\s\S]*?class="wf-extra"[\s\S]*?Cottagers work one family plot per state[\s\S]*?surplus spoils/);
   assert.match(html, /data-prof="servants"[\s\S]*?class="wf-extra"[\s\S]*?Servants work for[\s\S]*?Farmhands/);
   assert.doesNotMatch(html, BAD);
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 2).at, 2);

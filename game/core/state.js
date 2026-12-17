@@ -3,7 +3,7 @@
 // Everything in `world` is saved; tables are not (they are reloaded and checked by hash).
 
 import { hashValue } from './hash.js';
-import { initTrade } from './trade/traders.js';
+import { initTrade, seedPipeline } from './trade/traders.js';
 import { TARIFF_LAW_IDS } from './trade/tariffs.js';
 import { initBook } from './trade/book.js';
 import { initCards } from './events/cards.js';
@@ -298,6 +298,9 @@ function applyStartGoods(world, tables) {
       const i = s * nG + g;
       world.markets.price[i] = r.price;
       world.markets.lastPrice[i] = r.lastPrice ?? r.price;
+      // stage A's last order book (warm-up freeze): week 0 reads last week's market as it was, not an empty one
+      for (const k of ['supply', 'demand', 'buyLocal']) if (r[k] != null && world.markets[k]) world.markets[k][i] = r[k];
+      for (const k of ['fill', 'hhFill']) if (world.markets[k]) world.markets[k][i] = r[k] ?? 1;   // written only when under 1
       addStore(world, s, g, r.store ?? 0);
       continue;
     }
@@ -354,6 +357,7 @@ function applyStartTrade(world, tables) {
       ring.fill(o.normal[i] / OVERSEAS.RING, i * OVERSEAS.RING, (i + 1) * OVERSEAS.RING);
     }
   }
+  seedPipeline(world, tables);       // route waiting (startFlows) and lots in transit (startLots): goods only, no money
 }
 
 /** startHouseholds: per (state x profession) group cash, wage, spending reference (after initPeople set the shape). */

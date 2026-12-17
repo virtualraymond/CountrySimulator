@@ -6,7 +6,9 @@ import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet, chip } from '../../kit/chips.js';
 import { table } from '../../kit/table.js';
-import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml } from './index.js';
+import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml, adviceHtml, openBtn, tabBtn } from './index.js';
+import { spark } from '../../kit/spark.js';
+import { spanText } from './budget.js';
 
 export const id = 'currency';
 export const name = 'Currency';
@@ -22,7 +24,9 @@ const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
 export function wants(m) {
   const out = [];
-  for (let n = 0; n < m.nNations; n++) if (n !== m.me) out.push({ key: `explain:fx:${m.meId}:${m.nid(n)}`, what: 'explain', id: `fx:${m.meId}:${m.nid(n)}`, every: 4 });
+  for (let n = 0; n < m.nNations; n++) if (n !== m.me && m.isNation?.(n) !== false) out.push({ key: `explain:fx:${m.meId}:${m.nid(n)}`, what: 'explain', id: `fx:${m.meId}:${m.nid(n)}`, every: 4 });
+  out.push({ key: `series:metalValue:${m.me}`, what: 'series', args: { field: 'metalValue', axis: 'N', index: m.me, weeks: 14 }, every: 1 });
+  out.push({ key: `series:priceLevel:${m.me}`, what: 'series', args: { field: 'priceLevel', axis: 'N', index: m.me, weeks: 1000 }, every: 4 });
   return out;
 }
 
@@ -33,16 +37,45 @@ export function goldFlowHtml(v, nid) {
   return value(Math.abs(v), 'money', { explain: `gold:${nid}`, tone: v > 0 ? 'pos' : 'neg', arrow: v > 0 ? '▲' : '▼', word: v > 0 ? 'in' : 'out' });
 }
 
+/** currencyAdvice(m) -> gold flow and metal cover in words, with the trade and bank levers. */
+export function currencyAdvice(m) {
+  const g = m.v('goldNet'), metal = m.v('metalValue'), st = m.v('standard');
+  if (!ok(g) && !ok(metal)) return '';
+  const why = [];
+  if (ok(g) && g !== 0) why.push(g < 0 ? 'Gold leaves the country: we buy more abroad than we sell (a trade deficit is paid in metal).' : 'Gold comes in: we sell more abroad than we buy.');
+  const lastWks = ok(metal) && ok(g) && g < 0 && metal > 0 ? metal / -g : null;
+  if (lastWks != null) why.push(`At this week's rate the vaults last <b>${spanText(Math.round(lastWks))}</b>.`);   // night 3: was "about 3110 weeks"
+  if (ok(m.v('foreignClaims')) && m.v('foreignClaims') > 0) why.push('Our banks also lend abroad; that money is not lent at home.');
+  // night 3: a drain the vaults outlast by 10+ years is a trickle, not an alarm (£12 a week on £38k read "Gold is flowing out")
+  const trickle = lastWks != null && lastWks >= 520;
+  const out = ok(g) && g < 0 && !trickle;
+  const tone = out && ok(metal) && metal / -g < 52 ? 'neg' : out ? 'warn' : 'pos';
+  const title = trickle ? 'Gold is trickling out' : out ? 'Gold is flowing out' : ok(g) && g > 0 ? 'Gold is flowing in' : 'Currency steady';
+  const meaning = out ? `Less metal behind the money tightens credit${st === GOLD ? ' and, on the gold standard, can force a suspension' : ''}. Sell more abroad or buy less.`
+    : 'Metal behind the money is safe; credit can grow.';
+  const todo = out ? [openBtn('trade', { tab: 'goods' }, 'Imports and exports', 'trade'), openBtn('market', {}, 'Goods we import', 'market'), tabBtn('central', 'Raise the bank rate', 'bank')]
+    : [openBtn('trade', { tab: 'goods' }, 'Trade', 'trade')];
+  return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
+}
+
 export function html(m) {
   const nid = m.meId;
   const st = m.v('standard');
   const sd = ok(st) ? STANDARDS[st] : null;
   const lede = `<p class="lede">${icon('info')}What our money is worth, how much metal stands behind it, and what it buys abroad.</p>`;
 
+  // bible s.9.5: vault metal ▲▼ this quarter (13 weeks); price level since 1836 (1 = normal 1836 prices), neutral arrows
+  const vals = (k) => (m.get(k)?.values?.[0] ?? []).filter((x) => ok(x));
+  const metal = vals(`series:metalValue:${m.me}`), lvl = vals(`series:priceLevel:${m.me}`);
+  const qChg = metal.length >= 2 && metal[0] > 0 ? metal[metal.length - 1] / metal[0] - 1 : null;
+  const arrow = (x) => (x == null ? '' : ` <span class="count">${x > 0.0005 ? '▲' : x < -0.0005 ? '▼' : '·'}${Math.abs(100 * x).toFixed(1)}% ${metal.length - 1} wk</span>`);
+  const lvNow = m.v('priceLevel');
+  const lvHtml = ok(lvNow) ? `<b class="ex" data-explain="plevel:${nid}" tabindex="0">${lvNow.toFixed(2)}×</b> <span class="count">1836 = 1.00</span>${lvl.length > 3 ? ` ${spark(lvl, { width: 90, height: 18, label: 'price level' })}` : ''}` : notYet();
   const money = cardHtml('Our currency', 'gold', kvHtml([
+    ['scales', 'Price level', lvHtml],
     ['scales', 'Standard', sd ? `<span class="chip tn tn-neutral">${icon(sd[2])}${esc(sd[1])}</span>` : notYet()],
     ['coin', 'Par (against gold)', value(m.v('par'), 'ratio', { icon: 'gold' })],
-    ['gold', 'Metal in the vaults', value(m.v('metalValue'), 'money', { icon: 'gold' })],
+    ['gold', 'Metal in the vaults', value(m.v('metalValue'), 'money', { icon: 'gold' }) + arrow(qChg)],
     ['gold', 'Gold from trade this week', goldFlowHtml(m.v('goldNet'), nid)],
     ['coin', 'Coin hoarded', value(m.v('hoard'), 'money')],
     ['flag', 'Our banks\' claims abroad', value(m.v('foreignClaims'), 'money')],
@@ -50,7 +83,7 @@ export function html(m) {
 
   const rows = [];
   for (let n = 0; n < m.nNations; n++) {
-    if (n === m.me) continue;
+    if (n === m.me || m.isNation?.(n) === false) continue;
     const key = `explain:fx:${nid}:${m.nid(n)}`;
     const e = m.get(key), err = m.cache.get(key)?.error;
     rows.push({ key: m.nid(n), cells: {
@@ -75,7 +108,7 @@ export function html(m) {
     + `${actButton({ cmd: 'capitalControls', args: { on: true }, slot: 'controls', label: 'Impose', icon: 'barred-gate' })}`
     + `${actButton({ cmd: 'capitalControls', args: { on: false }, slot: 'controls', label: 'Lift', icon: 'check' })}</div>${pvSlot('controls')}</div>`;
   const tools = cardHtml('Money abroad', 'flag', suspend + foreign + controls
-    + noteHtml('info', 'The current limit and controls are not in the snapshot yet: the buttons send an order, the effect shows in the banks\' claims abroad.'));
+    + noteHtml('info', 'Decisions take effect at the next week. Their effect shows in our banks\' claims abroad above.'));
 
-  return lede + `<div class="grid">${money}${fx}</div>` + tools;
+  return lede + currencyAdvice(m) + `<div class="grid">${money}${fx}</div>` + tools;
 }

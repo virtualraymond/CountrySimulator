@@ -16,6 +16,9 @@ import { notYet } from '../kit/chips.js';
 import { entryLines } from '../kit/tooltip.js';
 import { spark } from '../kit/spark.js';
 import { fmtOf, ok, clean } from '../kit/fmt.js';
+import { alertInfo, names } from './alerts.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
+import { FACTOR_WORDS } from './gazette.js';
 
 export const id = 'drawer';
 export const MAX_CRUMB = 8;
@@ -46,9 +49,11 @@ const UNIT_ICON = { money: 'coin', weeks: 'timer' };
 /** trailRows(trail) -> { links (newest first, ≤ 5), also, stop: { icon, text } } ready to draw. */
 export function trailRows(trail) {
   const row = (l) => ({ week: l.week ?? null, icon: l.icon ?? 'info', label: l.label ?? '', text: valText(l.value, l.unit), unit: l.unit, ref: l.ref ?? null });
-  const links = (trail?.links ?? []).slice().sort((a, b) => (b.week ?? 0) - (a.week ?? 0)).slice(0, MAX_TRAIL).map(row);
+  // night 3: the worker sends the chain effect-first (whyTrail keeps its start on top); keep that order, newest first after it
+  const [head, ...rest] = trail?.links ?? [];
+  const links = (head ? [head, ...rest.slice().sort((a, b) => (b.week ?? 0) - (a.week ?? 0))] : []).slice(0, MAX_TRAIL).map(row);
   const [ic, text] = STOP[trail?.stop] ?? ['info', 'Stopped'];
-  return { links, also: (trail?.also ?? []).map(row), stop: { icon: ic, text } };
+  return { links, also: (trail?.also ?? []).map(row), stop: { icon: ic, text }, because: trail?.because ?? [] };
 }
 
 const go = (target, html, title = null) => `<button type="button" class="dw-go" data-go="${esc(target)}"${title ? ` title="${esc(title)}"` : ''}>${html}</button>`;
@@ -56,13 +61,14 @@ const go = (target, html, title = null) => `<button type="button" class="dw-go" 
 export const refTarget = (ref) => (ref == null ? null : String(ref).startsWith('explain:') ? String(ref).slice(8) : `${WHY}${ref}`);
 
 /** entryHtml(entry, { series }) -> drawer body for an Explain entry (pure). */
-export function entryHtml(entry, { series = null } = {}) {
+export function entryHtml(entry, { series = null, tables = null } = {}) {
   if (!entry) return '';
   const head = (total) => `<div class="dw-head">${icon(entry.icon ?? 'info', { size: 20 })}<h3>${esc(entry.title ?? entry.id)}</h3>${total}</div>`;
   if (entry.pending) return `${head('')}<p class="dw-r">${notYet(entry.phase ?? null)}</p>${entry.hint ? `<p class="dw-hint">${icon('info')}${esc(entry.hint)}</p>` : ''}`;
   const { rows, total } = entryLines(entry);
   const uIc = UNIT_ICON[entry.unit];
-  const out = [head(`<b class="dw-total num">${uIc ? icon(uIc) : ''}${esc(total)}</b>`)];
+  // night 3: an entry with no single number (value null: "What people buy") showed a bare "—" headline
+  const out = [head(entry.value == null && !entry.sum ? '' : `<b class="dw-total num">${uIc ? icon(uIc) : ''}${esc(total)}</b>`)];
   if (rows.length) {
     out.push('<div class="dw-lines">');
     for (const r of rows) {
@@ -76,7 +82,7 @@ export function entryHtml(entry, { series = null } = {}) {
   const bb = entry.bandBar;
   if (bb && ok(bb.at) && ok(bb.lo) && ok(bb.hi) && bb.hi > bb.lo) {
     const f = fmtOf(entry.unit);
-    const span = bb.hi - bb.lo, lo = bb.lo - span * 0.5, hi = bb.hi + span * 0.5;
+    const span = bb.hi - bb.lo, lo = Math.min(bb.lo - span * 0.5, ok(bb.floor) ? bb.floor : Infinity), hi = Math.max(bb.hi + span * 0.5, ok(bb.ceil) ? bb.ceil : -Infinity);
     const pc = (v) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
     const side = bb.at < bb.lo ? '▼ below the band' : bb.at > bb.hi ? '▲ above the band' : '· inside the band';
     out.push(`<div class="dw-band"><div class="dw-bar" role="img" aria-label="band bar"><i class="dw-in" style="left:${pc(bb.lo).toFixed(1)}%;width:${(pc(bb.hi) - pc(bb.lo)).toFixed(1)}%"></i>`
@@ -92,11 +98,15 @@ export function entryHtml(entry, { series = null } = {}) {
     }
   }
   const links = (entry.links ?? []).slice(0, 3);
-  if (links.length) out.push(`<div class="dw-links">${links.map((l) => go(l, `${icon('info')}${esc(l)}`, 'open')).join('')}</div>`);
+  if (links.length) out.push(`<div class="dw-links">${links.map((l) => go(l, `${icon('info')}${esc(linkLabel(l, tables))}`, 'open')).join('')}</div>`);
   if (entry.hint) out.push(`<p class="dw-hint">${icon('info')}${esc(entry.hint)}</p>`);
   out.push(`<div class="dw-act">${go(`${WHY}explain:${entry.id}`, `${icon('why')}Why?`, 'follow the cause back')}</div>`);
   return clean(out.join(''));
 }
+
+/** factorWord('lend_growth') -> 'lend growth'; factorNum(x) -> the factor as recorded, 3 significant places at most. */
+export const factorWord = (f) => FACTOR_WORDS[f] ?? String(f).replace(/_/g, ' ');   // night 3: the Gazette's plain words
+export const factorNum = (v) => (!ok(v) ? '' : Math.abs(v) >= 100 ? String(Math.round(v)) : Math.abs(v) >= 1 ? v.toFixed(1) : v === 0 ? '0' : v.toFixed(3)).replace('-', '\u2212');
 
 /** trailHtml(trail, ref) -> drawer body for a Why? trail (pure). */
 export function trailHtml(trail, ref = '') {
@@ -107,8 +117,10 @@ export function trailHtml(trail, ref = '') {
     const tgt = refTarget(l.ref);
     return `<li>${tgt ? go(tgt, inner, 'open this link') : `<span class="dw-lab">${inner}</span>`}</li>`;
   };
-  const out = [`<div class="dw-head">${icon('why', { size: 20 })}<h3>Why?</h3><small>${esc(ref)}</small></div>`];
+  const out = [`<div class="dw-head">${icon('why', { size: 20 })}<h3>Why?</h3>${/^(alert|reason):/.test(ref) ? '' : `<small>${esc(ref)}</small>`}</div>`];
   out.push(t.links.length ? `<ol class="dw-trail">${t.links.map(row).join('')}</ol>` : `<p class="dw-r">${icon('info')}Nothing in the record held explains this yet.</p>`);
+  // night 3: a decision's named factors (its record's `because`), so the trail says what it was taken on
+  if (t.because.length) out.push(`<div class="dw-also"><div class="dw-sub">${icon('scales')}Taken on</div><ul class="dw-trail">${t.because.map((b) => `<li><span class="dw-lab">${icon('info')}<span>${esc(factorWord(b.factor))}</span><b class="num">${b.value == null ? '' : esc(factorNum(b.value))}</b><small></small></span></li>`).join('')}</ul></div>`);
   if (t.also.length) out.push(`<div class="dw-also"><div class="dw-sub">${icon('info')}Also (20% or more of the change)</div><ul class="dw-trail">${t.also.map(row).join('')}</ul></div>`);
   out.push(`<p class="dw-stop">${icon(t.stop.icon)}${esc(t.stop.text)}</p>`);
   return clean(out.join(''));
@@ -145,7 +157,8 @@ const CSS = `
 #drawer .dw-links button, #drawer .dw-act button { font-size: 12px; padding: 2px 8px; }
 #drawer .dw-trail { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 #drawer .dw-trail li > * { display: flex; gap: 6px; align-items: center; width: 100%; text-align: left; flex-wrap: wrap; }
-#drawer .dw-trail li span { flex: 1; }
+#drawer .dw-trail li span { flex: 1 1 60%; min-width: 0; text-align: left; }
+#drawer .dw-trail li > .dw-go { justify-content: flex-start; padding: 2px 6px; }   /* night 3: a long record name sat centred in a narrow column */
 #drawer .dw-trail small { color: var(--dim); }
 #drawer .dw-r { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 `;
@@ -158,7 +171,52 @@ function injectCss() {
   const s = document.createElement('style'); s.id = 'dw-css'; s.textContent = CSS; document.head.append(s);
 }
 
-const crumbLabel = (item) => (item.startsWith(WHY) ? `${icon('why')}Why?` : `${icon('info')}${esc(titles.get(item) ?? item)}`);
+// night 3: a Why? crumb names what it explains (its trail's first link), not "Why?" six times over
+const crumbLabel = (item) => (item.startsWith(WHY) ? `${icon('why')}${titles.has(item) ? esc(shortTitle(titles.get(item))) : 'Why?'}` : `${icon('info')}${esc(titles.get(item) ?? item)}`);
+const shortTitle = (s) => (String(s).length > 28 ? `${String(s).slice(0, 27)}…` : String(s));
+
+// night 3: the drawer's click-through links printed raw explain ids ("route:yorsevholm:elelard>old_realms:grain")
+const LINK_KIND = { egap: 'Gap to Expected Standard of Living', route: 'Trade route', price: 'Price', wage: 'Wage', rent: 'Rent', fed: 'Fed share', buse: 'Building', bprofit: 'Profit',
+  balance: 'Treasury balance', spend: 'Spending', debt: 'Debt', disease: 'Disease', jobless: 'Unemployed', plots: 'Subsistence Farming', conf: 'Credit confidence',
+  relations: 'Relations', campaign: 'Enactment', verdict: 'Verdict', rp: 'Research', unrest: 'Turmoil', leg: 'Freight leg', tariff: 'Tariff',
+  cashband: 'Cash band', bond: 'Bond', needs: 'Standard of Living', sprice: 'Service price', ration: 'Rationing', deaths: 'Deaths', phase: 'Credit phase',
+  pull: 'Sway', mix: 'What people buy', output: 'Output', literacy: 'Literacy', migration: 'Migration', realwage: 'Real wage', pool: "Investment Pool",
+  vital: 'Population rate', works: 'Works programme', bmargin: 'Margin', breserve: 'Reserve', bstaff: 'Staff', bwage: 'Wages paid', health: 'Bank health',
+  lawstep: 'Law', mood: 'Approval', standing: 'Prestige', taxrate: 'Tax rate', techcost: 'Tech cost', voice: 'Clout', wants: 'Wants', crisis: 'Crisis',
+  gold: 'Gold', coming: 'Coming', project: 'Project', glut: 'Glut', oprice: 'Overseas price', fx: 'Exchange rate', typeret: 'Return by type', decay: 'Wear',
+  moves: 'Profession moves', answer: 'Answer', gap: 'Gap to the leader', pop: 'People', sprofit: 'Building profit', gdp: 'Output a year', plevel: 'Price level' };
+/** linkLabel(id, tables) -> "Trade route: Elelard → old realms, grain" (pure). The owner nation of a route is dropped. */
+export function linkLabel(id, tables = null) {
+  const parts = String(id).split(':');
+  const kind = LINK_KIND[parts[0]];
+  if (!kind || parts.length < 2) return String(id);
+  const rest = parts[0] === 'route' && parts.length > 3 ? parts.slice(2) : parts.slice(1);
+  const said = rest.map((x) => humanize(x.replace(/>/g, ' > '), tables).replace(/ > /g, ' \u2192 ').replace(/_/g, ' ')).join(', ');
+  return `${kind}: ${said}`;
+}
+
+/**
+ * humanize(label, tables) -> a worker trail label with its ids said as names: building ids "<state>:<type>" ->
+ * "<State> <building name>", then whole-word state, good and nation ids -> their names. Pure (night 3).
+ */
+export function humanize(label, tables) {
+  if (!tables || typeof label !== 'string') return label;
+  const nm = (kind) => new Map((tables[kind]?.rows ?? []).map((r) => [r.id, r.name ?? r.id]));
+  const S = nm('states'), G = nm('goods'), Bt = nm('buildings'), Nn = nm('nations'), R = nm('overseas_regions');
+  let s = label.replace(/\b([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\b/g, (m, a, b) => (S.has(a) && Bt.has(b) ? `${S.get(a)} ${Bt.get(b).toLowerCase()}` : m));
+  s = s.replace(/\b[a-z][a-z0-9_]*\b/g, (w) => S.get(w) ?? Nn.get(w) ?? R.get(w) ?? (G.has(w) ? G.get(w).toLowerCase() : w));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** sayAlerts(trail, N, tables) -> the trail with alert links in words (alerts.js alertInfo) and ids as names. Pure. */
+export function sayAlerts(trail, N, tables = null) {
+  if (!trail?.links) return trail;
+  // night 3: a record link reads as the log reads it (its amount is in the words, so no bare number beside it)
+  const nameOf = l => reasonText(l.rec, { name: reasonNamer(tables) });
+  const say = (l) => (l?.alert ? { ...l, label: alertInfo(l.alert, N).text } : l?.rec ? { ...l, label: nameOf(l).text, icon: nameOf(l).icon, value: null, unit: 'word' }
+    : l?.label ? { ...l, label: humanize(l.label, tables) } : l);
+  return { ...trail, links: trail.links.map(say), also: (trail.also ?? []).map(say) };
+}
 
 function paint() {
   if (!el) return;
@@ -179,8 +237,10 @@ async function load({ quiet = false } = {}) {
   try {
     if (top.startsWith(WHY)) {
       const ref = top.slice(WHY.length);
-      const trail = await ctxRef.detail('why', ref);
+      const trail = sayAlerts(await ctxRef.detail('why', ref), names(ctxRef.tables, ctxRef.meId), ctxRef.tables);
       if (my !== seq) return;
+      const head = trail?.links?.find((l) => l.alert) ?? trail?.links?.[0];
+      if (head?.label) titles.set(top, head.label);
       body = trailHtml(trail, ref);
     } else {
       const entry = await ctxRef.detail('explain', top);
@@ -192,7 +252,7 @@ async function load({ quiet = false } = {}) {
         catch (e) { series = /busy/.test(e.message) ? null : { error: e.message }; }
         if (my !== seq) return;
       }
-      body = entryHtml(entry, { series });
+      body = entryHtml(entry, { series, tables: ctxRef.tables });
     }
   } catch (e) {
     if (my !== seq) return;

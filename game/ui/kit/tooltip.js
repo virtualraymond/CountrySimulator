@@ -8,7 +8,7 @@
 import { esc } from './html.js';
 import { icon } from './icons.js';
 import { notYet } from './chips.js';
-import { displayLines, fmtOf, MINUS, DASH, ok } from './fmt.js';
+import { displayLines, fmtOf, MINUS, DASH, ok, band } from './fmt.js';
 import { uiScale } from './scale.js';
 
 export const MAX_TIP_LINES = 12;
@@ -20,15 +20,28 @@ export function entryLines(entry) {
   const lines = entry.lines ?? [];
   if (entry.sum) {
     const extra = entry.extraInfo ?? 0;       // trailing information lines (not in the sum)
-    const sumLines = extra ? lines.slice(0, lines.length - extra) : lines;
+    // night 3: a worker 'rounding' residual that is float noise read "rounding ±£0"; the display makes its own rounding row
+    const noise = (l) => l.key === 'rounding' && Math.abs(l.value ?? 0) <= 1e-9 * Math.max(1, Math.abs(entry.value ?? 0));
+    const sumLines = (extra ? lines.slice(0, lines.length - extra) : lines).filter((l) => !noise(l));
     const d = displayLines(sumLines, entry.value, unit);
-    const rows = d.parts.map((p) => ({ key: p.key, icon: p.icon, label: p.label, text: `${p.sign < 0 ? MINUS : p.sign > 0 ? '+' : '±'}${p.text}`, sign: p.sign, link: p.link }));
+    // night 3: a part that rounds to nothing read "−£0.00" (building profit, "Other (interest, taxes, covers)")
+    const sg = (p) => (!/[1-9]/.test(p.text) ? '±' : p.sign < 0 ? MINUS : p.sign > 0 ? '+' : '±');
+    const rows = d.parts.map((p) => ({ key: p.key, icon: p.icon, label: p.label, text: `${sg(p)}${p.text}`, sign: p.sign, link: p.link }));
     if (d.rounding) rows.push({ key: 'rounding', icon: 'info', label: 'rounding', text: `${d.rounding.sign < 0 ? MINUS : '+'}${d.rounding.text}`, sign: d.rounding.sign });
-    for (const l of lines.slice(lines.length - extra)) rows.push({ key: l.key, icon: l.icon, label: l.label, text: l.word ? '' : fmtOf(l.unit ?? unit)(l.value), sign: 0, info: true });
+    for (const l of lines.slice(lines.length - extra)) rows.push({ key: l.key, icon: l.icon, label: l.label, text: l.word ? '' : fmtOf(l.unit ?? unit)(l.value), sign: 0, info: true, link: l.link });
     return { rows, total: d.totalText };
   }
   return { rows: lines.map((l) => ({ key: l.key, icon: l.icon, label: l.label, sign: 0, link: l.link,
     text: l.word || l.value == null ? '' : fmtOf(l.unit ?? unit)(l.value) })), total: entry.value == null ? DASH : fmtOf(unit)(entry.value) };
+}
+
+/** priceHeadline(entry) -> '<div class="tip-vs px-…">▼ normal · 4.4% below normal (£1.67)</div>' for a price entry with bandBar.base, else ''. Pure. */
+export function priceHeadline(entry) {
+  const b = entry?.bandBar;
+  if (entry?.unit !== 'money' || !b || !(b.base > 0) || !ok(entry.value)) return '';
+  const r = entry.value / b.base, d = r - 1, bd = band(r);
+  const pc = Math.abs(d * 100), txt = pc < 0.5 ? 'at normal' : `${pc < 10 ? pc.toFixed(1) : pc.toFixed(0)}% ${d > 0 ? 'above' : 'below'} normal`;
+  return `<div class="tip-vs ${esc(bd.cls)}"><b class="ar">${esc(bd.arrow ?? '')}</b> ${esc(bd.word)} · ${esc(txt)} (${esc(fmtOf('money')(b.base))})</div>`;
 }
 
 export function tipHtml(entry) {
@@ -36,7 +49,10 @@ export function tipHtml(entry) {
   if (entry.pending) return `<div class="tip"><div class="tip-h">${icon(entry.icon ?? 'lock')}${esc(entry.title)}</div><div class="tip-r">${notYet()}</div></div>`;
   const { rows, total } = entryLines(entry);
   const out = [`<div class="tip-h">${icon(entry.icon ?? 'info')}${esc(entry.title)} <b>${esc(total)}</b></div>`];
-  let budget = MAX_TIP_LINES - 1 - (entry.bandBar ? 1 : 0) - (entry.hint ? 1 : 0);
+  // bible s.6.3 headline: ▲/▼ and % against normal, band word in --px-* (night 3)
+  const vs = priceHeadline(entry);
+  if (vs) out.push(vs);
+  let budget = MAX_TIP_LINES - 1 - (vs ? 1 : 0) - (entry.bandBar ? 1 : 0) - (entry.hint ? 1 : 0);
   const show = rows.slice(0, Math.min(MAX_LEDGER_LINES, budget));
   for (const r of show) {
     const lab = typeof r.link === 'string' && r.link ? `<span class="tip-l" data-explain="${esc(r.link)}">${esc(r.label)}</span>` : `<span>${esc(r.label)}</span>`;
@@ -85,12 +101,15 @@ export function attachTips(root, ctx) {
     if (!touch) t.timer = setTimeout(() => { t.locked = true; t.box.classList.add('locked'); }, LOCK_MS);
     ctx.bus?.emit('tip', { explainId: id, depth });
   };
+  // night 3: the 3D map's tip anchor (.mp-tipa, pointer-events none) sits under the pointer, never :hover itself;
+  // data-anchor names the element whose hover counts as its own (the map view), or the safety net below shut every map ledger in 400 ms
+  const isHovered = (el) => el.matches(':hover') || (!!el.dataset.anchor && !!el.closest(el.dataset.anchor)?.matches(':hover'));
   const hideAll = () => { clearTimeout(closeTimer); closeFrom(0); };
   // a screen that redraws under a tip removes its source: close that tip (and deeper) unless the pointer is inside one
   const sweep = setInterval(() => {
     if (!stack.length) return;
     // safety net: nothing under the pointer or focused (a missed pointerout, a screen that opened) -> close every tip
-    if (!touch && !stack.some((t) => t.box.matches(':hover') || t.el.matches(':hover') || t.el.matches(':focus'))) { closeFrom(0); return; }
+    if (!touch && !stack.some((t) => t.box.matches(':hover') || isHovered(t.el) || t.el.matches(':focus'))) { closeFrom(0); return; }
     const k = stack.findIndex((t) => !t.el.isConnected);
     if (k < 0) return;
     if (stack.some((t, i) => i >= k && t.box.matches(':hover'))) return;
@@ -130,18 +149,39 @@ export function attachTips(root, ctx) {
   };
   const ts = () => { touch = true; };
   const key = (e) => { if (e.key === 'Escape' && stack.length) hideAll(); };
+  // night 3: Enter on a focused ledger number pins it, as a click does (it opened the enclosing item's screen instead:
+  // the top bar's figures sit inside data-open items). Standard activation of a focused control, not a new shortcut.
+  const enter = (e) => {
+    if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = document.activeElement?.closest?.('[data-explain]');
+    if (!el || el !== document.activeElement || !(root.contains(el) || levelOf(el) >= 0)) return;
+    e.preventDefault(); e.stopPropagation(); hideAll(); ctx.pin(el.dataset.explain);
+  };
   root.addEventListener('pointerover', over); root.addEventListener('pointerout', out);
   root.addEventListener('focusin', over); root.addEventListener('focusout', out);
   root.addEventListener('click', click); root.addEventListener('touchstart', ts, { passive: true });
   document.addEventListener('pointerover', docOver); document.addEventListener('pointerout', docOut); document.addEventListener('click', click, true);
   document.addEventListener('keydown', key);
+  document.addEventListener('keydown', enter, true);
+  // night 3: every ledger number is reachable by keyboard (bible s.0.3: everything works by hover, click or focus).
+  // Screens set tabindex on most, not all (Workforce jobless cells, law steps, mood chips); one observer covers the rest.
+  // Inside a button or link the control itself already takes focus, so no second stop is added there.
+  let tabQueued = false;
+  const tabAll = () => {
+    tabQueued = false;
+    for (const el of root.querySelectorAll('[data-explain]:not([tabindex])')) if (!el.closest('button,a,input,select,textarea')) el.setAttribute('tabindex', '0');
+  };
+  const mo = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (!tabQueued) { tabQueued = true; setTimeout(tabAll, 30); } }) : null;   // a timer, not rAF: rAF pauses in a hidden tab
+  mo?.observe(root, { childList: true, subtree: true });
+  tabAll();
   const offOpen = ctx.bus?.on?.('open', hideAll);   // a screen opening closes every tip (a locked tip used to stay over the new screen)
   return () => {
-    clearInterval(sweep); hideAll(); offOpen?.();
+    clearInterval(sweep); hideAll(); offOpen?.(); mo?.disconnect();
     root.removeEventListener('pointerover', over); root.removeEventListener('pointerout', out);
     root.removeEventListener('focusin', over); root.removeEventListener('focusout', out);
     root.removeEventListener('click', click); root.removeEventListener('touchstart', ts);
     document.removeEventListener('pointerover', docOver); document.removeEventListener('pointerout', docOut); document.removeEventListener('click', click, true);
     document.removeEventListener('keydown', key);
+    document.removeEventListener('keydown', enter, true);
   };
 }

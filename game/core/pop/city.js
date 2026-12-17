@@ -35,6 +35,23 @@ export function sanitationLevels(world, tables, s) {
 }
 
 /**
+ * cityPeople(world, tables, s) -> share of s's people who live in towns by the rule update() uses (city professions,
+ * plus servants in the town share of beds). Read-only, for reports: people.cityShare (Σ pop.city = rent payers ÷
+ * households heads) is a different number and can pass 1 (open point for Raymond, 17 Dec).
+ */
+export function cityPeople(world, tables, s) {
+  const Pp = world.pop;
+  if (!Pp?.on || !Pp.n) return 0;
+  const M = meta(tables), P = M.nP, n = Pp.n;
+  const Ng = (p) => { const o = (s * P + p) * 3; return n[o] + n[o + 1] + n[o + 2]; };
+  let bedsCity = 0, bedsAll = 0, Ns = 0, Pc = 0;
+  for (let p = 0; p < P; p++) { const c = M.prof[p], N = Ng(p); Ns += N; if (c.beds > 0) { bedsAll += N * c.beds; if (c.city === 1) bedsCity += N * c.beds; } }
+  const sv = bedsAll > 0 ? bedsCity / bedsAll : 0;
+  for (let p = 0; p < P; p++) { const c = M.prof[p], N = Ng(p); Pc += c.city === 1 ? N : c.city === 'sv' ? sv * N : 0; }
+  return Ns > 0 ? Pc / Ns : 0;
+}
+
+/**
  * update(ctx, I, mf) -> C (I.first: the first month end, rent memory starts at the price) = { svCity, Pc, Pr, Ps, cityShare } (F64 S). Writes pop.city, slum, places, cov, crowd,
  * pressure, rentAvg, rentCap (s.6.1-6.4).
  */

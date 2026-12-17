@@ -113,6 +113,9 @@ export function stageAInit(world, tables, rng) {
   stageAFiscal(world, tables);
   initPop(world, tables, rng);
   Object.assign(world.pop.switch, STAGE_A.POP_SWITCH);
+  // Fix B: stage A must not wear literacy down (the year-end step, pop/expect.js, drives it to the school rate over 60
+  // years); the groups keep the seed literacy. A stage A world flag only: never in a game, a save or the start tables.
+  world.pop.litFrozen = true;
 }
 
 /**
