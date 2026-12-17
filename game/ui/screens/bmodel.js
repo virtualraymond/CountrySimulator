@@ -85,6 +85,19 @@ function stepIconId(r, group) {
 /** rowOpen(row, known) -> a methods or methodsteps row is open to the nation (core/research/gates.js methodOpen / stepOpen). */
 const rowOpen = (r, known) => !!r && !r.openTech && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
 
+/** pmOptions(tables, type, group, known, state) -> every option of one method group for the dropdown:
+ *  [{ id, name, icon, open, lockText }] (lockText: the technology it needs, or that the state has no river). */
+export function pmOptions(tables, type, group, known = null, state = null) {
+  const opts = group === 'technique' ? methodRows(tables, type) : stepsOf(tables, type, group);
+  const p = partsOf(tables, methodRows(tables, type)[0]?.id) ?? {};
+  return opts.map((r) => {
+    const noRiver = state != null && tables?.states?.rows && needsRiver(tables, idOf(tables, { ...p, [group]: r.id })) && !hasRiver(tables, state);
+    const open = rowOpen(r, known) && !noRiver;
+    return { id: r.id, name: r.name, icon: group === 'technique' ? methodIconId(r) : stepIconId(r, group), open,
+      lockText: open ? '' : noRiver ? 'needs a river here' : `needs ${String(r.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}` };
+  });
+}
+
 /** pmsOf(tables, type, mix, known, state) -> [{ group, label, id, name, icon, none, fresh: [{ id, name, needsText }] }]. */
 export function pmsOf(tables, type, mix, known = null, state = null) {
   const techs = methodRows(tables, type);

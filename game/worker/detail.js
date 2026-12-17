@@ -156,7 +156,7 @@ function levelsOf(env, bd) {
  * Priority 4 (screens bible s.5): each method of the building's type with its weekly inputs, outputs and staff at the
  * building's capacity, and its profit a week at today's local prices and going wages (run 1, before taxes and
  * interest; the same yield for every method). staffDelta per profession is the change against the current method
- * (negative = workers replaced). canSwitch follows commands.set_method (state-owned or Planned economy).
+ * (negative = workers replaced). canSwitch follows commands.set_method (any building of the player's nation).
  */
 function methodCards(env, b) {
   const { sim } = env, w = sim.world, t = sim.tables, bd = w.buildings[b], M = t.methods;
@@ -217,7 +217,8 @@ function methodCards(env, b) {
   const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
   const planned = w.nations.econ?.[n] === ECON.PLANNED;
   const lockLeft = bd.methodWeek != null ? Math.max(0, METHOD_LOCK_WEEKS - (w.week - bd.methodWeek)) : 0;
-  return { nation: n, canSwitch: n === env.me && (stateOwned || planned), stateOwned, planned, lockLeft,
+  return { nation: n, canSwitch: n === env.me,   // any own building (Raymond 17 Dec 2026); private ones are paid by their owners
+     stateOwned, planned, lockLeft,
     retool: bd.retool ?? 0, retoolWeeks: RETOOL_WEEKS, retoolShare: RETOOL_SHARE, cards, groups };
 }
 

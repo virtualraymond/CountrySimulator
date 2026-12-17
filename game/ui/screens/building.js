@@ -275,7 +275,7 @@ export function methodCardsHtml(mc, tables, bd, pending = null) {
   if (!mc?.cards?.length) return `<p class="na">${icon('info')}single production method</p>`;
   const cur = mc.cards.find((c) => c.current) ?? mc.cards[0];
   const why = mc.canSwitch ? (mc.lockLeft > 0 ? `${icon('timer')}Changed recently: the next change is allowed in ${num(mc.lockLeft)} weeks.` : '')
-    : mc.nation == null ? '' : `${icon('ig')}Private owners run this building and keep its production method. You can switch state-owned buildings, or any building under a Command Economy.`;
+    : mc.nation == null ? '' : `${icon('ig')}Only the nation that owns these states can change its methods.`;
   const cards = mc.cards.map((c) => {
     const dP = c.profit - cur.profit;
     const staff = Object.entries(c.staff).map(([p, q]) => `<span class="mc-st">${icon('worker', { size: 13 })}${esc(PROF_NAME(tables, p))} <b>${esc(kHeads(q))}</b></span>`).join('');
