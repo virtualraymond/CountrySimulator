@@ -25,11 +25,14 @@ export const profOf = (LP, prof) => (prof < 0 ? LP.generic : prof);
 
 /**
  * workers(world, LP, s, p) -> su of profession p in state s: with P4-population on (pop.on; R2) pop.n[g, work] x PW[p], else
- * heads x PART / HPS (P4 s.4.1).
+ * heads x PART / HPS (P4 s.4.1); before the people exist, a group with a frozen age split (households.startAges, owner
+ * answer to WARMUP-REPORT Q-A (a)) counts heads x its work share x PW[p], the count the people will give (initPop).
  */
 export function workers(world, LP, s, p) {
   const g = s * LP.nP + p, n = world.pop?.on ? world.pop.n : null;
   if (n && n.length === world.households.heads.length * 3) return n[g * 3 + 1] * LP.PW[p];
+  const A = world.households.startAges;
+  if (A && A[g * 3] + A[g * 3 + 1] + A[g * 3 + 2] > 0) return world.households.heads[g] * A[g * 3 + 1] * LP.PW[p];
   return world.households.heads[g] * LP.PART[p] / LP.HPS;
 }
 

@@ -42,6 +42,9 @@ import { initPop, meta as popMeta, syncTotals } from '../core/pop/state.js';
 import { MIX_FAMILY } from '../core/pop/params.js';
 import { runBudgetDesks } from '../core/ai/index.js';
 import { runCards } from '../core/events/cards.js';
+import { HOLDER } from '../core/money.js';
+import { payAcross } from '../core/trade/tariffs.js';
+import { loanRate, BANK } from '../core/finance/banks.js';
 
 export const STAGE_A = Object.freeze({
   NO_STAGES: Object.freeze(['investment', 'politics']),
@@ -53,6 +56,78 @@ export const STAGE_A = Object.freeze({
   // to REVIEW-MONEY-FLOW Q2 (b) of 16 Dec 2026)
   DESKS: Object.freeze({ works: false, lend: false, cards: true, tariff: 'direct' }),
 });
+
+/**
+ * Owners' loans across borders in stage A (owner answer to WARMUP-REPORT N1 / REVIEW-MONEY-FLOW R2-Q1 (b), 16 Dec 2026:
+ * full owners' pools lend to empty owners' pools in other nations, a stand-in for the banks' cross-border lending, which
+ * stage A does not run; loans with interest and repayment, money conserved). The rule (the review's (b), built as
+ * recommended; every number PROVISIONAL):
+ * - fair pool of nation n: T_n = k x outputYear_n, k = Σ max(0, owners' cash) ÷ Σ outputYear over the nations (both in
+ *   gold, cash x par): the pool n would hold if the continent's owners' money sat in proportion to output;
+ * - a FULL pool (cash above T) offers SHARE (15%, the owners' monthly bond-buying share) of its cash above T a month;
+ * - an EMPTY pool (cash under EMPTY x T, half its fair pool) asks for EMPTY x T - cash, at most LIMIT x T owed in all;
+ * - lent L = min(offers, asks) (gold), split pro rata on both sides: lender m pays borrower n L x share_m x share_n
+ *   (payAcross OWNERS m -> OWNERS n: FX fee, goldNet), held in the borrower's money (owed[m x nN + n] += what arrived);
+ * - each month end, before new loans: interest owed x RATE ÷ 12 accrues, due = interest + owed ÷ TERM_MONTHS, paid =
+ *   min(due, the borrower's owners' cash above 0) (payAcross OWNERS n -> OWNERS m); unpaid interest stays owed (no
+ *   default rule in stage A). RATE = a bank's foreign loan rate at the start (banks.loanRate at the continent rate,
+ *   start confidence, foreign), TERM_MONTHS = a bank loan's 10 years.
+ * State: world.credit.ownerLoans { owed F64(nN x nN), gold F64(nN): gold received minus paid by n's owners on these
+ * loans, cumulative (so the warm-up report can tell them from trade) }. Not carried into the 1836 start (the freeze
+ * reports what is outstanding).
+ */
+export const OWNERS_LEND = Object.freeze({ SHARE: 0.15, EMPTY: 0.5, LIMIT: 1, TERM_MONTHS: 120,
+  RATE: loanRate(BANK.CONTINENT_RATE, BANK.CONF_START, true) });
+
+/** ownersLend(ctx): month end, stage A's finance stage (after bonds and mothballing): service, then new loans. */
+export function ownersLend(ctx) {
+  const { world } = ctx, nat = world.nations, nN = world.dims.nNations, own = nat.ownersCash, out = nat.outputYear;
+  if (!out || nN < 2) return;
+  world.credit ??= {};
+  const OL = (world.credit.ownerLoans ??= { owed: new Float64Array(nN * nN), gold: new Float64Array(nN) });
+  const par = (n) => nat.par?.[n] || 1;
+  const move = (from, to, amount) => {             // payAcross between two owners' pools; gold moved booked in OL.gold
+    const gn = nat.goldNet, a = gn[from], b = gn[to];
+    const got = payAcross(ctx, HOLDER.OWNERS, from, HOLDER.OWNERS, to, amount);
+    OL.gold[from] += gn[from] - a; OL.gold[to] += gn[to] - b;
+    return got;
+  };
+  // 1. service
+  for (let m = 0; m < nN; m++) for (let n = 0; n < nN; n++) {
+    const i = m * nN + n;
+    if (!(OL.owed[i] > 0)) continue;
+    const it = OL.owed[i] * OWNERS_LEND.RATE / 12;
+    const paid = Math.min(it + OL.owed[i] / OWNERS_LEND.TERM_MONTHS, OL.owed[i] + it, Math.max(0, own[n]));
+    OL.owed[i] += it - paid;
+    if (paid > 0) move(n, m, paid);
+    if (OL.owed[i] < 1e-9) OL.owed[i] = 0;
+  }
+  // 2. new loans
+  let cashG = 0, outG = 0;
+  for (let n = 0; n < nN; n++) { cashG += Math.max(0, own[n]) * par(n); outG += Math.max(0, out[n]) * par(n); }
+  if (!(outG > 0) || !(cashG > 0)) return;
+  const k = cashG / outG, offer = new Float64Array(nN), ask = new Float64Array(nN);
+  let O = 0, W = 0;
+  for (let n = 0; n < nN; n++) {
+    const T = k * Math.max(0, out[n]);
+    if (!(T > 0)) continue;
+    if (own[n] > T) { offer[n] = OWNERS_LEND.SHARE * (own[n] - T) * par(n); O += offer[n]; continue; }
+    let owedBy = 0;
+    for (let m = 0; m < nN; m++) owedBy += OL.owed[m * nN + n];
+    const want = Math.min(OWNERS_LEND.EMPTY * T - own[n], OWNERS_LEND.LIMIT * T - owedBy);
+    if (want > 0) { ask[n] = want * par(n); W += ask[n]; }
+  }
+  const L = Math.min(O, W);
+  if (!(L > 0)) return;
+  for (let m = 0; m < nN; m++) {
+    if (!(offer[m] > 0)) continue;
+    for (let n = 0; n < nN; n++) {
+      if (!(ask[n] > 0) || n === m) continue;
+      const g = L * (offer[m] / O) * (ask[n] / W);   // gold
+      OL.owed[m * nN + n] += move(m, n, g / par(m));
+    }
+  }
+}
 
 /**
  * stageAInit(world, tables, rng): the stage A world on top of createSim({ finance: false, pop: false }): the budgets
@@ -120,14 +195,18 @@ export function syncPeopleToHeads(world, tables) {
 /**
  * stageAStages({ afterHouseholds }) -> the stage list of stage A: STAGE_A.NO_STAGES off (investment, politics); the
  * finance stage runs fiscal.weekly, bonds.weekly (the game's order, stages/finance.js 3b and 4) and the firms stage's
- * loss weeks / mothballing (Q8, its place 5) and nothing else (no banks, currencies, bankruptcy or scrap); in the
+ * loss weeks / mothballing (Q8, its place 5), then at month end the owners' loans across borders (ownersLend, N1 (b)),
+ * and nothing else (no banks, currencies, bankruptcy or scrap); in the
  * investment stage's place only the cards step (runCards: the M09 cards); the population stage runs with the stage A
  * switches (Q3, set by stageAInit; nothing without the people); the AI stage runs the Treasury desk and the Cabinet's
  * card answers for every nation (Q7). afterHouseholds(ctx), when given, runs after the households
  * stage (the warm-up reads the week's unmet staple need there, Q6: the week's scratch is gone after runWeek).
  */
 export function stageAStages({ afterHouseholds = null } = {}) {
-  const finance = (ctx) => { syncAdults(ctx.world); fiscalWeekly(ctx); bonds.weekly(ctx); mothballStep(ctx); };
+  const finance = (ctx) => {
+    syncAdults(ctx.world); fiscalWeekly(ctx); bonds.weekly(ctx); mothballStep(ctx);
+    if (ctx.date?.monthEnd) ownersLend(ctx);      // owner answer N1 / R2-Q1 (b): owners' loans across borders
+  };
   const ai = (ctx) => runBudgetDesks(ctx, Array.from({ length: ctx.world.dims.nNations }, (_, n) => n), STAGE_A.DESKS);
   return STAGES.map((s) => {
     if (s.id === STAGE_A.FISCAL_ONLY) return { ...s, run: finance };

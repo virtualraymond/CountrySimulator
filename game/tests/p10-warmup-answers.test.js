@@ -160,5 +160,5 @@ test('Q9: in a game the unclaimed (playable: false) nation runs the Treasury des
   assert.ok(w.ai.bandS[1] >= 0 && w.ai.bandHi[1] >= w.ai.bandLo[1]);
   assert.notEqual(w.ai.band[1], BAND_NONE);
   assert.equal(w.ai.band[0], BAND_NONE);                    // the player's nation: no desk
-  assert.deepEqual(UNCLAIMED_DESKS, { works: false, lend: false, cards: true });
+  assert.deepEqual(UNCLAIMED_DESKS, { works: false, lend: false, cards: true, tariff: 'direct' });   // R2-Q5 (b)
 });

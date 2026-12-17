@@ -27,7 +27,14 @@ import { purseFactor } from '../core/trade/overseas.js';
 import { capToRevenue, ensureMonth } from '../core/fiscal/budget.js';
 import { cover } from '../core/finance/firms.js';
 import { HOLDER } from '../core/money.js';
-import { moneyYear } from '../tools/warmup.js';
+import { moneyYear, agesRow, holeOf } from '../tools/warmup.js';
+import { initOverseas, passOn, yardstick, sellerYardstick, goldGrowth } from '../core/trade/overseas.js';
+import { ownersLend, OWNERS_LEND } from '../tools/stagea.js';
+import { workers } from '../core/labour/market.js';
+import { UNCLAIMED_DESKS } from '../core/ai/index.js';
+import { moneyTotal } from '../core/money.js';
+import { bondRate, premiumOf } from '../core/finance/bonds.js';
+import { bankRateOf } from '../core/finance/banks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -337,4 +344,129 @@ test('warm-up report (owner, 16 Dec 2026): money by nation and year: owners\' po
   assert.equal(m.nations[A].tariff, w.nations.tariffLevel[A]);
   assert.ok(m.nations[B].negCash <= -33);
   assert.equal(m.purses.length, w.continent.overseas?.purse.length ?? 0);
+});
+
+// ---------------------------------------------------------------- owner answers of 16 Dec 2026 to WARMUP-REPORT Q-A..Q-D
+// and REVIEW-MONEY-FLOW R2-Q1..Q5 (specs/P10-employment.md, top owner block)
+
+test('ANSWER Q-A (a) (WARMUP-REPORT): a frozen age split and literacy per group are loaded by initPop, and the start pass counts workers on them', () => {
+  const w0 = fresh().world, LP = labourParams(T5), nP = LP.nP, g0 = 0 * nP + LP.ids.indexOf('hands');
+  const rows = [];
+  for (let s = 0; s < w0.dims.nStates; s++) for (let p = 0; p < nP; p++) {
+    const g = s * nP + p, r = { id: `${T5.states.rows[s].id}:${LP.ids[p]}`, heads: w0.households.heads[g] };
+    if (g === g0) Object.assign(r, { ages: { young: 0.2, work: 0.5, old: 0.3 }, lit: 0.6 });
+    rows.push(r);
+  }
+  const T = { ...T5, startHouseholds: { table: 'startHouseholds', rows, index: new Map(rows.map((r, i) => [r.id, i])) } };
+  const h = w0.households.heads[g0];
+  assert.ok(h > 0);
+  const before = createWorld(T);                                                 // the start pass, before the people exist
+  assert.ok(Math.abs(workers(before, LP, 0, LP.ids.indexOf('hands')) - h * 0.5 * LP.PW[LP.ids.indexOf('hands')]) < 1e-9);
+  const w = createSim({ tables: T, tablesHash: 'h', seed: '1', startYear: 1836 }).world;
+  assert.deepEqual(Array.from(w.pop.n.slice(g0 * 3, g0 * 3 + 3)).map((x) => +(x / h).toFixed(12)), [0.2, 0.5, 0.3]);
+  assert.equal(w.pop.lit[g0], 0.6);
+  const g1 = g0 + 1;                                                             // a group without: the profession's mix
+  assert.deepEqual(Array.from(w.pop.n.slice(g1 * 3, g1 * 3 + 3)), Array.from(fresh().world.pop.n.slice(g1 * 3, g1 * 3 + 3)));
+  assert.deepEqual(agesRow(w, g0), { ages: { young: 0.2, work: 0.5, old: 0.3 }, lit: 0.6 });   // the freeze writes them back
+});
+
+test('ANSWER Q-B (WARMUP-REPORT): a seller-only region (no normal purse) passes its gold above 2 x two years of its sales at reference on to the buying regions', () => {
+  const sim = fresh(), w = sim.world, nG = w.dims.nGoods;
+  initOverseas(w, T5, new Float64Array(nG).fill(100));
+  const o = w.continent.overseas, E = 1, g = T5.goods.index.get('grain'), i = E * nG + g;
+  o.normalPurse[E] = 0; o.purse[E] = 1000;                                       // test_east as seller-only
+  for (let k = 0; k < nG; k++) if (o.side[E * nG + k] > 0) o.side[E * nG + k] = 0;
+  o.bought.fill(0); o.bought[i * 52] = 10;                                       // it sold 10 grain in the last year
+  const Y = 2 * 10 * o.ref[i], west0 = o.purse[0], total = o.purse[0] + o.purse[1];
+  assert.ok(Math.abs(sellerYardstick(w, E) - Y * goldGrowth(w)) < 1e-9);
+  const moved = passOn(w);
+  assert.ok(Math.abs(o.purse[E] - 2 * Y * goldGrowth(w)) < 1e-9 && Math.abs(moved - (1000 - 2 * Y * goldGrowth(w))) < 1e-9);
+  assert.ok(Math.abs(o.purse[0] - (west0 + moved)) < 1e-9);
+  assert.ok(Math.abs(o.purse[0] + o.purse[1] - total) < 1e-9, 'gold conserved');
+});
+
+test('ANSWER R2-Q2 (b) (REVIEW-MONEY-FLOW): the purse yardstick grows with the world gold stock, so world mining alone does not raise the bids', () => {
+  const sim = fresh(), w = sim.world;
+  initOverseas(w, T5, new Float64Array(w.dims.nGoods).fill(100));
+  const o = w.continent.overseas, bu = w.continent.bullion;
+  assert.equal(bu.goldStock0, bu.goldStock);
+  o.purse[0] = 3 * o.normalPurse[0];
+  assert.ok(Math.abs(purseFactor(o.purse[0], yardstick(w, 0)) - 1.2) < 1e-12, 'at the start stock: the Q5 (b) mirror');
+  bu.goldStock = 2 * bu.goldStock0;                                              // the world's mines doubled the stock
+  assert.equal(yardstick(w, 0), 2 * o.normalPurse[0]);
+  assert.equal(purseFactor(o.purse[0], yardstick(w, 0)), 1, '1.5 x the grown yardstick: inside the dead band');
+});
+
+test('ANSWER R2-Q3 (a) (REVIEW-MONEY-FLOW): the surplus order keeps its step order: duty, then the income tax off, then the licence fee', () => {
+  const g1 = T5.goods.index.get('grain');
+  const rows = T5.goods.rows.map((r, g) => (g === g1 ? { ...r, id: 'sugar' } : r));
+  const T = { ...T5, goods: { ...T5.goods, rows, index: new Map([...T5.goods.index, ['sugar', g1]]) } };
+  const sim = surplusWorld({ tariff: 1 }), F = sim.world.fiscal, nG = sim.world.dims.nGoods;
+  F.duty[A * nG + g1] = 0.01;
+  F.on[A * N_TAX + TAX.INCOME] = 1; F.passed[A * N_TAX + TAX.INCOME] = 1;
+  levies.addNudge({ world: sim.world, tables: T5 }, A, { kind: 'licence', type: 'ironworks', rate: 0.05, weeks: 520 });
+  const kinds = runDesk(sim, 45, STAGE_A.DESKS, T, ['set_duty', 'set_tax_on', 'nudge']).map((c) => c.kind)
+    .filter((k) => ['set_duty', 'set_tax_on', 'nudge', 'setTariff'].includes(k));
+  assert.deepEqual(kinds, ['set_duty', 'set_tax_on', 'nudge'], 'one step a quarter, in this order, the tariff after them');
+});
+
+test('ANSWER R2-Q4 (b) (REVIEW-MONEY-FLOW, = WARMUP-REPORT Q-D): a loss the capped treasury cannot cover counts as the month\'s spending for the revenue cap', () => {
+  const sim = fresh(), w = sim.world, F = w.fiscal, b = w.buildings.findIndex((x) => w.states.nation[x.state] === A && !x.plot && x.capacity > 1);
+  w.buildings[b].ownerType = HOLDER.TREASURY;
+  w.nations.treasury[A] = -100;
+  w.nations.carry = new Uint8Array(w.dims.nNations); w.nations.carry[A] = 1;
+  ensureMonth(F, w.dims.nNations);
+  const S0 = F.spendMonth[A], P0 = F.lineMonth[A], tot0 = F.spendTotal.reduce((a, x) => a + x, 0);
+  assert.equal(cover(ctxOf(sim, 30), b, 50), 0);
+  assert.equal(F.spendMonth[A] - S0, 50); assert.equal(F.lineMonth[A] - P0, 50);
+  assert.equal(F.spendTotal.reduce((a, x) => a + x, 0), tot0, 'nothing paid: the totals are what the treasury paid');
+  // review fix (round 3): settle calls cover weekly with the WHOLE shortfall; only the hole's growth is booked again
+  assert.equal(cover(ctxOf(sim, 31), b, 60), 0);
+  assert.equal(F.spendMonth[A] - S0, 60, 'next week: the hole grew by 10, so 10 more (was 60 more: the whole hole again)');
+  assert.equal(cover(ctxOf(sim, 32), b, 60), 0);
+  assert.equal(F.lineMonth[A] - P0, 60, 'a hole carried unchanged is not booked again');
+  assert.equal(cover(ctxOf(sim, 40), b, 5), 0);
+  assert.equal(F.spendMonth[A] - S0, 65, 'after weeks with no shortfall a new hole is booked from 0');
+});
+
+test('ANSWER R2-Q5 (b) (REVIEW-MONEY-FLOW): in a game the unclaimed lands\' desk sets the tariff law directly (no campaign)', () => {
+  const sim = surplusWorld({ tariff: 1, politics: true }), P = sim.world.politics;
+  P.law[A * NLG + PL.TARIFF] = 1;
+  for (let g = 0; g < NG; g++) P.clout[A * NG + g] = 1 / NG;
+  const sent = runDesk(sim, 14, UNCLAIMED_DESKS);
+  assert.deepEqual(sent.filter((c) => c.kind === 'setTariff').map((c) => c.args.level), [0]);
+  assert.ok(!sent.some((c) => c.kind === 'startCampaign'));
+});
+
+test('ANSWER N1 / R2-Q1 (b): in stage A a full owners\' pool lends to an empty one abroad at the foreign loan rate; the loan is serviced; money conserved', () => {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, finance: false }), w = sim.world, nat = w.nations, nN = w.dims.nNations;
+  nat.outputYear = Float64Array.from({ length: nN }, () => 1000);
+  nat.ownersCash[A] = 1000; nat.ownersCash[B] = 0;
+  const m0 = moneyTotal(w), ctx = ctxOf(sim, 3);
+  ownersLend(ctx);                                                               // fair pools 500 each: A offers 75, B asks 250
+  const OL = w.credit.ownerLoans, owed = OL.owed[A * nN + B];
+  assert.ok(Math.abs(nat.ownersCash[A] - (1000 - 75 * 0.995)) < 1e-9, 'A lends 15% of its cash above its fair pool (fee back home)');
+  assert.ok(Math.abs(nat.ownersCash[B] - owed) < 1e-9 && owed > 0, 'B holds what arrived and owes it');
+  assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-9);
+  nat.outputYear[B] = 0;                                                         // (no new loan this month: service only)
+  const a1 = nat.ownersCash[A];
+  ownersLend(ctxOf(sim, 7));                                                     // a month later: B pays interest + 1/120
+  const due = owed * OWNERS_LEND.RATE / 12 + owed / OWNERS_LEND.TERM_MONTHS;
+  assert.ok(Math.abs(OL.owed[A * nN + B] - (owed - owed / OWNERS_LEND.TERM_MONTHS)) < 1e-9, 'interest paid, 1/120 repaid');
+  assert.ok(Math.abs(nat.ownersCash[B] - (owed - 0.995 * due)) < 1e-9 && nat.ownersCash[A] > a1);   // (the FX fee stays home)
+  assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-9);
+  assert.ok(Math.abs(OWNERS_LEND.RATE - 0.091) < 1e-12);
+});
+
+test('ANSWER Q-C (WARMUP-REPORT): the report has the treasury and spending by line per year; a negative treasury becomes start bond debt at the nation\'s rate', () => {
+  const sim = fresh(), w = sim.world, nN = w.dims.nNations, F = w.fiscal, kL = F.spendTotal.length / nN;
+  const mark = () => ({ rev: Float64Array.from(F.revTotal), levy: new Float64Array(nN * 3), goldNet: Float64Array.from(w.nations.goldNet), lines: Float64Array.from(F.spendTotal) });
+  const m0 = mark();
+  F.spendTotal[A * kL + LINE.EDUCATION] += 40; w.nations.treasury[A] = -500;
+  const m = moneyYear(w, m0, mark());
+  assert.equal(m.nations[A].treasury, -500); assert.equal(m.nations[A].spend[LINE.EDUCATION], 40); assert.equal(m.nations[A].spend.length, N_LINE);
+  const h = holeOf(w, A);
+  assert.equal(h.amount, 500); assert.equal(h.weeks, 520);
+  assert.ok(Math.abs(h.rate - bondRate(bankRateOf(w, A), premiumOf(w, A).total)) < 1e-15);
+  assert.equal(holeOf(w, B), null);
 });

@@ -54,6 +54,30 @@ function startHeads(world, tables, LP) {
   return heads;
 }
 
+/**
+ * startAges(tables, LP, nS) -> { ages: F64 G x 3 (young, work, old shares of the group's heads, summing to 1; all 0 =
+ * none given), lit: F64 G (literacy 15+; -1 = none given) } from startHouseholds `ages` / `lit`, or null when no row
+ * has them (owner answer to WARMUP-REPORT Q-A (a), 16 Dec 2026: the frozen start keeps stage A's age split, which its
+ * migration moved away from the family mix; the shares are normalised here, so the people add up to the heads).
+ */
+function startAges(tables, LP, nS) {
+  const sh = tables.startHouseholds?.rows;
+  if (!sh?.some((r) => r.ages != null || r.lit != null)) return null;
+  const nP = LP.nP, ages = new Float64Array(nS * nP * 3), lit = new Float64Array(nS * nP).fill(-1);
+  for (const r of sh) {
+    const [sid, pid] = String(r.id).split(':');
+    const s = tables.states.index.get(sid), p = LP.ids.indexOf(pid);
+    if (s === undefined || p < 0) continue;
+    const g = s * nP + p, a = r.ages;
+    if (a) {
+      const v = [a.young ?? 0, a.work ?? 0, a.old ?? 0], t = v[0] + v[1] + v[2];
+      if (t > 0) for (let k = 0; k < 3; k++) ages[g * 3 + k] = v[k] / t;
+    }
+    if (typeof r.lit === 'number') lit[g] = r.lit;
+  }
+  return { ages, lit };
+}
+
 /** initPeople(world, tables): the labour and household world shape and start values (s.2, s.9). */
 export function initPeople(world, tables) {
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, nN = world.dims.nNations, nG = world.dims.nGoods;
@@ -76,6 +100,11 @@ export function initPeople(world, tables) {
     // saving rule per worker (the buildings' ρ), Basic basket per worker (Wage boards floor)
     wlE: f(G), payC: f(G * 4), payS: f(G), payB: f(G), basicCost: f(nS),
   });
+  // owner answer to WARMUP-REPORT Q-A (a): the frozen age split and literacy per group (only when the start tables give
+  // them, so other worlds keep their shape). The start pass below counts workers on it (market.workers) and initPop
+  // loads it, so the start reloads as stage A ran.
+  const SA = startAges(tables, LP, nS);
+  if (SA) { H.startAges = SA.ages; H.startLit = SA.lit; }
   for (let s = 0; s < nS; s++) {
     let t = 0;
     for (let p = 0; p < nP; p++) t += H.heads[s * nP + p];

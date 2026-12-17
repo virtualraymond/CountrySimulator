@@ -130,7 +130,9 @@ function metalValue(world, n, par, sp) {
 /**
  * init(world, tables, rng): nations.standard / metalPar from nations rows (default gold, par 1 on test maps);
  * continent.bullion { plan (drawn from rng.stream('finance') in the windows), goldStock = Aurelith money gold /
- * 0.15, silverStock, silverPrice = 1/15.5, era, minedWeek, outputWeek }.
+ * 0.15, goldStock0 = the start's goldStock (the overseas purses' yardstick grows with goldStock ÷ goldStock0: owner
+ * answer to REVIEW-MONEY-FLOW R2-Q2 (b), 16 Dec 2026; overseas.yardstick), silverStock, silverPrice = 1/15.5, era,
+ * minedWeek, outputWeek }.
  * Also (contract s.6 additions, plain data): nations.goldMiner (row goldMiner: true -> 1, or a share);
  * bullion { timelineWeek, coinW, coinStart (silver ratio), owed (gold owed overseas by a short vault), parNoted
  * ('float' records), drainRing / drainOn ('gold-drain' alert) }.
@@ -181,7 +183,7 @@ export function init(world, tables, rng) {
   const drainRing = new Float64Array(nN * COIN.RING);
   for (let n = 0; n < nN; n++) drainRing.fill(B.gold[n], n * COIN.RING, (n + 1) * COIN.RING);
   world.continent.bullion = {
-    plan, goldStock, silverStock, silverPrice: sp0, era: eraOf(year, plan), rate: null,
+    plan, goldStock, goldStock0: goldStock, silverStock, silverPrice: sp0, era: eraOf(year, plan), rate: null,
     minedWeek: 0, outputWeek: 0, timelineWeek: 0,
     coinW, coinStart, owed: new Float64Array(nN), parNoted: Float64Array.from(nat.par),
     drainRing, drainOn: new Uint8Array(nN),

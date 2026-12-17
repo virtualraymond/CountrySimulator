@@ -180,9 +180,10 @@ function runDesksFor(ctx, n, d, opts) {
 /**
  * The unclaimed lands' budget desks in a game (owner answer Q9 of 16 Dec 2026: "run by the AI treasury desk, as in
  * stage A"): the stage A set (tools/stagea.js STAGE_A.DESKS): no works programme switch, no loans abroad, the M09
- * card answers on.
+ * card answers on, and (owner answer to REVIEW-MONEY-FLOW R2-Q5 (b), 16 Dec 2026) tariff 'direct': the W2 (a) tariff
+ * step sets the law itself (setTariff), as in stage A; the pseudo-nation has no Cabinet to run a law campaign.
  */
-export const UNCLAIMED_DESKS = Object.freeze({ works: false, lend: false, cards: true });
+export const UNCLAIMED_DESKS = Object.freeze({ works: false, lend: false, cards: true, tariff: 'direct' });
 const unclaimed = (tables, n) => tables.nations.rows[n]?.playable === false;
 
 /** The desks in run order per nation (s.3): due(w, n, ctx) and cost(ctx, n, dials) (work-unit estimate). */

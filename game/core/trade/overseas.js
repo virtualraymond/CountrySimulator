@@ -78,6 +78,62 @@ export function purseFactor(purse, normalPurse) {
   return 1;
 }
 
+/**
+ * goldGrowth(world) -> the world gold stock ÷ its start (continent.bullion goldStock ÷ goldStock0; 1 without the
+ * bullion book, e.g. the warm-up's stage A, or a save from before goldStock0). Owner answer to REVIEW-MONEY-FLOW R2-Q2
+ * (b), 16 Dec 2026: the purses' yardstick grows with the world stock, so the world's mines alone do not move the bids
+ * (Q5 (b) was meant to return Aurelith's own outflow).
+ */
+export function goldGrowth(world) {
+  const bu = world.continent?.bullion;
+  return bu?.goldStock0 > 0 && bu.goldStock > 0 ? bu.goldStock / bu.goldStock0 : 1;
+}
+
+/** yardstick(world, r) -> region r's normal purse now: normalPurse (the start purse) x goldGrowth (R2-Q2 (b)). Bids read it. */
+export function yardstick(world, r) {
+  return world.continent.overseas.normalPurse[r] * goldGrowth(world);
+}
+
+/**
+ * sellerYardstick(world, r) -> the normal purse of a SELLER-ONLY region (normalPurse 0: it buys no Aurelith good with a
+ * normal volume, e.g. the Jade Coast): PURSE_YEARS x its sales to Aurelith over the last 52 weeks at reference (the
+ * buyers' rule, two years of normal trade at reference, on the side it trades), x goldGrowth. 0 for a buying region.
+ * Owner answer to WARMUP-REPORT Q-B, 16 Dec 2026 ("give the Jade Coast a normal purse so it stops hoarding gold", the
+ * report's (a)): see passOn. PROVISIONAL: the sales window is the bought ring, which starts full at the normal volume.
+ */
+export function sellerYardstick(world, r) {
+  const o = world.continent.overseas, nG = world.dims.nGoods;
+  if (o.normalPurse[r] > 0) return 0;
+  let v = 0;
+  for (let g = 0; g < nG; g++) { const i = r * nG + g; if (o.side[i] < 0) v += ringSum(o.bought, i) * o.ref[i]; }
+  return OVERSEAS.PURSE_YEARS * v * goldGrowth(world);
+}
+
+/**
+ * passOn(world) -> gold passed on this week. A seller-only region cannot spend its gold on Aurelith's goods, so the
+ * Q5 (b) mirror (bids up above 2 x normal) never returns it: its purse above 1 / THIN (2) x sellerYardstick goes to the
+ * buying regions' purses in proportion to their yardsticks (a stand-in for the world's trade outside Aurelith; owner
+ * answer Q-B with the report's (a)), where Q5 (b) returns it to Aurelith as export demand. Purse to purse (gold): money
+ * and bullion unchanged. No buying region: nothing moves.
+ */
+export function passOn(world) {
+  const o = world.continent?.overseas;
+  if (!o) return 0;
+  const nR = o.purse.length;
+  let yards = 0, moved = 0;
+  for (let q = 0; q < nR; q++) yards += Math.max(0, yardstick(world, q));
+  if (!(yards > 0)) return 0;
+  for (let r = 0; r < nR; r++) {
+    if (o.normalPurse[r] > 0) continue;
+    const Y = sellerYardstick(world, r), x = o.purse[r] - Y / OVERSEAS.THIN;
+    if (!(Y > 0) || !(x > 0)) continue;
+    o.purse[r] -= x;
+    for (let q = 0; q < nR; q++) { const y = yardstick(world, q); if (y > 0) o.purse[q] += x * y / yards; }
+    moved += x;
+  }
+  return moved;
+}
+
 /** Region status per region x good (overseas.status; reasons on change only). */
 export const STATUS = Object.freeze({ NORMAL: 0, GLUT: 1, THIN: 2, BARTER: 3 });
 const STATUS_ACT = Object.freeze(['normal', 'glut', 'thin_purse', 'barter']);
@@ -107,7 +163,7 @@ const headOf = (world) => world.week % OVERSEAS.RING;
  *   shipped, bought Float64Array(nR * nG * RING) rolling weekly ring (exports to / imports from the region); head = week % RING;
  *                       starts full at normal / RING a week (the region's normal trade over the last year)
  *   purse  Float64Array(nR) gold; start = PURSE_YEARS x sum over side +1 goods of normal x ref
- *   normalPurse Float64Array(nR) = the start purse (purseFactor's yardstick)
+ *   normalPurse Float64Array(nR) = the start purse (purseFactor's yardstick, x goldGrowth: yardstick; 0 = seller-only)
  *   cycle  Float64Array(nR * nG) own-cycle multiplier (1 at start); cycleOn 1
  *   status Int8Array(nR * nG) STATUS of the last reason record (contract addition: 'on change only' needs memory)
  *   wkRefill, wkBought, wkSent, wkSold, wkSpoil Float64Array(nR * nG): this week's pool refill, goods bought from the
@@ -159,7 +215,8 @@ export function initOverseas(world, tables, yearlyOutput) {
  * 3. own cycle (cycleOn): cycle = 1 + (cycle - 1) x 2^(-1/CYCLE_HALF_WEEKS) + noise from stream 'overseas'
  *    (dmath only), regions and goods in dense order. Noise sd = CYCLE_SD x sqrt(1 - phi^2) so the cycle's
  *    long-run spread is CYCLE_SD; one draw per region x good (traded or not), so the stream never shifts.
- * 4. target = ref x cycle x (side +1: depthFactor(sum shipped, normal) x purseFactor(purse, normalPurse);
+ * 3b. passOn (owner answer Q-B): a seller-only region's purse above 2 x sellerYardstick goes to the buying regions.
+ * 4. target = ref x cycle x (side +1: depthFactor(sum shipped, normal) x purseFactor(purse, yardstick);
  *                            side -1: askFactor(sum bought, normal));  price += STEP x (target - price).
  * 5. reasons on change only: kind 'overseas', actor { type: 'region', id }, act 'glut' (depthFactor < 0.9) /
  *    'normal' / 'thin_purse' / 'barter', target good, amount price, because shipped_share, purse_share.
@@ -186,10 +243,13 @@ export function weekly(ctx) {
     for (let i = 0; i < n; i++) o.cycle[i] = 1 + (o.cycle[i] - 1) * phi + sd * st.normal();
   }
 
+  passOn(world);                       // owner answer Q-B: a seller-only region's gold above 2 x its normal purse moves on
+
   const regions = regionRows(tables);
   for (let r = 0; r < nR; r++) {
-    const pf = purseFactor(o.purse[r], o.normalPurse[r]);
-    const purseShare = o.normalPurse[r] > 0 ? o.purse[r] / o.normalPurse[r] : 1;
+    const Y = yardstick(world, r);     // owner answer R2-Q2 (b): the normal purse grows with the world gold stock
+    const pf = purseFactor(o.purse[r], Y);
+    const purseShare = Y > 0 ? o.purse[r] / Y : 1;
     for (let g = 0; g < nG; g++) {
       const i = r * nG + g, side = o.side[i];
       if (side === 0) continue;
@@ -230,7 +290,7 @@ export function bidPrice(world, r, g) {
   if (!o) return 0;
   const i = r * world.dims.nGoods + g;
   if (o.side[i] !== 1) return 0;
-  if (purseFactor(o.purse[r], o.normalPurse[r]) === 0) return 0;
+  if (purseFactor(o.purse[r], yardstick(world, r)) === 0) return 0;
   return o.price[i];
 }
 
@@ -246,7 +306,7 @@ export function planBid(world, r, g) {
   if (!o) return 0;
   const i = r * world.dims.nGoods + g;
   if (o.side[i] !== 1) return 0;
-  const pf = purseFactor(o.purse[r], o.normalPurse[r]);
+  const pf = purseFactor(o.purse[r], yardstick(world, r));
   if (pf === 0) return 0;
   return o.ref[i] * o.cycle[i] * depthFactor(ringSum(o.shipped, i) + Math.max(0, o.inbound[i]), o.normal[i]) * pf;
 }

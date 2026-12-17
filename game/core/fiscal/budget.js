@@ -48,6 +48,19 @@ export function bookSpend(world, n, line, amount) {
   if (line <= LINE.RELIEF) ensureMonth(F, world.dims.nNations).lineMonth[n] += amount;
 }
 
+/**
+ * bookUnpaid(world, n, line, amount): a state-owned building's loss the treasury could not cover under the revenue cap
+ * (firms.cover, N2 (a)). Owner answer to REVIEW-MONEY-FLOW R2-Q4 (b), 16 Dec 2026: the unpaid part counts as the month's
+ * spending for capToRevenue (spendMonth, and lineMonth for lines 0-7), so the cap scales the lines down and the holes
+ * stop growing. Nothing is paid: flows.spendWeek and spendTotal (what the treasury paid) are left alone.
+ */
+export function bookUnpaid(world, n, line, amount) {
+  if (!(amount > 0) || !world.fiscal) return;
+  const F = world.fiscal;
+  if (line !== LINE.REPAY) F.spendMonth[n] += amount;
+  if (line >= 0 && line <= LINE.RELIEF) ensureMonth(F, world.dims.nNations).lineMonth[n] += amount;
+}
+
 /** bookSite(world, n, amount): the part of a STATE_WORKS payment that funds a state works site or named project (after bookSpend). */
 export function bookSite(world, n, amount) {
   if (amount > 0) ensureMonth(world.fiscal, world.dims.nNations).siteMonth[n] += amount;

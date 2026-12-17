@@ -25,7 +25,12 @@ export const startBuildings = {
 export const startHouseholds = {
   table: 'startHouseholds', required: false,
   fields: { id: str, heads: num0, cash: num, wage: num0, spendRef: num0,   // id 'state:profession'
-    wl: { type: 'int', min: 0, max: 99 }, wlNorm: num0, incE: num, onPlot: num0 },   // P10 s.3.2
+    wl: { type: 'int', min: 0, max: 99 }, wlNorm: num0, incE: num, onPlot: num0,   // P10 s.3.2
+    // owner answer to WARMUP-REPORT Q-A (a), 16 Dec 2026: the group's people by age as shares of its heads (young, work,
+    // old; stage A's migration moved them away from the profession's family mix) and its literacy (15+); the game's
+    // initPop loads them instead of re-splitting the heads by the family mix
+    ages: { type: 'map', keys: ['young', 'work', 'old'], value: { type: 'number', min: 0, max: 1 } },
+    lit: { type: 'number', min: 0, max: 1 } },
 };
 /** P10 s.8.1: per state rural flag and plot land (su); written by the P10 warm-up (s.11.3 step 6). */
 export const startStates = {

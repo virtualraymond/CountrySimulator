@@ -205,6 +205,8 @@ No new creation or destruction of money: every new flow is `pay` (covers) or a c
 
 ### 7.4 Model questions for the owner (not picked)
 
+**ANSWERED by the owner 16 Dec 2026 and built:** R2-Q1 (b) (owners' loans across borders in stage A, `tools/stagea.js ownersLend`), R2-Q2 (b), R2-Q3 (a), R2-Q4 (b), R2-Q5 (b). See `specs/P10-employment.md`, top owner block.
+
 - **R2-Q1 (= N1, the builder's).** Money between nations' owners' pools in stage A. Options: (a) a new trade-balance rate
   rule; (b) surplus owners' pools lend to empty pools abroad (stand-in for the banks' cross-border lending and loans
   abroad); (c) run banks and currency in stage A; (d) report only. **Recommend (b), after one run reads the new
@@ -227,3 +229,97 @@ No new creation or destruction of money: every new flow is `pay` (covers) or a c
   `tariff: 'direct'`, so in a game the pseudo-nation, which has no Cabinet desk, would start a law campaign. Options:
   (a) as coded (campaign); (b) `tariff: 'direct'` as in stage A. **Recommend (b).**
 - **Provisional (builder's), no pick needed now:** the purse dead band between 1 and 2 x normal.
+
+## 8. Round 3: the build of the owner's answers to Q-A..Q-D and R2-Q1..Q5 (16 Dec 2026)
+
+Maths review by reading the code (branch v2 at e4b63ee plus the uncommitted build). No simulations; one data read of the
+frozen start tables (`data/aurelith/start*.json`) for the bank trace. `node --test` passes 554/554 (the builder's 554,
+the R2-Q4 test extended by the fix below). Nothing is committed.
+
+### 8.1 Each answer against the code
+
+- **Q-A (a): matches; the ages load exactly as frozen** (to the tables' 6 significant digits). Stage A keeps heads equal
+  to the people (`syncPeopleToHeads`, `syncTotals`), so `agesRow` shares x frozen heads = stage A's people; `startAges`
+  normalises the shares, `initPop` sets n = heads x share and literacy from `startLit`, the start pass counts heads x
+  work share x PW (= the people's count), and `reloadCheck` compares both. Stage A itself builds its households from the
+  seed (`stageTables` drops the start tables), so a previous freeze's ages never leak into stage A. Note: a world with the
+  population stage off that loads these tables also counts workers on the frozen work share for the whole game (not
+  only before the people exist); consistent with the rule, no change needed.
+- **Q-B: matches; gold conserved.** `passOn` moves purse above 2 x `sellerYardstick` to the buying regions in proportion
+  to their yardsticks (the shares sum to 1; a seller-only region gets none); purse to purse, no money or bullion moves.
+  Runs in stage A and the game (overseas stage), before the bids. A frozen start keeps the Jade Coast seller-only
+  (`state.js`: `r.normalPurse ?? r.purse` reads the written 0).
+- **Q-C: matches.** `holeOf` = -treasury at `bondRate(bankRateOf, premiumOf)`, 520 weeks, merged face-weighted into the
+  one owners-held start bond (`bonds.init`); treasury written 0; the treasury-by-line table reads `spendTotal` deltas
+  (n x N_LINE). See NQ4 for what the game does with this bond in its first month.
+- **Q-D = R2-Q4 (b): built, with a plain bug (fixed, 8.3).**
+- **N1 / R2-Q1 (b): matches; conserved; the pools are bounded; the claims are not (NQ6).** Every movement is `payAcross`
+  OWNERS -> OWNERS (the FX fee stays in the payer's own pool, so it is a pure transfer). A lender gives at most 15% a
+  month of its cash above T, so it never falls below T; a borrower asks at most 0.5 T - cash and at most T owed, and
+  pays only from cash above 0, so no pool goes negative or runs away. Loans repay at interest + 1/120 a month whenever
+  the borrower's pool holds cash at a month end. RATE = loanRate(5%, 60, foreign) = 9.1%. `rescale` scales `owed`.
+- **R2-Q2 (b): matches.** `yardstick` = normalPurse x goldStock / goldStock0 in `weekly`, `bidPrice`, `planBid`; 1
+  without the bullion book (stage A) and for saves without goldStock0. `currency.js` still spreads mined gold by
+  `normalPurse` (proportional: same shares).
+- **R2-Q3 (a), R2-Q5 (b): match** (`treasury.run` passes `tariff === 'direct'` to `orders`).
+
+### 8.2 Pools after the build (changes to s.1 and s.7.2 only)
+
+| Pool | Stage A | Game |
+| --- | --- | --- |
+| Owners' pool | **Now a route between nations** (loans to pools under half their fair share, repaid with interest) | Unchanged (banks, loans abroad) |
+| Owners' loan claims (not money) | Repaid from the borrower's cash; **unpaid interest compounds with no cap** (NQ6); not carried into the start (NQ3) | None |
+| Overseas purse, seller-only region | **Returner now: `passOn`** above 2 x two years of its sales | Same |
+| Treasury hole | Bounded by the cap (R2-Q4 (b), fixed below); written as start bond debt at the freeze (Q-C) | Start bond: coupons to the owners' pool, drawn; see NQ4 |
+| Negative cash of a treasury-owned building | Stops growing (R2-Q4 (b)); paid only when the treasury is above 0; **no returner while the treasury stays below 0** (stage A has no scrap) | **Written off at the home bank when the building is scrapped** (forced overdraft): see 8.4 and NQ5 |
+
+Every other pool keeps the spender or returner of s.1 and s.7.2. No new creation or destruction of money, except the
+decided Q-C start debt (NQ2).
+
+### 8.3 Fix (plain bug; test extended, `ANSWER R2-Q4 (b)` in `tests/warmup-confirm.test.js`)
+
+1. **`firms.cover` booked the whole hole as unpaid spending every week.** `production.settle` calls `cover` each week
+   with the building's whole shortfall (hole carried in + the week's loss), so `bookUnpaid` added the full hole to
+   `spendMonth` / `lineMonth` every week (about 4 x the hole a month, and again every month), and `capToRevenue` cut the
+   lines far below what the answer asks. Now only the hole's growth since the last week's cover is booked
+   (`bd.unpaid` / `bd.unpaidWk`; a hole that stops growing books nothing; after a week with no shortfall a new hole
+   counts from 0).
+
+### 8.4 Trace by reading: the game's bank confidence falls from 60 to 10 at the first month end (week 3)
+
+Confidence moves at a month end by at most 15% of the gap (60 -> 51 at worst); exactly 10 comes only from a Panic entry
+(`conf = min(conf, 10)`) or a 50-point contagion hit, and no nation holds foreign bonds or loans at the start (no T-39),
+so it is a Panic: the month's write-offs above a third of normal capital.
+- **Yorsevholm (week 3, plain mechanism):** its bank opens with deposits = net holders' money = 584 (the -20,537
+  treasury and -6,505 building holes are netted in), loans 292, capital 23.4, so the Panic line is a 7.8 loss. Its three
+  public buildings in Elelard (trade centre, government offices, school; ADMIN / EDUCATION) hold the holes (-3,382,
+  -1,409, -1,714), decayed below 40% of built while their lines stood at 0 in stage A, and run 0 (lines frozen at 0,
+  `runCaps`). Stage A never runs the scrap rule; the game's first month end does (`firms.monthStep` -> `shouldScrap` ->
+  `scrap`): `forceOverdraft` lends the 6,505 from the home bank and writes it off. Panic (10), capital below 0, failure 1.
+  Q-C removes the treasury part of the deposit netting at the next freeze (capital about 338, line about 113), but the
+  6,505 still lands on the bank: the trace holds after the next freeze too. NQ5.
+- **Wensolmark (and Tirholm), positive treasury:** the treasury does not enter the panic test. Their owners' pools are 0
+  (N1), so `cover` pays nothing: losing private buildings mothball a level and go below 0 cash (`monthArrears`), and
+  after 3 month ends `bankrupt` writes off what the fire sale (the treasury buys) does not repay. Wensolmark's loan book
+  (15,981, rebased on holders' cash including its 25.8k treasury) has its Panic line at 426 (2.7% of loans). N1 (b)
+  should refill these pools at the next freeze.
+
+### 8.5 Model questions for the owner (not picked)
+
+- **NQ4. The Q-C start bond fails the debt-service test at the first month end.** Yorsevholm's hole is 17 years of
+  revenue, Cascoren's 45: at about 5% the interest is 86% and 223% of revenue (test: 40%), so the AI reschedules at week
+  3 (owners lose 20%, no bank loss) and again every 52 weeks until service is under 40% (Yorsevholm about 4 times).
+  Options: (a) as built (an honest default of an insolvent start); (b) the start bond counts as rescheduled at week 0
+  (one year's grace, +3 premium points); (c) cap the start debt so service is 40% of revenue, the rest as (NQ2) money.
+  **Recommend (a), and use the next run's treasury-by-line table to find what dug the holes** (Q-C's trace).
+- **NQ5. A treasury-owned building's hole at scrap or bankruptcy.** `forceOverdraft` (pre-N2 rule) puts it on the home
+  bank as a written-off loan, while N2 (a) says the hole is paid by the treasury "when it has cash again". Also public
+  buildings at line level 0 run 0 and are scrapped by the idle rule, which `mothballStep` already exempts them from.
+  Options: (a) as now (the bank eats the hole: Yorsevholm's Panic and failure at week 3); (b) the treasury takes the hole
+  over at scrap / bankruptcy (pay treasury -> building, booked on its line; a negative treasury then goes the bond / cap
+  way); (c) public buildings are never scrapped by the idle rule (their run is their line's level); (d) stage A runs the
+  scrap rule too. **Recommend (b) + (c).**
+- **NQ6. Unpaid interest on owners' loans compounds without a cap** (no default rule in stage A): a borrower whose pool
+  is spent to 0 by every month end owes T x 1.095^years (about 15 x T after 30 years). Only a claim, never carried (NQ3 (a)),
+  but it can swamp the report. Options: (a) as built; (b) no interest accrues while the claim is at or above LIMIT x T;
+  (c) the part above LIMIT x T is written off (a stand-in default). **Recommend (b).**

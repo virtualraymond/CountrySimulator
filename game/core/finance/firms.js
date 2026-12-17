@@ -12,7 +12,7 @@ import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
-import { lineOf, bookSpend, isPublicRow, capped } from '../fiscal/budget.js';
+import { lineOf, bookSpend, bookUnpaid, isPublicRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
@@ -212,7 +212,8 @@ export function initFirm(world, tables, b) {
  * spell, an unsold overdraft carried with no bond buyer): owner answer to WARMUP-REPORT N2 (a), 16 Dec 2026, the treasury
  * then pays only from cash above 0, like an owners' pool (the covers were the one treasury spending the cap's line
  * levels did not reach); the rest stays a hole in the building's cash, paid first when the treasury has cash again, and
- * a state-owned firm (not a public building: its run is its line's level, runCaps) mothballs a level as above.
+ * a state-owned firm (not a public building: its run is its line's level, runCaps) mothballs a level as above. The
+ * unpaid part is booked as the month's spending for the cap (budget.bookUnpaid; owner answer R2-Q4 (b)).
  */
 export function cover(ctx, b, amount) {
   const { world } = ctx;
@@ -225,6 +226,15 @@ export function cover(ctx, b, amount) {
   if (capT) paid = Math.min(amount, Math.max(0, world.nations.treasury[own.id]));
   if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
   if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid);
+  // owner answer to REVIEW-MONEY-FLOW R2-Q4 (b), 16 Dec 2026: the unpaid part counts as the month's spending under the cap.
+  // Review fix (round 3): settle calls cover every week with the building's WHOLE shortfall (the hole carried in plus the
+  // week's loss), so only what the hole grew by since the last week's cover is booked (bd.unpaid / unpaidWk); the hole
+  // carried in was booked in the week it arose (was: the whole hole again every week, so 4 x the hole a month).
+  if (capT) {
+    const unpaid = amount - paid, prev = (bd.unpaidWk ?? -Infinity) >= world.week - 1 ? (bd.unpaid ?? 0) : 0;
+    if (unpaid > prev) bookUnpaid(world, own.id, lineOf(ctx.tables, bd), unpaid - prev);
+    bd.unpaid = unpaid; bd.unpaidWk = world.week;
+  }
   if (capT && isPublicRow(ctx.tables, bd.type)) return paid;
   if (paid < amount && !bd.plot && !bd.closed && !bd.mothballed
     && world.week - (bd.coverMothWk ?? -Infinity) >= FIRM.COVER_MOTH_WEEKS) {

@@ -91,7 +91,8 @@ export function initPopShape(world, tables) {
 /**
  * initPop(world, tables, rng): start people from households.heads[g] (P4-labour) or the façade stand-in
  * (households.pop[s] x share1836[p]) x the s.2 age mix; test model: every start person in the work age (R3).
- * Literacy: states row literacy ?? nations row literacy ?? 0.30 (R6). freeLand from states rows. Region cholera
+ * Literacy: states row literacy ?? nations row literacy ?? 0.30 (R6). A frozen start (startHouseholds ages / lit, owner
+ * answer to WARMUP-REPORT Q-A (a)) gives each group's age shares and literacy instead. freeLand from states rows. Region cholera
  * levels from the profiles; old realms' hungry spell: start year uniform 1845-1848, 2-4 years (stream population).
  */
 export function initPop(world, tables, rng) {
@@ -108,9 +109,12 @@ export function initPop(world, tables, rng) {
     for (let p = 0; p < P; p++) {
       const g = s * P + p;
       const heads = any ? H.heads[g] : facadeHeads(world, s, p);
-      const mix = M.test ? [0, 1, 0] : (M.prof[p].mix ?? MIX_FAMILY);
+      // owner answer to WARMUP-REPORT Q-A (a), 16 Dec 2026: a group with a frozen age split (startHouseholds ages, kept
+      // by initPeople as households.startAges) and literacy (startLit) starts as stage A left it, not re-split by the mix
+      const A = H.startAges, fz = A && A[g * 3] + A[g * 3 + 1] + A[g * 3 + 2] > 0;
+      const mix = fz ? [A[g * 3], A[g * 3 + 1], A[g * 3 + 2]] : M.test ? [0, 1, 0] : (M.prof[p].mix ?? MIX_FAMILY);
       for (let a = 0; a < 3; a++) Pp.n[g * 3 + a] = Math.max(0, heads) * mix[a];
-      Pp.lit[g] = lit;
+      Pp.lit[g] = H.startLit?.[g] >= 0 ? H.startLit[g] : lit;
     }
   }
   const st = rng.stream('population');
