@@ -2,6 +2,7 @@
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_pmicons as g
+import pmsvg
 from PIL import Image
 
 MAN = os.path.join(g.MASTERS, "manifest.json")
@@ -17,8 +18,9 @@ for f in sorted(os.listdir(g.OUT)):
     im = Image.open(os.path.join(g.OUT, f))
     man.append({"name": name, "category": "pmicons", "master": f"pmicons/{f}", "size": list(im.size),
                 "alpha": im.mode == "RGBA",
-                "source": "Codex image generation (Victoria 3 production-method icon style, vibrant; reference crop attached)",
-                "prompt": f"SUBJECT: {g.S[name[3:]]}. {g.STYLE}"})
+                **({"source": "Hand-drawn SVG by Claude (tools/art/pmsvg.py), Victoria 3 method-icon style"} if name[3:] in pmsvg.ICONS else
+                   {"source": "Codex image generation (Victoria 3 production-method icon style, vibrant; reference crop attached)",
+                    "prompt": f"SUBJECT: {g.S[name[3:]]}. {g.STYLE}"})})
     added.append(name)
 text = json.dumps(man, indent=2, ensure_ascii=False) + "\n"
 if crlf:
