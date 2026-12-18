@@ -28,8 +28,8 @@ test('one arable pool: every agricultural type counts on it; timber and fish hav
   assert.deepEqual(LIMIT.rubberp, ['dep', 'rubber']);
   for (const t of AG) if (LIMIT[t][2]) assert.ok(CROPS.includes(LIMIT[t][2]), t);
   assert.ok(rows.some((s, i) => levelLimit(tables, { type: 'rubberp', state: i }) > 0));
-  // timber and fish caps are geography-sized, not 1,000 levels
-  assert.ok(rows.every((s) => s.slots.forest < 1000 && s.slots.fish < 1000));
+  // fish caps are geography-sized; timber is 1,000 levels in every state (Raymond, 18 Dec 2026)
+  assert.ok(rows.every((s) => s.slots.forest === 1000 && s.slots.fish < 1000));
 });
 
 test('a crop grows only where the climate has it; it shares the arable pool with the farms', () => {

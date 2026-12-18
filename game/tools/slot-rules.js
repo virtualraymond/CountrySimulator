@@ -6,7 +6,7 @@
 //            ARABLE_PER_M is sized so the start's agricultural buildings plus its peasants' plot jobs fill the world's land.
 //   crops  = the crops the state's climate grows (CROP_SHARE > 0), every crop it was authored with, and pasture where the
 //            terrain grazes; grain and potatoes grow on all arable land.
-//   forest = as authored; fish = coast: long 4 + 2 x harbour class + 2 per million people, short 2 + harbour class + 1.5
+//   forest = 1,000 levels in every state (Raymond, 18 Dec 2026); fish = coast: long 4 + 2 x harbour class + 2 per million people, short 2 + harbour class + 1.5
 //            per million; none 0 (never below the authored cap).
 //   rubber = a deposit like oil (known = total = the authored rubber land), not a slot.
 export const ARABLE_PER_M = 6870;
