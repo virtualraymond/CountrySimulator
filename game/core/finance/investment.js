@@ -191,7 +191,7 @@ export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot',
   rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
   silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
   stock: ['slot', 'pasture'], vineyard: ['slot', 'vine'] });
-export const HARBOUR_CAP = Object.freeze([0, 1, 3, 5]);
+export const HARBOUR_CAP = Object.freeze([0, 5, 15, 25]);   // port levels by harbour grade (x5 on 17 Dec 2026: full ports turned ~500 goods a week away with room for 1-3)
 
 /**
  * levelLimit(tables, bd, buildings?) -> the most levels a building of bd.type in bd.state may have (Infinity when
