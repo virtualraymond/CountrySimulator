@@ -8,6 +8,7 @@
 //   stapleBuilding(tables, good) -> the building type whose first method makes the good (start methods first), or null
 //   actButtonsHtml(tables, { state, good, build? }) -> HTML: Guarantee supply, Ban export, Build (pure)
 //   worksButtonHtml(on = true) -> HTML: the works programme switch
+//   bestActHtml(tables, best, { main }) -> HTML: one button for a famine triage order (worker/famine.js best / also): Ban export, Guarantee, a sized Build, the works programme, Open Laws
 //   installActs(ctx) -> one document-level click handler (guarded)
 import { esc } from './html.js';
 import { icon } from './icons.js';
@@ -40,6 +41,19 @@ export function actButtonsHtml(tables, { state, good, build = null } = {}) {
 }
 
 export const worksButtonHtml = (on = true) => `<span class="acts">${btn('act', 'shovel-rail', on ? 'Start the works programme' : 'Stop the works programme', `data-order='${esc(JSON.stringify({ kind: 'set_works', on }))}'`, 'Hire the unemployed on public works (the budget screen switch)')}</span>`;
+
+/** bestActHtml(tables, best, { main = false }) -> one button for a famine triage order; main = the card's first, larger button (pure). */
+export function bestActHtml(tables, best, { main = false } = {}) {
+  if (!best?.kind) return '';
+  const cls = main ? 'act act-main' : 'act act-2', label = best.label ?? best.kind, title = best.note ? `${label}: ${best.note}` : label;
+  const g = best.good, s = best.state;
+  if (best.kind === 'guarantee') return btn(cls, 'shield', label, `data-order='${esc(JSON.stringify(orderArgs('guarantee', s, g)))}'`, title);
+  if (best.kind === 'export_ban') return btn(cls, 'crossed-export', label, `data-order='${esc(JSON.stringify(orderArgs('export_ban', s, g)))}'`, title);
+  if (best.kind === 'build') return btn(cls, 'crane', label, `data-build-direct='${directArgs(best.type, s, best.size ?? 1)}'`, title);
+  if (best.kind === 'works') return btn(cls, 'shovel-rail', label, `data-order='${esc(JSON.stringify({ kind: 'set_works', on: true }))}'`, title);
+  if (best.kind === 'laws') return `<button type="button" class="al-lv ${cls}" data-open="laws" data-args="{}" title="${esc(title)}">${icon('laws')}${esc(label)}</button>`;
+  return '';
+}
 
 export function installActs(ctx) {
   if (typeof document === 'undefined' || globalThis.__acts) return;

@@ -20,6 +20,8 @@ import { pct, money, num } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
 import { actButtonsHtml, installActs } from '../kit/acts.js';
 import { staplePick } from './population.js';
+import { bestActHtml } from '../kit/acts.js';
+import { qtyText } from '../kit/fmt.js';
 
 // night 3: 'The Leagues' already has its article ("The The Leagues are angry")
 const theGroup = (n) => (/^the /i.test(String(n)) ? n : `The ${n}`);
@@ -218,19 +220,33 @@ function countChip(g) {
 }
 
 /** barHtml(groups, { maxRed, snoozed, open, tables }) -> the bar (pure). An 'acts' lever draws the staple's Guarantee / Ban export / Build buttons (kit/acts.js). */
-export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false, tables = null } = {}) {
+/**
+ * famineRowHtml(g, triage, tables) -> the famine card with the triage (worker/famine.js): the worst state's line, its cause, the best order
+ * as the first (large) button with the other orders small, and one compact line per other starving state (pure).
+ */
+function famineRowHtml(g, triage, tables) {
+  const N = names(tables), top = triage[0];
+  const line = (x) => `${x.name}: ${kHeads(x.hungry)} hungry${x.short >= 0.5 ? `, ${qtyText(x.short)} ${x.goodName} a week short` : ''}`;
+  const sub = famineText({ state: top.state }, N, { fed: top.fed, share: top.share });
+  const others = triage.slice(1).map((x) => `<div class="al-s" data-state="${esc(x.state)}"><span>${esc(line(x))}. Cause: ${esc(x.text)}.</span>${bestActHtml(tables, x.best)}</div>`).join('');
+  return `<span class="al-t"><b>Famine in ${esc(top.name)}: ${esc(kHeads(top.hungry))} hungry${top.short >= 0.5 ? `, ${esc(qtyText(top.short))} ${esc(top.goodName)} a week short` : ''}.</b> Cause: ${esc(top.text)}.`
+    + `<small class="al-sub">${esc(sub)}</small>${others}</span>${countChip(g)}`
+    + `<span class="al-a">${bestActHtml(tables, top.best, { main: true })}${top.also.map((b) => bestActHtml(tables, b)).join('')}`;
+}
+
+export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false, tables = null, triage = null } = {}) {
   const red = groups.filter((g) => g.sev === 'red');
   const nRed = open ? red.length : Math.min(red.length, maxRed);
   const shown = [...red.slice(0, nRed), ...groups.filter((g) => g.sev !== 'red')];
   const rows = shown.map((g) => {
     const S = SEV[g.sev];
     const t = tone(S.tone, { icon: S.icon });
-    const levers = g.info.levers.map((l) => l.acts ? actButtonsHtml(tables, { state: l.state, good: staplePick(tables) }) : `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}Open ${esc(l.label)}</button>`).join('');
+    const tri = g.kind === 'famine' && triage?.length ? triage : null;
+    const levers = tri ? '' : g.info.levers.map((l) => l.acts ? actButtonsHtml(tables, { state: l.state, good: staplePick(tables) }) : `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}Open ${esc(l.label)}</button>`).join('');
     const wref = g.latest.whyRef ?? (g.latest.index != null ? `alert:${g.latest.index}` : null);
     const why = wref ? `<button type="button" class="al-why" data-why="${esc(wref)}" title="Why?">${icon('why')}Why?</button>` : '';
     return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" data-sev="${g.sev}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`
-      + `${icon(g.info.icon)}<span class="al-t">${esc(g.info.text)}</span>${countChip(g)}`
-      + `<span class="al-a">${levers}${why}<button type="button" class="al-x" data-dismiss="${esc(g.kind)}" aria-label="dismiss">${icon('close')}</button></span></div>`;
+      + `${icon(g.info.icon)}${tri ? famineRowHtml(g, tri, tables) : `<span class="al-t">${esc(g.info.text)}</span>${countChip(g)}<span class="al-a">${levers}`}${why}<button type="button" class="al-x" data-dismiss="${esc(g.kind)}" aria-label="dismiss">${icon('close')}</button></span></div>`;
   });
   if (red.length > nRed) rows.push(`<button type="button" class="al-more tn tn-neg" data-more="1">${icon('warning')}${red.length - nRed} more urgent</button>`);
   if (snoozed > 0) rows.push(`<button type="button" class="al-more" data-unsnooze="1">${icon('timer')}${snoozed} kinds snoozed: show again</button>`);
@@ -256,6 +272,10 @@ const CSS = `
 .al-a button, .al-more { padding: 1px 7px; font-size: 12px; }
 .al-x { background: transparent; border-color: transparent; }
 .al-more { align-self: flex-start; }
+.al-sub { display: block; opacity: .75; font-size: 12px; }
+.al-s { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 2px; font-size: 12px; }
+.al .act-main { font-size: 13px; font-weight: 600; padding: 3px 10px; }
+.al-a .act-2 { font-size: 11px; opacity: .85; }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-alerts')) return;
@@ -314,6 +334,14 @@ function standingFamine(week) {
   return out;
 }
 
+let triage = null, triageWeek = -1;   // the famine triage (worker/famine.js), asked once a week while a famine card is on the bar
+function wantTriage(groups, week) {
+  if (!C?.detail || triageWeek === week || !groups.some((g) => g.kind === 'famine')) return;
+  triageWeek = week;
+  const mine = C;
+  mine.detail('famine').then((d) => { if (C !== mine) return; triage = Array.isArray(d) ? d : null; dirty = true; render(); }).catch(() => {});
+}
+
 function render() {
   if (!el || !dirty) return;
   dirty = false;
@@ -327,7 +355,8 @@ function render() {
   };
   const list = [...feed, ...standingFamine(week)].map(fresh).filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
   const groups = groupAlerts(list, { week });
-  el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed, tables: C.tables });
+  wantTriage(groups, week);
+  el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed, tables: C.tables, triage });
   const bd = typeof document !== 'undefined' && document.getElementById('tb-badges');
   if (bd) bd.innerHTML = badgesHtml(groups);
   const on = typeof document !== 'undefined' && document.getElementById('ol-n');
@@ -338,7 +367,7 @@ export function mount(target, ctx) {
   injectCss();
   installActs(ctx);   // Guarantee / Ban export / works buttons (data-order) work anywhere on the page
   import('./why.js').then((m) => m.installWhyActs?.(ctx)).catch(() => {});   // acting buttons on Why? chains in the Explain drawer
-  el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); dirty = true; seenReady = ctx.store.readyMsg;
+  el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); triage = null; triageWeek = -1; dirty = true; seenReady = ctx.store.readyMsg;
   take(ctx.store.readyMsg?.full?.alerts ?? []);            // the ready snapshot's alerts are history indices 0..k-1
   const host = el;
   const onClick = (e) => {
@@ -363,7 +392,7 @@ export function mount(target, ctx) {
     ctx.store.subscribe((snap, S) => {                                 // every snapshot, even ones a frame skips
       // P10 final check: a new READY in the same page (new game, load, tutorial: ui/session.js restart) starts a new
       // feed, so the bar never shows the previous game's alerts
-      if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); dirty = true; }
+      if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); triage = null; triageWeek = -1; dirty = true; }
       take(snap?.alerts);
     }),
     ctx.bus.on('alertsFeed', (p) => p?.reply?.(feed.slice())),

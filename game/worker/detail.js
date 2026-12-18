@@ -5,6 +5,7 @@
 //     env = { sim, hist, me }   (hist: worker/history.js; me: the player's nation index)
 
 import { buildPlan } from './build-plan.js';
+import { famineTriage } from './famine.js';
 import { worksQueue } from './works-queue.js';
 import { depeasant, hiresOf, methodExtras } from './depeasant.js';
 import { DETAIL_KINDS } from './protocol.js';
@@ -962,6 +963,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'series': return args?.yearLean != null ? env.hist.yearLean(args.yearLean, (env.sim.tables.professions?.rows?.length ?? 0) * (env.sim.tables.interest_groups?.rows?.length ?? 0)) : args?.yearFarm != null ? env.hist.yearFarm(args.yearFarm) : args?.yearVerdict != null ? env.hist.yearVerdict(args.yearVerdict) : args?.yearVoice != null ? env.hist.yearVoice(args.yearVoice) : plain(env.hist.series(args ?? {}));
     case 'overlay': return plain(overlay(env, id, args ?? {}));
     case 'building': return building(env, id);
+    case 'famine': return plain(famineTriage(env));
     case 'depeasant': return plain(depeasant(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
     case 'lawpreview': return lawPreview(env, args ?? {});
