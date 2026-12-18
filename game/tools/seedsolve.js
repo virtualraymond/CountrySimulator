@@ -25,7 +25,7 @@
 //   servants: I = w x min(EMP x W, DS demand); Cottagers: X = plotMade x p_grain x (1 - dues) (tier 0: no saving);
 //   owners (Proprietors, Gentry): X = the nation's profits at base + plot dues, split by heads (steady state of the
 //   owners' draw: OWNERS_SPEND_WEEK x ownersCash = profit inflow).
-//   demand = plan(X) per need x mix shares at base (weight ÷ p^2 over the goods available in the state)
+//   demand = plan(X) per need x mix shares (households.js mixStep: Victoria 3 supply-share split)
 //   + building inputs and upkeep goods at run 1 + carting 0.1 x bulk x output + board of hired servants.
 //   levels_t,s = need_s ÷ out_t (own state first, capped by its slots) ; the unmet rest over spare slots elsewhere.
 //   jobs J_sp = Σ_t levels x (staff + upkeep staff) + servants hired ; heads_sp = J_sp ÷ (EMP x PART_p);
@@ -287,7 +287,7 @@ export function demandPass(world, tables, LP, c) {
   // imported goods and the free manufactures (made in every state that uses them) are on sale everywhere
   const everywhere = [...Object.keys(IMPORT_SHARE).map(c.gIdx), ...c.freeGoods].filter((g) => g !== undefined && g >= 0);
   for (const g of everywhere) for (let s = 0; s < nS; s++) H.avail[s * nG + g] = 4;
-  for (let s = 0; s < nS; s++) HH.mixStep(world, tables, LP, s, 1);
+  for (let s = 0; s < nS; s++) HH.mixStep(world, tables, LP, s, true);
   // per-good shop-trade rate and staple mask (households.js lookups)
   const shopRate = new Float64Array(nG);
   for (const n of N.list) for (const it of n.items) if (it.kind === 'good') shopRate[it.idx] = Math.max(shopRate[it.idx], it.shop);

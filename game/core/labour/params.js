@@ -11,7 +11,9 @@ export const STICKY = 0.99;                 // wage >= STICKY x wage at month st
 // half-rate down-drift patch (0.0015, only when L > D) is dropped: down-drift at the full 0.003 a month.
 export const SHARE = 0.75;                  // statistics / explain only: no wage drifts toward a share any more (DEPEASANTING s.2)
 export const GUARD = 0.9;                   // no market raise when the state's share12 >= GUARD (s.12 issue 3)
-export const MIX_STEP = 0.10;               // within-need shares move 10% to target a month
+// within-need shares move toward their supply-share target by at most BASE + SCALED x min(1, |gap| / SCALE) an
+// update (Victoria 3 defines MAX_DEMAND_ADJUSTMENT_BASE_AMOUNT / _SCALED_AMOUNT / _SCALE); one update a month
+export const MIX_ADJ_BASE = 0.01, MIX_ADJ_SCALED = 0.09, MIX_ADJ_SCALE = 1.0;
 export const OWNERS_SPEND_WEEK = 0.06 * WF; // owners' draw (Phase 1 rate, kept)
 // owner answer to REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: households.setBudgets' dissave rule (was stage A only, the
 // warm-up's stand-in for the banks) runs in the game too: a non-owner group spends down cash above `weeks` of its weekly
@@ -281,7 +283,8 @@ function compileNeeds(tables, LP) {
       if (g === undefined) continue;
       if (isSvc && it.good === 'service') continue;    // Domestic service: hired directly (s.8)
       const shop = r.id === 'staple_food' ? LP.SHOP_STAPLE : SHOP_MADE_NEEDS.has(r.id) ? LP.SHOP_MADE : 0;
-      items.push({ kind: isSvc ? 'service' : 'good', idx: g, weight: typeof it.weight === 'number' ? it.weight : 1, slot: slot++, shop, id: it.good });
+      items.push({ kind: isSvc ? 'service' : 'good', idx: g, weight: typeof it.weight === 'number' ? it.weight : 1,
+        max: typeof it.max === 'number' ? it.max : 1, min: typeof it.min === 'number' ? it.min : 0, slot: slot++, shop, id: it.good });
     }
     if (!items.length) continue;
     list.push({ id: r.id, items, lodging: r.id === 'lodging' });

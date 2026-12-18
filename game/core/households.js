@@ -15,7 +15,7 @@ import { HOOKS } from './hooks.js';
 import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
-  labourParams, WF, MIX_STEP, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
+  labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
@@ -121,7 +121,8 @@ export function makeable(world, tables) {
 }
 
 /**
- * statePrices(world, tables, LP, s) -> { share (nSlots: renormalised mix over available goods), Pn (per need unit
+ * statePrices(world, tables, LP, s) -> { share (nSlots: mix renormalised over the goods some nation can make; the
+ * need's default, its first good, when the mix of those is 0), Pn (per need unit
  * price incl. shop trade), Pb (same shares at base prices), Psv (servant-week incl. board) } (s.5.2).
  */
 export function statePrices(world, tables, LP, s) {
@@ -140,11 +141,11 @@ export function statePrices(world, tables, LP, s) {
   N.list.forEach((n, i) => {
     let tot = 0;
     n.items.forEach((it, j) => {
-      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
+      const ok = it.kind !== 'good' || can[it.idx] === 1;
       if (ok) tot += H.mix[s * N.nSlots + it.slot];
     });
     n.items.forEach((it, j) => {
-      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
+      const ok = it.kind !== 'good' || can[it.idx] === 1;
       share[it.slot] = !ok ? 0 : tot > 0 ? H.mix[s * N.nSlots + it.slot] / tot : (j === 0 ? 1 : 0);
       Pn[i] += share[it.slot] * (price(it) + it.shop * shopP);
       Pb[i] += share[it.slot] * (base(it) + it.shop * shopB);
@@ -605,7 +606,7 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
 
 /**
  * afterMarket(ctx): stage 5. foodFill, level (actual spending incl. eaten plot food and servant wages), realSpend
- * (R5), avail (supply this week); month end: mix 10% toward the price^-2 targets, owners' groups' cash above I_g
+ * (R5), avail (supply this week); month end: mix toward the supply-share targets (mixStep), owners' groups' cash above I_g
  * back to OWNERS[n].
  */
 export function afterMarket(ctx) {
@@ -635,7 +636,7 @@ export function afterMarket(ctx) {
     for (let k = 0; k < nK; k++) { const i = s * nK + k; H.availK[i] = world.services.supply[i] > 0 ? AVAIL_WEEKS : Math.max(0, H.availK[i] - 1); }
   }
   if (!ctx.date?.monthEnd) return;
-  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, MIX_STEP);
+  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s);
   for (let s = 0; s < nS; s++) {
     const n = world.states.nation[s];
     for (const p of [LP.pr, LP.ge]) {
@@ -646,21 +647,34 @@ export function afterMarket(ctx) {
   }
 }
 
-/** mixStep(world, tables, LP, s, step): mix += step x (target - mix), target_g = weight x price^-2 / Σ over available goods (s.5.2). */
-export function mixStep(world, tables, LP, s, step) {
+/**
+ * mixStep(world, tables, LP, s, snap = false): the Victoria 3 split of a need's spending between its goods. Target of
+ * good j ∝ weight_j × clamp(share_j, min_j, max_j), share_j = its supply in the state market ÷ the supply of the
+ * need's goods some nation can make (price does not enter); a good no nation can make gets 0; when every target is
+ * 0 the need's default (its first good) takes it all. The mix moves toward the target by at most MIX_ADJ_BASE +
+ * MIX_ADJ_SCALED × min(1, |gap| ÷ MIX_ADJ_SCALE) an update (Victoria 3 defines), once a month; snap sets it
+ * (start). Design: pops-wages-needs.md (Needs and spending).
+ */
+export function mixStep(world, tables, LP, s, snap = false) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK, can = makeable(world, tables);
+  const sup = (it) => (it.kind === 'good' ? world.markets.supply[s * nG + it.idx] : world.services.supply[s * nK + it.idx]) || 0;
   for (const n of N.list) {
     const t = new Float64Array(n.items.length);
-    let tot = 0;
+    const ok = (it) => it.kind !== 'good' || can[it.idx] === 1;
+    let S = 0, tot = 0;
+    for (const it of n.items) if (ok(it)) S += Math.max(0, sup(it));
     n.items.forEach((it, j) => {
-      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
-      const pr = it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * nK + it.idx];
-      t[j] = ok && pr > 0 ? it.weight / (pr * pr) : 0;
+      if (!ok(it)) return;
+      const sh = S > 0 ? Math.max(0, sup(it)) / S : 0;
+      t[j] = it.weight * Math.min(it.max, Math.max(it.min, sh));
       tot += t[j];
     });
+    if (!(tot > 0) && ok(n.items[0])) { t[0] = 1; tot = 1; }
     n.items.forEach((it, j) => {
-      const i = s * N.nSlots + it.slot, target = tot > 0 ? t[j] / tot : 0;
-      H.mix[i] += step * (target - H.mix[i]);
+      const i = s * N.nSlots + it.slot, target = tot > 0 ? t[j] / tot : 0, gap = target - H.mix[i];
+      if (snap) { H.mix[i] = target; return; }
+      const cap = MIX_ADJ_BASE + MIX_ADJ_SCALED * Math.min(1, Math.abs(gap) / MIX_ADJ_SCALE);
+      H.mix[i] += Math.max(-cap, Math.min(cap, gap));
     });
   }
 }
