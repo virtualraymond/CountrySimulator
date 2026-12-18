@@ -55,7 +55,9 @@ test('state_build: checks, queue, weekly start with no budget or cash check (the
   startQueued(ctx, A);
   assert.equal(F.queue.length, 0);
   const site = world.sites[nSites];
-  assert.equal(site.purpose, 'state'); assert.equal(site.ownerType, HOLDER.TREASURY); near(site.cost, cost);
+  assert.equal(world.sites.length, nSites + 2);                          // each level is its own construction
+  assert.equal(site.size, 1);
+  assert.equal(site.purpose, 'state'); assert.equal(site.ownerType, HOLDER.TREASURY); near(site.cost + world.sites[nSites + 1].cost, cost);
   assert.equal(site.cash, 0);                                            // no advance
   for (let k = 0; k < SB.MAX_QUEUE; k++) cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
   cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });

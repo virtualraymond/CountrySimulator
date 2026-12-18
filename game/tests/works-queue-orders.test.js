@@ -9,7 +9,7 @@ import { createSim } from '../core/tick.js';
 import { compactSites, progress } from '../core/finance/investment.js';
 import { startQueued } from '../core/fiscal/statebuild.js';
 import { LINE, N_LINE } from '../core/fiscal/consts.js';
-import { worksQueue } from '../worker/works-queue.js';
+import { worksQueue, siteCancellation } from '../worker/works-queue.js';
 import { HOLDER, pay, moneyTotal } from '../core/money.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 
@@ -91,8 +91,8 @@ function startedProject() {
   const t = three(), { ctx, sim, F } = t, w = sim.world;
   w.nations.treasury[A] = 1e6;
   startQueued(ctx, A);
-  const args = worksQueue(sim, A).sites.find(x => x.public).cancel;
-  const site = w.sites[args.site];
+  const site = w.sites.find(x => x.purpose === 'state' && x.owner === A);   // each level is its own site: the first one
+  const args = siteCancellation(sim, A, site);
   pay(w, HOLDER.TREASURY, A, HOLDER.SITE, site.id, 1000);   // a state site holds no advance: put some unspent cash on it
   return { ...t, w, args, site };
 }
@@ -147,7 +147,7 @@ test('an old cancel order cannot hit a replacement of the same type after year-e
   w.week += 4;
   startQueued(ctx, A, 5, 4);
   compactSites(ctx);
-  const next = worksQueue(sim, A).sites.find(x => x.public).cancel;
+  const next = siteCancellation(sim, A, w.sites[args.site]);
   assert.equal(next.site, args.site);
   assert.notEqual(next.started, args.started);
   cmd(ctx, 'state_site_cancel', args);

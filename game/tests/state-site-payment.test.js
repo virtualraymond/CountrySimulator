@@ -30,7 +30,7 @@ const L = (F, n, l) => F.spendTotal[n * N_LINE + l];
 
 test('a state site pays as it buys: the treasury pays exactly what the site spends, its cash stays near 0', () => {
   const { sim, ctx, F, w } = setup();
-  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 2 });
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
   sb.startQueued(ctx, A);
   assert.equal(stateSites(w).length, 1);
   const site = stateSites(w)[0], i = w.sites.indexOf(site);

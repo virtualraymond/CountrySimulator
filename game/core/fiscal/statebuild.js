@@ -260,7 +260,8 @@ export function canCancelSite(world, n, site) {
   return isStateSite(site) && site.owner === n && world.states.nation[site.state] === n;
 }
 
-/** Cancel a started state project, or return a rejection code. State sites have no loans or private equity. */
+/** Cancel a started state project (a.all: with every other level of the same building under construction in its state), or
+ *  return a rejection code. State sites have no loans or private equity. */
 export function cancelSite(ctx, n, a) {
   const { world, tables } = ctx;
   if (!Number.isInteger(a.site) || a.site < 0 || !Number.isInteger(a.started)) return 'range';
@@ -270,11 +271,18 @@ export function cancelSite(ctx, n, a) {
   const state = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
   if (state !== site.state || a.type !== site.type || a.started !== siteStart(world, site)) return 'stale';
 
-  const refund = Math.max(0, site.cash);
-  if (refund > 0) pay(world, HOLDER.SITE, a.site, HOLDER.TREASURY, n, refund);
-  site.done = site.abandoned = site.cancelled = true;
+  // a.all: every level of this building the government has under construction in this state (each level is its own site)
+  const list = a.all ? world.sites.map((x, i) => [x, i]).filter(([x]) => canCancelSite(world, n, x) && x.state === site.state && x.type === site.type && !x.retool)
+    : [[site, a.site]];
+  let refund = 0, amount = 0;
+  for (const [x, i] of list) {
+    const back = Math.max(0, x.cash);
+    if (back > 0) pay(world, HOLDER.SITE, i, HOLDER.TREASURY, n, back);
+    x.done = x.abandoned = x.cancelled = true;
+    refund += back; amount += x.size;
+  }
   ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_cancelled',
-    target: { type: 'building', id: site.type }, where: { state }, amount: site.size, site: a.site, refund });
+    target: { type: 'building', id: site.type }, where: { state }, amount, site: a.site, refund });
   return null;
 }
 
@@ -322,10 +330,19 @@ export function startQueued(ctx, n) {
     }
     const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
     if (!(size > 0)) { F.queue.splice(at, 1); continue; }
-    const cost = investment.projectCost(ctx, q.type, q.state, size);
     F.queue.splice(at, 1);
-    const i = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
-      size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
+    // Every level is its own construction, as in Victoria 3 (Raymond, 18 Dec 2026; buildings-construction.md): an order of
+    // several levels starts that many one-level sites, next to each other in the pool's order, so each has its own progress
+    // and opens when it is built. Railway track is still laid on its leg as a whole.
+    const levels = q.leg >= 0 ? 1 : Math.max(1, Math.round(size)), each = q.leg >= 0 ? size : 1;
+    let i = -1, cost = 0;
+    for (let k = 0; k < levels; k++) {
+      const c = investment.projectCost(ctx, q.type, q.state, each);
+      const j = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
+        size: each, cost: c, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
+      if (i < 0) i = j;
+      cost += c;
+    }
     F.stateStarted[n] += 1;
     ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
       where: { state: q.state }, amount: q.size, site: i, because: [{ factor: 'cost', value: cost }] });

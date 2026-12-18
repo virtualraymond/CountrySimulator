@@ -64,13 +64,14 @@ test('a started government project can be cancelled from the queue or planner on
   for (const x of w.sites) if (!x.done && !x.abandoned) x.workDone = 0.1 * x.crewWeeks;
   const queue = worksQueue(sim, 0), p = queue.sites.find(x => x.public);
   assert.ok(p.work > 0 && p.cancel.cash > 0);
+  assert.equal(p.size, 2); assert.equal(p.cancel.levels, 2);   // each level is its own construction; the row holds both
   const quote = await plan('wagons');
   assert.deepEqual(quote.states[0].projects.find(x => x.public).cancel, p.cancel);
   assert.match(worksHtml(sim, queue), /data-site-cancel=/);
   assert.match(worksHtml(sim, queue, { busy: true }), /data-site-cancel=[^>]*disabled/);
   assert.match(queueHtml(sim, quote, {}), /data-site-cancel=/);
   const { site, started, state, type } = p.cancel;
-  const args = { site, started, state, type, receiptId: 'cancel' };
+  const args = { site, started, state, type, all: true, receiptId: 'cancel' };   // every level of it in the state
   assert.doesNotMatch(orderLabel({ kind: 'state_site_cancel', args }), /nothing was paid/);
   await step();   // time passed while the dialog was open
   await send('state_site_cancel', args);

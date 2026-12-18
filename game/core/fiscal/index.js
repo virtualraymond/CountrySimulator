@@ -426,7 +426,7 @@ export const COMMANDS = {
     if (code) return reject(ctx, cmd, code);
     stateBuild.cancelQueued(ctx, n, a);
   },
-  /** state_site_cancel { site, started, state, type }: cancel construction and return the site's remaining cash. */
+  /** state_site_cancel { site, started, state, type, all? }: cancel construction (all: every level of it in the state) and return the site's remaining cash. */
   state_site_cancel(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const code = stateBuild.cancelSite(ctx, n, cmd.args ?? {});

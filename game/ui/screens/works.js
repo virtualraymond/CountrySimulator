@@ -9,6 +9,7 @@ import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, confirmSiteCancel } from '../kit/sitecancel.js';
 import { openDialog } from '../kit/dialog.js';
 import { openBuildingAt } from '../kit/buildlink.js';
+import { directArgs } from '../kit/directbuild.js';
 import { morph } from './morph.js';
 
 export const id = 'works';
@@ -45,11 +46,26 @@ function effLine(tables, e) {
   return `<p class="wk-eff" title="${esc(effTitle(tables, e))}">${icon('warning', { size: 13 })}Construction at ${pct(e.made / e.full)}: short of ${esc(names)} delivered, −${p1(lost)} points a week for every project in the queue.</p>`;
 }
 
+/** pointsLine(q) -> points the nation makes a week against the points every project still needs, and the order that closes the
+ *  gap: construction sector levels, queued first (a level ordered at the end would wait behind everything it is meant to speed up). */
+function pointsLine(q) {
+  const p = q.points;
+  if (!p || !(p.queued > 0.05)) return '';
+  const slow = p.weeks == null || p.weeks > 52;
+  const tip = `Every project under way or waiting, government and private, still needs ${p1(p.queued)} construction points in all.\n`
+    + `The nation makes ${p1(p.made)} a week, so the whole queue takes ${p.weeks == null ? 'for ever' : 'about ' + num(p.weeks) + ' weeks'} at this pace.\n`
+    + 'More construction sector levels make more points a week. The button orders one level in your best state and puts it first in the queue.';
+  return `<p class="wk-pts${slow ? ' slow' : ''}" title="${esc(tip)}">${icon(slow ? 'warning' : 'crane', { size: 14 })}<span><b>${p1(p.made)}</b> points made a week · <b>${p1(p.queued)}</b> queued · ${p.weeks == null ? 'nothing is being built' : `about <b>${num(p.weeks)}</b> weeks for the whole queue`}</span>
+    <button type="button" data-build-direct="${directArgs('construction', null, 1, true)}" title="Order one construction sector level, first in the queue: more points a week for every project">${icon('crane', { size: 13 })}Build construction sector</button></p>`;
+}
+
 /** barTitle(tables, s, e) -> a project bar's hover text: points this week against its full pace, why, and what would help. */
 function barTitle(tables, s, e) {
   const c = s.cp;
   if (!c) return s.work == null ? '' : pct(s.work) + ' built';
-  const L = [`${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  const L = [`${s.size > 1 ? 'The level at the front is ' : ''}${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  if (s.size > 1) L.push(`${num(s.size)} levels to build, each on its own: ${num(s.active ?? 0)} got points this week (${p1(s.got ?? 0)} in all), the rest wait their turn. `
+    + (s.allWeeks != null ? `All of them: about ${num(s.allWeeks)} weeks at this week's points.` : 'None got points this week.'));
   const shorts = (s.shortages ?? []).map((g) => goodName(tables, g));
   if (s.waiting) {
     L.push(s.public ? `Waiting: the government's share of the nation's points went to the projects above it (${p1(c.ahead)} this week).`
@@ -106,9 +122,9 @@ function siteRow(tables, s, busy, e = null) {
     : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
   return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
-    <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.all ?? s.size)}${s.all > s.size ? ` <span class="wk-dim" title="Levels open one by one: each finished level already runs">${icon('gear-run', { size: 12 })}${num(s.all - s.size)} running</span>` : ''}</span>
+    <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.all ?? s.size)}${s.all > s.size ? ` <span class="wk-dim" title="Levels open one by one: each finished level already runs">${icon('gear-run', { size: 12 })}${num(s.all - s.size)} running</span>` : ''}${s.size > 1 && !(s.all > s.size) ? ` <span class="wk-dim" title="Each level is its own construction and opens when it is built. The bar shows the level at the front.">${icon('crane', { size: 12 })}${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting</span>` : ''}</span>
     <span class="wk-bar${stall ? ' stall' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}" title="${esc(barTitle(tables, s, e))}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
-    <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}
+    <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + (s.size > 1 ? ' next level' : ' built')}</span>${status}
     ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}${costLine(s)}</li>`;
 }
 
@@ -148,13 +164,14 @@ export function worksHtml(ctx, q, view = {}) {
       ${e ? tile('crane', `${p1(e.made)} <small>${pct(e.full > 0 ? e.made / e.full : 1)}</small>`, 'points a week', effTitle(tables, e)) : ''}
     </div>
     ${spendHtml(q)}
+    ${pointsLine(q)}
     ${effLine(tables, e)}
     ${pauseHtml(q, view)}
     <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
     <section><h3>Government</h3>
       ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
-      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Each level of a project starts running as soon as it is built. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
+      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Each level is its own construction and starts running as soon as it is built. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
       ${banHtml(q, view)}
       ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
@@ -213,6 +230,9 @@ const CSS = `
 .wk-bar.stall i { background: var(--warn) } .wk-bar.wait { background: repeating-linear-gradient(45deg, #ffffff14 0 6px, #00000055 6px 12px) }
 .wk-stall { color: var(--warn) } .wk-q { color: var(--dim) }
 .wk-bar.slow i { background: var(--gold) } .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
+.wk-pts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #00000028; font-size: 12.5px }
+.wk-pts.slow { border-color: var(--warn) } .wk-pts.slow > svg, .wk-pts.slow > .ic { color: var(--warn) } .wk-pts span { flex: 1 1 220px; min-width: 0 } .wk-pts b { color: var(--gold-hi) }
+.wk-pts button { display: inline-flex; align-items: center; gap: 5px } .wk-pts button.built { border-color: var(--pos); color: var(--pos) }
 .wk .lnk { padding: 0; background: none; border: 0; color: var(--info); cursor: pointer; font: inherit } .wk .lnk:hover { text-decoration: underline }
 `;
 function injectCss() {

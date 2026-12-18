@@ -93,7 +93,19 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     const projects = [];
     for (const site of w.sites ?? []) {
       if (site.state !== s || site.type !== type || site.done || site.abandoned) continue;
+      // every level is its own construction: the government's one-level sites of this building here are one line (levels),
+      // showing the level at the front; cancel names the last one (worker/works-queue.js does the same for the queue)
+      const lead = works.isStateSite(site) && !site.retool && !(site.leg >= 0) && site.size === 1 && !(site.sizeAll > 1)
+        ? projects.find((p) => p.levels && p.priority === !!site.priority) : null;
+      if (lead) {
+        lead.levels += 1;
+        const c = siteCancellation(sim, me, site);
+        if (c) lead.cancel = { ...c, levels: lead.levels };
+        building += site.size;
+        continue;
+      }
       projects.push({
+        ...(works.isStateSite(site) && !site.retool && !(site.leg >= 0) && site.size === 1 && !(site.sizeAll > 1) ? { levels: 1, priority: !!site.priority } : {}),
         cancel: siteCancellation(sim, me, site),
         shortages: siteShortages(w,tables,site), public: works.isStateSite(site), stalled: !!site.stall, stuck: site.stuck, limit: INVEST.STUCK_WEEKS,
         work: site.crewWeeks ? site.workDone / site.crewWeeks : null,

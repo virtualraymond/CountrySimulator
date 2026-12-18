@@ -7,6 +7,7 @@ import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
 import { serviceOf } from '../core/finance/construction.js';
+import { legSize } from '../core/trade/rail.js';
 import { recipeOf } from '../core/production.js';
 
 /**
@@ -62,6 +63,11 @@ export function siteCancellation(sim, me, site) {
  * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids],
  *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
  * spend: { gov, priv } each { week, paid, left }: the same summed over the government's and the private projects
+ * Every level is its own construction (buildings-construction.md); the levels of one building next to each other in the
+ * government's order are one row: size = levels still to build, work / weeksLeft / cp = the level at the front, active = levels
+ * that got points this week, got = points the row got this week, left = points it still needs, allWeeks = weeks to build all of
+ * it at this week's points (null with none), cost summed, cancel = its last level (cancel.levels = levels in the row).
+ * points: { made (a week, efficiency), queued (points every project under way and waiting still needs), weeks (queued / made) }
  */
 export function worksQueue(sim, me) {
   const { tables, world: w } = sim;
@@ -102,7 +108,7 @@ export function worksQueue(sim, me) {
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
     for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
-    sites.push({ cost,
+    sites.push({ cost, left: site.retool ? 0 : Math.max(0, (site.crewWeeks ?? 0) - (site.workDone ?? 0)), key: groupKey(site),
       type: site.type, state: stateId(site.state), size: site.size, all: site.sizeAll ?? site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
       // pool did not reach this week is waiting for points (no estimate)
@@ -119,8 +125,43 @@ export function worksQueue(sim, me) {
     });
     ahead2[side] += site.cpLast ?? 0;
   }
-  return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE, spend,
-    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites };
+  let queued = 0;
+  for (const s of sites) queued += s.left;
+  for (const q of (F?.queue ?? [])) {
+    if (q.nation !== me) continue;
+    const row = tables.buildings?.rows[tables.buildings.index.get(q.type)];
+    queued += (row ? crewPerUnit(row) : 0) * q.size * (q.leg >= 0 ? legSize(w, tables, q.leg) : 1);
+  }
+  const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
+  return { week: w.week, eff, points, queue, maxQueue: works.SB.MAX_QUEUE, spend,
+    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites: grouped(sites) };
+}
+
+/** groupKey(site) -> the row a one-level government site joins (its building, state and priority), or null (it stands alone). */
+function groupKey(site) {
+  if (!works.isStateSite(site) || site.retool || site.leg >= 0 || site.size !== 1 || site.sizeAll > 1) return null;
+  return `${site.type}|${site.state}|${site.priority ? 1 : 0}`;
+}
+
+/** grouped(rows) -> rows with the levels of one building that follow each other folded into one (see worksQueue). */
+function grouped(rows) {
+  const out = [];
+  for (const r of rows) {
+    const g = out[out.length - 1], { key, ...row } = r;
+    if (key == null || !g || g.key !== key) {
+      out.push({ ...row, key, got: row.cp?.got ?? 0, active: (row.cp?.got ?? 0) > 0 ? 1 : 0 });
+      continue;
+    }
+    g.size += 1; g.all = g.size; g.left += row.left; g.got += row.cp?.got ?? 0; g.active += (row.cp?.got ?? 0) > 0 ? 1 : 0;
+    g.cost = { ...g.cost, paid: g.cost.paid + row.cost.paid, week: g.cost.week + row.cost.week, left: g.cost.left + row.cost.left };
+    if (row.cancel) g.cancel = row.cancel;   // cancelling one level takes the last, the one with the least work on it
+  }
+  for (const g of out) {
+    delete g.key;
+    g.allWeeks = g.size > 1 ? (g.got > 0 ? Math.max(g.weeksLeft ?? 1, Math.ceil(g.left / g.got)) : null) : g.weeksLeft;
+    if (g.cancel && g.size > 1) g.cancel = { ...g.cancel, levels: g.size };
+  }
+  return out;
 }
 
 /** pace(site, weeks) -> weeks left at this week's construction points (cpLast), never under the build time still to run; null when none came. */
