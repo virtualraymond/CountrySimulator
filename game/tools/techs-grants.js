@@ -42,7 +42,7 @@ export const MANUAL = {
   'T-40': [G('budget', 'commodity_exchange', 'Commodity exchange (buffer stocks)')],
   'T-42': [G('budget', 'income_tax', 'Income tax')],
   'T-43': [G('budget', 'branch_banking', 'Overseas branch banking')],
-  'T-44': [G('budget', 'bank_limits', 'Lending and building-loan limits')],
+  'T-44': [G('budget', 'bank_limits', 'Lending limit')],
   'T-45': [G('budget', 'holding_companies', 'Holding companies')],
   'S-HE1': [G('budget', 'vaccination', 'Vaccination budget line')],
   'S-HE9': [G('budget', 'public_health_lab', 'Public health laboratory (budget line)')],

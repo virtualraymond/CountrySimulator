@@ -1,6 +1,6 @@
 // Money tab 6: Investment (P9 s.8 T13). Building sites of our nation (month block `sites`, `project:<site>`
 // ledgers), what is being built per good (`nComing`, NG axis; crane "+x% coming" red ▼ above INVEST.DEMAND_GROWTH,
-// `coming:n:g`), the investors' held decision (`month.invest.held`) and the owners' share of new buildings.
+// `coming:n:g`), the investors' held decision (`month.invest.held`) and how new buildings are paid for.
 // P10 owner rule 1: each building type's expected return against the investors' hurdle (`month.invest.types`, the
 // best state of the type by return − hurdle; `typeret:n:type`), with why investors hold back where they do.
 
@@ -171,7 +171,7 @@ export function html(m) {
   const lede = `<p class="lede">${icon('info')}What investors are building, and whether more is coming than demand will need.</p>`;
   const nG = m.ids.goods?.length ?? 0;
 
-  // owners' share and the held decision
+  // the held decision
   const held = m.month?.invest?.held;
   const h = Array.isArray(held) ? held[me] : undefined;
   let heldHtml;
@@ -182,9 +182,8 @@ export function html(m) {
   const top = cardHtml('Investors', 'crane', kvHtml([
     // night 3: bible s.9.6 "investor pool size": the owners' cash they build, buy bonds and live from
     ['money', "Investment pool", value(m.v('ownersCash'), 'money', { explain: `pool:${m.meId}` })],
-    ['building', "Owners' share of a new building", value(m.v('ownersShare'), 'pct', { icon: 'coin' })],
     ['hard-hat', 'Held back', heldHtml],
-  ]) + noteHtml('info', "The rest is borrowed from the banks. The owners' share is set under Credit tools."));
+  ]) + noteHtml('info', "Owners pay a new building from the pool as far as it reaches; only the shortfall is borrowed from the banks."));
 
   // sites
   const sites = m.month?.sites;

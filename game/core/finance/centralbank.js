@@ -1,10 +1,10 @@
-// The central bank: bank rate, lender of last resort, lending limit, building-loan limit (Phase 3, package D).
+// The central bank: bank rate, lender of last resort, lending limit (Phase 3, package D).
 // Contract: core/finance/CONTRACTS.md s.2 (stage 6.2). Spec: money.md s.10 (role decided: fewer bank failures,
-// smaller panics; tools gated by techs), capital.md s.3.4 (building-loan limit). Test-model form: model3.py banks().
+// smaller panics; tools gated by techs). Test-model form: model3.py banks().
 // Tooltips and records never claim milder slumps. Every tool needs the Central bank law in force (nations.banking
 // === BANKING.CENTRAL, which itself needs T-29 and Chartered banks first).
 
-import { BANKING, RATIOS, OWNERS_SHARE } from './banks.js';
+import { BANKING, RATIOS } from './banks.js';
 import * as currency from './currency.js';
 import { unemployment as joblessShare } from '../people.js';
 
@@ -15,7 +15,7 @@ export const GATE = Object.freeze({
   LOLR: 'T-38',             // Last-resort lending
   BONDS_ABROAD: 'T-39',     // banks may buy foreign government bonds
   LEND_ABROAD: 'T-43',      // banks may lend in foreign states
-  LIMITS: 'T-44',           // Bank inspection: lending limit and building-loan limit
+  LIMITS: 'T-44',           // Bank inspection: lending limit
   BIMETALLIC: 'T-46',       // Mint assaying: Bimetallic step
 });
 
@@ -29,8 +29,6 @@ export const CB = Object.freeze({
   LOLR_COVER: 1.2,          // until the reserve is 1.2 x the requirement
   LOLR_REPAY: 0.05, LOLR_REPAY_CONF: 40, // repaid 5% a month once conf > 40
   LIMIT_MIN: 0.75, LIMIT_MAX: 1.75, LIMIT_STEP: 0.03, // capital ratio factor, AI +-0.03 a month
-  SHARE_START: 0.30, SHARE_PLAYER: Object.freeze([0.15, 0.80]), SHARE_AI: Object.freeze([0.20, 0.55]),
-  SHARE_STEP: 0.01, SHARE_DRIFT: 0.05,
   HOT_GROWTH: 0.10, HOT_UNEMP: 0.06, COLD_UNEMP: 0.08, COLD_CONF: 30,
 });
 
@@ -70,14 +68,6 @@ export function stepLimitFactor(f, clim) {
   return clamp(f + d, CB.LIMIT_MIN, CB.LIMIT_MAX);
 }
 
-/** stepOwnersShare(s, climate, ai = true) -> hot +1 point to 55%, cold -1 to 20%, else 5% of the way back to 30%. DONE. */
-export function stepOwnersShare(s, clim, ai = true) {
-  const [lo, hi] = ai ? CB.SHARE_AI : CB.SHARE_PLAYER;
-  if (clim === 'hot') return Math.min(CB.SHARE_AI[1], s + CB.SHARE_STEP);
-  if (clim === 'cold') return Math.max(CB.SHARE_AI[0], s - CB.SHARE_STEP);
-  return clamp(s + CB.SHARE_DRIFT * (CB.SHARE_START - s), lo, hi);
-}
-
 /**
  * lolrNeed({ reserves, deposits, reserveRatio, capital }) -> metal value to lend now. DONE (money s.10).
  * Only to a solvent bank (capital > 0): 1.2 x required reserve - reserves, at least 0.
@@ -107,11 +97,11 @@ export function hasTech(world, tables, n, id) {
 /** isOn(world, n) -> the Central bank law is in force. */
 export const isOn = (world, n) => world.nations.banking?.[n] === BANKING.CENTRAL;
 
-/** tools(world, tables, n) -> { rate, lolr, limit, buildingLimit } booleans (law in force and the techs). */
+/** tools(world, tables, n) -> { rate, lolr, limit } booleans (law in force and the techs). */
 export function tools(world, tables, n) {
   const on = isOn(world, n);
   const lim = on && hasTech(world, tables, n, GATE.LIMITS);
-  return { rate: on, lolr: on && hasTech(world, tables, n, GATE.LOLR), limit: lim, buildingLimit: lim };
+  return { rate: on, lolr: on && hasTech(world, tables, n, GATE.LOLR), limit: lim };
 }
 
 /**
@@ -119,7 +109,7 @@ export function tools(world, tables, n) {
  * leaves it alone. Crisis cards (central.card, contract addition): the card chosen in the current Panic; banks.weekly
  * reads CARD.BAILOUT when it calls fail(); cleared when the Panic ends.
  */
-export const MANUAL = Object.freeze({ RATE: 1, LIMIT: 2, SHARE: 4 });
+export const MANUAL = Object.freeze({ RATE: 1, LIMIT: 2 });
 export const CARD = Object.freeze({ NONE: 0, LEND: 1, BAILOUT: 2, FAIL: 3, SUSPEND_GOLD: 4 });
 const CARD_IDS = Object.freeze(['none', 'lend', 'bailout', 'fail', 'suspend_gold']);
 const RING = 13;            // month-end loan book ring (lending growth over 12 months)
@@ -155,7 +145,6 @@ export function init(world, tables) {
     silver: new Float64Array(nN),
     lent: new Float64Array(nN),
     limitFactor: new Float64Array(nN).fill(1),
-    ownersShare: new Float64Array(nN).fill(CB.SHARE_START),
     rateMovedWeek: new Int32Array(nN).fill(-1),
     manual: new Uint8Array(nN),     // MANUAL bits (contract addition)
     card: new Int8Array(nN),        // CARD in the current Panic (contract addition)
@@ -228,7 +217,7 @@ function lolrNow(ctx, n) {
 
 /**
  * weekly(ctx): stage 6.2. week % 4 === 0: AI and player rate targets -> stepRate (reason 'rate' on change);
- * month end: limitFactor / ownersShare (AI rules; player values held; reasons on change); LOLR: banks of n in
+ * month end: limitFactor (AI rule; player values held; reasons on change); LOLR: banks of n in
  * Panic or conf < 30 and solvent get lolrNeed (metal central -> vault, cbDebt +=), repaid 5% a month once conf > 40;
  * continent.rate = continentRate(rates in force).
  */
@@ -272,21 +261,12 @@ export function weekly(ctx) {
     if (b && c.card[n] && b.panic[n] !== 1) c.card[n] = CARD.NONE;   // a card lasts for its Panic
 
     if (!date.monthEnd) continue;
-    // Lending limit and building-loan limit (T-44): AI desk monthly; player values held.
+    // Lending limit (T-44): AI desk monthly; player values held.
     if (t.limit && !(c.manual[n] & MANUAL.LIMIT)) {
       const f = stepLimitFactor(c.limitFactor[n], clim);
       if (Math.abs(f - c.limitFactor[n]) > 1e-12) {
         c.limitFactor[n] = f;
         ctx.reason({ kind: 'central', actor, act: 'limit', amount: f, because });
-      }
-    }
-    if (t.buildingLimit && !(c.manual[n] & MANUAL.SHARE)) {
-      const s = stepOwnersShare(c.ownersShare[n], clim, true);
-      // the drift back to 30% is continuous: record only a move of a tenth of a point or more
-      if (Math.abs(s - c.ownersShare[n]) > 1e-12) {
-        const old = c.ownersShare[n];
-        c.ownersShare[n] = s;
-        if (Math.abs(s - old) >= 0.001) ctx.reason({ kind: 'central', actor, act: 'owners_share', amount: s, because });
       }
     }
   }
@@ -304,13 +284,6 @@ export function capitalRatio(world, tables, n) {
   return world.central && tools(world, tables, n).limit ? base * world.central.limitFactor[n] : base;
 }
 
-/** ownersShare(world, tables, n) -> the owners' share of new projects: building-loan limit with T-44, else the law's. */
-export function ownersShare(world, tables, n) {
-  const law = world.nations.banking?.[n] ?? BANKING.CHARTERED;
-  if (world.central && tools(world, tables, n).buildingLimit) return world.central.ownersShare[n];
-  return OWNERS_SHARE[law];
-}
-
 // ---------------------------------------------------------------- commands
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -324,7 +297,7 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
 
 /**
  * COMMANDS: player / AI orders (contract s.9; stage 0, never move money themselves).
- * setBankRate { rate } (rate tool), setLendingLimit { factor } (T-44), setOwnersShare { share } (T-44, 15-80%),
+ * setBankRate { rate } (rate tool), setLendingLimit { factor } (T-44),
  * crisisCard { card: 'lend' | 'bailout' | 'fail' | 'suspend_gold' } (in a Panic; availability per money s.10),
  * setForeignLimit { share }, capitalControls { on }.
  * A setting command holds the value (central.manual); { auto: true } hands it back to the AI desk.
@@ -347,15 +320,6 @@ export const COMMANDS = Object.freeze({
     const f = num(cmd.args?.factor);
     if (!(f >= CB.LIMIT_MIN && f <= CB.LIMIT_MAX)) return reject(ctx, cmd, 'bad_factor');
     c.limitFactor[n] = f; c.manual[n] |= MANUAL.LIMIT;
-  },
-  setOwnersShare(ctx, cmd) {
-    const n = cmdNation(ctx, cmd); if (n < 0) return;
-    const c = ctx.world.central;
-    if (!tools(ctx.world, ctx.tables, n).buildingLimit) return reject(ctx, cmd, 'no_tool');
-    if (cmd.args?.auto) { c.manual[n] &= ~MANUAL.SHARE; return; }
-    const s = num(cmd.args?.share);
-    if (!(s >= CB.SHARE_PLAYER[0] && s <= CB.SHARE_PLAYER[1])) return reject(ctx, cmd, 'bad_share');
-    c.ownersShare[n] = s; c.manual[n] |= MANUAL.SHARE;
   },
   crisisCard(ctx, cmd) {
     const n = cmdNation(ctx, cmd); if (n < 0) return;

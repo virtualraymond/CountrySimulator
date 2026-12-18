@@ -78,15 +78,6 @@ export function limitTarget({ stance, lendGrowth, failedRecently = false }) {
 /** stepLimit(f, Fstar) -> f + clamp(F* - f, -0.03, 0.03) (approached 0.03 a month, s.5). DONE. */
 export const stepLimit = (f, Fstar) => f + clamp(Fstar - f, -0.03, 0.03);
 
-/**
- * stepShare({ share, phase, lawDefault }) -> guardian building-loan limit (s.5): Overheating +0.01 to 0.55; Panic or
- * Depression -0.01 to 0.20; else 5% of the gap back to the law default. phase: banks PHASE index (2 hot, 3 panic, 4 dep). DONE.
- */
-export function stepShare({ share, phase, lawDefault }) {
-  if (phase === 2) return Math.min(0.55, share + 0.01);
-  if (phase === 3 || phase === 4) return Math.max(0.20, share - 0.01);
-  return share + 0.05 * (lawDefault - share);
-}
 
 /**
  * cardCosts({ D, capital, loss12, treasury, lolr }) -> { hole, cut, fail, bailout, lend } (s.6). DONE.

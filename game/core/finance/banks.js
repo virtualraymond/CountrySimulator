@@ -1,6 +1,6 @@
 // Banks: one banking sector per nation (Phase 3, package A).
 // Contract: core/finance/CONTRACTS.md. Spec: money.md s.4 (balance sheet, lending room, loan terms), s.5 (runs),
-// s.8 (confidence), s.9 (phases, panic, failure); capital.md s.2.4 and s.3.4 (owners' share by Banking law).
+// s.8 (confidence), s.9 (phases, panic, failure); capital.md s.2.4.
 // Every change to deposits, loans or bank capital goes through bankOp(), so the 'money-banks', 'deposits',
 // 'bank-balance' and 'loan-book' checks hold. Pure helpers marked DONE are fixed by the contract.
 
@@ -25,9 +25,6 @@ export const RATIOS = Object.freeze([
   Object.freeze({ reserve: 0.25, capital: 0.08 }),   // chartered (verified)
   Object.freeze({ reserve: 0.25, capital: 0.08 }),   // central bank (x limitFactor once T-44)
 ]);
-
-/** Owners' share of each private project by Banking law (capital.md s.3.4, decided). */
-export const OWNERS_SHARE = Object.freeze([1.0, 0.20, 0.35, 0.30]);
 
 /** Bank constants (money s.4, s.8, s.9; R4 rules 5 and 7). Weekly game; months are month ends. */
 export const BANK = Object.freeze({
@@ -430,7 +427,7 @@ export function bankOp(ctx, n, op, holderType, holderId, amount, loan = null) {
 }
 
 /**
- * newLoan(ctx, { bank, kind, bType, bId, principal = 0, rate?, ownersShare? }) -> loan record or null (refused).
+ * newLoan(ctx, { bank, kind, bType, bId, principal = 0, rate? }) -> loan record or null (refused).
  * LEND books the principal (0 allowed: a site loan drawn later with bankOp LEND). Refused under No banking, while
  * frozen, past banks.room; foreign loans also need T-43 at the lender, no capital controls at either end and the
  * foreign lending limit. kind 'interbank' (currency.shipMetal shortfalls, borrower BORROWER.BANK, principal in the
@@ -494,7 +491,7 @@ export function newLoan(ctx, spec) {
     ctx.reason({ kind: 'lend', actor: { type: 'bank', id: m }, act: 'loan',
       target: { type: bType === HOLDER.SITE ? 'site' : 'building', id: bId }, amount: principal,
       because: [{ factor: 'rate', value: rate }, { factor: 'room', value: B.room[m] },
-        { factor: 'owners_share', value: spec.ownersShare ?? null }, { factor: 'conf', value: B.conf[m] }] });
+        { factor: 'conf', value: B.conf[m] }] });
   }
   return rec;
 }

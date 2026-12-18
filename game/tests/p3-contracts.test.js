@@ -20,7 +20,7 @@ test('banks: loan rate, normal capital, lending room (money s.4)', () => {
   close(banks.lendingRoom({ ...sheet, conf: 100 }), 200);
   close(banks.lendingRoom({ ...sheet, conf: 0 }), 100);
   assert.equal(banks.lendingRoom({ ...sheet, reserveRatio: null, capitalRatio: null, conf: 100 }), 0);
-  assert.deepEqual(banks.OWNERS_SHARE, [1, 0.2, 0.35, 0.3]);
+  assert.equal(banks.OWNERS_SHARE, undefined, 'no owners share by law');
   assert.equal(banks.OP_MONEY.length, banks.OP_IDS.length);
 });
 
@@ -83,7 +83,6 @@ test('central bank: rate 2-10% by 0.5 point, AI rules, LOLR to solvent banks onl
   assert.equal(cb.climate({ lendGrowth: 0.02, conf: 25 }), 'cold');
   assert.equal(cb.climate({ lendGrowth: 0.12, conf: 25 }), 'hot');   // test model order: hot is tested first
   close(cb.stepLimitFactor(1, 'hot'), 1.03); close(cb.stepLimitFactor(1.75, 'hot'), 1.75); close(cb.stepLimitFactor(1.01, 'normal'), 1);
-  close(cb.stepOwnersShare(0.55, 'hot'), 0.55); close(cb.stepOwnersShare(0.30, 'cold'), 0.29);
   close(cb.lolrNeed({ reserves: 200, deposits: 1000, reserveRatio: 0.25, capital: 10 }), 100);
   assert.equal(cb.lolrNeed({ reserves: 200, deposits: 1000, reserveRatio: 0.25, capital: -1 }), 0);
   close(cb.continentRate([]), 0.05); close(cb.continentRate([0.04, 0.06]), 0.05);

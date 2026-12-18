@@ -27,7 +27,7 @@ Stage order is unchanged (`ARCHITECTURE.md` s.4): ... clearing (4) -> households
 
 **Stage 6 finance** (`core/stages/finance.js`), weekly:
 1. `currency.weekly` - world gold timeline -> overseas purses; Aurelith mines -> the mint (MINT); silver price; `nations.par` for every standard (fixed, or paper float 1/26 of the gap a week, 1/8 in Panic); revaluation of bank metal and foreign claims to capital (REVAL).
-2. `centralbank.weekly` - bank rate (moves at most 0.5 point per 4 weeks, `week % 4 === 0`); lending-limit factor and owners' share (month end); lender of last resort lends / is repaid; `continent.rate`.
+2. `centralbank.weekly` - bank rate (moves at most 0.5 point per 4 weeks, `week % 4 === 0`); lending-limit factor (month end); lender of last resort lends / is repaid; `continent.rate`.
 3. `banks.service` - every loan record pays interest + principal (INTEREST, REPAY); short cash -> arrears on the record; repayment doubles while the lender's confidence < 30; overdrafts repaid first from cash above 1 week of costs.
 4. `bonds.weekly` - coupons and redemptions (COUPON, REDEEM); new issues when a treasury is below 0 (buyers: home banks BOND_BUY, then owners' pool, then foreign banks); month end: premium, debt ratios, tax-crisis alert, default test.
 5. `firms.weekly` - month end: missed months, default (3 missed months) -> `bankrupt` (WRITE_OFF, sale at up to 50% off, 10% closed for good); mothball ONE level after 26 loss weeks (owner answer E, 16 Dec 2026: `building.moth`; the last level = `mothballed`, run 0; a level reopens through `firms.reopenLevel` from `investment.reopen` at the month end); scrap below 40% of `built`.
@@ -36,7 +36,7 @@ Stage order is unchanged (`ARCHITECTURE.md` s.4): ... clearing (4) -> households
 **Stage 7 investment** (`core/stages/investment.js`), weekly:
 1. `investment.recordProfits` - adds each building's `acct.profit` to its (state, type) month cell; month end rolls the 36-month ring (the month's profit per unit of all capacity, mothballed levels included: owner answer I of 16 Dec 2026) and the nation's profit ring (confidence input).
 2. `investment.progress` - each live site: owners top up overruns (paid as you go), loan draws (LEND to the site), crews paid SITE -> HOUSEHOLDS[state], progress = funded and staffed work × 0.5 if any outstanding material reaches 175% of local base, otherwise full work. No separate delivery requirement at completion, stall / stuck counters, `want[g]` for next week; done -> `firms.openVintage`; stuck 52 weeks -> `firms.abandonSite`.
-3. `date.monthEnd`: `investment.plan` - each nation's owners' pool ranks (state, type) candidates (s.5), starts sites, finances them (owners' share by Banking law, cheapest bank with room incl. foreign at +0.5 point), shrinks when short of cash.
+3. `date.monthEnd`: `investment.plan` - each nation's owners' pool ranks (state, type) candidates (s.5), starts sites, finances them (the pool pays as far as it reaches, only the shortfall is borrowed from the cheapest bank with room incl. foreign at +0.5 point), shrinks when short of cash.
 4. `investment.updatePipeline` - `invest.pipeline` (output a week under construction, state x good) and `invest.coming` (share of current output: the "being built" figure); year end `compactSites`.
 
 Why this order: wages, sales and covers of the week are known before banks collect (finance after clearing, as the test model); loans and confidence are settled before investors decide (investment after finance); materials bought by sites clear in the same book as everyone else (they compete and are rationed by the Economic system law, `CLS.SITE`).
@@ -69,7 +69,7 @@ Owners and households never go below 0 through a bank op (callers cap by cash); 
 
 **Loan terms** (money s.4): rate = bank rate (or `continent.rate`) + 2% + 4% x (1 - conf/100), +0.5 point from a foreign bank, fixed for the loan's life; term loans 520 weeks, equal principal a week; repayment doubles while the lender's confidence < 30; overdraft limit = 4 weeks of the building's costs x max(0.25, conf/100) (PROVISIONAL size; the 0.25 floor is decided). **No money, no purchase** (R4 rule 6): traders and sites never buy past cash + undrawn credit.
 
-**Owners' share** of every private project (capital s.3.4, decided): No banking 100%, Free banking 20%, Chartered 35%, Central bank 30%; with T-44 the building-loan limit sets it (player 15-80%, AI 20-55%). Owners commit at most 15% of their pool's cash a month; short of cash -> the project is built smaller in proportion, under half its planned size it waits.
+**Paying for a private project** (Raymond, 18 Dec 2026): owners pay from the pool as far as it reaches (equity = min(cost, pool)); only the shortfall is borrowed from the cheapest bank with room. No bank with room -> built smaller in proportion to the pool, under the minimum size it waits.
 
 ## 4. The money-creation ledger rules (decided here)
 
@@ -103,7 +103,7 @@ Laws and techs (scenario tool and Phase 5/6 commands set them):
 - `nations.par` (Phase 2) now moves (s.2 stage 6.1); `nations.goldNet` stays as a report.
 
 `world.banks` (replaces the `[]` placeholder; per nation, F64 unless said): `gold`, `silver` (vault metal), `hoard` (coin outside banks, currency), `hoardGold`, `hoardSilver`, `deposits`, `loans` (home loan book), `foreign` (claims on other nations, own currency), `bondsHeld`, `foreignBonds`, `cbDebt`, `capital`, `conf` (0-100), `confTarget`, `panic` U8, `phase` Int8 (`PHASE`), `strainUntil` I32, `freezeUntil` I32, `noFailUntil` I32, `failures` I32, `lossRing` (nation x 12 months), `loss12`, `profitRing` (nation x 36 months, the nation's building profit), `loansRing` (nation x 13 months, for lending growth), `confRing` (nation x 4 months, Strain), `room`. The week's op totals live in `world.flows.bankOp` / `bankCross` (below), zeroed by the tick, so payAcross in clearing and every op in stages 6-7 land in the same week the money check reads.
-- `world.central` (per nation): `on` U8 (Central bank law in force), `rate` (bank rate), `rateTarget`, `gold`, `silver` (LOLR reserve), `lent` (LOLR loans out), `limitFactor` (0.75-1.75), `ownersShare` (building-loan limit), `rateMovedWeek` I32.
+- `world.central` (per nation): `on` U8 (Central bank law in force), `rate` (bank rate), `rateTarget`, `gold`, `silver` (LOLR reserve), `lent` (LOLR loans out), `limitFactor` (0.75-1.75), `rateMovedWeek` I32.
 - `world.credit`: `loans` [] records `{ id, bank: nation, kind: 'term'|'overdraft'|'site'|'interbank', bType, bId (HOLDER, index), cur: nation (currency), principal, arrears, rate, weekly, start, missedMonths, foreign: bool }`, `bonds` [] `{ id, issuer: nation, kind: '10y'|'20y'|'perpetual', face, rate, start, term, holderType: 'bank'|'owners'|'foreign', holder: nation, purpose }`, `nextId`, `foreignLimit` F64 (nation, default 0.2), `controls` U8 (nation; capital controls decree), `defaults` [] `{ nation, week, kind }` (30-year memory for the premium).
 - `world.sites` [] (HOLDER.SITE id = index; compacted at year end with loan borrower ids remapped): `{ id, type, state, nation, owner: nation (pool), size, cost, crewWeeks, workDone, mat: {good: qty}, got: {good: qty}, want: {good: qty}, weeks, age, stall, stuck, cash, loanId, priority, done }`.
 - `world.invest`: `profitCell` (state x building types, this month's profit sum), `profitRing` (state x types x 36), `pipeline` (state x good, output a week being built), `coming` (state x good, pipeline ÷ current output: the market screen's "+18% coming"), `owed` (nation x good, materials owed to sites), `held` [] (last month's best blocked candidate per nation, for the 'hold' record on change).
@@ -132,7 +132,7 @@ Every Phase 3 scenario prints the goods ledger and, per nation, money start + cr
 
 | Module | When | Record |
 | --- | --- | --- |
-| banks `bankOp` LEND (term) | a project loan is granted | `kind 'lend'`, actor `{type:'bank', id: nation}`, act `'loan'`, target `{type:'site', id}`, amount, because `rate`, `room`, `owners_share`, `conf` |
+| banks `bankOp` LEND (term) | a project loan is granted | `kind 'lend'`, actor `{type:'bank', id: nation}`, act `'loan'`, target `{type:'site', id}`, amount, because `rate`, `room`, `conf` |
 | banks `weekly` | room < 0 starts / stops calling loans | `kind 'lend'`, act `'call'` / `'resume'`, amount room, because `conf`, `capital_ratio` |
 | banks month end | phase changes | `kind 'bank'`, actor bank, act `'phase'`, amount new `PHASE`, because `conf`, `lend_growth`, `loss_share` |
 | banks month end | panic starts / ends | act `'panic'` / `'calm'`, amount loss12, because `loss_share` (loss12 ÷ normal capital), `normal_capital`; alert `panic` |
@@ -141,11 +141,11 @@ Every Phase 3 scenario prints the goods ledger and, per nation, money start + cr
 | banks `weekly` | run starts / ends (hoard moves > 1% of deposits) | act `'run'` / `'return'`, amount, because `conf` |
 | banks month end | Strain | alert `strain` (timer 13 weeks, `conf_drop`, `defaults`); continent crisis: alert `continent-crisis`, `kind 'bank'` actor `{type:'continent'}` act `'crisis'`, because `panic_deposit_share` |
 | investment `plan` | site started | `kind 'invest'`, actor `{type:'owners', id: nation}`, act `'build'`, target `{type:'building', id: type}`, `where {state}`, amount size, because `expected_return`, `hurdle`, `profit_trend`, `coming_share`, `shortage_cut`, `conf` |
-| investment `plan` | built smaller | act `'shrink'`, amount size, because `owners_cash`, `owners_share` |
+| investment `plan` | built smaller | act `'shrink'`, amount size, because `owners_cash` |
 | investment `plan` | best candidate blocked (on change) | act `'hold'`, because `shortage` \| `start_limit` \| `no_credit` \| `owners_cash` |
 | investment `progress` | finished / stalled / resumed / abandoned | act `'finish'` / `'stall'` / `'resume'` / `'abandon'`, target site, amount |
 | firms | missed month, bankruptcy, sale, mothball, scrap | `kind 'default'`, actor bank (bankruptcy) or owners, act `'missed'` / `'bankrupt'` / `'sold'` / `'mothball'` (amount = levels) / `'reopen'` / `'scrap'`, target building, amount written off / price, because `missed_months`, `debt`, `book`, `price` |
-| centralbank | rate / limit / share moves; LOLR lends or is repaid | `kind 'central'`, actor `{type:'nation', id}`, act `'rate'` / `'limit'` / `'owners_share'` / `'lolr'` / `'lolr_repaid'`, amount, because `lend_growth`, `unemployment`, `conf` |
+| centralbank | rate / limit moves; LOLR lends or is repaid | `kind 'central'`, actor `{type:'nation', id}`, act `'rate'` / `'limit'` / `'lolr'` / `'lolr_repaid'`, amount, because `lend_growth`, `unemployment`, `conf` |
 | bonds | issue, default | `kind 'bond'`, actor nation, act `'issue'` / `'reschedule'` / `'partial_default'` / `'default'`, amount, because `premium`, `debt_output`, `service_revenue`; alert `tax-crisis` past 0.8 x output |
 | currency | era changes; paper par moves 2%+ since last record; gold drain | `kind 'fx'`, actor nation or continent, act `'era'` / `'float'`, amount; alert `gold-drain` (vault lost > 10% in 13 weeks) |
 
@@ -153,7 +153,7 @@ Interest, repayments, coupons, dividends, mining and coin moves under 1% are rul
 
 ## 9. Scenario tool (pkg F)
 
-Change-block keys: `laws { <nation>: { banking, monetaryStandard } }`, `techs { <nation>: [ids] }`, `finance { <nation>: { conf, capital, bankRate, ownersShare, limitFactor, foreignLimit } }`, `loans [{ bank, borrower (building id | site id), principal, rate? }]`, `shock {kind: 'loss', nation, amount}` (a write-off), `{kind: 'gold', nation, amount}` (a find, booked as mined). Paths: `banks.<field>[<nation>]`, `central.<field>[<nation>]`, `invest.coming[<state>][<good>]`, `sites.count`, `credit.loans.count`, `bonds.debt[<nation>]`, `continent.bullion.goldStock`, `money.created[<nation>]`, `money.destroyed[<nation>]`. Ledger `"phase3"` = `PHASE3_CHECKS` (default once integration lands).
+Change-block keys: `laws { <nation>: { banking, monetaryStandard } }`, `techs { <nation>: [ids] }`, `finance { <nation>: { conf, capital, bankRate, limitFactor, foreignLimit } }`, `loans [{ bank, borrower (building id | site id), principal, rate? }]`, `shock {kind: 'loss', nation, amount}` (a write-off), `{kind: 'gold', nation, amount}` (a find, booked as mined). Paths: `banks.<field>[<nation>]`, `central.<field>[<nation>]`, `invest.coming[<state>][<good>]`, `sites.count`, `credit.loans.count`, `bonds.debt[<nation>]`, `continent.bullion.goldStock`, `money.created[<nation>]`, `money.destroyed[<nation>]`. Ledger `"phase3"` = `PHASE3_CHECKS` (default once integration lands).
 
 ## 10. Light checks for Phase 3 (owner's standing rule: one year, one seed, scenario tool; no parity runs)
 

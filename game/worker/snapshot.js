@@ -354,7 +354,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const cb = w.central;
   if (cb) {
     arrays.cbOn = Uint8Array.from(cb.on); arrays.rateTarget = copy(cb.rateTarget); arrays.limitFactor = copy(cb.limitFactor);
-    arrays.ownersShare = copy(cb.ownersShare); arrays.lolrLent = copy(cb.lent); arrays.cbGold = copy(cb.gold);
+    arrays.lolrLent = copy(cb.lent); arrays.cbGold = copy(cb.gold);
     arrays.card = Int8Array.from(cb.card);
     // s.14 "rule of thumb": the rate the bank desk would aim for this month (the AI target from the credit climate),
     // the same rule centralbank.weekly applies when the player has not set the rate by hand

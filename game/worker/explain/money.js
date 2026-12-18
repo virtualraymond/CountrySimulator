@@ -212,11 +212,6 @@ const PREVIEWS = {
       info('room_then', 'Lending room at the new limit', 'coin', then, { unit: 'money', dir: Math.sign(then - now) }),
       info('note', 'Fewer bank failures when the boom ends', 'info', null, { word: true })] };
   },
-  ownersShare(env, { nation, share }) {
-    nb(env, nation);
-    return { title: "Owners' share", icon: 'bank', lines: [info('borrowed', 'Share of a new building borrowed', 'coin', 1 - share, { unit: 'pct' }),
-      info('note', 'Fewer bank failures when the boom ends', 'info', null, { word: true })] };
-  },
   bondIssue(env, { nation, amount }) {
     const w = env.sim.world, n = nb(env, nation), N = w.nations;
     // night 3: the same premium as the issue (premiumOf: no debt-to-revenue term with the budget on, plus the politics add);

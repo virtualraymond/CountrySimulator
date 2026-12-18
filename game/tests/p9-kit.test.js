@@ -54,7 +54,7 @@ test('K3: every kind/act in C1 s.6, C2 s.6, C3 s.8 has a template; unknown recor
     'lend.loan', 'lend.call', 'lend.resume', 'bank.phase', 'bank.panic', 'bank.calm', 'bank.contagion', 'bank.fail', 'bank.recap',
     'bank.run', 'bank.return', 'bank.crisis', 'invest.build', 'invest.shrink', 'invest.hold', 'invest.finish', 'invest.stall',
     'invest.resume', 'invest.abandon', 'default.missed', 'default.bankrupt', 'default.sold', 'default.foreclose', 'default.mothball', 'default.scrap',
-    'central.rate', 'central.limit', 'central.owners_share', 'central.lolr', 'central.lolr_repaid', 'bond.issue', 'bond.reschedule',
+    'central.rate', 'central.limit', 'central.lolr', 'central.lolr_repaid', 'bond.issue', 'bond.reschedule',
     'bond.partial_default', 'bond.default', 'fx.era', 'fx.float'];
   for (const k of need) {
     assert.ok(TEMPLATES[k], `template for ${k}`);

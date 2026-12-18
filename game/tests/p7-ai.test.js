@@ -6,7 +6,7 @@ import { loadTables } from '../data/load.js';
 import { hashWorld } from '../core/state.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { benefitRatio, cashBand, bandState, BAND, bankRateTarget, cardCosts, pickCard, bondMargin, expectedPrice,
-  limitTarget, stepLimit, stepShare, spendBase } from '../core/ai/score.js';
+  limitTarget, stepLimit, spendBase } from '../core/ai/score.js';
 import { dialsOf, DIFF, ARCH_IDS, buildWeight } from '../core/ai/personality.js';
 import { U_MAX } from '../core/ai/index.js';
 import * as treasury from '../core/ai/treasury.js';
@@ -52,9 +52,6 @@ test('s.5 bank rate target: cases A 0.090, B 0.020 (from -0.035), C 0.065', () =
   assert.equal(limitTarget({ stance: 'growth', lendGrowth: 0.2 }), 1.0);
   assert.equal(limitTarget({ stance: 'growth', lendGrowth: 0.2, failedRecently: true }), 1.5);
   near(stepLimit(1, 1.25), 1.03); near(stepLimit(1.26, 1.25), 1.25);
-  near(stepShare({ share: 0.3, phase: 2, lawDefault: 0.3 }), 0.31);
-  near(stepShare({ share: 0.2, phase: 3, lawDefault: 0.3 }), 0.2);
-  near(stepShare({ share: 0.4, phase: 1, lawDefault: 0.3 }), 0.395);
 });
 
 test('s.6 crisis cards (D 300,000, capital 7,000, loss12 7,000): hole 11,800; granary fail, forge bailout; poor forge -> fail', () => {

@@ -1,12 +1,12 @@
 // Investors and construction (Phase 3, package B).
 // Contract: core/finance/CONTRACTS.md s.2 (stage 7, clearing 2.iv(c)), s.5. Spec: money.md s.6 (owns the investor
-// formulas: expected profit, hurdle, planned capacity), capital.md s.3 (pools, shortages, owners' share), s.5
+// formulas: expected profit, hurdle, planned capacity), capital.md s.3 (pools, shortages), s.5
 // (construction), buildings.md (build time). Test-model form: model4_pipeline.py invest() / supply_growth() / progress().
-// Sites are money holders (HOLDER.SITE): owners' share and loan draws go in, crews and materials go out, weekly.
+// Sites are money holders (HOLDER.SITE): the owners' equity and loan draws go in, crews and materials go out, weekly.
 
 import * as banks from './banks.js';
 import * as firms from './firms.js';
-import { ownersShare, hasTech, GATE } from './centralbank.js';
+import { hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
 import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
@@ -126,7 +126,7 @@ export function projectSize(scale, ret, need) {
 
 /**
  * shrinkToCash(size, money, budget) -> { size, equity: money }: built smaller in proportion when owners' budget < the money it
- * needs (plan passes the full cost: Victoria 3's cost coverage);
+ * needs (plan passes it only when no bank has room for the shortfall);
  * size 0 when it falls under MIN_SIZE (the project waits). DONE (capital s.3.4).
  */
 export function shrinkToCash(size, equity, budget, min = INVEST.MIN_SIZE) {
@@ -1097,9 +1097,9 @@ export function siteLimit(ctx, n) {
  * the investment audit answers: a new line only where the state imports the good, growth only where the state's own
  * return is at least the hurdle, none where mothballed levels of the type wait, none past the level limit; size capped
  * by the free workers less those promised this month); size = sizeOf, capped by the start limit (invest.owed vs 12 months of
- * output + imports); shrinkToCash on the full cost (the pool must hold it all, as in Victoria 3; the cost is committed from
- * the budget); equity = owners' share (banks.OWNERS_SHARE / central.ownersShare) x cost; loan from the cheapest bank with room
- * (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank -> owners pay all; startSite. At the site limit (siteLimit) no new site starts:
+ * output + imports); equity = what the pool covers, min(cost, budget left); a pool short of the cost borrows only the
+ * shortfall from the cheapest bank with room (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank with
+ * room -> shrinkToCash to the pool, or hold 'owners_cash' below the minimum size; startSite. At the site limit (siteLimit) no new site starts:
  * hold reason 'site_limit'. Reasons 'build' / 'shrink' / 'hold'.
  */
 export function plan(ctx) {
@@ -1131,7 +1131,6 @@ export function plan(ctx) {
     // the whole pool, best return first, as in Victoria 3 (Raymond, 18 Dec 2026: no monthly share); investMult (events, mood,
     // capital strike) can only hold part of it back: owners never commit more than they hold
     let budget = Math.min(1, HOOKS.investMult(world, n)) * Math.max(0, world.nations.ownersCash[n]);
-    const share = ownersShare(world, tables, n);
     const conf = confOf(world, n);
     let blocked = null;
     const block = (c, why) => { if (!blocked) blocked = { c, why }; };
@@ -1145,7 +1144,7 @@ export function plan(ctx) {
     const lim = siteLimit(ctx, n);
     let open = lim.open;
     for (const it of queue) {
-      if (it.sw) { fundSwitch(ctx, n, it, { budget, share, roomLeft, conf, unf, set: (v) => { budget = v; } }); continue; }
+      if (it.sw) { fundSwitch(ctx, n, it, { budget, roomLeft, conf, unf, set: (v) => { budget = v; } }); continue; }
       const c = it.c;
       const u = c.perUnit, pl = c.place;
       // owner rules 1-2 (16 Dec 2026): return above the hurdle, then placement in the nation's states (placeHold)
@@ -1168,19 +1167,19 @@ export function plan(ctx) {
       }
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
       const planned = size;
-      // full cost in hand, as in Victoria 3 (PRODUCTION_BUILDING_AUTONOMOUS_INVESTMENT_WANTED_COST_COVERAGE = 1; Raymond,
-      // 18 Dec 2026): the pool must hold the whole cost, never start on credit for what cash lacks; the cost is committed from
-      // the pool, then owners pay their share now and may borrow the rest
+      // the pool pays as far as it reaches (Raymond, 18 Dec 2026); only the shortfall is borrowed, so owners with cash take no
+      // loan. No bank with room for the shortfall: the project shrinks to what the pool covers, or waits below the minimum size
       let cost = size * u.cost;
-      const shr = shrinkToCash(size, cost, budget, mn);
-      if (!(shr.size > 0)) { block(c, 'owners_cash'); unf(planned * u.cost); continue; }
-      if (shr.size !== size) { size = shr.size; cost = shr.equity; }
-      let equity = share * cost, loan = cost - equity, lender = null;
+      let equity = Math.min(cost, Math.max(0, budget)), loan = cost - equity, lender = null;
       if (loan > EPS) {
         lender = findLender(ctx, n, loan, roomLeft);
-        if (!lender) { equity = cost; loan = 0; }               // no bank: owners pay it all (they hold it)
+        if (!lender) {
+          const shr = shrinkToCash(size, cost, budget, mn);
+          if (!(shr.size > 0)) { block(c, 'owners_cash'); unf(planned * u.cost); continue; }
+          size = shr.size; cost = shr.equity; equity = cost; loan = 0;
+        }
       } else loan = 0;
-      budget -= cost;
+      budget -= equity;
       if (pl.staff.prof >= 0) {
         const total = (promised.get(sk) ?? 0) + size * pl.staff.perCap;
         const local = Math.min(total, pl.staff.free - (pl.staff.pool ?? 0));
@@ -1208,7 +1207,7 @@ export function plan(ctx) {
         ctx.reason({
           kind: 'invest', actor: { type: 'owners', id: n }, act: 'shrink',
           target: { type: 'building', id: c.type }, where: { state: c.state }, amount: size,
-          because: [{ factor: 'owners_cash', value: equity }, { factor: 'owners_share', value: share }],
+          because: [{ factor: 'owners_cash', value: equity }],
         });
       }
     }
@@ -1418,8 +1417,8 @@ export function nextSwitchWeek(bd, b) {
 }
 const mix32 = (x) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
 
-/** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (the full cost
- * in hand, then equity share and credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
+/** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (the pool
+ * pays as far as it reaches, the shortfall is borrowed); no money or bank room -> it joins the unfunded queue. o = { budget, roomLeft, conf, unf, set }. */
 function fundSwitch(ctx, n, it, o) {
   const { world } = ctx;
   if (!(it.equipVal > 0)) {   // free and instant (Raymond 17 Dec 2026): no money, no site
@@ -1435,13 +1434,12 @@ function fundSwitch(ctx, n, it, o) {
     mats[m.id] = q;
   }
   const cost = it.equipVal;
-  if (cost > o.budget) { o.unf(cost); return; }             // full cost in hand, as a building project (plan)
-  let equity = o.share * cost, loan = cost - equity, lender = null;
+  let equity = Math.min(cost, Math.max(0, o.budget)), loan = cost - equity, lender = null;
   if (loan > EPS) {
     lender = findLender(ctx, n, loan, o.roomLeft);
-    if (!lender) { equity = cost; loan = 0; }
+    if (!lender) { o.unf(cost); return; }                   // a switch is not shrunk: no bank room for the shortfall, it waits
   } else loan = 0;
-  o.set(o.budget - cost);
+  o.set(o.budget - equity);
   if (lender) o.roomLeft[lender.bank] -= lender.amt;
   const bd = world.buildings[it.b];
   const i = startRetool(ctx, { b: it.b, method: it.alt.id, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity, loan, bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0 });

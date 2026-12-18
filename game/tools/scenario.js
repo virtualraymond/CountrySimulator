@@ -372,7 +372,7 @@ function setTechs(run, techs) {
 }
 
 /**
- * finance { <nation>: { conf, capital, bankRate, ownersShare, limitFactor, foreignLimit } }. capital moves vault gold
+ * finance { <nation>: { conf, capital, bankRate, limitFactor, foreignLimit } }. capital moves vault gold
  * by the difference (metal counted as injected) so the bank's balance sheet still balances; conf also resets the
  * Strain memory (no false Strain alert from the set-up).
  */
@@ -391,7 +391,6 @@ function setFinance(run, fin) {
       B.confRing.fill(f.conf, n * 4, n * 4 + 4);
     }
     if (f.bankRate !== undefined) { C.rate[n] = f.bankRate; C.rateTarget[n] = f.bankRate; C.manual[n] |= MANUAL.RATE; }
-    if (f.ownersShare !== undefined) { C.ownersShare[n] = f.ownersShare; C.manual[n] |= MANUAL.SHARE; }
     if (f.limitFactor !== undefined) { C.limitFactor[n] = f.limitFactor; C.manual[n] |= MANUAL.LIMIT; }
     if (f.foreignLimit !== undefined) world.credit.foreignLimit[n] = f.foreignLimit;
     banks.roomOf(world, n, tables);

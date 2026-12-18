@@ -1,7 +1,6 @@
-// Raymond, 18 Dec 2026: private sites follow Victoria 3. The investment pool starts a project only when it holds the full cost
-// (PRODUCTION_BUILDING_AUTONOMOUS_INVESTMENT_WANTED_COST_COVERAGE = 1): credit never covers what cash lacks. Owners still pay
-// their share and may borrow the rest; a project the pool cannot cover joins the unfunded queue ("capital is binding").
-// Light: test5, one seed, plan() only.
+// Raymond, 18 Dec 2026: owners pay a new private project from their investment pool as far as it reaches and borrow only the
+// shortfall (no owners' share by law). Rich owners (pool >= cost) take no loan; a short pool borrows the difference; with no
+// bank room the project shrinks to the pool or waits unfunded. Light: test5, one seed, plan() only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -27,32 +26,45 @@ const newPriv = (S) => S.w.sites.slice(S.start).filter((s) => !isStateSite(s) &&
 
 // the cheapest private project rich owners start, per nation
 const rich = setup(1e9);
+const cash0 = Array.from(rich.w.nations.ownersCash);
 plan(rich.ctx);
-const cheapest = new Map();
-for (const s of newPriv(rich)) cheapest.set(s.owner, Math.min(cheapest.get(s.owner) ?? Infinity, s.cost));
+const cheapest = new Map(), spent = new Map();
+for (const s of newPriv(rich)) {
+  cheapest.set(s.owner, Math.min(cheapest.get(s.owner) ?? Infinity, s.cost));
+  spent.set(s.owner, (spent.get(s.owner) ?? 0) + s.cost);
+}
 
-test('rich owners: every site started costs no more than the pool held, and credit pays only the part above their share', () => {
+test('rich owners: every private site has loan 0 and equity = cost; the pool pays the whole cost', () => {
   assert.ok(cheapest.size > 0, 'rich owners start sites');
-  const budget = 1e9;   // the whole pool (no monthly share)
-  const byNation = new Map();
-  for (const s of newPriv(rich)) byNation.set(s.owner, (byNation.get(s.owner) ?? 0) + s.cost);
-  for (const [n, cost] of byNation) assert.ok(cost <= budget * (1 + 1e-9), `nation ${n} started ${cost} on a pool of ${budget}`);
-  assert.ok(newPriv(rich).some((s) => s.loanId >= 0 && s.credit > 0 && s.credit < s.cost), 'banks lend: owners pay their share and borrow the rest');
+  for (const s of newPriv(rich)) {
+    assert.equal(s.loanId, -1, 'no loan opened');
+    assert.equal(s.credit, 0, 'no credit line');
+    assert.ok(Math.abs(s.cash - s.cost) <= 1e-6 * s.cost, 'equity paid in = cost');
+  }
+  for (const [n, cost] of spent) {
+    assert.ok(Math.abs((cash0[n] - rich.w.nations.ownersCash[n]) - cost) <= 1e-6 * cost, 'the pool fell by the whole cost');
+    assert.ok(cost <= 1e9 * (1 + 1e-9), 'never more than the pool held');
+  }
 });
 
-test('little cash, banks with room: no private site starts on credit for what cash lacks; it waits unfunded', () => {
+test('a pool holding 40% of the cheapest project, a bank with room: owners pay what they hold, the bank lends the rest', () => {
   const [n, c] = [...cheapest][0];
-  const S = setup(0.6 * c);   // the pool holds 60% of the cheapest project: its owners' share fits, the cost does not
+  const S = setup(0.4 * c);
   plan(S.ctx);
-  assert.equal(newPriv(S).filter((s) => s.owner === n).length, 0, 'no site starts');
-  assert.ok(S.w.invest.unfunded[n] >= 1, 'the profitable projects show in the unfunded queue');
+  const mine = newPriv(S).filter((s) => s.owner === n);
+  assert.ok(mine.length >= 1, 'a site starts');
+  const cost = mine.reduce((t, s) => t + s.cost, 0), cash = mine.reduce((t, s) => t + s.cash, 0), credit = mine.reduce((t, s) => t + s.credit, 0);
+  assert.ok(Math.abs(cash - 0.4 * c) <= 1e-6 * c, 'equity = the pool');
+  assert.ok(Math.abs(credit - (cost - 0.4 * c)) <= 1e-6 * c, 'loan = the shortfall');
+  assert.ok(mine.some((s) => s.loanId >= 0), 'the shortfall is a bank loan');
 });
 
-test('the same project starts once its owners hold its full cost', () => {
+test('a pool holding 40% of the cheapest project, no bank with room: the project shrinks to the pool or waits unfunded', () => {
   const [n, c] = [...cheapest][0];
-  const S = setup(1.05 * c);
+  const S = setup(0.4 * c);
+  S.w.banks.room.fill(0);
   plan(S.ctx);
-  const got = newPriv(S).filter((s) => s.owner === n);
-  assert.ok(got.length >= 1, 'a site starts');
-  for (const s of got) assert.ok(s.cost <= 1.05 * c * (1 + 1e-9));
+  const mine = newPriv(S).filter((s) => s.owner === n);
+  for (const s of mine) { assert.equal(s.loanId, -1, 'no loan'); assert.ok(s.cost <= 0.4 * c * (1 + 1e-6), 'no more than the pool covers'); }
+  if (!mine.length) assert.ok(S.w.invest.unfunded[n] >= 1, 'it shows in the unfunded queue');
 });

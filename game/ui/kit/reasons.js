@@ -146,7 +146,6 @@ const LATER = {
   'ai.concede': ['laws', 'info', (r, c) => `${who(r, c)} gave way to ${what(r, c)}`],
   'ai.pact': ['diplomacy', 'pos', (r, c) => `${who(r, c)} sought a Trade Agreement with ${what(r, c)}`],
   'ai.limit': ['bank', 'info', (r, c) => `${who(r, c)} set its central bank's lending limit to ${amt(r, (v) => `${num(v, 2)}×`)}`],
-  'ai.owners_share': ['bank', 'info', (r, c) => `${who(r, c)} set the owners' share of bank losses to ${amt(r, pct)}`],
   'ai.rate_stuck': ['bank', 'warn', (r, c) => `${who(r, c)}: the bank rate is stuck at ${amt(r, pct)}`],
   'ai.embargo': ['crossed-export', 'neg', (r, c) => `${who(r, c)} put an embargo on ${what(r, c)}`],
   'ai.truce': ['diplomacy', 'pos', (r, c) => `${who(r, c)} offered ${what(r, c)} a truce in the trade war`],
@@ -239,7 +238,6 @@ export const TEMPLATES = {
   'default.scrap': ['cross', 'neg', (r, c) => `${what(r, c)} scrapped`],
   'central.rate': ['bank', 'info', (r, c) => `${who(r, c)} set the bank rate to ${amt(r, pct)}`],
   'central.limit': ['bank', 'info', (r, c) => `${who(r, c)} set the lending limit to ${amt(r)}×`],
-  'central.owners_share': ['bank', 'info', (r, c) => `${who(r, c)} set the owners' share to ${amt(r, pct)}`],
   'central.lolr': ['life-ring', 'info', (r, c) => `${who(r, c)} lent ${amt(r, money)} as lender of last resort`],
   'central.lolr_repaid': ['check', 'pos', (r, c) => `${who(r, c)}: last-resort loans repaid`],
   'bond.issue': ['scroll', 'info', (r, c) => {

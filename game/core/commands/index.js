@@ -54,7 +54,7 @@ function nationOf(ctx, cmd) {
 
 export const COMMANDS = {
   ...TRADE_COMMANDS,
-  ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, setOwnersShare, crisisCard, setForeignLimit, capitalControls
+  ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, crisisCard, setForeignLimit, capitalControls
   ...CURRENCY_COMMANDS,    // Phase 3: setStandard, suspendGold
   ...LABOUR_COMMANDS,      // P4-labour
   ...POP_COMMANDS,         // P4-population (quarantine, consent)

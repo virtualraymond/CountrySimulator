@@ -1,4 +1,4 @@
-// Phase 3 package D: central bank (bank rate, lender of last resort, lending and building-loan limits) and government
+// Phase 3 package D: central bank (bank rate, lender of last resort, lending limit) and government
 // bonds (issue, buyers, coupons, redemption, premium, tax crisis, default). Worked numbers from money.md s.10, s.12
 // and capital.md s.3.4, s.6.4. Bank-holder paths go through banks.bankOp (package A); these tests use owners' pools
 // and No banking where a bank op would be needed, so they hold before and after package A lands.
@@ -68,36 +68,37 @@ test('central bank: rate moves at most 0.5 point every 4 weeks toward the target
   assert.equal(world.alerts.at(-1).code, 'no_central_bank');
 });
 
-test('central bank: capital ratio and owners share by Banking law; T-44 factor and building-loan limit (capital s.3.4)', () => {
+test('central bank: capital ratio by Banking law; T-44 lending-limit factor', () => {
   const { world, tables } = setup({ techs: [['T-29'], []] });
   cb.init(world, tables);
-  close(cb.capitalRatio(world, tables, 0), 0.08); close(cb.ownersShare(world, tables, 0), 0.30);
-  close(cb.capitalRatio(world, tables, 1), 0.08); close(cb.ownersShare(world, tables, 1), 0.35);
+  close(cb.capitalRatio(world, tables, 0), 0.08);
+  close(cb.capitalRatio(world, tables, 1), 0.08);
   world.nations.banking[1] = BANKING.FREE;
-  close(cb.capitalRatio(world, tables, 1), 0.05); close(cb.ownersShare(world, tables, 1), 0.20);
+  close(cb.capitalRatio(world, tables, 1), 0.05);
   world.nations.banking[1] = BANKING.NONE;
-  assert.equal(cb.capitalRatio(world, tables, 1), null); close(cb.ownersShare(world, tables, 1), 1);
-  world.central.limitFactor[0] = 1.5; world.central.ownersShare[0] = 0.6;
+  assert.equal(cb.capitalRatio(world, tables, 1), null);
+  world.central.limitFactor[0] = 1.5;
   close(cb.capitalRatio(world, tables, 0), 0.08);            // no T-44: the factor does not apply
   world.nations.tech[0 * TECHS.length + TECHS.indexOf('T-44')] = 1;
-  close(cb.capitalRatio(world, tables, 0), 0.12); close(cb.ownersShare(world, tables, 0), 0.6);
+  close(cb.capitalRatio(world, tables, 0), 0.12);
+  assert.equal(cb.ownersShare, undefined, 'no owners share');
 });
 
-test('central bank: AI desk at month end in a slump: factor -0.03, owners share -1 point; player value held (money s.10)', () => {
+test('central bank: AI desk at month end in a slump: factor -0.03; player value held (money s.10)', () => {
   const { world, tables, ctx, reasons } = setup({ techs: [['T-44'], []] });
   cb.init(world, tables);
   world.banks.conf[0] = 25;                                    // cold: confidence under 30
   const me = 3;                                                // week 3 is January's last week
   assert.ok(dateOf(me).monthEnd);
   at(ctx, me); cb.weekly(ctx);
-  close(world.central.limitFactor[0], 0.97); close(world.central.ownersShare[0], 0.29);
-  assert.ok(reasons.some((r) => r.act === 'limit') && reasons.some((r) => r.act === 'owners_share'));
-  cb.COMMANDS.setOwnersShare(ctx, { kind: 'setOwnersShare', nation: 'aa', args: { share: 0.9 } });
-  assert.equal(world.alerts.at(-1).code, 'bad_share');           // player range 15-80%
-  cb.COMMANDS.setOwnersShare(ctx, { kind: 'setOwnersShare', nation: 'aa', args: { share: 0.6 } });
+  close(world.central.limitFactor[0], 0.97);
+  assert.ok(reasons.some((r) => r.act === 'limit') && !reasons.some((r) => r.act === 'owners_share'));
+  assert.equal(world.central.ownersShare, undefined, 'the owners share is gone');
+  assert.equal(cb.COMMANDS.setOwnersShare, undefined, 'its command is unknown');
+  cb.COMMANDS.setLendingLimit(ctx, { kind: 'setLendingLimit', nation: 'aa', args: { factor: 1.2 } });
   at(ctx, 7); cb.weekly(ctx);
   assert.ok(dateOf(7).monthEnd);
-  close(world.central.ownersShare[0], 0.6); close(world.central.limitFactor[0], 0.94);
+  close(world.central.limitFactor[0], 1.2);
 });
 
 test('central bank: lender of last resort to solvent banks up to 1.2 x the reserve requirement, repaid 5% a month (money s.10)', () => {

@@ -27,7 +27,7 @@ function model(arrays = {}, { month = null, techs = ['T-29', 'T-38', 'T-44'], ca
     freeze: Int32Array.from([0, 0]), failures: Int32Array.from([0, 0]), deposits: f([1000, 900]), loans: f([500, 400]),
     capital: f([60, 50]), bankRate: f([0.04, 0.05]), rateTarget: f([0.04, 0.04]), cbOn: Uint8Array.from([0, 0]),
     card: Int8Array.from([0, 0]), banking: Int8Array.from([2, 2]), standard: Int8Array.from([2, 2]),
-    limitFactor: f([1, 1]), ownersShare: f([0.3, 0.3]), lolrLent: f([0, 0]), cbGold: f([0, 0]), tech: new Uint8Array(2 * techs.length),
+    limitFactor: f([1, 1]), lolrLent: f([0, 0]), cbGold: f([0, 0]), tech: new Uint8Array(2 * techs.length),
   };
   return modelOf({ snap: { week: 30, arrays: { ...base, ...arrays }, cont: { contRate: 0.05, crisisCount: 0 } }, month,
     stat: { ids: { nations: ['na', 'nb'], techs, goods: ['grain', 'iron'], states: ['s0', 's1'] } }, me: 0, tables: null, cache, ui });
@@ -66,7 +66,7 @@ test('Credit tab: header line exact; crisis cards iff panic == 1 && card == 0, w
   assert.equal(central.wants(model()).filter((w) => w.key.startsWith('explain:crisis')).length, 0);
 });
 
-test('Credit tab: tool rows by tech gate (rate T-29 with cbOn, LOLR T-38, limit and owners share T-44 under More tools)', () => {
+test('Credit tab: tool rows by tech gate (rate T-29 with cbOn, LOLR T-38, limit T-44 under More tools)', () => {
   const off = central.html(model());
   assert.ok(off.includes('data-tech="T-29"') && !off.includes('data-cmd="setBankRate"'), 'rate locked without the law');
   assert.ok(off.includes('data-tech="T-38"') && off.includes('data-tech="T-44"'));
@@ -77,7 +77,8 @@ test('Credit tab: tool rows by tech gate (rate T-29 with cbOn, LOLR T-38, limit 
   const all = central.html(model({ cbOn: Uint8Array.from([1, 0]), tech }));
   assert.ok(!all.includes('data-tech='), 'nothing locked');
   const more = all.indexOf('More tools');
-  assert.ok(more > 0 && all.indexOf('data-cmd="setLendingLimit"') > more && all.indexOf('data-cmd="setOwnersShare"') > more, 'limit and share under More tools');
+  assert.ok(more > 0 && all.indexOf('data-cmd="setLendingLimit"') > more, 'limit under More tools');
+  assert.ok(!all.includes('setOwnersShare'), 'no owners share tool');
   assert.ok(all.indexOf('data-cmd="setBankRate"') < more, 'rate row above More tools');
   // no techs table on the map: the T-38 / T-44 rows stay locked
   const noTechs = central.html(model({ cbOn: Uint8Array.from([1, 0]), tech: new Uint8Array(0) }, { techs: [] }));

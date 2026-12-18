@@ -1,8 +1,8 @@
 // Money tab 3: Credit and central bank (P9 s.8 T10). Large credit dial and the credit cycle chart (52 weeks of
 // conf from history; panic pins from `bank panic` records, continent crisis pins from `bank crisis` records); tool
 // rows by tech gate (bank rate T-29 with the Central bank law `cbOn`, last-resort lending T-38, lending limit and
-// owners' share T-44 under "More tools"); crisis cards shown iff panic == 1 && card == 0 (one card per Panic).
-// Commands: setBankRate { rate }, setLendingLimit { factor }, setOwnersShare { share }, crisisCard { card };
+// T-44 under "More tools"); crisis cards shown iff panic == 1 && card == 0 (one card per Panic).
+// Commands: setBankRate { rate }, setLendingLimit { factor }, crisisCard { card };
 // each tool's "auto" box sends { auto: true } (hands the tool back to the bank desk).
 
 import { icon } from '../../kit/icons.js';
@@ -189,24 +189,18 @@ function lolrRow(m, t) {
 
 function limitRows(m, t) {
   const limHead = `<div class="nm">${icon('bank')}Lending limit <small>${esc(GATES.LIMITS)}</small></div>`;
-  const shHead = `<div class="nm">${icon('building')}Owners' share of new buildings <small>${esc(GATES.LIMITS)}</small></div>`;
-  if (!t.known) return `<div class="tool first">${limHead}<div class="ctl">${notYet()}</div></div><div class="tool">${shHead}<div class="ctl">${notYet()}</div></div>`;
+  if (!t.known) return `<div class="tool first">${limHead}<div class="ctl">${notYet()}</div></div>`;
   if (!t.limit) {
     const lk = lockChip(t.law ? 'locked: needs the tech' : 'locked: needs the Central bank law and the tech', GATES.LIMITS);
-    return `<div class="tool first">${limHead}<div class="ctl">${lk}</div></div><div class="tool">${shHead}<div class="ctl">${lk}</div></div>`;
+    return `<div class="tool first">${limHead}<div class="ctl">${lk}</div></div>`;
   }
-  const f = m.v('limitFactor'), s = m.v('ownersShare');
-  const autoL = m.ui.autoLimit ?? true, autoS = m.ui.autoShare ?? true;
+  const f = m.v('limitFactor');
+  const autoL = m.ui.autoLimit ?? true;
   return `<div class="tool first">${limHead}<div class="ctl"><span>now ${value(f, 'ratio', { icon: 'bank', word: '× the capital rule' })}</span>`
     + `${numInput(m, 'limit', ok(f) ? Math.round(f * 100) / 100 : 1, { min: 0.75, max: 1.75, step: 0.05, label: 'lending limit factor' })}<span class="count">×</span>`
     + `${actButton({ preview: 'lendingLimit', input: 'limit', arg: 'factor', slot: 'limit', label: 'Show effect' })}`
     + `${actButton({ cmd: 'setLendingLimit', input: 'limit', arg: 'factor', slot: 'limit', label: 'Set', icon: 'bank', after: { autoLimit: false } })}`
-    + `<label class="auto"><input type="checkbox" data-ui="autoLimit" data-auto-cmd="setLendingLimit"${autoL ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('limit')}</div>`
-    + `<div class="tool">${shHead}<div class="ctl"><span>now ${value(s, 'pct', { icon: 'coin' })}</span>`
-    + `${numInput(m, 'share', ok(s) ? Math.round(s * 100) : 30, { min: 15, max: 80, step: 1, label: "owners' share %" })}<span class="count">%</span>`
-    + `${actButton({ preview: 'ownersShare', input: 'share', arg: 'share', scale: 0.01, slot: 'share', label: 'Show effect' })}`
-    + `${actButton({ cmd: 'setOwnersShare', input: 'share', arg: 'share', scale: 0.01, slot: 'share', label: 'Set', icon: 'building', after: { autoShare: false } })}`
-    + `<label class="auto"><input type="checkbox" data-ui="autoShare" data-auto-cmd="setOwnersShare"${autoS ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('share')}</div>`;
+    + `<label class="auto"><input type="checkbox" data-ui="autoLimit" data-auto-cmd="setLendingLimit"${autoL ? ' checked' : ''}>bank desk sets it (auto)</label></div>${pvSlot('limit')}</div>`;
 }
 
 const PART_WORDS = {

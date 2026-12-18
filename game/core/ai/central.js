@@ -1,12 +1,11 @@
 // Central bank desk (specs/P7-ai.md s.5; runs when (w + n) % 4 === 0 and the Central bank law is in force, tools as
-// P3 tools()). Uses the player's commands (setBankRate, setLendingLimit, setOwnersShare), so its values are held
+// P3 tools()). Uses the player's commands (setBankRate, setLendingLimit), so its values are held
 // (central.manual) and P3's built-in climate rule stays only as the player's "auto" (issue 5). Inputs are read late:
 // ai.qIn from the last quarter end (or the scenario override ai.override.q[n]).
 
-import { BANKING, OWNERS_SHARE } from '../finance/banks.js';
 import { tools, lendGrowth, CB, MANUAL } from '../finance/centralbank.js';
 import { STANDARD } from '../finance/currency.js';
-import { bankRateTarget, limitTarget, stepLimit, stepShare } from './score.js';
+import { bankRateTarget, limitTarget, stepLimit } from './score.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf, monthNo } from './util.js';
 
@@ -61,7 +60,7 @@ export function run(ctx, n, d) {
     aiReason(ctx, n, 'central', 'rate_stuck', { amount: c.rate[n], because: [{ factor: 'weeks', value: ai.stuckWeeks[n] }] });
   }
 
-  // Lending limit and building-loan limit (T-44): monthly, at the first desk run in or after a month-end week.
+  // Lending limit (T-44): monthly, at the first desk run in or after a month-end week.
   const mNow = monthNo(date);
   if (mNow > ai.limMonth[n]) {
     ai.limMonth[n] = mNow;
@@ -74,17 +73,6 @@ export function run(ctx, n, d) {
       if (Math.abs(next - f) > 1e-9 && issue(ctx, n, 'setLendingLimit', { factor: next })) {
         aiReason(ctx, n, 'central', 'limit', { amount: next, because: [{ factor: 'target', value: Fs },
           { factor: 'lend_growth', value: inp.lendGrowth }, { factor: 'failed_recently', value: recent ? 1 : 0 }] });
-      }
-    }
-    if (t.buildingLimit) {
-      const share = c.ownersShare[n];
-      const law = OWNERS_SHARE[world.nations.banking?.[n] ?? BANKING.CHARTERED];
-      const next = guardian
-        ? clamp(stepShare({ share, phase: world.banks?.phase?.[n], lawDefault: law }), CB.SHARE_PLAYER[0], CB.SHARE_PLAYER[1])
-        : law;
-      if (Math.abs(next - share) >= 0.001 && issue(ctx, n, 'setOwnersShare', { share: next })) {
-        aiReason(ctx, n, 'central', 'owners_share', { amount: next, because: [{ factor: 'phase', value: world.banks?.phase?.[n] ?? null },
-          { factor: 'law_default', value: law }, { factor: 'was', value: share }] });
       }
     }
   }

@@ -61,9 +61,11 @@ test('funding floor: the loan rate alone, no premium for any group, no land cut'
 test('plan: best return first, stops when the pool is empty, and records the unfunded queue', () => {
   // wensolmark: at the 1836 start Ulith (81% peasants) has no project that beats the rate, so its queue is empty; Wensolmark's is not
   const n = AUR.nations.index.get('wensolmark');
-  // an empty pool funds nothing; every placeable project that beats the rate joins the unfunded queue
+  // the pool pays as far as it reaches and only the shortfall is borrowed (Raymond, 18 Dec 2026), so these cases take the banks
+  // out: an empty pool and no bank room funds nothing; every placeable project that beats the rate joins the unfunded queue
+  const mkDry = () => { const r = mk(); r.w.banks.room.fill(0); return r; };
   {
-    const { w, ctx } = mk();
+    const { w, ctx } = mkDry();
     w.nations.ownersCash[n] = 0;
     inv.plan(ctx);
     assert.equal(w.sites.filter((s) => s.owner === n).length, 0, 'no money, no project');
@@ -73,7 +75,7 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   // a thin pool funds the best ones and leaves a queue; the funded return order never rises (a large sector lifts the site
   // limit, so the pool is what binds here; the limit has its own test, site-limit.test.js)
   const bigSector = (w) => { for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === n) { b.capacity = 1000; b.built = 1000; } };
-  const { w, ctx, reasons } = mk();
+  const { w, ctx, reasons } = mkDry();
   bigSector(w);
   w.nations.ownersCash[n] = 3000;
   inv.plan(ctx);
@@ -84,7 +86,7 @@ test('plan: best return first, stops when the pool is empty, and records the unf
     .map((r) => r.because.find((b) => b.factor === 'expected_return').value);
   for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
-  const fat = mk();
+  const fat = mkDry();
   bigSector(fat.w);
   fat.w.nations.ownersCash[n] = 1e9;
   inv.plan(fat.ctx);

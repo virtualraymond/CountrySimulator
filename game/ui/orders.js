@@ -15,7 +15,7 @@ const KIND_WORDS = {
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
   concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level',
   set_repay: 'repayment pace', repay_now: 'early repayment', set_stamp: 'stamp duty change', set_duty: 'duty rate change', set_store_order: 'store order',
-  setBankRate: 'bank rate change', setOwnersShare: "owners' share change", setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
+  setBankRate: 'bank rate change', setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
   capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', proposeAgreement: 'proposal',
   truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',
   progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget', setAutoMethods: 'auto-upgrade of production methods',
