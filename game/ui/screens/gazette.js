@@ -12,6 +12,7 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { num, pct, money } from '../kit/fmt.js';
+import { vpState, vpTile, vpHead, vpTabs, vpSec, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
 
 export const id = 'gazette';
 
@@ -138,21 +139,15 @@ export function gazetteOf(records, { year, startYear = 1836, me = 0, meId = null
 }
 
 const CSS = `
-.gz { max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
-.gz-h { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.gz-h h2 { margin: 0; font-size: 22px; font-family: Georgia, serif; display: flex; gap: 8px; align-items: center; }
-.gz-sec { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
-.gz-sec h3 { margin: 0 0 4px; font-size: 15px; display: flex; gap: 6px; align-items: center; font-family: Georgia, serif; }
-.gz-it { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; }
-.gz-it .tx { flex: 1; }
-.gz-it button { padding: 0 6px; font-size: 11.5px; }
-.gz-cause { font-size: 13px; padding: 3px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.gz-empty { text-align: center; color: var(--dim, #8a8a8a); padding: 4px 0; font-size: 12.5px; }
-.gz-big { font-size: 17px; font-family: Georgia, serif; }
+.gz { display: flex; flex-direction: column; gap: 4px; } .gz h2 { margin: 0; font-size: 18px; font-family: Georgia, serif; display: flex; gap: 6px; align-items: center; }
+.gz-years { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .gz-years button { font-size: 12px; padding: 1px 7px; } .gz-years button.on { outline: 1px solid var(--gold); background: #e2c27c22; }
+.gz-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .gz-full { white-space: normal; overflow-wrap: anywhere; }
+.gz-trail { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-gazette')) return;
   const s = document.createElement('style'); s.id = 'css-u2-gazette'; s.textContent = CSS; document.head.append(s);
+  vpCss('css-vp-gazette');
 }
 
 function nameFn(tables) { return reasonNamer(tables); }   // shared namer (buildings, groups, professions, laws)
@@ -164,43 +159,62 @@ export function defaultYear(date) {
   return date && date.month === 0 && y > startYear() ? y - 1 : y;
 }
 
-let el = null, C = null, year = null, paper = null, causes = new Map(), capped = [], loadingYear = null;
+let el = null, C = null, year = null, paper = null, causes = new Map(), capped = [], loadingYear = null, ST = vpState('news'), unbind = null;
+const TABS = [{ id: 'news', label: 'News' }, { id: 'causes', label: 'Causes' }];
 
 const startYear = () => { const d = C?.store?.date; return d ? d.year - Math.floor((C.store.week ?? 0) / 52) : 1836; };
 
-function itemHtml(it) {
-  const tn = { pos: 'check', neg: 'warning', warn: 'timer', info: 'info', fame: 'laurel' }[it.tone];
-  return `<div class="gz-it">${icon(it.icon)}${tn ? `<span class="tn tn-${esc(it.tone)}">${icon(tn, { size: 12 })}</span>` : ''}<span class="count">wk ${(it.week % 52) + 1}</span>`
-    + `<span class="tx">${esc(it.text)}</span>${it.ref ? `<button type="button" data-why="${esc(it.ref)}">${icon('why')}Why?</button>` : ''}</div>`;
+const TN_ICON = { pos: 'check', neg: 'warning', warn: 'timer', info: 'info', fame: 'laurel' };
+
+function itemRow(it, sid) {
+  const tn = TN_ICON[it.tone];
+  return vpRow(ST, { id: `${sid}:${it.key}:${it.week}`, name: `${icon(it.icon, { size: 14 })}${tn ? `<span class="tn tn-${esc(it.tone)}">${icon(tn, { size: 12 })}</span>` : ''}<span class="gz-t">${esc(it.text)}</span>`,
+    tip: `wk ${(it.week % 52) + 1}: ${it.text}`, cols: [`<span class="count">wk ${(it.week % 52) + 1}</span>`],
+    more: `<div class="gz-full">${esc(it.text)}</div>${it.ref ? `<div class="vp-acts"><button type="button" data-why="${esc(it.ref)}">${icon('why')}Why?</button></div>` : ''}` });
+}
+
+function sectionHtml(s) {
+  const items = vpSorted(s.items.map((it, i) => ({ it, i })), `gz:${s.id}`, ST, { what: (x) => x.it.text, date: (x) => x.it.week }).map((x) => x.it);
+  const body = !items.length ? vpEmpty(`${icon('info')}Nothing of note.`)
+    : vpStrip(`gz:${s.id}`, [{ key: 'what', label: 'What happened', num: false }, { key: 'date', label: 'Date' }], ST) + items.map((it) => itemRow(it, s.id)).join('');
+  return vpSec(ST, `sec:${s.id}`, esc(s.title), s.icon, esc(String(s.items.length)), body);
+}
+
+function causesHtml() {
+  const nm = nameFn(C?.tables);
+  const lab = (l) => (l.rec ? reasonText(l.rec, { name: nm }).text : l.label);
+  if (!paper.crises.length) return vpEmpty(`${icon('check')}A quiet year: no panics or defaults.`);
+  return vpStrip('gz:causes', [{ key: 'what', label: 'Crisis', num: false }, { key: 'date', label: 'Date' }], ST)
+    + vpSorted(paper.crises, 'gz:causes', ST, { what: (c) => c.text, date: (c) => c.week }).map((c) => {
+      const tr = causes.get(c.ref);
+      // a trail that is only the crisis itself shows what it was taken on instead of repeating the headline
+      const self = tr?.links?.length === 1 && tr.links[0].rec && lab(tr.links[0]) === c.text;
+      const on = self ? rivalWhy(tr.because) : '';
+      const links = !tr ? `${icon('timer')}tracing…`
+        : self ? (on ? `${icon('scales')}taken on ${esc(on)}` : `${icon('info')}no earlier cause recorded`)
+        : tr.links?.length ? tr.links.slice().reverse().map((l) => `${icon(l.icon ?? 'info')}${esc(lab(l))}`).join(` <b class="ar">▶</b> `) : `${icon('info')}no earlier cause recorded`;
+      return vpRow(ST, { id: `cause:${c.ref ?? c.week}`, ic: 'broken-bank', name: `<span class="gz-t">${esc(c.text)}</span>`, tip: c.text, cols: [`<span class="count">wk ${(c.week % 52) + 1}</span>`],
+        more: `<div class="gz-trail">${links}${tr?.also?.length ? ` <small>(also: ${tr.also.map((a) => esc(a.label)).join(', ')})</small>` : ''}</div>`
+          + (c.ref ? `<div class="vp-acts"><button type="button" data-why="${esc(c.ref)}">${icon('why')}Why?</button></div>` : '') });
+    }).join('');
 }
 
 function render() {
   if (!el) return;
   const y0 = startYear(), yNow = C.store.date?.year ?? y0;
   const years = []; for (let y = yNow; y >= y0; y--) years.push(y);
-  const head = `<div class="gz-h"><h2>${icon('gazette', { size: 22 })}The Gazette</h2><label>${icon('calendar')} Year <select class="gz-y" aria-label="year">`
-    + `${years.map((y) => `<option value="${y}"${y === year ? ' selected' : ''}>${y}${y === yNow ? ' (so far)' : ''}</option>`).join('')}</select></label></div>`;
-  if (!paper) { el.innerHTML = `<section class="gz" data-screen="gazette">${head}<p>${icon('timer')}Setting the type…</p></section>`; return; }
-  const secs = paper.sections.map((s) => `<div class="gz-sec"><h3>${icon(s.icon)}${esc(s.title)}</h3>${s.items.length ? s.items.map(itemHtml).join('') : `<div class="gz-empty">${icon('info')} Nothing of note.</div>`}</div>`).join('');
+  const chips = `<div class="gz-years" role="group" aria-label="year">${years.map((y) => `<button type="button" data-gzy="${y}" class="${y === year ? 'on' : ''}" aria-pressed="${y === year}"${y === yNow ? ' title="the year so far"' : ''}>${y}${y === yNow ? ' ▸' : ''}</button>`).join('')}</div>`;
+  const top = '';   // the panel title already says Gazette (V3 panels carry one title)
+  if (!paper) { el.innerHTML = `<section class="gz" data-screen="gazette">${top}${chips}${vpEmpty(`${icon('timer')}Setting the type…`)}</section>`; return; }
   const capList = capped.filter((a) => a.week >= (year - y0) * 52 && a.week < (year - y0 + 1) * 52 && a.mine !== false);
-  const capHtml = capList.length ? `<div class="gz-sec"><h3>${icon('cards')}Decided for you (more than six cards this year)</h3>${capList.map((a) => `<div class="gz-it">${icon('cards')}<span class="count">wk ${(a.week % 52) + 1}</span><span class="tx">${esc(a.info?.text ?? a.event)}</span></div>`).join('')}</div>` : '';
-  const causeHtml = paper.crises.length
-    ? paper.crises.map((c) => {
-      const tr = causes.get(c.ref);
-      // night 3: a record link is named as the log names it ("bond partial_default" was its raw kind and act); a trail that
-      // is only the crisis itself shows what it was taken on instead of repeating the headline
-      const nm = nameFn(C?.tables);
-      const lab = (l) => (l.rec ? reasonText(l.rec, { name: nm }).text : l.label);
-      const self = tr?.links?.length === 1 && tr.links[0].rec && lab(tr.links[0]) === c.text;
-      const on = self ? rivalWhy(tr.because) : '';
-      const links = !tr ? `${icon('timer')}tracing…`
-        : self ? (on ? `${icon('scales')}taken on ${esc(on)}` : `${icon('info')}no earlier cause recorded`)
-        : tr.links?.length ? tr.links.slice().reverse().map((l) => `${icon(l.icon ?? 'info')}${esc(lab(l))}`).join(` <b class="ar">▶</b> `) : `${icon('info')}no earlier cause recorded`;
-      return `<div class="gz-cause"><b>${esc(c.text)}:</b> ${links}${tr?.also?.length ? ` <small>(also: ${tr.also.map((a) => esc(a.label)).join(', ')})</small>` : ''}</div>`;
-    }).join('')
-    : `<div class="gz-it">${icon('check')}<span class="tx">A quiet year: no panics or defaults.</span></div>`;
-  el.innerHTML = `<section class="gz" data-screen="gazette">${head}${paper.crisisName ? `<div class="gz-big tn tn-neg">${icon('broken-bank')}${esc(paper.crisisName)}</div>` : ''}`
-    + `${secs}${capHtml}<div class="gz-sec"><h3>${icon('why')}The year's causes</h3>${causeHtml}</div></section>`;
+  const news = paper.sections.map(sectionHtml).join('')
+    + (capList.length ? vpSec(ST, 'sec:capped', 'Decided for you', 'cards', esc(String(capList.length)), capList.map((a) => vpRow(ST, { id: `cap:${a.week}:${a.event ?? ''}`, ic: 'cards', name: `<span class="gz-t">${esc(a.info?.text ?? a.event)}</span>`, tip: 'Cards past the yearly limit of six were decided for you',
+      cols: [`<span class="count">wk ${(a.week % 52) + 1}</span>`], more: `<div class="gz-full">${esc(a.info?.text ?? a.event)}</div>` })).join(''), 'Cards past the yearly limit of six were decided for you') : '');
+  const total = paper.sections.reduce((a, s) => a + s.items.length, 0);
+  const plate = vpHead({ ic: 'gazette', big: esc(String(year)), label: paper.crisisName ? esc(paper.crisisName) : 'the year in review', tip: paper.crisisName ? 'The continent-wide crisis of the year, named after the first nation to panic.' : 'News of your nation and its rivals, from the year\u2019s records.' },
+    [vpTile('log', esc(String(total)), 'items', 'Items printed this year'), vpTile(paper.crises.length ? 'broken-bank' : 'check', esc(String(paper.crises.length)), 'crises', 'Panics, bank failures and defaults this year', paper.crises.length ? 'neg' : ''),
+      vpTile('flag', esc(String(paper.sections.find((s) => s.id === 'rivals')?.items.length ?? 0)), 'rival moves', 'Big moves by the other nations')]);
+  el.innerHTML = `<section class="gz" data-screen="gazette">${top}${chips}${plate}${vpTabs(TABS, ST.tab)}${ST.tab === 'causes' ? causesHtml() : news}</section>`;
 }
 
 async function load(y) {
@@ -228,13 +242,12 @@ export function mount(target, ctx) {
   injectCss();
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
-  C = ctx; paper = null;
+  C = ctx; paper = null; ST = vpState('news');
   year = ctx.args?.year ?? defaultYear(ctx.store.date);
-  el.addEventListener('change', (e) => {
-    if (!e.target.classList.contains('gz-y')) return;
-    year = Number(e.target.value); paper = null; render(); load(year);
-  });
+  unbind = vpBind(el, ST, render);
   el.addEventListener('click', (e) => {
+    const y = e.target.closest('[data-gzy]');
+    if (y) { year = Number(y.dataset.gzy); paper = null; render(); load(year); return; }
     const w = e.target.closest('[data-why]');
     if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); }
   });
@@ -249,4 +262,4 @@ export function update(snap) {
   if (year === snap.date?.year && snap.date?.monthEnd && snap.week !== lastWeek) { lastWeek = snap.week; load(year); }
 }
 
-export function unmount() { el?.remove(); el = null; C = null; loadingYear = null; }
+export function unmount() { unbind?.(); unbind = null; el?.remove(); el = null; C = null; loadingYear = null; }
