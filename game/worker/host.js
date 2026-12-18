@@ -378,5 +378,17 @@ export function summariseHouseholds(sim, sc) {
       }
     }
   }
-  return { week: w.week, nP, nG, qty, val, want };
+  return { week: w.week, nP, nG, qty, val, want, stapleShort, stapleNeed, stapleGot, stapleOrd, plotEat, stapleShortG };
 }
+  // famine triage (17 Dec 2026): the core's own unmet staple per state from scratch.hh, in goods a week:
+  //   stapleShort[s] = Σ groups max(0, max(stapleQ+eatG, stapleNeed) − (stapleGot+eatG)); stapleNeed, stapleGot, stapleOrd (= Σ stapleQ+eatG), plotEat (= Σ eatG);
+  //   stapleShortG[s*nP+p] = the same per group (who is short)
+  const stapleShort = new Float64Array(nS), stapleNeed = new Float64Array(nS), stapleGot = new Float64Array(nS), stapleOrd = new Float64Array(nS), plotEat = new Float64Array(nS);
+  const stapleShortG = new Float64Array(nS * nP);
+  if (sc.stapleNeed && sc.stapleQ && sc.stapleGot) {
+    for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
+      const k = s * nP + p, eat = sc.eatG?.[k] ?? 0, q = sc.stapleQ[k] + eat, need = sc.stapleNeed[k], got = sc.stapleGot[k];
+      const sh = Math.max(0, Math.max(q, need) - (got + eat));
+      stapleShortG[k] = sh; stapleShort[s] += sh; stapleNeed[s] += need; stapleGot[s] += got; stapleOrd[s] += q; plotEat[s] += eat;
+    }
+  }

@@ -8,7 +8,9 @@
 //   stapleBuilding(tables, good) -> the building type whose first method makes the good (start methods first), or null
 //   actButtonsHtml(tables, { state, good, build? }) -> HTML: Guarantee supply, Ban export, Build (pure)
 //   worksButtonHtml(on = true) -> HTML: the works programme switch
-//   bestActHtml(tables, best, { main }) -> HTML: one button for a famine triage order (worker/famine.js best / also): Ban export, Guarantee, a sized Build, the works programme, Open Laws
+//   bestActHtml(tables, best, { main }) -> HTML: one button for a famine triage lever (worker/famine.js best / also), built from the lever's own command:
+//     overrides (Ban export, Guarantee, close leg, cancel), a sized Build, store order, works programme, head tax, subsidy, buy-held, reopen, Open Laws
+//   leverTitle(best) -> the lever's tooltip: cost, time, side effect
 //   installActs(ctx) -> one document-level click handler (guarded)
 import { esc } from './html.js';
 import { icon } from './icons.js';
@@ -42,17 +44,27 @@ export function actButtonsHtml(tables, { state, good, build = null } = {}) {
 
 export const worksButtonHtml = (on = true) => `<span class="acts">${btn('act', 'shovel-rail', on ? 'Start the works programme' : 'Stop the works programme', `data-order='${esc(JSON.stringify({ kind: 'set_works', on }))}'`, 'Hire the unemployed on public works (the budget screen switch)')}</span>`;
 
-/** bestActHtml(tables, best, { main = false }) -> one button for a famine triage order; main = the card's first, larger button (pure). */
+const LEVER_ICON = { export_ban: 'crossed-export', guarantee: 'shield', close_leg: 'cross', cancel: 'cross', store: 'coin', works: 'shovel-rail', tax: 'coin', subsidy: 'coin', buy_held: 'check', open: 'check', build: 'crane', laws: 'laws' };
+
+/** leverTitle(best) -> "label. Cost: ... Takes: ... Side effect: ... (note)": the button's tooltip and the small line under the main button (pure). */
+export function leverTitle(best) {
+  const label = best.label ?? best.kind, bits = [best.cost && best.cost !== '-' ? `Cost: ${best.cost}` : null, best.time ? `Takes: ${best.time}` : null, best.side ? `Side effect: ${best.side}` : null, best.note].filter(Boolean);
+  return bits.length ? `${label}. ${bits.join('. ')}.` : label;
+}
+
+/**
+ * bestActHtml(tables, best, { main = false }) -> one button for a famine triage lever (worker/famine.js: best / also); main = the card's first, larger button (pure).
+ * A lever carries the command the UI sends: an override goes through the scope dialog (data-order { override }), a Build through the direct builder,
+ * Laws opens the screen, any other order (store order, works, head tax, subsidy, buy, reopen) is sent as it is (data-order { cmd }).
+ */
 export function bestActHtml(tables, best, { main = false } = {}) {
   if (!best?.kind) return '';
-  const cls = main ? 'act act-main' : 'act act-2', label = best.label ?? best.kind, title = best.note ? `${label}: ${best.note}` : label;
-  const g = best.good, s = best.state;
-  if (best.kind === 'guarantee') return btn(cls, 'shield', label, `data-order='${esc(JSON.stringify(orderArgs('guarantee', s, g)))}'`, title);
-  if (best.kind === 'export_ban') return btn(cls, 'crossed-export', label, `data-order='${esc(JSON.stringify(orderArgs('export_ban', s, g)))}'`, title);
-  if (best.kind === 'build') return btn(cls, 'crane', label, `data-build-direct='${directArgs(best.type, s, best.size ?? 1)}'`, title);
-  if (best.kind === 'works') return btn(cls, 'shovel-rail', label, `data-order='${esc(JSON.stringify({ kind: 'set_works', on: true }))}'`, title);
+  const cls = main ? 'act act-main' : 'act act-2', label = best.label ?? best.kind, title = leverTitle(best), ic = LEVER_ICON[best.kind] ?? 'check';
+  if (best.kind === 'build') return btn(cls, ic, label, `data-build-direct='${directArgs(best.type, best.state, best.size ?? 1)}'`, title);
   if (best.kind === 'laws') return `<button type="button" class="al-lv ${cls}" data-open="laws" data-args="{}" title="${esc(title)}">${icon('laws')}${esc(label)}</button>`;
-  return '';
+  if (!best.cmd) return '';
+  const attr = best.cmd.kind === 'override' ? { override: best.cmd.args } : { cmd: best.cmd };
+  return btn(cls, ic, label, `data-order='${esc(JSON.stringify(attr))}'`, title);
 }
 
 export function installActs(ctx) {
@@ -67,6 +79,12 @@ export function installActs(ctx) {
     try {
       let cmd, label;
       if (a.kind === 'set_works') { cmd = { kind: 'set_works', args: { on: a.on !== false } }; label = orderLabel(cmd, ctx.tables); }
+      else if (a.cmd?.kind) { cmd = { kind: a.cmd.kind, args: a.cmd.args ?? {} }; label = orderLabel(cmd, ctx.tables); }   // a famine lever: sent as it is
+      else if (a.override) {   // a famine lever that is an override: the scope dialog, except a cancel
+        const { confirmOrder } = await import('./confirm-order.js');
+        if (a.override.cancel == null && !(await confirmOrder(ctx, a.override))) return;
+        cmd = { kind: 'override', args: a.override }; label = orderLabel(cmd, ctx.tables);
+      }
       else {
         const args = orderArgs(a.kind, a.state, a.good, a.weeks ?? ORDER_WEEKS);
         const { confirmOrder } = await import('./confirm-order.js');

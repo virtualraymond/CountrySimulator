@@ -20,7 +20,7 @@ import { pct, money, num } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
 import { actButtonsHtml, installActs } from '../kit/acts.js';
 import { staplePick } from './population.js';
-import { bestActHtml } from '../kit/acts.js';
+import { bestActHtml, leverTitle } from '../kit/acts.js';
 import { qtyText } from '../kit/fmt.js';
 
 // night 3: 'The Leagues' already has its article ("The The Leagues are angry")
@@ -221,17 +221,30 @@ function countChip(g) {
 
 /** barHtml(groups, { maxRed, snoozed, open, tables }) -> the bar (pure). An 'acts' lever draws the staple's Guarantee / Ban export / Build buttons (kit/acts.js). */
 /**
- * famineRowHtml(g, triage, tables) -> the famine card with the triage (worker/famine.js): the worst state's line, its cause, the best order
- * as the first (large) button with the other orders small, and one compact line per other starving state (pure).
+ * recoveryText(x) -> "Fed 72% this week, 60% four weeks ago: recovering" (pure): fed now against fed four weeks ago (x.fedThen: the worker's history,
+ * else the value this card kept), 3 points either way is a change.
+ */
+export function recoveryText(x) {
+  if (!(x.fedThen >= 0)) return `Fed ${pct(x.fed)} this week`;
+  const d = x.fed - x.fedThen, word = d >= 0.03 ? 'recovering' : d <= -0.03 ? 'getting worse' : 'no change';
+  return `Fed ${pct(x.fed)} this week, ${pct(x.fedThen)} four weeks ago: ${word}`;
+}
+
+/**
+ * famineRowHtml(g, triage, tables) -> the famine card (worker/famine.js triage, docs/ledger/FAMINE-CAUSES.md): the worst state's line (cause and size), the first
+ * option as the large button, up to two more small ones (cost, time and side effect in their titles; the first's under the line), the recovery readout,
+ * levers that do not exist as plain notes, and one compact line per other starving state (pure).
  */
 function famineRowHtml(g, triage, tables) {
   const N = names(tables), top = triage[0];
   const line = (x) => `${x.name}: ${kHeads(x.hungry)} hungry${x.short >= 0.5 ? `, ${qtyText(x.short)} ${x.goodName} a week short` : ''}`;
   const sub = famineText({ state: top.state }, N, { fed: top.fed, share: top.share });
-  const others = triage.slice(1).map((x) => `<div class="al-s" data-state="${esc(x.state)}"><span>${esc(line(x))}. Cause: ${esc(x.text)}.</span>${bestActHtml(tables, x.best)}</div>`).join('');
+  const notes = (top.notes ?? []).map((n) => `<small class="al-note">${esc(n)}</small>`).join('');
+  const why1 = top.best ? `<small class="al-fx">${esc(leverTitle(top.best))}</small>` : '<small class="al-fx">No order needed: it lifts by itself.</small>';
+  const others = triage.slice(1).map((x) => `<div class="al-s" data-state="${esc(x.state)}"><span>${esc(line(x))}. Cause: ${esc(x.text)}. ${esc(recoveryText(x))}.</span>${bestActHtml(tables, x.best)}</div>`).join('');
   return `<span class="al-t"><b>Famine in ${esc(top.name)}: ${esc(kHeads(top.hungry))} hungry${top.short >= 0.5 ? `, ${esc(qtyText(top.short))} ${esc(top.goodName)} a week short` : ''}.</b> Cause: ${esc(top.text)}.`
-    + `<small class="al-sub">${esc(sub)}</small>${others}</span>${countChip(g)}`
-    + `<span class="al-a">${bestActHtml(tables, top.best, { main: true })}${top.also.map((b) => bestActHtml(tables, b)).join('')}`;
+    + `<small class="al-sub">${esc(sub)}. ${esc(recoveryText(top))}.</small>${why1}${notes}${others}</span>${countChip(g)}`
+    + `<span class="al-a">${bestActHtml(tables, top.best, { main: true })}${(top.also ?? []).slice(0, 2).map((b) => bestActHtml(tables, b)).join('')}`;
 }
 
 export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false, tables = null, triage = null } = {}) {
@@ -273,6 +286,8 @@ const CSS = `
 .al-x { background: transparent; border-color: transparent; }
 .al-more { align-self: flex-start; }
 .al-sub { display: block; opacity: .75; font-size: 12px; }
+.al-fx, .al-note { display: block; opacity: .7; font-size: 11.5px; }
+.al-note { font-style: italic; }
 .al-s { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-top: 2px; font-size: 12px; }
 .al .act-main { font-size: 13px; font-weight: 600; padding: 3px 10px; }
 .al-a .act-2 { font-size: 11px; opacity: .85; }
@@ -334,12 +349,23 @@ function standingFamine(week) {
   return out;
 }
 
+const fedMemo = new Map();   // state -> [{ week, fed }]: the card's own record of fed, for the four-weeks-ago readout when the worker has no history
 let triage = null, triageWeek = -1;   // the famine triage (worker/famine.js), asked once a week while a famine card is on the bar
 function wantTriage(groups, week) {
   if (!C?.detail || triageWeek === week || !groups.some((g) => g.kind === 'famine')) return;
   triageWeek = week;
   const mine = C;
-  mine.detail('famine').then((d) => { if (C !== mine) return; triage = Array.isArray(d) ? d : null; dirty = true; render(); }).catch(() => {});
+  mine.detail('famine').then((d) => {
+    if (C !== mine) return;
+    triage = Array.isArray(d) ? d : null;
+    for (const x of triage ?? []) {
+      const m = fedMemo.get(x.state) ?? [];
+      if (!(x.fedThen >= 0)) { const old = m.filter((r) => r.week <= week - 4).pop(); if (old) x.fedThen = old.fed; }
+      if (!m.length || m[m.length - 1].week !== week) m.push({ week, fed: x.fed });
+      fedMemo.set(x.state, m.slice(-12));
+    }
+    dirty = true; render();
+  }).catch(() => {});
 }
 
 function render() {
