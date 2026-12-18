@@ -526,11 +526,13 @@ export function setBudgets(ctx, opts = {}) {
     // nobody on it, what one worker's output is worth at the local price. The JOB_SWITCH bar both ways (s.8.4, Q5)
     if (LP.co >= 0 && Lb.plotWage) {
       const y = gStaple >= 0 ? Lb.plotYield[s] * (world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s)) * world.mods.output[s * nG + gStaple] : 0;
-      // DEPEASANTING s.2: peasant income = (1 - dues) x the plot product per worker x the 13-week staple price + cottage
-      // cash (the whole share counts; physically they still eat up to their need and the rest spoils, rule 3)
-      const avgProd = P > 0 && made > 0 ? made / ((1 - dues) * P) : y;
+      // peasant income = the food a plot worker's family eats (at most its share after dues) x the 13-week staple price +
+      // cottage cash. Grain beyond their need spoils and is no income (Raymond, 18 Dec 2026; was the whole share after dues).
+      // With nobody on the plot: one worker's share after dues, as before.
+      // (made is already the families' part after dues, above)
+      const eatPer = P > 0 && made > 0 ? Math.min(made, sc.eat?.[s] ?? 0) / P : (1 - dues) * y;
       const cot = cottageOf(world, tables, s);
-      Lb.plotWage[s] = (1 - dues) * avgProd * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + cot.cash;
+      Lb.plotWage[s] = eatPer * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + cot.cash;
       if (Lb.fabD0 && world.week < 5 && !LP.test) {              // the state's start fabric demand (the cottage cap), read off the first weeks' orders
         const gC = tables.goods.index.get('cloth');
         if (gC !== undefined) {

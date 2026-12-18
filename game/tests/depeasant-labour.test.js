@@ -37,7 +37,7 @@ test('landOf (s.2): plot land is P0 only, peasants beyond it crowd the plot inst
   near(effLand(W, P0), P0 * Math.sqrt(W / P0));               // crowded: the Lewis surplus of the old rule stays
 });
 
-test('plot income (s.2): start y gives 1 PI, and plotWage = (1 - dues) x product per worker x 13-week price + cottage cash', async () => {
+test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worker x 13-week price + cottage cash', async () => {
   const { tables, LP, sim, world, s, n } = await game();
   // y: (1 - dues) y sqrt(c) + 0.1 = 1 for c < 1; (1 - dues) y + 0.1 = 1 for c >= 1 (worked example: granary, c 0.6, dues 15%)
   const base = world.markets.base[s * world.dims.nGoods + tables.goods.index.get('grain')];
@@ -57,7 +57,9 @@ test('plot income (s.2): start y gives 1 PI, and plotWage = (1 - dues) x product
   near(dues, 0.25);
   const P = bd.capacity, made = bd.acct.made;
   assert.ok(P > 0 && made > 0 && g >= 0);
-  near(L.plotWage[s], (1 - dues) * (made / P) * L.pAvg[s] + cash0, 1e-6);
+  // eaten only (Raymond, 18 Dec 2026): the food eaten, at most the families' share after dues; spoiled grain is no income
+  near(L.plotWage[s], Math.min((1 - dues) * made, bd.acct.eaten) / P * L.pAvg[s] + cash0, 1e-6);
+  assert.ok(L.plotWage[s] < (1 - dues) * (made / P) * L.pAvg[s] + cash0, 'less than the whole share: some grain spoils');
 });
 
 test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin, full at 60% of the base margin, linear to zero at 40%, capped at 60% of start demand', async () => {

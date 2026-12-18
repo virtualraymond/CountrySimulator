@@ -165,7 +165,7 @@ test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the re
   assert.equal(bd.acct.revenue, 0); assert.equal(bd.cash, 0);       // no sale, so no dues and no money
   // the Cottagers' plot income is the food they ate, at the local price 10, per Cottager worker (100 su)
   near(world.labour.wage[gi(a2, 'cottagers')], bd.acct.eaten * 10 / 100);
-  near(world.labour.plotWage[a2], bd.acct.made * 10 / 100);          // the job-switch bar (DEPEASANTING s.2): the whole share (no dues here) at the staple price, per plot worker
+  near(world.labour.plotWage[a2], bd.acct.eaten * 10 / 100);         // the job-switch bar: the food eaten (no dues here) at the staple price, per plot worker; spoiled grain is no income (Raymond, 18 Dec 2026)
   assert.equal(H.tier[a2], 0);                                       // r = eaten value per worker / Farmhand wage < 0.9
   void m0;                                                          // overseas purses add money here (finance off)
 });
