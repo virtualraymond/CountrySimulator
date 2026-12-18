@@ -146,7 +146,7 @@ test('D: fed over 90% but still flagged -> recovering, no order; the card says s
   for (let p = 0; p < nP; p++) { const k = s * nP + p; if (w.households.heads[k] > 0) { w.households.foodFill[k] = 0.97; w.pop.famine[k] = 1; w.pop.famCnt[k] = 3; } }
   const x = famineTriage({ sim: X.sim, me: 0 }).find((y) => y.state === 'm12_a4');
   assert.equal(x.code, 'D'); assert.equal(x.cause, 'lag'); assert.equal(x.best, null);
-  assert.match(x.text, /recovering: fed 97%, \d+% of people still flagged; the flag lifts after 8 weeks above 90% \(3 of 8 so far\)/);
+  assert.match(x.text, /recovering: fed 97%, \d+% of people still flagged; the flag lifts after 4 weeks above 75% \(3 of 4 so far\)/);
 });
 
 test('no one starving: empty list; the detail answers as plain JSON; without hhBuy the gap is estimated from foodFill', async () => {

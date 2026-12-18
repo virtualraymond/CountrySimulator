@@ -117,7 +117,7 @@ deaths_a = mAge_a × D/1000 × n_a × mf/12,   mAge = {child 1.5, work 0.4, old 
 - Deaths and births move no money (cash per head of the group changes).
 
 ### 5.4 Famine (weekly counters, `pop.famCnt` I16, `pop.famine` U8)
-Not in famine: fedWeek < 0.80 -> cnt += 1, else cnt = 0; cnt reaches 8 -> famine = 1, cnt = 0, alert `famine` + reason. In famine: fedWeek > 0.90 -> cnt += 1, else cnt = 0; cnt reaches 8 -> famine = 0. Famine effects: emigration and migration push ×3 (s.8), typhus (s.6.5). Death and birth effects come from `fed` directly (s.5.2-5.3).
+Not in famine: fedWeek < 0.60 -> cnt += 1, else cnt = 0; cnt reaches 12 -> famine = 1, cnt = 0, alert `famine` + reason. In famine: fedWeek > 0.75 -> cnt += 1, else cnt = 0; cnt reaches 4 -> famine = 0 (18 Dec 2026: was 0.80 / 8 and 0.90 / 8). Famine effects: emigration and migration push ×3 (s.8), typhus (s.6.5). Death and birth effects come from `fed` directly (s.5.2-5.3).
 
 ### 5.5 Ageing (monthly, after deaths)
 `up_child = 0.049 × n_child × mf/12` -> work; `up_work = 0.013 × n_work × mf/12` -> old (same profession). Steady state at 1836 rates (B 38, D 32): child 0.368 / work 0.563 / old 0.069, so labour = 0.563 × 0.75 = **0.42** of people (design ~0.45) (DE1).
@@ -292,9 +292,9 @@ Common start: test5; the named group set by `set {"pop.n[<s>][<prof>][work]": ..
 | Scenario | Set-up | Expect |
 |---|---|---|
 | `p4_vital` | t5_a2 farmhands only; pin fed 1, lit 0.15, r = 1, cityShare 0; switch vital only | births **38.62**, deaths **31.97**, N **1006.65**; child 372.61, work 563.70, old 70.34; `people` ledger holds |
-| `p4_famine` | a0 and a1 farmhands; pin fed 0.70 (a0), 0.55 (a1) from week 0; vital only | alert `famine` at week 7 (both); a0 born 26.51, died 61.99, N **964.52**; a1 net cap binds every month: N **960.72** (−4%), died 65.74 |
+| `p4_famine` | a0 and a1 farmhands; pin fed 0.70 (a0), 0.55 (a1) from week 0; vital only | alert `famine` at week 11 (a1 only; a0 at 0.70 is not in famine); a0 born 26.51, died 61.99, N **964.52**; a1 net cap binds every month: N **960.72** (−4%), died 65.74 |
 | `p4_migrate` | hands 1,000 in t5_a1, 0 in t5_a2; pin wage 1.0 / 1.4, jobless 0, rent 0, ls equal; migration only | month 1 moved **6.66**; cap reason by month 9; year total **56.65**, a1 N 943.35; money: hhId(a1,hands) cash ÷ people unchanged; ledger holds |
-| `p4_emigrate` | hands 1,000 in t5_a0; `buildings add` a sail `port` there (berths ≥ 200 a year); pin wage 1.0, jobless 0.2, fed 0.7 (famine week 7); test_east = Prairies; overseas only; cash 50 a head | months 1-6: 8.91, 9.15, 11.33, 8.96, 8.88, 9.94; total **57.17** (6%), none to test_west (net < 0); purse of test_east += 0.995 × carried savings; port buildings += fares × 0.5; money ledger holds |
+| `p4_emigrate` | hands 1,000 in t5_a0; `buildings add` a sail `port` there (berths ≥ 200 a year); pin wage 1.0, jobless 0.2, fed 0.5 (famine week 11); test_east = Prairies; overseas only; cash 50 a head | months 1-6: 8.91, 9.15, 11.33, 8.96, 8.88, 9.94; total **57.17** (6%), none to test_west (net < 0); purse of test_east += 0.995 × carried savings; port buildings += fares × 0.5; money ledger holds |
 | `p4_cholera` | hands 400 (city) + farmhands 600 in a0, a1, a2; pin pressure 75 / 50 / 20; set `pop.cholera[t5_a0] = 13` at start; epidemics only | a0 deaths **5.97** over weeks 0-12; a1 active from week 3 (month 1 end), deaths **3.99** by week 16; a2 never active (`always`); a0 not reinfected |
 | `p4_city` | a1: hands 400 city, farmhands 600; pin `lodgAcc` = 0.3 × 200 × weeks × 12/52, places H 120, fed 1, cov 0, traffic 0; city + vital | slum **200** (hands 50%), κ 2.5, pressure **75.0**, no spark (≤ 80); hands D = 32 × 1.25 × 1.1 = **44.0‰** |
 

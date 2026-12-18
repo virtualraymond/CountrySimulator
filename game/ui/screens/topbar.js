@@ -15,6 +15,7 @@ import { money, pct, num, ok, MINUS, ARROW, kHeads } from '../kit/fmt.js';
 import { tone } from '../kit/tone.js';
 import { cashBand, spanText } from './money/budget.js';
 import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
+import { POP } from '../../core/pop/params.js';
 
 export const id = 'topbar';
 
@@ -23,7 +24,7 @@ export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 
 /** Mood by value (P5 politics.mood: −2 defiant .. 1 pleased) -> word + glyph (s.0 R9 "Mood"). */
 export const MOOD_WORDS = Object.freeze({ '-2': ['angry', '✕', 'neg'], '-1': ['unhappy', '✕', 'neg'], 0: ['neutral', '·', 'neutral'], 1: ['happy', '▲', 'pos'] });
 
-const FED_WARN = 0.9, FED_FAMINE = 0.8;     // UI s.2 Food: under 90% warn, under 80% (famine line) neg
+const FED_WARN = 0.9, FED_FAMINE = POP.FAM_IN;     // UI s.2 Food: under 90% warn, under the famine line (core/pop/params.js) neg
 
 const CSS = `
 .tb { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
@@ -170,8 +171,7 @@ export function topbarHtml(m) {
     food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))}${k === 'neg' ? ' famine' : k === 'warn' ? ' short' : ''}</span>`);
   }
   // Raymond 17 Dec: the famine number is the way in to the Famine tab (causes and relief per state), not a card
-  const hungry = ok(F.fed) && F.fed < FED_WARN;
-  small('population', hungry ? { tab: 'famine' } : null, art('ui-food', 'grain', 'food', 20), food, hungry ? 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)' : 'Fed in your worst state: opens Population');
+  small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
   if (m.works) r2.push(worksChip(m.works));

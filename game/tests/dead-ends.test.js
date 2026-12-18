@@ -45,10 +45,11 @@ test('famine card: acts on the card, numbers agree', () => {
   const N = names(T);
   const info = alertInfo({ kind: 'famine', state: 'ulsund', fed: 0.7 }, N);
   assert.ok(info.levers.some((l) => l.acts), 'acts lever');
+  assert.deepEqual([info.levers[0].screen, info.levers[0].args.tab], ['population', 'famine'], 'the first lever opens the Famine tab');
   assert.ok(!info.levers.some((l) => l.screen === 'market'), 'plain Market lever dropped');
   const html = barHtml(groupAlerts([{ kind: 'famine', state: 'ulsund', fed: 0.7, week: 1, index: 1, info }], { week: 1 }), { tables: T });
   assert.match(html, /data-order=/); assert.match(html, /data-build-direct=/);
-  assert.equal(famineText({ state: 'ulsund' }, N, { fed: 0.9, share: 0.93 }), 'Famine in Ulsund: fed 90% now; 93% of people still in famine, which lifts after 8 weeks above 90% fed');
+  assert.equal(famineText({ state: 'ulsund' }, N, { fed: 0.9, share: 0.93 }), 'Famine in Ulsund: fed 90% now; 93% of people still in famine, which lifts after 4 weeks above 75% fed');
   assert.match(famineText({ state: 'ulsund' }, N, { fed: 0.5, share: 0.6 }), /fed 50% now; 60% of people in famine/);
   assert.match(famineText({ state: 'ulsund', fed: 0.4 }, N, null), /fed 40%/);
 });

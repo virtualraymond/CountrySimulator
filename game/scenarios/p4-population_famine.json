@@ -1,5 +1,5 @@
 {
-  "about": "P4-pop s.5.3-5.4 famine: a0 farmhands fed 0.70, a1 farmhands fed 0.55 from week 0; vital only. Famine alert at week 7 (8 weeks below 0.80); a1 hits the -4% a year net cap every month. Base death 30 (Q8).",
+  "about": "P4-pop s.5.3-5.4 famine: a0 farmhands fed 0.70, a1 farmhands fed 0.55 from week 0; vital only. Famine alert for a1 at week 11 (12 weeks below 0.60); a0 at 0.70 is hungry, not in famine; a1 hits the -4% a year net cap every month. Base death 30 (Q8).",
   "map": "test5", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a0:farmhands": [370, 560, 70], "t5_a1:farmhands": [370, 560, 70] } },
@@ -10,9 +10,10 @@
     { "path": "pop.N[t5_a1]", "label": "N a1" }, { "path": "pop.flow.died[t5_a1]", "label": "died a1" }, { "path": "pop.famine[t5_a1][farmhands]", "label": "fam a1" } ],
     "reasons": { "kinds": ["pop"], "limit": 4 } },
   "expect": [
-    "alerts.famine == 0 at week 6",
-    "alerts.famine == 2 at week 7",
-    "pop.famine[t5_a0][farmhands] == 1 at week 7",
+    "alerts.famine == 0 at week 10",
+    "alerts.famine == 1 at week 11",
+    "pop.famine[t5_a1][farmhands] == 1 at week 11",
+    "pop.famine[t5_a0][farmhands] == 0",
     "abs(pop.flow.born[t5_a0] / 26.5533 - 1) <= 0.001",
     "abs(pop.flow.died[t5_a0] / 58.2852 - 1) <= 0.001",
     "abs(pop.N[t5_a0] / 968.2681 - 1) <= 0.0005",

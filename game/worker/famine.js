@@ -12,7 +12,7 @@
 //   short  = env.hhBuy.stapleShort[s] = Σ groups max(0, max(stapleQ+eatG, stapleNeed) − (stapleGot+eatG))   (goods a week, the core's own)
 //            (without hhBuy, e.g. a test that did not run a week: Σ heads × staple per head × (1 − foodFill))
 // Cause, in this order (first match wins; field names are the world's own):
-//   D lag      fed > 90% but the famine flag still stands (weeks above 90%: pop.famCnt).                         no order
+//   D lag      fed > 90% but the famine flag still stands (weeks above FAM_OUT: pop.famCnt).                         no order
 //   P afford   stapleOrd < 80% of stapleNeed while what was ordered was mostly filled (stapleGot ≥ 90% of stapleQ), and the price is
 //              not both dear (≥ 1.5× base) and short of supply (that is P2: supply, below).   -> works programme, cut the head tax
 //   B2 stores  households got < 95% of the staple (markets.hhFill) and the player's store order (nations.storeOrders) is ≥ a quarter of the gap -> store order to 0
@@ -41,6 +41,7 @@ import { isRegionEnd } from '../core/trade/traders.js';
 import { FISCAL, TAX } from '../core/fiscal/consts.js';
 import { buildPlan } from './build-plan.js';
 import { overlay } from './overlays.js';
+import { POP } from '../core/pop/params.js';
 
 export const FILL_ON_SALE = 0.95, FAMINE_SHARE = 0.05, FED_LOW = 0.8, FED_OK = 0.9, SIGNIF = 0.25;
 const pct = (x) => `${Math.round(100 * x)}%`;
@@ -169,9 +170,9 @@ export function famineTriage(env) {
       out.push({ ...base_, cause, code, text, notes, best: c[0] ?? null, also: c.slice(1, 3) });
     };
 
-    // ---- D: the 8-week lag
+    // ---- D: the lag before the flag lifts
     if (fed > FED_OK) {
-      fin('lag', 'D', `recovering: fed ${pct(fed)}, ${pct(share)} of people still flagged; the flag lifts after 8 weeks above 90% (${Math.min(8, weeksUp)} of 8 so far)`, []);
+      fin('lag', 'D', `recovering: fed ${pct(fed)}, ${pct(share)} of people still flagged; the flag lifts after ${POP.FAM_WEEKS_OUT} weeks above ${pct(POP.FAM_OUT)} (${Math.min(POP.FAM_WEEKS_OUT, weeksUp)} of ${POP.FAM_WEEKS_OUT} so far)`, []);
       continue;
     }
     // ---- P: can't afford (the households ordered well under their need and got what they ordered)

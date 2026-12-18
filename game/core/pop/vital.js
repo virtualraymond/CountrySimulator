@@ -43,8 +43,8 @@ export function fI(r) {
 }
 
 /**
- * famineWeek(ctx): weekly counters per group with people (s.5.4) and the month fed sum. Not in famine: fed < 0.80 ->
- * cnt + 1, else 0; 8 -> famine on (alert famine, reason). In famine: fed > 0.90 -> cnt + 1, else 0; 8 -> famine off.
+ * famineWeek(ctx): weekly counters per group with people (s.5.4) and the month fed sum. Not in famine: fed < FAM_IN ->
+ * cnt + 1, else 0; FAM_WEEKS -> famine on (alert famine, reason). In famine: fed > FAM_OUT -> cnt + 1, else 0; FAM_WEEKS_OUT -> famine off.
  */
 export function famineWeek(ctx) {
   const { world, tables } = ctx;
@@ -61,7 +61,7 @@ export function famineWeek(ctx) {
         if (Pp.famCnt[g] >= POP.FAM_WEEKS) { Pp.famine[g] = 1; Pp.famCnt[g] = 0; note(ctx, s, p, 'famine', fw); }
       } else {
         Pp.famCnt[g] = fw > POP.FAM_OUT ? Pp.famCnt[g] + 1 : 0;
-        if (Pp.famCnt[g] >= POP.FAM_WEEKS) { Pp.famine[g] = 0; Pp.famCnt[g] = 0; note(ctx, s, p, 'fed', fw); }
+        if (Pp.famCnt[g] >= POP.FAM_WEEKS_OUT) { Pp.famine[g] = 0; Pp.famCnt[g] = 0; note(ctx, s, p, 'fed', fw); }
       }
     }
   }
@@ -72,7 +72,7 @@ function note(ctx, s, p, act, fw) {
   const sid = tables.states.rows[s].id, pid = meta(tables).ids[p];
   const g = s * world.pop.nP + p, weeks = world.pop.weeksAcc + 1;
   ctx.reason({ kind: 'pop', actor: { type: 'state', id: sid }, act, target: { type: 'profession', id: pid }, amount: fw,
-    because: [{ factor: 'fed_avg', value: world.pop.fedSum[g] / weeks }, { factor: 'weeks', value: POP.FAM_WEEKS }] });
+    because: [{ factor: 'fed_avg', value: world.pop.fedSum[g] / weeks }, { factor: 'weeks', value: act === 'fed' ? POP.FAM_WEEKS_OUT : POP.FAM_WEEKS }] });
   // night 3: groups of under 10 people (Gentry of 0.7 people in Joryorvale) swing between fed 0 and 1 week to week and raised
   // red famine alerts; the famine state and reason record stay, only the alert needs 10 people or more
   if (act === 'famine' && groupN(world, g) >= 0.01) ctx.alert({ kind: 'famine', state: sid, profession: pid, fed: fw });

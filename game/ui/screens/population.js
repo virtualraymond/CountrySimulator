@@ -13,6 +13,7 @@ import { num, pct, kHeads, qtyText } from '../kit/fmt.js';
 import { bestActHtml, leverTitle } from '../kit/acts.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { treemap } from '../kit/treemap.js';
+import { POP } from '../../core/pop/params.js';
 
 /** Sort keys of the states table. */
 export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.people, fed: (r) => r.fed, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot,
@@ -21,9 +22,9 @@ export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.peo
 
 export const id = 'population';
 
-/** Famine rule (P9 T17): fed < 0.8 for 8 weeks. */
-export const FAMINE_FED = 0.8;
-export const FAMINE_WEEKS = 8;
+/** Famine rule (core/pop/params.js): fed under FAM_IN for FAM_WEEKS. */
+export const FAMINE_FED = POP.FAM_IN;
+export const FAMINE_WEEKS = POP.FAM_WEEKS;
 
 /** createFamineWatch() -> { week, streak: number[] } (weeks in a row each state has been under FAMINE_FED). */
 export const createFamineWatch = () => ({ week: null, streak: [] });
@@ -64,9 +65,9 @@ export function famineOf(watch, s) {
 export function fedCell(v, f, explain) {
   if (!Number.isFinite(v)) return notYet();
   const val = value(v, 'pct', { icon: null, explain });
-  if (f.famine && f.share > 0) return `${val}<span class="pp-fm">${chip('neg', `famine · ${pct(f.share)} of people`, { icon: 'warning', title: 'famine: groups that had under 80% of their food for 8 weeks; it ends after 8 weeks over 90%' })}</span>`;
-  if (f.famine) return `${val}<span class="pp-fm">${chip('neg', `famine ${f.weeks} wk`, { icon: 'warning', title: `famine: ${f.weeks} weeks under 80% fed` })}</span>`;
-  if (f.weeks > 0) return `${val}<span class="pp-fm">${chip('warn', `famine watch ${f.weeks}/${FAMINE_WEEKS}`, { icon: 'timer', title: `famine watch: ${f.weeks} of ${FAMINE_WEEKS} weeks under 80% fed` })}</span>`;
+  if (f.famine && f.share > 0) return `${val}<span class="pp-fm">${chip('neg', `famine · ${pct(f.share)} of people`, { icon: 'warning', title: `famine: groups that had under ${pct(POP.FAM_IN)} of their food for ${FAMINE_WEEKS} weeks; it ends after ${POP.FAM_WEEKS_OUT} weeks over ${pct(POP.FAM_OUT)}` })}</span>`;
+  if (f.famine) return `${val}<span class="pp-fm">${chip('neg', `famine ${f.weeks} wk`, { icon: 'warning', title: `famine: ${f.weeks} weeks under ${pct(POP.FAM_IN)} fed` })}</span>`;
+  if (f.weeks > 0) return `${val}<span class="pp-fm">${chip('warn', `famine watch ${f.weeks}/${FAMINE_WEEKS}`, { icon: 'timer', title: `famine watch: ${f.weeks} of ${FAMINE_WEEKS} weeks under ${pct(POP.FAM_IN)} fed` })}</span>`;
   return val;
 }
 
@@ -235,7 +236,7 @@ export function populationHtml(model, open = new Set(), sort = null) {
       + `<td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td></tr>${profRow(r, isOpen, model)}`;
   }).join('');
   const anyFamine = model.rows.some((r) => r.famine.famine);
-  const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under 80% of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}. <button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('grain')}Open the Famine tab</button></p>` : '';
+  const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under ${pct(POP.FAM_IN)} of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}. <button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('grain')}Open the Famine tab</button></p>` : '';
   const nFam = model.rows.filter((r) => r.famine.famine).length;
   const tot = model.rows.reduce((a, r) => a + (Number.isFinite(r.people) ? r.people : 0), 0);
   const decisions = `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
@@ -295,7 +296,7 @@ const sortedTriage = (triage) => [...triage].sort((a, b) => (b.hungry || 0) - (a
 export function famineHeader(triage) {
   const nFam = famineCount(triage), hungry = triage.reduce((a, x) => a + (x.hungry || 0), 0), short = triage.reduce((a, x) => a + (x.short || 0), 0), good = triage[0]?.goodName ?? 'Grain';
   const tile = (ic, tone, label, v, title) => `<div class="fam-tile tn ${tone}" title="${esc(title)}">${icon(ic)}<span class="fam-tl">${esc(label)}</span><b class="num">${v}</b></div>`;
-  return `<div class="fam-tiles">${tile('warning', 'tn-neg', 'Hungry states', `${nFam}`, `states under 80% fed or with people in famine; ${triage.filter((x) => x.share >= FAMINE_SHARE_MIN).length} of them in famine (8 weeks or more under 80% fed)`)
+  return `<div class="fam-tiles">${tile('warning', 'tn-neg', 'Hungry states', `${nFam}`, `states under 80% fed or with people in famine; ${triage.filter((x) => x.share >= FAMINE_SHARE_MIN).length} of them in famine (${FAMINE_WEEKS} weeks or more under ${pct(POP.FAM_IN)} fed)`)
     + tile('people', 'tn-neg', 'Hungry', `${esc(kHeads(hungry))} people`, 'people who get less food than they need, in every listed state')
     + tile('basket', 'tn-warn', 'Short', `${esc(qtyText(short))} ${esc(good)} a week`, `${good} a week the hungry still need, over all listed states: units of ${good} per week, the unit the markets and orders use`)}</div>`;
 }

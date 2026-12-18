@@ -294,11 +294,11 @@ test('night 3: a rival\'s event card note names the rival; the player\'s reads "
 test('night 3: the famine mark follows core\'s famine state, not a count of weeks the screen was open', async () => {
   const { coreFamine, fedCell } = await import('../ui/screens/population.js');
   const A = { famineS: [0.6, 0, 0], famCntS: [0, 5, 0] };
-  assert.deepEqual(coreFamine(A, 0), { weeks: 8, famine: true, share: 0.6 });
+  assert.deepEqual(coreFamine(A, 0), { weeks: 12, famine: true, share: 0.6 });
   assert.deepEqual(coreFamine(A, 1), { weeks: 5, famine: false, share: 0 });
   assert.equal(coreFamine({}, 0), null);
   assert.match(fedCell(0.37, coreFamine(A, 0)), /famine · 60% of people/);
-  assert.match(fedCell(0.7, coreFamine(A, 1)), /famine watch 5\/8/);
+  assert.match(fedCell(0.7, coreFamine(A, 1)), /famine watch 5\/12/);
   assert.doesNotMatch(fedCell(0.99, coreFamine(A, 2)), /famine/);
 });
 

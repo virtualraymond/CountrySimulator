@@ -479,7 +479,7 @@ function reserved(arrays, sim) {
   }
   // night 3 (bible s.13 famine status): core's own famine state (pop/vital.js famineWeek, per state x profession), so the
   // screen does not keep a second count: famineS = share of the state's people in groups in famine; famCntS = the longest
-  // run (weeks under 80% fed) of a group not yet in famine
+  // run (weeks under the famine line, POP.FAM_IN) of a group not yet in famine
   if (P?.famine && P?.famCnt && w.households?.heads?.length === P.famine.length) {
     const hh = w.households.heads, nPp = hh.length / nS, fs = f64(nS), fc = f64(nS);
     for (let s = 0; s < nS; s++) {

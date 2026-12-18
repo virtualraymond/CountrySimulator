@@ -98,7 +98,7 @@ test('empty state: No famine plus the three lowest fed with their watch weeks', 
   assert.match(html, /No famine\. States closest to it:/);
   assert.equal((html.match(/<li>/g) ?? []).length, 3);
   assert.ok(html.indexOf('Xb') < html.indexOf('Xc') && !html.includes('Xa'));
-  assert.match(html, /famine watch 3 of 8 weeks/);
+  assert.match(html, /famine watch 3 of 12 weeks/);
 });
 
 test('Overview: the relief row points to the Famine tab and has no nation-wide ban; the banner opens the tab', () => {

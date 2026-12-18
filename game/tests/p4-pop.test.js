@@ -84,17 +84,17 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   assert.equal(w.pop.dRate[g('t5_b3', 'fa')], 9);
 });
 
-test('famine: 8 weeks below 0.80 -> on (alert, reason); 8 weeks above 0.90 -> off (s.5.4)', () => {
+test('famine: 12 weeks below 0.60 -> on (alert, reason); 4 weeks above 0.75 -> off (s.5.4)', () => {
   const sim = fresh({ 't5_a0:hands': [0, 100, 0] });
   const w = sim.world, ctx = ctxOf(sim), G = g('t5_a0', 'ha');
-  w.pop.pin = { fed: { '*': 0.79 } };
-  for (let i = 0; i < 7; i++) famineWeek(ctx);
+  w.pop.pin = { fed: { '*': 0.59 } };
+  for (let i = 0; i < 11; i++) famineWeek(ctx);
   assert.equal(w.pop.famine[G], 0);
   famineWeek(ctx);
   assert.equal(w.pop.famine[G], 1);
   assert.equal(ctx.alerts.filter((a) => a.kind === 'famine').length, 1);
-  w.pop.pin = { fed: { '*': 0.95 } };
-  for (let i = 0; i < 7; i++) famineWeek(ctx);
+  w.pop.pin = { fed: { '*': 0.76 } };
+  for (let i = 0; i < 3; i++) famineWeek(ctx);
   assert.equal(w.pop.famine[G], 1);
   famineWeek(ctx);
   assert.equal(w.pop.famine[G], 0);
