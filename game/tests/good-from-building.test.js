@@ -64,3 +64,18 @@ test('the good page opened at a state shows that state\'s price, its made and us
   const plain = good.goodHtml(good.goodModel(store, tables, store.me, g), { tab: 'mine' }, {});
   assert.ok(!plain.includes('gd-here-sec'), 'opened from the Market there is no state section');
 });
+
+test('the Throughput label is the staffed run times the input factor, the value its breakdown (buse) shows', () => {
+  const A = store.snap.arrays;
+  assert.equal(A.bInFactor?.length, A.bRun.length, 'the snapshot carries each building\'s input factor');
+  const sites = siteModel(store, tables, store.me).filter((s) => processOf(store, tables, s.i));
+  assert.ok(sites.length > 0);
+  for (const s of sites) assert.equal(processOf(store, tables, s.i).throughput, A.bRun[s.i] * A.bInFactor[s.i]);
+  // a short input shows in the label: halve one building's input factor in a copy of the snapshot
+  const s = sites[0], keep = A.bInFactor[s.i];
+  A.bInFactor[s.i] = 0.5;
+  try {
+    assert.equal(processOf(store, tables, s.i).throughput, A.bRun[s.i] * 0.5);
+    assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), /Throughput <b>[^<]*50%/);
+  } finally { A.bInFactor[s.i] = keep; }
+});

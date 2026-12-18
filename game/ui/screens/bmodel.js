@@ -171,7 +171,7 @@ export function processOf(store, tables, i) {
   const rev = A.bRevenue?.[i], inp = A.bInputs?.[i], wages = A.bWages?.[i] ?? 0, upkeep = A.bUpkeep?.[i] ?? 0;
   const inputs = side(m.inputs, inp), outputs = side(m.outputs, rev);
   const profit = (ok(rev) ? rev : 0) - (ok(inp) ? inp : 0) - wages - upkeep;
-  return { method: m.id, inputs, outputs, wages, upkeep, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: run, cap };
+  return { method: m.id, inputs, outputs, wages, upkeep, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: run * (ok(A.bInFactor?.[i]) ? A.bInFactor[i] : 1), cap };   // staffed run x input factor, the value of the buse breakdown
 }
 
 /** siteModel(store, tables, me, { state, owner }) -> [site] (see the header). */
