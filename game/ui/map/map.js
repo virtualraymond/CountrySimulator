@@ -142,6 +142,13 @@ export function pricesHeader(reply, { goodName = null } = {}) {
   return bits.join(' ');
 }
 
+/** legWhat(reply, l) -> hover text of a leg line (Freight, Railways, Freight bottlenecks). */
+function legWhat(reply, l) {
+  if (reply.id === 'railways') return `rail level ${l.rail}, ${num(l.used)} carried by rail`;
+  if (reply.id === 'bottlenecks') return `${(l.modes ?? []).join(', ')} full: ${num(l.used)} a week sent by road instead; build ${l.modes?.includes('rail') ? 'more railway levels' : 'a railway'}`;
+  return `${num(l.used)} carried${l.modes?.length ? ` (${l.modes.join(', ')})` : ''}`;
+}
+
 /** stateLabel(st, reply, { zoom, name }) -> HTML of the small label inside a state cell. Pure. */
 export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
   const sty = cellStyle(st);
@@ -161,7 +168,8 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
         ? `<span class="v">${esc(money(st.v))} <b>${arrow}</b>${flat ? '±0' : `${p > 0 ? '+' : MINUS}${esc(shown)}`}</span>`
         : `<span class="v"><b>${arrow}</b> ${esc(st.band)}</span>`;
     }
-  } else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
+  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('barred-gate', { size: 11 })}${esc(num(st.v, 0))} ${esc(st.label ?? '')}</span>`;
+  else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'room' && st && st.band !== 'none') {
     const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:none': DASH }[st.band] ?? '';
     const lv = `${num(st.levels ?? 0, 0)}${ok(st.cap) ? `/${num(st.cap, 0)}` : ''}`;
@@ -298,7 +306,7 @@ function drawMap() {
   }).join('');
   let lines = '';
   const extra = [];
-  if (reply?.legs && (reply.id === 'freight' || reply.id === 'railways')) {
+  if (reply?.legs && (reply.id === 'freight' || reply.id === 'railways' || reply.id === 'bottlenecks')) {
     const top = Math.max(1e-9, ...reply.legs.map((l) => (reply.id === 'railways' ? l.rail : l.used) || 0));
     for (const l of reply.legs) {
       const seg = legLine(lay, l.from, l.to);
@@ -306,8 +314,8 @@ function drawMap() {
       const v = reply.id === 'railways' ? l.rail : l.used;
       const w = 1 + 6 * (v > 0 ? v / top : 0);
       const dash = reply.id === 'freight' && !l.modes?.includes('rail') ? ' stroke-dasharray="6 4"' : '';
-      const what = reply.id === 'railways' ? `rail level ${l.rail}, ${num(l.used)} carried by rail` : `${num(l.used)} carried${l.modes?.length ? ` (${l.modes.join(', ')})` : ''}`;
-      lines += `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="${l.closed ? 'var(--neg)' : 'var(--gold)'}" stroke-width="${w.toFixed(1)}" stroke-linecap="round" opacity=".85"${dash}><title>${esc(`${nm[l.from] ?? ''} – ${nm[l.to] ?? ''}: ${what}${l.closed ? ' · closed' : ''}`)}</title></line>`;
+      const what = legWhat(reply, l);
+      lines += `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="${l.closed ? 'var(--neg)' : reply.id === 'bottlenecks' ? 'var(--warn)' : 'var(--gold)'}" stroke-width="${w.toFixed(1)}" stroke-linecap="round" opacity=".85"${dash}><title>${esc(`${nm[l.from] ?? ''} – ${nm[l.to] ?? ''}: ${what}${l.closed ? ' · closed' : ''}`)}</title></line>`;
       if (l.closed) extra.push(`<span class="mp-ar" style="left:${at((seg.x1 + seg.x2) / 2, W)};top:${at((seg.y1 + seg.y2) / 2, H)}">${icon('barred-gate', { size: 13, label: 'closed' })}</span>`);
     }
   }
@@ -563,14 +571,14 @@ function draw3d() {
   }
   g3.shapes = [];
   const titleOf = (t) => `<title>${esc(t)}</title>`;
-  if (reply?.legs && (reply.id === 'freight' || reply.id === 'railways')) {
+  if (reply?.legs && (reply.id === 'freight' || reply.id === 'railways' || reply.id === 'bottlenecks')) {
     const top = Math.max(1e-9, ...reply.legs.map((l) => (reply.id === 'railways' ? l.rail : l.used) || 0));
     for (const l of reply.legs) {
       const a = seat(l.from), b = seat(l.to);
       if (!a || !b) continue;
       const v = reply.id === 'railways' ? l.rail : l.used;
-      const what = reply.id === 'railways' ? `rail level ${l.rail}, ${num(l.used)} carried by rail` : `${num(l.used)} carried${l.modes?.length ? ` (${l.modes.join(', ')})` : ''}`;
-      g3.shapes.push({ kind: 'line', a, b, w: 1 + 6 * (v > 0 ? v / top : 0), stroke: l.closed ? 'var(--neg)' : 'var(--gold)',
+      const what = legWhat(reply, l);
+      g3.shapes.push({ kind: 'line', a, b, w: 1 + 6 * (v > 0 ? v / top : 0), stroke: l.closed ? 'var(--neg)' : reply.id === 'bottlenecks' ? 'var(--warn)' : 'var(--gold)',
         dash: reply.id === 'freight' && !l.modes?.includes('rail'), title: titleOf(`${nm[l.from] ?? ''} – ${nm[l.to] ?? ''}: ${what}${l.closed ? ' · closed' : ''}`) });
       if (l.closed) g3.labels.push({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, dy: 0, html: `<span class="mp-ar">${icon('barred-gate', { size: 13, label: 'closed' })}</span>` });
     }

@@ -8,7 +8,7 @@
 
 import { fxRate } from '../core/trade/tariffs.js';
 import { listServices } from '../core/state.js';
-import { MODE, MODE_IDS } from '../core/trade/legs.js';
+import { MODE, MODE_IDS, HELD } from '../core/trade/legs.js';
 import { railNet } from '../core/trade/rail.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { PHASE_IDS } from '../core/finance/banks.js';
@@ -24,7 +24,7 @@ import { investorView } from './build-plan.js';
 const LIST = [
   ['political', 'nation', 'Political', null], ['relations', 'nation', 'Relations', null], ['orbits', 'nation', 'Power Blocs', null],
   ['terrain', 'land', 'Terrain', null], ['resources', 'land', 'Resources', null], ['weather', 'land', 'Weather and harvest', null],
-  ['prices', 'market', 'Prices', null], ['freight', 'market', 'Freight', null], ['shortages', 'market', 'Shortages', null], ['flows', 'market', 'Flows', null],
+  ['prices', 'market', 'Prices', null], ['freight', 'market', 'Freight', null], ['bottlenecks', 'market', 'Freight bottlenecks', null], ['shortages', 'market', 'Shortages', null], ['flows', 'market', 'Flows', null],
   ['confidence', 'money', 'Confidence', null], ['foreign', 'money', 'Foreign capital', null],
   ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['room', 'economy', 'Room and return', null], ['railways', 'economy', 'Railways', null],
   ['living', 'people', 'Standard of Living', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Unemployment', null],
@@ -166,6 +166,50 @@ function freight(env, args) {
   return { id: 'freight', group: 'market', service: want, compare: `${svc[k].name ?? want} price in each state (light = cheap, dark = dear)`,
     legend: [{ band: 'depth:0', word: 'cheapest', icon: 'coin' }, { band: 'depth:4', word: 'dearest', icon: 'coin' },
       { band: 'below_cost', word: 'running below cost', icon: 'warning' }], states, legs };
+}
+
+/** What to build for each kind of freight turned away (legs.HELD slots): [service word, building type]. */
+const HELD_KIND = ['haulage', 'railfreight', 'shipping', 'port'];
+const HELD_FIX = [['haulage short', 'wagonyard'], ['rail freight short', 'railway'], ['shipping short', 'port'], ['port full', 'port']];
+
+/**
+ * bottlenecks(env): goods freight turned away per state, average a week (world.legs.held: haulage, rail freight or
+ * shipping sold short in the state, or orders over a full port), shaded by amount; legs whose river, canal or rail
+ * capacity overflowed to road (world.legs.over). Each state's note names the shortfall and what to build.
+ */
+function bottlenecks(env) {
+  const { sim } = env, w = sim.world, t = sim.tables, nS = w.dims.nStates, L = w.legs;
+  const held = L?.held, N = HELD.N;
+  const bName = (id) => t.buildings?.rows?.[t.buildings.index?.get(id)]?.name ?? id;
+  const tot = new Float64Array(nS);
+  if (held) for (let s = 0; s < nS; s++) for (let k = 0; k < N; k++) tot[s] += held[s * N + k];
+  const top = Math.max(0, ...tot);
+  const states = [];
+  for (let s = 0; s < nS; s++) {
+    const v = tot[s];
+    if (!(v >= 0.05)) { states.push({ v: 0, band: 'none', label: '', mark: null, note: 'no goods turned away' }); continue; }
+    const parts = [];
+    for (let k = 0; k < N; k++) {
+      const q = held[s * N + k];
+      if (q >= 0.05) parts.push({ kind: HELD_KIND[k], word: HELD_FIX[k][0], q, fix: HELD_FIX[k][1] });
+    }
+    parts.sort((a, b) => b.q - a.q);
+    const note = parts.map((p) => `${p.word}: ${p.q.toFixed(1)} goods a week held back, build ${bName(p.fix)}`).join('; ');
+    states.push({ v, band: `depth:${Math.min(4, Math.floor((top > 0 ? v / top : 0) * 4.999))}`, label: parts[0].word, mark: null, note, parts });
+  }
+  const legs = [];
+  if (L?.over) {
+    const NM = MODE_IDS.length, rows = t.legs?.rows ?? [];
+    rows.forEach((r, l) => {
+      let over = 0; const modes = [];
+      for (const m of [MODE.RIVER, MODE.CANAL, MODE.RAIL]) { const o = L.over[l * NM + m]; if (o > 0) { over += o; modes.push(MODE_IDS[m]); } }
+      if (over > 0) legs.push({ i: l, from: t.states.index.get(r.from), to: t.states.index.get(r.to), used: over, modes, closed: L.closed[l] });
+    });
+  }
+  return { id: 'bottlenecks', group: 'market', compare: 'Goods freight turned away (a week, recent average): darker = more held back',
+    legend: [{ band: 'depth:0', word: 'a little held back', icon: 'wagon' }, { band: 'depth:4', word: 'most held back', icon: 'warning' },
+      { band: 'none', word: 'none turned away', icon: '—' }, { band: 'over', word: 'line: river, canal or rail full, rest sent by road', icon: 'rail' }],
+    states, legs, note: states.some((x) => x.v > 0) ? null : 'No goods turned away for lack of freight.' };
 }
 
 function shortages(env) {
@@ -556,7 +600,7 @@ function health(env) {
     explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
 }
 
-const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
+const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, bottlenecks, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
 
 /** overlay(env, id, args) -> overlay data (s.9); a phase not built yet -> { locked: true, phase }. */
 export function overlay(env, id, args = {}) {

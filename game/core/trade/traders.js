@@ -1484,12 +1484,14 @@ export function dispatch(ctx) {
   const { shippedOut, shippedIn } = world.flows;
   const sp = spent(ctx), graph = legGraph(tables);
   const routes = world.trade.routes;
+  const heldWk = world.legs ? legs.heldArrays(world).heldWk : null;
   for (let ri = 0; ri < routes.length; ri++) {
     const r = routes[ri];
     const basis = basisOf(r);
     if (!(basis > 0)) continue;
     let minFill = 1;
     minFill = minOf(r.fill, minFill); minFill = minOf(r.fillRoad, minFill); minFill = minOf(r.fillRail2, minFill);
+    if (minFill < 1) noteHeld(world, tables, graph, r, basis * (1 - minFill), heldWk);
     r.carry = null;                                          // no carry cap (17 Dec 2026); clears one from an old save
     if (!(minFill > 0)) continue;
     const g = r.good, n = r.nation;
@@ -1546,6 +1548,34 @@ export function dispatch(ctx) {
     world.trade.lots.push({ route: r.key, nation: n, good: g, src: r.src, dst: r.dst, qty: q,
       arrive: world.week + weeks, unitCost: r.costUnit });
   }
+  if (heldWk) legs.foldHeld(world);
+}
+
+/**
+ * noteHeld(world, tables, graph, r, amount, wk): goods route r could not ship this week for want of freight, charged to
+ * its worst-filled step: wk[state selling that step's freight x HELD.N + service] += amount (legs.HELD). Reporting only.
+ */
+function noteHeld(world, tables, graph, r, amount, wk) {
+  if (!wk || !(amount > 0)) return;
+  const nL = r.legs.length, H = legs.HELD;
+  let best = Infinity, s = -1, k = -1;
+  const f1 = r.fill;
+  if (f1) for (let i = 0; i < f1.length; i++) {
+    if (!(f1[i] < best)) continue;
+    if (i >= nL) { if (r.sea) { best = f1[i]; s = r.sea.port; k = H.shipping; } continue; }
+    const m = legModeOf(r, i);
+    best = f1[i]; k = H[MODE_SERVICE[m]] ?? H.haulage;
+    s = m === MODE.RAIL ? (sellersOf(world, tables, graph, r, i, m)[0]?.[0] ?? legStart(graph, r, i)) : legStart(graph, r, i);
+  }
+  const fr = r.fillRoad;
+  if (fr) for (let i = 0; i < fr.length && i < nL; i++) if (fr[i] < best) { best = fr[i]; s = legStart(graph, r, i); k = H.haulage; }
+  const f2 = r.fillRail2;
+  if (f2) for (let i = 0; i < f2.length && i < nL; i++) {
+    if (!(f2[i] < best)) continue;
+    const sl = sellersOf(world, tables, graph, r, i, MODE.RAIL);
+    best = f2[i]; s = sl[1]?.[0] ?? legStart(graph, r, i); k = H.railfreight;
+  }
+  if (s >= 0 && k >= 0) wk[s * H.N + k] += amount;
 }
 
 /** minOf(a, m) -> the smallest of m and a's entries (a may be missing). (Phase 10, speed: an index loop, no iterator) */

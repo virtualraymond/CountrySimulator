@@ -15,7 +15,7 @@ const LIST = [
   ['orbits', 'nation', 'Power Blocs', 'crown', null],
   ['terrain', 'land', 'Terrain', 'terrain', null], ['resources', 'land', 'Resources', 'g-raw', null],
   ['weather', 'land', 'Weather and harvest', 'grain', null],
-  ['prices', 'market', 'Prices', 'scales', null], ['freight', 'market', 'Freight', 'wagon', null],
+  ['prices', 'market', 'Prices', 'scales', null], ['freight', 'market', 'Freight', 'wagon', null], ['bottlenecks', 'market', 'Freight bottlenecks', 'barred-gate', null],
   ['shortages', 'market', 'Shortages', 'lid', null], ['flows', 'market', 'Flows', 'trade', null],
   ['confidence', 'money', 'Confidence', 'gauge', null], ['foreign', 'money', 'Foreign capital', 'coin', null],
   ['output', 'economy', 'Output', 'gdp', null], ['industry', 'economy', 'Industry', 'building', null], ['room', 'economy', 'Room and return', 'crane', null],

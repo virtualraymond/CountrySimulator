@@ -152,6 +152,28 @@ export const SEA_WEEKS_PER_HOP = 1;
 /** A built mountain pass (world.md s.1; specs/P8-map-start.md s.8.1): road 2.5, rail 3.5. Before it: the row's road
  *  factor (4.0) and no rail (issue D1). */
 export const PASS_BUILT = Object.freeze({ road: 2.5, rail: 3.5 });
+/**
+ * Goods freight turned away, per state (17 Dec 2026, for the Freight bottlenecks map mode). world.legs.heldWk (this
+ * week) and world.legs.held (running average, HELD_EMA a week), Float64Array(nStates x HELD.N), goods units a week:
+ * haulage / railfreight / shipping = goods held back because the state sold too little of that freight service
+ * (traders.dispatch, by the worst-filled step of each route, the state selling it); port = orders cut at a full port
+ * (allocateCapacity). world.legs.over (nLegs x modes): requests over a river / canal / rail leg's capacity, sent by
+ * road. Read-only reporting: nothing in the simulation reads these arrays. Made on first use (old saves).
+ */
+export const HELD = Object.freeze({ haulage: 0, railfreight: 1, shipping: 2, port: 3, N: 4 });
+export const HELD_EMA = 0.25;
+export function heldArrays(world) {
+  const L = world.legs, n = world.dims.nStates * HELD.N;
+  if (!L.heldWk || L.heldWk.length !== n) L.heldWk = new Float64Array(n);
+  if (!L.held || L.held.length !== n) L.held = new Float64Array(n);
+  return L;
+}
+/** foldHeld(world): this week's goods turned away into the running average (traders.dispatch, end of the week's freight). */
+export function foldHeld(world) {
+  const L = heldArrays(world), a = L.held, w = L.heldWk;
+  for (let i = 0; i < a.length; i++) a[i] += HELD_EMA * (w[i] - a[i]);
+}
+
 /** Building type that makes shipping and sets coast capacity (40 goods a week per level). */
 export const PORT_TYPE = 'port';
 /** Weekly coast (port handling) capacity per port level. */
@@ -644,6 +666,9 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   const L = world.legs, G = legGraph(tables), nS = world.dims.nStates;
   const P = ports(world, tables);
   L.used.fill(0); L.portUsed.fill(0);
+  const H = heldArrays(world).heldWk;   // goods turned away this week (reporting only)
+  H.fill(0);
+  if (!L.over || L.over.length !== L.used.length) L.over = new Float64Array(L.used.length);
   const say = typeof reason === 'function' ? reason : () => {};
   // 1. closed legs (P10 speed-cold: skipped when no leg is closed; it changes nothing then)
   if (L.closed.some((x) => x)) for (const r of routes) {
@@ -666,7 +691,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   for (let p = 0; p < nS; p++) {
     const cap = portCapacity(P.levels[p]), req = portReq[p];
     const full = req > cap ? 1 : 0;
-    if (full) portShare[p] = cap / req;
+    if (full) { portShare[p] = cap / req; H[p * HELD.N + HELD.port] = req - cap; }
     if (full !== L.portFull[p]) {
       L.portFull[p] = full;
       say({ kind: 'freight', actor: { type: 'state', id: tables.states.rows[p].id }, act: full ? 'full' : 'free',
@@ -702,6 +727,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
       const cap = legCapacity(world, tables, l, m);
       const full = q > cap ? 1 : 0;
       if (full) share[i] = cap / q;
+      L.over[i] = full ? q - cap : 0;
       if (full !== L.full[i]) {
         L.full[i] = full;
         say({ kind: 'freight', actor: { type: 'leg', id: G.ids[l] }, act: full ? 'full' : 'free',
