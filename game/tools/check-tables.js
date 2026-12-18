@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Convert the design tables, load the JSON with data/load.js, run the table checker and write tables/CHECK-REPORT.md.
 //
-//   node tools/check-tables.js [--no-convert] [--no-report]
+//   node tools/check-tables.js [--convert] [--no-report]
+//   --convert rewrites data/tables and data/aurelith from lon/design/tables first. The design tables are behind
+//   the JSON (methods, techs, laws, the map have moved on), so never pass it unless you mean to replace the data.
 //
 // Exit code 1 when the checker finds errors (so a build step can stop on it); the report is written either way.
 
@@ -87,7 +89,7 @@ export function renderReport({ errors, warnings, problems, counts, hash, date, m
 }
 
 async function main(argv) {
-  const convert = !argv.includes('--no-convert');
+  const convert = argv.includes('--convert');
   const report = !argv.includes('--no-report');
   let problems = [], mapEdits = [];
   if (convert) {
