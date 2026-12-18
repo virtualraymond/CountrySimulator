@@ -106,7 +106,7 @@ export function v3Figures(site, avg) {
 const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 
 /** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages, upkeep) on the left, an arrow, outputs on
- *  the right, each a good icon, its amount a week and its £ for the whole building, then a price mark (V3's price icon: hover or
+ *  the right, each a good icon, its amount a week and its £ for the whole building, then its price against base as a signed % (as V3 shows it; hover or
  *  click explains the price); per-level amounts are in each row's hover. The weekly balance in the title, throughput at the foot. */
 export function processHtml(store, tables, site, proc) {
   if (!proc) return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Process</h3><p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
@@ -119,7 +119,7 @@ export function processHtml(store, tables, site, proc) {
     // amount and £ open the good at this building's state; the price mark keeps its hover and pinned "why this price"
     const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="${esc(tip)}"`;
     const d = ok(g.price) && ok(g.base) && g.base > 0 ? g.price / g.base - 1 : null;
-    const mark = tone ? `<span class="bp-pm px-${tone}" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d))} against base. Click to see why.`)}">${tone === 'normal' ? '·' : d > 0 ? ARROW.up : ARROW.down}</span>` : '';
+    const mark = tone ? `<span class="bp-pm px-${tone}" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d))} against base. Click to see why.`)}">${d != null ? signPct(d) : '·'}</span>` : '';
     return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span><span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${esc(money(x.value))}</span>${mark}</div>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
