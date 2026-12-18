@@ -176,7 +176,10 @@ test('T3: state view: opens on the last tab used; default state = capital; every
     for (const t of stateV.TABS) clean(`state ${s} ${t.id}`, stateV.tabHtml(t.id, store, tables, m, d, 'grain'));
     const acts = stateV.marketActionsHtml(store, tables, m, 'grain');
     clean(`state ${s} actions`, acts);
-    if (m.own) { assert.match(acts, /data-act="guarantee"/); assert.match(acts, /data-act="ban"/); assert.match(acts, /data-act="store"/); }
+    if (m.own) { assert.match(acts, /data-act="guarantee"/); assert.match(acts, /data-act="ban"/); assert.match(acts, /data-act="store"/);
+      // the panel acts on a dear good: build its maker in this state (direct-build handler queues it or says why not)
+      const withMaker = { ...tables, methods: { rows: [{ building: 'farm', start: true, outputs: [{ good: 'grain', qty: 1 }] }] } };
+      assert.match(stateV.marketActionsHtml(store, withMaker, m, 'grain'), new RegExp(`data-build-direct="\\{&quot;type&quot;:&quot;farm&quot;,&quot;state&quot;:&quot;${m.sid}&quot;\\}"`)); }
     else {
       assert.doesNotMatch(acts, /data-act=/, 'foreign state: read-only');
       assert.match(stateV.tabHtml('overview', store, tables, m, d), /Diplomacy with/);

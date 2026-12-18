@@ -11,6 +11,8 @@
 
 import { buildingCatalogue } from './market.js';
 import { buildingIcon } from './goodcard.js';
+import { stapleBuilding } from '../kit/acts.js';
+import { directArgs } from '../kit/directbuild.js';
 import { orderLabel } from '../orders.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
@@ -248,11 +250,13 @@ export function marketActionsHtml(store, tables, m, good) {
   const ids = store.static.ids, svc = new Set(ids.services ?? []);
   const goods = ids.goods.filter((g) => !svc.has(g));
   const g = goods.includes(good) ? good : goods[0];
+  const bt = stapleBuilding(tables, g), btName = bt ? (tables?.buildings?.rows?.find((r) => r.id === bt)?.name ?? bt) : null;
   return `<div class="sv-acts"><span class="sv-for">${icon(`g-${g}`, { size: 26 })}Trade orders for <b>${esc(goodName(tables, g))}</b> in ${esc(m.name)}</span>
     <label>${icon('market')}Good <select data-field="good">${goods.map((x) => `<option value="${esc(x)}"${x === g ? ' selected' : ''}>${esc(goodName(tables, x))}</option>`).join('')}</select></label>
     <button type="button" data-act="guarantee">${icon('padlocked-crate')}Guarantee supply here</button>
     <button type="button" data-act="ban">${icon('crossed-export')}Ban export from ${esc(m.name)}</button>
     <button type="button" data-open="market" data-args="${esc(JSON.stringify({ good: g }))}">${icon('market')}See ${esc(goodName(tables, g))} in the market</button>
+    ${bt ? `<button type="button" data-build-direct="${directArgs(bt, m.sid)}" title="${esc(`Queue one level of ${btName} in ${m.name}: more ${goodName(tables, g)} made here`)}">${icon('crane')}Build ${esc(btName)} in ${esc(m.name)}</button>` : ''}
     <label>${icon('treasury')}Store order a week <input type="number" min="0" step="1" value="0" data-field="qty" aria-label="store order, units a week"></label>
     <button type="button" data-act="store">${icon('check')}Set store order</button>
     <small>${icon('info')}Click a row below to pick its good. Orders last 26 weeks and are confirmed first; cancel them in Trade, under Trade orders. A store order of 0 removes it.</small></div>`;
