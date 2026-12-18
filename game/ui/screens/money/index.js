@@ -9,14 +9,13 @@
 //   m = modelOf({ snap, month, stat, me, tables, cache, ui }) and wants(m) -> [{ key, what, id, args, every }]
 //   lists the detail replies the tab reads from m.cache (fetched here, re-fetched every `every` weeks).
 // Controls are plain HTML with data attributes, handled here by one delegated listener:
-//   data-cmd="<kind>" data-args='{json}' [data-input="<input id>" data-arg="<name>" data-scale="0.01"] [data-confirm="text"]
+//   data-cmd="<kind>" data-args='{json}' [data-input="<input id>" data-arg="<name>" data-scale="0.01"] [data-from="rate now" data-fmt="pct|money-head"]
 //   data-preview="<preview kind>" data-slot="<slot>" (same input attributes) -> detail('preview') -> shown in [data-pv=slot]
 //   data-tab="<tab id>"; data-ui="<ui key>" on inputs / checkboxes / <details> keeps their state across re-renders.
 
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { tipHtml } from '../../kit/tooltip.js';
-import { openDialog } from '../../kit/dialog.js';
 import { money as fmtMoneyI, pct as fmtPctI } from '../../kit/fmt.js';
 import * as budget from './budget.js';
 import * as debt from './debt.js';
@@ -138,14 +137,13 @@ export function stepHtml({ down, up, text, title = '' }) {
   const b = (at, sign, word) => `<button type="button" class="stp-b" aria-label="${esc(word)}" ${at ? at : 'disabled'}>${sign}</button>`;
   return `<span class="stp"${title ? ` title="${esc(title)}"` : ''}>${b(down, '−', 'lower')}<b class="stp-v">${text}</b>${b(up, '+', 'raise')}</span>`;
 }
-/** cmdAttrs({ cmd, args, slot, confirm, ... }) -> the data attributes of an order button (same as actButton). */
+/** cmdAttrs({ cmd, args, slot, from, fmt, title ... }) -> the data attributes of an order button (same as actButton). */
 export function cmdAttrs(o) {
   const at = [`data-cmd="${esc(o.cmd)}"`];
   if (o.args) at.push(`data-args="${esc(JSON.stringify(o.args))}"`);
   if (o.slot) at.push(`data-slot="${esc(o.slot)}"`);
-  if (o.confirm) at.push(`data-confirm="${esc(o.confirm)}"${o.confirmTitle ? ` data-confirm-title="${esc(o.confirmTitle)}"` : ''}${o.confirmOk ? ` data-confirm-ok="${esc(o.confirmOk)}"` : ''}`);
   if (o.arg) at.push(`data-arg="${esc(o.arg)}"`);
-  if (o.confirmFrom != null) at.push(`data-confirm-from="${esc(String(o.confirmFrom))}" data-confirm-fmt="${esc(o.confirmFmt ?? '')}"`);
+  if (o.from != null) at.push(`data-from="${esc(String(o.from))}" data-fmt="${esc(o.fmt ?? '')}"`);
   return at.join(' ');
 }
 
@@ -163,7 +161,7 @@ export function selectInput(m, key, options, def, label = key) {
 }
 
 /**
- * actButton({ cmd | preview, args, input, arg, scale, input2, arg2, slot, label, icon, confirm, confirmTitle, confirmOk, after, disabled })
+ * actButton({ cmd | preview, args, input, arg, scale, input2, arg2, slot, label, icon, from, fmt, title, after, disabled })
  * -> a command (data-cmd) or preview (data-preview) button. input / input2 = the numInput / selectInput key.
  */
 export function actButton(o) {
@@ -174,9 +172,9 @@ export function actButton(o) {
   if (o.input) at.push(`data-input="mn-${esc(o.input)}" data-arg="${esc(o.arg)}"${o.scale != null ? ` data-scale="${o.scale}"` : ''}`);
   if (o.input2) at.push(`data-input2="mn-${esc(o.input2)}" data-arg2="${esc(o.arg2)}"${o.scale2 != null ? ` data-scale2="${o.scale2}"` : ''}`);
   if (o.slot) at.push(`data-slot="${esc(o.slot)}"`);
-  if (o.confirm) at.push(`data-confirm="${esc(o.confirm)}"${o.confirmTitle ? ` data-confirm-title="${esc(o.confirmTitle)}"` : ''}${o.confirmOk ? ` data-confirm-ok="${esc(o.confirmOk)}"` : ''}`);
-  // night 3: confirmFrom / confirmFmt ('money-head' | 'pct'): the confirm says "from X to Y", and the same value is no order
-  if (o.confirmFrom != null) at.push(`data-confirm-from="${esc(String(o.confirmFrom))}" data-confirm-fmt="${esc(o.confirmFmt ?? '')}"`);
+  // from / fmt ('money-head' | 'pct'): the value in force; sending the same value is no order
+  if (o.from != null) at.push(`data-from="${esc(String(o.from))}" data-fmt="${esc(o.fmt ?? '')}"`);
+  if (o.title) at.push(`title="${esc(o.title)}"`);
   if (o.after) at.push(`data-after="${esc(JSON.stringify(o.after))}"`);
   // night 3: o.on marks the choice in force (lit, aria-pressed) instead of a greyed-out disabled button
   if (o.on) return `<button type="button" class="on" aria-pressed="true" disabled title="in force">${icon(o.icon ?? 'check')}${esc(o.label)}</button>`;
@@ -542,17 +540,12 @@ function onClick(e) {
       const raw = Number(inEl.value), lo = inEl.min !== '' ? Number(inEl.min) : -Infinity, hi = inEl.max !== '' ? Number(inEl.max) : Infinity;
       if (raw > hi + 1e-9 || raw < lo - 1e-9) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('warning')}Out of range: enter ${esc(String(lo))} to ${esc(String(hi))}.</span>`); return; }
     }
-    let fromTo = '';
-    if (c.dataset.confirmFrom != null && c.dataset.arg && Number.isFinite(Number(args[c.dataset.arg]))) {
-      const from = Number(c.dataset.confirmFrom), to = Number(args[c.dataset.arg]);
-      const f = (v) => (c.dataset.confirmFmt === 'pct' ? fmtPctI(v) : c.dataset.confirmFmt === 'money-head' ? `${fmtMoneyI(v)} a head a year` : String(v));
+    if (c.dataset.from != null && c.dataset.arg && Number.isFinite(Number(args[c.dataset.arg]))) {
+      const from = Number(c.dataset.from), to = Number(args[c.dataset.arg]);
+      const f = (v) => (c.dataset.fmt === 'pct' ? fmtPctI(v) : c.dataset.fmt === 'money-head' ? `${fmtMoneyI(v)} a head a year` : String(v));
       if (Math.abs(to - from) < 1e-9) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('info')}That is the rate now (${esc(f(from))}): nothing to change.</span>`); return; }
-      fromTo = ` From ${f(from)} to ${f(to)}.`;
     }
-    if (c.dataset.confirm) {
-      openDialog({ title: c.dataset.confirmTitle || 'Confirm', icon: 'warning', body: `<p>${esc(c.dataset.confirm + fromTo)}</p>`,
-        actions: [{ label: 'Cancel', icon: 'cross' }, { label: c.dataset.confirmOk || 'Go ahead', icon: 'check', kind: 'warn', onClick: send }] });
-    } else send();
+    send();
     return;
   }
   const p = e.target.closest?.('[data-preview]');

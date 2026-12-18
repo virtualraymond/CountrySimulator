@@ -154,7 +154,7 @@ test('T5: good card: 26-week series and top-5 dearest / cheapest from the Prices
   ctx.sent.length = 0;
   goodcard.goodCardAction(ctx, 'ban', { gid: 'grain' });
   goodcard.goodCardAction(ctx, 'guarantee', { gid: 'grain', capId: m.capId });
-  await new Promise((r) => setTimeout(r, 0));   // orders are confirmed first (kit/confirm-order.js; yes at once in Node)
+  await new Promise((r) => setTimeout(r, 0));   // orders are sent at once
   assert.deepEqual(ctx.sent, [{ kind: 'override', args: { kind: 'export_ban', good: 'grain', state: null, weeks: 26 } },
     { kind: 'override', args: { kind: 'guarantee', state: m.capId, good: 'grain', weeks: 26 } }]);
 });
@@ -224,19 +224,13 @@ test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched wit
 
 // ---------------------------------------------------------------- T6 trade
 
-test('T6: a preview comes before every exception; cancel sends nothing; remove sends at once', async () => {
-  ctx.sent.length = 0; ctx.bus.events.length = 0;
-  let seen = null;
-  const ok1 = await trade.exceptionFlow(ctx, { good: 'cloth', kind: 'protect' }, async (pv) => { seen = pv; assert.equal(ctx.sent.length, 0, 'nothing sent before the preview is answered'); return true; });
-  assert.ok(ok1 && seen && seen.title === 'Tariff exception');
-  assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: 'protect' } }]);
-  assert.ok(ctx.bus.events.some((x) => x.type === 'preview'));
+test('T6: a tariff exception is sent at once, no dialog; remove sends kind null', () => {
   ctx.sent.length = 0;
-  assert.equal(await trade.exceptionFlow(ctx, { good: 'cloth', kind: 'embargo' }, async () => false), false);
-  assert.equal(ctx.sent.length, 0);
-  await trade.exceptionFlow(ctx, { good: 'cloth', kind: null }, async () => { throw new Error('no preview for a removal'); });
+  assert.equal(trade.exceptionFlow(ctx, { good: 'cloth', kind: 'protect' }), true);
+  assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: 'protect' } }]);
+  ctx.sent.length = 0;
+  trade.exceptionFlow(ctx, { good: 'cloth', kind: null });
   assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: null } }]);
-  clean('preview', trade.previewHtml(seen, { good: 'cloth', kind: 'protect' }));
 });
 
 test('T6: routes: 20 largest by flow × landed (worker Flows order); row text from the latest trade record', async () => {

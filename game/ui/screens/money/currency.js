@@ -98,7 +98,7 @@ export function html(m) {
   const isGold = st === GOLD;
   const suspend = `<div class="tool first"><div class="nm">${icon('gold')}Suspend gold payments</div><div class="ctl">`
     + (isGold ? actButton({ cmd: 'suspendGold', slot: 'suspend', label: 'Suspend gold payments', icon: 'gold',
-      confirm: 'The currency leaves gold for paper at once. Going back needs metal worth a third of the notes.', confirmTitle: 'Suspend gold payments', confirmOk: 'Suspend' })
+      title: 'The currency leaves gold for paper at once. Going back needs metal worth a third of the notes.' })
       : chip('neutral', 'only on the gold standard', { icon: 'lock' }))
     + `</div>${pvSlot('suspend')}</div>`;
   const foreign = `<div class="tool"><div class="nm">${icon('flag')}Limit on lending abroad</div><div class="ctl">`

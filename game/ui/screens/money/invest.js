@@ -48,7 +48,7 @@ export function nudgesHtml(m) {
     const what = x.kind === 'invite' ? stateLink(m, sIdx(x.state)) : x.kind === 'guarantee' ? esc(String(x.building)) : typeLink(m, x.type);
     const rate = x.kind === 'subsidy' || x.kind === 'licence' ? `${pct(x.rate, 0)} of sales` : x.kind === 'guarantee' ? '5% a year on book' : 'pool ×1.2';
     const left = x.until == null ? 'until stopped' : `${Math.max(0, Math.ceil((x.until - wk) / 52 * 10) / 10)} years left`;
-    const stop = x.kind === 'invite' ? '' : actButton({ cmd: 'nudge', args: { cancel: x.id }, label: 'Stop', icon: 'cross', confirm: `Stop the ${word.toLowerCase()}?` });
+    const stop = x.kind === 'invite' ? '' : actButton({ cmd: 'nudge', args: { cancel: x.id }, label: 'Stop', icon: 'cross' });
     return `<tr><td>${icon(ic, { size: 14 })}${esc(word)}</td><td>${what}</td><td>${esc(rate)}</td><td>${esc(left)}</td><td>${stop}</td></tr>`;
   }).join('');
   const list = rows ? `<div class="tblwrap">${table({ sortId: 'incent', cols: [{ key: 'a', sort: true, label: 'Incentive' }, { key: 'b', sort: true, label: 'On' }, { key: 'c', sort: true, label: 'Rate' }, { key: 'd', sort: true, label: 'Time' }, { key: 'e', label: '' }], rows: rowsFromHtml(5, rows) })}</div>`

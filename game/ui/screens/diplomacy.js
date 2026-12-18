@@ -113,7 +113,7 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     // below the relations line the button would send a proposal that is always rejected: locked, with the reason on hover
     const low = Number.isFinite(r) && r < a.rel, off = !Number.isFinite(r) || low;
     return `<button type="button" class="dp-prop${low ? ' dp-low' : ''}" ${attrs({ 'data-kind': a.kind, 'data-to': nid, disabled: off, title: low ? `relations ${Math.round(r)}: needs ${a.rel} or more` : `needs relations ${a.rel} or more` })}>${icon(low ? 'lock' : a.icon)}${esc(a.label)}</button>`;
-  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}" title="Stop all trade for 26 weeks; relations fall while it lasts">${icon('barred-gate')}Embargo…</button><button type="button" class="dp-claim" data-to="${esc(nid)}" title="Press a claim on one of their border states">${icon('flag')}Claim a state…</button></div>`;
+  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}" title="Stops all trade with them for 26 weeks; relations fall (−35) while it lasts. Lift or renew it on the Trade screen.">${icon('barred-gate')}Embargo</button><button type="button" class="dp-claim" data-to="${esc(nid)}" title="Press a claim on one of their border states">${icon('flag')}Claim a state…</button></div>`;
   const agLine = self || !ag ? (self ? '<small>(see Trade › Agreements)</small>' : '…') : (() => {
     const a = ag.list.find((x) => x.nation === nid), w = ag.wars.find((x) => x.with === nid), k = ag.risk.find((x) => x.nation === nid);
     const bits = [];
@@ -365,10 +365,7 @@ export function mount(target, ctx) {
     if (cl) { claimDialog(cl.dataset.to); return; }
     const em = e.target.closest('.dp-emb');
     if (em) {
-      openDialog({ title: 'Embargo', icon: 'barred-gate',
-        body: `<p>${icon('warning')}Stop all trade with ${esc(namesOf(ctxRef).names?.[namesOf(ctxRef).ids.indexOf(em.dataset.to)] ?? em.dataset.to)} for 26 weeks? Relations fall (−35 while it lasts). You can lift it or renew it on the Trade screen.</p>`,
-        actions: [{ label: 'Embargo', icon: 'barred-gate', kind: 'neg', onClick: () => ctxRef.send({ kind: 'override', args: { kind: 'embargo', target: em.dataset.to } }) },
-          { label: 'Not now', icon: 'close' }] });
+      ctxRef.send({ kind: 'override', args: { kind: 'embargo', target: em.dataset.to } });
     }
   };
   el.addEventListener('click', onClick);

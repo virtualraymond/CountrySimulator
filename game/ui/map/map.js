@@ -2,7 +2,7 @@
 // state cells of ui/map/geometry.js, with a legend that names every colour and symbol and a compare line (legend.js).
 // V / Shift+V cycle overlays (bus 'overlay' {cycle}, from app.js), + / − zoom (bus 'zoom' {dir}).
 // Click a state: State view (on the Markets tab for the good under the Prices overlay). Right-click: a short menu
-// (build: not yet; guarantee supply: confirm first; Why? on its unrest). Screens read only snapshots, detail replies
+// (build: not yet; guarantee supply: at once; Why? on its unrest). Screens read only snapshots, detail replies
 // and static labels (R1); every phase field is read with ?. (R8).
 // 3D map (V3 look): opens tilted and close on the player's nation; names painted on the ground (nation names far out,
 // state names close in, dark at middle zoom and pale when close); a few resource pins per state; a soft white glow
@@ -15,7 +15,6 @@ import { uiScale } from '../kit/scale.js';
 import { lockChip } from '../kit/chips.js';
 import { runningMap } from '../session.js';
 import { money, pct, ARROW, MINUS, DASH, ok, num } from '../kit/fmt.js';
-import { openDialog } from '../kit/dialog.js';
 import { layout, legLine, edgePoint } from './geometry.js';
 import { OVERLAY_MENU, GROUPS, cycle, lockedSet, cellStyle, overlayById } from './overlays.js';
 import { legendHtml } from './legend.js';
@@ -952,7 +951,7 @@ function openMenu(s, x, y) {
     + `<button type="button" data-m="open">${icon('state')}Open the state</button>`
     + (mine ? `<button type="button" data-m="build">${icon('crane')}Build here…</button>` : `<button type="button" disabled>${icon('crane')}Build here ${lockChip('your states only')}</button>`)
     + (mine && good
-      ? `<button type="button" data-m="guarantee">${icon('shield')}Guarantee supply of ${esc(gName)}…</button>`
+      ? `<button type="button" data-m="guarantee" title="${esc(`The treasury pays to keep ${gName} coming into ${nm} for 26 weeks, every week while it runs (Trade screen, Overrides).`)}">${icon('shield')}Guarantee supply of ${esc(gName)}</button>`
       : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(!mine ? 'your states only' : view.overlay === 'shortages' ? 'nothing short here' : 'pick a good first')}</button>`)
     + (mine && reply?.id === 'bottlenecks' ? (reply.states?.[s]?.needs ?? []).filter((n) => n.levels > 0).map((n) => `<button type="button" data-build-direct="${esc(JSON.stringify({ type: n.build, state: sid, size: n.levels }))}" title="${esc(`${n.word}: ${Math.round(n.goods)} goods a week turned away`)}">${icon('crane')}Build ${esc(String(n.levels))} ${esc(n.buildName)} level${n.levels === 1 ? '' : 's'}</button>`).join('') : '')
     + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
@@ -966,11 +965,7 @@ function openMenu(s, x, y) {
     else if (b.dataset.m === 'build') C.open('planner', { state: sid });   // the planner's type picker, planning in this state
     else if (b.dataset.m === 'why') C.why(`explain:unrest:${sid}`);
     else if (b.dataset.m === 'guarantee') {
-      const ctx = C;
-      openDialog({ title: `Guarantee supply of ${gName} in ${nm}?`, icon: 'shield',
-        body: `<p>${icon('coin')}The treasury pays to keep ${esc(gName)} coming into ${esc(nm)} for 26 weeks, every week while it runs (Trade screen, Overrides).</p>`,
-        actions: [{ label: 'Cancel', icon: 'close' },
-          { label: 'Guarantee', icon: 'shield', kind: 'warn', onClick: () => ctx.send({ kind: 'override', args: { kind: 'guarantee', state: sid, good } }) }] });
+      C.send({ kind: 'override', args: { kind: 'guarantee', state: sid, good } });
     }
   });
   menuEl.querySelector('button:not([disabled])')?.focus();

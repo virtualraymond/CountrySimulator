@@ -11,7 +11,6 @@ import { dateText, DASH } from '../kit/fmt.js';
 
 /** slotWords('manual-20') -> 'Slot 20'; 'auto-3' -> 'Autosave 3' (the dialogs showed the storage id). Pure. */
 export const slotWords = (slot) => { const m = /^(manual|auto)-(\d+)$/.exec(String(slot)); return m ? `${m[1] === 'auto' ? 'Autosave' : 'Slot'} ${m[2]}` : `Slot ${slot}`; };
-import { openDialog } from '../kit/dialog.js';
 import { MANUAL_SLOTS, AUTO_SLOTS, manualSlot, autoSlot, packSave, metaOf, loadFromSlot, exportSave, importSave } from '../../saves/storage.js';
 import { runningMap, saveNow, restart } from '../session.js';
 
@@ -87,11 +86,6 @@ async function startFrom(envelope, map) {
   await ctxRef?.open('map', {});
 }
 
-function confirm(title, body, label, kind, ic) {
-  return new Promise((res) => openDialog({ title, icon: ic, body: `<p>${esc(body)}</p>`, onClose: () => res(false),
-    actions: [{ label, icon: ic, kind, onClick: () => { res(true); } }, { label: 'Cancel', icon: 'close' }] }));
-}
-
 async function onClick(e) {
   const b = e.target.closest('button[data-sv]');
   if (!b || busy || !ctxRef) return;
@@ -100,18 +94,14 @@ async function onClick(e) {
   busy = true;
   try {
     if (what === 'save') {
-      if (meta && !(await confirm('Overwrite this save?', `${slotWords(slot)} holds ${nationName(meta.nation)}, ${dateText(meta.date)}. Saving replaces it.`, 'Overwrite', 'warn', 'warning'))) return;
       say(chip('info', 'Saving…', { icon: 'timer' }));
       const env = await saveNow();
       const bytes = await packSave(env);
       await (await storage()).write(slot, bytes, { ...metaOf(env, slot, { bytes: bytes.length }), map: runningMap() });
-      say(chip('pos', `Saved in ${slot}`, { icon: 'check' }));
+      say(chip('pos', meta ? `Saved in ${slot}, replacing the earlier save` : `Saved in ${slot}`, { icon: 'check' }));
       await refresh();
     } else if (what === 'load') {
-      // night 3: loading replaced the running game with no word; the weeks since its last save are lost
-      const cur = ctxRef.store?.snap?.date;
-      if (cur && cur.week > 0 && !(await confirm('Load this save?', `${slotWords(slot)}: ${nationName(meta?.nation)}, ${dateText(meta?.date)}. The game you are playing (${dateText(cur)}) closes; anything since its last save is lost.`, 'Load', 'warn', 'warning'))) return;
-      say(chip('info', 'Loading…', { icon: 'timer' }));
+      say(chip('info', 'Loading: the game you were playing closes', { icon: 'timer' }));
       const env = await loadFromSlot(await storage(), slot);
       await startFrom(env, meta?.map);
     } else if (what === 'export') {
@@ -123,9 +113,8 @@ async function onClick(e) {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       say(chip('pos', `Exported ${f.name}`, { icon: 'check' }));
     } else if (what === 'delete') {
-      if (!(await confirm('Delete this save?', `${slotWords(slot)} (${nationName(meta?.nation)}, ${dateText(meta?.date)}) will be deleted for good; it cannot be undone.`, 'Delete', 'neg', 'cross'))) return;
       await (await storage()).remove(slot);
-      say(chip('info', `Deleted ${slot}`, { icon: 'info' }));
+      say(chip('info', `Deleted ${slot} for good`, { icon: 'info' }));
       await refresh();
     }
   } catch (err) {

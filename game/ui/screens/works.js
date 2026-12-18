@@ -6,8 +6,7 @@ import { num, pct, money } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { goodName, stateName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
-import { siteCancelButton, confirmSiteCancel } from '../kit/sitecancel.js';
-import { openDialog } from '../kit/dialog.js';
+import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { openBuildingAt } from '../kit/buildlink.js';
 import { directArgs } from '../kit/directbuild.js';
 import { morph } from './morph.js';
@@ -267,10 +266,7 @@ function queueOrder(kind, k, dir) {
     ctx.send({ kind, args });
     paint();
   };
-  if (kind !== 'state_build_cancel') return send();
-  openDialog({ title: 'Cancel this state project?', icon: 'crane',
-    body: `<p>${esc(typeName(ctx.tables, x.type))} · ${esc(stateName(ctx.tables, x.state))} × ${esc(num(x.size))}</p><p>It leaves the construction queue. Nothing has been paid on it yet, so nothing is lost; queue it again later from Construction.</p>`,
-    actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Cancel project', icon: 'cross', onClick: send }] });
+  return send();
 }
 function click(e) {
   const at = e.target.closest('[data-at-type]');
@@ -282,7 +278,7 @@ function click(e) {
   const cancel = e.target.closest('[data-site-cancel]');
   if (cancel && !cancel.disabled) {
     const origin = view;
-    confirmSiteCancel(cancel, ctx.tables, order => {
+    cancelSite(cancel, ctx.tables, order => {
       if (!root || view !== origin || view.busy) return;
       view.busy = true;
       ctx.send(order);

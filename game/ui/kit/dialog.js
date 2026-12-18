@@ -1,4 +1,4 @@
-// Dialogs (event and crisis cards, confirmations). Browser only (DOM). Escape closes the top dialog (app.js, R7).
+// Dialogs (event and crisis cards, info and real choices; never a yes/cancel confirmation). Browser only (DOM). Escape closes the top dialog (app.js, R7).
 //
 //   openDialog({ title, icon, body (HTML), actions: [{ label, icon, kind, disabled, onClick }] }) -> close()
 //   closeTop() -> true if a dialog was closed

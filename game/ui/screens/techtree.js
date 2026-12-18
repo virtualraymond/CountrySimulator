@@ -22,7 +22,6 @@ import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
 import { TIER } from '../../core/research/tree.js';
-import { openDialog } from '../kit/dialog.js';
 
 export const id = 'techtree';
 const QUEUE_MAX = 4;
@@ -573,13 +572,8 @@ function sendQueue() {
 function onClick(e) {
   const lb = e.target.closest('[data-lic]');
   if (lb && el.contains(lb) && sel && !lb.disabled) {
-    const seller = lb.dataset.lic, mode = lb.dataset.mode, lic = selDetail?.licence, tech = sel;
-    const sName = ctxRef.tables?.nations?.rows?.find((x) => x.id === seller)?.name ?? seller, tName = byId.get(tech)?.name ?? tech;
-    openDialog({ title: `Licence ${tName} from ${sName}?`, icon: 'coin',
-      body: mode === 'sum' ? `<p>${icon('coin')}The treasury pays ${esc(money(lic?.price ?? 0))} at the month end and you know ${esc(tName)} at once.</p>`
-        : `<p>${icon('scroll')}Nothing now; your buildings that use ${esc(tName)} pay ${esc(sName)} ${esc(num((lic?.royalty ?? 0.01) * 100, 0))}% of their revenue for ${esc(num(lic?.royaltyYears ?? 10, 0))} years.</p>`,
-      actions: [{ label: 'Cancel', icon: 'close' }, { label: mode === 'sum' ? 'Buy the licence' : 'Agree the royalty', icon: 'check', kind: 'warn',
-        onClick: () => { ctxRef.send({ kind: 'buyLicence', args: { tech, seller, mode } }); if (selDetail?.licence) selDetail.licence.pending = true; paintSide(); } }] });
+    const seller = lb.dataset.lic, mode = lb.dataset.mode, tech = sel;
+    ctxRef.send({ kind: 'buyLicence', args: { tech, seller, mode } }); if (selDetail?.licence) selDetail.licence.pending = true; paintSide();
     return;
   }
   const q = e.target.closest('[data-q]');

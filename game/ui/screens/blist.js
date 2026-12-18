@@ -415,10 +415,7 @@ export function createList(kind) {
   // ---- the type row's coin: start or stop the full subsidy for that type (same order as the building page's button)
   function subsidyDialog(type, on) {
     const name = siteModel(ctx.store, ctx.tables, ctx.me).find((s) => s.type === type)?.typeName ?? type;
-    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: on ? `Stop subsidising every ${name}?` : `Subsidise every ${name}?`, icon: 'coin',
-      body: on ? `<p>${icon('coin')}The treasury covers their weekly losses now. Without it they cut wages or lay off when they lose money.</p>`
-        : `<p>${icon('coin')}The treasury covers the losses of every private ${esc(name)} in your nation each week, so they keep their staff and wages. Booked on the Subsidies spending line.</p><p>${icon('info')}It builds nothing itself. There is no limit on the number of types; stop it any time.</p>`,
-      actions: [{ label: on ? 'Stop subsidy' : 'Start subsidy', icon: on ? 'cross' : 'check', kind: 'info', onClick: () => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type, on: !on, buildingName: name } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+    ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type, on: !on, buildingName: name } });
   }
 
   // ---- bulk actions on the ticked rows (Registry)

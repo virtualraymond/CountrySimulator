@@ -244,16 +244,15 @@ export function taxControlsHtml(m, taxes) {
     const head = k === 'head', [lo, hi] = TAX_RANGE[k] ?? [0, 1], r = rate[t];
     const txt = head ? fmtMoney(r) : fmtPct(r), step = head ? 0.05 : 0.005;
     const to = (d) => r4(Math.max(lo, Math.min(hi, r + d)));
-    const mk = (d) => (to(d) === r4(r) ? null : cmdAttrs({ cmd: 'set_tax', args: { tax: k, rate: to(d) }, arg: 'rate', slot: `tax-${k}`, confirmFrom: r, confirmFmt: head ? 'money-head' : 'pct',
-      confirm: `Change the ${label.toLowerCase()}? Each tax can change once a quarter.`, confirmOk: 'Change it' }));
+    const mk = (d) => (to(d) === r4(r) ? null : cmdAttrs({ cmd: 'set_tax', args: { tax: k, rate: to(d) }, arg: 'rate', slot: `tax-${k}`, from: r, fmt: head ? 'money-head' : 'pct' }));
     const rateCol = !on[t] ? dashCol('off') : usedQ?.[t] ? `<span title="${esc(qTitle)}">${icon('timer', { size: 13, label: 'changed this quarter' })}${esc(txt)}</span>` : stepHtml({ down: mk(-step), up: mk(step), text: esc(txt), title: `${head ? 'A head a year' : 'Share'}; highest ${head ? fmtMoney(hi) : fmtPct(hi)}` });
     const shown = head ? r : r * 100;
     const input = numInput(m, `tax-${k}`, Math.round(shown * 100) / 100, { min: head ? lo : lo * 100, max: head ? hi : hi * 100, step: head ? 0.01 : 0.5, label: `${label} rate` });
     const exact = on[t] && !usedQ?.[t] ? `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${input}${head ? '' : '%'} ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
-      confirm: `Change the ${label.toLowerCase()}? Each tax can change once a quarter.`, confirmOk: 'Change it', confirmFrom: r, confirmFmt: head ? 'money-head' : 'pct' })}</span></div>` : '';
+      title: 'Each tax can change once a quarter.', from: r, fmt: head ? 'money-head' : 'pct' })}</span></div>` : '';
     const sw = !on[t] && open && !open[t] ? `<div class="dl">${taxLockHtml(m, k)}</div>`
       : `<div class="dl">${actButton({ cmd: 'set_tax_on', args: { tax: k, on: !on[t] }, label: on[t] ? 'Switch off' : 'Switch on', icon: on[t] ? 'cross' : 'check', slot: `tax-${k}`,
-        confirm: on[t] ? `Stop collecting the ${label.toLowerCase()}?` : `Start collecting the ${label.toLowerCase()}? The first time may need a budget act in parliament.` })}</div>`;
+        title: on[t] ? '' : 'The first time may need a budget act in parliament.' })}</div>`;
     const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}${usedQ?.[t] ? ` <span class="chip tn tn-neutral">${icon('timer')}${esc(qTitle)}</span>` : ''}</div>`;
     return { label, amt, rate: r, html: rowHtml({ key: `tax:${k}`, name, title, cols: [rateCol, cell], pv: pvSlot(`tax-${k}`), detail: lim + exact + sw }) };
   });
@@ -346,7 +345,7 @@ export function subsidyBreakdownHtml(m) {
   const total = groups.reduce((a, g) => a + g.paid, 0);
   const rows = groups.map((g) => {
     const stop = actButton({ cmd: 'nudge', args: { kind: 'subsidy', type: g.type, on: false, buildingName: g.typeName }, label: 'Stop subsidy', icon: 'cross', slot: `sub-${g.type}`,
-      confirm: `Stop subsidising every ${g.typeName.toLowerCase()}? They then cut wages or lay off when they lose money.`, confirmOk: 'Stop it' });
+      title: 'Stopping it makes them cut wages or lay off when they lose money.' });
     const head = `<tr class="sub-type"><td>${icon(`b-${g.type}`, { size: 16, label: g.typeName })}<b>${esc(g.typeName)}</b> <small class="lw-dim">${g.bs.length} building${g.bs.length === 1 ? '' : 's'}, ${g.levels} level${g.levels === 1 ? '' : 's'}</small></td><td class="n"><b>${esc(fmtMoney(g.paid))}</b></td><td>${stop}${pvSlot(`sub-${g.type}`)}</td></tr>`;
     const each = g.bs.map((b) => `<tr><td style="padding-left:28px"><a class="lk" role="link" tabindex="0" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}">${esc(b.stateName)}</a> <small class="lw-dim">${b.level} level${b.level === 1 ? '' : 's'}</small></td><td class="n">${b.paid > 0.005 ? esc(fmtMoney(b.paid)) : '<small class="lw-dim">no loss</small>'}</td><td></td></tr>`).join('');
     return head + each;
@@ -436,7 +435,7 @@ export function html(m) {
     worksBody += `<h4 class="sub">${icon('treasury', { size: 14 })}Auto-budget</h4>` + kvHtml([
       ['treasury', 'Auto-budget', aOn ? chip('info', 'on: the treasury desk runs your budget', { icon: 'check' }) : chip('neutral', 'off: you set every tax and line')],
     ]) + `<div class="ctl" style="margin-top:8px">${actButton({ cmd: 'set_auto_budget', args: { on: !aOn }, label: aOn ? 'Take the budget back' : 'Hand the budget to the treasury desk', icon: aOn ? 'cross' : 'check', slot: 'autobudget',
-      confirm: aOn ? null : 'Let the treasury desk run your budget? Each week it follows the same rule as the AI nations: it holds the cash band by raising or cutting taxes and spending lines (one step a quarter), sets the repayment pace and starts or stops the works programme at 7% / 5.5% unemployment. It never changes the tariff, lends abroad or answers event cards. You can take it back at any time.', confirmOk: 'Hand it over' })}</div>${pvSlot('autobudget')}`.replace('<div class="ctl"', `<div class="ctl" title="${esc(aOn ? 'Your own changes still go through, and the desk may undo them at its next step. Each change it makes is recorded in the Ledger log with its reasons.' : 'Off by default. The desk works in the same quarterly steps as the AI nations, so it is slow to react.')}"`);
+      title: aOn ? '' : 'The desk follows the AI nations\' rule each week: it holds the cash band by changing taxes and spending lines (one step a quarter), sets the repayment pace and starts or stops the works programme at 7% / 5.5% unemployment. It never changes the tariff, lends abroad or answers event cards. You can take it back at any time.' })}</div>${pvSlot('autobudget')}`.replace('<div class="ctl"', `<div class="ctl" title="${esc(aOn ? 'Your own changes still go through, and the desk may undo them at its next step. Each change it makes is recorded in the Ledger log with its reasons.' : 'Off by default. The desk works in the same quarterly steps as the AI nations, so it is slow to react.')}"`);
   }
 
   const funding = m.get('stateWorks');

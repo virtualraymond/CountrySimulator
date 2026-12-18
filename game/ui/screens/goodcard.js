@@ -15,7 +15,6 @@
 // market rows, trade policy, price chart, sold-by / bought-by lists with building art, continent spread, actions.
 
 import { isShortage } from '../../core/market/shortage.js';
-import { confirmOrder } from '../kit/confirm-order.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, notYet, bandChip, chip } from '../kit/chips.js';
@@ -437,13 +436,13 @@ export function goodCardAction(ctx, act, { gid, capId }, done = () => {}) {
       break;
     case 'ban': {
       const args = { kind: 'export_ban', good: gid, state: null, weeks: 26 };
-      confirmOrder(ctx, args).then((ok) => { if (ok) { ctx.send({ kind: 'override', args }); done(`Submitted: ban exports of ${gid} for 26 weeks. It takes effect when the next week runs.`); } });
+      ctx.send({ kind: 'override', args }); done(`Submitted: ban exports of ${gid} for 26 weeks, all states. It takes effect when the next week runs.`);
       break;
     }
     case 'guarantee': {
       if (!capId) return;
       const args = { kind: 'guarantee', state: capId, good: gid, weeks: 26 };
-      confirmOrder(ctx, args).then((ok) => { if (ok) { ctx.send({ kind: 'override', args }); done(`Submitted: guarantee ${gid} at the capital for 26 weeks. It takes effect when the next week runs.`); } });
+      ctx.send({ kind: 'override', args }); done(`Submitted: guarantee ${gid} at the capital for 26 weeks. It takes effect when the next week runs.`);
       break;
     }
     default: break;

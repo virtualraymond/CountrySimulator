@@ -9,7 +9,6 @@
 //   building?: building id, or 'new:<type>' for one still being built (opens the Buildings tab with its card scrolled to and marked) }
 // Pure parts (Node-testable): TABS, pickTab(args, last), stateIndex(store, args, me), stateModel(...), tabHtml(...).
 
-import { confirmOrder } from '../kit/confirm-order.js';
 import { buildingCatalogue } from './market.js';
 import { buildingIcon } from './goodcard.js';
 import { orderLabel } from '../orders.js';
@@ -25,7 +24,6 @@ import { bindingChipHtml } from '../kit/peasants.js';
 import { money } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
 import { shortages } from './workforce.js';
-import { openDialog } from '../kit/dialog.js';
 import { relChip } from './diplomacy.js';
 import { priceChip } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
@@ -593,7 +591,7 @@ export function foreignDiploHtml(m, ci) {
   if (!ci.row) return `${head}${lockChip('Must border your nation')}</div>`;
   const r = ci.row, ok2 = Number.isFinite(r.ratio) && r.ratio >= ci.d.bar;
   const strength = `<span class="tn ${ok2 ? 'tn-pos' : 'tn-neg'}" title="your claim power ÷ theirs (with allies and guarantors); ${esc(String(ci.d.bar))}× or more takes it">strength ${Number.isFinite(r.ratio) ? esc(num(r.ratio, 2)) + '×' : '—'}</span>`;
-  return `${head}${strength} ${r.code ? lockChip(CLAIM_NO[r.code] ?? r.code) : `<button type="button" data-claim="${esc(r.state)}">${icon('flag')}Press claim${ok2 ? '' : ' (will fail)'}</button>`}</div>`;
+  return `${head}${strength} ${r.code ? lockChip(CLAIM_NO[r.code] ?? r.code) : `<button type="button" data-claim="${esc(r.state)}" title="Judged at the month end: it passes only if your power is at least ${esc(String(claimInfo?.d?.bar ?? 2))}× theirs. Either way relations with them fall by 25 for 5 years, and you cannot claim again for a year.">${icon('flag')}Press claim${ok2 ? '' : ' (will fail)'}</button>`}</div>`;
 }
 
 export function headHtml(m, store = null) {
@@ -808,10 +806,7 @@ function onClick(e) {
   const cl = e.target.closest('[data-claim]');
   if (cl) {
     const st = cl.dataset.claim, mm = model();
-    openDialog({ title: `Press a claim on ${mm.name}?`, icon: 'flag',
-      body: `<p>Claim <b>${esc(mm.name)}</b> (${esc(mm.nationName)})? It is judged at the month end: it passes only if your power is at least ${esc(String(claimInfo?.d?.bar ?? 2))}× theirs. Either way relations with them fall by 25 for 5 years, and you cannot claim again for a year.</p>`,
-      actions: [{ label: 'Press claim', icon: 'flag', kind: 'neg', onClick: () => { ctxR.send({ kind: 'press_claim', args: { state: st } }); setTimeout(() => fetchDetail(true), 300); } },
-        { label: 'Cancel', icon: 'close' }] });
+    ctxR.send({ kind: 'press_claim', args: { state: st } }); setTimeout(() => fetchDetail(true), 300);
     return;
   }
   const a = e.target.closest('[data-act]');
@@ -823,12 +818,9 @@ function onClick(e) {
   good = g;
   if (a.dataset.act === 'guarantee' || a.dataset.act === 'ban') {
     const args = a.dataset.act === 'guarantee' ? { kind: 'guarantee', state: m.sid, good: g, weeks: 26 } : { kind: 'export_ban', state: m.sid, good: g, weeks: 26 };
-    confirmOrder(ctxR, args).then((ok) => {
-      if (!ok || !el) return;
-      ctxR.send({ kind: 'override', args });
-      sent = `Submitted: ${orderLabel({ kind: 'override', args }, ctxR.tables)} for 26 weeks. It takes effect when the next week runs.`;
-      drawTab();
-    });
+    ctxR.send({ kind: 'override', args });
+    sent = `Submitted: ${orderLabel({ kind: 'override', args }, ctxR.tables)} for 26 weeks. It takes effect when the next week runs.`;
+    drawTab();
     return;
   }
   if (a.dataset.act === 'store') {

@@ -152,7 +152,7 @@ function cardsHtml(m) {
     } else if (m.cache.get(`explain:crisis:${meId}:${card}`)?.error) lines = `<div class="ln">${notYet()}</div>`;
     return `<div class="ccard"><h4>${icon(ic, { size: 20 })}${esc(title)}</h4><div class="note">${esc(blurb)}</div>${lines}`
       + `<div>${available ? actButton({ cmd: 'crisisCard', args: { card }, slot: 'card', label: 'Play this card', icon: ic,
-        confirm: `${title}: one card per Panic, and it cannot be taken back.`, confirmTitle: 'Crisis card', confirmOk: 'Play it' })
+        title: 'One card per Panic; it cannot be taken back.' })
         : `${lockChip(why ? `locked: ${why}` : 'locked', card === 'lend' ? GATES.LOLR : null)}`}</div></div>`;
   }).join('');
   return `<div class="card"><div class="alertline tn tn-neg">${icon('broken-bank')}<b>Panic: choose how to meet it.</b> <span>If no card is played, the banks are let fail.</span></div>`

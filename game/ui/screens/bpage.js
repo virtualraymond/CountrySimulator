@@ -510,43 +510,29 @@ export function createPage() {
 
   const nudge = (btn) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const bname = typeName(ctx.tables, rb.type), nu = rec?.nudges;
-    let args, title, body, go;
-    if (btn.dataset.nudge === 'unsubsidy') {
-      args = { kind: 'subsidy', type: rb.type, on: false }; go = 'Stop subsidy'; title = `Stop subsidising every ${bname}?`;
-      body = `<p>${icon('info')}The treasury stops covering their losses from the next week. A building that loses money may then cut wages or lay off staff.</p>`;
-    } else if (btn.dataset.nudgeCancel != null) { args = { cancel: Number(btn.dataset.nudgeCancel) }; go = 'Stop it'; title = `Stop ${btn.dataset.nudgeWhat}?`; body = `<p>${icon('info')}The treasury stops paying from the next week.</p>`; }
-    else if (btn.dataset.nudge === 'subsidy') {
-      args = { kind: 'subsidy', type: rb.type, on: true }; go = 'Start subsidy'; title = `Subsidise every ${bname}?`;
-      body = `<p>${icon('coin')}The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line.</p><p>${icon('info')}It builds nothing itself. There is no limit on the number of types; stop it any time.</p>`;
-    } else {
-      args = { kind: 'guarantee', building: rb.id }; go = 'Guarantee it'; title = `Guarantee this ${bname}'s return?`;
-      body = `<p>${icon('shield')}For ${esc(num(nu?.guaranteeYears ?? 20))} years, whenever its profit falls short of ${esc(pct(nu?.guaranteeReturn ?? 0.05))} a year of its book value (${esc(money(nu?.book ?? 0))}), the treasury pays the difference.</p><p>${icon('warning')}The guarantees you hold may not exceed 2 years of tax revenue in book value.</p>`;
-    }
-    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title, icon: 'coin', body, actions: [{ label: go, icon: 'check', kind: 'info', onClick: () => ctx.send({ kind: 'nudge', args: { ...args, buildingName: bname } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+    const bname = typeName(ctx.tables, rb.type);
+    let args;
+    if (btn.dataset.nudge === 'unsubsidy') args = { kind: 'subsidy', type: rb.type, on: false };
+    else if (btn.dataset.nudgeCancel != null) args = { cancel: Number(btn.dataset.nudgeCancel) };
+    else if (btn.dataset.nudge === 'subsidy') args = { kind: 'subsidy', type: rb.type, on: true };
+    else args = { kind: 'guarantee', building: rb.id };
+    ctx.send({ kind: 'nudge', args: { ...args, buildingName: bname } });
   };
-  const buyHeld = (btn) => {
+  const buyHeld = () => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const bname = typeName(ctx.tables, rb.type), price = Number(btn.dataset.price) || 0, owed = Number(btn.dataset.owed) || 0;
-    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Buy this ${bname} for the state?`, icon: 'coin',
-      body: `<p>${icon('coin')}The treasury pays ${esc(money(price))}. The bank takes it against its loan${owed > price ? ` and writes off the ${esc(money(owed - price))} left unpaid` : ''}; the building becomes the state's, free of debt.</p><p>${icon('info')}The treasury must hold the full price now.</p>`,
-      actions: [{ label: 'Buy it', icon: 'check', kind: 'info', onClick: () => ctx.send({ kind: 'buy_held', args: { building: rb.id, buildingName: bname } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+    const bname = typeName(ctx.tables, rb.type);
+    ctx.send({ kind: 'buy_held', args: { building: rb.id, buildingName: bname } });
   };
   const setIdle = (op) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const bname = typeName(ctx.tables, rb.type), idle = op === 'idle';
-    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: idle ? `Idle one level of the ${bname}?` : `Reopen one level of the ${bname}?`, icon: idle ? 'gear-idle' : 'gear-run',
-      body: idle ? `<p>${icon('coin')}An idle level pays no wages and no upkeep, but idle levels wear away slowly.</p><p>${icon('lock')}Owners will not reopen a level you idled; reopen it yourself when you want it back.</p>` : `<p>${icon('worker')}One idle level runs again and hires its staff from next week.</p>`,
-      actions: [{ label: idle ? 'Idle a level' : 'Reopen a level', icon: 'check', kind: 'info', onClick: () => ctx.send({ kind: 'set_idle', args: { building: rb.id, op, buildingName: bname } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+    const bname = typeName(ctx.tables, rb.type);
+    ctx.send({ kind: 'set_idle', args: { building: rb.id, op, buildingName: bname } });
   };
   const switchMethod = (btn) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method || x.send === method), bname = typeName(ctx.tables, rb.type);
+    const method = btn.dataset.setMethod, name = btn.dataset.methodName, c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method || x.send === method), bname = typeName(ctx.tables, rb.type);
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
-    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
-      body: `<p>${icon('gear-run')}The ${esc(bname)} changes method at once, at no cost.</p>`
-        + `<p>${icon('coin')}Expected change at today's prices: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('lock')}Its owners keep the method you set.</p>`,
-      actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+    go();
   };
 
   const click = (e) => {
@@ -555,7 +541,7 @@ export function createPage() {
     const pg = t.closest('[data-pmg]'); if (pg) { const g = pg.dataset.pmg || null; UI.pm = UI.pm === g ? null : g; pinned = null; hideCard(); draw(); return; }
     const cmp = t.closest('[data-compare]'); if (cmp) { UI.compare = cmp.dataset.compare === '1'; UI.pm = null; hideCard(); draw(); return; }
     const ng = t.closest('[data-nudge],[data-nudge-cancel]'); if (ng) { nudge(ng); return; }
-    const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(bh); return; }
+    const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(); return; }
     const sm = t.closest('[data-set-method]'); if (sm) { switchMethod(sm); return; }
     const si = t.closest('[data-set-idle]'); if (si && !si.disabled) { setIdle(si.dataset.setIdle); return; }
     const js = t.closest('[data-jump-sect]'); if (js) { UI.compare = true; draw(); return; }

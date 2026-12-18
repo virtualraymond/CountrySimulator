@@ -1,7 +1,7 @@
 // Construction, laid out like Victoria 3's Construction Interaction:
 //   top    "Select in which State to build X", cost per level, Levels 1 / 5 / 10 / Max, the (Build All) bar
 //   middle one row per state, best first: levels / room, free workers (✓ enough), expected balance a week per level (V3's Balance),
-//          investors' view, a square + that queues government construction at once (no confirm dialog).
+//          investors' view, a square + that queues government construction at once.
 //          The government may always build where there is room: investors' figures inform, they never block
 //   below  investors' verdict, subsidy, the queue in one line (the Construction queue panel moves and cancels)
 //   bottom the construction bar, pinned: one tab per building group, cards with count, icon, name and cost
@@ -12,8 +12,7 @@ import { money, num, pct, kHeads } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { goodName, stateName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
-import { siteCancelButton, confirmSiteCancel } from '../kit/sitecancel.js';
-import { openDialog } from '../kit/dialog.js';
+import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { knownFn } from './building.js';
 import { siteModel } from './bmodel.js';
 import { morph } from './morph.js';
@@ -723,17 +722,12 @@ function review(kind) {
     : `Subsidy: the treasury covers the losses of every privately owned ${name}`;
   const args = build ? { type, state: row.state, size, ...(row.leg != null ? { leg: row.leg } : {}) }
     : { type, kind: 'subsidy', on: true };
-  const origin = view;
-  openDialog({ title: build ? `Build ${name} in ${where}?` : `Subsidise ${name}?`, icon: build ? 'crane' : 'coin',
-    body: `<p>${esc(label)}</p><p>${build ? `The government builds it. The construction points and materials are bought each week at that week's prices and paid from the treasury week by week, so the cost can change as it goes.` : `The treasury covers the losses of every privately owned ${esc(name)} each week (the Subsidies budget line), until you stop it, so it keeps its staff and wages. It does not build anything itself.`}</p>`,
-    actions: [{ label: 'Cancel', icon: 'cross' }, { label: build ? 'Build' : 'Start subsidy', icon: 'check', onClick() {
-      if (!root || view !== origin || view.order) return;
-      const receiptId = 'plan-' + (++receiptNumber);
-      view.order = { kind, label, receiptId };
-      quote = { ...quote, receipt: null };
-      ctx.send({ kind, args: { ...args, receiptId } });
-      paint();
-    } }] });
+  if (!root || view.order) return;
+  const receiptId = 'plan-' + (++receiptNumber);
+  view.order = { kind, label, receiptId };
+  quote = { ...quote, receipt: null };
+  ctx.send({ kind, args: { ...args, receiptId } });
+  paint();
 }
 /** buildNow(state): as in Victoria 3, the + button queues government construction at once (no dialog). Several clicks send several orders;
  *  the row counts what was ordered this week and the receipt line follows the last one. */
@@ -763,21 +757,17 @@ function buildAll() {
   view.last = { kind: 'state_build', label: `${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}, about ${money(total)}` };
   view.queueBusy = true; paint();
 }
-/** stopSubsidy(): ask, then switch the national subsidy on this building type off (the same order the building page sends). */
+/** stopSubsidy(): switch the national subsidy on this building type off (the same order the building page sends). */
 function stopSubsidy() {
-  const name = typeName(ctx, ctx.args.type), origin = view;
-  openDialog({ title: `Stop the ${name} subsidy?`, icon: 'coin',
-    body: `<p>The treasury stops covering the losses of ${esc(name)} owners from the next week. Buildings already built stay.</p>`,
-    actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Stop subsidy', icon: 'cross', onClick() {
-      if (!root || view !== origin || view.order) return;
-      const receiptId = 'plan-' + (++receiptNumber);
-      view.order = { kind: 'nudge', stop: true, label: `${name} subsidy`, receiptId };
-      quote = { ...quote, receipt: null };
-      ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: ctx.args.type, on: false, buildingName: name, receiptId } });
-      paint();
-    } }] });
+  const name = typeName(ctx, ctx.args.type);
+  if (!root || view.order) return;
+  const receiptId = 'plan-' + (++receiptNumber);
+  view.order = { kind: 'nudge', stop: true, label: `${name} subsidy`, receiptId };
+  quote = { ...quote, receipt: null };
+  ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: ctx.args.type, on: false, buildingName: name, receiptId } });
+  paint();
 }
-/** queueOrder(kind, k, dir?): move or cancel the k-th waiting state project (cancel asks first). Buttons wait for the next week. */
+/** queueOrder(kind, k, dir?): move or cancel the k-th waiting state project (cancel acts at once). Buttons wait for the next week. */
 function queueOrder(kind, k, dir) {
   const x = quote?.queue?.[k];
   if (!x || view.queueBusy) return;
@@ -789,10 +779,7 @@ function queueOrder(kind, k, dir) {
     ctx.send({ kind, args });
     paint();
   };
-  if (kind !== 'state_build_cancel') return send();
-  openDialog({ title: 'Cancel this state project?', icon: 'crane',
-    body: `<p>${esc(typeName(ctx, x.type))} · ${esc(stateName(ctx.tables, x.state))} × ${esc(num(x.size))}</p><p>It leaves the works queue. Nothing has been paid on it yet, so nothing is lost; queue it again later from its state row.</p>`,
-    actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Cancel project', icon: 'cross', onClick: send }] });
+  send();
 }
 function click(e) {
   const lg = e.target.closest('[data-sort-scope="ledger"]');
@@ -810,7 +797,7 @@ function click(e) {
   const cancel = e.target.closest('[data-site-cancel]');
   if (cancel && !cancel.disabled) {
     const origin = view;
-    confirmSiteCancel(cancel, ctx.tables, order => {
+    cancelSite(cancel, ctx.tables, order => {
       if (!root || view !== origin || view.queueBusy) return;
       view.queueBusy = true;
       ctx.send(order);

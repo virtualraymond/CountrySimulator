@@ -18,7 +18,6 @@ import { icon, iconTier } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { pct, money } from '../kit/fmt.js';
-import { openDialog } from '../kit/dialog.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 
 export const id = 'laws';
@@ -184,24 +183,14 @@ function oppHtml(c) {
     + `</li>`).join('')}</ul>`;
 }
 
-function concedeDialog(id) {
+function concede(id) {
   const c = campaignOf(ctxRef.store.snap, ctxRef.me), o = c?.opp?.find((x) => x.id === id);
   if (!o?.promise) return;
-  const name = (ctxRef.tables?.interest_groups?.rows ?? []).find((r) => r.id === id)?.name ?? id;
-  openDialog({ title: 'Promise a concession?', icon: 'scroll',
-    body: `<p>Promise <b>${esc(name)}</b> the law <b>${esc(o.promise.name)}</b> within ${Math.round((c.promiseWeeks ?? 520) / 52)} years.</p><p>Their opposition to this enactment halves. One concession per enactment. If the promise is not kept in time they turn against you for 5 years.</p>`,
-    actions: [{ label: 'Promise', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'concede', args: { group: id, lawGroup: o.promise.law.split('.')[0], step: o.promise.law } }) },
-      { label: 'Cancel', icon: 'cross' }] });
+  ctxRef.send({ kind: 'concede', args: { group: id, lawGroup: o.promise.law.split('.')[0], step: o.promise.law } });   // the button's title carries the terms
 }
 
-function patronDialog(id) {
-  const c = campaignOf(ctxRef.store.snap, ctxRef.me);
-  const name = (ctxRef.tables?.interest_groups?.rows ?? []).find((r) => r.id === id)?.name ?? id;
-  const pat = Number.isFinite(c?.cost) ? c.cost * (c.patronMult ?? 10) : null;
-  openDialog({ title: 'Pay patronage?', icon: 'coin',
-    body: `<p>Pay ${pat != null ? `<b>${esc(money(pat))}</b>` : 'ten weeks of enactment cost'} from the treasury to the owners close to <b>${esc(name)}</b>.</p><p>Their weight in this enactment's odds falls to 0. The Intelligentsia think less of you for 2 years; with Protected Speech, turmoil rises a little for 26 weeks.</p>`,
-    actions: [{ label: 'Pay patronage', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'patronage', args: { group: id } }) },
-      { label: 'Cancel', icon: 'cross' }] });
+function patron(id) {
+  ctxRef.send({ kind: 'patronage', args: { group: id } });   // the button's title carries the cost and the price in goodwill
 }
 
 const campaignLg = (model) => (model.campaign && typeof model.campaign.lg === 'number' ? model.campaign.lg : -1);
@@ -544,12 +533,12 @@ export function mount(target, ctx) {
     const so = e.target.closest('[data-sort-scope="laws"]');
     if (so) { lawSort = nextSort(lawSort, so.dataset.sort, so.dataset.sort !== 'name' && so.dataset.sort !== 'law'); render(); return; }
     const go = e.target.closest('.lw-go');
-    if (go) { startDialog(Number(go.dataset.lg), Number(go.dataset.step)); return; }
+    if (go) { enact(Number(go.dataset.lg), Number(go.dataset.step)); return; }
     if (e.target.closest('[data-cancel]')) { ctxRef.send({ kind: 'cancelCampaign', args: {} }); return; }
     const cz = e.target.closest('[data-concede]');
-    if (cz && !cz.disabled) { concedeDialog(cz.dataset.concede); return; }
+    if (cz && !cz.disabled) { concede(cz.dataset.concede); return; }
     const pt = e.target.closest('[data-patron]');
-    if (pt) { patronDialog(pt.dataset.patron); return; }
+    if (pt) { patron(pt.dataset.patron); return; }
     const t = e.target.closest('[data-tab]');
     if (t) {
       tab = t.dataset.tab;
@@ -567,7 +556,7 @@ export function mount(target, ctx) {
 }
 
 /**
- * oddsHtml(o) -> the start dialog's odds line (bible s.10 campaign panel: odds, weeks, cost a week), from the worker's
+ * oddsHtml(o) -> the odds line of an enactment (bible s.10 campaign panel: odds, weeks, cost a week), from the worker's
  * campaignOdds detail: the same odds the campaign gets when it starts, before any concession or patron. Pure.
  */
 export function oddsHtml(o, treasury = null) {
@@ -582,24 +571,13 @@ export function oddsHtml(o, treasury = null) {
     + (Number.isFinite(o.cost) && Number.isFinite(treasury) && treasury < o.cost ? `<br>${chip('neg', 'would stall', { icon: 'warning' })} <small>Your treasury (${esc(money(treasury))}) cannot pay it: the enactment makes no progress in a week it is not paid.</small>` : '');
 }
 
-function startDialog(lg, k) {
+function enact(lg, k) {
   const model = lawModel(ctxRef.tables, ctxRef.store.snap, ctxRef.me);
   const g = model.groups[lg], st = g?.steps[k];
   if (!st) return;
-  const igs = ctxRef.tables?.interest_groups?.rows ?? [];
-  // night 3: the step's preview is this dialog (effects, "In your economy now", stances); tutorial ch6 waits for it
+  // the step's effects and odds are on the card and the running campaign panel; tutorial ch6 reads the 'preview' event
   ctxRef.bus?.emit?.('preview', { kind: 'law', id: st.id });
-  const body = `<p>${lawArt(st, g, 30)}<b>${esc(g.name)}</b>: ${esc(g.steps[g.cur]?.name ?? '—')} ▶ <b>${esc(st.name)}</b></p>`
-    + `<p>${esc(st.effects)}</p>${previewHtml(previews.get(`${g.id}:${k}`))}<p class="lw-dlg-dots">${stanceDots(st, igs)}</p>`
-    + `<p class="lw-odds">${icon('timer')}Working out the odds…</p>`
-    + `<p class="lw-dim">${icon('info')}Concessions and patronage can improve the odds once it runs. An enactment needs at least one Interest Group in favour with 5% clout or more.</p>`;
-  openDialog({ title: `Enact ${st.name}?`, icon: 'scales', body, actions: [
-    { label: 'Enact', icon: 'check', kind: 'pos', onClick: () => ctxRef.send({ kind: 'startCampaign', args: { lawGroup: g.id, step: st.id } }) },
-    { label: 'Cancel', icon: 'close' },
-  ] });
-  Promise.resolve(ctxRef.detail?.('campaignOdds', null, { lawGroup: g.id, step: st.id })).catch(() => null)
-    .then((o) => { const p = typeof document !== 'undefined' ? document.querySelector('.lw-odds') : null; if (p) p.innerHTML = oddsHtml(o, ctxRef.store?.get?.('treasury', ctxRef.me));
-      const d = typeof document !== 'undefined' ? document.querySelector('.lw-dlg-dots') : null; if (d && o?.gains) d.innerHTML = gainDots(o.gains, igs); });
+  ctxRef.send({ kind: 'startCampaign', args: { lawGroup: g.id, step: st.id } });
 }
 
 export function update(snap, ctx) {

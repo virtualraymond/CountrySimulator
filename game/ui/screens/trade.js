@@ -16,7 +16,6 @@
 // region and nation name opens that panel (shell [data-open]; Back works).
 
 import { orderLabel } from '../orders.js';
-import { confirmOrder } from '../kit/confirm-order.js';
 import { sortRows, nextSort } from '../kit/sort.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
@@ -48,7 +47,6 @@ export const EXC = Object.freeze([
   { kind: 'embargo', label: 'Embargo', icon: 'barred-gate' },
 ]);
 const EXC_ICON = Object.fromEntries(EXC.map((e) => [e.kind, e.icon]));
-const EXC_LABEL = Object.fromEntries(EXC.map((e) => [e.kind, e.label]));   // night 3: the dialog said "embargo on grain"
 
 /** Tariff law steps (core/trade/tariffs.js TARIFF_LEVELS / TARIFF_LAW_IDS order). */
 export const LEVELS = Object.freeze([
@@ -66,26 +64,11 @@ export function levelOf(entry) {
 }
 
 /**
- * exceptionFlow(ctx, { good, kind }, confirm) -> Promise<boolean>. Asks the worker for the first-order preview
- * (`preview tariffException`), shows it through confirm(preview) and sends `tariffException` only when confirmed.
- * kind null (remove) sends at once: removing is not an exception.
+ * exceptionFlow(ctx, { good, kind }) -> true. Sends `tariffException` at once (kind null removes the exception).
  */
-export async function exceptionFlow(ctx, { good, kind }, confirm) {
-  if (kind == null) { ctx.send({ kind: 'tariffException', args: { good, kind: null } }); return true; }
-  let pv;
-  try { pv = await ctx.detail('preview', null, { kind: 'tariffException', args: { nation: ctx.meId, good, kind } }); }
-  catch (e) { pv = { title: 'Tariff exception', icon: EXC_ICON[kind] ?? 'shield', lines: [], hint: `No preview: ${e.message}` }; }
-  ctx.bus?.emit('preview', { kind: 'tariffException', id: good });
-  const yes = await confirm(pv);
-  if (yes) ctx.send({ kind: 'tariffException', args: { good, kind } });
-  return !!yes;
-}
-
-/** previewHtml(pv) -> preview lines (money) for the confirm dialog. */
-export function previewHtml(pv, { good = '', kind = '' } = {}) {
-  const rows = (pv?.lines ?? []).map((l) => `<div class="tr-pv">${icon(l.icon ?? 'info')}<span>${esc(l.label)}</span>${l.value == null ? '' : value(l.value, l.unit ?? 'money')}</div>`).join('');
-  return `<p>${icon(EXC_ICON[kind] ?? 'shield')}<b>${esc(EXC_LABEL[kind] ?? kind)}</b> on ${esc(good)}: first-order effect on the largest route ${kind === 'subsidise' ? 'out' : 'in'}, at today's prices.</p>`
-    + (rows || `<p>${icon('info')}No lines.</p>`) + (pv?.hint ? `<p class="tr-dim">${icon('info')}${esc(pv.hint)}</p>` : '');
+export function exceptionFlow(ctx, { good, kind }) {
+  ctx.send({ kind: 'tariffException', args: { good, kind } });
+  return true;
 }
 
 const own = (store, me) => (store.static?.stateNation ?? []).map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
@@ -302,7 +285,7 @@ export function overrideFormHtml(store, tables, me, { good = null, state = null,
   const opt = (v, t, sel = false) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
   const legs = (st?.legs ?? []).filter((l) => mine.includes(l.from) || mine.includes(l.to));
   const lab = (ic, t, inner, tip = '') => `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${icon(ic, { size: 14 })}${esc(t)}</span>${inner}</label>`;
-  return `<div class="pn-form" title="You confirm the exact scope before the order is placed. A guarantee needs a state and a good; an embargo needs a nation; closing a leg needs a leg. Orders last up to ${OVERRIDE_WEEKS} weeks; placing it again renews it.">`
+  return `<div class="pn-form" title="The order is placed at once. A guarantee needs a state and a good; an embargo needs a nation; closing a leg needs a leg. Orders last up to ${OVERRIDE_WEEKS} weeks; placing it again renews it.">`
     + lab('shield', 'Order', `<select data-f="kind">${opt('export_ban', 'Ban export', kind === 'export_ban' || !kind)}${opt('guarantee', 'Guarantee supply', kind === 'guarantee')}${opt('embargo', 'Embargo a nation', kind === 'embargo')}${opt('close_leg', 'Close a leg', kind === 'close_leg')}</select>`)
     + lab('market', 'Good', `<select data-f="good">${opt('', '— choose a good —', !good)}${opt('*', 'All goods')}${goods.map((g) => opt(g, goodName(tables, g), g === good)).join('')}</select>`)
     + lab('state', 'State', `<select data-f="state">${opt('', 'whole nation', !state)}${mine.map((s) => opt(ids.states[s], stateName(tables, ids.states[s]), ids.states[s] === state)).join('')}</select>`)
@@ -461,7 +444,6 @@ section.trs { display: block; }
 .tr-seg { display: flex; gap: 4px; margin: 2px 0 6px; align-items: center; } .tr-seg button.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 600; }
 .tr-ctx { gap: 8px; flex-wrap: wrap; font-style: normal; }
 button.sm { padding: 2px 7px; font-size: 12px; }
-.tr-pv { display: flex; gap: 6px; align-items: center; padding: 2px 0; } .tr-pv span { flex: 1; }
 .tr-ag .pn-t a.lk, .tr-ag .pn-t .lk { font-size: 14px; }
 .tr-sub { font: 700 13px var(--title); font-variant: small-caps; color: var(--gold-hi); margin: 8px 0 3px; display: flex; gap: 6px; align-items: center; }
 .tr-formslot:empty { display: none; }
@@ -574,28 +556,15 @@ function drawTab() {
   drawBody();
 }
 
-function confirmDialog(pv, good, kind) {
-  return new Promise((resolve) => {
-    import('../kit/dialog.js').then(({ openDialog }) => {
-      let done = false;
-      const gn = goodName(ctxR?.tables, good);
-      openDialog({ title: `Apply ${EXC_LABEL[kind] ?? kind} on ${gn}?`, icon: EXC_ICON[kind] ?? 'shield', body: previewHtml(pv, { good: gn, kind }),
-        actions: [{ label: 'Apply', icon: 'check', kind: 'info', onClick: () => { done = true; resolve(true); } }, { label: 'Cancel', icon: 'cross', onClick: () => { done = true; resolve(false); } }],
-        onClose: () => { if (!done) resolve(false); } });
-    });
-  });
-}
-
-/** The one Tariff… button of a By-good row: pick the kind of exception (or remove it); the preview dialog follows. */
+/** The one Tariff… button of a By-good row: pick the kind of exception (or remove it); the exception is applied at once. */
 function tariffDialog(gid) {
   const cur = byGoodModel(ctxR.store, ctxR.tables, ctxR.me).find((r) => r.gid === gid)?.exception ?? null;
   const gn = goodName(ctxR.tables, gid);
   const go = (kind) => {
-    exceptionFlow(ctxR, { good: gid, kind }, (pv) => confirmDialog(pv, gid, kind)).then((sent) => {
-      if (sent) { note = kind ? `Submitted: ${kind} on ${gn}. It applies from next week.` : `Submitted: remove the exception on ${gn}.`; good = gid; drawBody(); }
-    });
+    exceptionFlow(ctxR, { good: gid, kind });
+    note = kind ? `Submitted: ${kind} on ${gn}. It applies from next week.` : `Submitted: remove the exception on ${gn}.`; good = gid; drawBody();
   };
-  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Tariff on ${gn}`, icon: 'tax', body: `<p>${cur ? `Now: <b>${esc(cur)}</b>.` : 'Now: the standard national rate.'} Pick an exception; a preview comes first.</p>`,
+  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Tariff on ${gn}`, icon: 'tax', body: `<p>${cur ? `Now: <b>${esc(cur)}</b>.` : 'Now: the standard national rate.'} Pick an exception; it applies at once.</p>`,
     actions: [...EXC.map((x) => ({ label: x.label, icon: x.icon, disabled: cur === x.kind, onClick: () => { go(x.kind); } })), ...(cur ? [{ label: 'Remove the exception', icon: 'cross', onClick: () => { go(null); } }] : []), { label: 'Cancel', icon: 'close' }] }));
 }
 
@@ -639,9 +608,8 @@ function onClick(e) {
   const x = e.target.closest('[data-exc]');
   if (x && !x.disabled) {
     const g = x.dataset.good, kind = x.dataset.exc || null;
-    exceptionFlow(ctxR, { good: g, kind }, (pv) => confirmDialog(pv, g, kind)).then((sent) => {
-      if (sent) { note = kind ? `Submitted: ${kind} on ${goodName(ctxR.tables, g)}. It applies from next week.` : `Submitted: remove the exception on ${goodName(ctxR.tables, g)}.`; good = g; drawBody(); }
-    });
+    exceptionFlow(ctxR, { good: g, kind });
+    note = kind ? `Submitted: ${kind} on ${goodName(ctxR.tables, g)}. It applies from next week.` : `Submitted: remove the exception on ${goodName(ctxR.tables, g)}.`; good = g; drawBody();
     return;
   }
   const lv = e.target.closest('[data-level]');
@@ -660,12 +628,9 @@ function onClick(e) {
     for (const inp of el.querySelectorAll('[data-f]')) f[inp.dataset.f] = inp.value;
     const args = overrideArgs(f);
     if (args.error) { note = `Not sent: ${args.error}.`; drawBody(); return; }
-    confirmOrder(ctxR, args).then((ok) => {
-      if (!ok || !el) return;
-      lastOrder = ctxR.send({ kind: 'override', args });
-      note = `Submitted: ${orderLabel({ kind: 'override', args }, ctxR.tables)} for ${args.weeks} weeks. It takes effect when the next week runs.`;
-      drawBody();
-    });
+    lastOrder = ctxR.send({ kind: 'override', args });
+    note = `Submitted: ${orderLabel({ kind: 'override', args }, ctxR.tables)} for ${args.weeks} weeks. It takes effect when the next week runs.`;
+    drawBody();
     return;
   }
   // a click anywhere on a row unfolds it

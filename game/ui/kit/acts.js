@@ -1,6 +1,6 @@
 // Acting buttons (workflow audit, 17 Dec): a problem on screen carries the buttons that act on it, right there.
 // Any element with data-order='{"kind":"guarantee"|"export_ban","state":sid,"good":g,"weeks":26}' is handled here, once, for the whole page:
-// confirmOrder (the scope dialog), then ctx.send({ kind: 'override', args }); the button is marked ordered (class `built`, title "Ordered: ...").
+// ctx.send({ kind: 'override', args }); the button is marked ordered (class `built`, title "Ordered: ...").
 // data-order='{"kind":"set_works","on":true}' sends the works programme switch (no dialog: one switch, no scope).
 // Build buttons are the existing data-build-direct ones (directbuild.js).
 //
@@ -83,15 +83,11 @@ export function installActs(ctx) {
       let cmd, label;
       if (a.kind === 'set_works') { cmd = { kind: 'set_works', args: { on: a.on !== false } }; label = orderLabel(cmd, ctx.tables); }
       else if (a.cmd?.kind) { cmd = { kind: a.cmd.kind, args: a.cmd.args ?? {} }; label = orderLabel(cmd, ctx.tables); }   // a famine lever: sent as it is
-      else if (a.override) {   // a famine lever that is an override: the scope dialog, except a cancel
-        const { confirmOrder } = await import('./confirm-order.js');
-        if (a.override.cancel == null && !(await confirmOrder(ctx, a.override))) return;
+      else if (a.override) {   // a famine lever that is an override
         cmd = { kind: 'override', args: a.override }; label = orderLabel(cmd, ctx.tables);
       }
       else {
         const args = orderArgs(a.kind, a.state, a.good, a.weeks ?? ORDER_WEEKS);
-        const { confirmOrder } = await import('./confirm-order.js');
-        if (!(await confirmOrder(ctx, args))) return;
         cmd = { kind: 'override', args }; label = `${orderLabel(cmd, ctx.tables)} for ${args.weeks} weeks`;
       }
       ctx.send(cmd);
