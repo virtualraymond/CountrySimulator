@@ -18,7 +18,7 @@ const KIND_WORDS = {
   setBankRate: 'bank rate change', setOwnersShare: "owners' share change", setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
   capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', proposeAgreement: 'proposal',
   truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',
-  progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget',
+  progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget', setAutoMethods: 'auto-upgrade of production methods',
 };
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? id;

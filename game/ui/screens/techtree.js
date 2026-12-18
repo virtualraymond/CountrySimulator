@@ -64,6 +64,8 @@ const CSS = `
 .tt-inno-v .num { font: inherit; }
 .tt-inno-v .ic { width: 24px !important; height: 24px !important; color: var(--info); }
 .tt-inno small { color: var(--dim); font-size: 11.5px; display: flex; gap: 4px; align-items: center; }
+.tt-auto { margin-top: 4px; font-size: 11.5px; padding: 2px 8px; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.tt-auto.on { border-color: var(--pos); color: var(--pos); }
 /* medallions */
 .tt-med { flex: none; display: grid; place-items: center; border-radius: 50%; overflow: hidden; width: 30px; height: 30px;
   background: radial-gradient(circle at 50% 35%, #3f5f78, #374148 70%, #0e1820); border: 2px solid var(--gold); box-shadow: 0 0 0 1px #000, inset 0 2px 3px #fff3, inset 0 -3px 6px #000a, 0 2px 4px #000a; }
@@ -364,6 +366,9 @@ function showCard(node) {
 function hideCard() { const hc = document.getElementById('tt-hc'); if (hc) hc.hidden = true; }
 
 const researchOn = () => ctxRef.store?.get('rpWeek') !== undefined;
+// auto-upgrade methods (setAutoMethods): the switch shows the order at once, until the snapshot carries it
+let autoPending = null;
+const autoOn = () => autoPending ?? (ctxRef.store?.get('autoMethods', ctxRef.me) === 1);
 
 function bannerHtml() {
   const me = ctxRef.me;
@@ -395,7 +400,8 @@ function bannerHtml() {
   let nKnown = 0;
   for (const st of states.values()) if (st.state === 'known') nKnown++;
   const inno = `<span class="tt-lbl">Innovation</span><span class="tt-inno-v">${rp === undefined ? lockChip('not yet') : value(rp, 'qty', { icon: 'rp', explain: `rp:${meId}` })}</span>`
-    + `<small>Innovation a week</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`;
+    + `<small>Innovation a week</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`
+    + (researchOn() ? `<button type="button" class="tt-auto${autoOn() ? ' on' : ''}" data-auto-pm aria-pressed="${autoOn()}" title="${esc(`When on, every tech you learn moves your buildings to the newest production method it opens, as if you switched them by hand; their owners keep it. The newest method is not always the most profitable: labour-saving steps pay only once wages are high.`)}">${icon(autoOn() ? 'check' : 'gear-run', { size: 12 })}Auto-upgrade methods: ${autoOn() ? 'on' : 'off'}</button>` : '');
   return `<div class="tt-cur">${cur}</div><div class="tt-latest">${latest}</div><div class="tt-inno">${inno}</div>`;
 }
 
@@ -570,6 +576,8 @@ function sendQueue() {
 }
 
 function onClick(e) {
+  const ap = e.target.closest('[data-auto-pm]');
+  if (ap && el.contains(ap)) { const on = !autoOn(); ctxRef.send({ kind: 'setAutoMethods', args: { on } }); autoPending = on; paintBanner(); return; }
   const lb = e.target.closest('[data-lic]');
   if (lb && el.contains(lb) && sel && !lb.disabled) {
     const seller = lb.dataset.lic, mode = lb.dataset.mode, tech = sel;
@@ -635,7 +643,9 @@ function recompute(force = false) {
   if (tech && simIds.length) queue = queue.filter((q) => { const i = simIds.indexOf(q); return i < 0 || tech[me * simIds.length + i] !== 1; });
   let h = 0;
   if (tech) for (let i = 0; i < tech.length; i++) if (tech[i]) h = (h * 31 + i + 1) >>> 0;
-  const s = `${h}|${studying}|${year}|${queue.join(',')}|${studyCostFor}|${ok(store?.get('studyLeft', me)) ? Math.round(store.get('studyLeft', me)) : ''}`;
+  const am = store?.get('autoMethods', me);
+  if (autoPending != null && (am === 1) === autoPending) autoPending = null;
+  const s = `${am}|${h}|${studying}|${year}|${queue.join(',')}|${studyCostFor}|${ok(store?.get('studyLeft', me)) ? Math.round(store.get('studyLeft', me)) : ''}`;
   if (!force && s === sig) return false;
   sig = s;
   const next = techStates({ rows, simIds, tech: tech ?? null, me, studying: ok(studying) ? studying : -1, queue, year });

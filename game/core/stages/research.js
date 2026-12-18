@@ -5,6 +5,7 @@
 import { initResearch as init, monthly, QUEUE } from '../research/research.js';
 import { treeOf } from '../research/tree.js';
 import { MODES } from '../research/licences.js';
+import { upgradeAfterLearning } from '../research/automethods.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
 function nationOf(ctx, cmd) {
@@ -41,6 +42,14 @@ export const COMMANDS = {
     if (!ctx.world.research) return reject(ctx, cmd, 'research');
     ctx.world.research.auto[n] = cmd.args?.on ? 1 : 0;
   },
+  /** setAutoMethods { on }: every tech learned moves the nation's buildings to the newest method it opens (research/automethods.js). */
+  setAutoMethods(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const R = ctx.world.research;
+    if (!R) return reject(ctx, cmd, 'research');
+    if (!R.autoPM) { if (!cmd.args?.on) return; R.autoPM = new Uint8Array(ctx.world.dims.nNations); }
+    R.autoPM[n] = cmd.args?.on ? 1 : 0;
+  },
   /** buyLicence { tech, seller, mode: 'sum' | 'royalty' }: queues an order for month end (s.5). */
   buyLicence(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
@@ -60,4 +69,15 @@ export const COMMANDS = {
 export function initResearch(world, tables) { init(world, tables); }
 
 /** runResearch(ctx): month-end research (s.4). */
-export function runResearch(ctx) { monthly(ctx); }
+export function runResearch(ctx) {
+  const R = ctx.world.research, A = R?.autoPM, tech = ctx.world.nations.tech;
+  if (!A || !A.some((x) => x) || !tech) { monthly(ctx); return; }
+  const nT = treeOf(ctx.tables).nT, before = new Map();
+  A.forEach((on, n) => { if (on) before.set(n, tech.slice(n * nT, (n + 1) * nT)); });
+  monthly(ctx);
+  for (const [n, old] of before) {   // research and licences settled this month end
+    const learned = new Set();
+    for (let t = 0; t < nT; t++) if (!old[t] && tech[n * nT + t] === 1) learned.add(ctx.tables.techs.rows[t].id);
+    if (learned.size) upgradeAfterLearning(ctx, n, learned);
+  }
+}

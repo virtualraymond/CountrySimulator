@@ -544,6 +544,7 @@ function reserved(arrays, sim) {
   // P6
   const R = w.research;
   put(arrays, 'rpWeek', copy(R?.rate));
+  if (R) arrays.autoMethods = R.autoPM ? Uint8Array.from(R.autoPM) : new Uint8Array(w.dims.nNations);   // setAutoMethods
   if (R?.queue) {
     const nN = w.dims.nNations, a = new Int32Array(nN).fill(-1), left = f64(nN);
     for (let n = 0; n < nN; n++) {
