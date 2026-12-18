@@ -287,16 +287,17 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
   </div>`;
 }
 
-// Columns, V3 order: the good, rank, price (£ with its % from base and small bar), balance (a warning mark when buy orders went unfilled), sell over buy.
-// At most four numbers a row (design/ai-and-ui.md, nation side panels): the rest unfolds.
+// Columns, V3 order: the good, price (£ with its % from base and small bar), unfilled, balance, sell orders, buy orders.
+// At most five numbers a row (design/ai-and-ui.md, nation side panels): rank and the rest unfold.
 const COLS = [
   { key: 'good', label: 'Good', title: 'Click a row to open it; the name opens the good' },
-  { key: 'rank', label: 'Rank', num: true, title: "Your rank among the nations by output of the good (open the row for your share of the world's output)" },
   { key: 'price', label: 'Price', num: true, title: 'Price at your capital, its change from the base price and a small bar against base' },
-  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value. A warning mark: buy orders went unfilled that imports could not reach (open the row, or the Unfilled tab for why)" },
-  { key: 'sb', label: 'Sell / buy', num: true, title: 'Offered for sale (top) and wanted (bottom) a week in your states' },
+  { key: 'uf', label: 'Unfilled', num: true, title: 'Buy orders in your states that found no goods this week, after imports (the Unfilled tab says why)' },
+  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value" },
+  { key: 'sell', label: 'Sell', num: true, title: 'Sell orders: offered for sale a week in your states' },
+  { key: 'buy', label: 'Buy', num: true, title: 'Buy orders: wanted a week in your states' },
 ];
-const COLS_CSS = 'minmax(0, 1fr) 30px 92px 58px 50px';
+const COLS_CSS = 'minmax(0, 1fr) 88px 50px 56px 44px 44px';
 
 /** gapValue(r) -> sell orders minus buy orders a week in money, each state at its own price (null when the row has no values). */
 export const gapValue = (r) => (ok(r.supplyV) && ok(r.wantedV) ? r.supplyV - r.wantedV : null);
@@ -337,8 +338,6 @@ export function rankHtml(r) {
   if (r.service || !ok(w?.rank) || !(w.share > 0)) return '<span class="mk-z" title="You make none of it">—</span>';
   return `<span class="mk-rk" title="Rank among the nations by output, and your share of the world's output"><b>#${esc(num(w.rank))}</b> · ${esc(pct(w.share))}</span>`;
 }
-const rankShort = (r) => (r.service || !ok(r.world?.rank) || !(r.world.share > 0) ? '<span class="mk-z" title="You make none of it">—</span>'
-  : `<b class="mk-rk" title="${esc(`Rank among the nations by output; your share of the world's output is ${pct(r.world.share)}`)}">#${esc(num(r.world.rank))}</b>`);
 
 /** balHtml(r) -> the balance as a readable signed number, the gap ÷ the larger side (never over 100%), and a centre bar of the same length. */
 export function balHtml(r) {
@@ -353,14 +352,14 @@ export function balHtml(r) {
     + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 /** The row's balance: the signed gap over its centre bar (the share of the larger side is in the title). */
-function balCell(r, mark = '') {
+function balCell(r) {
   const s = shown(r.supply), d = shown(r.demand);
   if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
   const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
   const w = Math.min(50, Math.abs(gap) / top * 50), gv = gapValue(r);
   const tip = `offered ${num(s)} · wanted ${num(d)} a week${even ? '' : ` · ${sign}${pct(Math.abs(gap) / top)} of the larger side`}${!even && ok(gv) ? ` · gap worth ${money(Math.abs(gv))} a week` : ''}`;
-  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${mark}${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
+  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 
 /** unfilledOf(r) -> { u, tip } for buy orders left unfilled a week, or null (service, no values, or under half a percent of what is wanted). */
@@ -372,13 +371,11 @@ function unfilledOf(r) {
   const tip = `${num(u)} of ${num(d)} wanted went unfilled a week (${pct(Math.max(0, 1 - u / d))} filled)${gap > 0 ? ` · shortage in Balance ${num(gap)}, of which imports filled ${num(covered)}` : ''}`;
   return { u, tip };
 }
-/** ufCell(r) -> units of buy orders left unfilled a week (a dash when all were filled); the hover sets it against the balance's shortage. */
+/** ufCell(r) -> units of buy orders left unfilled a week behind a warning mark (a dash when all were filled); the hover sets it against the balance's shortage. */
 function ufCell(r) {
   const x = unfilledOf(r);
-  return x ? `<span class="mk-bn sho" title="${esc(x.tip)}">${esc(num(x.u))}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  return x ? `<span class="mk-bn sho" title="${esc(x.tip)}"><span class="mk-ufm">${icon('warning', { size: 12, label: 'unfilled' })}</span>${esc(num(x.u))}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
 }
-/** ufMark(r) -> the warning mark beside the balance when buy orders went unfilled ('' when all were filled). */
-const ufMark = (r) => { const x = unfilledOf(r); return x ? `<span class="mk-ufm" title="${esc(`Unfilled: ${x.tip}`)}">${icon('warning', { size: 12, label: 'unfilled' })}</span>` : ''; };
 
 /** actHtml(r) -> what the player can do about a good his states are short of: build a maker, or open its trade orders. */
 export function actHtml(r) {
@@ -392,8 +389,8 @@ export function actHtml(r) {
 /** goodDetail(r) -> what unfolds under a row: the rest of its numbers, who makes it, and the buttons. */
 function goodDetail(r) {
   const kv = (l, h, t = '') => `<div class="pn-kv"${t ? ` title="${esc(t)}"` : ''}><span>${esc(l)}</span><b>${h}</b></div>`;
-  const kvs = [kv('Sell /wk', q(r.supply), 'Offered for sale a week in your states'), kv('Buy /wk', q(r.demand), 'Wanted a week in your states')];
-  if (!r.service) kvs.push(kv('Unfilled /wk', ufCell(r), 'Buy orders in your states that found no goods this week; the Unfilled tab says why'));
+  const kvs = [];   // sell, buy, unfilled and balance are the row's own columns
+  if (r.service) kvs.push(kv('Sell /wk', q(r.supply), 'Offered for sale a week in your states'), kv('Buy /wk', q(r.demand), 'Wanted a week in your states'));
   if (!r.service) {
     kvs.push(kv('Stocks', q(r.stock), 'Stocks and state stores in your states'),
       kv('Imports /wk', r.imports > 5e-4 ? `${ARROW.down} ${q(r.imports)}` : '<span class="mk-z">—</span>'), kv('Exports /wk', r.exports > 5e-4 ? `${ARROW.up} ${q(r.exports)}` : '<span class="mk-z">—</span>'), kv('Output rank', rankHtml(r)));
@@ -414,10 +411,9 @@ function goodRow(r, sel, opened) {
   const chips = r.service || !ok(r.coming) || r.coming === 0 ? '' : comingChip(r.coming, { explain: r.comingExplain });
   const nm = r.service ? `<b>${esc(r.name)}</b>` : openLink('good', { good: r.gid }, esc(r.name), { title: `Open ${r.name}` });
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
-    + `<div class="c-rank n">${dead ? '' : rankShort(r)}</div>`
     + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
-    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 2" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
-      : `<div class="c-bal n">${balCell(r, ufMark(r))}</div><div class="c-sb n"><span class="mk-sbs" title="sell orders">${q(r.supply)}</span><span class="mk-sbb" title="buy orders">${q(r.demand)}</span></div>`);
+    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 4" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
+      : `<div class="c-uf n">${r.service ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
@@ -653,6 +649,11 @@ const CSS = () => `
 .mk-dt .chev { width: 12px; color: var(--gold); } .mk-dt .pn-cnt { margin-left: auto; }
 .mk-food { display: grid; gap: 4px; } table.mk-ft { width: 100%; border-spacing: 0 2px; table-layout: fixed; } table.mk-ft th, table.mk-ft td { padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; } table.mk-ft td.n, table.mk-ft th.n { text-align: right; }
 .pn-row .pn-det .pn-kv > .mk-mk { flex: 1; }
+/* the goods row carries six columns: the market panel is wider than the 440px side default */
+#panel[data-kind="side"][data-screen="market"] { width: 520px }
+#app:has(#panel[data-kind="side"][data-screen="market"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="side"][data-screen="market"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + 520px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 520px - 500px) }
+#app:has(#panel[data-kind="side"][data-screen="market"]:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 520px - 40px) }
+.mk .c-uf .mk-bn { gap: 2px; align-items: center; }
 .uf-c { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border: 1px solid currentColor; border-radius: 2px; font: 11.5px var(--serif); white-space: nowrap; }
 .uf-c.neg { color: var(--neg); } .uf-c.warn { color: var(--warn, #e0b050); } .uf-c.neu { color: var(--dim); }
 .uf .pn-det { display: grid; gap: 6px; }

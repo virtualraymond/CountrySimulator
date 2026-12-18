@@ -109,9 +109,10 @@ test('T5: market rows by category then services; V3 panel columns (good, rank, p
   }
   const html = market.marketHtml(m, 'all');
   assert.ok(/c-price/.test(html) && /class="pc px-/.test(html), 'V3 panel: the price chip (£, % from base, bar) is a column of the goods row');
-  // a goods row has at most four number columns, and every old action still renders in its unfolded part
+  // a goods row has at most five number columns, and every old action still renders in its unfolded part
   const firstRow = html.slice(html.indexOf('class="pn-row mk-row'), html.indexOf('<div class="pn-det">'));
-  assert.ok((firstRow.match(/class="c-[a-z]+ n"/g) ?? []).length <= 4, 'at most four number columns in a goods row (design/ai-and-ui.md)');
+  assert.ok((firstRow.match(/class="c-[a-z]+ n"/g) ?? []).length <= 5, 'at most five number columns in a goods row (design/ai-and-ui.md)');
+  for (const c of ['c-uf', 'c-bal', 'c-sell', 'c-buy']) assert.ok(firstRow.includes(c), `goods row shows ${c}`);
   const short = { ...m.categories[0].rows[0], gid: 'glass', name: 'Glass', supply: 0, demand: 3, stock: 0, makers: [{ type: 'glassworks', name: 'Glassworks', sites: 0 }], service: false };
   const sh = market.marketHtml({ ...m, categories: [{ cat: 'staple', rows: [short] }], services: [] }, 'all');
   assert.match(sh, /pn-det[\s\S]*data-open="planner"[\s\S]*Build/); assert.match(sh, /data-open="trade"[^>]*overrides/); assert.match(sh, /Routes/);
@@ -308,10 +309,10 @@ test('step 6: qtyText formats quantities (0.6, 4.0, 340, 3,420, 12k, 1.4M)', () 
   assert.equal(qtyText(3420), '3,420'); assert.equal(qtyText(12400), '12.4k'); assert.equal(qtyText(1.4e6), '1.4M'); assert.equal(qtyText(0), '0'); assert.equal(qtyText(NaN), '—');
 });
 
-test('step 6: market table has the Rank and Price columns, sorts by them, and no sub-rows; GDP treemap and Food tab render clean', () => {
+test('step 6: market table has the Price column, rank in the unfolded row, sorts by them, and no sub-rows; GDP treemap and Food tab render clean', () => {
   const m = market.marketModel(store, tables, store.me);
   const html = market.marketHtml(m, 'all');
-  assert.match(html, /c-rank/); assert.match(html, /c-price/);
+  assert.match(html, /Output rank/); assert.match(html, /c-price/);
   assert.doesNotMatch(html, /c-where|Short \/ glut/); assert.doesNotMatch(market.summaryHtml(m, market.marketSummary(m, store, store.me)), /Shortages|Gluts/);
   assert.match(market.summaryHtml(m, { sold: 300, offered: 590, goodsWanted: 700 }), /<b>[^<]*110[^<]*<\/b><span>Balance/, 'summary balance is sell orders minus buy orders, not output minus buy orders');
   assert.match(market.balHtml({ supply: 60, demand: 49 }), /\+11<small>\+18%/); assert.match(market.balHtml({ supply: 0, demand: 3 }), /100%/); assert.match(market.balHtml({ supply: 700, demand: 5 }), /\+99%/);
