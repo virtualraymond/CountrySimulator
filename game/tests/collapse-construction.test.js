@@ -71,8 +71,8 @@ test('a shortage lengthens the build in the return: T years at the hurdle, not h
   const at = (fill) => { world.invest.fillLast[iron] = fill; return inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill').perUnit; };
   const full = at(1), half = at(0.5);
   close(half.cost, full.cost);                              // materials are not marked up by 1/fill any more
-  close(full.T, 78 / 52);   // build time x Victoria 3, 17 Dec 2026: 86.7 points, capped at 18 months
-  close(half.T, 78 / 52 / 0.5);
+  close(full.T, 26 / 52);   // three points a week, 17 Dec 2026: 86.7 points, capped at 6 months
+  close(half.T, 26 / 52 / 0.5);
   close(half.ret, half.exp / (half.cost * (1 + half.hurdle * half.T)));
   assert.ok(half.ret > full.ret * 0.5, 'far gentler than the old 50% cut');
 });

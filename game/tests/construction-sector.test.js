@@ -102,7 +102,7 @@ test('a site in a state with a sector buys CP and finishes; with no sector it fi
 
 test('a short sector sells what it has; the site\'s own crews do the rest', () => {
   const S = withSite(FED);
-  finish(S.sim, S.site);
+  finish(S.sim, S.site, 80);   // 17 Dec 2026: every site wants three points a week now, so the one-level sector is shared thinner: about 51 weeks
   assert.ok(S.site.done);
   assert.ok(S.site.cpSector > 0 && S.site.cpOwn > 0, `both: ${S.site.cpSector.toFixed(1)} bought, ${S.site.cpOwn.toFixed(1)} own`);
   assert.ok(Math.abs(S.site.cpSector + S.site.cpOwn - S.site.crewWeeks) < 0.02 * S.site.crewWeeks);
@@ -166,7 +166,7 @@ test('investors count CP at the construction price: the building bill is CP x pr
 test('live sites of an older save (no CP fields) run on: new site fields are default-safe', () => {
   const S = withSite(FED);
   for (const f of ['fb', 'cpWk', 'cpLast', 'ownLast', 'cpSector', 'cpOwn']) delete S.site[f];
-  finish(S.sim, S.site);
+  finish(S.sim, S.site, 80);
   assert.ok(S.site.done, 'finished without the fields');
   assert.ok(S.site.cpSector + S.site.cpOwn > 0.98 * S.site.crewWeeks);
 });

@@ -45,7 +45,9 @@ export const INVEST = Object.freeze({
   // Raymond, 17 Dec 2026 (night): build time tuned against Victoria 3 (a project takes at most 10 construction a week:
   // cost 200 -> 20 weeks, 400 -> 40, 800 -> 80). Ours: one construction point a week per level, so weeks = the level's
   // points (farm 25, mine 30, steelworks 55, railway 70), never under 3 months or over 18. Was 12 + 0.2 x (cw - 15), 12-24.
-  MONTHS_MIN: 3, MONTHS_MAX: 18, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 12 / 52,
+  // Raymond, 17 Dec 2026: faster, not wider: three construction points a week per level, so weeks = points / 3, 1 to 6 months
+  // (the queue's points go to fewer sites at once instead of spreading over many slow ones).
+  MONTHS_MIN: 1, MONTHS_MAX: 6, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 4 / 52,
   PRIORITY_BID: 1.2,        // state priority projects pay 20% more for materials
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the

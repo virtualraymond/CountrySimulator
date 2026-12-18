@@ -67,9 +67,9 @@ test('worked numbers: expected profit, hurdle, tied-up return, build time, shrin
   close(inv.shortageSignal(1, 87.5, 50), 1);
   close(inv.tiedReturn(0.14, 1, 0.1, 1), 0.14 / 1.1);
   // buildings.md: crew-weeks 25 -> 14 months -> 61 weeks; at least 12 months, at most 24.
-  assert.equal(inv.buildWeeks(25), 25);   // build time x Victoria 3, 17 Dec 2026
-  assert.equal(inv.buildWeeks(0), 13);
-  assert.equal(inv.buildWeeks(1000), 78);
+  assert.equal(inv.buildWeeks(25), 8);    // three points a week per level, 17 Dec 2026
+  assert.equal(inv.buildWeeks(0), 4);
+  assert.equal(inv.buildWeeks(1000), 26);
   // Owners short of cash: built smaller in proportion; under half a unit it waits.
   assert.deepEqual(inv.shrinkToCash(2, 400, 300), { size: 1.5, equity: 300 });
   assert.deepEqual(inv.shrinkToCash(2, 400, 50), { size: 0, equity: 0 });
@@ -87,12 +87,12 @@ test('candidates: return at today\'s prices, cost with materials and crews, hurd
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;      // crews at wage 5 + 20 iron at 50, x 1.1
   close(c.perUnit.exp, E);
   close(c.perUnit.cost, cost);
-  close(c.perUnit.T, 78 / 52);                                 // 86.7 crew-weeks: a 78-week build (18-month cap, 17 Dec 2026), materials all arriving
-  close(c.perUnit.ret, E / (cost * (1 + 0.086 * 1.5)));       // the money is tied up 1.5 years at the hurdle (collapse B2)
+  close(c.perUnit.T, 26 / 52);                                 // 86.7 crew-weeks: a 26-week build (6-month cap, three points a week), materials all arriving
+  close(c.perUnit.ret, E / (cost * (1 + 0.086 * 0.5)));       // the money is tied up half a year at the hurdle (collapse B2)
   close(c.perUnit.hurdle, 0.086);                             // the loan rate alone: no premium (DEPEASANTING s.8)
   assert.equal(c.perUnit.signal, 0);
   assert.equal(c.scale, 10);                                  // a present line: its own capacity (investment audit M2 (a), 16 Dec 2026; was max(10, 5, 3% of 1000))
-  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / (cost * 1.129) - 0.086) / 0.05));
+  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * Math.min(5, (E / (cost * 1.043) - 0.086) / 0.05));
   // Sorted best first by return per pound.
   const list = inv.candidates(ctx, 0);
   for (let i = 1; i < list.length; i++) {
@@ -111,7 +111,7 @@ test('candidates: an iron shortage lengthens the build (T) but not the cost (col
   world.invest.priceLast[0 * world.dims.nGoods + iron] = 87.5;
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;
-  const T = 1.5 / 0.9;
+  const T = 0.5 / 0.9;
   close(c.perUnit.signal, 1);
   close(c.perUnit.cost, cost);
   close(c.perUnit.T, T);
@@ -223,7 +223,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     const unit = (86.66666666666666 * 5 + 20 * 50) * 1.1;
     close(site.size, 1500 / unit);
     close(site.cash, 1500);
-    assert.equal(site.weeks, 78);                             // 86.7 crew-weeks, capped at 18 months (17 Dec 2026)
+    assert.equal(site.weeks, 26);                             // 86.7 crew-weeks, capped at 6 months (three points a week)
     assert.ok(ctx.reasons.some((r) => r.act === 'build' && r.target.id === 'mill'));
     assert.ok(ctx.reasons.some((r) => r.act === 'shrink' && r.target.id === 'mill'));
     for (let w = 0; w < 10; w++) {
