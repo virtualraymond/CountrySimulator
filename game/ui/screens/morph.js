@@ -13,11 +13,15 @@ export function morph(root, html) {
   return root;
 }
 
+// classes the app shell puts on a screen's nodes (app.js hideDupTitle): kept across repaints and left out of the match key,
+// or every repaint showed the hidden heading for a frame and the whole panel jumped
+const HOST_CLASSES = ['dup-title'];
+
 function keyOf(n) {
   if (n.nodeType !== 1) return '#' + n.nodeType;
   const k = n.getAttribute('data-key');
   if (k != null) return 'k:' + k;
-  const cls = (n.getAttribute('class') ?? '').trim().split(/\s+/)[0];
+  const cls = (n.getAttribute('class') ?? '').split(/\s+/).filter(c => c && !HOST_CLASSES.includes(c))[0] ?? '';
   return n.nodeName + '.' + cls + '/' + (n.getAttribute('data-ic') ?? '');
 }
 
@@ -50,6 +54,7 @@ function patchNode(parent, x, y) {
   if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { parent.replaceChild(y, x); return; }
   if (x.nodeType === 3 || x.nodeType === 8) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
   if (x.nodeType !== 1) return;
+  for (const c of HOST_CLASSES) if (x.classList.contains(c)) y.classList.add(c);
   for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
   for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
   if ('disabled' in x && x.disabled !== y.hasAttribute('disabled')) x.disabled = y.hasAttribute('disabled');
