@@ -209,7 +209,11 @@ export function crisisCardHtml(options, entries = {}, { nid = '' } = {}) {
 // ------------------------------------------------------------------ screen
 
 const CSS = `
-.cds { position: fixed; right: 14px; top: calc(var(--topbar-h) + 50px); z-index: 45; display: flex; flex-direction: column; gap: 10px; max-height: calc(var(--uih) - 120px); overflow-y: auto; width: 420px; }
+/* The card column hangs from the bottom edge of the construction strip, whatever its height, so a card can never cover it. Before the strip has painted, it starts at the outliner's top. */
+#slot-conbar { anchor-name: --conbar; }
+#slot-cards { position: fixed; right: 14px; top: calc(var(--topbar-h) + 8px); top: anchor(--conbar bottom, calc(var(--topbar-h) + 8px)); bottom: 12px; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+#slot-cards:empty { display: none; }
+.cds { pointer-events: auto; margin-top: 6px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; width: 420px; }
 #app:has(#panel:not([hidden])[data-size="wide"]) .cds, #app:has(#panel:not([hidden])[data-size="full"]) .cds { width: var(--outliner-w); }
 #app:has(#slot-cards .cds > *) #panel[data-size="full"]:not([hidden]) { right: calc(var(--outliner-w) + 22px); }   /* night 3: a 420px card covered a wide panel's close button; the panel leaves the outliner's width */
 .cd { background: var(--pan); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 22px #000a; }
