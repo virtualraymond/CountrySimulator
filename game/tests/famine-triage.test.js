@@ -43,6 +43,7 @@ test('P: poor wage earners (no job, no savings): the card says their money cover
   assert.equal(x.code, 'P'); assert.equal(x.cause, 'afford');
   assert.match(x.text, /money covers \d+% of their Grain \(price [\d.]+× base\); [\d.]+ Grain a week short/);
   assert.ok(x.short > 0 && x.need > x.short * 0.2, 'sized from the core (stapleShort), against the need');
+  assert.ok(x.got >= 0 && x.got <= x.need && x.plot >= 0 && x.out >= 0 && x.priceX > 0, 'breakdown fields for the Famine tab');
   assert.ok(['works', 'tax'].includes(x.best.kind), `first lever: ${x.best.kind}`);
   assert.ok(x.best.cost && x.best.time && x.best.side !== undefined, 'cost, time and side effect are named');
   const before = x.best.kind === 'tax' ? w.fiscal.rate[0] : w.fiscal.works[0];

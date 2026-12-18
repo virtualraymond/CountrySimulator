@@ -15,44 +15,84 @@ const triage = [
 ];
 const model = { rows: [], staple: 'grain', banLeft: 0, nat: null, lit: null };
 const mrow = (id, name, fed, weeks = 0, famine = false) => ({ s: 0, id, name, people: 10, profs: null, fed, famine: { weeks, famine, share: famine ? 0.4 : 0 }, jobless: 0 });
-const rowsOf = (html) => (html.match(/<tr class="pp-frow"/g) ?? []).length;
+const rowsOf = (html) => (html.match(/class="fam-row/g) ?? []).length;
+const listOf = (html) => html.match(/<div class="fam-list"[^]*?<\/div>(?=<div class="fam-detail")/)[0];
+const detailOf = (html) => html.slice(html.indexOf('<div class="fam-detail"'));
+const nBtn = (h) => (h.match(/<button/g) ?? []).length;
+const tabN = (h) => Number(h.match(/<b class="pp-n">(\d+)<\/b>/)?.[1] ?? 0);
 
-test('the Famine tab renders one row per triage entry, worst (most hungry) first, with the header line', () => {
+test('the list renders worst first, one row per state, with no buttons but the open-state icon', () => {
   const html = pop.famineTabHtml(triage, model, null, { goods: { rows: [] } });
   assert.equal(rowsOf(html), 3);
-  assert.ok(html.indexOf('Aldia') < html.indexOf('Bravia'), 'triage order is by hungry');
-  assert.match(html, /3 states in famine · .* hungry · .* Grain a week short/);
-  const byFed = pop.famineTabHtml(triage, model, { key: 'fed', dir: 1 }, null);
-  assert.ok(byFed.indexOf('Aldia') < byFed.indexOf('Bravia') && byFed.indexOf('Bravia') < byFed.indexOf('Cormia'), 'sorted by fed, low first');
-  assert.match(byFed, /data-sort-scope="famine"/);
+  const list = listOf(html);
+  assert.ok(list.indexOf('Aldia') < list.indexOf('Bravia') && list.indexOf('Bravia') < list.indexOf('Cormia'), 'worst (most hungry) first');
+  assert.equal(nBtn(list), 3, 'one open-state icon per row, nothing else');
+  assert.equal((list.match(/<button[^>]*class="fam-go"/g) ?? []).length, 3);
+  assert.doesNotMatch(list, /data-order|data-build-direct|data-why/);
+  assert.match(list, /fam-row on"[^>]*data-fam-sel="s_a"/, 'default selection is the worst state');
+  assert.match(list, /▲10/); assert.match(list, /▼10/);
 });
 
-test('cause chip and tooltip carry the numbers; the chip has a Why? link', () => {
-  const html = pop.famineTabHtml(triage, model);
-  assert.match(html, /Shipped abroad/); assert.match(html, /Harvest cut/); assert.match(html, /Recovering/);
-  const tip = pop.causeTip(triage[0]);
-  assert.match(tip, /^Shipped abroad: 9 Grain a week leaves for Tenia/);
-  assert.match(tip, /Need: 40 Grain a week/); assert.match(tip, /Got: 28 \(fed 60%\)/); assert.match(tip, /Short: 12 a week/); assert.match(tip, /50% flagged in famine/);
-  assert.match(html, /data-why="explain:fed:s_b"/);
-  assert.match(html, /title="[^"]*Need: 40/);
-  assert.match(html, /▲ \+10 pts/); assert.match(html, /▼ −10 pts/);
+test('trend shows only from 3 points; the tab badge equals the header N (share >= 5%)', () => {
+  const small = [T('s_a', 'Aldia', 9, { fed: 0.52, fedThen: 0.5 }), T('s_b', 'Bravia', 5, { share: 0.04, fedThen: 0.6 })];
+  assert.doesNotMatch(listOf(pop.famineTabHtml(small, model)), /▲|▼/);
+  const html = pop.populationScreenHtml(model, { tab: 'famine', triage: small });
+  assert.equal(tabN(html), 1);
+  assert.match(html, /<b class="num">1 state<\/b>/);
+  const all = pop.populationScreenHtml(model, { tab: 'famine', triage });
+  assert.equal(tabN(all), 3); assert.match(all, /<b class="num">3 states<\/b>/);
+  assert.match(all, /Hungry<\/span><b class="num">[^<]* people/); assert.match(all, /title="[^"]*unit of Grain per week|title="[^"]*units of Grain per week/);
 });
 
-test('the main button carries the lever\'s own order; a Build carries data-build-direct', () => {
-  const html = pop.famineTabHtml(triage, model);
-  assert.match(html, /act-main[^>]*data-order='\{&quot;override&quot;:\{&quot;kind&quot;:&quot;export_ban&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;good&quot;:&quot;grain&quot;,&quot;weeks&quot;:26\}\}'/);
-  assert.match(html, /data-build-direct='\{&quot;type&quot;:&quot;farm&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;size&quot;:3\}'/);
-  assert.match(html, /Cost: £100\. Takes: next week\. Side effect: a side effect/);
+test('detail of the default state: cause, breakdown, notes, one card per lever, Recommended on the first', () => {
+  const bravia = { ...triage[0], got: 28, plot: 3, out: 9, priceX: 1.8, notes: ['the freight levels needed are already being built'] };
+  const html = pop.famineTabHtml([bravia], model, null, null);
+  const d = detailOf(html);
+  assert.match(d, /Bravia: 60% fed, 30k hungry/); assert.match(d, /up 10 points in 4 weeks/);
+  assert.match(d, /Why they go hungry/); assert.match(d, /9 Grain a week leaves for Tenia/);
+  assert.match(d, /Need a week<\/dt><dd class="num">40 Grain/); assert.match(d, /Got<\/dt><dd class="num">28 Grain/); assert.match(d, /Short<\/dt><dd class="num">12 Grain/);
+  assert.match(d, /Own plot food<\/dt><dd class="num">3(?:\.0)? Grain/); assert.match(d, /Shipped out<\/dt><dd class="num">9(?:\.0)? Grain/); assert.match(d, /Price × base<\/dt><dd class="num">1.8×/);
+  assert.match(d, /the freight levels needed are already being built/);
+  assert.match(d, /data-why="explain:fed:s_b"/); assert.match(d, /Why\? \(full chain\)/);
+  assert.equal((d.match(/<li class="fam-card/g) ?? []).length, 2, 'one card per lever');
+  assert.equal((d.match(/Recommended/g) ?? []).length, 1);
+  assert.ok(d.indexOf('Recommended') < d.indexOf('Build 3 Farm'), 'best card first');
+  assert.match(d, /£100/); assert.match(d, /next week/); assert.match(d, /a side effect/);
 });
 
-test('a lever that does not exist is a locked note, not a button', () => {
-  const html = pop.famineTabHtml([triage[1]], model);
-  assert.match(html, /<small class="pp-note pp-lock">[^]*granary release is not available yet/);
-  assert.doesNotMatch(html, /<button[^>]*>[^<]*(?:<[^>]+>)*granary/i);
-  assert.doesNotMatch(html, /data-order|data-build-direct/);
+test('each enabled card has exactly one button with the lever\'s own order', () => {
+  const d = detailOf(pop.famineTabHtml([triage[0]], model));
+  const cards = d.split('<li class="fam-card').slice(1);
+  assert.equal(cards.length, 2);
+  for (const c of cards) assert.equal(nBtn(c), 1);
+  assert.match(cards[0], /act-main[^>]*data-order='\{&quot;override&quot;:\{&quot;kind&quot;:&quot;export_ban&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;good&quot;:&quot;grain&quot;,&quot;weeks&quot;:26\}\}'[^>]*>[^<]*(?:<[^>]+>)*Ban</);
+  assert.match(cards[1], /data-build-direct='\{&quot;type&quot;:&quot;farm&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;size&quot;:3\}'/);
+  assert.match(cards[1], />Build</);
 });
 
-test('empty state: no famine, the three lowest fed with their watch weeks', () => {
+test('a lever that does not exist is a greyed locked card, not a button', () => {
+  const d = detailOf(pop.famineTabHtml([triage[1]], model));
+  assert.match(d, /<li class="fam-card pp-lock lock">[^]*granary release is not available yet/);
+  const lock = d.match(/<li class="fam-card pp-lock lock">[^]*?<\/li>/)[0];
+  assert.equal(nBtn(lock), 0);
+  assert.doesNotMatch(d, /data-order|data-build-direct/);
+  assert.match(d, /it ends by itself/, 'a plain note stays an info line');
+});
+
+test('selecting another state switches the detail panel; the cause label is plain text', () => {
+  const html = pop.famineTabHtml(triage, model, 's_c');
+  assert.match(detailOf(html), /Cormia: 92% fed/); assert.doesNotMatch(detailOf(html), /Aldia:/);
+  assert.match(listOf(html), /fam-row on"[^>]*data-fam-sel="s_c"/);
+  assert.match(detailOf(pop.famineTabHtml(triage, model, 'nope')), /Aldia: 40% fed/, 'unknown selection falls back to the worst');
+  assert.match(listOf(html), /<span class="fam-c tn tn-neg">[^]*Shipped abroad/);
+  assert.match(pop.causeTip(triage[0]), /^Shipped abroad: 9 Grain a week leaves for Tenia/);
+});
+
+test('no absolute positioning in the Famine tab markup', () => {
+  assert.doesNotMatch(pop.famineTabHtml(triage, model), /position:\s*absolute/);
+});
+
+test('empty state: No famine plus the three lowest fed with their watch weeks', () => {
   const m = { ...model, rows: [mrow('x1', 'Xa', 0.99), mrow('x2', 'Xb', 0.85, 3), mrow('x3', 'Xc', 0.9, 1), mrow('x4', 'Xd', 0.97)] };
   const html = pop.famineTabHtml([], m);
   assert.match(html, /No famine\. States closest to it:/);

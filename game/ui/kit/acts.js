@@ -52,14 +52,17 @@ export function leverTitle(best) {
   return bits.length ? `${label}. ${bits.join('. ')}.` : label;
 }
 
+/** leverVerb(best) -> the short button word for a lever card (verb: true in bestActHtml): Build, Ban, Guarantee, else Do it (pure). */
+export const leverVerb = (best) => ({ build: 'Build', export_ban: 'Ban', guarantee: 'Guarantee' }[best?.kind] ?? 'Do it');
+
 /**
- * bestActHtml(tables, best, { main = false }) -> one button for a famine triage lever (worker/famine.js: best / also); main = the card's first, larger button (pure).
+ * bestActHtml(tables, best, { main = false }) -> one button for a famine triage lever (worker/famine.js: best / also); main = the card's first, larger button; verb = the short word (Build / Ban / Guarantee / Do it) as its label (pure).
  * A lever carries the command the UI sends: an override goes through the scope dialog (data-order { override }), a Build through the direct builder,
  * Laws opens the screen, any other order (store order, works, head tax, subsidy, buy, reopen) is sent as it is (data-order { cmd }).
  */
-export function bestActHtml(tables, best, { main = false } = {}) {
+export function bestActHtml(tables, best, { main = false, verb = false } = {}) {
   if (!best?.kind) return '';
-  const cls = main ? 'act act-main' : 'act act-2', label = best.label ?? best.kind, title = leverTitle(best), ic = LEVER_ICON[best.kind] ?? 'check';
+  const cls = main ? 'act act-main' : 'act act-2', label = verb ? leverVerb(best) : best.label ?? best.kind, title = leverTitle(best), ic = LEVER_ICON[best.kind] ?? 'check';
   if (best.kind === 'build') return btn(cls, ic, label, `data-build-direct='${directArgs(best.type, best.state, best.size ?? 1)}'`, title);
   if (best.kind === 'laws') return `<button type="button" class="al-lv ${cls}" data-open="laws" data-args="{}" title="${esc(title)}">${icon('laws')}${esc(label)}</button>`;
   if (!best.cmd) return '';

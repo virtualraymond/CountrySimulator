@@ -1,7 +1,7 @@
 // Famine triage (17 Dec 2026, rebuilt to docs/ledger/FAMINE-CAUSES.md): for each of the player's starving states, WHY it starves,
 // HOW BIG the gap is in units the player acts in, and two or three ranked orders (cost, time to work, side effect). Read-only on the world.
 //
-//   famineTriage(env) -> [{ state, name, hungry, short, need, fed, fedThen, share, good, goodName,
+//   famineTriage(env) -> [{ state, name, hungry, short, need, got, plot, out, priceX, fed, fedThen, share, good, goodName,
 //                           cause: 'lag'|'afford'|'outbid'|'stores'|'supply'|'plots', code, text, notes: [string], best, also: [lever] }]
 //   lever = { kind, label, state, good, cmd: { kind, args } | null, cost, time, side, note?, type?, size? }
 //     cmd is the command the UI sends (ctx.send(cmd)), so a test can send the same one through the host.
@@ -162,7 +162,8 @@ export function famineTriage(env) {
     const hhFill = w.markets.hhFill[i], mFill = w.markets.fill[i], atCeil = w.markets.band?.[i] === 1;
     const K = Math.max(1, Math.ceil(short / Math.max(1e-9, perLevel(w, t, s, stapleType, g)) - 1e-9));
     const jobless = (H.jobless?.[s] ?? 0) / Math.max(1e-9, H.labour?.[s] ?? 0);
-    const base_ = { state: sid, name, hungry, short, need, fed, fedThen: hist(s), share, good: goodRow.id, goodName: gName, notes: [] };
+    const shipped = routes.reduce((a, r) => (r.src === s && r.good === g && r.flow > 0 && !r.blocked ? a + r.flow : a), 0);   // breakdown fields for the Famine tab
+    const base_ = { state: sid, name, hungry, short, need, got: Math.max(0, need - short), plot: hh ? hh.plotEat[s] : 0, out: shipped, priceX: pr, fed, fedThen: hist(s), share, good: goodRow.id, goodName: gName, notes: [] };
     const fin = (cause, code, text, cand, notes = []) => {
       const c = cand.filter(Boolean);
       out.push({ ...base_, cause, code, text, notes, best: c[0] ?? null, also: c.slice(1, 3) });
