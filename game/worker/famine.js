@@ -43,7 +43,7 @@ import { buildPlan } from './build-plan.js';
 import { overlay } from './overlays.js';
 import { POP } from '../core/pop/params.js';
 
-export const FILL_ON_SALE = 0.95, FAMINE_SHARE = 0.05, FED_LOW = 0.8, FED_OK = 0.9, SIGNIF = 0.25;
+export const FILL_ON_SALE = 0.95, FAMINE_SHARE = POP.FAM_STATE_SHARE, FED_LOW = 0.8, FED_OK = 0.9, SIGNIF = 0.25;
 const pct = (x) => `${Math.round(100 * x)}%`;
 const num = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
 const ECON_WORD = { [ECON.TRADITIONAL]: 'Traditional order', [ECON.MARKET]: 'Market economy', [ECON.MIXED]: 'Mixed economy', [ECON.PLANNED]: 'Planned economy' };

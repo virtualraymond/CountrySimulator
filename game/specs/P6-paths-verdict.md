@@ -73,7 +73,7 @@ Losses before events: a game-ending week fires no cards. P5, when it lands, call
 | `wkInc` (own currency, week) | P4: wages + Cottager farm income of the 6 working professions, after rent | `Σ acct.wages` of the nation's non-public buildings |
 | `inc` (own currency, week) | P4 households income + owners' profit + net income from abroad (P3 report field when added) | value added `Σ (acct.revenue − acct.inputs)` of all non-public buildings + `acct.wages` of public ones (s.6.1) |
 | `spendWeek` | `flows.treasuryOut[n]` (P7 adds it) | 0 |
-| `famineShare` | P4: share of the nation's pop in states with famine declared | 0 |
+| `famineShare` | P4: share of the nation's pop in states with famine declared (5%+ of the state's people in famine groups) | 0 |
 | `greatWorks` (count) | world / P5 | 0 |
 | `regimeFell` U8, `regimeHow` I8 | P5 (0 fell, 1 charter, 2 crushed) | 0 |
 

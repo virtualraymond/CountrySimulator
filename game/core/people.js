@@ -7,6 +7,7 @@ import { HOLDER, pay } from './money.js';
 import { nProfOf } from './households.js';
 import * as market from './labour/market.js';
 import { P10 } from './labour/params.js';
+import { POP } from './pop/params.js';
 
 /** nProf(tables) -> professions per state (1 without a professions table). */
 export const nProf = (tables) => Math.max(1, tables.professions?.rows?.length ?? 0);
@@ -66,14 +67,15 @@ export function fedState(world, s, fallback = 1) {
   return h > 0 ? f / h : fallback;
 }
 
-/** famine(world, s) -> 1 while s (or any of its groups) is in famine (P4-population pop.famine), else 0. */
+/** famine(world, s) -> 1 while POP.FAM_STATE_SHARE or more of s's people are in groups in famine (P4-population pop.famine), else 0. */
 export function famine(world, s) {
   const f = world.pop?.on ? world.pop.famine : null;
   if (!f) return 0;
   if (f.length === world.dims.nStates) return f[s] > 0 ? 1 : 0;
-  const nP = nProfOf(world);
-  for (let p = 0; p < nP; p++) if (f[s * nP + p] > 0) return 1;
-  return 0;
+  const nP = nProfOf(world), heads = world.households.heads;
+  let all = 0, fam = 0;
+  for (let p = 0; p < nP; p++) { const g = s * nP + p, h = heads[g]; if (h > 0) { all += h; if (f[g] > 0) fam += h; } }
+  return all > 0 && fam / all >= POP.FAM_STATE_SHARE ? 1 : 0;
 }
 
 /** cpi(world, s) -> Basic basket at this week's prices ÷ at base prices (households.cpi, R5). */

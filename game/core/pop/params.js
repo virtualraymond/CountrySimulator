@@ -13,6 +13,8 @@ export const POP = Object.freeze({
   // s.5.4 famine counters: on after FAM_WEEKS under FAM_IN fed, off after FAM_WEEKS_OUT above FAM_OUT (Raymond 18 Dec 2026: was 8 weeks
   // under 0.80 and 8 above 0.90; hunger short of famine already lowers standard of living through the fed share)
   FAM_IN: 0.60, FAM_OUT: 0.75, FAM_WEEKS: 12, FAM_WEEKS_OUT: 4,
+  // a state is in famine when this share of its people are in groups in famine (was: any one group, however small)
+  FAM_STATE_SHARE: 0.05,
   // s.5.5 ageing a year
   UP_CHILD: 0.049, UP_WORK: 0.013,
   // s.6 cities, Lodging, health

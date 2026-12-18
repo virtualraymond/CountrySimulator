@@ -1,9 +1,9 @@
 {
-  "about": "P4-pop s.5.3-5.4 famine: a0 farmhands fed 0.70, a1 farmhands fed 0.55 from week 0; vital only. Famine alert for a1 at week 11 (12 weeks below 0.60); a0 at 0.70 is hungry, not in famine; a1 hits the -4% a year net cap every month. Base death 30 (Q8).",
+  "about": "P4-pop s.5.3-5.4 famine: a0 farmhands fed 0.70, a1 farmhands fed 0.55 from week 0; vital only. Famine alert for a1 at week 11 (12 weeks below 0.60); a0 at 0.70 is hungry, not in famine. Deaths follow the standard of living (17 Dec 2026), pinned here: a0 sol 25 (factor 1.25), a1 sol 0 (factor 4), so a1 hits the -4% a year net cap every month. Births 46 x fB(fed) x (1 - 0.25 x 0.15); deaths 21 x fS(sol) x age multipliers.",
   "map": "test5", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "people": { "clear": true, "groups": { "t5_a0:farmhands": [370, 560, 70], "t5_a1:farmhands": [370, 560, 70] } },
-    "popPin": { "fed": { "t5_a0": 0.70, "t5_a1": 0.55 }, "lit": { "*": 0.15 }, "r": { "*": 1 }, "cityShare": { "*": 0 } },
+    "popPin": { "fed": { "t5_a0": 0.70, "t5_a1": 0.55 }, "sol": { "t5_a0": 25, "t5_a1": 0 }, "lit": { "*": 0.15 }, "r": { "*": 1 }, "cityShare": { "*": 0 } },
     "popSwitch": { "only": ["vital"] }
   },
   "print": { "fields": [ { "path": "pop.N[t5_a0]", "label": "N a0" }, { "path": "pop.flow.born[t5_a0]", "label": "born a0" }, { "path": "pop.flow.died[t5_a0]", "label": "died a0" },
@@ -14,11 +14,11 @@
     "alerts.famine == 1 at week 11",
     "pop.famine[t5_a1][farmhands] == 1 at week 11",
     "pop.famine[t5_a0][farmhands] == 0",
-    "abs(pop.flow.born[t5_a0] / 26.5533 - 1) <= 0.001",
-    "abs(pop.flow.died[t5_a0] / 58.2852 - 1) <= 0.001",
-    "abs(pop.N[t5_a0] / 968.2681 - 1) <= 0.0005",
+    "abs(pop.flow.born[t5_a0] / 31.0614 - 1) <= 0.001",
+    "abs(pop.flow.died[t5_a0] / 26.1983 - 1) <= 0.001",
+    "abs(pop.N[t5_a0] / 1004.8632 - 1) <= 0.0005",
     "abs(pop.N[t5_a1] / 960.7245 - 1) <= 0.0005",
-    "abs(pop.flow.died[t5_a1] / 65.7374 - 1) <= 0.001",
+    "abs(pop.flow.died[t5_a1] / 69.7067 - 1) <= 0.001",
     "abs((pop.flow.born[t5_a1] - pop.flow.died[t5_a1]) / (pop.N[t5_a1] - 1000) - 1) <= 1e-9"
   ]
 }

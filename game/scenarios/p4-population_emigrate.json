@@ -1,5 +1,5 @@
 {
-  "about": "P4-pop s.8.3 emigration: hands 370/560/70 in a0 with a sail port (230 berths a year); wage 1.0, jobless 0.2, fed 0.5 (famine at week 11, push x3), ls 0; test_east = far prairies (1.4 + 0.5 land); overseas only; cash 50 a head. Caps 1% a month, 6% a year. plotShare pinned 0 (owner answer M4, 16 Dec 2026: home prospects now add plot income x plot share; the pinned wage / jobless stand for the whole home income, as before).",
+  "about": "P4-pop s.8.3 emigration: hands 370/560/70 in a0 with a sail port (230 berths a year); wage 1.0, jobless 0.2, fed 0.5 (famine at week 11, push x3), ls 0; test_east = far prairies (1.4 + 0.5 land); overseas only; cash 50 a head. Month 1 is under the move-out limit; from month 2 the plan is over it, so emigration = 0.0023 x weeks in the month x people at the month's start (memoryless limit, no yearly cap). Distress emigration adds to it from week 20, so the limit is checked on months 2 to 4. plotShare pinned 0 (owner answer M4, 16 Dec 2026: home prospects now add plot income x plot share; the pinned wage / jobless stand for the whole home income, as before).",
   "map": "test5", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "buildings": [ { "op": "add", "id": "t5_a0:port", "type": "port", "state": "t5_a0", "capacity": 200 } ],
@@ -14,14 +14,13 @@
     "reasons": { "kinds": ["migrate"], "limit": 4 } },
   "expect": [
     "abs(pop.last.emig[t5_a0] / 8.9242 - 1) <= 0.002 at week 3",
-    "abs(pop.last.emig[t5_a0] / 9.1486 - 1) <= 0.002 at week 7",
-    "abs(pop.last.emig[t5_a0] / 11.3306 - 1) <= 0.002 at week 12",
-    "abs(pop.last.emig[t5_a0] / 8.9607 - 1) <= 0.002 at week 16",
-    "abs(pop.last.emig[t5_a0] / 8.8788 - 1) <= 0.002 at week 20",
-    "abs(pop.last.emig[t5_a0] / 9.9428 - 1) <= 0.002 at week 25",
-    "abs(pop.flow.emig[t5_a0] / 57.1857 - 1) <= 0.002",
+    "abs(pop.last.emig[t5_a0] / (0.0023 * 4 * pop.N[t5_a0]@3) - 1) <= 0.0005 at week 7",
+    "abs(pop.last.emig[t5_a0] / (0.0023 * 5 * pop.N[t5_a0]@7) - 1) <= 0.0005 at week 12",
+    "abs(pop.last.emig[t5_a0] / (0.0023 * 4 * pop.N[t5_a0]@12) - 1) <= 0.0005 at week 16",
+    "pop.last.emig[t5_a0] >= 0.0023 * 4 * pop.N[t5_a0]@16 at week 20",
+    "pop.flow.emig[t5_a0] <= 0.0023 * 52 * 1000 * 1.03",
     "alerts.famine == 1 at week 11",
     "pop.abroad[t5_a0][test_west] == 0 always",
-    "abs(pop.N[t5_a0] / 944.0851 - 1) <= 0.001"
+    "abs(pop.N[t5_a0] - (1000 - pop.flow.emig[t5_a0] + pop.flow.returned[t5_a0])) <= 0.001"
   ]
 }
