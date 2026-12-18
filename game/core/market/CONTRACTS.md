@@ -1,5 +1,9 @@
 # Phase 1 contracts: state markets, production, rationing, services
 
+> **18 Dec 2026: the price rule below is replaced.** Buildings and traders keep unsold goods on their own shelves and ask from them; buyers take the cheapest first; one clearing price per state x good (`clearUniform`); input stocks; no 25-175% band, no lost goods, no 50% floor. Spec: `Kingdom Simulator/docs/ledger/STOCK-MARKET-BUILD.md`. Where this file still describes `targetPrice`, `offerQty`, `loseUnsold` or the ceiling, the spec wins.
+> `markets.pe` and `services.pe` (expected prices, read by every decision) shadow `price`: any code that sets a start or base `price` must set `pe` too (construction's base once missed it and every sector bid 0).
+
+
 Spec: `lon\design\plans\build_plan.md` s.2 Phase 1; `lon\design\drafts\v2\markets.md` s.1–2; `lon\design\tables\buildings.md` (s.1 units, upkeep, idle decay) and `goods.md` (base prices, bulk, spoilage, services). Core rules from `ARCHITECTURE.md` apply (no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, reason records). Change a signature here first, then the code.
 
 ## 1. Packages and files
