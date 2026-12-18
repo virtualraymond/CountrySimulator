@@ -6,6 +6,48 @@ import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
+import { serviceOf } from '../core/finance/construction.js';
+import { recipeOf } from '../core/production.js';
+
+/**
+ * efficiency(sim, me) -> the nation's construction points this week, Victoria 3 style (points are national: one pool).
+ * full: points a week at every level fully staffed and supplied; made: what the sector can make now (levels x staffed run x
+ * input throughput); staff: made share lost to staffing; input: throughput from the scarcest input (50% floor, production.js);
+ * shorts: [{ good, fill }] inputs delivered under 95%; used: points bought this week (the national market's sold, finished
+ * sites included); offered: points the sector put on sale (what was wanted, at most made); dry: every offered point was
+ * bought, so a project that got none was waiting for points; levels.
+ */
+export function efficiency(sim, me) {
+  const { tables, world: w } = sim;
+  const k = serviceOf(tables);
+  const out = { full: 0, made: 0, run: 1, input: 1, shorts: [], used: 0, offered: 0, dry: false, levels: 0 };
+  if (k < 0) return out;
+  const fill = new Map();
+  let ranW = 0, inW = 0;
+  for (const bd of w.buildings) {
+    if (bd.type !== 'construction' || w.states.nation[bd.state] !== me || !(bd.built > 0)) continue;
+    const r = recipeOf(tables, bd), o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    if (!o) continue;
+    const full = o.perCap * bd.built, open = o.perCap * Math.max(0, bd.capacity) * (bd.run ?? 1), f = bd.inFactor ?? 1;
+    out.levels += bd.built; out.full += full; out.made += open * f; ranW += open; inW += open * f;
+    r.inputs.forEach((x, i) => {
+      if (x.item.kind !== 'good' || !(x.perCap > 0)) return;
+      const id = tables.goods.rows[x.item.idx].id, d = bd.inFill?.[i] ?? 1, a = fill.get(id) ?? [0, 0];
+      a[0] += open * d; a[1] += open; fill.set(id, a);
+    });
+  }
+  out.run = out.full > 0 ? ranW / out.full : 1;
+  out.input = ranW > 0 ? inW / ranW : 1;
+  for (const [good, [d, n]] of fill) if (n > 0 && d / n < 0.95) out.shorts.push({ good, fill: d / n });
+  out.shorts.sort((a, b) => a.fill - b.fill);
+  const s0 = w.states.nation.indexOf(me);
+  if (s0 >= 0) {   // services.clearConstruction writes the national figures to every state of the nation
+    const i = s0 * (w.services.band.length / w.dims.nStates) + k;
+    out.used = w.services.sold[i] ?? 0; out.offered = w.services.supply[i] ?? 0;
+  }
+  out.dry = out.offered > 0.05 && out.used >= out.offered - 0.05;
+  return out;
+}
 
 // Keep both construction views on the same eligibility and site identity checks.
 export function siteCancellation(sim, me, site) {
@@ -31,8 +73,13 @@ export function worksQueue(sim, me) {
     return { state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week, why };
   });
   const sites = [];
-  for (const site of w.sites ?? []) {
-    if (site.done || site.abandoned || w.states.nation[site.state] !== me) continue;
+  // the pool's order (investment.queueSiteService): priority first, then the oldest; 'ahead' = points the sites above took
+  const mine = [];
+  (w.sites ?? []).forEach((site, i) => { if (!site.done && !site.abandoned && w.states.nation[site.state] === me) mine.push([site, i]); });
+  mine.sort((a, b) => (b[0].priority ? 1 : 0) - (a[0].priority ? 1 : 0) || a[1] - b[1]);
+  const eff = efficiency(sim, me);
+  let ahead = 0;
+  for (const [site] of mine) {
     const row = tables.buildings?.rows[tables.buildings.index.get(site.type)];
     const crew = row ? crewPerUnit(row) : 0;
     const weeks = crew > 0 ? buildWeeks(crew) : null;
@@ -42,12 +89,16 @@ export function worksQueue(sim, me) {
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
       // pool did not reach this week is waiting for points (no estimate)
       work, weeksLeft: work == null || !weeks ? null : pace(site, weeks),
-      waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0),
+      // waiting for points: it got none and the projects above it used every point the nation made (its own materials,
+      // if short, are named in the hover, not as the cause)
+      waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && eff.dry,
+      cp: site.crewWeeks > 0 ? { got: site.cpLast ?? 0, rate: site.crewWeeks / Math.max(1, site.weeks ?? 1), ahead, priority: !!site.priority } : null,
       stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
       shortages: siteShortages(w, tables, site),
     });
+    ahead += site.cpLast ?? 0;
   }
-  return { week: w.week, queue, maxQueue: works.SB.MAX_QUEUE,
+  return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE,
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
 }
 

@@ -22,10 +22,57 @@ const bLink = (tables, type, state) =>   // the building of this type in this st
 
 const tile = (ic, big, label, title) => `<div class="wk-tile" title="${esc(title)}">${icon(ic, { size: 22 })}<b>${big}</b><span>${esc(label)}</span></div>`;
 
-/** siteRow(tables, s, busy) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
-function siteRow(tables, s, busy) {
+const p1 = (x) => (Math.round(x * 10) / 10).toLocaleString();
+
+/** effTitle(tables, e) -> the efficiency tile's hover text: what the sector could make, what it makes, and what cuts it. */
+function effTitle(tables, e) {
+  const L = [`Construction points this week: ${p1(e.made)} of ${p1(e.full)} a week (${pct(e.full > 0 ? e.made / e.full : 1)})`,
+    `${num(e.levels)} construction sector level${e.levels === 1 ? '' : 's'} across the nation; points go to every project in the nation, top of the queue first.`];
+  if (e.run < 0.995) L.push(`Staffing and open levels: ${pct(e.run)} (unfilled jobs make fewer points).`);
+  if (e.input < 0.995) L.push(`Input throughput: ${pct(e.input)}. A level works only as far as its scarcest input arrives (never under 50%):`);
+  for (const x of e.shorts) L.push(`   ${goodName(tables, x.good)}: ${pct(x.fill)} delivered`);
+  L.push(`Used by projects: ${p1(e.used)} a week.`);
+  if (!e.dry) L.push('Spare points: more projects could build at full pace.');
+  else L.push('All points are used: build construction sector levels, or fix its inputs, to build faster.');
+  return L.join('\n');
+}
+
+/** effLine(tables, e) -> a warning under the tiles while short inputs cut the nation's construction points. */
+function effLine(tables, e) {
+  if (!e || !(e.full > 0) || !e.shorts.length) return '';
+  const lost = e.full * e.run * (1 - e.input);
+  const names = e.shorts.slice(0, 3).map((x) => `${goodName(tables, x.good)} ${pct(x.fill)}`).join(', ');
+  return `<p class="wk-eff" title="${esc(effTitle(tables, e))}">${icon('warning', { size: 13 })}Construction at ${pct(e.made / e.full)}: short of ${esc(names)} delivered, −${p1(lost)} points a week for every project in the queue.</p>`;
+}
+
+/** barTitle(tables, s, e) -> a project bar's hover text: points this week against its full pace, why, and what would help. */
+function barTitle(tables, s, e) {
+  const c = s.cp;
+  if (!c) return s.work == null ? '' : pct(s.work) + ' built';
+  const L = [`${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  const shorts = (s.shortages ?? []).map((g) => goodName(tables, g));
+  if (s.waiting) {
+    L.push(`Waiting: the projects above it took all ${p1(e ? e.used : c.ahead)} points the nation made this week.`);
+    if (shorts.length) L.push(`Its own materials are also short here: ${shorts.join(', ')}.`);
+    L.push(s.public ? 'To start it sooner: move it up the queue, or build construction sector levels.' : 'Private projects share the same points: more construction sector levels help them too.');
+    return L.join('\n');
+  }
+  if (shorts.length) L.push(`Waiting for its own materials: ${shorts.join(', ')}. Work runs at most one week ahead of what has arrived.`);
+  else if (s.stalled) L.push('Its owners cannot pay for this week\'s points.');
+  else if (c.got >= c.rate - 0.05) L.push('Building at full pace.');
+  else if (c.got > 0) L.push(`Slowed: the projects above it took ${p1(c.ahead)} points and it got what was left.`);
+  else L.push('It took no points this week although some were left; it starts again next week.');
+  if (!shorts.length && c.got < c.rate - 0.05 && !s.stalled) {
+    if (e && e.shorts.length) L.push(`The construction sector is short of ${e.shorts.slice(0, 3).map((x) => goodName(tables, x.good)).join(', ')}, so it makes ${pct(e.full > 0 ? e.made / e.full : 1)} of its points.`);
+    L.push(s.public ? 'To speed it up: move it up the queue, build construction sector levels, or supply the sector\'s inputs.' : 'Private projects share the same points: more construction sector levels help them too.');
+  }
+  return L.join('\n');
+}
+
+/** siteRow(tables, s, busy, e) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
+function siteRow(tables, s, busy, e = null) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g));
-  const stall = s.stalled || shorts.length;
+  const stall = !s.waiting && (s.stalled || shorts.length);
   const status = stall
     ? `<span class="wk-stall" title="${esc(shorts.length ? 'Waiting for ' + shorts.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}stalled${shorts.length ? ': ' + esc(shorts.slice(0, 2).join(', ')) + (shorts.length > 2 ? '…' : '') : ''}</span>`
     : s.waiting ? `<span class="wk-dim" title="Construction points are national and go to the queue from the top; this project gets them once those above it are served">${icon('timer', { size: 13 })}waiting for points</span>`
@@ -33,8 +80,8 @@ function siteRow(tables, s, busy) {
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
   return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
     <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.size)}</span>
-    <span class="wk-bar${stall ? ' stall' : ''}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
-    <span class="wk-pc" title="${s.work == null ? '' : pct(s.work) + ' built'}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}
+    <span class="wk-bar${stall ? ' stall' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}" title="${esc(barTitle(tables, s, e))}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
+    <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}
     ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}</li>`;
 }
 
@@ -51,7 +98,8 @@ export function worksHtml(ctx, q, view = {}) {
   const tables = ctx.tables;
   if (!q) return '<div class="wk"><p class="wk-dim">Loading the construction queue…</p></div>';
   const sites = q.sites ?? [], waiting = q.queue ?? [];
-  const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
+  const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public);   // both in the pool's order (works-queue)
+  const e = q.eff ?? null;
   const busy = !!view.busy, off = no => (busy || no ? ' disabled' : '');
   const tools = waiting.map((x, k) => {
     const name = `${typeName(tables, x.type)} in ${stateName(tables, x.state)}`, why = busy ? 'Order sent: advance one week' : null;
@@ -70,15 +118,17 @@ export function worksHtml(ctx, q, view = {}) {
     <div class="wk-tiles">
       ${tile('crane', `${num(gov.length)} <small>+ ${num(priv.length)}</small>`, 'under way', `${gov.length} government and ${priv.length} private projects under way`)}
       ${tile('timer', `${num(waiting.length)} <small>of ${num(q.maxQueue)}</small>`, 'waiting', 'Government projects waiting to start (held by a pause, the law share or a private site)')}
+      ${e ? tile('crane', `${p1(e.made)} <small>${pct(e.full > 0 ? e.made / e.full : 1)}</small>`, 'points a week', effTitle(tables, e)) : ''}
     </div>
+    ${effLine(tables, e)}
     ${pauseHtml(q, view)}
     <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
     <section><h3>Government</h3>
-      ${list([...gov.map(s => siteRow(tables, s, busy)), ...tools], 'No government projects.')}
+      ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
       <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
-      ${list(priv.map(s => siteRow(tables, s)), 'Investors are building nothing now.')}</section></div>`;
+      ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
 }
 
 /** pauseHtml(q, view) -> pause / resume government construction and the auto-pause at £0 toggle; view.pend shows orders not yet run. */
@@ -115,6 +165,7 @@ const CSS = `
 .wk-bar { height: 10px; background: #00000066; border-radius: 5px; overflow: hidden } .wk-bar i { display: block; height: 100%; background: var(--pos) }
 .wk-bar.stall i { background: var(--warn) } .wk-bar.wait { background: repeating-linear-gradient(45deg, #ffffff14 0 6px, #00000055 6px 12px) }
 .wk-stall { color: var(--warn) } .wk-q { color: var(--dim) }
+.wk-bar.slow i { background: var(--gold) } .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
 .wk .lnk { padding: 0; background: none; border: 0; color: var(--info); cursor: pointer; font: inherit } .wk .lnk:hover { text-decoration: underline }
 `;
 function injectCss() {
