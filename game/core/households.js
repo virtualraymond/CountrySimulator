@@ -22,7 +22,7 @@ import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
 import { effLand, landOf, cottageOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
-import { compileRecipes } from './production.js';
+import { compileRecipes, recipeOf } from './production.js';
 import { methodOpen } from './research/gates.js';
 
 export { wageWeek };
@@ -93,10 +93,10 @@ export function plotMade(world, tables, bd) {
 }
 
 /**
- * makeable(world, tables) -> Uint8Array nGoods: 1 when some nation has a method open that makes the good, or an
- * overseas region sells it (found once a week). Nobody wants a good that nobody can make (Raymond, 18 Dec 2026):
- * households leave it out of the need's mix even where old stock lies about; a need with no wanted good costs and
- * orders nothing.
+ * makeable(world, tables) -> Uint8Array nGoods: 1 when some nation has a method open that makes the good, or a
+ * building somewhere already makes it (found once a week). Nobody wants a good that no country can make (Raymond,
+ * 18 Dec 2026, the Victoria 3 rule): households leave it out of the need's mix, whether or not old stock lies about
+ * or an overseas region offers it; a need with no wanted good costs and orders nothing.
  */
 const makeCache = new WeakMap();
 export function makeable(world, tables) {
@@ -111,8 +111,11 @@ export function makeable(world, tables) {
       if (open) out[o.item.idx] = 1;
     }
   }
-  const side = world.continent?.overseas?.side;
-  if (side) for (let i = 0; i < side.length; i++) if (side[i] === -1) out[i % nG] = 1;
+  // start mills run methods whose technology no nation is recorded as knowing: a good being made is makeable
+  for (const b of world.buildings ?? []) {
+    if (!(b.capacity > 0)) continue;
+    for (const o of recipeOf(tables, b).outputs) if (o.item.kind === 'good') out[o.item.idx] = 1;
+  }
   makeCache.set(world, { week: world.week, tables, out });
   return out;
 }
