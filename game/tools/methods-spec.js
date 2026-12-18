@@ -25,7 +25,7 @@ export const SPEC = {
     power: [
       { name: 'Muscle', default: true },
       { id: 'horse', name: 'Horse teams', tech: null, good: 'grain', qty: 1.5, equip: 'tools' },
-      { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 1.2, equip: 'machinery' },
+      { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 1.2, equip: 'steel' },
       { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', qty: 1.0, equip: 'machinery' },
     ],
     secondary: [
@@ -45,14 +45,14 @@ export const SPEC = {
     fam: 'textile', unskilled: 'operatives', capital: { tools: 0.2, machinery: 0.8 },
     keep: ['textile.water_frames_and_hand_looms'],
     techniques: [
-      T('Power looms', 'P-29', 1.3, 'machinery', { id: 'textile.power_looms', raw: ['cotton'], gate: 1 }),
-      T('Ring frames', 'P-32', 1.3, 'steel', { id: 'textile.ring_frames', raw: ['cotton'], gate: 2 }),
+      T('Power looms', 'P-29', 1.3, 'tools', { id: 'textile.power_looms', raw: ['cotton'], gate: 1 }),
+      T('Ring frames', 'P-32', 1.3, 'machinery', { id: 'textile.ring_frames', raw: ['cotton'], gate: 2 }),
       T('Electric mill', 'P-06', 1.3, 'copper', { id: 'textile.electric_mill', raw: ['cotton'], gate: 3 }),
     ],
     power: [
       { name: 'Muscle', default: true },
-      { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'machinery', equipQty: 2, river: true },
-      { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 2.5, equip: 'machinery' },
+      { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 4, river: true },
+      { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 2.5, equip: 'steel' },
       { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', qty: 2, equip: 'machinery' },
     ],
     secondary: [
@@ -74,7 +74,7 @@ export const SPEC = {
   },
   cottonp: {
     fam: 'plant', unskilled: 'farmhands', keep: ['cottonp.hand_picked_rows'],
-    techniques: [T('Ginned bales', 'P-28', 1.25, 'tools', { id: 'cottonp.ginned_bales' }), T('Steam gin', 'P-02', 1.25, 'machinery', { gate: 2, legacy: 'steam_gin_and_fertiliser', extra: ['cottonp.secondary.fertiliser'] })],
+    techniques: [T('Ginned bales', 'P-28', 1.25, 'tools', { id: 'cottonp.ginned_bales' }), T('Steam gin', 'P-02', 1.25, 'steel', { gate: 2, legacy: 'steam_gin_and_fertiliser', extra: ['cottonp.secondary.fertiliser'] })],
     secondary: [S('fertiliser', 'Fertiliser', 'P-38', 0.2, 0.08, 'fertilizer')],
   },
   sugarp: {
@@ -94,7 +94,7 @@ export const SPEC = {
   },
   timbercamp: {
     fam: 'mines', unskilled: 'farmhands', keep: ['timbercamp.axe_and_saw'],
-    techniques: [T('Frame-saw mill', 'P-27', 1.3, 'steel', { gate: 1, legacy: 'water_sawmill' }), T('Steam sawmill', 'P-01', 1.25, 'machinery', { gate: 2, legacy: 'steam_sawmill' })],
+    techniques: [T('Frame-saw mill', 'P-27', 1.3, 'steel', { gate: 1, legacy: 'water_sawmill' }), T('Steam sawmill', 'P-01', 1.25, 'iron', { gate: 2, legacy: 'steam_sawmill' })],
   },
   fishery: {
     fam: 'food', power: 'sea', unskilled: 'hands', keep: ['fishery.sail_boats'],
@@ -104,21 +104,21 @@ export const SPEC = {
   // ---- mines and quarries (water, steam, electric)
   coalmine: {
     fam: 'mines', unskilled: 'hands', keep: ['coalmine.pick_and_basket'],
-    techniques: [T('Pumped workings', 'P-02', 1.3, 'machinery', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'steel', { gate: 2 }),
+    techniques: [T('Pumped workings', 'P-02', 1.3, 'steel', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'machinery', { gate: 2 }),
       T('Blasting galleries', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasted_galleries' }), T('Electric cutters', 'P-06', 1.25, 'copper', { gate: 3, legacy: 'electric_cutters' })],
   },
   ironmine: {
     fam: 'mines', unskilled: 'hands', keep: ['ironmine.pick_and_basket'],
-    techniques: [T('Pumped workings', 'P-02', 1.3, 'machinery', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'steel', { gate: 2 }),
+    techniques: [T('Pumped workings', 'P-02', 1.3, 'steel', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'machinery', { gate: 2 }),
       T('Blasting galleries', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasted_galleries' }), T('Electric drills', 'P-06', 1.25, 'copper', { gate: 3, legacy: 'electric_drills' })],
   },
   coppermine: {
     fam: 'mines', unskilled: 'hands', keep: ['coppermine.pick_and_basket'],
-    techniques: [T('Pumped workings', 'P-02', 1.3, 'machinery', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'steel', { gate: 2 }), T('Blasting galleries', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasted_galleries' })],
+    techniques: [T('Pumped workings', 'P-02', 1.3, 'steel', { gate: 2, legacy: 'steam_pumping' }), T('Deep shafts and safety lamps', 'P-11', 1.25, 'machinery', { gate: 2 }), T('Blasting galleries', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasted_galleries' })],
   },
   silvermine: {
     fam: 'mines', unskilled: 'hands', keep: ['silvermine.shaft_and_patio_refining'],
-    techniques: [T('Steam hoists', 'P-02', 1.3, 'machinery', { id: 'silvermine.hoisted_shafts', gate: 2, legacy: 'steam_hoists' }), T('Blasting and smelting', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasting_and_smelting' })],
+    techniques: [T('Steam hoists', 'P-02', 1.3, 'steel', { id: 'silvermine.hoisted_shafts', gate: 2, legacy: 'steam_hoists' }), T('Blasting and smelting', 'P-15', 1.3, 'explosives', { gate: 2, legacy: 'blasting_and_smelting' })],
   },
   goldmine: {
     fam: 'mines', unskilled: 'hands', keep: ['goldmine.placer_panning'],
@@ -127,19 +127,19 @@ export const SPEC = {
   },
   sulfurpit: {
     fam: 'mines', unskilled: 'hands', keep: ['sulfurpit.open_digging'],
-    techniques: [T('Melting vats', 'P-02', 1.4, 'machinery', { gate: 2, legacy: 'steam_melting' }), T('Hot-water pumping', 'P-47', 1.25, 'steel', { gate: 2, legacy: 'hot_water_pumping' })],
+    techniques: [T('Melting vats', 'P-02', 1.4, 'steel', { gate: 2, legacy: 'steam_melting' }), T('Hot-water pumping', 'P-47', 1.25, 'machinery', { gate: 2, legacy: 'hot_water_pumping' })],
   },
   derrick: { fam: 'mines', unskilled: 'hands', keep: ['derrick.cable_tool_well'], techniques: [T('Rotary rigs', 'P-47', 1.4, 'steel', { gate: 2, legacy: 'rotary_drilling_and_pipes' })] },
   brickworks: {
     fam: 'metal', unskilled: 'hands', keep: ['brickworks.clamp_kilns'],
-    techniques: [T('Coal kilns', null, 1.3, 'coal', { id: 'brickworks.coal_kilns', drop: ['timber'] }), T('Ring kilns', 'P-35', 1.3, 'machinery', { id: 'brickworks.ring_kilns' })],
+    techniques: [T('Coal kilns', null, 1.3, 'coal', { id: 'brickworks.coal_kilns', drop: ['timber'] }), T('Ring kilns', 'P-35', 1.3, 'steel', { id: 'brickworks.ring_kilns' })],
   },
   cementworks: { fam: 'metal', unskilled: 'hands', keep: ['cementworks.shaft_kilns'], techniques: [T('Rotary kilns', 'P-16', 1.4, 'machinery', { id: 'cementworks.rotary_kilns' })] },
 
   // ---- mills and works
   woolmill: {
     fam: 'textile', unskilled: 'operatives', keep: ['woolmill.carding_and_hand_looms'],
-    techniques: [T('Steam mules', 'P-29', 1.3, 'machinery', { id: 'woolmill.mule_spinning', gate: 1, legacy: 'steam_mules' }), T('Combing sheds', 'P-30', 1.25, 'steel', { gate: 2, legacy: 'combing_machines' })],
+    techniques: [T('Steam mules', 'P-29', 1.3, 'tools', { id: 'woolmill.mule_spinning', gate: 1, legacy: 'steam_mules' }), T('Combing sheds', 'P-30', 1.25, 'machinery', { gate: 2, legacy: 'combing_machines' })],
     secondary: [S('dye_house', 'Dye house', 'P-18', 0.12, 0.10, 'sulphur')],
   },
   garment: {
@@ -165,13 +165,13 @@ export const SPEC = {
   },
   steelworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['steelworks.charcoal_forge'],
-    techniques: [T('Coke furnace and puddling', 'P-08', 1.3, 'coal', { id: 'steelworks.coke_furnace_and_puddling', drop: ['timber'] }), T('Hot-blast furnace', 'P-10', 1.25, 'machinery', { id: 'steelworks.hot_blast_furnace_new' }),
-      T('Bessemer converters', 'P-13', 1.3, 'bricks', { gate: 2, legacy: 'converter_steel' }), T('Open-hearth furnaces', 'P-14', 1.25, 'sulphur', { gate: 2, legacy: 'hearth_steel' })],
+    techniques: [T('Coke furnace and puddling', 'P-08', 1.3, 'coal', { id: 'steelworks.coke_furnace_and_puddling', drop: ['timber'] }), T('Hot-blast furnace', 'P-10', 1.25, 'bricks', { id: 'steelworks.hot_blast_furnace_new' }),
+      T('Bessemer converters', 'P-13', 1.3, 'machinery', { gate: 2, legacy: 'converter_steel' }), T('Open-hearth furnaces', 'P-14', 1.25, 'sulphur', { gate: 2, legacy: 'hearth_steel' })],
     secondary: [S('slag', 'Slag works', 'P-16', 0, 0.05, 'tools', { outGood: 'fertilizer', outQty: 2 })],
   },
   toolworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['toolworks.smithy_and_forge'],
-    techniques: [T('Steam hammers', 'P-01', 1.25, 'machinery', { gate: 2, legacy: 'steam_hammers' }), T('Machine tool shop', 'P-12', 1.35, 'copper', { gate: 2, legacy: 'machine_cut_tools' })],
+    techniques: [T('Steam hammers', 'P-01', 1.25, 'coal', { gate: 2, legacy: 'steam_hammers' }), T('Machine tool shop', 'P-12', 1.35, 'machinery', { gate: 2, legacy: 'machine_cut_tools' })],
   },
   machineworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['machineworks.engine_shop'],

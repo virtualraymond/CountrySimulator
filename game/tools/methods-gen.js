@@ -51,24 +51,24 @@ const MUSCLE = { name: 'Muscle', default: true };
 export const POWER = {
   agri: [MUSCLE,
     { id: 'horse', name: 'Horse teams', tech: null, good: 'grain', share: 0.14, equip: 'tools' },
-    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.14, equip: 'machinery' },
+    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.14, equip: 'steel' },
     { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.14, equip: 'machinery' }],
   works: [MUSCLE,
-    { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'machinery', equipQty: 2, river: true },
-    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'machinery' },
+    { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 4, river: true },
+    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'steel' },
     { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', share: 0.52, equip: 'machinery' }],
   sea: [{ name: 'Sail and oar', default: true },
-    { id: 'capstan', name: 'Steam capstan', tech: 'P-01', good: 'coal', share: 0.12, equip: 'machinery' },
-    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'machinery' },
+    { id: 'capstan', name: 'Steam capstan', tech: 'P-01', good: 'coal', share: 0.12, equip: 'steel' },
+    { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'steel' },
     { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.3, equip: 'machinery' }],
 };
 const NONE = { id: 'none', name: 'None', default: true };
 /** Labour families (TECH-REWORK s.4: one Works-branch tech per labour step per family): steps, their techs, the power step each needs. */
 export const FAM = {
   farm: { power: 'agri', capital: { tools: 0.3, machinery: 0.7 }, labour: [NONE,
-    { id: '1', name: 'Horse machinery', tech: 'P-37', needsPower: 1 }, { id: '2', name: 'Steam threshing', tech: 'P-39', needsPower: 2 }, { id: '3', name: 'Tractors', tech: 'P-42', needsPower: 3 }] },
+    { id: '1', name: 'Horse machinery', tech: 'P-37', needsPower: 1, capital: { tools: 1 } }, { id: '2', name: 'Steam threshing', tech: 'P-39', needsPower: 2 }, { id: '3', name: 'Tractors', tech: 'P-42', needsPower: 3 }] },
   plant: { power: 'agri', capital: { tools: 0.3, machinery: 0.7 }, labour: [NONE,
-    { id: '1', name: 'Tramways and presses', tech: 'P-59', needsPower: 1 }, { id: '2', name: 'Steam ploughs and centrifuges', tech: 'P-60', needsPower: 2 }, { id: '3', name: 'Motor cultivation', tech: 'P-61', needsPower: 3 }] },
+    { id: '1', name: 'Tramways and presses', tech: 'P-59', needsPower: 1, capital: { tools: 1 } }, { id: '2', name: 'Steam ploughs and centrifuges', tech: 'P-60', needsPower: 2 }, { id: '3', name: 'Motor cultivation', tech: 'P-61', needsPower: 3 }] },
   mines: { power: 'works', capital: { tools: 0.4, machinery: 0.6 }, labour: [NONE,
     { id: '1', name: 'Rock drills and tramways', tech: 'P-56', needsPower: 0 }, { id: '2', name: 'Compressed-air drills', tech: 'P-57', needsPower: 2 }, { id: '3', name: 'Electric haulage and cutters', tech: 'P-58', needsPower: 3 }] },
   textile: { power: 'works', capital: { tools: 0.2, machinery: 0.8 }, labour: [NONE,
@@ -220,9 +220,10 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         const dI = target - dP - dMech * mechWage;                       // this step's own capital-goods bill, a week
         if (!(dI > 0)) throw new Error(`${id}: the power step alone costs more than the band allows`);
         const I = prevI + dI;
-        row.delta.inputs = Object.entries(capital).map(([g, share]) => ({ good: g, qty: r3(I * W2M * share / price[g]) }));
+        const cap = Lb.capital ?? capital;                                // a step that opens before the machine works names its own (tools only)
+        row.delta.inputs = Object.entries(cap).map(([g, share]) => ({ good: g, qty: r3(I * W2M * share / price[g]) }));
         row.delta.staff = [{ profession: S.unskilled, qty: r3(-dL * n) }, { profession: 'mechanics', qty: r3(dMech * n) }];
-        row.equipment = Object.entries(capital).map(([g, share]) => ({ good: g, qty: r3(dI * W2M * EQUIP_MONTHS * share / price[g]) }));
+        row.equipment = Object.entries(cap).map(([g, share]) => ({ good: g, qty: r3(dI * W2M * EQUIP_MONTHS * share / price[g]) }));
         if (gate > 0) row.gates = [{ group: 'power', min: gate }];
         row.wStar = null; row.dL = dL;
         prevI = I; prevP = powerCostWeek(gate);

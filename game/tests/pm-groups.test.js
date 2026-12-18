@@ -391,3 +391,19 @@ test('owners\' switch lock: 8 weeks give or take 4 per building, the first windo
   assert.equal(after.size, 9, 'every lock length from 4 to 12 occurs'); assert.equal(first.size, 9, 'every first week from 0 to 8 occurs');
   assert.equal(investment.nextSwitchWeek({ methodWeek: 30 }, 7), investment.nextSwitchWeek({ methodWeek: 30 }, 7), 'fixed: a run replays the same');
 });
+
+// No machinery before the machine works: a building's upkeep, and every method or step whose techs neither come after the
+// machine works' own tech in the tree nor belong to a later decade, asks for no machinery (inputs, step inputs, equipment).
+test('machinery is asked for only once the machine works can open', () => {
+  const techs = new Map(tables.techs.rows.map((t) => [t.id, t]));
+  const works = tables.buildings.rows.find((b) => b.id === 'machineworks');
+  const opens = Math.min(...works.unlockTechs.map((id) => techs.get(id).decade));
+  const after = (id, seen = new Set()) => works.unlockTechs.includes(id) || (techs.get(id).needs ?? []).some((n) => !seen.has(n) && (seen.add(n), after(n, seen)));
+  const early = (r) => (r.needs ?? []).every((id) => techs.get(id).decade <= opens && !after(id));
+  const uses = (list) => (list ?? []).some((x) => x.good === 'machinery');
+  const bad = [];
+  for (const b of tables.buildings.rows) if (uses(b.upkeep?.materials)) bad.push(`${b.id} upkeep`);
+  for (const r of tables.methods.rows) if (early(r) && uses(r.inputs)) bad.push(r.id);
+  for (const r of tables.methodsteps.rows) if (early(r) && (uses(r.delta?.inputs) || uses(r.equipment))) bad.push(r.id);
+  assert.deepEqual(bad, []);
+});
