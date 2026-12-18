@@ -23,11 +23,19 @@ test('land tax on plot dues: due = land rate x dues, paid = collection x due, bo
   const W = sim.world, F = W.fiscal, nN = W.dims.nNations;
   runWeek(sim);                                          // a week of plot sales so the dues base is live
   // every nation with dues: land tax on at 25%, so the base shows up
-  const n = [...Array(nN).keys()].find((k) => tables.nations.rows[k].playable !== false && W.states.nation.some((x, s) => x === k && duesOf(W)[s] > 0));
-  assert.ok(n >= 0, 'a nation whose Gentry draws dues');
-  F.on[n * N_TAX + TAX.LAND] = 1; F.rate[n * N_TAX + TAX.LAND] = 0.25;
-  const i = n * N_TAX_SLOTS + TAX.LAND, due0 = F.baseTotal[i], rev0 = F.revTotal[i];
+  const withDues = (k) => tables.nations.rows[k].playable !== false && W.states.nation.some((x, s) => x === k && duesOf(W)[s] > 0);
+  const all = [...Array(nN).keys()].filter(withDues);
+  assert.ok(all.length > 0, 'a nation whose Gentry draws dues');
+  const mark = new Map();
+  for (const k of all) {
+    F.on[k * N_TAX + TAX.LAND] = 1; F.rate[k * N_TAX + TAX.LAND] = 0.25;
+    mark.set(k, [F.baseTotal[k * N_TAX_SLOTS + TAX.LAND], F.revTotal[k * N_TAX_SLOTS + TAX.LAND]]);
+  }
   runWeek(sim);
+  // a nation whose dues sold this week too (in a grain glut a nation's dues may not sell in a given week)
+  const n = all.find(withDues);
+  assert.ok(n >= 0, 'a nation whose dues sold in both weeks');
+  const i = n * N_TAX_SLOTS + TAX.LAND, [due0, rev0] = mark.get(n);
   const dues = duesOf(W);
   let wantDue = 0, wantPaid = 0;
   for (let s = 0; s < W.dims.nStates; s++) if (W.states.nation[s] === n && dues[s] > 0) {
