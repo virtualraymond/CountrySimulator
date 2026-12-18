@@ -63,35 +63,38 @@ export function worksStateBuild(ctx, n, best, bar) {
 }
 
 /**
- * worksConstruction(ctx, n) -> true when a state_build of one construction sector level was issued (Raymond, 17 Dec 2026 night:
- * the sector is the government's, so only the state adds levels). The own state where the sector sold out last week (the points
- * wanted exceed the points made: services.demand > services.supply) by most, with none of the type already queued or being built there.
+ * worksConstruction(ctx, n) -> true when a state_build of construction sector levels was issued (Raymond, 17 Dec 2026 night:
+ * the sector is the government's, so only the state adds levels). Construction points are national, so the gap is the
+ * nation's: the points wanted last week less the points sold (services.demand / sold hold the nation's figures in each of
+ * its states), counted once. One order covers it, in the own state with the most labour, and none while a level of the
+ * sector is queued or being built anywhere in the nation (its own site already wants points).
  */
 export function worksConstruction(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal, sv = world.services;
   const k = serviceOf(tables);
   if (!F || !sv || k < 0 || world.week < 1) return false;
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
+  if ((F.queue ?? []).some((q) => q.nation === n && q.type === CONSTRUCTION)) return false;
+  if ((world.sites ?? []).some((x) => !x.done && !x.abandoned && x.nation === n && x.type === CONSTRUCTION)) return false;
   const nK = sv.band.length / world.dims.nStates;
-  // one level makes its base method's points a month; size the order to the points missing (17 Dec 2026 night: one level a
-  // cycle left the sector at a sixth of the points wanted), every short state in the same pass
   const mrow = tables.methods?.rows?.find((r) => r.building === CONSTRUCTION);
-  const perLevel = (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52;
-  let any = false;
-  for (let s = 0; s < world.dims.nStates; s++) {
-    if (world.states.nation[s] !== n) continue;
-    const g = sv.demand[s * nK + k] - sv.supply[s * nK + k];
-    if (!(g > 1e-6)) continue;
-    if ((F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === CONSTRUCTION)) continue;
-    if ((world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === CONSTRUCTION)) continue;
-    const size = perLevel > 0 ? Math.max(1, Math.ceil(g / perLevel)) : 1;
+  const perLevel = (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52;   // one level makes its base method's points a month
+  const own = [];
+  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) own.push(s);
+  if (!own.length) return false;
+  const i0 = own[0] * nK + k, g = sv.demand[i0] - (sv.sold ? sv.sold[i0] : sv.supply[i0]);
+  if (!(g > 1e-6)) return false;
+  const size = perLevel > 0 ? Math.max(1, Math.ceil(g / perLevel)) : 1;
+  const lab = world.households?.labour;
+  own.sort((a, b) => (lab ? lab[b] - lab[a] : 0) || a - b);
+  for (const s of own) {
     const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size };
     if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
     aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: CONSTRUCTION, state: args.state }, amount: size,
       because: [{ factor: 'points_short', value: g }] });
-    any = true;
+    return true;
   }
-  return any;
+  return false;
 }
 
 /**
