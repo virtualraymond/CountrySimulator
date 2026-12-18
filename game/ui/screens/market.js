@@ -384,12 +384,11 @@ export function foodModel(store, tables, me, model) {
 
 /** foodHtml(f, sort) -> the Food tab: staples with price chip and balance, then how well each state is fed. */
 export function foodHtml(f) {
-  const cols = [{ key: 'good', label: 'Staple' }, { key: 'price', label: 'Price' }, { key: 'bal', label: 'Balance' }, { key: 'short', label: 'Shortage' }];
-  const rows = f.staples.map((r) => ({ key: r.gid, cls: 'mk-frow2', sv: { good: r.name.toLowerCase(), price: r.price ?? null, bal: ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null, short: r.short ? 1 : 0 },
+  const cols = [{ key: 'good', label: 'Staple' }, { key: 'price', label: 'Price' }, { key: 'bal', label: 'Balance' }];
+  const rows = f.staples.map((r) => ({ key: r.gid, cls: 'mk-frow2', sv: { good: r.name.toLowerCase(), price: r.price ?? null, bal: ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null },
     cells: { good: `<div class="mk-g1">${icon(`g-${r.gid}`, { size: 24, label: r.name })}<b class="mk-nmt">${esc(r.name)}</b></div>`,
       price: ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH,
-      bal: balanceBar(shown(r.supply), shown(r.demand), { width: 84 }),
-      short: r.short ? `<span class="tn tn-neg">${icon('basket', { size: 13 })}short in ${num(r.shortStates)} state${r.shortStates === 1 ? '' : 's'}</span>` : `<span class="tn tn-pos">${icon('check', { size: 13 })}no shortage</span>` } }));
+      bal: balanceBar(shown(r.supply), shown(r.demand), { width: 84 }) } }));
   const srows = f.states.map((x) => ({ key: x.sid, sv: { state: x.name.toLowerCase(), fed: x.fed ?? null, hungry: ok(x.fed) ? 1 - x.fed : null, famine: x.famine ?? null },
     cells: { state: `<b>${esc(x.name)}</b>`, fed: ok(x.fed) ? esc(pct(Math.min(1, x.fed))) : DASH, hungry: ok(x.fed) ? esc(pct(Math.max(0, 1 - x.fed))) : DASH,
       famine: ok(x.famine) && x.famine > 0 ? `<span class="tn tn-neg">${icon('warning', { size: 13 })}${esc(pct(x.famine))} in famine</span>` : `<span class="mk-z">none</span>` } }));
