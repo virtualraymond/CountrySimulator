@@ -17,7 +17,7 @@
 //   One nudge a desk run.
 // (The AI lend step, surplus order step 5, is gone: no state-to-state loans, V3WAY-17DEC s.7. lend_abroad is refused.)
 
-import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels } from '../finance/investment.js';
+import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels, crewPerUnit, buildWeeks } from '../finance/investment.js';
 import { HELD, CAPACITY } from '../trade/legs.js';
 import { recipeOf } from '../production.js';
 import { listServices } from '../state.js';
@@ -63,38 +63,45 @@ export function worksStateBuild(ctx, n, best, bar) {
 }
 
 /**
- * worksConstruction(ctx, n) -> true when a state_build of construction sector levels was issued (Raymond, 17 Dec 2026 night:
- * the sector is the government's, so only the state adds levels). Construction points are national, so the gap is the
- * nation's: the points wanted last week less the points sold (services.demand / sold hold the nation's figures in each of
- * its states), counted once. One order covers it, in the own state with the most labour, and none while a level of the
- * sector is queued or being built anywhere in the nation (its own site already wants points), or while the open levels run
- * under full (short of staff or materials).
+ * worksConstruction(ctx, n) -> true when a state_build of construction sector levels was issued. The sector grows with the
+ * shortfall (Raymond, 18 Dec 2026; buildings-construction.md): while the nation's sites want more points than its sector
+ * makes, the AI keeps ordering sector levels. Construction points are national, so the gap is the nation's: the points
+ * wanted last week less the points sold (services.demand / sold hold the nation's figures in each of its states). A level
+ * short of materials still adds points (it makes at least half, the input rule), so levels are counted at the share of
+ * their full output they make now, never under one half. Orders are priority items, so sector sites come first among the
+ * government's projects, inside the Economic System law's state share. Pace: the sector levels queued or being built stay
+ * within what that share of last week's points builds at a site's full rate, so the sector grows as fast as its share
+ * allows and an order made for a backlog that later clears stays small.
  */
 export function worksConstruction(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal, sv = world.services;
   const k = serviceOf(tables);
   if (!F || !sv || k < 0 || world.week < 1) return false;
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
-  if ((F.queue ?? []).some((q) => q.nation === n && q.type === CONSTRUCTION)) return false;
-  if ((world.sites ?? []).some((x) => !x.done && !x.abandoned && x.nation === n && x.type === CONSTRUCTION)) return false;
   const nK = sv.band.length / world.dims.nStates;
   const mrow = tables.methods?.rows?.find((r) => r.building === CONSTRUCTION);
   const perLevel = (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52;   // one level makes its base method's points a month
   const own = [];
   for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) own.push(s);
-  if (!own.length) return false;
-  const i0 = own[0] * nK + k, g = sv.demand[i0] - (sv.sold ? sv.sold[i0] : sv.supply[i0]);
+  if (!own.length || !(perLevel > 0)) return false;
+  const i0 = own[0] * nK + k, sold = sv.sold ? sv.sold[i0] : sv.supply[i0], g = sv.demand[i0] - sold;
   if (!(g > 1e-6)) return false;
-  // a level that is short of staff or materials makes less than it could, and a new one would be short of the same: none is
-  // ordered while the levels already open could make a level's worth more than they sold
   let levels = 0;
   for (const bd of world.buildings) if (bd.type === CONSTRUCTION && !bd.closed && world.states.nation[bd.state] === n) levels += Math.max(0, bd.capacity - (bd.moth ?? 0));
-  if (perLevel > 0 && levels * perLevel - (sv.sold ? sv.sold[i0] : sv.supply[i0]) >= perLevel) return false;
-  const size = perLevel > 0 ? Math.max(1, Math.ceil(g / perLevel)) : 1;
+  const each = perLevel * (levels > 0 ? Math.min(1, Math.max(0.5, sold / (levels * perLevel))) : 1);   // what a new level adds
+  let coming = 0;
+  for (const q of F.queue ?? []) if (q.nation === n && q.type === CONSTRUCTION) coming += q.size ?? 0;
+  for (const x of world.sites ?? []) if (!x.done && !x.abandoned && x.nation === n && x.type === CONSTRUCTION) coming += x.size ?? 0;
+  const row = tables.buildings.rows[tables.buildings.index.get(CONSTRUCTION)];
+  const cw = row ? crewPerUnit(row) : 0, rate = cw > 0 ? cw / Math.max(1, buildWeeks(cw)) : 0;   // points a sector site takes a week
+  const share = world.lawFx?.stateBuild?.[n] ?? 1;
+  const pace = rate > 0 ? Math.max(1, Math.floor(share * sold / rate)) : 1;   // sector sites the state share keeps at full rate
+  const size = Math.min(Math.ceil(g / each) - coming, pace - coming);
+  if (!(size >= 1)) return false;
   const lab = world.households?.labour;
   own.sort((a, b) => (lab ? lab[b] - lab[a] : 0) || a - b);
   for (const s of own) {
-    const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size };
+    const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size, priority: true };
     if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
     aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: CONSTRUCTION, state: args.state }, amount: size,
       because: [{ factor: 'points_short', value: g }] });
