@@ -69,7 +69,7 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   const { tables } = await full();
   const { byId } = P.compileRecipes(tables);
   const f = byId.get('farm.open_fields');
-  close(f.outputs[0].perCap, 17 * W);
+  close(f.outputs[0].perCap, tables.methods.rows.find((m) => m.id === 'farm.open_fields').outputs[0].qty * W);
   assert.deepEqual(f.staff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 9], ['bookkeepers', 0.5]]);
   assert.deepEqual(f.upkeepStaff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 0.5]]);
   assert.deepEqual(f.upkeepGoods.map((x) => [tables.goods.rows[x.item.idx].id, +(x.perCap / W).toFixed(9)]), [['timber', 0.5], ['tools', 0.2]]);
