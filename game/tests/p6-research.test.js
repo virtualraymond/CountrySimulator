@@ -104,7 +104,7 @@ function runYears(sim, weeks, ledger) { for (let k = 0; k < weeks; k++) runWeek(
 test('point conservation over 24 months with learning, a licence and auto-pick', () => {
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
   const nT = T5.techs.rows.length;
-  sim.world.research.extraUni[0] = 20; sim.world.research.extraUni[1] = 8;
+  sim.world.research.extraUni[0] = 60; sim.world.research.extraUni[1] = 24;   // x3 with COST_SCALE 45
   sim.world.nations.tech[nT + T('T-25')] = 1;
   sim.world.nations.treasury[0] = 10000;
   sim.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['P-33', 'S-ED1'] }, seq: 0 },
@@ -119,7 +119,7 @@ test('point conservation over 24 months with learning, a licence and auto-pick',
 
 test('save -> load -> 52 weeks: same hash as the unbroken run (research on)', () => {
   const a = createSim({ tables: T5, tablesHash: 'h', seed: '7', startYear: 1836 });
-  a.world.research.extraUni[0] = 10;
+  a.world.research.extraUni[0] = 30;   // x3 with COST_SCALE 45
   a.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['T-25'] }, seq: 0 });
   runYears(a, 20);
   const env = parseSave(serialiseSave(makeEnvelope(a)));
