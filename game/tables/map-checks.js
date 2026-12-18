@@ -9,7 +9,6 @@
 export const MAP_EXPECT = Object.freeze({
   states: 60, nations: 10, legs: 145, zones: 6, pop: 41930, peopleTol: 6, passLegs: 19, passRoad: 4.0,
   coastal: 32, zoneCounts: { sunset_sea: 5, hoarfrost_sound: 3, northern_reach: 6, amber_sea: 7, warm_gulf: 3, lantern_straits: 8 },
-  harbourCap: [0, 1, 3, 5],
   deposits: { silver: [8, 5, 8000], gold: [16, 18, 16000], coal: [null, 203, 34000], iron: [null, 116, 26000], sulphur: [null, 22, 12000], oil: [null, 0, 7000] },
 });
 /** Seed building type -> what limits its levels (s.4.5 / C8): a slots key or a deposit good. */
@@ -99,7 +98,7 @@ export function mapChecks(R) {
     if (up === r.mouth) W('C7', `leg ${l.id}: river ${r.id} flows out of its mouth ${r.mouth} (riverDir ${l.riverDir})`);
   }
 
-  // C8 seed levels within slots / known deposits / harbour cap; fisheries only on a coast
+  // C8 seed levels within slots / known deposits; ports only with a harbour; fisheries only on a coast
   for (const b of R('seedBuildings')) {
     const s = stateById.get(b.state);
     if (!s) continue;
@@ -108,7 +107,7 @@ export function mapChecks(R) {
       const cap = lim[0] === 'slot' ? (s.slots?.[lim[1]] ?? 0) : (s.deposits ?? []).find((d) => d.good === lim[1])?.known ?? 0;
       if (b.levels > cap) E('C8', `seed ${b.id}: ${b.levels} levels over the ${lim[1]} limit ${cap}`);
     }
-    if (b.type === 'port' && b.levels > X.harbourCap[s.harbour ?? 0]) E('C8', `seed ${b.id}: ${b.levels} port levels over harbour H${s.harbour} cap ${X.harbourCap[s.harbour ?? 0]}`);
+    if (b.type === 'port' && !(s.harbour > 0)) E('C8', `seed ${b.id}: a port in a state with no harbour`);
     if (b.type === 'fishery' && !s.seaZone) E('C8', `seed ${b.id}: a fishery in a state with no coast`);
   }
 

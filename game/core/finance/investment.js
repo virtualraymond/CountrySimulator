@@ -187,7 +187,8 @@ const pipeMin = (row) => (isTestModel(row) ? INVEST.PIPE_MIN_UNITS : INVEST.MIN_
  * tools/warmup.js, investment audit B3 of 16 Dec 2026, so the game and the warm-up use one rule). potfarm shares the
  * arable slots with farm. Each plantation crop has its own climate-gated slot (cotton, sugar, tobacco, vine: a share of the
  * state's arable by climate, tools/slot-rules.js) so crops do not crowd each other; stock runs use grazing land (pasture:
- * steppe, hills, highland). A type with no entry (or ['none']) is unlimited. Ports: the harbour cap.
+ * steppe, hills, highland). A type with no entry (or ['none']) is unlimited: only land and deposit buildings have an upper
+ * bound (Raymond, 18 Dec 2026). Ports and shipyards need a harbour (grade > 0), then have no level limit.
  */
 export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
   cottonp: ['slot', 'cotton'], sugarp: ['slot', 'sugar'], tobaccop: ['slot', 'tobacco'],
@@ -195,7 +196,6 @@ export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot',
   rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
   silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
   stock: ['slot', 'pasture'], vineyard: ['slot', 'vine'] });
-export const HARBOUR_CAP = Object.freeze([0, 5, 15, 25]);   // port levels by harbour grade (x5 on 17 Dec 2026: full ports turned ~500 goods a week away with room for 1-3)
 
 /**
  * levelLimit(tables, bd, buildings?) -> the most levels a building of bd.type in bd.state may have (Infinity when
@@ -207,9 +207,7 @@ export function levelLimit(tables, bd, buildings = null) {
   const tr = tables.buildings?.rows?.[tables.buildings.index?.get(bd.type)];
   if (tr && isTestModel(tr)) return Infinity;
   const row = tables.states.rows[bd.state];
-  if (bd.type === 'port') return HARBOUR_CAP[row.harbour ?? 0] ?? 0;
-  if (bd.type === 'shipyard') return (row.harbour ?? 0) > 0 ? Infinity : 0;
-  if (bd.type === 'brickworks') return (row.pop ?? 0) / 100;          // buildings.md: 1 per 100k people (pop in thousands)
+  if (bd.type === 'port' || bd.type === 'shipyard') return (row.harbour ?? 0) > 0 ? Infinity : 0;   // a coast, not a cap
   const l = LIMIT[bd.type];
   if (!l) return Infinity;
   if (l[0] === 'none') return Infinity;

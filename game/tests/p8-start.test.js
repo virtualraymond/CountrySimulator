@@ -29,11 +29,12 @@ test('local base prices: markets.base = basePrice ÷ par0 of the nation; test ma
   t5.goods.rows.forEach((r, gi) => assert.equal(w5.markets.base[gi], r.basePrice ?? 1));
 });
 
-test('warm-up limits: slots, known deposits, harbour cap (s.6.2)', async () => {
+test('warm-up limits: slots, known deposits; ports need a harbour, no cap', async () => {
   const t = await load(SRC);
   const s = t.states.index.get('elelard');
   assert.equal(limitOf(t, { state: s, type: 'farm' }), t.states.rows[s].slots.arable);
-  assert.equal(limitOf(t, { state: s, type: 'port' }), [0, 5, 15, 25][t.states.rows[s].harbour]);
+  assert.equal(limitOf(t, { state: s, type: 'port' }), t.states.rows[s].harbour > 0 ? Infinity : 0);
+  assert.equal(limitOf(t, { state: s, type: 'brickworks' }), Infinity, 'non-resource buildings have no level limit');
   assert.equal(limitOf(t, { state: s, type: 'textile' }), Infinity);
 });
 
