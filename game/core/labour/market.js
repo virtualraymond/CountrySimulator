@@ -699,7 +699,9 @@ export function match(ctx) {
   e.crewNeed.fill(0); e.crewGot.fill(0); e.svNeed.fill(0); e.svGot.fill(0);
   L.crewPeas ??= new Float64Array(nS); L.crewLab ??= new Float64Array(nS); L.quotaHit ??= new Uint8Array(nS);
   L.crewPeas.fill(0); L.crewLab.fill(0); L.quotaHit.fill(0);
-  if (LP.ha >= 0) for (const st of world.sites ?? []) if (isLiveSite(st)) e.crewNeed[st.state] += crewWkOf(st) * LP.CREW;
+  // no per-site crews (buildings-construction.md): sites build only with the nation's construction points, so no site posts a
+  // crew need; the construction sector's own staff are its building lines. The test model has no sector, so its sites keep crews.
+  if (LP.test && LP.ha >= 0) for (const st of world.sites ?? []) if (isLiveSite(st)) e.crewNeed[st.state] += crewWkOf(st) * LP.CREW;
   if (LP.sv >= 0) for (let s = 0; s < nS; s++) { let w = 0; for (let q = 0; q < nP; q++) w += H.svcWant[s * nP + q]; e.svNeed[s] = w; }
   const avail = new Float64Array(nP), jl = new Float64Array(nP), un = new Float64Array(nP), D = new Float64Array(nP);
   for (let s = 0; s < nS; s++) {
@@ -953,6 +955,8 @@ export function settleGroups(ctx) {
   if (!L.coOwnS || L.coOwnS.length !== nS) L.coOwnS = new Float64Array(nS);
   L.coOwnS.set(lab.coOwn);
   L.openUp.fill(0); L.openProd.fill(0);
+  if (!L.vacant || L.vacant.length !== L.openUp.length) L.vacant = new Float64Array(L.openUp.length);   // posts asked for this week and not filled
+  L.vacant.fill(0);
   const G = nS * nP, eUp = new Float64Array(G), eProd = new Float64Array(G);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
@@ -961,12 +965,13 @@ export function settleGroups(ctx) {
     for (let l = 0; l < lines.length; l++) {
       const g = o + lines[l].p;
       if (lines[l].up) { L.openUp[g] += e.need[b][l]; eUp[g] += bd.emp[l]; } else { L.openProd[g] += e.need[b][l]; eProd[g] += bd.emp[l]; }
+      L.vacant[g] += Math.max(0, (e.req[b]?.[l] ?? 0) - (e.got[b]?.[l] ?? 0));
     }
   }
   for (let s = 0; s < nS; s++) {
     const o = s * nP, f0 = o * nP;
     if (LP.ha >= 0) { L.openProd[o + LP.ha] += e.crewNeed[s]; eProd[o + LP.ha] += e.crewGot[s] + (L.crewPeas?.[s] ?? 0); }
-    if (LP.sv >= 0) { L.openProd[o + LP.sv] += e.svNeed[s]; eProd[o + LP.sv] += e.svGot[s]; }
+    if (LP.sv >= 0) { L.openProd[o + LP.sv] += e.svNeed[s]; eProd[o + LP.sv] += e.svGot[s]; L.vacant[o + LP.sv] += Math.max(0, e.svNeed[s] - e.svGot[s]); }
     let pop = 0, lab0 = 0, job = 0;
     for (let p = 0; p < nP; p++) {
       let h = 0, em = 0;

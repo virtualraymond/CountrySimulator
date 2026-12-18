@@ -114,7 +114,7 @@ export function initPeople(world, tables) {
   }
 
   const L = world.labour = {
-    wage: f(G), wageMonth: f(G), noted: f(G), openUp: f(G), openProd: f(G), hired: f(G), fillUp: f(G).fill(1),
+    wage: f(G), wageMonth: f(G), noted: f(G), openUp: f(G), openProd: f(G), vacant: f(G), hired: f(G), fillUp: f(G).fill(1),
     fillProd: f(G).fill(1), from: f(nS * nP * nP), supply: f(G), wp: Uint8Array.from(LP.WP), profIds: [...LP.ids],
     vaMonth: f(nS), wbMonth: f(nS), va12: f(nS), wb12: f(nS), months: 0, plotYield: f(nS), svLast: f(nS), unemp: f(nN),
     // P10 s.3.3: start Farmhand wage (the absolute bw floor), plot statistics, crews' fill, this week's statistics,

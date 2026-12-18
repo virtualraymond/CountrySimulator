@@ -8,6 +8,7 @@ import { POP, NON_WAGE } from './params.js';
 import { meta } from './state.js';
 import { moveGroup, familyTake } from './move.js';
 import { lowerJobs } from './inputs.js';
+import { labourParams } from '../labour/params.js';
 
 /** Land Reform law steps (nations.landReform mirror, P5-politics; test-map default 3 homesteading: no dues, free land open). */
 const TENURE = { SERFDOM: 0, TENANT: 1, COMMERCIAL: 2, HOMESTEAD: 3 };
@@ -25,9 +26,14 @@ export function slotsOf(tables) {
   const { co, fa, sv, ha, op, me, bk, mr, pf, pr, ge } = M;
   L = [];
   const add = (rule, from, to, o) => { if (from >= 0 && to >= 0 && from !== to) L.push({ rule, from, to, act: 'promote', base: 'all', gap: false, open: false, ...o }); };
-  add('P1', co, fa, { rate: 0.03, gap: true, open: true, cond: 'plot' });
-  add('P1', co, ha, { rate: 0.03, gap: true, open: true, cond: 'plot' });
-  add('P2', co, sv, { rate: 0.02, gap: true, open: true });
+  // One leave rule (economy-arc.md): a peasant leaves the land only by being hired (labour match), so no rule here moves peasants.
+  // The test model has no hiring from the peasant pool, so it keeps the old moves.
+  const old = labourParams(tables).test;
+  if (old) {
+    add('P1', co, fa, { rate: 0.03, gap: true, open: true, cond: 'plot' });
+    add('P1', co, ha, { rate: 0.03, gap: true, open: true, cond: 'plot' });
+    add('P2', co, sv, { rate: 0.02, gap: true, open: true });
+  }
   add('P2', fa, sv, { rate: 0.02, gap: true, open: true });
   add('P3', fa, ha, { rate: 0.02, gap: true, open: true });
   add('P3', fa, op, { rate: 0.02, gap: true, open: true });
@@ -36,7 +42,7 @@ export function slotsOf(tables) {
   add('P5', sv, mr, { rate: 0.003, base: 'lit', litOne: true, open: true, cond: 'savings' });
   add('P6', ha, me, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   add('P6', op, me, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
-  for (const f of [co, fa, sv, ha, op, me]) for (const t of [bk, mr]) add('P7', f, t, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
+  for (const f of [...(old ? [co] : []), fa, sv, ha, op, me]) for (const t of [bk, mr]) add('P7', f, t, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   // P8 literate -> professionals: 0 until P6 adds university places (no slot)
   add('P9', mr, pr, { rate: 0.002, cond: 'X' });
   add('P9', me, pr, { rate: 0.002, cond: 'X' });

@@ -427,7 +427,7 @@ function reserved(arrays, sim) {
   }
   put(arrays, 'pLiving', copy(H?.level));
   put(arrays, 'pLiteracy', copy(P?.lit));
-  if (L?.openUp && L?.openProd) { const a = f64(L.openUp.length); for (let i = 0; i < a.length; i++) a[i] = L.openUp[i] + L.openProd[i]; arrays.pOpen = a; }
+  if (L?.openUp && L?.openProd) { const a = f64(L.openUp.length); for (let i = 0; i < a.length; i++) a[i] = L.vacant ? L.vacant[i] : L.openUp[i] * (1 - (L.fillUp?.[i] ?? 1)) + L.openProd[i] * (1 - (L.fillProd?.[i] ?? 1)); arrays.pOpen = a; }   // posts asked for and not filled (openUp / openProd are every post a building could hold)
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));
   if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
