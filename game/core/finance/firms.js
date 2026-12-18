@@ -645,23 +645,8 @@ export function abandonSite(ctx, i) {
 export function openVintage(ctx, i) {
   const { world, tables } = ctx;
   const site = world.sites[i];
-  const stateId = tables.states.rows[site.state].id;
-  const b = world.buildings.length;
-  const bd = makeBuilding(tables, { id: `${site.type}.${stateId}.v${world.week}.${site.id}`, type: site.type, state: site.state, capacity: site.size });
-  world.buildings.push(bd);
-  initFirm(world, tables, b);
-  bd.vintage = world.week;
-  bd.book = site.cost;
-  bd.ownerNation = site.owner;
-  if (site.ownerType !== undefined) {               // P5-budget s.5.4: works / state sites open TREASURY-owned (R11)
-    bd.ownerType = site.ownerType;
-    bd.purpose = site.purpose;
-  }
-  if (world.fiscal) {
-    bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
-    if (stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
-  }
-  if (world.labour?.wage) ensureStaff(world, tables, bd, world.week);   // P10 s.3.1: bw at today's state wages, staff 0
+  const b = addLevels(ctx, i, site.size);   // the last levels join the record its earlier levels opened (openLevels), if any
+  const bd = world.buildings[b];
   const loan = loanById(world, site.loanId);
   if (loan) {
     loan.kind = 'term'; loan.bType = HOLDER.BUILDING; loan.bId = b;
@@ -672,6 +657,55 @@ export function openVintage(ctx, i) {
   site.done = true;
   finishRail(world, tables, site);   // P10 rail lines: a railway site lays its track levels on its leg
   if (ctx.scratch) ctx.scratch.prod = null; // production's per-week index is rebuilt with the new record
+  return b;
+}
+
+/**
+ * openLevels(ctx, i, k): k levels of multi-level site i are finished before the rest and start operating now (Raymond,
+ * 17 Dec 2026: levels are built one by one, a finished level runs at once). They open as one building record that the
+ * site's later levels join; site.size counts the levels still being built (site.sizeAll: the order). The loan and the
+ * site's cash pass to the building when the last level opens (openVintage).
+ */
+export function openLevels(ctx, i, k) {
+  const site = ctx.world.sites[i];
+  if (!(k > 0) || !(k < site.size)) return -1;
+  site.sizeAll ??= site.size;
+  const b = addLevels(ctx, i, k);
+  site.size -= k;
+  return b;
+}
+
+/** addLevels(ctx, i, k) -> building: k of site i's levels open, growing the record its earlier levels opened or a new one. */
+function addLevels(ctx, i, k) {
+  const { world, tables } = ctx;
+  const site = world.sites[i];
+  const share = site.cost * k / (site.sizeAll ?? site.size);
+  const old = site.bOpen != null ? world.buildings[site.bOpen] : null;
+  if (old && !old.closed) {
+    old.capacity += k;
+    old.book += share;
+    if (ctx.scratch) ctx.scratch.prod = null;
+    return site.bOpen;
+  }
+  const stateId = tables.states.rows[site.state].id;
+  const b = world.buildings.length;
+  const bd = makeBuilding(tables, { id: `${site.type}.${stateId}.v${world.week}.${site.id}`, type: site.type, state: site.state, capacity: k });
+  world.buildings.push(bd);
+  initFirm(world, tables, b);
+  bd.vintage = world.week;
+  bd.book = share;
+  bd.ownerNation = site.owner;
+  if (site.ownerType !== undefined) {               // P5-budget s.5.4: works / state sites open TREASURY-owned (R11)
+    bd.ownerType = site.ownerType;
+    bd.purpose = site.purpose;
+  }
+  if (world.fiscal) {
+    bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
+    if (stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
+  }
+  if (world.labour?.wage) ensureStaff(world, tables, bd, world.week);   // P10 s.3.1: bw at today's state wages, staff 0
+  site.bOpen = b;
+  if (ctx.scratch) ctx.scratch.prod = null;
   return b;
 }
 

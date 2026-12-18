@@ -106,7 +106,7 @@ function siteRow(tables, s, busy, e = null) {
     : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
   return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
-    <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.size)}</span>
+    <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.all ?? s.size)}${s.all > s.size ? ` <span class="wk-dim" title="Levels open one by one: each finished level already runs">${icon('gear-run', { size: 12 })}${num(s.all - s.size)} running</span>` : ''}</span>
     <span class="wk-bar${stall ? ' stall' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}" title="${esc(barTitle(tables, s, e))}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
     <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}
     ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}${costLine(s)}</li>`;
@@ -154,7 +154,7 @@ export function worksHtml(ctx, q, view = {}) {
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
     <section><h3>Government</h3>
       ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
-      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
+      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Each level of a project starts running as soon as it is built. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
       ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
 }

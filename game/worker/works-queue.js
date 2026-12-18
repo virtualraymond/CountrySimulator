@@ -103,7 +103,7 @@ export function worksQueue(sim, me) {
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
     for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
     sites.push({ cost,
-      type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
+      type: site.type, state: stateId(site.state), size: site.size, all: site.sizeAll ?? site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
       // pool did not reach this week is waiting for points (no estimate)
       work, weeksLeft: work == null || !weeks ? null : pace(site, weeks),

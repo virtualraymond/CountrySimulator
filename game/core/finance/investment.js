@@ -1700,6 +1700,18 @@ export function progress(ctx) {
       const need = left * TOPUP_MARGIN - site.cash - site.credit;
       if (need > 0) site.credit += need;
     }
+    // Levels are built one by one (Raymond, 17 Dec 2026): each level whose share of the work and of the time is done opens
+    // and runs now; the last one opens below with the loan and cash. Not for method switches, railway track (laid on its
+    // leg as a whole) or a site the bank has taken over.
+    if (!site.retool && !site.foreclosed && site.type !== rail.RAIL_TYPE && !(site.leg >= 0) && site.size > 1) {
+      const all = site.sizeAll ?? site.size;
+      const share = Math.min(1, site.workDone / (DONE_SHARE * site.crewWeeks), site.age / Math.max(1, site.weeks));
+      const k = Math.min(Math.floor(all * share + 1e-9), all - 1) - (all - site.size);
+      if (k > 0) {
+        const b = firms.openLevels(ctx, i, k);
+        ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'finish', target: { type: 'site', id: i }, amount: k, building: b });
+      }
+    }
     const equipped = !site.retool || Object.keys(site.mat).every((id) => site.got[id] >= DONE_SHARE * site.mat[id] - EPS);
     if (equipped && site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
       if (site.retool) {
