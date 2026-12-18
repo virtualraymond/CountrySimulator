@@ -1544,6 +1544,25 @@ export function postSiteServiceBuys(ctx, book, s, k) {
   }
 }
 
+/**
+ * queueSiteService(world, book): after clearBook on a construction book, the CP the sites got together are handed out again in
+ * queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the oldest site (world.sites order), each
+ * filled in full before the next gets any. Sellers, other buyers and the total are unchanged, so goods and money still balance.
+ */
+export function queueSiteService(world, book) {
+  const { bType, bId, bQty, bGot } = book;
+  const idx = [];
+  let got = 0, want = 0;
+  for (let i = 0; i < book.nBuy; i++) {
+    if (bType[i] !== HOLDER.SITE) continue;
+    idx.push(i); got += bGot[i]; want += bQty[i];
+  }
+  if (idx.length < 2 || !(got < want - EPS)) return;
+  const sites = world.sites;
+  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0) || bId[a] - bId[b]);
+  for (const i of idx) { const q = Math.min(bQty[i], got); bGot[i] = q; got -= q; }
+}
+
 /** noteSiteService(ctx, i, units): the SITE branch of a service settlement: CP bought by site i (progress adds them to workDone). */
 export function noteSiteService(ctx, i, units) {
   const site = ctx.world.sites[i];

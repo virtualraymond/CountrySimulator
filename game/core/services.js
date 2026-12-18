@@ -155,6 +155,7 @@ export function clearService(ctx, book, s, k) {
   if (list[k]?.id === CONSTRUCTION) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: clearing.PRICE.CEIL });
+  if (list[k]?.id === CONSTRUCTION) investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
   clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows
   recordService(world, book, s, k);
   updateServicePrice(ctx, s, k);
