@@ -239,6 +239,11 @@ test('a sector with no points wanted buys no materials; with sites it buys for t
   assert.equal(w.services.demand[STATE * nK + K], 0, 'nobody wants points');
   assert.equal(b.acct.inputs, 0, 'no points wanted: no materials bought');
   assert.ok(b.acct.wages > 0, 'the staff it has is paid all the same');
+  // the treasury keeps the sector at full employment with nothing to build (Raymond, 18 Dec 2026)
+  const LP = labourParams(AUR), lines = linesOf(AUR, LP, b);
+  const full = lines.reduce((a, x) => a + x.perCap * b.capacity, 0), staff = b.emp.reduce((a, x) => a + x, 0);
+  assert.ok(staff >= 0.95 * full, `idle sector fully staffed: ${staff} of ${full}`);
+  assert.ok(b.acct.profit >= -1e-6 || b.cash >= -1e-6, 'the treasury covers the idle wages');
   const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const n = w.states.nation[STATE], cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   w.nations.ownersCash[n] = pool;
