@@ -152,7 +152,7 @@ export function clearService(ctx, book, s, k) {
   if (con) {
     sv.base[i] = ownCostPerCp(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
     clearing.clearBook(ctx, book);               // no price: every point at its cost, pro rata, then the queue below
-    investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
+    investment.queueSiteService(world, book, null, ctx.tables);   // short sector: sites served in queue order, not pro rata
     clearing.settleBook(ctx, book, sv.price[i]);
   } else {
     // lodging: the Housing law's rent cap caps the clearing price (P4-population); freight: the running cost is the floor
@@ -219,7 +219,7 @@ export function clearConstruction(ctx, book, k) {
     sv.base[i0] = base;   // no price (Raymond, 17 Dec 2026, later): every point this week is paid at the nation's cost
     clearing.clearBook(ctx, book);
     const n = nat[s0], share = world.politics ? world.lawFx?.stateBuild?.[n] : undefined;   // the law's state share of construction
-    investment.queueSiteService(world, book, share ?? null);
+    investment.queueSiteService(world, book, share ?? null, tables);
     clearing.settleBook(ctx, book, base);
     recordService(world, book, s0, k);
     updateServicePrice(ctx, s0, k, base);

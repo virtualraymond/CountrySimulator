@@ -13,7 +13,7 @@ import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
-import { baseOf, listServices, openCap, mothCap } from '../state.js';
+import { baseOf, listServices, openCap, mothCap, ECON } from '../state.js';
 import { wageWeek, plotGood, unmetStaple } from '../households.js';
 import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
@@ -1581,14 +1581,16 @@ export function postSiteServiceBuys(ctx, book, states, k) {
 }
 
 /**
- * queueSiteService(world, book, share): after clearBook on a construction book, the CP the sites got together are handed out
- * again in queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the oldest (world.sites order),
- * each filled in full before the next gets any. share (the Economic system law's guaranteed state share of construction,
+ * queueSiteService(world, book, share, tables): after clearBook on a construction book, the CP the sites got together are handed
+ * out again in queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the rest, each filled in full
+ * before the next gets any. The rest go by the Economic system law, like every other shortage (Raymond, 18 Dec 2026): under the
+ * market and mixed laws private sites by their margin per point at today's prices (pointReturn), highest first; government
+ * sites, and every site under the other laws (or with no tables), oldest first (world.sites order). share (the Economic system law's guaranteed state share of construction,
  * FX.stateBuild; laws-interest-groups.md, Victoria 3): government sites (statebuild.isStateSite) get that share of the points
  * in their own queue order, private sites the rest in theirs, and what either side cannot use goes to the other. share null
  * (no law in force): one queue by age. Sellers, other buyers and the total are unchanged, so goods and money still balance.
  */
-export function queueSiteService(world, book, share = null) {
+export function queueSiteService(world, book, share = null, tables = null) {
   const { bType, bId, bQty, bGot } = book;
   const idx = [];
   let got = 0, want = 0;
@@ -1598,7 +1600,17 @@ export function queueSiteService(world, book, share = null) {
   }
   if (idx.length < 2 || !(got < want - EPS)) return;
   const sites = world.sites;
-  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0) || bId[a] - bId[b]);
+  const econ = world.nations?.econ, memo = new Map();
+  const rank = (site) => {   // margin per point: only private sites under the market or mixed law; 0 keeps age order
+    if (!tables || isStateSite(site) || site.retool) return 0;
+    const e = econ ? econ[site.nation] : ECON.MARKET;
+    if (e !== ECON.MARKET && e !== ECON.MIXED) return 0;
+    const key = site.type + ':' + site.state;
+    if (!memo.has(key)) memo.set(key, pointReturn(world, tables, site.state, site.type));
+    return memo.get(key);
+  };
+  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0)
+    || rank(sites[bId[b]]) - rank(sites[bId[a]]) || bId[a] - bId[b]);
   const fill = (list, n) => { for (const i of list) { const q = Math.min(bQty[i], n); bGot[i] = q; n -= q; } };
   if (share == null) { fill(idx, got); return; }
   const gov = idx.filter((i) => isStateSite(sites[bId[i]])), priv = idx.filter((i) => !isStateSite(sites[bId[i]]));
@@ -1606,6 +1618,19 @@ export function queueSiteService(world, book, share = null) {
   let g = Math.min(gW, Math.max(0, Math.min(1, share)) * got), p = Math.min(pW, got - g);
   g = Math.min(gW, got - p);   // what private sites leave goes to the government's
   fill(gov, g); fill(priv, p);
+}
+
+/**
+ * pointReturn(world, tables, s, type) -> what one construction point spent on a level of `type` in state s earns a week: the
+ * level's weekly margin at today's prices and wages (marginWeek) / the points a level costs (crewPerUnit). The highest bidder
+ * for scarce points under the market law (queueSiteService).
+ */
+export function pointReturn(world, tables, s, type) {
+  const row = tables.buildings?.rows?.[tables.buildings.index.get(type)];
+  const cp = row ? crewPerUnit(row) : 0;
+  if (!(cp > 0)) return 0;
+  const r = recipeOfType(tables, type);
+  return r ? marginWeek(world, tables, s, r) / cp : 0;
 }
 
 /** noteSitePay(ctx, i, cost): money site i paid this week for construction points or materials (paid: since it started). */

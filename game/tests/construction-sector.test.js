@@ -212,6 +212,7 @@ test('investors count CP at the construction price: the building bill is CP x pr
 test('live sites of an older save (no CP fields) run on: new site fields are default-safe', () => {
   const S = withSite(FED);
   for (const f of ['fb', 'cpWk', 'cpLast', 'ownLast', 'cpSector', 'cpOwn']) delete S.site[f];
+  S.site.priority = true;   // under the market law newer sites that earn more a point go first (18 Dec 2026): this test is about the fields only
   finish(S.sim, S.site, 80);
   assert.ok(S.site.done, 'finished without the fields');
   assert.ok((S.site.cpSector ?? 0) > 0.98 * S.site.crewWeeks);
