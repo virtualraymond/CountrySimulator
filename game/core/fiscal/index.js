@@ -267,7 +267,7 @@ export function startBudget(world, tables) {
 }
 
 export const COMMANDS = {
-  /** set_tax_on { tax, on }: gate (locked), one change a quarter (quarter); first switch-on needs the budget act (R30). */
+  /** set_tax_on { tax, on }: gate (locked); first switch-on needs the budget act (R30). No change lock, as in Victoria 3 (lastQ is the AI's own pace record). */
   set_tax_on(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const { world, tables } = ctx, F = world.fiscal, a = cmd.args ?? {};
@@ -275,10 +275,8 @@ export const COMMANDS = {
     if (t < 0) return reject(ctx, cmd, 'unknown_tax');
     const i = n * N_TAX + t, on = a.on ? 1 : 0;
     if (on && !taxOpen(world, tables, n, t)) return reject(ctx, cmd, 'locked');
-    const q = quarterOf(world);
-    if (F.lastQ[i] === q) return reject(ctx, cmd, 'quarter');
     if (F.on[i] === on) return;
-    F.lastQ[i] = q;
+    F.lastQ[i] = quarterOf(world);
     if (!on) { F.on[i] = 0; return; }
     if (!F.passed[i] && HOOKS.budgetAct(ctx, n, t) === 'campaign') {
       ctx.alert({ kind: 'budget-act', nation: cmd.nation, tax: TAX_IDS[t] });   // stays off until taxActPassed (R30)
@@ -286,7 +284,7 @@ export const COMMANDS = {
     }
     switchOn(ctx, n, t);
   },
-  /** set_tax { tax, rate } or { tax: 'income', band, rate }: on (off), range, quarter. */
+  /** set_tax { tax, rate } or { tax: 'income', band, rate }: on (off), range; any time, as in Victoria 3. */
   set_tax(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const F = ctx.world.fiscal, a = cmd.args ?? {};
@@ -301,12 +299,10 @@ export const COMMANDS = {
       if (b < 0) return reject(ctx, cmd, 'unknown_band');
       if (a.rate < RATE.BAND_MIN[b] || a.rate > RATE.BAND_MAX[b]) return reject(ctx, cmd, 'range');
     } else if (a.rate < RATE.MIN[t] || a.rate > RATE.MAX[t]) return reject(ctx, cmd, 'range');
-    const q = quarterOf(ctx.world);
-    if (F.lastQ[i] === q) return reject(ctx, cmd, 'quarter');
-    F.lastQ[i] = q;
+    F.lastQ[i] = quarterOf(ctx.world);   // the AI's pace record, not a lock
     if (b >= 0) F.band[n * N_BAND + b] = a.rate; else F.rate[i] = a.rate;
   },
-  /** set_duty { good, rate }: dutiable good (not_dutiable), T-28 (locked), range, quarter (counts for DUTY). */
+  /** set_duty { good, rate }: dutiable good (not_dutiable), T-28 (locked), range; any time. */
   set_duty(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const { world, tables } = ctx, F = world.fiscal, a = cmd.args ?? {};
@@ -314,9 +310,8 @@ export const COMMANDS = {
     if (g === undefined || !DUTY_GOODS.includes(a.good)) return reject(ctx, cmd, 'not_dutiable');
     if (!taxOpen(world, tables, n, TAX.DUTY)) return reject(ctx, cmd, 'locked');
     if (!okNum(a.rate) || a.rate < RATE.DUTY_MIN || a.rate > RATE.DUTY_MAX) return reject(ctx, cmd, 'range');
-    const i = n * N_TAX + TAX.DUTY, q = quarterOf(world);
-    if (F.lastQ[i] === q) return reject(ctx, cmd, 'quarter');
-    F.lastQ[i] = q;
+    const i = n * N_TAX + TAX.DUTY;
+    F.lastQ[i] = quarterOf(world);   // the AI's pace record, not a lock
     F.duty[n * world.dims.nGoods + g] = a.rate;
   },
   /** set_spending { line, level }: lines 0-7, 0 <= level <= CAP (cap); forced budget: <= 0.8 (forced). */

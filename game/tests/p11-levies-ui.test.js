@@ -25,7 +25,7 @@ test('stamp duties: a locked duty shows its tech; an open one a set row sending 
   assert.match(h, /data-cmd="set_stamp"/);
   assert.match(h, /&quot;kind&quot;:&quot;building&quot;/);
   assert.match(h, /data-scale="0.01"/);
-  assert.equal(stampHtml(model({ ...L, stamp: [{ ...L.stamp[1], quarter: true }] })).includes('changed this quarter'), true);
+  assert.match(stampHtml(model({ ...L, stamp: [{ ...L.stamp[1], quarter: true }] })), /class="stp-b" aria-label="raise" data-cmd="set_stamp"/, 'no quarterly lock: the stepper stays after a change');
 });
 
 test('nudges: running nudges listed with Stop (not for invitations), state names, invite row with cooldowns', () => {
@@ -994,4 +994,18 @@ test('night 3: every tutorial chapter ends with a Why? trail step (bible s.20)',
     const last = ch.steps.at(-1);
     assert.ok(['whytrail', 'link'].includes(last.id), `ch${n} ends with ${last.id}`);
   }
+});
+
+test('budget: income tax switches on and sets its bands, duties per good, and a changed rate keeps its stepper (no quarterly lock)', async () => {
+  const { taxControlsHtml } = await import('../ui/screens/money/budget.js');
+  const { modelOf } = await import('../ui/screens/money/index.js');
+  const ids = { nations: ['a'], goods: ['grain', 'sugar'] };
+  const off = modelOf({ snap: { arrays: { taxOn: [1, 1, 0, 0, 0], taxRate: [0.5, 0.25, 0, 0.05, 0], taxOpen: [1, 1, 1, 1, 1], taxQ: [1, 0, 0, 0, 0] } }, stat: { ids }, me: 0, tables: {} });
+  const h0 = taxControlsHtml(off, [1, 0, 0, 0, 0]);
+  assert.match(h0, /&quot;tax&quot;:&quot;income&quot;,&quot;on&quot;:true/, 'income tax: a Switch on button in the Budget');
+  assert.match(h0, /aria-label="raise" data-cmd="set_tax" data-args="{&quot;tax&quot;:&quot;head&quot;/, 'head tax changed this quarter still steps');
+  const on = modelOf({ snap: { arrays: { taxOn: [1, 1, 1, 0, 1], taxRate: [0.5, 0.25, 0, 0.05, 0], taxOpen: [1, 1, 1, 1, 1], taxBand: [0.02, 0.05, 0.1], dutyRate: [0, 0.1] } }, stat: { ids }, me: 0, tables: {} });
+  const h1 = taxControlsHtml(on, [1, 0, 0, 0, 0]);
+  for (const b of ['lower', 'middle', 'upper']) assert.match(h1, new RegExp(`&quot;band&quot;:&quot;${b}&quot;`), b + ' band stepper');
+  assert.match(h1, /data-cmd="set_duty" data-args="{&quot;good&quot;:&quot;sugar&quot;/, 'sugar duty stepper');
 });

@@ -139,7 +139,6 @@ export function checkStamp(ctx, n, a) {
   if (k < 0) return 'unknown_kind';
   if (!stampOpen(world, tables, n, k)) return 'locked';
   if (!(typeof a.rate === 'number' && Number.isFinite(a.rate)) || a.rate < 0 || a.rate > STAMP.MAX[k]) return 'range';
-  if (F.stampQ[n * STAMP.N + k] === quarterOf(world)) return 'quarter';
   return null;
 }
 

@@ -6,6 +6,7 @@ import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet, chip, delta, lockChip } from '../../kit/chips.js';
 import { TAX_TECH } from '../../../core/research/gates.js';
+import { RATE, BAND_IDS, DUTY_GOODS } from '../../../core/fiscal/consts.js';
 import { table, rowsFromHtml } from '../../kit/table.js';
 import { kvHtml, cardHtml, actButton, pvSlot, noteHtml, numInput, statusHtml, openBtn, tabBtn, jumpBtn, rowHtml, stepHtml, cmdAttrs, sortHead, sortedBy } from './index.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
@@ -227,9 +228,8 @@ const dashCol = (t = '') => `<span class="dim">${esc(t)}</span>`;
 export function taxControlsHtml(m, taxes) {
   const on = m.row('taxOn', m.me, 5), rate = m.row('taxRate', m.me, 5), open = m.row('taxOpen', m.me, 5);
   if (!on || !rate) return noteHtml('lock', 'Tax controls: not yet on this map.');
-  const usedQ = m.row('taxQ', m.me, 5), qWk = m.v('taxQWeeks');
+  const band = m.row('taxBand', m.me, BAND_IDS.length), nG = m.ids?.goods?.length ?? 0, duty = nG ? m.row('dutyRate', m.me, nG) : null;
   const tMint = m.v('mintWeek') ?? 0;
-  const qTitle = `changed this quarter: next change in ${Number.isFinite(qWk) ? `${qWk} wk` : 'the next quarter'}`;
   const items = TAX_SLOTS.map(([k, label, ic], t) => {
     const amt = k === 'tariffs' ? taxes?.[5] : taxes?.[t];
     const cell = taxes && Number.isFinite(amt) ? value(amt, 'money', { icon: null, explain: k === 'tariffs' ? null : `taxrate:${m.meId}:${k}` }) : notYet();
@@ -237,23 +237,32 @@ export function taxControlsHtml(m, taxes) {
     const off = !on[t] ? ` <small class="tn tn-neutral">off</small>` : '';
     const title = k === 'land' || k === 'profit' ? `${label}: paid at the month end.` : label;
     const name = `${icon(ic)}${esc(label)}${off}`;
+    const sw = !on[t] && open && !open[t] ? `<div class="dl">${taxLockHtml(m, k)}</div>`
+      : `<div class="dl">${actButton({ cmd: 'set_tax_on', args: { tax: k, on: !on[t] }, label: on[t] ? 'Switch off' : 'Switch on', icon: on[t] ? 'cross' : 'check', slot: `tax-${k}`,
+        title: on[t] ? '' : 'The first time may need a budget act in parliament.' })}</div>`;
     if (k === 'duty' || k === 'income') {
-      return { label, amt, rate: null, html: rowHtml({ key: `tax:${k}`, name, title, cols: [dashCol(k === 'duty' ? 'per good' : 'by band'), cell], pv: pvSlot(`tax-${k}`),
-        detail: `<div class="dl">${openBtn('laws', { tab: 'laws' }, k === 'duty' ? 'Duties are set per good' : 'Income tax bands', 'laws')}</div>` }) };
+      // one stepper a band (income) or a dutiable good (duty); set_tax { band } / set_duty { good }
+      const sub = (lbl, r, lo, hi, cmd, args) => {
+        const to = (d) => r4(Math.max(lo, Math.min(hi, r + d)));
+        const mk = (d) => (to(d) === r4(r) ? null : cmdAttrs({ cmd, args: { ...args, rate: to(d) }, arg: 'rate', slot: `tax-${k}`, from: r, fmt: 'pct' }));
+        return `<div class="dl"><span class="k">${esc(lbl)}</span><span class="ctl">${stepHtml({ down: mk(-0.005), up: mk(0.005), text: esc(fmtPct(r, 1)), title: `${fmtPct(lo, 0)} to ${fmtPct(hi, 0)}` })}</span></div>`;
+      };
+      const goodName = (gid) => m.tables?.goods?.rows?.find((r) => r.id === gid)?.name ?? gid;
+      const subs = !on[t] ? '' : k === 'income'
+        ? BAND_IDS.map((b, j) => sub(`${b[0].toUpperCase()}${b.slice(1)} incomes`, band?.[j] ?? 0, RATE.BAND_MIN[j], RATE.BAND_MAX[j], 'set_tax', { tax: 'income', band: b })).join('')
+        : DUTY_GOODS.map((gid) => { const g = m.ids.goods.indexOf(gid); return g < 0 || !duty ? '' : sub(goodName(gid), duty[g], RATE.DUTY_MIN, RATE.DUTY_MAX, 'set_duty', { good: gid }); }).join('');
+      return { label, amt, rate: null, html: rowHtml({ key: `tax:${k}`, name, title, cols: [dashCol(!on[t] ? 'off' : k === 'duty' ? 'per good' : 'by band'), cell], pv: pvSlot(`tax-${k}`), detail: subs + sw }) };
     }
     const head = k === 'head', [lo, hi] = TAX_RANGE[k] ?? [0, 1], r = rate[t];
     const txt = head ? fmtMoney(r) : fmtPct(r), step = head ? 0.05 : 0.005;
     const to = (d) => r4(Math.max(lo, Math.min(hi, r + d)));
     const mk = (d) => (to(d) === r4(r) ? null : cmdAttrs({ cmd: 'set_tax', args: { tax: k, rate: to(d) }, arg: 'rate', slot: `tax-${k}`, from: r, fmt: head ? 'money-head' : 'pct' }));
-    const rateCol = !on[t] ? dashCol('off') : usedQ?.[t] ? `<span title="${esc(qTitle)}">${icon('timer', { size: 13, label: 'changed this quarter' })}${esc(txt)}</span>` : stepHtml({ down: mk(-step), up: mk(step), text: esc(txt), title: `${head ? 'A head a year' : 'Share'}; highest ${head ? fmtMoney(hi) : fmtPct(hi)}` });
+    const rateCol = !on[t] ? dashCol('off') : stepHtml({ down: mk(-step), up: mk(step), text: esc(txt), title: `${head ? 'A head a year' : 'Share'}; highest ${head ? fmtMoney(hi) : fmtPct(hi)}` });
     const shown = head ? r : r * 100;
     const input = numInput(m, `tax-${k}`, Math.round(shown * 100) / 100, { min: head ? lo : lo * 100, max: head ? hi : hi * 100, step: head ? 0.01 : 0.5, label: `${label} rate` });
-    const exact = on[t] && !usedQ?.[t] ? `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${input}${head ? '' : '%'} ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
-      title: 'Each tax can change once a quarter.', from: r, fmt: head ? 'money-head' : 'pct' })}</span></div>` : '';
-    const sw = !on[t] && open && !open[t] ? `<div class="dl">${taxLockHtml(m, k)}</div>`
-      : `<div class="dl">${actButton({ cmd: 'set_tax_on', args: { tax: k, on: !on[t] }, label: on[t] ? 'Switch off' : 'Switch on', icon: on[t] ? 'cross' : 'check', slot: `tax-${k}`,
-        title: on[t] ? '' : 'The first time may need a budget act in parliament.' })}</div>`;
-    const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}${usedQ?.[t] ? ` <span class="chip tn tn-neutral">${icon('timer')}${esc(qTitle)}</span>` : ''}</div>`;
+    const exact = on[t] ? `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${input}${head ? '' : '%'} ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
+      from: r, fmt: head ? 'money-head' : 'pct' })}</span></div>` : '';
+    const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}</div>`;
     return { label, amt, rate: r, html: rowHtml({ key: `tax:${k}`, name, title, cols: [rateCol, cell], pv: pvSlot(`tax-${k}`), detail: lim + exact + sw }) };
   });
   if (tMint > 0 || taxes) items.push({ label: 'Minting', amt: tMint, rate: null, html: rowHtml({ key: 'tax:mint', name: `${icon('coin')}Minting`, cols: [dashCol(), value(tMint, 'money', { icon: null, explain: `mint:${m.meId}` })], title: 'Coin minted this week counts as income' }) });
@@ -466,12 +475,11 @@ export function stampHtml(m) {
     const to = (d) => r4(Math.max(0, Math.min(s.max, s.rate + d)));
     const mk = (d) => (to(d) === r4(s.rate) ? null : cmdAttrs({ cmd: 'set_stamp', args: { kind: s.kind, rate: to(d) }, arg: 'rate', slot: `stamp-${s.kind}` }));
     const lock = chip('neutral', `needs ${String(s.tech ?? '').replace(/\s*\[[^\]]*\]/g, '')}`, { icon: 'lock' });
-    const rateCol = !s.open ? lock : s.quarter ? `<span title="changed this quarter">${icon('timer', { size: 13, label: 'changed this quarter' })}${esc(fmtPct(s.rate, 1))}</span>`
-      : stepHtml({ down: mk(-0.005), up: mk(0.005), text: esc(fmtPct(s.rate, 1)), title: `0 to ${fmtPct(s.max, 0)}` });
-    const exact = s.open && !s.quarter ? `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${numInput(m, key, +(100 * s.rate).toFixed(1), { min: 0, max: 100 * s.max, step: 0.5, label: `${label} %` })} % `
+    const rateCol = !s.open ? lock : stepHtml({ down: mk(-0.005), up: mk(0.005), text: esc(fmtPct(s.rate, 1)), title: `0 to ${fmtPct(s.max, 0)}` });
+    const exact = s.open ? `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${numInput(m, key, +(100 * s.rate).toFixed(1), { min: 0, max: 100 * s.max, step: 0.5, label: `${label} %` })} % `
       + `${actButton({ cmd: 'set_stamp', args: { kind: s.kind }, input: key, arg: 'rate', scale: 0.01, label: 'Set', icon: 'check', slot: `stamp-${s.kind}` })}</span></div>` : '';
     return rowHtml({ key: `stamp:${s.kind}`, name: `${icon(ic, { size: 14 })}${esc(label)}`, title: what, cols: [rateCol, s.open ? esc(fmtMoney(s.collected)) : '—'], pv: pvSlot(`stamp-${s.kind}`),
-      detail: `<div class="dl"><span class="k">Allowed</span>0 to ${esc(fmtPct(s.max, 0))}</div><div class="dl"><span class="k">Collected so far</span>${s.open ? esc(fmtMoney(s.collected)) : '—'}</div>${exact}${s.quarter ? `<div class="dl">${chip('neutral', 'changed this quarter', { icon: 'timer' })}</div>` : ''}` });
+      detail: `<div class="dl"><span class="k">Allowed</span>0 to ${esc(fmtPct(s.max, 0))}</div><div class="dl"><span class="k">Collected so far</span>${s.open ? esc(fmtMoney(s.collected)) : '—'}</div>${exact}` });
   }).join('');
   return cardHtml('Stamp duties', 'scroll', `<div class="mr-hd"><span>Duty</span><span class="n">Rate</span><span class="n">Collected</span></div>${rows}`, '', { shut: true, anchor: 'stamp' });
 }

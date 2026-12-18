@@ -544,6 +544,7 @@ function reserved(arrays, sim) {
       void nT;
     }
     if (Fi.band) put(arrays, 'taxBand', copy(Fi.band));
+    if (Fi.duty) put(arrays, 'dutyRate', copy(Fi.duty));   // n x goods, consumption duty rates (set_duty)
     if (Fi.pace) put(arrays, 'repayPace', copy(Fi.pace));   // bible s.9.2 repayment pace (set_repay)
     const cap = f64(nN), forced = new Uint8Array(nN);
     for (let n = 0; n < nN; n++) { try { cap[n] = capOf(w, n); } catch { cap[n] = NaN; } forced[n] = Fi.forced?.[n] ? 1 : 0; }

@@ -66,11 +66,11 @@ test('state_build: checks, queue, weekly start with no budget or cash check (the
 
 test('stamp duty on new building: 5% x cost x collection, once per private site; shares locked on the test model', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 1);
-  cmd(ctx, 'set_stamp', { kind: 'building', rate: 0.05 });
   cmd(ctx, 'set_stamp', { kind: 'building', rate: 0.04 });
+  cmd(ctx, 'set_stamp', { kind: 'building', rate: 0.05 });           // same quarter: no lock
   cmd(ctx, 'set_stamp', { kind: 'shares', rate: 0.02 });
   cmd(ctx, 'set_stamp', { kind: 'building', rate: 0.5 });
-  assert.deepEqual(rejects(ctx), ['quarter', 'locked', 'range']);
+  assert.deepEqual(rejects(ctx), ['locked', 'range']);
   near(F.stamp[A * STAMP.N + STAMP.BUILDING], 0.05);
   world.nations.ownersCash[A] = 1e5;
   const s = S('t5_a0');

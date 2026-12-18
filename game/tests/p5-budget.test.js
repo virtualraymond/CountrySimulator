@@ -60,18 +60,18 @@ test('collection and ramp table (s.3.3): collect = 0.60 + 0.35 x min(1, cap / ne
   near(eff(world, A, s, t, 51), 0.95);                            // collect binds (ramp 0.992)
 });
 
-test('commands: one change per tax a quarter, range, gate, budget act, forced budget', () => {
+test('commands: rates change any time, range, gate, budget act, forced budget', () => {
   const sim = fresh(), F = sim.world.fiscal;
   let ctx = ctxOf(sim, 0);
   cmd(ctx, 'set_tax', { tax: 'head', rate: 0.3 });
   near(F.rate[TAX.HEAD], 0.3);
   ctx = ctxOf(sim, 5);
-  cmd(ctx, 'set_tax', { tax: 'head', rate: 0.4 });                 // same quarter (weeks 0-12)
+  cmd(ctx, 'set_tax', { tax: 'head', rate: 0.35 });                // same quarter: no lock (Victoria 3)
   cmd(ctx, 'set_tax', { tax: 'land', rate: 0.3 });                 // out of range (0-25%)
   cmd(ctx, 'set_tax_on', { tax: 'profit', on: true });             // gate closed on the test map
   cmd(ctx, 'set_spending', { line: 'admin', level: 1.2 });         // Frugal cap 1.00
-  assert.deepEqual(rejects(ctx), ['quarter', 'range', 'locked', 'cap']);
-  near(F.rate[TAX.HEAD], 0.3);
+  assert.deepEqual(rejects(ctx), ['range', 'locked', 'cap']);
+  near(F.rate[TAX.HEAD], 0.35);
   ctx = ctxOf(sim, 13);                                           // next quarter
   cmd(ctx, 'set_tax', { tax: 'head', rate: 0.4 });
   near(F.rate[TAX.HEAD], 0.4);
