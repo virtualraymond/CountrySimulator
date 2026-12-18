@@ -23,6 +23,7 @@ import { registryModel, knownFn, buildingArt } from './building.js';
 import { bindingChipHtml } from '../kit/peasants.js';
 import { money } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
+import { shortages } from './workforce.js';
 import { openDialog } from '../kit/dialog.js';
 import { relChip } from './diplomacy.js';
 import { priceChip } from '../kit/pricechip.js';
@@ -263,7 +264,9 @@ export function mixBar(parts) {
   const ok = parts.filter((x) => Number.isFinite(x.h) && x.h > 0), tot = ok.reduce((a, x) => a + x.h, 0);
   if (!(tot > 0)) return '';
   const seg = ok.map((x) => `<span style="flex:${(x.h / tot).toFixed(4)};background:var(--pf-${x.p})" title="${esc(x.name)}: ${Math.round(100 * x.h / tot)}%"></span>`).join('');
-  const top = [...ok].sort((a, b) => b.h - a.h).slice(0, 3).map((x) => `<span class="pf" style="--pf:var(--pf-${x.p})">■ ${esc(x.name)} ${Math.round(100 * x.h / tot)}%</span>`).join(' · ');
+  const sorted = [...ok].sort((a, b) => b.h - a.h), restPct = Math.round(100 * sorted.slice(3).reduce((t, x) => t + x.h, 0) / tot);
+  const top = sorted.slice(0, 3).map((x) => `<span class="pf" style="--pf:var(--pf-${x.p})">■ ${esc(x.name)} ${Math.round(100 * x.h / tot)}%</span>`).join(' · ')
+    + (sorted.length > 3 && restPct >= 1 ? ` · <span class="sv-mixo">${sorted.length - 3} others ${restPct}%</span>` : '');
   return `<div class="sv-mix" role="img" aria-label="profession mix">${seg}</div><p class="sv-mixl">${top}</p>`;
 }
 
@@ -272,37 +275,43 @@ function workforce(store, tables, m, d = null) {
   const fields = ['pHead', 'pJobless', 'pWage', 'pRealWage', 'pOpen', 'pLiteracy'];
   const plots = !!A.pOnPlot, levels = !!A.pWl;   // P10: on family plots beside jobless; living-standard level 0..99
   if (!nP || fields.every((f) => !A[f])) return `<p>${notYet('workforce (P4 labour)')}</p>`;
+  const prow = (pid) => tables?.professions?.rows?.find((r) => r.id === pid);
+  const sub = (i, pid) => `<div class="sv-sub">${plots ? value(A.pOnPlot?.[i], 'heads', { icon: 'plot', explain: `plots:${m.sid}` }) : ''}${levels ? value(A.pWl?.[i], 'qty', { icon: 'level', explain: `needs:${m.sid}:${pid}` }) : ''}${value(A.pLiteracy?.[i], 'pct', { icon: 'book', explain: `literacy:${m.sid}` })}</div>`;
   const rows = prof.map((pid, p) => {
     const i = s * nP + p;
-    const name = tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid;
-    return { key: pid, cells: { p: `<span class="pf" style="--pf:var(--pf-${p})">${icon('worker', { label: name })}${esc(name)}</span><div class="sv-sub">${plots ? `${value(A.pOnPlot?.[i], 'qty', { icon: 'plot', explain: `plots:${m.sid}` })} ` : ''}${levels ? `${value(A.pWl?.[i], 'qty', { icon: 'level', explain: `needs:${m.sid}:${pid}` })} ` : ''}${value(A.pLiteracy?.[i], 'pct', { icon: 'book', explain: `literacy:${m.sid}` })}</div>`,
-      h: value(A.pHead?.[i], 'qty', { icon: 'people' }), j: value(A.pJobless?.[i], 'qty', { icon: 'worker', explain: `jobless:${m.sid}` }),
-      pl: value(A.pOnPlot?.[i], 'qty', { icon: 'plot', explain: `plots:${m.sid}` }), lv: value(A.pWl?.[i], 'qty', { icon: 'level', explain: `needs:${m.sid}:${pid}` }),
-      w: `${value(A.pWage?.[i], 'money', { explain: `wage:${m.sid}:${pid}` })}<div class="sv-sub" title="real wage">${value(A.pRealWage?.[i], 'money', { explain: `realwage:${m.sid}:${pid}` })}</div>`,
-      o: value(A.pOpen?.[i], 'qty', { icon: 'hard-hat' }), l: value(A.pLiteracy?.[i], 'pct', { icon: 'book', explain: `literacy:${m.sid}` }) } };
+    return { key: pid, cells: { p: `<span class="pf" style="--pf:var(--pf-${p})">${esc(prow(pid)?.name ?? pid)}</span>${sub(i, pid)}`,
+      h: value(A.pHead?.[i], 'heads', { icon: 'people' }), j: value(A.pJobless?.[i], 'heads', { icon: null, explain: `jobless:${m.sid}` }),
+      o: value(A.pOpen?.[i], 'heads', { icon: null }),
+      w: `${value(A.pWage?.[i], 'money', { explain: `wage:${m.sid}:${pid}` })}<div class="sv-sub" title="real wage">${value(A.pRealWage?.[i], 'money', { explain: `realwage:${m.sid}:${pid}` })}</div>` } };
   });
-  // bible s.4 Workforce tab: the "short of" list (openings over jobless here) with the own state holding most of that
-  // profession's jobless, and the school / trade school actions
-  const sn = store.static.stateNation ?? [], own = sn[s], nS = sn.length;
-  const short = [];
-  for (let p = 0; p < nP; p++) {
-    const open = A.pOpen?.[s * nP + p] ?? 0, jl = A.pJobless?.[s * nP + p] ?? 0;
-    if (!(open - jl > 0.5)) continue;
-    let best = -1, bj = 0.05;
-    for (let k = 0; k < nS; k++) if (k !== s && sn[k] === own && (A.pJobless?.[k * nP + p] ?? 0) > bj) { bj = A.pJobless[k * nP + p]; best = k; }
-    short.push({ p, open, jl, best, bj });
-  }
-  short.sort((a, b) => (b.open - b.jl) - (a.open - a.jl));
-  const pname = (p) => tables?.professions?.rows?.find((r) => r.id === prof[p])?.name ?? prof[p];
-  const sname = (k) => tables?.states?.rows?.[k]?.name ?? store.static.ids.states[k];
-  const shortHtml = short.length && m.own ? `<div class="sect-h">${icon('worker')}Short of workers</div><ul class="sv-short">${short.slice(0, 5).map((x) => `<li class="tn-warn">${icon('worker', { size: 14 })}<span>Short of <b>${esc(kHeads(x.open - x.jl))} ${esc(pname(x.p))}</b>: ${esc(kHeads(x.open))} jobs open, ${esc(kHeads(x.jl))} unemployed here${x.best >= 0 ? `; most unemployed ${esc(pname(x.p))} in ${esc(sname(x.best))} (${esc(kHeads(x.bj))})` : ''}.</span>`
-    + `<button type="button" class="lk" data-open="workforce" data-args='${esc(JSON.stringify({ prof: prof[x.p], state: m.sid }))}'>${icon('worker', { size: 13 })}See ${esc(pname(x.p))} workers</button></li>`).join('')}</ul>` : '';
-  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: <button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type: 'school', plan: true, state: m.sid }))}'>${icon('crane', { size: 13 })}Build a school</button><button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type: 'trade_school', plan: true, state: m.sid }))}'>${icon('crane', { size: 13 })}Build a trade school</button><button type="button" data-open="laws">${icon('laws', { size: 13 })}Open Laws</button></p>`;
+  // bible s.4 Workforce tab: the "short of" list by the Workforce screen's own rule (shortages(): openings over the
+  // unemployed here, peasants on plots counted for jobs that need no schooling), each with what the profession needs,
+  // the building that trains it, and the latest noted monthly inflow
+  const names = (store.static.ids.states ?? []).map((id, k) => tables?.states?.rows?.[k]?.name ?? id);
+  const list = prof.map((pid, p) => ({ p, id: pid, name: prow(pid)?.name ?? pid, education: prow(pid)?.education ?? '', open: A.pOpen?.[s * nP + p] ?? 0, jobless: A.pJobless?.[s * nP + p] ?? 0 }));
+  let hireable = 0;
+  if (A.pOnPlot) for (let p = 0; p < nP; p++) hireable += A.pOnPlot[s * nP + p] || 0;
+  const sh = m.own && A.pOpen && A.pJobless ? shortages(list, A.pOpen, A.pJobless, store.static, [s], names, nP, hireable) : { short: [], covered: [] };
   const mv = (d?.moves ?? []).filter((x) => x.amount >= 0.05 && x.from && x.to);
-  const movesHtml = mv.length ? `<div class="sect-h">${icon('migration')}Latest moves between professions<small> (thousands a month, as last noted)</small></div><ul class="sv-short">${mv.slice(0, 5).map((x) => `<li>${icon('worker', { size: 14 })}<span><b class="mv">+${esc(num(x.amount, 1))}k</b> ${esc(tables?.professions?.rows?.find((r) => r.id === x.from)?.name ?? x.from)} became ${esc(tables?.professions?.rows?.find((r) => r.id === x.to)?.name ?? x.to)} a month <small>(noted week ${esc(String(x.week))})</small></span></li>`).join('')}</ul>` : '';
-  return mixBar(prof.map((pid, p) => ({ p, name: tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid, h: A.pHead?.[s * nP + p] })))
-    + shortHtml + acts + movesHtml + table({ cols: [{ key: 'p', label: 'Profession', icon: 'worker', sort: true }, { key: 'h', label: 'Population', icon: 'people', num: true, sort: true }, { key: 'j', label: 'Unemployed', icon: 'worker', num: true, sort: true },
-    { key: 'w', label: 'Wage a week (real below)', icon: 'coin', num: true, sort: true }, { key: 'o', label: 'Vacancies', icon: 'hard-hat', num: true, sort: true }], rows, sortId: 'state-workforce' });
+  const plan = (type, label) => `<button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type, plan: true, state: m.sid }))}'>${icon('crane', { size: 13 })}${label}</button>`;
+  const lever = (edu) => (/university/i.test(edu) ? plan('university', 'Build a university') : /apprenticeship|trade school/i.test(edu) ? plan('trade_school', 'Build a trade school') : /literate/i.test(edu) ? plan('school', 'Build a school') : '');
+  const need = (edu) => { const t = String(edu).replace(/^none;?\s*/, ''); return t ? `Needs ${t}` : 'No schooling needed'; };
+  const shortRow = (x) => {
+    const join = mv.filter((y) => y.to === x.id).reduce((t, y) => t + y.amount, 0);
+    return `<li class="sv-sh" style="--pf:var(--pf-${x.p})"><div class="sv-sh-h"><b>${esc(x.name)}</b><span class="tn tn-warn">short of ${esc(kHeads(x.gap))}</span>`
+      + `<button type="button" class="lk" data-open="workforce" data-args='${esc(JSON.stringify({ prof: x.id, state: m.sid }))}' title="${esc(`Open Workforce on ${x.name} here`)}">${icon('worker', { size: 13 })}Workers</button></div>`
+      + `<div class="sv-sh-f">${esc(kHeads(x.open))} jobs open · ${esc(kHeads(x.jobless ?? 0))} to fill them here${x.peasants ? ' (peasants included)' : ''} · ${x.near ? `nearest unemployed in ${esc(x.near.name)} (${esc(kHeads(x.near.jobless))})` : 'none unemployed in any state'}</div>`
+      + `<div class="sv-sh-n"><span>${icon('book', { size: 13 })}${esc(need(x.education))}</span>${join >= 0.05 ? `<span class="sv-sh-j">+${esc(num(join, 1))}k a month joining</span>` : ''}${lever(x.education)}</div></li>`;
+  };
+  const coveredOpen = sh.covered.reduce((t, x) => t + (x.open ?? 0), 0);
+  const shortHtml = (sh.short.length ? `<div class="sect-h">${icon('warning')}Short of workers</div><ul class="sv-short">${sh.short.map(shortRow).join('')}</ul>` : '')
+    + (sh.covered.length ? `<p class="sv-key" title="${esc(sh.covered.map((x) => `${x.name}: ${kHeads(x.open)} jobs open`).join('; '))}">${icon('info', { size: 13 })}${esc(kHeads(coveredOpen))} more jobs open; peasants here can fill them</p>` : '');
+  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: ${plan('school', 'School')}${plan('trade_school', 'Trade school')}<button type="button" data-open="laws">${icon('laws', { size: 13 })}Laws</button></p>`;
+  const movesHtml = mv.length ? `<div class="sect-h" title="Thousands a month, as last noted">${icon('migration')}Moves between professions</div><ul class="sv-short">${mv.slice(0, 5).map((x) => `<li><b class="mv">+${esc(num(x.amount, 1))}k</b><span>a month: ${esc(prow(x.from)?.name ?? x.from)} → ${esc(prow(x.to)?.name ?? x.to)} <small>(week ${esc(String(x.week))})</small></span></li>`).join('')}</ul>` : '';
+  const key = `<p class="sv-key" title="The figures under each profession name">${plots ? `${icon('plot', { size: 13 })}subsistence farming · ` : ''}${levels ? `${icon('level', { size: 13 })}standard of living · ` : ''}${icon('book', { size: 13 })}literacy</p>`;
+  return mixBar(prof.map((pid, p) => ({ p, name: prow(pid)?.name ?? pid, h: A.pHead?.[s * nP + p] })))
+    + shortHtml + acts + movesHtml + key + table({ cls: 'sv-wf', cols: [{ key: 'p', label: 'Profession', sort: true }, { key: 'h', label: 'People', num: true, sort: true }, { key: 'j', label: 'Unemployed', num: true, sort: true },
+      { key: 'o', label: 'Open jobs', num: true, sort: true }, { key: 'w', label: 'Wage', title: 'Wage a week; the real wage below', num: true, sort: true }], rows, sortId: 'state-workforce' });
 }
 
 const PEOPLE = [
@@ -660,8 +669,17 @@ table.sv-mk th { white-space: normal; } table.sv-mk td:last-child { white-space:
 table.sv-mk td, table.sv-mk th { padding-left: 4px; padding-right: 4px; }
 table.sv-mk .sd-bar { width: 44px; } table.sv-mk .sv-gos { max-width: 70px; } table.sv-mk td { vertical-align: middle; } table.sv-mk .pc-d { white-space: nowrap; }
 .sv-mix { display: flex; height: 12px; margin: 4px 0 2px; border-radius: 2px; overflow: hidden; border: 1px solid #00000055; } .sv-mix span { min-width: 1px; }
-.sv-mixl { margin: 0 0 6px; font-size: 12px; } .sv-mixl .pf { color: var(--pf); }
-.sv-short { list-style: none; padding: 0; margin: 2px 0 6px; display: grid; gap: 3px; font-size: 12.5px; } .sv-short li { display: flex; gap: 6px; align-items: baseline; } .sv-short b { color: var(--warn); } .sv-short b.mv { color: var(--gold-hi); } .sv-wacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.sv-mixl { margin: 0 0 6px; font-size: 12px; } .sv-mixl .pf { color: var(--pf); } .sv-mixo { color: var(--dim); }
+.sv-short { list-style: none; padding: 0; margin: 2px 0 6px; display: grid; gap: 4px; font-size: 12.5px; } .sv-short li { display: flex; gap: 6px; align-items: baseline; } .sv-short b.mv { color: var(--gold-hi); white-space: nowrap; }
+/* a shortage: name, gap and the Workforce link on one line; the figures; then what the profession needs with the building that trains it */
+.sv-short li.sv-sh { display: block; padding: 5px 8px; background: var(--row); border-left: 3px solid var(--pf); box-shadow: inset 0 1px 0 #ffffff10, 0 1px 2px #0007; }
+.sv-sh-h { display: flex; gap: 8px; align-items: baseline; } .sv-sh-h b { font-size: 13.5px; color: #f1e6c8; } .sv-sh-h .tn { white-space: nowrap; font-weight: 700; } .sv-sh-h .lk { margin-left: auto; flex: none; white-space: nowrap; }
+.sv-sh-f { margin-top: 1px; color: var(--dim); }
+.sv-sh-n { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; } .sv-sh-n > span:first-child { display: inline-flex; gap: 4px; align-items: center; flex: 1 1 150px; min-width: 0; } .sv-sh-j { color: var(--gold-hi); white-space: nowrap; } .sv-sh-n button { flex: none; white-space: nowrap; font-size: 12px; padding: 2px 7px; }
+.sv-key { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 2px 0 4px; font-size: 12px; color: var(--dim); }
+.sv-wacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; } .sv-wacts button { white-space: nowrap; }
+/* five columns in the 440-px side panel: tight padding, headers may wrap, the figures under a name stay on one line so every row is the same height */
+table.sv-wf th, table.sv-wf td { padding-left: 5px; padding-right: 5px; } table.sv-wf th { white-space: normal; line-height: 1.15; } table.sv-wf .sv-sub { flex-wrap: nowrap; white-space: nowrap; gap: 5px; }
 .sv-gos { display: inline-flex; gap: 3px; align-items: center; } .sv-go { padding: 1px 4px; min-height: 0; background: none; box-shadow: none; border-color: #6f603866; } .sv-go:hover:not([disabled]) { border-color: var(--gold-hi); background: #ffffff10; } .sv-go.bi { padding: 0 2px; border-radius: 50%; } table.sv-mk tbody tr.sel { box-shadow: inset 0 0 0 1px var(--gold); background: var(--row-hi); }
 .sv-for { display: inline-flex; gap: 6px; align-items: center; margin-right: 8px; } .sv-for b { color: var(--gold-hi); }
 .sv-acts input { width: 80px; } .sv-acts select, .sv-acts input { background: #101a21; color: var(--ink); border: 1px solid var(--gold-lo); border-radius: 3px; padding: 3px 5px; }
