@@ -31,6 +31,7 @@ function withSite(tables, { ample = false } = {}) {
   // one level unless ample (the start had one level a state until 17 Dec 2026 night; it is now sized to the first year's demand)
   { const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction'); if (b) { b.capacity = ample ? 12 : 1; b.built = b.capacity; } }
   w.sites.length = 0;
+  w.fiscal.worksPaused.fill(1);   // the AI's government sites would compete for the state's crews and CP: this test isolates one site
   const ctx = { world: w, tables, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   const i = inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });

@@ -99,10 +99,10 @@ test('budget lines: levels clamp to the Public spending cap; a forced budget hol
   const sim = fresh(), w = sim.world, F = w.fiscal;
   for (let l = 0; l <= LINE.WORKS; l++) F.level[A * N_LINE + l] = 3;
   clampLevels(w, A);
-  for (let l = 0; l <= LINE.WORKS; l++) assert.equal(F.level[A * N_LINE + l], FISCAL.CAP[w.nations.publicSpending[A]]);
+  for (let l = 0; l <= LINE.WORKS; l++) assert.equal(F.level[A * N_LINE + l], l === LINE.STATE_WORKS ? 1 : FISCAL.CAP[w.nations.publicSpending[A]]);   // state_works: no slider, fixed at 1
   F.forced[A] = 1; F.works[A] = 1;
   clampLevels(w, A);
-  for (let l = 0; l <= LINE.RELIEF; l++) assert.equal(F.level[A * N_LINE + l], FISCAL.FORCED_CAP);
+  for (let l = 0; l <= LINE.RELIEF; l++) assert.equal(F.level[A * N_LINE + l], l === LINE.STATE_WORKS ? 1 : FISCAL.FORCED_CAP);
   assert.equal(F.works[A], 0);
 });
 
@@ -135,7 +135,7 @@ test('unclaimed lands: S > R + min(0, treasury) scales lines 0-7 by that ratio; 
   F.spendMonth[B] = 800; F.lineMonth[B] = 800;                      // all on lines 0-7 (answer M5: P = 800, Q = 0)
   w.nations.treasury[B] = -100;                                     // A = 400 - 100 = 300
   capToRevenue(ctx, B, 4);
-  for (let l = 0; l <= LINE.RELIEF; l++) near(F.level[B * N_LINE + l], 300 / 800);
+  for (let l = 0; l <= LINE.RELIEF; l++) if (l !== LINE.STATE_WORKS) near(F.level[B * N_LINE + l], 300 / 800);
   assert.equal(F.level[B * N_LINE + LINE.WORKS], 1);                // works, interest, repay untouched
   // bonds.weekly: a short treasury of the unclaimed lands is not borrowed
   w.nations.treasury[B] = -500;
@@ -495,12 +495,12 @@ test('answer M5: the revenue cap scales lines 0-7 by (A - Q) / P, so spending fi
   for (let l = 0; l <= LINE.RELIEF; l++) F.level[A * N_LINE + l] = 1;
   capToRevenue(ctx, A, 4);
   const k = (400 - 180) / 500;
-  for (let l = 0; l <= LINE.RELIEF; l++) near(F.level[A * N_LINE + l], k);
+  for (let l = 0; l <= LINE.RELIEF; l++) if (l !== LINE.STATE_WORKS) near(F.level[A * N_LINE + l], k);
   assert.ok(k * 500 + 180 <= 400 + 1e-9);                           // next month: P' + Q <= A
   // interest alone over revenue: nothing left for lines 0-7
   F.spendMonth[A] = 600; F.lineMonth[A] = 100; F.siteMonth[A] = 0;
   capToRevenue(ctx, A, 4);
-  for (let l = 0; l <= LINE.RELIEF; l++) assert.equal(F.level[A * N_LINE + l], 0);
+  for (let l = 0; l <= LINE.RELIEF; l++) assert.equal(F.level[A * N_LINE + l], l === LINE.STATE_WORKS ? 1 : 0);
   assert.equal(F.level[A * N_LINE + LINE.WORKS], 1);                // works, interest untouched
 });
 
@@ -675,7 +675,7 @@ test('ANSWER I1 (b): an unsold overdraft carried BELOW the limit caps spending a
   const cap = c.reasons.filter((r) => r.act === 'revenue_cap');
   assert.ok(cap.some((r) => r.actor.id === T5.nations.rows[A].id), 'A is capped at its month end');
   assert.ok(!cap.some((r) => r.actor.id === T5.nations.rows[B].id), 'B (no overdraft) is not');
-  for (let l = 0; l <= LINE.RELIEF; l++) assert.ok(F.level[A * N_LINE + l] < 1 - 1e-9, `line ${l} cut`);
+  for (let l = 0; l <= LINE.RELIEF; l++) if (l !== LINE.STATE_WORKS) assert.ok(F.level[A * N_LINE + l] < 1 - 1e-9, `line ${l} cut`);
   // paid: a buyer returns, the bond sells, the cap ends
   nat.ownersCash[A] = 1e6;
   bonds.weekly(ctxOf(sim, me + 1));

@@ -6,7 +6,11 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim } from '../core/tick.js';
-import { moneyTotal } from '../core/money.js';
+import { compactSites, progress } from '../core/finance/investment.js';
+import { startQueued } from '../core/fiscal/statebuild.js';
+import { LINE, N_LINE } from '../core/fiscal/consts.js';
+import { worksQueue } from '../worker/works-queue.js';
+import { HOLDER, pay, moneyTotal } from '../core/money.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -81,4 +85,72 @@ test('state_build_cancel: removes the own item, moves no money, logs a reason; c
   cmd(ctx, 'state_build_cancel', { index: 0 });
   assert.deepEqual(mine(F), []);
   assert.equal(F.queue.length, 1);
+});
+
+function startedProject() {
+  const t = three(), { ctx, sim, F } = t, w = sim.world;
+  w.nations.treasury[A] = 1e6;
+  startQueued(ctx, A);
+  const args = worksQueue(sim, A).sites.find(x => x.public).cancel;
+  const site = w.sites[args.site];
+  pay(w, HOLDER.TREASURY, A, HOLDER.SITE, site.id, 1000);   // a state site holds no advance: put some unspent cash on it
+  return { ...t, w, args, site };
+}
+
+test('cancelling a stalled site returns only unspent cash, once, without disturbing other orders', () => {
+  const { ctx, w, F, args, site } = startedProject();
+  pay(w, HOLDER.SITE, site.id, HOLDER.OWNERS, A, site.cash / 2);
+  site.stall = 1;
+  cmd(ctx, 'set_works_pause', { paused: true });
+  const before = moneyTotal(w), treasury = w.nations.treasury[A], left = site.cash, age = site.age;
+  assert.ok(left > 0);
+  cmd(ctx, 'state_site_cancel', args);
+  assert.deepEqual(rejects(ctx), []);
+  assert.equal(ctx.reasons.at(-1).refund, left);
+  assert.equal(w.nations.treasury[A], treasury + left);
+  assert.ok(Math.abs(moneyTotal(w) - before) < 1e-8);
+  assert.ok(site.done && site.abandoned && site.cancelled);
+  cmd(ctx, 'state_site_cancel', args);
+  assert.deepEqual(rejects(ctx), ['site_gone']);
+  assert.equal(w.nations.treasury[A], treasury + left);
+  assert.deepEqual(mine(F), []);                  // every item nothing holds started in the same week
+  cmd(ctx, 'set_works_pause', { paused: false });
+  progress(ctx);
+  assert.equal(site.cash, 0);
+  assert.equal(site.age, age);
+});
+
+test('cannot cancel a private, foreign, completed or mismatched project', () => {
+  const { ctx, w, sim, site, args } = startedProject();
+  const before = w.nations.treasury[A];
+  cmd(ctx, 'state_site_cancel', { ...args, site: -1 });
+  cmd(ctx, 'state_site_cancel', { ...args, type: 'mill' });
+  cmd(ctx, 'state_site_cancel', { ...args, state: 't5_b3' });
+  cmd(ctx, 'state_site_cancel', args, 't5_b');
+  site.owner = 1;
+  cmd(ctx, 'state_site_cancel', args);
+  site.owner = A;
+  site.ownerType = HOLDER.OWNERS;
+  assert.equal(worksQueue(sim, A).sites[0].cancel, null);
+  cmd(ctx, 'state_site_cancel', args);
+  site.ownerType = HOLDER.TREASURY;
+  site.done = true;
+  cmd(ctx, 'state_site_cancel', args);
+  assert.deepEqual(rejects(ctx), ['range', 'stale', 'stale', 'not_state_project', 'not_state_project', 'not_state_project', 'site_gone']);
+  assert.equal(w.nations.treasury[A], before);
+  assert.ok(!site.cancelled);
+});
+
+test('an old cancel order cannot hit a replacement of the same type after year-end compaction', () => {
+  const { ctx, sim, w, args } = startedProject();
+  cmd(ctx, 'state_site_cancel', args);
+  w.week += 4;
+  startQueued(ctx, A, 5, 4);
+  compactSites(ctx);
+  const next = worksQueue(sim, A).sites.find(x => x.public).cancel;
+  assert.equal(next.site, args.site);
+  assert.notEqual(next.started, args.started);
+  cmd(ctx, 'state_site_cancel', args);
+  assert.deepEqual(rejects(ctx), ['stale']);
+  assert.ok(!w.sites[next.site].done);
 });

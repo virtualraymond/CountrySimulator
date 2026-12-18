@@ -22,6 +22,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
+import { stateFunded, payShortfall } from '../fiscal/statebuild.js';
 import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
@@ -1057,6 +1058,7 @@ export function sizeOf(c) {
 export function queuedCheck(ctx, n, q) {
   const { world, tables } = ctx;
   if (q.leg >= 0 || q.type === rail.RAIL_TYPE || q.type === CONSTRUCTION) return { size: q.size };   // rail has its own placement; the construction sector is the state's own (worksConstruction)
+  if (q.freight) return { size: q.size };   // a freight carrier ordered where freight turns goods away (ai/gaps.js worksFreight, 17 Dec 2026): the state's, like the sector
   const c = candidates(ctx, n).find((x) => x.state === q.state && x.type === q.type && x.leg === undefined);
   if (!c) return { drop: 'not_buildable' };
   const why = placeHold(c);
@@ -1109,6 +1111,16 @@ export function plan(ctx) {
     const cands = candidates(ctx, n);
     if (moth) reopen(ctx, n, cands);                          // owner answer E: mothballed levels first
     if (!priv) continue;
+    // the government queue keeps its levels (17 Dec 2026): private owners may not start on the room a waiting state project needs,
+    // or under Laissez-faire they take it first and the project waits until it is dropped for 'no_room'
+    for (const c of cands) {
+      const pl = c.place;
+      if (pl?.room === undefined || c.leg !== undefined) continue;
+      const held = queuedLevels(ctx, c.state, c.type);
+      if (!(held > 0)) continue;
+      pl.room = Math.max(0, pl.room - held);
+      if (pl.enclose) pl.enclose.slotRoom = Math.max(0, pl.enclose.slotRoom - held);
+    }
     let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]) * HOOKS.investMult(world, n);
     const share = ownersShare(world, tables, n);
     const conf = confOf(world, n);
@@ -1491,10 +1503,11 @@ export function postSiteBuys(ctx, book, s, g) {
     if (site.state !== s || !isLive(site)) continue;
     const w = site.want[id];
     if (!(w > EPS)) continue;
-    const qty = Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
+    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;
-    if (short > 0) draw(ctx, i, short);
+    if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
     const q = Math.min(qty, Math.max(0, site.cash) / price);
     book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
@@ -1537,10 +1550,11 @@ export function postSiteServiceBuys(ctx, book, s, k) {
     if (site.state !== s || !isLive(site)) continue;
     const w = sitePlan(world, tables, site);
     if (!(w > EPS)) continue;
-    const qty = Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
+    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;
-    if (short > 0) draw(ctx, i, short);
+    if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
     const q = Math.min(qty, Math.max(0, site.cash) / price);
     if (q > EPS) book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
@@ -1628,7 +1642,7 @@ export function progress(ctx) {
     const want = crewWk * wage;
     let wShare = 1;
     if (want > EPS) {
-      if (site.cash < want) draw(ctx, i, want - site.cash);
+      if (site.cash < want) { if (stateFunded(ctx, site)) payShortfall(ctx, i, want - site.cash); else draw(ctx, i, want - site.cash); }
       wShare = Math.min(1, Math.max(0, site.cash) / want);
     }
     const pShare = wShare;

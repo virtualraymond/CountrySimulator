@@ -2,13 +2,14 @@
 // estimate funding at today's prices, before any competing projects are started.
 import { MONTH_WEEKS, dateOf } from '../core/state.js';
 import * as works from '../core/fiscal/statebuild.js';
-import { checkNudge } from '../core/fiscal/levies.js';
+import { checkNudge, fullSubsidyOf } from '../core/fiscal/levies.js';
 import { levelOf, bufferOf, capOf } from '../core/fiscal/budget.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
 import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
+import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
 
 /**
@@ -31,7 +32,7 @@ export function investorView(sim, me, type) {
     if (w.states.nation[s] !== me) continue;
     const st = tables.states.rows[s];
     const cap = levelLimit(tables, { type, state: s });
-    const room = limitRoom(ctx, s, type) - queuedLevels(ctx, s, type);   // waiting state projects take room too
+    const room = works.orderRoom(ctx, s, type);   // waiting state projects take room; private sites under construction do not block an order
     const dep = lim?.[0] === 'dep' ? (st.deposits ?? []).find((d) => d.good === lim[1]) ?? null : null;
     const c = all.find((x) => x.state === s) ?? null;
     let hold = null, u = null, pl = null;
@@ -67,7 +68,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week,
   }));
   const funding = {
-    queue, maxQueue: works.SB.MAX_QUEUE, allocation: F ? levelOf(w, me, LINE.STATE_WORKS) : 0,
+    queue, maxQueue: works.SB.MAX_QUEUE,
     cap: F ? Math.min(capOf(w, me), F.forced[me] ? FISCAL.FORCED_CAP : Infinity) : 0,
     forced: !!F?.forced[me], room: F ? w.nations.treasury[me] - bufferOf(w, me, MONTH_WEEKS[month]) : 0,
   };
@@ -84,7 +85,6 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     const duration = crew > 0 ? buildWeeks(crew) : null;
     const cost = duration && size > 0 && (!rail || link)
       ? projectCost(ctx, type, s, size * (link?.size ?? 1)) : null;
-    const need = cost == null ? null : works.firstMonth(cost, duration, MONTH_WEEKS[(month + 1) % 12]);
     const materials = row && cost != null ? matPerUnit(tables,row).map(m => ({
       good:m.id, shortage:goodShortage(w,tables,s,m.g), qty:m.q * size * (link?.size ?? 1),
     })) : [];
@@ -94,23 +94,26 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     for (const site of w.sites ?? []) {
       if (site.state !== s || site.type !== type || site.done || site.abandoned) continue;
       projects.push({
+        cancel: siteCancellation(sim, me, site),
         shortages: siteShortages(w,tables,site), public: works.isStateSite(site), stalled: !!site.stall, stuck: site.stuck, limit: INVEST.STUCK_WEEKS,
         work: site.crewWeeks ? site.workDone / site.crewWeeks : null,
+        cp: site.crewWeeks > 0 ? { bought: site.cpLast ?? 0, own: site.ownLast ?? 0 } : null,   // construction points this week: from the sector / by the site's own crews
         materials: Object.entries(site.mat ?? {}).map(([good, total]) => ({good,total,got:site.got[good] ?? 0})),
       });
       building += site.size / (rail && site.leg >= 0 ? legSize(w, tables, site.leg) : 1);
     }
-    states.push({ state, reason, leg, end, cost, weeks: duration, need, materials, queued, building, projects,
+    states.push({ state, reason, leg, end, cost, weeks: duration, materials, queued, building, projects,
       outcome: outcomes?.get(type + '/' + s) ?? null });
   }
   const eligible = w.buildings.filter(b => b.type === type && !b.closed && w.states.nation[b.state] === me
     && (b.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS);
-  const weekly = eligible.reduce((sum,b) => sum + rate * Math.max(0, b.acct?.revenue ?? 0), 0);
-  const active = (F?.nudges ?? []).filter(x => x.nation === me && ['licence','subsidy'].includes(x.kind));
-  const reason = F ? checkNudge(ctx, me, { kind: 'subsidy', type, rate, weeks }) : 'no_fiscal';
+  const weekly = eligible.reduce((sum,b) => sum - Math.min(0, b.acct?.profit ?? 0), 0);   // this week's losses the treasury would cover
+  const active = (F?.nudges ?? []).filter(x => x.nation === me && x.kind === 'licence');
+  if (F && fullSubsidyOf(w, me).includes(type)) active.push({ kind: 'subsidy', type });
+  const reason = F ? checkNudge(ctx, me, { kind: 'subsidy', type }) : 'no_fiscal';
   return {
     type, size, week: w.week, states, ...funding,
-    subsidy: { rate, weeks, reason, active, eligible: eligible.length, weekly }, receipt: receipts?.get(receiptId) ?? null,
+    subsidy: { reason, active, eligible: eligible.length, weekly }, receipt: receipts?.get(receiptId) ?? null,
     investors: investorView(sim, me, type),
   };
 }

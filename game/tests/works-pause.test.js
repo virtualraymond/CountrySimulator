@@ -1,0 +1,72 @@
+// Government construction pause (17 Dec 2026): set_works_pause stops new starts and payments to state sites;
+// set_works_autopause pauses it once the treasury reaches 0 and stays paused until resumed (core/fiscal/statebuild.js).
+// Light: test5, one seed, no weeks run.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { dateOf } from '../core/state.js';
+import { createSim } from '../core/tick.js';
+import { COMMANDS } from '../core/fiscal/index.js';
+import * as sb from '../core/fiscal/statebuild.js';
+import { LINE, N_LINE } from '../core/fiscal/consts.js';
+
+const MAPS = new URL('../maps/', import.meta.url);
+const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
+const A = 0;
+
+function setup() {
+  const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
+  const alerts = [], reasons = [];
+  const ctx = { world: sim.world, tables: sim.tables, rng: sim.rng, date: dateOf(3, sim.world.startYear), scratch: {},
+    alerts, reasons, issue() {}, reason(r) { reasons.push(r); }, alert(a) { alerts.push(a); } };
+  const F = sb.ensureState(sim.world);
+  sim.world.nations.treasury[A] = 1e9;
+  return { sim, ctx, F, w: sim.world };
+}
+const cmd = (ctx, kind, args) => COMMANDS[kind](ctx, { kind, nation: 't5_a', args });
+const stateSites = (w) => (w.sites ?? []).filter((s) => s.owner === A && sb.isStateSite(s)).length;
+
+test('paused: the head of the queue waits and nothing is paid; resumed: it starts', () => {
+  const { ctx, F, w } = setup();
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
+  assert.equal(F.queue.length, 1);
+  cmd(ctx, 'set_works_pause', { paused: true });
+  const before = w.nations.treasury[A];
+  sb.startQueued(ctx, A);
+  assert.equal(F.queue.length, 1);
+  assert.equal(stateSites(w), 0);
+  assert.equal(w.nations.treasury[A], before);
+  cmd(ctx, 'set_works_pause', { paused: false });
+  sb.startQueued(ctx, A);
+  assert.equal(F.queue.length, 0);
+  assert.equal(stateSites(w), 1);               // started; it pays as it buys (tests/state-site-payment.test.js)
+});
+
+test('auto-pause: funding stops at £0, construction pauses and stays paused until resumed', () => {
+  const { ctx, F, w } = setup();
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
+  sb.startQueued(ctx, A);
+  assert.equal(stateSites(w), 1);
+  cmd(ctx, 'set_works_autopause', { on: true });
+  assert.equal(F.worksPaused[A], 0);                         // the treasury is full: no pause yet
+  w.nations.treasury[A] = 1;                                  // £1 left: the site may take only that
+  const si = w.sites.findIndex((x) => sb.isStateSite(x));
+  assert.equal(sb.payShortfall(ctx, si, 100), 1);
+  assert.ok(w.nations.treasury[A] >= -1e-9, `treasury ${w.nations.treasury[A]}`);
+  assert.equal(F.worksPaused[A], 1);
+  assert.equal(ctx.reasons.at(-1).act, 'works_autopause');
+  w.nations.treasury[A] = 1e9;                                // money back: still paused until the player resumes
+  sb.autoPause(ctx, A);
+  assert.equal(F.worksPaused[A], 1);
+  cmd(ctx, 'set_works_pause', { paused: false });
+  assert.equal(F.worksPaused[A], 0);
+});
+
+test('auto-pause on with an empty treasury pauses at once; off never pauses', () => {
+  const { ctx, F, w } = setup();
+  w.nations.treasury[A] = -5;
+  sb.autoPause(ctx, A);
+  assert.equal(F.worksPaused[A], 0);
+  cmd(ctx, 'set_works_autopause', { on: true });
+  assert.equal(F.worksPaused[A], 1);
+});

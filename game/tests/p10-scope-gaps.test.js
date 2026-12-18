@@ -13,7 +13,7 @@ import * as investment from '../core/finance/investment.js';
 import { LINE, N_LINE, FISCAL } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
-import { privatize, isInfra, startQueued, fundState, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
+import { privatize, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
 import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
 import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
@@ -41,7 +41,7 @@ function ctxOf(sim, week = sim.world.week) {
 const cmd = (ctx, kind, args, nation = 't5_a') => (COMMANDS[kind] ?? POL[kind])(ctx, { kind, nation, args });
 const rejects = (ctx) => ctx.alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code);
 
-test('state_build: checks, queue, month-end start when treasury - buffer covers 1.2 x weeks x cost / buildWeeks, funding on STATE_WORKS', () => {
+test('state_build: checks, queue, weekly start with no budget or cash check (the site pays as it buys: tests/state-site-payment.test.js)', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 3);
   cmd(ctx, 'state_build', { state: 't5_b3', type: 'wagons' });
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'school' });           // no build rule on the test model
@@ -49,25 +49,14 @@ test('state_build: checks, queue, month-end start when treasury - buffer covers 
   assert.deepEqual(rejects(ctx), ['not_own', 'unknown_type', 'range']);
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 2 });
   assert.equal(F.queue.length, 1);
-  world.nations.treasury[A] = 0;
-  startQueued(ctx, A, 1, 4);                                             // no room: waits
-  assert.equal(F.queue.length, 1);
-  world.nations.treasury[A] = 1e6;
-  F.spendMonth[A] = 0;                                                   // buffer 0
-  const row = T5.buildings.rows[T5.buildings.index.get('wagons')];
-  const weeks = investment.buildWeeks(investment.crewPerUnit(row)), cost = investment.projectCost(ctx, 'wagons', S('t5_a0'), 2);
+  world.nations.treasury[A] = 0;                                         // an empty treasury does not hold it: no cash check
+  const cost = investment.projectCost(ctx, 'wagons', S('t5_a0'), 2);
   const nSites = world.sites.length;
-  startQueued(ctx, A, 1, 4);
+  startQueued(ctx, A);
   assert.equal(F.queue.length, 0);
   const site = world.sites[nSites];
   assert.equal(site.purpose, 'state'); assert.equal(site.ownerType, HOLDER.TREASURY); near(site.cost, cost);
-  const t0 = world.nations.treasury[A], s0 = world.flows.spendWeek[A * N_LINE + LINE.STATE_WORKS];
-  fundState(ctx, A, 1);
-  const want = FISCAL.FUND_MARGIN * MONTH_WEEKS[1] * cost / weeks;      // level 1
-  near(site.cash, want); near(t0 - world.nations.treasury[A], want);
-  near(world.flows.spendWeek[A * N_LINE + LINE.STATE_WORKS] - s0, want);
-  fundState(ctx, A, 1);                                                  // topped up already: nothing more
-  near(site.cash, want);
+  assert.equal(site.cash, 0);                                            // no advance
   for (let k = 0; k < SB.MAX_QUEUE; k++) cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
   cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
   assert.equal(rejects(ctx).at(-1), 'full');
@@ -95,29 +84,25 @@ test('stamp duty on new building: 5% x cost x collection, once per private site;
   near(F.levyTotal[A * LEVY.N + LEVY.BUILDING], paid);                   // once only
 });
 
-test('nudges: subsidy 10% of revenue to private buildings (line SUBSIDIES, acct.profit), licence fee, limits, invite mod', () => {
+test('nudges: licence fee 5% of revenue from private buildings (levy, acct.profit), limits, invite mod', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 1);
   const b = world.buildings.findIndex((x) => x.type === 'mill' && world.states.nation[x.state] === A);
   assert.ok(b >= 0);
   const bd = world.buildings[b];
-  cmd(ctx, 'nudge', { kind: 'subsidy', type: 'mill', rate: 0.1 });
-  cmd(ctx, 'nudge', { kind: 'subsidy', type: 'mill', rate: 0.1 });
-  cmd(ctx, 'nudge', { kind: 'subsidy', type: 'farm', rate: 0.2 });
   cmd(ctx, 'nudge', { kind: 'licence', type: 'mill', rate: 0.05 });
-  assert.deepEqual(rejects(ctx), ['duplicate', 'range', 'duplicate']);
-  cmd(ctx, 'nudge', { kind: 'subsidy', type: 'farm', rate: 0.05 });
-  cmd(ctx, 'nudge', { kind: 'subsidy', type: 'ironworks', rate: 0.05 });
-  assert.equal(rejects(ctx).at(-1), 'limit');
+  cmd(ctx, 'nudge', { kind: 'licence', type: 'mill', rate: 0.05 });
+  cmd(ctx, 'nudge', { kind: 'licence', type: 'farm', rate: 0.2 });
+  cmd(ctx, 'nudge', { kind: 'licence', type: 'ironworks', rate: 0.05 });
+  assert.deepEqual(rejects(ctx), ['duplicate', 'range', 'limit']);
   let rev = 0;
   for (const x of world.buildings) if (x.type === 'mill' && world.states.nation[x.state] === A) { x.acct.revenue = 500; rev += 500; }
   for (const x of world.buildings) if (x.type === 'farm') x.acct.revenue = 0;
   const t0 = world.nations.treasury[A], c0 = bd.cash, p0 = bd.acct.profit, m0 = moneyTotal(world);
   runNudges(ctx);
-  near(t0 - world.nations.treasury[A], 0.1 * rev); near(bd.cash - c0, 50); near(bd.acct.profit - p0, 50);
-  near(world.flows.spendWeek[A * N_LINE + LINE.SUBSIDIES], 0.1 * rev); near(moneyTotal(world), m0);
+  near(world.nations.treasury[A] - t0, 0.05 * rev); near(c0 - bd.cash, 25); near(p0 - bd.acct.profit, 25); near(moneyTotal(world), m0);
   const id = F.nudges.find((x) => x.type === 'mill').id;
   cmd(ctx, 'nudge', { cancel: id });
-  assert.equal(F.nudges.filter((x) => x.nation === A).length, 1);
+  assert.equal(F.nudges.filter((x) => x.nation === A).length, 0);
   cmd(ctx, 'nudge', { kind: 'invite', state: 't5_a0' });
   cmd(ctx, 'nudge', { kind: 'invite', state: 't5_a0' });
   assert.equal(rejects(ctx).at(-1), 'cooldown');
@@ -243,21 +228,30 @@ test('AI: the lend step is gone (V3WAY s.7); works desk queues an allowed best p
   assert.equal(worksStateBuild(ctx, A, { R: 1.0, c }, 1.2), false);     // under the bar
 });
 
-test('state_build law share (V3 numbers): per step, state under / over its share with private waiting; no private = unlimited', () => {
-  const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 3);
+test('state_build law share (V3 numbers): private construction never refuses the order; an item over the share waits, the next one starts', () => {
+  const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 3);
   const cost = investment.projectCost(ctx, 'mill', S('t5_a0'), 1);
-  const site = (ownerType, purpose, c) => ({ owner: A, ownerType, purpose, type: ownerType === HOLDER.TREASURY ? 'mill' : 'wagons', cost: c, state: S('t5_a0') });
-  const rej = () => { ctx.alerts.length = 0; world.fiscal.queue.length = 0; cmd(ctx, 'state_build', { state: 't5_a0', type: 'mill' }); return rejects(ctx); };
-  for (const [share, stateC] of [[0.75, 2.9], [0.25, 1 / 3], [0.5, 1], [0.9, 8.9]]) {   // state cost vs private 1: under, then over the share
+  const site = (ownerType, purpose, c) => ({ owner: A, ownerType, purpose, type: ownerType === HOLDER.TREASURY ? 'mill' : 'wagons', cost: c, state: S('t5_a0'), size: 1 });
+  const rej = () => { ctx.alerts.length = 0; F.queue.length = 0; cmd(ctx, 'state_build', { state: 't5_a0', type: 'mill' }); return rejects(ctx); };
+  for (const [share, stateC] of [[0.75, 2.9], [0.25, 1 / 3], [0.5, 1], [0.9, 8.9]]) {
     world.lawFx.stateBuild[A] = share;
-    world.sites = [site(HOLDER.TREASURY, 'state', cost * 9)];            // no private construction: unlimited
+    world.sites = [site(HOLDER.TREASURY, 'state', cost * 9)];
     assert.deepEqual(rej(), [], `no private, share ${share}`);
-    const under = stateC * 0.9 / (stateC * 0.9 + 1) < share;
-    world.sites = [site(HOLDER.OWNERS, 'private', cost), site(HOLDER.TREASURY, 'state', cost * stateC * 0.9)];
-    assert.deepEqual(rej(), under ? [] : ['law_share'], `under ${share}`);
     world.sites = [site(HOLDER.OWNERS, 'private', cost), site(HOLDER.TREASURY, 'state', cost * stateC * 1.2)];
-    assert.deepEqual(rej(), ['law_share'], `over ${share}`);
+    assert.deepEqual(rej(), [], `over ${share}: still queued`);
+    assert.equal(F.queue.length, 1);
   }
+  // over the share: the mill waits, the infrastructure item behind it starts
+  world.lawFx.stateBuild[A] = 0.25;
+  world.sites = [site(HOLDER.OWNERS, 'private', cost), site(HOLDER.TREASURY, 'state', cost * 5)];
+  F.queue.length = 0;
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'mill' });
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons' });
+  assert.equal(F.queue.length, 2);
+  world.nations.treasury[A] = 1e9; F.spendMonth[A] = 0;
+  startQueued(ctx, A, 1, 4);
+  assert.deepEqual(F.queue.map((q) => q.type), ['mill']);
+  assert.equal(world.sites.at(-1).type, 'wagons');
 });
 
 test('privatize: Laissez-faire sells one state building a month to the owners\' pool at book, money conserved; other steps do nothing', () => {

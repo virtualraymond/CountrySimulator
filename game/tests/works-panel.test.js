@@ -24,10 +24,10 @@ test('the screen renders for an empty and a non-empty queue', () => {
   assert.match(worksHtml(ctx, null, {}), /Loading/);
   const empty = worksQueue(sim, 0);
   assert.match(worksHtml(ctx, empty, {}), /Construction queue/);
-  const full = { ...empty, allocation: 0, queue: [{ state: 't5_a0', type: 'wagons', size: 2 }, { state: 't5_a0', type: 'wagons', size: 1 }],
+  const full = { ...empty, queue: [{ state: 't5_a0', type: 'wagons', size: 2 }, { state: 't5_a0', type: 'wagons', size: 1 }],
     sites: [{ type: 'wagons', state: 't5_a0', size: 1, public: true, work: .4, weeksLeft: 5, stalled: false, shortages: [] },
       { type: 'wagons', state: 't5_a0', size: 3, public: false, work: .7, weeksLeft: 2, stalled: true, shortages: ['grain'] }] };
   const html = worksHtml(ctx, full, { busy: true });
-  assert.match(html, /data-qmove="1"/); assert.match(html, /stalled/); assert.match(html, /no budget/);
+  assert.match(html, /data-qmove="1"/); assert.match(html, /stalled/); assert.doesNotMatch(html, /no budget/);
   assert.match(worksChip({ underway: 2, waiting: 1 }), /2 under way/);
 });

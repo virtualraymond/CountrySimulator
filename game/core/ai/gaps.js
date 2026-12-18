@@ -5,7 +5,7 @@
 // Works desk (works.js calls these after scoring):
 //   stateBuild: the desk's best option passes its bar (1.2; 0.8 when the band is over / surplus or the works programme
 //     is on = surplus step 4 "fund the best Works project above 0.8"), the Economic system lets the state build it,
-//     the STATE_WORKS slider is above 0, the band is not short / freeze and n has nothing queued:
+//     (no slider gate: state works pay as they buy), the band is not short / freeze and n has nothing queued:
 //     state_build { state, type, size = investment.sizeOf (the private rule on the return; audit M8) } (rail lines:
 //     projectSize(scale, R x hurdle, hurdle) with R as the return ratio; PROVISIONAL).
 //   nudge subsidy: a type on the archetype chain (build weight > 1) whose return is under the hurdle by at most 3 points
@@ -17,7 +17,10 @@
 //   One nudge a desk run.
 // (The AI lend step, surplus order step 5, is gone: no state-to-state loans, V3WAY-17DEC s.7. lend_abroad is refused.)
 
-import { projectSize, sizeOf, staffCap, minSizeOf } from '../finance/investment.js';
+import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels } from '../finance/investment.js';
+import { HELD, CAPACITY } from '../trade/legs.js';
+import { recipeOf } from '../production.js';
+import { listServices } from '../state.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
@@ -30,7 +33,7 @@ import { aiReason } from './reasons.js';
 import { issue, mainGood, nid } from './util.js';
 
 export const GAPS = Object.freeze({ SUBSIDY_RATE: 0.05, SUBSIDY_WEEKS: 260, SUBSIDY_GAP: 0.03, SUBSIDY_SPEND: 0.05,
-  LICENCE_RATE: 0.05, LICENCE_WEEKS: 52, FLOOR_WEEKS: 26, LEND_MARGIN: 0.01 });
+  LICENCE_RATE: 0.05, LICENCE_WEEKS: 52, FLOOR_WEEKS: 26, LEND_MARGIN: 0.01, FREIGHT_STEP: 3 });
 
 const legSizeOf = (ctx, l) => rail.legSize(ctx.world, ctx.tables, l) || 1;
 
@@ -39,7 +42,6 @@ export function worksStateBuild(ctx, n, best, bar) {
   const { world } = ctx, F = world.fiscal, ai = world.ai;
   if (!F || !best || !(best.R >= bar)) return false;
   if (ai.band[n] === BAND.SHORT || ai.band[n] === BAND.FREEZE) return false;
-  if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
   if ((F.queue ?? []).some((q) => q.nation === n)) return false;
   const c = best.c, u = c.perUnit;
   // investment audit M8 (a), 16 Dec 2026: sized by the private rule on the return (investment.sizeOf: projectSize(scale,
@@ -70,7 +72,6 @@ export function worksConstruction(ctx, n) {
   const k = serviceOf(tables);
   if (!F || !sv || k < 0 || world.week < 1) return false;
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
-  if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
   const nK = sv.band.length / world.dims.nStates;
   // one level makes its base method's points a month; size the order to the points missing (17 Dec 2026 night: one level a
   // cycle left the sector at a sixth of the points wanted), every short state in the same pass
@@ -91,6 +92,62 @@ export function worksConstruction(ctx, n) {
     any = true;
   }
   return any;
+}
+
+/**
+ * worksFreight(ctx, n) -> true when at least one freight carrier was ordered (Raymond, 17 Dec 2026: the AI builds ports,
+ * wagon yards and railways where freight is short, as worksConstruction does for the construction sector). Per own state,
+ * from the freight averages traders keep (world.legs.held: goods turned away a week; world.legs.shortPts: freight points
+ * wanted but not sold): haulage short -> wagon yard, levels = points short / one level's output; shipping short or a full
+ * port -> port, levels = the larger of points short / one level's output and orders over capacity / 40 a level; rail
+ * freight short -> one railway track level on the state's best leg. At least one good a week must be turned away, none of
+ * the type queued or being built in the state, at most FREIGHT_STEP (3) levels an order (the first levels open sooner),
+ * sized to the room left under the level limit. One order a run, the most goods turned away first, and none while the
+ * nation's queue is half full (the works desk keeps room).
+ */
+export function worksFreight(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal, L = world.legs;
+  if (!F || !L?.held || !L?.shortPts || world.week < 1) return false;
+  if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
+  const H = HELD, N = H.N, svc = listServices(tables);
+  const perLevel = (type, id) => {
+    const k = svc.findIndex((r) => r.id === id);
+    const o = k < 0 ? null : recipeOf(tables, { type }).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    return o?.perCap ?? 0;
+  };
+  const busy = (s, type) => (F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === type)
+    || (world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === type);
+  if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.MAX_QUEUE / 2) return false;   // leave the queue room
+  const wants = [];
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (world.states.nation[s] !== n) continue;
+    const held = (j) => L.held[s * N + j], pts = (j) => L.shortPts[s * 3 + j];
+    if (held(H.haulage) >= 1) { const p = perLevel('wagonyard', 'haulage'); wants.push({ s, type: 'wagonyard', size: p > 0 ? Math.ceil(pts(H.haulage) / p) : 1, why: held(H.haulage) }); }
+    if (held(H.shipping) >= 1 || held(H.port) >= 1) {
+      const p = perLevel('port', 'shipping');
+      const size = Math.max(p > 0 ? Math.ceil(pts(H.shipping) / p) : 0, Math.ceil(held(H.port) / CAPACITY.portPerLevel), 1);
+      wants.push({ s, type: 'port', size, why: held(H.shipping) + held(H.port) });
+    }
+    if (held(H.railfreight) >= 1) wants.push({ s, type: rail.RAIL_TYPE, size: 1, why: held(H.railfreight) });
+  }
+  // one order a run (the desk runs every 4 weeks): the most goods turned away first
+  wants.sort((a, b) => b.why - a.why || a.s - b.s);
+  for (const w of wants) {
+    const s = w.s;
+    if (busy(s, w.type)) continue;
+    let size = Math.max(1, Math.min(w.size, GAPS.FREIGHT_STEP));   // in steps: the first levels open sooner
+    if (w.type !== rail.RAIL_TYPE) {
+      const room = limitRoom(ctx, s, w.type) - queuedLevels(ctx, s, w.type);
+      size = Math.min(size, Math.floor(room + 1e-9));
+      if (!(size >= 1)) continue;
+    }
+    const args = { state: tables.states.rows[s].id, type: w.type, size, freight: true };
+    if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
+    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: w.type, state: args.state }, amount: size,
+      because: [{ factor: 'freight_turned_away', value: w.why }] });
+    return true;
+  }
+  return false;
 }
 
 /** weeklyRevenue(world, n, type) -> Σ last week's revenue of n's private buildings of the type. */

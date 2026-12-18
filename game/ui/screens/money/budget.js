@@ -7,7 +7,7 @@ import { esc } from '../../kit/html.js';
 import { value, notYet, chip, delta, lockChip } from '../../kit/chips.js';
 import { TAX_TECH } from '../../../core/research/gates.js';
 import { table, rowsFromHtml } from '../../kit/table.js';
-import { kvHtml, cardHtml, actButton, pvSlot, noteHtml, numInput, adviceHtml, openBtn, tabBtn, jumpBtn } from './index.js';
+import { kvHtml, cardHtml, actButton, pvSlot, noteHtml, numInput, statusHtml, openBtn, tabBtn, jumpBtn } from './index.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
 import { treemap } from '../../kit/treemap.js';
 
@@ -83,7 +83,7 @@ export function spanText(weeks, short = false) {
 
 /** cashBandHtml(cb) -> chip: outside the band --warn + word (M3), inside neutral. */
 export function cashBandHtml(cb) {
-  if (cb.k == null) return `${notYet('no spending this week')}`;
+  if (cb.k == null) return `<span class="na">—</span> <small class="dim">no spending yet</small>`;
   if (cb.weeks < 0) return chip('neg', 'overdrawn: the treasury owes money', { icon: 'warning' });
   const txt = `${spanText(cb.weeks)} of spending (band ${Math.round(cb.lo)}–${Math.round(cb.hi)} weeks)`;
   if (cb.k === 'in') return chip('neutral', txt, { icon: 'check' });
@@ -194,12 +194,12 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
       ? [jumpBtn('spending', 'Raise spending', 'book'), jumpBtn('taxes', 'Cut a tax', 'tax'), tabBtn('debt', 'Open Debt to repay early', 'scroll'), openBtn('planner', { type: 'railway', plan: true }, 'Build a railway', 'building')]
       : [jumpBtn('spending', 'Change spending', 'coin'), jumpBtn('taxes', 'Change taxes', 'tax')];
   }
-  return adviceHtml({ tone, title, meaning: esc(meaning), why, todo });
+  return statusHtml({ tone, title, meaning, why, todo });
 }
 
 /** taxLockHtml(m, k) -> night 3: a locked chip naming the technology a tax needs (core/research/gates.js TAX_TECH). */
 export function taxLockHtml(m, k) {
-  const tid = TAX_TECH[k], name = m.tables?.techs?.rows?.find((r) => r.id === tid)?.name ?? tid ?? 'a technology';
+  const tid = TAX_TECH[k], name = String(m.tables?.techs?.rows?.find((r) => r.id === tid)?.name ?? tid ?? 'a technology').replace(/\s*\[[^\]]*\]/g, '');   // the bracket is a designers' note
   return `${lockChip(`needs ${name}`)} ${openBtn('techtree', { tech: tid }, 'Open Technology', 'rp')}`;
 }
 
@@ -210,29 +210,26 @@ export function taxControlsHtml(m, taxes) {
   // night 3 (bible s.9.1): a tax changed this quarter shows the timer instead of buttons the command would reject
   const usedQ = m.row('taxQ', m.me, 5), qWk = m.v('taxQWeeks');
   const qChip = () => chip('neutral', `changed this quarter: next change in ${Number.isFinite(qWk) ? `${qWk} wk` : 'the next quarter'}`, { icon: 'timer' });
+  const stateChip = (t) => (on[t] ? chip('info', 'on', { icon: 'check' }) : chip('neutral', 'off'));
+  const nameCell = (k, label, ic, t) => `<td${k === 'land' || k === 'profit' ? ' title="Paid at the month end."' : ''}>${icon(ic)}${esc(label)} ${stateChip(t)}</td>`;
   const rows = TAX_SLOTS.slice(0, 5).map(([k, label, ic], t) => {
     if (k === 'duty' || k === 'income') {
-      return `<tr><td>${icon(ic)}${esc(label)}</td><td>${on[t] ? chip('info', 'on', { icon: 'check' }) : chip('neutral', 'off')}</td><td class="n">${k === 'duty' ? 'per good' : 'by band'}</td><td class="n">${taxes ? value(taxes[t], 'money') : notYet()}</td>
+      return `<tr>${nameCell(k, label, ic, t)}<td class="n">${k === 'duty' ? 'per good' : 'by band'}</td><td class="n">${taxes ? value(taxes[t], 'money') : notYet()}</td>
         <td>${openBtn('laws', { tab: 'laws' }, k === 'duty' ? 'Duties are set per good' : 'Income tax bands', 'laws')}</td></tr>`;
     }
     const head = k === 'head', [lo, hi] = TAX_RANGE[k] ?? [0, 1];
     const shown = head ? rate[t] : rate[t] * 100;
-    if (usedQ?.[t]) {
-      return `<tr><td>${icon(ic)}${esc(label)}${k === 'land' || k === 'profit' ? ' <small class="lw-dim">(paid at the month end)</small>' : ''}</td><td>${on[t] ? chip('info', 'on', { icon: 'check' }) : chip('neutral', 'off')}</td>
-      <td class="n">${head ? `${esc(fmtMoney(rate[t]))} a head a year` : esc(fmtPct(rate[t]))}</td><td class="n">${taxes ? value(taxes[t], 'money', { explain: `taxrate:${m.meId}:${k}` }) : notYet()}</td>
-      <td>${qChip()}${pvSlot(`tax-${k}`)}</td></tr>`;
-    }
+    const rateCell = `<td class="n">${head ? `${esc(fmtMoney(rate[t]))} a head a year` : esc(fmtPct(rate[t]))}</td><td class="n">${taxes ? value(taxes[t], 'money', { explain: `taxrate:${m.meId}:${k}` }) : notYet()}</td>`;
+    if (usedQ?.[t]) return `<tr>${nameCell(k, label, ic, t)}${rateCell}<td>${qChip()}${pvSlot(`tax-${k}`)}</td></tr>`;
     const input = numInput(m, `tax-${k}`, Math.round(shown * 100) / 100, { min: head ? lo : lo * 100, max: head ? hi : hi * 100, step: head ? 0.01 : 0.5, label: `${label} rate` });
-    return `<tr><td>${icon(ic)}${esc(label)}${k === 'land' || k === 'profit' ? ' <small class="lw-dim">(paid at the month end)</small>' : ''}</td><td>${on[t] ? chip('info', 'on', { icon: 'check' }) : chip('neutral', 'off')}</td>
-      <td class="n">${head ? `${esc(fmtMoney(rate[t]))} a head a year` : esc(fmtPct(rate[t]))}</td><td class="n">${taxes ? value(taxes[t], 'money', { explain: `taxrate:${m.meId}:${k}` }) : notYet()}</td>
-      <td><span class="ctl">${on[t] ? `${input}${head ? '' : '%'} <small class="lw-dim">max ${esc(head ? fmtMoney(hi) : fmtPct(hi))}</small> ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
+    return `<tr>${nameCell(k, label, ic, t)}${rateCell}
+      <td><span class="ctl" title="Highest rate: ${esc(head ? fmtMoney(hi) : fmtPct(hi))}">${on[t] ? `${input}${head ? '' : '%'} ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
         confirm: `Change the ${label.toLowerCase()}? Each tax can change once a quarter.`, confirmOk: 'Change it', confirmFrom: rate[t], confirmFmt: head ? 'money-head' : 'pct' })} ` : ''}`
       + (!on[t] && open && !open[t] ? taxLockHtml(m, k) : actButton({ cmd: 'set_tax_on', args: { tax: k, on: !on[t] }, label: on[t] ? 'Switch off' : 'Switch on', icon: on[t] ? 'cross' : 'check', slot: `tax-${k}`,
         confirm: on[t] ? `Stop collecting the ${label.toLowerCase()}?` : `Start collecting the ${label.toLowerCase()}? The first time may need a budget act in parliament.` }))
       + `</span>${pvSlot(`tax-${k}`)}</td></tr>`;
   }).join('');
-  return `<div data-anchor="taxes">${cardHtml('Set taxes', 'tax', `<div class="tblwrap">${table({ sortId: 'ctl-tax', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Tax' }, { key: 'b', sort: true, label: 'State' }, { key: 'c', sort: true, label: 'Rate', num: true }, { key: 'd', sort: true, label: 'This week', num: true }, { key: 'e', label: 'Change' }], rows: rowsFromHtml(5, rows) })}</div>`
-    + noteHtml('info', 'Each tax changes at most once a quarter. Higher rates bring more in now, but weigh on wages, profits and the approval of those who pay.'))}</div>`;
+  return `<div data-anchor="taxes">${cardHtml('Taxes', 'tax', `<div class="tblwrap" title="Each tax changes at most once a quarter. Higher rates bring more in now, but weigh on wages, profits and the approval of those who pay.">${table({ sortId: 'ctl-tax', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Tax' }, { key: 'b', sort: true, label: 'Rate', num: true }, { key: 'c', sort: true, label: 'A week', num: true }, { key: 'd', label: 'Change' }], rows: rowsFromHtml(4, rows) })}</div>`)}</div>`;
 }
 
 /**
@@ -258,7 +255,6 @@ export function lineEffect(k, f) {
       return { text: `Unkept: telegraphs lose about ${p(yr(0.004))} of capacity a year, railways and ports ${p(yr(0.0025))}`, tone: 'neg' };
     }
     case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the relief the unemployed are owed` : 'No relief paid to the unemployed', tone: f < 0.5 ? 'warn' : 'neutral' };
-    case 'state_works': return { text: !(f > 0) ? 'No government construction: the queue waits' : under ? `State building sites get ${p(f)} of the money they need each week` : over ? `State building sites paid ${p(f)} of their need: they finish sooner` : 'State building sites paid in full', tone: under ? 'warn' : 'neutral' };
     case 'police': return { text: 'No effect in this build yet', tone: 'neutral' };
     // core/fiscal/levies.js runFullSubsidies: a full subsidy pays each subsidised building's whole weekly loss; the level is not read
     case 'subsidies': return { text: 'Pays the whole weekly loss of every building type you subsidise. The level does not change it: stop a subsidy in the breakdown below', tone: 'neutral' };
@@ -273,22 +269,22 @@ export function spendControlsHtml(m, spend) {
   const top = forced ? 0.8 : (Number.isFinite(cap) ? cap : 1);
   const rows = LINES.slice(0, SETTABLE).map(([k, label, ic], i) => {
     const L = lvl[i];
+    if (k === 'state_works') return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn dim">paid week by week as government sites buy</small></td></tr>`;   // a record, no slider
     const step = (d) => { const to = Math.max(0, Math.min(top, Math.round((L + d) * 100) / 100)); return actButton({ cmd: 'set_spending', args: { line: k, level: to }, label: `${d > 0 ? '+' : '−'}${Math.abs(d * 100)}`, icon: d > 0 ? 'up-arrow' : 'down-arrow', slot: `sp-${k}`, disabled: to === L }); };
     const eff = { ...lineEffect(k, L) };
     // night 3: "Administration 0% · £22 · Tax offices and ministries are shut" read as a contradiction: at level 0 the
     // treasury still pays the losses and debts of the line's state buildings when they default (firms takeOver / cover)
     if (!(L > 0) && spend && spend[i] > 0.005) eff.text += `. This week's ${fmtMoney(spend[i])} paid the losses and debts of its state buildings, not their running`;
-    return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">${esc(fmtPct(L))}</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td>
-      <td>${k === 'subsidies' ? jumpBtn('subsidies', 'See each building and stop a subsidy', 'coin') : `<span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}`}</td><td><small class="tn tn-${eff.tone}">${esc(eff.text)}</small></td></tr>`;
+    const flag = eff.tone === 'warn' || eff.tone === 'neg' ? ` <span class="tn tn-${eff.tone}">${icon('warning', { size: 13 })}</span>` : '';
+    return `<tr><td title="${esc(eff.text)}">${icon(ic)}${esc(label)}${flag}</td><td class="n">${esc(fmtPct(L))}</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td>
+      <td>${k === 'subsidies' ? jumpBtn('subsidies', 'See each building and stop a subsidy', 'coin') : `<span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}`}</td></tr>`;
   }).join('')
     // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
-    + LINES.slice(OBLIGATION_FROM).map(([k, label, ic], j) => { const i = OBLIGATION_FROM + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">${esc(OBLIGATION_NOTE[k] ?? 'set by your orders')}</small></td><td></td></tr>`; }).join('');
-  return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap">${table({ sortId: 'ctl-spend', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Line' }, { key: 'b', sort: true, label: 'Level', num: true }, { key: 'c', sort: true, label: 'This week', num: true }, { key: 'd', label: 'Change (points)' }, { key: 'e', sort: true, label: 'What it does now' }], rows: rowsFromHtml(5, rows) })}</div>`
-    + subsidyBreakdownHtml(m)
-    + noteHtml('info', `100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)
+    + LINES.slice(OBLIGATION_FROM).map(([k, label, ic], j) => { const i = OBLIGATION_FROM + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn dim">${esc(OBLIGATION_NOTE[k] ?? 'set by your orders')}</small></td></tr>`; }).join('');
+  return `<div data-anchor="spending">${cardHtml('Spending', 'coin', `<div class="tblwrap" title="${esc(`100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)}">${table({ sortId: 'ctl-spend', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Line' }, { key: 'b', sort: true, label: 'Level', num: true }, { key: 'c', sort: true, label: 'A week', num: true }, { key: 'd', label: 'Change (points)' }], rows: rowsFromHtml(4, rows) })}</div>${subsidyBreakdownHtml(m)}`
     // night 3: core/fiscal/budget.js capToRevenue scales lines 0-7 at each month end to what the month's taxes plus the
     // treasury cover after interest and repayment; with the treasury overdrawn that is usually zero, so a raise lasts weeks
-    + (m.v('treasury') < 0 ? noteHtml('warning', 'The treasury is overdrawn: at each month end every line is cut to what that month\'s taxes cover after bond interest, less the overdraft (the revenue cap). A raise now lasts only until the month end: raise taxes first (bonds sell only outside a default spell and under the credit limit).') : ''))}</div>`;
+    + (m.v('treasury') < 0 ? `<p class="note" title="At each month end every line is cut to what that month's taxes cover after bond interest, less the overdraft. Raise taxes first; bonds sell only outside a default spell and under the credit limit.">${icon('warning')}Overdrawn: a raise lasts only until the month end.</p>` : ''))}</div>`;
 }
 
 /**
@@ -369,12 +365,13 @@ export function html(m) {
   }
   const fac = factorOf(m);
   const cb = cashBand(treasury, tSpend, fac.f);
-  const top = cardHtml('Treasury', 'treasury', kvHtml([
+  const bandTip = `The cash band is ${CASH_BAND.LO}-${CASH_BAND.HI} weeks of spending${fac.f !== 1 ? ` x ${fac.f}${fac.from ? ` for ${fac.from}` : ''}` : ''}. "If nothing changes" carries a year's average revenue less this week's spending forward 5 years: no growth, no new bonds.`;
+  const top = cardHtml('Treasury', 'treasury', `<div title="${esc(bandTip)}">` + kvHtml([
     ['treasury', 'Cash in the treasury', `${value(treasury, 'money', { explain: `cashband:${nid}` })} ${ok(before) && ok(treasury) ? delta(treasury, before, { upIsGood: true }) : ''}`],
     ['coin', 'This week: taxes in − spending out', balHtml],
     ['timer', 'Cash band', `${cashBandHtml(cb)}`],
     ['trend', 'If nothing changes', outlookHtml(tSpend != null && ok(m.v('revenueYear')) ? outlook(treasury, m.v('revenueYear') / 52 - tSpend, m.week, m.date?.year) : null)],
-  ]) + (() => { const s = avg4(m.get(`series:spendWeek:${me}`), m.week, tSpend) ?? tSpend ?? NaN; return cashChartHtml(ser, cb.lo * s, cb.hi * s); })() + noteHtml('info', (fac.from ? `Band factor ${fac.f} (${fac.from}).` : 'Band factor 1 (no archetype on this map).') + ' "If nothing changes" carries a year\'s average revenue less this week\'s spending forward 5 years: no growth, no new bonds.'));
+  ]) + (() => { const s = avg4(m.get(`series:spendWeek:${me}`), m.week, tSpend) ?? tSpend ?? NaN; return cashChartHtml(ser, cb.lo * s, cb.hi * s); })() + '</div>');
 
   // --- works programme (P5)
   const works = m.v('works');
@@ -385,8 +382,7 @@ export function html(m) {
     worksBody = kvHtml([
       ['shovel-rail', 'Works programme (jobs for the unemployed)', on ? chip('info', 'on: hiring the unemployed', { icon: 'shovel-rail' }) : chip('neutral', 'off', { icon: 'shovel-rail' })],
       ['coin', 'Spent on it this week', value(m.v('worksWeek'), 'money', { explain: `works:${nid}` })],
-    ]) + `<div class="ctl" style="margin-top:8px">${actButton({ cmd: 'set_works', args: { on: !on }, label: on ? 'Stop the works programme' : 'Start the works programme', icon: 'shovel-rail', slot: 'works' })}</div>${pvSlot('works')}`
-      + noteHtml('info', 'Jobs in a slump come from the works programme, not from the bank rate.');
+    ]) + `<div class="ctl" style="margin-top:8px" title="Jobs in a slump come from the works programme, not from the bank rate.">${actButton({ cmd: 'set_works', args: { on: !on }, label: on ? 'Stop the works programme' : 'Start the works programme', icon: 'shovel-rail', slot: 'works' })}</div>${pvSlot('works')}`;
   }
   // bible s.9.1 "turn on the optional auto-budget (same fiscal rule as the AI, including the 7% / 5.5% works trigger)"
   const auto = m.v('autoBudget');
@@ -395,8 +391,7 @@ export function html(m) {
     worksBody += `<h4 class="sub">${icon('treasury', { size: 14 })}Auto-budget</h4>` + kvHtml([
       ['treasury', 'Auto-budget', aOn ? chip('info', 'on: the treasury desk runs your budget', { icon: 'check' }) : chip('neutral', 'off: you set every tax and line')],
     ]) + `<div class="ctl" style="margin-top:8px">${actButton({ cmd: 'set_auto_budget', args: { on: !aOn }, label: aOn ? 'Take the budget back' : 'Hand the budget to the treasury desk', icon: aOn ? 'cross' : 'check', slot: 'autobudget',
-      confirm: aOn ? null : 'Let the treasury desk run your budget? Each week it follows the same rule as the AI nations: it holds the cash band by raising or cutting taxes and spending lines (one step a quarter), sets the repayment pace and starts or stops the works programme at 7% / 5.5% unemployment. It never changes the tariff, lends abroad or answers event cards. You can take it back at any time.', confirmOk: 'Hand it over' })}</div>${pvSlot('autobudget')}`
-      + noteHtml('info', aOn ? 'Your own changes still go through, and the desk may undo them at its next step. Each change it makes is recorded in the Ledger log with its reasons.' : 'Off by default. The desk works in the same quarterly steps as the AI nations, so it is slow to react.');
+      confirm: aOn ? null : 'Let the treasury desk run your budget? Each week it follows the same rule as the AI nations: it holds the cash band by raising or cutting taxes and spending lines (one step a quarter), sets the repayment pace and starts or stops the works programme at 7% / 5.5% unemployment. It never changes the tariff, lends abroad or answers event cards. You can take it back at any time.', confirmOk: 'Hand it over' })}</div>${pvSlot('autobudget')}`.replace('<div class="ctl"', `<div class="ctl" title="${esc(aOn ? 'Your own changes still go through, and the desk may undo them at its next step. Each change it makes is recorded in the Ledger log with its reasons.' : 'Off by default. The desk works in the same quarterly steps as the AI nations, so it is slow to react.')}"`);
   }
 
   // --- taxes and spending tables
@@ -411,20 +406,15 @@ export function html(m) {
 
   const funding = m.get('stateWorks');
   const worksPlan = funding?.cap ? cardHtml('Government construction', 'building',
-    `<p>Funded at ${Math.round(funding.allocation*100)}%; ${funding.queue.length} of ${funding.maxQueue} places in the construction queue used.</p>
-    <p>Applies to all government construction. At zero, new projects wait and active sites get no new money.</p>
-    <div class="ctl">${[...new Set([0,0.5,1,funding.cap])].filter(x => x <= funding.cap).map(level =>
-      actButton({cmd:'set_spending',args:{line:'state_works',level},label:'Fund '+Math.round(level*100)+'%',icon:level===funding.allocation?'check':'coin',
-        slot:'stateWorks',on:level===funding.allocation,confirm:'Fund government construction at '+Math.round(level*100)+'%?'})).join('')}</div>
-    ${pvSlot('stateWorks')}
+    `<p>${funding.queue.length} of ${funding.maxQueue} places in the construction queue used.</p>
+    <p>Government sites buy their construction points and materials each week at that week's prices, paid from the treasury week by week. There is no budget to set: pause it in the Construction queue.</p>
     ${funding.queue.map(q => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({state:q.state,type:q.type,plan:true}))}">${esc(m.tables.buildings.rows.find(b => b.id===q.type)?.name ?? q.type)} · ${esc(m.tables.states.rows.find(s => s.id===q.state)?.name ?? q.state)} × ${q.size}</button>`).join(' ')}`) : '';
 
-  return `<p class="lede">${icon('info')}Money in from taxes, out on the budget lines, this week. Hover an underlined number for its ledger.</p>`
-    + budgetAdvice(m, { tTax, tSpend, cb, taxes, spend })
+  return budgetAdvice(m, { tTax, tSpend, cb, taxes, spend })
+    + `<div class="grid stack">${taxControlsHtml(m, taxes)}${spendControlsHtml(m, spend)}${stampHtml(m)}</div>`
+    + worksPlan
     + `<div class="grid">${top}${cardHtml('Works programme', 'shovel-rail', worksBody)}</div>`
     + budgetTreemapsHtml(taxes, spend)
-    + worksPlan
-    + `<div class="grid stack">${taxControlsHtml(m, taxes)}${spendControlsHtml(m, spend)}${stampHtml(m)}</div>`
     + `<details data-ui="budgetTables"${m.ui.budgetTables ? ' open' : ''}><summary>${icon('menu')}Every tax and budget line this week</summary><div class="grid">${cardHtml('Taxes', 'tax', table({ sortId: 'bud-tax', cols, rows: taxRows, empty: 'No taxes' }))}${cardHtml('Spending', 'coin', table({ sortId: 'bud-spend', cols, rows: spendRows, empty: 'No spending' }))}</div></details>`;
 }
 
@@ -444,7 +434,7 @@ export function stampHtml(m) {
   const rows = L.stamp.map((s) => {
     const [ic, label, what] = STAMP_TEXT[s.kind] ?? ['scroll', s.kind, ''];
     const key = `stamp_${s.kind}`;
-    const ctl = !s.open ? chip('neutral', `needs ${s.tech}`, { icon: 'lock' })
+    const ctl = !s.open ? chip('neutral', `needs ${String(s.tech ?? '').replace(/\s*\[[^\]]*\]/g, '')}`, { icon: 'lock' })
       : s.quarter ? chip('neutral', 'changed this quarter', { icon: 'timer' })
         : `${numInput(m, key, +(100 * s.rate).toFixed(1), { min: 0, max: 100 * s.max, step: 0.5, label: `${label} %` })} % `
           + actButton({ cmd: 'set_stamp', args: { kind: s.kind }, input: key, arg: 'rate', scale: 0.01, label: 'Set', icon: 'check' });

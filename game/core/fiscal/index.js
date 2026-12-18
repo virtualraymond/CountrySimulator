@@ -19,7 +19,7 @@ import * as bonds from '../finance/bonds.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
-  isPublicRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations, OBL_LINES } from './budget.js';
+  isPublicRow, stateOwnedRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations, OBL_LINES } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
 import * as stateBuild from './statebuild.js';
@@ -108,7 +108,7 @@ export function initFiscal(world, tables) {
   for (let s = 0; s < nS; s++) F.wf[s] = Wf(world, tables, s);
   for (const bd of world.buildings) {
     bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
-    if (isPublicRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;    // R11: public rows are the treasury's
+    if (stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;    // R11: public rows (and the construction sector) are the treasury's
   }
   for (const site of world.sites ?? []) { site.ownerType ??= HOLDER.OWNERS; site.purpose ??= 'private'; }
   for (let s = 0; s < nS; s++) F.collect[s] = collection(world, tables, s);
@@ -141,6 +141,8 @@ export function fiscalWeekly(ctx) {
   levies.chargeStamps(ctx);
   levies.runNudges(ctx);
   noteObligations(world);      // V3WAY s.1: the guarantee / export-subsidy / nudge lines' need = their 4-week average spend
+  for (let n = 0; n < nN; n++) stateBuild.autoPause(ctx, n);   // the treasury hit 0 with auto-pause on: pause government construction
+  for (let n = 0; n < nN; n++) stateBuild.startQueued(ctx, n);   // every week: each queue item nothing holds starts; sites pay as they buy
   stateBuild.runProjects(ctx);
   abroad.runLoans(ctx);
   // interest due this week (paid by bonds.weekly at 6.4; booked on the INTEREST line from the same sum)
@@ -155,8 +157,6 @@ export function fiscalWeekly(ctx) {
       target(ctx, n);
       fund(ctx, n, next);
       stateBuild.privatize(ctx, n);
-      stateBuild.startQueued(ctx, n, next, MONTH_WEEKS[date.month]);
-      stateBuild.fundState(ctx, n, next);
     }
     infraDecay(ctx);
     for (let n = 0; n < nN; n++) repay(ctx, n, MONTH_WEEKS[date.month]);
@@ -294,10 +294,21 @@ export const COMMANDS = {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const F = ctx.world.fiscal, a = cmd.args ?? {};
     const l = lineIndex(a.line);
-    if (l < 0 || l > LINE.RELIEF) return reject(ctx, cmd, 'unknown_line');
+    if (l < 0 || l > LINE.RELIEF || l === LINE.STATE_WORKS) return reject(ctx, cmd, 'unknown_line');   // state_works is a spending record, no slider
     if (!okNum(a.level) || a.level < 0 || a.level > capOf(ctx.world, n)) return reject(ctx, cmd, 'cap');
     if (F.forced[n] && a.level > FISCAL.FORCED_CAP) return reject(ctx, cmd, 'forced');
     F.level[n * N_LINE + l] = a.level;
+  },
+  /** set_works_pause { paused }: the player pauses or resumes government construction (statebuild.js: no starts, no funding). */
+  set_works_pause(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    stateBuild.ensureState(ctx.world).worksPaused[n] = cmd.args?.paused ? 1 : 0;
+  },
+  /** set_works_autopause { on }: pause government construction automatically when the treasury reaches 0 (statebuild.autoPause). */
+  set_works_autopause(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    stateBuild.ensureState(ctx.world).worksAutoPause[n] = cmd.args?.on ? 1 : 0;
+    stateBuild.autoPause(ctx, n);
   },
   /** set_works { on, level? }: level <= CAP (cap); forced budget: on rejected (forced). */
   set_works(ctx, cmd) {
@@ -349,6 +360,15 @@ export const COMMANDS = {
     stateBuild.enqueue(ctx, n, a, cmd.src === 'ai');   // an AI item is checked again at its start (investment audit M8)
   },
   /**
+   * buy_held { building }: the treasury buys a bank-held building (a bankrupt owners' building the bank keeps running) at its sale
+   * price. Rejects: unknown_building, not_own_building, not_for_sale, locked, law, no_funds (statebuild.buyHeld).
+   */
+  buy_held(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const code = stateBuild.buyHeld(ctx, n, cmd.args?.building);
+    if (code) reject(ctx, cmd, code);
+  },
+  /**
    * state_build_move { index, dir: 'up' | 'down', state?, type? }: move the nation's index-th waiting state project one
    * place (statebuild.js). Rejects: range, no_project, stale (state / type no longer match), edge (already first / last).
    */
@@ -369,6 +389,12 @@ export const COMMANDS = {
     const code = stateBuild.checkQueueOrder(ctx, n, a);
     if (code) return reject(ctx, cmd, code);
     stateBuild.cancelQueued(ctx, n, a);
+  },
+  /** state_site_cancel { site, started, state, type }: cancel construction and return the site's remaining cash. */
+  state_site_cancel(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const code = stateBuild.cancelSite(ctx, n, cmd.args ?? {});
+    if (code) reject(ctx, cmd, code);
   },
   /** set_stamp { kind: 'shares' | 'building', rate }: stamp duty (levies.js). Rejects: unknown_kind, locked, range, quarter. */
   set_stamp(ctx, cmd) {

@@ -5,16 +5,20 @@
 //          The government may always build where there is room: investors' figures inform, they never block
 //   below  investors' verdict, subsidy, the queue in one line (the Construction queue panel moves and cancels)
 //   bottom the construction bar, pinned: one tab per building group, cards with count, icon, name and cost
+import { openBuildingAt } from '../kit/buildlink.js';
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { money, num, pct, kHeads } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { goodName, stateName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
+import { siteCancelButton, confirmSiteCancel } from '../kit/sitecancel.js';
 import { openDialog } from '../kit/dialog.js';
 import { knownFn } from './building.js';
 import { siteModel } from './bmodel.js';
 import { morph } from './morph.js';
+import { gdpYear, popOf } from './smodel.js';
+import { isInfra } from '../../core/fiscal/statebuild.js';
 
 export const id = 'planner';
 const reasons = {
@@ -30,7 +34,6 @@ const reasons = {
   unknown_state: 'This state is no longer available.',
   range: 'The number of levels is out of range.',
   duplicate: 'This building type is already subsidised.',
-  limit: 'You already subsidise as many building types as allowed.',
   no_fiscal: 'This scenario has no treasury.',
 };
 const reason = code => reasons[code] ?? ('Not possible: ' + code);
@@ -99,7 +102,6 @@ function fixHtml(ctx, inv, r, others) {
 }
 
 const typeName = (ctx, type) => ctx.tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
-const subsidyRate = 0.05, subsidyWeeks = 260;
 
 /** lockNote(tables, type) -> "Needs Water-frame spinning (P-27) first: …" when its first method waits on a tech, else null. Pure. */
 export function lockNote(tables, type) {
@@ -210,12 +212,12 @@ export function subsidyHtml(ctx, q, view = {}) {
   if (!sb || q?.investors?.public || !type) return '';
   const name = typeName(ctx, type);
   const on = (sb.active ?? []).find((x) => x.type === type && x.kind === 'subsidy');
-  const what = `The treasury pays every privately owned ${name} in your nation ${pct(sb.rate ?? subsidyRate)} of its sales each week, so investors earn more and build sooner. It does not build anything itself.`;
+  const what = `The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line. It does not build anything itself.`;
   const head = `<span class="pn-sbh">${icon('coin', { size: 16 })}Subsidy</span>`;
-  if (on) return `<div class="pn-sub on" title="${esc(what)}">${head}${chipHtml('pos', `Subsidised: ${pct(on.rate ?? sb.rate)} of sales`, 'check')}<button type="button" class="pn-subbtn stop" data-sub-stop="${esc(String(on.id))}"${view.order ? ' disabled' : ''}>${icon('cross', { size: 14 })}Stop subsidy</button></div>`;
-  const why = sb.reason ? reason(sb.reason) : !sb.eligible ? `You have no privately owned ${name} yet; a subsidy would pay nobody until investors build one.` : '';
+  if (on) return `<div class="pn-sub on" title="${esc(what)}">${head}${chipHtml('pos', 'Subsidised: losses covered', 'check')}<button type="button" class="pn-subbtn stop" data-sub-stop="1"${view.order ? ' disabled' : ''}>${icon('cross', { size: 14 })}Stop subsidy</button></div>`;
+  const why = sb.reason ? reason(sb.reason) : '';
   const btn = `<button type="button" class="pn-subbtn" data-plan-action="nudge"${why || view.order ? ` disabled` : ''} title="${esc(why || what)}">${icon('coin', { size: 15 })}Subsidise ${esc(name)}</button>`;
-  const cost = sb.eligible && sb.weekly >= 0.5 ? `<span class="pn-dim">about ${esc(money(sb.weekly ?? 0))} a week for ${num(sb.eligible)} building${sb.eligible === 1 ? '' : 's'} now</span>` : '';
+  const cost = sb.eligible && sb.weekly >= 0.5 ? `<span class="pn-dim">would cover about ${esc(money(sb.weekly ?? 0))} of losses a week for ${num(sb.eligible)} building${sb.eligible === 1 ? '' : 's'} now</span>` : '';
   return `<div class="pn-sub" title="${esc(what)}">${head}${btn}${cost}</div>`;
 }
 
@@ -282,7 +284,10 @@ function notesHtml(ctx, q, view) {
   const later = known ? ms.filter(m => (m.needs ?? []).length && !m.needs.every(x => known(x))) : [];
   const laterTechs = [...new Set(later.flatMap(m => m.needs.filter(x => !known(x))))];
   const note = laterTechs.length ? `<p class="pn-dim">${icon('rp', { size: 14 })}Better production methods to come: ${laterTechs.slice(0, 3).map(x => link(techName(x), 'techtree', { tech: x })).join(' ')}${laterTechs.length > 3 ? ` +${laterTechs.length - 3}` : ''}</p>` : '';
-  return `<section class="pn-notes"><div class="pn-line">${investorChip(ctx, q)}</div>${subsidyHtml(ctx, q, view)}${note}</section>`;
+  // Laissez-faire forces privatisation (core/fiscal/statebuild.js privatize): a state building other than infrastructure is sold to private owners
+  const sold = ctx.store?.snap?.arrays?.econ?.[ctx.me] === 1 && !isInfra(tables, type)
+    ? `<p class="pn-warn">${icon('warning', { size: 14 })}Laissez-faire: private owners buy one state-owned building a month at its build cost, most profitable first. What the state builds here will turn private. Change the Economic System law to keep it.</p>` : '';
+  return `<section class="pn-notes"><div class="pn-line">${investorChip(ctx, q)}</div>${subsidyHtml(ctx, q, view)}${sold}${note}</section>`;
 }
 
 /** queueLine(q) -> one line: how much is under way and waiting, with a link to the Construction queue panel. */
@@ -329,8 +334,8 @@ function sentTip(sent, queued, under) {
 export function stateRows(ctx, q) {
   const invBy = new Map((q?.investors?.states ?? []).map(r => [r.state, r]));
   const A = ctx.store?.snap?.arrays ?? {}, ids = ctx.store?.static?.ids?.states ?? [], list = ctx.store?.lists?.buildings ?? [];
-  const built = new Map();   // state id -> levels of this type built
-  list.forEach((bd, i) => { if (bd.type === q?.type) { const id = ids[bd.state]; built.set(id, (built.get(id) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0)); } });
+  const built = new Map(), bidOf = new Map();   // state id -> levels of this type built; state id -> that building's list index (its page)
+  list.forEach((bd, i) => { if (bd.type === q?.type) { const id = ids[bd.state]; built.set(id, (built.get(id) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0)); if (!bidOf.has(id)) bidOf.set(id, i); } });
   const rows = (q?.states ?? []).map(s => {
     const r = invBy.get(s.state) ?? null;
     const ret = r?.ret ?? r?.ownRet ?? null, hurdle = r?.hurdle ?? null;
@@ -338,7 +343,7 @@ export function stateRows(ctx, q) {
     const block = blockOf(s, r, roomLv, cap), open = block?.key !== 'room';   // only a full state stops the government; the rest is the investors' view
     const { bal, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
     const pw = r?.exp > 0 && r?.staffPerUnit > 0 ? r.exp / r.staffPerUnit : null;   // balance a year per 1,000 workers (the wage unit): expected yearly profit of a level / its staff in thousands
-    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, pw, bal, need,
+    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, need,
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
   const key = r => r.bal ?? -Infinity;
@@ -402,11 +407,10 @@ function unfoldHtml(ctx, q, r, view) {
   const alt = s.reason === 'locked' ? link('Open Technology', 'techtree', {}) : (s.reason === 'law' || s.reason === 'law_share') ? link('Open Laws (Economic System)', 'laws', { tab: 'laws' }) : '';
   const mats = (s.materials ?? []).length ? `<div class="pn-line"><span class="pn-dim">Materials for ${num(q.size)} level${q.size === 1 ? '' : 's'}</span> ${s.materials.map(m => link(goodName(tables, m.good) + ' × ' + num(m.qty), 'market', { good: m.good })).join(' ')}</div>` : '';
   const short = (s.materials ?? []).filter(m => m.shortage).map(m => goodName(tables, m.good));
-  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span>${icon('coin', { size: 14 })}First month <b>${esc(money(s.need))}</b></span><span>${icon('treasury', { size: 14 })}Treasury can spend <b>${esc(money(q.room))}</b></span><span>${icon('crane', { size: 14 })}Construction budget <b>${esc(pct(q.allocation))}</b></span>${s.weeks ? `<span>${icon('timer', { size: 14 })}Takes <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>
-    ${!q.allocation ? `<div class="pn-line pn-warn">${icon('warning', { size: 14 })}Government construction has no budget: a project would wait in the queue. ${link('Open Budget', 'money', { tab: 'budget' })}</div>` : ''}`;
+  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span title="Paid week by week from the treasury, at that week's prices">${icon('coin', { size: 14 })}Cost today <b>${esc(money(s.cost))}</b>, paid week by week from the treasury</span>${s.weeks ? `<span>${icon('timer', { size: 14 })}Takes <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>`;
   const shortage = short.length ? `<div class="pn-line pn-warn">${icon('warning', { size: 14 })}${esc(short.join(', '))} in short supply (price +75%): building runs at half speed.</div>` : '';
-  const projects = (s.projects ?? []).map(p => `<div class="pn-line">${icon('crane', { size: 14 })}${p.public ? 'Government' : 'Private'} project ${p.stalled ? 'stalled, short of money' : 'under construction'}${p.work == null ? '' : ': ' + pct(p.work) + ' done'}${p.cp && (p.cp.bought > 0 || p.cp.own > 0) ? `<span class="pn-dim" title="Construction points this week: bought from construction sectors in the state, and done by the project's own crews (dearer)"> · this week ${num(p.cp.bought, 1)} points from the sector, ${num(p.cp.own, 1)} by own crews</span>` : ''}</div>`).join('');
-  const out = s.outcome ? `<div class="pn-line pn-dim">Last government project here (week ${s.outcome.week}): ${s.outcome.abandoned ? 'abandoned after ' + s.outcome.stuck + ' weeks without progress' : 'completed'}</div>` : '';
+  const projects = (s.projects ?? []).map(p => `<div class="pn-line">${icon('crane', { size: 14 })}${p.public ? 'Government' : 'Private'} project ${p.stalled ? 'stalled, short of money' : 'under construction'}${p.work == null ? '' : ': ' + pct(p.work) + ' done'}${p.cp && (p.cp.bought > 0 || p.cp.own > 0) ? `<span class="pn-dim" title="Construction points this week: bought from construction sectors in the state, and done by the project's own crews (dearer)"> · this week ${num(p.cp.bought, 1)} points from the sector, ${num(p.cp.own, 1)} by own crews</span>` : ''}${siteCancelButton(p, view.queueBusy)}</div>`).join('');
+  const out = s.outcome ? `<div class="pn-line pn-dim">Last government project here (week ${s.outcome.week}): ${s.outcome.cancelled ? 'cancelled' : s.outcome.abandoned ? 'abandoned after ' + s.outcome.stuck + ' weeks without progress' : 'completed'}</div>` : '';
   const why = s.reason ? reason(s.reason) : r.block?.why ?? '';
   const staffing = staffingText(r);
   return `<div class="pn-open"><div class="pn-line"><b>${esc(r.name)}</b>${why ? `<span class="pn-dim">${esc(why)}</span>` : ''}</div>
@@ -427,7 +431,7 @@ function statesHtml(ctx, q, view) {
       : r.inv?.candidate && !r.block ? `<span class="pn-iv yes" title="Investors will build: private investors find it worth building here">${icon('check', { size: 15, label: 'investors will build' })}</span>` : r.inv?.candidate ? `<span class="pn-dim" title="${esc(r.block?.why ?? '')}">◐</span>` : '<span class="pn-dim">—</span>';
     const enough = r.staffFree != null && r.staffPerUnit > 0 ? r.staffFree >= r.staffPerUnit : null;
     const free = r.staffFree != null ? `<span class="pn-free" title="${esc(staffingText(r))}"><b>${esc(kHeads(r.staffFree))}</b>${enough == null ? '' : enough ? '<i class="ok">✓</i>' : '<i class="bad">✗</i>'}</span>` : '<span class="pn-dim">—</span>';
-    return `<tr class="pn-row${open ? ' open' : ''}${face.off ? ' blocked' : ''}" data-row="${esc(r.state)}" aria-expanded="${open}">
+    return `<tr class="pn-row${open ? ' open' : ''}${face.off ? ' blocked' : ''}" data-row="${esc(r.state)}"${r.bid != null ? ` data-bid="${esc(r.bid)}" title="Open this building in ${esc(r.name)}"` : (r.q?.building > 0 || r.q?.queued > 0) ? ` data-new="1" title="Open this building in ${esc(r.name)} (being built)"` : ''} aria-expanded="${open}">
       <td class="l"><button type="button" class="pn-sl" data-open="state" data-args="${esc(JSON.stringify({ state: r.state, tab: 'buildings' }))}">${esc(r.name)}</button></td>
       <td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
       + (open ? `<tr class="pn-more"><td colspan="7">${unfoldHtml(ctx, q, r, view)}</td></tr>` : '');
@@ -446,7 +450,7 @@ export function queueHtml(ctx, q, view) {
     const left = x.p.work == null || !x.weeks ? null : Math.max(1, Math.ceil(x.weeks * (1 - x.p.work)));
     return `<li class="pn-q">${icon(buildingIcon(x.type), { size: 24 })}<span class="pn-qs">${esc(stateName(tables, x.state))}</span>
       <span class="pn-prog" title="${x.p.work == null ? '' : pct(x.p.work) + ' built'}"><i style="width:${((x.p.work ?? 0) * 100).toFixed(0)}%"></i></span>
-      <span class="pn-qw">${x.p.stalled ? `${icon('warning', { size: 13 })}stalled` : left != null ? `${icon('timer', { size: 13 })}${num(left)} wk left` : '—'}</span></li>`;
+      <span class="pn-qw">${x.p.stalled ? `${icon('warning', { size: 13 })}stalled` : left != null ? `${icon('timer', { size: 13 })}${num(left)} wk left` : '—'}</span>${siteCancelButton(x.p, view.queueBusy)}</li>`;
   });
   const waiting = q.queue ?? [], busy = !!view.queueBusy, off = (no) => (busy || no ? ' disabled' : '');
   waiting.forEach((x, k) => {
@@ -467,8 +471,34 @@ export function queueHtml(ctx, q, view) {
 }
 
 /** plannerHtml(ctx, q, view) -> the whole screen. q is null until the first quote (or without a type): picker and a prompt. */
+/** ledgerHtml(ctx, sort) -> Victoria 3's "Production in States Ledger": the left panel while the construction bar is open and no
+ *  building is chosen. One row per own state: name (opens the State), population and GDP contribution a year; sortable. */
+export function ledgerHtml(ctx, sort = { key: 'gdp', dir: -1 }, ptab = null, busy = new Map()) {
+  const sn = ctx.store?.static?.stateNation ?? [], A = ctx.store?.snap?.arrays ?? {}, nP = ctx.store?.static?.ids?.professions?.length ?? 0;
+  const rows = [];
+  sn.forEach((n, s) => { if (n === ctx.me) { const sid = ctx.tables?.states?.rows?.[s]?.id ?? s; rows.push({ s, sid, name: stateName(ctx.tables, sid), pop: popOf(A, s, nP), gdp: gdpYear(A, s) }); } });
+  const list = sortRows(rows, sort, { name: r => r.name, pop: r => r.pop ?? -1, gdp: r => r.gdp ?? -1 });
+  const total = rows.reduce((a, r) => a + (r.gdp ?? 0), 0);
+  const th = (k, label, tip, cls = '') => `<th ${sortAttrs('ledger', k, sort, tip)}${cls ? ` class="${cls}"` : ''}><span>${label}</span>${sortMark(sort, k)}</th>`;
+  const body = list.map(r => `<tr class="lg-row"><td class="l"><button type="button" class="lg-sl" data-open="state" data-args="${esc(JSON.stringify({ state: r.sid }))}" title="Open ${esc(r.name)}">${icon('flag', { size: 13 })}${esc(r.name)}</button></td>`
+    + `<td>${r.pop == null ? '–' : esc(kHeads(r.pop))}</td><td class="g">${r.gdp == null ? '–' : esc(money(r.gdp))}</td>`
+    + `<td class="sh" title="share of the nation's GDP"><i style="width:${total > 0 && r.gdp ? Math.round(r.gdp / total * 100) : 0}%"></i></td></tr>`).join('');
+  // fill the area under the table: the buildings of the group open in the bar, with what is built and what is queued
+  const brs = ctx.tables?.buildings?.rows ?? [], headOf = (r) => String(r.group ?? 'Other').split(':')[0];
+  const heads = [...new Set(brs.map(headOf))], head = heads.includes(ptab) ? ptab : heads[0], counts = siteCounts(ctx);
+  const cat = brs.filter((r) => headOf(r) === head && r.id !== 'plots').map((r) => {
+    const n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0, locked = isLocked(ctx, r.id);
+    return `<button type="button" class="lg-b${locked ? ' locked' : ''}" data-open="planner" data-args="${esc(JSON.stringify({ type: r.id }))}" title="${esc(locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : `${r.name ?? r.id}: open it to see the best state`)}">${icon(buildingIcon(r.id), { size: 22, label: r.name ?? r.id })}<span>${esc(r.name ?? r.id)}</span><small>${n ? `${num(n)} built` : ''}${b ? `${n ? ' · ' : ''}${num(b)} queued` : ''}</small></button>`;
+  }).join('');
+  const queued = [...busy.values()].reduce((a, n) => a + n, 0);
+  const catHtml = cat ? `<section class="lg-cat"><h3>${esc(head ?? '')}</h3><div class="lg-bs">${cat}</div><p class="pn-dim">${queued ? `${num(queued)} level${queued === 1 ? '' : 's'} queued or under construction. ` : ''}Pick a building to see where it pays best.</p></section>` : '';
+  return `<div class="pn-wrap"><section class="pn lg"><header class="lg-h">${icon('building', { size: 16 })}<span>Production in States</span></header>`
+    + `<table class="lg-t"><thead><tr>${th('name', 'State', 'Sort by name', 'l')}${th('pop', 'Population', 'Sort by population')}${th('gdp', 'GDP Contribution', 'GDP a year: sales of every building in the state × 52')}<th class="sh"></th></tr></thead><tbody>${body}</tbody></table>${catHtml}</section></div>`;
+}
+
 export function plannerHtml(ctx, q, view) {
   if (!ctx.args?.type || !q) {
+    if (!ctx.args?.type && ctx.store) return ledgerHtml(ctx, view?.lgSort, barView.ptab, busyLevels(wq));
     return `<div class="pn-wrap"><section class="pn"><div class="pn-main"><header class="pn-top"><div class="pn-ask">${ctx.args?.type ? 'Checking costs and investors…' : `Pick a building to construct${ctx.args?.state ? ` in <b>${esc(stateName(ctx.tables, ctx.args.state))}</b>` : ''}`}</div></header>
       <p class="pn-prompt">${ctx.args?.type ? '' : 'Pick a building from the bar along the bottom of the screen.'}</p></div></section></div>`;
   }
@@ -551,6 +581,19 @@ const CSS = `
 .pn button.lnk:hover { color: #d4ecff; text-decoration-style: solid }
 .pn-prompt { font-size: 14px; color: var(--dim); padding: 12px 4px; text-align: center }
 .pn button:focus-visible, .pn-row:focus-visible { outline: 2px solid var(--gold-hi) }
+/* Production in States Ledger (no building chosen): V3's dark blue rows, name plate left, figure right */
+.lg-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; background: linear-gradient(180deg, #2b343e, #1c232b); border: 1px solid #4d5b69; font: 600 14px var(--title); color: var(--ink) }
+.lg-h small { flex-basis: 100%; font: 12px var(--body, sans-serif); color: var(--dim) }
+.lg-cat h3 { margin: 8px 0 4px; font: 600 14px var(--title); color: var(--gold-hi) } .lg-bs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px }
+.lg-b { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; column-gap: 6px; padding: 4px 6px; text-align: left; font-size: 12.5px; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128) } .lg-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .lg-b small { grid-column: 2; color: var(--dim); font-size: 11px; min-height: 13px } .lg-b.locked { opacity: .55 }
+.lg-t { width: 100%; border-collapse: separate; border-spacing: 0 2px }
+.pn .lg-t th { text-align: right } .pn .lg-t th.l { text-align: left } .pn .lg-t th.sh { width: 60px; background: none; border: none }
+.pn .lg-t td { height: 26px; padding: 0 8px; text-align: right; background: linear-gradient(180deg, #2c3f55, #22324a); border-top: 1px solid #4a637d66; border-bottom: 1px solid #0007; font-size: 13px }
+.pn .lg-t td.l { padding: 0; text-align: left } .pn .lg-t td.g { color: #ffd98a; font-weight: 600 }
+.pn .lg-t td.sh { padding: 0 6px 0 0; background: none; border: none } .lg-t td.sh i { display: block; height: 6px; background: var(--gold); border-radius: 2px; min-width: 1px }
+.lg-t tr.lg-row:hover td:not(.sh) { filter: brightness(1.2) }
+.pn .lg-t button.lg-sl { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: none; box-shadow: none; padding: 3px 8px; min-height: 0; color: #f3ead2; font-size: 13px; text-align: left }
+.pn .lg-t button.lg-sl:hover { color: #fff; text-decoration: underline }
 /* the construction bar, pinned to the foot of the panel: group tabs over a row of cards (Victoria 3) */
 /* the construction bar: Victoria 3's strip along the foot of the screen (below the map), group tabs on top, cards below */
 #pn-bar { position: absolute; z-index: 18; left: var(--nav-w); right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none }
@@ -610,29 +653,54 @@ function paint() {
   root.scrollTop = scroll;
   paintBar();
 }
-let bar = null, wq = null;   // the construction bar along the foot of the screen, and the worksQueue reply it counts from
+// ---- the construction bar (Victoria 3): opened only by the dock's Construction button (app.js), not by this panel.
+// It stays open while the panel shows the chosen building; picking a card opens this panel with that type.
+let bar = null, wq = null, barCtx = null, barWeek = null;
+const barView = { ptab: null, state: null };
 function paintBar() {
-  if (!bar || !ctx) return;
-  morph(bar, pickerHtml(ctx, view, busyLevels(wq, ctx.args?.type, view.sent)));
+  if (!bar || !barCtx) return;
+  const type = root ? ctx?.args?.type : null, state = barView.state ?? (root ? ctx?.args?.state : null);
+  morph(bar, pickerHtml({ ...barCtx, args: { type, state } }, barView, busyLevels(wq, type, root ? view?.sent : null)));
   bar.parentElement?.style.setProperty('--pn-bar-h', bar.offsetHeight + 'px');   // the panel, dock and map mode bar sit above it
 }
 function barClick(e) {
   const pt = e.target.closest('[data-ptab]');
-  if (pt) { view.ptab = pt.dataset.ptab; paintBar(); return; }
-  if (e.target.closest('[data-bar-close]')) document.querySelector('#panel [data-close]')?.click();
+  if (pt) { barView.ptab = pt.dataset.ptab; paintBar(); if (root && !ctx?.args?.type) morph(root, plannerHtml(ctx, null, view)); return; }
+  if (e.target.closest('[data-bar-close]')) { closeBar(); if (root) document.querySelector('#panel [data-close]')?.click(); }
   // a card carries data-open: the app's own click handler on #app opens it
 }
 function fetchQueue() {
-  ctx.detail('worksQueue', null, {}).then(next => { if (!bar) return; wq = next; paintBar(); }, () => {});
+  const c = barCtx ?? ctx;
+  c?.detail('worksQueue', null, {}).then(next => { if (!bar) return; wq = next; paintBar(); }, () => {});
+}
+const dockOn = (on) => { if (typeof document !== 'undefined') document.querySelector('#dock [data-bar]')?.classList.toggle('on', on); };
+export const barIsOpen = () => !!bar;
+/** openBar(context, args): show the construction bar; args.state (a state's Build button) builds in that state. */
+export function openBar(context, args = {}) {
+  barCtx = context; barView.state = args.state ?? null;
+  injectCss();
+  const app = document.getElementById('app');
+  if (!app) return;
+  if (!bar) { bar = document.createElement('div'); bar.id = 'pn-bar'; app.append(bar); bar.addEventListener('click', barClick); }
+  dockOn(true); paintBar(); fetchQueue();
+}
+export function closeBar() {
+  bar?.parentElement?.style.removeProperty('--pn-bar-h'); bar?.remove(); bar = null; wq = null; barView.state = null; dockOn(false);
+}
+/** barUpdate(snap, context): the counts change once a week. */
+export function barUpdate(snap, context) {
+  if (!bar) return;
+  barCtx = context;
+  if (snap?.week != null && snap.week !== barWeek) { barWeek = snap.week; fetchQueue(); }
 }
 
 async function refresh() {
   fetchQueue();
-  if (!ctx.args?.type) { morph(root, plannerHtml(ctx, null, view)); paintBar(); return; }   // no type: the bar and a prompt
+  if (!ctx.args?.type) { morph(root, plannerHtml(ctx, null, view)); paintBar(); return; }   // app.js sends a typeless open to the bar; kept for safety   // no type: the bar and a prompt
   const token = ++request;
   try {
     const next = await ctx.detail('buildPlan', ctx.args.type, {
-      size: view.size, rate: subsidyRate, weeks: subsidyWeeks, receiptId: view.order?.receiptId ?? view.last?.receiptId
+      size: view.size, receiptId: view.order?.receiptId ?? view.last?.receiptId
     });
     if (token !== request) return;
     quote = next;
@@ -652,12 +720,12 @@ function review(kind) {
   const type = ctx.args.type, name = typeName(ctx, type);
   const where = build ? stateName(ctx.tables, row.state) : '';
   const label = build ? `${name} in ${where}: ${size} level${size === 1 ? '' : 's'}, about ${money((row.cost ?? 0) / quote.size * size)}`
-    : `Subsidy: ${pct(subsidyRate)} of sales to every privately owned ${name}`;
+    : `Subsidy: the treasury covers the losses of every privately owned ${name}`;
   const args = build ? { type, state: row.state, size, ...(row.leg != null ? { leg: row.leg } : {}) }
-    : { type, kind: 'subsidy', rate: subsidyRate };
+    : { type, kind: 'subsidy', on: true };
   const origin = view;
   openDialog({ title: build ? `Build ${name} in ${where}?` : `Subsidise ${name}?`, icon: build ? 'crane' : 'coin',
-    body: `<p>${esc(label)}</p><p>${build ? `The government builds it, paid from the construction budget. The cost can change before work starts.${quote.allocation === 0 ? ' The construction budget is empty now: the project waits in the queue until you fund it.' : ''}` : `Each week the treasury pays every privately owned ${esc(name)} ${pct(subsidyRate)} of its sales (the Subsidies budget line), until you stop it. Owners earn more, so investors build sooner. It does not build anything itself.`}</p>`,
+    body: `<p>${esc(label)}</p><p>${build ? `The government builds it. The construction points and materials are bought each week at that week's prices and paid from the treasury week by week, so the cost can change as it goes.` : `The treasury covers the losses of every privately owned ${esc(name)} each week (the Subsidies budget line), until you stop it, so it keeps its staff and wages. It does not build anything itself.`}</p>`,
     actions: [{ label: 'Cancel', icon: 'cross' }, { label: build ? 'Build' : 'Start subsidy', icon: 'check', onClick() {
       if (!root || view !== origin || view.order) return;
       const receiptId = 'plan-' + (++receiptNumber);
@@ -695,17 +763,17 @@ function buildAll() {
   view.last = { kind: 'state_build', label: `${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}, about ${money(total)}` };
   view.queueBusy = true; paint();
 }
-/** stopSubsidy(id): ask, then cancel the national subsidy on this building type (the same order the building page sends). */
-function stopSubsidy(id) {
+/** stopSubsidy(): ask, then switch the national subsidy on this building type off (the same order the building page sends). */
+function stopSubsidy() {
   const name = typeName(ctx, ctx.args.type), origin = view;
   openDialog({ title: `Stop the ${name} subsidy?`, icon: 'coin',
-    body: `<p>The treasury stops paying ${esc(name)} owners from the next week. Buildings already built stay.</p>`,
+    body: `<p>The treasury stops covering the losses of ${esc(name)} owners from the next week. Buildings already built stay.</p>`,
     actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Stop subsidy', icon: 'cross', onClick() {
       if (!root || view !== origin || view.order) return;
       const receiptId = 'plan-' + (++receiptNumber);
       view.order = { kind: 'nudge', stop: true, label: `${name} subsidy`, receiptId };
       quote = { ...quote, receipt: null };
-      ctx.send({ kind: 'nudge', args: { cancel: id, buildingName: name, receiptId } });
+      ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: ctx.args.type, on: false, buildingName: name, receiptId } });
       paint();
     } }] });
 }
@@ -727,6 +795,8 @@ function queueOrder(kind, k, dir) {
     actions: [{ label: 'Keep it', icon: 'back' }, { label: 'Cancel project', icon: 'cross', onClick: send }] });
 }
 function click(e) {
+  const lg = e.target.closest('[data-sort-scope="ledger"]');
+  if (lg) { view.lgSort = nextSort(view.lgSort ?? { key: 'gdp', dir: -1 }, lg.dataset.sort, lg.dataset.sort !== 'name'); morph(root, plannerHtml(ctx, null, view)); return; }
   const so = e.target.closest('[data-sort-scope="planner"]');
   if (so) { pnSort = nextSort(pnSort, so.dataset.sort, so.dataset.sort !== 'name'); paint(); return; }
   if (e.target.closest('[data-return-good]')) return ctx.returnToGood(ctx.args.good);
@@ -737,19 +807,32 @@ function click(e) {
   if (scope) { view.queueAll = scope.dataset.queueScope === 'all'; paint(); return; }
   const mv = e.target.closest('[data-qmove]');
   if (mv) { if (!mv.disabled) queueOrder('state_build_move', Number(mv.dataset.qmove), mv.dataset.dir); return; }
+  const cancel = e.target.closest('[data-site-cancel]');
+  if (cancel && !cancel.disabled) {
+    const origin = view;
+    confirmSiteCancel(cancel, ctx.tables, order => {
+      if (!root || view !== origin || view.queueBusy) return;
+      view.queueBusy = true;
+      ctx.send(order);
+      paint();
+    });
+    return;
+  }
   const cx = e.target.closest('[data-qcancel]');
   if (cx) { if (!cx.disabled) queueOrder('state_build_cancel', Number(cx.dataset.qcancel)); return; }
   const stop = e.target.closest('[data-sub-stop]');
-  if (stop) { if (!stop.disabled && !view.order) stopSubsidy(Number(stop.dataset.subStop)); return; }
+  if (stop) { if (!stop.disabled && !view.order) stopSubsidy(); return; }
   const build = e.target.closest('[data-build]');
   if (build) { if (!build.disabled && quote) buildNow(build.dataset.build); return; }
   const site = e.target.closest('[data-site]');
   if (site && !view.order) { view.state = site.dataset.site; paint(); return; }
   const cmd = e.target.closest('[data-plan-action]')?.dataset.planAction;
   if (cmd) { if (cmd === 'reset') { view.order = null; view.last = null; paint(); } else if (cmd === 'retry') refresh(); else review(cmd); return; }
-  // a click on the row itself (not on a link or button inside it) folds or unfolds it
+  // a click on the row itself (not on a link or button inside it) opens this type's building in that state (its page, or its "being built" card
+  // on the state's Buildings tab); with none there and none being built, it folds or unfolds the row
   const row = e.target.closest('tr.pn-row');
   if (row && !e.target.closest('button, a, select, input, [data-open]')) {
+    if (row.dataset.bid != null || row.dataset.new != null) { openBuildingAt(ctx, ctx.args.type, row.dataset.row); return; }   // its page, or the state's "being built" card
     view.state = view.state === row.dataset.row ? null : row.dataset.row;
     paint();
   }
@@ -764,13 +847,7 @@ export function mount(target, context) {
   root.innerHTML = ctx.args?.type ? '<p>Checking costs and investors…</p>' : plannerHtml(ctx, null, view);
   root.addEventListener('click', click);
   root.addEventListener('change', resizeOrder);
-  const app = document.getElementById('app');
-  if (app) {
-    document.getElementById('pn-bar')?.remove();
-    bar = document.createElement('div'); bar.id = 'pn-bar'; app.append(bar);
-    bar.addEventListener('click', barClick);
-    paintBar();
-  }
+  paintBar();   // the bar (if open) highlights the chosen card
 }
 export function update(snap, context) {
   ctx = context;
@@ -784,5 +861,5 @@ export function unmount() {
   root.removeEventListener('click', click);
   root.removeEventListener('change', resizeOrder);
   root = null;
-  bar?.parentElement?.style.removeProperty('--pn-bar-h'); bar?.remove(); bar = null; wq = null;
+  paintBar();   // the bar stays open; nothing chosen
 }

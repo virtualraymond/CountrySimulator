@@ -4,19 +4,32 @@
 import * as works from '../core/fiscal/statebuild.js';
 import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
+import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
 
+// Keep both construction views on the same eligibility and site identity checks.
+export function siteCancellation(sim, me, site) {
+  if (!works.canCancelSite(sim.world, me, site)) return null;
+  return { site: site.id, started: works.siteStart(sim.world, site), state: sim.tables.states.rows[site.state].id,
+    type: site.type, size: site.size, cash: site.cash };
+}
+
 /**
- * worksQueue(sim, me) -> { week, queue, maxQueue, allocation, sites }
- * sites: { type, state, size, public, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids] }
+ * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), maxQueue, paused, autoPause, sites }
+ * paused: the player paused government construction; autoPause: it pauses itself when the treasury reaches 0.
+ * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids] }
  */
 export function worksQueue(sim, me) {
   const { tables, world: w } = sim;
   const stateId = (s) => tables.states.rows[s].id;
   const F = w.fiscal ?? null;
-  const queue = (F?.queue ?? []).filter((q) => q.nation === me).map((q) => ({
-    state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week,
-  }));
+  // why each waiting item has not started (statebuild.waitReason; every item nothing holds starts at the next week's step)
+  const ctx = { world: w, tables };
+  const queue = (F?.queue ?? []).filter((q) => q.nation === me).map((q) => {
+    let why = null;
+    try { why = works.waitReason(ctx, me, q); } catch { why = null; }
+    return { state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week, why };
+  });
   const sites = [];
   for (const site of w.sites ?? []) {
     if (site.done || site.abandoned || w.states.nation[site.state] !== me) continue;
@@ -25,11 +38,12 @@ export function worksQueue(sim, me) {
     const weeks = crew > 0 ? buildWeeks(crew) : null;
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
     sites.push({
-      type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site),
+      type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       work, weeksLeft: work == null || !weeks ? null : Math.max(1, Math.ceil(weeks * (1 - work))),
       stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
       shortages: siteShortages(w, tables, site),
     });
   }
-  return { week: w.week, queue, maxQueue: works.SB.MAX_QUEUE, allocation: F ? levelOf(w, me, LINE.STATE_WORKS) : 0, sites };
+  return { week: w.week, queue, maxQueue: works.SB.MAX_QUEUE,
+    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
 }

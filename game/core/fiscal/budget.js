@@ -166,7 +166,7 @@ export function capToRevenue(ctx, n, monthWeeks) {
   const P = Math.max(0, F.lineMonth[n] - F.siteMonth[n]), Q = Math.max(0, S - P);
   if (!(P > 0)) return;                                   // nothing the levels scale
   const k = Math.min(1, Math.max(0, A - Q) / P);
-  for (let l = 0; l <= LINE.RELIEF; l++) F.level[n * N_LINE + l] *= k;
+  for (let l = 0; l <= LINE.RELIEF; l++) if (l !== LINE.STATE_WORKS) F.level[n * N_LINE + l] *= k;
   ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: 'revenue_cap', amount: k,
     because: [{ factor: 'revenue', value: R }, { factor: 'spending', value: S }, { factor: 'lines_0_7', value: P },
       { factor: 'paid_first', value: Q }, { factor: 'treasury', value: world.nations.treasury[n] }] });
@@ -212,6 +212,7 @@ export function clampLevels(world, n) {
   const F = world.fiscal, cap = capOf(world, n);
   for (let l = 0; l <= LINE.WORKS; l++) {
     const i = n * N_LINE + l;
+    if (l === LINE.STATE_WORKS) { F.level[i] = 1; continue; }   // no slider: state works pay as they buy; old saves' level is ignored
     if (F.level[i] > cap) F.level[i] = cap;
     if (F.forced[n] && l <= LINE.RELIEF && F.level[i] > FISCAL.FORCED_CAP) F.level[i] = FISCAL.FORCED_CAP;
   }

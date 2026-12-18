@@ -121,7 +121,7 @@ test('Unclaimed lands: spending capped at revenue (capToRevenue) and no deficit 
   F.lineMonth[1] = 160;                                                   // all of it on lines 0-7 (answer M5's P)
   const lv0 = Array.from({ length: N_LINE }, (_, l) => F.level[N_LINE + l]);
   capToRevenue(ctx, 1, 4);
-  for (let l = 0; l < N_LINE; l++) assert.equal(F.level[N_LINE + l], l <= LINE.RELIEF ? lv0[l] * 0.5 : lv0[l]);
+  for (let l = 0; l < N_LINE; l++) assert.equal(F.level[N_LINE + l], l <= LINE.RELIEF && l !== LINE.STATE_WORKS ? lv0[l] * 0.5 : lv0[l]);
   assert.equal(reasons.filter((r) => r.act === 'revenue_cap').length, 1);
   F.spendMonth[1] = 50; capToRevenue(ctx, 1, 4);                         // under revenue: unchanged
   assert.equal(F.level[N_LINE + LINE.ADMIN], lv0[LINE.ADMIN] * 0.5);

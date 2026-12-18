@@ -3,21 +3,20 @@
 // H09 C, events.md). Phase 10 scope-gaps.
 //
 // state_build { state, type, size?, priority? } queues a TREASURY project; the queue is the nation's plan (max 8).
-// Month end (6.3b, after the works programme): an item whose state or type is no longer allowed is dropped (reason
-// 'state_build_dropped'); the head of each nation's queue starts when the STATE_WORKS slider is
-// above 0 and the treasury, after the 13-week buffer, covers the first month's cash (pay as you go, capital.md open
-// point 8: no bond is sold for it; a deficit later is the 6.4 deficit issue). One start a month per nation (PROV).
-// Started sites are TREASURY-owned, purpose 'state', no equity, no loan, and are funded every month end with
-//   want_i = level x max(0, 1.2 x weeks of next month x cost_i / weeks_i - cash_i)     (works.fund rule x the slider)
-// paid TREASURY -> SITE and booked on line STATE_WORKS. The finished building opens TREASURY-owned (firms.openVintage).
+// Every week (6.3b): an item whose state or type is no longer allowed is dropped (reason 'state_build_dropped'); every item
+// nothing holds starts, in queue order (no budget slider, no cash check, no one-start limit). Started sites are
+// TREASURY-owned, purpose 'state', no equity, no loan. One way to pay for construction: like a private site, a government site
+// buys the construction points and goods it uses each week at that week's price; the treasury pays TREASURY -> SITE what the
+// site's cash is short of when it posts the buy (payShortfall), booked on line STATE_WORKS. A deficit is the 6.4 deficit issue.
+// The finished building opens TREASURY-owned (firms.openVintage).
 // Law (laws.md Economic system; politics FX.stateBuild, Victoria 3's numbers): the state's guaranteed share of the nation's
 // construction: Traditionalism 0.75, Laissez-faire 0.25, Interventionism 0.5, Command Economy 0.9. The state may build any type
 // under every step; infrastructure (INFRA_TYPES, public rows, canal / levee rows) never counts toward the share.
 // The share is a guarantee with private priority, not a hard cap: the nation's construction = the build cost of its live sites
 // (state and private). Only while private construction is live or waiting (a live private site, or investors' unfunded queue
-// world.invest.unfunded > 0) is a new project refused at check time ('law_share') once the state's non-infrastructure share of
-// that total is already at the cap; with no private construction the state may use all of it. A queued one waits at month end
-// (not dropped). No privatisation command exists. No politics: open.
+// world.invest.unfunded > 0) does a queued project wait at its start once the state's non-infrastructure share of that total
+// is already at the cap; with no private construction the state may use all of it. Private construction never refuses the
+// order itself: it is queued and waits (not dropped). No privatisation command exists. No politics: open.
 //
 // Named projects (no building row exists for a levee or irrigation): { nation, state, kind, weeks, perWeek } paid
 // weekly TREASURY -> the state's households (the crews' wages, basis 'heads'), booked STATE_WORKS; done ->
@@ -25,14 +24,13 @@
 // labour market hire; cost = design pounds x local Farmhand wage / the full-map Farmhand wage (28.8 a year).
 
 import { HOLDER, pay } from '../money.js';
-import { MONTH_WEEKS } from '../state.js';
 import * as people from '../people.js';
 import * as investment from '../finance/investment.js';
-import { unitBuildCost } from '../finance/firms.js';
+import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
-import { LINE, FISCAL, INFRA_TYPES } from './consts.js';
-import { levelOf, bookSpend, bookSite, bufferOf, isPublicRow } from './budget.js';
+import { LINE, INFRA_TYPES } from './consts.js';
+import { lineOf, bookSpend, bookSite, stateOwnedRow } from './budget.js';
 
 export const SB = Object.freeze({
   MAX_QUEUE: 8,              // queued projects per nation (PROV)
@@ -56,12 +54,14 @@ export function ensureState(world) {
   const nS = world.dims.nStates;                    // named works in place: levee 0/1, irrigation levels
   if (!F.levee || F.levee.length !== nS) F.levee = new Uint8Array(nS);
   if (!F.irrigation || F.irrigation.length !== nS) F.irrigation = new Uint8Array(nS);
+  if (!F.worksPaused || F.worksPaused.length !== nN) F.worksPaused = new Uint8Array(nN);   // player: government construction paused
+  if (!F.worksAutoPause || F.worksAutoPause.length !== nN) F.worksAutoPause = new Uint8Array(nN);   // pause it when the treasury reaches 0
   return F;
 }
 
 /** isInfra(tables, type) -> an infrastructure type (always open to state works under every Economic system step). */
 export function isInfra(tables, type) {
-  return INFRA_TYPES.includes(type) || SB.INFRA_EXTRA.includes(type) || isPublicRow(tables, type);
+  return INFRA_TYPES.includes(type) || SB.INFRA_EXTRA.includes(type) || stateOwnedRow(tables, type);   // the construction sector counts: the state builds it freely
 }
 
 /** lawAllows(world, tables, n, type) -> true: every Economic system step lets the state build any type (the share limits it, shareAllows). */
@@ -113,11 +113,36 @@ export function privatize(ctx, n) {
     where: { state: bd.state }, amount: price, because: [{ factor: 'return', value: bestR }] });
 }
 
+/**
+ * buyHeld(ctx, n, id) -> reject code or null. The player's buy_held { building }: the treasury of nation n buys the bank-held building id
+ * at its sale price (firms.heldPrice: min(debt owed, replacement)); the price repays the bank's loan, the unpaid rest is written off then.
+ * Rejects: unknown_building, not_own_building (not in n's states), not_for_sale (not bank-held), locked (the type is not open to the state:
+ * the same gate as state_build), law, no_funds (treasury below the price). Booked as spending on the building type's budget line.
+ */
+export function buyHeld(ctx, n, id) {
+  const { world, tables } = ctx;
+  const b = world.buildings.findIndex((x) => x.id === id);
+  if (b < 0) return 'unknown_building';
+  const bd = world.buildings[b];
+  if (bd.plot || world.states.nation[bd.state] !== n) return 'not_own_building';
+  if (!bd.bankHeld || bd.closed) return 'not_for_sale';
+  if (!buildingOpen(world, tables, n, bd.type)) return 'locked';
+  if (!lawAllows(world, tables, n, bd.type)) return 'law';
+  const { price } = heldPrice(world, tables, b);
+  if (!(price > 0)) return 'not_for_sale';
+  if (!(world.nations.treasury[n] >= price)) return 'no_funds';
+  sellHeldTo(ctx, b, { type: HOLDER.TREASURY, id: n }, price);
+  const line = lineOf(tables, bd);
+  if (world.fiscal && line >= 0) bookSpend(world, n, line, price);
+  return null;
+}
+
 export const isStateSite = (site) => !site.done && !site.abandoned && site.ownerType === HOLDER.TREASURY && site.purpose === 'state';
 
 /**
  * check(ctx, n, a) -> reject code or null for state_build args { state, type, size?, leg? }: unknown_state, not_own,
- * unknown_type, locked (gate), law_share (state share of construction over the cap), range (size), full (queue). P10 rail lines: a railway is laid on a
+ * unknown_type, locked (gate), range (size), full (queue), no_room (built levels, government sites and queue fill the
+ * level limit; private sites under construction do not count, so they never refuse the order: it waits or is fitted at start). P10 rail lines: a railway is laid on a
  * leg at the state (leg id or index; none given: the leg with the most unmet traffic), size in track levels; bad_leg
  * (not at the state, no rail allowed, closed), no_leg (no leg at the state can take rail).
  */
@@ -139,11 +164,28 @@ export function check(ctx, n, a) {
   }
   const F = ensureState(world);
   if (F.queue.filter((q) => q.nation === n).length >= SB.MAX_QUEUE) return 'full';
-  // the level limit: built levels, live sites and the projects already waiting in the queue all take room
+  // the level limit: built levels, government sites and the projects already waiting in the queue take room; private sites
+  // under construction do not refuse the order (it is queued; at its start it is fitted to the room left)
   if (!(a.type === rail.RAIL_TYPE && rail.linesOn(world, tables))
-    && investment.limitRoom(ctx, s, a.type) - investment.queuedLevels(ctx, s, a.type) + 1e-9 < (a.size ?? SB.DEFAULT_SIZE)) return 'no_room';
-  if (!shareAllows(ctx, n, a.type)) return 'law_share';
-  return null;
+    && orderRoom(ctx, s, a.type) + 1e-9 < (a.size ?? SB.DEFAULT_SIZE)) return 'no_room';
+  return null;   // the state's share of construction (law) never refuses: the project waits in the queue (startNext)
+}
+
+/** privateSiteLevels(ctx, s, type) -> levels of live non-government sites in state s under the same level limit as `type`. */
+export function privateSiteLevels(ctx, s, type) {
+  const key = (t) => (investment.LIMIT[t]?.[0] === 'slot' ? `slot:${investment.LIMIT[t][1]}` : `type:${t}`), k = key(type);
+  let n = 0;
+  for (const site of ctx.world.sites ?? []) {
+    if (site.done || site.abandoned || site.state !== s || site.purpose === 'state' || key(site.type) !== k) continue;
+    n += site.size ?? 0;
+  }
+  return n;
+}
+
+/** orderRoom(ctx, s, type) -> levels a new government order may queue in state s: the level limit's room (private sites under
+ *  construction given back) less the levels already waiting in the queue. */
+export function orderRoom(ctx, s, type) {
+  return investment.limitRoom(ctx, s, type) + privateSiteLevels(ctx, s, type) - investment.queuedLevels(ctx, s, type);
 }
 
 /** enqueue(ctx, n, a, ai = false): push (priority: before the nation's other items); ai: issued by the AI (item.ai = 1). */
@@ -152,6 +194,7 @@ export function enqueue(ctx, n, a, ai = false) {
   const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
   const item = { nation: n, state: s, type: a.type, size: a.size ?? SB.DEFAULT_SIZE, week: world.week, priority: a.priority ? 1 : 0 };
   if (ai) item.ai = 1;
+  if (ai && a.freight) item.freight = 1;   // ordered for a freight shortfall (ai/gaps.js worksFreight): skips the private recheck
   if (a.type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {   // P10 rail lines: size = track levels on item.leg
     const x = a.leg !== undefined ? rail.legsAt(world, tables, s).find((y) => y.leg === rail.legIndex(tables, a.leg)) : rail.bestLegAt(world, tables, s);
     if (x) { item.leg = x.leg; item.end = x.end; }
@@ -167,7 +210,7 @@ export function enqueue(ctx, n, a, ai = false) {
 // n's own items; state_build_cancel { index, state?, type? } removes it. index counts n's own waiting items (0 = next to
 // start, the order the Construction screen lists). state / type, when given, must match the item (the queue moved since
 // the player looked: 'stale'). Cancelling costs nothing: a waiting project has been paid nothing (pay as you go);
-// started sites are not in the queue and cannot be cancelled here (design/ai-and-ui.md).
+// started projects use state_site_cancel because they have left the queue and may hold unspent funds.
 
 /** queueAt(F, n, index) -> position in F.queue of n's index-th own item, or -1. */
 function queueAt(F, n, index) {
@@ -209,81 +252,147 @@ export function cancelQueued(ctx, n, a) {
     where: { state: q.state }, amount: q.size });
 }
 
-/** firstMonth(cost, weeks, wk) -> the works rule's first month of cash: 1.2 x wk x cost / weeks. */
-export const firstMonth = (cost, weeks, wk) => FISCAL.FUND_MARGIN * wk * cost / Math.max(1, weeks);
+// At year end the site array is compacted and indices can be reused. Each nation starts at most one
+// state project per month. Its first week stays stable as age advances, including for sites in old saves.
+export const siteStart = (world, site) => world.week - site.age;
 
-/**
- * startQueued(ctx, n, nextMonth): month end. Head of n's queue: dropped (alert) when the state is no longer n's;
- * an AI item (q.ai: issued by the AI) is checked by the private investment rules again (investment.queuedCheck, audit M8: dropped when
- * held, waits for a site slot or the start limit, size re-capped); started when level(STATE_WORKS) > 0 and treasury -
- * buffer >= first month's cash.
- */
-export function startQueued(ctx, n, nextMonth, monthWeeks) {
-  const { world, tables } = ctx, F = ensureState(world);
-  const at = F.queue.findIndex((q) => q.nation === n);
-  if (at < 0) return;
-  const q = F.queue[at];
-  if (world.states.nation[q.state] !== n || !buildingOpen(world, tables, n, q.type)) {
-    F.queue.splice(at, 1);
-    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
-      where: { state: q.state }, amount: q.size });
-    return;
-  }
-  if (!(levelOf(world, n, LINE.STATE_WORKS) > 0) || F.forced[n]) return;
-  if (q.ai === 1 && world.invest) {                         // investment audit M8 (a): an AI item meets the private rules again
-    const chk = investment.queuedCheck(ctx, n, q);
-    if (chk.wait) return;
-    if (chk.drop) {
-      F.queue.splice(at, 1);
-      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
-        where: { state: q.state }, amount: q.size, because: [{ factor: chk.drop, value: 1 }] });
-      return;
-    }
-    q.size = chk.size;
-  }
-  const row = tables.buildings.rows[tables.buildings.index.get(q.type)];
-  const weeks = investment.buildWeeks(investment.crewPerUnit(row));
-  if (q.ai !== 1 && !(q.leg >= 0)) {                       // the room may have been taken while it waited (private builds): fit it, or drop it
-    const fit = Math.floor(investment.limitRoom(ctx, q.state, q.type) + 1e-9);
-    if (fit < 1) {
-      F.queue.splice(at, 1);
-      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
-        where: { state: q.state }, amount: q.size, because: [{ factor: 'no_room', value: 1 }] });
-      return;
-    }
-    if (fit < q.size) q.size = fit;
-  }
-  const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
-  if (!(size > 0)) { F.queue.splice(at, 1); return; }
-  const cost = investment.projectCost(ctx, q.type, q.state, size);
-  if (!shareAllows(ctx, n, q.type)) return;           // over the state's share of construction: waits
-  const need = firstMonth(cost, weeks, MONTH_WEEKS[nextMonth]);
-  const room = world.nations.treasury[n] - bufferOf(world, n, monthWeeks);
-  if (!(room >= need)) return;
-  F.queue.splice(at, 1);
-  const i = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
-    size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
-  F.stateStarted[n] += 1;
-  ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
-    where: { state: q.state }, amount: q.size, site: i,
-    because: [{ factor: 'cost', value: cost }, { factor: 'treasury_room', value: room }, { factor: 'first_month', value: need }] });
+export function canCancelSite(world, n, site) {
+  return isStateSite(site) && site.owner === n && world.states.nation[site.state] === n;
 }
 
-/** fundState(ctx, n, nextMonth): month end. want_i = level x max(0, first month - cash_i); TREASURY -> SITE; line STATE_WORKS. */
-export function fundState(ctx, n, nextMonth) {
-  const { world } = ctx, F = ensureState(world), sites = world.sites ?? [];
-  const lv = Math.max(0, levelOf(world, n, LINE.STATE_WORKS)), wk = MONTH_WEEKS[nextMonth];
-  if (!(lv > 0)) return;
-  for (let i = 0; i < sites.length; i++) {
-    const site = sites[i];
-    if (site.owner !== n || !isStateSite(site)) continue;
-    const want = lv * Math.max(0, firstMonth(site.cost ?? 0, site.weeks, wk) - site.cash);
-    if (!(want > 0)) continue;
-    pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, want);
-    F.statePaid[n] += want;
-    bookSpend(world, n, LINE.STATE_WORKS, want);
-    bookSite(world, n, want);                               // "sites": paid first under a revenue cap (budget.capToRevenue)
+/** Cancel a started state project, or return a rejection code. State sites have no loans or private equity. */
+export function cancelSite(ctx, n, a) {
+  const { world, tables } = ctx;
+  if (!Number.isInteger(a.site) || a.site < 0 || !Number.isInteger(a.started)) return 'range';
+  const site = world.sites?.[a.site];
+  if (!site || site.done || site.abandoned) return 'site_gone';
+  if (!canCancelSite(world, n, site)) return 'not_state_project';
+  const state = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
+  if (state !== site.state || a.type !== site.type || a.started !== siteStart(world, site)) return 'stale';
+
+  const refund = Math.max(0, site.cash);
+  if (refund > 0) pay(world, HOLDER.SITE, a.site, HOLDER.TREASURY, n, refund);
+  site.done = site.abandoned = site.cancelled = true;
+  ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_cancelled',
+    target: { type: 'building', id: site.type }, where: { state }, amount: site.size, site: a.site, refund });
+  return null;
+}
+
+/**
+ * startQueued(ctx, n): every week. Each item of n's queue, in queue order: dropped (alert) when the state is no longer n's or
+ * the type is no longer open; an AI item (q.ai: issued by the AI) is checked by the private investment rules again
+ * (investment.queuedCheck, audit M8: dropped when held, waits for a site slot or the start limit, size re-capped); started
+ * when nothing holds it (no pause, no forced budget). There is no budget slider and no cash check: a government site buys the
+ * construction points and goods it uses each week at that week's price and the treasury pays (payShortfall). Private construction
+ * never blocks the queue: an item held by it (the state's share of construction is full, or private sites under construction fill
+ * its room) is passed over and the next one is tried.
+ */
+export function startQueued(ctx, n) {
+  const { world, tables } = ctx, F = ensureState(world);
+  for (let at = 0; at < F.queue.length;) {
+    const q = F.queue[at];
+    if (q.nation !== n || heldByPrivate(ctx, n, q)) { at++; continue; }
+    if (world.states.nation[q.state] !== n || !buildingOpen(world, tables, n, q.type)) {
+      F.queue.splice(at, 1);
+      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+        where: { state: q.state }, amount: q.size });
+      continue;
+    }
+    if (F.forced[n] || F.worksPaused[n]) { at++; continue; }
+    if (q.ai === 1 && world.invest) {                         // investment audit M8 (a): an AI item meets the private rules again
+      const chk = investment.queuedCheck(ctx, n, q);
+      if (chk.wait) { at++; continue; }
+      if (chk.drop) {
+        F.queue.splice(at, 1);
+        ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+          where: { state: q.state }, amount: q.size, because: [{ factor: chk.drop, value: 1 }] });
+        continue;
+      }
+      q.size = chk.size;
+    }
+    if (q.ai !== 1 && !(q.leg >= 0)) {                       // the room may have been taken while it waited (private builds): fit it, or drop it
+      const fit = Math.floor(investment.limitRoom(ctx, q.state, q.type) + 1e-9);
+      if (fit < 1) {
+        F.queue.splice(at, 1);
+        ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
+          where: { state: q.state }, amount: q.size, because: [{ factor: 'no_room', value: 1 }] });
+        continue;
+      }
+      if (fit < q.size) q.size = fit;
+    }
+    const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
+    if (!(size > 0)) { F.queue.splice(at, 1); continue; }
+    const cost = investment.projectCost(ctx, q.type, q.state, size);
+    F.queue.splice(at, 1);
+    const i = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
+      size, cost, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
+    F.stateStarted[n] += 1;
+    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
+      where: { state: q.state }, amount: q.size, site: i, because: [{ factor: 'cost', value: cost }] });
   }
+}
+
+/** heldByPrivate(ctx, n, q) -> true while private construction holds queue item q: the state's share of construction is full
+ *  for its type, or (player items, not rail) private sites under construction take all the room it could start in. */
+function heldByPrivate(ctx, n, q) {
+  if (ctx.world.states.nation[q.state] !== n) return false;           // dropped at its turn
+  if (!shareAllows(ctx, n, q.type)) return true;
+  if (q.ai === 1 || q.leg >= 0) return false;
+  return investment.limitRoom(ctx, q.state, q.type) + 1e-9 < 1 && privateSiteLevels(ctx, q.state, q.type) > 0;
+}
+
+/**
+ * waitReason(ctx, n, q) -> why waiting item q has not started (the Construction queue shows it): 'paused' (the player paused
+ * government construction, or a forced budget), 'share' (the law's share of construction is full while private construction is
+ * live), 'private_site' (a private site under construction holds the room it needs); null when nothing holds it (it starts at
+ * the next week's step).
+ */
+export function waitReason(ctx, n, q) {
+  const F = ensureState(ctx.world);
+  if (F.worksPaused[n] || F.forced[n]) return 'paused';
+  if (!shareAllows(ctx, n, q.type)) return 'share';
+  if (heldByPrivate(ctx, n, q)) return 'private_site';
+  return null;
+}
+
+/** stateFunded(ctx, site) -> true when the treasury pays this site's purchases as it makes them: a live government site
+ *  (TREASURY-owned, purpose 'state'), not a retool or a foreclosed one, and government construction is not paused. */
+export function stateFunded(ctx, site) {
+  if (!site || site.done || site.abandoned || site.retool || site.foreclosed) return false;
+  if (site.ownerType !== HOLDER.TREASURY || site.purpose !== 'state') return false;
+  return !ensureState(ctx.world).worksPaused[site.owner];
+}
+
+/**
+ * payShortfall(ctx, i, amount) -> paid. One way to pay for construction: a government site buys the construction points, goods
+ * and own-crew wages it uses each week at that week's price, and the treasury pays TREASURY -> SITE exactly what the site's cash
+ * is short of (the caller passes that shortfall), so the site never holds an advance. Booked as spending on STATE_WORKS (and
+ * "sites", paid first under a revenue cap). The treasury may go negative (an ordinary deficit); auto-pause then stops it.
+ */
+export function payShortfall(ctx, i, amount) {
+  const { world } = ctx, site = world.sites[i];
+  if (!(amount > 1e-9) || !stateFunded(ctx, site)) return 0;
+  const n = site.owner, F = ensureState(world);
+  if (F.worksAutoPause[n]) amount = Math.min(amount, Math.max(0, world.nations.treasury[n]));   // auto-pause: never below 0
+  if (!(amount > 1e-9)) { autoPause(ctx, n); return 0; }
+  pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, amount);
+  F.statePaid[n] += amount;
+  bookSpend(world, n, LINE.STATE_WORKS, amount);
+  bookSite(world, n, amount);
+  autoPause(ctx, n);
+  return amount;
+}
+
+/**
+ * autoPause(ctx, n): weekly and after month-end funding. With the player's auto-pause on, a treasury at or below 0 pauses
+ * government construction (F.worksPaused: no new starts, no funding of state sites or named works; sites keep their cash
+ * and stall once it runs out). It stays paused until the player resumes it. Reason budget.works_autopause.
+ */
+export function autoPause(ctx, n) {
+  const { world } = ctx, F = ensureState(world);
+  if (!F.worksAutoPause[n] || F.worksPaused[n] || world.nations.treasury[n] > 0) return;
+  F.worksPaused[n] = 1;
+  ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: 'works_autopause', amount: world.nations.treasury[n] });
 }
 
 // ---------------------------------------------------------------- named projects (levee, irrigation)
@@ -313,7 +422,9 @@ export function runProjects(ctx) {
   const { world } = ctx, F = world.fiscal;
   if (!F?.projects?.length) return;
   const keep = [];
+  ensureState(world);
   for (const p of F.projects) {
+    if (F.worksPaused[p.nation] && world.states.nation[p.state] === p.nation) { keep.push(p); continue; }   // paused: no pay, no progress
     if (world.states.nation[p.state] === p.nation) {
       const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid);

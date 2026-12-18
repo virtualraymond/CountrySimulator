@@ -476,7 +476,7 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
   // (REVIEW-MONEY-FLOW fix, 16 Dec 2026: after a revenue cap, capToRevenue, had scaled such a line down, the tariff
   // step could never fire again)
   const cap = Math.min(1, capOf(world, n));
-  for (let l = 0; l <= LINE.RELIEF; l++) if (F.level[n * N_LINE + l] < cap - 1e-9 && F.need[n * N_LINE + l] > 0) return false;
+  for (let l = 0; l <= LINE.RELIEF; l++) if (l !== LINE.STATE_WORKS && F.level[n * N_LINE + l] < cap - 1e-9 && F.need[n * N_LINE + l] > 0) return false;
   const because = [{ factor: 'surplus', value: cash - hi }, { factor: 'tariff_was', value: TARIFF_LEVELS[lvl] }, { factor: 'band_high', value: hi }];
   if (direct || !P?.law) {
     if (!issue(ctx, n, 'setTariff', { level: lvl - 1 })) return false;
@@ -500,6 +500,7 @@ function raiseLine(ctx, n) {
   const { world } = ctx, F = world.fiscal, cap = Math.min(1, capOf(world, n));
   let best = -1, gap = 0;
   for (let l = 0; l <= LINE.RELIEF; l++) {
+    if (l === LINE.STATE_WORKS) continue;                    // no slider
     const lv = F.level[n * N_LINE + l], g = (cap - lv) * F.need[n * N_LINE + l];
     if (lv < cap - 1e-9 && g > gap) { gap = g; best = l; }
   }
