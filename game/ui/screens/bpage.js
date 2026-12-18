@@ -22,7 +22,7 @@ import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
 import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml } from './building.js';
 import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages } from './bmodel.js';
 
-export const UI = { tab: 'history', compare: false };
+export const UI = { tab: 'history', compare: false, pm: null };   // pm: the method group whose dropdown is open
 
 const num1 = (v) => num(v, Math.abs(v) < 10 && v !== Math.trunc(v) ? 1 : 0);
 const sgn = (v, f = money) => (Math.abs(v) < 0.005 ? '±0' : `${v > 0 ? '+' : MINUS}${f(Math.abs(v))}`);
@@ -53,7 +53,7 @@ const goodsInfo = (store, tables, site) => {
 export function headerHtml(site, rank, ownerWords) {
   const idle = site.statusId;
   const st = `<span class="bp-st bp-${esc(idle)}">${icon(idle === 'running' ? 'gear-run' : idle === 'losing' ? 'cracked-coin' : idle === 'mothballed' ? 'gear-idle' : 'warning', { size: 13 })}${esc(site.status)}</span>`;
-  return `<header class="bp-head"><span class="bp-art">${icon(`b-${site.type}`, { size: 72, label: site.typeName })}<b title="levels built${site.building > 0 ? ' + being built' : ''}">${num(site.levels)}${site.building > 0 ? `+${num(site.building)}` : ''}</b></span>`
+  return `<header class="bp-head"><span class="bp-art">${icon(`b-${site.type}`, { size: 72, label: site.typeName })}<b title="${num(site.levels)} levels built / ${num(site.levels + (site.building || 0))} in total, counting ${num(site.building || 0)} under construction">${num(site.levels)}<small>/${num(site.levels + (site.building || 0))}</small></b></span>`
     + `<div class="bp-id"><h2>${esc(site.typeName)}</h2><div class="bp-chips"><a role="link" tabindex="0" class="bp-state" data-open="state" data-args="${esc(JSON.stringify({ state: site.stateId, tab: 'buildings' }))}">${icon('flag', { size: 13 })}${esc(site.stateName)} ↗</a>${st}`
     + (rank?.of > 1 ? `<span class="bp-rank" title="Rank among your ${esc(site.typeName)} sites by profit a week">${icon('trend', { size: 13 })}#${num(rank.rank)} of ${num(rank.of)}</span>` : '') + `</div>`
     + `<div class="bp-own">${ownerBar(site.owner)}<small>${esc(ownerWords)}</small></div></div>`
@@ -119,7 +119,7 @@ export function methodSlotsHtml(tables, site, rec) {
   const cards = rec?.methods?.cards ?? [];
   const locked = cards.filter((c) => !c.open && !c.current);
   const more = ms.length - 1;
-  const slot = (m, on, lk, tip) => `<button type="button" class="bp-slot${on ? ' on' : ''}${lk ? ' lk' : ''}" data-compare="1" title="${esc(tip)}">${icon(methodIconId(ms.find((x) => x.id === m.id) ?? m), { size: 34, label: m.name })}<span><small>Method</small><b>${esc(m.name)}</b>${on ? `<em>${icon('check', { size: 11 })}active</em>` : lk ? `<em>${icon('lock', { size: 11 })}${esc(m.needsText || (m.needs ?? []).join(', '))}</em>` : ''}</span></button>`;
+  const slot = (m, on, lk, tip) => `<button type="button" class="bp-slot${on ? ' on' : ''}${lk ? ' lk' : ''}" data-compare="1" title="${esc(tip)}">${icon(methodIconId(ms.find((x) => x.id === m.id) ?? m), { size: 34, label: m.name })}<span><small>Method</small><b>${esc(m.name)}</b>${on ? `<em>${icon('check', { size: 11 })}active</em>` : lk ? `<em>${icon('lock', { size: 11 })}${esc(noCode(m.needsText || (m.needs ?? []).join(', ')))}</em>` : ''}</span></button>`;
   const next = cards.find((c) => !c.current && !c.open);
   const fresh = freshOf(cards, cards.find((c) => c.current) ?? cards[0]);
   const first = fresh.length ? slot(active, true, false, `Compare this method with the others\nNew from technology: ${fresh.map((c) => c.name).join(', ')}`)
@@ -185,7 +185,9 @@ export function tabHtml(tab, ctx) {
 }
 
 /** lockTextOf(card) -> why a card cannot be chosen now: the technology it needs, or the group step a gate names ("needs Steam engine here"); '' when open. */
-export const lockTextOf = (c) => (c.open || c.current ? '' : c.lock?.code === 'gate' ? c.lock.text : c.lock?.text ?? `needs ${c.needsText ?? ''}`);
+/** noCode(text) -> the text without technology ids ("needs P-29 Power loom" -> "needs Power loom"): ids are for designers. */
+export const noCode = (t) => String(t ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '');
+export const lockTextOf = (c) => noCode(c.open || c.current ? '' : c.lock?.code === 'gate' ? c.lock.text : c.lock?.text ?? `needs ${c.needsText ?? ''}`);
 
 /** freshOf(cards, on) -> the group's options a technology opened (not start options) that rank above the active one and are not in
  *  use: the slot's dot (Victoria 3 style: where the player sees what a new technology did). */
@@ -196,23 +198,50 @@ function groupSlotsHtml(tables, site, rec, groups) {
   const slots = groups.map((g) => {
     const on = g.cards.find((c) => c.current) ?? g.cards[0], next = g.cards.find((c) => !c.current && !c.open && c.step > on.step) ?? g.cards.find((c) => !c.current && !c.open);
     const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === on.id) ?? on) : (site.pms?.find((x) => x.group === g.group)?.icon ?? 'gear-run');
-    const fresh = freshOf(g.cards, on);
-    return `<button type="button" class="bp-slot on" data-compare="1" title="${esc(`${g.label}: ${on.name}${fresh.length ? `\nNew from technology: ${fresh.map((c) => c.name).join(', ')}` : ''}`)}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
-      + (fresh.length ? `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`
+    const fresh = freshOf(g.cards, on), to = g.cards.find((c) => c.switchTo), got = Math.round((rec?.methods?.switching?.got ?? 0) * 100);
+    return `<button type="button" class="bp-slot on${UI.pm === g.group ? ' pm-open' : ''}" data-pmg="${esc(g.group)}" aria-expanded="${UI.pm === g.group}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
+      + (to ? `<em class="bp-sw" title="It keeps ${esc(on.name)} until all its equipment is delivered">${icon('wrench', { size: 11 })}to ${esc(to.name)} · ${esc(num(got))}% of equipment in</em>`
+        : fresh.length ? `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`
         : next ? `<em title="${esc(next.name)}">${icon('lock', { size: 11 })}${esc(next.name)} ${esc(lockTextOf(next))}</em>` : `<em>${icon('check', { size: 11 })}active</em>`)
       + `</span>${fresh.length ? '<i class="bp-dot" aria-label="new method available"></i>' : ''}</button>`;
   });
   const locked = groups.reduce((a, g) => a + g.cards.filter((c) => !c.open && !c.current).length, 0), total = groups.reduce((a, g) => a + g.cards.length, 0);
-  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${slots.join('')}</div>`
+  const og = groups.find((g) => g.group === UI.pm);
+  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>click a slot to change it</small></h3><div class="bp-slots">${slots.join('')}</div>`
+    + (og ? pmDropHtml(tables, site, rec, og) : '')
     + `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(total)} methods</button>${locked ? ` <small>${num(locked)} locked</small>` : ''}</p></section>`;
+}
+
+/** pmDropHtml(tables, site, rec, g) -> the V3 dropdown under a slot: every option of the group with its profit change, the active one
+ *  marked, locked ones with their reason, and a Switch button where the building may switch (hover a row: the prediction card). */
+export function pmDropHtml(tables, site, rec, g) {
+  const mc = rec?.methods ?? {}, on = g.cards.find((c) => c.current) ?? g.cards[0];
+  const sw = mc.switching, swTo = g.cards.find((c) => c.switchTo);
+  const why = !mc.canSwitch ? 'Only the nation that owns these states can change its methods.'
+    : sw ? `A switch${swTo ? ` to ${swTo.name}` : ''} is waiting for its equipment (${num(Math.round((sw.got ?? 0) * 100))}% delivered). The building keeps its current method until all of it is in.`
+    : mc.lockLeft > 0 ? `Changed recently: next change in ${num(mc.lockLeft)} weeks.` : '';
+  const row = (c) => {
+    const dP = (c.profit ?? 0) - (on.profit ?? 0);
+    const lock = !c.open && !c.current ? `<span class="pd-lk">${icon('lock', { size: 12 })}${esc(lockTextOf(c))}</span>` : '';
+    const act = c.current ? `<span class="pd-on">${icon('check', { size: 12 })}active</span>`
+      : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`
+      : !c.open || !mc.canSwitch || mc.lockLeft > 0 || sw ? ''
+        : `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))}</button>`;
+    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : 'gear-run';
+    return `<div class="cp pd-r${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">${icon(art, { size: 24, label: c.name })}`
+      + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${lock}${act}</div>`;
+  };
+  return `<div class="bp-pmdd" role="listbox" aria-label="${esc(g.label)}"><div class="pd-h">${esc(g.label)}<button type="button" class="bp-x" data-pmg="" title="Close" aria-label="close">${icon('cross', { size: 12 })}</button></div>`
+    + g.cards.map(row).join('') + (why ? `<p class="pd-why">${icon('lock', { size: 12 })}${esc(why)}</p>` : '') + `</div>`;
 }
 
 // ---------------------------------------------------------------- the method comparison
 
-/** predictCard(card, cur, store, tables, site, lvl) -> the V3-style prediction for switching to `card`:
- *  { balance: [now, after], made: [{ good, qty:[a,b], price:[a,b] }], used: [...], jobs: [{ prof, delta }], upkeep: [a, b], bill, ramp } */
-export function predictCard(card, cur, store, tables, site) {
-  const info = goodsInfo(store, tables, site);
+/** predictCard(card, cur, store, tables, site, lvl) -> the V3-style method tooltip: the active method's totals, or what switching to `card` changes.
+ *  { active, name, group, lvl, balance: [now, after], made/used: [{ good, name, qty:[now, after], price:[now, after] }],
+ *    jobs: [{ prof, qty:[now, after] }], upkeep: [a, b], bill, ramp, lock } */
+export function predictCard(card, cur, store, tables, site, lvl = 1, group = '') {
+  const info = goodsInfo(store, tables, site), active = card.id === cur.id;
   const goods = new Set([...card.outputs.map((x) => x.good), ...card.inputs.map((x) => x.good), ...cur.outputs.map((x) => x.good), ...cur.inputs.map((x) => x.good)]);
   const q = (xs, g, f = 'qty') => xs.find((x) => x.good === g)?.[f] ?? 0;
   const px = new Map();
@@ -224,27 +253,58 @@ export function predictCard(card, cur, store, tables, site) {
     after += q(card.outputs, g) * (p1 ?? 0) - q(card.inputs, g) * (p1 ?? 0);
   }
   const row = (xs, ys) => [...new Set([...xs.map((x) => x.good), ...ys.map((x) => x.good)])].map((g) => ({ good: g, name: goodName(tables, g.replace(/^service:/, '')), qty: [q(ys, g), q(xs, g)], price: [px.get(g)?.before, px.get(g)?.after] }));
+  const profs = [...new Set([...Object.keys(card.staff ?? {}), ...Object.keys(cur.staff ?? {})])];
   return {
-    balance: [cur.profit, after], made: row(card.outputs, cur.outputs).filter((x) => x.qty[0] > 0 || x.qty[1] > 0),
+    active, name: card.name, group, lvl: lvl > 0 ? lvl : 1,
+    balance: [cur.profit, active ? cur.profit : after], made: row(card.outputs, cur.outputs).filter((x) => x.qty[0] > 0 || x.qty[1] > 0),
     used: row(card.inputs, cur.inputs).filter((x) => x.qty[0] > 0 || x.qty[1] > 0),
-    jobs: Object.entries(card.staffDelta ?? {}).filter(([, v]) => Math.abs(v) > 0.0005).map(([prof, delta]) => ({ prof, delta })),
-    upkeep: [cur.upkeep ?? 0, card.upkeep ?? 0], bill: card.equipCost ?? 0, ramp: card.rampMonths, name: card.name,
+    jobs: profs.map((prof) => ({ prof, qty: [cur.staff?.[prof] ?? 0, card.staff?.[prof] ?? 0] })).filter((j) => j.qty[0] > 0.0005 || j.qty[1] > 0.0005),
+    upkeep: [cur.upkeep ?? 0, card.upkeep ?? 0], bill: card.equipCost ?? 0, ramp: card.rampMonths,
+    lock: !card.open && !active ? lockTextOf(card) : '',
   };
 }
 
+/** predictHtml(p, tables) -> the card, in Victoria 3's order: name, weekly balance (and its change), goods production, goods consumption,
+ *  employment (increased / decreased when switching), then upkeep, the switch bill and what unlocks it. Totals first, per level beside them. */
 export function predictHtml(p, tables) {
-  const g = (x) => `<div class="pr-r">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 14 })}<span>${esc(x.name)} ${esc(num1(x.qty[0]))} ${ARROW.right} <b>${esc(num1(x.qty[1]))}</b>/wk</span>`
-    + `<span class="pr-p">${ok(x.price[0]) ? esc(money(x.price[0])) : DASH} ${ARROW.right} ${ok(x.price[1]) ? esc(money(x.price[1])) : DASH} <b class="ar ${toneOf(((x.price[1] ?? 0) - (x.price[0] ?? 0)))}">${upDown((x.price[1] ?? 0) - (x.price[0] ?? 0))}</b></span></div>`;
+  const L = p.lvl, prof = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
+  const more = (d, f) => (Math.abs(d) < 0.0005 ? 'no change' : `${d > 0 ? '+' : MINUS}${f(Math.abs(d))} ${d > 0 ? 'more' : 'less'}`);
+  const price = (x, sign) => {
+    const [a, b] = x.price;
+    if (x.good.startsWith('service:') || !ok(a)) return '';
+    return p.active || !ok(b) || Math.abs(b - a) < 0.005 ? `<span class="pr-p">${esc(money(a))}</span>`
+      : `<span class="pr-p">${esc(money(a))} ${ARROW.right} <b class="${toneOf((b - a) * sign)}">${esc(money(b))}</b></span>`;
+  };
+  // goods: sign + for production, - for consumption; switching shows the change ("+4 more"), the active method its amounts
+  const goods = (x, sign) => {
+    const [a, b] = x.qty, d = b - a, good = sign > 0 ? d : -d;
+    const big = p.active ? `${sign > 0 ? '+' : MINUS}${num1(b)}` : more(d, num1);
+    const per = p.active ? `${sign > 0 ? '+' : MINUS}${num1(b / L)}` : Math.abs(d) < 0.0005 ? '' : `${d > 0 ? '+' : MINUS}${num1(Math.abs(d) / L)}`;
+    return `<div class="pr-r">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 16, label: x.name })}<span class="pr-n">${esc(x.name)}</span>`
+      + `<span class="pr-q"><b class="${p.active ? '' : toneOf(good)}">${esc(big)}</b>${per ? `<small>${esc(per)}/level</small>` : ''}</span>${price(x, sign)}</div>`;
+  };
+  const jobRow = (j) => {
+    const [a, b] = j.qty, d = b - a;
+    const big = p.active ? kHeads(b) : `${d > 0 ? '+' : MINUS}${kHeads(Math.abs(d))}`, per = p.active ? kHeads(b / L) : `${d > 0 ? '+' : MINUS}${kHeads(Math.abs(d) / L)}`;
+    return `<div class="pr-r">${icon('worker', { size: 15 })}<span class="pr-n">${esc(prof(j.prof))}</span><span class="pr-q"><b>${esc(big)}</b><small>${esc(per)}/level</small></span></div>`;
+  };
+  const sec = (title, rows) => (rows ? `<div class="pr-s">${title}</div>${rows}` : '');
+  const made = p.made.map((x) => goods(x, 1)).join(''), used = p.used.map((x) => goods(x, -1)).join('');
+  const changed = (j) => Math.abs(j.qty[1] - j.qty[0]) > 0.0005;
+  const jobs = p.active ? sec('Employment', p.jobs.map(jobRow).join(''))
+    : sec('Increased employment', p.jobs.filter((j) => changed(j) && j.qty[1] > j.qty[0]).map(jobRow).join(''))
+      + sec('Decreased employment', p.jobs.filter((j) => changed(j) && j.qty[1] < j.qty[0]).map(jobRow).join(''));
   const dBal = p.balance[1] - p.balance[0];
-  const prof = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
-  return `<div class="pr-h">Switch to ${esc(p.name)}</div>`
-    + `<div class="pr-r"><span>Weekly balance</span><span><b>${esc(money(p.balance[0]))}</b> ${ARROW.right} <b>${esc(money(p.balance[1]))}</b> <b class="${toneOf(dBal)}">${upDown(dBal)} ${esc(sgn(dBal))}</b></span></div>`
-    + `<div class="pr-s">Goods made</div>${p.made.map(g).join('') || '<div class="pr-r na">nothing</div>'}`
-    + `<div class="pr-s">Goods used</div>${p.used.map(g).join('') || '<div class="pr-r na">nothing</div>'}`
-    + (p.jobs.length ? `<div class="pr-s">Jobs</div><div class="pr-r pr-jobs">${p.jobs.map((j) => `<span class="${toneOf(j.delta)}">${icon('worker', { size: 13 })}${esc(prof(j.prof))} <b>${upDown(j.delta)} ${esc(kHeads(Math.abs(j.delta)))}</b></span>`).join('')}</div>` : '')
-    + `<div class="pr-r"><span>${icon('wrench', { size: 13 })}Upkeep</span><span>${esc(money(p.upkeep[0]))} ${ARROW.right} <b>${esc(money(p.upkeep[1]))}</b></span></div>`
-    + `<div class="pr-s">Switch bill <b>${esc(money(p.bill))}</b> · ramp <b>${ok(p.ramp) ? esc(num(p.ramp, 1)) : DASH} months</b></div>`
-    + `<div class="pr-f">Prices after the market responds; the table's change uses today's prices.</div>`;
+  return `<div class="pr-h">${p.active ? esc(p.name) : `Switch to ${esc(p.name)}`}${p.group ? `<small>${esc(p.group)}${p.active ? ' · active' : ''}</small>` : ''}</div>`
+    + (p.active ? `<div class="pr-r pr-bal"><span>Weekly balance</span><b class="${toneOf(p.balance[0])}">${esc(money(p.balance[0]))}</b></div>`
+      : `<div class="pr-r pr-bal"><span>Predicted weekly balance</span><span><b>${esc(money(p.balance[1]))}</b> <b class="${toneOf(dBal)}">(${esc(sgn(dBal))} from current)</b></span></div>`)
+    + `<hr class="pr-hr">`
+    + sec('Goods production', made) + sec('Goods consumption', used) + jobs
+    + (p.active ? `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q"><b>${esc(money(p.upkeep[1]))}</b></span></div>`
+      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0]))} ${ARROW.right} <b>${esc(money(p.upkeep[1]))}</b></span></div>`
+        + `<div class="pr-s">Switching</div><div class="pr-r">${icon('gear-run', { size: 15 })}<span class="pr-n">Equipment bill <b>${esc(money(p.bill))}</b>, ramp <b>${ok(p.ramp) ? esc(num(p.ramp, 1)) : DASH}</b> months</span></div>`)
+    + (p.lock ? `<div class="pr-lock">${icon('lock', { size: 13 })}${esc(p.lock)}</div>` : '')
+    + `<div class="pr-f">${num(L)} ${L === 1 ? 'level' : 'levels'} · amounts a week${p.active ? '' : ' · prices after the market responds'}</div>`;
 }
 
 /** compareHtml(ctx) -> the comparison for the building's type: one two-line row per method, the active one marked. */
@@ -258,7 +318,7 @@ export function compareHtml({ rec, tables, site, store, me }) {
   const lvl = rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels);
   const sid = site.stateId, techName = (x) => tables?.techs?.rows?.find((r) => r.id === x)?.name ?? x;
   const why = mc.canSwitch ? (mc.lockLeft > 0 ? `Changed recently: the next change is allowed in ${num(mc.lockLeft)} weeks.` : '')
-    : 'Private owners run this building and keep its production method. You can switch state-owned buildings, or any building under a Command Economy.';
+    : 'Only the nation that owns these states can change its methods.';
   const rowOf = (c) => {
     const dP = c.profit - cur.profit;
     const chipOf = (x) => { const g = info(x.good); return `<span class="cp-g">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 14 })}${esc(num1((x.qty ?? 0) / lvl))}${x.good.startsWith('service:') ? '' : ` ${priceChip(g.price, g.base, { good: x.good, name: goodName(tables, x.good), explain: priceId(sid, x.good), open: false, icon: false })}`}</span>`; };
@@ -271,9 +331,10 @@ export function compareHtml({ rec, tables, site, store, me }) {
       : be?.any === 'never' ? `<span class="rt-down" title="Earns less than the active method at every wage level, at today's prices">${ARROW.down} never better</span>`
         : be ? `<span class="${be.pays ? 'rt-up' : 'rt-down'}" title="The wage level at which this method and the active one earn the same at today's prices. Pays ${be.side === 'below' ? 'below' : 'above'} it. Wage now ${esc(money(be.wageNow))}.">${be.pays ? ARROW.up : ARROW.down} ${esc(money(be.wage))}<small>${be.side === 'below' ? ' worse above' : ' better above'}</small></span>` : '';
     const lock = !c.open && !c.current && c.lock?.code === 'gate' ? `<span class="cp-lock">${icon('lock', { size: 12 })}${esc(c.lock.text)}</span>`
-      : !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(c.needsText)}</span>` : '';
+      : !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(noCode(c.needsText))}</span>` : '';
     const sw = c.current ? `<span class="cp-now">${icon('check', { size: 12 })}active</span>`
-      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="The equipment bill ${esc(money(c.equipCost ?? 0))} is bought from the market, then output ramps from 50% to full over ${esc(num(c.rampMonths ?? 12, 1))} months.">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))} · ${esc(num(c.rampMonths ?? 12, 0))} mo</button>` : '';
+      : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((mc.switching?.got ?? 0) * 100)))}% of equipment in</span>`
+      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) && !mc.switching ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="The equipment bill ${esc(money(c.equipCost ?? 0))} is bought from the market, then output ramps from 50% to full over ${esc(num(c.rampMonths ?? 12, 1))} months.">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))} · ${esc(num(c.rampMonths ?? 12, 0))} mo</button>` : '';
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
       + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}${freshIds.has(c.id) ? ` <em class="bp-new" title="Opened by a technology you know; not in use here">● new</em>` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
@@ -336,12 +397,15 @@ export function createPage() {
   function showCard(row, pin) {
     const { site } = find(); const mc = rec?.methods;
     if (!site || !mc) return;
-    const all = (mc.groups?.length ? mc.groups.flatMap((g) => g.cards) : mc.cards);
-    const c = all.find((x) => x.id === row.dataset.card), cur = all.find((x) => x.current) ?? mc.cards[0];
-    if (!c || c.current) return hideCard();
+    const groups = mc.groups?.length ? mc.groups : [{ group: 'technique', label: '', cards: mc.cards }];
+    // a slot names its group (its active method); a dropdown or comparison row names its card. Compare within the card's own group.
+    const g = row.dataset.pmg ? groups.find((x) => x.group === row.dataset.pmg) : groups.find((x) => x.cards.some((k) => k.id === row.dataset.card));
+    if (!g) return hideCard();
+    const cur = g.cards.find((x) => x.current) ?? g.cards[0], c = row.dataset.pmg ? cur : g.cards.find((x) => x.id === row.dataset.card);
+    if (!c) return hideCard();
     hideCard();
     const box = document.createElement('div'); box.className = `bp-pred${pin ? ' pinned' : ''}`;
-    box.innerHTML = predictHtml(predictCard(c, cur, ctx.store, ctx.tables, site), ctx.tables);
+    box.innerHTML = predictHtml(predictCard(c, cur, ctx.store, ctx.tables, site, rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels), groups.length > 1 ? g.label : ''), ctx.tables);
     document.body.append(box);
     const r = row.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
     box.style.left = `${Math.min(window.innerWidth - w - 8, r.right + 8)}px`; box.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, r.top))}px`;
@@ -351,15 +415,25 @@ export function createPage() {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
     const bname = typeName(ctx.tables, rb.type), nu = rec?.nudges;
     let args, title, body, go;
-    if (btn.dataset.nudgeCancel != null) { args = { cancel: Number(btn.dataset.nudgeCancel) }; go = 'Stop it'; title = `Stop ${btn.dataset.nudgeWhat}?`; body = `<p>${icon('info')}The treasury stops paying from the next week.</p>`; }
+    if (btn.dataset.nudge === 'unsubsidy') {
+      args = { kind: 'subsidy', type: rb.type, on: false }; go = 'Stop subsidy'; title = `Stop subsidising every ${bname}?`;
+      body = `<p>${icon('info')}The treasury stops covering their losses from the next week. A building that loses money may then cut wages or lay off staff.</p>`;
+    } else if (btn.dataset.nudgeCancel != null) { args = { cancel: Number(btn.dataset.nudgeCancel) }; go = 'Stop it'; title = `Stop ${btn.dataset.nudgeWhat}?`; body = `<p>${icon('info')}The treasury stops paying from the next week.</p>`; }
     else if (btn.dataset.nudge === 'subsidy') {
-      args = { kind: 'subsidy', type: rb.type, rate: 0.05 }; go = 'Start subsidy'; title = `Subsidise every ${bname}?`;
-      body = `<p>${icon('coin')}Each week the treasury pays every private ${esc(bname)} in your nation 5% of its sales, booked on the Subsidies spending line. Their profit rises by the same amount, so owners expect a better return when they choose what to build.</p><p>${icon('info')}It builds nothing itself. At most ${esc(num(nu?.subsidyMax ?? 2))} building types can be subsidised at once; stop it any time.</p>`;
+      args = { kind: 'subsidy', type: rb.type, on: true }; go = 'Start subsidy'; title = `Subsidise every ${bname}?`;
+      body = `<p>${icon('coin')}The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line.</p><p>${icon('info')}It builds nothing itself. There is no limit on the number of types; stop it any time.</p>`;
     } else {
       args = { kind: 'guarantee', building: rb.id }; go = 'Guarantee it'; title = `Guarantee this ${bname}'s return?`;
       body = `<p>${icon('shield')}For ${esc(num(nu?.guaranteeYears ?? 20))} years, whenever its profit falls short of ${esc(pct(nu?.guaranteeReturn ?? 0.05))} a year of its book value (${esc(money(nu?.book ?? 0))}), the treasury pays the difference.</p><p>${icon('warning')}The guarantees you hold may not exceed 2 years of tax revenue in book value.</p>`;
     }
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title, icon: 'coin', body, actions: [{ label: go, icon: 'check', kind: 'info', onClick: () => ctx.send({ kind: 'nudge', args: { ...args, buildingName: bname } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+  };
+  const buyHeld = (btn) => {
+    const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
+    const bname = typeName(ctx.tables, rb.type), price = Number(btn.dataset.price) || 0, owed = Number(btn.dataset.owed) || 0;
+    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Buy this ${bname} for the state?`, icon: 'coin',
+      body: `<p>${icon('coin')}The treasury pays ${esc(money(price))}. The bank takes it against its loan${owed > price ? ` and writes off the ${esc(money(owed - price))} left unpaid` : ''}; the building becomes the state's, free of debt.</p><p>${icon('info')}The treasury must hold the full price now.</p>`,
+      actions: [{ label: 'Buy it', icon: 'check', kind: 'info', onClick: () => ctx.send({ kind: 'buy_held', args: { building: rb.id, buildingName: bname } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
   };
   const setIdle = (op) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
@@ -374,24 +448,27 @@ export function createPage() {
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
       body: `<p>${icon('wrench')}The ${esc(bname)} retools: the equipment bill ${esc(money(c?.equipCost ?? 0))} is bought from the market, then its output starts at 50% and climbs to 100% over ${esc(num(c?.rampMonths ?? 12, 1))} months while inputs are still bought in full.</p>`
-        + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks.</p>`,
+        + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks. Its owners keep the method you set from then on.</p>`,
       actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
   };
 
   const click = (e) => {
     const t = e.target;
     const tab = t.closest('[data-tab]'); if (tab) { UI.tab = tab.dataset.tab; draw(); return; }
-    const cmp = t.closest('[data-compare]'); if (cmp) { UI.compare = cmp.dataset.compare === '1'; hideCard(); draw(); return; }
+    const pg = t.closest('[data-pmg]'); if (pg) { const g = pg.dataset.pmg || null; UI.pm = UI.pm === g ? null : g; pinned = null; hideCard(); draw(); return; }
+    const cmp = t.closest('[data-compare]'); if (cmp) { UI.compare = cmp.dataset.compare === '1'; UI.pm = null; hideCard(); draw(); return; }
     const ng = t.closest('[data-nudge],[data-nudge-cancel]'); if (ng) { nudge(ng); return; }
+    const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(bh); return; }
     const sm = t.closest('[data-set-method]'); if (sm) { switchMethod(sm); return; }
     const si = t.closest('[data-set-idle]'); if (si && !si.disabled) { setIdle(si.dataset.setIdle); return; }
     const js = t.closest('[data-jump-sect]'); if (js) { UI.compare = true; draw(); return; }
     const row = t.closest('.cp[data-card]');
     if (row && !t.closest('a, button')) { pinned = pinned === row.dataset.card ? null : row.dataset.card; if (pinned) showCard(row, true); else hideCard(); }
   };
-  const over = (e) => { const row = e.target.closest?.('.cp[data-card]'); if (row && row !== card && !pinned) { card = row; showCard(row, false); } };
-  const out = (e) => { const row = e.target.closest?.('.cp[data-card]'); if (row && !row.contains(e.relatedTarget) && !pinned) { card = null; hideCard(); } };
-  const key = (e) => { if (e.key === 'Escape') { pinned = null; hideCard(); } };
+  const HOV = '.cp[data-card], .bp-slot[data-pmg]';
+  const over = (e) => { const row = e.target.closest?.(HOV); if (row && row !== card && !pinned) { card = row; showCard(row, false); } };
+  const out = (e) => { const row = e.target.closest?.(HOV); if (row && !row.contains(e.relatedTarget) && !pinned) { card = null; hideCard(); } };
+  const key = (e) => { if (e.key === 'Escape') { pinned = null; hideCard(); if (UI.pm) { UI.pm = null; draw(); } } };
 
   let unbindHc = null;
   return {
@@ -400,6 +477,7 @@ export function createPage() {
       const store = ctx.store, a = ctx.args?.building;
       bi = typeof a === 'number' ? a : /^\d+$/.test(String(a)) ? Number(a) : (store.lists?.buildings ?? []).findIndex((b) => b.id === a);
       if (ctx.args?.compare != null) UI.compare = !!ctx.args.compare;
+      UI.pm = ctx.args?.pm ?? null; if (UI.pm) UI.compare = false;
       el.addEventListener('click', click); el.addEventListener('mouseover', over); el.addEventListener('mouseout', out); document.addEventListener('keydown', key);
       unbindHc = bindHistCharts(el);
       if (bi >= 0) ctx.bus.emit('select', { type: 'building', id: store.lists.buildings[bi].id });
