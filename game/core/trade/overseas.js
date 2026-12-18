@@ -60,7 +60,9 @@ export function askFactor(bought52, normal) {
   if (!(normal > 0)) return OVERSEAS.ASK_CAP;
   const over = bought52 / normal - 1;
   if (over <= 0) return 1;
-  return Math.min(OVERSEAS.ASK_CAP, 1 + OVERSEAS.ASK_RISE * over);
+  // Raymond, 17 Dec 2026 (night): no cap. The region sells whatever is bought (buyFrom), so the price alone limits imports:
+  // ten times the normal volume costs 3.7 x reference. (A good with no normal volume is still not sold: ASK_CAP above.)
+  return 1 + OVERSEAS.ASK_RISE * over;
 }
 
 /**
@@ -230,6 +232,18 @@ export function weekly(ctx) {
   const head = headOf(world);
   for (let i = 0; i < n; i++) { o.shipped[i * RING + head] = 0; o.bought[i * RING + head] = 0; }
 
+  // Raymond, 17 Dec 2026 (night): a selling region's normal volume follows what was bought from it over the last year
+  // (a 52-week average of the yearly purchases), never under its start volume: a region that sells more gets used to
+  // selling more, so imports can grow year by year while a sudden jump stays dear. normal0 is made on first use (old saves).
+  if (!o.normal0 || o.normal0.length !== n) o.normal0 = Float64Array.from(o.normal);
+  for (let i = 0; i < n; i++) {
+    if (o.side[i] >= 0 || !(o.normal0[i] > 0)) continue;
+    let b52 = 0;
+    for (let k = 0; k < RING; k++) b52 += o.bought[i * RING + k];
+    b52 *= 52 / RING;
+    o.normal[i] = Math.max(o.normal0[i], o.normal[i] + (b52 - o.normal[i]) / 52);
+  }
+
   for (let i = 0; i < n; i++) {
     if (o.side[i] >= 0) continue;
     const add = Math.min(o.normal[i] / 52, o.normal[i] / 2 - o.pool[i]);
@@ -365,6 +379,10 @@ export function buyFrom(ctx, r, g, qty, nation) {
   const i = r * world.dims.nGoods + g;
   const ask = askPrice(world, r, g);
   if (!Number.isFinite(ask)) return 0;
+  // Raymond, 17 Dec 2026 (night): a region sells as much as buyers pay for; its price rises with the volume (askFactor).
+  // What its pool lacks is refilled on the spot (booked as refill, the only goods source outside Aurelith). A good with
+  // no normal volume has no price to rise from, so it is still limited to its pool (empty).
+  if (o.normal[i] > 0 && qty > o.pool[i]) { const add = qty - Math.max(0, o.pool[i]); o.pool[i] += add; o.wkRefill[i] += add; }
   const got = Math.min(qty, Math.max(0, o.pool[i]));
   if (!(got > 0)) return 0;
   const head = headOf(world);

@@ -311,13 +311,13 @@ test('carry (traders.dispatch): a route never keeps a carry cap', () => {
 
 // ---------- 7. Overseas region price and the export flow to it ----------
 
-test('overseas factors: depth falls with volume and stops at FLOOR; ask rises to ASK_CAP; purse cuts bids, 0 at barter', () => {
+test('overseas factors: depth falls with volume and stops at FLOOR; ask rises with volume, uncapped; purse cuts bids, 0 at barter', () => {
   let prev = Infinity;
   for (let k = 0; k <= 60; k++) {
     const d = depthFactor(k * 100, 1000);
     assert.ok(d <= prev + 1e-12 && d >= OVERSEAS.FLOOR && d <= 1); prev = d;
     const a = askFactor(k * 100, 1000);
-    assert.ok(a >= 1 && a <= OVERSEAS.ASK_CAP);
+    assert.ok(Math.abs(a - Math.max(1, 1 + OVERSEAS.ASK_RISE * (k / 10 - 1))) < 1e-12);   // no cap since 17 Dec 2026 (night)
   }
   assert.equal(purseFactor(0.1, 1), 0);
   assert.equal(purseFactor(0.3, 1), 0.8);

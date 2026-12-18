@@ -73,13 +73,16 @@ test('weekly: pool refill, ask rises with buying, ring head cleared', () => {
   o.bought[1 * 52 + 5] = 40;                         // 2x normal 20: ask target 4.5 x 1.3
   o.shipped[0 * 52 + 0] = 999;                       // this week's head slot: zeroed by weekly
   ov.weekly(ctx);
-  close(o.wkRefill[1], 20 / 52); close(o.pool[1], 5 + 20 / 52);
-  close(o.price[1], 4.5 + (4.5 * 1.3 - 4.5) / 13);
+  // 17 Dec 2026 (night): the normal volume follows the purchases: 20 + (40 - 20) / 52
+  const n1 = 20 + 20 / 52;
+  close(o.normal[1], n1);
+  close(o.wkRefill[1], n1 / 52); close(o.pool[1], 5 + n1 / 52);
+  close(o.price[1], 4.5 + (4.5 * (1 + 0.3 * (40 / n1 - 1)) - 4.5) / 13);
   assert.equal(o.shipped[0], 0);
   close(o.price[0], 2.4);                            // nothing shipped: normal price, no reason
-  o.pool[1] = 9.9;                                   // refill stops at normal / 2 = 10
+  o.pool[1] = 10.3;                                  // refill stops at normal / 2
   world.week = 1; ov.weekly(ctx);
-  close(o.pool[1], 10); close(o.wkRefill[1], 0.1);
+  close(o.pool[1], o.normal[1] / 2); close(o.wkRefill[1], o.normal[1] / 2 - 10.3);
 });
 
 test('weekly: thin purse lowers bids, barter stops buying', () => {
@@ -132,8 +135,8 @@ test('sellTo / buyFrom: goods, rings, gold and the overseas-goods check',
     close(world.trade.cash[0], cash0 + 24 * 0.995);   // fee 0.5% to owners
     assert.equal(o.shipped[0], 10); assert.equal(o.wkSold[0], 10);
     assert.equal(reasons.at(-1).act, 'sell_overseas');
-    const got = ov.buyFrom(ctx, 0, 1, 100, 0);       // pool only holds 5 + refill
-    close(got, 5 + 20 / 52); close(o.pool[1], 0);
+    const got = ov.buyFrom(ctx, 0, 1, 100, 0);       // the pool held 5 + refill; the rest is refilled on the spot (17 Dec 2026 night)
+    close(got, 100); close(o.pool[1], 0);
     close(o.purse[0], purse0 - 24 + got * 4.5 * 0.995);
     assert.deepEqual(ov.overseasGoodsCheck.end(world, tables, memo), []);
   });
