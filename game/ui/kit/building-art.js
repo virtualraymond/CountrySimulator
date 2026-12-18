@@ -1,6 +1,6 @@
 /** Painted art per building type (art/buildings): exact b-<type> first, else the nearest painting. */
 export const BUILDING_ART = Object.freeze({
-  farm: 'b-farm', potfarm: 'b-farm', stock: 'b-farm', vineyard: 'b-farm', sugarp: 'b-cotton', tobaccop: 'b-cotton', cottonp: 'b-cotton',
+  farm: 'b-farm', potfarm: 'b-farm', stock: 'b-farm', vineyard: 'b-farm', sugarp: 'b-cotton', tobaccop: 'b-cotton', teap: 'b-cotton', coffeep: 'b-cotton', silkp: 'b-cotton', spicep: 'b-cotton', cottonp: 'b-cotton',
   rubberp: 'b-rubber', timbercamp: 'b-log', fishery: 'b-fish', plots: 'b-farm', grain_elevator: 'b-farm',
   coalmine: 'b-coal', ironmine: 'b-iron', coppermine: 'b-iron', goldmine: 'b-gold', silvermine: 'b-gold', sulfurpit: 'b-sulfur', derrick: 'b-oil',
   brickworks: 'b-tools', cementworks: 'b-chem', textile: 'b-textile', woolmill: 'b-textile', garment: 'b-textile', furniture: 'b-furn',

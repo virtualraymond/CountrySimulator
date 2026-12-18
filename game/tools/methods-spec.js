@@ -83,6 +83,10 @@ export const SPEC = {
     secondary: [S('fertiliser', 'Fertiliser', 'P-38', 0.2, 0.08, 'fertilizer')],
   },
   tobaccop: { fam: 'plant', unskilled: 'farmhands', keep: ['tobaccop.field_and_barn'], techniques: [T('Flue curing', 'P-22', 1.27, 'coal', { id: 'tobaccop.flue_curing' })] },
+  teap: { fam: 'plant', unskilled: 'farmhands', keep: ['teap.hand_plucked_gardens'], techniques: [] },
+  coffeep: { fam: 'plant', unskilled: 'farmhands', keep: ['coffeep.shade_groves'], techniques: [] },
+  silkp: { fam: 'plant', unskilled: 'farmhands', keep: ['silkp.mulberry_groves'], techniques: [] },
+  spicep: { fam: 'plant', unskilled: 'farmhands', keep: ['spicep.garden_plots'], techniques: [] },
   vineyard: { fam: 'plant', unskilled: 'farmhands', keep: ['vineyard.terraces_and_press'], techniques: [T('Cellars and bottling', 'P-14', 1.33, 'glass', { id: 'vineyard.cellars_and_bottling' })] },
   rubberp: {
     fam: 'plant', unskilled: 'farmhands', keep: ['rubberp.wild_tapping'],

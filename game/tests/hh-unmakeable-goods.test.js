@@ -1,6 +1,6 @@
 // Nobody wants a good that nobody can make (Raymond, 18 Dec 2026): a need's first good is wanted before it is on
 // sale only when some nation has a method open that makes it or a building already makes it; a good only overseas
-// regions sell is not wanted.
+// regions sell is not wanted. Silk, tea, coffee and spices have had plantations since 18 Dec 2026, so they are wanted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -21,7 +21,7 @@ test('1836: nobody can make bicycles, so no household wants them, even where sta
   assert.equal(can[gB], 0);
   assert.equal(can[tables.goods.index.get('grain')], 1);
   assert.equal(can[tables.goods.index.get('cloth')], 1, 'start mills make cloth');
-  for (const id of ['silk', 'tea', 'coffee', 'spices']) assert.equal(can[tables.goods.index.get(id)], 0, `${id}: only overseas regions sell it`);
+  for (const id of ['silk', 'tea', 'coffee', 'spices']) assert.equal(can[tables.goods.index.get(id)], 1, `${id}: a start plantation method makes it`);
   for (let s = 0; s < w.dims.nStates; s++) {
     const pr = HH.statePrices(w, tables, LP, s);
     assert.equal(pr.share[slotB], 0);

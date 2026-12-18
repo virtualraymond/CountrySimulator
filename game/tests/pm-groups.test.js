@@ -294,7 +294,7 @@ test('every tech unlocks something concrete (a method, building, law step, budge
 
 test('labour steps hang on Works-branch techs: one tech per step per family, power steps on the Power strand; the six late methods have a tech', () => {
   const T = (id) => techRows[tables.techs.index.get(id)];
-  const famOf = { farm: ['farm', 'potfarm', 'stock'], plantations: ['cottonp', 'sugarp', 'tobaccop', 'vineyard', 'rubberp'], mines: ['coalmine', 'ironmine', 'goldmine', 'silvermine', 'sulfurpit', 'coppermine', 'derrick', 'timbercamp'],
+  const famOf = { farm: ['farm', 'potfarm', 'stock'], plantations: ['cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'silkp', 'spicep', 'vineyard', 'rubberp'], mines: ['coalmine', 'ironmine', 'goldmine', 'silvermine', 'sulfurpit', 'coppermine', 'derrick', 'timbercamp'],
     textile: ['textile', 'woolmill', 'garment'], metal: ['steelworks', 'toolworks', 'machineworks', 'electrical', 'motorworks', 'shipyard', 'chemworks', 'explosives', 'papermill', 'refinery', 'glasshouse', 'pottery', 'furniture', 'brickworks', 'cementworks'], food: ['brewery', 'cannery', 'fishery'] };
   const seen = new Map();
   for (const [fam, types] of Object.entries(famOf)) {

@@ -191,6 +191,7 @@ const pipeMin = (row) => (isTestModel(row) ? INVEST.PIPE_MIN_UNITS : INVEST.MIN_
  */
 export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
   cottonp: ['slot', 'cotton'], sugarp: ['slot', 'sugar'], tobaccop: ['slot', 'tobacco'],
+  teap: ['slot', 'tea'], coffeep: ['slot', 'coffee'], silkp: ['slot', 'silk'], spicep: ['slot', 'spice'],
   rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
   silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
   stock: ['slot', 'pasture'], vineyard: ['slot', 'vine'] });
