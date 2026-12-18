@@ -39,10 +39,11 @@ test('state row keeps Victoria 3 order: state, productivity, levels, owner, menu
 
 test('building groups: Government, Rural, Industrial tabs (Victoria 3 group filter)', async () => {
   const { groupOf } = await import('../ui/screens/bmodel.js');
-  const { groupTabsHtml, filterSites, UI } = await import('../ui/screens/blist.js');
+  const { filtersHtml, filterSites, UI } = await import('../ui/screens/blist.js');
   for (const [t, g] of [['school', 'government'], ['railway', 'government'], ['port', 'government'], ['farm', 'rural'], ['coalmine', 'rural'], ['textile', 'industrial'], ['tenements', 'industrial']]) assert.equal(groupOf(tables, t), g, t);
   const sites = [['farm', 'rural'], ['farm', 'rural'], ['school', 'government'], ['textile', 'industrial']].map(([type, group], i) => ({ id: `b${i}`, type, group, sector: 'x', statusId: 'running', ownerKind: 'private', typeName: type, stateName: 's', methods: [] }));
   assert.deepEqual(filterSites(sites, { ...UI, group: 'rural', sector: 'all', status: 'all', owner: 'all', q: '' }).map((s) => s.type), ['farm', 'farm']);
-  const h = groupTabsHtml(sites, { group: 'government' });
-  assert.match(h, /data-bl-group="government" aria-selected="true"/); assert.match(h, /Rural<small>1<\/small>/); assert.match(h, /All<small>3<\/small>/);
+  const h = filtersHtml(sites, { group: 'government' });
+  assert.match(h, /data-bl-f="group" data-v="government" aria-pressed="true"/); assert.match(h, /title="Rural · 1 building type"/); assert.match(h, /title="All groups · 3 building types"/);
+  assert.match(h, /Filters<small>Government<\/small>/); assert.doesNotMatch(filtersHtml(sites, { filters: false }), /bl-fr/);
 });

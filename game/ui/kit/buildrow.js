@@ -92,7 +92,7 @@ export const pmPlates = (pms = [], opts) => `<span class="pms">${pms.map((x) => 
 /** typeRow(t): Victoria 3's Buildings panel row, in its order. A picture card (levels built + being built at its foot); the name
  *  line (a fold arrow: click unfolds its buildings) with the productivity range at the right; then the production methods in use
  *  (one plate per method, a badge with how many buildings run it, a dot when technology opened a new one) and round action
- *  buttons (show on map, pin, choose a state to build in, + build a level in the best state). Balance and the ratios are in the
+ *  buttons (show on map, subsidise, pin, choose a state to build in and, last, + build a level in the best state). Balance and the ratios are in the
  *  row's tooltip. */
 export function typeRow(t) {
   const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? esc(money(t.prodLo)) : `<span class="tr-lo">${esc(money(t.prodLo))}</span> - <span class="tr-hi">${esc(money(t.prodHi))}</span>`) : DASH;
@@ -107,8 +107,10 @@ export function typeRow(t) {
     + pms
     + `<span class="tr-act">`
     + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
+    + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers every private ${esc(t.name)}'s weekly loss. Press to stop` : `Subsidise: the treasury covers every private ${esc(t.name)}'s weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
     + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
-    + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button><button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)
+    + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button>`)
+    + (t.buildable === false ? '' : `<button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)
     + `</span></div>`;
 }
 

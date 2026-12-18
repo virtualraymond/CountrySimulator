@@ -650,12 +650,12 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .st.pos { border-left-color: var(--pos); } .st.pos b { color: var(--pos); } .st.neg { border-left-color: var(--neg); } .st.neg b { color: var(--neg); } .st.warn { border-left-color: var(--warn); } .st.warn b { color: var(--warn); } .st.gold b { color: var(--gold-hi); }
 .bl-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 0 0 8px; }
 .bl-tools { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; } .bl-search { flex: 1; display: flex; align-items: center; gap: 6px; padding: 3px 8px; background: #0007; border: 1px solid #ffffff33; border-radius: 3px; } .bl-search input { flex: 1; min-width: 0; background: none; border: 0; color: var(--ink); font: inherit; outline: none; }
-.bl-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; } .bl-sel select { background: #1d2a33; color: var(--ink); border: 1px solid var(--gold-lo); border-radius: 12px; padding: 2px 8px; font: inherit; font-size: 12px; }
+.bl-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; }
 .bl-legend { color: var(--dim); font-size: 11.5px; } .bl-legend i { display: inline-block; width: 10px; height: 7px; border-radius: 2px; margin: 0 2px 0 6px; vertical-align: middle; } .bl-legend .mt-staff { background: #5f9fd2; } .bl-legend .mt-cash { background: #d9b350; }
 .bl-seg { display: inline-flex; } .bl-seg button { border-radius: 0; min-height: 26px; padding: 0 10px; } .bl-seg button.on, .rg-bulk button:not(:disabled):hover { border-color: var(--gold-hi); color: var(--gold-hi); }
 .bl-strip { display: grid; grid-template-columns: 48px minmax(80px, 1.3fr) 70px 52px 62px 62px; gap: 4px 8px; padding: 3px 8px 3px 4px; font: 600 12px var(--title); font-variant: small-caps; color: var(--gold); border-bottom: 1px solid var(--gold-lo); background: #0003; }
 .bl-strip .c-n { text-align: right; } .bl-strip .c-lv { text-align: left; }
-.bl-listwrap { padding-bottom: 52px; } .bl-foot { position: sticky; bottom: 0; display: flex; gap: 6px; padding: 6px 8px; background: #1b2229ee; border-top: 1px solid var(--gold-lo); } .bl-foot button { flex: 1; }
+.bl-foot { position: sticky; bottom: 0; display: flex; gap: 6px; padding: 6px 8px; background: #1b2229ee; border-top: 1px solid var(--gold-lo); } .bl-foot button { flex: 1; }
 .bl-band .bl-bh { width: 100%; justify-content: flex-start; gap: 6px; border-radius: 0; margin-top: 6px; background: linear-gradient(180deg, #4a3a18, #33290f); border-color: var(--gold-lo); } .bl-bh small { margin-left: auto; color: var(--dim); } .bl-bh .chev { width: 12px; color: var(--gold); }
 .bl-empty { color: var(--dim); padding: 12px 4px; } .bl-hint { margin-left: auto; color: var(--dim); font-size: 12px; }
 .bl .tr { grid-template-columns: 48px minmax(80px, 1.3fr) 70px 52px 62px 62px; grid-template-areas: "t n pf rt pw pr" "t m pf rt pw pr"; cursor: pointer; }
@@ -747,7 +747,7 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 /* Victoria 3 Buildings panel and Registry: method plates in the type row, the per-state rows (ui/kit/buildrow.js typeRow, stateRow) */
 .bl .tr > .pms, .bl .tr.tr-v3 > .pms { grid-area: m; display: flex; gap: 3px; flex-wrap: wrap; min-width: 0 }
 .bl .tr.tr-v3 .tr-prod { font: 600 15px var(--serif); color: var(--gold) } .bl .tr.tr-v3 .tr-lo, .bl .tr.tr-v3 .tr-hi { color: var(--pos) }
-.bl .tr.tr-v3 .pm .ic { width: 26px !important; height: 26px !important }
+.bl .tr.tr-v3 .pm .ic { width: 22px !important; height: 22px !important }
 /* Victoria 3's per-state row: line 1 state plate, productivity, level box, owner chip, menu; line 2 method plates, staff and cash bars */
 .bl .br.br-v3 { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 5px 6px; margin: 0 0 4px; border: 1px solid #3a4652; border-radius: 3px;
   background: linear-gradient(180deg, #232d36, #1a2229); cursor: pointer; min-height: 0 }
@@ -770,12 +770,6 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .bl .br-v3 .sr-bar b { position: relative; padding-left: 8px; font: 600 12px/18px var(--serif); color: #fff; text-shadow: 0 1px 2px #000 }
 .bl .tr.tr-v3 .br-m { display: inline-grid; place-items: center; position: relative; width: 26px; height: 26px; border-radius: 50%; background: #0005; border: 1px solid #5d7180 }
 .bl .tr.tr-v3 .br-m small { position: absolute; top: -4px; right: -4px; font-size: 9.5px; color: #fff; text-shadow: 0 0 2px #000 }
-.bl .tr.tr-v3 .tr-act { grid-area: a; display: flex; position: static; transform: none; gap: 4px; padding: 0; background: none; border: 0; justify-content: flex-end }
-.bl .tr.tr-v3 .tr-act .rb { width: 26px; height: 26px; padding: 0; font-size: 16px }
+.bl .tr.tr-v3 .tr-act { grid-area: a; display: flex; position: static; transform: none; gap: 3px; padding: 0; background: none; border: 0; justify-content: flex-end }
+.bl .tr.tr-v3 .tr-act .rb { width: 24px; height: 24px; padding: 0; font-size: 16px }
 .bl .tr.tr-v3 .tr-act .rb-add { background: radial-gradient(circle at 35% 30%, #5c86b5, #2b4d76 70%) }
-/* Buildings panel and Registry group tabs (Victoria 3's group filter): All, Government, Rural, Industrial */
-.bl-gtabs { display: flex; gap: 3px; padding: 4px 6px 2px; }
-.bl-gtab { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 5px 6px; border: 1px solid #4b5864; border-bottom-width: 2px;
-  border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #2a333c, #1b2128); font: 600 12.5px var(--title, serif); color: #c9d2da; white-space: nowrap; cursor: pointer; }
-.bl-gtab small { color: var(--dim); font-size: 10.5px; } .bl-gtab:hover { filter: brightness(1.15); }
-.bl-gtab.on { border-color: var(--gold-lo); border-bottom-color: var(--gold); background: linear-gradient(180deg, #4a3c1c, #2c2410); color: var(--gold-hi); }

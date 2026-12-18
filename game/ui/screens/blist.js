@@ -1,7 +1,8 @@
 // Buildings side panel and Building Registry (UI rework step 3, docs/ledger/UI-REWORK.md s.3; pictures: reference/ui/mockups/
 // buildings-panel.png, building-registry.png). One controller, two layouts:
-//   createList('panel')    side panel (440 px, map live): stat tiles, search, filters, a sortable column strip, sector bands that hold
-//                          type rows; a type row unfolds into building rows; the footer opens the Registry and Construction.
+//   createList('panel')    side panel (440 px, map live), in Victoria 3's order: the under-construction line, search, the Filters block
+//                          (icon rows), a sortable column strip, one flat list of type rows (a type row unfolds into building rows);
+//                          only the list scrolls; the footer opens the Registry.
 //   createList('registry') full screen: the same tiles and filters over one flat table (every site, every column sorts, rows unfold
 //                          to the process line, rows tick for the bulk actions: switch method, subsidise, show on map) or, grouped
 //                          by type, the panel's bands at full width.
@@ -19,9 +20,7 @@ import { RATIO_COLS, ratioCells, BALANCE_TITLE } from '../kit/ratios.js';
 import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
-export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set() };   // view: the Registry opens on Victoria 3's rows
-
-const OWNERS = [['all', 'Any owner'], ['private', 'Private'], ['state', 'State'], ['foreign', 'Foreign']];
+export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
 
 /** filterSites(sites, f) -> the sites that match the search words, sector, status and owner. */
 export function filterSites(sites, f = UI) {
@@ -62,33 +61,60 @@ export function tilesHtml(t) {
     + `</div>`;
 }
 
-const sel = (key, value, opts, label) => `<label class="bl-sel" title="${esc(label)}"><select data-bl="${key}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-
-/** groupTabsHtml(all, ui) -> Victoria 3's group tabs over the list: All, Government, Rural, Industrial, each with its count of building
- *  types (all = every site of the nation, before the other filters). */
-export function groupTabsHtml(all, f = UI) {
-  const n = (g) => new Set(all.filter((s) => g === 'all' || s.group === g).map((s) => s.type)).size;
-  const tab = (id, name, ic) => `<button type="button" role="tab" class="bl-gtab${(f.group ?? 'all') === id ? ' on' : ''}" data-bl-group="${id}" aria-selected="${(f.group ?? 'all') === id}">${icon(ic, { size: 16 })}${esc(name)}<small>${num(n(id))}</small></button>`;
-  return `<div class="bl-gtabs" role="tablist" aria-label="building group">${tab('all', 'All', 'building')}${BGROUPS.map((g) => tab(g.id, g.name, g.icon)).join('')}</div>`;
+/** conHtml(t) -> Victoria 3's line under the title: levels under construction (and stalled projects), opening the construction queue. */
+export function conHtml(t) {
+  return `<button type="button" class="bl-con" data-open="works" title="Open the construction queue"><b>${num(t.building)}</b> level${t.building === 1 ? '' : 's'} under construction`
+    + (t.unfunded > 0 ? `<span class="bl-warn" title="Construction projects stalled for want of money">${icon('warning', { size: 12, label: 'warning' })}${num(t.unfunded)} unfunded</span>` : '')
+    + `<span class="bl-go" aria-hidden="true">${ARROW.right ?? '→'}</span></button>`;
 }
 
-/** controlsHtml(sectors, ui, { registry }) -> search box and the three filters (and the Registry's view switch). */
-export function controlsHtml(present, f = UI, { registry = false } = {}) {
-  const sectors = [['all', 'All sectors'], ...SECTORS.filter((s) => present.has(s.id)).map((s) => [s.id, s.name])];
-  const status = [['all', 'Any status'], ...STATUS_IDS.map((k) => [k, STATUS[k]])];
-  return `<div class="bl-tools"><label class="bl-search">${icon('search', { size: 14 })}<input type="search" data-bl="q" placeholder="Search type, state, owner…" value="${esc(f.q)}" aria-label="search buildings"></label>`
+// Victoria 3's Filters block: a row of icon buttons per filter; the first button of a row clears it.
+const STATUS_ICON = { running: 'gear-run', 'short-inputs': 'crate', 'short-staff': 'worker', losing: 'cracked-coin', mothballed: 'gear-idle' };
+const FILTERS = [
+  { key: 'group', label: 'Group', all: 'All groups', get: (s) => s.group, opts: () => BGROUPS.map((g) => [g.id, g.name, g.icon]) },
+  { key: 'sector', label: 'Sector', all: 'All sectors', get: (s) => s.sector, opts: (present) => SECTORS.filter((s) => present.has(s.id)).map((s) => [s.id, s.name, s.icon]) },
+  { key: 'owner', label: 'Owners', all: 'Any owner', get: (s) => s.ownerKind, opts: () => [['state', 'State', 'flag'], ['private', 'Private', 'coin'], ['foreign', 'Foreign', 'ship']] },
+  { key: 'status', label: 'Status', all: 'Any status', get: (s) => s.statusId, opts: () => STATUS_IDS.map((k) => [k, STATUS[k], STATUS_ICON[k]]) },
+];
+const cap = (w) => String(w).charAt(0).toUpperCase() + String(w).slice(1);
+
+/** filtersHtml(all, ui) -> the foldable Filters block: Group, Sector, Owners, Status, each a row of icon buttons whose tooltip gives
+ *  the name and its count of building types (all = every site of the nation, before the filters). The head names what is set. */
+export function filtersHtml(all, f = UI) {
+  const present = new Set(all.map((s) => s.sector)), set = [];
+  const rows = FILTERS.map((F) => {
+    const cur = f[F.key] ?? 'all', opts = F.opts(present);
+    const btn = (id, name, ic) => {
+      const k = new Set(all.filter((s) => id === 'all' || F.get(s) === id).map((s) => s.type)).size;
+      return `<button type="button" class="bl-fb${cur === id ? ' on' : ''}" data-bl-f="${F.key}" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(`${name} · ${num(k)} building type${k === 1 ? '' : 's'}`)}" aria-label="${esc(name)}">${icon(ic, { size: 17 })}</button>`;
+    };
+    const on = opts.find(([id]) => id === cur); if (on) set.push(cap(on[1]));
+    return `<div class="bl-fr" role="group" aria-label="${F.label}"><span class="bl-fl">${F.label}</span>${btn('all', F.all, 'grid')}${opts.map(([id, name, ic]) => btn(id, cap(name), ic)).join('')}</div>`;
+  });
+  const open = f.filters !== false;
+  return `<div class="bl-filt${open ? '' : ' shut'}"><button type="button" class="bl-fh" data-bl-fold aria-expanded="${open}"><span class="chev">${open ? '⌄' : '›'}</span>Filters<small>${esc(set.length ? set.join(' · ') : 'All buildings')}</small></button>${open ? `<div class="bl-frows">${rows.join('')}</div>` : ''}</div>`;
+}
+
+/** searchHtml(ui, { registry }) -> the search box (and the Registry's view switch). */
+export function searchHtml(f = UI, { registry = false } = {}) {
+  return `<div class="bl-tools"><label class="bl-search">${icon('search', { size: 14 })}<input type="search" data-bl="q" placeholder="Search…" value="${esc(f.q)}" aria-label="search buildings by type, state, owner or method"></label>`
     + (registry ? `<span class="bl-seg" role="group" aria-label="layout"><button type="button" data-bl-view="type" class="${f.view === 'type' ? 'on' : ''}">${icon('building', { size: 14 })}By type</button><button type="button" data-bl-view="flat" class="${f.view === 'flat' ? 'on' : ''}">${icon('list', { size: 14 })}Table</button></span>` : '')
-    + `</div><div class="bl-filters">${sel('sector', f.sector, sectors, 'Sector')}${sel('status', f.status, status, 'Status')}${sel('owner', f.owner, OWNERS, 'Owner')}`
-    + `${registry ? '<span class="bl-legend">Owner bar: <i class="ob-priv"></i>private <i class="ob-state"></i>state <i class="ob-for"></i>foreign · staff <i class="mt-staff"></i> · cash <i class="mt-cash"></i></span>' : ''}</div>`;
+    + `</div>`;
+}
+
+/** controlsHtml(all, ui, { registry }) -> search, the Filters block and, in the Registry, the bar legend. */
+export function controlsHtml(all, f = UI, { registry = false } = {}) {
+  return searchHtml(f, { registry }) + filtersHtml(all, f)
+    + (registry ? '<div class="bl-filters"><span class="bl-legend">Owner bar: <i class="ob-priv"></i>private <i class="ob-state"></i>state <i class="ob-for"></i>foreign · staff <i class="mt-staff"></i> · cash <i class="mt-cash"></i></span></div>' : '');
 }
 
 const strip = (sort, cols) => `<div class="bl-strip" role="row">${cols.map(([k, label, cls, tip]) => (k
   ? `<span class="${cls}" role="columnheader" ${sortAttrs('bl', k, sort, tip ?? label)}>${esc(label)}${sortMark(sort, k)}</span>`
   : `<span class="${cls}" role="columnheader">${esc(label)}</span>`)).join('')}</div>`;
 
-// Victoria 3's column strip: Name, Size, Building Type, Productivity (Balance stays a sort, at the end)
+// Victoria 3's column strip: Name, Size, Building Type, Productivity
 const PANEL_COLS = [['name', 'Name', 'c-name', 'Name'], ['levels', 'Size', 'c-lv', 'Levels built'], ['sector', 'Building Type', 'c-n', 'Sector'],
-  ['productivity', 'Productivity', 'c-n', RATIO_COLS[2].title], ['profit', 'Balance', 'c-n', BALANCE_TITLE]];
+  ['productivity', 'Productivity', 'c-n', RATIO_COLS[2].title]];
 
 /** typeGroupHtml(t, ui) -> a type row; unfolded, its per-state rows (Victoria 3: state, productivity, levels, owner, menu; then the
  *  production-method plates, staff and cash). */
@@ -152,9 +178,9 @@ export function registryRows(sites, f = UI) {
   });
 }
 
-/** registryBodyHtml({ sites, types, totals, present }, ui) -> tiles, controls and the flat table (or the grouped bands). */
-export function registryBodyHtml({ all, sites, types, totals, present }, f = UI) {
-  const head = tilesHtml(totals) + groupTabsHtml(all ?? sites, f) + controlsHtml(present, f, { registry: true });
+/** registryBodyHtml({ all, sites, types, totals }, ui) -> tiles, controls and the flat table (or the grouped bands). */
+export function registryBodyHtml({ all, sites, types, totals }, f = UI) {
+  const head = tilesHtml(totals) + controlsHtml(all ?? sites, f, { registry: true });
   if (f.view === 'type') return `${head}${strip(f.sort, PANEL_COLS)}<div class="bl-list">${listHtml(types, f)}</div>`;
   const rows = registryRows(sortSites(sites, { key: 'profit', dir: -1 }), f);
   return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f)}`;
@@ -177,6 +203,67 @@ function bulkHtml(f) {
 }
 
 // ---- the controller (browser)
+// ---- Victoria 3's Buildings panel rows (typeRow 'tr-v3'): a picture card, name and figures, then methods and round buttons.
+// Scoped here (not theme.css) and stronger than theme.css's older '.bl .tr' grid, which it replaces.
+const CSS = `
+.bl-pmdd { position: absolute; z-index: 30; min-width: 230px; max-width: 320px; border: 1px solid var(--gold); border-radius: 4px; background: linear-gradient(180deg, #2b3a45, #1b252c); box-shadow: 0 8px 20px #000d; }
+.bl-pmdd .pd-h { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; font: 700 13px var(--title); font-variant: small-caps; color: var(--gold-hi); border-bottom: 1px solid #6f603866; }
+.bl-pmdd .pd-h small { margin-left: auto; font: 11px var(--serif); font-variant: normal; color: var(--dim); }
+.bl-pmdd .pd-r { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: flex-start; text-align: left; padding: 4px 8px; border: none; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid #ffffff0d; }
+.bl-pmdd .pd-r:hover:not([disabled]) { background: #f6e3a61a; } .bl-pmdd .pd-r.on { background: #f6e3a612; } .bl-pmdd .pd-r.lk { opacity: .6; } .bl-pmdd .pd-r[disabled] { cursor: default; }
+.bl-pmdd .pd-r span { display: grid; line-height: 1.2; } .bl-pmdd .pd-r b { font-size: 13px; } .bl-pmdd .pd-r small { font-size: 11px; color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
+.bl-pmdd .pd-r.on small { color: var(--pos); }
+.pm[data-group] { cursor: pointer; } .pm[data-group]:hover { filter: brightness(1.25); outline: 1px solid var(--gold-hi); outline-offset: 1px; }
+
+.bl .tr.tr-v3 { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; grid-template-areas: "t n f" "t m a"; align-items: center; gap: 2px 8px;
+  min-height: 64px; padding: 4px 6px 4px 4px; margin: 0 0 3px; border: 1px solid #3f5465; border-left: 1px solid #3f5465; border-radius: 3px;
+  background: linear-gradient(180deg, #2f4252, #223240 60%, #1c2934); box-shadow: inset 0 1px 0 #ffffff14; cursor: pointer }
+.bl .tr.tr-v3:hover { background: linear-gradient(180deg, #3a5062, #2a3d4d 60%, #213140) }
+.bl .tg-open > .tr.tr-v3 { border-color: var(--gold-lo); box-shadow: inset 0 1px 0 #ffffff14, 0 0 0 1px var(--gold-lo) }
+.bl .tr.tr-v3 .tr-tile { grid-area: t; position: relative; display: block; width: 58px; height: 58px; border: 1px solid #8a7440; border-radius: 3px; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, #4a6070, #1d2a33); box-shadow: 0 1px 3px #000a }
+.bl .tr.tr-v3 .tr-tile .ic { display: block; width: 100% !important; height: 100% !important; object-fit: cover }
+.bl .tr.tr-v3 .tr-lv { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4px; text-align: left; font: 700 13px var(--serif); color: #fff;
+  background: linear-gradient(0deg, #000c, #0000); border-radius: 0; text-shadow: 0 1px 2px #000 }
+.bl .tr.tr-v3 .tr-name { grid-area: n; display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap }
+.bl .tr.tr-v3 .tr-name b { font: 600 15px var(--title); color: #f1e6c8; overflow: hidden; text-overflow: ellipsis }
+.bl .tr.tr-v3 .tr-name small { color: var(--dim); font-size: 11px }
+.bl .tr.tr-v3 .tr-chev { color: var(--gold); font-size: 15px; transition: transform .15s; display: inline-block }
+.bl .tg-open > .tr.tr-v3 .tr-chev { transform: rotate(90deg) }
+.bl .tr.tr-v3 .tr-figs { grid-area: f; display: flex; gap: 8px; justify-content: flex-end }
+.bl .tr.tr-v3 .tr-f { display: block; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right }
+.bl .tr.tr-v3 .tr-f small { font: 600 9.5px var(--title); font-variant: small-caps; letter-spacing: .03em; color: #9aa6b0 }
+.bl .tr.tr-v3 .tr-rt:nth-of-type(3), .bl .tr.tr-v3 .tr-rt:nth-of-type(4) { display: none }   /* vs all and the productivity ratio: the range shows it */
+.bl .tr.tr-v3 > .br-ms { grid-area: m; display: flex; gap: 3px; flex-wrap: wrap; min-width: 0 }
+.bl .tg-sites { margin: -2px 0 6px 18px; padding-left: 6px; border-left: 2px solid var(--gold-lo) }
+.bl .bl-strip { display: grid; grid-template-columns: 1.05fr .85fr 1.35fr 1.2fr; gap: 3px; padding: 3px 0 4px; border-bottom: 0; background: none }
+.bl .bl-strip > span { padding: 2px 6px; text-align: left !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128); cursor: pointer }
+.bl .bl-line { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 3px 8px; font-size: 12.5px; color: var(--dim) } .bl .bl-line b { color: var(--fg, #e6dfc8); font-weight: 600 }
+.bl .bl-line .bl-warn, .bl .bl-con .bl-warn { color: var(--warn) }
+/* the panel: head, search, filters and column strip stay put; only the list scrolls; the Registry button sits under it */
+.bl:not(.rg) { display: flex; flex-direction: column; height: 100%; min-height: 0 }
+.bl:not(.rg) .bl-top { flex: none } .bl:not(.rg) .bl-listwrap { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 2px 0 0 }
+.bl:not(.rg) .bl-foot { position: static; flex: none; display: flex; padding: 6px 0 0; background: none; border-top: 1px solid var(--gold-lo) }
+.bl .bl-foot button { flex: 1; justify-content: center; min-height: 34px; font: 600 15px var(--title); letter-spacing: .02em; color: #e9dfc2; border: 1px solid var(--gold-lo); border-radius: 4px; background: linear-gradient(180deg, #3c536a, #26384a) }
+.bl .bl-foot button:hover { border-color: var(--gold-hi); filter: brightness(1.12) }
+.bl .bl-con { display: flex; width: 100%; justify-content: center; align-items: center; gap: 6px; min-height: 0; margin: -2px 0 6px; padding: 2px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; font: 14px var(--serif); color: var(--gold); cursor: pointer }
+.bl .bl-con b { color: #fff; font-weight: 700 } .bl .bl-con:hover { color: var(--gold-hi) } .bl .bl-con .bl-warn { display: inline-flex; align-items: center; gap: 3px }
+.bl .bl-go { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--gold); background: radial-gradient(circle at 35% 30%, #5d7a96, #2b4258 70%); color: #fff; font-size: 12px; line-height: 1 }
+.bl:not(.rg) .bl-tools { justify-content: center } .bl:not(.rg) .bl-search { flex: 0 1 72% }
+.bl-filt { margin: 0 0 6px; border: 1px solid #3f4a55; border-radius: 3px; background: #0004 }
+.bl-fh { display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 6px; min-height: 0; padding: 3px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; font: 13px var(--serif); color: var(--dim); cursor: pointer }
+.bl-fh .chev { width: 12px; color: var(--gold) } .bl-fh small { margin-left: auto; font: 600 12.5px var(--serif); color: #e6dfc8 } .bl-fh:hover { color: var(--gold-hi) }
+.bl-frows { display: grid; gap: 3px; padding: 1px 8px 6px }
+.bl-fr { display: flex; align-items: center; gap: 4px } .bl-fl { flex: 0 0 60px; font-size: 12px; color: var(--dim) }
+.bl-fb { flex: 1 1 0; display: inline-grid; place-items: center; min-width: 0; min-height: 0; height: 23px; padding: 0; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #33465a, #1f2c3a); box-shadow: inset 0 1px 0 #ffffff14; cursor: pointer }
+.bl-fb:hover { filter: brightness(1.2) } .bl-fb.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #5a4a22, #33290f); box-shadow: 0 0 0 1px var(--gold-lo) }
+.rg .bl-frows { display: flex; flex-wrap: wrap; gap: 4px 22px } .rg .bl-fl { flex: none } .rg .bl-fb { flex: 0 0 36px }
+`;
+function injectCss() {
+  if (typeof document === 'undefined' || document.getElementById('css-blist')) return;
+  const st = document.createElement('style'); st.id = 'css-blist'; st.textContent = CSS; document.head.append(st);
+}
+
 
 /** createList(kind) -> { mount, update, unmount } for the 'panel' or 'registry' layout. */
 export function createList(kind) {
@@ -186,15 +273,14 @@ export function createList(kind) {
   const model = () => {
     const all = siteModel(ctx.store, ctx.tables, ctx.me);
     const sites = filterSites(all, UI);
-    const present = new Set(all.map((s) => s.sector));
-    return { all, sites, types: typeModel(sites, ctx.tables).map((t) => withSubsidy(t, ctx.store.lists?.subsidies?.[ctx.me])), totals: totalsOf(all, ctx.store, ctx.me), present };
+    return { all, sites, types: typeModel(sites, ctx.tables).map((t) => withSubsidy(t, ctx.store.lists?.subsidies?.[ctx.me])), totals: totalsOf(all, ctx.store, ctx.me) };
   };
 
   const skeleton = () => {
     el.innerHTML = registry
       ? `<section class="bl rg kr" data-screen="registry"><div class="bl-top"></div><div class="rg-body"></div></section>`
       : `<section class="bl kr" data-screen="building"><div class="bl-top"></div><div class="bl-listwrap"><div class="bl-list"></div></div>`
-        + `<div class="bl-foot"><button type="button" data-open="registry" title="Every building in the nation in one table">${icon('building', { size: 15 })}Open Building Registry</button><button type="button" data-open="planner">${icon('crane', { size: 15 })}Open Construction</button></div></section>`;
+        + `<div class="bl-foot"><button type="button" data-open="registry" title="Every building in the nation in one table">Building Registry</button></div></section>`;
   };
 
   const paint = () => {
@@ -211,9 +297,9 @@ export function createList(kind) {
       return;
     }
     const top = el.querySelector('.bl-top');
-    if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-tilebox"></div><div class="bl-gtabbox"></div>${controlsHtml(m.present, UI)}<div class="bl-stripbox"></div>`;
-    top.querySelector('.bl-tilebox').innerHTML = tilesHtml(m.totals);
-    top.querySelector('.bl-gtabbox').innerHTML = groupTabsHtml(m.all, UI);
+    if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-conbox"></div>${searchHtml(UI)}<div class="bl-filtbox"></div><div class="bl-stripbox"></div>`;
+    top.querySelector('.bl-conbox').innerHTML = conHtml(m.totals);
+    top.querySelector('.bl-filtbox').innerHTML = filtersHtml(m.all, UI);
     top.querySelector('.bl-stripbox').innerHTML = strip(UI.sort, PANEL_COLS);
     el.querySelector('.bl-list').innerHTML = listHtml(m.types, UI);
   };
@@ -241,8 +327,9 @@ export function createList(kind) {
     if (t.closest('th[data-sort-scope^="auto:"]')) { clearTimeout(procTimer); procTimer = setTimeout(placeProc, 0); return; }
     const band = t.closest('[data-bl-band]');
     if (band) { const k = band.dataset.blBand; if (UI.shut.has(k)) UI.shut.delete(k); else UI.shut.add(k); paint(); return; }
-    const gt = t.closest('[data-bl-group]');
-    if (gt) { UI.group = gt.dataset.blGroup; paint(); return; }
+    const fb = t.closest('[data-bl-f]');
+    if (fb) { UI[fb.dataset.blF] = fb.dataset.v; paint(); return; }
+    if (t.closest('[data-bl-fold]')) { UI.filters = UI.filters === false; paint(); return; }
     const v = t.closest('[data-bl-view]');
     if (v) { UI.view = v.dataset.blView; paint(); return; }
     const act = t.closest('[data-act]');
@@ -324,7 +411,8 @@ export function createList(kind) {
       for (const [ev, fn] of [['click', click], ['change', change], ['input', input], ['keydown', key]]) el.removeEventListener(ev, fn);
       unbindRows?.(); clearTimeout(procTimer); el = null;
     },
-    captureVisit() { return { q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view }; },
-    restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
+    captureVisit() { return { q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view, filters: UI.filters }; },
+    restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
   };
 }
+      injectCss();
