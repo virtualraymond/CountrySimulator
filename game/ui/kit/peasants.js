@@ -93,7 +93,7 @@ export function methodCostHtml(c, goodNameOf = (g) => g) {
 }
 
 /** rampNote() -> the switch-cost sentence for the method card note and the Switch dialog. */
-export const rampNote = 'A switch is free and takes effect at once. Then no change for 8 weeks.';
+export const rampNote = 'A switch is free and takes effect at once.';
 
 /**
  * poolGaugeHtml(row, { name }) -> the State tile's half-circle gauge (UI rework s.9): peasants still on the land over the plot's places

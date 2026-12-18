@@ -108,10 +108,8 @@ export const COMMANDS = {
 
   // Priority 4 (screens bible s.5 "change method (state-owned buildings, or where the law allows)"; PM-DESIGN s.3):
   //   set_method { nation, args: { building, method } }. Allowed for any building in the nation's own states (Raymond
-  //   17 Dec 2026, Victoria 3: the player sets every building's methods). Who pays: the treasury for a state-owned building
-  //   or under a Planned economy; otherwise the owners' pool pays the bill from its cash (no cash: 'owners_no_funds'). The method must
-  //   be the building type's, open to the nation (techs). Switching is a project (the treasury buys the equipment bill, then
-  //   a learning ramp: output 50% rising to 100%; DEPEASANTING s.8); the same building cannot change again for METHOD_LOCK_WEEKS weeks.
+  //   17 Dec 2026, Victoria 3: the player sets every building's methods). The method must be the building type's, open to the
+  //   nation (techs). A switch is free and instant, with no change lock for the player (Raymond 17 Dec 2026).
   //   An accepted switch marks the building (bd.playerMethod, present only once set): its owners never switch it again on their
   //   own (Raymond 17 Dec 2026, as in Victoria 3); the player still can.
   set_method(ctx, cmd) {
@@ -131,7 +129,7 @@ export const COMMANDS = {
     if (canonical(tables, bd.method) === target) return reject(ctx, cmd, 'same_method');
     const lock = mixLock(world, tables, n, target, bd.state);   // a technique or step not known yet, a group below the step a gate names, a water wheel without a river
     if (lock) return reject(ctx, cmd, lock.code === 'gate' ? 'gate_locked' : lock.code === 'river' ? 'no_river' : 'method_locked');
-    if (bd.methodWeek != null && world.week - bd.methodWeek < METHOD_LOCK_WEEKS) return reject(ctx, cmd, 'changed_recently');
+    // no change lock for the player (Raymond 17 Dec 2026): METHOD_LOCK_WEEKS binds the owners' own switches only (investment.switchCandidates)
     // Raymond 17 Dec 2026: a switch is free and instant (no equipment bill, no wait, no learning ramp); the owners keep it (V3)
     if (investment.liveRetools(world).has(b)) return reject(ctx, cmd, 'retooling');   // an older save's switch still under way
     bd.playerMethod = true;

@@ -218,7 +218,7 @@ function methodCards(env, b) {
   const row = t.buildings?.rows[t.buildings.index.get(bd.type)];
   const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
   const planned = w.nations.econ?.[n] === ECON.PLANNED;
-  const lockLeft = bd.methodWeek != null ? Math.max(0, METHOD_LOCK_WEEKS - (w.week - bd.methodWeek)) : 0;
+  const lockLeft = 0;   // the player may switch any time; the 8-week lock binds AI owners only (Raymond 17 Dec 2026)
   // a switch ordered and waiting for its equipment: the building runs its old method until the bill is all delivered
   const sw = switchesOf(w).get(b) ?? null, toParts = sw ? partsOf(t, sw.to) : null;
   if (toParts) for (const g of groups) for (const c of g.cards) c.switchTo = !c.current && (g.group === 'technique' ? toParts.technique : toParts[g.group] ?? null) === c.id;

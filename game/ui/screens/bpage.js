@@ -472,7 +472,7 @@ export function createPage() {
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
       body: `<p>${icon('gear-run')}The ${esc(bname)} changes method at once, at no cost.</p>`
-        + `<p>${icon('coin')}Expected change at today's prices: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks. Its owners keep the method you set from then on.</p>`,
+        + `<p>${icon('coin')}Expected change at today's prices: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('lock')}Its owners keep the method you set.</p>`,
       actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
   };
 

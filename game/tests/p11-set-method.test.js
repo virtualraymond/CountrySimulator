@@ -16,7 +16,7 @@ import { rampFactor } from '../core/production.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 
-test('set_method: free and instant (Raymond 17 Dec 2026): the method changes at once with no bill, no site and no ramp, owners without cash included; then the lock', async () => {
+test('set_method: free and instant (Raymond 17 Dec 2026): the method changes at once with no bill, no site and no ramp, owners without cash included; no lock for the player', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'pm', startYear: 1836 });
   const w = sim.world, M = tables.methods;
@@ -42,14 +42,11 @@ test('set_method: free and instant (Raymond 17 Dec 2026): the method changes at 
   assert.ok(!liveRetools(w).has(b) && !w.sites.slice(sites0).some((x) => x.retool?.b === b), 'no retool site');
   assert.ok(!bd.ramp && rampFactor(bd, w.week) === 1, 'no learning ramp: full output at once');
   assert.equal(bd.playerMethod, true, 'its owners keep the player\'s method');
-  // the lock: switching back before METHOD_LOCK_WEEKS is refused, after it goes through at once
+  // no lock for the player (17 Dec 2026): switching straight back goes through the next week
   send({ method: before });
   runWeek(sim);
-  assert.equal(bd.method, alt, 'changed recently');
-  for (let k = 1; k < METHOD_LOCK_WEEKS; k++) runWeek(sim);
-  send({ method: before });
-  runWeek(sim);
-  assert.equal(bd.method, before, 'after the lock the switch goes through at once');
+  assert.equal(bd.method, before, 'the player may switch back at once');
+  assert.ok(METHOD_LOCK_WEEKS === 8, 'the lock still exists for AI owners');
 });
 
 test('method cards: current lit, locked needs, replaced workers, switch button only where allowed', async () => {
