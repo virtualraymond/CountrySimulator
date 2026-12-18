@@ -45,7 +45,7 @@ export const FACTOR_WORDS = {
   highest_rate: 'highest rate', score: 'case for it', bar: 'bar to act',
   spend_week: 'spending a week', war_cost: 'cost of the war', cost_fail: 'cost of letting banks fail', cost_bailout: 'cost of a bail-out',
   hole: 'hole in the banks', weeks_low: 'weeks short of food', food_fill: 'food supplied', ban_weeks: 'weeks banned', premium_past_default: 'past-default premium',
-  conf: 'bank confidence', profit_trend: 'profit trend', coming_share: 'share already being built', open_sites: 'sites open', site_limit: 'site limit', shortage_cut: 'shortage cut',
+  conf: 'bank confidence', profit_trend: 'profit trend', coming_share: 'share already being built', open_sites: 'sites open', site_limit: 'site limit', low_employment: 'levels under 80% employed', shortage_cut: 'shortage cut',
 };
 function factorText(f, v) {
   if (f === 'kind') return v === 'protect' ? 'it was a tariff' : v === 'subsidise' ? 'it was a subsidy' : `it was a ${String(v).replace(/_/g, ' ')}`;

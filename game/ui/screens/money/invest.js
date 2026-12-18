@@ -66,6 +66,7 @@ export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return is below what investors need', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
+  low_employment: 'its levels here are under 80% employed and stopped hiring: they fill before new ones are built',
   site_limit: 'as many sites open as construction allows (1 + 5% of construction points a week): more construction levels let more start',
 });
 
@@ -114,6 +115,7 @@ const HOLD_FIX = {
   limit: ['No room (land, deposits or harbour)', (m) => [openBtn('map', { overlay: 'resources' }, `${icon('map', { size: 14 })}See deposits on the map`, 'where room is left', 'adv-go')]],
   no_imports: ['Nothing to replace (buyers here order no more than the state makes)', (m) => [openBtn('trade', { tab: 'goods' }, `${icon('trade', { size: 14 })}See imports`, 'what we buy abroad', 'adv-go')]],
   state_return: ['Pays elsewhere, not where room is', (m) => []],
+  low_employment: ['Levels stand empty (under 80% employed)', (m) => [openBtn('building', {}, `${icon('building', { size: 14 })}See buildings`, 'margin, inputs and staff of each building', 'adv-go'), openBtn('workforce', {}, `${icon('worker', { size: 14 })}See workforce`, 'who is idle and where', 'adv-go')]],
   mothballed: ['Idle levels reopen first', (m) => [openBtn('building', {}, `${icon('building', { size: 14 })}See buildings`, 'idle levels', 'adv-go')]],
 };
 

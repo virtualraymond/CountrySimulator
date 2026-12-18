@@ -44,6 +44,7 @@ export const INVEST = Object.freeze({
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
   FILL_FLOOR: 0.2,          // build years / max(0.2, lowest material fill)
+  LOW_EMPLOYMENT: 0.8,      // Victoria 3 00_ai.txt PRODUCTION_BUILDING_LOW_EMPLOYMENT_THRESHOLD: no new levels of a type under 80% employed in the state unless it hired last week
   POOL_MONTH: 0.15,         // owners commit at most 15% of their cash a month
   TOPUP_COVER: 10,          // owners top up an overrun when their cash > 10 x the shortfall
   STUCK_WEEKS: 52,          // 12 stalled months -> the bank forecloses on a site with a loan owed (never abandoned)
@@ -779,6 +780,31 @@ function staffRoom(ctx, s, r, staffSP, peasants) {
 }
 
 /**
+ * employNow(ctx, nT, n) -> (s, t) => { share, hired } | null: Victoria 3's low-employment rule (Raymond, 18 Dec 2026). share =
+ * staff ÷ full staff over the open levels of type t in state s (every line, upkeep staff too); hired = any of those buildings
+ * hired this or last week (labour/market.js match, hiredWk). null with no open staffed levels or no labour model.
+ */
+function employNow(ctx, nT, n) {
+  const { world, tables } = ctx;
+  if (!world.labour || !world.households?.employed) return () => null;
+  const LP = labourParams(tables), nS = world.dims.nStates;
+  const E = new Float64Array(nS * nT), F = new Float64Array(nS * nT), H = new Uint8Array(nS * nT);
+  for (const bd of world.buildings) {
+    if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
+    const t = tables.buildings?.index?.get(bd.type);
+    if (t === undefined) continue;
+    const K = openCap(bd), lines = linesOf(tables, LP, bd), i = bd.state * nT + t;
+    for (let l = 0; l < lines.length; l++) {   // lines with no profession hire nobody (as staffRoom)
+      if (!(lines[l].p >= 0)) continue;
+      F[i] += lines[l].perCap * K; E[i] += Array.isArray(bd.emp) ? bd.emp[l] ?? 0 : 0;
+    }
+    // no staff record yet: the building has not had its first labour week and will hire (labour/market.js ensureStaff)
+    if (!Array.isArray(bd.emp) || (bd.hiredWk ?? -9) >= world.week - 1) H[i] = 1;
+  }
+  return (s, t) => { const i = s * nT + t; return F[i] > 0 ? { share: E[i] / F[i], hired: H[i] === 1 } : null; };
+}
+
+/**
  * candidates(ctx, n) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
  * return - hurdle, best first, dense order on ties. Owner rule 1 (16 Dec 2026): exp is the TYPE's across nation n (the
  * per-unit ring of its states weighted by their OPEN capacity: mothballed levels out of K, owner answer to the
@@ -833,6 +859,7 @@ export function candidates(ctx, n) {
   }
   for (let t = 0; t < nT; t++) if (natCap[t] > 0) for (let i = 0; i < R; i++) natRing[t * R + i] /= natCap[t];
   const { liveST, staffSP, peasants } = sitesNow(ctx, nT, n);
+  const employ = employNow(ctx, nT, n);
   const used = limitUse(ctx);
   const out = [];
   for (let s = 0; s < nS; s++) {
@@ -903,7 +930,7 @@ export function candidates(ctx, n) {
         }
       }
       out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, T, coming, trend, hurdle: need }, scale,
-        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, enclose } });
+        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, enclose, employ: employ(s, t) } });
     }
   }
   out.sort((a, b) => b.perUnit.ret - a.perUnit.ret); // best expected return per pound first (one hurdle per nation); stable: dense ties
@@ -987,7 +1014,8 @@ function noteHold(ctx, n, c, why) {
  * 'state_return' (the state's own return is below the hurdle: where to build, M6 (a); replaces the sells gate
  * 'unsold'; where the state has open levels of the type its own ring, and since the owner answer to investment N1 (b)
  * of 16 Dec 2026 also for a NEW line: its own estimate there, today's full-run margin, place.own; was rule 2 alone),
- * 'mothballed' (the state still has mothballed levels of the type: they reopen first, M5).
+ * 'mothballed' (the state still has mothballed levels of the type: they reopen first, M5), 'low_employment' (its levels there
+ * are under 80% employed and none hired last week: Victoria 3's rule, Raymond 18 Dec 2026).
  * Shared by private investment (plan), the AI's state building projects (ai/works.js; owner decision (c): the same rules)
  * and the start re-check of queued AI state works (queuedCheck, M8).
  */
@@ -997,6 +1025,7 @@ export function placeHold(c) {
   if (pl?.room !== undefined && !(pl.room >= minSizeOf(c))) return 'limit';
   if (pl?.own && (pl.own.ring || pl.newLine) && !(pl.own.ret >= u.hurdle)) return 'state_return';   // N1 (b): new lines too
   if (pl?.moth) return 'mothballed';
+  if (pl?.employ && pl.employ.share < INVEST.LOW_EMPLOYMENT && !pl.employ.hired) return 'low_employment';   // Victoria 3, Raymond 18 Dec 2026
   return null;
 }
 

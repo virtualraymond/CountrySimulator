@@ -47,6 +47,7 @@ test('plan: a nation at the site limit starts no production site; under it, it d
   const { w: w2, ctx: ctx2 } = setup();
   const lim = inv.siteLimit(ctx2, n), s = w2.states.nation.indexOf(n);
   for (let i = 0; i < Math.ceil(lim.limit); i++) w2.sites.push(fake(s, 'wagonyard'));
+  for (const b of w2.buildings) b.hiredWk = w2.week;   // every building hiring: the site limit is the only gate (not V3's low-employment rule)
   const before = w2.sites.length;
   inv.plan(ctx2);
   assert.equal(newPrivate(w2, n, before).length, 0);

@@ -248,6 +248,7 @@ export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return not above the hurdle', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
+  low_employment: 'its levels here are under 80% employed and stopped hiring',
 });
 
 /**

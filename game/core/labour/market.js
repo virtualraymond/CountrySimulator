@@ -456,6 +456,9 @@ export function decisionMargin(world, tables, bd, lines, sig, sE, sNeed) {
  * Staff move ADJ of the gap a week, at most +HIRE_CAP of the current staff plus HIRE_FIXED of full staff, at least -FIRE_CAP of the
  * current staff. No severance or hiring cost. Hiring still fills only vacancies from the workers actually available (match).
  */
+/** Victoria 3's BUILDING_MINIMUM_HIRING_ADJUSTMENT_FRACTION: hires under this share of full staff do not count as hiring. */
+export const HIRED_MIN = 0.001;
+
 export const STAFF = { TAU_LO: 0, TAU_HI: 0.25, ADJ: 0.25, HIRE_CAP: 0.05, HIRE_FIXED: 0.005, FIRE_CAP: 0.03 };
 
 /** staffTarget(m, full) -> target staff of a line of full staff `full` at expected margin m (0 below TAU_LO, full from TAU_HI). */
@@ -840,6 +843,15 @@ export function match(ctx) {
     if (LP.sv >= 0) D[LP.sv] += e.svGot[s];
     allocate(L, LP, s, D, avail, jl, un);
     for (let p = 0; p < nP; p++) e.J[o + p] = LP.WP[p] ? Math.max(0, jl[p]) : 0;
+  }
+  // Victoria 3 (00_ai.txt PRODUCTION_BUILDING_LOW_EMPLOYMENT_THRESHOLD "unless those buildings hired last week"): the week a
+  // building last hired at least V3's minimum adjustment (0.1% of its full staff); investors read it (investment.js placeHold)
+  for (let b = 0; b < B.length; b++) {
+    const got = e.got[b], full = e.full[b];
+    if (!got || !full) continue;
+    let g = 0, f = 0;
+    for (let l = 0; l < got.length; l++) { g += got[l]; f += full[l] ?? 0; }
+    if (f > 0 && g >= HIRED_MIN * f) B[b].hiredWk = world.week;
   }
   // hire-rate adaptation (s.5.6)
   for (let b = 0; b < B.length; b++) {
