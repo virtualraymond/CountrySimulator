@@ -120,7 +120,7 @@ export function worksQueue(sim, me) {
     ahead2[side] += site.cpLast ?? 0;
   }
   return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE, spend,
-    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
+    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites };
 }
 
 /** pace(site, weeks) -> weeks left at this week's construction points (cpLast), never under the build time still to run; null when none came. */

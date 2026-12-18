@@ -23,7 +23,7 @@ import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
-import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
+import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice, sectorBid } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -1106,7 +1106,8 @@ export function plan(ctx) {
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
   for (let n = 0; n < nN; n++) {
-    const priv = HOOKS.privateInvest(world, n) !== 0;        // P5-politics: no private starts (Planned economy)
+    // P5-politics: no private starts (Planned economy); inv.banPrivate: debug toggle, no private starts in any nation
+    const priv = HOOKS.privateInvest(world, n) !== 0 && !inv.banPrivate;
     const moth = hasMoth(world, n);
     if (!priv && !moth) continue;
     const cands = candidates(ctx, n);
@@ -1500,7 +1501,10 @@ function setWant(ctx, site) {
 
 /**
  * postSiteBuys(ctx, book, s, g): clearing 2.iv(c). For every live site in state s wanting g: buyer HOLDER.SITE,
- * CLS.SITE, qty = want[g] capped by (cash + undrawn credit) / price, bid = price (x 1.2 priority).
+ * CLS.SITE, qty = want[g] capped by (cash + undrawn credit) / price, bid = the higher of the price and what the nation's
+ * construction sector bids for g (its value added, construction.sectorBid), x 1.2 priority. At the price ceiling goods go to
+ * the highest bid first: a site bidding only the price came after every building and got almost nothing, so the queue hung
+ * (Raymond, 17 Dec 2026: sites bid what the sector bids, and share with it). The site still pays the clearing price.
  * The part of the order not covered by cash is drawn on the credit line first (no money, no purchase).
  */
 export function postSiteBuys(ctx, book, s, g) {
@@ -1510,6 +1514,7 @@ export function postSiteBuys(ctx, book, s, g) {
   const id = tables.goods.rows[g].id;
   const price = world.markets.price[s * world.dims.nGoods + g];
   if (!(price > 0)) return;
+  const bid = Math.max(price, sectorBid(world, s, g));
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
     if (site.state !== s || !isLive(site)) continue;
@@ -1521,7 +1526,7 @@ export function postSiteBuys(ctx, book, s, g) {
     const short = qty * price - site.cash;
     if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
     const q = Math.min(qty, Math.max(0, site.cash) / price);
-    book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
+    book.addBuyAt(HOLDER.SITE, i, q, bid * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
 }
 

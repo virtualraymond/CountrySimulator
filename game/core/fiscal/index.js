@@ -334,6 +334,12 @@ export const COMMANDS = {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     stateBuild.ensureState(ctx.world).worksPaused[n] = cmd.args?.paused ? 1 : 0;
   },
+  /** set_private_ban { on }: debug toggle. While on, private investors start no new construction in any nation
+   *  (investment.js plan); sites already under way finish. */
+  set_private_ban(ctx, cmd) {
+    if (!ctx.world.invest) return;
+    ctx.world.invest.banPrivate = cmd.args?.on ? 1 : 0;
+  },
   /** set_works_autopause { on }: pause government construction automatically when the treasury reaches 0 (statebuild.autoPause). */
   set_works_autopause(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

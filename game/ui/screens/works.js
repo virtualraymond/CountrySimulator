@@ -156,6 +156,7 @@ export function worksHtml(ctx, q, view = {}) {
       ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
       <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Each level of a project starts running as soon as it is built. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
+      ${banHtml(q, view)}
       ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
 }
 
@@ -169,7 +170,16 @@ function pauseHtml(q, view) {
       ${paused ? `<span class="wk-warn">${icon('pause', { size: 13 })}Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}.</span>` : ''}</div>`;
 }
 
+/** banHtml(q, view) -> debug toggle: ban private construction in every nation (set_private_ban); sites under way finish. */
+function banHtml(q, view) {
+  const on = view.pend?.privateBan ?? !!q.privateBan;
+  return `<div class="wk-pause wk-dbg${on ? ' on' : ''}"><label title="Debug: private investors start no new construction in any nation while this is on. Sites already under way finish.">`
+    + `<input type="checkbox" data-pban${on ? ' checked' : ''}> Debug: ban private construction (all nations)</label>`
+    + `${on ? `<span class="wk-warn">${icon('warning', { size: 13 })}Private construction is banned${view.pend && 'privateBan' in view.pend ? ' (from next week)' : ''}.</span>` : ''}</div>`;
+}
+
 const CSS = `
+.wk-dbg { margin-bottom: 6px; border-style: dashed }
 .wk-cost { grid-area: c; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); font-size: 12px }
 .wk-cost b { color: var(--gold-hi) }
 .wk-who { margin-left: auto; font-style: normal; padding: 0 6px; border-radius: 8px; font-size: 11px; border: 1px solid var(--line) }
@@ -271,6 +281,13 @@ export function mount(target, context) {
   root.addEventListener('change', change);
 }
 function change(e) {
+  const ban = e.target.closest?.('[data-pban]');
+  if (ban) {
+    view.pend = { ...view.pend, privateBan: ban.checked };
+    ctx.send({ kind: 'set_private_ban', args: { on: ban.checked } });
+    paint();
+    return;
+  }
   const cb = e.target.closest?.('[data-wauto]');
   if (!cb) return;
   view.pend = { ...view.pend, autoPause: cb.checked };
