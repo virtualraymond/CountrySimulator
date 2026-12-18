@@ -33,14 +33,14 @@ test('the list renders worst first, one row per state, with no buttons but the o
   assert.match(list, /▲10/); assert.match(list, /▼10/);
 });
 
-test('trend shows only from 3 points; the tab badge equals the header N (share >= 5%)', () => {
+test('trend shows only from 3 points; the tab badge equals the header N (every state listed: famine or under 80% fed)', () => {
   const small = [T('s_a', 'Aldia', 9, { fed: 0.52, fedThen: 0.5 }), T('s_b', 'Bravia', 5, { share: 0.04, fedThen: 0.6 })];
   assert.doesNotMatch(listOf(pop.famineTabHtml(small, model)), /▲|▼/);
   const html = pop.populationScreenHtml(model, { tab: 'famine', triage: small });
-  assert.equal(tabN(html), 1);
-  assert.match(html, /<b class="num">1 state<\/b>/);
+  assert.equal(tabN(html), 2);   // both listed states count (layout check 17 Dec: "0 in famine" beside a 74%-fed state read as a bug)
+  assert.match(html, /<b class="num">2<\/b>/); assert.match(html, /1 of them in famine/);
   const all = pop.populationScreenHtml(model, { tab: 'famine', triage });
-  assert.equal(tabN(all), 3); assert.match(all, /<b class="num">3 states<\/b>/);
+  assert.equal(tabN(all), triage.length); assert.match(all, new RegExp(`<b class="num">${triage.length}</b>`));
   assert.match(all, /Hungry<\/span><b class="num">[^<]* people/); assert.match(all, /title="[^"]*unit of Grain per week|title="[^"]*units of Grain per week/);
 });
 
@@ -48,7 +48,7 @@ test('detail of the default state: cause, breakdown, notes, one card per lever, 
   const bravia = { ...triage[0], got: 28, plot: 3, out: 9, priceX: 1.8, notes: ['the freight levels needed are already being built'] };
   const html = pop.famineTabHtml([bravia], model, null, null);
   const d = detailOf(html);
-  assert.match(d, /Bravia: 60% fed, 30k hungry/); assert.match(d, /up 10 points in 4 weeks/);
+  assert.match(d, /Bravia: 60% fed, 30k hungry/); assert.match(d, /Up 10 points in 4 weeks/);
   assert.match(d, /Why they go hungry/); assert.match(d, /9 Grain a week leaves for Tenia/);
   assert.match(d, /Need a week<\/dt><dd class="num">40 Grain/); assert.match(d, /Got<\/dt><dd class="num">28 Grain/); assert.match(d, /Short<\/dt><dd class="num">12 Grain/);
   assert.match(d, /Own plot food<\/dt><dd class="num">3(?:\.0)? Grain/); assert.match(d, /Shipped out<\/dt><dd class="num">9(?:\.0)? Grain/); assert.match(d, /Price × base<\/dt><dd class="num">1.8×/);

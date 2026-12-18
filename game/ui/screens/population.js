@@ -273,10 +273,11 @@ const causeOf = (x) => FAMINE_CAUSE[x.code] ?? [x.cause ?? 'Unknown', 'neutral',
 /** trendOf(x) -> fed now minus fed four weeks ago, or null. */
 export const trendOf = (x) => (Number.isFinite(x.fedThen) && Number.isFinite(x.fed) ? x.fed - x.fedThen : null);
 
-/** Famine states: those whose people-in-famine share is 5% or more. ONE definition for the tab badge and the header. */
+/** Hungry states: the states the tab lists (the triage: famine flagged on 5%+ of people, or under 80% fed). ONE definition for
+ *  the tab badge and the header tile (layout check 17 Dec: "In famine: 0 states" beside a listed state at 74% fed read as a bug). */
 export const FAMINE_SHARE_MIN = 0.05;
-export const famineCount = (triage, model) => (Array.isArray(triage) ? triage.filter((x) => x.share >= FAMINE_SHARE_MIN).length
-  : (model?.rows ?? []).filter((r) => (r.famine?.share ?? 0) >= FAMINE_SHARE_MIN).length);
+export const famineCount = (triage, model) => (Array.isArray(triage) ? triage.length
+  : (model?.rows ?? []).filter((r) => (r.famine?.share ?? 0) >= FAMINE_SHARE_MIN || r.fed < 0.8).length);
 
 /** causeTip(x) -> the V3-style titled breakdown of the cause with its numbers (plain text for a title). */
 export function causeTip(x) {
@@ -294,7 +295,7 @@ const sortedTriage = (triage) => [...triage].sort((a, b) => (b.hungry || 0) - (a
 export function famineHeader(triage) {
   const nFam = famineCount(triage), hungry = triage.reduce((a, x) => a + (x.hungry || 0), 0), short = triage.reduce((a, x) => a + (x.short || 0), 0), good = triage[0]?.goodName ?? 'Grain';
   const tile = (ic, tone, label, v, title) => `<div class="fam-tile tn ${tone}" title="${esc(title)}">${icon(ic)}<span class="fam-tl">${esc(label)}</span><b class="num">${v}</b></div>`;
-  return `<div class="fam-tiles">${tile('warning', 'tn-neg', 'In famine', `${nFam} state${nFam === 1 ? '' : 's'}`, 'states where 5% or more of the people are in famine')
+  return `<div class="fam-tiles">${tile('warning', 'tn-neg', 'Hungry states', `${nFam}`, `states under 80% fed or with people in famine; ${triage.filter((x) => x.share >= FAMINE_SHARE_MIN).length} of them in famine (8 weeks or more under 80% fed)`)
     + tile('people', 'tn-neg', 'Hungry', `${esc(kHeads(hungry))} people`, 'people who get less food than they need, in every listed state')
     + tile('basket', 'tn-warn', 'Short', `${esc(qtyText(short))} ${esc(good)} a week`, `${good} a week the hungry still need, over all listed states: units of ${good} per week, the unit the markets and orders use`)}</div>`;
 }
@@ -330,7 +331,7 @@ function famineCards(x, tables) {
 /** famineDetail(x, tables) -> the right panel for one state: title, why, breakdown, options. */
 function famineDetail(x, tables) {
   const d = trendOf(x), good = x.goodName ?? 'Grain', q = (v) => (Number.isFinite(v) ? `${esc(qtyText(v))} ${esc(good)}` : '—');
-  const pts = d == null ? '' : Math.abs(d) < 0.005 ? ', no change in 4 weeks' : `, ${d > 0 ? 'up' : 'down'} ${Math.round(Math.abs(d) * 100)} points in 4 weeks`;
+  const pts = d == null ? '' : Math.abs(d) < 0.03 ? 'About the same as 4 weeks ago' : `${d > 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(d) * 100)} points in 4 weeks`;
   const kv = (l, v) => `<div><dt>${l}</dt><dd class="num">${v}</dd></div>`;
   const info = (x.notes ?? []).filter((n) => !LOCKED.test(n)).map((n) => `<p class="pp-note">${icon('info', { size: 12 })}${esc(n)}</p>`).join('');
   return `<div class="fam-detail"><h3 class="fam-title">${esc(x.name)}: ${esc(pct(x.fed))} fed, ${esc(kHeads(x.hungry))} hungry<small>${esc(pts)}</small></h3>`
