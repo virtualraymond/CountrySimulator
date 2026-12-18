@@ -36,6 +36,7 @@ const WEEKS_YEAR = 52;
  * gets the larger of MINT.PER_STATE for each state it owns and outputYear ÷ MINT.GDP_DIVISOR (at most MINT.GDP_CAP):
  * 500 a state is the floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). The mint casts
  * it as new gold coin (currency.mintMetal: vault gold +, flows.metalMade +), so the money and bullion checks hold.
+ * flows.mintWeek[n] records the week's minting for the budget screens (reset with the other flows each week).
  */
 export const MINT = Object.freeze({ PER_STATE: 500, GDP_DIVISOR: 1000, GDP_CAP: 200000 });
 
@@ -50,10 +51,11 @@ export function mintWeekly(ctx) {
   const w = ctx.world;
   if (!w.fin?.on || !w.continent?.bullion) return;
   const nat = w.states.nation, nN = w.dims.nNations, k = new Float64Array(nN);
+  if (!w.flows.mintWeek || w.flows.mintWeek.length !== nN) w.flows.mintWeek = new Float64Array(nN);
   for (let s = 0; s < nat.length; s++) if (nat[s] >= 0 && nat[s] < nN) k[nat[s]]++;
   for (let n = 0; n < nN; n++) {
     const v = mintingWeek(w, n, k[n]);
-    if (v > 0) mintMetal(ctx, n, METAL.GOLD, v * w.nations.par[n], HOLDER.TREASURY, n);
+    if (v > 0) { mintMetal(ctx, n, METAL.GOLD, v * w.nations.par[n], HOLDER.TREASURY, n); w.flows.mintWeek[n] += v; }
   }
 }
 

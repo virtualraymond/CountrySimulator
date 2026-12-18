@@ -141,14 +141,14 @@ export function avg4(ser, week, now) {
   return s / 4;
 }
 
-export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
+export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0 }) {
   if (tTax == null || tSpend == null) return '';
-  const week1 = tTax - tSpend;
+  const week1 = tTax + tMint - tSpend;   // minting is income (this week's, steady week to week)
   // night 3: land and profit tax come at the month end, so a single week swings: week 26 read "Surplus £6.42 a week"
   // and week 25 "Deficit £0.93". The headline is the last 4 weeks' mean (one month end), this week beside it.
   const taxSer = m.get(`series:taxWeek:${m.me}`), spSer = m.get(`series:spendWeek:${m.me}`);
   const wk = m.week ?? m.snap?.week, t4 = avg4(taxSer, wk, tTax), s4 = avg4(spSer, wk, tSpend);
-  const avg = t4 != null && s4 != null, bal = avg ? t4 - s4 : week1;
+  const avg = t4 != null && s4 != null, bal = avg ? t4 + tMint - s4 : week1;
   const thisWeek = avg && Math.abs(week1 - bal) > 0.005 ? ` (4-week average; this week ${week1 >= 0 ? '+' : '−'}${fmtMoney(Math.abs(week1))})` : '';   // plain text: adviceHtml escapes the title
   const taxCh = changes(taxSer, TAX_SLOTS), spCh = changes(spSer, LINES);
   const why = [];
@@ -170,7 +170,7 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend }) {
   if (bal < 0) {
     tone = cb.k === 'low' ? 'neg' : 'warn';
     title = `Deficit of ${fmtMoney(-bal)} a week${thisWeek}`;
-    meaning = `You spend more than taxes bring in. ${cb.weeks == null ? '' : cb.weeks < 0 ? 'The treasury is already overdrawn: every week adds to what it owes.' : `The treasury covers ${spanText(cb.weeks)} of spending${cb.k === 'low' ? `, below the ${Math.round(cb.lo)}-week band: act soon` : ''}.`}`;
+    meaning = `You spend more than taxes and minting bring in. ${cb.weeks == null ? '' : cb.weeks < 0 ? 'The treasury is already overdrawn: every week adds to what it owes.' : `The treasury covers ${spanText(cb.weeks)} of spending${cb.k === 'low' ? `, below the ${Math.round(cb.lo)}-week band: act soon` : ''}.`}`;
     const on = m.row('taxOn', m.me, 5), open = m.row('taxOpen', m.me, 5);
     // night 3: a tax whose technology is not known cannot be switched on: not offered as the fix
     const offTaxes = on ? TAX_SLOTS.slice(0, 5).filter(([k], t) => !on[t] && k !== 'income' && k !== 'duty' && (!open || open[t])) : [];
@@ -341,9 +341,9 @@ export function compositionItems(list, arr) {
 }
 
 /** budgetTreemapsHtml(taxes, spend) -> UI rework s.10: where the money comes from and where it goes, as two composition treemaps. */
-export function budgetTreemapsHtml(taxes, spend) {
+export function budgetTreemapsHtml(taxes, spend, mint = 0) {
   const tm = (items, title) => treemap(items, { w: 220, h: 150, top: 5, fmt: fmtMoney, title });
-  return `<div class="grid">${cardHtml('Revenue by tax', 'tax', tm(compositionItems(TAX_SLOTS, taxes), 'Taxes this week'))}${cardHtml('Spending by line', 'coin', tm(compositionItems(LINES, spend), 'Spending this week'))}</div>`;
+  return `<div class="grid">${cardHtml('Revenue by tax', 'tax', tm([...compositionItems(TAX_SLOTS, taxes), ...(mint > 0 ? [{ label: 'Minting', icon: 'coin', value: mint }] : [])], 'Income this week'))}${cardHtml('Spending by line', 'coin', tm(compositionItems(LINES, spend), 'Spending this week'))}</div>`;
 }
 
 export function html(m) {
@@ -354,12 +354,13 @@ export function html(m) {
   const taxes = m.row('taxWeek', me, TAX_SLOTS.length);
   const spend = m.row('spendWeek', me, LINES.length);
   const sum = (r) => (r ? r.reduce((s, x) => s + x, 0) : null);
-  const tTax = sum(taxes), tSpend = sum(spend);
+  const tMint = m.v('mintWeek') ?? 0;   // minting this week: income beside the taxes
+  const tTax = sum(taxes), tSpend = sum(spend), tIn = tTax == null ? null : tTax + tMint;
 
   // --- treasury card
   let balHtml = notYet();
   if (tTax != null && tSpend != null) {
-    const bal = tTax - tSpend;
+    const bal = tIn - tSpend;
     const k = bal > 0 ? 'pos' : bal < 0 ? 'neg' : 'neutral';
     balHtml = value(bal, 'money', { explain: `balance:${nid}`, tone: k, arrow: bal > 0 ? '▲' : bal < 0 ? '▼' : '±', word: bal > 0 ? 'surplus' : bal < 0 ? 'deficit' : 'even' });
   }
@@ -368,7 +369,7 @@ export function html(m) {
   const bandTip = `The cash band is ${CASH_BAND.LO}-${CASH_BAND.HI} weeks of spending${fac.f !== 1 ? ` x ${fac.f}${fac.from ? ` for ${fac.from}` : ''}` : ''}. "If nothing changes" carries a year's average revenue less this week's spending forward 5 years: no growth, no new bonds.`;
   const top = cardHtml('Treasury', 'treasury', `<div title="${esc(bandTip)}">` + kvHtml([
     ['treasury', 'Cash in the treasury', `${value(treasury, 'money', { explain: `cashband:${nid}` })} ${ok(before) && ok(treasury) ? delta(treasury, before, { upIsGood: true }) : ''}`],
-    ['coin', 'This week: taxes in − spending out', balHtml],
+    ['coin', 'This week: taxes and minting in − spending out', balHtml],
     ['timer', 'Cash band', `${cashBandHtml(cb)}`],
     ['trend', 'If nothing changes', outlookHtml(tSpend != null && ok(m.v('revenueYear')) ? outlook(treasury, m.v('revenueYear') / 52 - tSpend, m.week, m.date?.year) : null)],
   ]) + (() => { const s = avg4(m.get(`series:spendWeek:${me}`), m.week, tSpend) ?? tSpend ?? NaN; return cashChartHtml(ser, cb.lo * s, cb.hi * s); })() + '</div>');
@@ -400,7 +401,10 @@ export function html(m) {
     week: arr ? value(arr[i], 'money', { explain: explainOf(k) }) : notYet() } }));
   const cols = [{ key: 'what', sort: true, label: 'Kind' }, { key: 'week', sort: true, label: 'This week', num: true, icon: 'coin' }];
   const taxRows = rowsOf(TAX_SLOTS, taxes, (k) => (k === 'tariffs' ? null : `taxrate:${nid}:${k}`));
-  if (taxes) taxRows.push({ key: 'total', cls: 'total', cells: { what: `${icon('coin')}<b>Total taxes</b>`, week: value(tTax, 'money') } });
+  if (taxes) {
+    taxRows.push({ key: 'mint', cells: { what: `${icon('coin')}Minting`, week: value(tMint, 'money', { explain: `mint:${nid}` }) } });
+    taxRows.push({ key: 'total', cls: 'total', cells: { what: `${icon('coin')}<b>Total income</b>`, week: value(tIn, 'money') } });
+  }
   const spendRows = rowsOf(LINES, spend, (k) => `spend:${nid}:${k}`);
   if (spend) spendRows.push({ key: 'total', cls: 'total', cells: { what: `${icon('coin')}<b>Total spending</b>`, week: value(tSpend, 'money') } });
 
@@ -410,12 +414,12 @@ export function html(m) {
     <p>Government sites buy their construction points and materials each week at that week's prices, paid from the treasury week by week. There is no budget to set: pause it in the Construction queue.</p>
     ${funding.queue.map(q => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({state:q.state,type:q.type,plan:true}))}">${esc(m.tables.buildings.rows.find(b => b.id===q.type)?.name ?? q.type)} · ${esc(m.tables.states.rows.find(s => s.id===q.state)?.name ?? q.state)} × ${q.size}</button>`).join(' ')}`) : '';
 
-  return budgetAdvice(m, { tTax, tSpend, cb, taxes, spend })
+  return budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint })
     + `<div class="grid stack">${taxControlsHtml(m, taxes)}${spendControlsHtml(m, spend)}${stampHtml(m)}</div>`
     + worksPlan
     + `<div class="grid">${top}${cardHtml('Works programme', 'shovel-rail', worksBody)}</div>`
-    + budgetTreemapsHtml(taxes, spend)
-    + `<details data-ui="budgetTables"${m.ui.budgetTables ? ' open' : ''}><summary>${icon('menu')}Every tax and budget line this week</summary><div class="grid">${cardHtml('Taxes', 'tax', table({ sortId: 'bud-tax', cols, rows: taxRows, empty: 'No taxes' }))}${cardHtml('Spending', 'coin', table({ sortId: 'bud-spend', cols, rows: spendRows, empty: 'No spending' }))}</div></details>`;
+    + budgetTreemapsHtml(taxes, spend, tMint)
+    + `<details data-ui="budgetTables"${m.ui.budgetTables ? ' open' : ''}><summary>${icon('menu')}Every tax and budget line this week</summary><div class="grid">${cardHtml('Taxes and minting', 'tax', table({ sortId: 'bud-tax', cols, rows: taxRows, empty: 'No taxes' }))}${cardHtml('Spending', 'coin', table({ sortId: 'bud-spend', cols, rows: spendRows, empty: 'No spending' }))}</div></details>`;
 }
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);

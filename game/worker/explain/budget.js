@@ -2,7 +2,8 @@
 // with the treasury desk's cash band (P7 s.4.1). Read-only: numbers from world.flows.taxWeek / spendWeek, world.fiscal
 // and exported helpers (fiscal effNation / capOf / avgU / liveCrews, ai spendS / dialsOf / cashBand / bandState).
 //
-//   balance:<n>            taxes in − spending out this week (exact ledger by tax slot and budget line)
+//   balance:<n>            taxes and minting in − spending out this week (exact ledger by tax slot, minting and budget line)
+//   mint:<n>               this week's minting: the larger of 500 a state and output a year ÷ 1,000 (V3 rule)
 //   cashband:<n>           the treasury against the cash band 13-26 weeks of spending × the archetype factor
 //   taxrate:<n>:<tax>      tax paid this week (head, land, duty, profit, income) with its rate and collection
 //   spend:<n>:<line>       spending on one budget line this week with its slider level and need
@@ -16,6 +17,7 @@ import { liveCrews } from '../../core/fiscal/works.js';
 import { spendS } from '../../core/ai/treasury.js';
 import { dialsOf } from '../../core/ai/personality.js';
 import { cashBand, bandState, BAND_IDS } from '../../core/ai/score.js';
+import { MINT } from '../../core/fiscal/index.js';
 
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
 export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
@@ -38,7 +40,7 @@ function slotOf(list, x, what) {
   return i;
 }
 
-/** balance:n -> Σ taxWeek − Σ spendWeek this week (the Budget screen's "taxes in − spending out"). */
+/** balance:n -> Σ taxWeek + mintWeek − Σ spendWeek this week (the Budget screen's "taxes in − spending out"). */
 function balance(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needFiscal(w);
@@ -49,6 +51,8 @@ function balance(env, args, id) {
     if (x !== 0) parts.push(line(`tax_${SLOT_IDS[k]}`, TAX_LABEL[SLOT_IDS[k]], k === N_TAX ? 'trade' : 'tax', x,
       k < N_TAX ? { link: `taxrate:${nid(t, n)}:${SLOT_IDS[k]}` } : {}));
   }
+  const mint = w.flows.mintWeek?.[n] ?? 0;
+  if (mint !== 0) { v += mint; parts.push(line('mint', 'Minting', 'coin', mint, { link: `mint:${nid(t, n)}` })); }
   for (let l = 0; l < N_LINE; l++) {
     const x = sw[n * N_LINE + l]; v -= x;
     if (x !== 0) parts.push(line(`spend_${LINE_IDS[l]}`, LINE_LABEL[LINE_IDS[l]], LINE_ICON[LINE_IDS[l]], -x, { link: `spend:${nid(t, n)}:${LINE_IDS[l]}` }));
@@ -161,4 +165,25 @@ function works(env, args, id) {
     hint: 'Paid at month ends from 20-year bonds; construction workers are hired from the unemployed.', links: [`jobless:${nid(t, n)}`, `balance:${nid(t, n)}`] };
 }
 
-export const EXPLAIN = { balance, cashband, taxrate, spend, works };
+/** mint:n -> this week's minting (flows.mintWeek): the larger of MINT.PER_STATE a state and output a year ÷ MINT.GDP_DIVISOR
+ *  (at most MINT.GDP_CAP), cast as new gold coin into the treasury (core/fiscal/index.js mintWeekly). */
+function mint(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needFiscal(w);
+  let states = 0;
+  for (let s = 0; s < w.states.nation.length; s++) if (w.states.nation[s] === n) states++;
+  const floor = states * MINT.PER_STATE, out = Math.max(0, w.nations.outputYear?.[n] ?? 0);
+  const share = Math.min(MINT.GDP_CAP, out / MINT.GDP_DIVISOR), v = w.flows.mintWeek?.[n] ?? 0;
+  const useShare = share > floor;
+  const lines = [line(useShare ? 'share' : 'floor', useShare ? 'Output a year ÷ 1,000 (larger than the floor)' : `${states} states × £${MINT.PER_STATE}`, useShare ? 'gdp' : 'state', v)];
+  const extra = [
+    info('floor', `Floor: ${states} states × £${MINT.PER_STATE} a week`, 'state', floor, { unit: 'money' }),
+    info('share', `Output share: £${Math.round(out).toLocaleString('en-GB')} a year ÷ ${MINT.GDP_DIVISOR.toLocaleString('en-GB')}${share >= MINT.GDP_CAP ? ' (capped)' : ''}`, 'gdp', share, { unit: 'money', link: `gdp:${nid(t, n)}` }),
+  ];
+  return { id, title: `Minting this week: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'coin', unit: 'money', value: v, sum: true,
+    lines: [...lines, ...extra], extraInfo: extra.length,
+    hint: 'New gold coin cast each week: whichever is larger, the floor per state or the output share. It grows with the economy.',
+    links: [`balance:${nid(t, n)}`] };
+}
+
+export const EXPLAIN = { balance, cashband, taxrate, spend, works, mint };

@@ -75,6 +75,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   for (let k = 0; k < 6; k++) bal += A.taxWeek[n * 6 + k];
   const nL = A.spendWeek.length / A.treasury.length;
   for (let k = 0; k < nL; k++) bal -= A.spendWeek[n * nL + k];
+  bal += A.mintWeek?.[n] ?? 0;   // minting is income on the balance
   assert.ok(Math.abs(v(`balance:${N[n]}`) - bal) < 1e-9);
   assert.equal(v(`cashband:${N[n]}`), A.treasury[n]);
   // mood: the nine approval parts + the clamp = approval

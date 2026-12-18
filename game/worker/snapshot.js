@@ -501,6 +501,7 @@ function reserved(arrays, sim) {
   // P5
   const F = w.flows;
   put(arrays, 'taxWeek', copy(F.taxWeek)); put(arrays, 'spendWeek', copy(F.spendWeek));
+  put(arrays, 'mintWeek', copy(F.mintWeek));   // minting this week (core/fiscal mintWeekly)
   put(arrays, 'works', w.fiscal?.works ? Uint8Array.from(w.fiscal.works) : undefined);
   // Budget controls: which taxes are on, their rates (n x 5, TAX_IDS order), spending levels (n x 11, LINE_IDS order),
   // the level cap by law and the forced-budget flag (n)
