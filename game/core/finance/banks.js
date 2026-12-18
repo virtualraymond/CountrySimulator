@@ -196,6 +196,8 @@ export const crisisShare = (panicDeposits, totalDeposits) => (totalDeposits > 0 
 // ---------------------------------------------------------------- world state
 
 const WEEKS_PER_MONTH = 52 / 12;       // test-model monthly rates spread over weeks (contract preamble)
+/** This week's open interbank record per lender|borrower|currency|rate (not saved: a load starts a fresh week's map). */
+const INTERBANK_OPEN = new WeakMap();
 const INTERBANK_WEEKS = 52;            // interbank shortfall loans run a year (PROVISIONAL, contract s.11)
 const EPS = 1e-9;
 const NO_WEEK = -1000000;
@@ -454,10 +456,26 @@ export function newLoan(ctx, spec) {
     }
   }
   const rate = spec.rate ?? loanRate(bankRateOf(world, m), B.conf[m], foreign);
+  if (kind === 'interbank') {
+    // One record per lender, borrower, currency, rate and week: a vault with no metal made every payment abroad a new
+    // loan (Cascoren from week ~163 of the 1836 start: 4,000 a week, 250,000 by week 230, and full-book scans in
+    // loanById slowed a week from 60 to 280 ms). Interest and instalments are linear in principal, so adding to the
+    // week's record books the same money (17 Dec 2026).
+    let wk = INTERBANK_OPEN.get(C);
+    if (!wk || wk.week !== world.week) INTERBANK_OPEN.set(C, wk = { week: world.week, map: new Map() });
+    const key = m + '|' + bId + '|' + cur + '|' + rate, open = wk.map.get(key);
+    if (open && open.start === world.week) {   // records never leave credit.loans
+      open.principal += principal;
+      B.foreign[m] += principal * k;
+      B.foreign[bId] -= principal * fx(world, cur, bId);
+      return open;
+    }
+  }
   const rec = { id: C.nextId++, bank: m, kind, bType, bId, cur, principal: 0, arrears: 0, rate, weekly: 0,
     start: world.week, missedMonths: 0, foreign };
   C.loans.push(rec);
   if (kind === 'interbank') {
+    INTERBANK_OPEN.get(C).map.set(m + '|' + bId + '|' + cur + '|' + rate, rec);
     rec.principal = principal;
     B.foreign[m] += principal * k;
     B.foreign[bId] -= principal * fx(world, cur, bId);
