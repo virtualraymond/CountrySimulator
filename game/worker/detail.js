@@ -12,6 +12,7 @@ import { DETAIL_KINDS } from './protocol.js';
 import { explain, PREVIEWS } from './explain/index.js';
 import { overlay } from './overlays.js';
 import { whyTrail } from './why.js';
+import { problems } from './why-problems.js';
 import { switchesOf } from './snapshot.js';
 import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
@@ -960,6 +961,7 @@ export function answerDetail(env, { what, id, args } = {}) {
   switch (what) {
     case 'explain': return plain(explain(env, id));
     case 'why': return plain(whyTrail(env, id ?? args?.ref));
+    case 'problems': return plain(problems(env));
     case 'series': return args?.yearLean != null ? env.hist.yearLean(args.yearLean, (env.sim.tables.professions?.rows?.length ?? 0) * (env.sim.tables.interest_groups?.rows?.length ?? 0)) : args?.yearFarm != null ? env.hist.yearFarm(args.yearFarm) : args?.yearVerdict != null ? env.hist.yearVerdict(args.yearVerdict) : args?.yearVoice != null ? env.hist.yearVoice(args.yearVoice) : plain(env.hist.series(args ?? {}));
     case 'overlay': return plain(overlay(env, id, args ?? {}));
     case 'building': return building(env, id);

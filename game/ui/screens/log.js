@@ -11,6 +11,7 @@ import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
 import { table } from '../kit/table.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
+import { walksBack } from '../../worker/why-kinds.js';
 
 export const id = 'log';
 
@@ -38,7 +39,7 @@ export function logRows(reasons = [], alerts = [], { filter = 'all', mineOnly = 
       if (mineOnly && !(n === me || (meId != null && n === meId))) continue;
       if (r.kind === 'ai' && n === 'unclaimed') continue;   // night 3: the unorganised land's treasury bands are not decisions (as the Gazette)
       const t = reasonText(r, { name });
-      rows.push({ week: r.week, kind: r.kind, act: r.act, icon: t.icon, text: t.text, tone: t.tone, ref: r.i != null ? `reason:${r.week}:${r.i}` : null, src: 'reason', order: r.week * 1e5 + (r.i ?? 0) });
+      rows.push({ week: r.week, kind: r.kind, act: r.act, icon: t.icon, text: t.text, tone: t.tone, ref: r.i != null && walksBack(r) ? `reason:${r.week}:${r.i}` : null, src: 'reason', order: r.week * 1e5 + (r.i ?? 0) });
     }
   }
   if (filter === 'all' || filter === 'alerts') {

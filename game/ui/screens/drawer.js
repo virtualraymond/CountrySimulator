@@ -19,6 +19,7 @@ import { fmtOf, ok, clean } from '../kit/fmt.js';
 import { alertInfo, names } from './alerts.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { FACTOR_WORDS } from './gazette.js';
+import { bestActHtml } from '../kit/acts.js';
 
 export const id = 'drawer';
 export const MAX_CRUMB = 8;
@@ -35,7 +36,7 @@ export function crumbPush(crumb, item) {
 /** crumbBack(crumb) -> crumb without its top (the last one stays). */
 export const crumbBack = (crumb) => (crumb.length > 1 ? crumb.slice(0, -1) : crumb);
 
-const STOP = {
+export const STOP = {
   event: ['scroll', 'Stopped at an event'],
   decision: ['scales', 'Stopped at a decision'],
   law: ['laws', 'Stopped at a law'],
@@ -43,17 +44,18 @@ const STOP = {
   depth: ['info', 'Stopped after five links'],
 };
 
-const valText = (v, unit) => (unit === 'word' || v == null || !ok(v) ? '' : fmtOf(unit)(v));
+export const LEAF_STOP = ['info', 'Nothing lies behind this record'];
+export const valText = (v, unit) => (unit === 'word' || v == null || !ok(v) ? '' : fmtOf(unit)(v));
 const UNIT_ICON = { money: 'coin', weeks: 'timer' };
 
-/** trailRows(trail) -> { links (newest first, ≤ 5), also, stop: { icon, text } } ready to draw. */
+/** trailRows(trail) -> { links (newest first, ≤ 5), also, stop: { icon, text }, because, acts (worker levers), leaf } ready to draw. */
 export function trailRows(trail) {
   const row = (l) => ({ week: l.week ?? null, icon: l.icon ?? 'info', label: l.label ?? '', text: valText(l.value, l.unit), unit: l.unit, ref: l.ref ?? null });
   // night 3: the worker sends the chain effect-first (whyTrail keeps its start on top); keep that order, newest first after it
   const [head, ...rest] = trail?.links ?? [];
   const links = (head ? [head, ...rest.slice().sort((a, b) => (b.week ?? 0) - (a.week ?? 0))] : []).slice(0, MAX_TRAIL).map(row);
   const [ic, text] = STOP[trail?.stop] ?? ['info', 'Stopped'];
-  return { links, also: (trail?.also ?? []).map(row), stop: { icon: ic, text }, because: trail?.because ?? [] };
+  return { links, also: (trail?.also ?? []).map(row), stop: { icon: ic, text }, because: trail?.because ?? [], acts: (trail?.acts ?? []).filter((a) => a?.kind), leaf: trail?.leaf === true };
 }
 
 const go = (target, html, title = null) => `<button type="button" class="dw-go" data-go="${esc(target)}"${title ? ` title="${esc(title)}"` : ''}>${html}</button>`;
@@ -109,7 +111,7 @@ export const factorWord = (f) => FACTOR_WORDS[f] ?? String(f).replace(/_/g, ' ')
 export const factorNum = (v) => (!ok(v) ? '' : Math.abs(v) >= 100 ? String(Math.round(v)) : Math.abs(v) >= 1 ? v.toFixed(1) : v === 0 ? '0' : v.toFixed(3)).replace('-', '\u2212');
 
 /** trailHtml(trail, ref) -> drawer body for a Why? trail (pure). */
-export function trailHtml(trail, ref = '') {
+export function trailHtml(trail, ref = '', tables = null) {
   const t = trailRows(trail);
   const row = (l) => {
     const uIc = UNIT_ICON[l.unit];
@@ -122,7 +124,10 @@ export function trailHtml(trail, ref = '') {
   // night 3: a decision's named factors (its record's `because`), so the trail says what it was taken on
   if (t.because.length) out.push(`<div class="dw-also"><div class="dw-sub">${icon('scales')}Taken on</div><ul class="dw-trail">${t.because.map((b) => `<li><span class="dw-lab">${icon('info')}<span>${esc(factorWord(b.factor))}</span><b class="num">${b.value == null ? '' : esc(factorNum(b.value))}</b><small></small></span></li>`).join('')}</ul></div>`);
   if (t.also.length) out.push(`<div class="dw-also"><div class="dw-sub">${icon('info')}Also (20% or more of the change)</div><ul class="dw-trail">${t.also.map(row).join('')}</ul></div>`);
-  out.push(`<p class="dw-stop">${icon(t.stop.icon)}${esc(t.stop.text)}</p>`);
+  const stop = t.leaf && t.links.length <= 1 ? { icon: LEAF_STOP[0], text: LEAF_STOP[1] } : t.stop;
+  out.push(`<p class="dw-stop">${icon(stop.icon)}${esc(stop.text)}</p>`);
+  // the worker's own orders for this trail (levers, same shape as the famine card's); decorate() in why.js adds nothing that these already draw
+  if (t.acts.length) out.push(`<div class="why-acts entry" data-trail-acts>${t.acts.map((a, i) => bestActHtml(tables, a, { main: i === 0 })).join('')}</div>`);
   return clean(out.join(''));
 }
 
@@ -242,7 +247,7 @@ async function load({ quiet = false } = {}) {
       if (my !== seq) return;
       const head = trail?.links?.find((l) => l.alert) ?? trail?.links?.[0];
       if (head?.label) titles.set(top, head.label);
-      body = trailHtml(trail, ref);
+      body = trailHtml(trail, ref, ctxRef.tables);
     } else {
       const entry = await ctxRef.detail('explain', top);
       if (my !== seq) return;

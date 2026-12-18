@@ -1,7 +1,8 @@
 // Why? trail (P9 U1; specs/P9-screens.md s.7). Read-only on the world; walks the worker history (rings and the
 // reason ring) from an effect back to its cause.
 //
-//   whyTrail(env, ref) -> { links: [{ week, icon, label, value, unit, ref }], also: [...], stop }
+//   whyTrail(env, ref) -> { links: [{ week, icon, label, value, unit, ref }], also: [...], stop, because?, acts, leaf? }
+//     acts: levers (worker/famine.js shape) for the deepest cause, only for states of the player's nation; leaf: a record with nothing behind it
 //     ref: alert index in history (number or 'alert:<i>'), 'explain:<id>', or 'reason:<week>:<i>'
 //     newest first, at most 5 links; stop = 'event' | 'decision' | 'law' | 'start' | 'depth'
 //   registerWatch(id, fn): later phases add contributors: fn(env, start) -> { links, also, stop } | null
@@ -9,16 +10,19 @@
 
 import { LINE_LABEL } from './explain/budget.js';
 import { N_TAX_SLOTS, LINE_IDS, N_LINE } from '../core/fiscal/consts.js';
-import { recipeOf } from '../core/production.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
 import { targetParts, breadFlags, nationUnrest } from '../core/politics/unrest.js';
 import { stateN } from '../core/pop/state.js';
+import * as people from '../core/people.js';
 import { BANK, profitSurprise, normalCapital, lendBook } from '../core/finance/banks.js';
 import { HOOKS } from '../core/hooks.js';
+import { listServices } from '../core/state.js';
+import { isDecisionRec, walksBack, buildingIdOf } from './why-kinds.js';
+import { walkPrice, walkService, walkBuilding, runLink, causeStep, dearestStaple, finishActs, setActs, recLink, reasonsOf, worksLever, lawsLever } from './why-walks.js';
 
 const MAX_LINKS = 5;
 const ALSO_SHARE = 0.2;          // other contributors listed when >= 20% of the effect
-const PRICE_WEEKS = 4, MONEY_WEEKS = 13;
+const MONEY_WEEKS = 13;
 
 const WATCH = new Map();
 
@@ -29,83 +33,16 @@ export function registerWatch(kind, fn) {
 }
 
 /** Decisions end the walk (s.7). */
-const DECISION = new Set(['invest.build', 'invest.hold', 'trade.route', 'trade.blocked', 'crisis.card']);
-export function isDecision(rec) {
-  if (!rec) return false;
-  if (rec.kind === 'central' || rec.kind === 'bond' || rec.kind === 'ai' || rec.kind === 'law' || rec.kind === 'politics') return true;
-  return DECISION.has(`${rec.kind}.${rec.act}`);
-}
+export const isDecision = isDecisionRec;
 
 const nationIdx = (t, x) => (typeof x === 'number' ? x : t.nations.index.get(x) ?? -1);
 const stateIdx = (t, x) => (typeof x === 'number' ? x : t.states.index.get(x) ?? -1);
 const goodIdx = (t, x) => (typeof x === 'number' ? x : t.goods.index.get(x) ?? -1);
 
-function recLink(rec, icon, label) {
-  return { week: rec.week, icon, label, value: rec.amount ?? null, unit: 'qty', ref: rec.i != null ? `reason:${rec.week}:${rec.i}` : null };
-}
-
-/** Reasons in the ring with their index in their week (for 'reason:<week>:<i>' refs). */
-function reasonsOf(env, q) {
-  const list = env.hist?.reasons({ limit: 200, ...q }) ?? [];
-  return list;
-}
-
 /** reasonByRef(env, week, i) -> the i-th record of that week (week order), or null. */
 function reasonByRef(env, week, i) {
   if (env.hist?.reasonAt) return env.hist.reasonAt(week, i);
   return (env.hist?.reasons({ from: week, limit: 200 }) ?? []).find((r) => r.week === week && r.i === i) ?? null;
-}
-
-/** walkPrice(env, s, g, depth) -> trail from a price change (4 weeks). */
-function walkPrice(env, s, g, depth, out) {
-  const { sim, hist } = env, w = sim.world, t = sim.tables, nG = w.dims.nGoods, i = s * nG + g;
-  const sId = t.states.rows[s].id, gId = t.goods.rows[g].id;
-  out.links.push({ week: w.week, icon: `g-${gId}`, label: `${gId} price in ${sId}`, value: w.markets.price[i], unit: 'money', ref: `explain:price:${sId}:${gId}` });
-  if (depth >= MAX_LINKS) { out.stop = 'depth'; return; }
-  // night 3 (bible s.16 "← grain at the ceiling, 68% filled"): a price held at the ceiling says so, with the share of
-  // orders filled; a steady shortage there has no change to walk back to (the trail read "Less shipped in 0.00")
-  const atCeil = w.markets.band?.[i] > 0;
-  if (atCeil) out.links.push({ week: w.week, icon: 'warning', label: `At the ceiling: ${Math.round((w.markets.fill?.[i] ?? 0) * 100)}% of orders filled`, value: w.markets.fill?.[i] ?? null, unit: 'pct', ref: `explain:ration:${sId}:${gId}` });
-  const ser = (field) => hist?.series({ field, index: i, weeks: PRICE_WEEKS + 1 })?.values[0] ?? [];
-  const d = ser('demand'), su = ser('supply'), sin = ser('shippedIn');
-  if (d.length < 2 || su.length < 2) { out.stop = 'start'; return; }
-  const ln = (a, b) => (a > 0 && b > 0 ? Math.log(b / a) : 0);
-  const dDem = ln(d[0], d.at(-1)), dSup = -ln(su[0], su.at(-1));
-  const tot = Math.abs(dDem) + Math.abs(dSup);
-  if (!(tot > 0)) { out.stop = 'start'; return; }
-  const parts = [{ key: 'demand', share: dDem / tot }, { key: 'supply', share: dSup / tot }].sort((a, b) => Math.abs(b.share) - Math.abs(a.share));
-  for (const p of parts.slice(1)) if (Math.abs(p.share) >= ALSO_SHARE) out.also.push({ week: w.week, icon: p.key, label: `${p.key} (${Math.round(p.share * 100)}%)`, value: p.share, unit: 'pct', ref: null });
-  if (parts[0].key === 'demand') {
-    out.links.push({ week: w.week, icon: 'demand', label: 'Buyers wanted more', value: d.at(-1) - d[0], unit: 'qty', ref: `explain:price:${sId}:${gId}` });
-    out.stop = 'start'; return;
-  }
-  // supply side: made here (supply − shipped in) or shipped in
-  const madeNow = (su.at(-1) ?? 0) - (sin.at(-1) ?? 0), madeThen = (su[0] ?? 0) - (sin[0] ?? 0);
-  const dMade = madeNow - madeThen, dIn = (sin.at(-1) ?? 0) - (sin[0] ?? 0);
-  const from = w.week - PRICE_WEEKS;
-  if (atCeil && dMade + dIn > -0.005) { out.stop = 'start'; return; }      // supply did not fall: a steady shortage
-  // night 3: when output here rose (dMade >= 0) the fall in supply is all imports; it read "Less made here 0.14"
-  if (dIn < 0 && (Math.abs(dIn) >= Math.abs(dMade) || dMade >= 0)) {
-    const rec = reasonsOf(env, { kinds: ['trade'], from }).find((r) => ['stop', 'cut', 'blocked'].includes(r.act)
-      && r.target?.id === gId && (r.where?.to === sId));
-    if (rec) { out.links.push(recLink(rec, rec.act === 'blocked' ? 'barred-gate' : 'trade', `Imports ${rec.act}`)); out.stop = rec.act === 'blocked' ? 'decision' : 'event'; return; }
-    out.links.push({ week: w.week, icon: 'trade', label: 'Less shipped in', value: dIn, unit: 'qty', ref: null });
-    out.stop = 'start'; return;
-  }
-  // night 3: only a building that makes this good (a worn glass house is no cause of dear grain in Kelquinsund)
-  const makes = (b) => { try { return recipeOf(t, b).outputs.some((o) => o.item.kind === 'good' && o.item.idx === g); } catch { return false; } };
-  const recsPS = reasonsOf(env, { kinds: ['produce', 'decay'], from });
-  const bIdx = w.buildings.findIndex((b) => b.state === s && makes(b) && recsPS
-    .some((r) => r.actor?.id === b.id && (r.kind === 'decay' || r.act === 'cut' || r.act === 'short')));
-  if (bIdx < 0) { out.links.push({ week: w.week, icon: 'gear-short', label: dMade < 0 ? 'Less made here' : 'Supply fell', value: dMade < 0 ? dMade : (su.at(-1) ?? 0) - (su[0] ?? 0), unit: 'qty', ref: null }); out.stop = 'start'; return; }
-  const bd = w.buildings[bIdx];
-  const rec = reasonsOf(env, { kinds: ['produce', 'decay'], from }).find((r) => r.actor?.id === bd.id);
-  out.links.push(recLink(rec, rec.kind === 'decay' ? 'wrench' : 'gear-short', `${bd.id}: ${rec.kind === 'decay' ? 'worn' : rec.act}`));
-  if (out.links.length >= MAX_LINKS) { out.stop = 'depth'; return; }
-  const worst = rec.target?.id ?? null;
-  const wg = worst != null ? goodIdx(t, worst) : -1;
-  if (rec.act === 'short' && wg >= 0 && wg !== g) { walkPrice(env, s, wg, out.links.length, out); return; }
-  out.stop = 'event';
 }
 
 /** walkConf(env, n) -> trail from credit confidence (13 weeks). */
@@ -144,12 +81,7 @@ function walkConf(env, n, out) {
   out.links.push(recLink(bad, 'broken-bank', `Bankruptcy: ${bad.target?.id ?? '?'}`));
   const bIdx = w.buildings.findIndex((b) => b.id === bad.target?.id);
   if (bIdx < 0 || out.links.length >= MAX_LINKS) { out.stop = out.links.length >= MAX_LINKS ? 'depth' : 'event'; return; }
-  const bd = w.buildings[bIdx];
-  out.links.push({ week: w.week, icon: `b-${bd.type}`, label: `Profit of ${bd.id}`, value: bd.acct.profit, unit: 'money', ref: `explain:bprofit:${bd.id}` });
-  const main = Object.keys(bd.held ?? {})[0];
-  const g = main != null ? goodIdx(t, main) : -1;
-  if (g >= 0 && out.links.length < MAX_LINKS) walkPrice(env, bd.state, g, out.links.length, out);
-  else out.stop = 'event';
+  walkBuilding(env, w.buildings[bIdx], out);
 }
 
 function walkRecords(env, out, kinds, acts, icon, label, from) {
@@ -174,18 +106,10 @@ function walkFed(env, s, fed, out) {
   const { sim } = env, w = sim.world, t = sim.tables;
   if (s < 0 || !w.markets) return false;
   const sId = t.states.rows[s].id;
-  out.links.push({ week: w.week, icon: 'basket', label: `fed share in ${sId}`, value: fed, unit: 'pct', ref: `explain:fed:${sId}` });
-  const nG = w.dims.nGoods, base = w.markets.base;
-  let best = -1, bv = -Infinity;
-  for (let g = 0; g < nG; g++) {
-    if (t.goods.rows[g]?.category !== 'staple') continue;
-    const i = s * nG + g, dem = w.markets.demand?.[i];
-    if (dem != null && !(dem > 0)) continue;
-    const b = base?.[i] ?? t.goods.rows[g].basePrice ?? 1, v = w.markets.price[i] / (b > 0 ? b : 1);
-    if (v > bv) { bv = v; best = g; }
-  }
+  out.links.push({ week: w.week, icon: 'basket', label: `fed share in ${sId}`, value: fed ?? people.fedState(w, s, 1), unit: 'pct', ref: `explain:fed:${sId}` });
+  const best = dearestStaple(env, s);
   if (best < 0) return false;
-  walkPrice(env, s, best, 2, out);
+  walkPrice(env, s, best, out);
   return true;
 }
 
@@ -220,6 +144,18 @@ function walkUnrest(env, n, out, sFixed = -1) {
   if (terms.length) {
     out.links.push({ week: w.week, icon: terms[0][1], label: terms[0][0], value: terms[0][2], unit: 'qty', ref: `explain:unrest:${sId}` });
     for (const x of terms.slice(1)) if (sum > 0 && x[2] / sum >= ALSO_SHARE) out.also.push({ week: w.week, icon: x[1], label: x[0], value: x[2], unit: 'qty', ref: `explain:unrest:${sId}` });
+    out.stop = 'start';
+    // the top term goes on to its own cause: the dearest staple's price, the jobless there (and the works programme), the law
+    if (terms[0][0] === 'Bread dear') {
+      const g = dearestStaple(env, best);
+      if (g >= 0 && out.links.length < MAX_LINKS) walkPrice(env, best, g, out);
+    } else if (terms[0][0] === 'Unemployment' && out.links.length < MAX_LINKS) {
+      out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${sId}`, value: w.households?.jobless?.[best] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
+      setActs(out, () => [worksLever(env, best)]);
+    } else if (terms[0][0] === 'Real wages below what people expect') {
+      setActs(out, () => [lawsLever(env, best, 'Open Laws (what people earn)')]);
+    }
+    return true;
   }
   out.stop = 'start';
   return true;
@@ -325,7 +261,7 @@ function walkAlert(env, a, out) {
     default:
       if (a.state != null && a.good != null) {
         const s = stateIdx(t, a.state), g = goodIdx(t, a.good);
-        if (s >= 0 && g >= 0) return walkPrice(env, s, g, 1, out);
+        if (s >= 0 && g >= 0) return walkPrice(env, s, g, out);
       }
       // night 3: a nation-wide good alert (bread-dear: "in N of your states") walks the price in the nation's dearest state
       if (a.state == null && a.good != null && n >= 0 && w.markets) {
@@ -336,31 +272,74 @@ function walkAlert(env, a, out) {
           const b = base?.[s * nG + g] ?? base?.[g], v = w.markets.price[s * nG + g] / (b > 0 ? b : 1);
           if (v > bv) { bv = v; best = s; }
         }
-        if (best >= 0) return walkPrice(env, best, g, 1, out);
+        if (best >= 0) return walkPrice(env, best, g, out);
       }
   }
   out.stop = 'event';
 }
 
+const typeNameOf = (t, bd) => t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type;
+const stateNameOf = (t, s) => t.states.rows[s]?.name ?? t.states.rows[s]?.id;
+
 function walkExplain(env, id, out) {
   const { sim } = env, t = sim.tables;
   const [kind, ...args] = String(id).split(':');
   for (const fn of WATCH.get(kind) ?? []) { const r = fn(env, { kind, args, ref: `explain:${id}`, week: sim.world.week }); if (r) return Object.assign(out, r); }
-  if (kind === 'price' && args.length >= 2) return walkPrice(env, stateIdx(t, args[0]), goodIdx(t, args[1]), 0, out);
+  if (kind === 'price' && args.length >= 2) {
+    const s = stateIdx(t, args[0]), g = goodIdx(t, args[1]);
+    if (g < 0 || s < 0) return walkService(env, s, args[1], out, listServices(t).some((x) => x.id === args[1]));   // a service (haulage) or an unknown id: no maker walk
+    return walkPrice(env, s, g, out);
+  }
+  if (kind === 'bprofit') {
+    const bd = sim.world.buildings.find((b) => b.id === args.join(':'));
+    if (bd) return walkBuilding(env, bd, out);
+  }
   if (kind === 'conf' && sim.world.banks) return walkConf(env, nationIdx(t, args[0]), out);
   if (kind === 'fed' && args.length >= 1 && walkFed(env, stateIdx(t, args[0]), null, out)) return out;
   if (kind === 'unrest' && args.length >= 1 && t.nations.index?.has?.(args[0]) && walkUnrest(env, t.nations.index.get(args[0]), out)) return out;
   if (kind === 'buse') {
     const bd = sim.world.buildings.find((b) => b.id === args.join(':')) ?? sim.world.buildings[Number(args[0])];
     if (bd) {
-      out.links.push({ week: sim.world.week, icon: 'gauge', label: `Use of ${bd.id}`, value: bd.run, unit: 'pct', ref: `explain:buse:${bd.id}` });
-      const rec = reasonsOf(env, { kinds: ['produce'], acts: ['short'], from: sim.world.week - PRICE_WEEKS }).find((r) => r.actor?.id === bd.id);
-      const g = rec?.target?.id != null ? goodIdx(t, rec.target.id) : -1;
-      if (g >= 0) return walkPrice(env, bd.state, g, 1, out);
+      const thr = Math.min(1, Math.max(0, (bd.run ?? 0) * (bd.inFactor ?? 1)));
+      out.links.push({ week: sim.world.week, icon: 'gauge', label: `Use of ${typeNameOf(t, bd)} in ${stateNameOf(t, bd.state)}`, value: thr, unit: 'pct', ref: `explain:buse:${bd.id}` });
+      causeStep(env, bd, out);
+      return out;
     }
   }
   out.links.push({ week: sim.world.week, icon: 'info', label: id, value: null, unit: 'word', ref: `explain:${id}` });
   out.stop = 'start';
+}
+
+/**
+ * walkRecord(env, rec, out): go on from a reason record to its cause by its kind (worker/why-kinds.js walksBack says which can).
+ * A building -> its use and the price of what it was short of, else its profit; a ration or price record -> that price;
+ * a famine record -> the fed share; a bank record -> the nation's confidence. Anything that cannot be found is a leaf.
+ */
+function walkRecord(env, rec, out) {
+  const { sim } = env, w = sim.world, t = sim.tables;
+  const bid = buildingIdOf(rec);
+  if (bid != null) {
+    const bd = w.buildings.find((b) => b.id === bid);
+    if (!bd) { out.leaf = true; return; }
+    const g = rec.kind === 'produce' && rec.act === 'short' && rec.target?.type === 'good' ? goodIdx(t, rec.target.id) : -1;
+    if (g >= 0) { if (runLink(env, bd, out, null, false)) walkPrice(env, bd.state, g, out); }
+    else walkBuilding(env, bd, out);
+    return;
+  }
+  const s = rec.actor?.type === 'state' ? stateIdx(t, rec.actor.id) : -1;
+  if (rec.kind === 'ration' || rec.kind === 'price') {
+    if (s < 0) { out.leaf = true; return; }
+    if (rec.target?.type === 'good') walkPrice(env, s, goodIdx(t, rec.target.id), out);
+    else walkService(env, s, String(rec.target?.id ?? ''), out, true);
+    return;
+  }
+  if (rec.kind === 'pop') { if (s < 0 || !walkFed(env, s, null, out)) out.leaf = true; return; }
+  if (rec.kind === 'bank') {
+    const n = nationIdx(t, rec.actor?.id);
+    if (n >= 0 && n < t.nations.rows.length && w.banks) walkConf(env, n, out); else out.leaf = true;
+    return;
+  }
+  out.leaf = true;
 }
 
 /** whyTrail(env, ref) -> Why trail data (s.7). */
@@ -385,9 +364,12 @@ export function whyTrail(env, ref) {
     out.links.push(link);
     out.because = (rec.because ?? []).filter((b) => b && b.factor != null).slice(0, 6).map((b) => ({ factor: String(b.factor), value: typeof b.value === 'number' ? b.value : null }));
     out.stop = isDecision(rec) ? 'decision' : 'event';
+    if (!walksBack(rec)) out.leaf = true;
+    else if (!isDecision(rec)) walkRecord(env, rec, out);
   } else throw new Error(`why: ref "${text}" (use an alert index, explain:<id> or reason:<week>:<i>)`);
   // night 3: the start (the alert or quantity asked about) stays on top; an older alert sorted below its own causes
   { const [head, ...rest] = out.links.slice(0, MAX_LINKS); out.links = head ? [head, ...rest.sort((a, b) => (b.week ?? 0) - (a.week ?? 0))] : []; }
   if (out.links.length >= MAX_LINKS && out.stop === 'start') out.stop = 'depth';
+  finishActs(out);
   return out;
 }
