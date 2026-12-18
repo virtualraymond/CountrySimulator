@@ -425,6 +425,7 @@ test('construction: a site with cash and materials finishes in buildWeeks and op
   let wk = 0;
   for (; wk < 200 && !site.done; wk++) {
     site.gotWeek.iron = site.want.iron; site.got.iron += site.want.iron;
+    site.cpWk = site.crewWeeks / site.weeks;   // the nation's construction points reach it in full (no own crews)
     inv.progress(ctx);
   }
   assert.equal(site.done, true);
@@ -442,11 +443,13 @@ test('construction cannot finish without its materials (collapse B1); it finishe
   const site = world.sites[i];
   site.age = site.weeks - 1;
   site.workDone = site.crewWeeks * .989;
+  site.cpWk = site.crewWeeks / site.weeks;
   inv.progress(ctx);
   assert.equal(site.got.iron, 0);
   close(site.workDone, site.crewWeeks * .989);               // no more work than a week ahead of the (absent) materials
   assert.ok(!site.done && !site.abandoned);
   site.got.iron = site.mat.iron;
+  site.cpWk = site.crewWeeks / site.weeks;
   inv.progress(ctx);
   assert.ok(site.done && !site.abandoned);
 });

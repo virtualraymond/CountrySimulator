@@ -1535,23 +1535,28 @@ function sitePlan(world, tables, site) {
 }
 
 /**
- * postSiteServiceBuys(ctx, book, s, k): the clearing of the construction service in state s. Every live site of s posts a buy
- * of its week's construction points (CP) at the service price (x 1.2 for a priority site), as postSiteBuys does for goods;
- * what the site cannot buy (no sector in the state, or it sold out) its own crews do in progress.
+ * postSiteServiceBuys(ctx, book, states, k): the clearing of construction points (CP) for a nation (services.clearConstruction;
+ * states = its states, or one state number). Every live site in those states posts a buy of its week's CP at the service
+ * price (x 1.2 for a priority site), as postSiteBuys does for goods. What the pool cannot give it waits for a later week:
+ * sites have no crews of their own (Raymond, 17 Dec 2026: points are national and fill the queue top down).
+ * site.cpAsk = the CP it planned, site.cpPost = the CP it could pay for and posted.
  */
-export function postSiteServiceBuys(ctx, book, s, k) {
+export function postSiteServiceBuys(ctx, book, states, k) {
   const { world, tables } = ctx;
   const sites = world.sites;
   if (!sites?.length) return;
-  const price = world.services.price[s * (world.services.band.length / world.dims.nStates) + k];
+  const ss = Array.isArray(states) ? states : [states];
+  const price = world.services.price[ss[0] * (world.services.band.length / world.dims.nStates) + k];
   if (!(price > 0)) return;
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
-    if (site.state !== s || !isLive(site)) continue;
+    if (!ss.includes(site.state) || !isLive(site)) continue;
     const w = sitePlan(world, tables, site);
+    site.cpAsk = w; site.cpPost = 0;
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
     const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    site.cpPost = qty;
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;
     if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
@@ -1629,50 +1634,29 @@ export function progress(ctx) {
     }
     const remaining = Math.max(0, site.crewWeeks - site.workDone);
     const room = workRoom(site);
-    let crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining, room);
-    // Construction points bought from the sector this week count as work done; the site's own crews do the rest (the fallback).
+    // Construction points bought from the nation's sectors this week are the only work done (Raymond, 17 Dec 2026: no
+    // own crews; points are national and fill the queue top down, so a site past the pool's reach waits).
     const bought = Math.min(site.cpWk ?? 0, remaining, room);
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);
       site.cpSector = (site.cpSector ?? 0) + bought;
-      crewWk = Math.max(0, crewWk - bought);
     }
     site.cpLast = bought;
-    const want = crewWk * wage;
-    let wShare = 1;
-    if (want > EPS) {
-      if (site.cash < want) { if (stateFunded(ctx, site)) payShortfall(ctx, i, want - site.cash); else draw(ctx, i, want - site.cash); }
-      wShare = Math.min(1, Math.max(0, site.cash) / want);
-    }
-    const pShare = wShare;
-    const work = crewWk * pShare * siteFill(world, tables, s);   // crews hired through the labour market (P4-labour s.4.5)
-    if (work > 0) {
-      const ha = labourParams(tables).ha, dn = ha >= 0 ? donors(world, s, ha) : [];
-      if (dn.length) for (const [q, sh] of dn) payToGroup(world, HOLDER.SITE, i, s, q, work * wage * sh);
-      else payToGroup(world, HOLDER.SITE, i, s, 0, work * wage);
-      HOOKS.noteIncome(world, INCOME.LOWER, s, work * wage);   // crews: lower income band (P5-budget)
-      site.workDone = Math.min(site.crewWeeks, site.workDone + work);
-      site.cpOwn = (site.cpOwn ?? 0) + work;
-      for (const m of fallbackBill(tables)) {   // the own crews' timber, bricks and tools, bought from next week's clearing
-        const id = m.id, q = m.q * work;
-        if (!(id in site.mat)) { site.mat[id] = 0; site.got[id] = 0; site.want[id] = 0; site.gotWeek[id] = 0; }
-        site.mat[id] += q;
-        (site.fb ??= {})[id] = (site.fb[id] ?? 0) + q;
-      }
-    }
-    site.ownLast = work > 0 ? work : 0;
+    site.ownLast = 0;
     let arrived = false;
     for (const id of Object.keys(site.gotWeek)) { if (site.gotWeek[id] > EPS) arrived = true; site.gotWeek[id] = 0; }
-    // Stall: cash + credit cannot pay the week's crews.
-    const stalled = want > EPS && wShare < 1 - EPS;
+    // Stall: cash + credit cannot pay the week's construction points (a private site; the treasury always pays).
+    const stalled = (site.cpAsk ?? 0) > EPS && (site.cpPost ?? 0) < (site.cpAsk ?? 0) - EPS;
     if (stalled !== (site.stall === 1)) {
       site.stall = stalled ? 1 : 0;
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: stalled ? 'stall' : 'resume',
         target: { type: 'site', id: i }, amount: site.workDone / Math.max(EPS, site.crewWeeks) });
     }
-    // A partially funded week with real progress is not inactivity.
-    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !(bought > EPS) && !arrived;   // a retool waits on its goods
+    // A site that asked the pool for points and got none is waiting its turn in the queue, not stuck.
+    const queued = (site.cpPost ?? 0) > EPS;
+    site.cpAsk = 0; site.cpPost = 0;
+    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(bought > EPS) && !arrived && !queued;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;
     // 17 Dec 2026: a stalled site is never abandoned. With a loan owed the bank takes it over (firms.foreclose; a method
     // switch only pays its cash to the bank and keeps waiting); with none it waits. Once per stall: stuck restarts at 0.

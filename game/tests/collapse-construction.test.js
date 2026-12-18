@@ -33,7 +33,7 @@ const newSite = () => {
 test('a site with no materials advances at most one week of work, however long it waits', () => {
   const { world, ctx, site } = newSite();
   const shift = site.crewWeeks / site.weeks;
-  for (let w = 0; w < 5; w++) inv.progress(ctx);
+  for (let w = 0; w < 5; w++) { site.cpWk = shift; inv.progress(ctx); }   // the nation's points reach it in full every week
   close(site.workDone, shift);                              // matFrac 0: one week ahead, then it waits
   assert.equal(site.got.iron, 0);
   assert.ok(site.want.iron > 0 && site.want.iron <= 2 * site.mat.iron / site.weeks + 1e-9, 'the order stays about two weeks of materials');
@@ -44,9 +44,10 @@ test('work follows what arrived: half the materials allow half the work plus one
   const { ctx, site } = newSite();
   const shift = site.crewWeeks / site.weeks;
   site.got.iron = site.mat.iron / 2;
-  for (let w = 0; w < 200 && !site.done; w++) { inv.progress(ctx); if (site.workDone >= site.crewWeeks / 2 + shift - 1e-9) break; }
+  for (let w = 0; w < 200 && !site.done; w++) { site.cpWk = shift; inv.progress(ctx); if (site.workDone >= site.crewWeeks / 2 + shift - 1e-9) break; }
   close(site.workDone, site.crewWeeks / 2 + shift, 1e-6);
   const before = site.workDone;
+  site.cpWk = shift;
   inv.progress(ctx);
   close(site.workDone, before, 1e-6);                       // no more until more iron arrives
 });
@@ -57,6 +58,7 @@ test('a price at the ceiling no longer halves a site that has its materials', ()
   site.got.iron = site.mat.iron;
   world.markets.base = new Float64Array(world.markets.price.length).fill(10);
   world.markets.price[iron] = 17.5;
+  site.cpWk = shift;
   inv.progress(ctx);
   close(site.workDone, shift);
 });

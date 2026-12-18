@@ -28,6 +28,7 @@ function siteRow(tables, s, busy) {
   const stall = s.stalled || shorts.length;
   const status = stall
     ? `<span class="wk-stall" title="${esc(shorts.length ? 'Waiting for ' + shorts.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}stalled${shorts.length ? ': ' + esc(shorts.slice(0, 2).join(', ')) + (shorts.length > 2 ? '…' : '') : ''}</span>`
+    : s.waiting ? `<span class="wk-dim" title="Construction points are national and go to the queue from the top; this project gets them once those above it are served">${icon('timer', { size: 13 })}waiting for points</span>`
     : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
   return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
@@ -75,7 +76,7 @@ export function worksHtml(ctx, q, view = {}) {
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
     <section><h3>Government</h3>
       ${list([...gov.map(s => siteRow(tables, s, busy)), ...tools], 'No government projects.')}
-      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
+      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
       ${list(priv.map(s => siteRow(tables, s)), 'Investors are building nothing now.')}</section></div>`;
 }

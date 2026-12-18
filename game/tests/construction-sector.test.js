@@ -1,5 +1,5 @@
 // Construction sector (specs/CONSTRUCTION-SECTOR.md s.7): construction points (CP) are a state service made by the building
-// 'construction'; sites buy CP and do the rest with their own crews. Short direct checks on the Aurelith start.
+// 'construction'; CP are national (one book per nation) and the only work a site gets: sites have no crews of their own. Short direct checks on the Aurelith start.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -30,6 +30,7 @@ function withSite(tables, { ample = false } = {}) {
   const sim = createSim({ tables, tablesHash: hash, seed: 'cs' }), w = sim.world, n = w.states.nation[STATE];
   // one level unless ample (the start had one level a state until 17 Dec 2026 night; it is now sized to the first year's demand)
   { const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction'); if (b) { b.capacity = ample ? 12 : 1; b.built = b.capacity; } }
+  for (const x of w.buildings) if (x.type === 'construction' && x.state !== STATE && w.states.nation[x.state] === n) { x.capacity = 0; x.built = 0; }   // points are national: the nation's only sector is elelard's
   w.sites.length = 0;
   w.fiscal.worksPaused.fill(1);   // the AI's government sites would compete for the state's crews and CP: this test isolates one site
   const ctx = { world: w, tables, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
@@ -81,32 +82,75 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.ok(perCp < fall * 0.9 && perCp > fall * 0.8, `sector ${perCp.toFixed(2)} vs fallback ${fall.toFixed(2)} a CP`);
 });
 
-test('a site in a state with a sector buys CP and finishes; with no sector it finishes on its own crews, slower and dearer', () => {
+test('a site in a state with a sector buys CP and finishes; with no sector anywhere in the nation it waits (no work, no crew wages, no foreclosure)', () => {
   const A = withSite(FED, { ample: true });
   const a = finish(A.sim, A.site);
   assert.ok(A.site.done, 'finished');
   assert.ok(A.site.cpSector > 0.99 * A.site.crewWeeks, `bought its CP from the sector (${A.site.cpSector})`);
-  assert.ok((A.site.cpOwn ?? 0) < 0.01 * A.site.crewWeeks);
+  assert.ok((A.site.cpOwn ?? 0) === 0, 'sites have no crews of their own');
   assert.ok(a.prices.some((p) => p.svc < p.own), 'the sector sold under what its own crews cost');
+  // 17 Dec 2026 (Raymond): no own crews. Without a sector in the nation nothing builds; the site waits for one.
   const B = withSite(BARE);
-  // 17 Dec 2026: no stockpiles. The state's Hands are all in work (210 Hands, none jobless), so the fallback crews (113 Hands a week) are staffed
-  // 5-13% a week from the odd job-seeker and the peasants allowed on a site: measured 55 weeks to finish (it was inside 40 before), hence 120.
-  const b = finish(B.sim, B.site, 120);
-  assert.ok(B.site.done, 'finished on fallback crews');
+  const cash0 = B.site.cash, weeks = inv.INVEST.STUCK_WEEKS + 10;
+  finish(B.sim, B.site, weeks);
+  assert.ok(!B.site.done, 'not finished');
+  assert.equal(B.site.workDone, 0, 'no work done');
   assert.equal(B.site.cpSector ?? 0, 0);
-  assert.ok(Math.abs(B.site.cpOwn - B.site.crewWeeks) < 0.02 * B.site.crewWeeks, 'its own crews did all the work');
-  assert.ok(Object.keys(B.site.fb).length === 3 && B.site.fb.timber > 0, 'and bought their own timber, bricks and tools');
-  assert.ok(b.weeks > a.weeks, `slower without a sector (${b.weeks} vs ${a.weeks} weeks)`);
-  const ownAvg = b.prices.reduce((s, p) => s + p.own, 0) / b.prices.length;   // material prices swing week to week (instant price rule)
-  assert.ok(ownAvg >= 0.8 * b.prices[0].own, 'priced at its own crews');
+  assert.equal(B.site.cpOwn ?? 0, 0, 'no own crews');
+  assert.ok(B.site.cash >= cash0 - 1e-9 * Math.max(1, cash0), 'no crew wages were paid (the cash may only grow by owners\' top-ups)');
+  assert.ok(!B.site.foreclosed && !B.site.abandoned, 'waiting is not a reason to foreclose or abandon');
+  assert.ok(B.site.stuck < inv.INVEST.STUCK_WEEKS, 'a site queued for points is not counted stuck');
 });
 
-test('a short sector sells what it has; the site\'s own crews do the rest', () => {
-  const S = withSite(FED);
-  finish(S.sim, S.site, 80);   // 17 Dec 2026: every site wants three points a week now, so the one-level sector is shared thinner: about 51 weeks
-  assert.ok(S.site.done);
-  assert.ok(S.site.cpSector > 0 && S.site.cpOwn > 0, `both: ${S.site.cpSector.toFixed(1)} bought, ${S.site.cpOwn.toFixed(1)} own`);
-  assert.ok(Math.abs(S.site.cpSector + S.site.cpOwn - S.site.crewWeeks) < 0.02 * S.site.crewWeeks);
+/** a sector in a short state serves the nation's sites in queue order: runs weeks with every site's materials taken as delivered. */
+function weeksOf(sim, sites, n) {
+  const ledger = createLedger();
+  for (let k = 0; k < n; k++) {
+    for (const site of sites) if (!site.done) for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];
+    assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], [], `ledger holds in week ${k}`);
+  }
+}
+
+test('a short national sector serves sites in queue order, each at its full weekly rate; the later ones wait', () => {
+  const S = withSite(FED);                          // one level: about 1.6 CP a week, less than one site's weekly rate
+  const { w, ctx, sim } = S, n = w.states.nation[STATE];
+  const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
+  const j = inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
+  const first = S.site, second = w.sites[j];
+  second.weeks = 3;
+  assert.ok(first.crewWeeks / first.weeks > 2, 'a site wants more than the sector makes');
+  weeksOf(sim, [first, second], 8);
+  assert.ok(first.workDone > 0, 'the oldest site gets the points');
+  assert.equal(second.workDone, 0, 'the second waits');
+  assert.ok(second.stuck < inv.INVEST.STUCK_WEEKS && !second.abandoned && !second.foreclosed, 'waiting its turn is not being stuck');
+  // a priority site goes ahead of an older one
+  second.priority = true;
+  const before1 = first.workDone;
+  weeksOf(sim, [first, second], 4);
+  assert.ok(second.workDone > 0, 'the priority site now gets the points');
+  assert.ok(first.workDone - before1 < 1e-9, 'the older one waits');
+});
+
+test('a sector in one state of a nation supplies a site in another state of the same nation', () => {
+  const sim = createSim({ tables: FED, tablesHash: hash, seed: 'cs-nat' }), w = sim.world;
+  const n = w.states.nation[STATE];
+  const other = [...w.states.nation.keys()].find((s) => s !== STATE && w.states.nation[s] === n && !w.buildings.some((b) => b.state === s && b.type === 'construction'));
+  assert.ok(other >= 0, 'the nation has a state with no sector');
+  const sec = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
+  sec.capacity = 12; sec.built = 12;
+  w.sites.length = 0;
+  w.fiscal.worksPaused.fill(1);
+  const ctx = { world: w, tables: FED, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  const cost = inv.projectCost(ctx, 'wagonyard', other, 1);
+  const i = inv.startSite(ctx, { state: other, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
+  const site = w.sites[i];
+  site.weeks = 3;
+  finish(sim, site, 40);
+  assert.ok(site.done, 'finished');
+  assert.ok(site.cpSector > 0.99 * site.crewWeeks, `its points came from the sector in the other state (${site.cpSector})`);
+  assert.equal(site.cpOwn ?? 0, 0);
+  const k = STATE * nK + K, k2 = other * nK + K;
+  assert.equal(w.services.price[k], w.services.price[k2], 'one price across the nation');
 });
 
 test('method switch: steel frame + electric cranes makes 2.4x CP per Hand and buys steel and electricity per CP', () => {
@@ -169,7 +213,7 @@ test('live sites of an older save (no CP fields) run on: new site fields are def
   for (const f of ['fb', 'cpWk', 'cpLast', 'ownLast', 'cpSector', 'cpOwn']) delete S.site[f];
   finish(S.sim, S.site, 80);
   assert.ok(S.site.done, 'finished without the fields');
-  assert.ok(S.site.cpSector + S.site.cpOwn > 0.98 * S.site.crewWeeks);
+  assert.ok((S.site.cpSector ?? 0) > 0.98 * S.site.crewWeeks);
 });
 
 // Raymond, 17 Dec 2026 (night): the construction sector is government owned, pays the nation's mean wage, and buys materials only for the points wanted.

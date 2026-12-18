@@ -39,11 +39,22 @@ export function worksQueue(sim, me) {
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
     sites.push({
       type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
-      work, weeksLeft: work == null || !weeks ? null : Math.max(1, Math.ceil(weeks * (1 - work))),
+      // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
+      // pool did not reach this week is waiting for points (no estimate)
+      work, weeksLeft: work == null || !weeks ? null : pace(site, weeks),
+      waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0),
       stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
       shortages: siteShortages(w, tables, site),
     });
   }
   return { week: w.week, queue, maxQueue: works.SB.MAX_QUEUE,
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
+}
+
+/** pace(site, weeks) -> weeks left at this week's construction points (cpLast), never under the build time still to run; null when none came. */
+function pace(site, weeks) {
+  const left = Math.max(0, site.crewWeeks - site.workDone), cp = site.cpLast ?? 0;
+  if (!(left > 0)) return Math.max(1, Math.ceil((site.weeks ?? weeks) - (site.age ?? 0)));
+  if (!(cp > 0)) return null;
+  return Math.max(1, Math.ceil(left / cp), Math.ceil((site.weeks ?? weeks) - (site.age ?? 0)));
 }

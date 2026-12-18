@@ -41,6 +41,12 @@ function loanedSite(ctx, world) {
   return { i, site };
 }
 const idleWeeks = (ctx, site, n) => { ctx.world.labour.crewFill = Float64Array.of(0); for (let k = 0; k < n; k++) { site.gotWeek.iron = 0; inv.progress(ctx); } };
+/** The week's construction points reach the site, paid for on its own loan line as the real clearing does (postSiteServiceBuys -> draw). */
+const buyPoints = (ctx, site) => {
+  const cp = site.crewWeeks / site.weeks;
+  site.cpWk = cp;
+  inv.draw(ctx, ctx.world.sites.indexOf(site), cp * 5);
+};
 const crewFree = (world, site) => { for (const id of Object.keys(site.mat)) { site.got[id] = site.mat[id]; } };
 
 test('a stuck site with a loan owed is foreclosed: cash to the bank, not done, not abandoned, no write-off', () => {
@@ -68,7 +74,7 @@ function finishForeclosed(world, ctx, site) {
   assert.equal(site.foreclosed, true);
   world.labour.crewFill = Float64Array.of(1);
   const nB = world.buildings.length;
-  for (let w = 0; w < 400 && !site.done; w++) { crewFree(world, site); site.gotWeek.iron = 1; inv.progress(ctx); }
+  for (let w = 0; w < 400 && !site.done; w++) { crewFree(world, site); site.gotWeek.iron = 1; buyPoints(ctx, site); inv.progress(ctx); }
   assert.ok(site.done && !site.abandoned, 'finished');
   assert.equal(world.buildings.length, nB + 1);
   return nB;

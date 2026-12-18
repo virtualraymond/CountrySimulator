@@ -2,6 +2,8 @@
 
 Design: `Kingdom Simulator/docs/ledger/design/buildings-construction.md` (decisions "Construction sector buildings make construction points", "Per-site crews stay as the fallback", "Construction methods are the construction sector's production methods"). Numbers below are first values; physical and calibration constants only, no gating constants.
 
+**Changed 17 Dec 2026 (Raymond):** construction points are national (one pool per nation at one price, `services.clearConstruction`), filled in queue order at each site's full rate, and there are no fallback crews: a site the pool does not reach waits. Text below about per-state clearing and fallback crews is superseded.
+
 ## 1. Construction points (CP)
 
 - 1 CP = today's crew-week (20 Hands for one week). Every building's `build.crewWeeks` becomes its CP cost per level unchanged (keep the field name or rename to `build.cp`; your call, migrate saves if renamed).

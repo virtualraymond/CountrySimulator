@@ -59,6 +59,9 @@ test('a started government project can be cancelled from the queue or planner on
   pay(w, HOLDER.OWNERS, 0, HOLDER.TREASURY, 0, w.nations.ownersCash[0] / 2);
   await send('state_build', { type: 'wagons', size: 2, state: 't5_a0' });
   for (let week = 0; week < 4; week++) await step();
+  // The test map has no construction sector, so under national construction points the site only waits: give it the work a
+  // sector would have sold it, so the project is a started one.
+  for (const x of w.sites) if (!x.done && !x.abandoned) x.workDone = 0.1 * x.crewWeeks;
   const queue = worksQueue(sim, 0), p = queue.sites.find(x => x.public);
   assert.ok(p.work > 0 && p.cancel.cash > 0);
   const quote = await plan('wagons');

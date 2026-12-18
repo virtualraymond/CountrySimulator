@@ -112,13 +112,15 @@ export function recordService(world, book, s, k) {
  * floorMult, CEIL, price), base, floorMult, CEIL). band: -1 at the floor, +1 at the ceiling, 0 between;
  * one 'price' reason when the band changes (CONTRACTS.md s.6), never every week.
  */
-export function updateServicePrice(ctx, s, k) {
+export function updateServicePrice(ctx, s, k, base0 = null) {
   const { world, tables } = ctx;
   const i = atS(world, s, k), sv = world.services;
   // Raymond, 17 Dec 2026 (night): builders pay the construction sector its cost. The base of a construction point is
   // what it costs to make today (the crew-week at today's wage + the bill at today's local prices), not the start's;
   // the usual +75% ceiling stays, now over that cost, so the sector is never capped below its own costs.
-  if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
+  // base0: the nation's cost of a point (clearConstruction), in place of the state's own.
+  if (base0 != null) sv.base[i] = base0;
+  else if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
   const base = sv.base[i], fm = floorMult(tables, k, world, s), cm = clearing.PRICE.CEIL;
   const price = sv.price[i];
   sv.lastPrice[i] = price;
@@ -169,5 +171,56 @@ export function clearService(ctx, book, s, k) {
  */
 export function clearServices(ctx, book) {
   const nK = nServicesOf(ctx.world), nS = ctx.world.dims.nStates;
-  for (let k = 0; k < nK; k++) for (let s = 0; s < nS; s++) clearService(ctx, book, s, k);
+  const list = listServices(ctx.tables);
+  for (let k = 0; k < nK; k++) {
+    if (list[k]?.id === CONSTRUCTION) { clearConstruction(ctx, book, k); continue; }
+    for (let s = 0; s < nS; s++) clearService(ctx, book, s, k);
+  }
+}
+
+/**
+ * clearConstruction(ctx, book, k): construction points are national, as in Victoria 3 (Raymond, 17 Dec 2026). Every
+ * construction sector of a nation sells into one book with every live site in the nation's states, at one price; the
+ * points go to the sites in queue order (priority first, then the oldest), each at its full weekly rate, until none are
+ * left (investment.queueSiteService). The nation's base is the cost of a point where it is made (ownCostPerCp of each
+ * state, weighted by the points its sectors offer; a plain mean when none offer). Price, base, band, supply, demand and
+ * fill are then the same in every state of the nation. States with no nation clear on their own as before.
+ */
+export function clearConstruction(ctx, book, k) {
+  const { world, tables } = ctx;
+  const nS = world.dims.nStates, nat = world.states.nation, sv = world.services;
+  const groups = new Map();
+  for (let s = 0; s < nS; s++) {
+    const n = nat[s];
+    if (!(n >= 0)) { clearService(ctx, book, s, k); continue; }
+    if (!groups.has(n)) groups.set(n, []);
+    groups.get(n).push(s);
+  }
+  for (const ss of groups.values()) {
+    const s0 = ss[0], i0 = atS(world, s0, k);
+    book.reset(s0, k, true);
+    const offer = new Float64Array(ss.length);
+    for (let j = 0; j < ss.length; j++) {
+      const n0 = book.nSell;
+      production.postServiceSells(ctx, book, ss[j], k);
+      for (let e = n0; e < book.nSell; e++) offer[j] += book.sQty[e];
+    }
+    for (const s of ss) { production.postBuys(ctx, book, s, k, true); households.postServiceBuys(ctx, book, s, k); }
+    investment.postSiteServiceBuys(ctx, book, ss, k);
+    let w = 0, c = 0, plain = 0;
+    for (let j = 0; j < ss.length; j++) {
+      const cost = ownCostPerCp(world, tables, ss[j]);
+      plain += cost; w += offer[j]; c += offer[j] * cost;
+    }
+    const base = w > 0 ? c / w : plain / ss.length;
+    clearing.clearBook(ctx, book, { price: sv.price[i0], base: sv.base[i0], ceilMult: clearing.PRICE.CEIL });
+    investment.queueSiteService(world, book);
+    clearing.settleBook(ctx, book, sv.price[i0]);
+    recordService(world, book, s0, k);
+    updateServicePrice(ctx, s0, k, base);
+    for (let j = 1; j < ss.length; j++) {
+      const i = atS(world, ss[j], k);
+      for (const a of ['price', 'lastPrice', 'base', 'band', 'supply', 'demand', 'sold', 'fill']) sv[a][i] = sv[a][i0];
+    }
+  }
 }

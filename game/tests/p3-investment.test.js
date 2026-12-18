@@ -228,6 +228,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     assert.ok(ctx.reasons.some((r) => r.act === 'shrink' && r.target.id === 'mill'));
     for (let w = 0; w < 10; w++) {
       site.gotWeek.iron = site.want.iron; site.got.iron += site.want.iron; // materials arrive as wanted
+      site.cpWk = site.crewWeeks / site.weeks;   // the nation's points reach it (no own crews)
       inv.progress(ctxOf(tables, world));
     }
     assert.ok(site.workDone > 0);
@@ -242,11 +243,11 @@ test('a ceiling price no longer halves a funded shift; the site works as far as 
   const iron = tables.goods.index.get('iron');
   world.markets.base = new Float64Array(world.markets.price.length).fill(10);
   world.markets.price[iron] = 17.5;
-  inv.progress(ctx);
+  site.cpWk = shift; inv.progress(ctx);
   close(site.workDone, shift);                              // no iron yet: one week of work ahead of it
-  inv.progress(ctx);
+  site.cpWk = shift; inv.progress(ctx);
   close(site.workDone, shift);                              // then it waits
   site.got.iron = site.mat.iron;
-  inv.progress(ctx);
+  site.cpWk = shift; inv.progress(ctx);
   close(site.workDone, shift * 2);                          // iron arrived: full shifts, whatever the price
 });

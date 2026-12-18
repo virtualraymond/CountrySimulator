@@ -571,22 +571,27 @@ function cpUse(ctx, P, s) {
   if (u !== undefined) return u;
   const { world, tables } = ctx, k = serviceOf(tables);
   u = 1;
+  // Construction points are national (Raymond, 17 Dec 2026; services.clearConstruction): the share of the nation's sector
+  // capacity wanted by the nation's sites (or last week's national demand), the same in each of its states.
+  const nat = world.states?.nation, n = nat ? nat[s] : -1;
+  const ss = [];
+  if (n >= 0) { for (let t = 0; t < nat.length; t++) if (nat[t] === n) ss.push(t); } else ss.push(s);
   if (k >= 0 && world.services && world.week >= 1) {
     let cap = 0;
-    for (const b of P.sellK[s * P.nK + k]) {
+    for (const t of ss) for (const b of P.sellK[t * P.nK + k]) {
       const bd = world.buildings[b], o = P.recipes[b].outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
       if (o) cap += o.perCap * bd.capacity * bd.run;
     }
-    let want = world.services.demand[s * P.nK + k] ?? 0;
+    let want = world.services.demand[s * P.nK + k] ?? 0;   // national: clearConstruction writes it to every state of the nation
     let sites = 0;
     for (const site of world.sites ?? []) {
-      if (site.state !== s || site.done || site.abandoned || site.retool || !(site.crewWeeks > 0)) continue;
+      if (!ss.includes(site.state) || site.done || site.abandoned || site.retool || !(site.crewWeeks > 0)) continue;
       sites += Math.min(site.crewWeeks / Math.max(1, site.weeks), Math.max(0, site.crewWeeks - site.workDone));
     }
     want = Math.max(want, sites);
     u = cap > 0 ? Math.min(1, want / cap) : 0;
   }
-  cache.set(s, u);
+  for (const t of ss) cache.set(t, u);
   return u;
 }
 
