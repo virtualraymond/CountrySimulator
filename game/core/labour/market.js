@@ -338,7 +338,7 @@ export function needs(ctx) {
 }
 
 /** pinOf(world, bd) -> active p10pin record of bd (scenario tool; replaces its signals, never money) or null. */
-function pinOf(world, bd) {
+export function pinOf(world, bd) {
   const pins = world.labour.pins;
   if (!pins) return null;
   for (const p of pins) {

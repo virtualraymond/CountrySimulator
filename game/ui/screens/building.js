@@ -195,7 +195,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null) {
   }
   const emp = line(d.bstaff, 'employed'), need = line(d.bstaff, 'need');
   if (ok(emp) && ok(need) && need > 0 && emp / need < 0.9) {
-    items.push(`<li>${icon('worker', { size: 14 })}<span>Staffed <b>${esc(kHeads(emp))} / ${esc(kHeads(need))}</b> workers (${esc(pct(emp / need))}); outlook: ${esc(String(d.bstaff?.outlook ?? d.bstaff?.value ?? '—'))}.</span>${go('workforce', { state: sid }, 'Workers here', 'worker')}${go('population', {}, 'Migration', 'state')}</li>`);
+    items.push(`<li>${icon('worker', { size: 14 })}<span>Staffed <b>${esc(kHeads(emp))} / ${esc(kHeads(need))}</b> workers (${esc(pct(emp / need))}); ${esc(String(d.bstaff?.value ?? '—'))}.</span>${go('workforce', { state: sid }, 'Workers here', 'worker')}${go('population', {}, 'Migration', 'state')}</li>`);
   }
   // bible s.11 "Short of 400 Mechanics": per profession, with the jobless here and the own state with most of them
   for (const x of (short ?? []).slice(0, 3)) {
@@ -456,9 +456,9 @@ export function idleChip(A, i, bid) {
 
 /** Staff outlook chip tones and icons by outlook id (worker/explain/staff.js STAFF_OUTLOOK; unknown ids: neutral). */
 export const OUTLOOK_TONE = Object.freeze({
-  idle: ['neutral', 'gear-idle'], plot: ['neutral', 'plot'], public: ['info', 'treasury'], new: ['info', 'hire'], cut: ['neg', 'layoff'],
-  layoff: ['neg', 'layoff'], losing: ['warn', 'reserve'], ride: ['warn', 'reserve'], trim: ['warn', 'layoff'], raise: ['pos', 'hire'],
-  hiring: ['pos', 'hire'], paused: ['warn', 'timer'], staffed: ['pos', 'check'], holding: ['neutral', 'gauge'],
+  idle: ['neutral', 'gear-idle'], plot: ['neutral', 'plot'], public: ['info', 'treasury'], unpaid: ['neg', 'layoff'],
+  layoff: ['neg', 'layoff'], raise: ['pos', 'hire'], hiring: ['pos', 'hire'], paused: ['warn', 'timer'], staffed: ['pos', 'check'],
+  holding: ['neutral', 'gauge'],
 });
 
 /** outlookChip(entry, bid) -> the bstaff entry as a chip (word in its tone + icon, explain bstaff:b), or loading / not yet. */

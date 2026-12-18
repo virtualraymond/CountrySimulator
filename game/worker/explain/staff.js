@@ -16,30 +16,29 @@
 // nothing (the game's own decide runs in the labour stage).
 
 import { info, line, ledger, buildingIdx, idx } from './lines.js';
-import { labourParams, P10, KEEP } from '../../core/labour/params.js';
-import { linesOf, signals, floorOf, workers, decisionMargin } from '../../core/labour/market.js';
+import { labourParams, P10, KEEP, DEP, HIRE_NOTE } from '../../core/labour/params.js';
+import { linesOf, signals, floorOf, workers, decisionMargin, expectedWeek, staffTarget, staffStep, STAFF, pinOf } from '../../core/labour/market.js';
 import { landOf } from '../../core/labour/plots.js';
 import { candidates, investorHold } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
 import { openCap } from '../../core/state.js';
 
-/** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). */
+/** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). `short` is the word the
+ *  building page adds to its "short of staff" badge. */
 export const STAFF_OUTLOOK = Object.freeze({
-  idle: { word: 'idle: no staff', tone: 'neutral', icon: 'gear-idle' },
-  plot: { word: 'subsistence farming', tone: 'neutral', icon: 'plot' },
-  public: { word: "public: pays the state's going wage, hires to need", tone: 'info', icon: 'treasury' },
-  new: { word: 'new: staffing up', tone: 'info', icon: 'hire' },
-  cut: { word: 'losing: cutting wages', tone: 'neg', icon: 'layoff' },
-  layoff: { word: 'losing: laying off 5%', tone: 'neg', icon: 'layoff' },
-  losing: { word: 'losing: runs on reserve and owners', tone: 'warn', icon: 'reserve' },
-  ride: { word: 'losing: riding out on its reserve', tone: 'warn', icon: 'reserve' },
-  trim: { word: 'laying off staff it no longer needs', tone: 'warn', icon: 'layoff' },
-  raise: { word: 'raising wages to hire', tone: 'pos', icon: 'hire' },
-  hiring: { word: 'hiring', tone: 'pos', icon: 'hire' },
-  paused: { word: 'hiring paused', tone: 'warn', icon: 'timer' },
-  staffed: { word: 'fully staffed', tone: 'pos', icon: 'check' },
-  holding: { word: 'holding: margin too thin to hire', tone: 'neutral', icon: 'gauge' },
+  idle: { word: 'idle: no staff', tone: 'neutral', icon: 'gear-idle', short: 'idle' },
+  plot: { word: 'subsistence farming', tone: 'neutral', icon: 'plot', short: '' },
+  public: { word: "public: pays the state's going wage, hires to need", tone: 'info', icon: 'treasury', short: 'hiring' },
+  unpaid: { word: 'laying off: its owners could not pay last week', tone: 'neg', icon: 'layoff', short: 'laying off' },
+  layoff: { word: 'laying off: the expected margin keeps fewer staff', tone: 'neg', icon: 'layoff', short: 'laying off' },
+  raise: { word: 'hiring, and raising wages to fill its vacancies', tone: 'pos', icon: 'hire', short: 'hiring' },
+  hiring: { word: 'hiring', tone: 'pos', icon: 'hire', short: 'hiring' },
+  paused: { word: 'hiring paused', tone: 'warn', icon: 'timer', short: 'hiring paused' },
+  staffed: { word: 'fully staffed', tone: 'pos', icon: 'check', short: '' },
+  holding: { word: 'holding: the expected margin keeps no more staff', tone: 'neutral', icon: 'gauge', short: 'not hiring' },
 });
+/** Words added to the outlook when decide changes the wage next week (the staff move and the wage step are separate). */
+const WAGE_WORD = { fall: 'cutting wages', rise: '' };
 
 const isActive = (bd) => !bd.plot && !bd.mothballed && !bd.closed && bd.capacity > 0;
 const isPublic = (bd, tables) => {
@@ -48,56 +47,86 @@ const isPublic = (bd, tables) => {
   return i !== undefined && tables.buildings.rows[i].public === true;
 };
 
-/** staffNumbers(world, tables, bd) -> { E, need, full } (su): Σ employed, Σ need (s.5.1 at the planned run), Σ full staff. */
+/**
+ * staffNumbers(world, tables, bd) -> { E, need, full, per }: Σ employed, Σ need (s.5.1 at the planned run), Σ full staff (su),
+ * and per line { E, full } as labour needs() / decide() see them: full staff on the open levels (mothballed levels have
+ * none), and no staff on a line list that no longer matches the method (ensureStaff resets it).
+ */
 export function staffNumbers(world, tables, bd) {
-  if (bd.plot) return { E: 0, need: 0, full: 0 };
-  const LP = labourParams(tables), lines = linesOf(tables, LP, bd), cap = Math.max(0, bd.capacity), ru = bd.run ?? 0, on = isActive(bd);
+  if (bd.plot) return { E: 0, need: 0, full: 0, per: [] };
+  const LP = labourParams(tables), lines = linesOf(tables, LP, bd), on = isActive(bd);
+  let cap = Math.max(0, bd.capacity), ru = bd.run ?? 0;
+  if (bd.moth > 0 && on) { const K = cap; cap = openCap(bd); ru = cap > 0 ? Math.min(1, ru * K / cap) : 0; }
+  const same = Array.isArray(bd.emp) && bd.emp.length === lines.length;
   let E = 0, need = 0, full = 0;
+  const per = [];
   for (let l = 0; l < lines.length; l++) {
-    const f = lines[l].perCap * cap;
-    full += f; E += bd.emp?.[l] ?? 0;
+    const f = lines[l].perCap * cap, e = same ? bd.emp[l] ?? 0 : 0;
+    full += f; E += e; per.push({ E: e, full: f });
     need += !on ? 0 : lines[l].up ? f * ru : f * Math.max(ru, KEEP);
   }
-  return { E, need, full };
+  return { E, need, full, per };
 }
 
 /**
- * staffOutlook(world, tables, b) -> { id, wait, sig, E, need, full, floor, age }: the decide row the building is in on
- * this week's signals (cool and hireWait counted down one week first, as decide does), or the glut lay-off.
+ * staffOutlook(world, tables, b) -> { id, wage, wait, sig, E, need, full, target, floor, age }: what labour/market.js decide
+ * does next week on this week's signals (cool and hireWait counted down one week first, as decide does). id is the staff move:
+ * the target set by the expected margin of a full week (staffTarget), a quarter of the gap a week (staffStep); wage is the wage
+ * step ('fall', 'rise' or null), decided apart from the staff move. Mirrors decide line by line; tests/staff-outlook.test.js
+ * checks the two agree.
  */
 export function staffOutlook(world, tables, b) {
   const bd = world.buildings[b];
   const n = staffNumbers(world, tables, bd);
-  if (bd.plot) return { id: 'plot', wait: 0, ...n };
-  if (!isActive(bd)) return { id: 'idle', wait: 0, ...n };
-  if (isPublic(bd, tables)) return { id: n.E < n.need ? 'public' : 'staffed', wait: 0, ...n };
+  if (bd.plot) return { id: 'plot', wage: null, wait: 0, ...n };
+  if (!isActive(bd)) return { id: 'idle', wage: null, wait: 0, ...n };
+  if (isPublic(bd, tables)) return { id: n.E < n.need - 1e-9 ? 'public' : 'staffed', wage: null, wait: 0, pub: true, ...n };   // pays the going wage
   const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
   const sig = signals(world, tables, b), age = world.week - (bd.opened ?? -52);
-  const dm = decisionMargin(world, tables, bd, lines, sig, n.E, n.need);   // M5: the full-run margin under 50% of need
-  sig.m = dm.m;
   const floor = floorOf(world, LP, bd, lines);
+  const bw = bd.wage < floor - 1e-12 ? { ...bd, wage: floor } : bd;   // decide lifts the wage to the floor first
+  const Ed = n.per.reduce((a, x) => a + x.E, 0);   // staff as decide sees it
+  const dm = decisionMargin(world, tables, bw, lines, sig, Ed, n.need);
+  sig.m = dm.m;
+  if (bd.subsidised) sig.m = Math.max(sig.m, P10.M_HIRE);
   const cool = Math.max(0, (bd.cool ?? 0) - 1), wait = Math.max(0, (bd.hireWait ?? 0) - 1);
-  const out = (id, w = 0) => ({ id, wait: w, sig, floor, age, ...n });
-  const trim = n.E > (1 + P10.EXCESS_BAND) * n.need && sig.res < P10.RES_RIDE;
-  if (age < P10.NEW_FREEZE) return out('new');
-  if (sig.m <= P10.M_CUT) {
-    if (sig.res < P10.RES_RIDE && age >= P10.NEW_AGE) {
-      if (cool > 0) return out(trim ? 'trim' : 'losing', cool);
-      if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - 1e-12) return out('cut');
-      if (sig.rho <= P10.RHO_LAYOFF && sig.m < P10.M_LAYOFF && n.E > KEEP * n.need) return out('layoff');   // M2
-      return out(trim ? 'trim' : 'losing');
-    }
-    if (sig.res >= P10.RES_RIDE) return out('ride');
-    return out('new');
+  const pin = pinOf(world, bd), tauPin = typeof pin?.tau === 'number' ? pin.tau : null;
+  const xw = expectedWeek(world, tables, bw, lines, bw.wage);
+  const mT = sig.pm ? sig.m : bd.subsidised ? 1 : xw.rev > 0 ? (xw.rev - xw.cost) / xw.rev : -1;
+  const unpaid = bd.coverShortWk === world.week - 1 && !bd.subsidised;
+  let req = 0, cut = 0, target = 0;
+  for (let l = 0; l < lines.length; l++) {
+    const { E, full } = n.per[l];
+    const T = pin?.tau === 'hold' ? E : tauPin !== null ? tauPin * full : staffTarget(mT, full);
+    target += T;
+    const d = unpaid ? -STAFF.FIRE_CAP * E : staffStep(E, T, full);
+    if (d < 0) cut += -d;
+    else if (wait === 0) req += Math.max(0, Math.min(d, full - E));
   }
-  if (trim) return out('trim');
-  const empShare = n.full > 0 ? n.E / n.full : 1;
-  if (sig.m >= P10.M_RAISE && sig.m - P10.WAGE_STEP * dm.wageShare >= P10.M_HIRE && cool === 0   // M3
-    && (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP))) return out('raise');
-  const hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && n.E < P10.RES_HIRE_EMP * n.full) || age < P10.NEW_AGE;
-  if (!hire) return out('holding');
-  if (wait > 0) return out('paused', wait);
-  return out(n.E < n.need - 1e-9 ? 'hiring' : 'staffed');
+  const out = (id, wage = null, w = 0) => ({ id, wage, wait: w, sig, floor, age, target, mT, ...n });
+  if (unpaid) return out('unpaid', null, P10.NO_HIRE);
+  // the wage step (decide, after the staff move)
+  const fill = n.need > 0 ? Ed / n.need : 1;
+  let wage = null;
+  if (age < P10.NEW_FREEZE) wage = null;
+  else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && cool === 0) {
+    if (sig.rho >= P10.RHO_CUT && bw.wage * (1 - P10.WAGE_STEP) >= floor - 1e-12 && (LP.test || fill >= HIRE_NOTE)) wage = 'fall';
+  } else if (!(sig.m <= P10.M_CUT)) {
+    const empShare = n.full > 0 ? Ed / n.full : 1, after = sig.m - P10.WAGE_STEP * dm.wageShare;
+    const vacancy = LP.test ? (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP)) : (bd.vacWk ?? 0) >= DEP.VAC_WEEKS && empShare < P10.RAISE_EMP;
+    if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && cool === 0 && vacancy) wage = 'rise';
+  }
+  // a building whose lines move both ways (one hires, another lays off) is said by its net move
+  if (cut > 1e-9 && cut >= req) return out('layoff', wage);
+  if (req > 1e-9) return out(wage === 'rise' ? 'raise' : 'hiring', wage);
+  if (wait > 0 && target > Ed + 1e-9) return out('paused', wage, wait);
+  return out(Ed < n.need - 1e-9 ? 'holding' : 'staffed', wage);
+}
+
+/** outlookWord(o) -> the outlook's words, with the wage step when it is not already in them. */
+export function outlookWord(o) {
+  const d = STAFF_OUTLOOK[o.id], w = o.wage ? WAGE_WORD[o.wage] : '';
+  return w ? `${d.word}; ${w}` : d.word;
 }
 
 const bName = (bd, t = null) => (t ? `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}` : bd.id);   // titles: names
@@ -108,12 +137,14 @@ const plotNote = (bd) => (bd.plot ? 'Subsistence farming has no wage, margin or 
 
 function bstaff(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
-  const o = staffOutlook(w, t, b), d = STAFF_OUTLOOK[o.id];
+  const o = staffOutlook(w, t, b), d = STAFF_OUTLOOK[o.id], word = outlookWord(o);
   const lines = [info('employed', 'Employed (thousands of workers)', 'worker', o.E, { unit: 'qty' }),
     info('need', 'Needed at the planned run', 'hard-hat', o.need, { unit: 'qty' }),
     info('full', 'Full staff at capacity', 'gear-run', o.full, { unit: 'qty' })];
   if (o.sig) {
-    lines.push(info('margin', 'Margin (cut at 10% or less, lay off only at a loss, hire at 15%, raise at 20% if 15% is left after it; under half staffed: the full-run margin at today\'s prices)', 'margin', o.sig.m, { unit: 'pct', link: `bmargin:${bd.id}` }),
+    lines.push(info('target', 'Staff target: none at an expected margin of 0% or less, full staff from 25% (a full week at expected prices and this wage)', 'hard-hat', o.target, { unit: 'qty' }),
+      info('expected', 'Expected margin of a full week', 'margin', o.mT, { unit: 'pct' }),
+      info('margin', 'Margin of its sales (wages cut at 10% or less once 95% staffed; raised at 20% if 15% is left after it, for vacancies open 4 weeks while under half staffed)', 'margin', o.sig.m, { unit: 'pct', link: `bmargin:${bd.id}` }),
       info('reserve', 'Reserve (rides out a loss above 50%)', 'reserve', o.sig.res, { unit: 'pct', link: `breserve:${bd.id}` }),
       info('rho', "Wealth a worker family affords on this pay ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)", 'basket', o.sig.rho, { unit: 'ratio' }),
       info('hire_rate', 'Hiring rate a week (share of full staff)', 'hire', bd.hireRate ?? null, { unit: 'pct' }),
@@ -121,8 +152,8 @@ function bstaff(env, args, id) {
       info('wait', 'Weeks before hiring may resume', 'timer', Math.max(0, (bd.hireWait ?? 0) - 1), { unit: 'weeks' }),
       info('failed', bd.hireFail === 1 ? 'Last hiring request filled under half' : 'Last hiring request filled', bd.hireFail === 1 ? 'warning' : 'check', null, { word: true }));
   }
-  const hint = plotNote(bd) ?? (o.wait > 0 ? `${d.word}; next step in ${o.wait} week${o.wait === 1 ? '' : 's'}.` : `${d.word[0].toUpperCase()}${d.word.slice(1)}.`);
-  return { id, title: `Staff: ${bName(bd, t)}`, icon: d.icon, unit: 'word', value: d.word, outlook: o.id, wait: o.wait, sum: false, lines,
+  const hint = plotNote(bd) ?? (o.wait > 0 ? `${word}; next step in ${o.wait} week${o.wait === 1 ? '' : 's'}.` : `${word[0].toUpperCase()}${word.slice(1)}.`);
+  return { id, title: `Staff: ${bName(bd, t)}`, icon: d.icon, unit: 'word', value: word, outlook: o.id, short: d.short, wait: o.wait, sum: false, lines,
     hint, links: bd.plot ? [] : [`bwage:${bd.id}`, `bmargin:${bd.id}`, `breserve:${bd.id}`] };
 }
 

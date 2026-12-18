@@ -61,7 +61,12 @@ export function headerHtml(site) {
  *  levels and owners; the employment and cash bars. */
 function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff }) {
   const idle = site.statusId, tn = site.typeName, built = site.levels + (site.building || 0);
-  const st = `<span class="bp-st bp-${esc(idle)}">${icon(idle === 'running' ? 'gear-run' : idle === 'losing' ? 'cracked-coin' : idle === 'mothballed' ? 'gear-idle' : 'warning', { size: 13 })}${esc(site.status)}</span>`;
+  // short of staff says what the building is doing about it (the staff outlook: hiring, hiring paused, not hiring, laying off);
+  // a click opens the why (bstaff)
+  const move = idle === 'short-staff' && bstaff?.short ? bstaff.short : '';
+  const hiring = move === 'hiring';
+  const st = `<span class="bp-st bp-${esc(idle)}${hiring ? ' bp-hiring' : ''}"${move ? ` data-explain="bstaff:${esc(site.id)}" title="${esc(String(bstaff.value))}"` : ''}>`
+    + `${icon(hiring ? 'worker' : idle === 'running' ? 'gear-run' : idle === 'losing' ? 'cracked-coin' : idle === 'mothballed' ? 'gear-idle' : 'warning', { size: 13 })}${esc(site.status)}${move ? ` · ${esc(move)}` : ''}</span>`;
   const heads = ok(site.heads) && site.heads > 0 ? site.heads : null;
   const wageYr = proc && heads ? proc.wages * 1000 / heads * 52 : null;   // £ a year per 1,000 workers, the game's wage unit
   const fact = (ic, big, small, tip) => `<div class="bp-fact" title="${esc(tip)}">${icon(ic, { size: 16 })}<b>${big}</b><small>${esc(small)}</small></div>`;
@@ -204,7 +209,7 @@ function infoTab(ctx) {
   const staff = ok(emp) && ok(need) ? { emp, need } : null;
   const v = v3Figures(site, ctx.avg ?? productivityAverages(store));
   const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
-  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff })
+  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff, bstaff: d.bstaff?.error ? null : d.bstaff })
     + methodSlotsHtml(tables, site, rec) + processHtml(store, tables, site, proc) + hold;
 }
 
