@@ -227,17 +227,19 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
 }
 
 const COLS = [
-  ['rank', 'Rank', 'trend', 'Your rank among the nations by output of the good, and your share of the world\'s output'],
   ['good', 'Good', 'market', 'Click a row to open the good beside the table'],
+  ['made', 'Produced by', 'building', 'Buildings that make it (the number is how many sites you have)'],
+  ['rank', 'Rank', 'trend', 'Your rank among the nations by output of the good, and your share of the world\'s output'],
   ['bal', 'Balance /wk', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; the small figure is the gap as a share of buy orders'],
   ['where', 'Short / glut', 'state', 'How many of your states are short of the good (red) or have it piling up unsold (blue)'],
   ['sell', 'Sell /wk', 'pallet', 'Offered for sale a week in your states'],
   ['buy', 'Buy /wk', 'demand', 'Wanted a week in your states'],
   ['stock', 'Stocks', 'crate', 'Stocks and state stores in your states'],
   ['trade', 'Imp / Exp /wk', 'ship', 'Imports (▼) and exports (▲) a week'],
-  ['made', 'Made by', 'building', 'Buildings that make it (the number is how many sites you have)'],
 ];
-const NC = COLS.length;
+// a last empty column takes the spare width, so the data columns stay packed to the left with no blank band between them
+const PAD = '<td class="c-pad" aria-hidden="true"></td>';
+const NC = COLS.length + 1;
 const NUMCOL = new Set(['sell', 'buy', 'stock', 'trade']);
 
 /** Sort keys of the market table (header click). */
@@ -310,12 +312,12 @@ function goodRow(r, sel) {
     trade: r.service || dead ? '' : !(r.imports > 5e-4) && !(r.exports > 5e-4) ? '<span class="mk-z" title="no imports or exports">—</span>'
       : `<div class="mk-io">${r.imports > 5e-4 ? `<span class="mk-in" title="imports a week">${ARROW.down} ${q(r.imports)}</span>` : ''}${r.exports > 5e-4 ? `<span class="mk-out" title="exports a week">${ARROW.up} ${q(r.exports)}</span>` : ''}</div>`,
   };
-  return `<tr class="mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})">${COLS.map(([k]) => `<td class="c-${k}${NUMCOL.has(k) ? ' n' : ''}">${cells[k]}</td>`).join('')}</tr>`;
+  return `<tr class="mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})">${COLS.map(([k]) => `<td class="c-${k}${NUMCOL.has(k) ? ' n' : ''}">${cells[k]}</td>`).join('')}${PAD}</tr>`;
 }
 
 const catHead = (cat, ic, rows, shut) => {
   return `<tr class="mk-cat${shut ? ' shut' : ''}"><th colspan="${NC}" scope="rowgroup"><button type="button" class="mk-tog" data-cat="${esc(cat)}" aria-expanded="${!shut}">`
-    + `<b class="mk-chev">${shut ? '▶' : '▼'}</b>${icon(ic, { size: 22, label: cat })}<span class="mk-cn">${esc(CAT_NAMES[cat] ?? cat)}</span>`
+    + `<span class="mk-cl"><b class="mk-chev">${shut ? '▶' : '▼'}</b>${icon(ic, { size: 22, label: cat })}<span class="mk-cn">${esc(CAT_NAMES[cat] ?? cat)}</span></span>`
     + `<span class="mk-cnt" title="goods shown">${num(rows.length)}</span></button></th></tr>`;
 };
 const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', energy: 'Energy', industrial: 'Industrial goods', consumer: 'Consumer goods', luxury: 'Luxury goods', military: 'Military goods', service: 'Services' });
@@ -325,7 +327,7 @@ const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', 
  * sorts and flattens the bands). A row opens the good beside the table (market.js), so there are no sub-rows.
  */
 export function marketHtml(model, filter = 'all', selected = null, collapsed = new Set(), { cat = 'all', search = '', sort = null, deadOpen = new Set() } = {}) {
-  const head = `<thead><tr>${COLS.map(([k, label, ic, title]) => `<th scope="col" class="c-${k}${NUMCOL.has(k) ? ' n' : ''}" ${sortAttrs('market', k, sort, title)}>${icon(ic, { size: 16, label: label || title })}<span class="mk-hl">${esc(label)}</span>${sortMark(sort, k)}</th>`).join('')}</tr></thead>`;
+  const head = `<thead><tr>${COLS.map(([k, label, ic, title]) => `<th scope="col" class="c-${k}${NUMCOL.has(k) ? ' n' : ''}" ${sortAttrs('market', k, sort, title)}>${icon(ic, { size: 16, label: label || title })}<span class="mk-hl">${esc(label)}</span>${sortMark(sort, k)}</th>`).join('')}<th class="c-pad" aria-hidden="true"></th></tr></thead>`;
   const text = String(search ?? '').trim().toLowerCase();
   let body = '', count = 0;
   // goods nobody makes, buys or trades fold into one line at the end of their band (a search shows them unfolded)
@@ -352,7 +354,7 @@ export function marketHtml(model, filter = 'all', selected = null, collapsed = n
     const label = COLS.find(([k]) => k === sort.key)?.[1] ?? sort.key;
     if (all.length) {
       count = all.length;
-      body = `<tbody class="mk-g"><tr class="mk-cat"><th colspan="${NC}" scope="rowgroup"><span class="mk-tog mk-sorted">${icon('trend', { size: 18 })}<span class="mk-cn">Sorted by ${esc(label.toLowerCase())}</span><button type="button" class="mk-unsort" data-sort-clear>${icon('cross', { size: 12 })}Show categories</button><span class="mk-cnt">${num(all.length)}</span></span></th></tr>`
+      body = `<tbody class="mk-g"><tr class="mk-cat"><th colspan="${NC}" scope="rowgroup"><span class="mk-tog mk-sorted"><span class="mk-cl">${icon('trend', { size: 18 })}<span class="mk-cn">Sorted by ${esc(label.toLowerCase())}</span><button type="button" class="mk-unsort" data-sort-clear>${icon('cross', { size: 12 })}Show categories</button></span><span class="mk-cnt">${num(all.length)}</span></span></th></tr>`
         + rowsHtml('_sorted', sortRows(all, sort, MK_SORT)) + `</tbody>`;
     }
   } else {
@@ -469,6 +471,7 @@ table.mk tr.mk-cat th { position: static; padding: 6px 0 1px; background: none; 
   background: linear-gradient(180deg, #2b2a22, #1d1c16); border: 1px solid #6f6038; box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #000a; }
 .mk-tog:hover:not([disabled]) { border-color: var(--gold); background: linear-gradient(180deg, #38362b, #24221a); }
 .mk-tog .mk-cn { text-transform: capitalize; }
+.mk-cl { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 8px; }   /* band title stays in view when the table scrolls sideways */
 .mk-tog small { font: 12px var(--serif); font-variant: normal; letter-spacing: 0; display: inline-flex; gap: 3px; align-items: center; }
 .mk-cnt { margin-left: auto; min-width: 26px; padding: 0 7px; border-radius: 9px; text-align: center; font: 600 12px var(--serif); color: #1c1407; text-shadow: none;
   background: radial-gradient(circle at 50% 30%, #f6e3a6, #c49a40 70%, #7d6128); box-shadow: 0 0 0 1px #000, inset 0 1px 0 #fff8; }
@@ -495,8 +498,17 @@ table.mk td.n .num { font-size: 14px; font-weight: 600; color: #f1e6c8; text-und
 table.mk tr.mk-row:hover td.n .num, table.mk tr.mk-row:hover .mk-nm a.lk { text-decoration: underline; text-decoration-color: #ffffff50; }
 table.mk tr.mk-row .mk-nm a.lk { text-decoration: none; }
 .mk-z { color: var(--dim); opacity: .6; }
-/* numbers sit next to the name; the spare width goes to the makers column, left-aligned */
-table.mk th.c-good { width: 230px; } table.mk th.c-made { width: 40%; } table.mk th.c-made, table.mk td.c-made { text-align: left; padding-left: 18px; }
+/* columns fit their content (1%); the empty last column (c-pad) takes the spare width. Good stays pinned on the left when the table scrolls sideways. */
+table.mk th:not(.c-pad), table.mk td:not(.c-pad) { width: 1%; }
+table.mk .c-pad { width: auto; padding: 0; }
+table.mk th.c-made, table.mk td.c-made { text-align: left; padding-left: 10px; padding-right: 10px; }
+table.mk th.c-good, table.mk td.c-good { position: sticky; left: 0; }
+table.mk thead th.c-good { z-index: 4; }
+table.mk td.c-good { z-index: 1; padding-right: 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gc, #6f6038) 30%, transparent), color-mix(in srgb, var(--gc, #6f6038) 18%, transparent)), var(--row);
+  box-shadow: inset 0 1px 0 #ffffff26, inset 0 -1px 0 #0008, 6px 0 6px -4px #000c; }
+table.mk tr.mk-row:hover td.c-good { background: linear-gradient(90deg, color-mix(in srgb, var(--gc, #6f6038) 34%, transparent), color-mix(in srgb, var(--gc, #6f6038) 20%, transparent)), var(--row-hi); }
+table.mk tr.mk-row.sel td.c-good { box-shadow: inset 1px 0 0 var(--gold), inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold), 6px 0 6px -4px #000c; }
 .mk-io { display: flex; flex-direction: column; align-items: flex-end; gap: 0; } .mk-io .num { font-size: 12.5px !important; text-decoration: none !important; }
 .mk-acts { display: flex; gap: 3px; justify-content: flex-end; opacity: 0; transition: opacity .12s; }
 table.mk tr.mk-row:hover .mk-acts, table.mk tr.mk-row.opened .mk-acts, table.mk tr.mk-row.sel .mk-acts, .mk-acts:focus-within { opacity: 1; }
@@ -533,11 +545,9 @@ const CSS_EXTRA = `
 .mk-gh small { color: var(--dim); font: 12px var(--serif); font-variant: normal; }
 .mk-gdp .tm { display: flex; gap: 14px; align-items: flex-start; padding: 6px 10px 8px; } .mk-gdp .tm-lg { min-width: 220px; }
 .mk-rk b { color: var(--gold-hi); } .mk-rk { white-space: nowrap; }
-table.mk th.c-rank { width: 78px; } table.mk td.c-rank { text-align: left; padding-left: 6px; }
-table.mk th.c-good { width: 190px; padding-left: 8px; } table.mk td.c-price { text-align: left; white-space: nowrap; } table.mk th.c-price { width: 140px; }
-table.mk th.c-good { width: 210px; }
-table.mk th.c-bal { width: 140px; } table.mk th.c-where { width: auto; min-width: 140px; } table.mk th.c-sell, table.mk th.c-buy, table.mk th.c-stock { width: 84px; }
-table.mk th.c-trade { width: 100px; } table.mk th.c-made { width: 150px; }
+table.mk td.c-rank { text-align: left; padding-left: 6px; }
+table.mk th.c-good { padding-left: 8px; } table.mk td.c-price { text-align: left; white-space: nowrap; }
+table.mk th.c-bal, table.mk td.c-bal { min-width: 120px; } table.mk th.c-sell, table.mk th.c-buy, table.mk th.c-stock, table.mk th.c-trade { min-width: 56px; }
 .mk-bal { display: inline-grid; justify-items: center; gap: 2px; } .mk-bal .bal-bar { width: 110px; height: 8px; }
 .mk-bn { font: 600 15px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; }
 .mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
@@ -549,7 +559,7 @@ table.mk tr.mk-deadh td { padding: 0 0 0 4px; border: none; background: none; }
 .mk-dt small { margin-left: 6px; font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .mk-dt:hover:not([disabled]) { color: var(--gold-hi); border-color: var(--gold-lo); }
 table.mk tr.mk-row td { height: 34px; }
-.mk-split.has-good table.mk th.c-made, .mk-split.has-good table.mk td.c-made, .mk-split.has-good table.mk th.c-stock, .mk-split.has-good table.mk td.c-stock { display: none; }
+.mk-split.has-good table.mk th.c-rank, .mk-split.has-good table.mk td.c-rank, .mk-split.has-good table.mk th.c-stock, .mk-split.has-good table.mk td.c-stock { display: none; }
 .mk-in { color: var(--info, #78b4e6); } .mk-out { color: var(--pos); } .mk-io { align-items: flex-end; }
 table.mk tr.mk-row.sel { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000c; }
 .mk-food { display: grid; gap: 8px; overflow: auto; } .mk-fnote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold-lo); background: #ffffff0a; color: #d8cfb6; }
@@ -560,9 +570,8 @@ table.mk-ft { width: 100%; border-spacing: 0 2px; } table.mk-ft th { text-align:
 @container mk (max-width: 820px) {
   .mk-split.has-good { grid-template-columns: minmax(0, 1fr); }
   .mk-split.has-good .mk-main { display: none; }
-  table.mk th.c-rank, table.mk td.c-rank, table.mk th.c-made, table.mk td.c-made, table.mk th.c-stock, table.mk td.c-stock { display: none; }
-  table.mk th.c-good { width: 170px; } table.mk th.c-bal { width: 120px; } table.mk th.c-where { min-width: 100px; }
-  table.mk th.c-sell, table.mk th.c-buy { width: 66px; } table.mk th.c-trade { width: 88px; }
+  table.mk th.c-rank, table.mk td.c-rank, table.mk th.c-stock, table.mk td.c-stock { display: none; }
+  table.mk th.c-bal, table.mk td.c-bal { min-width: 96px; } .mk-nm { min-width: 96px; }
   .mk-bal .bal-bar { width: 80px; }
 }
 `;
