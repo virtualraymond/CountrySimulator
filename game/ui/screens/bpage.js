@@ -249,7 +249,11 @@ export function predictCard(card, cur, store, tables, site, lvl = 1, group = '')
   let after = -(card.wages ?? 0) - (card.upkeep ?? 0);
   for (const g of goods) {
     const i = info(g), dS = q(card.outputs, g) - q(cur.outputs, g), dD = q(card.inputs, g) - q(cur.inputs, g);
-    const p1 = ok(i.price) && ok(i.base) && ok(i.supply) && ok(i.demand) ? priceAfter(i.base, i.supply, i.demand, dS, dD) : i.price;
+    // today's price moved by the switch's own effect: the formula's after/before ratio, not the formula's level (today's price is
+    // smoothed, so the formula with no change already differs from it, and that gap read as a price the switch caused)
+    const f0 = ok(i.base) && ok(i.supply) && ok(i.demand) ? priceAfter(i.base, i.supply, i.demand, 0, 0) : null;
+    const f1 = f0 > 0 ? priceAfter(i.base, i.supply, i.demand, dS, dD) : null;
+    const p1 = ok(i.price) && f0 > 0 && ok(f1) ? i.price * f1 / f0 : i.price;
     px.set(g, { before: i.price, after: p1 });
     after += q(card.outputs, g) * (p1 ?? 0) - q(card.inputs, g) * (p1 ?? 0);
   }
