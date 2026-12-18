@@ -76,7 +76,7 @@ test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷
   const at = (k) => { world.markets.price[i] = r * wool + k * bm; world.markets.pe[i] = world.markets.price[i]; return cottageOf(world, tables, s); };   // cloth price giving margin k x the base margin
   near(at(0.5).q, 0.5 * full.q);                               // halfway down the taper
   near(at(0.6).q, full.q);
-  assert.equal(at(0.4).q, 0);
+  near(at(0.4).q, 0);                                          // the taper ends here (rounding leaves 1e-17 at some price levels)
   assert.equal(at(0.3).q, 0);
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i]; world.markets.price[s * nG + gW] = 2 * wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];   // dear wool: the margin is what is left
   assert.ok(cottageOf(world, tables, s).cash < full.cash);
