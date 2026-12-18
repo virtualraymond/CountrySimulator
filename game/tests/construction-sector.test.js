@@ -134,8 +134,9 @@ test('a short national sector serves sites in queue order, each at its full week
 test('a sector in one state of a nation supplies a site in another state of the same nation', () => {
   const sim = createSim({ tables: FED, tablesHash: hash, seed: 'cs-nat' }), w = sim.world;
   const n = w.states.nation[STATE];
-  const other = [...w.states.nation.keys()].find((s) => s !== STATE && w.states.nation[s] === n && !w.buildings.some((b) => b.state === s && b.type === 'construction'));
-  assert.ok(other >= 0, 'the nation has a state with no sector');
+  const other = [...w.states.nation.keys()].find((s) => s !== STATE && w.states.nation[s] === n);
+  assert.ok(other >= 0, 'the nation has another state');
+  for (const x of w.buildings) if (x.type === 'construction' && x.state !== STATE) { x.capacity = 0; x.built = 0; }   // elelard's is the nation's only sector
   const sec = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
   sec.capacity = 12; sec.built = 12;
   w.sites.length = 0;
@@ -229,6 +230,9 @@ test('a new game\'s construction sectors are the treasury\'s, and private invest
 test('a sector with no points wanted buys no materials; with sites it buys for them; wages are paid either way', () => {
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'use' }), w = sim.world;
   w.sites.length = 0;
+  w.fiscal.worksPaused.fill(1);   // points are national: no government and no private site anywhere in the nation may want them
+  const pool = w.nations.ownersCash[w.states.nation[STATE]];
+  w.nations.ownersCash[w.states.nation[STATE]] = 0;
   const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
   const ledger = createLedger();
   for (let k = 0; k < 3; k++) assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], []);
@@ -237,6 +241,7 @@ test('a sector with no points wanted buys no materials; with sites it buys for t
   assert.ok(b.acct.wages > 0, 'the staff it has is paid all the same');
   const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const n = w.states.nation[STATE], cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
+  w.nations.ownersCash[n] = pool;
   inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
   runWeek(sim, { ledger });
   assert.ok(w.services.demand[STATE * nK + K] > 0, 'the site wants points');
