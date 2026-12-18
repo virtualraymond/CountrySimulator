@@ -10,6 +10,9 @@
 //   }
 
 export const TIER = Object.freeze({ I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
+/** Raymond 17 Dec 2026: research about 3 years a tech, not every few months. Every tier's cost x15 (start rate ~35 RP a
+ * week: an era-I tech ~2-3.5 years). Licence prices follow the cost (licences.js). */
+export const COST_SCALE = 15;
 export const FLAG_STEAM = 1;   // "any building on a steam method"
 export const FLAG_BANK = 2;    // "bank loans"
 
@@ -46,7 +49,7 @@ export function treeOf(tables) {
     const tier = TIER[r.tier];
     if (tier !== undefined) {
       real[t] = 1;
-      baseCost[t] = tier;                       // the era's cost; no cost modifiers (TECH-REWORK s.4)
+      baseCost[t] = tier * COST_SCALE;          // the era's cost x COST_SCALE; no cost modifiers (TECH-REWORK s.4)
     }
     decadeYear[t] = Number.isInteger(r.decade) ? r.decade : 0;
     const nd = [];
