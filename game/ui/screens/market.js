@@ -206,8 +206,6 @@ export function summaryHtml(model, sum) {
   return `<div class="mk-sum">`
     + stat('trade', 'Balance', ok(bal) ? `${bal > 0 ? '+' : ''}${esc(money(bal))}` : DASH, 'Goods your states sell minus goods they buy, a week, each state at its own price', sign)
     + stat('coin', 'GDP', made ? `${esc(money(sum.sold))}<i>/wk</i>` : DASH, 'What your states make a week, each state at its own price')
-    + stat('basket', 'Shortages', num(sum.short), 'Goods and services short in at least one of your states', sum.short ? ' neg' : '')
-    + stat('pallet', 'Gluts', num(sum.glut), 'Goods piling up unsold in at least one of your states')
     + `</div>`;
 }
 
@@ -232,7 +230,6 @@ const COLS = [
   ['made', 'Produced by', 'building', 'Buildings that make it (the number is how many sites you have)'],
   ['rank', 'Rank', 'trend', 'Your rank among the nations by output of the good, and your share of the world\'s output'],
   ['bal', 'Balance /wk', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; the small figure is the gap as a share of buy orders'],
-  ['where', 'Short / glut', 'state', 'How many of your states are short of the good (red) or have it piling up unsold (blue)'],
   ['sell', 'Sell /wk', 'pallet', 'Offered for sale a week in your states'],
   ['buy', 'Buy /wk', 'demand', 'Wanted a week in your states'],
   ['stock', 'Stocks', 'crate', 'Stocks and state stores in your states'],
@@ -249,7 +246,6 @@ export const MK_SORT = Object.freeze({
   good: (r) => r.name,
   made: (r) => (r.makers ? r.makers.reduce((t, m) => t + m.sites, 0) : null),
   bal: (r) => (ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null),
-  where: (r) => (r.shortStates || r.glutStates ? (r.shortStates ?? 0) - (r.glutStates ?? 0) / 100 : null),
   sell: (r) => r.supply,
   buy: (r) => r.demand,
   stock: (r) => r.stock,
@@ -290,15 +286,6 @@ export function balHtml(r) {
     + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 
-/** whereHtml(r) -> how many of your states are short of it / have a glut ("—" when neither). */
-export function whereHtml(r) {
-  const n = (x) => `${num(x)} state${x === 1 ? '' : 's'}`;
-  const parts = [];
-  if (r.shortStates > 0) parts.push(`<span class="mk-sh" title="${esc(`short in ${n(r.shortStates)} of yours`)}">${icon('basket', { size: 13 })}short in ${n(r.shortStates)}</span>`);
-  if (r.glutStates > 0) parts.push(`<span class="mk-gl" title="${esc(`piling up unsold in ${n(r.glutStates)} of yours`)}">${icon('pallet', { size: 13 })}glut in ${n(r.glutStates)}</span>`);
-  return parts.length ? `<div class="mk-wh">${parts.join('')}</div>` : `<span class="mk-z">${DASH}</span>`;
-}
-
 function goodRow(r, sel) {
   const dead = noMarket(r);
   const chips = [r.service || r.coming === undefined ? '' : comingChip(r.coming, { explain: r.comingExplain })].filter(Boolean).join('');
@@ -307,7 +294,6 @@ function goodRow(r, sel) {
     good: `<div class="mk-g1">${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 28, label: r.name })}<span class="mk-nm"><b class="mk-nmt">${esc(r.name)}</b>${chips ? `<span class="mk-chips">${chips}</span>` : ''}</span></div>`,
     made: makersHtml(r),
     bal: dead ? '<span class="mk-none" title="Nobody in your nation makes, buys or trades it yet">— not traded</span>' : balHtml(r),
-    where: dead ? '' : whereHtml(r),
     sell: dead ? '' : q(r.supply), buy: dead ? '' : q(r.demand),
     stock: r.service || dead ? '' : q(r.stock),
     trade: r.service || dead ? '' : !(r.imports > 5e-4) && !(r.exports > 5e-4) ? '<span class="mk-z" title="no imports or exports">—</span>'
@@ -553,8 +539,6 @@ table.mk th.c-bal, table.mk td.c-bal { min-width: 120px; } table.mk th.c-sell, t
 .mk-bn { font: 600 15px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; }
 .mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
 .mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }
-td.c-where { text-align: left; } .mk-wh { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; white-space: nowrap; }
-.mk-wh span { display: inline-flex; gap: 4px; align-items: center; } .mk-sh { color: var(--neg); } .mk-gl { color: var(--info); }
 table.mk tr.mk-deadh td { padding: 0 0 0 4px; border: none; background: none; }
 .mk-dt { width: 100%; justify-content: flex-start; gap: 8px; padding: 3px 10px; border: 1px dashed #6f603866; border-radius: 2px; background: #00000030; box-shadow: none; font: 13px var(--serif); color: var(--dim); }
 .mk-dt small { margin-left: 6px; font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
