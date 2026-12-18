@@ -22,6 +22,8 @@ import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
 import { effLand, landOf, cottageOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
+import { compileRecipes } from './production.js';
+import { methodOpen } from './research/gates.js';
 
 export { wageWeek };
 
@@ -91,13 +93,38 @@ export function plotMade(world, tables, bd) {
 }
 
 /**
+ * makeable(world, tables) -> Uint8Array nGoods: 1 when some nation has a method open that makes the good, or an
+ * overseas region sells it (found once a week). Nobody wants a good that nobody can make (Raymond, 18 Dec 2026):
+ * households leave it out of the need's mix even where old stock lies about; a need with no wanted good costs and
+ * orders nothing.
+ */
+const makeCache = new WeakMap();
+export function makeable(world, tables) {
+  const c = makeCache.get(world);
+  if (c && c.week === world.week && c.tables === tables) return c.out;
+  const nG = world.dims.nGoods, nN = world.dims.nNations ?? world.nations?.count ?? 0, out = new Uint8Array(nG);
+  for (const r of compileRecipes(tables).list) {
+    let open = null;
+    for (const o of r.outputs) {
+      if (o.item.kind !== 'good' || out[o.item.idx]) continue;
+      if (open === null) { open = false; for (let n = 0; n < nN && !open; n++) open = methodOpen(world, tables, n, r.id); }
+      if (open) out[o.item.idx] = 1;
+    }
+  }
+  const side = world.continent?.overseas?.side;
+  if (side) for (let i = 0; i < side.length; i++) if (side[i] === -1) out[i % nG] = 1;
+  makeCache.set(world, { week: world.week, tables, out });
+  return out;
+}
+
+/**
  * statePrices(world, tables, LP, s) -> { share (nSlots: renormalised mix over available goods), Pn (per need unit
  * price incl. shop trade), Pb (same shares at base prices), Psv (servant-week incl. board) } (s.5.2).
  */
 export function statePrices(world, tables, LP, s) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
   const svc = listServices(tables);
-  const share = new Float64Array(N.nSlots), Pn = new Float64Array(N.nN), Pb = new Float64Array(N.nN);
+  const share = new Float64Array(N.nSlots), Pn = new Float64Array(N.nN), Pb = new Float64Array(N.nN), can = makeable(world, tables);
   // households plan on expected prices (18 Dec 2026: every decision reads pe)
   const mpe = world.markets.pe ?? world.markets.price, spe = world.services.pe ?? world.services.price;
   const price = (it) => (it.kind === 'good' ? mpe[s * nG + it.idx] : spe[s * nK + it.idx]);
@@ -110,11 +137,11 @@ export function statePrices(world, tables, LP, s) {
   N.list.forEach((n, i) => {
     let tot = 0;
     n.items.forEach((it, j) => {
-      const ok = j === 0 || (it.kind === 'good' ? H.avail[s * nG + it.idx] > 0 : H.availK[s * nK + it.idx] > 0);
+      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
       if (ok) tot += H.mix[s * N.nSlots + it.slot];
     });
     n.items.forEach((it, j) => {
-      const ok = j === 0 || (it.kind === 'good' ? H.avail[s * nG + it.idx] > 0 : H.availK[s * nK + it.idx] > 0);
+      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
       share[it.slot] = !ok ? 0 : tot > 0 ? H.mix[s * N.nSlots + it.slot] / tot : (j === 0 ? 1 : 0);
       Pn[i] += share[it.slot] * (price(it) + it.shop * shopP);
       Pb[i] += share[it.slot] * (base(it) + it.shop * shopB);
@@ -616,12 +643,12 @@ export function afterMarket(ctx) {
 
 /** mixStep(world, tables, LP, s, step): mix += step x (target - mix), target_g = weight x price^-2 / Σ over available goods (s.5.2). */
 export function mixStep(world, tables, LP, s, step) {
-  const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK;
+  const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK, can = makeable(world, tables);
   for (const n of N.list) {
     const t = new Float64Array(n.items.length);
     let tot = 0;
     n.items.forEach((it, j) => {
-      const ok = j === 0 || (it.kind === 'good' ? H.avail[s * nG + it.idx] > 0 : H.availK[s * nK + it.idx] > 0);
+      const ok = it.kind === 'good' ? can[it.idx] === 1 && (j === 0 || H.avail[s * nG + it.idx] > 0) : j === 0 || H.availK[s * nK + it.idx] > 0;
       const pr = it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * nK + it.idx];
       t[j] = ok && pr > 0 ? it.weight / (pr * pr) : 0;
       tot += t[j];
