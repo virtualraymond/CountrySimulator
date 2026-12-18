@@ -253,6 +253,7 @@ test('owners\' choice: candidates are gate-legal mixes, and wages decide the lab
   KNOW_ALL(w);
   w.nations.econ[n] = ECON.MARKET;
   bd.ownerType = HOLDER.OWNERS;
+  w.week = 20;   // past every building's first switch window (nextSwitchWeek: weeks 0 to 8)
   const ctx = ctxOf(sim);
   const cands = (need = -Infinity) => investment.switchCandidates(ctx, n, need).filter((c) => c.b === b);
   const c0 = cands();
@@ -378,4 +379,15 @@ test('owners leave alone a building whose method the player set (Raymond 17 Dec 
   assert.ok(hit, 'some private building has a switch its owners would make');
   w.buildings[hit.b].playerMethod = true;
   assert.ok(!investment.switchCandidates(ctx, hit.n, -Infinity).some((c) => c.b === hit.b), 'the owners no longer switch it');
+});
+
+test('owners\' switch lock: 8 weeks give or take 4 per building, the first window spread over weeks 0 to 8 (no thundering herd, 17 Dec 2026)', () => {
+  const after = new Set(), first = new Set();
+  for (let b = 0; b < 500; b++) {
+    const d = investment.nextSwitchWeek({ methodWeek: 30 }, b) - 30, f = investment.nextSwitchWeek({}, b);
+    assert.ok(d >= 4 && d <= 12, `lock ${d} weeks`); assert.ok(f >= 0 && f <= 8, `first window week ${f}`);
+    after.add(d); first.add(f);
+  }
+  assert.equal(after.size, 9, 'every lock length from 4 to 12 occurs'); assert.equal(first.size, 9, 'every first week from 0 to 8 occurs');
+  assert.equal(investment.nextSwitchWeek({ methodWeek: 30 }, 7), investment.nextSwitchWeek({ methodWeek: 30 }, 7), 'fixed: a run replays the same');
 });

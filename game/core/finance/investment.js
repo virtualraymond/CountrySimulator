@@ -30,6 +30,7 @@ export const INVEST = Object.freeze({
   EXTRAP: 0.5,              // expected = recent + 0.5 x (recent - older)
   CONF_BASE: 0.7, CONF_K: 0.6, // x (0.7 + 0.6 x conf/100)
   NEW_LINE: 0.7,            // a type new to the state: today's margin (today's wages and prices, output at its best market after freight) x 0.7
+  METHOD_LOCK_JITTER: 4,    // owners' lock is 8 weeks give or take this many, per building and switch (nextSwitchWeek)
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
@@ -1316,7 +1317,7 @@ export function switchCandidates(ctx, n, need) {
     if (bd.closed || bd.plot || bd.hold || bd.ramp || bd.bankHeld || !(bd.capacity > 0)) continue;   // a bank-held building is not its owners' to retool
     if (bd.playerMethod) continue;   // the player set its method: the owners keep it (Raymond 17 Dec 2026, as in Victoria 3; commands.set_method)
     if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
-    if (bd.methodWeek != null && world.week - bd.methodWeek < INVEST.METHOD_LOCK_WEEKS) continue;
+    if (world.week < nextSwitchWeek(bd, b)) continue;   // each building's own lock, 8 weeks give or take 4 (no thundering herd)
     let alts = open.get(bd.type);
     if (!alts) open.set(bd.type, alts = methodsOf(tables, bd.type).filter((a) => !mixLock(world, tables, n, a.id)));
     if (alts.length < 2) continue;
@@ -1341,6 +1342,18 @@ export function switchCandidates(ctx, n, need) {
   }
   return out;
 }
+
+/**
+ * nextSwitchWeek(bd, b) -> the first week the owners may switch building b again (Raymond 17 Dec 2026): METHOD_LOCK_WEEKS give or
+ * take METHOD_LOCK_JITTER after its last switch, drawn per building and switch, so owners who see the same price move do not all
+ * switch in the same month. A building never switched is first free in week 0 to 2 x JITTER, spreading the opening wave too.
+ * A fixed hash, not the sim's random stream, so a run replays the same and other draws do not shift.
+ */
+export function nextSwitchWeek(bd, b) {
+  const J = INVEST.METHOD_LOCK_JITTER, k = mix32(b * 2654435761 + (bd.methodWeek ?? -1) * 40503) % (2 * J + 1);
+  return bd.methodWeek == null ? k : bd.methodWeek + INVEST.METHOD_LOCK_WEEKS - J + k;
+}
+const mix32 = (x) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
 
 /** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (equity share
  * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
