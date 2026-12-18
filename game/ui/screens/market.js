@@ -287,15 +287,16 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
   </div>`;
 }
 
-// Columns, V3 order: the good, rank, price (£ with its % from base and small bar), balance, sell over buy. Four number columns at most.
+// Columns, V3 order: the good, rank, price (£ with its % from base and small bar), balance, unfilled (orders imports did not reach), sell over buy.
 const COLS = [
   { key: 'good', label: 'Good', title: 'Click a row to open it; the name opens the good' },
   { key: 'rank', label: 'Rank', num: true, title: "Your rank among the nations by output of the good (open the row for your share of the world's output)" },
   { key: 'price', label: 'Price', num: true, title: 'Price at your capital, its change from the base price and a small bar against base' },
   { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value" },
+  { key: 'uf', label: 'Unfilled', num: true, title: "Buy orders in your states that found no goods this week. A shortage in Balance with little unfilled was covered by imports; unfilled left over means imports could not reach it (see the Unfilled tab for why)" },
   { key: 'sb', label: 'Sell / buy', num: true, title: 'Offered for sale (top) and wanted (bottom) a week in your states' },
 ];
-const COLS_CSS = 'minmax(0, 1fr) 30px 84px 54px 50px';
+const COLS_CSS = 'minmax(0, 1fr) 30px 84px 54px 46px 50px';
 
 /** gapValue(r) -> sell orders minus buy orders a week in money, each state at its own price (null when the row has no values). */
 export const gapValue = (r) => (ok(r.supplyV) && ok(r.wantedV) ? r.supplyV - r.wantedV : null);
@@ -307,6 +308,7 @@ export const MK_SORT = Object.freeze({
   price: (r) => (ok(r.price) && ok(r.base) && r.base > 0 ? r.price / r.base : r.price),
   made: (r) => (r.makers ? r.makers.reduce((t, m) => t + m.sites, 0) : null),
   bal: (r) => (ok(r.supply) && ok(r.demand) ? (gapValue(r) ?? r.supply - r.demand) : null),   // by value, so costly gaps come first
+  uf: (r) => (ok(r.unfilled) ? r.unfilled : null),
   sb: (r) => r.supply,
   sell: (r) => r.supply,
   buy: (r) => r.demand,
@@ -361,6 +363,16 @@ function balCell(r) {
   return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 
+/** ufCell(r) -> units of buy orders left unfilled a week (blank under half a percent of what is wanted); the hover sets it against the balance's shortage. */
+function ufCell(r) {
+  if (r.service || !ok(r.unfilled) || !ok(r.demand)) return `<span class="mk-z">${DASH}</span>`;
+  const u = shown(r.unfilled), d = shown(r.demand);
+  if (!(u > 0) || u < d * 0.005) return `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  const gap = Math.max(0, d - shown(r.supply)), covered = Math.max(0, gap - u);
+  const tip = `${num(u)} of ${num(d)} wanted went unfilled a week (${pct(Math.max(0, 1 - u / d))} filled)${gap > 0 ? ` · shortage in Balance ${num(gap)}, of which imports filled ${num(covered)}` : ''}`;
+  return `<span class="mk-bn sho" title="${esc(tip)}">${esc(num(u))}</span>`;
+}
+
 /** actHtml(r) -> what the player can do about a good his states are short of: build a maker, or open its trade orders. */
 export function actHtml(r) {
   const s = shown(r.supply), d = shown(r.demand);
@@ -396,8 +408,8 @@ function goodRow(r, sel, opened) {
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
     + `<div class="c-rank n">${dead ? '' : rankShort(r)}</div>`
     + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
-    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 2" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
-      : `<div class="c-bal n">${balCell(r)}</div><div class="c-sb n"><span class="mk-sbs" title="sell orders">${q(r.supply)}</span><span class="mk-sbb" title="buy orders">${q(r.demand)}</span></div>`);
+    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 3" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
+      : `<div class="c-bal n">${balCell(r)}</div><div class="c-uf n">${ufCell(r)}</div><div class="c-sb n"><span class="mk-sbs" title="sell orders">${q(r.supply)}</span><span class="mk-sbb" title="buy orders">${q(r.demand)}</span></div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
