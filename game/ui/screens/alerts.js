@@ -18,6 +18,8 @@ import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
 import { pct, money, num } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
+import { actButtonsHtml, installActs } from '../kit/acts.js';
+import { staplePick } from './population.js';
 
 // night 3: 'The Leagues' already has its article ("The The Leagues are angry")
 const theGroup = (n) => (/^the /i.test(String(n)) ? n : `The ${n}`);
@@ -80,7 +82,7 @@ const A = {
   'mine-exhausted': ['amber', 'g-raw', (a, N) => `The ${N.good(a.good)} deposit in ${N.state(a.state)} is worked out`, (a) => [st(a), L.invest]],
   'disease-pressure': ['amber', 'warning', (a, N) => `Disease pressure is high in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
   cholera: ['red', 'warning', (a, N) => `Cholera in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
-  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.profession != null && N.prof ? `${N.prof(a.profession)} ` : ''}fed ${pct(a.fed)}`, (a) => [st(a), L.population, L.market]],
+  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.profession != null && N.prof ? `${N.prof(a.profession)} ` : ''}fed ${pct(a.fed)}`, (a) => [st(a), L.population, a.state != null ? { acts: true, state: a.state, screen: 'state', args: { state: a.state, tab: 'markets' }, label: 'Act', icon: 'shield' } : null]],   // workflow audit: Guarantee / Ban export / Build the staple's building, right on the card
   // P5 (budget, politics, diplomacy)
   'treasury-overdrawn': ['red', 'treasury', (a, N) => `The treasury of ${N.nation(a.nation)} is overdrawn${a.amount != null ? ` (${money(a.amount)})` : ''}`, () => [L.budget, L.debt]],
   'works-advice': ['amber', 'shovel-rail', (a, N) => `Unemployment in ${N.nation(a.nation)} has stayed past the works line (${pct(a.avg3)})`, () => [L.works, L.workforce]],
@@ -163,6 +165,19 @@ export function alertInfo(a, N = names(null)) {
   return { sev: d.sev, icon: d.icon, text, levers: (d.levers(a) ?? []).filter(Boolean).slice(0, 3), bar: d.bar, known: true };
 }
 
+/**
+ * famineText(a, N, now) -> the famine card's line, with the state's numbers agreeing (workflow audit 17 Dec).
+ * now = { fed, share } of the state this week (snapshot fed; famineS = share of people flagged in famine). Famine starts after
+ * 8 weeks under 80% fed and ends after 8 weeks above 90% (core/pop/vital.js famineWeek), so a state can be fed 90% and still flagged.
+ */
+export function famineText(a, N, now = null) {
+  const where = N.state(a.state), nm = a.profession != null && N.prof ? `${N.prof(a.profession)} ` : '';
+  if (!now || !(now.fed >= 0)) return `Famine in ${where}: ${nm}fed ${pct(a.fed)}`;
+  const still = now.share >= 0.05 ? `; ${pct(now.share)} of people ${now.fed > 0.8 ? 'still ' : ''}in famine` : '';
+  const tail = now.share >= 0.05 && now.fed > 0.8 ? ', which lifts after 8 weeks above 90% fed' : now.share >= 0.05 ? ' (it lifts after 8 weeks above 90% fed)' : '';
+  return `Famine in ${where}: fed ${pct(now.fed)} now${still}${tail}`;
+}
+
 /** isMine(a, opts) -> true (about the player), false (about a rival), null (continent-wide / no owner). */
 export function isMine(a, { me = 0, meId = null, stateNation = [], stateIdx = () => -1, buildingState = () => -1 } = {}) {
   if (a.nation != null) return a.nation === me || (meId != null && a.nation === meId);
@@ -202,15 +217,15 @@ function countChip(g) {
   return g.count > 1 ? `<span class="count chip tn tn-neutral" title="raised ${g.count} times while it lasts">×${g.count}</span>` : '';
 }
 
-/** barHtml(groups, { maxRed, snoozed, open }) -> the bar (pure). */
-export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false } = {}) {
+/** barHtml(groups, { maxRed, snoozed, open, tables }) -> the bar (pure). An 'acts' lever draws the staple's Guarantee / Ban export / Build buttons (kit/acts.js). */
+export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false, tables = null } = {}) {
   const red = groups.filter((g) => g.sev === 'red');
   const nRed = open ? red.length : Math.min(red.length, maxRed);
   const shown = [...red.slice(0, nRed), ...groups.filter((g) => g.sev !== 'red')];
   const rows = shown.map((g) => {
     const S = SEV[g.sev];
     const t = tone(S.tone, { icon: S.icon });
-    const levers = g.info.levers.map((l) => `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}Open ${esc(l.label)}</button>`).join('');
+    const levers = g.info.levers.map((l) => l.acts ? actButtonsHtml(tables, { state: l.state, good: staplePick(tables) }) : `<button type="button" class="al-lv"${attrs({ 'data-open': l.screen, 'data-args': JSON.stringify(l.args ?? {}) })}>${icon(l.icon)}Open ${esc(l.label)}</button>`).join('');
     const wref = g.latest.whyRef ?? (g.latest.index != null ? `alert:${g.latest.index}` : null);
     const why = wref ? `<button type="button" class="al-why" data-why="${esc(wref)}" title="Why?">${icon('why')}Why?</button>` : '';
     return `<div class="al ${t.cls}" data-kind="${esc(g.kind)}" data-sev="${g.sev}" title="right-click: snooze this kind for ${SNOOZE_WEEKS} weeks">${icon(S.icon, { label: g.sev === 'red' ? 'act soon' : g.sev === 'amber' ? 'worth fixing' : 'news' })}`
@@ -293,7 +308,7 @@ function standingFamine(week) {
     if (last && week - (last.week ?? 0) <= SEV.red.keep) continue;          // its own alert is still on the bar
     const rec = { kind: 'famine', state: ids[s], fed: A.fed?.[s], week, index: last?.index ?? -1, mine: true, standing: true, whyRef: `explain:fed:${ids[s]}` };
     const info = alertInfo(rec, N);
-    rec.info = { ...info, text: `${info.text}, ${Math.round(fs[s] * 100)}% of its people in famine (still on)` };
+    rec.info = info;   // render() words it with this week's fed and famine share (famineText)
     out.push(rec);
   }
   return out;
@@ -304,9 +319,15 @@ function render() {
   dirty = false;
   const week = C.store.week ?? 0;
   for (const [k, until] of snooze) if (until <= week) snooze.delete(k);
-  const list = [...feed, ...standingFamine(week)].filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
+  const A = C.store.snap?.arrays, sIds = C.store.static?.ids?.states, NN = names(C.tables, C.meId);
+  const fresh = (a) => {   // a famine card reads this week's fed and famine share, not the week it was raised
+    if (a.kind !== 'famine' || !A?.fed || !sIds) return a;
+    const s = sIds.indexOf(a.state);
+    return s < 0 ? a : { ...a, info: { ...a.info, text: famineText(a, NN, { fed: A.fed[s], share: A.famineS ? A.famineS[s] : 0 }) } };
+  };
+  const list = [...feed, ...standingFamine(week)].map(fresh).filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
   const groups = groupAlerts(list, { week });
-  el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed });
+  el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed, tables: C.tables });
   const bd = typeof document !== 'undefined' && document.getElementById('tb-badges');
   if (bd) bd.innerHTML = badgesHtml(groups);
   const on = typeof document !== 'undefined' && document.getElementById('ol-n');
@@ -315,6 +336,8 @@ function render() {
 
 export function mount(target, ctx) {
   injectCss();
+  installActs(ctx);   // Guarantee / Ban export / works buttons (data-order) work anywhere on the page
+  import('./why.js').then((m) => m.installWhyActs?.(ctx)).catch(() => {});   // acting buttons on Why? chains in the Explain drawer
   el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); dirty = true; seenReady = ctx.store.readyMsg;
   take(ctx.store.readyMsg?.full?.alerts ?? []);            // the ready snapshot's alerts are history indices 0..k-1
   const host = el;

@@ -10,6 +10,8 @@ import { notYet } from '../kit/chips.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { tone } from '../kit/tone.js';
 import { clean } from '../kit/fmt.js';
+import { actButtonsHtml, worksButtonHtml } from '../kit/acts.js';
+import { staplePick } from './population.js';
 
 export const id = 'why';
 const OWN = 25, ELSEWHERE = 15;
@@ -24,6 +26,81 @@ const CSS = `
 .why li small { color: var(--dim); }
 .why h3 { margin: 6px 0 2px; font-size: 13px; color: var(--dim); display: flex; gap: 6px; align-items: center; text-transform: uppercase; letter-spacing: .05em; }
 `;
+
+// ---------------------------------------------------------------- acting buttons on Why? chains (workflow audit, 17 Dec)
+// The chain itself is drawn in the Explain drawer (screens/drawer.js). A node whose cause matches a lever gets that lever's
+// button right on it: one small table, add a row to add a mapping. Click handling is kit/acts.js (data-order) and
+// kit/directbuild.js (data-build-direct); a link lever is a plain data-open button.
+//   target(item, label) -> { state?, good? }  where the node sits: the drawer's crumb item ("why:explain:price:<s>:<g>", "fed:<s>") or the row's own words
+//   WHY_ACTS   row nodes: { id, test(label), html(tables, target) }
+//   ENTRY_ACTS whole entries / trails: { id, test(item), html(tables, target) } (appended at the end of the drawer body)
+export function whyTarget(item, label = '') {
+  const it = String(item ?? '');
+  let m = it.match(/(?:^why:explain:|^)price:([^:]+):([^:]+)$/);
+  if (m) return { state: m[1], good: m[2] };
+  m = it.match(/(?:^why:explain:|^)fed:([^:]+)$/);
+  if (m) return { state: m[1] };
+  m = String(label).match(/^fed share in (\S+)/);
+  return m ? { state: m[1] } : {};
+}
+const forState = (tables, t) => (t.state ? actButtonsHtml(tables, { state: t.state, good: t.good ?? staplePick(tables) }) : '');
+export const WHY_ACTS = Object.freeze([
+  { id: 'fed-here', test: (l) => /^fed share in |^Less made here$/.test(l), html: forState },   // Guarantee supply / Ban export / Build the maker, for the staple (or the trail's good) in that state
+  { id: 'works-off', test: (l) => /^Works programme: off\b/.test(l), html: () => worksButtonHtml(true) },   // set_works { on: true }: the programme has no level to set (money/budget.js sends the same)
+  { id: 'real-wages', test: (l) => /^Real wages below/.test(l), html: () => `<span class="acts"><button type="button" class="act" data-open="laws" data-args="{}" title="Wages are moved by laws">${icon('laws')}Open Laws</button></span>` },
+]);
+export const ENTRY_ACTS = Object.freeze([
+  { id: 'fed-entry', test: (item) => /^(why:explain:)?fed:[^:]+$/.test(item), html: forState },
+]);
+
+/** actsFor(item, label, tables) -> HTML of the buttons for a node (pure; tests). */
+export function actsFor(item, label, tables) {
+  const t = whyTarget(item, label), l = String(label ?? '').replace(/\s+/g, ' ').trim();
+  return WHY_ACTS.filter((a) => a.test(l)).map((a) => a.html(tables, t)).join('');
+}
+export function entryActsFor(item, tables) {
+  const t = whyTarget(item);
+  return ENTRY_ACTS.filter((a) => a.test(String(item ?? ''))).map((a) => a.html(tables, t)).join('');
+}
+
+let wCtx = null, wItem = null, wOffs = [], wBusy = false;
+function decorate() {
+  const body = typeof document !== 'undefined' && document.querySelector('#drawer .dw-body');
+  if (!body || !wCtx) return;
+  wBusy = true;
+  try {
+    for (const row of body.querySelectorAll('.dw-trail li, .dw-line')) {
+      if (row.querySelector('.acts') || row.nextElementSibling?.classList.contains('why-acts')) continue;
+      const lab = [...row.querySelectorAll('span')].find((x) => x.textContent.trim());   // the node's own words (not its number or week)
+      const html = actsFor(wItem, lab?.textContent ?? '', wCtx.tables);
+      if (!html) continue;
+      if (row.matches('li')) row.insertAdjacentHTML('beforeend', html);
+      else row.insertAdjacentHTML('afterend', `<div class="why-acts">${html}</div>`);
+    }
+    if (!body.querySelector('.why-acts.entry')) {
+      const html = entryActsFor(wItem, wCtx.tables);
+      if (html) body.insertAdjacentHTML('beforeend', `<div class="why-acts entry">${html}</div>`);
+    }
+  } finally { wBusy = false; }
+}
+
+/** installWhyActs(ctx): watch the Explain drawer and put the acting buttons on its nodes (installed once by alerts.js, which is always mounted). */
+export function installWhyActs(ctx) {
+  if (typeof document === 'undefined') return;
+  wCtx = ctx;
+  for (const f of wOffs) f?.();
+  wOffs = [ctx.bus.on('crumb', ({ last }) => { wItem = last ?? null; })];
+  const host = document.getElementById('drawer');
+  if (!host || host.__whyActs) return;
+  host.__whyActs = true;
+  let queued = false;
+  new MutationObserver(() => {
+    if (wBusy || queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; decorate(); }, 0);
+  }).observe(host, { childList: true, subtree: true });
+  decorate();
+}
 
 let el = null, ctxRef = null, lastWeek = null, busy = false;
 
