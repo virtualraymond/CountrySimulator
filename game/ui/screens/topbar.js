@@ -39,6 +39,9 @@ function injectCss() {
   const st = document.createElement('style'); st.id = 'css-u2-topbar'; st.textContent = CSS + PEAS_CSS; document.head.append(st);
 }
 
+/** signedPct(x) -> '+3.1%' / '-0.4%'. growthChip(x) -> GDP growth a year, real: green ▲ / red ▼ / grey ■ within ±0.5%. */
+const signedPct = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(100 * x).toFixed(1)}%`;
+const growthChip = (x) => (!Number.isFinite(x) ? '' : ` <small class="tn ${x > 0.005 ? 'tn-pos' : x < -0.005 ? 'tn-neg' : 'tn-neutral'}" aria-label="real growth a year">${x > 0.005 ? '▲' : x < -0.005 ? '▼' : '■'}${signedPct(x)}</small>`);
 const at = (a, i) => (a === undefined || a === null ? undefined : a[i]);
 
 /** topbarModel(get, opts) -> plain model of every item (absent fields stay undefined: R8). */
@@ -86,7 +89,7 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   } else m.food = { fed: undefined };
   // V3 top block extras: GDP, debt, people, literacy, unrest; bars measure us against the best nation
   const best = (f) => { const a = get(f); if (!a) return undefined; let b = 0; for (const v of a) if (Number.isFinite(v) && v > b) b = v; return b; };
-  m.econ = { gdp: at(get('outputYear'), me), gdpBest: best('outputYear'), debt: at(get('debt'), me), rev: at(get('revenueYear'), me) };
+  m.econ = { gdp: at(get('outputYear'), me), gReal: at(get('gdpReal'), me), gNom: at(get('gdpNominal'), me), gdpBest: best('outputYear'), debt: at(get('debt'), me), rev: at(get('revenueYear'), me) };
   m.research.best = best('rpWeek');
   m.standingBest = best('standing');
   const ph = get('pHead'), lit = get('literacy'), un = get('unrest'), nS = stateNation.length;
@@ -135,7 +138,8 @@ export function topbarHtml(m) {
   const cbWarn = cb && cb.k && cb.k !== 'in' ? ` <span class="tn tn-warn">${icon('warning', { size: 12 })}${cb.weeks < 0 ? 'overdrawn' : spanText(cb.weeks, true)}</span>` : '';
   r1.push(meter('money', { tab: 'budget' }, art('ui-treasury', 'treasury', 'treasury', 30), week + cbWarn, ok(T.cash) && E.rev > 0 ? T.cash / E.rev : null, ok(T.cash) && T.cash < 0 ? 'neg' : 'gold', `Treasury and weekly balance (taxes and minting in, spending out); bar: cash against a year of revenue${cbTip}. Opens the Budget`));
   // GDP a year; bar against the largest economy
-  r1.push(meter('money', { tab: 'budget' }, art('ui-gdp', 'gdp', 'output', 30), ok(E.gdp) ? ex(`gdp:${m.nid}`, `<span class="tb-big">${esc(money(E.gdp))}<small>/yr</small></span>`) : notYet(), E.gdpBest > 0 ? E.gdp / E.gdpBest : null, 'pos', 'Output a year (GDP); bar: against the largest economy'));
+  r1.push(meter('money', { tab: 'budget' }, art('ui-gdp', 'gdp', 'output', 30), ok(E.gdp) ? ex(`gdp:${m.nid}`, `<span class="tb-big">${esc(money(E.gdp))}<small>/yr</small></span>${growthChip(E.gReal)}`) : notYet(), E.gdpBest > 0 ? E.gdp / E.gdpBest : null, 'pos',
+    `Output a year (GDP)${ok(E.gReal) ? `; growth a year ${signedPct(E.gReal)} with prices taken out${ok(E.gNom) ? `, ${signedPct(E.gNom)} in money` : ''}` : '; growth shows after a quarter'}; bar: against the largest economy`));
   // Research (P6)
   const R = m.research;
   r1.push(meter('techtree', null, art('ui-research', 'rp', 'Innovation', 30), ok(R.rp)

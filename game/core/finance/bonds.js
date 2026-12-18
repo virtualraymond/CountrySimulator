@@ -14,6 +14,7 @@ import { FISCAL, N_TAX_SLOTS } from '../fiscal/consts.js';
 import * as fiscalEvents from '../fiscal/events.js';
 import { dateOf } from '../state.js';
 import { privateFrac } from './shares.js';
+import { recordGdp } from '../stats/gdp.js';
 
 /** Bond constants (money s.12; PROVISIONAL values, tune in build). Rates yearly. */
 export const BOND = Object.freeze({
@@ -442,6 +443,7 @@ export function weekly(ctx) {
   const nN = world.dims.nNations, week = world.week;
   ensureBook(world);
   recordWeek(world);
+  recordGdp(ctx);   // quarterly GDP and price level for growth a year (core/stats/gdp.js)
   nat.serviceYear.fill(0);
   let spent = false;
   for (const bond of cr.bonds) {

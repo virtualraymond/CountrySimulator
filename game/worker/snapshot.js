@@ -10,6 +10,7 @@
 
 import { OUT } from './protocol.js';
 import { listServices, dateOf } from '../core/state.js';
+import { priceLevel, serviceGoods, gdpGrowth } from '../core/stats/gdp.js';
 import { techId } from '../core/pm.js';
 import * as people from '../core/people.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
@@ -328,26 +329,16 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     if (w.central) arrays.lendGrowth = perNation(nN, (n) => lendGrowth(w, n));
     arrays.bankRate = perNation(nN, (n) => bankRateOf(w, n));
   }
-  // national price level (bible s.6.1, s.9.5 "price level since 1836"): capital price x national wanted over base x wanted,
-  // goods only (services and freight out); 1 = normal 1836 prices. Same rule as ui/screens/market.js priceLevel.
+  // national price level (1 = normal 1836 prices; core/stats/gdp.js priceLevel) and GDP growth a year: real (prices taken
+  // out), in money, and the price change over the same span (NaN before a quarter of records)
   {
-    const M = w.markets, nG = w.dims.nGoods, svcG = new Set(listServices(t).map((r) => r.good).filter((g) => g >= 0));
-    const lvl = new Float64Array(nN).fill(NaN), want = new Float64Array(nG);
+    const svc = serviceGoods(t), lvl = new Float64Array(nN), gReal = new Float64Array(nN), gNom = new Float64Array(nN), gPx = new Float64Array(nN);
     for (let n = 0; n < nN; n++) {
-      const cs = t.states.index?.get(t.nations.rows[n]?.capital);
-      if (cs === undefined || !M.base) continue;
-      want.fill(0);
-      for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) for (let g = 0; g < nG; g++) want[g] += M.demand[s * nG + g];
-      let a = 0, b = 0;
-      for (let g = 0; g < nG; g++) {
-        if (svcG.has(g) || !(want[g] > 0)) continue;
-        const i = cs * nG + g, base = M.base[i];
-        if (!(base > 0) || !(M.price[i] > 0)) continue;
-        a += M.price[i] * want[g]; b += base * want[g];
-      }
-      if (b > 0) lvl[n] = a / b;
+      lvl[n] = priceLevel(w, t, n, svc);
+      const g = gdpGrowth(w, n, lvl[n]);
+      gNom[n] = g ? g.nominal : NaN; gReal[n] = g?.real ?? NaN; gPx[n] = g?.prices ?? NaN;
     }
-    arrays.priceLevel = lvl;
+    arrays.priceLevel = lvl; arrays.gdpReal = gReal; arrays.gdpNominal = gNom; arrays.gdpPrices = gPx;
   }
   // Debt tab (night 3): the default spell (1 while in it; no bond sells, spending capped at revenue), its first week, and the
   // hard credit limit (bonds.limitOf), per nation; absent on worlds without the bond book

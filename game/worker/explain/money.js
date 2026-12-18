@@ -6,6 +6,7 @@ import { line, info, ledger, idx } from './lines.js';
 import { premiumOf, riskPremium, defaults30, bondRate, BOND, reservesMean, creditLimit, limitOf, inSpell } from '../../core/finance/bonds.js';
 import { PHASE_IDS, BANK, RATIOS, loanRate, lendingRoom, failureCut, bankRateOf, reservesValue, lendBook, profitSurprise, normalCapital } from '../../core/finance/banks.js';
 import { HOOKS } from '../../core/hooks.js';
+import { priceLevel, gdpGrowth } from '../../core/stats/gdp.js';
 import { lendGrowth, lolrNeed, capitalRatio, CB } from '../../core/finance/centralbank.js';
 import { INVEST } from '../../core/finance/investment.js';
 import { healthOf } from '../snapshot.js';
@@ -245,7 +246,12 @@ function gdp(env, args, id) {
   const by = new Map();
   for (const b of w.buildings) if (w.states.nation[b.state] === n && b.acct) by.set(b.state, (by.get(b.state) ?? 0) + (b.acct.revenue - b.acct.inputs));
   const rows = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const extra = rows.map(([s, x]) => info(`s_${t.states.rows[s].id}`, `This week in ${t.states.rows[s].name ?? t.states.rows[s].id}`, 'state', x, { unit: 'money', link: `output:${t.states.rows[s].id}` }));
+  const g = gdpGrowth(w, n, priceLevel(w, t, n));
+  const grow = !g ? [info('growth', 'Growth a year: shows once a quarter has passed', 'trend', NaN)] : [
+    info('real', `Growth a year, prices taken out (over ${g.weeks} weeks)`, 'trend', g.real ?? NaN, { unit: 'pct' }),
+    info('nominal', 'Growth a year, in money', 'money', g.nominal, { unit: 'pct' }),
+    info('prices', 'Prices over the same span, a year', 'market', g.prices ?? NaN, { unit: 'pct' })];
+  const extra = [...grow, ...rows.map(([s, x]) => info(`s_${t.states.rows[s].id}`, `This week in ${t.states.rows[s].name ?? t.states.rows[s].id}`, 'state', x, { unit: 'money', link: `output:${t.states.rows[s].id}` }))];
   return { id, title: `Output a year: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'gdp', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, links: [`debt:${t.nations.rows[n].id}`], spark: { field: 'outputYear', axis: 'N', index: n },
     hint: 'Value added: what buildings sold less the goods they used up. subsistence farming and pops\' own work are not in it.' };

@@ -167,7 +167,7 @@ export function nationRows(sim, arrays, { me = 0, date } = {}) {
       gdp: arrays.outputYear?.[n], gdpWk, revYear: arrays.revenueYear?.[n], treasury: arrays.treasury?.[n], debt: arrays.debt?.[n],
       taxWk: tax, spendWk: spend, balWk: tax - spend, forced: arrays.forcedBudget?.[n] || undefined,
       conf: arrays.conf?.[n], phase: arrays.phase?.[n], panic: arrays.panic?.[n] || undefined, bankRate: arrays.bankRate?.[n],
-      priceLevel: arrays.priceLevel?.[n],
+      priceLevel: arrays.priceLevel?.[n], gdpReal: arrays.gdpReal?.[n],
       pop: heads, jobless: supply > 0 ? jobless / supply : NaN, joblessTop: arrays.joblessRate?.[n],
       peasants: heads > 0 ? peas / heads : NaN, onPlot: supply > 0 ? onPlot / supply : NaN, farmShare: arrays.farmShare?.[n],
       wages, wIdx, prices,
@@ -226,7 +226,7 @@ export function checkRow(sim, arrays, { date } = {}) {
     if (!(a instanceof Float64Array || a instanceof Float32Array)) continue;
     let c = 0; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) c++;
     // these use NaN as "none" (no staff, no capital for the price level, nothing studied): not counted
-    if (c && !/^(bWage|bEmp|bNeed|bMargin|bReserve|farmShare|joblessRate|spendCap|priceLevel|studyLeft|pRealWage)$/.test(name)) { nonFinite += c; nf.push(name); }
+    if (c && !/^(bWage|bEmp|bNeed|bMargin|bReserve|farmShare|joblessRate|spendCap|priceLevel|gdpReal|gdpNominal|gdpPrices|studyLeft|pRealWage)$/.test(name)) { nonFinite += c; nf.push(name); }
   }
   const q = w.stocks?.qty;
   if (q) for (let i = 0; i < q.length; i++) if (q[i] < -1e-6) {
