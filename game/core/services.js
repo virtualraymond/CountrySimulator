@@ -121,6 +121,14 @@ export function updateServicePrice(ctx, s, k, base0 = null) {
   // base0: the nation's cost of a point (clearConstruction), in place of the state's own.
   if (base0 != null) sv.base[i] = base0;
   else if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
+  if (listServices(tables)[k].id === CONSTRUCTION) {
+    // Raymond, 17 Dec 2026 (later): construction points have no price, as in Victoria 3. Builders pay what a point costs
+    // to make (the crew-week plus the bill at today's prices); short points make sites wait, never cost more.
+    sv.lastPrice[i] = sv.price[i];
+    sv.price[i] = sv.base[i];
+    sv.band[i] = 0;
+    return;
+  }
   const base = sv.base[i], fm = floorMult(tables, k, world, s), cm = clearing.PRICE.CEIL;
   const price = sv.price[i];
   sv.lastPrice[i] = price;
@@ -154,10 +162,12 @@ export function clearService(ctx, book, s, k) {
   production.postServiceSells(ctx, book, s, k);
   production.postBuys(ctx, book, s, k, true);
   households.postServiceBuys(ctx, book, s, k);
-  if (list[k]?.id === CONSTRUCTION) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
+  const con = list[k]?.id === CONSTRUCTION;
+  if (con) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
-  clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: clearing.PRICE.CEIL });
-  if (list[k]?.id === CONSTRUCTION) investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
+  if (con) { sv.base[i] = ownCostPerCp(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i]; }   // no price: today's cost
+  clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: con ? Infinity : clearing.PRICE.CEIL });
+  if (con) investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
   clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows
   recordService(world, book, s, k);
   updateServicePrice(ctx, s, k);
@@ -182,7 +192,8 @@ export function clearServices(ctx, book) {
  * clearConstruction(ctx, book, k): construction points are national, as in Victoria 3 (Raymond, 17 Dec 2026). Every
  * construction sector of a nation sells into one book with every live site in the nation's states, at one price; the
  * points go to the sites in queue order (priority first, then the oldest), each at its full weekly rate, until none are
- * left (investment.queueSiteService). The nation's base is the cost of a point where it is made (ownCostPerCp of each
+ * left (investment.queueSiteService). Points have no price (Raymond, 17 Dec 2026, later): they are paid at their cost, the
+ * nation's base is the cost of a point where it is made (ownCostPerCp of each
  * state, weighted by the points its sectors offer; a plain mean when none offer). Price, base, band, supply, demand and
  * fill are then the same in every state of the nation. States with no nation clear on their own as before.
  */
@@ -213,10 +224,11 @@ export function clearConstruction(ctx, book, k) {
       plain += cost; w += offer[j]; c += offer[j] * cost;
     }
     const base = w > 0 ? c / w : plain / ss.length;
-    clearing.clearBook(ctx, book, { price: sv.price[i0], base: sv.base[i0], ceilMult: clearing.PRICE.CEIL });
+    sv.base[i0] = base;   // no price (Raymond, 17 Dec 2026, later): every point this week is paid at the nation's cost
+    clearing.clearBook(ctx, book, { price: base, base, ceilMult: Infinity });
     const n = nat[s0], share = world.politics ? world.lawFx?.stateBuild?.[n] : undefined;   // the law's state share of construction
     investment.queueSiteService(world, book, share ?? null);
-    clearing.settleBook(ctx, book, sv.price[i0]);
+    clearing.settleBook(ctx, book, base);
     recordService(world, book, s0, k);
     updateServicePrice(ctx, s0, k, base);
     for (let j = 1; j < ss.length; j++) {

@@ -138,6 +138,7 @@ export function marketModel(store, tables, me) {
   const svc = [];
   for (let k = 0; k < nK; k++) {
     const kid = services[k], i = cap * nK + k;
+    if (kid === 'construction') continue;   // construction points have no price and no market (Raymond, 17 Dec 2026)
     const serviceBand = j => inputBand(A.sPrice?.[j], A.sBase?.[j], A.sBand?.[j]);
     svc.push({ gid: kid, name: goodName(tables, kid), cat: 'service', service: true,
       price: A.sPrice?.[i], last: A.sLastPrice?.[i], base: A.sBase?.[i], band: serviceBand(i),

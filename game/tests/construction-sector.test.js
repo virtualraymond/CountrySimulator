@@ -47,7 +47,7 @@ function finish(sim, site, max = 40) {
     for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];   // work waits for materials (collapse B1): the cold start's market does not deliver them, so they count as arrived
     const r = runWeek(sim, { ledger });
     assert.deepEqual(r.breaks ?? [], [], `ledger holds in week ${k}`);
-    prices.push({ svc: cpPrice(sim.world, sim.tables ?? AUR, STATE), own: ownCostPerCp(sim.world, sim.tables ?? AUR, STATE) });
+    prices.push({ svc: cpPrice(sim.world, sim.tables ?? AUR, STATE), own: ownCostPerCp(sim.world, sim.tables ?? AUR, STATE), base: sim.world.services.base[STATE * sim.world.services.band.length / sim.world.dims.nStates + serviceOf(sim.tables ?? AUR)] });
   }
   return { weeks: k, prices };
 }
@@ -88,16 +88,16 @@ test('a site in a state with a sector buys CP and finishes; with no sector anywh
   assert.ok(A.site.done, 'finished');
   assert.ok(A.site.cpSector > 0.99 * A.site.crewWeeks, `bought its CP from the sector (${A.site.cpSector})`);
   assert.ok((A.site.cpOwn ?? 0) === 0, 'sites have no crews of their own');
-  assert.ok(a.prices.some((p) => p.svc < p.own), 'the sector sold under what its own crews cost');
+  assert.ok(a.prices.every((p) => Math.abs(p.svc - p.base) < 1e-9 * Math.max(1, p.base)), 'no price: a point is paid at its cost every week (Raymond, 17 Dec 2026)');
   // 17 Dec 2026 (Raymond): no own crews. Without a sector in the nation nothing builds; the site waits for one.
   const B = withSite(BARE);
-  const cash0 = B.site.cash, weeks = inv.INVEST.STUCK_WEEKS + 10;
+  const weeks = inv.INVEST.STUCK_WEEKS + 10;
   finish(B.sim, B.site, weeks);
   assert.ok(!B.site.done, 'not finished');
   assert.equal(B.site.workDone, 0, 'no work done');
   assert.equal(B.site.cpSector ?? 0, 0);
   assert.equal(B.site.cpOwn ?? 0, 0, 'no own crews');
-  assert.ok(B.site.cash >= cash0 - 1e-9 * Math.max(1, cash0), 'no crew wages were paid (the cash may only grow by owners\' top-ups)');
+  // no crews and no points bought (checked above): what the site's cash pays for is its fittings, which are real goods
   assert.ok(!B.site.foreclosed && !B.site.abandoned, 'waiting is not a reason to foreclose or abandon');
   assert.ok(B.site.stuck < inv.INVEST.STUCK_WEEKS, 'a site queued for points is not counted stuck');
 });
