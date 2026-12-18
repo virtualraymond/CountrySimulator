@@ -104,7 +104,12 @@ export function marketModel(store, tables, me) {
   const byCat = new Map();
   const catalogue = buildingCatalogue(tables), sites = ownSites(store, me);
   const bName = (t) => tables?.buildings?.rows?.find((b) => b.id === t)?.name ?? t;
-  const makersOf = (gid) => (catalogue.output.get(gid) ?? []).map((type) => ({ type, name: bName(type), sites: sites.get(type) ?? 0 }))
+  // open: you have a method of that building that makes the good (core/research/gates.js methodOpen); true without research data
+  const techA = A.tech, techIds = ids.techs ?? [], techAt = new Map(techIds.map((x, i) => [x, i]));
+  const knows = (t) => { const i = techAt.get(t); return i != null && techA[me * techIds.length + i] === 1; };
+  const canMake = (type, gid) => !techA || !techIds.length || (tables?.methods?.rows ?? []).some((m) => m.building === type && !m.openTech
+    && (m.outputs ?? []).some((o) => o.good === gid) && (m.start || (m.needs ?? []).every(knows)));
+  const makersOf = (gid) => (catalogue.output.get(gid) ?? []).map((type) => ({ type, name: bName(type), sites: sites.get(type) ?? 0, open: canMake(type, gid) }))
     .sort((a, b) => b.sites - a.sites);
   for (let g = 0; g < nG; g++) {
     const gid = goods[g];
@@ -129,7 +134,7 @@ export function marketModel(store, tables, me) {
       supply: sumOver(A.supply, own, nG, g), demand: sumOver(A.demand, own, nG, g),
       stock: A.stock ? sumOver(A.stock, own, nG, g) + (A.store ? sumOver(A.store, own, nG, g) : 0) : undefined,
       imports: sumOver(A.shippedIn, own, nG, g), exports: sumOver(A.shippedOut, own, nG, g),
-      wantedV: valueOf(A.demand), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: valueOf(A.shippedIn), exportsV: valueOf(A.shippedOut),
+      wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: valueOf(A.shippedIn), exportsV: valueOf(A.shippedOut),
       coming: nc, comingExplain: nationId ? `coming:${nationId}:${gid}` : null,
       short: shortStates > 0, glut: glutStates > 0,
       explain: capId ? priceId(capId, gid) : null,
@@ -144,6 +149,7 @@ export function marketModel(store, tables, me) {
       price: A.sPrice?.[i], last: A.sLastPrice?.[i], base: A.sBase?.[i], band: serviceBand(i),
       supply: sumOver(A.sSupply, own, nK, k), demand: sumOver(A.sDemand, own, nK, k),
       wantedV: A.sDemand && A.sPrice ? own.reduce((t, s) => t + (A.sDemand[s * nK + k] || 0) * (A.sPrice[s * nK + k] || 0), 0) : undefined,
+      supplyV: A.sSupply && A.sPrice ? own.reduce((t, s) => t + (A.sSupply[s * nK + k] || 0) * (A.sPrice[s * nK + k] || 0), 0) : undefined,
       shortStates: own.filter(s => serviceBand(s * nK + k) > 0).length, glutStates: A.sBand ? own.filter(s => A.sBand[s * nK + k] < 0).length : 0,
       short: own.some(s => serviceBand(s * nK + k) > 0), glut: anyOver(A.sBand, own, nK, k, (b) => b < 0),
       explain: capId ? spriceId(capId, kid) : null });
@@ -229,23 +235,26 @@ const COLS = [
   ['good', 'Good', 'market', 'Click a row to open the good beside the table'],
   ['made', 'Produced by', 'building', 'Buildings that make it (the number is how many sites you have)'],
   ['rank', 'Rank', 'trend', 'Your rank among the nations by output of the good, and your share of the world\'s output'],
-  ['bal', 'Balance /wk', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; the small figure is the gap as a share of buy orders'],
+  ['bal', 'Balance /wk', 'trade', 'Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; the small figure is the gap as a share of the larger side; sorts by the gap\'s value'],
   ['sell', 'Sell /wk', 'pallet', 'Offered for sale a week in your states'],
   ['buy', 'Buy /wk', 'demand', 'Wanted a week in your states'],
   ['stock', 'Stocks', 'crate', 'Stocks and state stores in your states'],
   ['trade', 'Imp / Exp /wk', 'ship', 'Imports (▼) and exports (▲) a week'],
 ];
-// a last empty column takes the spare width, so the data columns stay packed to the left with no blank band between them
+// a last column takes the spare width, so the data columns stay packed to the left; a short good's row puts its actions there
 const PAD = '<td class="c-pad" aria-hidden="true"></td>';
 const NC = COLS.length + 1;
 const NUMCOL = new Set(['sell', 'buy', 'stock', 'trade']);
+
+/** gapValue(r) -> sell orders minus buy orders a week in money, each state at its own price (null when the row has no values). */
+export const gapValue = (r) => (ok(r.supplyV) && ok(r.wantedV) ? r.supplyV - r.wantedV : null);
 
 /** Sort keys of the market table (header click). */
 export const MK_SORT = Object.freeze({
   rank: (r) => (ok(r.world?.rank) && r.world.share > 0 ? r.world.rank : null),
   good: (r) => r.name,
   made: (r) => (r.makers ? r.makers.reduce((t, m) => t + m.sites, 0) : null),
-  bal: (r) => (ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null),
+  bal: (r) => (ok(r.supply) && ok(r.demand) ? (gapValue(r) ?? r.supply - r.demand) : null),   // by value, so costly gaps come first
   sell: (r) => r.supply,
   buy: (r) => r.demand,
   stock: (r) => r.stock,
@@ -274,16 +283,26 @@ export function rankHtml(r) {
   return `<span class="mk-rk" title="Rank among the nations by output, and your share of the world's output"><b>#${esc(num(w.rank))}</b> · ${esc(pct(w.share))}</span>`;
 }
 
-/** balHtml(r) -> the balance as a readable signed number, its share of buy orders, and a centre bar (length = gap ÷ larger side). */
+/** balHtml(r) -> the balance as a readable signed number, the gap ÷ the larger side (never over 100%), and a centre bar of the same length. */
 export function balHtml(r) {
   const s = shown(r.supply), d = shown(r.demand);
   if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
   const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
   const w = Math.min(50, Math.abs(gap) / top * 50);
-  const share = !even && d > 0 ? `${sign}${pct(Math.abs(gap) / d)}` : '';
-  return `<div class="mk-bal" title="${esc(`offered ${num(s)} · wanted ${num(d)} a week`)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}${share ? `<small>${esc(share)}</small>` : ''}</span>`
+  const share = !even ? `${sign}${pct(Math.abs(gap) / top)}` : '';
+  const gv = gapValue(r), worth = !even && ok(gv) ? ` · gap worth ${money(Math.abs(gv))} a week, each state at its own price` : '';
+  return `<div class="mk-bal" title="${esc(`offered ${num(s)} · wanted ${num(d)} a week${worth}`)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}${share ? `<small>${esc(share)}</small>` : ''}</span>`
     + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
+}
+
+/** actHtml(r) -> what the player can do about a good his states are short of: build a maker, or open its trade orders. */
+export function actHtml(r) {
+  const s = shown(r.supply), d = shown(r.demand);
+  if (r.service || !ok(s) || !ok(d) || !(d > s) || num(d - s) === num(0)) return '';
+  const m = r.makers?.find((x) => x.open !== false);   // a building you have the method for; none: only trade can fill the gap
+  return `<span class="mk-do">${m ? `<button type="button" class="mk-act" data-open="planner" data-args="${esc(JSON.stringify({ type: m.type, good: r.gid, role: 'output' }))}" title="${esc(`Build a ${m.name} to make ${r.name}`)}">${icon('building', { size: 13 })}Build</button>` : ''}`
+    + `<button type="button" class="mk-act" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'overrides', good: r.gid }))}" title="${esc(`Trade orders for ${r.name}: guarantee supply or ban exports`)}">${icon('ship', { size: 13 })}Import</button></span>`;
 }
 
 function goodRow(r, sel) {
@@ -299,7 +318,7 @@ function goodRow(r, sel) {
     trade: r.service || dead ? '' : !(r.imports > 5e-4) && !(r.exports > 5e-4) ? '<span class="mk-z" title="no imports or exports">—</span>'
       : `<div class="mk-io">${r.imports > 5e-4 ? `<span class="mk-in" title="imports a week">${ARROW.down} ${q(r.imports)}</span>` : ''}${r.exports > 5e-4 ? `<span class="mk-out" title="exports a week">${ARROW.up} ${q(r.exports)}</span>` : ''}</div>`,
   };
-  return `<tr class="mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})">${COLS.map(([k]) => `<td class="c-${k}${NUMCOL.has(k) ? ' n' : ''}">${cells[k]}</td>`).join('')}${PAD}</tr>`;
+  return `<tr class="mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})">${COLS.map(([k]) => `<td class="c-${k}${NUMCOL.has(k) ? ' n' : ''}">${cells[k]}</td>`).join('')}${dead ? PAD : `<td class="c-pad">${actHtml(r)}</td>`}</tr>`;
 }
 
 const catHead = (cat, ic, rows, shut) => {
@@ -336,14 +355,14 @@ export function marketHtml(model, filter = 'all', selected = null, collapsed = n
     body += `<tbody class="mk-g${shut ? ' shut' : ''}">${catHead(c, ic, kept, shut)}${shut ? '' : rowsHtml(c, kept)}</tbody>`;
   };
   if (sort?.key) {
-    const all = [...model.categories.flatMap((c) => c.rows), ...model.services]
-      .filter((r) => (cat === 'all' || r.cat === cat) && keep(r, filter) && (!text || r.name.toLowerCase().includes(text) || r.gid.includes(text)));
+    const pass = (r) => (cat === 'all' || r.cat === cat) && keep(r, filter) && (!text || r.name.toLowerCase().includes(text) || r.gid.includes(text));
+    const all = model.categories.flatMap((c) => c.rows).filter(pass), svc = model.services.filter(pass);
     const label = COLS.find(([k]) => k === sort.key)?.[1] ?? sort.key;
-    if (all.length) {
-      count = all.length;
-      body = `<tbody class="mk-g"><tr class="mk-cat"><th colspan="${NC}" scope="rowgroup"><span class="mk-tog mk-sorted"><span class="mk-cl">${icon('trend', { size: 18 })}<span class="mk-cn">Sorted by ${esc(label.toLowerCase())}</span><button type="button" class="mk-unsort" data-sort-clear>${icon('cross', { size: 12 })}Show categories</button></span><span class="mk-cnt">${num(all.length)}</span></span></th></tr>`
-        + rowsHtml('_sorted', sortRows(all, sort, MK_SORT)) + `</tbody>`;
-    }
+    count = all.length + svc.length;
+    // services are capacity, not goods on a shelf: they keep their own band, sorted the same way
+    if (count) body = `<tbody class="mk-g"><tr class="mk-cat"><th colspan="${NC}" scope="rowgroup"><span class="mk-tog mk-sorted"><span class="mk-cl">${icon('trend', { size: 18 })}<span class="mk-cn">Sorted by ${esc(label.toLowerCase())}</span><button type="button" class="mk-unsort" data-sort-clear>${icon('cross', { size: 12 })}Show categories</button></span><span class="mk-cnt">${num(all.length)}</span></span></th></tr>`
+      + rowsHtml('_sorted', sortRows(all, sort, MK_SORT)) + `</tbody>`
+      + (svc.length ? `<tbody class="mk-g${collapsed.has('service') ? ' shut' : ''}">${catHead('service', 'wagon', svc, collapsed.has('service'))}${collapsed.has('service') ? '' : rowsHtml('service', sortRows(svc, sort, MK_SORT))}</tbody>` : '');
   } else {
     for (const { cat: c, rows } of model.categories) block(c, catIcon(model, c), rows);
     block('service', 'wagon', model.services);
@@ -496,8 +515,6 @@ table.mk td.c-good { z-index: 1; padding-right: 10px;
 table.mk tr.mk-row:hover td.c-good { background: linear-gradient(90deg, color-mix(in srgb, var(--gc, #6f6038) 34%, transparent), color-mix(in srgb, var(--gc, #6f6038) 20%, transparent)), var(--row-hi); }
 table.mk tr.mk-row.sel td.c-good { box-shadow: inset 1px 0 0 var(--gold), inset 0 1px 0 var(--gold), inset 0 -1px 0 var(--gold), 6px 0 6px -4px #000c; }
 .mk-io { display: flex; flex-direction: column; align-items: flex-end; gap: 0; } .mk-io .num { font-size: 12.5px !important; text-decoration: none !important; }
-.mk-acts { display: flex; gap: 3px; justify-content: flex-end; opacity: 0; transition: opacity .12s; }
-table.mk tr.mk-row:hover .mk-acts, table.mk tr.mk-row.opened .mk-acts, table.mk tr.mk-row.sel .mk-acts, .mk-acts:focus-within { opacity: 1; }
 table.mk tr.mk-subh { background: none; box-shadow: none; }
 table.mk tr.mk-subh td { padding: 4px 6px 0 46px; border-left: none !important; color: var(--gold); font-size: 12.5px; font-style: italic; }
 table.mk tr.mk-subh td span { display: inline-flex; gap: 5px; align-items: center; } table.mk tr.mk-subh small { color: var(--dim); margin-left: 8px; }
@@ -538,12 +555,14 @@ table.mk th.c-bal, table.mk td.c-bal { min-width: 120px; } table.mk th.c-sell, t
 .mk-bn { font: 600 15px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; }
 .mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
 .mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }
+.mk-do { display: inline-flex; gap: 6px; padding-left: 10px; } .mk-act { padding: 2px 8px; gap: 4px; font: 12.5px var(--serif); border-radius: 2px; white-space: nowrap; }
+table.mk td.c-pad { text-align: left; }
 table.mk tr.mk-deadh td { padding: 0 0 0 4px; border: none; background: none; }
 .mk-dt { width: 100%; justify-content: flex-start; gap: 8px; padding: 3px 10px; border: 1px dashed #6f603866; border-radius: 2px; background: #00000030; box-shadow: none; font: 13px var(--serif); color: var(--dim); }
 .mk-dt small { margin-left: 6px; font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .mk-dt:hover:not([disabled]) { color: var(--gold-hi); border-color: var(--gold-lo); }
 table.mk tr.mk-row td { height: 34px; }
-.mk-split.has-good table.mk th.c-rank, .mk-split.has-good table.mk td.c-rank, .mk-split.has-good table.mk th.c-stock, .mk-split.has-good table.mk td.c-stock { display: none; }
+.mk-split.has-good table.mk .mk-do, .mk-split.has-good table.mk th.c-rank, .mk-split.has-good table.mk td.c-rank, .mk-split.has-good table.mk th.c-stock, .mk-split.has-good table.mk td.c-stock { display: none; }
 .mk-in { color: var(--info, #78b4e6); } .mk-out { color: var(--pos); } .mk-io { align-items: flex-end; }
 table.mk tr.mk-row.sel { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000c; }
 .mk-food { display: grid; gap: 8px; overflow: auto; } .mk-fnote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold-lo); background: #ffffff0a; color: #d8cfb6; }
