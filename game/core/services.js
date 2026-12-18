@@ -214,7 +214,8 @@ export function clearConstruction(ctx, book, k) {
     }
     const base = w > 0 ? c / w : plain / ss.length;
     clearing.clearBook(ctx, book, { price: sv.price[i0], base: sv.base[i0], ceilMult: clearing.PRICE.CEIL });
-    investment.queueSiteService(world, book);
+    const n = nat[s0], share = world.politics ? world.lawFx?.stateBuild?.[n] : undefined;   // the law's state share of construction
+    investment.queueSiteService(world, book, share ?? null);
     clearing.settleBook(ctx, book, sv.price[i0]);
     recordService(world, book, s0, k);
     updateServicePrice(ctx, s0, k, base);

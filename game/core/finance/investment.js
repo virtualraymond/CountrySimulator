@@ -22,7 +22,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
-import { stateFunded, payShortfall } from '../fiscal/statebuild.js';
+import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
 import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
@@ -1566,11 +1566,14 @@ export function postSiteServiceBuys(ctx, book, states, k) {
 }
 
 /**
- * queueSiteService(world, book): after clearBook on a construction book, the CP the sites got together are handed out again in
- * queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the oldest site (world.sites order), each
- * filled in full before the next gets any. Sellers, other buyers and the total are unchanged, so goods and money still balance.
+ * queueSiteService(world, book, share): after clearBook on a construction book, the CP the sites got together are handed out
+ * again in queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the oldest (world.sites order),
+ * each filled in full before the next gets any. share (the Economic system law's guaranteed state share of construction,
+ * FX.stateBuild; laws-interest-groups.md, Victoria 3): government sites (statebuild.isStateSite) get that share of the points
+ * in their own queue order, private sites the rest in theirs, and what either side cannot use goes to the other. share null
+ * (no law in force): one queue by age. Sellers, other buyers and the total are unchanged, so goods and money still balance.
  */
-export function queueSiteService(world, book) {
+export function queueSiteService(world, book, share = null) {
   const { bType, bId, bQty, bGot } = book;
   const idx = [];
   let got = 0, want = 0;
@@ -1581,7 +1584,13 @@ export function queueSiteService(world, book) {
   if (idx.length < 2 || !(got < want - EPS)) return;
   const sites = world.sites;
   idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0) || bId[a] - bId[b]);
-  for (const i of idx) { const q = Math.min(bQty[i], got); bGot[i] = q; got -= q; }
+  const fill = (list, n) => { for (const i of list) { const q = Math.min(bQty[i], n); bGot[i] = q; n -= q; } };
+  if (share == null) { fill(idx, got); return; }
+  const gov = idx.filter((i) => isStateSite(sites[bId[i]])), priv = idx.filter((i) => !isStateSite(sites[bId[i]]));
+  const gW = gov.reduce((a, i) => a + bQty[i], 0), pW = priv.reduce((a, i) => a + bQty[i], 0);
+  let g = Math.min(gW, Math.max(0, Math.min(1, share)) * got), p = Math.min(pW, got - g);
+  g = Math.min(gW, got - p);   // what private sites leave goes to the government's
+  fill(gov, g); fill(priv, p);
 }
 
 /** noteSiteService(ctx, i, units): the SITE branch of a service settlement: CP bought by site i (progress adds them to workDone). */
@@ -1655,6 +1664,7 @@ export function progress(ctx) {
     }
     // A site that asked the pool for points and got none is waiting its turn in the queue, not stuck.
     const queued = (site.cpPost ?? 0) > EPS;
+    site.cpPostLast = site.cpPost ?? 0;   // the CP it posted this week (0: its materials or cash held it, not the pool)
     site.cpAsk = 0; site.cpPost = 0;
     const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(bought > EPS) && !arrived && !queued;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;

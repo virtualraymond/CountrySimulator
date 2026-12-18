@@ -28,6 +28,6 @@ test('the screen renders for an empty and a non-empty queue', () => {
     sites: [{ type: 'wagons', state: 't5_a0', size: 1, public: true, work: .4, weeksLeft: 5, stalled: false, shortages: [] },
       { type: 'wagons', state: 't5_a0', size: 3, public: false, work: .7, weeksLeft: 2, stalled: true, shortages: ['grain'] }] };
   const html = worksHtml(ctx, full, { busy: true });
-  assert.match(html, /data-qmove="1"/); assert.match(html, /stalled/); assert.doesNotMatch(html, /no budget/);
+  assert.match(html, /data-qmove="1"/); assert.match(html, /materials: /); assert.doesNotMatch(html, /no budget/);
   assert.match(worksChip({ underway: 2, waiting: 1 }), /2 under way/);
 });

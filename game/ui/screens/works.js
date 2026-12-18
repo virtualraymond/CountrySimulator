@@ -52,17 +52,19 @@ function barTitle(tables, s, e) {
   const L = [`${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
   const shorts = (s.shortages ?? []).map((g) => goodName(tables, g));
   if (s.waiting) {
-    L.push(`Waiting: the projects above it took all ${p1(e ? e.used : c.ahead)} points the nation made this week.`);
+    L.push(s.public ? `Waiting: the government's share of the nation's points went to the projects above it (${p1(c.ahead)} this week).`
+      : `Waiting: the private share of the nation's points went to the projects above it (${p1(c.ahead)} this week).`);
     if (shorts.length) L.push(`Its own materials are also short here: ${shorts.join(', ')}.`);
     L.push(s.public ? 'To start it sooner: move it up the queue, or build construction sector levels.' : 'Private projects share the same points: more construction sector levels help them too.');
     return L.join('\n');
   }
-  if (shorts.length) L.push(`Waiting for its own materials: ${shorts.join(', ')}. Work runs at most one week ahead of what has arrived.`);
+  const needs = (s.needs ?? []).map((g) => goodName(tables, g));
+  if (shorts.length || needs.length) L.push(`Waiting for its own materials: ${(shorts.length ? shorts : needs).join(', ')}. Work runs at most one week ahead of what has arrived; its points go to the next project meanwhile.`);
   else if (s.stalled) L.push('Its owners cannot pay for this week\'s points.');
   else if (c.got >= c.rate - 0.05) L.push('Building at full pace.');
   else if (c.got > 0) L.push(`Slowed: the projects above it took ${p1(c.ahead)} points and it got what was left.`);
   else L.push('It took no points this week although some were left; it starts again next week.');
-  if (!shorts.length && c.got < c.rate - 0.05 && !s.stalled) {
+  if (!shorts.length && !needs.length && c.got < c.rate - 0.05 && !s.stalled) {
     if (e && e.shorts.length) L.push(`The construction sector is short of ${e.shorts.slice(0, 3).map((x) => goodName(tables, x.good)).join(', ')}, so it makes ${pct(e.full > 0 ? e.made / e.full : 1)} of its points.`);
     L.push(s.public ? 'To speed it up: move it up the queue, build construction sector levels, or supply the sector\'s inputs.' : 'Private projects share the same points: more construction sector levels help them too.');
   }
@@ -72,9 +74,10 @@ function barTitle(tables, s, e) {
 /** siteRow(tables, s, busy, e) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
 function siteRow(tables, s, busy, e = null) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g));
-  const stall = !s.waiting && (s.stalled || shorts.length);
+  const needs = (s.needs ?? []).map(g => goodName(tables, g));
+  const stall = !s.waiting && (s.stalled || shorts.length || needs.length);
   const status = stall
-    ? `<span class="wk-stall" title="${esc(shorts.length ? 'Waiting for ' + shorts.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}stalled${shorts.length ? ': ' + esc(shorts.slice(0, 2).join(', ')) + (shorts.length > 2 ? '…' : '') : ''}</span>`
+    ? (() => { const m = shorts.length ? shorts : needs; return `<span class="wk-stall" title="${esc(m.length ? 'Waiting for ' + m.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}${m.length ? 'materials: ' + esc(m.slice(0, 2).join(', ')) + (m.length > 2 ? '…' : '') : 'stalled'}</span>`; })()
     : s.waiting ? `<span class="wk-dim" title="Construction points are national and go to the queue from the top; this project gets them once those above it are served">${icon('timer', { size: 13 })}waiting for points</span>`
     : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
@@ -126,7 +129,7 @@ export function worksHtml(ctx, q, view = {}) {
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
     <section><h3>Government</h3>
       ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
-      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
+      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
     <section><h3>Private</h3>
       ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
 }

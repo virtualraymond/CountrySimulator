@@ -29,3 +29,18 @@ test('other buyers keep what they got, and a sector with room changes nothing', 
   queueSiteService(world, full);
   assert.deepEqual([...full.bGot], [6, 6]);
 });
+
+test('the law share: government sites get the state share in their own order, private the rest; unused points cross over', () => {
+  const G = { ownerType: HOLDER.TREASURY, purpose: 'state' }, P = { ownerType: HOLDER.OWNERS };
+  // private sites 0, 1 are older than government sites 2, 3; 8 points in all, every site wants 6
+  const world = { sites: [{ ...P }, { ...P }, { ...G }, { ...G }] };
+  const b = book([{ id: 0, qty: 6, got: 2 }, { id: 1, qty: 6, got: 2 }, { id: 2, qty: 6, got: 2 }, { id: 3, qty: 6, got: 2 }]);
+  queueSiteService(world, b, 0.25);
+  assert.deepEqual([...b.bGot], [6, 0, 2, 0], 'Laissez-faire 25%: the top government site gets 2, the oldest private site 6');
+  const c = book([{ id: 0, qty: 6, got: 2 }, { id: 1, qty: 6, got: 2 }, { id: 2, qty: 6, got: 2 }, { id: 3, qty: 6, got: 2 }]);
+  queueSiteService(world, c, 0.75);
+  assert.deepEqual([...c.bGot], [2, 0, 6, 0], '75%: the top government site full, private the rest');
+  const d = book([{ id: 0, qty: 1, got: 2 }, { id: 2, qty: 6, got: 2 }, { id: 3, qty: 6, got: 2 }]);
+  queueSiteService(world, d, 0.25);
+  assert.deepEqual([...d.bGot], [1, 5, 0], 'private wants only 1: the rest of its share goes to the government queue');
+});

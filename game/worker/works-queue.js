@@ -73,13 +73,15 @@ export function worksQueue(sim, me) {
     return { state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week, why };
   });
   const sites = [];
-  // the pool's order (investment.queueSiteService): priority first, then the oldest; 'ahead' = points the sites above took
+  // the pool's order (investment.queueSiteService): government and private queues each priority first, then the oldest;
+  // 'ahead' = points the sites above it in its own queue took
   const mine = [];
   (w.sites ?? []).forEach((site, i) => { if (!site.done && !site.abandoned && w.states.nation[site.state] === me) mine.push([site, i]); });
   mine.sort((a, b) => (b[0].priority ? 1 : 0) - (a[0].priority ? 1 : 0) || a[1] - b[1]);
   const eff = efficiency(sim, me);
-  let ahead = 0;
+  const ahead2 = { gov: 0, priv: 0 };
   for (const [site] of mine) {
+    const side = works.isStateSite(site) ? 'gov' : 'priv', ahead = ahead2[side];
     const row = tables.buildings?.rows[tables.buildings.index.get(site.type)];
     const crew = row ? crewPerUnit(row) : 0;
     const weeks = crew > 0 ? buildWeeks(crew) : null;
@@ -91,12 +93,15 @@ export function worksQueue(sim, me) {
       work, weeksLeft: work == null || !weeks ? null : pace(site, weeks),
       // waiting for points: it got none and the projects above it used every point the nation made (its own materials,
       // if short, are named in the hover, not as the cause)
-      waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && eff.dry,
+      waiting: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && (site.cpPostLast ?? 0) > 0 && eff.dry,
+      // held by its own materials: it ordered no points this week because none of its next week's materials had arrived
+      needs: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && !((site.cpPostLast ?? 0) > 0) && !site.stall
+        ? Object.keys(site.want ?? {}).filter((id) => site.want[id] > 1e-9) : [],
       cp: site.crewWeeks > 0 ? { got: site.cpLast ?? 0, rate: site.crewWeeks / Math.max(1, site.weeks ?? 1), ahead, priority: !!site.priority } : null,
       stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
       shortages: siteShortages(w, tables, site),
     });
-    ahead += site.cpLast ?? 0;
+    ahead2[side] += site.cpLast ?? 0;
   }
   return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE,
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
