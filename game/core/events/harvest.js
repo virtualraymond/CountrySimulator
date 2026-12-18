@@ -28,6 +28,7 @@ import { addProject } from '../fiscal/statebuild.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { seedLoans } from '../politics/events.js';
+import { eventsOff } from '../stages/politics.js';
 
 /** Starting values (world.md s.5-6). PROV = provisional, tune in build. */
 export const HARVEST = Object.freeze({
@@ -109,9 +110,12 @@ export function cellMult(H, kind, s, g) {
 export const outlookOf = (q) => (q >= HARVEST.GOOD_AT ? 1 : q <= HARVEST.POOR_AT ? -1 : 0);
 
 const nationId = (tables, n) => tables.nations.rows[n].id;
-/** card(ctx, event, n, unit, kind): open a card for nation n; none for the unplayable pseudo-nation (P8 s.4.1). */
+/** card(ctx, event, n, unit, kind): open a card for nation n; none for the unplayable pseudo-nation (P8 s.4.1), and
+ *  none in any nation while the debug switch has events off (debug_political_events; the weather itself still runs:
+ *  only the card and its choices go). */
 function card(ctx, event, n, unit, kind = 'event') {
   if (ctx.tables.nations.rows[n]?.playable === false) return;
+  if (ctx.world.politics && eventsOff(ctx.world.politics)) return;
   openCard(ctx, { event, nation: n, unit, kind });
 }
 const stateId = (tables, s) => tables.states.rows[s].id;

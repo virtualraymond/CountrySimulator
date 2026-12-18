@@ -41,6 +41,23 @@ test('turned on, events run (the 1836 start strikes in week 3); turned off, runn
   assert.deepEqual(alerts, []);
 });
 
+test('events off: two years open no harvest card and the weather still moves the harvest; on, harvest cards open', async () => {
+  const run = async (off) => {
+    const sim = await game(), w = sim.world, seen = new Set();
+    w.politics.eventsOff = off ? 1 : 0;
+    for (let k = 0; k < 104; k++) {
+      const out = runWeek(sim, {});
+      for (const a of out?.alerts ?? sim.alerts ?? []) if (/^H\d\d$/.test(a.event ?? '')) seen.add(a.event);
+      for (const c of w.events.cards) if (/^H\d\d$/.test(c.event)) seen.add(c.event);
+    }
+    return { seen, moved: [...w.harvest.q].some((q) => q !== 1) };
+  };
+  const off = await run(true), on = await run(false);
+  assert.equal(off.seen.size, 0, `harvest cards with events off: ${[...off.seen]}`);
+  assert.ok(off.moved, 'harvest quality still drawn with events off');
+  assert.ok(on.seen.size > 0, 'harvest cards with events on');
+});
+
 test('Freight screen switch: shows the state, a pending change, and nothing without politics', () => {
   assert.match(eventsHtml(true), /data-events-off checked/);
   assert.match(eventsHtml(true), /events OFF/);
