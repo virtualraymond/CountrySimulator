@@ -88,7 +88,7 @@ const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const WARM = Object.freeze({
   SEED: 'warmup-1836', START_YEAR: 1776, YEARS: 60, FROM: 10, PASS_YEARS: 2,
   // DEPEASANTING s.1: the start is seeded (pops, plot land, capital) and not converged; stage A only settles prices, stocks, debts
-  SETTLE_YEARS: 3, FARM_SHARE: 0.125, CAPITAL_FARM: 0.4, PEASANT_HEADS: 1000,
+  SETTLE_YEARS: 3, FARM_SHARE: 0.125, CAPITAL_FARM: 0.4, PEASANT_HEADS: 20000,
   ROOM_FULL: 0.96, ROOM_CAP: 0.02, PROFIT_WEEKS: 13, LOAN_WEEKS: 52,
   // P10 s.11.3 step 2 with the owner's rule 1 of 16 Dec 2026 (reference): monthly, per nation n and type t, ret_nt =
   // Σ_b 52 x mean13(π_b) ÷ Σ_b K_b x cost(t, s_b) over the type's buildings in n; g = clamp(GROW_K x (ret_nt - h_A), 0,
@@ -164,7 +164,7 @@ export const limitOf = levelLimit;
  */
 /**
  * seedPeople(tables) -> { states: rows with `people` re-mixed, startStates } (DEPEASANTING s.1; design/economy-arc.md: the
- * 1836 start is pre-industrial, every state has 1M peasants): each state's peasants are PEASANT_HEADS heads; its other
+ * 1836 start is pre-industrial, every state has 20M peasants): each state's peasants are PEASANT_HEADS heads; its other
  * people are the seed's (all but its peasants): Farm laborers FARM_SHARE of the seed's people (the capital CAPITAL_FARM x),
  * the owners as seeded, the rest the town and middle professions in the seed's own proportions. Each state with peasants
  * gets plot land P0 = c x its start peasant workers (workers = heads x PART; c, the plot crowding, per archetype).

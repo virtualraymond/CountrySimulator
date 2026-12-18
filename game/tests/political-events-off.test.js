@@ -26,12 +26,12 @@ test('a new game has political events off: no strike or event modifier in the fi
   assert.equal(mods, 0);
 });
 
-test('turned on, events run (the 1836 start strikes within 30 weeks); turned off, running strikes end at once', async () => {
+test('turned on, events run (the 1836 start strikes within 104 weeks); turned off, running strikes end at once', async () => {
   const sim = await game(), w = sim.world, P = w.politics, alerts = [];
   const ctx = { world: w, tables: sim.tables, alert: (a) => alerts.push(a) };
   COMMANDS.debug_political_events(ctx, { kind: 'debug_political_events', args: { off: false } });
   assert.equal(eventsOff(P), false);
-  for (let k = 0; k < 30 && !P.strikes.length; k++) runWeek(sim, {});
+  for (let k = 0; k < 104 && !P.strikes.length; k++) runWeek(sim, {});   // 20M peasants a state: the first strike comes near week 74
   assert.ok(P.strikes.length > 0, 'strikes with events on');
   COMMANDS.debug_political_events(ctx, { kind: 'debug_political_events', args: { off: true } });
   assert.equal(P.strikes.length, 0);

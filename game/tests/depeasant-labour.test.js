@@ -112,26 +112,29 @@ test('dues (s.5): sold as grain at the state price, the proceeds to the Gentry; 
 });
 
 test('hire from the pool (s.2, s.3): a building paying >= 1.1 x peasant income takes peasant workers, whole families move', async () => {
-  const { sim, world, tables, LP, s } = await game();
-  const H = world.households, L = world.labour, nP = LP.nP, gCo = s * nP + LP.co;
-  const lines = [];
-  // a large new works: its requests exceed the jobless, so the pool is the candidate
-  const type = tables.buildings.rows.find((r) => /textile|mill|works/.test(r.id) && !r.public)?.id ?? 'textile';
-  const bd = makeBuilding(tables, { id: 'pool_test', type, state: s, capacity: 2000 });
-  world.buildings.push(bd);
-  L.plotWage[s] = 0.1;                                         // peasants' income is low next to any wage
-  const heads0 = H.heads[gCo], W0 = workers(world, LP, s, LP.co), cash0 = H.cash[gCo];
-  let heads = 0;
-  for (let p = 0; p < nP; p++) heads += H.heads[s * nP + p];
-  const m0 = moneyTotal(world);
-  runWeek(sim, { ledger: createLedger() });
-  void lines; void cash0;
-  assert.ok(H.heads[gCo] < heads0, 'peasant heads moved into a wage profession');
-  let after = 0;
-  for (let p = 0; p < nP; p++) after += H.heads[s * nP + p];
-  assert.ok(after <= heads * 1.01 && after >= heads * 0.99, 'the state keeps its people (the month-end births aside)');
-  assert.ok(workers(world, LP, s, LP.co) < W0);
-  void m0;
+  // against the same world without the works: with 20M peasants a state, births, deaths and plot settling move the peasant
+  // count by more than one works' hires, so the check is the difference the works makes, not the peasants' own change
+  const run = async (withWorks) => {
+    const { sim, world, tables, LP, s } = await game();
+    const H = world.households, nP = LP.nP;
+    let bd = null;
+    if (withWorks) {
+      // a large new works: its requests exceed the jobless, so the pool is the candidate
+      const type = tables.buildings.rows.find((r) => /textile|mill|works/.test(r.id) && !r.public)?.id ?? 'textile';
+      bd = makeBuilding(tables, { id: 'pool_test', type, state: s, capacity: 2000 });
+      world.buildings.push(bd);
+    }
+    let heads = 0;
+    for (let p = 0; p < nP; p++) heads += H.heads[s * nP + p];
+    for (let k = 0; k < 4; k++) { world.labour.plotWage[s] = 0.1; runWeek(sim, { ledger: createLedger() }); }   // peasants' income is low next to any wage
+    let after = 0;
+    for (let p = 0; p < nP; p++) after += H.heads[s * nP + p];
+    return { co: H.heads[s * nP + LP.co], heads, after, staff: bd ? (bd.emp ?? []).reduce((a, x) => a + x, 0) : 0 };
+  };
+  const off = await run(false), on = await run(true);
+  assert.ok(on.staff > 0, 'the works hired');
+  assert.ok(on.co < off.co, `peasant heads moved into a wage profession (${on.co} with the works, ${off.co} without)`);
+  assert.ok(on.after <= on.heads * 1.01 && on.after >= on.heads * 0.99, 'the state keeps its people (the month-end births aside)');
 });
 
 test('moveFamilies (s.3): workers move with their dependants at the group ratio, cash with the heads, money conserved', async () => {

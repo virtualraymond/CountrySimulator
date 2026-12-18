@@ -5,7 +5,7 @@
 // The chain buildings start-chain adds (CHAIN below) are staffed in full: first from the jobless of each profession in
 // the state, then by moving peasants (cottagers, with their share of the group's cash) into the profession. A state
 // keeps at least KEEP of its people as peasants; if that leaves too few, every chain building there is staffed by the
-// same share. People and their cash only change profession. Last, every state's peasants are set back to the start's 1M
+// same share. People and their cash only change profession. Last, every state's peasants are set back to the start's 20M
 // (design/economy-arc.md; tools/warmup.js WARM.PEASANT_HEADS): cash, income memory and plot land (startStates plotP0) scale
 // with the heads, so plot crowding and the start plot income are unchanged.
 import fs from 'node:fs';
@@ -99,7 +99,7 @@ for (let s = 0; s < nS; s++) {
   }
 }
 
-// the start's 1M peasants a state: the peasants who took the chain's jobs (and those the warm-up's sizing hired) are replaced
+// the start's 20M peasants a state: the peasants who took the chain's jobs (and those the warm-up's sizing hired) are replaced
 const SS = read('startStates.json'), sRow = new Map(SS.table.rows.map((r) => [r.id, r]));
 let topped = 0;
 for (let s = 0; s < nS; s++) {
