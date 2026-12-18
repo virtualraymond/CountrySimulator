@@ -19,10 +19,13 @@ test('freight screen: own states only, worst first, Build N / +1, no room and en
   assert.equal(m.totals.all, 470);
   assert.equal(m.legs.length, 1);
   const tables = { states: { rows: [{ id: 'a', name: 'Aa' }, { id: 'b', name: 'Bb' }, { id: 'c', name: 'Cc' }, { id: 'd', name: 'Dd' }] } };
-  const st = vpState('bottlenecks');   // rows unfold on a click: open them all to read the buttons
+  const shut = freightHtml(m, tables, vpState('bottlenecks'));   // Build N sits on the folded row itself
+  assert.match(shut, /data-build-direct="\{&quot;type&quot;:&quot;port&quot;,&quot;state&quot;:&quot;a&quot;,&quot;size&quot;:3\}"/);
+  const st = vpState('bottlenecks');   // the fold adds Build 1 only and the reason when there is no button
   for (const r of m.rows) st.open.add(`${r.state}:${r.kind}`);
   const html = freightHtml(m, tables, st) + freightHtml(m, tables, Object.assign(vpState('routes'), { open: new Set(['leg:0:2']) }));
   assert.match(html, /data-build-direct="\{&quot;type&quot;:&quot;port&quot;,&quot;state&quot;:&quot;a&quot;,&quot;size&quot;:3\}"/);
+  assert.match(html, /Build 1 only/);
   assert.match(html, /enough coming/);
   assert.match(html, /no room/);
   assert.match(html, /Build railway/);

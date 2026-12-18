@@ -42,12 +42,17 @@ export function freightModel(reply, me, stateNation = []) {
 
 const lvl = (n) => `level${n === 1 ? '' : 's'}`;
 
+// The row's Build column is the action itself: Build N without unfolding (a click on a button does not fold the row, vpanel SKIP).
+function rowBuild(n) {
+  if (n.levels > 0) return `<button type="button" class="fr-b fr-rb" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state, size: n.levels }))}" title="${esc(`Queue ${n.levels} ${n.buildName} ${lvl(n.levels)} in ${n.name}`)}">${icon('crane', { size: 12 })}+${esc(String(n.levels))}</button>`;
+  if (n.blocked > 0) return `<span class="fr-dim" title="${esc(`${n.buildName} is at its level limit in ${n.name}`)}">${icon('lock', { size: 14 })}</span>`;
+  return `<span class="fr-ok" title="${esc(`Enough ${n.buildName} levels are coming in ${n.name}`)}">${icon('check', { size: 14 })}</span>`;
+}
+
+// The fold keeps the finer step (+1) and says in words why there is no button.
 function buildCell(n) {
-  if (n.levels > 0) {
-    const big = `<button type="button" class="fr-b" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state, size: n.levels }))}" title="${esc(`Queue ${n.levels} ${n.buildName} ${lvl(n.levels)} in ${n.name}`)}">${icon('crane', { size: 14 })}Build ${esc(String(n.levels))}</button>`;
-    const one = n.levels > 1 ? `<button type="button" class="fr-b fr-one" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state }))}" title="${esc(`Queue one ${n.buildName} level in ${n.name}`)}">+1</button>` : '';
-    return big + one;
-  }
+  if (n.levels > 1) return `<button type="button" class="fr-b fr-one" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state }))}" title="${esc(`Queue one ${n.buildName} level in ${n.name}`)}">${icon('crane', { size: 13 })}Build 1 only</button>`;
+  if (n.levels > 0) return '';
   if (n.blocked > 0) return `<span class="fr-dim" title="${esc(`${n.buildName} is at its level limit in ${n.name}`)}">${icon('lock', { size: 13 })}no room</span>`;
   return `<span class="fr-ok">${icon('check', { size: 13 })}enough coming</span>`;
 }
@@ -95,14 +100,14 @@ function bottlenecksHtml(m, tables, st) {
     const room = n.room == null ? 'no limit' : esc(num(n.room, 0));
     const note = [n.blocked > 0 && n.levels > 0 ? `room for ${n.levels} only; ${n.blocked} more needed` : '', n.idle > 0 ? `${n.idle} idle ${lvl(n.idle)}: staff first` : ''].filter(Boolean).join(' · ');
     return vpRow(st, { id, name: stateLink(n.state, n.name), tip: `${n.name}: ${c.word}`,
-      cols: [`<b>${esc(num(n.goods, 0))}</b>`, `<span title="${esc(`${c.word}. ${c.help}`)}">${icon(c.icon, { size: 14 })}</span>`, n.levels > 0 ? `${icon('crane', { size: 12 })}<b>+${esc(String(n.levels))}</b>` : '<span class="fr-dim">—</span>'],
+      cols: [`<b>${esc(num(n.goods, 0))}</b>`, `<span title="${esc(`${c.word}. ${c.help}`)}">${icon(c.icon, { size: 14 })}</span>`, rowBuild(n)],
       more: `<div class="vp-kv" title="${esc(c.help)}">${icon(c.icon, { size: 14 })}<span class="k">Cause</span>${esc(c.word)}</div>`
         + (n.kind !== 'port' && n.short >= 0.5 ? `<div class="vp-kv"><span class="k">Short by</span>${esc(num(n.short, 0))} freight a week</div>` : '')
         + `<div class="vp-kv"><span class="k">To build</span>${icon('crane', { size: 13 })}${n.levels > 0 ? `+${esc(String(n.levels))}` : '—'} ${esc(n.buildName)}</div>`
         + `<div class="vp-kv" title="levels of this type already being built or queued in the state"><span class="k">Coming</span>${n.coming > 0 ? esc(String(n.coming)) : '—'}</div>`
         + `<div class="vp-kv" title="levels this type may still add in the state (level limit)"><span class="k">Room</span>${room}</div>`
         + (note ? `<div class="fr-warn">${icon('warning', { size: 13 })}${esc(note)}</div>` : '')
-        + `<div class="vp-acts fr-act">${buildCell(n)}</div>` });
+        + (buildCell(n) ? `<div class="vp-acts fr-act">${buildCell(n)}</div>` : '') });
   }).join('');
   return vpStrip('freight', [{ key: 'name', label: 'State', num: false }, { key: 'goods', label: 'Turned away', tip: 'Goods turned away a week, recent average' }, { key: 'cause', label: 'Cause', num: false }, { key: 'build', label: 'Build', tip: 'Levels to build' }], st) + body;
 }
@@ -129,7 +134,7 @@ export function freightHtml(m, tables, st = ST, debug = '') {
 const CSS = `
 .fr { display: flex; flex-direction: column; gap: 4px; } .fr h2 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
 .fr-b { display: inline-flex; gap: 4px; align-items: center; font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--gold); border-radius: 5px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: inherit; cursor: pointer; }
-.fr-b:hover { background: color-mix(in srgb, var(--gold) 35%, transparent); } .fr-b.built { outline: 2px solid var(--pos); }
+.fr-rb { padding: 1px 6px; justify-self: end; font-weight: 600; } .fr-b:hover { background: color-mix(in srgb, var(--gold) 35%, transparent); } .fr-b.built { outline: 2px solid var(--pos); }
 .fr-dim { color: var(--dim, #8a8a8a); } .fr-warn { color: var(--warn); display: flex; gap: 4px; align-items: center; } .fr-ok { color: var(--pos); }
 .fr-dbgs { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .fr-dbg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px dashed var(--warn); border-radius: 5px; padding: 3px 8px; flex-wrap: wrap; }
