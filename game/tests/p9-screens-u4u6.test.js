@@ -368,14 +368,23 @@ test('step 7: good page renders every tab clean, with price chip, Build button, 
   assert.equal(good.goodHtml({ ...mdl, row: null }, { tab: 'mine' }).includes('not in the market'), true);
 });
 
-test('step 8: trade Overview: treemap items are positive £ a week, partners come from border-crossing routes, renders clean and leads the tabs', async () => {
+test('step 8: trade Charts: card items are positive £ a week, exports and partners come from the same border-crossing shipments, renders clean and leads the tabs', async () => {
   assert.equal(trade.TABS[0].id, 'trade');
-  const flows = await detail('overlay', 'flows', {});
-  const m = trade.overviewModel(store, tables, store.me, flows);
+  const m = trade.overviewModel(store, tables, store.me);
   for (const k of ['exports', 'imports', 'surplus', 'deficit', 'expPartners', 'impPartners']) assert.ok(m[k].every((i) => i.value > 0 && i.label), k);
+  const tot = (a) => a.reduce((t, i) => t + i.value, 0);
+  assert.ok(Math.abs(tot(m.expPartners) - tot(m.exports)) < 1e-6 * (1 + tot(m.exports)), 'export partners add up to the exports');
+  assert.ok(Math.abs(tot(m.impPartners) - tot(m.imports)) < 1e-6 * (1 + tot(m.imports)), 'import partners add up to the imports');
   const sn = store.static.stateNation;
-  const crossing = (flows.arrows ?? []).filter((a) => a.value > 0 && a.src >= 0 && sn[a.src] === store.me && (a.dst < 0 || sn[a.dst] !== store.me)).reduce((t, a) => t + a.value, 0);
-  assert.ok(Math.abs(m.expPartners.reduce((t, i) => t + i.value, 0) - crossing) < 1e-6, 'export partners add up to the border-crossing flows');
-  clean('trade overview', trade.overviewHtml(m));
-  clean('trade overview empty', trade.overviewHtml(trade.overviewModel(store, tables, store.me, null), true));
+  const domestic = (store.snap.trade.routes ?? []).filter((r) => r.shipped > 0 && r.src >= 0 && r.dst >= 0 && sn[r.src] === store.me && sn[r.dst] === store.me);
+  assert.equal(trade.crossBorder(store, store.me).filter((c) => domestic.includes(c.route)).length, 0, 'trade between your own states is not an export');
+  const html = trade.overviewHtml(m);
+  clean('trade charts', html);
+  assert.equal((html.match(/class="tr-cd"/g) ?? []).length, 6, 'six V3 chart cards');
+  clean('trade charts empty', trade.overviewHtml({ exports: [], imports: [], surplus: [], deficit: [], expPartners: [], impPartners: [] }));
+  const rows = trade.byGoodModel(store, tables, store.me);
+  clean('goods filter', trade.goodsFilterHtml(rows, 'all', 'gr'));
+  const one = trade.byGoodHtml(rows, null, { search: rows[0].name });
+  assert.ok(one.includes(`data-key="${rows[0].gid}"`), 'search keeps the matching good');
+  assert.match(trade.byGoodHtml(rows, null, { search: 'zzzz' }), /No good matches/);
 });

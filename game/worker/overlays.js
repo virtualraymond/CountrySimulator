@@ -303,7 +303,7 @@ function flows(env) {
   for (const r of w.trade?.routes ?? []) {
     if (!(r.flow > 0) || r.blocked) continue;
     const dstP = isRegionEnd(r.dst) ? null : w.markets.price[r.dst * nG + r.good];
-    arrows.push({ key: r.key, src: r.src, dst: r.dst, good: t.goods.rows[r.good].id, flow: r.flow, value: r.flow * (r.landed ?? dstP ?? 0), sea: r.sea ? 1 : 0 });
+    arrows.push({ key: r.key, src: r.src, dst: r.dst, good: t.goods.rows[r.good].id, flow: r.flow, shipped: r.avg ?? 0, value: r.flow * (r.landed ?? dstP ?? 0), sea: r.sea ? 1 : 0 });
   }
   arrows.sort((a, b) => b.value - a.value || String(a.key).localeCompare(String(b.key)));
   return { id: 'flows', group: 'market', compare: 'Trade routes: width = flow × landed cost',

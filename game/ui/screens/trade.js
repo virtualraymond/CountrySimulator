@@ -1,8 +1,10 @@
 // Trade (P9 U6; specs/P9-screens.md s.8 T6), the second half of the Market panel (V3 nation-panel pattern, 440 px side panel).
 // Tabs (shared strip with Market): Goods, Trade, Food, Tariffs, Agreements; Goods and Food open the Market, the rest are drawn here.
-//   Trade      head plate (net exports, exports, imports, routes, tariff revenue), then foldable sections: Overview (treemaps of exports,
-//              imports, partners, surplus, deficit), Imports & exports (by good), Routes (20 largest by flow x landed cost, from the worker's
-//              Flows overlay, plus Railway savings), Trade orders (your overrides and the new-order form).
+//   Trade      laid out as V3's Trade tab: head plate (trade balance, exports, imports, partners, tariff revenue), then foldable sections:
+//              Charts (six cards two by two: exports | imports, supply surplus | deficit, export | import partners), Goods (filters, then
+//              exports and imports by good; a good unfolds to its partner markets), Trade routes (20 largest, from the worker's Flows overlay,
+//              plus Railway savings), Trade orders (your overrides and the new-order form). Exports and imports are border-crossing route
+//              shipments (snapshot route.shipped), never the flow traders ask for and never trade between your own states.
 //   Tariffs    the national tariff level, exceptions in force.
 //   Agreements treaties, tariff wars (truce button), retaliation risk.
 // Commands: `setTariff {level}`, `tariffException {good, kind}` (a preview first, every time: s.5.3), `override {...}` / `{cancel}`.
@@ -10,7 +12,7 @@
 //
 // args: { tab?: 'trade' | 'tariff' | 'agreements' | a legacy id (overview, goods, routes, overrides, savings: opens that section), good?, state?, kind? }
 // Pure parts (Node-testable): TABS, EXC, exceptionFlow, byGoodModel, byGoodHtml, routesHtml, routeReasonMap, overridesHtml, tariffHtml,
-//   levelOf, overviewModel, overviewHtml, agreementsHtml, savingsHtml, tradePlateHtml.
+//   levelOf, crossBorder, overviewModel, overviewHtml, chartCard, goodsFilterHtml, agreementsHtml, savingsHtml, tradePlateHtml.
 //
 // Rows: icon + name + at most three number columns; a click anywhere on a row unfolds the rest (and its buttons); every good, state,
 // region and nation name opens that panel (shell [data-open]; Back works).
@@ -21,10 +23,10 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, notYet, chip } from '../kit/chips.js';
 import { pct, num, ok, money, ARROW, DASH } from '../kit/fmt.js';
-import { treemap } from '../kit/treemap.js';
+import { treemapLayout, TM_COLORS } from '../kit/treemap.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { priceId, goodName, stateName, nationName, goodLink, stateLink, openLink } from '../kit/pricetip.js';
-import { MK_TABS, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss } from './market.js';
+import { MK_TABS, CAT_NAMES, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss } from './market.js';
 import { buildingIcon } from './goodcard.js';
 import { knownFn } from './building.js';
 
@@ -73,63 +75,102 @@ export function exceptionFlow(ctx, { good, kind }) {
 
 const own = (store, me) => (store.static?.stateNation ?? []).map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
 
-/** byGoodModel(store, tables, me) -> [{ gid, name, imports, exports, price, last, explainPrice, exception }] */
-export function byGoodModel(store, tables, me) {
-  const ids = store.static?.ids ?? {}, A = store.snap?.arrays ?? {};
-  const goods = ids.goods ?? [], nG = goods.length, svc = new Set(ids.services ?? []);
-  const mine = own(store, me), nid = ids.nations?.[me];
-  const cap = store.static?.capital?.[me] ?? mine[0] ?? 0, capId = ids.states?.[cap];
-  const exc = new Map((store.lists?.exceptions ?? []).filter((e) => e.nation === nid).map((e) => [e.good, e.kind]));
-  const sum = (arr, g) => { if (!arr) return undefined; let t = 0; for (const s of mine) t += arr[s * nG + g]; return t; };
+/**
+ * crossBorder(store, me) -> one entry per live route that crosses your border: { g (good index), dir: 'out' | 'in', qty, value, other, route }.
+ * qty is the route's smoothed actual shipments a week (snapshot `shipped`), never the flow its traders ask for; value prices it in your own
+ * state at that end. A route between two of your own states is domestic trade, not an export (V3: exports leave the market).
+ */
+export function crossBorder(store, me) {
+  const sn = store.static?.stateNation ?? [], A = store.snap?.arrays ?? {}, nG = store.static?.ids?.goods?.length ?? 0;
   const out = [];
-  for (let g = 0; g < nG; g++) {
-    const gid = goods[g];
-    if (svc.has(gid)) continue;
-    out.push({ gid, name: goodName(tables, gid), cat: tables?.goods?.rows?.find((r) => r.id === gid)?.category ?? null,
-      imports: sum(A.shippedIn, g), exports: sum(A.shippedOut, g), price: A.price?.[cap * nG + g], last: A.lastPrice?.[cap * nG + g],
-      explainPrice: capId ? priceId(capId, gid) : null, explainTariff: nid ? `tariff:${nid}:${gid}` : null, exception: exc.get(gid) ?? null });
+  for (const r of store.snap?.trade?.routes ?? []) {
+    if (r.blocked || !(r.shipped > 0)) continue;
+    const srcMine = r.src >= 0 && sn[r.src] === me, dstMine = r.dst >= 0 && sn[r.dst] === me;
+    if (srcMine === dstMine) continue;
+    const at = srcMine ? r.src : r.dst;
+    out.push({ g: r.good, dir: srcMine ? 'out' : 'in', qty: r.shipped, value: r.shipped * (A.price?.[at * nG + r.good] ?? 0), other: srcMine ? r.dst : r.src, route: r });
   }
   return out;
+}
+
+/** partnerOf(store, tables, x) -> { key, label, href } for a route's far end: its nation, or the overseas region. */
+function partnerOf(store, tables, x) {
+  const st = store.static, ids = st?.ids ?? {};
+  if (x < 0) { const label = endName(st, tables, x); return { key: `r:${label}`, label, href: { open: 'overseas', args: { region: st?.regions?.[-1 - x] } } }; }
+  const nid = ids.nations?.[st?.stateNation?.[x]];
+  return { key: `n:${nid}`, label: nationName(tables, nid), href: { open: 'diplomacy', args: { nation: nid } } };
+}
+
+/**
+ * byGoodModel(store, tables, me) -> [{ gid, name, cat, exports, imports, expV, impV, partners: [{ key, label, href, out, in, value }], explainTariff, exception }]
+ * Exports and imports are border-crossing shipments a week (crossBorder); rows come biggest trade first.
+ */
+export function byGoodModel(store, tables, me) {
+  const ids = store.static?.ids ?? {}, goods = ids.goods ?? [], svc = new Set(ids.services ?? []), nid = ids.nations?.[me];
+  const exc = new Map((store.lists?.exceptions ?? []).filter((e) => e.nation === nid).map((e) => [e.good, e.kind]));
+  const rows = goods.map((gid) => (svc.has(gid) ? null : { gid, name: goodName(tables, gid), cat: tables?.goods?.rows?.find((r) => r.id === gid)?.category ?? null,
+    exports: 0, imports: 0, expV: 0, impV: 0, partners: new Map(), explainTariff: nid ? `tariff:${nid}:${gid}` : null, exception: exc.get(gid) ?? null }));
+  for (const c of crossBorder(store, me)) {
+    const row = rows[c.g];
+    if (!row) continue;
+    const p = partnerOf(store, tables, c.other), x = row.partners.get(p.key) ?? { ...p, out: 0, in: 0, value: 0 };
+    if (c.dir === 'out') { row.exports += c.qty; row.expV += c.value; x.out += c.qty; } else { row.imports += c.qty; row.impV += c.value; x.in += c.qty; }
+    x.value += c.value; row.partners.set(p.key, x);
+  }
+  return rows.filter(Boolean).map((r) => ({ ...r, partners: [...r.partners.values()].sort((a, b) => b.value - a.value) }))
+    .sort((a, b) => (b.expV + b.impV) - (a.expV + a.impV) || a.name.localeCompare(b.name));
 }
 
 const gName = (gid, name) => `<span class="tr-g">${icon(`g-${gid}`, { size: 26, label: name })}${goodLink(gid, name)}</span>`;
 const kv = (l, h, t = '') => `<div class="pn-kv"${t ? ` title="${esc(t)}"` : ''}><span>${esc(l)}</span><b>${h}</b></div>`;
 const flowQ = (v, arrow) => (ok(v) && v > 5e-4 ? `<span class="num"><b class="ar">${arrow}</b> ${esc(num(v))}</span>` : `<span class="mk-z" title="none">${DASH}</span>`);
+const pLink = (p) => (p.href ? openLink(p.href.open, p.href.args, esc(p.label), { title: `open ${p.label}` }) : esc(p.label));
 
-const IO_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'i', label: 'Imports', num: true, title: 'Imports a week' }, { key: 'e', label: 'Exports', num: true, title: 'Exports a week' }, { key: 'x', label: 'Tariff', num: true, title: 'Standard national rate, or the exception on the good' }];
+const IO_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'e', label: 'Exports', num: true, title: 'Shipped across your border a week' }, { key: 'i', label: 'Imports', num: true, title: 'Shipped in across your border a week' }, { key: 'x', label: 'Tariff', num: true, title: 'Standard national rate, or the exception on the good' }];
 const IO_CSS = 'minmax(0, 1fr) 58px 58px 76px';
 
+/** goodsFilterHtml(rows, cat, search) -> V3's Filters strip above the goods list: category toggles and a search box. */
+export function goodsFilterHtml(rows, cat = 'all', search = '') {
+  const cats = [...new Set(rows.map((r) => r.cat).filter(Boolean))];
+  const first = (c) => rows.find((r) => r.cat === c)?.gid;
+  return `<div class="tr-flt"><span class="tr-sq"><button type="button" class="tr-sqt${cat === 'all' ? ' on' : ''}" data-tcat="all" title="every category">${icon('market', { size: 16, label: 'all' })}</button>`
+    + cats.map((c) => `<button type="button" class="tr-sqt${c === cat ? ' on' : ''}" data-tcat="${esc(c)}" title="${esc(CAT_NAMES[c] ?? c)}">${icon(`g-${first(c)}`, { size: 20, label: c })}</button>`).join('')
+    + `</span><label class="tr-srch">${icon('why', { size: 15, label: 'search' })}<input type="search" data-tsearch placeholder="Search goods" value="${esc(search)}"></label></div>`;
+}
+
 /**
- * byGoodHtml(rows, selected, { expanded, flows, store, tables, sort }) -> one row per good (icon + link, imports, exports, tariff); a row
- * unfolds to the buildings that make it, a routes button, the Tariff... button and its largest live routes.
+ * byGoodHtml(rows, selected, { expanded, store, tables, sort, cat, search }) -> one row per good (icon + link and its main partners, exports,
+ * imports, tariff); a row unfolds to its partners (V3's World Market tab of a good), the buildings that make it, and Tariff…, Routes, Orders.
  */
 export const TR_SORT = Object.freeze({ g: (r) => r.name, i: (r) => r.imports, e: (r) => r.exports, x: (r) => r.exception });
-export function byGoodHtml(rows, selected = null, { expanded = new Set(), flows = null, store = null, tables = null, sort = null } = {}) {
-  rows = sortRows(rows, sort, TR_SORT);
-  const cat = buildingCatalogue(tables), mine = store ? ownSites(store, store.me ?? 0) : new Map();
+export function byGoodHtml(rows, selected = null, { expanded = new Set(), store = null, tables = null, sort = null, cat = 'all', search = '' } = {}) {
+  const q = String(search ?? '').trim().toLowerCase();
+  rows = sortRows(rows.filter((r) => (cat === 'all' || r.cat === cat) && (!q || r.name.toLowerCase().includes(q))), sort, TR_SORT);
+  const bCat = buildingCatalogue(tables), mine = store ? ownSites(store, store.me ?? 0) : new Map();
   const bName = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
   const out = rows.map((r) => {
-    const open = expanded.has(r.gid);
-    const makers = (cat.output.get(r.gid) ?? []).slice(0, 4).map((t) => `<button type="button" class="tr-bt${mine.get(t) ? '' : ' none'}" data-open="planner" data-args="${esc(JSON.stringify({ type: t, good: r.gid, role: 'output' }))}" title="${esc(`${bName(t)}: ${mine.get(t) ?? 0} of your sites. Open it to build more.`)}">${icon(buildingIcon(t), { size: 22, label: bName(t) })}${mine.get(t) ? `<b>${mine.get(t)}</b>` : ''}</button>`).join('');
-    let routes = '';
+    const open = expanded.has(r.gid), traded = r.exports > 5e-4 || r.imports > 5e-4;
+    const to = r.partners.find((p) => p.out > 5e-4), from = r.partners.find((p) => p.in > 5e-4);
+    const sub = [to ? `<span title="biggest buyer">${ARROW.up} ${esc(to.label)}</span>` : '', from ? `<span title="biggest seller">${ARROW.down} ${esc(from.label)}</span>` : ''].filter(Boolean).join(' · ');
+    let det = '';
     if (open) {
-      const st = store?.static;
-      // night 3: bible s.7 By good = your partners; the sub-rows showed the continent's largest routes (Joror -> The Old Realms)
-      const mineR = store && Number.isInteger(store.me) ? ownRoute(store, store.me) : () => true;
-      const arrows = (flows?.arrows ?? []).filter((x) => x.good === r.gid && mineR(x)).slice(0, 5);
-      routes = !flows ? `<div class="tr-dim">${icon('timer')}reading routes…</div>`
-        : !arrows.length ? `<div class="tr-dim">${icon('info')}none of your states or traders has a live route for this good</div>`
-        : arrows.map((x) => `<div class="pn-kv"><span class="tr-w">${endLink(st, tables, x.src, x.good)}<b>▶</b>${endLink(st, tables, x.dst, x.good)}</span><b>${value(x.flow, 'qty', { icon: null, explain: x.key != null ? `route:${x.key}` : null })} · ${esc(money(x.value))}/wk${x.sea ? ` ${icon('ship', { size: 12, label: 'by sea' })}` : ''}</b></div>`).join('');
+      const makers = (bCat.output.get(r.gid) ?? []).slice(0, 4).map((t) => `<button type="button" class="tr-bt${mine.get(t) ? '' : ' none'}" data-open="planner" data-args="${esc(JSON.stringify({ type: t, good: r.gid, role: 'output' }))}" title="${esc(`${bName(t)}: ${mine.get(t) ?? 0} of your sites. Open it to build more.`)}">${icon(buildingIcon(t), { size: 22, label: bName(t) })}${mine.get(t) ? `<b>${mine.get(t)}</b>` : ''}</button>`).join('');
+      const partners = r.partners.length
+        ? `<div class="tr-sub">${icon('flag', { size: 14 })}Markets</div><div class="tr-pt"><div class="tr-pth"><span>Partner</span><span title="your exports to it a week">Exports</span><span title="your imports from it a week">Imports</span></div>`
+          + r.partners.slice(0, 6).map((p) => `<div class="tr-ptr"><span>${pLink(p)}</span>${flowQ(p.out, ARROW.up)}${flowQ(p.in, ARROW.down)}</div>`).join('') + '</div>'
+        : `<div class="tr-dim">${icon('info')}No route carries ${esc(r.name)} across your border.</div>`;
+      det = `${partners}${makers ? `<div class="pn-kv"><span>Made at home by</span><span class="tr-mk">${makers}</span></div>` : ''}`;
     }
-    return `<div class="pn-row tr-row${r.gid === selected ? ' sel' : ''}${open ? ' open' : ''}" data-key="${esc(r.gid)}"><div class="pn-r1">`
-      + `<div class="pn-nm"><b class="pn-chev"></b>${gName(r.gid, r.name)}</div><div class="n">${flowQ(r.imports, ARROW.down)}</div><div class="n">${flowQ(r.exports, ARROW.up)}</div>`
+    return `<div class="pn-row tr-row${r.gid === selected ? ' sel' : ''}${open ? ' open' : ''}${traded ? '' : ' tr-none'}" data-key="${esc(r.gid)}"><div class="pn-r1">`
+      + `<div class="pn-nm"><b class="pn-chev"></b><span class="pn-t">${gName(r.gid, r.name)}${sub ? `<small class="tr-ps">${sub}</small>` : ''}</span></div><div class="n">${flowQ(r.exports, ARROW.up)}</div><div class="n">${flowQ(r.imports, ARROW.down)}</div>`
       + `<div class="n">${r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield', { size: 13 })}${esc(r.exception)}</span>` : `<span class="mk-z" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0" title="the standard national rate">standard</span>`}</div></div>`
-      + `<div class="pn-det">${makers ? `<div class="pn-kv"><span>Made at home by</span><span class="tr-mk">${makers}</span></div>` : ''}${routes ? `<div class="tr-rts">${routes}</div>` : ''}`
+      + `<div class="pn-det">${det}`
       + `<div class="pn-acts"><button type="button" data-tariff="${esc(r.gid)}" title="Set a tariff exception on ${esc(r.name)}: protect, subsidise exports or embargo (a preview comes first)">${icon('tax', { size: 13 })}Tariff…</button>`
       + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'routes', good: r.gid }))}" title="See routes carrying ${esc(r.name)}">${icon('trade', { size: 13 })}Routes</button>`
       + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'overrides', good: r.gid }))}" title="Trade orders for ${esc(r.name)}">${icon('shield', { size: 13 })}Orders</button></div></div></div>`;
   });
-  return `<div class="tr-list" style="--cols:${IO_CSS}">${headHtml(IO_COLS, sort, 'trade')}${out.join('')}</div>`;
+  const body = out.length ? out.join('') : `<p class="pn-empty">${icon('info')}No good matches the filter.</p>`;
+  return `<div class="tr-list" style="--cols:${IO_CSS}">${headHtml(IO_COLS, sort, 'trade')}${body}</div>`;
 }
 
 /** endName(static, tables, x) -> state name, or the overseas region name for region ends (x < 0: region −1 − x). */
@@ -179,7 +220,7 @@ export function marginLine(r, good, from, to) {
   return `<small class="tr-mg tn-${t}" title="${esc(`${good} goes ${from} → ${to}: ${what}`)}"><b class="ar">${m > 0.005 ? '▲' : m < -0.005 ? '▼' : '·'}</b>${esc(what)}</small>`;   // colour never alone (bible s.0.1)
 }
 
-const RT_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'f', label: 'Flow', num: true, title: 'Flow a week' }, { key: 'v', label: 'Value', num: true, title: 'Value a week' }];
+const RT_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'f', label: 'Shipped', num: true, title: 'Shipped a week (smoothed); unfold for what the traders ask for' }, { key: 'v', label: 'Value', num: true, title: 'Shipped a week × landed cost' }];
 const RT_CSS = 'minmax(0, 1fr) 60px 64px';
 
 /** routesHtml(store, tables, flows, reasonMap, opts) -> the 20 largest routes by flow × landed (worker Flows overlay order), one row each. */
@@ -187,8 +228,10 @@ export function routesHtml(store, tables, flows, reasonMap = new Map(), { good =
   if (!flows) return `<p class="pn-empty">${icon('timer')}loading…</p>`;
   if (flows.error) return `<p class="pn-empty">${notYet()} <small>${esc(flows.error)}</small></p>`;
   const st = store.static, byKey = new Map((store.snap?.trade?.routes ?? []).map((r) => [String(r.key), r]));
-  const rtGet = { g: (a) => goodName(tables, a.good), w: (a) => endName(store.static, tables, a.src), f: (a) => a.flow, l: (a) => byKey.get(String(a.key))?.landed, v: (a) => a.value, n: (a) => byKey.get(String(a.key))?.nation };
-  const arrows = sortRows((flows.arrows ?? []).filter((a) => (!good || a.good === good) && (!only || only(a))), sort, rtGet).slice(0, ROUTES_SHOWN);
+  const sent = (a) => a.shipped ?? a.flow, sentV = (a) => (a.flow > 0 ? a.value * (sent(a) / a.flow) : 0);
+  const rtGet = { g: (a) => goodName(tables, a.good), w: (a) => endName(store.static, tables, a.src), f: sent, l: (a) => byKey.get(String(a.key))?.landed, v: sentV, n: (a) => byKey.get(String(a.key))?.nation };
+  const live = (flows.arrows ?? []).filter((a) => (!good || a.good === good) && (!only || only(a))).sort((a, b) => sentV(b) - sentV(a));
+  const arrows = sortRows(live, sort, rtGet).slice(0, ROUTES_SHOWN);
   if (!arrows.length && only) return `<p class="pn-empty">${icon('info')}None of the live routes${good ? ' for this good' : ''} touches your states or your traders. Show all to see the continent's.</p>`;
   if (!arrows.length) return `<p class="pn-empty">${icon('info')}${good ? `No live route carries ${esc(goodName(tables, good))} this week` : 'No live routes this week'}</p>`;
   const namer = reasonNamer(tables), nameCtx = { name: (type, idv) => (type === 'good' ? goodName(tables, idv) : type === 'trader' || type === 'nation' ? nationName(tables, idv) : namer(type === 'state' ? 'place' : type, idv)) };
@@ -207,8 +250,8 @@ export function routesHtml(store, tables, flows, reasonMap = new Map(), { good =
       + marginLine(r, nm, endName(st, tables, a.src), endName(st, tables, a.dst));
     return `<div class="pn-row tr-rt${open ? ' open' : ''}" data-key="${esc(String(a.key))}" data-fold="rt:${esc(String(a.key))}"><div class="pn-r1">`
       + `<div class="pn-nm"><b class="pn-chev"></b>${icon(`g-${a.good}`, { size: 26, label: nm })}<span class="pn-t">${goodLink(a.good, nm)}<small class="tr-w">${endLink(st, tables, a.src, a.good)}<b>▶</b>${endLink(st, tables, a.dst, a.good)}</small></span></div>`
-      + `<div class="n">${value(a.flow, 'qty', { icon: null, explain: `route:${a.key}` })}</div><div class="n">${value(a.value, 'money', { icon: null })}</div></div>`
-      + `<div class="pn-det"><div class="pn-kvs">${kv('Landed cost', landed, 'Cost a unit once it arrives: price at the source, freight and tariff')}${kv('By', modes || `<span>${icon('info')}—</span>`)}${traders ? kv('Traders', traders) : ''}</div>`
+      + `<div class="n">${value(sent(a), 'qty', { icon: null, explain: `route:${a.key}` })}</div><div class="n">${value(sentV(a), 'money', { icon: null })}</div></div>`
+      + `<div class="pn-det"><div class="pn-kvs">${kv('Asked', esc(num(a.flow)), 'What the traders ask freight for a week; goods that cannot be carried wait at the source')}${kv('Landed cost', landed, 'Cost a unit once it arrives: price at the source, freight and tariff')}${kv('By', modes || `<span>${icon('info')}—</span>`)}${traders ? kv('Traders', traders) : ''}</div>`
       + `${last ? `<div class="tr-last">${last}</div>` : ''}</div></div>`;
   });
   return `<div class="tr-list" style="--cols:${RT_CSS}">${headHtml(RT_COLS, sort, 'trade-routes')}${rows.join('')}</div>`;
@@ -357,68 +400,74 @@ export function agreementsPlateHtml(ag) {
   ]);
 }
 
-// ---------------------------------------------------------------- Overview section: composition treemaps
+// ---------------------------------------------------------------- Charts section: V3's six composition cards
 
 /**
- * overviewModel(store, tables, me, flows) -> { exports, imports, surplus, deficit, expPartners, impPartners } (treemap items, £ a week).
- * Goods: the nation's shipped-out / shipped-in a week at the capital price; surplus / deficit = made − used (and the reverse) at the capital
- * price. Partners: the live routes (the Flows overlay) that cross a border, by the foreign nation or overseas region at the other end.
+ * overviewModel(store, tables, me) -> { exports, imports, surplus, deficit, expPartners, impPartners } (items: { label, value, qty?, icon, href }, £ a week).
+ * Exports, imports and partners all come from the same border-crossing shipments (crossBorder), so the partners add up to the goods.
+ * Supply surplus / deficit = made − used in your states (and the reverse) at the capital price.
  */
-export function overviewModel(store, tables, me, flows = null) {
+export function overviewModel(store, tables, me) {
   const ids = store.static?.ids ?? {}, A = store.snap?.arrays ?? {}, goods = ids.goods ?? [], nG = goods.length, svc = new Set(ids.services ?? []);
-  const sn = store.static?.stateNation ?? [], mine = own(store, me);
-  const cap = store.static?.capital?.[me] ?? mine[0] ?? 0;
-  const sum = (arr, g) => { if (!arr) return 0; let t = 0; for (const s of mine) t += arr[s * nG + g] || 0; return t; };
-  const item = (g, v) => ({ label: goodName(tables, goods[g]), value: v, icon: `g-${goods[g]}`, color: CAT_COLOUR[tables?.goods?.rows?.find((r) => r.id === goods[g])?.category] ?? undefined, href: { open: 'market', args: { good: goods[g] } } });
+  const mine = own(store, me), cap = store.static?.capital?.[me] ?? mine[0] ?? 0;
+  const href = (gid) => ({ open: 'market', args: { good: gid } });
   const out = { exports: [], imports: [], surplus: [], deficit: [], expPartners: [], impPartners: [] };
+  for (const r of byGoodModel(store, tables, me)) {
+    if (r.expV > 0) out.exports.push({ label: r.name, value: r.expV, qty: r.exports, icon: `g-${r.gid}`, href: href(r.gid) });
+    if (r.impV > 0) out.imports.push({ label: r.name, value: r.impV, qty: r.imports, icon: `g-${r.gid}`, href: href(r.gid) });
+  }
+  const sum = (arr, g) => { if (!arr) return 0; let t = 0; for (const s of mine) t += arr[s * nG + g] || 0; return t; };
   for (let g = 0; g < nG; g++) {
     if (svc.has(goods[g])) continue;
-    const p = A.price?.[cap * nG + g] ?? 0;
-    const ex = sum(A.shippedOut, g) * p, im = sum(A.shippedIn, g) * p;
-    if (ex > 0) out.exports.push(item(g, ex));
-    if (im > 0) out.imports.push(item(g, im));
-    const d = (sum(A.made ?? A.supply, g) - sum(A.used ?? A.demand, g)) * p;
-    if (d > 0) out.surplus.push(item(g, d)); else if (d < 0) out.deficit.push(item(g, -d));
+    const q = sum(A.made ?? A.supply, g) - sum(A.used ?? A.demand, g), p = A.price?.[cap * nG + g] ?? 0;
+    const it = { label: goodName(tables, goods[g]), value: Math.abs(q) * p, qty: Math.abs(q), icon: `g-${goods[g]}`, href: href(goods[g]) };
+    if (it.value > 0) (q > 0 ? out.surplus : out.deficit).push(it);
   }
-  const byEnd = (side) => {
-    const m = new Map();
-    for (const a of flows?.arrows ?? []) {
-      const mineEnd = side === 'src' ? a.src : a.dst, other = side === 'src' ? a.dst : a.src;
-      if (!(mineEnd >= 0 && sn[mineEnd] === me) || !(a.value > 0)) continue;
-      let key, label;
-      if (other < 0) { label = endName(store.static, tables, other); key = `r:${label}`; }
-      else if (sn[other] === me) continue;
-      else { key = `n:${sn[other]}`; label = nationName(tables, ids.nations?.[sn[other]]); }
-      const x = m.get(key) ?? { label, value: 0, icon: null, href: other < 0 ? null : { open: 'diplomacy', args: { nation: ids.nations?.[sn[other]] } } };
-      x.value += a.value; m.set(key, x);
-    }
-    return [...m.values()];
-  };
-  out.expPartners = byEnd('src'); out.impPartners = byEnd('dst');
+  const by = { out: new Map(), in: new Map() };
+  for (const c of crossBorder(store, me)) {
+    const p = partnerOf(store, tables, c.other), m = by[c.dir], x = m.get(p.key) ?? { label: p.label, value: 0, href: p.href };
+    x.value += c.value; m.set(p.key, x);
+  }
+  out.expPartners = [...by.out.values()]; out.impPartners = [...by.in.values()];
   return out;
 }
-const CAT_COLOUR = Object.freeze({ staple: '#d9a66e', raw: '#9fc27c', energy: '#8c9aa8', industrial: '#7ea6cf', consumer: '#d98fb0', luxury: '#b79be0', military: '#c97f6a' });
 const sumItems = (items) => items.reduce((a, i) => a + i.value, 0);
+const CARD_TOP = 4, CARD_W = 86, CARD_H = 86, REST = '#7b8087';
 
-/** overviewHtml(model, loading) -> the Overview section: six composition treemaps, one under the other. */
-export function overviewHtml(m, loading = false) {
-  const panel = (title, ic, items) => `<div class="tr-ov"><div class="tr-ovh">${icon(ic, { size: 15 })}${esc(title)}<small>${esc(money(sumItems(items)))} a week</small></div><div class="pn-tm">${treemap(items, { w: 400, h: 130, top: 4, fmt: money })}</div></div>`;
-  return panel('Exports', 'ship', m.exports) + panel('Imports', 'crate', m.imports) + panel('Export partners', 'flag', m.expPartners) + panel('Import partners', 'flag', m.impPartners)
-    + panel('Surplus (made − used)', 'pallet', m.surplus) + panel('Deficit (used − made)', 'basket', m.deficit)
-    + (loading ? `<p class="pn-note">${icon('timer')}Partners load from the live routes…</p>` : '');
+/** chartCard(title, icon, items, tip) -> one V3 chart card: a small treemap and the top four (icon, amount a week, £), the rest summed. */
+export function chartCard(title, ic, items, tip = '') {
+  const list = items.filter((i) => ok(i.value) && i.value > 0).sort((a, b) => b.value - a.value), total = sumItems(list);
+  const head = `<div class="tr-cdh"${tip ? ` title="${esc(tip)}"` : ''}>${icon(ic, { size: 14 })}<span>${esc(title)}</span><small>${esc(money(total))}</small></div>`;
+  if (!list.length) return `<div class="tr-cd">${head}<div class="tr-cdn">${icon('info', { size: 13 })}none this week</div></div>`;
+  const top = list.slice(0, CARD_TOP).map((i, n) => ({ ...i, color: TM_COLORS[n % TM_COLORS.length] })), rest = list.slice(CARD_TOP), restV = sumItems(rest);
+  const drawn = restV > 0 ? [...top, { label: `+${rest.length} more`, value: restV, color: REST }] : top;
+  const rects = treemapLayout(drawn, CARD_W, CARD_H).map((r) => `<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${Math.max(0, r.w - 1).toFixed(1)}" height="${Math.max(0, r.h - 1).toFixed(1)}" fill="${esc(r.color)}"><title>${esc(r.label)}: ${esc(money(r.value))} (${esc(pct(r.value / total))})</title></rect>`).join('');
+  const name = (i) => (i.href ? `<a class="lk" role="link" tabindex="0" data-open="${esc(i.href.open)}" data-args="${esc(JSON.stringify(i.href.args ?? {}))}">${i.icon ? icon(i.icon, { size: 16, label: i.label }) : esc(i.label)}</a>` : (i.icon ? icon(i.icon, { size: 16, label: i.label }) : esc(i.label)));
+  const li = (i) => `<li title="${esc(`${i.label}: ${money(i.value)} a week (${pct(i.value / total)})`)}"><i class="tr-sw" style="background:${esc(i.color)}"></i><span class="tr-cl${i.icon ? '' : ' nm'}">${name(i)}</span>`
+    + `${ok(i.qty) ? `<span class="tr-cq">${esc(num(i.qty))}</span>` : ''}<b>${esc(money(i.value))}</b></li>`;
+  const qty = list.some((i) => ok(i.qty));
+  const more = rest.length ? `<li class="tr-more" title="${esc(`${rest.length} more: ${money(restV)} a week (${pct(restV / total)})`)}"><i class="tr-sw" style="background:${REST}"></i><span class="tr-cl nm">+${rest.length}</span>${qty ? '<span class="tr-cq"></span>' : ''}<b>${esc(money(restV))}</b></li>` : '';
+  return `<div class="tr-cd">${head}<div class="tr-cdb"><svg class="tr-tm" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}" role="img" aria-label="${esc(title)}">${rects}</svg><ul class="${qty ? 'q' : 'nq'}">${top.map(li).join('')}${more}</ul></div></div>`;
 }
 
-/** tradePlateHtml(store, me, m, flows) -> the Trade head plate: net exports as the big figure, then exports, imports, routes and tariff revenue. */
-export function tradePlateHtml(store, me, m, flows) {
+/** overviewHtml(model) -> the Charts section: V3's six cards two by two (exports | imports, surplus | deficit, export | import partners). */
+export function overviewHtml(m) {
+  return `<div class="tr-ch">${chartCard('Exports', 'ship', m.exports, 'Shipped across your border a week, at your own prices')}${chartCard('Imports', 'crate', m.imports, 'Shipped in across your border a week, at your own prices')}`
+    + `${chartCard('Supply Surplus', 'pallet', m.surplus, 'Made minus used in your states, a week, at capital prices')}${chartCard('Supply Deficit', 'basket', m.deficit, 'Used minus made in your states, a week, at capital prices')}`
+    + `${chartCard('Export Partners', 'flag', m.expPartners, 'Who buys your exports: the nation or overseas region at the far end of each route')}${chartCard('Import Partners', 'flag', m.impPartners, 'Who sells you your imports')}</div>`;
+}
+
+/** tradePlateHtml(store, me, m) -> the Trade head plate: trade balance as the big figure, then exports, imports, partners and tariff revenue. */
+export function tradePlateHtml(store, me, m) {
   const ex = sumItems(m.exports), im = sumItems(m.imports), net = ex - im;
   const dir = Math.abs(net) < 0.005 ? 0 : net > 0 ? 1 : -1;
-  const mineR = ownRoute(store, me), routes = flows ? (flows.arrows ?? []).filter(mineR).length : null;
+  const partners = new Set([...m.expPartners, ...m.impPartners].map((p) => p.label)).size;
   const tw = store.snap?.arrays?.tariffWeek?.[me];
-  return plateHtml({ icon: 'trade', big: `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(net)))}<i>/wk</i>`, label: 'net exports', cls: dir > 0 ? 'pos' : dir < 0 ? 'neg' : '',
-    tip: 'What you sell abroad minus what you buy, a week, each good at its capital price' }, [
-    tileHtml('ship', esc(money(ex)), 'exports', 'Goods shipped out of your states a week, at capital prices'),
-    tileHtml('crate', esc(money(im)), 'imports', 'Goods shipped into your states a week, at capital prices'),
-    tileHtml('trade', routes == null ? DASH : esc(num(routes)), 'routes', 'Live routes that touch your states or your traders'),
+  return plateHtml({ icon: 'trade', big: `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(net)))}<i>/wk</i>`, label: 'trade balance', cls: dir > 0 ? 'pos' : dir < 0 ? 'neg' : '',
+    tip: 'Exports minus imports a week: goods shipped across your border, at your own prices' }, [
+    tileHtml('ship', esc(money(ex)), 'exports', 'Goods shipped out across your border a week, at the price in the state they leave'),
+    tileHtml('crate', esc(money(im)), 'imports', 'Goods shipped in across your border a week, at the price in the state they reach'),
+    tileHtml('flag', esc(num(partners)), 'partners', 'Nations and overseas regions you trade with'),
     tileHtml('tax', ok(tw) ? esc(money(tw)) : DASH, 'tariffs /wk', 'Tariff revenue this week'),
   ]);
 }
@@ -447,6 +496,25 @@ button.sm { padding: 2px 7px; font-size: 12px; }
 .tr-ag .pn-t a.lk, .tr-ag .pn-t .lk { font-size: 14px; }
 .tr-sub { font: 700 13px var(--title); font-variant: small-caps; color: var(--gold-hi); margin: 8px 0 3px; display: flex; gap: 6px; align-items: center; }
 .tr-formslot:empty { display: none; }
+.tr-ch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tr-cd { min-width: 0; border: 1px solid #6f603866; border-radius: 4px; background: #0003; }
+.tr-cdh { display: flex; gap: 5px; align-items: center; padding: 2px 6px; font: 700 12.5px var(--title); font-variant: small-caps; color: var(--gold-hi); background: linear-gradient(90deg, #4a3a18, #2a2310); border-bottom: 1px solid var(--gold-lo); white-space: nowrap; }
+.tr-cdh small { margin-left: auto; font: 11.5px var(--serif); color: var(--dim); }
+.tr-cdb { display: flex; gap: 5px; padding: 5px; align-items: flex-start; } .tr-tm { flex: none; background: #0005; }
+.tr-cdb ul { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 1px; }
+.tr-cdb li { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto auto; } .tr-cdb ul.nq li { grid-template-columns: 7px minmax(0, 1fr) auto; } .tr-cdb li { gap: 3px; align-items: center; font-size: 11.5px; line-height: 18px; }
+.tr-cdb li b { font-weight: 600; min-width: 34px; text-align: right; } .tr-cq { color: var(--dim); text-align: right; }
+.tr-sw { width: 7px; height: 12px; border-radius: 1px; } .tr-cl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; }
+.tr-cl.nm a.lk, .tr-cl.nm { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.tr-more { color: var(--dim); } .tr-cdn { padding: 8px; color: var(--dim); font-size: 12px; display: flex; gap: 5px; align-items: center; }
+.tr-flt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 6px; }
+.tr-sq { display: flex; gap: 3px; flex-wrap: wrap; } .tr-sqt { width: 28px; height: 28px; padding: 0; justify-content: center; } .tr-sqt.on { border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold); }
+.tr-srch { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 120px; } .tr-srch .ic { color: var(--gold); flex: none; }
+.tr-srch input { flex: 1; min-width: 0; font: 13.5px var(--serif); color: var(--ink); background: #0c1317; border: 1px solid #4c4126; border-radius: 2px; padding: 3px 7px; box-shadow: inset 0 2px 4px #000a; }
+.tr-ps { display: block; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 32px; }
+.tr-row.tr-none .tr-g { opacity: .6; }
+.tr-pt { display: grid; gap: 1px; margin: 2px 0 6px; } .tr-pth, .tr-ptr { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 4px; align-items: center; font-size: 12.5px; }
+.tr-pth { color: var(--dim); font-size: 11px; border-bottom: 1px solid #6f603866; } .tr-pth span + span, .tr-ptr > span + span { text-align: right; } .tr-ptr > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-ex .pn-r1 { cursor: default; }
 `;
 function injectCss(key, css) {
@@ -458,7 +526,8 @@ let el = null, ctxR = null, tab = 'trade', good = null, level = null, levelWeek 
   reasonMap = new Map(), reasonWeek = -99, busy = false, note = '', ovCost = null, ovWeek = -1, agData = null, agWeek = -1, svData = null, svWeek = -1;
 const expanded = new Set();   // goods unfolded in Imports & exports
 const unfolded = new Set();   // other unfolded rows, 'kind:key'
-const shutBy = { trade: new Set(['io', 'routes', 'orders']), tariff: new Set(), agreements: new Set() };   // folded sections per tab
+const shutBy = { trade: new Set(['routes', 'orders']), tariff: new Set(), agreements: new Set() };   // folded sections per tab
+let goodCat = 'all', goodSearch = '';   // Goods filters (V3 Filters strip)
 let allRoutes = false;   // Routes: false = only routes touching me (default), true = the continent's largest
 let prefill = {}, rtSort = { key: null, dir: -1 }, ovSort = { key: null, dir: -1 }, trSort = { key: null, dir: -1 }, lastOrder = null, offOrder = null;
 
@@ -515,9 +584,10 @@ function tradeBody(store, tables, me) {
   const routes = ctxLine + seg + routesHtml(store, tables, flows, reasonMap, { good, only: allRoutes ? null : ownRoute(store, me), me, sort: rtSort, opened: unfolded })
     + `<div class="tr-sub" title="Road legs inside your borders where a railway would save most freight a year, at today's flows and prices. New track also draws new traffic; the railway's own running costs are not taken off.">${icon('rail', { size: 15 })}Railway savings</div>`
     + savingsHtml(svData, tables, knownFn(store, me), unfolded);
-  return sectHtml('ov', 'trade', 'Overview', overviewHtml(overviewModel(store, tables, me, flows), !flows), { shut: shut.has('ov'), tip: 'Where your trade goes: exports, imports, partners, surplus and deficit, a week' })
-    + sectHtml('io', 'market', 'Imports & exports', byGoodHtml(byGoodModel(store, tables, me), good, { expanded, flows, store, tables, sort: trSort }), { shut: shut.has('io'), tip: 'By good: imports, exports and the tariff exception; unfold a good for its routes and the Tariff… button' })
-    + sectHtml('routes', 'ship', 'Routes', routes, { shut: shut.has('routes') })
+  const rows = byGoodModel(store, tables, me);
+  return sectHtml('ov', 'trade', 'Charts', overviewHtml(overviewModel(store, tables, me)), { shut: shut.has('ov'), tip: 'Where your trade goes, a week: exports, imports, supply surplus and deficit, partners' })
+    + sectHtml('io', 'market', 'Goods', goodsFilterHtml(rows, goodCat, goodSearch) + `<div class="tr-golist">${byGoodHtml(rows, good, { expanded, store, tables, sort: trSort, cat: goodCat, search: goodSearch })}</div>`, { shut: shut.has('io'), tip: 'Exports and imports by good; unfold a good for its partner markets and the Tariff… button' })
+    + sectHtml('routes', 'ship', 'Trade routes', routes, { shut: shut.has('routes') })
     + sectHtml('orders', 'shield', 'Trade orders', `<div class="tr-ovlist">${overridesListHtml(store, tables, me, ovCost, ovSort, unfolded)}</div><div class="tr-sub">${icon('check', { size: 15 })}New trade order</div><div class="tr-formslot"></div>`, { shut: shut.has('orders') });
 }
 
@@ -525,7 +595,7 @@ function drawHead() {
   if (!el || !ctxR.store.snap) return;
   const { store, tables, me } = ctxR;
   const box = el.querySelector('.tr-head');
-  if (tab === 'trade') box.innerHTML = tradePlateHtml(store, me, overviewModel(store, tables, me, flows), flows);
+  if (tab === 'trade') box.innerHTML = tradePlateHtml(store, me, overviewModel(store, tables, me));
   else if (tab === 'tariff') box.innerHTML = tariffPlateHtml(store, me, level);
   else box.innerHTML = agreementsPlateHtml(agData);
 }
@@ -577,6 +647,8 @@ function setTab(t, sect = null) {
 
 function onClick(e) {
   if (e.target.closest('[data-allgoods]')) { good = null; drawBody(); return; }
+  const tc = e.target.closest('[data-tcat]');
+  if (tc) { goodCat = tc.dataset.tcat; drawBody(); return; }
   const rs = e.target.closest('[data-rscope]');
   if (rs) { allRoutes = rs.dataset.rscope === 'all'; drawBody(); fetchFor(true); return; }
   const tr = e.target.closest('[data-truce]');
@@ -646,6 +718,15 @@ function onClick(e) {
   if (f) { if (unfolded.has(f)) unfolded.delete(f); else unfolded.add(f); rw.classList.toggle('open', unfolded.has(f)); }
 }
 
+/** Search goods: redraw only the list, so the box keeps its focus while typing. */
+function onInput(e) {
+  const inp = e.target.closest?.('[data-tsearch]');
+  if (!inp || !ctxR?.store?.snap) return;
+  goodSearch = inp.value;
+  const box = el.querySelector('.tr-golist');
+  if (box) box.innerHTML = byGoodHtml(byGoodModel(ctxR.store, ctxR.tables, ctxR.me), good, { expanded, store: ctxR.store, tables: ctxR.tables, sort: trSort, cat: goodCat, search: goodSearch });
+}
+
 export function captureVisit() { return { tab, good, sort: trSort, expanded: [...expanded], unfolded: [...unfolded], shut: Object.fromEntries(Object.entries(shutBy).map(([k, s]) => [k, [...s]])) }; }
 export function restoreVisit(v) {
   if (!v) return;
@@ -675,7 +756,7 @@ export function mount(target, ctx) {
   el = target; ctxR = ctx; note = ''; flows = null; flowsWeek = -1; reasonWeek = -99; ovWeek = -1; svWeek = -1;
   const sect = applyArgs(ctx.args ?? {});
   el.innerHTML = `<section class="trs" data-screen="trade"><div class="tr-tabs"></div><div class="tr-head"></div><div class="tr-body"></div></section>`;
-  el.addEventListener('click', onClick);
+  el.addEventListener('click', onClick); el.addEventListener('input', onInput);
   offOrder = ctx.bus?.on?.('order', (o) => {   // the note follows the order: submitted -> accepted / rejected
     if (!el || o.id !== lastOrder || o.status === 'submitted') return;
     note = o.text; drawBody();
@@ -694,7 +775,7 @@ export function update(snap, ctx) {
 }
 
 export function unmount() {
-  el?.removeEventListener('click', onClick);
+  el?.removeEventListener('click', onClick); el?.removeEventListener('input', onInput);
   offOrder?.(); offOrder = null;
   el = null;
 }

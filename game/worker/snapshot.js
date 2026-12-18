@@ -55,7 +55,7 @@ export const HEALTH_IDS = Object.freeze(['failing', 'rebuilding', 'weak', 'stret
  *   legs[]   { i, modes: [{ m, used, cap, full }] (modes with capacity or use), closed }   (index = legs row)
  *   ports[]  { s, used, cap, full }                                                     (states with a port)
  *   routes[] { key, nation, good, src, dst (state index, or ~region: -1 - region), flow, target, order, bought,
- *              margin, landed, freight (per unit, dst money), modes (mode ids per step), blocked }
+ *              shipped (smoothed actual shipments a week; flow is what traders ask for), margin, landed, freight (per unit, dst money), modes (mode ids per step), blocked }
  *   nation   { cash, goldNet, tariffWeek, par }   (arrays per nation)
  */
 export function tradeSnapshot(sim) {
@@ -78,7 +78,7 @@ export function tradeSnapshot(sim) {
   }
   const routes = w.trade.routes.map((r) => ({
     key: r.key, nation: r.nation, good: r.good, src: r.src, dst: r.dst, flow: r.flow, target: r.target, order: r.order,
-    bought: r.bought, margin: r.margin, landed: r.landed, freight: r.freightUnit ?? 0,
+    bought: r.bought, shipped: r.avg ?? 0, margin: r.margin, landed: r.landed, freight: r.freightUnit ?? 0,
     // night 3 (bible s.7 "freight per unit, tariff"): the duty a unit, buyer's money (tariffs.landedInto: tariff × border)
     tariffUnit: r.tariff > 0 && r.border > 0 ? r.tariff * r.border : 0,
     modes: Array.from(r.modes ?? [], (m) => MODE_IDS[m] ?? '?'), sea: r.sea ? 1 : 0, blocked: r.blocked ?? null,

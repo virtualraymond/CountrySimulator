@@ -413,7 +413,7 @@ function goodRow(r, sel, opened) {
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
-const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', energy: 'Energy', industrial: 'Industrial goods', consumer: 'Consumer goods', luxury: 'Luxury goods', military: 'Military goods', service: 'Services' });
+export const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', energy: 'Energy', industrial: 'Industrial goods', consumer: 'Consumer goods', luxury: 'Luxury goods', military: 'Military goods', service: 'Services' });
 const catHead = (cat, ic, rows, shut) => `<button type="button" class="sect-h br-sh pn-sh mk-cat" data-cat="${esc(cat)}" aria-expanded="${!shut}"><span class="chev">${shut ? '›' : '⌄'}</span>${icon(ic, { size: 20, label: cat })}<span class="pn-st mk-cn">${esc(CAT_NAMES[cat] ?? cat)}</span><span class="pn-cnt" title="goods shown">${num(rows.length)}</span></button>`;
 
 /**
