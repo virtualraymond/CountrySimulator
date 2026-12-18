@@ -56,6 +56,7 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
     let s = 0;
     for (let i = 0; i < kt; i++) s += twk[me * kt + i] || 0;
     for (let i = 0; i < ks; i++) s -= swk[me * ks + i] || 0;
+    s += at(get('mintWeek'), me) || 0;   // minting is income on the balance too
     budgetWeek = s;
   }
   m.treasury = { cash: at(get('treasury'), me), week: budgetWeek ?? treasuryWeek };
@@ -112,20 +113,27 @@ export function worksChip(w) {
 
 /** topbarHtml(model) -> the top bar items (s.8 T1). */
 export function topbarHtml(m) {
-  const r1 = [], r2 = [];
+  const r1 = [];
   const bar = (f, kind = 'gold') => `<span class="tb-bar ${kind}"><i style="width:${ok(f) ? Math.round(Math.max(0, Math.min(1, f)) * 100) : 0}%"></i></span>`;
   const meter = (screen, args, ic, big, f, kind, title) => item(screen, args, `${ic}<span class="tb-mv">${big}${bar(f, kind)}</span>`, title).replace('class="tb-i"', 'class="tb-i tb-m"');
-  // Weekly balance £ (V3 "+197K"): green / red with ▲▼; bar = cash on hand against a year's revenue
+  // Treasury and the weekly balance together, "£854 (+£34/wk)" (green / red with ▲▼); bar = cash on hand against a year's revenue
   const T = m.treasury;
   let week = notYet();
-  if (ok(T.cash) && ok(T.week)) {
-    const shown = money(Math.abs(T.week));
-    if (shown === money(0)) week = ex(`balance:${m.nid}`, `<span class="dl tn tn-neutral"><b class="ar">±</b>0</span>`);
-    else { const t = tone(T.week > 0 ? 'pos' : 'neg', { sign: T.week > 0 ? '+' : MINUS });
-      week = ex(`balance:${m.nid}`, `<span class="dl ${t.cls}"><b class="ar">${T.week > 0 ? ARROW.up : ARROW.down}</b>${T.week > 0 ? '+' : MINUS}${esc(shown)}<small>/wk</small></span>`); }
-  } else if (ok(T.cash)) week = ex(`balance:${m.nid}`, `<span class="dl tn tn-neutral">${esc(money(T.cash))}</span>`);
+  if (ok(T.cash)) {
+    let wk = '';
+    if (ok(T.week)) {
+      const shown = money(Math.abs(T.week));
+      if (shown === money(0)) wk = ` (<span class="dl tn tn-neutral"><b class="ar">±</b>0<small>/wk</small></span>)`;
+      else { const t = tone(T.week > 0 ? 'pos' : 'neg', { sign: T.week > 0 ? '+' : MINUS });
+        wk = ` (<span class="dl ${t.cls}"><b class="ar">${T.week > 0 ? ARROW.up : ARROW.down}</b>${T.week > 0 ? '+' : MINUS}${esc(shown)}<small>/wk</small></span>)`; }
+    }
+    week = ex(`balance:${m.nid}`, `<span class="dl">${esc(money(T.cash))}</span>${wk}`);
+  }
   const E = m.econ ?? {};
-  r1.push(meter('money', { tab: 'budget' }, art('ui-treasury', 'treasury', 'treasury', 30), week, ok(T.cash) && E.rev > 0 ? T.cash / E.rev : null, ok(T.cash) && T.cash < 0 ? 'neg' : 'gold', 'Weekly balance; bar: cash against a year of revenue. Opens the Budget'));
+  const cb = ok(T.cash) ? cashBand(T.cash, T.spend, m.cashFactor ?? 1) : null;
+  const cbTip = cb?.k ? `; cash covers ${cb.weeks < 0 ? 'nothing (overdrawn)' : spanText(cb.weeks)} of spending (aim for ${num(cb.lo, 0)}–${num(cb.hi, 0)} weeks)` : '';
+  const cbWarn = cb && cb.k && cb.k !== 'in' ? ` <span class="tn tn-warn">${icon('warning', { size: 12 })}${cb.weeks < 0 ? 'overdrawn' : spanText(cb.weeks, true)}</span>` : '';
+  r1.push(meter('money', { tab: 'budget' }, art('ui-treasury', 'treasury', 'treasury', 30), week + cbWarn, ok(T.cash) && E.rev > 0 ? T.cash / E.rev : null, ok(T.cash) && T.cash < 0 ? 'neg' : 'gold', `Treasury and weekly balance (taxes and minting in, spending out); bar: cash against a year of revenue${cbTip}. Opens the Budget`));
   // GDP a year; bar against the largest economy
   r1.push(meter('money', { tab: 'budget' }, art('ui-gdp', 'gdp', 'output', 30), ok(E.gdp) ? ex(`gdp:${m.nid}`, `<span class="tb-big">${esc(money(E.gdp))}<small>/yr</small></span>`) : notYet(), E.gdpBest > 0 ? E.gdp / E.gdpBest : null, 'pos', 'Output a year (GDP); bar: against the largest economy'));
   // Research (P6)
@@ -134,37 +142,31 @@ export function topbarHtml(m) {
     ? `${ex(`rp:${m.nid}`, `<span class="tb-big tn tn-info">+${esc(num(R.rp, 1))}<small>/wk</small></span>`)}` : notYet(), R.best > 0 ? R.rp / R.best : null, 'info',
     `Research a week${R.studying === null ? ' (Innovation unused: pick a technology)' : ''}${R.studying ? `, studying ${R.studying}${ok(R.left) ? ` (${num(R.left, 0)} Innovation left${R.rp > 0 ? `, about ${R.left / R.rp > 104 ? `${Math.round(R.left / R.rp / 52)} years` : `${Math.ceil(R.left / R.rp)} weeks`} at this pace` : ''})` : ''}` : R.studying === null ? ', nothing studied' : ''}. Opens the Technology`));
   // Standing (P6)
-  r1.push(meter('verdict', null, icon('laurel', { label: 'Prestige', size: 30 }), ok(m.standing)
-    ? ex(`standing:${m.nid}`, `<span class="tb-big tn tn-fame">${esc(num(m.standing, 0))}${m.standingRank ? `<small> #${m.standingRank}</small>` : ''}</span>`) : `<span class="tb-pre"><span class="lbl">prestige</span><small>first score at year end</small></span>`, m.standingBest > 0 ? m.standing / m.standingBest : null, 'gold', 'Prestige; bar: against the leading nation. Opens the Verdict'));
+  if (ok(m.standing)) r1.push(meter('verdict', null, icon('laurel', { label: 'Prestige', size: 30 }), ok(m.standing)
+    ? ex(`standing:${m.nid}`, `<span class="tb-big tn tn-fame">${esc(num(m.standing, 0))}${m.standingRank ? `<small> #${m.standingRank}</small>` : ''}</span>`)   : '', m.standingBest > 0 ? m.standing / m.standingBest : null, 'gold', 'Prestige; bar: against the leading nation. Opens the Verdict'));
   // Credit dial (kept: phase word + icon, strain, notch)
   const Cr = m.credit;
-  if (Cr.on) r1.push(item('money', { tab: 'credit' }, `<span data-explain="conf:${esc(m.nid)}" tabindex="0">${dial({ conf: Cr.conf, phase: Cr.phase, panic: Cr.panic, strain: Cr.strain, size: 50 })}</span>${ok(Cr.bankRate) ? `<span class="tb-mv"><span class="lbl">bank rate</span>${ex(`conf:${m.nid}`, `<span class="tb-big">${esc(pct(Cr.bankRate))}</span>`)}</span>` : ''}`, creditTip(Cr)).replace('class="tb-i"', 'class="tb-i tb-m tb-cr"'));
-  else r1.push(item('money', { tab: 'credit' }, `${icon('gauge', { size: 30 })}<span class="lbl">credit</span> ${notYet()}`, 'Credit').replace('class="tb-i"', 'class="tb-i tb-m"'));
-  // row 2: small icon + value pairs
-  const warn = [];   // warnings sit in the top bar's right half beside the alert medallions (theme.css .tb-warn), not in row 2
-  const small = (screen, args, ic, body, title) => r2.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
-  const cb = ok(T.cash) ? cashBand(T.cash, T.spend, m.cashFactor ?? 1) : null;
-  const cbHtml = cb && cb.k && cb.k !== 'in' ? ` <span class="tn tn-warn">${icon('warning', { size: 12 })}${cb.weeks < 0 ? 'overdrawn' : spanText(cb.weeks, true)}</span>` : cb?.k === 'in' ? ` <small>${spanText(cb.weeks, true)}</small>` : '';
-  small('money', { tab: 'budget' }, art('ui-treasury', 'gold', 'cash', 20), ok(T.cash) ? ex(`balance:${m.nid}`, esc(money(T.cash))) + cbHtml : notYet(),
-    cb?.k ? `Cash in the treasury: ${cb.weeks < 0 ? 'overdrawn' : `${spanText(cb.weeks)} of spending`} (aim for ${num(cb.lo, 0)}–${num(cb.hi, 0)} weeks of spending)` : 'Cash in the treasury');
+  if (Cr.on) r1.push(item('money', { tab: 'credit' }, `<span data-explain="conf:${esc(m.nid)}" tabindex="0">${dial({ conf: Cr.conf, phase: Cr.phase, panic: Cr.panic, strain: Cr.strain, size: 50 })}</span>${ok(Cr.bankRate) ? `<span class="tb-mv">${ex(`conf:${m.nid}`, `<span class="tb-big">${esc(pct(Cr.bankRate))}</span>`)}</span>` : ''}`, creditTip(Cr)).replace('class="tb-i"', 'class="tb-i tb-m tb-cr"'));
+  else r1.push(item('money', { tab: 'credit' }, `${icon('gauge', { size: 30, label: 'credit' })}${notYet()}`, 'Credit').replace('class="tb-i"', 'class="tb-i tb-m"'));
+  // one row (UI pass 3): icon, number, an optional small bar, and a title that names the item
+  const warn = [];   // warnings sit in the top bar's right half beside the alert medallions (theme.css .tb-warn), not in the strip
+  const small = (screen, args, ic, body, title) => r1.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
   if (ok(E.debt) && E.debt > 0) small('money', { tab: 'credit' }, icon('scroll', { label: 'debt', size: 20 }), ex(`debt:${m.nid}`, `<span class="tn tn-warn">${esc(money(E.debt))}</span>`), 'National debt');
   const P = m.people ?? {};
-  if (ok(P.pop)) small('population', null, art('ui-population', 'people', 'people', 20), ex(`pop:${m.nid}`, esc(kHeads(P.pop))), 'People in your states');
-  if (ok(P.literacy)) small('population', null, art('ui-literacy', 'book', 'literacy', 20), ex(`literacy:${m.nid}`, esc(pct(P.literacy))), 'Literacy');
+  if (ok(P.pop)) small('population', null, art('ui-population', 'people', 'people', 20), ex(`pop:${m.nid}`, esc(kHeads(P.pop))), `People in your states${ok(P.literacy) ? `; literacy ${pct(P.literacy)}` : ''}. Opens Population`);
   const J = m.jobless;
   // bible s.2: jobless %: above 5% warn, above 15% neg; above about 7% with the works programme off, the advisor flag
   const jr = J.rate, jk = ok(jr) ? (jr > 0.15 ? 'neg' : jr > 0.05 ? 'warn' : null) : null;
   const jrHtml = ok(jr) ? ` <span class="${jk ? `tn tn-${jk}` : ''}">${jk ? icon('warning', { size: 12 }) : ''}${esc(pct(jr))}</span>` : '';
-  small('workforce', null, icon('worker', { label: 'unemployment', size: 20 }), ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(kHeads(J.count)))}<span class="lbl">unemployment</span>${jrHtml}` : `<span class="lbl">unemployment</span> ${notYet()}`, `Unemployment${ok(jr) ? ` (${pct(jr)} of the labour force)` : ''}: opens Workforce`);
+  small('workforce', null, icon('worker', { label: 'unemployment', size: 20 }), ok(J.count) ? `${ex(`jobless:${m.nid}`, esc(kHeads(J.count)))}${jrHtml}` : notYet(), `Unemployed${ok(jr) ? ` (${pct(jr)} of the labour force)` : ''}${ok(J.onPlot) ? `; ${kHeads(J.onPlot)} in Subsistence Farming` : ''}. Opens Workforce`);
   if (m.research?.studying === null) warn.push(`<span class="tb-badge tn tn-warn" data-open="techtree" title="Nothing is being researched: opens Technology">${icon('warning', { size: 12 })}Innovation unused</span>`);
   if (ok(jr) && jr > 0.07 && !J.works) warn.push(`<span class="tb-badge tn tn-warn" data-open="money" data-args='{"tab":"budget"}' title="Unemployment is past 7% and public works are off: opens the Budget">${icon('warning', { size: 12 })}${icon('shovel-rail', { size: 14 })}start public works</span>`);
-  if (ok(J.onPlot)) small('workforce', null, icon('plot', { label: 'on subsistence farming', size: 20 }), `${ex(`plots:${m.nid}`, esc(kHeads(J.onPlot)))}<span class="lbl">in Subsistence Farming</span>`, 'In Subsistence Farming');
   // no player nation yet (world.setup.player = -1, R10): the AI runs this nation too and overrides any order given here
   if (m.aiRuns) warn.push(`<button type="button" class="tb-badge tn tn-warn" data-tb="takeover" title="No player nation is set, so the AI runs this nation and will undo your decisions. Click to take it over now (the game goes on from here).">${icon('warning', { size: 14 })}<span class="tb-long">AI is running this nation: take over</span><span class="tb-short">AI runs: take over</span></button>`);
   if (J.works) warn.push(`<span class="tb-badge tn tn-info" data-open="money" data-args='{"tab":"budget"}' title="public works running: opens the Budget">${icon('shovel-rail', { label: 'public works' })}public works</span>`);
   const F = m.food;
   let food;
-  if (!ok(F.fed)) food = `<span class="lbl">fed</span> ${notYet()}`;
+  if (!ok(F.fed)) food = notYet();
   else {
     const k = F.fed < FED_FAMINE ? 'neg' : F.fed < FED_WARN ? 'warn' : null;
     const t = k ? tone(k, { icon: 'warning' }) : null;
@@ -174,10 +176,10 @@ export function topbarHtml(m) {
   small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
-  if (m.works) r2.push(worksChip(m.works));
-  if (m.binding) r2.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
-  r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig')}<span class="lbl">clout</span> ${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));
-  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div><div class="tb-r2">${r2.join('')}</div></div>${warn.length ? `<div class="tb-warn" role="group" aria-label="warnings">${warn.join('')}</div>` : ''}`;
+  if (m.works) r1.push(worksChip(m.works));
+  if (m.binding) r1.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
+  r1.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig', { label: 'clout' })}${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));
+  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div></div>${warn.length ? `<div class="tb-warn" role="group" aria-label="warnings">${warn.join('')}</div>` : ''}`;
 }
 
 /** voiceRing(list, nid) -> small SVG ring + mood glyphs (pure). */

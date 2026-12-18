@@ -5,7 +5,8 @@
 // slot: 'main' (one at a time, the router), or a fixed shell slot mounted once at boot (topbar, alerts, toasts, drawer).
 // panel (main screens, UI rework step 1, docs/ledger/UI-REWORK.md s.1): 'side' = one thing, a 440-px panel left of the map with the
 //   map still live and clickable (building, good, state, construction); 'full' = a table or board over the whole window.
-// map (optional, side panels): the map mode the panel sets while it is open, { overlay, good?, ref?, prof? } or (args) => that or null.
+//   'wide' = a table beside the map (up to 900 px, docked like side; the map stays visible and clickable to its right).
+// map (optional, side and wide panels): the map mode the panel sets while it is open, { overlay, good?, ref?, prof? } or (args) => that or null.
 //   Only modes the map already has can be named (ui/map/overlays.js). The player's own mode returns when the panel closes.
 
 export const SCREENS = Object.freeze([
@@ -25,18 +26,18 @@ export const SCREENS = Object.freeze([
   { id: 'planner', slot: 'main', panel: 'side', map: (a) => (a.type ? { overlay: 'room', type: a.type } : null), group: 'Economy', icon: 'crane', name: 'Construction', pkg: 'U4', nav: false, load: () => import('./screens/planner.js') },
   { id: 'works', slot: 'main', panel: 'side', group: 'Economy', icon: 'timer', name: 'Construction queue', pkg: 'U4', nav: false, load: () => import('./screens/works.js') },
   { id: 'good', slot: 'main', panel: 'side', map: (a) => (a.good ? { overlay: 'prices', good: a.good, ref: 'capital' } : null), group: 'Economy', icon: 'market', name: 'Good', pkg: 'U5', nav: false, rail: 'market', load: () => import('./screens/good.js') },
-  { id: 'market', slot: 'main', panel: 'side', group: 'Economy', icon: 'market', name: 'Market', pkg: 'U5', load: () => import('./screens/market.js') },
-  { id: 'trade', slot: 'main', panel: 'side', group: 'Economy', icon: 'trade', name: 'Trade', pkg: 'U6', load: () => import('./screens/trade.js') },
-  { id: 'freight', slot: 'main', panel: 'side', group: 'Economy', icon: 'wagon', name: 'Freight', pkg: 'U6', load: () => import('./screens/freight.js') },
-  { id: 'overseas', slot: 'main', panel: 'side', group: 'Economy', icon: 'overseas', name: 'Overseas', pkg: 'U6', load: () => import('./screens/overseas.js') },
-  { id: 'money', slot: 'main', panel: 'side', group: 'Economy', icon: 'money', name: 'Money', pkg: 'U7', load: () => import('./screens/money/index.js') },
-  { id: 'workforce', slot: 'main', panel: 'side', group: 'People', icon: 'worker', name: 'Workforce', pkg: 'U9', load: () => import('./screens/workforce.js') },
-  { id: 'population', slot: 'main', panel: 'side', group: 'People', icon: 'people', name: 'Population', pkg: 'U9', load: () => import('./screens/population.js') },
+  { id: 'market', slot: 'main', panel: 'side', map: { overlay: 'shortages' }, group: 'Economy', icon: 'market', name: 'Market', pkg: 'U5', load: () => import('./screens/market.js') },
+  { id: 'trade', slot: 'main', panel: 'side', map: { overlay: 'flows' }, group: 'Economy', icon: 'trade', name: 'Trade', pkg: 'U6', load: () => import('./screens/trade.js') },
+  { id: 'freight', slot: 'main', panel: 'side', map: { overlay: 'bottlenecks' }, group: 'Economy', icon: 'wagon', name: 'Freight', pkg: 'U6', load: () => import('./screens/freight.js') },
+  { id: 'overseas', slot: 'main', panel: 'side', map: { overlay: 'freight' }, group: 'Economy', icon: 'overseas', name: 'Overseas', pkg: 'U6', load: () => import('./screens/overseas.js') },
+  { id: 'money', slot: 'main', panel: 'side', map: { overlay: 'output' }, group: 'Economy', icon: 'money', name: 'Money', pkg: 'U7', load: () => import('./screens/money/index.js') },
+  { id: 'workforce', slot: 'main', panel: 'side', map: { overlay: 'jobless' }, group: 'People', icon: 'worker', name: 'Workforce', pkg: 'U9', load: () => import('./screens/workforce.js') },
+  { id: 'population', slot: 'main', panel: 'side', map: { overlay: 'living' }, group: 'People', icon: 'people', name: 'Population', pkg: 'U9', load: () => import('./screens/population.js') },
   { id: 'laws', slot: 'main', panel: 'full', group: 'Politics', icon: 'laws', name: 'Politics', pkg: 'U8', load: () => import('./screens/politics.js').then((m) => m.view('laws')) },   // Politics: Overview · Government · Laws · Steps (V3)
   { id: 'interests', slot: 'main', panel: 'full', group: 'Politics', icon: 'interests', name: 'Politics', pkg: 'U8', nav: false, rail: 'laws', load: () => import('./screens/politics.js').then((m) => m.view('government')) },   // the Politics screen's Government tab
-  { id: 'diplomacy', slot: 'main', panel: 'side', group: 'Politics', icon: 'diplomacy', name: 'Diplomacy', pkg: 'U8', load: () => import('./screens/diplomacy.js') },
+  { id: 'diplomacy', slot: 'main', panel: 'side', map: { overlay: 'relations' }, group: 'Politics', icon: 'diplomacy', name: 'Diplomacy', pkg: 'U8', load: () => import('./screens/diplomacy.js') },
   { id: 'techtree', slot: 'main', panel: 'full', group: 'Progress', icon: 'tech', name: 'Technology', pkg: 'U10', load: () => import('./screens/techtree.js') },
-  { id: 'verdict', slot: 'main', panel: 'full', group: 'Progress', icon: 'verdict', name: 'Verdict', pkg: 'U13', load: () => import('./screens/verdict.js') },
+  { id: 'verdict', slot: 'main', panel: 'wide', group: 'Progress', icon: 'verdict', name: 'Verdict', pkg: 'U13', load: () => import('./screens/verdict.js') },
   { id: 'paths', slot: 'main', panel: 'side', group: 'Progress', icon: 'paths', name: 'Paths', pkg: 'U13', load: () => import('./screens/paths.js') },
   { id: 'why', slot: 'main', panel: 'side', group: 'Ledger', icon: 'why', name: 'Why?', pkg: 'U11', load: () => import('./screens/why.js') },
   { id: 'log', slot: 'main', panel: 'side', group: 'Ledger', icon: 'log', name: 'Log', pkg: 'U2', load: () => import('./screens/log.js') },
@@ -48,8 +49,8 @@ export const SCREENS = Object.freeze([
 
 export const screenById = (id) => SCREENS.find((s) => s.id === id) ?? null;
 
-/** panelKind(def) -> 'side' | 'full' (main screens; anything undeclared is full). */
-export const panelKind = (def) => (def?.panel === 'side' ? 'side' : 'full');
+/** panelKind(def) -> 'side' | 'wide' | 'full' (main screens; anything undeclared is full). */
+export const panelKind = (def) => (def?.panel === 'side' ? 'side' : def?.panel === 'wide' ? 'wide' : 'full');
 
 /** mapModeOf(def, args) -> the map mode a side panel asks for, or null. */
 export function mapModeOf(def, args = {}, store = null) {

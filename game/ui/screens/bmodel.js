@@ -16,7 +16,7 @@
 //   knownOf(store, me) -> (techId) => known by me | null (no research data)
 
 import { ok } from '../kit/fmt.js';
-import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, composeRow } from '../../core/pm.js';
+import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, replacePart, reachParts, ownGateText, gateText, composeRow } from '../../core/pm.js';
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
@@ -100,6 +100,20 @@ export function pmOptions(tables, type, group, known = null, state = null) {
     return { id: r.id, name: r.name, icon: group === 'technique' ? methodIconId(r) : stepIconId(r, group), open,
       lockText: open ? '' : noRiver ? 'needs a river here' : `needs ${String(r.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}` };
   });
+}
+
+/** pmTarget(tables, mix, id, group, known, state) -> what picking option `id` of `group` does to a building running `mix`:
+ *  { mix, with, lockText } (mix: the legal mix to send, with the other groups' steps a gate needs; lockText '' = it may switch). */
+export function pmTarget(tables, mix, id, group, known = null, state = null) {
+  const p = replacePart(tables, mix, id);
+  if (!p) return { mix: null, with: [], lockText: 'unknown method' };
+  const river = (r) => !(r.river && state != null && tables?.states?.rows && !hasRiver(tables, state));
+  const r = reachParts(tables, p, group, (row) => rowOpen(row, known) && river(row));
+  const to = idOf(tables, r.parts), row = group === 'technique' ? methodRows(tables, p.type).find((x) => x.id === r.parts.technique) : stepsOf(tables, p.type, group).find((x) => x.id === r.parts[group]);
+  const noRiver = state != null && tables?.states?.rows && needsRiver(tables, to) && !hasRiver(tables, state);
+  const lockText = !rowOpen(row, known) ? `needs ${String(row?.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}`
+    : r.blocked ? (r.blocked.group === group ? ownGateText(tables, r.blocked) : gateText(tables, r.blocked)) : noRiver ? 'needs a river here' : '';
+  return { mix: to, with: r.with, lockText };
 }
 
 /** pmsOf(tables, type, mix, known, state) -> [{ group, label, id, name, icon, none, fresh: [{ id, name, needsText }] }]. */
@@ -190,6 +204,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
+      mix: b.mix ?? b.method,
       pms: withSwitch(pmsOf(tables, b.type, b.mix ?? b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,

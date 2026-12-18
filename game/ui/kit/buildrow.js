@@ -145,6 +145,7 @@ export function bindBuildRows(root, open) {
   const click = (e) => {
     const row = e.target.closest?.('.br');
     if (!row || !root.contains(row) || e.target.closest('a, button, input, select, [data-open], [data-explain]')) return;
+    if (root.dataset.pmdd && e.target.closest?.('.pm[data-group]')) return;   // a method plate opens its dropdown in place (blist.js)
     act(row);
   };
   const key = (e) => { const row = e.target.closest?.('.br'); if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); act(row); } };

@@ -216,13 +216,18 @@ function goodCat(gid) {
   return r?.category ?? r?.kind ?? 'raw';
 }
 
+// one button per group (V3-style): it names the group, and the active mode's name when that mode is in the group; a click opens a small menu of the modes above it
+let openGroup = null;
 function toolbarHtml() {
   const locked = lockedSet(unlocked);
-  return GROUPS.map((g) => `<span class="mp-grp"><span class="gname">${icon(g.icon)}${esc(g.name)}</span>`
-    + OVERLAY_MENU.filter((o) => o.group === g.id).map((o) => (locked.has(o.id)
+  return GROUPS.map((g) => {
+    const modes = OVERLAY_MENU.filter((o) => o.group === g.id);
+    const act = modes.find((o) => o.id === view.overlay);
+    const menu = openGroup === g.id ? `<div class="mp-gmenu" role="menu">${modes.map((o) => (locked.has(o.id)
       ? `<button type="button" disabled title="${esc(`${o.name}: not yet (needs ${o.phase})`)}">${icon('lock', { label: 'locked' })}${esc(o.name)}</button>`
-      : `<button type="button" data-ov="${esc(o.id)}" class="${view.overlay === o.id ? 'on' : ''}">${icon(o.icon)}${esc(o.name)}</button>`)).join('')
-    + '</span>').join('');
+      : `<button type="button" data-ov="${esc(o.id)}" role="menuitem" class="${view.overlay === o.id ? 'on' : ''}">${icon(o.icon)}${esc(o.name)}</button>`)).join('')}</div>` : '';
+    return `<span class="mp-grp"><button type="button" data-grp="${esc(g.id)}" class="mp-gbtn ${act ? 'on' : ''}" aria-expanded="${openGroup === g.id}" title="${esc(`${g.name}: ${modes.map((o) => o.name).join(', ')}`)}">${icon(act?.icon ?? g.icon)}${esc(act ? act.name : g.name)}</button>${menu}</span>`;
+  }).join('');
 }
 
 function subHtml() {
@@ -904,6 +909,11 @@ const priceLabels = () => !!followSaved && view.overlay === 'prices';
 let followSaved = null;
 export function follow(mode) {
   if (!el) return;
+  // a lens the player picked on the map bar stays when they click a state: the State panel's default 'political' must not replace it
+  if (mode?.overlay === 'political') {
+    const own = followSaved?.overlay ?? view.overlay;
+    if (own !== 'political') { if (followSaved) follow(null); return; }
+  }
   if (!mode) {
     if (!followSaved) return;
     const s = followSaved; followSaved = null;
@@ -926,7 +936,13 @@ function openMenu(s, x, y) {
   const sid = st.ids?.states?.[s];
   const nm = names()[s] ?? sid;
   const mine = st.stateNation?.[s] === meN();
-  const good = view.overlay === 'prices' || view.overlay === 'shortages' ? view.good : null;
+  // Shortages: the state's worst-filled food or fuel good (else its worst-filled shortage); Prices: the good on the map
+  const shortGood = () => {
+    const gs = reply?.id === 'shortages' ? (reply.states?.[s]?.goods ?? []) : [];
+    const byFill = (a, b) => (a.fill ?? 1) - (b.fill ?? 1);
+    return ([...gs].filter((x) => x.vital).sort(byFill)[0] ?? [...gs].sort(byFill)[0])?.good ?? null;
+  };
+  const good = view.overlay === 'prices' ? view.good : view.overlay === 'shortages' ? shortGood() : null;
   const hasUnrest = C.store.get('unrest') !== undefined;
   const gName = good ? (C.tables?.goods?.rows?.find((r) => r.id === good)?.name ?? good) : null;
   menuEl = document.createElement('div');
@@ -937,7 +953,7 @@ function openMenu(s, x, y) {
     + (mine ? `<button type="button" data-m="build">${icon('crane')}Build here…</button>` : `<button type="button" disabled>${icon('crane')}Build here ${lockChip('your states only')}</button>`)
     + (mine && good
       ? `<button type="button" data-m="guarantee">${icon('shield')}Guarantee supply of ${esc(gName)}…</button>`
-      : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(mine ? 'pick a good first' : 'your states only')}</button>`)
+      : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(!mine ? 'your states only' : view.overlay === 'shortages' ? 'nothing short here' : 'pick a good first')}</button>`)
     + (mine && reply?.id === 'bottlenecks' ? (reply.states?.[s]?.needs ?? []).filter((n) => n.levels > 0).map((n) => `<button type="button" data-build-direct="${esc(JSON.stringify({ type: n.build, state: sid, size: n.levels }))}" title="${esc(`${n.word}: ${Math.round(n.goods)} goods a week turned away`)}">${icon('crane')}Build ${esc(String(n.levels))} ${esc(n.buildName)} level${n.levels === 1 ? '' : 's'}</button>`).join('') : '')
     + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
       : `<button type="button" disabled>${icon('why')}Why? its turmoil ${lockChip('not yet')}</button>`);
@@ -984,8 +1000,10 @@ export function mount(target, ctx) {
     return -1;
   };
   const click = (e) => {
+    const gb = e.target.closest('[data-grp]');
+    if (gb) { openGroup = openGroup === gb.dataset.grp ? null : gb.dataset.grp; drawChrome(); return; }
     const ov = e.target.closest('[data-ov]');
-    if (ov) { followSaved = null; setOverlay(ov.dataset.ov); return; }
+    if (ov) { followSaved = null; openGroup = null; setOverlay(ov.dataset.ov); return; }
     const g = e.target.closest('[data-good]');
     if (g) { followSaved = null; view.good = g.dataset.good; setOverlay('prices'); return; }
     const r = e.target.closest('[data-ref]');
@@ -1012,8 +1030,8 @@ export function mount(target, ctx) {
     e.preventDefault();
     openMenu(s, e.clientX, e.clientY);
   };
-  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); };
-  const escKey = (e) => { if (e.key === 'Escape') closeMenu(); };
+  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); if (openGroup && !e.target.closest?.('.mp-grp')) { openGroup = null; drawChrome(); } };
+  const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) { openGroup = null; drawChrome(); } } };
   const host = el;
   host.addEventListener('click', click);
   host.addEventListener('contextmenu', ctxMenu);

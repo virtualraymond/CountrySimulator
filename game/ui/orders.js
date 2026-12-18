@@ -9,8 +9,8 @@
 //   reasonWords(code)                 -> plain words for a rejection code                              (pure)
 
 const KIND_WORDS = {
-  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project',
-  nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
+  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project', set_works_pause: 'pause or resume government construction', set_works_autopause: 'auto-pause government construction',
+  buy_held: 'buy a bank-held building', nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
   // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
   concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level',
@@ -46,9 +46,11 @@ export function orderLabel(cmd, tables = null) {
   if (cmd?.kind === 'progress_setup' && a.difficulty === undefined && a.player != null) return `take over ${nameIn(tables, 'nations', a.player) ?? 'this nation'}`;
   if (cmd?.kind === 'issue_bond') return `issue ${Number.isFinite(a.face) ? `£${Math.round(a.face).toLocaleString('en-GB')} of ` : ''}${a.kind === 'perpetual' ? 'perpetual' : a.kind === '20y' ? '20-year' : '10-year'} bonds`;
   if (cmd?.kind === 'state_build_move') return `move ${a.type ? nameIn(tables, 'buildings', a.type) : 'a state project'}${state ? ` in ${state}` : ''} ${a.dir === 'up' ? 'up' : 'down'} the works queue`;
+  if (cmd?.kind === 'state_site_cancel') return `cancel construction of ${nameIn(tables, 'buildings', a.type)} in ${state}`;
   if (cmd?.kind === 'state_build_cancel') return `cancel ${a.type ? nameIn(tables, 'buildings', a.type) : 'a state project'}${state ? ` in ${state}` : ''} (nothing was paid yet)`;
   if (cmd?.kind === 'set_works') return a.on ? 'start the works programme' : 'stop the works programme';
   if (cmd?.kind === 'set_method') return `switch to ${a.methodName ?? nameIn(tables, 'methods', a.method) ?? 'another production method'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
+  if (cmd?.kind === 'buy_held') return `buy the bank-held ${a.buildingName ?? 'building'} for the state`;
   if (cmd?.kind === 'set_idle') return `${a.op === 'open' ? 'reopen a level' : 'idle a level'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   const base = KIND_WORDS[cmd?.kind] ?? String(cmd?.kind ?? 'order').replace(/_/g, ' ');
   const type = a.type ? nameIn(tables, 'buildings', a.type) : null;
@@ -56,6 +58,10 @@ export function orderLabel(cmd, tables = null) {
 }
 
 const REASONS = {
+  owners_no_funds: 'the owners cannot pay the retooling bill yet',
+  bank_holds: 'the bank holds this building until it is sold',
+  not_for_sale: 'the bank does not hold this building',
+  no_funds: 'the treasury cannot pay the full price yet',
   private_owners_choose: 'private owners choose this building\'s production method (you can switch state-owned buildings, or any under a Command Economy)',
   changed_recently: 'this building changed production method less than 8 weeks ago',
   method_locked: 'the production method needs a technology you do not know yet',
@@ -81,6 +87,8 @@ const REASONS = {
   cap: 'it is at its cap',
   over_cap: 'it would go over its cap',
   queue: 'the queue is full',
+  site_gone: 'that project is no longer under construction',
+  not_state_project: 'you can only cancel your own government construction',
   no_project: 'that project is no longer waiting in the queue (it may have started)',
   stale: 'the queue changed since you looked: check it and try again',
   edge: 'it is already at that end of the queue',
@@ -107,7 +115,9 @@ const ACCEPTED_NOTE = {
   press_claim: ' The claim stands: the Diplomacy screen shows it.',
   quarantine: ' In force from this week.',
   state_build_move: ' The Construction screen shows the new order.',
+  state_site_cancel: ' Construction stopped. Any unspent cash went back to the treasury.',
   state_build_cancel: ' It has left the State works queue.',
+  buy_held: ' The building is the state\'s from this week.',
 };
 
 export function createOrders(bus, tables = null) {

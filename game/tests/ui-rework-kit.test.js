@@ -13,17 +13,21 @@ import { scaleFor, CAPTION_SCALE } from '../ui/kit/scale.js';
 
 const BAD = /\b(NaN|undefined|Infinity|null)\b|\[object/;
 
-test('registry: every main screen is declared side or full; side panels name only map modes that exist', () => {
+test('registry: every main screen is declared side, wide or full; side panels name only map modes that exist', () => {
   for (const d of SCREENS.filter((s) => s.slot === 'main' && s.id !== 'map')) {
-    assert.ok(d.panel === 'side' || d.panel === 'full', `${d.id}: panel`);
+    assert.ok(['side', 'wide', 'full'].includes(d.panel), `${d.id}: panel`);
     assert.equal(panelKind(d), d.panel);
   }
   assert.deepEqual(SCREENS.filter((s) => s.panel === 'side').map((s) => s.id), ['state', 'building', 'planner', 'works', 'good', 'market', 'trade', 'freight', 'overseas', 'money', 'workforce', 'population', 'diplomacy', 'paths', 'why', 'log', 'gazette']);
   assert.deepEqual(mapModeOf(screenById('good'), { good: 'grain' }), { overlay: 'prices', good: 'grain', ref: 'capital' });
+  assert.deepEqual(SCREENS.filter((s) => s.panel === 'wide').map((s) => s.id).sort(), ['verdict']);
   assert.equal(panelKind(screenById('market')), 'side');
+  assert.equal(panelKind(screenById('techtree')), 'full');
+  assert.deepEqual(mapModeOf(screenById('market'), {}), { overlay: 'shortages' });
+  assert.deepEqual(mapModeOf(screenById('workforce'), {}), { overlay: 'jobless' });
   assert.deepEqual(mapModeOf(screenById('state'), { state: 'x' }), { overlay: 'political' });
   assert.deepEqual(mapModeOf(screenById('state'), { tab: 'markets', good: 'grain' }), { overlay: 'prices', good: 'grain' });
-  assert.equal(mapModeOf(screenById('market'), {}), null);
+  assert.equal(mapModeOf(screenById('verdict'), {}), null);
   assert.equal(screenById('planner').nav, false);   // Construction and its queue open from the top bar only (Raymond, 17 Dec), not the rail
   assert.equal(screenById('works').nav, false);
 });

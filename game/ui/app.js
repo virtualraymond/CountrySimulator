@@ -5,7 +5,7 @@
 // URL options: ?map=aurelith|test5|mid12 (default aurelith), ?tables=<url> (default maps/testmodel/), ?nation=<id>, ?seed=,
 //   ?mode=main|worker, ?checks=0 (no weekly ledger checks: dev only), ?screen=<id> (first screen, default map), ?selfcheck=1 (G1-G6 report; &weeks=N steps first).
 // Keys (R7, no others): Space pause/run, Escape close (dialog, then drawer), ? / H help, V / Shift+V overlay cycle,
-//   + / − zoom, [ / ] previous / next own state, Enter / Space on a focused item (native buttons).
+//   + / − zoom, [ / ] previous / next own state, Enter on a focused item. Space pauses everywhere except while typing in a text field.
 
 import { startSim } from '../worker/client.js';
 import { loadTables } from '../data/load.js';
@@ -18,7 +18,7 @@ import { dateText } from './kit/fmt.js';
 import { attachTips } from './kit/tooltip.js';
 import { openDialog, closeTop } from './kit/dialog.js';
 import { setStrict } from './kit/tone.js';
-import { MAPS, DEFAULT_MAP } from './session.js';
+import { MAPS, DEFAULT_MAP, claimPlayer } from './session.js';
 import { applyScale, uiSize, setUiSize, SIZE_STEP, SIZE_MIN, SIZE_MAX, scaleFor } from './kit/scale.js';
 import { applyBanners } from './screens/laws.js';
 import { createOrders } from './orders.js';
@@ -72,7 +72,9 @@ function shellHtml() {
   groups.sort((a, b) => (b === 'Politics') - (a === 'Politics'));   // Politics heads the rail, as in Victoria 3
   const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"><span>${esc(g)}</span></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
     .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button><span class="rail-cap" aria-hidden="true">${esc(s.name)}</span>`).join('')).join('');
-  const dockB = (id, big) => { const s = screenById(id); return s ? `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}</button>` : ''; };
+  const dockB = (id, big) => { const s = screenById(id); if (!s) return '';
+    if (id === 'building') return `<button type="button" class="dk-b big" data-bar="construction" title="Construction" aria-label="Construction">${screenIcon(s, 56, true)}<span class="dk-l">Build</span></button>`;   // V3: the hammer opens the construction bar along the foot, nothing else
+    return `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}<span class="dk-l">${esc(id === 'laws' ? 'Politics' : s.name)}</span></button>`; };
   const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
   return `<div id="world"></div>
     <header id="topbar">
@@ -117,7 +119,7 @@ const SETTINGS = () => `<div class="set-row"><span class="set-l">${icon('gear')}
 const openSettings = () => openDialog({ title: 'Settings', icon: 'gear', body: SETTINGS(), actions: [{ label: 'Close', icon: 'check' }] });
 const HELP = () => `<p>${icon('gear')} Interface size: <b>Settings</b> (gear at the foot of the left rail)</p><p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
   <p>${icon('map')} <b>V</b> next map mode in the group · <b>Shift+V</b> next group · <b>+</b> / <b>−</b> zoom</p>
-  <p>${icon('state')} <b>[</b> / <b>]</b> previous / next of your states · <b>Enter</b> or <b>Space</b> opens the focused item</p>
+  <p>${icon('state')} <b>[</b> / <b>]</b> previous / next of your states · <b>Enter</b> opens the focused item</p>
   <p>${icon('info')} Hover an underlined number for its ledger; click it to pin it in the Explain drawer.</p>`;
 
 async function boot() {
@@ -171,7 +173,7 @@ async function boot() {
     get speed() { return speed; },
   };
 
-  let worldMod = null;
+  let worldMod = null, barMod = null;   // barMod: planner.js once the construction bar has been opened
   import('./kit/directbuild.js').then((m) => m.installDirectBuild(ctx));   // Build and + buttons build at once (owner rule)
   const history = [];
   let visitToken = 0;
@@ -186,6 +188,16 @@ async function boot() {
     const [h] = history.splice(index);
     return open(h.id, h.args, { back: true, restore: h });
   };
+  /** userClose(): the panel's x or Escape. With the construction bar open, closing a chosen building returns to the
+   *  Production in States ledger, and closing the ledger closes the bar too (Victoria 3). */
+  function userClose() {
+    const pl = current?.def.id === 'planner' ? current : null;
+    if (pl && barMod?.barIsOpen()) {
+      if (pl.args?.type) { closePanel(); open('planner', {}); return; }
+      barMod.closeBar();
+    }
+    closePanel();
+  }
   function closePanel() {
     visitToken++;
     if (current) { try { current.mod.unmount(); } catch (e) { console.error(e); } }
@@ -201,6 +213,12 @@ async function boot() {
     if (screenId === 'market' && args?.good && current?.def.id !== 'market') screenId = 'good';   // a good opens as a side panel (map in price mode); inside the Market it opens beside the table (market.js)
     const def = screenById(screenId);
     if (!def || def.slot !== 'main') { console.warn(`open: no screen "${screenId}"`); return; }
+    if (screenId === 'planner' && !args?.type) {   // Construction with no building chosen: the construction bar along the foot and the Production in States ledger (Victoria 3)
+      const pm = await import('./screens/planner.js');
+      pm.openBar(ctx, args); barMod = pm;
+    } else if (barMod?.barIsOpen() && !['planner', 'works', 'building', 'state', 'good', 'map'].includes(screenId)) {
+      barMod.closeBar();   // another screen (Politics, Market, Technology...) closes the construction bar, as in Victoria 3; construction's own panels keep it
+    }
     if (screenId === 'map') {
       closePanel();
       if (worldMod && (args.overlay || args.good || args.ref || args.type)) {   // a map link with an overlay: remount the world map on it
@@ -218,8 +236,8 @@ async function boot() {
     current = null;
     const panel = $('#panel');
     panel.hidden = false;
-    panel.dataset.size = panel.dataset.kind = panelKind(def);   // 'side' (440 px, map live) or 'full' (UI rework s.1)
-    worldMod?.follow?.(panelKind(def) === 'side' ? mapModeOf(def, args, store) : null);   // a side panel sets its map mode; closing it restores the player's
+    panel.dataset.size = panel.dataset.kind = panelKind(def);   // 'side' (440 px, map live), 'wide' (up to 900 px, map live) or 'full' (UI rework s.1)
+    worldMod?.follow?.(panelKind(def) !== 'full' ? mapModeOf(def, args, store) : null);   // a side or wide panel sets its map mode; closing it restores the player's
     panel.dataset.screen = screenId;
     $('#pn-ic').innerHTML = icon(def.icon, { size: 26 });
     $('#pn-name').textContent = def.name;
@@ -296,6 +314,7 @@ async function boot() {
     for (const mod of slots.values()) { try { mod.update(snap, ctx); } catch (e) { console.error(e); } }
     if (worldMod) { try { worldMod.update(snap, ctx); } catch (e) { console.error(e); } }
     if (current) { try { current.mod.update(snap, { ...ctx, args: current.args }); } catch (e) { console.error(e); } }
+    if (barMod) { try { barMod.barUpdate(snap, ctx); } catch (e) { console.error(e); } }
     hideDupTitle();
   }
   // seam-1: a background pane never fires requestAnimationFrame, so a timer draws too (whichever comes first)
@@ -323,7 +342,7 @@ async function boot() {
 
   function setSpeed(v) {
     speed = v;
-    if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v); }
+    if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v); for (const n of document.querySelectorAll('#toasts .tn-pause')) n.remove(); }
     const si = SPEEDS.indexOf(v);
     for (const b of document.querySelectorAll('#speed [data-speed]')) {
       b.classList.toggle('on', String(b.dataset.speed) === String(v));
@@ -351,10 +370,15 @@ async function boot() {
   });
 
   app.addEventListener('click', (e) => {
-    if (e.target.closest('#panel [data-close]')) { closePanel(); return; }
+    if (e.target.closest('#panel [data-close]')) { userClose(); return; }
     const md = e.target.closest('#tb-badges [data-al-sev]');   // a medallion: bring its first row into view in the outliner and flash it
     if (md) { const row = document.querySelector(`#outliner .al[data-sev="${md.dataset.alSev}"]`); if (row) { row.scrollIntoView({ block: 'nearest' }); row.animate([{ background: '#f2d27a40' }, { background: 'transparent' }], 900); } return; }
     if (e.target.closest('#panel [data-back]')) { goBack(); return; }
+    if (e.target.closest('#dock [data-bar]')) {   // the dock's Construction button toggles the bar
+      import('./screens/planner.js').then((pm) => { barMod = pm;
+        if (pm.barIsOpen()) { pm.closeBar(); if (current?.def.id === 'planner') closePanel(); } else open('planner', {}); });
+      return;
+    }
     const o = e.target.closest('[data-open]');
     if (o) { open(o.dataset.open, o.dataset.args ? JSON.parse(o.dataset.args) : {}); return; }
     const sp = e.target.closest('#speed [data-speed]');
@@ -393,17 +417,26 @@ async function boot() {
     return sn.map((n, s) => (n === ctx.me ? s : -1)).filter((s) => s >= 0);
   }
 
+  // Space is pause/run on every screen, dialog and focused control. It is caught on window in the capture phase, before any
+  // screen's own Space handler or a focused button's native click; only typing in a text field keeps Space as a character.
+  const typing = (t) => t?.isContentEditable || t?.tagName === 'TEXTAREA'
+    || (t?.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image)$/i.test(t.type));
+  const isSpace = (e) => (e.key === ' ' || e.code === 'Space') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target);
+  window.addEventListener('keydown', (e) => {
+    if (!isSpace(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat) setSpeed(speed === 0 ? lastSpeed : 0);
+  }, true);
+  window.addEventListener('keyup', (e) => { if (isSpace(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // a focused button clicks on Space's keyup
+
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const k = e.key;
-    if ((k === 'Enter' || k === ' ') && e.target?.matches?.('[data-sort]')) { e.preventDefault(); e.target.click(); return; }   // a sortable column header sorts
-    if (k === ' ') {
-      if (tag === 'BUTTON' || e.target?.getAttribute?.('role') === 'button' || e.target?.dataset?.explain) return;   // Space on a focused item opens it
-      e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0);
-    } else if (k === 'Escape') {
-      if (!closeTop()) { const d = $('#drawer'); if (!d.hidden) d.hidden = true; else if (current) closePanel(); }
+    if (k === 'Enter' && e.target?.matches?.('[data-sort]')) { e.preventDefault(); e.target.click(); return; }   // a sortable column header sorts
+    if (k === 'Escape') {
+      if (!closeTop()) { const d = $('#drawer'); if (!d.hidden) d.hidden = true; else if (current) userClose(); }
     } else if (k === '?' || k === 'h' || k === 'H') {
       openDialog({ title: 'Keys and help', icon: 'help', body: HELP(), actions: [{ label: 'Close', icon: 'check' }] });
     } else if (k === 'v' || k === 'V') {
@@ -422,6 +455,7 @@ async function boot() {
   });
 
   store.ready(sim.ready);
+  claimPlayer(ctx, sim, store);   // no setup screen was used: this nation is the player's, not the AI's (ui/session.js)
   await mountSlots();
   { const mapDef = screenById('map'); worldMod = await mapDef.load(); worldMod.mount($('#world'), { ...ctx, args: {} }); }
   const first = params.get('screen') || 'map';

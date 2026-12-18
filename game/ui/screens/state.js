@@ -5,7 +5,8 @@
 // (`override {kind:'guarantee', state, good}`), ban export (`override {kind:'export_ban', good}`), store order
 // (`set_store_order {state, good, qtyWeek}`).
 //
-// args: { state?: id | index (default: the player's capital), tab?: TABS id, good?: good id (Markets row to mark) }
+// args: { state?: id | index (default: the player's capital), tab?: TABS id, good?: good id (Markets row to mark),
+//   building?: building id, or 'new:<type>' for one still being built (opens the Buildings tab with its card scrolled to and marked) }
 // Pure parts (Node-testable): TABS, pickTab(args, last), stateIndex(store, args, me), stateModel(...), tabHtml(...).
 
 import { confirmOrder } from '../kit/confirm-order.js';
@@ -101,6 +102,9 @@ export const joblessShare = (j, e) => (ok(j) && ok(e) && j + e > 0 ? j / (j + e)
 const tile = (ic, big, label, tip) => `<div class="st sv-t" title="${esc(tip)}">${icon(ic, { size: 18 })}<b>${big}</b><span>${label}</span></div>`;
 const exn = (id, html) => `<span class="num ex" data-explain="${esc(id)}" tabindex="0">${html}</span>`;
 
+/** poolNeutral(html) -> the pool gauge without green or amber: only overcrowding (above 100%, the code's own trouble line) keeps its red. */
+const poolNeutral = (h) => h.replace(/class="st pool (warn|pos)"/, 'class="st pool"').replace(/stroke="var\(--(warn|pos)\)"/, 'stroke="var(--dim)"');
+
 /** statTilesHtml(store, tables, m, x) -> the Overview's six stat tiles (UI rework s.9): GDP, population, standard of living, peasant pool, infrastructure use, taxation. */
 export function statTilesHtml(store, tables, m, x = {}) {
   const A = A_(store), s = m.s, ids = store.static.ids, nP = ids.professions?.length ?? 0;
@@ -111,7 +115,7 @@ export function statTilesHtml(store, tables, m, x = {}) {
     'Output a year: this week\'s building sales times 52. The arrow is the change over the weeks of history held (up to a year).'));
   t.push(tile('people', ok(pop) ? exn(`pop:${m.sid}`, esc(kHeads(pop))) : dash, 'population', 'People living in the state'));
   t.push(tile('level', liv !== undefined ? exn(`needs:${m.sid}`, esc(num(liv, 1))) : dash, 'standard of living', 'Head-weighted mean living-standard level of the professions (0 to 99)'));
-  t.push(m.own ? poolGaugeHtml(x.pool ?? null, { name: m.name }) : tile('plot', dash, 'peasant pool', 'The peasant pool is shown for your own states'));
+  t.push(m.own ? poolNeutral(poolGaugeHtml(x.pool ?? null, { name: m.name })) : tile('plot', dash, 'peasant pool', 'The peasant pool is shown for your own states'));
   t.push(tile('rail', inf ? esc(pct(inf.used)) : dash, 'infrastructure used', inf ? `Transport works here (${num(inf.n)} buildings, ${num(inf.levels, 1)} levels): share of their capacity in use` : 'No railway, port or wagon yard built here'));
   t.push(tile('coin', ok(tax) ? esc(money(tax)) : dash, 'taxes /wk', `Tax take of ${m.nationName} this week, all taxes (a nation figure: taxes are not kept per state)`));
   return `<div class="sv-tiles">${t.join('')}</div>`;
@@ -416,6 +420,19 @@ function siteCard(t, it, { A, own, under, known }) {
     + `<span class="bc-bar" data-explain="bstaff:${esc(it.id)}" title="staff employed / needed"><i style="width:${(fill * 100).toFixed(1)}%"></i><b>${esc(empTxt)}</b></span></div></div>`;
 }
 
+/** newCard(type, name, x) -> a card for a building not yet open in this state (its first levels under way or queued): V3 shows it greyed with
+ *  its progress. x: { size, frac?, weeks?, stall?, place? }. Its id is 'new:<type>' (args.building of a link to it, kit/buildlink.js). */
+function newCard(type, name, x) {
+  const f = ok(x.frac) ? Math.max(0, Math.min(1, x.frac)) : 0;
+  const txt = x.place != null && !ok(x.frac) ? 'waiting in the construction queue' : x.stall > 0 ? `stalled ${num(x.stall)} wk` : `${pct(f)} built${ok(x.weeks) ? ` · ${num(x.weeks)} wk` : ''}`;
+  return `<div class="bc bc-new" data-b="new:${esc(type)}">`
+    + `<button type="button" class="bc-card" data-open="works" title="${esc(name)}: being built here. Open the construction queue">`
+    + `<span class="bc-h">${esc(name)}</span>`
+    + `<span class="bc-art">${bThumb(type, 64, name)}<b class="bc-lv">0+${esc(num(x.size, x.size < 10 && x.size !== Math.trunc(x.size) ? 1 : 0))}</b>`
+    + `<span class="bc-ms"></span><i class="bc-st">${icon('crane', { size: 12 })}being built</i></span></button>`
+    + `<div class="bc-row"><span class="bc-bar" title="work done on its first levels"><i style="width:${(f * 100).toFixed(1)}%"></i><b>${esc(txt)}</b></span></div></div>`;
+}
+
 /** urbanRow(t, it, ctx) -> one compact line of the Urban strip: icon, name, level, profit, staff. */
 function urbanRow(t, it, { under }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
@@ -445,11 +462,20 @@ function buildings(store, tables, m) {
       const s = model.sectors.find((x) => x.id === id);
       return s ? `<div class="bg-cap">${esc(name)}</div>` + pairsOf(s.types).map(card).join('') : '';
     }).join('');
+  // buildings not yet open here: their first levels under way or queued (no building record until a level is finished)
+  const have = new Set(types.map((t) => t.type)), fresh = new Map();
+  for (const x of [...sites, ...(detail?.index === m.s ? detail.queued ?? [] : [])]) {
+    if (have.has(x.type)) continue;
+    const c = fresh.get(x.type);
+    if (!c) fresh.set(x.type, { ...x }); else { c.size += x.size ?? 0; if (ok(x.frac)) c.frac = Math.max(c.frac ?? 0, x.frac); }
+  }
+  const nm = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
+  const freshHtml = fresh.size ? `<div class="bg-cap">Being built</div>` + [...fresh].map(([t, x]) => newCard(t, nm(t), x)).join('') : '';
   // "+" card: how many building types can be built here
   const rows = tables?.buildings?.rows ?? [];
   const buildable = rows.filter((r) => r.id !== 'plots' && !r.public && !/^Public/.test(r.group ?? '')).length;
   const addCard = m.own ? `<div class="bc bc-add">${plannerBtn('bc-addb', `<span class="plus">+</span><b>${esc(num(buildable))}</b><small>building types</small>`, `Open the planner for ${m.name}: ${buildable} building types can be built here`, { state: m.sid, plan: true }, false)}</div>` : '';
-  const grid = groups || addCard ? `${groups ? sortStrip(sort) : ''}<div class="bgrid">${groups}${addCard}</div>` : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
+  const grid = groups || freshHtml || addCard ? `${groups ? sortStrip(sort) : ''}<div class="bgrid">${groups}${freshHtml}${addCard}</div>` : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
   // footer: V3's bottom strip
   const jl = A.jobless?.[m.s], sh = any ? joblessShare(jl, emp) : undefined;
   const fcell = (ic, label, html) => `<span class="bf-c" title="${esc(label)}">${icon(ic, { size: 16 })}<small>${esc(label)}</small>${html}</span>`;
@@ -687,6 +713,8 @@ table.sv-wf th, table.sv-wf td { padding-left: 5px; padding-right: 5px; } table.
 .sv-sent { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; }
 .sv-body { overflow-x: auto; }
 table.kt tr.sel td { background: #e2c27c14; }
+.bc-new .bc-card { opacity: .8; filter: saturate(.6); }
+.bc.bfocus > .bc-card, .ub.bfocus { outline: 2px solid var(--gold-hi); outline-offset: 1px; box-shadow: 0 0 10px #e2c27c66; }
 .pf { display: inline-flex; gap: 4px; align-items: center; border-left: 3px solid var(--pf); padding-left: 4px; }
 `;
 function injectCss(key, css) {
@@ -696,6 +724,7 @@ function injectCss(key, css) {
 
 let el = null, ctxR = null, tab = 'overview', s = 0, good = null, detail = null, detailWeek = -1, busy = false, sent = '';
 let claimInfo = null, binding = null, gdpSer = null, poolRow = null, unHc = null;
+let focusB = null, focusScrolled = false;   // args.building: the building card to mark on the Buildings tab (scrolled to once)
 /** Price change over the weeks held (up to 52) per good of the state shown: { s, weeks, chg: [] } (bible s.4 Markets "▲▼ % a year"). */
 let yearPx = null;   // foreign state: the claims detail row for it ({ d, row }) — bible s.4 diplomacy block
 
@@ -734,6 +763,16 @@ function drawBody() {
   const m = model();
   el.querySelector('.sv-head').innerHTML = headHtml(m, ctxR.store) + (m.own ? '' : foreignDiploHtml(m, claimInfo?.s === s ? claimInfo : null));
   el.querySelector('.sv-body').innerHTML = tabHtml(tab, ctxR.store, ctxR.tables, m, detail?.index === s ? detail : null, good, { gdp: gdpSer?.s === s ? gdpSer : null, pool: poolRow });
+  markFocus();
+}
+
+/** markFocus(): mark the building card named by args.building on the Buildings tab; scroll it into view the first time it is drawn. */
+function markFocus() {
+  if (focusB == null || tab !== 'buildings') return;
+  const card = [...el.querySelectorAll('.sv-body [data-b], .sv-body [data-open-building]')].find((b) => (b.dataset.b ?? b.dataset.openBuilding) === focusB);
+  if (!card) return;
+  card.classList.add('bfocus');
+  if (!focusScrolled) { focusScrolled = true; card.scrollIntoView({ block: 'center' }); }
 }
 
 function drawTab() {
@@ -757,7 +796,7 @@ function onClick(e) {
     return;
   }
   const t = e.target.closest('[data-tab]');
-  if (t) { tab = lastTab = t.dataset.tab; sent = ''; ctxR.bus.emit('open', { screen: 'state', tab }); drawTab(); return; }
+  if (t) { tab = lastTab = t.dataset.tab; sent = ''; focusB = null; ctxR.bus.emit('open', { screen: 'state', tab }); drawTab(); return; }
   const ob = e.target.closest('[data-open-building]');
   if (ob) { ctxR.open('building', { building: ob.dataset.openBuilding }); return; }
   const tt = e.target.closest('[data-toggle-type]');
@@ -817,7 +856,8 @@ export function mount(target, ctx) {
   injectCss('css-state', CSS);
   el = target; ctxR = ctx; detail = null; detailWeek = -1; sent = ''; gdpSer = null; poolRow = null;
   s = stateIndex(ctx.store, ctx.args, ctx.me);
-  tab = lastTab = pickTab(ctx.args, lastTab);
+  focusB = ctx.args?.building != null ? String(ctx.args.building) : null; focusScrolled = false;
+  tab = lastTab = pickTab(focusB != null && !ctx.args?.tab ? { ...ctx.args, tab: 'buildings' } : ctx.args, lastTab);
   good = ctx.args?.good ?? null;
   el.innerHTML = `<section class="sv" data-screen="state"><div class="sv-head"></div>
     <div class="sv-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">${icon(t.icon, { size: 18 })}<span class="tl">${esc(t.short)}</span></button>`).join('')}</div>

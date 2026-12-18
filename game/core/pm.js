@@ -175,6 +175,30 @@ export function composeRow(tables, id) {
 }
 
 /**
+ * reachParts(tables, parts, group, usable) -> { parts, with, blocked }: a switch that picks an option of `group` and lands on a
+ * mix some gate refuses (a technique that needs a power step) raises each OTHER gated group to its lowest step that
+ * usable(row) allows (known, and a river where it needs one), so one switch sets both. `with` = the names of the steps added;
+ * `blocked` = the first gate still failing (null = a legal mix), e.g. lowering power under a labour step that needs it.
+ * The gate rule itself is unchanged: this only finds the legal mix the player means (Raymond 17 Dec 2026).
+ */
+export function reachParts(tables, parts, group, usable) {
+  let p = parts; const added = [];
+  for (let i = 0; i < 3; i++) {
+    const bad = gateFailures(tables, p);
+    if (!bad.length) break;
+    for (const f of bad) {
+      if (f.group === group) continue;   // never undo the option being picked
+      const up = stepsOf(tables, p.type, f.group).find((r) => r.step >= f.min && usable(r));
+      if (up) { p = { ...p, [f.group]: up.id }; if (!added.includes(up.name)) added.push(up.name); }
+    }
+  }
+  return { parts: p, with: added, blocked: gateFailures(tables, p)[0] ?? null };
+}
+
+/** ownGateText(tables, f) -> 'Horse machinery in use needs Horse teams: change it first' (a part in use needs this group higher). */
+export const ownGateText = (tables, f) => `${f.by.name} in use needs ${stepsOf(tables, f.by.building, f.group).find((r) => r.step >= f.min)?.name ?? 'a higher step'}: change it first`;
+
+/**
  * replacePart(tables, currentId, id) -> parts | null: what a switch order naming `id` means for a building now running
  * `currentId`. A mix id or an old (alias) id is taken whole; a step id replaces that group's step; a technique id replaces
  * the technique and keeps the steps. null = unknown, or for another building type.

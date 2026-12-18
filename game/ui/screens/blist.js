@@ -17,7 +17,7 @@ import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE } from '../kit/ratios.js';
-import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows } from './bmodel.js';
+import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
 export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
@@ -49,15 +49,16 @@ export const sortTypes = (types, sort) => sortRows(types, sort, TYPE_GET);
 
 const profitText = (v) => (ok(v) ? `<b class="ar ${v > 0 ? 'rt-up' : v < 0 ? 'rt-down' : ''}">${v > 0 ? ARROW.up : v < 0 ? ARROW.down : ARROW.flat}</b>${esc(money(v))}` : DASH);
 
-/** tilesHtml(t) -> the five stat tiles: levels, under construction, staff, profit a week, unfunded projects. */
+/** tilesHtml(t) -> one thin line: levels, under construction, staff, balance a week, and unfunded projects only when there are some. */
 export function tilesHtml(t) {
-  const tile = (cls, big, small, title) => `<div class="st ${cls}" title="${esc(title)}"><b>${big}</b><span>${small}</span></div>`;
-  return `<div class="bl-tiles">`
-    + tile('', num(t.levels), 'levels', 'Levels built in your nation')
-    + tile('gold', num(t.building), `building ${icon('crane', { size: 12, label: 'under construction' })}`, 'Levels under construction, private and government')
-    + tile('', esc(kHeads(t.staff / 1000)), `staff ${icon('worker', { size: 12, label: 'workers' })}`, 'Workers employed in your buildings')
-    + tile(t.profit >= 0 ? 'pos' : 'neg', `${t.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(t.profit))}`, 'balance/wk', 'Balance of all your buildings last week: revenue − inputs − wages − upkeep')
-    + tile(t.unfunded > 0 ? 'warn' : '', num(t.unfunded), `unfunded ${icon('warning', { size: 12, label: 'warning' })}`, 'Construction projects stalled for want of money')
+  const up = t.profit >= 0;
+  const bit = (html, title) => `<span title="${esc(title)}">${html}</span>`;
+  return `<div class="bl-line">`
+    + bit(`<b>${num(t.levels)}</b> levels`, 'Levels built in your nation')
+    + bit(`<b>${num(t.building)}</b> ${icon('crane', { size: 12, label: 'under construction' })} building`, 'Levels under construction, private and government')
+    + bit(`<b>${esc(kHeads(t.staff / 1000))}</b> ${icon('worker', { size: 12, label: 'workers' })} staff`, 'Workers employed in your buildings')
+    + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages − upkeep')
+    + (t.unfunded > 0 ? bit(`<b class="bl-warn">${icon('warning', { size: 12, label: 'warning' })} ${num(t.unfunded)} unfunded</b>`, 'Construction projects stalled for want of money') : '')
     + `</div>`;
 }
 
@@ -202,7 +203,6 @@ function bulkHtml(f) {
     + `<span class="bl-hint">Every column sorts · click a row to open its building page</span></div>`;
 }
 
-// ---- the controller (browser)
 // ---- Victoria 3's Buildings panel rows (typeRow 'tr-v3'): a picture card, name and figures, then methods and round buttons.
 // Scoped here (not theme.css) and stronger than theme.css's older '.bl .tr' grid, which it replaces.
 const CSS = `
@@ -264,6 +264,7 @@ function injectCss() {
   const st = document.createElement('style'); st.id = 'css-blist'; st.textContent = CSS; document.head.append(st);
 }
 
+// ---- the controller (browser)
 
 /** createList(kind) -> { mount, update, unmount } for the 'panel' or 'registry' layout. */
 export function createList(kind) {
@@ -318,10 +319,60 @@ export function createList(kind) {
   };
 
   const openPage = (id) => ctx.open('building', { building: id });
+
+  // ---- V3 production-method dropdown in place: a plate on a type row changes every building of the type, on a state row that building
+  let dd = null;
+  const closeDd = () => { dd?.remove(); dd = null; };
+  function openDd(plate) {
+    closeDd();
+    const group = plate.dataset.group, br = plate.closest('.br[data-bid]'), tg = plate.closest('[data-tg]');
+    const all = siteModel(ctx.store, ctx.tables, ctx.me);
+    const sites = br ? all.filter((s) => String(s.id) === br.dataset.bid) : all.filter((s) => s.type === tg?.dataset.tg);
+    if (!sites.length) return;
+    const type = sites[0].type, tn = sites[0].typeName, known = knownOf(ctx.store, ctx.me);
+    const opts = pmOptions(ctx.tables, type, group, known, sites.length === 1 ? sites[0].stateIdx : null);
+    // gates between groups (a technique that needs a power step): each building switches to the legal mix that reaches it
+    const tgt = (s, id) => pmTarget(ctx.tables, s.mix, id, group, known, s.stateIdx);
+    const can = (s, id) => !tgt(s, id).lockText;
+    for (const o of opts) if (o.open) {
+      const ts = sites.filter((s) => s.pms?.find((x) => x.group === group)?.id !== o.id).map((s) => tgt(s, o.id));
+      if (ts.length && ts.every((t) => t.lockText)) { o.open = false; o.lockText = ts[0].lockText; }
+      o.with = [...new Set(ts.filter((t) => !t.lockText).flatMap((t) => t.with))];
+    }
+    const using = (id) => sites.filter((s) => s.pms?.find((x) => x.group === group)?.id === id).length;
+    // a switch already ordered and waiting for its equipment: the building keeps its old method until it is all delivered
+    const going = (id) => sites.filter((s) => s.pms?.find((x) => x.group === group)?.to?.id === id);
+    const busy = (s) => !!s.switching;
+    const label = sites[0].pms?.find((x) => x.group === group)?.label ?? group;
+    dd = document.createElement('div');
+    dd.className = 'bl-pmdd'; dd.setAttribute('role', 'listbox');
+    dd.innerHTML = `<div class="pd-h">${esc(label)}<small>${sites.length === 1 ? esc(sites[0].stateName ?? tn) : `all ${num(sites.length)} ${esc(tn)}`}</small></div>`
+      + opts.map((o) => { const n = using(o.id), g = going(o.id), free = sites.filter((s) => !busy(s) && s.pms?.find((x) => x.group === group)?.id !== o.id && can(s, o.id)).length;
+        const gotPct = g.length ? Math.round(g.reduce((a, s) => a + (s.switching?.got ?? 0), 0) / g.length * 100) : 0;
+        const sw = g.length ? `<small class="pd-sw">${icon('wrench', { size: 11 })}switching${sites.length > 1 ? ` ${num(g.length)} of ${num(sites.length)}` : ''} · ${num(gotPct)}% of equipment in</small>` : '';
+        return `<button type="button" class="pd-r${n ? ' on' : ''}${o.open ? '' : ' lk'}" data-pick="${esc(o.id)}"${o.open && free > 0 ? '' : ' disabled'} title="${esc(o.open ? (free === 0 ? (g.length ? `Switching to ${o.name}: each building keeps its old method until all its equipment is delivered` : n === sites.length ? 'In use' : 'Every building is already switching') : `Switch to ${o.name}: free, and it takes effect at once`) : o.lockText)}">`
+          + `${icon(o.icon, { size: 26, label: o.name })}<span><b>${esc(o.name)}</b><small>${n ? `${icon('check', { size: 11 })}${sites.length > 1 ? `${num(n)} of ${num(sites.length)}` : 'active'}` : o.open ? (g.length ? '' : `click to switch${o.with?.length ? ` + ${esc(o.with.join(', '))}` : ''}`) : `${icon('lock', { size: 11 })}${esc(o.lockText)}`}</small>${sw}</span></button>`; }).join('');
+    dd._pick = (id) => {
+      const o = opts.find((x) => x.id === id); if (!o) return;
+      for (const s of sites) if (!busy(s) && s.pms?.find((x) => x.group === group)?.id !== id) { const t = tgt(s, id); if (!t.lockText) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: o.name, buildingName: tn } }); }
+      closeDd();
+    };
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.append(dd);
+    // place it under the plate, in the offset parent's own (unscaled) pixels: the panel may be CSS-zoomed
+    const par = dd.offsetParent ?? el, pr = par.getBoundingClientRect(), k = pr.width / (par.offsetWidth || pr.width) || 1;
+    const r = plate.getBoundingClientRect();
+    dd.style.left = `${Math.max(4, Math.min((r.left - pr.left) / k + par.scrollLeft, par.clientWidth - dd.offsetWidth - 4))}px`;
+    dd.style.top = `${(r.bottom - pr.top) / k + par.scrollTop + 4}px`;
+  }
   const showOnMap = (type) => ctx.open('map', type ? { overlay: 'room', type } : { overlay: 'industry' });
 
   const click = (e) => {
     const t = e.target;
+    const pick = t.closest('.bl-pmdd [data-pick]'); if (pick) { if (!pick.disabled) dd?._pick(pick.dataset.pick); return; }
+    if (t.closest('.bl-pmdd')) return;
+    const plate = t.closest('.pm[data-group]'); if (plate && el.contains(plate)) { e.stopPropagation(); openDd(plate); return; }
+    if (dd) { closeDd(); }
     const so = t.closest('[data-sort-scope="bl"]');
     if (so) { UI.sort = nextSort(UI.sort, so.dataset.sort, so.dataset.sort !== 'name'); paint(); return; }
     if (t.closest('th[data-sort-scope^="auto:"]')) { clearTimeout(procTimer); procTimer = setTimeout(placeProc, 0); return; }
@@ -359,7 +410,7 @@ export function createList(kind) {
     if (box) { if (box.checked) UI.sel.add(box.dataset.sel); else UI.sel.delete(box.dataset.sel); box.closest('tr')?.classList.toggle('rg-sel', box.checked); el.querySelector('.rg-bulk')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: bulkHtml(UI) }).firstChild); }
   };
   const input = (e) => { if (e.target.dataset?.bl === 'q') { UI.q = e.target.value; paint(); } };
-  const key = (e) => { const th = e.target.closest?.('[data-sort-scope="bl"]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); } };
+  const key = (e) => { if (e.key === 'Escape' && dd) { closeDd(); return; } const th = e.target.closest?.('[data-sort-scope="bl"]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); } };
 
   // ---- the type row's coin: start or stop the full subsidy for that type (same order as the building page's button)
   function subsidyDialog(type, on) {
@@ -379,30 +430,32 @@ export function createList(kind) {
     import('../kit/dialog.js').then(({ openDialog }) => {
       if (what === 'subsidy') {
         const names = types.map((t) => picked.find((s) => s.type === t).typeName);
-        openDialog({ title: `Subsidise ${names.length === 1 ? `every ${names[0]}` : `${names.length} building types`}?`, icon: 'coin',
-          body: `<p>${icon('coin')}Each week the treasury pays every private building of ${esc(names.join(', '))} in your nation 5% of its sales (the Subsidies budget line). Investors then expect a better return and build sooner.</p><p>${icon('info')}It is one policy for the whole type, not for the ticked rows only. At most two types can be subsidised at once.</p>`,
-          actions: [{ label: 'Start subsidy', icon: 'check', kind: 'info', onClick: () => types.forEach((t) => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: t, rate: 0.05, buildingName: picked.find((s) => s.type === t).typeName } })) }, { label: 'Cancel', icon: 'cross' }] });
+        const bulk = (on) => types.forEach((t) => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: t, on, buildingName: picked.find((s) => s.type === t).typeName } }));
+        openDialog({ title: `Subsidy for ${names.length === 1 ? `every ${names[0]}` : `${names.length} building types`}`, icon: 'coin',
+          body: `<p>${icon('coin')}The treasury covers the losses of every private building of ${esc(names.join(', '))} in your nation each week, so they keep their staff and wages. Booked on the Subsidies spending line. Wagon yards, railways and ports are subsidised from the start.</p><p>${icon('info')}It is one policy for the whole type, not for the ticked rows only. There is no limit on the number of types.</p>`,
+          actions: [{ label: 'Start subsidy', icon: 'check', kind: 'info', onClick: () => bulk(true) }, { label: 'Stop subsidy', icon: 'cross', onClick: () => bulk(false) }, { label: 'Cancel', icon: 'cross' }] });
         return;
       }
-      // switch method: one type at a time; only state-owned buildings (or any under a Command Economy) can be switched by order
+      // switch method: one type at a time; any of your buildings (Raymond 17 Dec 2026: V3), the owners pay for private ones
       if (types.length > 1) { openDialog({ title: 'Switch method', icon: 'gear-run', body: `<p>${icon('info')}The ticked rows are of ${num(types.length)} building types. Tick rows of one type to switch their method together.</p>`, actions: [{ label: 'OK', icon: 'check' }] }); return; }
-      const type = types[0], ms = methodRows(ctx.tables, type), can = picked.filter((s) => s.ownerKind === 'state'), tn = picked[0].typeName;
+      const type = types[0], ms = methodRows(ctx.tables, type), can = picked.filter((s) => !s.switching), tn = picked[0].typeName;   // a building already switching waits for its equipment
       openDialog({ title: `Switch the method of ${num(picked.length)} ${tn}?`, icon: 'gear-run',
         body: `<p><label>New method <select id="bulk-method">${ms.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label></p>`
-          + `<p>${icon('wrench')}Each building retools: it buys its equipment bill, then output starts at 50% and climbs to full over a few months.</p>`
-          + `<p>${icon('info')}${num(can.length)} of the ${num(picked.length)} are state-owned and can be switched by order${can.length < picked.length ? '; private owners choose for themselves, so those are skipped' : ''}.</p>`,
+          + `<p>${icon('gear-run')}Each building changes method at once, at no cost.</p>`
+          + `<p>${icon('info')}The state pays for its own buildings; private owners pay for theirs.</p>`,
         actions: [{ label: 'Switch method', icon: 'check', kind: 'info', disabled: !can.length, onClick: () => {
           const id = document.querySelector('.dlg #bulk-method')?.value ?? ms[0]?.id, m = ms.find((x) => x.id === id);
-          if (m) for (const s of can) ctx.send({ kind: 'set_method', args: { building: s.id, method: m.id, methodName: m.name, buildingName: tn } });
+          if (m) { const known = knownOf(ctx.store, ctx.me); for (const s of can) { const t = pmTarget(ctx.tables, s.mix, m.id, 'technique', known, s.stateIdx); if (!t.lockText && t.mix !== s.mix) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: m.name, buildingName: tn } }); } }
         } }, { label: 'Cancel', icon: 'cross' }] });
     }).catch(() => {});
   }
 
   return {
     mount(target, context) {
+      injectCss();
       el = target; ctx = context; skeleton(); UI.sel = new Set(registry ? UI.sel : []);
       el.addEventListener('click', click); el.addEventListener('change', change); el.addEventListener('input', input); el.addEventListener('keydown', key);
-      unbindRows = bindBuildRows(el, openPage);
+      el.dataset.pmdd = '1'; unbindRows = bindBuildRows(el, openPage);
       if (ctx.store.snap) paint();
     },
     update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; paint(); },
@@ -415,4 +468,3 @@ export function createList(kind) {
     restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
   };
 }
-      injectCss();
