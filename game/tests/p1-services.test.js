@@ -6,7 +6,7 @@ import { createWorld } from '../core/state.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger, PHASE1_CHECKS } from '../core/ledger.js';
 import { moneyTotal } from '../core/money.js';
-import { Book, PRICE, targetPrice, nextPrice } from '../core/market/clearing.js';
+import { Book } from '../core/market/clearing.js';
 import { WAGE_ANCHOR_MONTH, wageWeek } from '../core/households_stub.js';
 import * as services from '../core/services.js';
 
@@ -39,7 +39,7 @@ test('service axis helpers: serviceIndex, floorMult (freight 0.7, else 0.25), te
   assert.equal(services.serviceIndex(t, 'haulage'), 0);
   assert.equal(services.serviceIndex(t, 'nope'), -1);
   assert.equal(services.floorMult(t, 0), 0.7);
-  assert.equal(services.floorMult(t, 1), PRICE.FLOOR);
+  assert.equal(services.floorMult(t, 1), 0.25);
   const { tables } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
   const mask = services.isServiceGood(tables);
   assert.deepEqual([...mask], tables.goods.rows.map((r) => (r.kind === 'freight' ? 1 : 0)));
@@ -84,57 +84,43 @@ test('recordService: supply, demand, sold = sum of bGot, fill; fill 1 when nothi
   assert.deepEqual([sv.supply[j], sv.demand[j], sv.sold[j], sv.fill[j]], [0, 0, 0, 1]);
 });
 
-test('updateServicePrice: the goods rule with the service floor; lastPrice; reasons only when the band changes', () => {
+test('updateServicePrice: price = the book\'s p*, pe half way, lastPrice; band +1 rationed, -1 nothing sold; reasons only when the band changes', () => {
   const ctx = ctxOf(fullTables());
   const { world, reasons } = ctx;
   const sv = world.services;
-  const set = (s, k, buy, sell) => { const i = services.atS(world, s, k); sv.demand[i] = buy; sv.supply[i] = sell; return i; };
+  const bookOf = (pStar, rationed = 0, sellTotal = 0, soldTotal = 0) => Object.assign(new Book(), { pStar, rationed, sellTotal, soldTotal });
+  const at0 = (s, k) => services.atS(world, s, k);
 
-  // Normal step: directly to the target (buy 120, sell 100 -> target base x 1.15).
-  const i = set(0, 1, 120, 100);
-  services.updateServicePrice(ctx, 0, 1);
-  assert.equal(sv.lastPrice[i], 1);
-  close(sv.price[i], nextPrice(1, targetPrice(1, 120, 100), 1));
+  // Normal step: the price goes straight to p*, pe moves half way.
+  const i = at0(0, 1), pe0 = sv.pe[i], p0 = sv.price[i];
+  services.updateServicePrice(ctx, 0, 1, null, bookOf(1.15, 0, 100, 80));
+  assert.equal(sv.lastPrice[i], p0);
   close(sv.price[i], 1.15);
+  close(sv.pe[i], pe0 + 0.5 * (1.15 - pe0));
   assert.equal(sv.band[i], 0);
   assert.equal(reasons.length, 0);
 
-  // Freight with no buyers: sinks to 0.7 x base (never the goods floor 0.25), one 'floor' reason.
-  const h = set(1, 0, 0, 50);
-  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 1, 0);
+  // Freight with spare capacity and nothing sold: band -1, one 'floor' reason.
+  const h = at0(1, 0);
+  services.updateServicePrice(ctx, 1, 0, null, bookOf(0.6 * 0.7, 0, 50, 0));
   close(sv.price[h], 0.6 * 0.7);
   assert.equal(sv.band[h], -1);
   assert.equal(reasons.length, 1);
-  assert.deepEqual(reasons[0], {
-    kind: 'price', actor: { type: 'state', id: 'sb' }, act: 'floor', target: { type: 'service', id: 'haulage' },
-    amount: sv.price[h], because: [{ factor: 'buy', value: 0 }, { factor: 'sell', value: 50 }],
-  });
+  assert.equal(reasons[0].kind, 'price'); assert.equal(reasons[0].act, 'floor');
+  assert.deepEqual(reasons[0].actor, { type: 'state', id: 'sb' }); assert.deepEqual(reasons[0].target, { type: 'service', id: 'haulage' });
+  services.updateServicePrice(ctx, 1, 0, null, bookOf(0.6 * 0.7, 0, 50, 0));
+  assert.equal(reasons.length, 1, 'no repeat while the band holds');
 
-  // Shop trade with no buyers uses the goods floor 0.25 x base.
-  const st = set(1, 1, 0, 50);
-  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 1, 1);
-  assert.equal(sv.price[st], 0.25);
-  assert.equal(reasons.at(-1).act, 'floor');
-
-  // Lodging with no sellers: rises to exactly 1.75 x base (so clearBook's ceiling test is exact), then back.
-  const l = set(0, 2, 40, 0);
-  for (let w = 0; w < 2; w++) services.updateServicePrice(ctx, 0, 2);
-  assert.equal(sv.price[l], 0.3 * 1.75);
+  // Lodging rationed: band +1, a 'ceiling' reason; then back to normal.
+  const l = at0(0, 2);
+  services.updateServicePrice(ctx, 0, 2, null, bookOf(0.6, 3, 0, 40));
   assert.equal(sv.band[l], 1);
   assert.equal(reasons.at(-1).act, 'ceiling');
   const n = reasons.length;
-  set(0, 2, 40, 40);
-  services.updateServicePrice(ctx, 0, 2);
+  services.updateServicePrice(ctx, 0, 2, null, bookOf(0.4, 0, 40, 40));
   assert.equal(sv.band[l], 0);
   assert.equal(reasons.length, n + 1);
   assert.equal(reasons.at(-1).act, 'normal');
-
-  // Both sides zero: price unchanged, no reason.
-  const z = set(0, 3, 0, 0);
-  const before = sv.price[z];
-  services.updateServicePrice(ctx, 0, 3);
-  assert.equal(sv.price[z], before);
-  assert.equal(reasons.length, n + 1);
 });
 
 test('clearServices: every state x service cleared; empty books leave prices, money and goods untouched', () => {

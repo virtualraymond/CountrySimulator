@@ -14,7 +14,7 @@
 //   KIT_CSS                                          styles for vsBase / baseGauge / balanceBar (screens inject it)
 //   goodName(tables, gid) / stateName(tables, sid)   static labels (R1)
 
-import { CEILING, isShortage } from '../../core/market/shortage.js';
+import { CEILING } from '../../core/market/shortage.js';
 import { esc } from './html.js';
 import { icon } from './icons.js';
 import { value, chip } from './chips.js';
@@ -49,7 +49,7 @@ export function vsBase(price, base, { explain = null, title = 'against the base 
   const r = price / base, k = baseTone(r), d = r - 1;
   // A rounded near-ceiling price must not look like an active shortage.
   const delta = pct(Math.abs(d));
-  const near = d > 0 && !isShortage(price, base) && delta === pct(CEILING - 1);
+  const near = false;   // no price ceiling any more (18 Dec 2026): a rounded price can't be mistaken for one
   const txt = k === 'normal' ? '±0%' : `${near ? '<' : ''}${d > 0 ? '+' : '−'}${delta}`;
   const ar = k === 'normal' ? '·' : d > 0 ? ARROW.up : ARROW.down;
   // night 3, bible s.0.1: a price band colour comes with its band word (cheap, low, high, dear), not the arrow alone

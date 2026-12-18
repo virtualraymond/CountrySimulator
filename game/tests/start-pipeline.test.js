@@ -7,6 +7,7 @@ import { createWorld } from '../core/state.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { transitTotals } from '../core/trade/traders.js';
+import { coverOf } from '../core/market/clearing.js';
 import { month } from '../core/pop/expect.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -37,7 +38,11 @@ test('start pipeline: waiting goods and lots load as route.waiting / lots in tra
   const cell = s('t5_b4') * nG + g('grain');
   assert.equal(w.stocks.inTransit[cell], 50, 'inTransit counts the lot');
   assert.deepEqual(Array.from(transitTotals(w)), Array.from(w.stocks.inTransit), 'ledger transit totals agree at week 0');
-  assert.equal(w.trade.held.reduce((a, x) => a + x, 0), 0, 'nothing folded into traderHeld');
+  // 18 Dec 2026: traders start with a shelf of normal cover of what their start routes land (initTraderStocks); the waiting
+  // goods and the lot are not folded into it
+  const cov = coverOf(tables);
+  let shelf = 0; for (const r of w.trade.routes) if (r.dst >= 0 && r.flow > 0) shelf += cov[r.good] * r.flow;
+  assert.ok(Math.abs(w.trade.held.reduce((a, x) => a + x, 0) - shelf) < 1e-6, 'traderHeld = the start shelves only');
 
   const { hash } = await loadTables(SRC);
   const sim = createSim({ tables, tablesHash: hash, seed: 1 });

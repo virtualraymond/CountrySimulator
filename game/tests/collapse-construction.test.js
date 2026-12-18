@@ -69,7 +69,7 @@ test('a shortage lengthens the build in the return: T years at the hurdle, not h
   close(inv.tiedReturn(100, 100, 0.1, 2), 1 / 1.2);
   const tables = makeTables(), world = world2(tables);
   // 17 Dec 2026: the return reads today's prices and wages; cloth dear enough that a mill clears 52 x 105/13 a year (wage 5, cotton 10)
-  for (const s of [0, 1]) world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')] = (105 / 13 + (6 / 13) * 30 + 5) / (6 / 13);
+  for (const s of [0, 1]) world.markets.pe[s * world.dims.nGoods + tables.goods.index.get('cloth')] = world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')] = (105 / 13 + (6 / 13) * 30 + 5) / (6 / 13);   // 18 Dec 2026: decisions read the expected price pe
   const iron = tables.goods.index.get('iron');
   const at = (fill) => { world.invest.fillLast[iron] = fill; return inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill').perUnit; };
   const full = at(1), half = at(0.5);
@@ -77,7 +77,7 @@ test('a shortage lengthens the build in the return: T years at the hurdle, not h
   close(full.T, 26 / 52);   // three points a week, 17 Dec 2026: 86.7 points, capped at 6 months
   close(half.T, 26 / 52 / 0.5);
   close(half.ret, half.exp / (half.cost * (1 + half.hurdle * half.T)));
-  assert.ok(half.ret > full.ret * 0.5, 'far gentler than the old 50% cut');
+    assert.ok(half.ret > full.ret * 0.5, 'far gentler than the old 50% cut');
 });
 
 test('a stuck method switch is never abandoned: it waits and its lock is not restarted', () => {

@@ -113,12 +113,12 @@ export function cottageOf(world, tables, s) {
   const g = tables.goods.index.get('cloth');
   if (g === undefined) return none;
   const nG = world.dims.nGoods, i = s * nG + g, L = world.labour;
-  const price = world.markets.price[i], base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1);
+  const price = world.markets.pe[i], base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1);
   if (!(price > 0) || !(base > 0)) return none;
   const row = tables.methodsteps ? stepRow(tables, COTTAGE_ROW) : null;
   const gW = tables.goods.index.get('wool'), cloth = row?.delta.outputs.find((o) => o.good === 'cloth')?.qty, wool = row?.delta.inputs.find((o) => o.good === 'wool')?.qty;
   const woolPer = row && gW !== undefined && cloth > 0 && wool > 0 ? wool / cloth : 0;   // wool a cloth uses (0: no row, free fabric)
-  const priceW = woolPer > 0 ? world.markets.price[s * nG + gW] : 0;
+  const priceW = woolPer > 0 ? world.markets.pe[s * nG + gW] : 0;
   const baseW = woolPer > 0 ? (world.markets.base ? world.markets.base[s * nG + gW] : (tables.goods.rows[gW].basePrice ?? 0)) : 0;
   const margin = price - woolPer * priceW, baseMargin = base - woolPer * baseW;
   if (!(baseMargin > 0)) return none;
@@ -170,7 +170,7 @@ export function plotYieldNow(world, tables, s) {
 /** priceOf(world, tables, s) -> the local staple price (plot food is valued in kind at it; no dues: nothing is sold). */
 function priceOf(world, tables, s) {
   const g = stapleGood(tables, labourParams(tables));
-  return g < 0 ? 0 : world.markets.price[s * world.dims.nGoods + g];
+  return g < 0 ? 0 : world.markets.pe[s * world.dims.nGoods + g];
 }
 
 /**

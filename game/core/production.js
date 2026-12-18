@@ -12,8 +12,9 @@
 import { HOLDER, pay } from './money.js';
 import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
+import { coverOf, OUTPUT_WINDOW } from './market/clearing.js';   // (import cycle: read at call time only)
 import { CLS } from './market/rationing.js';
-import { at, listServices, mothCap } from './state.js';
+import { at, listServices, mothCap, openCap } from './state.js';
 import * as households from './households.js';
 import * as firms from './finance/firms.js';
 import { HOOKS, INCOME } from './hooks.js';
@@ -40,18 +41,19 @@ export function isWorks(row) {
   return (row.group === 'Transport' && row.id !== 'wagonyard') || row.public === true;
 }
 /**
- * Oversupply: the REFERENCE RULE (owner answer of 16 Dec 2026 to the market audit's Q1 and the firms audit's Q1;
- * replaces the glut cut of markets.md s.1.3 and the service glut rule of answer F). There is no glut output cut:
- * every building (goods and services) plans to run all its open levels (run 1, capped only by its budget line and its
- * mothballed levels) and offers all it makes; the price falls with over-capacity (the state price rule reads the whole
- * offer), and profits, wages and jobs fall instead through the labour rules. A building keeps no working stock: what it
- * offers in a week and does not sell is lost that week (lostUnsold: flows.used and the visible flows.spoiled line,
- * acct.unsold), as the reference game's unsold output; older held stock (start tables, saves, goods withheld by
- * HOOKS.offerMult) is still offered back by stocks.offerQty's share, so it drains. SALES_EMA: weight of this week in
- * building.sales (average weekly sales of the main output; a statistic: the warm-up freezes it, the reason records'
- * held_weeks read it).
+ * Stock market (18 Dec 2026; replaces the 16 Dec reference oversupply rule and its lost-unsold goods). There is no glut
+ * output cut: every building plans to run all its open levels (run 1, capped only by its budget line and its mothballed
+ * levels). A building keeps what it made and did not sell on its own shelf (building.held); it posts the whole shelf, and its
+ * ask rises as the shelf runs down (core/market/clearing.js). Unsold goods are never destroyed, only spoilage takes them
+ * (services, which cannot be stored, still lose unsold capacity). Inputs are bought into an INPUT STOCK (building.inStock,
+ * about INPUT_WEEKS of use, refilled over INPUT_REFILL weeks) and output is limited by what the stock holds. SALES_EMA: weight
+ * of this week in building.sales (average weekly sales of the main output; a statistic: the warm-up freezes it, the reason
+ * records' held_weeks read it).
  */
 export const GLUT = Object.freeze({ SALES_EMA: 0.25 });
+/** Input stock target (weeks of full-run use) and the weeks over which a shortfall is refilled. */
+export const INPUT_WEEKS = 4;
+export const INPUT_REFILL = 4;
 /** Payout buffer (PROVISIONAL): a building keeps 4 weeks of its costs as working cash. */
 export const BUFFER_WEEKS = 4;
 /** Local carting (markets.md s.1.2): 0.1 x bulk haulage units per unit sold, halved with a railway in the state. */
@@ -311,7 +313,6 @@ export function beginWeek(ctx) {
     if (bd.plot) { a.revDues = 0; a.revFab = 0; a.madeF = 0; }   // DEPEASANTING: plot sales of dues grain / cottage fabric this week
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
-    else a.unsold = 0;                           // reference oversupply rule: goods offered and not sold this week (lost)
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
@@ -399,35 +400,61 @@ export function decay(ctx) {
 /** Delivered share of input slot i: the share of its full need that arrived (collapse stage 1 A). No record = 1. */
 const delivered = (bd, i) => bd.inFill?.[i] ?? 1;
 
-/** A building short of an input still makes MIN_THROUGHPUT of its output (Victoria 3's shortage penalty: at most half is lost);
- * the rest follows what was delivered. Without the floor a loop of industries (timber -> tools -> timber) starves itself to zero. */
-export const MIN_THROUGHPUT = 0.5;
-
-/** Input factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest delivered share over the recipe's input slots (goods and services); 1 with none.
- * shortages = the slots delivering under 95%. Slots read this week's fill if their book has cleared, else last week's. */
-export function inputFactor(world, tables, bd, r) {
+/**
+ * Input factor = the lowest share of its full need over the recipe's input slots (goods and services; 1 with none), no floor.
+ * A goods slot's share = the input stock / this week's need (perCap x capacity x run x scale), at most 1; a service slot
+ * (cannot be stored) = last week's delivered share. scale: the construction sector's share of its capacity in use.
+ * shortages = the slots under 95%. Sets bd.inFactor and, for goods slots, bd.inFill[slot] (the stock share).
+ */
+export function inputFactor(world, tables, bd, r, scale = 1) {
   const shortages = [];
   let factor = 1;
+  const running = bd.capacity * bd.run * scale;
   for (let i = 0; i < r.inputs.length; i++) {
-    if (!(r.inputs[i].perCap > 0)) continue;
-    const d = delivered(bd, i);
+    const x = r.inputs[i];
+    if (!(x.perCap > 0)) continue;
+    let d;
+    if (x.item.kind === 'good') {
+      const need = x.perCap * running;
+      d = need > 0 ? Math.min(1, stocks.inOf(tables, bd, x.item.idx) / need) : 1;
+      if (bd.inFill) bd.inFill[i] = d;
+    } else d = delivered(bd, i);
     if (d < factor) factor = d;
     if (d < 0.95) shortages.push(i);
   }
-  factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * factor;
   bd.inFactor = factor;
   return { factor, shortages };
 }
 
 const itemId = (tables, it) => (it.kind === 'good' ? tables.goods.rows[it.idx].id : listServices(tables)[it.idx].id);
 
+/**
+ * useInputs(ctx, bd, r, scale, factor): production takes need x factor out of each goods input slot's stock, once a week
+ * (flows.used at the building's state). A building that made less than it could keeps the rest of its stock.
+ */
+function useInputs(ctx, bd, r, scale, factor) {
+  const { world, tables } = ctx;
+  if (!(factor > 0)) return;
+  const running = bd.capacity * bd.run * scale;
+  for (const x of r.inputs) {
+    if (x.item.kind !== 'good' || !(x.perCap > 0)) continue;
+    const take = Math.min(x.perCap * running * factor, stocks.inOf(tables, bd, x.item.idx));
+    if (!(take > 0)) continue;
+    stocks.takeIn(world, tables, bd, x.item.idx, take);
+    world.flows.used[at(world, bd.state, x.item.idx)] += take;
+  }
+}
+
 function postingFactor(ctx, P, bd, r) {
-  // Multi-output methods can straddle another market's clearing.
+  // A building's output, and what its inputs are used for, is settled once a week: a multi-output method straddles
+  // several markets' clearing, and a building with inputs is asked by each output.
   // night 3: the cache holds inputFactor's object; returning it made output x object = NaN -> 0 for the second good of a
   // multi-output method (stock.* meat + wool; latent on Aurelith, no stock buildings)
-  if (P.factors.has(bd)) return P.factors.get(bd).factor;
-  const f = inputFactor(ctx.world, ctx.tables, bd, r);
-  if (r.outputs.length > 1) P.factors.set(bd, f);
+  const hit = P.factors.get(bd);
+  if (hit) return hit.factor;
+  const scale = r.inputs.length && isSector(ctx.tables, bd) ? cpUse(ctx, P, bd.state) : 1;
+  const f = inputFactor(ctx.world, ctx.tables, bd, r, scale);
+  if (r.inputs.length) { P.factors.set(bd, f); useInputs(ctx, bd, r, scale, f.factor); }
   const short = f.factor < 0.95;
   bd.acct.shortInputs = f.shortages;
   if (short !== bd.short) {
@@ -451,12 +478,59 @@ export function yieldOf(world, tables, s) {
 }
 
 /**
+ * initStocks(world, tables): the start of the stock market (18 Dec 2026), after the start goods load. Every building's shelf
+ * of each output = its normal cover (c*) x its weekly output at full run (replacing the start held), its normal weekly output
+ * outAvg = that output, its input stock = INPUT_WEEKS of its full-run use; a market's normal sales (markets.flowAvg) = its
+ * sellers' normal output, at least what its own buyers asked in the last start book (markets.buyLocal). Goods that cannot be
+ * kept start with an empty shelf. Plots keep their own stock rules. Stock helpers only, so the ledger seals whole.
+ */
+export function initStocks(world, tables) {
+  const cover = coverOf(tables), never = stocks.neverStored(tables), fa = world.markets.flowAvg;
+  for (const bd of world.buildings) {
+    if (bd.plot) continue;
+    const r = recipeOf(tables, bd), open = openCap(bd);
+    for (const o of r.outputs) {
+      if (o.item.kind !== 'good') continue;
+      const g = o.item.idx, id = tables.goods.rows[g].id;
+      let F = o.perCap * open;
+      if (r.yieldApplies) F *= yieldOf(world, tables, bd.state);
+      if (!(F >= 0)) F = 0;
+      const old = stocks.heldOf(tables, bd, g);
+      if (old > 0) stocks.takeHeld(world, tables, bd, g, old);
+      if (!never[g]) stocks.addHeld(world, tables, bd, g, cover[g] * F);
+      (bd.outAvg ??= {})[id] = F;
+      fa[at(world, bd.state, g)] += F;
+    }
+    for (const x of r.inputs) {
+      if (x.item.kind !== 'good' || never[x.item.idx] || !(x.perCap > 0)) continue;
+      const old = stocks.inOf(tables, bd, x.item.idx);
+      if (old > 0) stocks.takeIn(world, tables, bd, x.item.idx, old);
+      stocks.addIn(world, tables, bd, x.item.idx, INPUT_WEEKS * x.perCap * open);
+    }
+  }
+  const bl = world.markets.buyLocal;
+  if (bl) for (let i = 0; i < fa.length; i++) if (bl[i] > fa[i]) fa[i] = bl[i];
+}
+
+/**
+ * normalOut(bd, id, made) -> the building's normal weekly output of good id (the 13-week average of what it added to its
+ * shelf) BEFORE this week, and moves the average toward `made` (a new building starts at its first week's output).
+ */
+function normalOut(bd, id, made) {
+  const avg = bd.outAvg ?? (bd.outAvg = {});
+  const F = avg[id] ?? made;
+  avg[id] = F + (made - F) / OUTPUT_WINDOW;
+  return F;
+}
+
+/**
  * postSells(ctx, book, s, g): for each building in state s whose recipe outputs good g (dense order):
- *   heldBefore = stocks.heldOf; inputFactor = the lowest delivered share of its inputs (1 with none);
+ *   inputFactor = the lowest share of its inputs' stock over its need (1 with none);
  *   made = perCap x capacity x run x inputFactor x world.mods.output[s,g] (x yield if yieldApplies);
  *   stocks.addHeld(made); flows.made += made; acct.made += made;
- *   book.addSell({ type: BUILDING, id: b, qty: stocks.offerQty(heldBefore, made, price / base) }).
- * Every unit made goes into held stock first and leaves it only through settleBook or spoilage.
+ *   book.addSell({ type: BUILDING, id: b, qty: its whole shelf, F: its normal weekly output, a: its normal price, trend }).
+ * Every unit made goes onto the building's shelf first and leaves it only through the clearing (sold) or spoilage;
+ * what it does not sell stays held. HOOKS.offerMult withholds a share of the shelf from the book (it stays held).
  */
 export function postSells(ctx, book, s, g) {
   const { world, tables } = ctx;
@@ -464,14 +538,13 @@ export function postSells(ctx, book, s, g) {
   const list = P.sellG[s * world.dims.nGoods + g];
   if (!list.length) return;
   const i = at(world, s, g);
-  const ratio = world.markets.price[i] / (world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1)); // P8 s.8.4 local base
+  const id = tables.goods.rows[g].id;
   const mod = world.mods.output[i];
   for (const b of list) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (bd.plot) { plotSell(ctx, book, b, g); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
     const factor = postingFactor(ctx, P, bd, r);
-    const heldBefore = stocks.heldOf(tables, bd, g);
     let made = o.perCap * bd.capacity * bd.run * factor * mod;
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
@@ -483,10 +556,11 @@ export function postSells(ctx, book, s, g) {
       world.flows.made[i] += made;
       bd.acct.made += made;
     } else made = 0;
-    let offer = stocks.offerQty(heldBefore, made, ratio);
+    const F = normalOut(bd, id, made);
+    let offer = stocks.heldOf(tables, bd, g);
     const fm = HOOKS.offerMult(world, s, b);         // P5-politics: goods withheld stay held (conserved)
     if (fm !== 1) offer *= fm;
-    book.addSellAt(HOLDER.BUILDING, b, offer, -1);
+    book.addSellAt(HOLDER.BUILDING, b, offer, -1, F, bd.anchor?.[id] ?? 0, bd.trend?.[id] ?? 0);
   }
 }
 
@@ -527,13 +601,16 @@ function plotSell(ctx, book, b, g) {
     world.flows.spoiled[i] += left;
     bd.acct.spoiled = (bd.acct.spoiled ?? 0) + left;
   }
-  if (offer > 0) book.addSellAt(HOLDER.BUILDING, b, offer, -1);
+  // the plot's shelf is this week's dues and it cannot keep goods: it is a seller whose shelf is at its normal cover, so it
+  // asks the normal price (a shelf of one week of output would ask c* ^ (1/eta) times that and never sell beside full shelves)
+  const F = offer / coverOf(tables)[g];
+  if (offer > 0) book.addSellAt(HOLDER.BUILDING, b, offer, -1, F);
 }
 
 /**
  * cottageSell(ctx, book, b, g): the plot's second output (DEPEASANTING s.4): homespun fabric made by the free peasant
  * workers in spare time from their own flax and wool (no inputs), offered at the state price; the buyers pay and the
- * cash goes to the peasants (settlePlot). Unsold fabric is lost (loseUnsold).
+ * cash goes to the peasants (settlePlot). Unsold fabric stays on the plot's shelf and is offered again next week.
  */
 function cottageSell(ctx, book, b, g) {
   const { world, tables } = ctx;
@@ -545,13 +622,14 @@ function cottageSell(ctx, book, b, g) {
     bd.acct.madeF = (bd.acct.madeF ?? 0) + made;
   }
   const held = stocks.heldOf(tables, bd, g);
-  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1);
+  const F = normalOut(bd, tables.goods.rows[g].id, made);
+  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, F);
 }
 
-/** Output value and input cost per unit of capacity per week at the state's current prices. */
+/** Output value and input cost per unit of capacity per week at the state's EXPECTED prices (pe: every decision reads it). */
 function valueParts(world, P, r, s) {
   const nG = world.dims.nGoods;
-  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * P.nK + it.idx]);
+  const price = (it) => (it.kind === 'good' ? world.markets.pe[s * nG + it.idx] : world.services.pe[s * P.nK + it.idx]);
   let out = 0, inp = 0;
   for (const x of r.outputs) out += x.perCap * price(x.item);
   for (const x of r.inputs) inp += x.perCap * price(x.item);
@@ -600,9 +678,10 @@ const isSector = (tables, bd) => bd.type === CONSTRUCTION && serviceOf(tables) >
 
 /**
  * postBuys(ctx, book, s, idx, isService): building orders for good (or service) idx in state s:
- *   inputs:  qty = perCap x capacity x run, tag = input slot, cls BUILDING,
+ *   inputs:  goods: qty = use + (INPUT_WEEKS x use - input stock) / INPUT_REFILL, use = perCap x capacity x run (at least 0;
+ *            goods that cannot be kept: just use), tag = input slot, cls BUILDING; services: qty = use;
  *            bid = value added per unit of this input = (output value - other inputs' cost) / perCap at the
- *            state's current prices (the most it could pay for the input and still cover its materials);
+ *            state's expected prices (the most it could pay for the input and still cover its materials);
  *   upkeep:  qty = perCap x capacity x run, tag = -1, bid = value added of the running capacity / qty;
  *   carting (service 'haulage' only): qty = ctx.scratch.carting[b] (0.1 x bulk per unit sold, halved when the
  *            state has a railway; markets s.1.2), tag = -2, bid as upkeep.
@@ -621,13 +700,16 @@ export function postBuys(ctx, book, s, idx, isService) {
     const sec = tag >= 0 && isSector(ctx.tables, bd);
     if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
     if (tag === -1) qty *= HOOKS.upkeepFund(world, b);  // upkeep materials paid by the line (P5-budget; 1 = all)
-    if (!(qty > 0)) { if (sec) bd.inFill[tag] = 1; continue; }   // nothing ordered, nothing missing
+    if (tag >= 0 && !isService && qty > 0 && !stocks.neverStored(ctx.tables)[idx]) {   // input stock: refill about 4 weeks of use over 4 weeks
+      qty = Math.max(0, qty + (INPUT_WEEKS * qty - stocks.inOf(ctx.tables, bd, idx)) / INPUT_REFILL);
+    }
+    if (!(qty > 0)) { if (tag >= 0) bd.inFill[tag] = 1; continue; }   // nothing ordered, nothing missing
     const v = valueParts(world, P, r, s);
     let bid = tag >= 0
       ? (v.out - (v.inp - perCap * v.price(r.inputs[tag].item))) / perCap
       : (v.out - v.inp) * running / qty;
     if (!(bid > 0)) bid = 0;
-    if (tag >= 0) bd.inFill[tag] = 0;
+    if (tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
     if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)
     book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag);
   }
@@ -645,41 +727,15 @@ export function postServiceSells(ctx, book, s, k) {
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const factor = postingFactor(ctx, P, bd, r);
     const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1);
-    book.addSellAt(HOLDER.BUILDING, b, q, -1);
+    book.addSellAt(HOLDER.BUILDING, b, q, -1, q);   // a service shelf is this week's capacity; its normal output is that capacity
   }
 }
 
-/**
- * loseUnsold(ctx, book): reference oversupply rule (GLUT above; owner answer of 16 Dec 2026). After a GOODS book of
- * (state s, good g) has cleared and settled: every building that offered goods (postSells) and did not sell them
- * all loses the rest this week: unsold = offer - sold (book sQty - sGot), at most what it still holds;
- * stocks.takeHeld, flows.used and flows.spoiled at (s, g) += unsold (the visible sink), acct.unsold += unsold.
- * Goods conserved (made = sold + lost + still held). Withheld goods (HOOKS.offerMult) were not offered: they stay.
- * Services books: nothing (a service is never stored). Trade sectors' landed goods are not buildings' (kept).
- */
-export function loseUnsold(ctx, book) {
-  if (book.isService) return;
-  const { world, tables } = ctx;
-  const s = book.state, g = book.item, i = at(world, s, g);
-  const { sType, sId, sQty, sGot } = book;
-  for (let j = 0; j < book.nSell; j++) {
-    if (sType[j] !== HOLDER.BUILDING) continue;
-    const bd = world.buildings[sId[j]];
-    // Raymond, 17 Dec 2026 (evening): no stockpiles. Every building loses what it offered and did not sell, as under the
-    // 16 Dec reference rule; the keep-in-stock rule of earlier that day is withdrawn (it fed a six-year boom off year-one stock).
-    const lost = Math.min(sQty[j] - sGot[j], stocks.heldOf(tables, bd, g));
-    if (!(lost > 0)) continue;
-    stocks.takeHeld(world, tables, bd, g, lost);
-    world.flows.used[i] += lost;
-    world.flows.spoiled[i] += lost;
-    bd.acct.unsold = (bd.acct.unsold ?? 0) + lost;
-  }
-}
-
-/** noteBuy(ctx, b, tag, ordered, got, cost): inFill[tag] = got / ordered (tag >= 0); acct.upkeep (tag -1) or acct.inputs (inputs, carting) += cost. */
+/** noteBuy(ctx, b, tag, ordered, got, cost): inFill[tag] = got / ordered for a service input (tag >= 0; a goods input's share is
+ *  the stock share inputFactor sets); acct.upkeep (tag -1) or acct.inputs (inputs, carting) += cost. */
 export function noteBuy(ctx, b, tag, ordered, got, cost) {
   const bd = ctx.world.buildings[b];
-  if (tag >= 0) bd.inFill[tag] = ordered > 0 ? Math.min(1, got / ordered) : 1;
+  if (tag >= 0 && prep(ctx).recipes[b].inputs[tag]?.item.kind === 'service') bd.inFill[tag] = ordered > 0 ? Math.min(1, got / ordered) : 1;
   if (tag === -1) bd.acct.upkeep += cost;
   else bd.acct.inputs += cost;
 }
@@ -854,15 +910,17 @@ export function remapBuildings(records, maps, tables) {
   for (const r of records) {
     const s = maps.states ? maps.states[r.state] : r.state;
     if (!(s >= 0)) continue;
-    const held = {};
+    const held = {}, inStock = {}, outAvg = {};
     for (const id of Object.keys(r.held ?? {}).sort()) if (tables.goods.index.has(id)) held[id] = r.held[id];
+    for (const id of Object.keys(r.inStock ?? {}).sort()) if (tables.goods.index.has(id)) inStock[id] = r.inStock[id];
+    for (const id of Object.keys(r.outAvg ?? {}).sort()) if (tables.goods.index.has(id)) outAvg[id] = r.outAvg[id];
     let method = r.method, inFill = (r.inFill ?? []).slice();
     if (method != null && !byId.has(method)) {
       const fb = recipeOf(tables, { type: r.type, method: null });
       method = byId.has(fb.id) ? fb.id : null;
       inFill = [];
     }
-    out.push({ ...r, state: s, method, held, inFill, acct: { ...r.acct } });
+    out.push({ ...r, state: s, method, held, inStock, outAvg, inFill, acct: { ...r.acct } });
   }
   return out;
 }

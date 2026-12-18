@@ -53,8 +53,8 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(inv.expectedProfit(10, 8, 50), 132);
   close(inv.hurdle(0.086), 0.086);   // DEPEASANTING s.8: the floor is the loan rate, no premium
   close(inv.hurdle(0.086, 'abroad', true), 0.086);
-  close(inv.shortageSignal(1, 1.6, 1), 0);
-  close(inv.shortageSignal(0.7, 1, 1), 0);
+  close(inv.shortageSignal(1), 0);
+  close(inv.shortageSignal(0.7), 1);   // 18 Dec 2026: short delivery = shelves empty = shortage
   close(inv.tiedReturn(0.2, 1, 0.1, 2), 0.2 / 1.2);
   close(inv.pipelineShare({ ownBuilding: 2, ownCapacity: 20, mktBuilding: 6, mktCapacity: 100 }), 0.05);
   assert.equal(inv.buildWeeks(15), 5);    // build time, 17 Dec 2026: three points a week per level

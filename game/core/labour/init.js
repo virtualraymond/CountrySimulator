@@ -145,7 +145,7 @@ export function initPeople(world, tables) {
     const o = s * nP;
     const pf = LP.co >= 0 && H.heads[o + LP.co] > 0 && gS >= 0
       ? L.plotYield[s] * (tables.states.rows[s].farmYield ?? tables.states.rows[s].fertility ?? 1) * world.mods.output[s * nG + gS]
-        * world.markets.price[s * nG + gS]
+        * world.markets.pe[s * nG + gS]
       : 0;
     for (let p = 0; p < nP; p++) {
       if (!LP.WP[p]) continue;

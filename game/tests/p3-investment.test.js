@@ -46,7 +46,7 @@ const MILL = 2; // buildings row of the test model's mill
 // x the confidence factor. millMargin sets the mill's weekly margin per unit in state s through the price of cloth
 // (a mill makes 6/13 cloth and eats 3 x 6/13 cotton a week per unit; cotton 10; wage 5).
 const millMargin = (world, tables, s, m) => {
-  world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')] = (m + (6 / 13) * 3 * 10 + 5) / (6 / 13);
+  world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')] = (m + (6 / 13) * 3 * 10 + 5) / (6 / 13); world.markets.pe[s * world.dims.nGoods + tables.goods.index.get('cloth')] = world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')];
 };
 const M445 = 105 / 13;   // 52 x 105/13 x 1.06 = 445.2 a year per job
 // the profit ring now gives only the trend shown to the player
@@ -62,9 +62,9 @@ test('worked numbers: expected profit, hurdle, tied-up return, build time, shrin
   // Hurdle: loan rate at bank rate 5%, confidence 60 = 8.6%; no premium for any owner group (DEPEASANTING s.8).
   close(inv.hurdle(banks.loanRate(0.05, 60)), 0.086);
   close(inv.hurdle(0.086, 'abroad', true), 0.086);
-  close(inv.shortageSignal(0.9, 80, 50), 0);
-  close(inv.shortageSignal(0, 50, 50), 0);
-  close(inv.shortageSignal(1, 87.5, 50), 1);
+  close(inv.shortageSignal(0.9), 1);   // 18 Dec 2026: shortage = the order arrived short
+  close(inv.shortageSignal(1), 0);
+  close(inv.shortageSignal(0), 1);
   close(inv.tiedReturn(0.14, 1, 0.1, 1), 0.14 / 1.1);
   // buildings.md: crew-weeks 25 -> 14 months -> 61 weeks; at least 12 months, at most 24.
   assert.equal(inv.buildWeeks(25), 8);    // three points a week per level, 17 Dec 2026
@@ -242,7 +242,7 @@ test('a ceiling price no longer halves a funded shift; short materials slow the 
   const site = world.sites[i], shift = site.crewWeeks / site.weeks;
   const iron = tables.goods.index.get('iron');
   world.markets.base = new Float64Array(world.markets.price.length).fill(10);
-  world.markets.price[iron] = 17.5;
+  world.markets.price[iron] = 17.5; world.markets.pe[iron] = world.markets.price[iron];
   site.cpWk = shift; inv.progress(ctx);
   close(site.workDone, shift);                              // no iron yet: the points it bought are worked
   close(inv.sitePace(site), 0.5);                           // ordered iron, none came: it asks for half a shift next week

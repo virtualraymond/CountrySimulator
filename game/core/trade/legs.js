@@ -5,7 +5,8 @@
 
 import { listServices, openCap } from '../state.js';
 import { RUNNING_COST_SERVICES, FREIGHT_FLOOR, serviceIndex, nServicesOf } from '../services.js';
-import { PRICE } from '../market/clearing.js';
+// The freight floor's own limits (the same numbers the old price band had; the market itself has no floor or ceiling now).
+const FLOOR_MIN = 0.25, FLOOR_MAX = 1.75;
 import { recipeOf } from '../production.js';
 import { wageWeek } from '../households.js';
 import { initRail, railCap, railNet, sellers, WANT_EMA, pinRail } from './rail.js';
@@ -341,7 +342,7 @@ export function buildPass(ctx, l) {
  *   used: Float64Array(nLegs * 6), full: Uint8Array(nLegs * 6),
  *   portUsed: Float64Array(nStates) (coast handling booked this week at each port), portFull: Uint8Array(nStates),
  *   passBuilt: Uint8Array(nLegs) only on maps with needsPass legs (P8-map; 0 = not built) }.
- * world.services.floor: Float64Array(nStates x nServices), 0.7 for the freight services, PRICE.FLOOR otherwise.
+ * world.services.floor: Float64Array(nStates x nServices), 0.7 for the freight services, 0.25 otherwise.
  */
 export function initLegs(world, tables) {
   const G = legGraph(tables), rows = tables.legs?.rows ?? [], nS = world.dims.nStates;
@@ -358,7 +359,7 @@ export function initLegs(world, tables) {
     const list = listServices(tables), nK = list.length;
     const floor = new Float64Array(nS * nK);
     for (let s = 0; s < nS; s++) for (let k = 0; k < nK; k++) {
-      floor[s * nK + k] = RUNNING_COST_SERVICES.includes(list[k].id) ? FREIGHT_FLOOR : PRICE.FLOOR;
+      floor[s * nK + k] = RUNNING_COST_SERVICES.includes(list[k].id) ? FREIGHT_FLOOR : FLOOR_MIN;
     }
     world.services.floor = floor;
   }
@@ -800,7 +801,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
  * Carriers = buildings in s with capacity > 0 whose recipe outputs service k. Running cost per unit at full use
  * = sum over carriers of capacity x (wages of staff and upkeep staff + method inputs and upkeep materials at s's
  * prices) / sum of capacity x output per capacity; divided by services.base[s,k] and clamped to
- * [PRICE.FLOOR, 0.999 x PRICE.CEIL]. No carrier in s -> FREIGHT_FLOOR (0.7). Method inputs (fodder, coal) count as
+ * [0.25, 0.999 x 1.75]. No carrier in s -> FREIGHT_FLOOR (0.7). Method inputs (fodder, coal) count as
  * running materials beside the upkeep materials (markets s.3.4 "wages + upkeep materials").
  */
 export function runningCostFloor(world, tables, s, k) {
@@ -822,7 +823,7 @@ export function runningCostFloor(world, tables, s, k) {
   }
   const base = world.services.base[s * nK + k];
   if (!(out > 0) || !(base > 0)) return FREIGHT_FLOOR;
-  return Math.min(PRICE.CEIL * 0.999, Math.max(PRICE.FLOOR, cost / out / base));
+  return Math.min(FLOOR_MAX * 0.999, Math.max(FLOOR_MIN, cost / out / base));
 }
 
 /** monthEnd(ctx): recompute world.services.floor[s,k] for the three freight services (runningCostFloor). */

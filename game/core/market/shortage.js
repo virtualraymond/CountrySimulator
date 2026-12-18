@@ -1,8 +1,11 @@
-// A policy cap below the natural ceiling can ration orders without triggering the input penalty.
+// Shortage = every shelf of the state's good was empty and buyers still wanted more, so the book was rationed by law
+// (markets.band === 1, set by clearing.updatePrice). Not a price level: prices have no ceiling any more.
+// CEILING stays as the number screens use to draw a price band (the old 1.75 x base mark), nothing in the market reads it.
 export const CEILING = 1.75;
-export const isShortage = (price, base) => base > 0 && price >= CEILING * base;
+
+/** isShortage(band) -> the market's band says it was rationed this week. */
+export const isShortage = (band) => band === 1;
 
 export function goodShortage(world, tables, s, g) {
-  const i = s * world.dims.nGoods + g;
-  return isShortage(world.markets.price[i], world.markets.base?.[i] ?? tables.goods.rows[g].basePrice ?? 1);
+  return isShortage(world.markets.band[s * world.dims.nGoods + g]);
 }

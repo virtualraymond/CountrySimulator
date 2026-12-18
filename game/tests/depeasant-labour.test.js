@@ -49,12 +49,15 @@ test('plot income (s.2): start y gives 1 PI, and plotWage = (1 - dues) x product
   // a week with Serfdom: the income formula holds against the plot's own made and the 13-week price
   world.nations.landReform[n] = 0;
   const g = tables.goods.index.get('grain'), plot = world.buildings.findIndex((b) => b.plot && b.state === s);
+  // 18 Dec 2026: the plot wage is set in the households stage, before this week's clearing moves prices, so the cottage
+  // cash is read before the week (prices jump in week 0 once clearing runs on shelves and pe)
+  const cash0 = cottageOf(world, tables, s).cash;
   runWeek(sim);
   const bd = world.buildings[plot], L = world.labour, dues = landReformOf(world, tables, s).dues;
   near(dues, 0.25);
   const P = bd.capacity, made = bd.acct.made;
   assert.ok(P > 0 && made > 0 && g >= 0);
-  near(L.plotWage[s], (1 - dues) * (made / P) * L.pAvg[s] + cottageOf(world, tables, s).cash, 1e-6);
+  near(L.plotWage[s], (1 - dues) * (made / P) * L.pAvg[s] + cash0, 1e-6);
 });
 
 test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin, full at 60% of the base margin, linear to zero at 40%, capped at 60% of start demand', async () => {
@@ -65,20 +68,20 @@ test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷
   const base = world.markets.base[i], wool = world.markets.price[s * nG + gW], free = freePeasants(world, tables, s);
   const bm = base - r * world.markets.base[s * nG + gW];                       // the base margin
   L.fabD0[s] = 1e9;                                            // cap out of the way
-  world.markets.price[i] = base;
+  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   const full = cottageOf(world, tables, s);
   near(full.q, DEP.CASH_PI * piWeek(tables, s) / bm);
   near(full.made, full.q * free);
   near(full.cash, full.q * (base - r * wool));
-  const at = (k) => { world.markets.price[i] = r * wool + k * bm; return cottageOf(world, tables, s); };   // cloth price giving margin k x the base margin
+  const at = (k) => { world.markets.price[i] = r * wool + k * bm; world.markets.pe[i] = world.markets.price[i]; return cottageOf(world, tables, s); };   // cloth price giving margin k x the base margin
   near(at(0.5).q, 0.5 * full.q);                               // halfway down the taper
   near(at(0.6).q, full.q);
   assert.equal(at(0.4).q, 0);
   assert.equal(at(0.3).q, 0);
-  world.markets.price[i] = base; world.markets.price[s * nG + gW] = 2 * wool;   // dear wool: the margin is what is left
+  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i]; world.markets.price[s * nG + gW] = 2 * wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];   // dear wool: the margin is what is left
   assert.ok(cottageOf(world, tables, s).cash < full.cash);
-  world.markets.price[s * nG + gW] = wool;
-  world.markets.price[i] = base;
+  world.markets.price[s * nG + gW] = wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];
+  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   L.fabD0[s] = 0.1 * full.made / DEP.CAP_SHARE;                // the cap binds: total = 60% of start demand
   near(cottageOf(world, tables, s).made, 0.1 * full.made, 1e-9);
   void LP;

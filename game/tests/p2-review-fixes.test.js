@@ -39,12 +39,14 @@ const total = (world) => { let t = 0; for (let i = 0; i < world.stocks.qty.lengt
 test('fix 1 (replaced): no carry cap: freight is asked for every waiting unit and the target flow is not capped', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   world.week = 5;
-  world.markets.price[at(world, 2, GRAIN)] = 40;                 // a wide gap: the uncapped target is 11.71
+  world.markets.pe[at(world, 2, GRAIN)] = 40;                    // a wide gap: the plan is not held at the old cap
+  world.markets.flowAvg[at(world, 0, GRAIN)] = 100; world.markets.flowAvg[at(world, 2, GRAIN)] = 100;
+  traders.addTraderHeld(world, 0, 0, GRAIN, 1400);                // a long source shelf
   const route = roadRoute({ waiting: 100, carry: 8 });
   world.trade.routes.push(route);
-  world.stocks.qty[at(world, 0, GRAIN)] = 100;                   // the waiting goods sit in the source stock
+  world.stocks.qty[at(world, 0, GRAIN)] += 100;                  // the waiting goods sit in the source stock
   traders.planFlows(ctx);
-  assert.ok(route.target > 8, `target ${route.target} is not held at the old cap`); assert.equal(route.order, 0);   // flow under the pile: nothing new bought
+  assert.ok(route.target > 8, `target ${route.target} is not held at the old cap`); close(route.order, Math.max(0, route.flow - 100));   // the order is the flow less the pile
   close(route.unpaid, 0);                                        // every waiting unit gets freight asked
   const book = new Book();
   book.reset(0, 0, true);

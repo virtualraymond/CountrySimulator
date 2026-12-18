@@ -944,7 +944,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   run.fin = finZero();
   const startMoney = moneyTotal(sim.world);
   const startCash = finance ? nationCash(sim.world) : null, startGold = goldOf(sim.world);
-  const stockAll = (w) => Float64Array.from(w.stocks.qty, (q, i) => q + w.stocks.inTransit[i]);   // goods in transit count at their destination
+  const stockAll = (w) => Float64Array.from(w.stocks.qty, (q, i) => q + w.stocks.inTransit[i] + w.stocks.inQty[i]);   // goods in transit count at their destination, input stocks where they are
   const startQty = stockAll(sim.world);
 
   // print fields and expectation paths

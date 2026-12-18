@@ -19,7 +19,7 @@ test('a group priced out of its staple reads hungry although it got all it order
   assert.ok(g >= 0, 'a wage group with people');
   const s = Math.floor(g / nP), sg = stapleGood(sim.tables, LP);
   let r;
-  for (let k = 0; k < 2; k++) { w.markets.price[s * nG + sg] *= 30; r = runWeek(sim, {}); }   // grain 30x dearer, twice
+  for (let k = 0; k < 2; k++) { w.markets.price[s * nG + sg] *= 30; w.markets.pe[s * nG + sg] *= 30; r = runWeek(sim, {}); }   // grain 30x dearer, twice (18 Dec 2026: households plan on pe)
   const sc = r.scratch.hh;
   assert.ok(sc.stapleGot[g] >= sc.stapleQ[g] * 0.999, 'it got everything it ordered (the old measure: 100% fed)');
   assert.ok(sc.stapleQ[g] + sc.eatG[g] < sc.stapleNeed[g] * 0.8, 'but it could order far less than it needs');

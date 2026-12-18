@@ -1,20 +1,22 @@
-// State market clearing (Phase 1, markets.md s.1). Prices exist only per state x good (and state x service).
-// Contract: core/market/CONTRACTS.md. Owner: package A (clearing and stocks).
+// State market clearing (stock-based prices, 18 Dec 2026). Prices exist only per state x good (and state x service).
+// Contract: core/market/CONTRACTS.md (the older price rule there is replaced; spec docs/ledger/STOCK-MARKET-BUILD.md s.2).
+//
+// Every building keeps what it made and did not sell on its own shelf (building.held); its ask for the next unit rises as
+// the shelf runs down; buyers take the cheapest units first, so each state x good clears at ONE price p* (the law of one
+// price, emergent): the lowest price at which every shelf's offer covers what buyers want. No floor or ceiling.
+// Shortage = every shelf is empty and buyers still want more: rationed by the Economic system law (rationing.allocate).
 //
 // Per (state, good), in the clearing stage, in this order (clearGood):
 //   1. book.reset
-//   2. sells:  production.postSells  (realise this week's output into held stock, offer fresh + share of old held)
-//   3. buys:   production.postBuys   (inputs, upkeep materials), households.postBuys (household groups),
-//              stores.postBuys (treasury standing orders)
-//              (Phase 2 traders, Phase 3 building sites and state stores post here too)
-//   4. clearBook   (pro rata; rationing.allocate when the price is at the ceiling and buy > sell)
-//   5. settleBook  (buyer pays seller at the posted price; goods leave held stock; buyers use them);
-//      production.loseUnsold (reference oversupply rule: what a building offered and did not sell is lost)
-//   6. recordMarket (supply, demand, fill, hhFill)
-//   7. updatePrice (direct local quote from this week's buy / sell; band reasons)
+//   2. sells:  production.postSells (output goes onto the building's shelf; the whole shelf is posted), traders.postSells
+//   3. buys:   production.postBuys (input stocks, upkeep materials), households.postBuys, stores, traders, sites
+//   4. clearUniform (p*, who buys and sells how much; rationing by law when every shelf is empty)
+//   5. settleBook  (money and goods at p*; inputs go into the buyer's input stock)
+//   6. recordMarket, updatePrice (price = p*, expected price moves half way to it, band)
 
 import { pay, HOLDER } from '../money.js';
 import { at } from '../state.js';
+import { pow } from '../dmath.js';
 import * as production from '../production.js';
 import * as stocks from './stocks.js';
 import * as households from '../households.js';
@@ -28,20 +30,69 @@ import { holderNation, payAcross, convert, FX_FEE } from '../trade/tariffs.js';
 
 import { CEILING } from './shortage.js';
 
-// Direct local order quotes. All transactions clear at the already posted price.
-export const PRICE = Object.freeze({ K: 0.75, FLOOR: 0.25, CEIL: CEILING });
+// ---- parameters (docs/ledger/STOCK-MARKET-BUILD.md s.3) ----
 
-export function targetPrice(base, buy, sell, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
-  if (buy <= 0 && sell <= 0) return base;
-  if (buy <= 0) return base * floorMult;
-  if (sell <= 0) return base * ceilMult;
-  const t = base * (1 + PRICE.K * (buy - sell) / Math.min(buy, sell));
-  return Math.min(base * ceilMult, Math.max(base * floorMult, t));
+/** Look-ahead Td (weeks): a seller prices from where its shelf will be in Td weeks at the current pace. 0 = off (the
+ *  prototype made it worse: a two-week flicker and fewer cases settling); the code path is here to be switched on. */
+export const LOOKAHEAD_WEEKS = 0;
+/** Slow normal price: a seller's normal price (anchor) drifts toward the market price by this share a week. 0 = off
+ *  (the prototype settled in fewer cases with it); every seller's anchor then stays at the state's local base. */
+export const NORMAL_PRICE_DRIFT = 0;
+/** Smoothing of a seller's weekly shelf change (the trend the look-ahead reads). */
+export const TREND_SMOOTH = 0.3;
+/** Weeks of the average a seller's normal output (and a market's normal sales) is measured over. */
+export const OUTPUT_WINDOW = 13;
+/** Expected price: pe += PE_SPEED x (p* - pe) each week. Every decision reads pe. */
+export const PE_SPEED = 0.5;
+/** Price flexibility: a shelf at half its normal cover asks 2^(1/ETA) x the normal price. */
+export const ETA = 4;
+/** The ask formula is clamped to a shelf between SHELF_RATIO.MIN and MAX times the normal cover. */
+export const SHELF_RATIO = Object.freeze({ MIN: 0.05, MAX: 20 });
+/** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); Fast spoilage 2;
+ *  grain and potatoes 13; everything else 6. A goods row can set `cover` (and `eta`). */
+export const SERVICE_COVER = 0.2;   // review 18 Dec 2026: at 0.5 a carrier offered only half its capacity at base (haulage sat at 1.6x)
+export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13, potatoes: 13 });
+/** Bisection steps on log p. */
+const BISECT = 60;
+
+/** Kept for freight and display only (carrier running-cost floor, services' fallback floor, price bands in screens):
+ *  clearing itself has no floor and no ceiling. */
+export const PRICE = Object.freeze({ FLOOR: 0.25, CEIL: CEILING });
+
+const coverCache = new WeakMap();
+/** coverOf(tables) -> Float64Array(nGoods): normal cover c* in weeks per good (cached per tables object); coverOf(tables, g) -> one good's. */
+export function coverOf(tables, g) {
+  let c = coverCache.get(tables);
+  if (c) return g === undefined ? c : c[g];
+  c = Float64Array.from(tables.goods.rows, (row) => {
+    if (typeof row.cover === 'number' && row.cover > 0) return row.cover;
+    if (row.spoil === 'Never stored') return SERVICE_COVER;
+    if (COVER[row.id] !== undefined && row.id !== 'default' && row.id !== 'fast') return COVER[row.id];
+    if (row.spoil === 'Fast' || (typeof row.spoilWeek === 'number' && row.spoilWeek >= 0.03)) return COVER.fast;
+    return COVER.default;
+  });
+  coverCache.set(tables, c);
+  return g === undefined ? c : c[g];
+}
+const etaCache = new WeakMap();
+/** etaOf(tables) -> Float64Array(nGoods): price flexibility per good (default ETA); etaOf(tables, g) -> one good's. */
+export function etaOf(tables, g) {
+  let e = etaCache.get(tables);
+  if (e) return g === undefined ? e : e[g];
+  e = Float64Array.from(tables.goods.rows, (row) => (typeof row.eta === 'number' && row.eta > 0 ? row.eta : ETA));
+  etaCache.set(tables, e);
+  return g === undefined ? e : e[g];
 }
 
-// No weekly interpolation or near-edge rounding. Keep the posted-price argument for callers.
-export function nextPrice(_price, target, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
-  return Math.min(base * ceilMult, Math.max(base * floorMult, target));
+/**
+ * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a
+ * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio clamped to [SHELF_RATIO.MIN, MAX]. Also a
+ * trader's estimate of a market's price from its total shelf and normal sales.
+ */
+export function shelfPrice(a, eta, shelf, F, cover) {
+  const norm = F * cover;
+  const r = norm > 0 ? Math.min(SHELF_RATIO.MAX, Math.max(SHELF_RATIO.MIN, shelf / norm)) : (shelf > 0 ? SHELF_RATIO.MAX : SHELF_RATIO.MIN);
+  return a * pow(r, -1 / eta);
 }
 
 /**
@@ -49,6 +100,8 @@ export function nextPrice(_price, target, base, floorMult = PRICE.FLOOR, ceilMul
  * (no allocation per book). Not saved. Entries are in posting order; posting order is deterministic
  * (dense building order, then households, then owners), and every allocation rule is order-free
  * except where it says so (equal bids share equally).
+ * A sell entry is a SHELF: sQty = the units on it, sF = the seller's normal weekly output (-1 = not known: the shelf is
+ * taken as its normal cover), sA = its normal price (0 = the state's local base), sT = its shelf trend (weeks of output).
  */
 export class Book {
   constructor(cap = 64) { this._alloc(cap, cap); this.reset(-1, -1, false); }
@@ -57,22 +110,26 @@ export class Book {
     this.bType = grow(Int8Array, nb, this.bType);      // HOLDER type of the buyer
     this.bId = grow(Int32Array, nb, this.bId);         // holder id (building index, state, nation)
     this.bQty = grow(Float64Array, nb, this.bQty);     // units ordered
-    this.bBid = grow(Float64Array, nb, this.bBid);     // money per unit the buyer would pay (Market / Mixed rationing)
+    this.bBid = grow(Float64Array, nb, this.bBid);     // money per unit the buyer would pay (households: budget / units)
     this.bCls = grow(Int8Array, nb, this.bCls);        // rationing.CLS buyer class (Traditional / Planned)
     this.bProf = grow(Int16Array, nb, this.bProf);     // profession index or -1
     this.bBuild = grow(Int16Array, nb, this.bBuild);   // buildings-table index of the buyer's type or -1 (decrees)
     this.bTag = grow(Int32Array, nb, this.bTag);       // poster's own tag (e.g. recipe input slot; -1 upkeep; -2 carting)
-    this.bGot = grow(Float64Array, nb, this.bGot);     // units received (set by clearBook)
+    this.bGot = grow(Float64Array, nb, this.bGot);     // units received (set by clearing)
     this.sType = grow(Int8Array, ns, this.sType);
     this.sId = grow(Int32Array, ns, this.sId);
-    this.sQty = grow(Float64Array, ns, this.sQty);     // units offered
+    this.sQty = grow(Float64Array, ns, this.sQty);     // units on the shelf
     this.sTag = grow(Int32Array, ns, this.sTag);
-    this.sGot = grow(Float64Array, ns, this.sGot);     // units sold (set by clearBook)
+    this.sGot = grow(Float64Array, ns, this.sGot);     // units sold (set by clearing)
+    this.sF = grow(Float64Array, ns, this.sF);         // normal weekly output (-1 = unknown)
+    this.sA = grow(Float64Array, ns, this.sA);         // normal price (0 = the local base)
+    this.sT = grow(Float64Array, ns, this.sT);         // shelf trend, weeks of output (look-ahead)
   }
   /** reset(state, item, isService): empties the book for a new (state, good) or (state, service). */
   reset(state, item, isService) {
     this.state = state; this.item = item; this.isService = isService;
     this.nBuy = 0; this.nSell = 0; this.buyTotal = 0; this.sellTotal = 0;
+    this.pStar = 0; this.rationed = 0; this.soldTotal = 0; this.shelfLeft = 0; this.normalTotal = 0;
   }
   /** addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) -> entry index. qty <= 0 is ignored (-1). */
   addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) {
@@ -89,16 +146,17 @@ export class Book {
     this.buyTotal += qty;
     return i;
   }
-  /** addSell({ type, id, qty, tag = -1 }) -> entry index. qty <= 0 is ignored (-1). */
-  addSell({ type, id, qty, tag = -1 }) {
-    return this.addSellAt(type, id, qty, tag);
+  /** addSell({ type, id, qty, tag = -1, F = -1, a = 0, trend = 0 }) -> entry index. qty <= 0 is ignored (-1). */
+  addSell({ type, id, qty, tag = -1, F = -1, a = 0, trend = 0 }) {
+    return this.addSellAt(type, id, qty, tag, F, a, trend);
   }
-  /** addSellAt(type, id, qty, tag): addSell with plain arguments (P10 speed-cold; tag -1 where addSell's default applies). */
-  addSellAt(type, id, qty, tag) {
+  /** addSellAt(type, id, qty, tag, F, a, trend): addSell with plain arguments (qty = the shelf; F, a, trend optional). */
+  addSellAt(type, id, qty, tag, F = -1, a = 0, trend = 0) {
     if (!(qty > 0)) return -1;
     if (this.nSell === this.sQty.length) this._alloc(this.bQty.length, this.nSell * 2);
     const j = this.nSell++;
     this.sType[j] = type; this.sId[j] = id; this.sQty[j] = qty; this.sTag[j] = tag; this.sGot[j] = 0;
+    this.sF[j] = F; this.sA[j] = a; this.sT[j] = trend;
     this.sellTotal += qty;
     return j;
   }
@@ -180,14 +238,125 @@ export function clearingOrder(tables) {
 }
 
 /**
- * clearBook(ctx, book, { price, base, ceilMult }) -> void; sets book.bGot and book.sGot.
- * - buy <= sell: every buyer gets its order; each seller sells sold = buy x (its offer / sell) (pro rata).
- * - buy > sell, price below the ceiling: every seller sells all; each buyer gets qty x sell / buy.
- * - buy > sell, price at the ceiling (price >= base x ceilMult): rationing.allocate(ctx, book, nation) decides bGot;
- *   sellers then sell sum(bGot) pro rata to offer (= all of it when rationing is exact).
- * Nothing offered (sell = 0): every buyer gets 0 and rationing is not called (nothing to ration, no record).
+ * clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) -> p*; sets book.bGot and book.sGot.
+ * Seller j (a shelf of H = sQty units, normal output F = sF, normal price a = sA or base) sells at price p
+ *   offer_j(p) = H                                   if p >= a x SHELF_RATIO.MIN^(-1/eta)
+ *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x min(MAX, (p/a)^(-eta)) - Td x trend)
+ * (the shelf it wants to keep at that price: its ask for the next unit is the inverse). A buyer wants its whole order when p
+ * is at or under its bid, nothing above; households spend a budget: min(qty, qty x bid / p). p* = the lowest p at which
+ * the offers cover the wants (60 bisection steps on log p), at least the lowest ask on the shelves and at least `floor`;
+ * at most `cap` (a P5 price cap). Every trade is at p*; sellers sell in proportion to their offers at p*. If every shelf is
+ * empty and buyers still want more (or a cap binds and wants exceed offers), p* is the top ask (or the cap) and the buyers
+ * are rationed by the Economic system law; book.rationed = the units wanted and not given.
+ * No sellers and no buyers: the price is left as it was (book.pStar = the state's current price).
+ * Also records book.soldTotal, book.shelfLeft (shelves after the sale) and book.normalTotal (their normal weekly output).
  */
-export function clearBook(ctx, book, { price, base, ceilMult = PRICE.CEIL }) {
+export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) {
+  const nB = book.nBuy, nS = book.nSell;
+  const { bType, bQty, bBid, bGot, sQty, sGot, sF, sA, sT } = book;
+  const inv = -1 / eta, td = LOOKAHEAD_WEEKS, tmin = pow(SHELF_RATIO.MIN, inv);
+  let total = 0, normal = 0;
+  for (let j = 0; j < nS; j++) { total += sQty[j]; }
+  // per-seller constants: normal price, normal output, the price above which the whole shelf is offered
+  let aMin = Infinity, top = 0, lowAsk = Infinity;
+  if (!book._A || book._A.length < nS) { book._A = new Float64Array(Math.max(nS, 16) * 2); book._Fj = new Float64Array(book._A.length); }
+  const A = book._A, Fj = book._Fj;
+  for (let j = 0; j < nS; j++) {
+    const a = sA[j] > 0 ? sA[j] : base;
+    const F = sF[j] >= 0 ? sF[j] : sQty[j] / cover;
+    A[j] = a; Fj[j] = F; normal += F;
+    if (a < aMin) aMin = a;
+    const t = a * tmin;
+    if (t > top) top = t;
+    if (sQty[j] > 0) { const ask = shelfPrice(a, eta, sQty[j], F, cover); if (ask < lowAsk) lowAsk = ask; }
+  }
+  book.normalTotal = normal;
+  const offer = (j, p) => {
+    const H = sQty[j];
+    if (!(H > 0)) return 0;
+    if (p >= A[j] * tmin) return H;
+    const keep = Fj[j] * (cover * Math.min(SHELF_RATIO.MAX, pow(p / A[j], -eta)) - td * sT[j]);
+    return keep > 0 ? Math.max(0, H - keep) : H;
+  };
+  const want = (i, p) => {
+    const q = bQty[i], b = bBid[i];
+    if (bType[i] === HOLDER.HOUSEHOLDS) return p <= b ? q : q * b / p;
+    return p <= b ? q : 0;
+  };
+  const supply = (p) => { let t = 0; for (let j = 0; j < nS; j++) t += offer(j, p); return t; };
+  const demand = (p) => { let t = 0; for (let i = 0; i < nB; i++) t += want(i, p); return t; };
+
+  const sv = ctx.world.services;
+  const cur = book.isService
+    ? sv?.price?.[book.state * (sv.band.length / ctx.world.dims.nStates) + book.item]
+    : ctx.world.markets?.price?.[at(ctx.world, book.state, book.item)];
+  if (!(top > 0)) top = base * tmin;       // no seller: the top ask of the local base
+  if (!(aMin < Infinity)) aMin = base;
+  let p, rationing = false;
+  if (nB === 0 && !(total > 0)) p = cur > 0 ? cur : base;      // nothing on either side: no new price
+  else if (!(total > 0)) {
+    // every shelf empty: shortage at what the most eager buyer offers, at most the top ask (review 18 Dec 2026: a market with
+    // nothing to sell showed the top ask even when nobody bid that high, and pe and route plans chased a price no one paid)
+    let maxBid = 0; for (let i = 0; i < nB; i++) if (book.bQty[i] > 0 && book.bBid[i] > maxBid) maxBid = book.bBid[i];
+    p = maxBid > 0 ? Math.min(top, maxBid) : (cur > 0 ? cur : base); rationing = nB > 0;
+  }
+  else if (demand(top) > total * (1 + 1e-12) + 1e-12) { p = top; rationing = nB > 0; }   // shelves too short even at the top ask
+  else {
+    let lo = Math.max(floor, aMin * 1e-3), hi = top;
+    if (!(lo < hi)) p = hi;
+    else if (supply(lo) >= demand(lo)) p = lo;
+    else {
+      for (let k = 0; k < BISECT; k++) { const mid = Math.sqrt(lo * hi); if (supply(mid) >= demand(mid)) hi = mid; else lo = mid; }
+      p = hi;
+    }
+    if (lowAsk < Infinity && p < lowAsk) p = lowAsk;
+  }
+  if (p < floor) p = floor;
+  if (p > cap) { p = cap; }
+  book.pStar = p;
+
+  // trades at p*
+  let So = 0, Dw = 0;
+  for (let j = 0; j < nS; j++) { const o = offer(j, p); sGot[j] = o; So += o; }
+  book.offerAtP = So;   // what sellers would sell at p* this week (markets.supply: a weekly flow, not the whole shelf)
+  for (let i = 0; i < nB; i++) { const w = want(i, p); bGot[i] = w; Dw += w; }
+  let sold = Dw;
+  if (Dw > So * (1 + 1e-12) + 1e-12) {
+    // wants exceed every offer: the Economic system law decides who gets the units (allocate reads bQty, bBid, sellTotal)
+    const nation = ctx.world.states.nation[book.state];
+    const q0 = bQty.slice(0, nB), sell0 = book.sellTotal, buy0 = book.buyTotal;
+    for (let i = 0; i < nB; i++) bQty[i] = bGot[i];
+    book.sellTotal = So; book.buyTotal = Dw;
+    allocate(ctx, book, nation);
+    ctx.observe?.ration?.(ctx, book, nation);
+    let got = 0;
+    for (let i = 0; i < nB; i++) {
+      const v = bGot[i];
+      if (!(v >= 0) || v > bQty[i] * (1 + 1e-9) + 1e-12) {
+        throw new Error(`clearing: rationing gave buyer ${i} ${v} of ${bQty[i]} (state ${book.state}, item ${book.item})`);
+      }
+      got += v;
+    }
+    if (got > So * (1 + 1e-9) + 1e-12) throw new Error(`clearing: rationing gave ${got} but only ${So} offered`);
+    for (let i = 0; i < nB; i++) bQty[i] = q0[i];
+    book.sellTotal = sell0; book.buyTotal = buy0;
+    book.rationed = Dw - got; sold = got;
+  } else book.rationed = 0;
+  if (sold > So) sold = So;
+  const r = So > 0 ? sold / So : 0;
+  let left = 0;
+  for (let j = 0; j < nS; j++) { sGot[j] = r === 1 ? sGot[j] : sGot[j] * r; left += sQty[j] - sGot[j]; }
+  book.soldTotal = sold; book.shelfLeft = left;
+  return p;
+}
+
+/**
+ * clearBook(ctx, book, { price }) -> void; sets book.bGot and book.sGot at a FIXED price (construction points, which have
+ * no price: they are paid at their cost; the sites are served in queue order afterwards).
+ * - buy <= sell: every buyer gets its order; each seller sells sold = buy x (its offer / sell) (pro rata).
+ * - buy > sell: every seller sells all; each buyer gets qty x sell / buy.
+ */
+export function clearBook(ctx, book) {
   const nB = book.nBuy, nS = book.nSell, buy = book.buyTotal, sell = book.sellTotal;
   const { bQty, bGot, sQty, sGot } = book;
   if (buy <= sell) {
@@ -201,22 +370,6 @@ export function clearBook(ctx, book, { price, base, ceilMult = PRICE.CEIL }) {
     for (let j = 0; j < nS; j++) sGot[j] = 0;
     return;
   }
-  if (price >= base * ceilMult) {
-    allocate(ctx, book, ctx.world.states.nation[book.state]);
-    ctx.observe?.ration?.(ctx, book, ctx.world.states.nation[book.state]);
-    let got = 0;
-    for (let i = 0; i < nB; i++) {
-      const v = bGot[i];
-      if (!(v >= 0) || v > bQty[i] * (1 + 1e-9) + 1e-12) {
-        throw new Error(`clearing: rationing gave buyer ${i} ${v} of ${bQty[i]} (state ${book.state}, item ${book.item})`);
-      }
-      got += v;
-    }
-    if (got > sell * (1 + 1e-9) + 1e-12) throw new Error(`clearing: rationing gave ${got} but only ${sell} offered`);
-    const r = Math.min(1, got / sell);
-    for (let j = 0; j < nS; j++) sGot[j] = r === 1 ? sQty[j] : sQty[j] * r;
-    return;
-  }
   const r = sell / buy;
   for (let i = 0; i < nB; i++) bGot[i] = bQty[i] * r;
   for (let j = 0; j < nS; j++) sGot[j] = sQty[j];
@@ -226,7 +379,8 @@ export function clearBook(ctx, book, { price, base, ceilMult = PRICE.CEIL }) {
  * settleBook(ctx, book, price) -> void
  * For each buy entry with bGot > 0: buyer pays bGot x price, split over sellers in proportion to sGot
  * (money.pay; buyer -> seller). Goods: stocks.takeHeld from each selling building (sGot); for goods books,
- * flows.used += units bought by users (buildings, households, owners), or stocks.addStore for TREASURY buyers.
+ * a building buying a recipe input puts it into its INPUT STOCK (stocks.addIn: no `used` until production takes it),
+ * flows.used += units bought by other users (upkeep materials, households, owners), or stocks.addStore for TREASURY buyers.
  * Calls production.noteBuy / production.noteSale / households.noteBuy for the per-holder records.
  * Building arguments `b` of noteBuy / noteSale are indices into world.buildings.
  * Services books move no goods (services.js records sold).
@@ -277,8 +431,9 @@ export function settleBook(ctx, book, price) {
   }
   if (book.isService) return;
 
-  // Goods: out of the sellers' held stock (buildings, or trade sectors selling landed goods), into use, into the
-  // treasury's stores, or (trade sectors buying for a route) kept in the source stock as route.waiting (no `used`).
+  // Goods: out of the sellers' held stock (buildings, or trade sectors selling landed goods), into a building's input
+  // stock, into use, into the treasury's stores, or (trade sectors buying for a route) kept in the source stock as
+  // route.waiting (no `used`).
   for (let j = 0; j < nS; j++) {
     if (!(sGot[j] > 0)) continue;
     if (sType[j] === HOLDER.BUILDING) stocks.takeHeld(world, tables, world.buildings[sId[j]], g, sGot[j]);
@@ -297,13 +452,15 @@ export function settleBook(ctx, book, price) {
     } else if (bType[i] === HOLDER.TRADER) {
       const cost = units * price / (holderNation(world, HOLDER.TRADER, bId[i]) === sN ? 1 : 1 - FX_FEE);
       traders.noteBuy(ctx, bId[i], bTag[i], bQty[i], units, cost, false);
+    } else if (bType[i] === HOLDER.BUILDING && bTag[i] >= 0) {   // a recipe input: into the building's input stock
+      stocks.addIn(world, tables, world.buildings[bId[i]], g, units);
     } else world.flows.used[cell] += units;
   }
 }
 
 /**
- * recordMarket(world, book, s, g): markets.supply = sellTotal, demand = buyTotal, fill = bought / buyTotal
- * (1 when nothing was ordered), hhFill = households' got / ordered (1 when households ordered nothing), buyLocal =
+ * recordMarket(world, book, s, g): markets.supply = sellTotal (the units on the shelves), demand = buyTotal, fill = bought /
+ * buyTotal (1 when nothing was ordered), hhFill = households' got / ordered (1 when households ordered nothing), buyLocal =
  * units ordered by every buyer but the trade sectors (owner rule 2 of 16 Dec 2026: what the state itself wants).
  */
 export function recordMarket(world, book, s, g) {
@@ -315,7 +472,7 @@ export function recordMarket(world, book, s, g) {
     if (book.bType[b] !== HOLDER.TRADER) local += book.bQty[b];
   }
   const m = world.markets;
-  m.supply[i] = book.sellTotal;
+  m.supply[i] = book.offerAtP ?? book.sellTotal;
   m.demand[i] = book.buyTotal;
   if (m.buyLocal) m.buyLocal[i] = local;
   m.fill[i] = book.buyTotal > 0 ? Math.min(1, got / book.buyTotal) : 1;
@@ -325,35 +482,24 @@ export function recordMarket(world, book, s, g) {
 const BAND_ACT = { '-1': 'floor', 0: 'normal', 1: 'ceiling' };
 
 /**
- * bandOf(price, base, floorMult, ceilMult) -> -1 at (or below) the floor, +1 at (or above) the ceiling, else 0.
- * Compare the unrounded quote against the exact band edges.
+ * bandOf(book, cover) -> +1 when the book was rationed (every shelf empty: shortage), -1 when the shelves left exceed
+ * 2 x cover x their normal output (glut), else 0.
  */
-export function bandOf(price, base, floorMult = PRICE.FLOOR, ceilMult = PRICE.CEIL) {
-  if (price >= base * ceilMult) return 1;
-  if (price <= base * floorMult) return -1;
+export function bandOf(book, cover) {
+  if (book.rationed > 1e-12) return 1;
+  if (book.shelfLeft > 1e-9 && book.shelfLeft > 2 * cover * book.normalTotal) return -1;
   return 0;
 }
 
 /**
- * capCeil(base, cap) -> the ceiling multiple under a price cap: min(CEIL, cap 梅 base) (cap Infinity = CEIL).
- * Market audit B10 (16 Dec 2026): a P5 price cap is the market's ceiling while it lasts, for the band (badge and
- * reasons) and for clearBook's rationing by the Economic system law.
+ * stepPrice(ctx, arrays, i, band, target, actorState, because) -> void
+ * Shared by goods (updatePrice) and services: lastPrice = price; price = book.pStar; pe += PE_SPEED x (p* - pe); the band
+ * and, when it changes, one 'price' reason (CONTRACTS.md s.6, never every week).
  */
-export const capCeil = (base, cap) => (cap < base * PRICE.CEIL ? cap / base : PRICE.CEIL);
-
-/**
- * stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState, cap = Infinity) -> void
- * Shared by goods (updatePrice) and services (services.js may call it with world.services and
- * target { type: 'service', id }). arrays = { price, lastPrice, band }. cap: the P5 price cap (HOOKS.priceCap): the
- * new price is at most cap, and the band reads the capped ceiling (capCeil), so a capped market shows 'ceiling'.
- */
-export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, actorState, cap = Infinity) {
-  const p = arrays.price[i];
-  arrays.lastPrice[i] = p;
-  let next = nextPrice(p, targetPrice(base, buy, sell, floorMult, PRICE.CEIL, p), base, floorMult, PRICE.CEIL);
-  if (next > cap) next = cap;
-  arrays.price[i] = next;
-  const band = bandOf(next, base, floorMult, capCeil(base, cap));
+export function stepPrice(ctx, arrays, i, p, band, target, actorState, buy, sell) {
+  arrays.lastPrice[i] = arrays.price[i];
+  arrays.price[i] = p;
+  arrays.pe[i] += PE_SPEED * (p - arrays.pe[i]);
   if (band !== arrays.band[i]) {
     arrays.band[i] = band;
     ctx.reason({
@@ -361,7 +507,7 @@ export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, ac
       actor: { type: 'state', id: ctx.tables.states.rows[actorState].id },
       act: BAND_ACT[band],
       target,
-      amount: next,
+      amount: p,
       because: buy >= sell
         ? [{ factor: 'buy', value: buy }, { factor: 'sell', value: sell }]
         : [{ factor: 'sell', value: sell }, { factor: 'buy', value: buy }],
@@ -370,38 +516,65 @@ export function stepPrice(ctx, arrays, i, base, buy, sell, floorMult, target, ac
 }
 
 /**
- * updatePrice(ctx, s, g): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply, ...)), at most
- * HOOKS.priceCap(world, s, g) (P5-politics price ceilings; Infinity = none), applied before the band (market audit B10).
- * Sets markets.band (-1 floor, +1 ceiling or at the cap, 0) and emits a reason when the band changes (CONTRACTS.md s.6).
+ * updatePrice(ctx, s, g, book): after clearUniform: lastPrice = price; price = p*; pe moves half way to p*;
+ * markets.band (+1 shortage, -1 glut, 0) and a reason when it changes; markets.flowAvg (the state's normal sales, a
+ * 13-week average of units sold plus units wanted and not given).
  */
-export function updatePrice(ctx, s, g) {
+export function updatePrice(ctx, s, g, book) {
   const { world, tables } = ctx;
   const i = at(world, s, g);
   const row = tables.goods.rows[g];
   const m = world.markets;
-  // P8-start s.8.4: the local base (goods base 梅 par0 of the state's nation) for target, clamp and floor
-  stepPrice(ctx, m, i, m.base ? m.base[i] : (row.basePrice ?? 1), m.demand[i], m.supply[i], PRICE.FLOOR, { type: 'good', id: row.id }, s,
-    HOOKS.priceCap(world, s, g));
+  stepPrice(ctx, m, i, book.pStar, bandOf(book, book.cover ?? coverOf(tables)[g]), { type: 'good', id: row.id }, s, m.demand[i], m.supply[i]);
+  if (m.flowAvg) m.flowAvg[i] += (book.soldTotal + book.rationed - m.flowAvg[i]) / OUTPUT_WINDOW;
 }
 
-/** clearGood(ctx, book, s, g): one state x good, steps 1-7 above. The order of calls is fixed here. */
+/**
+ * sellerUpdates(ctx, book, p): the slow parts of a seller's price, off at the settings in this file. Look-ahead: the shelf's
+ * weekly change (weeks of output) is smoothed into building.trend[good]; normal price drift: building.anchor[good] moves
+ * NORMAL_PRICE_DRIFT of the way to p*. Buildings only (a trader's normal price stays the local base).
+ */
+function sellerUpdates(ctx, book, p) {
+  if (LOOKAHEAD_WEEKS === 0 && NORMAL_PRICE_DRIFT === 0) return;
+  const { world, tables } = ctx;
+  const id = tables.goods.rows[book.item].id;
+  for (let j = 0; j < book.nSell; j++) {
+    if (book.sType[j] !== HOLDER.BUILDING) continue;
+    const bd = world.buildings[book.sId[j]];
+    if (LOOKAHEAD_WEEKS !== 0) {
+      const F = Math.max(book.sF[j] >= 0 ? book.sF[j] : 0, 1e-9), end = book.sQty[j] - book.sGot[j];
+      const prev = bd.prevShelf?.[id] ?? end;
+      const d = (end - prev) / F, t = bd.trend?.[id] ?? 0;
+      (bd.trend ??= {})[id] = t + TREND_SMOOTH * (d - t);
+      (bd.prevShelf ??= {})[id] = end;
+    }
+    if (NORMAL_PRICE_DRIFT !== 0) {
+      const a = bd.anchor?.[id] ?? world.markets.base[at(world, bd.state, book.item)];
+      (bd.anchor ??= {})[id] = a + NORMAL_PRICE_DRIFT * (p - a);
+    }
+  }
+}
+
+/** clearGood(ctx, book, s, g): one state x good, steps 1-6 above. The order of calls is fixed here. */
 export function clearGood(ctx, book, s, g) {
-  const { world } = ctx;
+  const { world, tables } = ctx;
   const i = at(world, s, g);
   book.reset(s, g, false);
   production.postSells(ctx, book, s, g);
-  traders.postSells(ctx, book, s, g);          // 2.ii(b) landed goods, offered in full (Phase 2)
+  traders.postSells(ctx, book, s, g);          // landed goods are shelves with their own normal inflow (Phase 2)
   production.postBuys(ctx, book, s, g, false);
   households.postBuys(ctx, book, s, g);
   stores.postBuys(ctx, book, s, g);
-  traders.postBuys(ctx, book, s, g);           // 2.iv(b) route orders at their source state (Phase 2)
-  if (world.fin) investment.postSiteBuys(ctx, book, s, g); // 2.iv(c) building sites' materials (Phase 3)
-  const base = world.markets.base ? world.markets.base[i] : (ctx.tables.goods.rows[g].basePrice ?? 1); // P8 s.8.4 local base
-  // market audit B10: under a P5 price cap the cap is the ceiling, so a capped shortage is rationed by the law
-  clearBook(ctx, book, { price: world.markets.price[i], base, ceilMult: capCeil(base, HOOKS.priceCap(world, s, g)) });
-  settleBook(ctx, book, world.markets.price[i]);
-  production.loseUnsold(ctx, book);            // reference oversupply rule: goods offered and not sold are lost
+  traders.postBuys(ctx, book, s, g);           // route orders at their source state (Phase 2)
+  if (world.fin) investment.postSiteBuys(ctx, book, s, g); // building sites' materials (Phase 3)
+  const base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1); // P8 s.8.4 local base
+  const cover = coverOf(tables)[g];
+  book.cover = cover;
+  // a P5 price cap caps p*: wants over the offers at the cap are rationed by the law
+  clearUniform(ctx, book, { base, cap: HOOKS.priceCap(world, s, g), cover, eta: etaOf(tables)[g] });
+  settleBook(ctx, book, book.pStar);
+  sellerUpdates(ctx, book, book.pStar);
   recordMarket(world, book, s, g);
   ctx.observe?.book?.(ctx, book);               // harness hook (read-only; null in the game)
-  updatePrice(ctx, s, g);
+  updatePrice(ctx, s, g, book);
 }

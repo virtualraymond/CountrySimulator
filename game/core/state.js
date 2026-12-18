@@ -3,7 +3,7 @@
 // Everything in `world` is saved; tables are not (they are reloaded and checked by hash).
 
 import { hashValue } from './hash.js';
-import { initTrade, seedPipeline } from './trade/traders.js';
+import { initTrade, seedPipeline, initTraderStocks } from './trade/traders.js';
 import { TARIFF_LAW_IDS } from './trade/tariffs.js';
 import { initBook } from './trade/book.js';
 import { initCards } from './events/cards.js';
@@ -11,6 +11,7 @@ import { initShape as initPeople } from './stages/labour.js';
 import { initShape as initPopShape } from './stages/population.js';
 import { ensureReserves } from './map/reserves.js';
 import { addHeld, addStore } from './market/stocks.js';
+import { initStocks } from './production.js';
 import { initOverseas, OVERSEAS } from './trade/overseas.js';
 import { initHarvest } from './events/harvest.js';
 import { labourParams, P10 } from './labour/params.js';
@@ -111,7 +112,9 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
     levels: levelsOf(capacity), // whole levels built (V3WAY s.5); capacity (float, <= levels) is the size in use; plots have none
     run: 1,            // planned run rate 0..1 this week (production.plan); idle share = 1 - run decays
     cash: 0,           // working cash: revenue in, wages / inputs / upkeep out; settled with owners weekly
-    held: {},          // unsold stock owned by this building, by good id -> qty (part of world.stocks.qty)
+    held: {},          // this building's SHELF: what it made and did not sell, by good id -> qty (part of world.stocks.qty)
+    outAvg: {},        // normal weekly output per good id: 13-week average of the units it added to its shelf
+    inStock: {},       // INPUT stock per good id (about 4 weeks of use; world.stocks.inQty); output is limited by it
     inFill: [],        // last fill share per recipe input slot (used for inputs cleared after the output)
     short: false,      // input factor below 0.95 last week (reason records on change only)
     decayMonth: 0,     // capacity lost to idle decay so far this month (reason at month end, then 0)
@@ -242,6 +245,8 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
       base,                          // local base price (P8 s.8.4): goods basePrice ÷ par0[nation]; never changes
       price,
       lastPrice: Float64Array.from(price),
+      pe: Float64Array.from(price),  // expected price: pe += 0.5 (price - pe) each week; every decision reads it (18 Dec 2026)
+      flowAvg: f64(),                // normal sales: 13-week average of units sold (and wanted, when rationed); traders' price estimate
       supply: f64(), demand: f64(),  // this week's sell and buy orders (quantities)
       fill: f64(),                   // share of buy orders filled this week (0..1)
       band: new Int8Array(cells),    // -1 at the floor, +1 at the ceiling, 0 between (for reasons / badges)
@@ -251,6 +256,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     },
     stocks: {                        // per state x good; qty = sum of buildings' held + store
       qty: f64(), inTransit: f64(),  // inTransit = goods on legs (Phase 2)
+      inQty: f64(),                  // goods in buildings' INPUT stocks (building.inStock); the goods ledger counts them with qty
       store: f64(),                  // state stores owned by the treasury (crown / army stores)
     },
     flows: {                         // this week's totals, zeroed at tick start; spoiled is part of used
@@ -259,7 +265,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     },
     mods: { output: f64().fill(1) }, // per state x good output multiplier (harvest shocks, scenarios)
     services: {                      // per state x service (listServices order); never stored
-      base: sBase, price: Float64Array.from(sBase), lastPrice: Float64Array.from(sBase),
+      base: sBase, price: Float64Array.from(sBase), lastPrice: Float64Array.from(sBase), pe: Float64Array.from(sBase),
       supply: s64(), demand: s64(), sold: s64(), fill: s64(),
       band: new Int8Array(nStates * nServices),
     },
@@ -275,10 +281,12 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
   };
   ensureReserves(world, tables);     // P8: states.reserve / reserve0 on maps with deposit reserves (s.7, s.8.3)
   applyStartGoods(world, tables);    // P8-start s.7: frozen held goods, stores and prices (no-op without start tables)
+  initStocks(world, tables);         // stock market (18 Dec 2026): shelves at normal cover, input stocks of 4 weeks, normal sales
   // Phase 2 (core/trade/CONTRACTS.md s.5): world.trade, world.legs, nations tariff / par / goldNet, flows shippedIn /
   // shippedOut, services.floor. Trade sectors' start cash is moved out of ownersCash (money unchanged).
   initTrade(world, tables);
   applyStartTrade(world, tables);    // P8-start s.7: frozen nations' cash, traders' cash and held goods, overseas
+  initTraderStocks(world, tables);   // stock market: importers' shelves at normal cover of their start routes (18 Dec 2026)
   initBook(world);                   // bilateral trade book (R15; core/trade/book.js)
   initCards(world);                  // event card store world.events (R9; core/events/cards.js)
   initPeople(world, tables);         // P4-labour shape (stub: façade stand-in data; specs/INDEX.md s.2 init order)
@@ -318,6 +326,7 @@ function applyStartGoods(world, tables) {
       const i = s * nG + g;
       world.markets.price[i] = r.price;
       world.markets.lastPrice[i] = r.lastPrice ?? r.price;
+      world.markets.pe[i] = r.price;
       // stage A's last order book (warm-up freeze): week 0 reads last week's market as it was, not an empty one
       for (const k of ['supply', 'demand', 'buyLocal']) if (r[k] != null && world.markets[k]) world.markets[k][i] = r[k];
       for (const k of ['fill', 'hhFill']) if (world.markets[k]) world.markets[k][i] = r[k] ?? 1;   // written only when under 1
@@ -328,6 +337,7 @@ function applyStartGoods(world, tables) {
     if (k === undefined) throw new Error(`createWorld: startMarkets "${r.id}": unknown good or service`);
     world.services.price[s * nK + k] = r.price;
     world.services.lastPrice[s * nK + k] = r.lastPrice ?? r.price;
+    world.services.pe[s * nK + k] = r.price;
     world.services.frozen = 1;       // services.initBases keeps these prices (sets the wage-priced bases only)
   }
 }

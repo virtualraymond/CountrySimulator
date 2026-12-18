@@ -98,12 +98,14 @@ export function statePrices(world, tables, LP, s) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
   const svc = listServices(tables);
   const share = new Float64Array(N.nSlots), Pn = new Float64Array(N.nN), Pb = new Float64Array(N.nN);
-  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : world.services.price[s * nK + it.idx]);
+  // households plan on expected prices (18 Dec 2026: every decision reads pe)
+  const mpe = world.markets.pe ?? world.markets.price, spe = world.services.pe ?? world.services.price;
+  const price = (it) => (it.kind === 'good' ? mpe[s * nG + it.idx] : spe[s * nK + it.idx]);
   // P8-start s.8.4: bases are local (markets.base, services.base = table base ÷ par0); old worlds read the tables
   const mb = world.markets.base;
   const base = (it) => (it.kind === 'good' ? (mb ? mb[s * nG + it.idx] : (tables.goods.rows[it.idx].basePrice ?? 1))
     : (mb ? world.services.base[s * nK + it.idx] : (svc[it.idx].basePrice ?? world.services.base[s * nK + it.idx])));
-  const shopP = X.kShop >= 0 ? world.services.price[s * nK + X.kShop] : 0;
+  const shopP = X.kShop >= 0 ? spe[s * nK + X.kShop] : 0;
   const shopB = X.kShop >= 0 ? base({ kind: 'service', idx: X.kShop }) : 0;
   N.list.forEach((n, i) => {
     let tot = 0;
@@ -344,7 +346,7 @@ export function setBudgets(ctx, opts = {}) {
     const eSv = LP.sv >= 0 ? (() => { const W = workers(world, LP, s, LP.sv); return W > 0 ? Math.min(1, H.employed[o + LP.sv] / W) : 0; })() : 0;
     // plot (P10 s.8.3; owner rule 3 of 16 Dec 2026: subsistence, the output is eaten, never sold)
     let made = 0, Wco = 0, Veats = 0, P = 0;
-    const pStaple = gStaple >= 0 ? world.markets.price[s * nG + gStaple] : 0;
+    const pStaple = gStaple >= 0 ? (world.markets.pe ?? world.markets.price)[s * nG + gStaple] : 0;
     const share = plotShares(world, tables, LP, s, lab.coOwn[s]);
     if (LP.co >= 0) {
       Wco = workers(world, LP, s, LP.co);
@@ -513,13 +515,14 @@ export function setBudgets(ctx, opts = {}) {
 
 /**
  * postBuys(ctx, book, s, g): each group of s with an order for good g: { type HOUSEHOLDS, id: group, qty <= budget
- * left / price, bid: budget left / qty, cls: Proprietors / Gentry ELITE, others HH }. (Phase 1's owners' order at the
+ * left / pe (the EXPECTED price: decisions read pe, 18 Dec 2026), bid: budget left / qty, cls: Proprietors / Gentry ELITE,
+ * others HH }. Households spend a budget: in clearing they buy min(qty, qty x bid / p) at the clearing price p. (Phase 1's owners' order at the
  * capital is gone: the owners' pool spends through its Proprietor and Gentry groups, s.7.)
  */
 export function postBuys(ctx, book, s, g) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, nG = world.dims.nGoods, sc = hh(ctx);
-  const price = world.markets.price[s * nG + g];
+  const price = world.markets.pe[s * nG + g];
   if (!(price > 0)) return;
   for (let p = 0; p < nP; p++) {
     const G = s * nP + p, want = sc.qG[G * nG + g];
@@ -539,7 +542,7 @@ export function postServiceBuys(ctx, book, s, k) {
   const LP = labourParams(tables), nP = LP.nP, nG = world.dims.nGoods, X = lookups(tables, LP), sc = hh(ctx);
   sc.services = true;
   if (k === X.kDom) return;
-  const price = world.services.price[s * X.nK + k];
+  const price = world.services.pe[s * X.nK + k];
   if (!(price > 0)) return;
   for (let p = 0; p < nP; p++) {
     const G = s * nP + p;

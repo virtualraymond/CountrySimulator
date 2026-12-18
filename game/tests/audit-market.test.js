@@ -6,14 +6,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goodShortage } from '../core/market/shortage.js';
-import { PRICE, targetPrice, nextPrice, Book, clearBook } from '../core/market/clearing.js';
-import { offerQty, offerShare } from '../core/market/stocks.js';
+import { Book, clearUniform, shelfPrice, coverOf, etaOf, SERVICE_COVER } from '../core/market/clearing.js';
+import * as stocks from '../core/market/stocks.js';
 import { allocate, CLS, PLAN_DEFAULT } from '../core/market/rationing.js';
 import { ECON, createWorld, at } from '../core/state.js';
 import { HOLDER } from '../core/money.js';
 import * as production from '../core/production.js';
 import * as traders from '../core/trade/traders.js';
-import { targetFlow, stepFlow, marketSlope, TRADE } from '../core/trade/traders.js';
+import { targetFlow, stepFlow, TRADE } from '../core/trade/traders.js';
 import { depthFactor, askFactor, purseFactor, OVERSEAS } from '../core/trade/overseas.js';
 import * as overseas from '../core/trade/overseas.js';
 import * as legs from '../core/trade/legs.js';
@@ -24,52 +24,111 @@ import { FREIGHT_FLOOR } from '../core/services.js';
 function lcg(seed) { let x = seed >>> 0; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; }
 const range = (a) => [Math.min(...a), Math.max(...a)];
 
-// ---------- 1. State price rule (clearing.targetPrice / nextPrice) ----------
+// ---------- 1. State market clearing (clearing.clearUniform: one price per state x good, 18 Dec 2026) ----------
 
-test('price rule: for ANY buy/sell sequence the price stays inside [floor, ceiling] x base', () => {
-  const rnd = lcg(1), base = 10;
-  for (const floor of [PRICE.FLOOR, 0.7]) {
-    let p = base;
-    for (let t = 0; t < 5000; t++) {
-      const kind = rnd();
-      const buy = kind < 0.1 ? 0 : rnd() * 1e4, sell = kind > 0.9 ? 0 : rnd() * 1e4;
-      p = nextPrice(p, targetPrice(base, buy, sell, floor, PRICE.CEIL, p), base, floor, PRICE.CEIL);
-      assert.ok(p >= base * floor - 1e-12 && p <= base * PRICE.CEIL + 1e-12 && Number.isFinite(p), `week ${t}: ${p}`);
+/** a seller's shelf of h units, normal output F a week, at the local base: the row clearUniform reads */
+const shelfSeller = (book, id, h, F, a = 0) => book.addSellAt(HOLDER.BUILDING, id, h, -1, F, a);
+const COVER_C = 6, ETA_C = 4;
+const clearOnce = (book, base = 10, extra = {}) => {
+  const ctx = { world: { states: { nation: [0] }, markets: { price: [base] }, dims: { nGoods: 1 } }, tables: {}, reason() {}, ...extra };
+  return clearUniform(ctx, book, { base, cover: COVER_C, eta: ETA_C });
+};
+
+test('clearing: one price; cheapest units first (a fuller shelf sells more); every unit changes hands at p*', () => {
+  const book = new Book();
+  book.reset(0, 0, false);
+  shelfSeller(book, 0, 600, 100);        // a shelf of 6 weeks of normal output: asks the normal price (10) for its next unit
+  shelfSeller(book, 1, 1200, 100);       // a fatter shelf (12 weeks): asks less
+  book.addBuyAt(HOLDER.TREASURY, 0, 900, 1e9, CLS.STORE, -1, -1, -1);
+  const p = clearOnce(book);
+  assert.ok(book.sGot[1] > book.sGot[0], `fuller shelf sells more: ${book.sGot[0]} vs ${book.sGot[1]}`);
+  assert.ok(Math.abs(book.sGot[0] + book.sGot[1] - 900) < 1e-6 && Math.abs(book.bGot[0] - 900) < 1e-6);
+  assert.ok(p > 0 && Number.isFinite(p) && book.pStar === p);
+  // both sellers end the week asking about p* for their next unit (the law of one price)
+  const ask = (h) => 10 * Math.pow(h / (100 * COVER_C), -1 / ETA_C);
+  assert.ok(Math.abs(ask(600 - book.sGot[0]) - p) < 1e-6 * p && Math.abs(ask(1200 - book.sGot[1]) - p) < 1e-6 * p);
+});
+
+test('clearing: no floor or ceiling; shortage = every shelf empty, rationed by law; unsold stays on the shelf', () => {
+  const book = new Book(), law = rationCtx(ECON.MARKET);
+  const ctx = { ...law, world: { ...law.world, markets: { price: [10] }, dims: { nGoods: 1 } } };
+  book.reset(0, 0, false);
+  shelfSeller(book, 0, 50, 100);
+  book.addBuyAt(HOLDER.BUILDING, 0, 80, 30, CLS.BUILDING, -1, 0, 0);   // bids 30, above the top ask (21)
+  book.addBuyAt(HOLDER.BUILDING, 1, 80, 90, CLS.BUILDING, -1, 0, 0);  // bids 90
+  clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C });
+  assert.ok(book.rationed > 0, 'wanted more than every shelf holds');
+  assert.equal(book.shelfLeft, 0); assert.equal(book.sGot[0], 50);
+  assert.equal(book.bGot[0] + book.bGot[1], 50);
+  assert.ok(book.bGot[1] > book.bGot[0], 'Market law: the higher bid is served first');
+  assert.equal(ctx.reasons.length, 1);
+  // buyers who want less than the shelf: the rest is unsold and stays
+  book.reset(0, 0, false);
+  shelfSeller(book, 0, 600, 100);
+  book.addBuyAt(HOLDER.TREASURY, 0, 10, 1e9, CLS.STORE, -1, -1, -1);
+  clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C });
+  assert.equal(book.rationed, 0); assert.ok(Math.abs(book.sGot[0] - 10) < 1e-9 && Math.abs(book.shelfLeft - 590) < 1e-9);
+  // no sellers, no buyers: the price is left as it was
+  book.reset(0, 0, false);
+  assert.equal(clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C }), 10);
+});
+
+test('clearing: a buyer buys only at or under its bid; households spend a budget (buy less as the price rises)', () => {
+  const book = new Book();
+  book.reset(0, 0, false);
+  shelfSeller(book, 0, 600, 100);
+  book.addBuyAt(HOLDER.BUILDING, 0, 200, 1, CLS.BUILDING, -1, 0, 0);       // bids 1: far under any ask on this shelf
+  clearOnce(book);
+  assert.equal(book.bGot[0], 0); assert.equal(book.sGot[0], 0);
+  // a household with a budget of 1000 for up to 500 units: buys more at a lower price
+  const bought = (shelf) => {
+    book.reset(0, 0, false);
+    shelfSeller(book, 0, shelf, 100);
+    book.addBuyAt(HOLDER.HOUSEHOLDS, 0, 500, 1000 / 500, CLS.HH, -1, -1, -1);   // bid = budget / qty = 2
+    const p = clearOnce(book);
+    return { p, q: book.bGot[0] };
+  };
+  const a = bought(5000), b = bought(2000);
+  assert.ok(a.p < b.p && a.q > b.q, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
+  assert.ok(Math.abs(a.p * a.q - 1000) < 1e-3 || a.q === 500, 'it spends the budget (or buys its whole order)');
+});
+
+test('clearing: for ANY books the sold goods balance, stay within orders and shelves, and p* is finite and positive', () => {
+  const rnd = lcg(1), book = new Book();
+  for (let k = 0; k < 400; k++) {
+    book.reset(0, 0, false);
+    const nb = Math.floor(rnd() * 6), ns = Math.floor(rnd() * 4);
+    for (let i = 0; i < nb; i++) {
+      const hh = rnd() < 0.4;
+      book.addBuyAt(hh ? HOLDER.HOUSEHOLDS : HOLDER.BUILDING, i, rnd() * 100, rnd() * 30, hh ? CLS.HH : CLS.BUILDING, -1, -1, -1);
     }
+    for (let j = 0; j < ns; j++) shelfSeller(book, j, rnd() * 1000, rnd() < 0.2 ? 0 : rnd() * 200);
+    const law = rationCtx(ECON.MARKET);
+    const p = clearUniform({ ...law, world: { ...law.world, markets: { price: [10] }, dims: { nGoods: 1 } } }, book, { base: 10, cover: COVER_C, eta: ETA_C });
+    assert.ok(p > 0 && Number.isFinite(p), `p ${p}`);
+    let b = 0, s = 0;
+    for (let i = 0; i < book.nBuy; i++) { assert.ok(book.bGot[i] >= -1e-12 && book.bGot[i] <= book.bQty[i] * (1 + 1e-9) + 1e-12); b += book.bGot[i]; }
+    for (let j = 0; j < book.nSell; j++) { assert.ok(book.sGot[j] >= -1e-12 && book.sGot[j] <= book.sQty[j] * (1 + 1e-9) + 1e-12); s += book.sGot[j]; }
+    assert.ok(Math.abs(b - s) <= 1e-8 * Math.max(1, b), `bought ${b} sold ${s}`);
   }
 });
 
-test('input shortages use the exact local ceiling, independent of political rationing flags', () => {
-  const world = { dims: { nGoods: 1 }, markets: { base:[10,2], price:[17.49,3.5], band:[1,1] } };
+test('shortage = the market was rationed (band 1), not a price level', () => {
+  const world = { dims: { nGoods: 1 }, markets: { base: [10, 2], price: [17.49, 3.5], band: [0, 1] } };
   assert.equal(goodShortage(world, {}, 0, 0), false);
   assert.equal(goodShortage(world, {}, 1, 0), true);
-  world.markets.price[1] = 2;
+  world.markets.band[1] = 0; world.markets.price[1] = 100;
   assert.equal(goodShortage(world, {}, 1, 0), false);
 });
 
-test('direct price rule: local orders determine the next quote without interpolation or snapping', () => {
-  for (const [buy, sell, expected] of [[120,100,1.15],[100,120,.85],[199,100,1.7425],[200,100,1.75],[100,200,.25],[0,100,.25],[100,0,1.75]]) {
-    const price = nextPrice(12, targetPrice(10, buy, sell), 10);
-    assert.ok(Math.abs(price - 10 * expected) < 1e-10);
-  }
+test('shelf price: the ask rises as the shelf runs down, a x (shelf / (F c))^(-1/eta), clamped to 0.05..20 of normal cover', () => {
+  assert.ok(Math.abs(shelfPrice(10, 4, 600, 100, 6) - 10) < 1e-9);                // a normal shelf asks the normal price
+  assert.ok(Math.abs(shelfPrice(10, 4, 300, 100, 6) - 10 * Math.pow(0.5, -0.25)) < 1e-9);
+  assert.ok(shelfPrice(10, 4, 0, 100, 6) > shelfPrice(10, 4, 100, 100, 6));
+  assert.ok(Math.abs(shelfPrice(10, 4, 0, 100, 6) - 10 * Math.pow(0.05, -0.25)) < 1e-9);   // an empty shelf: the top ask
+  assert.ok(Math.abs(shelfPrice(10, 4, 1e9, 100, 6) - 10 * Math.pow(20, -0.25)) < 1e-9);
 });
 
-test('clearBook below the ceiling: sum got (buyers) = sum got (sellers) = min(buy, sell), each within its order', () => {
-  const rnd = lcg(2), book = new Book();
-  const ctx = { world: { states: { nation: [0] } } };
-  for (let k = 0; k < 300; k++) {
-    book.reset(0, 0, false);
-    const nb = 1 + Math.floor(rnd() * 6), ns = 1 + Math.floor(rnd() * 4);
-    for (let i = 0; i < nb; i++) book.addBuyAt(HOLDER.HOUSEHOLDS, i, rnd() * 100, 1, CLS.HH, -1, -1, -1);
-    for (let j = 0; j < ns; j++) book.addSellAt(HOLDER.BUILDING, j, rnd() * 100, -1);
-    clearBook(ctx, book, { price: 10, base: 10 });   // below the ceiling: no rationing
-    let b = 0, s = 0;
-    for (let i = 0; i < book.nBuy; i++) { assert.ok(book.bGot[i] >= 0 && book.bGot[i] <= book.bQty[i] * (1 + 1e-12)); b += book.bGot[i]; }
-    for (let j = 0; j < book.nSell; j++) { assert.ok(book.sGot[j] >= 0 && book.sGot[j] <= book.sQty[j] * (1 + 1e-12)); s += book.sGot[j]; }
-    const m = Math.min(book.buyTotal, book.sellTotal);
-    assert.ok(Math.abs(b - m) <= 1e-9 * Math.max(1, m) && Math.abs(s - m) <= 1e-9 * Math.max(1, m));
-  }
-});
 
 // ---------- 2. Rationing at the ceiling (rationing.allocate) ----------
 
@@ -131,164 +190,125 @@ test('rationing order: Traditional stores > elite > rest; Market highest bid fir
   assert.equal(book.bGot[2], 40);
 });
 
-// ---------- 3. Oversupply: the reference rule (owner answer of 16 Dec 2026; replaces the glut rule and answer F) ----------
-// Every building plans run 1 and offers all it makes (plus the offer-back share of older held stock); what it offered and
-// did not sell is lost the same week (production.loseUnsold); the price falls with the over-capacity instead.
+// ---------- 3. Unsold goods stay on the shelf (18 Dec 2026; replaces the 16 Dec reference rule that destroyed them) ----------
+// A building keeps what it made and did not sell; its ask falls as the shelf fills; goods are only lost to spoilage.
 
-/** One building, fixed inelastic demand D below its full output F: run 1, offer-back, unsold lost, price rule. */
-function refWorld(frac, weeks = 400, H0 = 0) {
+/** One building with a normal output F = 100 a week and a fixed demand D that does not react to price. */
+function shelfWorld(frac, weeks = 60, H0 = 600) {
   const F = 100, D = frac * F, base = 10;
-  let H = H0, p = base, made = 0, sold = 0, lost = 0;
+  let H = H0, made = 0, sold = 0, p = base;
   const rows = [];
+  const book = new Book(), law = rationCtx(ECON.MARKET), ctx = { ...law, world: { ...law.world, markets: { price: [base] }, dims: { nGoods: 1 } } };
   for (let t = 0; t < weeks; t++) {
-    const run = 1, mk = run * F;                                      // production.plan: run 1 (no glut cut)
-    const offer = offerQty(H, mk, p / base), got = Math.min(offer, D);
-    const gone = Math.min(offer - got, H + mk - got);                 // production.loseUnsold
-    H = H + mk - got - gone;
-    made += mk; sold += got; lost += gone;
-    p = nextPrice(p, targetPrice(base, D, offer, PRICE.FLOOR, PRICE.CEIL, p), base);
-    rows.push({ run, H, p: p / base, offer });
+    H += F; made += F;                                                     // this week's output goes onto the shelf
+    book.reset(0, 0, false);
+    book.addSellAt(HOLDER.BUILDING, 0, H, -1, F, 0);
+    book.addBuyAt(HOLDER.TREASURY, 0, D, 1e9, CLS.STORE, -1, -1, -1);
+    p = clearUniform(ctx, book, { base, cover: COVER_C, eta: ETA_C });
+    H -= book.sGot[0]; sold += book.sGot[0];
+    rows.push({ H, p });
   }
-  return { rows, D, F, made, sold, lost, H, H0 };
+  return { rows, made, sold, H, H0 };
 }
 
-test('reference oversupply rule: run 1, held stock -> 0, price settles at the target of demand vs full output; goods conserved', () => {
-  for (const frac of [0.3, 0.6, 0.95, 1.2]) {
-    const r = refWorld(frac, 400, 50), end = r.rows.at(-1);
-    assert.ok(r.rows.every((x) => x.run === 1 && x.H >= -1e-9));
-    assert.ok(end.H < 1e-6, `held ${end.H}`);
-    const want = targetPrice(10, r.D, r.F, PRICE.FLOOR, PRICE.CEIL, 10 * end.p) / 10;
-    assert.ok(Math.abs(end.p - want) < 1e-9, `p ${end.p} vs ${want}`);
-    assert.ok(Math.abs(r.H0 + r.made - r.sold - r.lost - r.H) < 1e-9 * r.made, 'made = sold + lost + held change');
+test('unsold goods stay held: made = sold + the change of the shelf (nothing is lost), the shelf fills while demand is under output', () => {
+  assert.equal(production.loseUnsold, undefined);                          // the lost-goods rule is gone
+  assert.equal(stocks.offerShare, undefined);                              // so is the offer-back share
+  for (const frac of [0.3, 0.6, 0.95]) {
+    const r = shelfWorld(frac);
+    assert.ok(Math.abs(r.H0 + r.made - r.sold - r.H) < 1e-6 * r.made, 'goods conserved');
+    assert.ok(r.rows.every((x, k) => k === 0 || x.H >= r.rows[k - 1].H - 1e-9), `shelf grows: ${frac}`);
   }
 });
 
-test('reference oversupply rule: the settled price is graded by the over-capacity (more spare capacity, lower price)', () => {
-  const ps = [0.4, 0.6, 0.8, 0.9, 0.95, 1].map((f) => refWorld(f).rows.at(-1).p);
+test('the price falls as the shelf fills (more spare output, lower price) and rises when the shelf runs down', () => {
+  const ps = [0.4, 0.6, 0.8, 0.95].map((f) => shelfWorld(f).rows.at(-1).p);
   for (let k = 1; k < ps.length; k++) assert.ok(ps[k] > ps[k - 1], `p ${ps.join(', ')}`);
-  assert.ok(Math.abs(ps.at(-1) - 1) < 1e-9);                         // demand = full output: base
-  assert.ok(Math.abs(ps[0] - PRICE.FLOOR) < 1e-9);                    // 60% spare: at the floor
+  const short = shelfWorld(1.4, 30, 600);                                  // demand over output: the shelf runs down, the price climbs
+  assert.ok(short.rows.at(-1).H < 600 && short.rows.at(-1).p > short.rows[0].p);
 });
 
-test('no stockpiles (Raymond, 17 Dec 2026 evening; the keep-in-stock rule of that morning is withdrawn): every building loses what it offered and did not sell', () => {
-  const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
-  const run = (plot) => {
-    world.buildings.push({ id: plot ? 'a0:plot' : 'a0:farm', type: 'farm', state: 0, held: { grain: 30 }, acct: {}, ...(plot ? { plot: true } : {}) });
-    world.stocks.qty[at(world, 0, GRAIN)] += 30;
-    const book = new Book(); book.reset(0, GRAIN, false);
-    book.addSellAt(HOLDER.BUILDING, world.buildings.length - 1, 25, 0);
-    book.sGot[0] = 10;                                                 // it sold 10 of 25 offered
-    production.loseUnsold(ctx, book);
-    return world.buildings.at(-1);
-  };
-  const i = at(world, 0, GRAIN);
-  const firm = run(false);
-  assert.equal(firm.held.grain, 15); assert.equal(firm.acct.unsold, 15); assert.equal(world.flows.spoiled[i], 15);
-  const plot = run(true);
-  assert.equal(plot.held.grain, 15); assert.equal(plot.acct.unsold, 15); assert.equal(world.flows.spoiled[i], 30);
-});
+// ---------- 4. Services under the stock rule: this week's capacity is the shelf, normal cover 0.5 weeks ----------
 
-// ---------- 4. Services under the reference rule (replaces the service glut rule, answer F, and finding S2) ----------
-
-/** Carriers at run 1 offer full output each week; demand with +-noise; nothing is stored. */
-function svcWorld(noise, weeks = 400) {
-  const full = 100, base = 1, floor = FREIGHT_FLOOR, rnd = lcg(11);
-  let p = base;
+/** Carriers with capacity 100 a week, demand with +-noise; the freight floor is the lowest price. */
+function svcWorld(noise, weeks = 200) {
+  const full = 100, base = 1, floor = FREIGHT_FLOOR, rnd = lcg(11), book = new Book();
+  const law = rationCtx(ECON.MARKET), ctx = { ...law, world: { ...law.world, markets: { price: [base] }, dims: { nGoods: 1 } } };
   const rows = [];
   for (let t = 0; t < weeks; t++) {
     const D = 60 * (1 + noise * (2 * rnd() - 1));
-    const run = 1, off = run * full;
-    p = nextPrice(p, targetPrice(base, D, off, floor, PRICE.CEIL, p), base, floor);
-    rows.push({ run, p, D });
+    book.reset(0, 0, true);
+    book.addSellAt(HOLDER.BUILDING, 0, full, -1, full, 0);                 // the shelf is this week's capacity
+    book.addBuyAt(HOLDER.HOUSEHOLDS, 0, D, 1e9, CLS.HH, -1, -1, -1);
+    const p = clearUniform(ctx, book, { base, floor: floor * base, cover: SERVICE_COVER, eta: ETA_C });
+    rows.push({ p, D, sold: book.bGot[0] });
   }
   return rows;
 }
 
-test('services (reference rule): run 1 and a bounded, finite price whatever the demand', () => {
-  const rows = svcWorld(0);
-  assert.ok(rows.every((r) => r.run === 1 && Number.isFinite(r.p) && r.p >= FREIGHT_FLOOR - 1e-12 && r.p <= PRICE.CEIL));
+test('services: a bounded, finite price whatever the demand, never under the carrier running cost (the floor)', () => {
+  for (const noise of [0, 0.5]) {
+    const rows = svcWorld(noise);
+    assert.ok(rows.every((r) => Number.isFinite(r.p) && r.p >= FREIGHT_FLOOR - 1e-12 && r.sold <= r.D + 1e-9));
+  }
 });
 
-test('services (reference rule, was FINDING S2): with +-5% demand noise the price holds near the over-capacity target', () => {
-  const rows = svcWorld(0.05).slice(200);
+test('services: spare capacity asks under the normal price, full use asks over it; with +-5% demand noise the price holds', () => {
+  const rows = svcWorld(0.05).slice(100);
   const [lo, hi] = range(rows.map((r) => r.p));
-  const want = targetPrice(1, 60, 100, FREIGHT_FLOOR, PRICE.CEIL, 1);
   assert.ok(hi - lo <= 0.05, `price ${lo}..${hi}`);
-  assert.ok(lo <= want + 0.03 && hi >= want - 0.03, `price ${lo}..${hi} around ${want}`);
-  assert.equal(production.svcRun, undefined);                          // the service glut rule is gone
+  const spare = svcWorld(0).at(-1).p, over = (() => { const b = new Book(); b.reset(0, 0, true); b.addSellAt(HOLDER.BUILDING, 0, 100, -1, 100, 0);
+    b.addBuyAt(HOLDER.HOUSEHOLDS, 0, 100, 1e9, CLS.HH, -1, -1, -1);
+    const law = rationCtx(ECON.MARKET);
+    return clearUniform({ ...law, world: { ...law.world, markets: { price: [1] }, dims: { nGoods: 1 } } }, b, { base: 1, floor: 0.7, cover: SERVICE_COVER, eta: ETA_C }); })();
+  assert.ok(spare < 1.1 && over > 1, `spare ${spare}, full ${over}`);
+  assert.equal(production.svcRun, undefined);
 });
 
-// ---------- 5. Trader flow rule (targetFlow / stepFlow / marketSlope) between two state markets ----------
 
-/**
- * Two state markets with fixed local supply and demand (dst short, src long), one route, freight 1 a unit, transit L
- * weeks. Each week, as traders.runFreight: arrive (landed = the flow of L weeks ago, route.arrived), then planFlows:
- * margin = p_dst - (1.03 p_src + freight); target = the flow F that closes the margin on both ends' price rules
- * (traders.planTarget / solveFlow: destination supply moved from what landed to F, source orders from the flow to F;
- * market audit T1 and T2 of 16 Dec 2026); losing = p_dst < p_src + freight; flow = stepFlow(...). The order clears in
- * the source book the same week; the landed goods are sold in the destination book.
- */
-function twoMarkets(L, weeks = 300) {
-  const base = 10, F = 1, Sd = 100, Dd = 200, Ss = 300, Ds = 100;
-  let pd = base, ps = base, flow = 0, age = 0;
-  let lastD = [Dd, Sd], lastS = [Ds, Ss];
-  const pipe = new Array(L).fill(0), rows = [];
-  for (let t = 0; t < weeks; t++) {
-    const landed = pipe.shift();                                      // traders.arrive: route.arrived
-    const margin = pd - (ps * (1 + TRADE.MIN_MARGIN) + F);
-    const [bd, sd] = lastD, [bs, ss] = lastS, T = (b, x) => targetPrice(base, b, x, PRICE.FLOOR, PRICE.CEIL);
-    const drop = (F) => T(bd, sd) - T(bd, Math.max(0, sd - landed + F));
-    const rise = (F) => T(Math.max(0, bs - flow + F), ss) - T(bs, ss);
-    const target = traders.solveFlow((F) => margin - drop(F) - (1 + TRADE.MIN_MARGIN) * rise(F), landed);
-    flow = stepFlow(flow, target, { isNew: age === 0 && margin > 0, losing: pd < ps + F });
-    age++;
-    ps = nextPrice(ps, targetPrice(base, Ds + flow, Ss, PRICE.FLOOR, PRICE.CEIL, ps), base); lastS = [Ds + flow, Ss];
-    pipe.push(flow);
-    pd = nextPrice(pd, targetPrice(base, Dd, Sd + landed, PRICE.FLOOR, PRICE.CEIL, pd), base); lastD = [Dd, Sd + landed];
-    rows.push({ flow, pd, ps });
-  }
-  return rows;
-}
-/** Equilibrium flow of twoMarkets: p_dst(f) = 1.03 p_src(f) + 1 at the static targets. */
-function twoMarketsEq() {
-  let lo = 0, hi = 200;
-  for (let i = 0; i < 200; i++) {
-    const f = (lo + hi) / 2;
-    if (targetPrice(10, 200, 100 + f) - (1.03 * targetPrice(10, 100 + f, 300) + 1) > 0) lo = f; else hi = f;
-  }
-  return lo;
+// ---------- 5. Trader flow rule between two state markets (the stock-market transfer, posted.js routeFlows) ----------
+
+/** setShelf(world, tables, s, shelf, F): a state market with `shelf` units held by traders and normal sales F a week, its expected price at the shelf's ask. */
+function setShelf(world, tables, s, shelf, F) {
+  const i = at(world, s, GRAIN), m = world.markets;
+  world.trade.held[(0 * world.dims.nStates + s) * world.dims.nGoods + GRAIN] = 0;
+  traders.addTraderHeld(world, 0, s, GRAIN, shelf);
+  m.flowAvg[i] = F;
+  m.pe[i] = m.price[i] = shelfPrice(m.base[i], etaOf(tables, GRAIN), shelf, F, coverOf(tables, GRAIN));
+  return m.pe[i];
 }
 
-test('trader flow: with 1 week transit the flow settles at the equilibrium (dst price = landed cost), flows >= 0', () => {
-  const rows = twoMarkets(1), eq = twoMarketsEq();
-  assert.ok(Math.abs(rows.at(-1).flow - eq) < 0.01 * eq, `flow ${rows.at(-1).flow} eq ${eq}`);
-  assert.ok(rows.every((r) => r.flow >= 0));
+test('trader flow: the planned flow moves the shelves by the transfer D that closes the gap between the two ends (flow = avg + D/8)', () => {
+  const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
+  world.week = 5;
+  const r = routeA0A2({ flow: 0, age: 3 });
+  r.shipped = 0;
+  world.trade.routes.push(r);
+  const cov = coverOf(tables, GRAIN), eta = etaOf(tables, GRAIN), F = 100;
+  setShelf(world, tables, 0, 1400, F);                     // the source is long (shelf 14 weeks of sales: cheap)
+  setShelf(world, tables, 2, 150, F);                      // the destination is short (shelf 1.5 weeks: dear)
+  traders.planFlows(ctx);
+  assert.ok(r.margin > 0 && r.target > 0, `a rise: ${r.target}`);
+  const D = 8 * (r.target - r.avg);
+  const a = world.markets.base[at(world, 0, GRAIN)];
+  const drop = shelfPrice(a, eta, 150, F, cov) - shelfPrice(a, eta, 150 + D, F, cov);
+  const rise = shelfPrice(a, eta, 1400 - D, F, cov) - shelfPrice(a, eta, 1400, F, cov);
+  assert.ok(Math.abs(r.margin - drop - r.conv * rise) < 1e-6 * r.margin, `gap left ${r.margin - drop - r.conv * rise} of ${r.margin}`);
 });
 
-// FIXED (market audit T1, 16 Dec 2026): the target is built on what the route landed this week (route.arrived)
-test('trader flow: with 2-8 weeks transit the flow still settles (no lasting cycle) and overshoots by under 25%',
-  () => {
-    const eq = twoMarketsEq();
-    for (const L of [2, 4, 8]) {
-      const rows = twoMarkets(L);
-      const [lo, hi] = range(rows.slice(-50).map((r) => r.flow));
-      assert.ok(hi - lo < 0.01 * eq, `L=${L}: last 50 weeks ${lo}..${hi}`);
-      assert.ok(Math.max(...rows.map((r) => r.flow)) <= 1.25 * eq, `L=${L}: overshoot`);
-    }
-  });
+test('trader flow: a destination dearer than its landed cost pulls goods, one cheaper sends them back to 0; flows are never negative', () => {
+  const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
+  world.week = 5;
+  const r = routeA0A2({ flow: 30 });
+  r.shipped = 30;
+  world.trade.routes.push(r);
+  setShelf(world, tables, 0, 600, 100); setShelf(world, tables, 2, 1500, 100);     // the destination is the glutted one
+  for (let t = 0; t < 6; t++) { traders.planFlows(ctx); r.shipped = r.flow; }
+  assert.ok(r.margin < 0 && r.flow < 30 && r.flow >= 0, `flow ${r.flow}`);
+  for (let t = 0; t < 60; t++) { traders.planFlows(ctx); r.shipped = r.flow; }
+  assert.equal(r.flow, 0);
+});
 
-// FIXED (market audit T2, 16 Dec 2026): marketSlope(base, buy, sell, toBuy) is the derivative on the side the route adds to
-test('trader flow: marketSlope equals the slope of the price rule\'s target at the route ends',
-  () => {
-    const base = 10, e = 1e-4;
-    for (const [buy, sell] of [[200, 100], [100, 300], [150, 150], [120, 80], [80, 120]]) {
-      const T = (b, x) => targetPrice(base, b, x, -Infinity, Infinity);      // the rule's target without the band
-      const dSell = (T(buy, sell) - T(buy, sell + e)) / e;            // more landed goods
-      assert.ok(Math.abs(dSell - marketSlope(base, buy, sell)) < 1e-3 * dSell, `buy ${buy} sell ${sell}: ${dSell} vs ${marketSlope(base, buy, sell)}`);
-      const dBuy = (T(buy + e, sell) - T(buy, sell)) / e;             // more orders at the source
-      assert.ok(Math.abs(dBuy - marketSlope(base, buy, sell, true)) < 1e-3 * dBuy, `buy ${buy} sell ${sell}: ${dBuy} vs ${marketSlope(base, buy, sell, true)}`);
-    }
-  });
 
 // ---------- 6. Freight carry (traders.nextCarry) on a full leg ----------
 
@@ -419,70 +439,63 @@ test('guaranteed supply: a state short by 100 a week is served up to its full or
       world.markets.demand[dst] = 200;                               // local supply 100 + what the route landed
       world.markets.fill[dst] = Math.min(1, (100 + landed) / 200);
       r.arrived = landed;                                            // traders.arrive (1-week transit)
+      r.shipped = landed;                                            // traders.dispatch: what the route really sent
       traders.planFlows(ctx);
       landed = r.flow;
     }
     assert.ok(Math.abs(r.flow - 100) < 2, `guaranteed flow ${r.flow}`);
   });
 
-// FIXED (market audit T6, 16 Dec 2026): endSlope reads markets.base (and T2: the side the route adds to)
+// FIXED (market audit T6, 16 Dec 2026): the local base (markets.base) anchors every ask, not the gold base
 test('target flow uses the LOCAL base price (markets.base, P8 s.8.4) in a nation with par0 0.5',
   () => {
     const tables = makeTables(0.5), world = createWorld(tables), ctx = ctxOf(tables, world);
     world.week = 5;
-    const r = routeA0A2();
+    const r = routeA0A2({ flow: 0, age: 3 });
+    r.shipped = 0;
     world.trade.routes.push(r);
-    const src = at(world, 0, GRAIN), dst = at(world, 2, GRAIN), m = world.markets;
-    assert.equal(m.base[dst], 20);                                   // 10 / par0 0.5
-    m.price[src] = 16; m.price[dst] = 30;
-    m.demand[src] = 100; m.supply[src] = 300; m.demand[dst] = 200; m.supply[dst] = 100;
+    const dst = at(world, 2, GRAIN);
+    assert.equal(world.markets.base[dst], 20);                       // 10 / par0 0.5
+    setShelf(world, tables, 0, 1400, 100); setShelf(world, tables, 2, 150, 100);
     traders.planFlows(ctx);
-    // the target closes the margin on both ends' price rules at the LOCAL base 20 (traders.planTarget; base = flow 10)
-    const gapAt = (bp, F) => {
-      const T = (b, x) => targetPrice(bp, b, x, PRICE.FLOOR, PRICE.CEIL);
-      return r.margin - (T(200, 100) - T(200, 100 - 10 + F)) - (1 + TRADE.MIN_MARGIN) * (T(100 - 10 + F, 300) - T(100, 300));
-    };
-    assert.ok(r.margin > 0 && r.target > 10);
-    assert.ok(Math.abs(gapAt(20, r.target)) < 1e-6 * r.margin, `target ${r.target}, margin ${r.margin}`);
-    assert.ok(Math.abs(gapAt(10, r.target)) > 0.01 * r.margin, 'the gold base would give another target');
+    const cov = coverOf(tables, GRAIN), eta = etaOf(tables, GRAIN), D = 8 * (r.target - r.avg);
+    const gapAt = (bp) => r.margin - (shelfPrice(bp, eta, 150, 100, cov) - shelfPrice(bp, eta, 150 + D, 100, cov))
+      - r.conv * (shelfPrice(bp, eta, 1400 - D, 100, cov) - shelfPrice(bp, eta, 1400, 100, cov));
+    assert.ok(r.margin > 0 && r.target > 0);
+    assert.ok(Math.abs(gapAt(20)) < 1e-6 * r.margin, `target ${r.target}, margin ${r.margin}`);
+    assert.ok(Math.abs(gapAt(10)) > 0.01 * r.margin, 'the gold base would give another target');
   });
 
-// FIXED (price swing, 18 Dec 2026): every kept route into one market planned to close the whole gap alone, so n routes
-// shipped n times it (Mirith coal: 108 a week planned into a ~25 a week market, floor-ceiling cycles). Routes now count
-// each other: three routes on the same ends together plan the change one route would.
-test('three routes into one market together plan the change one route would plan alone', () => {
-  const plan = (n) => {
+// FIXED (price swing, 18 Dec 2026): goods already on the way count in the destination's shelf, so a route with a big
+// pipeline plans a smaller rise than one with none (and the routes into one market count each other's pipeline).
+test('the shelf plan counts goods already in the pipe: a lot on the way cuts the planned flow', () => {
+  const plan = (lot) => {
     const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
     world.week = 5;
-    const rs = Array.from({ length: n }, (_, k) => routeA0A2({ key: `na:a0>a2:grain#${k}` }));
-    world.trade.routes.push(...rs);
-    const src = at(world, 0, GRAIN), dst = at(world, 2, GRAIN), m = world.markets;
-    m.price[src] = 8; m.price[dst] = 15;
-    m.demand[src] = 100; m.supply[src] = 300; m.demand[dst] = 200; m.supply[dst] = 100;
+    const r = routeA0A2({ flow: 0, age: 3 });
+    r.shipped = 0;
+    world.trade.routes.push(r);
+    setShelf(world, tables, 0, 1400, 100); setShelf(world, tables, 2, 150, 100);
+    if (lot) world.trade.lots.push({ route: r.key, dst: 2, qty: lot, age: 0, arrive: 99 });
     traders.planFlows(ctx);
-    return rs.reduce((t, r) => t + (r.target - 10), 0);
+    return r.target;
   };
-  const one = plan(1), three = plan(3);
-  assert.ok(one > 5, `one route plans a rise: ${one}`);
-  assert.ok(Math.abs(three - one) < 1e-6 * one, `three routes together ${three}, one alone ${one}`);
+  const none = plan(0), some = plan(60), lots = plan(400);
+  assert.ok(none > some && some > lots && lots >= 0, `${none} ${some} ${lots}`);
 });
 
-// Found while fixing T1 / T2 (16 Dec 2026): a slope at the current point cannot see through the price band (at the
-// ceiling the rule's slope on the short side is huge, the clamped one 0), so a new route into a market with no supply
-// planned ~0 and never started (p2_no_cash, p2_embargo). planTarget solves on the clamped rule instead.
-test('target flow sees through the ceiling: a route into a market at its ceiling plans enough to bring the price down', () => {
+// At a destination that has run dry the ask is at its top (20^... : the clamp), but a transfer still plans a finite flow
+test('target flow into an empty shelf: the plan is finite and bounded by what the source can spare', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   world.week = 5;
   const r = routeA0A2({ flow: 0, age: 3 });
   world.trade.routes.push(r);
-  const src = at(world, 0, GRAIN), dst = at(world, 2, GRAIN), m = world.markets;
-  m.price[src] = 5; m.price[dst] = 17.5;
-  m.demand[src] = 100; m.supply[src] = 400; m.demand[dst] = 200; m.supply[dst] = 0;
+  setShelf(world, tables, 0, 1400, 100); setShelf(world, tables, 2, 0, 100);
   traders.planFlows(ctx);
   assert.ok(r.margin > 5);
-  assert.ok(r.target > 100, `target ${r.target}: the price leaves the ceiling only past sell = buy / 2 = 100`);
-  assert.ok(r.target < 400, `target ${r.target}`);
+  assert.ok(r.target > 0 && r.target < 1400 / 8 + 1, `target ${r.target}`);
 });
+
 
 // FIXED (market audit T7, 16 Dec 2026): traders.settle tops a trade sector below its start cash back up from its owners
 test('trader cash: a trade sector that has spent its cash and holds no goods gets working capital back from its owners',
@@ -549,22 +562,27 @@ test('overseas purses refill from the world mines on the bullion timeline (curre
   assert.equal(world.continent.bullion.goldStock, 108); assert.equal(world.flows.metalMade[0], 8);
 });
 
-// FIXED (market audit B10, 16 Dec 2026): the P5 cap is the ceiling inside stepPrice (band, reason) and clearBook (law)
-test('price cap: the price never passes the cap, the band reads the capped ceiling, and clearBook rations at it', async () => {
-  const { stepPrice, capCeil } = await import('../core/market/clearing.js');
-  assert.equal(capCeil(10, 12), 1.2); assert.equal(capCeil(10, Infinity), PRICE.CEIL); assert.equal(capCeil(10, 30), PRICE.CEIL);
-  const reasons = [], ctx = { tables: { states: { rows: [{ id: 's' }] } }, reason: (r) => reasons.push(r) };
-  const arr = { price: Float64Array.of(10), lastPrice: new Float64Array(1), band: new Int8Array(1) };
-  for (let t = 0; t < 6; t++) stepPrice(ctx, arr, 0, 10, 300, 100, PRICE.FLOOR, { type: 'good', id: 'g' }, 0, 12);
-  assert.equal(arr.price[0], 12); assert.equal(arr.band[0], 1);
-  assert.deepEqual(reasons.map((r) => r.act), ['ceiling']);
-  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../core/market/clearing.js', import.meta.url), 'utf8'));
-  assert.match(src, /ceilMult: capCeil\(base, HOOKS\.priceCap\(world, s, g\)\)/);   // clearGood: rationing at the cap
+// the P5 price cap: clearUniform never sets p* above it
+test('price cap: p* never passes the cap; a market whose shelves are empty is rationed at the cap', () => {
+  const book = new Book(), law = rationCtx(ECON.MARKET);
+  const ctx = { ...law, world: { ...law.world, markets: { price: [10] }, dims: { nGoods: 1 } } };
+  book.reset(0, 0, false);
+  book.addSellAt(HOLDER.BUILDING, 0, 1000, -1, 100, 0);
+  book.addBuyAt(HOLDER.BUILDING, 0, 1500, 1e9, CLS.BUILDING, -1, 0, 0);
+  const free = clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C });
+  book.reset(0, 0, false);
+  book.addSellAt(HOLDER.BUILDING, 0, 1000, -1, 100, 0);
+  book.addBuyAt(HOLDER.BUILDING, 0, 1500, 1e9, CLS.BUILDING, -1, 0, 0);
+  const p = clearUniform(ctx, book, { base: 10, cap: 12, cover: COVER_C, eta: ETA_C });
+  assert.ok(free > 12 && p <= 12 + 1e-9, `free ${free} capped ${p}`);
+  assert.ok(book.bGot[0] > 0 && book.bGot[0] < 1000, `sold ${book.bGot[0]}: only the units asking under the cap`);
 });
 
-test('empty market: no buy and no sell resets directly to base', () => {
-  for (const p of [10 * PRICE.CEIL, 10 * PRICE.FLOOR]) assert.equal(nextPrice(p, targetPrice(10, 0, 0), 10), 10);
+test('empty market: no buy and no sell leaves the price where it was', () => {
+  const book = new Book(); book.reset(0, 0, false);
+  assert.equal(clearOnce(book, 10), 10);
 });
+
 
 // Owner answer to the market fix's question 2 (16 Dec 2026, option (b)): the monthly route search keeps an existing route
 // unless the flow rule's own test says it loses money (destination price below its cost, the minimum margin left out).
@@ -573,27 +591,27 @@ test('ANSWER Q2 (b): the route search keeps a live route whose margin dips under
   const r = routeA0A2({ flow: 50 });
   world.trade.routes.push(r);
   const src = at(world, 0, GRAIN), dst = at(world, 2, GRAIN), m = world.markets;
-  m.price[src] = 10; m.price[dst] = 16; m.price[at(world, 1, GRAIN)] = 17.5;   // a1 dear: a0 is the only source
+  m.pe[src] = 10; m.pe[dst] = 16; m.pe[at(world, 1, GRAIN)] = 17.5;   // a1 dear: a0 is the only source
   world.week = 4; traders.findRoutes(ctx);                           // a search week (test maps: every 4 weeks, all states)
   const live = () => world.trade.routes.find((x) => x.key === r.key);
   assert.equal(live()?.kept, 1);
   const cost = live().costUnit, landed = live().landed;
   assert.ok(landed > cost && cost > 10, `cost ${cost}, landed ${landed}`);
   // settled: price between the cost and landed (margin < 0, the flow rule's equilibrium band): kept
-  m.price[dst] = (cost + landed) / 2;
+  m.pe[dst] = (cost + landed) / 2;
   world.week = 8; traders.findRoutes(ctx);
   assert.equal(live()?.kept, 1, 'a margin just under 0 does not drop a live route');
   assert.ok(live().margin < 0);
-  m.price[dst] = cost;                                               // exactly at cost: not losing (stepFlows: price < cost)
+  m.pe[dst] = cost;                                               // exactly at cost: not losing (stepFlows: price < cost)
   world.week = 12; traders.findRoutes(ctx);
   assert.equal(live()?.kept, 1, 'at cost: kept');
   // losing money: dropped (target 0 from the next planFlows)
-  m.price[dst] = 0.99 * cost;
+  m.pe[dst] = 0.99 * cost;
   world.week = 16; traders.findRoutes(ctx);
   assert.notEqual(live()?.kept, 1, 'a losing route is dropped by the search');
   // a NEW route still needs landed (minimum margin in) under the price
   world.trade.routes.length = 0;
-  m.price[dst] = (cost + landed) / 2;
+  m.pe[dst] = (cost + landed) / 2;
   world.week = 20; traders.findRoutes(ctx);
   assert.ok(!world.trade.routes.some((x) => x.kept && x.dst === 2), 'no new route inside the minimum margin');
 });

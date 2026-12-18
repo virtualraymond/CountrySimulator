@@ -95,21 +95,21 @@ test('decide (P10 s.5.3, owner Q3 bands): cut at rho >= 1.2, lay off at rho <= 0
     P.beginWeek(ctx); LM.openings(ctx); LM.hire(ctx);
     return { bd, w0, E0 };
   };
-  let r = run({ margin: 0.05, rho: 1.25, reserve: 0.2 });
+  let r = run({ margin: 0.05, rho: 1.25, reserve: 0.2, tau: 'hold' });
   near(r.bd.wage, 0.9 * r.w0); assert.equal(r.bd.cool, 4); near(r.bd.emp[0], r.E0);
-  r = run({ margin: -0.05, rho: 0.6, reserve: 0.2 });                   // a real loss (owner answer M2): lay off 5%
-  near(r.bd.wage, r.w0); near(r.bd.emp[0], 0.95 * r.E0); assert.equal(r.bd.hireWait, 4);
-  r = run({ margin: 0.05, rho: 0.6, reserve: 0.2 });                    // M2: margin 0-10% is no loss: neither
+  r = run({ margin: -0.05, rho: 0.6, reserve: 0.2 });                   // a real loss: staff step toward target 0, -3% of staff (18 Dec 2026)
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], 0.97 * r.E0);
+  r = run({ margin: 0.05, rho: 0.6, reserve: 0.2, tau: 'hold' });       // M2: margin 0-10% is no loss: neither
   near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0); assert.equal(r.bd.cool, 0);
-  r = run({ margin: 0.05, rho: 1.0, reserve: 0.2 });
+  r = run({ margin: 0.05, rho: 1.0, reserve: 0.2, tau: 'hold' });
   near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0); assert.equal(r.bd.cool, 0);
-  r = run({ margin: -0.05, rho: 0.6, reserve: 0.6 });                    // ride out on the reserve
-  near(r.bd.wage, r.w0); near(r.bd.emp[0], r.E0);
+  r = run({ margin: -0.05, rho: 0.6, reserve: 0.6 });                    // ride out on the reserve: the wage holds; staff still follow the margin (-3%)
+  near(r.bd.wage, r.w0); near(r.bd.emp[0], 0.97 * r.E0);
   r = run({ margin: 0.25, rho: 0.8, reserve: 0 });                       // poor workers, good margin: raise 10%
   near(r.bd.wage, 1.1 * r.w0); assert.equal(r.bd.cool, 4);
   r = run({ margin: 0.25, rho: 1.0, reserve: 0 });                       // not poor: no raise
   near(r.bd.wage, r.w0);
-  r = run({ margin: 0.05, rho: 1.25, reserve: 0.2 }, (bd) => { bd.wage = 3.5; });   // a cut below the floor 3.461538: none
+  r = run({ margin: 0.05, rho: 1.25, reserve: 0.2, tau: 'hold' }, (bd) => { bd.wage = 3.5; });   // a cut below the floor 3.461538: none
   near(r.bd.wage, 3.5); near(r.bd.emp[0], r.E0);
 });
 

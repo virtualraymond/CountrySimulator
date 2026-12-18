@@ -115,6 +115,6 @@ export function initConstructionBase(world, tables) {
   for (let s = 0; s < world.dims.nStates; s++) {
     const i = s * nK + k, base = baseServicePrice(world, tables, s);
     sv.base[i] = base;
-    if (sv.price[i] === 1 && sv.lastPrice[i] === 1) { sv.price[i] = base; sv.lastPrice[i] = base; sv.band[i] = 0; }
+    if (sv.price[i] === 1 && sv.lastPrice[i] === 1) { sv.price[i] = base; sv.lastPrice[i] = base; sv.band[i] = 0; if (sv.pe) sv.pe[i] = base; }
   }
 }

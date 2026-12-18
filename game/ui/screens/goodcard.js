@@ -26,7 +26,7 @@ import { iconTier } from '../kit/icons.js';
 import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink } from '../kit/pricetip.js';
 
 // A policy cap can trigger rationing below the actual shortage threshold.
-export const inputBand = (price, base, band) => isShortage(price, base) ? 1 : band < 0 ? -1 : 0;
+export const inputBand = (price, base, band) => isShortage(band) ? 1 : band < 0 ? -1 : 0;
 export const inputFlag = band => band > 0
   ? chip('neg', 'short', { icon: 'lid', title: 'Local price +75%. A short input halves output once.' })
   : flagChip(band);
@@ -357,7 +357,7 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
     </div>
     ${tabs}${hero}
     ${!row.service && (row.short || row.unfilled > 0) ? `<p class="gc-notes">${ok(row.unfilled) ? `${icon('warning', { size: 13 })}${esc(num(row.unfilled))} units of orders went unfilled this week${ok(row.demand) && row.demand > 0 ? ` (${esc(pct(Math.max(0, 1 - row.unfilled / row.demand)))} of ${esc(num(row.demand))} filled)` : ''}. ` : ''}
-      ${row.short ? `<button class="lk" type="button" data-gtab="local">See shortage in ${num(row.shortStates)} ${row.shortStates === 1 ? 'state' : 'states'}</button> · At 175% of base, a required input halves local output. Multiple shortages apply this cut only once.` : 'No local price has reached the +75% shortage threshold.'}</p>` : ''}
+      ${row.short ? `<button class="lk" type="button" data-gtab="local">See shortage in ${num(row.shortStates)} ${row.shortStates === 1 ? 'state' : 'states'}</button> · Where every shelf is empty the good is rationed by law. Multiple shortages apply this cut only once.` : 'No state was rationed this week.'}</p>` : ''}
     ${body}
     ${sent ? `<p class="gc-sent">${icon('check')}${esc(sent)}</p>` : ''}
   </aside>`;

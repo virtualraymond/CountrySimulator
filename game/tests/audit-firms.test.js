@@ -271,6 +271,7 @@ test('reopen: a reopened building hires its open levels (it is not stuck on its 
     assert.ok(reopenLevel(ctx, b) > 0 && !bd.mothballed);
     assert.equal(bd.opened, w.week); assert.equal(bd.lossWeeks, 0);
     assert.ok(bd.revE !== 100 || bd.costE !== 130, 'the EMAs restart from the expected week');
+    bd.wage = 0.01;                                                      // 18 Dec 2026: staff follow the expected margin at pe, so the reopened week must pay (the test mill loses at its start wage)
     P.beginWeek(ctx); P.plan(ctx); needs(ctx); decide(ctx);
     const req = ctx.scratch.emp.req[b], need = ctx.scratch.emp.need[b];
     assert.ok(need.reduce((x, y) => x + y, 0) > 0, 'the open levels need staff');

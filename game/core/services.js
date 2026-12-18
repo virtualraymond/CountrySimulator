@@ -1,4 +1,7 @@
 // Services: made and bought in one state in the same week, never stored (markets.md s.1.3, goods.md services).
+// Stock market (18 Dec 2026): a carrier's "shelf" is this week's capacity with normal cover 0.2 weeks, so one with spare
+// capacity asks under the normal price and one running full asks over it; the clearing is clearing.clearUniform (one price
+// per state x service, no ceiling); unsold capacity is lost; the carrier's running cost is the lowest price it may return.
 // Contract: core/market/CONTRACTS.md. Owner: package D (services).
 //
 // Service axis = listServices(tables) (state.js): the `services` table (full tables: haulage, railfreight,
@@ -18,7 +21,8 @@ import { CONSTRUCTION, initConstructionBase, ownCostPerCp } from './finance/cons
 
 export { listServices };
 
-/** Freight services' price floor = carrier running cost, about 0.7 x base (decided); others use PRICE.FLOOR. */
+/** Freight services' price floor = carrier running cost, about 0.7 x base (decided); others use SERVICE_FLOOR. */
+export const SERVICE_FLOOR = 0.25;
 export const FREIGHT_SERVICES = Object.freeze(['haulage', 'railfreight', 'shipping']);
 export const FREIGHT_FLOOR = 0.7;
 /** Services whose floor is the makers' running cost (freight, and construction points: specs/CONSTRUCTION-SECTOR.md s.2). */
@@ -54,12 +58,12 @@ export function serviceIndex(tables, id) {
 /**
  * floorMult(tables, k, world?, s?) -> world.services.floor[s,k] when the Phase 2 floors exist (legs.initLegs;
  * freight recomputed at month end from the carriers' running cost, markets s.3.4); else 0.7 for the freight
- * services and clearing.PRICE.FLOOR for the others.
+ * services and SERVICE_FLOOR for the others.
  */
 export function floorMult(tables, k, world = null, s = -1) {
   const f = world?.services?.floor;
   if (f && s >= 0) return f[s * nServicesOf(world) + k];
-  return RUNNING_COST_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : clearing.PRICE.FLOOR;
+  return RUNNING_COST_SERVICES.includes(listServices(tables)[k].id) ? FREIGHT_FLOOR : SERVICE_FLOOR;
 }
 
 /** nServicesOf(world) -> length of the service axis (not in world.dims). */
@@ -95,29 +99,28 @@ export function initBases(world, tables) {
 
 /**
  * recordService(world, book, s, k): services.supply = sellTotal, demand = buyTotal, sold = sum of bGot,
- * fill = sold / buyTotal (1 when nothing was ordered). The book must hold (s, k) just after clearBook.
+ * fill = sold / buyTotal (1 when nothing was ordered). The book must hold (s, k) just after clearUniform.
  */
 export function recordService(world, book, s, k) {
   const i = atS(world, s, k), sv = world.services;
   let sold = 0;
   for (let b = 0; b < book.nBuy; b++) sold += book.bGot[b];
-  sv.supply[i] = book.sellTotal;
+  sv.supply[i] = book.offerAtP ?? book.sellTotal;
   sv.demand[i] = book.buyTotal;
   sv.sold[i] = sold;
   sv.fill[i] = book.buyTotal > 0 ? sold / book.buyTotal : 1;
 }
 
 /**
- * updateServicePrice(ctx, s, k): lastPrice = price; price = nextPrice(price, targetPrice(base, demand, supply,
- * floorMult, CEIL, price), base, floorMult, CEIL). band: -1 at the floor, +1 at the ceiling, 0 between;
- * one 'price' reason when the band changes (CONTRACTS.md s.6), never every week.
+ * updateServicePrice(ctx, s, k, base0 = null, book = null): lastPrice = price; price = p* (the book's clearing price);
+ * pe moves half way to it; band +1 when the book was rationed, else 0 (-1 when nothing sold); one 'price' reason when the band
+ * changes (CONTRACTS.md s.6), never every week. Construction points have no price: price = base (the cost of a point).
  */
-export function updateServicePrice(ctx, s, k, base0 = null) {
+export function updateServicePrice(ctx, s, k, base0 = null, book = null) {
   const { world, tables } = ctx;
   const i = atS(world, s, k), sv = world.services;
   // Raymond, 17 Dec 2026 (night): builders pay the construction sector its cost. The base of a construction point is
-  // what it costs to make today (the crew-week at today's wage + the bill at today's local prices), not the start's;
-  // the usual +75% ceiling stays, now over that cost, so the sector is never capped below its own costs.
+  // what it costs to make today (the crew-week at today's wage + the bill at today's local prices), not the start's.
   // base0: the nation's cost of a point (clearConstruction), in place of the state's own.
   if (base0 != null) sv.base[i] = base0;
   else if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
@@ -126,31 +129,12 @@ export function updateServicePrice(ctx, s, k, base0 = null) {
     // to make (the crew-week plus the bill at today's prices); short points make sites wait, never cost more.
     sv.lastPrice[i] = sv.price[i];
     sv.price[i] = sv.base[i];
+    sv.pe[i] = sv.base[i];
     sv.band[i] = 0;
     return;
   }
-  const base = sv.base[i], fm = floorMult(tables, k, world, s), cm = clearing.PRICE.CEIL;
-  const price = sv.price[i];
-  sv.lastPrice[i] = price;
-  const target = clearing.targetPrice(base, sv.demand[i], sv.supply[i], fm, cm, price);
-  let p = clearing.nextPrice(price, target, base, fm, cm);
-  if (listServices(tables)[k].id === 'lodging') {          // P4-population Housing law rent cap (0 = none)
-    const rc = HOOKS.rentCap(world, s);
-    if (rc > 0 && p > rc) p = rc;
-  }
-  sv.price[i] = p;
-  const band = p >= base * cm ? 1 : p <= base * fm ? -1 : 0;
-  if (band !== sv.band[i]) {
-    sv.band[i] = band;
-    ctx.reason({
-      kind: 'price',
-      actor: { type: 'state', id: tables.states.rows[s].id },
-      act: band > 0 ? 'ceiling' : band < 0 ? 'floor' : 'normal',
-      target: { type: 'service', id: listServices(tables)[k].id },
-      amount: p,
-      because: [{ factor: 'buy', value: sv.demand[i] }, { factor: 'sell', value: sv.supply[i] }],
-    });
-  }
+  const band = book.rationed > 1e-12 ? 1 : (book.sellTotal > 0 && book.soldTotal <= 0 ? -1 : 0);
+  clearing.stepPrice(ctx, sv, i, book.pStar, band, { type: 'service', id: listServices(tables)[k].id }, s, sv.demand[i], sv.supply[i]);
 }
 
 /** clearService(ctx, book, s, k): one state x service, in the contract order (CONTRACTS.md s.2 step 4). */
@@ -165,19 +149,27 @@ export function clearService(ctx, book, s, k) {
   const con = list[k]?.id === CONSTRUCTION;
   if (con) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
-  if (con) { sv.base[i] = ownCostPerCp(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i]; }   // no price: today's cost
-  clearing.clearBook(ctx, book, { price: sv.price[i], base: sv.base[i], ceilMult: con ? Infinity : clearing.PRICE.CEIL });
-  if (con) investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
-  clearing.settleBook(ctx, book, sv.price[i]); // money only: services never touch stocks or goods flows
+  if (con) {
+    sv.base[i] = ownCostPerCp(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
+    clearing.clearBook(ctx, book);               // no price: every point at its cost, pro rata, then the queue below
+    investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
+    clearing.settleBook(ctx, book, sv.price[i]);
+  } else {
+    // lodging: the Housing law's rent cap caps the clearing price (P4-population); freight: the running cost is the floor
+    const base = sv.base[i], rc = list[k]?.id === 'lodging' ? HOOKS.rentCap(world, s) : 0;
+    clearing.clearUniform(ctx, book, { base, cap: rc > 0 ? rc : Infinity, floor: floorMult(ctx.tables, k, world, s) * base,
+      cover: clearing.SERVICE_COVER, eta: clearing.ETA });
+    clearing.settleBook(ctx, book, book.pStar); // money only: services never touch stocks or goods flows
+  }
   recordService(world, book, s, k);
-  updateServicePrice(ctx, s, k);
+  updateServicePrice(ctx, s, k, null, book);
 }
 
 /**
  * clearServices(ctx, book): after all goods (so carting demand from this week's sales is known).
  * For k in service order, for s in state order: clearService (book.reset -> production.postServiceSells ->
- * production.postBuys(.., k, true) -> households.postServiceBuys -> clearing.clearBook (rationing at the
- * ceiling as for goods) -> clearing.settleBook (money only) -> recordService -> updateServicePrice).
+ * production.postBuys(.., k, true) -> households.postServiceBuys -> clearing.clearUniform (one price, shortage
+ * rationed by law, as for goods) -> clearing.settleBook (money only) -> recordService -> updateServicePrice).
  */
 export function clearServices(ctx, book) {
   const nK = nServicesOf(ctx.world), nS = ctx.world.dims.nStates;
@@ -225,7 +217,7 @@ export function clearConstruction(ctx, book, k) {
     }
     const base = w > 0 ? c / w : plain / ss.length;
     sv.base[i0] = base;   // no price (Raymond, 17 Dec 2026, later): every point this week is paid at the nation's cost
-    clearing.clearBook(ctx, book, { price: base, base, ceilMult: Infinity });
+    clearing.clearBook(ctx, book);
     const n = nat[s0], share = world.politics ? world.lawFx?.stateBuild?.[n] : undefined;   // the law's state share of construction
     investment.queueSiteService(world, book, share ?? null);
     clearing.settleBook(ctx, book, base);
@@ -233,7 +225,7 @@ export function clearConstruction(ctx, book, k) {
     updateServicePrice(ctx, s0, k, base);
     for (let j = 1; j < ss.length; j++) {
       const i = atS(world, ss[j], k);
-      for (const a of ['price', 'lastPrice', 'base', 'band', 'supply', 'demand', 'sold', 'fill']) sv[a][i] = sv[a][i0];
+      for (const a of ['price', 'lastPrice', 'pe', 'base', 'band', 'supply', 'demand', 'sold', 'fill']) if (sv[a]) sv[a][i] = sv[a][i0];
     }
   }
 }

@@ -57,7 +57,7 @@ const tIdx = (tables, type) => tables.buildings.index.get(type);
 // type's expected profit there) is scaled until that profit is 12 x recent x (confidence factor at conf 60), the
 // figure the ring used to give. `older` is ignored (the ring's trend no longer enters the return).
 const setRing = (world, tables, s, type, _older, recent) => {
-  const n = world.states.nation[s], nG = world.dims.nGoods, price = world.markets.price;
+  const n = world.states.nation[s], nG = world.dims.nGoods, price = world.markets.pe;   // decisions read the expected price (18 Dec 2026)
   const expOf = () => cand(ctxOf(tables, world), n, s, type).perUnit.exp;
   const e0 = expOf(), outs = [];
   for (let g = 0; g < nG; g++) {
@@ -99,7 +99,7 @@ test('ret_nt (17 Dec 2026): the return of a type that exists is 52 x today\'s fu
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }, { id: 'b', state: 1, capacity: 30 }, { id: 'c', state: 2, capacity: 50 }]);
   const nG = world.dims.nGoods, cloth = tables.goods.index.get('cloth'), cotton = tables.goods.index.get('cotton');
-  const px = (s, g, v) => { world.markets.price[s * nG + g] = v; };
+  const px = (s, g, v) => { world.markets.price[s * nG + g] = v; world.markets.pe[s * nG + g] = world.markets.price[s * nG + g]; };
   px(0, cloth, 60); px(1, cloth, 80); px(2, cloth, -1000);   // nation nb's state: must not move nation na's returns
   // wages 5; a mill makes 6/13 cloth and eats 3 x 6/13 cotton a week per unit; cotton at its base price (10)
   const margin = (s) => (6 / 13) * world.markets.price[s * nG + cloth] - (6 / 13) * 3 * world.markets.price[s * nG + cotton] - 5;
@@ -162,12 +162,12 @@ test('FIXED B5 ret_nt (full map units, 17 Dec 2026): a type the nation HAS is va
     const nG = w.dims.nGoods, out = [];
     for (let g = 0; g < nG; g++) {
       const p = w.markets.price[c.state * nG + g];
-      w.markets.price[c.state * nG + g] = p * 2;
+      w.markets.price[c.state * nG + g] = p * 2; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g];
       if (cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp + 1e-9) out.push(g);
-      w.markets.price[c.state * nG + g] = p;
+      w.markets.price[c.state * nG + g] = p; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g];
     }
     assert.ok(out.length > 0, `${c.type}: ${lv.get(c.type).toFixed(2)} levels in the nation, yet no price moves its return`);
-    for (const g of out) w.markets.price[c.state * nG + g] *= 2;
+    for (const g of out) { w.markets.price[c.state * nG + g] *= 2; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g]; }
     assert.ok(cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp);
   });
 
@@ -337,7 +337,7 @@ test('DEPEASANTING s.8: a new line is valued at today\'s prices and is not cappe
     world.invest.buyLast[0 * nI + cloth] = 1; world.invest.makeLast[0 * nI + cloth] = 0;   // s0 imports 1 cloth a month
     // owner answer N1 (b), 16 Dec 2026: a new line also needs s0's own estimate (today's margin there) >= hurdle; at
     // the base price a mill in s0 just loses, so cloth there is dear (1.5 x base) as in a state that imports it
-    world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice;
+    world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice; world.markets.pe[0 * world.dims.nGoods + cloth] = world.markets.price[0 * world.dims.nGoods + cloth];
     const ctx = ctxOf(tables, world, true);
     const c0 = cand(ctx, 0, 0, 'mill');
     const v = ringFor(c0, c0.perUnit.hurdle + 0.5);
@@ -588,7 +588,7 @@ test('ANSWER N1 (b) as revised 17 Dec: a NEW line is valued at the state\'s own 
   const nI = world.invest.buyLast.length / world.dims.nStates, cloth = tables.goods.index.get('cloth');
   world.invest.buyLast[0 * nI + cloth] = 50; world.invest.makeLast[0 * nI + cloth] = 0;   // s0 imports cloth (rule 2)
   const ctx = ctxOf(tables, world, true);
-  world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice;   // cloth dear in s0
+  world.markets.price[0 * world.dims.nGoods + cloth] = 3 * tables.goods.rows[cloth].basePrice; world.markets.pe[0 * world.dims.nGoods + cloth] = world.markets.price[0 * world.dims.nGoods + cloth];   // cloth dear in s0
   const c = cand(ctx, 0, 0, 'mill');
   assert.equal(c.place.newLine, true); assert.equal(c.place.own.ring, false);
   // DEPEASANTING s.8: a new line is valued at today's wages and prices, so its return IS the state's own estimate
@@ -596,7 +596,7 @@ test('ANSWER N1 (b) as revised 17 Dec: a NEW line is valued at the state\'s own 
   assert.ok(c.perUnit.ret > c.perUnit.hurdle);
   assert.equal(inv.placeHold(c), null);
   const cl = world.markets.price[0 * world.dims.nGoods + cloth];
-  world.markets.price[0 * world.dims.nGoods + cloth] = 0.01 * cl / 3;      // cloth worth nothing in s0 now
+  world.markets.price[0 * world.dims.nGoods + cloth] = 0.01 * cl / 3; world.markets.pe[0 * world.dims.nGoods + cloth] = world.markets.price[0 * world.dims.nGoods + cloth];      // cloth worth nothing in s0 now
   const low = cand(ctx, 0, 0, 'mill');
   assert.ok(low.perUnit.ret < low.perUnit.hurdle);
   assert.equal(inv.placeHold(low), 'below_hurdle');

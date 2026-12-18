@@ -126,9 +126,10 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
   // start bw = the state's start wage (test LADDER 1); the start mill loses (margin <= 10%) with no reserve and its
   // workers above 1.2 x their target level: one 10% wage cut in week 0 (owner Q3)
   close(bd.wage, 0.9 * wage);
-  // run 0.5: need 20, staff above 1.05 x need with no reserve: 5% glut lay-off; then (owner Q5) the cut wage x 1.10 is
+  // 18 Dec 2026: lay-offs are at most 3% of staff a week (glut and decided cut together, not 5%, not stacked).
+  // run 0.5: need 20, staff above 1.05 x need with no reserve: 3% glut lay-off; then (owner Q5) the cut wage x 1.10 is
   // below the t5_a0 plot income (0.8 x 6.923077 / 10 x 1.4 x 10 = 7.754): 2% of the line quits to the family plot
-  close(bd.emp[0], E0 * 0.95 * 0.98);
+  close(bd.emp[0], E0 * 0.97 * 0.98);
   close(bd.acct.wages, bd.wage * bd.emp[0]);              // idle staff are paid
   close(bd.cash, -bd.acct.wages);
   const farm = world.buildings[bi('t5_a0:farm')];
@@ -187,11 +188,12 @@ test('decay: only idle capacity decays; month-end reason; building-worn alert on
   assert.ok(Math.abs((100 - x.capacity) - 4.7) < 0.1, `a year idle loses about 4.7%: ${100 - x.capacity}`);
 });
 
-test('postSells: output into held stock and flows; offer = new output + offer-back share of old stock', async () => {
+test('postSells: output goes onto the shelf and the WHOLE shelf is offered with its normal output (no offer-back share)', async () => {
   const { tables, world, ctx, G, bi } = await test5();
   const b = bi('t5_a0:farm'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('farm')];
   const g = G('grain'), i = at(world, 0, g);
+  const h0 = stocks.heldOf(tables, bd, g), q0 = world.stocks.qty[i];
   stocks.addHeld(world, tables, bd, g, 100);
   world.flows.made.fill(0);
   world.mods.output[i] = 0.6;
@@ -202,48 +204,61 @@ test('postSells: output into held stock and flows; offer = new output + offer-ba
   const made = row.outPerJobWeek * bd.capacity * 0.5 * 0.6 * tables.states.rows[0].farmYield;
   close(world.flows.made[i], made);
   close(bd.acct.made, made);
-  close(stocks.heldOf(tables, bd, g), 100 + made);
-  close(world.stocks.qty[i], 100 + made);
+  close(stocks.heldOf(tables, bd, g), h0 + 100 + made);
+  close(world.stocks.qty[i], q0 + 100 + made);
   assert.equal(book.nSell, 1);
   assert.equal(book.sType[0], HOLDER.BUILDING); assert.equal(book.sId[0], b);
-  close(book.sQty[0], made + 0.25 * 100); // price = base: 25% of old stock offered back
+  close(book.sQty[0], h0 + 100 + made);                    // the whole shelf, whatever the price
+  assert.ok(book.sF[0] > 0, 'it posts its normal output');
   // Other states' farms are not in this book.
   assert.ok([...book.sId.subarray(0, book.nSell)].every((x) => world.buildings[x].state === 0));
+  // unsold goods stay: settling nothing sold leaves the shelf (the old loseUnsold rule is gone)
+  assert.equal(P.loseUnsold, undefined);
 });
 
-test('inputs: orders, bids, fill recorded by noteBuy, a half delivery costs a quarter of output, short/supplied reasons', async () => {
+test('inputs: orders refill a 4-week stock, bids, output limited by the input stock (no floor), short/supplied reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a1:mill'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('mill')];
   const s = bd.state, cotton = G('cotton'), cloth = G('cloth');
+  const use = row.outPerJobWeek * 3 * bd.capacity * bd.run;
+  close(stocks.inOf(tables, bd, cotton), 4 * use);                  // the start stock: 4 weeks of use
+  stocks.takeIn(world, tables, bd, cotton, stocks.inOf(tables, bd, cotton));
   P.beginWeek(ctx);
   const book = new Book(); book.reset(s, cotton, false);
   P.postBuys(ctx, book, s, cotton, false);
   const e = [...Array(book.nBuy).keys()].find((k) => book.bId[k] === b);
-  close(book.bQty[e], row.outPerJobWeek * 3 * bd.capacity);
+  close(book.bQty[e], use + 4 * use / 4);                           // a week's use plus a quarter of the 4-week gap
   assert.equal(book.bTag[e], 0); assert.equal(book.bCls[e], CLS.BUILDING); assert.equal(book.bType[e], HOLDER.BUILDING);
   assert.equal(book.bBuild[e], tables.buildings.index.get('mill'));
-  // value added per unit cotton = cloth value / cotton per cloth = 40 / 3 at base prices
-  close(book.bBid[e], 40 / 3);
-  assert.equal(bd.inFill[0], 0, 'ordered input counts as unfilled until noteBuy');
-  P.noteBuy(ctx, b, 0, book.bQty[e], book.bQty[e] * 0.5, 123);
-  assert.equal(bd.inFill[0], 0.5); assert.equal(bd.acct.inputs, 123);
+  close(book.bBid[e], 40 / 3);                                      // value added per unit cotton = cloth value / cotton per cloth
+  // a full stock orders just the week's use
+  stocks.addIn(world, tables, bd, cotton, 4 * use);
+  book.reset(s, cotton, false); P.postBuys(ctx, book, s, cotton, false);
+  close(book.bQty[[...Array(book.nBuy).keys()].find((k) => book.bId[k] === b)], use);
+  // half a week of cotton in the stock: output is half (no 50% floor), and the stock is used up
+  stocks.takeIn(world, tables, bd, cotton, stocks.inOf(tables, bd, cotton) - 0.5 * use);
   book.reset(s, cloth, false);
-  const cell = s * world.dims.nGoods + cotton;
-  world.markets.price[cell] = world.markets.base[cell] * 1.75;
+  P.beginWeek(ctx);
   P.postSells(ctx, book, s, cloth);
-  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.75);   // 0.5 floor + 0.5 x the half delivered
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
+  close(stocks.inOf(tables, bd, cotton), 0);
   assert.equal(reasons.length, 1);
-  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.75);
+  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.5);
   assert.deepEqual(reasons[0].target, { type: 'good', id: 'cotton' });
-  assert.deepEqual(reasons[0].because, [{ factor: 'input_fill', value: 0.5, id: 'cotton' }]);
+  assert.equal(reasons[0].because.length, 1); assert.equal(reasons[0].because[0].factor, 'input_fill'); close(reasons[0].because[0].value, 0.5);
   assert.equal(bd.short, true);
   const { EXPLAIN } = await import('../worker/explain/production.js');
-  const use = EXPLAIN.buse({sim: {world, tables}}, [bd.id], 'buse:' + bd.id);
-  assert.equal(use.value, bd.run * 0.75);
-  assert.deepEqual(use.links, ['price:' + tables.states.rows[s].id + ':cotton']);
-  bd.inFill[0] = 1; // the next week's cotton all arrives
-  bd.acct.made = 0;
+  const use2 = EXPLAIN.buse({sim: {world, tables}}, [bd.id], 'buse:' + bd.id);
+  close(use2.value, bd.run * 0.5);
+  assert.deepEqual(use2.links, ['price:' + tables.states.rows[s].id + ':cotton']);
+  // an empty stock makes nothing at all
+  P.beginWeek(ctx); bd.acct.made = 0;
+  P.postSells(ctx, book, s, cloth);
+  assert.equal(bd.acct.made, 0);
+  // the next week's cotton all arrives
+  stocks.addIn(world, tables, bd, cotton, 2 * use);
+  P.beginWeek(ctx); bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
   close(bd.acct.made, row.outPerJobWeek * bd.capacity);
   assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'supplied');
@@ -251,15 +266,21 @@ test('inputs: orders, bids, fill recorded by noteBuy, a half delivery costs a qu
   assert.equal(reasons.length, 2, 'no repeat while supplied');
 });
 
-test('input factor is the lowest delivered share (fill x order scale); a missing record counts as 1; price does not matter', async () => {
+test('input factor is the lowest stock share (stock / this week\'s need, at most 1); no stock = 0, no floor; a service input counts last week\'s fill; price does not matter', async () => {
   const { tables, world, G } = await test5();
-  const ids = [G('cotton'), G('grain')];
+  const ids = [G('cotton'), G('grain')], [cot, grn] = ids.map((g) => tables.goods.rows[g].id);
   const recipe = { inputs: ids.map(idx => ({ item:{kind:'good', idx}, perCap:1 })) };
   for (const i of ids) world.markets.price[i] = 1.75 * world.markets.base[i];
-  assert.deepEqual(P.inputFactor(world,tables,{state:0, inFill:[1,1]},recipe), {factor:1,shortages:[]});
-  assert.deepEqual(P.inputFactor(world,tables,{state:0, inFill:[]},recipe), {factor:1,shortages:[]});
-  const f = P.inputFactor(world,tables,{state:0, inFill:[0.8,0.5]},recipe);
-  close(f.factor, 0.75); assert.deepEqual(f.shortages,[0,1]);
+  const mk = (stock, inFill = []) => ({ state: 0, capacity: 1, run: 1, inStock: stock, inFill });
+  assert.deepEqual(P.inputFactor(world,tables,mk({ [cot]: 4, [grn]: 1 }),recipe), {factor:1,shortages:[]});
+  const f = P.inputFactor(world,tables,mk({ [cot]: 0.8, [grn]: 0.5 }),recipe);
+  close(f.factor, 0.5); assert.deepEqual(f.shortages,[0,1]);
+  assert.deepEqual(P.inputFactor(world,tables,mk({}),recipe), {factor:0,shortages:[0,1]});
+  const idle = { ...mk({}), run: 0 };
+  assert.deepEqual(P.inputFactor(world,tables,idle,recipe), {factor:1,shortages:[]});   // needs nothing, so lacks nothing
+  const sv = { inputs: [{ item: { kind: 'service', idx: 0 }, perCap: 1 }] };
+  close(P.inputFactor(world,tables,mk({}, [0.4]),sv).factor, 0.4);
+  assert.equal(P.inputFactor(world,tables,mk({}, []),sv).factor, 1);
 });
 
 test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from goods sold, halved with a railway', async () => {
@@ -468,6 +489,7 @@ test('night 3: a two-output method (stock: meat + wool) makes both goods; the se
   const { tables, world, ctx, G } = await full();
   world.buildings.push(makeBuilding(tables, { id: 'r', type: 'stock', state: 0, capacity: 1, method: 'stock.fenced_pasture' }));
   const bd = world.buildings.at(-1);
+  P.initStocks(world, tables);                       // the start stocks: 4 weeks of every goods input
   bd.run = 1;
   P.beginWeek(ctx);
   const book = new Book();

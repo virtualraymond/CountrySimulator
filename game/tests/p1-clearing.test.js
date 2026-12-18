@@ -6,7 +6,7 @@ import { createWorld, at } from '../core/state.js';
 import { HOLDER, moneyTotal } from '../core/money.js';
 import { CLS } from '../core/market/rationing.js';
 import {
-  PRICE, Book, clearingOrder, clearBook, settleBook, recordMarket, updatePrice, bandOf,
+  Book, clearingOrder, clearBook, clearUniform, settleBook, recordMarket, updatePrice, bandOf,
 } from '../core/market/clearing.js';
 import * as stocks from '../core/market/stocks.js';
 import { createSim, runWeek } from '../core/tick.js';
@@ -106,17 +106,17 @@ test('clearBook: buy > sell below the ceiling: sellers sell all, buyers pro rata
   close(b.bGot[0], 7.5); close(b.bGot[1], 2.5); assert.equal(b.sGot[0], 10);
 });
 
-test('clearBook: at the ceiling rationing decides; sellers sell all; nothing offered gives 0 and no rationing', async () => {
+test('clearBook (fixed price, construction points): sellers sell all, buyers pro rata; nothing offered gives 0', async () => {
   const { ctx } = await setup();
   const b = book3();
   b.addSell({ type: HOLDER.BUILDING, id: 0, qty: 6 });
   b.addSell({ type: HOLDER.BUILDING, id: 1, qty: 4 });
   b.addBuy({ type: HOLDER.HOUSEHOLDS, id: 0, qty: 30, bid: 1, cls: CLS.HH });
   b.addBuy({ type: HOLDER.BUILDING, id: 2, qty: 10, bid: 1, cls: CLS.BUILDING });
-  const base = 10, price = base * PRICE.CEIL;
+  const base = 10, price = base;
   clearBook(ctx, b, { price, base });
   close(b.bGot[0] + b.bGot[1], 10);
-  assert.ok(b.bGot[0] <= 30 && b.bGot[1] <= 10);
+  close(b.bGot[0], 7.5); close(b.bGot[1], 2.5);
   assert.equal(b.sGot[0], 6); assert.equal(b.sGot[1], 4);
 
   const e = book3();
@@ -131,6 +131,7 @@ test('settleBook: buyers pay price x got split over sellers; goods leave held; u
   const g = G('grain'), s = world.buildings[0].state;
   const [b0, b1] = [0, 4].map((k) => world.buildings[k]);
   b1.state = s; // two sellers in one state (test only)
+  const h0 = stocks.heldOf(tables, b0, g), h1 = stocks.heldOf(tables, b1, g), q00 = world.stocks.qty[at(world, s, g)];   // the start shelves
   stocks.addHeld(world, tables, b0, g, 40);
   stocks.addHeld(world, tables, b1, g, 20);
   world.flows.made[at(world, s, g)] += 60;
@@ -150,14 +151,13 @@ test('settleBook: buyers pay price x got split over sellers; goods leave held; u
   close(moneyTotal(world), money0);
   close(cash0 - world.households.cash[s], 200);
   close(b0.cash, 225); close(b1.cash, 75); // 30 units sold 3:1
-  close(stocks.heldOf(tables, b0, g), 40 - 22.5);
-  close(stocks.heldOf(tables, b1, g), 20 - 7.5);
+  close(stocks.heldOf(tables, b0, g), h0 + 40 - 22.5);
+  close(stocks.heldOf(tables, b1, g), h1 + 20 - 7.5);
   const i = at(world, s, g);
   close(world.stocks.store[i], 4);
   close(world.flows.used[i], 26);
-  close(world.stocks.qty[i], 60 - 30 + 4);
-  close(world.flows.made[i] - world.flows.used[i], world.stocks.qty[i]); // goods ledger
-  close(world.stocks.qty[i], stocks.heldOf(tables, b0, g) + stocks.heldOf(tables, b1, g) + world.stocks.store[i]);
+  close(world.stocks.qty[i], q00 + 60 - 30 + 4);
+  close(world.stocks.qty[i] - q00, stocks.heldOf(tables, b0, g) - h0 + stocks.heldOf(tables, b1, g) - h1 + world.stocks.store[i]);
 
   const sb = new Book(1); // services book: money only
   sb.reset(s, 0, true);
@@ -187,30 +187,37 @@ test('recordMarket: supply, demand, fill and households fill', async () => {
   assert.equal(world.markets.fill[i], 1); assert.equal(world.markets.hhFill[i], 1);
 });
 
-test('updatePrice: direct quote at the ceiling, one reason per band change', async () => {
+test('updatePrice: price = p*, pe moves half way, one reason per band change, flowAvg follows sales plus rationed', async () => {
   const { world, ctx, reasons, G, tables } = await setup();
-  const g = G('grain'), i = at(world, 0, g), base = tables.goods.rows[g].basePrice;
-  world.markets.demand[i] = 20; world.markets.supply[i] = 10; // target = base x 1.75 (clamped)
-  updatePrice(ctx, 0, g);
-  assert.equal(world.markets.lastPrice[i], base);
-  assert.equal(world.markets.price[i], base * PRICE.CEIL);
-  updatePrice(ctx, 0, g);
-  assert.equal(world.markets.band[i], 1);
-  assert.equal(reasons.length, 1);
-  const r = reasons[0];
+  const g = G('grain'), i = at(world, 0, g), base = world.markets.base[i], m = world.markets;
+  const fa0 = m.flowAvg[i] = 100;
+  const bk = new Book(); bk.reset(0, g, false);
+  bk.addSellAt(HOLDER.BUILDING, 0, 50, -1, 100, 0);
+  bk.addBuyAt(HOLDER.BUILDING, 2, 80, 1e9, CLS.BUILDING, -1, 0, 0);       // wants 80, the shelf holds 50: shortage
+  const law = world.nations.econ; // the default law rations (test5: Market)
+  clearUniform(ctx, bk, { base, cover: 6, eta: 4 });
+  assert.ok(bk.rationed > 0 && bk.pStar > base);
+  const pe0 = m.pe[i];
+  updatePrice(ctx, 0, g, bk);
+  assert.equal(m.lastPrice[i], base);
+  assert.equal(m.price[i], bk.pStar);
+  close(m.pe[i], pe0 + 0.5 * (bk.pStar - pe0));
+  assert.equal(m.band[i], 1);
+  const priceR = () => reasons.filter((x) => x.kind === 'price');
+  assert.equal(priceR().length, 1);
+  const r = priceR()[0];
   assert.equal(r.kind, 'price'); assert.equal(r.act, 'ceiling');
   assert.deepEqual(r.actor, { type: 'state', id: tables.states.rows[0].id });
   assert.deepEqual(r.target, { type: 'good', id: 'grain' });
-  assert.deepEqual(r.because.map((x) => x.factor), ['buy', 'sell']);
-  // no trade: directly back to base
-  world.markets.demand[i] = 0; world.markets.supply[i] = 0;
-  updatePrice(ctx, 0, g);
-  close(world.markets.price[i], base);
-  assert.equal(reasons.length, 2); assert.equal(reasons[1].act, 'normal');
-  world.markets.demand[i] = 10; world.markets.supply[i] = 10; // toward base: still 'normal', no new reason
-  updatePrice(ctx, 0, g);
-  assert.equal(reasons.length, 2);
-  assert.equal(bandOf(base * PRICE.FLOOR, base), -1);
+  close(m.flowAvg[i], fa0 + (bk.soldTotal + bk.rationed - fa0) / 13);
+  // a glut: a fat shelf and almost no buyers
+  bk.reset(0, g, false);
+  bk.addSellAt(HOLDER.BUILDING, 0, 5000, -1, 100, 0);
+  bk.addBuyAt(HOLDER.BUILDING, 2, 10, 1e9, CLS.BUILDING, -1, 0, 0);
+  clearUniform(ctx, bk, { base, cover: 6, eta: 4 });
+  updatePrice(ctx, 0, g, bk);
+  assert.equal(m.band[i], -1); assert.equal(priceR().length, 2); assert.equal(priceR()[1].act, 'floor');
+  assert.equal(bandOf({ rationed: 0, shelfLeft: 100, normalTotal: 100 }, 6), 0);
 });
 
 test('spoilRates: test-model spoilWeek, services 0, full-table classes', async () => {
@@ -222,7 +229,7 @@ test('spoilRates: test-model spoilWeek, services 0, full-table classes', async (
   const { tables: full } = await loadTables(FULL);
   const fr = stocks.spoilRates(full);
   full.goods.rows.forEach((row, g) => {
-    const want = { 'Slow': 0.002, 'Slow (0.4%/wk)': 0.004, 'Fast': 0.03 }[row.spoil] ?? 0;
+    const want = { 'Slow': 0.002, 'Slow (0.4%/wk)': 0.004, 'Fast': 0.03, 'Never stored': 1 }[row.spoil] ?? 0;
     assert.equal(fr[g], want, row.id);
   });
   assert.ok(fr.some((x) => x === 0.03) && fr.some((x) => x === 0.002));
@@ -232,17 +239,20 @@ test('spoil: takes rate x held from buildings and stores, into used and spoiled;
   const { world, tables, ctx, G } = await setup();
   const rates = stocks.spoilRates(tables);
   const b = world.buildings[0], g = G('grain'), c = G('cloth');
+  for (const id of Object.keys(b.held)) stocks.takeHeld(world, tables, b, tables.goods.index.get(id), b.held[id]);   // an empty shelf to start
+  for (const id of Object.keys(b.inStock ?? {})) b.inStock[id] = 0;
   stocks.addHeld(world, tables, b, c, 50); // inserted first: key order must not matter
   stocks.addHeld(world, tables, b, g, 100);
   stocks.addStore(world, 2, g, 10);
+  const q0 = world.stocks.qty.map((x, c) => x + world.stocks.inQty[c]), s0 = world.stocks.store[at(world, 2, g)];
   stocks.spoil(ctx);
   const i = at(world, b.state, g), j = at(world, b.state, c), k = at(world, 2, g);
-  close(world.flows.spoiled[i], 100 * rates[g]); close(world.flows.spoiled[j], 50 * rates[c]);
-  close(world.flows.spoiled[k], 10 * rates[g]);
+  assert.ok(world.flows.spoiled[i] >= 100 * rates[g] - 1e-9 && world.flows.spoiled[j] >= 50 * rates[c] - 1e-9);   // other holders in the cell spoil too
+  assert.ok(world.flows.spoiled[k] >= 10 * rates[g] - 1e-9);
   assert.deepEqual(world.flows.used, world.flows.spoiled);
   close(stocks.heldOf(tables, b, g), 100 * (1 - rates[g]));
-  close(world.stocks.store[k], 10 * (1 - rates[g]));
-  for (const cell of [i, j, k]) close(world.stocks.qty[cell] + world.flows.used[cell], [100, 50, 10][[i, j, k].indexOf(cell)]);
+  close(world.stocks.store[k], s0 * (1 - rates[g]));
+  for (let cell = 0; cell < q0.length; cell++) close(world.stocks.qty[cell] + world.stocks.inQty[cell] + world.flows.used[cell], q0[cell]);   // owners invariant, every cell (shelves and input stocks)
 });
 
 test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async () => {

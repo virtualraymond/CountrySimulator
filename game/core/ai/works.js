@@ -36,13 +36,13 @@ const ownStates = (world, n) => { let k = 0; for (const x of world.states.nation
 /** cost(ctx, n, d) -> work units: 1 per state shortlisted + 1 per option fully scored (K). */
 export const cost = (ctx, n, d) => (ctx.world.invest ? Math.min(SHORT_STATES, ownStates(ctx.world, n)) + d.K : 1);
 
-/** priceSignal(world, tables, s) -> Σ_g max(0, price / base - 1) x demand x base (s.8 shortlist of states). */
+/** priceSignal(world, tables, s) -> Σ_g max(0, pe / base - 1) x demand x base (s.8 shortlist of states). */
 export function priceSignal(world, tables, s) {
   const nG = world.dims.nGoods, M = world.markets;
   let t = 0;
   for (let g = 0; g < nG; g++) {
     const base = baseOf(world, tables, s, g), i = s * nG + g;
-    t += Math.max(0, M.price[i] / base - 1) * M.demand[i] * base;
+    t += Math.max(0, M.pe[i] / base - 1) * M.demand[i] * base;
   }
   return t;
 }

@@ -37,7 +37,10 @@ function ctxOf(s, week = 0) {
 const bOf = (world, id) => world.buildings.findIndex((x) => x.id === id);
 /** every building's signals pinned to "hold" (margin 12%: no cut, no raise, no hire; rho 1; reserve 0.3); `own` first. */
 function freezeAll(world, own = []) {
-  world.labour.pins = [...own, ...world.buildings.filter((b) => !b.plot).map((b) => ({ building: b.id, margin: 0.12, rho: 1, reserve: 0.3 }))];
+  // tau: the staff target (18 Dec 2026 staffing rule): 'hold' keeps the staff; a pin with margin >= M_HIRE (a hiring pin) aims at full staff;
+  // a test that wants the margin to steer staff sets tau: null
+  world.labour.pins = [...own, ...world.buildings.filter((b) => !b.plot).map((b) => ({ building: b.id, margin: 0.12, rho: 1, reserve: 0.3 }))]
+    .map((p) => ({ tau: (p.margin ?? 0) >= P10.M_HIRE ? 1 : 'hold', ...p }));
 }
 /** one labour week up to matching (stage 2 b-e) at week w. */
 function labourWeek(ctx, w) {
@@ -166,34 +169,29 @@ test('M3: the raise test is m - 10% x wage bill ÷ revenue >= 15%: just above it
 
 // ------------------------------------------------------------------ 2. lay-offs (s.5.5 + owner Q3)
 
-test('loss lay-off cadence: a real loss, reserve < 0.5: 5% of full staff, then 4 weeks cooldown and hiring pause (17 Dec 2026 closure rule: no rho band)', () => {
+test('staff follow the expected margin (18 Dec 2026): target = full x clamp(m / 25%, 0, 1); a quarter of the gap a week, -3% of staff at most, no hiring pause or cooldown from a lay-off', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const bd = world.buildings[bOf(world, 't5_a1:ironworks')];
-  freezeAll(world, [{ building: bd.id, margin: -0.05, rho: 0.6, reserve: 0.1 }]);
-  const Es = [bd.emp[0]], lay = [];
+  freezeAll(world, [{ building: bd.id, margin: -0.05, tau: null, rho: 0.6, reserve: 0.1 }]);
+  let prev = bd.emp[0];
   for (let w = 0; w < 13; w++) {
     labourWeek(ctx, w);
-    if (bd.emp[0] < Es.at(-1) - 1e-12) { lay.push(w); near(bd.emp[0], Es.at(-1) - P10.LAYOFF_STEP * Es[0]); assert.equal(bd.hireWait, P10.NO_HIRE); }
-    Es.push(bd.emp[0]);
+    near(bd.emp[0], prev * (1 - LM.STAFF.FIRE_CAP));              // target 0: the -3% cap binds every week
+    assert.equal(bd.hireWait, 0); assert.equal(bd.cool, 0);
+    prev = bd.emp[0];
   }
-  assert.deepEqual(lay, [0, 4, 8, 12]);
-  // between the old bands (0.66 < rho < 1.2): at a real loss it lays off too (closure rule); at m = 0.05 nothing
+  // margin 5% = a target of 20% of full staff: staff fall toward it, never below
   const s1 = sim(), c1 = ctxOf(s1), b1 = s1.world.buildings[bOf(s1.world, 't5_a1:ironworks')];
-  freezeAll(s1.world, [{ building: b1.id, margin: 0.05, rho: 1.0, reserve: 0.1 }]);
-  const e1 = b1.emp[0], w1 = b1.wage;
-  for (let w = 0; w < 8; w++) labourWeek(c1, w);
-  near(b1.emp[0], e1); near(b1.wage, w1); assert.equal(b1.cool, 0);
-  const s3 = sim(), c3 = ctxOf(s3), b3 = s3.world.buildings[bOf(s3.world, 't5_a1:ironworks')];
-  freezeAll(s3.world, [{ building: b3.id, margin: -0.05, rho: 1.0, reserve: 0.1 }]);
-  const e3 = b3.emp[0];
-  labourWeek(c3, 0);
-  assert.ok(b3.emp[0] < e3);
-  // owner M2: poor workers and a margin in [0, 10%] (no real loss): no lay-off, no cooldown (it runs on reserves/owners)
+  freezeAll(s1.world, [{ building: b1.id, margin: 0.05, tau: null, rho: 1.0, reserve: 0.1 }]);
+  const full1 = LM.staffTarget(1, 90);
+  for (let w = 0; w < 80; w++) labourWeek(c1, w);
+  assert.ok(b1.emp[0] >= 0.2 * full1 - 1e-9 && b1.emp[0] < 0.2 * full1 + 1, `settled near the target, got ${b1.emp[0]}`);
+  // margin 25% and over: full staff, held
   const s2 = sim(), c2 = ctxOf(s2), b2 = s2.world.buildings[bOf(s2.world, 't5_a1:ironworks')];
-  freezeAll(s2.world, [{ building: b2.id, margin: 0, rho: 0.6, reserve: 0.1 }]);
+  freezeAll(s2.world, [{ building: b2.id, margin: 0.3, tau: null, rho: 1.0, reserve: 0.1 }]);
   const e2 = b2.emp[0];
   for (let w = 0; w < 8; w++) labourWeek(c2, w);
-  near(b2.emp[0], e2); assert.equal(b2.cool, 0);
+  near(b2.emp[0], e2);
 });
 
 test('FIXED L2 (owner M2): at a fixed price a building with a POSITIVE 8% margin and poor workers keeps its staff (no lay-off ratchet)', () => {
@@ -210,27 +208,22 @@ test('FIXED L2 (owner M2): at a fixed price a building with a POSITIVE 8% margin
   near(bd.emp[0], E0);
 });
 
-test('closure rule (17 Dec 2026; replaced M2 / N2 KEEP floor): at a fixed price and a real loss, lay-offs come 5% of full staff every 4 weeks down to zero; staff never rises', () => {
+test('closure (18 Dec 2026, replaces the 17 Dec closure rule): at a real loss staff fall 3% of current staff a week toward zero; staff never rises', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const b = bOf(world, 't5_a1:ironworks'), bd = world.buildings[b];
-  freezeAll(world, [{ building: bd.id, margin: -0.05, rho: 0.6, reserve: 0.1 }]);
+  freezeAll(world, [{ building: bd.id, margin: -0.05, tau: null, rho: 0.6, reserve: 0.1 }]);
   const E0 = bd.emp[0];
-  let prev = E0, last = -1, floor = 0;
+  let prev = E0;
   for (let w = 0; w < 120; w++) {
     labourWeek(ctx, w);
     assert.ok(bd.emp[0] <= prev + 1e-12 && bd.emp[0] >= -1e-9, `week ${w}: ${bd.emp[0]}`);
-    if (bd.emp[0] < prev - 1e-12) {
-      assert.ok(prev - bd.emp[0] <= P10.LAYOFF_STEP * E0 + 1e-9);
-      if (last >= 0) assert.ok(w - last >= P10.COOL);
-      last = w;
-    }
+    near(bd.emp[0], prev * (1 - LM.STAFF.FIRE_CAP));
     prev = bd.emp[0];
   }
-  near(bd.emp[0], 0);                                               // 20 steps of 5% of full staff: zero, and held
-  assert.ok(last < 100);
+  near(bd.emp[0], E0 * (1 - LM.STAFF.FIRE_CAP) ** 120);              // geometric: 3% of the staff a week, no 5% steps, no 4-week cadence
 });
 
-test('excess (glut) lay-offs: min(E - need, 5% E) a week while the reserve is under half, down to 1.05 x need and never below need', () => {
+test('excess (glut) lay-offs: min(E - need, 3% E) a week while the reserve is under half, down to 1.05 x need and never below need', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const b = bOf(world, 't5_a1:ironworks'), bd = world.buildings[b];
   freezeAll(world, [{ building: bd.id, margin: 0.12, rho: 1, reserve: 0.2 }]);
@@ -241,7 +234,7 @@ test('excess (glut) lay-offs: min(E - need, 5% E) a week while the reserve is un
     const need = ctx.scratch.emp.need[b][0];
     near(need, 45);
     const cut = prev - bd.emp[0];
-    assert.ok(cut <= P10.LAYOFF_STEP * prev + 1e-9 && bd.emp[0] >= need - 1e-9);
+    assert.ok(cut <= LM.STAFF.FIRE_CAP * prev + 1e-9 && bd.emp[0] >= need - 1e-9);
     prev = bd.emp[0];
   }
   assert.ok(bd.emp[0] <= (1 + P10.EXCESS_BAND) * 45 + 1e-9);
@@ -255,23 +248,31 @@ test('excess (glut) lay-offs: min(E - need, 5% E) a week while the reserve is un
 
 // ------------------------------------------------------------------ 3. hiring, failure, matching order, poaching
 
-test('hiring: E rises to need in hireRate x full steps (rate +1 point a week up to 10%), never above need', () => {
+test('hiring (18 Dec 2026): staff move a quarter of the way to the target, at most +5% of staff + 0.5% of full staff, never above full; hires come from available workers', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const b = bOf(world, 't5_a2:farm'), bd = world.buildings[b];
-  freezeAll(world, [{ building: bd.id, margin: 0.25, rho: 1, reserve: 0 }]);
+  freezeAll(world, [{ building: bd.id, margin: 0.25, tau: null, rho: 1, reserve: 0 }]);   // margin 25% = target full staff
   bd.emp[0] = 0;
-  let prev = 0, rate = bd.hireRate, done = -1;
-  for (let w = 0; w < 20; w++) {
+  let prev = 0;
+  for (let w = 0; w < 30; w++) {
     labourWeek(ctx, w);
-    const need = ctx.scratch.emp.need[b][0], full = ctx.scratch.emp.full[b][0];
-    assert.ok(bd.emp[0] - prev <= rate * full + 1e-9, 'one week adds at most hireRate x full');
-    assert.ok(bd.emp[0] <= need + 1e-9 && bd.emp[0] >= prev - 1e-9);
-    assert.ok(bd.hireRate <= P10.HIRE_MAX + 1e-12);
-    rate = bd.hireRate; prev = bd.emp[0];
-    if (done < 0 && Math.abs(bd.emp[0] - need) < 1e-9) done = w;
+    const full = ctx.scratch.emp.full[b][0];
+    const want = LM.staffStep(prev, full, full);
+    assert.ok(bd.emp[0] - prev <= want + 1e-9, 'one week adds at most the step');
+    assert.ok(bd.emp[0] <= full + 1e-9 && bd.emp[0] >= prev - 1e-9);
+    if (w === 0) near(bd.emp[0], 0.005 * full);                   // from no staff: the fixed 0.5% of full staff
+    prev = bd.emp[0];
   }
-  assert.ok(done >= 0 && done <= 13, `staffed by week ${done}`);
-  near(bd.hireRate, P10.HIRE_MAX);
+  assert.ok(prev > 0.02 * ctx.scratch.emp.full[b][0], 'compounding +5% a week');
+});
+
+test('staffStep: a quarter of the gap, capped +5% of staff + 0.5% of full and -3% of staff (the one test of the cap)', () => {
+  near(LM.staffStep(50, 100, 100), Math.min(0.25 * 50, 0.05 * 50 + 0.5));        // quarter 12.5 vs cap 3
+  near(LM.staffStep(50, 60, 100), 0.25 * 10);                                    // quarter 2.5 under the cap 3
+  near(LM.staffStep(0, 100, 100), 0.5);                                          // from none: 0.5% of full
+  near(LM.staffStep(80, 0, 100), -0.03 * 80);                                    // quarter 20 vs cap 2.4
+  near(LM.staffStep(80, 78, 100), -0.5);                                         // quarter 0.5 under the cap
+  near(LM.staffTarget(0.125, 100), 50); near(LM.staffTarget(-1, 100), 0); near(LM.staffTarget(0.4, 100), 100);
 });
 
 test('failed hiring: rate -1 point (floor 1%), hireFail, a 4-week pause between requests; no raise while employment >= 50%', () => {
@@ -294,13 +295,14 @@ test('FIXED L4: requests take own-profession jobless before any donor (P4 s.4.2 
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0), H = world.households;
   const a1 = S('t5_a1'), farm = bOf(world, 't5_a1:farm'), iw = bOf(world, 't5_a1:ironworks');
   freezeAll(world, [{ building: 't5_a1:farm', margin: 0.25, rho: 1, reserve: 0 }, { building: 't5_a1:ironworks', margin: 0.25, rho: 1, reserve: 0 }]);
-  world.buildings[farm].emp[0] = 180; world.buildings[farm].hireRate = 0.1;
-  world.buildings[iw].emp[0] = 81; world.buildings[iw].hireRate = 0.1;
+  world.buildings[farm].emp[0] = 180;
+  world.buildings[iw].emp[0] = 81;
+  world.labour.pins.find((p) => p.building === 't5_a1:farm').tau = 'hold';
   H.heads[gi(a1, 'farmhands')] = 180;                                // no Farmhands jobless
-  H.heads[gi(a1, 'hands')] = 81 + 25 + 9;                            // 9 Hands jobless: exactly the ironworks' request
+  H.heads[gi(a1, 'hands')] = 81 + 25 + 9;                            // 9 Hands jobless, more than the ironworks' request (a quarter of its 9 gap)
   H.heads[gi(a1, 'operatives')] = 620;                               // no Operatives jobless
   labourWeek(ctx, 0);
-  near(world.buildings[iw].emp[0], 90);                              // intended: the Hands opening gets the Hands
+  near(world.buildings[iw].emp[0], 81 + 0.25 * 9);                   // intended: the Hands opening gets the Hands
   near(world.buildings[farm].emp[0], 180);
 });
 
@@ -413,7 +415,7 @@ test('M5: with no staff the decision margin is the week it would run at today\'s
     world.labour.pins = world.labour.pins.filter((p) => p.building !== bd.id);
     bd.emp[0] = 0; bd.revE = 0; bd.costE = 1; bd.cash = 0;          // EMA margin -1
     const iron = T5.goods.index.get('iron');
-    world.markets.price[bd.state * nG + iron] *= priceMult;
+    world.markets.price[bd.state * nG + iron] *= priceMult; world.markets.pe[bd.state * nG + iron] *= priceMult;   // decisions read pe
     const lines = linesOf(T5, LP, bd);
     world.week = 100; LM.needs(ctx);
     const sig = LM.signals(world, T5, b), need = ctx.scratch.emp.need[b][0];
@@ -423,12 +425,12 @@ test('M5: with no staff the decision margin is the week it would run at today\'s
     // with any staff the EMA margin is back (17 Dec 2026: no 50%-of-need threshold)
     assert.equal(LM.decisionMargin(world, T5, bd, lines, sig, 0.05 * need, need).m, sig.m);
     let asked = 0;
-    for (let w = 0; w < 26; w++) { world.week = 100 + w; LM.needs(ctx); LM.decide(ctx); asked += ctx.scratch.emp.req[b][0]; }
+    for (let w = 0; w < 3; w++) { world.week = 100 + w; LM.needs(ctx); LM.decide(ctx); asked += ctx.scratch.emp.req[b][0]; }   // before a wage cut changes the margin
     return { asked, m: dm.m };
   };
   const good = setUp(1), bad = setUp(0.3);
   assert.ok(good.m >= P10.M_HIRE && good.asked > 0, `start prices: full-run margin ${good.m}`);
-  assert.ok(bad.m < 0 && bad.asked === 0, `iron at 30%: full-run margin ${bad.m}`);
+  assert.ok(bad.m < 0 && bad.asked === 0, `iron at 30%: full-run margin ${bad.m} asked ${bad.asked}`);
 });
 
 // ------------------------------------------------------------------ 5. wealth levels, baskets, expected level
@@ -546,7 +548,8 @@ test('plot moves (owner Q5): leave for a job paying >= 1.10 x plot income, quit 
   let r = setUp(6.3, 6.0);                                           // 6.0 / 1.1 < 6.3 < 6.6: nobody moves
   near(r.onPlot, 50); near(r.farm, r.e0[0]); near(r.pl, r.e0[1]);
   r = setUp(6.6 * (1 + 1e-9), 6.0);                                  // the job pays 1.10 x the plot: plot workers take it
-  near(r.farm, 300); near(r.onPlot, 50 - (300 - r.e0[0]));
+  const step = LM.staffStep(r.e0[0], 300, 300);                      // the farm asks for a quarter of its gap to 300 (capped), the plot workers fill it
+  near(r.farm, r.e0[0] + step); near(r.onPlot, 50 - step);
   r = setUp(6.3, 10);                                                // the plot pays >= 1.10 x both wages: quits, 2% a line
   near(r.e0[0] - r.farm, 0.02 * r.e0[0]); near(r.e0[1] - r.pl, 0.02 * r.e0[1]);
   near(r.onPlot, 50 + 0.02 * (r.e0[0] + r.e0[1]));

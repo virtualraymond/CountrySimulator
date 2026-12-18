@@ -1,10 +1,12 @@
-// Collapse stage 1 A (docs/ledger/COLLAPSE-STAGE1.md): production follows deliveries (never under half); a building always orders its full need.
+// Collapse stage 1 A (docs/ledger/COLLAPSE-STAGE1.md), as changed on 18 Dec 2026: production follows the input stock (no 50% floor);
+// a building orders its week's use plus a refill of its 4-week stock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createWorld } from '../core/state.js';
 import { Book } from '../core/market/clearing.js';
 import * as P from '../core/production.js';
+import * as stocks from '../core/market/stocks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const TEST5 = [new URL('testmodel/', MAPS), new URL('test5/', MAPS)];
@@ -27,7 +29,7 @@ async function mill2() {
 }
 const orderOf = (book, b) => { const e = [...Array(book.nBuy).keys()].find((k) => book.bId[k] === b); return e === undefined ? null : book.bQty[e]; };
 
-test('a building that gets all its input at the ceiling price produces in full', async () => {
+test('a building with its full input stock at the ceiling price produces in full', async () => {
   const { tables, world, ctx, b, bd, cotton, cloth } = await mill2();
   const s = bd.state, row = tables.buildings.rows[tables.buildings.index.get('mill')];
   P.beginWeek(ctx);
@@ -41,32 +43,32 @@ test('a building that gets all its input at the ceiling price produces in full',
   assert.equal(bd.short, false);
 });
 
-test('a missing record counts as full delivery (old saves, new buildings)', async () => {
+test('a missing fill record is rewritten from the stock (old saves, new buildings)', async () => {
   const { world, tables, bd, r } = await mill2();
   bd.inFill = [];
-  assert.equal(P.inputFactor(world, tables, bd, r).factor, 1);
+  assert.equal(P.inputFactor(world, tables, bd, r).factor, 1);   // the start stocks cover this week
 });
 
-test('30% of one input: output 65% (the half floor), and both inputs are still ordered in full', async () => {
-  const { world, ctx, b, bd, cotton, grain, cloth, r, reasons } = await mill2();
+test('30% of one input in stock: output 30% (no floor), both inputs ordered to refill a 4-week stock; the bottleneck input is used up', async () => {
+  const { world, tables, ctx, b, bd, cotton, grain, cloth, r, reasons } = await mill2();
   const s = bd.state;
   P.beginWeek(ctx);
-  bd.inFill = [0.3, 1];            // last week: 30% of the cotton arrived, all the grain
-  const full = r.inputs[1].perCap * bd.capacity * bd.run;
-  const cb = new Book(); cb.reset(s, cotton, false);       // cotton clears first: the scarce slot is ordered in full
+  const use0 = r.inputs[0].perCap * bd.capacity * bd.run, use1 = r.inputs[1].perCap * bd.capacity * bd.run;
+  stocks.takeIn(world, tables, bd, cotton, stocks.inOf(tables, bd, cotton) - 0.3 * use0);   // 30% of a week's cotton left
+  const cb = new Book(); cb.reset(s, cotton, false);
   P.postBuys(ctx, cb, s, cotton, false);
-  close(orderOf(cb, b), r.inputs[0].perCap * bd.capacity * bd.run);
-  assert.equal(bd.inFill[0], 0);
-  P.noteBuy(ctx, b, 0, orderOf(cb, b), orderOf(cb, b) * 0.3, 1);
+  close(orderOf(cb, b), use0 + (4 * use0 - 0.3 * use0) / 4);            // the week's use plus a quarter of the gap to 4 weeks
   const gb = new Book(); gb.reset(s, grain, false);
   P.postBuys(ctx, gb, s, grain, false);
-  close(orderOf(gb, b), full);                           // orders never follow last week's deliveries
-  P.noteBuy(ctx, b, 1, orderOf(gb, b), orderOf(gb, b), 1);
-  close(P.inputFactor(ctx.world, ctx.tables, bd, r).factor, 0.65);   // 0.5 + 0.5 x min(0.3, 1)
+  close(orderOf(gb, b), use1);                                           // a full grain stock: only the week's use
+  const row = tables.buildings.rows[tables.buildings.index.get('mill')];
   const book = new Book(); book.reset(s, cloth, false);
   bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
-  close(bd.inFactor, 0.65);
+  close(bd.inFactor, 0.3);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.3);
+  close(stocks.inOf(tables, bd, cotton), 0);
+  close(stocks.inOf(tables, bd, grain), 4 * use1 - 0.3 * use1);          // the other input is used in step: only 30% of its need
   assert.equal(bd.short, true);
   assert.equal(reasons.at(-1).act, 'short');
   assert.equal(reasons.at(-1).because[0].factor, 'input_fill');

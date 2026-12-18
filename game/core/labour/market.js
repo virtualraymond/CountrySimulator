@@ -8,7 +8,7 @@
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
-import { recipeOf, MIN_THROUGHPUT } from '../production.js';
+import { recipeOf } from '../production.js';
 import { openCap } from '../state.js';
 import { CONSTRUCTION } from '../finance/construction.js';
 import {
@@ -56,7 +56,7 @@ export function plotFloor(world, tables, s) {
   if (g < 0) return 0;
   const i = s * world.dims.nGoods + g;
   const f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
-  return world.labour.plotYield[s] * f * world.mods.output[i] * world.markets.price[i] * (1 - landReformOf(world, tables, s).dues);
+  return world.labour.plotYield[s] * f * world.mods.output[i] * (world.markets.pe ?? world.markets.price)[i] * (1 - landReformOf(world, tables, s).dues);
 }
 
 /** payToGroup(world, fromType, fromId, s, p, amount, note) = pay + incomeAcc[g] += amount (note: noteIncome LOWER). */
@@ -203,11 +203,11 @@ export function stateBw(world, LP, lines, s) {
   return L.w0Fa?.[s] ?? 0;
 }
 
-/** expectedWeek(world, tables, bd, lines, bw) -> { rev, cost }: full-run week at today's prices and wage bw (s.3.1). */
+/** expectedWeek(world, tables, bd, lines, bw) -> { rev, cost }: full-run week at the expected prices (pe) and wage bw (s.3.1; decisions read pe, 18 Dec 2026). */
 export function expectedWeek(world, tables, bd, lines, bw) {
   const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
-  const nK = world.services?.price ? world.services.price.length / world.dims.nStates : 0;
-  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : (world.services?.price?.[s * nK + it.idx] ?? 0));
+  const nK = world.services?.pe ? world.services.pe.length / world.dims.nStates : 0;
+  const price = (it) => (it.kind === 'good' ? world.markets.pe[s * nG + it.idx] : (world.services?.pe?.[s * nK + it.idx] ?? 0));
   const fert = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
   let rev = 0, cost = 0;
   for (const o of r.outputs) {
@@ -223,15 +223,14 @@ export function expectedWeek(world, tables, bd, lines, bw) {
 }
 
 /**
- * expectedShort(world, tables, bd, lines, bw) -> { rev, cost }: the full-staff week at today's prices and wage bw when the
+ * expectedShort(world, tables, bd, lines, bw) -> { rev, cost }: the full-staff week at the expected prices and wage bw when the
  * building gets of each input what the state's market delivered last month (goods: invest.fillLast, the mean fill of the
- * market; services: services.fill; 1 with no record). Output = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share
- * (production.inputFactor); each input is paid for as far as it arrives; upkeep and wages in full.
+ * market; services: services.fill; 1 with no record). Output = the lowest share (input stocks limit output, no 50% floor, 18 Dec 2026); each input is paid for as far as it arrives; upkeep and wages in full.
  */
 export function expectedShort(world, tables, bd, lines, bw) {
   const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
-  const nK = world.services?.price ? world.services.price.length / world.dims.nStates : 0;
-  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : (world.services?.price?.[s * nK + it.idx] ?? 0));
+  const nK = world.services?.pe ? world.services.pe.length / world.dims.nStates : 0;
+  const price = (it) => (it.kind === 'good' ? world.markets.pe[s * nG + it.idx] : (world.services?.pe?.[s * nK + it.idx] ?? 0));
   const share = (it) => Math.max(0, Math.min(1, it.kind === 'good' ? (world.invest?.fillLast?.[s * nG + it.idx] ?? 1) : (world.services?.fill?.[s * nK + it.idx] ?? 1)));
   const fert = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
   let rev = 0, cost = 0, low = 1;
@@ -242,7 +241,7 @@ export function expectedShort(world, tables, bd, lines, bw) {
     if (r.yieldApplies) q *= fert;
     rev += q * price(o.item);
   }
-  rev *= MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * low;
+  rev *= low;
   for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };
@@ -280,7 +279,7 @@ function emp(ctx) {
   ctx.scratch.emp = {
     nB: B, need: new Array(B), full: new Array(B), req: new Array(B), got: new Array(B), lay: new Uint8Array(B),
     crewNeed: new Float64Array(nS), crewGot: new Float64Array(nS), svNeed: new Float64Array(nS), svGot: new Float64Array(nS),
-    J: new Float64Array(G),
+    J: new Float64Array(G), cut: new Array(B).fill(null),
   };
   return ctx.scratch.emp;
 }
@@ -315,7 +314,7 @@ export function nationMean(world, tables, LP) {
 export function needs(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), e = emp(ctx), B = world.buildings;
-  e.lay.fill(0);
+  e.lay.fill(0); e.cut.fill(null);
   trackLandReform(world, tables);                           // DEPEASANTING s.5: emancipation week for the redemption dues
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
@@ -447,11 +446,23 @@ export function decisionMargin(world, tables, bd, lines, sig, sE, sNeed) {
   return { m: sig.m, wageShare: bd.revE > 0 ? wb / bd.revE : 1, under: false };
 }
 
-/** layoffRoom(E, full) -> staff one loss lay-off sheds: Σ_l min(E_l, LAYOFF_STEP x full_l): 5% of full staff, to zero (17 Dec 2026 closure rule; was M2: never below KEEP x need). */
-export function layoffRoom(E, full) {
-  let x = 0;
-  for (let l = 0; l < E.length; l++) x += Math.min(E[l], P10.LAYOFF_STEP * full[l]);
-  return x;
+/**
+ * Staffing (Raymond, 18 Dec 2026; prototypes/stock-equilibrium model.js settleFirm, 'partial'): every building steers its staff to a
+ * target set by its expected margin m (a full week at the expected prices pe, this wage): target = full x clamp(m / TAU_HI, 0, 1).
+ * Staff move ADJ of the gap a week, at most +HIRE_CAP of the current staff plus HIRE_FIXED of full staff, at least -FIRE_CAP of the
+ * current staff. No severance or hiring cost. Hiring still fills only vacancies from the workers actually available (match).
+ */
+export const STAFF = { TAU_LO: 0, TAU_HI: 0.25, ADJ: 0.25, HIRE_CAP: 0.05, HIRE_FIXED: 0.005, FIRE_CAP: 0.03 };
+
+/** staffTarget(m, full) -> target staff of a line of full staff `full` at expected margin m (0 below TAU_LO, full from TAU_HI). */
+export function staffTarget(m, full) {
+  return full * Math.min(1, Math.max(0, (m - STAFF.TAU_LO) / (STAFF.TAU_HI - STAFF.TAU_LO)));
+}
+
+/** staffStep(E, target, full) -> the week's staff change of one line: a quarter of the gap, capped (+5% E + 0.5% full, -3% E). */
+export function staffStep(E, target, full) {
+  const d = STAFF.ADJ * (target - E);
+  return Math.min(Math.max(d, -STAFF.FIRE_CAP * E), STAFF.HIRE_CAP * E + STAFF.HIRE_FIXED * full);
 }
 
 /** setWage(ctx, bd, bw, act, sig, fill): bd.wage = bw; statistics (largest step, cooldown breaks); reason 'wage'. */
@@ -471,15 +482,15 @@ function setWage(ctx, bd, bw, act, sig, fill) {
 
 /**
  * decide(ctx): stage 2c (s.5.3 with owner Q3), one decision per building in dense order from last week's signals.
- * m = decisionMargin (the EMA margin; with no staff, the margin of a week at today's prices and deliveries, M5).
- * 0 floor; 1 new (no wage change in the first 2 weeks; hire); 2 losing (m <= 10%), reserve under half, old, no cooldown:
- * cut wages 10% only if the workers are at or above 1.2 x target, else at a real loss m < 0 lay off 5% of full staff, to
- * zero (17 Dec 2026 closure rule: no rho band, no KEEP floor; replaced M2 / Q3 "between the bands: neither"); a building whose
- * owners' cover was short last week (bd.coverShortWk) lays off one step at once, whatever cooldown, age or reserve; 3 losing on a reserve above half: ride out;
+ * m = decisionMargin (the EMA margin; with no staff, the margin of a week at the expected prices and deliveries, M5) steers the WAGE:
+ * 0 floor; 1 new (no wage change in the first 2 weeks); 2 losing (m <= 10%), reserve under half, old, no cooldown:
+ * cut wages 10% only if the workers are at or above 1.2 x target; 3 losing on a reserve above half: ride out;
  * 4 margin >= 20% and still >= 15% after the raise (M3), no cooldown, and the workers at or below 0.9 x target, or a
- * failed hire while employment < 50% of full staff (reference): raise 10%; 5 hire (margin >= 15%, or reserve >= 75%
- * with employment < 50%, or new) without a hiring pause: request min(need - E, hireRate x full). Workers' wealth ρ is
- * the building's own pay (signals, M1).
+ * failed hire while employment < 50% of full staff (reference): raise 10%. Workers' wealth ρ is the building's own pay (signals, M1).
+ * STAFF (18 Dec 2026, replaces the 5% lay-off steps and the hire-rate request): target = full x clamp(expected margin / 25%, 0, 1) from
+ * the full week at pe (staffTarget); each line moves a quarter of the gap a week, at most +5% of its staff + 0.5% of full, at least -3%
+ * of its staff (staffStep); hires are requests (req) filled from workers available, lay-offs are applied in separate (e.cut). A building
+ * whose owners' cover was short last week (bd.coverShortWk) lays off 3% of its staff at once. A hiring pause (hireWait) still holds requests.
  * Public buildings pay the state's private mean (the construction sector: the nation's), never cut, request up to 10% of full staff a week, never poach.
  */
 export function decide(ctx) {
@@ -522,27 +533,30 @@ export function decide(ctx) {
     // Victoria 3 subsidy (fiscal/levies.js runFullSubsidies): the treasury covers the loss, so the building acts as a
     // profitable one: no wage cut, no lay-off, hiring to full
     if (bd.subsidised) sig.m = Math.max(sig.m, P10.M_HIRE);
-    let hire = false;
-    const roomNow = layoffRoom(bd.emp, full);
-    if (bd.coverShortWk === world.week - 1 && roomNow > EPS && !bd.subsidised) {
-      // 17 Dec 2026 closure rule: it could not pay its staff last week (firms cover): lay off one step now
-      e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
-      ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: roomNow,
-        because: [{ factor: 'unpaid_cover', value: 1 }, { factor: 'reserve_share', value: sig.res }, { factor: 'margin', value: sig.m }] });
-      continue;
+    // the expected margin of a full week at pe and this wage sets the staff target (a pinned margin or a subsidy replaces it)
+    const xw = expectedWeek(world, tables, bd, lines, bd.wage);
+    const pin = pinOf(world, bd), tauPin = typeof pin?.tau === 'number' ? pin.tau : null;     // a scenario pin may set the target share of full staff (tau: 'hold' keeps the staff)
+    const mT = sig.pm ? sig.m : bd.subsidised ? 1 : xw.rev > 0 ? (xw.rev - xw.cost) / xw.rev : -1;
+    const unpaid = bd.coverShortWk === world.week - 1 && !bd.subsidised;
+    const cut = new Float64Array(lines.length);
+    let roomNow = 0;
+    for (let l = 0; l < lines.length; l++) {
+      const d = unpaid ? -STAFF.FIRE_CAP * E[l] : staffStep(E[l], pin?.tau === 'hold' ? E[l] : tauPin !== null ? tauPin * full[l] : staffTarget(mT, full[l]), full[l]);
+      if (d < 0) { cut[l] = -d; roomNow += -d; }
+      else if (bd.hireWait === 0) req[l] = Math.max(0, Math.min(d, full[l] - E[l]));
     }
-    if (age < P10.NEW_FREEZE) hire = true;
+    if (roomNow > EPS) {
+      e.cut[b] = cut;
+      ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: roomNow,
+        because: [{ factor: unpaid ? 'unpaid_cover' : 'expected_margin', value: unpaid ? 1 : mT }, { factor: 'reserve_share', value: sig.res }, { factor: 'margin', value: sig.m }] });
+    }
+    if (unpaid) { bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL; continue; }
+    if (age < P10.NEW_FREEZE) { /* no wage change in a new building's first weeks */ }
     else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
-      const room = roomNow;
       // DEPEASANTING s.2: wages are sticky downward: no cut while a vacancy is still being filled (staffed only)
       if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS && (LP.test || fill >= HIRE_NOTE)) {
         setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
         bd.cool = P10.COOL;
-      } else if (sig.m < P10.M_LAYOFF && room > EPS) {
-        // 17 Dec 2026 closure rule (replaced owner answer M2): a loss lay-off at a real loss (m < 0), to zero staff
-        e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
-        ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: room,
-          because: [{ factor: 'margin', value: sig.m }, { factor: 'reserve_share', value: sig.res }, { factor: 'rho', value: sig.rho }] });
       }
     } else if (sig.m <= P10.M_CUT && sig.res >= P10.RES_RIDE) {
       // ride out: the reserve absorbs the loss
@@ -560,10 +574,6 @@ export function decide(ctx) {
         setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
         bd.cool = P10.COOL; bd.hireWait = 0; bd.vacWk = 0;
       }
-      hire = sig.m >= P10.M_HIRE || (sig.res >= P10.RES_HIRE && sE < P10.RES_HIRE_EMP * sFull) || age < P10.NEW_AGE;
-    } else if (age < P10.NEW_AGE) hire = true;     // a new building losing money in its first quarter still staffs up
-    if (hire && bd.hireWait === 0) {
-      for (let l = 0; l < lines.length; l++) req[l] = Math.max(0, Math.min(need[l] - E[l], bd.hireRate * full[l]));
     }
   }
 }
@@ -581,8 +591,8 @@ function coOwnOf(world, tables, LP, out) {
 
 /**
  * separate(ctx): stage 2d (s.5.5; owner Q5). Idle (mothballed / closed / no capacity): staff 0. Staff above full
- * (capacity wore): down to full. Glut: above 1.05 x need with the reserve under half: min(E - need, 5% of E). Loss
- * lay-off (decided): 5% of every line. Quits to a family plot (owner Q5, rural states): a wage line whose pay x 1.10
+ * (capacity wore): down to full. Glut: above 1.05 x need with the reserve under half: min(E - need, 3% of E). Lay-off
+ * (decided in decide): each line's step toward its target, e.cut (at most 3% of its staff). Quits to a family plot (owner Q5, rural states): a wage line whose pay x 1.10
  * <= last week's plot income per su loses up to POACH_MAX of its staff a week to the plot (own: the same bound as
  * poaching), within the plot's room PLOT_CAP x P0 and the profession's workers.
  */
@@ -616,17 +626,19 @@ export function separate(ctx) {
     }
     const lines = linesOf(tables, LP, bd), full = e.full[b], need = e.need[b], s = bd.state;
     let res = null;
+    const E1 = E.slice();   // staff before this week's lay-offs: glut and decided lay-offs together stay within FIRE_CAP
     for (let l = 0; l < E.length; l++) {
       if (E[l] > full[l]) { bd.excessMonth += E[l] - full[l]; E[l] = full[l]; }
       if (E[l] > (1 + P10.EXCESS_BAND) * need[l]) {
         if (res === null) res = signals(world, tables, b).res;
-        if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], P10.LAYOFF_STEP * E[l]); E[l] -= x; bd.excessMonth += x; }
+        if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], STAFF.FIRE_CAP * E[l]); E[l] -= x; bd.excessMonth += x; }
       }
     }
-    // loss lay-off (decided): 5% of full staff a line, to zero (17 Dec 2026 closure rule; was M2: never below KEEP x need)
-    if (e.lay[b]) {
+    // lay-off (decided in decide): the line's step toward its target, at most 3% of its staff (18 Dec 2026)
+    const cut = e.cut[b];
+    if (cut) {
       for (let l = 0; l < E.length; l++) {
-        const x = Math.min(E[l], P10.LAYOFF_STEP * full[l]);
+        const x = Math.min(E[l], cut[l], Math.max(0, E[l] - (1 - STAFF.FIRE_CAP) * E1[l]));
         if (x > 0) { E[l] -= x; bd.firedMonth += x; }
       }
     }

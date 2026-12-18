@@ -5,7 +5,7 @@ import { listServices } from '../../core/state.js';
 import { fxRate, FX_FEE } from '../../core/trade/tariffs.js';
 import { TRADE, nationOfEnd, isRegionEnd, regionOf } from '../../core/trade/traders.js';
 import { bidPrice, OVERSEAS, depthFactor, askFactor, purseFactor, yardstick } from '../../core/trade/overseas.js';
-import { PRICE } from '../../core/market/clearing.js';
+import * as CLEAR from '../../core/market/clearing.js';   // the normal cover per good (stock-based price rule, 18 Dec 2026), read defensively
 
 const ECON_RULE = ['Traditionalism: the crown first, then the Aristocrats, then the rest', 'Laissez-Faire: highest bidders first',
   'Interventionism: staples to pops first, then highest bidders', 'Command Economy: the plan order'];
@@ -69,7 +69,8 @@ export function importParts(sim, r, s) {
 /**
  * changeHint(lines, price, base, band) -> bible s.6.3 "What would change it": one sentence from the ledger's own lines
  * (no new model): the biggest cost on an import (freight or tariff) and its share of the price, or, for a local price,
- * where it sits against normal. Amounts are per unit in the buyer's money.
+ * where it sits against normal. Amounts are per unit in the buyer's money. band > 0: every shelf was empty (shortage);
+ * band < 0: shelves hold more than twice their normal cover (glut). No floor or ceiling (stock-based prices, 18 Dec 2026).
  */
 export function changeHint(lines, price, base, band, form) {
   const v = (k) => lines.find((l) => l.key === k)?.value ?? 0;
@@ -87,8 +88,8 @@ export function changeHint(lines, price, base, band, form) {
     if (fr > 0.1 * price) return `Freight to the buyer takes ${m(fr)} a unit (${p(fr)} of the price here): better transport would raise what your makers get.`;
     return undefined;
   }
-  if (band > 0) return 'At the ceiling: more makers here, or an import route, would bring it down.';
-  if (band < 0) return 'At the floor: an export route or more local buyers would lift it.';
+  if (band > 0) return 'Every shelf is empty: more makers here, or an import route, would bring it down.';
+  if (band < 0) return 'The shelves are overfull: an export route or more local buyers would lift it.';
   if (base > 0 && price > 1.15 * base) return 'Dear against normal: more makers here, or an import route, would bring it down.';
   if (base > 0 && price < 0.9 * base) return 'Cheap against normal: an export route or more local buyers would lift it.';
   return undefined;
@@ -102,7 +103,7 @@ function priceEntry(env, args, id) {
   const base = { id, title: `${t.goods.rows[g].name ?? gId} in ${t.states.rows[s].name ?? sId}`, icon: `g-${gId}`, unit: 'money',
     value: price, sum: true, spark: { field: 'price', axis: 'C', index: i },
     bandBar: (() => { const lb = w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1;   // the state's local base (par), not the table's gold base
-      return { lo: 0.75 * lb, hi: 1.3 * lb, at: price, floor: PRICE.FLOOR * lb, ceil: PRICE.CEIL * lb, base: lb }; })() };
+      return { lo: 0.75 * lb, hi: 1.3 * lb, at: price, base: lb }; })() };   // no floor or ceiling: the price comes from the shelves
   const movers = moverLines(sim, g, s);
   // the ledger follows the larger flow: a state that re-exports most of a small import is explained as an exporter
   const into0 = liveRoute(w, g, (r) => r.dst === s), out0 = liveRoute(w, g, (r) => r.src === s);
@@ -111,10 +112,10 @@ function priceEntry(env, args, id) {
     const lines = ledger(price, importParts(sim, into, s),
       { key: 'above_landed', label: 'Above landed cost', labelNeg: 'Below landed cost', icon: 'scales' });
     lines.push(...movers);
-    // bible s.6.3 "At the ceiling: Only 70% of orders filled. Rationing: …": an importing state at the ceiling
+    // bible s.6.3 "Only 70% of orders filled. Rationing: …": an importing state whose shelves are empty
     // (Kelquinsund grain, 16% fed) showed only its freight; the local form had this link, the import form did not
     const atCeil = w.markets.band[i] > 0;
-    if (atCeil) lines.push(info('filled', 'Orders filled (at the ceiling: rationed)', 'warning', w.markets.fill[i], { unit: 'pct', link: `ration:${sId}:${gId}` }));
+    if (atCeil) lines.push(info('filled', 'Orders filled (every shelf empty: rationed)', 'warning', w.markets.fill[i], { unit: 'pct', link: `ration:${sId}:${gId}` }));
     return { ...base, form: 'importing', route: into.key, lines, extraInfo: movers.length + (atCeil ? 1 : 0), hint: changeHint(lines, price, t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'importing'), links: [lines[0].link, `route:${into.key}`, lines.find((l) => l.key === 'tariff')?.link, atCeil ? `ration:${sId}:${gId}` : null] };
   }
   const out = out0;
@@ -140,10 +141,19 @@ function priceEntry(env, args, id) {
   }
   const lines = ledger(price, [line('last', 'Last week', 'coin', w.markets.lastPrice[i])],
     { key: 'change', label: 'Change this week ▲', labelNeg: 'Change this week ▼', icon: 'trend' });
-  lines.push(info('buy', 'Wanted (buy orders)', 'demand', w.markets.demand[i], { unit: 'qty' }), info('sell', 'Offered (sell orders)', 'supply', w.markets.supply[i], { unit: 'qty' }));
+  // the stock-based price (18 Dec 2026): the shelves in weeks of normal sales against the normal cover, then the clearing price
+  // (the one price this week's trades went at) and the expected price (what every decision reads: moves half way to it each week)
+  const shelf = w.stocks?.qty?.[i] ?? 0, flow = w.markets.flowAvg?.[i] ?? 0, pe = w.markets.pe?.[i] ?? price;
+  const cover = CLEAR.coverOf?.(t, g) ?? CLEAR.COVER?.[gId] ?? t.goods.rows[g].cover ?? 6;
+  const weeks = flow > 1e-9 ? shelf / flow : null;
+  if (weeks != null) lines.push(info('shelf', `On the shelves: ${weeks.toFixed(1)} weeks of normal sales (normal cover ${cover})`, 'pallet', weeks, { unit: 'ratio' }));
+  lines.push(info('clearing', 'Clearing price this week (one price for every sale)', 'coin', price, { unit: 'money' }),
+    info('expected', 'Expected price (decisions read it; moves half way to the clearing price each week)', 'trend', pe, { unit: 'money' }),
+    info('buy', 'Wanted (buy orders)', 'demand', w.markets.demand[i], { unit: 'qty' }), info('sell', 'On the shelves for sale', 'supply', w.markets.supply[i], { unit: 'qty' }));
   const ch = changeHint(lines, price, w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'local');
-  return { ...base, form: 'local', hint: `Made and used here: no freight.${ch ? ` ${ch}` : ''}`, lines, extraInfo: 2,
-    // bible s.6.3 "At the floor: Glut: 18 units a week into stores": the glut ledger was reachable from nowhere
+  const why = weeks == null ? '' : weeks < cover ? ' The shelves are thinner than normal, so sellers ask more.' : weeks > cover ? ' The shelves are fuller than normal, so sellers ask less.' : '';
+  return { ...base, form: 'local', hint: `Made and used here: no freight.${why}${ch ? ` ${ch}` : ''}`, lines, extraInfo: weeks != null ? 4 : 3,
+    // bible s.6.3 "Glut: 18 units a week into stores": the glut ledger was reachable from nowhere
     links: [w.markets.band[i] > 0 ? `ration:${sId}:${gId}` : w.markets.band[i] < 0 ? `glut:${sId}:${gId}` : null] };
 }
 
@@ -155,11 +165,12 @@ function spriceEntry(env, args, id) {
   const i = s * nK + k, sv = w.services;
   const lines = ledger(sv.price[i], [line('last', 'Last week', 'coin', sv.lastPrice[i])],
     { key: 'change', label: 'Change this week ▲', labelNeg: 'Change this week ▼', icon: 'trend' });
-  const floor = sv.floor ? sv.floor[i] * sv.base[i] : null;
-  if (floor != null) lines.push(info('floor', 'Floor (running cost)', 'pallet', floor));
+  const floor = sv.floor ? sv.floor[i] * sv.base[i] : null;   // a carrier's running cost: the lowest ask (the freight floor stays)
+  lines.push(info('expected', 'Expected price (decisions read it)', 'trend', sv.pe?.[i] ?? sv.price[i], { unit: 'money' }));
+  if (floor != null) lines.push(info('floor', 'Lowest ask (running cost)', 'pallet', floor));
   return { id, title: `${svc[k].name ?? svc[k].id} in ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: `s-${svc[k].id}`,
-    unit: 'money', value: sv.price[i], sum: true, lines, extraInfo: floor != null ? 1 : 0, spark: { field: 'sPrice', axis: 'SV', index: i },
-    hint: sv.band[i] < 0 ? 'Running below cost: the carriers sell at their floor.' : 'Set here, not traded: more buildings that provide it in this state lower it; more people buying it raise it.', links: [] };
+    unit: 'money', value: sv.price[i], sum: true, lines, extraInfo: floor != null ? 2 : 1, spark: { field: 'sPrice', axis: 'SV', index: i },
+    hint: sv.band[i] < 0 ? 'Running below cost: the carriers sell at their running cost.' : 'Set here, not traded: carriers with spare capacity ask less, those running full ask more.', links: [] };
 }
 
 function rationEntry(env, args, id) {
@@ -170,7 +181,7 @@ function rationEntry(env, args, id) {
   return { id, title: `Rationing: ${t.goods.rows[g].name ?? t.goods.rows[g].id}`, icon: 'warning', unit: 'pct', value: fill, sum: false,
     lines: [info('orders', 'Orders', 'demand', d, { unit: 'qty' }), info('filled', 'Filled', 'supply', fill * d, { unit: 'qty' }),
       info('rule', ECON_RULE[w.nations.econ[n]] ?? 'Rule', 'scales', null, { word: true })],
-    links: [], open: { screen: 'laws', tab: 'economic_system' }, hint: 'At the price ceiling, goods are shared out by the economic system law.' };
+    links: [], open: { screen: 'laws', tab: 'economic_system' }, hint: 'When every shelf is empty, goods are shared out by the economic system law.' };
 }
 
 function glutEntry(env, args, id) {

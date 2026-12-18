@@ -56,13 +56,13 @@ test('a losing building between the old rho bands lays off (no dead band)', () =
   assert.ok(bd.emp[0] < E0);
 });
 
-test('repeated lay-offs reach zero staff (no KEEP floor)', () => {
+test('repeated lay-offs run staff toward zero, 3% of current staff a week (no KEEP floor; 18 Dec 2026 staffing rule)', () => {
   const s = sim(), { world } = s, ctx = ctxOf(s), bd = world.buildings[bOf(world, 't5_a1:ironworks')];
-  pinAll(world, { building: bd.id, margin: -0.2, rho: 0.6, reserve: 0.1 });
-  let w = 20;
-  for (let k = 0; k < 400 && bd.emp[0] > 1e-9; k++) { labourWeek(ctx, w); w += 5; bd.hireWait = 0; }
-  assert.ok(bd.emp[0] < 1e-6, `staff left ${bd.emp[0]}`);
-  assert.ok(LM.layoffRoom([3], [100]) === 3 && LM.layoffRoom([50], [100]) === P10.LAYOFF_STEP * 100);
+  pinAll(world, { building: bd.id, margin: -0.2, tau: null, rho: 0.6, reserve: 0.1 });
+  const E0 = bd.emp[0];
+  let prev = E0;
+  for (let w = 20; w < 520; w++) { labourWeek(ctx, w); assert.ok(Math.abs(bd.emp[0] - prev * (1 - LM.STAFF.FIRE_CAP)) < 1e-9 * Math.max(1, prev)); prev = bd.emp[0]; }
+  assert.ok(bd.emp[0] < 1e-3 * E0, `staff left ${bd.emp[0]}`);
 });
 
 test('negative cash alone is not a missed month; loan arrears are', () => {

@@ -11,23 +11,25 @@ export function near(a, b, eps = EPS) {
   return Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
-// Goods: made - used + shippedIn - shippedOut = change in (stocks + goods in transit), per state x good.
+// Goods: made - used + shippedIn - shippedOut = change in (stocks + input stocks + goods in transit), per state x good.
 // Phase 2: goods in transit are counted at their DESTINATION state from dispatch (core/trade/CONTRACTS.md s.4);
 // shippedOut leaves the source cell, shippedIn enters the destination cell (absent before Phase 2: 0).
 export const goodsConservation = {
   id: 'goods',
   begin(world) {
-    return { qty: Float64Array.from(world.stocks.qty), transit: Float64Array.from(world.stocks.inTransit) };
+    const inQty = world.stocks.inQty;
+    // goods in building input stocks (stocks.inQty) are goods: they count with the stocks
+    return { qty: inQty ? world.stocks.qty.map((q, i) => q + inQty[i]) : Float64Array.from(world.stocks.qty), transit: Float64Array.from(world.stocks.inTransit) };
   },
   end(world, tables, memo) {
     const out = [];
-    const { qty, inTransit } = world.stocks;
+    const { qty, inTransit, inQty } = world.stocks;
     const { made, used, shippedIn, shippedOut } = world.flows;
     const nG = world.dims.nGoods;
     for (let i = 0; i < qty.length; i++) {
       const expected = memo.qty[i] + memo.transit[i] + made[i] - used[i]
         + (shippedIn ? shippedIn[i] - shippedOut[i] : 0);
-      const actual = qty[i] + inTransit[i];
+      const actual = qty[i] + (inQty ? inQty[i] : 0) + inTransit[i];
       if (!near(expected, actual)) {
         const s = Math.floor(i / nG), g = i % nG;
         out.push({ check: 'goods', week: world.week, expected, actual,
@@ -111,6 +113,25 @@ export const stockOwnership = {
       if (!near(qty[i], owned[i])) {
         out.push({ check: 'stock-owners', week: world.week, expected: owned[i], actual: qty[i],
           holder: `state:${tables.states.rows[Math.floor(i / nG)].id} good:${tables.goods.rows[i % nG].id}` });
+      }
+    }
+    // input stocks: inQty[s,g] = the sum of the state's buildings' inStock[g]
+    const inQty = world.stocks.inQty;
+    if (inQty) {
+      const ins = new Float64Array(inQty.length);
+      for (const b of world.buildings) {
+        const st = b.inStock;
+        if (!st) continue;
+        for (const gid in st) {
+          const g = gIdx.get(gid);
+          if (g !== undefined) ins[b.state * nG + g] += st[gid];
+        }
+      }
+      for (let i = 0; i < inQty.length; i++) {
+        if (!near(inQty[i], ins[i])) {
+          out.push({ check: 'stock-owners', week: world.week, expected: ins[i], actual: inQty[i],
+            holder: `inputs state:${tables.states.rows[Math.floor(i / nG)].id} good:${tables.goods.rows[i % nG].id}` });
+        }
       }
     }
     return out;

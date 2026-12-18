@@ -242,10 +242,13 @@ test('a sector with no points wanted buys no materials; with sites it buys for t
   const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const n = w.states.nation[STATE], cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   w.nations.ownersCash[n] = pool;
+  const stock = () => Object.values(b.inStock).reduce((a, x) => a + x, 0);
+  const s0 = stock();
   inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
   runWeek(sim, { ledger });
   assert.ok(w.services.demand[STATE * nK + K] > 0, 'the site wants points');
-  assert.ok(b.acct.inputs > 0, 'points wanted: materials bought for them');
+  // the sector holds a 4-week stock of materials: points wanted use it up (and are refilled by purchases)
+  assert.ok(stock() < s0 || b.acct.inputs > 0, 'points wanted: materials used from the stock or bought for them');
 });
 
 test('the sector pays the nation\'s mean wage per profession and does not move with its margin', () => {

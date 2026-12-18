@@ -8,11 +8,14 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
+import { recipeOf, recipeById, RAMP_START, rampMonths } from '../production.js';
+
+// a construction site's slowest pace (a shortage of materials costs at most half; Raymond, 17 Dec 2026). Local: production no longer has a throughput floor.
+const MIN_THROUGHPUT = 0.5;
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
-import { goodShortage, isShortage } from '../market/shortage.js';
+import { goodShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
 import { wageWeek, plotGood, unmetStaple } from '../households.js';
 import { freePeasants } from '../labour/plots.js';
@@ -90,7 +93,8 @@ export function hurdle(loanRate) {
 }
 
 // Keep the historical signature for callers. Fill rates no longer define shortages.
-export const shortageSignal = (_fill, price, base) => Number(isShortage(price, base));
+// Shortage (18 Dec 2026): every shelf was empty and the order was rationed, i.e. the input arrived short (fill under 99%).
+export const shortageSignal = (fill) => Number(fill < 0.99);
 
 /**
  * tiedReturn(exp, cost, hurdle, T) -> exp / (cost x (1 + hurdle x T)): the money is tied up for T years at the hurdle rate
@@ -269,7 +273,7 @@ export function projectCost(ctx, type, s, size) {
   let cost = crewPerUnit(row) * cpCost(world, tables, s);
   for (const mt of matPerUnit(tables, row)) {
     const i = s * nG + mt.g;
-    const price = inv?.avgPrice?.[i] ?? world.markets.price[i];
+    const price = inv?.avgPrice?.[i] ?? world.markets.pe[i];
     cost += mt.q * price;
   }
   return cost * INVEST.COST_MARKUP * size;
@@ -315,7 +319,7 @@ export function cpCost(world, tables, s) {
   const inv = world.invest, nG = world.dims.nGoods;
   for (const m of fallbackBill(tables)) {
     const i = s * nG + m.g;
-    own += m.q * (inv?.avgPrice?.[i] ?? world.markets.price[i]) / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
+    own += m.q * (inv?.avgPrice?.[i] ?? world.markets.pe[i]) / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
   }
   const p = meanCpPrice(world, tables, s);
   return p > 0 ? Math.min(own, p) : own;
@@ -336,11 +340,11 @@ function buildable(world, tables, n, s, row) {
 
 const yieldOf = (tables, s) => { const r = tables.states.rows[s]; return r.farmYield ?? r.fertility ?? 1; };
 
-/** itemPrice(world, tables, s, item) -> current local price of a recipe item (good or service). */
+/** itemPrice(world, tables, s, item) -> expected local price (pe) of a recipe item (good or service): every decision reads it, 18 Dec 2026. */
 function itemPrice(world, tables, s, item) {
-  if (item.kind === 'good') return world.markets.price[s * world.dims.nGoods + item.idx];
+  if (item.kind === 'good') return world.markets.pe[s * world.dims.nGoods + item.idx];
   const nK = listServices(tables).length;
-  return world.services?.price?.[s * nK + item.idx] ?? 1;
+  return world.services?.pe?.[s * nK + item.idx] ?? 1;
 }
 
 const pathsCache = new WeakMap();
@@ -369,7 +373,7 @@ function bestItemPrice(world, tables, s, item) {
     if (m === s) continue;
     const c = P.cost[s * nS + m];
     if (!(c < Infinity)) continue;
-    const net = (world.markets.price[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
+    const net = (world.markets.pe[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
     if (net > best) best = net;
   }
   return best;
@@ -1512,7 +1516,7 @@ export function postSiteBuys(ctx, book, s, g) {
   const sites = world.sites;
   if (!sites?.length) return;
   const id = tables.goods.rows[g].id;
-  const price = world.markets.price[s * world.dims.nGoods + g];
+  const i0 = s * world.dims.nGoods + g, price = Math.max(world.markets.price[i0], world.markets.pe?.[i0] ?? 0);
   if (!(price > 0)) return;
   const bid = Math.max(price, sectorBid(world, s, g));
   for (let i = 0; i < sites.length; i++) {
@@ -1521,12 +1525,14 @@ export function postSiteBuys(ctx, book, s, g) {
     const w = site.want[id];
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
-    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    // review 18 Dec 2026: budgeted at its own bid, the most it can pay (the clearing price is never above it), so it can't overdraw
+    const b = bid * (site.priority ? INVEST.PRIORITY_BID : 1);
+    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / b);
     if (!(qty > EPS)) continue;
-    const short = qty * price - site.cash;
+    const short = qty * b - site.cash;
     if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
-    const q = Math.min(qty, Math.max(0, site.cash) / price);
-    book.addBuyAt(HOLDER.SITE, i, q, bid * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
+    const q = Math.min(qty, Math.max(0, site.cash) / b);
+    book.addBuyAt(HOLDER.SITE, i, q, b, CLS.SITE, -1, -1, -1);
   }
 }
 

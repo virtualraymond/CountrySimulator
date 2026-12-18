@@ -80,14 +80,16 @@ test('buy at source, ship by the worst freight fill, lot arrives after transitWe
   world.week = 5;
   const route = { key: 'na:a0>a2:grain', nation: 0, good: GRAIN, src: 0, dst: 2, legs: [0, 1], dir: [1, 1],
     modes: [MODE.ROAD, MODE.ROAD], sea: null, flow: 10, order: 10, waiting: 0, bought: 0, fill: [0, 0],
-    guaranteed: -1, tariff: 0, subsidy: 0, border: 0, costUnit: 11.5, srcPrice: 10, seaUnits: 0 };
+    guaranteed: -1, tariff: 0, subsidy: 0, border: 0, costUnit: 11.5, srcPrice: 10, seaUnits: 0,
+    conv: 1.03, landed: 1.5 + 1.03 * 10 };   // landed = freight 1.5 + conv x the source price
   world.trade.routes.push(route);
-  // Goods book: the trader's order is posted in the source state with the destination's price as its bid.
+  // Goods book: the trader's order is posted in the source state; its bid is what the destination is expected to pay (pe)
+  // less the freight, in the source's money, over conv (the minimum margin left in).
   const book = new Book();
   book.reset(0, GRAIN, false);
   traders.postBuys(ctx, book, 0, GRAIN);
   assert.equal(book.nBuy, 1); assert.equal(book.bType[0], HOLDER.TRADER); assert.equal(book.bQty[0], 10);
-  close(book.bBid[0], world.markets.price[at(world, 2, GRAIN)]);
+  close(book.bBid[0], (world.markets.pe[at(world, 2, GRAIN)] - 1.5) / 1.03);
   // settleBook took 10 out of a building's held (stocks.qty -10); noteBuy keeps them in the source stock.
   world.stocks.qty[at(world, 0, GRAIN)] = 0;
   traders.noteBuy(ctx, 0, 0, 10, 10, 100, false);
@@ -147,7 +149,4 @@ test('pure helpers: freight units per leg, sea units, cash payout', () => {
   close(traders.seaUnitsOf(1, CLS.BULK, { sailWeeks: 4, steam: false }), 0.15 + 0.24);
   close(traders.excessCash(1000, 100, 50), 600);      // keep max(100, 8 x 50)
   close(traders.excessCash(150, 200, 0), 0);
-  // market audit T2 (16 Dec 2026): the slope on the side the route adds to (was 0.75 x 10 / min = 0.15 either way)
-  close(traders.marketSlope(10, 100, 50), 0.3);        // landed goods on the short sell side: K x base x buy / sell^2
-  close(traders.marketSlope(10, 100, 50, true), 0.15); // orders on the long buy side: K x base / sell
 });

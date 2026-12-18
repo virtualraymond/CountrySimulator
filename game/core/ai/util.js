@@ -44,7 +44,7 @@ export function serviceGoods(tables) {
  * the scenario tool's index.price[nation]; P4's CPI replaces it once it exists). 1 when n has no cells.
  */
 export function priceIndex(world, tables, n) {
-  const nG = world.dims.nGoods, svc = serviceGoods(tables), price = world.markets.price, rows = tables.goods.rows;
+  const nG = world.dims.nGoods, svc = serviceGoods(tables), price = world.markets.pe, rows = tables.goods.rows;
   let t = 0, k = 0;
   for (let s = 0; s < world.dims.nStates; s++) {
     if (world.states.nation[s] !== n) continue;
