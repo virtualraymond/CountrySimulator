@@ -160,6 +160,13 @@ export function registryBodyHtml({ all, sites, types, totals, present }, f = UI)
   return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f)}`;
 }
 
+/** withSubsidy(t, list) -> the type with subsidised true/false (in the player's full-subsidy list), or null when none of its
+ *  buildings is privately owned (a subsidy pays only private ones) or the list has not arrived. Pure. */
+export function withSubsidy(t, list) {
+  const priv = t.items?.some((s) => s.ownerKind === 'private');
+  return { ...t, subsidised: priv && Array.isArray(list) ? list.includes(t.id) : null };
+}
+
 function bulkHtml(f) {
   const n = f.sel.size;
   return `<div class="rg-bulk${n ? ' on' : ''}" role="toolbar" aria-label="bulk actions"><b>${n ? `${num(n)} selected` : 'Tick rows for bulk actions'}</b>`
@@ -180,7 +187,7 @@ export function createList(kind) {
     const all = siteModel(ctx.store, ctx.tables, ctx.me);
     const sites = filterSites(all, UI);
     const present = new Set(all.map((s) => s.sector));
-    return { all, sites, types: typeModel(sites, ctx.tables), totals: totalsOf(all, ctx.store, ctx.me), present };
+    return { all, sites, types: typeModel(sites, ctx.tables).map((t) => withSubsidy(t, ctx.store.lists?.subsidies?.[ctx.me])), totals: totalsOf(all, ctx.store, ctx.me), present };
   };
 
   const skeleton = () => {
@@ -241,6 +248,7 @@ export function createList(kind) {
     const act = t.closest('[data-act]');
     if (act && act.dataset.type) {
       if (act.dataset.act === 'show') showOnMap(act.dataset.type);
+      else if (act.dataset.act === 'subsidy') subsidyDialog(act.dataset.type, act.getAttribute('aria-pressed') === 'true');
       else if (act.dataset.act === 'pin') {   // the Outliner pins one building: the type's most profitable site
         const best = siteModel(ctx.store, ctx.tables, ctx.me).filter((s) => s.type === act.dataset.type).sort((a, b) => (b.profitWeek ?? -Infinity) - (a.profitWeek ?? -Infinity))[0];
         if (best) { const b = document.createElement('button'); b.dataset.watch = JSON.stringify({ kind: 'building', building: best.id }); el.append(b); b.click(); b.remove(); }
@@ -265,6 +273,15 @@ export function createList(kind) {
   };
   const input = (e) => { if (e.target.dataset?.bl === 'q') { UI.q = e.target.value; paint(); } };
   const key = (e) => { const th = e.target.closest?.('[data-sort-scope="bl"]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); } };
+
+  // ---- the type row's coin: start or stop the full subsidy for that type (same order as the building page's button)
+  function subsidyDialog(type, on) {
+    const name = siteModel(ctx.store, ctx.tables, ctx.me).find((s) => s.type === type)?.typeName ?? type;
+    import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: on ? `Stop subsidising every ${name}?` : `Subsidise every ${name}?`, icon: 'coin',
+      body: on ? `<p>${icon('coin')}The treasury covers their weekly losses now. Without it they cut wages or lay off when they lose money.</p>`
+        : `<p>${icon('coin')}The treasury covers the losses of every private ${esc(name)} in your nation each week, so they keep their staff and wages. Booked on the Subsidies spending line.</p><p>${icon('info')}It builds nothing itself. There is no limit on the number of types; stop it any time.</p>`,
+      actions: [{ label: on ? 'Stop subsidy' : 'Start subsidy', icon: on ? 'cross' : 'check', kind: 'info', onClick: () => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type, on: !on, buildingName: name } }) }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
+  }
 
   // ---- bulk actions on the ticked rows (Registry)
   function bulkAction(what) {

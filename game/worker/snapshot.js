@@ -34,6 +34,7 @@ import { lawInfo, lawRow } from '../core/politics/laws.js';
 import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
+import { fullSubsidyOf } from '../core/fiscal/levies.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -666,13 +667,14 @@ export function monthOf(sim, me = 0) {
 
 /** createListWatch() -> { next(sim) }: the lists that changed since the last call (first call: all), else null. */
 export function createListWatch() {
-  const last = { buildings: null, exceptions: null, overrides: null, cards: null };
+  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null };
   return {
     next(sim) {
       const w = sim.world;
       const now = {
         buildings: w.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method })),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
         exceptions: w.trade?.exceptions ?? [],
+        subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
         cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3
       };
