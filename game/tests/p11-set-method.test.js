@@ -112,4 +112,5 @@ test('set_method on a private building: the owners pay the bill (Raymond 17 Dec 
   const site = w.sites.find((x) => x.retool?.b === b);
   assert.ok(site || bd.method === alt, 'a retool site is under way (or the goods came at once)');
   if (site) assert.equal(site.ownerType, HOLDER.OWNERS, 'the owners fund it, not the treasury');
+  assert.equal(bd.playerMethod, true, 'the building is marked: its owners keep the player\'s method');
 });

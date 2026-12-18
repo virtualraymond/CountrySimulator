@@ -1288,7 +1288,8 @@ function rampWeeks(world, tables, site) {
  * today's wages and prices (marginWeek, current vs alternative; owners do not foresee other switchers) over the cost
  * per level = the equipment bill at today's prices + the ramp's lost output (output 50% rising to 100% over R months
  * loses (1 - RAMP_START) / 2 of R months of the new method's output). ret = gain / cost; kept when it beats the rate
- * `need`. One candidate per building (its best method). The 8-week lock and a retool under way keep a building out.
+ * `need`. One candidate per building (its best method). The 8-week lock, a retool under way and a method the player set
+ * (bd.playerMethod) keep a building out.
  */
 export function switchCandidates(ctx, n, need) {
   const { world, tables } = ctx;
@@ -1301,6 +1302,7 @@ export function switchCandidates(ctx, n, need) {
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
     if (bd.closed || bd.plot || bd.hold || bd.ramp || bd.bankHeld || !(bd.capacity > 0)) continue;   // a bank-held building is not its owners' to retool
+    if (bd.playerMethod) continue;   // the player set its method: the owners keep it (Raymond 17 Dec 2026, as in Victoria 3; commands.set_method)
     if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
     if (bd.methodWeek != null && world.week - bd.methodWeek < INVEST.METHOD_LOCK_WEEKS) continue;
     let alts = open.get(bd.type);

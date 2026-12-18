@@ -112,6 +112,8 @@ export const COMMANDS = {
   //   or under a Planned economy; otherwise the owners' pool pays the bill from its cash (no cash: 'owners_no_funds'). The method must
   //   be the building type's, open to the nation (techs). Switching is a project (the treasury buys the equipment bill, then
   //   a learning ramp: output 50% rising to 100%; DEPEASANTING s.8); the same building cannot change again for METHOD_LOCK_WEEKS weeks.
+  //   An accepted switch marks the building (bd.playerMethod, present only once set): its owners never switch it again on their
+  //   own (Raymond 17 Dec 2026, as in Victoria 3); the player still can.
   set_method(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const { building, method } = cmd.args ?? {};
@@ -145,10 +147,12 @@ export const COMMANDS = {
     }
     if (!statePays) {   // a private building: its owners pay the bill, as when they switch on their own
       if (!(world.nations.ownersCash?.[n] >= cost)) return reject(ctx, cmd, 'owners_no_funds');
+      bd.playerMethod = true;   // Raymond 17 Dec 2026 (V3): the owners keep the method the player set (investment.switchCandidates)
       investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity: cost });
       return;
     }
     if (!(world.nations.treasury[n] >= cost)) return reject(ctx, cmd, 'no_funds');
+    bd.playerMethod = true;
     const equity = Math.min(world.nations.treasury[n], cost * 1.3);
     investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity });
     if (world.fiscal && equity > 0) { const l = lineOf(tables, bd); bookSpend(world, n, l >= 0 ? l : LINE.STATE_WORKS, equity); }   // the treasury's equipment bill, on the building's own line

@@ -374,3 +374,14 @@ test('the cottage secondary of the plots exists and spins wool into cloth', () =
   assert.deepEqual(r.delta.outputs.map((o) => o.good), ['cloth']);
   assert.deepEqual(r.delta.inputs.map((o) => o.good), ['wool']);
 });
+
+test('owners leave alone a building whose method the player set (Raymond 17 Dec 2026, as in Victoria 3)', () => {
+  const sim = createSim({ tables, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
+  KNOW_ALL(w);
+  for (let n = 0; n < w.nations.econ.length; n++) w.nations.econ[n] = ECON.MARKET;
+  let hit = null;
+  for (let n = 0; n < w.nations.econ.length && !hit; n++) { const c = investment.switchCandidates(ctx, n, -Infinity)[0]; if (c) hit = { n, b: c.b }; }
+  assert.ok(hit, 'some private building has a switch its owners would make');
+  w.buildings[hit.b].playerMethod = true;
+  assert.ok(!investment.switchCandidates(ctx, hit.n, -Infinity).some((c) => c.b === hit.b), 'the owners no longer switch it');
+});
