@@ -12,11 +12,13 @@ import { recipeOf, recipeById } from '../core/production.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import * as investment from '../core/finance/investment.js';
 import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS } from '../core/pm.js';
-import { BANDS, W0, TECH_GAIN } from '../tools/methods-gen.js';
+import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT } from '../tools/methods-gen.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables } = await loadTables(SRC);
 const legacy = JSON.parse(fs.readFileSync(new URL('../tools/methods-legacy.json', import.meta.url), 'utf8'));
+// raw output x1.5, 17 Dec 2026: the generator scales the legacy outputs of the raw producers (RAW_OUTPUT), so the expected recipe does too
+for (const r of legacy.rows) if (RAW_BUILDINGS.includes(r.building)) r.outputs = r.outputs.map((o) => ({ ...o, qty: Math.round(o.qty * RAW_OUTPUT * 1000) / 1000 }));
 const price = (g) => (tables.goods.index.has(g) ? tables.goods.rows[tables.goods.index.get(g)] : tables.services.rows[tables.services.index.get(g)]).basePrice;
 const wage = (p) => W0 * tables.professions.rows[tables.professions.index.get(p)].wageMultiplier;
 /** weekly cost of a methods-shaped row at base prices; `skip` = a profession left out (the unskilled one) */
@@ -94,7 +96,7 @@ test('each technique step needs an input its predecessor lacks, makes 25-40% mor
       const have = new Set(prev.inputs.map((x) => x.good));
       assert.ok(t.inputs.some((x) => !have.has(x.good)), `${t.id} needs a new input`);
       const k = t.outputs[0].qty / prev.outputs[0].qty;
-      assert.ok(k >= 1.25 - 1e-9 && k <= 1.4 + 1e-9, `${t.id}: output x${k.toFixed(2)}`);
+      assert.ok(k >= 1.25 - 1e-3 && k <= 1.4 + 1e-3, `${t.id}: output x${k.toFixed(2)}`);
       const gain = profitWeek(t) / profitWeek(prev) - 1;
       assert.ok(gain > 0 && gain < 0.15, `${t.id}: profit gain ${(gain * 100).toFixed(1)}%`);
       assert.ok(Math.abs(gain - TECH_GAIN) < 0.01);

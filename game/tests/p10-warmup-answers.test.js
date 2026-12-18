@@ -20,7 +20,7 @@ const stageA = async () => {
   return { tables, sim, w: sim.world };
 };
 
-test('Q8 / E: a building losing money FIRM.MOTHBALL_WEEKS weeks in a row mothballs one level, a profitable week resets', async () => {
+test('Q8 / E: loss weeks are counted and a profitable week resets; no mothballing (17 Dec 2026 closure rule)', async () => {
   const { tables, w } = await stageA();
   const b = w.buildings.findIndex((bd) => !bd.plot && bd.capacity > 0 && bd.run > 0);
   const c = w.buildings.findIndex((bd, i) => i !== b && !bd.plot && bd.capacity > 0 && bd.run > 0);
@@ -30,15 +30,13 @@ test('Q8 / E: a building losing money FIRM.MOTHBALL_WEEKS weeks in a row mothbal
   // built, Q5 (a))
   w.buildings[b].revE = 1; w.buildings[b].costE = 2; w.buildings[b].lossWeeks = FIRM.MOTHBALL_WEEKS - 1;
   w.buildings[c].revE = 2; w.buildings[c].costE = 1; w.buildings[c].lossWeeks = FIRM.MOTHBALL_WEEKS - 1;
-  const K = w.buildings[b].capacity, r0 = w.buildings[b].run, L = levelOf(tables, w.buildings[b]);
+  const r0 = w.buildings[b].run;
   mothballStep(ctx);
-  // owner answer E (16 Dec 2026): one level, not the building (a building of one level or less: all of it, run 0)
-  assert.equal(w.buildings[b].moth, Math.min(L, K));
-  assert.equal(!!w.buildings[b].mothballed, K <= L);
-  assert.equal(w.buildings[b].run, K <= L ? 0 : Math.min(r0, (K - L) / K));
+  assert.ok(!(w.buildings[b].moth > 0) && !w.buildings[b].mothballed && w.buildings[b].run === r0);
+  assert.equal(w.buildings[b].lossWeeks, FIRM.MOTHBALL_WEEKS);
   assert.ok(!w.buildings[c].mothballed && !(w.buildings[c].moth > 0));
   assert.equal(w.buildings[c].lossWeeks, 0);
-  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 1);
+  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 0);
 });
 
 test('Q8: the start tables carry mothballed and lossWeeks (createWorld)', async () => {

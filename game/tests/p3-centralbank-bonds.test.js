@@ -50,20 +50,20 @@ test('central bank: init takes 20% of the vault, bank balance kept, continent ra
   close(world.central.gold[1], 0); close(world.banks.gold[1], 1000);
   close(balance(world, 0), before[0]); close(balance(world, 1), before[1]);
   assert.deepEqual([...world.central.on], [1, 0]);
-  close(world.continent.rate, 0.04);
+  close(world.continent.rate, cb.CB.RATE_START);
 });
 
 test('central bank: rate moves at most 0.5 point every 4 weeks toward the target, clamped 2-10% (money s.10)', () => {
   const { world, tables, ctx, reasons } = setup();
   cb.init(world, tables);
-  cb.COMMANDS.setBankRate(ctx, { kind: 'setBankRate', nation: 'aa', args: { rate: 0.07 } });
+  cb.COMMANDS.setBankRate(ctx, { kind: 'setBankRate', nation: 'aa', args: { rate: 0.05 } });   // start 2%: four steps of 0.5 point in 16 weeks
   cb.COMMANDS.setBankRate(ctx, { kind: 'setBankRate', nation: 'aa', args: { rate: 0.12 } }); // out of range
   assert.equal(world.alerts.at(-1).code, 'bad_rate');
   const seen = [];
   for (let w = 0; w < 16; w++) { at(ctx, w); cb.weekly(ctx); seen.push(world.central.rate[0]); }
-  close(seen[0], 0.045); close(seen[3], 0.045); close(seen[4], 0.05); close(seen[8], 0.055); close(seen[15], 0.06);
+  close(seen[0], 0.025); close(seen[3], 0.025); close(seen[4], 0.03); close(seen[8], 0.035); close(seen[15], 0.04);
   assert.equal(reasons.filter((r) => r.act === 'rate').length, 4);
-  close(world.continent.rate, 0.06);
+  close(world.continent.rate, 0.04);
   cb.COMMANDS.setBankRate(ctx, { kind: 'setBankRate', nation: 'bb', args: { rate: 0.03 } });
   assert.equal(world.alerts.at(-1).code, 'no_central_bank');
 });

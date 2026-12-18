@@ -329,10 +329,8 @@ test('ANSWER N2 (a) (WARMUP-REPORT): a nation carrying an unsold overdraft (no b
   const capd = run(true);
   assert.equal(capd.paid, 0); assert.equal(capd.t, -100, 'capped at revenue: nothing paid from below 0');
   assert.equal(capd.bd.cash, -50, 'the hole stays in the building');
-  assert.equal(capd.bd.coverMothWk, 30, 'a state firm mothballs a level, as an owners\' building');
-  // FIXED (REVIEW-MONEY-FLOW round 2): the mothball reason names the payer's own cash (the treasury), not the owners' pool
-  const why = capd.reasons.find((r) => r.act === 'mothball')?.because?.[0];
-  assert.deepEqual(why, { factor: 'treasury_cash', value: -100 });
+  assert.equal(capd.bd.coverShortWk, 30, 'a state firm is laid off next week, as an owners\' building (17 Dec 2026 closure rule)');
+  assert.ok(!capd.reasons.some((r) => r.act === 'mothball'));
 });
 
 test('warm-up report (owner, 16 Dec 2026): money by nation and year: owners\' pool, trade balance, tariff, revenue by tax, levies, negative building cash, overseas purses', () => {

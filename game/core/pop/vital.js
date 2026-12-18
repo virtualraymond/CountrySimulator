@@ -5,6 +5,7 @@ import { POP, HOUSING, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN } from './state.js';
 import { fedWeek, pinOf } from './inputs.js';
 import { weekWatch } from './distress.js';
+import { solOf } from '../people.js';
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
@@ -19,6 +20,18 @@ export function fD(fed) {
   if (fed >= 0.55) return 2.0 + (0.70 - fed) / 0.15 * 1.0;
   if (fed >= 0.40) return 3.0 + (0.55 - fed) / 0.15 * 1.0;
   return 4.0;
+}
+
+/**
+ * fS(sol): death factor from the standard of living (Raymond, 17 Dec 2026: deaths follow the standard of living only;
+ * food acts through it, since hunger lowers it). Piecewise linear: 0: 4.0; 10: 2.5; 20: 1.5; 30: 1.0 (a peasant on
+ * a plot); 60: 0.7; 99: 0.5.
+ */
+export function fS(sol) {
+  const X = [0, 10, 20, 30, 60, 99], Y = [4.0, 2.5, 1.5, 1.0, 0.7, 0.5];
+  if (!(sol > 0)) return Y[0];
+  for (let i = 1; i < X.length; i++) if (sol <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (sol - X[i - 1]) / (X[i] - X[i - 1]);
+  return Y[Y.length - 1];
 }
 
 /** fI(r): income factor of births, r = real income ÷ the 1836 continent mean (P, DE15). */
@@ -103,7 +116,10 @@ export function month(ctx, I, C, mf) {
         const slumShare = N > 0 ? Pp.slum[g] / N : 0;
         fC = cityF * (1 + slumK * slumShare);
       } else if (c.city === 'sv') fC = C.svCity[s] * cityF + (1 - C.svCity[s]);
-      const D = Math.max(POP.DMIN, POP.D0 * fD(fed) * health * fC);
+      // deaths follow the standard of living, not the food eaten (a group with no spending level yet: factor 1)
+      const ps = pinOf(world, tables, 'sol', s, p);
+      const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : -1);
+      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * health * fC);
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

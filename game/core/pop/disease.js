@@ -102,18 +102,7 @@ export function month(ctx, C, mf, weeks) {
       Pp.cholDead[s] = 0;
     }
   }
-  // typhus: groups in famine
-  for (let s = 0; s < S; s++) {
-    let dead = 0;
-    for (let p = 0; p < P; p++) {
-      const g = s * P + p;
-      if (!Pp.famine[g]) continue;
-      const o = g * 3, N = n[o] + n[o + 1] + n[o + 2];
-      const slumShare = N > 0 ? Pp.slum[g] / N : 0;
-      dead += deathsPro(world, g, POP.TYPHUS / 1000 * Pp.pressure[s] / 100 * (1 + slumShare) * N * mf / 12);
-    }
-    fl[s * NCOL_FLOW + COL.EPI] += dead;
-  }
+  // no typhus in famine groups: deaths follow the standard of living only (Raymond, 17 Dec 2026); famine lowers it
   // 3. spread (deterministic, one-month lag): land neighbours and ports with a live sea route, pressure > 30
   const start = (t, src, from) => {
     if (active[t] || Pp.cholera[t] > 0 || Pp.immune[t] > world.week) return;

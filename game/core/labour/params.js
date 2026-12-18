@@ -60,7 +60,6 @@ export const DEP = Object.freeze({
   REDEEM: 0.125, REDEEM_WEEKS: 1040,   // leaving Serfdom: 12.5% of plot product for 20 years, in kind (s.5)
   SITE_MAX: 0.30,            // at most 30% of a state's peasant workers on construction sites (s.6)
   VAC_WEEKS: 4,              // a wage rises when vacancies stay open 4 weeks with no candidate (s.2)
-  FLOOR_MULT: 1.1,           // country floor: no wage below 1.1 x peasant income, states with peasants only (s.2)
   SPARE_MULT: 3, HOME_MONTH: 0.005, HOME_LOAD: 0.9,   // Homesteading: spare land 3 x start P0; 0.5% a month while P > 0.9 P0 (s.5)
   DUES: Object.freeze({ serfdom: 0.25, tenant_farmers: 0.15, commercialized_agriculture: 0, homesteading: 0 }),
 });
@@ -83,8 +82,6 @@ export const P10 = Object.freeze({
   RHO_LAYOFF: 0.66,          // reference: lay off only at or below 0.66 x target; between the bands: neither (owner Q3)
   M_LAYOFF: 0,               // owner answer M2 (16 Dec 2026): a loss lay-off only at a real loss (margin < 0), and
                              // never below KEEP x need: at constant returns a lay-off cannot restore the margin
-  UNDER_STAFF: 0.5,          // owner answer M5 (16 Dec 2026): under 50% of need a building steers by its full-run
-                             // margin at today's prices (expectedWeek), not the EMAs of a week it barely worked
   WAGE_TARGET: 0.67,         // reference: buildings target 2/3 of the expected living standard (owner Q6)
   RAISE_EMP: 0.5,            // reference: raise for unfilled jobs only while employment < 50% of full staff
   BW_MIN: 0.5,               // own (spec s.2): absolute floor = 0.5 x the state's start Farmhand wage

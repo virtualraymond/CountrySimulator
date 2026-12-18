@@ -22,6 +22,12 @@ export function lineOf(tables, bd) {
   return LINE.STATE_WORKS;
 }
 
+/** stateOwnedRow(tables, type) -> the treasury owns every building of the type: public rows, and (Raymond, 17 Dec 2026 night, as in
+ *  Victoria 3) the construction sector. The row is not 'public': its run, budget line and labour stay those of a firm. */
+export function stateOwnedRow(tables, type) {
+  return type === 'construction' || isPublicRow(tables, type);
+}
+
 /** isPublicRow(tables, type) -> the buildings row is a public building. */
 export function isPublicRow(tables, type) {
   const i = tables.buildings?.index?.get(type);
@@ -308,7 +314,7 @@ export function runCaps(ctx) {
   need.fill(0);
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.ownerType === undefined && isPublicRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
+    if (bd.ownerType === undefined && stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
     if (bd.ownerType !== HOLDER.TREASURY) continue;
     const n = bd.ownerNation ?? nat[bd.state], line = lineOf(tables, bd);
     const f = levelOf(world, n, line), a = bd.acct;

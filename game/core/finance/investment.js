@@ -8,7 +8,7 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, recipeById, SHORT_THROUGHPUT, RAMP_START, rampMonths } from '../production.js';
+import { recipeOf, recipeById, RAMP_START, rampMonths } from '../production.js';
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
@@ -22,7 +22,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
-import { serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
+import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -32,20 +32,20 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
-  SHORT_CUT: 0.5, // One penalty at the local price ceiling.
-  START_LIMIT_MONTHS: 12,   // materials owed to sites <= 12 months of output + imports
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build, netted off the pipeline share
   PIPE_MIN_UNITS: 5,        // pipeline floor, test model (capacity in jobs): grow = building / max(current, 5 jobs);
                             // full tables (capacity in levels): MIN_SIZE (investment audit B5, 16 Dec 2026; pipeMin)
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
-  FILL_FLOOR: 0.2,          // material cost / max(0.2, fill)
+  FILL_FLOOR: 0.2,          // build years / max(0.2, lowest material fill)
   POOL_MONTH: 0.15,         // owners commit at most 15% of their cash a month
-  MAX_SITES: 2,             // live sites per (state, pool)
   TOPUP_COVER: 10,          // owners top up an overrun when their cash > 10 x the shortfall
-  STUCK_WEEKS: 52,          // 12 stalled months -> abandoned (site default)
-  MONTHS_MIN: 12, MONTHS_MAX: 24, MONTHS_BASE_CW: 15, MONTHS_PER_CW: 0.2, // buildings.md build time
+  STUCK_WEEKS: 52,          // 12 stalled months -> the bank forecloses on a site with a loan owed (never abandoned)
+  // Raymond, 17 Dec 2026 (night): build time tuned against Victoria 3 (a project takes at most 10 construction a week:
+  // cost 200 -> 20 weeks, 400 -> 40, 800 -> 80). Ours: one construction point a week per level, so weeks = the level's
+  // points (farm 25, mine 30, steelworks 55, railway 70), never under 3 months or over 18. Was 12 + 0.2 x (cw - 15), 12-24.
+  MONTHS_MIN: 3, MONTHS_MAX: 18, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 12 / 52,
   PRIORITY_BID: 1.2,        // state priority projects pay 20% more for materials
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the
@@ -88,8 +88,20 @@ export function hurdle(loanRate) {
 // Keep the historical signature for callers. Fill rates no longer define shortages.
 export const shortageSignal = (_fill, price, base) => Number(isShortage(price, base));
 
-/** shortageCut(ret, signal) -> return x (1 - 0.5 x signal). DONE. */
-export const shortageCut = (ret, signal) => ret * (1 - INVEST.SHORT_CUT * clamp(signal, 0, 1));
+/**
+ * tiedReturn(exp, cost, hurdle, T) -> exp / (cost x (1 + hurdle x T)): the money is tied up for T years at the hurdle rate
+ * (collapse stage 1 B2; T = build years at the pace deliveries allow, replaces the old 50% shortage cut).
+ */
+export const tiedReturn = (exp, cost, need, T) => exp / (cost * (1 + need * T));
+
+/** buildYears(world, tables, s, row) -> build time in years at the pace the materials (fallback bill too) are delivered. */
+function buildYears(world, tables, s, row) {
+  const inv = world.invest, nG = world.dims.nGoods;
+  let fill = 1;
+  for (const mt of matPerUnit(tables, row)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
+  for (const mt of fallbackBill(tables)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
+  return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
+}
 
 /**
  * pipelineShare({ ownBuilding, ownCapacity, mktBuilding, mktCapacity, local = false }) -> 0..1. DONE (R4 rule 1, mild).
@@ -254,7 +266,7 @@ export function projectCost(ctx, type, s, size) {
   for (const mt of matPerUnit(tables, row)) {
     const i = s * nG + mt.g;
     const price = inv?.avgPrice?.[i] ?? world.markets.price[i];
-    cost += mt.q * price / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
+    cost += mt.q * price;
   }
   return cost * INVEST.COST_MARKUP * size;
 }
@@ -307,7 +319,7 @@ export function cpCost(world, tables, s) {
 
 /** buildable(world, tables, n, s, row): the owners' pool of n may build this type in state s now. */
 function buildable(world, tables, n, s, row) {
-  if (row.public) return false;
+  if (row.public || row.id === CONSTRUCTION) return false;   // the construction sector is the treasury's (Raymond, 17 Dec 2026 night)
   if (isTestModel(row)) {
     if (row.fromYear != null && world.startYear + Math.floor(world.week / 52) < row.fromYear) return false;
     if (row.restricted && !(tables.states.rows[s].allowed ?? []).includes(row.id)) return false;
@@ -358,6 +370,19 @@ function bestItemPrice(world, tables, s, item) {
   }
   return best;
 }
+
+/**
+ * heldReturn(ctx, b, price) -> { ret, need } for the sale of a bank-held building (firms.sellHeld, registered below: firms cannot import
+ * this file). ret = its yearly margin over the price: 52 x marginWeek (today's prices and the wages of its own state) x its open capacity
+ * / price; need = the investors' hurdle, the loan rate (hurdle(cheapestRate), plus the law add), as candidates() uses.
+ */
+export function heldReturn(ctx, b, price) {
+  const { world, tables } = ctx, bd = world.buildings[b], n = world.states.nation[bd.state];
+  const r = recipeOf(tables, bd);
+  const year = r ? 52 * marginWeek(world, tables, bd.state, r) * openCap(bd) : 0;
+  return { ret: price > 0 ? year / price : 0, need: hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n) };
+}
+firms.setHeldReturn(heldReturn);
 
 /** mainOut(recipe) -> first output (good or service) or null. */
 const mainOut = (r) => r.outputs[0] ?? null;
@@ -698,7 +723,12 @@ function sitesNow(ctx, nT, n) {
     }
   }
   if (nP > 0 && world.households?.employed && world.labour) {
-    for (const bd of world.buildings) {
+    // Raymond, 17 Dec 2026: a building reserves only the workers it asked for this week and did not get (the labour
+    // market's requests), not every empty job: an idle building that is not hiring holds nobody back. With no labour
+    // week run yet (no requests on record) the old count stands: every empty job at the planned run.
+    const asked = ctx.scratch?.emp?.req, gotW = ctx.scratch?.emp?.got;
+    for (let b = 0; b < world.buildings.length; b++) {
+      const bd = world.buildings[b];
       if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0)) continue;
       const K = bd.capacity, share = openCap(bd) / K;
       if (!(share > 0)) continue;
@@ -707,7 +737,8 @@ function sitesNow(ctx, nT, n) {
       for (let l = 0; l < lines.length; l++) {
         const p = lines[l].p;
         if (!(p >= 0)) continue;
-        const v = lines[l].perCap * K * run - (Array.isArray(bd.emp) ? bd.emp[l] ?? 0 : 0);
+        const v = asked ? (asked[b]?.[l] ?? 0) - (gotW?.[b]?.[l] ?? 0)
+          : lines[l].perCap * K * run - (Array.isArray(bd.emp) ? bd.emp[l] ?? 0 : 0);
         if (v > 0) staffSP[bd.state * nP + p] += v;
       }
     }
@@ -837,19 +868,16 @@ export function candidates(ctx, n) {
       // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
       const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
       const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, bestItemPrice) * confK;
+      // Raymond, 17 Dec 2026: a new level is valued at today's prices and wages in its own state (a full week's margin),
+      // not at the past profit of the buildings already there; the profit rings give only the trend shown to the player.
       let exp, trend = 0;
       if (natCap[t] > 0 && !newLine) {
         const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R));
-        exp = expectedProfit(recent12, older24, conf);
+        exp = 52 * marginWeek(world, tables, s, r) * confK;
         trend = recent12 - older24;
       } else exp = newLineExp;
       // the state's own return (owner growth answer: reopening and new growth only where it is at least the hurdle)
-      let ownExp = newLineExp;
-      if (capNow > 0) {
-        const oc = (s * nT + t) * R;
-        const { recent12, older24 } = ringMeans(inv.profitRing.subarray(oc, oc + R));
-        ownExp = expectedProfit(recent12, older24, conf);
-      }
+      let ownExp = capNow > 0 ? 52 * marginWeek(world, tables, s, r) * confK : newLineExp;
       // Placement (rules 1 and 2): a new line needs the state to have bought more of the good than it made last
       // month; any growth needs the state's own return, no idle (mothballed) levels, room under the level limit and
       // workers (staff room, su).
@@ -869,11 +897,12 @@ export function candidates(ctx, n) {
         exp -= cut; ownExp -= cut;
       }
       const gapUnits = q1 > 0 ? Math.max(0, buys - makes) / (q1 * 52 / 12) : Infinity;
-      // Cost per unit: crews + materials at the 12-month mean price / max(0.2, fill), x 1.1; scarcest input signal.
+      // Cost per unit: crews + materials at the 12-month mean price, x 1.1; scarcest input signal. A shortage lengthens
+      // the build (T years at the delivery pace), which ties the money up (tiedReturn).
       let cost = crewPerUnit(row) * wage, signal = 0;
       for (const mt of matPerUnit(tables, row)) {
         const i = s * nG + mt.g;
-        cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
+        cost += mt.q * inv.avgPrice[i];
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
       for (const mt of fallbackBill(tables)) {   // the fallback crews' timber, bricks and tools
@@ -882,9 +911,9 @@ export function candidates(ctx, n) {
       }
       cost *= INVEST.COST_MARKUP;
       if (!(cost > 0)) continue;
-      const raw = exp / cost;
-      const ret = shortageCut(raw, signal);
-      const own = { exp: ownExp, ret: shortageCut(ownExp / cost, signal), ring: capNow > 0 };
+      const raw = exp / cost, T = buildYears(world, tables, s, row);
+      const ret = tiedReturn(exp, cost, need, T);
+      const own = { exp: ownExp, ret: tiedReturn(ownExp, cost, need, T), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
       let room = limitRoom(ctx, s, row.id, used), enclose = null;
       // Enclosure (DEPEASANTING s.5): under Commercialized Agriculture farm levels may also be built on plot land, each
@@ -899,7 +928,7 @@ export function candidates(ctx, n) {
           room += extra;
         }
       }
-      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, coming, trend, hurdle: need }, scale,
+      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, T, coming, trend, hurdle: need }, scale,
         place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, enclose } });
     }
   }
@@ -920,19 +949,20 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
   let cost = crewPerUnit(row) * wage, signal = 0;
   for (const mt of matPerUnit(tables, row)) {
     const i = s * nG + mt.g;
-    cost += mt.q * inv.avgPrice[i] / Math.max(INVEST.FILL_FLOOR, inv.fillLast[i]);
+    cost += mt.q * inv.avgPrice[i];
     signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
   }
   cost *= INVEST.COST_MARKUP;
   if (!(cost > 0)) return;
+  const T = buildYears(world, tables, s, row);
   const margin = marginWeek(world, tables, s, r);
   for (const x of rail.legsAt(world, tables, s)) {
     if (!(x.gap > 0)) continue;
     const f = Math.min(1, x.gap / b1);
     const exp = 52 * f * margin * confK, raw = exp / cost;
-    const ret = shortageCut(raw, signal);
+    const ret = tiedReturn(exp, cost, need, T);
     out.push({ state: s, type: row.id, leg: x.leg, end: x.end, maxSize: x.size * x.gap / b1,
-      perUnit: { exp, cost, ret, raw, signal, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
+      perUnit: { exp, cost, ret, raw, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
       // rail lines are placed by their traffic gap (P10-rail-lines), not by owner rules 1-2 (a leg is not a market)
       place: { newLine: false, imports: true, buys: 0, makes: 0, staff: { prof: -1, perCap: 0, free: Infinity } } });
   }
@@ -1018,13 +1048,13 @@ export function sizeOf(c) {
  * 2026: an AI nation's queued state_build item q { state, type, size } is checked by the private rules again when it
  * would start (fiscal/statebuild.js startQueued): the candidate must still pass placeHold (else drop: its hold code,
  * or 'not_buildable'); size = min(q.size, sizeOf), capped by the free workers (staffCap; under MIN_SIZE drop
- * 'no_staff'); the state works obey the owners' site rules too: at most MAX_SITES live state sites of n in the state
- * and the start limit (materials owed <= START_LIMIT_MONTHS of supply), else wait ('max_sites' / 'start_limit').
+ * 'no_staff'); no limit on how many sites are live in a state (the cap of 2 was removed: Raymond, 17 Dec 2026)
+ * No limit on materials owed: prices and the build time decide (Raymond, 17 Dec 2026).
  * P10 rail lines (q.leg) keep their own placement: { size: q.size }. Player items are not checked (the caller).
  */
 export function queuedCheck(ctx, n, q) {
   const { world, tables } = ctx;
-  if (q.leg >= 0 || q.type === rail.RAIL_TYPE) return { size: q.size };
+  if (q.leg >= 0 || q.type === rail.RAIL_TYPE || q.type === CONSTRUCTION) return { size: q.size };   // rail has its own placement; the construction sector is the state's own (worksConstruction)
   const c = candidates(ctx, n).find((x) => x.state === q.state && x.type === q.type && x.leg === undefined);
   if (!c) return { drop: 'not_buildable' };
   const why = placeHold(c);
@@ -1033,16 +1063,6 @@ export function queuedCheck(ctx, n, q) {
   let size = Math.min(q.size, sizeOf(c));
   if (c.place?.staff?.prof >= 0) size = staffCap(c, size);
   if (!(size >= mn)) return { drop: 'no_staff' };
-  let live = 0;
-  for (const site of world.sites ?? []) {
-    if (isLive(site) && site.state === q.state && site.owner === n && site.ownerType === HOLDER.TREASURY && site.purpose === 'state') live += 1;
-  }
-  if (live >= INVEST.MAX_SITES) return { wait: 'max_sites' };
-  const inv = world.invest, nG = world.dims.nGoods;
-  for (const mt of matPerUnit(tables, typeRows(tables)[tables.buildings.index.get(q.type)])) {
-    size = Math.min(size, Math.max(0, INVEST.START_LIMIT_MONTHS * inv.supplyMonth[n * nG + mt.g] - inv.owed[n * nG + mt.g]) / mt.q);
-  }
-  if (!(size >= mn)) return { wait: 'start_limit' };
   return { size: c.whole ? 1 : size };
 }
 
@@ -1088,12 +1108,6 @@ export function plan(ctx) {
     if (moth) reopen(ctx, n, cands);                          // owner answer E: mothballed levels first
     if (!priv) continue;
     let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]) * HOOKS.investMult(world, n);
-    const live = new Int32Array(nS);
-    for (const site of world.sites) {                         // owners' sites only (P5-budget: not TREASURY works)
-      if (isLive(site) && site.owner === n && (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS) live[site.state] += 1;
-    }
-    const matRoom = new Float64Array(nG);
-    for (let g = 0; g < nG; g++) matRoom[g] = INVEST.START_LIMIT_MONTHS * inv.supplyMonth[n * nG + g] - inv.owed[n * nG + g];
     const share = ownersShare(world, tables, n);
     const conf = confOf(world, n);
     let blocked = null;
@@ -1106,7 +1120,7 @@ export function plan(ctx) {
     let queue = cands.map((c) => ({ c, ret: c.perUnit.ret }));
     if (sw.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
     for (const it of queue) {
-      if (it.sw) { fundSwitch(ctx, n, it, { budget, share, roomLeft, matRoom, conf, unf, set: (v) => { budget = v; } }); continue; }
+      if (it.sw) { fundSwitch(ctx, n, it, { budget, share, roomLeft, conf, unf, set: (v) => { budget = v; } }); continue; }
       const c = it.c;
       const u = c.perUnit, pl = c.place;
       // owner rules 1-2 (16 Dec 2026): return above the hurdle, then placement in the nation's states (placeHold)
@@ -1116,7 +1130,6 @@ export function plan(ctx) {
         continue;
       }
       if (why) { block(c, why); continue; }
-      if (live[c.state] >= INVEST.MAX_SITES) continue;
       const mn = minSizeOf(c);
       let size = sizeOf(c);                                     // audit M1, M2, M4, B3; P10 rail lines: no more track than traffic; V3WAY s.5: one level
       if (size < mn) continue;
@@ -1127,8 +1140,6 @@ export function plan(ctx) {
         if (size < mn) { block(c, 'no_staff'); continue; }
       }
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
-      for (const mt of mats) size = Math.min(size, Math.max(0, matRoom[mt.g]) / mt.q);
-      if (size < mn) { block(c, 'start_limit'); continue; }
       const planned = size;
       let cost = size * u.cost, equity = share * cost;
       const shr = shrinkToCash(size, equity, budget, mn);
@@ -1148,9 +1159,7 @@ export function plan(ctx) {
         promised.set(sk, local);
         if (total > local) peasantsUsed.set(c.state, (peasantsUsed.get(c.state) ?? 0) + total - local);
       }
-      for (const mt of mats) matRoom[mt.g] -= size * mt.q;
       if (lender) roomLeft[lender.bank] -= lender.amt;
-      live[c.state] += 1;
       const i = startSite(ctx, {
         state: c.state, type: c.type, owner: n, size, cost, equity, loan,
         bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end, enclose: pl.enclose ?? undefined,
@@ -1161,7 +1170,7 @@ export function plan(ctx) {
         because: [
           { factor: 'expected_return', value: u.ret }, { factor: 'hurdle', value: u.hurdle },
           { factor: 'profit_trend', value: u.trend }, { factor: 'coming_share', value: u.coming },
-          { factor: 'shortage_cut', value: INVEST.SHORT_CUT * u.signal }, { factor: 'conf', value: conf },
+          { factor: 'build_years', value: u.T ?? 0 }, { factor: 'conf', value: conf },
           ...(pl.staff.prof >= 0 ? [{ factor: 'free_workers', value: pl.staff.free }] : []), ...(pl.newLine ? [{ factor: 'imports', value: pl.buys - pl.makes }] : []),
         ],
         site: i,
@@ -1289,7 +1298,7 @@ export function switchCandidates(ctx, n, need) {
   const marginOf = (s, r) => { const k = `${s}|${r.id}`; let v = margins.get(k); if (v === undefined) margins.set(k, v = marginWeek(world, tables, s, r)); return v; };
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.closed || bd.plot || bd.hold || bd.ramp || !(bd.capacity > 0)) continue;
+    if (bd.closed || bd.plot || bd.hold || bd.ramp || bd.bankHeld || !(bd.capacity > 0)) continue;   // a bank-held building is not its owners' to retool
     if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
     if (bd.methodWeek != null && world.week - bd.methodWeek < INVEST.METHOD_LOCK_WEEKS) continue;
     let alts = open.get(bd.type);
@@ -1326,13 +1335,12 @@ export function switchCandidates(ctx, n, need) {
 }
 
 /** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (equity share
- * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, matRoom, conf, unf, set }. */
+ * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
 function fundSwitch(ctx, n, it, o) {
   const { world, tables } = ctx;
   const mats = {};
   for (const m of it.bill) {
     const q = m.q * it.levels;
-    if (o.matRoom[m.g] < q) return;                         // start limit: the supply could not deliver that much
     mats[m.id] = q;
   }
   const cost = it.equipVal;
@@ -1346,7 +1354,6 @@ function fundSwitch(ctx, n, it, o) {
     }
   } else loan = 0;
   o.set(o.budget - equity);
-  for (const m of it.bill) o.matRoom[m.g] -= m.q * it.levels;
   if (lender) o.roomLeft[lender.bank] -= lender.amt;
   const bd = world.buildings[it.b];
   const i = startRetool(ctx, { b: it.b, method: it.alt.id, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity, loan, bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0 });
@@ -1380,27 +1387,20 @@ function hasMoth(world, n) {
 
 /**
  * reopen(ctx, n, cands): month end, before the owners' plans (owner answer E of 16 Dec 2026; money.md s.7 "a
- * mothballed level ... can reopen"; owner answers to the investment audit: reopen before building new levels). Each
- * building in nation n's states with a mothballed level reopens ONE level (firms.reopenLevel) when its (state, type)
- * candidate has the type's return in the nation at or above the hurdle (perUnit.ret >= hurdle: whether) AND the state's
- * own return of the type at or above it (place.own.ret, audit M6 (a): its own ring while it has open levels, else
- * today's full-run margin there, the new-line rule; replaces the sells gate, and stops the mothball / reopen cycle of a
- * building losing where it stands). Railways: the state's best rail candidate (a leg with more traffic than track;
- * P10-rail-lines; no own return). Staff are hired by the labour rules from next week.
+ * mothballed level ... can reopen"). Collapse stage 1 B4: reopening is not a gate. Each building in nation n's states with
+ * a mothballed level that the player is not holding (bd.hold) reopens ONE level (firms.reopenLevel), whatever the return;
+ * only the player idles levels now, so this clears old saves and the start data. The reason records the type's return
+ * and hurdle when a candidate exists (info only). Staff are hired by the labour rules from next week.
  */
 export function reopen(ctx, n, cands) {
   const { world } = ctx, nat = world.states.nation;
   const best = new Map();
-  for (const c of cands) { const k = `${c.state}|${c.type}`; if (!best.has(k)) best.set(k, c); }   // sorted: best first
+  for (const c of cands ?? []) { const k = `${c.state}|${c.type}`; if (!best.has(k)) best.set(k, c); }   // sorted: best first
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
     if (bd.closed || bd.plot || nat[bd.state] !== n || bd.hold || !(mothCap(bd) > 0)) continue;
     const c = best.get(`${bd.state}|${bd.type}`);
-    if (!c || !(c.perUnit.ret >= c.perUnit.hurdle)) continue;
-    const own = c.place?.own;
-    if (own && !(own.ret >= c.perUnit.hurdle)) continue;
-    firms.reopenLevel(ctx, b, [{ factor: 'expected_return', value: c.perUnit.ret }, { factor: 'hurdle', value: c.perUnit.hurdle },
-      ...(own ? [{ factor: 'state_return', value: own.ret }] : [])]);
+    firms.reopenLevel(ctx, b, c ? [{ factor: 'expected_return', value: c.perUnit.ret }, { factor: 'hurdle', value: c.perUnit.hurdle }] : []);
   }
 }
 
@@ -1496,12 +1496,25 @@ export function postSiteBuys(ctx, book, s, g) {
   }
 }
 
-/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate (at most what is left), cut by a shortage. */
+/**
+ * workRoom(site) -> the work (crew-weeks) the site may do this week: work waits for materials (collapse stage 1 B1).
+ * matFrac = lowest got / mat over its materials (1 with none; the fallback crews' owed share is not counted); workDone / crewWeeks
+ * may reach matFrac + 1 / weeks at most, one week ahead of what arrived.
+ */
+function workRoom(site) {
+  let f = 1;
+  for (const id of Object.keys(site.mat)) {
+    const m = site.mat[id] - (site.fb?.[id] ?? 0);
+    if (m > EPS) f = Math.min(f, site.got[id] / m);
+  }
+  return Math.max(0, site.crewWeeks * (Math.min(1, f) + 1 / Math.max(1, site.weeks)) - site.workDone);
+}
+
+/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate (at most what is left and what its materials allow). */
 function sitePlan(world, tables, site) {
   if (!(site.crewWeeks > 0) || site.retool) return 0;
-  const thr = siteShortages(world, tables, site).length ? SHORT_THROUGHPUT : 1;
   const remaining = Math.max(0, site.crewWeeks - site.workDone);
-  return Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / thr) * thr;
+  return Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining, workRoom(site));
 }
 
 /**
@@ -1555,7 +1568,7 @@ export function siteShortages(world, tables, site) {
     && goodShortage(world, tables, site.state, tables.goods.index.get(id)));
 }
 
-/** Stage 7.2. Fund crews, apply one ceiling penalty, and finish on work and elapsed time. */
+/** Stage 7.2. Fund crews, work as far as the materials allow (workRoom), and finish on work and elapsed time. */
 export function progress(ctx) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -1573,21 +1586,20 @@ export function progress(ctx) {
       left += Math.max(0, site.mat[id] - site.got[id]) * world.markets.price[s * nG + tables.goods.index.get(id)];
     }
     const shortfall = left * TOPUP_MARGIN - site.cash - site.credit;
-    const ownersSite = (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS;   // P5-budget: treasury sites are funded at 6.3b
+    const ownersSite = !site.foreclosed && (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS;   // a foreclosed site is the bank's: no owner top-up. P5-budget: treasury sites are funded at 6.3b
     if (ownersSite && shortfall > 0 && world.nations.ownersCash[n] > INVEST.TOPUP_COVER * shortfall) {
       pay(world, HOLDER.OWNERS, n, HOLDER.SITE, i, shortfall);
     }
-    const throughput = siteShortages(world, tables, site).length ? SHORT_THROUGHPUT : 1;
     const remaining = Math.max(0, site.crewWeeks - site.workDone);
-    let crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining / throughput);
+    const room = workRoom(site);
+    let crewWk = Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining, room);
     // Construction points bought from the sector this week count as work done; the site's own crews do the rest (the fallback).
-    const bought = Math.min(site.cpWk ?? 0, remaining);
+    const bought = Math.min(site.cpWk ?? 0, remaining, room);
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);
       site.cpSector = (site.cpSector ?? 0) + bought;
-      const planned = crewWk * throughput;
-      crewWk = planned > EPS ? Math.max(0, planned - bought) / planned * crewWk : 0;
+      crewWk = Math.max(0, crewWk - bought);
     }
     site.cpLast = bought;
     const want = crewWk * wage;
@@ -1596,7 +1608,7 @@ export function progress(ctx) {
       if (site.cash < want) draw(ctx, i, want - site.cash);
       wShare = Math.min(1, Math.max(0, site.cash) / want);
     }
-    const pShare = throughput * wShare;
+    const pShare = wShare;
     const work = crewWk * pShare * siteFill(world, tables, s);   // crews hired through the labour market (P4-labour s.4.5)
     if (work > 0) {
       const ha = labourParams(tables).ha, dn = ha >= 0 ? donors(world, s, ha) : [];
@@ -1625,13 +1637,15 @@ export function progress(ctx) {
     // A partially funded week with real progress is not inactivity.
     const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(work > EPS) && !(bought > EPS) && !arrived;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;
+    // 17 Dec 2026: a stalled site is never abandoned. With a loan owed the bank takes it over (firms.foreclose; a method
+    // switch only pays its cash to the bank and keeps waiting); with none it waits. Once per stall: stuck restarts at 0.
     if (site.stuck >= INVEST.STUCK_WEEKS) {
-      firms.abandonSite(ctx, i);
-      site.abandoned = true;
-      if (site.enclosed > 0 && world.labour?.plotP0) { world.labour.plotP0[site.state] += site.enclosed; site.enclosed = 0; }   // the plot land comes back
-      ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'abandon', target: { type: 'site', id: i }, amount: site.cost,
-        because: [{ factor: stalled ? 'no_cash' : 'no_progress', value: INVEST.STUCK_WEEKS }] });
-      continue;
+      site.stuck = 0;
+      firms.foreclose(ctx, i, [{ factor: stalled ? 'no_cash' : 'no_progress', value: INVEST.STUCK_WEEKS }]);
+    }
+    if (site.foreclosed) {   // the bank funds what the site still needs on its own loan (draw() pays crews and materials from the line)
+      const need = left * TOPUP_MARGIN - site.cash - site.credit;
+      if (need > 0) site.credit += need;
     }
     const equipped = !site.retool || Object.keys(site.mat).every((id) => site.got[id] >= DONE_SHARE * site.mat[id] - EPS);
     if (equipped && site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
@@ -1643,6 +1657,7 @@ export function progress(ctx) {
       const b = firms.openVintage(ctx, i);
       site.done = true;
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'finish', target: { type: 'site', id: i }, amount: site.size, building: b });
+      if (site.foreclosed) { firms.hold(ctx, b, site.bank); firms.sellHeld(ctx, b); }   // the bank holds the finished building and sells it when investors pay the price (retried every month end)
       continue;
     }
     setWant(ctx, site);

@@ -713,7 +713,7 @@ test('ANSWER I2 (a): one partial default per spell (as built): a second over-rev
 test('BUG 7 central bank: the AI rate rule reads the nation\'s jobless share (cold above 8%: the target falls)', () => {
   const sim = fresh(), w = sim.world, H = w.households, nat = w.states.nation;
   w.nations.banking[A] = BANKING.CENTRAL;
-  const r0 = w.central.rate[A];
+  const r0 = w.central.rate[A] = 0.05;                       // above the 2% start and floor, so a cut is possible
   for (let s = 0; s < nat.length; s++) if (nat[s] === A) H.jobless[s] = 0.2 * H.labour[s];
   w.banks.conf[A] = 60;
   cb.weekly(ctxOf(sim, 0));

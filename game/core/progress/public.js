@@ -123,7 +123,9 @@ export function outputs(ctx) {
   for (let s = 0; s < nS; s++) {
     const persons = heads[s] * 1000;               // heads in thousands (R1)
     svc.places[s] = PLACES_PER_LEVEL * school[s];
-    svc.schoolRate[s] = schoolRate(eduStep(world, world.states.nation[s]), svc.places[s], CHILD_SHARE * persons);
+    // units (17 Dec 2026): a level is 3 thousand teachers x 50 pupils = 150 thousand places, so the children are counted in
+    // thousands too (heads); was persons, which made every school a thousand times too small
+    svc.schoolRate[s] = schoolRate(eduStep(world, world.states.nation[s]), svc.places[s], CHILD_SHARE * heads[s]);
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.hospCover[s] = Math.min(1, hosp[s] / HOSP_LEVELS);
     const city = (popOn ? people.cityShare(world, s) : CITY_SHARE) * persons;

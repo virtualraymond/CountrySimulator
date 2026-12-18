@@ -103,14 +103,17 @@ export function lendingRoom({ reserves, deposits, capital, loans, reserveRatio, 
 /**
  * profitSurprise(ring36) -> surprise share. DONE (test model model3.py banks()).
  * ring36: the nation's monthly building profit, oldest first, newest last (36 months).
- * expected3 = sum(first 33) / 33 x 3; surprise = (sum(last 3) - expected3) / max(|expected3|, 1).
+ * expected3 = sum(first 33) / 33 x 3; surprise = (sum(last 3) - expected3) / max(|expected3|, size).
+ * size (Raymond, 17 Dec 2026): three months of the nation's output, so the swing is measured against the size of the
+ * economy. Against the expected profit alone, an ordinary month flipped the confidence target between its floor and
+ * its cap (profit 222, -384, 2,581 a month in one nation). Without a size it is 1, as before.
  */
-export function profitSurprise(ring36) {
+export function profitSurprise(ring36, size = 1) {
   let older = 0, recent = 0;
   const n = ring36.length;
   for (let i = 0; i < n; i++) (i < n - 3 ? (older += ring36[i]) : (recent += ring36[i]));
   const exp3 = (older / Math.max(1, n - 3)) * 3;
-  return (recent - exp3) / Math.max(Math.abs(exp3), 1);
+  return (recent - exp3) / Math.max(Math.abs(exp3), size, 1);
 }
 
 /**
@@ -680,7 +683,8 @@ function monthEnd(ctx) {
     for (let j = 0; j < 12; j++) loss12 += B.lossRing[n * 12 + j];
     B.loss12[n] = loss12;
     const normCap = normalCapital(B.capital[n], lendBook(B, n));
-    const target = confidenceTarget(profitSurprise(B.profitRing.subarray(n * 36, n * 36 + 36)), loss12, normCap,
+    const size = world.nations.avgSet?.[n] ? 13 * world.nations.outAvg[n] : 1;   // three months of output (13 weeks)
+    const target = confidenceTarget(profitSurprise(B.profitRing.subarray(n * 36, n * 36 + 36), size), loss12, normCap,
       HOOKS.confAdd(world, n));                             // P5-politics moods, unrest (default 0)
     B.confTarget[n] = target;
     const c0 = B.conf[n], c1 = stepConfidence(c0, target, true);   // floor applied below, after the panic test

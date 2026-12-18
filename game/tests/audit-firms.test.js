@@ -20,7 +20,7 @@ import { HOOKS, INCOME } from '../core/hooks.js';
 import { reopen, recordProfits, INVEST } from '../core/finance/investment.js';
 import { needs, decide } from '../core/labour/market.js';
 import { P10, KEEP, depositShare, fillWeeks } from '../core/labour/params.js';
-import { nextCarry, TRADE } from '../core/trade/traders.js';
+import { TRADE } from '../core/trade/traders.js';
 import { listServices } from '../core/state.js';
 
 const TEST5 = [new URL('../maps/testmodel/', import.meta.url), new URL('../maps/test5/', import.meta.url)];
@@ -94,7 +94,7 @@ test('reserve: cash above R* + svc is paid out at once; a loss draws the reserve
 });
 
 // FIXED (firms audit Q4 (b), owner answer of 16 Dec 2026): the owners' pool has a floor at 0; short -> a level mothballs
-test('cover: a building with no reserve left passes its loss to its owners up to their cash (pool floor 0); short -> a level mothballs at once', async () => {
+test('cover: a building with no reserve left passes its loss to its owners up to their cash (pool floor 0); short -> no mothball, coverShortWk set (17 Dec 2026 closure rule)', async () => {
   const { tables, w, ctx, idx, alerts, reasons } = await world();
   const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state];
   bd.revE = 50; bd.costE = 100; bd.cash = 0;
@@ -104,8 +104,9 @@ test('cover: a building with no reserve left passes its loss to its owners up to
   assert.ok(Math.abs(w.nations.ownersCash[n]) < 1e-9, 'the pool stops at 0');
   assert.ok(Math.abs(bd.cash + 40) < 1e-9, 'the unpaid 40 stays a hole in the building\'s cash (arrears / default path)');
   assert.ok(Math.abs(bd.acct.dividend + 10) < 1e-9, 'a negative dividend of what the owners could pay');
-  assert.equal(mothCap(bd), levelOf(tables, bd), 'one level mothballed at once');
-  assert.ok(reasons.some((r) => r.act === 'mothball' && r.because[0].factor === 'owners_cash'));
+  assert.equal(mothCap(bd), 0, 'no mothballing: the closure rule replaced answer E');
+  assert.equal(bd.coverShortWk, w.week);
+  assert.ok(!reasons.some((r) => r.act === 'mothball'));
   assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-6);
   ctx.date = { monthEnd: true, weekOfMonth: 3 };
   settleWeek(ctx, b, 100, 100);
@@ -113,27 +114,21 @@ test('cover: a building with no reserve left passes its loss to its owners up to
   assert.ok(w.nations.ownersCash[n] >= 0);
 });
 
-// Owner answer to I3 (b), 16 Dec 2026 (specs/AUDIT-INTEGRATION.md): was a level every week once the pool was empty
-test('ANSWER I3 (b): an uncovered loss forces at most ONE mothballed level per building per 4 weeks; money conserved', async () => {
-  const { tables, w, ctx, idx, reasons } = await world();
-  const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state], lvl = levelOf(tables, bd);
+// 17 Dec 2026 closure rule: replaced owner answer I3 (b) (one mothballed level per 4 weeks)
+test('an uncovered loss never mothballs; it records coverShortWk each week; money conserved', async () => {
+  const { w, ctx, idx, reasons } = await world();
+  const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state];
   bd.revE = 50; bd.costE = 100; bd.cash = 0;
   w.nations.ownersCash[n] = 0;                                      // the owners' pool is empty all along
-  const m0 = moneyTotal(w), w0 = w.week, moth = [];
-  for (let k = 0; k < 9; k++) {
-    w.week = w0 + k;
-    settleWeek(ctx, b, 50, 100);
-    moth.push(mothCap(bd) / lvl);
-  }
-  assert.deepEqual(moth.map((x) => Math.round(x * 1e9) / 1e9), [1, 1, 1, 1, 2, 2, 2, 2, 3], 'one level at weeks 0, 4 and 8 only');
-  assert.equal(reasons.filter((r) => r.act === 'mothball' && r.because[0].factor === 'owners_cash').length, 3);
-  assert.equal(bd.coverMothWk, w0 + 8);
+  const m0 = moneyTotal(w), w0 = w.week;
+  for (let k = 0; k < 9; k++) { w.week = w0 + k; settleWeek(ctx, b, 50, 100); }
+  assert.equal(mothCap(bd), 0);
+  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 0);
+  assert.equal(bd.coverShortWk, w0 + 8);
   assert.ok(bd.cash < 0, 'the unpaid losses stay a hole in its cash (arrears / default path)');
   assert.ok(w.nations.ownersCash[n] >= 0);
   assert.ok(Math.abs(moneyTotal(w) - m0) < 1e-6);
-  // a building that never had a cover mothball carries no new field (its hash is unchanged)
-  assert.equal('coverMothWk' in w.buildings[idx('t5_a0:farm')], false);
-  assert.equal(FIRM.COVER_MOTH_WEEKS, 4);
+  assert.equal('coverShortWk' in w.buildings[idx('t5_a0:farm')], false);   // optional field: unaffected buildings carry none
 });
 
 test('cover: the loan service set aside is covered too, so stage 6.3 finds the cash (no arrears path for buildings)', async () => {
@@ -176,18 +171,15 @@ test('mothballed building: costs go to 0, so R* -> 0 and its reserve drains to t
 // ------------------------------------------------------------------ mothballing and reopening (firms, investment)
 
 // (firms audit Q3 (a) and Q5 (a), 16 Dec 2026: a loss week is a margin EMA below 0; a test-model level is 10% of built)
-test('mothball: exactly 26 loss weeks in a row mothball one level; a week with the margin EMA at 0 or above restarts the count', async () => {
-  const { tables, w, ctx, idx } = await world();
-  const b = idx('t5_a1:mill'), bd = w.buildings[b], K = bd.capacity, L = levelOf(tables, bd);
+test('loss weeks: counted, a week with the margin EMA at 0 or above restarts the count; never mothballs (17 Dec 2026 closure rule)', async () => {
+  const { w, ctx, idx } = await world();
+  const bd = w.buildings[idx('t5_a1:mill')];
   bd.run = 1; bd.lossWeeks = 0;
   for (let k = 0; k < 25; k++) { bd.revE = 1; bd.costE = 2; mothballStep(ctx); }
   bd.revE = 2; bd.costE = 2; mothballStep(ctx);                      // margin 0 is not a loss
-  assert.equal(bd.lossWeeks, 0); assert.equal(mothCap(bd), 0);
-  for (let k = 0; k < 25; k++) { bd.revE = 1; bd.costE = 2; mothballStep(ctx); }
-  assert.equal(mothCap(bd), 0);
-  bd.revE = 1; bd.costE = 2; mothballStep(ctx);
-  assert.equal(mothCap(bd), L); assert.equal(bd.lossWeeks, 0);
-  assert.ok(Math.abs(bd.run - (K - L) / K) < 1e-12, 'run capped at the open share');
+  assert.equal(bd.lossWeeks, 0);
+  for (let k = 0; k < 30; k++) { bd.revE = 1; bd.costE = 2; mothballStep(ctx); }
+  assert.equal(bd.lossWeeks, 30); assert.equal(mothCap(bd), 0); assert.equal(bd.run, 1);
 });
 
 // FIXED (firms audit Q5 (a), owner answer of 16 Dec 2026)
@@ -211,7 +203,7 @@ test('mothball: public buildings and plots never count loss weeks', async () => 
 });
 
 // FIXED (firms audit B1, 16 Dec 2026): the loss count no longer skips a building planned or staffed down to run 0
-test('mothball: a building at run 0 still paying its KEEP staff counts loss weeks and mothballs', async () => {
+test('loss weeks: a building at run 0 still paying its KEEP staff counts loss weeks (and is not mothballed)', async () => {
     const { w, ctx, idx } = await world();
     const b = idx('t5_a1:mill'), bd = w.buildings[b];
     // the KEEP floor: at run 0 the production lines still need KEEP x full staff (labour.needs), so wages are paid
@@ -219,11 +211,11 @@ test('mothball: a building at run 0 still paying its KEEP staff counts loss week
     assert.ok(bd.capStaff > 0 && KEEP > 0, 'run 0 still staffs KEEP x full');
     bd.lossWeeks = 0;
     for (let k = 0; k < FIRM.MOTHBALL_WEEKS; k++) { bd.run = 0; bd.revE = 0; bd.costE = 5; mothballStep(ctx); }
-    assert.ok(mothCap(bd) > 0, `lossWeeks ${bd.lossWeeks}, moth ${bd.moth}: a building losing at run 0 is never mothballed`);
+    assert.equal(bd.lossWeeks, FIRM.MOTHBALL_WEEKS); assert.equal(mothCap(bd), 0);
   });
 
 // FIXED (firms audit Q3 (a), 16 Dec 2026): loss weeks are weeks with the margin EMA (revE < costE) below 0
-test('mothball: a building losing on average (25 loss weeks, 1 small profit week) is eventually mothballed', async () => {
+test('loss weeks: a building losing on average (25 loss weeks, 1 small profit week) is never mothballed (closure rule)', async () => {
     const { w, ctx, idx } = await world();
     const b = idx('t5_a2:mill'), bd = w.buildings[b];
     bd.run = 1; bd.lossWeeks = 0; bd.revE = 100; bd.costE = 100;
@@ -234,12 +226,12 @@ test('mothball: a building losing on average (25 loss weeks, 1 small profit week
       mothballStep(ctx);
     }
     assert.ok(sum < 0);
-    assert.ok(mothCap(bd) > 0, `5 years, mean profit ${sum / 260} a week, owners paid ${-sum}: never mothballed`);
+    assert.equal(mothCap(bd), 0);
   });
 
 // FIXED Q2 (a) (investment fix, owner answer of 16 Dec 2026): reopen also needs the state's own return >= the hurdle
 // (candidates' place.own: its own ring; tests/audit-investment.test.js FIXED M6 drives it through the real rings)
-test('FIXED Q2 mothball/reopen: a level mothballed for losses does not reopen while the building would still lose (no 30-week cycle)', async () => {
+test('closure rule: a losing building is never mothballed, so there is nothing to reopen (no 30-week cycle)', async () => {
     const { w, ctx, idx } = await world();
     const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state];
     bd.capacity = 0.8; bd.built = 8; bd.run = 1; bd.lossWeeks = 0;              // decayed to one level (10% of built)
@@ -255,15 +247,14 @@ test('FIXED Q2 mothball/reopen: a level mothballed for losses does not reopen wh
     assert.ok(reopens === 0, `3 years: ${mothballs} mothballs, ${reopens} reopens, owners paid ${lossWeeksPaid} loss weeks of 156`);
   });
 
-test('reopen: one level a month, only at/above the hurdle (nation and state\'s own return); what decay took stays lost', async () => {
+test('reopen: one level a month, no return test (collapse B4), a held building stays shut; what decay took stays lost', async () => {
   const { w, ctx, idx } = await world();
   const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state];
   const L = levelOf(ctx.tables, bd, FIRM.REOPEN_LEVEL);              // test model: 10% of built (Q5 (a))
   bd.moth = 2.5 * L;
   const cand = (ret, own) => [{ state: bd.state, type: bd.type, perUnit: { ret, hurdle: 0.1 }, place: { own: { ret: own } } }];
-  reopen(ctx, n, cand(0.0999, 0.5)); assert.equal(bd.moth, 2.5 * L);
-  reopen(ctx, n, cand(0.5, 0.0999)); assert.equal(bd.moth, 2.5 * L);
-  reopen(ctx, n, cand(0.1, 0.1)); assert.equal(bd.moth, 1.5 * L);
+  bd.hold = true; reopen(ctx, n, cand(0.5, 0.5)); assert.equal(bd.moth, 2.5 * L); delete bd.hold;
+  reopen(ctx, n, cand(0.0999, 0.0999)); assert.equal(bd.moth, 1.5 * L);   // below the hurdle: reopens anyway
   assert.equal(reopenLevel(ctx, b), L); assert.equal(reopenLevel(ctx, b), 0.5 * L); assert.equal(reopenLevel(ctx, b), 0);
   assert.equal(mothCap(bd), 0);
 });
@@ -389,15 +380,3 @@ test('staff floor: need = full x max(run, KEEP) on the open levels (mothballed l
 
 // ------------------------------------------------------------------ freight asks to the traders (J (c), moot)
 
-test('freight asks: nextCarry caps at what the tightest leg carried; at the cap it grows 25% only with spare freight offer, else holds', () => {
-  assert.equal(nextCarry(null, 100, 0.4), 40);
-  assert.equal(nextCarry(null, 2, 0.4), TRADE.CARRY_MIN);
-  assert.equal(nextCarry(40, 40, 1, true), 40 * (1 + TRADE.CARRY_GROW));
-  assert.equal(nextCarry(40, 40, 1), 40);                             // market audit T3: a full freight market holds it
-  assert.equal(nextCarry(40, 10, 1), null);
-  assert.equal(nextCarry(null, 10, 1), null);
-  // bounded: from any carry, with spare freight offer the cap grows past the flow instead of ratcheting down
-  let c = 5;
-  for (let k = 0; k < 30; k++) c = nextCarry(c, Math.min(c, 100), 1, true) ?? c;
-  assert.ok(c > 100, 'the cap grows past the flow instead of ratcheting down');
-});

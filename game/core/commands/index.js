@@ -120,6 +120,7 @@ export const COMMANDS = {
     if (b < 0) return reject(ctx, cmd, 'unknown_building');
     const bd = world.buildings[b];
     if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
+    if (bd.bankHeld) return reject(ctx, cmd, 'bank_holds');   // the bank runs it until it is sold
     // TECH-REWORK s.2: `method` names a technique, a step of another group (power, labour, secondary: it replaces that group's
     // step and keeps the rest), a whole mix ('technique+step+step') or an id of before the rework (core/pm.js)
     const parts = tables.methods ? replacePart(tables, bd.method, method) : null;

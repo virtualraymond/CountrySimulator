@@ -12,7 +12,6 @@
 import { HOLDER, pay } from './money.js';
 import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
-import { CEILING, goodShortage, isShortage } from './market/shortage.js';
 import { CLS } from './market/rationing.js';
 import { at, listServices, mothCap } from './state.js';
 import * as households from './households.js';
@@ -23,6 +22,7 @@ import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf } from './labour/plots.js';
+import { CONSTRUCTION, serviceOf } from './finance/construction.js';
 import { composeRow } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
@@ -60,7 +60,7 @@ export const CARTING_SERVICE = 'haulage';
 export const RAIL_SERVICE = 'railfreight';
 /** Thresholds for reason records and alerts (CONTRACTS.md s.6). */
 export const RUN_NOTE = 0.05;
-export const SHORT_THROUGHPUT = 0.5;
+/** Orders scale to the scarcest other input: 25% headroom, never below 10% (collapse stage 1 A). */
 /** An input worth at most this share of the outputs at base is a supply (markMinor; warm-up priming only). */
 export const MINOR_INPUT = 0.15;
 export const WORN_SHARE = 0.4;
@@ -396,22 +396,27 @@ export function decay(ctx) {
   }
 }
 
-/** Input orders and filled quantities still settle at actual cost. Only the local
- * price at the first output posting determines this week's single throughput cut.
- * Inputs that clear later, including service inputs, still have last week's quote. */
+/** Delivered share of input slot i: the share of its full need that arrived (collapse stage 1 A). No record = 1. */
+const delivered = (bd, i) => bd.inFill?.[i] ?? 1;
+
+/** A building short of an input still makes MIN_THROUGHPUT of its output (Victoria 3's shortage penalty: at most half is lost);
+ * the rest follows what was delivered. Without the floor a loop of industries (timber -> tools -> timber) starves itself to zero. */
+export const MIN_THROUGHPUT = 0.5;
+
+/** Input factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest delivered share over the recipe's input slots (goods and services); 1 with none.
+ * shortages = the slots delivering under 95%. Slots read this week's fill if their book has cleared, else last week's. */
 export function inputFactor(world, tables, bd, r) {
   const shortages = [];
+  let factor = 1;
   for (let i = 0; i < r.inputs.length; i++) {
-    const { item, perCap } = r.inputs[i];
-    if (!(perCap > 0)) continue;
-    if (item.kind === 'good') {
-      if (goodShortage(world, tables, bd.state, item.idx)) shortages.push(i);
-    } else {
-      const j = bd.state * listServices(tables).length + item.idx;
-      if (isShortage(world.services.price[j], world.services.base[j])) shortages.push(i);
-    }
+    if (!(r.inputs[i].perCap > 0)) continue;
+    const d = delivered(bd, i);
+    if (d < factor) factor = d;
+    if (d < 0.95) shortages.push(i);
   }
-  return { factor: shortages.length ? SHORT_THROUGHPUT : 1, shortages };
+  factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * factor;
+  bd.inFactor = factor;
+  return { factor, shortages };
 }
 
 const itemId = (tables, it) => (it.kind === 'good' ? tables.goods.rows[it.idx].id : listServices(tables)[it.idx].id);
@@ -423,15 +428,15 @@ function postingFactor(ctx, P, bd, r) {
   if (P.factors.has(bd)) return P.factors.get(bd).factor;
   const f = inputFactor(ctx.world, ctx.tables, bd, r);
   if (r.outputs.length > 1) P.factors.set(bd, f);
-  const short = f.shortages.length > 0;
+  const short = f.factor < 0.95;
   bd.acct.shortInputs = f.shortages;
   if (short !== bd.short) {
     bd.short = short;
     const because = f.shortages.map(i => ({
-      factor: 'input_price_ceiling', value: CEILING, id: itemId(ctx.tables, r.inputs[i].item),
+      factor: 'input_fill', value: delivered(bd, i), id: itemId(ctx.tables, r.inputs[i].item),
     }));
     const rec = { kind: 'produce', actor: { type: 'building', id: bd.id }, act: short ? 'short' : 'supplied', amount: f.factor, because };
-    if (short) rec.target = { type: r.inputs[f.shortages[0]].item.kind, id: because[0].id };
+    if (short && f.shortages.length) rec.target = { type: r.inputs[f.shortages[0]].item.kind, id: because[0].id };
     ctx.reason(rec);
   }
   return f.factor;
@@ -447,7 +452,7 @@ export function yieldOf(world, tables, s) {
 
 /**
  * postSells(ctx, book, s, g): for each building in state s whose recipe outputs good g (dense order):
- *   heldBefore = stocks.heldOf; inputFactor = 0.5 for any number of inputs at the ceiling, else 1;
+ *   heldBefore = stocks.heldOf; inputFactor = the lowest delivered share of its inputs (1 with none);
  *   made = perCap x capacity x run x inputFactor x world.mods.output[s,g] (x yield if yieldApplies);
  *   stocks.addHeld(made); flows.made += made; acct.made += made;
  *   book.addSell({ type: BUILDING, id: b, qty: stocks.offerQty(heldBefore, made, price / base) }).
@@ -554,6 +559,41 @@ function valueParts(world, P, r, s) {
 }
 
 /**
+ * cpUse(ctx, P, s) -> the share of its staffed capacity the construction sector of state s runs this week (Raymond, 17 Dec 2026
+ * night: no construction, no goods cost). The points wanted in s are last week's recorded demand for the service (world.services.demand)
+ * or this week's live sites' weekly rate if more; week 0 has no record: the full capacity. wanted / what the sector's staffed
+ * capacity can make, at most 1: every sector building of the state gets the same share (shared by capacity). The sector orders its
+ * materials for that share only and offers that share of its points; wages are paid to the staff it has all the same.
+ */
+function cpUse(ctx, P, s) {
+  const cache = P.cpUse ?? (P.cpUse = new Map());
+  let u = cache.get(s);
+  if (u !== undefined) return u;
+  const { world, tables } = ctx, k = serviceOf(tables);
+  u = 1;
+  if (k >= 0 && world.services && world.week >= 1) {
+    let cap = 0;
+    for (const b of P.sellK[s * P.nK + k]) {
+      const bd = world.buildings[b], o = P.recipes[b].outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+      if (o) cap += o.perCap * bd.capacity * bd.run;
+    }
+    let want = world.services.demand[s * P.nK + k] ?? 0;
+    let sites = 0;
+    for (const site of world.sites ?? []) {
+      if (site.state !== s || site.done || site.abandoned || site.retool || !(site.crewWeeks > 0)) continue;
+      sites += Math.min(site.crewWeeks / Math.max(1, site.weeks), Math.max(0, site.crewWeeks - site.workDone));
+    }
+    want = Math.max(want, sites);
+    u = cap > 0 ? Math.min(1, want / cap) : 0;
+  }
+  cache.set(s, u);
+  return u;
+}
+
+/** isSector(tables, bd) -> the building is the construction sector (its service exists in the tables). */
+const isSector = (tables, bd) => bd.type === CONSTRUCTION && serviceOf(tables) >= 0;
+
+/**
  * postBuys(ctx, book, s, idx, isService): building orders for good (or service) idx in state s:
  *   inputs:  qty = perCap x capacity x run, tag = input slot, cls BUILDING,
  *            bid = value added per unit of this input = (output value - other inputs' cost) / perCap at the
@@ -561,7 +601,8 @@ function valueParts(world, P, r, s) {
  *   upkeep:  qty = perCap x capacity x run, tag = -1, bid = value added of the running capacity / qty;
  *   carting (service 'haulage' only): qty = ctx.scratch.carting[b] (0.1 x bulk per unit sold, halved when the
  *            state has a railway; markets s.1.2), tag = -2, bid as upkeep.
- * Sets inFill[slot] = 0 when an input is ordered; settleBook's noteBuy then writes got / ordered, so an input
+ * A building always orders its full need (17 Dec 2026: the stage 1 rule that cut orders to the scarcest input trapped
+ * itself, as nothing extra was shipped to a building that ordered less; a shortage now costs throughput only). Sets inFill[slot] = 0 when ordered; settleBook's noteBuy then writes got / ordered, so an input
  * that finds no seller (no noteBuy call) counts as unfilled.
  */
 export function postBuys(ctx, book, s, idx, isService) {
@@ -572,8 +613,10 @@ export function postBuys(ctx, book, s, idx, isService) {
     const bd = world.buildings[b], r = P.recipes[b];
     const running = bd.capacity * bd.run;
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
+    const sec = tag >= 0 && isSector(ctx.tables, bd);
+    if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
     if (tag === -1) qty *= HOOKS.upkeepFund(world, b);  // upkeep materials paid by the line (P5-budget; 1 = all)
-    if (!(qty > 0)) continue;
+    if (!(qty > 0)) { if (sec) bd.inFill[tag] = 1; continue; }   // nothing ordered, nothing missing
     const v = valueParts(world, P, r, s);
     let bid = tag >= 0
       ? (v.out - (v.inp - perCap * v.price(r.inputs[tag].item))) / perCap
@@ -595,7 +638,7 @@ export function postServiceSells(ctx, book, s, k) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const factor = postingFactor(ctx, P, bd, r);
-    const q = o.perCap * bd.capacity * bd.run * factor;
+    const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1);
     book.addSellAt(HOLDER.BUILDING, b, q, -1);
   }
 }
@@ -616,6 +659,8 @@ export function loseUnsold(ctx, book) {
   for (let j = 0; j < book.nSell; j++) {
     if (sType[j] !== HOLDER.BUILDING) continue;
     const bd = world.buildings[sId[j]];
+    // Raymond, 17 Dec 2026 (evening): no stockpiles. Every building loses what it offered and did not sell, as under the
+    // 16 Dec reference rule; the keep-in-stock rule of earlier that day is withdrawn (it fed a six-year boom off year-one stock).
     const lost = Math.min(sQty[j] - sGot[j], stocks.heldOf(tables, bd, g));
     if (!(lost > 0)) continue;
     stocks.takeHeld(world, tables, bd, g, lost);
@@ -703,7 +748,9 @@ export function settle(ctx) {
     const own = owned ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n };
     const avail = bd.cash - svc;
     let div = 0;
-    if (avail < 0) {
+    if (bd.bankHeld && world.fin && world.credit) {   // held by the bank: no cover, no dividend; its loss is lent on its loan, its profit repays it
+      div = firms.heldSettle(ctx, b, avail, Rs);
+    } else if (avail < 0) {
       const amount = owned ? firms.cover(ctx, b, -avail) : -avail;
       if (!owned) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
       if (own.type === HOLDER.OWNERS) upCover[own.id] += amount;

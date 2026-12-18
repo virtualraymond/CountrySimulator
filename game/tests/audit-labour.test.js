@@ -166,23 +166,28 @@ test('M3: the raise test is m - 10% x wage bill ÷ revenue >= 15%: just above it
 
 // ------------------------------------------------------------------ 2. lay-offs (s.5.5 + owner Q3)
 
-test('loss lay-off cadence: rho <= 0.66, a real loss (owner M2), reserve < 0.5: 5% of every line, then 4 weeks cooldown and hiring pause', () => {
+test('loss lay-off cadence: a real loss, reserve < 0.5: 5% of full staff, then 4 weeks cooldown and hiring pause (17 Dec 2026 closure rule: no rho band)', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const bd = world.buildings[bOf(world, 't5_a1:ironworks')];
   freezeAll(world, [{ building: bd.id, margin: -0.05, rho: 0.6, reserve: 0.1 }]);
   const Es = [bd.emp[0]], lay = [];
   for (let w = 0; w < 13; w++) {
     labourWeek(ctx, w);
-    if (bd.emp[0] < Es.at(-1) - 1e-12) { lay.push(w); near(bd.emp[0], 0.95 * Es.at(-1)); assert.equal(bd.hireWait, P10.NO_HIRE); }
+    if (bd.emp[0] < Es.at(-1) - 1e-12) { lay.push(w); near(bd.emp[0], Es.at(-1) - P10.LAYOFF_STEP * Es[0]); assert.equal(bd.hireWait, P10.NO_HIRE); }
     Es.push(bd.emp[0]);
   }
   assert.deepEqual(lay, [0, 4, 8, 12]);
-  // between the bands (0.66 < rho < 1.2): neither cut nor lay off, and no cooldown is started
+  // between the old bands (0.66 < rho < 1.2): at a real loss it lays off too (closure rule); at m = 0.05 nothing
   const s1 = sim(), c1 = ctxOf(s1), b1 = s1.world.buildings[bOf(s1.world, 't5_a1:ironworks')];
   freezeAll(s1.world, [{ building: b1.id, margin: 0.05, rho: 1.0, reserve: 0.1 }]);
   const e1 = b1.emp[0], w1 = b1.wage;
   for (let w = 0; w < 8; w++) labourWeek(c1, w);
   near(b1.emp[0], e1); near(b1.wage, w1); assert.equal(b1.cool, 0);
+  const s3 = sim(), c3 = ctxOf(s3), b3 = s3.world.buildings[bOf(s3.world, 't5_a1:ironworks')];
+  freezeAll(s3.world, [{ building: b3.id, margin: -0.05, rho: 1.0, reserve: 0.1 }]);
+  const e3 = b3.emp[0];
+  labourWeek(c3, 0);
+  assert.ok(b3.emp[0] < e3);
   // owner M2: poor workers and a margin in [0, 10%] (no real loss): no lay-off, no cooldown (it runs on reserves/owners)
   const s2 = sim(), c2 = ctxOf(s2), b2 = s2.world.buildings[bOf(s2.world, 't5_a1:ironworks')];
   freezeAll(s2.world, [{ building: b2.id, margin: 0, rho: 0.6, reserve: 0.1 }]);
@@ -205,7 +210,7 @@ test('FIXED L2 (owner M2): at a fixed price a building with a POSITIVE 8% margin
   near(bd.emp[0], E0);
 });
 
-test('M2 and ANSWER N2 (16 Dec 2026: keep the floor at KEEP x need): at a fixed price and a real loss, lay-offs come 5% every 4 weeks and stop at KEEP x need (never below); staff never rises', () => {
+test('closure rule (17 Dec 2026; replaced M2 / N2 KEEP floor): at a fixed price and a real loss, lay-offs come 5% of full staff every 4 weeks down to zero; staff never rises', () => {
   const s0 = sim(), { world } = s0, ctx = ctxOf(s0);
   const b = bOf(world, 't5_a1:ironworks'), bd = world.buildings[b];
   freezeAll(world, [{ building: bd.id, margin: -0.05, rho: 0.6, reserve: 0.1 }]);
@@ -213,16 +218,15 @@ test('M2 and ANSWER N2 (16 Dec 2026: keep the floor at KEEP x need): at a fixed 
   let prev = E0, last = -1, floor = 0;
   for (let w = 0; w < 120; w++) {
     labourWeek(ctx, w);
-    floor = KEEP * ctx.scratch.emp.need[b][0];
-    assert.ok(bd.emp[0] <= prev + 1e-12 && bd.emp[0] >= floor - 1e-9, `week ${w}: ${bd.emp[0]}`);
+    assert.ok(bd.emp[0] <= prev + 1e-12 && bd.emp[0] >= -1e-9, `week ${w}: ${bd.emp[0]}`);
     if (bd.emp[0] < prev - 1e-12) {
-      assert.ok(prev - bd.emp[0] <= P10.LAYOFF_STEP * prev + 1e-9);
+      assert.ok(prev - bd.emp[0] <= P10.LAYOFF_STEP * E0 + 1e-9);
       if (last >= 0) assert.ok(w - last >= P10.COOL);
       last = w;
     }
     prev = bd.emp[0];
   }
-  near(bd.emp[0], floor);                                           // reached the floor (0.95^21 x 90 < 31.5) and held it
+  near(bd.emp[0], 0);                                               // 20 steps of 5% of full staff: zero, and held
   assert.ok(last < 100);
 });
 
@@ -401,7 +405,7 @@ test('FIXED L6 (owner M5): an old building with no staff steers by its full-run 
   assert.ok(asked > 0, 'the reopened level asks for staff');
 });
 
-test('M5: under 50% of need the decision margin is the full-run week at today\'s prices; a building whose full run loses does not hire', () => {
+test('M5: with no staff the decision margin is the week it would run at today\'s prices and deliveries; a building whose run loses does not hire', () => {
   const setUp = (priceMult) => {
     const s0 = sim(), { world } = s0, ctx = ctxOf(s0), nG = world.dims.nGoods;
     const b = bOf(world, 't5_a1:ironworks'), bd = world.buildings[b];
@@ -416,8 +420,8 @@ test('M5: under 50% of need the decision margin is the full-run week at today\'s
     const dm = LM.decisionMargin(world, T5, bd, lines, sig, 0, need);
     const x = LM.expectedWeek(world, T5, bd, lines, bd.wage);
     assert.ok(dm.under); near(dm.m, (x.rev - x.cost) / x.rev, 1e-12);
-    // at half the need or more the EMA margin is back
-    assert.equal(LM.decisionMargin(world, T5, bd, lines, sig, 0.5 * need, need).m, sig.m);
+    // with any staff the EMA margin is back (17 Dec 2026: no 50%-of-need threshold)
+    assert.equal(LM.decisionMargin(world, T5, bd, lines, sig, 0.05 * need, need).m, sig.m);
     let asked = 0;
     for (let w = 0; w < 26; w++) { world.week = 100 + w; LM.needs(ctx); LM.decide(ctx); asked += ctx.scratch.emp.req[b][0]; }
     return { asked, m: dm.m };

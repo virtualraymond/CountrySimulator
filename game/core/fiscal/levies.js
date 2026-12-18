@@ -15,8 +15,9 @@
 //   A building duty above 0 adds 1 collection need point per state (capital.md "stamp duties 1 per state").
 //
 // Nudges (F.nudges [] { id, nation, kind, type, state, building, rate, until }), weekly at 6.3b:
-//   subsidy  { type, rate <= 0.10 }: TREASURY -> each private building of the type in n: rate x its revenue this week;
-//            line SUBSIDIES. At most 2 subsidy types a nation (tbl-ai 3.5).
+//   subsidy  { type, on? }: not a nudge record: switches the type in or out of the nation's full-subsidy list
+//            (world.fiscal.fullSubsidy[n], see runFullSubsidies); on omitted = toggle. An old save's rate subsidy record is
+//            turned into "type is in the list" the first week it runs.
 //   licence  { type, rate <= 0.10 }: each private building of the type in n -> TREASURY: rate x revenue (a levy). At
 //            most 1 at a time.
 //   guarantee { building }: a private building in n: TREASURY -> building max(0, 0.05 / 52 x book - profit this week)
@@ -43,12 +44,31 @@ export const STAMP = Object.freeze({
 export const LEVY = Object.freeze({ SHARES: 0, BUILDING: 1, LICENCE: 2, N: 3 });
 export const NUDGE = Object.freeze({
   KINDS: Object.freeze(['subsidy', 'licence', 'guarantee', 'invite']),
-  RATE_MAX: 0.10, SUBSIDY_TYPES: 2, LICENCES: 1,
+  RATE_MAX: 0.10, LICENCES: 1,
   GUARANTEE_RETURN: 0.05, GUARANTEE_WEEKS: 1040, GUARANTEE_YEARS_REVENUE: 2,
   INVITE_WEEKS: 260, INVITE_MULT: 1.2,
 });
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
+
+/** Carriers every nation subsidises from the start (17 Dec 2026): transport must not fail for want of profit. */
+export const CARRIERS = Object.freeze(['wagonyard', 'railway', 'port']);
+/** Subsidised from the start: the carriers (the construction sector is the treasury's own, so needs no subsidy). */
+export const SUBSIDISED = Object.freeze([...CARRIERS]);
+
+/** fullSubsidyOf(world, n) -> the building types nation n subsidises in full, as in Victoria 3: world.fiscal.fullSubsidy[n]
+ *  once a nation has changed its list, else the carriers (no field in a new game, so old saves load unchanged). */
+export const fullSubsidyOf = (world, n) => world.fiscal?.fullSubsidy?.[n] ?? SUBSIDISED;
+
+/** setFullSubsidy(world, n, type, on) -> the list after the change. Creates world.fiscal.fullSubsidy (one array a nation,
+ *  each a copy of CARRIERS) only the first time any nation changes its list. */
+export function setFullSubsidy(world, n, type, on) {
+  const F = world.fiscal;
+  if (!F.fullSubsidy) F.fullSubsidy = Array.from({ length: world.dims.nNations }, () => [...SUBSIDISED]);
+  const list = F.fullSubsidy[n] ?? (F.fullSubsidy[n] = [...SUBSIDISED]), i = list.indexOf(type);
+  if (on && i < 0) list.push(type); else if (!on && i >= 0) list.splice(i, 1);
+  return list;
+}
 
 /** ensureLevies(world): fields on world.fiscal (lazy, so saves made before Phase 10 load). */
 export function ensureLevies(world) {
@@ -141,13 +161,17 @@ export function checkNudge(ctx, n, a) {
   if (a.cancel !== undefined) return mine.some((x) => x.id === a.cancel) ? null : 'unknown_nudge';
   if (!NUDGE.KINDS.includes(a.kind)) return 'unknown_kind';
   const rateOk = (r) => typeof r === 'number' && Number.isFinite(r) && r > 0 && r <= NUDGE.RATE_MAX;
-  if (a.kind === 'subsidy' || a.kind === 'licence') {
+  if (a.kind === 'subsidy') {      // full subsidy: on / off for the type; no rate, no limit
+    if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
+    if (a.on !== undefined && typeof a.on !== 'boolean') return 'range';
+    return null;
+  }
+  if (a.kind === 'licence') {
     if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
     if (!rateOk(a.rate)) return 'range';
-    if (mine.some((x) => x.kind === a.kind && x.type === a.type)) return 'duplicate';
-    if (a.kind === 'subsidy' && mine.filter((x) => x.kind === 'subsidy').length >= NUDGE.SUBSIDY_TYPES) return 'limit';
-    if (a.kind === 'licence' && mine.filter((x) => x.kind === 'licence').length >= NUDGE.LICENCES) return 'limit';
-    if (mine.some((x) => (x.kind === 'subsidy' || x.kind === 'licence') && x.type === a.type)) return 'duplicate';
+    if (mine.some((x) => x.kind === 'licence' && x.type === a.type)) return 'duplicate';
+    if (mine.filter((x) => x.kind === 'licence').length >= NUDGE.LICENCES) return 'limit';
+    if (mine.some((x) => x.kind === 'subsidy' && x.type === a.type)) return 'duplicate';
     return null;
   }
   if (a.kind === 'guarantee') {
@@ -172,6 +196,7 @@ export function checkNudge(ctx, n, a) {
 export function addNudge(ctx, n, a) {
   const { world, tables } = ctx, F = ensureLevies(world);
   if (a.cancel !== undefined) { F.nudges = F.nudges.filter((x) => !(x.nation === n && x.id === a.cancel)); return a.cancel; }
+  if (a.kind === 'subsidy') { setFullSubsidy(world, n, a.type, a.on ?? !fullSubsidyOf(world, n).includes(a.type)); return null; }
   const id = F.nudgeId++;
   const rec = { id, nation: n, kind: a.kind, type: a.type ?? null, state: -1, building: a.building ?? null, rate: a.rate ?? 0,
     until: world.week + (a.kind === 'guarantee' ? NUDGE.GUARANTEE_WEEKS : a.kind === 'invite' ? NUDGE.INVITE_WEEKS : (a.weeks > 0 ? a.weeks : 1e9)) };
@@ -185,23 +210,48 @@ export function addNudge(ctx, n, a) {
   return id;
 }
 
-/** runNudges(ctx): weekly at 6.3b. Subsidies, licence fees, guarantees; expired nudges dropped. */
+/**
+ * runFullSubsidies(ctx): weekly at 6.3b, the Victoria 3 subsidy. A private building of a type in fullSubsidyOf(nation) is
+ * flagged bd.subsidised and the TREASURY pays its loss of the week (line SUBSIDIES; acct.profit += the payment). The
+ * labour market reads the flag: a subsidised building never cuts wages or lays off for a loss and keeps hiring to full.
+ */
+export function runFullSubsidies(ctx) {
+  const { world } = ctx, F = ensureLevies(world), nat = world.states.nation, B = world.buildings;
+  for (let b = 0; b < B.length; b++) {
+    const bd = B[b];
+    const on = !bd.plot && !bd.closed && isPrivate(bd) && fullSubsidyOf(world, nat[bd.state]).includes(bd.type);
+    if (!on) { if (bd.subsidised) bd.subsidised = false; continue; }
+    bd.subsidised = true;
+    const loss = -(bd.acct?.profit ?? 0);
+    if (!(loss > 0)) continue;
+    const n = nat[bd.state];
+    pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, loss); bookSpend(world, n, LINE.SUBSIDIES, loss); F.subsidyTotal[n] += loss;
+    bd.acct.profit += loss;
+  }
+}
+
+/** runNudges(ctx): weekly at 6.3b. Full subsidies, licence fees, guarantees; expired nudges dropped. */
 export function runNudges(ctx) {
   const { world } = ctx, F = ensureLevies(world), w = world.week;
+  // old saves: a rate subsidy record becomes "the type is in the nation's full-subsidy list" (the record is dropped)
+  if (F.nudges.some((x) => x.kind === 'subsidy')) {
+    for (const x of F.nudges) if (x.kind === 'subsidy') setFullSubsidy(world, x.nation, x.type, true);
+    F.nudges = F.nudges.filter((x) => x.kind !== 'subsidy');
+  }
+  runFullSubsidies(ctx);
   if (!F.nudges.length) return;
   F.nudges = F.nudges.filter((x) => x.until > w);
   const nat = world.states.nation, B = world.buildings;
   for (const x of F.nudges) {
     const n = x.nation;
-    if (x.kind === 'subsidy' || x.kind === 'licence') {
+    if (x.kind === 'licence') {
       for (let b = 0; b < B.length; b++) {
         const bd = B[b];
         if (bd.type !== x.type || nat[bd.state] !== n || !isPrivate(bd) || bd.closed) continue;
         const amt = x.rate * Math.max(0, bd.acct?.revenue ?? 0);
         if (!(amt > 0)) continue;
         // acct.profit carries the nudge, so P3 recordProfits (stage 7.1, after 6.3b) and the investors see it.
-        if (x.kind === 'subsidy') { pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, amt); bookSpend(world, n, LINE.SUBSIDIES, amt); F.subsidyTotal[n] += amt; bd.acct.profit += amt; }
-        else { pay(world, HOLDER.BUILDING, b, HOLDER.TREASURY, n, amt); bookLevy(world, n, LEVY.LICENCE, amt); bd.acct.profit -= amt; }
+        pay(world, HOLDER.BUILDING, b, HOLDER.TREASURY, n, amt); bookLevy(world, n, LEVY.LICENCE, amt); bd.acct.profit -= amt;
       }
     } else if (x.kind === 'guarantee') {
       const b = B.findIndex((y) => y.id === x.building);

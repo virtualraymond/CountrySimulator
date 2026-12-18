@@ -47,17 +47,17 @@ test('factors: fB, fD (piecewise), fI (DE15)', () => {
   near(fI(1), 1); near(fI(0), 1.05); near(fI(0.8), 1.02); near(fI(1.5), 0.9); near(fI(2.5), 0.75); near(fI(3), 0.7); near(fI(9), 0.6);
 });
 
-test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5, base 30 per Q8)', () => {
+test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base births 46, deaths 21 since 17 Dec 2026)', () => {
   const sim = fresh({ 't5_a2:farmhands': [370, 560, 70] });
   const w = sim.world;
-  w.pop.pin = { fed: { '*': 1 }, lit: { '*': 0.15 }, r: { '*': 1 }, cityShare: { '*': 0 } };
+  w.pop.pin = { fed: { '*': 1 }, sol: { '*': 30 }, lit: { '*': 0.15 }, r: { '*': 1 }, cityShare: { '*': 0 } };
   const ctx = ctxOf(sim);
   const I = read(ctx);
   const C = cityUpdate(ctx, I, MF4);
   vitalMonth(ctx, I, C, MF4);
-  const k = MF4 / 12, B = 40 * (1 - 0.25 * 0.15);
+  const k = MF4 / 12, B = 46 * (1 - 0.25 * 0.15);
   const births = B / 1000 * 1000 * k;
-  const d = [1.5 * 30 / 1000 * 370 * k, 0.4 * 30 / 1000 * 560 * k, 3.1 * 30 / 1000 * 70 * k];
+  const d = [1.5 * 21 / 1000 * 370 * k, 0.4 * 21 / 1000 * 560 * k, 3.1 * 21 / 1000 * 70 * k];
   const fl = w.flows.pop, s = S('t5_a2');
   near(fl[s * 8 + 0], births); near(fl[s * 8 + 1], d[0] + d[1] + d[2]);
   const c1 = 370 - d[0], w1 = 560 - d[1], o1 = 70 - d[2];
@@ -71,8 +71,8 @@ test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5, base 30 p
 test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts births', () => {
   const sim = fresh({ 't5_a1:farmhands': [370, 560, 70], 't5_b3:farmhands': [370, 560, 70] });
   const w = sim.world;
-  w.pop.pin = { fed: { t5_a1: 0.55, t5_b3: 1 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };
-  w.nations.health[1] = 0.3;                         // b3: D = max(14, 30 x 0.3) = 14; births 40 x 1.05 x 1.10 (frontier)
+  w.pop.pin = { fed: { t5_a1: 0.55, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 30 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };   // sol 0: death factor 4
+  w.nations.health[1] = 0.3;                         // b3: D = max(9, 21 x 0.3) = 9; births 46 x 1.05 x 1.10 (frontier)
   w.pop.freeLand[S('t5_b3')] = 1000;                 //   = 46.2 a thousand: births - deaths above +3% -> births cut
   const ctx = ctxOf(sim);
   const I = read(ctx);
@@ -81,7 +81,7 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   const s1 = S('t5_a1'), s0 = S('t5_b3');
   near(fl[s1 * 8] - fl[s1 * 8 + 1], -0.04 * 1000 * k);
   near(fl[s0 * 8] - fl[s0 * 8 + 1], 0.03 * 1000 * k);
-  assert.equal(w.pop.dRate[g('t5_b3', 'fa')], 14);
+  assert.equal(w.pop.dRate[g('t5_b3', 'fa')], 9);
 });
 
 test('famine: 8 weeks below 0.80 -> on (alert, reason); 8 weeks above 0.90 -> off (s.5.4)', () => {

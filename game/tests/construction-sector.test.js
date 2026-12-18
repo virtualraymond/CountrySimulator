@@ -12,10 +12,15 @@ import * as inv from '../core/finance/investment.js';
 import { serviceOf, ownCostPerCp, cpPrice, fallbackBill } from '../core/finance/construction.js';
 import { floorMult } from '../core/services.js';
 import { unitBuildCost } from '../core/finance/firms.js';
+import { HOLDER } from '../core/money.js';
+import { nationMean, linesOf } from '../core/labour/market.js';
+import { labourParams } from '../core/labour/params.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables: AUR, hash } = await loadTables(SRC);
 const mkTable = (rows) => ({ table: 'startBuildings', schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
+// the sector's own inputs are taken as delivered: the cold start's market sends it no timber, and production now follows deliveries
+const FED = { ...AUR, methods: { ...AUR.methods, rows: AUR.methods.rows.map((m) => (m.building === 'construction' ? { ...m, inputs: [] } : m)) } };
 const BARE = { ...AUR, startBuildings: mkTable(AUR.startBuildings.rows.filter((r) => r.type !== 'construction')) };   // no sector anywhere
 const STATE = AUR.states.index.get('elelard');
 const K = serviceOf(AUR), nK = listServices(AUR).length;
@@ -23,7 +28,8 @@ const K = serviceOf(AUR), nK = listServices(AUR).length;
 /** a world with one wagon yard site (17 CP) in elelard over 3 weeks; ample: the state's sector is 12 levels. */
 function withSite(tables, { ample = false } = {}) {
   const sim = createSim({ tables, tablesHash: hash, seed: 'cs' }), w = sim.world, n = w.states.nation[STATE];
-  if (ample) { const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction'); b.capacity = 12; b.built = 12; }
+  // one level unless ample (the start had one level a state until 17 Dec 2026 night; it is now sized to the first year's demand)
+  { const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction'); if (b) { b.capacity = ample ? 12 : 1; b.built = b.capacity; } }
   w.sites.length = 0;
   const ctx = { world: w, tables, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
@@ -31,10 +37,12 @@ function withSite(tables, { ample = false } = {}) {
   w.sites[i].weeks = 3;
   return { sim, w, site: w.sites[i], ctx };
 }
+/** runs weeks until the site is done (its materials are taken as delivered, see below). */
 function finish(sim, site, max = 40) {
   const ledger = createLedger(), prices = [];
   let k = 0;
   for (; k < max && !site.done; k++) {
+    for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];   // work waits for materials (collapse B1): the cold start's market does not deliver them, so they count as arrived
     const r = runWeek(sim, { ledger });
     assert.deepEqual(r.breaks ?? [], [], `ledger holds in week ${k}`);
     prices.push({ svc: cpPrice(sim.world, sim.tables ?? AUR, STATE), own: ownCostPerCp(sim.world, sim.tables ?? AUR, STATE) });
@@ -73,24 +81,27 @@ test('the service, the building and its methods exist; the start has sector leve
 });
 
 test('a site in a state with a sector buys CP and finishes; with no sector it finishes on its own crews, slower and dearer', () => {
-  const A = withSite(AUR, { ample: true });
+  const A = withSite(FED, { ample: true });
   const a = finish(A.sim, A.site);
   assert.ok(A.site.done, 'finished');
   assert.ok(A.site.cpSector > 0.99 * A.site.crewWeeks, `bought its CP from the sector (${A.site.cpSector})`);
   assert.ok((A.site.cpOwn ?? 0) < 0.01 * A.site.crewWeeks);
   assert.ok(a.prices.some((p) => p.svc < p.own), 'the sector sold under what its own crews cost');
   const B = withSite(BARE);
-  const b = finish(B.sim, B.site);
+  // 17 Dec 2026: no stockpiles. The state's Hands are all in work (210 Hands, none jobless), so the fallback crews (113 Hands a week) are staffed
+  // 5-13% a week from the odd job-seeker and the peasants allowed on a site: measured 55 weeks to finish (it was inside 40 before), hence 120.
+  const b = finish(B.sim, B.site, 120);
   assert.ok(B.site.done, 'finished on fallback crews');
   assert.equal(B.site.cpSector ?? 0, 0);
   assert.ok(Math.abs(B.site.cpOwn - B.site.crewWeeks) < 0.02 * B.site.crewWeeks, 'its own crews did all the work');
   assert.ok(Object.keys(B.site.fb).length === 3 && B.site.fb.timber > 0, 'and bought their own timber, bricks and tools');
   assert.ok(b.weeks > a.weeks, `slower without a sector (${b.weeks} vs ${a.weeks} weeks)`);
-  assert.ok(b.prices.every((p) => p.own >= 0.9 * b.prices[0].own), 'priced at its own crews');
+  const ownAvg = b.prices.reduce((s, p) => s + p.own, 0) / b.prices.length;   // material prices swing week to week (instant price rule)
+  assert.ok(ownAvg >= 0.8 * b.prices[0].own, 'priced at its own crews');
 });
 
 test('a short sector sells what it has; the site\'s own crews do the rest', () => {
-  const S = withSite(AUR);
+  const S = withSite(FED);
   finish(S.sim, S.site);
   assert.ok(S.site.done);
   assert.ok(S.site.cpSector > 0 && S.site.cpOwn > 0, `both: ${S.site.cpSector.toFixed(1)} bought, ${S.site.cpOwn.toFixed(1)} own`);
@@ -117,7 +128,7 @@ test('method switch: steel frame + electric cranes makes 2.4x CP per Hand and bu
   assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 0.6) < 1e-6);
 });
 
-test('unsold sector capacity is not made, and a sector that loses mothballs like any building', () => {
+test('unsold sector capacity is not made, and a sector that loses is not mothballed (17 Dec 2026 closure rule; week 0 has no demand record, so it orders in full once)', () => {
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'moth' }), w = sim.world;
   const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
   b.capacity = 1; b.built = 1; w.sites.length = 0;
@@ -130,7 +141,7 @@ test('unsold sector capacity is not made, and a sector that loses mothballs like
   assert.equal(b.acct.revenue ?? 0, 0, 'no revenue');
   assert.ok((b.acct.profit ?? 0) < 0, 'wages and inputs are paid all the same: a loss');
   assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], []);
-  assert.ok(b.mothballed || b.moth > 0, 'mothballed after the loss weeks');
+  assert.ok(!b.mothballed && !(b.moth > 0), 'not mothballed after the loss weeks: labour lays it off instead');
 });
 
 test('investors count CP at the construction price: the building bill is CP x price + fittings', () => {
@@ -153,9 +164,53 @@ test('investors count CP at the construction price: the building bill is CP x pr
 });
 
 test('live sites of an older save (no CP fields) run on: new site fields are default-safe', () => {
-  const S = withSite(AUR);
+  const S = withSite(FED);
   for (const f of ['fb', 'cpWk', 'cpLast', 'ownLast', 'cpSector', 'cpOwn']) delete S.site[f];
   finish(S.sim, S.site);
   assert.ok(S.site.done, 'finished without the fields');
   assert.ok(S.site.cpSector + S.site.cpOwn > 0.98 * S.site.crewWeeks);
+});
+
+// Raymond, 17 Dec 2026 (night): the construction sector is government owned, pays the nation's mean wage, and buys materials only for the points wanted.
+test('a new game\'s construction sectors are the treasury\'s, and private investors never pick the type', () => {
+  const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'gov' }), w = sim.world;
+  const secs = w.buildings.filter((x) => x.type === 'construction');
+  assert.ok(secs.length >= 6);
+  for (const b of secs) assert.equal(b.ownerType, HOLDER.TREASURY, b.id);
+  const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  for (let n = 0; n < w.dims.nNations; n++) assert.ok(!inv.candidates(ctx, n).some((c) => c.type === 'construction'), 'no private candidate of the type');
+});
+
+test('a sector with no points wanted buys no materials; with sites it buys for them; wages are paid either way', () => {
+  const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'use' }), w = sim.world;
+  w.sites.length = 0;
+  const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
+  const ledger = createLedger();
+  for (let k = 0; k < 3; k++) assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], []);
+  assert.equal(w.services.demand[STATE * nK + K], 0, 'nobody wants points');
+  assert.equal(b.acct.inputs, 0, 'no points wanted: no materials bought');
+  assert.ok(b.acct.wages > 0, 'the staff it has is paid all the same');
+  const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  const n = w.states.nation[STATE], cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
+  inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
+  runWeek(sim, { ledger });
+  assert.ok(w.services.demand[STATE * nK + K] > 0, 'the site wants points');
+  assert.ok(b.acct.inputs > 0, 'points wanted: materials bought for them');
+});
+
+test('the sector pays the nation\'s mean wage per profession and does not move with its margin', () => {
+  const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'wage' }), w = sim.world;
+  w.sites.length = 0;
+  const b = w.buildings.find((x) => x.state === STATE && x.type === 'construction');
+  const LP = labourParams(AUR), ledger = createLedger();
+  runWeek(sim, { ledger }); runWeek(sim, { ledger });
+  const lines = linesOf(AUR, LP, b), n = w.states.nation[STATE];
+  const mean = nationMean(w, AUR, LP)[n * LP.nP + (lines[0].p === LP.co ? LP.fa : lines[0].p)];
+  assert.ok(mean > 0 && Math.abs(b.wage * lines[0].lad / mean - 1) < 0.06, `wage ${b.wage * lines[0].lad} ~ the nation mean ${mean}`);
+  const before = b.wage;
+  b.revE = 0; b.costE = 1000; b.lossWeeks = 40;      // a deep loss: a private building would cut or lay off
+  runWeek(sim, { ledger }); runWeek(sim, { ledger });
+  const mean2 = nationMean(w, AUR, LP)[n * LP.nP + (lines[0].p === LP.co ? LP.fa : lines[0].p)];
+  assert.ok(Math.abs(b.wage * lines[0].lad / mean2 - 1) < 0.06, 'still the nation mean');
+  assert.ok(b.wage > 0.9 * before, 'no cut for a loss');
 });

@@ -31,7 +31,7 @@ const sim5 = async (opts = {}) => { const tables = await load(); const sim = cre
 const idx = (w, id) => w.buildings.findIndex((b) => b.id === id);
 
 // (firms audit of 16 Dec 2026: a loss week is a margin EMA below 0, Q3 (a); a test-model level is 10% of built, Q5 (a))
-test('E: 26 loss weeks mothball one level at a time; the last level mothballs the building (run 0)', async () => {
+test('E: 26 loss weeks no longer mothball (17 Dec 2026 closure rule); the loss weeks are only counted', async () => {
   const { tables, w } = await sim5();
   const b = idx(w, 't5_a0:mill'), bd = w.buildings[b];
   bd.capacity = 40; bd.built = 40; bd.run = 1;
@@ -40,12 +40,9 @@ test('E: 26 loss weeks mothball one level at a time; the last level mothballs th
   const reasons = [], ctx = { world: w, tables, reason: (r) => reasons.push(r) };
   bd.revE = 1; bd.costE = 2; bd.lossWeeks = FIRM.MOTHBALL_WEEKS - 1;
   mothballStep(ctx);
-  assert.equal(bd.moth, 4); assert.equal(bd.mothballed, false);
-  assert.equal(openCap(bd), 36); assert.equal(bd.run, 36 / 40); assert.equal(bd.lossWeeks, 0);
-  bd.moth = 38; bd.lossWeeks = FIRM.MOTHBALL_WEEKS - 1;   // 2 open: less than a level
-  mothballStep(ctx);
-  assert.equal(bd.mothballed, true); assert.equal(bd.run, 0); assert.equal(mothCap(bd), 40); assert.equal(openCap(bd), 0);
-  assert.deepEqual(reasons.filter((r) => r.act === 'mothball').map((r) => r.amount), [4, 2]);
+  assert.ok(!(bd.moth > 0)); assert.equal(bd.mothballed, false); assert.equal(bd.run, 1);
+  assert.equal(bd.lossWeeks, FIRM.MOTHBALL_WEEKS);
+  assert.equal(reasons.filter((r) => r.act === 'mothball').length, 0);
 });
 
 test('E: mothballed levels run 0, have no staff and wear at the idle rate (one week of the game)', async () => {
@@ -62,7 +59,7 @@ test('E: mothballed levels run 0, have no staff and wear at the idle rate (one w
   assert.ok(bd.moth <= bd.capacity);
 });
 
-test('E: reopenLevel gives back one level; the game reopens only at or above the hurdle where the state\'s own return clears it too', async () => {
+test('E: reopenLevel gives back one level; the game reopens one a month with no return test (collapse B4)', async () => {
   const { tables, w } = await sim5();
   const b = idx(w, 't5_a1:mill'), bd = w.buildings[b];
   const reasons = [], ctx = { world: w, tables, reason: (r) => reasons.push(r) };
@@ -73,10 +70,9 @@ test('E: reopenLevel gives back one level; the game reopens only at or above the
   const n = w.states.nation[bd.state];
   // place.own: the state's own return of the type (investment audit M6 (a), owner answer of 16 Dec 2026; was the sells gate)
   const cand = (ret, own) => [{ state: bd.state, type: bd.type, perUnit: { ret, hurdle: 0.1 }, place: { own: { ret: own } } }];
-  reopen(ctx, n, cand(0.09, 0.2)); assert.equal(bd.moth, 1.5 * L, 'below the hurdle: stays');
-  reopen(ctx, n, cand(0.2, 0.0999)); assert.equal(bd.moth, 1.5 * L, 'the state\'s own return under the hurdle: stays');
-  reopen(ctx, n, cand(0.1, 0.1)); assert.equal(bd.moth, 0.5 * L, 'both at the hurdle: one level');
-  reopen(ctx, n, cand(0.2, 0.2)); assert.equal(bd.moth, undefined); assert.equal(mothCap(bd), 0);
+  bd.hold = true; reopen(ctx, n, cand(0.2, 0.2)); assert.equal(bd.moth, 1.5 * L, 'held by the player: stays'); delete bd.hold;
+  reopen(ctx, n, cand(0.09, 0.2)); assert.equal(bd.moth, 0.5 * L, 'below the hurdle: reopens anyway');
+  reopen(ctx, n, cand(0.2, 0.0999)); assert.equal(bd.moth, undefined); assert.equal(mothCap(bd), 0);
   assert.deepEqual(reasons.filter((r) => r.act === 'reopen').map((r) => r.amount), [L, L, 0.5 * L]);
 });
 

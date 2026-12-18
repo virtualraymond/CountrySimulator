@@ -4,9 +4,9 @@
 
 export const POP = Object.freeze({
   // s.5.2 births (per thousand a year)
-  B0: 40, FB_LO: 0.7, LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
+  B0: 46, FB_LO: 0.7, LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
   // s.5.3 deaths: base 30 (Q8 adopted: 30 instead of 32), floor 14, age multipliers child / work / old
-  D0: 30, DMIN: 14, MAGE: Object.freeze([1.5, 0.4, 3.1]),
+  D0: 21, DMIN: 9, MAGE: Object.freeze([1.5, 0.4, 3.1]),
   CITY_D: 1.25, COVER_D: 0.25, SLUM_D: 0.2, SLUM_D_CODES: 0.1,
   // s.5.3 net natural cap per group (share a year): births - normal deaths in [NET_LO, NET_HI]
   NET_LO: -0.04, NET_HI: 0.03,

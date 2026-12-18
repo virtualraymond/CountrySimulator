@@ -142,11 +142,11 @@ test('owner decision (c): the AI\'s state building projects follow the private i
   let built = 0;
   for (let w = 0; w < 26; w++) {
     for (let n = 0; n < ai.isAI.length; n++) F.level[n * N_LINE + LINE.STATE_WORKS] = Math.max(1, F.level[n * N_LINE + LINE.STATE_WORKS]);
-    runWeek(sim, {});
+    const wk = runWeek(sim, {});
     for (const c of sim.inbox) {                                    // AI commands issued this week (applied next week)
-      if (c.kind !== 'state_build' || c.args.leg !== undefined) continue;
+      if (c.kind !== 'state_build' || c.args.leg !== undefined || c.args.type === 'construction') continue;   // the construction sector is the state's own (gaps.worksConstruction), not a private-rule project
       built++;
-      const ctx = { world: sim.world, tables, rng: sim.rng, date: {}, scratch: {}, reason() {}, alert() {} };
+      const ctx = { world: sim.world, tables, rng: sim.rng, date: {}, scratch: wk.scratch, reason() {}, alert() {} };   // the week's hiring requests (staff count, 17 Dec 2026)
       const n = tables.nations.index.get(c.nation), s = tables.states.index.get(c.args.state);
       const cand = candidates(ctx, n).find((x) => x.state === s && x.type === c.args.type);
       assert.ok(cand, `${c.args.state} ${c.args.type}: a candidate`);

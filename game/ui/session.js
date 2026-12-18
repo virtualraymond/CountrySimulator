@@ -85,5 +85,16 @@ export async function restart({ seed = '1', nation = null, envelope = null, map 
   ctx.me = msg.me ?? 0;
   ctx.meId = msg.static?.ids?.nations?.[ctx.me];
   store.ready(msg);
+  // 17 Dec 2026 (night): the nation a game is opened on is the player's. Opened without the setup screen the game had no
+  // player (world.setup.player -1), so the AI ran this nation too: it queued government projects and undid orders.
+  // The same order as the top bar's "take over"; a save that already names a player keeps it.
+  claimPlayer(ctx, sim, store);
   return msg;
+}
+
+/** claimPlayer(ctx, sim, store): with no player nation set, the nation this game shows becomes the player's (see above). */
+export function claimPlayer(ctx, sim, store) {
+  const su = store.snap?.cont?.setup;
+  if (su && !(su.player >= 0) && ctx.meId != null && ctx.tables?.nations?.rows?.[ctx.me]?.playable !== false)
+    sim.command({ kind: 'progress_setup', nation: ctx.meId, args: { player: ctx.meId } });
 }

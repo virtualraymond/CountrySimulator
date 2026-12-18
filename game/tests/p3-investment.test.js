@@ -42,13 +42,21 @@ function world2(tables) {
 }
 
 const MILL = 2; // buildings row of the test model's mill
+// Since 17 Dec 2026 the return of a type that exists is read from today's prices and wages: 52 x the full-week margin
+// x the confidence factor. millMargin sets the mill's weekly margin per unit in state s through the price of cloth
+// (a mill makes 6/13 cloth and eats 3 x 6/13 cotton a week per unit; cotton 10; wage 5).
+const millMargin = (world, tables, s, m) => {
+  world.markets.price[s * world.dims.nGoods + tables.goods.index.get('cloth')] = (m + (6 / 13) * 3 * 10 + 5) / (6 / 13);
+};
+const M445 = 105 / 13;   // 52 x 105/13 x 1.06 = 445.2 a year per job
+// the profit ring now gives only the trend shown to the player
 const ring = (world, s, t, older, recent) => {
   const nT = tm('buildings').length, o = (s * nT + t) * inv.INVEST.RING;
   world.invest.profitRing.fill(older, o, o + 24);
   world.invest.profitRing.fill(recent, o + 24, o + 36);
 };
 
-test('worked numbers: expected profit, hurdle, shortage cut, build time, shrink (money s.6, capital s.3-5)', () => {
+test('worked numbers: expected profit, hurdle, tied-up return, build time, shrink (money s.6, capital s.3-5)', () => {
   // Expected profit: 12 x (6 + 0.5 x (6 - 4)) x (0.7 + 0.6 x 0.6) = 12 x 7 x 1.06.
   close(inv.expectedProfit(6, 4, 60), 89.04);
   // Hurdle: loan rate at bank rate 5%, confidence 60 = 8.6%; no premium for any owner group (DEPEASANTING s.8).
@@ -57,31 +65,34 @@ test('worked numbers: expected profit, hurdle, shortage cut, build time, shrink 
   close(inv.shortageSignal(0.9, 80, 50), 0);
   close(inv.shortageSignal(0, 50, 50), 0);
   close(inv.shortageSignal(1, 87.5, 50), 1);
-  close(inv.shortageCut(0.14, 1), 0.07);
+  close(inv.tiedReturn(0.14, 1, 0.1, 1), 0.14 / 1.1);
   // buildings.md: crew-weeks 25 -> 14 months -> 61 weeks; at least 12 months, at most 24.
-  assert.equal(inv.buildWeeks(25), 61);
-  assert.equal(inv.buildWeeks(0), 52);
-  assert.equal(inv.buildWeeks(1000), 104);
+  assert.equal(inv.buildWeeks(25), 25);   // build time x Victoria 3, 17 Dec 2026
+  assert.equal(inv.buildWeeks(0), 13);
+  assert.equal(inv.buildWeeks(1000), 78);
   // Owners short of cash: built smaller in proportion; under half a unit it waits.
   assert.deepEqual(inv.shrinkToCash(2, 400, 300), { size: 1.5, equity: 300 });
   assert.deepEqual(inv.shrinkToCash(2, 400, 50), { size: 0, equity: 0 });
 });
 
-test('candidates: extrapolated profit, cost with materials and crews, hurdle, size (test-model form)', () => {
+test('candidates: return at today\'s prices, cost with materials and crews, hurdle, size (test-model form)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30); // the nation's mills (owner rule 1: the type's return in n)
+  millMargin(world, tables, 0, M445); millMargin(world, tables, 1, M445);
+  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30); // past profits: only the trend shown to the player
   const ctx = ctxOf(tables, world);
   const c = inv.candidates(ctx, 0).find((x) => x.state === 0 && x.type === 'mill');
-  const E = 12 * (30 + 0.5 * 10) * 1.06;                     // 445.2 a year per job
+  const E = 52 * M445 * 1.06;                                // 445.2 a year per job: today's full-week margin x confidence factor
+  close(c.perUnit.trend, 10);                                // recent 30 - older 20, shown not used
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;      // crews at wage 5 + 20 iron at 50, x 1.1
   close(c.perUnit.exp, E);
   close(c.perUnit.cost, cost);
-  close(c.perUnit.ret, E / cost);
+  close(c.perUnit.T, 78 / 52);                                 // 86.7 crew-weeks: a 78-week build (18-month cap, 17 Dec 2026), materials all arriving
+  close(c.perUnit.ret, E / (cost * (1 + 0.086 * 1.5)));       // the money is tied up 1.5 years at the hurdle (collapse B2)
   close(c.perUnit.hurdle, 0.086);                             // the loan rate alone: no premium (DEPEASANTING s.8)
   assert.equal(c.perUnit.signal, 0);
   assert.equal(c.scale, 10);                                  // a present line: its own capacity (investment audit M2 (a), 16 Dec 2026; was max(10, 5, 3% of 1000))
-  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / cost - 0.086) / 0.05));
+  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * ((E / (cost * 1.129) - 0.086) / 0.05));
   // Sorted best first by return per pound.
   const list = inv.candidates(ctx, 0);
   for (let i = 1; i < list.length; i++) {
@@ -91,31 +102,33 @@ test('candidates: extrapolated profit, cost with materials and crews, hurdle, si
   assert.ok(!list.some((x) => x.type === 'plantation' || x.type === 'ironworks' || x.type === 'railway'));
 });
 
-test('candidates: iron shortage cuts the return and dearer iron raises the cost (capital s.3.3)', () => {
+test('candidates: an iron shortage lengthens the build (T) but not the cost (collapse B2)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30);
+  millMargin(world, tables, 0, M445); millMargin(world, tables, 1, M445);
   const iron = tables.goods.index.get('iron');
   world.invest.fillLast[0 * world.dims.nGoods + iron] = 0.9;
   world.invest.priceLast[0 * world.dims.nGoods + iron] = 87.5;
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
-  const cost = (86.66666666666666 * 5 + 20 * 50 / 0.9) * 1.1;
+  const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;
+  const T = 1.5 / 0.9;
   close(c.perUnit.signal, 1);
   close(c.perUnit.cost, cost);
-  close(c.perUnit.ret, (445.2 / cost) * 0.5);
+  close(c.perUnit.T, T);
+  close(c.perUnit.ret, 445.2 / (cost * (1 + 0.086 * T)));
 });
 
 test('candidates: building under way counted half own state, half whole market, less 3% (R4 rule 1, mild)', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30);
+  millMargin(world, tables, 0, M445); millMargin(world, tables, 1, M445);
   world.sites.push({ id: 0, type: 'mill', state: 0, nation: 0, owner: 0, size: 1, cost: 0, crewWeeks: 86.67, workDone: 0,
     mat: { iron: 20 }, got: { iron: 5 }, want: { iron: 0 }, gotWeek: { iron: 0 }, weeks: 104, age: 0, stall: 0,
     stuck: 0, cash: 0, loanId: -1, credit: 0, priority: false, done: false, abandoned: false });
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
   const x = 0.5 * (1 / 10) + 0.5 * (1 / 40) - 0.03;          // 0.0325
   close(c.perUnit.coming, x);
-  close(c.perUnit.exp, 445.2 - x * 52 * (6 / 13) * 40);       // expected price falls 1:1 with the share added
+  close(c.perUnit.exp, 445.2 - x * 52 * (6 / 13) * world.markets.price[0 * world.dims.nGoods + tables.goods.index.get('cloth')]);       // expected price falls 1:1 with the share added
   // "Being built" figure and materials owed.
   inv.updatePipeline(ctxOf(tables, world));
   const cloth = tables.goods.index.get('cloth'), iron = tables.goods.index.get('iron');
@@ -124,16 +137,19 @@ test('candidates: building under way counted half own state, half whole market, 
   close(world.invest.owed[iron], 15);
 });
 
-test('candidates: owner rule 1 (16 Dec 2026): the type is judged by its return across the nation', () => {
+test('candidates: owner rule 1 (17 Dec 2026): each state is judged by its own return at today\'s prices, whatever its past profits or the nation\'s', () => {
   const tables = makeTables();
   const world = world2(tables);
-  ring(world, 0, MILL, 20, 30);                               // 10 units earning 30 a month per unit lately
-  ring(world, 1, MILL, -10, -6);                              // 30 units losing 6
+  ring(world, 0, MILL, 20, 30);                               // s0 earned 30 a month per unit lately ...
+  ring(world, 1, MILL, -10, -6);                              // ... s1 lost 6 on 30 units
+  millMargin(world, tables, 0, -2);                           // but today cloth is cheap in s0
+  millMargin(world, tables, 1, M445);                         // and dear in s1
   const c = inv.candidates(ctxOf(tables, world), 0).filter((x) => x.type === 'mill');
-  // nation ring = (10 x ring_0 + 30 x ring_1) / 40: recent (300 - 180) / 40 = 3, older (200 - 300) / 40 = -2.5
-  const E = inv.expectedProfit(3, -2.5, 60);
-  for (const x of c) close(x.perUnit.exp + x.perUnit.coming * 52 * (6 / 13) * 40, E);   // the same type return in both states
   assert.equal(c.length, 2);
+  const e = (s) => c.find((x) => x.state === s).perUnit;
+  close(e(0).exp, 52 * -2 * 1.06); close(e(1).exp, 52 * M445 * 1.06);   // 52 x today's margin x confidence factor
+  assert.ok(e(0).ret < 0 && e(1).ret > e(1).hurdle);
+  close(e(0).trend, 5.5); close(e(1).trend, 5.5);              // the nation's ring gives only the trend shown: (10 x 10 + 30 x 4) / 40
 });
 
 test('candidates / plan: owner rule 2: a new line only where the state bought more of the good than it made', () => {
@@ -194,16 +210,12 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
   { skip: siteCash ? false : 'needs HOLDER.SITE in money.cashCell (package A)' }, () => {
     const tables = makeTables();
     const world = world2(tables);
-    ring(world, 0, MILL, 40, 60); ring(world, 1, MILL, 40, 60); // the mill ranks first (return ~56%)
+    millMargin(world, tables, 0, 180 / 13); millMargin(world, tables, 1, 180 / 13); // 52 x 180/13 x 1.06 = 763 a year per job: the mill ranks first (return ~56%)
     world.nations.banking = Int8Array.of(banks.BANKING.NONE); // No banking: owners pay 100%, no loans
     world.nations.ownersCash[0] = 10000;                     // budget 1500: the project is built smaller
     const ctx = ctxOf(tables, world, true);
     const before = world.nations.ownersCash[0] + world.households.cash[0];
-    inv.plan(ctx);                                            // no iron made or imported: start limit holds it back
-    assert.equal(world.sites.length, 0);
-    assert.ok(ctx.reasons.some((r) => r.act === 'hold' && r.because[0].factor === 'start_limit'));
-    world.invest.supplyMonth[tables.goods.index.get('iron')] = 100; // 12 months x 100 iron = room for 60 jobs
-    inv.plan(ctx);
+    inv.plan(ctx);                                            // no start limit: the site opens though no iron is made yet
     assert.ok(world.sites.length >= 1);
     const site = world.sites[0];
     assert.equal(site.type, 'mill');
@@ -211,7 +223,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     const unit = (86.66666666666666 * 5 + 20 * 50) * 1.1;
     close(site.size, 1500 / unit);
     close(site.cash, 1500);
-    assert.equal(site.weeks, 104);                            // 86.7 crew-weeks: 26 months, capped at 24
+    assert.equal(site.weeks, 78);                             // 86.7 crew-weeks, capped at 18 months (17 Dec 2026)
     assert.ok(ctx.reasons.some((r) => r.act === 'build' && r.target.id === 'mill'));
     assert.ok(ctx.reasons.some((r) => r.act === 'shrink' && r.target.id === 'mill'));
     for (let w = 0; w < 10; w++) {
@@ -223,22 +235,18 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     close(after, before);
   });
 
-test('a construction shortage halves one funded shift once, then clears below the ceiling', () => {
+test('a ceiling price no longer halves a funded shift; the site works as far as its materials allow (collapse B1)', () => {
   const tables = makeTables(), world = world2(tables), ctx = ctxOf(tables, world);
   const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 5000, equity: 5000, loan: 0, bank: -1 });
   const site = world.sites[i], shift = site.crewWeeks / site.weeks;
-  const iron = tables.goods.index.get('iron'), grain = tables.goods.index.get('grain');
-  assert.ok(Number.isInteger(grain));
+  const iron = tables.goods.index.get('iron');
   world.markets.base = new Float64Array(world.markets.price.length).fill(10);
-  site.mat.grain = 3;
-  site.want.grain = 1;
-  site.got.grain = site.gotWeek.grain = 0;
-  world.markets.price[iron] = world.markets.price[grain] = 17.5;
+  world.markets.price[iron] = 17.5;
   inv.progress(ctx);
-  close(site.workDone, shift / 2);
-  assert.equal(site.got.iron, 0);
-  world.markets.price[iron] = world.markets.price[grain] = 17.49;
+  close(site.workDone, shift);                              // no iron yet: one week of work ahead of it
   inv.progress(ctx);
-  close(site.workDone, shift * 1.5);
-  assert.equal(site.stuck, 0);
+  close(site.workDone, shift);                              // then it waits
+  site.got.iron = site.mat.iron;
+  inv.progress(ctx);
+  close(site.workDone, shift * 2);                          // iron arrived: full shifts, whatever the price
 });

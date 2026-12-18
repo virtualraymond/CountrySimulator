@@ -13,7 +13,7 @@ import { ECON, createWorld, at } from '../core/state.js';
 import { HOLDER } from '../core/money.js';
 import * as production from '../core/production.js';
 import * as traders from '../core/trade/traders.js';
-import { targetFlow, stepFlow, marketSlope, nextCarry, TRADE } from '../core/trade/traders.js';
+import { targetFlow, stepFlow, marketSlope, TRADE } from '../core/trade/traders.js';
 import { depthFactor, askFactor, purseFactor, OVERSEAS } from '../core/trade/overseas.js';
 import * as overseas from '../core/trade/overseas.js';
 import * as legs from '../core/trade/legs.js';
@@ -170,20 +170,22 @@ test('reference oversupply rule: the settled price is graded by the over-capacit
   assert.ok(Math.abs(ps[0] - PRICE.FLOOR) < 1e-9);                    // 60% spare: at the floor
 });
 
-test('reference oversupply rule and ANSWER Q1 (a) (16 Dec 2026: lost the same week, as coded) (production.loseUnsold): a building\'s offered-and-unsold goods leave its stock as spoiled', () => {
+test('no stockpiles (Raymond, 17 Dec 2026 evening; the keep-in-stock rule of that morning is withdrawn): every building loses what it offered and did not sell', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
-  world.buildings.push({ id: 'a0:farm', type: 'farm', state: 0, held: { grain: 30 }, acct: {} });
-  world.stocks.qty[at(world, 0, GRAIN)] += 30;
-  const q0 = world.stocks.qty[at(world, 0, GRAIN)];
-  const book = new Book(); book.reset(0, GRAIN, false);
-  book.addSellAt(HOLDER.BUILDING, world.buildings.length - 1, 25, 0);
-  book.addSellAt(HOLDER.TRADER, 0, 10, 0);
-  book.sGot[0] = 10; book.sGot[1] = 0;                                 // the building sold 10 of 25 offered
-  production.loseUnsold(ctx, book);
-  const i = at(world, 0, GRAIN), bd = world.buildings.at(-1);
-  assert.equal(bd.held.grain, 15); assert.equal(bd.acct.unsold, 15);
-  assert.equal(world.stocks.qty[i], q0 - 15);
-  assert.equal(world.flows.used[i], 15); assert.equal(world.flows.spoiled[i], 15);
+  const run = (plot) => {
+    world.buildings.push({ id: plot ? 'a0:plot' : 'a0:farm', type: 'farm', state: 0, held: { grain: 30 }, acct: {}, ...(plot ? { plot: true } : {}) });
+    world.stocks.qty[at(world, 0, GRAIN)] += 30;
+    const book = new Book(); book.reset(0, GRAIN, false);
+    book.addSellAt(HOLDER.BUILDING, world.buildings.length - 1, 25, 0);
+    book.sGot[0] = 10;                                                 // it sold 10 of 25 offered
+    production.loseUnsold(ctx, book);
+    return world.buildings.at(-1);
+  };
+  const i = at(world, 0, GRAIN);
+  const firm = run(false);
+  assert.equal(firm.held.grain, 15); assert.equal(firm.acct.unsold, 15); assert.equal(world.flows.spoiled[i], 15);
+  const plot = run(true);
+  assert.equal(plot.held.grain, 15); assert.equal(plot.acct.unsold, 15); assert.equal(world.flows.spoiled[i], 30);
 });
 
 // ---------- 4. Services under the reference rule (replaces the service glut rule, answer F, and finding S2) ----------
@@ -290,31 +292,12 @@ test('trader flow: marketSlope equals the slope of the price rule\'s target at t
 
 // ---------- 6. Freight carry (traders.nextCarry) on a full leg ----------
 
-test('carry: bounded (>= CARRY_MIN, finite) and shrinks to what the tightest leg took', () => {
-  assert.equal(nextCarry(null, 100, 0.5), 50);
-  assert.equal(nextCarry(null, 2, 0.5), TRADE.CARRY_MIN);
-  assert.equal(nextCarry(50, 50, 1, true), 62.5);                     // spare freight offer: try for more
-  assert.equal(nextCarry(50, 50, 1), 50);                             // a full freight market: hold (audit T3)
-  assert.equal(nextCarry(50, 30, 1), null);
-});
 
 // FIXED (market audit T3, 16 Dec 2026): the carry grows only while the route's freight markets have spare offer
-test('carry: one route on a leg that carries 50 a week, 200 waiting -> the freight asked settles at 50',
-  () => {
-    let carry = null; const asked = [];
-    for (let t = 0; t < 30; t++) {
-      const basis = Math.min(200, carry ?? Infinity);
-      asked.push(basis);
-      const spare = basis < 50;                                        // the leg's freight market: offer 50 a week
-      carry = nextCarry(carry, basis, Math.min(1, 50 / basis), spare);
-    }
-    const [lo, hi] = range(asked.slice(-10));
-    assert.ok(hi - lo < 1, `asked ${lo}..${hi}`);
-    assert.ok(Math.abs(asked.at(-1) - 50) < 1, `asked ${asked.at(-1)}`);
-  });
 
-test('carry (traders.dispatch): a route held at its carry grows it only when its freight market had spare offer', () => {
-  for (const [supply, want] of [[1e9, 10], [0, 8]]) {
+// Raymond, 17 Dec 2026: no carry cap. A cap left by an old save is cleared whatever the freight market did.
+test('carry (traders.dispatch): a route never keeps a carry cap', () => {
+  for (const [supply, want] of [[1e9, null], [0, null]]) {
     const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
     world.week = 5;
     const r = routeA0A2({ waiting: 8, carry: 8, legs: [0], dir: [1], modes: [MODE.ROAD], fill: [1], dst: 1, key: 'na:a0>a1:grain' });

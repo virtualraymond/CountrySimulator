@@ -35,14 +35,8 @@ const roadRoute = (extra) => ({ key: 'na:a0>a2:grain', nation: 0, good: GRAIN, s
   srcPrice: 0, seaUnits: 0, carry: null, ...extra });
 const total = (world) => { let t = 0; for (let i = 0; i < world.stocks.qty.length; i++) t += world.stocks.qty[i] + world.stocks.inTransit[i]; return t; };
 
-test('fix 1: freight carry caps the target flow and the goods freight is bought for', () => {
-  // pure rule: short -> basis x fill (at least CARRY_MIN); full while capped -> +25%; full, not capped -> no limit
-  close(traders.nextCarry(null, 100, 0.2), 20);
-  close(traders.nextCarry(null, 10, 0.1), traders.TRADE.CARRY_MIN);
-  close(traders.nextCarry(20, 20, 1, true), 25);   // market audit T3 (16 Dec 2026): grows only with spare freight offer
-  close(traders.nextCarry(20, 20, 1), 20);         // a full freight market: the carry holds (was +25% then a cut)
-  assert.equal(traders.nextCarry(20, 12, 1), null);
-
+// Raymond, 17 Dec 2026: the carry cap is gone. A route asks freight for all its waiting goods; a cap from an old save is ignored.
+test('fix 1 (replaced): no carry cap: freight is asked for every waiting unit and the target flow is not capped', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   world.week = 5;
   world.markets.price[at(world, 2, GRAIN)] = 40;                 // a wide gap: the uncapped target is 11.71
@@ -50,21 +44,21 @@ test('fix 1: freight carry caps the target flow and the goods freight is bought 
   world.trade.routes.push(route);
   world.stocks.qty[at(world, 0, GRAIN)] = 100;                   // the waiting goods sit in the source stock
   traders.planFlows(ctx);
-  close(route.target, 8); assert.equal(route.order, 0);         // flow under the pile: nothing new bought
-  close(route.unpaid, 92);                                       // only 8 get freight this week
+  assert.ok(route.target > 8, `target ${route.target} is not held at the old cap`); assert.equal(route.order, 0);   // flow under the pile: nothing new bought
+  close(route.unpaid, 0);                                        // every waiting unit gets freight asked
   const book = new Book();
   book.reset(0, 0, true);
   traders.postFreightBuys(ctx, book, 0, 0);                      // haulage in a0, leg 0
   const units = traders.legUnits({ length: [1], road: [1], rail: [NaN], river: [0] }, 0, MODE.ROAD, 1, 1, CLS.BULK);
-  assert.equal(book.nBuy, 1); close(book.bQty[0], 8 * units);
-  traders.noteBuy(ctx, 0, 0, 8 * units, 8 * units, 1, true);
-  traders.noteBuy(ctx, 0, 1, 8 * units, 8 * units, 1, true);
+  assert.equal(book.nBuy, 1); close(book.bQty[0], 100 * units);
+  traders.noteBuy(ctx, 0, 0, 100 * units, 100 * units, 1, true);
+  traders.noteBuy(ctx, 0, 1, 100 * units, 100 * units, 1, true);
   const t0 = total(world);
   world.services.supply.fill(1e9);                               // the haulage market had spare offer (audit T3)
   traders.dispatch(ctx);
-  close(route.waiting, 92); close(world.stocks.inTransit[at(world, 2, GRAIN)], 8);
+  close(route.waiting, 0); close(world.stocks.inTransit[at(world, 2, GRAIN)], 100);
   close(total(world), t0);                                       // goods conserved
-  close(route.carry, 10);                                        // got all it asked for at the cap: try 25% more
+  assert.equal(route.carry, null);                               // the old cap is cleared
 });
 
 test('fix 2: waiting goods on a newly blocked route return to the trader in the source state and are offered there', () => {

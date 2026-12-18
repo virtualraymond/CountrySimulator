@@ -38,6 +38,10 @@ export const BANDS = Object.freeze([null, { lo: 1.4, hi: 1.8, aim: 1.6 }, { lo: 
 export const STEP_SHARE = 0.2;                  // of the technique-1 unskilled staff, per labour step
 export const MECH_PER_REMOVED = 0.1;            // mechanics added per unskilled worker removed
 export const TECH_GAIN = 0.10;                  // profit gain of a technique step at base prices (rule: under 0.15)
+// Raymond, 17 Dec 2026: raw producers make 50% more per level; mines lost money once wages rose.
+// Every method of these buildings (tiers, techniques, every output good) makes RAW_OUTPUT x its legacy output; inputs, staff, prices unchanged.
+export const RAW_OUTPUT = 1.5;
+export const RAW_BUILDINGS = Object.freeze(['coalmine', 'ironmine', 'coppermine', 'sulfurpit', 'timbercamp', 'farm', 'potfarm', 'fishery', 'stock']);
 export const EQUIP_MONTHS = 24;                 // equipment bill of a step = its capital-goods input x 24 months
 export { SPEC };
 const M2W = 12 / 52, W2M = 52 / 12;
@@ -99,6 +103,19 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     for (const s of r.staff) v -= s.qty * wage(s.profession) * W2M;
     return v;
   };
+  // raw producers: scale the legacy outputs once, here; profit / return of those rows follow (return keeps the capital per level behind the unscaled row)
+  const capRatioOf = {};
+  for (const b of RAW_BUILDINGS) {
+    const lr = legacy.rows.filter((r) => r.building === b);
+    const t0 = lr.find((r) => r.id === spec[b]?.keep?.[0]) ?? lr[0];
+    if (t0) capRatioOf[b] = t0.profit / t0.return;
+  }
+  legacy = { ...legacy, rows: legacy.rows.map((r) => {
+    if (!RAW_BUILDINGS.includes(r.building)) return r;
+    const n = { ...r, outputs: r.outputs.map((o) => ({ ...o, qty: r3(o.qty * RAW_OUTPUT) })) };
+    n.profit = r1(profit(n)); n.return = Math.round(n.profit / capRatioOf[r.building] * 100) / 100;
+    return n;
+  }) };
   const qtyOf = (list, key, id) => list.find((x) => x[key] === id)?.qty ?? 0;
   const out = { methods: [], steps: [], report: [] };
   const done = new Set();
@@ -112,7 +129,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const fam = S.fam ? FAM[S.fam] : null;
     const legacyRows = legacy.rows.filter((r) => r.building === b);
     const t1 = legacyRows.find((r) => r.id === S.keep[0]);          // technique 1: today's default recipe, unchanged
-    const capRatio = t1.profit / t1.return;                             // capital per level behind the table's `return`
+    const capRatio = capRatioOf[b] ?? t1.profit / t1.return;                             // capital per level behind the table's `return`
     let order = 0;
     const tech = [];                                                    // technique rows of this building, in order
     const kept = (k) => ({ ...legacyRows.find((r) => r.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}) });

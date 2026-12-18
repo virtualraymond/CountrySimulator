@@ -76,7 +76,7 @@ test('states: zones, slots, minerals and reserves (s.4.2, s.8.3 worked example)'
   const { tables } = await full();
   const h = row(tables.states, 'halsund');
   assert.equal(h.seaZone, 'lantern_straits');
-  assert.deepEqual(h.slots, { arable: 21, forest: 2, fish: 12, cotton: 4, rubber: 0, sugar: 0, tobacco: 6, vine: 8, pasture: 4 });
+  assert.deepEqual(h.slots, { arable: 43, forest: 8, fish: 12, cotton: 9, rubber: 0, sugar: 0, tobacco: 13, vine: 17, pasture: 4 });
   const coal = h.deposits.find((d) => d.good === 'coal');
   assert.equal(coal.reserve, 410400);                                  // 12 x (19 x 12/52) x 52 x 150
   assert.equal(h.irrigationMax, 2);                                    // min(2, drought 2)

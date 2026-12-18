@@ -78,6 +78,9 @@ import { N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, TAX, RATE, TAX_IDS, BAND_IDS,
 import { TARIFF_LAW_IDS } from '../core/trade/tariffs.js';
 import { initPop } from '../core/pop/state.js';
 import { createRng } from '../core/rng.js';
+import { CEILING } from '../core/market/shortage.js';
+import { fallbackBill } from '../core/finance/construction.js';
+import { LAW_SCHOOL, PLACES_PER_LEVEL, CHILD_SHARE, eduStep } from '../core/progress/public.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -134,6 +137,8 @@ export const WARM = Object.freeze({
   FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'potfarm', 'fishery', 'textile', 'woolmill', 'garment', 'timbercamp', 'coalmine', 'shops'],
   MEASURE_FROM: 8, MEASURE_END: 34,
   SIZE_WEEKS: 52, SIZE_MEASURE: 8, SIZE_MIN: 0.1, SIZE_ROUNDS: 6, SIZE_ROUND: 0,
+  // COLLAPSE-STAGE2: balanceSupply's rounds before stage A; at the freeze, the rounds and weeks of the game year that measures the building sites' orders
+  BAL_ROUNDS: 6, BUILD_ROUNDS: 2, BUILD_WEEKS: 52, GAME_SEED: '1', FREIGHT: ['haulage', 'shipping'],
   SETTLE_MULT: 1, FREE_PROFS: ['servants', 'merchants', 'professionals'],
   MOVE_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
   STAFF_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers'],
@@ -379,6 +384,318 @@ export function sizeToRun(tables, hash, log = () => {}) {
     tables = { ...tables, startBuildings: mk('startBuildings', sb), states: mk('states', people), startHouseholds: mk('startHouseholds', [...heads].map(([id, h]) => ({ id, heads: h }))) };
   }
   return tables;
+}
+
+// ---- Collapse stage 2 (docs/ledger/COLLAPSE-STAGE2.md): the start's industries are sized together ----------------------
+
+/** makersOf(tables) -> Map good index -> [{ type, method, recipe }]: the private types whose start method's main output is the good. */
+function makersOf(tables) {
+  const out = new Map();
+  for (const t of lineTypes(tables)) {
+    const it = t.recipe.outputs[0]?.item;
+    if (!it || it.kind !== 'good') continue;
+    if (!out.has(it.idx)) out.set(it.idx, []);
+    out.get(it.idx).push(t);
+  }
+  return out;
+}
+
+/**
+ * constructionGoods(tables) -> Set of good indexes (COLLAPSE-STAGE2 target 1): every good in the build bill of a type that
+ * can be built at the start (buildings row start: true, build.materials) or in the fallback crews' bill, and every good
+ * needed, directly or through other inputs, to make one (inputs and upkeep goods of the start methods that make it).
+ */
+export function constructionGoods(tables) {
+  const gi = tables.goods.index, set = new Set();
+  for (const b of tables.buildings.rows) if (b.start === true) for (const m of b.build?.materials ?? []) if (gi.has(m.good)) set.add(gi.get(m.good));
+  for (const m of fallbackBill(tables)) set.add(m.g);
+  const makers = makersOf(tables), todo = [...set];
+  while (todo.length) {
+    const g = todo.pop();
+    for (const t of makers.get(g) ?? []) for (const x of [...t.recipe.inputs, ...t.recipe.upkeepGoods]) {
+      if (x.item.kind === 'good' && !set.has(x.item.idx)) { set.add(x.item.idx); todo.push(x.item.idx); }
+    }
+  }
+  return set;
+}
+
+/**
+ * week0Check(tables) -> [{ good, state, price, base }] (COLLAPSE-STAGE2 targets 1 and 4): the (construction good, state)
+ * markets that open a new game at the price ceiling. `tables` hold the start tables; the world is made as the game makes
+ * it (createWorld, 1836), so the prices and base prices are the ones week 0 shows. [] = the start passes.
+ */
+export function week0Check(tables) {
+  const world = createWorld(tables, { startYear: 1836 }), nG = world.dims.nGoods, nS = world.dims.nStates, m = world.markets, out = [];
+  for (const g of [...constructionGoods(tables)].sort((a, b) => a - b)) for (let s = 0; s < nS; s++) {
+    const i = s * nG + g;
+    if (m.base[i] > 0 && m.price[i] >= CEILING * m.base[i] * (1 - 1e-9)) out.push({ good: tables.goods.rows[g].id, state: tables.states.rows[s].id, price: m.price[i], base: m.base[i] });
+  }
+  return out;
+}
+
+/**
+ * schoolNeed(tables, world, s, heads) -> school levels state s needs (target 3): its Education law's share of its
+ * children in places, LAW_SCHOOL[step] x CHILD_SHARE x heads (thousands) ÷ PLACES_PER_LEVEL (core/progress/public.js).
+ */
+export function schoolNeed(world, s, heads) {
+  const step = Math.max(0, Math.min(LAW_SCHOOL.length - 1, eduStep(world, world.states.nation[s]) ?? 0));
+  return LAW_SCHOOL[step] * CHILD_SHARE * heads / PLACES_PER_LEVEL;
+}
+
+/** withHouseholds(stages, fn) -> the stage list with fn(ctx) run after the households stage (the week's scratch is still there). */
+const withHouseholds = (stages, fn) => stages.map((s) => (s.id === 'households' ? { ...s, run: (ctx) => { s.run(ctx); fn(ctx); } } : s));
+
+/**
+ * demandOf(sim, stages, weeks, measure, each) -> { hh, exp, imp, sites, plots, ceil, weeks }: the sim runs `weeks` weeks; over the
+ * last `measure` of them, a week's mean of the households' goods orders per (state, good) (the households stage's own
+ * order plan), the goods sold to (exp) and bought from (imp) the overseas regions per good, and the mean number of
+ * states with each good at the price ceiling; plots: what the family plots offer for sale (made less eaten) per (state,
+ * good). sites: per (state, good), a week's share of the build bills of the sites
+ * started in the run (materials, and the fallback crews' bill for every crew week: the construction sector uses the same
+ * bill per construction point) ÷ weeks; 0 without investment (stage A). each(world, w): the caller's per-week settings.
+ */
+function demandOf(sim, stages, weeks, measure, each = null) {
+  const world = sim.world, tables = sim.tables, nS = world.dims.nStates, nG = world.dims.nGoods;
+  const LP = labourParams(tables), nP = LP.nP;
+  const hh = new Float64Array(nS * nG), exp = new Float64Array(nG), imp = new Float64Array(nG), sites = new Float64Array(nS * nG), ceil = new Float64Array(nG);
+  const plots = new Float64Array(nS * nG), gPlot = plotGood(tables);
+  const nK = world.services.demand.length / nS, svc = new Float64Array(nS * nK);
+  let on = false;
+  const st = withHouseholds(stages, (ctx) => {
+    const q = ctx.scratch?.hh?.qG;
+    if (!on || !q) return;
+    for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) { const o = (s * nP + p) * nG; for (let g = 0; g < nG; g++) hh[s * nG + g] += q[o + g] / measure; }
+  });
+  const seen = new Set(world.sites ?? []), fb = fallbackBill(tables), gi = tables.goods.index;
+  for (let w = 0; w < weeks; w++) {
+    on = w >= weeks - measure;
+    if (each) each(world, w);
+    runWeek(sim, { stages: st });
+    if (each) afterFirstWeek(world, tables);
+    for (const site of world.sites ?? []) {
+      if (seen.has(site)) continue;
+      seen.add(site);
+      for (const [id, q] of Object.entries(site.mat ?? {})) if (gi.has(id)) sites[site.state * nG + gi.get(id)] += q / weeks;
+      for (const m of fb) sites[site.state * nG + m.g] += m.q * (site.crewWeeks ?? 0) / weeks;
+    }
+    if (!on) continue;
+    const o = world.continent?.overseas, m = world.markets;
+    for (let i = 0; i < svc.length; i++) svc[i] += world.services.demand[i] / measure;
+    if (gPlot >= 0) for (const bd of world.buildings) if (bd.plot) plots[bd.state * nG + gPlot] += Math.max(0, (bd.acct.made ?? 0) - (bd.acct.eaten ?? 0)) / measure;
+    if (o?.wkSold) for (let i = 0; i < o.wkSold.length; i++) { exp[i % nG] += o.wkSold[i] / measure; imp[i % nG] += (o.wkBought?.[i] ?? 0) / measure; }
+    for (let i = 0; i < m.price.length; i++) if (m.base[i] > 0 && m.price[i] >= CEILING * m.base[i] * (1 - 1e-9)) ceil[i % nG] += 1 / measure;
+  }
+  return { hh, exp, imp, sites, plots, svc, ceil, weeks };
+}
+
+/**
+ * supplyPlan(tables, D, opts) -> { adds, heads, left, rows } (COLLAPSE-STAGE2, the sizing rule; a calibration of the
+ * start, no game rule). `tables` hold the start buildings (startBuildings rows) and D the measured orders of everyone
+ * who is not a building (demandOf: households hh and building sites per state, overseas sales less overseas purchases
+ * for the continent). For each good of opts.goods:
+ *   required = Σ the buildings' inputs and upkeep goods at full run (exact: recipe x levels) + D
+ *   made     = Σ the buildings' outputs at full run (yield and output modifiers in) + what the family plots sell (measured)
+ * While required exceeds made, one whole level of a type that makes the good (start method, makersOf) is added in the
+ * state that is shortest of it (its own required less its own made; states of a nation short of it before the others),
+ * that has room under its level limit (investment.levelLimit: deposits, slots, people) and peasants to staff it: the
+ * level's workers ÷ PART ÷ FIT_FILL heads per profession leave the state's peasants, and the nation's peasant share
+ * stays at or above its archetype's (labour/plots.js ARCH_MIX; opts.cott / opts.pop: peasant and all heads per state).
+ * An added level raises its own inputs' required, so the goods are passed over until a whole pass adds nothing (the
+ * Leontief fixed point). left: goods still short (no maker, no room or no peasants). Whole levels only.
+ */
+export function supplyPlan(tables, D, { goods, cott, pop, extra = null, households = true, log = () => {} }) {
+  const world = createWorld(tables, { startYear: WARM.START_YEAR });
+  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, nG = world.dims.nGoods, nat = world.states.nation, nN = world.dims.nNations;
+  const makers = makersOf(tables);
+  const need = new Float64Array(nS * nG), made = new Float64Array(nS * nG);
+  const flows = (bd, r, k) => {     // k levels of bd: + its inputs and upkeep goods, + its outputs
+    const s = bd.state;
+    for (const x of [...r.inputs, ...r.upkeepGoods]) if (x.item.kind === 'good') need[s * nG + x.item.idx] += k * x.perCap;
+    for (const o of r.outputs) {
+      if (o.item.kind !== 'good') continue;
+      let q = o.perCap * (world.mods?.output?.[s * nG + o.item.idx] ?? 1);
+      if (r.yieldApplies) q *= world.states.fertility?.[s] ?? 1;
+      made[s * nG + o.item.idx] += k * q;
+    }
+  };
+  for (const bd of world.buildings) if (!bd.plot) flows(bd, recipeOf(tables, bd), bd.capacity);
+  // the family plots sell what their families do not eat: supply that shrinks with the peasants who leave (below)
+  for (let i = 0; i < need.length; i++) { need[i] += D.sites[i] + (extra ? extra[i] : 0); made[i] += D.plots?.[i] ?? 0; }
+  const hhOn = (on) => { for (let i = 0; i < need.length; i++) need[i] += on * D.hh[i]; };
+  const cottN = new Float64Array(nN), popN = new Float64Array(nN), left = Float64Array.from(cott);
+  for (let s = 0; s < nS; s++) { cottN[nat[s]] += cott[s]; popN[nat[s]] += pop[s]; }
+  const floorN = Array.from({ length: nN }, (_, n) => { const s = nat.indexOf(n); return s < 0 ? 0 : (archMixOf(tables, s)?.peas ?? 0); });
+  const heads = new Float64Array(nS * nP), adds = new Map();
+  const staffOf = (r) => {          // heads per profession one level takes from the peasants
+    const h = new Float64Array(nP);
+    for (const x of [...r.staff, ...r.upkeepStaff]) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) h[p] += x.perCap / LP.PART[p] / WARM.FIT_FILL; }
+    return h;
+  };
+  const short = (g) => { let a = (D.exp[g] ?? 0) - (D.imp[g] ?? 0); for (let s = 0; s < nS; s++) a += need[s * nG + g] - made[s * nG + g]; return a; };
+  // freight first (haulage, shipping: a service is made and used in its own state): the traders' and the buildings' measured
+  // orders against the full-run output of the state's yards and ports; without freight no good reaches its buyers
+  const svcIds = listServices(tables).map((x) => x.id), nK = svcIds.length, svcAdd = new Map();
+  if (D.svc) for (const t of lineTypes(tables)) {
+    const it = t.recipe.outputs[0]?.item;
+    if (!it || it.kind !== 'service' || !WARM.FREIGHT.includes(svcIds[it.idx])) continue;
+    for (let s = 0; s < nS; s++) {
+      const old = world.buildings.find((bd) => bd.state === s && bd.type === t.type && !bd.plot);
+      const r = old ? recipeOf(tables, old) : t.recipe, q = r.outputs[0].perCap, h = staffOf(r), n = nat[s];
+      let hs = 0; for (let p = 0; p < nP; p++) hs += h[p];
+      let have = (old?.capacity ?? 0) * q;
+      for (let guard = 0; guard < 500 && D.svc[s * nK + it.idx] - have > 0.5 * q; guard++) {
+        const bd = old ?? world.buildings.find((x) => x.state === s && x.type === t.type && !x.plot) ?? { type: t.type, state: s, capacity: 0, plot: false };
+        if (!(limitOf(tables, bd, world.buildings) - bd.capacity >= 1 - 1e-6)) break;
+        if (hs > left[s] || (popN[n] > 0 && (cottN[n] - hs) / popN[n] < floorN[n] - 1e-9)) break;
+        let rec = world.buildings.find((x) => x.state === s && x.type === t.type && !x.plot);
+        if (!rec) { rec = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${t.type}`, type: t.type, state: s, capacity: 0, method: t.method }); world.buildings.push(rec); }
+        rec.capacity += 1; flows(rec, r, 1); have += q;
+        for (let p = 0; p < nP; p++) heads[s * nP + p] += h[p];
+        if (D.plots && cott[s] > 0) for (let k = 0; k < nG; k++) made[s * nG + k] -= D.plots[s * nG + k] * hs / cott[s];
+        left[s] -= hs; cottN[n] -= hs;
+        const a = adds.get(rec.id) ?? { id: rec.id, state: s, type: rec.type, method: null, add: 0, isNew: !old };
+        a.add += 1; adds.set(rec.id, a);
+      }
+    }
+  }
+  const list = [...goods].sort((a, b) => a - b), stuck = new Map();
+  // two tiers, for when the peasants run out: first what the buildings and the sites need of each other, then the households' orders too
+  for (const tier of households ? [0, 1] : [0]) {
+  if (tier) hhOn(1);
+  for (let pass = 0; pass < 40; pass++) {
+    let added = 0;
+    for (const g of list) {
+      const ms = makers.get(g);
+      if (!ms) { if (short(g) > 1e-9) stuck.set(g, 'no start building makes it'); continue; }
+      for (let guard = 0; guard < 2000; guard++) {
+        const sh = short(g);
+        if (!(sh > 1e-6)) { stuck.delete(g); break; }
+        const defN = new Float64Array(nN);
+        for (let s = 0; s < nS; s++) defN[nat[s]] += need[s * nG + g] - made[s * nG + g];
+        let best = null, why = 'no room under the level limits';
+        for (const t of ms) for (let s = 0; s < nS; s++) {
+          const old = world.buildings.find((bd) => bd.state === s && bd.type === t.type && !bd.plot);
+          const bd = old ?? { type: t.type, state: s, capacity: 0, plot: false, method: t.method };
+          const lim = limitOf(tables, bd, world.buildings);
+          if (!(lim - bd.capacity >= 1 - 1e-6)) continue;
+          const r = old ? recipeOf(tables, old) : t.recipe, h = staffOf(r), n = nat[s];
+          let hs = 0; for (let p = 0; p < nP; p++) hs += h[p];
+          if (hs > left[s] || (popN[n] > 0 && (cottN[n] - hs) / popN[n] < floorN[n] - 1e-9)) { why = 'no peasants left above the nations\' peasant shares'; continue; }
+          const d = need[s * nG + g] - made[s * nG + g];
+          const key = [d > 1e-9 ? 1 : 0, defN[n] > 1e-9 ? 1 : 0, d];
+          if (!best || key[0] > best.key[0] || (key[0] === best.key[0] && (key[1] > best.key[1] || (key[1] === best.key[1] && key[2] > best.key[2])))) best = { t, s, old, r, h, hs, key };
+        }
+        if (!best) { stuck.set(g, why); break; }
+        let bd = best.old;
+        if (!bd) {
+          bd = makeBuilding(tables, { id: `${tables.states.rows[best.s].id}:${best.t.type}`, type: best.t.type, state: best.s, capacity: 0, method: best.t.method });
+          world.buildings.push(bd);
+        }
+        bd.capacity += 1;
+        flows(bd, best.r, 1);
+        for (let p = 0; p < nP; p++) heads[best.s * nP + p] += best.h[p];
+        if (D.plots && cott[best.s] > 0) for (let k = 0; k < nG; k++) made[best.s * nG + k] -= D.plots[best.s * nG + k] * best.hs / cott[best.s];
+        left[best.s] -= best.hs; cottN[nat[best.s]] -= best.hs;
+        const a = adds.get(bd.id) ?? { id: bd.id, state: best.s, type: bd.type, method: best.old ? null : best.t.method, add: 0, isNew: !best.old };
+        a.add += 1; adds.set(bd.id, a); added++;
+      }
+    }
+    if (!added) break;
+  }
+  }
+  const gid = (g) => tables.goods.rows[g].id;
+  const rows = list.map((g) => { let n = 0, m = 0; for (let s = 0; s < nS; s++) { n += need[s * nG + g]; m += made[s * nG + g]; } return { good: gid(g), required: n + (D.exp[g] ?? 0), made: m, bought: D.imp[g] ?? 0, stuck: stuck.get(g) ?? null }; });
+  const byType = new Map();
+  for (const a of adds.values()) byType.set(a.type, (byType.get(a.type) ?? 0) + a.add);
+  log(`  levels added: ${[...byType].map(([t, n]) => `${t} +${n}`).join(', ') || 'none'}; heads from the peasants ${heads.reduce((a, x) => a + x, 0).toFixed(0)}${stuck.size ? `; still short: ${[...stuck].map(([g, w]) => `${gid(g)} ${short(g).toFixed(1)} a week (${w})`).join(', ')}` : ''}`);
+  return { adds, heads, left: [...stuck].map(([g, w]) => ({ good: gid(g), short: short(g), why: w })), rows };
+}
+
+/** chainGoods(tables) -> the goods the sizing rule balances: the construction goods and every good a start building buys (inputs, upkeep goods). */
+export function chainGoods(tables) {
+  const set = constructionGoods(tables), world = createWorld(tables, { startYear: WARM.START_YEAR });
+  for (const bd of world.buildings) { if (bd.plot) continue; const r = recipeOf(tables, bd); for (const x of [...r.inputs, ...r.upkeepGoods]) if (x.item.kind === 'good') set.add(x.item.idx); }
+  return set;
+}
+
+/** peopleOf(tables) -> { cott, pop }: peasant heads and all heads per state, from the stage tables' people. */
+function peopleOf(tables) {
+  const nS = tables.states.rows.length, cott = new Float64Array(nS), pop = new Float64Array(nS);
+  tables.states.rows.forEach((r, s) => { cott[s] = r.people?.cottagers ?? 0; for (const h of Object.values(r.people ?? {})) pop[s] += h; });
+  return { cott, pop };
+}
+
+/** applyPlan(tables, plan) -> the stage tables with the plan's levels added (new rows for new lines) and its heads moved from the peasants. */
+function applyPlan(tables, plan) {
+  const LP = labourParams(tables), nP = LP.nP, seen = new Set();
+  const sb = tables.startBuildings.rows.map((r) => {
+    const a = plan.adds.get(r.id);
+    if (!a) return r;
+    seen.add(r.id);
+    const lv = (r.levels ?? r.jobs ?? 1) + a.add;
+    return { ...r, levels: lv, ...(typeof r.built === 'number' ? { built: r.built + a.add } : {}) };
+  });
+  for (const a of plan.adds.values()) if (!seen.has(a.id)) sb.push({ id: a.id, state: tables.states.rows[a.state].id, type: a.type, levels: a.add, source: 'tools/warmup.js balanceSupply' });
+  const heads = new Map(tables.startHouseholds.rows.map((r) => [r.id, r.heads]));
+  const people = tables.states.rows.map((r, s) => {
+    let any = false;
+    const pp = { ...r.people };
+    for (let p = 0; p < nP; p++) {
+      const h = plan.heads[s * nP + p];
+      if (!(h > 0)) continue;
+      any = true; pp[LP.ids[p]] = (pp[LP.ids[p]] ?? 0) + h; pp.cottagers -= h;
+    }
+    if (!any) return r;
+    for (const [id, h] of Object.entries(pp)) heads.set(`${r.id}:${id}`, h);
+    return { ...r, people: pp };
+  });
+  return { ...tables, startBuildings: mk('startBuildings', sb), states: mk('states', people), startHouseholds: mk('startHouseholds', [...heads].map(([id, h]) => ({ id, heads: h }))) };
+}
+
+/**
+ * seedSchools(tables, hash, log) -> tables (COLLAPSE-STAGE2 target 3): every state gets the school levels its Education
+ * law's share of its children needs (schoolNeed; a fraction of a level, as the seed's schools are). The teachers and
+ * the other staff of the added levels (workers ÷ PART ÷ FIT_FILL heads) come from the state's peasants.
+ */
+export function seedSchools(tables, hash, log = () => {}) {
+  const { world } = stageASim(tables, hash, true);
+  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, { pop } = peopleOf(tables);
+  const r = recipeOf(tables, { type: 'school' }), adds = new Map(), heads = new Float64Array(nS * nP);
+  let before = 0, after = 0;
+  for (let s = 0; s < nS; s++) {
+    const id = `${tables.states.rows[s].id}:school`, row = tables.startBuildings.rows.find((x) => x.state === tables.states.rows[s].id && x.type === 'school');
+    const have = row ? (row.levels ?? 1) : 0, want = schoolNeed(world, s, pop[s]);
+    before += have; after += Math.max(have, want);
+    if (!(want > have + 1e-9)) continue;
+    adds.set(row?.id ?? id, { id: row?.id ?? id, state: s, type: 'school', add: want - have, isNew: !row });
+    for (const x of [...r.staff, ...r.upkeepStaff]) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) heads[s * nP + p] += (want - have) * x.perCap / LP.PART[p] / WARM.FIT_FILL; }
+  }
+  log(`schools (COLLAPSE-STAGE2 target 3): levels ${before.toFixed(2)} -> ${after.toFixed(2)} in ${nS} states; ${heads.reduce((a, x) => a + x, 0).toFixed(0)} heads of staff from the peasants`);
+  return applyPlan(tables, { adds, heads });
+}
+
+/**
+ * balanceSupply(tables, hash, log) -> tables (COLLAPSE-STAGE2: the sizing rule before stage A, after sizeToRun). The
+ * start world runs RIGHT_WEEKS weeks as stage A starts; supplyPlan sizes the makers of the chain goods (chainGoods) to
+ * the buildings' full-run needs plus the households' and the overseas regions' measured orders. Repeated BAL_ROUNDS
+ * times: the first round's levels lower the prices, and the households then order more. Stage A has no investment,
+ * so the building sites' orders are not in it: they are added at the freeze (addConstruction).
+ */
+export function balanceSupply(tables, hash, log = () => {}) {
+  for (let round = 0; round < WARM.BAL_ROUNDS; round++) {
+    const { sim, stages } = stageASim(tables, hash, true);
+    const D = demandOf(sim, stages, WARM.RIGHT_WEEKS, WARM.RIGHT_MEASURE, primeWeek);
+    log(`balance supply (round ${round + 1}): chain goods at the ceiling, states (mean): ${ceilLine(tables, D, chainGoods(tables))}`);
+    const plan = supplyPlan(tables, D, { goods: chainGoods(tables), ...peopleOf(tables), log });
+    if (plan.adds.size === 0) break;
+    tables = applyPlan(tables, plan);
+  }
+  return tables;
+}
+
+/** ceilLine(tables, D, goods) -> 'timber 12.0, tools 3.1' (goods of the set at the ceiling in at least one state, mean). */
+function ceilLine(tables, D, goods) {
+  return [...goods].filter((g) => D.ceil[g] >= 0.5).sort((a, b) => D.ceil[b] - D.ceil[a]).map((g) => `${tables.goods.rows[g].id} ${D.ceil[g].toFixed(1)}`).join(', ') || 'none';
 }
 
 export function stageTables(tables, staffMult) {
@@ -927,7 +1244,7 @@ function testYear(Y, prev, tables, hA) {
  * stageASim(tables, hash, afterHouseholds?) -> { sim, world, stages }: the stage A world (finance and pop off at
  * createSim, then stageAInit: budgets, bonds, the people for migration; harvest quality 1) and its stage list.
  */
-function stageASim(tables, hash, settle = false, afterHouseholds = null) {
+export function stageASim(tables, hash, settle = false, afterHouseholds = null) {
   const sim = createSim({ tables, tablesHash: hash, seed: WARM.SEED, startYear: WARM.START_YEAR, finance: false, pop: false });
   const world = sim.world;
   if (world.harvest) world.harvest.on = 0;                     // harvest quality 1
@@ -940,13 +1257,13 @@ function stageASim(tables, hash, settle = false, afterHouseholds = null) {
  * first PRIME_YEARS a minor input does not limit output; the floor then falls to 0 over PRIME_RAMP years, before the
  * tests start; and stage A's stand-in for the banks, households dissaving cash above HOARD_WEEKS of income).
  */
-function primeWeek(world, w) {
+export function primeWeek(world, w) {
   const floor = Math.min(1, Math.max(0, 1 - (w / 52 - WARM.PRIME_YEARS) / WARM.PRIME_RAMP));
   world.warm = { minorFloor: floor, dissave: { weeks: WARM.HOARD_WEEKS, rate: WARM.DISSAVE } };
 }
 
 /** afterFirstWeek(world, tables): overseas prices at reference (cycleOn 0) and the regions' selling side sized on use. */
-function afterFirstWeek(world, tables) {
+export function afterFirstWeek(world, tables) {
   if (world.week !== 1 || !world.continent.overseas) return;
   world.continent.overseas.cycleOn = 0;
   const nG = world.dims.nGoods, use = new Float64Array(nG);
@@ -1087,7 +1404,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     // the start: sized to the workforce, the services cut to their markets (whole levels), the jobless heads of the unstaffed professions moved, sized again
     tables = rightSize(fitStart(tables, log, tpl.rows, tpl.staffMult), hash, log, true).tables;
     tables = fitStart(seedJobs(tables, hash, log), log, tables.startBuildings.rows, staff.mult);
-    tables = refreshPlots(sizeToRun(tables, hash, log));
+    tables = refreshPlots(balanceSupply(seedSchools(sizeToRun(tables, hash, log), hash, log), hash, log));
   }   // settle: the start buildings fit the seeded workforce
   const HA = hurdleA(tables), hA = HA.h;
   log(`stage A hurdle h_A = hurdle(${HA.rate.toFixed(4)}) ÷ ${(INVEST.CONF_BASE + INVEST.CONF_K * HA.conf / 100).toFixed(2)} = ${hA.toFixed(4)}`);
@@ -1291,7 +1608,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     }
   }
   const profit52 = world.buildings.map((bd, b) => (bs.ring52[b] ? bs.ring52[b].reduce((a, x) => a + x, 0) : 0));
-  return { converged, stopped, sim, tables, loaded, years: history.length, history, staff, injected, profit52, ps, LP, lines, moved, hA, HA, lastYear, rightSize: RS.rows };
+  return { converged, stopped, sim, tables, loaded, hash, years: history.length, history, staff, injected, profit52, ps, LP, lines, moved, hA, HA, lastYear, rightSize: RS.rows };
 }
 
 /** freeze(run) -> { tables: { name: rows }, loans: { nation: { bankLoans, service, profit } } } (P8 s.6.4, P10 s.11.3 step 6). */
@@ -1439,6 +1756,68 @@ export function freeze(run) {
   const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
     transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
   return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, poolTopUp };
+}
+
+/**
+ * addConstruction(run, fr, hash, log) -> { rounds: [{ adds, heads, sites }] } (COLLAPSE-STAGE2: the construction
+ * allowance). Stage A has no investment, so its markets never see the building sites' orders; the game's investors
+ * start sites in week 1. The frozen start is run BUILD_WEEKS weeks as the game runs it (never written); demandOf gives
+ * a week's share of the build bills of the sites started in that year, and the households' and overseas orders as the
+ * game has them. supplyPlan then adds whole levels of the makers of the construction goods (and what those need) to
+ * the frozen rows, staffed from the state's peasants, as before stage A. Repeated BUILD_ROUNDS times (with the
+ * materials there, the investors start more). The added levels start staffed (existing rows: staff + the levels' full
+ * need; a new line is written without staff, so the game's start hiring pass staffs it, labour startStaff); the peasants who leave take their
+ * share of the plot land's start size with them (plotP0 = c x the start's peasants).
+ */
+export function addConstruction(run, fr, hash, log = () => {}) {
+  const LP = run.LP, nP = LP.nP, out = { rounds: [] };
+  for (let round = 0; round < WARM.BUILD_ROUNDS; round++) {
+    const tables = { ...run.loaded };
+    for (const [name, rows] of Object.entries(fr.tables)) tables[name] = mk(name, rows);
+    const sim = createSim({ tables, tablesHash: hash, seed: WARM.GAME_SEED, startYear: 1836 });
+    const D = demandOf(sim, STAGES, WARM.BUILD_WEEKS, WARM.BUILD_WEEKS);
+    const nS = tables.states.rows.length, cott = new Float64Array(nS), pop = new Float64Array(nS), hrow = new Map(fr.tables.startHouseholds.map((r) => [r.id, r]));
+    tables.states.rows.forEach((r, s) => { for (let p = 0; p < nP; p++) { const h = hrow.get(`${r.id}:${LP.ids[p]}`)?.heads ?? 0; pop[s] += h; if (p === LP.co) cott[s] = h; } });
+    const goods = constructionGoods(tables);
+    let sites = 0; for (const g of goods) for (let s = 0; s < nS; s++) sites += D.sites[s * tables.goods.rows.length + g];
+    log(`construction allowance (round ${round + 1}): a game year from the frozen start; the sites started in it order ${sites.toFixed(0)} units of construction goods a week; at the ceiling, states (mean): ${ceilLine(tables, D, goods)}`);
+    const plan = supplyPlan(tables, D, { goods, cott, pop, log });
+    out.rounds.push({ adds: [...plan.adds.values()], heads: plan.heads.reduce((a, x) => a + x, 0), sites });
+    if (plan.adds.size === 0) break;
+    // the frozen rows
+    const seen = new Set();
+    fr.tables.startBuildings = fr.tables.startBuildings.map((r) => {
+      const a = plan.adds.get(r.id);
+      if (!a) return r;
+      seen.add(r.id);
+      // the added levels start staffed (their workers were moved from the peasants); the levels already there keep the staff stage A left them
+      const lines = linesOf(tables, LP, { type: r.type, state: a.state, method: r.method, plot: false });
+      const emp = Array.isArray(r.emp) && r.emp.length === lines.length ? r.emp.map((x, l) => sig(x + lines[l].perCap * a.add)) : r.emp;
+      return { ...r, levels: sig(r.levels + a.add), built: sig((r.built ?? r.levels) + a.add), ...(emp ? { emp } : {}) };
+    });
+    for (const a of plan.adds.values()) if (!seen.has(a.id)) fr.tables.startBuildings.push({ id: a.id, state: tables.states.rows[a.state].id, type: a.type, ...(a.method ? { method: a.method } : {}), levels: a.add, built: a.add, cash: 0, held: {}, loan: 0 });
+    const moved = new Float64Array(nS);
+    tables.states.rows.forEach((st, s) => {
+      const c = hrow.get(`${st.id}:${LP.ids[LP.co]}`);
+      if (!c || !(c.heads > 0)) return;
+      for (let p = 0; p < nP; p++) {
+        const h = plan.heads[s * nP + p], r = hrow.get(`${st.id}:${LP.ids[p]}`);
+        if (!(h > 0) || !r) continue;
+        const N = r.heads + h, mix = (a, b) => sig((a * r.heads + b * h) / N);
+        if (r.ages && c.ages) r.ages = { young: mix(r.ages.young, c.ages.young), work: mix(r.ages.work, c.ages.work), old: mix(r.ages.old, c.ages.old) };
+        else if (c.ages && !r.ages) r.ages = { ...c.ages };
+        if (typeof c.lit === 'number') r.lit = typeof r.lit === 'number' ? mix(r.lit, c.lit) : c.lit;
+        r.heads = sig(N); moved[s] += h;
+      }
+      if (moved[s] > 0) {
+        const k = Math.max(0, 1 - moved[s] / c.heads);
+        c.heads = sig(c.heads * k);
+        const ss = fr.tables.startStates.find((x) => x.id === st.id);
+        if (ss && ss.plotP0 > 0) ss.plotP0 = sig(ss.plotP0 * k);
+      }
+    });
+  }
+  return out;
 }
 
 /**
@@ -1987,10 +2366,23 @@ async function main() {
   const settle = !opt.converge;                                 // DEPEASANTING: the seeded start is not converged
   if (settle && !argv.includes('--years')) opt.years = WARM.SETTLE_YEARS;
   const run = await runWarmup({ years: opt.years, from: opt.from, staffMult: opt.staffMult ?? null, log: (s) => console.log(s), settle });
-  let fr = null, reload = null, wrote = false, B = null;
+  let fr = null, reload = null, wrote = false, B = null, week0 = null;
   if (run.converged || ((opt.force || settle) && !run.stopped)) {
     fr = freeze(run);
-    if (opt.write) {
+    fr.tables.startHouseholds = fr.tables.startHouseholds.map((r) => ({ ...r }));   // addConstruction moves heads in these rows
+    fr.tables.startStates = fr.tables.startStates.map((r) => ({ ...r }));
+    fr.construction = addConstruction(run, fr, run.hash, (s) => console.log(s));
+    // COLLAPSE-STAGE2 targets 1 and 4: a start with a construction good at the price ceiling in week 0 is not written
+    const t0s = { ...run.loaded };
+    for (const [name, rows] of Object.entries(fr.tables)) t0s[name] = mk(name, rows);
+    week0 = week0Check(t0s);
+    if (week0.length) {
+      const by = new Map();
+      for (const x of week0) { if (!by.has(x.good)) by.set(x.good, []); by.get(x.good).push(x.state); }
+      console.log(`week-0 check FAILED: ${week0.length} (construction good, state) markets open at the price ceiling${opt.force ? " (--force: written anyway)" : "; the start is NOT written"}`);
+      for (const [g, ss] of by) console.log(`  ${g}: ${ss.length} states: ${ss.join(", ")}`);
+    } else console.log("week-0 check passed: no construction good at the price ceiling in any state");
+    if (opt.write && (week0.length === 0 || opt.force)) {
       await writeTables(opt.out, fr.tables);
       const mf = JSON.parse(await readFile(path.join(opt.out, 'manifest.json'), 'utf8'));
       mf.tables = [...mf.tables.filter((n) => !START_TABLES.includes(n)), ...START_TABLES];
@@ -2021,10 +2413,16 @@ async function main() {
           return { ...b, profitMonth: sig(m.profitMonth) };
         });
         await writeTables(opt.out, { startNations: fr.tables.startNations });
-        console.log('start measured: ' + M.map((m) => `${m.id} profit/month ${m.profitMonth.toFixed(0)} spend ${m.spend.toFixed(0)} taxes ${m.taxes.reduce((a, x) => a + x, 0).toFixed(0)}`).join('; '));
+        console.log('start measured: ' + M.map((m) => `${m.id} profit/month ${m.profitMonth.toFixed(0)} spend ${(m.spend ?? NaN).toFixed(0)} taxes ${(m.taxes ?? []).reduce((a, x) => a + x, 0).toFixed(0)}`).join('; '));
+        if (M.some((m) => m.spend === undefined)) console.log(`start measure STOPPED before week ${WARM.MEASURE_END} (the scenario run broke a ledger check): the start budgets are not balanced to a measured year`);
       }
       const { tables } = await loadTables([pathToFileURL(path.join(GAME, 'data/tables/')), pathToFileURL(opt.out + path.sep)]);
       reload = reloadCheck(tables, fr.tables);
+      // the construction sector's start levels (tools/start-construction.mjs; it reads and rewrites data/aurelith/startBuildings.json)
+      if (path.resolve(opt.out) === path.join(GAME, 'data/aurelith')) {
+        const { execFileSync } = await import('node:child_process');
+        console.log(execFileSync(process.execPath, [path.join(GAME, 'tools/start-construction.mjs')], { encoding: 'utf8' }).trim());
+      }
       if (opt.verify) {
         console.log('stage B: one game year from the written start ...');
         B = await stageB(opt.out);
@@ -2037,7 +2435,7 @@ async function main() {
   }
   await writeFile(opt.report, reportOf(run, fr, wrote, reload, B, Date.now() - t0));
   console.log(`warmup: stage A ${run.converged ? 'passed' : run.stopped ? `STOPPED by a ledger break in year ${run.stopped.year}` : 'NOT passed'} after ${run.years} whole years; staff multiplier ${run.staff.mult}; report ${path.relative(GAME, opt.report)}${wrote ? '; start tables written' : ''}${reload?.length ? `; RELOAD MISMATCHES ${reload.length}` : ''}${B ? `; stage B ${B.pass ? 'passed' : 'FAILED'}` : ''}`);
-  process.exitCode = run.converged && !(reload?.length) && (!B || B.pass) ? 0 : 1;
+  process.exitCode = run.converged && !(reload?.length) && (!B || B.pass) && !(week0?.length) ? 0 : 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -14,7 +14,7 @@ import * as households from './households.js';
 import { HOOKS } from './hooks.js';
 import * as traders from './trade/traders.js';
 import * as investment from './finance/investment.js';
-import { CONSTRUCTION, initConstructionBase } from './finance/construction.js';
+import { CONSTRUCTION, initConstructionBase, ownCostPerCp } from './finance/construction.js';
 
 export { listServices };
 
@@ -115,6 +115,10 @@ export function recordService(world, book, s, k) {
 export function updateServicePrice(ctx, s, k) {
   const { world, tables } = ctx;
   const i = atS(world, s, k), sv = world.services;
+  // Raymond, 17 Dec 2026 (night): builders pay the construction sector its cost. The base of a construction point is
+  // what it costs to make today (the crew-week at today's wage + the bill at today's local prices), not the start's;
+  // the usual +75% ceiling stays, now over that cost, so the sector is never capped below its own costs.
+  if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
   const base = sv.base[i], fm = floorMult(tables, k, world, s), cm = clearing.PRICE.CEIL;
   const price = sv.price[i];
   sv.lastPrice[i] = price;

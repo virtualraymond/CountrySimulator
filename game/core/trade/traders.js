@@ -38,9 +38,6 @@ export const TRADE = Object.freeze({
   SPEND_AVG: 0.25,     // boughtWeek = rolling average of weekly spend, weight of this week (PROVISIONAL)
   NOTE_MOVE: 0.25,     // flow reason when the flow moves >= 25% since the last record (contract s.6)
   BID_CEIL: 1.75,      // freight bid = price x 1.75 (contract postFreightBuys)
-  CARRY_GROW: 0.25,    // a route capped by its freight carry (review P2 fix 1) that got all the freight it asked for
-                       // tries a quarter more next week (PROVISIONAL)
-  CARRY_MIN: 5,        // carry never set under this (goods a week), so a stuck route keeps probing (PROVISIONAL)
 });
 
 /** Weeks of a region route's average flow (route.avg52, an average with weight 1 / AVG_WEEKS a week; market audit T4). */
@@ -67,8 +64,8 @@ export const regionOf = (x) => -1 - x;
  *   freightUnit (freight per unit in dst currency, a report),
  *   seaUnits (shipping units per unit of goods on the sea part). fill has one slot per land leg plus one for the sea
  *   part when sea != null (tag slot i = legs.length).
- *   carry (goods a week the route's tightest freight leg carried when freight was last short; null = no limit):
- *   caps the target flow and the goods freight is bought for (review P2 fix 1; set in dispatch).
+ *   carry: always null. It was a cap at what freight last carried; removed (Raymond, 17 Dec 2026): a route asks freight
+ *   for its full flow, short freight is shared pro rata, goods not carried wait. The field stays for old saves.
  * Lot record (world.trade.lots, saved; append order; removed on arrival):
  * { route: key, nation, good, src, dst, qty, arrive (week), unitCost (dst currency per unit: goods + freight + duty) }
  */
@@ -426,9 +423,9 @@ function endSlope(world, tables, x, g, buying) {
  *  route.unpaid = goods carried over from earlier weeks whose freight the trade sector cannot pay this week (planFlows
  *  cash limit, R4 rule 6: no money, no freight); they keep waiting. */
 const basisOf = (route) => (isRegionEnd(route.src)
-  ? Math.min(route.order, route.carry ?? Infinity) : Math.max(0, route.waiting - (route.unpaid ?? 0)));
-/** carried(route) -> goods freight can be bought for this week before the cash limit: waiting, capped by carry. */
-const carried = (route) => Math.min(route.waiting, route.carry ?? Infinity);
+  ? route.order : Math.max(0, route.waiting - (route.unpaid ?? 0)));
+/** carried(route) -> goods freight can be bought for this week before the cash limit: all that wait. */
+const carried = (route) => route.waiting;
 
 // ---- world state ----
 
@@ -834,7 +831,6 @@ function searchRoutes(ctx) {
       wasKept.push(0);
     } else {
       route = trade.routes[i];
-      if (String(route.legs) !== String(cand.route.legs) || String(route.modes) !== String(cand.route.modes)) route.carry = null;
       // (Phase 10, speed: the same path keeps its arrays, so unitsOf's cache holds; the values are the same)
       const c = cand.route;
       if (!(sameList(route.legs, c.legs) && sameList(route.dir, c.dir) && sameList(route.modes, c.modes) && sameSea(route.sea, c.sea))) {
@@ -1166,8 +1162,6 @@ function stepFlows(ctx) {
       target = base + world.markets.demand[i] * (1 - world.markets.fill[i]);
       losing = false;
     }
-    // Review P2 fix 1: no flow larger than the tightest freight leg carried when freight was last short.
-    if (route.carry != null && target > route.carry) target = route.carry;
     const isNew = route.age === 0 && route.kept && route.margin > 0;
     route.target = target;
     route.flow = stepFlow(route.flow, target, { isNew, losing: losing && route.kept, blocked: route.blocked != null });
@@ -1222,7 +1216,7 @@ function stepFlows(ctx) {
   for (let idx = 0; idx < routes.length; idx++) {
     const route = routes[idx];
     route.order *= scale[route.nation];
-    // goods that keep waiting this week (basisOf): over the carry cap, or their freight cannot be paid
+    // goods that keep waiting this week (basisOf): their freight cannot be paid
     route.unpaid = route.waiting - carried(route) * scale[route.nation];
     // fill: legs with no freight to buy count as full.
     const nL = route.legs.length, u = us[idx], nF = nL + (route.sea ? 1 : 0);
@@ -1481,9 +1475,7 @@ export function addTraderHeld(world, n, s, g, qty) {
  *   export subsidy: tariffs.paySubsidy; carrier share: payAcross TRADER[n] -> region r (shipping not bought at home);
  *   guaranteed route: TREASURY[guarantor] -> TRADER[n] max(0, unitCost - dst price) x q (reason 'finance' 'guarantee');
  *   lot { route, nation, good, src, dst, qty: q, arrive: week + transitWeeks, unitCost }.
- * Carry (nextCarry) is set per route; it grows only when every freight market the route bought in this week had spare
- * offer (freightSpare: supply > demand; market audit T3 of 16 Dec 2026). Owner answer J (c) (no carry while the
- * carriers plan to run under 1) is moot under the reference oversupply rule: carriers always plan to run 1.
+ * No carry cap: goods the freight could not take this week wait at the source for next week.
  */
 export function dispatch(ctx) {
   const { world, tables } = ctx;
@@ -1498,8 +1490,7 @@ export function dispatch(ctx) {
     if (!(basis > 0)) continue;
     let minFill = 1;
     minFill = minOf(r.fill, minFill); minFill = minOf(r.fillRoad, minFill); minFill = minOf(r.fillRail2, minFill);
-    const held = r.carry != null && minFill >= 1 && basis >= r.carry * (1 - 1e-9);   // held at the carry, all freight got
-    r.carry = nextCarry(r.carry, basis, minFill, held && freightSpare(world, tables, graph, r));
+    r.carry = null;                                          // no carry cap (17 Dec 2026); clears one from an old save
     if (!(minFill > 0)) continue;
     const g = r.good, n = r.nation;
     const srcN = nationOfEnd(world, r.src), dstN = nationOfEnd(world, r.dst);
@@ -1562,37 +1553,6 @@ function minOf(a, m) {
   if (!a) return m;
   for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i];
   return m;
-}
-
-/**
- * nextCarry(carry, basis, minFill, spare = false) -> the route's carry for next week (review P2 fix 1; PROVISIONAL).
- * Pure. Freight short (minFill < 1): what the tightest leg could take, basis x minFill (at least CARRY_MIN).
- * Freight full and the basis was held at the carry: carry x (1 + CARRY_GROW) when the route's freight markets had spare
- * offer this week (spare: freightSpare), else the carry is held (market audit T3 of 16 Dec 2026: was +25% / cut to what
- * was taken every other week on a full leg, a two-week see-saw). Otherwise null (no limit).
- */
-export function nextCarry(carry, basis, minFill, spare = false) {
-  if (minFill < 1) return Math.max(TRADE.CARRY_MIN, basis * minFill);
-  if (carry != null && basis >= carry * (1 - 1e-9)) return spare ? carry * (1 + TRADE.CARRY_GROW) : carry;
-  return null;
-}
-
-/**
- * freightSpare(world, tables, graph, r) -> true when every freight market route r buys in this week (each step's mode
- * service at its seller states: the step start, each owning railway on a rail step; the road part of a step over
- * capacity; the sea part at its port) had more offer than orders (services.supply > services.demand): a carry held
- * there can grow (nextCarry; market audit T3). A route with no freight step: true.
- */
-function freightSpare(world, tables, graph, r) {
-  const svc = modeServices(tables), nK = nServices(world), sup = world.services.supply, dem = world.services.demand;
-  const spare = (st, k) => sup[st * nK + k] > dem[st * nK + k];
-  for (let i = 0; i < r.legs.length; i++) {
-    const mode = legModeOf(r, i), k = svc[mode];
-    if (k >= 0) for (const [st] of sellersOf(world, tables, graph, r, i, mode)) if (!spare(st, k)) return false;
-    if (shareOf(r, i) < 1 && svc[MODE.ROAD] >= 0 && !spare(legStart(graph, r, i), svc[MODE.ROAD])) return false;
-  }
-  if (r.sea && svc[MODE.SEA] >= 0 && !spare(r.sea.port, svc[MODE.SEA])) return false;
-  return true;
 }
 
 /**

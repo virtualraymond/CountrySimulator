@@ -211,7 +211,7 @@ test('postSells: output into held stock and flows; offer = new output + offer-ba
   assert.ok([...book.sId.subarray(0, book.nSell)].every((x) => world.buildings[x].state === 0));
 });
 
-test('inputs: orders, bids, fill recorded by noteBuy, ceiling price cuts output, short/supplied reasons', async () => {
+test('inputs: orders, bids, fill recorded by noteBuy, a half delivery costs a quarter of output, short/supplied reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a1:mill'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('mill')];
@@ -232,18 +232,17 @@ test('inputs: orders, bids, fill recorded by noteBuy, ceiling price cuts output,
   const cell = s * world.dims.nGoods + cotton;
   world.markets.price[cell] = world.markets.base[cell] * 1.75;
   P.postSells(ctx, book, s, cloth);
-  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.75);   // 0.5 floor + 0.5 x the half delivered
   assert.equal(reasons.length, 1);
-  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.5);
+  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.75);
   assert.deepEqual(reasons[0].target, { type: 'good', id: 'cotton' });
-  assert.deepEqual(reasons[0].because, [{ factor: 'input_price_ceiling', value: 1.75, id: 'cotton' }]);
+  assert.deepEqual(reasons[0].because, [{ factor: 'input_fill', value: 0.5, id: 'cotton' }]);
   assert.equal(bd.short, true);
   const { EXPLAIN } = await import('../worker/explain/production.js');
   const use = EXPLAIN.buse({sim: {world, tables}}, [bd.id], 'buse:' + bd.id);
-  assert.equal(use.value, bd.run * 0.5);
+  assert.equal(use.value, bd.run * 0.75);
   assert.deepEqual(use.links, ['price:' + tables.states.rows[s].id + ':cotton']);
-  world.markets.price[cell] = world.markets.base[cell] * 1.74999;
-  bd.inFill[0] = 0; // no physical delivery, but a quote below the ceiling
+  bd.inFill[0] = 1; // the next week's cotton all arrives
   bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
   close(bd.acct.made, row.outPerJobWeek * bd.capacity);
@@ -252,15 +251,15 @@ test('inputs: orders, bids, fill recorded by noteBuy, ceiling price cuts output,
   assert.equal(reasons.length, 2, 'no repeat while supplied');
 });
 
-test('two ceiling prices halve throughput once, independent of fills and input cost shares', async () => {
+test('input factor is the lowest delivered share (fill x order scale); a missing record counts as 1; price does not matter', async () => {
   const { tables, world, G } = await test5();
   const ids = [G('cotton'), G('grain')];
   const recipe = { inputs: ids.map(idx => ({ item:{kind:'good', idx}, perCap:1 })) };
-  const bd = {state:0, inFill:[1,1]};
   for (const i of ids) world.markets.price[i] = 1.75 * world.markets.base[i];
-  assert.deepEqual(P.inputFactor(world,tables,bd,recipe), {factor:0.5,shortages:[0,1]});
-  bd.state = 1;
-  assert.equal(P.inputFactor(world,tables,bd,recipe).factor,1);
+  assert.deepEqual(P.inputFactor(world,tables,{state:0, inFill:[1,1]},recipe), {factor:1,shortages:[]});
+  assert.deepEqual(P.inputFactor(world,tables,{state:0, inFill:[]},recipe), {factor:1,shortages:[]});
+  const f = P.inputFactor(world,tables,{state:0, inFill:[0.8,0.5]},recipe);
+  close(f.factor, 0.75); assert.deepEqual(f.shortages,[0,1]);
 });
 
 test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from goods sold, halved with a railway', async () => {

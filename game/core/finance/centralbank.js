@@ -22,7 +22,7 @@ export const GATE = Object.freeze({
 /** Central bank constants (money s.10; test-model values). Rates yearly. */
 export const CB = Object.freeze({
   RATE_MIN: 0.02, RATE_MAX: 0.10, RATE_STEP: 0.005, RATE_EVERY: 4, // at most 0.5 point every 4 weeks
-  RATE_START: 0.04,
+  RATE_START: 0.02,
   AI_UP: 0.005, AI_DOWN: 0.0025, AI_DRIFT: 0.02,   // AI rule per move (test model monthly policy step)
   LOLR_START: 0.20,         // reserve at start: 20% of the banks' metal
   LOLR_CONF: 30,            // lends in a Panic or run (conf < 30)

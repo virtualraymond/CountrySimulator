@@ -6,7 +6,7 @@
 //   pasture  = PASTURE_PER_M x population (millions) x grazing share of the terrain           (stock runs: steppe, hills, highland)
 //   fish     = coast: long 4 + 2 x harbour class + 2 per million people, short 2 + harbour class + 1.5 per million; none 0
 // Never below the authored slot (the start buildings sit inside them).
-export const ARABLE_PER_M = 20, PASTURE_PER_M = 15;
+export const ARABLE_PER_M = 40, PASTURE_PER_M = 15;
 export const LAND = { Plains: 1, Steppe: 0.7, Hills: 0.6, Forest: 0.5, Highlands: 0.25 };
 export const GRAZE = { Steppe: 1, Highlands: 0.8, Hills: 0.6, Plains: 0.25, Forest: 0.15 };
 export const CROP_SHARE = {                       // share of arable that each climate can put under the crop

@@ -10,7 +10,8 @@
 //     projectSize(scale, R x hurdle, hurdle) with R as the return ratio; PROVISIONAL).
 //   nudge subsidy: a type on the archetype chain (build weight > 1) whose return is under the hurdle by at most 3 points
 //     and whose site inputs or good are short (shortage signal > 0), cost 5% x its private buildings' weekly revenue
-//     <= 5% of S (tbl-ai 3.5): nudge { subsidy, type, rate 0.05 } for 260 weeks (PROVISIONAL rate and length).
+//     <= 5% of S (tbl-ai 3.5): nudge { subsidy, type, on: true } adds the type to the full-subsidy list (treasury covers its losses;
+//     the 5% cost test stays as the AI's spending gate; PROVISIONAL).
 //   nudge licence: a type whose main good sat at the floor 26+ weeks (ai.tw.floor) while a private site of it is being
 //     built: nudge { licence, type, rate 0.05 } for 52 weeks.
 //   One nudge a desk run.
@@ -20,6 +21,7 @@ import { projectSize, sizeOf, staffCap, minSizeOf } from '../finance/investment.
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
+import { CONSTRUCTION, serviceOf } from '../finance/construction.js';
 import { LINE, N_LINE } from '../fiscal/consts.js';
 import { HOLDER } from '../money.js';
 import { buildWeight } from './personality.js';
@@ -58,6 +60,39 @@ export function worksStateBuild(ctx, n, best, bar) {
   return true;
 }
 
+/**
+ * worksConstruction(ctx, n) -> true when a state_build of one construction sector level was issued (Raymond, 17 Dec 2026 night:
+ * the sector is the government's, so only the state adds levels). The own state where the sector sold out last week (the points
+ * wanted exceed the points made: services.demand > services.supply) by most, with none of the type already queued or being built there.
+ */
+export function worksConstruction(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal, sv = world.services;
+  const k = serviceOf(tables);
+  if (!F || !sv || k < 0 || world.week < 1) return false;
+  if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
+  if (!(F.level[n * N_LINE + LINE.STATE_WORKS] > 0)) return false;
+  const nK = sv.band.length / world.dims.nStates;
+  // one level makes its base method's points a month; size the order to the points missing (17 Dec 2026 night: one level a
+  // cycle left the sector at a sixth of the points wanted), every short state in the same pass
+  const mrow = tables.methods?.rows?.find((r) => r.building === CONSTRUCTION);
+  const perLevel = (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52;
+  let any = false;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (world.states.nation[s] !== n) continue;
+    const g = sv.demand[s * nK + k] - sv.supply[s * nK + k];
+    if (!(g > 1e-6)) continue;
+    if ((F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === CONSTRUCTION)) continue;
+    if ((world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === CONSTRUCTION)) continue;
+    const size = perLevel > 0 ? Math.max(1, Math.ceil(g / perLevel)) : 1;
+    const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size };
+    if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
+    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: CONSTRUCTION, state: args.state }, amount: size,
+      because: [{ factor: 'points_short', value: g }] });
+    any = true;
+  }
+  return any;
+}
+
 /** weeklyRevenue(world, n, type) -> Σ last week's revenue of n's private buildings of the type. */
 function weeklyRevenue(world, n, type) {
   let r = 0;
@@ -78,7 +113,7 @@ export function worksNudge(ctx, n, d, all, S) {
   for (const c of all) {
     const u = c.perUnit, gap = u.hurdle - u.ret;
     if (!(gap > 0 && gap <= GAPS.SUBSIDY_GAP) || !(u.signal > 0) || !(buildWeight(d.arch, c.type) > 1)) continue;
-    if (mine.some((x) => x.type === c.type)) continue;
+    if (mine.some((x) => x.type === c.type) || levies.fullSubsidyOf(world, n).includes(c.type)) continue;
     if (!pick || gap < pick.gap) pick = { c, gap };
   }
   // Phase 10 tuning (PROVISIONAL): a subsidy is spending (surplus order step 6), so none while the cash band is
@@ -86,7 +121,7 @@ export function worksNudge(ctx, n, d, all, S) {
   const banded = world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE;
   if (pick && !banded) {
     const cost = GAPS.SUBSIDY_RATE * weeklyRevenue(world, n, pick.c.type);
-    const args = { kind: 'subsidy', type: pick.c.type, rate: GAPS.SUBSIDY_RATE, weeks: GAPS.SUBSIDY_WEEKS };
+    const args = { kind: 'subsidy', type: pick.c.type, on: true };
     if (cost <= GAPS.SUBSIDY_SPEND * S && !levies.checkNudge(ctx, n, args) && issue(ctx, n, 'nudge', args)) {
       aiReason(ctx, n, 'works', 'nudge', { target: { type: 'building', id: pick.c.type }, amount: GAPS.SUBSIDY_RATE,
         because: [{ factor: 'below_hurdle', value: pick.gap }, { factor: 'shortage', value: pick.c.perUnit.signal }, { factor: 'cost_week', value: cost }] });

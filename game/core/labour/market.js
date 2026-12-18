@@ -8,8 +8,9 @@
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
-import { recipeOf } from '../production.js';
+import { recipeOf, MIN_THROUGHPUT } from '../production.js';
 import { openCap } from '../state.js';
+import { CONSTRUCTION } from '../finance/construction.js';
 import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
@@ -222,6 +223,32 @@ export function expectedWeek(world, tables, bd, lines, bw) {
 }
 
 /**
+ * expectedShort(world, tables, bd, lines, bw) -> { rev, cost }: the full-staff week at today's prices and wage bw when the
+ * building gets of each input what the state's market delivered last month (goods: invest.fillLast, the mean fill of the
+ * market; services: services.fill; 1 with no record). Output = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share
+ * (production.inputFactor); each input is paid for as far as it arrives; upkeep and wages in full.
+ */
+export function expectedShort(world, tables, bd, lines, bw) {
+  const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
+  const nK = world.services?.price ? world.services.price.length / world.dims.nStates : 0;
+  const price = (it) => (it.kind === 'good' ? world.markets.price[s * nG + it.idx] : (world.services?.price?.[s * nK + it.idx] ?? 0));
+  const share = (it) => Math.max(0, Math.min(1, it.kind === 'good' ? (world.invest?.fillLast?.[s * nG + it.idx] ?? 1) : (world.services?.fill?.[s * nK + it.idx] ?? 1)));
+  const fert = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
+  let rev = 0, cost = 0, low = 1;
+  for (const x of r.inputs) { if (!(x.perCap > 0)) continue; const sh = share(x.item); if (sh < low) low = sh; cost += sh * x.perCap * price(x.item); }
+  for (const o of r.outputs) {
+    let q = o.perCap;
+    if (o.item.kind === 'good') q *= world.mods.output[s * nG + o.item.idx];
+    if (r.yieldApplies) q *= fert;
+    rev += q * price(o.item);
+  }
+  rev *= MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * low;
+  for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
+  for (const x of lines) cost += x.perCap * bw * x.lad;
+  return { rev: rev * bd.capacity, cost: cost * bd.capacity };
+}
+
+/**
  * ensureStaff(world, tables, bd, opened): gives a building record the P10 fields it lacks (a new vintage, a scenario's
  * added building, an old save; s.3.1): bw from the state's wages, staff 0 (it hires), hire rate 5%, revE / costE the
  * expected full-run week. A recipe whose line count changed (method switch) restarts its staff at 0.
@@ -263,6 +290,26 @@ const isActive = (bd) => !bd.plot && !bd.mothballed && !bd.closed && bd.capacity
 // budget is off: no sales, so no margin to steer by; it pays the state's mean and hires up to 10% a week (s.5.3)
 const publicRow = (tables, type) => { const i = tables.buildings?.index?.get(type); return i !== undefined && tables.buildings.rows[i].public === true; };
 const isPublic = (bd, tables) => bd.ownerType === HOLDER.TREASURY || publicRow(tables, bd.type);
+
+/**
+ * nationMean(world, tables, LP) -> Float64Array[nNations x nP]: the nation's mean pay per profession over its private buildings
+ * (employment-weighted, as derive does per state; 0 where nobody is employed). The construction sector (a government firm, Raymond,
+ * 17 Dec 2026 night) pays this, a fixed salary as in Victoria 3.
+ */
+export function nationMean(world, tables, LP) {
+  const nN = world.dims.nNations, nP = LP.nP, num = new Float64Array(nN * nP), den = new Float64Array(nN * nP);
+  for (const bd of world.buildings) {
+    if (!isActive(bd) || isPublic(bd, tables)) continue;
+    const lines = linesOf(tables, LP, bd), o = world.states.nation[bd.state] * nP;
+    for (let l = 0; l < lines.length; l++) {
+      const x = lines[l], E = bd.emp[l];
+      if (!(E > 0) || !LP.WP[x.p] || x.p === LP.sv) continue;
+      num[o + x.p] += E * bd.wage * x.lad; den[o + x.p] += E;
+    }
+  }
+  for (let g = 0; g < nN * nP; g++) num[g] = den[g] > 0 ? num[g] / den[g] : 0;
+  return num;
+}
 
 /** needs(ctx): stage 2b (s.5.1). full = perCap x cap; need = full x max(run, KEEP) (production) / full x run (upkeep); idle 0. */
 export function needs(ctx) {
@@ -363,20 +410,18 @@ export function signals(world, tables, b) {
   return out;
 }
 
-/** peasantFloor(world, LP, s) -> the country floor 1.1 x peasant income, only in states with peasants (DEPEASANTING s.2); 0 elsewhere and in the test model. */
-export function peasantFloor(world, LP, s) {
-  if (LP.test || LP.co < 0 || !(world.households.heads[s * LP.nP + LP.co] > 0)) return 0;
-  return DEP.FLOOR_MULT * (world.labour.plotWage?.[s] ?? 0);
-}
-
-/** floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, relief and law floors ÷ LADDER per line). */
+/**
+ * floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, relief and law floors ÷ LADDER per line).
+ * Raymond, 17 Dec 2026 (evening): no floor tied to peasant income (was 1.1 x plot income, DEPEASANTING s.2; Victoria 3 has
+ * none). Peasant income still sets the going wage through people moving: a peasant takes a job only for JOB_SWITCH x
+ * the plot income (match), and a worker paid less than the plot leaves for it (separate).
+ */
 export function floorOf(world, LP, bd, lines) {
   const s = bd.state;
   let f = P10.BW_MIN * (world.labour.w0Fa?.[s] ?? 0);
-  const pf = peasantFloor(world, LP, s);
   for (const x of lines) {
     if (!(x.lad > 0)) continue;
-    const v = Math.max(HOOKS.reliefPerWorker(world, s, x.p), HOOKS.lawWageFloor(world, s, x.p), pf) / x.lad;
+    const v = Math.max(HOOKS.reliefPerWorker(world, s, x.p), HOOKS.lawWageFloor(world, s, x.p)) / x.lad;
     if (v > f) f = v;
   }
   return f;
@@ -384,28 +429,28 @@ export function floorOf(world, LP, bd, lines) {
 
 /**
  * decisionMargin(world, tables, bd, lines, sig, sE, sNeed) -> { m, wageShare, under }: the margin decide steers by and
- * the wage share of revenue its raise test uses (M3). Owner answer M5 (16 Dec 2026, AUDIT-labour L6): while staff is
- * under UNDER_STAFF (50%) of need, the EMAs say nothing about the building (no staff, no sales: m = -1 or frozen at a
- * dead building's losing value), so m = the full-run week at today's prices and this wage (expectedWeek) and wageShare
- * = its wage bill ÷ its revenue. Otherwise the EMA margin, wageShare = this week's wage bill Σ E x bw x LADDER ÷ revE.
- * A pinned margin (scenario tool) is kept.
+ * the wage share of revenue its raise test uses (M3). A building with staff steers by its own margin (the EMAs), at any
+ * size. A building with no staff has no sales to judge by (owner answer M5 of 16 Dec 2026; the 50%-of-need threshold was
+ * dropped on 17 Dec 2026 as arbitrary), so m = the week it would run at today's prices, this wage and what the state's
+ * markets delivered of its inputs last month (expectedShort), and wageShare = its wage bill ÷ that revenue. rev / cost
+ * are that week (decide seeds the EMAs with one hiring step of it, as for a new building). A pinned margin is kept.
  */
 export function decisionMargin(world, tables, bd, lines, sig, sE, sNeed) {
   let wb = 0;
-  if (sNeed > 0 && sE < P10.UNDER_STAFF * sNeed && !sig.pm) {
-    const x = expectedWeek(world, tables, bd, lines, bd.wage);
+  if (sNeed > 0 && !(sE > EPS) && !sig.pm) {
+    const x = expectedShort(world, tables, bd, lines, bd.wage);
     for (const l of lines) wb += l.perCap * bd.wage * l.lad;
     wb *= bd.capacity;
-    return { m: x.rev > 0 ? (x.rev - x.cost) / x.rev : -1, wageShare: x.rev > 0 ? wb / x.rev : 1, under: true };
+    return { m: x.rev > 0 ? (x.rev - x.cost) / x.rev : -1, wageShare: x.rev > 0 ? wb / x.rev : 1, under: true, rev: x.rev, cost: x.cost };
   }
   for (let l = 0; l < lines.length; l++) wb += (bd.emp?.[l] ?? 0) * bd.wage * lines[l].lad;
   return { m: sig.m, wageShare: bd.revE > 0 ? wb / bd.revE : 1, under: false };
 }
 
-/** layoffRoom(E, need) -> staff one loss lay-off sheds: Σ_l min(LAYOFF_STEP x E_l, max(0, E_l - KEEP x need_l)) (M2). */
-export function layoffRoom(E, need) {
+/** layoffRoom(E, full) -> staff one loss lay-off sheds: Σ_l min(E_l, LAYOFF_STEP x full_l): 5% of full staff, to zero (17 Dec 2026 closure rule; was M2: never below KEEP x need). */
+export function layoffRoom(E, full) {
   let x = 0;
-  for (let l = 0; l < E.length; l++) x += Math.min(P10.LAYOFF_STEP * E[l], Math.max(0, E[l] - KEEP * need[l]));
+  for (let l = 0; l < E.length; l++) x += Math.min(E[l], P10.LAYOFF_STEP * full[l]);
   return x;
 }
 
@@ -426,20 +471,22 @@ function setWage(ctx, bd, bw, act, sig, fill) {
 
 /**
  * decide(ctx): stage 2c (s.5.3 with owner Q3), one decision per building in dense order from last week's signals.
- * m = decisionMargin (the EMA margin; the full-run margin at today's prices while staff < 50% of need, M5).
+ * m = decisionMargin (the EMA margin; with no staff, the margin of a week at today's prices and deliveries, M5).
  * 0 floor; 1 new (no wage change in the first 2 weeks; hire); 2 losing (m <= 10%), reserve under half, old, no cooldown:
- * cut wages 10% only if the workers are at or above 1.2 x target, lay off 5% only at or below 0.66 x target and at a
- * real loss m < 0, never below KEEP x need (M2), else neither (no cooldown); 3 losing on a reserve above half: ride out;
+ * cut wages 10% only if the workers are at or above 1.2 x target, else at a real loss m < 0 lay off 5% of full staff, to
+ * zero (17 Dec 2026 closure rule: no rho band, no KEEP floor; replaced M2 / Q3 "between the bands: neither"); a building whose
+ * owners' cover was short last week (bd.coverShortWk) lays off one step at once, whatever cooldown, age or reserve; 3 losing on a reserve above half: ride out;
  * 4 margin >= 20% and still >= 15% after the raise (M3), no cooldown, and the workers at or below 0.9 x target, or a
  * failed hire while employment < 50% of full staff (reference): raise 10%; 5 hire (margin >= 15%, or reserve >= 75%
  * with employment < 50%, or new) without a hiring pause: request min(need - E, hireRate x full). Workers' wealth ρ is
  * the building's own pay (signals, M1).
- * Public buildings pay the state's private mean, never cut, request up to 10% of full staff a week, never poach.
+ * Public buildings pay the state's private mean (the construction sector: the nation's), never cut, request up to 10% of full staff a week, never poach.
  */
 export function decide(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), e = emp(ctx), B = world.buildings, L = world.labour;
   L.wk = { maxStep: 0, coolBreaks: 0, overCap: 0, splitErr: 0 };
+  let natMean = null;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     if (!isActive(bd)) continue;
@@ -449,8 +496,13 @@ export function decide(ctx) {
     let sE = 0, sFull = 0, sNeed = 0;
     for (let l = 0; l < lines.length; l++) { sE += E[l]; sFull += full[l]; sNeed += need[l]; }
     if (isPublic(bd, tables)) {
-      const p0 = lines[0]?.p ?? LP.generic, lad = lines[0]?.lad ?? 1;
-      const w = L.wage[bd.state * LP.nP + (p0 === LP.co ? LP.fa : p0)];
+      const p0 = lines[0]?.p ?? LP.generic, lad = lines[0]?.lad ?? 1, pq = p0 === LP.co ? LP.fa : p0;
+      let w = L.wage[bd.state * LP.nP + pq];
+      if (bd.type === CONSTRUCTION) {                 // the construction sector: a fixed salary, the nation's mean (state mean where the nation has none)
+        natMean ??= nationMean(world, tables, LP);
+        const nm = natMean[world.states.nation[bd.state] * LP.nP + pq];
+        if (nm > 0) w = nm;
+      }
       if (w > 0 && lad > 0) bd.wage = w / lad;
       bd.floorWk = null;
       for (let l = 0; l < lines.length; l++) req[l] = Math.max(0, Math.min(need[l] - E[l], P10.HIRE_MAX * full[l]));
@@ -464,16 +516,30 @@ export function decide(ctx) {
     if (bd.wage < floor - EPS) setWage(ctx, bd, floor, 'floor', sig, fill);
     const dm = decisionMargin(world, tables, bd, lines, sig, sE, sNeed);
     sig.m = dm.m;
+    // an empty building restarts like a new one: its EMAs are one hiring step of the week it expects, so its own
+    // results take over within a few weeks of running
+    if (dm.under) { bd.revE = dm.rev * P10.LAYOFF_STEP; bd.costE = dm.cost * P10.LAYOFF_STEP; }
+    // Victoria 3 subsidy (fiscal/levies.js runFullSubsidies): the treasury covers the loss, so the building acts as a
+    // profitable one: no wage cut, no lay-off, hiring to full
+    if (bd.subsidised) sig.m = Math.max(sig.m, P10.M_HIRE);
     let hire = false;
+    const roomNow = layoffRoom(bd.emp, full);
+    if (bd.coverShortWk === world.week - 1 && roomNow > EPS && !bd.subsidised) {
+      // 17 Dec 2026 closure rule: it could not pay its staff last week (firms cover): lay off one step now
+      e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
+      ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: roomNow,
+        because: [{ factor: 'unpaid_cover', value: 1 }, { factor: 'reserve_share', value: sig.res }, { factor: 'margin', value: sig.m }] });
+      continue;
+    }
     if (age < P10.NEW_FREEZE) hire = true;
     else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
-      const room = layoffRoom(bd.emp, need);
+      const room = roomNow;
       // DEPEASANTING s.2: wages are sticky downward: no cut while a vacancy is still being filled (staffed only)
       if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS && (LP.test || fill >= HIRE_NOTE)) {
         setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
         bd.cool = P10.COOL;
-      } else if (sig.rho <= P10.RHO_LAYOFF && sig.m < P10.M_LAYOFF && room > EPS) {
-        // owner answer M2 (16 Dec 2026): a loss lay-off only at a real loss (m < 0), never below KEEP x need a line
+      } else if (sig.m < P10.M_LAYOFF && room > EPS) {
+        // 17 Dec 2026 closure rule (replaced owner answer M2): a loss lay-off at a real loss (m < 0), to zero staff
         e.lay[b] = 1; bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL;
         ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: room,
           because: [{ factor: 'margin', value: sig.m }, { factor: 'reserve_share', value: sig.res }, { factor: 'rho', value: sig.rho }] });
@@ -486,8 +552,10 @@ export function decide(ctx) {
       // above the hiring band (15%), so a 10% raise decided on the lagging EMA cannot land in the cut zone (AUDIT L3)
       const after = sig.m - P10.WAGE_STEP * dm.wageShare;
       // DEPEASANTING s.2: a wage rises only when the building's vacancies stayed open VAC_WEEKS weeks with no candidate at
-      // the going wage (vacancies blocked by the Serfdom quota do not count; the margin test stays); the test model keeps rho
-      const vacancy = LP.test ? (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP)) : (bd.vacWk ?? 0) >= DEP.VAC_WEEKS;
+      // the going wage (vacancies blocked by the Serfdom quota do not count; the margin test stays); the test model keeps rho.
+      // Raymond, 17 Dec 2026 (evening): and only while the building is under 50% staffed (Victoria 3's
+      // BUILDING_MAX_EMPLOYMENT_FRACTION_TO_RAISE_WAGES): a well-staffed building does not bid wages up for its last workers
+      const vacancy = LP.test ? (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP)) : (bd.vacWk ?? 0) >= DEP.VAC_WEEKS && empShare < P10.RAISE_EMP;
       if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && bd.cool === 0 && vacancy) {
         setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
         bd.cool = P10.COOL; bd.hireWait = 0; bd.vacWk = 0;
@@ -555,10 +623,10 @@ export function separate(ctx) {
         if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], P10.LAYOFF_STEP * E[l]); E[l] -= x; bd.excessMonth += x; }
       }
     }
-    // loss lay-off (decided): 5% of a line, never below KEEP x its need (owner answer M2, 16 Dec 2026)
+    // loss lay-off (decided): 5% of full staff a line, to zero (17 Dec 2026 closure rule; was M2: never below KEEP x need)
     if (e.lay[b]) {
       for (let l = 0; l < E.length; l++) {
-        const x = Math.min(P10.LAYOFF_STEP * E[l], Math.max(0, E[l] - KEEP * need[l]));
+        const x = Math.min(E[l], P10.LAYOFF_STEP * full[l]);
         if (x > 0) { E[l] -= x; bd.firedMonth += x; }
       }
     }

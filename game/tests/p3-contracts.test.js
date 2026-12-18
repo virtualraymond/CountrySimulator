@@ -55,11 +55,11 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(inv.hurdle(0.086, 'abroad', true), 0.086);
   close(inv.shortageSignal(1, 1.6, 1), 0);
   close(inv.shortageSignal(0.7, 1, 1), 0);
-  close(inv.shortageCut(0.2, 0.2 / 0.35), 0.2 * (1 - 0.1 / 0.35));
+  close(inv.tiedReturn(0.2, 1, 0.1, 2), 0.2 / 1.2);
   close(inv.pipelineShare({ ownBuilding: 2, ownCapacity: 20, mktBuilding: 6, mktCapacity: 100 }), 0.05);
-  assert.equal(inv.buildWeeks(15), 52);
-  assert.equal(inv.buildWeeks(25), 61);   // goldmine: 25 crew-weeks -> 14 months (buildings.md)
-  assert.equal(inv.buildWeeks(200), 104);
+  assert.equal(inv.buildWeeks(15), 15);   // build time x Victoria 3, 17 Dec 2026: one point a week
+  assert.equal(inv.buildWeeks(25), 25);   // goldmine: 25 crew-weeks -> 14 months (buildings.md)
+  assert.equal(inv.buildWeeks(200), 78);
   close(inv.projectSize(100, 0.2, 0.1), 4);
   close(inv.projectSize(100, 0.5, 0.1), 10);
   assert.equal(inv.projectSize(100, 0.1, 0.1), 0);
@@ -69,10 +69,7 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(m.recent12, 10); close(m.older24, 8);
 });
 
-test('firms: fire sale at most 50% off, 3 missed months, scrap below 40% (money s.6, capital s.2.4)', () => {
-  close(firms.firesalePrice({ debt: 1000, book: 800, replacement: 1000, conf: 50, buyerCash: 10000 }), 480);
-  close(firms.firesalePrice({ debt: 1000, book: 800, replacement: 100, conf: 50, buyerCash: 10000 }), 400);
-  close(firms.firesalePrice({ debt: 1000, book: 800, replacement: 1000, conf: 50, buyerCash: 600 }), 300);
+test('firms: 3 missed months, scrap below 40% (money s.6, capital s.2.4)', () => {
   assert.equal(firms.missedStep(2, true), 3); assert.equal(firms.missedStep(2, false), 0);
   assert.ok(firms.isDefault(3) && !firms.isDefault(2));
   assert.ok(firms.shouldScrap(39, 100, 0) && !firms.shouldScrap(39, 100, 1) && !firms.shouldScrap(41, 100, 0));

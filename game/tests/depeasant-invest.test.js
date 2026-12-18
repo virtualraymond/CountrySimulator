@@ -27,8 +27,11 @@ const mk = (seed = 'di') => {
 
 test('timber camps can recruit local peasants, excluding crews and requiring a whole level', () => {
   const { w, ctx } = mk();
-  const s = AUR.states.rows.findIndex(st => st.name === 'Elelard');
-  const camp = () => inv.candidates(ctx, w.states.nation[s]).find(c => c.state === s && c.type === 'timbercamp');
+  // a state whose camp can be staffed only with its peasants (the start decides which one)
+  const campIn = (s) => inv.candidates(ctx, w.states.nation[s]).find(c => c.state === s && c.type === 'timbercamp');
+  const s = AUR.states.rows.findIndex((st, i) => { const p = campIn(i)?.place?.staff; return p && p.pool >= p.perCap && p.free - p.pool < p.perCap; });
+  assert.ok(s >= 0, 'a state where only peasants can staff a camp');
+  const camp = () => campIn(s);
   const c = camp(), staff = c.place.staff;
   assert.ok(staff.pool >= staff.perCap && staff.free - staff.pool < staff.perCap);
   assert.equal(inv.staffCap(c, 1), 1);

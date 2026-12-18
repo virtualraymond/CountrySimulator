@@ -51,7 +51,28 @@ function worldWith(tables, atInit, later = []) {
   return world;
 }
 const tIdx = (tables, type) => tables.buildings.index.get(type);
-const setRing = (world, tables, s, type, older, recent) => {
+// Since 17 Dec 2026 a new level is valued at today's prices and wages (52 x full-week margin x confidence factor), so a
+// test controls a type's return through the market prices of state s, not the profit ring. setRing keeps its old call
+// shape: `recent` is a monthly profit per unit; the price of the type's OUTPUT in s (goods whose price raises the
+// type's expected profit there) is scaled until that profit is 12 x recent x (confidence factor at conf 60), the
+// figure the ring used to give. `older` is ignored (the ring's trend no longer enters the return).
+const setRing = (world, tables, s, type, _older, recent) => {
+  const n = world.states.nation[s], nG = world.dims.nGoods, price = world.markets.price;
+  const expOf = () => cand(ctxOf(tables, world), n, s, type).perUnit.exp;
+  const e0 = expOf(), outs = [];
+  for (let g = 0; g < nG; g++) {
+    const p = price[s * nG + g];
+    price[s * nG + g] = p * 2; if (expOf() > e0 + 1e-9) outs.push(g);
+    price[s * nG + g] = p;
+  }
+  assert.ok(outs.length, `${type} in state ${s}: no output price moves its return`);
+  const base = outs.map((g) => price[s * nG + g]);
+  const expAt = (k) => { outs.forEach((g, i) => { price[s * nG + g] = base[i] * k; }); return expOf(); };
+  const e1 = expAt(1), e2 = expAt(2);
+  expAt(1 + (12 * recent * 1.06 - e1) / (e2 - e1));
+};
+// raw ring filler: past profits, which since 17 Dec 2026 give only the trend shown to the player
+const setRing0 = (world, tables, s, type, older, recent) => {
   const nT = tables.buildings.rows.length, o = (s * nT + tIdx(tables, type)) * R;
   world.invest.profitRing.fill(older, o, o + 24);
   world.invest.profitRing.fill(recent, o + 24, o + R);
@@ -61,8 +82,8 @@ const ringAt = (world, tables, s, type) => {
   return world.invest.profitRing.subarray(o, o + R);
 };
 const cand = (ctx, n, s, type) => inv.candidates(ctx, n).find((c) => c.state === s && c.type === type);
-/** ring value a month per unit that gives return `ret` for candidate c (no pipeline, no shortage, flat ring). */
-const ringFor = (c, ret, conf = 60) => ret * c.perUnit.cost / (12 * (0.7 + 0.6 * conf / 100));
+/** ring value a month per unit that gives return `ret` for candidate c (no pipeline, flat ring; ret = exp / (cost x (1 + hurdle x T))). */
+const ringFor = (c, ret, conf = 60) => ret * c.perUnit.cost * (1 + c.perUnit.hurdle * c.perUnit.T) / (12 * (0.7 + 0.6 * conf / 100));
 const liveSites = (world, s, type) => world.sites.filter((x) => !x.done && !x.abandoned && x.state === s && (!type || x.type === type));
 
 // ---- test5 / full-map worlds (professions on: staff gate, fiscal on: state works queue)
@@ -74,17 +95,24 @@ const simOf = async (srcs) => { const tables = (await loadTables(srcs)).tables; 
 // 1. Type return per nation (ret_nt, K)
 // =====================================================================================================================
 
-test('ret_nt: the ring of a type is capacity-weighted over the nation\'s states only; another nation\'s ring does not leak', () => {
+test('ret_nt (17 Dec 2026): the return of a type that exists is 52 x today\'s full-week margin in its own state x confidence factor; no ring, no other state, no other nation enters', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }, { id: 'b', state: 1, capacity: 30 }, { id: 'c', state: 2, capacity: 50 }]);
-  setRing(world, tables, 0, 'mill', 20, 20);
-  setRing(world, tables, 1, 'mill', 40, 40);
-  setRing(world, tables, 2, 'mill', -1000, -1000);          // nation nb: must not move nation na's return
+  const nG = world.dims.nGoods, cloth = tables.goods.index.get('cloth'), cotton = tables.goods.index.get('cotton');
+  const px = (s, g, v) => { world.markets.price[s * nG + g] = v; };
+  px(0, cloth, 60); px(1, cloth, 80); px(2, cloth, -1000);   // nation nb's state: must not move nation na's returns
+  // wages 5; a mill makes 6/13 cloth and eats 3 x 6/13 cotton a week per unit; cotton at its base price (10)
+  const margin = (s) => (6 / 13) * world.markets.price[s * nG + cloth] - (6 / 13) * 3 * world.markets.price[s * nG + cotton] - 5;
   const ctx = ctxOf(tables, world);
   const a = cand(ctx, 0, 0, 'mill'), b = cand(ctx, 0, 1, 'mill');
-  const E = inv.expectedProfit((10 * 20 + 30 * 40) / 40, (10 * 20 + 30 * 40) / 40, 60);
-  close(a.perUnit.exp, E); close(b.perUnit.exp, E);         // same type return in every state of the nation
+  close(a.perUnit.exp, 52 * margin(0) * 1.06); close(b.perUnit.exp, 52 * margin(1) * 1.06);
+  assert.ok(a.perUnit.exp !== b.perUnit.exp, 'each state is valued at its own prices, not one figure for the nation');
   assert.ok(!inv.candidates(ctx, 0).some((c) => c.state === 2), 'nation na never lists nb\'s states');
+  // the profit rings (past profits) give only the trend shown to the player: the return does not read them
+  setRing0(world, tables, 0, 'mill', -500, 700); setRing0(world, tables, 1, 'mill', 900, -900);
+  const a2 = cand(ctxOf(tables, world), 0, 0, 'mill');
+  close(a2.perUnit.exp, a.perUnit.exp); close(a2.perUnit.ret, a.perUnit.ret);
+  close(a2.perUnit.trend, (10 * (700 + 500) + 30 * (-900 - 900)) / 40);   // capacity-weighted over the nation's states, trend only
 });
 
 test('ret_nt: steady profits give expected = 12 x monthly x confidence factor (no trend term); a falling ring lowers it more than the mean',
@@ -115,34 +143,32 @@ test('FIXED B1 ret_nt K: mothballed levels are LEFT OUT of K (owner answer of 16
     close(ringAt(world, tables, 0, 'mill')[R - 1], 50 / 5);   // per OPEN unit
   });
 
-test('FIXED B2 ret_nt: a new line (state that had no ring) does not drag the nation\'s return down with 35 empty months',
-  () => {
-    const tables = makeTables();
-    // nation na: 10 mills in s0 at the start; a 5-unit mill opens in s1 later (a finished site: no start ring there)
-    const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }], [{ id: 'b', state: 1, capacity: 5 }]);
-    setRing(world, tables, 0, 'mill', 30, 30);
-    for (let w = 0; w < 4; w++) {                              // both earn 30 a unit this month
-      world.buildings[0].acct.profit = 10 * 30 / 4; world.buildings[1].acct.profit = 5 * 30 / 4;
-      inv.recordProfits(ctxOf(tables, world, w === 3));
-    }
-    const c = cand(ctxOf(tables, world), 0, 0, 'mill');
-    close(c.perUnit.exp, inv.expectedProfit(30, 30, 60), 1e-6);   // every unit earned 30 every month we know of
-  });
-
-test('FIXED B5 ret_nt (full map units): a nation that HAS a type is judged by its ring (rule 1), not by the new-line rule',
+test('FIXED B5 ret_nt (full map units, 17 Dec 2026): a type the nation HAS is valued at today\'s prices (they move its return), not at its profit ring (the ring moves only the trend)',
   async () => {
     const { tables, w } = await simOf(FULL);
-    const ctx = { world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } };
+    const ctx = () => ({ world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } });
     const n = 0, nT = tables.buildings.rows.length;
     const lv = new Map();
     for (const b of w.buildings) if (!b.plot && !b.closed && w.states.nation[b.state] === n) lv.set(b.type, (lv.get(b.type) ?? 0) + b.capacity);
-    const c = inv.candidates(ctx, n).find((x) => x.leg === undefined && !x.place.newLine && lv.get(x.type) >= inv.INVEST.MIN_SIZE && lv.get(x.type) < 5);
+    const c = inv.candidates(ctx(), n).find((x) => x.leg === undefined && !x.place.newLine && lv.get(x.type) >= inv.INVEST.MIN_SIZE && lv.get(x.type) < 5);
     assert.ok(c, 'nation 0 has a type with 0.5-5 levels');
     const t = tIdx(tables, c.type);
     const setAll = (v) => { for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) w.invest.profitRing.fill(v, (s * nT + t) * R, (s * nT + t + 1) * R); };
-    setAll(0); const e0 = cand(ctx, n, c.state, c.type).perUnit.exp;
-    setAll(1000); const e1 = cand(ctx, n, c.state, c.type).perUnit.exp;
-    assert.notEqual(e0, e1, `${c.type}: ${lv.get(c.type).toFixed(2)} levels in the nation, yet its return does not read its profits`);
+    setAll(0); const r0 = cand(ctx(), n, c.state, c.type).perUnit;
+    setAll(1000); const r1 = cand(ctx(), n, c.state, c.type).perUnit;
+    close(r1.exp, r0.exp);                                    // the ring does not enter the return
+    close(r1.ret, r0.ret);
+    // today's prices do: raise the price of what the type makes, in its own state
+    const nG = w.dims.nGoods, out = [];
+    for (let g = 0; g < nG; g++) {
+      const p = w.markets.price[c.state * nG + g];
+      w.markets.price[c.state * nG + g] = p * 2;
+      if (cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp + 1e-9) out.push(g);
+      w.markets.price[c.state * nG + g] = p;
+    }
+    assert.ok(out.length > 0, `${c.type}: ${lv.get(c.type).toFixed(2)} levels in the nation, yet no price moves its return`);
+    for (const g of out) w.markets.price[c.state * nG + g] *= 2;
+    assert.ok(cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp);
   });
 
 // =====================================================================================================================
@@ -258,7 +284,10 @@ test('FIXED M3 labour room counts the unfilled jobs of existing buildings as tak
 
 test('FIXED B3 level limit: a (state, type) at its level limit (arable slots, deposits, harbour) is held in the game as in the warm-up',
   async () => {
-    const { tables, w } = await simOf(FULL);
+    // the start leaves half the arable slots free: this map has them full
+    const tight = (T) => ({ ...T, states: { ...T.states, rows: T.states.rows.map((r) => ({ ...r, slots: { ...r.slots, arable: Math.floor((r.slots?.arable ?? 0) / 2) } })) } });
+    const tables = tight((await loadTables(FULL)).tables);
+    const w = createSim({ tables, tablesHash: 'h', seed: 'audit', startYear: 1836 }).world;
     const ctx = { world: w, tables, scratch: {}, reason() {}, date: { monthEnd: true } };
     const bd = w.buildings.find((b) => !b.plot && b.type === 'farm' && b.capacity >= limitOf(tables, b, w.buildings) - 1e-9);
     assert.ok(bd, 'the full map has a farm at its arable limit');
@@ -349,42 +378,40 @@ test('FIXED M5 reopen first: no new site in a (state, type) that still has mothb
     assert.equal(inv.placeHold(cand(ctx, 0, 0, 'mill')), 'mothballed');
   });
 
-test('FIXED M6: a building losing money in its own state is NOT reopened when only the NATION\'s return clears the hurdle (no mothball / reopen cycle)', () => {
+test('collapse B4: a mothballed level the player is not holding reopens a month whatever the state\'s own return; a held one stays', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }, { id: 'b', state: 1, capacity: 90 }]);
-  const loser = world.buildings[0];
-  setRing(world, tables, 0, 'mill', -50, -50);               // s0 loses
-  setRing(world, tables, 1, 'mill', 500, 500);               // s1 earns: the nation's return is far above the hurdle
+  const loser = world.buildings[0], held = world.buildings[1];
+  setRing(world, tables, 0, 'mill', -50, -50);               // s0 loses; s1 earns
+  setRing(world, tables, 1, 'mill', 500, 500);
   world.nations.ownersCash.fill(0);
   const ctx = ctxOf(tables, world, true);
-  loser.run = 1; loser.runPlan = 1;
-  for (let wk = 0; wk < FIRM.MOTHBALL_WEEKS; wk++) { loser.revE = 1; loser.costE = 2; mothballStep(ctx); }
-  close(loser.moth, 1);                                       // 26 loss weeks: one level (10% of built) mothballed
+  loser.moth = 3; held.moth = 9; held.hold = true;
   const c = cand(ctx, 0, 0, 'mill');
-  assert.ok(c.perUnit.ret > c.perUnit.hurdle && c.place.own.ret < c.perUnit.hurdle);
-  for (let m = 0; m < 6; m++) inv.plan(ctx);                  // month ends: the state's own return stays under the hurdle
-  close(loser.moth, 1);
-  setRing(world, tables, 0, 'mill', 500, 500);                // it would pay where it stands now: reopens
+  assert.ok(c.place.own.ret < c.perUnit.hurdle);             // the old gate would have kept it shut
   inv.plan(ctx);
-  assert.equal(loser.moth ?? 0, 0);
+  close(loser.moth, 2);
+  inv.plan(ctx);
+  close(loser.moth, 1);
+  close(held.moth, 9);
 });
 
 // =====================================================================================================================
 // 6. Construction
 // =====================================================================================================================
 
-test('construction: a site whose owners cannot pay its crews stalls, and after STUCK_WEEKS it is abandoned (bounded)', () => {
+test('construction: a site whose owners cannot pay its crews stalls, and after STUCK_WEEKS it waits (never abandoned; no loan, nothing to foreclose)', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }]);
   world.nations.ownersCash.fill(0);
   const ctx = ctxOf(tables, world);
   const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 1000, equity: 0, loan: 0, bank: -1 });
   const site = world.sites[i];
-  for (let wk = 0; wk < inv.INVEST.STUCK_WEEKS + 1 && !site.abandoned; wk++) {
+  for (let wk = 0; wk < inv.INVEST.STUCK_WEEKS + 1; wk++) {
     site.gotWeek.iron = site.want.iron; site.got.iron += site.want.iron;   // materials are not the problem
     inv.progress(ctx);
   }
-  assert.equal(site.abandoned, true);
+  assert.ok(!site.abandoned && !site.done && !site.foreclosed);
   assert.equal(site.workDone, 0);
 });
 
@@ -406,7 +433,7 @@ test('construction: a site with cash and materials finishes in buildWeeks and op
   assert.equal(world.buildings.at(-1).capacity, 2);
 });
 
-test('construction can finish on the last crew shift even without a final material delivery', () => {
+test('construction cannot finish without its materials (collapse B1); it finishes the week they have arrived', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }]);
   const ctx = ctxOf(tables, world);
@@ -417,6 +444,10 @@ test('construction can finish on the last crew shift even without a final materi
   site.workDone = site.crewWeeks * .989;
   inv.progress(ctx);
   assert.equal(site.got.iron, 0);
+  close(site.workDone, site.crewWeeks * .989);               // no more work than a week ahead of the (absent) materials
+  assert.ok(!site.done && !site.abandoned);
+  site.got.iron = site.mat.iron;
+  inv.progress(ctx);
   assert.ok(site.done && !site.abandoned);
 });
 
@@ -471,7 +502,7 @@ test('FIXED M8 AI works: a queued state_build of an AI nation is started only if
 // 8. Owner answers of 16 Dec 2026 (one test each; K out of mothballed levels: FIXED B1 above and the warm-up test here)
 // =====================================================================================================================
 
-test('ANSWER growth: the nation\'s return decides WHETHER a type is built; only states whose own return >= hurdle get it', () => {
+test('ANSWER growth (17 Dec 2026: each state valued at its own prices): a state grows only where its own return >= hurdle; no nation-wide figure holds back or lifts another state', () => {
   const tables = makeTables(['mill']);
   const run = (own0, own1) => {
     const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 50 }, { id: 'b', state: 1, capacity: 50 }]);
@@ -480,41 +511,35 @@ test('ANSWER growth: the nation\'s return decides WHETHER a type is built; only 
     const v0 = ringFor(c0, h + own0), v1 = ringFor(c0, h + own1);
     setRing(world, tables, 0, 'mill', v0, v0); setRing(world, tables, 1, 'mill', v1, v1);
     const a = cand(ctx, 0, 0, 'mill'), b = cand(ctx, 0, 1, 'mill');
-    close(a.perUnit.ret, b.perUnit.ret);                         // one return for the type in the nation
-    close(a.perUnit.ret, h + (own0 + own1) / 2, 1e-9);           // equal open capacity: the mean of the states
+    close(a.perUnit.ret, h + own0, 1e-9); close(b.perUnit.ret, h + own1, 1e-9);   // each its own return
     close(a.place.own.ret, h + own0, 1e-9); close(b.place.own.ret, h + own1, 1e-9);
     inv.plan(ctx);
     return { a, b, s0: liveSites(world, 0, 'mill').length, s1: liveSites(world, 1, 'mill').length };
   };
-  // nation above the hurdle (+0.1): s0 pays where it stands (+0.4) and grows; s1 (-0.2) does not
+  // s0 pays where it stands (+0.4) and grows; s1 (-0.2) does not, though the mean of the two is above the hurdle
   const x = run(0.4, -0.2);
-  assert.equal(inv.placeHold(x.a), null); assert.equal(inv.placeHold(x.b), 'state_return');
+  assert.equal(inv.placeHold(x.a), null); assert.equal(inv.placeHold(x.b), 'below_hurdle');
   assert.ok(x.s0 > 0); assert.equal(x.s1, 0);
-  // nation under the hurdle (-0.2): nothing anywhere, even in s0 whose own return clears it (+0.1)
-  const y = run(0.1, -0.5);
+  // the other way round: s1 grows, s0 does not
+  const z = run(-0.5, 0.1);
+  assert.equal(inv.placeHold(z.a), 'below_hurdle'); assert.equal(inv.placeHold(z.b), null);
+  assert.equal(z.s0, 0); assert.ok(z.s1 > 0);
+  // both below the hurdle: nothing anywhere
+  const y = run(-0.1, -0.5);
   assert.equal(inv.placeHold(y.a), 'below_hurdle');
   assert.equal(y.s0 + y.s1, 0);
 });
 
-test('ANSWER reopen: a mothballed level reopens only when the nation\'s AND the state\'s own return clear the hurdle; a state with no open level reads today\'s margin there', () => {
+test('collapse B4: a state whose mothballed levels all wait (no open level) reopens one level a month, no return test', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }, { id: 'b', state: 1, capacity: 90 }]);
   const bd = world.buildings[0];
-  bd.moth = 10; bd.mothballed = true; bd.run = 0;           // s0's mills all mothballed: no own ring (out of K)
-  setRing(world, tables, 1, 'mill', 500, 500);              // the nation's return (s1) far above the hurdle
-  setRing(world, tables, 0, 'mill', 500, 500);              // s0's frozen ring is NOT read: it has no open level
+  bd.moth = 10; bd.mothballed = true; bd.run = 0;
+  setRing(world, tables, 1, 'mill', 500, 500);
   world.nations.ownersCash.fill(0);
   const ctx = ctxOf(tables, world, true);
   const c = cand(ctx, 0, 0, 'mill');
-  assert.equal(c.place.own.ring, false);
-  // today's full-run margin of a test-model mill at base prices is below the hurdle: the state's own return holds it
-  assert.ok(c.place.own.ret < c.perUnit.hurdle && c.perUnit.ret > c.perUnit.hurdle);
-  inv.plan(ctx);
-  close(bd.moth, 10);
-  // dear cloth: today's margin in s0 pays: one level (10% of built) reopens a month
-  const cloth = tables.goods.index.get('cloth');
-  world.markets.price[0 * world.dims.nGoods + cloth] *= 3;
-  assert.ok(cand(ctx, 0, 0, 'mill').place.own.ret >= c.perUnit.hurdle);
+  assert.ok(c.place.own.ret < c.perUnit.hurdle);             // the old gate would have held it
   inv.plan(ctx);
   close(bd.moth, 9);
   assert.equal(bd.mothballed, false);
@@ -596,7 +621,8 @@ test('ANSWER N2 (a): AI state works sites keep their own 2-site pool per state, 
   const r1 = inv.queuedCheck(ctx, 0, q);
   assert.ok(!('wait' in r1) && !('drop' in r1), `two owners' sites do not stop a state site (${JSON.stringify(r1)})`);
   world.sites.push(site(HOLDER.TREASURY, 'state'), site(HOLDER.TREASURY, 'state'));   // the state's own 2 are taken
-  assert.deepEqual(inv.queuedCheck(ctx, 0, q), { wait: 'max_sites' });
+  const r2 = inv.queuedCheck(ctx, 0, q);                                               // no cap on live sites (17 Dec 2026)
+  assert.ok(!('wait' in r2) && !('drop' in r2), `two state sites do not stop a third (${JSON.stringify(r2)})`);
   // and the other way: the state's sites do not count against the owners' 2 (plan starts an owners' site)
   world.sites = world.sites.filter((x) => x.ownerType === HOLDER.TREASURY);
   inv.plan(ctx);
