@@ -5,6 +5,7 @@ import { G, LG_IDS, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, PARTS, FRANCHISE, ORG
   BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, TOWN_PROFS, clamp, CLS } from './consts.js';
 import { lawInfo, lawRow, lawOpen, clsOf, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
+import { privateBook } from '../finance/shares.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
@@ -38,9 +39,9 @@ export function stance(world, tables, n, g, row) {
 function assetsByClass(world, tables, n) {
   const out = [0, 0, 0, 0];
   for (const b of world.buildings) {
-    if (world.states.nation[b.state] !== n || b.closed || b.ownerType === 4) continue;
+    if (world.states.nation[b.state] !== n || b.closed) continue;
     if (tables.buildings?.rows[tables.buildings.index.get(b.type)]?.public) continue;
-    out[clsOf(tables, b)] += b.book ?? b.capacity;
+    out[clsOf(tables, b)] += b.book == null ? (b.ownerType === 4 ? 0 : b.capacity) : privateBook(b);   // the private shares' book only (Raymond, 18 Dec 2026)
   }
   return out;
 }

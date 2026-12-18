@@ -107,9 +107,11 @@ test('s5: startSite on the full tables makes whole levels; new building = 1 leve
   const j = startSite(ctx, { state: 0, type: 'farm', owner: 0, size: 1, cost: 30, equity: 0, loan: 0, bank: -1 });
   assert.equal(w.sites[j].size, 1); assert.equal(w.sites[j].cost, 30);
   const { openVintage } = await import('../core/finance/firms.js');
+  const farm0 = w.buildings.find((x) => x.type === 'farm' && x.state === 0 && !x.plot), cap0 = farm0?.capacity ?? 0, lv0 = farm0?.levels ?? 0;
   const b = openVintage(ctx, j);
   const bd = w.buildings[b];
-  assert.equal(bd.capacity, 1); assert.equal(bd.built, 1); assert.equal(bd.levels, 1);
+  // one building per type per state (18 Dec 2026): the new level joins the state's farm record (a new record of 1 level when there is none)
+  assert.ok(Math.abs(bd.capacity - cap0 - 1) < 1e-9); assert.ok(Math.abs(bd.built - cap0 - 1) < 1e-9); assert.equal(bd.levels, lv0 + 1);
 });
 
 test('s6: research pace constants, public RP and tier costs', () => {

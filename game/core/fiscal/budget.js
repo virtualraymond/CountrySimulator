@@ -8,13 +8,14 @@ import * as bonds from '../finance/bonds.js';
 import { isWorks } from '../production.js';
 import { LINE, N_LINE, LINE_OF_TYPE, LINE_OF_NAME, INFRA_TYPES, FISCAL, N_TAX_SLOTS } from './consts.js';
 import { Wf, noteIncome } from './taxes.js';
+import { hasTreasuryShare, treasuryFrac } from '../finance/shares.js';
 import { BAND } from './consts.js';
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
 
-/** lineOf(tables, bd) -> budget line of a TREASURY-owned building (public rows by type / line name; transport INFRA; else STATE_WORKS); -1 if not TREASURY-owned. */
+/** lineOf(tables, bd) -> budget line of a building the treasury holds a share of (public rows by type / line name; transport INFRA; else STATE_WORKS); -1 if the treasury holds none. */
 export function lineOf(tables, bd) {
-  if (bd.ownerType !== HOLDER.TREASURY) return -1;
+  if (!hasTreasuryShare(bd)) return -1;
   if (LINE_OF_TYPE[bd.type] !== undefined) return LINE_OF_TYPE[bd.type];
   const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
   if (row?.public) return LINE_OF_NAME[row.line] ?? LINE.ADMIN;
@@ -316,17 +317,18 @@ export function runCaps(ctx) {
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
     if (bd.ownerType === undefined && stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
-    if (bd.ownerType !== HOLDER.TREASURY) continue;
+    const fr = treasuryFrac(bd);                    // Raymond, 18 Dec 2026: the treasury's share of a mixed building's losses and needs (public rows and infrastructure: all of it)
+    if (!(fr > 0)) continue;
     const n = bd.ownerNation ?? nat[bd.state], line = lineOf(tables, bd);
     const f = levelOf(world, n, line), a = bd.acct;
-    const costs = a.wages + a.inputs + a.upkeep;
+    const costs = (a.wages + a.inputs + a.upkeep) * fr;
     if (line === LINE.ADMIN || line === LINE.EDUCATION || line === LINE.HEALTH) {
       bd.runCap = Math.min(1, f);
       need[n * N_LINE + line] += costs / Math.max(bd.run, 0.01);
     } else if (line === LINE.INFRA) {
       bd.upkeepFund = Math.min(1, f);
-      need[n * N_LINE + line] += Math.max(0, costs - a.revenue);
-    } else need[n * N_LINE + line] += Math.max(0, costs - a.revenue);
+      need[n * N_LINE + line] += Math.max(0, costs - a.revenue * fr);
+    } else need[n * N_LINE + line] += Math.max(0, costs - a.revenue * fr);
   }
   const fund = world.research?.fund;
   for (let n = 0; n < nN; n++) {

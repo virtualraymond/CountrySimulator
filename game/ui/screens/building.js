@@ -114,6 +114,7 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
   const methods = tables?.methods?.rows ?? [];
   const types = new Map(), present = new Set(), known = knownOf(store, me);
   list.forEach((b, i) => {
+    if (b.into != null) return;   // absorbed into the one building of its type in its state
     if (state != null ? b.state !== state : st.stateNation?.[b.state] !== me) return;
     const sec = sectorOf(tables, b.type);
     present.add(sec);
@@ -188,7 +189,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   const items = [];
   // 17 Dec 2026: a bankrupt owners' building is held by the bank, which keeps it running and sells it at a fair price
   if (A.bBank?.[i]) {
-    const owed = A.bDebt?.[i], price = A.bBankPrice?.[i];
+    const owed = A.bBankDebt?.[i] || A.bDebt?.[i], price = A.bBankPrice?.[i];
     items.push(`<li>${icon('broken-bank', { size: 14 })}<span>Held by the bank since its owners went bankrupt. Owed <b>${esc(money(owed ?? 0))}</b>; for sale at <b>${esc(money(price ?? 0))}</b>.</span>${mine ? `<button type="button" class="gbtn" data-buy-held="${esc(String(b.id))}" data-price="${esc(String(price ?? 0))}" data-owed="${esc(String(owed ?? 0))}">${icon('coin', { size: 14 })}Buy for the state (${esc(money(price ?? 0))})</button>` : ''}</li>`);
   }
   const line = (e, k) => e?.lines?.find((x) => x.key === k)?.value;
@@ -252,6 +253,23 @@ const itemChip = (tables, id, qty) => (id.startsWith('service:') ? `<span class=
  * levelsHtml(lv) -> the Levels block: "Running N of M levels · K idle", the hold note and the Idle / Reopen buttons
  * (disabled with the reason). lv = the `building` detail's levels block (worker/detail.js levelsOf). Pure.
  */
+/**
+ * sharesHtml(rec, tables, store, kvRow) -> the building's owners as shares (Raymond, 18 Dec 2026): one row per share with its holder
+ * (private owners of a nation, the state, or the bank holding it), its levels, its part of the building and its last dividend.
+ * '' when the detail has no shares (not loaded yet).
+ */
+export function sharesHtml(rec, tables, store, kvRow) {
+  const S = rec?.shares;
+  if (!S?.length) return '';
+  const KIND = { owners: 'Private owners', state: 'The state', bank: 'Held by the bank' };
+  return S.map((s) => {
+    const nid = store.static?.ids?.nations?.[s.kind === 'bank' ? s.bank : s.nation];
+    const who = `${KIND[s.kind] ?? s.kind}${nid ? ` · ${nationName(tables, nid)}` : ''}`;
+    const dv = s.div ? ` · ${s.div > 0 ? 'paid' : 'covered'} ${money(Math.abs(s.div))} last week` : '';
+    return kvRow(s.kind === 'state' ? 'flag' : s.kind === 'bank' ? 'bank' : 'ig', who, `<span>${esc(num(s.lv))} level${s.lv === 1 ? '' : 's'} · ${esc(pct(s.pct))}${esc(dv)}</span>`);
+  }).join('');
+}
+
 export function levelsHtml(lv) {
   if (!lv || !(lv.level > 0)) return '';
   const lv1 = (x) => esc(num(Math.round((x / lv.level) * 10) / 10));
@@ -572,7 +590,8 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   if (rec?.owners) {
     const nid = store.static.ids.nations[rec.owners.nation];
     owners = kv('flag', 'Nation', `<span>${esc(nationName(tables, nid))}</span>`)
-      + kv('ig', 'Owned by', `<span>${esc(OWNER_TYPE[rec.owners.type] ?? String(rec.owners.type ?? 'owners'))}</span>`);
+      + (rec.shares?.length ? sharesHtml(rec, tables, store, kv)
+        : kv('ig', 'Owned by', `<span>${esc(OWNER_TYPE[rec.owners.type] ?? String(rec.owners.type ?? 'owners'))}</span>`));
   }
   const cash = kv('coin', 'Cash', value(A.bCash?.[i], 'money'));
   // the same type in your other states (nested rows, V3 style)

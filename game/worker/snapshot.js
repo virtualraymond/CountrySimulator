@@ -18,6 +18,7 @@ import { lendGrowth, climate, aiRateTarget, CB as CBK } from '../core/finance/ce
 import { fxRate, GOLD } from '../core/trade/tariffs.js';
 import { HOLDER } from '../core/money.js';
 import { heldPrice } from '../core/finance/firms.js';
+import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { taxOpen } from '../core/research/gates.js';
@@ -246,7 +247,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bSold = f64(nB), bHeld = f64(nB), bShort = new Int8Array(nB);
   const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB), bOutM = f64(nB), bStrike = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
-    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB), bOwn = new Uint8Array(nB), bBank = new Uint8Array(nB), bBankPrice = f64(nB);   // bBank: held by the bank (price: what it sells for)   // bOwn: 0 private owners, 1 the state, 2 a foreign owner (UI rework: owner bar)
+    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB), bOwn = new Uint8Array(nB), bBank = new Uint8Array(nB), bBankPrice = f64(nB), bBankDebt = f64(nB), bShareN = new Uint8Array(nB), bStatePct = f64(nB);   // bBank: held by the bank (price: what it sells for)   // bOwn: 0 private owners, 1 the state, 2 a foreign owner (UI rework: owner bar)
   const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
   const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
@@ -262,7 +263,8 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bRevenue[i] = b.acct.revenue ?? 0; bWages[i] = b.acct.wages ?? 0; bInputs[i] = b.acct.inputs ?? 0;
     bOwn[i] = b.ownerType === HOLDER.TREASURY ? 1 : b.ownerNation != null && b.ownerNation !== w.states.nation[b.state] ? 2 : 0;
     bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0; bUpkFill[i] = b.upkeepFill ?? 1;
-    if (b.bankHeld && !b.closed) { bBank[i] = 1; try { bBankPrice[i] = heldPrice(w, t, i).price; } catch { /* no price tables */ } }
+    bShareN[i] = b.plot ? 0 : Math.max(1, b.shares?.length ?? 1); bStatePct[i] = b.plot ? 0 : treasuryFrac(b);   // Raymond, 18 Dec 2026: shares of a building (detail has the list)
+    if ((b.bankHeld || heldShares(b).length) && !b.closed) { bBank[i] = 1; try { const hp = heldPrice(w, t, i); bBankPrice[i] = hp.price; bBankDebt[i] = hp.debt; } catch { /* no price tables */ } }
     if (p10 && !b.plot && Array.isArray(b.emp)) {
       const n = staffNumbers(w, t, b), sg = signals(w, t, i);
       bWage[i] = b.wage; bEmp[i] = n.E; bNeed[i] = n.need; bMargin[i] = sg.m; bReserve[i] = sg.res;
@@ -279,7 +281,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
     bCap, bBuilt, bLevels, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
-    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill, bOwn, bBank, bBankPrice,
+    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
@@ -690,7 +692,7 @@ export function createListWatch() {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
+        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...(b.into != null ? { into: b.into } : {}), ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
         exceptions: w.trade?.exceptions ?? [],
         subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],

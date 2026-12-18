@@ -183,7 +183,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
   for (const s of sites) if (s.nation === me) building.set(`${s.type}|${s.state}`, (building.get(`${s.type}|${s.state}`) ?? 0) + (s.size || 0));
   const out = [], seen = new Set(), avg = productivityAverages(store), known = knownOf(store, me);
   list.forEach((b, i) => {
-    if (b.plot || b.type === 'plots') return;
+    if (b.plot || b.type === 'plots' || b.into != null) return;   // an absorbed record is no card (one building per type per state)
     if (!any && st.stateNation?.[b.state] !== me) return;
     if (state != null && b.state !== state) return;
     const levels = A.bLevels?.[i] || A.bBuilt?.[i] || 0;

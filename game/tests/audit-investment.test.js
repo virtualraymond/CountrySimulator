@@ -430,8 +430,8 @@ test('construction: a site with cash and materials finishes in buildWeeks and op
   }
   assert.equal(site.done, true);
   assert.equal(wk, site.weeks);
-  assert.equal(world.buildings.length, nB + 1);
-  assert.equal(world.buildings.at(-1).capacity, 2);
+  assert.equal(world.buildings.length, nB, 'one building per type per state (18 Dec 2026): the levels join the start mill');
+  assert.equal(world.buildings[0].capacity, 12);
 });
 
 test('50% rule: construction finishes on work and time even when its materials never came (they are waived)', () => {

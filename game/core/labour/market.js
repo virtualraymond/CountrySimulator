@@ -10,6 +10,7 @@ import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf, MIN_THROUGHPUT } from '../production.js';
 import { openCap } from '../state.js';
+import { privateFrac } from '../finance/shares.js';
 import { CONSTRUCTION } from '../finance/construction.js';
 import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
@@ -523,7 +524,12 @@ export function decide(ctx) {
       continue;
     }
     const sig = signals(world, tables, b);
-    const age = world.week - (bd.opened ?? -52);
+    // Raymond, 18 Dec 2026: levels that joined the building (firms.addLevels: grewWeek / grewLv) are new for NEW_AGE weeks: their
+    // staff hire whatever the margin and are exempt from cuts (the wage follows the building)
+    const grewAge = bd.grewWeek != null ? world.week - bd.grewWeek : Infinity;
+    const grew = grewAge < P10.NEW_AGE && bd.grewLv > 0;
+    const age = world.week - (bd.opened ?? -52);   // wage rules: the building's own age (joined levels share its wage; growth never blocks a cut)
+    const newShare = grew ? Math.min(1, bd.grewLv / Math.max(bd.capacity, bd.grewLv)) : 0;   // the new levels' share of the open staff
     const floor = floorOf(world, LP, bd, lines);
     bd.floorWk = floor;
     const fill = sNeed > 0 ? sE / sNeed : 1;
@@ -544,7 +550,8 @@ export function decide(ctx) {
     const cut = new Float64Array(lines.length);
     let roomNow = 0;
     for (let l = 0; l < lines.length; l++) {
-      const d = unpaid ? -STAFF.FIRE_CAP * E[l] : staffStep(E[l], pin?.tau === 'hold' ? E[l] : tauPin !== null ? tauPin * full[l] : staffTarget(mT, full[l]), full[l]);
+      const tgt = pin?.tau === 'hold' ? E[l] : tauPin !== null ? tauPin * full[l] : staffTarget(mT, full[l]);
+      const d = unpaid ? -STAFF.FIRE_CAP * E[l] : staffStep(E[l], Math.max(tgt, newShare * full[l]), full[l]);
       if (d < 0) { cut[l] = -d; roomNow += -d; }
       else if (bd.hireWait === 0) req[l] = Math.max(0, Math.min(d, full[l] - E[l]));
     }
@@ -1169,10 +1176,12 @@ export function startStaff(ctx, given = new Map()) {
 export function recordWeek(ctx) {
   const { world } = ctx, L = world.labour;
   for (const bd of world.buildings) {
-    if (bd.plot || bd.closed || bd.ownerType === HOLDER.TREASURY) continue;
+    if (bd.plot || bd.closed) continue;
+    const pf = privateFrac(bd);                     // only the private shares' levels count (Raymond, 18 Dec 2026)
+    if (!(pf > 0)) continue;
     const a = bd.acct, wb = a.wages + (a.upkeepWages ?? 0);
-    L.vaMonth[bd.state] += a.profit + wb;
-    L.wbMonth[bd.state] += wb;
+    L.vaMonth[bd.state] += (a.profit + wb) * pf;
+    L.wbMonth[bd.state] += wb * pf;
   }
 }
 

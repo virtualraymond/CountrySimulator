@@ -5,6 +5,7 @@
 
 import { HOLDER, pay } from '../money.js';
 import { dateOf } from '../state.js';
+import { privateFrac } from '../finance/shares.js';
 import * as people from '../people.js';
 import { labourParams } from '../labour/params.js';
 import { taxOpen as gateTaxOpen } from '../research/gates.js';
@@ -215,11 +216,12 @@ export function buildingTax(ctx, b) {
   const bd = world.buildings[b];
   const pm = bd.profitMonth ?? 0;
   bd.profitMonth = 0;
-  if (bd.ownerType === HOLDER.TREASURY) return;
+  const priv = privateFrac(bd);                    // Raymond, 18 Dec 2026: only the levels of private shares pay (a treasury share pays none)
+  if (!(priv > 0)) return;
   const s = bd.state, n = world.states.nation[s];
   const t = isFarm(tables, bd.type) ? TAX.LAND : TAX.PROFIT;
   if (!F.on[n * N_TAX + t]) return;
-  const due = F.rate[n * N_TAX + t] * Math.max(0, pm);
+  const due = F.rate[n * N_TAX + t] * Math.max(0, pm) * priv;
   if (!(due > 0)) return;
   const paid = Math.min(eff(world, n, s, t) * due, Math.max(0, bd.cash));
   if (paid > 0) pay(world, HOLDER.BUILDING, b, HOLDER.TREASURY, n, paid);

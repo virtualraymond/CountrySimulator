@@ -803,20 +803,23 @@ export function settle(ctx) {
     if (bd.revE == null || bd.costE == null) { bd.revE = a.revenue; bd.costE = costs; }
     else { bd.revE += P10.MARGIN_EMA * (a.revenue - bd.revE); bd.costE += P10.MARGIN_EMA * (costs - bd.costE); }
     const Rs = P10.RES_WEEKS * Math.max(0, bd.costE);
-    let tax = 0;
+    let tax = 0, svc = 0, net = 0, div = 0;
+    const owned = world.fin || world.fiscal;
+    const S = owned ? firms.normShares(world, bd) : null;
+    if (S && S.length > 1) {                          // several shares (Raymond, 18 Dec 2026): each settles its own slice by its levels
+      const r = settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover);
+      tax = r.tax; svc = r.svc; net = r.net; div = r.div;
+    } else {
     if (world.fiscal) {                               // P5-budget: land / profit tax on the month's profit
       bd.profitMonth = (bd.profitMonth ?? 0) + a.profit;
       if (monthEnd) { const c0 = bd.cash; fiscalTaxes.buildingTax(ctx, b); tax = c0 - bd.cash; }
     }
-    let svc = 0;
     if (world.fin && world.credit) for (const id of bd.loanIds ?? []) { const l = firms.loanById(world, id); if (l) svc += serviceDue(world, tables, l); }
-    const net = a.profit - svc - tax;
+    net = a.profit - svc - tax;
     // owners: with finance, or with budgets but no finance (tools/warmup.js stage A, owner rule 4 of 16 Dec 2026: the
     // real budgets run, so state-owned buildings are the treasury's, losses booked on their budget line)
-    const owned = world.fin || world.fiscal;
     const own = owned ? firms.ownerOf(world, bd) : { type: HOLDER.OWNERS, id: n };
     const avail = bd.cash - svc;
-    let div = 0;
     if (bd.bankHeld && world.fin && world.credit) {   // held by the bank: no cover, no dividend; its loss is lent on its loan, its profit repays it
       div = firms.heldSettle(ctx, b, avail, Rs);
     } else if (avail < 0) {
@@ -841,6 +844,7 @@ export function settle(ctx) {
         W.splitErr = Math.max(W.splitErr ?? 0, Math.abs((c0 - bd.cash) - want));
         if (world.week - (bd.opened ?? -52) >= 1 && bd.cash > Rs + svc + 1e-9 * Math.max(1, Rs)) W.overCap = (W.overCap ?? 0) + 1;
       }
+    }
     }
     a.dividend = div; a.retained = net - div; a.svc = svc;
     const res = Rs > 0 ? bd.cash / Rs : 0, last = bd.resNote ?? res;   // first settle: no crossing
@@ -867,6 +871,64 @@ export function settle(ctx) {
       if (oc[n] < 0) ctx.alert({ kind: 'owners-overdrawn', nation: tables.nations.rows[n].id, amount: oc[n] });
     }
   }
+}
+
+/**
+ * settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) -> { tax, svc, net, div }: the owners' side of settle for a building with several
+ * shares (Raymond, 18 Dec 2026). The building's own operations (wages, inputs, upkeep, profit, reserve target Rs) are unchanged and
+ * whole. Then: the month's tax on the private levels (taxes.buildingTax, paid by the private shares by levels); the cash drift since
+ * last week is split over the shares by levels; each share, on its slice (profit, Rs and the loss are its levels' fraction of the
+ * building's), pays its own loan service (its loans), and then with today's rule: bank-held share: heldSettle; avail < 0: cover from its
+ * holder (a treasury share: the treasury, its budget line); else the dividend to its holder. The shares' cash follows every payment.
+ */
+function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
+  const { world, tables } = ctx;
+  const bd = world.buildings[b], a = bd.acct, W = world.labour?.wk;
+  const lvAll = S.reduce((x, s) => x + s.lv, 0) || 1;
+  const priv = S.filter((s) => s.type !== HOLDER.TREASURY);
+  const lvPriv = priv.reduce((x, s) => x + s.lv, 0);
+  let tax = 0;
+  const taxOf = new Map();
+  if (world.fiscal) {
+    bd.profitMonth = (bd.profitMonth ?? 0) + a.profit;
+    if (monthEnd) {
+      const c0 = bd.cash; fiscalTaxes.buildingTax(ctx, b); tax = c0 - bd.cash;
+      for (const s of priv) { const t = lvPriv > 0 ? tax * s.lv / lvPriv : 0; taxOf.set(s, t); s.cash -= t; }
+    }
+  }
+  firms.reconcileCash(bd);
+  let svcAll = 0, divAll = 0;
+  for (const s of S) {
+    const f = s.lv / lvAll;
+    let svc = 0;
+    if (world.fin && world.credit) for (const id of s.loanIds) { const l = firms.loanById(world, id); if (l) svc += serviceDue(world, tables, l); }
+    svcAll += svc;
+    const profit = f * a.profit, Rsh = f * Rs, net = profit - svc - (taxOf.get(s) ?? 0);
+    const avail = s.cash - svc;
+    let div = 0;
+    if (s.heldBy != null && world.fin && world.credit) {
+      div = firms.heldSettle(ctx, b, avail, Rsh, s);
+    } else if (avail < 0) {
+      const amount = firms.cover(ctx, b, -avail, s);
+      if (s.type === HOLDER.OWNERS) upCover[s.id] += amount;
+      div = -amount;
+      bd.coverMonth = (bd.coverMonth ?? 0) + amount;
+      bd.lossMonth = (bd.lossMonth ?? 0) + profit;
+    } else {
+      const roi = bd.costE > 0 ? (bd.revE - bd.costE) / bd.costE : 0;
+      if (net > 0) div = (1 - depositShare(Rsh, net, roi)) * net;
+      div = Math.min(Math.max(div, avail - Rsh, 0), avail);
+      if (div > 0) {
+        pay(world, HOLDER.BUILDING, b, s.type, s.id, div);
+        s.cash -= div;
+        if (s.type === HOLDER.OWNERS) upDiv[s.id] += div;
+      }
+    }
+    s.div = div;
+    divAll += div;
+  }
+  if (W && world.week - (bd.opened ?? -52) >= 1 && bd.cash > Rs + svcAll + 1e-9 * Math.max(1, Rs)) W.overCap = (W.overCap ?? 0) + 1;
+  return { tax, svc: svcAll, net: a.profit - svcAll - tax, div: divAll };
 }
 
 /**

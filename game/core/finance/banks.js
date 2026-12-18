@@ -586,6 +586,7 @@ export function service(ctx) {
       const unpaid = instal - pp;
       if (unpaid > EPS) { L.principal -= unpaid; L.arrears += unpaid; }
     }
+    if (pi < interest - EPS || L.arrears > EPS) L.arrWeek = week;   // the loan's own mark: firms counts a share's months with arrears from its loans (Raymond, 18 Dec 2026)
     if (br && (pi < interest - EPS || L.arrears > EPS)) br.arrearsWeek = week;
   }
 }

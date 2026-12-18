@@ -19,7 +19,7 @@ import { CEILING } from '../../core/market/shortage.js';
 import { value, chip } from '../kit/chips.js';
 import { goodName, stateName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
-import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml } from './building.js';
+import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, sharesHtml } from './building.js';
 import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
 
@@ -178,7 +178,8 @@ function ownersTab(rec, site, store, tables, me, d) {
   const loans = table({ sortId: 'bd-loans', cols: [{ key: 'k', sort: true, label: 'Loan' }, { key: 'p', sort: true, label: 'Owed', num: true }, { key: 'r', sort: true, label: 'Rate', num: true }, { key: 'w', sort: true, label: 'A week', num: true }],
     rows: (rec.loans ?? []).map((L) => ({ key: String(L.id), cells: { k: `${icon('bank')}${esc(L.kind ?? 'loan')}${L.foreign ? ` ${chip('info', 'foreign', { icon: 'flag' })}` : ''}`, p: value(L.principal, 'money'), r: value(L.rate, 'pct', { icon: 'trend' }), w: value(L.weekly, 'money') } })), empty: 'No loans' });
   const A = store.snap?.arrays ?? {}, i = site.i;
-  return `<div class="bp-kv"><span>${icon('ig')}Owned by</span><b>${esc(OWNER_TYPE[rec.owners?.type] ?? 'owners')}</b></div>`
+  const bpKv = (ic, label, val) => `<div class="bp-kv"><span>${icon(ic)}${esc(label)}</span><b>${val}</b></div>`;
+  return (rec.shares?.length ? sharesHtml(rec, tables, store, bpKv) : `<div class="bp-kv"><span>${icon('ig')}Owned by</span><b>${esc(OWNER_TYPE[rec.owners?.type] ?? 'owners')}</b></div>`)
     + `<div class="bp-kv"><span>${icon('coin')}Cash</span><b>${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : DASH)}</b></div>`
     + `<div class="bp-kv"><span>${icon('bank')}Debt (loans + arrears)</span><b>${esc(ok(A.bDebt?.[i]) ? money(A.bDebt[i]) : DASH)}</b></div>`
     + loans

@@ -76,8 +76,7 @@ function finishForeclosed(world, ctx, site) {
   const nB = world.buildings.length;
   for (let w = 0; w < 400 && !site.done; w++) { crewFree(world, site); site.gotWeek.iron = 1; buyPoints(ctx, site); inv.progress(ctx); }
   assert.ok(site.done && !site.abandoned, 'finished');
-  assert.equal(world.buildings.length, nB + 1);
-  return nB;
+  return site.bOpen;   // one building per type per state (18 Dec 2026): the finished levels join the start mill as a bank-held share
 }
 const yes = () => ({ ret: 1, need: 0.1 });
 
@@ -86,7 +85,7 @@ test('a foreclosed site keeps building when its materials arrive, the bank fundi
   const { site } = loanedSite(ctx, world);
   const nB = finishForeclosed(world, ctx, site);
   const bd = world.buildings[nB];
-  assert.equal(bd.bankHeld, true);
+  assert.ok(firms.heldShares(bd).length === 1, 'the levels are a bank-held share');
   assert.ok(!bd.closed && bd.capacity > 0, 'kept, not scrapped');
   assert.ok(!ctx.reasons.some((r) => r.act === 'sold' || r.act === 'scrap' || r.act === 'abandon'));
   assert.ok(owedOf(loanOf(world, site)) > 0, 'nothing written off');
@@ -104,18 +103,18 @@ test('the sale of a held building (one path): pool with the full price and a ret
   try {
     world.nations.ownersCash[0] = price * 0.99;            // not the full price: no sale
     assert.equal(firms.sellHeld(ctx, nB), false);
-    assert.equal(bd.bankHeld, true);
+    assert.ok(firms.heldShares(bd).length === 1, 'the levels are a bank-held share');
     world.nations.ownersCash[0] = price + 5;
     assert.equal(firms.sellHeld(ctx, nB), true);
   } finally { firms.setHeldReturn(inv.heldReturn); }
-  assert.ok(!bd.bankHeld);
+  assert.ok(firms.heldShares(bd).length === 0);
   const sold = ctx.reasons.find((r) => r.act === 'sold');
   assert.ok(sold && Math.abs(sold.amount - price) < 1e-9);
   assert.ok(owedOf(loan) < 1e-6, 'the loan is cleared: repaid by the price, the rest written off');
   const wo = sold.because.find((x) => x.factor === 'written_off').value;
   assert.ok(Math.abs(wo - Math.max(0, debt - price)) < 1e-6, 'a loss only when price < debt');
   assert.equal(bd.ownerType, HOLDER.OWNERS);
-  assert.deepEqual(bd.loanIds, []);
+  assert.ok(!bd.loanIds.includes(loan.id), 'the site loan left the building');
 });
 
 test('month end retries the sale of every held building', () => {
@@ -123,14 +122,14 @@ test('month end retries the sale of every held building', () => {
   const { site } = loanedSite(ctx, world);
   const nB = finishForeclosed(world, ctx, site);
   const bd = world.buildings[nB];
-  assert.equal(bd.bankHeld, true);
+  assert.ok(firms.heldShares(bd).length === 1, 'the levels are a bank-held share');
   world.nations.ownersCash[0] = 1e6;
   firms.setHeldReturn(yes);
   try {
     ctx.date = { monthEnd: true, month: 0, weekOfMonth: 3 };
     firms.weekly(ctx);
   } finally { firms.setHeldReturn(inv.heldReturn); }
-  assert.ok(!bd.bankHeld, 'sold at the month end');
+  assert.ok(firms.heldShares(bd).length === 0, 'sold at the month end');
 });
 
 test('a stuck site with no loan owed just waits: never abandoned, never foreclosed', () => {

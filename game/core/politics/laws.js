@@ -11,6 +11,7 @@ import { HOLDER, pay } from '../money.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import * as gates from '../research/gates.js';
+import { hasPrivateShare, privateBook, normShares, syncOwner } from '../finance/shares.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
 import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
 
@@ -231,11 +232,11 @@ export function enact(ctx, n, lg, step, how, because = []) {
 
 const isPublicRow = (tables, b) => !!tables.buildings?.rows[tables.buildings.index.get(b.type)]?.public;
 export const privateOf = (world, tables, b, n) => world.states.nation[b.state] === n && !b.closed
-  && b.ownerType !== HOLDER.TREASURY && !isPublicRow(tables, b);
+  && hasPrivateShare(b) && !isPublicRow(tables, b);
 
 function startBuyout(world, tables, n) {
   let total = 0;
-  for (const b of world.buildings) if (privateOf(world, tables, b, n)) total += b.book ?? b.capacity;
+  for (const b of world.buildings) if (privateOf(world, tables, b, n)) total += b.book == null ? b.capacity : privateBook(b);
   world.politics.buy[n] = total > 0 ? { total } : null;
 }
 
@@ -249,10 +250,11 @@ export function runBuyout(ctx, n, w) {
   for (const b of world.buildings) {
     if (!privateOf(world, tables, b, n)) continue;
     if (spent >= budget) { left = true; break; }
-    const book = b.book ?? b.capacity;
+    const book = b.book == null ? b.capacity : privateBook(b);   // the book of the private shares
     pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, n, book);     // treasury may go negative (Part A bonds cover)
     if (world.fiscal) bookSpend(world, n, LINE.BUYOUT, book);    // the budget's BUYOUT line (spending paid first under a cap)
-    b.ownerType = HOLDER.TREASURY;                               // R12: P5-budget routes TREASURY-owned buildings
+    for (const sh of normShares(world, b)) if (sh.type !== HOLDER.TREASURY && sh.heldBy == null) { sh.type = HOLDER.TREASURY; sh.id = n; }   // Raymond, 18 Dec 2026: the private shares become the treasury's share
+    syncOwner(b, world.week);                                    // R12: P5-budget routes TREASURY-owned buildings
     spent += book;
     ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'buyout',
       target: { type: 'building', id: b.id }, amount: book });

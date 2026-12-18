@@ -27,6 +27,7 @@ import { HOLDER, pay } from '../money.js';
 import * as people from '../people.js';
 import * as investment from '../finance/investment.js';
 import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
+import { normShares, syncOwner, heldShares } from '../finance/shares.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
 import { LINE, INFRA_TYPES } from './consts.js';
@@ -96,19 +97,22 @@ export function privatize(ctx, n) {
   const { world, tables } = ctx;
   if (!(world.lawFx?.privatize?.[n] > 0) || !world.politics) return;
   let best = -1, bestR = -Infinity;
+  const tShare = (bd) => (bd.shares?.length ?? 0) > 1 ? bd.shares.find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null) : (bd.ownerType === HOLDER.TREASURY && (bd.ownerNation ?? world.states.nation[bd.state]) === n ? { lv: bd.levels ?? 1 } : null);
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.ownerType !== HOLDER.TREASURY || (bd.ownerNation ?? world.states.nation[bd.state]) !== n || isInfra(tables, bd.type)) continue;
-    if (bd.closed || !(bd.capacity > 0)) continue;
+    if (bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type) || !tShare(bd)) continue;
     const r = (bd.profitMonth ?? 0) / bd.capacity;
     if (r > bestR) { bestR = r; best = b; }
   }
   if (best < 0) return;
   const bd = world.buildings[best];
-  const price = bd.capacity * unitBuildCost(world, tables, bd.type, bd.state, { base: true });
+  const ts = tShare(bd), f = (bd.shares?.length ?? 0) > 1 ? ts.lv / Math.max(1, bd.levels) : 1;   // Raymond, 18 Dec 2026: the treasury's share is sold, the other shares stay
+  const price = bd.capacity * f * unitBuildCost(world, tables, bd.type, bd.state, { base: true });
   if (!(price > 0) || !(world.nations.ownersCash[n] >= price)) return;
   pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, price);
-  bd.ownerType = HOLDER.OWNERS; bd.ownerNation = n; bd.book = price;
+  const sh = normShares(world, bd).find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null) ?? normShares(world, bd)[0];
+  sh.type = HOLDER.OWNERS; sh.id = n; sh.book = price;
+  syncOwner(bd, world.week);
   ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'privatized', target: { type: 'building', id: bd.type },
     where: { state: bd.state }, amount: price, because: [{ factor: 'return', value: bestR }] });
 }
@@ -125,7 +129,8 @@ export function buyHeld(ctx, n, id) {
   if (b < 0) return 'unknown_building';
   const bd = world.buildings[b];
   if (bd.plot || world.states.nation[bd.state] !== n) return 'not_own_building';
-  if (!bd.bankHeld || bd.closed) return 'not_for_sale';
+  normShares(world, bd);
+  if (!(bd.bankHeld || heldShares(bd).length) || bd.closed) return 'not_for_sale';
   if (!buildingOpen(world, tables, n, bd.type)) return 'locked';
   if (!lawAllows(world, tables, n, bd.type)) return 'law';
   const { price } = heldPrice(world, tables, b);

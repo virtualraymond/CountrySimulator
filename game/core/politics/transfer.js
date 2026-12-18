@@ -27,6 +27,7 @@ import { HOLDER, pay, REDEEM_PURPOSE } from '../money.js';
 import { payAcross, fxRate, FX_FEE } from '../trade/tariffs.js';
 import { fx } from '../finance/banks.js';
 import { capitalState } from './campaigns.js';
+import { syncOwner } from '../finance/shares.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const sid = (tables, s) => tables.states.rows[s]?.id ?? s;
@@ -96,6 +97,7 @@ export function transferState(ctx, s, m, why) {
   }
   for (const b of world.buildings) {
     if (b.state !== s) continue;
+    if ((b.shares?.length ?? 0) > 1) { for (const sh of b.shares) if (sh.id === n) sh.id = m; syncOwner(b, world.week); }   // Raymond, 18 Dec 2026: the old nation's shares pass to the new one
     if (b.ownerNation === undefined || b.ownerNation === n) b.ownerNation = m;
   }
   // 4. pay out (each holder's cash c x k; TREASURY[m] nets to zero)

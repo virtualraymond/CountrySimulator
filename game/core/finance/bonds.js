@@ -13,6 +13,7 @@ import { HOOKS } from '../hooks.js';
 import { FISCAL, N_TAX_SLOTS } from '../fiscal/consts.js';
 import * as fiscalEvents from '../fiscal/events.js';
 import { dateOf } from '../state.js';
+import { privateFrac } from './shares.js';
 
 /** Bond constants (money s.12; PROVISIONAL values, tune in build). Rates yearly. */
 export const BOND = Object.freeze({
@@ -60,8 +61,8 @@ export function reservesOf(world, n) {
   let r = 0;
   const nat = world.states.nation;
   for (const bd of world.buildings) {
-    if (bd.plot || bd.closed || bd.ownerType === HOLDER.TREASURY || nat[bd.state] !== n) continue;
-    if (bd.cash > 0) r += bd.cash;
+    if (bd.plot || bd.closed || nat[bd.state] !== n) continue;
+    if (bd.cash > 0) r += bd.cash * privateFrac(bd);   // only the private shares' part (Raymond, 18 Dec 2026)
   }
   return r;
 }
@@ -399,7 +400,7 @@ function recordWeek(world) {
     const a = b.acct, n = nation[b.state];
     if (a) out[n] += a.revenue - a.inputs;
     // building reserves (reservesOf's sum) for their 52-week mean in the credit limit (answer M6)
-    if (b.cash > 0 && !b.plot && !b.closed && b.ownerType !== HOLDER.TREASURY) res[n] += b.cash;
+    if (b.cash > 0 && !b.plot && !b.closed) res[n] += b.cash * privateFrac(b);
   }
   nat.ringWeeks = Math.min(WEEKS_YEAR, nat.ringWeeks + 1);
   nat.resWeeks = Math.min(WEEKS_YEAR, nat.resWeeks + 1);

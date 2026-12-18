@@ -380,10 +380,10 @@ function bestItemPrice(world, tables, s, item) {
  * this file). ret = its yearly margin over the price: 52 x marginWeek (today's prices and the wages of its own state) x its open capacity
  * / price; need = the investors' hurdle, the loan rate (hurdle(cheapestRate), plus the law add), as candidates() uses.
  */
-export function heldReturn(ctx, b, price) {
+export function heldReturn(ctx, b, price, frac = 1) {
   const { world, tables } = ctx, bd = world.buildings[b], n = world.states.nation[bd.state];
   const r = recipeOf(tables, bd);
-  const year = r ? 52 * marginWeek(world, tables, bd.state, r) * openCap(bd) : 0;
+  const year = r ? 52 * marginWeek(world, tables, bd.state, r) * openCap(bd) * frac : 0;   // frac: the held share's part of the building (Raymond, 18 Dec 2026)
   return { ret: price > 0 ? year / price : 0, need: hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n) };
 }
 firms.setHeldReturn(heldReturn);
@@ -1740,7 +1740,7 @@ export function progress(ctx) {
       const b = firms.openVintage(ctx, i);
       site.done = true;
       ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'finish', target: { type: 'site', id: i }, amount: site.size, building: b });
-      if (site.foreclosed) { firms.hold(ctx, b, site.bank); firms.sellHeld(ctx, b); }   // the bank holds the finished building and sells it when investors pay the price (retried every month end)
+      if (site.foreclosed) firms.sellHeld(ctx, b);   // the finished levels opened as a bank-held share (firms.addLevels); the bank sells it when investors pay the price (retried every month end)
       continue;
     }
     setWant(ctx, site);

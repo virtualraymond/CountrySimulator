@@ -22,17 +22,19 @@ test('a 4-level site opens one level per quarter of its work, all in one record'
   const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 4, cost: 20000, equity: 20000, loan: 0, bank: -1 });
   const site = world.sites[i];
   for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];
+  // one building per type per state (18 Dec 2026): the levels join the start mill's record, they open no record of their own
+  const mI = world.buildings.findIndex((x) => x.type === 'mill'), cap0 = world.buildings[mI].capacity, book0 = world.buildings[mI].book ?? 0;
   const shift = site.crewWeeks / site.weeks, B0 = world.buildings.length;
   const opened = [];
   for (let w = 0; w < 4 * site.weeks && !site.done; w++) {
     site.cpWk = shift; inv.progress(ctx);
-    const rec = world.buildings[B0];
-    opened.push(rec ? rec.capacity : 0);
+    const rec = world.buildings[mI];
+    opened.push(rec ? rec.capacity - cap0 : 0);
   }
   assert.ok(site.done, 'the site finishes');
-  assert.equal(world.buildings.length, B0 + 1, 'one building record for all levels');
-  assert.equal(world.buildings[B0].capacity, 4);
-  assert.ok(Math.abs(world.buildings[B0].book - 20000) < 1e-6, 'book is the whole cost');
+  assert.equal(world.buildings.length, B0, 'one building record for all levels, and for the type in the state');
+  assert.equal(world.buildings[mI].capacity - cap0, 4);
+  assert.ok(Math.abs(world.buildings[mI].book - book0 - 20000) < 1e-6, 'book is the whole cost');
   const firstOpen = opened.indexOf(1), lastOpen = opened.indexOf(4);
   assert.ok(firstOpen >= 0 && firstOpen < lastOpen, `level 1 runs before the last: ${opened.join(',')}`);
   assert.ok(opened.includes(2) && opened.includes(3), 'levels 2 and 3 open on their own weeks');

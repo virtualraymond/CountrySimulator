@@ -9,6 +9,7 @@
 
 import { createWorld, dateOf, STATE_SHAPE_VERSION, upgradeLevels } from '../core/state.js';
 import { remapBuildings } from '../core/production.js';
+import { upgradeShares } from '../core/finance/firms.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
@@ -142,6 +143,9 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);
   else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ
+
+  const merged = upgradeShares(world, tables);                       // Raymond, 18 Dec 2026: one building per type per state, owned in shares
+  if (merged) notes.push({ kind: 'save-merged-buildings', count: merged });
 
   checkShape(world, tables);
 

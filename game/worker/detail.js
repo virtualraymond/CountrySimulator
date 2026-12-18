@@ -34,6 +34,7 @@ import { BOND } from '../core/finance/bonds.js';
 import { reliefBase, reliefCovered } from '../core/fiscal/budget.js';
 import { joblessIn, solOf } from '../core/people.js';
 import { privateOf, lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
+import { sharesView, privateBook } from '../core/finance/shares.js';
 import { odds as campaignOddsOf, weeklyCost as campaignCostOf, stanceGains as campaignGainsOf } from '../core/politics/campaigns.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
 import { COL, NCOL_FLOW } from '../core/pop/params.js';
@@ -81,8 +82,9 @@ function building(env, id) {
   rec.heldByGood = t.goods.rows.map((r) => bd.held?.[r.id] ?? 0);   // goods order
   rec.loans = (w.credit?.loans ?? []).filter((L) => L.bType === HOLDER.BUILDING && L.bId === b)
     .map((L) => ({ id: L.id, bank: L.bank, kind: L.kind, principal: L.principal, arrears: L.arrears, rate: L.rate, weekly: L.weekly,
-      missedMonths: L.missedMonths ?? 0, foreign: L.foreign ? 1 : 0 }));
+      missedMonths: L.missedMonths ?? 0, foreign: L.foreign ? 1 : 0, lv: L.lv ?? 0 }));
   rec.owners = { nation: bd.ownerNation ?? w.states.nation[bd.state], type: bd.ownerType ?? 'owners' };
+  rec.shares = sharesView(w, bd);   // Raymond, 18 Dec 2026: one building per type per state, owned in shares (the owners entry above is the largest holder)
   rec.methods = methodCards(env, b);
   if (rec.methods) for (const g of rec.methods.groups) methodExtras(env, bd, g.cards);
   rec.hires = hiresOf(env, bd);
@@ -325,7 +327,7 @@ function lawPreview(env, { group, step, nation } = {}) {
     out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people covered)`, value: b1 * k1, was: b0 * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -(b1 * k1 - b0 * k0) });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
     let total = 0, count = 0;
-    for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book ?? b.capacity; count++; }
+    for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book == null ? b.capacity : privateBook(b); count++; }
     out.lines.push({ icon: 'treasury', tone: 'neg', text: `Buy out ${count} private buildings at book value`, value: total, unit: 'money', perWeek: total / LAW.BUYOUT_WEEKS, note: `paid from the treasury over ${Math.round(LAW.BUYOUT_WEEKS / 52)} years`, delta: -total / LAW.BUYOUT_WEEKS });
   }
   lawPreviewMore(env, w, t, n, lg, now, step, mine, out);

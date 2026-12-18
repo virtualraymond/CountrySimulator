@@ -166,7 +166,7 @@ function overview(store, tables, m, detail, x = {}) {
   if (A.literacy) out.push(kv('book', 'Literacy', value(A.literacy[s], 'pct', { icon: 'book', explain: `literacy:${m.sid}` })));
   const short = [];
   for (let g = 0; g < nG; g++) if ((A.band?.[s * nG + g] ?? 0) > 0) short.push(ids.goods[g]);
-  const bCount = (store.lists?.buildings ?? []).filter((b) => b.state === s).length;
+  const bCount = (store.lists?.buildings ?? []).filter((b) => b.state === s && b.into == null).length;
   out.push(kv('building', 'Buildings', `<span class="num count">${num(bCount)}</span>`));
   out.push(kv('crane', 'Building sites', detail ? `<span class="num count">${num(detail.sites?.length ?? 0)}</span>` : `<span class="na">${icon('timer')}loading</span>`));
   out.push(kv('lid', 'Short here', short.length ? short.map((g) => `${goodChip(g, goodName(tables, g))}`).join(' ') : `<span class="num">${icon('check')}none</span>`));
@@ -214,7 +214,7 @@ function markets(store, tables, m, sel) {
   const rows = [];
   const cat = buildingCatalogue(tables);
   const here = new Map();   // building type -> [building id] in this state
-  for (const b of store.lists?.buildings ?? []) if (b.state === s) { const l = here.get(b.type) ?? []; l.push(b.id); here.set(b.type, l); }
+  for (const b of store.lists?.buildings ?? []) if (b.state === s && b.into == null) { const l = here.get(b.type) ?? []; l.push(b.id); here.set(b.type, l); }
   const bName = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
   const ob = (screen, args, html, title, cls = 'sv-go') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
   const goCell = (gid) => {
@@ -557,7 +557,7 @@ export function landLevelsHtml(store, tables, m, A) {
   let farms = 0, plots = 0;
   const transport = [];
   list.forEach((b, i) => {
-    if (b.state !== s) return;
+    if (b.state !== s || b.into != null) return;
     const lv = (b.type === 'plots' || b.plot ? A.bBuilt[i] : A.bLevels?.[i] || A.bBuilt[i]) ?? 0, r = rowOf(b.type);
     if (b.type === 'plots' || b.plot) { plots += lv; return; }
     if (r?.group?.startsWith('Land')) farms += lv;
@@ -629,7 +629,7 @@ export function summaryHtml(store, m) {
   if (A.pHead && nP && A.pHead.length >= (s + 1) * nP) { people = 0; for (let p = 0; p < nP; p++) people += A.pHead[s * nP + p]; }
   let emp = 0, rev = 0, prof = 0, nb = 0, any = false;
   (store.lists?.buildings ?? []).forEach((b, i) => {
-    if (b.state !== s) return;
+    if (b.state !== s || b.into != null) return;
     nb++;
     if (ok(A.bEmp?.[i])) { emp += A.bEmp[i]; any = true; }
     if (ok(A.bRevenue?.[i])) rev += A.bRevenue[i];
