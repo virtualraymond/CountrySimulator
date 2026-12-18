@@ -44,32 +44,3 @@ test('the law share: government sites get the state share in their own order, pr
   queueSiteService(world, d, 0.25);
   assert.deepEqual([...d.bGot], [1, 5, 0], 'private wants only 1: the rest of its share goes to the government queue');
 });
-
-// Raymond, 18 Dec 2026: scarce points go by the Economic system law, like every other shortage. Under the market law private
-// sites bid with what a point earns them (pointReturn), so the industry a shortage makes profitable is built first.
-test('market law: the site whose point earns most is served first; traditional law keeps the oldest first', async () => {
-  const { loadTables } = await import('../data/load.js');
-  const { createSim, runWeek } = await import('../core/tick.js');
-  const { pointReturn } = await import('../core/finance/investment.js');
-  const { ECON } = await import('../core/state.js');
-  const G = (p) => new URL(`../${p}`, import.meta.url);
-  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
-  const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
-  runWeek(sim);
-  const w = sim.world, s = 0, n = w.states.nation[s];
-  const types = tables.buildings.rows.map((r) => r.id).filter((id) => !tables.buildings.rows[tables.buildings.index.get(id)].public && id !== 'construction')
-    .map((id) => ({ id, v: pointReturn(w, tables, s, id) })).filter((x) => Number.isFinite(x.v) && x.v !== 0).sort((a, b) => a.v - b.v);
-  const low = types[0], high = types[types.length - 1];
-  assert.ok(high.v > low.v, `two building types earn different amounts a point (${low.id} ${low.v}, ${high.id} ${high.v})`);
-  const P = { ownerType: HOLDER.OWNERS, nation: n, state: s };
-  w.sites = [{ ...P, type: low.id }, { ...P, type: high.id }];   // the less profitable site is the older one
-  const run = (econ) => {
-    w.nations.econ[n] = econ;
-    const b = book([{ id: 0, qty: 6, got: 3 }, { id: 1, qty: 6, got: 3 }]);
-    queueSiteService(w, b, null, tables);
-    return [...b.bGot];
-  };
-  assert.deepEqual(run(ECON.MARKET), [0, 6], 'market: the newer site that earns more a point is filled first');
-  assert.deepEqual(run(ECON.TRADITIONAL), [6, 0], 'traditional: the oldest first');
-  assert.deepEqual(run(ECON.MIXED), [0, 6], 'mixed: as the market');
-});

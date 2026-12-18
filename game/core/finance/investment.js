@@ -13,7 +13,7 @@ import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
-import { baseOf, listServices, openCap, mothCap, ECON } from '../state.js';
+import { baseOf, listServices, openCap, mothCap } from '../state.js';
 import { wageWeek, plotGood, unmetStaple } from '../households.js';
 import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
@@ -134,7 +134,8 @@ export function projectSize(scale, ret, need) {
 }
 
 /**
- * shrinkToCash(size, equity, budget) -> { size, equity }: built smaller in proportion when owners' budget < equity;
+ * shrinkToCash(size, money, budget) -> { size, equity: money }: built smaller in proportion when owners' budget < the money it
+ * needs (plan passes the full cost: Victoria 3's cost coverage);
  * size 0 when it falls under MIN_SIZE (the project waits). DONE (capital s.3.4).
  */
 export function shrinkToCash(size, equity, budget, min = INVEST.MIN_SIZE) {
@@ -1092,9 +1093,9 @@ export function staffCap(c, size, promised = 0) {
  * the investment audit answers: a new line only where the state imports the good, growth only where the state's own
  * return is at least the hurdle, none where mothballed levels of the type wait, none past the level limit; size capped
  * by the free workers less those promised this month); size = sizeOf, capped by the start limit (invest.owed vs 12 months of
- * output + imports); equity = owners' share (banks.OWNERS_SHARE / central.ownersShare) x cost; shrinkToCash;
- * loan from the cheapest bank with room (home, else foreign at +0.5 point with T-43 and the foreign limit);
- * no bank -> owners pay all if they can, else skip; startSite. Reasons 'build' / 'shrink' / 'hold'.
+ * output + imports); shrinkToCash on the full cost (the pool must hold it all, as in Victoria 3; the cost is committed from
+ * the budget); equity = owners' share (banks.OWNERS_SHARE / central.ownersShare) x cost; loan from the cheapest bank with room
+ * (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank -> owners pay all; startSite. Reasons 'build' / 'shrink' / 'hold'.
  */
 export function plan(ctx) {
   const { world, tables } = ctx;
@@ -1157,18 +1158,19 @@ export function plan(ctx) {
       }
       const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
       const planned = size;
-      let cost = size * u.cost, equity = share * cost;
-      const shr = shrinkToCash(size, equity, budget, mn);
+      // full cost in hand, as in Victoria 3 (PRODUCTION_BUILDING_AUTONOMOUS_INVESTMENT_WANTED_COST_COVERAGE = 1; Raymond,
+      // 18 Dec 2026): the pool must hold the whole cost, never start on credit for what cash lacks; the cost is committed from
+      // the pool, then owners pay their share now and may borrow the rest
+      let cost = size * u.cost;
+      const shr = shrinkToCash(size, cost, budget, mn);
       if (!(shr.size > 0)) { block(c, 'owners_cash'); unf(planned * u.cost); continue; }
-      if (shr.size !== size) { size = shr.size; cost = size * u.cost; equity = shr.equity; }
-      let loan = cost - equity, lender = null;
+      if (shr.size !== size) { size = shr.size; cost = shr.equity; }
+      let equity = share * cost, loan = cost - equity, lender = null;
       if (loan > EPS) {
         lender = findLender(ctx, n, loan, roomLeft);
-        if (!lender) {
-          if (cost <= budget) { equity = cost; loan = 0; } else { block(c, 'no_credit'); unf(cost); continue; }
-        }
+        if (!lender) { equity = cost; loan = 0; }               // no bank: owners pay it all (they hold it)
       } else loan = 0;
-      budget -= equity;
+      budget -= cost;
       if (pl.staff.prof >= 0) {
         const total = (promised.get(sk) ?? 0) + size * pl.staff.perCap;
         const local = Math.min(total, pl.staff.free - (pl.staff.pool ?? 0));
@@ -1356,8 +1358,8 @@ export function nextSwitchWeek(bd, b) {
 }
 const mix32 = (x) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
 
-/** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (equity share
- * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
+/** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (the full cost
+ * in hand, then equity share and credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
 function fundSwitch(ctx, n, it, o) {
   const { world } = ctx;
   if (!(it.equipVal > 0)) {   // free and instant (Raymond 17 Dec 2026): no money, no site
@@ -1373,16 +1375,13 @@ function fundSwitch(ctx, n, it, o) {
     mats[m.id] = q;
   }
   const cost = it.equipVal;
-  let equity = o.share * cost;
-  if (equity > o.budget) { o.unf(cost); return; }
-  let loan = cost - equity, lender = null;
+  if (cost > o.budget) { o.unf(cost); return; }             // full cost in hand, as a building project (plan)
+  let equity = o.share * cost, loan = cost - equity, lender = null;
   if (loan > EPS) {
     lender = findLender(ctx, n, loan, o.roomLeft);
-    if (!lender) {
-      if (cost <= o.budget) { equity = cost; loan = 0; } else { o.unf(cost); return; }
-    }
+    if (!lender) { equity = cost; loan = 0; }
   } else loan = 0;
-  o.set(o.budget - equity);
+  o.set(o.budget - cost);
   if (lender) o.roomLeft[lender.bank] -= lender.amt;
   const bd = world.buildings[it.b];
   const i = startRetool(ctx, { b: it.b, method: it.alt.id, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity, loan, bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0 });
@@ -1581,16 +1580,14 @@ export function postSiteServiceBuys(ctx, book, states, k) {
 }
 
 /**
- * queueSiteService(world, book, share, tables): after clearBook on a construction book, the CP the sites got together are handed
- * out again in queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the rest, each filled in full
- * before the next gets any. The rest go by the Economic system law, like every other shortage (Raymond, 18 Dec 2026): under the
- * market and mixed laws private sites by their margin per point at today's prices (pointReturn), highest first; government
- * sites, and every site under the other laws (or with no tables), oldest first (world.sites order). share (the Economic system law's guaranteed state share of construction,
+ * queueSiteService(world, book, share): after clearBook on a construction book, the CP the sites got together are handed out
+ * again in queue order (Raymond, 17 Dec 2026: faster, not wider): priority sites first, then the oldest (world.sites order),
+ * each filled in full before the next gets any. share (the Economic system law's guaranteed state share of construction,
  * FX.stateBuild; laws-interest-groups.md, Victoria 3): government sites (statebuild.isStateSite) get that share of the points
  * in their own queue order, private sites the rest in theirs, and what either side cannot use goes to the other. share null
  * (no law in force): one queue by age. Sellers, other buyers and the total are unchanged, so goods and money still balance.
  */
-export function queueSiteService(world, book, share = null, tables = null) {
+export function queueSiteService(world, book, share = null) {
   const { bType, bId, bQty, bGot } = book;
   const idx = [];
   let got = 0, want = 0;
@@ -1600,17 +1597,7 @@ export function queueSiteService(world, book, share = null, tables = null) {
   }
   if (idx.length < 2 || !(got < want - EPS)) return;
   const sites = world.sites;
-  const econ = world.nations?.econ, memo = new Map();
-  const rank = (site) => {   // margin per point: only private sites under the market or mixed law; 0 keeps age order
-    if (!tables || isStateSite(site) || site.retool) return 0;
-    const e = econ ? econ[site.nation] : ECON.MARKET;
-    if (e !== ECON.MARKET && e !== ECON.MIXED) return 0;
-    const key = site.type + ':' + site.state;
-    if (!memo.has(key)) memo.set(key, pointReturn(world, tables, site.state, site.type));
-    return memo.get(key);
-  };
-  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0)
-    || rank(sites[bId[b]]) - rank(sites[bId[a]]) || bId[a] - bId[b]);
+  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0) || bId[a] - bId[b]);
   const fill = (list, n) => { for (const i of list) { const q = Math.min(bQty[i], n); bGot[i] = q; n -= q; } };
   if (share == null) { fill(idx, got); return; }
   const gov = idx.filter((i) => isStateSite(sites[bId[i]])), priv = idx.filter((i) => !isStateSite(sites[bId[i]]));
@@ -1618,19 +1605,6 @@ export function queueSiteService(world, book, share = null, tables = null) {
   let g = Math.min(gW, Math.max(0, Math.min(1, share)) * got), p = Math.min(pW, got - g);
   g = Math.min(gW, got - p);   // what private sites leave goes to the government's
   fill(gov, g); fill(priv, p);
-}
-
-/**
- * pointReturn(world, tables, s, type) -> what one construction point spent on a level of `type` in state s earns a week: the
- * level's weekly margin at today's prices and wages (marginWeek) / the points a level costs (crewPerUnit). The highest bidder
- * for scarce points under the market law (queueSiteService).
- */
-export function pointReturn(world, tables, s, type) {
-  const row = tables.buildings?.rows?.[tables.buildings.index.get(type)];
-  const cp = row ? crewPerUnit(row) : 0;
-  if (!(cp > 0)) return 0;
-  const r = recipeOfType(tables, type);
-  return r ? marginWeek(world, tables, s, r) / cp : 0;
 }
 
 /** noteSitePay(ctx, i, cost): money site i paid this week for construction points or materials (paid: since it started). */
