@@ -276,23 +276,24 @@ test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from good
   assert.ok(book.bBid[0] > 0);
   P.noteBuy(ctx, f, -1, book.bQty[0], book.bQty[0], 7);
   assert.equal(world.buildings[f].acct.upkeep, 7); assert.equal(world.buildings[f].acct.inputs, 0);
-  // Carting: 0.1 x bulk per unit sold (grain bulk 1).
+  // Carting: 0.1 x bulk per unit sold.
+  const cart = 0.1 * tables.goods.rows[G('grain')].bulk * 50;
   P.noteSale(ctx, f, G('grain'), false, 50, 100);
-  close(ctx.scratch.carting[f], 0.1 * tables.goods.rows[G('grain')].bulk * 50);
+  close(ctx.scratch.carting[f], cart);
   assert.equal(world.buildings[f].acct.revenue, 100); assert.equal(world.buildings[f].acct.sold, 50);
   const kH = tables.services.index.get('haulage');
   book.reset(0, kH, true);
   P.postBuys(ctx, book, 0, kH, true);
-  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -2); close(book.bQty[0], 5);
-  P.noteBuy(ctx, f, -2, 5, 5, 3);
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -2); close(book.bQty[0], cart);
+  P.noteBuy(ctx, f, -2, cart, cart, 3);
   assert.equal(world.buildings[f].acct.inputs, 3);
   P.noteSale(ctx, f, kH, true, 1, 1);
-  close(ctx.scratch.carting[f], 5, 1e-12);
+  close(ctx.scratch.carting[f], cart, 1e-12);
   // With a railway in the state carting halves.
   world.buildings.push(makeBuilding(tables, { id: 'r', type: 'railway', state: 0, capacity: 1 }));
   P.beginWeek(ctx);
   P.noteSale(ctx, f, G('grain'), false, 50, 100);
-  close(ctx.scratch.carting[f], 2.5);
+  close(ctx.scratch.carting[f], cart / 2);
 });
 
 test('postServiceSells: carriers offer capacity x run x input factor; nothing is stored', async () => {

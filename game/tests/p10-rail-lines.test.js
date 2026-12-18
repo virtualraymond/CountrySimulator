@@ -113,7 +113,7 @@ test('allocateCapacity: rail requests in bulk-units; traffic average follows roa
   openRails(world);
   const l = legOf(tables, 'elelard', 'halsund'), G = legs.legGraph(tables);
   const bulk = legs.goodFreight(tables).bulk;
-  const g = bulk.findIndex((b) => b > 1);
+  const g = bulk.indexOf(Math.max(...bulk));
   const cap = rail.railCap(world, tables, l);
   const order = 2 * cap / bulk[g];
   const route = { good: g, order, legs: Int32Array.of(l), modes: Int8Array.of(legs.MODE.RAIL), dir: Int8Array.of(1), src: G.from[l], dst: G.to[l] };
