@@ -131,7 +131,7 @@ export const SPEC = {
   },
   derrick: { fam: 'mines', unskilled: 'hands', keep: ['derrick.cable_tool_well'], techniques: [T('Rotary rigs', 'P-47', 1.4, 'steel', { gate: 2, legacy: 'rotary_drilling_and_pipes' })] },
   brickworks: {
-    fam: 'metal', unskilled: 'hands', keep: ['brickworks.clamp_kilns'],
+    fam: 'metal', unskilled: 'hands', keep: ['brickworks.clamp_kilns'], fuel: ['brickworks.clamp_kilns', 'brickworks.coal_kilns'],
     techniques: [T('Coal kilns', null, 1.3, 'coal', { id: 'brickworks.coal_kilns', drop: ['timber'] }), T('Ring kilns', 'P-35', 1.3, 'steel', { id: 'brickworks.ring_kilns' })],
   },
   cementworks: { fam: 'metal', unskilled: 'hands', keep: ['cementworks.shaft_kilns'], techniques: [T('Rotary kilns', 'P-16', 1.4, 'machinery', { id: 'cementworks.rotary_kilns' })] },
@@ -164,7 +164,7 @@ export const SPEC = {
     techniques: [T('Retort lines', 'P-43', 1.4, 'machinery', { gate: 2, legacy: 'machine_cans_and_retorts' })],
   },
   steelworks: {
-    fam: 'metal', unskilled: 'operatives', keep: ['steelworks.charcoal_forge'],
+    fam: 'metal', unskilled: 'operatives', keep: ['steelworks.charcoal_forge'], fuel: ['steelworks.charcoal_forge', 'steelworks.coke_furnace_and_puddling'],
     techniques: [T('Coke furnace and puddling', 'P-08', 1.3, 'coal', { id: 'steelworks.coke_furnace_and_puddling', drop: ['timber'] }), T('Hot-blast furnace', 'P-10', 1.25, 'bricks', { id: 'steelworks.hot_blast_furnace_new' }),
       T('Bessemer converters', 'P-13', 1.3, 'machinery', { gate: 2, legacy: 'converter_steel' }), T('Open-hearth furnaces', 'P-14', 1.25, 'sulphur', { gate: 2, legacy: 'hearth_steel' })],
     secondary: [S('slag', 'Slag works', 'P-16', 0, 0.05, 'tools', { outGood: 'fertilizer', outQty: 2 })],
@@ -220,6 +220,7 @@ export const SPEC = {
   gasworks: { keep: ['gasworks.coal_gas_retorts'], techniques: [T('Regenerative retorts', 'P-14', 1.25, 'machinery', { id: 'gasworks.regenerative_retorts' })] },
   powerstation: {
     keep: ['powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'], river: ['powerstation.water_turbines_river_sites'],
+    fuel: ['powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'],
     techniques: [T('Compound steam sets', 'P-03', 1.3, 'machinery', { id: 'powerstation.compound_steam_sets' }), T('Steam turbines', 'P-62', 1.35, 'copper', { id: 'powerstation.steam_turbines' })],
   },
 };

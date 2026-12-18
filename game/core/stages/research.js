@@ -5,7 +5,7 @@
 import { initResearch as init, monthly, QUEUE } from '../research/research.js';
 import { treeOf } from '../research/tree.js';
 import { MODES } from '../research/licences.js';
-import { upgradeAfterLearning } from '../research/automethods.js';
+import { upgradeAfterLearning, ownersAfterLearning } from '../research/automethods.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
 function nationOf(ctx, cmd) {
@@ -68,16 +68,18 @@ export const COMMANDS = {
 /** initResearch(world, tables): createSim after fiscal.init (finance on or off). */
 export function initResearch(world, tables) { init(world, tables); }
 
-/** runResearch(ctx): month-end research (s.4). */
+/** runResearch(ctx): month-end research (s.4). A tech learned moves buildings up its ladder here and only here: the player's
+ * auto-upgrade toggle first, then the owners' one-time choice (research/automethods.js; Raymond 18 Dec 2026). */
 export function runResearch(ctx) {
   const R = ctx.world.research, A = R?.autoPM, tech = ctx.world.nations.tech;
-  if (!A || !A.some((x) => x) || !tech) { monthly(ctx); return; }
-  const nT = treeOf(ctx.tables).nT, before = new Map();
-  A.forEach((on, n) => { if (on) before.set(n, tech.slice(n * nT, (n + 1) * nT)); });
+  if (!tech || !ctx.tables.methods) { monthly(ctx); return; }
+  const old = tech.slice(), nT = treeOf(ctx.tables).nT, nN = ctx.tables.nations.rows.length;
   monthly(ctx);
-  for (const [n, old] of before) {   // research and licences settled this month end
+  for (let n = 0; n < nN; n++) {   // research and licences settled this month end
     const learned = new Set();
-    for (let t = 0; t < nT; t++) if (!old[t] && tech[n * nT + t] === 1) learned.add(ctx.tables.techs.rows[t].id);
-    if (learned.size) upgradeAfterLearning(ctx, n, learned);
+    for (let t = 0; t < nT; t++) if (!old[n * nT + t] && tech[n * nT + t] === 1) learned.add(ctx.tables.techs.rows[t].id);
+    if (!learned.size) continue;
+    if (A?.[n]) upgradeAfterLearning(ctx, n, learned);
+    ownersAfterLearning(ctx, n, learned);
   }
 }

@@ -138,7 +138,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const capRatio = capRatioOf[b] ?? t1.profit / t1.return;                             // capital per level behind the table's `return`
     let order = 0;
     const tech = [];                                                    // technique rows of this building, in order
-    const kept = (k) => ({ ...legacyRows.find((r) => r.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}) });
+    const kept = (k) => ({ ...legacyRows.find((r) => r.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}), ...((S.fuel ?? []).includes(k) ? { fuel: true } : {}) });
     tech.push({ ...kept(t1.id), order: ++order });
     // other kept rows (another crop or product) sit below the chain, so the chain's top stays "the best method"
     for (const k of S.keep.slice(1)) tech.push({ ...kept(k), order: ++order });
@@ -179,7 +179,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       const rowT = {
         id, name: T.name, building: b, group: 'technique', order: ++order, source: 'tools/methods-gen.js',
         ...needsOf(T.tech), openTech: false, inputs: cand.inputs, outputs: cand.outputs, staff: cand.staff,
-        ...(gates.length ? { gates } : {}), profit: 0, return: 0,
+        ...(gates.length ? { gates } : {}), ...((S.fuel ?? []).includes(id) ? { fuel: true } : {}), profit: 0, return: 0,
       };
       rowT.profit = r1(profit(rowT)); rowT.return = r1(rowT.profit / capRatio * 100) / 100;
       tech.push(rowT); retained.add(id);

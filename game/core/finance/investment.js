@@ -10,7 +10,7 @@ import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
 import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
-import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
+import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver, fuelSwitch } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
@@ -1315,8 +1315,9 @@ function rampWeeks(world, tables, site) {
  * today's wages and prices (marginWeek, current vs alternative; owners do not foresee other switchers) over the cost
  * per level = the equipment bill at today's prices + the ramp's lost output (output 50% rising to 100% over R months
  * loses (1 - RAMP_START) / 2 of R months of the new method's output). ret = gain / cost; kept when it beats the rate
- * `need`. One candidate per building (its best method). The 8-week lock, a retool under way and a method the player set
- * (bd.playerMethod) keep a building out.
+ * `need`. One candidate per building (its best method). Only fuel choices (pm.js fuelSwitch; Raymond 18 Dec 2026): every
+ * other step moves once, at the tech unlock (upgradeOnUnlock), so owners never flip a ladder back and forth on price.
+ * The 8-week lock, a retool under way and a method the player set (bd.playerMethod) keep a building out.
  */
 export function switchCandidates(ctx, n, need) {
   const { world, tables } = ctx;
@@ -1328,15 +1329,11 @@ export function switchCandidates(ctx, n, need) {
   const marginOf = (s, r) => { const k = `${s}|${r.id}`; let v = margins.get(k); if (v === undefined) margins.set(k, v = marginWeek(world, tables, s, r)); return v; };
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.closed || bd.plot || bd.hold || bd.ramp || bd.bankHeld || !(bd.capacity > 0)) continue;   // a bank-held building is not its owners' to retool
-    if (bd.playerMethod) continue;   // the player set its method: the owners keep it (Raymond 17 Dec 2026, as in Victoria 3; commands.set_method)
-    if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) continue;
+    if (!ownersRetool(world, tables, n, bd)) continue;
     if (world.week < nextSwitchWeek(bd, b)) continue;   // each building's own lock, 8 weeks give or take 4 (no thundering herd)
     let alts = open.get(bd.type);
     if (!alts) open.set(bd.type, alts = methodsOf(tables, bd.type).filter((a) => !mixLock(world, tables, n, a.id)));
     if (alts.length < 2) continue;
-    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
-    if (!row || row.public) continue;
     busy ??= liveRetools(world);
     if (busy.has(b)) continue;
     lv ??= levelsByMethod(ctx);
@@ -1345,6 +1342,7 @@ export function switchCandidates(ctx, n, need) {
     let best = null;
     for (const a of alts) {
       if (a.recipe === cur || a.id === bd.method) continue;
+      if (!fuelSwitch(tables, bd.method, a.id)) continue;   // a ladder step waits for its tech unlock (upgradeOnUnlock)
       if (needsRiver(tables, a.id) && !hasRiver(tables, bd.state)) continue;   // a water wheel needs a river in the state
       const gain = (marginOf(bd.state, a.recipe) - curM) * 52;
       if (!(gain > 0)) continue;
@@ -1355,6 +1353,41 @@ export function switchCandidates(ctx, n, need) {
     if (best) out.push(best);
   }
   return out;
+}
+
+/** ownersRetool(world, tables, n, bd) -> building bd is nation n's owners' to retool: open, staffed capacity, not a plot, held or
+ * ramping, not bank-held, not public, and no method the player set (bd.playerMethod: the owners keep it, as in Victoria 3). */
+function ownersRetool(world, tables, n, bd) {
+  if (bd.closed || bd.plot || bd.hold || bd.ramp || bd.bankHeld || !(bd.capacity > 0) || bd.playerMethod) return false;
+  if (world.states.nation[bd.state] !== n || (bd.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS) return false;
+  const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
+  return !!row && !row.public;
+}
+
+/**
+ * upgradeOnUnlock(ctx, n, b, ids) -> the method building b moved to, or null. Called once when nation n learns a tech that
+ * opens a step above b's method (research/automethods.js; Raymond 18 Dec 2026): ids are the legal mixes that step makes. The
+ * owners take the one that earns most at this week's prices and wages, only if it beats the method in use; else b keeps its
+ * method until the next tech in that group, or the player. Free and instant, like every switch; the 8-week lock does not apply.
+ */
+export function upgradeOnUnlock(ctx, n, b, ids) {
+  const { world, tables } = ctx, bd = world.buildings[b];
+  if (!ids.length || HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return null;
+  if (!ownersRetool(world, tables, n, bd) || liveRetools(world).has(b)) return null;
+  const cur = recipeOf(tables, bd);
+  let best = null, bestM = marginWeek(world, tables, bd.state, cur);
+  for (const id of ids) {
+    const r = recipeById(tables, id);
+    if (!r || r === cur) continue;
+    const m = marginWeek(world, tables, bd.state, r);
+    if (m > bestM) { best = id; bestM = m; }
+  }
+  if (!best) return null;
+  const gain = (bestM - marginWeek(world, tables, bd.state, cur)) * 52;
+  firms.switchNow(ctx, b, best);
+  ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'retool', target: { type: 'building', id: bd.type }, where: { state: bd.state }, amount: 0,
+    because: [{ factor: 'tech_unlock', value: 1 }, { factor: 'gain_year_per_level', value: gain }] });
+  return best;
 }
 
 /**

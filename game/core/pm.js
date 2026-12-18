@@ -77,6 +77,23 @@ export function partsOf(tables, id) {
   return out;
 }
 
+/**
+ * fuelSwitch(tables, from, to) -> true when mix `to` differs from mix `from` only by a fuel choice (Raymond 18 Dec 2026,
+ * design/production-methods-tech.md): the power group (its steps are only the energy they burn), or two techniques both
+ * marked `fuel` in the methods table. Owners may make only these switches on price; every other step moves at a tech unlock.
+ */
+export function fuelSwitch(tables, from, to) {
+  const p = partsOf(tables, from), q = partsOf(tables, to);
+  if (!p || !q || p.type !== q.type) return false;
+  let any = false;
+  for (const g of GROUPS) {
+    if (p[g] === q[g]) continue;
+    if (g === 'power' || (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel)) any = true;
+    else return false;
+  }
+  return any;
+}
+
 /** idOf(tables, parts) -> the method id of a mix: the technique id when every other group is on its default step. */
 export function idOf(tables, p) {
   let id = p.technique;

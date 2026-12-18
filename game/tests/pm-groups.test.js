@@ -11,7 +11,8 @@ import { HOLDER } from '../core/money.js';
 import { recipeOf, recipeById } from '../core/production.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import * as investment from '../core/finance/investment.js';
-import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS } from '../core/pm.js';
+import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS, fuelSwitch } from '../core/pm.js';
+import { unlockOptions } from '../core/research/automethods.js';
 import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT, STAFF_PER_LEVEL } from '../tools/methods-gen.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
@@ -249,7 +250,7 @@ test('a step not yet known is locked by its tech; a gate is separate (stepOpen /
   assert.equal(mixLock(w, tables, 0, 'farm.open_fields+farm.labour.3').code, 'gate');
 });
 
-test('owners\' choice: candidates are gate-legal mixes, and wages decide the labour step', () => {
+test('owners\' choice (18 Dec 2026): on price only fuel choices; a labour step comes at its tech unlock, and only when it pays', () => {
   const sim = createSim({ tables, seed: 'pmg3', startYear: 1836 }), w = sim.world, b = farmOf(sim), bd = w.buildings[b];
   const n = w.states.nation[bd.state];
   KNOW_ALL(w);
@@ -257,22 +258,44 @@ test('owners\' choice: candidates are gate-legal mixes, and wages decide the lab
   bd.ownerType = HOLDER.OWNERS;
   w.week = 20;   // past every building's first switch window (nextSwitchWeek: weeks 0 to 8)
   const ctx = ctxOf(sim);
-  const cands = (need = -Infinity) => investment.switchCandidates(ctx, n, need).filter((c) => c.b === b);
-  const c0 = cands();
-  for (const c of c0) assert.equal(gateFailures(tables, partsOf(tables, c.alt.id)).length, 0, `${c.alt.id} is gate-legal`);
-  // a mix with labour step 2 on a building not on steam never appears
-  assert.ok(!c0.some((c) => /labour\.2/.test(c.alt.id) && !/power\.steam|power\.oil/.test(c.alt.id)));
-  // wages rise far above the farm band: some labour-saving mix has a positive gain; at today's wage it is not the best by gain
+  const cands = () => investment.switchCandidates(ctx, n, -Infinity).filter((c) => c.b === b);
   const nProf = tables.professions.rows.length, fh = tables.professions.index.get('farmhands');
-  const wageNow = w.labour.wage[bd.state * nProf + fh];
-  // free switches (17 Dec 2026): one candidate per building, the mix with the biggest gain; dear labour makes it a labour-saving one
-  const pick = () => cands()[0]?.alt.id ?? '';
-  const lo = pick();
-  w.labour.wage[bd.state * nProf + fh] = wageNow * 6;
-  const hi = pick();
+  const wageNow = w.labour.wage[bd.state * nProf + fh], start = bd.method;
+  for (const k of [1, 6]) {   // even with labour six times dearer, price alone never moves a ladder step
+    w.labour.wage[bd.state * nProf + fh] = wageNow * k;
+    for (const c of cands()) {
+      assert.equal(gateFailures(tables, partsOf(tables, c.alt.id)).length, 0, `${c.alt.id} is gate-legal`);
+      assert.ok(fuelSwitch(tables, bd.method, c.alt.id), `x${k} wage: ${bd.method} -> ${c.alt.id} is only a fuel choice`);
+    }
+  }
+  // the labour steps' techs are learned: the owners decide once, at this week's wage
+  const learned = new Set(stepsOf(tables, 'farm', 'labour').flatMap((r) => r.needs ?? []));
+  const ids = unlockOptions(ctx, n, b, learned);
+  assert.ok(ids.some((id) => /labour\.[1-3]/.test(id)), 'the unlock offers labour-saving mixes');
   w.labour.wage[bd.state * nProf + fh] = wageNow;
-  assert.ok(!/labour\.[1-3]/.test(lo), `at today's wage no labour saving (${lo})`);
-  assert.ok(/labour\.[1-3]/.test(hi), `dearer labour makes labour-saving pay (${hi})`);
+  assert.equal(investment.upgradeOnUnlock(ctx, n, b, ids), null, 'at today\'s wage labour saving does not pay: the farm keeps its method');
+  assert.equal(bd.method, start);
+  w.labour.wage[bd.state * nProf + fh] = wageNow * 6;
+  const hi = investment.upgradeOnUnlock(ctx, n, b, ids);
+  w.labour.wage[bd.state * nProf + fh] = wageNow;
+  assert.ok(/labour\.[1-3]/.test(hi ?? ''), `dear labour: the unlock moves it to a labour-saving mix (${hi})`);
+  assert.equal(bd.method, hi);
+  bd.playerMethod = true; bd.method = start;
+  assert.equal(investment.upgradeOnUnlock(ctx, n, b, ids), null, 'a method the player set is never moved by the owners');
+});
+
+test('fuel choices: the power group and techniques marked fuel; any other step is a ladder step', () => {
+  assert.equal(fuelSwitch(tables, 'steelworks.charcoal_forge', 'steelworks.coke_furnace_and_puddling'), true);
+  assert.equal(fuelSwitch(tables, 'steelworks.coke_furnace_and_puddling', 'steelworks.charcoal_forge'), true);
+  assert.equal(fuelSwitch(tables, 'brickworks.clamp_kilns', 'brickworks.coal_kilns'), true);
+  assert.equal(fuelSwitch(tables, 'powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'), true);
+  assert.equal(fuelSwitch(tables, 'steelworks.coke_furnace_and_puddling', 'steelworks.hot_blast_furnace_new'), false, 'a ladder technique');
+  const t = 'textile.' + tables.methods.rows.find((r) => r.building === 'textile' && r.order === 1).id.split('.')[1];
+  assert.equal(fuelSwitch(tables, t, `${t}+textile.power.steam`), true, 'muscle to steam');
+  assert.equal(fuelSwitch(tables, `${t}+textile.power.water`, `${t}+textile.power.steam`), true, 'water to steam');
+  const l1 = stepsOf(tables, 'textile', 'labour').find((r) => r.step === 1).id;
+  assert.equal(fuelSwitch(tables, `${t}+textile.power.steam`, `${t}+textile.power.steam+${l1}`), false, 'a labour step');
+  assert.equal(fuelSwitch(tables, t, t), false, 'no change');
 });
 
 // ---- the tech tree (TECH-REWORK s.4): techs unlock things, never add %
