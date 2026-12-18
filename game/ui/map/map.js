@@ -783,15 +783,28 @@ async function start3d(ctx, gen) {
   };
   const ro = new ResizeObserver(resize); ro.observe(viewEl);
   resize();
-  let drag = null;
+  let drag = null, pinch = null;
+  const touches = new Map();   // pointer id -> point, for two-finger pinch zoom on a touch screen
   const local = (e) => { const r = viewEl.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const spread = () => { const [a, b] = [...touches.values()]; return { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
   const down = (e) => {
     if (e.button !== 0 || e.target.closest('.mp-lb, button')) return;
     const p = local(e);
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, p);
+      if (touches.size === 2) { pinch = { d: spread().d, goal: g3.goal }; drag = null; viewEl.classList.remove('drag'); return; }
+    }
     drag = { start: p, anchor: globe.groundAt(p[0], p[1]), moved: false, id: e.pointerId };
   };
   const move = (e) => {
     const p = local(e);
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, p);
+    if (pinch && touches.size >= 2) {   // spreading two fingers zooms in, like the wheel; the midpoint stays put
+      const s = spread();
+      g3.goal = Math.max(0, Math.min(1, pinch.goal + Math.log(s.d / pinch.d) * 0.5));
+      g3.anchor = s.mid;
+      return;
+    }
     g3.mouse = p;
     if (drag) {
       if (!drag.moved && Math.hypot(p[0] - drag.start[0], p[1] - drag.start[1]) > 4) { drag.moved = true; viewEl.classList.add('drag'); viewEl.setPointerCapture?.(drag.id); setHover3(-1); }
@@ -803,7 +816,9 @@ async function start3d(ctx, gen) {
     }
     if (e.target === g3.canvas) { setHover3(stateAt3(e)); moveChip(); }
   };
-  const up = () => {
+  const up = (e) => {
+    touches.delete(e?.pointerId);
+    if (pinch) { g3.suppress = true; setTimeout(() => { if (g3) g3.suppress = false; }, 0); if (touches.size < 2) pinch = null; drag = null; return; }   // lifting a pinch selects nothing
     if (drag?.moved) { g3.suppress = true; setTimeout(() => { if (g3) g3.suppress = false; }, 0); }
     viewEl.classList.remove('drag');
     drag = null;
@@ -818,10 +833,11 @@ async function start3d(ctx, gen) {
   viewEl.addEventListener('pointerdown', down);
   viewEl.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
   viewEl.addEventListener('pointerleave', leave);
   viewEl.addEventListener('wheel', wheel, { passive: false });
   g3.off = [() => ro.disconnect(), () => viewEl.removeEventListener('pointerdown', down), () => viewEl.removeEventListener('pointermove', move),
-    () => window.removeEventListener('pointerup', up), () => viewEl.removeEventListener('pointerleave', leave), () => viewEl.removeEventListener('wheel', wheel)];
+    () => window.removeEventListener('pointerup', up), () => window.removeEventListener('pointercancel', up), () => viewEl.removeEventListener('pointerleave', leave), () => viewEl.removeEventListener('wheel', wheel)];
   build3dLayers();
   drawMap();
   g3.raf = requestAnimationFrame(frame);

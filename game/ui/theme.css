@@ -42,6 +42,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* iOS enlarges text in landscape otherwise, which breaks the zoomed layout */
+body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }   /* no double-tap page zoom on phones (the map pinches itself, map.js) */
 body { font: 14.5px/1.38 var(--serif); background: #0b1318; color: var(--ink); }
 h1, h2, h3, h4 { font-family: var(--title); font-weight: 600; letter-spacing: .03em; color: var(--ink); }
 h2, h3 { font-variant: small-caps; }
@@ -429,7 +431,8 @@ table.kt .empty-row { color: var(--dim); }
   #topbar .tb-m .dl, #topbar .tb-big { font-size: 16px; }
 }
 
-@media (max-width: 920px) {
+/* two-row top bar only when one row cannot fit even at scale.js SCALE_FIT (1,110 design px x 0.7) */
+@media (max-width: 776px) {
   :root { --topbar-h: 168px; }
   #topbar { flex-direction: column; }
   #topbar .tb-left { height: 92px; flex: none; }
@@ -497,6 +500,12 @@ table.kt .empty-row { color: var(--dim); }
 #app:has(#panel:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 684px); }
 @media (max-width: 900px) {
   #app:has(#panel:not([hidden])) #outliner { display: none; }
+}
+/* a phone held upright: the V3-style layout needs a wide screen, so ask for landscape */
+#turn-phone { display: none; }
+@media (orientation: portrait) and (max-width: 776px) and (pointer: coarse) {
+  #turn-phone { display: flex; position: fixed; inset: 0; z-index: 100; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    font: 600 22px/1.3 var(--title); color: var(--gold-hi); background: var(--noise), radial-gradient(circle, #2b4256, #0b1318); }
 }
 #app:has(#panel:not([hidden])[data-size="full"]) #panel { right: 12px; }
 /* night 3: a pinned Explain drawer covered a full screen's right columns (Population: Births, Disease); the screen makes room */

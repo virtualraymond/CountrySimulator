@@ -11,6 +11,12 @@ test('a tall preview leaves room for both the clock and national statistics', ()
   assert.equal(scaleFor(1224, 968), 0.8);
 });
 
+test('a phone on its side keeps the top bar on one row', () => {
+  for (const [w, h] of [[932, 430], [852, 393], [811, 360], [780, 360]]) assert.ok(w / scaleFor(h, w) >= 1109, `${w}x${h}`);   // iPhone Pro Max, Pro, in-app viewer
+  assert.equal(scaleFor(430, 932), 0.8);
+  assert.equal(scaleFor(932, 430), 0.7);   // portrait: never below SCALE_FIT (the page asks to turn the phone)
+});
+
 test('a 4K screen gets a bigger UI, and the interface size grows it down to the compact top bar', () => {
   assert.ok(scaleFor(1290, 2560) >= 1.65);   // 4K at 150% Windows scaling (was 1.43)
   assert.equal(scaleFor(1290, 2560, 1.6), Math.round(2560 / 1110 * 1000) / 1000);   // capped by the 1,110-px top bar (strip + notifications + compact clock)
