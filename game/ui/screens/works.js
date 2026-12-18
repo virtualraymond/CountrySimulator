@@ -10,6 +10,7 @@ import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { openBuildingAt } from '../kit/buildlink.js';
 import { directArgs } from '../kit/directbuild.js';
 import { morph } from './morph.js';
+import { pmsOf } from './bmodel.js';
 
 export const id = 'works';
 
@@ -56,6 +57,33 @@ function pointsLine(q) {
     + 'More construction sector levels make more points a week. The button orders one level in your best state and puts it first in the queue.';
   return `<p class="wk-pts${slow ? ' slow' : ''}" title="${esc(tip)}">${icon(slow ? 'warning' : 'crane', { size: 14 })}<span><b>${p1(p.made)}</b> points made a week · <b>${p1(p.queued)}</b> queued · ${p.weeks == null ? 'nothing is being built' : `about <b>${num(p.weeks)}</b> weeks for the whole queue`}</span>
     <button type="button" data-build-direct="${directArgs('construction', null, 1, true)}" title="Order one construction sector level, first in the queue: more points a week for every project">${icon('crane', { size: 13 })}Build construction sector</button></p>`;
+}
+
+/** sectorsHtml(tables, e, isOpen) -> Victoria 3's construction sector breakdown under the points: a toggle line, then one row
+ *  per state with a sector (levels, points made of full, its method plates, short inputs). A row opens that state's sector,
+ *  where its methods switch (technique: the frame; power: site power) with their cost per point compared. */
+export function sectorsHtml(tables, e, isOpen) {
+  const rows = e?.sectors ?? [];
+  if (!rows.length) return '';
+  const head = `<button type="button" class="wk-sec-t" data-wsec aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Hide' : 'Show'} the construction sector in each state: its levels, points and production methods">`
+    + `${icon('crane', { size: 14 })}<span>Construction sectors in <b>${num(rows.length)}</b> state${rows.length === 1 ? '' : 's'}</span>${icon(isOpen ? 'up-arrow' : 'down-arrow', { size: 12 })}</button>`;
+  if (!isOpen) return `<div class="wk-sec">${head}</div>`;
+  const li = rows.map((r) => {
+    const pms = pmsOf(tables, 'construction', r.method), to = r.to ? pmsOf(tables, 'construction', r.to) : [];
+    const plates = pms.map((m) => `<span class="wk-pm" title="${esc(`${m.label}: ${m.name}. Click to open this sector and switch methods.`)}">${icon(m.icon, { size: 20, label: m.name })}<small>${esc(m.name)}</small></span>`).join('');
+    const sw = to.filter((m, i) => m.id !== pms[i]?.id).map((m) => m.name);
+    const short = r.shorts.map((x) => `${goodName(tables, x.good)} ${pct(x.fill)}`).join(', ');
+    const tip = `${stateName(tables, r.state)}: ${num(r.levels)} level${r.levels === 1 ? '' : 's'}, ${p1(r.made)} of ${p1(r.full)} construction points a week.`
+      + (short ? `\nShort of ${short} delivered.` : '') + (sw.length ? `\nSwitching to ${sw.join(', ')}: ${pct(r.got)} of the equipment in; it keeps its old methods until then.` : '')
+      + '\nClick to open this construction sector: switch its methods and compare their cost per point.';
+    return `<li><button type="button" class="wk-sr" data-at-type="construction" data-at-state="${esc(r.state)}" title="${esc(tip)}">`
+      + `<span class="wk-sn">${esc(stateName(tables, r.state))}<small>${num(r.levels)} level${r.levels === 1 ? '' : 's'}</small></span>`
+      + `<span class="wk-sp2"><b>${p1(r.made)}</b><small>of ${p1(r.full)} a week</small></span>`
+      + `<span class="wk-pms">${plates}</span>`
+      + (short || sw.length ? `<span class="wk-sx">${short ? `${icon('warning', { size: 12 })}short of ${esc(short)}` : ''}${sw.length ? `${short ? ' · ' : ''}${icon('wrench', { size: 12 })}switching to ${esc(sw.join(', '))}, ${pct(r.got)} in` : ''}</span>` : '')
+      + '</button></li>';
+  });
+  return `<div class="wk-sec">${head}<ul>${li.join('')}</ul></div>`;
 }
 
 /** barTitle(tables, s, e) -> a project bar's hover text: points this week against its full pace, why, and what would help. */
@@ -164,6 +192,7 @@ export function worksHtml(ctx, q, view = {}) {
     </div>
     ${spendHtml(q)}
     ${pointsLine(q)}
+    ${sectorsHtml(tables, e, !!view.secOpen)}
     ${effLine(tables, e)}
     ${pauseHtml(q, view)}
     <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
@@ -232,6 +261,13 @@ const CSS = `
 .wk-pts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #00000028; font-size: 12.5px }
 .wk-pts.slow { border-color: var(--warn) } .wk-pts.slow > svg, .wk-pts.slow > .ic { color: var(--warn) } .wk-pts span { flex: 1 1 220px; min-width: 0 } .wk-pts b { color: var(--gold-hi) }
 .wk-pts button { display: inline-flex; align-items: center; gap: 5px } .wk-pts button.built { border-color: var(--pos); color: var(--pos) }
+.wk-sec { display: grid; gap: 4px }
+.wk-sec-t { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left } .wk-sec-t span { flex: 1 } .wk-sec-t b { color: var(--gold-hi) }
+.wk-sr { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; grid-template-areas: "n p m" "x x x"; gap: 2px 8px; align-items: center; width: 100%; text-align: left; padding: 4px 8px }
+.wk-sn { grid-area: n; display: grid; min-width: 0 } .wk-sn small, .wk-sp2 small, .wk-pm small { color: var(--dim); font-size: 11px }
+.wk-sp2 { grid-area: p; display: grid; justify-items: end } .wk-sp2 b { color: var(--gold-hi) }
+.wk-pms { grid-area: m; display: inline-flex; gap: 6px } .wk-pm { display: grid; justify-items: center; max-width: 76px; text-align: center; line-height: 1.1 }
+.wk-sx { grid-area: x; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--warn); font-size: 11.5px }
 .wk .lnk { padding: 0; background: none; border: 0; color: var(--info); cursor: pointer; font: inherit } .wk .lnk:hover { text-decoration: underline }
 `;
 function injectCss() {
@@ -271,6 +307,7 @@ function queueOrder(kind, k, dir) {
 function click(e) {
   const at = e.target.closest('[data-at-type]');
   if (at) { openBuildingAt(ctx, at.dataset.atType, at.dataset.atState); return; }
+  if (e.target.closest('[data-wsec]')) { view.secOpen = !view.secOpen; paint(); return; }
   const pz = e.target.closest('[data-wpause]');
   if (pz) { const paused = pz.dataset.wpause === '1'; view.pend = { ...view.pend, paused }; ctx.send({ kind: 'set_works_pause', args: { paused } }); paint(); return; }
   const mv = e.target.closest('[data-qmove]');

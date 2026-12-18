@@ -7,6 +7,7 @@ import { worksQueue } from '../worker/works-queue.js';
 import { buildPlan } from '../worker/build-plan.js';
 import { worksHtml } from '../ui/screens/works.js';
 import { worksChip } from '../ui/screens/topbar.js';
+import { pmsOf } from '../ui/screens/bmodel.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -43,4 +44,25 @@ test('levels of one building are one row; points made against queued carry the o
   assert.match(html, /data-build-direct="[^"]*construction[^"]*priority/);
   assert.match(html, /levels&quot;:35|levels":35/);
   assert.doesNotMatch(worksHtml(ctx, { ...q, points: { made: 4, queued: 0, weeks: null } }, {}), /wk-pts/);
+});
+
+test('construction sectors by state: closed by default, open lists each state with its technique and power methods and opens it', async () => {
+  const { tables: A } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
+  const s = createSim({ tables: A, tablesHash: 'h', seed: '1', startYear: 1836 }), w = s.world;
+  const me = w.states.nation[A.states.index.get('elelard')];
+  const q = worksQueue(s, me), secs = q.eff.sectors;
+  const want = w.buildings.filter((b) => b.type === 'construction' && b.built > 0 && w.states.nation[b.state] === me);
+  assert.ok(want.length > 0, 'the nation starts with a construction sector');
+  assert.equal(secs.length, want.length, 'one row per state with a sector');
+  assert.equal(secs.reduce((a, r) => a + r.levels, 0), q.eff.levels);
+  const ctx = { tables: A };
+  const shut = worksHtml(ctx, q, {});
+  assert.match(shut, /data-wsec/); assert.doesNotMatch(shut, /class="wk-sr"/);
+  const html = worksHtml(ctx, q, { secOpen: true });
+  assert.equal((html.match(/class="wk-sr" data-at-type="construction"/g) ?? []).length, secs.length, 'every row opens its sector');
+  const plates = pmsOf(A, 'construction', secs[0].method);
+  assert.deepEqual(plates.map((m) => m.label).sort(), ['Power', 'Technique'], 'both method groups show (the frame is the technique, site power the power step)');
+  for (const m of plates) assert.ok(html.includes(m.name), m.name);
+  const sw = worksHtml(ctx, { ...q, eff: { ...q.eff, sectors: [{ ...secs[0], to: 'construction.steel_frame+construction.power.electric', got: 0.4, shorts: [{ good: secs[0].shorts[0]?.good ?? 'iron', fill: 0.5 }] }] } }, { secOpen: true });
+  assert.match(sw, /switching to/); assert.match(sw, /short of/);
 });

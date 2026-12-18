@@ -9,6 +9,7 @@ import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/
 import { serviceOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { recipeOf } from '../core/production.js';
+import { switchesOf } from './snapshot.js';
 
 /**
  * efficiency(sim, me) -> the nation's construction points this week, Victoria 3 style (points are national: one pool).
@@ -16,31 +17,39 @@ import { recipeOf } from '../core/production.js';
  * input throughput); staff: made share lost to staffing; input: throughput from the scarcest input (50% floor, production.js);
  * shorts: [{ good, fill }] inputs delivered under 95%; used: points bought this week (the national market's sold, finished
  * sites included); offered: points the sector put on sale (what was wanted, at most made); dry: every offered point was
- * bought, so a project that got none was waiting for points; levels.
+ * bought, so a project that got none was waiting for points; levels. sectors: one row per state's construction sector, most
+ * points first: { id, state, levels, full, made, method, to (switch waiting for equipment, else null), got, shorts }.
  */
 export function efficiency(sim, me) {
   const { tables, world: w } = sim;
   const k = serviceOf(tables);
-  const out = { full: 0, made: 0, run: 1, input: 1, shorts: [], used: 0, offered: 0, dry: false, levels: 0 };
+  const out = { full: 0, made: 0, run: 1, input: 1, shorts: [], used: 0, offered: 0, dry: false, levels: 0, sectors: [] };
   if (k < 0) return out;
   const fill = new Map();
   let ranW = 0, inW = 0;
-  for (const bd of w.buildings) {
+  const sw = switchesOf(w);
+  for (let b = 0; b < w.buildings.length; b++) {
+    const bd = w.buildings[b];
     if (bd.type !== 'construction' || w.states.nation[bd.state] !== me || !(bd.built > 0)) continue;
     const r = recipeOf(tables, bd), o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     if (!o) continue;
     const full = o.perCap * bd.built, open = o.perCap * Math.max(0, bd.capacity) * (bd.run ?? 1), f = bd.inFactor ?? 1;
     out.levels += bd.built; out.full += full; out.made += open * f; ranW += open; inW += open * f;
+    const s = sw.get(b), mine = [];
+    out.sectors.push({ id: bd.id, state: tables.states.rows[bd.state].id, levels: bd.built, full, made: open * f, method: bd.mix ?? bd.method,
+      to: s?.to ?? null, got: s?.got ?? 0, shorts: mine });
     r.inputs.forEach((x, i) => {
       if (x.item.kind !== 'good' || !(x.perCap > 0)) return;
       const id = tables.goods.rows[x.item.idx].id, d = bd.inFill?.[i] ?? 1, a = fill.get(id) ?? [0, 0];
       a[0] += open * d; a[1] += open; fill.set(id, a);
+      if (d < 0.95) mine.push({ good: id, fill: d });
     });
   }
   out.run = out.full > 0 ? ranW / out.full : 1;
   out.input = ranW > 0 ? inW / ranW : 1;
   for (const [good, [d, n]] of fill) if (n > 0 && d / n < 0.95) out.shorts.push({ good, fill: d / n });
   out.shorts.sort((a, b) => a.fill - b.fill);
+  out.sectors.sort((a, b) => b.made - a.made);
   const s0 = w.states.nation.indexOf(me);
   if (s0 >= 0) {   // services.clearConstruction writes the national figures to every state of the nation
     const i = s0 * (w.services.band.length / w.dims.nStates) + k;
