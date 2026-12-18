@@ -66,6 +66,7 @@ export const HOLD_WORDS = Object.freeze({
   below_hurdle: 'return is below what investors need', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
+  site_limit: 'as many sites open as construction allows (1 + 5% of construction points a week): more construction levels let more start',
 });
 
 /**

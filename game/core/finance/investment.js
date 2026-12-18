@@ -34,9 +34,8 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
-  DEMAND_GROWTH: 0.03,      // demand growth expected over a build, netted off the pipeline share
-  PIPE_MIN_UNITS: 5,        // pipeline floor, test model (capacity in jobs): grow = building / max(current, 5 jobs);
-                            // full tables (capacity in levels): MIN_SIZE (investment audit B5, 16 Dec 2026; pipeMin)
+  DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
+  SITES_BASE: 1, SITES_PER_CP: 0.05,   // site limit, as in Victoria 3: private production sites open <= 1 + 0.05 x construction points a week
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
@@ -108,18 +107,6 @@ function buildYears(world, tables, s, row) {
   return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
-/**
- * pipelineShare({ ownBuilding, ownCapacity, mktBuilding, mktCapacity, local = false }) -> 0..1. DONE (R4 rule 1, mild).
- * grow(x) = building / max(capacity, 5); share = (local ? grow(own) : 0.5 grow(own) + 0.5 grow(market)) - 3%, clamp 0..1.
- * Units: capacity units of buildings making the same good (local = freight and other services). minUnits: the floor
- * of max(capacity, floor) in those units (pipeMin: 5 jobs in the test model, MIN_SIZE levels in the full tables; audit B5).
- */
-export function pipelineShare({ ownBuilding, ownCapacity, mktBuilding = 0, mktCapacity = 0, local = false, minUnits = INVEST.PIPE_MIN_UNITS }) {
-  const grow = (b, c) => b / Math.max(c, minUnits);
-  const x = local ? grow(ownBuilding, ownCapacity) : 0.5 * grow(ownBuilding, ownCapacity) + 0.5 * grow(mktBuilding, mktCapacity);
-  return clamp(x - INVEST.DEMAND_GROWTH, 0, 1);
-}
-
 /** buildWeeks(crewWeeks) -> whole weeks: months = clamp(12 + 0.2 x (crewWeeks - 15), 12, 24), x 52/12, rounded. DONE. */
 export function buildWeeks(crewWeeks) {
   const months = clamp(INVEST.MONTHS_MIN + INVEST.MONTHS_PER_CW * (crewWeeks - INVEST.MONTHS_BASE_CW),
@@ -178,8 +165,6 @@ const EPS = 1e-9;
 
 const typeRows = (tables) => tables.buildings?.rows ?? [];
 const isTestModel = (row) => typeof row.output === 'string';
-/** pipeMin(row): the pipeline floor in the row's capacity units (audit B5: 5 jobs in the test model, MIN_SIZE levels). */
-const pipeMin = (row) => (isTestModel(row) ? INVEST.PIPE_MIN_UNITS : INVEST.MIN_SIZE);
 
 // ---------------------------------------------------------------- level limit (buildings.md "Limit:"; audit B3)
 
@@ -657,7 +642,7 @@ function freshRings(ctx, cap) {
 
 /**
  * outputNow(ctx) -> { cur: Float64Array(nS x (nG + nK)), bld: same }: weekly output at full run of current
- * capacity and of live sites, per state x item (goods, then services). Used for the pipeline share.
+ * capacity and of live sites, per state x item (goods, then services). Used for the being-built figure (updatePipeline).
  */
 function outputNow(ctx) {
   const { world, tables } = ctx;
@@ -675,13 +660,6 @@ function outputNow(ctx) {
     if (o) bld[site.state * nI + itemKey(o.item, nG)] += site.size * outPerUnit(world, tables, site.state, r, o);
   }
   return { cur, bld, nI };
-}
-
-/** isLocal(tables, item): freight and other services count their own state only (pipeline). */
-function isLocal(tables, item) {
-  if (item.kind === 'service') return true;
-  const k = tables.goods.rows[item.idx].kind;
-  return k === 'freight' || k === 'service';
 }
 
 /** cheapestRate(ctx, n) -> the cheapest bank's loan rate for n's owners (home, or foreign with T-43). */
@@ -809,8 +787,8 @@ function staffRoom(ctx, s, r, staffSP, peasants) {
  * moot under the reference oversupply rule), moth (the state has mothballed levels of the type: reopen first, audit M5), room (levels
  * left under the level limit, audit B3), staff (staffRoom) } for plan's placement. scale (projectSize): the open
  * capacity in the state for a present line (audit M2 (a): at most 10% of its levels a project), max(NEW_LINE_MIN,
- * NEW_LINE_POP x pop) for a new line. Pure read of the world: expectedProfit (ringMeans, conf of n), pipeline
- * (pipelineShare on live sites and current open capacity), shortage (shortageSignal on the scarcest construction input:
+ * NEW_LINE_POP x pop) for a new line. Pure read of the world: expectedProfit (ringMeans, conf of n), no pipeline
+ * discount (coming is always 0, as in Victoria 3; building under way counts only toward siteLimit), shortage (shortageSignal on the scarcest construction input:
  * test model iron, full tables every build material), hurdle at the cheapest bank's rate.
  */
 export function candidates(ctx, n) {
@@ -823,10 +801,7 @@ export function candidates(ctx, n) {
   const rate = cheapestRate(ctx, n);
   const need = hurdle(rate) + HOOKS.hurdleAdd(world, n);   // the loan rate (+ P5-politics law add, default 0)
   const enclosing = world.nations.landReform?.[n] === 2 && !!world.labour?.plotP0;   // Commercialized Agriculture: enclosure
-  const { cur, bld, nI } = outputNow(ctx);
-  // Whole-market totals per item (Phase 3: the continent is one market for traded goods).
-  const curAll = new Float64Array(nI), bldAll = new Float64Array(nI);
-  for (let s = 0; s < nS; s++) for (let k = 0; k < nI; k++) { curAll[k] += cur[s * nI + k]; bldAll[k] += bld[s * nI + k]; }
+  const nI = nG + listServices(tables).length;   // state x item keys: goods, then services
   // capST = open capacity (K of the returns, scale of a present line); allST = every level, mothballed ones included
   // (a state with mothballed levels of a type has the type: no new line); mothST = mothballed capacity
   const capST = new Float64Array(nS * nT), allST = new Float64Array(nS * nT), mothST = new Float64Array(nS * nT);
@@ -889,18 +864,8 @@ export function candidates(ctx, n) {
       const buys = (inv.buyLast?.[s * nI + itemKey(o.item, nG)] ?? 0), makes = (inv.makeLast?.[s * nI + itemKey(o.item, nG)] ?? 0);
       const imports = buys > makes;
       const staff = staffRoom(ctx, s, r, staffSP, peasants);
-      // Pipeline (mild): expected price falls 1:1 with the share of supply being built.
-      const q1 = outPerUnit(world, tables, s, r, o);
-      let coming = 0;
-      if (q1 > 0) {
-        const k = itemKey(o.item, nG);
-        coming = pipelineShare({
-          ownBuilding: bld[s * nI + k] / q1, ownCapacity: cur[s * nI + k] / q1,
-          mktBuilding: bldAll[k] / q1, mktCapacity: curAll[k] / q1, local: isLocal(tables, o.item), minUnits: pipeMin(row),
-        });
-        const cut = coming * 52 * q1 * itemPrice(world, tables, s, o.item);
-        exp -= cut; ownExp -= cut;
-      }
+      // No pipeline discount, as in Victoria 3 (Raymond, 18 Dec 2026): building under way only counts toward the site limit (plan).
+      const q1 = outPerUnit(world, tables, s, r, o), coming = 0;
       const gapUnits = q1 > 0 ? Math.max(0, buys - makes) / (q1 * 52 / 12) : Infinity;
       // Cost per unit: crews + materials at the 12-month mean price, x 1.1; scarcest input signal. A shortage lengthens
       // the build (T years at the delivery pace), which ties the money up (tiedReturn).
@@ -1088,6 +1053,32 @@ export function staffCap(c, size, promised = 0) {
 }
 
 /**
+ * siteLimit(ctx, n) -> { cp, limit, open }: Victoria 3's cap on queued production constructions (00_ai.txt
+ * CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED; Raymond, 18 Dec 2026). cp = the construction
+ * points a week n's sector can make (open levels x its method's points per level); limit = 1 + 0.05 x cp; open = the
+ * private owners' live production sites (one site is one construction, whatever its levels; state sites, rail legs,
+ * the sector's own sites and method switches are not counted). limit is Infinity in tables without the sector.
+ */
+export function siteLimit(ctx, n) {
+  const { world, tables } = ctx;
+  const k = serviceOf(tables);
+  let open = 0;
+  for (const site of world.sites ?? []) {
+    if (!isLive(site) || site.retool || site.leg >= 0 || site.type === rail.RAIL_TYPE || site.type === CONSTRUCTION) continue;
+    if ((site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS || world.states.nation[site.state] !== n) continue;
+    open += 1;
+  }
+  if (k < 0) return { cp: 0, limit: Infinity, open };
+  let cp = 0;
+  for (const bd of world.buildings) {
+    if (bd.type !== CONSTRUCTION || bd.closed || world.states.nation[bd.state] !== n) continue;
+    const o = recipeOf(tables, bd).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    if (o) cp += o.perCap * openCap(bd);
+  }
+  return { cp, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
+}
+
+/**
  * plan(ctx): stage 7.3, month end. Mothballed levels reopen first (reopen). Then for each nation's owners' pool (dense
  * order): budget = 15% of owners' cash; take candidates above the hurdle and placeable (placeHold: owner rules 1-2 and
  * the investment audit answers: a new line only where the state imports the good, growth only where the state's own
@@ -1095,7 +1086,8 @@ export function staffCap(c, size, promised = 0) {
  * by the free workers less those promised this month); size = sizeOf, capped by the start limit (invest.owed vs 12 months of
  * output + imports); shrinkToCash on the full cost (the pool must hold it all, as in Victoria 3; the cost is committed from
  * the budget); equity = owners' share (banks.OWNERS_SHARE / central.ownersShare) x cost; loan from the cheapest bank with room
- * (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank -> owners pay all; startSite. Reasons 'build' / 'shrink' / 'hold'.
+ * (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank -> owners pay all; startSite. At the site limit (siteLimit) no new site starts:
+ * hold reason 'site_limit'. Reasons 'build' / 'shrink' / 'hold'.
  */
 export function plan(ctx) {
   const { world, tables } = ctx;
@@ -1136,6 +1128,8 @@ export function plan(ctx) {
     const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n));
     let queue = cands.map((c) => ({ c, ret: c.perUnit.ret }));
     if (sw.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
+    const lim = siteLimit(ctx, n);
+    let open = lim.open;
     for (const it of queue) {
       if (it.sw) { fundSwitch(ctx, n, it, { budget, share, roomLeft, conf, unf, set: (v) => { budget = v; } }); continue; }
       const c = it.c;
@@ -1147,6 +1141,8 @@ export function plan(ctx) {
         continue;
       }
       if (why) { block(c, why); continue; }
+      // the site limit, as in Victoria 3 (Raymond, 18 Dec 2026): rail legs are not production constructions
+      if (c.leg === undefined && c.type !== rail.RAIL_TYPE && !(open < lim.limit)) { block(c, 'site_limit'); continue; }
       const mn = minSizeOf(c);
       let size = sizeOf(c);                                     // audit M1, M2, M4, B3; P10 rail lines: no more track than traffic; V3WAY s.5: one level
       if (size < mn) continue;
@@ -1187,12 +1183,13 @@ export function plan(ctx) {
         target: { type: 'building', id: c.type }, where: { state: c.state }, amount: size,
         because: [
           { factor: 'expected_return', value: u.ret }, { factor: 'hurdle', value: u.hurdle },
-          { factor: 'profit_trend', value: u.trend }, { factor: 'coming_share', value: u.coming },
+          { factor: 'profit_trend', value: u.trend }, { factor: 'open_sites', value: open }, { factor: 'site_limit', value: lim.limit },
           { factor: 'build_years', value: u.T ?? 0 }, { factor: 'conf', value: conf },
           ...(pl.staff.prof >= 0 ? [{ factor: 'free_workers', value: pl.staff.free }] : []), ...(pl.newLine ? [{ factor: 'imports', value: pl.buys - pl.makes }] : []),
         ],
         site: i,
       });
+      if (c.leg === undefined && c.type !== rail.RAIL_TYPE) open += 1;
       if (size < planned) {
         ctx.reason({
           kind: 'invest', actor: { type: 'owners', id: n }, act: 'shrink',

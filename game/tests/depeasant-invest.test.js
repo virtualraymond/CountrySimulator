@@ -70,8 +70,11 @@ test('plan: best return first, stops when the pool is empty, and records the unf
     assert.ok(w.invest.unfunded[n] > 0, 'unfunded count recorded');
     assert.ok(w.invest.unfundedCost[n] > 0, 'unfunded cost recorded');
   }
-  // a thin pool funds the best ones and leaves a queue; the funded return order never rises
+  // a thin pool funds the best ones and leaves a queue; the funded return order never rises (a large sector lifts the site
+  // limit, so the pool is what binds here; the limit has its own test, site-limit.test.js)
+  const bigSector = (w) => { for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === n) { b.capacity = 1000; b.built = 1000; } };
   const { w, ctx, reasons } = mk();
+  bigSector(w);
   w.nations.ownersCash[n] = 3000;
   inv.plan(ctx);
   const mine = w.sites.filter((s) => s.owner === n);
@@ -82,6 +85,7 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
   const fat = mk();
+  bigSector(fat.w);
   fat.w.nations.ownersCash[n] = 1e9;
   inv.plan(fat.ctx);
   assert.ok(fat.w.invest.unfunded[n] < w.invest.unfunded[n], 'more money, a shorter queue');

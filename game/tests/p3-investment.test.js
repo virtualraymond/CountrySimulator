@@ -118,7 +118,7 @@ test('candidates: an iron shortage lengthens the build (T) but not the cost (col
   close(c.perUnit.ret, 445.2 / (cost * (1 + 0.086 * T)));
 });
 
-test('candidates: building under way counted half own state, half whole market, less 3% (R4 rule 1, mild)', () => {
+test('candidates: no pipeline discount, as in Victoria 3: building under way leaves the return at today\'s prices (18 Dec 2026)', () => {
   const tables = makeTables();
   const world = world2(tables);
   millMargin(world, tables, 0, M445); millMargin(world, tables, 1, M445);
@@ -126,9 +126,8 @@ test('candidates: building under way counted half own state, half whole market, 
     mat: { iron: 20 }, got: { iron: 5 }, want: { iron: 0 }, gotWeek: { iron: 0 }, weeks: 104, age: 0, stall: 0,
     stuck: 0, cash: 0, loanId: -1, credit: 0, priority: false, done: false, abandoned: false });
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
-  const x = 0.5 * (1 / 10) + 0.5 * (1 / 40) - 0.03;          // 0.0325
-  close(c.perUnit.coming, x);
-  close(c.perUnit.exp, 445.2 - x * 52 * (6 / 13) * world.markets.price[0 * world.dims.nGoods + tables.goods.index.get('cloth')]);       // expected price falls 1:1 with the share added
+  close(c.perUnit.coming, 0);
+  close(c.perUnit.exp, 445.2);
   // "Being built" figure and materials owed.
   inv.updatePipeline(ctxOf(tables, world));
   const cloth = tables.goods.index.get('cloth'), iron = tables.goods.index.get('iron');

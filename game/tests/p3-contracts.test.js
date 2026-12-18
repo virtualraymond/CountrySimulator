@@ -56,7 +56,7 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(inv.shortageSignal(1), 0);
   close(inv.shortageSignal(0.7), 1);   // 18 Dec 2026: short delivery = shelves empty = shortage
   close(inv.tiedReturn(0.2, 1, 0.1, 2), 0.2 / 1.2);
-  close(inv.pipelineShare({ ownBuilding: 2, ownCapacity: 20, mktBuilding: 6, mktCapacity: 100 }), 0.05);
+  assert.equal(inv.pipelineShare, undefined);   // no pipeline discount, as in Victoria 3 (18 Dec 2026)
   assert.equal(inv.buildWeeks(15), 5);    // build time, 17 Dec 2026: three points a week per level
   assert.equal(inv.buildWeeks(25), 8);    // goldmine: 25 crew-weeks -> 8 weeks
   assert.equal(inv.buildWeeks(200), 26);
