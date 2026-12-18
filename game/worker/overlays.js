@@ -10,6 +10,7 @@ import { fxRate } from '../core/trade/tariffs.js';
 import { listServices, openCap } from '../core/state.js';
 import { MODE, MODE_IDS, HELD, CAPACITY } from '../core/trade/legs.js';
 import { recipeOf } from '../core/production.js';
+import { limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { railNet } from '../core/trade/rail.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { PHASE_IDS } from '../core/finance/banks.js';
@@ -187,7 +188,7 @@ const BN = [
  */
 function bottlenecks(env) {
   const { sim } = env, w = sim.world, t = sim.tables, nS = w.dims.nStates, L = w.legs;
-  const held = L?.held, sp = L?.shortPts, N = HELD.N;
+  const held = L?.held, sp = L?.shortPts, N = HELD.N, me = Number.isInteger(env.me) && env.me >= 0 ? env.me : null;
   const bName = (id) => t.buildings?.rows?.[t.buildings.index?.get(id)]?.name ?? id;
   const svc = listServices(t);
   // one level's output of each freight service, per state (a building of the type there, else the type's default method)
@@ -210,6 +211,12 @@ function bottlenecks(env) {
     for (const b of w.buildings) if (b.state === s && b.type === type && !b.closed) idle += Math.max(0, (b.levels ?? 0) - openCap(b));
     return Math.floor(idle + 1e-6);
   };
+  // levels already coming (sites under construction, the government queue): they count against the need, so a Build
+  // click shows at once next week and is not ordered twice
+  const coming = new Map();
+  const add = (s, type, n) => { const k = `${s}:${type}`; coming.set(k, (coming.get(k) ?? 0) + n); };
+  for (const x of w.sites ?? []) if (x && !x.done && !x.abandoned && !x.retool) add(x.state, x.type, x.size || 0);
+  for (const q of w.fiscal?.queue ?? []) add(q.state, q.type, q.size || 0);
   const states = [], list = [];
   for (let s = 0; s < nS; s++) {
     const needs = [];
@@ -224,20 +231,31 @@ function bottlenecks(env) {
         levels = per > 0 ? Math.max(1, Math.ceil(short / per)) : 1;
       }
       const idle = idleOf(s, BN[j].build);
+      const already = coming.get(`${s}:${BN[j].build}`) ?? 0, want = levels;
+      levels = Math.max(0, want - already);
+      // the state's level limit (resources, coast): what an order can really get; the rest is no room
+      const rx = { world: w, tables: t }, lr = limitRoom(rx, s, BN[j].build);
+      const room = lr === Infinity ? Infinity : Math.max(0, Math.floor(lr - queuedLevels(rx, s, BN[j].build) + 1e-9));
+      const blocked = Math.max(0, levels - room);
+      levels = Math.min(levels, room);
       const n = { state: t.states.rows[s].id, name: t.states.rows[s].name ?? t.states.rows[s].id, s, kind: BN[j].kind, word: BN[j].word, build: BN[j].build, buildName: bName(BN[j].build),
-        goods, short, levels, idle };
+        goods, short, levels, want, coming: already, blocked, room: room === Infinity ? null : room, idle, mine: me != null && w.states.nation[s] === me };
       needs.push(n); list.push(n);
     }
     needs.sort((a, b) => b.goods - a.goods);
     const goods = needs.reduce((x, n) => x + n.goods, 0);
     const note = needs.length ? needs.map((n) => `${n.word}: ${Math.round(n.goods)} goods a week turned away`
       + (n.kind !== 'port' && n.short >= 0.5 ? ` (${Math.round(n.short)} ${n.kind === 'haulage' ? 'haulage' : n.kind === 'railfreight' ? 'rail freight' : 'shipping'} a week short)` : '')
-      + ` → build ${n.levels} ${n.buildName} level${n.levels === 1 ? '' : 's'}${n.idle > 0 ? ` (first staff the ${n.idle} idle level${n.idle === 1 ? '' : 's'})` : ''}`).join('\n') : 'no goods turned away';
-    states.push({ v: goods, band: 'none', label: needs[0] ? `+${needs[0].levels} ${needs[0].buildName}` : '', mark: null, note, needs });
+      + (n.levels === 0 ? (n.blocked > 0 ? ` → no room for more ${n.buildName} levels here` : ` → enough ${n.buildName} levels are coming (${n.coming} being built or queued)`) : ` → build ${n.levels} more ${n.buildName} level${n.levels === 1 ? '' : 's'}${n.coming > 0 ? ` (${n.coming} already coming)` : ''}`)
+      + `${n.blocked > 0 ? `; ${n.blocked} more would be needed but ${n.buildName} has no room left in this state (level limit)` : ''}`
+      + `${n.idle > 0 ? ` (first staff the ${n.idle} idle level${n.idle === 1 ? '' : 's'})` : ''}`).join('\n') : 'no goods turned away';
+    states.push({ v: goods, band: 'none', label: needs[0] ? (needs[0].levels > 0 ? `+${needs[0].levels} ${needs[0].buildName}` : needs[0].blocked > 0 ? `${needs[0].buildName}: no room` : `${needs[0].buildName} coming`) : '', mark: null, note, needs });
   }
   const top = Math.max(0, ...states.map((x) => x.v));
   for (const x of states) if (x.v >= 0.5) x.band = x.v >= top / 3 ? 'jl-neg' : 'jl-warn';
   list.sort((a, b) => b.goods - a.goods);
+  // the player's own states are the ones they can build in: list those (all states when no nation is played)
+  const own = me == null ? list : list.filter((n) => n.mine), foreign = list.length - own.length;
   const legs = [];
   if (L?.over) {
     const NM = MODE_IDS.length, rows = t.legs?.rows ?? [];
@@ -250,8 +268,9 @@ function bottlenecks(env) {
   return { id: 'bottlenecks', group: 'market', compare: 'Goods turned away for lack of freight (a week, recent average), and the levels to build',
     legend: [{ band: 'jl-neg', word: 'many goods turned away', icon: 'warning' }, { band: 'jl-warn', word: 'some goods turned away', icon: 'wagon' },
       { band: 'none', word: 'none turned away', icon: '—' }, { band: 'rail', word: 'orange line: river, canal or rail full, the rest goes by road', icon: 'rail' }],
-    states, legs, list: list.slice(0, 12).map(({ s, ...n }) => n), listTotal: list.length,
-    note: list.length ? null : 'No goods turned away for lack of freight.' };
+    states, legs, list: own.slice(0, 12).map(({ s, ...n }) => n), listTotal: own.length, foreign,
+    note: own.length ? (foreign ? `${foreign} more in other nations' states (not listed: you cannot build there).` : null)
+      : list.length ? 'None of your states turns goods away; other nations\' states do.' : 'No goods turned away for lack of freight.' };
 }
 
 function shortages(env) {

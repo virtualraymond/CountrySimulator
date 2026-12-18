@@ -58,7 +58,12 @@ const CSS = `
 .lg-cmp { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .lg-r { display: flex; gap: 6px; align-items: center; }
 .lg-bn { flex-wrap: wrap; gap: 1px 6px; border-top: 1px solid var(--line); padding-top: 3px; }
-.lg-bn > span:last-child { color: var(--gold); }
+.lg-bn > span:nth-child(3) { color: var(--gold); }
+.lg-bb { display: flex; gap: 4px; width: 100%; }
+.lg-build { display: inline-flex; gap: 4px; align-items: center; font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--gold); border-radius: 5px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: inherit; cursor: pointer; }
+.lg-build:hover { background: color-mix(in srgb, var(--gold) 35%, transparent); }
+.lg:has(.lg-bn) { min-width: 300px; }
+.lg-build.built { outline: 2px solid var(--pos); }
 .lg-g { width: 14px; text-align: center; }
 .lg-sw { width: 16px; height: 12px; border-radius: 3px; border: 1px solid #0006; flex: none; }
 .lg-hatch { background: repeating-linear-gradient(45deg, #fff9 0 2px, transparent 2px 5px), var(--px-dear); }
@@ -933,6 +938,7 @@ function openMenu(s, x, y) {
     + (mine && good
       ? `<button type="button" data-m="guarantee">${icon('shield')}Guarantee supply of ${esc(gName)}…</button>`
       : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(mine ? 'pick a good first' : 'your states only')}</button>`)
+    + (mine && reply?.id === 'bottlenecks' ? (reply.states?.[s]?.needs ?? []).filter((n) => n.levels > 0).map((n) => `<button type="button" data-build-direct="${esc(JSON.stringify({ type: n.build, state: sid, size: n.levels }))}" title="${esc(`${n.word}: ${Math.round(n.goods)} goods a week turned away`)}">${icon('crane')}Build ${esc(String(n.levels))} ${esc(n.buildName)} level${n.levels === 1 ? '' : 's'}</button>`).join('') : '')
     + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
       : `<button type="button" disabled>${icon('why')}Why? its turmoil ${lockChip('not yet')}</button>`);
   document.body.append(menuEl);

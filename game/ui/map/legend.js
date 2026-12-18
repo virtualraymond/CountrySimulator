@@ -62,7 +62,9 @@ export function buildListHtml(reply) {
   if (reply?.id !== 'bottlenecks' || !reply.list?.length) return '';
   const rows = reply.list.map((n) => `<div class="lg-r lg-bn" data-state="${esc(n.state)}" title="${esc(`${n.word} in ${n.name}: ${Math.round(n.goods)} goods a week turned away`)}">`
     + `<b>${esc(n.name)}</b><span>${esc(n.word)}, ${esc(String(Math.round(n.goods)))} goods a wk</span>`
-    + `<span>${icon('crane')}<b>+${esc(String(n.levels))} ${esc(n.buildName)}</b>${n.idle > 0 ? ` <small>(${esc(String(n.idle))} idle: staff first)</small>` : ''}</span></div>`).join('');
+    + `<span>${icon('crane')}<b>${n.levels > 0 ? `+${esc(String(n.levels))} ${esc(n.buildName)}` : n.blocked > 0 ? `${esc(n.buildName)}: no room left` : `${esc(n.buildName)}: enough coming`}</b>${n.blocked > 0 && n.levels > 0 ? ` <small>(room for ${esc(String(n.levels))} only; ${esc(String(n.blocked))} more needed)</small>` : ''}${n.coming > 0 ? ` <small>(${esc(String(n.coming))} being built or queued)</small>` : ''}${n.idle > 0 ? ` <small>(${esc(String(n.idle))} idle: staff first)</small>` : ''}</span>`
+    + (n.mine === false || !(n.levels > 0) ? '' : `<span class="lg-bb"><button type="button" class="lg-build" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state, size: n.levels }))}" title="${esc(`Queue ${n.levels} ${n.buildName} level${n.levels === 1 ? '' : 's'} in ${n.name}`)}">${icon('crane')}Build ${esc(String(n.levels))}</button>`
+    + `${n.levels > 1 ? `<button type="button" class="lg-build" data-build-direct="${esc(JSON.stringify({ type: n.build, state: n.state }))}" title="${esc(`Queue one ${n.buildName} level in ${n.name}`)}">+1</button>` : ''}</span>`) + '</div>').join('');
   const more = reply.listTotal > reply.list.length ? `<div class="lg-note">and ${reply.listTotal - reply.list.length} smaller ones</div>` : '';
-  return `<div class="lg-cmp">${icon('crane')}<span>Where to build (most goods turned away first)</span></div>${rows}${more}`;
+  return `<div class="lg-cmp">${icon('crane')}<span>Where to build in your states (most goods turned away first)</span></div>${rows}${more}`;
 }
