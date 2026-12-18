@@ -22,6 +22,9 @@ import { pct, num, ok, MINUS } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { priceCell, flagChip, priceId, spriceId, goodName, stateName, nationName } from '../kit/pricetip.js';
 import { registryModel, knownFn, buildingArt } from './building.js';
+import { siteModel } from './bmodel.js';
+import { filterSites, filtersHtml, injectListCss } from './blist.js';
+import { pmPlates } from '../kit/buildrow.js';
 import { bindingChipHtml } from '../kit/peasants.js';
 import { money } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
@@ -367,8 +370,10 @@ export function statusChips(A, i, bid) {
   return out.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
 
-/** buildingsUi: shut groups of the Buildings tab (kept for the session). Filters are gone (V3 has none here). */
-export const buildingsUi = { open: new Set(), shut: new Set(), sector: 'all', status: 'all', sort: null };   // sort: { key, dir } | null = sector order
+/** buildingsUi: the Buildings tab's filters (the Buildings panel's Group, Sector, Owners, Status rows; V3 has none on this tab, Raymond
+ *  asked for them, 18 Dec 2026), its fold, the sort and the shut groups (kept for the session). */
+export const buildingsUi = { open: new Set(), shut: new Set(), group: 'all', sector: 'all', owner: 'all', status: 'all', filters: true, sort: null };   // sort: { key, dir } | null = sector order
+const B_FILTERS = ['group', 'sector', 'owner', 'status'];   // sort: { key, dir } | null = sector order
 const B_SORTS = [['name', 'Name', (x) => x.t.name], ['levels', 'Levels', (x) => x.it.levels], ['profit', 'Profit', (x) => x.it.profit],
   ['perw', '£ / worker', (x) => (ok(x.it.profit) && ok(x.it.emp) && x.it.emp > 0 ? x.it.profit / x.it.emp : null)], ['staff', 'Staff', (x) => x.it.emp]];
 /** sortPairs(pairs, sort) -> [{t, it}] ordered by the chosen key (dir 1 high to low for numbers, A to Z for names; -1 reverses); missing values last. */
@@ -398,7 +403,7 @@ function bThumb(type, size, label) {
 }
 
 /** siteCard(t, it, ctx) -> one V3-style card: name strip, tile with level badge, profit, method icons, income / expenses, "+", staff bar. */
-function siteCard(t, it, { A, own, under, known }) {
+function siteCard(t, it, { A, own, under, known, site }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
   const badge = under > 0 ? `${lvl}+${num(under, under < 10 && under !== Math.trunc(under) ? 1 : 0)}` : lvl;
   const emp = it.emp, need = it.need, hasStaff = ok(emp) && ok(need) && need > 0;
@@ -406,7 +411,8 @@ function siteCard(t, it, { A, own, under, known }) {
   const perW = ok(it.profit) && ok(emp) && emp > 0 ? it.profit / (emp * 1000) : null;
   const inc = A.bRevenue?.[it.i], exp = ok(A.bWages?.[it.i]) ? (A.bWages[it.i] ?? 0) + (A.bInputs?.[it.i] ?? 0) + (A.bUpkeep?.[it.i] ?? 0) : null;
   const m = t.all?.find((q) => q.id === it.method);
-  const ms = m ? `<span class="bc-m" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 22, label: m.name })}</span>` : '';
+  const ms = site?.pms?.length ? pmPlates(site.pms, { size: 13, count: false })   // V3: one plate per method group
+    : m ? `<span class="bc-m" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 22, label: m.name })}</span>` : '';
   const empTxt = hasStaff ? `${kHeads(emp)} / ${kHeads(need)}` : it.plot ? 'family plots' : '—';
   const off = !own || t.type === 'plots' || !t.domestic;
   const why = !own ? 'foreign state: you cannot build here' : t.type === 'plots' ? 'subsistence farming grows by itself' : `Build one more ${t.name} level in ${it.stateName}`;
@@ -453,16 +459,23 @@ function buildings(store, tables, m) {
   const types = model.sectors.flatMap((s) => s.types);
   let emp = 0, any = false;
   for (const t of types) for (const it of t.items) if (ok(it.emp)) { emp += it.emp; any = true; }
+  // filters: the Buildings panel's rows over this state's buildings (family plots are no building type there: shown only when no filter is set)
+  injectListCss();
+  const all = siteModel(store, tables, m.me, { state: m.s, any: true }), byId = new Map(all.map((x) => [String(x.id), x]));
+  const filtering = B_FILTERS.some((k) => (buildingsUi[k] ?? 'all') !== 'all');
+  const keep = new Set(filterSites(all, { ...buildingsUi, q: '' }).map((x) => String(x.id)));
+  const pass = (it) => !filtering || keep.has(String(it.id));
   const ctx = { A, own: m.own, known };
   // urban strip (town services), then one grid per sector
   const urban = model.sectors.find((s) => s.id === 'town')?.types ?? [];
-  const sort = buildingsUi.sort, pairsOf = (ts) => ts.flatMap((t) => t.items.map((it) => ({ t, it, under: take(t.type) })));
+  const sort = buildingsUi.sort, pairsOf = (ts) => ts.flatMap((t) => t.items.filter(pass).map((it) => ({ t, it, under: take(t.type) })));
   const urbanHtml = urban.length ? sect('urban', 'building', 'Urban buildings', sortPairs(pairsOf(urban), sort).map((x) => urbanRow(x.t, x.it, { under: x.under })).join(''), `<small>${urban.reduce((a, t) => a + t.n, 0)}</small>`) : '';
-  const card = (x) => siteCard(x.t, x.it, { ...ctx, under: x.under });
+  const card = (x) => siteCard(x.t, x.it, { ...ctx, under: x.under, site: byId.get(String(x.it.id)) });
   const groups = sort?.key ? sortPairs(BG_ORDER.flatMap(([id]) => pairsOf(model.sectors.find((x) => x.id === id)?.types ?? [])), sort).map(card).join('')
     : BG_ORDER.map(([id, name]) => {
       const s = model.sectors.find((x) => x.id === id);
-      return s ? `<div class="bg-cap">${esc(name)}</div>` + pairsOf(s.types).map(card).join('') : '';
+      const ps = s ? pairsOf(s.types) : [];
+      return ps.length ? `<div class="bg-cap">${esc(name)}</div>` + ps.map(card).join('') : '';
     }).join('');
   // buildings not yet open here: their first levels under way or queued (no building record until a level is finished)
   const have = new Set(types.map((t) => t.type)), fresh = new Map();
@@ -477,13 +490,16 @@ function buildings(store, tables, m) {
   const rows = tables?.buildings?.rows ?? [];
   const buildable = rows.filter((r) => r.id !== 'plots' && !r.public && !/^Public/.test(r.group ?? '')).length;
   const addCard = m.own ? `<div class="bc bc-add">${plannerBtn('bc-addb', `<span class="plus">+</span><b>${esc(num(buildable))}</b><small>building types</small>`, `Open the planner for ${m.name}: ${buildable} building types can be built here`, { state: m.sid, plan: true }, false)}</div>` : '';
-  const grid = groups || freshHtml || addCard ? `${groups ? sortStrip(sort) : ''}<div class="bgrid">${groups}${freshHtml}${addCard}</div>` : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
+  const filt = all.length ? filtersHtml(all, buildingsUi) : '';
+  const none = filtering && !groups ? `<p class="bl-empty">${icon('info', { size: 14 })}No building here matches. Clear a filter.</p>` : '';
+  const grid = groups || freshHtml || addCard || filtering ? `${filt}${groups ? sortStrip(sort) : ''}${none}<div class="bgrid">${groups}${freshHtml}${addCard}</div>` : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
   // footer: V3's bottom strip
-  const jl = A.jobless?.[m.s], sh = any ? joblessShare(jl, emp) : undefined;
+  const jl = A.jobless?.[m.s], sh = any ? joblessShare(jl, emp) : undefined, inf = infraUse(store, tables, m.s);
   const fcell = (ic, label, html) => `<span class="bf-c" title="${esc(label)}">${icon(ic, { size: 16 })}<small>${esc(label)}</small>${html}</span>`;
   const foot = `<div class="bfoot">`
     + fcell('worker', 'Jobseekers', ok(jl) ? `<span class="num ex" data-explain="jobless:${esc(m.sid)}" tabindex="0">${esc(kHeads(jl))}</span>` : notYet())
     + fcell('plot', 'Peasants', value(A.onPlot?.[m.s], 'heads', { icon: null, explain: `plots:${m.sid}` }))
+    + fcell('rail', 'Infrastructure', inf ? `<span class="num" title="Transport works here (${esc(num(inf.n))} buildings, ${esc(num(inf.levels, 1))} levels): share of their capacity in use">${esc(pct(inf.used))}</span>` : `<span class="na" title="No railway, port or wagon yard built here">—</span>`)
     + fcell('hard-hat', 'Unemployed', sh !== undefined ? `<span class="num ex" data-explain="jobless:${esc(m.sid)}" tabindex="0">${esc(pct(sh))}</span>` : notYet())
     + (binding && m.own ? bindingChipHtml(binding) : '') + `</div>`;
   return urbanHtml + grid + foot;
@@ -805,6 +821,9 @@ function onClick(e) {
   if (tt) { const k = tt.dataset.toggleType, o = buildingsUi.open; if (o.has(k)) o.delete(k); else o.add(k); drawBody(); return; }
   const ts = e.target.closest('[data-toggle-sect]');
   if (ts) { const k = ts.dataset.toggleSect, set = shutSects; if (set.has(k)) set.delete(k); else set.add(k); drawBody(); return; }
+  const bf = e.target.closest('[data-bl-f]');
+  if (bf && B_FILTERS.includes(bf.dataset.blF)) { buildingsUi[bf.dataset.blF] = bf.dataset.v; drawBody(); return; }
+  if (e.target.closest('[data-bl-fold]')) { buildingsUi.filters = buildingsUi.filters === false; drawBody(); return; }
   const bs = e.target.closest('[data-bsort]');
   if (bs) { const k = bs.dataset.bsort, c = buildingsUi.sort; buildingsUi.sort = c?.key !== k ? { key: k, dir: 1 } : c.dir === 1 ? { key: k, dir: -1 } : null; drawBody(); return; }
   const cl = e.target.closest('[data-claim]');
@@ -837,13 +856,15 @@ function onClick(e) {
 }
 
 export function captureVisit() {
-  return { tab, good, s, bOpen: [...buildingsUi.open], bShut: [...buildingsUi.shut], sort: buildingsUi.sort, shut: [...shutSects] };
+  return { tab, good, s, bOpen: [...buildingsUi.open], bShut: [...buildingsUi.shut], sort: buildingsUi.sort, bf: Object.fromEntries(B_FILTERS.map((k) => [k, buildingsUi[k]])), bFold: buildingsUi.filters, shut: [...shutSects] };
 }
 export function restoreVisit(v) {
   if (!v) return;
   tab = lastTab = v.tab ?? tab; good = v.good ?? good;
   buildingsUi.open = new Set(v.bOpen ?? []); buildingsUi.shut = new Set(v.bShut ?? []);
   buildingsUi.sort = v.sort ?? null;
+  for (const k of B_FILTERS) buildingsUi[k] = v.bf?.[k] ?? 'all';
+  buildingsUi.filters = v.bFold ?? true;
   shutSects.clear(); for (const k of v.shut ?? []) shutSects.add(k);
   if (el && ctxR?.store?.snap) drawTab();
 }

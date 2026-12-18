@@ -191,6 +191,15 @@ test('T3: state view: opens on the last tab used; default state = capital; every
   const bs = store.lists.buildings.filter((b) => b.state === ownS);
   const bt = stateV.tabHtml('buildings', store, tables, m);
   for (const b of bs) assert.ok(bt.includes(`data-explain="bprofit:${b.id}"`), `profit tooltip ${b.id}`);
+  // filters (Raymond, 18 Dec 2026): a Sector filter keeps only that sector's cards; clearing it brings every card back
+  assert.match(bt, /data-bl-f="sector"/, 'the Filters block is on the tab');
+  const cards = (h) => [...h.matchAll(/class="bc-card" data-open-building="([^"]+)"/g)].map((x) => x[1]);
+  const sec = building.registryModel(store, tables, store.me, { state: ownS }).sectors.find((x) => x.id !== 'town' && x.types.some((t) => t.type !== 'plots'));
+  stateV.buildingsUi.sector = sec.id;
+  const only = cards(stateV.tabHtml('buildings', store, tables, m)), want = sec.types.filter((t) => t.type !== 'plots').flatMap((t) => t.items.map((it) => String(it.id)));
+  stateV.buildingsUi.sector = 'all';
+  assert.ok(only.length > 0 && only.every((id) => want.includes(id)), `only ${sec.id} cards: ${only}`);
+  assert.deepEqual(cards(stateV.tabHtml('buildings', store, tables, m)), cards(bt), 'clearing the filter restores every card');
 });
 
 // ---------------------------------------------------------------- T4 building page

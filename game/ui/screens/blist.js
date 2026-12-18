@@ -259,6 +259,7 @@ const CSS = `
 .bl-fb:hover { filter: brightness(1.2) } .bl-fb.on { border-color: var(--gold-hi); background: linear-gradient(180deg, #5a4a22, #33290f); box-shadow: 0 0 0 1px var(--gold-lo) }
 .rg .bl-frows { display: flex; flex-wrap: wrap; gap: 4px 22px } .rg .bl-fl { flex: none } .rg .bl-fb { flex: 0 0 36px }
 `;
+export function injectListCss() { injectCss(); }   // the State › Buildings tab reuses the Filters block
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-blist')) return;
   const st = document.createElement('style'); st.id = 'css-blist'; st.textContent = CSS; document.head.append(st);
