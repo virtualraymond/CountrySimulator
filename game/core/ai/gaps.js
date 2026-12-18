@@ -22,9 +22,10 @@ import { mintingWeek } from '../fiscal/index.js';
 import { labourParams } from '../labour/params.js';
 import { joblessOf } from '../labour/market.js';
 import { freePeasants } from '../labour/plots.js';
-import { HELD, CAPACITY } from '../trade/legs.js';
+import { HELD, CAPACITY, ports, portCapacity } from '../trade/legs.js';
 import { recipeOf } from '../production.js';
 import { listServices } from '../state.js';
+import { atS } from '../services.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 import * as rail from '../trade/rail.js';
 import * as levies from '../fiscal/levies.js';
@@ -189,45 +190,64 @@ export function worksConstruction(ctx, n) {
   return false;
 }
 
+/** V3 MONEY_SPENDING_INFRASTRUCTURE_CRITICAL_THRESHOLD / _DESIRED_THRESHOLD: carriers' capacity ÷ what is asked of them. */
+export const FREIGHT = Object.freeze({ CRITICAL: 0.8, DESIRED: 1.2 });
+
 /**
- * worksFreight(ctx, n) -> true when at least one freight carrier was ordered (Raymond, 17 Dec 2026: the AI builds ports,
- * wagon yards and railways where freight is short, as worksConstruction does for the construction sector). Per own state,
- * from the freight averages traders keep (world.legs.held: goods turned away a week; world.legs.shortPts: freight points
- * wanted but not sold): haulage short -> wagon yard, levels = points short / one level's output; shipping short or a full
- * port -> port, levels = the larger of points short / one level's output and orders over capacity / 40 a level; rail
- * freight short -> one railway track level on the state's best leg. At least one good a week must be turned away, none of
- * the type queued or being built in the state, at most FREIGHT_STEP (3) levels an order (the first levels open sooner),
- * sized to the room left under the level limit. One order a run, the most goods turned away first, and none while the
- * nation's queue is half full (the works desk keeps room).
+ * freightNeeds(ctx, n) -> [{ s, type, ratio, size }] for nation n's states: each carrier type's capacity a week against what
+ * is asked of it there, as Victoria 3 compares infrastructure made with infrastructure used. Wagon yard: haulage its levels
+ * can make ÷ haulage wanted. Port: the lower of goods its levels can handle ÷ goods sent to it (handled + turned away) and
+ * shipping made ÷ shipping wanted. Railway: rail freight made ÷ wanted. Listed only below DESIRED; size = levels that bring
+ * the ratio to DESIRED.
+ */
+export function freightNeeds(ctx, n) {
+  const { world, tables } = ctx, L = world.legs, nS = world.dims.nStates, svc = listServices(tables), nK = svc.length;
+  const k = (id) => svc.findIndex((r) => r.id === id);
+  const kH = k('haulage'), kS = k('shipping'), kR = k('railfreight');
+  const perLevel = (type, kk) => recipeOf(tables, { type }).outputs.find((x) => x.item.kind === 'service' && x.item.idx === kk)?.perCap ?? 0;
+  const made = new Float64Array(nS * nK);
+  for (const bd of world.buildings) {
+    if (bd.closed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
+    for (const o of recipeOf(tables, bd).outputs) {
+      if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0));
+    }
+  }
+  const P = ports(world, tables), sv = world.services, D = FREIGHT.DESIRED, out = [];
+  const levelsFor = (m, u, per) => (per > 0 ? Math.ceil((D * u - m) / per) : 1);
+  for (let s = 0; s < nS; s++) {
+    if (world.states.nation[s] !== n) continue;
+    const want = (kk) => (kk >= 0 ? sv.demand[atS(world, s, kk)] ?? 0 : 0), have = (kk) => (kk >= 0 ? made[s * nK + kk] : 0);
+    const uH = want(kH);
+    if (uH > 0 && have(kH) < D * uH) out.push({ s, type: 'wagonyard', ratio: have(kH) / uH, size: levelsFor(have(kH), uH, perLevel('wagonyard', kH)) });
+    const uP = (L.portUsed?.[s] ?? 0) + (L.held?.[s * HELD.N + HELD.port] ?? 0), mP = portCapacity(P.levels[s]), uS = want(kS);
+    const rP = uP > 0 ? mP / uP : Infinity, rS = uS > 0 ? have(kS) / uS : Infinity;
+    if (Math.min(rP, rS) < D) {
+      const size = Math.max(rP < D ? levelsFor(mP, uP, CAPACITY.portPerLevel) : 0, rS < D ? levelsFor(have(kS), uS, perLevel('port', kS)) : 0);
+      out.push({ s, type: 'port', ratio: Math.min(rP, rS), size });
+    }
+    const uR = want(kR);
+    if (uR > 0 && have(kR) < D * uR) out.push({ s, type: rail.RAIL_TYPE, ratio: have(kR) / uR, size: 1 });
+  }
+  return out;
+}
+
+/**
+ * worksFreight(ctx, n) -> true when a freight carrier (port, wagon yard, railway track) was ordered. Victoria 3's rule for
+ * infrastructure (Raymond, 17 Dec 2026: the AI builds carriers where freight is short): a carrier is wanted where its capacity
+ * is under DESIRED x what is asked of it (freightNeeds), and is a priority order, ahead of the nation's other government
+ * projects, under CRITICAL. Worst ratio first; at most FREIGHT_STEP (3) levels an order, sized to the room left under the
+ * level limit; none of the type queued or being built in the state; one order a run (the desk runs every 4 weeks), none
+ * while the nation's queue is half full, and govRoom.
  */
 export function worksFreight(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal, L = world.legs;
-  if (!F || !L?.held || !L?.shortPts || world.week < 1) return false;
+  if (!F || !L?.held || world.week < 1) return false;
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
-  const H = HELD, N = H.N, svc = listServices(tables);
-  const perLevel = (type, id) => {
-    const k = svc.findIndex((r) => r.id === id);
-    const o = k < 0 ? null : recipeOf(tables, { type }).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    return o?.perCap ?? 0;
-  };
   const busy = (s, type) => (F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === type)
     || (world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === type);
   if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.MAX_QUEUE / 2) return false;   // leave the queue room
   if (!govRoom(ctx, n)) return false;   // V3's cap on government constructions (SECTOR.GOV_*)
-  const wants = [];
-  for (let s = 0; s < world.dims.nStates; s++) {
-    if (world.states.nation[s] !== n) continue;
-    const held = (j) => L.held[s * N + j], pts = (j) => L.shortPts[s * 3 + j];
-    if (held(H.haulage) >= 1) { const p = perLevel('wagonyard', 'haulage'); wants.push({ s, type: 'wagonyard', size: p > 0 ? Math.ceil(pts(H.haulage) / p) : 1, why: held(H.haulage) }); }
-    if (held(H.shipping) >= 1 || held(H.port) >= 1) {
-      const p = perLevel('port', 'shipping');
-      const size = Math.max(p > 0 ? Math.ceil(pts(H.shipping) / p) : 0, Math.ceil(held(H.port) / CAPACITY.portPerLevel), 1);
-      wants.push({ s, type: 'port', size, why: held(H.shipping) + held(H.port) });
-    }
-    if (held(H.railfreight) >= 1) wants.push({ s, type: rail.RAIL_TYPE, size: 1, why: held(H.railfreight) });
-  }
-  // one order a run (the desk runs every 4 weeks): the most goods turned away first
-  wants.sort((a, b) => b.why - a.why || a.s - b.s);
+  const wants = freightNeeds(ctx, n).sort((a, b) => a.ratio - b.ratio || a.s - b.s);
   for (const w of wants) {
     const s = w.s;
     if (busy(s, w.type)) continue;
@@ -237,10 +257,11 @@ export function worksFreight(ctx, n) {
       size = Math.min(size, Math.floor(room + 1e-9));
       if (!(size >= 1)) continue;
     }
-    const args = { state: tables.states.rows[s].id, type: w.type, size, freight: true };
+    const priority = w.ratio < FREIGHT.CRITICAL;
+    const args = { state: tables.states.rows[s].id, type: w.type, size, freight: true, priority };
     if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
     aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: w.type, state: args.state }, amount: size,
-      because: [{ factor: 'freight_turned_away', value: w.why }] });
+      because: [{ factor: 'freight_capacity_ratio', value: w.ratio }, { factor: 'priority', value: priority ? 1 : 0 }] });
     return true;
   }
   return false;

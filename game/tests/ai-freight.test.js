@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { queuedCheck } from '../core/finance/investment.js';
+import { freightNeeds, FREIGHT } from '../core/ai/gaps.js';
 
 const G = (p) => new URL(`../${p}`, import.meta.url);
 
@@ -15,6 +16,21 @@ test('AI nations start port sites where full ports turn goods away; freight item
   const ports = sim.world.sites.filter((x) => x.type === 'port' && !x.abandoned);
   assert.ok(ports.length > 0, 'at least one port site started by week 26');
   assert.ok(ports.every((x) => x.size <= 3), 'ordered in steps of at most 3 levels');
+  // Victoria 3's infrastructure thresholds: a carrier under CRITICAL x what is asked of it is a priority order
+  assert.ok(ports.some((x) => x.priority), 'a port under 0.8 x what is sent to it is built first');
   const ctx = { world: sim.world, tables, reason: () => {} };
   assert.deepEqual(queuedCheck(ctx, 0, { state: 0, type: 'port', size: 2, freight: 1 }), { size: 2 });
+});
+
+test('freightNeeds lists a carrier only under 1.2 x what is asked of it, sized to reach 1.2', async () => {
+  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
+  const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+  for (let w = 0; w < 8; w++) runWeek(sim);
+  const ctx = { world: sim.world, tables, reason: () => {} };
+  const nN = tables.nations.rows.length;
+  let all = [];
+  for (let n = 0; n < nN; n++) all = all.concat(freightNeeds(ctx, n));
+  assert.ok(all.length > 0, 'some carrier is short somewhere by week 8');
+  assert.ok(all.every((x) => x.ratio < FREIGHT.DESIRED && x.size >= 1), 'only types under DESIRED, at least one level');
+  assert.ok(all.some((x) => x.type === 'port' && x.ratio < FREIGHT.CRITICAL), 'a full port is critical');
 });
