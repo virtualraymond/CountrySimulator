@@ -15,7 +15,7 @@ import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
 } from './params.js';
-import { absorb, plotWorkers, landOf, sumPlots, capPlots, homestead, settle, moveFamilies, freePeasants } from './plots.js';
+import { absorb, toPlot, plotWorkers, landOf, sumPlots, capPlots, homestead, settle, moveFamilies, freePeasants } from './plots.js';
 import { landReformOf, trackLandReform } from './landReform.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
@@ -650,7 +650,7 @@ export function separate(ctx) {
       const g = s * nP + q;
       const x = Math.min(P10.POACH_MAX * E[l], room[s], wq[g]);
       if (!(x > 0)) continue;
-      E[l] -= x; H.onPlot[g] += x; wq[g] -= x; room[s] -= x; L.plotIn[s] += x; L.plotQuit[s] += x; bd.quitMonth += x;
+      E[l] -= x; toPlot(ctx, s, q, x); wq[g] -= x; room[s] -= x; L.plotIn[s] += x; L.plotQuit[s] += x; bd.quitMonth += x;
     }
   }
 }

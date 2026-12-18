@@ -51,8 +51,12 @@ test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worke
   const g = tables.goods.index.get('grain'), plot = world.buildings.findIndex((b) => b.plot && b.state === s);
   // 18 Dec 2026: the plot wage is set in the households stage, before this week's clearing moves prices, so the cottage
   // cash is read before the week (prices jump in week 0 once clearing runs on shelves and pe)
+  // nobody reaches the plot this week (rural off): arrivals become peasants at once (18 Dec 2026) and would share the
+  // cottage cap, so the cottage cash read before the week holds only while the free peasant count stands still
   const cash0 = cottageOf(world, tables, s).cash;
+  world.households.rural[s] = 0;
   runWeek(sim);
+  world.households.rural[s] = 1;
   const bd = world.buildings[plot], L = world.labour, dues = landReformOf(world, tables, s).dues;
   near(dues, 0.25);
   const P = bd.capacity, made = bd.acct.made;

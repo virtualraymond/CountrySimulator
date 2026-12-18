@@ -1,6 +1,7 @@
 // Family plots absorb the jobless (specs/P10-employment.md s.8, owner decisions Q1 and Q5 of 16 Dec 2026).
 // A rural state has plot land P0 (su). The state's plot building is worked by the Cottagers not on their own levels
-// plus the wage workers on the plot (households.onPlot, su per group; they stay in their profession). Plot work counts
+// (wage workers who reach the plot become Cottagers at once, toPlot; households.onPlot only in the test model and old
+// saves, su per group). Plot work counts
 // as work (owner Q1): plot workers are not jobless. Output has diminishing returns above P0:
 // made = y x (P <= P0 ? P : P0 x sqrt(P / P0)); each worker's share of it is onPlot_g / P (Cottagers: their free workers).
 // Moves: the jobless reach a plot at PLOT_RATE of the excess over the search friction a week (stage 2f, after hiring);
@@ -195,6 +196,19 @@ export function plotWorkers(world, tables, s, coOwn) {
 export const effLand = (P, P0) => (P <= P0 ? P : P0 > 0 ? P0 * Math.sqrt(P / P0) : 0);
 
 /**
+ * toPlot(ctx, s, q, x) -> workers moved: x workers of profession q start working the state's family plot. Whoever works
+ * a subsistence plot is a Peasant (V3: a pop's type is the job it holds; Raymond 18 Dec 2026), so they become Cottagers
+ * with their families at once. The test model (no start mix, scenarios set onPlot) keeps them on onPlot in their profession.
+ */
+export function toPlot(ctx, s, q, x) {
+  const { world, tables } = ctx;
+  const LP = labourParams(tables), H = world.households;
+  if (!(x > 0)) return 0;
+  if (LP.co < 0 || LP.test || q === LP.co) { H.onPlot[s * LP.nP + q] += x; return x; }
+  return moveFamilies(ctx, s, q, LP.co, Math.min(x, workers(world, LP, s, q)));
+}
+
+/**
  * absorb(ctx, J): stage 2f (s.8.2), rural states after hiring, crews and servants. J = F64 G of jobless su left.
  * move_q = PLOT_RATE x max(0, J_q - PLOT_FRICTION x W_q), scaled down to the room under PLOT_CAP x P0.
  */
@@ -216,8 +230,8 @@ export function absorb(ctx, J, coOwnS) {
     const k = P + tot > cap ? Math.max(0, cap - P) / tot : 1;
     for (let q = 0; q < nP; q++) {
       if (!(mv[q] > 0)) continue;
-      const m = mv[q] * k;
-      H.onPlot[o + q] += m; J[o + q] -= m; L.plotIn[s] += m;
+      const m = toPlot(ctx, s, q, mv[q] * k);
+      J[o + q] -= m; L.plotIn[s] += m;
     }
     if (k < 1 && !L.plotFull[s]) {
       L.plotFull[s] = 1;
@@ -267,10 +281,10 @@ export function homestead(ctx) {
 }
 
 /**
- * settle(ctx): month end (Raymond 17 Dec, collapse item 7): wage workers parked on the family plot become Peasants
- * (Cottagers) with their families, PLOT_SETTLE of them a month (~13 weeks on the plot). The plot's workers P do not
- * change (onPlot falls, free Cottagers rise by the same), so this only needs room the plot already gave them: the
- * jobless reach the plot only while it is under PLOT_CAP x P0 (absorb), the state's arable land. Returns workers moved.
+ * settle(ctx): month end: wage workers still parked on the family plot (saves from before 18 Dec 2026; toPlot makes
+ * them Peasants on arrival now) become Peasants (Cottagers) with their families, all at once (Raymond 18 Dec 2026: who
+ * works a subsistence plot is a Peasant). The plot's workers P do not change (onPlot falls, free Cottagers rise by the
+ * same). Returns workers moved.
  */
 export function settle(ctx) {
   const { world, tables } = ctx;
@@ -281,7 +295,7 @@ export function settle(ctx) {
     for (let p = 0; p < nP; p++) {
       const g = s * nP + p;
       if (p === LP.co || !(H.onPlot[g] > 1e-9)) continue;
-      const x = Math.min(H.onPlot[g], P10.PLOT_SETTLE * H.onPlot[g], workers(world, LP, s, p));
+      const x = Math.min(H.onPlot[g], workers(world, LP, s, p));
       const m = moveFamilies(ctx, s, p, LP.co, x);
       if (m > 0) { H.onPlot[g] = Math.max(0, H.onPlot[g] - m); moved += m; }
     }
