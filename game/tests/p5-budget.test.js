@@ -210,6 +210,7 @@ test('save -> load -> 52 weeks: same hash as the unbroken run (fiscal on, works 
   const a = fresh('7');
   const F = a.world.fiscal;
   F.uOverride[S('t5_a0')] = 0.10;
+  a.world.ai.override.nations = [1];   // t5_a is the player's: AI nations run no works programme (18 Dec 2026)
   a.inbox.push({ kind: 'set_works', nation: 't5_a', args: { on: true, level: 1 }, seq: 0 },
     { kind: 'issue_bond', nation: 't5_a', args: { face: 5000, kind: '20y' }, seq: 1 });
   for (let k = 0; k < 12; k++) runWeek(a);

@@ -34,8 +34,9 @@ export const TERRAIN = Object.freeze({
   Highlands: [2.5, 3.0], MountainPass: [2.5, 3.5], MountainNoPass: [4.0, null],
 });
 
-/** Capacity in goods units a week (world.md s.1; goods.md s.2.7). Road unlimited. Rail and port per level. */
-export const CAPACITY = Object.freeze({ river: 400, canal: 600, railPerLevel: 1000, portPerLevel: 400 });
+/** Capacity in goods units a week (world.md s.1; goods.md s.2.7). Road unlimited. Rail per level. A port has no goods cap:
+ *  its limit is the shipping it makes, priced (portCapacity). */
+export const CAPACITY = Object.freeze({ river: 400, canal: 600, railPerLevel: 1000 });
 
 /** Transit weeks (markets s.3.5): legs per week by mode; sea = sail weeks (steam halves). */
 export const LEGS_PER_WEEK = Object.freeze({ road: 1, river: 2, canal: 2, rail: 4 });
@@ -192,10 +193,12 @@ export function foldHeld(world, tables) {
 /** Service ids of HELD slots 0-2. */
 export const HELD_IDS = Object.freeze(['haulage', 'railfreight', 'shipping']);
 
-/** Building type that makes shipping and sets coast capacity (400 goods a week per level). */
+/** Building type that makes shipping; a coast leg exists only where it stands. */
 export const PORT_TYPE = 'port';
-/** Weekly coast (port handling) capacity per port level. */
-export const portCapacity = (levels) => CAPACITY.portPerLevel * levels;
+/** Weekly coast capacity: unlimited where a port stands, none elsewhere. As in Victoria 3, where shipping a unit of goods
+ *  costs merchant marine (GOODS_DEFAULT_MERCHANT_MARINE_COST_MULTIPLIER) and a port has no other goods limit, a port's
+ *  limit is the shipping it makes: goods wait when shipping is short, and its price tells owners to build (18 Dec 2026). */
+export const portCapacity = (levels) => (levels > 0 ? Infinity : 0);
 /** freeFreight(world) -> true while the debug switch world.trade.freeFreight is on (command debug_free_freight,
  *  Freight screen): routes pay no freight and every port, river, canal and rail leg that exists has no capacity limit.
  *  Paths, modes and transit times are unchanged. A price-system test only (Raymond, 17 Dec 2026). */
@@ -428,7 +431,7 @@ const portCache = new WeakMap();
  * legCapacity(world, tables, l, mode) -> goods units a week.
  * Land modes (l = leg index): road Infinity; river 40 if navigable; canal 60 if world.legs.canal[l]; rail
  * 100 x railLevels[l] (0 where rail is not allowed); closed leg 0 for every mode.
- * COAST: l = the PORT STATE index -> 40 x its port levels. SEA: Infinity (the coast leg binds).
+ * COAST: l = the PORT STATE index -> unlimited where a port stands, else 0 (portCapacity). SEA: Infinity.
  */
 export function legCapacity(world, tables, l, mode) {
   const cap = capacityOf(world, tables, l, mode);

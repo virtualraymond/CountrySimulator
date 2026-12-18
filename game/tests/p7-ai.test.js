@@ -213,29 +213,17 @@ test('M07 gold drain: the AI answers B only when the bond passes its debt guard 
   assert.equal(goldCard(ctx, n, d, card, pick), rateOpen ? 'A' : 'C');
 });
 
-test('Phase 10 works switch: a stop on a frozen band holds the programme off while short; back in band it restarts after the lag', () => {
+test('AI nations run no works programme (Victoria 3): worksSwitch turns a running one off and never on', () => {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, fiscal: true });
   const w = sim.world, n = 0;
   if (!w.fiscal) return;
   const sent = [];
   const ctx = { world: w, tables: T5, handlers: COMMAND_HANDLERS, scratch: {}, reason() {}, alert() {}, issue: (c) => sent.push(c) };
   const d = dialsOf(w, T5, n);
-  w.ai.override.q = { [n]: { jobless: 0.10 } };
-  w.nations.revenueYear[n] = 1000; w.nations.serviceYear[n] = 0;
-  const step = (band, k = 1) => { for (let i = 0; i < k; i++) { w.ai.band[n] = band; treasury.worksSwitch(ctx, n, d); } };
-  const works = () => sent.filter((c) => c.kind === 'set_works').map((c) => c.args.on);
-  step(BAND.SHORT, d.lag);
-  assert.deepEqual(works(), [true]);                        // on after the lag, short is allowed
+  w.ai.override.q = { [n]: { jobless: 0.20 } };
+  for (let i = 0; i < 3 * d.lag; i++) treasury.worksSwitch(ctx, n, d);
+  assert.deepEqual(sent.filter((c) => c.kind === 'set_works'), []);   // high jobless: never on
   w.fiscal.works[n] = 1;
-  step(BAND.FREEZE);
-  assert.deepEqual(works(), [true, false]);                 // frozen: off at once, held
-  assert.equal(w.ai.worksHold[n], 1);
-  w.fiscal.works[n] = 0;
-  step(BAND.SHORT, 3 * d.lag);
-  assert.deepEqual(works(), [true, false]);                 // still short: no restart
-  step(BAND.IN, d.lag - 1);
-  assert.equal(w.ai.worksHold[n], 0);                       // back in band: the hold lifts
-  assert.deepEqual(works(), [true, false]);
-  step(BAND.IN);
-  assert.deepEqual(works(), [true, false, true]);           // restart after the lag
+  treasury.worksSwitch(ctx, n, d);
+  assert.deepEqual(sent.filter((c) => c.kind === 'set_works').map((c) => c.args.on), [false]);
 });

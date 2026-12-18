@@ -122,6 +122,9 @@ export function run(ctx, n, d, { works = true, lend = true, tariff = 'campaign' 
  */
 export function worksSwitch(ctx, n, d) {
   const { world } = ctx, ai = world.ai, F = world.fiscal;
+  // AI nations run no works programme, as in Victoria 3 (18 Dec 2026): sites hire nobody, so it made no jobs; jobs come
+  // from the subsidised construction sector. A programme on is switched off; its sites finish. The player's auto-budget keeps it.
+  if (ai.isAI?.[n]) { if (F.works[n] && !F.forced[n]) issue(ctx, n, 'set_works', { on: false }); return; }
   const j = joblessOf(world, n);
   if (j === null) return;
   const on = ai.worksOn[n] === 1;

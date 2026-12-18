@@ -22,7 +22,7 @@ import { mintingWeek } from '../fiscal/index.js';
 import { labourParams } from '../labour/params.js';
 import { joblessOf } from '../labour/market.js';
 import { freePeasants } from '../labour/plots.js';
-import { HELD, CAPACITY, ports, portCapacity } from '../trade/legs.js';
+import { HELD, ports, portCapacity } from '../trade/legs.js';
 import { recipeOf } from '../production.js';
 import { listServices } from '../state.js';
 import { atS } from '../services.js';
@@ -196,8 +196,8 @@ export const FREIGHT = Object.freeze({ CRITICAL: 0.8, DESIRED: 1.2 });
 /**
  * freightNeeds(ctx, n) -> [{ s, type, ratio, size }] for nation n's states: each carrier type's capacity a week against what
  * is asked of it there, as Victoria 3 compares infrastructure made with infrastructure used. Wagon yard: haulage its levels
- * can make ÷ haulage wanted. Port: the lower of goods its levels can handle ÷ goods sent to it (handled + turned away) and
- * shipping made ÷ shipping wanted. Railway: rail freight made ÷ wanted. Listed only below DESIRED; size = levels that bring
+ * can make ÷ haulage wanted. Port: shipping made ÷ shipping wanted (its only limit, legs.portCapacity), or 0 where goods
+ * are sent and no port stands. Railway: rail freight made ÷ wanted. Listed only below DESIRED; size = levels that bring
  * the ratio to DESIRED.
  */
 export function freightNeeds(ctx, n) {
@@ -212,7 +212,7 @@ export function freightNeeds(ctx, n) {
       if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0));
     }
   }
-  const P = ports(world, tables), sv = world.services, D = FREIGHT.DESIRED, out = [];
+  const P = ports(world, tables), sv = world.services, D = FREIGHT.DESIRED, out = [];   // a port's goods limit is its shipping (portCapacity)
   const levelsFor = (m, u, per) => (per > 0 ? Math.ceil((D * u - m) / per) : 1);
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
@@ -220,9 +220,9 @@ export function freightNeeds(ctx, n) {
     const uH = want(kH);
     if (uH > 0 && have(kH) < D * uH) out.push({ s, type: 'wagonyard', ratio: have(kH) / uH, size: levelsFor(have(kH), uH, perLevel('wagonyard', kH)) });
     const uP = (L.portUsed?.[s] ?? 0) + (L.held?.[s * HELD.N + HELD.port] ?? 0), mP = portCapacity(P.levels[s]), uS = want(kS);
-    const rP = uP > 0 ? mP / uP : Infinity, rS = uS > 0 ? have(kS) / uS : Infinity;
+    const rP = uP > 0 && !(mP > 0) ? 0 : Infinity, rS = uS > 0 ? have(kS) / uS : Infinity;   // rP 0: goods sent where no port stands
     if (Math.min(rP, rS) < D) {
-      const size = Math.max(rP < D ? levelsFor(mP, uP, CAPACITY.portPerLevel) : 0, rS < D ? levelsFor(have(kS), uS, perLevel('port', kS)) : 0);
+      const size = rS < D ? levelsFor(have(kS), uS, perLevel('port', kS)) : 1;
       out.push({ s, type: 'port', ratio: Math.min(rP, rS), size });
     }
     const uR = want(kR);

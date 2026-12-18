@@ -8,7 +8,7 @@
 
 import { fxRate } from '../core/trade/tariffs.js';
 import { listServices, openCap } from '../core/state.js';
-import { MODE, MODE_IDS, HELD, CAPACITY } from '../core/trade/legs.js';
+import { MODE, MODE_IDS, HELD } from '../core/trade/legs.js';
 import { recipeOf } from '../core/production.js';
 import { limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { railNet } from '../core/trade/rail.js';
@@ -183,7 +183,7 @@ const BN = [
  * bottlenecks(env): where freight turns goods away and how many levels would fix it, recent average a week.
  * Per state and kind: goods held back (world.legs.held); for haulage / rail freight / shipping the freight points wanted
  * but not sold (world.legs.shortPts) over one level's output (the method used there, else the type's default); for a
- * full port the orders over capacity over CAPACITY.portPerLevel. Levels that stand idle (built, not open) are counted:
+ * coast with no port, one level. Levels that stand idle (built, not open) are counted:
  * staffing them comes before building. states[s].needs, the top need as the label; list = every need, most goods first.
  * legs: river / canal / rail legs over capacity (world.legs.over), the rest sent by road.
  */
@@ -225,7 +225,7 @@ function bottlenecks(env) {
       const goods = held[s * N + j];
       if (!(goods >= 0.5)) continue;
       let short = 0, levels = 0;
-      if (j === HELD.port) { short = goods; levels = Math.ceil(goods / CAPACITY.portPerLevel); }
+      if (j === HELD.port) { short = goods; levels = 1; }   // goods sent where no port stands
       else {
         short = sp ? sp[s * 3 + j] : 0;
         const per = perLevel(s, j);

@@ -6,6 +6,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { queuedCheck } from '../core/finance/investment.js';
 import { freightNeeds, FREIGHT } from '../core/ai/gaps.js';
+import { portCapacity } from '../core/trade/legs.js';
 
 const G = (p) => new URL(`../${p}`, import.meta.url);
 
@@ -32,5 +33,9 @@ test('freightNeeds lists a carrier only under 1.2 x what is asked of it, sized t
   for (let n = 0; n < nN; n++) all = all.concat(freightNeeds(ctx, n));
   assert.ok(all.length > 0, 'some carrier is short somewhere by week 8');
   assert.ok(all.every((x) => x.ratio < FREIGHT.DESIRED && x.size >= 1), 'only types under DESIRED, at least one level');
-  assert.ok(all.some((x) => x.type === 'port' && x.ratio < FREIGHT.CRITICAL), 'a full port is critical');
+});
+
+test('a port has no goods cap: its limit is the shipping it makes, as in Victoria 3', () => {
+  assert.equal(portCapacity(1), Infinity);
+  assert.equal(portCapacity(0), 0);
 });

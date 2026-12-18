@@ -64,7 +64,7 @@ test('freight cost: worked example 3 (road 3.00, rail 0.4275, 86% fall) and a fu
   assert.equal(legs.legCost(world, tables, 0, legs.MODE.CANAL, 0, 1, legs.CLS.BULK), Infinity);
   assert.equal(legs.legCapacity(world, tables, 0, RAIL), 1000);
   assert.equal(legs.legCapacity(world, tables, 2, RIVER), 400);
-  assert.equal(legs.legCapacity(world, tables, 3, COAST), 400);              // port state j, 1 level
+  assert.equal(legs.legCapacity(world, tables, 3, COAST), Infinity);         // port state j, 1 level: a port's limit is its shipping (18 Dec 2026)
   const P = legs.cheapestPaths(world, tables, legs.CLS.BULK);
   close(P.cost[0 * 5 + 3], 0.0375 * 0.6 + 0.02125 * 0.6 + 0.0125 * 0.6);    // all rail (river 0.025 > rail 0.0125)
   const path = legs.pathOf(P, 5, 0, 3, tables);
@@ -96,20 +96,20 @@ test('capacity: over a rail level the same share each, rest by road; port cuts t
   const routes = [
     { legs: [0], modes: [RAIL], order: 900 },
     { legs: [0], modes: [RAIL], order: 600 },
-    { legs: [3, -1, 4], modes: [COAST, SEA, COAST], order: 500 },        // j has 400 a week
+    { legs: [3, -1, 4], modes: [COAST, SEA, COAST], order: 500 },        // j has a port: no goods cap
   ];
   legs.allocateCapacity(world, tables, routes, (r) => reasons.push(r));
   close(routes[0].legShare[0], 1000 / 1500);
   close(world.legs.used[0 * 6 + RAIL], 1000);
   close(world.legs.used[0 * 6 + ROAD], 500);
   assert.equal(world.legs.full[0 * 6 + RAIL], 1);
-  close(routes[2].order, 400);
-  assert.equal(world.legs.portFull[3], 1);
-  assert.deepEqual(reasons.map((r) => [r.actor.id, r.act, r.target.id, r.amount]), [['j', 'full', 'coast', 100], ['d-w', 'full', 'rail', 500]]);
+  close(routes[2].order, 500);
+  assert.equal(world.legs.portFull[3], 0);
+  assert.deepEqual(reasons.map((r) => [r.actor.id, r.act, r.target.id, r.amount]), [['d-w', 'full', 'rail', 500]]);
   routes[0].order = 10; routes[1].order = 10; routes[2].order = 10;
   reasons.length = 0;
   legs.allocateCapacity(world, tables, routes, (r) => reasons.push(r));
-  assert.deepEqual(reasons.map((r) => r.act), ['free', 'free']);
+  assert.deepEqual(reasons.map((r) => r.act), ['free']);
   assert.equal(routes[0].legMode[0], RAIL);
 });
 
