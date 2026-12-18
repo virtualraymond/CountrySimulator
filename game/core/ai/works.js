@@ -22,7 +22,7 @@ import { buildWeight } from './personality.js';
 import { benefitRatio, noiseDraw, BAND } from './score.js';
 import { addIntent } from './reasons.js';
 import { joblessOf, nid } from './util.js';
-import { worksStateBuild, worksNudge, worksConstruction } from './gaps.js';
+import { worksStateBuild, worksNudge, worksConstruction, worksFreight } from './gaps.js';
 import { spendS } from './treasury.js';
 
 export const SHORT_STATES = 6;
@@ -102,6 +102,7 @@ export function run(ctx, n, d) {
   }
   worksStateBuild(ctx, n, best, bar);
   worksConstruction(ctx, n);
+  worksFreight(ctx, n);   // ports, wagon yards and railways where freight turns goods away (17 Dec 2026)
   worksNudge(ctx, n, d, all, spendS(world, n));
   return keepS.size + top.length;
 }
