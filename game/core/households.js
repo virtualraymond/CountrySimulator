@@ -19,7 +19,7 @@ import {
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
-import { effLand, landOf, cottageOf } from './labour/plots.js';
+import { landOf, cottageOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
 import { compileRecipes, recipeOf } from './production.js';
@@ -81,7 +81,7 @@ export function plotOf(world) {
 }
 
 /**
- * plotMade(world, tables, bd) -> plot output this week (P10 s.8.3): y x (P <= P0 ? P : P0 x sqrt(P / P0)), y = plotYield x
+ * plotMade(world, tables, bd) -> plot output this week: y x min(P, P0) (a fixed output per peasant job), y = plotYield x
  * fertility x mods.output[s,staple], P = the plot's workers (capacity), P0 = the state's plot land (setBudgets' expected
  * made and postSells' realised made are the same number).
  */
@@ -89,7 +89,7 @@ export function plotMade(world, tables, bd) {
   const LP = labourParams(tables), g = stapleGood(tables, LP);
   if (g < 0 || !(bd.capacity > 0) || !(bd.run > 0)) return 0;
   const s = bd.state, f = world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s);
-  return world.labour.plotYield[s] * effLand(bd.capacity, landOf(world, tables, s)) * bd.run * f * world.mods.output[s * world.dims.nGoods + g];
+  return world.labour.plotYield[s] * Math.min(bd.capacity, landOf(world, tables, s)) * bd.run * f * world.mods.output[s * world.dims.nGoods + g];
 }
 
 /**

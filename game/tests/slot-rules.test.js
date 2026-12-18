@@ -1,44 +1,58 @@
+// Arable land as in Victoria 3 (design/buildings-construction.md; tools/slot-rules.js, core/map/land.js): one arable pool a
+// state shared by farms, plantations, vineyards and livestock, crops by climate, timber and fish caps, rubber a deposit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { levelLimit, limitRoom, LIMIT } from '../core/finance/investment.js';
-import { slotsOf, SLOT_KEYS } from '../tools/slot-rules.js';
+import { landOf, SLOT_KEYS, CROPS } from '../tools/slot-rules.js';
+import { loadTables } from '../data/load.js';
 
 const rows = JSON.parse(readFileSync(new URL('../data/aurelith/states.json', import.meta.url))).rows;
-import { loadTables } from '../data/load.js';
 const tables = { states: { rows }, buildings: { rows: [], index: new Map() } };
+const AG = ['farm', 'potfarm', 'cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'silkp', 'spicep', 'vineyard', 'stock'];
 
-test('states.json slots follow the geography rule (tools/slot-rules.js)', () => {
-  for (const s of rows) assert.deepEqual(s.slots, slotsOf(s), s.id);
+test('states.json land follows the geography rule (tools/slot-rules.js)', () => {
+  for (const s of rows) {
+    const L = landOf(s);
+    assert.deepEqual(s.slots, L.slots, s.id);
+    assert.deepEqual(s.crops, L.crops, s.id);
+    assert.equal((s.deposits ?? []).find((d) => d.good === 'rubber')?.known ?? 0, L.rubber, s.id);
+    assert.deepEqual(Object.keys(s.slots).sort(), [...SLOT_KEYS].sort());
+  }
 });
 
-test('every land type has a slot or is unlimited: stock and vineyard can be built (no more limit 0)', () => {
-  for (const t of ['stock', 'vineyard', 'cottonp', 'sugarp', 'tobaccop']) assert.ok(LIMIT[t][0] === 'slot' && SLOT_KEYS.includes(LIMIT[t][1]), t);
-  assert.ok(rows.some((s, i) => levelLimit(tables, { type: 'stock', state: i }) > 0));
-  assert.ok(rows.some((s, i) => levelLimit(tables, { type: 'vineyard', state: i }) > 0));
+test('one arable pool: every agricultural type counts on it; timber and fish have their own caps; rubber is a deposit', () => {
+  for (const t of AG) assert.equal(LIMIT[t][1], 'arable', t);
+  assert.deepEqual(LIMIT.timbercamp, ['slot', 'forest']);
+  assert.deepEqual(LIMIT.fishery, ['slot', 'fish']);
+  assert.deepEqual(LIMIT.rubberp, ['dep', 'rubber']);
+  for (const t of AG) if (LIMIT[t][2]) assert.ok(CROPS.includes(LIMIT[t][2]), t);
+  assert.ok(rows.some((s, i) => levelLimit(tables, { type: 'rubberp', state: i }) > 0));
+  // timber and fish caps are geography-sized, not 1,000 levels
+  assert.ok(rows.every((s) => s.slots.forest < 1000 && s.slots.fish < 1000));
 });
 
-test('a cotton plantation has room in at least 3 nations, Yorsevholm among them; crops do not share a slot', () => {
+test('a crop grows only where the climate has it; it shares the arable pool with the farms', () => {
+  const cold = rows.findIndex((s) => s.climate === 'Cold north');
+  const sub = rows.findIndex((s) => s.climate === 'Subtropical humid');
+  assert.ok(cold >= 0 && sub >= 0);
+  for (const t of ['teap', 'coffeep', 'spicep', 'cottonp']) {
+    assert.equal(levelLimit(tables, { type: t, state: cold }), 0, t);
+    assert.equal(levelLimit(tables, { type: t, state: sub }), rows[sub].slots.arable, t);
+  }
+  assert.equal(levelLimit(tables, { type: 'farm', state: cold }), rows[cold].slots.arable);
+  // a cotton plantation and a farm draw on the same land
+  const farm = { state: sub, type: 'farm', capacity: 5, plot: false };
+  const ctx = { tables, world: { buildings: [farm], sites: [{ state: sub, type: 'cottonp', size: 2 }], fiscal: {} } };
+  assert.equal(limitRoom(ctx, sub, 'cottonp'), rows[sub].slots.arable - 7);
+  assert.equal(limitRoom(ctx, sub, 'farm'), rows[sub].slots.arable - 7);
+  assert.equal(levelLimit({ states: { rows: [{ slots: {} }] } }, { type: 'silkp', state: 0 }), 0, 'an old save without crops has no room');
   const nations = new Set(rows.filter((s, i) => levelLimit(tables, { type: 'cottonp', state: i }) >= 1 && s.nation !== 'unclaimed').map((s) => s.nation));
   assert.ok(nations.size >= 3 && nations.has('yorsevholm'), [...nations].join());
-  assert.equal(new Set(['cottonp', 'sugarp', 'tobaccop', 'vineyard', 'stock', 'farm'].map((t) => LIMIT[t][1])).size, 6);
 });
 
-test('tea, coffee, silk and spice plantations: slots by climate, room only where they grow, revenue equals tobacco', async () => {
+test('tea, coffee, silk and spice: revenue per level equals tobacco', async () => {
   const full = (await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)])).tables;
-  const cold = rows.findIndex((s) => s.climate === 'Cold north');
-  assert.ok(cold >= 0);
-  let sub = 0;
-  for (const s of rows) if (s.climate === 'Subtropical humid' && s.slots.arable >= 4) { sub++; for (const k of ['tea', 'coffee', 'silk', 'spice']) assert.ok(s.slots[k] > 0, s.id + ' ' + k); }
-  assert.ok(sub > 0);
-  for (const k of ['tea', 'coffee', 'silk', 'spice']) assert.equal(rows[cold].slots[k], 0);
-  const warm = rows.find((s) => s.climate === 'Warm dry' && s.slots.arable >= 4);
-  assert.ok(warm.slots.silk > 0 && warm.slots.tea === 0);
-  const si = rows.findIndex((s) => s.climate === 'Subtropical humid' && s.slots.arable >= 4);
-  const ctx = { tables, world: { buildings: [], sites: [], fiscal: {} } };
-  assert.ok(limitRoom(ctx, si, 'teap') > 0);
-  assert.equal(limitRoom(ctx, cold, 'teap'), 0);
-  assert.equal(levelLimit({ states: { rows: [{ slots: {} }] } }, { type: 'silkp', state: 0 }), 0, 'an old save without the key has no room');
   for (const [m, g] of [['teap.hand_plucked_gardens', 'tea'], ['coffeep.shade_groves', 'coffee'], ['silkp.mulberry_groves', 'silk'], ['spicep.garden_plots', 'spices']]) {
     const row = full.methods.rows[full.methods.index.get(m)], out = row.outputs[0];
     assert.equal(out.good, g);

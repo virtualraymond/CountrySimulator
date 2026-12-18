@@ -11,7 +11,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { dateOf } from '../core/state.js';
 import * as LM from '../core/labour/market.js';
 import * as HH from '../core/households.js';
-import { absorb, effLand } from '../core/labour/plots.js';
+import { absorb } from '../core/labour/plots.js';
 import { labourParams, P10, expectedWl, KEEP } from '../core/labour/params.js';
 import { reopenLevel } from '../core/finance/firms.js';
 import { floorOf, linesOf } from '../core/labour/market.js';
@@ -493,10 +493,10 @@ test('expected level (owner Q6, rule 3) and rho: strata base + 24.75 x literacy 
 
 // ------------------------------------------------------------------ 6. family plots (s.8, owner rule 3, Q5)
 
-test('plots absorb: the jobless excess over 3% of workers falls 10% a week to the friction level; the cap 4 x P0 holds', () => {
+test('plots absorb: the jobless excess over 3% of workers falls 10% a week to the friction level; the plot jobs P0 cap it', () => {
   const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a0 = S('t5_a0'), g = gi(a0, 'farmhands');
   const W = LM.workers(world, LP, a0, LP.ids.indexOf('farmhands'));
-  H.onPlot.fill(0);
+  H.onPlot.fill(0); L.plotP0[a0] = 1e6;                            // plenty of plot jobs: the cap does not bind
   const J = new Float64Array(H.heads.length); J[g] = 200;
   let prevEx = 200 - 0.03 * W;
   for (let w = 0; w < 120; w++) {
@@ -507,12 +507,12 @@ test('plots absorb: the jobless excess over 3% of workers falls 10% a week to th
     prevEx = ex;
   }
   assert.ok(J[g] - 0.03 * W < 1e-3);
-  // cap: land 10 su -> at most 40 su on the plot, the 'plots-full' alert once
+  // cap: 10 su of plot jobs -> at most 10 su on the plot, the 'plots-full' alert once
   const s1 = sim(), H1 = s1.world.households, c1 = ctxOf(s1);
   s1.world.labour.plotP0[a0] = 10; H1.onPlot.fill(0);
   const J1 = new Float64Array(H1.heads.length); J1[g] = 200;
   for (let w = 0; w < 50; w++) absorb(c1, J1, new Float64Array(s1.world.dims.nStates));
-  assert.ok(H1.onPlot[g] <= 40 + 1e-9); near(H1.onPlot[g], 40);
+  assert.ok(H1.onPlot[g] <= 10 + 1e-9); near(H1.onPlot[g], 10);
   assert.equal(c1.alerts.filter((a) => a.kind === 'plots-full').length, 1);
   // a non-rural state takes nobody
   const J2 = new Float64Array(H1.heads.length); J2[gi(S('t5_a1'), 'farmhands')] = 100;
@@ -521,16 +521,15 @@ test('plots absorb: the jobless excess over 3% of workers falls 10% a week to th
   void L;
 });
 
-test('plot output: y per worker up to the land P0, then y x sqrt(P0 / P) (diminishing returns); at the cap 4 P0 the plot makes 2 y P0', () => {
+test('plot output: y per worker up to the plot jobs P0, nothing past them (a fixed output per peasant, no crowding)', () => {
   const s0 = sim(), { world } = s0, a0 = S('t5_a0');
   const pb = world.buildings[bOf(world, 't5_a0:plots')];
   const g = HH.plotGood(T5), y = world.labour.plotYield[a0] * (world.states.fertility ? world.states.fertility[a0] : 1) * world.mods.output[a0 * world.dims.nGoods + g];
   pb.run = 1;
-  for (const [P, per] of [[50, 1], [100, 1], [400, 0.5], [225, Math.sqrt(100 / 225)]]) {
+  for (const [P, per] of [[50, 1], [100, 1], [400, 0.25], [225, 100 / 225]]) {
     pb.capacity = P;
     near(HH.plotMade(world, T5, pb) / P, y * per, 1e-9);
   }
-  near(effLand(400, 100), 200);
 });
 
 test('plot moves (owner Q5): leave for a job paying >= 1.10 x plot income, quit a job for a plot paying >= 1.10 x the wage (<= 2% a week); in between nobody moves', () => {

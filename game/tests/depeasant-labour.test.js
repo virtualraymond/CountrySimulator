@@ -1,4 +1,4 @@
-// DEPEASANTING, labour side (docs/ledger/DEPEASANTING.md s.1, 2, 4, 5, 6): plot land is P0 only, peasant income, the cottage
+// DEPEASANTING, labour side (docs/ledger/DEPEASANTING.md s.1, 2, 4, 6): plot land is the free arable land, peasant income, the cottage
 // industry's taper, dues sold as grain for the Gentry (money conserved), and hires from the pool moving whole families.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,9 @@ import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { moneyTotal } from '../core/money.js';
 import { labourParams, DEP, piWeek, plotYieldDep } from '../core/labour/params.js';
-import { landOf, effLand, cottageOf, moveFamilies, freePeasants } from '../core/labour/plots.js';
+import { landOf, cottageOf, moveFamilies, freePeasants, refreshLand, capPlots, plotWorkers } from '../core/labour/plots.js';
+import { freeArable, arableUsed, plotLevelStaff } from '../core/map/land.js';
+import { recipeOf } from '../core/production.js';
 import { landReformOf } from '../core/labour/landReform.js';
 import { workers } from '../core/labour/market.js';
 import { makeBuilding } from '../core/state.js';
@@ -27,25 +29,39 @@ async function game() {
   return { sim, world: sim.world, tables, LP, s, n: sim.world.states.nation[s] };
 }
 
-test('landOf (s.2): plot land is P0 only, peasants beyond it crowd the plot instead of enlarging it', async () => {
+test('arable land (V3): plot jobs = free arable levels x half a farm level\'s staff; a farm site takes plot land; no crowding', async () => {
   const { world, tables, LP, s } = await game();
-  const L = world.labour;
+  const L = world.labour, k = plotLevelStaff(tables);
+  let farmStaff = 0;
+  for (const x of recipeOf(tables, { type: 'farm' }).staff) farmStaff += x.perCap;
+  near(k, farmStaff / 2);
+  near(freeArable(world, tables, s), tables.states.rows[s].slots.arable - arableUsed(world, s));
+  refreshLand(world, tables);
+  near(landOf(world, tables, s), freeArable(world, tables, s) * k);
+  const before = L.plotP0[s];
+  world.sites.push({ state: s, type: 'farm', size: 2, done: false, abandoned: false });   // a farm site holds its land from the start
+  refreshLand(world, tables);
+  near(L.plotP0[s], before - 2 * k);
+  world.sites.pop();
+  refreshLand(world, tables);
+  // peasants beyond the plot jobs are unemployed Farm laborers (with their families), never a crowded plot
   L.plotP0[s] = 0.5 * workers(world, LP, s, LP.co);
-  assert.equal(landOf(world, tables, s), L.plotP0[s]);
-  assert.ok(landOf(world, tables, s) < workers(world, LP, s, LP.co));
-  const W = workers(world, LP, s, LP.co), P0 = landOf(world, tables, s);
-  near(effLand(W, P0), P0 * Math.sqrt(W / P0));               // crowded: the Lewis surplus of the old rule stays
+  const tablesNoLand = { ...tables, states: { ...tables.states, rows: tables.states.rows.map((r) => ({ ...r, slots: {} })) } };
+  const ctx = { world, tables: tablesNoLand, scratch: {}, date: { weekOfMonth: 0 }, reason() {}, alert() {}, week: 0 };
+  const fa0 = workers(world, LP, s, LP.fa);
+  capPlots(ctx);
+  assert.ok(plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0) <= L.plotP0[s] * (1 + 1e-6));
+  assert.ok(workers(world, LP, s, LP.fa) > fa0);
 });
 
 test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worker x 13-week price + cottage cash', async () => {
   const { tables, LP, sim, world, s, n } = await game();
-  // y: (1 - dues) y sqrt(c) + 0.1 = 1 for c < 1; (1 - dues) y + 0.1 = 1 for c >= 1 (worked example: granary, c 0.6, dues 15%)
+  // y: (1 - dues) y + 0.1 = 1, a fixed output per peasant (no crowding)
   const base = world.markets.base[s * world.dims.nGoods + tables.goods.index.get('grain')];
-  const yPI = (c, d) => plotYieldDep(tables, LP, s, c, d) * base / piWeek(tables, s);
-  near(yPI(0.6, 0.15), 1.367, 1e-3);
-  near((1 - 0.15) * yPI(0.6, 0.15) * Math.sqrt(0.6) + DEP.CASH_PI, 1);
-  near((1 - 0.25) * yPI(1.3, 0.25) + DEP.CASH_PI, 1);
-  near(yPI(1.3, 0), 0.9);                                      // Homesteading: no dues, y = 0.9
+  const yPI = (d) => plotYieldDep(tables, LP, s, d) * base / piWeek(tables, s);
+  near((1 - 0.15) * yPI(0.15) + DEP.CASH_PI, 1);
+  near((1 - 0.25) * yPI(0.25) + DEP.CASH_PI, 1);
+  near(yPI(0), 0.9);                                           // no dues: y = 0.9
   // a week with Serfdom: the income formula holds against the plot's own made and the 13-week price
   world.nations.landReform[n] = 0;
   const g = tables.goods.index.get('grain'), plot = world.buildings.findIndex((b) => b.plot && b.state === s);

@@ -23,6 +23,7 @@ import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
+import { LIMIT } from '../map/land.js';
 import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice, sectorBid } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
@@ -33,7 +34,6 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_JITTER: 4,    // owners' lock is 8 weeks give or take this many, per building and switch (nextSwitchWeek)
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
-  ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
   // Site limit, as in Victoria 3 in our units (Raymond, 18 Dec 2026): V3 opens 1 + 0.05 x construction a week, and 0.05 =
   // 1 / 20, the most one V3 project may take a week at the start (base 10 + urbanization 10), so open projects can use
@@ -174,19 +174,12 @@ const isTestModel = (row) => typeof row.output === 'string';
 // ---------------------------------------------------------------- level limit (buildings.md "Limit:"; audit B3)
 
 /**
- * Building type -> its level limit (buildings.md, P8 s.4.5 / C8): a states slots key or a deposit good (moved here from
- * tools/warmup.js, investment audit B3 of 16 Dec 2026, so the game and the warm-up use one rule). potfarm shares the
- * arable slots with farm. Each plantation crop has its own climate-gated slot (cotton, sugar, tobacco, vine: a share of the
- * state's arable by climate, tools/slot-rules.js) so crops do not crowd each other; stock runs use grazing land (pasture:
- * steppe, hills, highland). A type with no entry (or ['none']) is unlimited: only land and deposit buildings have an upper
- * bound (Raymond, 18 Dec 2026). Ports and shipyards need a harbour (grade > 0), then have no level limit.
+ * Building type -> its level limit (core/map/land.js, design/buildings-construction.md "Arable land, as in V3"): farms,
+ * plantations, vineyards and livestock share the state's one arable pool, each crop only where the state's crops list
+ * has it; timber and fish have their own caps; rubber and mines use deposits. A type with no entry is unlimited.
+ * Ports and shipyards need a harbour (grade > 0), then have no level limit.
  */
-export const LIMIT = Object.freeze({ farm: ['slot', 'arable'], potfarm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
-  cottonp: ['slot', 'cotton'], sugarp: ['slot', 'sugar'], tobaccop: ['slot', 'tobacco'],
-  teap: ['slot', 'tea'], coffeep: ['slot', 'coffee'], silkp: ['slot', 'silk'], spicep: ['slot', 'spice'],
-  rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
-  silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],
-  stock: ['slot', 'pasture'], vineyard: ['slot', 'vine'] });
+export { LIMIT };
 
 /**
  * levelLimit(tables, bd, buildings?) -> the most levels a building of bd.type in bd.state may have (Infinity when
@@ -202,6 +195,7 @@ export function levelLimit(tables, bd, buildings = null) {
   const l = LIMIT[bd.type];
   if (!l) return Infinity;
   if (l[0] === 'none') return Infinity;
+  if (l[2] && !(row.crops ?? []).includes(l[2])) return 0;   // the state's climate does not grow this crop
   let lim = l[0] === 'slot' ? row.slots?.[l[1]] ?? 0 : (row.deposits ?? []).find((d) => d.good === l[1])?.known ?? 0;
   if (buildings && l[0] === 'slot') {
     for (const o of buildings) if (o !== bd && o.state === bd.state && !o.plot && LIMIT[o.type]?.[1] === l[1] && LIMIT[o.type]?.[0] === 'slot') lim -= o.capacity;
@@ -240,7 +234,7 @@ function limitUse(ctx) {
   const { world } = ctx, used = new Map();
   const add = (s, type, x) => { const k = `${s}|${limitKey(type)}`; used.set(k, (used.get(k) ?? 0) + x); };
   for (const b of world.buildings) if (!b.plot && !b.closed && b.capacity > 0) add(b.state, b.type, b.capacity);
-  for (const site of world.sites ?? []) if (isLive(site)) add(site.state, site.type, site.size);
+  for (const site of world.sites ?? []) if (isLive(site) && !site.retool) add(site.state, site.type, site.size);   // a retool adds no level
   return used;
 }
 
@@ -830,7 +824,6 @@ export function candidates(ctx, n) {
   const confK = INVEST.CONF_BASE + INVEST.CONF_K * clamp(conf, 0, 100) / 100;
   const rate = cheapestRate(ctx, n);
   const need = hurdle(rate) + HOOKS.hurdleAdd(world, n);   // the loan rate (+ P5-politics law add, default 0)
-  const enclosing = world.nations.landReform?.[n] === 2 && !!world.labour?.plotP0;   // Commercialized Agriculture: enclosure
   const nI = nG + listServices(tables).length;   // state x item keys: goods, then services
   // capST = open capacity (K of the returns, scale of a present line); allST = every level, mothballed ones included
   // (a state with mothballed levels of a type has the type: no new line); mothST = mothballed capacity
@@ -916,21 +909,9 @@ export function candidates(ctx, n) {
       const ret = tiedReturn(exp, cost, need, T);
       const own = { exp: ownExp, ret: tiedReturn(ownExp, cost, need, T), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
-      let room = limitRoom(ctx, s, row.id, used), enclose = null;
-      // Enclosure (DEPEASANTING s.5): under Commercialized Agriculture farm levels may also be built on plot land, each
-      // taking 2 x its staff from plotP0; room = free slots + the levels the remaining plot land could give up
-      if (enclosing && row.id === 'farm' && LIMIT.farm) {
-        let staffPer = 0;
-        for (const x of r.staff) staffPer += x.perCap;
-        const landPerLevel = INVEST.ENCLOSE_LAND * staffPer, p0 = world.labour.plotP0[s];
-        if (landPerLevel > 0 && p0 > 0) {
-          const extra = isTestModel(row) ? p0 / landPerLevel : Math.ceil(p0 / landPerLevel);
-          enclose = { slotRoom: room, landPerLevel };
-          room += extra;
-        }
-      }
+      const room = limitRoom(ctx, s, row.id, used);   // arable levels: a new level takes peasant plot land (core/map/land.js)
       out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, T, coming, trend, hurdle: need }, scale,
-        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, enclose, employ: employ(s, t) } });
+        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } });
     }
   }
   out.sort((a, b) => b.perUnit.ret - a.perUnit.ret); // best expected return per pound first (one hurdle per nation); stable: dense ties
@@ -1147,7 +1128,6 @@ export function plan(ctx) {
       const held = queuedLevels(ctx, c.state, c.type);
       if (!(held > 0)) continue;
       pl.room = Math.max(0, pl.room - held);
-      if (pl.enclose) pl.enclose.slotRoom = Math.max(0, pl.enclose.slotRoom - held);
     }
     let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]) * HOOKS.investMult(world, n);
     const share = ownersShare(world, tables, n);
@@ -1209,7 +1189,7 @@ export function plan(ctx) {
       if (lender) roomLeft[lender.bank] -= lender.amt;
       const i = startSite(ctx, {
         state: c.state, type: c.type, owner: n, size, cost, equity, loan,
-        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end, enclose: pl.enclose ?? undefined,
+        bank: lender ? lender.bank : -1, rate: lender ? lender.rate : 0, priority: false, leg: c.leg, end: c.end,
       });
       ctx.reason({
         kind: 'invest', actor: { type: 'owners', id: n }, act: 'build',
@@ -1494,11 +1474,6 @@ export function startSite(ctx, spec) {
   if (world.fiscal || spec.ownerType !== undefined) {        // P5-budget: who funds and owns it, and why
     site.ownerType = spec.ownerType ?? HOLDER.OWNERS;
     site.purpose = spec.purpose ?? 'private';
-  }
-  if (spec.enclose && world.labour?.plotP0) {   // enclosure: the levels past the free slots take plot land
-    const extra = Math.max(0, spec.size - spec.enclose.slotRoom), p0 = world.labour.plotP0;
-    site.enclosed = Math.min(p0[spec.state], extra * spec.enclose.landPerLevel);
-    p0[spec.state] -= site.enclosed;
   }
   world.sites.push(site);
   if (spec.equity > 0) {

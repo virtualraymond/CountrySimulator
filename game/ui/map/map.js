@@ -493,6 +493,7 @@ function computePins() {
     for (const [k, v] of Object.entries(r.slots ?? {}).sort((a, b) => b[1] - a[1])) {
       const id = v > 0 && SLOT_GOOD[k] ? artOf(SLOT_GOOD[k]) : null; if (id && !out.includes(id)) out.push(id);
     }
+    for (const k of r.crops ?? []) { const id = SLOT_GOOD[k] ? artOf(SLOT_GOOD[k]) : null; if (id && !out.includes(id)) out.push(id); }   // crops the climate grows
     return out.slice(0, 3);
   });
 }

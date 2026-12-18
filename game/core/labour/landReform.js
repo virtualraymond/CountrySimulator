@@ -30,18 +30,17 @@ export function stepOf(world, tables, n) {
 }
 
 /**
- * landReformOf(world, tables, s) -> { step, dues, quotaWeek, homestead } for state s's nation.
+ * landReformOf(world, tables, s) -> { step, dues, quotaWeek } for state s's nation.
  *   step: 'serfdom' | 'tenant_farmers' | 'commercialized_agriculture' | 'homesteading'
  *   dues: share of the plot product owed now = the step's dues + the redemption share for 20 years after leaving Serfdom
  *   quotaWeek: the share of a state's peasant workers that may leave the land a week (Serfdom 0.2%, otherwise 1)
- *   homestead: true under Homesteading (spare land opens plots)
  */
 export function landReformOf(world, tables, s) {
   const n = world.states.nation[s], k = stepOf(world, tables, n), step = STEP_IDS[k] ?? STEP_IDS[2];
   let dues = DEP.DUES[step];
   const L = world.labour, e = L?.emancWeek?.[n] ?? -1;
   if (e >= 0 && world.week - e < DEP.REDEEM_WEEKS) dues = Math.min(DUES_CAP, dues + DEP.REDEEM);
-  return { step, dues, quotaWeek: k === 0 ? DEP.QUOTA : 1, homestead: k === 3 };
+  return { step, dues, quotaWeek: k === 0 ? DEP.QUOTA : 1 };
 }
 
 /**

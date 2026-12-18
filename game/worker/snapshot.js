@@ -38,6 +38,8 @@ import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../cor
 import { gather } from '../core/politics/inputs.js';
 import { fullSubsidyOf } from '../core/fiscal/levies.js';
 import { LIMIT, levelLimit } from '../core/finance/investment.js';
+import { arableUsed, hasArable } from '../core/map/land.js';
+import { plotWorkers } from '../core/labour/plots.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -428,6 +430,14 @@ function reserved(arrays, sim) {
   }
   put(arrays, 'pOnPlot', copy(H?.onPlot));     // P10 s.8: su of each group on the state's family plot
   put(arrays, 'onPlot', copy(H?.onPlotS));     // P10 s.8: Σ per state (shown beside jobless)
+  if (L?.plotP0) {   // arable land as in V3 (core/map/land.js): levels held by agriculture, peasant plot jobs (su) and their workers
+    const u = f64(nS).fill(NaN), pj = f64(nS), pw = f64(nS);
+    for (let s = 0; s < nS; s++) {
+      if (hasArable(t, s)) u[s] = arableUsed(w, s);
+      pj[s] = L.plotP0[s]; pw[s] = H?.rural?.[s] ? plotWorkers(w, t, s, L.coOwnS?.[s] ?? 0) : 0;
+    }
+    arrays.arableUsed = u; arrays.plotJobs = pj; arrays.plotWork = pw;
+  }
   put(arrays, 'pFed', copy(H?.foodFill));      // night 3, bible s.12 'share of needs met': staple needs met (plot food + bought ÷ ration)
   put(arrays, 'pWl', solArray(w, H));             // P10 s.7: living-standard level 0..99 per group
   put(arrays, 'pWage', copy(L?.wage));

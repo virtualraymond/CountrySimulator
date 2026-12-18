@@ -1,7 +1,7 @@
 // Depeasanting views (docs/ledger/DEPEASANTING.md s.9): detail 'depeasant' = the peasant pool gauge per state and the
 // binding factor of the player's nation; methodExtras / hiresOf feed the building card. Read-only on the world.
 import { labourParams, DEP, P10, stapleGood } from '../core/labour/params.js';
-import { plotWorkers, effLand } from '../core/labour/plots.js';
+import { plotWorkers } from '../core/labour/plots.js';
 import { wageWeek } from '../core/labour/market.js';
 import { recipeOf, recipeById, rampMonths } from '../core/production.js';
 import { equipBill } from '../core/finance/investment.js';
@@ -24,11 +24,9 @@ function channels(world, tables, s, P, P0, now) {
   const out = [];
   const poolLow = P0 > 0 && P / P0 < 0.3;
   const dP = old.P > 0 ? P / old.P - 1 : 0, dPrice = old.price > 0 ? now.price / old.price - 1 : 0;
-  // threshold contribution of each: ln change of the average product (crowding) and of the staple price (about 90% of income)
-  const crowd = P > 0 && old.P > 0 && P0 > 0 ? Math.log((effLand(old.P, P0) / old.P) ** -1 * (effLand(P, P0) / P)) : 0;
+  // threshold contribution of the staple price (about 90% of income; each peasant's output is fixed, no crowding)
   const food = 0.9 * Math.log(old.price > 0 && now.price > 0 ? now.price / old.price : 1);
   if (span >= 4) {
-    if (crowd > 0.02) out.push({ id: 'crowding', label: 'Crowding easing', value: crowd, note: `fewer peasants on the plot (${(dP * 100).toFixed(1)}% in ${span} weeks) lift what each one earns` });
     if (food > 0.02) out.push({ id: 'food', label: 'Food price', value: food, note: `the staple price is up ${(dPrice * 100).toFixed(1)}% in ${span} weeks; about 90% of peasant income is grain` });
   }
   if (poolLow) out.push({ id: 'pool', label: 'Pool running out', value: 1 - P / (0.3 * P0), note: 'few peasants are left on the plot: labour turns scarce and wages must rise' });

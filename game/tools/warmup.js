@@ -69,6 +69,8 @@ import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { plotGood } from '../core/households.js';
 import { archMixOf } from '../core/labour/plots.js';
+import { hasArable } from '../core/map/land.js';
+import { peasantHeadsOf } from './slot-rules.js';
 import * as bonds from '../core/finance/bonds.js';
 import { stageAInit, stageAStages, syncPeopleToHeads, topUpPools } from './stagea.js';
 import { LedgerError } from '../core/ledger.js';
@@ -164,7 +166,8 @@ export const limitOf = levelLimit;
  */
 /**
  * seedPeople(tables) -> { states: rows with `people` re-mixed, startStates } (DEPEASANTING s.1; design/economy-arc.md: the
- * 1836 start is pre-industrial, every state has 20M peasants): each state's peasants are PEASANT_HEADS heads; its other
+ * 1836 start is pre-industrial, 20M peasants a state on average spread by arable land): each state's peasants are its share
+ * of PEASANT_HEADS x states by arable land (tools/slot-rules.js peasantHeadsOf); its other
  * people are the seed's (all but its peasants): Farm laborers FARM_SHARE of the seed's people (the capital CAPITAL_FARM x),
  * the owners as seeded, the rest the town and middle professions in the seed's own proportions. Each state with peasants
  * gets plot land P0 = c x its start peasant workers (workers = heads x PART; c, the plot crowding, per archetype).
@@ -172,11 +175,11 @@ export const limitOf = levelLimit;
 export function seedPeople(tables) {
   const LP = labourParams(tables), rows = tables.states.rows;
   const tot = (r) => Object.values(r.people ?? {}).reduce((a, x) => a + x, 0);
-  const startStates = [];
+  const startStates = [], heads = peasantHeadsOf(rows, WARM.PEASANT_HEADS);
   const states = rows.map((r, s) => {
     const T = tot(r), cap = r.capital === true || r.kind === 'capital', mix = archMixOf(tables, s);
     if (!mix || !(T > 0)) return r;
-    const peas = WARM.PEASANT_HEADS, T0 = T - (r.people.cottagers ?? 0), farm = Math.min(T0, WARM.FARM_SHARE * (cap ? WARM.CAPITAL_FARM : 1) * T);
+    const peas = heads[s], T0 = T - (r.people.cottagers ?? 0), farm = Math.min(T0, WARM.FARM_SHARE * (cap ? WARM.CAPITAL_FARM : 1) * T);
     const keep = ['proprietors', 'gentry'];                      // the owners' heads stay as seeded
     const others = Object.entries(r.people).filter(([p]) => p !== 'cottagers' && p !== 'farmhands' && !keep.includes(p));
     const kept = keep.reduce((a, p) => a + (r.people[p] ?? 0), 0);
@@ -1904,7 +1907,8 @@ export function reloadCheck(tables, frozen) {
     if (r.lit != null && !close(w.pop.lit[g], r.lit)) out.push(`households ${r.id}: literacy`);
   });
   frozen.startStates.forEach((r, s) => {
-    if (!!w.households.rural[s] !== r.rural || !close(w.labour.plotP0[s], r.plotP0)) out.push(`state ${r.id}: rural / plot land`);
+    // plot land comes from the free arable land on the full map (core/map/land.js), not from the frozen start
+    if (!!w.households.rural[s] !== r.rural || (!hasArable(tables, s) && !close(w.labour.plotP0[s], r.plotP0))) out.push(`state ${r.id}: rural / plot land`);
   });
   // the freight pipeline loads as written: route waiting and lots in transit (startLots), goods only
   const wantWait = (frozen.startFlows ?? []).reduce((a, r) => a + (r.waiting ?? 0), 0), haveWait = w.trade.routes.reduce((a, r) => a + r.waiting, 0)

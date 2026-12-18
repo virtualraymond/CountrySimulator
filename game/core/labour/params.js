@@ -60,7 +60,6 @@ export const DEP = Object.freeze({
   REDEEM: 0.125, REDEEM_WEEKS: 1040,   // leaving Serfdom: 12.5% of plot product for 20 years, in kind (s.5)
   SITE_MAX: 0.30,            // at most 30% of a state's peasant workers on construction sites (s.6)
   VAC_WEEKS: 4,              // a wage rises when vacancies stay open 4 weeks with no candidate (s.2)
-  SPARE_MULT: 3, HOME_MONTH: 0.005, HOME_LOAD: 0.9,   // Homesteading: spare land 3 x start P0; 0.5% a month while P > 0.9 P0 (s.5)
   DUES: Object.freeze({ serfdom: 0.25, tenant_farmers: 0.15, commercialized_agriculture: 0, homesteading: 0 }),
 });
 // Start wage ladder (PROF_ROWS below) is in PI (s.2 seeds): farm laborer 1.15, laborer 1.3, machinist 1.6, clerk 1.8, engineer 2.2, academic 3.0.
@@ -111,7 +110,7 @@ export const P10 = Object.freeze({
   // 49.5, upper 74.25, + 24.75 x literacy (the same baskets as at 40 levels; fractional on purpose, rho is a ratio).
   EXP_STRATA: Object.freeze({ lower: 24.75, middle: 49.5, upper: 74.25 }), EXP_LIT: 24.75,
   PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
-  PLOT_BASE: 0.10, PLOT_CAP: 4,                  // own (spec s.2): plot land of a rural state, hard cap 4 x P0
+  PLOT_BASE: 0.10,                               // own (spec s.2): plot land of a rural state (test model)
   RURAL_SHARE: 0.5,                              // own (spec s.2)
   SUB_LIT: 0.25,             // reference (owner rule 3, 16 Dec 2026): literacy adds only 25% as much to the expected
                              // level of people on subsistence plots
@@ -355,14 +354,14 @@ export function stapleGood(tables, LP) {
 }
 
 /**
- * plotYieldDep(tables, LP, s, c, dues) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI
- * with (1 - dues) y sqrt(c) + 0.1 = 1 (c < 1) or (1 - dues) y + 0.1 = 1 (c >= 1), in staple at the local base price.
+ * plotYieldDep(tables, LP, s, dues) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI with
+ * (1 - dues) y + 0.1 = 1, in staple at the local base price (a fixed output per peasant: no crowding, arable land as in V3).
  */
-export function plotYieldDep(tables, LP, s, c, dues) {
+export function plotYieldDep(tables, LP, s, dues) {
   const g = stapleGood(tables, LP);
   if (g < 0) return 0;
   const base = (tables.goods.rows[g].basePrice ?? 1) / par0OfState(tables, s);
-  const y = (1 - DEP.CASH_PI) / ((1 - dues) * (c < 1 ? Math.sqrt(Math.max(c, 1e-9)) : 1));
+  const y = (1 - DEP.CASH_PI) / (1 - dues);
   return y * piWeek(tables, s) / base;
 }
 

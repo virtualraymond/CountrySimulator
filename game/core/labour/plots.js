@@ -1,9 +1,10 @@
 // Family plots absorb the jobless (specs/P10-employment.md s.8, owner decisions Q1 and Q5 of 16 Dec 2026).
-// A rural state has plot land P0 (su). The state's plot building is worked by the Cottagers not on their own levels
-// (wage workers who reach the plot become Cottagers at once, toPlot; households.onPlot only in the test model and old
-// saves, su per group). Plot work counts
-// as work (owner Q1): plot workers are not jobless. Output has diminishing returns above P0:
-// made = y x (P <= P0 ? P : P0 x sqrt(P / P0)); each worker's share of it is onPlot_g / P (Cottagers: their free workers).
+// A rural state has plot land P0 (su of peasant jobs). The state's plot building is worked by the Cottagers not on their
+// own levels (wage workers who reach the plot become Cottagers at once, toPlot; households.onPlot only in the test model
+// and old saves, su per group). Plot work counts as work (owner Q1): plot workers are not jobless.
+// Arable land, as in V3 (design/buildings-construction.md, Raymond 18 Dec 2026): P0 is the state's arable land no
+// agricultural building holds, in plot levels of half a farm level's staff (core/map/land.js, refreshLand weekly). No
+// crowding: each peasant makes a fixed output, made = y x min(P, P0); peasants beyond the jobs are unemployed (capPlots).
 // Moves: the jobless reach a plot at PLOT_RATE of the excess over the search friction a week (stage 2f, after hiring);
 // employed workers quit to a plot paying >= JOB_SWITCH x their wage (owner Q5; at most POACH_MAX of a line a week,
 // stage 2d); plot workers take a wage job paying >= JOB_SWITCH x the plot income (hiring source (b), stage 2e).
@@ -11,10 +12,9 @@
 // 2026, reference subsistence): the families eat what they grow and nothing is sold; the surplus spoils. So the plot
 // income that hiring and quits compare with a wage (labour.plotWage) is the food eaten per plot worker, in kind.
 
-// DEPEASANTING (docs/ledger/DEPEASANTING.md s.1, s.2, s.4, s.5, s.6): plot land is P0 only (peasants crowd it with the
-// wage workers parked on it); peasant income plotWage = (1 - dues) x plot product per worker x the 13-week staple price
-// + cottage cash; a cottage industry (fabric, no inputs) is the plot's second output; dues are sold as grain for the
-// Gentry; Homesteading opens spare land; peasants above PLOT_CAP x P0 after an enclosure cut become jobless; hires from
+// DEPEASANTING (docs/ledger/DEPEASANTING.md s.1, s.2, s.4, s.6): peasant income plotWage = (1 - dues) x plot product per
+// worker x the 13-week staple price + cottage cash; a cottage industry (fabric, no inputs) is the plot's second output;
+// dues are sold as grain for the Gentry; peasants above P0 (a farm level built on plot land) become jobless; hires from
 // the pool move whole families (moveFamilies).
 
 import { HOLDER, pay } from '../money.js';
@@ -23,6 +23,7 @@ import { workers } from './market.js';
 import { landReformOf } from './landReform.js';
 import { familyTake, moveGroup } from '../pop/move.js';
 import { stepRow } from '../pm.js';
+import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
 
 /** The cottage industry's method row (tools/methods-gen.js COTTAGE: wool in, cloth out, per level of Cottagers). */
 const COTTAGE_ROW = 'plots.secondary.cottage_spinning';
@@ -56,7 +57,7 @@ export function initPlots(world, tables) {
   L.plotWage = new Float64Array(nS);
   L.plotIn = new Float64Array(nS); L.plotOut = new Float64Array(nS);   // su this month (reasons)
   L.plotFull = new Uint8Array(nS);
-  L.pAvg = new Float64Array(nS); L.spareLand = new Float64Array(nS); L.p0Start = new Float64Array(nS);
+  L.pAvg = new Float64Array(nS);
   L.emancWeek = new Int32Array(world.dims.nNations).fill(-1); L.lrPrev = new Int8Array(world.dims.nNations).fill(2);
   L.crewLab = new Float64Array(nS);
   L.fabD0 = new Float64Array(nS); L.crewPeas = new Float64Array(nS); L.quotaHit = new Uint8Array(nS);
@@ -78,18 +79,22 @@ export function initPlots(world, tables) {
     else if (mix && wCo > 0) { rural = true; base = mix.c * wCo; }       // no frozen start: c x the start peasant workers (s.1)
     else if (rural && !(base > 0)) base = P10.PLOT_BASE * wWP;
     H.rural[s] = rural ? 1 : 0;
-    // plot land is P0 only (s.0): a state without a rural flag but with peasants keeps one plot per peasant (c = 1)
-    L.plotP0[s] = rural ? base : wCo;
-    L.p0Start[s] = L.plotP0[s];
-    const nat = tables.nations.rows[tables.nations.index.get(row.nation)];
-    L.spareLand[s] = nat && (nat.archetype === 'frontier_union' || nat.id === 'unclaimed') ? DEP.SPARE_MULT * L.plotP0[s] : 0;
-    // plot yield: the old reference for the test model; else y from c and the start dues so the start income is 1 PI (s.2)
-    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s)
-      : plotYieldDep(tables, LP, s, wCo > 0 && L.plotP0[s] > 0 ? L.plotP0[s] / wCo : 1, landReformOf(world, tables, s).dues);
+    // plot land: the free arable land on the full map (refreshLand); else the start's P0 (a state without a rural flag
+    // but with peasants keeps one plot per peasant)
+    L.plotP0[s] = hasArable(tables, s) ? freeArable(world, tables, s) * plotLevelStaff(tables) : rural ? base : wCo;
+    // plot yield: the old reference for the test model; else y from the start dues so the start income is 1 PI (s.2)
+    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues);
     L.pAvg[s] = priceOf(world, tables, s);
-    const avg = wCo > 0 ? plotYieldNow(world, tables, s) * effLand(wCo, L.plotP0[s]) / wCo : plotYieldNow(world, tables, s);
-    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * avg * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s));
+    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s));
   }
+}
+
+/** refreshLand(world, tables): weekly, before the labour market: P0 = the free arable land in peasant jobs (full map). */
+export function refreshLand(world, tables) {
+  const L = world.labour;
+  if (!L?.plotP0) return;
+  const k = plotLevelStaff(tables);
+  for (let s = 0; s < world.dims.nStates; s++) if (hasArable(tables, s)) L.plotP0[s] = freeArable(world, tables, s) * k;
 }
 
 /** peasantIncome(world, tables, s, avgProd, price) -> (1 - dues) x plot product per worker x staple price + cottage cash (s.2). */
@@ -175,8 +180,7 @@ function priceOf(world, tables, s) {
 }
 
 /**
- * landOf(world, tables, s) -> P0 (su): the state's plot land, and nothing else (DEPEASANTING s.2: peasants crowd it, no
- * max with their workers). The test model (no methods table) keeps the old max: its peasants are set by the tests and
+ * landOf(world, tables, s) -> P0 (su): the state's peasant plot jobs. The test model (no methods table) keeps the old max: its peasants are set by the tests and
  * scenarios after the start, with no start mix to seed land from.
  */
 export function landOf(world, tables, s) {
@@ -192,8 +196,6 @@ export function plotWorkers(world, tables, s, coOwn) {
   return P;
 }
 
-/** effLand(P, P0) -> the plot's working size: P up to P0, then P0 x sqrt(P / P0) (diminishing returns, s.8.3). */
-export const effLand = (P, P0) => (P <= P0 ? P : P0 > 0 ? P0 * Math.sqrt(P / P0) : 0);
 
 /**
  * toPlot(ctx, s, q, x) -> workers moved: x workers of profession q start working the state's family plot. Whoever works
@@ -210,14 +212,14 @@ export function toPlot(ctx, s, q, x) {
 
 /**
  * absorb(ctx, J): stage 2f (s.8.2), rural states after hiring, crews and servants. J = F64 G of jobless su left.
- * move_q = PLOT_RATE x max(0, J_q - PLOT_FRICTION x W_q), scaled down to the room under PLOT_CAP x P0.
+ * move_q = PLOT_RATE x max(0, J_q - PLOT_FRICTION x W_q), scaled down to the free plot jobs (P0 - P).
  */
 export function absorb(ctx, J, coOwnS) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, H = world.households, L = world.labour;
   for (let s = 0; s < world.dims.nStates; s++) {
     if (!H.rural[s]) continue;
-    const o = s * nP, P0 = landOf(world, tables, s), cap = P10.PLOT_CAP * P0;
+    const o = s * nP, cap = landOf(world, tables, s);
     const P = plotWorkers(world, tables, s, coOwnS[s]);
     let tot = 0;
     const mv = new Float64Array(nP);
@@ -241,7 +243,7 @@ export function absorb(ctx, J, coOwnS) {
 }
 
 /**
- * capPlots(ctx): the plot holds at most PLOT_CAP x P0 workers (an enclosure cut lowers P0, s.5): the excess wage workers
+ * capPlots(ctx): the plot holds at most P0 workers (a farm level built on plot land lowers P0): the excess wage workers
  * on the plot go back to the jobless, then the excess peasants become jobless Farm laborers (their families move
  * with them; they look for wage work, another state or the ships). Returns the peasant workers moved.
  */
@@ -251,7 +253,7 @@ export function capPlots(ctx) {
   let moved = 0;
   if (LP.co < 0 || LP.fa < 0 || LP.test) return 0;
   for (let s = 0; s < world.dims.nStates; s++) {
-    const cap = P10.PLOT_CAP * landOf(world, tables, s);
+    const cap = landOf(world, tables, s);
     let over = plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0) - cap;
     if (!(over > 1e-9)) continue;
     for (let p = 0; p < nP && over > 1e-9; p++) {
@@ -261,23 +263,6 @@ export function capPlots(ctx) {
     if (over > 1e-9) moved += moveFamilies(ctx, s, LP.co, LP.fa, Math.min(over, freePeasants(world, tables, s)));
   }
   return moved;
-}
-
-/**
- * homestead(ctx): month end, Homesteading only (s.5): in a state with spare land (frontier_union and unclaimed: 3 x the
- * start P0) P0 grows by HOME_MONTH of the spare land a month while P > HOME_LOAD x P0 (the plot is full).
- */
-export function homestead(ctx) {
-  const { world, tables } = ctx;
-  const L = world.labour;
-  if (!L.spareLand) return;
-  for (let s = 0; s < world.dims.nStates; s++) {
-    if (!(L.spareLand[s] > 0) || !landReformOf(world, tables, s).homestead) continue;
-    const P = plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0);
-    if (!(P > DEP.HOME_LOAD * L.plotP0[s])) continue;
-    const d = DEP.HOME_MONTH * L.spareLand[s];
-    L.plotP0[s] += d; L.spareLand[s] -= d;
-  }
 }
 
 /**

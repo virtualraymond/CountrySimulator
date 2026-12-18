@@ -546,26 +546,41 @@ const OUTLOOK = { '-1': ['neg', 'poor outlook', 'down-arrow'], 0: ['neutral', 'f
 const DISASTER = ['', 'flood', 'drought', 'frost'];
 const RISK_WORD = ['', 'some', 'high'];
 /**
- * landLevelsHtml(store, tables, m, A) -> bible s.4 Land and works: farm levels by owner (family plots are the Cottagers';
- * the other farms the private owners') and the transport works built here (railway, port, wagon yard levels). Levees,
+ * landLevelsHtml(store, tables, m, A) -> bible s.4 Land and works: the arable land (arableHtml) and the transport works built here (railway, port, wagon yard levels). Levees,
  * irrigation and canals are not building types in this build, so they are not listed.
  */
 export function landLevelsHtml(store, tables, m, A) {
   const s = store.static?.ids?.states?.indexOf(m.sid) ?? -1, list = store.lists?.buildings ?? [];
   if (s < 0 || !A.bBuilt) return '';
   const rows = tables?.buildings?.rows ?? [], rowOf = (t) => rows.find((r) => r.id === t);
-  let farms = 0, plots = 0;
   const transport = [];
   list.forEach((b, i) => {
     if (b.state !== s || b.into != null) return;
     const lv = (b.type === 'plots' || b.plot ? A.bBuilt[i] : A.bLevels?.[i] || A.bBuilt[i]) ?? 0, r = rowOf(b.type);
-    if (b.type === 'plots' || b.plot) { plots += lv; return; }
-    if (r?.group?.startsWith('Land')) farms += lv;
-    else if (r?.group === 'Transport' && lv > 0) transport.push({ type: b.type, name: r.name ?? b.type, lv, run: A.bRun?.[i] });
+    if (b.type === 'plots' || b.plot) return;
+    if (r?.group === 'Transport' && lv > 0) transport.push({ type: b.type, name: r.name ?? b.type, lv, run: A.bRun?.[i] });
   });
-  const lv = (x) => `${esc(num(x, x < 10 ? 1 : 0))} level${Math.abs(x - 1) < 1e-9 ? '' : 's'}`;
-  return kv('plot', 'Farm levels', `<span title="subsistence farming is worked by Peasants; the other farms, plantations, timber camps and fisheries are the private owners' (Aristocrats and Capitalists) or the state's">private ${lv(farms)} · subsistence farming ${lv(plots)}</span>`)
+  return arableHtml(tables, m, A, s)
     + kv('rail', 'Transport', transport.length ? transport.map((x) => `${icon(`b-${x.type}`, { label: x.name })}${esc(x.name)} <b>${esc(num(x.lv, x.lv < 0.1 ? 2 : 1))}</b>${ok(x.run) && x.run < 0.995 ? ` <small class="tn tn-warn">${esc(pct(1 - x.run))} idle</small>` : ''}`).join(' · ') : `<span>${icon('info')}none built</span>`);
+}
+
+/**
+ * arableHtml(tables, m, A, s) -> arable land as in Victoria 3 (core/map/land.js): levels held by farms, plantations and
+ * livestock (sites included) out of the state's pool, the free levels as peasant plot jobs and how many are worked (the
+ * peasants past them are unemployed), and the crops the climate grows. Every number opens the plot explanation.
+ */
+export function arableHtml(tables, m, A, s) {
+  const row = tables?.states?.rows?.find((r) => r.id === m.sid) ?? {}, N = row.slots?.arable;
+  if (!Number.isFinite(N)) return '';
+  const used = A.arableUsed?.[s], jobs = A.plotJobs?.[s], work = A.plotWork?.[s], ex = `plots:${m.sid}`;
+  const full = ok(used) && used >= N - 1e-6;
+  const usedTxt = ok(used) ? exn(ex, `${esc(num(used, used < 10 ? 1 : 0))} of ${esc(num(N, 0))} levels`) : notYet();
+  const free = ok(used) ? Math.max(0, N - used) : null;
+  const plotTxt = ok(jobs) ? `${exn(ex, esc(kHeads(jobs)))} peasant plot jobs${ok(work) && jobs > 0 ? `, ${esc(pct(Math.min(1, work / jobs)))} worked` : ''}` : '';
+  const crops = Array.isArray(row.crops) ? row.crops : [];
+  return kv('plot', 'Arable land', `<span title="one pool shared by farms, plantations, vineyards and livestock; every level they leave is peasant plot land, so a new farm level takes plot jobs">${usedTxt} farmed${full ? ` ${chip('warn', 'full', { icon: 'lock' })}` : ''}</span>`)
+    + kv('plot', 'Free for peasants', free == null ? notYet() : `<span>${esc(num(free, free < 10 ? 1 : 0))} levels · ${plotTxt}</span>`)
+    + kv('grain', 'Crops', `<span>grain, potatoes${crops.length ? `, ${crops.map(esc).join(', ')}` : ''}</span>`);
 }
 
 export function landFactsHtml(row = {}, harvest = null) {

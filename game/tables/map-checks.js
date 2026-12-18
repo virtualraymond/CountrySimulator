@@ -11,10 +11,7 @@ export const MAP_EXPECT = Object.freeze({
   coastal: 32, zoneCounts: { sunset_sea: 5, hoarfrost_sound: 3, northern_reach: 6, amber_sea: 7, warm_gulf: 3, lantern_straits: 8 },
   deposits: { silver: [8, 8000, 8000], gold: [16, 16000, 16000], coal: [null, 34000, 34000], iron: [null, 26000, 26000], sulphur: [null, 12000, 12000], oil: [null, 7000, 7000] },
 });
-/** Seed building type -> what limits its levels (s.4.5 / C8): a slots key or a deposit good. */
-const SEED_LIMIT = { farm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'], cottonp: ['slot', 'cotton'],
-  rubberp: ['slot', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'], silvermine: ['dep', 'silver'],
-  sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'] };
+import { LIMIT } from '../core/map/land.js';   // seed building type -> what limits its levels (s.4.5 / C8): the game's own rule
 
 const eq = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
 
@@ -99,13 +96,18 @@ export function mapChecks(R) {
   }
 
   // C8 seed levels within slots / known deposits; ports only with a harbour; fisheries only on a coast
+  // (arable land is one pool: the state's farms, plantations and livestock together, each crop only where it grows)
+  const slotUse = new Map();
   for (const b of R('seedBuildings')) {
     const s = stateById.get(b.state);
     if (!s) continue;
-    const lim = SEED_LIMIT[b.type];
+    const lim = LIMIT[b.type];
     if (lim) {
+      if (lim[2] && !(s.crops ?? []).includes(lim[2])) E('C8', `seed ${b.id}: ${lim[2]} does not grow in ${s.id}`);
+      const k = `${s.id}|${lim[1]}`, used = (lim[0] === 'slot' ? slotUse.get(k) ?? 0 : 0) + b.levels;
+      if (lim[0] === 'slot') slotUse.set(k, used);
       const cap = lim[0] === 'slot' ? (s.slots?.[lim[1]] ?? 0) : (s.deposits ?? []).find((d) => d.good === lim[1])?.known ?? 0;
-      if (b.levels > cap) E('C8', `seed ${b.id}: ${b.levels} levels over the ${lim[1]} limit ${cap}`);
+      if (used > cap) E('C8', `seed ${b.id}: ${used} levels over the ${lim[1]} limit ${cap}`);
     }
     if (b.type === 'port' && !(s.harbour > 0)) E('C8', `seed ${b.id}: a port in a state with no harbour`);
     if (b.type === 'fishery' && !s.seaZone) E('C8', `seed ${b.id}: a fishery in a state with no coast`);

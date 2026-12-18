@@ -19,6 +19,7 @@ import { info, line, ledger, buildingIdx, idx } from './lines.js';
 import { labourParams, P10, KEEP, DEP, HIRE_NOTE } from '../../core/labour/params.js';
 import { linesOf, signals, floorOf, workers, decisionMargin, expectedWeek, staffTarget, staffStep, STAFF, pinOf } from '../../core/labour/market.js';
 import { landOf } from '../../core/labour/plots.js';
+import { hasArable, arableUsed } from '../../core/map/land.js';
 import { candidates, investorHold } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
 import { openCap } from '../../core/state.js';
@@ -224,8 +225,9 @@ function plots(env, args, id) {
     const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
     const rural = !!H.rural?.[s], P0 = rural ? landOf(w, t, s) : 0;
     const extra = [info('rural', rural ? 'Rural state: the unemployed may take up subsistence farming' : 'Not rural: no subsistence farming for the unemployed', 'state', null, { word: true }),
-      info('land', 'Plot land (staff units at full yield)', 'plot', P0, { unit: 'qty' }),
-      info('cap', `At most ${P10.PLOT_CAP} × the land`, 'lock', P10.PLOT_CAP * (L.plotP0?.[s] ?? 0), { unit: 'qty' }),
+      ...(hasArable(t, s) ? [info('arable', 'Arable land (levels)', 'plot', t.states.rows[s].slots.arable, { unit: 'qty' }),
+        info('farmed', 'Held by farms, plantations and livestock, sites included (levels)', 'lock', arableUsed(w, s), { unit: 'qty' })] : []),
+      info('land', 'Plot jobs: free arable land × half a farm level\'s staff', 'plot', P0, { unit: 'qty' }),
       info('income', 'Food a plot worker eats a week (valued at the staple price)', 'grain', L.plotWage?.[s] ?? null, { unit: 'money' }),
       info('rule', `They take a wage job paying ${Math.round((P10.JOB_SWITCH - 1) * 100)}% more than the plot`, 'hire', null, { word: true })];
     return { id, title: `In Subsistence Farming in ${t.states.rows[s].name ?? sid(s)}`, icon: 'plot', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra],

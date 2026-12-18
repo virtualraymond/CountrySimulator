@@ -284,7 +284,7 @@ test('FIXED M3 labour room counts the unfilled jobs of existing buildings as tak
 
 test('FIXED B3 level limit: a (state, type) at its level limit (arable slots, deposits, harbour) is held in the game as in the warm-up',
   async () => {
-    // the map gives 1,000 arable levels a state: this one has them full at the start
+    // arable land held in full by the start's agricultural buildings
     const { fullArable } = await import('./fixtures/full-arable.js');
     const tables = fullArable((await loadTables(FULL)).tables);
     const w = createSim({ tables, tablesHash: 'h', seed: 'audit', startYear: 1836 }).world;

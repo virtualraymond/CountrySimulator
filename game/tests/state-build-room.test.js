@@ -11,7 +11,7 @@ import { limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { fullArable } from './fixtures/full-arable.js';
 
 const FULL = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
-// the map gives 1,000 arable levels a state: here each state has 3 free levels past its start farms
+// here each state has 3 free arable levels past its start farms, plantations and livestock
 const tables = fullArable((await loadTables(FULL)).tables, 3);
 
 test('queued levels use up the room; the order past it is refused with no_room', () => {

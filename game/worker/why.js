@@ -224,7 +224,7 @@ function walkAlert(env, a, out) {
       return;
     }
     case 'plots-full': {
-      // night 3: stopped at itself; the plots are full at PLOT_CAP x the state's farm land (core/labour/plots.js absorb),
+      // night 3: stopped at itself; the plots are full: every free arable level's peasant jobs are taken (core/labour/plots.js absorb),
       // so on to the people on plots against that room, then the jobless left over
       const s = a.state != null ? stateIdx(t, a.state) : -1;
       if (s < 0) break;

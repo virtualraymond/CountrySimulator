@@ -1,5 +1,5 @@
 // Depeasanting, politics / AI / investment / population part (docs DEPEASANTING.md s.5, 7, 8): the Land Reform law group,
-// the migration out-limit mapped from it, enclosure taking plot land, the investment hurdle gap on land buildings and
+// the migration out-limit mapped from it, farm levels taking plot land, the investment hurdle gap on land buildings and
 // distress emigration (heads and cash conserved). Small direct checks, no long runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +8,8 @@ import { createSim, runWeek } from '../core/tick.js';
 import { dateOf, makeBuilding } from '../core/state.js';
 import { moneyTotal } from '../core/money.js';
 import { fullArable } from './fixtures/full-arable.js';
+import { refreshLand } from '../core/labour/plots.js';
+import { freeArable, plotLevelStaff } from '../core/map/land.js';
 import { LG_IDS, NLG, L, MOVEMENT_OF } from '../core/politics/consts.js';
 import { lawInfo, lawRow, writeMirror } from '../core/politics/laws.js';
 import * as inv from '../core/finance/investment.js';
@@ -62,26 +64,24 @@ test('migration out-limit maps from Land Reform: Serfdom tied (x0.25), Tenant Fa
   assert.deepEqual(out, [0.25, 0.5, 1, 1]);
 });
 
-test('enclosure: under Commercialized Agriculture a farm level past the free slots takes 2 x its staff from plotP0, never below 0', () => {
-  // the map gives 1,000 arable levels a state: this one has them full at the start
-  const TIGHT = fullArable(AUR);
-  const sim = createSim({ tables: TIGHT, seed: 'dl', startYear: 1836 });
-  const w = sim.world, n = AUR.nations.index.get('yorsevholm');   // a state of full slots with plot land
-  const ctx = { world: w, tables: TIGHT, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
-  const farms = () => inv.candidates(ctx, n).filter((c) => c.type === 'farm' && c.place.enclose);
-  w.nations.landReform[n] = 1;                                    // Tenant Farmers: no enclosure
-  assert.equal(farms().length, 0);
-  w.nations.landReform[n] = 2;
-  const c = farms().find((x) => x.place.enclose.slotRoom < 1 && w.labour.plotP0[x.state] > 0);
-  assert.ok(c, 'a state with full slots and plot land');
-  const { landPerLevel } = c.place.enclose, P0 = w.labour.plotP0[c.state];
-  assert.ok(c.place.room >= 1, 'room counts the levels the plots could give up');
-  inv.startSite(ctx, { state: c.state, type: 'farm', owner: n, size: 1, cost: 1, equity: 0, loan: 0, bank: -1, enclose: c.place.enclose });
-  near(w.labour.plotP0[c.state], Math.max(0, P0 - landPerLevel));
-  assert.equal(w.sites.at(-1).enclosed, Math.min(P0, landPerLevel));
-  w.labour.plotP0[c.state] = landPerLevel / 4;                    // a quarter of a level of land left: the cut stops at 0
-  inv.startSite(ctx, { state: c.state, type: 'farm', owner: n, size: 1, cost: 1, equity: 0, loan: 0, bank: -1, enclose: c.place.enclose });
-  assert.equal(w.labour.plotP0[c.state], 0);
+test('arable land (V3): a farm level takes peasant plot land under every Land Reform law; no room past the arable pool', () => {
+  const sim = createSim({ tables: AUR, seed: 'dl', startYear: 1836 });
+  const w = sim.world, n = AUR.nations.index.get('yorsevholm'), k = plotLevelStaff(AUR);
+  const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  for (const step of [0, 1, 2, 3]) {
+    w.nations.landReform[n] = step;
+    const c = inv.candidates(ctx, n).find((x) => x.type === 'farm');
+    assert.ok(c, `a farm candidate under step ${step}`);
+    near(c.place.room, freeArable(w, AUR, c.state));             // the room is the free arable land, the plots' land included
+    refreshLand(w, AUR);
+    const P0 = w.labour.plotP0[c.state];
+    inv.startSite(ctx, { state: c.state, type: 'farm', owner: n, size: 1, cost: 1, equity: 0, loan: 0, bank: -1 });
+    refreshLand(w, AUR);
+    near(w.labour.plotP0[c.state], P0 - k);                      // half a farm level's staff of plot jobs a level
+  }
+  const TIGHT = fullArable(AUR), w2 = createSim({ tables: TIGHT, seed: 'dl', startYear: 1836 }).world;
+  const ctx2 = { world: w2, tables: TIGHT, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  for (let s = 0; s < w2.dims.nStates; s++) assert.equal(inv.limitRoom(ctx2, s, 'farm'), 0);
 });
 
 test('investment: land buildings and others share one hurdle (no land cut); a new line needs no import', () => {

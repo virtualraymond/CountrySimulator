@@ -76,7 +76,8 @@ test('states: zones, slots, minerals and reserves (s.4.2, s.8.3 worked example)'
   const { tables } = await full();
   const h = row(tables.states, 'halsund');
   assert.equal(h.seaZone, 'lantern_straits');
-  assert.deepEqual(h.slots, { arable: 1000, forest: 1000, fish: 1000, cotton: 1000, rubber: 0, sugar: 0, tobacco: 1000, vine: 1000, tea: 0, coffee: 0, silk: 1000, spice: 0, pasture: 1000 });
+  assert.deepEqual(Object.keys(h.slots), ['arable', 'forest', 'fish']);   // one arable pool (tools/slot-rules.js), timber and fish caps
+  assert.deepEqual(h.crops, ['cotton', 'tobacco', 'vine', 'silk', 'pasture']);   // Warm dry
   const coal = h.deposits.find((d) => d.good === 'coal');
   assert.equal(coal.reserve, 34200000);                               // 1000 levels x (19 x 12/52) x 52 x 150
   assert.equal(h.irrigationMax, 2);                                    // min(2, drought 2)

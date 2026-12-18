@@ -16,7 +16,7 @@ import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
 } from './params.js';
-import { absorb, toPlot, plotWorkers, landOf, sumPlots, capPlots, homestead, settle, moveFamilies, freePeasants } from './plots.js';
+import { absorb, toPlot, plotWorkers, landOf, sumPlots, capPlots, settle, moveFamilies, freePeasants, refreshLand } from './plots.js';
 import { landReformOf, trackLandReform } from './landReform.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
@@ -607,7 +607,7 @@ function coOwnOf(world, tables, LP, out) {
  * (capacity wore): down to full. Glut: above 1.05 x need with the reserve under half: min(E - need, 3% of E). Lay-off
  * (decided in decide): each line's step toward its target, e.cut (at most 3% of its staff). Quits to a family plot (owner Q5, rural states): a wage line whose pay x 1.10
  * <= last week's plot income per su loses up to POACH_MAX of its staff a week to the plot (own: the same bound as
- * poaching), within the plot's room PLOT_CAP x P0 and the profession's workers.
+ * poaching), within the free plot jobs (P0 - P) and the profession's workers.
  */
 export function separate(ctx) {
   const { world, tables } = ctx;
@@ -620,7 +620,7 @@ export function separate(ctx) {
       if (H.onPlot[g] > W) H.onPlot[g] = Math.max(0, W);     // deaths and moves: never more on a plot than workers
       wq[g] = Math.max(0, W - H.onPlot[g]);
     }
-    room[s] = H.rural[s] ? Math.max(0, P10.PLOT_CAP * landOf(world, tables, s) - plotWorkers(world, tables, s, coOwn[s])) : 0;
+    room[s] = H.rural[s] ? Math.max(0, landOf(world, tables, s) - plotWorkers(world, tables, s, coOwn[s])) : 0;
   }
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
@@ -962,7 +962,7 @@ export function plotsStep(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), lab = scratchOf(ctx);
   coOwnOf(world, tables, LP, lab.coOwn);
-  capPlots(ctx);                                            // peasants above PLOT_CAP x P0 after an enclosure cut become jobless
+  capPlots(ctx);                                            // peasants above the plot jobs P0 (land a farm took) become jobless
   absorb(ctx, emp(ctx).J, lab.coOwn);
 }
 
@@ -1147,7 +1147,7 @@ export function derive(ctx) {
 /** openings(ctx) = needs + decide (P4 name kept for tests and tools). */
 export function openings(ctx) { needs(ctx); decide(ctx); }
 /** hire(ctx) = separate + match + plots + settleGroups (P4 name kept for tests and tools). */
-export function hire(ctx) { separate(ctx); match(ctx); plotsStep(ctx); settleGroups(ctx); }
+export function hire(ctx) { refreshLand(ctx.world, ctx.tables); separate(ctx); match(ctx); plotsStep(ctx); settleGroups(ctx); }
 /** updateWages(ctx) = derive (P4 name kept). */
 export function updateWages(ctx) { derive(ctx); }
 
@@ -1245,7 +1245,6 @@ export function monthEnd(ctx) {
     }
   }
   settle(ctx);                                               // plot workers become Peasants (collapse item 7)
-  homestead(ctx);                                            // Homesteading: spare land opens plots (DEPEASANTING s.5)
   L.months += 1;
   for (let n = 0; n < world.dims.nNations; n++) {
     const u = unemployment(world, n);
