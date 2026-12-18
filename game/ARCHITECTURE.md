@@ -1,4 +1,4 @@
-# Ledger of Nations v2: architecture (Phase 0 foundations)
+# Ledger of Nations v2: architecture
 
 Source of truth for the module layout and the interfaces every package builds behind.
 Plan: `lon\design\plans\build_plan.md` (sections 1, 2, 4, 6, 8). Change an interface here first, then the code.
@@ -13,23 +13,24 @@ Ground rules
 - UI rule from the owner: every colour is paired with an icon, arrow or sign. No new keyboard shortcuts.
 - Budget: 150 ms per game month in the worker (250 ms hard limit), 40 ms per weekly tick (60 ms hard).
 
-## 1. Folders and owners
+## 1. Folders
 
-| Folder | What lives there | Owner (Phase 0 package) |
-| --- | --- | --- |
-| `core/` | Simulation core: `rng.js`, `hash.js`, `state.js`, `tick.js`, `ledger.js`; later `core/stages/<stage>.js` and `core/commands/` | Lead / architect. Stage files: the package of the phase that fills them |
-| `data/` | `load.js` (loader + hash); generated JSON: `data/tables/` (content tables + `manifest.json`) and `data/aurelith/` (full map: nations, states, legs). Never hand-edited while the Markdown drafts are the source | Schema / JSON / checker package (`load.js` interface fixed here) |
-| `tables/` | Table code: `schema.js` (schema language), `schemas/<table>.js` (one schema per table), `check.js` (table checker: `check(tables)` for `loadTables`, `checkTables` -> errors + warnings), `CHECK-REPORT.md` (generated findings) | Schema / JSON / checker package |
-| `maps/` | One folder per map, same format as `tables/`: `maps/test5/` (5 states, 2 nations), `maps/mid12/` (12 states, 3 nations), both loaded after `maps/testmodel/` (the test model's goods and building types, used in place of `tables/`); all written by `tools/make-test-maps.js`; full Aurelith in Phase 8 | Test-map tables package |
-| `harness/` | Node runner: scenario files, seeds, metrics library, report, golden traces (`harness/golden/`), speed probe | Harness package |
-| `worker/` | `protocol.js` (message names, fixed here), `sim.worker.js`, main-thread fallback runner, snapshot builder | Build and worker shell package |
-| `ui/` | Main-thread screens. Phase 0: shell page only. Debug panels from Phase 1; screens Phase 9 | Build and worker shell package (Phase 0) |
-| `saves/` | `envelope.js`, `migrations.js`, IndexedDB slots, gzip, export / import, `golden/` saves | Saves and migration package |
-| `tools/` | Re-runnable scripts: `md2json.js` (Markdown drafts -> `data/tables/` + `data/aurelith/`), `check-tables.js` (convert, load, check, write `tables/CHECK-REPORT.md`), `art/make_web.py` (Python + Pillow; masters -> `art/` + `art/manifest.json`), `build.js` (-> `dist/`) | Each script by the package that needs it (schema, art pipeline, build) |
-| `tests/` | `node --test` files, one per package: `tests/<package>.test.js`; fixtures under `tests/fixtures/` | Every package |
-| `art/`, `dist/` | Generated output only (web art, build). Never edited by hand | Art pipeline / build |
-
-The v1 files at the worktree root (`index.html`, `art/`, `tools/`) are never edited from v2 work.
+| Folder | What lives there |
+| --- | --- |
+| `core/` | Simulation core: `tick.js` (the weekly stages), `state.js`, `rng.js`, `hash.js`, `ledger.js`, `hooks.js`; one folder per system (`market`, `trade`, `labour`, `pop`, `finance`, `fiscal`, `politics`, `progress`, `research`, `ai`, `events`, `map`, `commands`, `stages`) |
+| `data/` | `load.js` (loader + tables hash); generated JSON in `data/tables/` (content tables, `manifest.json`) and `data/aurelith/` (the full map and the 1836 start: `start*.json`). Rebuilt by tools, never edited by hand |
+| `tables/` | `schema.js`, `schemas/<table>.js`, `check.js` (table checker), `CHECK-REPORT.md` (generated) |
+| `maps/` | Test maps in the `tables/` format: `testmodel/`, `test5/` (5 states), `mid12/` (12 states); written by `tools/make-test-maps.js` |
+| `worker/` | `worker.js` (Web Worker entry), `host.js` (answers the protocol; runs on the worker or the main thread), `client.js` (main-thread side), `protocol.js`, `snapshot.js`, `detail.js` and `explain/` (hover and Why? replies), `overlays.js` (map modes), `playlog.js` |
+| `ui/` | Browser screens and shell: `app.js`, `screens.js` (registry; panel kinds side / wide / full), `screens/`, `kit/`, `map/`, `tutorial/`, `audio/`, `theme.css`. Map: `docs/ledger/map/code-ui.md` in the Kingdom Simulator folder |
+| `saves/` | `envelope.js`, `codec.js`, `migrations.js`, `storage.js`, `idb-storage.js`, `file-storage.js`, `golden/` saves |
+| `harness/` | Node runner `run.js`, `lib/`, `scenarios/`, golden traces `golden/` |
+| `scenarios/` | Scenario files for `tools/scenario.js` (section 11) |
+| `tutorial/` | Tutorial chapter scenarios (`chN.scenario.json`); saves built by `tools/make-tutorials.js` |
+| `specs/` | Specs and audits that code comments cite (`specs/INDEX.md`), and `UI-COPY.md` (UI wording rules) |
+| `tools/` | Re-runnable scripts: dev server `serve.js`, table conversion and checks, the warm-up and start builders (`warmup.js`, `start-*.mjs`), play-log reader `logs.js`, art pipeline `art/`, measuring scripts. Map: `docs/ledger/map/code-tools-tests.md` |
+| `tests/` | `node --test` files; fixtures under `tests/fixtures/` |
+| `art/` | Generated web art and `manifest.json`; never edited by hand |
 
 ## 2. Tables and the tables hash (`data/load.js`)
 
@@ -204,6 +205,7 @@ Required check: save -> load -> run 52 weeks gives the same `hashWorld` as runni
 
 ```
 npm test          # node --test, all tests/*.test.js
+node tools/serve.js 8871   # dev server: the game at http://localhost:8871 (play logs in logs/, read with tools/logs.js)
 npm run harness   # every scenario in harness/scenarios/ (node harness/run.js --scenario X --seeds N --years Y [--record])
 node tools/scenario.js scenarios/<file>.json   # one precise 1-year scenario (s.11); the default way to check a rule
 ```
