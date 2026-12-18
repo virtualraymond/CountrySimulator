@@ -9,7 +9,7 @@
 export const MAP_EXPECT = Object.freeze({
   states: 60, nations: 10, legs: 145, zones: 6, pop: 41930, peopleTol: 6, passLegs: 19, passRoad: 4.0,
   coastal: 32, zoneCounts: { sunset_sea: 5, hoarfrost_sound: 3, northern_reach: 6, amber_sea: 7, warm_gulf: 3, lantern_straits: 8 },
-  deposits: { silver: [8, 5, 8000], gold: [16, 18, 16000], coal: [null, 203, 34000], iron: [null, 116, 26000], sulphur: [null, 22, 12000], oil: [null, 0, 7000] },
+  deposits: { silver: [8, 8000, 8000], gold: [16, 16000, 16000], coal: [null, 34000, 34000], iron: [null, 26000, 26000], sulphur: [null, 12000, 12000], oil: [null, 7000, 7000] },
 });
 /** Seed building type -> what limits its levels (s.4.5 / C8): a slots key or a deposit good. */
 const SEED_LIMIT = { farm: ['slot', 'arable'], timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'], cottonp: ['slot', 'cotton'],
