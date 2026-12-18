@@ -6,6 +6,7 @@
 //
 //   freightModel(reply, me, stateNation) -> { rows, totals, legs, other } (pure; tests)
 //   freightHtml(model, tables) -> HTML (pure; tests)
+//   debugHtml(on, pending) -> the debug switch for free transport (command debug_free_freight; legs.freeFreight)
 
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
@@ -48,6 +49,15 @@ function buildCell(n) {
   }
   if (n.blocked > 0) return `<span class="fr-dim" title="${esc(`${n.buildName} is at its level limit in ${n.name}`)}">${icon('lock', { size: 13 })}no room</span>`;
   return `<span class="fr-ok">${icon('check', { size: 13 })}enough coming</span>`;
+}
+
+/** debugHtml(on, pending) -> the free-transport debug switch. pending: the value sent, not yet applied (null: none). */
+export function debugHtml(on, pending = null) {
+  const want = pending ?? on;
+  const state = pending != null && pending !== on ? `turns ${pending ? 'on' : 'off'} next week` : (on ? 'ON' : 'off');
+  return `<div class="fr-dbg${on ? ' on' : ''}" title="Debug, for testing prices: every route ships with no freight cost and no capacity limit at ports, rivers, canals and railways. Paths and travel times stay the same.">`
+    + `<label>${icon('warning', { size: 14 })}<b>Debug:</b> free transport, unlimited capacity `
+    + `<input type="checkbox" data-free-freight${want ? ' checked' : ''}></label> <span class="fr-dbg-s">${esc(state)}</span></div>`;
 }
 
 /** freightHtml(model, tables) -> the screen body. */
@@ -108,6 +118,10 @@ const CSS = `
 .fr-ok { color: var(--pos); }
 .fr-sub { margin: 8px 0 2px; font-size: 15px; display: flex; gap: 6px; align-items: center; font-family: Georgia, serif; }
 .fr-legs { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.fr-dbg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px dashed var(--warn); border-radius: 5px; padding: 3px 8px; }
+.fr-dbg label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.fr-dbg.on { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.fr-dbg-s { color: var(--dim, #8a8a8a); }
 .fr-foot { font-size: 12px; color: var(--dim, #8a8a8a); margin: 6px 0 0; }
 `;
 function injectCss() {
@@ -115,14 +129,16 @@ function injectCss() {
   const s = document.createElement('style'); s.id = 'css-freight'; s.textContent = CSS; document.head.append(s);
 }
 
-let el = null, C = null, reply = null, lastWeek = null, loading = false;
+let el = null, C = null, reply = null, lastWeek = null, loading = false, pendingFree = null;
 
 function render() {
   if (!el || !C) return;
   if (!reply) { el.innerHTML = `<section class="fr" data-screen="freight"><p>${icon('timer')}Measuring freight…</p></section>`; return; }
   if (reply.error) { el.innerHTML = `<section class="fr" data-screen="freight"><p>${icon('warning')}${esc(reply.error)}</p></section>`; return; }
   const m = freightModel(reply, C.me, C.store.static?.stateNation ?? []);
-  el.innerHTML = `<section class="fr" data-screen="freight">${freightHtml(m, C.tables)}</section>`;
+  const on = reply.freeFreight === true;
+  if (pendingFree === on) pendingFree = null;
+  el.innerHTML = `<section class="fr" data-screen="freight">${debugHtml(on, pendingFree)}${freightHtml(m, C.tables)}</section>`;
 }
 
 async function load() {
@@ -136,6 +152,13 @@ export function mount(target, ctx) {
   injectCss();
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
+  el.addEventListener('change', (e) => {
+    const box = e.target.closest?.('[data-free-freight]');
+    if (!box || !C) return;
+    pendingFree = box.checked;
+    C.send({ kind: 'debug_free_freight', args: { on: box.checked } });
+    render();
+  });
   C = ctx; reply = null; lastWeek = ctx.store.week;
   render();
   load();
@@ -147,4 +170,4 @@ export function update(snap) {
   load();
 }
 
-export function unmount() { el?.remove(); el = null; C = null; reply = null; }
+export function unmount() { el?.remove(); el = null; C = null; reply = null; pendingFree = null; }

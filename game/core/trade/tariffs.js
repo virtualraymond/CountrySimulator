@@ -314,6 +314,13 @@ export function syncClosedLegs(world, tables) {
 }
 
 export const COMMANDS = Object.freeze({
+  /** debug_free_freight { on } (debug, Freight screen): every route ships with no freight cost and no capacity limit
+   *  (legs.freeFreight). For testing the price system; any nation may send it; it applies to the whole world. */
+  debug_free_freight(ctx, cmd) {
+    if (!ctx.world.trade) return reject(ctx, cmd, 'no_trade');
+    ctx.world.trade.freeFreight = cmd.args?.on === true;
+  },
+
   setTariff(ctx, cmd) {
     const n = cmdNation(ctx, cmd); if (n < 0) return;
     let level = cmd.args?.level;

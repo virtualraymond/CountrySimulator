@@ -268,6 +268,7 @@ function bottlenecks(env) {
   return { id: 'bottlenecks', group: 'market', compare: 'Goods turned away for lack of freight (a week, recent average), and the levels to build',
     legend: [{ band: 'jl-neg', word: 'many goods turned away', icon: 'warning' }, { band: 'jl-warn', word: 'some goods turned away', icon: 'wagon' },
       { band: 'none', word: 'none turned away', icon: '—' }, { band: 'rail', word: 'orange line: river, canal or rail full, the rest goes by road', icon: 'rail' }],
+    freeFreight: w.trade?.freeFreight === true,   // debug switch (legs.freeFreight; the Freight screen shows it)
     states, legs, list: own.slice(0, 12).map(({ s, ...n }) => n), listTotal: own.length, foreign,
     note: own.length ? (foreign ? `${foreign} more in other nations' states (not listed: you cannot build there).` : null)
       : list.length ? 'None of your states turns goods away; other nations\' states do.' : 'No goods turned away for lack of freight.' };

@@ -194,6 +194,10 @@ export const HELD_IDS = Object.freeze(['haulage', 'railfreight', 'shipping']);
 export const PORT_TYPE = 'port';
 /** Weekly coast (port handling) capacity per port level. */
 export const portCapacity = (levels) => CAPACITY.portPerLevel * levels;
+/** freeFreight(world) -> true while the debug switch world.trade.freeFreight is on (command debug_free_freight,
+ *  Freight screen): routes pay no freight and every port, river, canal and rail leg that exists has no capacity limit.
+ *  Paths, modes and transit times are unchanged. A price-system test only (Raymond, 17 Dec 2026). */
+export const freeFreight = (world) => world?.trade?.freeFreight === true;
 
 const NM = 6; // modes per leg in world.legs.used / full
 
@@ -382,8 +386,9 @@ export function ports(world, tables) {
   // port's capacity and method and reused only while every one of them is unchanged (same result, no rebuild).
   // Callers only read the arrays.
   if (c.res && c.pinned) return c.res;   // inside traders.runFreight (pinPorts): no stage step there changes buildings
+  const free = freeFreight(world);
   if (c.res) {
-    let same = true;
+    let same = c.res.free === free;   // the debug switch: a new answer, so unit records and route lists are rebuilt
     for (let j = 0; j < c.idx.length; j++) {
       const b = B[c.idx[j]];
       if (b.type !== PORT_TYPE || b.capacity !== c.cap[j] || b.method !== c.meth[j] || b.state !== c.st[j]
@@ -403,7 +408,7 @@ export function ports(world, tables) {
     levels[b.state] += open;
     if (typeof b.method === 'string' && !/sail/i.test(b.method)) steam[b.state] = 1;
   }
-  c.res = { levels, steam };
+  c.res = { levels, steam, free };
   return c.res;
 }
 
@@ -424,6 +429,10 @@ const portCache = new WeakMap();
  * COAST: l = the PORT STATE index -> 40 x its port levels. SEA: Infinity (the coast leg binds).
  */
 export function legCapacity(world, tables, l, mode) {
+  const cap = capacityOf(world, tables, l, mode);
+  return cap > 0 && freeFreight(world) ? Infinity : cap;   // debug switch: a mode that exists has no limit
+}
+function capacityOf(world, tables, l, mode) {
   if (mode === MODE.SEA) return Infinity;
   if (mode === MODE.COAST) return portCapacity(ports(world, tables).levels[l]);
   const G = legGraph(tables), L = world.legs;
@@ -705,7 +714,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   }
   const portShare = new Float64Array(nS).fill(1);
   for (let p = 0; p < nS; p++) {
-    const cap = portCapacity(P.levels[p]), req = portReq[p];
+    const cap = P.free && P.levels[p] > 0 ? Infinity : portCapacity(P.levels[p]), req = portReq[p];
     const full = req > cap ? 1 : 0;
     if (full) { portShare[p] = cap / req; H[p * HELD.N + HELD.port] = req - cap; }
     if (full !== L.portFull[p]) {

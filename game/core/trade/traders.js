@@ -171,8 +171,8 @@ function unitsOf(tables, graph, P, route) {
     && u.good === route.good && u.graph === graph) {
     if (u.P === P) return u;
     // a new ports answer (a port's level moved): still valid while every coast / sea step's start port has the same steam
-    let same = true;
-    for (let j = 0; j < u.steamAt.length; j++) if (P.steam[u.steamAt[j]] !== u.steamWas[j]) { same = false; break; }
+    let same = u.free === P.free;
+    for (let j = 0; same && j < u.steamAt.length; j++) if (P.steam[u.steamAt[j]] !== u.steamWas[j]) { same = false; break; }
     if (same) { u.P = P; return u; }
   }
   const g = route.good, { bulk, cls } = goodFreight(tables), n = route.legs.length;
@@ -181,11 +181,12 @@ function unitsOf(tables, graph, P, route) {
   for (let i = 0; i < n; i++) {
     const m = route.modes[i];
     start[i] = legStart(graph, route, i);
+    if (P.free) { road[i] = m <= MODE.RAIL ? 0 : NaN; continue; }   // debug switch: no freight to buy (legs.freeFreight)
     plan[i] = legUnits(graph, route.legs[i], m, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, m), hopWeeks(graph, route, i));
     road[i] = m <= MODE.RAIL ? legUnits(graph, route.legs[i], MODE.ROAD, route.dir[i], bulk[g], cls[g]) : NaN;
     if (m >= MODE.COAST) { const s = legStart(graph, route, i); steamAt.push(s); steamWas.push(P.steam[s]); }
   }
-  u = { legs: route.legs, modes: route.modes, dir: route.dir, sea: route.sea, P, good: g, graph, plan, road, start,
+  u = { legs: route.legs, modes: route.modes, dir: route.dir, sea: route.sea, P, free: P.free, good: g, graph, plan, road, start,
     land: landLegs(route), steamAt, steamWas };
   if (Object.prototype.hasOwnProperty.call(route, UNITS)) route[UNITS] = u;
   else Object.defineProperty(route, UNITS, { value: u, writable: true, configurable: true });   // not enumerable: tests' deepEqual
@@ -198,6 +199,7 @@ function stepUnitsNow(tables, graph, P, route) {
   for (let i = 0; i < n; i++) {
     const m = route.modes[i];
     start[i] = legStart(graph, route, i);
+    if (P.free) { plan[i] = 0; road[i] = NaN; continue; }   // debug switch: no freight to buy
     plan[i] = legUnits(graph, route.legs[i], m, route.dir[i], bulk[g], cls[g], stepSteam(P, graph, route, i, m), hopWeeks(graph, route, i));
     road[i] = m <= MODE.RAIL && m !== MODE.ROAD && route.legShare ? legUnits(graph, route.legs[i], MODE.ROAD, route.dir[i], bulk[g], cls[g]) : NaN;
   }
@@ -275,7 +277,7 @@ export function routeCosts(ctx, route, graph, u = null, out = null) {
   }
   let seaUnits = 0;
   if (route.sea) {
-    seaUnits = seaUnitsOf(bulk[g], cls[g], route.sea);
+    seaUnits = legs.freeFreight(world) ? 0 : seaUnitsOf(bulk[g], cls[g], route.sea);   // debug switch: free shipping
     const p = route.sea.port;
     const cost = seaUnits > 0 ? seaUnits * servicePrice(world, p, serviceOfMode(tables, MODE.SEA)) : 0;
     before += convert(world, cost, world.states.nation[p], srcN);
