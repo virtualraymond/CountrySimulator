@@ -100,8 +100,8 @@ export function run(ctx, n, d) {
       addIntent(world, n, { desk: 'works', act: 'build', target });
     }
   }
+  worksConstruction(ctx, n);   // V3: a construction sector under its wanted output is queued first
   worksStateBuild(ctx, n, best, bar);
-  worksConstruction(ctx, n);
   worksFreight(ctx, n);   // ports, wagon yards and railways where freight turns goods away (17 Dec 2026)
   worksNudge(ctx, n, d, all, spendS(world, n));
   return keepS.size + top.length;

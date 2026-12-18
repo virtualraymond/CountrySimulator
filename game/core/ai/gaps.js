@@ -5,7 +5,7 @@
 // Works desk (works.js calls these after scoring):
 //   stateBuild: the desk's best option passes its bar (1.2; 0.8 when the band is over / surplus or the works programme
 //     is on = surplus step 4 "fund the best Works project above 0.8"), the Economic system lets the state build it,
-//     (no slider gate: state works pay as they buy), the band is not short / freeze and n has nothing queued:
+//     (no slider gate: state works pay as they buy), the band is not short / freeze, n has nothing queued and govRoom:
 //     state_build { state, type, size = investment.sizeOf (the private rule on the return; audit M8) } (rail lines:
 //     projectSize(scale, R x hurdle, hurdle) with R as the return ratio; PROVISIONAL).
 //   nudge subsidy: a type on the archetype chain (build weight > 1) whose return is under the hurdle by at most 3 points
@@ -17,7 +17,11 @@
 //   One nudge a desk run.
 // (The AI lend step, surplus order step 5, is gone: no state-to-state loans, V3WAY-17DEC s.7. lend_abroad is refused.)
 
-import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels, crewPerUnit, buildWeeks } from '../finance/investment.js';
+import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels, siteLimit, INVEST } from '../finance/investment.js';
+import { mintingWeek } from '../fiscal/index.js';
+import { labourParams } from '../labour/params.js';
+import { joblessOf } from '../labour/market.js';
+import { freePeasants } from '../labour/plots.js';
 import { HELD, CAPACITY } from '../trade/legs.js';
 import { recipeOf } from '../production.js';
 import { listServices } from '../state.js';
@@ -30,7 +34,7 @@ import { HOLDER } from '../money.js';
 import { buildWeight } from './personality.js';
 import { BAND } from './score.js';
 import { aiReason } from './reasons.js';
-import { issue, mainGood, nid } from './util.js';
+import { issue, mainGood, nid, capitalState } from './util.js';
 
 export const GAPS = Object.freeze({ SUBSIDY_RATE: 0.05, SUBSIDY_WEEKS: 260, SUBSIDY_GAP: 0.03, SUBSIDY_SPEND: 0.05,
   LICENCE_RATE: 0.05, LICENCE_WEEKS: 52, FLOOR_WEEKS: 26, LEND_MARGIN: 0.01, FREIGHT_STEP: 3 });
@@ -42,7 +46,7 @@ export function worksStateBuild(ctx, n, best, bar) {
   const { world } = ctx, F = world.fiscal, ai = world.ai;
   if (!F || !best || !(best.R >= bar)) return false;
   if (ai.band[n] === BAND.SHORT || ai.band[n] === BAND.FREEZE) return false;
-  if ((F.queue ?? []).some((q) => q.nation === n)) return false;
+  if ((F.queue ?? []).some((q) => q.nation === n) || !govRoom(ctx, n)) return false;
   const c = best.c, u = c.perUnit;
   // investment audit M8 (a), 16 Dec 2026: sized by the private rule on the return (investment.sizeOf: projectSize(scale,
   // ret, hurdle), at least MIN_SIZE, a new line at most its import gap, under the level limit); was the benefit ratio R
@@ -63,48 +67,122 @@ export function worksStateBuild(ctx, n, best, bar) {
 }
 
 /**
- * worksConstruction(ctx, n) -> true when a state_build of construction sector levels was issued. The sector grows with the
- * shortfall (Raymond, 18 Dec 2026; buildings-construction.md): while the nation's sites want more points than its sector
- * makes, the AI keeps ordering sector levels. Construction points are national, so the gap is the nation's: the points
- * wanted last week less the points sold (services.demand / sold hold the nation's figures in each of its states). A level
- * short of materials still adds points (it makes at least half, the input rule), so levels are counted at the share of
- * their full output they make now, never under one half. Orders are priority items, so sector sites come first among the
- * government's projects, inside the Economic System law's state share. Pace: the sector levels queued or being built stay
- * within what that share of last week's points builds at a site's full rate, so the sector grows as fast as its share
- * allows and an order made for a backlog that later clears stays small.
+ * Construction sector growth, Victoria 3's rule (Raymond, 18 Dec 2026, "use vic3 rule"; buildings-construction.md). V3 sizes
+ * the sector by money, not by the queue (00_default_strategy.txt wanted_construction_output): 2 to 10 points by GDP, + 1 a
+ * week per 750 of weekly investment-pool income past the first 7,500, + 1 per 5,000 of government income (at most 200),
+ * + 1 per 2M people (at most 100), + 10 from 2M people. Our money and people map onto V3's through the construction point
+ * itself: V3's goods bill for a point at base prices is 1,000 (pm_wooden_buildings: 25 fabric + 75 wood at 20, 2 points a
+ * level), so a V3 pound is (our cost of a point ÷ 1,000) of ours; V3 staffs a point with 500 people (1,000 a level), so a V3
+ * person is (our people a point ÷ 500) of ours. Each term is then the same number of points per point's worth of money or
+ * workforce as in V3. Pool income is what the owners' pool commits a week (INVEST.POOL_MONTH of its cash a month);
+ * government income is the treasury's weekly taxes and minting. V3 ranks and strategies add nothing (no ranks here).
+ */
+export const SECTOR = Object.freeze({
+  V3_CP_COST: 1000, V3_CP_STAFF: 500,                    // V3 pounds and people a construction point (see above)
+  GDP_MIN: 2, GDP_MAX: 10, GDP_PER: 2e6, GDP_K: 8,       // add 2 + 8 x GDP ÷ 2M, at most 10
+  POOL_FREE: 7500, POOL_PER: 750,                        // investment_pool_income: - 7,500, ÷ 750
+  INCOME_PER: 5000, INCOME_MAX: 200,                     // fixed_income ÷ 5,000, at most 200
+  POP_PER: 2e6, POP_MAX: 100, POP_KICK: 2e6, KICK: 10,   // total_population ÷ 2M (at most 100); + 10 from 2M
+  CRITICAL: 0.75, EXCESSIVE: 1.05,                       // MONEY_SPENDING_CONSTRUCTION_CRITICAL / _EXCESSIVE_THRESHOLD
+  GOV_BASE: 1, GOV_PER_CP: 0.05,                         // CONSTRUCTION_MAX_NUM_GOVERNMENT_BUILDING_CONSTRUCTIONS_BASE / _SCALED
+  PLACE_BASE: 1000, PLACE_CAPITAL: 250, PLACE_NO_STAFF: 0.01,   // GOVERNMENT_BUILDING_BASE_VALUE, _STATE_CAPITAL_FACTOR, _NO_AVAILABLE_WORKFORCE_FACTOR
+  PLACE_FIRST_POP: 250000, PLACE_FIRST: 1.5,             // GOVERNMENT_BUILDING_STATE_POP_CONSTRUCTION_SECTOR_IMPORTANCE_THRESHOLD / _MULT
+});
+
+/** sectorLevel(tables) -> { perLevel: points a level makes a week, staff: people a level employs (pop units) } of the base method. */
+function sectorLevel(tables) {
+  const mrow = tables.methods?.rows?.find((r) => r.building === CONSTRUCTION);
+  return { perLevel: (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52, staff: (mrow?.staff ?? []).reduce((t, x) => t + (x.qty ?? 0), 0) };
+}
+
+/**
+ * wantedConstruction(ctx, n) -> { want, made, cp, terms: { gdp, pool, income, pop } } or null: V3's wanted construction
+ * points a week for nation n (above), the points its sector can make now (V3's actual output: open levels x staffing x the
+ * input factor, so a level short of materials makes less; the sector runs only the share its sites use) and its open
+ * capacity (siteLimit's cp).
+ */
+export function wantedConstruction(ctx, n) {
+  const { world, tables } = ctx, sv = world.services, F = world.fiscal;
+  const k = serviceOf(tables);
+  if (!sv || k < 0) return null;
+  const nS = world.dims.nStates, nK = sv.band.length / nS;
+  let s0 = -1, nOwn = 0, pop = 0;
+  for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) { if (s0 < 0) s0 = s; nOwn++; pop += world.households?.pop?.[s] ?? 0; }
+  const { perLevel, staff } = sectorLevel(tables);
+  const K = sv.base[s0 * nK + k];                        // the nation's cost of a point where it is made
+  if (s0 < 0 || !(K > 0) || !(perLevel > 0)) return null;
+  const S = SECTOR, f = K / S.V3_CP_COST;                // our money a V3 pound
+  const gdp = Math.min(S.GDP_MAX, S.GDP_MIN + S.GDP_K * Math.max(0, world.nations.outputYear?.[n] ?? 0) / f / S.GDP_PER);
+  const poolWeek = INVEST.POOL_MONTH * 12 / 52 * Math.max(0, world.nations.ownersCash[n]);
+  const pool = Math.max(0, poolWeek / f - S.POOL_FREE) / S.POOL_PER;
+  const incomeWeek = (F?.taxAvg?.[n] ?? 0) + mintingWeek(world, n, nOwn);
+  const income = Math.min(S.INCOME_MAX, Math.max(0, incomeWeek) / f / S.INCOME_PER);
+  const people = staff > 0 ? pop * S.V3_CP_STAFF * perLevel / staff : 0;   // V3 people: our workforce in points x 500
+  const popT = Math.min(S.POP_MAX, people / S.POP_PER) + (people >= S.POP_KICK ? S.KICK : 0);
+  let made = 0;   // V3's actual output: what the open, staffed levels make at their materials' input factor
+  for (const bd of world.buildings) {
+    if (bd.type !== CONSTRUCTION || bd.closed || world.states.nation[bd.state] !== n) continue;
+    const o = recipeOf(tables, bd).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    if (o) made += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0)) * (bd.run ?? 1) * (bd.inFactor ?? 1);
+  }
+  return { want: gdp + pool + income + popT, made, cp: siteLimit(ctx, n).cp, terms: { gdp, pool, income, pop: popT } };
+}
+
+/**
+ * govRoom(ctx, n) -> true while nation n's AI may add a government construction: those queued or being built (each order or
+ * state site counts one, whatever its levels) stay under GOV_BASE + GOV_PER_CP x its sector's points a week (V3
+ * CONSTRUCTION_MAX_NUM_GOVERNMENT_BUILDING_CONSTRUCTIONS_*). Every AI state order passes it: works, sector and freight.
+ */
+export function govRoom(ctx, n) {
+  const { world } = ctx;
+  let gov = 0;
+  for (const q of world.fiscal?.queue ?? []) if (q.nation === n) gov++;
+  for (const x of world.sites ?? []) if (stateBuild.isStateSite(x) && world.states.nation[x.state] === n) gov++;
+  return gov < SECTOR.GOV_BASE + SECTOR.GOV_PER_CP * siteLimit(ctx, n).cp;
+}
+
+/** freeHands(world, tables, s) -> workers state s could give a new sector level: jobless and plot hands, free peasants. */
+function freeHands(world, tables, s) {
+  const LP = labourParams(tables), H = world.households, p = LP.ha;
+  if (p < 0 || !H?.employed || !world.labour) return Infinity;
+  return joblessOf(world, LP, s, p) + (H.onPlot?.[s * LP.nP + p] ?? 0) + (LP.WP?.[p] && LP.co >= 0 ? freePeasants(world, tables, s) : 0);
+}
+
+/**
+ * worksConstruction(ctx, n) -> true when a state_build of one construction sector level was issued. V3's rule (above):
+ * while the points the sector made are under EXCESSIVE x wanted, the AI adds a level, a priority item when under CRITICAL x
+ * wanted. Pace: govRoom, and the works desk orders it before its other projects (V3 queues the critical need first). Place, V3's government building score: PLACE_BASE, +
+ * PLACE_CAPITAL in the capital, x PLACE_NO_STAFF where the free hands cannot staff a level, x PLACE_FIRST in a state over
+ * PLACE_FIRST_POP (V3 people) with no sector yet; material prices play no part. The queue of sites plays no part either.
  */
 export function worksConstruction(ctx, n) {
-  const { world, tables } = ctx, F = world.fiscal, sv = world.services;
-  const k = serviceOf(tables);
-  if (!F || !sv || k < 0 || world.week < 1) return false;
+  const { world, tables } = ctx, F = world.fiscal, S = SECTOR;
+  if (!F || world.week < 1) return false;
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
-  const nK = sv.band.length / world.dims.nStates;
-  const mrow = tables.methods?.rows?.find((r) => r.building === CONSTRUCTION);
-  const perLevel = (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52;   // one level makes its base method's points a month
-  const own = [];
-  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) own.push(s);
-  if (!own.length || !(perLevel > 0)) return false;
-  const i0 = own[0] * nK + k, sold = sv.sold ? sv.sold[i0] : sv.supply[i0], g = sv.demand[i0] - sold;
-  if (!(g > 1e-6)) return false;
-  let levels = 0;
-  for (const bd of world.buildings) if (bd.type === CONSTRUCTION && !bd.closed && world.states.nation[bd.state] === n) levels += Math.max(0, bd.capacity - (bd.moth ?? 0));
-  const each = perLevel * (levels > 0 ? Math.min(1, Math.max(0.5, sold / (levels * perLevel))) : 1);   // what a new level adds
-  let coming = 0;
-  for (const q of F.queue ?? []) if (q.nation === n && q.type === CONSTRUCTION) coming += q.size ?? 0;
-  for (const x of world.sites ?? []) if (!x.done && !x.abandoned && x.nation === n && x.type === CONSTRUCTION) coming += x.size ?? 0;
-  const row = tables.buildings.rows[tables.buildings.index.get(CONSTRUCTION)];
-  const cw = row ? crewPerUnit(row) : 0, rate = cw > 0 ? cw / Math.max(1, buildWeeks(cw)) : 0;   // points a sector site takes a week
-  const share = world.lawFx?.stateBuild?.[n] ?? 1;
-  const pace = rate > 0 ? Math.max(1, Math.floor(share * sold / rate)) : 1;   // sector sites the state share keeps at full rate
-  const size = Math.min(Math.ceil(g / each) - coming, pace - coming);
-  if (!(size >= 1)) return false;
-  const lab = world.households?.labour;
-  own.sort((a, b) => (lab ? lab[b] - lab[a] : 0) || a - b);
-  for (const s of own) {
-    const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size, priority: true };
+  const w = wantedConstruction(ctx, n);
+  if (!w || !(w.made < S.EXCESSIVE * w.want)) return false;
+  if (!govRoom(ctx, n)) return false;
+  const { perLevel, staff } = sectorLevel(tables);
+  const has = new Set();
+  for (const bd of world.buildings) if (bd.type === CONSTRUCTION && !bd.closed && bd.capacity > 0) has.add(bd.state);
+  for (const q of F.queue ?? []) if (q.type === CONSTRUCTION) has.add(q.state);
+  for (const x of world.sites ?? []) if (x.type === CONSTRUCTION && !x.done && !x.abandoned) has.add(x.state);
+  const cap = capitalState(world, tables, n), score = [];
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (world.states.nation[s] !== n) continue;
+    let v = S.PLACE_BASE + (s === cap ? S.PLACE_CAPITAL : 0);
+    if (freeHands(world, tables, s) < staff) v *= S.PLACE_NO_STAFF;
+    const people = staff > 0 ? (world.households?.pop?.[s] ?? 0) * S.V3_CP_STAFF * perLevel / staff : 0;
+    if (!has.has(s) && people > S.PLACE_FIRST_POP) v *= S.PLACE_FIRST;
+    score.push({ s, v });
+  }
+  score.sort((a, b) => b.v - a.v || a.s - b.s);
+  const priority = w.made < S.CRITICAL * w.want;
+  for (const { s } of score) {
+    const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size: 1, priority };
     if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
-    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: CONSTRUCTION, state: args.state }, amount: size,
-      because: [{ factor: 'points_short', value: g }] });
+    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: CONSTRUCTION, state: args.state }, amount: 1,
+      because: [{ factor: 'construction_wanted', value: w.want }, { factor: 'construction_made', value: w.made }] });
     return true;
   }
   return false;
@@ -134,6 +212,7 @@ export function worksFreight(ctx, n) {
   const busy = (s, type) => (F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === type)
     || (world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === type);
   if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.MAX_QUEUE / 2) return false;   // leave the queue room
+  if (!govRoom(ctx, n)) return false;   // V3's cap on government constructions (SECTOR.GOV_*)
   const wants = [];
   for (let s = 0; s < world.dims.nStates; s++) {
     if (world.states.nation[s] !== n) continue;
