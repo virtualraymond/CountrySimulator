@@ -12,7 +12,8 @@ const ids = (set) => [...set].map((g) => tables.goods.rows[g].id);
 
 test('construction goods: the build bills, the fallback crews\' bill and what makes them', () => {
   const set = ids(constructionGoods(tables));
-  for (const g of ['timber', 'bricks', 'tools', 'glass', 'steel', 'iron', 'coal']) assert.ok(set.includes(g), `${g} is a construction good`);
+  // iron and steel are not: start tools are crude (timber only), as Victoria 3's tooling workshop
+  for (const g of ['timber', 'bricks', 'tools', 'glass', 'coal']) assert.ok(set.includes(g), `${g} is a construction good`);
   for (const g of ['grain', 'sugar', 'silk']) assert.ok(!set.includes(g), `${g} is not a construction good`);
 });
 

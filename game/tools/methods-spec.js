@@ -171,7 +171,10 @@ export const SPEC = {
   },
   toolworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['toolworks.smithy_and_forge'],
-    techniques: [T('Steam hammers', 'P-01', 1.25, 'coal', { gate: 2, legacy: 'steam_hammers' }), T('Machine tool shop', 'P-12', 1.35, 'machinery', { gate: 2, legacy: 'machine_cut_tools' })],
+    // Victoria 3's tooling workshop: each step swaps the metal (crude wood, then iron, then steel), never both at once;
+    // the wood-only start method lets tools be made when the mine-iron-steel chain is short. Timber stays flat (raw: []).
+    techniques: [T('Iron tools', 'P-08', 1.4, 'iron', { raw: [], legacy: 'steam_hammers', extra: ['toolworks.power.steam'] }),
+      T('Steel tools', 'P-12', 1.25, 'steel', { raw: [], drop: ['iron'], legacy: 'machine_cut_tools', extra: ['toolworks.power.steam'] })],
   },
   machineworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['machineworks.engine_shop'],
