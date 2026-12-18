@@ -169,7 +169,9 @@ export function topbarHtml(m) {
     const t = k ? tone(k, { icon: 'warning' }) : null;
     food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))}${k === 'neg' ? ' famine' : k === 'warn' ? ' short' : ''}</span>`);
   }
-  small('population', null, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population');
+  // Raymond 17 Dec: the famine number is the way in to the Famine tab (causes and relief per state), not a card
+  const hungry = ok(F.fed) && F.fed < FED_WARN;
+  small('population', hungry ? { tab: 'famine' } : null, art('ui-food', 'grain', 'food', 20), food, hungry ? 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)' : 'Fed in your worst state: opens Population');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
   if (m.works) r2.push(worksChip(m.works));

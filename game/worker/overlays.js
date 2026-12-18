@@ -31,7 +31,7 @@ const LIST = [
   ['output', 'economy', 'Output', null], ['industry', 'economy', 'Industry', null], ['room', 'economy', 'Room and return', null], ['railways', 'economy', 'Railways', null],
   ['living', 'people', 'Standard of Living', null], ['wages', 'people', 'Wages', null], ['jobless', 'people', 'Unemployment', null],
   ['workers', 'people', 'Workers', null], ['literacy', 'people', 'Literacy', null], ['cottagers', 'people', 'Peasant share', null],
-  ['migration', 'people', 'Migration', null], ['health', 'people', 'Health and housing', null],
+  ['migration', 'people', 'Migration', null], ['health', 'people', 'Health and housing', null], ['famine', 'people', 'Famine', null],
   ['unrest', 'politics', 'Turmoil', null],
 ];
 export const OVERLAY_GROUPS = Object.freeze(['nation', 'land', 'market', 'money', 'economy', 'people', 'politics']);
@@ -661,7 +661,25 @@ function health(env) {
     explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
 }
 
-const BUILD = { orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, bottlenecks, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
+/** famine(env): fed share per state (people.fedState): 95% or more none, 80-95% warn, under 80% neg; a state with people flagged in famine is marked "fed N%". */
+function famine(env) {
+  const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
+  if (!H?.heads) return peopleOff('famine', 'Households are not tracked in this game.');
+  const nP = H.heads.length / w.dims.nStates, F = w.pop?.on ? w.pop.famine : null;
+  const states = Array.from({ length: w.dims.nStates }, (_, s) => {
+    let heads = 0, fam = 0;
+    for (let p = 0; p < nP; p++) { const h = H.heads[s * nP + p] || 0; heads += h; if (F?.[s * nP + p]) fam += h; }
+    if (!(heads > 0)) return { v: null, band: 'none', label: '—', mark: null };
+    const v = people.fedState(w, s, 1), share = fam / heads, inFamine = share >= 0.05;
+    return { v, band: v < 0.8 ? 'jl-neg' : v < 0.95 ? 'jl-warn' : 'jl-ok', label: inFamine ? `fed ${Math.round(v * 100)}%` : v, ...(inFamine ? {} : { unit: 'pct' }),
+      mark: inFamine ? 'warning' : null, note: inFamine ? `${Math.round(share * 100)}% of people in famine` : null, foreign: w.states.nation[s] !== env.me };
+  });
+  return { id: 'famine', group: 'people', compare: 'Share of people fed in each state; states in famine are marked',
+    legend: [{ band: 'jl-ok', word: '95% or more fed', icon: '·' }, { band: 'jl-warn', word: '80-95% fed', icon: '▲' }, { band: 'jl-neg', word: 'under 80% fed', icon: 'warning' }], states,
+    explain: (s) => (w.states.nation[s] >= 0 ? `fed:${t.states.rows[s].id}` : null) };
+}
+
+const BUILD = { famine, orbits, weather, foreign, workers: workersLens, health, prices, political, terrain, resources, freight, bottlenecks, shortages, flows, confidence, industry, room, railways, jobless, wages, living, literacy, unrest, relations, cottagers, output, migration };
 
 /** overlay(env, id, args) -> overlay data (s.9); a phase not built yet -> { locked: true, phase }. */
 export function overlay(env, id, args = {}) {

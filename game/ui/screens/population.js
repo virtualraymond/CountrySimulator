@@ -9,7 +9,8 @@
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
-import { num, pct, kHeads } from '../kit/fmt.js';
+import { num, pct, kHeads, qtyText } from '../kit/fmt.js';
+import { bestActHtml, leverTitle } from '../kit/acts.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { treemap } from '../kit/treemap.js';
 
@@ -234,12 +235,12 @@ export function populationHtml(model, open = new Set(), sort = null) {
       + `<td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td></tr>${profRow(r, isOpen, model)}`;
   }).join('');
   const anyFamine = model.rows.some((r) => r.famine.famine);
-  const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under 80% of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}.</p>` : '';
+  const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under 80% of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}. <button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('grain')}Open the Famine tab</button></p>` : '';
+  const nFam = model.rows.filter((r) => r.famine.famine).length;
   const tot = model.rows.reduce((a, r) => a + (Number.isFinite(r.people) ? r.people : 0), 0);
   const decisions = `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
-    // night 3: the button gave no sign the ban was on (it showed only on Trade › Overrides): now it says so and how long
-    + (model.staple ? (model.banLeft > 0 ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' })
-      : `<button type="button" class="pp-ban" data-good="${esc(model.staple)}">${icon('crossed-export')}Ban ${esc(model.staple)} exports</button>`) : '')
+    + (model.banLeft > 0 && model.staple ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' }) : '')
+    + (nFam > 0 ? `<button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('warning')}${nFam} state${nFam === 1 ? '' : 's'} in famine: see causes and relief</button>` : `<span class="lw-dim">No state in famine. Causes and relief are on the Famine tab.</span>`)
     + `${lockChip('Open granaries, soup kitchens and buying abroad: not yet available')}</div>`
     + `<div class="pp-acts"><b>${icon('warning')}Disease</b><button type="button" class="pp-q" data-on="1">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button></div>`
     + `<div class="pp-acts"><b>${icon('laws')}Laws</b><button type="button" data-open="laws">${icon('laws')}Open Laws: housing and migration</button></div>`
@@ -249,7 +250,88 @@ export function populationHtml(model, open = new Set(), sort = null) {
     + `<div class="pp-wrap"><table class="kt pp"><thead>${th}</thead><tbody>${body}</tbody></table></div>`;
 }
 
+
+// ---------------------------------------------------------------- Famine tab (Victoria 3 style: every starving state, its cause, the lever)
+export const POP_TABS = Object.freeze([['overview', 'Overview', 'people'], ['famine', 'Famine', 'grain']]);
+
+/** startTab(args) -> the tab a visit opens on: { tab: 'famine' } opens the Famine tab, anything else the Overview. */
+export const startTab = (args) => (args?.tab === 'famine' ? 'famine' : 'overview');
+
+/** tabsHtml(tab, nFam) -> the tab bar; the Famine tab carries the number of states in famine. */
+export function tabsHtml(tab, nFam = 0) {
+  return `<nav class="pp-tabs" role="tablist">${POP_TABS.map(([k, n, ic]) => `<button type="button" role="tab" class="pp-tab${k === tab ? ' on' : ''}" data-pp-tab="${k}" aria-selected="${k === tab}">${icon(ic, { size: 14 })}${n}${k === 'famine' && nFam > 0 ? ` <b class="pp-n">${nFam}</b>` : ''}</button>`).join('')}</nav>`;
+}
+
+/** FAMINE_CAUSE: triage code -> [short label, chip tone, icon]. */
+export const FAMINE_CAUSE = Object.freeze({
+  D: ['Recovering', 'info', 'timer'], P: ["Can't afford", 'warn', 'coin'], B2: ['Stores buying', 'warn', 'lid'], B1: ['Outbid', 'warn', 'scales'],
+  A2: ['Shipped abroad', 'neg', 'crossed-export'], A3b: ['Freight full', 'warn', 'wagon'], A3c: ['No trade cash', 'warn', 'coin'], A3d: ['Route blocked', 'neg', 'barred-gate'], A3e: ['Imports rising', 'info', 'timer'],
+  A1a: ['Too few farms', 'neg', 'crane'], A1b: ['Farms understaffed', 'warn', 'worker'], A1c: ['Farm inputs short', 'warn', 'building'], A1d: ['Farms closed', 'neg', 'building'], A1e: ['Harvest cut', 'warn', 'grain'],
+  C: ['Plots short', 'warn', 'plot'],
+});
+const causeOf = (x) => FAMINE_CAUSE[x.code] ?? [x.cause ?? 'Unknown', 'neutral', 'warning'];
+/** trendOf(x) -> fed now minus fed four weeks ago, or null. */
+export const trendOf = (x) => (Number.isFinite(x.fedThen) && Number.isFinite(x.fed) ? x.fed - x.fedThen : null);
+
+/** Sort keys of the Famine table. */
+export const FAM_SORT = Object.freeze({ name: (x) => x.name, fed: (x) => x.fed, trend: trendOf, hungry: (x) => x.hungry, short: (x) => x.short, cause: (x) => causeOf(x)[0] });
+
+/** causeTip(x) -> the V3-style titled breakdown of the cause with its numbers (plain text for a title). */
+export function causeTip(x) {
+  const [label] = causeOf(x), got = Math.max(0, (x.need ?? 0) - (x.short ?? 0));
+  return [x.text.toLowerCase().startsWith(label.toLowerCase()) ? x.text : `${label}: ${x.text}`,
+    `Need: ${qtyText(x.need ?? 0)} ${x.goodName} a week`, `Got: ${qtyText(got)} (fed ${pct(x.fed)})`, `Short: ${qtyText(x.short ?? 0)} a week`,
+    `Hungry: ${kHeads(x.hungry)} people; ${pct(x.share ?? 0)} flagged in famine`, ...(x.notes ?? []).map((n) => `Note: ${n}`)].join('\n');
+}
+
+const LOCKED = /not available|no .*lever|not a button|not offered|not yet/i;
+
+/** famineRow(x, tables) -> one row of the Famine table. */
+function famineRow(x, tables) {
+  const [label, kind, ic] = causeOf(x), tip = causeTip(x), d = trendOf(x);
+  const trend = d == null ? '<span class="num">—</span>' : `<span class="num tn ${d >= 0.03 ? 'tn-pos' : d <= -0.03 ? 'tn-neg' : 'tn-neutral'}" title="fed now against four weeks ago">${d >= 0.03 ? '▲' : d <= -0.03 ? '▼' : '▶'} ${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.round(Math.abs(d) * 100)} pts</span>`;
+  const acts = [x.best ? bestActHtml(tables, x.best, { main: true }) : '', ...(x.also ?? []).slice(0, 2).map((b) => bestActHtml(tables, b))].filter(Boolean).join('');
+  const notes = (x.notes ?? []).map((n) => `<small class="pp-note${LOCKED.test(n) ? ' pp-lock' : ''}">${icon(LOCKED.test(n) ? 'lock' : 'info', { size: 12 })}${esc(n)}</small>`).join('');
+  const none = !acts ? `<small class="pp-note">${x.code === 'D' ? 'No order needed: it lifts by itself.' : 'No order available.'}</small>` : '';
+  return `<tr class="pp-frow" data-state="${esc(x.state)}" title="${esc(tip)}">`
+    + `<th scope="row"><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: x.state }) })}>${icon('state')}${esc(x.name)}</button></th>`
+    + `<td>${sbar(x.fed, x.fed < 0.8 ? 'var(--neg)' : x.fed < 0.95 ? 'var(--warn)' : 'var(--pos)')}<span class="num">${pct(x.fed)}</span></td>`
+    + `<td>${trend}</td><td class="n"><span class="num">${esc(kHeads(x.hungry))}</span></td>`
+    + `<td class="n"><span class="num">${x.short >= 0.5 ? esc(qtyText(x.short)) : '—'}</span> <small>${esc(x.goodName)}</small></td>`
+    + `<td>${chip(kind, label, { icon: ic, title: tip })}<button type="button" class="al-why" data-why="explain:fed:${esc(x.state)}" title="Why?">${icon('why')}Why?</button></td>`
+    + `<td class="pp-fa">${acts}${none}${notes}</td></tr>`;
+}
+
+/** famineHeader(triage) -> "N states in famine · X hungry · Y Grain a week short". */
+export function famineHeader(triage) {
+  const nFam = triage.filter((x) => x.share >= 0.05).length, hungry = triage.reduce((a, x) => a + (x.hungry || 0), 0), short = triage.reduce((a, x) => a + (x.short || 0), 0);
+  return `${nFam} state${nFam === 1 ? '' : 's'} in famine · ${kHeads(hungry)} hungry · ${qtyText(short)} ${triage[0]?.goodName ?? 'Grain'} a week short`;
+}
+
+/** famineTabHtml(triage, model, sort, tables) -> the Famine tab: header line, sortable table (worst first), or the empty state (pure). */
+export function famineTabHtml(triage, model, sort = null, tables = null) {
+  if (!Array.isArray(triage)) return `<p class="note">${icon('timer')}Reading the granaries…</p>`;
+  if (!triage.length) {
+    const near = [...(model?.rows ?? [])].filter((r) => Number.isFinite(r.fed)).sort((a, b) => a.fed - b.fed).slice(0, 3);
+    return `<p class="note tn tn-pos">${icon('check')}No famine. States closest to it:</p><ul class="pp-near">${near.map((r) => `<li><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('state')}${esc(r.name)}</button> fed ${esc(pct(r.fed))} · famine watch ${r.famine.weeks} of ${FAMINE_WEEKS} weeks</li>`).join('')}</ul>`;
+  }
+  const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('famine', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
+  const th = `<tr>${h('name', 'state', 'State', false)}${h('fed', 'grain', 'Fed', false)}${h('trend', 'timer', 'Trend', false)}${h('hungry', 'people', 'Hungry')}${h('short', 'basket', 'Short a week')}${h('cause', 'why', 'Cause', false)}<th scope="col">${icon('check')}Relief</th></tr>`;
+  return `<p class="pp-fh tn tn-neg">${icon('warning')}${esc(famineHeader(triage))}</p><div class="pp-wrap"><table class="kt pp pp-fam"><thead>${th}</thead><tbody>${sortRows(triage, sort?.key ? sort : { key: 'hungry', dir: -1 }, FAM_SORT).map((x) => famineRow(x, tables)).join('')}</tbody></table></div>`;
+}
+
+/** populationScreenHtml(model, { tab, open, sort, triage, fsort, tables }) -> the tab bar and the chosen tab (pure). */
+export function populationScreenHtml(model, { tab = 'overview', open = new Set(), sort = null, triage = null, fsort = null, tables = null } = {}) {
+  const nFam = model.rows.filter((r) => r.famine.famine).length;
+  return tabsHtml(tab, nFam) + (tab === 'famine' ? famineTabHtml(triage, model, fsort, tables) : populationHtml(model, open, sort));
+}
+
 const CSS = `
+.pp-tabs { display: flex; gap: 4px; margin: 0 0 8px; } .pp-tab { padding: 3px 12px; } .pp-tab.on { color: var(--gold-hi); box-shadow: inset 0 -2px 0 var(--gold); } .pp-n { color: var(--neg); }
+.pp-tabgo { padding: 1px 8px; font-size: 12px; }
+.pp-fh { margin: 0 0 6px; font-weight: 600; } .pp-near { margin: 4px 0; padding-left: 18px; }
+table.pp-fam td { white-space: normal; vertical-align: top; } .pp-fa { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .pp-fa .act-2 { font-size: 11px; opacity: .85; }
+.pp-note { display: block; width: 100%; font-size: 11.5px; opacity: .75; font-style: italic; } .pp-lock { color: var(--dim); }
 .pp-tms { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
 .pp-wrap { overflow-x: hidden; }
 .pp-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; } .pp-facts > span { display: inline-flex; gap: 4px; align-items: center; }
@@ -279,17 +361,25 @@ table.kt tbody tr.pp-sub td { white-space: normal; padding: 6px 10px 8px 34px; }
 .lw-dim { color: var(--dim); }
 .scr-population > .sect-h:first-child { margin-top: 0; }
 `;
-let openStates = new Set(), ppSort = { key: null, dir: -1 };
+let openStates = new Set(), ppSort = { key: null, dir: -1 }, ppTab = 'overview', famSort = { key: null, dir: -1 }, triage = null, triageWeek = -1;
 
 const watch = createFamineWatch();
 let subscribed = false;
 let el = null, ctxRef = null, onClick = null, lastKey = null;
 
-export function captureVisit() { return { sort: ppSort, open: [...openStates] }; }
-export function restoreVisit(v) { if (!v) return; ppSort = v.sort ?? ppSort; openStates = new Set(v.open ?? []); lastKey = null; }
+export function captureVisit() { return { sort: ppSort, open: [...openStates], tab: ppTab, famSort }; }
+export function restoreVisit(v) { if (!v) return; ppSort = v.sort ?? ppSort; famSort = v.famSort ?? famSort; openStates = new Set(v.open ?? []); lastKey = null; }
+
+/** mapFamine(on) -> the map follows the Famine tab (overlay 'famine'), and goes back to the screen's own view (living) when it leaves. Browser only. */
+function mapFamine(on) {
+  if (typeof document === 'undefined') return;
+  import('../map/map.js').then((m) => m.follow?.({ overlay: on ? 'famine' : 'living' })).catch(() => {});
+}
 
 export function mount(target, ctx) {
-  el = target; ctxRef = ctx; lastKey = null;
+  el = target; ctxRef = ctx; lastKey = null; triage = null; triageWeek = -1;
+  ppTab = startTab(ctx?.args);
+  if (ppTab === 'famine') mapFamine(true);
   if (typeof document !== 'undefined') {
     let s = document.getElementById('css-population');
     if (!s) { s = document.createElement('style'); s.id = 'css-population'; document.head.append(s); }
@@ -301,6 +391,10 @@ export function mount(target, ctx) {
   }
   el.innerHTML = '<section class="scr-population"></section>';
   onClick = (e) => {
+    const tb = e.target.closest('[data-pp-tab]');
+    if (tb) { const k2 = tb.dataset.ppTab; if (k2 !== ppTab) { ppTab = k2; mapFamine(k2 === 'famine'); } lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    const fs = e.target.closest('[data-sort-scope="famine"]');
+    if (fs) { famSort = nextSort(famSort, fs.dataset.sort, !['name', 'cause'].includes(fs.dataset.sort)); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const so = e.target.closest('[data-sort-scope="population"]');
     if (so) { ppSort = nextSort(ppSort, so.dataset.sort, so.dataset.sort !== 'name'); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
     const t = e.target.closest('[data-toggle-state]');
@@ -311,9 +405,6 @@ export function mount(target, ctx) {
     const g = e.target.closest('.pp-guar');
     if (g) { ctxRef.send({ kind: 'override', args: { kind: 'guarantee', state: g.dataset.state, good: staplePick(ctxRef.tables) } });
       g.outerHTML = chip('info', 'guarantee ordered: from next week', { icon: 'shield' }); return; }
-    const b = e.target.closest('.pp-ban');
-    if (b) { ctxRef.send({ kind: 'override', args: { kind: 'export_ban', good: b.dataset.good } });
-      b.outerHTML = chip('info', `${b.dataset.good} export ban ordered: from next week`, { icon: 'crossed-export' }); return; }
     const q = e.target.closest('.pp-q');
     if (q) ctxRef.send({ kind: 'quarantine', args: { on: q.dataset.on === '1' } });
   };
@@ -329,7 +420,12 @@ export function update(snap, ctx) {
   const model = populationModel(ctx.tables, snap, ctx.store.static, ctx.me, watch);
   { const nid = ctx.store.static?.ids?.nations?.[ctx.me], ban = (ctx.store.lists?.overrides ?? []).find((o) => o.kind === 'export_ban' && o.nation === nid && (o.good === model.staple || o.good == null) && !o.state);
     model.banLeft = ban ? Math.max(0, (ban.until ?? snap.week) - snap.week) : 0; }
-  el.firstElementChild.innerHTML = populationHtml(model, openStates, ppSort);
+  if (ppTab === 'famine' && ctx.detail && triageWeek !== snap.week) {   // the triage, asked once a week while the tab is open
+    triageWeek = snap.week;
+    const mine = el;
+    ctx.detail('famine').then((d) => { if (el !== mine) return; triage = Array.isArray(d) ? d : []; lastKey = null; update(ctxRef.store.snap, ctxRef); }).catch(() => {});
+  }
+  el.firstElementChild.innerHTML = populationScreenHtml(model, { tab: ppTab, open: openStates, sort: ppSort, triage, fsort: famSort, tables: ctx.tables });
 }
 
 export function unmount() {

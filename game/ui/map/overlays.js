@@ -23,7 +23,7 @@ const LIST = [
   ['living', 'people', 'Standard of Living', 'basket', null], ['wages', 'people', 'Wages', 'coin', null],
   ['jobless', 'people', 'Unemployment', 'worker', null], ['workers', 'people', 'Workers', 'worker', null],
   ['literacy', 'people', 'Literacy', 'book', null], ['cottagers', 'people', 'Peasant share', 'people', null],
-  ['migration', 'people', 'Migration', 'migration', null], ['health', 'people', 'Health and housing', 'warning', null],
+  ['migration', 'people', 'Migration', 'migration', null], ['health', 'people', 'Health and housing', 'warning', null], ['famine', 'people', 'Famine', 'grain', null],
   ['unrest', 'politics', 'Turmoil', 'unrest', null],
 ];
 
