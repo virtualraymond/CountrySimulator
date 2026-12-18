@@ -27,6 +27,7 @@ export const SCREENS = Object.freeze([
   { id: 'good', slot: 'main', panel: 'side', map: (a) => (a.good ? { overlay: 'prices', good: a.good, ref: 'capital' } : null), group: 'Economy', icon: 'market', name: 'Good', pkg: 'U5', nav: false, rail: 'market', load: () => import('./screens/good.js') },
   { id: 'market', slot: 'main', panel: 'full', group: 'Economy', icon: 'market', name: 'Market', pkg: 'U5', load: () => import('./screens/market.js') },
   { id: 'trade', slot: 'main', panel: 'full', group: 'Economy', icon: 'trade', name: 'Trade', pkg: 'U6', load: () => import('./screens/trade.js') },
+  { id: 'freight', slot: 'main', panel: 'full', group: 'Economy', icon: 'wagon', name: 'Freight', pkg: 'U6', load: () => import('./screens/freight.js') },
   { id: 'overseas', slot: 'main', panel: 'full', group: 'Economy', icon: 'overseas', name: 'Overseas', pkg: 'U6', load: () => import('./screens/overseas.js') },
   { id: 'money', slot: 'main', panel: 'full', group: 'Economy', icon: 'money', name: 'Money', pkg: 'U7', load: () => import('./screens/money/index.js') },
   { id: 'workforce', slot: 'main', panel: 'full', group: 'People', icon: 'worker', name: 'Workforce', pkg: 'U9', load: () => import('./screens/workforce.js') },
