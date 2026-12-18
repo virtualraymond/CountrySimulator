@@ -74,13 +74,14 @@ export function worksStateBuild(ctx, n, best, bar) {
  * itself: V3's goods bill for a point at base prices is 1,000 (pm_wooden_buildings: 25 fabric + 75 wood at 20, 2 points a
  * level), so a V3 pound is (our cost of a point ÷ 1,000) of ours; V3 staffs a point with 500 people (1,000 a level), so a V3
  * person is (our people a point ÷ 500) of ours. Each term is then the same number of points per point's worth of money or
- * workforce as in V3. Pool income is what the owners' pool commits a week (INVEST.POOL_MONTH of its cash a month);
+ * workforce as in V3. Pool income is SECTOR.POOL_WEEK of the owners' pool a week (15% a month, the old monthly commit);
  * government income is the treasury's weekly taxes and minting. V3 ranks and strategies add nothing (no ranks here).
  */
 export const SECTOR = Object.freeze({
   V3_CP_COST: 1000, V3_CP_STAFF: 500,                    // V3 pounds and people a construction point (see above)
   GDP_MIN: 2, GDP_MAX: 10, GDP_PER: 2e6, GDP_K: 8,       // add 2 + 8 x GDP ÷ 2M, at most 10
   POOL_FREE: 7500, POOL_PER: 750,                        // investment_pool_income: - 7,500, ÷ 750
+  POOL_WEEK: 0.15 * 12 / 52,                             // pool income: this share of the owners' pool a week
   INCOME_PER: 5000, INCOME_MAX: 200,                     // fixed_income ÷ 5,000, at most 200
   POP_PER: 2e6, POP_MAX: 100, POP_KICK: 2e6, KICK: 10,   // total_population ÷ 2M (at most 100); + 10 from 2M
   CRITICAL: 0.75, EXCESSIVE: 1.05,                       // MONEY_SPENDING_CONSTRUCTION_CRITICAL / _EXCESSIVE_THRESHOLD
@@ -113,7 +114,7 @@ export function wantedConstruction(ctx, n) {
   if (s0 < 0 || !(K > 0) || !(perLevel > 0)) return null;
   const S = SECTOR, f = K / S.V3_CP_COST;                // our money a V3 pound
   const gdp = Math.min(S.GDP_MAX, S.GDP_MIN + S.GDP_K * Math.max(0, world.nations.outputYear?.[n] ?? 0) / f / S.GDP_PER);
-  const poolWeek = INVEST.POOL_MONTH * 12 / 52 * Math.max(0, world.nations.ownersCash[n]);
+  const poolWeek = S.POOL_WEEK * Math.max(0, world.nations.ownersCash[n]);
   const pool = Math.max(0, poolWeek / f - S.POOL_FREE) / S.POOL_PER;
   const incomeWeek = (F?.taxAvg?.[n] ?? 0) + mintingWeek(world, n, nOwn);
   const income = Math.min(S.INCOME_MAX, Math.max(0, incomeWeek) / f / S.INCOME_PER);

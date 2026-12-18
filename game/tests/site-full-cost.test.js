@@ -33,7 +33,7 @@ for (const s of newPriv(rich)) cheapest.set(s.owner, Math.min(cheapest.get(s.own
 
 test('rich owners: every site started costs no more than the pool held, and credit pays only the part above their share', () => {
   assert.ok(cheapest.size > 0, 'rich owners start sites');
-  const budget = INVEST.POOL_MONTH * 1e9;
+  const budget = 1e9;   // the whole pool (no monthly share)
   const byNation = new Map();
   for (const s of newPriv(rich)) byNation.set(s.owner, (byNation.get(s.owner) ?? 0) + s.cost);
   for (const [n, cost] of byNation) assert.ok(cost <= budget * (1 + 1e-9), `nation ${n} started ${cost} on a pool of ${budget}`);
@@ -42,7 +42,7 @@ test('rich owners: every site started costs no more than the pool held, and cred
 
 test('little cash, banks with room: no private site starts on credit for what cash lacks; it waits unfunded', () => {
   const [n, c] = [...cheapest][0];
-  const S = setup(0.6 * c / INVEST.POOL_MONTH);   // the pool holds 60% of the cheapest project: its owners' share fits, the cost does not
+  const S = setup(0.6 * c);   // the pool holds 60% of the cheapest project: its owners' share fits, the cost does not
   plan(S.ctx);
   assert.equal(newPriv(S).filter((s) => s.owner === n).length, 0, 'no site starts');
   assert.ok(S.w.invest.unfunded[n] >= 1, 'the profitable projects show in the unfunded queue');
@@ -50,7 +50,7 @@ test('little cash, banks with room: no private site starts on credit for what ca
 
 test('the same project starts once its owners hold its full cost', () => {
   const [n, c] = [...cheapest][0];
-  const S = setup(1.05 * c / INVEST.POOL_MONTH);
+  const S = setup(1.05 * c);
   plan(S.ctx);
   const got = newPriv(S).filter((s) => s.owner === n);
   assert.ok(got.length >= 1, 'a site starts');

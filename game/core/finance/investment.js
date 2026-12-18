@@ -45,7 +45,6 @@ export const INVEST = Object.freeze({
   COST_MARKUP: 1.1,         // cost estimate x 1.1
   FILL_FLOOR: 0.2,          // build years / max(0.2, lowest material fill)
   LOW_EMPLOYMENT: 0.8,      // Victoria 3 00_ai.txt PRODUCTION_BUILDING_LOW_EMPLOYMENT_THRESHOLD: no new levels of a type under 80% employed in the state unless it hired last week
-  POOL_MONTH: 0.15,         // owners commit at most 15% of their cash a month
   TOPUP_COVER: 10,          // owners top up an overrun when their cash > 10 x the shortfall
   STUCK_WEEKS: 52,          // 12 stalled months -> the bank forecloses on a site with a loan owed (never abandoned)
   // Raymond, 17 Dec 2026 (night): build time tuned against Victoria 3 (a project takes at most 10 construction a week:
@@ -1129,7 +1128,9 @@ export function plan(ctx) {
       if (!(held > 0)) continue;
       pl.room = Math.max(0, pl.room - held);
     }
-    let budget = INVEST.POOL_MONTH * Math.max(0, world.nations.ownersCash[n]) * HOOKS.investMult(world, n);
+    // the whole pool, best return first, as in Victoria 3 (Raymond, 18 Dec 2026: no monthly share); investMult (events, mood,
+    // capital strike) can only hold part of it back: owners never commit more than they hold
+    let budget = Math.min(1, HOOKS.investMult(world, n)) * Math.max(0, world.nations.ownersCash[n]);
     const share = ownersShare(world, tables, n);
     const conf = confOf(world, n);
     let blocked = null;

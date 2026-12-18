@@ -211,7 +211,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     const world = world2(tables);
     millMargin(world, tables, 0, 180 / 13); millMargin(world, tables, 1, 180 / 13); // 52 x 180/13 x 1.06 = 763 a year per job: the mill ranks first (return ~56%)
     world.nations.banking = Int8Array.of(banks.BANKING.NONE); // No banking: owners pay 100%, no loans
-    world.nations.ownersCash[0] = 10000;                     // budget 1500: the project is built smaller
+    world.nations.ownersCash[0] = 1500;                      // budget 1500 (the whole pool): the project is built smaller
     const ctx = ctxOf(tables, world, true);
     const before = world.nations.ownersCash[0] + world.households.cash[0];
     inv.plan(ctx);                                            // no start limit: the site opens though no iron is made yet

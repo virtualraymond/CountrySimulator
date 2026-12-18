@@ -182,7 +182,7 @@ function pool(env, args, id) {
   const mult = HOOKS.investMult(w, n);
   return { id, title: `Investment Pool: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'money', unit: 'money', value: cash, sum: false,
     lines: [info('cash', 'Cash the owners hold', 'money', cash, { unit: 'money' }),
-      info('build', `New buildings: up to ${Math.round(INVEST.POOL_MONTH * mult * 100)}% of it a month`, 'crane', INVEST.POOL_MONTH * mult * pos, { unit: 'money' }),
+      info('build', mult < 1 ? `New buildings: up to ${Math.round(mult * 100)}% of it, best return first` : 'New buildings: all of it, best return first', 'crane', Math.min(1, mult) * pos, { unit: 'money' }),
       info('bonds', 'State bonds: up to 15% of it a month', 'scroll', 0.15 * pos, { unit: 'money' }),
       info('spend', 'Spent on their own living a week', 'coin', OWNERS_SPEND_WEEK * pos, { unit: 'money' })],
     links: [],
