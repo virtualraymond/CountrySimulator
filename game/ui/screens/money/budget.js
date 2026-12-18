@@ -279,7 +279,7 @@ export function spendControlsHtml(m, spend) {
     // treasury still pays the losses and debts of the line's state buildings when they default (firms takeOver / cover)
     if (!(L > 0) && spend && spend[i] > 0.005) eff.text += `. This week's ${fmtMoney(spend[i])} paid the losses and debts of its state buildings, not their running`;
     return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">${esc(fmtPct(L))}</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td>
-      <td><span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}</td><td><small class="tn tn-${eff.tone}">${esc(eff.text)}</small></td></tr>`;
+      <td>${k === 'subsidies' ? jumpBtn('subsidies', 'See each building and stop a subsidy', 'coin') : `<span class="ctl">${step(-0.1)}${step(0.1)}</span>${pvSlot(`sp-${k}`)}`}</td><td><small class="tn tn-${eff.tone}">${esc(eff.text)}</small></td></tr>`;
   }).join('')
     // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
     + LINES.slice(OBLIGATION_FROM).map(([k, label, ic], j) => { const i = OBLIGATION_FROM + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">${esc(OBLIGATION_NOTE[k] ?? 'set by your orders')}</small></td><td></td></tr>`; }).join('');
@@ -311,7 +311,7 @@ export function subsidyBreakdownHtml(m) {
     const each = g.bs.map((b) => `<tr><td style="padding-left:28px"><a class="lk" role="link" tabindex="0" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}">${esc(b.stateName)}</a> <small class="lw-dim">${b.level} level${b.level === 1 ? '' : 's'}</small></td><td class="n">${b.paid > 0.005 ? esc(fmtMoney(b.paid)) : '<small class="lw-dim">no loss</small>'}</td><td></td></tr>`).join('');
     return head + each;
   }).join('');
-  return `<details class="sub-break" data-ui="subBreak"${m.ui.subBreak ? ' open' : ''} style="margin-top:8px"><summary>${icon('coin')}Subsidies this week: ${esc(fmtMoney(total))}, by building</summary>
+  return `<details class="sub-break" data-anchor="subsidies" data-ui="subBreak"${(m.ui.subBreak ?? true) ? ' open' : ''} style="margin-top:8px"><summary><b>${icon('coin')}Subsidies this week: ${esc(fmtMoney(total))}, by building</b></summary>
     <p class="note">The treasury pays each subsidised building's whole loss every week, so it never cuts wages or lays off. Stopping a subsidy saves this money; those buildings may then shrink.</p>
     <table class="ctl-tab"><thead><tr><th>Building</th><th class="n">Paid this week</th><th></th></tr></thead><tbody>${rows}</tbody></table></details>`;
 }

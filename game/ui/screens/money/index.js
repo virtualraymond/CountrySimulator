@@ -346,6 +346,7 @@ function onClick(e) {
   const j = e.target.closest?.('[data-jump]');
   if (j && root.contains(j)) {
     const box = root.querySelector(`[data-anchor="${j.dataset.jump}"]`);
+    if (box?.tagName === 'DETAILS') box.open = true;   // a folded breakdown (Subsidies) opens when jumped to
     if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 900); }
     return;
   }
