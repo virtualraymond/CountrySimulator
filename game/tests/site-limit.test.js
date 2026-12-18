@@ -1,5 +1,5 @@
 // Site limit, as in Victoria 3 (design/ownership-investment.md, 18 Dec 2026): a nation's private owners keep at most
-// 1 + 0.05 x its construction points a week of production sites open; at the limit plan starts none.
+// 1 + its construction points a week ÷ 3 of production sites open (V3 1 + 0.05 x points, in our units); at the limit plan starts none.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -24,12 +24,12 @@ const fake = (state, type) => ({ id: -1, type, state, size: 1, owner: 0, ownerTy
 const newPrivate = (w, n, from) => w.sites.slice(from).filter((x) => x.nation === n && (x.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS
   && !x.retool && x.type !== RAIL_TYPE && !(x.leg >= 0));
 
-test('siteLimit: 1 + 0.05 x the sector\'s points a week; counts private production sites only', () => {
+test('siteLimit: 1 + INVEST.SITES_PER_CP x the sector\'s points a week; counts private production sites only', () => {
   const { w, ctx } = setup();
   const n = 0, s = w.states.nation.indexOf(n);
   const lim = inv.siteLimit(ctx, n);
   assert.ok(lim.cp > 0, 'the start has a construction sector');
-  assert.ok(Math.abs(lim.limit - (1 + 0.05 * lim.cp)) < 1e-9);
+  assert.ok(Math.abs(lim.limit - (1 + inv.INVEST.SITES_PER_CP * lim.cp)) < 1e-9);
   w.sites.push(fake(s, 'wagonyard'), { ...fake(s, 'wagonyard'), ownerType: HOLDER.TREASURY }, { ...fake(s, 'wagonyard'), done: true },
     { ...fake(s, 'wagonyard'), retool: 1 }, fake(s, 'construction'));
   assert.equal(inv.siteLimit(ctx, n).open, 1);

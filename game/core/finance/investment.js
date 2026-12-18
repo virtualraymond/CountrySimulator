@@ -35,7 +35,11 @@ export const INVEST = Object.freeze({
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   ENCLOSE_LAND: 2,          // DEPEASANTING s.5: a farm level built by enclosure removes 2 x its staff of plot land (plotP0)
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
-  SITES_BASE: 1, SITES_PER_CP: 0.05,   // site limit, as in Victoria 3: private production sites open <= 1 + 0.05 x construction points a week
+  // Site limit, as in Victoria 3 in our units (Raymond, 18 Dec 2026): V3 opens 1 + 0.05 x construction a week, and 0.05 =
+  // 1 / 20, the most one V3 project may take a week at the start (base 10 + urbanization 10), so open projects can use
+  // all the points. A site here takes about 3 points a week (buildWeeks), so the same rule is 1 + points / 3.
+  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, SITE_RATE: 3,
+  SITES_BASE: 1, SITES_PER_CP: 0.05 * 20 / 3,   // private production sites open <= 1 + V3_PER_CP x V3_PROJECT_MAX / SITE_RATE x points a week
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
