@@ -16,7 +16,7 @@ import { ALERTS, CONTRACT_ALERTS, alertInfo, groupAlerts, barHtml, isMine, names
 import { toastOf, toastHtml } from '../ui/screens/toasts.js';
 import { logRows } from '../ui/screens/log.js';
 import { gazetteOf } from '../ui/screens/gazette.js';
-import { parseChoices, optionsFor, crisisOptions, crisisCardHtml, eventCardHtml, pauseFor } from '../ui/screens/cards.js';
+import { parseChoices, optionsFor, crisisOptions, crisisCardHtml, eventCardHtml, pauseFor, pauseReason } from '../ui/screens/cards.js';
 
 const BAD = /\b(NaN|undefined|Infinity|null)\b|\[object/;
 const text = (html) => html.replace(/<[^>]*>/g, ' ');
@@ -256,6 +256,8 @@ test('U2 T22: every events-table card parses to 2–4 options; M09 uses the code
   assert.match(text(html), /If no card is played, the banks are let fail/);
   assert.match(html, /data-crisis="fail"/); assert.doesNotMatch(html, /data-crisis="lend"/);
   assert.ok(!BAD.test(text(html)));
-  assert.equal(pauseFor({ kind: 'panic' }, true), true); assert.equal(pauseFor({ kind: 'panic' }, false), false);
+  assert.equal(pauseFor({ kind: 'panic' }, true), false); assert.equal(pauseFor({ kind: 'panic' }, false), false);
   assert.equal(pauseFor({ kind: 'strain' }, true), false);
+  assert.equal(pauseFor({ kind: 'famine' }, true), false); assert.equal(pauseFor({ kind: 'tech' }, true), true); assert.equal(pauseFor({ kind: 'tech' }, false), false); assert.equal(pauseFor({ kind: 'event-card' }, true), false);
+  assert.equal(pauseReason({ kind: 'tech', tech: 3 }, (t, x) => (t === 'tech' && x === 3 ? 'Steam Power' : '')).text, 'Your nation learned Steam Power');
 });

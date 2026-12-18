@@ -196,11 +196,11 @@ export function html(m) {
       done: `${pctBar(s.frac)} ${value(s.frac, 'pct', { icon: null })}`,
       weeks: value(s.weeks, 'weeks'),
       age: value(s.age, 'weeks'),
-      // night 3: an idle site (no work done, nothing arriving) read "working"; it is abandoned after 52 idle weeks
+      // night 3: an idle site (no work done, nothing arriving) read "working"; after 52 idle weeks the bank takes over a site that owes a loan (it is never abandoned)
       stall: s.stall > 0 ? chip('warn', `stalled ${s.stall} wk`, { icon: 'timer' })
         : s.stuck >= 2 ? (() => { const noCrew = (s.crew ?? 1) < 0.01;
           const why = noCrew ? `no construction workers: nobody in ${m.sName?.(s.state) ?? 'this state'} is left to hire: construction takes only unemployed Laborers (and the professions that fill in for them), after the buildings have hired` : s.pub ? 'government construction funding' : '';
-          return `<span title="${esc(`no work done and nothing delivered for ${s.stuck} weeks; abandoned after 52${why ? `. Cause: ${why}` : ''}`)}">${chip('warn', `idle ${s.stuck} wk${noCrew ? ': no construction workers' : s.pub ? ': government construction funding' : ''}`, { icon: 'timer' })}</span>`; })()
+          return `<span title="${esc(`no work done and nothing delivered for ${s.stuck} weeks; the bank takes over a site with a loan owed after 52${why ? `. Cause: ${why}` : ''}`)}">${chip('warn', `idle ${s.stuck} wk${noCrew ? ': no construction workers' : s.pub ? ': government construction funding' : ''}`, { icon: 'timer' })}</span>`; })()
         : chip('neutral', 'working', { icon: 'crane' }),
       want: Object.entries(s.want ?? {}).filter(([, q]) => q > 0).slice(0, 3).map(([g, q]) => openBtn('market', { good: g }, goodChip(g, m.gName(g), { amount: q }), `open the ${m.gName(g)} market: who makes it, imports, price`, 'gbtn')).join(' ') || `<span class="count">${icon('check')}nothing</span>`,
     } }));

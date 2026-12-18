@@ -19,7 +19,7 @@ export const id = 'gazette';
 /** Sections in print order: [id, title, icon, kinds, keep(rec)] */
 export const SECTIONS = Object.freeze([
   ['money', 'Money and banks', 'bank', ['bank', 'bond', 'central', 'fx', 'lend'], (r) => !(r.kind === 'lend' && r.act === 'loan')],
-  ['industry', 'Building and industry', 'crane', ['invest', 'default'], (r) => ['build', 'finish', 'abandon', 'bankrupt', 'scrap'].includes(r.act)],
+  ['industry', 'Building and industry', 'crane', ['invest', 'default'], (r) => ['build', 'finish', 'abandon', 'foreclose', 'bankrupt', 'sold', 'scrap'].includes(r.act)],
   ['trade', 'Trade', 'trade', ['trade'], (r) => ['route', 'blocked', 'drop'].includes(r.act)],
   ['politics', 'Politics and events', 'laws', ['law', 'politics', 'event', 'diplo', 'research', 'ai'], () => true],
   ['weather', 'Weather and harvests', 'grain', ['harvest'], (r) => ['regime', 'blight', 'flood', 'drought', 'frost'].includes(r.act)],   // bible s.17: the weather regime named

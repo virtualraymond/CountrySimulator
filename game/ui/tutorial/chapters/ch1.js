@@ -19,8 +19,8 @@ export default {
     // built by private owners; the step offers the market tool, a farm subsidy (nudge, levies.js), on the card itself
     // (no screen issues nudge or state_build yet). Under a Mixed or Planned economy two state_build farms also tick.
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'farm'), count(command('state_build', (a) => a.type === 'farm'), 2)),
-      act: [{ label: 'Subsidise farms (5% of their sales)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'farm', rate: 0.05 } }) }],
-      card: 'Feed Jorosum from home. Under Laissez-Faire the state can Build only railways, ports, canals and public buildings, so farms are built by your owners when farming pays. To get more of them, Subsidise farms with the button below: the treasury pays owners 5% of every farm\'s sales, so they build where grain is dear. (Under a more state-run economic system you can Build farms yourself in Construction.)' },
+      act: [{ label: 'Subsidise farms (the treasury covers their losses)', icon: 'coin', cmd: () => ({ kind: 'nudge', args: { kind: 'subsidy', type: 'farm', on: true } }) }],
+      card: 'Feed Jorosum from home. Under Laissez-Faire the state can Build only railways, ports, canals and public buildings, so farms are built by your owners when farming pays. To get more of them, Subsidise farms with the button below: the treasury covers every farm\'s losses, so farms keep their staff and wages. (Under a more state-run economic system you can Build farms yourself in Construction.)' },
     { id: 'crumb', tick: on('crumb', (p) => p.length >= 2),
       card: 'In the drawer, follow the freight link from the price to its route: the breadcrumb shows where you came from.' },
     // night 3, bible s.20: every chapter ends with a Why? trail (Next skips it)

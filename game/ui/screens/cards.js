@@ -5,7 +5,8 @@
 //  - the bank-panic crisis card: shown iff panic == 1 && card == 0 for the player (s.8 T8–T13): lend, bail out, let
 //    fail, suspend gold; each option's lines from `explain crisis:<n>:<card>`; "if no card is played, the banks are let
 //    fail"; answered with `crisisCard { card }`.
-// Pause rules: panic, default (tax crisis / default card), famine and revolution pause the game (ctx.setSpeed(0)).
+// Pause rules: a tech learned pauses the game (ctx.setSpeed(0)) and opens a pop-up of what it unlocked; event cards never do;
+// the clock then reads "(Paused: <reason>)" and a .tn-pause note stays until the game runs again (app.js setSpeed).
 //
 //   parseChoices(text) -> [{ id: 'A', label, text, chips: [..] }]   (pure; tests)
 //   PAUSE_KINDS, pauseFor(alert, isMine) -> true when the alert pauses the game
@@ -18,12 +19,53 @@ import { lockChip } from '../kit/chips.js';
 import { entryLines } from '../kit/tooltip.js';
 import { tone } from '../kit/tone.js';
 import { money } from '../kit/fmt.js';
+import { reasonText, reasonNamer } from '../kit/reasons.js';
+import { names } from './alerts.js';
+import { openDialog } from '../kit/dialog.js';
+import { techUnlocksHtml, TECH_UNLOCKS_CSS } from '../kit/techunlocks.js';
+
+/** The reasons namer pauseReason takes: (type, id) -> display name, from the alerts namer. */
+const nameFn = (tables) => { const N = names(tables); return (t, x) => (t === 'tech' ? N.tech(x) : t === 'event' ? N.event(x) : ''); };
 
 export const id = 'cards';
 
-/** Alert kinds that always pause (UI s.18: revolution, panic, default and famine). */
-export const PAUSE_KINDS = Object.freeze(['panic', 'tax-crisis', 'default-card', 'famine', 'revolution']);
+/** Alert kinds that pause (Raymond, 17 Dec): only a tech learned (pauseFor checks mine). Pausing is for very important things; before this, event cards
+ * (Poor outlook and the rest, the default card too) never pause. The bank panic, famine, tax crisis, revolution and the
+ * other red alerts are Victoria 3 notifications (toasts.js). */
+export const PAUSE_KINDS = Object.freeze(['tech']);   // Raymond 17 Dec: tech learned only; own event cards were tried and dropped 17 Dec
 export const pauseFor = (a, mine) => PAUSE_KINDS.includes(a?.kind) && mine === true;
+
+/** Why the game paused, for the clock and the pause note: { icon, text }. `name(type, id)` is the reasons namer. */
+export function pauseReason(a, name = () => '') {
+  switch (a?.kind) {
+    case 'tech': { const t = a.tech != null ? name('tech', a.tech) : ''; return { icon: 'rp', text: t ? `Your nation learned ${t}` : 'Your nation learned a technology' }; }
+    case 'event-card': { const e = a.event != null ? name('event', a.event) : ''; return { icon: 'cards', text: e ? `Event: ${e}` : 'A new event' }; }
+    case 'panic': return { icon: 'broken-bank', text: 'Bank panic: choose a crisis card' };
+    default: return { icon: 'warning', text: 'Something needs your attention' };
+  }
+}
+
+/** Pause and say why: the clock reads "(Paused: …)" and a note stays in #toasts until the game runs again. */
+function pauseWith(a) {
+  C.setSpeed?.(0);
+  const r = pauseReason(a, nameFn(C.tables));
+  const rs = document.getElementById('runstate');
+  if (rs) rs.textContent = `(Paused: ${r.text})`;
+  const box = document.getElementById('toasts');
+  if (!box) return;
+  const t = document.createElement('div');
+  t.className = `note tn ${a.kind === 'panic' ? 'tn-neg' : 'tn-info'} tn-pause`;
+  t.innerHTML = `${icon(r.icon)}<b>Game paused:</b> ${esc(r.text)}. Press play to go on.`;
+  box.append(t);
+  if (a.kind === 'tech' && a.tech != null) techPopup(a.tech);
+}
+
+/** The tech-learned pop-up: everything the tech unlocked, explained (ui/kit/techunlocks.js). */
+function techPopup(techId) {
+  const ctx = C;
+  openDialog({ title: `Technology learned: ${nameFn(ctx.tables)('tech', techId) || techId}`, icon: 'rp', body: techUnlocksHtml(ctx.tables, techId),
+    actions: [{ label: 'Open the tech tree', icon: 'tech', onClick: () => ctx.open?.('techtree', {}) }, { label: 'Close', icon: 'close' }] });
+}
 
 // Effect chips (bible s.18): "unrest +15", "relations −10", "£ cost". The sign alone does not say good or bad, so the
 // subject word does: these are bad when they rise (for you), the GOOD list is good when it rises; anything else neutral.
@@ -184,8 +226,18 @@ export function eventCardHtml(card, row, { chosen = null, weeksLeft = null, whyR
   return `<div class="cd" data-cardid="${card.id}"><div class="cd-h"><span class="cd-med">${icon('cards', { size: 22, label: 'event' })}</span><h3>${esc(title)}</h3>`
     + (weeksLeft != null ? `<span class="chip ${t.cls}">${icon('timer')}${esc(String(Math.max(0, weeksLeft)))} wk to choose</span>` : '')
     + (whyRef ? `<button type="button" data-why="${esc(whyRef)}">${icon('why')}Why?</button>` : '')
+    + (chosen ? `<button type="button" class="cd-x" data-close-card="${card.id}" title="Close this card: your choice is in, and it takes effect next week" aria-label="close">${icon('close', { size: 14 })}Close</button>` : '')
     + `</div>${where}${row?.trigger ? `<p class="cd-trig">${icon('info')}${esc(row.trigger)}</p>` : ''}<div class="cd-opts">${body}</div>`
     + `${chosen ? `<p class="cd-trig">${icon('check')}Chosen: ${esc(chosen)}; it takes effect next week.</p>` : `<p class="cd-trig">${icon('info')}If you do not choose, the first option that is open is taken.</p>`}</div>`;
+}
+
+/** noticeHtml(n) -> the "made no choice in X: Y was taken" notice (cards.js keeps it until closed), with links to the Log and the Why? trail. */
+export function noticeHtml(n) {
+  return `<div class="cd cd-note" data-noteid="${esc(n.id)}"><div class="cd-h"><span class="cd-med">${icon('scroll', { size: 20, label: 'decided for you' })}</span><h3>${esc(n.text)}</h3>`
+    + `<button type="button" class="cd-x" data-close-note="${esc(n.id)}" title="Close" aria-label="close">${icon('close', { size: 14 })}</button></div>`
+    + `<p class="cd-trig">${icon('info')}The card ran out of time, so the first open option was taken. `
+    + `<button type="button" data-open="log" data-args="{}" title="the Ledger log lists every decision">${icon('log')}Open Log</button>`
+    + (n.ref ? `<button type="button" data-why="${esc(n.ref)}">${icon('why')}Why?</button>` : '') + `</p></div>`;
 }
 
 export function crisisCardHtml(options, entries = {}, { nid = '' } = {}) {
@@ -218,6 +270,9 @@ const CSS = `
 #app:has(#slot-cards .cds > *) #panel[data-size="full"]:not([hidden]) { right: calc(var(--outliner-w) + 22px); }   /* night 3: a 420px card covered a wide panel's close button; the panel leaves the outliner's width */
 .cd { background: var(--pan); border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 22px #000a; }
 .cd-crisis { border-color: var(--neg); }
+.cd-x { display: inline-flex; gap: 3px; align-items: center; padding: 1px 7px; font-size: 12px; }
+.cd-note { border-color: var(--warn); }
+.cd-note .cd-trig button { padding: 1px 7px; font-size: 12px; }
 .cd-h { display: flex; gap: 8px; align-items: center; } .cd-h h3 { margin: 0; flex: 1; font-size: 15px; }
 .cd-med { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--gold); }
 .cd-trig { color: var(--dim); font-size: 12px; display: flex; gap: 5px; margin: 6px 0; }
@@ -231,10 +286,26 @@ const CSS = `
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-cards')) return;
-  const s = document.createElement('style'); s.id = 'css-u2-cards'; s.textContent = CSS; document.head.append(s);
+  const s = document.createElement('style'); s.id = 'css-u2-cards'; s.textContent = CSS + TECH_UNLOCKS_CSS; document.head.append(s);
 }
 
 let el = null, C = null, offs = [], count = 0, cardAlert = new Map(), chosen = new Map(), crisisEntries = {}, crisisWeek = null, played = null;
+let closed = new Set(), notes = [];   // closed: answered cards the player has closed; notes: "made no choice" notices (event.default records of the player's nation)
+
+const actorNation = (w) => (w && (w.type === 'nation' || w.type === 'bank' || w.type === 'owners' || w.type === 'central' || w.type === 'trader') ? w.id : w?.nation ?? undefined);
+/** takeDefaults(snap): a card left to its due week is decided for you; keep the notice until it is closed (it links to the Log). */
+function takeDefaults(snap) {
+  if (!C) return;
+  const name = reasonNamer(C.tables);
+  (snap?.reasons ?? []).forEach((rec, i) => {
+    if (rec.kind !== 'event' || rec.act !== 'default') return;
+    const n = actorNation(rec.actor);
+    if (n === undefined || !(n === C.me || (C.meId != null && n === C.meId))) return;
+    const week = rec.week ?? snap.week, r = { ...rec, week, i };
+    notes.push({ id: `${week}:${i}`, text: reasonText(r, { name }).text, ref: `reason:${week}:${i}` });
+  });
+  if (notes.length > 3) notes.splice(0, notes.length - 3);
+}
 
 function mineAlert(a) {
   const S = C.store, sn = S.static?.stateNation ?? [];
@@ -247,7 +318,7 @@ function takeAlerts(alerts) {
   for (const a of alerts ?? []) {
     const i = count++;
     if (a.kind === 'event-card' && a.card != null) cardAlert.set(a.card, i);
-    if (pauseFor(a, mineAlert(a)) && C.speed !== 0) C.setSpeed?.(0);
+    if (pauseFor(a, mineAlert(a)) && C.speed !== 0) pauseWith(a);
   }
 }
 
@@ -270,8 +341,9 @@ function render() {
     parts.push(crisisCardHtml(crisisOptions((f) => S.get(f), { me, techs: S.static?.ids?.techs ?? [] }), crisisEntries, { nid }));
   }
   const rows = C.tables?.events?.rows ?? [];
+  for (const n of notes) parts.push(noticeHtml(n));
   for (const card of S.lists?.cards ?? []) {
-    if (card.nation !== me) continue;
+    if (card.nation !== me || closed.has(card.id)) continue;
     const row = rows.find((r) => r.id === card.event) ?? null;
     const ai = cardAlert.get(card.id);
     parts.push(eventCardHtml(card, row, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null,
@@ -282,7 +354,7 @@ function render() {
 
 export function mount(target, ctx) {
   injectCss();
-  el = target; C = ctx; count = 0; cardAlert = new Map(); chosen = new Map();
+  el = target; C = ctx; count = 0; cardAlert = new Map(); chosen = new Map(); closed = new Set(); notes = [];
   takeAlerts(ctx.store.readyMsg?.full?.alerts ?? []);
   const host = el;
   const click = (e) => {
@@ -290,6 +362,10 @@ export function mount(target, ctx) {
     if (st) { e.stopPropagation(); ctx.bus.emit('select', { type: 'state', id: st.dataset.state }); return; }
     const w = e.target.closest('[data-why]');
     if (w) { e.stopPropagation(); ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); return; }
+    const cc = e.target.closest('[data-close-card]');
+    if (cc) { closed.add(Number(cc.dataset.closeCard)); render(); return; }
+    const cn = e.target.closest('[data-close-note]');
+    if (cn) { notes = notes.filter((n) => n.id !== cn.dataset.closeNote); render(); return; }
     const ch = e.target.closest('[data-choose]');
     if (ch) {
       const card = Number(ch.dataset.card), choice = ch.dataset.choose;
@@ -305,7 +381,7 @@ export function mount(target, ctx) {
     }
   };
   host.addEventListener('click', click);
-  offs = [() => host.removeEventListener('click', click), ctx.store.subscribe((snap) => takeAlerts(snap?.alerts))];
+  offs = [() => host.removeEventListener('click', click), ctx.store.subscribe((snap) => { takeAlerts(snap?.alerts); takeDefaults(snap); })];
   render();
 }
 

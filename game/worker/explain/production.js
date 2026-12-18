@@ -1,7 +1,7 @@
 // Explain entries: buildings (P9 s.5.2 rows bprofit, buse, decay). Read-only.
 
 import { line, info, ledger, buildingIdx } from './lines.js';
-import { recipeOf, SHORT_THROUGHPUT, isWorks, DECAY_MONTH, DECAY_MONTH_WORKS, WEEKS_PER_MONTH } from '../../core/production.js';
+import { recipeOf, isWorks, DECAY_MONTH, DECAY_MONTH_WORKS, WEEKS_PER_MONTH } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
 
 /** bname(t, bd) -> "Grain farm in Elelard" for titles (ids stay in links). */
@@ -26,17 +26,17 @@ function buse(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
   const r = recipeOf(t, bd);
   const shortageSlots = bd.acct.shortInputs ?? [];
-  const factor = bd.short ? SHORT_THROUGHPUT : 1;
+  const factor = bd.inFactor ?? 1;
   const lines = [info('run', 'Staffed run', 'gear-run', bd.run, { unit: 'pct' })];
   const links = [];
   r.inputs.forEach((x, i) => {
     const name = itemId(t, x.item);
     const hit = shortageSlots.includes(i);
-    lines.push(info(`fill_${i}`, `${name} delivered${hit ? ' · +75% price at production' : ''}`,
-      x.item.kind === 'good' ? `g-${name}` : 'crate', bd.inFill[i] ?? 1, { unit: 'pct' }));
+    lines.push(info(`fill_${i}`, `${name} delivered${hit ? ' · short' : ''}`,
+      x.item.kind === 'good' ? `g-${name}` : 'crate', (bd.inFill[i] ?? 1), { unit: 'pct' }));
     if (hit && x.item.kind === 'good') links.push(`price:${t.states.rows[bd.state].id}:${name}`);
   });
-  lines.push(info('factor', 'Throughput · halved once if any input reaches +75%', 'gauge', factor, { unit: 'pct' }));
+  lines.push(info('factor', 'Throughput · the lowest input delivered', 'gauge', factor, { unit: 'pct' }));
   return { id, title: `Use: ${bname(sim.tables, bd)}`, icon: 'gauge', unit: 'pct', value: bd.run * factor, sum: false, lines, links };
 }
 

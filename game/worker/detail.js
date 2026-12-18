@@ -19,8 +19,8 @@ import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFre
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
 import { recipeOf, recipeById, yieldOf, RETOOL_SHARE } from '../core/production.js';
-import { mixLock } from '../core/research/gates.js';
-import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures } from '../core/pm.js';
+import { mixLock, stepOpen } from '../core/research/gates.js';
+import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures, hasRiver, reachParts, ownGateText } from '../core/pm.js';
 import { wageWeek, linesOf, joblessOf } from '../core/labour/market.js';
 import { labourParams, KEEP, DEP } from '../core/labour/params.js';
 import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/state.js';
@@ -47,7 +47,7 @@ import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C } from '../core/politics/cons
 import { seaRoute } from '../core/trade/overseas.js';
 import { claimPower, TERRITORY, answerScore } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
-import { STAMP, LEVY, NUDGE, stampOpen } from '../core/fiscal/levies.js';
+import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 
 /** plain(x) -> a JSON-safe deep copy (typed arrays -> arrays, Maps -> objects, non-finite -> null). */
@@ -120,17 +120,16 @@ function workforceOf(env, bd) {
 }
 
 /**
- * nudgesOf(env, bd) -> priority 4: the subsidy on the building's type and the return guarantee on this building that
+ * nudgesOf(env, bd) -> priority 4: whether the building's type is in the nation's full-subsidy list and the return guarantee on this building that
  * the owning nation runs (world.fiscal.nudges, core/fiscal/levies.js), with the limits, so the building page can offer
  * or cancel them. private: only private buildings take a guarantee or a subsidy payment.
  */
 function nudgesOf(env, bd) {
   const w = env.sim.world, n = w.states.nation[bd.state], all = (w.fiscal?.nudges ?? []).filter((x) => x.nation === n);
-  const sub = all.find((x) => x.kind === 'subsidy' && x.type === bd.type) ?? null;
   const gua = all.find((x) => x.kind === 'guarantee' && x.building === bd.id) ?? null;
   return { nation: n, private: (bd.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS && !bd.plot,
-    subsidy: sub && { id: sub.id, rate: sub.rate, until: sub.until }, guarantee: gua && { id: gua.id, until: gua.until },
-    subsidyTypes: all.filter((x) => x.kind === 'subsidy').length, subsidyMax: NUDGE.SUBSIDY_TYPES, rateMax: NUDGE.RATE_MAX,
+    subsidy: { on: fullSubsidyOf(w, n).includes(bd.type), carrier: CARRIERS.includes(bd.type) }, guarantee: gua && { id: gua.id, until: gua.until },
+    rateMax: NUDGE.RATE_MAX,
     guaranteeReturn: NUDGE.GUARANTEE_RETURN, guaranteeYears: NUDGE.GUARANTEE_WEEKS / 52, book: bd.book ?? 0, week: w.week };
 }
 
@@ -179,7 +178,15 @@ function methodCards(env, b) {
   const optionsOf = (g) => (g === 'technique' ? rows.map(([r]) => r) : stepsOf(t, bd.type, g));
   const cardOf = (row, group) => {
     let parts = replacePart(t, bd.method, row.id);
-    const lock = parts ? mixLock(w, t, n, idOf(t, parts), bd.state) : null;
+    let lock = parts ? mixLock(w, t, n, idOf(t, parts), bd.state) : null;
+    // a gate only (the option is known, another group sits too low): the card offers the mix that reaches it with the lowest
+    // open step of that group, so one Switch sets both ("Frame saw mill" + "Steam engine"); the gate rule itself is unchanged
+    let send = null, with_ = [];
+    if (lock?.code === 'gate') {
+      const r = reachParts(t, parts, group, (row) => stepOpen(w, t, n, row) && (!row.river || hasRiver(t, bd.state)));
+      if (!mixLock(w, t, n, idOf(t, r.parts), bd.state)) { parts = r.parts; lock = null; send = idOf(t, r.parts); with_ = r.with; }
+      else if (r.blocked?.group === group) lock = { ...lock, text: ownGateText(t, r.blocked) };   // lowering a group a part in use needs
+    }
     // a card behind a gate shows the figures of the mix that reaches it (the step it names added): what choosing it really costs
     for (let i = 0; parts && i < 3; i++) {
       const bad = gateFailures(t, parts);
@@ -206,7 +213,7 @@ function methodCards(env, b) {
     }
     const current = group === 'technique' ? curParts?.technique === row.id : (curParts?.[group] ?? null) === row.id;
     return { id: row.id, name: row.name, group, step: row.step ?? row.order, mix, order: row.order, current: current || (!curParts && bd.method === row.id), open: !lock, lock,
-      needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, upkeepStaff, staffDelta,
+      send, with: with_, needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, upkeepStaff, staffDelta,
       revenue, inputCost: inCost, wages, upkeep, profit: revenue - inCost - wages - upkeep };
   };
   const groups = [];
@@ -807,7 +814,7 @@ function levies(env) {
   }
   const subTypeRows = subTypes.map((type) => ({ type, typeName: t.buildings.rows[t.buildings.index.get(type)]?.name ?? type }));
   return { on: true, stamp, licenceTotal: F.levyTotal ? F.levyTotal[me * LEVY.N + LEVY.LICENCE] : 0, subsidyTotal: F.subsidyTotal?.[me] ?? 0,
-    subsidyTypes: subTypeRows, subsidised, nudges, limits: { rateMax: NUDGE.RATE_MAX, subsidyTypes: NUDGE.SUBSIDY_TYPES, licences: NUDGE.LICENCES, inviteWeeks: NUDGE.INVITE_WEEKS }, inviteLeft };
+    subsidyTypes: subTypeRows, subsidised, nudges, limits: { rateMax: NUDGE.RATE_MAX, licences: NUDGE.LICENCES, inviteWeeks: NUDGE.INVITE_WEEKS }, inviteLeft };
 }
 
 function debtsWith(env, args) {
@@ -961,12 +968,12 @@ export function answerDetail(env, { what, id, args } = {}) {
   switch (what) {
     case 'explain': return plain(explain(env, id));
     case 'why': return plain(whyTrail(env, id ?? args?.ref));
-    case 'problems': return plain(problems(env));
     case 'series': return args?.yearLean != null ? env.hist.yearLean(args.yearLean, (env.sim.tables.professions?.rows?.length ?? 0) * (env.sim.tables.interest_groups?.rows?.length ?? 0)) : args?.yearFarm != null ? env.hist.yearFarm(args.yearFarm) : args?.yearVerdict != null ? env.hist.yearVerdict(args.yearVerdict) : args?.yearVoice != null ? env.hist.yearVoice(args.yearVoice) : plain(env.hist.series(args ?? {}));
     case 'overlay': return plain(overlay(env, id, args ?? {}));
     case 'building': return building(env, id);
-    case 'famine': return plain(famineTriage(env));
     case 'depeasant': return plain(depeasant(env));
+    case 'famine': return plain(famineTriage(env));
+    case 'problems': return plain(problems(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
     case 'lawpreview': return lawPreview(env, args ?? {});
     case 'agreements': return agreements(env);

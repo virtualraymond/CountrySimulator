@@ -184,8 +184,13 @@ export function upkeepHtml(f) {
  * (run, capacity lost to wear, profit). Each cause carries a button to the screen that can fix it. '' when nothing does.
  * Pure.
  */
-export function holdBackHtml(tables, b, sid, d, A, i, short = null) {
+export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false) {
   const items = [];
+  // 17 Dec 2026: a bankrupt owners' building is held by the bank, which keeps it running and sells it at a fair price
+  if (A.bBank?.[i]) {
+    const owed = A.bDebt?.[i], price = A.bBankPrice?.[i];
+    items.push(`<li>${icon('broken-bank', { size: 14 })}<span>Held by the bank since its owners went bankrupt. Owed <b>${esc(money(owed ?? 0))}</b>; for sale at <b>${esc(money(price ?? 0))}</b>.</span>${mine ? `<button type="button" class="gbtn" data-buy-held="${esc(String(b.id))}" data-price="${esc(String(price ?? 0))}" data-owed="${esc(String(owed ?? 0))}">${icon('coin', { size: 14 })}Buy for the state (${esc(money(price ?? 0))})</button>` : ''}</li>`);
+  }
   const line = (e, k) => e?.lines?.find((x) => x.key === k)?.value;
   const go = (screen, args, label, ic) => `<button type="button" class="gbtn" data-open="${esc(screen)}" data-args='${esc(JSON.stringify(args))}'>${icon(ic, { size: 14 })}${esc(label)}</button>`;
   for (const x of d.buse?.lines ?? []) {
@@ -212,8 +217,8 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null) {
   else if (A.bStrike?.[i]) items.push(`<li>${icon('warning', { size: 14 })}<span><b class="tn-neg">On strike</b>: its workers have stopped work, so it makes nothing while it still pays wages and buys inputs. Strikes end on their own; calmer approvals and lower turmoil make them rarer.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
   else if (ok(om) && om < 0.95 && A.bRun?.[i] > 0) items.push(`<li>${icon('warning', { size: 14 })}<span>Turmoil, laws or events cut its output to <b>${esc(pct(om))}</b>.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
   const built = A.bBuilt?.[i], cap = A.bCap?.[i];
-  // scrapped (firms.scrap: bankrupt with no buyer, or shouldScrap: idle and worn under SCRAP_SHARE) sets capacity 0 and closed: say so, not "worn away by idle weeks"
-  if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Scrapped</b>: closed for good (it went bankrupt with no buyer, or wore down while idle). Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
+  // scrapped (firms.scrap: shouldScrap, idle and worn under SCRAP_SHARE) sets capacity 0 and closed: say so, not "worn away by idle weeks"
+  if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Scrapped</b>: closed for good (it wore down while idle). Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
   // night 3: a running building short of upkeep crew wears too (production.decay: 1 - run x upkeepFill), not only idle weeks
   const uf = A.bUpkFill?.[i], running = (A.bRun?.[i] ?? 0) > 0.05, upShort = ok(uf) && uf < 0.95 && running;
   if (!A.bClosed?.[i] && ok(built) && built > 0 && ok(cap) && (built - cap) / built > 0.05 && upShort) items.push(`<li>${icon('wrench', { size: 14 })}<span><b>${esc(pct((built - cap) / built))}</b> of its capacity is worn away: it runs, but only <b>${esc(pct(uf))}</b> of its upkeep crew is at work, and the unmanned part wears it as if idle.</span>${go('workforce', {}, 'Workforce', 'worker')}</li>`);
@@ -227,15 +232,14 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null) {
 
 /**
  * nudgeBtns(nu, me, typeLabel) -> priority 4 (screens bible s.5 "subsidise; guarantee return"): buttons for the
- * subsidy on this building type (5% of sales) and a return guarantee on this building, or to cancel them; nothing
+ * subsidy on this building type (full: the treasury covers its losses) and a return guarantee on this building, or to cancel them; nothing
  * for another nation's building or a state-owned one. nu = the building detail's nudges block. Pure.
  */
 export function nudgeBtns(nu, me, typeLabel) {
   if (!nu || nu.nation !== me || !nu.private) return '';
   const b = (attrs, ic, label, title = '') => `<button type="button" class="gbtn"${title ? ` title="${esc(title)}"` : ''} ${attrs}>${icon(ic, { size: 15 })}${esc(label)}</button>`;
-  const sub = nu.subsidy ? b(`data-nudge-cancel="${esc(String(nu.subsidy.id))}" data-nudge-what="the ${esc(typeLabel)} subsidy"`, 'coin', `Stop subsidy (${pct(nu.subsidy.rate)})`)
-    : nu.subsidyTypes >= nu.subsidyMax ? `<span class="na" title="At most ${esc(num(nu.subsidyMax))} building types can be subsidised at once">${icon('lock', { size: 13 })}subsidy limit reached</span>`
-      : b(`data-nudge="subsidy"`, 'coin', `Subsidise ${typeLabel} (5% of sales)`, `The treasury pays every private ${typeLabel} in your nation 5% of its sales each week (Subsidies line).`);
+  const sub = nu.subsidy?.on ? b(`data-nudge="unsubsidy"`, 'coin', `Stop subsidy${nu.subsidy.carrier ? ' (on by default)' : ''}`, `The treasury covers every private ${typeLabel}'s losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line. Press to stop.`)
+    : b(`data-nudge="subsidy"`, 'coin', `Subsidise ${typeLabel}`, `The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line.`);
   const gua = nu.guarantee ? b(`data-nudge-cancel="${esc(String(nu.guarantee.id))}" data-nudge-what="the return guarantee"`, 'shield', 'Stop guarantee')
     : b(`data-nudge="guarantee"`, 'shield', `Guarantee a ${pct(nu.guaranteeReturn)} return`, `For ${num(nu.guaranteeYears)} years the treasury tops up the owners' return to ${pct(nu.guaranteeReturn)} a year of the book value when profit falls short.`);
   return sub + gua;
@@ -289,7 +293,7 @@ export function methodCardsHtml(mc, tables, bd, pending = null) {
     if (c.current) act = `<span class="mc-now">${icon('check', { size: 13 })}in use</span>`;
     else if (!c.open) act = `<span class="mc-lock">${icon('lock', { size: 13 })}needs ${esc(c.needsText || c.needs.join(', '))}</span>`;
     else if (pending === c.id) act = `<span class="mc-now">${icon('timer', { size: 13 })}ordered</span>`;
-    else if (mc.canSwitch && !(mc.lockLeft > 0)) act = `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 14 })}Switch</button>`;
+    else if (mc.canSwitch && !(mc.lockLeft > 0)) act = `<button type="button" class="gbtn" data-set-method="${esc(c.send ?? c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 14 })}Switch</button>`;
     const tone = c.current ? '' : dP > 0.005 ? 'pos' : dP < -0.005 ? 'neg' : '';
     return `<div class="mc${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}">`
       + `<div class="mc-h"><b>${esc(c.name)}</b>${act}</div>`
@@ -575,7 +579,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const all = registryModel(store, tables, me, {}).sectors.flatMap((s) => s.types).find((x) => x.type === b.type);
   const others = all ? all.items.filter((x) => x.id !== bid) : [];
   const elsewhere = others.length ? `<div class="br-sub on">${others.map((x) => itemRowHtml(all, x, { showState: true, known })).join('')}</div>` : `<p class="na">${icon('info')}No other ${esc(typeName(tables, b.type))} in your states.</p>`;
-  return `${strip}${holdBackHtml(tables, b, sid, d, A, i, rec?.staffShort)}`
+  return `${strip}${holdBackHtml(tables, b, sid, d, A, i, rec?.staffShort, store.static?.stateNation?.[b.state] === me)}`
     + `<div class="bd-grid">${sect('profit', 'coin', 'Profit this week', ledgerHtml(d.bprofit))}${sect('use', 'gear-run', 'In use', ledgerHtml(d.buse))}</div>`
     + sect('staff', 'worker', 'Staff and pay', staff)
     + sect('cap', 'gear-run', 'Capacity', capBlock + levelsHtml(rec?.levels))

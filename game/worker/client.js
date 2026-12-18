@@ -21,6 +21,19 @@ import { IN, OUT } from './protocol.js';
 
 const WORKER_URL = new URL('./worker.js', import.meta.url);
 
+/**
+ * logFlag() -> the play log is on (docs/ledger/LOGS.md): ?log=1 turns it on and remembers it in localStorage ('lon.log'),
+ * ?log=0 turns it off. Added to every INIT and LOAD as { log: true }; the worker then POSTs to /log on the dev server.
+ */
+export function logFlag() {
+  try {
+    const q = new URLSearchParams(location.search).get('log');
+    if (q === '1' || q === '0') localStorage.setItem('lon.log', q);
+    return localStorage.getItem('lon.log') === '1';
+  } catch { return false; }
+}
+const withLog = (msg) => ((msg?.type === IN.INIT || msg?.type === IN.LOAD) && msg.log == null && logFlag() ? { ...msg, log: true } : msg);
+
 function defaultBase() {
   if (typeof location !== 'undefined') return location.href;
   return import.meta.url;
@@ -73,7 +86,7 @@ function tryWorker(onMessage, initMsg) {
 export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true, nation = null, envelope = null } = {}) {
   if (!Array.isArray(sources) || !sources.length) throw new Error('startSim: sources missing');
   const abs = sources.map((s) => new URL(s, base).href);
-  const initMsg = { type: IN.INIT, seed, startYear, sources: abs, checks, ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) };
+  const initMsg = withLog({ type: IN.INIT, seed, startYear, sources: abs, checks, ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) });
 
   const listeners = new Map();
   let readyResolve, readyReject;
@@ -111,7 +124,7 @@ export async function startSim({ seed = '1', startYear, sources, base = defaultB
   }
 
   const ready = await readyP;
-  const send = (msg) => port.postMessage(msg);
+  const send = (msg) => port.postMessage(withLog(msg));   // INIT / LOAD carry the play-log flag
   return {
     mode: used,
     fallbackWhy,

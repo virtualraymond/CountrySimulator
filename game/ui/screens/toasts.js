@@ -10,6 +10,8 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { tone } from '../kit/tone.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
+import { alertInfo, names } from './alerts.js';
+import { PAUSE_KINDS } from './cards.js';
 
 export const id = 'toasts';
 
@@ -19,7 +21,17 @@ export const TOAST_KINDS = Object.freeze({
   dip: { tone: 'info', icon: 'diplomacy' }, event: { tone: 'info', icon: 'cards' }, fame: { tone: 'fame', icon: 'laurel' },
 });
 
-export const PER_WEEK = 3, ON_SCREEN = 5, LIFE_MS = 7000;
+export const PER_WEEK = 3, ON_SCREEN = 5, LIFE_MS = 7000, LONG_MS = 20000;
+
+/** notifyOf(alert, N) -> a Victoria 3 notification for one of the player's red alerts that does not pause the game
+ * (famine, tax crisis, revolution, ...): { kind, icon, title, text, open, life } or null (pure). */
+export function notifyOf(a, N = names(null)) {
+  if (!a || PAUSE_KINDS.includes(a.kind)) return null;
+  const info = alertInfo(a, N);
+  if (info.sev !== 'red' || !info.bar) return null;
+  const title = String(a.kind).replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  return { kind: 'bad', icon: info.icon, title, text: info.text, open: info.levers[0] ?? null, life: LONG_MS, rival: false };
+}
 
 /** kind.act -> [toast kind, for whom: 'me' | 'all' | 'rival-too'] */
 const PICK = {
@@ -29,7 +41,7 @@ const PICK = {
   'lend.call': ['warn', 'me'], 'lend.resume': ['good', 'me'],
   'bond.issue': ['warn', 'me'], 'bond.default': ['bad', 'rival-too'], 'bond.partial_default': ['bad', 'rival-too'], 'bond.reschedule': ['warn', 'rival-too'],
   'central.rate': ['event', 'rival-too'], 'central.lolr': ['warn', 'me'],
-  'default.bankrupt': ['bad', 'me'], 'default.mothball': ['warn', 'me'],
+  'default.bankrupt': ['bad', 'me'], 'default.foreclose': ['bad', 'me'], 'budget.works_autopause': ['warn', 'me'], 'default.mothball': ['warn', 'me'],
   'trade.route': ['trade', 'me'], 'trade.blocked': ['bad', 'me'],
   'fx.era': ['event', 'all'], 'event.choose': ['event', 'me'], 'event.default': ['event', 'me'],
 };
@@ -65,9 +77,12 @@ export function foldToasts(list) {
 export function toastHtml(t) {
   const K = TOAST_KINDS[t.kind] ?? TOAST_KINDS.event;
   const tn = tone(K.tone, { icon: K.icon });
-  return `<div class="toast ${tn.cls}" role="status">${icon(K.icon, { label: t.kind })}${icon(t.icon)}<span class="tx">${esc(t.text)}</span>`
+  const go = t.open ? ` data-go="${esc(t.open.screen)}" data-args="${esc(JSON.stringify(t.open.args ?? {}))}"` : '';
+  return `<div class="toast ${tn.cls}${t.title ? ' nt' : ''}" role="status"${go} title="${t.open ? 'Click to open, right-click to dismiss' : 'Right-click to dismiss'}">${icon(K.icon, { label: t.kind })}${icon(t.icon)}`
+    + `<span class="tx">${t.title ? `<b class="nt-t">${esc(t.title)}</b>` : ''}${esc(t.text)}</span>`
     // bible s.0.2: a Why? trail on any toast (was rival toasts only)
-    + `${t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}</div>`;
+    + `${t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}`
+    + `<button type="button" class="tx-x" data-x aria-label="dismiss">${icon('close', { size: 12 })}</button></div>`;
 }
 
 const CSS = `
@@ -75,6 +90,10 @@ const CSS = `
 .toast { display: flex; gap: 6px; align-items: center; max-width: 380px; padding: 6px 9px; background: var(--pan); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 6px; font-size: 12.5px; box-shadow: 0 4px 12px #0006; color: var(--ink); }
 .toast > .tx { flex: 1; }
 .toast .tw { padding: 1px 6px; font-size: 12px; }
+.toast .tx-x { padding: 0 3px; background: none; border: 0; opacity: .55; cursor: pointer; } .toast .tx-x:hover { opacity: 1; }
+.toast.nt { max-width: 420px; padding: 8px 10px; border-left-width: 4px; background: linear-gradient(90deg, var(--tbg, var(--pan)), var(--pan) 60%); }
+.toast.nt .nt-t { display: block; font-size: 13px; margin-bottom: 1px; }
+.toast[data-go] { cursor: pointer; }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-toasts')) return;
@@ -89,6 +108,11 @@ function take(snap) {
   if (!snap || !C) return;
   const opts = { me: C.me, meId: C.meId, name: nameFn(C.tables) };
   let n = 0;
+  // Victoria 3 notifications: the player's red alerts that do not pause (famine, tax crisis, revolution, ...); never capped
+  const N = names(C.tables, C.meId), S = C.store, sn = S.static?.stateNation ?? [];
+  const mine = (a) => (a.nation != null ? a.nation === C.me || a.nation === C.meId
+    : a.state != null ? sn[typeof a.state === 'number' ? a.state : S.idx('states', a.state)] === C.me : false);
+  for (const a of snap.alerts ?? []) { const t = mine(a) && notifyOf(a, N); if (t) queue.push(t); }
   // night 3: one week could raise a dozen "Traders opened a … route" toasts; three or more alike fold into one line
   for (const t of foldToasts((snap.reasons ?? []).map((rec, i) => {
     const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, opts);
@@ -111,7 +135,11 @@ function flush() {
     d.innerHTML = toastHtml(t);
     const node = d.firstElementChild;
     box.prepend(node);
-    setTimeout(() => node.remove(), LIFE_MS);
+    // Victoria 3: a notification waits while the pointer is on it; right-click or x dismisses; a click opens it
+    const life = t.life ?? LIFE_MS; let timer = setTimeout(() => node.remove(), life);
+    node.addEventListener('mouseenter', () => clearTimeout(timer));
+    node.addEventListener('mouseleave', () => { timer = setTimeout(() => node.remove(), life / 2); });
+    node.addEventListener('contextmenu', (e) => { e.preventDefault(); node.remove(); });
   }
   while (box.children.length > ON_SCREEN) box.lastElementChild.remove();
 }
@@ -124,7 +152,11 @@ export function mount(target, ctx) {
   target.append(box);
   const click = (e) => {
     const w = e.target.closest('[data-why]');
-    if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); }
+    if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); return; }
+    const toast = e.target.closest('.toast');
+    if (!toast) return;
+    if (e.target.closest('[data-x]')) { toast.remove(); return; }
+    if (toast.dataset.go) { let args = {}; try { args = JSON.parse(toast.dataset.args || '{}'); } catch {} ctx.open(toast.dataset.go, args); toast.remove(); }
   };
   box.addEventListener('click', click);
   const order = (o) => {   // order status: submitted (info), accepted (good), rejected (bad); shown at once

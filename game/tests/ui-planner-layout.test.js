@@ -68,8 +68,8 @@ test('every row has one Build button, greyed where the government may not build;
 test('the subsidy is its own control on the building, not a way to build', () => {
   const q2 = { ...q, subsidy: { reason: null, eligible: 2, rate: 0.05, weekly: 3, active: [] } };
   assert.match(plannerHtml(ctx, q2, view), /data-plan-action="nudge"[^>]*>.*Subsidise Grain farm/);
-  const on = { ...q2, subsidy: { ...q2.subsidy, active: [{ id: 7, kind: 'subsidy', type: 'farm', rate: 0.05 }] } };
-  assert.match(plannerHtml(ctx, on, view), /data-sub-stop="7"/);
+  const on = { ...q2, subsidy: { ...q2.subsidy, active: [{ kind: 'subsidy', type: 'farm' }] } };
+  assert.match(plannerHtml(ctx, on, view), /data-sub-stop="1"/);
 });
 
 test('room shows whole levels and the balance sits on one bar', () => {
@@ -116,7 +116,7 @@ test('queue: under-way project with weeks left, waiting project with move and ca
   assert.match(html, /data-qmove="0" data-dir="up"[^>]*disabled/);     // first and only: cannot move
   assert.match(html, /data-qmove="0" data-dir="down"[^>]*disabled/);
   assert.match(html, /data-qcancel="0"(?![^>]*disabled)/);
-  assert.equal((html.match(/data-qcancel=/g) ?? []).length, 1);          // under-way projects get no buttons
+  assert.equal((html.match(/data-qcancel=/g) ?? []).length, 1);          // only waiting projects use queue indices
 });
 
 test('queue: middle item moves both ways; buttons wait while an order is sent', () => {

@@ -38,3 +38,33 @@ test('queued levels use up the room; the order past it is refused with no_room',
   assert.deepEqual(rejected(), ['no_room']);
   assert.equal(queuedLevels(ctx, pick.s, pick.type), pick.room);
 });
+
+test('private sites under construction never refuse the order: it is queued, and waits at its start while they hold the room', async () => {
+  const { startQueued } = await import('../core/fiscal/statebuild.js');
+  const sim = createSim({ tables, tablesHash: 'h', seed: 'room', startYear: 1836 });
+  const w = sim.world, alerts = [];
+  const ctx = { world: w, tables, rng: sim.rng, date: dateOf(3, w.startYear), scratch: {}, issue() {}, reason() {}, alert(a) { alerts.push(a); } };
+  let pick = null;
+  for (const type of ['farm', 'logging_camp', 'coal_mine', 'iron_mine']) {
+    if (!tables.buildings.index.has(type)) continue;
+    for (let s = 0; s < w.dims.nStates && !pick; s++) {
+      if (w.states.nation[s] !== 0) continue;
+      const room = Math.floor(limitRoom(ctx, s, type) + 1e-9);
+      if (room >= 1 && room <= 6) pick = { type, s, room };
+    }
+    if (pick) break;
+  }
+  assert.ok(pick, 'a state with 1-6 levels of room');
+  w.sites = w.sites ?? [];
+  w.sites.push({ state: pick.s, type: pick.type, size: pick.room, purpose: 'private', owner: 0, ownerType: 0, cost: 1, cash: 0 });   // investors take it all
+  assert.ok(limitRoom(ctx, pick.s, pick.type) < 1);
+  const nation = tables.nations.rows[0].id, state = tables.states.rows[pick.s].id;
+  COMMANDS.state_build(ctx, { kind: 'state_build', nation, args: { type: pick.type, state, size: 1 } });
+  const codes = alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code);
+  if (codes.some((c) => c !== 'no_room')) return;   // another rule (tech) stops this type here
+  assert.deepEqual(codes, []);
+  assert.equal(queuedLevels(ctx, pick.s, pick.type), 1);
+  w.nations.treasury[0] = 1e12; w.fiscal.spendMonth[0] = 0;
+  startQueued(ctx, 0, 1, 4);
+  assert.equal(queuedLevels(ctx, pick.s, pick.type), 1, 'waits (not dropped) while the private site holds the room');
+});

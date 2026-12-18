@@ -33,6 +33,7 @@ import { buildSnapshot, staticOf, monthOf, createListWatch } from './snapshot.js
 import { createHistory } from './history.js';
 import { createForecast } from './forecast.js';
 import { answerDetail } from './detail.js';
+import { createPlayLog, sessionId, httpSender } from './playlog.js';
 
 export { buildSnapshot, tradeSnapshot, financeSnapshot } from './snapshot.js';
 
@@ -69,6 +70,7 @@ export function createHost({
   now = () => performance.now(),
   warmWeeks = 0,
   warmGames = 1,
+  logSend = null,         // play log sender (tests); default: POST to /log on the page's server (worker/playlog.js)
 } = {}) {
   let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
   let sim = null;
@@ -88,9 +90,12 @@ export function createHost({
   let lastInit = null;    // the INIT message (LOAD re-uses its sources)
   let autoOn = false;     // rolling autosave (INIT autosave !== false and IndexedDB present; off for tutorials)
   let autoFn = null, autoChain = Promise.resolve();
+  let plog = null;        // play log (INIT log: true; docs/ledger/LOGS.md), null when off
+  const logTry = (fn) => { if (plog) try { fn(plog); } catch (e) { console.warn('play log:', e?.message ?? e); } };
 
   const fail = (where, err) => {
     stop();
+    logTry((l) => l.error(where, String(err && err.message || err)));
     post({ type: OUT.ERROR, where, message: String(err && err.message || err),
       week: sim ? sim.world.week : null, breaks: err && err.breaks });
   };
@@ -124,10 +129,18 @@ export function createHost({
       receipts.set(id, r);
       weekReceipts.push(r);
       if (receipts.size > 100) receipts.delete(receipts.keys().next().value);
+      logTry((l) => l.command(cmd, r));
       return out;
     };
   }
-  const env = () => ({ sim, hist, me, receipts, outcomes, hhBuy });
+  /** syncMe(): the player's nation follows world.setup.player (a "take over" sends progress_setup { player }, which only
+   *  writes the world). Without it overlays (Freight bottlenecks' own states), snapshots and forecasts stayed on the old nation. */
+  function syncMe() {
+    const p = sim?.world?.setup?.player;
+    if (Number.isInteger(p) && p >= 0 && p < sim.world.dims.nNations && p !== me) me = p;
+    return me;
+  }
+  const env = () => ({ sim, hist, me: syncMe(), receipts, outcomes, hhBuy });
 
   /** Answer every queued detail request, in arrival order (between weeks). */
   function drain() {
@@ -145,6 +158,7 @@ export function createHost({
 
   /** Run one week, post its snapshot. Returns false on error. */
   function oneWeek() {
+    syncMe();
     drain();
     let res;
     const t0 = now();
@@ -153,7 +167,7 @@ export function createHost({
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
       res = runWeek(sim, { ledger, handlers });
       for (const s of publicSites) if (s.done || s.abandoned) {
-        outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, stuck: s.stuck });
+        outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
       }
     } catch (e) {
       fail('tick', e);
@@ -172,6 +186,7 @@ export function createHost({
     timing.lastMonthMs = lastMonthMs;
     timing.maxMonthMs = maxMonthMs;
     const b0 = now();
+    syncMe();   // an order applied this week may have been the take-over
     const snap = buildSnapshot(sim, { reasons: res.reasons, timing, me });
     if (weekReceipts.length) { snap.receipts = weekReceipts; weekReceipts = []; }
     if (res.date.monthEnd) snap.month = monthOf(sim, me);
@@ -179,6 +194,7 @@ export function createHost({
     const changed = lists.next(sim);
     if (changed) snap.lists = changed;
     hist.push(snap);                       // before the arrays are transferred away
+    logTry((l) => l.week(res, snap));      // the play log reads them too (month end: nation / state lines)
     timing.msBuild = now() - b0;
     post(snap, transferOf(snap));
     if (autoOn && sim.world.week % AUTOSAVE_WEEKS === 0) autoSave();
@@ -274,6 +290,14 @@ export function createHost({
     full.lists = lists.next(sim);
     if (notes.length) full.alerts.push(...notes);
     hist.push(full);
+    plog = null;
+    if (msg.log) {
+      try {
+        const url = typeof msg.log === 'string' ? msg.log : new URL('/log', sources[0]).href;
+        plog = createPlayLog({ sim, me, send: logSend ?? httpSender(url), session: sessionId(new Date(), tables.nations.rows[me]?.id ?? me, !!envelope),
+          map: mapOf(sources), game: GAME_VERSION });
+      } catch (e) { console.warn('play log:', e?.message ?? e); plog = null; }
+    }
     const stat = staticOf(sim);
     post({
       type: OUT.READY, protocol: PROTOCOL_VERSION, tablesHash: hash, dims: sim.world.dims,
@@ -305,6 +329,7 @@ export function createHost({
           stop();
           speed = Math.max(0, s);
           if (speed > 0) timer = schedule(loop, 0);
+          else logTry((l) => l.flush());   // paused: what the log holds goes to disk now
           return;
         }
         case IN.STEP: {
@@ -328,6 +353,7 @@ export function createHost({
         case IN.SAVE: {   // P9 U13: the envelope of the running game (the page stores it: saves/storage.js)
           if (!sim) throw new Error('save before init');   // handled between weeks (one thread): a whole week
           post({ type: OUT.SAVED, reqId: msg.reqId ?? null, envelope: envelopeNow() });
+          logTry((l) => l.flush());
           return;
         }
         case IN.LOAD:     // P9 U13: { envelope, sources?, nation?, autosave? } -> READY (same as INIT from a save)
@@ -351,6 +377,8 @@ export function createHost({
     flush: () => drain(),
     get sim() { return sim; },
     get history() { return hist; },
+    /** The play log ({ week, command, error, flush, info }) or null when INIT did not ask for one. */
+    get playlog() { return plog; },
   };
 }
 
@@ -365,6 +393,18 @@ export function summariseHouseholds(sim, sc) {
   const nP = Math.round(sc.got.length / (nS * nG));
   if (!(nP > 0) || nP * nS * nG !== sc.got.length) return null;
   const qty = new Float64Array(nN * nP * nG), val = new Float64Array(nN * nP * nG), want = new Float64Array(nN * nP * nG);
+  // famine triage (17 Dec 2026): the core's own unmet staple per state from scratch.hh, in goods a week:
+  //   stapleShort[s] = Σ groups max(0, max(stapleQ+eatG, stapleNeed) − (stapleGot+eatG)); stapleNeed, stapleGot, stapleOrd (= Σ stapleQ+eatG), plotEat (= Σ eatG);
+  //   stapleShortG[s*nP+p] = the same per group (who is short)
+  const stapleShort = new Float64Array(nS), stapleNeed = new Float64Array(nS), stapleGot = new Float64Array(nS), stapleOrd = new Float64Array(nS), plotEat = new Float64Array(nS);
+  const stapleShortG = new Float64Array(nS * nP);
+  if (sc.stapleNeed && sc.stapleQ && sc.stapleGot) {
+    for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
+      const k = s * nP + p, eat = sc.eatG?.[k] ?? 0, q = sc.stapleQ[k] + eat, need = sc.stapleNeed[k], got = sc.stapleGot[k];
+      const sh = Math.max(0, Math.max(q, need) - (got + eat));
+      stapleShortG[k] = sh; stapleShort[s] += sh; stapleNeed[s] += need; stapleGot[s] += got; stapleOrd[s] += q; plotEat[s] += eat;
+    }
+  }
   for (let s = 0; s < nS; s++) {
     const n = w.states.nation[s];
     if (!(n >= 0)) continue;
@@ -380,15 +420,3 @@ export function summariseHouseholds(sim, sc) {
   }
   return { week: w.week, nP, nG, qty, val, want, stapleShort, stapleNeed, stapleGot, stapleOrd, plotEat, stapleShortG };
 }
-  // famine triage (17 Dec 2026): the core's own unmet staple per state from scratch.hh, in goods a week:
-  //   stapleShort[s] = Σ groups max(0, max(stapleQ+eatG, stapleNeed) − (stapleGot+eatG)); stapleNeed, stapleGot, stapleOrd (= Σ stapleQ+eatG), plotEat (= Σ eatG);
-  //   stapleShortG[s*nP+p] = the same per group (who is short)
-  const stapleShort = new Float64Array(nS), stapleNeed = new Float64Array(nS), stapleGot = new Float64Array(nS), stapleOrd = new Float64Array(nS), plotEat = new Float64Array(nS);
-  const stapleShortG = new Float64Array(nS * nP);
-  if (sc.stapleNeed && sc.stapleQ && sc.stapleGot) {
-    for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
-      const k = s * nP + p, eat = sc.eatG?.[k] ?? 0, q = sc.stapleQ[k] + eat, need = sc.stapleNeed[k], got = sc.stapleGot[k];
-      const sh = Math.max(0, Math.max(q, need) - (got + eat));
-      stapleShortG[k] = sh; stapleShort[s] += sh; stapleNeed[s] += need; stapleGot[s] += got; stapleOrd[s] += q; plotEat[s] += eat;
-    }
-  }

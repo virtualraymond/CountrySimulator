@@ -25,24 +25,31 @@ function tileHtml(tables, p, waiting) {
   const tip = p.sent ? `${name}: just ordered, joins the construction queue when the next week runs`
     : waiting ? `${name}: waiting for the construction budget`
     : `${name}: ${pct(f)} built${stall ? ', stalled' + (shorts.length ? ': waiting for ' + shorts.join(', ') : '') : p.weeksLeft != null ? `, ${num(p.weeksLeft)} wk left` : ''}`;
-  return `<span class="cb-t${stall ? ' st' : ''}${waiting ? ' wt' : ''}" title="${esc(tip)}">${icon(buildingIcon(p.type), { size: 30 })}`
+  return `<span class="cb-t${stall ? ' st' : ''}${waiting ? ' wt' : ''}" data-key="${esc(p.type + '@' + p.state)}" title="${esc(tip)}">${icon(buildingIcon(p.type), { size: 30 })}`
     + `${stall ? `<span class="cb-w">${icon('warning', { size: 11 })}</span>` : ''}<i><b style="width:${(f * 100).toFixed(0)}%"></b></i></span>`;
 }
 
 /** rowHtml(tables, kind, sites, waiting) -> one row; waiting projects (government only) follow the sites under way. */
-function rowHtml(tables, kind, sites, waiting = []) {
+function rowHtml(tables, kind, sites, waiting = [], paused = null) {
   const all = [...sites.map(s => [s, false]), ...waiting.map(x => [x, true])];
   const shown = all.slice(0, MAX_TILES), more = all.length - shown.length;
   const label = kind === 'gov' ? 'Government construction' : 'Private construction';
   const head = kind === 'gov'
-    ? `${label}: ${sites.length} under way, ${waiting.length} queued`
+    ? `${label}: ${sites.length} under way, ${waiting.length} queued${paused ? '. Paused: nothing starts and no site is paid until you resume' : ''}`
     : `${label}: investors have ${sites.length} project${sites.length === 1 ? '' : 's'} under way`;
-  return `<div class="cb-r" data-kind="${kind}">
-    <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? 'crown' : 'coin', { size: 18, label })}<b>${num(sites.length)}</b></span>
+  return `<div class="cb-r${paused ? ' pz' : ''}" data-kind="${kind}">
+    <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? (paused ? 'pause' : 'crown') : 'coin', { size: 18, label })}<b>${num(sites.length)}</b></span>
     <span class="cb-s">${shown.length ? shown.map(([p, w]) => tileHtml(tables, p, w)).join('') : `<em>${kind === 'gov' ? 'Nothing queued' : 'Investors are building nothing'}</em>`}</span>
     ${kind === 'gov' && waiting.length
     ? `<span class="cb-m" title="${esc(`${waiting.length} project${waiting.length === 1 ? '' : 's'} queued${more ? `, ${more} not shown` : ''}`)}">+${num(waiting.length)}</span>`
-    : `<span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span>`}</div>`;
+    : `<span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span>`}
+    ${kind === 'gov' ? pauseBtn(paused) : '<span></span>'}</div>`;
+}
+
+/** pauseBtn(paused) -> the government row's pause / resume button (set_works_pause). */
+function pauseBtn(paused) {
+  const tip = paused ? 'Resume government construction' : 'Pause government construction: no new starts and no payments to its sites (they stall once their cash runs out)';
+  return `<button type="button" class="cb-p${paused ? ' on' : ''}" data-works-pause="${paused ? 0 : 1}" title="${esc(tip)}" aria-label="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14 })}</button>`;
 }
 
 /** conbarHtml(ctx, q, sent) -> the strip; '' until the first reply. q is the worksQueue detail; sent: build orders not yet in it. */
@@ -51,7 +58,7 @@ export function conbarHtml(ctx, q, sent = []) {
   const tables = ctx.tables, sites = q.sites ?? [];
   const gov = sites.filter(s => s.public);
   const priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
-  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent])}${rowHtml(tables, 'priv', priv)}</div>`;
+  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent], q.paused)}${rowHtml(tables, 'priv', priv)}</div>`;
 }
 
 const CSS = `
@@ -59,7 +66,10 @@ const CSS = `
 .cb { display: grid; gap: 3px; padding: 5px 6px; cursor: pointer; font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, #3b4a59, #26313c); border-bottom: 2px solid var(--gold-lo) }
 .cb:hover { filter: brightness(1.12) }
-.cb-r { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px; gap: 5px; align-items: center }
+.cb-r { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px 26px; gap: 5px; align-items: center }
+.cb-p { width: 26px; height: 26px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50% }
+.cb-p.on { color: var(--warn); border-color: var(--warn) }
+.cb-r.pz .cb-k { color: var(--warn) } .cb-r.pz .cb-s { opacity: .55 }
 .cb-k, .cb-m { display: flex; align-items: center; justify-content: center; gap: 4px; height: 34px; border-radius: 3px;
   background: #00000045; box-shadow: inset 0 1px 3px #000a; color: #f1e6c8; text-shadow: 0 1px 1px #000 }
 .cb-k b { font: 600 15px var(--serif) } .cb-k small { color: var(--dim); font-size: 11px }
@@ -85,6 +95,7 @@ let el = null, C = null, data = null, fetchedWeek, request = 0, offCmd = null;
 let sent = [];   // build orders sent since the reply was asked for: { type, state, size, sent: true, week }
 const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent)); };
 const onCommand = (c) => {
+  if (c?.kind === 'set_works_pause' && data) { data = { ...data, paused: !!c.args?.paused }; paint(); return; }   // shown at once; the order runs next week
   if (c?.kind !== 'state_build' || !c.args?.type) return;
   sent.push({ type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
   paint();
@@ -99,12 +110,19 @@ async function refresh() {
     data = next; paint();
   } catch { /* not there yet */ }
 }
-const key = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.cb')) { e.preventDefault(); e.target.closest('.cb').click(); } };
+const clickPause = (e) => {
+  const b = e.target.closest?.('[data-works-pause]');
+  if (!b || !C) return;
+  e.stopPropagation(); e.preventDefault();   // the strip itself opens the queue panel
+  C.send({ kind: 'set_works_pause', args: { paused: b.dataset.worksPause === '1' } });
+};
+const key = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest?.('button') && e.target.closest?.('.cb')) { e.preventDefault(); e.target.closest('.cb').click(); } };
 
 export function mount(target, ctx) {
   injectCss();
   el = target; C = ctx; data = null; fetchedWeek = undefined; sent = [];
   el.addEventListener('keydown', key);
+  el.addEventListener('click', clickPause);
   offCmd = ctx.bus?.on?.('command', onCommand) ?? null;
 }
 export function update(snap, ctx) {
@@ -112,4 +130,4 @@ export function update(snap, ctx) {
   C = ctx;
   if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
 }
-export function unmount() { request++; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { request++; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); el?.removeEventListener('click', clickPause); if (el) el.innerHTML = ''; el = null; C = null; }

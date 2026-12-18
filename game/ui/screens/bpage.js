@@ -59,7 +59,7 @@ export function headerHtml(site) {
 /** infoHtml(ctx) -> the top of the Information tab, as in Victoria 3: art with levels; rank in the nation and the world, average
  *  annual wage and status; the productivity box (history and value, coloured against the type's average); the action icons with
  *  levels and owners; the employment and cash bars. */
-function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff }) {
+function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff }) {
   const idle = site.statusId, tn = site.typeName, built = site.levels + (site.building || 0);
   // short of staff says what the building is doing about it (the staff outlook: hiring, hiring paused, not hiring, laying off);
   // a click opens the why (bstaff)
@@ -262,7 +262,7 @@ export function pmDropHtml(tables, site, rec, g) {
     const act = c.current ? `<span class="pd-on">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`
       : !c.open || !mc.canSwitch || mc.lockLeft > 0 || sw ? ''
-        : `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 13 })}Switch</button>`;
+        : `<button type="button" class="gbtn" data-set-method="${esc(c.send ?? c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}"${c.with?.length ? ` title="Also switches ${esc(c.with.join(', '))}, which this method needs here"` : ''}>${icon('gear-run', { size: 13 })}Switch${c.with?.length ? ` <small>+ ${esc(c.with.join(', '))}</small>` : ''}</button>`;
     const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : stepIconId(stepRow(tables, c.id) ?? { id: c.id }, g.group);
     return `<div class="cp pd-r${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">${icon(art, { size: 24, label: c.name })}`
       + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${lock}${act}</div>`;
@@ -391,7 +391,7 @@ export function compareHtml({ rec, tables, site, store, me }) {
       : !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(noCode(c.needsText))}</span>` : '';
     const sw = c.current ? `<span class="cp-now">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((mc.switching?.got ?? 0) * 100)))}% of equipment in</span>`
-      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) && !mc.switching ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="Changes at once, at no cost">${icon('gear-run', { size: 13 })}Switch</button>` : '';
+      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) && !mc.switching ? `<button type="button" class="gbtn" data-set-method="${esc(c.send ?? c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="Changes at once, at no cost${c.with?.length ? `. Also switches ${esc(c.with.join(', '))}, which this method needs here` : ''}">${icon('gear-run', { size: 13 })}Switch${c.with?.length ? ` <small>+ ${esc(c.with.join(', '))}</small>` : ''}</button>` : '';
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
       + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}${freshIds.has(c.id) ? ` <em class="bp-new" title="Opened by a technology you know; not in use here">● new</em>` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
@@ -541,7 +541,7 @@ export function createPage() {
   };
   const switchMethod = (btn) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method), bname = typeName(ctx.tables, rb.type);
+    const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method || x.send === method), bname = typeName(ctx.tables, rb.type);
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
       body: `<p>${icon('gear-run')}The ${esc(bname)} changes method at once, at no cost.</p>`

@@ -133,8 +133,8 @@ function routeEntry(env, args, id) {
         + (cap > 0 && buyer >= cap * 0.99 ? ` That price is the ceiling (${CEILING}× base) and cannot rise further: only cheaper freight (better roads, a railway) lets this route grow.` : ' Cheaper freight (better roads, a railway) would let it grow.');
     })() : (() => {   // night 3: Elelard → Kelquinsund grain earned +0.04 a unit and still sat at 5: freight fill 69%, capped at the carry
       const fills = Array.from(r.fill ?? []).filter(Number.isFinite), lo = fills.length ? Math.min(...fills) : 1;
-      return r.carry != null && (r.target ?? 0) <= r.carry * (1 + 1e-9) && lo < 0.99
-        ? `Freight is short: the haulage asked for was only ${Math.round(lo * 100)}% filled, so the traders cap this route at what freight carried (${(+r.carry).toFixed(r.carry < 10 ? 2 : 0)} a week). More wagon yards or ports, or a railway, lift it.`
+      return lo < 0.99
+        ? `Freight is short: the freight asked for was only ${Math.round(lo * 100)}% filled, so the rest of the goods wait for next week. More wagon yards or ports, or a railway, lift it.`
         : undefined; })(),
     links: [isRegionEnd(r.src) ? null : `price:${src}:${g.id}`, isRegionEnd(r.dst) ? null : `price:${dst}:${g.id}`] };
 }
