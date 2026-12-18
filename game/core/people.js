@@ -78,6 +78,17 @@ export function famine(world, s) {
   return all > 0 && fam / all >= POP.FAM_STATE_SHARE ? 1 : 0;
 }
 
+/** famineHeads(world, s) -> people (thousands) of s in groups in famine (pop.famine); 0 without P4-population. */
+export function famineHeads(world, s) {
+  const f = world.pop?.on ? world.pop.famine : null;
+  if (!f) return 0;
+  const nP = nProfOf(world), heads = world.households.heads;
+  if (f.length === world.dims.nStates) { let all = 0; if (f[s] > 0) for (let p = 0; p < nP; p++) all += Math.max(0, heads[s * nP + p]); return all; }
+  let fam = 0;
+  for (let p = 0; p < nP; p++) { const g = s * nP + p; if (f[g] > 0 && heads[g] > 0) fam += heads[g]; }
+  return fam;
+}
+
 /** cpi(world, s) -> Basic basket at this week's prices ÷ at base prices (households.cpi, R5). */
 export const cpi = (world, s) => world.households.cpi[s];
 

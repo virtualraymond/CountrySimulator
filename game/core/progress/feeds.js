@@ -10,7 +10,7 @@
 //   wkInc       Σ acct.wages of the nation's non-public buildings (stand-in until P4 gives worker income)
 //   inc         Σ (acct.revenue − acct.inputs) of non-public buildings + Σ acct.wages of public ones (s.6.1, D8)
 //   spendWeek   flows.treasuryOut[n] (wave 0, R28)
-//   famineShare Σ heads of states with people.famine ÷ Σ heads
+//   famineShare Σ people in groups in famine (people.famineHeads) ÷ Σ heads (Raymond 18 Dec 2026: was every person of a state in famine)
 //   greatWorks  world.fiscal.greatWorks[n] (P5; absent: left)
 // spendRing (13 weeks) gets spendWeek; spend13[n] = mean over the weeks recorded so far.
 
@@ -32,7 +32,7 @@ export function weekly(ctx) {
     if (n < 0) continue;
     pop[n] += heads[s];
     workers[n] += people.labourForce(world, s);
-    if (people.famine(world, s)) fam[n] += heads[s];
+    fam[n] += people.famineHeads(world, s);
     for (let p = 0; p < nP; p++) {
       const h = people.heads(world, s, p);
       if (h > 0) { litW[n] += h; litSum[n] += h * people.literacy(world, s, p); }

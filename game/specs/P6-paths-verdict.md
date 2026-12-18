@@ -73,7 +73,7 @@ Losses before events: a game-ending week fires no cards. P5, when it lands, call
 | `wkInc` (own currency, week) | P4: wages + Cottager farm income of the 6 working professions, after rent | `Σ acct.wages` of the nation's non-public buildings |
 | `inc` (own currency, week) | P4 households income + owners' profit + net income from abroad (P3 report field when added) | value added `Σ (acct.revenue − acct.inputs)` of all non-public buildings + `acct.wages` of public ones (s.6.1) |
 | `spendWeek` | `flows.treasuryOut[n]` (P7 adds it) | 0 |
-| `famineShare` | P4: share of the nation's pop in states with famine declared (5%+ of the state's people in famine groups) | 0 |
+| `famineShare` | P4: share of the nation's pop in groups in famine (18 Dec 2026: was every person of a state with famine declared) | 0 |
 | `greatWorks` (count) | world / P5 | 0 |
 | `regimeFell` U8, `regimeHow` I8 | P5 (0 fell, 1 charter, 2 crushed) | 0 |
 
@@ -275,7 +275,7 @@ Reasons: `service` (fund), `path` (fork: chosen | default), `verdict` (year), `l
 | D10 | Hospitals "up to 3 per state count" | cover = eff ÷ 3 (P) |
 | D11 | progress s.5 "Administration capacity caps collection" vs buildings.md: tax offices give collection capacity, government offices give administration capacity | two outputs: `collectCap` (tax offices) caps collection, `adminCap` (government offices) for laws and campaigns |
 | D12 | Underfunded universities "give half" | P6-A's linear rule; public buildings run = min(1, funding), so underfunding also idles capacity (decay), which the budget's "below 100% they lose capacity" supports (P) |
-| D13 | Famine mark "in states holding 10%+ of the population" | max weekly share of pop in famine states ≥ 10% during the year (P) |
+| D13 | Famine mark "in states holding 10%+ of the population" | max weekly share of pop in famine ≥ 10% during the year (P); 18 Dec 2026: only the people in famine count, not their whole state |
 | D14 | Collapse warning: progress "unrest high", verdict.md "45+" | 45 |
 | D15 | Debt commission: X02 "customs revenue goes to creditors" vs verdict.md proposal 50% | 50% of tariff revenue, paid as early redemption (P) |
 | D16 | Events open point 2 (card cap) recommended, not settled | 6 event cards a nation a year, rest to the Gazette with the default choice (P) |
