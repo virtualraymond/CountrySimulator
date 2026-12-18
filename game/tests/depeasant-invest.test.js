@@ -77,7 +77,7 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   const mine = w.sites.filter((s) => s.owner === n);
   assert.ok(mine.length > 0, 'some projects funded');
   assert.ok(w.invest.unfunded[n] > 0 && w.invest.unfundedCost[n] > 0, 'the rest is the unfunded queue');
-  const rets = reasons.filter((r) => r.kind === 'invest' && (r.act === 'build' || r.act === 'retool') && r.actor.id === n)
+  const rets = reasons.filter((r) => r.kind === 'invest' && r.act === 'build' && r.actor.id === n)   // switches are free now (17 Dec 2026): no return per pound
     .map((r) => r.because.find((b) => b.factor === 'expected_return').value);
   for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
@@ -87,7 +87,7 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   assert.ok(fat.w.invest.unfunded[n] < w.invest.unfunded[n], 'more money, a shorter queue');
 });
 
-test('switch is a project: the equipment bill is bought from the market; money conserved; ramp R from the know-how k', () => {
+test('a retool site of an older save still buys its bill with money conserved, then switches with no ramp (free instant switches, 17 Dec 2026)', () => {
   const { sim, w, ctx } = mk('sw');
   // a private building with another open method
   const M = AUR.methods;
@@ -126,10 +126,8 @@ test('switch is a project: the equipment bill is bought from the market; money c
   let weeks = 0;
   while (bd.method !== alt && weeks++ < 10) assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], []);
   assert.equal(bd.method, alt);
-  near(bd.ramp.len, rampMonths(on / tot) * 52 / 12, 1e-9);
-  near(rampFactor(bd, bd.ramp.w0), 0.5);
-  near(rampFactor(bd, bd.ramp.w0 + bd.ramp.len), 1);
-  near(rampFactor(bd, bd.ramp.w0 + bd.ramp.len / 2), 0.75);
+  assert.ok(!bd.ramp && rampFactor(bd, w.week) === 1, 'no learning ramp');
+  assert.ok(on <= tot, 'know-how share readable');
   // k = 0 (a pioneer): 12 months, k = 1 (everyone on it): 3 months
   near(rampMonths(0) * 52 / 12, 52); near(rampMonths(1) * 52 / 12, 13);
 });

@@ -85,17 +85,15 @@ export function hiresHtml(h) {
 /** methodCostHtml(c) -> what a switch to this method costs: equipment bill, ramp, and the break-even wage (labour-saving only). */
 export function methodCostHtml(c, goodNameOf = (g) => g) {
   if (c.current || !ok(c.rampMonths)) return '';
-  const bill = (c.equip ?? []).map((x) => `${esc(goodNameOf(x.good))} ${esc(num(x.qty, 1))}`).join(', ');
-  const cost = `<span title="Equipment bought from the market at today's prices during the retool: ${esc(bill || 'none')}. If the goods cannot be bought, the retool waits.">${icon('wrench', { size: 13 })}Equipment bill <b>${esc(PAY(c.equipCost ?? 0))}</b></span>`;
-  const ramp = `<span title="Output starts at 50% and climbs to 100% over ${esc(num(c.rampMonths, 1))} months. Know-how: ${esc(pct(c.knowHow ?? 0))} of this building type already runs it in your nation; the more, the shorter the ramp (3 to 12 months).">${icon('timer', { size: 13 })}Learning ramp <b>${esc(num(c.rampMonths, 1))} months</b> from 50%</span>`;
+  // a switch is free and instant (Raymond 17 Dec 2026): no equipment bill or learning ramp to show, only the break-even wage
   const be = c.breakEven;
   const brk = be?.any ? `<span class="mc-be ${be.any === 'always' ? 'pos' : 'neg'}" title="${be.any === 'always' ? 'Earns more than the current method at every wage level' : 'Earns less than the current method at every wage level'}, at today's prices.">${icon(be.any === 'always' ? 'check' : 'warning', { size: 13 })}<b class="sg">${be.any === 'always' ? '▲' : '▼'}</b>Break-even wage <b>${be.any === 'always' ? 'any wage' : 'never'}</b></span>`
     : be ? `<span class="mc-be ${be.pays ? 'pos' : 'neg'}" title="The wage level at which this method and the current one earn the same profit at today's prices: ${esc(PAY(be.wage))} a week per worker, against ${esc(PAY(be.wageNow))} now. Pays only ${be.side === 'below' ? 'below' : 'above'} it.">${icon(be.pays ? 'check' : 'warning', { size: 13 })}<b class="sg">${be.pays ? '▲' : '▼'}</b>Break-even wage <b>${esc(PAY(be.wage))}</b> <small>now ${esc(PAY(be.wageNow))}: ${be.pays ? 'pays already' : 'not yet'}</small></span>` : '';
-  return `<div class="mc-cost">${cost}${ramp}${brk}</div>`;
+  return brk ? `<div class="mc-cost">${brk}</div>` : '';
 }
 
 /** rampNote() -> the switch-cost sentence for the method card note and the Switch dialog. */
-export const rampNote = 'A switch is a project: it buys an equipment bill from the market, then output starts at 50% and climbs to 100% over a learning ramp (3 to 12 months, shorter as more of your buildings of this type use the method). Staff are paid in full throughout. Then no change for 8 weeks.';
+export const rampNote = 'A switch is free and takes effect at once. Then no change for 8 weeks.';
 
 /**
  * poolGaugeHtml(row, { name }) -> the State tile's half-circle gauge (UI rework s.9): peasants still on the land over the plot's places

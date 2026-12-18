@@ -1333,17 +1333,9 @@ export function switchCandidates(ctx, n, need) {
       if (needsRiver(tables, a.id) && !hasRiver(tables, bd.state)) continue;   // a water wheel needs a river in the state
       const gain = (marginOf(bd.state, a.recipe) - curM) * 52;
       if (!(gain > 0)) continue;
-      let gross = 0;
-      for (const o of a.recipe.outputs) gross += outPerUnit(world, tables, bd.state, a.recipe, o) * itemPrice(world, tables, bd.state, o.item);
-      const bill = equipBill(tables, row, a.id, bd.method);
-      let equip = 0;
-      for (const m of bill) equip += m.q * world.markets.price[bd.state * nG + m.g];
+      // Raymond 17 Dec 2026: a switch costs nothing and takes no time, so any gain pays; the owners take the best one
       const k = ent && ent.total > 0 ? (ent.by.get(a.recipe) ?? 0) / ent.total : 0;
-      const lost = (1 - RAMP_START) / 2 * rampMonths(k) * 52 / 12 * gross;
-      const cost = equip + lost;
-      const ret = cost > EPS ? gain / cost : Infinity;
-      if (!(ret > need)) continue;
-      if (!best || ret > best.ret) best = { sw: true, ret, b, alt: a, gain, lost, k, levels: bd.capacity, bill, equipVal: equip * bd.capacity };
+      if (!best || gain > best.gain) best = { sw: true, ret: Infinity, b, alt: a, gain, lost: 0, k, levels: bd.capacity, bill: [], equipVal: 0 };
     }
     if (best) out.push(best);
   }
@@ -1353,7 +1345,14 @@ export function switchCandidates(ctx, n, need) {
 /** fundSwitch(ctx, n, it, o): fund one switch candidate from the owners' pool, as a building project is funded (equity share
  * then credit); no money -> it joins the unfunded queue. o = { budget, share, roomLeft, conf, unf, set }. */
 function fundSwitch(ctx, n, it, o) {
-  const { world, tables } = ctx;
+  const { world } = ctx;
+  if (!(it.equipVal > 0)) {   // free and instant (Raymond 17 Dec 2026): no money, no site
+    const bd = world.buildings[it.b];
+    firms.switchNow(ctx, it.b, it.alt.id);
+    ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'retool', target: { type: 'building', id: bd.type }, where: { state: bd.state }, amount: 0,
+      because: [{ factor: 'gain_year_per_level', value: it.gain }, { factor: 'know_how', value: it.k }, { factor: 'conf', value: o.conf }] });
+    return;
+  }
   const mats = {};
   for (const m of it.bill) {
     const q = m.q * it.levels;

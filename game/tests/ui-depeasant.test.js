@@ -36,7 +36,7 @@ test('builders: binding chip carries icon and hover; hires and method cost lines
   assert.match(hiresHtml({ staff: 2, wage: 3, peasantSpend: 0.5, demand: 5 }), /Demand from hires/);
   const card = { current: false, rampMonths: 12, knowHow: 0, equipCost: 40, equip: [], breakEven: { factor: 1.4, wage: 4.2, wageNow: 3, pays: false } };
   const c = methodCostHtml(card);
-  assert.match(c, /Equipment bill/); assert.match(c, /12 months/); assert.match(c, /Break-even wage/);
+  assert.doesNotMatch(c, /Equipment bill|ramp/i, 'switches are free and instant (17 Dec 2026)'); assert.match(c, /Break-even wage/);
   const mc = methodCardsHtml({ cards: [{ id: 'a', name: 'A', current: true, open: true, inputs: [], outputs: [], staff: {}, staffDelta: {}, profit: 1, revenue: 1, inputCost: 0, wages: 0, rampMonths: 3 }], canSwitch: false, lockLeft: 0 }, { goods: { rows: [] }, professions: { rows: [] } }, {});
-  assert.doesNotMatch(mc, /for 4 weeks/); assert.match(rampNote, /equipment bill/);
+  assert.doesNotMatch(mc, /for 4 weeks/); assert.match(rampNote, /free/);
 });

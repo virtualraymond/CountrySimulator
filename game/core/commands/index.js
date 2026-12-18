@@ -129,33 +129,13 @@ export const COMMANDS = {
     if (!parts) return reject(ctx, cmd, 'unknown_method');
     const target = idOf(tables, parts);
     if (canonical(tables, bd.method) === target) return reject(ctx, cmd, 'same_method');
-    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
-    const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
-    const statePays = stateOwned || world.nations.econ[n] === ECON.PLANNED;
     const lock = mixLock(world, tables, n, target, bd.state);   // a technique or step not known yet, a group below the step a gate names, a water wheel without a river
     if (lock) return reject(ctx, cmd, lock.code === 'gate' ? 'gate_locked' : lock.code === 'river' ? 'no_river' : 'method_locked');
     if (bd.methodWeek != null && world.week - bd.methodWeek < METHOD_LOCK_WEEKS) return reject(ctx, cmd, 'changed_recently');
-    // DEPEASANTING s.8: a switch is a project. The treasury pays the equipment bill (the methods table's list, else 50% of the
-    // building's per-level material bill), bought from the market; the method changes when the goods are in and then the
-    // learning ramp runs (output 50% rising to 100%, production.rampFactor).
-    if (investment.liveRetools(world).has(b)) return reject(ctx, cmd, 'retooling');
-    const row2 = tables.buildings.rows[tables.buildings.index.get(bd.type)], nG = world.dims.nGoods, mats = {};
-    let cost = 0;
-    for (const m of investment.equipBill(tables, row2, target, bd.method)) {
-      const q = m.q * bd.capacity;
-      mats[m.id] = q; cost += q * world.markets.price[bd.state * nG + m.g];
-    }
-    if (!statePays) {   // a private building: its owners pay the bill, as when they switch on their own
-      if (!(world.nations.ownersCash?.[n] >= cost)) return reject(ctx, cmd, 'owners_no_funds');
-      bd.playerMethod = true;   // Raymond 17 Dec 2026 (V3): the owners keep the method the player set (investment.switchCandidates)
-      investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.OWNERS, mats, cost, equity: cost });
-      return;
-    }
-    if (!(world.nations.treasury[n] >= cost)) return reject(ctx, cmd, 'no_funds');
+    // Raymond 17 Dec 2026: a switch is free and instant (no equipment bill, no wait, no learning ramp); the owners keep it (V3)
+    if (investment.liveRetools(world).has(b)) return reject(ctx, cmd, 'retooling');   // an older save's switch still under way
     bd.playerMethod = true;
-    const equity = Math.min(world.nations.treasury[n], cost * 1.3);
-    investment.startRetool(ctx, { b, method: target, owner: n, ownerType: HOLDER.TREASURY, mats, cost, equity });
-    if (world.fiscal && equity > 0) { const l = lineOf(tables, bd); bookSpend(world, n, l >= 0 ? l : LINE.STATE_WORKS, equity); }   // the treasury's equipment bill, on the building's own line
+    firms.switchNow(ctx, b, target);
   },
 
   // Idle or reopen one level of a building (screens bible s.5 "close or leave idle levels"):

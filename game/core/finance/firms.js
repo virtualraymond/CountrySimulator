@@ -685,10 +685,7 @@ export function finishRetool(ctx, i, rampWeeks) {
   const { world } = ctx;
   const site = world.sites[i], b = site.retool.b, bd = world.buildings[b];
   if (!bd || bd.closed) { abandonSite(ctx, i); return false; }
-  bd.method = site.retool.method;
-  bd.ramp = { w0: world.week, len: Math.max(1, rampWeeks) };
-  bd.retool = Math.ceil(rampWeeks) + 1;
-  bd.methodWeek = world.week;
+  switchNow(ctx, b, site.retool.method);   // a retool site from an older save finishes as an instant switch (no ramp: rampWeeks unused)
   const loan = loanById(world, site.loanId);
   if (loan) {
     loan.kind = 'term'; loan.bType = HOLDER.BUILDING; loan.bId = b;
@@ -699,6 +696,19 @@ export function finishRetool(ctx, i, rampWeeks) {
   site.done = true;
   if (ctx.scratch) ctx.scratch.prod = null;
   return true;
+}
+
+/**
+ * switchNow(ctx, b, method): building b runs `method` from this week (Raymond 17 Dec 2026: a production method switch is free
+ * and instant, no equipment bill, no wait for goods, no learning ramp). The change lock runs from now.
+ */
+export function switchNow(ctx, b, method) {
+  const { world } = ctx, bd = world.buildings[b];
+  bd.method = method;
+  bd.ramp = null;
+  bd.retool = 0;
+  bd.methodWeek = world.week;
+  if (ctx.scratch) ctx.scratch.prod = null;
 }
 
 /**

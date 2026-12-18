@@ -3,7 +3,7 @@
 // (inputs -> outputs with price chips, in £ a week, lines that add up to the profit); what holds it back; method slots; tabs History /
 // Workforce / Owners / Modifiers. A method slot opens the comparison: one two-line row per method (output <- inputs, staff, profit at
 // today's prices, change against the active one, break-even wage, switch bill, ramp, locked by), with a V3-style prediction card on hover
-// (balance, goods with price before -> after, jobs, switch bill and ramp; click pins it).
+// (balance, goods with price before -> after, jobs; click pins it). A switch is free and instant (17 Dec 2026).
 //
 // Pure parts (Node-testable): pageHtml, headerHtml, processHtml, methodSlotsHtml, compareHtml, predictCard, predictHtml, tabHtml, priceAfter.
 // The controller (createPage) fetches the `building` detail, the explain entries and the 52-week rings once a week while open.
@@ -227,7 +227,7 @@ export function pmDropHtml(tables, site, rec, g) {
     const act = c.current ? `<span class="pd-on">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`
       : !c.open || !mc.canSwitch || mc.lockLeft > 0 || sw ? ''
-        : `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))}</button>`;
+        : `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 13 })}Switch</button>`;
     const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : stepIconId(stepRow(tables, c.id) ?? { id: c.id }, g.group);
     return `<div class="cp pd-r${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">${icon(art, { size: 24, label: c.name })}`
       + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${lock}${act}</div>`;
@@ -324,8 +324,7 @@ export function predictHtml(p, tables) {
     + `<hr class="pr-hr">`
     + sec('Goods production', made) + sec('Goods consumption', used) + jobs
     + (p.active ? `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q"><b>${esc(money(p.upkeep[1]))}</b></span></div>`
-      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0]))} ${ARROW.right} <b>${esc(money(p.upkeep[1]))}</b></span></div>`
-        + `<div class="pr-s">Switching</div><div class="pr-r">${icon('gear-run', { size: 15 })}<span class="pr-n">Equipment bill <b>${esc(money(p.bill))}</b>, ramp <b>${ok(p.ramp) ? esc(num(p.ramp, 1)) : DASH}</b> months</span></div>`)
+      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0]))} ${ARROW.right} <b>${esc(money(p.upkeep[1]))}</b></span></div>`)
     + (p.lock ? `<div class="pr-lock">${icon('lock', { size: 13 })}${esc(p.lock)}</div>` : '')
     + `<div class="pr-f">${num(L)} ${L === 1 ? 'level' : 'levels'} · amounts a week${p.active ? '' : ' · prices after the market responds'}</div>`;
 }
@@ -357,7 +356,7 @@ export function compareHtml({ rec, tables, site, store, me }) {
       : !c.open && !c.current ? `<span class="cp-lock">${icon('lock', { size: 12 })}needs ${(c.needs ?? []).map((x) => `<a role="link" tabindex="0" data-open="techtree" data-args="${esc(JSON.stringify({ tech: x }))}">${esc(techName(x))}</a>`).join(', ') || esc(noCode(c.needsText))}</span>` : '';
     const sw = c.current ? `<span class="cp-now">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((mc.switching?.got ?? 0) * 100)))}% of equipment in</span>`
-      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) && !mc.switching ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="The equipment bill ${esc(money(c.equipCost ?? 0))} is bought from the market, then output ramps from 50% to full over ${esc(num(c.rampMonths ?? 12, 1))} months.">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))} · ${esc(num(c.rampMonths ?? 12, 0))} mo</button>` : '';
+      : !c.open ? '' : mc.canSwitch && !(mc.lockLeft > 0) && !mc.switching ? `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}" title="Changes at once, at no cost">${icon('gear-run', { size: 13 })}Switch</button>` : '';
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
       + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}${freshIds.has(c.id) ? ` <em class="bp-new" title="Opened by a technology you know; not in use here">● new</em>` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
@@ -472,8 +471,8 @@ export function createPage() {
     const method = btn.dataset.setMethod, name = btn.dataset.methodName, dP = Number(btn.dataset.dprofit), c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method), bname = typeName(ctx.tables, rb.type);
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Switch to ${name}?`, icon: 'gear-run',
-      body: `<p>${icon('wrench')}The ${esc(bname)} retools: the equipment bill ${esc(money(c?.equipCost ?? 0))} is bought from the market, then its output starts at 50% and climbs to 100% over ${esc(num(c?.rampMonths ?? 12, 1))} months while inputs are still bought in full.</p>`
-        + `<p>${icon('coin')}Expected change at today's prices once retooled: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks. Its owners keep the method you set from then on.</p>`,
+      body: `<p>${icon('gear-run')}The ${esc(bname)} changes method at once, at no cost.</p>`
+        + `<p>${icon('coin')}Expected change at today's prices: <b>${Number.isFinite(dP) ? esc(signed(money, dP)) : DASH}</b> a week.</p><p>${icon('timer')}No further change for 8 weeks. Its owners keep the method you set from then on.</p>`,
       actions: [{ label: 'Switch', icon: 'check', kind: 'info', onClick: go }, { label: 'Cancel', icon: 'cross' }] })).catch(() => {});
   };
 

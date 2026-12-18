@@ -16,11 +16,10 @@ import { rampFactor } from '../core/production.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 
-test('set_method: the player switches private buildings too (owners pay, none without cash), the state switches its own works, the switch is a funded project with a learning ramp, then a lock', async () => {
+test('set_method: free and instant (Raymond 17 Dec 2026): the method changes at once with no bill, no site and no ramp, owners without cash included; then the lock', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'pm', startYear: 1836 });
   const w = sim.world, M = tables.methods;
-  // a private building with a second method open to its nation
   let b = -1, alt = null;
   for (let i = 0; i < w.buildings.length && b < 0; i++) {
     const bd = w.buildings[i];
@@ -35,43 +34,22 @@ test('set_method: the player switches private buildings too (owners pay, none wi
   const before = bd.method;
   w.nations.econ[n] = ECON.MARKET;
   bd.ownerType = HOLDER.OWNERS;
-  w.nations.ownersCash[n] = 0;   // owners with no cash cannot pay the bill: refused
+  w.nations.ownersCash[n] = 0;   // no cash: a free switch still goes through
+  const sites0 = w.sites.length;
   send({ method: alt });
   runWeek(sim);
-  assert.equal(bd.method, before, 'owners without cash: no switch');
-  assert.ok(!liveRetools(w).has(b), 'no retool site without the owners\' money');
-  // the state buys it: now the nation may switch
-  bd.ownerType = HOLDER.TREASURY;
-  if (w.politics) { w.politics.law[n * NLG + L.ECONOMIC_SYSTEM] = 2; w.nations.econ[n] = ECON.MIXED; applyFx(w, w.politics); }   // Laissez-faire would sell this state building within weeks
-  pay(w, HOLDER.OWNERS, n, HOLDER.TREASURY, n, Math.max(0, -w.nations.treasury[n]) + 1000);   // the state pays the equipment bill: fund the treasury (money moves, none made)
-  send({ method: alt });
-  runWeek(sim);
-  // a project: a retool site with the equipment bill; the method changes when the goods are in
-  assert.ok(liveRetools(w).has(b) || bd.method === alt, 'a retool site is under way (or the goods came at once)');
-  const site = w.sites.find((x) => x.retool?.b === b);
-  assert.ok(site && Object.keys(site.mat).length > 0, 'the equipment bill is goods to buy');
-  assert.equal(site.crewWeeks, 0, 'no crews');
-  assert.ok(site.cash > 0, 'the treasury paid in the bill');
-  for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];   // the market delivered the goods (shortages would delay this)
-  let weeks = 0;
-  while (bd.method !== alt && weeks++ < 40) runWeek(sim);
-  assert.equal(bd.method, alt, 'the method changes once the equipment is bought');
-  assert.ok(bd.ramp, 'the learning ramp starts');
-  assert.ok(rampFactor(bd, w.week) >= 0.5 && rampFactor(bd, w.week) < 1, 'output starts at 50% and climbs');
-  assert.ok(bd.ramp.len >= 3 * 52 / 12 - 1e-9 && bd.ramp.len <= 52 + 1e-9, 'R is 3 to 12 months');
-  // the lock: switching back before METHOD_LOCK_WEEKS is refused
+  assert.equal(bd.method, alt, 'the method changes the week it is ordered');
+  assert.ok(!liveRetools(w).has(b) && !w.sites.slice(sites0).some((x) => x.retool?.b === b), 'no retool site');
+  assert.ok(!bd.ramp && rampFactor(bd, w.week) === 1, 'no learning ramp: full output at once');
+  assert.equal(bd.playerMethod, true, 'its owners keep the player\'s method');
+  // the lock: switching back before METHOD_LOCK_WEEKS is refused, after it goes through at once
   send({ method: before });
   runWeek(sim);
   assert.equal(bd.method, alt, 'changed recently');
   for (let k = 1; k < METHOD_LOCK_WEEKS; k++) runWeek(sim);
   send({ method: before });
   runWeek(sim);
-  const site2 = w.sites.filter((x) => x.retool?.b === b).at(-1);
-  assert.ok(site2 && site2 !== site, 'a second retool site after the lock');
-  for (const id of Object.keys(site2.mat)) site2.got[id] = site2.mat[id];
-  weeks = 0;
-  while (bd.method !== before && weeks++ < 40) runWeek(sim);
-  assert.equal(bd.method, before, 'after the lock the switch goes through');
+  assert.equal(bd.method, before, 'after the lock the switch goes through at once');
 });
 
 test('method cards: current lit, locked needs, replaced workers, switch button only where allowed', async () => {
@@ -91,7 +69,7 @@ test('method cards: current lit, locked needs, replaced workers, switch button o
   assert.doesNotMatch(methodCardsHtml({ ...mc, lockLeft: 3 }, tables, {}), /data-set-method/);
 });
 
-test('set_method on a private building: the owners pay the bill (Raymond 17 Dec 2026, V3: the player sets every building\'s methods)', async () => {
+test('set_method on a private building: the player switches it, free and at once (Raymond 17 Dec 2026, V3: the player sets every building\'s methods)', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'pm2', startYear: 1836 });
   const w = sim.world, M = tables.methods;
@@ -106,11 +84,8 @@ test('set_method on a private building: the owners pay the bill (Raymond 17 Dec 
   assert.ok(b >= 0, 'a building with an open second method');
   const bd = w.buildings[b], n = w.states.nation[bd.state];
   w.nations.econ[n] = ECON.MARKET; bd.ownerType = HOLDER.OWNERS;
-  w.nations.ownersCash[n] = Math.max(w.nations.ownersCash[n], 1e6);   // test set-up: owners rich enough for any bill
   sim.inbox.push({ kind: 'set_method', nation: tables.nations.rows[n].id, args: { building: bd.id, method: alt }, src: 'player' });
   runWeek(sim);
-  const site = w.sites.find((x) => x.retool?.b === b);
-  assert.ok(site || bd.method === alt, 'a retool site is under way (or the goods came at once)');
-  if (site) assert.equal(site.ownerType, HOLDER.OWNERS, 'the owners fund it, not the treasury');
+  assert.equal(bd.method, alt, 'a private building switches at once too');
   assert.equal(bd.playerMethod, true, 'the building is marked: its owners keep the player\'s method');
 });

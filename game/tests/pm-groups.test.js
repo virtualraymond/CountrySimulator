@@ -213,7 +213,7 @@ function farmOf(sim) {
   return b;
 }
 
-test('set_method: gates are checked; a step id replaces its group only; a legal step becomes a retool project with the step\'s equipment', () => {
+test('set_method: gates are checked; a step id replaces its group only; a legal step switches at once (free, 17 Dec 2026)', () => {
   const sim = createSim({ tables, seed: 'pmg', startYear: 1836 }), w = sim.world, b = farmOf(sim), bd = w.buildings[b];
   const n = w.states.nation[bd.state], nation = tables.nations.rows[n].id;
   KNOW_ALL(w);
@@ -230,16 +230,8 @@ test('set_method: gates are checked; a step id replaces its group only; a legal 
   assert.equal(rej().at(-1), 'same_method');
   send('farm.power.horse');                       // legal: only power changes
   assert.equal(rej().length, 3, 'accepted');
-  const site = w.sites.find((x) => x.retool?.b === b);
-  assert.ok(site, 'a retool site');
-  assert.equal(site.retool.method, 'farm.open_fields+farm.power.horse');
-  const tool = tables.methodsteps.rows[tables.methodsteps.index.get('farm.power.horse')].equipment;
-  assert.ok(Object.keys(site.mat).length === tool.length && tool.every((e) => site.mat[e.good] > 0), 'the bill is the step\'s equipment');
-  // a technique id keeps the steps; an unknown tech locks it
-  for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];
-  let k = 0;
-  while (bd.method !== site.retool.method && k++ < 40) runWeek(sim);
-  assert.equal(bd.method, 'farm.open_fields+farm.power.horse');
+  assert.ok(!w.sites.some((x) => x.retool?.b === b), 'no retool site');
+  assert.equal(bd.method, 'farm.open_fields+farm.power.horse', 'only power changed, at once');
   assert.ok(recipeOf(tables, bd).inputs.some((x) => tables.goods.rows[x.item.idx].id === 'grain'), 'horses eat grain');
 });
 
@@ -270,12 +262,14 @@ test('owners\' choice: candidates are gate-legal mixes, and wages decide the lab
   // wages rise far above the farm band: some labour-saving mix has a positive gain; at today's wage it is not the best by gain
   const nProf = tables.professions.rows.length, fh = tables.professions.index.get('farmhands');
   const wageNow = w.labour.wage[bd.state * nProf + fh];
-  const gainOf = (cs) => Math.max(0, ...cs.filter((c) => /labour\.1/.test(c.alt.id)).map((c) => c.gain));
-  const lo = gainOf(cands());
+  // free switches (17 Dec 2026): one candidate per building, the mix with the biggest gain; dear labour makes it a labour-saving one
+  const pick = () => cands()[0]?.alt.id ?? '';
+  const lo = pick();
   w.labour.wage[bd.state * nProf + fh] = wageNow * 6;
-  const hi = gainOf(cands());
+  const hi = pick();
   w.labour.wage[bd.state * nProf + fh] = wageNow;
-  assert.ok(hi > lo, `dearer labour makes labour-saving pay (${lo.toFixed(2)} -> ${hi.toFixed(2)})`);
+  assert.ok(!/labour\.[1-3]/.test(lo), `at today's wage no labour saving (${lo})`);
+  assert.ok(/labour\.[1-3]/.test(hi), `dearer labour makes labour-saving pay (${hi})`);
 });
 
 // ---- the tech tree (TECH-REWORK s.4): techs unlock things, never add %
