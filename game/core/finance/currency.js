@@ -263,7 +263,8 @@ export function weekly(ctx) {
 function revalue(ctx, par0, v0) {
   const world = ctx.world, nat = world.nations, B = world.banks, bu = world.continent.bullion, nN = world.dims.nNations;
   const par = nat.par, sp = bu.silverPrice;
-  for (let n = 0; n < nN; n++) retieHoard(world, n);
+  const short = new Float64Array(nN);
+  for (let n = 0; n < nN; n++) short[n] = retieHoard(world, n);
   const dF = new Float64Array(nN), dFB = new Float64Array(nN);
   const dfx = (c, m) => par[c] / par[m] - par0[c] / par0[m];
   const loans = world.credit?.loans ?? [];
@@ -284,13 +285,31 @@ function revalue(ctx, par0, v0) {
     const d = dm + dF[n] + dFB[n];
     if (d !== 0) bankOp(ctx, n, OP.REVAL, HOLDER.NONE, n, d);
   }
+  // A vault too short of metal to re-tie its hoard: the rest comes from overseas as gold owed (as shipMetal for a short
+  // vault paying overseas; repayOwed pays it back), a negative foreign claim and a loss to the bank. Booked after the
+  // loop above, at the new par, so the owed revaluation there does not touch it.
+  const o = world.continent.overseas;
+  for (let n = 0; n < nN; n++) {
+    const need = short[n];
+    if (!(need > 0)) continue;
+    let tot = 0;
+    for (let r = 0; r < o.purse.length; r++) tot += Math.max(0, o.purse[r]);
+    for (let r = 0; r < o.purse.length; r++) o.purse[r] -= tot > 0 ? need * Math.max(0, o.purse[r]) / tot : need / o.purse.length;
+    B.hoardGold[n] += need;
+    bu.owed[n] += need;
+    B.foreign[n] -= need / par[n];
+    bankOp(ctx, n, OP.REVAL, HOLDER.NONE, n, -need / par[n]);
+  }
 }
 
-/** Coin is metal: move the standard metal between vault and hoard so hoard x par = hoardGold + hoardSilver x price. */
+/**
+ * Coin is metal: move the standard metal between vault and hoard so hoard x par = hoardGold + hoardSilver x price.
+ * -> the gold value the vault could not supply (0 when it could); revalue books it as gold owed overseas.
+ */
 function retieHoard(world, n) {
   const B = world.banks, sp = world.continent.bullion.silverPrice;
   const gap = B.hoard[n] * world.nations.par[n] - (B.hoardGold[n] + B.hoardSilver[n] * sp); // gold value
-  if (Math.abs(gap) < EPS) return;
+  if (Math.abs(gap) < EPS) return 0;
   const silverFirst = world.nations.standard[n] === STANDARD.SILVER;
   if (gap > 0) {             // the hoard needs more metal: from the vault (never below 0)
     let need = gap;
@@ -299,6 +318,7 @@ function retieHoard(world, n) {
       const val = m === METAL.GOLD ? 1 : sp, take = Math.min(need, B[k][n] * val);
       if (take > 0) { B[k][n] -= take / val; B[h][n] += take / val; need -= take; }
     }
+    return world.continent.overseas && need > EPS ? need : 0;
   } else {                   // too much metal in the hoard: back to the vault
     let give = -gap;
     for (const m of silverFirst ? [METAL.SILVER, METAL.GOLD] : [METAL.GOLD, METAL.SILVER]) {
@@ -307,6 +327,7 @@ function retieHoard(world, n) {
       if (take > 0) { B[h][n] -= take / val; B[k][n] += take / val; give -= take; }
     }
   }
+  return 0;
 }
 
 /** Gold defence alert (money s.3): a gold-standard vault that lost > 10% in 13 weeks; alert on entry only. */
