@@ -225,7 +225,7 @@ test('U2: toasts, log and Gazette from reason records (rival toasts have a Why? 
   ];
   const t0 = toastOf(recs[0], { me: 0, meId: 'n0' });
   assert.equal(t0.rival, true); assert.equal(t0.ref, 'reason:60:0'); assert.match(toastHtml(t0), /data-why="reason:60:0"/);
-  assert.equal(toastOf(recs[1], { me: 0, meId: 'n0' }).kind, 'build');
+  assert.equal(toastOf(recs[1], { me: 0, meId: 'n0' }), null, 'routine owner sites do not toast (Raymond, 18 Dec)');
   assert.equal(toastOf(recs[4], { me: 0, meId: 'n0' }), null, 'small trade moves do not toast');
   assert.equal(toastOf({ ...recs[1], actor: { type: 'owners', id: 'n1' } }, { me: 0, meId: 'n0' }), null, "rivals' sites do not toast");
   const rows = logRows(recs, [{ week: 64, kind: 'strain', index: 3, info: alertInfo({ kind: 'strain', nation: 0 }), mine: true }], { me: 0, meId: 'n0' });

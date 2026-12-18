@@ -254,7 +254,7 @@ html.ui-cap #nav { gap: 0; } html.ui-cap .rail-cap { margin-top: -2px; line-heig
 #drawer { position: absolute; z-index: 14; right: 10px; top: calc(var(--topbar-h) + 10px); bottom: 12px; width: var(--drawer-w); overflow-y: auto;
   background: var(--noise), var(--body); border: 3px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 10px 30px #000d; }
 #drawer:empty, #drawer[hidden] { display: none; }
-#toasts { position: fixed; right: 14px; bottom: 110px; display: flex; flex-direction: column; gap: 6px; z-index: 9; }
+#toasts { position: fixed; right: 14px; bottom: 114px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; z-index: 13; }   /* V3: bottom right, just above the dock, over the outliner */
 #boot { position: fixed; inset: 0; display: grid; place-items: center; font: 600 22px var(--title); font-variant: small-caps; letter-spacing: .08em; color: var(--gold);
   background: radial-gradient(ellipse at center, #1d3446, #0b1318 70%); }
 #boot.error { color: var(--neg); }
@@ -543,7 +543,6 @@ table.kt .empty-row { color: var(--dim); }
 #panel:is([data-screen="building"], [data-screen="state"]) #screen { background: linear-gradient(180deg, #2b2c26e3, #24251ff0), var(--bg-buildings, none) center top / cover no-repeat, var(--body); }
 #tb-flag { display: block; width: 100%; height: 100%; }
 #tb-flag:has(img) img { display: block; }
-#toasts { right: calc(var(--outliner-w) + 24px); }
 
 /* Domestic building comparison and public/private plans */
 .bp { display:grid; gap:12px; min-width:0; font-variant-numeric:tabular-nums }

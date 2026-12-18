@@ -1,7 +1,9 @@
 // Toasts (P9 U2; s.8 T21; UI s.17). Short notes built from the week's reason records (and the news-like alerts the bar
 // leaves out: tech, AI). Typed by kind (good, bad, warn, build, tech, trade, dip, event, fame) with the kind icon and a
-// 3 px left border in its colour; a toast about a rival has a Why? link to its reason record (reason:<week>:<i>).
-// Text and icons come from the kit's reason templates (ui/kit/reasons.js). At most 3 new toasts a week, 5 on screen.
+// 2 px left border in its colour; a toast about a rival has a Why? link to its reason record (reason:<week>:<i>).
+// Text and icons come from the kit's reason templates (ui/kit/reasons.js). Victoria 3 style (Raymond, 18 Dec): small, bottom
+// right, fade out on their own; at most 1 new toast a week, 3 on screen. Routine news (owners' sites, trade routes,
+// interest-group moods, laws, rival diplomacy) stays in the log and outliner, never a toast.
 //
 //   toastOf(rec, { me, meId, name }) -> { kind, icon, text, rival, ref } | null   (pure; tests)
 //   TOAST_KINDS  kind -> { tone, icon }
@@ -21,7 +23,7 @@ export const TOAST_KINDS = Object.freeze({
   dip: { tone: 'info', icon: 'diplomacy' }, event: { tone: 'info', icon: 'cards' }, fame: { tone: 'fame', icon: 'laurel' },
 });
 
-export const PER_WEEK = 3, ON_SCREEN = 5, LIFE_MS = 7000, LONG_MS = 20000;
+export const PER_WEEK = 1, ON_SCREEN = 3, LIFE_MS = 4000, LONG_MS = 8000;
 
 /** notifyOf(alert, N) -> a Victoria 3 notification for one of the player's red alerts that does not pause the game
  * (famine, tax crisis, revolution, ...): { kind, icon, title, text, open, life } or null (pure). */
@@ -35,18 +37,18 @@ export function notifyOf(a, N = names(null)) {
 
 /** kind.act -> [toast kind, for whom: 'me' | 'all' | 'rival-too'] */
 const PICK = {
-  'invest.build': ['build', 'me'], 'invest.finish': ['build', 'me'], 'invest.abandon': ['warn', 'me'],
+  'invest.abandon': ['warn', 'me'],
   'bank.panic': ['bad', 'rival-too'], 'bank.fail': ['bad', 'rival-too'], 'bank.calm': ['good', 'me'], 'bank.run': ['bad', 'me'],
   'bank.return': ['good', 'me'], 'bank.contagion': ['bad', 'me'], 'bank.crisis': ['bad', 'all'], 'bank.recap': ['warn', 'me'],
   'lend.call': ['warn', 'me'], 'lend.resume': ['good', 'me'],
   'bond.issue': ['warn', 'me'], 'bond.default': ['bad', 'rival-too'], 'bond.partial_default': ['bad', 'rival-too'], 'bond.reschedule': ['warn', 'rival-too'],
   'central.rate': ['event', 'rival-too'], 'central.lolr': ['warn', 'me'],
   'default.bankrupt': ['bad', 'me'], 'default.foreclose': ['bad', 'me'], 'budget.works_autopause': ['warn', 'me'], 'default.mothball': ['warn', 'me'],
-  'trade.route': ['trade', 'me'], 'trade.blocked': ['bad', 'me'],
+  'trade.blocked': ['bad', 'me'],
   'fx.era': ['event', 'all'], 'event.choose': ['event', 'me'], 'event.default': ['event', 'me'],
 };
 /** kinds of later phases: any record of these kinds toasts (rival ones with Why?) */
-const KIND_PICK = { ai: ['dip', 'rival-too'], law: ['event', 'rival-too'], politics: ['event', 'me'], research: ['tech', 'me'], diplo: ['dip', 'rival-too'], verdict: ['fame', 'me'] };
+const KIND_PICK = { research: ['tech', 'me'], verdict: ['fame', 'me'] };
 
 // night 3: group actors carry their nation ({ type: 'group', id, nation }); without it your own Interests' mood toasts never showed
 const nationOf = (who) => (who && (who.type === 'nation' || who.type === 'bank' || who.type === 'owners' || who.type === 'central' || who.type === 'trader') ? who.id : who?.nation ?? undefined);
@@ -78,7 +80,7 @@ export function toastHtml(t) {
   const K = TOAST_KINDS[t.kind] ?? TOAST_KINDS.event;
   const tn = tone(K.tone, { icon: K.icon });
   const go = t.open ? ` data-go="${esc(t.open.screen)}" data-args="${esc(JSON.stringify(t.open.args ?? {}))}"` : '';
-  return `<div class="toast ${tn.cls}${t.title ? ' nt' : ''}" role="status"${go} title="${t.open ? 'Click to open, right-click to dismiss' : 'Right-click to dismiss'}">${icon(K.icon, { label: t.kind })}${icon(t.icon)}`
+  return `<div class="toast ${tn.cls}${t.title ? ' nt' : ''}" role="status"${go} title="${t.open ? 'Click to open, right-click to dismiss' : 'Right-click to dismiss'}" aria-label="${esc(t.kind)}">${icon(t.icon || K.icon)}`
     + `<span class="tx">${t.title ? `<b class="nt-t">${esc(t.title)}</b>` : ''}${esc(t.text)}</span>`
     // bible s.0.2: a Why? trail on any toast (was rival toasts only)
     + `${t.ref ? `<button type="button" class="tw" data-why="${esc(t.ref)}">${icon('why')}Why?</button>` : ''}`
@@ -86,14 +88,17 @@ export function toastHtml(t) {
 }
 
 const CSS = `
-.toasts-u2 { display: flex; flex-direction: column; gap: 6px; }
-.toast { display: flex; gap: 6px; align-items: center; max-width: 380px; padding: 6px 9px; background: var(--pan); border: 1px solid var(--line); border-left: 3px solid var(--tc); border-radius: 6px; font-size: 12.5px; box-shadow: 0 4px 12px #0006; color: var(--ink); }
+.toasts-u2 { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+.toast { display: flex; gap: 4px; align-items: center; max-width: 260px; padding: 2px 6px; background: var(--pan); border: 1px solid var(--line); border-left: 2px solid var(--tc); border-radius: 4px; font-size: 11px; line-height: 1.25; box-shadow: 0 2px 6px #0006; color: var(--ink); animation: toast-in .18s ease-out; }
+.toast img.ic, .toast svg { width: 14px !important; height: 14px !important; }
 .toast > .tx { flex: 1; }
-.toast .tw { padding: 1px 6px; font-size: 12px; }
-.toast .tx-x { padding: 0 3px; background: none; border: 0; opacity: .55; cursor: pointer; } .toast .tx-x:hover { opacity: 1; }
-.toast.nt { max-width: 420px; padding: 8px 10px; border-left-width: 4px; background: linear-gradient(90deg, var(--tbg, var(--pan)), var(--pan) 60%); }
-.toast.nt .nt-t { display: block; font-size: 13px; margin-bottom: 1px; }
+.toast .tw { padding: 0 4px; font-size: 10.5px; }
+.toast .tx-x { padding: 0 2px; background: none; border: 0; opacity: .5; cursor: pointer; } .toast .tx-x:hover { opacity: 1; }
+.toast.nt { max-width: 300px; padding: 3px 7px; border-left-width: 3px; background: linear-gradient(90deg, var(--tbg, var(--pan)), var(--pan) 60%); }
+.toast.nt .nt-t { display: block; font-size: 11.5px; }
 .toast[data-go] { cursor: pointer; }
+.toast.out { opacity: 0; transform: translateX(12px); transition: opacity .4s, transform .4s; }
+@keyframes toast-in { from { opacity: 0; transform: translateX(12px); } }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-toasts')) return;
@@ -136,9 +141,10 @@ function flush() {
     const node = d.firstElementChild;
     box.prepend(node);
     // Victoria 3: a notification waits while the pointer is on it; right-click or x dismisses; a click opens it
-    const life = t.life ?? LIFE_MS; let timer = setTimeout(() => node.remove(), life);
-    node.addEventListener('mouseenter', () => clearTimeout(timer));
-    node.addEventListener('mouseleave', () => { timer = setTimeout(() => node.remove(), life / 2); });
+    const life = t.life ?? LIFE_MS, fade = () => { node.classList.add('out'); timer = setTimeout(() => node.remove(), 400); };
+    let timer = setTimeout(fade, life);
+    node.addEventListener('mouseenter', () => { clearTimeout(timer); node.classList.remove('out'); });
+    node.addEventListener('mouseleave', () => { timer = setTimeout(fade, life / 2); });
     node.addEventListener('contextmenu', (e) => { e.preventDefault(); node.remove(); });
   }
   while (box.children.length > ON_SCREEN) box.lastElementChild.remove();
