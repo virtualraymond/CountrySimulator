@@ -75,11 +75,14 @@ export function buildingRow(b, { open = false } = {}) {
  *  option in that group that is not in use (`pm.fresh`; the tooltip names them). */
 export function pmPlate(pm, { size = 30, count = true } = {}) {
   const fresh = pm.fresh ?? [];
+  const nSw = pm.switching ?? (pm.to ? 1 : 0);
   const tip = `${pm.label ? `${pm.label}: ` : ''}${pm.name}${count && pm.count > 1 ? ` · ${pm.count} buildings` : ''}`
+    + (pm.to ? `\nSwitching to ${pm.to.name}${pm.switching > 1 ? ` (${pm.switching} buildings)` : pm.switching == null ? `: ${Math.round((pm.got ?? 0) * 100)}% of the equipment in` : ''}. It keeps this method until all its equipment is delivered.` : '')
     + (fresh.length ? `\nNew from technology: ${fresh.map((f) => f.name).join(', ')}` : '');
-  return `<span class="pm${pm.none ? ' pm-none' : ''}${fresh.length ? ' pm-new' : ''}" data-group="${esc(pm.group ?? '')}" title="${esc(tip)}">`
+  return `<span class="pm${pm.none ? ' pm-none' : ''}${fresh.length ? ' pm-new' : ''}${nSw ? ' pm-sw' : ''}" data-group="${esc(pm.group ?? '')}" title="${esc(tip)}">`
     + icon(pm.icon ?? `m-${pm.id}`, { size, label: pm.name })
     + (count && pm.count > 0 ? `<small>${num(pm.count)}</small>` : '')
+    + (nSw ? `<i class="pm-swi" aria-label="switching">${icon('wrench', { size: 11 })}</i>` : '')
     + (fresh.length ? `<i class="pm-dot" aria-label="new method available"></i>` : '') + '</span>';
 }
 
@@ -103,7 +106,6 @@ export function typeRow(t) {
     + `<span class="tr-figs"><span class="tr-prod tr-f" title="${esc(RATIO_COLS[2].title + ' Lowest to highest across its buildings.')}">${range}</span></span>`
     + pms
     + `<span class="tr-act">`
-    + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers every private ${esc(t.name)}'s weekly loss. Press to stop` : `Subsidise: the treasury covers every private ${esc(t.name)}'s weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
     + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
     + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
     + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button><button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)

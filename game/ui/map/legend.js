@@ -54,5 +54,15 @@ export function legendHtml(reply, { nationColour = [], top = '' } = {}) {
   const rows = legendEntries(reply).map((e) => `<div class="lg-r" data-band="${esc(e.band)}">${swatchHtml(e.band, nationColour)}`
     + `${e.icon ? icon(e.icon) : `<b class="lg-g">${esc(e.glyph ?? '')}</b>`}<span>${esc(e.word)}</span></div>`).join('');
   return `<div class="lg"><div class="lg-cmp">${icon('scales', { label: 'compared with' })}<span>${esc(reply.compare ?? reply.name ?? reply.id)}</span></div>`
-    + `${top}${rows}${reply.note ? `<div class="lg-note">${icon('info')}${esc(reply.note)}</div>` : ''}</div>`;
+    + `${top}${rows}${buildListHtml(reply)}${reply.note ? `<div class="lg-note">${icon('info')}${esc(reply.note)}</div>` : ''}</div>`;
+}
+
+/** buildListHtml(reply) -> the Freight bottlenecks "where to build" list (most goods turned away first), else ''. */
+export function buildListHtml(reply) {
+  if (reply?.id !== 'bottlenecks' || !reply.list?.length) return '';
+  const rows = reply.list.map((n) => `<div class="lg-r lg-bn" data-state="${esc(n.state)}" title="${esc(`${n.word} in ${n.name}: ${Math.round(n.goods)} goods a week turned away`)}">`
+    + `<b>${esc(n.name)}</b><span>${esc(n.word)}, ${esc(String(Math.round(n.goods)))} goods a wk</span>`
+    + `<span>${icon('crane')}<b>+${esc(String(n.levels))} ${esc(n.buildName)}</b>${n.idle > 0 ? ` <small>(${esc(String(n.idle))} idle: staff first)</small>` : ''}</span></div>`).join('');
+  const more = reply.listTotal > reply.list.length ? `<div class="lg-note">and ${reply.listTotal - reply.list.length} smaller ones</div>` : '';
+  return `<div class="lg-cmp">${icon('crane')}<span>Where to build (most goods turned away first)</span></div>${rows}${more}`;
 }

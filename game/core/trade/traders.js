@@ -1548,7 +1548,7 @@ export function dispatch(ctx) {
     world.trade.lots.push({ route: r.key, nation: n, good: g, src: r.src, dst: r.dst, qty: q,
       arrive: world.week + weeks, unitCost: r.costUnit });
   }
-  if (heldWk) legs.foldHeld(world);
+  if (heldWk) legs.foldHeld(world, tables);
 }
 
 /**

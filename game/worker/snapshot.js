@@ -34,7 +34,6 @@ import { lawInfo, lawRow } from '../core/politics/laws.js';
 import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
-import { fullSubsidyOf } from '../core/fiscal/levies.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -665,16 +664,29 @@ export function monthOf(sim, me = 0) {
 
 // ---------------------------------------------------------------- lists (s.3.4)
 
+/** switchesOf(world) -> Map(building index -> { to, got }): method switches waiting for their equipment (a live retool site,
+ *  core/finance/investment.js startRetool). to = the mix ordered; got = the share of the equipment bill delivered, to 5%
+ *  (so the list is re-sent only when it moves). The building keeps its old method until all of it is in. */
+export function switchesOf(world) {
+  const out = new Map();
+  for (const site of world.sites ?? []) {
+    if (!site.retool || site.done || site.abandoned) continue;
+    let need = 0, got = 0;
+    for (const id of Object.keys(site.mat ?? {})) { const q = site.mat[id] ?? 0; need += q; got += Math.min(q, site.got?.[id] ?? 0); }   // the bill lives on the site (startSite), not on site.retool
+    out.set(site.retool.b, { to: site.retool.method, got: need > 0 ? Math.floor(got / need * 20) / 20 : 1 });
+  }
+  return out;
+}
+
 /** createListWatch() -> { next(sim) }: the lists that changed since the last call (first call: all), else null. */
 export function createListWatch() {
-  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null };
+  const last = { buildings: null, exceptions: null, overrides: null, cards: null };
   return {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: w.buildings.map((b) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method })),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
+        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
         exceptions: w.trade?.exceptions ?? [],
-        subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
         cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3
       };

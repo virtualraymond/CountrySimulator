@@ -184,12 +184,20 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
-      pms: pmsOf(tables, b.type, b.mix ?? b.method, known, b.state),
+      pms: withSwitch(pmsOf(tables, b.type, b.mix ?? b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
+      switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
       wages: A.bWages?.[i], upkeep: A.bUpkeep?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: m?.id ?? null,
     });
   });
   return out;
+}
+
+/** withSwitch(pms, toPms, got) -> pms, each plate whose group a pending switch changes marked `to` ({ id, name, icon }) and
+ *  `got` (share of the equipment bill delivered; worker/snapshot.js switchesOf). */
+function withSwitch(pms, toPms, got) {
+  if (!toPms) return pms;
+  return pms.map((q) => { const t = toPms.find((x) => x.group === q.group); return t && t.id !== q.id ? { ...q, to: { id: t.id, name: t.name, icon: t.icon }, got: got ?? 0 } : q; });
 }
 
 /** typeModel(sites, tables) -> [type] (typeRow descriptors) sorted by levels. */
@@ -209,8 +217,9 @@ export function typeModel(sites, tables) {
     // of them has a newly opened option in that group
     const pc = new Map();
     for (const x of t.items) for (const q of x.pms ?? []) {
-      const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [] };
+      const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [], to: null, switching: 0 };
       c.count++; for (const f of q.fresh) if (!c.fresh.some((y) => y.id === f.id)) c.fresh.push(f);
+      if (q.to) { c.switching++; c.to ??= q.to; }   // buildings on this option with a switch away waiting for equipment
       pc.set(k, c);
     }
     const profit = sum('profitWeek'), heads = t.items.some((x) => ok(x.heads)) ? sum('heads') : null;

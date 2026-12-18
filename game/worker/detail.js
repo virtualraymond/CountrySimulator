@@ -11,6 +11,7 @@ import { DETAIL_KINDS } from './protocol.js';
 import { explain, PREVIEWS } from './explain/index.js';
 import { overlay } from './overlays.js';
 import { whyTrail } from './why.js';
+import { switchesOf } from './snapshot.js';
 import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
@@ -217,8 +218,11 @@ function methodCards(env, b) {
   const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
   const planned = w.nations.econ?.[n] === ECON.PLANNED;
   const lockLeft = bd.methodWeek != null ? Math.max(0, METHOD_LOCK_WEEKS - (w.week - bd.methodWeek)) : 0;
+  // a switch ordered and waiting for its equipment: the building runs its old method until the bill is all delivered
+  const sw = switchesOf(w).get(b) ?? null, toParts = sw ? partsOf(t, sw.to) : null;
+  if (toParts) for (const g of groups) for (const c of g.cards) c.switchTo = !c.current && (g.group === 'technique' ? toParts.technique : toParts[g.group] ?? null) === c.id;
   return { nation: n, canSwitch: n === env.me,   // any own building (Raymond 17 Dec 2026); private ones are paid by their owners
-     stateOwned, planned, lockLeft,
+     stateOwned, planned, lockLeft, switching: sw ? { to: sw.to, got: sw.got } : null,
     retool: bd.retool ?? 0, retoolWeeks: RETOOL_WEEKS, retoolShare: RETOOL_SHARE, cards, groups };
 }
 

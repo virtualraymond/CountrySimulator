@@ -7,8 +7,9 @@
 //   bandOf(r) -> 'cheap'|'low'|'normal'|'high'|'dear' (same left-closed boundaries as ui/kit/fmt.js band())
 
 import { fxRate } from '../core/trade/tariffs.js';
-import { listServices } from '../core/state.js';
-import { MODE, MODE_IDS, HELD } from '../core/trade/legs.js';
+import { listServices, openCap } from '../core/state.js';
+import { MODE, MODE_IDS, HELD, CAPACITY } from '../core/trade/legs.js';
+import { recipeOf } from '../core/production.js';
 import { railNet } from '../core/trade/rail.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { PHASE_IDS } from '../core/finance/banks.js';
@@ -168,35 +169,75 @@ function freight(env, args) {
       { band: 'below_cost', word: 'running below cost', icon: 'warning' }], states, legs };
 }
 
-/** What to build for each kind of freight turned away (legs.HELD slots): [service word, building type]. */
-const HELD_KIND = ['haulage', 'railfreight', 'shipping', 'port'];
-const HELD_FIX = [['haulage short', 'wagonyard'], ['rail freight short', 'railway'], ['shipping short', 'port'], ['port full', 'port']];
+/** Freight bottleneck kinds (legs.HELD slots): what is short, and the building that adds it. */
+const BN = [
+  { kind: 'haulage', word: 'Haulage short', build: 'wagonyard' },
+  { kind: 'railfreight', word: 'Rail freight short', build: 'railway' },
+  { kind: 'shipping', word: 'Shipping short', build: 'port' },
+  { kind: 'port', word: 'Port full', build: 'port' },
+];
 
 /**
- * bottlenecks(env): goods freight turned away per state, average a week (world.legs.held: haulage, rail freight or
- * shipping sold short in the state, or orders over a full port), shaded by amount; legs whose river, canal or rail
- * capacity overflowed to road (world.legs.over). Each state's note names the shortfall and what to build.
+ * bottlenecks(env): where freight turns goods away and how many levels would fix it, recent average a week.
+ * Per state and kind: goods held back (world.legs.held); for haulage / rail freight / shipping the freight points wanted
+ * but not sold (world.legs.shortPts) over one level's output (the method used there, else the type's default); for a
+ * full port the orders over capacity over CAPACITY.portPerLevel. Levels that stand idle (built, not open) are counted:
+ * staffing them comes before building. states[s].needs, the top need as the label; list = every need, most goods first.
+ * legs: river / canal / rail legs over capacity (world.legs.over), the rest sent by road.
  */
 function bottlenecks(env) {
   const { sim } = env, w = sim.world, t = sim.tables, nS = w.dims.nStates, L = w.legs;
-  const held = L?.held, N = HELD.N;
+  const held = L?.held, sp = L?.shortPts, N = HELD.N;
   const bName = (id) => t.buildings?.rows?.[t.buildings.index?.get(id)]?.name ?? id;
-  const tot = new Float64Array(nS);
-  if (held) for (let s = 0; s < nS; s++) for (let k = 0; k < N; k++) tot[s] += held[s * N + k];
-  const top = Math.max(0, ...tot);
-  const states = [];
-  for (let s = 0; s < nS; s++) {
-    const v = tot[s];
-    if (!(v >= 0.05)) { states.push({ v: 0, band: 'none', label: '', mark: null, note: 'no goods turned away' }); continue; }
-    const parts = [];
-    for (let k = 0; k < N; k++) {
-      const q = held[s * N + k];
-      if (q >= 0.05) parts.push({ kind: HELD_KIND[k], word: HELD_FIX[k][0], q, fix: HELD_FIX[k][1] });
+  const svc = listServices(t);
+  // one level's output of each freight service, per state (a building of the type there, else the type's default method)
+  const perLevel = (s, j) => {
+    const k = svc.findIndex((r) => r.id === BN[j].kind);
+    let best = 0;
+    for (const b of w.buildings) {
+      if (b.state !== s || b.type !== BN[j].build) continue;
+      const o = recipeOf(t, b).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+      if (o && o.perCap > best) best = o.perCap;
     }
-    parts.sort((a, b) => b.q - a.q);
-    const note = parts.map((p) => `${p.word}: ${p.q.toFixed(1)} goods a week held back, build ${bName(p.fix)}`).join('; ');
-    states.push({ v, band: `depth:${Math.min(4, Math.floor((top > 0 ? v / top : 0) * 4.999))}`, label: parts[0].word, mark: null, note, parts });
+    if (!(best > 0)) {
+      const o = recipeOf(t, { type: BN[j].build }).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+      best = o?.perCap ?? 0;
+    }
+    return best;
+  };
+  const idleOf = (s, type) => {
+    let idle = 0;
+    for (const b of w.buildings) if (b.state === s && b.type === type && !b.closed) idle += Math.max(0, (b.levels ?? 0) - openCap(b));
+    return Math.floor(idle + 1e-6);
+  };
+  const states = [], list = [];
+  for (let s = 0; s < nS; s++) {
+    const needs = [];
+    if (held) for (let j = 0; j < N; j++) {
+      const goods = held[s * N + j];
+      if (!(goods >= 0.5)) continue;
+      let short = 0, levels = 0;
+      if (j === HELD.port) { short = goods; levels = Math.ceil(goods / CAPACITY.portPerLevel); }
+      else {
+        short = sp ? sp[s * 3 + j] : 0;
+        const per = perLevel(s, j);
+        levels = per > 0 ? Math.max(1, Math.ceil(short / per)) : 1;
+      }
+      const idle = idleOf(s, BN[j].build);
+      const n = { state: t.states.rows[s].id, name: t.states.rows[s].name ?? t.states.rows[s].id, s, kind: BN[j].kind, word: BN[j].word, build: BN[j].build, buildName: bName(BN[j].build),
+        goods, short, levels, idle };
+      needs.push(n); list.push(n);
+    }
+    needs.sort((a, b) => b.goods - a.goods);
+    const goods = needs.reduce((x, n) => x + n.goods, 0);
+    const note = needs.length ? needs.map((n) => `${n.word}: ${Math.round(n.goods)} goods a week turned away`
+      + (n.kind !== 'port' && n.short >= 0.5 ? ` (${Math.round(n.short)} ${n.kind === 'haulage' ? 'haulage' : n.kind === 'railfreight' ? 'rail freight' : 'shipping'} a week short)` : '')
+      + ` → build ${n.levels} ${n.buildName} level${n.levels === 1 ? '' : 's'}${n.idle > 0 ? ` (first staff the ${n.idle} idle level${n.idle === 1 ? '' : 's'})` : ''}`).join('\n') : 'no goods turned away';
+    states.push({ v: goods, band: 'none', label: needs[0] ? `+${needs[0].levels} ${needs[0].buildName}` : '', mark: null, note, needs });
   }
+  const top = Math.max(0, ...states.map((x) => x.v));
+  for (const x of states) if (x.v >= 0.5) x.band = x.v >= top / 3 ? 'jl-neg' : 'jl-warn';
+  list.sort((a, b) => b.goods - a.goods);
   const legs = [];
   if (L?.over) {
     const NM = MODE_IDS.length, rows = t.legs?.rows ?? [];
@@ -206,10 +247,11 @@ function bottlenecks(env) {
       if (over > 0) legs.push({ i: l, from: t.states.index.get(r.from), to: t.states.index.get(r.to), used: over, modes, closed: L.closed[l] });
     });
   }
-  return { id: 'bottlenecks', group: 'market', compare: 'Goods freight turned away (a week, recent average): darker = more held back',
-    legend: [{ band: 'depth:0', word: 'a little held back', icon: 'wagon' }, { band: 'depth:4', word: 'most held back', icon: 'warning' },
-      { band: 'none', word: 'none turned away', icon: '—' }, { band: 'over', word: 'line: river, canal or rail full, rest sent by road', icon: 'rail' }],
-    states, legs, note: states.some((x) => x.v > 0) ? null : 'No goods turned away for lack of freight.' };
+  return { id: 'bottlenecks', group: 'market', compare: 'Goods turned away for lack of freight (a week, recent average), and the levels to build',
+    legend: [{ band: 'jl-neg', word: 'many goods turned away', icon: 'warning' }, { band: 'jl-warn', word: 'some goods turned away', icon: 'wagon' },
+      { band: 'none', word: 'none turned away', icon: '—' }, { band: 'rail', word: 'orange line: river, canal or rail full, the rest goes by road', icon: 'rail' }],
+    states, legs, list: list.slice(0, 12).map(({ s, ...n }) => n), listTotal: list.length,
+    note: list.length ? null : 'No goods turned away for lack of freight.' };
 }
 
 function shortages(env) {

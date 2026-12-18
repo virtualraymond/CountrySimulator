@@ -57,6 +57,8 @@ const CSS = `
 .lg { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--card); font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 70vh; }
 .lg-cmp { display: flex; gap: 6px; align-items: center; font-weight: 600; }
 .lg-r { display: flex; gap: 6px; align-items: center; }
+.lg-bn { flex-wrap: wrap; gap: 1px 6px; border-top: 1px solid var(--line); padding-top: 3px; }
+.lg-bn > span:last-child { color: var(--gold); }
 .lg-g { width: 14px; text-align: center; }
 .lg-sw { width: 16px; height: 12px; border-radius: 3px; border: 1px solid #0006; flex: none; }
 .lg-hatch { background: repeating-linear-gradient(45deg, #fff9 0 2px, transparent 2px 5px), var(--px-dear); }
@@ -168,7 +170,7 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
         ? `<span class="v">${esc(money(st.v))} <b>${arrow}</b>${flat ? '±0' : `${p > 0 ? '+' : MINUS}${esc(shown)}`}</span>`
         : `<span class="v"><b>${arrow}</b> ${esc(st.band)}</span>`;
     }
-  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('barred-gate', { size: 11 })}${esc(num(st.v, 0))} ${esc(st.label ?? '')}</span>`;
+  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} held a wk</small></span>`;
   else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'room' && st && st.band !== 'none') {
     const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:none': DASH }[st.band] ?? '';

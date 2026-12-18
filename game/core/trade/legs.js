@@ -158,7 +158,9 @@ export const PASS_BUILT = Object.freeze({ road: 2.5, rail: 3.5 });
  * haulage / railfreight / shipping = goods held back because the state sold too little of that freight service
  * (traders.dispatch, by the worst-filled step of each route, the state selling it); port = orders cut at a full port
  * (allocateCapacity). world.legs.over (nLegs x modes): requests over a river / canal / rail leg's capacity, sent by
- * road. Read-only reporting: nothing in the simulation reads these arrays. Made on first use (old saves).
+ * road. world.legs.shortPts (nStates x 3, same average): freight points wanted but not sold, max(0, services.demand -
+ * supply), for haulage / railfreight / shipping. Read-only reporting: nothing in the simulation reads these arrays.
+ * Made on first use (old saves).
  */
 export const HELD = Object.freeze({ haulage: 0, railfreight: 1, shipping: 2, port: 3, N: 4 });
 export const HELD_EMA = 0.25;
@@ -166,13 +168,27 @@ export function heldArrays(world) {
   const L = world.legs, n = world.dims.nStates * HELD.N;
   if (!L.heldWk || L.heldWk.length !== n) L.heldWk = new Float64Array(n);
   if (!L.held || L.held.length !== n) L.held = new Float64Array(n);
+  if (!L.shortPts || L.shortPts.length !== world.dims.nStates * 3) L.shortPts = new Float64Array(world.dims.nStates * 3);
   return L;
 }
-/** foldHeld(world): this week's goods turned away into the running average (traders.dispatch, end of the week's freight). */
-export function foldHeld(world) {
+/** foldHeld(world, tables): this week's goods turned away and freight points short into the running averages
+ *  (traders.dispatch, end of the week's freight, after services.clearServices recorded demand and supply). */
+export function foldHeld(world, tables) {
   const L = heldArrays(world), a = L.held, w = L.heldWk;
   for (let i = 0; i < a.length; i++) a[i] += HELD_EMA * (w[i] - a[i]);
+  const sv = world.services, list = listServices(tables), nK = list.length, sp = L.shortPts;
+  if (!sv?.demand || !sv?.supply) return;
+  for (let j = 0; j < 3; j++) {
+    const k = list.findIndex((r) => r.id === HELD_IDS[j]);
+    if (k < 0) continue;
+    for (let s = 0; s < world.dims.nStates; s++) {
+      const i = s * nK + k, gap = Math.max(0, (sv.demand[i] || 0) - (sv.supply[i] || 0));
+      sp[s * 3 + j] += HELD_EMA * (gap - sp[s * 3 + j]);
+    }
+  }
 }
+/** Service ids of HELD slots 0-2. */
+export const HELD_IDS = Object.freeze(['haulage', 'railfreight', 'shipping']);
 
 /** Building type that makes shipping and sets coast capacity (40 goods a week per level). */
 export const PORT_TYPE = 'port';
