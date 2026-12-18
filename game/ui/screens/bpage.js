@@ -95,7 +95,9 @@ export function processHtml(store, tables, site, proc) {
   const info = goodsInfo(store, tables, site), sid = site.stateId;
   const line = (x, sign) => {
     const g = info(x.good);
-    return `<tr><td class="bp-g">${icon(`g-${x.good}`, { size: 18, label: x.name })}${esc(x.name)}</td><td class="n">${esc(num1(x.qty))}</td><td>${priceChip(g.price, g.base, { good: x.good, name: x.name, explain: priceId(sid, x.good) })}</td><td class="n ${sign > 0 ? 'rt-up' : 'rt-down'}">${sign > 0 ? '+' : MINUS}${esc(money(x.value))}</td></tr>`;
+    // every cell but the price chip opens the good at this building's state (the chip keeps its hover and pinned "why this price")
+    const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="Open ${esc(x.name)} in ${esc(site.stateName ?? sid)}: why this price, and what to build"`;
+    return `<tr class="bp-gl"><td class="bp-g"${go}>${icon(`g-${x.good}`, { size: 18, label: x.name })}${esc(x.name)}</td><td class="n"${go}>${esc(num1(x.qty))}</td><td>${priceChip(g.price, g.base, { good: x.good, name: x.name, explain: priceId(sid, x.good), state: sid })}</td><td class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${sign > 0 ? '+' : MINUS}${esc(money(x.value))}</td></tr>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
   const bal = proc.profit;

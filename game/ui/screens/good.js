@@ -31,10 +31,12 @@ const args = (a) => esc(JSON.stringify(a));
 export function headerHtml(m) {
   const r = m.row, sh = m.share;
   const rank = ok(sh?.rank) && ok(sh?.share) ? `<span class="gd-rank" title="Your rank among the nations by output of ${esc(m.name)}, and your share of the world's output">${icon('trend', { size: 13 })}#${num(sh.rank)} · ${esc(pct(sh.share))} of world output</span>` : '';
-  const chip = r ? priceChip(r.price, r.base, { good: m.gid, name: m.name, explain: m.capId ? priceId(m.capId, m.gid) : null, open: false }) : '';
+  const h = m.here?.row, atHere = h && ok(h.price);   // opened from a building: its state's price, so the page matches the number clicked
+  const chip = atHere ? priceChip(h.price, r?.base, { good: m.gid, name: m.name, explain: h.explain, open: false })
+    : r ? priceChip(r.price, r.base, { good: m.gid, name: m.name, explain: m.capId ? priceId(m.capId, m.gid) : null, open: false }) : '';
   return `<header class="gd-head"><span class="gd-art">${icon(`g-${m.gid}`, { size: 64, label: m.name })}</span>`
     + `<div class="gd-id"><h2>${esc(m.name)}</h2><div class="gd-chips"><span class="gd-cat" style="--gc:var(--gc-${esc(r?.cat ?? 'goods')})">${icon('market', { size: 12 })}${esc(r?.cat ?? 'good')}</span>${rank}</div></div>`
-    + `<div class="gd-price">${chip}<small>price at ${esc(m.capName)} · base ${ok(r?.base) ? esc(priceText(r.base)) : DASH}</small></div></header>`;
+    + `<div class="gd-price">${chip}<small>price ${atHere ? 'in' : 'at'} ${esc(atHere ? m.here.name : m.capName)} · base ${ok(r?.base) ? esc(priceText(r.base)) : DASH}</small></div></header>`;
 }
 
 export function tabsHtml(tab) {
@@ -69,7 +71,7 @@ export function mineHtml(m, d = {}) {
     : `<p class="gd-dim">${icon('timer', { size: 13 })}Loading the history…</p>`;
   const tax = d.tariff ? `Tariff ${esc(pct(d.tariff.rate))}` : 'No tariff';
   const buildable = m.buildType;
-  return `<div class="gd-bal">${icon('scales', { size: 15 })}<span>Balance</span>${balanceBar(r.supply, r.demand, { width: 150 })}${bal != null && bal > 0 && r.glut ? `<span class="gd-flag tn tn-pos">${icon('pallet', { size: 12 })}cheap</span>` : r.short ? `<span class="gd-flag tn tn-neg">${icon('basket', { size: 12 })}short</span>` : ''}</div>`
+  return hereHtml(m) + `<div class="gd-bal">${icon('scales', { size: 15 })}<span>Balance</span>${balanceBar(r.supply, r.demand, { width: 150 })}${bal != null && bal > 0 && r.glut ? `<span class="gd-flag tn tn-pos">${icon('pallet', { size: 12 })}cheap</span>` : r.short ? `<span class="gd-flag tn tn-neg">${icon('basket', { size: 12 })}short</span>` : ''}</div>`
     + tiles + `<p class="gd-say">${esc(goodSentence(m.name, r))}</p><section class="gd-sec gd-charts">${charts}</section>`
     + sitesHtml('Producers', 'building', m.producers, buildable, `Nothing of yours makes ${m.name}.`)
     + sitesHtml('Users', 'gear-run', m.users, null, `Nothing of yours uses ${m.name}.`)
@@ -77,6 +79,25 @@ export function mineHtml(m, d = {}) {
     + `<button type="button" data-act="trade" data-gid="${esc(m.gid)}" title="Tariff exception for ${esc(m.name)}: opens Trade">${icon('tax', { size: 14 })}Tariff exception</button>`
     + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`
     + (m.capId ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '') + `</div></section>`;
+}
+
+/** hereHtml(m) -> "In <state>": the market the page was opened for (from a building's input or output row): its price and why,
+ *  what is made and used there, where your states sell it cheapest and dearest, and the action that changes it: build a maker there. */
+export function hereHtml(m) {
+  const h = m.here; if (!h) return '';
+  const x = h.row, r = m.row, n = (v) => (ok(v) ? num(v) : DASH);
+  const vs = x && ok(x.price) && ok(r?.base) && r.base > 0 ? x.price / r.base - 1 : null;
+  const pr = vs == null ? 'No price here yet.' : Math.abs(vs) < 0.005 ? 'The price is at its base.' : `The price is ${Math.round(Math.abs(vs) * 100)}% ${vs > 0 ? 'over' : 'under'} base.`;
+  const say = `Buildings in ${h.name} make ${n(x?.made)} a week and use ${n(x?.used)}. ${pr}${x && ok(x.price) ? ' Hover the price for what sets it.' : ''}`;
+  const chip = x && ok(x.price) ? priceChip(x.price, r?.base, { good: m.gid, name: m.name, explain: x.explain, open: false }) : DASH;
+  const st = (y, what) => (y ? `<li><span>${what}</span><b>${esc(y.name)}</b>${y.sid === h.sid ? '<small>(here)</small>' : ''}<em>${esc(priceText(y.price))}</em></li>` : '');
+  const b = m.buildType;
+  const build = b ? `<button type="button" class="gd-build" data-build-direct="${directArgs(b.type, h.sid)}" title="Build one level of ${esc(b.name)} in ${esc(h.name)}: more ${esc(m.name)} made where it is bought">${icon('crane', { size: 14 })}Build ${esc(b.name)} in ${esc(h.name)}</button>` : '';
+  return `<section class="gd-sec gd-here-sec"><h3>${icon('flag', { size: 16 })}In ${esc(h.name)}<small>${n(x?.levels)} maker levels here</small></h3>`
+    + `<div class="gd-here-row">${chip}<span class="gd-dim">made ${n(x?.made)} · used ${n(x?.used)} a week</span></div>`
+    + `<p class="gd-say">${esc(say)}</p>`
+    + (m.cheap ? `<ul class="gd-li gd-ends">${st(m.cheap, 'Cheapest of your states')}${m.dear && m.dear.sid !== m.cheap.sid ? st(m.dear, 'Dearest of your states') : ''}</ul>` : '')
+    + `<div class="gd-acts">${build}<button type="button" data-gtab="local">${icon('state', { size: 14 })}Compare your states</button></div></section>`;
 }
 
 /** localHtml(m) -> the Local prices tab: a sortable table, one row per state of yours. */
@@ -87,7 +108,7 @@ export function localHtml(m) {
     { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Made minus used here' }, { key: 'price', label: 'Local £', num: true, sort: true }, { key: 'off', label: 'vs market', num: true, sort: true, title: 'Local price against the market price at the capital' },
     { key: 'lv', label: 'Makers', num: true, sort: true, title: 'Levels of buildings here that make it' }];
   const tr = rows.map((x) => ({
-    key: x.sid, cls: 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, used: x.used ?? null, bal: x.balance ?? null, price: x.price ?? null, off: x.off ?? null, lv: x.levels },
+    key: x.sid, cls: x.sid === m.here?.sid ? 'gd-lrow gd-here' : 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, used: x.used ?? null, bal: x.balance ?? null, price: x.price ?? null, off: x.off ?? null, lv: x.levels },
     cells: {
       state: `<b>${esc(x.name)}</b>`, made: ok(x.made) && x.made > 0 ? esc(num(x.made)) : DASH, used: ok(x.used) && x.used > 0 ? esc(num(x.used)) : DASH,
       bal: ok(x.balance) ? `<span class="${x.balance > 0 ? 'rt-up' : x.balance < 0 ? 'rt-down' : ''}">${x.balance > 0 ? ARROW.up : x.balance < 0 ? ARROW.down : ARROW.flat} ${esc(num(Math.abs(x.balance)))}</span>` : DASH,
@@ -123,16 +144,25 @@ export function worldHtml(m, w = {}) {
     + (w.abroad ? abroadHtml(w.abroad, m.gid) : '');
 }
 
-/** goodModel(store, tables, me, gid) -> everything the page draws that comes from the snapshot (pure). */
-export function goodModel(store, tables, me, gid) {
+/** hereOf(local, state) -> { here: { sid, name, row }, cheap, dear } for the state the page was opened at (one of yours), else {}. */
+export function hereOf(local, state) {
+  const row = state ? local.find((x) => x.sid === state) : null;
+  if (!row) return {};
+  const priced = local.filter((x) => ok(x.price)).sort((a, b) => a.price - b.price);
+  return { here: { sid: row.sid, name: row.name, row }, cheap: priced[0] ?? null, dear: priced[priced.length - 1] ?? null };
+}
+
+/** goodModel(store, tables, me, gid, state?) -> everything the page draws that comes from the snapshot (pure). */
+export function goodModel(store, tables, me, gid, state = null) {
   const ids = store.static?.ids ?? {}, cap = capitalOf(store, me), capId = ids.states?.[cap];
   const row = goodMarketRow(store, tables, me, gid);
+  const local = localRows(store, tables, me, gid);
   const uses = usesRows(store, tables, me, gid);
   const mk = uses.filter((u) => u.role === 'output' && !u.locked).sort((a, b) => b.sites - a.sites)[0];
   const typeOf = new Map(); for (const u of uses) typeOf.set(u.building, u.buildingName);
   return { gid, name: goodName(tables, gid), row, share: worldShare(store, me, gid), cap, capId, capName: stateName(tables, capId), stateIds: ids.states ?? [], tables,
-    local: localRows(store, tables, me, gid), producers: producerSites(store, tables, me, gid, 'output'), users: producerSites(store, tables, me, gid, 'input'), uses,
-    buildType: mk ? { type: mk.building, name: mk.buildingName } : null };
+    local, producers: producerSites(store, tables, me, gid, 'output'), users: producerSites(store, tables, me, gid, 'input'), uses,
+    buildType: mk ? { type: mk.building, name: mk.buildingName } : null, ...hereOf(local, state) };
 }
 
 export function goodHtml(m, ui = UI, d = {}) {
@@ -164,6 +194,9 @@ table.gd-lt th.n, table.gd-lt td.n { text-align: right; } table.gd-lt td { paddi
 table.gd-lt .rt-up { color: var(--pos); } table.gd-lt .rt-down { color: var(--neg); }
 .gd-uses, .gd-li { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .gd-uses li { display: grid; grid-template-columns: 26px minmax(0, 1.3fr) minmax(0, 1fr) 56px auto; gap: 6px; align-items: center; padding: 3px 6px; background: var(--row, #2a343b); border-radius: 3px; }
 .gd-uses li.lk-off { opacity: .5; filter: grayscale(.5); } .gd-uses .gd-m, .gd-uses small, .gd-n { color: var(--dim); font-size: 12px; } .gd-uses b { text-align: right; } .gd-lock { display: inline-flex; gap: 3px; align-items: center; font-size: 11.5px; }
+.gd-here-sec { padding: 6px; border: 1px solid var(--gold-lo); border-radius: 4px; background: #ffffff06; } .gd-here-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .gd-here-row .pc { font-size: 15px; }
+.gd-ends li { gap: 6px; } .gd-ends li span { color: var(--dim); flex: 1; } .gd-ends small { color: var(--dim); } .gd-ends em { font-style: normal; min-width: 48px; text-align: right; }
+table.gd-lt tr.gd-here td { background: #4a3a18; } table.gd-lt tr.gd-here td:first-child { box-shadow: inset 3px 0 var(--gold); }
 .gd-li li { display: flex; justify-content: space-between; padding: 3px 6px; background: var(--row, #2a343b); border-radius: 3px; } .gd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 `;
 
@@ -174,7 +207,7 @@ function injectCss() {
 
 /** createGoodPane() -> { mount(el, ctx), update(snap, ctx), unmount(), setGood(gid) }; one instance per mounted pane. */
 export function createGoodPane() {
-  let el = null, ctx = null, gid = null, data = null, busy = null, unHc = null, unRows = null;
+  let el = null, ctx = null, gid = null, at = null, data = null, busy = null, unHc = null, unRows = null;
 
   async function fetchData(force = false) {
     if (!el || !gid) return;
@@ -202,7 +235,7 @@ export function createGoodPane() {
     if (!el || !ctx.store.snap || !gid) return;
     const open = [...el.querySelectorAll('.br-open')].map((b) => b.dataset.bid);
     const top = el.scrollTop;
-    const m = goodModel(ctx.store, ctx.tables, ctx.me, gid);
+    const m = goodModel(ctx.store, ctx.tables, ctx.me, gid, at);
     el.innerHTML = goodHtml(m, UI, data?.gid === gid ? data : {});
     for (const b of el.querySelectorAll('.br')) if (open.includes(b.dataset.bid)) { b.classList.add('br-open'); b.setAttribute('aria-expanded', 'true'); }
     el.scrollTop = top;
@@ -220,13 +253,13 @@ export function createGoodPane() {
   return {
     mount(target, context) {
       el = target; ctx = context; injectCss(); data = null; busy = null;
-      gid = ctx.args?.good ?? null;
+      gid = ctx.args?.good ?? null; at = ctx.args?.state ?? null;
       el.addEventListener('click', click);
       unHc = bindHistCharts(el); unRows = bindBuildRows(el, (id) => ctx.open('building', { building: id }));
       if (ctx.store.snap) { draw(); fetchData(true); }
     },
-    setGood(g) { if (g === gid) return; gid = g; data = null; draw(); fetchData(true); },
-    update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; if (context?.args?.good && context.args.good !== gid) { gid = context.args.good; data = null; } draw(); fetchData(false); },
+    setGood(g) { if (g === gid) return; gid = g; at = null; data = null; draw(); fetchData(true); },
+    update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; if (context?.args?.good && context.args.good !== gid) { gid = context.args.good; data = null; } if (context?.args) at = context.args.state ?? null; draw(); fetchData(false); },
     unmount() {
       if (!el) return;
       el.removeEventListener('click', click); unHc?.(); unRows?.(); el.innerHTML = ''; el = null; busy = null; data = null;
