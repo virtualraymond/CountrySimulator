@@ -20,7 +20,8 @@ import { value, chip } from '../kit/chips.js';
 import { goodName, stateName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
 import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml } from './building.js';
-import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages } from './bmodel.js';
+import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
+import { stepRow } from '../../core/pm.js';
 
 export const UI = { tab: 'history', compare: false, pm: null };   // pm: the method group whose dropdown is open
 
@@ -227,7 +228,7 @@ export function pmDropHtml(tables, site, rec, g) {
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`
       : !c.open || !mc.canSwitch || mc.lockLeft > 0 || sw ? ''
         : `<button type="button" class="gbtn" data-set-method="${esc(c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}">${icon('gear-run', { size: 13 })}Switch · ${esc(money(c.equipCost ?? 0))}</button>`;
-    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : 'gear-run';
+    const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : stepIconId(stepRow(tables, c.id) ?? { id: c.id }, g.group);
     return `<div class="cp pd-r${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">${icon(art, { size: 24, label: c.name })}`
       + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${lock}${act}</div>`;
   };
@@ -264,6 +265,14 @@ export function predictCard(card, cur, store, tables, site, lvl = 1, group = '')
   };
 }
 
+/** ownPart(on, base, ...) -> the predictCard record of what the active option `on` of a power, labour or secondary group adds to the
+ *  building over the group's base option `base` (Muscle, None), at today's prices: the slot's hover, as V3 shows each method's own part. */
+export function ownPart(on, base, store, tables, site, lvl = 1, group = '') {
+  const p = predictCard(on, base, store, tables, site, lvl, group);
+  const moved = (x) => Math.abs(x.qty[1] - x.qty[0]) > 0.0005;
+  return { ...p, own: true, base: on.id === base.id ? '' : base.name, balance: [base.profit ?? 0, on.profit ?? 0], lock: '', made: p.made.filter(moved), used: p.used.filter(moved) };
+}
+
 /** predictHtml(p, tables) -> the card, in Victoria 3's order: name, weekly balance (and its change), goods production, goods consumption,
  *  employment (increased / decreased when switching), then upkeep, the switch bill and what unlocks it. Totals first, per level beside them. */
 export function predictHtml(p, tables) {
@@ -272,7 +281,7 @@ export function predictHtml(p, tables) {
   const price = (x, sign) => {
     const [a, b] = x.price;
     if (x.good.startsWith('service:') || !ok(a)) return '';
-    return p.active || !ok(b) || Math.abs(b - a) < 0.005 ? `<span class="pr-p">${esc(money(a))}</span>`
+    return p.active || p.own || !ok(b) || Math.abs(b - a) < 0.005 ? `<span class="pr-p">${esc(money(a))}</span>`
       : `<span class="pr-p">${esc(money(a))} ${ARROW.right} <b class="${toneOf((b - a) * sign)}">${esc(money(b))}</b></span>`;
   };
   // goods: sign + for production, - for consumption; switching shows the change ("+4 more"), the active method its amounts
@@ -291,6 +300,16 @@ export function predictHtml(p, tables) {
   const sec = (title, rows) => (rows ? `<div class="pr-s">${title}</div>${rows}` : '');
   const made = p.made.map((x) => goods(x, 1)).join(''), used = p.used.map((x) => goods(x, -1)).join('');
   const changed = (j) => Math.abs(j.qty[1] - j.qty[0]) > 0.0005;
+  if (p.own) {
+    const dB = p.balance[1] - p.balance[0];
+    return `<div class="pr-h">${esc(p.name)}${p.group ? `<small>${esc(p.group)} · active</small>` : ''}</div>`
+      + (p.base ? `<div class="pr-r pr-bal"><span>Adds to the weekly balance</span><b class="${toneOf(dB)}">${esc(sgn(dB))}</b></div><hr class="pr-hr">`
+        + sec('Goods production', made) + sec('Goods consumption', used)
+        + sec('Increased employment', p.jobs.filter((j) => changed(j) && j.qty[1] > j.qty[0]).map(jobRow).join(''))
+        + sec('Decreased employment', p.jobs.filter((j) => changed(j) && j.qty[1] < j.qty[0]).map(jobRow).join(''))
+        + `<div class="pr-f">${num(L)} ${L === 1 ? 'level' : 'levels'} · amounts a week, compared with ${esc(p.base)} · today's prices</div>`
+        : `<div class="pr-r">The base option: it adds no goods, inputs or jobs. Click to see the other options.</div>`);
+  }
   const jobs = p.active ? sec('Employment', p.jobs.map(jobRow).join(''))
     : sec('Increased employment', p.jobs.filter((j) => changed(j) && j.qty[1] > j.qty[0]).map(jobRow).join(''))
       + sec('Decreased employment', p.jobs.filter((j) => changed(j) && j.qty[1] < j.qty[0]).map(jobRow).join(''));
@@ -405,7 +424,9 @@ export function createPage() {
     if (!c) return hideCard();
     hideCard();
     const box = document.createElement('div'); box.className = `bp-pred${pin ? ' pinned' : ''}`;
-    box.innerHTML = predictHtml(predictCard(c, cur, ctx.store, ctx.tables, site, rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels), groups.length > 1 ? g.label : ''), ctx.tables);
+    const lvl = rec.capacity > 0 ? rec.capacity : Math.max(1, site.levels), label = groups.length > 1 ? g.label : '';
+    const base = g.group !== 'technique' && row.dataset.pmg ? g.cards[0] : null;
+    box.innerHTML = predictHtml(base ? ownPart(cur, base, ctx.store, ctx.tables, site, lvl, label) : predictCard(c, cur, ctx.store, ctx.tables, site, lvl, label), ctx.tables);
     document.body.append(box);
     const r = row.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
     box.style.left = `${Math.min(window.innerWidth - w - 8, r.right + 8)}px`; box.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, r.top))}px`;

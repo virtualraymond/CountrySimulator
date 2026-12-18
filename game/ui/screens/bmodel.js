@@ -65,7 +65,10 @@ export const currentMethod = (tables, type, id) => { const ms = methodRows(table
 
 const PM_GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
 const PM_LABEL = Object.freeze({ technique: 'Technique', power: 'Power', labour: 'Labour saving', secondary: 'Secondary' });
-const PM_FALLBACK = Object.freeze({ technique: 'gear-run', power: 'gear-run', labour: 'worker', secondary: 'gear-idle' });
+const PM_FALLBACK = Object.freeze({ technique: 'gear-run', power: 'gear-run', labour: 'worker', secondary: 'crate' });
+// step ids whose kind has a fitting icon of its own (by the id's last part): muscle and hand power a fist, horse teams a wagon,
+// water power a river. Without this, Muscle and Secondary "None" both drew the plain gear and read as the same method.
+const STEP_ICON = Object.freeze({ muscle: 'unrest', hand: 'unrest', horse: 'wagon', water: 'river' });
 
 /** knownOf(store, me) -> (techId) => nation me knows it, or null without research data. */
 export function knownOf(store, me) {
@@ -76,8 +79,9 @@ export function knownOf(store, me) {
 }
 
 /** stepIconId(row, group) -> a step's painted icon, else the good it adds or its equipment, else the group's icon. */
-function stepIconId(r, group) {
+export function stepIconId(r, group) {
   if (iconTier(`pm-${r.id}`) === 'art') return `pm-${r.id}`;
+  const kind = STEP_ICON[String(r.id).split('.').pop()]; if (kind) return kind;
   for (const x of [...(r.delta?.inputs ?? []), ...(r.equipment ?? [])]) if (x.good && iconTier(`g-${x.good}`) !== 'missing') return `g-${x.good}`;
   return PM_FALLBACK[group];
 }
@@ -114,8 +118,9 @@ export function pmsOf(tables, type, mix, known = null, state = null) {
     const fresh = opts.filter((r) => r !== on && !r.start && rank(r) > rank(on) && rowOpen(r, known)
       && !(state != null && tables?.states?.rows && needsRiver(tables, idOf(tables, { ...p, [g]: r.id })) && !hasRiver(tables, state)))
       .map((r) => ({ id: r.id, name: r.name, needsText: r.needsText ?? '' }));
+    // `none` (the crossed plate) only where step 0 means nothing added: Muscle is a power method, not an absent one
     out.push({ group: g, label: PM_LABEL[g], id: on.id, name: on.name, icon: g === 'technique' ? methodIconId(on) : stepIconId(on, g),
-      none: g !== 'technique' && rank(on) === 0, fresh: known ? fresh : [] });
+      none: (g === 'labour' || g === 'secondary') && rank(on) === 0, fresh: known ? fresh : [] });
   }
   return out;
 }
