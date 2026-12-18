@@ -1343,13 +1343,16 @@ function flowReason(tables, route, act, amount, because) {
  * inflow (trade.inAvg: the 13-week average of what it landed; unknown while none has landed: the shelf is its normal cover),
  * tag: -3 }). The average takes this week's landings here (trade.landed), so every cell moves once a week.
  */
-/** plannedInflow(ctx) -> Float64Array (nation x state x good, heldIndex): the summed flow of the routes landing there this week
- *  (state destinations only), built once a week into ctx.scratch. */
+/** plannedInflow(ctx) -> Float64Array (nation x state x good, heldIndex): the summed smoothed ACTUAL shipments (route.avg, what
+ *  dispatch sent) of the routes landing there (state destinations only), built once a week into ctx.scratch. Not route.flow:
+ *  that is what a route would like to ship before the cash limit, and read as inflow it let a pile of hundreds of weeks of
+ *  landed goods pass for normal cover, so the trader asked the normal price, sold almost nothing and its cash sat in unsold
+ *  stock (markets-trade.md, trader stock; 18 Dec 2026). */
 function plannedInflow(ctx) {
   const sc = ctx.scratch;
   if (sc.plannedInflow) return sc.plannedInflow;
   const { world } = ctx, a = new Float64Array(world.trade.held.length);
-  for (const r of world.trade.routes) if (!isRegionEnd(r.dst) && r.flow > 0) a[heldIndex(world, r.nation, r.dst, r.good)] += r.flow;
+  for (const r of world.trade.routes) if (!isRegionEnd(r.dst) && r.avg > 0) a[heldIndex(world, r.nation, r.dst, r.good)] += r.avg;
   return (sc.plannedInflow = a);
 }
 
@@ -1362,7 +1365,7 @@ export function postSells(ctx, book, s, g) {
     const q = held[k];
     let F = -1;
     if (inAvg) {
-      // normal inflow = what it has been landing (inAvg) or what its routes now plan to land, whichever is larger: a route
+      // normal inflow = what it has been landing (inAvg) or what its routes now really ship, whichever is larger: a route
       // that is ramping up must not read its first lots as many weeks of cover and dump them (18 Dec 2026, one-year check)
       const pl = Math.max(inAvg[k], plan[k]);
       F = pl > 0 ? pl : -1;
