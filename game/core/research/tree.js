@@ -12,8 +12,8 @@
 export const TIER = Object.freeze({ I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
 /** Raymond 17 Dec 2026: research about 3 years a tech, not every few months. Every tier's cost x15 (start rate ~35 RP a
  * week: an era-I tech ~2-3.5 years). Raymond 17 Dec, later: 3x slower again, x45 (era-I tech ~6-10 years). Licence
- * prices follow the cost (licences.js). */
-export const COST_SCALE = 45;
+ * prices follow the cost (licences.js). Raymond 18 Dec: 5x slower again, x225 (era-I tech ~30-50 years at the start rate). */
+export const COST_SCALE = 225;
 export const FLAG_STEAM = 1;   // "any building on a steam method"
 export const FLAG_BANK = 2;    // "bank loans"
 
