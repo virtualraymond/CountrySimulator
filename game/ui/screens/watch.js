@@ -85,8 +85,9 @@ export function tripped(w, v) {
 
 const fmt = (v, unit) => (!ok(v) ? '—' : unit === 'money' ? money(v) : unit === 'pct' ? pct(v) : num(v, 0));
 
-/** watchHtml(rows, { adding }) -> the section. rows: [{ w, r, hit, i }]. */
-export function watchHtml(rows, { adding = false } = {}) {
+/** watchHtml(rows, { adding, open }) -> the section. rows: [{ w, r, hit, i }]; open = index of the row whose alert
+ *  controls are unfolded (V3's outliner is a plain list: the alert is a bell, its setting unfolds on click). */
+export function watchHtml(rows, { adding = false, open = -1 } = {}) {
   const head = `<div class="wt-h">${icon('pin', { size: 14 })}Outliner<b>${rows.length ? rows.length : ''}</b><span class="sp"></span>`
     + `<button type="button" class="wt-add" data-wt-menu title="watch the treasury or credit">+ Pin to Outliner</button></div>`;
   const menu = adding ? `<div class="wt-menu">${['treasury', 'conf'].map((k) => `<button type="button" ${attrs({ 'data-watch': JSON.stringify({ kind: k }) })}>${icon(KINDS[k].icon(), { size: 13 })}${esc(KINDS[k].label())}</button>`).join('')}`
@@ -94,12 +95,18 @@ export function watchHtml(rows, { adding = false } = {}) {
   if (!rows.length) return head + menu + (adding ? '' : `<div class="wt-empty">${icon('pin', { size: 12 })}Pin a price or a building to follow it in the Outliner.</div>`);
   const body = rows.map(({ w, r, hit, i }) => {
     const c = w.cond;
+    const bellTip = c && ok(c.v) ? `Alert when ${c.op} ${fmt(c.v, r.unit)}: click to change` : 'No alert: click to set one';
+    const bell = `<button type="button" class="wt-b${c ? ' on' : ''}" data-wt-bell title="${esc(bellTip)}" aria-label="${esc(bellTip)}" aria-expanded="${open === i}">${icon('alert', { size: 12 })}</button>`;
+    const ctl = open === i
+      ? `<span class="wt-c"><select data-wt-op aria-label="alert when"><option value="">no alert</option><option value="above"${c?.op === 'above' ? ' selected' : ''}>alert above</option><option value="below"${c?.op === 'below' ? ' selected' : ''}>alert below</option></select>`
+        + `<input type="number" data-wt-v step="any" value="${c && ok(c.v) ? esc(String(Math.round(c.v * 100) / 100)) : ''}" aria-label="alert value"${c ? '' : ' hidden'}></span>`
+      : '';
     return `<div class="wt-r${hit ? ' hit' : ''}${r.missing ? ' gone' : ''}" data-wt="${i}">`
       + `<button type="button" class="wt-n" ${r.open ? attrs({ 'data-open': r.open.screen, 'data-args': JSON.stringify(r.open.args) }) : ''} title="open">${icon(r.icon, { size: 15 })}<span>${esc(r.label)}</span></button>`
       + `<span class="wt-v num${r.explain ? ' ex' : ''}"${r.explain ? ` ${attrs({ 'data-explain': r.explain, tabindex: '0' })}` : ''}>${hit ? icon('warning', { size: 12 }) : ''}${esc(fmt(r.v, r.unit))}${r.note ? `<small>${esc(r.note)}</small>` : ''}</span>`
-      + `<span class="wt-c"><select data-wt-op aria-label="alert when"><option value="">no alert</option><option value="above"${c?.op === 'above' ? ' selected' : ''}>alert above</option><option value="below"${c?.op === 'below' ? ' selected' : ''}>alert below</option></select>`
-      + `<input type="number" data-wt-v step="any" value="${c && ok(c.v) ? esc(String(Math.round(c.v * 100) / 100)) : ''}" aria-label="alert value"${c ? '' : ' hidden'}></span>`
-      + `<button type="button" class="wt-x" data-wt-x title="remove from the Outliner">${icon('close', { size: 12 })}</button></div>`;
+      + bell
+      + `<button type="button" class="wt-x" data-wt-x title="remove from the Outliner">${icon('close', { size: 12 })}</button>`
+      + ctl + '</div>';
   }).join('');
   return head + menu + `<div class="wt-list">${body}</div>`;
 }
@@ -115,7 +122,7 @@ const CSS = `
 #slot-watch .wt-menu small { flex-basis: 100%; color: var(--dim); }
 #slot-watch .wt-empty { padding: 4px 10px; color: var(--dim); font-size: 12px; }
 #slot-watch .wt-list { max-height: 30vh; overflow: auto; }
-#slot-watch .wt-r { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; font-size: 12.5px; }
+#slot-watch .wt-r { display: grid; grid-template-columns: 1fr auto auto auto; gap: 2px 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; font-size: 12.5px; }
 #slot-watch .wt-r.hit { background: color-mix(in srgb, var(--neg) 22%, transparent); }
 #slot-watch .wt-r.gone { opacity: .6; }
 #slot-watch .wt-n { display: flex; gap: 4px; align-items: center; background: none; border: 0; padding: 0; color: inherit; text-align: left; min-width: 0; cursor: pointer; }
@@ -123,12 +130,14 @@ const CSS = `
 #slot-watch .wt-v { color: var(--gold-hi); white-space: nowrap; }
 #slot-watch .wt-r.hit .wt-v { color: #ffb0a0; }
 #slot-watch .wt-v small { color: var(--dim); margin-left: 3px; }
-#slot-watch .wt-c { grid-column: 1 / 3; display: flex; gap: 4px; }
+#slot-watch .wt-c { grid-column: 1 / -1; display: flex; gap: 4px; }
 #slot-watch .wt-c select, #slot-watch .wt-c input { font-size: 11.5px; padding: 0 2px; max-width: 110px; }
-#slot-watch .wt-x { grid-row: 1; grid-column: 3; background: none; border: 0; padding: 0 2px; opacity: .7; }
+#slot-watch .wt-b, #slot-watch .wt-x { background: none; border: 0; padding: 0 2px; opacity: .55; cursor: pointer; }
+#slot-watch .wt-b.on { opacity: 1; color: var(--gold-hi); }
+#slot-watch .wt-r:hover .wt-b, #slot-watch .wt-r:hover .wt-x { opacity: 1; }
 `;
 
-let C = null, el = null, list = [], adding = false, hits = new Set(), offs = [];
+let C = null, el = null, list = [], adding = false, openRow = -1, hits = new Set(), offs = [];
 
 const key = () => `${KEY}:${C?.meId ?? C?.me ?? 0}`;
 // night 3: the key the list was loaded under; a new game for another nation in the same page reloads it (the old
@@ -150,7 +159,7 @@ function draw(snap) {
   }
   const focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
   if (focus && focus.matches('input, select')) return;   // do not redraw under a field the player is editing
-  el.innerHTML = watchHtml(rows, { adding });
+  el.innerHTML = watchHtml(rows, { adding, open: openRow });
 }
 
 export function mount(target, ctx) {
@@ -170,8 +179,10 @@ export function mount(target, ctx) {
   };
   const onClick = (e) => {
     if (e.target.closest('[data-wt-menu]')) { adding = !adding; draw(); return; }
+    const bell = e.target.closest('[data-wt-bell]');
+    if (bell) { const i = Number(bell.closest('[data-wt]').dataset.wt); openRow = openRow === i ? -1 : i; draw(); return; }
     const x = e.target.closest('[data-wt-x]');
-    if (x) { const i = Number(x.closest('[data-wt]').dataset.wt); list = list.filter((_, k) => k !== i); save(); draw(); }
+    if (x) { const i = Number(x.closest('[data-wt]').dataset.wt); list = list.filter((_, k) => k !== i); openRow = -1; save(); draw(); }
   };
   const onChange = (e) => {
     const r = e.target.closest('[data-wt]');

@@ -104,7 +104,7 @@ export function poolGaugeHtml(row, { name = '' } = {}) {
   if (f == null) return `<div class="st" title="no plot land in this state"><b>${icon('plot', { size: 16 })}${'\u2014'}</b><span>peasant pool</span></div>`;
   const c = Math.max(0, Math.min(1, f)), R = 30, cx = 36, cy = 36, a = Math.PI * (1 - c);
   const x1 = cx + R * Math.cos(a), y1 = cy - R * Math.sin(a);
-  const tone = f > 1 ? 'neg' : f > 0.6 ? 'warn' : 'pos';
+  const tone = f > 1 ? 'warn' : 'pos';   // crowding lowers peasant income but is the normal start: amber with its arrow, never red (as the Workforce pool)
   const tip = `Peasant pool${name ? ` in ${name}` : ''}: ${num(row.peasants, 1)} peasant workers on ${num(row.P0, 1)} of plot land (staff units, 1 = 1,000 workers), ${pct(f)}. Crowding ${num(f, 2)}${f > 1 ? ': overcrowded, each peasant earns less' : ''}. Peasant income ${PAY(row.income)} a week against a laborer wage of ${PAY(row.wage)}.`;
   return `<div class="st pool ${tone}" title="${esc(tip)}"><svg class="pgauge" width="72" height="42" viewBox="0 0 72 42" role="img" aria-label="peasant pool ${Math.round(f * 100)}%">`
     + `<path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}" fill="none" stroke="var(--line)" stroke-width="7"/>`
