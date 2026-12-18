@@ -7,6 +7,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { dateOf, makeBuilding } from '../core/state.js';
 import { moneyTotal } from '../core/money.js';
+import { fullArable } from './fixtures/full-arable.js';
 import { LG_IDS, NLG, L, MOVEMENT_OF } from '../core/politics/consts.js';
 import { lawInfo, lawRow, writeMirror } from '../core/politics/laws.js';
 import * as inv from '../core/finance/investment.js';
@@ -62,8 +63,8 @@ test('migration out-limit maps from Land Reform: Serfdom tied (x0.25), Tenant Fa
 });
 
 test('enclosure: under Commercialized Agriculture a farm level past the free slots takes 2 x its staff from plotP0, never below 0', () => {
-  // the start leaves half the arable slots free: this map has them full
-  const TIGHT = ((T) => ({ ...T, states: { ...T.states, rows: T.states.rows.map((r) => ({ ...r, slots: { ...r.slots, arable: Math.floor((r.slots?.arable ?? 0) / 2) } })) } }))(AUR);
+  // the map gives 1,000 arable levels a state: this one has them full at the start
+  const TIGHT = fullArable(AUR);
   const sim = createSim({ tables: TIGHT, seed: 'dl', startYear: 1836 });
   const w = sim.world, n = AUR.nations.index.get('yorsevholm');   // a state of full slots with plot land
   const ctx = { world: w, tables: TIGHT, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };

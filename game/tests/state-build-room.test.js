@@ -8,9 +8,11 @@ import { dateOf } from '../core/state.js';
 import { createSim } from '../core/tick.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { limitRoom, queuedLevels } from '../core/finance/investment.js';
+import { fullArable } from './fixtures/full-arable.js';
 
 const FULL = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
-const { tables } = await loadTables(FULL);
+// the map gives 1,000 arable levels a state: here each state has 3 free levels past its start farms
+const tables = fullArable((await loadTables(FULL)).tables, 3);
 
 test('queued levels use up the room; the order past it is refused with no_room', () => {
   const sim = createSim({ tables, tablesHash: 'h', seed: 'room', startYear: 1836 });

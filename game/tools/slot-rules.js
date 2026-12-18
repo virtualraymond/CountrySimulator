@@ -5,7 +5,9 @@
 //   crops    = arable x climate share, each crop its own slot (cotton, sugar, tobacco, vine, tea, coffee, silk, spice) so they never crowd each other
 //   pasture  = PASTURE_PER_M x population (millions) x grazing share of the terrain           (stock runs: steppe, hills, highland)
 //   fish     = coast: long 4 + 2 x harbour class + 2 per million people, short 2 + harbour class + 1.5 per million; none 0
-// Never below the authored slot (the start buildings sit inside them).
+// Never below the authored slot (the start buildings sit inside them). A state that has a slot gets SLOT_LEVELS levels of it, as
+// mines get 1,000 levels of a deposit (Raymond, 18 Dec 2026): geography decides where land buildings can go, not how many.
+export const SLOT_LEVELS = 1000;
 export const ARABLE_PER_M = 40, PASTURE_PER_M = 15;
 export const LAND = { Plains: 1, Steppe: 0.7, Hills: 0.6, Forest: 0.5, Highlands: 0.25 };
 export const GRAZE = { Steppe: 1, Highlands: 0.8, Hills: 0.6, Plains: 0.25, Forest: 0.15 };
@@ -23,9 +25,11 @@ export function slotsOf(s) {
   const h = s.harbour ?? 0;
   const fish = s.coast === 'long' ? 4 + 2 * h + Math.round(2 * pm) : s.coast === 'short' ? 2 + h + Math.round(1.5 * pm) : 0;
   const pasture = Math.round(PASTURE_PER_M * pm * (GRAZE[s.terrain] ?? 0));
-  return { arable, forest: o.forest ?? 0, fish: Math.max(o.fish ?? 0, fish), cotton: crop('cotton'), rubber: o.rubber ?? 0,
+  const geo = { arable, forest: o.forest ?? 0, fish: Math.max(o.fish ?? 0, fish), cotton: crop('cotton'), rubber: o.rubber ?? 0,
     sugar: crop('sugar'), tobacco: crop('tobacco'), vine: crop('vine'),
     tea: crop('tea'), coffee: crop('coffee'), silk: crop('silk'), spice: crop('spice'), pasture: Math.max(o.pasture ?? 0, pasture) };
+  for (const k of SLOT_KEYS) if (geo[k] > 0) geo[k] = SLOT_LEVELS;
+  return geo;
 }
 
 if (process.argv[1]?.endsWith('slot-rules.js') && process.argv.includes('--write')) {
