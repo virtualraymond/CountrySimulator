@@ -75,25 +75,31 @@ test('clout worked example (s.5.2): Property franchise 25.989 / 36.913 / 13.655 
   near(c('leagues'), 0.18320, 1e-4); near(c('squires'), 0.35675, 1e-4);
 });
 
-test('unrest step (s.8): target 8, f = 1 - 0.8^w: 4.7232 (w 4), 6.6578 (w 4), 7.5602 (w 5); Press bureau x0.6 -> 4.5361', () => {
+test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Press bureau x0.6', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics, ctx = ctxOf(sim);
   enact(ctx, A, L.POOR_RELIEF, 1, "set"); enact(ctx, A, L.PRESS, 1, 'set');
   enact(ctx, B, L.POOR_RELIEF, 1, "set"); enact(ctx, B, L.PRESS, 0, 'set');
   const nS = world.dims.nStates, nP = tables.professions.rows.length;
-  P.fix = { jobless: new Float64Array(nS).fill(0.15), lsr: new Float64Array(nS * nP).fill(1) };
-  fixGroups(P, 'approval', A, [0, 0, 0, 0, 0, 0]); fixGroups(P, 'approval', B, [0, 0, 0, 0, 0, 0]);
+  P.fix = { lsr: new Float64Array(nS * nP).fill(1) };
   P.mood.fill(0);
   applyFx(world, P);
   const a0 = tables.states.index.get('t5_a0'), b4 = tables.states.index.get('t5_b4');
   const bread = new Uint8Array(nS);
-  const seq = [];
-  for (const w of [4, 4, 5]) {
-    const pin = gather(ctx);
-    updateUnrest(ctx, pin, w, bread);
-    seq.push([P.unrestTarget[a0], P.unrest[a0], P.unrest[b4]]);
-  }
-  near(seq[0][0], 8, 1e-12); near(seq[0][1], 4.7232, 1e-9); near(seq[1][1], 6.65782272, 1e-8); near(seq[2][1], 7.5602, 1e-4);
-  near(seq[2][2], 4.5361, 1e-4);
+  const pin0 = gather(ctx);
+  updateUnrest(ctx, pin0, 4, bread);                        // first month: only stores living standard and heads
+  assert.equal(P.unrest[a0], 0);
+  const p = [...Array(nP).keys()].find((q) => pin0.heads[a0 * nP + q] > 0 && pin0.heads[b4 * nP + q] > 0);
+  const ga = a0 * nP + p, gb = b4 * nP + p;
+  P.fired[ga] = P.fired[gb] = 0.1 * pin0.heads[ga];         // a tenth of the group's heads lose their jobs
+  P.fired[gb] = 0.1 * pin0.heads[gb];
+  const pin = gather(ctx);
+  updateUnrest(ctx, pin, 4, bread);
+  const F = world.lawFx;
+  near(P.rad[ga], 0.1 * 0.1 * F.reliefJobless[A] * F.unrestMult[A], 1e-12);
+  near(P.rad[gb], 0.1 * 0.1 * F.reliefJobless[B] * F.unrestMult[B], 1e-12);
+  near(F.unrestMult[B] / F.unrestMult[A], 0.6, 1e-12);
+  assert.equal(P.fired[ga], 0);
+  assert.ok(P.unrest[a0] > 0 && P.unrest[a0] === 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0)));
 });
 
 test('agreement factor (s.10.2): pact x0.4 on Moderate 10% = 0.04; union 0; no agreement 1', () => {

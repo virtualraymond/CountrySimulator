@@ -2,7 +2,7 @@
 // moods and their outputs, top demands, leaders and temperament. Pure reads of the world except world.politics.
 
 import { G, LG_IDS, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, PARTS, FRANCHISE, ORG_BASE, CLOUT, ORG_LAW, APPROVAL, TAX_STANCE,
-  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, LEADER, LEADER_SHIFT, LEADER_NAMES, TOWN_PROFS, clamp, CLS } from './consts.js';
+  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, TOWN_PROFS, clamp, CLS } from './consts.js';
 import { lawInfo, lawRow, lawOpen, clsOf, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
@@ -122,8 +122,9 @@ function minePort(world, tables) {
 export function computeClout(ctx, pin) {
   const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP, week = world.week;
   const nN = world.dims.nNations, nS = world.dims.nStates;
-  const wPG = new Float64Array(nN * nP * NG);
+  const wPG = new Float64Array(nN * nP * NG), wSPG = new Float64Array(nS * nP * NG);
   ctx.scratch.politicsWPG = wPG;
+  ctx.scratch.politicsWSPG = wSPG;     // weight by state, profession and group: approval's radicals / loyalists line
   const mp = minePort(world, tables);
   P.weightS.fill(0);
   const total = new Float64Array(nN), byG = new Float64Array(nN * NG);
@@ -157,6 +158,7 @@ export function computeClout(ctx, pin) {
         if (pid === 'merchants' && g === EX) v += incW;
         P.weightS[s * NG + g] += v;
         wPG[lo + g] += v;
+        wSPG[i * NG + g] = v;
         byG[n * NG + g] += v;
         total[n] += v;
       }
@@ -202,6 +204,22 @@ function profitTerm(P, n) {
   return a < 0.8 * b ? -2 : a > 1.2 * b ? 1 : 0;
 }
 
+/**
+ * turmoilPart(world, wSPG, n, g, nP): V3 gives +15 approval when all of a group's political strength is loyalist and -15 when
+ * all radical; our scale is half V3's: 7.5 x (loyal share - radical share), the shares weighted by the group's weight in each
+ * state x profession of the nation (computeClout's wSPG). 0 before the first turmoil update.
+ */
+export function turmoilPart(world, wSPG, n, g, nP) {
+  const P = world.politics;
+  if (!wSPG || !P.rad || P.rad.length !== world.dims.nStates * nP) return 0;
+  let w = 0, d = 0;
+  for (let s = 0; s < world.dims.nStates; s++) {
+    if (world.states.nation[s] !== n) continue;
+    for (let p = 0; p < nP; p++) { const x = wSPG[(s * nP + p) * NG + g]; if (x > 0) { w += x; d += x * (P.loy[s * nP + p] - P.rad[s * nP + p]); } }
+  }
+  return w > 0 ? UNREST.APPROVAL * d / w : 0;
+}
+
 /** computeApproval(ctx, pin, n): approval[n, g] and parts (s.5.4); politics.fix.approval overrides. */
 export function computeApproval(ctx, pin, n) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), week = world.week;
@@ -217,6 +235,7 @@ export function computeApproval(ctx, pin, n) {
   let orbit = false;
   for (let m = 0; m < world.dims.nNations; m++) if (m !== n && world.diplo.sway[m * world.dims.nNations + n] > APPROVAL.ORBIT_SWAY) orbit = true;
   const fix = P.fix?.approval;
+  if (P.parts.length !== world.dims.nNations * NG * PARTS.length) P.parts = new Float64Array(world.dims.nNations * NG * PARTS.length);
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, parts = new Float64Array(PARTS.length);
     // law and custom
@@ -270,6 +289,7 @@ export function computeApproval(ctx, pin, n) {
     for (const m of P.memory) if (m.nation === n && m.group === g && m.until > week) mem += m.value;
     parts[7] = mem;
     parts[8] = orbit && (g === SQ || g === LG || g === GR) ? APPROVAL.ORBIT : 0;
+    parts[9] = turmoilPart(world, ctx.scratch.politicsWSPG, n, g, nP);
     let A = 0;
     for (let i = 0; i < parts.length; i++) A += parts[i];
     P.parts.set(parts, k * PARTS.length);

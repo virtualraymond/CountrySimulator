@@ -25,6 +25,9 @@ const EPS = 1e-12;
 /** profOf(LP, prof) -> profession index of a recipe staff entry (-1 = the test model's generic worker: Farmhands). */
 export const profOf = (LP, prof) => (prof < 0 ? LP.generic : prof);
 
+/** noteFired(world, nP, s, p, x): x workers (thousands) of profession p in state s lost their job; a tenth turn radical at the next month end (core/politics/unrest.js). */
+const noteFired = (world, nP, s, p, x) => { const F = world.politics?.fired; if (F && x > 0) F[s * nP + p] += x; };
+
 /**
  * workers(world, LP, s, p) -> su of profession p in state s: with P4-population on (pop.on; R2) pop.n[g, work] x PW[p], else
  * heads x PART / HPS (P4 s.4.1); before the people exist, a group with a frozen age split (households.startAges, owner
@@ -620,6 +623,7 @@ export function separate(ctx) {
         ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'mothball', amount: sE,
           because: [{ factor: 'need', value: 0 }, { factor: 'employed', value: sE }] });
         bd.firedMonth = (bd.firedMonth ?? 0) + sE;
+        { const ln = linesOf(tables, LP, bd); for (let l = 0; l < E.length; l++) noteFired(world, nP, bd.state, ln[l].p, E[l]); }
         E.fill(0);
       }
       continue;
@@ -631,7 +635,7 @@ export function separate(ctx) {
       if (E[l] > full[l]) { bd.excessMonth += E[l] - full[l]; E[l] = full[l]; }
       if (E[l] > (1 + P10.EXCESS_BAND) * need[l]) {
         if (res === null) res = signals(world, tables, b).res;
-        if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], STAFF.FIRE_CAP * E[l]); E[l] -= x; bd.excessMonth += x; }
+        if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], STAFF.FIRE_CAP * E[l]); E[l] -= x; bd.excessMonth += x; noteFired(world, nP, s, lines[l].p, x); }
       }
     }
     // lay-off (decided in decide): the line's step toward its target, at most 3% of its staff (18 Dec 2026)
@@ -639,7 +643,7 @@ export function separate(ctx) {
     if (cut) {
       for (let l = 0; l < E.length; l++) {
         const x = Math.min(E[l], cut[l], Math.max(0, E[l] - (1 - STAFF.FIRE_CAP) * E1[l]));
-        if (x > 0) { E[l] -= x; bd.firedMonth += x; }
+        if (x > 0) { E[l] -= x; bd.firedMonth += x; noteFired(world, nP, s, lines[l].p, x); }
       }
     }
     if (!H.rural[s] || !(room[s] > 0)) continue;
@@ -888,6 +892,7 @@ export function fitStaff(ctx) {
         ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'mothball', amount: sE,
           because: [{ factor: 'need', value: 0 }, { factor: 'employed', value: sE }] });
         bd.firedMonth = (bd.firedMonth ?? 0) + sE;
+        { const ln = linesOf(tables, LP, bd); for (let l = 0; l < bd.emp.length; l++) noteFired(world, nP, bd.state, ln[l].p, bd.emp[l]); }
         bd.emp.fill(0);
       }
     }

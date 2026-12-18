@@ -5,13 +5,13 @@
 import { MONTH_WEEKS } from '../state.js';
 import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
-import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE } from '../politics/consts.js';
+import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS } from '../politics/consts.js';
 import { gather, profInfo } from '../politics/inputs.js';
 import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap } from '../politics/laws.js';
 import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
-import { breadFlags, updateUnrest, composeOut } from '../politics/unrest.js';
+import { breadFlags, updateUnrest, composeOut, ensureTurmoil, addUnrest } from '../politics/unrest.js';
 import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
@@ -49,12 +49,12 @@ export function initPolitics(world, tables) {
   const f64 = (k, v = 0) => new Float64Array(k).fill(v);
   const P = world.politics = {
     law: new Uint8Array(nN * NLG), since: new Int32Array(nN * NLG), lockUntil: new Int32Array(nN * NLG), window: new Int32Array(nN * NLG),
-    clout: f64(nN * NG), weightS: f64(nS * NG), approval: f64(nN * NG), parts: f64(nN * NG * 9), mood: new Int8Array(nN * NG),
+    clout: f64(nN * NG), weightS: f64(nS * NG), approval: f64(nN * NG), parts: f64(nN * NG * PARTS.length), mood: new Int8Array(nN * NG),
     lean: f64(nN * nP * NG), calc: new Int8Array(nN * NG * nL).fill(127), demand: new Int16Array(nN * NG).fill(-1),
     demandSince: new Int32Array(nN * NG), leader: new Uint8Array(nN * NG).fill(LEADER.UNSET), retire: new Int32Array(nN * NG).fill(-1),
     lead: new Int8Array(nN).fill(-1), leadSince: new Int32Array(nN), ruling: new Int8Array(nN).fill(-1), rulingSince: new Int32Array(nN),
     temper: new Int8Array(nN).fill(-1),
-    unrest: f64(nS), unrestTarget: f64(nS), outMult: f64(nS * NCLS, 1), offerMult: f64(nS * NCLS, 1),
+    unrest: f64(nS), outMult: f64(nS * NCLS, 1), offerMult: f64(nS * NCLS, 1),
     investMult: f64(nN, 1), confAdd: f64(nN), confSpeed: f64(nN, 1), premiumAdd: f64(nN), farmTaxMult: f64(nN, 1),
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
@@ -72,6 +72,7 @@ export function initPolitics(world, tables) {
     lawRows: { central: info.rowOf[L.BANKING][3] ?? -1, free: info.rowOf[L.BANKING][1] ?? -1 },
     started: 0, syncWeek: -1, fix: null,
   };
+  ensureTurmoil(P, nS, nP);
   initLaws(world, tables, P);
   const gi = tables.goods.index.get('grain');
   if (gi !== undefined) P.grainRing.fill(tables.goods.rows[gi].basePrice ?? 1);
@@ -213,6 +214,7 @@ export function runPolitics(ctx) {
   P.stateTaxMult.fill(1);
   for (const m of P.mods) if (m.field === 'stateTaxMult' && m.until > week && m.state >= 0) P.stateTaxMult[m.state] *= m.mult;
   updateUnrest(ctx, pin, w, bread);
+  for (let s = 0; s < world.dims.nStates; s++) P.stateTaxMult[s] *= P.turmoilTax[s];   // state_turmoil: tax waste 25 / 50 / 75%
   // 9. queued payments, events
   payQueue(ctx, pin, w);
   if (!eventsOff(P)) runEvents(ctx, pin, bread);
@@ -252,7 +254,7 @@ registerHooks({
     if (!P) return;
     const week = world.week, v = -Math.min(3, cut / 0.05);
     if (v < 0) for (let g = 0; g < NG; g++) addMemory(P, n, g, v, 260, week, 'bank_failure');
-    for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) P.unrestAdds.push({ state: s, add: 10, until: week + 26, code: 'bank_failure' });
+    for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) addUnrest(P, s, 10);
     const cb = P.lawRows.central, fb = P.lawRows.free;
     if (cb >= 0) {
       P.stanceMods.push({ nation: n, group: 2, step: cb, add: 1, until: week + 520, code: 'bank_failure' });

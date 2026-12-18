@@ -4,7 +4,7 @@
 
 import * as people from '../people.js';
 import { NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
-import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory } from './laws.js';
+import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim } from './diplomacy.js';
@@ -104,7 +104,7 @@ export const COMMANDS = {
     P.queue.push({ kind: 'patron', nation: n, amount: CAMPAIGN.PATRON_MULT * cost, weeks: 1 });
     addMemory(P, n, REF, CAMPAIGN.PATRON_REF, CAMPAIGN.PATRON_WEEKS, week, 'patronage');
     if (P.law[n * NLG + L.PRESS] === 2) {
-      for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) P.unrestAdds.push({ state: s, add: CAMPAIGN.PATRON_UNREST, until: week + CAMPAIGN.PATRON_UNREST_WEEKS, code: 'patronage' });
+      for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) addUnrest(P, s, CAMPAIGN.PATRON_UNREST);
     }
   },
 

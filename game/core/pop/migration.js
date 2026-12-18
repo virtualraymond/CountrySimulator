@@ -146,8 +146,9 @@ export function plan(ctx, I, mf, LW) {
   const out = [];
   const Pd = new Float64Array(S * (P + 1));                    // destination prospects: q in 0..P-1, P = land path
   for (let t = 0; t < S; t++) {
-    for (let q = 0; q < P; q++) Pd[t * (P + 1) + q] = prospects(world, tables, I, t, q);
-    Pd[t * (P + 1) + P] = prospects(world, tables, I, t, -1);
+    const pull = world.politics?.pullMult?.[t] ?? 1;           // state_turmoil: migration pull into a state x 0.85 / 0.75 / 0.5 (politics.pullMult)
+    for (let q = 0; q < P; q++) Pd[t * (P + 1) + q] = pull * prospects(world, tables, I, t, q);
+    Pd[t * (P + 1) + P] = pull * prospects(world, tables, I, t, -1);
   }
   const low = new Uint8Array(P);
   for (const id of LOW_PROFS) { const p = M.ids.indexOf(id); if (p >= 0) low[p] = 1; }

@@ -29,7 +29,7 @@ export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });
 export const NCLS = 4;
 
 /** Approval parts (s.2 politics.parts) in order. */
-export const PARTS = Object.freeze(['law', 'custom', 'tax', 'budget', 'works', 'cond', 'phase', 'memory', 'orbit']);
+export const PARTS = Object.freeze(['law', 'custom', 'tax', 'budget', 'works', 'cond', 'phase', 'memory', 'orbit', 'turmoil']);
 
 /** Profession ids used by name (professions table rows). */
 export const PROF = Object.freeze({ cottagers: 'cottagers', farmhands: 'farmhands', servants: 'servants', hands: 'hands',
@@ -142,17 +142,21 @@ export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 202
   BROKEN: -4, BROKEN_WEEKS: 260, PATRON_MULT: 10, PATRON_REF: -2, PATRON_WEEKS: 104, PATRON_UNREST: 2,
   PATRON_UNREST_WEEKS: 26, BUDGET_OPP: 0.5 });
 
-export const UNREST = Object.freeze({ STEP: 0.8, WG: 150, J_FROM: 5, BREAD: 20, BREAD_RATIO: 1.4, ANGRY: 20,
-  OUT: 0.004, CROSS: [35, 60, 80], GRAIN_RING: 60 });
+/** Radicals and loyalists (V3 pops; header of unrest.js). SCALE: 4 of our living-standard points = 1 V3 point.
+    TURMOIL levels 25 / 50 / 75 (V3 state_turmoil / _high / _extreme): tax take, construction speed, migration pull. */
+export const UNREST = Object.freeze({ GRAIN_RING: 60, BREAD_RATIO: 1.4, SCALE: 0.25, IMPACT: 0.03, IMPACT_PEASANT: 0.01,
+  DAMP_FROM: 15, DAMP_TO: 30, DAMP_MAX: 9, BELOW_RATE: 0.003, BELOW_CAP: 0.075, FIRED: 0.1,
+  HUNGER: [[0, 0.02, 0.75], [0.2, 0.008, 0.5], [0.4, 0.002, 0.15]],    // fed share: [from, rate, cap]; linear between rows, none from 0.4
+  CROSS: [25, 50, 75], TAX: [0.75, 0.5, 0.25], BUILD: [0.67, 0.5, 0.25], PULL: [0.85, 0.75, 0.5], APPROVAL: 7.5 });
 
-export const EVENTS = Object.freeze({ COOL_STATE: 104, COOL_NATION: 156, STRIKE_U: 35, STRIKE_U_ANGRY: 25,
+export const EVENTS = Object.freeze({ COOL_STATE: 104, COOL_NATION: 156, STRIKE_U: 25, STRIKE_U_ANGRY: 15,
   STRIKE_RIOT: 10, STRIKE_WEEKS: 4, STRIKE_SPAN: 9, RECOGNISED_P: 0.5, WAGE_SETTLE: 1.05, WAGE_CONCEDE: 1.10,
-  WAGE_LOCKOUT: 0.95, MEM_WEEKS: 104, BREAD_U: 30, CAP_WEEKS: 26, CAP: 1.25, GUARANTEE_WEEKS: 13, GEN_STRIKE_STATES: 3,
-  GEN_STRIKE_CLOUT: 0.25, GEN_HOLD: 0.9, PETITION_WEEKS: 104, PETITION_CLOUT: 0.15, PETITION_U: 25, BREAK_U: 80,
+  WAGE_LOCKOUT: 0.95, MEM_WEEKS: 104, BREAD_U: 25, CAP_WEEKS: 26, CAP: 1.25, GUARANTEE_WEEKS: 13, GEN_STRIKE_STATES: 3,
+  GEN_STRIKE_CLOUT: 0.25, GEN_HOLD: 0.9, PETITION_WEEKS: 104, PETITION_CLOUT: 0.15, PETITION_U: 25, BREAK_U: 75,
   GARRISON_WEEKS: 13, STATE_TAX: 0.5, STATE_TAX_WEEKS: 260, MEDIATE: 0.025, MEDIATE_WEEKS: 13, SEED_WEEKS: 2,
   SEED_REPAY: 156, SEED_OUT: 1.05, SEED_OUT_WEEKS: 52, MORATORIUM: 104 });
 
-export const REV = Object.freeze({ ANGRY: 0.5, UNREST: 60, BREW: 3, FIRE: 6, COOL: 156, CONF: 25, CONF_FLOOR: 20,
+export const REV = Object.freeze({ ANGRY: 0.5, UNREST: 50, BREW: 3, FIRE: 6, COOL: 156, CONF: 25, CONF_FLOOR: 20,
   PRESTIGE: -20, EMIG: 2, EMIG_WEEKS: 104, MEMORY: -6, MEMORY_WEEKS: 520, UNREST_DROP: 20, CHARTER_STEPS: 3 });
 /** Revolution charters (IG s.7): per group, [lawGroup, direction] in order. */
 export const CHARTER = Object.freeze([

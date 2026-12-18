@@ -15,7 +15,7 @@
 import { line, info, ledger, idx } from './lines.js';
 import { G, NG, NLG, LG_IDS, PARTS, APPROVAL, CLOUT, DIPLO, UNREST, clamp } from '../../core/politics/consts.js';
 import { gather } from '../../core/politics/inputs.js';
-import { targetParts, breadFlags, nationUnrest } from '../../core/politics/unrest.js';
+import { nationUnrest, SRC_R, SRC_L, turmoilLevel } from '../../core/politics/unrest.js';
 import { odds, weeklyCost } from '../../core/politics/campaigns.js';
 import { stance } from '../../core/politics/groups.js';
 import { lawInfo, lawRow, lawGroupOf } from '../../core/politics/laws.js';
@@ -23,9 +23,10 @@ import { tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplom
 
 const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
   works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
-  memory: 'Remembered favours and grievances', orbit: 'Foreign pull' };
+  memory: 'Remembered favours and grievances', orbit: 'Foreign pull',
+  turmoil: 'Loyalists against radicals among their people (7.5 × the difference)' };
 const PART_ICON = { law: 'scales', custom: 'calendar', tax: 'tax', budget: 'coin', works: 'shovel-rail', cond: 'basket', phase: 'gauge',
-  memory: 'scroll', orbit: 'diplomacy' };
+  memory: 'scroll', orbit: 'diplomacy', turmoil: 'unrest' };
 const MOOD_WORD = { 1: 'Happy', 0: 'Neutral', [-1]: 'Unhappy', [-2]: 'Angry' };
 
 const needPol = (w) => { if (!w.politics) throw new Error('explain: politics (P5) is off in this game'); };
@@ -60,7 +61,7 @@ function voice(env, args, id) {
     links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
 
-/** mood:n:g -> approval = clamp(Σ nine parts, −10, 10) (s.5.4); mood +1 at ≥ 4, −1 at ≤ −5, −2 at ≤ −8 with voice ≥ 15%. */
+/** mood:n:g -> approval = clamp(Σ ten parts, −10, 10) (s.5.4); mood +1 at ≥ 4, −1 at ≤ −5, −2 at ≤ −8 with voice ≥ 15%. */
 function mood(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), g = groupOf(t, args[1]);
   needPol(w);
@@ -107,7 +108,7 @@ function campaign(env, args, id) {
     links: typeof c.lg === 'number' ? [`lawstep:${nid(t, n)}:${LG_IDS[c.lg]}`] : [] };
 }
 
-/** unrest:s -> U = target terms (×law, clamped) + the gap still closing; unrest:n -> heads-weighted national mean. */
+/** unrest:s -> turmoil = the month's radical gains by source + radicals carried; unrest:n -> heads-weighted national mean. */
 function unrest(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
   needPol(w);
@@ -119,16 +120,25 @@ function unrest(env, args, id) {
     return { id, title: `Turmoil in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
       hint: 'National turmoil: the states weighted by their people.', links: [] };
   }
-  const s = idx(t, 'states', args[0]), bread = breadFlags(w, t, pin)[s], tp = targetParts(w, t, pin, s, bread);
-  const raw = tp.Wg + tp.J + tp.B + tp.A + tp.S;
-  const parts = [line('wages', 'Real wages below what people expect', 'coin', tp.Wg), line('jobless', 'Unemployment (above 5%, eased by relief)', 'worker', tp.J),
-    line('bread', 'Bread: grain dearer than 1.4 × its 5-year mean', 'grain', tp.B), line('angry', 'Unhappy interest groups here', 'ig', tp.A),
-    line('events', 'Events (bank failures, patronage, …)', 'scroll', tp.S), line('law', 'Laws (press, unions, hours)', 'scales', tp.T - raw)];
-  const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'gap', label: 'Gap still closing (a fifth a week, at month ends) or direct events', icon: 'timer' });
-  const extra = [info('target', 'Where turmoil is heading (target now)', 'unrest', tp.T, { unit: 'qty' }),
-    info('out', 'Output lost to turmoil', 'gear-short', UNREST.OUT * P.unrest[s], { unit: 'pct' })];
+  const s = idx(t, 'states', args[0]);
+  const gR = (k) => P.gainR?.[s * SRC_R.length + SRC_R.indexOf(k)] ?? 0, gL = (k) => P.gainL?.[s * SRC_L.length + SRC_L.indexOf(k)] ?? 0;
+  const parts = [line('sol_fall', 'Living standard fell', 'coin', gR('sol_fall')), line('below_expected', 'Living standard below what people expect', 'basket', gR('below_expected')),
+    line('hunger', 'Hunger (too few fed)', 'grain', gR('hunger')), line('fired', 'People who lost their jobs', 'worker', gR('fired')),
+    line('events', 'Events (petitions, bank failures, patronage, …)', 'scroll', gR('events')),
+    line('cooled', 'Radicals calmed (living standard rose, good news)', 'coin', gR('cooled')), line('diluted', 'Newcomers (growth dilutes)', 'worker', gR('diluted'))];
+  const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'carried', label: 'Radicals carried from earlier months', icon: 'timer' });
+  const lvl = turmoilLevel(P.unrest[s]);
+  const extra = [info('loyal', 'Loyalists in the state', 'ig', P.loyal?.[s] ?? 0, { unit: 'qty' }),
+    info('neutral', 'Neither radical nor loyal', 'ig', Math.max(0, 100 - P.unrest[s] - (P.loyal?.[s] ?? 0)), { unit: 'qty' }),
+    info('loy_gain', 'Loyalists won this month: living standard rose', 'coin', gL('sol_rise'), { unit: 'qty' }),
+    info('loy_event', 'Loyalists won this month: events', 'scroll', gL('events'), { unit: 'qty' }),
+    info('loy_turned', 'Loyalists turned neutral this month (radical push)', 'unrest', gL('turned'), { unit: 'qty' }),
+    info('fx_tax', 'Tax take (waste ' + Math.round(100 * (1 - (P.turmoilTax?.[s] ?? 1))) + '%)', 'tax', P.turmoilTax?.[s] ?? 1, { unit: 'pct' }),
+    info('fx_build', 'Construction speed', 'shovel-rail', P.buildMult?.[s] ?? 1, { unit: 'pct' }),
+    info('fx_pull', 'Pull on migrants', 'migration', P.pullMult?.[s] ?? 1, { unit: 'pct' })];
   return { id, title: `Turmoil in ${sname(t, s)}`, icon: 'unrest', unit: 'qty', value: P.unrest[s], sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s }, hint: 'Strikes come at 35 (25 with unhappy Trade Unions); revolution brews above 60.',
+    extraInfo: extra.length, spark: { field: 'unrest', axis: 'S', index: s },
+    hint: `Turmoil is the share of radicals (${['calm', 'from 25: taxes, building and migration suffer', 'from 50: worse; revolution brews', 'from 75: severe; the state may break away'][lvl]}). Strikes at 25 (15 with unhappy Trade Unions).`,
     links: [`jobless:${sid(t, s)}`, `fed:${sid(t, s)}`] };
 }
 

@@ -34,18 +34,14 @@ function walk(env, start, next) {
   return out;
 }
 
-// unrest of a state: the largest target term -> the entry behind it (jobless, fed / grain price, angriest group's mood)
+// turmoil of a state: the largest radical source -> the entry behind it (the jobless, the fed share, the latest event)
 registerWatch('unrest', (env, start) => {
   const t = env.sim.tables, w = env.sim.world;
   if (!t.states.index.has(start.args[0])) return null;
   const s = t.states.index.get(start.args[0]), n = w.states.nation[s], nId = t.nations.rows[n]?.id;
   return walk(env, start, (top) => {
-    if (top.key === 'jobless') return { ref: `explain:jobless:${start.args[0]}` };
-    if (top.key === 'bread') return t.goods.index.has('grain') ? { ref: `explain:price:${start.args[0]}:grain` } : null;
-    if (top.key === 'angry' && w.politics) {
-      let g = -1; for (let k = 0; k < NG; k++) if (w.politics.mood[n * NG + k] < 0 && (g < 0 || w.politics.approval[n * NG + k] < w.politics.approval[n * NG + g])) g = k;
-      return g >= 0 ? { ref: `explain:mood:${nId}:${G[g]}` } : null;
-    }
+    if (top.key === 'fired') return { ref: `explain:jobless:${start.args[0]}` };
+    if (top.key === 'hunger') return { ref: `explain:fed:${start.args[0]}` };
     if (top.key === 'events') {
       const rec = env.hist?.reasons({ kinds: ['politics', 'bank', 'law'], from: w.week - 26, limit: 1 })?.[0];
       return rec ? { rec, stop: 'event' } : null;

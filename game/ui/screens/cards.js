@@ -209,7 +209,7 @@ export function whereHtml(card, tables, stateIds = [], unrest = null) {
   const name = tables?.states?.rows?.[card.unit]?.name ?? id;
   // bible s.18 "what happened": the state's unrest now beside the rule that fired the card
   const u = unrest?.[card.unit];
-  const uTxt = Number.isFinite(u) ? ` · turmoil <b class="${u >= 35 ? 'neg' : u >= 20 ? 'warn' : ''}">${Math.round(u)}</b> now` : '';
+  const uTxt = Number.isFinite(u) ? ` · turmoil <b class="${u >= 25 ? 'neg' : u >= 12 ? 'warn' : ''}">${Math.round(u)}</b> now` : '';
   return `<p class="cd-trig">${icon('map', { size: 13 })}<span>In <button type="button" class="cd-where" data-state="${esc(id)}">${esc(name)}</button>${uTxt}</span></p>`;
 }
 

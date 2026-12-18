@@ -447,7 +447,7 @@ export function runProjects(ctx) {
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid);
       bookSite(world, p.nation, paid);
       ensureState(world).statePaid[p.nation] += paid;
-      p.weeks -= 1;
+      p.weeks -= world.politics?.buildMult?.[p.state] ?? 1;   // turmoil slows state works (politics.buildMult)
     } else p.weeks = 0;                                     // the state changed hands: the works stop
     if (p.weeks > 0) { keep.push(p); continue; }
     if (world.states.nation[p.state] !== p.nation) continue;

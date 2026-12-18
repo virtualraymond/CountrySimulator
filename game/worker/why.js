@@ -11,7 +11,7 @@
 import { LINE_LABEL } from './explain/budget.js';
 import { N_TAX_SLOTS, LINE_IDS, N_LINE } from '../core/fiscal/consts.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
-import { targetParts, breadFlags, nationUnrest } from '../core/politics/unrest.js';
+import { SRC_R, nationUnrest } from '../core/politics/unrest.js';
 import { stateN } from '../core/pop/state.js';
 import * as people from '../core/people.js';
 import { BANK, profitSurprise, normalCapital, lendBook } from '../core/finance/banks.js';
@@ -116,7 +116,7 @@ function walkFed(env, s, fed, out) {
 /**
  * walkUnrest(env, n, out) -> true when it walked. night 3: "The regime in … is in danger (unrest 47)" stopped at itself;
  * bible s.16 "Unrest in Jorosum ▲ 0.18 ← living standard ▼ 2.1 ← …". Walks national unrest → the state that adds most
- * (unrest × people) → its largest target term (core/politics/unrest.js targetParts, as explain unrest:<state> lists).
+ * (unrest × people) → its largest target term (politics.gainR: sol_fall, below_expected, hunger, fired, events, as explain unrest:<state> lists).
  */
 function walkUnrest(env, n, out, sFixed = -1) {
   const { sim } = env, w = sim.world, t = sim.tables, P = w.politics;
@@ -137,22 +137,23 @@ function walkUnrest(env, n, out, sFixed = -1) {
   if (best < 0) { out.stop = 'start'; return true; }
   const sId = t.states.rows[best].id;
   out.links.push({ week: w.week, icon: 'unrest', label: `turmoil in ${sId}`, value: P.unrest[best], unit: 'qty', ref: `explain:unrest:${sId}` });
-  const tp = targetParts(w, t, pin, best, breadFlags(w, t, pin)[best]);
-  const terms = [['Real wages below what people expect', 'coin', tp.Wg], ['Unemployment', 'worker', tp.J], ['Bread dear', 'grain', tp.B],
-    ['Unhappy interest groups', 'ig', tp.A], ['Events', 'scroll', tp.S]].filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
+  const gv = (k) => P.gainR?.[best * SRC_R.length + SRC_R.indexOf(k)] ?? 0;
+  const terms = [['Living standard fell', 'coin', gv('sol_fall')], ['Living standard below what people expect', 'basket', gv('below_expected')],
+    ['Hunger', 'grain', gv('hunger')], ['People who lost their jobs', 'worker', gv('fired')], ['Events', 'scroll', gv('events')]]
+    .filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
   const sum = terms.reduce((a, x) => a + x[2], 0);
   if (terms.length) {
     out.links.push({ week: w.week, icon: terms[0][1], label: terms[0][0], value: terms[0][2], unit: 'qty', ref: `explain:unrest:${sId}` });
     for (const x of terms.slice(1)) if (sum > 0 && x[2] / sum >= ALSO_SHARE) out.also.push({ week: w.week, icon: x[1], label: x[0], value: x[2], unit: 'qty', ref: `explain:unrest:${sId}` });
     out.stop = 'start';
     // the top term goes on to its own cause: the dearest staple's price, the jobless there (and the works programme), the law
-    if (terms[0][0] === 'Bread dear') {
+    if (terms[0][0] === 'Hunger') {
       const g = dearestStaple(env, best);
       if (g >= 0 && out.links.length < MAX_LINKS) walkPrice(env, best, g, out);
-    } else if (terms[0][0] === 'Unemployment' && out.links.length < MAX_LINKS) {
+    } else if (terms[0][0] === 'People who lost their jobs' && out.links.length < MAX_LINKS) {
       out.links.push({ week: w.week, icon: 'worker', label: `unemployed in ${sId}`, value: w.households?.jobless?.[best] ?? null, unit: 'heads', ref: `explain:jobless:${sId}` });
       setActs(out, () => [worksLever(env, best)]);
-    } else if (terms[0][0] === 'Real wages below what people expect') {
+    } else if (terms[0][0] === 'Living standard fell' || terms[0][0] === 'Living standard below what people expect') {
       setActs(out, () => [lawsLever(env, best, 'Open Laws (what people earn)')]);
     }
     return true;

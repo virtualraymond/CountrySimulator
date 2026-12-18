@@ -69,8 +69,8 @@ export function stepOfId(info, lg, id) {
 export function addMemory(P, n, g, value, weeks, week, code) {
   P.memory.push({ nation: n, group: g, value, until: week + weeks, code });
 }
-/** addUnrest(P, s, d): direct unrest change, clamped 0..100. */
-export function addUnrest(P, s, d) { P.unrest[s] = clamp(P.unrest[s] + d, 0, 100); }
+/** addUnrest(P, s, d): a one-off push of |d| / 100 of the state's people toward radical (d > 0) or loyal (core/politics/unrest.js). */
+export { addUnrest } from './unrest.js';
 /** openWindow(P, n, lg, week, weeks = 52). */
 export function openWindow(P, n, lg, week, weeks = LAW.WINDOW_WEEKS) {
   const i = n * NLG + lg;

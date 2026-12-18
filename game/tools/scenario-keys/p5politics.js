@@ -15,6 +15,7 @@ import { registerScenarioKeys } from './registry.js';
 import { G, NG } from '../../core/politics/consts.js';
 import { lawInfo, lawGroupOf, stepOfId, openWindow } from '../../core/politics/laws.js';
 import { odds } from '../../core/politics/campaigns.js';
+import { ensureTurmoil } from '../../core/politics/unrest.js';
 import { lendOpen } from '../../core/politics/diplomacy.js';
 import { tariffRate } from '../../core/trade/tariffs.js';
 import { POLITICS_CHECKS } from '../../core/politics/checks.js';
@@ -88,6 +89,10 @@ registerScenarioKeys('p5politics', {
         if (!fx[key]) continue;
         const arr = fixArr(P, key, nS);
         for (const [state, x] of Object.entries(fx[key])) arr[idx(tables, 'states', state, `fix.${key}`)] = x === null ? NaN : Number(x);
+        if (key === 'unrest') {     // turmoil is the radical share: pin every group of the state to it at once (the month ends keep it there)
+          ensureTurmoil(P, nS, nP);
+          for (let s = 0; s < nS; s++) if (!Number.isNaN(arr[s])) { for (let p = 0; p < nP; p++) { P.rad[s * nP + p] = Math.min(100, Math.max(0, arr[s])) / 100; P.loy[s * nP + p] = 0; } P.unrest[s] = Math.min(100, Math.max(0, arr[s])); P.loyal[s] = 0; }
+        }
       }
       for (const key of ['heads', 'income', 'lsr']) {
         if (!fx[key]) continue;
