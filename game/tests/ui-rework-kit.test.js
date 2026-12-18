@@ -18,9 +18,9 @@ test('registry: every main screen is declared side or full; side panels name onl
     assert.ok(d.panel === 'side' || d.panel === 'full', `${d.id}: panel`);
     assert.equal(panelKind(d), d.panel);
   }
-  assert.deepEqual(SCREENS.filter((s) => s.panel === 'side').map((s) => s.id), ['state', 'building', 'planner', 'works', 'good']);
+  assert.deepEqual(SCREENS.filter((s) => s.panel === 'side').map((s) => s.id), ['state', 'building', 'planner', 'works', 'good', 'market', 'trade', 'freight', 'overseas', 'money', 'workforce', 'population', 'diplomacy', 'paths', 'why', 'log', 'gazette']);
   assert.deepEqual(mapModeOf(screenById('good'), { good: 'grain' }), { overlay: 'prices', good: 'grain', ref: 'capital' });
-  assert.equal(panelKind(screenById('market')), 'full');
+  assert.equal(panelKind(screenById('market')), 'side');
   assert.deepEqual(mapModeOf(screenById('state'), { state: 'x' }), { overlay: 'political' });
   assert.deepEqual(mapModeOf(screenById('state'), { tab: 'markets', good: 'grain' }), { overlay: 'prices', good: 'grain' });
   assert.equal(mapModeOf(screenById('market'), {}), null);

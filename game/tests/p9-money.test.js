@@ -40,8 +40,8 @@ test('static mirrors match the core (phase ids, crisis cards, gates, thresholds)
   assert.equal(invest.DEMAND_GROWTH, INVEST.DEMAND_GROWTH);
   assert.deepEqual([...debt.DEBT_MARKS], [BOND.CEILING, BOND.CRISIS]);
   assert.equal(debt.SERVICE.NEG, BOND.DEFAULT_SERVICE);
-  assert.equal(TABS.length, 6);
-  assert.deepEqual(TABS.map((t) => t.id), ['budget', 'debt', 'central', 'banks', 'currency', 'invest']);
+  assert.equal(TABS.length, 5);   // V3 Budget panel: Budget, Debt, Credit (central bank + banks), Currency, Investment
+  assert.deepEqual(TABS.map((t) => t.id), ['budget', 'debt', 'credit', 'currency', 'invest']);
   for (const t of TABS) assert.ok(t.name && t.icon && typeof t.html === 'function', t.id);
 });
 
@@ -169,7 +169,27 @@ test('live test5 (5 weeks): every tab renders from the real snapshot and month b
     assert.ok(!BAD.test(text(html)), `${t.id}: ${text(html).match(BAD)?.[0]}`);
     assert.ok(ms < 20, `${t.id} render ${ms.toFixed(2)} ms`);
   }
-  const b = text(pageHtml(m, 'banks'));
+  const b = text(pageHtml(m, 'banks'));   // the old 'banks' and 'central' ids open the merged Credit tab
   assert.ok(/Weak|Sound|Stretched/.test(b), 'health word from the month block');
   assert.ok(pageHtml(m, 'central').includes('data-tech="T-29"'), 'test5 has no central bank law: rate locked');
+});
+
+test('Budget panel: every tax and spending order still renders as a button, in the Revenue and Expenses sections', () => {
+  const nT = 6, nL = budget.LINES.length;
+  const f = (a) => Float64Array.from(a);
+  const m = model({ taxOn: Uint8Array.from([1, 1, 1, 1, 1]), taxOpen: Uint8Array.from([1, 1, 1, 1, 1]), taxQ: Uint8Array.from([0, 0, 0, 0, 0]),
+    taxRate: f([0.5, 0.1, 0, 0.05, 0]), taxWeek: f([10, 5, 0, 2, 0, 1, ...new Array(6).fill(0)]),
+    spendLevel: f([1, 1, 1, 1, 1, 1, 1, 1, ...new Array(nL - 8).fill(0), ...new Array(nL).fill(0)]), spendWeek: f([...new Array(nL).fill(1), ...new Array(nL).fill(0)]),
+    treasury: f([500, 400]), works: Uint8Array.from([0, 0]) });
+  const h = budget.html(m);
+  assert.ok(h.includes('data-sec="Revenue"') && h.includes('data-sec="Expenses"'), 'foldable Revenue and Expenses sections');
+  for (const k of ['head', 'land', 'profit']) {
+    assert.ok(new RegExp(`data-cmd="set_tax"[^>]*&quot;tax&quot;:&quot;${k}&quot;,&quot;rate&quot;`).test(h), `${k}: rate stepper sends set_tax`);
+    assert.ok(h.includes(`&quot;tax&quot;:&quot;${k}&quot;,&quot;on&quot;:false`), `${k}: switch off`);
+  }
+  for (const k of ['admin', 'education', 'health', 'police', 'infra', 'relief']) {
+    assert.ok(h.includes(`&quot;line&quot;:&quot;${k}&quot;,&quot;level&quot;:1.1`) || h.includes(`&quot;line&quot;:&quot;${k}&quot;,&quot;level&quot;:0.9`), `${k}: level stepper sends set_spending`);
+  }
+  assert.ok(h.includes('data-cmd="set_works"'), 'works programme switch');
+  assert.ok(pageHtml(m, 'budget').includes('mp-head'), 'head plate');
 });

@@ -102,7 +102,7 @@ test('overseas: region mood is boom at 1.5x the normal purse, bust at half, else
 test('diplomacy: sway line shows both directions and marks the orbit side', async () => {
   const { swayHtml } = await import('../ui/screens/diplomacy.js');
   const h = swayHtml({ over: { b: 12 }, under: { b: 71 }, orbit: 60 }, 'b');
-  assert.match(h, /yours over them <span class="num">12/); assert.match(h, /theirs over you <span class="num tn tn-warn">71<\/span>  \(in Power Bloc\)/);
+  assert.match(h, /yours over them <span class="num">12/); assert.match(h, /theirs over you <span class="num tn tn-warn">[^]*?71<\/span>/); assert.match(h, /Power Bloc/);   // the orbit side is crown-marked; the line is in the hover
   assert.equal(swayHtml({ over: {}, under: {} }, 'b'), '');
 });
 

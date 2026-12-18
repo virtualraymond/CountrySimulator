@@ -1,5 +1,5 @@
-// Freight screen (17 Dec 2026, Raymond: "a freight screen" for where freight turns goods away). A wide panel beside the
-// map, which shows the Freight bottlenecks mode while it is open. Data: the worker's `overlay bottlenecks` reply
+// Freight screen (17 Dec 2026, Raymond: "a freight screen" for where freight turns goods away). A side panel beside the
+// map (V3 nation-panel shape: head plate, tabs Bottlenecks / Routes / Debug, rows that unfold), which shows the Freight bottlenecks mode while it is open. Data: the worker's `overlay bottlenecks` reply
 // (worker/overlays.js: per state and cause the goods turned away a week, the levels to build, levels already coming, room
 // left under the level limit, idle levels) and its legs over capacity. Every row of the player's own states has Build N
 // and +1 buttons (ui/kit/directbuild.js data-build-direct: the order goes straight into the construction queue).
@@ -12,6 +12,7 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { num } from '../kit/fmt.js';
 import { stateLink } from '../kit/pricetip.js';
+import { vpState, vpTile, vpHead, vpTabs, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
 
 export const id = 'freight';
 
@@ -71,88 +72,87 @@ export function eventsHtml(off, pending = null) {
     + `<input type="checkbox" data-events-off${want ? ' checked' : ''}></label> <span class="fr-dbg-s">${esc(state)}</span></div>`;
 }
 
-/** freightHtml(model, tables) -> the screen body. */
-export function freightHtml(m, tables) {
+const TABS = [{ id: 'bottlenecks', label: 'Bottlenecks' }, { id: 'routes', label: 'Routes' }, { id: 'debug', label: 'Debug' }];
+let ST = vpState('bottlenecks');
+const ORDER = ['port', 'haulage', 'railfreight', 'shipping'];
+
+/** plateHtml(m) -> the head plate: goods turned away a week (the one big figure), then the causes as tiles. */
+function plateHtml(m) {
   const cause = (k) => CAUSE[k] ?? { icon: 'info', word: k, help: '' };
-  const chips = ['port', 'haulage', 'railfreight', 'shipping'].filter((k) => m.totals[k] >= 0.5)
-    .map((k) => `<span class="fr-chip" title="${esc(cause(k).help)}">${icon(cause(k).icon, { size: 14 })}${esc(cause(k).word)} <b class="num">${esc(num(m.totals[k], 0))}</b></span>`).join('');
-  const head = `<div class="fr-h"><h2>${icon('wagon', { size: 22 })}Freight</h2>`
-    + `<p class="fr-sum">${m.totals.all >= 0.5
-      ? `Your states turn away <b class="num">${esc(num(m.totals.all, 0))}</b> goods a week for lack of freight (recent average). ${chips}`
-      : `${icon('check')}None of your states turns goods away for lack of freight.`}</p></div>`;
-  if (!m.rows.length) return `${head}${legsHtml(m, tables)}`;
-  const body = m.rows.map((n) => {
-    const c = cause(n.kind);
-    const short = n.kind !== 'port' && n.short >= 0.5 ? `<small class="fr-dim">${esc(num(n.short, 0))} freight a week short</small>` : '';
-    const room = n.room == null ? '<span class="fr-dim">no limit</span>' : `${esc(num(n.room, 0))}`;
-    const note = [n.blocked > 0 && n.levels > 0 ? `room for ${n.levels} only; ${n.blocked} more needed` : '', n.idle > 0 ? `${n.idle} idle ${lvl(n.idle)}: staff first` : ''].filter(Boolean).join(' · ');
-    return `<tr><td>${stateLink(n.state, n.name)}</td>`
-      + `<td title="${esc(c.help)}">${icon(c.icon, { size: 14 })}${esc(c.word)}</td>`
-      + `<td class="num"><b>${esc(num(n.goods, 0))}</b></td>`
-      + `<td>${icon('crane', { size: 13 })}<b>${n.levels > 0 ? `+${esc(String(n.levels))}` : '—'}</b> ${esc(n.buildName)}${short ? `<br>${short}` : ''}${note ? `<br><small class="fr-warn">${esc(note)}</small>` : ''}</td>`
-      + `<td class="num">${n.coming > 0 ? esc(String(n.coming)) : '<span class="fr-dim">—</span>'}</td>`
-      + `<td class="num">${room}</td>`
-      + `<td class="fr-act">${buildCell(n)}</td></tr>`;
-  }).join('');
-  const table = `<table class="fr-t"><thead><tr><th>State</th><th>Cause</th><th class="num" title="goods turned away a week, recent average">Goods turned away a wk</th>`
-    + `<th>To build</th><th class="num" title="levels of this type already being built or queued in the state">Coming</th><th class="num" title="levels this type may still add in the state (level limit)">Room</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
-  return `${head}${table}${legsHtml(m, tables)}`
-    + `<p class="fr-foot">${icon('info', { size: 13 })}A Build order goes straight into the construction queue; next week it shows under Coming and the row stops asking for it.`
-    + `${m.other >= 0.5 ? ` Other nations' states turn away ${esc(num(m.other, 0))} more goods a week (you cannot build there).` : ''}</p>`;
+  const tiles = ORDER.filter((k) => m.totals[k] >= 0.5).slice(0, 4)
+    .map((k) => vpTile(cause(k).icon, esc(num(m.totals[k], 0)), esc(cause(k).word), cause(k).help));
+  const other = m.other >= 0.5 ? ` Other nations' states turn away ${num(m.other, 0)} more goods a week (you cannot build there).` : '';
+  return vpHead({ ic: m.totals.all >= 0.5 ? 'wagon' : 'check', big: esc(num(m.totals.all, 0)), label: m.totals.all >= 0.5 ? 'goods turned away a week' : 'nothing turned away for lack of freight',
+    tip: `Goods your states turn away for lack of freight, recent weekly average. A Build order goes straight into the construction queue; next week it shows under Coming.${other}` }, tiles);
 }
 
-function legsHtml(m, tables) {
-  if (!m.legs.length) return '';
+function bottlenecksHtml(m, tables, st) {
+  const cause = (k) => CAUSE[k] ?? { icon: 'info', word: k, help: '' };
+  if (!m.rows.length) return vpEmpty(`${icon('check')}None of your states turns goods away for lack of freight.`);
+  const rows = m.rows.map((n) => ({ n, id: `${n.state}:${n.kind}` }));
+  const body = vpSorted(rows, 'freight', st, { name: (x) => x.n.name, goods: (x) => x.n.goods, cause: (x) => ORDER.indexOf(x.n.kind), build: (x) => x.n.levels }).map(({ n, id }) => {
+    const c = cause(n.kind);
+    const room = n.room == null ? 'no limit' : esc(num(n.room, 0));
+    const note = [n.blocked > 0 && n.levels > 0 ? `room for ${n.levels} only; ${n.blocked} more needed` : '', n.idle > 0 ? `${n.idle} idle ${lvl(n.idle)}: staff first` : ''].filter(Boolean).join(' · ');
+    return vpRow(st, { id, name: stateLink(n.state, n.name), tip: `${n.name}: ${c.word}`,
+      cols: [`<b>${esc(num(n.goods, 0))}</b>`, `<span title="${esc(`${c.word}. ${c.help}`)}">${icon(c.icon, { size: 14 })}</span>`, n.levels > 0 ? `${icon('crane', { size: 12 })}<b>+${esc(String(n.levels))}</b>` : '<span class="fr-dim">—</span>'],
+      more: `<div class="vp-kv" title="${esc(c.help)}">${icon(c.icon, { size: 14 })}<span class="k">Cause</span>${esc(c.word)}</div>`
+        + (n.kind !== 'port' && n.short >= 0.5 ? `<div class="vp-kv"><span class="k">Short by</span>${esc(num(n.short, 0))} freight a week</div>` : '')
+        + `<div class="vp-kv"><span class="k">To build</span>${icon('crane', { size: 13 })}${n.levels > 0 ? `+${esc(String(n.levels))}` : '—'} ${esc(n.buildName)}</div>`
+        + `<div class="vp-kv" title="levels of this type already being built or queued in the state"><span class="k">Coming</span>${n.coming > 0 ? esc(String(n.coming)) : '—'}</div>`
+        + `<div class="vp-kv" title="levels this type may still add in the state (level limit)"><span class="k">Room</span>${room}</div>`
+        + (note ? `<div class="fr-warn">${icon('warning', { size: 13 })}${esc(note)}</div>` : '')
+        + `<div class="vp-acts fr-act">${buildCell(n)}</div>` });
+  }).join('');
+  return vpStrip('freight', [{ key: 'name', label: 'State', num: false }, { key: 'goods', label: 'Turned away', tip: 'Goods turned away a week, recent average' }, { key: 'cause', label: 'Cause', num: false }, { key: 'build', label: 'Build', tip: 'Levels to build' }], st) + body;
+}
+
+function legsHtml(m, tables, st) {
+  if (!m.legs.length) return vpEmpty(`${icon('check')}No route is over capacity.`);
   const nm = (s) => tables?.states?.rows?.[s]?.name ?? String(s);
   const sid = (s) => tables?.states?.rows?.[s]?.id ?? String(s);
-  const rows = m.legs.slice(0, 10).map((l) => `<li>${icon('rail', { size: 14 })}${stateLink(sid(l.from), nm(l.from))} – ${stateLink(sid(l.to), nm(l.to))}: `
-    + `${esc((l.modes ?? []).join(', '))} full, <b class="num">${esc(num(l.used, 0))}</b> a week sent by road instead`
-    + ` <button type="button" class="fr-b" data-build-direct="${esc(JSON.stringify({ type: 'railway', state: sid(l.from) }))}" title="Queue one railway track level from ${esc(nm(l.from))}">${icon('crane', { size: 13 })}${(l.modes ?? []).includes('rail') ? 'More track' : 'Build railway'}</button></li>`).join('');
-  return `<h3 class="fr-sub">${icon('rail')}Routes over capacity (the rest goes by road, at a higher cost)</h3><ul class="fr-legs">${rows}</ul>`;
+  const rows = m.legs.slice(0, 10).map((l, i) => ({ l, i, id: `leg:${l.from}:${l.to}` }));
+  const body = vpSorted(rows, 'legs', st, { name: (x) => `${nm(x.l.from)} ${nm(x.l.to)}`, used: (x) => x.l.used }).map(({ l, id }) => vpRow(st, { id,
+    ic: 'rail', name: `${stateLink(sid(l.from), nm(l.from))} – ${stateLink(sid(l.to), nm(l.to))}`, tip: 'A route over capacity: the rest goes by road, at a higher cost',
+    cols: [`<b>${esc(num(l.used, 0))}</b>`],
+    more: `<div class="vp-kv">${esc((l.modes ?? []).join(', '))} full, ${esc(num(l.used, 0))} a week sent by road instead</div>`
+      + `<div class="vp-acts"><button type="button" class="fr-b" data-build-direct="${esc(JSON.stringify({ type: 'railway', state: sid(l.from) }))}" title="Queue one railway track level from ${esc(nm(l.from))}">${icon('crane', { size: 13 })}${(l.modes ?? []).includes('rail') ? 'More track' : 'Build railway'}</button></div>` })).join('');
+  return vpStrip('legs', [{ key: 'name', label: 'Route', num: false }, { key: 'used', label: 'By road', tip: 'Goods a week sent by road instead' }], st) + body;
+}
+
+/** freightHtml(m, tables, st, debug) -> the screen body: head plate, tabs, then the open tab. st = fold / unfold / sort state (vpState). */
+export function freightHtml(m, tables, st = ST, debug = '') {
+  const body = st.tab === 'routes' ? legsHtml(m, tables, st) : st.tab === 'debug' ? `<div class="fr-dbgs">${debug}</div>` : bottlenecksHtml(m, tables, st);
+  return `${plateHtml(m)}${vpTabs(TABS, st.tab)}${body}`;
 }
 
 const CSS = `
-.fr { display: flex; flex-direction: column; gap: 8px; }
-.fr-h h2 { margin: 0; font-size: 22px; font-family: Georgia, serif; display: flex; gap: 8px; align-items: center; }
-.fr-sum { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.fr-chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 1px 8px; font-size: 12.5px; }
-.fr-t { width: 100%; border-collapse: collapse; font-size: 13px; }
-.fr-t th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px 6px; font-size: 12px; }
-.fr-t td { border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); padding: 4px 6px; vertical-align: top; }
-.fr-t .num { text-align: right; }
-.fr-act { white-space: nowrap; }
-.fr-b { display: inline-flex; gap: 4px; align-items: center; font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--gold); border-radius: 5px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: inherit; cursor: pointer; margin-left: 4px; }
-.fr-b:hover { background: color-mix(in srgb, var(--gold) 35%, transparent); }
-.fr-b.built { outline: 2px solid var(--pos); }
-.fr-dim { color: var(--dim, #8a8a8a); }
-.fr-warn { color: var(--warn); }
-.fr-ok { color: var(--pos); }
-.fr-sub { margin: 8px 0 2px; font-size: 15px; display: flex; gap: 6px; align-items: center; font-family: Georgia, serif; }
-.fr-legs { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
-.fr-dbgs { display: flex; flex-wrap: wrap; gap: 8px; }
-.fr-dbg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px dashed var(--warn); border-radius: 5px; padding: 3px 8px; }
-.fr-dbg label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
-.fr-dbg.on { background: color-mix(in srgb, var(--warn) 18%, transparent); }
-.fr-dbg-s { color: var(--dim, #8a8a8a); }
-.fr-foot { font-size: 12px; color: var(--dim, #8a8a8a); margin: 6px 0 0; }
+.fr { display: flex; flex-direction: column; gap: 4px; } .fr h2 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
+.fr-b { display: inline-flex; gap: 4px; align-items: center; font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--gold); border-radius: 5px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: inherit; cursor: pointer; }
+.fr-b:hover { background: color-mix(in srgb, var(--gold) 35%, transparent); } .fr-b.built { outline: 2px solid var(--pos); }
+.fr-dim { color: var(--dim, #8a8a8a); } .fr-warn { color: var(--warn); display: flex; gap: 4px; align-items: center; } .fr-ok { color: var(--pos); }
+.fr-dbgs { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.fr-dbg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px dashed var(--warn); border-radius: 5px; padding: 3px 8px; flex-wrap: wrap; }
+.fr-dbg label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; } .fr-dbg.on { background: color-mix(in srgb, var(--warn) 18%, transparent); } .fr-dbg-s { color: var(--dim, #8a8a8a); }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-freight')) return;
   const s = document.createElement('style'); s.id = 'css-freight'; s.textContent = CSS; document.head.append(s);
+  vpCss('css-vp-freight');
 }
 
-let el = null, C = null, reply = null, lastWeek = null, loading = false, pendingFree = null, pendingOff = null;
+let el = null, C = null, reply = null, lastWeek = null, loading = false, pendingFree = null, pendingOff = null, unbind = null;
 
 function render() {
   if (!el || !C) return;
-  if (!reply) { el.innerHTML = `<section class="fr" data-screen="freight"><p>${icon('timer')}Measuring freight…</p></section>`; return; }
-  if (reply.error) { el.innerHTML = `<section class="fr" data-screen="freight"><p>${icon('warning')}${esc(reply.error)}</p></section>`; return; }
+  if (!reply) { el.innerHTML = `<section class="fr" data-screen="freight"><p class="vp-empty">${icon('timer')}Measuring freight…</p></section>`; return; }
+  if (reply.error) { el.innerHTML = `<section class="fr" data-screen="freight"><p class="vp-empty">${icon('warning')}${esc(reply.error)}</p></section>`; return; }
   const m = freightModel(reply, C.me, C.store.static?.stateNation ?? []);
   const on = reply.freeFreight === true;
   if (pendingFree === on) pendingFree = null;
   const off = reply.eventsOff ?? null;
   if (pendingOff === off) pendingOff = null;
-  el.innerHTML = `<section class="fr" data-screen="freight"><div class="fr-dbgs">${debugHtml(on, pendingFree)}${eventsHtml(off, pendingOff)}</div>${freightHtml(m, C.tables)}</section>`;
+  el.innerHTML = `<section class="fr" data-screen="freight"><h2>${icon('wagon', { size: 20 })}Freight</h2>${freightHtml(m, C.tables, ST, `${debugHtml(on, pendingFree)}${eventsHtml(off, pendingOff)}`)}</section>`;
 }
 
 async function load() {
@@ -166,6 +166,8 @@ export function mount(target, ctx) {
   injectCss();
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
+  ST = vpState('bottlenecks');
+  unbind = vpBind(el, ST, render);
   el.addEventListener('change', (e) => {
     const ev = e.target.closest?.('[data-events-off]');
     if (ev && C) {
@@ -191,4 +193,4 @@ export function update(snap) {
   load();
 }
 
-export function unmount() { el?.remove(); el = null; C = null; reply = null; pendingFree = null; }
+export function unmount() { unbind?.(); unbind = null; el?.remove(); el = null; C = null; reply = null; pendingFree = null; }

@@ -38,10 +38,10 @@ test('trend shows only from 3 points; the tab badge equals the header N (every s
   assert.doesNotMatch(listOf(pop.famineTabHtml(small, model)), /▲|▼/);
   const html = pop.populationScreenHtml(model, { tab: 'famine', triage: small });
   assert.equal(tabN(html), 2);   // both listed states count (layout check 17 Dec: "0 in famine" beside a 74%-fed state read as a bug)
-  assert.match(html, /<b class="num">2<\/b>/); assert.match(html, /1 of them in famine/);
+  assert.match(html, />2<\/b><span>Hungry states/); assert.match(html, /1 of them in famine/);
   const all = pop.populationScreenHtml(model, { tab: 'famine', triage });
-  assert.equal(tabN(all), triage.length); assert.match(all, new RegExp(`<b class="num">${triage.length}</b>`));
-  assert.match(all, /Hungry<\/span><b class="num">[^<]* people/); assert.match(all, /title="[^"]*unit of Grain per week|title="[^"]*units of Grain per week/);
+  assert.equal(tabN(all), triage.length); assert.match(all, new RegExp(`>${triage.length}</b><span>Hungry states`));
+  assert.match(all, /[\d.,k]+ people<\/b><span>Hungry<\/span>/); assert.match(all, /title="[^"]*unit of Grain per week|title="[^"]*units of Grain per week/);
 });
 
 test('detail of the default state: cause, breakdown, notes, one card per lever, Recommended on the first', () => {
@@ -101,14 +101,16 @@ test('empty state: No famine plus the three lowest fed with their watch weeks', 
   assert.match(html, /famine watch 3 of 12 weeks/);
 });
 
-test('Overview: the relief row points to the Famine tab and has no nation-wide ban; the banner opens the tab', () => {
+test('Every old Population action still renders: relief, quarantine, build, workers, Laws, Famine tab', () => {
   const m = { ...model, rows: [mrow('s_a', 'Aldia', 0.4, 8, true)] };
-  const html = pop.populationHtml(m);
-  assert.doesNotMatch(html, /pp-ban|Ban grain exports/i);
-  assert.match(html, /1 state in famine: see causes and relief/);
-  assert.match(html, /Open the Famine tab/);
-  assert.match(html, /Quarantine the ports/); assert.match(html, /Open Laws/); assert.match(html, /Build tenements/i);
-  assert.match(pop.populationHtml({ ...model, rows: [mrow('s_a', 'Aldia', 0.99)] }), /No state in famine/);
+  const ov = pop.populationHtml(m);
+  assert.doesNotMatch(ov, /pp-ban|Ban grain exports/i);
+  assert.match(ov, /Laws: housing and migration/); assert.match(ov, /data-open="laws"/);
+  const st = pop.statesHtml(m, new Set(['s_a']));
+  assert.match(st, /Quarantine the ports/); assert.match(st, /Lift the quarantine/); assert.match(st, /Build tenements/i); assert.match(st, /Build sanitation works/i); assert.match(st, /Build hospital/i);
+  assert.match(st, /See workers/); assert.match(st, /Guarantee grain supply/); assert.match(st, /data-pp-tab="famine"/);
+  assert.doesNotMatch(pop.statesHtml(m), /Quarantine the ports/, 'folded rows show only the figures');
+  assert.match(pop.headHtml(m, 1), /fed, 1 in famine/);
 });
 
 test('args.tab = famine opens the Famine tab; the screen shows its tab bar', () => {

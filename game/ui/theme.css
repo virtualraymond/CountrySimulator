@@ -490,6 +490,7 @@ table.kt .empty-row { color: var(--dim); }
 #panel #screen { font-size: 13px; line-height: 1.35; }   /* density: 13-px body text; tables 28-px rows (table.kt below) */
 /* the lens bar, its sub-bar and the legend keep clear of a side panel */
 #app:has(#panel[data-kind="side"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="side"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + 440px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 440px - 500px); }
+#app:has(#panel[data-kind="side"]:not([hidden])) #world .mp-sub { flex-wrap: nowrap; overflow-x: auto; }   /* beside a side panel the picker is one scrolling strip under the legend (it wrapped into a block over it) */
 #app:has(#panel[data-kind="side"]:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 440px - 40px); }
 #app:has(#panel[data-kind="wide"]:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - min(900px, calc(var(--uiw) - var(--nav-w) - 280px)) - 40px); }
 #app:has(#panel[data-kind="wide"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="wide"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + min(900px, calc(var(--uiw) - var(--nav-w) - 280px)) + 12px); max-width: calc(var(--uiw) - var(--nav-w) - min(900px, calc(var(--uiw) - var(--nav-w) - 280px)) - 24px); }

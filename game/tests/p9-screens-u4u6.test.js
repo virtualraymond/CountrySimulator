@@ -95,7 +95,7 @@ test('T5: constants match the core (being-built mark, tariff steps, override wee
   assert.deepEqual(trade.EXC.map((x) => x.kind).sort(), Object.values(EXCEPTION).sort());
 });
 
-test('T5: market rows by category then services; no price column (markets-trade.md); filters', () => {
+test('T5: market rows by category then services; V3 panel columns (good, rank, price, balance, sell / buy); filters', () => {
   const m = market.marketModel(store, tables, store.me);
   const capId = store.static.ids.states[store.static.capital[store.me]];
   assert.equal(m.capId, capId);
@@ -108,7 +108,13 @@ test('T5: market rows by category then services; no price column (markets-trade.
     clean(`market ${f.id}`, html);
   }
   const html = market.marketHtml(m, 'all');
-  assert.ok(!/class="pc px-/.test(html) && !html.includes('data-explain="price:') && !/c-price/.test(html), 'the national Market table shows no prices (design/markets-trade.md)');
+  assert.ok(/c-price/.test(html) && /class="pc px-/.test(html), 'V3 panel: the price chip (£, % from base, bar) is a column of the goods row');
+  // a goods row has at most four number columns, and every old action still renders in its unfolded part
+  const firstRow = html.slice(html.indexOf('class="pn-row mk-row'), html.indexOf('<div class="pn-det">'));
+  assert.ok((firstRow.match(/class="c-[a-z]+ n"/g) ?? []).length <= 4, 'at most four number columns in a goods row');
+  const short = { ...m.categories[0].rows[0], gid: 'glass', name: 'Glass', supply: 0, demand: 3, stock: 0, makers: [{ type: 'glassworks', name: 'Glassworks', sites: 0 }], service: false };
+  const sh = market.marketHtml({ ...m, categories: [{ cat: 'staple', rows: [short] }], services: [] }, 'all');
+  assert.match(sh, /pn-det[\s\S]*data-open="planner"[\s\S]*Build/); assert.match(sh, /data-open="trade"[^>]*overrides/); assert.match(sh, /Routes/);
   // filters keep exactly the flagged rows
   const all = m.categories.flatMap((c) => c.rows);
   assert.deepEqual(all.filter((r) => market.keep(r, 'import')).map((r) => r.gid), all.filter((r) => r.imports > 0).map((r) => r.gid));
@@ -239,7 +245,7 @@ test('T6: routes: 20 largest by flow × landed (worker Flows order); row text fr
   const map = trade.routeReasonMap(recs);
   const html = trade.routesHtml(store, tables, flows, map);
   clean('routes', html);
-  const rows = (html.match(/<tr data-key=/g) ?? []).length;
+  const rows = (html.match(/class="pn-row tr-rt/g) ?? []).length;
   assert.equal(rows, Math.min(20, flows.arrows.length));
   for (let i = 1; i < flows.arrows.length; i++) assert.ok(flows.arrows[i - 1].value >= flows.arrows[i].value, 'worker order: value descending');
   // the map keeps the latest record per route
@@ -261,6 +267,8 @@ test('T6: tariff panel, by-good, overrides render clean; tariff level read from 
   assert.match(tp, /data-level="0" class="on"/);
   clean('by good', trade.byGoodHtml(trade.byGoodModel(store, tables, store.me), 'grain'));
   clean('overrides', trade.overridesHtml(store, tables, store.me));
+  assert.match(trade.byGoodHtml(trade.byGoodModel(store, tables, store.me), null), /data-tariff="[a-z_]+"[\s\S]*Routes[\s\S]*Orders/, 'tariff exception, routes and trade-order buttons sit in the unfolded By-good row');
+  assert.match(trade.overridesHtml(store, tables, store.me), /data-act="override"/, 'the new trade order form keeps its Place order button');
   assert.deepEqual(trade.overrideArgs({ kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: '26' }), { kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: 26 });
   assert.ok(trade.overrideArgs({ kind: 'guarantee', state: '', good: 'grain', weeks: 26 }).error);
   assert.ok(trade.overrideArgs({ kind: 'export_ban', weeks: 27 }).error);
@@ -294,12 +302,12 @@ test('step 6: qtyText formats quantities (0.6, 4.0, 340, 3,420, 12k, 1.4M)', () 
   assert.equal(qtyText(3420), '3,420'); assert.equal(qtyText(12400), '12.4k'); assert.equal(qtyText(1.4e6), '1.4M'); assert.equal(qtyText(0), '0'); assert.equal(qtyText(NaN), '—');
 });
 
-test('step 6: market table has the Rank column and no Price column, sorts by it, and no sub-rows; GDP treemap and Food tab render clean', () => {
+test('step 6: market table has the Rank and Price columns, sorts by them, and no sub-rows; GDP treemap and Food tab render clean', () => {
   const m = market.marketModel(store, tables, store.me);
   const html = market.marketHtml(m, 'all');
-  assert.match(html, /c-rank/); assert.doesNotMatch(html, /c-price/);
+  assert.match(html, /c-rank/); assert.match(html, /c-price/);
   assert.doesNotMatch(html, /c-where|Short \/ glut/); assert.doesNotMatch(market.summaryHtml(m, market.marketSummary(m, store, store.me)), /Shortages|Gluts/);
-  assert.match(market.summaryHtml(m, { sold: 300, offered: 590, goodsWanted: 700 }), /Balance<\/small><b>[^<]*110/, 'summary balance is sell orders minus buy orders, not output minus buy orders');
+  assert.match(market.summaryHtml(m, { sold: 300, offered: 590, goodsWanted: 700 }), /<b>[^<]*110[^<]*<\/b><span>Balance/, 'summary balance is sell orders minus buy orders, not output minus buy orders');
   assert.match(market.balHtml({ supply: 60, demand: 49 }), /\+11<small>\+18%/); assert.match(market.balHtml({ supply: 0, demand: 3 }), /100%/); assert.match(market.balHtml({ supply: 700, demand: 5 }), /\+99%/);
   assert.ok(market.MK_SORT.bal({ supply: 1, demand: 3, supplyV: 10, wantedV: 90 }) < market.MK_SORT.bal({ supply: 0, demand: 30, supplyV: 0, wantedV: 30 }), 'balance sorts by value, not units');
   assert.match(market.actHtml({ gid: 'glass', name: 'Glass', supply: 0, demand: 3, makers: [{ type: 'glassworks', name: 'Glassworks', sites: 0 }] }), /data-open="planner"[\s\S]*data-open="trade"/); assert.equal(market.actHtml({ supply: 5, demand: 3 }), ''); assert.doesNotMatch(market.actHtml({ gid: 'bicycles', name: 'Bicycles', supply: 0, demand: 3, makers: [{ type: 'motorworks', name: 'Motor works', sites: 0, open: false }] }), /planner/); assert.equal(market.actHtml({ service: true, supply: 0, demand: 3 }), '');
@@ -355,7 +363,7 @@ test('step 7: good page renders every tab clean, with price chip, Build button, 
 });
 
 test('step 8: trade Overview: treemap items are positive £ a week, partners come from border-crossing routes, renders clean and leads the tabs', async () => {
-  assert.equal(trade.TABS[0].id, 'overview');
+  assert.equal(trade.TABS[0].id, 'trade');
   const flows = await detail('overlay', 'flows', {});
   const m = trade.overviewModel(store, tables, store.me, flows);
   for (const k of ['exports', 'imports', 'surplus', 'deficit', 'expPartners', 'impPartners']) assert.ok(m[k].every((i) => i.value > 0 && i.label), k);

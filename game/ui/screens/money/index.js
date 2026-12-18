@@ -1,5 +1,6 @@
-// Money screen (P9 U7; specs/P9-screens.md s.8 T8-T13 and "Money details" M1-M4). Six tabs: Budget, Debt,
-// Credit and central bank, Banks, Currency, Investment. Reads worker snapshots (N arrays), the month block
+// Money screen (P9 U7; specs/P9-screens.md s.8 T8-T13 and "Money details" M1-M4), shown as Victoria 3's Budget panel
+// (440 px side panel): a head plate (weekly balance + three tiles), five tabs (Budget, Debt, Credit = central bank + banks,
+// Currency, Investment), foldable sections, rows that unfold on a click. Reads worker snapshots (N arrays), the month block
 // (bonds, banks, sites, invest.held) and detail replies (series, reasons, explain, preview) only (R1, R2).
 // Every phase field is read through m.v() so an absent field shows "— not yet" (R8).
 //
@@ -23,12 +24,28 @@ import * as central from './central.js';
 import * as banks from './banks.js';
 import * as currency from './currency.js';
 import * as invest from './invest.js';
+import { sortRows, nextSort, sortAttrs } from '../../kit/sort.js';
+import { PHASE_ICON, PHASE_TONE } from '../../kit/tone.js';
 
 export const id = 'money';
 
-/** Tabs in order (s.13 issue 1: six tabs). */
-export const TABS = Object.freeze([budget, debt, central, banks, currency, invest]);
-export const tabById = (t) => TABS.find((x) => x.id === t) ?? null;
+/** The Credit tab: the central bank and the banks as two foldable sections (V3 keeps one Budget panel; five tabs at most). */
+export const credit = {
+  id: 'credit', name: 'Credit', icon: 'gauge',
+  html: (m) => central.html(m) + banksSection(m),
+  wants: (m) => [...central.wants(m), ...(banks.wants?.(m) ?? [])],
+};
+function banksSection(m) {
+  // the banks module draws one card ('Banks by nation'): it is the second foldable section of the Credit tab
+  return banks.html(m);
+}
+
+/** Tabs in order: Budget, Debt, Credit (central bank + banks), Currency, Investment. */
+export const TABS = Object.freeze([budget, debt, credit, currency, invest]);
+/** Old tab ids still opened by alerts, the top bar and other screens: 'central' and 'banks' are now the Credit tab. */
+const TAB_ALIAS = Object.freeze({ central: 'credit', banks: 'credit' });
+export const tabKey = (t) => TAB_ALIAS[t] ?? t;
+export const tabById = (t) => TABS.find((x) => x.id === tabKey(t)) ?? null;
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -78,9 +95,58 @@ export function kvHtml(rows) {
   return `<div class="kv">${rows.filter(Boolean).map(([ic, label, html]) => `<div class="kvt">${icon(ic)}<span>${esc(label)}</span><span>${html}</span></div>`).join('')}</div>`;
 }
 
-/** cardHtml(title, icon, body, cls?) */
-export function cardHtml(title, ic, body, cls = '') {
-  return `<div class="card ${esc(cls)}"><h3>${icon(ic)}${esc(title)}</h3>${body}</div>`;
+// ---------------------------------------------------------------- foldable sections and unfolding rows (state kept across the weekly refresh)
+/** FOLD: section key -> true (shut) / false (open); a section with no entry follows its default. OPEN: keys of unfolded rows. */
+export const FOLD = new Map();
+export const OPEN = new Set();
+const SORTS = { tax: { key: null, dir: -1 }, spend: { key: null, dir: -1 } };
+function SORTS_SET(scope, key) { if (SORTS[scope]) SORTS[scope] = nextSort(SORTS[scope], key, key !== 'name'); }
+const DEFAULT_SHUT = new Set(['Credit cycle', 'Neighbours', 'Bonds', 'Building sites', 'Investor returns by building type', 'Being built, by good', 'Exchange', 'Your incentives']);   // detail sections start folded
+const CHEV = '<span class="msec-ch" aria-hidden="true"></span>';
+
+/**
+ * cardHtml(title, icon, body, cls?, { shut, total, anchor, key }) -> a foldable section: a chevron, the title and, on the header
+ * line, its total. Open unless `shut` (the default for a section) or the player folded / unfolded it before.
+ */
+export function cardHtml(title, ic, body, cls = '', o = {}) {
+  const key = o.key ?? title, isShut = FOLD.has(key) ? FOLD.get(key) : (o.shut ?? DEFAULT_SHUT.has(title));
+  return `<section class="card msec ${esc(cls)}${isShut ? ' shut' : ''}" data-sec="${esc(key)}"${o.anchor ? ` data-anchor="${esc(o.anchor)}"` : ''}>`
+    + `<h3 class="msec-h" data-fold="${esc(key)}" role="button" tabindex="0" aria-expanded="${isShut ? 'false' : 'true'}">${CHEV}${icon(ic)}<span class="msec-n">${esc(title)}</span>${o.total ? `<span class="msec-t">${o.total}</span>` : ''}</h3>`
+    + `<div class="msec-b">${body}</div></section>`;
+}
+
+/** sortHead(scope, cols [[key, label]]) -> the sortable header strip of a row list (every header sorts). */
+export function sortHead(scope, cols) {
+  const sort = SORTS[scope];
+  return `<div class="mr-hd">${cols.map(([k, label], i) => `<span class="${i ? 'mr-c n' : 'mr-n'}" ${sortAttrs(`mn:${scope}`, k, sort)}>${esc(label)}${sort.key === k ? `<b class="srt-m">${sort.dir === 1 ? '▲' : '▼'}</b>` : ''}</span>`).join('')}</div>`;
+}
+export const sortedBy = (scope, items, getters) => sortRows(items, SORTS[scope], getters);
+
+/**
+ * rowHtml({ key, name, cols: [html, html], detail, title, pv }) -> one list row: chevron, name, at most two number columns; a click
+ * anywhere on the row unfolds `detail` (the rest of the numbers and the buttons). pv: preview slots shown under the row line.
+ */
+export function rowHtml({ key, name, cols = [], detail = '', title = '', pv = '', cls = '' }) {
+  const open = OPEN.has(key);
+  return `<div class="mr${open ? ' open' : ''}${detail ? ' has' : ''} ${esc(cls)}" data-rkey="${esc(key)}"${title ? ` title="${esc(title)}"` : ''}>`
+    + `<div class="mr-h"${detail ? ' data-unfold="1"' : ''}>${detail ? CHEV : '<span class="msec-ch off"></span>'}<span class="mr-n">${name}</span>${[cols[0] ?? '', cols[1] ?? ''].map((c, i) => `<span class="mr-c n c${i + 1}">${c}</span>`).join('')}</div>`
+    + (pv ? `<div class="mr-pv">${pv}</div>` : '') + (detail ? `<div class="mr-d">${detail}</div>` : '') + `</div>`;
+}
+
+/** stepHtml({ down, up, text, title }) -> "− value +": two compact order buttons around the value. down / up: attribute strings or null (disabled). */
+export function stepHtml({ down, up, text, title = '' }) {
+  const b = (at, sign, word) => `<button type="button" class="stp-b" aria-label="${esc(word)}" ${at ? at : 'disabled'}>${sign}</button>`;
+  return `<span class="stp"${title ? ` title="${esc(title)}"` : ''}>${b(down, '−', 'lower')}<b class="stp-v">${text}</b>${b(up, '+', 'raise')}</span>`;
+}
+/** cmdAttrs({ cmd, args, slot, confirm, ... }) -> the data attributes of an order button (same as actButton). */
+export function cmdAttrs(o) {
+  const at = [`data-cmd="${esc(o.cmd)}"`];
+  if (o.args) at.push(`data-args="${esc(JSON.stringify(o.args))}"`);
+  if (o.slot) at.push(`data-slot="${esc(o.slot)}"`);
+  if (o.confirm) at.push(`data-confirm="${esc(o.confirm)}"${o.confirmTitle ? ` data-confirm-title="${esc(o.confirmTitle)}"` : ''}${o.confirmOk ? ` data-confirm-ok="${esc(o.confirmOk)}"` : ''}`);
+  if (o.arg) at.push(`data-arg="${esc(o.arg)}"`);
+  if (o.confirmFrom != null) at.push(`data-confirm-from="${esc(String(o.confirmFrom))}" data-confirm-fmt="${esc(o.confirmFmt ?? '')}"`);
+  return at.join(' ');
 }
 
 /** numInput(m, key, def, { min, max, step, label }) -> number input whose value survives re-renders (m.ui[key]). */
@@ -139,12 +205,8 @@ export function jumpBtn(anchor, label, ic = 'setup') {
  * the lever). tone: pos | warn | neg | info. meaning and why items are HTML (callers escape their own text).
  */
 export function adviceHtml({ tone = 'info', title, meaning = '', why = [], todo = [] }) {
-  const ic = { pos: 'check', warn: 'warning', neg: 'warning', info: 'info' }[tone] ?? 'info';
-  return `<div class="adv adv-${esc(tone)}"><h3>${icon(ic, { size: 18 })}${esc(title)}</h3>`
-    + `<div class="adv-q"><span>What it means</span><div>${meaning}</div></div>`
-    + (why.length ? `<div class="adv-q"><span>Why</span><ul>${why.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : '')
-    + (todo.length ? `<div class="adv-q"><span>What you can do</span><div class="adv-do">${todo.join('')}</div></div>` : '')
-    + `</div>`;
+  // the three questions stay, as the hover of one compact status line (no prose in a 440 px panel)
+  return statusHtml({ tone, title, meaning: plainText(meaning), why, todo });
 }
 
 /** plainText(html) -> the text of an HTML fragment (tags dropped, entities undone), for a title= hover. */
@@ -177,7 +239,7 @@ export function lawBtn(m, re, label) {
 }
 
 /** noteHtml(icon, text) */
-export const noteHtml = (ic, text) => `<p class="note">${icon(ic)}${esc(text)}</p>`;
+export const noteHtml = (ic, text) => `<p class="note" title="${esc(text)}">${icon(ic)}${esc(text)}</p>`;
 
 // ---------------------------------------------------------------- styles (screen-scoped; theme.css is U0's)
 
@@ -255,6 +317,63 @@ const STYLE = `
 .money .ctl-tab .ctl { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .money .chg-up { color: var(--pos); } .money .chg-dn { color: var(--neg); }
 .money [data-anchor].flash { box-shadow: 0 0 0 2px var(--gold-hi); transition: box-shadow .6s; }
+
+/* ---- Victoria 3 Budget panel: 440 px column (head plate, tabs, foldable sections, unfolding rows) ---- */
+.money { max-width: none; width: 100%; min-width: 0; overflow-x: hidden; font-size: 13px; }
+.money .grid { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 0; }
+.money .lede { display: none; }                                   /* explanations are hovers; the panel carries no prose */
+.money .mp-head { margin: 0 0 6px; background: linear-gradient(180deg, #2c3841, #1f2830); border: 1px solid #6f603888; border-radius: 4px; padding: 8px 10px 8px; box-shadow: inset 0 1px 0 #ffffff12, 0 2px 6px #0009; }
+.money .mp-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font: 700 24px var(--serif, Georgia, serif); line-height: 1.1; }
+.money .mp-big small { font: 12px var(--sans, system-ui, sans-serif); color: var(--dim); }
+.money .mp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.money .mp-t { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 5px 7px; border-radius: 4px; background: #00000030; border: 1px solid #ffffff12; border-left: 3px solid var(--gold-lo); min-width: 0; }
+.money .mp-t .ic { grid-row: 1 / span 2; color: var(--gold); }
+.money .mp-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money .mp-t span.l { font-size: 11px; color: var(--dim); }
+.money .tabs { flex-wrap: nowrap; gap: 2px; margin: 6px 0 8px; }
+.money .tabs button { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 6px 2px; font: 600 12px var(--title); font-variant: small-caps; letter-spacing: 0; white-space: nowrap; }
+.money .tabs .ic { display: none; }                                /* V3 names every tab; no icons */
+.money .card.msec { padding: 0; margin: 0 0 6px; }
+.money .card h3.msec-h { margin: 0; cursor: pointer; user-select: none; font-size: 14px; }
+.money .msec-h:hover { filter: brightness(1.15); }
+.money .msec-n { flex: 1 1 auto; min-width: 0; }
+.money .msec-t { margin-left: auto; font: 700 13px var(--sans, system-ui, sans-serif); font-variant: normal; letter-spacing: 0; color: var(--ink); }
+.money .msec-b { padding: 6px 8px 8px; }
+.money .msec.shut > .msec-b { display: none; }
+.money .msec-ch { width: 0; height: 0; flex: none; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid currentColor; transition: transform .12s; }
+.money .msec.shut > .msec-h .msec-ch, .money .mr:not(.open) > .mr-h .msec-ch { transform: rotate(-90deg); }
+.money .msec-ch.off { visibility: hidden; }
+.money .mr-hd, .money .mr-h { display: grid; grid-template-columns: 10px minmax(0, 1fr) 118px 74px; gap: 6px; align-items: center; }
+.money .mr-hd { grid-template-columns: minmax(0, 1fr) 118px 74px; padding: 0 4px 3px 20px; font-size: 11px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.money .mr-h { padding: 4px; min-height: 28px; }
+.money .mr.has > .mr-h { cursor: pointer; }
+.money .mr.has > .mr-h:hover { background: #ffffff0d; }
+.money .mr { border-bottom: 1px solid #ffffff10; }
+.money .mr-n { display: flex; gap: 5px; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money .mr-c { text-align: right; white-space: nowrap; }
+.money .mr-d { display: none; padding: 4px 4px 8px 20px; font-size: 12.5px; }
+.money .mr.open > .mr-d { display: block; }
+.money .mr-d .dl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+.money .mr-d .dl > .k { color: var(--dim); }
+.money .mr-pv { padding: 0 4px 2px 20px; } .money .mr-pv:empty { display: none; }
+.money .stp { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.money .stp-v { min-width: 56px; text-align: center; font-size: 12.5px; }
+.money .stp-b { padding: 0 6px; min-width: 22px; height: 22px; line-height: 20px; font-weight: 700; }
+.money .adv-line { font-size: 12.5px; padding: 4px 8px; margin-bottom: 6px; gap: 6px; }
+.money .adv-line .adv-do { margin-left: 0; width: 100%; }
+.money .adv-go { padding: 1px 6px; font-size: 11.5px; }
+.money .note { font-size: 11.5px; display: block; margin: 3px 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.money .pv .note, .money .mr-pv .note { display: flex; -webkit-line-clamp: unset; overflow: visible; }
+.money .kv { grid-template-columns: minmax(0, 1fr); }
+.money .tblwrap { overflow-x: visible; }
+.money table.kt { width: 100%; table-layout: auto; font-size: 11.5px; }
+.money table.kt th, .money table.kt td { padding: 2px 4px; white-space: normal; overflow-wrap: anywhere; }
+.money table.kt td.n, .money table.kt th.n { white-space: nowrap; overflow-wrap: normal; }
+.money .tool { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.money input[type=number] { width: 72px; }
+.money .cb-nb { min-width: 0; } .money .cards { grid-template-columns: minmax(0, 1fr); }
+.money .adv-q { grid-template-columns: minmax(0, 1fr); }
+.money .cash-chart svg { max-width: 100%; } .money .cycle { max-width: 100%; }
 `;
 
 function ensureCss() {
@@ -270,8 +389,22 @@ function ensureCss() {
 export function pageHtml(m, tabId) {
   const tab = tabById(tabId) ?? TABS[0];
   const tabs = TABS.map((t) => `<button type="button" role="tab" data-tab="${esc(t.id)}"${t.id === tab.id ? ' class="on" aria-selected="true"' : ''}>${icon(t.icon)}${esc(t.name)}</button>`).join('');
-  return `<div class="mhead"><h2>${esc(m.nName(m.me))}</h2></div>`
-    + `<div class="tabs" role="tablist">${tabs}</div><div class="mbody" data-tabbody="${esc(tab.id)}">${tab.html(m)}</div>`;
+  return headHtml(m) + `<div class="tabs" role="tablist">${tabs}</div><div class="mbody" data-tabbody="${esc(tab.id)}">${tab.html(m)}</div>`;
+}
+
+/** headHtml(m) -> the head plate under the title: the weekly balance large, then three small tiles (treasury, debt, credit confidence). */
+export function headHtml(m) {
+  const b = budget.balanceOf(m);
+  const tile = (ic, big, label, title) => `<div class="mp-t" title="${esc(title)}">${icon(ic, { size: 18 })}<b>${big}</b><span class="l">${esc(label)}</span></div>`;
+  const T = m.v('treasury'), D = m.v('debt'), conf = m.v('conf');
+  const tT = fin(T) && T < 0 ? `<span class="tn tn-neg">${icon('warning', { size: 12, label: 'overdrawn' })}${esc(fmtMoneyI(T))}</span>` : fin(T) ? esc(fmtMoneyI(T)) : '—';
+  const x = debt.debtRatio(D, m.v('outputYear')), dk = debt.debtTone(x);
+  const tD = !fin(D) ? '—' : dk && dk !== 'neutral' ? `<span class="tn tn-${dk}">${icon('warning', { size: 12, label: 'heavy' })}${esc(fmtMoneyI(D))}</span>` : esc(fmtMoneyI(D));
+  const ph = central.PHASE_IDS[m.v('phase')] ?? null;
+  const tC = !fin(conf) ? '—' : `<span class="tn tn-${PHASE_TONE[ph] ?? 'neutral'}">${ph ? icon(PHASE_ICON[ph], { size: 12, label: ph }) : ''}${esc(String(Math.round(conf)))}</span>`;
+  return `<div class="mp-head"><div class="mp-big" title="${esc(b.title)}">${b.html}</div><div class="mp-tiles">`
+    + tile('treasury', tT, 'Treasury', 'Cash in the treasury') + tile('scroll', tD, 'Debt', 'Government bonds outstanding')
+    + tile('gauge', tC, ph ? `Credit, ${ph}` : 'Credit confidence', 'Credit confidence, 0 to 100; opens in the Credit tab') + `</div></div>`;
 }
 
 // ---------------------------------------------------------------- screen (browser)
@@ -290,7 +423,8 @@ function model(snap = lastSnap) {
 /** fetchWants(m): the detail replies the current tab reads (each at most once per `every` weeks). */
 function fetchWants(m) {
   const tab = tabById(tabId);
-  for (const w of tab?.wants?.(m) ?? []) {
+  const wanted = [...(tab?.wants?.(m) ?? []), ...(tab === budget ? [] : budget.headWants(m))];   // the head plate reads the 4-week balance on every tab
+  for (const w of wanted) {
     const have = cache.get(w.key);
     const every = w.every ?? 4;
     if (inflight.has(w.key) || (have && m.week != null && m.week - have.week < every && m.week >= have.week)) continue;
@@ -342,17 +476,50 @@ function showPreview(slot, html) {
 
 const orderSlots = new Map();   // receiptId -> preview slot: the slot follows its order (submitted -> accepted / rejected)
 
+/** reveal(anchor): unfold the section and row that hold a [data-anchor], redraw, scroll to it. */
+function reveal(anchor) {
+  const box = root.querySelector(`[data-anchor="${anchor}"]`);
+  if (!box) return;
+  const nxt = !box.children.length && box.nextElementSibling?.classList.contains('msec') ? box.nextElementSibling : null;   // an empty anchor marks the section after it
+  if (nxt?.dataset.sec) FOLD.set(nxt.dataset.sec, false);
+  const sec = box.closest('.msec'), row = box.closest('.mr');
+  if (sec?.dataset.sec) FOLD.set(sec.dataset.sec, false);
+  if (row?.dataset.rkey) OPEN.add(row.dataset.rkey);
+  if (box.tagName === 'DETAILS') box.open = true;
+  lastHtml = ''; render();
+  const b2 = root.querySelector(`[data-anchor="${anchor}"]`) ?? box;
+  b2.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); b2.classList.add('flash'); setTimeout(() => b2.classList.remove('flash'), 900);
+}
+
 function onClick(e) {
   const j = e.target.closest?.('[data-jump]');
-  if (j && root.contains(j)) {
-    const box = root.querySelector(`[data-anchor="${j.dataset.jump}"]`);
-    if (box?.tagName === 'DETAILS') box.open = true;   // a folded breakdown (Subsidies) opens when jumped to
-    if (box) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 900); }
+  if (j && root.contains(j)) { reveal(j.dataset.jump); return; }
+  const fo = e.target.closest?.('[data-fold]');
+  if (fo && root.contains(fo)) {
+    const k = fo.dataset.fold, sec = fo.closest('.msec');
+    FOLD.set(k, !sec.classList.contains('shut'));
+    sec.classList.toggle('shut'); fo.setAttribute('aria-expanded', String(!sec.classList.contains('shut'))); lastHtml = '';
+    return;
+  }
+  const so = e.target.closest?.('[data-sort][data-sort-scope^="mn:"]');
+  if (so && root.contains(so)) {
+    const sc = so.dataset.sortScope.slice(3);
+    SORTS_SET(sc, so.dataset.sort);
+    lastHtml = ''; render();
+    return;
+  }
+  const un = e.target.closest?.('[data-unfold]');
+  if (un && root.contains(un) && !e.target.closest('button, a, input, select, label, [data-open], [data-explain], [data-cmd], [data-tab]')) {
+    const row = un.closest('.mr'), k = row.dataset.rkey;
+    if (OPEN.has(k)) OPEN.delete(k); else OPEN.add(k);
+    row.classList.toggle('open'); lastHtml = '';
     return;
   }
   const t = e.target.closest?.('[data-tab]');
   if (t && root.contains(t)) {
-    tabId = t.dataset.tab; lastHtml = '';
+    const was = t.dataset.tab;
+    if (was === 'banks') FOLD.set('Banks by nation', false);
+    tabId = tabKey(was); lastHtml = '';
     ctxRef.bus?.emit('open', { screen: id, tab: tabId });
     render(); fetchWants(model());
     return;
@@ -427,14 +594,15 @@ function onFocusOut(e) {
 }
 
 export function captureVisit() { return { tabId }; }
-export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = v.tabId; lastHtml = ''; } }
+export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = tabKey(v.tabId); lastHtml = ''; } }
 
 export function mount(el, ctx) {
   ensureCss();
   ctxRef = ctx; lastHtml = ''; lastSnap = ctx.store?.snap ?? null;
-  // P10 final check: alert levers and the top-bar dial ask for tab 'credit'; the tab's id is 'central'
-  const want = ctx.args?.tab === 'credit' ? 'central' : ctx.args?.tab;
-  if (want && tabById(want)) tabId = want;
+  // alerts, the top-bar dial and other screens ask for 'credit', 'central' or 'banks': all open the Credit tab
+  const want = ctx.args?.tab;
+  if (ctx.args?.highlight === 'works') FOLD.set('Public works and auto-budget', false);
+  if (want && tabById(want)) { tabId = tabKey(want); if (want === 'banks') FOLD.set('Banks by nation', false); }
   el.innerHTML = `<section class="money" data-screen="money"></section>`;
   root = el.firstElementChild;
   const r = root;

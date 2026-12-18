@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freightModel, freightHtml } from '../ui/screens/freight.js';
+import { vpState } from '../ui/kit/vpanel.js';
 
 const need = (o) => ({ state: 's', name: 'S', kind: 'port', word: 'Port full', build: 'port', buildName: 'Port', goods: 10, short: 10, levels: 2, want: 2, coming: 0, blocked: 0, room: 5, idle: 0, ...o });
 
@@ -18,7 +19,9 @@ test('freight screen: own states only, worst first, Build N / +1, no room and en
   assert.equal(m.totals.all, 470);
   assert.equal(m.legs.length, 1);
   const tables = { states: { rows: [{ id: 'a', name: 'Aa' }, { id: 'b', name: 'Bb' }, { id: 'c', name: 'Cc' }, { id: 'd', name: 'Dd' }] } };
-  const html = freightHtml(m, tables);
+  const st = vpState('bottlenecks');   // rows unfold on a click: open them all to read the buttons
+  for (const r of m.rows) st.open.add(`${r.state}:${r.kind}`);
+  const html = freightHtml(m, tables, st) + freightHtml(m, tables, Object.assign(vpState('routes'), { open: new Set(['leg:0:2']) }));
   assert.match(html, /data-build-direct="\{&quot;type&quot;:&quot;port&quot;,&quot;state&quot;:&quot;a&quot;,&quot;size&quot;:3\}"/);
   assert.match(html, /enough coming/);
   assert.match(html, /no room/);

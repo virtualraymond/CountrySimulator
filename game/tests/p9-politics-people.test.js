@@ -96,15 +96,16 @@ test('T19 Diplomacy: relations words and signs, matrix, nation card with the pla
   assert.equal(diplomacy.relSigned(-15.4), '−15'); assert.equal(diplomacy.relSigned(0.2), '±0'); assert.equal(diplomacy.relSigned(31), '+31');
   const ids = ['a', 'b', 'c'], names = ['Alpha', 'Beta', 'Gamma'];
   const rel = Float64Array.from([0, -45, 12, -45, 0, 70, 12, 70, 0]);
-  const mx = diplomacy.matrixHtml(ids, names, rel, 0, 1);
-  assert.match(mx, /Hostile · −45/); assert.match(mx, /Friendly · \+70/);
-  assert.doesNotMatch(diplomacy.matrixHtml(ids, names, undefined, 0), BAD);
+  const mx = diplomacy.relListHtml(ids, names, rel, 1);   // a nation's relations with the others, compact (the old matrix row)
+  assert.match(mx, /Hostile: relations −45/); assert.match(mx, /Friendly: relations \+70/); assert.match(mx, /−45/);
+  assert.doesNotMatch(diplomacy.relListHtml(ids, names, undefined, 0), BAD);
   const card = diplomacy.nationCardHtml({ ids, names, me: 0, m: 1, rel, phase: Int8Array.from([1, 3, 0]), conf: [50, 20, 60],
     moves: [{ week: 12, kind: 'trade', act: 'route', target: { type: 'good', id: 'grain' } }, { week: 10, kind: 'zzz', act: 'odd' }], ctxName: (t, x) => String(x) });
-  assert.match(card, /Private plans: hidden \(shared with Trade Agreement partners only\)/);   // night 3: public plans show as Intentions
+  assert.match(card, /Private plans: hidden/); assert.match(card, /Trade Agreement partners only/);   // night 3: public plans show as Intentions
   assert.match(card, /class="ic"[^>]*aria-label="locked"|aria-label="locked"/);
   assert.match(card, /panic/); assert.match(card, /wk 12/); assert.match(card, /zzz odd/);
   assert.equal((card.match(/class="dp-prop/g) ?? []).length, 5);
+  for (const l of ['Treaty', 'Trade Agreement', 'Customs union', 'Guarantee', 'Alliance', 'Embargo', 'Claim a state']) assert.match(card, new RegExp(l), `${l} button stays in the unfolded nation card`);
   // night 3: at relations −45 every proposal is below its line (20 to 60): locked with the reason, not sent to be rejected
   assert.equal((card.match(/class="dp-prop dp-low"[^>]* disabled/g) ?? []).length, 5);
   assert.match(card, /relations −?-?45: needs 20 or more/);
@@ -112,6 +113,18 @@ test('T19 Diplomacy: relations words and signs, matrix, nation card with the pla
   assert.doesNotMatch(card, BAD);
   const noRel = diplomacy.nationCardHtml({ ids, names, me: 0, m: 2, rel: undefined, phase: undefined, conf: undefined, moves: null });
   assert.doesNotMatch(noRel, BAD); assert.match(noRel, /disabled/);
+});
+
+test('T16b Workforce: every old action still renders (map chips, state picker, laws, peasant pool tab)', () => {
+  const pHead = new Float64Array(nS * nP).fill(1);
+  const m = workforce.workforceModel(tables, { arrays: { pHead } }, statik, 0);
+  const html = workforce.workforceHtml(m, new Set(['hands']));
+  for (const ov of ['wages', 'jobless', 'living']) assert.match(html, new RegExp('overlay&quot;:&quot;' + ov), ov);
+  assert.match(html, /data-s="/); assert.match(html, /data-open="laws"/);
+  assert.match(html, /data-wf-tab="pool"/); assert.match(html, /By state/);
+  const d = { nation: { peasants: 5, P0: 4, income: 3, wage: 6, threshold: 4, channel: [] }, states: [{ name: 'Aldia', peasants: 2, P0: 1, income: 3, wage: 6, threshold: 4, channels: [] }] };
+  const pool = workforce.workforceHtml(m, new Set(), null, new Map(), null, null, d, { tab: 'pool', poolOpen: new Set(['Aldia']) });
+  assert.match(pool, /Aldia/); assert.match(pool, /Leave at/); assert.match(pool, /tn tn-warn/); assert.doesNotMatch(pool, /tn-neg/);
 });
 
 test('T16 Workforce: 11 rows in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
@@ -128,8 +141,8 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal(m.rows[2].wage, 12);
   assert.equal(m.rows[0].jobless, undefined);
   const html = workforce.workforceHtml(m);
-  assert.equal((html.match(/<tr data-prof=/g) ?? []).length, 11);
-  const order = [...html.matchAll(/<tr data-prof="([a-z_]+)"/g)].map((x) => x[1]);
+  assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, 11);
+  const order = [...html.matchAll(/<div class="wf-r" data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
   assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*surplus spoils/);   // batch 3: the note is a hover, not a row
   assert.match(html, /data-prof="servants"[\s\S]*?title="[^"]*Servants work for/);
@@ -164,8 +177,8 @@ test('T17 Population: famine = fed < 0.6 for 12 weeks running ⇒ neg + warning;
   const m = population.populationModel({ ...tables, states: { rows: [] } }, snap, statik, 0, w2);
   assert.equal(m.rows.length, 3);
   assert.equal(m.rows[0].people, 2 * nP);
-  const html = population.populationHtml(m);
-  assert.match(html, /class="note tn tn-neg"[^>]*>[\s\S]*?Famine/);
+  const html = population.populationScreenHtml(m, { tab: 'states', open: new Set(m.rows.map((r) => r.id)) }) + population.populationHtml(m);
+  assert.match(html, /class="tn tn-neg" title="famine/);
   assert.match(html, /cholera/);
   assert.equal(pairsOk(html), 0);
   assert.doesNotMatch(html, BAD);

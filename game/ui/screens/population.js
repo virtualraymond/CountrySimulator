@@ -9,7 +9,7 @@
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
-import { num, pct, kHeads, qtyText } from '../kit/fmt.js';
+import { num, pct, money, kHeads, qtyText } from '../kit/fmt.js';
 import { bestActHtml, leverTitle } from '../kit/acts.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { treemap } from '../kit/treemap.js';
@@ -123,7 +123,7 @@ export function populationModel(tables, snap, statik, me = 0, watch = createFami
       living: stateLiving(A, s, nP),
       ages: A.ageS?.length === nS * 3 ? [A.ageS[s * 3], A.ageS[s * 3 + 1], A.ageS[s * 3 + 2]] : null, slum: g('slumS') });
   }
-  return { rows, staple: staplePick(tables), watched: watch.week != null || !!A.famineS, nat: nationalRates(rows), nid: statik?.ids?.nations?.[me] ?? null, lit: litShare(rows) };
+  return { rows, strata: strataModel(tables, snap, statik, me), profList: (statik?.ids?.professions ?? []).map((pid, p) => ({ id: pid, p, name: tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid })), staple: staplePick(tables), watched: watch.week != null || !!A.famineS, nat: nationalRates(rows), nid: statik?.ids?.nations?.[me] ?? null, lit: litShare(rows) };
 }
 
 /** litShare(rows) -> people-weighted literacy (0..1) over the rows, or null. */
@@ -155,23 +155,21 @@ export function nationalRates(rows) {
     ages: anyAge && agT > 0 ? ag.map((x) => x / agT) : null, slum: anySlum && c > 0 ? sl / c : anySlum ? 0 : null };
 }
 
-function natHtml(n, nid = null, lit = null, tot = null) {
+/** growthHtml(n, nid) -> the small figures of the Growth section: natural growth, births, deaths and net movement per 1,000 a year. */
+function growthHtml(n, nid = null) {
   const DASH = '<span class="num" title="fills after the first week">—</span>';
   const f = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 1)}`;
-  const cell = (ic, label, v, cls, title, explain = null) => `<span class="pp-nat-c chip tn ${cls}" title="${esc(title)}">${icon(ic)}${esc(label)} <b${explain ? ` class="ex" data-explain="${esc(explain)}" tabindex="0"` : ''}>${v}</b></span>`;
   const zero = !n || (n.births === 0 && n.deaths === 0);
   const hov = n ? `Births ${num(n.births, 1)}‰, deaths ${num(n.deaths, 1)}‰, net movement ${f(n.net)}‰ (per 1,000 people a year, last month; movement counts other states and overseas)`
     + (n.ages ? `. Ages: ${num(n.ages[0] * 100, 0)}% children, ${num(n.ages[1] * 100, 0)}% working, ${num(n.ages[2] * 100, 0)}% old` : '')
     + (n.slum != null ? `. In slums: ${num(n.slum * 100, 0)}% of city people` : '') : 'fills after the first week';
+  const cell = (ic, label, v, cls, title, explain = null) => `<div class="pp-kc tn ${cls}" title="${esc(title)}"><span>${icon(ic, { size: 14 })}${esc(label)}</span><b${explain ? ` class="ex" data-explain="${esc(explain)}" tabindex="0"` : ''}>${v}</b></div>`;
   const growth = zero ? DASH : `${n.natural < 0 ? '▼ ' : '▲ '}${esc(f(n.natural))}‰`;
-  const city = n && n.city > 0 ? `${esc(num(n.city * 100, 0))}%` : DASH;
-  const litV = Number.isFinite(lit) && lit > 0 ? `${esc(num(lit * 100, 0))}%` : DASH;
-  const peopleV = Number.isFinite(tot) && tot > 0 ? esc(kHeads(tot)) : DASH;
-  return `<div class="pp-nat">`
-    + cell('people', 'People', peopleV, 'tn-neutral', 'everyone living in your states')
+  return `<div class="pp-kv4">`
     + cell('people', 'Growth', growth, zero ? 'tn-neutral' : n.natural < 0 ? 'tn-neg' : 'tn-pos', hov, !zero && nid != null ? `vital:${nid}:natural` : null)
-    + cell('building', 'In cities', city, 'tn-neutral', 'share of your people who live in cities')
-    + cell('book', 'Literacy', litV, 'tn-neutral', 'share of your people who can read, averaged over your states')
+    + cell('people', 'Births', zero ? DASH : `${esc(num(n.births, 1))}‰`, 'tn-neutral', `${hov}`)
+    + cell('cross', 'Deaths', zero ? DASH : `${esc(num(n.deaths, 1))}‰`, 'tn-neutral', `${hov}`)
+    + cell('migration', 'Movement', zero ? DASH : `${esc(f(n.net))}‰`, 'tn-neutral', `${hov}`)
     + `</div>`;
 }
 
@@ -187,76 +185,187 @@ function diseaseCell(v, sid) {
 
 const sbar = (v, colour) => (Number.isFinite(v) ? `<span class="pp-bar" style="--c:${colour}"><i style="width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%"></i></span>` : '');
 
-/** profRow(r, open, model) -> the unfolded row of one state: who lives there, then the figures that are not in the table. */
-function profRow(r, open, model) {
-  const facts = `<div class="pp-facts">`
-    + `<span title="people working a family plot of subsistence farming">${icon('plot')}In subsistence farming ${heads(r.onPlot, `plots:${r.id}`)}</span>`
-    + `<span>${icon('building')}Housing ${k(r.housing)}</span><span>${icon('coin')}Rent ${value(r.rent, 'money', { explain: `rent:${r.id}` })}</span>`
-    + `<span>${icon('warning')}Disease ${diseaseCell(r.disease, r.id)}</span>`
-    + `<span>${icon('people')}Births a month ${heads(r.births)}</span><span>${icon('cross')}Deaths a month ${heads(r.deaths, `deaths:${r.id}`)}</span>`
-    + `<span>${icon('migration')}Moved in ${heads(r.migIn, `migration:${r.id}`)}</span>`
-    + `<span>${icon('migration')}Moved out ${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state hit the monthly limit: at most a set share of its people a month can leave">capped</small>' : ''}</span></div>`;
-  const relief = r.famine.weeks > 0 && model?.staple
-    ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })}>${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
-  let comp = '';
-  if (r.profs?.length && r.people > 0) {
-    const segs = r.profs.filter((x) => x.heads > 0).map((x) => `<i style="width:${(x.heads / r.people * 100).toFixed(2)}%;background:var(--pf-${x.p})" title="${esc(x.name)} ${esc(num(x.heads, 1))}k"></i>`).join('');
-    const top = r.profs.filter((x) => x.heads > 0).sort((a, b) => b.heads - a.heads).slice(0, 6)
-      .map((x) => `<span class="pp-pf"><i style="background:var(--pf-${x.p})"></i>${esc(x.name)} <b>${esc(num(x.heads, x.heads < 10 ? 1 : 0))}k</b> <small>${esc(num(x.heads / r.people * 100, 0))}%</small></span>`).join('');
-    comp = `<span class="pp-stack" role="img" aria-label="people by profession">${segs}</span><div class="pp-pfs">${top}`
-      + `<button type="button" ${attrs({ 'data-open': 'workforce', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('worker')}See workers in ${esc(r.name)}</button></div>`;
-  }
-  return `<tr class="pp-sub${open ? ' on' : ''}" data-of="${esc(r.id)}"><td colspan="8"><div class="pp-comp">${comp}${facts}${relief ? `<div class="pp-pfs">${relief}</div>` : ''}</div></td></tr>`;
+// ---------------------------------------------------------------- the panel (Victoria 3 nation-panel pattern: head plate, tabs, foldable sections, unfolding rows)
+const DASHT = '<span class="num" title="not known yet">—</span>';
+const nav = (screen, args) => attrs({ 'data-open': screen, 'data-args': JSON.stringify(args ?? {}) });
+
+/** fold(id, ic, title, body, shut, sub) -> a foldable section (chevron + title); `shut` is the Set of folded ids, kept across refreshes. */
+export function fold(id, ic, title, body, shut = new Set(), sub = '') {
+  const s = shut.has(id);
+  return `<section class="pp-sec${s ? ' shut' : ''}"><button type="button" class="pp-sech" data-pp-fold="${esc(id)}" aria-expanded="${!s}"><b class="pp-ch">${s ? '›' : '⌄'}</b>${icon(ic, { size: 15 })}<span>${esc(title)}</span>${sub ? `<small>${sub}</small>` : ''}</button>${s ? '' : `<div class="pp-secb">${body}</div>`}</section>`;
 }
 
+/** The three strata of Victoria 3: which professions belong to each. */
+export const STRATA = Object.freeze([
+  { id: 'lower', name: 'Lower', icon: 'worker', profs: ['cottagers', 'farmhands', 'servants', 'hands', 'operatives'] },
+  { id: 'middle', name: 'Middle', icon: 'book', profs: ['mechanics', 'bookkeepers', 'merchants', 'professionals'] },
+  { id: 'upper', name: 'Upper', icon: 'crown', profs: ['proprietors', 'gentry'] },
+]);
+
 /**
- * compositionHtml(model) -> UI rework s.10: your people by profession and by state, as two treemaps (the sim keeps no culture per person,
- * so the second cut is the state they live in).
+ * strataModel(tables, snap, statik, me) -> [{ id, name, icon, people, wage, living, fed, profs: [{ id, name, p, heads, wage }] }] or null without people.
+ * Sums and head-weighted means of the snapshot's state x profession arrays over your states (grouping for display only).
+ * wage: mean over those who earn one (owners live on rent and dividends: undefined).
  */
-export function compositionHtml(model) {
+export function strataModel(tables, snap, statik, me = 0) {
+  const sn = statik?.stateNation ?? [], nS = sn.length, ids = statik?.ids?.professions ?? [], nP = ids.length;
+  const A = snap?.arrays ?? {};
+  const sp = (a) => (a && nP > 0 && a.length === nS * nP ? a : undefined);
+  const head = sp(A.pHead), wage = sp(A.pWage), liv = sp(A.pWl) ?? sp(A.pLiving), fed = sp(A.pFed);
+  if (!head) return null;
+  const own = sn.map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
+  const per = ids.map((pid, p) => {
+    const q = { id: pid, p, name: tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid, h: 0, wn: 0, wd: 0, ln: 0, ld: 0, fn: 0, fd: 0 };
+    for (const s of own) {
+      const x = head[s * nP + p];
+      if (!(x > 0)) continue;
+      q.h += x;
+      const w = wage?.[s * nP + p]; if (w > 0) { q.wn += x * w; q.wd += x; }
+      const l = liv?.[s * nP + p]; if (Number.isFinite(l)) { q.ln += x * l; q.ld += x; }
+      const f = fed?.[s * nP + p]; if (Number.isFinite(f)) { q.fn += x * f; q.fd += x; }
+    }
+    return q;
+  });
+  return STRATA.map((st) => {
+    const m = per.filter((q) => st.profs.includes(q.id));
+    const sum = (k) => m.reduce((a, q) => a + q[k], 0), mean = (n, d) => (sum(d) > 0 ? sum(n) / sum(d) : undefined);
+    return { id: st.id, name: st.name, icon: st.icon, people: sum('h'), wage: mean('wn', 'wd'), living: mean('ln', 'ld'), fed: mean('fn', 'fd'),
+      profs: m.filter((q) => q.h > 0).sort((a, b) => b.h - a.h).map((q) => ({ id: q.id, name: q.name, p: q.p, heads: q.h, wage: q.wd > 0 ? q.wn / q.wd : undefined })) };
+  });
+}
+
+/** totalsOf(rows) -> { people, jobless, fed, lit, city }: the nation figures of the head plate (sums and people-weighted means of the state rows). */
+export function totalsOf(rows) {
+  const t = { people: 0, jobless: 0, fed: null, lit: null, city: null }, w = { fed: 0, lit: 0, city: 0 }, s = { fed: 0, lit: 0, city: 0 };
+  let any = false, anyJ = false;
+  for (const r of rows ?? []) {
+    if (Number.isFinite(r.people)) { any = true; t.people += r.people; }
+    if (Number.isFinite(r.jobless)) { anyJ = true; t.jobless += r.jobless; }
+    if (!(r.people > 0)) continue;
+    for (const [k, v] of [['fed', r.fed], ['lit', r.literacy], ['city', r.city]]) if (Number.isFinite(v)) { s[k] += v * r.people; w[k] += r.people; }
+  }
+  for (const k of ['fed', 'lit', 'city']) t[k] = w[k] > 0 ? s[k] / w[k] : null;
+  return { ...t, people: any ? t.people : null, jobless: anyJ ? t.jobless : null };
+}
+
+const tile = (ic, big, label, tip, cls = '') => `<div class="st pp-t${cls ? ` ${cls}` : ''}" title="${esc(tip)}"><b>${icon(ic, { size: 16 })}${big}</b><span>${esc(label)}</span></div>`;
+const pctOr = (v) => (Number.isFinite(v) ? esc(pct(v)) : '—');
+
+/** headHtml(model, nFam) -> the head plate: people large, then four small tiles (jobless, fed, literacy, in cities). */
+export function headHtml(model, nFam = 0) {
+  const t = totalsOf(model.rows);
+  const fedCls = nFam > 0 || t.fed < 0.8 ? 'neg' : t.fed < 0.95 ? 'warn' : '';
+  const fedMark = fedCls === 'neg' ? `${icon('warning', { size: 13 })} ` : fedCls === 'warn' ? `${icon('timer', { size: 13 })} ` : '';
+  return `<div class="pp-head"><div class="pp-big" title="Everyone living in your states">${icon('people', { size: 30 })}<b>${t.people == null ? '—' : esc(kHeads(t.people))}</b><span>people</span></div><div class="pp-tiles">`
+    + tile('worker', t.jobless == null ? '—' : esc(kHeads(t.jobless)), 'jobless', 'People without work in your states (those on a family plot count as working)')
+    + tile('grain', `${fedMark}${pctOr(t.fed)}`, nFam > 0 ? `fed, ${nFam} in famine` : 'fed', 'Share of its food needs met, averaged over your people', fedCls)
+    + tile('book', pctOr(t.lit), 'literacy', 'Share of your people who can read, averaged over your states')
+    + tile('building', pctOr(t.city), 'in cities', 'Share of your people who live in cities')
+    + `</div></div>`;
+}
+
+const fedMini = (v) => {
+  if (!Number.isFinite(v)) return DASHT;
+  if (v < 0.8) return `<span class="num tn tn-neg" title="under 80% of its food needs met">${icon('warning', { size: 12 })}${esc(pct(v))}</span>`;
+  if (v < 0.95) return `<span class="num tn tn-warn" title="short of food: under 95% of needs met">${icon('timer', { size: 12 })}${esc(pct(v))}</span>`;
+  return `<span class="num">${esc(pct(v))}</span>`;
+};
+const livingMini = (v, explain = null) => (Number.isFinite(v) ? `<span class="num${explain ? ' ex' : ''}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''} title="standard of living, 0 to 99">${esc(num(v, 1))}</span>` : DASHT);
+
+/** strataHtml(strata, openSt) -> V3's three columns (Lower / Middle / Upper); a click on a column unfolds its professions below. */
+export function strataHtml(strata, openSt = new Set()) {
+  if (!strata) return `<p class="lw-dim">${icon('lock')}People by profession: not yet</p>`;
+  const total = strata.reduce((a, s) => a + s.people, 0);
+  const cards = strata.map((s) => {
+    const o = openSt.has(s.id);
+    const wage = Number.isFinite(s.wage) ? `<span class="num">${esc(money(s.wage))}</span>` : `<span class="num" title="${s.id === 'upper' ? 'They live on rent and dividends, not wages' : 'no wage known yet'}">${s.id === 'upper' ? `${icon('info', { size: 12 })}rent` : '—'}</span>`;
+    return `<div class="pp-sc${o ? ' open' : ''}" data-stratum="${esc(s.id)}" role="button" tabindex="0" aria-expanded="${o}" title="${esc(`${s.name} strata: ${s.profs.map((q) => q.name).join(', ') || 'nobody yet'}. Click to see each profession`)}">`
+      + `<div class="pp-sc-h">${icon(s.icon, { size: 16 })}<b>${esc(s.name)}</b><span class="pp-ch">${o ? '⌄' : '›'}</span></div>`
+      + `<div class="pp-sc-big">${esc(kHeads(s.people))}<small>${total > 0 ? esc(pct(s.people / total)) : ''}</small></div>`
+      + `<dl><div title="average weekly wage"><dt>${icon('coin', { size: 12 })}Wage</dt><dd>${wage}</dd></div>`
+      + `<div title="standard of living, 0 to 99"><dt>${icon('level', { size: 12 })}Living</dt><dd>${livingMini(s.living)}</dd></div>`
+      + `<div title="share of food needs met"><dt>${icon('grain', { size: 12 })}Fed</dt><dd>${fedMini(s.fed)}</dd></div></dl></div>`;
+  }).join('');
+  const more = strata.filter((s) => openSt.has(s.id)).map((s) => `<div class="pp-sd"><b>${icon(s.icon, { size: 14 })}${esc(s.name)}</b>`
+    + (s.profs.length ? s.profs.map((q) => `<div class="pp-gr pp-sdr"><button type="button" class="pp-open" ${nav('workforce', { prof: q.id })} title="Open ${esc(q.name)} in Workforce">${icon('worker', { size: 13 })}${esc(q.name)}</button>`
+      + `<span class="n">${esc(kHeads(q.heads))}</span><span class="n">${Number.isFinite(q.wage) ? esc(money(q.wage)) : '—'}</span></div>`).join('') : `<span class="lw-dim">nobody</span>`)
+    + `</div>`).join('');
+  return `<div class="pp-strata">${cards}</div>${more}`;
+}
+
+/** mapChipsHtml(profs) -> the compact chip row that picks the profession the map's standard-of-living view shows. */
+function mapChipsHtml(profs) {
+  const chipB = (id, label) => `<button type="button" class="pp-chip" ${nav('map', { overlay: 'living', prof: id })} title="Show ${esc(label)} on the map: standard of living">${esc(label)}</button>`;
+  return `<div class="pp-chips">${chipB('', 'Everyone')}${(profs ?? []).map((q) => chipB(q.id, q.name)).join('')}</div>`;
+}
+
+/** populationHtml(model, open, sort, shut, openSt) -> the Overview tab: the three strata, births and deaths, the map profession chips, the Laws link. */
+export function populationHtml(model, open = new Set(), sort = null, shut = new Set(), openSt = new Set()) {
+  return fold('strata', 'people', 'Social classes', strataHtml(model.strata ?? null, openSt), shut)
+    + fold('growth', 'people', 'Births and deaths', growthHtml(model.nat, model.nid), shut, 'per 1,000 a year')
+    + fold('mapmode', 'map', 'Show on the map', mapChipsHtml(model.profList), shut)
+    + `<div class="pp-foot"><button type="button" ${nav('laws', {})} title="Housing and migration laws decide where people live and how freely they move">${icon('laws')}Laws: housing and migration</button></div>`;
+}
+
+/** compositionHtml(model, shut) -> your people by profession and by state, as two treemaps stacked (the sim keeps no culture per person). */
+export function compositionHtml(model, shut = new Set()) {
   const byProf = new Map();
   for (const r of model.rows) for (const q of r.profs ?? []) if (q.heads > 0) { const c = byProf.get(q.id) ?? { label: q.name, value: 0, icon: 'worker', color: `var(--pf-${q.p})`, href: { open: 'workforce', args: { prof: q.id } } }; c.value += q.heads; byProf.set(q.id, c); }
   const byState = model.rows.filter((r) => r.people > 0).map((r) => ({ label: r.name, value: r.people, icon: 'state', href: { open: 'state', args: { state: r.id } } }));
-  const tm = (items, title) => treemap(items, { w: 220, h: 150, top: 5, fmt: (v) => kHeads(v), title });
-  return `<div class="pp-tms"><div>${tm([...byProf.values()], 'People by profession')}</div><div>${tm(byState, 'People by state')}</div></div>`;
+  const tm = (items, title) => treemap(items, { w: 400, h: 170, top: 5, fmt: (v) => kHeads(v), title });
+  return `<div class="pp-tms">${fold('by-prof', 'worker', 'People by profession', tm([...byProf.values()], 'People by profession'), shut)}${fold('by-state', 'state', 'People by state', tm(byState, 'People by state'), shut)}</div>`;
 }
 
-/** populationHtml(model, open) -> the screen (open = Set of state ids whose unfolded row shows). */
-export function populationHtml(model, open = new Set(), sort = null) {
-  const h = (k, ic, label, n = true) => `<th scope="col"${n ? ' class="n"' : ''} ${sortAttrs('population', k, sort, label)}>${icon(ic)}${esc(label)}${sortMark(sort, k)}</th>`;
-  const th = `<tr>${h('name', 'state', 'State', false)}${h('people', 'people', 'People')}${h('living', 'level', 'Standard of living')}${h('fed', 'grain', 'Fed', false)}${h('jobless', 'worker', 'Unemployed')}`
-    + `${h('literacy', 'book', 'Literacy')}${h('city', 'building', 'In cities')}${h('unrest', 'unrest', 'Turmoil', false)}</tr>`;
-  const body = sortRows(model.rows, sort, PP_SORT).map((r) => {
-    const isOpen = open.has(r.id);
-    return `<tr data-state="${esc(r.id)}" class="pp-row${isOpen ? ' open' : ''}"><th scope="row"><button type="button" class="pp-chev" data-toggle-state="${esc(r.id)}" aria-expanded="${isOpen}" title="${isOpen ? 'hide' : 'show'} who lives here and the rest of the figures">${isOpen ? '⌄' : '›'}</button><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id, tab: 'people' }) })}>${icon('state')}${esc(r.name)}</button></th>`
-      + `<td class="n">${k(r.people)}</td><td class="n">${value(r.living, 'qty', { icon: 'level', explain: `needs:${r.id}` })}</td>`
-      + `<td>${sbar(r.fed, r.fed < 0.8 ? 'var(--neg)' : r.fed < 1 ? 'var(--warn)' : 'var(--pos)')}${fedCell(r.fed, r.famine, `fed:${r.id}`)}</td>`
-      + `<td class="n">${heads(r.jobless, `jobless:${r.id}`)}</td>`
-      + `<td class="n">${value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })}</td><td class="n">${sbar(r.city, 'var(--info)')}${value(r.city, 'pct', { icon: null })}</td>`
-      + `<td>${unrestCell(r.unrest, `unrest:${r.id}`)}</td></tr>${profRow(r, isOpen, model)}`;
-  }).join('');
-  const anyFamine = model.rows.some((r) => r.famine.famine);
-  const alarm = anyFamine ? `<p class="note tn tn-neg">${icon('warning')}Famine: people have had under ${pct(POP.FAM_IN)} of their food for ${FAMINE_WEEKS} weeks or more in ${esc(model.rows.filter((r) => r.famine.famine).map((r) => r.name).join(', '))}. <button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('grain')}Open the Famine tab</button></p>` : '';
-  const nFam = model.rows.filter((r) => r.famine.famine).length;
-  const tot = model.rows.reduce((a, r) => a + (Number.isFinite(r.people) ? r.people : 0), 0);
-  const decisions = `<div class="sect-h">${icon('cards')}Decisions</div><div class="pp-acts"><b>${icon('grain')}Famine relief</b>`
-    + (model.banLeft > 0 && model.staple ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' }) : '')
-    + (nFam > 0 ? `<button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('warning')}${nFam} state${nFam === 1 ? '' : 's'} in famine: see causes and relief</button>` : `<span class="lw-dim">No state in famine. Causes and relief are on the Famine tab.</span>`)
-    + `${lockChip('Open granaries, soup kitchens and buying abroad: not yet available')}</div>`
-    + `<div class="pp-acts"><b>${icon('warning')}Disease</b><button type="button" class="pp-q" data-on="1">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button></div>`
-    + `<div class="pp-acts"><b>${icon('laws')}Laws</b><button type="button" data-open="laws">${icon('laws')}Open Laws: housing and migration</button></div>`
-    // bible s.13: sanitation and tenements (links to build), through the building planner (night 3)
-    + `<div class="pp-acts"><b>${icon('crane')}Build</b>${[['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${attrs({ 'data-open': 'planner', 'data-args': JSON.stringify({ type: t }) })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('')}</div>`;
-  return `${alarm}${decisions}${natHtml(model.nat, model.nid, model.lit, tot)}${compositionHtml(model)}<div class="sect-h" title="open a state (›) for who lives there, housing, rent, disease, births, deaths and movement">${icon('state')}Your states<small class="pp-sm">${model.rows.length} states</small></div>`
-    + `<div class="pp-wrap"><table class="kt pp"><thead>${th}</thead><tbody>${body}</tbody></table></div>`;
+/** stateRowHtml(r, isOpen, model) -> one state: four figures, and (unfolded) the rest with the state's own actions. */
+function stateRowHtml(r, isOpen, model) {
+  const mark = r.famine?.famine ? `<span class="tn tn-neg" title="famine: ${r.famine.weeks >= FAMINE_WEEKS ? `under ${pct(POP.FAM_IN)} fed for ${FAMINE_WEEKS} weeks or more` : 'people are starving'}">${icon('warning', { size: 13 })}</span>`
+    : r.famine?.weeks > 0 ? `<span class="tn tn-warn" title="famine watch: ${r.famine.weeks} of ${FAMINE_WEEKS} weeks under ${pct(POP.FAM_IN)} fed">${icon('timer', { size: 13 })}</span>` : '';
+  const head = `<div class="pp-gr pp-rh"><span class="pp-nm"><b class="pp-ch">${isOpen ? '⌄' : '›'}</b><button type="button" class="pp-open" ${nav('state', { state: r.id, tab: 'people' })} title="Open ${esc(r.name)}">${icon('state', { size: 14 })}${esc(r.name)}</button>${mark}</span>`
+    + `<span class="n">${Number.isFinite(r.people) ? esc(kHeads(r.people)) : '—'}</span><span class="n">${livingMini(r.living, `needs:${r.id}`)}</span><span class="n">${fedMini(r.fed)}</span>`
+    + `<span class="n">${Number.isFinite(r.jobless) ? `<span class="num ex" data-explain="jobless:${esc(r.id)}" tabindex="0">${esc(kHeads(r.jobless))}</span>` : DASHT}</span></div>`;
+  if (!isOpen) return `<div class="pp-r" data-state="${esc(r.id)}">${head}</div>`;
+  const kv = (ic, label, v) => `<div class="pp-kc"><span>${icon(ic, { size: 13 })}${esc(label)}</span><b>${v}</b></div>`;
+  const facts = `<div class="pp-facts">`
+    + `<span title="people working a family plot of subsistence farming">${icon('plot', { size: 13 })}On plots ${heads(r.onPlot, `plots:${r.id}`)}</span>`
+    + `<span>${icon('building', { size: 13 })}Housing ${k(r.housing)}</span><span>${icon('coin', { size: 13 })}Rent ${value(r.rent, 'money', { explain: `rent:${r.id}` })}</span>`
+    + `<span>${icon('people', { size: 13 })}Births a month ${heads(r.births)}</span><span>${icon('cross', { size: 13 })}Deaths a month ${heads(r.deaths, `deaths:${r.id}`)}</span>`
+    + `<span>${icon('migration', { size: 13 })}Moved in ${heads(r.migIn, `migration:${r.id}`)}</span>`
+    + `<span>${icon('migration', { size: 13 })}Moved out ${heads(r.migOut, `migration:${r.id}`)}${r.outCapped ? ' <small class="tn tn-warn" title="This state hit the monthly limit: at most a set share of its people a month can leave">capped</small>' : ''}</span></div>`;
+  let comp = '';
+  if (r.profs?.length && r.people > 0) {
+    const segs = r.profs.filter((x) => x.heads > 0).map((x) => `<i style="width:${(x.heads / r.people * 100).toFixed(2)}%;background:var(--pf-${x.p})" title="${esc(x.name)} ${esc(num(x.heads, 1))}k"></i>`).join('');
+    const top = r.profs.filter((x) => x.heads > 0).sort((a, b) => b.heads - a.heads).slice(0, 4)
+      .map((x) => `<span class="pp-pf"><i style="background:var(--pf-${x.p})"></i>${esc(x.name)} <b>${esc(num(x.heads, x.heads < 10 ? 1 : 0))}k</b></span>`).join('');
+    comp = `<span class="pp-stack" role="img" aria-label="people by profession">${segs}</span><div class="pp-pfs">${top}</div>`;
+  }
+  const relief = r.famine?.weeks > 0 && model?.staple ? `<button type="button" class="pp-guar" ${attrs({ 'data-state': r.id })} title="Order a guaranteed supply of the staple to this state from next week">${icon('shield')}Guarantee ${esc(model.staple)} supply</button>` : '';
+  const acts = `<div class="pp-acts"><button type="button" ${nav('workforce', { state: r.id })}>${icon('worker')}See workers</button>`
+    + (r.famine?.weeks > 0 || r.famine?.famine ? `<button type="button" class="pp-tabgo" data-pp-tab="famine">${icon('grain')}Famine: causes and relief</button>` : '') + relief
+    + `<button type="button" class="pp-q" data-on="1" title="Close the ports to sick arrivals (all your ports)">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button>`
+    + [['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${nav('planner', { type: t })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('') + `</div>`;
+  return `<div class="pp-r open" data-state="${esc(r.id)}">${head}<div class="pp-more"><div class="pp-kv4">`
+    + kv('book', 'Literacy', value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })) + kv('building', 'In cities', value(r.city, 'pct', { icon: null }))
+    + kv('unrest', 'Turmoil', unrestCell(r.unrest, `unrest:${r.id}`)) + kv('warning', 'Disease', diseaseCell(r.disease, r.id))
+    + `</div><div class="pp-fedl">${icon('grain', { size: 13 })}Fed ${fedCell(r.fed, r.famine ?? { weeks: 0, famine: false, share: 0 }, `fed:${r.id}`)}</div>${comp}${facts}${acts}</div></div>`;
 }
+
+/** statesHtml(model, open, sort, shut) -> the States tab: one sortable row per own state; a click unfolds it. */
+export function statesHtml(model, open = new Set(), sort = null, shut = new Set()) {
+  const h = (key, ic, label, title, n = true) => `<span${n ? ' class="n"' : ''} ${sortAttrs('population', key, sort, title)}>${icon(ic, { size: 12 })}${esc(label)}${sortMark(sort, key)}</span>`;
+  const th = `<div class="pp-gr pp-th">${h('name', 'state', 'State', 'State', false)}${h('people', 'people', 'People', 'People')}${h('living', 'level', 'Living', 'Standard of living')}${h('fed', 'grain', 'Fed', 'Fed')}${h('jobless', 'worker', 'Jobless', 'Unemployed')}</div>`;
+  const body = sortRows(model.rows, sort, PP_SORT).map((r) => stateRowHtml(r, open.has(r.id), model)).join('');
+  return fold('states', 'state', 'Your states', `${th}${body}`, shut, `${model.rows.length} states`);
+}
+
+/** chartsHtml(model, shut) -> the Charts tab. */
+export const chartsHtml = (model, shut = new Set()) => compositionHtml(model, shut);
 
 
 // ---------------------------------------------------------------- Famine tab (Victoria 3 style: every starving state, its cause, the lever)
-export const POP_TABS = Object.freeze([['overview', 'Overview', 'people'], ['famine', 'Famine', 'grain']]);
+export const POP_TABS = Object.freeze([['overview', 'Overview', 'people'], ['charts', 'Charts', 'trend'], ['states', 'States', 'state'], ['famine', 'Famine', 'grain']]);
 
-/** startTab(args) -> the tab a visit opens on: { tab: 'famine' } opens the Famine tab, anything else the Overview. */
-export const startTab = (args) => (args?.tab === 'famine' ? 'famine' : 'overview');
+/** startTab(args) -> the tab a visit opens on: { tab: 'famine' | 'charts' | 'states' } opens it, anything else the Overview. */
+export const startTab = (args) => (POP_TABS.some(([k]) => k === args?.tab) ? args.tab : 'overview');
 
 /** tabsHtml(tab, nFam) -> the tab bar; the Famine tab carries the number of states in famine. */
 export function tabsHtml(tab, nFam = 0) {
@@ -295,7 +404,7 @@ const sortedTriage = (triage) => [...triage].sort((a, b) => (b.hungry || 0) - (a
 /** famineHeader(triage) -> three stat tiles: states in famine, hungry people, Grain short a week. */
 export function famineHeader(triage) {
   const nFam = famineCount(triage), hungry = triage.reduce((a, x) => a + (x.hungry || 0), 0), short = triage.reduce((a, x) => a + (x.short || 0), 0), good = triage[0]?.goodName ?? 'Grain';
-  const tile = (ic, tone, label, v, title) => `<div class="fam-tile tn ${tone}" title="${esc(title)}">${icon(ic)}<span class="fam-tl">${esc(label)}</span><b class="num">${v}</b></div>`;
+  const tile = (ic, tone, label, v, title) => `<div class="st ${tone.replace('tn-', '')}" title="${esc(title)}"><b>${icon(ic, { size: 16 })}${v}</b><span>${esc(label)}</span></div>`;
   return `<div class="fam-tiles">${tile('warning', 'tn-neg', 'Hungry states', `${nFam}`, `states under 80% fed or with people in famine; ${triage.filter((x) => x.share >= FAMINE_SHARE_MIN).length} of them in famine (${FAMINE_WEEKS} weeks or more under ${pct(POP.FAM_IN)} fed)`)
     + tile('people', 'tn-neg', 'Hungry', `${esc(kHeads(hungry))} people`, 'people who get less food than they need, in every listed state')
     + tile('basket', 'tn-warn', 'Short', `${esc(qtyText(short))} ${esc(good)} a week`, `${good} a week the hungry still need, over all listed states: units of ${good} per week, the unit the markets and orders use`)}</div>`;
@@ -330,98 +439,107 @@ function famineCards(x, tables) {
 }
 
 /** famineDetail(x, tables) -> the right panel for one state: title, why, breakdown, options. */
-function famineDetail(x, tables) {
+function famineDetail(x, tables, shut = new Set()) {
   const d = trendOf(x), good = x.goodName ?? 'Grain', q = (v) => (Number.isFinite(v) ? `${esc(qtyText(v))} ${esc(good)}` : '—');
   const pts = d == null ? '' : Math.abs(d) < 0.03 ? 'About the same as 4 weeks ago' : `${d > 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(d) * 100)} points in 4 weeks`;
   const kv = (l, v) => `<div><dt>${l}</dt><dd class="num">${v}</dd></div>`;
   const info = (x.notes ?? []).filter((n) => !LOCKED.test(n)).map((n) => `<p class="pp-note">${icon('info', { size: 12 })}${esc(n)}</p>`).join('');
   return `<div class="fam-detail"><h3 class="fam-title">${esc(x.name)}: ${esc(pct(x.fed))} fed, ${esc(kHeads(x.hungry))} hungry<small>${esc(pts)}</small></h3>`
-    + `<div class="sect-h">${icon('why')}Why they go hungry</div><p class="fam-why">${esc(x.text)}</p>`
+    + fold('fam-why', 'why', 'Why they go hungry', `<p class="fam-why">${esc(x.text)}</p>`
     + `<dl class="fam-kv">${kv('Need a week', q(x.need))}${kv('Got', q(x.got ?? Math.max(0, (x.need ?? 0) - (x.short ?? 0))))}${kv('Short', q(x.short))}${kv('Own plot food', q(x.plot))}${kv('Shipped out', q(x.out))}${kv('Price × base', Number.isFinite(x.priceX) ? `${esc(num(x.priceX, 1))}×` : '—')}</dl>`
-    + `${info}<p class="fam-whyl"><button type="button" class="al-why" data-why="explain:fed:${esc(x.state)}">${icon('why')}Why? (full chain)</button></p>`
-    + `<div class="sect-h">${icon('cards')}What you can do</div>${famineCards(x, tables)}</div>`;
+    + `${info}<p class="fam-whyl"><button type="button" class="al-why" data-why="explain:fed:${esc(x.state)}">${icon('why')}Why? (full chain)</button></p>`, shut)
+    + fold('fam-do', 'cards', 'What you can do', famineCards(x, tables), shut) + `</div>`;
 }
 
 /** famineTabHtml(triage, model, sel, tables) -> the Famine tab: three tiles, state list (left), detail of the selected state (right), or the empty state (pure). */
-export function famineTabHtml(triage, model, sel = null, tables = null) {
+export function famineTabHtml(triage, model, sel = null, tables = null, shut = new Set()) {
   if (!Array.isArray(triage)) return `<p class="note">${icon('timer')}Reading the granaries…</p>`;
   if (!triage.length) {
     const near = [...(model?.rows ?? [])].filter((r) => Number.isFinite(r.fed)).sort((a, b) => a.fed - b.fed).slice(0, 3);
     return `<p class="note tn tn-pos">${icon('check')}No famine. States closest to it:</p><ul class="pp-near">${near.map((r) => `<li><button type="button" class="pp-open" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: r.id }) })}>${icon('state')}${esc(r.name)}</button> fed ${esc(pct(r.fed))} · famine watch ${r.famine.weeks} of ${FAMINE_WEEKS} weeks</li>`).join('')}</ul>`;
   }
   const rows = sortedTriage(triage), cur = rows.find((x) => x.state === sel) ?? rows[0];
-  return `${famineHeader(triage)}<div class="fam-md">${famineList(rows, cur.state)}${famineDetail(cur, tables)}</div>`;
+  const extras = (model?.banLeft > 0 && model.staple ? chip('info', `${model.staple} exports banned: ${model.banLeft} wk left`, { icon: 'crossed-export', title: 'cancel or renew it in Trade, under Trade orders' }) : '')
+    + lockChip('Open granaries, soup kitchens and buying abroad: not yet available');
+  return `${famineHeader(triage)}<div class="fam-x">${extras}</div><div class="fam-md">${famineList(rows, cur.state)}${famineDetail(cur, tables, shut)}</div>`;
 }
 
-/** populationScreenHtml(model, { tab, open, sort, triage, fsel, tables }) -> the tab bar and the chosen tab (pure). */
-export function populationScreenHtml(model, { tab = 'overview', open = new Set(), sort = null, triage = null, fsel = null, tables = null } = {}) {
-  return tabsHtml(tab, famineCount(triage, model)) + (tab === 'famine' ? famineTabHtml(triage, model, fsel, tables) : populationHtml(model, open, sort));
+/** populationScreenHtml(model, { tab, open, sort, triage, fsel, tables, shut, openSt }) -> head plate, tab bar and the chosen tab (pure). */
+export function populationScreenHtml(model, { tab = 'overview', open = new Set(), sort = null, triage = null, fsel = null, tables = null, shut = new Set(), openSt = new Set() } = {}) {
+  const nFam = famineCount(triage, model);
+  const body = tab === 'famine' ? famineTabHtml(triage, model, fsel, tables, shut) : tab === 'charts' ? chartsHtml(model, shut)
+    : tab === 'states' ? statesHtml(model, open, sort, shut) : populationHtml(model, open, sort, shut, openSt);
+  return headHtml(model, nFam) + tabsHtml(tab, nFam) + body;
 }
 
 const CSS = `
-.pp-tabs { display: flex; gap: 4px; margin: 0 0 8px; } .pp-tab { padding: 3px 12px; } .pp-tab.on { color: var(--gold-hi); box-shadow: inset 0 -2px 0 var(--gold); } .pp-n { color: var(--neg); }
+.scr-population { min-width: 0; max-width: 100%; overflow-x: hidden; }
+.scr-population .pp-head { display: grid; gap: 6px; margin: 0 0 8px; }
+.scr-population .pp-big { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--row); border: 1px solid #6f603866; border-left: 3px solid var(--gold); }
+.scr-population .pp-big b { font: 700 26px var(--serif); color: var(--gold-hi); } .scr-population .pp-big span { color: var(--dim); font-size: 13px; } .scr-population .pp-big .ic { color: var(--gold); }
+.scr-population .pp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.scr-population .pp-t { min-height: 52px; align-content: center; } .scr-population .pp-t .ic { color: var(--gold); } .scr-population .pp-t span { white-space: normal; line-height: 1.15; }
+.pp-tabs { display: flex; gap: 2px; margin: 0 0 8px; border-bottom: 1px solid #ffffff22; } .pp-tab { padding: 3px 9px; font-size: 13px; background: none; border: none; box-shadow: none; } .pp-tab.on { color: var(--gold-hi); box-shadow: inset 0 -2px 0 var(--gold); } .pp-n { color: var(--neg); }
 .pp-tabgo { padding: 1px 8px; font-size: 12px; }
-.pp-fh { margin: 0 0 6px; font-weight: 600; } .pp-near { margin: 4px 0; padding-left: 18px; }
-.fam-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; } .fam-tile { display: flex; flex: 1 1 160px; min-width: 0; align-items: center; gap: 6px; padding: 6px 10px; background: var(--row); border: 1px solid #6f603866; }
-.fam-tl { color: var(--dim); font-size: 12px; } .fam-tile b { margin-left: auto; color: var(--tc, var(--ink)); }
-.fam-md { display: flex; gap: 12px; align-items: flex-start; } .fam-list { flex: 0 1 45%; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .fam-detail { flex: 1 1 0; min-width: 0; }
+.pp-sec { margin: 0 0 6px; } .pp-sech { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; background: #ffffff0a; border: none; border-bottom: 1px solid #ffffff22; box-shadow: none; color: #e8dcc0; font: 600 13.5px var(--serif); text-align: left; }
+.pp-sech:hover { color: var(--gold-hi); } .pp-sech small { margin-left: auto; font: italic 11.5px var(--serif); color: var(--dim); } .pp-ch { color: var(--gold); width: 12px; font-size: 15px; }
+.pp-secb { padding: 6px 2px 2px; min-width: 0; }
+.pp-strata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pp-sc { cursor: pointer; padding: 6px 7px; background: linear-gradient(180deg, #34424c, #252f37); border: 1px solid #6f603866; border-top: 3px solid var(--gold-lo); min-width: 0; } .pp-sc:hover, .pp-sc.open { background: var(--row-hi); border-top-color: var(--gold); }
+.pp-sc-h { display: flex; align-items: center; gap: 4px; } .pp-sc-h b { flex: 1; font: 600 13px var(--serif); } .pp-sc-h .ic { color: var(--gold); }
+.pp-sc-big { font: 700 20px var(--serif); margin: 2px 0 4px; } .pp-sc-big small { margin-left: 5px; font: 11px var(--serif); color: var(--dim); }
+.pp-sc dl { margin: 0; display: grid; gap: 2px; font-size: 12px; } .pp-sc dl > div { display: flex; justify-content: space-between; gap: 4px; } .pp-sc dt { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; } .pp-sc dd { margin: 0; }
+.pp-sd { margin: 6px 0 0; padding: 4px 6px; background: var(--row); border-left: 3px solid var(--gold-lo); } .pp-sd > b { display: flex; gap: 4px; align-items: center; color: var(--gold-hi); margin-bottom: 2px; }
+.pp-gr { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; } .pp-sdr { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); font-size: 12.5px; }
+.pp-gr .n { text-align: right; white-space: nowrap; } .pp-gr .num { white-space: nowrap; }
+.pp-th { padding: 2px 6px; font-size: 11.5px; color: var(--dim); border-bottom: 1px solid #ffffff22; } .pp-th > span { display: inline-flex; gap: 2px; align-items: center; justify-content: flex-end; padding: 2px; } .pp-th > span:first-child { justify-content: flex-start; }
+.pp-r { background: var(--row); margin: 2px 0; border-left: 3px solid transparent; cursor: pointer; } .pp-r:hover { background: var(--row-hi); } .pp-r.open { background: var(--row-hi); border-left-color: var(--gold); }
+.pp-rh { padding: 4px 6px; } .pp-nm { display: flex; align-items: center; gap: 3px; min-width: 0; } .pp-nm > .tn { flex: none; }
+.pp-open { background: transparent; border-color: transparent; box-shadow: none; padding: 1px 4px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pp-open:hover:not([disabled]) { background: #ffffff10; }
+.pp-more { display: grid; gap: 6px; padding: 4px 8px 8px 20px; cursor: default; }
+.pp-kv4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; } .pp-kc { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 6px; background: #0003; font-size: 12.5px; } .pp-kc > span { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
+.pp-fedl { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; } .pp-fm { display: inline-block; } .pp-fm .chip { font-size: 11px; padding: 0 5px; }
+.pp-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; } .pp-facts > span { display: inline-flex; gap: 4px; align-items: center; }
+.pp-stack { display: flex; height: 12px; border-radius: 3px; overflow: hidden; border: 1px solid #000; max-width: 100%; } .pp-stack i { display: block; height: 100%; box-shadow: inset -1px 0 0 #0006; }
+.pp-pfs { display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; font-size: 12px; } .pp-pf { display: inline-flex; gap: 4px; align-items: center; } .pp-pf i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid #000; }
+.pp-acts { display: flex; gap: 4px; flex-wrap: wrap; } .pp-acts button, .pp-foot button { padding: 2px 8px; font-size: 12px; }
+.pp-foot { margin: 8px 0 0; } .pp-chips { display: flex; flex-wrap: wrap; gap: 4px; } .pp-chip { padding: 1px 8px; font-size: 12px; border-radius: 10px; }
+.pp-tms { display: grid; gap: 6px; } .pp-tms .tm-svg { max-width: 100%; height: auto; } .pp-tms .tm { min-width: 0; }
+.fam-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; } .fam-tiles .st { min-height: 52px; } .fam-tiles .st span { white-space: normal; }
+.fam-md { display: flex; flex-direction: column; gap: 8px; } .fam-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .fam-detail { min-width: 0; }
 .fam-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; padding: 4px 8px; background: var(--row); cursor: pointer; border-left: 3px solid transparent; }
 .fam-row:hover { background: var(--row-hi); } .fam-row.on { background: var(--row-hi); border-left-color: var(--gold); }
 .fam-n { display: inline-flex; gap: 4px; align-items: center; min-width: 0; flex: 1 1 110px; font-weight: 600; } .fam-fed { display: inline-flex; align-items: center; gap: 4px; } .fam-h { min-width: 3.5em; text-align: right; }
 .fam-c { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--tc, var(--dim)); flex: 1 1 100%; } .fam-fed small { font-size: 11px; color: var(--tc); }
 .fam-go { padding: 0 4px; margin-left: auto; background: transparent; border-color: transparent; box-shadow: none; }
-.fam-title { margin: 0 0 4px; font-size: 16px; } .fam-title small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
-.fam-why { margin: 2px 0 6px; } .fam-kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; margin: 0 0 6px; } .fam-kv > dt { color: var(--dim); font-size: 12px; margin: 0; } .fam-kv > dd { margin: 0 0 2px; }
+.fam-title { margin: 0 0 4px; font-size: 15px; } .fam-title small { display: block; color: var(--dim); font-size: 12px; font-weight: 400; }
+.fam-why { margin: 2px 0 6px; } .fam-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0 0 6px; } .fam-kv > div { min-width: 0; } .fam-kv > div > dt { color: var(--dim); font-size: 12px; margin: 0; } .fam-kv > div > dd { margin: 0 0 2px; }
 .fam-whyl { margin: 4px 0 8px; } .fam-detail .al-why { background: none; border: none; box-shadow: none; padding: 0 2px; color: var(--dim); text-decoration: underline; font-size: 12px; }
 .fam-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .fam-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; background: var(--row); border: 1px solid #6f603866; } .fam-card.rec { border-color: var(--gold); }
-.fam-card.lock { opacity: .55; } .fam-cb { flex: 1 1 220px; min-width: 0; } .fam-ba { flex: 0 0 auto; } .fam-recd { color: var(--gold-hi); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.fam-card.lock { opacity: .55; } .fam-cb { flex: 1 1 200px; min-width: 0; } .fam-ba { flex: 0 0 auto; } .fam-recd { color: var(--gold-hi); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .fam-eff { margin: 2px 0 0; font-size: 12.5px; } .fam-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 3px 0 0; font-size: 11.5px; color: var(--dim); } .fam-meta > span { display: inline-flex; gap: 3px; align-items: center; }
-@media (max-width: 900px) { .fam-md { flex-direction: column; } .fam-list, .fam-detail { flex: 1 1 auto; width: 100%; } }
-.pp-note { display: block; width: 100%; font-size: 11.5px; opacity: .75; font-style: italic; } .pp-lock { color: var(--dim); }
-.pp-tms { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
-.pp-wrap { overflow-x: hidden; }
-.pp-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; } .pp-facts > span { display: inline-flex; gap: 4px; align-items: center; }
-.pp-fm { display: block; margin-top: 2px; } .pp-fm .chip { font-size: 11px; padding: 0 5px; }
-.pp-wrap table.kt th, .pp-wrap table.kt td { padding-left: 6px; padding-right: 6px; } .pp-wrap table.kt th { white-space: normal; line-height: 1.15; }
-.pp-wrap table.kt th[scope="row"] { white-space: nowrap; }   /* night 3: Kelquinsund wrapped under its chevron */
-.pp-nat { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; } .pp-nat small { color: var(--dim); font-style: italic; }
-.pp-open { background: transparent; border-color: transparent; box-shadow: none; padding: 1px 4px; font-weight: 600; }
-.pp-open:hover:not([disabled]) { background: #ffffff10; }
-.pp-row { cursor: pointer; }
-.pp-chev { width: 18px; height: 22px; padding: 0; justify-content: center; background: none; border: none; box-shadow: none; color: var(--gold); font-size: 17px; }
-.pp-bar { display: inline-block; width: 28px; height: 7px; margin-right: 5px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; }
-.pp-bar i { display: block; height: 100%; background: var(--c); }
-tr.pp-row.open { background: var(--row-hi); }
-table.kt tbody tr.pp-sub { display: none; background: linear-gradient(180deg, #1c262d, #162026); }
-table.kt tbody tr.pp-sub.on { display: table-row; }
-table.kt tbody tr.pp-sub td { white-space: normal; padding: 6px 10px 8px 34px; }
-.pp-comp { display: flex; flex-direction: column; gap: 6px; }
-.pp-stack { display: flex; height: 14px; border-radius: 3px; overflow: hidden; border: 1px solid #000; box-shadow: inset 0 1px 0 #fff3; max-width: 100%; }
-.pp-stack i { display: block; height: 100%; box-shadow: inset -1px 0 0 #0006; }
-.pp-pfs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
-.pp-pf { display: inline-flex; gap: 4px; align-items: center; } .pp-pf i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid #000; }
-.pp-pf small { color: var(--dim); }
-.pp-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; padding: 6px 8px; background: var(--row); border: 1px solid #6f603866; }
-.pp-acts > b { min-width: 120px; display: inline-flex; gap: 5px; align-items: center; color: var(--gold-hi); font-weight: 600; }
-.pp-sm { margin-left: auto; font: italic 11.5px var(--serif); color: var(--dim); font-variant: normal; letter-spacing: 0; }
-.lw-dim { color: var(--dim); }
-.scr-population > .sect-h:first-child { margin-top: 0; }
+.fam-x { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.pp-bar { display: inline-block; width: 28px; height: 7px; margin-right: 5px; border-radius: 4px; background: #0008; box-shadow: inset 0 1px 2px #000; overflow: hidden; vertical-align: middle; } .pp-bar i { display: block; height: 100%; background: var(--c); }
+.pp-note { display: block; width: 100%; font-size: 11.5px; opacity: .75; font-style: italic; } .pp-lock { color: var(--dim); } .pp-near { margin: 4px 0; padding-left: 18px; }
+.lw-dim { color: var(--dim); font-size: 12.5px; }
 `;
-let openStates = new Set(), ppSort = { key: null, dir: -1 }, ppTab = 'overview', famSel = null, triage = null, triageWeek = -1;
+let openStates = new Set(), openStrata = new Set(), shutSecs = new Set(), ppSort = { key: null, dir: -1 }, ppTab = 'overview', famSel = null, triage = null, triageWeek = -1;
 
 const watch = createFamineWatch();
 let subscribed = false;
 let el = null, ctxRef = null, onClick = null, onKey = null, lastKey = null;
 
-export function captureVisit() { return { sort: ppSort, open: [...openStates], tab: ppTab, famSel }; }
-export function restoreVisit(v) { if (!v) return; ppSort = v.sort ?? ppSort; famSel = v.famSel ?? famSel; openStates = new Set(v.open ?? []); lastKey = null; }
+export function captureVisit() { return { sort: ppSort, open: [...openStates], openSt: [...openStrata], shut: [...shutSecs], tab: ppTab, famSel }; }
+export function restoreVisit(v) { if (!v) return; ppSort = v.sort ?? ppSort; famSel = v.famSel ?? famSel; openStates = new Set(v.open ?? []); openStrata = new Set(v.openSt ?? []); shutSecs = new Set(v.shut ?? []); lastKey = null; }
 
 /** mapFamine(on) -> the map follows the Famine tab (overlay 'famine'), and goes back to the screen's own view (living) when it leaves. Browser only. */
 function mapFamine(on) {
   if (typeof document === 'undefined') return;
   import('../map/map.js').then((m) => m.follow?.({ overlay: on ? 'famine' : 'living' })).catch(() => {});
 }
+
+const flip = (set, key) => { if (set.has(key)) set.delete(key); else set.add(key); };
 
 export function mount(target, ctx) {
   el = target; ctxRef = ctx; lastKey = null; triage = null; triageWeek = -1;
@@ -437,26 +555,29 @@ export function mount(target, ctx) {
     ctx.store.subscribe((snap) => famineStep(watch, snap?.week, snap?.arrays?.fed));
   }
   el.innerHTML = '<section class="scr-population"></section>';
+  const redo = () => { lastKey = null; update(ctxRef.store.snap, ctxRef); };
   onClick = (e) => {
     const tb = e.target.closest('[data-pp-tab]');
-    if (tb) { const k2 = tb.dataset.ppTab; if (k2 !== ppTab) { ppTab = k2; mapFamine(k2 === 'famine'); } lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    if (tb) { const k2 = tb.dataset.ppTab; if (k2 !== ppTab) { const was = ppTab; ppTab = k2; if ((k2 === 'famine') !== (was === 'famine')) mapFamine(k2 === 'famine'); } redo(); return; }
+    const fd = e.target.closest('[data-pp-fold]');
+    if (fd) { flip(shutSecs, fd.dataset.ppFold); redo(); return; }
     const fr = e.target.closest('[data-fam-sel]');
-    if (fr && !e.target.closest('button')) { famSel = fr.dataset.famSel; lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    if (fr && !e.target.closest('button')) { famSel = fr.dataset.famSel; redo(); return; }
     const so = e.target.closest('[data-sort-scope="population"]');
-    if (so) { ppSort = nextSort(ppSort, so.dataset.sort, so.dataset.sort !== 'name'); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
-    const t = e.target.closest('[data-toggle-state]');
-    if (t) { const k2 = t.dataset.toggleState; if (openStates.has(k2)) openStates.delete(k2); else openStates.add(k2); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
-    const pr = e.target.closest('tr.pp-row');   // a click anywhere on a state row opens/closes who lives there
-    if (pr && pr.querySelector('.pp-chev') && !e.target.closest('button, a, input, select, [data-explain], [data-open]')) {
-      const k2 = pr.dataset.state; if (openStates.has(k2)) openStates.delete(k2); else openStates.add(k2); lastKey = null; update(ctxRef.store.snap, ctxRef); return; }
+    if (so) { ppSort = nextSort(ppSort, so.dataset.sort, so.dataset.sort !== 'name'); redo(); return; }
     const g = e.target.closest('.pp-guar');
     if (g) { ctxRef.send({ kind: 'override', args: { kind: 'guarantee', state: g.dataset.state, good: staplePick(ctxRef.tables) } });
       g.outerHTML = chip('info', 'guarantee ordered: from next week', { icon: 'shield' }); return; }
     const q = e.target.closest('.pp-q');
-    if (q) ctxRef.send({ kind: 'quarantine', args: { on: q.dataset.on === '1' } });
+    if (q) { ctxRef.send({ kind: 'quarantine', args: { on: q.dataset.on === '1' } }); return; }
+    if (e.target.closest('button, a, input, select, [data-explain], [data-open]')) return;
+    const sc = e.target.closest('[data-stratum]');   // a click anywhere on a column / row unfolds it
+    if (sc) { flip(openStrata, sc.dataset.stratum); redo(); return; }
+    const pr = e.target.closest('.pp-rh');
+    if (pr) { flip(openStates, pr.closest('[data-state]').dataset.state); redo(); }
   };
   el.addEventListener('click', onClick);
-  onKey = (e) => { const fr = e.target.closest?.('[data-fam-sel]'); if (fr && (e.key === 'Enter' || e.key === ' ') && e.target === fr) { e.preventDefault(); onClick(e); } };
+  onKey = (e) => { const fr = e.target.closest?.('[data-fam-sel], [data-stratum]'); if (fr && (e.key === 'Enter' || e.key === ' ') && e.target === fr) { e.preventDefault(); onClick(e); } };
   el.addEventListener('keydown', onKey);
 }
 
@@ -474,7 +595,7 @@ export function update(snap, ctx) {
     const mine = el;
     ctx.detail('famine').then((d) => { if (el !== mine) return; triage = Array.isArray(d) ? d : []; lastKey = null; update(ctxRef.store.snap, ctxRef); }).catch(() => {});
   }
-  el.firstElementChild.innerHTML = populationScreenHtml(model, { tab: ppTab, open: openStates, sort: ppSort, triage, fsel: famSel, tables: ctx.tables });
+  el.firstElementChild.innerHTML = populationScreenHtml(model, { tab: ppTab, open: openStates, sort: ppSort, triage, fsel: famSel, tables: ctx.tables, shut: shutSecs, openSt: openStrata });
 }
 
 export function unmount() {

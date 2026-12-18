@@ -1,4 +1,5 @@
-// Ledger log (P9 U2; s.8 T21; UI s.17): every decision and note with its date, filterable by kind. Decisions are the
+// Ledger log (P9 U2; s.8 T21; UI s.17), in Victoria 3's journal feel: every decision and note as one line with its date, a chip row of
+// kinds to filter by, a click on a line to unfold it (full text, kind, Why?). Decisions are the
 // reason records the worker keeps (`detail reasons`, the last 4,000; at most 200 a request); notes are the alerts the
 // alerts bar has seen this session (asked for on the bus: 'alertsFeed', so the screens never import each other).
 // A reason row has a Why? link (reason:<week>:<i>), an alert row its alert:<index> link.
@@ -8,8 +9,7 @@
 
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
-import { tone } from '../kit/tone.js';
-import { table } from '../kit/table.js';
+import { vpState, vpTile, vpHead, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { walksBack } from '../../worker/why-kinds.js';
 
@@ -52,48 +52,50 @@ export function logRows(reasons = [], alerts = [], { filter = 'all', mineOnly = 
   return rows.sort((x, y) => y.order - x.order);
 }
 
-function toneCell(r) {
-  const ic = TONE_ICON[r.tone] ?? null;
-  const t = tone(r.tone ?? 'neutral', { icon: ic });
-  return `<span class="chip ${t.cls}">${ic ? icon(ic) : ''}${esc(r.src === 'alert' ? 'note' : kindWord(r.kind))}</span>`;
-}
-
+const TONE_CLS = { pos: 'tn-pos', neg: 'tn-neg', warn: 'tn-warn', info: 'tn-info', fame: 'tn-fame' };
 const CSS = `
-.lgx { display: flex; flex-direction: column; gap: 8px; }
-.lgx-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.lgx-bar h2 { margin: 0 12px 0 0; font-size: 18px; display: flex; gap: 6px; align-items: center; }
-.lgx-tbl { overflow: auto; max-height: calc(var(--uih) * .75); }
-.lgx-tbl td { white-space: normal !important; }
-.lgx-empty { text-align: center; color: var(--dim, #8a8a8a); padding: 14px 0; font-size: 13px; }
+.lgx { display: flex; flex-direction: column; gap: 4px; } .lgx h2 { margin: 0; font-size: 18px; display: flex; gap: 6px; align-items: center; }
+.lgx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .lgx-chips button { font-size: 12px; padding: 1px 7px; } .lgx-chips button.on { outline: 1px solid var(--gold); background: #e2c27c22; }
+.lgx-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lgx .vp-more .lgx-full { white-space: normal; overflow-wrap: anywhere; }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-u2-log')) return;
   const s = document.createElement('style'); s.id = 'css-u2-log'; s.textContent = CSS; document.head.append(s);
+  vpCss('css-vp-log');
 }
 
-let el = null, C = null, reasons = [], alerts = [], filter = 'all', mineOnly = false, lastWeek = null, pending = false;
+let el = null, C = null, reasons = [], alerts = [], filter = 'all', mineOnly = false, lastWeek = null, pending = false, ST = vpState(null), unbind = null;
+const known = new Set();   // every kind seen, so the chip row keeps its chips while one kind is selected
 
 function startYear() { const d = C?.store?.date; return d ? d.year - Math.floor((C.store.week ?? 0) / 52) : 1836; }
 
+const SHORT = (w, y0) => (Number.isFinite(w) ? `wk ${(w % 52) + 1} \u2019${String(y0 + Math.floor(w / 52)).slice(-2)}` : '—');
+
 function render() {
   if (!el) return;
-  const kinds = [...new Set(reasons.map((r) => r.kind))].sort();
-  const sel = el.querySelector('.lgx-kind');
-  const opts = ['all', 'alerts', ...kinds];
-  if (sel && sel.dataset.k !== opts.join()) {
-    sel.dataset.k = opts.join();
-    sel.innerHTML = opts.map((k) => `<option value="${esc(k)}"${k === filter ? ' selected' : ''}>${esc(k === 'all' ? 'everything' : k === 'alerts' ? 'notes (alerts)' : kindWord(k))}</option>`).join('');
-  }
+  for (const r of reasons) known.add(r.kind);
   const y0 = startYear();
-  const rows = logRows(reasons, alerts, { filter, mineOnly, me: C.me, meId: C.meId, name: nameFn(C.tables) }).slice(0, 400);
-  el.querySelector('.lgx-tbl').innerHTML = !rows.length ? `<div class="lgx-empty">${icon('info')} Nothing recorded yet</div>` : table({ sortId: 'log',
-    cols: [{ key: 'date', sort: true, label: 'Date', icon: 'calendar' }, { key: 'kind', sort: true, label: 'Kind', icon: 'log' }, { key: 'text', sort: true, label: 'What happened', icon: 'scroll' }, { key: 'why', label: 'Why?', icon: 'why' }],
-    rows: rows.map((r) => ({ sv: { date: r.week }, cells: { date: `<span class="count">${esc(weekText(r.week, y0))}</span>`, kind: toneCell(r), text: `${icon(r.icon)} ${esc(r.text)}`,
-      why: r.ref ? `<button type="button"${attrs({ 'data-why': r.ref })}>${icon('why')}Why?</button>` : '' } })),
-    empty: 'Nothing recorded yet',
-  });
-  el.querySelector('.lgx-n').textContent = `${rows.length} shown · decisions kept: the last 200 of their kind`;
+  const rows = logRows(reasons, alerts, { filter, mineOnly, me: C.me, meId: C.meId, name: nameFn(C.tables) }).slice(0, 200);
+  const chips = [['all', 'Everything'], ['alerts', 'Notes'], ...[...known].sort().map((k) => [k, cap(kindWord(k))])]
+    .map(([k, l]) => `<button type="button" data-lgf="${esc(k)}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${esc(l)}</button>`).join('')
+    + `<button type="button" data-lgmine class="${mineOnly ? 'on' : ''}" aria-pressed="${mineOnly}" title="Only what your nation did or met">${icon('flag', { size: 12 })}Yours only</button>`;
+  const sorted = vpSorted(rows.map((r, i) => ({ r, i })), 'log', ST, { date: (x) => x.r.week, what: (x) => x.r.text, kind: (x) => (x.r.src === 'alert' ? 'note' : kindWord(x.r.kind)) });
+  const body = !rows.length ? vpEmpty(`${icon('info')}Nothing recorded yet.`) : vpStrip('log', [{ key: 'what', label: 'What happened', num: false }, { key: 'date', label: 'Date' }], ST)
+    + sorted.map(({ r, i }) => {
+      const kw = r.src === 'alert' ? 'note' : kindWord(r.kind);
+      return vpRow(ST, { id: `${r.src}:${r.order}:${i}`, name: `${icon(r.icon, { size: 14 })}<span class="lgx-t">${esc(r.text)}</span>`, tip: `${kw} · ${weekText(r.week, y0)}: ${r.text}`,
+        cols: [`<span class="count" title="${esc(weekText(r.week, y0))}">${esc(SHORT(r.week, y0))}</span>`],
+        more: `<div class="lgx-full ${TONE_CLS[r.tone] ? `tn ${TONE_CLS[r.tone]}` : ''}">${TONE_ICON[r.tone] ? icon(TONE_ICON[r.tone]) : ''}${esc(r.text)}</div>`
+          + `<div class="vp-kv"><span class="k">${esc(cap(kw))}</span><small>${esc(weekText(r.week, y0))}</small>${r.ref ? ` <button type="button"${attrs({ 'data-why': r.ref })}>${icon('why')}Why?</button>` : ''}</div>` });
+    }).join('');
+  const notes = rows.filter((r) => r.src === 'alert').length;
+  el.querySelector('.lgx-body').innerHTML = vpHead({ ic: 'log', big: esc(String(rows.length)), label: 'entries shown', tip: 'Decisions are the last 200 of their kind; notes are the alerts seen this session.' },
+    [vpTile('scroll', esc(String(rows.length - notes)), 'decisions', 'Decisions recorded, newest first'), vpTile('alert', esc(String(notes)), 'notes', 'Alerts seen this session')])
+    + `<div class="lgx-chips" role="group" aria-label="filter">${chips}</div>${body}`;
 }
+
+const cap = (w) => String(w).charAt(0).toUpperCase() + String(w).slice(1);
 
 async function refresh() {
   if (!C || pending) return;
@@ -112,17 +114,18 @@ export function mount(target, ctx) {
   injectCss();
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
-  C = ctx;
-  el.innerHTML = `<section class="lgx" data-screen="log"><div class="lgx-bar"><h2>${icon('log', { size: 20 })}Ledger log</h2>`
-    + `<label>${icon('scales')} Show <select class="lgx-kind" aria-label="kind"></select></label>`
-    + `<label><input type="checkbox" class="lgx-mine"> ${icon('flag')} yours only</label><small class="lgx-n count"></small></div><div class="lgx-tbl"></div></section>`;
-  el.querySelector('.lgx-kind').addEventListener('change', (e) => { filter = e.target.value; refresh(); });
-  el.querySelector('.lgx-mine').addEventListener('change', (e) => { mineOnly = e.target.checked; refresh(); });
+  C = ctx; ST = vpState(null);
+  el.innerHTML = `<section class="lgx" data-screen="log"><h2>${icon('log', { size: 20 })}Ledger log</h2><div class="lgx-body"></div></section>`;
+  unbind = vpBind(el, ST, render);
   el.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-lgf]');
+    if (f) { filter = f.dataset.lgf; refresh(); return; }
+    if (e.target.closest('[data-lgmine]')) { mineOnly = !mineOnly; refresh(); return; }
     const w = e.target.closest('[data-why]');
     if (w) { ctx.bus.emit('whyLink', { ref: w.dataset.why }); ctx.why(w.dataset.why); }
   });
   lastWeek = null;
+  render();
   refresh();
 }
 
@@ -131,4 +134,4 @@ export function update(snap) {
   if (lastWeek == null || snap.week - lastWeek >= 4 || snap.week < lastWeek) { lastWeek = snap.week; refresh(); }
 }
 
-export function unmount() { el?.remove(); el = null; C = null; }
+export function unmount() { unbind?.(); unbind = null; el?.remove(); el = null; C = null; }
