@@ -67,7 +67,8 @@ export function worksStateBuild(ctx, n, best, bar) {
  * the sector is the government's, so only the state adds levels). Construction points are national, so the gap is the
  * nation's: the points wanted last week less the points sold (services.demand / sold hold the nation's figures in each of
  * its states), counted once. One order covers it, in the own state with the most labour, and none while a level of the
- * sector is queued or being built anywhere in the nation (its own site already wants points).
+ * sector is queued or being built anywhere in the nation (its own site already wants points), or while the open levels run
+ * under full (short of staff or materials).
  */
 export function worksConstruction(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal, sv = world.services;
@@ -84,6 +85,11 @@ export function worksConstruction(ctx, n) {
   if (!own.length) return false;
   const i0 = own[0] * nK + k, g = sv.demand[i0] - (sv.sold ? sv.sold[i0] : sv.supply[i0]);
   if (!(g > 1e-6)) return false;
+  // a level that is short of staff or materials makes less than it could, and a new one would be short of the same: none is
+  // ordered while the levels already open could make a level's worth more than they sold
+  let levels = 0;
+  for (const bd of world.buildings) if (bd.type === CONSTRUCTION && !bd.closed && world.states.nation[bd.state] === n) levels += Math.max(0, bd.capacity - (bd.moth ?? 0));
+  if (perLevel > 0 && levels * perLevel - (sv.sold ? sv.sold[i0] : sv.supply[i0]) >= perLevel) return false;
   const size = perLevel > 0 ? Math.max(1, Math.ceil(g / perLevel)) : 1;
   const lab = world.households?.labour;
   own.sort((a, b) => (lab ? lab[b] - lab[a] : 0) || a - b);
