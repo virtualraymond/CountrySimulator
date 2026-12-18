@@ -88,7 +88,7 @@ const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const WARM = Object.freeze({
   SEED: 'warmup-1836', START_YEAR: 1776, YEARS: 60, FROM: 10, PASS_YEARS: 2,
   // DEPEASANTING s.1: the start is seeded (pops, plot land, capital) and not converged; stage A only settles prices, stocks, debts
-  SETTLE_YEARS: 3, FARM_SHARE: 0.125, CAPITAL_PEASANT: 0.5, CAPITAL_FARM: 0.4, PEASANT_MAX: 0.95,
+  SETTLE_YEARS: 3, FARM_SHARE: 0.125, CAPITAL_FARM: 0.4, PEASANT_HEADS: 1000,
   ROOM_FULL: 0.96, ROOM_CAP: 0.02, PROFIT_WEEKS: 13, LOAN_WEEKS: 52,
   // P10 s.11.3 step 2 with the owner's rule 1 of 16 Dec 2026 (reference): monthly, per nation n and type t, ret_nt =
   // Σ_b 52 x mean13(π_b) ÷ Σ_b K_b x cost(t, s_b) over the type's buildings in n; g = clamp(GROW_K x (ret_nt - h_A), 0,
@@ -163,34 +163,24 @@ export const limitOf = levelLimit;
  * frozen start tables (so rural flags and plot land come from the seed heads, P10 s.8.1).
  */
 /**
- * seedPeople(tables) -> { states: rows with `people` re-mixed, startStates } (DEPEASANTING s.1): per nation the peasant share
- * of the archetype (capital states carry CAPITAL_PEASANT x the share, the other states are scaled so the nation's share
- * is the target), Farm laborers FARM_SHARE of the people (the capital CAPITAL_FARM x), the rest the town and middle
- * professions in the seed's own proportions. Each state with peasants gets plot land P0 = c x its start peasant workers
- * (workers = heads x PART). Heads per state are unchanged.
+ * seedPeople(tables) -> { states: rows with `people` re-mixed, startStates } (DEPEASANTING s.1; design/economy-arc.md: the
+ * 1836 start is pre-industrial, every state has 1M peasants): each state's peasants are PEASANT_HEADS heads; its other
+ * people are the seed's (all but its peasants): Farm laborers FARM_SHARE of the seed's people (the capital CAPITAL_FARM x),
+ * the owners as seeded, the rest the town and middle professions in the seed's own proportions. Each state with peasants
+ * gets plot land P0 = c x its start peasant workers (workers = heads x PART; c, the plot crowding, per archetype).
  */
 export function seedPeople(tables) {
-  const LP = labourParams(tables), rows = tables.states.rows, byN = new Map();
+  const LP = labourParams(tables), rows = tables.states.rows;
   const tot = (r) => Object.values(r.people ?? {}).reduce((a, x) => a + x, 0);
-  rows.forEach((r, s) => { if (!byN.has(r.nation)) byN.set(r.nation, []); byN.get(r.nation).push(s); });
-  const share = new Float64Array(rows.length);
-  for (const [, ss] of byN) {
-    const mix = archMixOf(tables, ss[0]);
-    if (!mix) { for (const s of ss) { const T = tot(rows[s]); share[s] = T > 0 ? (rows[s].people?.cottagers ?? 0) / T : 0; } continue; }
-    let T = 0, Tc = 0;
-    for (const s of ss) { const t = tot(rows[s]); T += t; if (rows[s].capital === true || rows[s].kind === 'capital') Tc += t; }
-    const f = T > Tc ? Math.max(0, (T - WARM.CAPITAL_PEASANT * Tc) / (T - Tc)) : 1;
-    for (const s of ss) share[s] = Math.min(WARM.PEASANT_MAX, mix.peas * (rows[s].capital === true || rows[s].kind === 'capital' ? WARM.CAPITAL_PEASANT : f));
-  }
   const startStates = [];
   const states = rows.map((r, s) => {
     const T = tot(r), cap = r.capital === true || r.kind === 'capital', mix = archMixOf(tables, s);
     if (!mix || !(T > 0)) return r;
-    const peas = share[s] * T, farm = WARM.FARM_SHARE * (cap ? WARM.CAPITAL_FARM : 1) * T;
+    const peas = WARM.PEASANT_HEADS, T0 = T - (r.people.cottagers ?? 0), farm = Math.min(T0, WARM.FARM_SHARE * (cap ? WARM.CAPITAL_FARM : 1) * T);
     const keep = ['proprietors', 'gentry'];                      // the owners' heads stay as seeded
     const others = Object.entries(r.people).filter(([p]) => p !== 'cottagers' && p !== 'farmhands' && !keep.includes(p));
     const kept = keep.reduce((a, p) => a + (r.people[p] ?? 0), 0);
-    const oT = others.reduce((a, [, x]) => a + x, 0), R = Math.max(0, T - peas - farm - kept);
+    const oT = others.reduce((a, [, x]) => a + x, 0), R = Math.max(0, T0 - farm - kept);
     const people = { cottagers: peas, farmhands: farm };
     for (const p of keep) if (r.people[p] != null) people[p] = r.people[p];
     for (const [p, x] of others) people[p] = oT > 0 ? R * x / oT : R / others.length;
@@ -330,7 +320,7 @@ export function seedJobs(tables, hash, log = () => {}) {
  * (stage A as it starts, settle mode) runs SIZE_WEEKS weeks; a private goods building that ends it at a loss (output
  * oversupplied: it sells for less than it costs) is cut to whole levels round(levels x revenue / cost), at least one level for the type's best-running building. The staff it no longer needs (workers
  * per level x levels cut, in heads of each profession) become peasants in the same state: the people are seeded, so the
- * unneeded workers are seeded on the family plots, which also moves the nations' peasant shares to their targets. Repeats
+ * unneeded workers are seeded on the family plots. Repeats
  * SIZE_ROUNDS times (the first cut changes the prices).
  */
 export function sizeToRun(tables, hash, log = () => {}) {
@@ -448,7 +438,7 @@ const withHouseholds = (stages, fn) => stages.map((s) => (s.id === 'households' 
 /**
  * demandOf(sim, stages, weeks, measure, each) -> { hh, exp, imp, sites, plots, ceil, weeks }: the sim runs `weeks` weeks; over the
  * last `measure` of them, a week's mean of the households' goods orders per (state, good) (the households stage's own
- * order plan), the goods sold to (exp) and bought from (imp) the overseas regions per good, and the mean number of
+ * order plan, in units at the normal price: x price / base), the goods sold to (exp) and bought from (imp) the overseas regions per good, and the mean number of
  * states with each good at the price ceiling; plots: what the family plots offer for sale (made less eaten) per (state,
  * good). sites: per (state, good), a week's share of the build bills of the sites
  * started in the run (materials, and the fallback crews' bill for every crew week: the construction sector uses the same
@@ -464,7 +454,14 @@ function demandOf(sim, stages, weeks, measure, each = null) {
   const st = withHouseholds(stages, (ctx) => {
     const q = ctx.scratch?.hh?.qG;
     if (!on || !q) return;
-    for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) { const o = (s * nP + p) * nG; for (let g = 0; g < nG; g++) hh[s * nG + g] += q[o + g] / measure; }
+    // units at the normal price: households spend a budget on a good (the book's want, qty x bid / p), so an order placed
+    // at a short market's high price is the shortage already cleared; read at that price, demand always equals supply
+    const m = world.markets;
+    for (let s = 0; s < nS; s++) for (let g = 0; g < nG; g++) {
+      const i = s * nG + g, k = m.base[i] > 0 && m.price[i] > 0 ? m.price[i] / m.base[i] : 1;
+      let x = 0; for (let p = 0; p < nP; p++) x += q[(s * nP + p) * nG + g];
+      hh[i] += x * k / measure;
+    }
   });
   const seen = new Set(world.sites ?? []), fb = fallbackBill(tables), gi = tables.goods.index;
   for (let w = 0; w < weeks; w++) {
@@ -498,8 +495,8 @@ function demandOf(sim, stages, weeks, measure, each = null) {
  * While required exceeds made, one whole level of a type that makes the good (start method, makersOf) is added in the
  * state that is shortest of it (its own required less its own made; states of a nation short of it before the others),
  * that has room under its level limit (investment.levelLimit: deposits, slots, people) and peasants to staff it: the
- * level's workers ÷ PART ÷ FIT_FILL heads per profession leave the state's peasants, and the nation's peasant share
- * stays at or above its archetype's (labour/plots.js ARCH_MIX; opts.cott / opts.pop: peasant and all heads per state).
+ * level's workers ÷ PART ÷ FIT_FILL heads per profession leave the state's peasants (opts.cott / opts.pop: peasant and
+ * all heads per state; the start's 1M peasants a state, design/economy-arc.md, are restored after the chain, start-staff).
  * An added level raises its own inputs' required, so the goods are passed over until a whole pass adds nothing (the
  * Leontief fixed point). left: goods still short (no maker, no room or no peasants). Whole levels only.
  */
@@ -522,9 +519,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
   // the family plots sell what their families do not eat: supply that shrinks with the peasants who leave (below)
   for (let i = 0; i < need.length; i++) { need[i] += D.sites[i] + (extra ? extra[i] : 0); made[i] += D.plots?.[i] ?? 0; }
   const hhOn = (on) => { for (let i = 0; i < need.length; i++) need[i] += on * D.hh[i]; };
-  const cottN = new Float64Array(nN), popN = new Float64Array(nN), left = Float64Array.from(cott);
-  for (let s = 0; s < nS; s++) { cottN[nat[s]] += cott[s]; popN[nat[s]] += pop[s]; }
-  const floorN = Array.from({ length: nN }, (_, n) => { const s = nat.indexOf(n); return s < 0 ? 0 : (archMixOf(tables, s)?.peas ?? 0); });
+  const left = Float64Array.from(cott);
   const heads = new Float64Array(nS * nP), adds = new Map();
   const staffOf = (r) => {          // heads per profession one level takes from the peasants
     const h = new Float64Array(nP);
@@ -546,13 +541,13 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
       for (let guard = 0; guard < 500 && D.svc[s * nK + it.idx] - have > 0.5 * q; guard++) {
         const bd = old ?? world.buildings.find((x) => x.state === s && x.type === t.type && !x.plot) ?? { type: t.type, state: s, capacity: 0, plot: false };
         if (!(limitOf(tables, bd, world.buildings) - bd.capacity >= 1 - 1e-6)) break;
-        if (hs > left[s] || (popN[n] > 0 && (cottN[n] - hs) / popN[n] < floorN[n] - 1e-9)) break;
+        if (hs > left[s]) break;
         let rec = world.buildings.find((x) => x.state === s && x.type === t.type && !x.plot);
         if (!rec) { rec = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${t.type}`, type: t.type, state: s, capacity: 0, method: t.method }); world.buildings.push(rec); }
         rec.capacity += 1; flows(rec, r, 1); have += q;
         for (let p = 0; p < nP; p++) heads[s * nP + p] += h[p];
         if (D.plots && cott[s] > 0) for (let k = 0; k < nG; k++) made[s * nG + k] -= D.plots[s * nG + k] * hs / cott[s];
-        left[s] -= hs; cottN[n] -= hs;
+        left[s] -= hs;
         const a = adds.get(rec.id) ?? { id: rec.id, state: s, type: rec.type, method: null, add: 0, isNew: !old };
         a.add += 1; adds.set(rec.id, a);
       }
@@ -580,7 +575,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
           if (!(lim - bd.capacity >= 1 - 1e-6)) continue;
           const r = old ? recipeOf(tables, old) : t.recipe, h = staffOf(r), n = nat[s];
           let hs = 0; for (let p = 0; p < nP; p++) hs += h[p];
-          if (hs > left[s] || (popN[n] > 0 && (cottN[n] - hs) / popN[n] < floorN[n] - 1e-9)) { why = 'no peasants left above the nations\' peasant shares'; continue; }
+          if (hs > left[s]) { why = 'no peasants left in the state'; continue; }
           const d = need[s * nG + g] - made[s * nG + g];
           const key = [d > 1e-9 ? 1 : 0, defN[n] > 1e-9 ? 1 : 0, d];
           if (!best || key[0] > best.key[0] || (key[0] === best.key[0] && (key[1] > best.key[1] || (key[1] === best.key[1] && key[2] > best.key[2])))) best = { t, s, old, r, h, hs, key };
@@ -595,7 +590,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
         flows(bd, best.r, 1);
         for (let p = 0; p < nP; p++) heads[best.s * nP + p] += best.h[p];
         if (D.plots && cott[best.s] > 0) for (let k = 0; k < nG; k++) made[best.s * nG + k] -= D.plots[best.s * nG + k] * best.hs / cott[best.s];
-        left[best.s] -= best.hs; cottN[nat[best.s]] -= best.hs;
+        left[best.s] -= best.hs;
         const a = adds.get(bd.id) ?? { id: bd.id, state: best.s, type: bd.type, method: best.old ? null : best.t.method, add: 0, isNew: !best.old };
         a.add += 1; adds.set(bd.id, a); added++;
       }

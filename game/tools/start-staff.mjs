@@ -5,7 +5,9 @@
 // The chain buildings start-chain adds (CHAIN below) are staffed in full: first from the jobless of each profession in
 // the state, then by moving peasants (cottagers, with their share of the group's cash) into the profession. A state
 // keeps at least KEEP of its people as peasants; if that leaves too few, every chain building there is staffed by the
-// same share. No money is made and no heads are added: people and their cash only change profession.
+// same share. People and their cash only change profession. Last, every state's peasants are set back to the start's 1M
+// (design/economy-arc.md; tools/warmup.js WARM.PEASANT_HEADS): cash, income memory and plot land (startStates plotP0) scale
+// with the heads, so plot crowding and the start plot income are unchanged.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,6 +15,7 @@ import { loadTables } from '../data/load.js';
 import { createSim } from '../core/tick.js';
 import { labourParams } from '../core/labour/params.js';
 import { linesOf, workers, joblessOf } from '../core/labour/market.js';
+import { WARM } from './warmup.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DRY = process.argv.includes('--dry');
@@ -96,5 +99,19 @@ for (let s = 0; s < nS; s++) {
   }
 }
 
+// the start's 1M peasants a state: the peasants who took the chain's jobs (and those the warm-up's sizing hired) are replaced
+const SS = read('startStates.json'), sRow = new Map(SS.table.rows.map((r) => [r.id, r]));
+let topped = 0;
+for (let s = 0; s < nS; s++) {
+  const cott = hRow.get(`${sid(s)}:${LP.ids[co]}`);
+  if (!cott || !(cott.heads > 0) || Math.abs(cott.heads - WARM.PEASANT_HEADS) < EPS) continue;
+  const k = WARM.PEASANT_HEADS / cott.heads;
+  topped += WARM.PEASANT_HEADS - cott.heads;
+  cott.heads = WARM.PEASANT_HEADS; cott.cash = sig(cott.cash * k);
+  if (typeof cott.incE === 'number') cott.incE = sig(cott.incE * k);
+  const st = sRow.get(sid(s));
+  if (st && st.plotP0 > 0) st.plotP0 = sig(st.plotP0 * k);
+}
+console.log(`start-staff: peasants set back to ${WARM.PEASANT_HEADS} heads a state (${topped.toFixed(0)} heads added in all)`);
 console.log(`start-staff: ${staffed.toFixed(0)} thousand workers placed in chain buildings; ${moved.toFixed(0)} thousand peasants (heads) moved into wage professions; ${thin} states short of peasants`);
-if (!DRY) { write(SB); write(SH); console.log('start-staff: wrote startBuildings.json and startHouseholds.json'); }
+if (!DRY) { write(SB); write(SH); write(SS); console.log('start-staff: wrote startBuildings.json, startHouseholds.json and startStates.json'); }
