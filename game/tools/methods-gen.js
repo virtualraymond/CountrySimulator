@@ -15,9 +15,12 @@
 //   only where the unskilled wage is above w*.
 //   Power: muscle, then water (river states only), steam, electric (farms: horse, steam, oil). Each step is the energy the next
 //   labour-saving step needs; its weekly cost is a share of the building's unskilled wage bill (POWER below).
-//   Technique steps: output x (1.25..1.4) per level; staff total flat; the step needs one input its predecessor lacks, whose
-//   quantity is solved so that the profit gain at base prices is TECH_GAIN (under 15%): a shortage of that input makes the
-//   older technique better.
+//   Technique steps (Victoria 3: a production method raises profit by about 40% at base prices): output x mult per level
+//   (1.3..1.8; mines, tools, steel and fertiliser steps the high end); staff total flat; every input the step keeps scales with
+//   the output (only the goods in T.raw scale when T.raw is given); the step's newInput is a good it swaps in, or one it
+//   already uses (then the solved extra quantity is added to that line: more of it per output, as Bessemer uses more iron or a
+//   mine more tools). The quantity is solved so that the profit gain at base prices is TECH_GAIN: a shortage of that input
+//   makes the older technique better. Inputs swap or scale, they never pile up (T.drop swaps one good out).
 //   Every building of the spec has these groups; the rest of tools/methods-legacy.json (a frozen copy of the table before the
 //   rework) is emitted unchanged as technique-only rows. Old method ids that stop being rows get an alias (a technique plus
 //   the power and secondary steps that give today's recipe, or the nearest) so old saves migrate.
@@ -37,7 +40,7 @@ export const W0 = 0.55;                         // farmhand unskilled wage, 1836
 export const BANDS = Object.freeze([null, { lo: 1.4, hi: 1.8, aim: 1.6 }, { lo: 2.2, hi: 2.8, aim: 2.5 }, { lo: 3.5, hi: 4.5, aim: 4.0 }]);
 export const STEP_SHARE = 0.2;                  // of the technique-1 unskilled staff, per labour step
 export const MECH_PER_REMOVED = 0.1;            // mechanics added per unskilled worker removed
-export const TECH_GAIN = 0.10;                  // profit gain of a technique step at base prices (rule: under 0.15)
+export const TECH_GAIN = 0.40;                  // profit gain of a technique step at base prices (rule: about 40%, Victoria 3)
 // Raymond, 17 Dec 2026: raw producers make 50% more per level; mines lost money once wages rose.
 // Every method of these buildings (tiers, techniques, every output good) makes RAW_OUTPUT x its legacy output; inputs, staff, prices unchanged.
 export const RAW_OUTPUT = 1.5;
@@ -147,15 +150,13 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const retained = new Set(tech.map((r) => r.id));
     const gated = [];                                                   // [technique spec, id]
     let prev = tech[0];
-    const added = new Set();                                            // inputs earlier steps added: not scaled with the output
-    const CAPITAL = new Set(['tools', 'machinery']);
     for (const T of S.techniques) {
       const id = T.id ?? `${b}.${slug(T.name)}`;
       const gates = T.gate ? [{ group: 'power', min: T.gate }] : (T.gates ?? []);
       const outputs = prev.outputs.map((o) => ({ good: o.good, qty: r3(o.qty * T.mult) }));
       const drop = new Set(T.drop ?? []);
       const inputs = prev.inputs.filter((x) => !drop.has(x.good))
-        .map((x) => (CAPITAL.has(x.good) || added.has(x.good) || (T.raw && !T.raw.includes(x.good)) ? { ...x } : { good: x.good, qty: r3(x.qty * T.mult) }));
+        .map((x) => ((T.raw && !T.raw.includes(x.good)) ? { ...x } : { good: x.good, qty: r3(x.qty * T.mult) }));
       let staff = prev.staff.map((x) => ({ ...x }));
       const how = T.staff ?? (fam ? 'shift' : 'same');
       if (how === 'shift') {
@@ -170,12 +171,11 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       }
       const cand = { outputs, inputs, staff };
       const ni = T.newInput;
-      if (prev.inputs.some((x) => x.good === ni)) throw new Error(`${id}: ${ni} is not new`);
       const base = profit(cand), goal = profit(prev) * (1 + TECH_GAIN);
       const q = (base - goal) / price[ni];
-      if (!(q > 0)) throw new Error(`${id}: no room for a new input (profit ${base.toFixed(2)} vs goal ${goal.toFixed(2)})`);
-      cand.inputs.push({ good: ni, qty: r3(q) });
-      added.add(ni);
+      if (!(q > 0)) throw new Error(`${id}: no room for ${ni} (profit ${base.toFixed(2)} at output x${T.mult} vs goal ${goal.toFixed(2)}: raise mult)`);
+      const have = cand.inputs.find((x) => x.good === ni);
+      if (have) have.qty = r3(have.qty + q); else cand.inputs.push({ good: ni, qty: r3(q) });
       const rowT = {
         id, name: T.name, building: b, group: 'technique', order: ++order, source: 'tools/methods-gen.js',
         ...needsOf(T.tech), openTech: false, inputs: cand.inputs, outputs: cand.outputs, staff: cand.staff,

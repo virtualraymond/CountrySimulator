@@ -88,7 +88,7 @@ test('no labour step is profitable at the start wage w0 (the profit of the step 
   }
 });
 
-test('each technique step needs an input its predecessor lacks, makes 25-40% more per level, and gains under 15% at base prices (every building)', () => {
+test('each technique step swaps in a good or uses more of one, makes 30-80% more per level, and gains 40% at base prices (every building; Victoria 3)', () => {
   const genTypes = [...new Set(tables.methods.rows.filter((m) => m.source === 'tools/methods-gen.js').map((m) => m.building))];
   assert.ok(genTypes.length >= 44, `${genTypes.length} buildings have generated technique steps`);
   for (const type of genTypes) {
@@ -96,15 +96,16 @@ test('each technique step needs an input its predecessor lacks, makes 25-40% mor
     assert.ok(ts.length >= 1);
     let prev = tables.methods.rows.find((m) => m.building === type && m.order === 1);
     for (const t of ts) {
-      const have = new Set(prev.inputs.map((x) => x.good));
-      assert.ok(t.inputs.some((x) => !have.has(x.good)), `${t.id} needs a new input`);
+      const have = new Map(prev.inputs.map((x) => [x.good, x.qty]));
       const k = t.outputs[0].qty / prev.outputs[0].qty;
-      assert.ok(k >= 1.25 - 1e-3 && k <= 1.4 + 1e-3, `${t.id}: output x${k.toFixed(2)}`);
+      assert.ok(k >= 1.3 - 1e-3 && k <= 1.8 + 1e-3, `${t.id}: output x${k.toFixed(2)}`);
+      // the step's own input: a new good, or more of a used one than the output scale alone gives
+      const own = t.inputs.filter((x) => !have.has(x.good) || x.qty > have.get(x.good) * k * 1.001);
+      assert.ok(own.length >= 1, `${t.id} needs a new input or more of one`);
       const gain = profitWeek(t) / profitWeek(prev) - 1;
-      assert.ok(gain > 0 && gain < 0.15, `${t.id}: profit gain ${(gain * 100).toFixed(1)}%`);
-      assert.ok(Math.abs(gain - TECH_GAIN) < 0.01);
-      // the new input's scarcity (here: three times its price) makes the older technique better
-      const dear = { ...t, inputs: t.inputs.map((x) => (have.has(x.good) ? x : { ...x, qty: x.qty * 3 })) };
+      assert.ok(Math.abs(gain - 0.4) < 0.01 && Math.abs(gain - TECH_GAIN) < 0.01, `${t.id}: profit gain ${(gain * 100).toFixed(1)}%`);
+      // that input's scarcity (here: thirty times its quantity) makes the older technique better
+      const dear = { ...t, inputs: t.inputs.map((x) => (own.includes(x) ? { ...x, qty: x.qty * 30 } : x)) };
       assert.ok(profitWeek(dear) < profitWeek(prev), `${t.id}: a dear new input makes the older technique better`);
       prev = t;
     }

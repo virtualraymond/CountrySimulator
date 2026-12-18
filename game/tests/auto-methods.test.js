@@ -13,7 +13,7 @@ import { treeOf } from '../core/research/tree.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables } = await loadTables(SRC);
-const MILL = 'timbercamp.frame_saw_mill';
+const MILL = 'timbercamp.saw_mill';
 
 function setup(on) {
   const sim = createSim({ tables, seed: 'auto-methods', startYear: 1836 }), w = sim.world;
@@ -25,13 +25,13 @@ function setup(on) {
   assert.ok(need, 'the mill needs a research tech');
   const ti = tables.techs.index.get(need);
   w.nations.tech.fill(1, n * nT, (n + 1) * nT); w.nations.tech[n * nT + ti] = 0;
-  const alerts = [], reasons = [];
+  const alerts = [];
   const ctx = { world: w, tables, rng: sim.rng, date: dateOf(w.week, w.startYear), scratch: {}, alerts, reasons: [], issued: [], handlers: { ...COMMANDS },
-    issue() {}, reason(r) { reasons.push(r); }, alert(a) { alerts.push(a); w.alerts.push(a); } };
+    issue() {}, reason() {}, alert(a) { alerts.push(a); w.alerts.push(a); } };
   COMMANDS.setAutoMethods(ctx, { kind: 'setAutoMethods', nation: nid, args: { on } });
   const R = w.research, Q = R.queue.length / w.dims.nNations;
   R.queue.fill(-1, n * Q, (n + 1) * Q); R.queue[n * Q] = ti; R.pool[n] = 1e15;   // research the tech this month end
-  return { w, bd, n, nT, ti, ctx, alerts, reasons };
+  return { w, bd, n, nT, ti, ctx, alerts };
 }
 
 test('toggle on: learning a tech moves the timber camp to the newest technique it opens, with the power step it needs, kept by the player', () => {
@@ -48,12 +48,13 @@ test('toggle on: learning a tech moves the timber camp to the newest technique i
   assert.ok(a && a.count >= 1, 'the player is told how many buildings moved');
 });
 
-test('toggle off (and old saves without the flag): the player moves nothing; the owners decide once, by profit', () => {
-  const { w, bd, n, nT, ti, ctx, alerts, reasons } = setup(false);
+test('toggle off (and old saves without the flag): learning the tech moves nothing', () => {
+  const { w, bd, n, nT, ti, ctx, alerts } = setup(false);
   assert.equal(w.research.autoPM, undefined, 'off never creates the flag');
   runResearch(ctx);
   assert.equal(w.nations.tech[n * nT + ti], 1);
-  assert.ok(!bd.playerMethod, 'no player switch');
+  // the toggle is off: nothing is moved for the player (no alert, not kept as a player's method). The owners may still move the
+  // building once at the unlock, now that the saw mill pays 40% more (Victoria 3); only the player's toggle is under test here.
   assert.ok(!alerts.some((x) => x.kind === 'methods-auto'));
-  if (bd.method !== 'timbercamp.axe_and_saw') assert.ok(reasons.some((r) => r.act === 'retool' && r.because.some((f) => f.factor === 'tech_unlock')), 'an owners\' move is the unlock choice');
+  assert.ok(!bd.playerMethod, 'not kept as the player\'s method');
 });

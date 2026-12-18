@@ -1,4 +1,4 @@
-// A technique gated by another group (timber camp: Frame saw mill needs a power step >= 1) is still choosable in one click:
+// A technique gated by another group (timber camp: Saw mill needs a power step >= 1) is still choosable in one click:
 // its method card offers the mix that reaches the gate with the lowest open step, and set_method accepts that mix.
 // The gate rule itself is unchanged: the bare technique id is still refused.
 import test from 'node:test';
@@ -22,19 +22,19 @@ function setup(techs) {
   const alerts = [];
   const ctx = { world: w, tables, rng: sim.rng, date: dateOf(w.week, w.startYear), scratch: {}, alerts, reasons: [], issued: [], handlers: { ...COMMANDS },
     issue() {}, reason() {}, alert(a) { alerts.push(a); w.alerts.push(a); } };
-  const card = () => answerDetail({ sim, me: n }, { what: 'building', id: bd.id }).methods.groups.find((g) => g.group === 'technique').cards.find((c) => c.id === 'timbercamp.frame_saw_mill');
+  const card = () => answerDetail({ sim, me: n }, { what: 'building', id: bd.id }).methods.groups.find((g) => g.group === 'technique').cards.find((c) => c.id === 'timbercamp.saw_mill');
   const send = (method) => COMMANDS.set_method(ctx, { kind: 'set_method', nation: tables.nations.rows[n].id, args: { building: bd.id, method } });
   return { w, bd, card, send, rej: () => alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code) };
 }
 
-test('timber camp: Frame saw mill is offered with the power step it needs, and one switch sets both', () => {
+test('timber camp: Saw mill is offered with the power step it needs, and one switch sets both', () => {
   const { bd, card, send, rej } = setup(1);
   const c = card();
   assert.equal(c.open, true, 'open: the gate is reached by an open power step');
   const power = hasRiver(tables, bd.state) ? 'Water wheel' : 'Steam engine';
   assert.deepEqual(c.with, [power], 'names the power step it adds');
-  assert.ok(c.send.includes('timbercamp.frame_saw_mill') && c.send.includes('timbercamp.power.'), c.send);
-  send('timbercamp.frame_saw_mill');
+  assert.ok(c.send.includes('timbercamp.saw_mill') && c.send.includes('timbercamp.power.'), c.send);
+  send('timbercamp.saw_mill');
   assert.deepEqual(rej(), ['gate_locked'], 'the bare technique is still gated');
   send(c.send);
   assert.equal(rej().length, 1, 'the mix is accepted');
