@@ -8,7 +8,7 @@
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
-import { recipeOf } from '../production.js';
+import { recipeOf, MIN_THROUGHPUT } from '../production.js';
 import { openCap } from '../state.js';
 import { CONSTRUCTION } from '../finance/construction.js';
 import {
@@ -225,7 +225,7 @@ export function expectedWeek(world, tables, bd, lines, bw) {
 /**
  * expectedShort(world, tables, bd, lines, bw) -> { rev, cost }: the full-staff week at the expected prices and wage bw when the
  * building gets of each input what the state's market delivered last month (goods: invest.fillLast, the mean fill of the
- * market; services: services.fill; 1 with no record). Output = the lowest share (input stocks limit output, no 50% floor, 18 Dec 2026); each input is paid for as far as it arrives; upkeep and wages in full.
+ * market; services: services.fill; 1 with no record). Output = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share (production.inputFactor); each input is paid for as far as it arrives; upkeep and wages in full.
  */
 export function expectedShort(world, tables, bd, lines, bw) {
   const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
@@ -241,7 +241,7 @@ export function expectedShort(world, tables, bd, lines, bw) {
     if (r.yieldApplies) q *= fert;
     rev += q * price(o.item);
   }
-  rev *= low;
+  rev *= MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * low;
   for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };

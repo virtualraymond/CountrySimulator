@@ -400,9 +400,14 @@ export function decay(ctx) {
 /** Delivered share of input slot i: the share of its full need that arrived (collapse stage 1 A). No record = 1. */
 const delivered = (bd, i) => bd.inFill?.[i] ?? 1;
 
+/** A building short of an input still makes MIN_THROUGHPUT of its output (Victoria 3's shortage penalty: at most half is
+ * lost); the rest follows the lowest input share. Without the floor a loop of industries (timber -> tools -> timber) starves
+ * itself to zero. design/markets-trade.md (Raymond, 18 Dec 2026). */
+export const MIN_THROUGHPUT = 0.5;
+
 /**
- * Input factor = the lowest share of its full need over the recipe's input slots (goods and services; 1 with none), no floor.
- * A goods slot's share = the input stock / this week's need (perCap x capacity x run x scale), at most 1; a service slot
+ * Input factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share of its full need over the recipe's input slots
+ * (goods and services; 1 with none). A goods slot's share = the input stock / this week's need (perCap x capacity x run x scale), at most 1; a service slot
  * (cannot be stored) = last week's delivered share. scale: the construction sector's share of its capacity in use.
  * shortages = the slots under 95%. Sets bd.inFactor and, for goods slots, bd.inFill[slot] (the stock share).
  */
@@ -422,6 +427,7 @@ export function inputFactor(world, tables, bd, r, scale = 1) {
     if (d < factor) factor = d;
     if (d < 0.95) shortages.push(i);
   }
+  factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * factor;
   bd.inFactor = factor;
   return { factor, shortages };
 }
@@ -430,7 +436,8 @@ const itemId = (tables, it) => (it.kind === 'good' ? tables.goods.rows[it.idx].i
 
 /**
  * useInputs(ctx, bd, r, scale, factor): production takes need x factor out of each goods input slot's stock, once a week
- * (flows.used at the building's state). A building that made less than it could keeps the rest of its stock.
+ * (flows.used at the building's state), at most what the stock holds: what the floor makes beyond the stock is waived, not owed.
+ * A building that made less than it could keeps the rest of its stock.
  */
 function useInputs(ctx, bd, r, scale, factor) {
   const { world, tables } = ctx;

@@ -216,7 +216,7 @@ test('postSells: output goes onto the shelf and the WHOLE shelf is offered with 
   assert.equal(P.loseUnsold, undefined);
 });
 
-test('inputs: orders refill a 4-week stock, bids, output limited by the input stock (no floor), short/supplied reasons', async () => {
+test('inputs: orders refill a 4-week stock, bids, output follows the input stock above the 50% floor, short/supplied reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a1:mill'), bd = world.buildings[b];
   const row = tables.buildings.rows[tables.buildings.index.get('mill')];
@@ -236,26 +236,26 @@ test('inputs: orders refill a 4-week stock, bids, output limited by the input st
   stocks.addIn(world, tables, bd, cotton, 4 * use);
   book.reset(s, cotton, false); P.postBuys(ctx, book, s, cotton, false);
   close(book.bQty[[...Array(book.nBuy).keys()].find((k) => book.bId[k] === b)], use);
-  // half a week of cotton in the stock: output is half (no 50% floor), and the stock is used up
+  // half a week of cotton in the stock: output is 75% (50% floor + half the rest), and the stock is used up
   stocks.takeIn(world, tables, bd, cotton, stocks.inOf(tables, bd, cotton) - 0.5 * use);
   book.reset(s, cloth, false);
   P.beginWeek(ctx);
   P.postSells(ctx, book, s, cloth);
-  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.75);
   close(stocks.inOf(tables, bd, cotton), 0);
   assert.equal(reasons.length, 1);
-  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.5);
+  assert.equal(reasons[0].act, 'short'); close(reasons[0].amount, 0.75);
   assert.deepEqual(reasons[0].target, { type: 'good', id: 'cotton' });
   assert.equal(reasons[0].because.length, 1); assert.equal(reasons[0].because[0].factor, 'input_fill'); close(reasons[0].because[0].value, 0.5);
   assert.equal(bd.short, true);
   const { EXPLAIN } = await import('../worker/explain/production.js');
   const use2 = EXPLAIN.buse({sim: {world, tables}}, [bd.id], 'buse:' + bd.id);
-  close(use2.value, bd.run * 0.5);
+  close(use2.value, bd.run * 0.75);
   assert.deepEqual(use2.links, ['price:' + tables.states.rows[s].id + ':cotton']);
-  // an empty stock makes nothing at all
+  // an empty stock still makes half
   P.beginWeek(ctx); bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
-  assert.equal(bd.acct.made, 0);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.5);
   // the next week's cotton all arrives
   stocks.addIn(world, tables, bd, cotton, 2 * use);
   P.beginWeek(ctx); bd.acct.made = 0;
@@ -266,7 +266,7 @@ test('inputs: orders refill a 4-week stock, bids, output limited by the input st
   assert.equal(reasons.length, 2, 'no repeat while supplied');
 });
 
-test('input factor is the lowest stock share (stock / this week\'s need, at most 1); no stock = 0, no floor; a service input counts last week\'s fill; price does not matter', async () => {
+test('input factor is the lowest stock share (stock / this week\'s need, at most 1) above the 50% floor; no stock = 0.5; a service input counts last week\'s fill; price does not matter', async () => {
   const { tables, world, G } = await test5();
   const ids = [G('cotton'), G('grain')], [cot, grn] = ids.map((g) => tables.goods.rows[g].id);
   const recipe = { inputs: ids.map(idx => ({ item:{kind:'good', idx}, perCap:1 })) };
@@ -274,12 +274,12 @@ test('input factor is the lowest stock share (stock / this week\'s need, at most
   const mk = (stock, inFill = []) => ({ state: 0, capacity: 1, run: 1, inStock: stock, inFill });
   assert.deepEqual(P.inputFactor(world,tables,mk({ [cot]: 4, [grn]: 1 }),recipe), {factor:1,shortages:[]});
   const f = P.inputFactor(world,tables,mk({ [cot]: 0.8, [grn]: 0.5 }),recipe);
-  close(f.factor, 0.5); assert.deepEqual(f.shortages,[0,1]);
-  assert.deepEqual(P.inputFactor(world,tables,mk({}),recipe), {factor:0,shortages:[0,1]});
+  close(f.factor, 0.75); assert.deepEqual(f.shortages,[0,1]);
+  assert.deepEqual(P.inputFactor(world,tables,mk({}),recipe), {factor:0.5,shortages:[0,1]});
   const idle = { ...mk({}), run: 0 };
   assert.deepEqual(P.inputFactor(world,tables,idle,recipe), {factor:1,shortages:[]});   // needs nothing, so lacks nothing
   const sv = { inputs: [{ item: { kind: 'service', idx: 0 }, perCap: 1 }] };
-  close(P.inputFactor(world,tables,mk({}, [0.4]),sv).factor, 0.4);
+  close(P.inputFactor(world,tables,mk({}, [0.4]),sv).factor, 0.7);
   assert.equal(P.inputFactor(world,tables,mk({}, []),sv).factor, 1);
 });
 

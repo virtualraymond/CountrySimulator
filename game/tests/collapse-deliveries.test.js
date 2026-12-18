@@ -1,4 +1,4 @@
-// Collapse stage 1 A (docs/ledger/COLLAPSE-STAGE1.md), as changed on 18 Dec 2026: production follows the input stock (no 50% floor);
+// Collapse stage 1 A (docs/ledger/COLLAPSE-STAGE1.md), as changed on 18 Dec 2026: production follows the input stock above the 50% floor;
 // a building orders its week's use plus a refill of its 4-week stock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ test('a missing fill record is rewritten from the stock (old saves, new building
   assert.equal(P.inputFactor(world, tables, bd, r).factor, 1);   // the start stocks cover this week
 });
 
-test('30% of one input in stock: output 30% (no floor), both inputs ordered to refill a 4-week stock; the bottleneck input is used up', async () => {
+test('30% of one input in stock: output 65% (50% floor), both inputs ordered to refill a 4-week stock; the bottleneck input is used up', async () => {
   const { world, tables, ctx, b, bd, cotton, grain, cloth, r, reasons } = await mill2();
   const s = bd.state;
   P.beginWeek(ctx);
@@ -65,10 +65,10 @@ test('30% of one input in stock: output 30% (no floor), both inputs ordered to r
   const book = new Book(); book.reset(s, cloth, false);
   bd.acct.made = 0;
   P.postSells(ctx, book, s, cloth);
-  close(bd.inFactor, 0.3);
-  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.3);
+  close(bd.inFactor, 0.65);
+  close(bd.acct.made, row.outPerJobWeek * bd.capacity * 0.65);
   close(stocks.inOf(tables, bd, cotton), 0);
-  close(stocks.inOf(tables, bd, grain), 4 * use1 - 0.3 * use1);          // the other input is used in step: only 30% of its need
+  close(stocks.inOf(tables, bd, grain), 4 * use1 - 0.65 * use1);         // the other input is used in step: only 65% of its need
   assert.equal(bd.short, true);
   assert.equal(reasons.at(-1).act, 'short');
   assert.equal(reasons.at(-1).because[0].factor, 'input_fill');

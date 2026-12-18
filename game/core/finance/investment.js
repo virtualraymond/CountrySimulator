@@ -8,10 +8,7 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, recipeById, RAMP_START, rampMonths } from '../production.js';
-
-// a construction site's slowest pace (a shortage of materials costs at most half; Raymond, 17 Dec 2026). Local: production no longer has a throughput floor.
-const MIN_THROUGHPUT = 0.5;
+import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
