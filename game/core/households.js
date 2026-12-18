@@ -208,7 +208,7 @@ function hh(ctx) {
   ctx.scratch.hh = {
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
     spent: new Float64Array(G), Veat: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
-    stapleGot: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates), eatG: new Float64Array(G),
+    stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates), eatG: new Float64Array(G),
     plotPrice: new Float64Array(world.dims.nStates), dues: new Float64Array(world.dims.nStates), services: false,
   };
   return ctx.scratch.hh;
@@ -395,6 +395,9 @@ export function setBudgets(ctx, opts = {}) {
       const Q = groupQ(world, LP, s, p, eSv);
       const C = costs(LP, Q, pr.Pn, pr.Psv, heads);
       sc.C.set(C, g * 4);
+      // Raymond 17 Dec 2026: the ration the fed share is measured against is the Subsistence basket's staple, whatever the
+      // group can afford (a poor group that orders less must read hungry: "a poor group in a dear state can starve")
+      sc.stapleNeed[g] = N.staple >= 0 ? heads * Q.q[N.staple * 4] : 0;
       const rate = p === LP.co ? CO_RATE[H.tier[s]] : LP.RATE[p];
       const bl = LP.BLINE[p] === 1 ? C[0] : LP.BLINE[p] === 2 ? C[1] : 0;
       const S = rate * fear * Math.max(0, I - bl);
@@ -580,7 +583,9 @@ export function afterMarket(ctx) {
       // fed share = (own plot food eaten + staple bought) ÷ (eaten + staple ordered) (P4-population s.3 fedWeek: "own
       // plot, board and purchases ÷ ration"; P10 final check: was bought ÷ ordered, so a plot family that ate most of its
       // staple and could not buy the rest read 0% fed and went into famine)
-      const eat = sc.eatG[G], qF = sc.stapleQ[G] + eat;
+      // Raymond 17 Dec 2026: ÷ the larger of what it ordered and its Subsistence staple need (stapleNeed), so going without
+      // food it cannot afford counts as hunger (was ÷ ordered only: a family that could pay for 6 of 10 read 100% fed)
+      const eat = sc.eatG[G], qF = Math.max(sc.stapleQ[G] + eat, sc.stapleNeed[G]);
       H.foodFill[G] = qF > 0 ? Math.min(1, (sc.stapleGot[G] + eat) / qF) : 1;
       if (H.fE) H.fE[G] += P10.FE_RATE * (H.foodFill[G] - H.fE[G]);   // V3WAY s.4: weekly fed share, 25% a week toward this week's fill
       if (!(heads > 0)) { H.level[G] = 0; H.realSpend[G] = 0; continue; }
