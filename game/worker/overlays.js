@@ -406,14 +406,14 @@ function jobless(env, args) {
   const states = [];
   for (let s = 0; s < nS; s++) {
     let jl = 0, wk = 0;
-    for (let p = 0; p < LP.nP; p++) { if (p0 >= 0 && p !== p0) continue; jl += joblessOf(w, LP, s, p); wk += workers(w, LP, s, p); }
+    for (let p = 0; p < LP.nP; p++) { if ((p0 >= 0 && p !== p0) || !LP.WP[p]) continue; jl += joblessOf(w, LP, s, p); wk += workers(w, LP, s, p); }
     if (!(wk > 0)) { states.push({ v: null, band: 'none', label: '—', mark: null, note: 'no workers' }); continue; }
     const r = jl / wk;
     states.push({ v: r, band: r > 0.15 ? 'jl-neg' : r > 0.05 ? 'jl-warn' : 'jl-ok', label: r, unit: 'pct', mark: r > 0.15 ? 'warning' : null, foreign: w.states.nation[s] !== env.me });
   }
   const pn = p0 >= 0 ? t.professions.rows[p0].name : null;
   return { id: 'jobless', group: 'people', prof: p0 >= 0 ? t.professions.rows[p0].id : null,
-    compare: `Unemployed share of ${pn ? pn : 'all workers'} in each state (in Subsistence Farming counts as at work)`,
+    compare: `Unemployed share of ${pn ? pn : 'all wage workers'} in each state (peasants work their family plot and are never unemployed)`,
     legend: [{ band: 'jl-ok', word: 'under 5%', icon: '·' }, { band: 'jl-warn', word: '5–15%', icon: '▲' }, { band: 'jl-neg', word: 'over 15%', icon: 'warning' }, { band: 'none', word: 'no workers', icon: '—' }],
     states, explain: (s) => `jobless:${t.states.rows[s].id}` };
 }
