@@ -37,6 +37,7 @@ import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
 import { fullSubsidyOf } from '../core/fiscal/levies.js';
+import { LIMIT, levelLimit } from '../core/finance/investment.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -251,8 +252,13 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
   const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
+  // bMax: the most levels the building may reach under its level limit (deposit, land slot net of the state's other
+  // buildings on it, harbour), as Victoria 3's 'levels / max'; -1 when unlimited.
+  const bMax = f64(nB).fill(-1), slotUse = new Map(), slotKey = (b) => (LIMIT[b.type]?.[0] === 'slot' && !b.plot ? `${b.state}|${LIMIT[b.type][1]}` : null);
+  for (const b of B) { const k = slotKey(b); if (k) slotUse.set(k, (slotUse.get(k) ?? 0) + b.capacity); }
   for (let i = 0; i < nB; i++) {
     const b = B[i];
+    if (!b.plot) { const lim = levelLimit(t, b), k = slotKey(b); if (Number.isFinite(lim)) bMax[i] = k ? Math.max(0, lim - (slotUse.get(k) - b.capacity)) : lim; }
     bCap[i] = b.capacity; bBuilt[i] = b.built; bLevels[i] = b.levels ?? 0; bRun[i] = b.run; bCash[i] = b.cash;
     bProfit[i] = b.acct.profit; bMade[i] = b.acct.made; bSold[i] = b.acct.sold; bShort[i] = b.short ? 1 : 0;
     let h = 0; for (const q of Object.values(b.held)) h += q; bHeld[i] = h;
@@ -280,7 +286,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     hhCash: f(people.stateSums(w).cash),   // per state: the sum of its household groups (wave 0)
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
-    bCap, bBuilt, bLevels, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
+    bCap, bBuilt, bLevels, bMax, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
     bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });

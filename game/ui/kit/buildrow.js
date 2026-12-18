@@ -61,7 +61,7 @@ export function buildingRow(b, { open = false } = {}) {
   return `<div class="br${open ? ' br-open' : ''}" role="row" tabindex="0" data-bid="${esc(b.id)}"${sid} aria-expanded="${open}">`
     + `<span class="br-tile">${icon(`b-${b.type}`, { size: 32, label: b.typeName ?? b.type })}</span>`
     + `<span class="br-who"><b class="br-st-n">${esc(b.stateName ?? '')}</b>${ownerBar(b.owner)}${status}</span>`
-    + `<span class="br-lv" title="levels${ok(b.cap) ? ' / room' : ''}">${levelsText(b)}${b.buildable === false ? '' : `<button type="button" class="rb rb-plus" data-build-direct="${esc(JSON.stringify({ type: b.type, state: b.stateId }))}" title="Build one more level here" aria-label="Build one more level here">+</button>`}</span>`
+    + `<span class="br-lv" title="levels${ok(b.cap) ? ' / most it may have here (level limit)' : ''}">${levelsText(b)}${b.buildable === false ? '' : `<button type="button" class="rb rb-plus" data-build-direct="${esc(JSON.stringify({ type: b.type, state: b.stateId }))}" title="Build one more level here" aria-label="Build one more level here">+</button>`}</span>`
     + `<span class="br-ms">${methodIcons(b.methods)}</span>`
     + `<span class="br-bar">${meter(b.staff, 'staff', 'staff filled')}</span>`
     + `<span class="br-bar br-cash">${meter(b.cash, 'cash', 'cash held')}</span>`
@@ -126,7 +126,7 @@ export function stateRow(b, { hi = false } = {}) {
   return `<div class="br br-v3" role="row" tabindex="0" data-bid="${esc(b.id)}"${b.stateId ? ` data-state="${esc(b.stateId)}"` : ''}>`
     + `<span class="sr-1"><b class="sr-state" title="${esc(b.status ? `${b.stateName}: ${b.status}` : b.stateName ?? '')}">${esc(b.stateName ?? '')}${b.statusId && b.statusId !== 'running' ? ` ${icon('warning', { size: 12, label: b.status })}` : ''}</b>`
     + `<span class="sr-prod${hi ? ' hi' : ''}" title="${esc(RATIO_COLS[2].title)}">${ok(b.productivity) ? esc(money(b.productivity)) : DASH}</span>`
-    + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.building > 0 ? ` (+${num(b.building)} being built)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.building > 0 ? `<small>+${num(b.building)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
+    + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.building > 0 ? ` (+${num(b.building)} being built)` : ''}${ok(b.cap) ? ` of at most ${num(b.cap)} here (level limit)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.building > 0 ? `<small>+${num(b.building)}</small>` : ''}${ok(b.cap) ? `<small class="sr-max">/${num(b.cap)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
     + `<span class="sr-own sr-own-${own[0]}" title="${esc(own[1])}">${icon(own[0] === 'state' ? 'flag' : 'coin', { size: 14, label: own[1] })}</span>`
     + `<button type="button" class="rb sr-menu" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}" title="Open the building page" aria-label="Open the building page">≡</button></span>`
     + `<span class="sr-2">${pms}<span class="sr-bars">`

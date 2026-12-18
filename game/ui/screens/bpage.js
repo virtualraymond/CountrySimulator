@@ -89,7 +89,7 @@ function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
     + `<span class="bp-own" title="${esc(ownerWords)}">${ownerBar(site.owner)}</span>`
-    + `<span class="bp-lv" title="${num(site.levels)} levels built, ${num(site.building || 0)} under construction">${icon('crane', { size: 14 })}<b>${num(site.levels)}</b>/${num(built)}</span></div>`
+    + `<span class="bp-lv" title="${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}">${icon('crane', { size: 14 })}<b>${num(site.levels)}</b>${site.building > 0 ? `<small>+${num(site.building)}</small>` : ''}${ok(site.cap) ? `/${num(site.cap)}` : ''}</span></div>`
     + `<div class="bp-bars"><div class="bp-bar" title="Employment: staff at work against the jobs its levels offer">${icon('worker', { size: 16 })}${meter(emp, 'staff', 'Employment')}<small>${staff?.need > 0 ? `${esc(kHeads(staff.emp))} / ${esc(kHeads(staff.need))}` : heads ? esc(kHeads(heads / 1000)) : DASH}</small></div>`
     + `<div class="bp-bar bp-cash" title="Cash the building holds">${icon('coin', { size: 16 })}<b>${ok(cash) ? esc(money(cash)) : DASH}</b><small>cash</small></div></div>`;
 }

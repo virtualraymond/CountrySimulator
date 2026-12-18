@@ -203,7 +203,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       buildable: st.stateNation?.[b.state] === me, i, id: b.id, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
-      levels, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
+      levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
       mix: b.mix ?? b.method,
       pms: withSwitch(pmsOf(tables, b.type, b.mix ?? b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
