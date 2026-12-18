@@ -56,8 +56,8 @@ export const INPUT_WEEKS = 4;
 export const INPUT_REFILL = 4;
 /** Payout buffer (PROVISIONAL): a building keeps 4 weeks of its costs as working cash. */
 export const BUFFER_WEEKS = 4;
-/** Local carting (markets.md s.1.2): 0.1 x bulk haulage units per unit sold, halved with a railway in the state. */
-export const CARTING_PER_BULK = 0.1;
+/** Local carting (markets.md s.1.2): 0.01 x bulk haulage units per unit sold, halved with a railway in the state. */
+export const CARTING_PER_BULK = 0.01;
 export const CARTING_SERVICE = 'haulage';
 export const RAIL_SERVICE = 'railfreight';
 /** Thresholds for reason records and alerts (CONTRACTS.md s.6). */
@@ -690,7 +690,7 @@ const isSector = (tables, bd) => bd.type === CONSTRUCTION && serviceOf(tables) >
  *            bid = value added per unit of this input = (output value - other inputs' cost) / perCap at the
  *            state's expected prices (the most it could pay for the input and still cover its materials);
  *   upkeep:  qty = perCap x capacity x run, tag = -1, bid = value added of the running capacity / qty;
- *   carting (service 'haulage' only): qty = ctx.scratch.carting[b] (0.1 x bulk per unit sold, halved when the
+ *   carting (service 'haulage' only): qty = ctx.scratch.carting[b] (0.01 x bulk per unit sold, halved when the
  *            state has a railway; markets s.1.2), tag = -2, bid as upkeep.
  * A building always orders its full need (17 Dec 2026: the stage 1 rule that cut orders to the scarcest input trapped
  * itself, as nothing extra was shipped to a building that ordered less; a shortage now costs throughput only). Sets inFill[slot] = 0 when ordered; settleBook's noteBuy then writes got / ordered, so an input

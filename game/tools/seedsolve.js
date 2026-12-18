@@ -45,7 +45,7 @@ export const SOLVE = Object.freeze({
   EMP: 0.95,           // target employment of every wage profession (jobs test: 2-8% jobless)
   HOLD_WEEKS: 8,       // households' cash = 8 weeks of their spending (stage A's HOARD_WEEKS)
   BUFFER: 4,           // buildings' cash = 4 weeks of costs (production.BUFFER_WEEKS)
-  CARTING: 0.1,        // haulage units per unit of bulk sold in the state (production.CARTING_PER_BULK)
+  CARTING: 0.01,       // haulage units per unit of bulk sold in the state (production.CARTING_PER_BULK)
   FREIGHT: 1.7,        // haulage units bought in the source state per unit of bulk carried to another state
   PLOT_SHARE: 1.0,     // the plots grow at most this share of their state's grain need (Cottagers above it move)
   MIN_LEVEL: 0.02,     // levels under this are dropped

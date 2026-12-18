@@ -296,8 +296,8 @@ test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from good
   assert.ok(book.bBid[0] > 0);
   P.noteBuy(ctx, f, -1, book.bQty[0], book.bQty[0], 7);
   assert.equal(world.buildings[f].acct.upkeep, 7); assert.equal(world.buildings[f].acct.inputs, 0);
-  // Carting: 0.1 x bulk per unit sold.
-  const cart = 0.1 * tables.goods.rows[G('grain')].bulk * 50;
+  // Carting: 0.01 x bulk per unit sold.
+  const cart = 0.01 * tables.goods.rows[G('grain')].bulk * 50;
   P.noteSale(ctx, f, G('grain'), false, 50, 100);
   close(ctx.scratch.carting[f], cart);
   assert.equal(world.buildings[f].acct.revenue, 100); assert.equal(world.buildings[f].acct.sold, 50);

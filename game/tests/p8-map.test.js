@@ -132,30 +132,30 @@ test('freight units on the full map: worked route 2.5 L1 + 1.5 L2 + 1.0 L3; rail
   const units = (a, b, m) => legs.legUnitsAt(world, tables, li(a, b), m, s(a), 1, legs.CLS.BULK);
   const { ROAD, RAIL, COAST, SEA, RIVER } = legs.MODE;
   const road = units('dorlunholm', 'wenverith', ROAD) + units('wenverith', 'osdunith', ROAD) + units('osdunith', 'jorholm', ROAD);
-  close(road, 2.5 * L('dorlunholm', 'wenverith').length + 1.5 * L('wenverith', 'osdunith').length + 1.0 * L('osdunith', 'jorholm').length);
+  close(road, 0.1 * (2.5 * L('dorlunholm', 'wenverith').length + 1.5 * L('wenverith', 'osdunith').length + 1.0 * L('osdunith', 'jorholm').length));
   assert.equal(units('dorlunholm', 'wenverith', RAIL), Infinity);    // no rail level yet
   for (const [a, b] of [['dorlunholm', 'wenverith'], ['wenverith', 'osdunith'], ['osdunith', 'jorholm']]) world.legs.railLevels[li(a, b)] = 1;
   const rail = units('dorlunholm', 'wenverith', RAIL) + units('wenverith', 'osdunith', RAIL) + units('osdunith', 'jorholm', RAIL);
-  close(rail, 0.375 * L('dorlunholm', 'wenverith').length + 0.2125 * L('wenverith', 'osdunith').length + 0.125 * L('osdunith', 'jorholm').length);
+  close(rail, 0.1 * (0.375 * L('dorlunholm', 'wenverith').length + 0.2125 * L('wenverith', 'osdunith').length + 0.125 * L('osdunith', 'jorholm').length));
   const sea = (a, b) => legs.legUnitsAt(world, tables, s(a), COAST, s(a), 1, legs.CLS.BULK)
     + legs.legUnitsAt(world, tables, -1, SEA, s(a), 1, legs.CLS.BULK, s(b)) + legs.legUnitsAt(world, tables, s(b), COAST, s(b), 1, legs.CLS.BULK);
-  close(sea('briay', 'fenholm'), 0.36);
-  close(sea('elelard', 'halsund'), 0.30);
-  // the pass leg: road 4.0 x L, no rail; once built road 2.5, rail 3.5 x 0.125 (with a level)
+  close(sea('briay', 'fenholm'), 0.036);
+  close(sea('elelard', 'halsund'), 0.030);
+  // the pass leg: road 0.40 x L, no rail; once built road 0.25, rail 3.5 x 0.0125 (with a level)
   const p = li('jorard', 'ulsund'), len = L('jorard', 'ulsund').length;
   world.legs.railLevels[p] = 1;
-  close(units('jorard', 'ulsund', ROAD), 4.0 * len);
+  close(units('jorard', 'ulsund', ROAD), 0.40 * len);
   assert.equal(units('jorard', 'ulsund', RAIL), Infinity);
   assert.equal(legs.legCapacity(world, tables, p, RAIL), 0);
   const reasons = [];
   legs.buildPass({ world, tables, reason: (r) => reasons.push(r) }, p);
-  close(units('jorard', 'ulsund', ROAD), 2.5 * len);
-  close(units('jorard', 'ulsund', RAIL), 3.5 * 0.125 * len);
-  assert.equal(legs.legCapacity(world, tables, p, RAIL), 100);
+  close(units('jorard', 'ulsund', ROAD), 0.25 * len);
+  close(units('jorard', 'ulsund', RAIL), 3.5 * 0.0125 * len);
+  assert.equal(legs.legCapacity(world, tables, p, RAIL), 1000);
   assert.deepEqual(reasons.map((r) => [r.kind, r.act, r.actor.id]), [['freight', 'pass', 'jorard-ulsund']]);
-  // a navigable river leg: downstream 0.25, upstream 0.40 (casarum -> pelay, Hills)
-  close(units('casarum', 'pelay', RIVER), 0.25 * 1.5 * L('casarum', 'pelay').length);
-  close(units('pelay', 'casarum', RIVER), 0.40 * 1.5 * L('casarum', 'pelay').length);
+  // a navigable river leg: downstream 0.025, upstream 0.040 (casarum -> pelay, Hills)
+  close(units('casarum', 'pelay', RIVER), 0.025 * 1.5 * L('casarum', 'pelay').length);
+  close(units('pelay', 'casarum', RIVER), 0.040 * 1.5 * L('casarum', 'pelay').length);
 });
 
 test('test maps keep their shape: no sea_legs (1 sail week a hop), no passBuilt, no reserves', async () => {

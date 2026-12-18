@@ -14,14 +14,14 @@ test('freight units: markets worked example 3 (grain, Highlands + Hills + Plains
   const route = [T.Highlands, T.Hills, T.Plains];
   const road = route.reduce((a, t) => a + legs.freightUnits(1.0, B, ROAD, { terrain: t }), 0);
   const rail = route.reduce((a, t) => a + legs.freightUnits(1.0, B, RAIL, { terrain: t }), 0);
-  close(road, 5.0);
-  close(rail, 0.7125);
+  close(road, 0.5);
+  close(rail, 0.07125);
   close(1 - rail / road, 0.8575);                                         // "86%"
   close(legs.freightUnits(1, B, RAIL, { terrain: T.Plains }) / legs.freightUnits(1, B, ROAD, { terrain: T.Plains }), 0.125);
   assert.equal(legs.freightUnits(1, B, RAIL, { terrain: T.MountainNoPass }), Infinity);
   assert.equal(legs.freightUnits(1, legs.CLS.LOCAL, ROAD), Infinity);
   // worked example 7: Jorholm -> Old Realms by sail, handling both ends + 4 sail weeks = 0.54
-  close(2 * legs.freightUnits(1, B, legs.MODE.COAST) + legs.freightUnits(1, B, legs.MODE.SEA, { sailWeeks: 4 }), 0.54);
+  close(2 * legs.freightUnits(1, B, legs.MODE.COAST) + legs.freightUnits(1, B, legs.MODE.SEA, { sailWeeks: 4 }), 0.054);
 });
 
 test('bulk classes and transit weeks', () => {

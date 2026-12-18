@@ -75,7 +75,7 @@ test('both ends own levels: both railways sell, weights by capacity; legacy leg 
     world.legs.railLevels[lg.leg] = 2;
     const N2 = rail.railNet(world, tables);
     assert.equal(N2.legacy[lg.leg], 1);
-    assert.equal(N2.cap[lg.leg], 200);
+    assert.equal(N2.cap[lg.leg], 2000);
     assert.deepEqual(rail.sellers(world, tables, lg.leg, 7), [[7, 1]]);
   }
 });

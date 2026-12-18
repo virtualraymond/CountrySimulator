@@ -20,11 +20,12 @@ export const MODE_SERVICE = Object.freeze(['haulage', 'haulage', 'haulage', 'rai
 
 /**
  * Mode factors (world.md s.1, decided / PROVISIONAL D7). Freight units per unit of bulk per unit of leg length
- * (sea: per sail week; coast: flat per unit of bulk, length ignored).
+ * (sea: per sail week; coast: flat per unit of bulk, length ignored). One freight unit carries ten times what it
+ * did before 18 Dec 2026 (Raymond): every factor here is a tenth, and the goods-unit capacities below ten times.
  */
 export const MODE_FACTOR = Object.freeze({
-  road: 1.00, riverDown: 0.25, riverUp: 0.40, canal: 0.20, rail: 0.125,
-  seaSail: 0.06, seaSteam: 0.033, coastSail: 0.15, coastSteam: 0.10,
+  road: 0.100, riverDown: 0.025, riverUp: 0.040, canal: 0.020, rail: 0.0125,
+  seaSail: 0.006, seaSteam: 0.0033, coastSail: 0.015, coastSteam: 0.010,
 });
 
 /** Terrain factors [road, rail] (world.md s.1, v2 column). rail null = no rail allowed. */
@@ -34,7 +35,7 @@ export const TERRAIN = Object.freeze({
 });
 
 /** Capacity in goods units a week (world.md s.1; goods.md s.2.7). Road unlimited. Rail and port per level. */
-export const CAPACITY = Object.freeze({ river: 40, canal: 60, railPerLevel: 100, portPerLevel: 40 });
+export const CAPACITY = Object.freeze({ river: 400, canal: 600, railPerLevel: 1000, portPerLevel: 400 });
 
 /** Transit weeks (markets s.3.5): legs per week by mode; sea = sail weeks (steam halves). */
 export const LEGS_PER_WEEK = Object.freeze({ road: 1, river: 2, canal: 2, rail: 4 });
@@ -99,14 +100,14 @@ export function terrainFactors(legRow) {
 /**
  * freightUnits(bulk, cls, mode, { length = 1, terrain = [1, 1], downstream = true, steam = false, sailWeeks = 0 })
  * -> freight units (of the mode's service) to move ONE unit of a good over one leg. DONE.
- *   road  bulk x length x terrainRoad x 1.00
- *   river bulk x length x terrainRoad x (0.25 down | 0.40 up)
- *   canal bulk x length x terrainRoad x 0.20
- *   rail  bulk x length x terrainRail x 0.125      (terrainRail null -> Infinity: no rail)
- *   coast bulk x (0.15 | 0.10 steam port)            (length and terrain ignored)
- *   sea   bulk x sailWeeks x (0.06 | 0.033 steam)
+ *   road  bulk x length x terrainRoad x 0.100
+ *   river bulk x length x terrainRoad x (0.025 down | 0.040 up)
+ *   canal bulk x length x terrainRoad x 0.020
+ *   rail  bulk x length x terrainRail x 0.0125     (terrainRail null -> Infinity: no rail)
+ *   coast bulk x (0.015 | 0.010 steam port)            (length and terrain ignored)
+ *   sea   bulk x sailWeeks x (0.006 | 0.0033 steam)
  * times CLASS_MODE[cls][mode]. LOCAL -> Infinity (cannot leave); SELF -> 0.
- * Check (markets worked example 3): grain bulk 1.0 Highlands + Hills + Plains by road = 5.0; by rail 0.71.
+ * Check (markets worked example 3): grain bulk 1.0 Highlands + Hills + Plains by road = 0.5; by rail 0.071.
  */
 export function freightUnits(bulk, cls, mode, { length = 1, terrain = [1, 1], downstream = true, steam = false, sailWeeks = 0 } = {}) {
   return freightUnitsAt(bulk, cls, mode, length, terrain[0], terrain[1], downstream, steam, sailWeeks);
@@ -191,7 +192,7 @@ export function foldHeld(world, tables) {
 /** Service ids of HELD slots 0-2. */
 export const HELD_IDS = Object.freeze(['haulage', 'railfreight', 'shipping']);
 
-/** Building type that makes shipping and sets coast capacity (40 goods a week per level). */
+/** Building type that makes shipping and sets coast capacity (400 goods a week per level). */
 export const PORT_TYPE = 'port';
 /** Weekly coast (port handling) capacity per port level. */
 export const portCapacity = (levels) => CAPACITY.portPerLevel * levels;
@@ -442,7 +443,7 @@ function capacityOf(world, tables, l, mode) {
     case MODE.ROAD: return Infinity;
     case MODE.RIVER: return G.river[l] !== 0 ? CAPACITY.river : 0;
     case MODE.CANAL: return L?.canal[l] ? CAPACITY.canal : 0;
-    // P10 rail lines: bulk-units a week from the owning railways (rail.js); legacy legs 100 x railLevels goods
+    // P10 rail lines: bulk-units a week from the owning railways (rail.js); legacy legs 1000 x railLevels goods
     case MODE.RAIL: return Number.isNaN(G.rail[l]) && !passOpen(world, G, l) ? 0 : (L ? railCap(world, tables, l) : 0);
     default: throw new Error(`legs: unknown mode ${mode}`);
   }

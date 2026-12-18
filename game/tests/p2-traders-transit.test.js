@@ -142,11 +142,11 @@ test('landed goods are offered in full by their trader (tag -3)', () => {
 
 test('pure helpers: freight units per leg, sea units, cash payout', () => {
   const graph = { length: Float64Array.of(2), road: Float64Array.of(1.5), rail: Float64Array.of(NaN), river: Int8Array.of(1) };
-  close(traders.legUnits(graph, 0, MODE.ROAD, 1, 1, CLS.BULK), 3);            // 1 x 2 x 1.5 x 1.00
-  close(traders.legUnits(graph, 0, MODE.RIVER, 1, 1, CLS.BULK), 0.75);        // downstream 0.25
-  close(traders.legUnits(graph, 0, MODE.RIVER, -1, 1, CLS.BULK), 1.2);        // upstream 0.40
+  close(traders.legUnits(graph, 0, MODE.ROAD, 1, 1, CLS.BULK), 0.3);          // 1 x 2 x 1.5 x 0.100
+  close(traders.legUnits(graph, 0, MODE.RIVER, 1, 1, CLS.BULK), 0.075);       // downstream 0.025
+  close(traders.legUnits(graph, 0, MODE.RIVER, -1, 1, CLS.BULK), 0.12);       // upstream 0.040
   assert.equal(traders.legUnits(graph, 0, MODE.RAIL, 1, 1, CLS.BULK), Infinity);
-  close(traders.seaUnitsOf(1, CLS.BULK, { sailWeeks: 4, steam: false }), 0.15 + 0.24);
+  close(traders.seaUnitsOf(1, CLS.BULK, { sailWeeks: 4, steam: false }), 0.015 + 0.024);
   close(traders.excessCash(1000, 100, 50), 600);      // keep max(100, 8 x 50)
   close(traders.excessCash(150, 200, 0), 0);
 });

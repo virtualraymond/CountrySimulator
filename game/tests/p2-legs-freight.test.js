@@ -55,18 +55,18 @@ test('freight cost: worked example 3 (road 3.00, rail 0.4275, 86% fall) and a fu
     + legs.legCost(world, tables, 2, ROAD, 2, 1, legs.CLS.BULK);
   const rail = legs.legCost(world, tables, 0, RAIL, 0, 1, legs.CLS.BULK) + legs.legCost(world, tables, 1, RAIL, 1, 1, legs.CLS.BULK)
     + legs.legCost(world, tables, 2, RAIL, 2, 1, legs.CLS.BULK);
-  close(road, 3.0);
-  close(rail, 0.7125 * 0.6);
+  close(road, 0.3);
+  close(rail, 0.07125 * 0.6);
   close(1 - rail / road, 0.8575);
-  // river 0.25 down (from -> to), 0.40 up; no canal; capacity per mode
-  close(legs.legCost(world, tables, 2, RIVER, 2, 1, legs.CLS.BULK), 0.25 * 0.6);
-  close(legs.legCost(world, tables, 2, RIVER, 3, 1, legs.CLS.BULK), 0.40 * 0.6);
+  // river 0.025 down (from -> to), 0.040 up; no canal; capacity per mode
+  close(legs.legCost(world, tables, 2, RIVER, 2, 1, legs.CLS.BULK), 0.025 * 0.6);
+  close(legs.legCost(world, tables, 2, RIVER, 3, 1, legs.CLS.BULK), 0.040 * 0.6);
   assert.equal(legs.legCost(world, tables, 0, legs.MODE.CANAL, 0, 1, legs.CLS.BULK), Infinity);
-  assert.equal(legs.legCapacity(world, tables, 0, RAIL), 100);
-  assert.equal(legs.legCapacity(world, tables, 2, RIVER), 40);
-  assert.equal(legs.legCapacity(world, tables, 3, COAST), 40);              // port state j, 1 level
+  assert.equal(legs.legCapacity(world, tables, 0, RAIL), 1000);
+  assert.equal(legs.legCapacity(world, tables, 2, RIVER), 400);
+  assert.equal(legs.legCapacity(world, tables, 3, COAST), 400);              // port state j, 1 level
   const P = legs.cheapestPaths(world, tables, legs.CLS.BULK);
-  close(P.cost[0 * 5 + 3], 0.375 * 0.6 + 0.2125 * 0.6 + 0.125 * 0.6);       // all rail (river 0.25 > rail 0.125)
+  close(P.cost[0 * 5 + 3], 0.0375 * 0.6 + 0.02125 * 0.6 + 0.0125 * 0.6);    // all rail (river 0.025 > rail 0.0125)
   const path = legs.pathOf(P, 5, 0, 3, tables);
   assert.deepEqual(path.modes, [RAIL, RAIL, RAIL]);
   assert.deepEqual(path.dir, [1, 1, 1]);
@@ -74,16 +74,16 @@ test('freight cost: worked example 3 (road 3.00, rail 0.4275, 86% fall) and a fu
   const Q = legs.cheapestPaths(world, tables, legs.CLS.BULK);
   // Integration change: a full mode stays the search's choice; allocateCapacity sends the overflow by road and the
   // traders buy that part from haulage (no monthly flip-flop between rail and road at capacity).
-  close(Q.cost[0 * 5 + 3], 0.375 * 0.6 + 0.2125 * 0.6 + 0.125 * 0.6);
+  close(Q.cost[0 * 5 + 3], 0.0375 * 0.6 + 0.02125 * 0.6 + 0.0125 * 0.6);
   world.legs.closed[1] = 1;
   assert.equal(legs.cheapestPaths(world, tables, legs.CLS.BULK).cost[0 * 5 + 3], Infinity);
 });
 
-test('sea hop: coast + 1 sail week + coast = 0.36 units; cost converted to the destination currency', () => {
+test('sea hop: coast + 1 sail week + coast = 0.036 units; cost converted to the destination currency', () => {
   const { tables, world } = chain();
   const P = legs.cheapestPaths(world, tables, legs.CLS.BULK);
-  // j (par 1) -> p (par 2): 0.15 + 0.06 at j's price, 0.15 at p's price (in p's money), summed in gold / par[p].
-  close(P.cost[3 * 5 + 4], ((0.15 + 0.06) * 0.6 * 1 + 0.15 * 0.6 * 2) / 2);
+  // j (par 1) -> p (par 2): 0.015 + 0.006 at j's price, 0.15 at p's price (in p's money), summed in gold / par[p].
+  close(P.cost[3 * 5 + 4], ((0.015 + 0.006) * 0.6 * 1 + 0.015 * 0.6 * 2) / 2);
   const path = legs.pathOf(P, 5, 3, 4, tables);
   assert.deepEqual(path.modes, [COAST, SEA, COAST]);
   assert.deepEqual(path.legs, [3, -1, 4]);
@@ -94,18 +94,18 @@ test('capacity: over a rail level the same share each, rest by road; port cuts t
   const { tables, world } = chain();
   const reasons = [];
   const routes = [
-    { legs: [0], modes: [RAIL], order: 90 },
-    { legs: [0], modes: [RAIL], order: 60 },
-    { legs: [3, -1, 4], modes: [COAST, SEA, COAST], order: 50 },         // j has 40 a week
+    { legs: [0], modes: [RAIL], order: 900 },
+    { legs: [0], modes: [RAIL], order: 600 },
+    { legs: [3, -1, 4], modes: [COAST, SEA, COAST], order: 500 },        // j has 400 a week
   ];
   legs.allocateCapacity(world, tables, routes, (r) => reasons.push(r));
-  close(routes[0].legShare[0], 100 / 150);
-  close(world.legs.used[0 * 6 + RAIL], 100);
-  close(world.legs.used[0 * 6 + ROAD], 50);
+  close(routes[0].legShare[0], 1000 / 1500);
+  close(world.legs.used[0 * 6 + RAIL], 1000);
+  close(world.legs.used[0 * 6 + ROAD], 500);
   assert.equal(world.legs.full[0 * 6 + RAIL], 1);
-  close(routes[2].order, 40);
+  close(routes[2].order, 400);
   assert.equal(world.legs.portFull[3], 1);
-  assert.deepEqual(reasons.map((r) => [r.actor.id, r.act, r.target.id, r.amount]), [['j', 'full', 'coast', 10], ['d-w', 'full', 'rail', 50]]);
+  assert.deepEqual(reasons.map((r) => [r.actor.id, r.act, r.target.id, r.amount]), [['j', 'full', 'coast', 100], ['d-w', 'full', 'rail', 500]]);
   routes[0].order = 10; routes[1].order = 10; routes[2].order = 10;
   reasons.length = 0;
   legs.allocateCapacity(world, tables, routes, (r) => reasons.push(r));
