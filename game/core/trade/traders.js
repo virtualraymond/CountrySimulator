@@ -359,8 +359,15 @@ function dstPrice(world, route) {
  * region end linear (endSlope: the planned bid's or the ask's long-run slope, from base). Solved by solveFlow (the
  * rule is monotone in F); the clamp matters: a destination pinned at its ceiling needs enough goods to leave it before
  * its price falls, which a slope at the current point (infinite or 0 there) cannot see.
+ * nDst / nSrc (swing fix, 18 Dec 2026): the kept routes this week into the same (destination state, good) / out of the
+ * same (source state, good), all nations. Every one of them plans on the same market at once, so each counts the others
+ * as moving by as much as itself: the end's goods move by n x (F - base). Was 1: with 3-4 routes into one state each
+ * planned to close the whole gap alone, together they shipped 3-4 times it, the price fell to the floor, all stopped,
+ * and the price shot back (Mirith coal, both debug toggles on: 108 a week planned into a ~25 a week market).
+ * pipeOther: the other routes' goods into the destination already ordered and not landed (sum of flow - landed), added
+ * to the destination's supply: they land whatever this route plans, so it plans on the market they will make.
  */
-function planTarget(world, tables, route, g, base, margin, conv) {
+function planTarget(world, tables, route, g, base, margin, conv, nDst = 1, nSrc = 1, pipeOther = 0) {
   const m = world.markets, flow = route.flow;
   let drop, rise;
   if (isRegionEnd(route.dst)) {
@@ -369,7 +376,7 @@ function planTarget(world, tables, route, g, base, margin, conv) {
   } else {
     const i = at(world, route.dst, g), bp = m.base ? m.base[i] : (tables.goods.rows[g].basePrice ?? 1);
     const b = m.demand[i], s0 = m.supply[i] - base, p0 = targetPrice(bp, b, m.supply[i], PRICE.FLOOR, PRICE.CEIL);
-    drop = (F) => p0 - targetPrice(bp, b, Math.max(0, s0 + F), PRICE.FLOOR, PRICE.CEIL);
+    drop = (F) => p0 - targetPrice(bp, b, Math.max(0, s0 + pipeOther + F + (nDst - 1) * (F - base)), PRICE.FLOOR, PRICE.CEIL);
   }
   if (isRegionEnd(route.src)) {
     const sl = endSlope(world, tables, route.src, g, false);
@@ -378,7 +385,7 @@ function planTarget(world, tables, route, g, base, margin, conv) {
     const i = at(world, route.src, g), bp = m.base ? m.base[i] : (tables.goods.rows[g].basePrice ?? 1);
     const s = m.supply[i], b0 = m.demand[i] - Math.min(flow, m.demand[i]);
     const p0 = targetPrice(bp, m.demand[i], s, PRICE.FLOOR, PRICE.CEIL);
-    rise = (F) => targetPrice(bp, Math.max(0, b0 + F), s, PRICE.FLOOR, PRICE.CEIL) - p0;
+    rise = (F) => targetPrice(bp, Math.max(0, b0 + F + (nSrc - 1) * (F - flow)), s, PRICE.FLOOR, PRICE.CEIL) - p0;
   }
   return solveFlow((F) => margin - drop(F) - conv * rise(F), base);
 }
@@ -1126,6 +1133,16 @@ function stepFlows(ctx) {
   const mayGuarantee = ov.some((o) => o.kind === tariffs.OVERRIDE.GUARANTEE);
   const us = new Array(routes.length);
   const cOut = costsOut();   // routeCosts' answer for one route at a time (copied onto the route by storeCosts)
+  // swing fix (planTarget nDst / nSrc): kept routes per (destination state, good) and per (source state, good)
+  // pipe: per (destination state, good), the change already on its way, sum of (flow - landed) over every route into
+  // it: goods ordered at the new flow that have not landed yet (negative while flows fall)
+  const nGd = world.dims.nGoods, nInto = new Map(), nOut = new Map(), pipe = new Map();
+  for (const r of routes) {
+    if (!isRegionEnd(r.dst)) { const k = r.dst * nGd + r.good; pipe.set(k, (pipe.get(k) ?? 0) + r.flow - (r.arrived ?? r.flow)); }
+    if (!r.kept) continue;
+    if (!isRegionEnd(r.dst)) { const k = r.dst * nGd + r.good; nInto.set(k, (nInto.get(k) ?? 0) + 1); }
+    if (!isRegionEnd(r.src)) { const k = r.src * nGd + r.good; nOut.set(k, (nOut.get(k) ?? 0) + 1); }
+  }
 
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
@@ -1149,7 +1166,10 @@ function stepFlows(ctx) {
       const conv = srcN === dstN ? 1 + TRADE.MIN_MARGIN
         : c.fx * ((1 + c.tariff) / (1 - FX_FEE) + TRADE.MIN_MARGIN - c.subsidy);
       const margin = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - c.landed : route.margin;
-      target = planTarget(world, tables, route, g, base, margin, conv);
+      const kd = route.dst * nGd + g;
+      target = planTarget(world, tables, route, g, base, margin, conv,
+        isRegionEnd(route.dst) ? 1 : nInto.get(kd) ?? 1, isRegionEnd(route.src) ? 1 : nOut.get(route.src * nGd + g) ?? 1,
+        isRegionEnd(route.dst) ? 0 : (pipe.get(kd) ?? 0) - (route.flow - (route.arrived ?? route.flow)));
     }
     route.guaranteed = isRegionEnd(route.dst) || !mayGuarantee ? -1 : guaranteeAt(world, tables, route.dst, g);
     if (route.guaranteed >= 0 && route.guaranteed !== srcN) route.guaranteed = -1;   // home sources only

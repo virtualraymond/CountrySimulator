@@ -447,6 +447,26 @@ test('target flow uses the LOCAL base price (markets.base, P8 s.8.4) in a nation
     assert.ok(Math.abs(gapAt(10, r.target)) > 0.01 * r.margin, 'the gold base would give another target');
   });
 
+// FIXED (price swing, 18 Dec 2026): every kept route into one market planned to close the whole gap alone, so n routes
+// shipped n times it (Mirith coal: 108 a week planned into a ~25 a week market, floor-ceiling cycles). Routes now count
+// each other: three routes on the same ends together plan the change one route would.
+test('three routes into one market together plan the change one route would plan alone', () => {
+  const plan = (n) => {
+    const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
+    world.week = 5;
+    const rs = Array.from({ length: n }, (_, k) => routeA0A2({ key: `na:a0>a2:grain#${k}` }));
+    world.trade.routes.push(...rs);
+    const src = at(world, 0, GRAIN), dst = at(world, 2, GRAIN), m = world.markets;
+    m.price[src] = 8; m.price[dst] = 15;
+    m.demand[src] = 100; m.supply[src] = 300; m.demand[dst] = 200; m.supply[dst] = 100;
+    traders.planFlows(ctx);
+    return rs.reduce((t, r) => t + (r.target - 10), 0);
+  };
+  const one = plan(1), three = plan(3);
+  assert.ok(one > 5, `one route plans a rise: ${one}`);
+  assert.ok(Math.abs(three - one) < 1e-6 * one, `three routes together ${three}, one alone ${one}`);
+});
+
 // Found while fixing T1 / T2 (16 Dec 2026): a slope at the current point cannot see through the price band (at the
 // ceiling the rule's slope on the short side is huge, the clamped one 0), so a new route into a market with no supply
 // planned ~0 and never started (p2_no_cash, p2_embargo). planTarget solves on the clamped rule instead.
