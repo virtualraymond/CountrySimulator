@@ -1355,6 +1355,22 @@ export function switchCandidates(ctx, n, need) {
   return out;
 }
 
+/**
+ * openingMethod(world, tables, n, type, s) -> the method a new building of `type` in state s of nation n opens on: of the mixes
+ * open to n there (techs, gates, river), the one that earns most at this week's prices and wages; null without a methods table.
+ * Opening is a decision point like a tech unlock (Raymond 18 Dec 2026): after it the building moves up only when a tech is learned.
+ */
+export function openingMethod(world, tables, n, type, s) {
+  if (!tables.methods?.rows?.length) return null;
+  let best = null, bestM = -Infinity;
+  for (const a of methodsOf(tables, type)) {
+    if (mixLock(world, tables, n, a.id, s)) continue;
+    const m = marginWeek(world, tables, s, a.recipe);
+    if (m > bestM) { best = a.id; bestM = m; }
+  }
+  return best;
+}
+
 /** ownersRetool(world, tables, n, bd) -> building bd is nation n's owners' to retool: open, staffed capacity, not a plot, held or
  * ramping, not bank-held, not public, and no method the player set (bd.playerMethod: the owners keep it, as in Victoria 3). */
 function ownersRetool(world, tables, n, bd) {

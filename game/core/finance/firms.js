@@ -16,6 +16,7 @@ import { wageWeek } from '../households.js';
 import { labourParams } from '../labour/params.js';
 import { ensureStaff, expectedWeek, linesOf } from '../labour/market.js';
 import * as banks from './banks.js';
+import { openingMethod } from './investment.js';   // runtime only: investment imports this module too
 import { lineOf, bookSpend, bookUnpaid, bookPaid, isPublicRow, stateOwnedRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
 import { serviceOf, ownCostPerCp, cpPrice } from './construction.js';
@@ -838,7 +839,8 @@ function addLevels(ctx, i, k) {
   }
   const stateId = tables.states.rows[site.state].id;
   const b = world.buildings.length;
-  const bd = makeBuilding(tables, { id: `${site.type}.${stateId}.v${world.week}.${site.id}`, type: site.type, state: site.state, capacity: k });
+  const method = openingMethod(world, tables, world.states.nation[site.state], site.type, site.state) ?? undefined;   // the best open method this week (a new building is a decision point)
+  const bd = makeBuilding(tables, { id: `${site.type}.${stateId}.v${world.week}.${site.id}`, type: site.type, state: site.state, capacity: k, method });
   world.buildings.push(bd);
   initFirm(world, tables, b);
   bd.vintage = world.week;
