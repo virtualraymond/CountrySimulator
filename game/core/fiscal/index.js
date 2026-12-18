@@ -16,6 +16,7 @@ import { HOLDER } from '../money.js';
 import { MONTH_WEEKS } from '../state.js';
 import { registerHooks, HOOKS } from '../hooks.js';
 import * as bonds from '../finance/bonds.js';
+import { mintMetal, METAL } from '../finance/currency.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
@@ -29,6 +30,32 @@ import * as abroad from './abroad.js';
 export { TAX, BAND, LINE } from './consts.js';
 
 const WEEKS_YEAR = 52;
+/**
+ * Minting (Raymond, 17 Dec 2026; Victoria 3's rule: base_values country_minting_add + country_gdp x GDP ÷
+ * COUNTRY_GDP_MODIFIER_DIVISOR, capped at COUNTRY_GDP_MODIFIER_MAX_MULTIPLIER). Each week every nation's treasury
+ * gets the larger of MINT.PER_STATE for each state it owns and outputYear ÷ MINT.GDP_DIVISOR (at most MINT.GDP_CAP):
+ * 500 a state is the floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). The mint casts
+ * it as new gold coin (currency.mintMetal: vault gold +, flows.metalMade +), so the money and bullion checks hold.
+ */
+export const MINT = Object.freeze({ PER_STATE: 500, GDP_DIVISOR: 1000, GDP_CAP: 200000 });
+
+/** mintingWeek(world, n, states) -> the week's minting for nation n (own currency). */
+export function mintingWeek(world, n, states) {
+  const out = world.nations.outputYear?.[n] ?? 0;
+  return Math.max(states * MINT.PER_STATE, Math.min(MINT.GDP_CAP, Math.max(0, out) / MINT.GDP_DIVISOR));
+}
+
+/** mintWeekly(ctx): every nation's minting into its treasury; off while banks are off (warm-up stage A, test maps). */
+export function mintWeekly(ctx) {
+  const w = ctx.world;
+  if (!w.fin?.on || !w.continent?.bullion) return;
+  const nat = w.states.nation, nN = w.dims.nNations, k = new Float64Array(nN);
+  for (let s = 0; s < nat.length; s++) if (nat[s] >= 0 && nat[s] < nN) k[nat[s]]++;
+  for (let n = 0; n < nN; n++) {
+    const v = mintingWeek(w, n, k[n]);
+    if (v > 0) mintMetal(ctx, n, METAL.GOLD, v * w.nations.par[n], HOLDER.TREASURY, n);
+  }
+}
 
 /**
  * initFiscal(world, tables): world.fiscal (s.2), the law mirrors nations.publicSpending / poorRelief when absent (R8),
@@ -130,8 +157,9 @@ export function fiscalWeekly(ctx) {
   if (!F) return;
   const nN = world.dims.nNations, nS = world.dims.nStates;
   for (let s = 0; s < nS; s++) F.wf[s] = Wf(world, tables, s);
-  // (1) taxes
+  // (1) taxes, and minting
   collectWeekly(ctx);
+  mintWeekly(ctx);
   // (2) line caps for next week, bonus, relief
   for (let n = 0; n < nN; n++) clampLevels(world, n);
   runCaps(ctx);
