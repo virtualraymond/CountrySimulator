@@ -1,9 +1,9 @@
-// Market panel (V3 nation-panel pattern, 440 px side panel). Tabs: Goods, Trade, Food, Tariffs, Agreements; Goods and Food are drawn here,
+// Market panel (V3 nation-panel pattern, 440 px side panel). Tabs: Goods, Trade, Food, Unfilled, Tariffs, Agreements; Goods, Food and Unfilled are drawn here,
 // the other three open the Trade screen (trade.js) on that tab. Head plate (GDP, then small tiles), foldable sections, rows of icon + name +
 // four number columns (rank, price, balance, sell / buy); a click on a row unfolds the rest (stocks, imports / exports, makers, Build / Import).
 // No prose: explanations are hovers. Screens read only snapshots and send orders (R1, R2); missing fields show a dash (R8).
 //
-// Pure parts (Node-testable): marketModel(store, tables, me), marketHtml(model, filter, selected, collapsed, opts), keep(),
+// Pure parts (Node-testable): marketModel(store, tables, me), marketHtml(model, filter, selected, collapsed, opts), keep(), unfilledModel, unfilledHtml,
 //   FILTERS, marketSummary(model, store, me), summaryHtml, filtersHtml, tabsHtml(on), plateHtml, tileHtml, sectHtml, headHtml, foodHtml.
 // Shared with trade.js: the panel parts above and ensurePanelCss().
 
@@ -181,6 +181,7 @@ export const MK_TABS = Object.freeze([
   { id: 'goods', label: 'Goods', icon: 'market' },
   { id: 'trade', label: 'Trade', icon: 'trade', trade: 'trade' },
   { id: 'food', label: 'Food', icon: 'basket' },
+  { id: 'unfilled', label: 'Unfilled', icon: 'warning' },
   { id: 'tariff', label: 'Tariffs', icon: 'tax', trade: 'tariff' },
   { id: 'agreements', label: 'Agreements', icon: 'diplomacy', trade: 'agreements' },
 ]);
@@ -496,6 +497,110 @@ export function foodHtml(f, { sort = null, opened = new Set(), shut = new Set() 
     + `</div>`;
 }
 
+// ---------------------------------------------------------------- the Unfilled tab: buy orders your states could not fill, and why trade did not
+
+/** Why imports did not fill a state's orders, read from the trade routes into it (core/trade/traders.js planFlows). */
+export const UF_CAUSE = Object.freeze({
+  blocked: { label: 'Blocked', ic: 'cross', tip: 'Routes that would bring it are blocked' },
+  none: { label: 'No import route', ic: 'trade', tip: 'No trader finds a source that lands it here cheaper than the price you pay, after freight and duty' },
+  short: { label: 'Traders short', ic: 'ship', tip: 'Traders ordered more than they could buy or ship: the source ran short, freight was full, or they ran out of cash' },
+  ramp: { label: 'Imports growing', ic: 'trend', tip: 'Imports move a quarter of the way to their target each week, so they are still catching up' },
+  full: { label: 'Imports at full flow', ic: 'coin', tip: 'Every route already carries all that pays; the orders left are bids below what imports cost' },
+});
+const BLOCK_TEXT = Object.freeze({ embargo: 'embargo', embargo_good: 'embargo on this good', export_ban: 'export ban', closed_leg: 'road or river closed' });
+const UF_ORDER = ['blocked', 'none', 'short', 'ramp', 'full'];
+
+/** ufCause(routes) -> { cause, block?, flow, target } for the import routes into one state of one good (snapshot routes). */
+export function ufCause(routes) {
+  const live = routes.filter((r) => !r.blocked && (r.flow > 0.01 || r.target > 0.01 || r.order > 0.01));
+  const sum = (k) => live.reduce((t, r) => t + (r[k] || 0), 0);
+  const flow = sum('flow'), target = sum('target'), order = sum('order'), bought = sum('bought');
+  const bl = routes.find((r) => r.blocked);
+  if (bl && flow < 0.01) return { cause: 'blocked', block: bl.blocked, flow, target };
+  if (!live.length) return { cause: 'none', flow, target };
+  if (order > 0.01 && bought < order * 0.95) return { cause: 'short', flow, target };
+  if (target > 0.01 && flow < target * 0.9) return { cause: 'ramp', flow, target };
+  return { cause: 'full', flow, target };
+}
+
+/**
+ * unfilledModel(store, tables, me, model) -> { rows, value, blocked, none } (pure).
+ *   row: the goods row plus { lost (units a week), lostV (worth at each state's price), filled (share), cause, block, states: [{ sid, name, lost, filled, rationed, cause, block, flow, target }] }
+ *   Only goods with unfilled orders (at least 0.5% of what is wanted); worst worth first.
+ */
+export function unfilledModel(store, tables, me, model) {
+  const A = store?.snap?.arrays ?? {}, ids = store?.static?.ids ?? {};
+  const goods = ids.goods ?? [], nG = goods.length, own = ownStates(store, me);
+  const routes = store?.snap?.trade?.routes ?? [];
+  const into = new Map();   // dst * nG + good -> routes
+  for (const r of routes) { if (r.dst < 0) continue; const k = r.dst * nG + r.good; if (!into.has(k)) into.set(k, []); into.get(k).push(r); }
+  const rows = [];
+  if (!A.fill || !A.demand) return { rows, value: null, blocked: 0, none: 0 };
+  for (const r of model.categories.flatMap((c) => c.rows)) {
+    const g = goods.indexOf(r.gid);
+    if (g < 0 || !(r.demand > 0) || !(r.unfilled > 0) || r.unfilled < r.demand * 0.005) continue;
+    const states = [];
+    for (const s of own) {
+      const j = s * nG + g, d = A.demand[j] || 0, lost = d * Math.max(0, 1 - (A.fill[j] ?? 1));
+      if (!(lost > 0) || lost < d * 0.005) continue;
+      const c = ufCause(into.get(j) ?? []);
+      states.push({ sid: ids.states?.[s], name: stateName(tables, ids.states?.[s]), lost, lostV: lost * (A.price?.[j] || 0), filled: d > 0 ? 1 - lost / d : null,
+        rationed: (A.band?.[j] ?? 0) > 0, ...c });
+    }
+    if (!states.length) continue;
+    states.sort((a, b) => b.lost - a.lost);
+    const lostV = states.reduce((t, x) => t + x.lostV, 0);
+    rows.push({ ...r, lost: r.unfilled, lostV, filled: 1 - r.unfilled / r.demand, cause: states[0].cause, block: states[0].block ?? null, states });
+  }
+  rows.sort((a, b) => b.lostV - a.lostV || b.lost - a.lost);
+  return { rows, value: rows.reduce((t, r) => t + r.lostV, 0),
+    blocked: rows.filter((r) => r.states.some((x) => x.cause === 'blocked')).length, none: rows.filter((r) => r.states.some((x) => x.cause === 'none')).length };
+}
+
+/** ufChip(cause, block) -> the cause as a small chip with its hover. */
+export function ufChip(cause, block = null) {
+  const c = UF_CAUSE[cause] ?? UF_CAUSE.full;
+  const label = cause === 'blocked' && block ? `Blocked: ${BLOCK_TEXT[block] ?? block}` : c.label;
+  const cls = cause === 'blocked' || cause === 'none' ? 'neg' : cause === 'full' ? 'neu' : 'warn';
+  return `<span class="uf-c ${cls}" title="${esc(c.tip)}">${icon(c.ic, { size: 12 })}${esc(label)}</span>`;
+}
+
+/** ufPlateHtml(u) -> the Unfilled tab's head plate: worth of orders not filled a week, goods affected, blocked, no route. */
+export function ufPlateHtml(u) {
+  return plateHtml({ icon: 'warning', big: ok(u.value) ? esc(money(u.value)) : DASH, label: 'of orders unfilled a week', tip: 'Buy orders in your states that found no goods this week, each at its state price', cls: u.value > 0 ? 'neg' : '' }, [
+    tileHtml('crate', esc(num(u.rows.length)), 'goods unfilled', 'Goods with buy orders left unfilled in at least one of your states', u.rows.length ? 'warn' : ''),
+    tileHtml('cross', esc(num(u.blocked)), 'blocked', 'Goods whose imports are blocked by an embargo, an export ban or a closed road or river', u.blocked ? 'neg' : ''),
+    tileHtml('trade', esc(num(u.none)), 'no import route', 'Goods no trader brings in: no source lands them cheaper than your price', u.none ? 'neg' : ''),
+  ]);
+}
+
+/** ufRow(r, opened) -> one good: how much went unfilled, the main cause; unfolds to each state and the buttons. */
+function ufRow(r, opened) {
+  const open = opened?.has(r.gid);
+  const sc = [{ key: 'state', label: 'State' }, { key: 'lost', label: 'Unmet', num: true, title: 'Units of buy orders unfilled a week' }, { key: 'filled', label: 'Filled', num: true }, { key: 'cause', label: 'Why' }];
+  const srows = r.states.map((x) => ({ key: x.sid, cells: { state: stateLink(x.sid, x.name), lost: q(x.lost), filled: ok(x.filled) ? esc(pct(x.filled)) : DASH,
+    cause: ufChip(x.cause, x.block) + (x.rationed ? ` <span class="uf-c warn" title="Sellers here ran out: buyers were rationed">rationed</span>` : '') } }));
+  const m = r.makers?.find((x) => x.open !== false);
+  const btns = `<div class="pn-acts">${m ? `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({ type: m.type, good: r.gid, role: 'output' }))}" title="${esc(`Build a ${m.name} to make ${r.name}`)}">${icon('building', { size: 13 })}Build</button>` : ''}`
+    + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'overrides', good: r.gid }))}" title="${esc(`Trade orders for ${r.name}: guarantee supply or lift a ban`)}">${icon('shield', { size: 13 })}Trade orders</button>`
+    + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'routes', good: r.gid }))}" title="Routes carrying ${esc(r.name)}">${icon('trade', { size: 13 })}Routes</button>`
+    + `<button type="button" data-open="good" data-args="${esc(JSON.stringify({ good: r.gid }))}" title="Open ${esc(r.name)}: its market, prices and uses">${icon('market', { size: 13 })}Open</button></div>`;
+  const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(`g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${openLink('good', { good: r.gid }, esc(r.name), { title: `Open ${r.name}` })}<small>${ufChip(r.cause, r.block)}</small></span></div>`
+    + `<div class="n" title="Units of buy orders unfilled a week">${q(r.lost)}</div>`
+    + `<div class="n" title="Share of buy orders filled">${esc(pct(r.filled))}</div>`
+    + `<div class="n" title="Worth of the unfilled orders a week, each state at its price">${esc(money(r.lostV))}</div>`;
+  return `<div class="pn-row mk-row uf-row${open ? ' open' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>`
+    + `<div class="pn-det">${table({ cols: sc, rows: srows, cls: 'mk-ft uf-st' })}${btns}</div></div>`;
+}
+
+/** unfilledHtml(u, { opened }) -> the Unfilled tab: goods whose buy orders went unfilled, worst first. */
+export function unfilledHtml(u, { opened = new Set() } = {}) {
+  const head = headHtml(UF_HEAD, null, 'uf');
+  return `<div class="mk uf" style="--cols:${UF_COLS}">${head}${u.rows.map((r) => ufRow(r, opened)).join('') || `<div class="pn-empty">${icon('info')}Every buy order in your states was filled this week.</div>`}</div>`;
+}
+const UF_COLS = 'minmax(0, 1fr) 58px 46px 64px';
+const UF_HEAD = [{ key: 'good', label: 'Good' }, { key: 'lost', label: 'Unfilled', num: true, title: 'Units of buy orders unfilled a week' }, { key: 'filled', label: 'Filled', num: true, title: 'Share of buy orders filled' }, { key: 'worth', label: 'Worth', num: true, title: 'Worth of the unfilled orders a week' }];
+
 // ---------------------------------------------------------------- browser part
 
 const CSS = () => `
@@ -527,12 +632,17 @@ const CSS = () => `
 .mk-dt .chev { width: 12px; color: var(--gold); } .mk-dt .pn-cnt { margin-left: auto; }
 .mk-food { display: grid; gap: 4px; } table.mk-ft { width: 100%; border-spacing: 0 2px; table-layout: fixed; } table.mk-ft th, table.mk-ft td { padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; } table.mk-ft td.n, table.mk-ft th.n { text-align: right; }
 .pn-row .pn-det .pn-kv > .mk-mk { flex: 1; }
+.uf-c { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border: 1px solid currentColor; border-radius: 2px; font: 11.5px var(--serif); white-space: nowrap; }
+.uf-c.neg { color: var(--neg); } .uf-c.warn { color: var(--warn, #e0b050); } .uf-c.neu { color: var(--dim); }
+.uf .pn-det { display: grid; gap: 6px; }
+table.uf-st th:nth-child(1) { width: 25%; } table.uf-st th:nth-child(2) { width: 16%; } table.uf-st th:nth-child(3) { width: 17%; } table.uf-st th:nth-child(4) { width: 42%; }
 `;
 function injectCss(key, css) {
   if (typeof document === 'undefined' || document.getElementById(key)) return;
   const st = document.createElement('style'); st.id = key; st.textContent = css; document.head.append(st);
 }
 
+const VIEWS = ['goods', 'food', 'unfilled'];   // tabs drawn here; the rest open the Trade screen
 let el = null, ctxR = null, filter = 'all', view = 'goods', gdpOpen = false;
 let fCat = 'all', search = '', fOpen = false, sort = { key: null, dir: -1 }, lastArgGood = null;
 const collapsed = new Set(), deadOpen = new Set(), opened = new Set(), shutSect = new Set();
@@ -542,7 +652,7 @@ export function captureVisit() {
 }
 export function restoreVisit(v) {
   ({ filter, fCat, search, fOpen } = v);
-  view = v.view ?? 'goods'; gdpOpen = !!v.gdpOpen;
+  view = VIEWS.includes(v.view) ? v.view : 'goods'; gdpOpen = !!v.gdpOpen;
   if (v.sort) sort = v.sort?.key && !(v.sort.key in MK_SORT) ? { key: null, dir: -1 } : v.sort;
   collapsed.clear(); (v.collapsed ?? []).forEach((k) => collapsed.add(k));
   opened.clear(); (v.opened ?? []).forEach((k) => opened.add(k));
@@ -561,7 +671,7 @@ function onClick(e) {
   if (t) {
     const tab = MK_TABS.find((x) => x.id === t.dataset.mtab);
     if (tab?.trade) ctxR.open('trade', { tab: tab.trade });
-    else { view = tab?.id === 'food' ? 'food' : 'goods'; drawFrame(); draw(); }
+    else { view = VIEWS.includes(tab?.id) ? tab.id : 'goods'; drawFrame(); draw(); }
     return;
   }
   const sb = e.target.closest('[data-sect]');
@@ -607,6 +717,7 @@ function drawFrame() {
   el.querySelector('.mk-list').hidden = view !== 'goods';
   el.querySelector('.mk-gdpbox').hidden = view !== 'goods';
   el.querySelector('.mk-foodbox').hidden = view !== 'food';
+  el.querySelector('.mk-ufbox').hidden = view !== 'unfilled';
   drawFilters();
   el.querySelector('.mk-fbox').hidden = view !== 'goods';
 }
@@ -618,6 +729,12 @@ function draw() {
     const f = foodModel(ctxR.store, ctxR.tables, ctxR.me, model);
     el.querySelector('.mk-sumbox').innerHTML = foodPlateHtml(f);
     el.querySelector('.mk-foodbox').innerHTML = foodHtml(f, { sort, opened, shut: shutSect });
+    return;
+  }
+  if (view === 'unfilled') {
+    const u = unfilledModel(ctxR.store, ctxR.tables, ctxR.me, model);
+    el.querySelector('.mk-sumbox').innerHTML = ufPlateHtml(u);
+    el.querySelector('.mk-ufbox').innerHTML = unfilledHtml(u, { opened });
     return;
   }
   el.querySelector('.mk-sumbox').innerHTML = summaryHtml(model, marketSummary(model, ctxR.store, ctxR.me));
@@ -638,10 +755,10 @@ function unfoldGood(gid) {
 export function mount(target, ctx) {
   ensurePanelCss(); injectCss('css-market', CSS());
   el = target; ctxR = ctx;
-  view = ctx.args?.view === 'food' ? 'food' : 'goods';
+  view = VIEWS.includes(ctx.args?.view) ? ctx.args.view : 'goods';
   if (ctx.args?.filter && FILTERS.some((f) => f.id === ctx.args.filter)) filter = ctx.args.filter;
   el.innerHTML = `<section class="mk-screen" data-screen="market"><div class="mk-tabs"></div><div class="mk-sumbox"></div><div class="mk-gdpbox"></div>
-    <div class="mk-fbox"></div><div class="mk-list"><div class="mk-scroll"></div></div><div class="mk-foodbox" hidden></div></section>`;
+    <div class="mk-fbox"></div><div class="mk-list"><div class="mk-scroll"></div></div><div class="mk-foodbox" hidden></div><div class="mk-ufbox" hidden></div></section>`;
   el.addEventListener('click', onClick);
   el.addEventListener('input', onInput);
   lastArgGood = ctx.args?.good ?? null;

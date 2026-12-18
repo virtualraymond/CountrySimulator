@@ -600,7 +600,7 @@ function onClick(e) {
   const t = e.target.closest('[data-mtab]');
   if (t) {
     const mt = MK_TABS.find((x) => x.id === t.dataset.mtab);
-    if (!mt?.trade) { ctxR.open('market', { view: mt?.id === 'food' ? 'food' : 'goods' }); return; }
+    if (!mt?.trade) { ctxR.open('market', { view: mt?.id ?? 'goods' }); return; }
     setTab(mt.trade); return;
   }
   const tf = e.target.closest('[data-tariff]');
