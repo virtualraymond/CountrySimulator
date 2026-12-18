@@ -12,7 +12,7 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { money, num, pct, ok, DASH, ARROW, MINUS, signed, kHeads } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
-import { priceChip } from '../kit/pricechip.js';
+import { priceChip, priceTone } from '../kit/pricechip.js';
 import { ownerBar, meter } from '../kit/buildrow.js';
 import { histChart, seriesOf, bindHistCharts } from '../kit/histchart.js';
 import { CEILING } from '../../core/market/shortage.js';
@@ -106,15 +106,21 @@ export function v3Figures(site, avg) {
 const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 
 /** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages, upkeep) on the left, an arrow, outputs on
- *  the right, each a good icon with its amount a week, price chip and £; the weekly balance in the title, output share at the foot. */
+ *  the right, each a good icon, its amount a week and its £ for the whole building, then a price mark (V3's price icon: hover or
+ *  click explains the price); per-level amounts are in each row's hover. The weekly balance in the title, throughput at the foot. */
 export function processHtml(store, tables, site, proc) {
   if (!proc) return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Process</h3><p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
   const info = goodsInfo(store, tables, site), sid = site.stateId;
+  const lv = proc.cap > 0 ? proc.cap : Math.max(1, site.levels ?? 1), perLv = (v) => v / lv;
   const line = (x, sign) => {
-    const g = info(x.good);
-    // every cell but the price chip opens the good at this building's state (the chip keeps its hover and pinned "why this price")
-    const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="${esc(x.name)}: ${esc(num1(x.qty))} a week. Open it in ${esc(site.stateName ?? sid)}: why this price, and what to build"`;
-    return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span>${priceChip(g.price, g.base, { good: x.good, name: x.name, explain: priceId(sid, x.good), state: sid })}<span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${sign > 0 ? '+' : MINUS}${esc(money(x.value))}</span></div>`;
+    const g = info(x.good), tone = priceTone(g.price, g.base);
+    const tip = `${x.name}: ${num1(x.qty)} a week, ${money(x.value)}\nPer level: ${num1(perLv(x.qty))} a week, ${money(perLv(x.value))}`
+      + `${ok(g.price) ? `\nPrice ${money(g.price)}${ok(g.base) ? ` (base ${money(g.base)})` : ''}` : ''}\nClick: open it in ${site.stateName ?? sid}`;
+    // amount and £ open the good at this building's state; the price mark keeps its hover and pinned "why this price"
+    const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="${esc(tip)}"`;
+    const d = ok(g.price) && ok(g.base) && g.base > 0 ? g.price / g.base - 1 : null;
+    const mark = tone ? `<span class="bp-pm px-${tone}" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d))} against base. Click to see why.`)}">${tone === 'normal' ? '·' : d > 0 ? ARROW.up : ARROW.down}</span>` : '';
+    return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span><span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${esc(money(x.value))}</span>${mark}</div>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
   const bal = proc.profit;
@@ -123,8 +129,8 @@ export function processHtml(store, tables, site, proc) {
   return `<section class="bp-sec bp-proc"><h3>${icon('gear-run', { size: 16 })}Process<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages − upkeep)">Weekly balance: <b class="${toneOf(bal)}">${upDown(bal)} ${esc(sgn(bal))}</b></span></h3>`
     + `<div class="bp-io"><div class="bp-col">`
     + (proc.inputs.length ? proc.inputs.map((x) => line(x, -1)).join('') : `<p class="na">No inputs: labour and land.</p>`)
-    + cost('worker', 'Wages', ok(heads) ? `${esc(kHeads(heads / 1000))}${ok(avg) ? ` · ${esc(money(avg))}/1k` : ''}` : '', proc.wages, `Wages a week${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}`)
-    + cost('wrench', 'Upkeep', `${num(site.levels)} lv`, proc.upkeep, 'Upkeep a week for its levels')
+    + cost('worker', 'Wages', ok(heads) ? `${esc(kHeads(heads / 1000))}${ok(avg) ? ` · ${esc(money(avg))}/1k` : ''}` : '', proc.wages, `Wages a week${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}${ok(heads) ? `, ${kHeads(perLv(heads) / 1000)} workers` : ''}`)
+    + cost('wrench', 'Upkeep', `${num(site.levels)} lv`, proc.upkeep, `Upkeep a week for its levels\nPer level: ${money(perLv(proc.upkeep))}`)
     + `</div><span class="bp-arrow" aria-hidden="true">➜</span><div class="bp-col">`
     + (proc.outputs.length ? proc.outputs.map((x) => line(x, 1)).join('') : `<p class="na">Nothing made last week.</p>`)
     + `</div></div><p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply, staff and wear. Click to pin the breakdown.">${icon('gauge', { size: 14 })}Throughput <b>${esc(pct(Math.min(1, proc.throughput)))}</b> ⓘ</p></section>`;
@@ -249,6 +255,16 @@ function groupSlotsHtml(tables, site, rec, groups) {
     + `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(total)} methods</button>${locked ? ` <small>${num(locked)} locked</small>` : ''}</p></section>`;
 }
 
+/** ioHtml(tables, c) -> a method card's inputs -> outputs and its jobs, as Victoria 3's picker shows them: amounts a week for the
+ *  whole building (the hover card gives them per level). */
+export function ioHtml(tables, c) {
+  const ch = (x) => { const id = x.good.replace(/^service:/, ''); return `<span class="cp-g" title="${esc(goodName(tables, id))}">${icon(`g-${id}`, { size: 14, label: goodName(tables, id) })}${esc(num1(x.qty ?? 0))}</span>`; };
+  const ins = (c.inputs ?? []).filter((x) => x.qty > 0), outs = (c.outputs ?? []).filter((x) => x.qty > 0);
+  const heads = Object.values(c.staff ?? {}).reduce((a, x) => a + x, 0);
+  return `<span class="cp-io">${ins.length ? ins.map(ch).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${outs.length ? outs.map(ch).join(' ') : '<span class="na">nothing</span>'}</span>`
+    + `<span class="cp-x" title="Jobs, whole building">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>`;
+}
+
 /** pmDropHtml(tables, site, rec, g) -> the V3 dropdown under a slot: every option of the group with its profit change, the active one
  *  marked, locked ones with their reason, and a Switch button where the building may switch (hover a row: the prediction card). */
 export function pmDropHtml(tables, site, rec, g) {
@@ -259,6 +275,7 @@ export function pmDropHtml(tables, site, rec, g) {
     : mc.lockLeft > 0 ? `Changed recently: next change in ${num(mc.lockLeft)} weeks.` : '';
   const row = (c) => {
     const dP = (c.profit ?? 0) - (on.profit ?? 0);
+    const io = `<span class="pd-io">${ioHtml(tables, c)}</span>`;
     const lock = !c.open && !c.current ? `<span class="pd-lk">${icon('lock', { size: 12 })}${esc(lockTextOf(c))}</span>` : '';
     const act = c.current ? `<span class="pd-on">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`
@@ -266,7 +283,7 @@ export function pmDropHtml(tables, site, rec, g) {
         : `<button type="button" class="gbtn" data-set-method="${esc(c.send ?? c.id)}" data-method-name="${esc(c.name)}" data-dprofit="${esc(String(dP))}"${c.with?.length ? ` title="Also switches ${esc(c.with.join(', '))}, which this method needs here"` : ''}>${icon('gear-run', { size: 13 })}Switch${c.with?.length ? ` <small>+ ${esc(c.with.join(', '))}</small>` : ''}</button>`;
     const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c) : stepIconId(stepRow(tables, c.id) ?? { id: c.id }, g.group);
     return `<div class="cp pd-r${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">${icon(art, { size: 24, label: c.name })}`
-      + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${lock}${act}</div>`;
+      + `<b class="pd-n">${esc(c.name)}</b><span class="pd-d num ${c.current ? '' : toneOf(dP)}" title="Change in weekly profit at today's prices">${c.current ? '' : `${upDown(dP)} ${esc(sgn(dP))}/wk`}</span>${io}${lock}${act}</div>`;
   };
   return `<div class="bp-pmdd" role="listbox" aria-label="${esc(g.label)}"><div class="pd-h">${esc(g.label)}<button type="button" class="bp-x" data-pmg="" title="Close" aria-label="close">${icon('cross', { size: 12 })}</button></div>`
     + g.cards.map(row).join('') + (why ? `<p class="pd-why">${icon('lock', { size: 12 })}${esc(why)}</p>` : '') + `</div>`;
@@ -314,7 +331,8 @@ export function ownPart(on, base, store, tables, site, lvl = 1, group = '') {
 }
 
 /** predictHtml(p, tables) -> the card, in Victoria 3's order: name, weekly balance (and its change), goods production, goods consumption,
- *  employment (increased / decreased when switching), then upkeep, the switch bill and what unlocks it. Totals first, per level beside them. */
+ *  employment (increased / decreased when switching), then upkeep, the switch bill and what unlocks it. Every amount per level
+ *  (the page around it shows the building's totals). */
 export function predictHtml(p, tables) {
   const L = p.lvl, prof = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
   const more = (d, f) => (Math.abs(d) < 0.0005 ? 'no change' : `${d > 0 ? '+' : MINUS}${f(Math.abs(d))} ${d > 0 ? 'more' : 'less'}`);
@@ -327,15 +345,14 @@ export function predictHtml(p, tables) {
   // goods: sign + for production, - for consumption; switching shows the change ("+4 more"), the active method its amounts
   const goods = (x, sign) => {
     const [a, b] = x.qty, d = b - a, good = sign > 0 ? d : -d;
-    const big = p.active ? `${sign > 0 ? '+' : MINUS}${num1(b)}` : more(d, num1);
-    const per = p.active ? `${sign > 0 ? '+' : MINUS}${num1(b / L)}` : Math.abs(d) < 0.0005 ? '' : `${d > 0 ? '+' : MINUS}${num1(Math.abs(d) / L)}`;
+    const big = p.active ? `${sign > 0 ? '+' : MINUS}${num1(b / L)}` : more(d / L, num1);
     return `<div class="pr-r">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 16, label: x.name })}<span class="pr-n">${esc(x.name)}</span>`
-      + `<span class="pr-q"><b class="${p.active ? '' : toneOf(good)}">${esc(big)}</b>${per ? `<small>${esc(per)}/level</small>` : ''}</span>${price(x, sign)}</div>`;
+      + `<span class="pr-q"><b class="${p.active ? '' : toneOf(good)}">${esc(big)}</b></span>${price(x, sign)}</div>`;
   };
   const jobRow = (j) => {
     const [a, b] = j.qty, d = b - a;
-    const big = p.active ? kHeads(b) : `${d > 0 ? '+' : MINUS}${kHeads(Math.abs(d))}`, per = p.active ? kHeads(b / L) : `${d > 0 ? '+' : MINUS}${kHeads(Math.abs(d) / L)}`;
-    return `<div class="pr-r">${icon('worker', { size: 15 })}<span class="pr-n">${esc(prof(j.prof))}</span><span class="pr-q"><b>${esc(big)}</b><small>${esc(per)}/level</small></span></div>`;
+    const big = p.active ? kHeads(b / L) : `${d > 0 ? '+' : MINUS}${kHeads(Math.abs(d) / L)}`;
+    return `<div class="pr-r">${icon('worker', { size: 15 })}<span class="pr-n">${esc(prof(j.prof))}</span><span class="pr-q"><b>${esc(big)}</b></span></div>`;
   };
   const sec = (title, rows) => (rows ? `<div class="pr-s">${title}</div>${rows}` : '');
   const made = p.made.map((x) => goods(x, 1)).join(''), used = p.used.map((x) => goods(x, -1)).join('');
@@ -343,11 +360,11 @@ export function predictHtml(p, tables) {
   if (p.own) {
     const dB = p.balance[1] - p.balance[0];
     return `<div class="pr-h">${esc(p.name)}${p.group ? `<small>${esc(p.group)} · active</small>` : ''}</div>`
-      + (p.base ? `<div class="pr-r pr-bal"><span>Adds to the weekly balance</span><b class="${toneOf(dB)}">${esc(sgn(dB))}</b></div><hr class="pr-hr">`
+      + (p.base ? `<div class="pr-r pr-bal"><span>Adds to the weekly balance</span><b class="${toneOf(dB)}">${esc(sgn(dB / L))}</b></div><hr class="pr-hr">`
         + sec('Goods production', made) + sec('Goods consumption', used)
         + sec('Increased employment', p.jobs.filter((j) => changed(j) && j.qty[1] > j.qty[0]).map(jobRow).join(''))
         + sec('Decreased employment', p.jobs.filter((j) => changed(j) && j.qty[1] < j.qty[0]).map(jobRow).join(''))
-        + `<div class="pr-f">${num(L)} ${L === 1 ? 'level' : 'levels'} · amounts a week, compared with ${esc(p.base)} · today's prices</div>`
+        + `<div class="pr-f">Per level, a week · compared with ${esc(p.base)} · today's prices</div>`
         : `<div class="pr-r">The base option: it adds no goods, inputs or jobs. Click to see the other options.</div>`);
   }
   const jobs = p.active ? sec('Employment', p.jobs.map(jobRow).join(''))
@@ -355,14 +372,14 @@ export function predictHtml(p, tables) {
       + sec('Decreased employment', p.jobs.filter((j) => changed(j) && j.qty[1] < j.qty[0]).map(jobRow).join(''));
   const dBal = p.balance[1] - p.balance[0];
   return `<div class="pr-h">${p.active ? esc(p.name) : `Switch to ${esc(p.name)}`}${p.group ? `<small>${esc(p.group)}${p.active ? ' · active' : ''}</small>` : ''}</div>`
-    + (p.active ? `<div class="pr-r pr-bal"><span>Weekly balance</span><b class="${toneOf(p.balance[0])}">${esc(money(p.balance[0]))}</b></div>`
-      : `<div class="pr-r pr-bal"><span>Predicted weekly balance</span><span><b>${esc(money(p.balance[1]))}</b> <b class="${toneOf(dBal)}">(${esc(sgn(dBal))} from current)</b></span></div>`)
+    + (p.active ? `<div class="pr-r pr-bal"><span>Weekly balance</span><b class="${toneOf(p.balance[0])}">${esc(money(p.balance[0] / L))}</b></div>`
+      : `<div class="pr-r pr-bal"><span>Predicted weekly balance</span><span><b>${esc(money(p.balance[1] / L))}</b> <b class="${toneOf(dBal)}">(${esc(sgn(dBal / L))} from current)</b></span></div>`)
     + `<hr class="pr-hr">`
     + sec('Goods production', made) + sec('Goods consumption', used) + jobs
-    + (p.active ? `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q"><b>${esc(money(p.upkeep[1]))}</b></span></div>`
-      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0]))} ${ARROW.right} <b>${esc(money(p.upkeep[1]))}</b></span></div>`)
+    + (p.active ? `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q"><b>${esc(money(p.upkeep[1] / L))}</b></span></div>`
+      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0] / L))} ${ARROW.right} <b>${esc(money(p.upkeep[1] / L))}</b></span></div>`)
     + (p.lock ? `<div class="pr-lock">${icon('lock', { size: 13 })}${esc(p.lock)}</div>` : '')
-    + `<div class="pr-f">${num(L)} ${L === 1 ? 'level' : 'levels'} · amounts a week${p.active ? '' : ' · prices after the market responds'}</div>`;
+    + `<div class="pr-f">Per level, a week${p.active ? '' : ' · prices after the market responds'}</div>`;
 }
 
 /** compareHtml(ctx) -> the comparison for the building's type: one two-line row per method, the active one marked. */
@@ -379,9 +396,6 @@ export function compareHtml({ rec, tables, site, store, me }) {
     : 'Only the nation that owns these states can change its methods.';
   const rowOf = (c) => {
     const dP = c.profit - cur.profit;
-    const chipOf = (x) => { const g = info(x.good); return `<span class="cp-g">${icon(`g-${x.good.replace(/^service:/, '')}`, { size: 14 })}${esc(num1((x.qty ?? 0) / lvl))}${x.good.startsWith('service:') ? '' : ` ${priceChip(g.price, g.base, { good: x.good, name: goodName(tables, x.good), explain: priceId(sid, x.good), open: false, icon: false })}`}</span>`; };
-    const outs = c.outputs.map(chipOf).join(' '), ins = c.inputs.length ? c.inputs.map(chipOf).join(' ') : '<span class="na">no inputs</span>';
-    const heads = Object.values(c.staff).reduce((a, x) => a + x, 0) / lvl;
     const be = c.breakEven;
     const un = c.unskilled;
     const brk = c.current ? '' : un ? `<span class="${un.pays ? 'rt-up' : 'rt-down'}" title="Saves ${esc(un.prof)}: it pays when their weekly wage is above ${esc(money(un.wStar))} (now ${esc(money(un.wageNow))}), at today's prices.">${un.pays ? ARROW.up : ARROW.down} ${esc(money(un.wStar))}<small> better above</small></span>`
@@ -396,10 +410,10 @@ export function compareHtml({ rec, tables, site, store, me }) {
     return `<div class="cp${c.current ? ' on' : ''}${!c.open && !c.current ? ' lk' : ''}" data-card="${esc(c.id)}" tabindex="0">`
       + `<div class="cp-1">${icon(methodIconId(methodRows(tables, site.type).find((x) => x.id === c.id) ?? c), { size: 26 })}<b class="cp-n">${esc(c.name)}${c.current ? ` ${icon('check', { size: 12 })}` : ''}${freshIds.has(c.id) ? ` <em class="bp-new" title="Opened by a technology you know; not in use here">● new</em>` : ''}</b>`
       + `<span class="cp-pf num ${c.profit >= 0 ? 'rt-up' : 'rt-down'}">${c.profit >= 0 ? ARROW.up : ARROW.down} ${esc(money(c.profit))}</span><span class="cp-d num ${c.current ? '' : toneOf(dP)}">${c.current ? '—' : `${upDown(dP)} ${esc(sgn(dP))}`}</span><span class="cp-be">${brk || (c.current ? '—' : '')}</span></div>`
-      + `<div class="cp-2"><span class="cp-io">${outs} <i>←</i> ${ins}</span><span class="cp-x" title="Staff per level">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>${lock}${sw}</div></div>`;
+      + `<div class="cp-2">${ioHtml(tables, c)}${lock}${sw}</div></div>`;
   };
   const rows = groups.map((g) => (groups.length > 1 ? `<h4 class="cp-grp">${esc(g.label)}</h4>` : '') + g.cards.map(rowOf).join('')).join('');
-  return `<section class="bp-sec bp-cmp"><h3>${icon('scales', { size: 16 })}Compare methods<small>per level a week · profit is for the whole building at today's prices</small><button type="button" class="bp-x" data-compare="0" title="Back to the building" aria-label="close the comparison">${icon('cross', { size: 14 })}</button></h3>`
+  return `<section class="bp-sec bp-cmp"><h3>${icon('scales', { size: 16 })}Compare methods<small>amounts a week for the whole building, at today's prices · hover a row for per-level values</small><button type="button" class="bp-x" data-compare="0" title="Back to the building" aria-label="close the comparison">${icon('cross', { size: 14 })}</button></h3>`
     + `<div class="cp-head"><span>Method · output ← inputs · staff</span><span>Profit/wk</span><span>Δ vs active</span><span>Break-even wage</span></div>${rows}`
     + (why ? `<p class="bp-note">${icon('lock')}${esc(why)}</p>` : '') + `<p class="bp-note">${icon('info')}Hover a method for what switching would do; click it to pin the card. ${esc(rampNote)}</p></section>`;
 }
