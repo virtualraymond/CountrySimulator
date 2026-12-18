@@ -527,7 +527,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const rec = d.rec && !d.rec.error ? d.rec : null;
   const built = A.bBuilt?.[i], cap = A.bCap?.[i];
   const lost = ok(built) && built > 0 && ok(cap) ? Math.max(0, built - cap) / built : null;
-  const sect = (key, ic, title, body, extra = '') => `<div class="bd-sect${shut.has(key) ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${key}"><span class="chev">${shut.has(key) ? '›' : '⌄'}</span>${icon(ic, { size: 16 })}${esc(title)}${extra}</button><div class="bd-in">${body}</div></div>`;
+  const sect = (key, ic, title, body, extra = '') => `<div class="bd-sect${shut.has(key) ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${key}" aria-expanded="${!shut.has(key)}"><span class="chev">${shut.has(key) ? '›' : '⌄'}</span>${icon(ic, { size: 16 })}${esc(title)}${extra}</button><div class="bd-in">${body}</div></div>`;
   // A site plan does not imply a transfer of ownership.
   const model = registryModel(store, tables, me, { state: b.state });
   const t = model.sectors.flatMap((s) => s.types).find((x) => x.type === b.type) ?? { all: [], items: [] };

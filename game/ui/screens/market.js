@@ -287,16 +287,16 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
   </div>`;
 }
 
-// Columns, V3 order: the good, rank, price (£ with its % from base and small bar), balance, unfilled (orders imports did not reach), sell over buy.
+// Columns, V3 order: the good, rank, price (£ with its % from base and small bar), balance (a warning mark when buy orders went unfilled), sell over buy.
+// At most four numbers a row (design/ai-and-ui.md, nation side panels): the rest unfolds.
 const COLS = [
   { key: 'good', label: 'Good', title: 'Click a row to open it; the name opens the good' },
   { key: 'rank', label: 'Rank', num: true, title: "Your rank among the nations by output of the good (open the row for your share of the world's output)" },
   { key: 'price', label: 'Price', num: true, title: 'Price at your capital, its change from the base price and a small bar against base' },
-  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value" },
-  { key: 'uf', label: 'Unfilled', num: true, title: "Buy orders in your states that found no goods this week. A shortage in Balance with little unfilled was covered by imports; unfilled left over means imports could not reach it (see the Unfilled tab for why)" },
+  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value. A warning mark: buy orders went unfilled that imports could not reach (open the row, or the Unfilled tab for why)" },
   { key: 'sb', label: 'Sell / buy', num: true, title: 'Offered for sale (top) and wanted (bottom) a week in your states' },
 ];
-const COLS_CSS = 'minmax(0, 1fr) 30px 84px 54px 46px 50px';
+const COLS_CSS = 'minmax(0, 1fr) 30px 92px 58px 50px';
 
 /** gapValue(r) -> sell orders minus buy orders a week in money, each state at its own price (null when the row has no values). */
 export const gapValue = (r) => (ok(r.supplyV) && ok(r.wantedV) ? r.supplyV - r.wantedV : null);
@@ -353,25 +353,32 @@ export function balHtml(r) {
     + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 /** The row's balance: the signed gap over its centre bar (the share of the larger side is in the title). */
-function balCell(r) {
+function balCell(r, mark = '') {
   const s = shown(r.supply), d = shown(r.demand);
   if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
   const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
   const w = Math.min(50, Math.abs(gap) / top * 50), gv = gapValue(r);
   const tip = `offered ${num(s)} · wanted ${num(d)} a week${even ? '' : ` · ${sign}${pct(Math.abs(gap) / top)} of the larger side`}${!even && ok(gv) ? ` · gap worth ${money(Math.abs(gv))} a week` : ''}`;
-  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
+  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${mark}${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 
-/** ufCell(r) -> units of buy orders left unfilled a week (blank under half a percent of what is wanted); the hover sets it against the balance's shortage. */
-function ufCell(r) {
-  if (r.service || !ok(r.unfilled) || !ok(r.demand)) return `<span class="mk-z">${DASH}</span>`;
+/** unfilledOf(r) -> { u, tip } for buy orders left unfilled a week, or null (service, no values, or under half a percent of what is wanted). */
+function unfilledOf(r) {
+  if (r.service || !ok(r.unfilled) || !ok(r.demand)) return null;
   const u = shown(r.unfilled), d = shown(r.demand);
-  if (!(u > 0) || u < d * 0.005) return `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  if (!(u > 0) || u < d * 0.005) return null;
   const gap = Math.max(0, d - shown(r.supply)), covered = Math.max(0, gap - u);
   const tip = `${num(u)} of ${num(d)} wanted went unfilled a week (${pct(Math.max(0, 1 - u / d))} filled)${gap > 0 ? ` · shortage in Balance ${num(gap)}, of which imports filled ${num(covered)}` : ''}`;
-  return `<span class="mk-bn sho" title="${esc(tip)}">${esc(num(u))}</span>`;
+  return { u, tip };
 }
+/** ufCell(r) -> units of buy orders left unfilled a week (a dash when all were filled); the hover sets it against the balance's shortage. */
+function ufCell(r) {
+  const x = unfilledOf(r);
+  return x ? `<span class="mk-bn sho" title="${esc(x.tip)}">${esc(num(x.u))}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+}
+/** ufMark(r) -> the warning mark beside the balance when buy orders went unfilled ('' when all were filled). */
+const ufMark = (r) => { const x = unfilledOf(r); return x ? `<span class="mk-ufm" title="${esc(`Unfilled: ${x.tip}`)}">${icon('warning', { size: 12, label: 'unfilled' })}</span>` : ''; };
 
 /** actHtml(r) -> what the player can do about a good his states are short of: build a maker, or open its trade orders. */
 export function actHtml(r) {
@@ -386,6 +393,7 @@ export function actHtml(r) {
 function goodDetail(r) {
   const kv = (l, h, t = '') => `<div class="pn-kv"${t ? ` title="${esc(t)}"` : ''}><span>${esc(l)}</span><b>${h}</b></div>`;
   const kvs = [kv('Sell /wk', q(r.supply), 'Offered for sale a week in your states'), kv('Buy /wk', q(r.demand), 'Wanted a week in your states')];
+  if (!r.service) kvs.push(kv('Unfilled /wk', ufCell(r), 'Buy orders in your states that found no goods this week; the Unfilled tab says why'));
   if (!r.service) {
     kvs.push(kv('Stocks', q(r.stock), 'Stocks and state stores in your states'),
       kv('Imports /wk', r.imports > 5e-4 ? `${ARROW.down} ${q(r.imports)}` : '<span class="mk-z">—</span>'), kv('Exports /wk', r.exports > 5e-4 ? `${ARROW.up} ${q(r.exports)}` : '<span class="mk-z">—</span>'), kv('Output rank', rankHtml(r)));
@@ -408,8 +416,8 @@ function goodRow(r, sel, opened) {
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
     + `<div class="c-rank n">${dead ? '' : rankShort(r)}</div>`
     + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
-    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 3" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
-      : `<div class="c-bal n">${balCell(r)}</div><div class="c-uf n">${ufCell(r)}</div><div class="c-sb n"><span class="mk-sbs" title="sell orders">${q(r.supply)}</span><span class="mk-sbb" title="buy orders">${q(r.demand)}</span></div>`);
+    + (dead ? `<div class="c-bal mk-none" style="grid-column: span 2" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
+      : `<div class="c-bal n">${balCell(r, ufMark(r))}</div><div class="c-sb n"><span class="mk-sbs" title="sell orders">${q(r.supply)}</span><span class="mk-sbb" title="buy orders">${q(r.demand)}</span></div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
@@ -632,7 +640,8 @@ const CSS = () => `
 .mk-bt b { position: absolute; right: -4px; bottom: -3px; min-width: 15px; padding: 0 3px; border-radius: 8px; font: 600 10px var(--serif); line-height: 14px; color: #1c1407; background: radial-gradient(circle at 50% 30%, #f6e3a6, #c49a40 70%, #7d6128); box-shadow: 0 0 0 1px #000; }
 .mk-more { padding: 1px 5px; font-size: 11px; color: var(--gold-hi); }
 .mk-rk b, b.mk-rk { color: var(--gold-hi); } .mk-rk { white-space: nowrap; font-size: 12.5px; }
-.mk .pc { font-size: 11px; padding: 0 3px; gap: 3px; height: 22px; }
+.mk .pc { font-size: 11px; padding: 0 3px; gap: 3px; height: 22px; } .mk .pn-r1 > .c-price { justify-self: stretch; } .mk .c-price .pc { display: flex; width: 100%; justify-content: space-between; box-sizing: border-box; }
+.mk > .pn-hd { position: sticky; top: -8px; z-index: 3; } .mk-ufm { display: inline-flex; align-self: center; color: var(--warn, #e0a040); }
 .mk-bal { display: inline-grid; justify-items: end; gap: 2px; width: 100%; } .mk-bal .bal-bar { width: 100%; height: 6px; }
 .mk-bn { font: 600 13px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; } .mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
 .mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }

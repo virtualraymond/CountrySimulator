@@ -95,7 +95,7 @@ test('T5: constants match the core (being-built mark, tariff steps, override wee
   assert.deepEqual(trade.EXC.map((x) => x.kind).sort(), Object.values(EXCEPTION).sort());
 });
 
-test('T5: market rows by category then services; V3 panel columns (good, rank, price, balance, unfilled, sell / buy); filters', () => {
+test('T5: market rows by category then services; V3 panel columns (good, rank, price, balance with an unfilled mark, sell / buy); filters', () => {
   const m = market.marketModel(store, tables, store.me);
   const capId = store.static.ids.states[store.static.capital[store.me]];
   assert.equal(m.capId, capId);
@@ -111,7 +111,7 @@ test('T5: market rows by category then services; V3 panel columns (good, rank, p
   assert.ok(/c-price/.test(html) && /class="pc px-/.test(html), 'V3 panel: the price chip (£, % from base, bar) is a column of the goods row');
   // a goods row has at most four number columns, and every old action still renders in its unfolded part
   const firstRow = html.slice(html.indexOf('class="pn-row mk-row'), html.indexOf('<div class="pn-det">'));
-  assert.ok((firstRow.match(/class="c-[a-z]+ n"/g) ?? []).length <= 5, 'at most five number columns in a goods row');
+  assert.ok((firstRow.match(/class="c-[a-z]+ n"/g) ?? []).length <= 4, 'at most four number columns in a goods row (design/ai-and-ui.md)');
   const short = { ...m.categories[0].rows[0], gid: 'glass', name: 'Glass', supply: 0, demand: 3, stock: 0, makers: [{ type: 'glassworks', name: 'Glassworks', sites: 0 }], service: false };
   const sh = market.marketHtml({ ...m, categories: [{ cat: 'staple', rows: [short] }], services: [] }, 'all');
   assert.match(sh, /pn-det[\s\S]*data-open="planner"[\s\S]*Build/); assert.match(sh, /data-open="trade"[^>]*overrides/); assert.match(sh, /Routes/);

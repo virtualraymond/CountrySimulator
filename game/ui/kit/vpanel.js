@@ -88,7 +88,7 @@ export const VP_CSS = `
 .vp-tabs button.on { background: linear-gradient(180deg, #4a5f70, #47535c); color: var(--gold-hi); border-color: var(--gold); box-shadow: inset 0 1px 0 #fff3, 0 -2px 8px #e6c66f33; }
 .vp-sec { margin-bottom: 4px; min-width: 0; } .vp-sh { display: flex; width: 100%; gap: 6px; align-items: center; text-align: left; padding: 5px 8px; border-radius: 3px; min-width: 0; }
 .vp-sh b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vp-meta { margin-left: auto; display: flex; gap: 5px; align-items: center; flex: none; font-size: 12px; color: var(--dim); }
-.vp-sb { padding: 4px 0 2px; min-width: 0; } .chev { width: 10px; flex: none; color: var(--gold); }
+.vp-sb { padding: 4px 0 2px; min-width: 0; } .chev { width: 10px; flex: none; color: var(--gold); font-size: 0; text-align: center; } .chev::before { content: '▸'; font: 11px/1 sans-serif; } [aria-expanded="true"] > .chev::before { content: '▾'; }   /* drawn, not typed: the serif face has no down chevron */
 .vp-strip, .vp-main { display: grid; grid-template-columns: 12px minmax(0, 1fr) repeat(var(--vpc), 64px); gap: 4px; align-items: center; }
 .vp-strip { grid-template-columns: minmax(0, 1fr) repeat(var(--vpc), 64px); padding: 2px 6px 2px 22px; font-size: 11px; color: var(--dim); border-bottom: 1px solid var(--line); }
 .vp-strip .vp-n, .vp-main .vp-n { text-align: right; } .vp-strip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
