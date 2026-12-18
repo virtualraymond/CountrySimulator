@@ -1,4 +1,4 @@
-// Plan for updating the Ledger preview artifact (see skill ledger-publish). Not committed.
+// Plan for updating the Ledger preview artifact (see skill ledger-publish).
 // node publish-list.mjs --game <copy>/game --listing <list_files output .txt/.json> --requests <server log json> [--out plan.json]
 // requests = JSON array of URL paths the game fetched in a browser session (the capture server's /__log).
 // Prints counts; writes {final, upload, remove}. Art: keeps only the largest requested size per image (phone, 2x).
