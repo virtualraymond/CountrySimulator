@@ -402,5 +402,6 @@ export function clearGood(ctx, book, s, g) {
   settleBook(ctx, book, world.markets.price[i]);
   production.loseUnsold(ctx, book);            // reference oversupply rule: goods offered and not sold are lost
   recordMarket(world, book, s, g);
+  ctx.observe?.book?.(ctx, book);               // harness hook (read-only; null in the game)
   updatePrice(ctx, s, g);
 }
