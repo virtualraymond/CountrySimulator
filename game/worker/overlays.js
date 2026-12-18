@@ -20,6 +20,7 @@ import { workers, joblessOf } from '../core/labour/market.js';
 import * as people from '../core/people.js';
 import { COL as PCOL, NCOL_MONTH } from '../core/pop/params.js';
 import { DIPLO } from '../core/politics/consts.js';
+import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
 
 /** [id, group, player name, phase that fills it (null = data now)] in menu order; V cycles inside a group. */
@@ -269,6 +270,7 @@ function bottlenecks(env) {
     legend: [{ band: 'jl-neg', word: 'many goods turned away', icon: 'warning' }, { band: 'jl-warn', word: 'some goods turned away', icon: 'wagon' },
       { band: 'none', word: 'none turned away', icon: '—' }, { band: 'rail', word: 'orange line: river, canal or rail full, the rest goes by road', icon: 'rail' }],
     freeFreight: w.trade?.freeFreight === true,   // debug switch (legs.freeFreight; the Freight screen shows it)
+    eventsOff: w.politics ? eventsOff(w.politics) : null,   // debug switch (debug_political_events; null: no politics)
     states, legs, list: own.slice(0, 12).map(({ s, ...n }) => n), listTotal: own.length, foreign,
     note: own.length ? (foreign ? `${foreign} more in other nations' states (not listed: you cannot build there).` : null)
       : list.length ? 'None of your states turns goods away; other nations\' states do.' : 'No goods turned away for lack of freight.' };

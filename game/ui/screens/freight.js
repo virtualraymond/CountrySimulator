@@ -60,6 +60,17 @@ export function debugHtml(on, pending = null) {
     + `<input type="checkbox" data-free-freight${want ? ' checked' : ''}></label> <span class="fr-dbg-s">${esc(state)}</span></div>`;
 }
 
+/** eventsHtml(off, pending) -> the debug switch that turns political events off (command debug_political_events).
+ *  off: null when the world has no politics (no switch). pending: the value sent, not yet applied (null: none). */
+export function eventsHtml(off, pending = null) {
+  if (off == null) return '';
+  const want = pending ?? off;
+  const state = pending != null && pending !== off ? `turns ${pending ? 'off' : 'on'} next week` : (off ? 'events OFF' : 'events on');
+  return `<div class="fr-dbg${off ? ' on' : ''}" title="Debug, for testing prices: no political events (strikes, event cards and their effects), no defiant actions by interest groups, no revolutions, in every nation. Turning them off also ends any strike or event effect running now. Unrest, moods, laws and campaigns still run.">`
+    + `<label>${icon('warning', { size: 14 })}<b>Debug:</b> political events off `
+    + `<input type="checkbox" data-events-off${want ? ' checked' : ''}></label> <span class="fr-dbg-s">${esc(state)}</span></div>`;
+}
+
 /** freightHtml(model, tables) -> the screen body. */
 export function freightHtml(m, tables) {
   const cause = (k) => CAUSE[k] ?? { icon: 'info', word: k, help: '' };
@@ -118,6 +129,7 @@ const CSS = `
 .fr-ok { color: var(--pos); }
 .fr-sub { margin: 8px 0 2px; font-size: 15px; display: flex; gap: 6px; align-items: center; font-family: Georgia, serif; }
 .fr-legs { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.fr-dbgs { display: flex; flex-wrap: wrap; gap: 8px; }
 .fr-dbg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px dashed var(--warn); border-radius: 5px; padding: 3px 8px; }
 .fr-dbg label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 .fr-dbg.on { background: color-mix(in srgb, var(--warn) 18%, transparent); }
@@ -129,7 +141,7 @@ function injectCss() {
   const s = document.createElement('style'); s.id = 'css-freight'; s.textContent = CSS; document.head.append(s);
 }
 
-let el = null, C = null, reply = null, lastWeek = null, loading = false, pendingFree = null;
+let el = null, C = null, reply = null, lastWeek = null, loading = false, pendingFree = null, pendingOff = null;
 
 function render() {
   if (!el || !C) return;
@@ -138,7 +150,9 @@ function render() {
   const m = freightModel(reply, C.me, C.store.static?.stateNation ?? []);
   const on = reply.freeFreight === true;
   if (pendingFree === on) pendingFree = null;
-  el.innerHTML = `<section class="fr" data-screen="freight">${debugHtml(on, pendingFree)}${freightHtml(m, C.tables)}</section>`;
+  const off = reply.eventsOff ?? null;
+  if (pendingOff === off) pendingOff = null;
+  el.innerHTML = `<section class="fr" data-screen="freight"><div class="fr-dbgs">${debugHtml(on, pendingFree)}${eventsHtml(off, pendingOff)}</div>${freightHtml(m, C.tables)}</section>`;
 }
 
 async function load() {
@@ -153,6 +167,13 @@ export function mount(target, ctx) {
   el = document.createElement('div');   // our own root: listeners go with it on unmount (#screen is shared)
   target.append(el);
   el.addEventListener('change', (e) => {
+    const ev = e.target.closest?.('[data-events-off]');
+    if (ev && C) {
+      pendingOff = ev.checked;
+      C.send({ kind: 'debug_political_events', args: { off: ev.checked } });
+      render();
+      return;
+    }
     const box = e.target.closest?.('[data-free-freight]');
     if (!box || !C) return;
     pendingFree = box.checked;

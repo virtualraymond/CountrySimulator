@@ -1,0 +1,50 @@
+// Debug switch: political events off (Raymond, 18 Dec 2026, "turn off all political events in the mean time, we need
+// better control"). Off by default in every new game: no strikes, event modifiers, defiant actions or revolutions.
+// The command turns them back on, and turning them off again ends what is running.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { createSim, runWeek } from '../core/tick.js';
+import { eventsOff, EVENTS_OFF_START } from '../core/stages/politics.js';
+import { COMMANDS } from '../core/politics/commands.js';
+import { eventsHtml } from '../ui/screens/freight.js';
+
+const sources = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
+
+async function game() {
+  const { tables, hash } = await loadTables(sources);
+  return createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+}
+
+test('a new game has political events off: no strike or event modifier in the first 40 weeks', async () => {
+  const sim = await game(), P = sim.world.politics;
+  assert.equal(EVENTS_OFF_START, 1);
+  assert.equal(eventsOff(P), true);
+  let strikes = 0, mods = 0;
+  for (let k = 0; k < 40; k++) { runWeek(sim, {}); strikes += P.strikes.length; mods += P.mods.length; }
+  assert.equal(strikes, 0);
+  assert.equal(mods, 0);
+});
+
+test('turned on, events run (the 1836 start strikes in week 3); turned off, running strikes end at once', async () => {
+  const sim = await game(), w = sim.world, P = w.politics, alerts = [];
+  const ctx = { world: w, tables: sim.tables, alert: (a) => alerts.push(a) };
+  COMMANDS.debug_political_events(ctx, { kind: 'debug_political_events', args: { off: false } });
+  assert.equal(eventsOff(P), false);
+  for (let k = 0; k < 8; k++) runWeek(sim, {});
+  assert.ok(P.strikes.length > 0, 'strikes with events on');
+  COMMANDS.debug_political_events(ctx, { kind: 'debug_political_events', args: { off: true } });
+  assert.equal(P.strikes.length, 0);
+  assert.equal(P.mods.length, 0);
+  const s = P.outMult.length;
+  assert.ok(s > 0 && [...P.outMult].every((x) => x > 0), 'no state is left at zero output');
+  assert.deepEqual(alerts, []);
+});
+
+test('Freight screen switch: shows the state, a pending change, and nothing without politics', () => {
+  assert.match(eventsHtml(true), /data-events-off checked/);
+  assert.match(eventsHtml(true), /events OFF/);
+  assert.match(eventsHtml(false), /events on/);
+  assert.match(eventsHtml(true, false), /turns on next week/);
+  assert.equal(eventsHtml(null), '');
+});

@@ -6,6 +6,7 @@ import * as people from '../people.js';
 import { NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
 import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
+import { composeOut } from './unrest.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -26,6 +27,19 @@ function lawArgs(ctx, cmd) {
 const groupOf = (id) => (typeof id === 'number' ? id : ['millmasters', 'squires', 'exchange', 'leagues', 'grange', 'reform_clubs'].indexOf(id));
 
 export const COMMANDS = {
+  /** debug_political_events { off } (debug, Politics screen; Raymond, 18 Dec 2026): off = no political events, defiant
+   *  actions or revolutions in any nation (stages/politics.js). Turning them off also ends the strikes and event
+   *  modifiers running now (every P.mods entry comes from events or revolution) and applies that at once. */
+  debug_political_events(ctx, cmd) {
+    const P = ctx.world.politics;
+    if (!P) return reject(ctx, cmd, 'no_politics');
+    P.eventsOff = cmd.args?.off === true ? 1 : 0;
+    if (P.eventsOff) {
+      P.strikes = []; P.mods = [];
+      composeOut(ctx.world, ctx.tables);
+    }
+  },
+
   /** press_claim { state }: a claim on a neighbour's state, judged at the next month end (Phase 10, diplomacy.runClaims). */
   press_claim(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

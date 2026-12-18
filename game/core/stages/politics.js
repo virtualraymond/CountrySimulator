@@ -29,6 +29,13 @@ const LEAGUE_PROFS = ['hands', 'operatives', 'mechanics'];
  * computed once at init (week-0 commands see them); leaders are drawn and the ruling group set at the first month
  * end (politics rng stream). Without a laws table only the mirrors (test-map defaults) and diplo are made.
  */
+/** Political events switch (debug_political_events; Raymond, 18 Dec 2026: "turn off all political events in the mean
+    time, we need better control" while prices are triaged). world.politics.eventsOff: 1 = no political events
+    (runEvents), defiant actions or revolution; 0 = on; not set (every new game and older saves) = EVENTS_OFF_START.
+    Unrest, moods, laws and campaigns still run. */
+export const EVENTS_OFF_START = 1;
+export const eventsOff = (P) => (P?.eventsOff ?? EVENTS_OFF_START) === 1;
+
 export function initPolitics(world, tables) {
   const nN = world.dims.nNations, nS = world.dims.nStates;
   initDiplo(world, tables);
@@ -195,7 +202,7 @@ export function runPolitics(ctx) {
   edges(ctx, pin);
   for (let n = 0; n < nN; n++) {
     computeApproval(ctx, pin, n);
-    for (const g of updateMoods(ctx, n)) defiant(ctx, pin, n, g);
+    for (const g of updateMoods(ctx, n)) if (!eventsOff(P)) defiant(ctx, pin, n, g);
     moodOutputs(ctx, pin, n);
     topDemands(ctx, people, pin, n);
   }
@@ -208,9 +215,9 @@ export function runPolitics(ctx) {
   updateUnrest(ctx, pin, w, bread);
   // 9. queued payments, events
   payQueue(ctx, pin, w);
-  runEvents(ctx, pin, bread);
+  if (!eventsOff(P)) runEvents(ctx, pin, bread);
   // 10. revolution
-  for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);
+  if (!eventsOff(P)) for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);
   // 11. campaigns, promises, buy-out
   runCampaigns(ctx, pin, w);
   checkPromises(world);
