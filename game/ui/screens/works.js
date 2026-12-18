@@ -2,7 +2,7 @@
 // queue (move up / down, cancel: state_build_move / state_build_cancel, as Construction does), then private sites under way.
 // Reads the worksQueue detail (worker/works-queue.js), refreshed each week.
 import { esc } from '../kit/html.js';
-import { num, pct } from '../kit/fmt.js';
+import { num, pct, money } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { goodName, stateName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
@@ -71,6 +71,30 @@ function barTitle(tables, s, e) {
   return L.join('\n');
 }
 
+const PAYER = { treasury: 'the treasury (government)', owners: 'its private owners (their cash and loan)', bank: 'the bank that took it over' };
+
+/** costLine(s) -> a project's cost: the whole of it (paid + still to pay at today's prices), what is paid, this week, and who pays. */
+function costLine(s) {
+  const c = s.cost;
+  if (!c) return '';
+  const total = c.paid + c.left;
+  const tip = `Cost of this project: about ${money(total)} in all.\nPaid so far: ${money(c.paid)} (construction points and materials).\n`
+    + `Still to pay: about ${money(c.left)} at today's prices (points still to build at their cost, materials not yet delivered).\n`
+    + `This week: ${money(c.week)}.\nPaid by ${PAYER[c.payer] ?? c.payer}.`;
+  return `<span class="wk-cost" title="${esc(tip)}">${icon('coin', { size: 13 })}<b>${esc(money(total))}</b> cost · ${esc(money(c.paid))} paid · ${esc(money(c.left))} to go`
+    + ` · ${esc(money(c.week))} this week<i class="wk-who ${esc(c.payer)}">${c.payer === 'treasury' ? 'Government' : c.payer === 'bank' ? 'Bank' : 'Private'}</i></span>`;
+}
+
+/** spendHtml(q) -> who pays for construction: this week, paid so far and still to pay, government and private side by side. */
+function spendHtml(q) {
+  const sp = q.spend;
+  if (!sp) return '';
+  const col = (k, name, who, x) => `<div class="wk-sp ${k}" title="${esc(`${name} construction is paid by ${who}. This week: ${money(x.week)}. Paid so far on the projects now under way: ${money(x.paid)}. Still to pay to finish them, at today's prices: about ${money(x.left)}.`)}">
+      <h4>${esc(name)} <small>${esc(who)}</small></h4>
+      <div><b>${esc(money(x.week))}</b><span>this week</span></div><div><b>${esc(money(x.left))}</b><span>to finish</span></div><div><b>${esc(money(x.paid + x.left))}</b><span>total cost</span></div></div>`;
+  return `<div class="wk-spend">${col('gov', 'Government', 'the treasury', sp.gov)}${col('priv', 'Private', 'owners and their loans', sp.priv)}</div>`;
+}
+
 /** siteRow(tables, s, busy, e) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
 function siteRow(tables, s, busy, e = null) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g));
@@ -85,7 +109,7 @@ function siteRow(tables, s, busy, e = null) {
     <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.size)}</span>
     <span class="wk-bar${stall ? ' stall' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}" title="${esc(barTitle(tables, s, e))}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
     <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + ' built'}</span>${status}
-    ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}</li>`;
+    ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}${costLine(s)}</li>`;
 }
 
 // why a waiting government project has not started (worker works-queue: statebuild.waitReason)
@@ -123,6 +147,7 @@ export function worksHtml(ctx, q, view = {}) {
       ${tile('timer', `${num(waiting.length)} <small>of ${num(q.maxQueue)}</small>`, 'waiting', 'Government projects waiting to start (held by a pause, the law share or a private site)')}
       ${e ? tile('crane', `${p1(e.made)} <small>${pct(e.full > 0 ? e.made / e.full : 1)}</small>`, 'points a week', effTitle(tables, e)) : ''}
     </div>
+    ${spendHtml(q)}
     ${effLine(tables, e)}
     ${pauseHtml(q, view)}
     <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
@@ -145,6 +170,15 @@ function pauseHtml(q, view) {
 }
 
 const CSS = `
+.wk-cost { grid-area: c; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); font-size: 12px }
+.wk-cost b { color: var(--gold-hi) }
+.wk-who { margin-left: auto; font-style: normal; padding: 0 6px; border-radius: 8px; font-size: 11px; border: 1px solid var(--line) }
+.wk-who.treasury { color: var(--info); border-color: var(--info) } .wk-who.owners { color: var(--pos); border-color: var(--pos) } .wk-who.bank { color: var(--warn); border-color: var(--warn) }
+.wk-spend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.wk-sp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; padding: 6px 8px; background: #00000030; border: 1px solid var(--line); border-radius: 5px; border-top: 3px solid var(--line) }
+.wk-sp.gov { border-top-color: var(--info) } .wk-sp.priv { border-top-color: var(--pos) }
+.wk-sp h4 { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--gold) } .wk-sp h4 small { color: var(--dim); font-weight: 400 }
+.wk-sp div { display: grid; justify-items: center } .wk-sp b { font-size: 15px } .wk-sp span { color: var(--dim); font-size: 11px }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #00000028; font-size: 12.5px }
 .wk-pause.on { border-color: var(--warn) } .wk-pause button { display: inline-flex; align-items: center; gap: 5px }
 .wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer } .wk-pause .wk-warn { flex-basis: 100%; display: inline-flex; gap: 5px; align-items: center }
@@ -159,10 +193,10 @@ const CSS = `
 .wk-tile b { font-size: 18px } .wk-tile small { color: var(--dim); font-weight: 400; font-size: 12px } .wk-tile span { color: var(--dim); font-size: 11px }
 .wk-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
 .wk-go { display: inline-flex; align-items: center; gap: 5px }
-.wk-r { display: grid; grid-template-columns: 24px minmax(0, 1fr) 90px auto; grid-template-areas: "i n n n" ". b p s"; gap: 3px 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #ffffff10 }
+.wk-r { display: grid; grid-template-columns: 24px minmax(0, 1fr) 90px auto; grid-template-areas: "i n n n" ". b p s" ". c c c"; gap: 3px 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #ffffff10 }
 .wk-r > :nth-child(1) { grid-area: i } .wk-n { grid-area: n; min-width: 0 } .wk-bar { grid-area: b } .wk-pc { grid-area: p; color: var(--dim); font-size: 12px }
 .wk-r > :nth-child(5) { grid-area: s; justify-self: end; font-size: 12px }
-.wk-r:has(.wk-act) { grid-template-areas: "i n n a" ". b p s" }
+.wk-r:has(.wk-act) { grid-template-areas: "i n n a" ". b p s" ". c c c" }
 .wk-act { grid-area: a; display: inline-flex; gap: 3px; justify-content: flex-end }
 .wk-act button { display: inline-flex; align-items: center; gap: 3px; font-size: 12px }
 .wk-bar { height: 10px; background: #00000066; border-radius: 5px; overflow: hidden } .wk-bar i { display: block; height: 100%; background: var(--pos) }

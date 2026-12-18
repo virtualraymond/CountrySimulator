@@ -59,7 +59,9 @@ export function siteCancellation(sim, me, site) {
 /**
  * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), maxQueue, paused, autoPause, sites }
  * paused: the player paused government construction; autoPause: it pauses itself when the treasury reaches 0.
- * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids] }
+ * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids],
+ *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
+ * spend: { gov, priv } each { week, paid, left }: the same summed over the government's and the private projects
  */
 export function worksQueue(sim, me) {
   const { tables, world: w } = sim;
@@ -79,6 +81,17 @@ export function worksQueue(sim, me) {
   (w.sites ?? []).forEach((site, i) => { if (!site.done && !site.abandoned && w.states.nation[site.state] === me) mine.push([site, i]); });
   mine.sort((a, b) => (b[0].priority ? 1 : 0) - (a[0].priority ? 1 : 0) || a[1] - b[1]);
   const eff = efficiency(sim, me);
+  const k = serviceOf(tables), nK = w.services.band.length / w.dims.nStates, nG = w.dims.nGoods;
+  // what is left to pay at today's prices: the points still to buy at their cost, plus the materials not yet delivered
+  const leftOf = (site) => {
+    let v = k >= 0 ? Math.max(0, site.crewWeeks - site.workDone) * (w.services.price[site.state * nK + k] || 0) : 0;
+    for (const id of Object.keys(site.mat ?? {})) {
+      const g = tables.goods.index.get(id);
+      if (g != null) v += Math.max(0, site.mat[id] - (site.got?.[id] ?? 0)) * (w.markets.price[site.state * nG + g] || 0);
+    }
+    return v;
+  };
+  const spend = { gov: { week: 0, paid: 0, left: 0 }, priv: { week: 0, paid: 0, left: 0 } };
   const ahead2 = { gov: 0, priv: 0 };
   for (const [site] of mine) {
     const side = works.isStateSite(site) ? 'gov' : 'priv', ahead = ahead2[side];
@@ -86,7 +99,10 @@ export function worksQueue(sim, me) {
     const crew = row ? crewPerUnit(row) : 0;
     const weeks = crew > 0 ? buildWeeks(crew) : null;
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
-    sites.push({
+    const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
+      payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
+    for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
+    sites.push({ cost,
       type: site.type, state: stateId(site.state), size: site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
       // pool did not reach this week is waiting for points (no estimate)
@@ -103,7 +119,7 @@ export function worksQueue(sim, me) {
     });
     ahead2[side] += site.cpLast ?? 0;
   }
-  return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE,
+  return { week: w.week, eff, queue, maxQueue: works.SB.MAX_QUEUE, spend,
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], sites };
 }
 

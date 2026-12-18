@@ -1605,6 +1605,14 @@ export function queueSiteService(world, book, share = null) {
   fill(gov, g); fill(priv, p);
 }
 
+/** noteSitePay(ctx, i, cost): money site i paid this week for construction points or materials (paid: since it started). */
+export function noteSitePay(ctx, i, cost) {
+  const site = ctx.world.sites[i];
+  if (!site || !(cost > 0)) return;
+  site.paid = (site.paid ?? 0) + cost;
+  site.payWk = (site.payWk ?? 0) + cost;
+}
+
 /** noteSiteService(ctx, i, units): the SITE branch of a service settlement: CP bought by site i (progress adds them to workDone). */
 export function noteSiteService(ctx, i, units) {
   const site = ctx.world.sites[i];
@@ -1665,6 +1673,8 @@ export function progress(ctx) {
     }
     site.cpLast = bought;
     site.ownLast = 0;
+    site.payLast = site.payWk ?? 0;   // paid this week (noteSitePay), shown by the construction queue
+    site.payWk = 0;
     let arrived = false;
     for (const id of Object.keys(site.gotWeek)) { if (site.gotWeek[id] > EPS) arrived = true; site.gotWeek[id] = 0; }
     // Stall: cash + credit cannot pay the week's construction points (a private site; the treasury always pays).
