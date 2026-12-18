@@ -299,6 +299,7 @@ test('step 6: market table has the Rank column and no Price column, sorts by it,
   const html = market.marketHtml(m, 'all');
   assert.match(html, /c-rank/); assert.doesNotMatch(html, /c-price/);
   assert.doesNotMatch(html, /c-where|Short \/ glut/); assert.doesNotMatch(market.summaryHtml(m, market.marketSummary(m, store, store.me)), /Shortages|Gluts/);
+  assert.match(market.summaryHtml(m, { sold: 300, offered: 590, goodsWanted: 700 }), /Balance<\/small><b>[^<]*110/, 'summary balance is sell orders minus buy orders, not output minus buy orders');
   assert.match(market.balHtml({ supply: 60, demand: 49 }), /\+11<small>\+18%/); assert.match(market.balHtml({ supply: 0, demand: 3 }), /100%/); assert.match(market.balHtml({ supply: 700, demand: 5 }), /\+99%/);
   assert.ok(market.MK_SORT.bal({ supply: 1, demand: 3, supplyV: 10, wantedV: 90 }) < market.MK_SORT.bal({ supply: 0, demand: 30, supplyV: 0, wantedV: 30 }), 'balance sorts by value, not units');
   assert.match(market.actHtml({ gid: 'glass', name: 'Glass', supply: 0, demand: 3, makers: [{ type: 'glassworks', name: 'Glassworks', sites: 0 }] }), /data-open="planner"[\s\S]*data-open="trade"/); assert.equal(market.actHtml({ supply: 5, demand: 3 }), ''); assert.doesNotMatch(market.actHtml({ gid: 'bicycles', name: 'Bicycles', supply: 0, demand: 3, makers: [{ type: 'motorworks', name: 'Motor works', sites: 0, open: false }] }), /planner/); assert.equal(market.actHtml({ service: true, supply: 0, demand: 3 }), '');

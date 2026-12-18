@@ -172,7 +172,7 @@ export function marketSummary(model, store, me) {
   const val = (k) => rows.reduce((t, r) => t + (ok(r[k + 'V']) ? r[k + 'V'] : 0), 0);
   return {
     goods: rows.length, short: rows.filter((r) => r.short).length + model.services.filter((r) => r.short).length,
-    glut: rows.filter((r) => r.glut).length, sold: val('made'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
+    glut: rows.filter((r) => r.glut).length, sold: val('made'), offered: val('supply'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
     tariff: store?.snap?.arrays?.tariffWeek?.[me],
     level: priceLevel(rows),
   };
@@ -207,10 +207,12 @@ const stat = (ic, label, html, title = '', cls = '') => `<span class="mk-stat${c
  */
 export function summaryHtml(model, sum) {
   const made = ok(sum.sold) && sum.sold > 0;   // week 0 has no output yet: show a dash, not a false deficit
-  const bal = made && ok(sum.goodsWanted) ? sum.sold - sum.goodsWanted : null;
+  // sell orders minus buy orders, as the Balance column: what is made minus every buy order counted goods passing
+  // through with traders, and every input order, as a deficit (Raymond's game of 18 Dec read -£14k beside GDP £496)
+  const bal = made && ok(sum.offered) && ok(sum.goodsWanted) ? sum.offered - sum.goodsWanted : null;
   const sign = ok(bal) && Math.abs(bal) >= 0.005 ? (bal > 0 ? ' pos' : ' neg') : '';
   return `<div class="mk-sum">`
-    + stat('trade', 'Balance', ok(bal) ? `${bal > 0 ? '+' : ''}${esc(money(bal))}` : DASH, 'Goods your states sell minus goods they buy, a week, each state at its own price', sign)
+    + stat('trade', 'Balance', ok(bal) ? `${bal > 0 ? '+' : ''}${esc(money(bal))}` : DASH, 'Sell orders minus buy orders for goods in your states, a week, each state at its own price: the Balance column added up', sign)
     + stat('coin', 'GDP', made ? `${esc(money(sum.sold))}<i>/wk</i>` : DASH, 'What your states make a week, each state at its own price')
     + `</div>`;
 }
