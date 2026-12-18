@@ -87,7 +87,7 @@ export function worksQueue(sim, me) {
     let v = k >= 0 ? Math.max(0, site.crewWeeks - site.workDone) * (w.services.price[site.state * nK + k] || 0) : 0;
     for (const id of Object.keys(site.mat ?? {})) {
       const g = tables.goods.index.get(id);
-      if (g != null) v += Math.max(0, site.mat[id] - (site.got?.[id] ?? 0)) * (w.markets.price[site.state * nG + g] || 0);
+      if (g != null) v += Math.max(0, site.mat[id] - (site.got?.[id] ?? 0) - (site.skip?.[id] ?? 0)) * (w.markets.price[site.state * nG + g] || 0);
     }
     return v;
   };

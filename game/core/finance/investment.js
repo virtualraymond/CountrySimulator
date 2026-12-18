@@ -8,7 +8,7 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { ownersShare, hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, recipeById, RAMP_START, rampMonths } from '../production.js';
+import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
@@ -1495,7 +1495,7 @@ function setWant(ctx, site) {
   const fb = site.fb;   // fallback crews' materials (timber, bricks, tools) are owed in full once the work is done; the bill's fittings follow the work
   for (const id of Object.keys(site.mat)) {
     const f = fb?.[id] ?? 0;
-    site.want[id] = Math.max(0, (site.mat[id] - f) * frac + f - site.got[id]);
+    site.want[id] = Math.max(0, (site.mat[id] - f) * frac + f - site.got[id] - (site.skip?.[id] ?? 0));   // waived: never delivered for work done
   }
 }
 
@@ -1531,24 +1531,20 @@ export function postSiteBuys(ctx, book, s, g) {
 }
 
 /**
- * workRoom(site) -> the work (crew-weeks) the site may do this week: work waits for materials (collapse stage 1 B1).
- * matFrac = lowest got / mat over its materials (1 with none; the fallback crews' owed share is not counted); workDone / crewWeeks
- * may reach matFrac + 1 / weeks at most, one week ahead of what arrived.
+ * sitePace(site) -> share of its weekly rate a site works: the 50% throughput rule (production.MIN_THROUGHPUT, Victoria 3's
+ * shortage penalty; Raymond, 17 Dec 2026): a shortage of materials costs at most half the pace, it never stops the work.
+ * = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x matFill, matFill = the lowest delivered share of last week's material orders (1 with none).
+ * Replaces the stage 1 gate (work waited for materials), which left sites at 10% for good while timber and tools were short.
  */
-function workRoom(site) {
-  let f = 1;
-  for (const id of Object.keys(site.mat)) {
-    const m = site.mat[id] - (site.fb?.[id] ?? 0);
-    if (m > EPS) f = Math.min(f, site.got[id] / m);
-  }
-  return Math.max(0, site.crewWeeks * (Math.min(1, f) + 1 / Math.max(1, site.weeks)) - site.workDone);
+export function sitePace(site) {
+  return MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * Math.min(1, Math.max(0, site.matFill ?? 1));
 }
 
-/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate (at most what is left and what its materials allow). */
+/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate x sitePace (at most what is left). */
 function sitePlan(world, tables, site) {
   if (!(site.crewWeeks > 0) || site.retool) return 0;
   const remaining = Math.max(0, site.crewWeeks - site.workDone);
-  return Math.min(site.crewWeeks / Math.max(1, site.weeks), remaining, workRoom(site));
+  return Math.min(site.crewWeeks / Math.max(1, site.weeks) * sitePace(site), remaining);
 }
 
 /**
@@ -1640,11 +1636,11 @@ export function noteSiteBuy(ctx, i, g, units) {
 // A site uses the current local price of each outstanding input. Only real
 // deliveries enter got[]. A missing delivery never independently blocks handover.
 export function siteShortages(world, tables, site) {
-  return Object.keys(site.mat).filter(id => site.mat[id] - site.got[id] > EPS
+  return Object.keys(site.mat).filter(id => site.mat[id] - site.got[id] - (site.skip?.[id] ?? 0) > EPS
     && goodShortage(world, tables, site.state, tables.goods.index.get(id)));
 }
 
-/** Stage 7.2. Fund crews, work as far as the materials allow (workRoom), and finish on work and elapsed time. */
+/** Stage 7.2. Work the construction points bought (short materials slow the pace, sitePace), and finish on work and elapsed time. */
 export function progress(ctx) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -1659,7 +1655,7 @@ export function progress(ctx) {
     const cpk = serviceOf(tables) >= 0 ? cpPrice(world, tables, s) : 0;
     let left = Math.max(0, site.crewWeeks - site.workDone) * Math.max(wage, cpk);
     for (const id of Object.keys(site.mat)) {
-      left += Math.max(0, site.mat[id] - site.got[id]) * world.markets.price[s * nG + tables.goods.index.get(id)];
+      left += Math.max(0, site.mat[id] - site.got[id] - (site.skip?.[id] ?? 0)) * world.markets.price[s * nG + tables.goods.index.get(id)];
     }
     const shortfall = left * TOPUP_MARGIN - site.cash - site.credit;
     const ownersSite = !site.foreclosed && (site.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS;   // a foreclosed site is the bank's: no owner top-up. P5-budget: treasury sites are funded at 6.3b
@@ -1667,10 +1663,10 @@ export function progress(ctx) {
       pay(world, HOLDER.OWNERS, n, HOLDER.SITE, i, shortfall);
     }
     const remaining = Math.max(0, site.crewWeeks - site.workDone);
-    const room = workRoom(site);
     // Construction points bought from the nation's sectors this week are the only work done (Raymond, 17 Dec 2026: no
-    // own crews; points are national and fill the queue top down, so a site past the pool's reach waits).
-    const bought = Math.min(site.cpWk ?? 0, remaining, room);
+    // own crews; points are national and fill the queue top down, so a site past the pool's reach waits). Short materials
+    // slow the site through sitePace (the 50% rule) when it posts; they do not stop it.
+    const bought = Math.min(site.cpWk ?? 0, remaining);
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);
@@ -1680,8 +1676,22 @@ export function progress(ctx) {
     site.ownLast = 0;
     site.payLast = site.payWk ?? 0;   // paid this week (noteSitePay), shown by the construction queue
     site.payWk = 0;
-    let arrived = false;
-    for (const id of Object.keys(site.gotWeek)) { if (site.gotWeek[id] > EPS) arrived = true; site.gotWeek[id] = 0; }
+    let arrived = false, fill = 1;
+    for (const id of Object.keys(site.gotWeek)) {
+      if (site.gotWeek[id] > EPS) arrived = true;
+      if (site.want[id] > EPS) fill = Math.min(fill, site.gotWeek[id] / site.want[id]);   // want = what it ordered this week
+      site.gotWeek[id] = 0;
+    }
+    if (!site.retool) {
+      site.matFill = fill;
+      // 50% rule: materials for work already done that never arrived are waived, not owed later (a building short of an input
+      // does not make up the lost input either). Method switches still need their whole equipment bill.
+      const done = site.crewWeeks > 0 ? Math.min(1, site.workDone / site.crewWeeks) : 0;
+      for (const id of Object.keys(site.mat)) {
+        const f = site.fb?.[id] ?? 0, gap = (site.mat[id] - f) * done - site.got[id];
+        if (gap > (site.skip?.[id] ?? 0) + EPS) (site.skip ??= {})[id] = gap;
+      }
+    }
     // Stall: cash + credit cannot pay the week's construction points (a private site; the treasury always pays).
     const stalled = (site.cpAsk ?? 0) > EPS && (site.cpPost ?? 0) < (site.cpAsk ?? 0) - EPS;
     if (stalled !== (site.stall === 1)) {
@@ -1752,7 +1762,7 @@ export function updatePipeline(ctx) {
     if (!isLive(site)) continue;
     for (const id of Object.keys(site.mat)) {
       const g = tables.goods.index.get(id);
-      inv.owed[site.owner * nG + g] += Math.max(0, site.mat[id] - site.got[id]);
+      inv.owed[site.owner * nG + g] += Math.max(0, site.mat[id] - site.got[id] - (site.skip?.[id] ?? 0));
     }
   }
 }

@@ -434,7 +434,7 @@ test('construction: a site with cash and materials finishes in buildWeeks and op
   assert.equal(world.buildings.at(-1).capacity, 2);
 });
 
-test('construction cannot finish without its materials (collapse B1); it finishes the week they have arrived', () => {
+test('50% rule: construction finishes on work and time even when its materials never came (they are waived)', () => {
   const tables = makeTables();
   const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 10 }]);
   const ctx = ctxOf(tables, world);
@@ -446,12 +446,7 @@ test('construction cannot finish without its materials (collapse B1); it finishe
   site.cpWk = site.crewWeeks / site.weeks;
   inv.progress(ctx);
   assert.equal(site.got.iron, 0);
-  close(site.workDone, site.crewWeeks * .989);               // no more work than a week ahead of the (absent) materials
-  assert.ok(!site.done && !site.abandoned);
-  site.got.iron = site.mat.iron;
-  site.cpWk = site.crewWeeks / site.weeks;
-  inv.progress(ctx);
-  assert.ok(site.done && !site.abandoned);
+  assert.ok(site.done && !site.abandoned);                    // short materials slowed it; they never stop it
 });
 
 test('construction money: loan draws never exceed the credit line set at plan (site debt bounded)', () => {

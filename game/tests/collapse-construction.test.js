@@ -30,26 +30,27 @@ const newSite = () => {
   return { tables, world, ctx, site: world.sites[i], i };
 };
 
-test('a site with no materials advances at most one week of work, however long it waits', () => {
+test('50% rule: a site with no materials keeps working at half pace and is not owed them later', () => {
   const { world, ctx, site } = newSite();
   const shift = site.crewWeeks / site.weeks;
-  for (let w = 0; w < 5; w++) { site.cpWk = shift; inv.progress(ctx); }   // the nation's points reach it in full every week
-  close(site.workDone, shift);                              // matFrac 0: one week ahead, then it waits
+  for (let w = 0; w < 5; w++) { site.cpWk = shift * inv.sitePace(site); inv.progress(ctx); }   // it buys the points its pace asks for
+  close(site.workDone, shift + 4 * shift * 0.5, 1e-9);      // first week before any order failed, then half pace
   assert.equal(site.got.iron, 0);
+  close(site.skip.iron, site.mat.iron * site.workDone / site.crewWeeks, 1e-9);   // the iron for work done is waived
   assert.ok(site.want.iron > 0 && site.want.iron <= 2 * site.mat.iron / site.weeks + 1e-9, 'the order stays about two weeks of materials');
   assert.ok(world.sites[0] === site);
 });
 
-test('work follows what arrived: half the materials allow half the work plus one week', () => {
+test('50% rule: pace = 0.5 + 0.5 x the share of last week\'s order that arrived', () => {
   const { ctx, site } = newSite();
   const shift = site.crewWeeks / site.weeks;
-  site.got.iron = site.mat.iron / 2;
-  for (let w = 0; w < 200 && !site.done; w++) { site.cpWk = shift; inv.progress(ctx); if (site.workDone >= site.crewWeeks / 2 + shift - 1e-9) break; }
-  close(site.workDone, site.crewWeeks / 2 + shift, 1e-6);
-  const before = site.workDone;
-  site.cpWk = shift;
-  inv.progress(ctx);
-  close(site.workDone, before, 1e-6);                       // no more until more iron arrives
+  site.cpWk = shift; inv.progress(ctx);                      // sets the first order
+  site.gotWeek.iron = site.want.iron / 2; site.got.iron += site.gotWeek.iron;
+  site.cpWk = shift; inv.progress(ctx);
+  close(inv.sitePace(site), 0.75);
+  site.gotWeek.iron = site.want.iron; site.got.iron += site.gotWeek.iron;
+  site.cpWk = shift; inv.progress(ctx);
+  close(inv.sitePace(site), 1);
 });
 
 test('a price at the ceiling no longer halves a site that has its materials', () => {

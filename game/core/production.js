@@ -22,7 +22,7 @@ import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf } from './labour/plots.js';
-import { CONSTRUCTION, serviceOf } from './finance/construction.js';
+import { CONSTRUCTION, serviceOf, noteSectorBid } from './finance/construction.js';
 import { composeRow } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
@@ -628,6 +628,7 @@ export function postBuys(ctx, book, s, idx, isService) {
       : (v.out - v.inp) * running / qty;
     if (!(bid > 0)) bid = 0;
     if (tag >= 0) bd.inFill[tag] = 0;
+    if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)
     book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag);
   }
 }

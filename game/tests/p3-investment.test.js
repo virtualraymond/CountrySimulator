@@ -236,7 +236,7 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     close(after, before);
   });
 
-test('a ceiling price no longer halves a funded shift; the site works as far as its materials allow (collapse B1)', () => {
+test('a ceiling price no longer halves a funded shift; short materials slow the site, never stop it (50% rule)', () => {
   const tables = makeTables(), world = world2(tables), ctx = ctxOf(tables, world);
   const i = inv.startSite(ctx, { state: 0, type: 'mill', owner: 0, size: 1, cost: 5000, equity: 5000, loan: 0, bank: -1 });
   const site = world.sites[i], shift = site.crewWeeks / site.weeks;
@@ -244,10 +244,8 @@ test('a ceiling price no longer halves a funded shift; the site works as far as 
   world.markets.base = new Float64Array(world.markets.price.length).fill(10);
   world.markets.price[iron] = 17.5;
   site.cpWk = shift; inv.progress(ctx);
-  close(site.workDone, shift);                              // no iron yet: one week of work ahead of it
+  close(site.workDone, shift);                              // no iron yet: the points it bought are worked
+  close(inv.sitePace(site), 0.5);                           // ordered iron, none came: it asks for half a shift next week
   site.cpWk = shift; inv.progress(ctx);
-  close(site.workDone, shift);                              // then it waits
-  site.got.iron = site.mat.iron;
-  site.cpWk = shift; inv.progress(ctx);
-  close(site.workDone, shift * 2);                          // iron arrived: full shifts, whatever the price
+  close(site.workDone, shift * 2);                          // it does not wait, whatever the price
 });

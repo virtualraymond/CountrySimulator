@@ -12,6 +12,24 @@ export const BASE_METHOD = 'construction.timber_and_brick';
 
 const kCache = new WeakMap();
 /** serviceOf(tables) -> the index of the construction service, or -1 (test models, tables without it). */
+/**
+ * Construction sector bids (Raymond, 17 Dec 2026: sites bid what the sector bids). sectorBid[n x nG + g] = the highest bid the
+ * nation's construction sector posted for good g this week (its value added per unit, production.postBuys); kept until the
+ * sector posts again, so a state cleared before the sector's own state uses last week's. Not saved: rebuilt by the next week.
+ */
+export function noteSectorBid(world, s, g, bid) {
+  const nG = world.dims.nGoods, N = world.dims.nNations * nG;
+  const sb = (world.scratchSectorBid ??= { bid: new Float64Array(N), week: new Int32Array(N).fill(-1) });
+  const k = world.states.nation[s] * nG + g;
+  if (sb.week[k] !== world.week) { sb.week[k] = world.week; sb.bid[k] = bid; } else if (bid > sb.bid[k]) sb.bid[k] = bid;
+}
+
+/** sectorBid(world, s, g) -> the nation's construction sector's latest bid for good g (0: none posted yet). */
+export function sectorBid(world, s, g) {
+  const sb = world.scratchSectorBid;
+  return sb ? sb.bid[world.states.nation[s] * world.dims.nGoods + g] || 0 : 0;
+}
+
 export function serviceOf(tables) {
   let k = kCache.get(tables);
   if (k === undefined) { k = listServices(tables).findIndex((sv) => sv.id === CONSTRUCTION); kCache.set(tables, k); }
