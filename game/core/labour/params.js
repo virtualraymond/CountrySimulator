@@ -251,7 +251,7 @@ export function labourParams(tables) {
     HPS: 1,
     RU_GOOD: test ? 1 : 0.24,
     RU_LODGING: 1,
-    CREW: test ? 1 : 20,
+    CREW: test ? 1 : 13,                 // a construction sector level's Hands (20 x the 0.65 staff per level, Raymond 18 Dec 2026)
     SHOP_MADE: test || !svcIds.includes('shoptrade') ? 0 : 0.2,
     SHOP_STAPLE: test || !svcIds.includes('shoptrade') ? 0 : 0.05,
     ANCHOR_WEEK: 2.4 * WF,

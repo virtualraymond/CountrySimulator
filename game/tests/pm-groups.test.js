@@ -12,13 +12,15 @@ import { recipeOf, recipeById } from '../core/production.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import * as investment from '../core/finance/investment.js';
 import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS } from '../core/pm.js';
-import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT } from '../tools/methods-gen.js';
+import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT, STAFF_PER_LEVEL } from '../tools/methods-gen.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables } = await loadTables(SRC);
 const legacy = JSON.parse(fs.readFileSync(new URL('../tools/methods-legacy.json', import.meta.url), 'utf8'));
 // raw output x1.5, 17 Dec 2026: the generator scales the legacy outputs of the raw producers (RAW_OUTPUT), so the expected recipe does too
 for (const r of legacy.rows) if (RAW_BUILDINGS.includes(r.building)) r.outputs = r.outputs.map((o) => ({ ...o, qty: Math.round(o.qty * RAW_OUTPUT * 1000) / 1000 }));
+// staff per level x0.65, 18 Dec 2026: the generator scales every legacy staff line but the Peasants' (STAFF_PER_LEVEL)
+for (const r of legacy.rows) r.staff = r.staff.map((x) => (x.profession === 'cottagers' ? x : { ...x, qty: Math.round(x.qty * STAFF_PER_LEVEL * 1000) / 1000 }));
 const price = (g) => (tables.goods.index.has(g) ? tables.goods.rows[tables.goods.index.get(g)] : tables.services.rows[tables.services.index.get(g)]).basePrice;
 const wage = (p) => W0 * tables.professions.rows[tables.professions.index.get(p)].wageMultiplier;
 /** weekly cost of a methods-shaped row at base prices; `skip` = a profession left out (the unskilled one) */
@@ -134,7 +136,7 @@ test('1836 defaults reproduce today\'s recipes exactly; kept rows (default and o
   const specTypes = new Set(tables.methods.rows.filter((m) => m.source === 'tools/methods-gen.js').map((m) => m.building));
   for (const l of legacy.rows) {
     const n = byId.get(l.id);
-    if (!specTypes.has(l.building)) { assert.ok(n, l.id); assert.deepEqual({ ...n, group: undefined }, { ...l, group: undefined }, `${l.id} is emitted unchanged`); continue; }
+    if (!specTypes.has(l.building)) { assert.ok(n, l.id); assert.deepEqual({ ...n, group: undefined, profit: undefined, return: undefined }, { ...l, group: undefined, profit: undefined, return: undefined }, `${l.id} is emitted unchanged but its staff`); continue; }
     if (!n || n.source === 'tools/methods-gen.js') continue;     // a ladder step: re-cut (it has an alias or a new technique of its own)
     same(n, l);                                                  // a kept row: the default recipe, another crop or product
   }

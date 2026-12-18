@@ -42,6 +42,10 @@ export const TECH_GAIN = 0.10;                  // profit gain of a technique st
 // Every method of these buildings (tiers, techniques, every output good) makes RAW_OUTPUT x its legacy output; inputs, staff, prices unchanged.
 export const RAW_OUTPUT = 1.5;
 export const RAW_BUILDINGS = Object.freeze(['coalmine', 'ironmine', 'coppermine', 'sulfurpit', 'timbercamp', 'farm', 'potfarm', 'fishery', 'stock']);
+// Raymond, 18 Dec 2026: a level hires Victoria 3's 5,000 workers, not 7,700 (1M peasants staffed only ~55 levels). Every method's
+// staff is STAFF_PER_LEVEL x its legacy staff (Peasants on plots excepted); output and inputs per level unchanged, so output per
+// worker rises by 1 / STAFF_PER_LEVEL. Labour and power step bills are solved from the scaled staff, so their break-even wages hold.
+export const STAFF_PER_LEVEL = 0.65;
 export const EQUIP_MONTHS = 24;                 // equipment bill of a step = its capital-goods input x 24 months
 export { SPEC };
 const M2W = 12 / 52, W2M = 52 / 12;
@@ -83,6 +87,8 @@ export const FAM = {
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const r1 = (x) => Math.round(x * 10) / 10;
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+/** staff x STAFF_PER_LEVEL, Peasants (plot work) excepted */
+const scaleStaff = (list) => (list ?? []).map((x) => (x.profession === 'cottagers' ? { ...x } : { ...x, qty: r3(x.qty * STAFF_PER_LEVEL) }));
 const asList = (t) => (t == null ? [] : Array.isArray(t) ? t : [t]);
 
 export function build({ legacy = read('tools/methods-legacy.json'), goods = read('data/tables/goods.json'), services = read('data/tables/services.json'),
@@ -111,9 +117,9 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     if (t0) capRatioOf[b] = t0.profit / t0.return;
   }
   legacy = { ...legacy, rows: legacy.rows.map((r) => {
-    if (!RAW_BUILDINGS.includes(r.building)) return r;
-    const n = { ...r, outputs: r.outputs.map((o) => ({ ...o, qty: r3(o.qty * RAW_OUTPUT) })) };
-    n.profit = r1(profit(n)); n.return = Math.round(n.profit / capRatioOf[r.building] * 100) / 100;
+    const raw = RAW_BUILDINGS.includes(r.building), cap = raw ? capRatioOf[r.building] : r.return ? r.profit / r.return : 0;
+    const n = { ...r, staff: scaleStaff(r.staff), outputs: raw ? r.outputs.map((o) => ({ ...o, qty: r3(o.qty * RAW_OUTPUT) })) : r.outputs };
+    if (cap) { n.profit = r1(profit(n)); n.return = Math.round(n.profit / cap * 100) / 100; }   // a row with no return (profit 0 placeholder) keeps both
     return n;
   }) };
   const qtyOf = (list, key, id) => list.find((x) => x[key] === id)?.qty ?? 0;
@@ -158,8 +164,9 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         if (me) me.qty = r3(me.qty + shiftBy); else staff.splice(1, 0, { profession: 'mechanics', qty: shiftBy });
       } else if (Array.isArray(how)) {
         const op = staff.find((s) => s.profession === S.unskilled), me = staff.find((s) => s.profession === 'mechanics');
-        op.qty = r3(op.qty + how[0]);
-        if (me) me.qty = r3(me.qty + how[1]); else staff.splice(1, 0, { profession: 'mechanics', qty: how[1] });
+        op.qty = r3(op.qty + how[0] * STAFF_PER_LEVEL);
+        const mq = r3(how[1] * STAFF_PER_LEVEL);
+        if (me) me.qty = r3(me.qty + mq); else staff.splice(1, 0, { profession: 'mechanics', qty: mq });
       }
       const cand = { outputs, inputs, staff };
       const ni = T.newInput;
@@ -313,7 +320,7 @@ export const COTTAGE = [
 const power = (id, name, n, needs, needsText, outMult, perOutput, mech) => ({
   id: `construction.power.${id}`, name, building: 'construction', group: 'power', step: n, order: n, source: 'specs/CONSTRUCTION-SECTOR.md',
   needs, needsText, start: needs.length === 0, openTech: false, ...(outMult !== 1 ? { outMult } : {}),
-  delta: { inputs: [], outputs: [], ...(perOutput ? { perOutput } : {}), staff: mech ? [{ profession: 'mechanics', qty: mech }] : [] }, equipment: [],
+  delta: { inputs: [], outputs: [], ...(perOutput ? { perOutput } : {}), staff: mech ? [{ profession: 'mechanics', qty: r3(mech * STAFF_PER_LEVEL) }] : [] }, equipment: [],
 });
 export const CONSTRUCTION_STEPS = [
   power('hand', 'Hand and horse', 0, [], 'start', 1, null, 0),

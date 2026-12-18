@@ -61,7 +61,7 @@ test('the service, the building and its methods exist; the start has sector leve
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
-  assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 20) < 1e-9, '20 Hands a level');
+  assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 13) < 1e-9, '13 Hands a level (20 x STAFF_PER_LEVEL 0.65, Raymond 18 Dec 2026)');
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
   assert.deepEqual(bill, [['timber', 1.4], ['bricks', 3.6], ['tools', 0.4]], 'the timber-and-brick bill per CP');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
@@ -159,7 +159,7 @@ test('method switch: steel frame + electric cranes makes 2.4x CP per Hand and bu
   const hands = (r) => r.staff.find((x) => x.profession === 'hands').qty;
   const out = (r) => r.outputs.find((x) => x.good === 'construction').qty;
   assert.ok(Math.abs(out(mix) / hands(mix) / (out(base) / hands(base)) - 2.4) < 1e-6, 'x1.5 (frame) x 1.6 (cranes)');
-  assert.equal(mix.staff.find((x) => x.profession === 'mechanics').qty, 0.4 + 0.6, '+0.6 mechanics');
+  assert.equal(mix.staff.find((x) => x.profession === 'mechanics').qty, 0.65, '+0.39 mechanics (0.4 + 0.6 x STAFF_PER_LEVEL 0.65)');
   const per = (r, good) => (r.inputs.find((x) => x.good === good)?.qty ?? 0) / out(r);
   assert.ok(Math.abs(per(mix, 'steel') - 0.6) < 1e-6 && Math.abs(per(mix, 'electricity') - 0.3) < 1e-6, 'steel 0.6 and electricity 0.3 per CP');
   assert.ok(Math.abs(per(mix, 'timber') - 0.35) < 1e-6 && Math.abs(per(mix, 'bricks') - 1.2) < 1e-6 && Math.abs(per(mix, 'tools') - 0.4) < 1e-6, 'the rest of the frame bill per CP');
