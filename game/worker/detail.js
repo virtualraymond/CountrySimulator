@@ -790,8 +790,18 @@ function levies(env) {
     const last = F.invited?.[s];
     inviteLeft[t.states.rows[s].id] = last === undefined ? 0 : Math.max(0, NUDGE.INVITE_WEEKS - (w.week - last));
   }
+  // the Subsidies line's breakdown: every building of a subsidised type, and what the treasury paid it this week
+  // (core/fiscal/levies.js runFullSubsidies sets bd.subsidyWeek)
+  const subTypes = fullSubsidyOf(w, me), subsidised = [];
+  for (const bd of w.buildings) {
+    if (!bd.subsidised || w.states.nation[bd.state] !== me) continue;
+    const ty = t.buildings.rows[t.buildings.index.get(bd.type)];
+    subsidised.push({ id: bd.id, type: bd.type, typeName: ty?.name ?? bd.type, state: t.states.rows[bd.state]?.id,
+      stateName: t.states.rows[bd.state]?.name ?? '', level: levelOf(t, bd), paid: bd.subsidyWeek ?? 0 });
+  }
+  const subTypeRows = subTypes.map((type) => ({ type, typeName: t.buildings.rows[t.buildings.index.get(type)]?.name ?? type }));
   return { on: true, stamp, licenceTotal: F.levyTotal ? F.levyTotal[me * LEVY.N + LEVY.LICENCE] : 0, subsidyTotal: F.subsidyTotal?.[me] ?? 0,
-    nudges, limits: { rateMax: NUDGE.RATE_MAX, subsidyTypes: NUDGE.SUBSIDY_TYPES, licences: NUDGE.LICENCES, inviteWeeks: NUDGE.INVITE_WEEKS }, inviteLeft };
+    subsidyTypes: subTypeRows, subsidised, nudges, limits: { rateMax: NUDGE.RATE_MAX, subsidyTypes: NUDGE.SUBSIDY_TYPES, licences: NUDGE.LICENCES, inviteWeeks: NUDGE.INVITE_WEEKS }, inviteLeft };
 }
 
 function debtsWith(env, args) {

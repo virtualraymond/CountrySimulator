@@ -220,9 +220,10 @@ export function runFullSubsidies(ctx) {
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     const on = !bd.plot && !bd.closed && isPrivate(bd) && fullSubsidyOf(world, nat[bd.state]).includes(bd.type);
-    if (!on) { if (bd.subsidised) bd.subsidised = false; continue; }
+    if (!on) { if (bd.subsidised) { bd.subsidised = false; bd.subsidyWeek = 0; } continue; }
     bd.subsidised = true;
     const loss = -(bd.acct?.profit ?? 0);
+    bd.subsidyWeek = loss > 0 ? loss : 0;   // this week's payment, for the Budget tab's breakdown (worker/detail.js levies)
     if (!(loss > 0)) continue;
     const n = nat[bd.state];
     pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, loss); bookSpend(world, n, LINE.SUBSIDIES, loss); F.subsidyTotal[n] += loss;

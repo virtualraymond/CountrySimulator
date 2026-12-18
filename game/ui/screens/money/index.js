@@ -413,7 +413,17 @@ function onToggle(e) {
   const k = e.target?.dataset?.ui;
   if (k && e.target.tagName === 'DETAILS') ui[k] = e.target.open;
 }
-function onFocusOut() { setTimeout(render, 0); }
+// Typing in a rate box and then pressing its Set button: focus leaves the box on mouse-down, and a redraw then would
+// replace the button before mouse-up, so the click never fired (Raymond, 17 Dec 2026: "changing taxes did nothing").
+// When focus moves to another control of this screen, redraw only after the pointer is released (click runs first).
+function onFocusOut(e) {
+  const to = e?.relatedTarget;
+  if (to && root?.contains(to) && typeof window !== 'undefined') {
+    window.addEventListener('pointerup', () => setTimeout(render, 0), { once: true });
+    return;
+  }
+  setTimeout(render, 0);
+}
 
 export function captureVisit() { return { tabId }; }
 export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = v.tabId; lastHtml = ''; } }

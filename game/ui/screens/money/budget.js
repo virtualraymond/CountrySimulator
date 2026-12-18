@@ -259,7 +259,9 @@ export function lineEffect(k, f) {
     }
     case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the relief the unemployed are owed` : 'No relief paid to the unemployed', tone: f < 0.5 ? 'warn' : 'neutral' };
     case 'state_works': return { text: !(f > 0) ? 'No government construction: the queue waits' : under ? `State building sites get ${p(f)} of the money they need each week` : over ? `State building sites paid ${p(f)} of their need: they finish sooner` : 'State building sites paid in full', tone: under ? 'warn' : 'neutral' };
-    case 'police': case 'subsidies': return { text: 'No effect in this build yet', tone: 'neutral' };
+    case 'police': return { text: 'No effect in this build yet', tone: 'neutral' };
+    // core/fiscal/levies.js runFullSubsidies: a full subsidy pays each subsidised building's whole weekly loss; the level is not read
+    case 'subsidies': return { text: 'Pays the whole weekly loss of every building type you subsidise. The level does not change it: stop a subsidy in the breakdown below', tone: 'neutral' };
     default: return { text: '', tone: 'neutral' };
   }
 }
@@ -282,10 +284,36 @@ export function spendControlsHtml(m, spend) {
     // V3WAY-17DEC s.1: obligations the trade orders create, shown read-only (no slider)
     + LINES.slice(OBLIGATION_FROM).map(([k, label, ic], j) => { const i = OBLIGATION_FROM + j; return `<tr><td>${icon(ic)}${esc(label)}</td><td class="n">—</td><td class="n">${spend ? value(spend[i], 'money', { explain: `spend:${m.meId}:${k}` }) : notYet()}</td><td><small class="tn">${esc(OBLIGATION_NOTE[k] ?? 'set by your orders')}</small></td><td></td></tr>`; }).join('');
   return `<div data-anchor="spending">${cardHtml('Set spending', 'coin', `<div class="tblwrap">${table({ sortId: 'ctl-spend', cls: 'ctl-tab', cols: [{ key: 'a', sort: true, label: 'Line' }, { key: 'b', sort: true, label: 'Level', num: true }, { key: 'c', sort: true, label: 'This week', num: true }, { key: 'd', label: 'Change (points)' }, { key: 'e', sort: true, label: 'What it does now' }], rows: rowsFromHtml(5, rows) })}</div>`
+    + subsidyBreakdownHtml(m)
     + noteHtml('info', `100% funds a line in full. Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}. Less money: fewer schools, clinics, police and relief, and the buildings they run fall behind.`)
     // night 3: core/fiscal/budget.js capToRevenue scales lines 0-7 at each month end to what the month's taxes plus the
     // treasury cover after interest and repayment; with the treasury overdrawn that is usually zero, so a raise lasts weeks
     + (m.v('treasury') < 0 ? noteHtml('warning', 'The treasury is overdrawn: at each month end every line is cut to what that month\'s taxes cover after bond interest, less the overdraft (the revenue cap). A raise now lasts only until the month end: raise taxes first (bonds sell only outside a default spell and under the credit limit).') : ''))}</div>`;
+}
+
+/**
+ * subsidyBreakdownHtml(m) -> the Subsidies line by building (Raymond, 17 Dec 2026: "subsidies have no breakdown"): one group
+ * per subsidised type with this week's total and a Stop button (nudge subsidy off, as on the building page), then each
+ * building with its state, levels and what the treasury paid it (levies detail, worker/detail.js; bd.subsidyWeek).
+ */
+export function subsidyBreakdownHtml(m) {
+  const L = m.get('levies');
+  if (!L?.subsidyTypes?.length) return '';
+  const groups = L.subsidyTypes.map((t) => {
+    const bs = (L.subsidised ?? []).filter((b) => b.type === t.type).sort((a, b) => b.paid - a.paid);
+    return { ...t, bs, paid: bs.reduce((a, b) => a + b.paid, 0), levels: bs.reduce((a, b) => a + (b.level || 0), 0) };
+  }).sort((a, b) => b.paid - a.paid);
+  const total = groups.reduce((a, g) => a + g.paid, 0);
+  const rows = groups.map((g) => {
+    const stop = actButton({ cmd: 'nudge', args: { kind: 'subsidy', type: g.type, on: false, buildingName: g.typeName }, label: 'Stop subsidy', icon: 'cross', slot: `sub-${g.type}`,
+      confirm: `Stop subsidising every ${g.typeName.toLowerCase()}? They then cut wages or lay off when they lose money.`, confirmOk: 'Stop it' });
+    const head = `<tr class="sub-type"><td>${icon(`b-${g.type}`, { size: 16, label: g.typeName })}<b>${esc(g.typeName)}</b> <small class="lw-dim">${g.bs.length} building${g.bs.length === 1 ? '' : 's'}, ${g.levels} level${g.levels === 1 ? '' : 's'}</small></td><td class="n"><b>${esc(fmtMoney(g.paid))}</b></td><td>${stop}${pvSlot(`sub-${g.type}`)}</td></tr>`;
+    const each = g.bs.map((b) => `<tr><td style="padding-left:28px"><a class="lk" role="link" tabindex="0" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}">${esc(b.stateName)}</a> <small class="lw-dim">${b.level} level${b.level === 1 ? '' : 's'}</small></td><td class="n">${b.paid > 0.005 ? esc(fmtMoney(b.paid)) : '<small class="lw-dim">no loss</small>'}</td><td></td></tr>`).join('');
+    return head + each;
+  }).join('');
+  return `<details class="sub-break" data-ui="subBreak"${m.ui.subBreak ? ' open' : ''} style="margin-top:8px"><summary>${icon('coin')}Subsidies this week: ${esc(fmtMoney(total))}, by building</summary>
+    <p class="note">The treasury pays each subsidised building's whole loss every week, so it never cuts wages or lays off. Stopping a subsidy saves this money; those buildings may then shrink.</p>
+    <table class="ctl-tab"><thead><tr><th>Building</th><th class="n">Paid this week</th><th></th></tr></thead><tbody>${rows}</tbody></table></details>`;
 }
 
 /**
