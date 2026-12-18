@@ -78,14 +78,14 @@ test('states: zones, slots, minerals and reserves (s.4.2, s.8.3 worked example)'
   assert.equal(h.seaZone, 'lantern_straits');
   assert.deepEqual(h.slots, { arable: 43, forest: 8, fish: 12, cotton: 9, rubber: 0, sugar: 0, tobacco: 13, vine: 17, tea: 0, coffee: 0, silk: 4, spice: 0, pasture: 4 });
   const coal = h.deposits.find((d) => d.good === 'coal');
-  assert.equal(coal.reserve, 410400);                                  // 12 x (19 x 12/52) x 52 x 150
+  assert.equal(coal.reserve, 34200000);                               // 1000 levels x (19 x 12/52) x 52 x 150
   assert.equal(h.irrigationMax, 2);                                    // min(2, drought 2)
   assert.equal(h.drainageMax, 1);                                      // flood 2, not Wetlands
   assert.equal(row(tables.states, 'arlunova').isthmus, true);
-  // gold placer when total <= 3 (8 years), else lode (40 years); goldmine start output 4.3 a month
+  // gold placer when the mapped total was <= 3 (8 years), else lode (40 years); goldmine start output 4.3 a month; 1000 levels
   const dorvale = row(tables.states, 'dorvale').deposits.find((d) => d.good === 'gold');
   assert.equal(dorvale.kind, 'placer');
-  close(dorvale.reserve, 3 * 4.3 * 12 * RESERVE_YEARS.gold_placer);
+  close(dorvale.reserve, 1000 * 4.3 * 12 * RESERVE_YEARS.gold_placer);
   assert.equal(row(tables.states, 'roslunum').deposits.find((d) => d.good === 'gold').kind, 'lode');
 });
 
