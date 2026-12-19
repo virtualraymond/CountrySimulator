@@ -30,7 +30,8 @@ function tileHtml(tables, p, waiting) {
 
 /** rowHtml(tables, kind, sites, waiting) -> one row; waiting projects (government only) follow the sites under way. */
 function rowHtml(tables, kind, sites, waiting = [], paused = null) {
-  const all = [...sites.map(s => [s, false]), ...waiting.map(x => [x, true])];
+  const first = waiting.filter(x => x.front).reverse();
+  const all = [...first.map(x => [x, true]), ...sites.map(s => [s, false]), ...waiting.filter(x => !x.front).map(x => [x, true])];
   const shown = all.slice(0, MAX_TILES), more = all.length - shown.length;
   const label = kind === 'gov' ? 'Government construction' : 'Private construction';
   const head = kind === 'gov'
@@ -98,7 +99,7 @@ const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent)); };
 const onCommand = (c) => {
   if (c?.kind === 'set_works_pause' && data) { data = { ...data, paused: !!c.args?.paused }; paint(); return; }   // shown at once; the order runs next week
   if (c?.kind !== 'state_build' || !c.args?.type) return;
-  sent.push({ type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
+  sent.push({ front: c.args.front, type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
   paint();
 };
 

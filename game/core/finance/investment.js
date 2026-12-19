@@ -1985,6 +1985,11 @@ export function sitePlan(world, tables, site) {
   return Math.min(projectRate(world, tables, site.state) * sitePace(site), remaining);
 }
 
+// Queue position is independent of the price premium on priority bids.
+export function siteOrder(a, b) {
+  return (b.front ?? 0) - (a.front ?? 0) || Number(!!b.priority) - Number(!!a.priority);
+}
+
 /**
  * postSiteServiceBuys(ctx, book, states, price): the clearing of construction points (CP) for a nation (services.clearConstruction;
  * states = its states, or one state number). Every live site in those states posts a buy of its week's CP at the service
@@ -2003,7 +2008,7 @@ export function postSiteServiceBuys(ctx, book, states, price) {
     if (ss.includes(sites[i].state) && isLive(sites[i])) ordered.push(i);
   }
   // Reserve scarce cash in the same priority order as the point allocator.
-  ordered.sort((a, b) => Number(!!sites[b].priority) - Number(!!sites[a].priority));
+  ordered.sort((a, b) => siteOrder(sites[a], sites[b]));
   for (const i of ordered) {
     const site = sites[i];
     site.rate = projectRate(world, tables, site.state);
@@ -2040,7 +2045,7 @@ export function queueSiteService(world, book, share = null) {
   }
   if (idx.length < 2 || !(got < want - EPS)) return;
   const sites = world.sites;
-  idx.sort((a, b) => (sites[bId[b]].priority ? 1 : 0) - (sites[bId[a]].priority ? 1 : 0) || bId[a] - bId[b]);
+  idx.sort((a, b) => siteOrder(sites[bId[a]], sites[bId[b]]) || bId[a] - bId[b]);
   const fill = (list, n) => { for (const i of list) { const q = Math.min(bQty[i], n); bGot[i] = q; n -= q; } };
   if (share == null) { fill(idx, got); return; }
   const gov = idx.filter((i) => isStateSite(sites[bId[i]])), priv = idx.filter((i) => !isStateSite(sites[bId[i]]));

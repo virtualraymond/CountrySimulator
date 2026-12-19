@@ -1,6 +1,7 @@
 // Stage 4, clearing (weekly). The order of calls is part of the Phase 1 contract (core/market/CONTRACTS.md s.2).
 
 import { Book, clearingOrder, clearGood } from '../market/clearing.js';
+import { startQueued } from '../fiscal/statebuild.js';
 import { spoil } from '../market/stocks.js';
 import { clearServices } from '../services.js';
 import { setBudgets } from '../households.js';
@@ -10,6 +11,10 @@ import * as traders from '../trade/traders.js';
 
 export function runClearing(ctx) {
   const { world, tables } = ctx;
+  // Admit front orders before this week's materials and points are allocated.
+  if (world.fin && world.fiscal?.queue?.some(q => q.front)) {
+    for (let n = 0; n < world.dims.nNations; n++) startQueued(ctx, n, { frontOnly: true });
+  }
   const book = (ctx.scratch.book ??= new Book());
   setBudgets(ctx);                                   // 1. households' weekly budgets (after wages)
   const order = clearingOrder(tables);               // 2. goods, inputs before outputs; states in dense order

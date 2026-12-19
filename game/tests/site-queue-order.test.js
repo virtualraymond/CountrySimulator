@@ -12,6 +12,13 @@ const book = (rows) => ({
   bGot: Float64Array.from(rows.map((r) => r.got)),
 });
 
+test('latest front order takes scarce points ahead of priority work', () => {
+  const world = { sites: [{ priority: true }, { front: 1 }, { front: 2 }, { front: 2 }] };
+  const b = book(world.sites.map((_, id) => ({ id, qty: 6, got: 2 })));
+  queueSiteService(world, b);
+  assert.deepEqual([...b.bGot], [0, 0, 6, 2]);
+});
+
 test('a short sector fills the oldest site first, priority sites before it; the total is kept', () => {
   const world = { sites: [{ priority: false }, { priority: false }, { priority: true }] };
   // pro rata gave each site half of its 6-point order: 9 points in all

@@ -277,7 +277,7 @@ function heroHtml(ctx, q, view, none = false) {
   const cost = per != null ? costHtml(ctx, q, b, per, f.weeks) : '';
   const presets = `<div class="pn-presets" role="group" aria-label="levels per order"><span>Levels:</span>${PRESETS.map((p) => `<button type="button" data-size="${p}" class="${(p === 'max' ? view.max : !view.max && view.size === p) ? 'on' : ''}" aria-pressed="${p === 'max' ? !!view.max : !view.max && view.size === p}"${p === 'max' ? ' title="Build as many levels as each state has room for"' : ''}>${p === 'max' ? 'Max' : p}</button>`).join('')}</div>`;
   const allWhat = view.max ? 'every level of room' : `${num(n)} level${n === 1 ? '' : 's'}`;
-  const all = `<button type="button" class="pn-all" data-build-all title="Queue government construction in every state that has room, up to the queue limit">(Build All) Queue ${allWhat} in every state with room</button>`;
+  const all = `<button type="button" class="pn-all" data-build-all title="Queue in every state with room. ${shortcuts}">(Build All) Queue ${allWhat} in every state with room</button>`;
   return `<header class="pn-top"><div class="pn-ask">Select in which <b>State</b> to build <span class="pn-what">${esc(typeName(ctx.tables, type))}</span></div>${cost}`
     + (good ? `<div class="pn-dim">${args.role === 'input' ? 'Uses' : 'Makes'} ${esc(good)} · <button type="button" class="lnk" data-return-good>Back to ${esc(good)}</button></div>` : '') + `</header>`
     + (none ? '' : presets + all);
@@ -432,6 +432,13 @@ export function buildFace(ctx, q, r, view) {
 /** freeRoom(row, view) -> whole levels of room left once this week's orders are in (null: no limit). The quote's room already
  *  leaves out the projects waiting in the queue; view.sent holds the orders the next week has not taken yet. */
 export const freeRoom = (r, view) => r.room == null ? null : Math.max(0, r.room - (view?.sent?.[r.state] ?? 0));
+// Explicit shortcuts override both the planner preset and buttons with a built-in priority.
+export function buildClick(e, defaults) {
+  if (e.ctrlKey || e.altKey) return { size: e.ctrlKey ? 10 : 1, ...(e.altKey ? { front: true } : {}) };
+  return defaults;
+}
+export const shortcuts = 'Ctrl+click queues 10 at the end. Alt+click puts 1 first. Ctrl+Alt+click puts 10 first.';
+
 /** orderSize(row, view) -> the levels a Build order adds in this state: the preset, or (Max) all the room, never more than the room. */
 export const orderSize = (r, view) => {
   const room = freeRoom(r, view);
@@ -510,6 +517,7 @@ export function expandTip(c, q, v, state, hint = null) {
   const iv = r.block && !r.block.good ? `${r.block.label}: ${r.block.why}` : r.inv?.candidate && !r.block ? 'Private investors will build here on their own.' : '';
   if (iv) out.push(row('crane', esc(iv), ' info'));
   out.push(`<div class="tip-hint">${icon('info')}${esc(face.off ? face.why : hint ?? `Click to queue ${num(face.size)} level${face.size === 1 ? '' : 's'} (Levels above sets how many).`)}</div>`);
+  if (!face.off) out.push(`<div class="tip-hint">${shortcuts}</div>`);
   return `<div class="tip pn-tip">${out.join('')}</div>`;
 }
 registerTip('pnx', (state) => (quote && ctx ? expandTip(ctx, quote, view, state) : null));
@@ -832,28 +840,31 @@ function review(kind) {
 }
 /** buildNow(state): as in Victoria 3, the + button queues government construction at once (no dialog). Several clicks send several orders;
  *  the row counts what was ordered this week and the receipt line follows the last one. */
-function buildNow(state) {
+function buildNow(state, e) {
   const rr = stateRows(ctx, quote).find(x => x.state === state);
   if (!rr || !rr.canBuild || buildFace(ctx, quote, rr, view).off || quote.size !== (view.max ? 1 : view.size)) return;   // presets changed and the quote is not back yet
-  const type = ctx.args.type, size = orderSize(rr, view);
+  const type = ctx.args.type, order = buildClick(e, { size: orderSize(rr, view) });
+  const size = orderSize(rr, { ...order, sent: view.sent });
   const receiptId = 'plan-' + (++receiptNumber);
   view.state = null;
   view.last = { kind: 'state_build', label: `${typeName(ctx.tables, type)} in ${rr.name}: ${size} level${size === 1 ? '' : 's'}, about ${money((perLevel(rr, quote) ?? 0) * size)}`, receiptId };
   view.sent = { ...(view.sent ?? {}), [state]: (view.sent?.[state] ?? 0) + size };
   quote = { ...quote, receipt: null };
-  ctx.send({ kind: 'state_build', args: { type, state, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
+  ctx.send({ kind: 'state_build', args: { type, state, ...order, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
   paint();
   refresh();   // as in Victoria 3 the balance counts the level at once: the worker's forecast reads the order from its inbox
 }
 /** buildAll(): at once, a Build order in every state that can take one (the queue has no cap, as in Victoria 3). */
-function buildAll() {
+function buildAll(e) {
   const type = ctx.args.type, name = typeName(ctx.tables, type);
   const rows = stateRows(ctx, quote).filter(r => r.canBuild && !buildFace(ctx, quote, r, view).off);
   if (!rows.length) { view.last = { kind: 'note', label: 'No state has room and may build it now.' }; paint(); return; }
-  const lines = rows.map(r => ({ r, size: orderSize(r, view) })), total = lines.reduce((a, x) => a + (perLevel(x.r, quote) ?? 0) * x.size, 0);
+  const preset = buildClick(e, view);
+  const lines = rows.map(r => ({ r, size: orderSize(r, { ...preset, sent: view.sent }) })), total = lines.reduce((a, x) => a + (perLevel(x.r, quote) ?? 0) * x.size, 0);
   view.sent = { ...(view.sent ?? {}) };
-  for (const x of lines) {
-    ctx.send({ kind: 'state_build', args: { type, state: x.r.state, size: x.size, ...(x.r.q.leg != null ? { leg: x.r.q.leg } : {}) } });
+  // Each front insertion goes above the last. Keep the displayed state ranking.
+  for (const x of preset.front ? lines.reverse() : lines) {
+    ctx.send({ kind: 'state_build', args: { type, state: x.r.state, size: x.size, ...(preset.front ? { front: true } : {}), ...(x.r.q.leg != null ? { leg: x.r.q.leg } : {}) } });
     view.sent[x.r.state] = (view.sent[x.r.state] ?? 0) + x.size;
   }
   view.last = { kind: 'state_build', label: `${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}, about ${money(total)}` };
@@ -891,7 +902,7 @@ function click(e) {
   if (e.target.closest('[data-return-good]')) return ctx.returnToGood(ctx.args.good);
   const pz = e.target.closest('.pn-presets [data-size]');
   if (pz) { const v = pz.dataset.size; view.max = v === 'max'; view.size = v === 'max' ? 1 : Number(v); root.querySelectorAll('[data-build]').forEach(b => { b.disabled = true; }); refresh(); return; }
-  if (e.target.closest('[data-build-all]')) { if (!view.order && quote) buildAll(); return; }
+  if (e.target.closest('[data-build-all]')) { if (!view.order && quote) buildAll(e); return; }
   const scope = e.target.closest('[data-queue-scope]');
   if (scope) { view.queueAll = scope.dataset.queueScope === 'all'; paint(); return; }
   const mv = e.target.closest('[data-qmove]');
@@ -912,7 +923,7 @@ function click(e) {
   const stop = e.target.closest('[data-sub-stop]');
   if (stop) { if (!stop.disabled && !view.order) stopSubsidy(); return; }
   const build = e.target.closest('[data-build]');
-  if (build) { if (!build.disabled && quote) buildNow(build.dataset.build); return; }
+  if (build) { if (!build.disabled && quote) buildNow(build.dataset.build, e); return; }
   const site = e.target.closest('[data-site]');
   if (site && !view.order) { view.state = site.dataset.site; paint(); return; }
   const cmd = e.target.closest('[data-plan-action]')?.dataset.planAction;

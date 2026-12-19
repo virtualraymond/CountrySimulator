@@ -5,7 +5,7 @@ import * as works from '../core/fiscal/statebuild.js';
 import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
-import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
+import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST } from '../core/finance/investment.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -94,7 +94,7 @@ export function worksQueue(sim, me, hist = null) {
   // 'ahead' = points the sites above it in its own queue took
   const mine = [];
   (w.sites ?? []).forEach((site, i) => { if (!site.done && !site.abandoned && w.states.nation[site.state] === me) mine.push([site, i]); });
-  mine.sort((a, b) => (b[0].priority ? 1 : 0) - (a[0].priority ? 1 : 0) || a[1] - b[1]);
+  mine.sort((a, b) => siteOrder(a[0], b[0]) || a[1] - b[1]);
   const eff = efficiency(sim, me);
   const k = serviceOf(tables), nK = w.services.band.length / w.dims.nStates, nG = w.dims.nGoods;
   // what is left to pay at today's prices: the points still to buy at their cost, plus the materials not yet delivered

@@ -29,6 +29,21 @@ const cmd = (ctx, kind, args, nation = 't5_a') => COMMANDS[kind](ctx, { kind, na
 const rejects = (ctx) => ctx.alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code);
 const mine = (F, n = A) => F.queue.filter((q) => q.nation === n).map((q) => `${T5.states.rows[q.state].id}:${q.size}`);
 
+test('front orders enter the current allocation while ordinary orders wait, respecting pause', () => {
+  const { ctx, F, sim } = setup();
+  const order = { state: 't5_a0', type: 'wagons', size: 1 };
+  cmd(ctx, 'state_build', order);
+  cmd(ctx, 'state_build', { ...order, front: true });
+  cmd(ctx, 'set_works_pause', { paused: true });
+  startQueued(ctx, A, { frontOnly: true });
+  assert.equal(F.queue.length, 2);
+  cmd(ctx, 'set_works_pause', { paused: false });
+  startQueued(ctx, A, { frontOnly: true });
+  assert.equal(F.queue.length, 1);
+  assert.ok(sim.world.sites.at(-1).front);
+  assert.ok(!F.queue[0].front);
+});
+
 /** three waiting wagons projects of nation A (sizes 1, 2, 3 tell them apart) with a foreign item between them. */
 function three() {
   const t = setup();

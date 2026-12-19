@@ -8,7 +8,7 @@
 //   would build in; the button's own title becomes the tip's click line, so no native title sits over it.
 import { icon } from './icons.js';
 import { esc } from './html.js';
-import { stateRows, buildFace, expandTip } from '../screens/planner.js';
+import { stateRows, buildFace, expandTip, buildClick, orderSize } from '../screens/planner.js';
 import { registerTip, registerTipSource } from './tooltip.js';
 import { stateName } from './pricetip.js';
 
@@ -31,12 +31,13 @@ export async function buildTip(ctx, a, hint = null) {
 }
 
 /** buildOne(ctx, type, state?, size = 1, priority = false) -> { ok, state?, size?, why? }; priority: first in the construction queue. */
-export async function buildOne(ctx, type, state = null, size = 1, priority = false) {
+export async function buildOne(ctx, type, state = null, size = 1, priority = false, front = false) {
   size = Math.max(1, Math.floor(Number(size) || 1));
   const { c, q, row } = await pickRow(ctx, type, state);
   if (!row) return { ok: false, why: 'No state of yours can build it.' };
   if (!row.canBuild) return { ok: false, state: row.state, why: buildFace(c, q, row, { size: 1 }).why };
-  ctx.send({ kind: 'state_build', args: { type, state: row.state, size, ...(row.q.leg != null ? { leg: row.q.leg } : {}), ...(priority ? { priority: true } : {}) } });
+  size = orderSize(row, { size });
+  ctx.send({ kind: 'state_build', args: { type, state: row.state, size, ...(front ? { front: true } : {}), ...(row.q.leg != null ? { leg: row.q.leg } : {}), ...(priority ? { priority: true } : {}) } });
   return { ok: true, state: row.state, size };
 }
 
@@ -57,9 +58,10 @@ export function installDirectBuild(ctx) {
     let a; try { a = JSON.parse(b.dataset.buildDirect); } catch { return; }
     b.disabled = true;
     try {
-      const r = await buildOne(ctx, a.type, a.state ?? null, a.size ?? 1, !!a.priority);
+      const order = buildClick(e, a);
+      const r = await buildOne(ctx, a.type, a.state ?? null, order.size, order.priority, order.front);
       b.classList.toggle('built', r.ok);
-      if (r.ok) { b.dataset.buildHint = `Ordered: ${r.size > 1 ? `${r.size} levels` : 'one level'} in ${stateName(ctx.tables, r.state)}${a.priority ? ', first in the queue from next week' : ''}`; setTimeout(() => { b.classList.remove('built'); }, 1600); }
+      if (r.ok) { b.dataset.buildHint = `Ordered: ${r.size > 1 ? `${r.size} levels` : 'one level'} in ${stateName(ctx.tables, r.state)}${order.front || order.priority ? ', first in the queue from next week' : ''}`; setTimeout(() => { b.classList.remove('built'); }, 1600); }
       else {
         const { openDialog } = await import('./dialog.js');
         openDialog({ title: 'Cannot build it', icon: 'lock', body: `<p>${esc(r.why)}</p>`,

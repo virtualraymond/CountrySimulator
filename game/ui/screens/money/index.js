@@ -13,6 +13,7 @@
 //   data-preview="<preview kind>" data-slot="<slot>" (same input attributes) -> detail('preview') -> shown in [data-pv=slot]
 //   data-tab="<tab id>"; data-ui="<ui key>" on inputs / checkboxes / <details> keeps their state across re-renders.
 
+import { buildClick, shortcuts } from '../planner.js';
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { tipHtml } from '../../kit/tooltip.js';
@@ -233,6 +234,7 @@ export function selectInput(m, key, options, def, label = key) {
  */
 export function actButton(o) {
   const at = [];
+  if (o.cmd === 'state_build') o = { ...o, title: [o.title, shortcuts].filter(Boolean).join(' ') };
   if (o.cmd) at.push(`data-cmd="${esc(o.cmd)}"`);
   if (o.preview) at.push(`data-preview="${esc(o.preview)}"`);
   if (o.args) at.push(`data-args="${esc(JSON.stringify(o.args))}"`);
@@ -714,6 +716,7 @@ function onClick(e) {
   if (c && root.contains(c) && !c.disabled) {
     const args = argsOf(c);
     if (!args) { showPreview(c.dataset.slot ?? c.dataset.cmd, `<span class="note">${icon('warning')}Enter a number first.</span>`); return; }
+    if (c.dataset.cmd === 'state_build') Object.assign(args, buildClick(e, args));
     const send = () => {
       const slot = c.dataset.slot ?? c.dataset.cmd;
       const rid = ctxRef.send({ kind: c.dataset.cmd, args });

@@ -145,6 +145,22 @@ test('a finishing factory releases its share to a waiting order under every econ
   }
 });
 
+test('a front batch receives points the week it is ordered, ahead of live priority work', () => {
+  const sim = createSim({ tables, tablesHash: hash, seed: 'front' });
+  const { world } = sim, ctx = { world, tables, scratch: {}, reason() {} };
+  const n = tables.nations.rows.findIndex(r => r.playable !== false);
+  const state = world.states.nation.indexOf(n);
+  ensureState(world).worksPaused[n] = 0;
+  startOrder(ctx, n, { state, type: 'construction', size: 1, priority: true }, 1);
+  sim.inbox.push({ kind: 'state_build', nation: tables.nations.rows[n].id,
+    args: { state: tables.states.rows[state].id, type: 'construction', size: 10, front: true } });
+  runWeek(sim);
+  const batch = world.sites.filter(s => s.front);
+  assert.equal(batch.length, 10);
+  assert.ok(batch[0].cpLast > 0);
+  assert.equal(worksQueue(sim, n).sites.find(s => s.public).cancel.site, batch[0].id);
+});
+
 test('auto-pause reserves only available money for priority work and releases unfilled bids', () => {
   const sim = createSim({ tables, tablesHash: hash, seed: 'cash' });
   const { world } = sim, ctx = { world, tables, scratch: {}, reason() {} };

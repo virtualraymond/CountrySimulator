@@ -1,8 +1,8 @@
 // Construction screen: the pure HTML builders (picker, state rows, queue). No DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels, expandTip } from '../ui/screens/planner.js';
-import { buildTip } from '../ui/kit/directbuild.js';
+import { buildClick, plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels, expandTip } from '../ui/screens/planner.js';
+import { buildOne, buildTip } from '../ui/kit/directbuild.js';
 
 const tables = {
   states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar' }, { id: 'd', name: 'Dune' }] },
@@ -175,6 +175,18 @@ test('Build bar: a building none of your states can host is greyed with the reas
   assert.match(far, /pn-tile absent"[^>]*title="Sulphur pit: None of your states has a Sulphur deposit/);
   assert.match(far, /pn-tile absent"[^>]*title="Coal mine: None of your states has a coal deposit/);
   assert.doesNotMatch(mine([0, 0]), /Sulphur pit: None of your states/);   // Birch is ours: it has sulphur
+});
+
+test('shortcuts override default priority and preset size and fit remaining room', async () => {
+  const defaults = { size: 5, priority: true };
+  assert.deepEqual(buildClick({}, defaults), defaults);
+  assert.deepEqual(buildClick({ ctrlKey: true }, defaults), { size: 10 });
+  assert.deepEqual(buildClick({ altKey: true }, defaults), { size: 1, front: true });
+  const order = buildClick({ ctrlKey: true, altKey: true }, defaults);
+  assert.deepEqual(order, { size: 10, front: true });
+  const sent = [];
+  await buildOne({ ...ctx, detail: async () => q, send: c => sent.push(c) }, 'farm', 'a', order.size, order.priority, order.front);
+  assert.deepEqual(sent[0].args, { type: 'farm', state: 'a', size: 8, front: true });
 });
 
 test('every build button shows the + hover for the state its click builds in (directbuild.js buildTip)', async () => {

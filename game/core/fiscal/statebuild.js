@@ -268,14 +268,16 @@ export function enqueue(ctx, n, a, ai = false) {
   const { world, tables } = ctx, F = ensureState(world);
   const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
   const item = { nation: n, state: s, type: a.type, size: a.size ?? SB.DEFAULT_SIZE, week: world.week, priority: a.priority ? 1 : 0 };
+  // A later Alt order preempts earlier batches, including ones already under way.
+  if (!ai && a.front) item.front = F.frontSerial = (F.frontSerial ?? 0) + 1;
   if (ai) item.ai = 1;
   if (ai && a.freight) item.freight = 1;   // ordered for a freight shortfall (ai/gaps.js worksFreight): skips the private recheck
   if (a.type === rail.RAIL_TYPE && rail.linesOn(world, tables)) {   // P10 rail lines: size = track levels on item.leg
     const x = a.leg !== undefined ? rail.legsAt(world, tables, s).find((y) => y.leg === rail.legIndex(tables, a.leg)) : rail.bestLegAt(world, tables, s);
     if (x) { item.leg = x.leg; item.end = x.end; }
   }
-  if (item.priority) {
-    const at = F.queue.findIndex((q) => q.nation === n);
+  if (item.priority || item.front) {
+    const at = F.queue.findIndex((q) => q.nation === n && (item.front || !q.front));
     if (at < 0) F.queue.push(item); else F.queue.splice(at, 0, item);
   } else F.queue.push(item);
 }
@@ -379,11 +381,11 @@ export function cancelSite(ctx, n, a) {
  * never blocks the queue: an item held by it (the state's share of construction is full, or private sites under construction fill
  * its room) is passed over and the next one is tried.
  */
-export function startQueued(ctx, n) {
+export function startQueued(ctx, n, { frontOnly = false } = {}) {
   const { world, tables } = ctx, F = ensureState(world);
   for (let at = 0; at < F.queue.length;) {
     const q = F.queue[at];
-    if (q.nation !== n || heldByPrivate(ctx, n, q)) { at++; continue; }
+    if ((frontOnly && !q.front) || q.nation !== n || heldByPrivate(ctx, n, q)) { at++; continue; }
     if (world.states.nation[q.state] !== n || !buildingOpen(world, tables, n, q.type)) {
       F.queue.splice(at, 1);
       ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build_dropped', target: { type: 'building', id: q.type },
@@ -432,6 +434,7 @@ export function startOrder(ctx, n, q, size) {
     const c = investment.projectCost(ctx, q.type, q.state, each);
     const j = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
       size: each, cost: c, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
+    if (q.front) ctx.world.sites[j].front = q.front;
     if (i < 0) i = j;
     cost += c;
   }
