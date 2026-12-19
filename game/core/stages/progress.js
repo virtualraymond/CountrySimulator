@@ -17,6 +17,7 @@ import { initProgress as initState } from '../progress/init.js';
 import * as feeds from '../progress/feeds.js';
 import * as losses from '../progress/losses.js';
 import * as publicSvc from '../progress/public.js';
+import { adminOf } from '../politics/bureaucracy.js';
 import * as events from '../progress/events.js';
 import * as paths from '../progress/paths.js';
 import * as verdict from '../progress/verdict.js';
@@ -34,6 +35,9 @@ registerHooks({
 /** initProgress(world, tables): createSim after pop.init (specs/INDEX.md s.2). */
 export function initProgress(world, tables) {
   initState(world, tables, REGISTRY_IDS);
+  // staffed Government offices counted once now (public.js outputs recounts weekly), so a new game shows its real Bureaucracy
+  const adm = world.progress?.svc?.adminCap;
+  if (adm) for (let n = 0; n < adm.length; n++) adm[n] = adminOf(world, tables, n);
 }
 
 /** runProgress(ctx): s.2 steps 1-9. */
