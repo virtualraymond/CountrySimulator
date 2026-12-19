@@ -18,6 +18,7 @@ import { isShortage } from '../../core/market/shortage.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, notYet, bandChip, chip } from '../kit/chips.js';
+import { coverChip, stockSplit } from '../kit/cover.js';
 import { spark } from '../kit/spark.js';
 import { ok, num, pct, money, DASH } from '../kit/fmt.js';
 import { balanceBar } from '../kit/bar.js';
@@ -340,7 +341,8 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
         <div><h4 class="gc-st">Trade policy</h4>${kv('tax', 'Tariff on imports', tariffHtml)}${kv('shield', 'Exception', exc ? chip('info', exc, { icon: 'shield' }) : `<span class="num">${icon('check')}none</span>`)}
           <div class="gc-pa">${rbtn('shield', 'tariff exception…', `data-act="trade" data-gid="${esc(gid)}"`)}${rbtn('crossed-export', 'ban export', `data-act="ban" data-gid="${esc(gid)}"`)}${rbtn('padlocked-crate', 'guarantee supply at the capital', `data-act="guarantee" data-gid="${esc(gid)}" data-cap="${esc(capId)}"${capId ? '' : ' disabled'}`)}</div></div>
         <div><h4 class="gc-st">Stocks and trade</h4>
-          ${row.service ? '' : kv('crate', 'Stocks and stores', value(row.stock, 'qty', { icon: 'crate' }))}
+          ${row.service ? '' : `<span title="${esc(stockSplit(row))}">${kv('crate', 'Stocks and stores', value(row.stock, 'qty', { icon: 'crate' }))}</span>`}
+          ${row.service ? '' : kv('timer', 'Weeks of cover', coverChip(row.cover, { title: "Weeks all stocks last at this week's orders" }))}
           ${row.service ? '' : kv('crate', 'Imports a week', value(row.imports, 'qty', { icon: 'crate' }))}
           ${row.service ? '' : kv('ship', 'Exports a week', value(row.exports, 'qty', { icon: 'ship' }))}
           ${row.service ? '' : kv('crane', 'Being built', row.coming === undefined ? notYet() : comingChip(row.coming, { explain: row.comingExplain }) || '<span class="num">±0</span>')}</div>

@@ -283,7 +283,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const arrays = {
     ...(m.base ? { goodsLocalBase: f(m.base) } : {}),
     price: f(m.price), lastPrice: f(m.lastPrice), band: Int8Array.from(m.band), supply: f(m.supply), demand: f(m.demand),
-    fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
+    fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), ...(w.stocks.inQty ? { inStock: f(w.stocks.inQty) } : {}), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
     sPrice: f(sv.price), sLastPrice: f(sv.lastPrice), sBase: f(sv.base), sBand: Int8Array.from(sv.band),
     sSupply: f(sv.supply), sDemand: f(sv.demand), sFill: f(sv.fill),
     hhCash: f(people.stateSums(w).cash),   // per state: the sum of its household groups (wave 0)

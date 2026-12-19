@@ -17,6 +17,7 @@ import { orderLabel } from '../orders.js';
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, notYet, lockChip, chip, goodChip, bandChip } from '../kit/chips.js';
+import { coverWeeks, coverChip, stockSplit } from '../kit/cover.js';
 import { supplyDemand, capacityBar, pctBar } from '../kit/bar.js';
 import { pct, num, ok, MINUS } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
@@ -80,6 +81,13 @@ export function stateModel(store, tables, me, s) {
 }
 
 const A_ = (store) => store.snap?.arrays ?? {};
+/** stockCell(A, i) -> the Stock cell of a state x good: weeks all its stocks last at this week's orders (toned when low), the units
+ *  under it, and on hover where they sit, what spoiled and the weekly shipments (design/markets-trade.md "Prices and stocks"). */
+function stockCell(A, i) {
+  const all = (A.stock?.[i] ?? 0) + (A.inStock?.[i] ?? 0) + (A.store?.[i] ?? 0);
+  const tip = `${stockSplit({ shelf: A.stock?.[i], inStock: A.inStock?.[i], store: A.store?.[i], spoiled: A.spoiled?.[i] })}\nShipped in ${num(A.shippedIn?.[i] ?? 0)} / out ${num(A.shippedOut?.[i] ?? 0)} a week`;
+  return `<span title="${esc(tip)}">${coverChip(coverWeeks(all, A.demand?.[i]))}<div class="sv-sub">${value(all, 'qty', { icon: 'crate' })}</div></span>`;
+}
 const kv = (ic, label, html) => `<div class="sv-kv"><span>${icon(ic)}${esc(label)}</span><span>${html}</span></div>`;
 /** sect(key, ic, title, body, extra) -> a collapsible section band (V3 style); closed keys kept in `shutSects`. */
 const shutSects = new Set();
@@ -236,7 +244,7 @@ function markets(store, tables, m, sel) {
       g: goodChip(gid, goodName(tables, gid)),
       p: priceChip(A.price?.[i], A.goodsLocalBase?.[i] ?? store.static?.goodsBase?.[g], { good: gid, name: goodName(tables, gid), explain: priceId(m.sid, gid), open: false, icon: false }) + (yearPx?.s === s ? yearChip(g) : '') + `<div class="sv-sub">${fl}</div>`,
       sd: supplyDemand(A.supply?.[i], A.demand?.[i]),
-      st: `<span title="${esc(`state store ${num(A.store?.[i] ?? 0)}; in ${num(A.shippedIn?.[i] ?? 0)} / out ${num(A.shippedOut?.[i] ?? 0)} a week`)}">${value(A.stock?.[i], 'qty', { icon: 'crate' })}</span>`, go: goCell(gid) } });
+      st: stockCell(A, i), go: goCell(gid) } });
   }
   for (let k = 0; k < nK; k++) {
     const i = s * nK + k, kid = svc[k];
@@ -244,7 +252,7 @@ function markets(store, tables, m, sel) {
       sd: supplyDemand(A.sSupply?.[i], A.sDemand?.[i]), st: '' } });
   }
   return table({ cols: [{ key: 'g', label: 'Good', icon: 'market', sort: true }, { key: 'p', label: 'Price and band', icon: 'coin', sort: true },
-    { key: 'sd', label: 'Offered / wanted', icon: 'supply' }, { key: 'st', label: 'Stock', icon: 'crate', num: true, sort: true, title: 'Stock here; hover a figure for the state store and the weekly flows' }, { key: 'go', label: 'See in', title: 'Buildings that make it here, its market, trade routes, price map', icon: 'building' }], rows, empty: 'No market in this state', cls: 'sv-mk', sortId: 'state-markets', iconHead: true });
+    { key: 'sd', label: 'Offered / wanted', icon: 'supply' }, { key: 'st', label: 'Stock', icon: 'crate', num: true, sort: true, title: 'Weeks all stocks here last at this week\'s orders, and the units; hover a figure for the state store and the weekly flows' }, { key: 'go', label: 'See in', title: 'Buildings that make it here, its market, trade routes, price map', icon: 'building' }], rows, empty: 'No market in this state', cls: 'sv-mk', sortId: 'state-markets', iconHead: true });
 }
 
 /** marketActionsHtml(store, tables, m, good) -> the action panel (own states) or the read-only note (foreign). */

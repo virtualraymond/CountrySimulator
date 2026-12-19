@@ -20,6 +20,7 @@ import { goodName, priceId, stateName, KIT_CSS } from '../kit/pricetip.js';
 import { goodCardAction, topStates, abroadHtml } from './goodcard.js';
 import { worldShare, goodSentence, goodMarketRow, localRows, producerSites, usesRows, sumSeries } from './gmodel.js';
 import { ownStates, capitalOf } from './market.js';
+import { coverChip, stockSplit } from '../kit/cover.js';
 
 export const GOOD_TABS = Object.freeze([['mine', 'My market', 'market'], ['local', 'Local prices', 'state'], ['uses', 'Uses', 'gear-run'], ['world', 'World', 'scales']]);
 export const UI = { tab: 'mine' };
@@ -54,7 +55,7 @@ export function sitesHtml(title, ic, sites, build = null, note = '') {
     + `${sites.length > shown.length ? `<p class="gd-dim">+${num(sites.length - shown.length)} more: Building Registry lists them all.</p>` : ''}</section>`;
 }
 
-/** mineHtml(m, d) -> the My market tab. d = { series: { fromWeek, price, supply, demand }, tariff, startYear }. */
+/** mineHtml(m, d) -> the My market tab. d = { series: { fromWeek, price, supply, demand, stock }, tariff, startYear }. */
 export function mineHtml(m, d = {}) {
   const r = m.row;
   if (!r) return `<p class="gd-dim">${icon('info', { size: 13 })}Not in your market yet.</p>`;
@@ -62,12 +63,14 @@ export function mineHtml(m, d = {}) {
   const tiles = `<div class="bl-tiles gd-tiles">`
     + tile('', ok(r.supply) ? esc(num(r.supply)) : DASH, 'sell /wk', 'Offered for sale a week in your states')
     + tile('', ok(r.demand) ? esc(num(r.demand)) : DASH, 'buy /wk', 'Wanted a week in your states')
-    + tile('', ok(r.stock) ? esc(num(r.stock)) : DASH, 'stocks', 'Stocks and state stores in your states')
+    + tile('', ok(r.stock) ? esc(num(r.stock)) : DASH, 'stocks', `All stocks in your states\n${stockSplit(r)}`)
+    + tile('', coverChip(r.cover), 'weeks of cover', "Weeks all stocks last at this week's orders: under 3 is low, under 1 a shortage is near")
     + tile(ok(r.exports) && r.exports > 0 ? 'pos' : '', ok(r.exports) ? `${r.exports > 0 ? `${ARROW.up} ` : ''}${esc(num(r.exports))}` : DASH, 'exports /wk', 'Shipped out of your states a week')
     + tile(ok(r.imports) && r.imports > 0 ? 'gold' : '', ok(r.imports) ? `${r.imports > 0 ? `${ARROW.down} ` : ''}${esc(num(r.imports))}` : DASH, 'imports /wk', 'Shipped into your states a week') + `</div>`;
   const s = d.series, fw = s?.fromWeek ?? 0, sy = d.startYear ?? 1836;
   const charts = s ? histChart([{ label: 'price', values: s.price ?? [] }], { fromWeek: fw, startYear: sy, base: r.base, width: 400, height: 84, title: 'Price', fmt: priceText })
     + histChart([{ label: 'supply', values: s.supply ?? [], color: '#78b4e6' }, { label: 'demand', values: s.demand ?? [], color: '#d9725f' }], { fromWeek: fw, startYear: sy, width: 400, height: 84, title: 'Supply and demand', shared: true, fmt: num })
+    + histChart([{ label: 'stocks', values: s.stock ?? [], color: '#c9a35a' }], { fromWeek: fw, startYear: sy, width: 400, height: 84, title: 'Stocks', fmt: num })
     : `<p class="gd-dim">${icon('timer', { size: 13 })}Loading the history…</p>`;
   const tax = d.tariff ? `Tariff ${esc(pct(d.tariff.rate))}` : 'No tariff';
   const buildable = m.buildType;
@@ -217,16 +220,17 @@ export function createGoodPane() {
     const ids = store.static?.ids ?? {}, gi = ids.goods?.indexOf(g) ?? -1, nG = ids.goods?.length ?? 0, cap = capitalOf(store, ctx.me);
     const own = ownStates(store, ctx.me).map((s) => s * nG + gi);
     const safe = (p) => p.catch(() => null);
-    const [sp, ss, sd, ov, tar, abroad] = await Promise.all([
+    const [sp, ss, sd, ov, tar, abroad, sk] = await Promise.all([
       safe(seriesOf(ctx, 'price', cap * nG + gi)), safe(seriesOf(ctx, 'supply', own)), safe(seriesOf(ctx, 'demand', own)),
       safe(ctx.detail('overlay', 'prices', { good: g, ref: 'median' })),
       ctx.meId ? safe(ctx.detail('explain', `tariff:${ctx.meId}:${g}`)) : Promise.resolve(null),
       safe(ctx.detail('overseasPrices', null, { good: g })),
+      safe(seriesOf(ctx, 'stockAll', own)),
     ]);
     if (busy !== t || g !== gid) return;
     const rate = tar?.lines?.find((l) => l.key === 'level')?.value;
     data = { gid: g, week: wk, startYear: store.static?.startYear ?? 1836,
-      series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [], supply: sumSeries(ss?.values ?? []), demand: sumSeries(sd?.values ?? []) } : null,
+      series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [], supply: sumSeries(ss?.values ?? []), demand: sumSeries(sd?.values ?? []), stock: sumSeries(sk?.values ?? []) } : null,
       tariff: ok(rate) ? { rate } : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
     busy = null; draw();
   }

@@ -35,6 +35,7 @@ export const BUILDING_FIELDS = Object.freeze(['bProfit', 'bMade', 'bEmp']);
 /** Weekly fields kept and their axis (C = state x good, SV = state x service, N = nation, S = state). */
 export const HISTORY_FIELDS = Object.freeze({
   price: 'C', sPrice: 'SV', supply: 'C', demand: 'C', shippedIn: 'C',
+  stockAll: 'C',   // all stocks of a good in a state: shelves and traders, input stocks, state stores (the Good screen's stock chart)
   outputYear: 'N',   // UI rework s.10: the top bar's GDP hover sparkline
   conf: 'N', treasury: 'N', bankRate: 'N', lendGrowth: 'N', debtRatio: 'N',
   // P4-P6 sparklines of the explain entries (p9-explain): absent before their phase -> NaN slots ('since' restarts)
@@ -81,6 +82,12 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
       if (!a.debt || !a.outputYear) return null;
       const o = new Float64Array(a.debt.length);
       for (let n = 0; n < o.length; n++) o[n] = a.outputYear[n] > 0 ? a.debt[n] / a.outputYear[n] : NaN;
+      return o;
+    }
+    if (f === 'stockAll') {
+      if (!a.stock) return null;
+      const o = Float64Array.from(a.stock);
+      for (let i = 0; i < o.length; i++) o[i] += (a.inStock?.[i] ?? 0) + (a.store?.[i] ?? 0);
       return o;
     }
     return a[f] ?? null;

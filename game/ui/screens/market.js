@@ -18,6 +18,7 @@ import { table } from '../kit/table.js';
 import { inputBand, buildingIcon } from './goodcard.js';
 import { worldShare } from './gmodel.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
+import { coverWeeks, coverChip, stockSplit } from '../kit/cover.js';
 
 export const id = 'market';
 
@@ -118,12 +119,16 @@ export function marketModel(store, tables, me) {
       return t + A.demand[j] * Math.max(0, 1 - A.fill[j]);
     }, 0) : undefined;
     const nc = A.nComing?.[me * nG + g];
+    const shelf = A.stock ? sumOver(A.stock, own, nG, g) : undefined, inStock = A.inStock ? sumOver(A.inStock, own, nG, g) : undefined;
+    const storeQ = A.store ? sumOver(A.store, own, nG, g) : undefined, demandQ = sumOver(A.demand, own, nG, g);
+    const stockAll = shelf === undefined ? undefined : shelf + (inStock ?? 0) + (storeQ ?? 0);
     const valueOf = (arr) => (arr && A.price ? own.reduce((t, s) => t + (arr[s * nG + g] || 0) * (A.price[s * nG + g] || 0), 0) : undefined);
     byCat.get(cat).push({
       gid, name: goodName(tables, gid), cat, makers: makersOf(gid),
       price: A.price?.[i], last: A.lastPrice?.[i], base: baseAt(i), band: bandAt(i), shortStates, glutStates, unfilled,
       supply: sumOver(A.supply, own, nG, g), demand: sumOver(A.demand, own, nG, g),
-      stock: A.stock ? sumOver(A.stock, own, nG, g) + (A.store ? sumOver(A.store, own, nG, g) : 0) : undefined,
+      stock: stockAll, shelf, inStock, store: storeQ, spoiled: A.spoiled ? sumOver(A.spoiled, own, nG, g) : undefined,
+      cover: coverWeeks(stockAll, demandQ),   // weeks all stocks last at this week's orders
       imports: sumOver(A.shippedIn, own, nG, g), exports: sumOver(A.shippedOut, own, nG, g),
       wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: valueOf(A.shippedIn), exportsV: valueOf(A.shippedOut),
       coming: nc, comingExplain: nationId ? `coming:${nationId}:${gid}` : null,
@@ -392,7 +397,10 @@ function goodDetail(r) {
   const kvs = [];   // sell, buy, unfilled and balance are the row's own columns
   if (r.service) kvs.push(kv('Sell /wk', q(r.supply), 'Offered for sale a week in your states'), kv('Buy /wk', q(r.demand), 'Wanted a week in your states'));
   if (!r.service) {
-    kvs.push(kv('Stocks', q(r.stock), 'Stocks and state stores in your states'),
+    const split = stockSplit(r);
+    kvs.push(kv('Stocks', q(r.stock), `All stocks in your states\n${split}`), kv('Cover', coverChip(r.cover), `Weeks all stocks last at this week's orders\n${split}`),
+      ...(ok(r.inStock) ? [kv('In input stocks', q(r.inStock), "Held by the buildings that use it: about four weeks of their need; output falls when it runs out")] : []),
+      ...(ok(r.spoiled) && r.spoiled > 5e-4 ? [kv('Spoiled /wk', q(r.spoiled), 'Lost from stocks this week: the one sink for goods')] : []),
       kv('Imports /wk', r.imports > 5e-4 ? `${ARROW.down} ${q(r.imports)}` : '<span class="mk-z">—</span>'), kv('Exports /wk', r.exports > 5e-4 ? `${ARROW.up} ${q(r.exports)}` : '<span class="mk-z">—</span>'), kv('Output rank', rankHtml(r)));
     const gv = gapValue(r); if (ok(gv) && Math.abs(gv) >= 0.005) kvs.push(kv(gv > 0 ? 'Surplus worth' : 'Shortage worth', `${gv > 0 ? ARROW.up : ARROW.down} ${esc(money(Math.abs(gv)))}/wk`, 'Sell orders minus buy orders, each state at its own price'));
     if (ok(r.coming) && r.coming !== 0) kvs.push(kv('Being built', comingChip(r.coming, { explain: r.comingExplain })));

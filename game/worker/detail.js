@@ -18,7 +18,9 @@ import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
-import { recipeOf, recipeById, yieldOf, RETOOL_SHARE } from '../core/production.js';
+import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT } from '../core/production.js';
+import { coverOf, etaOf, shelfPrice } from '../core/market/clearing.js';
+import { neverStored } from '../core/market/stocks.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures, hasRiver, reachParts, ownGateText } from '../core/pm.js';
 import { wageWeek, linesOf, joblessOf } from '../core/labour/market.js';
@@ -75,6 +77,33 @@ const buildingIdx = (w, x) => {
   return i;
 };
 
+/**
+ * stockViewOf(tables, bd) -> what the building's stocks mean for the player (design/markets-trade.md "Prices and stocks"):
+ *   inputs:  [{ good, service, stock, need, weeks, fill }] - goods slots: units in the input stock, this week's need at its
+ *            run, weeks on hand, the share of the need in stock (the input factor reads the lowest); service slots: the delivered share
+ *   outputs: [{ good, held, normal, weeks, cover, ask }] - unsold units on the shelf, normal weekly output, weeks of it held,
+ *            the good's normal cover, and the ask as a share of the normal price (the shelf-price formula)
+ *   factor:  the input factor (MIN_THROUGHPUT + the rest x the lowest fill), floor: MIN_THROUGHPUT
+ */
+export function stockViewOf(tables, bd) {
+  if (bd.plot) return null;
+  const r = recipeOf(tables, bd), never = neverStored(tables), cover = coverOf(tables), eta = etaOf(tables);
+  const running = (bd.capacity ?? 0) * (bd.run > 0 ? bd.run : 1), svcs = listServices(tables);
+  const inputs = [], outputs = [];
+  r.inputs.forEach((x, k) => {
+    if (!(x.perCap > 0)) return;
+    if (x.item.kind !== 'good') { inputs.push({ good: svcs[x.item.idx]?.id, service: true, fill: bd.inFill?.[k] ?? 1 }); return; }
+    const id = tables.goods.rows[x.item.idx].id, stock = bd.inStock?.[id] ?? 0, need = x.perCap * running;
+    inputs.push({ good: id, service: !!never[x.item.idx], stock, need, weeks: need > 0 ? stock / need : null, fill: need > 0 ? Math.min(1, stock / need) : 1 });
+  });
+  for (const o of r.outputs) {
+    if (o.item.kind !== 'good' || never[o.item.idx]) continue;
+    const g = o.item.idx, id = tables.goods.rows[g].id, held = bd.held?.[id] ?? 0, F = bd.outAvg?.[id] ?? 0;
+    outputs.push({ good: id, held, normal: F, weeks: F > 0 ? held / F : null, cover: cover[g], ask: F > 0 ? shelfPrice(1, eta[g], held, F, cover[g]) : null });
+  }
+  return { inputs, outputs, factor: bd.inFactor ?? 1, floor: MIN_THROUGHPUT };
+}
+
 function building(env, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, id), bd = w.buildings[b];
   const rec = plain(bd);
@@ -92,6 +121,7 @@ function building(env, id) {
   rec.nudges = nudgesOf(env, bd);
   rec.staffShort = staffShortOf(env, bd);
   rec.workforce = workforceOf(env, bd);
+  rec.stockView = stockViewOf(t, bd);
   return rec;
 }
 
