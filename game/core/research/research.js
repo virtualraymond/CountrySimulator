@@ -105,6 +105,11 @@ export function literate(world, n) {
 
 /** innovationCap(litPct) -> V3's weekly cap: 50 + 150 x literacy share. */
 export const innovationCap = (litPct) => CAP_BASE + CAP_LIT * Math.max(0, Math.min(100, litPct)) / 100;
+/** capPrinciple(world, n) -> what Advanced research 3 adds to nation n's weekly cap: 5 a Schools institution level (V3 power_bloc_principles
+ *  principle_advanced_research_3 institution_modifier country_weekly_innovation_max_add = 5; an institution_modifier applies once per level). */
+export const capPrinciple = (world, n) => principleFx(world, n, 'innovCap') * (world.institutions?.schools?.[n] ?? 0);
+/** innovationCapOf(world, n) -> nation n's weekly cap: innovationCap(literacy) + capPrinciple. */
+export const innovationCapOf = (world, n) => innovationCap(litPctOf(world, n)) + capPrinciple(world, n);
 
 /** spreadMult(world, n, litPct) -> V3's spread multiplier on our spread discount: the free-speech law step, and Innovation
  * above the cap (excess_innovation adds 0.2 spread a point onto V3's base 25 + 75 x literacy: the same share here). */
@@ -144,7 +149,7 @@ export function rateOf(world, tables, n) {
   }
   const raw = BASE_RP + uni + lab;
   const produced = raw * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1);
-  const cap = innovationCap(litPctOf(world, n));
+  const cap = innovationCapOf(world, n);
   const rate = Math.min(produced, cap);
   return { rate, src: [BASE_RP, uni, lab, produced - raw, rate - produced], produced, cap };
 }

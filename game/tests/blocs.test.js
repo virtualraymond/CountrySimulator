@@ -457,3 +457,22 @@ test('one price for a principle-cut site: what the owners plan with, the state\'
   const j = inv.startSite(ctx0, { state: s, type: 'wagonyard', owner: 0, size: 1, cost: c0, equity: c0, loan: 0 });
   near(world.sites[i].cost, c); near(world.sites[i].crewWeeks / base.world.sites[j].crewWeeks, 0.75, 1e-9);
 });
+
+test('Advanced research 3 raises the innovation cap by 5 a Schools level (V3 principle_advanced_research_3 institution_modifier country_weekly_innovation_max_add = 5): research above the old cap gains it, the hover names it', async () => {
+  const { innovationCapOf: rCap, innovationCap, litPctOf, rateOf } = await import('../core/research/research.js');
+  const { effectText } = await import('../core/politics/principles.js');
+  const three = aurelith({ advanced_research: 3 }), two = aurelith({ advanced_research: 2 }), none = aurelith(null);
+  for (const s of [three, two, none]) s.world.institutions = { schools: new Array(s.world.dims.nNations).fill(2) };   // Schools level 2
+  const lit = litPctOf(three.world, 0);
+  near(rCap(none.world, 0), innovationCap(lit)); near(rCap(two.world, 0), innovationCap(lit)); near(rCap(three.world, 0), innovationCap(lit) + 10);
+  const noSchools = aurelith({ advanced_research: 3 }); near(rCap(noSchools.world, 0), innovationCap(lit));      // no Schools institution: nothing
+  for (const s of [three, none]) s.world.research.extraUni[0] = 1e4;          // produce far above the cap
+  const r3 = rateOf(three.world, three.tables, 0), r0 = rateOf(none.world, none.tables, 0);
+  near(r3.rate - r0.rate, 10); near(r3.cap, rCap(three.world, 0)); near(r3.src.reduce((a, b) => a + b, 0), r3.rate);
+  assert.equal(effectText('innovCap', 5), '+5');
+  const nid = three.tables.nations.rows[0].id, L = explain({ sim: three, hist: null, me: 0 }, `rp:${nid}`).lines;
+  const b = L.find((l) => l.key === 'bloc:innovCap');
+  assert.ok(b && b.label === 'Trade League principle: Advanced research +5 a Schools level × 2' && b.value === 10, JSON.stringify(b));
+  near(L.find((l) => l.key === 'capv').value, rCap(three.world, 0));
+  assert.ok(!explain({ sim: none, hist: null, me: 0 }, `rp:${nid}`).lines.some((l) => l.key.startsWith('bloc:innovCap')));
+});

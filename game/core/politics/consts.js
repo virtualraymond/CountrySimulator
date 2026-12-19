@@ -273,6 +273,7 @@ export const PRINCIPLES = Object.freeze({
     uniCost: { v3: 'country_institution_cost_institution_schools_mult', label: 'Cost of building universities', fmt: 'pct' },
     noSchools: { v3: 'country_disallow_law_no_schools_bool', label: 'Members may not enact No Schools', fmt: 'flag' },
     spread: { v3: 'institution_modifier country_tech_spread_mult', label: 'Technology spread', fmt: 'pct' },
+    innovCap: { v3: 'institution_modifier country_weekly_innovation_max_add', label: 'Innovation cap a week per Schools level', fmt: 'add' },
     quota: { v3: 'state_migration_quota_mult', label: 'People who may leave a state a month (migration quota)', fmt: 'pct' },
     attract: { v3: 'country_mass_migration_attraction_mult', label: 'Pull of members\' states: border-crossing time divided by 1 + this', fmt: 'pct' },
     wide: { v3: 'power_bloc_allow_wider_migration_area_bool', label: 'No border-crossing time between members', fmt: 'flag' },
@@ -300,9 +301,9 @@ export const PRINCIPLES = Object.freeze({
       { carrierCost: -0.25 }, { carrierCost: -0.25, buildSpeed: 0.1 }, { carrierCost: -0.25, buildSpeed: 0.1 }],
       none: [[3, 'construction companies', 'no companies']] },
     advanced_research: { v3: 'principle_group_advanced_research', name: 'Advanced research', levels: [
-      { uniCost: -0.1, noSchools: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, spread: 0.05 }, { uniCost: -0.5, noSchools: 1, spread: 0.05 }],
+      { uniCost: -0.1, noSchools: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, spread: 0.05 }, { uniCost: -0.5, noSchools: 1, spread: 0.05, innovCap: 5 }],
       none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow'], [1, 'country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', 'no way to impose a law on another nation'],
-        [2, 'country_ahead_of_time_research_penalty_mult -5%', 'no ahead-of-time research penalty'], [3, 'country_weekly_innovation_max_add 5', 'innovation cap is literacy-based here']] },
+        [2, 'country_ahead_of_time_research_penalty_mult -5%', 'no ahead-of-time research penalty']] },
     freedom_of_movement: { v3: 'principle_group_freedom_of_movement', name: 'Freedom of movement', levels: [
       { quota: 0.25 }, { quota: 0.25, attract: 0.5 }, { quota: 0.25, attract: 0.5, wide: 1 }],
       none: [[3, 'a University / Art Academy method that raises migration attraction', 'no such method']] },

@@ -9,7 +9,7 @@
 //   standing:<n>        100 × min(1, √(share of real output ÷ 20%))
 
 import { line, info, ledger, idx } from './lines.js';
-import { NSRC, costOf, litPctOf, PAT_STRONG_RP, innovationCap, spreadMult } from '../../core/research/research.js';
+import { NSRC, costOf, litPctOf, PAT_STRONG_RP, innovationCap, innovationCapOf, capPrinciple, spreadMult } from '../../core/research/research.js';
 import { treeOf } from '../../core/research/tree.js';
 import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.js';
 import { goalsOf, goalPoints } from '../../core/progress/paths.js';
@@ -32,7 +32,8 @@ function rp(env, args, id) {
   const parts = SRC.map(([k, label, ic], i) => line(k, label, ic, R.src[n * NSRC + i])).filter((p, i) => i < 2 || Math.abs(R.src[n * NSRC + i]) > 1e-9);   // base and universities always
   const lines = ledger(v, parts, { key: 'rounding', label: 'Rounding', icon: 'info' });
   const lit = litPctOf(w, n), over = Math.max(0, -R.src[n * NSRC + 4]);
-  const extra = [info('capv', 'Cap: 50 + 150 × people who read', 'lock', innovationCap(lit), { unit: 'qty' }),
+  const extra = [info('capv', `Cap: 50 + 150 × people who read${capPrinciple(w, n) > 0 ? ' + Trade League principle (below)' : ''}`, 'lock', innovationCapOf(w, n), { unit: 'qty' }),
+    ...(capPrinciple(w, n) > 0 ? [info('bloc:innovCap', `Trade League principle: Advanced research +5 a Schools level × ${w.institutions.schools[n]}`, 'crown', capPrinciple(w, n), { unit: 'qty' })] : []),
     info('lit', 'People who read', 'book', lit / 100, { unit: 'pct' }),
     ...(over > 0 ? [info('spread', 'Tech spread from Innovation above the cap and the Press law', 'diplomacy', spreadMult(w, n, lit) - 1, { unit: 'pct' })] : []),
     info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' }), ...blocInfo(w, n, ['spread'])];

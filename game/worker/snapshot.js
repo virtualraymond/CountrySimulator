@@ -26,7 +26,7 @@ import { enactView } from '../core/politics/enactevents.js';
 import { blocCardView } from './blocview.js';
 import { blocOfActive } from '../core/politics/principles.js';
 import { taxOpen } from '../core/research/gates.js';
-import { innovationCap, litPctOf } from '../core/research/research.js';
+import { innovationCapOf } from '../core/research/research.js';
 import { quarterOf, duesOf, capacity, needPoints, taxUnitYield } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
@@ -640,7 +640,7 @@ function reserved(arrays, sim) {
   // P6
   const R = w.research;
   put(arrays, 'rpWeek', copy(R?.rate));
-  if (R) { const c = f64(w.dims.nNations); for (let n = 0; n < c.length; n++) c[n] = innovationCap(litPctOf(w, n)); arrays.rpCap = c; }   // V3 cap: 50 + 150 x literacy
+  if (R) { const c = f64(w.dims.nNations); for (let n = 0; n < c.length; n++) c[n] = innovationCapOf(w, n); arrays.rpCap = c; }   // V3 cap: 50 + 150 x literacy + Advanced research
   if (R) arrays.autoMethods = R.autoPM ? Uint8Array.from(R.autoPM) : new Uint8Array(w.dims.nNations);   // setAutoMethods
   if (R?.queue) {
     const nN = w.dims.nNations, a = new Int32Array(nN).fill(-1), left = f64(nN);

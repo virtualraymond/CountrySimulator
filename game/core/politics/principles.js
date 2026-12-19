@@ -87,6 +87,7 @@ export function sameBloc(world, a, b) {
 /** effectText(key, value) -> "+10%" / "-25%" / "yes" for the tooltips. */
 export function effectText(key, value) {
   if (PRINCIPLES.EFFECTS[key]?.fmt === 'flag') return 'yes';
+  if (PRINCIPLES.EFFECTS[key]?.fmt === 'add') return `${value >= 0 ? '+' : '-'}${Math.abs(Math.round(value * 10) / 10)}`;
   const p = Math.round(value * 1000) / 10;
   return `${p > 0 ? '+' : p < 0 ? '-' : ''}${Math.abs(p)}%`;
 }
