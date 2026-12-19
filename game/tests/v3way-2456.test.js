@@ -119,7 +119,6 @@ test('s6: research pace constants, public RP and tier costs', () => {
   near(publicRP(1000000), 25);
   near(publicRP(4000000), 50);
   near(publicRP(1000000 + 1) - publicRP(1000000), 0, 1e-4);   // continuous at the knee
-  assert.deepEqual({ ...TIER }, { I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
-  near(publicRP(353000) + ACADEMY_RP, 16.825);                // Joror: about 16.8 RP a week
-  near(400 / 16.825, 23.8, 0.01);                             // an Era I tech of base 400: about 24 weeks
+  assert.deepEqual({ ...TIER }, { I: 10000, II: 10000, III: 10000, IV: 12500, V: 12500, VI: 15000 });   // V3's era costs, 18 Dec 2026
+  near(publicRP(353000) + ACADEMY_RP, 16.825);                // Joror: about 16.8 RP a week from the public and its academy
 });

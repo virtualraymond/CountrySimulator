@@ -9,11 +9,10 @@
 //     uniType, labType (building indices or -1), steamMethod U8 per method, warnings [string]
 //   }
 
-export const TIER = Object.freeze({ I: 400, II: 900, III: 1800, IV: 3000, V: 5000, VI: 7000 });
-/** Raymond 17 Dec 2026: research about 3 years a tech, not every few months. Every tier's cost x15 (start rate ~35 RP a
- * week: an era-I tech ~2-3.5 years). Raymond 17 Dec, later: 3x slower again, x45 (era-I tech ~6-10 years). Licence
- * prices follow the cost (licences.js). Raymond 18 Dec: 5x slower again, x225 (era-I tech ~30-50 years at the start rate). */
-export const COST_SCALE = 225;
+/** Each era's tech cost in Innovation: Victoria 3's own (common/technology/eras/: era_2 1836-1861 technology_cost =
+ * 10000, era_3 1862-1886 = 12500, era_4 1887-1911 = 15000), each of our eras taking the V3 era its first year falls in.
+ * Raymond 18 Dec 2026: "use Victoria 3 cost, they are balanced". Licence prices follow (licences.js). */
+export const TIER = Object.freeze({ I: 10000, II: 10000, III: 10000, IV: 12500, V: 12500, VI: 15000 });
 export const FLAG_STEAM = 1;   // "any building on a steam method"
 export const FLAG_BANK = 2;    // "bank loans"
 
@@ -50,7 +49,7 @@ export function treeOf(tables) {
     const tier = TIER[r.tier];
     if (tier !== undefined) {
       real[t] = 1;
-      baseCost[t] = tier * COST_SCALE;          // the era's cost x COST_SCALE; no cost modifiers (TECH-REWORK s.4)
+      baseCost[t] = tier;                       // the era's cost; no cost modifiers (TECH-REWORK s.4)
     }
     decadeYear[t] = Number.isInteger(r.decade) ? r.decade : 0;
     const nd = [];

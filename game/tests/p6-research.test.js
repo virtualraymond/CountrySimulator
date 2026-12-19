@@ -6,7 +6,7 @@ import { loadTables } from '../data/load.js';
 import { hashWorld } from '../core/state.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
-import { treeOf, treeTotals, COST_SCALE } from '../core/research/tree.js';
+import { treeOf, treeTotals, TIER } from '../core/research/tree.js';
 import { costOf, publicRP, rateOf, RESEARCH_CHECK } from '../core/research/research.js';
 import { methodOpen, bestMethod, buildingOpen, lawOpen } from '../core/research/gates.js';
 import { bookIndex } from '../core/trade/book.js';
@@ -20,13 +20,12 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 129 techs, totals per decade and 338,800 x COST_SCALE in all (P-16 P-19 P-21 P-27 P-32 P-47 retired, no cost, 18 Dec 2026) (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK; x COST_SCALE since 17 Dec 2026)', () => {
+test('tree: 129 techs, totals per decade and 1,405,000 in all (P-16 P-19 P-21 P-27 P-32 P-47 retired, no cost, 18 Dec 2026) (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3 era costs 10,000 / 12,500 / 15,000, 18 Dec 2026; no cost modifiers since TECH-REWORK)', () => {
   const tr = treeOf(full.tables);
   assert.equal(tr.nT, 129);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 338800 * COST_SCALE);
-  const K = (o) => Object.fromEntries(Object.entries(o).map(([y, v]) => [y, v * COST_SCALE]));
-  assert.deepEqual(byDecade, K({ 1836: 9200, 1846: 19800, 1856: 37800, 1866: 66000, 1876: 80000, 1888: 126000 }));
+  assert.equal(total, 1405000);
+  assert.deepEqual(byDecade, { 1836: 230000, 1846: 220000, 1856: 210000, 1866: 275000, 1876: 200000, 1888: 270000 });
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
@@ -77,7 +76,7 @@ test('points: public RP knee and the test5 rates (V3WAY s.6)', () => {
 test('cost: each discount alone, the early penalty and the 70% cap', () => {
   const mk = () => createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 }).world;
   const t = T('T-25'), nT = T5.techs.rows.length;
-  const c = (w, year = 1836) => costOf(w, T5, 0, t, year).cost / COST_SCALE;   // in era-I units (400)
+  const c = (w, year = 1836) => costOf(w, T5, 0, t, year).cost / (TIER.I / 400);   // in units where era I = 400
   let w = mk();
   assert.equal(w.research.exp[t], 0);                     // trade centre: not on the test model
   near(c(w), 400);
@@ -104,7 +103,7 @@ function runYears(sim, weeks, ledger) { for (let k = 0; k < weeks; k++) runWeek(
 test('point conservation over 24 months with learning, a licence and auto-pick', () => {
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
   const nT = T5.techs.rows.length;
-  sim.world.research.extraUni[0] = 400; sim.world.research.extraUni[1] = 160;   // x20: COST_SCALE 225, public share no longer covers the margin
+  sim.world.research.extraUni[0] = 400; sim.world.research.extraUni[1] = 160;   // extra universities so they learn within the window
   sim.world.nations.tech[nT + T('T-25')] = 1;
   sim.world.nations.treasury[0] = 10000;
   sim.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['P-33', 'S-ED1'] }, seq: 0 },
@@ -119,7 +118,7 @@ test('point conservation over 24 months with learning, a licence and auto-pick',
 
 test('save -> load -> 52 weeks: same hash as the unbroken run (research on)', () => {
   const a = createSim({ tables: T5, tablesHash: 'h', seed: '7', startYear: 1836 });
-  a.world.research.extraUni[0] = 150;   // x15 with COST_SCALE 225
+  a.world.research.extraUni[0] = 150;   // extra universities so it learns within the window
   a.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['T-25'] }, seq: 0 });
   runYears(a, 20);
   const env = parseSave(serialiseSave(makeEnvelope(a)));
