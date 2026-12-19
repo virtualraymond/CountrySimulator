@@ -1127,7 +1127,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)
     case 'buildPlan': return plain(buildPlan(env, id, args ?? {}));
-    case 'worksQueue': return plain(worksQueue(env.sim, env.me, env.hist));
+    case 'worksQueue': return plain(worksQueue(env.sim, env.me, env.hist, args?.returns));
     case 'state': return state(env, id);
     case 'route': return route(env, id);
     case 'preview': return plain(preview(env, args ?? { kind: id }));

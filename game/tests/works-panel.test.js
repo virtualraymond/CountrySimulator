@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { createSim } from '../core/tick.js';
+import { hashWorld } from '../core/state.js';
+import { createSim, runWeek } from '../core/tick.js';
 import { worksQueue } from '../worker/works-queue.js';
 import { buildPlan } from '../worker/build-plan.js';
 import { worksHtml, sectorsHtml } from '../ui/screens/works.js';
@@ -135,4 +136,37 @@ test('a railway site shows its track levels and far end, not its leg size as lev
   const html = worksHtml(ctx, q, {});
   assert.doesNotMatch(html, /class="wk-lv"/); assert.match(html, / to /); assert.match(html, /one stretch of the line \(0.33 of a track level/);
   assert.doesNotMatch(html, /levels to build, each on its own/);
+});
+
+test('Returns shows actual private choices without play logging and keeps the decision-time quotes', async () => {
+  const { tables } = await loadTables(['../data/tables/', '../data/aurelith/'].map(p => new URL(p, import.meta.url)));
+  const sim = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 });
+  const me = sim.world.setup.player = tables.nations.index.get('yorsevholm');
+  const read = () => worksQueue(sim, me, null, true);
+  const before = hashWorld(sim.world);
+  assert.equal(read().returns.preview, true);
+  assert.equal(hashWorld(sim.world), before);
+  assert.match(worksHtml({ tables }, worksQueue(sim, me)), /data-wview="returns"/);
+  for (let i = 0; i < 4; i++) runWeek(sim);
+  const q = read(), picks = q.returns.ranking.filter(x => x.selected);
+  assert.ok(picks.length);
+  const html = worksHtml({ tables }, q, { returns: true, returnFilter: 'picked' });
+  assert.match(html, /Chosen #1/);
+  assert.match(html, /data-build-direct=/);
+  assert.doesNotMatch(html, /data-qcancel|data-qmove/);
+  for (const p of picks) {
+    assert.ok(q.sites.some(s => !s.public && s.type === p.type && s.state === p.state));
+    assert.ok(html.includes((100 * p.exp / p.cost).toFixed(2) + '%'));
+    assert.ok(html.includes((100 * p.ret).toFixed(2) + '%'));
+  }
+  const cap = worksHtml({ tables }, q, { returns: true, returnFilter: 'cap', byCost: true });
+  assert.match(cap, /Profit ÷ cost ↓/);
+  const good = q.returns.ranking.find(x => x.goods.length).goods[0];
+  const filtered = worksHtml({ tables }, q, { returns: true, returnFilter: 'cap', returnGood: good });
+  assert.ok(filtered.includes('value="' + good + '" selected'));
+  assert.ok(filtered.includes('Chosen · '));
+  assert.ok(filtered.includes((100 * picks[0].ret).toFixed(2) + '%'));
+  assert.match(cap, /<span>\+75% /);
+  runWeek(sim);
+  assert.deepEqual(read().returns, q.returns);
 });

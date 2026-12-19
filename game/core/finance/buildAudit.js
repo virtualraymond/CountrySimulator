@@ -1,8 +1,13 @@
 import { baseOf } from '../state.js';
 import { CEILING, isShortage } from '../market/shortage.js';
 
-// Opt-in only. Never put audit data in saves, snapshots, the reason ring or the simulation hash.
+// The player retains one planning pass even when disk logging is off. Never put audit data in saves, snapshots, the reason ring or the simulation hash.
 const buffers = new WeakMap();
+const lastPlan = new WeakMap();
+export function ownerPlan(world, n) {
+  const plan = lastPlan.get(world);
+  return plan?.nation === n ? plan : null;
+}
 export function stopWatchingBuilds(world) { buffers.delete(world); }
 export function watchBuilds(world) {
   const rows = [];
@@ -11,8 +16,11 @@ export function watchBuilds(world) {
 }
 
 export function buildAudit({ world, tables }, n, source) {
-  const rows = buffers.get(world);
-  if (!rows) return null;
+  const preview = source === 'preview';
+  const rows = preview ? null : buffers.get(world);
+  const player = source === 'owners' && world.setup?.player === n;
+  if (!rows && !player && !preview) return null;
+  const ranking = player || preview ? [] : null;
   const state = s => tables.states.rows[s].id;
   const row = { n: tables.nations.rows[n].id, source, caps: [], excluded: [], decisions: [] };
   const local = new Map(), matches = new Map(), forecasts = new Map();
@@ -53,7 +61,12 @@ export function buildAudit({ world, tables }, n, source) {
     },
     record(c, why, extra = {}, selected = false) {
       const hit = matches.get(c);
-      if (!selected && !hit) return;
+      if (ranking) {
+        const { exp, cost, ret, T, hurdle } = c.perUnit;
+        ranking.push({ state: state(c.state), type: c.type, leg: c.leg, exp, cost, ret, T, hurdle,
+          goods: hit?.goods ?? [], why, selected, prior: hit?.changes[0]?.before });
+      }
+      if (!rows || (!selected && !hit)) return;
       const { ret, raw, exp, cost, T, hurdle, rev, bal } = c.perUnit;
       const p = c.place;
       row.decisions.push({ state: state(c.state), type: c.type, ...forecasts.get(c), leg: c.leg,
@@ -62,11 +75,14 @@ export function buildAudit({ world, tables }, n, source) {
         ...extra });
     },
     switch(it, why) {
+      if (!rows) return;
       const b = world.buildings[it.b];
       row.decisions.push({ state: state(b.state), type: b.type, method: it.alt.id, why, cost: it.equipVal, gain: it.gain, ret: it.ret });
     },
     finish(why) {
-      if (!row.caps.length && !row.decisions.length) return;
+      if (preview) return { week: world.week, why, ranking, excluded: row.excluded, preview };
+      if (ranking) lastPlan.set(world, { nation: n, week: world.week, why, ranking, excluded: row.excluded });
+      if (!rows || (!row.caps.length && !row.decisions.length)) return;
       const covered = new Set(row.excluded.map(x => x.state + '/' + x.good));
       for (const d of row.decisions) for (const g of d.goods ?? []) covered.add(d.state + '/' + g);
       for (const cap of row.caps) if (!covered.has(cap.state + '/' + cap.good)) cap.why = why ?? 'no_matching_building';

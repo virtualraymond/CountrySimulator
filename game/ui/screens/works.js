@@ -3,7 +3,7 @@
 // 40px row per project: building icon, a progress bar carrying "Building in State", points a week and weeks left, and move up /
 // move down / cancel on government rows (state_build_move / state_build_cancel). Reads worksQueue (worker/works-queue.js) weekly.
 import { esc } from '../kit/html.js';
-import { num, pct, money } from '../kit/fmt.js';
+import { num, pct, money, dateText } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { goodName, stateName, typeName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
@@ -255,6 +255,74 @@ function queuedRow(tables, x, k, n, q, busy) {
     `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls, x.size);
 }
 
+function queueTabs(returns) {
+  return '<nav class="wk-tabs">' + [['queue', 'National Queue'], ['returns', 'Returns']].map(([key, name]) =>
+    `<button type="button" data-wview="${key}" aria-pressed="${returns === (key === 'returns')}">${name}</button>`).join('') + '</nav>';
+}
+
+const returnReason = {
+  below_hurdle: 'Below required return', state_return: 'Local return too low', no_staff: 'Too few workers',
+  mothballed: 'Idle levels must reopen', low_employment: 'Understaffed and not hiring', limit: 'No room to expand',
+  site_limit: 'Construction slots full', owners_cash: 'Insufficient cash and credit', minimum_size: 'Below minimum size',
+  forecast: 'Passes initial checks', different_output_method: 'Other production method needed', government_only: 'Government only',
+  not_buildable: 'Cannot expand', no_build_cost: 'No construction cost', no_output: 'No output', restricted: 'Restricted location',
+  year: 'Not yet available',
+};
+const rate = v => Number.isFinite(v) ? (100 * v).toFixed(2) + '%' : '—';
+
+function returnsHtml(tables, q, view) {
+  const plan = q.returns;
+  if (!plan) return '<p class="wk-dim">Loading returns…</p>';
+  const picks = plan.ranking.filter(x => x.selected);
+  const filter = view.returnFilter ?? 'all';
+  const goods = filter === 'cap' ? [...new Set([...plan.ranking.flatMap(x => x.goods), ...plan.excluded.map(x => x.good)])]
+    .sort((a, b) => goodName(tables, a).localeCompare(goodName(tables, b))) : [];
+  const good = goods.includes(view.returnGood) ? view.returnGood : '';
+  const rows = plan.ranking.filter(x => filter === 'all' || (filter === 'picked' ? x.selected : good ? x.goods.includes(good) : x.goods.length));
+  if (filter === 'cap') for (const x of plan.excluded) if (!good || x.good === good) rows.push({ ...x, goods: [x.good] });
+  const raw = x => x.cost > 0 ? x.exp / x.cost : null;
+  const score = x => (view.byCost ? raw(x) : x.ret) ?? -Infinity;
+  rows.sort((a, b) => score(b) - score(a));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)), page = Math.min(pages - 1, view.page?.returns ?? 0);
+  const heading = plan.preview ? 'Current estimates' : 'Private investment';
+  const note = plan.why ? 'Private construction was disabled.' : plan.preview
+    ? 'Local estimates until the next monthly decision. Funding and competing projects can change the result.'
+    : picks.length ? 'Numbers reflect each decision. Earlier starts can change later forecasts.' : 'Owners started no projects this month.';
+  const sort = (key, label, active) => `<button type="button" data-wsort="${key}" aria-pressed="${active}">${label}${active ? ' ↓' : ''}</button>`;
+  const line = x => {
+    const name = typeName(tables, x.type), state = stateName(tables, x.state);
+    const reason = x.selected ? 'Chosen #' + (picks.indexOf(x) + 1) : x.why.startsWith('locked:') ? 'Requires research' : returnReason[x.why] ?? x.why;
+    const cap = x.goods.map(g => goodName(tables, g)).join(', ');
+    const ordered = [...(q.sites ?? []), ...(q.queue ?? [])].filter(s => s.type === x.type && s.state === x.state && s.public !== false).reduce((n, s) => n + s.size, 0);
+    const pounds = value => '£' + value.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+    const tip = x.cost > 0 ? [
+      name + ' · ' + state,
+      'Expected annual profit ' + pounds(x.exp) + ' ÷ building cost ' + pounds(x.cost) + ' = ' + rate(raw(x)),
+      'Required return ' + rate(x.hurdle) + ' · construction ' + (x.T ?? 0).toFixed(2) + ' years',
+      'Owner return = ' + rate(raw(x)) + ' ÷ (1 + ' + rate(x.hurdle) + ' × ' + (x.T ?? 0).toFixed(2) + ') = ' + rate(x.ret),
+      ...(x.prior != null ? ['Before earlier projects ' + rate(x.prior)] : []), reason,
+    ].join('\n') : reason;
+    return `<div class="wk-invest-row${x.selected ? ' picked' : ''}" title="${esc(tip)}">
+      <button type="button" class="wk-invest-name" data-at-type="${esc(x.type)}" data-at-state="${esc(x.state)}">${icon(buildingIcon(x.type), { size: 26 })}<span><b>${esc(name)}</b><small>${esc(state)}</small></span></button>
+      <span>${money(x.exp)}<small>${money(x.cost)}</small></span>
+      <b>${rate(raw(x))}</b><b>${rate(x.ret)}</b>
+      ${x.leg == null && x.cost > 0 ? `<button type="button" class="wk-sadd" data-build-direct="${directArgs(x.type, x.state)}" aria-label="Order one ${esc(name)} level in ${esc(state)}">${icon('crane', { size: 14 })}+</button>` : '<span></span>'}
+      <div class="wk-invest-status"><strong>${x.selected ? '✓ ' : ''}${esc(reason)}</strong>${cap ? `<span>+75% ${esc(cap)}</span>` : ''}${ordered ? `<span>Government orders · ${num(ordered)}</span>` : ''}</div>
+    </div>`;
+  };
+  return `<div class="wk-invest">
+    <div class="wk-invest-title">${icon('crane', { size: 20 })}<b>${heading}</b><span>${esc(dateText(plan.date))}</span></div>
+    <p>Owners rank annual profit per pound spent, adjusted for construction time. ${note}</p>
+    <div class="wk-invest-filters">${[['all', 'All projects'], ['picked', 'Chosen · ' + picks.length], ['cap', '+75% goods']].map(([key, text]) =>
+      `<button type="button" data-wfilter="${key}" aria-pressed="${key === filter}">${text}</button>`).join('')}</div>
+    ${filter === 'cap' && goods.length ? `<div class="wk-cap-filter"><select data-wgood aria-label="Good at the price ceiling"><option value="">All +75% goods</option>${goods.map(g => `<option value="${esc(g)}"${good === g ? ' selected' : ''}>${esc(goodName(tables, g))}</option>`).join('')}</select>
+      <span>${picks.length ? 'Chosen · ' + picks.map(p => esc(typeName(tables, p.type)) + ' ' + rate(view.byCost ? raw(p) : p.ret)).join(' · ') : ''}</span></div>` : ''}
+    <div class="wk-invest-row wk-invest-head"><span>Building · State</span><span>Profit/yr<small>Build cost</small></span>${sort('cost', 'Profit ÷ cost', !!view.byCost)}${sort('owner', 'Owner return', !view.byCost)}<span></span></div>
+    ${rows.slice(page * PAGE, (page + 1) * PAGE).map(line).join('') || '<p class="wk-empty">No matching projects</p>'}
+    ${pages > 1 ? `<div class="wk-pg"><button data-wpage="${page - 1}" data-ptab="returns" aria-label="Previous page" ${page === 0 ? 'disabled' : ''}>‹</button>Page ${page + 1}/${pages} · ${rows.length} projects<button data-wpage="${page + 1}" data-ptab="returns" aria-label="Next page" ${page + 1 === pages ? 'disabled' : ''}>›</button></div>` : ''}
+  </div>`;
+}
+
 /** worksHtml(ctx, q, view) -> the whole panel in Victoria 3's form (gui/construction_queue.gui): the National Queue tab; the
  *  Construction Sector block (levels, points used / made, what construction paid this week, hover: Goods for Construction);
  *  the Investment Pool line and what holds the queue; then the Construction Queue: Clear queue, the funding filters
@@ -264,6 +332,7 @@ function queuedRow(tables, x, k, n, q, busy) {
 export function worksHtml(ctx, q, view = {}) {
   const tables = ctx.tables;
   if (!q) return '<div class="wk"><p class="wk-dim">Loading the construction queue…</p></div>';
+  if (view.returns) return `<div class="wk">${queueTabs(true)}${returnsHtml(tables, q, view)}</div>`;
   const sites = q.sites ?? [], waiting = q.queue ?? [];
   const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public);   // both in the pool's order (works-queue)
   const e = q.eff ?? null, busy = !!view.busy;
@@ -288,7 +357,7 @@ export function worksHtml(ctx, q, view = {}) {
     : `<button type="button" class="wk-rf wk-clr" disabled title="${esc(busy ? 'Order sent: advance one week' : 'Clear queue: nothing is waiting to start')}">${icon('crane', { size: 24 })}<i>${icon('cross', { size: 30 })}</i></button>`;
   const tfil = types.length > 1 ? `<div class="wk-tf">${types.map((t) => `<button type="button" class="wk-rf${type === t ? ' on' : ''}" data-wtype="${esc(t)}" aria-pressed="${type === t}" title="${esc(type === t ? `Showing only ${typeName(tables, t)}: click to show every project` : `Show only ${typeName(tables, t)}`)}">${icon(buildingIcon(t), { size: 24 })}</button>`).join('')}</div>` : '';
   return `<div class="wk">
-    <nav class="wk-tabs"><span class="on">National Queue</span></nav>
+    ${queueTabs(false)}
     ${sectorHtml(tables, q, view)}
     ${view.secOpen ? sectorsHtml(tables, e, true, q).replace(/<button type="button" class="wk-sec-t"[\s\S]*?<\/button>/, '') : ''}
     ${investHtml(q)}
@@ -341,7 +410,35 @@ const CSS = `
 .wk-dim { color: var(--dim); font-size: 12px } .wk-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 12px }
 .wk-neg { color: #e0533f } .wk-pos { color: #7fc35a }
 .wk-tabs { display: flex; gap: 4px; border-bottom: 2px solid #8a7440 }
-.wk-tabs span { padding: 5px 18px; font: 600 14px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
+.wk-tabs button[aria-pressed=false] { background: #17222c; color: #b3bdc7; border-color: #52606b }
+.wk-invest { min-width:0; font-size:13px; container-type:inline-size }
+.wk-invest-title,.wk-invest-filters,.wk-invest-status { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.wk-invest-title { font: 16px var(--serif, Georgia); color:#ebd3a1; padding:7px 0 }
+.wk-invest-title span { margin-left:auto; font:13px var(--sans, sans-serif) }
+.wk-invest p { margin:2px 0 10px; color:#c6cbd0; line-height:1.4 }
+.wk-cap-filter { display:flex; align-items:center; gap:8px; margin:8px 0; color:#a6e7b4; font-size:12px }
+.wk-cap-filter select { max-width:48%; font-size:13px; padding:4px }
+.wk-invest-filters button { padding:5px 10px; font-size:13px }
+.wk-invest-filters button[aria-pressed=true] { border-color:#c19c56; color:#ffe6aa; background:#493f2d }
+.wk-invest-row { display:grid; grid-template-columns:minmax(0,1fr) 17% 19% 19% 35px; text-align:right; align-items:center; gap:3px; padding:6px 4px; border-bottom:1px solid #ffffff1c }
+.wk-invest-row:nth-child(even) { background:#0002 }
+.wk-invest-row.picked { background:#29473f; box-shadow:inset 3px 0 #90c29c }
+.wk-invest-row small { display:block; color:#b4bfcb; font-size:12px }
+.wk-invest-head { margin-top:8px; background:#101a24; font-size:12px; color:#bdcddd }
+.wk-invest-head span:first-child { text-align:left }
+.wk-invest-head button,.wk-invest-name { padding:2px; background:none; border:0; box-shadow:none; color:inherit; font-size:inherit; line-height:1.2; white-space:normal; height:auto; text-align:right }
+.wk-invest-head button[aria-pressed=true] { color:#f4ce80 }
+.wk-invest-name { text-align:left; display:flex; gap:5px; align-items:center; overflow-wrap:anywhere }
+.wk-invest-name span { min-width:0 }
+.wk-invest-name:hover,.wk-invest-head button:hover { color:#ffda8d; text-decoration:underline }
+.wk-invest-status { grid-column:1/-1; font-size:12px; color:#c6cdd7; padding-left:5px; text-align:left }
+.wk-invest-status strong { font-weight:normal }
+.picked .wk-invest-status strong { color:#a6e7b4; font-weight:bold }
+.wk-invest-status span { color:#efd294 }
+.wk-invest .wk-sadd { padding:0; justify-content:center; min-width:0; height:26px }
+.wk-invest .wk-pg { padding:8px 0 }
+@container (max-width:440px) { .wk-invest-row { font-size:12px; grid-template-columns:minmax(0,1fr) 16% 18% 18% 32px } .wk-invest-name> :first-child { display:none } }
+.wk-tabs button { padding: 5px 18px; font: 600 14px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
 .wk-sector { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px; background: linear-gradient(180deg, #2c3946, #222c36); border: 1px solid #5a6b7c }
 .wk-sart { grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
 .wk-sart img, .wk-sart svg { width: 100%; height: 100% ; object-fit: cover }
@@ -423,7 +520,7 @@ function paint() { const y = root.scrollTop; morph(root, worksHtml(ctx, data, vi
 async function refresh() {
   const token = ++request;
   try {
-    const next = await ctx.detail('worksQueue', null, {});
+    const next = await ctx.detail('worksQueue', null, { returns: !!view.returns });
     if (token !== request || !root) return;
     data = next; paint();
   } catch (err) {
@@ -453,6 +550,19 @@ function clearQueue() {
   paint();
 }
 function click(e) {
+  const section = e.target.closest('[data-wview]');
+  if (section) {
+    view.returns = section.dataset.wview === 'returns';
+    paint(); root.scrollTop = 0;
+    if (view.returns) refresh();
+    return;
+  }
+  const filter = e.target.closest('[data-wfilter]'), sort = e.target.closest('[data-wsort]');
+  if (filter || sort) {
+    if (filter) view.returnFilter = filter.dataset.wfilter;
+    if (sort) view.byCost = sort.dataset.wsort === 'cost';
+    view.page = { ...view.page, returns: 0 }; paint(); return;
+  }
   const at = e.target.closest('[data-at-type]');
   if (at) { openBuildingAt(ctx, at.dataset.atType, at.dataset.atState); return; }
   if (e.target.closest('[data-wsec]')) { view.secOpen = !view.secOpen; paint(); return; }
@@ -471,7 +581,7 @@ function click(e) {
     return;
   }
   const pg = e.target.closest('[data-wpage]');
-  if (pg) { if (!pg.disabled) { view.page = { ...view.page, [pg.dataset.ptab]: Number(pg.dataset.wpage) }; paint(); } return; }
+  if (pg) { if (!pg.disabled) { view.page = { ...view.page, [pg.dataset.ptab]: Number(pg.dataset.wpage) }; paint(); if (view.returns) root.scrollTop = 0; } return; }
   const cancel = e.target.closest('[data-site-cancel]');
   if (cancel && !cancel.disabled) {
     const origin = view;
@@ -494,6 +604,10 @@ export function mount(target, context) {
   root.addEventListener('change', change);
 }
 function change(e) {
+  if (e.target.matches?.('[data-wgood]')) {
+    view.returnGood = e.target.value;
+    view.page = { ...view.page, returns: 0 }; paint(); return;
+  }
   const ban = e.target.closest?.('[data-pban]');
   if (ban) {
     view.pend = { ...view.pend, privateBan: ban.checked };

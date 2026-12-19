@@ -5,7 +5,8 @@ import * as works from '../core/fiscal/statebuild.js';
 import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
-import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST } from '../core/finance/investment.js';
+import { ownerPlan, buildAudit } from '../core/finance/buildAudit.js';
+import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, investorHold, queuedLevels } from '../core/finance/investment.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -67,6 +68,23 @@ export function siteCancellation(sim, me, site) {
     type: site.type, size: site.size, cash: site.cash };
 }
 
+// A saved game has no decision history. Until the next monthly plan, quote the
+// same candidates at current prices, without promising labour or spending money.
+function returnsOf(ctx, me) {
+  const { world: w } = ctx;
+  let plan = ownerPlan(w, me);
+  if (!plan) {
+    const audit = buildAudit(ctx, me, 'preview');
+    if (w.invest?.profitRing) for (const c of candidates(ctx, me, me, audit)) {
+      if (c.place?.room !== undefined && c.leg === undefined)
+        c.place.room = Math.max(0, c.place.room - queuedLevels(ctx, c.state, c.type));
+      audit.record(c, investorHold(c) ?? 'forecast');
+    }
+    plan = audit.finish(w.invest?.banPrivate ? 'private_disabled' : null);
+  }
+  return { ...plan, date: dateOf(plan.week, w.startYear) };
+}
+
 /**
  * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), paused, autoPause, sites }
  * paused: government construction paused; cashHold: automatically for lack of cash; autoPause: it pauses itself when the treasury reaches 0.
@@ -78,7 +96,7 @@ export function siteCancellation(sim, me, site) {
  * that building in the state, so cancelling can take one level or all of them.
  * points: { made (a week, efficiency), queued (points every project under way and waiting still needs), weeks (queued / made) }
  */
-export function worksQueue(sim, me, hist = null) {
+export function worksQueue(sim, me, hist = null, returns = false) {
   const { tables, world: w } = sim;
   const stateId = (s) => tables.states.rows[s].id;
   const F = w.fiscal ?? null;
@@ -148,7 +166,7 @@ export function worksQueue(sim, me, hist = null) {
   const receipts = w.invest?.constructionReceipts?.filter(s => w.states.nation[s.state] === me);
   const goods = goodsFor(sim, me, receipts ?? mine.map(([s]) => s), hist);
   for (const side of ['gov', 'priv']) spend[side].week = goods[side].total;
-  return { week: w.week, eff, points, queue, spend, goods, pool: poolOf(w, me, hist),
+  return { week: w.week, ...(returns ? { returns: returnsOf(ctx, me) } : {}), eff, points, queue, spend, goods, pool: poolOf(w, me, hist),
     paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
     autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }
