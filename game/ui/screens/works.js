@@ -93,7 +93,7 @@ function barTitle(tables, s, e) {
   }
   const needs = (s.needs ?? []).map((g) => goodName(tables, g));
   if (shorts.length || needs.length) L.push(`Waiting for its own materials: ${(shorts.length ? shorts : needs).join(', ')}. Work runs at most one week ahead of what has arrived; its points go to the next project meanwhile.`);
-  else if (s.stalled) L.push('Its owners cannot pay for this week\'s points.');
+  else if (s.stalled) L.push(s.public ? 'This project could not fund all its construction points this week.' : 'Its owners cannot pay for this week\'s points.');
   else if (c.got >= c.rate - 0.05) L.push('Building at full pace.');
   else if (c.got > 0) L.push(`Slowed: the projects above it took ${p1(c.ahead)} points and it got what was left.`);
   else L.push('It took no points this week although some were left; it starts again next week.');
@@ -167,9 +167,11 @@ function investHtml(q) {
 function msgHtml(tables, q, view) {
   const L = [];
   const paused = view.pend?.paused ?? !!q.paused;
-  if (paused) L.push(`Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}`);
+  if (q.cashHold) L.push(view.pend?.autoPause === false ? 'Auto-pause turns off next week' : 'Treasury empty. Construction resumes when cash returns.');
+  else if (paused !== !!q.paused) L.push(paused ? 'Government construction pauses next week' : 'Government construction resumes next week');
+  else if (paused) L.push('Government construction is paused');
   const w0 = (q.queue ?? []).find((x) => x.why);
-  if (!paused && w0) L.push(`${inState(tables, w0.type, w0.state)} waits: ${esc(WAIT_SHORT[w0.why] ?? 'Queued')}`);
+  if (!paused && !q.paused && w0) L.push(`${inState(tables, w0.type, w0.state)} waits: ${esc(WAIT_SHORT[w0.why] ?? 'Queued')}`);
   const waiting = (q.sites ?? []).filter((s) => s.waiting).length;
   if (waiting) L.push(`${num(waiting)} project${waiting === 1 ? '' : 's'} waiting for construction points`);
   const p = q.points;
@@ -178,8 +180,8 @@ function msgHtml(tables, q, view) {
   // the first message shows, the rest count as "+n" and every one is in the tooltip.
   const tip = L.map((x) => x.replace(/<[^>]*>/g, '')).join('\n');
   return L.length
-    ? `<div class="wk-msg" title="${esc(tip)}"><p>${L[0]}</p>${L.length > 1 ? `<b>+${num(L.length - 1)}</b>` : ''}</div>`
-    : `<div class="wk-msg ok"><p>${(q.sites ?? []).length + (q.queue ?? []).length ? 'Every project has its construction points' : 'Nothing under construction'}</p></div>`;
+    ? `<div class="wk-msg" title="${esc(tip)}"><p>${L[0]}</p>${L.length > 1 ? `<b>+${num(L.length - 1)}</b>` : ''}${pauseHtml(q, view)}</div>`
+    : `<div class="wk-msg ok"><p>${(q.sites ?? []).length + (q.queue ?? []).length ? 'Every project has its construction points' : 'Nothing under construction'}</p>${pauseHtml(q, view)}</div>`;
 }
 
 /** etaHtml(q) -> the queue header's right text (Victoria 3's estimated construction time): weeks left in the whole queue. */
@@ -207,21 +209,23 @@ const item = (n, type, state, tables, f, cls, nameHtml, right, tip, ctls, count 
 
 const inState = (tables, type, state) => `${esc(typeName(tables, type))} in ${esc(stateName(tables, state))}`;
 
-/** siteRow(tables, s, n, busy, e) -> a project under way: its bar is the level at the front; right side points this week and weeks left. */
-function siteRow(tables, s, n, busy, e = null) {
+/** siteRow(tables, s, n, busy, e, paused) -> a project under way: its bar is the level at the front; right side points this week and weeks left. */
+function siteRow(tables, s, n, busy, e = null, paused = false) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g)), needs = (s.needs ?? []).map(g => goodName(tables, g));
   const stall = !s.waiting && (s.stalled || shorts.length || needs.length);
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
   const lv = s.levels ?? s.all ?? s.size;   // a railway's size is track x leg size: it shows its track levels
   const levels = s.to == null && (s.all ?? s.size) > 1 ? ` <small>${s.all > s.size ? `${num(s.all - s.size)} running` : s.size > 1 ? `${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
   const m = shorts.length ? shorts : needs;
-  const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
+  const held = paused && s.stalled && !m.length && !s.waiting;
+  const right = held ? '<span class="wk-bad">Paused</span>'
+    : stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
     : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)}w` : '—'}</span>`;
   const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, one stretch of the line (${num(s.track ?? 0, 2)} of a track level, its own construction): ${pct(f)} built\n`
     : `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`)
     + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')
-    + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
+    + `${held ? 'Government payments are paused. See the status above the queue.' : barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
   const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
   const ctls = s.public
     ? `${['up', 'down'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true).replace('<button type="button"', '<button type="button" class="wk-rb"')}`
@@ -268,7 +272,7 @@ export function worksHtml(ctx, q, view = {}) {
   const type = types.includes(view.type) ? view.type : null;
   const keep = (x) => !type || x.type === type;
   const all = tab === 'gov'   // row builders, so only the page shown is rendered; numbers stay the queue's places
-    ? [...gov.map((s, i) => [s, () => siteRow(tables, s, i + 1, busy, e)]), ...waiting.map((x, k) => [x, () => queuedRow(tables, x, k, gov.length + k + 1, q, busy)])]
+    ? [...gov.map((s, i) => [s, () => siteRow(tables, s, i + 1, busy, e, q.paused)]), ...waiting.map((x, k) => [x, () => queuedRow(tables, x, k, gov.length + k + 1, q, busy)])]
       .filter(([x]) => keep(x)).map(([, f]) => f)
     : priv.map((s, i) => [s, () => siteRow(tables, s, i + 1, false, e)]).filter(([x]) => keep(x)).map(([, f]) => f);
   const pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(pages - 1, Math.max(0, view.page?.[tab] ?? 0));
@@ -298,13 +302,14 @@ export function worksHtml(ctx, q, view = {}) {
     <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}${tab === 'gov'
       ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Alt-click an arrow to move to the top or bottom.'
       : 'Private owners choose what to build by expected profit and pay from their cash and loans; their projects share the nation’s construction points.'}</p>
-    <div class="wk-foot">${pauseHtml(q, view)}${autoHtml(q, view)}${buildHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
+    <div class="wk-foot">${autoHtml(q, view)}${buildHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></span></div></div>`;
 }
 
 /** pauseHtml(q, view) -> pause / resume government construction (set_works_pause). */
 function pauseHtml(q, view) {
   const paused = view.pend?.paused ?? !!q.paused;
+  if (q.cashHold) return '';
   const pz = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause government construction: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
   return `<button type="button" class="wk-pz" data-wpause="${paused ? 0 : 1}" title="${esc(pz)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume' : 'Pause'}</button>`;
 }
@@ -312,7 +317,7 @@ function pauseHtml(q, view) {
 /** autoHtml(q, view) -> the auto-pause at £0 toggle; view.pend shows orders not yet run. */
 function autoHtml(q, view) {
   const auto = view.pend?.autoPause ?? !!q.autoPause;
-  return `<label class="wk-auto" title="When the treasury reaches £0, government construction pauses and stays paused until you resume it. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
+  return `<label class="wk-auto" title="When the treasury reaches £0, government construction pauses and resumes as soon as the treasury is positive. Manual pauses stay in effect. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
 }
 
 /** buildHtml(q, view) -> the auto-build toggle (set_auto_build): the AI works desk queues government construction. */
@@ -386,7 +391,8 @@ const CSS = `
 .wk-empty { padding: 14px; text-align: center; color: var(--dim); background: #00000028; border: 1px dashed var(--line) }
 .wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; padding-top: 4px; border-top: 1px solid var(--line) }
 .wk-foot > span { display: inline-flex; align-items: center; gap: 10px } .wk-auto { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
-.wk-foot button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px }
+.wk-pz { flex: none; white-space: nowrap }
+.wk-pz, .wk-foot button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 4px; font-size: 12.5px }
 .wk-pause.on { border-color: var(--warn) } .wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
 .wk-sec { display: grid; gap: 4px } .wk-sl { display: flex; gap: 4px; align-items: stretch } .wk-sl .wk-sr { flex: 1; min-width: 0 }

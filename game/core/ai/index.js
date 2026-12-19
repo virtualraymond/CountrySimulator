@@ -15,6 +15,7 @@ import * as trade from './trade.js';
 import * as cabinet from './cabinet.js';
 import * as blocs from './blocs.js';
 import * as works from './works.js';
+import { worksPaused } from '../fiscal/statebuild.js';
 import { worksConstruction, worksFreight } from './gaps.js';
 import * as movements from './movements.js';
 
@@ -254,7 +255,7 @@ export function runAiStage(ctx) {
   if (ai.autoBuild) for (let n = 0; n < nN; n++) {
     if (!ai.autoBuild[n] || ai.isAI[n] || unclaimed(tables, n) || (w + n) % 4 !== 0) continue;
     if (!ai.autoBudget?.[n]) ai.band[n] = treasury.bandNow(world, n, dials(n));
-    if (world.fiscal?.worksPaused[n] || world.fiscal?.forced[n]) continue;
+    if (worksPaused(world, n) || world.fiscal?.forced[n]) continue;
     // Profitable levels already filled the player's points in the investment stage.
     worksConstruction(ctx, n);
     worksFreight(ctx, n);

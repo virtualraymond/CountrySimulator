@@ -1,5 +1,5 @@
 // Government construction pause (17 Dec 2026): set_works_pause stops new starts and payments to state sites;
-// set_works_autopause pauses it once the treasury reaches 0 and stays paused until resumed (core/fiscal/statebuild.js).
+// set_works_autopause pauses it once the treasury reaches 0 and resumes when cash returns (core/fiscal/statebuild.js).
 // Light: test5, one seed, no weeks run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +7,7 @@ import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim } from '../core/tick.js';
 import { COMMANDS } from '../core/fiscal/index.js';
+import { worksQueue } from '../worker/works-queue.js';
 import * as sb from '../core/fiscal/statebuild.js';
 import { LINE, N_LINE } from '../core/fiscal/consts.js';
 
@@ -42,8 +43,8 @@ test('paused: the head of the queue waits and nothing is paid; resumed: it start
   assert.equal(stateSites(w), 1);               // started; it pays as it buys (tests/state-site-payment.test.js)
 });
 
-test('auto-pause: funding stops at £0, construction pauses and stays paused until resumed', () => {
-  const { ctx, F, w } = setup();
+test('auto-pause: funding stops at £0, construction pauses and resumes when cash returns', () => {
+  const { ctx, F, w, sim } = setup();
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
   sb.startQueued(ctx, A);
   assert.equal(stateSites(w), 1);
@@ -53,12 +54,12 @@ test('auto-pause: funding stops at £0, construction pauses and stays paused unt
   const si = w.sites.findIndex((x) => sb.isStateSite(x));
   assert.equal(sb.payShortfall(ctx, si, 100), 1);
   assert.ok(w.nations.treasury[A] >= -1e-9, `treasury ${w.nations.treasury[A]}`);
-  assert.equal(F.worksPaused[A], 1);
+  assert.equal(worksQueue(sim, A).cashHold, true);
   assert.equal(ctx.reasons.at(-1).act, 'works_autopause');
-  w.nations.treasury[A] = 1e9;                                // money back: still paused until the player resumes
-  sb.autoPause(ctx, A);
-  assert.equal(F.worksPaused[A], 1);
-  cmd(ctx, 'set_works_pause', { paused: false });
+  w.nations.treasury[A] = 247000;
+  assert.equal(worksQueue(sim, A).paused, false);
+  assert.equal(sb.payShortfall(ctx, si, 100), 100);
+  assert.equal(w.nations.treasury[A], 246900);
   assert.equal(F.worksPaused[A], 0);
 });
 
@@ -68,5 +69,12 @@ test('auto-pause on with an empty treasury pauses at once; off never pauses', ()
   sb.autoPause(ctx, A);
   assert.equal(F.worksPaused[A], 0);
   cmd(ctx, 'set_works_autopause', { on: true });
-  assert.equal(F.worksPaused[A], 1);
+  assert.equal(sb.worksPaused(w, A), true);
+  cmd(ctx, 'set_works_autopause', { on: false });
+  assert.equal(sb.worksPaused(w, A), false);
+  cmd(ctx, 'set_works_autopause', { on: true });
+  cmd(ctx, 'set_works_pause', { paused: true });
+  w.nations.treasury[A] = 247000;
+  sb.autoPause(ctx, A);
+  assert.equal(sb.worksPaused(w, A), true, 'cash returning never cancels a manual pause');
 });

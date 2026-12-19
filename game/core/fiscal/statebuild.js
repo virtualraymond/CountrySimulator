@@ -58,7 +58,7 @@ export function ensureState(world) {
   const nS = world.dims.nStates;                    // named works in place: levee 0/1, irrigation levels
   if (!F.levee || F.levee.length !== nS) F.levee = new Uint8Array(nS);
   if (!F.irrigation || F.irrigation.length !== nS) F.irrigation = new Uint8Array(nS);
-  if (!F.worksPaused || F.worksPaused.length !== nN) F.worksPaused = new Uint8Array(nN);   // player: government construction paused
+  if (!F.worksPaused || F.worksPaused.length !== nN) F.worksPaused = new Uint8Array(nN);   // 1 = manual pause, 2 = empty treasury already reported
   if (!F.worksAutoPause || F.worksAutoPause.length !== nN) F.worksAutoPause = new Uint8Array(nN);   // pause it when the treasury reaches 0
   return F;
 }
@@ -388,7 +388,7 @@ export function startQueued(ctx, n) {
         where: { state: q.state }, amount: q.size });
       continue;
     }
-    if (F.forced[n] || F.worksPaused[n]) { at++; continue; }
+    if (F.forced[n] || worksPaused(world, n)) { at++; continue; }
     if (q.ai === 1 && world.invest) {                         // investment audit M8 (a): an AI item meets the private rules again
       const chk = investment.queuedCheck(ctx, n, q);
       if (chk.wait) { at++; continue; }
@@ -456,7 +456,7 @@ function heldByPrivate(ctx, n, q) {
  */
 export function waitReason(ctx, n, q) {
   const F = ensureState(ctx.world);
-  if (F.worksPaused[n] || F.forced[n]) return 'paused';
+  if (worksPaused(ctx.world, n) || F.forced[n]) return 'paused';
   if (!shareAllows(ctx, n, q.type)) return 'share';
   if (heldByPrivate(ctx, n, q)) return 'private_site';
   return null;
@@ -467,7 +467,7 @@ export function waitReason(ctx, n, q) {
 export function stateFunded(ctx, site) {
   if (!site || site.done || site.abandoned || site.retool || site.foreclosed) return false;
   if (site.ownerType !== HOLDER.TREASURY || site.purpose !== 'state') return false;
-  return !ensureState(ctx.world).worksPaused[site.owner];
+  return !worksPaused(ctx.world, site.owner);
 }
 
 /**
@@ -490,15 +490,19 @@ export function payShortfall(ctx, i, amount) {
   return amount;
 }
 
-/**
- * autoPause(ctx, n): weekly and after month-end funding. With the player's auto-pause on, a treasury at or below 0 pauses
- * government construction (F.worksPaused: no new starts, no funding of state sites or named works; sites keep their cash
- * and stall once it runs out). It stays paused until the player resumes it. Reason budget.works_autopause.
- */
+// Only a manual pause persists. Receipts can arrive between the weekly check and a purchase.
+export function worksPaused(world, n) {
+  const F = world.fiscal;
+  return F?.worksPaused?.[n] === 1 || (!!F?.worksAutoPause?.[n] && world.nations.treasury[n] <= 0);
+}
+
+/** Report an empty treasury once per interruption. The notification marker never blocks a payment. */
 export function autoPause(ctx, n) {
   const { world } = ctx, F = ensureState(world);
-  if (!F.worksAutoPause[n] || F.worksPaused[n] || world.nations.treasury[n] > 0) return;
-  F.worksPaused[n] = 1;
+  if (F.worksPaused[n] === 1) return;
+  if (!worksPaused(world, n)) { F.worksPaused[n] = 0; return; }
+  if (F.worksPaused[n] === 2) return;
+  F.worksPaused[n] = 2;
   ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nid(ctx, n) }, act: 'works_autopause', amount: world.nations.treasury[n] });
 }
 
@@ -531,7 +535,7 @@ export function runProjects(ctx) {
   const keep = [];
   ensureState(world);
   for (const p of F.projects) {
-    if (F.worksPaused[p.nation] && world.states.nation[p.state] === p.nation) { keep.push(p); continue; }   // paused: no pay, no progress
+    if (worksPaused(world, p.nation) && world.states.nation[p.state] === p.nation) { keep.push(p); continue; }   // paused: no pay, no progress
     if (world.states.nation[p.state] === p.nation) {
       const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid, p.state);

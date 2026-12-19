@@ -54,7 +54,7 @@ export function priceSignal(world, tables, s) {
 export function fillGovernment(ctx, n) {
   const { world, tables } = ctx, F = world.fiscal;
   if (!F || !world.invest || !world.ai?.autoBuild?.[n] || world.setup?.player !== n ||
-      tables.nations.rows[n]?.playable === false || F.worksPaused[n] || F.forced[n]) return;
+      tables.nations.rows[n]?.playable === false || stateBuild.worksPaused(world, n) || F.forced[n]) return;
   const band = bandNow(world, n, dialsOf(world, tables, n));
   if (band === BAND.SHORT || band === BAND.FREEZE) return;
   let gap = stateBuild.governmentGap(ctx, n);

@@ -34,7 +34,7 @@ function rowHtml(tables, kind, sites, waiting = [], paused = null) {
   const shown = all.slice(0, MAX_TILES), more = all.length - shown.length;
   const label = kind === 'gov' ? 'Government construction' : 'Private construction';
   const head = kind === 'gov'
-    ? `${label}: ${sites.length} under way, ${waiting.length} queued${paused ? '. Paused: nothing starts and no site is paid until you resume' : ''}`
+    ? `${label}: ${sites.length} under way, ${waiting.length} queued${paused ? '. Paused: government starts and payments are on hold' : ''}`
     : `${label}: investors have ${sites.length} project${sites.length === 1 ? '' : 's'} under way`;
   return `<div class="cb-r${paused ? ' pz' : ''}" data-kind="${kind}">
     <span class="cb-k" title="${esc(head)}">${icon(kind === 'gov' ? (paused ? 'pause' : 'crown') : 'coin', { size: 18, label })}<b>${num(sites.length)}</b></span>
@@ -47,6 +47,7 @@ function rowHtml(tables, kind, sites, waiting = [], paused = null) {
 
 /** pauseBtn(paused) -> the government row's pause / resume button (set_works_pause). */
 function pauseBtn(paused) {
+  if (paused === 'cash') return '<span title="Government construction resumes when the treasury is positive">Auto</span>';
   const tip = paused ? 'Resume government construction' : 'Pause government construction: no new starts and no payments to its sites (they stall once their cash runs out)';
   return `<button type="button" class="cb-p${paused ? ' on' : ''}" data-works-pause="${paused ? 0 : 1}" title="${esc(tip)}" aria-label="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14 })}</button>`;
 }
@@ -57,7 +58,7 @@ export function conbarHtml(ctx, q, sent = []) {
   const tables = ctx.tables, sites = q.sites ?? [];
   const gov = sites.filter(s => s.public);
   const priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
-  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent], q.paused)}${rowHtml(tables, 'priv', priv)}</div>`;
+  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent], q.cashHold ? 'cash' : q.paused)}${rowHtml(tables, 'priv', priv)}</div>`;
 }
 
 const CSS = `

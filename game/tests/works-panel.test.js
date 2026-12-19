@@ -37,6 +37,22 @@ test('the screen renders for an empty and a non-empty queue', () => {
   assert.match(worksChip({ underway: 2, waiting: 1 }), /2 under way/);
 });
 
+test('paused government payments can be resumed above the projects without blaming the treasury', () => {
+  const site = { type: 'wagons', state: 't5_a0', size: 1, work: .4, stalled: true, cp: { got: 0, rate: 5 } };
+  const q = { ...worksQueue(sim, 0), paused: true, sites: [{ ...site, public: true }, { ...site, public: false }] };
+  const html = worksHtml({ tables }, q);
+  assert.match(html, /Government construction is paused.*data-wpause="0".*Resume/);
+  assert.match(html, />Paused</);
+  assert.doesNotMatch(html, /cannot pay/);
+  assert.match(worksHtml({ tables }, q, { tab: 'priv' }), /cannot pay/);
+  const empty = worksHtml({ tables }, { ...q, cashHold: true, autoPause: true });
+  assert.match(empty, /resumes when cash returns/);
+  assert.doesNotMatch(empty, /data-wpause/);
+  const pending = worksHtml({ tables }, q, { pend: { paused: false } });
+  assert.match(pending, /resumes next week.*data-wpause="1"/);
+  assert.doesNotMatch(pending, /Every project has/);
+});
+
 test('the queue is paged ten rows at a time, and waiting rows move up and down (alt-click: top and bottom, as in Victoria 3)', () => {
   const ctx = { tables };
   const queue = Array.from({ length: 23 }, (_, k) => ({ state: 't5_a0', type: 'wagons', size: k + 1 }));

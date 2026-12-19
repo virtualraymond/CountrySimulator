@@ -69,7 +69,7 @@ export function siteCancellation(sim, me, site) {
 
 /**
  * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), paused, autoPause, sites }
- * paused: the player paused government construction; autoPause: it pauses itself when the treasury reaches 0.
+ * paused: government construction paused; cashHold: automatically for lack of cash; autoPause: it pauses itself when the treasury reaches 0.
  * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids],
  *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
  * spend: { gov, priv } each { week, paid, left }: the same summed over the government's and the private projects
@@ -146,7 +146,8 @@ export function worksQueue(sim, me, hist = null) {
   }
   const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
   return { week: w.week, eff, points, queue, spend, goods: goodsFor(sim, me, mine.map(([s]) => s), hist), pool: poolOf(w, me, hist),
-    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
+    paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
+    autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }
 
 /**
