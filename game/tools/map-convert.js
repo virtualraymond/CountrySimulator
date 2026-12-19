@@ -76,14 +76,14 @@ export const UNCLAIMED = 'unclaimed';
 // T-26 banking, S-AD1 tech_bureaucracy, S-AD3 urban_planning, S-HE2 medical_degrees, S-ED4 academia) and every 1836 tech
 // with no V3 counterpart, plus the later techs the tier lists: tier 1 railways T-05, intensive_agriculture P-33,
 // mechanical_tools P-12, atmospheric_engine P-01, screw_frigate T-07, central_banking T-29, corporate_charters T-31;
-// tier 2 P-12, P-01, T-31. Tiers 3-5 know only their listed techs that we have: tier 3 manufacturies, steelworking,
+// tier 2 P-12, P-01, T-31; tiers 1-2 also egalitarianism S-PT4 (era 1 brings empiricism S-PT1, democracy S-PT3, enclosure P-63). Tiers 3-5 know only their listed techs that we have: tier 3 manufacturies, steelworking,
 // cotton_gin, tech_bureaucracy, academia, urban_planning, medical_degrees; tier 4 manufacturies, steelworking,
-// tech_bureaucracy; tier 5 manufacturies, tech_bureaucracy. Each list includes its prerequisites (S-ED1, S-ED2).
-const T1 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'P-33', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-05', 'T-07', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-29', 'T-31', 'T-46'];
-const T2 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-31', 'T-46'];
-const T3 = ['P-08', 'P-27', 'P-28', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED4', 'S-HE2'];
-const T4 = ['P-08', 'P-27'];
-const T5 = ['P-27'];
+// tech_bureaucracy; tier 5 manufacturies, tech_bureaucracy; enclosure P-63 for tiers 3-5, democracy S-PT3 for tiers 3-4. Each list includes its prerequisites (S-ED1, S-ED2).
+const T1 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'P-33', 'P-63', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-PT1', 'S-PT3', 'S-PT4', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-05', 'T-07', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-29', 'T-31', 'T-46'];
+const T2 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'P-63', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-PT1', 'S-PT3', 'S-PT4', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-31', 'T-46'];
+const T3 = ['P-08', 'P-27', 'P-28', 'P-63', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED4', 'S-HE2', 'S-PT3'];
+const T4 = ['P-08', 'P-27', 'P-63', 'S-PT3'];
+const T5 = ['P-27', 'P-63'];
 const START_TECHS = Object.freeze({
   counting_house_republic: T1, lyceum_realm: T1,                                               // tier 1
   forge_kingdom: T2, merchant_admiralty: T2,                                                   // tier 2
@@ -91,6 +91,10 @@ const START_TECHS = Object.freeze({
   bullion_state: T4, granary_crown: T4,                                                        // tier 4
   teeming_empire: T5,                                                                          // tier 5
 });
+/** Governance principle (V3 law_monarchy / law_presidential_republic / law_parliamentary_republic), from each nation's
+ * style: Free City and Commonwealth parliamentary, Union and Republic presidential, the rest monarchies. */
+export const GOVERNANCE = Object.freeze({ yorsevholm: 'parliamentary_republic', wensolmark: 'parliamentary_republic',
+  cascoren: 'presidential_republic', joror: 'presidential_republic' });
 /** TIER_OF[archetype] -> the V3 start tech tier (1-5) of its start techs above. */
 export const TIER_OF = Object.freeze(Object.fromEntries(Object.entries(START_TECHS).map(([k, v]) => [k, [T1, T2, T3, T4, T5].indexOf(v) + 1])));
 const FARM_SIDE = new Set(['cottagers', 'farmers', 'gentry']);
@@ -177,6 +181,7 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     n.compactRealm = n.archetype === 'frontier_union';
     n.playable = true;
     n.techs = ['S-AD1', ...(START_TECHS[n.archetype] ?? [])];
+    n.governance = GOVERNANCE[n.id] ?? 'monarchy';
   }
   const unclaimedStates = states.filter((s) => s.nation === null);
   const uLaws = Object.fromEntries(lawGroups.map((g) => [g, null]));
@@ -188,7 +193,7 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     archetype: null, capital: null, stateCount: unclaimedStates.length, pop: unclaimedStates.reduce((a, s) => a + s.pop, 0),
     currency: null, rate: 1, monetaryStandard: uLaws.monetary_standard, treasury: 0, laws: uLaws,
     economicSystem: uLaws.economic_system, tariff: null, banking: uLaws.banking, par0: 1, silverPar: SILVER_RATIO,
-    treasuryGbp: 0, compactRealm: false, playable: false, techs: ['S-AD1'],
+    treasuryGbp: 0, compactRealm: false, playable: false, techs: ['S-AD1'], governance: 'none',
   });
   for (const s of unclaimedStates) s.nation = UNCLAIMED;
 

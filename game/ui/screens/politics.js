@@ -4,9 +4,10 @@
 // Opened as 'laws' (Laws tab) or 'interests' (Government tab); see ui/screens.js.
 import * as laws from './laws.js';
 import * as interests from './interests.js';
+import * as movements from './movements.js';
 
-export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['board', 'Interest Groups']]);
-const modOf = (tab) => (tab === 'government' ? interests : laws);
+export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['board', 'Interest Groups'], ['movements', 'Movements']]);
+const modOf = (tab) => (tab === 'government' ? interests : tab === 'movements' ? movements : laws);
 
 /** startTab(defaultTab, args) -> the tab a visit opens on, from the link's args. Pure. */
 export function startTab(defaultTab, args = {}) {
@@ -47,7 +48,7 @@ export function view(defaultTab) {
       onClick = (e) => {
         const t = e.target.closest('[data-pol-tab]');
         if (t) { if (t.dataset.polTab !== tab) show(t.dataset.polTab); return; }
-        const lt = tab !== 'government' ? laws.captureVisit().tab : tab;   // a link inside Laws may switch its tab (e.g. opening a law group)
+        const lt = tab !== 'government' && tab !== 'movements' ? laws.captureVisit().tab : tab;   // a link inside Laws may switch its tab (e.g. opening a law group)
         if (lt !== tab) { tab = lt; el.querySelector('.pol-tabs').outerHTML = tabsHtml(tab); }
       };
       el.firstElementChild.addEventListener('click', onClick);

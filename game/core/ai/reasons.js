@@ -4,7 +4,7 @@
 
 export const RECENT_MAX = 20;
 export const INTENTS_MAX = 3;
-export const DESKS = Object.freeze(['treasury', 'central', 'trade', 'works', 'cabinet']);
+export const DESKS = Object.freeze(['treasury', 'central', 'trade', 'works', 'cabinet', 'movements']);
 
 const fin = (v) => (typeof v === 'number' ? (Number.isFinite(v) ? v : null) : v ?? null);
 

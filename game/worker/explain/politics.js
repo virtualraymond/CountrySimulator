@@ -21,6 +21,7 @@ import { odds, weeklyCost } from '../../core/politics/campaigns.js';
 import { stance } from '../../core/politics/groups.js';
 import { lawInfo, lawRow, lawGroupOf } from '../../core/politics/laws.js';
 import { goodwillOf, tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
+import { EXPLAIN as MOVEMENT_EXPLAIN } from './movements.js';
 
 const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
   works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
@@ -130,6 +131,7 @@ function enactsuccess(env, args, id) {
     const md = P.mood[n * NG + g];
     parts.push(line(`g_${G[g]}`, `${gName(t, g)}: clout ${PCT(P.clout[n * NG + g])} × stance${md === 1 ? ' (×1.25 from Happy)' : ''}`, 'ig', k * CAMPAIGN.PASS_S * o.supG[g] * scale, { link: `mood:${nid(t, n)}:${G[g]}` }));
   }
+  for (const m of o.movP ?? []) parts.push(line(`mv_${m.id}`, `${m.name}: support ${PCT(m.value)} (it backs this law, Activism over 25%)`, 'people', k * CAMPAIGN.PASS_S * m.value * scale));
   for (const [i, m] of (c.mods ?? []).entries()) if (m.success) parts.push(line(`m_${i}`, `From past checkpoints: ${m.name}`, 'scroll', m.success, {}));
   const lines = ledger(o.pass + o.adv, parts, { key: 'rounding', label: 'Rounding', labelNeg: 'Scaled down to leave room for the stall chance', icon: 'down' });
   return { id, title: 'Success chance', icon: 'check', unit: 'pct', value: o.pass + o.adv, sum: true, lines,
@@ -150,6 +152,7 @@ function enactstall(env, args, id) {
     const md = P.mood[n * NG + g];
     parts.push(line(`g_${G[g]}`, `${gName(t, g)}: clout ${PCT(P.clout[n * NG + g])} (×${o.stallM[g]} from ${MOOD_WORD[md] ?? 'Neutral'}${o.conc[g] ? ', ×0.5 conceded' : ''})`, 'ig', o.stallG[g], { link: `mood:${nid(t, n)}:${G[g]}` }));
   }
+  for (const m of o.movS ?? []) parts.push(line(`mv_${m.id}`, `${m.name}: support ${PCT(m.value)} (it opposes this law, Activism over 25%)`, 'people', m.value));
   const lines = ledger(o.stall, parts, { key: 'rounding', label: 'Rounding', labelNeg: `Capped at ${PCT(CAMPAIGN.STALL_MAX)}`, icon: 'lock' });
   return { id, title: 'Stall chance', icon: 'warning', unit: 'pct', value: o.stall, sum: true, lines,
     hint: `From opposing Interest Groups by approval; groups under ${PCT(CLOUT.MARGINAL)} clout do not count. ${CAMPAIGN.SETBACKS} setbacks fail the enactment; a concession halves one group, patronage silences one.`,
@@ -260,4 +263,4 @@ function pull(env, args, id) {
 }
 
 void clamp;
-export const EXPLAIN = { voice, mood, wants, campaign, enactsuccess, enactstall, unrest, lawstep, relations, pull };
+export const EXPLAIN = { voice, mood, wants, campaign, enactsuccess, enactstall, unrest, lawstep, relations, pull, ...MOVEMENT_EXPLAIN };

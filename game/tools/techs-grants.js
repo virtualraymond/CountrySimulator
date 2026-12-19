@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Derives what every tech unlocks (TECH-REWORK s.4: "techs unlock, never add %") and writes it into data/tables/techs.json:
 //   grants     [{ kind, id, name, building? }]  kind: method (technique or step of a building), building, law, budget (a tax,
-//              bank, public-spending or share instrument or a budget line), project (a map project), order
+//              bank, public-spending or share instrument or a budget line), project (a map project), order, movement (a
+//              political movement a society tech lets form: data/tables/movements.json, its `tech` field)
 //   unlocks    the text of the grants (the tech card), unlockIds the building ids they touch (the card's icons)
 // Methods, steps, buildings and laws are read from their tables (their `needs` / `unlockTechs`); the rest is in MANUAL below.
 //
@@ -61,14 +62,15 @@ export const MANUAL = {
 
 const asList = (x) => (Array.isArray(x) ? x : []);
 
-/** grantsOf({ techs, methods, methodsteps, buildings, laws }) -> Map tech id -> grants[] (derived first, then MANUAL). */
-export function grantsOf({ techs, methods, methodsteps, buildings, laws }) {
+/** grantsOf({ techs, methods, methodsteps, buildings, laws, movements }) -> Map tech id -> grants[] (derived first, then MANUAL). */
+export function grantsOf({ techs, methods, methodsteps, buildings, laws, movements }) {
   const out = new Map(techs.rows.map((t) => [t.id, []]));
   const add = (id, g) => { const l = out.get(id); if (l) l.push(g); };
   for (const m of methods.rows) for (const t of asList(m.needs)) add(t, { kind: 'method', id: m.id, name: m.name, building: m.building, group: 'technique' });
   for (const s of methodsteps.rows) if (s.group !== 'alias') for (const t of asList(s.needs)) add(t, { kind: 'method', id: s.id, name: s.name, building: s.building, group: s.group });
   for (const b of buildings.rows) asList(b.unlockTechs).forEach((t, i) => add(t, { kind: 'building', id: b.id, name: b.name, upgrade: i > 0 || undefined }));
   for (const l of laws.rows) for (const t of asList(l.needs)) add(t, { kind: 'law', id: l.id, name: l.name });
+  for (const m of asList(movements?.rows)) if (m.tech) add(m.tech, { kind: 'movement', id: m.id, name: m.name });
   for (const [t, gs] of Object.entries(MANUAL)) for (const g of gs) add(t, { ...g });
   return out;
 }
@@ -86,6 +88,7 @@ export function textOf(gs) {
   for (const [k, bs] of meth) parts.push(`${k} (${bs.length > 4 ? `${bs.slice(0, 3).join(', ')} and ${bs.length - 3} more` : bs.join(', ')})`);
   for (const g of gs.filter((x) => x.kind === 'building')) parts.push(g.upgrade ? `${g.name}: method upgrade` : `Building: ${g.name}`);
   for (const g of gs.filter((x) => x.kind === 'law')) parts.push(`Law step: ${g.name}`);
+  for (const g of gs.filter((x) => x.kind === 'movement')) parts.push(`Movement: ${g.name}`);
   for (const g of gs.filter((x) => ['budget', 'project', 'order'].includes(x.kind))) parts.push(`${cap(g.kind)}: ${g.name}`);
   return parts.join('. ') + (parts.length ? '.' : '');
 }
@@ -98,6 +101,10 @@ export function apply(tables) {
     if (!gs.length) missing.push(t.id);
     t.grants = gs;
     t.unlocks = textOf(gs);
+    if (!t.unlocks && t.strand === 'Political thought') {   // a pure prerequisite (Empiricism): the card names the techs it opens
+      const opens = tables.techs.rows.filter((x) => (x.needs ?? []).includes(t.id) && x.tier !== 'retired').map((x) => x.name);
+      if (opens.length) t.unlocks = `Opens: ${opens.join(', ')}.`;
+    }
     t.unlockIds = [...new Set(gs.flatMap((g) => (g.kind === 'method' ? [g.building] : g.kind === 'building' ? [g.id] : [])))].filter((id) => id !== 'plots');
   }
   return missing;
@@ -105,7 +112,7 @@ export function apply(tables) {
 
 const fmt = (rows) => rows.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const tables = Object.fromEntries(['techs', 'methods', 'methodsteps', 'buildings', 'laws'].map((n) => [n, read(`${n}.json`)]));
+  const tables = Object.fromEntries(['techs', 'methods', 'methodsteps', 'buildings', 'laws', 'movements'].map((n) => [n, read(`${n}.json`)]));
   const missing = apply(tables);
   if (missing.length) console.log(`unlock nothing: ${missing.join(' ')}`);
   console.log(`${tables.techs.rows.length} techs`);

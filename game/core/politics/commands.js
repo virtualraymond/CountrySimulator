@@ -3,10 +3,11 @@
 // imply are queued and paid by the stage at the next month end. Reject -> alert 'command-rejected' with a code.
 
 import * as people from '../people.js';
-import { NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
+import { G, NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
 import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
+import { movementById, setAction } from './movements.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -24,7 +25,13 @@ function lawArgs(ctx, cmd) {
   if (lg < 0 || step < 0) { reject(ctx, cmd, 'unknown_law'); return null; }
   return { lg, step };
 }
-const groupOf = (id) => (typeof id === 'number' ? id : ['millmasters', 'squires', 'exchange', 'leagues', 'grange', 'reform_clubs'].indexOf(id));
+const groupOf = (id) => (typeof id === 'number' ? id : G.indexOf(id));
+
+function movementAct(ctx, cmd, kind) {
+  const n = nationOf(ctx, cmd); if (n < 0) return;
+  const code = setAction(ctx, n, movementById(ctx.world, cmd.args?.movement), kind);
+  if (code) reject(ctx, cmd, code);
+}
 
 export const COMMANDS = {
   /** debug_political_events { off } (debug, Politics screen; Raymond, 18 Dec 2026): off = no political events, defiant
@@ -49,6 +56,12 @@ export const COMMANDS = {
     if (code) return reject(ctx, cmd, code);
     addClaim(ctx, n, s);
   },
+
+  /** movement_bolster / movement_suppress { movement } and movement_cancel_action { movement }: Authority-paid action on a political
+   *  movement (movements.js setAction; refusals: not_found, busy, free_speech, authority). Player and AI use these same handlers. */
+  movement_bolster(ctx, cmd) { movementAct(ctx, cmd, 'bolster'); },
+  movement_suppress(ctx, cmd) { movementAct(ctx, cmd, 'suppress'); },
+  movement_cancel_action(ctx, cmd) { movementAct(ctx, cmd, 'cancel'); },
 
   /** startCampaign { lawGroup, step }: one step from the law in force (Housing: any step). */
   startCampaign(ctx, cmd) {

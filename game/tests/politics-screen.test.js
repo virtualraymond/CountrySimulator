@@ -17,7 +17,7 @@ test('tab strip marks the active tab', () => {
   const h = tabsHtml('government');
   assert.equal((h.match(/class="pol-tab on"/g) ?? []).length, 1);
   assert.ok(h.includes('data-pol-tab="government" aria-selected="true"'));
-  assert.deepEqual(POL_TABS.map(([k]) => k), ['overview', 'government', 'laws', 'board']);
+  assert.deepEqual(POL_TABS.map(([k]) => k), ['overview', 'government', 'laws', 'board', 'movements']);
 });
 
 test('one Politics button: Interest Groups opens the same screen and lights the Politics button', () => {

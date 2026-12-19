@@ -16,6 +16,7 @@
     "events",
     "archetypes",
     "difficulty",
-    "enact_events"
+    "enact_events",
+    "movements"
   ]
 }

@@ -194,9 +194,10 @@ test('fuel choices: only two techniques both marked fuel; any other step is a la
 // ---- the tech tree (TECH-REWORK s.4): techs unlock things, never add %
 const techRows = tables.techs.rows;
 test('every tech unlocks something concrete (a method, building, law step, budget instrument, map project or order); none carries a % or a cost modifier', () => {
-  const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order']);
+  const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order', 'movement']);
   for (const t of techRows) {
     if (t.tier === 'retired') continue;   // kept only so saves load (P-35, 18 Dec 2026)
+    if (t.id === 'S-PT1') continue;       // Empiricism: a prerequisite of Psychiatry; V3 unlocks only the Anti-Slavery movement, which cannot form here (no slavery)
     assert.ok(Array.isArray(t.grants) && t.grants.length >= 1, `${t.id} ${t.name} unlocks nothing`);
     for (const g of t.grants) assert.ok(kinds.has(g.kind) && g.id && g.name, `${t.id}: grant ${JSON.stringify(g)}`);
     assert.ok(!('modifiers' in t), `${t.id}: no cost modifiers`);

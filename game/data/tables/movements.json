@@ -1,0 +1,3220 @@
+{
+ "table": "movements",
+ "schemaVersion": 1,
+ "generatedFrom": "Victoria 3 common/political_movements/00_ideological_movements.txt, common/ideologies/03_ig_ideologies_movement.txt (hand-authored port; see core/politics/movements.js)",
+ "rows": [
+  {
+   "id": "royalist_absolutist",
+   "name": "Absolutist Movement",
+   "v3": "movement_royalist_absolutist",
+   "ideology": "ideology_absolutist_movement",
+   "characters": [
+    "royalist",
+    "authoritarian"
+   ],
+   "tech": null,
+   "create": {
+    "all": [
+     {
+      "governance": [
+       "monarchy"
+      ]
+     },
+     {
+      "law": [
+       "franchise.crown_council"
+      ]
+     },
+     {
+      "not": {
+       "movementExists": "royalist_constitutional"
+      }
+     }
+    ]
+   },
+   "disband": {
+    "law": [
+     "franchise.property_franchise",
+     "franchise.broad_franchise"
+    ]
+   },
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "economic_system": {
+     "traditional_order": 1,
+     "market_economy": -1,
+     "mixed_economy": 0,
+     "planned_economy": -1
+    },
+    "land_reform": {
+     "serfdom": 0,
+     "tenant_farmers": 0,
+     "commercialized_agriculture": 0,
+     "homesteading": -1
+    },
+    "franchise": {
+     "crown_council": 2,
+     "property_franchise": 0,
+     "broad_franchise": -2
+    }
+   },
+   "weight": [
+    {
+     "addLin": [
+      5,
+      -10
+     ]
+    },
+    {
+     "add": 5
+    },
+    {
+     "pop": {
+      "aristocrats": 50,
+      "farmers": 20,
+      "peasants": 20,
+      "clergymen": 20,
+      "officers": 25,
+      "soldiers": 10
+     }
+    },
+    {
+     "mulLit": {
+      "add": 0.2,
+      "max": 0.7
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "royalist_constitutional",
+   "name": "Royalist Movement",
+   "v3": "movement_royalist_constitutional",
+   "ideology": "ideology_royalist_movement",
+   "characters": [
+    "royalist",
+    "humanitarian_royalist"
+   ],
+   "tech": null,
+   "create": {
+    "all": [
+     {
+      "governance": [
+       "monarchy"
+      ]
+     },
+     {
+      "law": [
+       "franchise.property_franchise",
+       "franchise.broad_franchise"
+      ]
+     },
+     {
+      "not": {
+       "movementExists": "royalist_absolutist"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {},
+   "weight": [
+    {
+     "addLin": [
+      5,
+      -10
+     ]
+    },
+    {
+     "add": 5
+    },
+    {
+     "pop": {
+      "aristocrats": 50,
+      "farmers": 20,
+      "peasants": 20,
+      "clergymen": 20,
+      "officers": 25,
+      "soldiers": 10,
+      "shopkeepers": 15,
+      "clerks": 15
+     }
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "labor",
+   "name": "Labor Movement",
+   "v3": "movement_labor",
+   "ideology": "ideology_labor_movement",
+   "characters": [
+    "reformer",
+    "radical",
+    "state_socialist",
+    "utopian"
+   ],
+   "tech": "S-PT5",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT5"
+     },
+     {
+      "not": {
+       "law": [
+        "economic_system.traditional_order"
+       ]
+      }
+     },
+     {
+      "igNotMarginal": "leagues"
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 0.75,
+   "enactMult": 1,
+   "stances": {
+    "working_hours": {
+     "long_hours": -1,
+     "factory_acts": 0,
+     "wage_boards": 1
+    },
+    "combination": {
+     "unions_banned": -2,
+     "unions_tolerated": -1,
+     "unions_recognised": 1
+    },
+    "poor_relief": {
+     "none": -2,
+     "parish_relief": 0,
+     "wage_subsidies": 1,
+     "old_age_pension": 2
+    },
+    "education": {
+     "no_public_schools": 0,
+     "parish_schools": 0,
+     "board_schools": 0,
+     "compulsory_schooling": 1
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": -1,
+     "broad_franchise": 1
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "mul": 0.1
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "mul": 0.5
+        },
+        {
+         "if": {
+          "prof": [
+           "engineers"
+          ]
+         },
+         "then": [
+          {
+           "add": 3
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 6
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "laborers"
+            ]
+           },
+           "then": [
+            {
+             "add": 25
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "machinists"
+              ]
+             },
+             "then": [
+              {
+               "add": 35
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "clerks"
+                ]
+               },
+               "then": [
+                {
+                 "add": 10
+                }
+               ],
+               "else": [
+                {
+                 "add": 6
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "tech": "S-PT8"
+     },
+     "then": [
+      {
+       "if": {
+        "not": {
+         "law": [
+          "education.board_schools",
+          "education.compulsory_schooling"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 1.25
+        }
+       ]
+      },
+      {
+       "mul": 1.25
+      },
+      {
+       "if": {
+        "law": [
+         "working_hours.long_hours"
+        ]
+       },
+       "then": [
+        {
+         "mul": 1.25
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "sol": "below"
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 10
+       }
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "if": {
+      "movement": {
+       "types": [
+        "socialist",
+        "communist",
+        "anarchist"
+       ],
+       "minSupport": 0
+      }
+     },
+     "then": [
+      {
+       "mulRad": {
+        "add": 1,
+        "k": -1
+       }
+      }
+     ]
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "socialist",
+   "name": "Socialist Movement",
+   "v3": "movement_socialist",
+   "ideology": "ideology_socialist_movement",
+   "characters": [
+    "communist_leader",
+    "anarchist",
+    "state_socialist",
+    "vanguardist"
+   ],
+   "tech": "S-PT8",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT8"
+     },
+     {
+      "not": {
+       "modernization": "critical"
+      }
+     },
+     {
+      "igNotMarginal": "leagues"
+     }
+    ]
+   },
+   "disband": {
+    "not": {
+     "tech": "S-PT8"
+    }
+   },
+   "exclude": [
+    "capitalists",
+    "aristocrats"
+   ],
+   "activeLawMult": 0.75,
+   "enactMult": 1,
+   "stances": {
+    "economic_system": {
+     "traditional_order": -2,
+     "market_economy": -1,
+     "mixed_economy": 0,
+     "planned_economy": 1
+    },
+    "working_hours": {
+     "long_hours": -1,
+     "factory_acts": 0,
+     "wage_boards": 1
+    },
+    "combination": {
+     "unions_banned": -2,
+     "unions_tolerated": -1,
+     "unions_recognised": 1
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": -1,
+     "broad_franchise": 1
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "middle"
+     },
+     "then": [
+      {
+       "mul": 0.1
+      },
+      {
+       "if": {
+        "prof": [
+         "academics"
+        ]
+       },
+       "then": [
+        {
+         "add": 3
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "lower"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "laborers"
+          ]
+         },
+         "then": [
+          {
+           "add": 18
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "machinists"
+            ]
+           },
+           "then": [
+            {
+             "add": 24
+            }
+           ],
+           "else": [
+            {
+             "add": 6
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "all": [
+       {
+        "sol": "below"
+       },
+       {
+        "strata": "lower"
+       }
+      ]
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 10
+       }
+      },
+      {
+       "if": {
+        "not": {
+         "law": [
+          "franchise.broad_franchise"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 2
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "all": [
+         {
+          "sol": "above"
+         },
+         {
+          "strata": "lower"
+         }
+        ]
+       },
+       "then": [
+        {
+         "solGapAbove": {}
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 0.5
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "anarchist",
+   "name": "Anarchist Movement",
+   "v3": "movement_anarchist",
+   "ideology": "ideology_anarchist_movement",
+   "characters": [
+    "anarchist"
+   ],
+   "tech": "S-PT9",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT9"
+     },
+     {
+      "not": {
+       "modernization": "critical"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [
+    "capitalists",
+    "aristocrats"
+   ],
+   "activeLawMult": 0.75,
+   "enactMult": 1,
+   "stances": {
+    "economic_system": {
+     "traditional_order": -2,
+     "market_economy": -2,
+     "mixed_economy": -2,
+     "planned_economy": -1
+    },
+    "combination": {
+     "unions_banned": -1,
+     "unions_tolerated": 0,
+     "unions_recognised": 0
+    },
+    "press": {
+     "outlawed_dissent": -2,
+     "press_bureau": -1,
+     "right_of_assembly": 1,
+     "free_press": 2
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": -1,
+     "broad_franchise": 0
+    }
+   },
+   "weight": [
+    {
+     "if": {
+      "strata": "middle"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "academics"
+        ]
+       },
+       "then": [
+        {
+         "add": 3
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "all": [
+           {
+            "prof": [
+             "shopkeepers"
+            ]
+           },
+           {
+            "sol": "below"
+           }
+          ]
+         },
+         "then": [
+          {
+           "add": 3
+          }
+         ],
+         "else": [
+          {
+           "mul": 0.1
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "lower"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "laborers"
+          ]
+         },
+         "then": [
+          {
+           "add": 12
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "machinists"
+            ]
+           },
+           "then": [
+            {
+             "add": 8
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "all": [
+               {
+                "prof": [
+                 "peasants"
+                ]
+               },
+               {
+                "law": [
+                 "land_reform.tenant_farmers"
+                ]
+               }
+              ]
+             },
+             "then": [
+              {
+               "add": 10
+              }
+             ],
+             "else": [
+              {
+               "add": 6
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "if": {
+          "rural": true
+         },
+         "then": [
+          {
+           "mul": 1.25
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "all": [
+       {
+        "sol": "below"
+       },
+       {
+        "strata": "lower"
+       }
+      ]
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 15
+       }
+      },
+      {
+       "if": {
+        "not": {
+         "law": [
+          "land_reform.homesteading"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 1.5
+        }
+       ]
+      },
+      {
+       "if": {
+        "not": {
+         "law": [
+          "franchise.broad_franchise"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 1.5
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "all": [
+         {
+          "sol": "above"
+         },
+         {
+          "strata": "lower"
+         }
+        ]
+       },
+       "then": [
+        {
+         "solGapAbove": {}
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 1
+     }
+    },
+    {
+     "mulLoy": {
+      "add": 1,
+      "k": -1
+     }
+    }
+   ],
+   "extras": [
+    {
+     "kind": "self_support",
+     "max": 0.5,
+     "label": "Anarchist movement revolutionarism"
+    }
+   ]
+  },
+  {
+   "id": "communist",
+   "name": "Communist Movement",
+   "v3": "movement_communist",
+   "ideology": "ideology_communist_movement",
+   "characters": [
+    "communist_leader",
+    "vanguardist"
+   ],
+   "tech": "S-PT8",
+   "create": {
+    "never": "needs global_var reform_or_revolution_conclusion = reform (the Reform or Revolution journal entry): never set in this game"
+   },
+   "disband": {
+    "never": "same flag"
+   },
+   "exclude": [
+    "capitalists",
+    "aristocrats"
+   ],
+   "activeLawMult": 0.75,
+   "enactMult": 1,
+   "stances": {
+    "economic_system": {
+     "traditional_order": -2,
+     "market_economy": -1,
+     "mixed_economy": 0,
+     "planned_economy": 1
+    },
+    "combination": {
+     "unions_banned": -2,
+     "unions_tolerated": -1,
+     "unions_recognised": 0
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": -2,
+     "broad_franchise": -1
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "middle"
+     },
+     "then": [
+      {
+       "mul": 0.1
+      },
+      {
+       "if": {
+        "prof": [
+         "academics"
+        ]
+       },
+       "then": [
+        {
+         "add": 3
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "lower"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "laborers"
+          ]
+         },
+         "then": [
+          {
+           "add": 18
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "machinists"
+            ]
+           },
+           "then": [
+            {
+             "add": 25
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "clerks"
+              ]
+             },
+             "then": [
+              {
+               "add": 6
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "peasants"
+                ]
+               },
+               "then": [
+                {
+                 "add": 3
+                }
+               ],
+               "else": [
+                {
+                 "add": 6
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "all": [
+       {
+        "sol": "below"
+       },
+       {
+        "strata": "lower"
+       }
+      ]
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 15
+       }
+      },
+      {
+       "if": {
+        "not": {
+         "law": [
+          "franchise.broad_franchise"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 1.5
+        }
+       ]
+      },
+      {
+       "if": {
+        "not": {
+         "law": [
+          "working_hours.wage_boards"
+         ]
+        }
+       },
+       "then": [
+        {
+         "mul": 1.25
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "all": [
+         {
+          "sol": "above"
+         },
+         {
+          "strata": "lower"
+         }
+        ]
+       },
+       "then": [
+        {
+         "solGapAbove": {}
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 1
+     }
+    },
+    {
+     "mulLoy": {
+      "add": 1,
+      "k": -1
+     }
+    }
+   ],
+   "extras": [
+    {
+     "kind": "self_support",
+     "max": 0.5,
+     "label": "Communist movement revolutionarism"
+    }
+   ]
+  },
+  {
+   "id": "fascist",
+   "name": "Fascist Movement",
+   "v3": "movement_fascist",
+   "ideology": "ideology_fascist_movement",
+   "characters": [
+    "fascist",
+    "integralist",
+    "corporatist_leader"
+   ],
+   "tech": "S-PT12",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT12"
+     },
+     {
+      "not": {
+       "modernization": "focus"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "press": {
+     "outlawed_dissent": 2,
+     "press_bureau": 0,
+     "right_of_assembly": -1,
+     "free_press": -2
+    },
+    "franchise": {
+     "crown_council": 1,
+     "property_franchise": -2,
+     "broad_franchise": -2
+    }
+   },
+   "weight": [
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "capitalists"
+        ]
+       },
+       "then": [
+        {
+         "add": 12
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "prof": [
+           "aristocrats"
+          ]
+         },
+         "then": [
+          {
+           "add": 5
+          }
+         ],
+         "else": [
+          {
+           "add": 5
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "mulMovRad": {
+        "types": [
+         "socialist",
+         "anarchist",
+         "communist",
+         "labor",
+         "nihilist"
+        ],
+        "minSupport": 0.05,
+        "base": 1.5
+       }
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "shopkeepers"
+          ]
+         },
+         "then": [
+          {
+           "add": 15
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "bureaucrats"
+            ]
+           },
+           "then": [
+            {
+             "add": 8
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "officers"
+              ]
+             },
+             "then": [
+              {
+               "add": 8
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "farmers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 5
+                }
+               ],
+               "else": [
+                {
+                 "add": 4
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "mulMovRad": {
+          "types": [
+           "socialist",
+           "anarchist",
+           "communist",
+           "labor",
+           "nihilist"
+          ],
+          "minSupport": 0.05,
+          "base": 1
+         }
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 5
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "soldiers"
+              ]
+             },
+             "then": [
+              {
+               "add": 3
+              }
+             ],
+             "else": [
+              {
+               "add": 2
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "all": [
+       {
+        "sol": "below"
+       },
+       {
+        "any": [
+         {
+          "strata": "middle"
+         },
+         {
+          "strata": "upper"
+         }
+        ]
+       }
+      ]
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 10
+       }
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "all": [
+         {
+          "sol": "above"
+         },
+         {
+          "any": [
+           {
+            "strata": "middle"
+           },
+           {
+            "strata": "upper"
+           }
+          ]
+         }
+        ]
+       },
+       "then": [
+        {
+         "solGapAbove": {
+          "min": -5
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulUnemployed": 1.5
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mul": 1.1
+    },
+    {
+     "if": {
+      "any": [
+       {
+        "strata": "upper"
+       },
+       {
+        "strata": "middle"
+       },
+       {
+        "prof": [
+         "clerks"
+        ]
+       }
+      ]
+     },
+     "then": [
+      {
+       "mulRad": {
+        "add": 1,
+        "k": 2
+       }
+      }
+     ],
+     "else": [
+      {
+       "mulRad": {
+        "add": 1,
+        "k": 0.5
+       }
+      }
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "kind": "self_support",
+     "max": 0.5,
+     "label": "Fascist will to power"
+    }
+   ]
+  },
+  {
+   "id": "corporatist",
+   "name": "Corporatist Movement",
+   "v3": "movement_corporatist",
+   "ideology": "ideology_corporatist_movement",
+   "characters": [
+    "corporatist_leader"
+   ],
+   "tech": "S-PT10",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT10"
+     },
+     {
+      "not": {
+       "modernization": "focus"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "working_hours": {
+     "long_hours": 0,
+     "factory_acts": 1,
+     "wage_boards": 0
+    },
+    "combination": {
+     "unions_banned": 0,
+     "unions_tolerated": 1,
+     "unions_recognised": -1
+    },
+    "poor_relief": {
+     "none": -1,
+     "parish_relief": 0,
+     "wage_subsidies": 1,
+     "old_age_pension": 0
+    },
+    "education": {
+     "no_public_schools": 0,
+     "parish_schools": 1,
+     "board_schools": 1,
+     "compulsory_schooling": 0
+    }
+   },
+   "weight": [
+    {
+     "add": 1
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "aristocrats"
+        ]
+       },
+       "then": [
+        {
+         "add": 18
+        }
+       ],
+       "else": [
+        {
+         "add": 6
+        }
+       ]
+      },
+      {
+       "if": {
+        "movement": {
+         "types": [
+          "socialist",
+          "anarchist",
+          "communist"
+         ],
+         "minSupport": 0.1
+        }
+       },
+       "then": [
+        {
+         "mul": 1.5
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "clergymen"
+          ]
+         },
+         "then": [
+          {
+           "add": 25
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "farmers"
+            ]
+           },
+           "then": [
+            {
+             "add": 15
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "officers"
+              ]
+             },
+             "then": [
+              {
+               "add": 12
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "shopkeepers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 10
+                }
+               ],
+               "else": [
+                {
+                 "add": 9
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "if": {
+          "movement": {
+           "types": [
+            "socialist",
+            "anarchist",
+            "communist"
+           ],
+           "minSupport": 0.1
+          }
+         },
+         "then": [
+          {
+           "mul": 1.25
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "soldiers"
+            ]
+           },
+           "then": [
+            {
+             "add": 6
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "peasants"
+              ]
+             },
+             "then": [
+              {
+               "add": 15
+              }
+             ],
+             "else": [
+              {
+               "add": 3
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "all": [
+       {
+        "sol": "below"
+       },
+       {
+        "strata": "middle"
+       }
+      ]
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 10
+       }
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "all": [
+         {
+          "sol": "above"
+         },
+         {
+          "strata": "middle"
+         }
+        ]
+       },
+       "then": [
+        {
+         "solGapAbove": {
+          "min": -5
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulUnemployed": 1.5
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mul": 1.2
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "liberal",
+   "name": "Liberal Movement",
+   "v3": "movement_liberal",
+   "ideology": "ideology_liberal_movement",
+   "characters": [
+    "market_liberal",
+    "liberal_leader",
+    "republican_leader",
+    "radical",
+    "humanitarian"
+   ],
+   "tech": "S-PT3",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT3"
+     },
+     {
+      "not": {
+       "modernization": "focus"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "land_reform": {
+     "serfdom": -1,
+     "tenant_farmers": 0,
+     "commercialized_agriculture": 1,
+     "homesteading": 0
+    },
+    "press": {
+     "outlawed_dissent": -2,
+     "press_bureau": -1,
+     "right_of_assembly": 0,
+     "free_press": 1
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": 1,
+     "broad_franchise": 2
+    }
+   },
+   "weight": [
+    {
+     "add": 3
+    },
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "capitalists"
+        ]
+       },
+       "then": [
+        {
+         "add": 50
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "prof": [
+           "aristocrats"
+          ]
+         },
+         "then": [
+          {
+           "add": 6
+          }
+         ],
+         "else": [
+          {
+           "add": 9
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "shopkeepers"
+          ]
+         },
+         "then": [
+          {
+           "add": 20
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 35
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "bureaucrats"
+              ]
+             },
+             "then": [
+              {
+               "add": 15
+              }
+             ],
+             "else": [
+              {
+               "add": 13
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 9
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "peasants"
+              ]
+             },
+             "then": [
+              {
+               "add": 0
+              }
+             ],
+             "else": [
+              {
+               "add": 3
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "radical",
+   "name": "Radical Movement",
+   "v3": "movement_radical",
+   "ideology": "ideology_radical_movement",
+   "characters": [
+    "radical",
+    "nihilist"
+   ],
+   "tech": "S-PT4",
+   "create": {
+    "all": [
+     {
+      "governance": [
+       "monarchy"
+      ]
+     },
+     {
+      "tech": "S-PT4"
+     },
+     {
+      "not": {
+       "modernization": "focus"
+      }
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [
+    "aristocrats"
+   ],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "combination": {
+     "unions_banned": -1,
+     "unions_tolerated": 0,
+     "unions_recognised": 0
+    },
+    "education": {
+     "no_public_schools": 0,
+     "parish_schools": -1,
+     "board_schools": 1,
+     "compulsory_schooling": 0
+    },
+    "press": {
+     "outlawed_dissent": -2,
+     "press_bureau": -1,
+     "right_of_assembly": 1,
+     "free_press": 2
+    },
+    "franchise": {
+     "crown_council": -2,
+     "property_franchise": 0,
+     "broad_franchise": 2
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "capitalists"
+        ]
+       },
+       "then": [
+        {
+         "add": 6
+        }
+       ],
+       "else": [
+        {
+         "add": 3
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "shopkeepers"
+          ]
+         },
+         "then": [
+          {
+           "add": 25
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 80
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "bureaucrats"
+              ]
+             },
+             "then": [
+              {
+               "add": 12
+              }
+             ],
+             "else": [
+              {
+               "add": 6
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 18
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "machinists"
+              ]
+             },
+             "then": [
+              {
+               "add": 21
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "laborers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 15
+                }
+               ],
+               "else": [
+                {
+                 "if": {
+                  "prof": [
+                   "peasants"
+                  ]
+                 },
+                 "then": [
+                  {
+                   "add": 2
+                  }
+                 ],
+                 "else": [
+                  {
+                   "add": 9
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "if": {
+      "not": {
+       "law": [
+        "franchise.property_franchise",
+        "franchise.broad_franchise"
+       ]
+      }
+     },
+     "then": [
+      {
+       "mul": 1.25
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "law": [
+         "franchise.broad_franchise"
+        ]
+       },
+       "then": [
+        {
+         "mul": 0.75
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 1
+     }
+    }
+   ],
+   "extras": [
+    {
+     "kind": "no_universal_suffrage",
+     "value": 0.15,
+     "label": "No Universal Suffrage"
+    }
+   ]
+  },
+  {
+   "id": "nihilist",
+   "name": "Nihilist Movement",
+   "v3": "movement_nihilist",
+   "ideology": "ideology_nihilist_movement",
+   "characters": [
+    "nihilist"
+   ],
+   "tech": "S-PT6",
+   "create": {
+    "all": [
+     {
+      "tech": "S-PT6"
+     },
+     {
+      "not": {
+       "all": [
+        {
+         "tech": "S-PT9"
+        },
+        {
+         "tech": "S-PT8"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "disband": {
+    "all": [
+     {
+      "tech": "S-PT9"
+     },
+     {
+      "tech": "S-PT8"
+     }
+    ]
+   },
+   "exclude": [
+    "peasants",
+    "aristocrats",
+    "clergymen"
+   ],
+   "activeLawMult": 1,
+   "enactMult": 2,
+   "stances": {},
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "mul": 0.05
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "academics"
+          ]
+         },
+         "then": [
+          {
+           "add": 30
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "bureaucrats"
+            ]
+           },
+           "then": [
+            {
+             "add": 6
+            }
+           ],
+           "else": [
+            {
+             "add": 3
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 10
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "machinists"
+              ]
+             },
+             "then": [
+              {
+               "add": 6
+              }
+             ],
+             "else": [
+              {
+               "add": 3
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 1
+     }
+    }
+   ],
+   "extras": [
+    {
+     "kind": "self_support",
+     "max": 0.5,
+     "label": "Nihilist movement support"
+    }
+   ]
+  },
+  {
+   "id": "positivist",
+   "name": "Positivist Movement",
+   "v3": "movement_positivist",
+   "ideology": "ideology_positivist_movement",
+   "characters": [
+    "positivist"
+   ],
+   "tech": "S-PT7",
+   "create": {
+    "never": "needs global variable positivism_invented (set by the Positivism journal entry): never set in this game"
+   },
+   "disband": null,
+   "exclude": [
+    "clergymen",
+    "peasants"
+   ],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "franchise": {
+     "crown_council": 0,
+     "property_franchise": 1,
+     "broad_franchise": -2
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "capitalists"
+        ]
+       },
+       "then": [
+        {
+         "add": 6
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "prof": [
+           "aristocrats"
+          ]
+         },
+         "then": [
+          {
+           "add": 3
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "officers"
+          ]
+         },
+         "then": [
+          {
+           "add": 25
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 15
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "bureaucrats"
+              ]
+             },
+             "then": [
+              {
+               "add": 10
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "engineers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 12
+                }
+               ],
+               "else": [
+                {
+                 "add": 3
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 6
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "soldiers"
+              ]
+             },
+             "then": [
+              {
+               "add": 15
+              }
+             ],
+             "else": [
+              {
+               "add": 3
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "land_reform",
+   "name": "Peasant Movement",
+   "v3": "movement_land_reform",
+   "ideology": "ideology_land_reformer_movement",
+   "characters": [
+    "land_reformer",
+    "luddite"
+   ],
+   "tech": "P-63",
+   "create": {
+    "all": [
+     {
+      "tech": "P-63"
+     },
+     {
+      "not": {
+       "law": [
+        "land_reform.homesteading"
+       ]
+      }
+     },
+     {
+      "peasantShare": 0.25
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [
+    "aristocrats"
+   ],
+   "activeLawMult": 1.5,
+   "enactMult": 1.5,
+   "stances": {
+    "land_reform": {
+     "serfdom": -2,
+     "tenant_farmers": -1,
+     "commercialized_agriculture": 0,
+     "homesteading": 2
+    }
+   },
+   "weight": [
+    {
+     "if": {
+      "strata": "middle"
+     },
+     "then": [
+      {
+       "mul": 0.5
+      },
+      {
+       "if": {
+        "prof": [
+         "farmers"
+        ]
+       },
+       "then": [
+        {
+         "add": 6
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "lower"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "laborers"
+          ]
+         },
+         "then": [
+          {
+           "add": 6
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "peasants"
+            ]
+           },
+           "then": [
+            {
+             "add": 25
+            }
+           ],
+           "else": [
+            {
+             "add": 6
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "if": {
+          "all": [
+           {
+            "not": {
+             "prof": [
+              "peasants"
+             ]
+            }
+           },
+           {
+            "rural": true
+           }
+          ]
+         },
+         "then": [
+          {
+           "mul": 1.25
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "addLin": [
+      5,
+      -10
+     ]
+    },
+    {
+     "if": {
+      "sol": "below"
+     },
+     "then": [
+      {
+       "solGap": {
+        "max": 10
+       }
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "sol": "above"
+       },
+       "then": [
+        {
+         "solGapAbove": {
+          "min": -5
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.25,
+      "max": 1.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 0.25
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "feminist",
+   "name": "Feminist Movement",
+   "v3": "movement_feminist",
+   "ideology": "ideology_feminist_movement",
+   "characters": [
+    "feminist",
+    "humanitarian"
+   ],
+   "tech": "S-PT11",
+   "create": {
+    "tech": "S-PT11"
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1.5,
+   "stances": {},
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "add": 6
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "shopkeepers"
+          ]
+         },
+         "then": [
+          {
+           "add": 9
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 25
+            }
+           ],
+           "else": [
+            {
+             "add": 6
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 3
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "machinists"
+              ]
+             },
+             "then": [
+              {
+               "add": 6
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "peasants"
+                ]
+               },
+               "then": [
+                {
+                 "add": -3
+                }
+               ],
+               "else": [
+                {
+                 "add": 6
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulRad": {
+      "add": 1,
+      "k": 0.25
+     }
+    }
+   ],
+   "extras": []
+  },
+  {
+   "id": "reactionary",
+   "name": "Reactionary Movement",
+   "v3": "movement_reactionary",
+   "ideology": "ideology_reactionary_movement",
+   "characters": [
+    "traditionalist",
+    "protectionist",
+    "authoritarian",
+    "luddite"
+   ],
+   "tech": null,
+   "create": {
+    "all": [
+     {
+      "not": {
+       "modernization": "focus"
+      }
+     },
+     {
+      "law": [
+       "franchise.property_franchise",
+       "franchise.broad_franchise"
+      ]
+     }
+    ]
+   },
+   "disband": null,
+   "exclude": [],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "immigration": {
+     "closed": 1,
+     "passports_and_quotas": 2,
+     "open_door": -1
+    }
+   },
+   "weight": [
+    {
+     "add": 1
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "aristocrats"
+        ]
+       },
+       "then": [
+        {
+         "add": 15
+        }
+       ],
+       "else": [
+        {
+         "add": 6
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "clergymen"
+          ]
+         },
+         "then": [
+          {
+           "add": 15
+          }
+         ]
+        },
+        {
+         "if": {
+          "prof": [
+           "shopkeepers"
+          ]
+         },
+         "then": [
+          {
+           "add": 12
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "farmers"
+            ]
+           },
+           "then": [
+            {
+             "add": 20
+            }
+           ],
+           "else": [
+            {
+             "add": 9
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 10
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "laborers"
+              ]
+             },
+             "then": [
+              {
+               "add": -3
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "soldiers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 10
+                }
+               ],
+               "else": [
+                {
+                 "if": {
+                  "prof": [
+                   "peasants"
+                  ]
+                 },
+                 "then": [
+                  {
+                   "add": 12
+                  }
+                 ],
+                 "else": [
+                  {
+                   "add": 3
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mul": 1.2
+    },
+    {
+     "if": {
+      "movement": {
+       "types": [
+        "fascist"
+       ],
+       "minSupport": 0
+      }
+     },
+     "then": [
+      {
+       "mulRad": {
+        "add": 1,
+        "k": -1
+       }
+      }
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "kind": "turmoil",
+     "k": 0.5,
+     "label": "National turmoil"
+    }
+   ]
+  },
+  {
+   "id": "modernizer",
+   "name": "Modernization Movement",
+   "v3": "movement_modernizer",
+   "ideology": "ideology_modernizer_movement_1",
+   "characters": [
+    "modernizer_leader",
+    "reformer",
+    "protectionist",
+    "market_liberal",
+    "abolitionist",
+    "state_socialist"
+   ],
+   "tech": "S-ED4",
+   "create": {
+    "all": [
+     {
+      "tech": "S-ED4"
+     },
+     {
+      "igNotMarginal": "reform_clubs"
+     },
+     {
+      "modernization": "critical"
+     }
+    ]
+   },
+   "disband": {
+    "not": {
+     "modernization": "any"
+    }
+   },
+   "exclude": [
+    "clergymen",
+    "peasants"
+   ],
+   "activeLawMult": 1,
+   "enactMult": 1,
+   "stances": {
+    "economic_system": {
+     "traditional_order": -2,
+     "market_economy": 0,
+     "mixed_economy": 1,
+     "planned_economy": 0
+    },
+    "tariff": {
+     "free_trade_0": 0,
+     "moderate_10": -1,
+     "protectionist_25": 1
+    },
+    "combination": {
+     "unions_banned": 0,
+     "unions_tolerated": 0,
+     "unions_recognised": -1
+    },
+    "land_reform": {
+     "serfdom": -1,
+     "tenant_farmers": 0,
+     "commercialized_agriculture": 1,
+     "homesteading": 0
+    }
+   },
+   "weight": [
+    {
+     "addUrban": 10
+    },
+    {
+     "if": {
+      "strata": "upper"
+     },
+     "then": [
+      {
+       "if": {
+        "prof": [
+         "capitalists"
+        ]
+       },
+       "then": [
+        {
+         "add": 15
+        }
+       ]
+      },
+      {
+       "if": {
+        "prof": [
+         "aristocrats"
+        ]
+       },
+       "then": [
+        {
+         "add": 10
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "if": {
+        "strata": "middle"
+       },
+       "then": [
+        {
+         "if": {
+          "prof": [
+           "officers"
+          ]
+         },
+         "then": [
+          {
+           "add": 15
+          }
+         ],
+         "else": [
+          {
+           "if": {
+            "prof": [
+             "academics"
+            ]
+           },
+           "then": [
+            {
+             "add": 25
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "bureaucrats"
+              ]
+             },
+             "then": [
+              {
+               "add": 15
+              }
+             ],
+             "else": [
+              {
+               "if": {
+                "prof": [
+                 "engineers"
+                ]
+               },
+               "then": [
+                {
+                 "add": 25
+                }
+               ],
+               "else": [
+                {
+                 "add": 10
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "else": [
+        {
+         "if": {
+          "strata": "lower"
+         },
+         "then": [
+          {
+           "if": {
+            "prof": [
+             "clerks"
+            ]
+           },
+           "then": [
+            {
+             "add": 9
+            }
+           ],
+           "else": [
+            {
+             "if": {
+              "prof": [
+               "soldiers"
+              ]
+             },
+             "then": [
+              {
+               "add": 6
+              }
+             ],
+             "else": [
+              {
+               "add": 3
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "mul": 1.1
+    },
+    {
+     "mulLit": {
+      "add": 0.1
+     }
+    },
+    {
+     "mulYears": 0.01
+    }
+   ],
+   "extras": []
+  }
+ ]
+}

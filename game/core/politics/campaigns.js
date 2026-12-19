@@ -11,6 +11,7 @@ import { G, NG, NLG, L, LG_IDS, CAMPAIGN, TAX_STANCE, CLOUT, clamp } from './con
 import { lawInfo, lawRow, enact, lawOpen, windowOpen, reservesOk, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { drawEnactEvent } from './enactevents.js';
+import { movementOdds } from './movements.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 
@@ -61,6 +62,9 @@ export function odds(world, tables, n, lg, target, camp = null) {
       stallG[g] = c * stallM[g] * (conc[g] ? CAMPAIGN.CONCEDE : 1); stall += stallG[g];
     }
   }
+  const mv = movementOdds(world, tables, n, lg, target);          // movements with Activism >= 0.25 add their Support to pass or stall (V3 LAW_ENACTMENT_MOVEMENT_SUPPORT_*_EFFECT)
+  for (const l of mv.pass) sup += l.value;
+  for (const l of mv.stall) stall += l.value;
   S = clamp(S, -1, 1);
   const half = typeof lg === 'string' || (typeof lg === 'number' && windowOpen(P, n, lg, world.week));
   const lead = P.lead[n];
@@ -76,7 +80,7 @@ export function odds(world, tables, n, lg, target, camp = null) {
   const debate = Math.max(0, 1 - pass - adv - stall);
   const { win, checks } = outlook(pass, adv, stall, camp?.phase ?? 0, camp?.setbacks ?? 0);
   return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st, supG, stallG, stallM, conc, pat, sup, f,
-    mods: camp?.mods ?? [], mSucc, mSpeed };
+    mods: camp?.mods ?? [], mSucc, mSpeed, movP: mv.pass, movS: mv.stall };
 }
 
 /** outlook(pass, adv, stall, phase, setbacks) -> { win, checks }: chance to pass and expected checkpoints left (debate loops). */

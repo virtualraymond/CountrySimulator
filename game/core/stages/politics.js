@@ -14,6 +14,7 @@ import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js
 import { breadFlags, updateUnrest, composeOut, ensureTurmoil, addUnrest } from '../politics/unrest.js';
 import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
+import { runMovements } from '../politics/movements.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods } from '../research/automethods.js';
@@ -211,6 +212,8 @@ export function runPolitics(ctx) {
   }
   // 7. temperament
   for (let n = 0; n < nN; n++) temperament(ctx, n);
+  // 7b. political movements (support, activism, radicalising supporters): before unrest, which reads the radical shares
+  runMovements(ctx, pin);
   // 8. unrest (law multipliers and stateTaxMult first)
   applyFx(world, P);
   P.stateTaxMult.fill(1);

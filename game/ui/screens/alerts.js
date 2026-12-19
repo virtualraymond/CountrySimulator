@@ -98,6 +98,7 @@ const A = {
   'forced-budget': ['red', 'treasury', (a, N) => `${N.nation(a.nation)} is on a forced budget`, () => [L.budget, L.debt]],
   'law-enacted': ['blue', 'laws', (a, N) => `${N.nation(a.nation)} enacted ${a.law ? words(a.law) : `the ${words(a.tax)} tax`}`, () => [L.laws]],
   'campaign-stalled': ['amber', 'timer', (a, N) => `${N.nation(a.nation)}'s law enactment has stalled`, () => [L.laws, L.interests]],
+  'movement-formed': ['blue', 'interests', (a, N) => `A ${words(a.movement)} movement formed in ${N.nation(a.nation)}`, () => [L.interests, L.laws]],
   'campaign-failed': ['amber', 'cross', (a, N) => `${N.nation(a.nation)}'s law enactment failed`, () => [L.laws, L.interests]],
   'reserves-short': ['amber', 'gold', (a, N) => `${N.nation(a.nation)} lacks the reserves the law needs`, () => [L.currency, L.laws]],
   agreement: ['blue', 'diplomacy', (a, N) => `${N.nation(a.nation)} and ${N.nation(a.with)} signed ${a.agreement ? `a ${words(a.agreement)} agreement` : 'an agreement'}`, () => [L.diplomacy]],

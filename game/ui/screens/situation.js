@@ -28,7 +28,7 @@ export const TITLES = Object.freeze({
   agreement: 'New {Agreements}', 'agreement-strained': 'Strained {Agreements}', 'embassy-ended': 'Ended {Embassy}', 'tariff-war': '{Tariff War}', 'secession-vote': '{Secession} Vote',
   'general-strike': '{General Strike}', strike: '{Strikes}', 'bread-riot': '{Bread Riots}', defiant: 'Defiant {Interest Groups}',
   'group-angry': 'Angry {Interest Groups}', temperament: 'New {Interest Group} Leaders', 'regime-fall': 'Fallen {Government}',
-  'revolution-brewing': 'Brewing {Revolution}', revolution: '{Revolution}', 'regime-danger': '{Regime} in Danger',
+  'movement-formed': 'New {Political Movement}', 'revolution-brewing': 'Brewing {Revolution}', revolution: '{Revolution}', 'regime-danger': '{Regime} in Danger',
   'methods-law': 'Forbidden {Production Methods}', 'methods-auto': 'Changed {Production Methods}', 'research-idle': 'Unused {Innovation}',
   'fork-open': 'Open {Paths}', 'creditors-restless': 'Restless {Creditors}', receivership: '{Receivership}', collapse: '{Collapse}',
   'game-over': 'Game Over', 'event-card': 'Pending {Events}', 'shortage-forecast': 'Coming {Shortages}', 'debt-nearing': 'Rising {Debt}',

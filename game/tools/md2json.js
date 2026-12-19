@@ -28,8 +28,8 @@ export const DEFAULTS = {
   mapOut: path.join(GAME, 'data/aurelith'),
 };
 const SCHEMA_VERSION = 1;
-// Hand-authored content tables: listed in the manifest, never written here (enact_events: core/politics/enactevents.js).
-const HAND_TABLES = ['enact_events'];
+// Hand-authored content tables: listed in the manifest, never written here (enact_events: core/politics/enactevents.js; movements: core/politics/movements.js).
+const HAND_TABLES = ['enact_events', 'movements'];
 
 // ---------------------------------------------------------------- Markdown reading
 
