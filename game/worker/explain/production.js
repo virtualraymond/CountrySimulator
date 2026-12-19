@@ -14,7 +14,7 @@ function bprofit(env, args, id) {
     line('revenue', 'Sales', 'coin', a.revenue ?? 0),
     line('wages', 'Wages', 'worker', -(a.wages ?? 0)),
     line('inputs', 'Inputs', 'crate', -(a.inputs ?? 0)),
-  ], { key: 'other', label: 'Other (interest, taxes, covers)', icon: 'coin' });
+  ], { key: 'other', label: 'Subsidy and licence fee', icon: 'coin' });
   const r = recipeOf(sim.tables, bd), s = bd.state;
   const links = r.inputs.filter((x) => x.item.kind === 'good').map((x) => `price:${sim.tables.states.rows[s].id}:${itemId(sim.tables, x.item)}`);
   return { id, title: `Profit: ${bname(sim.tables, bd)}`, icon: `b-${bd.type}`, unit: 'money', value: a.profit, sum: true, lines, links,

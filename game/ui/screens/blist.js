@@ -58,7 +58,7 @@ export function tilesHtml(t) {
     + bit(`<b>${num(t.levels)}</b> levels`, 'Levels built in your nation')
     + bit(`<b>${num(t.building)}</b> ${icon('crane', { size: 12, label: 'under construction' })} building`, 'Levels under construction, private and government')
     + bit(`<b>${esc(kHeads(t.staff / 1000))}</b> ${icon('worker', { size: 12, label: 'workers' })} staff`, 'Workers employed in your buildings')
-    + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages')
+    + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages, plus subsidies received and minus licence fees')
     + (t.unfunded > 0 ? bit(`<b class="bl-warn">${icon('warning', { size: 12, label: 'warning' })} ${num(t.unfunded)} unfunded</b>`, 'Construction projects stalled for want of money') : '')
     + `</div>`;
 }

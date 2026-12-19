@@ -163,13 +163,15 @@ export function processHtml(store, tables, site, proc, sv = null) {
     return `<div class="bp-gl"><span class="bp-gi"${go}>${icon(`g-${x.good}`, { size: 40, label: x.name })}</span><b class="bp-q"${go}>${esc(num1(x.qty))}</b><span class="n"${go}>${esc(money(x.value))}</span>${mark}</div>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
-  const bal = proc.profit;
+  const bal = proc.balance ?? proc.profit;
   const row = (label, v, tip, cls = '') => `<div class="bp-row${cls}" title="${esc(tip)}"><span>${esc(label)}</span><b>${v}</b></div>`;
-  const sum = `${money(proc.revenue)} − ${money(proc.inputCost)} − ${money(proc.wages)}`;
-  return `<section class="bp-sec bp-proc">${band(`<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages)">Weekly <em>Balance</em>: <b class="${toneOf(bal)}">${esc(sgn(bal))}</b></span>`)}`
+  const fees = proc.fees ?? 0;
+  const sum = `${money(proc.revenue)} − ${money(proc.inputCost)} − ${money(proc.wages)}${fees ? ` ${fees > 0 ? '+' : '−'} ${money(Math.abs(fees))}` : ''}`;
+  return `<section class="bp-sec bp-proc">${band(`<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages${fees > 0 ? ' + subsidy' : fees < 0 ? ' − licence fee' : ''})">Weekly <em>Balance</em>: <b class="${toneOf(bal)}">${esc(sgn(bal))}</b></span>`)}`
     + `<div class="bp-io"><div class="bp-col">`
     + (proc.inputs.length ? proc.inputs.map(line).join('') : `<p class="na">No inputs: labour and land.</p>`)
     + row('Wages', esc(money(proc.wages)), `Wages a week${ok(heads) ? ` for ${kHeads(heads / 1000)} workers` : ''}${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}`)
+    + (fees ? row(fees > 0 ? 'Subsidy' : 'Licence fee', esc(sgn(fees)), fees > 0 ? 'Paid by the treasury to cover the loss of the week (or a guaranteed return)' : 'Licence fee paid to the treasury: a share of revenue') : '')
     + `</div><span class="bp-arrow" aria-hidden="true"></span><div class="bp-col">`
     + (proc.outputs.length ? proc.outputs.map(line).join('') : `<p class="na">Nothing made last week.</p>`)
     + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply and staff. Click to pin the breakdown.">Throughput: <b>${esc(pct(Math.min(1, proc.throughput)))}</b></p></section>`;

@@ -181,7 +181,10 @@ export function processOf(store, tables, i) {
   const rev = A.bRevenue?.[i], inp = A.bInputs?.[i], wages = A.bWages?.[i] ?? 0;
   const inputs = side(m.inputs, inp), outputs = side(m.outputs, rev, A.bMade?.[i]);
   const profit = (ok(rev) ? rev : 0) - (ok(inp) ? inp : 0) - wages;
-  return { method: m.id, inputs, outputs, wages, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: f, cap };   // staffed run x input factor, the value of the buse breakdown
+  // the building's Balance is bProfit everywhere: it also carries the subsidy the treasury paid it and the licence fee it paid
+  // (core/fiscal/levies.js), so `fees` = what bProfit holds beyond revenue - inputs - wages
+  const balance = ok(A.bProfit?.[i]) ? A.bProfit[i] : profit, fees = Math.abs(balance - profit) < 0.005 ? 0 : balance - profit;
+  return { method: m.id, inputs, outputs, wages, revenue: rev ?? 0, inputCost: inp ?? 0, profit, fees, balance, throughput: f, cap };   // staffed run x input factor, the value of the buse breakdown
 }
 
 /** siteModel(store, tables, me, { state, owner }) -> [site] (see the header). */
@@ -266,7 +269,7 @@ export function typeModel(sites, tables) {
 
 /** comingOf(store, me) -> [{ type, state, size }] levels queued or under construction: the weekly snapshot's list, else (an old
  *  snapshot) the month's live sites of the nation. */
-const comingOf = (store, me) => store.snap?.coming ?? (store.month?.sites ?? []).filter((s) => s.nation === me);
+export const comingOf = (store, me) => store.snap?.coming ?? (store.month?.sites ?? []).filter((s) => s.nation === me);
 
 /** totalsOf(sites, store, me) -> the Buildings panel stat tiles. */
 export function totalsOf(sites, store, me) {
