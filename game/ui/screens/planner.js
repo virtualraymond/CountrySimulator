@@ -343,7 +343,7 @@ export function stateRows(ctx, q) {
     const block = blockOf(s, r, roomLv, cap), open = block?.key !== 'room';   // only a full state stops the government; the rest is the investors' view
     const { bal, adj, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
     const pw = bal != null && r?.staffPerUnit > 0 ? 52 * bal / r.staffPerUnit : null;   // Balance a year per 1,000 workers (the wage unit): a level's weekly Balance x 52 / its staff in thousands
-    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need,
+    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need, queued: (q?.investors?.queued ?? []).map(x => ({ levels: x.levels, type: typeName(ctx, x.type) })),
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
   const key = r => r.bal ?? -Infinity;
@@ -356,7 +356,7 @@ function balanceCell(r) {
   if (r.bal == null) return '<span class="pn-dim">—</span>';
   const up = r.bal >= 0;
   const inv = r.adj == null || r.need == null ? '' : ` Private investors count it as ${money(r.adj)} a week (scaled by business confidence, less the wait while it is built) and build it themselves only above ${money(r.need)} (${r.adj >= r.need ? 'met' : 'not met'}).`;
-  const tip = `Balance of one new level: ${money(r.bal)} a week${r.rev != null ? ` = revenue ${money(r.rev)} − wages and inputs ${money(r.rev - r.bal)}` : ' (revenue − wages − inputs)'}, at today's prices.${inv}`;
+  const tip = `Balance of one new level: ${money(r.bal)} a week${r.rev != null ? ` = revenue ${money(r.rev)} − wages and inputs ${money(r.rev - r.bal)}` : ' (revenue − wages − inputs)'}, at forecast prices: today's prices scaled by what the queued and building levels would do to supply.${r.queued?.length ? ` Counted: ${r.queued.map((x) => `${x.levels} ${x.type}`).join(', ')}.` : ' No queued levels share its goods.'}${inv}`;
   return `<span class="pn-ret ${up ? 'ok' : 'bad'}" title="${esc(tip)}"><b>${up ? '▲' : '▼'} ${esc(money(r.bal))}</b></span>`;
 }
 

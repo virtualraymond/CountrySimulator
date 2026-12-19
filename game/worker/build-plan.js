@@ -11,6 +11,7 @@ import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
+import { queuedNote } from '../core/finance/forecast.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
@@ -51,7 +52,8 @@ export function investorView(sim, me, type) {
       deposit: dep ? { good: dep.good, known: dep.known ?? 0, potential: dep.potential ?? null } : null,
     });
   }
-  return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states };
+  return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states,
+    queued: all.length ? queuedNote(ctx, me, type) : [] };   // levels queued or building in your nation that the forecast counts (core/finance/forecast.js)
 }
 
 export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rate = .05, weeks = 260, receiptId } = {}) {

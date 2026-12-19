@@ -1,0 +1,110 @@
+// Forecast prices for new levels (Raymond, 18 Dec 2026; design/ownership-investment.md "Forecast").
+// Victoria 3 shows a building's predicted productivity with the queued construction counted: with 17 levels queued the
+// forecast of that state and of every other state of the market falls. Its price is base x (1 + PRICE_RANGE x t), t from the
+// buy/sell ratio, maxed when buy = BUY_SELL_DIFF_AT_MAX_FACTOR x sell (common/defines/00_defines.txt:418-419: 0.75 and 2):
+// for buy >= sell t = min(1, (buy/sell - 1) / (2 - 1)); for sell > buy t = -min(1, sell/buy - 1).
+// Our real prices stay as they are (the shelf model, clamp [0.25, 1.75] in market/clearing.js); the forecast only scales
+// today's expected price by V3price(buy', sell') / V3price(buy, sell), where buy' and sell' add the nation's queued and
+// building levels (private sites, the state queue, sites under way) and the candidate level itself.
+import { baseOf, listServices } from '../state.js';
+import { plotGood } from '../households.js';
+import { outPerUnit, recipeOfType } from './investment.js';
+import { RAIL_TYPE } from '../trade/rail.js';
+
+export const PRICE_RANGE = 0.75, MAX_RATIO = 2;
+const LO = 0.25, HI = 1.75;
+
+/** v3Price(buy, sell) -> the price factor 1 + 0.75 x t of Victoria 3 (t in [-1, 1]). */
+export function v3Price(buy, sell) {
+  let t;
+  if (buy >= sell) t = sell > 0 ? Math.min(1, (buy / sell - 1) / (MAX_RATIO - 1)) : (buy > 0 ? 1 : 0);
+  else t = -(buy > 0 ? Math.min(1, sell / buy - 1) : 1);
+  return 1 + PRICE_RANGE * t;
+}
+
+const keyOf = (item, nG) => (item.kind === 'good' ? item.idx : nG + item.idx);
+
+/** levelFlows(world, tables, s, r, size) -> [[itemKey, bought, sold]...] weekly, a full run of `size` levels of recipe r in s. */
+function levelFlows(world, tables, s, r, size) {
+  const nG = world.dims.nGoods, out = [];
+  for (const o of r.outputs) out.push([keyOf(o.item, nG), 0, outPerUnit(world, tables, s, r, o) * size]);
+  for (const x of r.inputs) out.push([keyOf(x.item, nG), x.perCap * size, 0]);
+  for (const x of r.runGoods) out.push([keyOf(x.item, nG), x.perCap * size, 0]);
+  return out;
+}
+
+/** queuedOf(ctx, n) -> [{ state, type, size }] of the nation's levels not yet built: live private and state sites, and the waiting state queue (rail legs and method switches excluded). */
+export function queuedOf(ctx, n) {
+  const { world, tables } = ctx, nat = world.states.nation, out = [];
+  const ok = (type) => { const row = tables.buildings?.rows?.[tables.buildings.index.get(type)]; return row && typeof row.output !== 'string' && type !== RAIL_TYPE; };
+  for (const site of world.sites ?? []) {
+    if (site.done || site.abandoned || site.retool || site.leg >= 0 || nat[site.state] !== n || !(site.size > 0) || !ok(site.type)) continue;
+    out.push({ state: site.state, type: site.type, size: site.size });
+  }
+  for (const q of world.fiscal?.queue ?? []) {
+    if (q.leg >= 0 || nat[q.state] !== n || !(q.size > 0) || !ok(q.type)) continue;
+    out.push({ state: q.state, type: q.type, size: q.size });
+  }
+  return out;
+}
+
+/**
+ * makeBook(ctx, n) -> the nation's weekly book per item (goods, then services): buy (orders of its own buyers) and sell
+ * (made, less the family plots' subsistence), as noteTrade keeps them; qb / qs the queued levels' inputs and outputs.
+ * book.add(state, type, size) counts one more level; book.priceFn(r, s, base) -> the price function of a candidate level.
+ */
+export function makeBook(ctx, n) {
+  const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
+  const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI);
+  const m = world.markets, f = world.flows, sv = world.services;
+  for (let s = 0; s < nS; s++) {
+    if (world.states.nation[s] !== n) continue;
+    for (let g = 0; g < nG; g++) { buy[g] += m.buyLocal ? m.buyLocal[s * nG + g] : m.demand[s * nG + g]; sell[g] += f.made[s * nG + g]; }
+    for (let k = 0; k < nK; k++) { buy[nG + k] += sv?.demand?.[s * nK + k] ?? 0; sell[nG + k] += sv?.supply?.[s * nK + k] ?? 0; }
+  }
+  for (const bd of world.buildings) {
+    if (!bd.plot || !(bd.acct?.made > 0) || world.states.nation[bd.state] !== n) continue;
+    const g = plotGood(tables);
+    if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.made);
+  }
+  const book = { n, buy, sell, qb, qs, queued: [], nG };
+  book.add = (state, type, size) => {
+    const r = recipeOfType(tables, type);
+    if (!r || !(size > 0)) return;
+    for (const [k, b, sl] of levelFlows(world, tables, state, r, size)) { qb[k] += b; qs[k] += sl; }
+    book.queued.push({ state, type, size });
+  };
+  for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
+  /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k. */
+  book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + qs[k] + os) / v3Price(buy[k], sell[k]);
+  book.priceFn = (r, s, base) => {
+    const own = new Map();
+    for (const [k, b, sl] of levelFlows(world, tables, s, r, 1)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }
+    return (w, t, s2, item) => {
+      const k = keyOf(item, nG), o = own.get(k) ?? [0, 0];
+      const p = base(w, t, s2, item) * book.factor(k, o[0], o[1]);
+      if (item.kind !== 'good') return p;
+      const b0 = baseOf(w, t, s2, item.idx);
+      return Math.min(HI * b0, Math.max(LO * b0, p));
+    };
+  };
+  book.keysOf = (r) => levelFlows(world, tables, 0, r, 1).map((x) => x[0]);
+  return book;
+}
+
+/** queuedNote(ctx, n, type) -> [{ type, levels }] the queued or building levels that share a good with `type`'s recipe (what its forecast counts), most levels first. */
+export function queuedNote(ctx, n, type) {
+  const { world, tables } = ctx, r = recipeOfType(tables, type);
+  if (!r) return [];
+  const mine = new Set(); const nG = world.dims.nGoods;
+  for (const o of r.outputs) mine.add(keyOf(o.item, nG));
+  for (const x of [...r.inputs, ...r.runGoods]) mine.add(keyOf(x.item, nG));
+  const by = new Map();
+  for (const q of queuedOf(ctx, n)) {
+    const rq = recipeOfType(tables, q.type);
+    if (!rq) continue;
+    const ks = [...rq.outputs.map((o) => keyOf(o.item, nG)), ...[...rq.inputs, ...rq.runGoods].map((x) => keyOf(x.item, nG))];
+    if (ks.some((k) => mine.has(k))) by.set(q.type, (by.get(q.type) ?? 0) + q.size);
+  }
+  return [...by].map(([t, levels]) => ({ type: t, levels })).sort((a, b) => b.levels - a.levels);
+}

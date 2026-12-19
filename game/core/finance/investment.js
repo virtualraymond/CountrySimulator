@@ -22,6 +22,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
+import { makeBook } from './forecast.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
 import { LIMIT } from '../map/land.js';
 import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice, sectorBid } from './construction.js';
@@ -377,7 +378,7 @@ firms.setHeldReturn(heldReturn);
 const mainOut = (r) => r.outputs[0] ?? null;
 
 /** outPerUnit(world, tables, s, recipe, o) -> weekly output of item o per unit of capacity at full run in s. */
-function outPerUnit(world, tables, s, r, o) {
+export function outPerUnit(world, tables, s, r, o) {
   let q = o.perCap;
   if (o.item.kind === 'good') q *= world.mods?.output?.[s * world.dims.nGoods + o.item.idx] ?? 1;
   if (r.yieldApplies) q *= yieldOf(tables, s);
@@ -385,11 +386,11 @@ function outPerUnit(world, tables, s, r, o) {
 }
 
 /** marginWeek(world, tables, s, recipe) -> profit per unit of capacity per week at today's prices and wages. */
-function marginWeek(world, tables, s, r, outPrice = itemPrice) {
+function marginWeek(world, tables, s, r, outPrice = itemPrice, inPrice = itemPrice) {
   let m = 0;
   for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
-  for (const x of r.inputs) m -= x.perCap * itemPrice(world, tables, s, x.item);
-  for (const x of r.runGoods) m -= x.perCap * itemPrice(world, tables, s, x.item);
+  for (const x of r.inputs) m -= x.perCap * inPrice(world, tables, s, x.item);
+  for (const x of r.runGoods) m -= x.perCap * inPrice(world, tables, s, x.item);
   for (const x of r.staff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
   return m;
 }
@@ -401,7 +402,7 @@ function revenueWeek(world, tables, s, r, outPrice = itemPrice) {
   return v;
 }
 
-const recipeOfType = (tables, id) => recipeOf(tables, { type: id });
+export const recipeOfType = (tables, id) => recipeOf(tables, { type: id });
 
 /** itemKey(item, nG): goods index, or nG + service index. */
 const itemKey = (item, nG) => (item.kind === 'good' ? item.idx : nG + item.idx);
@@ -861,6 +862,9 @@ export function candidates(ctx, n) {
   const employ = employNow(ctx, nT, n);
   const used = limitUse(ctx);
   const out = [];
+  // Forecast prices (Raymond, 18 Dec 2026; forecast.js): the nation's queued and building levels count against today's prices; test-model rows keep today's
+  const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, n) : null;
+  Object.defineProperty(out, 'fc', { value: fc });
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     const wage = cpCost(world, tables, s);
@@ -874,27 +878,31 @@ export function candidates(ctx, n) {
         railCandidates(ctx, s, row, r, confK, wage, need, out);
         continue;
       }
-      const capNow = capST[s * nT + t];
       // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
       const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
-      const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, bestItemPrice) * confK;
       // Raymond, 17 Dec 2026: a new level is valued at today's prices and wages in its own state (a full week's margin),
       // not at the past profit of the buildings already there; the profit rings give only the trend shown to the player.
-      let exp, trend = 0;
-      if (natCap[t] > 0 && !newLine) {
-        const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R));
-        exp = 52 * marginWeek(world, tables, s, r) * confK;
-        trend = recent12 - older24;
-      } else exp = newLineExp;
-      // the state's own return (owner growth answer: reopening and new growth only where it is at least the hurdle)
-      let ownExp = capNow > 0 ? 52 * marginWeek(world, tables, s, r) * confK : newLineExp;
+      // Raymond, 18 Dec 2026: at forecast prices (forecast.js): today's price x V3's price with the queued levels and this one counted.
+      let trend = 0;
+      const ringed = natCap[t] > 0 && !newLine;
+      if (ringed) { const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R)); trend = recent12 - older24; }
+      const useFc = fc && !isTestModel(row);
+      const value = (book) => {
+        const P = (base) => (book ? book.priceFn(r, s, base) : base);
+        const inP = P(itemPrice), outL = P(itemPrice), outN = newLine ? P(bestItemPrice) : outL, outB = P(bestItemPrice);
+        const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, outB, inP) * confK;
+        const here = 52 * marginWeek(world, tables, s, r, outL, inP) * confK;
+        return { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: revenueWeek(world, tables, s, r, outN), bal: marginWeek(world, tables, s, r, outN, inP) };
+      };
+      const capNow = capST[s * nT + t];
+      let v = value(useFc ? fc : null);
       // Placement (rules 1 and 2): a new line needs the state to have bought more of the good than it made last
       // month; any growth needs the state's own return, no idle (mothballed) levels, room under the level limit and
       // workers (staff room, su).
       const buys = (inv.buyLast?.[s * nI + itemKey(o.item, nG)] ?? 0), makes = (inv.makeLast?.[s * nI + itemKey(o.item, nG)] ?? 0);
       const imports = buys > makes;
       const staff = staffRoom(ctx, s, r, staffSP, peasants);
-      // No pipeline discount, as in Victoria 3 (Raymond, 18 Dec 2026): building under way only counts toward the site limit (plan).
+      // Building under way counts toward the site limit (plan) and in the forecast prices (forecast.js), not as a discount on the return.
       const q1 = outPerUnit(world, tables, s, r, o), coming = 0;
       const gapUnits = q1 > 0 ? Math.max(0, buys - makes) / (q1 * 52 / 12) : Infinity;
       // Cost per unit: crews + materials at the 12-month mean price, x 1.1; scarcest input signal. A shortage lengthens
@@ -911,15 +919,24 @@ export function candidates(ctx, n) {
       }
       cost *= INVEST.COST_MARKUP;
       if (!(cost > 0)) continue;
-      const raw = exp / cost, T = buildYears(world, tables, s, row);
-      const ret = tiedReturn(exp, cost, need, T);
-      const rev = newLine ? revenueWeek(world, tables, s, r, bestItemPrice) : revenueWeek(world, tables, s, r);   // same prices as exp
-      const bal = newLine ? marginWeek(world, tables, s, r, bestItemPrice) : marginWeek(world, tables, s, r);   // V3 Balance a week: revenue − wages − inputs
-      const own = { exp: ownExp, ret: tiedReturn(ownExp, cost, need, T), ring: capNow > 0 };
+      const T = buildYears(world, tables, s, row);
+      const exp = v.exp, raw = exp / cost, ret = tiedReturn(exp, cost, need, T);
+      const rev = v.rev, bal = v.bal;   // V3 Balance a week: revenue − wages − inputs
+      const own = { exp: v.ownExp, ret: tiedReturn(v.ownExp, cost, need, T), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
       const room = limitRoom(ctx, s, row.id, used);   // arable levels: a new level takes peasant plot land (core/map/land.js)
-      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, rev, bal, signal, T, coming, trend, hurdle: need }, scale,
-        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } });
+      const cand = { state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, rev, bal, signal, T, coming, trend, hurdle: need }, scale,
+        place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } };
+      if (useFc) {   // plan() values the rest again after each level it starts (reprice), as V3's list updates when you queue
+        const keys = new Set(fc.keysOf(r));
+        Object.defineProperty(cand, 'keys', { value: keys });
+        Object.defineProperty(cand, 'reprice', { value: () => {
+          const w = value(fc), u = cand.perUnit;
+          u.exp = w.exp; u.raw = w.exp / cost; u.ret = tiedReturn(w.exp, cost, need, T); u.rev = w.rev; u.bal = w.bal;
+          cand.place.own.exp = w.ownExp; cand.place.own.ret = tiedReturn(w.ownExp, cost, need, T);
+        } });
+      }
+      out.push(cand);
     }
   }
   out.sort((a, b) => b.perUnit.ret - a.perUnit.ret); // best expected return per pound first (one hurdle per nation); stable: dense ties
@@ -1152,7 +1169,8 @@ export function plan(ctx) {
     if (sw.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
     const lim = siteLimit(ctx, n);
     let open = lim.open;
-    for (const it of queue) {
+    while (queue.length) {
+      const it = queue.shift();   // best forecast return first; re-ranked after each start (below)
       if (it.sw) { fundSwitch(ctx, n, it, { budget, roomLeft, conf, unf, set: (v) => { budget = v; } }); continue; }
       const c = it.c;
       const u = c.perUnit, pl = c.place;
@@ -1212,6 +1230,13 @@ export function plan(ctx) {
         site: i,
       });
       if (c.leg === undefined && c.type !== rail.RAIL_TYPE) open += 1;
+      // Forecast (Raymond, 18 Dec 2026; forecast.js): the level just started counts as queued before the next candidate is valued,
+      // so the rest see the lower forecast, as Victoria 3's list updates when you queue; items sharing a good are valued again
+      if (cands.fc && c.reprice) {
+        cands.fc.add(c.state, c.type, size);
+        for (const x of queue) if (x.c?.reprice && [...c.keys].some((k) => x.c.keys.has(k))) { x.c.reprice(); x.ret = x.c.perUnit.ret; }
+        queue.sort((x, y) => y.ret - x.ret);
+      }
       if (size < planned) {
         ctx.reason({
           kind: 'invest', actor: { type: 'owners', id: n }, act: 'shrink',

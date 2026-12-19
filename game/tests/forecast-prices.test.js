@@ -1,0 +1,92 @@
+// Forecast prices (Raymond, 18 Dec 2026): a new level's expected price counts the nation's queued and building levels (forecast.js,
+// Victoria 3's buy/sell price, common/defines/00_defines.txt:418-419), so owners stop queuing a scarce good's levels once the next
+// level would no longer pay. Direct checks on the full seed, no long runs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { createSim } from '../core/tick.js';
+import { dateOf, baseOf } from '../core/state.js';
+import * as inv from '../core/finance/investment.js';
+import { v3Price, queuedNote } from '../core/finance/forecast.js';
+import { recipeOf } from '../core/production.js';
+
+const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
+const { tables: AUR } = await loadTables(SRC);
+const mk = (seed = 'fc') => {
+  const sim = createSim({ tables: AUR, seed, startYear: 1836 });
+  const ctx = { world: sim.world, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
+  return { w: sim.world, ctx };
+};
+
+test('v3Price: Victoria 3 buy/sell price, 1 + 0.75 t, maxed at buy = 2 x sell', () => {
+  assert.equal(v3Price(5, 5), 1);
+  assert.equal(v3Price(10, 5), 1.75);
+  assert.equal(v3Price(100, 5), 1.75);
+  assert.equal(v3Price(7.5, 5), 1.375);
+  assert.equal(v3Price(5, 10), 0.25);
+  assert.equal(v3Price(5, 7.5), 1 - 0.75 * 0.5);
+  assert.equal(v3Price(3, 0), 1.75);
+  assert.equal(v3Price(0, 0), 1);
+});
+
+/** a nation with a type that has 2+ buildable states and a plain good output: scarce good g, nobody makes it, the nation wants `want` units a week. */
+function scarce(w, ctx, want) {
+  const nG = w.dims.nGoods;
+  const used = new Set();   // goods some building takes as an input: its queued levels would add demand, so the test uses a good nobody consumes
+  for (const row of AUR.buildings.rows) { const r = recipeOf(AUR, { type: row.id }); for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good') used.add(x.item.idx); }
+  for (let n = 0; n < w.dims.nNations; n++) {
+    const cs = inv.candidates(ctx, n).filter((c) => !c.leg && c.whole);
+    const by = new Map();
+    for (const c of cs) { if (!by.has(c.type)) by.set(c.type, []); by.get(c.type).push(c); }
+    for (const [type, list] of by) {
+      const r = recipeOf(AUR, { type }), o = r.outputs[0];
+      if (list.length < 3 || !o || o.item.kind !== 'good' || used.has(o.item.idx)) continue;
+      const g = o.item.idx, st = list.map((c) => c.state);
+      for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { w.flows.made[s * nG + g] = 0; w.markets.buyLocal[s * nG + g] = 0; }
+      // the output per unit tuned so the first level returns 1.5 x the hurdle at today's prices: the queue's effect on the price then decides whether the next ones pay
+      w.mods ??= {}; w.mods.output ??= new Float64Array(w.dims.nStates * nG).fill(1);
+      const setM = (m) => { for (const s of st) w.mods.output[s * nG + g] = m; };
+      w.markets.buyLocal[st[0] * nG + g] = 1e9;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 40; i++) {
+        const m = (lo + hi) / 2; setM(m);
+        const u = inv.candidates(ctx, n).find((c) => c.type === type && c.state === st[0]).perUnit;
+        if (u.ret > 1.5 * u.hurdle) hi = m; else lo = m;
+      }
+      setM(hi);
+      const q1 = inv.outPerUnit(w, AUR, st[0], r, o);
+      w.markets.buyLocal[st[0] * nG + g] = want * q1;
+      return { n, type, g, q1, states: st, r };
+    }
+  }
+  throw new Error('no nation with a plain type');
+}
+const levels = (w, n, type, state, k) => { for (let i = 0; i < k; i++) w.sites.push({ id: w.sites.length, type, state, nation: n, owner: n, size: 1, done: false, abandoned: false }); };
+
+test('queued levels of a scarce good lower the next level\'s forecast in that state and in the others', () => {
+  const { w, ctx } = mk();
+  const f = scarce(w, ctx, 10);
+  const at = (s) => inv.candidates(ctx, f.n).find((c) => c.type === f.type && c.state === s).perUnit;
+  const [a, b] = f.states, before = [at(a).bal, at(b).bal], retBefore = at(a).ret;
+  levels(w, f.n, f.type, a, 6);   // 6 queued + the candidate = 7 of the 10 wanted: price factor falls
+  const mid = [at(a).bal, at(b).bal];
+  levels(w, f.n, f.type, a, 6);   // 13 > 10 wanted: below today's
+  const late = [at(a).bal, at(b).bal];
+  for (let i = 0; i < 2; i++) assert.ok(mid[i] < before[i] && late[i] < mid[i], `state ${i}: ${before[i]} > ${mid[i]} > ${late[i]}`);
+  assert.ok(at(a).ret < retBefore);
+  assert.deepEqual(queuedNote(ctx, f.n, f.type), [{ type: f.type, levels: 12 }]);
+});
+
+test('plan() stops starting levels of a scarce good once the forecast return falls below the hurdle', () => {
+  const started = (want) => {
+    const { w, ctx } = mk();
+    const f = scarce(w, ctx, want);
+    w.nations.ownersCash[f.n] = 1e12;
+    const before = w.sites.length;
+    inv.plan(ctx);
+    return w.sites.slice(before).filter((x) => x.type === f.type && x.nation === f.n).length;
+  };
+  const wide = started(1e6), tight = started(2.5);
+  assert.ok(wide >= 2, `with plenty wanted owners start several (${wide})`);
+  assert.ok(tight < wide, `a small market fills after fewer levels (${tight} < ${wide})`);
+});
