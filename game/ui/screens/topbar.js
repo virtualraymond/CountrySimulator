@@ -178,8 +178,9 @@ export function topbarHtml(m) {
   }
   // Raymond 17 Dec: the famine number is the way in to the Famine tab (causes and relief per state), not a card
   small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Share of your people starving (under 40% food security), and states in famine: opens Population › Food Security (why each state starves and what to do)');
-  // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
-  if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
+  // radicals: share of your people (heads-weighted radical share of own states); opens Radicals and Loyalists. Turmoil itself is a
+  // state status (state panel and map marker, kit/turmoil.js), not a national number.
+  if (ok(P.unrest)) small('radicals', null, art('ui-unrest', 'unrest', 'radicals', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 25 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}% radical</span>`), 'Radicals: share of your people who oppose the government. Opens Radicals and Loyalists');
   if (m.works) r2.push(worksChip(m.works));
   if (m.binding) r2.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
   r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig', { label: 'clout' })}${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));

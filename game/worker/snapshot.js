@@ -628,6 +628,9 @@ function reserved(arrays, sim) {
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
   put(arrays, 'unrest', copy(pol?.unrest)); put(arrays, 'relations', copy(w.diplo?.rel));
   put(arrays, 'loyal', copy(pol?.loyal)); put(arrays, 'ruling', copy(pol?.ruling));   // loyal: state loyalist share; ruling: nation -> group leading the government
+  // Radicals and Loyalists screen: radG / loyG radical and loyalist share of each group (state x profession); gainR / gainL
+  // last month's gains by source per state, turmoil points (core/politics/unrest.js SRC_R / SRC_L)
+  put(arrays, 'radG', copy(pol?.rad)); put(arrays, 'loyG', copy(pol?.loy)); put(arrays, 'gainR', copy(pol?.gainR)); put(arrays, 'gainL', copy(pol?.gainL));
   if (pol?.lockUntil) { const a = f64(pol.lockUntil.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, pol.lockUntil[i] - w.week); arrays.lawLock = a; }   // bible s.10: weeks a changed law stays locked
   // P6
   const R = w.research;

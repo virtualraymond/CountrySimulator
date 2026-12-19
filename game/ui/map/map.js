@@ -25,6 +25,7 @@ import { buildModel, nationField, borderField } from './painted.js';
 import { createGlobe } from './gl3d.js';
 import { linesCanvas, labelsCanvas, mountainsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
+import { turmoilStep, turmoilTitle } from '../kit/turmoil.js';
 import { methodRow } from '../../core/pm.js';
 import { goodName } from '../kit/pricetip.js';
 
@@ -145,6 +146,8 @@ const CSS = `
   background: radial-gradient(circle at 50% 35%, #3f6f68, #173431 75%); border: 2px solid #c9b57d; box-shadow: 0 0 0 1px #0009, 0 2px 4px #000a; }
 .mp-pin i img, .mp-pin i .ic { width: 22px !important; height: 22px !important; max-width: none; }
 /* market mode: the market's name at its capital (V3 ref 2) */
+.mp-tm { display: inline-flex; gap: 2px; align-items: center; padding: 1px 5px 1px 2px; border: 1px solid #e0a040; border-radius: 9px; background: #3a2410e6; color: #ffd28a; font: 600 11px var(--title, serif); box-shadow: 0 1px 4px #000c; white-space: nowrap; }
+.mp-tm.hi { border-color: var(--neg, #c0533f); background: #4a1510ee; color: #ffb4a4; }
 .mp-mkt { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .mp-mkt .crest { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #c9a24e; background: linear-gradient(180deg, #e6c463, #9c7422); box-shadow: 0 2px 6px #000c; }
 .mp-mkt .crest .fl { width: 20px; height: 14px; display: block; border: 1px solid #0008; }
@@ -613,6 +616,14 @@ function draw3d() {
       g3.labels.push({ x, y, dy: -8, mkt: true, html: `<div class="mp-mkt"><span class="crest">${flagHtml(meN())}</span><b>${esc(nationShort(meN()))} Market</b></div>` });
     }
   }
+  // V3 state status marker (map_markers.gui: has_turmoil, visible while State.HasTurmoilEffects): states whose turmoil has reached the
+  // first step, where its penalties start (kit/turmoil.js); calm states show nothing
+  const un = C.store.get('unrest');
+  if (un) for (let s = 0; s < g3.model.nS; s++) {
+    if (!turmoilStep(un[s]) || !seat(s)) continue;
+    const [x, y] = seat(s);
+    g3.labels.push({ x, y, dy: -20, mkt: true, html: `<span class="mp-tm${turmoilStep(un[s]) >= 2 ? ' hi' : ''}" title="${esc(`${nm[s] ?? ''}: ${turmoilTitle(un[s])}`)}">${icon('unrest', { size: 16, label: 'in turmoil' })}<b>${Math.round(un[s])}%</b></span>` });
+  }
   g3.shapes = [];
   const titleOf = (t) => `<title>${esc(t)}</title>`;
   if (reply?.legs && (reply.id === 'freight' || reply.id === 'railways' || reply.id === 'bottlenecks')) {
@@ -991,7 +1002,6 @@ function openMenu(s, x, y) {
     return ([...gs].filter((x) => x.vital).sort(byFill)[0] ?? [...gs].sort(byFill)[0])?.good ?? null;
   };
   const good = view.overlay === 'prices' ? view.good : view.overlay === 'shortages' ? shortGood() : null;
-  const hasUnrest = C.store.get('unrest') !== undefined;
   const gName = good ? goodName(C.tables, good) : null;
   menuEl = document.createElement('div');
   menuEl.className = 'mp-menu'; menuEl.setAttribute('role', 'menu');
@@ -1003,8 +1013,7 @@ function openMenu(s, x, y) {
       ? `<button type="button" data-m="guarantee" title="${esc(`The treasury pays to keep ${gName} coming into ${nm} for 26 weeks, every week while it runs (Trade screen, Overrides).`)}">${icon('shield')}Guarantee supply of ${esc(gName)}</button>`
       : `<button type="button" disabled>${icon('shield')}Guarantee supply ${lockChip(!mine ? 'your states only' : view.overlay === 'shortages' ? 'nothing short here' : 'pick a good first')}</button>`)
     + (mine && reply?.id === 'bottlenecks' ? (reply.states?.[s]?.needs ?? []).filter((n) => n.levels > 0).map((n) => `<button type="button" data-build-direct="${esc(JSON.stringify({ type: n.build, state: sid, size: n.levels }))}" title="${esc(`${n.word}: ${Math.round(n.goods)} goods a week turned away`)}">${icon('crane')}Build ${esc(String(n.levels))} ${esc(n.buildName)} level${n.levels === 1 ? '' : 's'}</button>`).join('') : '')
-    + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
-      : `<button type="button" disabled>${icon('why')}Why? its turmoil ${lockChip('not yet')}</button>`);
+    + (turmoilStep(C.store.get('unrest')?.[s]) > 0 ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>` : '');   // only a state in turmoil (V3 status)
   document.body.append(menuEl);
   if (!mine) {   // a state of another nation: its country's diplomatic actions (right-click a nation anywhere gives the same list)
     const box = menuEl;

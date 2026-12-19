@@ -52,6 +52,7 @@ const L = {
   diplomacy: { screen: 'diplomacy', args: {}, label: 'Diplomacy', icon: 'diplomacy' },
   workforce: { screen: 'workforce', args: {}, label: 'Workforce', icon: 'worker' },
   population: { screen: 'population', args: {}, label: 'Population', icon: 'people' },
+  radicals: { screen: 'radicals', args: {}, label: 'Radicals', icon: 'unrest' },
   famine: { screen: 'population', args: { tab: 'food' }, label: 'Food Security', icon: 'grain' },   // Raymond 18 Dec: a famine alert leads to the Food Security tab
   tech: { screen: 'techtree', args: {}, label: 'Technology', icon: 'tech' },
   verdict: { screen: 'verdict', args: {}, label: 'Verdict', icon: 'verdict' },
@@ -114,7 +115,7 @@ const A = {
   'regime-fall': ['red', 'crown', (a, N) => `The government of ${N.nation(a.nation)} fell; ${theGroup(N.group(a.ruling)).replace(/^The /, "the ")} rule`, () => [L.interests, L.laws]],
   'revolution-brewing': ['red', 'unrest', (a, N) => `Revolution is brewing in ${N.nation(a.nation)}`, () => [L.interests, L.laws, L.population]],
   revolution: ['red', 'unrest', (a, N) => `Revolution in ${N.nation(a.nation)}`, () => [L.interests, L.laws]],
-  'regime-danger': ['red', 'unrest', (a, N) => `The regime in ${N.nation(a.nation)} is in danger (turmoil ${num(a.unrest, 0)})`, () => [L.interests, L.laws, L.population]],
+  'regime-danger': ['red', 'unrest', (a, N) => `The regime in ${N.nation(a.nation)} is in danger (${num(a.unrest, 0)}% of the people radical)`, () => [L.radicals, L.interests, L.laws]],
   // P6 (research, paths, verdict, losses)
   tech: ['blue', 'rp', (a, N) => `${N.nation(a.nation)} learned ${N.tech(a.tech)}`, () => [L.tech], false],
   'methods-law': ['blue', 'laws', (a, N) => `${N.nation(a.nation)}: a law in force forbids a production method; ${num(a.count, 0)} building${a.count === 1 ? '' : 's'} switched back`, () => [L.laws], false],

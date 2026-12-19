@@ -45,16 +45,6 @@ export function fedCell(v, f, explain) {
   return val;
 }
 
-/** unrestCell(v, explain): 0..100; up is bad: 60+ neg + warning + "high", 35+ warn + "uneasy", else plain (whole numbers throughout). */
-export function unrestCell(v, explain) {
-  if (!Number.isFinite(v)) return notYet();
-  const t = num(v, 0);
-  // night 3: 70 read as a bare red "70" beside "47 uneasy", and low values showed decimals ("3.44" beside "29")
-  if (v >= 60) return chip('neg', `${t} high`, { icon: 'warning', explain });
-  if (v >= 35) return chip('warn', `${t} uneasy`, { icon: 'timer', explain });
-  return `<span class="num ex" data-explain="${esc(explain)}" tabindex="0">${icon('unrest', { size: 14 })}${t}</span>`;
-}
-
 /** stateLiving(A, s, nP) -> head-weighted mean living-standard level of a state (pWl 0..99, else pLiving), or undefined. */
 function stateLiving(A, s, nP) {
   const lv = A.pWl ?? A.pLiving, hd = A.pHead;
@@ -408,7 +398,7 @@ function stateRowHtml(r, isOpen, model) {
     + [['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${nav('planner', { type: t })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('') + `</div>`;
   return `<div class="pp-r open" data-state="${esc(r.id)}">${head}<div class="pp-more"><div class="pp-kv4">`
     + kv('book', 'Literacy', value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })) + kv('building', 'In cities', value(r.city, 'pct', { icon: null }))
-    + kv('unrest', 'Turmoil', unrestCell(r.unrest, `unrest:${r.id}`)) + kv('warning', 'Disease', diseaseCell(r.disease, r.id))
+    + kv('warning', 'Disease', diseaseCell(r.disease, r.id))
     + `</div><div class="pp-fedl">${icon('grain', { size: 13 })}Fed ${fedCell(r.fed, r.famine ?? { famine: false, share: 0, severe: 0 }, `fed:${r.id}`)}</div>${comp}${facts}${acts}</div></div>`;
 }
 

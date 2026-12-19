@@ -165,8 +165,8 @@ function unrest(env, args, id) {
     const n = t.nations.index.get(args[0]), v = nationUnrest(w, pin, n);
     const lines = [];
     for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) lines.push(info(`s_${sid(t, s)}`, sname(t, s), 'state', P.unrest[s], { unit: 'qty', link: `unrest:${sid(t, s)}` }));
-    return { id, title: `Turmoil in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
-      hint: 'National turmoil: the states weighted by their people.', links: [] };
+    return { id, title: `Radicals in ${nname(t, n)}`, icon: 'unrest', unit: 'qty', value: v, sum: false, lines: lines.slice(0, 12),
+      hint: 'Radicals as a share of your people: each state\'s radical share weighted by its people. A state is in turmoil from ' + UNREST.CROSS[0] + '%.', links: [] };
   }
   const s = idx(t, 'states', args[0]);
   const gR = (k) => P.gainR?.[s * SRC_R.length + SRC_R.indexOf(k)] ?? 0, gL = (k) => P.gainL?.[s * SRC_L.length + SRC_L.indexOf(k)] ?? 0;

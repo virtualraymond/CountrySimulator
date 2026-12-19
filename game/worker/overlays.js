@@ -19,7 +19,8 @@ import { labourParams, lamOfWl, BASKET_WL } from '../core/labour/params.js';
 import { workers, joblessOf } from '../core/labour/market.js';
 import * as people from '../core/people.js';
 import { COL as PCOL, NCOL_MONTH, POP } from '../core/pop/params.js';
-import { DIPLO } from '../core/politics/consts.js';
+import { DIPLO, UNREST } from '../core/politics/consts.js';
+import { turmoilLevel } from '../core/politics/unrest.js';
 import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
 import { stateStarvation } from '../core/pop/starve.js';
@@ -495,14 +496,17 @@ function literacy(env) {
     explain: (s) => `literacy:${t.states.rows[s].id}` };
 }
 
-/** unrest(env): unrest 0..100 per state, bands as on the top bar (10 / 30). */
+/** unrest(env): turmoil as V3 shows it, a state status: only states past the first turmoil step (UNREST.CROSS, 25 / 50 / 75, where
+ *  its penalties start and grow) are coloured and labelled; calm states stay blank (design/unrest-diplomacy.md, Turmoil). */
 function unrest(env) {
   const { sim } = env, w = sim.world, t = sim.tables, un = w.politics?.unrest;
   if (!un) return { id: 'unrest', group: 'politics', locked: true, note: 'Turmoil is not tracked in this game.', legend: [], states: [] };
-  const states = Array.from({ length: w.dims.nStates }, (_, s) => { const v = un[s] ?? 0;
-    return { v, band: v >= 30 ? 'jl-neg' : v >= 10 ? 'jl-warn' : 'jl-ok', label: Math.round(v), mark: v >= 45 ? 'warning' : null, foreign: w.states.nation[s] !== env.me }; });
-  return { id: 'unrest', group: 'politics', compare: 'Turmoil (0–100) in each state; regime danger from 45',
-    legend: [{ band: 'jl-ok', word: 'calm (under 10)', icon: '·' }, { band: 'jl-warn', word: 'restless (10–30)', icon: '▲' }, { band: 'jl-neg', word: 'unruly (30+)', icon: 'warning' }],
+  const [c1, c2, c3] = UNREST.CROSS;
+  const states = Array.from({ length: w.dims.nStates }, (_, s) => { const v = un[s] ?? 0, k = turmoilLevel(v);
+    return k ? { v, band: k >= 2 ? 'jl-neg' : 'jl-warn', label: `${Math.round(v)}%`, mark: k >= 3 ? 'warning' : null, foreign: w.states.nation[s] !== env.me }
+      : { v, band: 'none', label: '', mark: null, foreign: w.states.nation[s] !== env.me }; });
+  return { id: 'unrest', group: 'politics', compare: `States in turmoil: radicals ${c1}% or more of the people (taxes wasted, construction slower, fewer migrants)`,
+    legend: [{ band: 'jl-warn', word: `in turmoil (${c1}–${c2}%)`, icon: '▲' }, { band: 'jl-neg', word: `high turmoil (${c2}%+)`, icon: 'warning' }, { band: 'jl-neg', word: `extreme (${c3}%+)`, icon: 'warning' }],
     states, explain: (s) => `unrest:${t.states.rows[s].id}` };
 }
 

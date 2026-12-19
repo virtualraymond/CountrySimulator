@@ -10,6 +10,7 @@
 // Pure parts (Node-testable): TABS, pickTab(args, last), stateIndex(store, args, me), stateModel(...), tabHtml(...).
 
 import { buildingCatalogue } from './market.js';
+import { turmoilStep, turmoilChip, turmoilEffectsHtml } from '../kit/turmoil.js';
 import { buildingIcon } from './goodcard.js';
 import { stapleBuilding } from '../kit/acts.js';
 import { directArgs } from '../kit/directbuild.js';
@@ -171,7 +172,7 @@ function overview(store, tables, m, detail, x = {}) {
   out.push(kv('worker', 'Unemployed', value(A.jobless?.[s], 'heads', { icon: 'worker', explain: `jobless:${m.sid}` })));
   if (A.onPlot) out.push(kv('plot', 'In subsistence farming', value(A.onPlot[s], 'heads', { icon: 'plot', explain: `plots:${m.sid}` })));   // P10 owner Q1
   out.push(kv('grain', 'Fed (staple filled)', value(A.fed?.[s], 'pct', { icon: 'grain', explain: `fed:${m.sid}` })));
-  out.push(kv('unrest', 'Turmoil (0–100)', value(A.unrest?.[s], 'qty', { icon: 'unrest', explain: `unrest:${m.sid}` })));   // 0-100 scale, not a share
+  if (turmoilStep(A.unrest?.[s]) > 0) out.push(kv('unrest', 'Turmoil', `${turmoilChip(A.unrest[s], m.sid)} ${turmoilEffectsHtml(A.unrest[s])}`));   // V3: a state status, only while its effects apply (kit/turmoil.js)
   // bible s.4 Overview: living standard and literacy (night 3)
   const nP = ids.professions?.length ?? 0, liv = stateLiving(A, s, nP);
   if (liv !== undefined) out.push(kv('level', A.pWl ? 'Standard of living (0–99)' : 'Standard of living', value(liv, 'qty', { icon: 'level', explain: `needs:${m.sid}` })));
@@ -682,7 +683,6 @@ export function summaryHtml(store, m) {
   // night 3: "15% hungry / fed" read oddly; a state in famine (snapshot famineS flag; starveS the share starving) says so
   const famS = A.famineS?.[s];
   const fedTone = (f) => (!ok(f) ? {} : f < 0.8 ? { tone: 'neg', word: famS > 0 ? `famine (${pct(A.starveS?.[s] ?? 0)} starving)` : f < POP.STARVE ? 'starving' : 'hungry' } : f < 0.95 ? { tone: 'warn', word: 'short' } : {});
-  const unrestTone = (u) => (!ok(u) ? {} : u >= 60 ? { tone: 'neg', word: 'high' } : u >= 35 ? { tone: 'warn', word: 'uneasy' } : {});
   const cell = (ic, label, html) => `<div class="sv-fig"><span class="medal">${icon(ic, { size: 20 })}</span><div><b>${html}</b><small>${esc(label)}</small></div></div>`;
   return `<div class="sv-sum">`
     + cell('people', 'people', ok(people) ? `<span class="num ex" data-explain="pop:${esc(m.sid)}" tabindex="0">${esc(num(people, people < 10 ? 1 : 0))}k</span>` : notYet())
@@ -692,7 +692,7 @@ export function summaryHtml(store, m) {
     + cell('gdp', 'output a week', `<span class="num ex" data-explain="output:${esc(m.sid)}" tabindex="0">${esc(money(rev))}</span>`)
     + cell('coin', `profit of ${nb} buildings`, `<span class="num ex ${prof < 0 ? 'pf-neg' : 'pf-pos'}" data-explain="sprofit:${esc(m.sid)}" tabindex="0">${prof < 0 ? '▼' : ''}${esc(money(prof))}</span>`)
     + cell('grain', 'fed', value(A.fed?.[s], 'pct', { icon: null, explain: `fed:${m.sid}`, ...fedTone(A.fed?.[s]) }))
-    + cell('unrest', 'turmoil (0-100)', value(A.unrest?.[s], 'qty', { icon: null, explain: `unrest:${m.sid}`, ...unrestTone(A.unrest?.[s]) }))
+    + (turmoilStep(A.unrest?.[s]) > 0 ? cell('unrest', 'turmoil: radical share of the people', turmoilChip(A.unrest[s], m.sid)) : '')
     + `</div>`;
 }
 

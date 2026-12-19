@@ -49,7 +49,8 @@ export function valueText(reply, st) {
     case 'workers': return ok(v) ? `${pct(v)}` : '';
     case 'famine': return ok(v) ? `${pct(v)} starving` : typeof st.label === 'string' ? st.label : '';
     case 'weather': return ok(v) ? `${num(v, 2)}×` : '';
-    case 'health': case 'unrest': return ok(v) ? num(v, 0) : '';
+    case 'health': return ok(v) ? num(v, 0) : '';
+    case 'unrest': return ok(v) && st.band !== 'none' ? `${num(v, 0)}% radical` : '';   // only states in turmoil
     case 'relations': return ok(v) ? `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), 0)}` : st.label === 'you' ? 'you' : '';
     case 'orbits': return ok(v) ? `sway ${num(v, 0)}` : '';
     case 'output': return ok(v) ? money(v) : '';
@@ -155,9 +156,9 @@ const LENS = {
     acts: () => [open('Open Population', 'people', 'population')] },
   famine: { q: 'Who is starving (food security under 40%). A famine: 35% starving and 15% severely; people die and flee.', list: 'mine', sort: 'desc',
     acts: () => [open('Food security', 'grain', 'population', { tab: 'food' })] },
-  unrest: { q: 'Turmoil in each state. From 45 the regime is in danger.', list: 'mine', sort: 'desc',
-    rowAct: (env, st, sid) => (st.v >= 10 ? { label: 'Why?', icon: 'why', why: `explain:unrest:${sid}`, title: 'What drives the turmoil here' } : null),
-    acts: () => [lawOpen] },
+  unrest: { q: 'States in turmoil: a quarter or more of the people radical. Taxes are wasted, building slows, migrants stay away.', list: 'mine', sort: 'desc',
+    rowAct: (env, st, sid) => (st.band !== 'none' ? { label: 'Why?', icon: 'why', why: `explain:unrest:${sid}`, title: 'What turned people radical here' } : null),
+    acts: () => [open('Radicals and Loyalists', 'unrest', 'radicals'), lawOpen] },
 };
 export { LENS };
 
@@ -182,7 +183,7 @@ export function rankRows(reply, env) {
     rows = rows.filter((r) => r.n >= 0 && r.n !== env.me && !seen.has(r.n) && seen.add(r.n));
   }
   if (reply.id === 'shortages') rows = rows.filter((r) => r.st.goods?.length);
-  if (reply.id === 'room') rows = rows.filter((r) => r.st.band !== 'none');
+  if (reply.id === 'room' || reply.id === 'unrest') rows = rows.filter((r) => r.st.band !== 'none');   // unrest: only states in turmoil (V3 state status)
   const k = (r) => sortKey(reply, r.st);
   rows.sort((a, b) => (spec.sort === 'asc' ? k(a) - k(b) : k(b) - k(a)));
   return rows.map((r) => ({ ...r, name: spec.list === 'nations' ? env.nationNames?.[r.n] ?? env.nationIds?.[r.n] ?? '' : env.stateNames?.[r.s] ?? r.sid, text: valueText(reply, r.st) }))
