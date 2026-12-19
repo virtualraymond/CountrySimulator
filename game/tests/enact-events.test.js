@@ -37,8 +37,8 @@ function setup(events, x = 0.62) {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }), { world } = sim, P = world.politics;
   P.eventsOff = 0;                                     // political events on (new games start with them off)
   P.leader[A * NG + 0] = 0;
-  fixGroups(P, 'clout', A, [0.2, 0.3, 0.1, 0.2, 0.1, 0.1]);
-  fixGroups(P, 'approval', A, [0, 0, 0, 0, 0, 0]);
+  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0, 0]);   // p5-politics: pass 0.2, advance 0.4, stall 0.05
+  fixGroups(P, 'approval', A, new Array(NG).fill(0));
   const ctx = ctxOf(sim, x), c = newCampaign(world, A, L.TARIFF, 1), pin = gather(ctx);
   const step = (k) => { for (let i = 0; i < k; i++) { runCampaigns(ctx, pin, 1); world.week += 1; } };
   return { sim, world, P, ctx, c, step, pin };

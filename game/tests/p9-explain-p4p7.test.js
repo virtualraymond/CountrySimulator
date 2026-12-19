@@ -7,6 +7,7 @@ import { createHost } from '../worker/host.js';
 import { IN, OUT, DETAIL_QUEUE_MAX } from '../worker/protocol.js';
 import { sumLines, explainKinds } from '../worker/explain/index.js';
 import { hashWorld } from '../core/state.js';
+import { NG } from '../core/politics/consts.js';
 
 const GAME = new URL('../', import.meta.url);
 const src = (map) => [new URL('maps/testmodel/', GAME).href, new URL(`maps/${map}/`, GAME).href];
@@ -68,7 +69,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   assert.equal(v(`deaths:${S[s]}`), A.deaths[s]);
   assert.ok(Math.abs(v(`migration:${S[s]}`) - (A.migIn[s] - A.migOut[s])) < 1e-9);
   assert.equal(v(`unrest:${S[s]}`), A.unrest[s]);
-  assert.equal(v(`voice:${n}:2`), A.voice[n * 6 + 2]);
+  assert.equal(v(`voice:${n}:2`), A.voice[n * NG + 2]);
   assert.equal(v(`relations:${N[0]}:${N[1]}`), A.relations[1]);
   assert.equal(v(`works:${N[n]}`), A.worksWeek[n]);
   let bal = 0;
@@ -81,7 +82,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   // mood: the nine approval parts + the clamp = approval
   const m = got.get(`mood:${n}:2`);
   assert.equal(m.lines.slice(0, 9).map((l) => l.key).join(','), 'law,custom,tax,budget,works,cond,phase,memory,orbit');
-  assert.equal(m.value, h.sim.world.politics.approval[n * 6 + 2]);
+  assert.equal(m.value, h.sim.world.politics.approval[n * NG + 2]);
   // no id stays reserved: 'answer' and 'gap' are filled since Phase 10 (worker/explain/answers.js)
   const left = [];
   for (const k of explainKinds()) {

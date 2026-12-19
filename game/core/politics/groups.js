@@ -1,12 +1,13 @@
 // Interests (specs/P5-politics.md s.5): leanings, clout, stances (calculated wants, leaders, stance mods), approval,
 // moods and their outputs, top demands, leaders and temperament. Pure reads of the world except world.politics.
 
-import { G, LG_IDS, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, PARTS, FRANCHISE, ORG_BASE, CLOUT, ORG_LAW, APPROVAL, TAX_STANCE,
+import { G, LG_IDS, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, V3_LEAN, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, FRANCHISE, ORG_BASE, CLOUT, ORG_LAW, APPROVAL, TAX_STANCE,
   BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, TOWN_PROFS, clamp, CLS } from './consts.js';
 import { lawInfo, lawRow, lawOpen, clsOf, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
 import { privateBook } from '../finance/shares.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
+import { solOf } from '../people.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const LEAGUE_PROFS = ['hands', 'operatives', 'mechanics'];
@@ -46,7 +47,66 @@ function assetsByClass(world, tables, n) {
   return out;
 }
 
-/** computeLean(ctx, pin, n): politics.lean[n, p, g] (percent, rows sum 100), steps 1-5 of s.5.1. */
+/**
+ * v3Weight(type, sol, lit, farm, homestead, religiousSchools) -> Victoria 3 pop weights [industrialists, landowners,
+ * trade_unions, rural_folk, intelligentsia, petty_bourgeoisie, armed_forces, devout] of a pop of V3 type `type` at standard of
+ * living `sol` (V3 points), literacy `lit` (0-1), employed on the land when `farm`. The terms of common/interest_groups/00_*.txt
+ * pop_weight that our world can hold (no cultures: every pop accepted; no clergy, officers, soldiers or arms works yet; no
+ * leader popularity or in-government multipliers). Each total is floored at 0.
+ */
+export function v3Weight(type, sol, lit, farm, homestead, religiousSchools) {
+  const strata = V3STRATA[type] ?? 'lower', is = (t) => (type === t ? 1 : 0);
+  // 00_industrialists.txt: capitalists 250 + SoL, engineers 50 + 2 SoL, shopkeepers 25 + 2.5 SoL
+  const ind = is('capitalists') * (250 + sol) + is('engineers') * (50 + 2 * sol) + is('shopkeepers') * (25 + 2.5 * sol);
+  // 00_landowners.txt: aristocrats 250, clergymen 50, officers 25, farmers 25 + SoL (x1.25 under peasant proprietorship)
+  const land = is('aristocrats') * 250 + is('clergymen') * 50 + is('officers') * 25 + is('farmers') * (25 + sol) * (homestead ? 1.25 : 1);
+  // 00_trade_unions.txt: URBAN_POP 50 (middle strata minus SoL + 10), machinists 150, laborers 100 (50 on the land), clerks 35 - SoL
+  const tu = (farm ? 0 : 50 - (strata === 'middle' ? sol + 10 : 0)) + is('machinists') * 150 + is('laborers') * (farm ? 50 : 100)
+    + is('clerks') * (35 - sol);
+  // 00_rural_folk.txt: RURAL_POP 100 (clergymen 25), farmers 200, peasants 200, clergymen 75
+  const rf = (farm ? (type === 'clergymen' ? 25 : 100) : 0) + is('farmers') * 200 + is('peasants') * 200 + is('clergymen') * 75;
+  // 00_intelligentsia.txt: academics 250, bureaucrats 150, clerks 50, literacy 50%+ adds 20 x literacy
+  const intel = is('academics') * 250 + is('bureaucrats') * 150 + is('clerks') * 50 + (lit >= 0.5 ? 20 * lit : 0);
+  // 00_petty_bourgeoisie.txt: POP_BASE_ATTRACTION 2 SoL (lower strata above 10 SoL) or 3 SoL (middle strata); shopkeepers
+  // 150, clerks 75 + SoL, engineers 50, farmers 25 under HOMESTEADING_LAW (law_peasant_proprietorship); URBAN_POP 2 SoL from 10 SoL
+  const pb = (strata === 'lower' ? (sol > 10 ? 2 * sol : 0) : strata === 'middle' ? 3 * sol : 0) + is('shopkeepers') * 150
+    + is('clerks') * (75 + sol) + is('engineers') * 50 + (homestead ? is('farmers') * 25 : 0) + (!farm && sol >= 10 ? 2 * sol : 0);
+  // 00_armed_forces.txt: POP_NOT_DISCRIMINATED 25, aristocrats 5, officers 250, soldiers 100
+  const af = 25 + is('aristocrats') * 5 + is('officers') * 250 + is('soldiers') * 100;
+  // 00_devout.txt: base 25, clergymen 250, peasants 100; x (1 + schools institution level / 10) under law_religious_schools; -15 x literacy
+  const dv = (25 + is('clergymen') * 250 + is('peasants') * 100) * (religiousSchools ? 1 + WAGE_TARGET.INSTITUTION_LEVELS / 10 : 1) - 15 * lit;
+  return [ind, land, tu, rf, intel, pb, af, dv].map((x) => Math.max(0, x));
+}
+const V3_COL = Object.freeze({ [V3_LEAN[0]]: 5, [V3_LEAN[1]]: 6, [V3_LEAN[2]]: 7 });   // our V3-led groups -> v3Weight column
+
+/** v3Shares(ctx, pin, n) -> F64 nP x V3_LEAN.length: heads-weighted share of each profession Victoria 3 gives those groups. */
+function v3Shares(ctx, pin, n) {
+  const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP, nV = V3_LEAN.length;
+  const homestead = P.law[n * NLG + L.LAND_REFORM] === 3, rel = P.law[n * NLG + L.EDUCATION] === 1;
+  const out = new Float64Array(nP * nV), hp = new Float64Array(nP);
+  for (let s = 0; s < pin.nS; s++) {
+    if (world.states.nation[s] !== n) continue;
+    for (let p = 0; p < nP; p++) {
+      const id = PI.ids[p] ?? '', type = V3TYPE[id], g = s * nP + p, h = pin.heads[g];
+      if (!type || !(h > 0)) continue;
+      const fs = P.fix?.sol?.[g], fl = P.fix?.lit?.[g];   // politics.fix (scenario / test) replaces computed values
+      const sol = Number.isFinite(fs) ? fs : solOf(world, g), lit = Number.isFinite(fl) ? fl : pin.lit[g], f = V3_FARM[id] ?? 0;
+      const fc = P.fix?.city?.[s], city = Number.isFinite(fc) ? fc : pin.city[s];
+      const farmShare = f === 1 ? 1 : f === -1 ? 1 - clamp(city, 0, 1) : 0;
+      const wf = v3Weight(type, sol, lit, true, homestead, rel), wt = v3Weight(type, sol, lit, false, homestead, rel);
+      let tot = 0; const w = wf.map((x, i) => { const v = farmShare * x + (1 - farmShare) * wt[i]; tot += v; return v; });
+      if (!(tot > 0)) continue;
+      hp[p] += h;
+      for (let k = 0; k < nV; k++) out[p * nV + k] += h * w[V3_COL[V3_LEAN[k]]] / tot;
+    }
+  }
+  for (let p = 0; p < nP; p++) if (hp[p] > 0) for (let k = 0; k < nV; k++) out[p * nV + k] /= hp[p];
+  return out;
+}
+
+/** computeLean(ctx, pin, n): politics.lean[n, p, g] (percent, rows sum 100), steps 1-5 of s.5.1. Petite Bourgeoisie, Armed
+ *  Forces and Devout take the share of each profession Victoria 3's pop weights give them (v3Weight); the other six split the rest
+ *  by the table's leanings, drift and ownership. */
 export function computeLean(ctx, pin, n) {
   const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP;
   const igRows = tables.interest_groups?.rows ?? [];
@@ -58,6 +118,7 @@ export function computeLean(ctx, pin, n) {
   }
   const y = yh > 0 ? yy / yh : 0;
   const tenure = P.law[n * NLG + L.LAND_REFORM];
+  const v3 = v3Shares(ctx, pin, n), nV = V3_LEAN.length;
   for (let p = 0; p < nP; p++) {
     const pid = PI.ids[p] ?? '';
     const lean = new Float64Array(NG);
@@ -71,8 +132,11 @@ export function computeLean(ctx, pin, n) {
       } else { lean[MILL] = 60; lean[EX] = 30; lean[SQ] = 10; }
     } else {
       let sum = 0;
-      for (let g = 0; g < NG; g++) { const v = igRows[g]?.leanings?.[pid]; lean[g] = typeof v === 'number' ? v : 0; sum += lean[g]; }
-      if (!(sum > 0)) lean.fill(100 / NG);
+      for (let g = 0; g < NG; g++) {
+        const v = V3_LEAN.includes(g) ? 0 : igRows[g]?.leanings?.[pid];
+        lean[g] = typeof v === 'number' ? v : 0; sum += lean[g];
+      }
+      if (!(sum > 0)) for (let g = 0; g < NG; g++) lean[g] = V3_LEAN.includes(g) ? 0 : 100 / (NG - nV);
       if (pid === 'cottagers') { lean[SQ] -= 10 * y; lean[GR] += 10 * y; }
       if (pid === 'farmers' && tenure === 0) { lean[SQ] += 15; lean[GR] -= 15; }
       if (pid !== 'gentry' && P.rwN >= 4) {               // drift on the 3-year real-wage change
@@ -91,6 +155,12 @@ export function computeLean(ctx, pin, n) {
       for (let g = 0; g < NG; g++) if (lean[g] < 0) lean[g] = 0;
       let t = 0; for (let g = 0; g < NG; g++) t += lean[g];
       if (t > 0) for (let g = 0; g < NG; g++) lean[g] *= 100 / t;
+    }
+    let vs = 0;
+    for (let k = 0; k < nV; k++) vs += v3[p * nV + k];
+    if (vs > 0) {
+      for (let g = 0; g < NG; g++) lean[g] *= 1 - vs;
+      for (let k = 0; k < nV; k++) lean[V3_LEAN[k]] = 100 * v3[p * nV + k];
     }
     P.lean.set(lean, (n * nP + p) * NG);
   }
@@ -117,7 +187,7 @@ function minePort(world, tables) {
 }
 
 /**
- * computeClout(ctx, pin): weightS[s, g], clout[n, g] (s.5.2); scratch.wPG F64 nN x nP x 6 (weight by profession and
+ * computeClout(ctx, pin): weightS[s, g], clout[n, g] (s.5.2); scratch.wPG F64 nN x nP x NG (weight by profession and
  * group, for approval's real-wage term). politics.fix.clout overrides per entry.
  */
 export function computeClout(ctx, pin) {

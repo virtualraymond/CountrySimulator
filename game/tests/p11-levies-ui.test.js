@@ -219,10 +219,10 @@ test('night 3: membersOf uses the engine leanings (snapshot lean) and shows drif
   const { membersOf } = await import('../ui/screens/interests.js');
   const tables = { professions: { rows: [{ id: 'hands', name: 'Hands' }, { id: 'gentry', name: 'Gentry' }] } };
   const statik = { stateNation: [0], ids: { professions: ['hands', 'gentry'] } };
-  const lean = new Float64Array(2 * 6); lean[0 * 6 + 0] = 40; lean[1 * 6 + 0] = 0;   // me 0: hands 40% millmasters
+  const NG = 9, lean = new Float64Array(2 * NG); lean[0 * NG + 0] = 40; lean[1 * NG + 0] = 0;   // me 0: hands 40% millmasters (9 groups)
   const snap = { arrays: { pHead: Float64Array.from([100, 10]), lean } };
   const ig = { id: 'millmasters', leanings: { hands: 10, gentry: 5 } };
-  const first = { year: 1836, v: Array.from({ length: 12 }, (_, i) => (i === 0 ? 30 : 0)) };
+  const first = { year: 1836, v: Array.from({ length: 2 * NG }, (_, i) => (i === 0 ? 30 : 0)) };
   const m = membersOf(tables, snap, statik, 0, ig, [first, { year: 1837, v: [] }]);
   assert.equal(m.length, 1, 'gentry at 0% live lean drops out');
   assert.equal(m[0].lean, 40); assert.equal(m[0].drift, 10); assert.equal(m[0].members, 40);

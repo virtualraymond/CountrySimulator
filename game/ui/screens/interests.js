@@ -48,6 +48,9 @@ export const MOOD_EFFECT = Object.freeze({
   leagues: { pleased: 'works and mine output up (to +3%)', angry: 'strikes start sooner' },
   grange: { pleased: 'farm output up (to +4%)', angry: 'grain held back from market (to −10%)' },
   reform_clubs: { pleased: 'research up (to +8%)', angry: 'turmoil rises faster (to +20%)' },
+  petty_bourgeoisie: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
+  armed_forces: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
+  devout: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
 });
 
 /**

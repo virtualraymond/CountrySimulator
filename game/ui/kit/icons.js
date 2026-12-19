@@ -65,6 +65,10 @@ const LINE_ICONS = {
   'hard-hat': ln('<path d="M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7.5V12M14 7.5V12"/>'),
   'shovel-rail': ln('<path d="M3 13l7-7M8 4l4 4-2 2-4-4zM13 21l3-11M20 21l-3-11M14.2 14h4.6M13.4 18h6.2"/>'),
   'g-raw': ln('<path d="M12 3l8 9-8 9-8-9z"/>'),
+  // interest groups without painted emblems yet (19 Dec 2026): shop awning, crossed sabres, church spire
+  'ig-petty_bourgeoisie': ln('<path d="M3 9l2-5h14l2 5zM3 9c0 2 4 2 4 0 0 2 5 2 5 0 0 2 5 2 5 0 0 2 4 2 4 0M5 11v9h14v-9M10 20v-5h4v5"/>'),
+  'ig-armed_forces': ln('<path d="M4 4l13 13M20 4L7 17M15 19l4-4M5 15l4 4M3 21l3-3M21 21l-3-3"/>'),
+  'ig-devout': ln('<path d="M12 2v4M10 4h4M12 6l-5 6v9h10v-9zM10 21v-4a2 2 0 0 1 4 0v4"/>'),
 };
 
 const SVG = {
