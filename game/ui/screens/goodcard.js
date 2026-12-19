@@ -493,7 +493,7 @@ export function producingHtml(name, types, { build = false, label = 'Producing' 
   return `<div class="gx-prod">${head}<div class="gx-tiles">${types.map((t) => {
     const tip = t.locked ? `${t.name}: needs ${t.needs.join(', ')}` : `${t.name}: ${num(t.levels)} levels of yours`;
     const inner = `${icon(buildingIcon(t.type), { size: 40, label: t.name })}${t.levels > 0 ? `<b>${esc(num(t.levels))}</b>` : ''}${t.locked ? `<s>${icon('lock', { size: 11 })}</s>` : ''}`;
-    return build ? `<button type="button" class="gx-tile${t.locked ? ' off' : ''}" data-open="${t.levels > 0 ? 'building' : 'planner'}" data-args="${esc(JSON.stringify({ type: t.type }))}" title="${esc(tip)}">${inner}<em>${esc(t.name)}</em></button>`
+    return build ? `<button type="button" class="gx-tile${t.locked ? ' off' : ''}" data-open="planner" data-args="${esc(JSON.stringify({ type: t.type }))}" title="${esc(tip)}">${inner}<em>${esc(t.name)}</em></button>`
       : `<span class="gx-tile${t.locked ? ' off' : ''}" title="${esc(tip)}">${inner}</span>`;
   }).join('')}</div></div>`;
 }

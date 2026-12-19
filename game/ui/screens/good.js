@@ -57,7 +57,7 @@ export function soldBoughtHtml(m, hh = null) {
   const r = m.row, f = m.facts, est = (v) => (ok(v) ? `≈${esc(num(v))}` : DASH);
   const amt = (list, type) => list?.find((x) => x.type === type)?.amount;
   const typeRow = (t, amount, build) => `<li><span class="gd-bt">${icon(buildingIcon(t.type), { size: 30, label: t.name })}</span>`
-    + `<a class="lk" role="link" tabindex="0" data-open="${t.levels > 0 ? 'building' : 'planner'}" data-args="${args({ type: t.type })}">${esc(t.name)}</a>`
+    + `<a class="lk" role="link" tabindex="0" data-open="planner" data-args="${args({ type: t.type })}">${esc(t.name)}</a>`
     + (build && !t.locked ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(t.type)}" title="Build one level of ${esc(t.name)} in the best state">+<sup>${esc(num(t.levels))}</sup></button>` : '<span></span>')
     + `<b>${est(amount)}</b></li>`;
   const sellers = m.makers.filter((t) => t.levels > 0 || amt(f?.sold, t.type) > 0);
