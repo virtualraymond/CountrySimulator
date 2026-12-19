@@ -668,7 +668,7 @@ function health(env) {
     return { v, band: v > 70 ? 'jl-neg' : v > 40 ? 'jl-warn' : 'jl-ok', label: v, unit: 'qty', mark: sl > 0.1 ? 'warning' : null,
       note: sl > 0 ? `${Math.round(sl * 100)}% of city people in slums` : null, foreign: w.states.nation[s] !== env.me };
   });
-  return { id: 'health', group: 'people', compare: 'Disease pressure (0–100): crowding, slums, sanitation and ports',
+  return { id: 'health', group: 'people', compare: 'Disease pressure (0–100): crowding, slums, food and ports',
     legend: [{ band: 'jl-ok', word: 'under 40', icon: '·' }, { band: 'jl-warn', word: '40–70', icon: '▲' }, { band: 'jl-neg', word: 'over 70', icon: 'warning' }], states,
     explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
 }

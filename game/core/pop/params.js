@@ -11,7 +11,7 @@ export const POP = Object.freeze({
   LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
   // deaths: age multipliers child / work / old
   MAGE: Object.freeze([1.5, 0.4, 3.1]),
-  CITY_D: 1.25, COVER_D: 0.25, SLUM_D: 0.2, SLUM_D_CODES: 0.1,
+  CITY_D: 1.25, SLUM_D: 0.2, SLUM_D_CODES: 0.1,
   // s.5.3 net natural cap per group (share a year): births - normal deaths in [NET_LO, NET_HI]
   NET_LO: -0.04, NET_HI: 0.03,
   // s.5.4 starvation, Victoria 3's (common/defines/00_defines.txt NPops, static_modifiers starvation_penalty): a group starves under
@@ -22,7 +22,7 @@ export const POP = Object.freeze({
   // s.5.5 ageing a year
   UP_CHILD: 0.049, UP_WORK: 0.013,
   // s.6 cities, Lodging, health
-  SUBSIST_PLACE: 0.3, BASIC_PLACE: 0.5, CROWD_CAP: 4, H_FLOOR: 0.05, SAN_COVER: 20,
+  SUBSIST_PLACE: 0.3, BASIC_PLACE: 0.5, CROWD_CAP: 4, H_FLOOR: 0.05,
   P_SCALE: 60, TRAFFIC_K: 10, TRAFFIC_CAP: 2, RENT_MEMORY: 60, RENT_CAP: 1.2,
   // s.6.5 disease
   CHOL_REVERT: 0.05, CHOL_NOISE: 0.03, WAVE_CHANCE: 1 / 120, WAVE_ADD: 0.5,

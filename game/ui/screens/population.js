@@ -395,7 +395,8 @@ function stateRowHtml(r, isOpen, model) {
   const acts = `<div class="pp-acts"><button type="button" ${nav('workforce', { state: r.id })}>${icon('worker')}See workers</button>`
     + (r.famine?.share > 0 || r.famine?.famine ? `<button type="button" class="pp-tabgo" data-pp-tab="food">${icon('grain')}Food Security: causes and relief</button>` : '') + relief
     + `<button type="button" class="pp-q" data-on="1" title="Close the ports to sick arrivals (all your ports)">${icon('lock')}Quarantine the ports</button><button type="button" class="pp-q" data-on="0">${icon('check')}Lift the quarantine</button>`
-    + [['tenements', 'Tenements'], ['sanitation_works', 'Sanitation works'], ['hospital', 'Hospital']].map(([t, l]) => `<button type="button" ${nav('planner', { type: t })}>${icon('crane')}Build ${esc(l.toLowerCase())}</button>`).join('') + `</div>`;
+    + `<button type="button" ${nav('planner', { type: 'tenements' })}>${icon('crane')}Build tenements</button>`
+    + `<button type="button" ${nav('laws', { tab: 'institutions' })} title="The Health System institution lowers deaths in every state">${icon('bandage')}Health System</button></div>`;
   return `<div class="pp-r open" data-state="${esc(r.id)}">${head}<div class="pp-more"><div class="pp-kv4">`
     + kv('book', 'Literacy', value(r.literacy, 'pct', { icon: null, explain: `literacy:${r.id}` })) + kv('building', 'In cities', value(r.city, 'pct', { icon: null }))
     + kv('warning', 'Disease', diseaseCell(r.disease, r.id))

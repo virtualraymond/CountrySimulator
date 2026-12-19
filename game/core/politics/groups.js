@@ -8,6 +8,7 @@ import * as gates from '../research/gates.js';
 import { allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
 import { solOf } from '../people.js';
+import { cloutAdd } from '../progress/health.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 
@@ -150,6 +151,9 @@ export function computeClout(ctx,pin) {
     const capital = ctx.tables.states.index.get(ctx.tables.nations.rows[n]?.capital);
     const land = P.law[n*NLG+L.LAND_REFORM];
     if (land < 2) modifier[start+SQ] += .25;
+    // V3 Health System institution_modifier interest_group_ig_<devout | petty_bourgeoisie>_pol_str_mult 0.1 a level (progress/health.js)
+    const hc = cloutAdd(world,n);
+    if (hc) modifier[start+hc.group] += hc.value;
     const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
     // V3 law_private_schools institution_modifier interest_group_ig_intelligentsia_pol_str_mult 0.1 a level (Reform Clubs)
     if (P.law[n*NLG+L.EDUCATION] === 2) modifier[start+REF] += .1*schools;

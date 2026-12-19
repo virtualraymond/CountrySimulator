@@ -144,6 +144,43 @@ export function schoolsRowHtml(m) {
 }
 
 /**
+ * healthRowHtml(m) -> the Health System institution row in Politics (core/progress/health.js, Victoria 3 institution_health_system):
+ * the investment level with − / + (set_health), the size, what it does now (hover lines per level x size that add up), its Bureaucracy
+ * cost with the law's discount, what one more level costs, and the techs behind the cap.
+ */
+export function healthRowHtml(m) {
+  const S = m.get('health');
+  if (!S) return '';
+  const off = !(S.max > 0), lv = S.level, to = (d) => Math.max(S.min, Math.min(S.max, lv + d));
+  const mk = (d) => (off || to(d) === lv ? null : cmdAttrs({ cmd: 'set_health', args: { level: to(d) }, slot: 'health' }));
+  const capTxt = (S.capLines ?? []).map((l) => `${l.factor.replace(/_/g, ' ')} +${l.value}`).join(', ');
+  const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
+    title: off ? 'No Health System law: no institution. Pass a Health System law to invest in it' : `Investment level ${S.min} to ${S.max} (${capTxt || 'no tech yet: 1'}; at most 5); the size moves about one level a year toward it` });
+  const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
+  const E = S.effects ?? {}, k = S.size > 0 ? Math.max(1, Math.min(5, S.size)) : 0, per = (v) => (k > 0 ? v / k : 0);
+  const sgn = (v, d = 0) => `${v >= 0 ? '+' : '−'}${fmtPct(Math.abs(v), d)}`;
+  const at = (v, d = 0) => `${sgn(per(v), d)} a level x ${k.toFixed(2)} = ${sgn(v, d)}`;
+  const pts = (v) => `${per(v) >= 0 ? '+' : '−'}${Math.abs(per(v)).toFixed(1)} a level x ${k.toFixed(2)} = +${v.toFixed(2)}`;
+  const lines = off ? [] : [
+    ...(E.mort ? [`Deaths ${at(E.mort)}`] : []),
+    ...(E.mortWealth ? [`Deaths ${fmtPct(Math.abs(per(E.mortWealth)), 1)} a level per point of standard of living x ${k.toFixed(2)} (−${fmtPct(Math.abs(E.mortWealth) * 20, 0)} at 20)`] : []),
+    ...(E.food ? [`Food security ${at(E.food)}`] : []),
+    ...(E.solAll ? [`Standard of living ${pts(E.solAll)}`] : []),
+    ...(E.solUpper ? [`Upper strata standard of living ${pts(E.solUpper)}`] : []),
+    ...(E.clout ? [`${E.clout.group === 2 ? 'Devout' : 'Petty Bourgeoisie'} clout ${at(E.clout.value)}`] : []),
+    `Pollution harm ${sgn(E.pollution ?? 0)}: no effect here (no pollution model)`];
+  const sub = off ? 'No Health System law: no public health care' : `Size ${S.size.toFixed(2)}: ${lines[0] ?? ''}`;
+  const law = { charitable_health_system: 'Charitable Health System law', private_health_insurance: 'Private Health Insurance law' };
+  const mults = (S.costLines ?? []).map((l) => `${law[l.factor] ?? l.factor} ${fmtPct(l.value, 0)}`).join(', ');
+  const detail = off ? '' : lines.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
+    + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}${mults ? ` <small class="lw-dim">(${esc(mults)})</small>` : ''}</div>`
+    + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : `<div class="dl">At the cap: ${esc(capTxt || 'research Teaching hospitals')}</div>`)
+    + `<div class="dl">The size grows ${fmtPct(S.speed * 52, 0)} of a level a year. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
+  return v3Row({ key: 'sp:health', name: `${icon('bandage', { size: 14 })} Health System institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+    title: lines.join('\n') || 'Victoria 3 Health System institution', pv: pvSlot('health'), detail });
+}
+
+/**
  * workplaceRowHtml(m) -> the Workplace Safety institution row in Politics (core/politics/workplace.js, Victoria 3
  * institution_workplace_safety): the investment level with − / + (set_workplace_safety), the size, what it does to dangerous working
  * conditions and the wage floor (hover lines that add up), its Bureaucracy cost and what one more level costs.
@@ -176,7 +213,7 @@ export function workplaceRowHtml(m) {
 export function bureaucracyRowHtml(m) {
   const B = m.get('bureaucracy');
   if (!B) return '';
-  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', workplace: 'Workplace Safety institution', treasury_buildings: 'Treasury-owned building levels' };
+  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', health: 'Health System institution', workplace: 'Workplace Safety institution', treasury_buildings: 'Treasury-owned building levels' };
   const lines = (arr, sign) => arr.map((l) => `${label[l.factor] ?? l.factor}: ${sign}${f(l.value)}`);
   const hover = ['Produced', ...lines(B.producedLines, '+'), `= ${f(B.produced)}`, 'Used', ...lines(B.usedLines, ''), `= ${f(B.used)}`, `Balance ${f(B.balance)}`].join('\n');
   const eff = B.d > 0 ? `Short: ${fmtPct(B.d, 0)} extra waste on taxes and government dividends` : B.s > 0 ? `Surplus: state construction +${fmtPct(B.effects.constructionMult, 1)}` : 'Balanced: no waste, no construction bonus';

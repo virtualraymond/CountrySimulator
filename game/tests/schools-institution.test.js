@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { COMMANDS } from '../core/commands/index.js';
-import { eduStep, retireSchools } from '../core/progress/public.js';
+import { eduStep, retireOld } from '../core/progress/public.js';
 import { SCHOOLS, EDU, schoolState, schoolView, stepSize, accessOf, stateAccess, groupAccess } from '../core/progress/schools.js';
 import { nationPeople } from '../core/politics/bureaucracy.js';
 import { makeBuilding } from '../core/state.js';
@@ -52,7 +52,7 @@ test('no school buildings and no teachers: the old ones close and their staff ar
   w.buildings.push(makeBuilding(tables, { id: 'x:school', type: SCHOOL, state: s, capacity: 2 }));
   initFirm(w, tables, b);
   const ctx = { world: w, tables, reason() {}, alert() {}, scratch: {} };
-  retireSchools(ctx);
+  retireOld(ctx);
   assert.equal(w.buildings[b].closed, true);
   assert.equal(accessOf(EDU.PUBLIC, 1), 0.125);                                         // access is the law's rate x size, nothing else
 });

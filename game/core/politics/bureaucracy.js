@@ -20,6 +20,7 @@ import { HOLDER } from '../money.js';
 import { eduStep, typesOf, effOf, PUB, EXAMINED } from '../progress/public.js';
 import { fx as principleFx, fxLines } from './principles.js';
 import * as people from '../people.js';
+import { levelRange as healthRange, costMultOf as healthCost } from '../progress/health.js';
 import { levelRange as schoolRange } from '../progress/schools.js';
 import { lawStep as labourStep, levelRange as workplaceRange } from './workplace.js';
 
@@ -86,6 +87,10 @@ export const INSTITUTIONS = [
   { id: 'workplace', level: (world, n) => world.workplace?.level?.[n] ?? 0, costMult: () => NONE,
     range: (world, n) => workplaceRange(labourStep(world, n)), cmd: 'set_workplace_safety', score: 10 },
 ];
+
+// institution_health_system (core/progress/health.js): Charitable -20%, Private Health Insurance -40%; its cap comes from techs
+INSTITUTIONS.push({ id: 'health', level: (world, n) => world.health?.level?.[n] ?? 0, costMult: (world, n) => healthCost(world, n),
+  range: (world, n, tables) => healthRange(world, tables, n), cmd: 'set_health', score: 10 });
 
 /** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 or Private Schools -0.4, plus the Advanced research principle. */
 export function costMultOf(world, n) {

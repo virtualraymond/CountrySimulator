@@ -44,6 +44,8 @@ export const STEP = Object.freeze({
   'press.right_of_assembly': 'law_right_of_assembly', 'press.free_press': 'law_protected_speech',
   'franchise.crown_council': 'law_autocracy', 'franchise.property_franchise': 'law_wealth_voting',
   'franchise.broad_franchise': 'law_universal_suffrage',
+  'health_system.none': 'law_no_health_system', 'health_system.charitable': 'law_charitable_health_system',
+  'health_system.private_insurance': 'law_private_health_insurance', 'health_system.public_insurance': 'law_public_health_insurance',
 });
 const APPROVE = { strongly_approve: 2, approve: 1, neutral: 0, disapprove: -1, strongly_disapprove: -2 };
 

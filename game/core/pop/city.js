@@ -9,7 +9,6 @@ import { recipeOf } from '../production.js';
 import { registerHooks } from '../hooks.js';
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
-const SAN_TYPE = 'sanitation_works';
 
 /** placesOf(world, tables, s) -> H: Σ lodging buildings' capacity x lodging output a month (thousand places). */
 export function placesOf(world, tables, s) {
@@ -23,15 +22,6 @@ export function placesOf(world, tables, s) {
     }
   }
   return h;
-}
-
-/** sanitationLevels(world, tables, s) -> Σ sanitation_works levels x run (test model: jobs ÷ jobsPerLevel). */
-export function sanitationLevels(world, tables, s) {
-  const row = tables.buildings?.rows?.[tables.buildings.index.get(SAN_TYPE)];
-  const per = !tables.methods && row?.jobsPerLevel > 0 ? row.jobsPerLevel : 1;
-  let lv = 0;
-  for (const b of world.buildings) if (b.state === s && b.type === SAN_TYPE && b.capacity > 0) lv += b.capacity / per * b.run;
-  return lv;
 }
 
 /**
@@ -122,9 +112,7 @@ export function update(ctx, I, mf) {
     }
     C.Ps[s] = Ps;
     Pp.places[s] = H;
-    // sanitation cover, crowding, fed bonus, traffic, pressure (s.6.3)
-    const pcov = pinOf(world, tables, 'cov', s);
-    Pp.cov[s] = pcov !== undefined ? pcov : Pc > 0 ? Math.min(1, POP.SAN_COVER * sanitationLevels(world, tables, s) / Pc) : 0;
+    // crowding, fed bonus, traffic, pressure (s.6.3); no sanitation cover (no sanitation works, as Victoria 3)
     const kappa = !active ? 1 : Pr > 0 ? Math.min(POP.CROWD_CAP, POP.BASIC_PLACE * (Pr + Ps) / Math.max(H, POP.H_FLOOR * Pr)) : 0;
     Pp.crowd[s] = kappa;
     const fedCity = Pc > 0 ? fedW / Pc : 1;
@@ -132,7 +120,7 @@ export function update(ctx, I, mf) {
     const ptr = pinOf(world, tables, 'traffic', s);
     const traffic = ptr !== undefined ? ptr : tMean > 0 ? POP.TRAFFIC_K * Math.min(POP.TRAFFIC_CAP, Pp.trafficAcc[s] / tMean) : 0;
     const ppr = pinOf(world, tables, 'pressure', s);
-    Pp.pressure[s] = ppr !== undefined ? ppr : clamp(POP.P_SCALE * kappa * (1 - Pp.cov[s]) * (1 - 0.5 * fb) + traffic, 0, 100);
+    Pp.pressure[s] = ppr !== undefined ? ppr : clamp(POP.P_SCALE * kappa * (1 - 0.5 * fb) + traffic, 0, 100);
     // rent memory and Housing law (s.6.4)
     const price = lodgingPrice(world, tables, s);
     Pp.rentAvg[s] = I.first ? price : Pp.rentAvg[s] + (price - Pp.rentAvg[s]) * mf / POP.RENT_MEMORY;

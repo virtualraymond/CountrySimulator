@@ -21,6 +21,7 @@ import { replacePart, idOf, canonical } from '../pm.js';
 import { HOLDER } from '../money.js';
 import { isFixedType } from '../trade/centre.js';
 import { setSchools } from '../progress/schools.js';
+import { setHealth } from '../progress/health.js';
 import { setWorkplace } from '../politics/workplace.js';
 import { lineOf, bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
@@ -79,6 +80,13 @@ export const COMMANDS = {
   set_workplace_safety(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const why = setWorkplace(ctx, n, cmd.args?.level);
+    if (why) reject(ctx, cmd, why);
+  },
+
+  /** set_health { level }: the Health System institution's investment level: 0 under No Health System, else 1..the tech cap (progress/health.js). */
+  set_health(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const why = setHealth(ctx, n, cmd.args?.level);
     if (why) reject(ctx, cmd, why);
   },
 

@@ -55,6 +55,7 @@ import { blocsView } from './blocview.js';
 import { claimPower, gdpGoldAll, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { schoolView } from '../core/progress/schools.js';
+import { healthView } from '../core/progress/health.js';
 import { WORKPLACE, workplaceLevel, workplaceView } from '../core/politics/workplace.js';
 import { bureauOf } from '../core/politics/bureaucracy.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
@@ -1116,6 +1117,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'debtsWith': return debtsWith(env, args ?? {});
     case 'levies': return levies(env);
     case 'schools': return plain(schoolView(env.sim.world, env.sim.tables, env.me));   // the Schools institution (core/progress/schools.js)
+    case 'health': return plain(healthView(env.sim.world, env.sim.tables, env.me));   // the Health System institution (core/progress/health.js)
     case 'workplace': return plain(workplaceView(env.sim.world, env.sim.tables, env.me));   // the Workplace Safety institution (core/politics/workplace.js)
     case 'bureaucracy': return plain(bureauOf(env.sim.world, env.sim.tables, env.me));   // Bureaucracy: produced, used, effects (core/politics/bureaucracy.js)
     case 'campaignOdds': return campaignOdds(env, args ?? {});

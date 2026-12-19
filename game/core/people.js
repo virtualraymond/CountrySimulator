@@ -84,13 +84,14 @@ export function famineHeads(world, s) {
 export const cpi = (world, s) => world.households.cpi[s];
 
 /**
- * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE), 0, 99); the
+ * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE) + Health System add, 0, 99); the
  * hunger moves it through fE. wl stays the spending level (basket, rho); sol is how well people live.
  */
 export function solOf(world, g) {
   const H = world.households, wl = H.wl?.[g] ?? 0;
   const fE = H.fE ? H.fE[g] : 1;
-  return Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE)));
+  const add = world.health?.solAdd?.[g] ?? 0;   // Health System state_(upper_strata_)standard_of_living_add (progress/health.js)
+  return Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE) + add));
 }
 
 /** famineFactor(world, g) -> phi = min(1, sol ÷ wl) (1 when fed or wl = 0): scales lsr and the migration ls term. */

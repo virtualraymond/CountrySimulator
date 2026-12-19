@@ -141,7 +141,7 @@ export function bestMethod(world, tables, n, type) {
  */
 export function buildingOpen(world, tables, n, type) {
   const row = tables.buildings?.rows[idx(tables.buildings, type)];
-  if (!row) return false;
+  if (!row || row.retired) return false;                        // retired rows (hospital, sanitation works: core/progress/health.js) never open
   if (!tables.techs || !Array.isArray(row.unlockTechs)) return row.fromYear == null || yearOf(world) >= row.fromYear;
   if (!(row.start || (row.unlockTechs.length && knows(world, tables, n, row.unlockTechs[0])))) return false;
   const ms = tables.methods ? tables.methods.rows.map((m, i) => [m, i]).filter(([m]) => m.building === row.id) : [];

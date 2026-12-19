@@ -37,7 +37,7 @@ export const id = 'laws';
 export const LG_GLYPH = Object.freeze({
   economic_system: '⚙', tariff: '🛃', monetary_standard: '🪙', banking: '🏦', working_hours: '⏱', combination: '✊',
   poor_relief: '🍲', land_reform: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
-  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠',
+  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠', health_system: '⚕',
 });
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
 export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢',
@@ -47,7 +47,7 @@ export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', ex
 export const LAW_COLUMNS = Object.freeze([
   { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration'] },
   { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_reform'] },
-  { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'factory_smoke', 'housing'] },
+  { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'health_system', 'factory_smoke', 'housing'] },
 ]);
 
 /** glyph(g, label, colourVar?) -> an icon element (.ic, role img, aria-label) like the kit's third tier. */

@@ -10,6 +10,7 @@ import { solOf } from '../people.js';
 import { partsOf, stepGroupsOf, stepRow } from '../pm.js';
 import { recipeOf } from '../production.js';
 import { fx as principleFx } from '../politics/principles.js';
+import { mortMult } from '../progress/health.js';
 import { conditionsOf, conditionsMult } from '../politics/workplace.js';
 
 export { starvation };
@@ -118,10 +119,9 @@ export function month(ctx, I, C, mf) {
     const frontier = 1 + POP.FRONTIER * (fl0 > 0 ? (workers > 0 ? Math.min(1, fl0 / (0.1 * workers)) : 1) : 0);
     const pcs = pinOf(world, tables, 'cityShare', s);
     const cs = pcs !== undefined ? pcs : C.cityShare[s];
-    const cov = Pp.cov[s];
     const slumK = world.nations.housing[nat[s]] === HOUSING.CODES ? POP.SLUM_D_CODES : POP.SLUM_D;
-    const health = world.nations.health[nat[s]];
-    const mort = 1 + principleFx(world, nat[s], 'mortality');   // Power Bloc principles: Food standardization (state_mortality_mult)
+    const pr = principleFx(world, nat[s], 'mortality');          // Power Bloc principles: Food standardization (state_mortality_mult)
+    const food = world.health?.food?.[nat[s]] ?? 0;               // Health System state_food_security_add (progress/health.js)
     const born = new Float64Array(P);
     for (let p = 0; p < P; p++) {
       const g = s * P + p, o = g * 3;
@@ -129,22 +129,24 @@ export function month(ctx, I, C, mf) {
       if (!(N > 0)) { Pp.dRate[g] = 0; continue; }
       const c = M.prof[p];
       const pfe = pinOf(world, tables, 'fed', s, p);
-      const fE = pfe !== undefined ? pfe : world.households.fE ? world.households.fE[g] : 1, hunger = starvation(fE);   // V3 starvation_penalty: births x, deaths x
+      const fE = pfe !== undefined ? pfe : world.households.fE ? world.households.fE[g] : 1, hunger = starvation(fE + food);   // V3 starvation_penalty by food security
       // standard of living in V3 points (hunger lowers it); a group with no spending level yet sits at V3's equilibrium SoL
       const ps = pinOf(world, tables, 'sol', s, p);
       const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : G.EQ_SOL);
       // per thousand a year: V3's monthly rate x 12,000
       const B = v3Birth(sol) * 12000 * hunger.births * (1 - POP.LIT_B * Pp.lit[g]) * (1 - POP.CITY_B * cs) * frontier * c.births;
       let births = B / 1000 * N * k;
-      // city death factor (s.5.3): city groups (1.25 - 0.25 cov)(1 + 0.2 slumShare); servants by svCity; country 1
-      const cityF = POP.CITY_D - POP.COVER_D * cov;
+      // city death factor (s.5.3): city groups 1.25 (1 + 0.2 slumShare); servants by svCity; country 1 (no sanitation cover, as V3)
+      const cityF = POP.CITY_D;
       let fC = 1;
       if (c.city === 1 && !c.ownHouse) {
         const slumShare = N > 0 ? Pp.slum[g] / N : 0;
         fC = cityF * (1 + slumK * slumShare);
       } else if (c.city === 'sv') fC = C.svCity[s] * cityF + (1 - C.svCity[s]);
       // deaths follow the standard of living, not the food eaten (V3 mortality by SoL x starvation x our factors)
-      const D = v3Mortality(sol) * 12000 * hunger.deaths * health * fC * (1 + wm[g]) * mort;
+      // V3 state_mortality_mult adds up: the principle, the Health System's level and its wealth term (sol stands for wealth)
+      const mort = Math.max(0, 1 + pr + mortMult(world, nat[s], sol));
+      const D = v3Mortality(sol) * 12000 * hunger.deaths * fC * (1 + wm[g]) * mort;
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

@@ -19,8 +19,8 @@ export const V3_FARM = Object.freeze({ cottagers: 1, farmers: 1, hands: -1, serv
 /** Law groups in laws groupOrder (= dense index lg). */
 export const LG_IDS = Object.freeze(['economic_system', 'tariff', 'monetary_standard', 'banking', 'working_hours',
   'combination', 'poor_relief', 'land_reform', 'immigration', 'education', 'press', 'public_spending', 'factory_smoke',
-  'franchise', 'patents', 'housing']);
-export const NLG = 16;
+  'franchise', 'patents', 'housing', 'health_system']);
+export const NLG = 17;
 export const L = Object.freeze(Object.fromEntries(LG_IDS.map((id, i) => [id.toUpperCase(), i])));
 
 /** Victoria 3 country_leverage_resistance_mult by law step (laws/01_economic_system, 01_trade_policy, 02_migration, 02_free_speech). */
@@ -28,14 +28,14 @@ export const LEVERAGE_LAW = Object.freeze({ economic_system: [0.25, 0, 0, 0.25],
 
 /** Mirrors (R8): nations.<field> = step index, in law-group order. lg 0-3 are the P1-P3 fields. */
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
-  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing']);
+  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem']);
 
 /** Land Reform step -> the movement step the migration out-limit reads (nations.movement is derived from it, V3WAY s.2):
  * Serfdom 0 (tied to the land), Tenant Farmers 1 (internal passports), Commercialized Agriculture and Homesteading 2 (free movement). */
 export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0]);
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0]);   // Health System: none (V3 history)
 
 /** Building classes (s.2 outMult): farm 0, mine 1, works 2, other 3. */
 export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });

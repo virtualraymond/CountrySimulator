@@ -85,7 +85,8 @@ const ROWS_19DEC = Object.freeze({ 6: [0, 4], 8: [8, 4], 10: [10, 3] });   // [l
  */
 export function remapLaws19Dec(world) {
   const P = world.politics, nN = world.dims?.nNations;
-  if (!P || P.lawLayout >= 3 || !(nN > 0) || !P.law) return [];
+  if (!P || P.lawLayout >= 4 || !(nN > 0) || !P.law) return [];
+  if (P.lawLayout >= 3) return restrideHealth(P, nN);
   if (P.lawLayout === undefined) remapRows(world, P, nN);
   // layout 2 -> 3: Housing (law group 15) loses Public housing (step 3, law row 55): its holders go to Rent controls
   const NLG15 = 16, h = world.nations?.housing;
@@ -101,6 +102,26 @@ export function remapLaws19Dec(world) {
     P.calc = c;
   }
   P.lawLayout = 3;
+  restrideHealth(P, nN);
+  return ['politics.law'];
+}
+
+/**
+ * restrideHealth(P, nN) -> names remapped. Layout 3 -> 4 (19 Dec 2026, Raymond: Victoria 3's Health System law group): law group
+ * 16 health_system is appended, so the per-group arrays (law, since, window) go from 16 to 17 a nation, the new group at step 0
+ * (No Health System). Its four law rows are appended to laws.json: padLawRows widens the per-row arrays. The nations.healthSystem
+ * mirror is filled by fillMissing.
+ */
+export function restrideHealth(P, nN) {
+  const A = 16, B = 17;
+  for (const k of ['law', 'since', 'window']) {
+    const a = P[k];
+    if (!a || a.length !== nN * A) continue;
+    const b = new a.constructor(nN * B);
+    for (let n = 0; n < nN; n++) for (let lg = 0; lg < A; lg++) b[n * B + lg] = a[n * A + lg];
+    P[k] = b;
+  }
+  P.lawLayout = 4;
   return ['politics.law'];
 }
 

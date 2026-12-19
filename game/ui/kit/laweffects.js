@@ -35,6 +35,8 @@ const relief = k => [['Jobless relief', (k === 3 ? '50%' : '40%') + ' of local w
 // Education System (V3 01_education_system.txt): the Schools institution also gives Academics +5 political strength a level.
 const schools = share => [['Schools institution', share + '% education access per level (1 to 5)'], ['Funding', 'Each level costs Bureaucracy, not money'],
   ['Academics', '+5 political strength per level']];
+const health = cost => [['Health System institution', 'Invest 1 to 5 levels (Teaching hospitals, Public health boards, Trained nursing, Filtered water and Microbe science raise the cap)'],
+  ['Funding', 'Each level costs Bureaucracy' + (cost ? `, ${cost}` : '') + ', not money']];
 const publicSchools = [...schools(12.5), ['Literacy', 'Grows +0.12 percentage points a year at any level'],
   soon('Assimilation', '+12.5% per level'), soon('Education fervour', '+5 per level')];
 // Free Speech (V3 02_free_speech.txt), by step.
@@ -142,6 +144,10 @@ const rows = {
   'housing.no_housing_rules': [['City mortality', 'Up to +20% from slums']],
   'housing.building_codes': [['City mortality', 'Up to +10% from slums']],
   'housing.rent_controls': [['Rent ceiling', '1.2× the state’s five-year average rent']],
+  'health_system.none': [['Health System institution', 'None: no public health care']],
+  'health_system.charitable': [...health('−20%'), ['Mortality', '−3% per level'], ['Food security', '+2% per level'], ['Political strength', 'Devout +10% per level'], soon('Pollution harm to health', '−10% per level')],
+  'health_system.private_insurance': [...health('−40%'), ['Mortality', '−0.2% per level for each point of standard of living'], ['Upper strata standard of living', '+0.5 per level'], ['Political strength', 'Petty Bourgeoisie +10% per level'], soon('Pollution harm to health', '−10% per level')],
+  'health_system.public_insurance': [...health(null), ['Mortality', '−5% per level'], ['Standard of living', '+0.5 per level'], soon('Pollution harm to health', '−15% per level')],
 };
 
 // What the game does first, then Victoria 3's effects it does not simulate yet.
