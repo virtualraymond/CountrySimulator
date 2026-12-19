@@ -306,8 +306,8 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     }
     Object.assign(arrays, { conGov, conPriv });
   }
-  {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
-    const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i]; arrays.sOutput = so;
+  {   // GDP a week per state, as Victoria 3 (concept_gdp_desc: production at market price less the goods used as inputs) and outputYear: the State screen's GDP and its 52-week ring
+    const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i] - bInputs[i]; arrays.sOutput = so;
   }
   // P1-2: C axis
   put(arrays, 'used', copy(w.flows.used));
