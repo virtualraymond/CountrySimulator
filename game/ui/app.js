@@ -65,6 +65,10 @@ const screenIcon = (s, size, dock = false) => {
   return icon(iconTier(id) === 'art' ? id : s.icon, { size });
 };
 
+/** Outliner sections folded by the player (V3 outliner headers); kept in localStorage, shared with screens/outline.js. */
+const FOLD_KEY = 'lon.outliner.folded.v1';
+const foldedNow = () => { try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch { return new Set(); } };
+
 function shellHtml() {
   const groups = [];
   const onRail = (s) => s.slot === 'main' && s.nav !== false && (s.id === 'building' || s.id === 'laws' || !DOCK_BIG.includes(s.id)) && !DOCK_SMALL.includes(s.id);   // Buildings and Laws sit on the rail and on the dock (UI rework s.1)
@@ -73,6 +77,7 @@ function shellHtml() {
   const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"><span>${esc(g)}</span></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
     .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button><span class="rail-cap" aria-hidden="true">${esc(s.name)}</span>`).join('')).join('');
   const dockB = (id, big) => { const s = screenById(id); if (!s) return '';
+    if (id === 'map') return `<span class="dk-mm"><button type="button" class="dk-b" data-mapmodes title="Map modes" aria-label="Map modes">${screenIcon(s, 30)}<span class="dk-l">Map</span></button><div id="dk-modes"></div></span>`;   // V3: the globe beside the dock opens the map-mode list (ui/map/map.js)
     if (id === 'building') return `<button type="button" class="dk-b big" data-bar="construction" title="Construction" aria-label="Construction">${screenIcon(s, 56, true)}<span class="dk-l">Build</span></button>`;   // V3: the hammer opens the construction bar along the foot, nothing else
     return `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}<span class="dk-l">${esc(id === 'laws' ? 'Politics' : s.name)}</span></button>`; };
   const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
@@ -99,7 +104,9 @@ function shellHtml() {
         <button type="button" class="pn-btn" data-close title="close (Escape)">${icon('close', { size: 18 })}</button></div>
       <main id="screen" tabindex="-1"></main>
     </section>
-    <aside id="outliner"><div id="slot-conbar"></div><div id="slot-watch"></div><div class="ol-h">${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></div><div id="alerts"><div id="slot-alerts"></div></div></aside>
+    <aside id="outliner"><div id="slot-conbar"></div><div class="ol-scroll">
+      <section class="ol-sec${foldedNow().has('alerts') ? ' folded' : ''}" data-sec="alerts"><button type="button" class="ol-h" data-fold="alerts"><span class="ol-chev" aria-hidden="true"></span>${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></button><div id="alerts" class="ol-body"><div id="slot-alerts"></div></div></section>
+      <div id="slot-olmarket"></div><div id="slot-watch"></div><div id="slot-oligs"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
@@ -381,6 +388,15 @@ async function boot() {
         if (pm.barIsOpen()) { pm.closeBar(); if (current?.def.id === 'planner') closePanel(); } else open('planner', {}); });
       return;
     }
+    const fold = e.target.closest('#outliner [data-fold]');
+    if (fold) {
+      const sec = fold.closest('.ol-sec'), f = foldedNow(), k = fold.dataset.fold;
+      if (f.has(k)) f.delete(k); else f.add(k);
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify([...f])); } catch { /* private mode: fold for this visit only */ }
+      sec?.classList.toggle('folded', f.has(k)); fold.setAttribute('aria-expanded', String(!f.has(k)));
+      return;
+    }
+    if (e.target.closest('#dock [data-mapmodes]')) { bus.emit('mapmodes', {}); return; }
     const o = e.target.closest('[data-open]');
     if (o) { open(o.dataset.open, o.dataset.args ? JSON.parse(o.dataset.args) : {}); return; }
     const sp = e.target.closest('#speed [data-speed]');

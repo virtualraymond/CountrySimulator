@@ -215,18 +215,26 @@ function goodCat(gid) {
   return r?.category ?? r?.kind ?? 'raw';
 }
 
-// map-mode picker (V3 lens list): closed, one round button showing the active mode's icon; open, every mode in one
-// alphabetical list (name left, icon right, the active one framed in gold) above a strip naming the active mode
+// map-mode picker (V3 lens list): the dock's Map button (ui/app.js, bus 'mapmodes') opens every mode in one alphabetical
+// list (name left, icon right, the active one framed in gold) above a strip naming the active mode, drawn in #dk-modes
 let openGroup = false;
 function toolbarHtml() {
+  if (!openGroup) return '';
   const locked = lockedSet(unlocked);
   const act = overlayById(view.overlay);
   const modes = [...OVERLAY_MENU].sort((x, y) => x.name.localeCompare(y.name));
-  const list = !openGroup ? '' : `<div class="mp-gmenu" role="menu">${modes.map((o) => (locked.has(o.id)
+  return `<div class="mp-gmenu" role="menu">${modes.map((o) => (locked.has(o.id)
     ? `<button type="button" disabled title="${esc(`${o.name}: not yet (needs ${o.phase})`)}"><span>${esc(o.name)}</span>${icon('lock', { label: 'locked' })}</button>`
     : `<button type="button" data-ov="${esc(o.id)}" role="menuitem" class="${view.overlay === o.id ? 'on' : ''}"><span>${esc(o.name)}</span>${icon(o.icon)}</button>`)).join('')}</div>`
     + `<button type="button" data-grp="1" class="mp-cur">${icon('down-arrow', { label: 'close' })}${esc(act?.name ?? 'Map modes')}</button>`;
-  return `<span class="mp-grp${openGroup ? ' open' : ''}"><button type="button" data-grp="1" class="mp-gbtn" aria-expanded="${openGroup}" title="${esc(`Map mode: ${act?.name ?? 'none'}`)}">${icon(act?.icon ?? 'map', { size: 22 })}</button>${list}</span>`;
+}
+const pickerEl = () => document.getElementById('dk-modes');
+function setPicker(open) {
+  openGroup = open;
+  const p = pickerEl();
+  if (p) { p.innerHTML = toolbarHtml(); p.classList.toggle('open', openGroup); }
+  document.querySelector('#dock [data-mapmodes]')?.classList.toggle('on', openGroup);
+  el?.querySelector('.mp')?.classList.toggle('picking', openGroup);
 }
 
 function subHtml() {
@@ -264,20 +272,20 @@ function legendTop() {
 
 function drawChrome() {
   if (!el) return;
-  el.querySelector('.mp-bar').innerHTML = toolbarHtml();
+  setPicker(openGroup);
   el.querySelector('.mp-sub').innerHTML = subHtml();
   stackHead();
 }
 
 /**
- * stackHead(): the lens header (.mp-head) and the good strip (.mp-sub) are both pinned near the bottom-left, so on the
+ * stackHead(): the lens header (.mp-head) and the good strip (.mp-sub) are both pinned near the bottom-left above the dock, so on the
  * Prices lens the header covered the strip's first goods (night 3). Lift the header above the strip when the strip shows;
  * both share the same CSS zoom, so the strip's offsetHeight is in the header's units.
  */
 function stackHead() {
   const sub = el?.querySelector('.mp-sub'), head = el?.querySelector('.mp-head');
   if (!sub || !head) return;
-  head.style.bottom = sub.innerHTML.trim() && sub.offsetHeight > 0 ? `${60 + sub.offsetHeight + 6}px` : '';
+  head.style.bottom = sub.innerHTML.trim() && sub.offsetHeight > 0 ? `${104 + sub.offsetHeight + 6}px` : '';
 }
 
 const zoomFactor = () => (g3 ? 1 + g3.globe.cam.zoom * 3 : ZOOMS[view.zoom] ?? 1);
@@ -1003,9 +1011,9 @@ export function mount(target, ctx) {
   };
   const click = (e) => {
     const gb = e.target.closest('[data-grp]');
-    if (gb) { openGroup = !openGroup; drawChrome(); return; }
+    if (gb) { setPicker(!openGroup); return; }
     const ov = e.target.closest('[data-ov]');
-    if (ov) { followSaved = null; openGroup = false; setOverlay(ov.dataset.ov); return; }
+    if (ov) { followSaved = null; setPicker(false); setOverlay(ov.dataset.ov); return; }
     const g = e.target.closest('[data-good]');
     if (g) { followSaved = null; view.good = g.dataset.good; setOverlay('prices'); return; }
     const r = e.target.closest('[data-ref]');
@@ -1032,15 +1040,19 @@ export function mount(target, ctx) {
     e.preventDefault();
     openMenu(s, e.clientX, e.clientY);
   };
-  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); if (openGroup && !e.target.closest?.('.mp-grp')) { openGroup = false; drawChrome(); } };
-  const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) { openGroup = false; drawChrome(); } } };
+  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); if (openGroup && !e.target.closest?.('.dk-mm')) setPicker(false); };
+  const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) setPicker(false); } };
   const host = el;
   host.addEventListener('click', click);
+  const picker = pickerEl();
+  const pickClick = (e) => { if (e.target.closest('[data-grp], [data-ov]')) click(e); };   // the list only: never a map cell
+  picker?.addEventListener('click', pickClick);
   host.addEventListener('contextmenu', ctxMenu);
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', escKey);
   offs = [
-    () => host.removeEventListener('click', click), () => host.removeEventListener('contextmenu', ctxMenu),
+    () => host.removeEventListener('click', click), () => picker?.removeEventListener('click', pickClick), () => setPicker(false),
+    ctx.bus.on('mapmodes', () => setPicker(!openGroup)), () => host.removeEventListener('contextmenu', ctxMenu),
     () => document.removeEventListener('pointerdown', outside), () => document.removeEventListener('keydown', escKey),
     ctx.bus.on('overlay', (p) => {
       if (!p?.cycle) return;      // our own 'overlay' events carry an id, not a cycle

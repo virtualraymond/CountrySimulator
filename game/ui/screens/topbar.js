@@ -118,7 +118,7 @@ export function worksChip(w) {
 
 /** topbarHtml(model) -> the top bar items (s.8 T1). */
 export function topbarHtml(m) {
-  const r1 = [];
+  const r1 = [], r2 = [];   // V3: the big meters on the first row, the smaller figures under them
   const bar = (f, kind = 'gold') => `<span class="tb-bar ${kind}"><i style="width:${ok(f) ? Math.round(Math.max(0, Math.min(1, f)) * 100) : 0}%"></i></span>`;
   const meter = (screen, args, ic, big, f, kind, title) => item(screen, args, `${ic}<span class="tb-mv">${big}${bar(f, kind)}</span>`, title).replace('class="tb-i"', 'class="tb-i tb-m"');
   // Treasury and the weekly balance together, "£854 (+£34/wk)" (green / red with ▲▼); bar = cash on hand against a year's revenue
@@ -152,11 +152,11 @@ export function topbarHtml(m) {
     ? ex(`standing:${m.nid}`, `<span class="tb-big tn tn-fame">${esc(num(m.standing, 0))}${m.standingRank ? `<small> #${m.standingRank}</small>` : ''}</span>`)   : '', m.standingBest > 0 ? m.standing / m.standingBest : null, 'gold', 'Prestige; bar: against the leading nation. Opens the Verdict'));
   // Credit dial (kept: phase word + icon, strain, notch)
   const Cr = m.credit;
-  if (Cr.on) r1.push(item('money', { tab: 'credit' }, `<span data-explain="conf:${esc(m.nid)}" tabindex="0">${dial({ conf: Cr.conf, phase: Cr.phase, panic: Cr.panic, strain: Cr.strain, size: 50 })}</span>${ok(Cr.bankRate) ? `<span class="tb-mv">${ex(`conf:${m.nid}`, `<span class="tb-big">${esc(pct(Cr.bankRate))}</span>`)}</span>` : ''}`, creditTip(Cr)).replace('class="tb-i"', 'class="tb-i tb-m tb-cr"'));
+  if (Cr.on) r1.push(item('money', { tab: 'credit' }, `<span data-explain="conf:${esc(m.nid)}" tabindex="0">${dial({ conf: Cr.conf, phase: Cr.phase, panic: Cr.panic, strain: Cr.strain, size: 40 })}</span>${ok(Cr.bankRate) ? `<span class="tb-mv">${ex(`conf:${m.nid}`, `<span class="tb-big">${esc(pct(Cr.bankRate))}</span>`)}</span>` : ''}`, creditTip(Cr)).replace('class="tb-i"', 'class="tb-i tb-m tb-cr"'));
   else r1.push(item('money', { tab: 'credit' }, `${icon('gauge', { size: 30, label: 'credit' })}${notYet()}`, 'Credit').replace('class="tb-i"', 'class="tb-i tb-m"'));
-  // one row (UI pass 3): icon, number, an optional small bar, and a title that names the item
+  // second row (V3): icon and number, with a title that names the item
   const warn = [];   // warnings sit in the top bar's right half beside the alert medallions (theme.css .tb-warn), not in the strip
-  const small = (screen, args, ic, body, title) => r1.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
+  const small = (screen, args, ic, body, title) => r2.push(item(screen, args, `${ic}${body}`, title).replace('class="tb-i"', 'class="tb-i tb-s"'));
   if (ok(E.debt) && E.debt > 0) small('money', { tab: 'credit' }, icon('scroll', { label: 'debt', size: 20 }), ex(`debt:${m.nid}`, `<span class="tn tn-warn">${esc(money(E.debt))}</span>`), 'National debt');
   const P = m.people ?? {};
   if (ok(P.pop)) small('population', null, art('ui-population', 'people', 'people', 20), ex(`pop:${m.nid}`, esc(kHeads(P.pop))), `People in your states${ok(P.literacy) ? `; literacy ${pct(P.literacy)}` : ''}. Opens Population`);
@@ -182,10 +182,10 @@ export function topbarHtml(m) {
   small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
-  if (m.works) r1.push(worksChip(m.works));
-  if (m.binding) r1.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
-  r1.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig', { label: 'clout' })}${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));
-  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div></div>${warn.length ? `<div class="tb-warn" role="group" aria-label="warnings">${warn.join('')}</div>` : ''}`;
+  if (m.works) r2.push(worksChip(m.works));
+  if (m.binding) r2.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
+  r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig', { label: 'clout' })}${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));
+  return `<div class="tb" role="group" aria-label="nation"><div class="tb-r1">${r1.join('')}</div><div class="tb-r2">${r2.join('')}</div></div>${warn.length ? `<div class="tb-warn" role="group" aria-label="warnings">${warn.join('')}</div>` : ''}`;
 }
 
 /** voiceRing(list, nid) -> small SVG ring + mood glyphs (pure). */
