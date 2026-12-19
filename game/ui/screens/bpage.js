@@ -21,7 +21,7 @@ import { tone } from '../kit/tone.js';
 import { goodName, stateName, nationName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
 import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, tradeHtml } from './building.js';
-import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
+import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId, pmEffect } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
 
 export const UI = { tab: 'info', compare: false, pm: null };   // pm: the method group whose dropdown is open
@@ -362,6 +362,21 @@ export function ioHtml(tables, c) {
     + `<span class="cp-x" title="Jobs, whole building">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>`;
 }
 
+/** effectHtml(tables, e, own) -> a method option's effect (bmodel pmEffect, per level a week) as Victoria 3 lists it on each method:
+ *  goods used -> goods made, then jobs by profession. own = a power, labour or secondary option: signed changes over the base option. */
+export function effectHtml(tables, e, own = false) {
+  const prof = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
+  const q = (v) => (own ? signed(num1, v) : num1(v));
+  const g = (x, verb) => { const id = x.good.replace(/^service:/, ''), n = goodName(tables, id);
+    return `<span class="cp-g" title="${esc(`${n}: ${q(x.qty)} ${verb} a week, per level`)}">${icon(`g-${id}`, { size: 14, label: n })}${esc(q(x.qty))}</span>`; };
+  const j = (x) => `<span class="cp-g" title="${esc(`${prof(x.prof)}: ${own ? signed(kHeads, x.qty) : kHeads(x.qty)} jobs per level`)}">${icon('worker', { size: 13 })}${esc(own ? signed(kHeads, x.qty) : kHeads(x.qty))} ${esc(prof(x.prof))}</span>`;
+  if (!e.inputs.length && !e.outputs.length && !e.staff.length) return `<span class="na">${own ? 'no change: the base option' : 'no goods or jobs'}</span>`;
+  const goods = own
+    ? [e.inputs.length ? `<span class="cp-io">uses ${e.inputs.map((x) => g(x, 'used')).join(' ')}</span>` : '', e.outputs.length ? `<span class="cp-io">makes ${e.outputs.map((x) => g(x, 'made')).join(' ')}</span>` : '']
+    : [`<span class="cp-io">${e.inputs.length ? e.inputs.map((x) => g(x, 'used')).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${e.outputs.length ? e.outputs.map((x) => g(x, 'made')).join(' ') : '<span class="na">nothing</span>'}</span>`];
+  return goods.filter(Boolean).join('') + (e.staff.length ? `<span class="cp-io">${e.staff.map(j).join(' ')}</span>` : '');
+}
+
 /** pmDropHtml(tables, site, rec, g) -> the V3 dropdown under a slot: every option of the group with its profit change, the active one
  *  marked, locked ones with their reason, and a Switch button where the building may switch (hover a row: the prediction card). */
 export function pmDropHtml(tables, site, rec, g) {
@@ -372,7 +387,9 @@ export function pmDropHtml(tables, site, rec, g) {
     : mc.lockLeft > 0 ? `Changed recently: next change in ${num(mc.lockLeft)} weeks.` : '';
   const row = (c) => {
     const dP = (c.profit ?? 0) - (on.profit ?? 0);
-    const io = `<span class="pd-io">${ioHtml(tables, c)}</span>`;
+    // a technique shows its whole-building goods and jobs; a power, labour or secondary option what it adds over the base option
+    // (the whole mix hid it: Horse machinery read the same as None), per level a week
+    const io = `<span class="pd-io">${g.group === 'technique' ? ioHtml(tables, c) : effectHtml(tables, pmEffect(tables, site.methodId, c.id, g.group), true)}</span>`;
     const lock = !c.open && !c.current ? `<span class="pd-lk">${icon('lock', { size: 12 })}${esc(lockTextOf(c))}</span>` : '';
     const act = c.current ? `<span class="pd-on">${icon('check', { size: 12 })}active</span>`
       : c.switchTo ? `<span class="pd-sw">${icon('wrench', { size: 12 })}switching · ${esc(num(Math.round((sw?.got ?? 0) * 100)))}% of equipment in</span>`

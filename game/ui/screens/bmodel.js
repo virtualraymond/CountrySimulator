@@ -112,6 +112,30 @@ export function pmTarget(tables, mix, id, group, known = null, state = null) {
   return { mix: to, with: r.with, lockText };
 }
 
+/** pmEffect(tables, mix, id, group) -> what option `id` of `group` does, per level a week, as Victoria 3 lists on each method:
+ *  { inputs: [{ good, qty }], outputs: [{ good, qty }], staff: [{ prof, qty }] } (staff in thousands). A technique lists its own
+ *  goods and jobs (every other group at its base option); a power, labour or secondary option lists what it adds or removes over
+ *  the group's base option (None, Muscle). Amounts as core/production.js compiles them (table qty a month x 12/52 x staffMult). */
+export function pmEffect(tables, mix, id, group) {
+  const empty = { inputs: [], outputs: [], staff: [] };
+  const p = replacePart(tables, mix, id);
+  if (!p) return empty;
+  const sm = tables?.startMeta?.rows?.[0]?.staffMult, k = typeof sm === 'number' && sm > 0 ? sm : 1, wk = 12 / 52;
+  let on = p, base = null;
+  if (group === 'technique') { on = { technique: p.technique }; for (const g of Object.keys(p)) if (g !== 'technique' && g !== 'type') { const b = stepsOf(tables, p.type, g)[0]; if (b) on[g] = b.id; } on.type = p.type; }
+  else { const b = stepsOf(tables, p.type, group)[0]; if (!b || b.id === id) return empty; base = { ...p, [group]: b.id }; }
+  const rowOf = (parts) => methodRow(tables, parts.type, idOf(tables, parts));
+  const a = rowOf(on), z = base ? rowOf(base) : null;
+  if (!a) return empty;
+  const diff = (xs, ys, key, f) => {
+    const m = new Map();
+    for (const x of xs ?? []) m.set(x[key], (m.get(x[key]) ?? 0) + x.qty * f);
+    for (const y of ys ?? []) m.set(y[key], (m.get(y[key]) ?? 0) - y.qty * f);
+    return [...m].filter(([, q]) => Math.abs(q) > 0.0005).map(([g, q]) => ({ [key === 'good' ? 'good' : 'prof']: g, qty: q }));
+  };
+  return { inputs: diff(a.inputs, z?.inputs, 'good', wk * k), outputs: diff(a.outputs, z?.outputs, 'good', wk * k), staff: diff(a.staff, z?.staff, 'profession', k) };
+}
+
 /** pmsOf(tables, type, mix, known, state) -> [{ group, label, id, name, icon, none, fresh: [{ id, name, needsText }] }]. */
 export function pmsOf(tables, type, mix, known = null, state = null) {
   const techs = methodRows(tables, type);

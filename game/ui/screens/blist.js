@@ -17,7 +17,8 @@ import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios.js';
-import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf, sectorOfType } from './bmodel.js';
+import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, pmEffect, knownOf, sectorOfType } from './bmodel.js';
+import { effectHtml } from './bpage.js';
 import { typeName } from '../kit/pricetip.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
@@ -222,8 +223,9 @@ const CSS = `
 .bl-pmdd .pd-h small { margin-left: auto; font: 11px var(--serif); font-variant: normal; color: var(--dim); }
 .bl-pmdd .pd-r { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: flex-start; text-align: left; padding: 4px 8px; border: none; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid #ffffff0d; }
 .bl-pmdd .pd-r:hover:not([disabled]) { background: #f6e3a61a; } .bl-pmdd .pd-r.on { background: #f6e3a612; } .bl-pmdd .pd-r.lk { opacity: .6; } .bl-pmdd .pd-r[disabled] { cursor: default; }
-.bl-pmdd .pd-r span { display: grid; line-height: 1.2; } .bl-pmdd .pd-r b { font-size: 13px; } .bl-pmdd .pd-r small { font-size: 11px; color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
+.bl-pmdd .pd-r > span { display: grid; line-height: 1.2; } .bl-pmdd .pd-r b { font-size: 13px; } .bl-pmdd .pd-r small { font-size: 11px; color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
 .bl-pmdd .pd-r.on small { color: var(--pos); }
+.bl-pmdd .pd-r small.pd-io { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; color: var(--dim); } .bl-pmdd .pd-io .cp-io i { font-style: normal; color: var(--gold-lo); }
 .pm[data-group] { cursor: pointer; } .pm[data-group]:hover { filter: brightness(1.25); outline: 1px solid var(--gold-hi); outline-offset: 1px; }
 
 .bl .tr.tr-v3 { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; grid-template-areas: "t n f" "t m a"; align-items: center; gap: 2px 8px;
@@ -369,7 +371,7 @@ export function createList(kind) {
         const gotPct = g.length ? Math.round(g.reduce((a, s) => a + (s.switching?.got ?? 0), 0) / g.length * 100) : 0;
         const sw = g.length ? `<small class="pd-sw">${icon('wrench', { size: 11 })}switching${sites.length > 1 ? ` ${num(g.length)} of ${num(sites.length)}` : ''} · ${num(gotPct)}% of equipment in</small>` : '';
         return `<button type="button" class="pd-r${n ? ' on' : ''}${o.open ? '' : ' lk'}" data-pick="${esc(o.id)}"${o.open && free > 0 ? '' : ' disabled'} title="${esc(o.open ? (free === 0 ? (g.length ? `Switching to ${o.name}: each building keeps its old method until all its equipment is delivered` : n === sites.length ? 'In use' : 'Every building is already switching') : `Switch to ${o.name}: free, and it takes effect at once`) : o.lockText)}">`
-          + `${icon(o.icon, { size: 26, label: o.name })}<span><b>${esc(o.name)}</b><small>${n ? `${icon('check', { size: 11 })}${sites.length > 1 ? `${num(n)} of ${num(sites.length)}` : 'active'}` : o.open ? (g.length ? '' : `click to switch${o.with?.length ? ` + ${esc(o.with.join(', '))}` : ''}`) : `${icon('lock', { size: 11 })}${esc(o.lockText)}`}</small>${sw}</span></button>`; }).join('');
+          + `${icon(o.icon, { size: 26, label: o.name })}<span><b>${esc(o.name)}</b><small>${n ? `${icon('check', { size: 11 })}${sites.length > 1 ? `${num(n)} of ${num(sites.length)}` : 'active'}` : o.open ? (g.length ? '' : `click to switch${o.with?.length ? ` + ${esc(o.with.join(', '))}` : ''}`) : `${icon('lock', { size: 11 })}${esc(o.lockText)}`}</small><small class="pd-io">${effectHtml(ctx.tables, pmEffect(ctx.tables, sites[0].methodId, o.id, group), group !== 'technique')}</small>${sw}</span></button>`; }).join('');
     dd._pick = (id) => {
       const o = opts.find((x) => x.id === id); if (!o) return;
       for (const s of sites) if (!busy(s) && s.pms?.find((x) => x.group === group)?.id !== id) { const t = tgt(s, id); if (!t.lockText) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: o.name, buildingName: tn } }); }
