@@ -590,13 +590,14 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .bc-card { display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden; background: var(--row); border: 1px solid var(--gold-lo); border-radius: 3px; cursor: pointer; }
 .bc-card:hover { border-color: var(--gold-hi); }
 .bc-h { display: block; padding: 2px 6px; background: linear-gradient(180deg, #6a727a, #4c545b); font: 600 12px var(--title); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bc-art { position: relative; display: block; height: 86px; background: radial-gradient(circle at 50% 30%, #4a5a64, #343d44); }
+.bc-art { position: relative; display: block; align-self: stretch; height: 86px; background: radial-gradient(circle at 50% 30%, #4a5a64, #343d44); }
 .bc-art > .ic { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
-.bc-lv { position: absolute; left: 4px; bottom: 2px; font: 700 18px var(--serif); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; }
+.bc-lv { position: absolute; left: 4px; top: 1px; font: 700 18px var(--serif); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; }
 .bc-pf { position: absolute; right: 3px; top: 3px; display: grid; justify-items: end; padding: 1px 4px; border-radius: 3px; background: #000a; font-size: 12px; line-height: 1.2; } .bc-pf small { color: var(--dim); font-size: 10.5px; }
 .bc-ms { position: absolute; right: 3px; bottom: 3px; display: grid; gap: 2px; }
 .bc-ms .pms { display: grid; grid-template-columns: repeat(3, auto); direction: rtl; gap: 1px; } .bc-ms .pm { padding: 1px; }   /* V3 method plates, three a row from the right, clear of the profit figure and the level badge */
-.bc-st { position: absolute; left: 4px; top: 3px; padding: 0 4px; border-radius: 3px; background: var(--warn-d); color: var(--warn); font-size: 10.5px; font-style: normal; }
+.bc-lv small { font-size: 13px; color: #c4ccd2; }   /* V3: levels built / queued, top-left of the picture */
+.bc-st { position: absolute; left: 4px; bottom: 3px; padding: 0 4px; border-radius: 3px; background: var(--warn-d); color: var(--warn); font-size: 10.5px; font-style: normal; }
 .bc-ie { display: flex; justify-content: space-between; gap: 4px; padding: 2px 6px; font-size: 12px; background: #0003; }
 .bc.closed .bc-art { filter: grayscale(.8); }
 .bc-row { display: flex; gap: 4px; align-items: stretch; }

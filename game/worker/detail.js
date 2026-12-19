@@ -494,7 +494,7 @@ function state(env, id) {
   w.buildings.forEach((b, i) => { if (b.state === s) buildings.push({ index: i, id: b.id, type: b.type, method: techId(t, b.method), capacity: b.capacity,
     built: b.built, run: b.run, profit: b.acct.profit, closed: b.closed ? 1 : 0, mothballed: b.mothballed ? 1 : 0 }); });
   const sites = (w.sites ?? []).filter((x) => x.state === s && !x.done && !x.abandoned)
-    .map((x) => ({ id: x.id, type: x.type, size: x.size, frac: x.crewWeeks > 0 ? x.workDone / x.crewWeeks : 1, weeks: x.weeks, stall: x.stall }));
+    .map((x) => ({ id: x.id, type: x.type, size: x.size, frac: x.crewWeeks > 0 ? x.workDone / x.crewWeeks : 1, weeks: x.weeks, stall: x.stall, retool: x.retool ? 1 : 0 }));
   // night 3: a state project queued for State works money (fiscal.queue) showed nowhere on the state ('Nothing being built')
   const queued = (w.fiscal?.queue ?? []).map((q, k) => ({ q, k })).filter(({ q }) => q.state === s)
     .map(({ q, k }) => ({ id: `q${k}`, type: q.type, size: q.size, place: k + 1, week: q.week }));

@@ -79,7 +79,7 @@ function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff
   const spark = have ? histChart([{ label: 'balance', values: series.profit }], { fromWeek: series.fromWeek ?? 0, base: 0, width: 120, height: 46, fmt: money }) : `<span class="na">No historical data</span>`;
   const ib = (attrs, ic, tip) => `<button type="button" class="bp-ib" ${attrs} title="${esc(tip)}" aria-label="${esc(tip)}">${icon(ic, { size: 18 })}</button>`;
   const emp = staff?.need > 0 ? staff.emp / staff.need : null;
-  return `<div class="bp-info"><span class="bp-art">${icon(`b-${site.type}`, { size: 72, label: tn })}</span><div class="bp-facts">`
+  return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.building > 0 ? ` / ${num(site.building)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 72, label: tn })}<b class="bp-artlv">${num(site.levels)}${site.building > 0 ? `<small>/${num(site.building)}</small>` : ''}</b></span><div class="bp-facts">`
     + (rank?.of > 0 ? fact('trend', `#${num(rank.rank)}`, `of ${num(rank.of)} in your nation`, `Rank among your ${tn} sites by balance a week`) : '')
     + (v.rankAll ? fact('map', `#${num(v.rankAll)}`, `of ${num(v.ofAll)} in the world`, 'Rank by productivity among every building in the world') : '')
     + (ok(wageYr) ? fact('coin', esc(money(wageYr)), 'wage a year per 1k', 'Wages paid last week × 52, per 1,000 workers') : '')
@@ -476,7 +476,8 @@ const CSS = `
 .bp .bp-head .bp-state:hover b { text-decoration: underline; }
 .bp .bp-tabs { margin-top: 0; } .bp .bp-tabbar { flex-wrap: nowrap; } .bp .bp-tabbar button { flex: 1 1 0; min-width: 0; justify-content: center; gap: 3px; padding: 2px 3px; font-size: 12px; white-space: nowrap; overflow: hidden; }
 .bp .bp-info { display: grid; grid-template-columns: auto minmax(0, 1fr) 132px; gap: 10px; align-items: center; padding: 4px 2px 8px; }
-.bp .bp-art .ic { border-radius: 4px; border: 2px solid var(--gold); }
+.bp .bp-art { position: relative; display: block; } .bp .bp-art .ic { border-radius: 4px; border: 2px solid var(--gold); }
+.bp .bp-artlv { position: absolute; left: 5px; top: 3px; font: 700 16px var(--serif); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; } .bp .bp-artlv small { font-size: 12px; color: #c4ccd2; }
 .bp .bp-facts { display: grid; gap: 3px; min-width: 0; } .bp .bp-fact { display: flex; gap: 6px; align-items: baseline; font-size: 13px; min-width: 0; }
 .bp .bp-fact b { color: var(--gold-hi); font-variant-numeric: tabular-nums; } .bp .bp-fact small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp .bp-prod { display: grid; justify-items: center; gap: 1px; padding: 4px; background: #0006; border: 1px solid var(--gold-lo); border-radius: 3px; cursor: help; text-align: center; }

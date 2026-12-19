@@ -390,7 +390,23 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     campaign: campaignSnap(sim, me),
     trade: tradeSnapshot(sim),
     finance: financeSnapshot(sim),
+    coming: comingOf(w, me),
   };
+}
+
+/** comingOf(w, me) -> [{ type, state, size }] levels the nation has coming, by building type and state: sites under construction
+ *  (method switches excluded) plus orders waiting in the government construction queue. Victoria 3's "queued" number on a
+ *  building picture; weekly, so an order shows the week it is taken in. */
+function comingOf(w, me) {
+  const by = new Map();
+  const add = (type, state, size) => {
+    if (!(size > 0)) return;
+    const k = `${type}|${state}`, r = by.get(k);
+    if (r) r.size += size; else by.set(k, { type, state, size });
+  };
+  for (const s of w.sites ?? []) if (!s.done && !s.abandoned && !s.retool && s.nation === me) add(s.type, s.state, s.size);
+  for (const q of w.fiscal?.queue ?? []) if (!(q.leg >= 0) && q.nation === me) add(q.type, q.state, q.size);
+  return [...by.values()];
 }
 
 /**

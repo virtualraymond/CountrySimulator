@@ -101,7 +101,7 @@ export function typeRow(t) {
   const tip = [`Balance ${ok(t.profitWeek) ? money(t.profitWeek) : DASH} a week (all sites)`, ...RATIO_COLS.map((col) => `${col.label} ${ok(c[col.key]) ? (col.key === 'productivity' ? money(c[col.key]) : pct(c[col.key])) : DASH}`)].join(' · ');
   const pms = t.pms?.length ? pmPlates(t.pms) : `<span class="pms">${methodIcons(t.methods)}</span>`;
   return `<div class="tr tr-v3" role="row" data-type="${esc(t.id)}" title="${esc(tip)}">`
-    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="levels built${t.building > 0 ? ' + being built' : ''}">${num(t.levels)}${t.building > 0 ? `+${num(t.building)}` : ''}</b></span>`
+    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="${esc(`${num(t.levels)} levels built${t.building > 0 ? ` / ${num(t.building)} queued or under construction` : ''}`)}">${num(t.levels)}${t.building > 0 ? `<small>/${num(t.building)}</small>` : ''}</b></span>`
     + `<span class="tr-name"><span class="tr-chev" aria-hidden="true">›</span><b>${esc(t.name)}</b></span>`
     + `<span class="tr-figs"><span class="tr-prod tr-f" title="${esc(RATIO_COLS[2].title + ' Lowest to highest across its buildings.')}">${range}</span></span>`
     + pms

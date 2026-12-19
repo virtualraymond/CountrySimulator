@@ -226,7 +226,7 @@ const CSS = `
   background: radial-gradient(circle at 50% 40%, #4a6070, #1d2a33); box-shadow: 0 1px 3px #000a }
 .bl .tr.tr-v3 .tr-tile .ic { display: block; width: 100% !important; height: 100% !important; object-fit: cover }
 .bl .tr.tr-v3 .tr-lv { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4px; text-align: left; font: 700 13px var(--serif); color: #fff;
-  background: linear-gradient(0deg, #000c, #0000); border-radius: 0; text-shadow: 0 1px 2px #000 }
+  background: linear-gradient(0deg, #000c, #0000); border-radius: 0; text-shadow: 0 1px 2px #000 } .bl .tr.tr-v3 .tr-lv small { font-size: 11px; color: #c4ccd2 }
 .bl .tr.tr-v3 .tr-name { grid-area: n; display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap }
 .bl .tr.tr-v3 .tr-name b { font: 600 15px var(--title); color: #f1e6c8; overflow: hidden; text-overflow: ellipsis }
 .bl .tr.tr-v3 .tr-name small { color: var(--dim); font-size: 11px }

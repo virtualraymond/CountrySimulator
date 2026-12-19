@@ -410,10 +410,13 @@ function bThumb(type, size, label) {
   return h;
 }
 
+/** lvBadge(built, queued) -> Victoria 3's level count on a building picture: levels built, then "/ levels queued or under construction" (dim). */
+const lvBadge = (built, q) => `${esc(built)}${q > 0 ? `<small>/${esc(num(q, q < 10 && q !== Math.trunc(q) ? 1 : 0))}</small>` : ''}`;
+
 /** siteCard(t, it, ctx) -> one V3-style card: name strip, tile with level badge, profit, method icons, income / expenses, "+", staff bar. */
 function siteCard(t, it, { A, own, under, known, site }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
-  const badge = under > 0 ? `${lvl}+${num(under, under < 10 && under !== Math.trunc(under) ? 1 : 0)}` : lvl;
+  const badge = lvBadge(lvl, under);
   const emp = it.emp, need = it.need, hasStaff = ok(emp) && ok(need) && need > 0;
   const fill = hasStaff ? Math.max(0, Math.min(1, emp / need)) : ok(it.run) ? it.run : 0;
   const perW = ok(it.profit) && ok(emp) && emp > 0 ? it.profit / (emp * 1000) : null;
@@ -428,7 +431,7 @@ function siteCard(t, it, { A, own, under, known, site }) {
   return `<div class="bc${it.closed ? ' closed' : ''}" data-b="${esc(it.id)}">`
     + `<button type="button" class="bc-card" data-open-building="${esc(it.id)}" title="open the ${esc(t.name)} page${mark ? ` (${mark})` : ''}">`
     + `<span class="bc-h">${esc(t.name)}</span>`
-    + `<span class="bc-art">${bThumb(t.type, 64, t.name)}<b class="bc-lv" data-explain="buse:${esc(it.id)}">${esc(badge)}</b>`
+    + `<span class="bc-art">${bThumb(t.type, 64, t.name)}<b class="bc-lv" data-explain="buse:${esc(it.id)}">${badge}</b>`
     + `<span class="bc-pf">${arrowMoney(it.profit, `bprofit:${it.id}`)}<small class="num" title="profit a week per worker">${perW == null ? '—' : esc(money(perW))}/worker</small></span>`
     + `<span class="bc-ms">${ms}</span>${mark ? `<i class="bc-st">${esc(mark)}</i>` : ''}</span>`
     + `<span class="bc-ie"><span class="pf-pos" title="income this week">+${esc(ok(inc) ? money(inc) : '—')}</span><span class="pf-neg" title="expenses this week: wages and inputs">${MINUS}${esc(exp == null ? '—' : money(exp))}</span></span></button>`
@@ -444,7 +447,7 @@ function newCard(type, name, x) {
   return `<div class="bc bc-new" data-b="new:${esc(type)}">`
     + `<button type="button" class="bc-card" data-open="works" title="${esc(name)}: being built here. Open the construction queue">`
     + `<span class="bc-h">${esc(name)}</span>`
-    + `<span class="bc-art">${bThumb(type, 64, name)}<b class="bc-lv">0+${esc(num(x.size, x.size < 10 && x.size !== Math.trunc(x.size) ? 1 : 0))}</b>`
+    + `<span class="bc-art">${bThumb(type, 64, name)}<b class="bc-lv" title="0 levels built / ${esc(num(x.size))} queued or under construction">${lvBadge('0', x.size)}</b>`
     + `<span class="bc-ms"></span><i class="bc-st">${icon('crane', { size: 12 })}being built</i></span></button>`
     + `<div class="bc-row"><span class="bc-bar" title="work done on its first levels"><i style="width:${(f * 100).toFixed(1)}%"></i><b>${esc(txt)}</b></span></div></div>`;
 }
@@ -453,7 +456,7 @@ function newCard(type, name, x) {
 function urbanRow(t, it, { under }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
   return `<button type="button" class="ub" data-open-building="${esc(it.id)}" title="open the ${esc(t.name)} page">${icon(`b-${t.type}`, { size: 26, label: t.name })}<span class="ub-n">${esc(t.name)}</span>`
-    + `<b class="ub-l" title="levels built${under > 0 ? ` (+${under} being built)` : ''}">${esc(lvl)}${under > 0 ? `+${esc(num(under))}` : ''}</b>${arrowMoney(it.profit, `bprofit:${it.id}`)}`
+    + `<b class="ub-l" title="levels built${under > 0 ? ` / ${num(under)} queued or under construction` : ''}">${lvBadge(lvl, under)}</b>${arrowMoney(it.profit, `bprofit:${it.id}`)}`
     + `<span class="ub-s" title="staff employed / needed">${icon('worker', { size: 13 })}${esc(ok(it.emp) && ok(it.need) && it.need > 0 ? `${kHeads(it.emp)} / ${kHeads(it.need)}` : '—')}</span></button>`;
 }
 
@@ -461,8 +464,8 @@ function buildings(store, tables, m) {
   const A = A_(store), model = registryModel(store, tables, m.me, { state: m.s });
   const known = knownFn(store, m.me);
   const sites = detail?.index === m.s ? detail.sites ?? [] : [];
-  const underBy = new Map();   // type -> levels under construction here (shown on its first card)
-  for (const x of sites) underBy.set(x.type, (underBy.get(x.type) ?? 0) + (ok(x.size) ? x.size : 0));
+  const underBy = new Map();   // type -> levels queued or under construction here, method switches left out (shown on its first card)
+  for (const x of [...sites.filter((y) => !y.retool), ...(detail?.index === m.s ? detail.queued ?? [] : [])]) underBy.set(x.type, (underBy.get(x.type) ?? 0) + (ok(x.size) ? x.size : 0));
   const taken = new Set(), take = (type) => { if (taken.has(type)) return 0; taken.add(type); return underBy.get(type) ?? 0; };
   const types = model.sectors.flatMap((s) => s.types);
   let emp = 0, any = false;
@@ -588,7 +591,7 @@ export function arableHtml(tables, m, A, s) {
   const crops = Array.isArray(row.crops) ? row.crops : [];
   return kv('plot', 'Arable land', `<span title="one pool shared by farms, plantations, vineyards and livestock; every level they leave is peasant plot land, so a new farm level takes plot jobs">${usedTxt} farmed${full ? ` ${chip('warn', 'full', { icon: 'lock' })}` : ''}</span>`)
     + kv('plot', 'Free for peasants', free == null ? notYet() : `<span>${esc(num(free, free < 10 ? 1 : 0))} levels · ${plotTxt}</span>`)
-    + kv('grain', 'Crops', `<span>grain, potatoes${crops.length ? `, ${crops.map(esc).join(', ')}` : ''}</span>`);
+    + kv('grain', 'Crops', `<span>grain${crops.length ? `, ${crops.map(esc).join(', ')}` : ''}</span>`);
 }
 
 export function landFactsHtml(row = {}, harvest = null) {
