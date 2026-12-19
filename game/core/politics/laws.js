@@ -187,6 +187,22 @@ export function delayRetry(ctx, n, c) {
 }
 
 /** Eligibility follows research and binding league principles. */
+import { movementOdds } from './movements.js';
+import { initializeConfidence, refreshGovernment } from './elections.js';
+
+// The movement requirement governs voluntary enactment. Research, demands,
+// revolutionary charters and forced changes have separate eligibility rules.
+export function movementRequired(world,tables,n,lg,step) {
+  const P=world.politics;
+  return !!P?.cabinet?.[n] && P.legitimacy[n]<25 && typeof lg==='number' &&
+    !movementOdds(world,tables,n,lg,step).pass.some(x=>x.value>0);
+}
+export function campaignOpen(ctx,people,n,lg,step) {
+  const result=lawOpen(ctx,people,n,lg,step);
+  return result.ok && movementRequired(ctx.world,ctx.tables,n,lg,step)
+    ? {ok:false,code:'movement_required'} : result;
+}
+
 export function lawOpen(ctx, people, n, lg, step) {
   const { world, tables } = ctx, info = lawInfo(tables);
   const row = lawRow(info, lg, step);
@@ -207,6 +223,15 @@ export function enact(ctx, n, lg, step, how, because = []) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), week = world.week;
   const i = n * NLG + lg, old = P.law[i];
   P.law[i] = step;
+  if (lg===L.FRANCHISE && old!==step) {
+    initializeConfidence(ctx,n);
+    if (!step) {
+      P.election[n]=P.freeReform[n]=-1;
+      P.campaigning[n]=0;
+      for (const key of ['party','votes','elected','momentum']) P[key].fill(key==='party' ? -1 : 0,n*NG,(n+1)*NG);
+    }
+  }
+  refreshGovernment(world,tables,n);
   if (lg < 4) writeP13(world, n, lg, step);
   else writeMirror(world, n, lg, step);
   P.since[i] = week;

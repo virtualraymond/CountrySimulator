@@ -3,8 +3,9 @@
 // imply are queued and paid by the stage at the next month end. Reject -> alert 'command-rejected' with a code.
 
 import * as people from '../people.js';
+import { legitimacy } from './elections.js';
 import { G, NG, NLG, L, SQ, REF, CAMPAIGN, DIPLO } from './consts.js';
-import { lawInfo, lawGroupOf, stepOfId, retryWeek, delayRetry, lawOpen, enact, addMemory, addUnrest } from './laws.js';
+import { lawInfo, lawGroupOf, stepOfId, retryWeek, delayRetry, campaignOpen, enact, addMemory, addUnrest } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
@@ -40,6 +41,8 @@ import { reform } from './elections.js';
 export const COMMANDS = {
   reform_government(ctx,cmd) {
     const n = nationOf(ctx,cmd);
+    if (n>=0 && cmd.args?.mask && !cmd.args.confirmed && legitimacy(ctx.world.politics,n,cmd.args.mask)<25)
+      return reject(ctx,cmd,'confirm_illegitimate');
     if (n >= 0 && !reform(ctx,n,cmd.args?.mask)) reject(ctx,cmd,'invalid_coalition');
   },
   /** debug_political_events { off } (debug, Politics screen; Raymond, 18 Dec 2026): off = no political events, defiant
@@ -80,7 +83,8 @@ export const COMMANDS = {
     if (interference(world, n) === 'start') return reject(ctx, cmd, 'foreign_interference');   // V3 foreign_legislative_interference
     if (retryWeek(world, tables, n, lg, step) > world.week) return reject(ctx, cmd, 'locked');
     if (step === cur) return reject(ctx, cmd, 'already_active');
-    if (!lawOpen(ctx, people, n, lg, step).ok) return reject(ctx, cmd, 'gate');
+    const eligibility=campaignOpen(ctx,people,n,lg,step);
+    if (!eligibility.ok) return reject(ctx,cmd,eligibility.code==='movement_required' ? eligibility.code : 'gate');
     const c = newCampaign(world, n, lg, step);
     const o = odds(world, tables, n, lg, step, c);
     ctx.reason({ kind: 'law', actor: { type: 'nation', id: cmd.nation }, act: 'campaign',

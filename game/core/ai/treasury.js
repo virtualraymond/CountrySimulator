@@ -18,7 +18,7 @@ import { tradeYear } from './trade.js';
 import { DEFAULT_LEVEL, levelAt, levelLock, lawCap, subventionPart } from '../trade/tariffs.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
-import { retryWeek, lawOpen } from '../politics/laws.js';
+import { retryWeek, campaignOpen } from '../politics/laws.js';
 import * as people from '../people.js';
 import { bureauOf, INSTITUTIONS, levelCost } from '../politics/bureaucracy.js';
 
@@ -503,7 +503,7 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
     return true;
   }
   const i = n * NLG + LAWG.TARIFF, cur = P.law[i], step = cur - 1;
-  if (!(step >= 0) || retryWeek(world, tables, n, LAWG.TARIFF, step) > world.week + 1 || !lawOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
+  if (!(step >= 0) || retryWeek(world, tables, n, LAWG.TARIFF, step) > world.week + 1 || !campaignOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
   if (!issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[LAWG.TARIFF], step: TARIFF_LAW_IDS[step] })) return false;
   aiReason(ctx, n, 'treasury', 'tariff_campaign', { target: { type: 'law', id: TARIFF_LAW_IDS[step] }, amount: step, because });
   return true;

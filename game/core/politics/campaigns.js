@@ -1,4 +1,5 @@
-import { relevant } from '../politics/elections.js';
+import { movementRequired } from './laws.js';
+import { legitimacyLevel, relevant } from '../politics/elections.js';
 // Campaigns (specs/P5-politics.md s.6; V3 checkpoints, laws-interest-groups.md): odds (pure), weekly payments and checkpoint draws, enactment,
 // concessions, patronage and budget acts (R30). One campaign per nation at a time.
 
@@ -71,7 +72,7 @@ export function odds(world, tables, n, lg, target, camp = null) {
   const lead = P.lead[n];
   const boost = lead >= 0 && st[lead] > 0 && P.mood[n * NG + lead] === 1;
   const legitimacy = P.legitimacy?.[n] ?? 50;
-  let mSucc = 0, mSpeed = legitimacy >= 90 ? .25 : legitimacy >= 25 && legitimacy < 50 ? -.25 : 0;                      // enactment modifiers (events): V3 add_enactment_modifier
+  let mSucc = 0, mSpeed = legitimacyLevel(legitimacy).speed;                      // enactment modifiers (events): V3 add_enactment_modifier
   for (const m of camp?.mods ?? []) { mSucc += m.success ?? 0; mSpeed += m.speed ?? 0; }
   const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1) / Math.max(0.1, 1 + mSpeed)));
   stall = clamp(stall, 0, CAMPAIGN.STALL_MAX);
@@ -153,6 +154,7 @@ export function runCampaigns(ctx, pin, w) {
   for (let n = 0; n < nN; n++) {
     const c = P.campaign[n];
     if (!c) continue;
+    if (!c.imposed && movementRequired(world,tables,n,c.lg,c.target)) continue;
     c.phase ??= 0; c.setbacks ??= 0; c.checks ??= 0; c.mods ??= []; c.fired ??= [];            // saves from before checkpoints
     const cost = weeklyCost(world, pin, n), cap = capitalState(world, tables, n);
     const k = Math.min(w, world.week + 1 - c.start);

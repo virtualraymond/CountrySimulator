@@ -6,7 +6,7 @@ import { G, LG_IDS, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, V3TYPE, V3STRATA, V3_
 import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
 import { pressure } from './loyalty.js';
-import { legitimacy, allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
+import { appoint, confidenceLoss, legitimacyLevel, legitimacy, allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
 import { starvation } from '../pop/starve.js';
 import { solOf } from '../people.js';
@@ -202,17 +202,18 @@ export function computeClout(ctx,pin) {
       const education = id === 'professionals' || (id === 'clergymen' && P.law[n*NLG+L.EDUCATION] === 1) ? 5*schools : 0;
       const press = id === 'professionals' ? [-5,0,5,10][P.law[n*NLG+L.PRESS]] : 0;
       const farm = id === 'farmers' && land === 3 ? .25 : 0;
-      const adjusted = Math.max(0,base+office+education+press+farm);
+      const loss=confidenceLoss(P,n), extra=base*.5*loss;
+      const adjusted = Math.max(0,base+extra+office+education+press+farm);
       const effects = {
-        Bureaucracy: office, Education: education, 'Free Speech': press, Homesteading: farm,
-        'Zero floor': adjusted-(base+office+education+press+farm),
+        'Electoral confidence':extra, Bureaucracy: office, Education: education, 'Free Speech': press, Homesteading: farm,
+        'Zero floor': adjusted-(base+extra+office+education+press+farm),
         Capital: s === capital ? adjusted*.25 : 0,
         Autocracy: fr === 0 && (id === 'gentry' || id === 'officers') ? adjusted*.5 : 0,
         Monarchy: monarchy && id === 'gentry' ? adjusted*.25 : 0,
         'Command Economy': id === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? adjusted*.25 : 0,
       };
       const power = adjusted+effects.Capital+effects.Autocracy+effects.Monarchy+effects['Command Economy'];
-      const vote = fr === 2 || (fr === 1 && level >= 20) ? 50 : 0;
+      const vote = fr === 2 || (fr === 1 && level >= 20) ? 50*(1-.5*loss) : 0;
       for (let g=0;g<NG;g++) {
         const k = start+g, members = h*scratch.localSupport[i*NG+g];
         if (!members) continue;
@@ -254,6 +255,9 @@ export function computeClout(ctx,pin) {
     }
     updateGovernment(ctx,n,elected);
   }
+  // Keep local membership for reforms between monthly political updates.
+  if (P.memberShares?.length!==scratch.localSupport.length) P.memberShares=new Float64Array(scratch.localSupport.length);
+  P.memberShares.set(scratch.localSupport);
 }
 
 // ---------------------------------------------------------------- approval (s.5.4, monthly)
@@ -329,7 +333,7 @@ export function computeApproval(ctx, pin, n) {
     }
     parts[0] = clamp(2 * sum / APPROVAL.LAW_DIV, -APPROVAL.LAW_CAP, APPROVAL.LAW_CAP);
     const legitimacy = P.legitimacy[n];
-    const opposition = legitimacy < 25 ? -3 : legitimacy < 50 ? -2 : legitimacy < 75 ? -1 : 0;
+    const opposition = legitimacyLevel(legitimacy).opposition;
     parts[1] = P.cabinet[n] & (1<<g) ? 0 : opposition - (P.rank[k] === 2 ? 1 : 0);
     // taxes (customs left out; stamp duty 0, R22)
     let tax = 0;
@@ -506,6 +510,11 @@ export function drawLeaders(ctx, pin, n, first) {
     const fit = fitType(ctx, pin, n, g);
     const t = r.next() < LEADER.FIT ? fit : 1 - fit;
     P.retire[k] = world.week + 52 * (LEADER.RETIRE_MIN + r.int(LEADER.RETIRE_SPAN));
+    // Aurelith monarchs succeed on the existing political generation clock.
+    if (P.governance?.[n]===1 && P.headGroup[n]===g && P.rulers) {
+      appoint(world,n,g);
+      P.rulers[n].ideology=LEADER_NAMES[g][t];
+    }
     if (t !== P.leader[k]) {
       P.leader[k] = t;
       ctx.reason({ kind: 'politics', actor: { type: 'group', id: G[g], nation: nid(tables, n) }, act: 'leader',
@@ -541,7 +550,7 @@ export function temperament(ctx, n) {
 export function setRuling(ctx, n, g, why) {
   const { world, tables } = ctx, P = world.politics;
   P.cabinet[n] = blocMask(P,n,g); P.ruling[n] = g; P.rulingSince[n] = world.week;
-  if (P.headGroup) P.headGroup[n]=g;
+  if (P.rulers) appoint(world,n,g);
   P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
   ctx.reason({ kind: 'politics', actor: { type: 'nation', id: nid(tables, n) }, act: 'ruling', target: { type: 'group', id: G[g] },
     amount: P.clout[n * NG + g], because: [{ factor: 'clout', value: P.clout[n * NG + g] }, { factor: 'why', value: why }] });

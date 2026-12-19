@@ -2,6 +2,7 @@
 // spending this week by line (flows.spendWeek, N x 11, budget table order), the treasury and its weekly change,
 // the cash band (M3) and the works programme switch (P5 `set_works`). Absent P5 fields -> "— not yet" (R8).
 
+import { TAX_NAMES, TAX_LEGITIMACY } from '../../../core/politics/loyalty.js';
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet, chip, delta, lockChip } from '../../kit/chips.js';
@@ -622,6 +623,7 @@ export function html(m) {
   const adv = budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint, tLevy });
   const funding = m.get('stateWorks');
   return (/adv-(neg|warn)/.test(adv) ? adv : '')
+    + (m.a?.taxPressure ? `<p>Tax pressure · ${TAX_NAMES[m.a.taxPressure[me]]} · ${TAX_LEGITIMACY[m.a.taxPressure[me]]>0?'+':''}${TAX_LEGITIMACY[m.a.taxPressure[me]]} legitimacy <button data-open="interests">Government · ${m.a.legitimacy[me]}/100</button></p>` : '')
     + revenueSection(m, taxes, tIn)
     + expensesSection(m, spend, tSpend, funding)
     + unrealizedSection(m)

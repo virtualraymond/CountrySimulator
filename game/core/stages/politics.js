@@ -2,6 +2,7 @@
 // runPoliticsSlot). initPolitics (createSim, after research.init) creates world.politics, world.diplo, the law
 // mirrors (R8) and lawFx; the hooks of INDEX s.3 are registered here at import.
 
+import { refreshGovernment } from '../politics/elections.js';
 import { MONTH_WEEKS } from '../state.js';
 import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
@@ -216,7 +217,10 @@ export function runPolitics(ctx) {
   if (!P.lawPM) { for (let n = 0; n < nN; n++) lawMethods(ctx, n); P.lawPM = 1; }   // the start laws' method gates (V3 disallowing_laws); older saves once
   principleMethods(ctx);   // Trade League principle methods take the place of the ones they replace while held, and give way when not (V3 replacement_if_valid)
   // 5. year end
-  if (date.month === 11) yearly(ctx, pin);
+  if (date.month === 11) {
+    yearly(ctx,pin);
+    for (let n=0;n<nN;n++) refreshGovernment(world,tables,n);
+  }
   // 6. edges, approval, moods, defiant actions, mood outputs, demands
   const bread = breadFlags(world, tables, pin);
   ctx.scratch.politicsBread = bread;

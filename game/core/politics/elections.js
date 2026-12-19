@@ -3,6 +3,7 @@
 import { G, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, PB, AF } from './consts.js';
 import { TAX_LEGITIMACY } from './loyalty.js';
 import { knows } from '../research/gates.js';
+import { gather } from './inputs.js';
 import { isHuman } from '../people.js';
 import { addUnrest } from './unrest.js';
 
@@ -74,39 +75,164 @@ export function blocMask(P,n,g) {
   return mask;
 }
 
-// V3 governance principles and distribution of power. Ledger has no separate
-// ruler character. Keep the founding ruler's affiliation across cabinet
-// changes. Presidential elections and regime changes replace the incumbent.
+// Governance principles, Distribution of Power and 00_code_static_modifiers.
+import { stance } from './groups.js';
+import { lawInfo } from './laws.js';
+import { lawOpen as researched } from '../research/gates.js';
+import { LEADER_NAMES } from './consts.js';
+import { pressure, legitimacyGain } from './loyalty.js';
+
 export function initHead(P,tables) {
   const rows = tables.nations.rows;
   P.governance = Uint8Array.from(rows, r => ({monarchy:1,presidential_republic:2,parliamentary_republic:3,none:4}[r.governance] ?? 1));
   P.headGroup ??= Int8Array.from(P.ruling);
+  P.insurrection ??= new Uint8Array(rows.length);
+  P.rulers ??= Array(rows.length).fill(null);
+  P.confidence ??= new Float64Array(rows.length).fill(1);
+  P.confidenceRelief ??= new Float64Array(rows.length);
+  P.reliefEnd ??= new Int32Array(rows.length);
+  P.reliefNow ??= new Float64Array(rows.length);
+  P.impositionUntil ??= new Int32Array(rows.length);
+  P.ideology ??= Array(rows.length).fill(null);
+  P.impositionBonus ??= new Float64Array(rows.length);
 }
 
-export function legitimacyParts(P,n,mask) {
-  const fr = franchise(P,n);
-  let power = 0, votes = 0, count = 0, seen = 0;
-  for (let g=0;g<NG;g++) if (mask & bit(g)) {
-    const k = n*NG+g;
-    power += P.clout[k]; votes += P.votes[k];
-    if (!(seen & bit(g))) { count++; seen |= blocMask(P,n,g); }
+export function appoint(world,n,group) {
+  const P=world.politics, old=P.rulers[n];
+  P.headGroup[n]=group;
+  P.rulers[n]={serial:(old?.serial ?? 0)+1,group,since:world.week,
+    ideology:LEADER_NAMES[group]?.[P.leader[n*NG+group]] ?? LEADER_NAMES[group]?.[0]};
+}
+
+// A party's vote is the sum of its members' votes. Its strongest IG supplies the whip.
+function strongest(P,n,mask) {
+  let best=-1;
+  for (let g=0;g<NG;g++) if (mask & bit(g))
+    if (best<0 || P.clout[n*NG+g]>P.clout[n*NG+best]) best=g;
+  return best;
+}
+export function electedHead(P,n) {
+  let best=-1, high=0;
+  for (let g=0;g<NG;g++) {
+    const mask=blocMask(P,n,g);
+    let sum=0;
+    for (let j=0;j<NG;j++) if (mask & bit(j)) sum+=P.votes[n*NG+j];
+    if (sum>high) { best=strongest(P,n,mask); high=sum; }
   }
-  const kind = P.governance?.[n] ?? 0;
-  const head = P.headGroup?.[n] ?? -1;
-  const bonus = (fr === 0 ? 30 : 0) + (kind === 1 ? 20 : kind === 2 ? 10 : 0);
-  return {
-    clout: power*[120,75,25][fr],
-    votes: votes*([0,65,110][fr]+(kind === 2 ? 10 : kind === 3 ? 20 : 0)),
-    size: -20*Math.max(0,count-(fr ? 2 : 1)-(kind === 3 ? 1 : 0)),
-    head: head >= 0 && (mask & bit(head)) ? bonus : 0,
-    taxes: TAX_LEGITIMACY[P.taxPressure?.[n]] ?? 0,
-  };
+  return best;
 }
 
-export function legitimacy(P,n,mask) {
-  const total = Object.values(legitimacyParts(P,n,mask)).reduce((a,b)=>a+b,0);
-  return Math.max(0,Math.min(100,Math.round(total)));
+// 1.15.3 initialize_electoral_confidence and ideology_values. The default
+// is 1 before the on_activate effect. City share is Aurelith's urbanisation.
+export function initializeConfidence(ctx,n) {
+  const {world}=ctx, P=world.politics;
+  if (!P.confidence) return;
+  let value=1;
+  if (world.week>0 && franchise(P,n)) {
+    const pin=ctx.scratch?.politicsPin ?? gather(ctx);
+    let heads=0, city=0, lit=0;
+    for (let s=0;s<pin.nS;s++) if (world.states.nation[s]===n)
+      for (let p=0;p<pin.nP;p++) {
+        const i=s*pin.nP+p, h=pin.heads[i];
+        heads+=h; city+=pin.city[s]*h; lit+=pin.lit[i]*h;
+      }
+    const factor=x=>Math.min(1,Math.max(.05,x));
+    if (heads) value=Math.min(1,factor(city/heads/.25)*factor(lit/heads/.5)*
+      (P.law[n*NLG+L.BUREAUCRACY]===3 ? 1.1 : 1));
+  }
+  P.confidence[n]=value;
+  P.confidenceRelief[n]=P.reliefNow[n]=value<.8 ? 1-value : 0;
+  P.reliefEnd[n]=world.week+1040;
 }
+export function confidenceLoss(P,n) {
+  const fr=franchise(P,n);
+  return fr ? (1-(P.confidence?.[n] ?? 1))*Math.max(0,(fr===1 ? .8 : 1)-(P.reliefNow?.[n] ?? 0)) : 0;
+}
+
+// common/law_groups ideological_opinion_impact. Ledger-only law groups
+// use unit weight, pending matched evidence for their closest equivalents.
+const impact={economic_system:2,franchise:2,tariff:1,church_and_state:1,land_reform:1,
+  press:.5,working_hours:.5,combination:.5,poor_relief:.25,immigration:.25,education:.25,
+  health_system:.25,bureaucracy:.25};
+
+// Cache researched positions once per nation for all 255 candidate cabinets.
+// Government wiki: widest stance gap per group. Use the installed 1.15.3
+// INCOHERENCE_FACTOR (2.5) on Ledger's -2..2 scale. The older wiki's five
+// points per step still needs a matched game tooltip to establish the units.
+export function refreshGovernment(world,tables,n,positions=true) {
+  const P=world.politics;
+  if (!P?.cabinet || !P.cabinet[n]) return;
+  if (!P.rulers) initHead(P,tables);
+  P.insurrection[n]=0;
+  for (const card of world.events?.cards ?? []) if (card.event==='L11' && card.nation===n)
+    for (const g of card.unit?.rebels ?? []) P.insurrection[n]|=bit(g);
+  if (!P.rulers[n]) appoint(world,n,P.headGroup[n]>=0 ? P.headGroup[n] : P.ruling[n]);
+  if (P.taxPressure) P.taxPressure[n]=pressure(world,n);
+  P.reliefNow[n]=P.confidenceRelief[n]*Math.max(0,P.reliefEnd[n]-world.week)/1040;
+  P.impositionBonus[n]=10*Math.max(0,P.impositionUntil[n]-world.week)/260;
+  if (positions || !P.ideology[n]) {
+    const info=lawInfo(tables);
+    P.ideology[n]=info?.rowOf.map(rows=>rows.filter(i=>researched(world,tables,n,info.ids[i])).map(i=>({
+      weight:impact[info.rows[i].group] ?? 1, name:info.rows[i].name ?? info.ids[i],
+      values:Array.from({length:NG},(_,g)=>stance(world,tables,n,g,i))
+    }))).filter(rows=>rows.length) ?? [];
+  }
+  P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
+}
+
+const levels=[
+  [0,'Illegitimate',-3,0,.5,0],[25,'Unacceptable',-2,-.25,.25,0],
+  [50,'Contested',-1,0,0,0],[75,'Legitimate',0,0,0,.25],[90,'Righteous',0,.25,0,.33]
+].map(([threshold,name,opposition,speed,radicals,loyalists])=>({threshold,name,opposition,speed,radicals,loyalists}));
+export function legitimacyLevel(points) {
+  return levels.findLast(x=>points>=x.threshold);
+}
+
+export function legitimacyBreakdown(P,n,mask=P.cabinet[n]) {
+  const fr=franchise(P,n), kind=P.governance?.[n] ?? 0;
+  const members=[], entities=[];
+  let power=0, votes=0, seen=0;
+  for (let g=0;g<NG;g++) if (mask & bit(g)) {
+    const k=n*NG+g, bloc=blocMask(P,n,g);
+    power+=P.clout[k]; votes+=P.votes[k];
+    members.push([g,strongest(P,n,bloc)]);
+    if (!(seen & bit(g))) { entities.push(bloc); seen|=bloc; }
+  }
+  const allowed=1+(fr ? 1 : 0)+(kind===3 ? 1 : 0);
+  const head=kind===3 ? strongest(P,n,mask) : P.headGroup?.[n] ?? -1;
+  const bonus=(fr===0 ? 30 : 0)+(kind===1 ? 20 : kind===2 ? 10 : 0);
+  const conflicts=[], mult=1+[.5,.2,0][fr]+([0,.1,.2,0,0][kind] ?? 0);
+  if (members.length>1) for (const rows of P.ideology?.[n] ?? []) {
+    let worst=0, law;
+    for (const row of rows) {
+      let high=-Infinity, low=Infinity;
+      for (const [g,whip] of members) {
+        const value=(row.values[g]+row.values[whip])/2;
+        high=Math.max(high,value); low=Math.min(low,value);
+      }
+      const clash=(high-low)*row.weight;
+      if (clash>worst) { worst=clash; law=row; }
+    }
+    if (worst) conflicts.push({law:law.name,points:worst*2.5*mult,weight:law.weight,mult,
+      positions:members.map(([g,w])=>[g,(law.values[g]+law.values[w])/2])});
+  }
+  const parts={
+    clout:power*[120,75,25][fr],
+    votes:votes*([0,65,110][fr]+(kind===2 ? 10 : kind===3 ? 20 : 0)),
+    size:Math.min(0,20*(allowed-entities.length)),
+    head:head>=0 && (mask & bit(head)) ? bonus : 0,
+    taxes:TAX_LEGITIMACY[P.taxPressure?.[n]] ?? 0,
+    confidence:-50*confidenceLoss(P,n),
+    imposition:P.impositionBonus?.[n] ?? 0,
+    incoherence:conflicts.reduce((sum,x)=>sum-x.points,0),
+  };
+  const total=Object.values(parts).reduce((a,b)=>a+b,0);
+  const score=Math.max(0,Math.min(100,Math.round(total)));
+  return {parts,total,score,level:legitimacyLevel(score),gain:legitimacyGain(score),
+    next:levels.find(x=>x.threshold>score),conflicts,entities,allowed,power,votes,head,bonus};
+}
+export function legitimacyParts(P,n,mask) { return legitimacyBreakdown(P,n,mask).parts; }
+export function legitimacy(P,n,mask) { return legitimacyBreakdown(P,n,mask).score; }
 
 export function reform(ctx,n,mask) {
   const {world} = ctx, P = world.politics, old = P.cabinet[n];
@@ -114,41 +240,68 @@ export function reform(ctx,n,mask) {
   let leader = -1;
   for (let g=0;g<NG;g++) if (mask & bit(g)) {
     const group = blocMask(P,n,g);
-    if ((mask & group) !== group || !relevant(P,n*NG+g)) return false;
+    if ((mask & ~old & P.insurrection?.[n]) || (mask & group) !== group || !relevant(P,n*NG+g)) return false;
     if (leader < 0 || P.clout[n*NG+g] > P.clout[n*NG+leader]) leader = g;
   }
+  let exposure=0;
   if (old && (old & ~mask) && world.week >= P.freeReform[n] ) {
+    for (let g=0;g<NG;g++) if ((old & ~mask) & bit(g)) exposure+=P.supporters[n*NG+g]*.25;
     const np = P.lean.length/P.clout.length;
     for (let s=0;s<world.dims.nStates;s++) if (world.states.nation[s] === n) {
       const affected = new Float64Array(np);
       for (let p=0;p<np;p++) {
         let removed = 0;
-        for (let g=0;g<NG;g++) if ((old & ~mask) & bit(g)) removed += P.lean[(n*np+p)*NG+g];
-        affected[p] = removed/100;
+        for (let g=0;g<NG;g++) if ((old & ~mask) & bit(g)) removed += P.memberShares?.[(s*np+p)*NG+g] ?? P.lean[(n*np+p)*NG+g]/100;
+        affected[p] = removed;
       }
       addUnrest(P,s,25,affected);
     }
   }
+  if (P.governance?.[n]===3 && P.headGroup[n]!==leader) appoint(world,n,leader);
   P.freeReform[n] = -1;
   P.cabinet[n] = mask; P.ruling[n] = leader; P.rulingSince[n] = world.week;
   P.legitimacy[n] = legitimacy(P,n,mask);
   ctx.reason?.({kind:'politics',actor:{type:'nation',id:ctx.tables.nations.rows[n].id},act:'reform_government',
-    target:{type:'group',id:G[leader]},amount:mask,because:[{factor:'legitimacy',value:P.legitimacy[n]}]});
+    target:{type:'group',id:G[leader]},amount:mask,because:[{factor:'legitimacy',value:P.legitimacy[n]},{factor:'population_exposed',value:exposure},
+      {factor:'incoherence',value:legitimacyParts(P,n,mask).incoherence}]});
   return true;
 }
 
-function chooseGovernment(ctx,n) {
-  const P = ctx.world.politics;
-  let best = P.cabinet[n], score = legitimacy(P,n,best);
+export function alternatives(P,n,week) {
+  const options=[];
   for (let mask=1;mask<bit(NG);mask++) {
-    let ok = true;
-    for (let g=0;g<NG && ok;g++) if (mask & bit(g))
-      ok = relevant(P,n*NG+g) && (mask & blocMask(P,n,g)) === blocMask(P,n,g);
-    if (!ok) continue;
-    const result = legitimacy(P,n,mask);
-    if (result > score) { score = result; best = mask; }
+    if (mask & ~P.cabinet[n] & P.insurrection?.[n]) continue;
+    let ok=true, removed=0;
+    for (let g=0;g<NG && ok;g++) {
+      if (mask & bit(g)) ok=relevant(P,n*NG+g) && (mask & blocMask(P,n,g))===blocMask(P,n,g);
+      else if (P.cabinet[n] & bit(g)) removed+=P.supporters[n*NG+g];
+    }
+    if (ok) options.push({mask,points:legitimacy(P,n,mask),cost:week<P.freeReform[n] ? 0 : removed*.25});
   }
-  if (best !== P.cabinet[n]) reform(ctx,n,best);
+  return options.sort((a,b)=>b.points-a.points || a.cost-b.cost || a.mask-b.mask);
+}
+
+// 00_ai: five top candidates plus incumbent. Use support for the active
+// bill as Ledger's policy preference and account for the population displaced.
+function chooseGovernment(ctx,n) {
+  const {world,tables}=ctx, P=world.politics, current=P.cabinet[n];
+  const campaign=P.campaign[n], info=lawInfo(tables);
+  const lg=campaign?.lg, row=info?.rowOf[lg]?.[campaign?.target];
+  const choices=alternatives(P,n,world.week);
+  let best=current, high=-1;
+  for (const x of [...choices.slice(0,5),choices.find(c=>c.mask===current)]) {
+    if (!x) continue;
+    let pro=0, anti=0;
+    if (row!=null) for (let g=0;g<NG;g++) if (x.mask & bit(g)) {
+      const direction=stance(world,tables,n,g,row)-stance(world,tables,n,g,info.rowOf[lg][P.law[n*NLG+lg]]);
+      if (direction>0) pro+=P.clout[n*NG+g];
+      if (direction<0) anti+=P.clout[n*NG+g];
+    }
+    const value=x.points*(x.points<25 ? .1 : x.points>=50 ? 1.5 : 1)*
+      (x.mask===current ? 1.25 : 1)*(1+pro)/(1+10*anti)*(1-x.cost);
+    if (value>high || (value===high && x.mask===current)) { best=x.mask; high=value; }
+  }
+  if (best!==current) reform(ctx,n,best);
 }
 
 // Called once per month, before the new clout shares are normalized. Election strength
@@ -156,6 +309,7 @@ function chooseGovernment(ctx,n) {
 export function electionStep(ctx,n,ballots) {
   const {world} = ctx, P = world.politics, week = world.week, start = n*NG, end = start+NG;
   if (!franchise(P,n)) {
+    if (P.confidence) P.confidence[n]=1;
     P.party.fill(-1,start,end); P.momentum.fill(0,start,end); P.elected.fill(0,start,end); P.votes.fill(0,start,end);
     P.election[n] = P.freeReform[n] = -1; P.campaigning[n] = 0;
     return false;
@@ -206,13 +360,19 @@ export function updateGovernment(ctx,n,elected) {
     if (P.ruling[n] < 0) P.ruling[n] = lead;
     P.cabinet[n] = blocMask(P,n,P.ruling[n]);
   }
-  if (!P.headGroup) initHead(P,ctx.tables);
-  if (P.headGroup[n] < 0) P.headGroup[n]=P.ruling[n];
-  if (elected && P.governance[n] === 2) {
-    let winner=0;
-    for (let g=1;g<NG;g++) if (P.votes[n*NG+g]>P.votes[n*NG+winner]) winner=g;
-    if (P.votes[n*NG+winner]>0) P.headGroup[n]=winner;
+  if (!P.rulers) initHead(P,ctx.tables);
+  const kind=P.governance[n], incumbent=P.rulers[n];
+  if (!incumbent) appoint(world,n,P.headGroup[n]<0 ? P.ruling[n] : P.headGroup[n]);
+  if (elected && kind===2) {
+    const winner=electedHead(P,n);
+    if (winner>=0 && (winner!==P.headGroup[n] || P.rulers[n].ideology!==LEADER_NAMES[winner][P.leader[n*NG+winner]])) appoint(world,n,winner);
   }
-  if (elected && !isHuman(world,n)) chooseGovernment(ctx,n);
-  P.legitimacy[n] = legitimacy(P,n,P.cabinet[n]);
+  if (kind===3 && P.headGroup[n]!==strongest(P,n,P.cabinet[n])) appoint(world,n,strongest(P,n,P.cabinet[n]));
+  refreshGovernment(world,ctx.tables,n);
+  if (ctx.rng && !isHuman(world,n) && (elected ||
+      (P.legitimacy[n]<50 && world.week-P.rulingSince[n]>=130 && world.week>=(P.nextReview?.[n] ?? 0)))) {
+    P.nextReview ??= new Int32Array(P.cabinet.length);
+    P.nextReview[n]=world.week+130;
+    chooseGovernment(ctx,n);
+  }
 }

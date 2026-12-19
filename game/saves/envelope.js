@@ -1,5 +1,5 @@
 import { ensureTurmoil, SRC_R, SRC_L } from '../core/politics/unrest.js';
-import { initHead, legitimacy } from '../core/politics/elections.js';
+import { initHead, refreshGovernment } from '../core/politics/elections.js';
 import { pressure } from '../core/politics/loyalty.js';
 // The save envelope (ARCHITECTURE.md section 9, build_plan 6.4). No DOM, no Node APIs.
 //
@@ -173,11 +173,8 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
     for (let g=0;g<P.headsPrev.length;g++) P.monthHeads[Math.floor(g/nProfNow)] += P.headsPrev[g];
     P.taxPressure=Uint8Array.from({length:nn},(_,n)=>pressure(world,n));
   }
-  if (P?.ruling && !P.headGroup) {
-    initHead(P,tables);
-    if (P.cabinet && P.legitimacy) for (let n=0;n<P.cabinet.length;n++)
-      P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
-  }
+  const legacyGovernment=P?.ruling && !P.rulers;
+  if (legacyGovernment) initHead(P,tables);
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('fiscal.landPerWorker')) {
@@ -209,6 +206,8 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   repaceSites(world, tables);                                                // sites under way take the current build pace (buildings-construction.md)
 
   checkShape(world, tables);
+  if (P?.cabinet && P.legitimacy && P.rulers) for (let n=0;n<P.cabinet.length;n++)
+    refreshGovernment(world,tables,n,!!legacyGovernment);
 
   const rng = restoreRng(cur.rng);
   const sim = { tables, tablesHash: tablesHash ?? cur.tablesHash, world, rng, inbox: cur.inbox };

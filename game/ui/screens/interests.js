@@ -1,5 +1,5 @@
 // Government, elections and opposition. Reform a coalition as a single order.
-import { PARTIES, blocMask, legitimacy, legitimacyParts, relevant } from '../../core/politics/elections.js';
+import { PARTIES, blocMask, legitimacyBreakdown, alternatives, relevant } from '../../core/politics/elections.js';
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -81,7 +81,7 @@ export function interestModel(tables, snap, me = 0, statik = null) {
   const hasMood = !!mood && mood.length >= (me + 1) * nI;
   const lm = lawModel(tables, snap, me);
   const a = snap?.arrays;
-  const parliament = a?.cabinet && a.party && a.law && a.voice ? { ...a, clout:a.voice } : null;
+  const parliament = a?.cabinet && a.party && a.law && a.voice ? { ...a, clout:a.voice, ideology:a.ideology ?? {[me]:snap.government?.positions}, ruler:snap.government?.ruler } : null;
   const cards = rows.map((r, g) => {
     const v = hasVoice ? voice[me * nI + g] : undefined;
     const laws = lm.groups.map((gr, lg) => {
@@ -327,19 +327,43 @@ const IG_SORT = { name: (c) => c.name, voice: (c) => c.voice, mood: (c) => c.moo
 let igSort = { key: null, dir: -1 };   // the sort strip, kept for the session
 const sortStrip = (sort) => `<p class="ig-sortbar"><span class="ig-dim">Sort</span>${[['voice', 'Clout'], ['mood', 'Mood'], ['name', 'Name']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('interests', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
 
-let proposal = null;
+let proposal = null, confirmMask = null;
 export function coalitionHtml(model) {
   const {parliament:P,me:n,week,cards} = model;
   if (!P) return '';
   const current = P.cabinet[n], mask = proposal ?? current, due = P.election[n];
-  const points = legitimacy(P,n,mask);
-  const parts = legitimacyParts(P,n,mask), head = cards[P.headGroup?.[n]]?.name;
-  const sources = 'Clout '+parts.clout.toFixed(1)+' · Votes '+parts.votes.toFixed(1)
-    +' · Cabinet size '+parts.size+' · Taxes '+parts.taxes
-    +(head ? ' · Head of state ('+head+') +'+parts.head : '');
-  const impact = points >= 90 ? 'Righteous · Enactment speed +25%' : points >= 75 ? 'Legitimate' :
-    points >= 50 ? 'Contested · Opposition approval −1' : points >= 25 ?
-      'Unacceptable · Enactment speed −25% · Opposition approval −2' : 'Illegitimate · Opposition approval −3';
+  const b=legitimacyBreakdown(P,n,mask), before=legitimacyBreakdown(P,n,current);
+  const {score:points,parts,level}=b, draft=mask!==current;
+  const group=g=>esc(cards[g]?.name ?? 'Unaffiliated');
+  const names=m=>cards.flatMap((c,i)=>m & (1<<i) ? [esc(c.name)] : []).join(', ');
+  const signed=x=>(x>0?'+':'')+Number(x.toFixed(2));
+  const effects=x=>{
+    const l=x.level;
+    const law=l.threshold===0 ? 'Movement required for laws' : 'Enactment speed '+signed(l.speed*100)+'%';
+    const movement=l.radicals ? ' · Movement radicals +'+Math.round(l.radicals*100)+'%' :
+      l.loyalists ? ' · Movement loyalists +'+Math.round(l.loyalists*100)+'%' : '';
+    const loyalty=x.gain ? (Math.abs(x.gain)*100).toFixed(2)+'% of members toward '+(x.gain>0?'loyalty':'radicalism')+' monthly' : 'No monthly loyalty change';
+    return '<b>'+l.name+'</b> · '+law+' · Opposition approval '+signed(l.opposition)+movement+'<br>'+loyalty;
+  };
+  const ruler=P.ruler, head=group(P.headGroup?.[n]);
+  const identity=ruler ? ' · '+esc(ruler.ideology?.replaceAll('_',' ') ?? '')+' · '+Math.max(0,week-ruler.since)+' weeks in office' : '';
+  const titles=['','Monarch','President','Prime Minister'];
+  const office=(titles[P.governance?.[n]] || 'Head of state')+(ruler ? ' #'+ruler.serial : '');
+  const info='<p><b>'+office+'</b> · '+head+identity+'</p>'+
+    (P.law[n*NLG+L.FRANCHISE] ? '<small>Electoral confidence '+pct(P.confidence?.[n] ?? 1)+' · Voting power −'+pct(-parts.confidence/100)+' · Wealth strength +'+pct(-parts.confidence/100)+'</small>' : '');
+  const labels={clout:'Government clout ('+pct(b.power)+')',votes:'Votes ('+pct(b.votes)+')',
+    head:'Head of state · '+group(b.head)+' (up to +'+b.bonus+')',
+    taxes:'Taxes',size:'Cabinet size · '+b.entities.length+' of '+b.allowed,confidence:'Electoral confidence',
+    imposition:'Imposed law fulfilled',incoherence:'Ideological incompatibility'};
+  const breakdown=Object.entries(parts).map(([k,v])=>'<div class="ig-point"><span>'+labels[k]+'</span><b>'+signed(v)+'</b></div>').join('');
+  const conflicts=b.conflicts.map(c=>'<p>'+esc(c.law)+' · '+signed(-c.points)+'<br><small>Stance gap × '+c.weight+' law weight × 2.5 × '+Number(c.mult.toFixed(2))+'<br>'+
+    c.positions.map(([g,s])=>group(g)+' '+signed(s)).join(' · ')+'</small></p>').join('');
+  const sources='<details><summary>Legitimacy breakdown · '+signed(b.total)+' → '+points+'</summary>'+breakdown+
+    b.entities.slice(b.allowed).map(m=>'<small>−20 · '+names(m)+'</small><br>').join('')+conflicts+'</details>';
+  const meter='<div class="ig-meter" role="meter" aria-label="Legitimacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+points+'"><i style="left:'+points+'%"></i></div>'+
+    '<div class="ig-scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>90</span><span>100</span></div>';
+  const impact=(draft?'<p>Current · '+effects(before)+'</p>':'')+'<p>'+(draft?'Proposed · ':'')+effects(b)+'</p>'+
+    (b.next ? '<small>'+ (b.next.threshold-points)+' more points to '+b.next.name+'</small>' : '');
   const time = due < 0 ? (P.law[n*NLG+L.FRANCHISE] ? 'Campaign begins at month end' : 'Autocracy · No elections')
     : (P.campaigning[n] ? 'Campaign underway' : 'Next election')+' · '+Math.max(0,due-week)+' weeks to vote';
   const free = P.freeReform[n] > week;
@@ -355,14 +379,25 @@ export function coalitionHtml(model) {
     }).map(c=>c.name).join(', ');
     const label = id >= 0 ? PARTIES[id]+' Party' : names;
     const result = id < 0 ? '' : (P.campaigning[n] ? ' · Momentum ×'+P.momentum[n*cards.length+g].toFixed(2) : ' · '+pct(votes)+' votes');
-    rows += '<button type="button" class="ig-party" aria-pressed="'+inOffice+'" data-coalition="'+(mask^bloc)+'"><span>'+esc(label+result)+'</span><small>'+esc(id >= 0 ? names : 'Independent')+'</small></button>';
+    const barred=!!(bloc & ~current & P.insurrection?.[n]);
+    rows += '<button type="button" '+(barred?'disabled ':'')+'class="ig-party" aria-pressed="'+inOffice+'" data-coalition="'+(mask^bloc)+'"><span>'+esc(label+result)+'</span><small>'+esc(barred ? 'Supporting an insurrection' : id >= 0 ? names : 'Independent')+'</small></button>';
   }
-  const warning = free ? 'One free reform · '+(P.freeReform[n]-week)+' weeks left' :
+  const options=alternatives(P,n,week), selected=options.find(x=>x.mask===mask);
+  const removed=current & ~mask;
+  const warning=free ? 'One free reform · '+(P.freeReform[n]-week)+' weeks left' :
+    removed && selected ? 'Removing '+names(removed)+' pushes 25% of their supporters toward radicalism (about '+pct(selected.cost)+' of the population).' :
     'Removing a group pushes 25% of its supporters toward radicalism.';
-  return '<div class="ig-coal"><strong>'+time+'</strong><div class="ig-parties">'+rows+'</div>'
-    +'<div class="ig-act"><b>Legitimacy '+P.legitimacy[n]+(current !== mask ? ' → '+points : '')+'/100</b>'
-    +'<button type="button" data-reform="'+mask+'" '+(!mask || current === mask ? 'disabled' : '')+'>Reform Government</button>'
-    +(mask !== current ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div><small>'+esc(sources)+'</small><br><small>'+impact+'</small><br><small>'+warning+'</small></div>';
+  const suggestions=options.filter(x=>x.mask!==current && x.mask!==mask).slice(0,3).map(x=>
+    '<button class="ig-party" data-coalition="'+x.mask+'"><b>'+x.points+' · '+names(x.mask)+'</b><small>'+pct(x.cost)+' of population exposed to radicalisation</small></button>').join('');
+  const warn=points<25 && draft;
+  return '<div class="ig-coal"><strong>'+time+'</strong>'+info+'<div class="ig-parties">'+rows+'</div>'
+    +'<div class="ig-act"><b>Legitimacy '+before.score+(draft ? ' → '+points : '')+'/100</b>'
+    +'<button type="button" data-reform="'+mask+'" '+(warn?'data-warn="1" ':'')+(!selected || !draft ? 'disabled' : '')+'>'+(warn && confirmMask===mask?'Confirm illegitimate government':'Reform Government')+'</button>'
+    +(draft ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div>'
+    +(mask ? meter+impact+sources : '<p>Choose at least one party or group.</p>')
+    +'<p><small>'+warning+'</small></p>'
+    +(suggestions?'<details><summary>Alternative governments</summary>'+suggestions+'</details>':'')
+    +`<div class="ig-act"><button data-open="money" data-args='{"tab":"budget"}'>Review taxes</button><button data-open="laws" data-args='{"tab":"movements"}'>Movements</button></div></div>`;
 }
 
 export function interestsHtml(model, me = 0, { open = null, gov = null, sort = null } = {}) {
@@ -398,6 +433,14 @@ const CSS = `.scr-interests{container-type:inline-size;--for:#86c46e;--against:#
 .ig-stand-h{display:flex;align-items:baseline}.ig-stand-h b{font:600 15px var(--title);color:#e8dfc6}.ig-stand-h .num{margin-left:auto;font:600 19px var(--serif);color:#f4ecd6}
 .ig-seg-s{height:12px}.ig-seg-o{background:#2a333a!important}
 .ig-rl{display:flex;gap:8px;align-items:center;margin:2px 0 0}.ig-rl span{flex:1}.ig-rl b{color:#f4ecd6;font-variant-numeric:tabular-nums}
+.ig-coal details{margin:8px 0;padding:6px;border-block:1px solid var(--gold-lo)}
+.ig-coal summary{cursor:pointer;color:var(--gold)}
+.ig-coal p{margin:6px 0;font-size:13px;line-height:1.4}
+.ig-point{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.ig-meter{height:8px;position:relative;margin:12px 5px 4px;background:linear-gradient(90deg,#b45149 25%,#ca8942 25% 50%,#c7ae65 50% 75%,#609b82 75% 90%,#9ac89a 90%)}
+.ig-meter i{position:absolute;top:-4px;height:16px;width:3px;background:white;box-shadow:0 0 3px black}
+.ig-scale{display:grid;grid-template-columns:25% 25% 25% 15% 10% 0;font-size:11px;margin:0 10px}
+.ig-scale span{transform:translateX(-6px)}
 .ig-coal{margin:8px 12px;padding:10px;border:1px solid var(--gold-lo);background:#101a24bd}
 .ig-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:4px;margin:8px 0}
 .ig-party{overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:start;text-align:left;white-space:normal;height:auto;padding:6px;font-size:13px}
@@ -484,14 +527,18 @@ export function mount(target, ctx) {
   el.innerHTML = '<section class="scr-interests"></section>';
   applyBanners(el.firstElementChild);
   if (ctx?.args?.ig) open.add(ctx.args.ig);
-  proposal = null;
+  proposal = confirmMask = null;
   onClick = (e) => {
     const b = e.target.closest('[data-coalition],[data-reform]');
     if (b && ctxRef) {
       if (b.hasAttribute('data-reform')) {
-        ctxRef.send({kind:'reform_government',args:{mask:Number(b.dataset.reform)}});
-        proposal = null;
-      } else proposal = Number(b.dataset.coalition);
+        const mask=Number(b.dataset.reform);
+        if (b.dataset.warn && confirmMask!==mask) confirmMask=mask;
+        else {
+          ctxRef.send({kind:'reform_government',args:{mask,confirmed:confirmMask===mask}});
+          proposal=confirmMask=null;
+        }
+      } else { proposal=Number(b.dataset.coalition); confirmMask=null; }
       draw(ctxRef.store.snap,ctxRef); return;
     }
     const so = e.target.closest('[data-sort-scope="interests"]');

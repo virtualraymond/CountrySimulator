@@ -3,6 +3,7 @@
 // non-human nations take the default at once until P7), choice effects, defiant actions (s.5.6) and the queued
 // payments of s.11 (paid at the month end, one week at a time in week order).
 
+import { campaignOpen } from './laws.js';
 import { HOLDER, pay } from '../money.js';
 import * as people from '../people.js';
 import { bookSpend } from '../fiscal/budget.js';
@@ -162,7 +163,7 @@ registerEvent('L03', {
       if (!P.campaign[n]) {
         for (const lg of [L.COMBINATION, L.WORKING_HOURS]) {
           const st = P.law[n * NLG + lg] + 1;
-          if (st < info.nSteps[lg] && retryWeek(world, tables, n, lg, st) <= week && lawOpen(ctx, people, n, lg, st).ok) { newCampaign(world, n, lg, st); break; }
+          if (st < info.nSteps[lg] && retryWeek(world, tables, n, lg, st) <= week && campaignOpen(ctx, people, n, lg, st).ok) { newCampaign(world, n, lg, st); break; }
         }
       }
     } else {
@@ -188,7 +189,7 @@ registerEvent('L07', {
     const { g, row } = card.unit, lg = info.lgOf[row], step = info.stepOf[row];
     if (ch === 'A') addMemory(P, n, g, -2, 52, week, 'L07');
     else if (ch === 'B') {
-      if (!P.campaign[n] && retryWeek(world, tables, n, lg, step) <= week) newCampaign(world, n, lg, step);
+      if (!P.campaign[n] && retryWeek(world, tables, n, lg, step) <= week && campaignOpen(ctx,people,n,lg,step).ok) newCampaign(world, n, lg, step);
       else P.promises.push({ nation: n, group: g, lg, step, made: week, by: week + 260 });
       addMemory(P, n, g, 3, 52, week, 'L07');
     } else {

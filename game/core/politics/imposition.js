@@ -6,7 +6,7 @@
 // the target can't be sent another demand; before it enacts, the target can start no law (foreign_legislative_interference); once it has started the
 // imposed law it can't cancel an enactment (foreign_legislative_interference_enactment). Its buttons: implement (cancel any other enactment, start this one)
 // or refuse (cancel it if running, relations -50, cohesion -10). The law in force: relations +20. The leader losing the right (has_law_imposition_rights):
-// the entry ends and the imposed enactment is cancelled. V3 legitimacy (+10 on success), political lobbies and AI attitudes have no system here (Raymond,
+// the entry ends and the imposed enactment is cancelled. V3 decaying +10 on success. Political lobbies and AI attitudes have no system here (Raymond,
 // 19 Dec 2026: left out). AI leaders demand only of members with No Schools (ai_impose_chance +10) whose enactment chance is 20% or more.
 //
 // State (world.diplo, saved): impose [{ leader, target, lg, step, start, stage: 'ask' | 'open', enacted: 0 | 1 }], imposeCool [{ nation, until }].
@@ -95,6 +95,7 @@ function startImposed(ctx, x) {
   const { world } = ctx, P = world.politics, c = P.campaign[x.target];
   if (c) { if (c.checks > 0) delayRetry(ctx, x.target, c); P.campaign[x.target] = null; }
   const nc = newCampaign(world, x.target, x.lg, x.step);
+  nc.imposed = true;
   nc.mods.push({ name: 'agreeable_to_imposition', success: IMPOSE.SUCCESS });
   x.stage = 'open'; x.enacted = 1;
 }
@@ -170,7 +171,12 @@ export function runImpositions(ctx) {
   if (!D?.impose?.length) return;
   const r = ctx.rng.stream('politics');
   for (const x of [...D.impose]) {
-    if (world.politics.law[x.target * NLG + x.lg] === x.step) { drop(world, x); bump(ctx, x, IMPOSE.DONE_REL, 0, 'impose_done'); continue; }
+    if (world.politics.law[x.target * NLG + x.lg] === x.step) {
+      if (world.politics.impositionUntil) world.politics.impositionUntil[x.target]=world.week+260;
+      drop(world, x);
+      bump(ctx, x, IMPOSE.DONE_REL, 0, 'impose_done');
+      continue;
+    }
     if (rights(ctx, x.leader, x.target, x.step)) {
       if (enactingIt(world, x)) world.politics.campaign[x.target] = null;
       drop(world, x); bump(ctx, x, 0, 0, 'impose_ended'); continue;

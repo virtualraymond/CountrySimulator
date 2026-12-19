@@ -107,7 +107,7 @@ export function lawModel(tables, snap, me = 0) {
     const needs = known ? (r.needs ?? []).filter((id) => techs.has(id) && !known(id)) : [];
     const needNames = needs.map((id) => techs.get(id) ?? id);
     const lock = snap?.arrays?.lawLock?.[me * rows.length + row] ?? 0;
-    g.steps.push({ lock, id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
+    g.steps.push({ movementRequired:snap?.government?.nation===me && snap.government.blocked.includes(r.id), lock, id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
   }
   groups.sort((a, b) => a.order - b.order);
   for (const g of groups) g.steps.sort((a, b) => a.order - b.order);
@@ -127,8 +127,9 @@ export function lawModel(tables, snap, me = 0) {
 }
 
 /** canCampaign(group, step index) -> available for a new enactment on the Laws screen. */
+const needMovement = `<small class="lw-needs">Below 25 legitimacy, an active movement must support this law. <button data-open="interests">Reform Government</button> <button data-open="laws" data-args='{"tab":"movements"}'>Movements</button></small>`;
 export function canCampaign(g, k) {
-  return g.cur != null && k !== g.cur && !g.busy && !g.steps?.[k]?.lock && !g.steps?.[k]?.needs?.length;
+  return g.cur != null && k !== g.cur && !g.busy && !g.steps?.[k]?.movementRequired && !g.steps?.[k]?.lock && !g.steps?.[k]?.needs?.length;
 }
 
 /** supportOf(step, igs, voice) -> { for, against, indiff (voice shares), igsFor, igsAgainst, igsIndiff: [{ r, s, v }], known }. */
@@ -347,7 +348,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
       : model.hasLaw && model.imposed?.interference === 'start' ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}a Trade League demand is open: enact it or refuse it first</small>`
       : model.hasLaw && model.campaign ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
       : '';
-    const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
+    const needs = st.movementRequired && k!==g.cur ? needMovement : st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
       + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
       + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span>${effectsHtml(st)}${on ? '' : previewHtml(noEnact(previews?.get(`${g.id}:${k}`), can), igs)}`
@@ -370,7 +371,7 @@ function boardHtml(model, igs, me) {
       const can = model.hasLaw && canCampaign(g, k);
       const top = on ? chip('pos', 'in force', { icon: 'check', explain: `lawstep:${me}:${lg}` })
         : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>` : '';
-      const needs = st.lock ? `<small class="lw-needs">${icon('lock')}Retry in ${st.lock} wk</small>` : st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
+      const needs = st.movementRequired && k!==g.cur ? needMovement : st.lock ? `<small class="lw-needs">${icon('lock')}Retry in ${st.lock} wk</small>` : st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
       return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${lawArt(st, g, 26)}${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
     }).join('');
     const pad = Math.max(0, 4 - g.steps.length);
@@ -431,7 +432,7 @@ export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, pre
   const tabs = `<nav class="lw-tabs" role="tablist">${LAW_TABS.map(([k, n]) => `<button type="button" role="tab" class="lw-tab${k === tab ? ' on' : ''}" data-tab="${k}" aria-selected="${k === tab}">${esc(n)}</button>`).join('')}</nav>`;
   const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me, previews }) : gridHtml(model, me, tables?.interest_groups?.rows ?? []);
   const pane = (k, html) => `<div class="lw-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html}</div>`;
-  return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}${imposedHtml(model.imposed, tables)}`
+  return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}${model.campaign?.movementRequired ? '<p>Enactment paused. '+needMovement+'</p>' : ''}${imposedHtml(model.imposed, tables)}`
     + pane('overview', overviewHtml(model, igs, me) + pointers)
     + pane('laws', lawsPane)
     + pane('board', boardHtml(model, igs, me));
@@ -685,7 +686,7 @@ export function update(snap, ctx) {
   model.imposed = (ctx.store?.lists?.impose ?? []).find((v) => v.target === meId) ?? null;
   if (model.imposed?.interference === 'start') for (const g of model.groups) g.busy = true;   // V3 foreign_legislative_interference: no law may be started
   const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
-  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs])]), model.hasLaw, model.campaign ?? 'x', vKey, model.imposed]);
+  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs, st.movementRequired])]), model.hasLaw, model.campaign ?? 'x', vKey, model.imposed]);
   if (key === lastKey) return;          // redraw only when a law, eligibility, the campaign or a voice share (0.1%) changes
   lastKey = key;
   el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg, previews });

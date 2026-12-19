@@ -8,6 +8,7 @@
 //   createListWatch()                           -> { next(sim) -> lists | null } (s.3.4, only when changed)
 //   tradeSnapshot(sim), financeSnapshot(sim)    -> the Phase 2 / 3 debug-panel sections (unchanged, moved from host.js)
 
+import { movementRequired, lawInfo as govtLaws } from '../core/politics/laws.js';
 import { OUT } from './protocol.js';
 import { listServices, dateOf } from '../core/state.js';
 import { priceLevel, serviceGoods, gdpGrowth } from '../core/stats/gdp.js';
@@ -242,6 +243,7 @@ function campaignSnap(sim, me) {
       next: c.next ?? null, last: c.last ?? null, phases: CAMP.PHASES, maxSetbacks: CAMP.SETBACKS, cooldown: CAMP.COOLDOWN, unpaid: c.unpaid ?? 0, spent: c.spent ?? 0, stalled: c.stalled ?? 0,
       mods: (c.mods ?? []).map((m) => ({ name: m.name, success: m.success ?? 0, speed: m.speed ?? 0 })), concededAny: (c.conceded?.length ?? 0) > 0, patronMult: CAMP.PATRON_MULT, promiseWeeks: CAMP.PROMISE_WEEKS };
     if (n === me) {
+      out.movementRequired=!c.imposed && movementRequired(w,sim.tables,n,c.lg,c.target);
       try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, S: o.S, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval, speed: o.mSpeed }); } catch { /* odds need the politics tables */ }
       try { out.cost = weeklyCost(w, gather({ world: w, tables: sim.tables }), n); } catch { /* inputs not ready */ }
       try { out.opp = opponents(sim, n, c); } catch { /* laws tables absent */ }
@@ -395,6 +397,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const alerts = w.alerts.splice(0);   // the host's drain (ARCHITECTURE s.3; alerts are outside hashWorld)
   return {
     type: OUT.SNAPSHOT,
+    government: governmentView(w,sim.tables,me),
     week: w.week,
     date: dateOf(w.week, w.startYear),
     me,
@@ -630,7 +633,7 @@ function reserved(arrays, sim) {
     if (nL === LINE_IDS.length) { const a = f64(nN); for (let n = 0; n < nN; n++) a[n] = F.spendWeek[n * nL + k]; arrays.worksWeek = a; }
   }
   const pol = w.politics;
-  for (const key of ['cabinet','rank','party','votes','election','campaigning','momentum','governance','headGroup','taxPressure','legitimacy','freeReform','approval','supporters'])
+  for (const key of ['cabinet','rank','party','votes','election','campaigning','momentum','governance','insurrection','confidence','reliefNow','impositionBonus','headGroup','taxPressure','legitimacy','freeReform','approval','supporters'])
     put(arrays, key, copy(pol?.[key]));
   put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
@@ -680,6 +683,16 @@ function reserved(arrays, sim) {
     put(arrays, 'archetype', copy(PG.archetype)); put(arrays, 'fork', copy(PG.fork)); put(arrays, 'marks', copy(PG.marks));
   }
   void nG;
+}
+
+function governmentView(world,tables,n) {
+  const P=world.politics;
+  if (!P?.cabinet?.[n]) return null;
+  const info=govtLaws(tables), blocked=[];
+  if (P.legitimacy[n]<25 && info) for (let i=0;i<info.nL;i++) {
+    if (movementRequired(world,tables,n,info.lgOf[i],info.stepOf[i])) blocked.push(info.ids[i]);
+  }
+  return {nation:n,ruler:P.rulers?.[n],positions:P.ideology?.[n],blocked};
 }
 
 // ---------------------------------------------------------------- ready.static (s.3.1)

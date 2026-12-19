@@ -16,7 +16,7 @@ import { receivership } from '../progress/losses.js';
 import { cardCosts, pickCard, lawRatio, campaignOdds, pactRatio, BAND } from './score.js';
 import * as people from '../people.js';
 import { G, NG, NLG, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND } from '../politics/consts.js';
-import { lawInfo, lawRow, retryWeek, lawOpen, windowOpen, reservesOk } from '../politics/laws.js';
+import { lawInfo, lawRow, retryWeek, campaignOpen, windowOpen, reservesOk } from '../politics/laws.js';
 import { odds, stanceGains, outlook } from '../politics/campaigns.js';
 import { scoreOptions } from '../politics/enactevents.js';
 import { checkPropose, checkEmbassy, embassyCost, goodwillOf } from '../politics/diplomacy.js';
@@ -193,7 +193,7 @@ export function lawValue(ctx, n, d, lg, step) {
   if (row < 0 || step === cur) return null;
   if (retryWeek(world, tables, n, lg, step) > w + 1) return null;
   if (P.promises.some((pr) => pr.nation === n && pr.lg === lg && pr.step !== step && pr.by > w)) return null;
-  if (!lawOpen(ctx, people, n, lg, step).ok) return null;
+  if (!campaignOpen(ctx, people, n, lg, step).ok) return null;
   const ruling = P.ruling[n], id = info.ids[row];
   if (world.nations.standard?.[n] === 3 && id.startsWith('monetary_standard.') && !reservesOk(world, n)) return null;
   const st = stanceGains(world, tables, n, lg, step);

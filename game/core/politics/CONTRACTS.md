@@ -8,7 +8,8 @@ Spec: `specs/P5-politics.md` (its Reconcile block wins), `specs/INDEX.md` R1-R32
 | --- | --- |
 | `consts.js` | group / law-group ids, mirrors, every table of numbers (approval, moods, leaders, FX, CAMPAIGN, UNREST, EVENTS, REV, CHARTER, DIPLO) |
 | `inputs.js` | `gather(ctx)` -> `pin` (people facade, fiscal rates, weekly output, `politics.fix` overrides) |
-| `laws.js` | law table index, `enact` (writes P1-P3 fields and the mirrors), windows, memories, buy-out, `applyFx` -> `world.lawFx` |
+| `laws.js` | law table index, voluntary campaign eligibility below 25 legitimacy, `enact` (writes P1-P3 fields and the mirrors), windows, memories, buy-out, `applyFx` -> `world.lawFx` |
+| `elections.js` | ruler succession, confidence, election results, cabinet eligibility and a shared legitimacy breakdown for proposals and the current government |
 | `groups.js` | leanings, clout, approval (9 parts), moods, mood outputs, demands, leaders, temperament, calculated wants |
 | `unrest.js` | unrest target and step (`1 - 0.8^w`), `composeOut` -> `outMult` / `offerMult` (S x 4 classes) |
 | `campaigns.js` | odds (S, W, p, q, a), weekly cost, draws, promises, `budgetAct` |
