@@ -70,18 +70,26 @@ export const SILVER_RATIO = 15.5;
 export const UNCLAIMED = 'unclaimed';
 /** INDEX Q10 (decided): unclaimed states hold Cottagers and Hands (farm people -> Cottagers, town people -> Hands), plus
  * the few owners of answer W1 (c) below. */
-// Start techs by archetype (design/production-methods-tech.md; Victoria 3 common/scripted_effects/00_starting_inventions.txt:
-// tier 1-2 start with mechanical_tools and atmospheric_engine, tier 3-4 with steelworking). Every nation also knows S-AD1.
+// Start techs by archetype, with Victoria 3's tier semantics (common/scripted_effects/00_starting_inventions.txt;
+// design/production-methods-tech.md "Start techs"). Tiers 1-2 run add_era_researched = era_1: every tech of ours whose V3
+// counterpart is era 1 (P-08 steelworking, P-27 manufacturies, P-28 cotton_gin, P-29 lathe, T-04 navigation, T-09 drydocks,
+// T-26 banking, S-AD1 tech_bureaucracy, S-AD3 urban_planning, S-HE2 medical_degrees, S-ED4 academia) and every 1836 tech
+// with no V3 counterpart, plus the later techs the tier lists: tier 1 railways T-05, intensive_agriculture P-33,
+// mechanical_tools P-12, atmospheric_engine P-01, screw_frigate T-07, central_banking T-29, corporate_charters T-31;
+// tier 2 P-12, P-01, T-31. Tiers 3-5 know only their listed techs that we have: tier 3 manufacturies, steelworking,
+// cotton_gin, tech_bureaucracy, academia, urban_planning, medical_degrees; tier 4 manufacturies, steelworking,
+// tech_bureaucracy; tier 5 manufacturies, tech_bureaucracy. Each list includes its prerequisites (S-ED1, S-ED2).
+const T1 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'P-33', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-05', 'T-07', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-29', 'T-31', 'T-46'];
+const T2 = ['P-01', 'P-08', 'P-12', 'P-18', 'P-19', 'P-27', 'P-28', 'P-29', 'S-AD2', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED3', 'S-ED4', 'S-HE1', 'S-HE2', 'S-LB1', 'S-ST1', 'T-01', 'T-02', 'T-04', 'T-09', 'T-25', 'T-26', 'T-27', 'T-28', 'T-31', 'T-46'];
+const T3 = ['P-08', 'P-27', 'P-28', 'S-AD3', 'S-ED1', 'S-ED2', 'S-ED4', 'S-HE2'];
+const T4 = ['P-08', 'P-27'];
+const T5 = ['P-27'];
 const START_TECHS = Object.freeze({
-  counting_house_republic: ['P-01', 'P-08', 'P-12', 'P-33', 'T-01', 'T-05', 'T-25', 'T-26'],   // tier 1
-  lyceum_realm: ['P-01', 'P-08', 'P-12', 'P-33', 'T-01', 'T-05', 'T-25', 'T-26'],
-  forge_kingdom: ['P-01', 'P-08', 'P-12'],                                                     // tier 2
-  merchant_admiralty: ['P-01', 'P-08', 'P-12'],
-  planters_republic: ['P-08', 'P-28'],                                                         // tier 3
-  frontier_union: ['P-08', 'P-28'],
-  bullion_state: ['P-08'],                                                                     // tier 4
-  granary_crown: ['P-08'],
-  teeming_empire: [],                                                                          // tier 5
+  counting_house_republic: T1, lyceum_realm: T1,                                               // tier 1
+  forge_kingdom: T2, merchant_admiralty: T2,                                                   // tier 2
+  planters_republic: T3, frontier_union: T3,                                                   // tier 3
+  bullion_state: T4, granary_crown: T4,                                                        // tier 4
+  teeming_empire: T5,                                                                          // tier 5
 });
 const FARM_SIDE = new Set(['cottagers', 'farmhands', 'gentry']);
 /**

@@ -123,7 +123,8 @@ test('Assisted passage fares, bank rescues and licences bought each land on thei
   assert.ok(nT > 0);
   const buyer = 0, seller = world.dims.nNations > 1 ? 1 : 0;
   assert.notEqual(buyer, seller);
-  const tech = TA.techs.rows.findIndex((r, t) => nat.tech[buyer * nT + t] !== 1 && !(r.needs?.length));
+  const known = (id) => nat.tech[buyer * nT + TA.techs.index.get(id)] === 1;   // a tech the buyer can research now
+  const tech = TA.techs.rows.findIndex((r, t) => nat.tech[buyer * nT + t] !== 1 && r.tier !== 'retired' && (r.needs ?? []).every(known));
   assert.ok(tech >= 0);
   nat.tech[seller * nT + tech] = 1;
   {

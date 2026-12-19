@@ -37,6 +37,8 @@ async function setup() {
 test('a huge site queue with a small pool and income: the sector stays at the money-sized target and grows when income grows', async () => {
   const { w, tables, n, own, perLevel, levels, setSv, cmds, ctx } = await setup();
   w.nations.ownersCash[n] = 0; w.fiscal.taxAvg[n] = 0;   // no pool income, no taxes: minting is the only income
+  // a small sector: one level a state (the start sector is sized to the start's spending, above this test's target)
+  for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) b.capacity = 1;
   // build each order at once where it was placed; the sites want 100x what the sector could make
   const walk = () => {
     for (let i = 0; i < 400; i++) {

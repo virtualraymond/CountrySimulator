@@ -52,12 +52,16 @@ const tech = (id, name, order, needs, needsText, mult, per, extra = {}) => {
   };
 };
 edit('legacy', (lines) => putRows(lines, [
-  // Victoria 3 common/production_methods/13_construction.txt input shares by base value (wood = timber, fabric = cloth),
-  // each method's value per CP kept from the brick bills (11.12, 8.96, 11.63); the ids stay so saves load (18 Dec 2026)
+  // Victoria 3 common/production_methods/13_construction.txt, exactly: CP per level 2 : 5 : 10 : 15 and each method's input
+  // value per CP in V3 base prices (1000 : 720 : 540 : 527), split by V3's value shares (wood = timber, fabric = cloth).
+  // Anchor: wooden buildings keep the calibrated CP_WEEK and 11.12 a point. Gates are our techs mapped to V3's
+  // (urban_planning = S-AD3, steel_frame_buildings = S-AD8, arc_welding = none: P-06 + P-57). Reinforced concrete is not
+  // in V3: the row stays so saves load, gated on the retired P-35 so no one can pick it. Ids kept (18 Dec 2026).
   tech('timber_and_brick', 'Wooden buildings', 1, [], 'start', 1.0, { timber: 4.6333, cloth: 0.5055 }),
-  tech('iron_framing', 'Iron-frame buildings', 2, ['P-08'], 'P-08 Coke smelting and puddling', 1.25, { timber: 1.1062, cloth: 0.181, iron: 1.6593, tools: 0.1244 }),
-  tech('steel_frame', 'Steel-frame buildings', 3, ['P-13', 'P-15'], 'P-13 Air-blown converter, P-15 Blasting oils', 1.5, { steel: 0.5384, glass: 0.5743, explosives: 0.1197, tools: 0.2154 }),
-  tech('reinforced_concrete', 'Reinforced concrete', 4, ['P-21'], 'P-21 Hydraulic cement', 1.75, { timber: 0.2, tools: 0.3, steel: 0.6, cement: 1.5 }),
+  tech('iron_framing', 'Iron-frame buildings', 2, ['S-AD3'], 'S-AD3 Building codes', 2.5, { timber: 0.98844, cloth: 0.16175, iron: 1.48267, tools: 0.1112 }),
+  tech('steel_frame', 'Steel-frame buildings', 3, ['S-AD8'], 'S-AD8 Town planning', 5, { steel: 0.278, glass: 0.29653, explosives: 0.061778, tools: 0.1112 }),
+  tech('reinforced_concrete', 'Reinforced concrete (retired)', 5, ['P-35'], 'retired: not in Victoria 3', 1.75, { timber: 0.2, tools: 0.3, steel: 0.6, cement: 1.5 }),
+  tech('arc_welded', 'Arc-welded buildings', 4, ['P-06', 'P-57'], 'P-06 Central power stations, P-57 Compressed-air drills', 7.5, { steel: 0.185333, glass: 0.197689, explosives: 0.08237, tools: 0.129733, electricity: 0.17792, copper: 0.037067 }),
 ]));
 // the site-power steps are CONSTRUCTION_STEPS in tools/methods-gen.js; then run: node tools/methods-gen.js
 console.log('construction data written');

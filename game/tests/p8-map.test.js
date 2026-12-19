@@ -141,7 +141,7 @@ test('freight units on the full map: worked route 2.5 L1 + 1.5 L2 + 1.0 L3; rail
   const sea = (a, b) => legs.legUnitsAt(world, tables, s(a), COAST, s(a), 1, legs.CLS.BULK)
     + legs.legUnitsAt(world, tables, -1, SEA, s(a), 1, legs.CLS.BULK, s(b)) + legs.legUnitsAt(world, tables, s(b), COAST, s(b), 1, legs.CLS.BULK);
   close(sea('briay', 'fenholm'), 0.036);
-  close(sea('elelard', 'halsund'), 0.030);
+  close(sea('elelard', 'halsund'), 0.020);   // tier-1 start ports run steam berths (T-07 screw_frigate, 18 Dec 2026)
   // the pass leg: road 0.40 x L, no rail; once built road 0.25, rail 3.5 x 0.0125 (with a level)
   const p = li('jorard', 'ulsund'), len = L('jorard', 'ulsund').length;
   world.legs.railLevels[p] = 1;

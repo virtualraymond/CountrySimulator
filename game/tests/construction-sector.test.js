@@ -112,8 +112,9 @@ function weeksOf(sim, sites, n) {
 }
 
 test('a short national sector serves sites in queue order, each at its full weekly rate; the later ones wait', () => {
-  const S = withSite(FED);                          // one level: about 1.6 CP a week, less than one site's weekly rate
+  const S = withSite(FED);                          // one level on wooden buildings: about 1.6 CP a week, less than one site's weekly rate
   const { w, ctx, sim } = S, n = w.states.nation[STATE];
+  for (const b of w.buildings) if (b.type === 'construction') b.method = 'construction.timber_and_brick';
   const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   const j = inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
   const first = S.site, second = w.sites[j];
@@ -154,24 +155,24 @@ test('a sector in one state of a nation supplies a site in another state of the 
   assert.equal(w.services.price[k], w.services.price[k2], 'one price across the nation');
 });
 
-test('method switch: steel frame + electric cranes makes 2.4x CP per Hand and buys steel and electricity per CP', () => {
+test('method switch: steel frame + electric cranes makes 8x CP per Hand (V3 10 : 2 points a level) and buys steel and electricity per CP', () => {
   const base = composeRow(AUR, 'construction.timber_and_brick'), mix = composeRow(AUR, 'construction.steel_frame+construction.power.electric');
   const hands = (r) => r.staff.find((x) => x.profession === 'hands').qty;
   const out = (r) => r.outputs.find((x) => x.good === 'construction').qty;
-  assert.ok(Math.abs(out(mix) / hands(mix) / (out(base) / hands(base)) - 2.4) < 1e-6, 'x1.5 (frame) x 1.6 (cranes)');
+  assert.ok(Math.abs(out(mix) / hands(mix) / (out(base) / hands(base)) - 8) < 1e-6, 'x5 (frame, V3) x 1.6 (cranes)');
   assert.equal(mix.staff.find((x) => x.profession === 'mechanics').qty, 0.65, '+0.39 mechanics (0.4 + 0.6 x STAFF_PER_LEVEL 0.65)');
   const per = (r, good) => (r.inputs.find((x) => x.good === good)?.qty ?? 0) / out(r);
-  assert.ok(Math.abs(per(mix, 'steel') - 0.5384) < 1e-6 && Math.abs(per(mix, 'electricity') - 0.3) < 1e-6, 'steel 0.5384 and electricity 0.3 per CP');
-  assert.ok(Math.abs(per(mix, 'glass') - 0.5743) < 1e-6 && Math.abs(per(mix, 'explosives') - 0.1197) < 1e-6 && Math.abs(per(mix, 'tools') - 0.2154) < 1e-6 && per(mix, 'timber') === 0, 'the rest of the frame bill per CP (Victoria 3: steel 50, glass 40, explosives 10, tools 20)');
+  assert.ok(Math.abs(per(mix, 'steel') - 0.278) < 1e-6 && Math.abs(per(mix, 'electricity') - 0.3) < 1e-6, 'steel 0.278 and electricity 0.3 per CP');
+  assert.ok(Math.abs(per(mix, 'glass') - 0.29653) < 1e-6 && Math.abs(per(mix, 'explosives') - 0.061778) < 1e-6 && Math.abs(per(mix, 'tools') - 0.1112) < 1e-6 && per(mix, 'timber') === 0, 'the rest of the frame bill per CP (Victoria 3: steel 50, glass 40, explosives 10, tools 20)');
   assert.equal(per(mix, 'coal'), 0);
   const steam = composeRow(AUR, 'construction.timber_and_brick+construction.power.steam');
   assert.ok(Math.abs(out(steam) / out(base) - 1.3) < 1e-6 && Math.abs(per(steam, 'coal') - 0.4) < 1e-6, 'steam cranes: x1.3, coal 0.4 a CP');
   // the compiled weekly recipe a building runs
   const r = recipeOf(AUR, makeBuilding(AUR, { id: 'x', type: 'construction', state: STATE, capacity: 1, method: 'construction.steel_frame+construction.power.electric' }));
-  assert.ok(Math.abs(r.outputs[0].perCap - 1.6 * 2.4) < 1e-6, '3.84 CP a level a week');
+  assert.ok(Math.abs(r.outputs[0].perCap - 1.6 * 8) < 1e-6, '12.8 CP a level a week');
   const steel = AUR.goods.index.get('steel'), elec = AUR.goods.index.get('electricity');
   assert.ok(r.inputs.some((x) => x.item.idx === steel) && r.inputs.some((x) => x.item.idx === elec));
-  assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 0.5384) < 1e-6);
+  assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 0.278) < 1e-6);
 });
 
 test('unsold sector capacity is not made, and a sector that loses is not mothballed (17 Dec 2026 closure rule; week 0 has no demand record, so it orders in full once)', () => {
