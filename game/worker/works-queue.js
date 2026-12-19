@@ -67,7 +67,7 @@ export function siteCancellation(sim, me, site) {
 }
 
 /**
- * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), maxQueue, paused, autoPause, sites }
+ * worksQueue(sim, me) -> { week, queue (each with why: statebuild.waitReason or null), paused, autoPause, sites }
  * paused: the player paused government construction; autoPause: it pauses itself when the treasury reaches 0.
  * sites: { type, state, size, public, cancel, work (0..1 or null), weeksLeft (or null), stalled, stuck, shortages: [good ids],
  *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
@@ -142,7 +142,7 @@ export function worksQueue(sim, me) {
     queued += (row ? crewPerUnit(row) : 0) * q.size * (q.leg >= 0 ? legSize(w, tables, q.leg) : 1);
   }
   const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
-  return { week: w.week, eff, points, queue, maxQueue: works.SB.MAX_QUEUE, spend,
+  return { week: w.week, eff, points, queue, spend,
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites: grouped(sites) };
 }
 

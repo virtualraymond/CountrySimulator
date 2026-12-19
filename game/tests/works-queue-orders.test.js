@@ -52,6 +52,24 @@ test('state_build_move: up and down swap with the own neighbour; other nations\'
   assert.deepEqual(rejects(ctx), []);
 });
 
+test('state_build_move: top and bottom move an item first / last among the own items (Victoria 3 alt-click)', () => {
+  const { ctx, F } = three();
+  cmd(ctx, 'state_build_move', { index: 2, dir: 'top', state: 't5_a0', type: 'wagons' });
+  assert.deepEqual(mine(F), ['t5_a0:3', 't5_a0:1', 't5_a0:2']);
+  cmd(ctx, 'state_build_move', { index: 0, dir: 'bottom' });
+  assert.deepEqual(mine(F), ['t5_a0:1', 't5_a0:2', 't5_a0:3']);
+  assert.equal(F.queue[1].nation, 1); assert.equal(F.queue[1].size, 9);   // the foreign item keeps its place
+  cmd(ctx, 'state_build_move', { index: 0, dir: 'top' });
+  cmd(ctx, 'state_build_move', { index: 2, dir: 'bottom' });
+  assert.deepEqual(rejects(ctx), ['edge', 'edge']);
+});
+
+test('the player\'s queue has no cap, as in Victoria 3', () => {
+  const { ctx, F } = setup();
+  for (let k = 0; k < 12; k++) cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
+  assert.deepEqual(rejects(ctx), []); assert.equal(mine(F).length, 12);
+});
+
 test('state_build_move: rejects bad index, bad dir, past an end, stale item, unknown nation', () => {
   const { ctx, F } = three();
   cmd(ctx, 'state_build_move', { index: -1, dir: 'up' });

@@ -17,7 +17,6 @@ test('worksQueue lists sites and the same waiting queue as buildPlan', () => {
   const q = worksQueue(sim, 0);
   assert.ok(Array.isArray(q.sites) && Array.isArray(q.queue));
   assert.deepEqual(q.queue, buildPlan({ sim, me: 0 }, null).queue);
-  assert.equal(q.maxQueue, buildPlan({ sim, me: 0 }, null).maxQueue);
 });
 
 test('the screen renders for an empty and a non-empty queue', () => {
@@ -36,6 +35,21 @@ test('the screen renders for an empty and a non-empty queue', () => {
   assert.match(ph, /Waiting for materials: /); assert.doesNotMatch(ph, /data-qmove|data-qclear/, 'private rows cannot be moved or cancelled');
   assert.match(ph, /cannot be cancelled or reprioritized/);
   assert.match(worksChip({ underway: 2, waiting: 1 }), /2 under way/);
+});
+
+test('the queue is paged ten rows at a time, and waiting rows move to the top and the bottom', () => {
+  const ctx = { tables };
+  const queue = Array.from({ length: 23 }, (_, k) => ({ state: 't5_a0', type: 'wagons', size: k + 1 }));
+  const q = { ...worksQueue(sim, 0), sites: [], queue };
+  const p1 = worksHtml(ctx, q, {});
+  assert.equal((p1.match(/class="wk-r /g) ?? []).length, 10); assert.match(p1, /Page 1\/3/);
+  assert.match(p1, /data-wpage="1"/); assert.match(p1, /data-wpage="-1"[^>]*disabled/);
+  assert.match(p1, /data-qmove="0" data-dir="top"[^>]*disabled/, 'the first cannot move up');
+  assert.match(p1, /data-qmove="1" data-dir="top"/); assert.match(p1, /data-qmove="1" data-dir="bottom"/);
+  const p3 = worksHtml(ctx, q, { page: { gov: 2 } });
+  assert.equal((p3.match(/class="wk-r /g) ?? []).length, 3); assert.match(p3, /#23/); assert.match(p3, /Page 3\/3/);
+  assert.match(p3, /data-qmove="22" data-dir="bottom"[^>]*disabled/, 'the last cannot move down');
+  assert.doesNotMatch(worksHtml(ctx, { ...q, queue: queue.slice(0, 10) }, {}), /wk-pg/, 'one page: no pager');
 });
 
 test('levels of one building are one row; points made against queued carry the order that closes the gap', () => {

@@ -139,7 +139,11 @@ function etaHtml(q) {
   return `<span class="wk-eta${p.weeks == null || p.weeks > 52 ? ' slow' : ''}" title="${esc(tip)}">${icon('timer', { size: 14 })}${p.weeks == null ? '—' : `~${num(p.weeks)} weeks`}</span>`;
 }
 
-const ctl = (data, k, dir, title, dis) => `<button type="button" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${icon(dir === 'up' ? 'up-arrow' : dir === 'down' ? 'down-arrow' : 'cross', { size: 13 })}</button>`;
+const ARROW = { up: 'up-arrow', down: 'down-arrow', top: 'up-arrow', bottom: 'down-arrow' };
+const glyph = (dir) => !dir ? icon('cross', { size: 13 })
+  : dir === 'top' || dir === 'bottom' ? `<span class="wk-end ${dir}">${icon(ARROW[dir], { size: 12 })}</span>` : icon(ARROW[dir], { size: 13 });   // arrow to a bar
+const ctl = (data, k, dir, title, dis) => `<button type="button" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${glyph(dir)}</button>`;
+const PAGE = 10;   // rows a page (Victoria 3 pages its queues: Previous page, Page n/m, Next page)
 const PRIV_TIP = 'Private construction\nThis queue item is funded by private owners and cannot be cancelled or reprioritized.';
 const SITE_TIP = 'Already under construction: it keeps its place at the top of the queue.';
 
@@ -168,7 +172,7 @@ function siteRow(tables, s, n, busy, e = null) {
     + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
   const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
   const ctls = s.public
-    ? `${ctl('qmove-site', 0, 'up', SITE_TIP, true)}${ctl('qmove-site', 0, 'down', SITE_TIP, true)}${siteCancelButton(s, busy, true)}`
+    ? `${['top', 'up', 'down', 'bottom'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true)}`
     : `<span class="wk-own" title="${esc(PRIV_TIP)}">${icon('money', { size: 18 })}</span>`;
   return item(n, s.type, s.state, tables, f, cls, inState(tables, s.type, s.state) + levels, right, tip, ctls);
 }
@@ -184,11 +188,14 @@ const WAIT_WHY = {
 /** queuedRow(tables, x, k, n, q, busy) -> a government project waiting to start: move up / down, cancel (nothing paid on it yet). */
 function queuedRow(tables, x, k, n, q, busy) {
   const name = `${typeName(tables, x.type)} in ${stateName(tables, x.state)}`, why = busy ? 'Order sent: advance one week' : null;
-  const tip = `${name} × ${num(x.size)}: queued, place ${num(k + 1)} of ${num(q.maxQueue)} waiting.\n`
+  const tip = `${name} × ${num(x.size)}: queued, place ${num(k + 1)} of ${num((q.queue ?? []).length)} waiting.\n`
     + (x.why ? WAIT_WHY[x.why] ?? '' : 'It starts when construction points and the budget reach it.');
   const n0 = (q.queue ?? []).length;
-  const ctls = ctl('qmove', k, 'up', why ?? `Move up in the construction queue: ${name} starts sooner`, busy || k === 0)
-    + ctl('qmove', k, 'down', why ?? `Move down in the construction queue: ${name} starts later`, busy || k === n0 - 1)
+  const first = busy || k === 0, last = busy || k === n0 - 1;
+  const ctls = ctl('qmove', k, 'top', why ?? `Move to top of the construction queue: ${name} starts next`, first)
+    + ctl('qmove', k, 'up', why ?? `Move up in the construction queue: ${name} starts sooner\nAlt-click to move to top`, first)
+    + ctl('qmove', k, 'down', why ?? `Move down in the construction queue: ${name} starts later\nAlt-click to move to bottom`, last)
+    + ctl('qmove', k, 'bottom', why ?? `Move to bottom of the construction queue: ${name} starts last`, last)
     + ctl('qcancel', k, null, why ?? `Cancel construction of ${name}: nothing has been paid on it yet`, busy);
   return item(n, x.type, x.state, tables, 0, 'gov wait', inState(tables, x.type, x.state) + (x.size > 1 ? ` <small>× ${num(x.size)}</small>` : ''),
     `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls);
@@ -204,9 +211,15 @@ export function worksHtml(ctx, q, view = {}) {
   const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public);   // both in the pool's order (works-queue)
   const e = q.eff ?? null, busy = !!view.busy;
   const tab = view.tab ?? (gov.length + waiting.length === 0 && priv.length ? 'priv' : 'gov');   // opens on the side that has projects
-  const rows = tab === 'gov'
-    ? [...gov.map((s, i) => siteRow(tables, s, i + 1, busy, e)), ...waiting.map((x, k) => queuedRow(tables, x, k, gov.length + k + 1, q, busy))]
-    : priv.map((s, i) => siteRow(tables, s, i + 1, false, e));
+  const all = tab === 'gov'   // row builders, so only the page shown is rendered
+    ? [...gov.map((s, i) => () => siteRow(tables, s, i + 1, busy, e)), ...waiting.map((x, k) => () => queuedRow(tables, x, k, gov.length + k + 1, q, busy))]
+    : priv.map((s, i) => () => siteRow(tables, s, i + 1, false, e));
+  const pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(pages - 1, Math.max(0, view.page?.[tab] ?? 0));
+  const rows = all.slice(page * PAGE, page * PAGE + PAGE).map((f) => f());
+  const pager = pages > 1 ? `<div class="wk-pg">
+      <button type="button" data-wpage="${page - 1}" data-ptab="${tab}" title="Previous page"${page === 0 ? ' disabled' : ''}>${icon('back', { size: 13 })}</button>
+      <span>Page ${num(page + 1)}/${num(pages)} <small>· ${num(all.length)} projects</small></span>
+      <button type="button" data-wpage="${page + 1}" data-ptab="${tab}" title="Next page"${page === pages - 1 ? ' disabled' : ''}><span class="wk-fl">${icon('back', { size: 13 })}</span></button></div>` : '';
   const fund = (k, ic, name, n, tip) => `<button type="button" class="wk-tab${tab === k ? ' on' : ''}" data-wtab="${k}" aria-pressed="${tab === k}" title="${esc(tip)}">${icon(ic, { size: 14 })}${name} (${num(n)})</button>`;
   const clear = tab === 'gov' && waiting.length
     ? `<button type="button" class="wk-clr" data-qclear title="${esc(busy ? 'Order sent: advance one week' : 'Clear queue: cancel every government construction that has no progress yet (the queued ones). Nothing has been paid on them.')}"${busy ? ' disabled' : ''}>${icon('cross', { size: 13 })}Clear queue</button>` : '';
@@ -220,7 +233,7 @@ export function worksHtml(ctx, q, view = {}) {
       ${fund('gov', 'crown', 'Government', gov.length + waiting.length, 'Show only government construction: paid by the treasury, can be reprioritized or cancelled')}
       ${fund('priv', 'money', 'Private', priv.length, 'Show only private construction: paid by owners and their loans, cannot be reprioritized or cancelled')}${clear}</div>
     ${tab === 'priv' ? banHtml(q, view) : ''}
-    ${rows.length ? `<ol class="wk-q">${rows.join('')}</ol>` : `<p class="wk-empty">${tab === 'gov' ? 'No government construction queued' : 'Nothing is under construction by private owners'}</p>`}
+    ${rows.length ? `<ol class="wk-q">${rows.join('')}</ol>${pager}` : `<p class="wk-empty">${tab === 'gov' ? 'No government construction queued' : 'Nothing is under construction by private owners'}</p>`}
     <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}${tab === 'gov'
       ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Each level is its own construction and runs as soon as it is built.'
       : 'Private owners choose what to build by expected profit and pay from their cash and loans; their projects share the nation’s construction points.'}</p>
@@ -273,7 +286,10 @@ const CSS = `
 .wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px } .wk-nm small { color: var(--dim); font-size: 11.5px }
 .wk-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 3px }
 .wk-wl { min-width: 32px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) }
-.wk-ctl { display: inline-flex; gap: 2px; justify-content: flex-end } .wk-ctl button { display: grid; place-items: center; width: 26px; height: 28px; padding: 0 }
+.wk-ctl { display: inline-flex; gap: 1px; justify-content: flex-end } .wk-ctl button { display: grid; place-items: center; width: 22px; height: 28px; padding: 0 }
+.wk-end { display: grid; place-items: center; padding: 0 1px } .wk-end.top { border-top: 2px solid currentColor } .wk-end.bottom { border-bottom: 2px solid currentColor }
+.wk-pg { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12.5px } .wk-pg small { color: var(--dim) }
+.wk-pg button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0 } .wk-fl { display: grid; transform: scaleX(-1) }
 .wk-own { display: grid; place-items: center; width: 24px; height: 28px; color: var(--pos); cursor: help }
 .wk-empty { padding: 14px; text-align: center; color: var(--dim); background: #00000028; border: 1px dashed var(--line) }
 .wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px }
@@ -342,7 +358,13 @@ function click(e) {
   const pz = e.target.closest('[data-wpause]');
   if (pz) { const paused = pz.dataset.wpause === '1'; view.pend = { ...view.pend, paused }; ctx.send({ kind: 'set_works_pause', args: { paused } }); paint(); return; }
   const mv = e.target.closest('[data-qmove]');
-  if (mv) { if (!mv.disabled) queueOrder('state_build_move', Number(mv.dataset.qmove), mv.dataset.dir); return; }
+  if (mv) {   // Victoria 3: alt-click moves to the top / bottom
+    const dir = !e.altKey ? mv.dataset.dir : { up: 'top', down: 'bottom' }[mv.dataset.dir] ?? mv.dataset.dir;
+    if (!mv.disabled) queueOrder('state_build_move', Number(mv.dataset.qmove), dir);
+    return;
+  }
+  const pg = e.target.closest('[data-wpage]');
+  if (pg) { if (!pg.disabled) { view.page = { ...view.page, [pg.dataset.ptab]: Number(pg.dataset.wpage) }; paint(); } return; }
   const cancel = e.target.closest('[data-site-cancel]');
   if (cancel && !cancel.disabled) {
     const origin = view;

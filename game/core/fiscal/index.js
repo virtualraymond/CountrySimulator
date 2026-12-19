@@ -399,8 +399,8 @@ export const COMMANDS = {
     if (code) reject(ctx, cmd, code);
   },
   /**
-   * state_build_move { index, dir: 'up' | 'down', state?, type? }: move the nation's index-th waiting state project one
-   * place (statebuild.js). Rejects: range, no_project, stale (state / type no longer match), edge (already first / last).
+   * state_build_move { index, dir: 'up' | 'down' | 'top' | 'bottom', state?, type? }: move the nation's index-th waiting state
+   * project one place, or to the top / bottom of its queue (statebuild.js). Rejects: range, no_project, stale (state / type no longer match), edge (already first / last).
    */
   state_build_move(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

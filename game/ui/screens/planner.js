@@ -293,7 +293,7 @@ function notesHtml(ctx, q, view) {
 /** queueLine(q) -> one line: how much is under way and waiting, with a link to the Construction queue panel. */
 function queueLine(q) {
   const under = (q.states ?? []).reduce((a, s) => a + (s.projects?.length ?? 0), 0), wait = q.queue?.length ?? 0;
-  return `<p class="pn-qline">${icon('crane', { size: 16 })}Construction queue: <b>${num(under)}</b> under way · <b>${num(wait)}</b> of ${num(q.maxQueue ?? 0)} waiting ${link('Open queue', 'works')} ${link('Construction budget', 'money', { tab: 'budget' })}</p>`;
+  return `<p class="pn-qline">${icon('crane', { size: 16 })}Construction queue: <b>${num(under)}</b> under way · <b>${num(wait)}</b> waiting ${link('Open queue', 'works')} ${link('Construction budget', 'money', { tab: 'budget' })}</p>`;
 }
 
 function staffingText(r) {
@@ -387,7 +387,7 @@ export function buildFace(ctx, q, r, view) {
   const techName = (x) => ctx.tables?.techs?.rows?.find((t) => t.id === x)?.name ?? x;
   const known = knownFn(ctx.store, ctx.me), missing = (q.investors?.unlockTechs ?? []).filter((x) => known && !known(x));
   const label = code === 'law' ? `Law: ${ECON_NAME[ctx.store?.snap?.arrays?.econ?.[ctx.me]] ?? 'reserved'}` : code === 'law_share' ? 'State share full'
-    : code === 'locked' ? (missing.length ? `Needs ${techName(missing[0])}` : 'Locked') : code === 'full' ? 'Queue full' : code === 'not_own' ? 'Not yours' : code ? 'Unavailable' : (r.block?.label ?? 'Unavailable');
+    : code === 'locked' ? (missing.length ? `Needs ${techName(missing[0])}` : 'Locked') : code === 'not_own' ? 'Not yours' : code ? 'Unavailable' : (r.block?.label ?? 'Unavailable');
   return { label, icon: 'lock', off: true, size, why: `${BUILD_OFF[code] ?? r.block?.label ?? 'Cannot build'}: ${offWhy}` };
 }
 
@@ -463,7 +463,7 @@ export function queueHtml(ctx, q, view) {
       <button type="button" data-qmove="${k}" data-dir="down" title="${esc(busy ? 'Order sent: advance one week' : 'Start later: move ' + name + ' down one place')}"${off(k === waiting.length - 1)}>${icon('down-arrow', { size: 13 })}</button>
       <button type="button" data-qcancel="${k}" title="${esc(busy ? 'Order sent: advance one week' : 'Cancel ' + name + ': nothing has been paid on it yet')}"${off(false)}>${icon('cross', { size: 13 })}</button></span>`;
     items.push(`<li class="pn-q">${icon(buildingIcon(x.type), { size: 24 })}<span class="pn-qs">${esc(stateName(tables, x.state))}${all ? ` · ${esc(typeName(ctx, x.type))}` : ''} × ${num(x.size)}</span>
-      <span class="pn-prog wait"><i style="width:0"></i></span><span class="pn-qw">${icon('timer', { size: 13 })}place ${num(k + 1)} of ${num(q.maxQueue)}</span>${tools}</li>`);
+      <span class="pn-prog wait"><i style="width:0"></i></span><span class="pn-qw">${icon('timer', { size: 13 })}place ${num(k + 1)}</span>${tools}</li>`);
   });
   return `<section class="pn-queue"><h3>${icon('crane', { size: 18 })}Construction queue
     <span class="pn-seg"><button type="button" data-queue-scope="one" class="${all ? '' : 'on'}">This building</button><button type="button" data-queue-scope="all" class="${all ? 'on' : ''}">All</button></span>
@@ -746,11 +746,11 @@ function buildNow(state) {
   ctx.send({ kind: 'state_build', args: { type, state, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
   paint();
 }
-/** buildAll(): at once, a Build order in every state that can take one, up to the free places in the queue. */
+/** buildAll(): at once, a Build order in every state that can take one (the queue has no cap, as in Victoria 3). */
 function buildAll() {
-  const type = ctx.args.type, name = typeName(ctx, type), free = Math.max(0, (quote.maxQueue ?? 8) - (quote.queue?.length ?? 0));
-  const rows = stateRows(ctx, quote).filter(r => r.canBuild && !buildFace(ctx, quote, r, view).off).slice(0, free);
-  if (!rows.length) { view.last = { kind: 'note', label: free ? 'No state has room and may build it now.' : 'The construction queue is full.' }; paint(); return; }
+  const type = ctx.args.type, name = typeName(ctx, type);
+  const rows = stateRows(ctx, quote).filter(r => r.canBuild && !buildFace(ctx, quote, r, view).off);
+  if (!rows.length) { view.last = { kind: 'note', label: 'No state has room and may build it now.' }; paint(); return; }
   const lines = rows.map(r => ({ r, size: orderSize(r, view) })), total = lines.reduce((a, x) => a + (perLevel(x.r, quote) ?? 0) * x.size, 0);
   view.sent = { ...(view.sent ?? {}) };
   for (const x of lines) {

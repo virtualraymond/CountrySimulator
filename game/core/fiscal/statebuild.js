@@ -34,7 +34,7 @@ import { LINE, INFRA_TYPES } from './consts.js';
 import { lineOf, bookSpend, bookSite, stateOwnedRow } from './budget.js';
 
 export const SB = Object.freeze({
-  MAX_QUEUE: 8,              // queued projects per nation (PROV)
+  AI_QUEUE: 8,               // the AI's own limit on its waiting projects; the player's queue has no cap, as in Victoria 3 (PROV)
   DEFAULT_SIZE: 1,           // capacity units when the command gives none (PROV)
   INFRA_EXTRA: Object.freeze(['canal', 'levee', 'school', 'harbour']),   // infrastructure rows by id (laws.md Market economy list)
   // named projects (events.md H08 C, H09 C): design pounds at the full-map Farmhand wage, weeks of work
@@ -168,7 +168,6 @@ export function check(ctx, n, a) {
     } else if (!rail.bestLegAt(world, tables, s)) return 'no_leg';
   }
   const F = ensureState(world);
-  if (F.queue.filter((q) => q.nation === n).length >= SB.MAX_QUEUE) return 'full';
   // the level limit: built levels, government sites and the projects already waiting in the queue take room; private sites
   // under construction do not refuse the order (it is queued; at its start it is fitted to the room left)
   if (!(a.type === rail.RAIL_TYPE && rail.linesOn(world, tables))
@@ -211,8 +210,8 @@ export function enqueue(ctx, n, a, ai = false) {
 }
 
 // ---------------------------------------------------------------- player orders on the waiting queue (17 Dec 2026)
-// state_build_move { index, dir: 'up' | 'down', state?, type? } swaps n's index-th waiting project with its neighbour among
-// n's own items; state_build_cancel { index, state?, type? } removes it. index counts n's own waiting items (0 = next to
+// state_build_move { index, dir: 'up' | 'down' | 'top' | 'bottom', state?, type? } swaps n's index-th waiting project with its
+// neighbour among n's own items, or moves it first / last among them (Victoria 3's alt-click); state_build_cancel { index, state?, type? } removes it. index counts n's own waiting items (0 = next to
 // start, the order the Construction screen lists). state / type, when given, must match the item (the queue moved since
 // the player looked: 'stale'). Cancelling costs nothing: a waiting project has been paid nothing (pay as you go);
 // started projects use state_site_cancel because they have left the queue and may hold unspent funds.
@@ -227,7 +226,7 @@ function queueAt(F, n, index) {
 export function checkQueueOrder(ctx, n, a, move = false) {
   const { world, tables } = ctx, F = ensureState(world);
   if (!Number.isInteger(a.index) || a.index < 0) return 'range';
-  if (move && a.dir !== 'up' && a.dir !== 'down') return 'range';
+  if (move && !['up', 'down', 'top', 'bottom'].includes(a.dir)) return 'range';
   const at = queueAt(F, n, a.index);
   if (at < 0) return 'no_project';
   const q = F.queue[at];
@@ -236,13 +235,22 @@ export function checkQueueOrder(ctx, n, a, move = false) {
     const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
     if (s !== q.state) return 'stale';
   }
-  if (move && queueAt(F, n, a.dir === 'up' ? a.index - 1 : a.index + 1) < 0) return 'edge';
+  if (move && queueAt(F, n, a.dir === 'up' || a.dir === 'top' ? a.index - 1 : a.index + 1) < 0) return 'edge';   // already first / last
   return null;
 }
 
-/** moveQueued(ctx, n, a): swap n's a.index-th item with the one before (up) or after (down) it among n's items. */
+/** moveQueued(ctx, n, a): swap n's a.index-th item with the one before (up) or after (down) it among n's items, or move it
+ *  before the first (top) or after the last (bottom) of n's items; other nations' items keep their places. */
 export function moveQueued(ctx, n, a) {
   const F = ensureState(ctx.world);
+  if (a.dir === 'top' || a.dir === 'bottom') {
+    const own = []; for (let i = 0; i < F.queue.length; i++) if (F.queue[i].nation === n) own.push(i);
+    if (a.index < 0 || a.index >= own.length) return;
+    const items = own.map((i) => F.queue[i]), [x] = items.splice(a.index, 1);
+    if (a.dir === 'top') items.unshift(x); else items.push(x);
+    own.forEach((i, k) => { F.queue[i] = items[k]; });
+    return;
+  }
   const i = queueAt(F, n, a.index), j = queueAt(F, n, a.dir === 'up' ? a.index - 1 : a.index + 1);
   if (i < 0 || j < 0) return;
   [F.queue[i], F.queue[j]] = [F.queue[j], F.queue[i]];

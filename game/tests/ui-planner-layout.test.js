@@ -18,7 +18,7 @@ const ctx = { tables, store, me: 0, args: { type: 'farm' } };
 const st = (state, extra = {}) => ({ state, reason: null, cost: 600, weeks: 60, need: 50, materials: [], projects: [], queued: 0, building: 0, ...extra });
 const iv = (state, extra = {}) => ({ state, candidate: true, hold: null, bal: 100 * (extra.ret ?? 0.1), ret: 0.1, hurdle: 0.06, cap: 13, room: 8.4, staffFree: 4, staffProf: 'farmhands', ...extra });
 const q = {
-  type: 'farm', size: 1, room: 1e5, allocation: 0.1, queue: [{ state: 'b', type: 'farm', size: 1 }], maxQueue: 5, subsidy: { reason: null, eligible: 0 },
+  type: 'farm', size: 1, room: 1e5, allocation: 0.1, queue: [{ state: 'b', type: 'farm', size: 1 }], subsidy: { reason: null, eligible: 0 },
   states: [st('a'), st('b'), st('c'), st('d', { reason: 'not_own' })],
   investors: { type: 'farm', public: false, unlockTechs: [], minSize: 1, states: [
     iv('a', { ret: 0.08 }), iv('b', { ret: 0.2 }), iv('c', { ret: 0.3, hold: 'no_staff', staffFree: 0 }), iv('d')] },
@@ -117,7 +117,7 @@ test('queue: under-way project with weeks left, waiting project with move and ca
   const q2 = { ...q, states: [st('a', { projects: [{ work: 0.5, stalled: false }] }), ...q.states.slice(1)] };
   const html = queueHtml(ctx, q2, view);
   assert.match(html, /30 wk left/);
-  assert.match(html, /place 1 of 5/);
+  assert.match(html, /place 1</);
   assert.match(html, /data-qmove="0" data-dir="up"[^>]*disabled/);     // first and only: cannot move
   assert.match(html, /data-qmove="0" data-dir="down"[^>]*disabled/);
   assert.match(html, /data-qcancel="0"(?![^>]*disabled)/);

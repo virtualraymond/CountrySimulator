@@ -59,9 +59,9 @@ test('state_build: checks, queue, weekly start with no budget or cash check (the
   assert.equal(site.size, 1);
   assert.equal(site.purpose, 'state'); assert.equal(site.ownerType, HOLDER.TREASURY); near(site.cost + world.sites[nSites + 1].cost, cost);
   assert.equal(site.cash, 0);                                            // no advance
-  for (let k = 0; k < SB.MAX_QUEUE; k++) cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
-  cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
-  assert.equal(rejects(ctx).at(-1), 'full');
+  const before = rejects(ctx).length;   // no cap on the player's queue, as in Victoria 3 (statebuild.js AI_QUEUE is the AI's own)
+  for (let k = 0; k < SB.AI_QUEUE + 1; k++) cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons' });
+  assert.ok(!rejects(ctx).slice(before).includes('full'));
 });
 
 test('stamp duty on new building: 5% x cost x collection, once per private site; shares locked on the test model', () => {

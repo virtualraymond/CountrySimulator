@@ -68,7 +68,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     state: stateId(q.state), type: q.type, size: q.size, leg: q.leg ?? null, week: q.week,
   }));
   const funding = {
-    queue, maxQueue: works.SB.MAX_QUEUE,
+    queue,
     cap: F ? Math.min(capOf(w, me), F.forced[me] ? FISCAL.FORCED_CAP : Infinity) : 0,
     forced: !!F?.forced[me], room: F ? w.nations.treasury[me] - bufferOf(w, me, MONTH_WEEKS[month]) : 0,
   };

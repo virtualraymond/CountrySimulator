@@ -180,6 +180,7 @@ export function worksConstruction(ctx, n) {
   }
   score.sort((a, b) => b.v - a.v || a.s - b.s);
   const priority = w.made < S.CRITICAL * w.want;
+  if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.AI_QUEUE) return false;   // the AI's own queue limit
   for (const { s } of score) {
     const args = { state: tables.states.rows[s].id, type: CONSTRUCTION, size: 1, priority };
     if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
@@ -245,7 +246,7 @@ export function worksFreight(ctx, n) {
   if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
   const busy = (s, type) => (F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === type)
     || (world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === type);
-  if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.MAX_QUEUE / 2) return false;   // leave the queue room
+  if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.AI_QUEUE / 2) return false;   // leave the queue room
   if (!govRoom(ctx, n)) return false;   // V3's cap on government constructions (SECTOR.GOV_*)
   const wants = freightNeeds(ctx, n).sort((a, b) => a.ratio - b.ratio || a.s - b.s);
   for (const w of wants) {
