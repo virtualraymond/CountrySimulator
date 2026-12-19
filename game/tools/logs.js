@@ -6,7 +6,7 @@
 //   node tools/logs.js <session|dir> ...     a given session (folder name, or a path)
 //   --nation <id>                            only this nation (yearly table and series)
 //   --series <field[,field]>                 monthly series of nation fields (gdp, jobless, peasants, balWk, conf,
-//                                            mothShare, techs, rp, wIdx.farmhands, prices.grain, wages.hands ...)
+//                                            mothShare, techs, rp, wIdx.hands, prices.grain, wages.hands ...)
 //   --state <id>                             monthly series of one state (pop, jobless, peasants, city, fed, gdpWk, moth)
 //   --events <regex>                         event lines whose kind (k) matches, e.g. "retool|method" or "bank/"
 //   --cmds                                   every player order with its outcome
@@ -63,26 +63,29 @@ export function yearly(rows) {
   return [...m.values()];
 }
 
+/** groupKeys(o) -> the method-group keys of one type's methods record (every object-valued field: technique, power, any step group). */
+const groupKeys = (o) => Object.keys(o).filter((g) => o[g] && typeof o[g] === 'object');
+
 /**
- * adoption(nations) -> [{ n, type, group, step, date, wk, levels, share, wIdx }]: the first month end each power / labour /
- * secondary step above 0 (and each technique not held at the first line) shows in a nation's method mix. wIdx = that
- * month's wage index (wage ÷ 1836 anchor) of farmhands and operatives, the professions the labour steps save.
+ * adoption(nations) -> [{ n, type, group, step, date, wk, levels, share, wIdx }]: the first month end each step of any
+ * step group above 0 (and each technique not held at the first line) shows in a nation's method mix. wIdx = that
+ * month's wage index (wage ÷ 1836 anchor) of laborers and operatives, the professions the labour steps save.
  */
 export function adoption(nations) {
   const out = [];
   for (const [n, rows] of byNation(nations)) {
     const seen = new Set();
     const first = rows[0]?.methods ?? {};
-    for (const [type, o] of Object.entries(first)) for (const g of ['technique', 'power', 'labour', 'secondary']) for (const k of Object.keys(o[g] ?? {})) seen.add(`${type}|${g}|${k}`);
+    for (const [type, o] of Object.entries(first)) for (const g of groupKeys(o)) for (const k of Object.keys(o[g] ?? {})) seen.add(`${type}|${g}|${k}`);
     for (const r of rows) {
       for (const [type, o] of Object.entries(r.methods ?? {})) {
-        for (const g of ['technique', 'power', 'labour', 'secondary']) {
+        for (const g of groupKeys(o)) {
           for (const [k, lv] of Object.entries(o[g] ?? {})) {
             const key = `${type}|${g}|${k}`;
             if (seen.has(key) || !(lv > 0) || (g !== 'technique' && k === '0')) continue;
             seen.add(key);
             out.push({ n, type, group: g, step: k, date: r.date, wk: r.wk, levels: lv, share: o.levels > 0 ? lv / o.levels : NaN,
-              wIdx: { farmhands: r.wIdx?.farmhands, operatives: r.wIdx?.operatives, hands: r.wIdx?.hands } });
+              wIdx: { operatives: r.wIdx?.operatives, hands: r.wIdx?.hands } });
           }
         }
       }
@@ -198,13 +201,13 @@ export function report(data, { nation = null } = {}) {
   out.push(`Session ${S.session}  player ${m.me ?? '?'}  map ${m.map ?? '?'}  game ${m.game ?? '?'}  ${S.span.from} -> ${S.span.to} (${S.span.months} month ends)`);
   if (data.meta.length > 1) out.push(`  ${data.meta.length} starts/loads in this folder`);
   const nat = byNation(data.nations.filter((r) => r.t === 'nation'));
-  out.push('\nYearly (last month end of each year): GDP £/yr, jobless, peasants (share of people), on plots, wage index farmhands/operatives (÷1836), balance £/wk, treasury, bank confidence, techs, levels, mothballed share, labour/power steps share');
+  out.push('\nYearly (last month end of each year): GDP £/yr, jobless, peasants (share of people), on plots, wage index laborers/operatives (÷1836), balance £/wk, treasury, bank confidence, techs, levels, mothballed share, labour/power steps share');
   for (const [n, rows] of nat) {
     if (nation && n !== nation) continue;
     if (n === 'unclaimed') continue;
     out.push(`\n${n}${rows.some((r) => r.player) ? '  (player)' : ''}`);
     out.push(table(['date', 'gdp', 'jobless', 'peas', 'plot', 'wFh', 'wOp', 'bal/wk', 'treas', 'conf', 'techs', 'lv', 'moth', 'lab', 'pow'],
-      yearly(rows).map((r) => [r.date, f(r.gdp, 0), pc(r.jobless), pc(r.peasants), pc(r.onPlot), f(r.wIdx?.farmhands), f(r.wIdx?.operatives),
+      yearly(rows).map((r) => [r.date, f(r.gdp, 0), pc(r.jobless), pc(r.peasants), pc(r.onPlot), f(r.wIdx?.hands), f(r.wIdx?.operatives),
         f(r.balWk, 1), f(r.treasury, 0), f(r.conf, 0), r.techs ?? '-', f(r.levels, 0), pc(r.mothShare), pc(stepShare(r, 'labour')), pc(stepShare(r, 'power'))])));
   }
   out.push('\nShakeout and budgets (whole log): peak jobless, peak mothballed share, months in deficit, lowest treasury');
@@ -212,9 +215,9 @@ export function report(data, { nation = null } = {}) {
     Object.entries(S.perNation).filter(([n]) => n !== 'unclaimed' && (!nation || n === nation)).map(([n, p]) => [n, pc(p.jobless.max), p.jobless.maxDate, pc(p.moth.max), p.moth.maxDate,
       `${p.deficitMonths}/${p.months}`, f(p.treasuryMin.min, 0), p.treasuryMin.minDate])));
   const ad = S.adoption.filter((a) => a.group !== 'technique' && (!nation || a.n === nation));
-  out.push(`\nFirst appearance of each power / labour / secondary step (${ad.length}; wage index farmhands / operatives that month)`);
+  out.push(`\nFirst appearance of each power / labour / secondary step (${ad.length}; wage index laborers / operatives that month)`);
   if (ad.length) out.push(table(['date', 'nation', 'building', 'group', 'step', 'levels', 'wFh', 'wOp'],
-    ad.slice(0, 80).map((a) => [a.date, a.n, a.type, a.group, a.step, f(a.levels, 0), f(a.wIdx.farmhands), f(a.wIdx.operatives)])));
+    ad.slice(0, 80).map((a) => [a.date, a.n, a.type, a.group, a.step, f(a.levels, 0), f(a.wIdx.hands), f(a.wIdx.operatives)])));
   if (ad.length > 80) out.push(`  ... ${ad.length - 80} more (use --nation)`);
   const tech = S.adoption.filter((a) => a.group === 'technique' && (!nation || a.n === nation));
   out.push(`  new techniques adopted: ${tech.length}${tech.length ? ` (first ${tech[0].date} ${tech[0].n} ${tech[0].step})` : ''}`);
@@ -247,7 +250,7 @@ export function stateText(data, id) {
   const rows = data.states.filter((r) => r.s === id).sort((a, b) => a.wk - b.wk);
   if (!rows.length) return `no state "${id}"`;
   const profs = data.meta.at(-1)?.profs ?? [];
-  const iF = profs.indexOf('farmhands'), iO = profs.indexOf('operatives');
+  const iF = profs.indexOf('hands'), iO = profs.indexOf('operatives');
   return `${id} (${rows[0].n})\n` + table(['date', 'pop', 'jobless', 'peas', 'plot', 'city', 'fed', 'unrest', 'gdp/wk', 'wFh', 'wOp', 'lv', 'moth'],
     rows.map((r) => {
       let lv = 0; for (const v of Object.values(r.levels ?? {})) lv += v;

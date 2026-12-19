@@ -157,7 +157,7 @@ export function initPeople(world, tables) {
     }
   }
   L.wageMonth.set(L.wage); L.noted.set(L.wage);
-  for (let s = 0; s < nS; s++) L.w0Fa[s] = LP.fa >= 0 ? L.wage[s * nP + LP.fa] : 0;
+  for (let s = 0; s < nS; s++) L.w0Fa[s] = LP.ha >= 0 ? L.wage[s * nP + LP.ha] : 0;
 
   // cash: the state's household money over its non-owner groups by heads; Proprietors and Gentry 0 (s.9)
   for (let s = 0; s < nS; s++) {

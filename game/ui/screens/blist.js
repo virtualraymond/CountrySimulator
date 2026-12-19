@@ -363,6 +363,17 @@ export function createList(kind) {
     // a switch already ordered and waiting for its equipment: the building keeps its old method until it is all delivered
     const going = (id) => sites.filter((s) => s.pms?.find((x) => x.group === group)?.to?.id === id);
     const busy = (s) => !!s.switching;
+    // each option's profit change per level a week against the method in use, at each building's own local prices and going wages
+    // (averaged over the buildings the plate changes), as the building page's dropdown shows it (design/ai-and-ui.md)
+    const A = ctx.store.snap?.arrays ?? {}, gids = ctx.store.static?.ids?.goods ?? [], pids = ctx.store.static?.ids?.professions ?? [];
+    const levelProfit = (s, e) => {
+      const px = (g) => A.price?.[s.stateIdx * gids.length + gids.indexOf(g)] ?? 0, wg = (p) => A.pWage?.[s.stateIdx * pids.length + pids.indexOf(p)] ?? 0;
+      return e.outputs.reduce((a, x) => a + x.qty * px(x.good), 0) - e.inputs.reduce((a, x) => a + x.qty * px(x.good), 0) - e.staff.reduce((a, x) => a + x.qty * wg(x.prof), 0);
+    };
+    const curOf = (s) => s.pms?.find((x) => x.group === group)?.id;
+    const dProfit = (id) => sites.reduce((a, s) => a + levelProfit(s, pmEffect(ctx.tables, s.methodId, id, group)) - levelProfit(s, pmEffect(ctx.tables, s.methodId, curOf(s), group)), 0) / sites.length;
+    const dHtml = (o, n) => { if (n === sites.length) return ''; const d = dProfit(o.id), z = Math.abs(d) < 0.005;
+      return `<small class="pd-d num ${z ? '' : d > 0 ? 'rt-up' : 'rt-down'}" title="Change in weekly profit per level at today's local prices and wages${sites.length > 1 ? `, average of ${num(sites.length)} buildings` : ''}">${z ? '·' : d > 0 ? ARROW.up : ARROW.down} ${z ? '±0' : `${d > 0 ? '+' : '−'}${money(Math.abs(d))}`}/wk a level</small>`; };
     const label = sites[0].pms?.find((x) => x.group === group)?.label ?? group;
     dd = document.createElement('div');
     dd.className = 'bl-pmdd'; dd.setAttribute('role', 'listbox');
@@ -371,7 +382,7 @@ export function createList(kind) {
         const gotPct = g.length ? Math.round(g.reduce((a, s) => a + (s.switching?.got ?? 0), 0) / g.length * 100) : 0;
         const sw = g.length ? `<small class="pd-sw">${icon('wrench', { size: 11 })}switching${sites.length > 1 ? ` ${num(g.length)} of ${num(sites.length)}` : ''} · ${num(gotPct)}% of equipment in</small>` : '';
         return `<button type="button" class="pd-r${n ? ' on' : ''}${o.open ? '' : ' lk'}" data-pick="${esc(o.id)}"${o.open && free > 0 ? '' : ' disabled'} title="${esc(o.open ? (free === 0 ? (g.length ? `Switching to ${o.name}: each building keeps its old method until all its equipment is delivered` : n === sites.length ? 'In use' : 'Every building is already switching') : `Switch to ${o.name}: free, and it takes effect at once`) : o.lockText)}">`
-          + `${icon(o.icon, { size: 26, label: o.name })}<span><b>${esc(o.name)}</b><small>${n ? `${icon('check', { size: 11 })}${sites.length > 1 ? `${num(n)} of ${num(sites.length)}` : 'active'}` : o.open ? (g.length ? '' : `click to switch${o.with?.length ? ` + ${esc(o.with.join(', '))}` : ''}`) : `${icon('lock', { size: 11 })}${esc(o.lockText)}`}</small><small class="pd-io">${effectHtml(ctx.tables, pmEffect(ctx.tables, sites[0].methodId, o.id, group), group !== 'technique')}</small>${sw}</span></button>`; }).join('');
+          + `${icon(o.icon, { size: 26, label: o.name })}<span><b>${esc(o.name)}</b>${dHtml(o, n)}<small>${n ? `${icon('check', { size: 11 })}${sites.length > 1 ? `${num(n)} of ${num(sites.length)}` : 'active'}` : o.open ? (g.length ? '' : `click to switch${o.with?.length ? ` + ${esc(o.with.join(', '))}` : ''}`) : `${icon('lock', { size: 11 })}${esc(o.lockText)}`}</small><small class="pd-io">${effectHtml(ctx.tables, pmEffect(ctx.tables, sites[0].methodId, o.id, group), group !== 'technique')}</small>${sw}</span></button>`; }).join('');
     dd._pick = (id) => {
       const o = opts.find((x) => x.id === id); if (!o) return;
       for (const s of sites) if (!busy(s) && s.pms?.find((x) => x.group === group)?.id !== id) { const t = tgt(s, id); if (!t.lockText) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: o.name, buildingName: tn } }); }
@@ -383,7 +394,10 @@ export function createList(kind) {
     const par = dd.offsetParent ?? el, pr = par.getBoundingClientRect(), k = pr.width / (par.offsetWidth || pr.width) || 1;
     const r = plate.getBoundingClientRect();
     dd.style.left = `${Math.max(4, Math.min((r.left - pr.left) / k + par.scrollLeft, par.clientWidth - dd.offsetWidth - 4))}px`;
-    dd.style.top = `${(r.bottom - pr.top) / k + par.scrollTop + 4}px`;
+    // below the plate when it fits in the window, else above when there is more room there; a list taller than either scrolls
+    const below = window.innerHeight - r.bottom - 8, above = r.top - 8, h = dd.offsetHeight * k, up = h > below && above > below;
+    if (h > Math.max(below, above)) { dd.style.maxHeight = `${Math.max(below, above) / k}px`; dd.style.overflowY = 'auto'; }
+    dd.style.top = up ? `${(r.top - pr.top) / k + par.scrollTop - dd.offsetHeight - 4}px` : `${(r.bottom - pr.top) / k + par.scrollTop + 4}px`;
   }
   const showOnMap = (type) => ctx.open('map', type ? { overlay: 'room', type } : { overlay: 'industry' });
 

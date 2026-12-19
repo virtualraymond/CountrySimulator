@@ -22,7 +22,7 @@ test('local base prices: markets.base = basePrice ÷ par0 of the nation; test ma
   assert.equal(w.markets.base[s * nG + g], seed.goods.rows[g].basePrice / 1.2);
   assert.equal(baseOf(w, seed, s, g), seed.goods.rows[g].basePrice / 1.2);
   assert.equal(w.markets.price[s * nG + g], w.markets.base[s * nG + g]);            // seed start: price = local base
-  const LP = labourParams(seed), p = LP.ids.indexOf('farmhands');
+  const LP = labourParams(seed), p = LP.ids.indexOf('hands');
   assert.ok(Math.abs(startWage(seed, LP, s, p) * 1.2 - 0.8 * LP.ANCHOR_WEEK * LP.LADDER[p]) < 1e-12);  // 1 PI = 0.8 x the wage anchor ÷ par0 (DEPEASANTING s.2; land factor 1 here)
   const t5 = await load(TEST5);
   const w5 = createWorld(t5);

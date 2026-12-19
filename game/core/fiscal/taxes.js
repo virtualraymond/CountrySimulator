@@ -20,14 +20,14 @@ export function quarterOf(world, week = world.week) {
 /** taxOpen(world, tables, n, tax) -> the tax may be levied (R25: gates.taxOpen; test maps: fiscal.testTech). */
 export const taxOpen = (world, tables, n, tax) => gateTaxOpen(world, tables, n, tax);
 
-/** farmhandsProf(tables) -> profession index of Farmhands on full tables, -1 on the test model (no methods table). */
-export function farmhandsProf(tables) {
+/** laborersProf(tables) -> profession index of Laborers (the wage anchor) on full tables, -1 on the test model (no methods table). */
+export function laborersProf(tables) {
   if (!tables.methods) return -1;
-  return tables.professions?.index?.get('farmhands') ?? -1;
+  return tables.professions?.index?.get('hands') ?? -1;
 }
 
-/** Wf(world, tables, s) -> Farmhand wage per worker-unit per week in state s (s.3.2). */
-export const Wf = (world, tables, s) => people.wageWeek(world, tables, s, farmhandsProf(tables));
+/** Wf(world, tables, s) -> Laborer wage per worker-unit per week in state s (s.3.2). */
+export const Wf = (world, tables, s) => people.wageWeek(world, tables, s, laborersProf(tables));
 
 /** isFarm(tables, type) -> land-tax building (test model farm / plantation; full tables group "Land: ..." except timber, fish). */
 export function isFarm(tables, type) {

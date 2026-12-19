@@ -1,4 +1,4 @@
-// Distress emigration (DEPEASANTING.md s.7, 17 Dec 2026): peasants (Cottagers) and laborers (Farm Laborers, Hands) leave the
+// Distress emigration (DEPEASANTING.md s.7, 17 Dec 2026): peasants (Cottagers) and laborers (Laborers, Farmers) leave the
 // continent for the overseas world when they sit below the Subsistence standard of living for 8 weeks (a bad harvest
 // cuts each peasant's fixed output; there is no plot crowding: peasants beyond the plot jobs are unemployed laborers).
 // Up to 0.5% of the group a month, scaled by how far below Subsistence. Heads and their cash
@@ -32,7 +32,7 @@ function ensure(world, tables) {
   return M;
 }
 
-const groupsOf = (M) => [M.co, M.fa, M.ha].filter((p) => p >= 0);
+const groupsOf = (M) => [M.co, M.ha, M.fm].filter((p) => p >= 0);
 
 /** weekWatch(ctx): weekly count of weeks each peasant / laborer group sits below Subsistence (reset when it does not). */
 export function weekWatch(ctx) {

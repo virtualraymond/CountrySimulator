@@ -23,26 +23,29 @@ export function slotsOf(tables) {
   let L = slotCache.get(tables);
   if (L) return L;
   const M = meta(tables);
-  const { co, fa, sv, ha, op, me, bk, mr, pf, pr, ge } = M;
+  const { co, fm, sv, ha, op, me, bk, bu, mr, pf, pr, ge } = M;
   L = [];
   const add = (rule, from, to, o) => { if (from >= 0 && to >= 0 && from !== to) L.push({ rule, from, to, act: 'promote', base: 'all', gap: false, open: false, ...o }); };
   // One leave rule (economy-arc.md): a peasant leaves the land only by being hired (labour match), so no rule here moves peasants.
   // The test model has no hiring from the peasant pool, so it keeps the old moves.
   const old = labourParams(tables).test;
   if (old) {
-    add('P1', co, fa, { rate: 0.03, gap: true, open: true, cond: 'plot' });
+    add('P1', co, fm, { rate: 0.03, gap: true, open: true, cond: 'plot' });
     add('P1', co, ha, { rate: 0.03, gap: true, open: true, cond: 'plot' });
     add('P2', co, sv, { rate: 0.02, gap: true, open: true });
   }
-  add('P2', fa, sv, { rate: 0.02, gap: true, open: true });
-  add('P3', fa, ha, { rate: 0.02, gap: true, open: true });
-  add('P3', fa, op, { rate: 0.02, gap: true, open: true });
+  add('P2', ha, sv, { rate: 0.02, gap: true, open: true });
+  add('P3', ha, op, { rate: 0.02, gap: true, open: true });
+  add('P3', ha, fm, { rate: 0.01, gap: true, open: true });      // Farmers come from Peasants (labour match) and Laborers (V3 pop types)
+  add('P3', bk, bu, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', mr, bu, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', pf, bu, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
   add('P4', sv, ha, { rate: 0.03, gap: true, open: true });
   add('P4', sv, op, { rate: 0.03, gap: true, open: true });
   add('P5', sv, mr, { rate: 0.003, base: 'lit', litOne: true, open: true, cond: 'savings' });
   add('P6', ha, me, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   add('P6', op, me, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
-  for (const f of [...(old ? [co] : []), fa, sv, ha, op, me]) for (const t of [bk, mr]) add('P7', f, t, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
+  for (const f of [...(old ? [co] : []), sv, ha, op, me]) for (const t of [bk, mr]) add('P7', f, t, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   // P8 literate -> professionals: 0 until P6 adds university places (no slot)
   add('P9', mr, pr, { rate: 0.002, cond: 'X' });
   add('P9', me, pr, { rate: 0.002, cond: 'X' });
@@ -52,6 +55,7 @@ export function slotsOf(tables) {
   for (let p = 0; p < M.nP; p++) if (!NON_WAGE.includes(M.ids[p]) && p !== sv) add('D1', p, co, { rate: 0.05, base: 'jobless', act: 'demote', cond: 'land' });
   add('D2', sv, co, { rate: 0.10, base: 'jobless', act: 'demote', cond: 'land' });
   add('D2', sv, ha, { rate: 0.10, base: 'jobless', act: 'demote', cond: 'noland' });
+  add('D2', fm, ha, { rate: 0.10, base: 'jobless', act: 'demote', cond: 'noland' });   // Farmers drop to Laborers
   add('D3', pr, mr, { rate: 0.02, act: 'demote', cond: 'poor12', split: 'lit' });
   add('D3', pr, bk, { rate: 0.02, act: 'demote', cond: 'poor12', split: 'illit' });
   add('D4', ge, pf, { rate: 0.01, act: 'demote', cond: 'poor24', split: 'lit' });

@@ -137,14 +137,14 @@ export const WARM = Object.freeze({
   MOVE_COTTAGERS: true,
   // fitStart: the share of a profession's workers the start buildings may need, the most a building grows, the whole level that may
   // overshoot the offer, and the Engel order of the rounding
-  FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'fishery', 'garment', 'timbercamp', 'coalmine', 'shops'],
+  FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'fishery', 'garment', 'timbercamp', 'coalmine'],
   MEASURE_FROM: 8, MEASURE_END: 34,
   SIZE_WEEKS: 52, SIZE_MEASURE: 8, SIZE_MIN: 0.1, SIZE_ROUNDS: 6, SIZE_ROUND: 0,
   // COLLAPSE-STAGE2: balanceSupply's rounds before stage A; at the freeze, the rounds and weeks of the game year that measures the building sites' orders
   BAL_ROUNDS: 6, BUILD_ROUNDS: 2, BUILD_WEEKS: 52, GAME_SEED: '1', FREIGHT: ['haulage', 'shipping'],
   SETTLE_MULT: 1, FREE_PROFS: ['servants', 'merchants', 'professionals'],
-  MOVE_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
-  STAFF_PROFS: ['farmhands', 'hands', 'operatives', 'mechanics', 'bookkeepers'],
+  MOVE_PROFS: ['hands', 'farmers', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals'],
+  STAFF_PROFS: ['hands', 'farmers', 'operatives', 'mechanics', 'bookkeepers', 'bureaucrats'],
   // stages off in stage A and the budgets (owner rule 4 of 16 Dec 2026): tools/stagea.js
 });
 const sig = (x) => (Number.isFinite(x) ? Number(x.toPrecision(WARM.SIG)) : x);
@@ -182,12 +182,13 @@ export function seedPeople(tables) {
     if (!mix || !(T > 0)) return r;
     const peas = heads[s], T0 = T - (r.people.cottagers ?? 0), farm = Math.min(T0, WARM.FARM_SHARE * (cap ? WARM.CAPITAL_FARM : 1) * T);
     const keep = ['proprietors', 'gentry'];                      // the owners' heads stay as seeded
-    const others = Object.entries(r.people).filter(([p]) => p !== 'cottagers' && p !== 'farmhands' && !keep.includes(p));
+    const others = Object.entries(r.people).filter(([p]) => p !== 'cottagers' && !keep.includes(p));
     const kept = keep.reduce((a, p) => a + (r.people[p] ?? 0), 0);
     const oT = others.reduce((a, [, x]) => a + x, 0), R = Math.max(0, T0 - farm - kept);
-    const people = { cottagers: peas, farmhands: farm };
+    const people = { cottagers: peas };
     for (const p of keep) if (r.people[p] != null) people[p] = r.people[p];
     for (const [p, x] of others) people[p] = oT > 0 ? R * x / oT : R / others.length;
+    people.hands = (people.hands ?? 0) + farm;                     // the farm labour is Laborers since 18 Dec 2026
     startStates.push({ id: r.id, rural: peas > 0, plotP0: mix.c * peas * LP.PART[LP.co] });
     return { ...r, people };
   });

@@ -45,7 +45,7 @@ export function workers(world, LP, s, p) {
 /** crewWkOf(site) -> crew-weeks this week (as investment.progress). */
 export const crewWkOf = (st) => (st.crewWeeks > 0 ? Math.max(0, Math.min(st.crewWeeks / Math.max(1, st.weeks), st.crewWeeks - st.workDone) - (st.cpLast ?? 0)) : 0);   // only the site's own (fallback) crews: construction points bought from the sector are the sector's staff
 
-/** wageWeek(world, tables, s, prof) -> labour.wage[s x nP + prof] (prof < 0: farmhands; the derived state mean, s.5.9). */
+/** wageWeek(world, tables, s, prof) -> labour.wage[s x nP + prof] (prof < 0: laborers; the derived state mean, s.5.9). */
 export function wageWeek(world, tables, s, prof) {
   const LP = labourParams(tables);
   return world.labour.wage[s * LP.nP + profOf(LP, prof)];
@@ -186,7 +186,7 @@ export function linesOf(tables, LP, bd) {
   const out = [];
   for (const x of r.staff) {
     const q = profOf(LP, x.prof);
-    out.push({ p: co && q === LP.fa ? LP.co : q, lad: LP.LADDER[q], perCap: x.perCap });
+    out.push({ p: co && q === LP.ha ? LP.co : q, lad: LP.LADDER[q], perCap: x.perCap });
   }
   if (!co) linesCache.set(r, out);
   return out;
@@ -198,7 +198,7 @@ export function stateBw(world, LP, lines, s) {
   let a = 0, w = 0;
   for (const x of lines) {
     if (!(x.lad > 0)) continue;
-    const v = L.wage[s * nP + (x.p === LP.co ? LP.fa : x.p)];
+    const v = L.wage[s * nP + (x.p === LP.co ? LP.ha : x.p)];
     if (v > 0) { a += x.perCap * v / x.lad; w += x.perCap; }
   }
   if (w > 0) return a / w;
@@ -512,7 +512,7 @@ export function decide(ctx) {
     let sE = 0, sFull = 0, sNeed = 0;
     for (let l = 0; l < lines.length; l++) { sE += E[l]; sFull += full[l]; sNeed += need[l]; }
     if (isPublic(bd, tables)) {
-      const p0 = lines[0]?.p ?? LP.generic, lad = lines[0]?.lad ?? 1, pq = p0 === LP.co ? LP.fa : p0;
+      const p0 = lines[0]?.p ?? LP.generic, lad = lines[0]?.lad ?? 1, pq = p0 === LP.co ? LP.ha : p0;
       let w = L.wage[bd.state * LP.nP + pq];
       if (bd.type === CONSTRUCTION) {                 // the construction sector: a fixed salary, the nation's mean (state mean where the nation has none)
         natMean ??= nationMean(world, tables, LP);

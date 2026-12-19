@@ -523,13 +523,13 @@ function relations(env) {
     explain: (s) => (states[s].foreign ? `relations:${t.nations.rows[me].id}:${t.nations.rows[w.states.nation[s]].id}` : null) };
 }
 
-/** cottagers(env): Cottagers as a share of farm people (Cottagers + Farmhands) per state, gold depth. */
+/** cottagers(env): Cottagers as a share of farm people (Cottagers + Laborers + Farmers) per state, gold depth. */
 function cottagers(env) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
-  const ids = (t.professions?.rows ?? []).map((r) => r.id), co = ids.indexOf('cottagers'), fa = ids.indexOf('farmhands');
+  const ids = (t.professions?.rows ?? []).map((r) => r.id), co = ids.indexOf('cottagers'), fa = ids.indexOf('hands'), fm = ids.indexOf('farmers');
   if (!H?.heads || co < 0 || fa < 0) return peopleOff('cottagers', 'Peasants are not tracked in this game.');
   const nS = w.dims.nStates, nP = H.heads.length / nS;
-  const states = Array.from({ length: nS }, (_, s) => { const c = H.heads[s * nP + co] || 0, f = H.heads[s * nP + fa] || 0;
+  const states = Array.from({ length: nS }, (_, s) => { const c = H.heads[s * nP + co] || 0, f = (H.heads[s * nP + fa] || 0) + (fm >= 0 ? H.heads[s * nP + fm] || 0 : 0);
     if (!(c + f > 0.001)) return { v: null, band: 'none', label: '—', mark: null, note: 'no farm people' };
     const v = c / (c + f); return { v, band: depth(v), label: v, unit: 'pct', mark: null, foreign: w.states.nation[s] !== env.me }; });
   return { id: 'cottagers', group: 'people', compare: 'Peasants as a share of farm people (the land law decides who may leave)',

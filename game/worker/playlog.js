@@ -17,7 +17,7 @@
 //                  kinds (t:'counts') and monthly sanity checks (t:'check')
 // Pure builders (nationRows, stateRows, eventRow, checkRow) are exported for tests and tools/logs.js.
 
-import { partsOf, stepRow, GROUPS } from '../core/pm.js';
+import { partsOf, stepRow, groupsOf, allGroups } from '../core/pm.js';
 import { moneyTotal } from '../core/money.js';
 import { WAGE_ANCHOR_MONTH } from '../core/households_stub.js';
 
@@ -81,7 +81,7 @@ export function metaRow(sim, me, extra = {}) {
   return clean({ t: 'meta', v: LOG_VERSION, ...extra, week: w.week, date: dateText(dateOf(w)), startYear: w.startYear,
     me: t.nations.rows[me]?.id ?? me, nations: ids(t.nations), states: ids(t.states),
     stateNation: Array.from(w.states.nation, (n) => t.nations.rows[n]?.id ?? null),
-    profs: ids(t.professions), keyGoods: KEY_GOODS.filter((g) => goods.includes(g)), groups: GROUPS,
+    profs: ids(t.professions), keyGoods: KEY_GOODS.filter((g) => goods.includes(g)), groups: allGroups(t),
     buildings: ids(t.buildings), techs: t.techs?.rows?.length ?? 0 });
 }
 
@@ -109,7 +109,7 @@ export function methodMix(sim, n) {
     o.moth += b.capacity > 0 ? lv * (b.mothballed ? 1 : Math.min(1, (b.moth ?? 0) / b.capacity)) : 0;
     const p = partsOf(t, b.method);
     if (!p) { (o.technique ??= {})[b.method] = ((o.technique ??= {})[b.method] ?? 0) + lv; continue; }
-    for (const g of GROUPS) {
+    for (const g of groupsOf(t, p.type)) {
       const id = p[g];
       if (id == null) continue;
       const key = g === 'technique' ? id : String(stepRow(t, id)?.step ?? id);
@@ -283,7 +283,7 @@ export function retoolExtra(env, siteIdx) {
   const out = { b: rt.b, type: bd.type, from: bd.method, to: rt.method };
   try {
     const p0 = partsOf(t, bd.method), p1 = partsOf(t, rt.method), steps = {};
-    if (p0 && p1) for (const g of GROUPS) if (p0[g] !== p1[g]) steps[g] = g === 'technique' ? `${p0[g]}>${p1[g]}` : `${stepRow(t, p0[g])?.step ?? '?'}>${stepRow(t, p1[g])?.step ?? '?'}`;
+    if (p0 && p1) for (const g of groupsOf(t, p0.type)) if (p0[g] !== p1[g]) steps[g] = g === 'technique' ? `${p0[g]}>${p1[g]}` : `${stepRow(t, p0[g])?.step ?? '?'}>${stepRow(t, p1[g])?.step ?? '?'}`;
     out.steps = steps;
     const rec = answerDetail(env, { what: 'building', id: rt.b });
     for (const g of rec?.methods?.groups ?? []) {

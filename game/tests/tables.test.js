@@ -142,7 +142,7 @@ test('md2json: Markdown grid and cell parsers', () => {
   assert.deepEqual(bad, []);
   qtyList('lots of grain', bad);
   assert.equal(bad.length, 1);
-  assert.deepEqual(staffList('9 Fa, 0.5 Bk', []), [{ profession: 'farmhands', qty: 9 }, { profession: 'bookkeepers', qty: 0.5 }]);
+  assert.deepEqual(staffList('9 Fa, 0.5 Bk', []), [{ profession: 'hands', qty: 9 }, { profession: 'bookkeepers', qty: 0.5 }]);
   assert.equal(num('£1,477.5 (12%)'), 1477.5);
   assert.equal(num('−2'), -2);
   assert.deepEqual(techIds('P-38 + P-02 (1846); S-ED5 and T-11'), ['P-38', 'P-02', 'S-ED5', 'T-11']);

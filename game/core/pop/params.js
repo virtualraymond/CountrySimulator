@@ -66,12 +66,13 @@ export const MIX_SERVANT = Object.freeze([0.05, 0.93, 0.02]);
 const PW_FAMILY = 0.45 / 0.56, PW_SERVANT = 0.70 / 0.93;
 export const PROF = Object.freeze({
   cottagers:     { city: 0, m: 1.0, mYeoman: 0.5, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
-  farmhands:     { city: 0, m: 1.0, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
   servants:      { city: 'sv', m: 1.0, mix: MIX_SERVANT, beds: 0, births: 0.6, birthsTo: 'hands', pw: PW_SERVANT },
   hands:         { city: 1, m: 1.0, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
+  farmers:       { city: 0, m: 1.0, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
   operatives:    { city: 1, m: 0.5, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
   mechanics:     { city: 1, m: 0.25, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
   bookkeepers:   { city: 1, m: 0.25, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
+  bureaucrats:   { city: 1, m: 0.25, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY },
   merchants:     { city: 1, m: 0.25, mix: MIX_FAMILY, beds: 0.04, births: 1, pw: PW_FAMILY },
   professionals: { city: 1, m: 0.25, mix: MIX_FAMILY, beds: 0.04, births: 1, pw: PW_FAMILY },
   proprietors:   { city: 1, m: 0.05, mix: MIX_FAMILY, beds: 1 / 6, births: 1, pw: PW_FAMILY },
@@ -81,11 +82,11 @@ export const PROF = Object.freeze({
 export const PROF_DEFAULT = Object.freeze({ city: 0, m: 1.0, mix: MIX_FAMILY, beds: 0, births: 1, pw: PW_FAMILY });
 
 /** Slum fill order, bottom-up by wage multiplier (s.6.2). */
-export const SLUM_ORDER = Object.freeze(['hands', 'operatives', 'bookkeepers', 'merchants', 'mechanics', 'professionals', 'proprietors']);
+export const SLUM_ORDER = Object.freeze(['hands', 'operatives', 'bookkeepers', 'bureaucrats', 'merchants', 'mechanics', 'professionals', 'proprietors']);
 /** Rent-paying city professions (s.6.1: city professions except live-in servants; gentry own their houses). */
-export const RENT_PAYERS = Object.freeze(['hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals', 'proprietors']);
+export const RENT_PAYERS = Object.freeze(['hands', 'operatives', 'mechanics', 'bookkeepers', 'bureaucrats', 'merchants', 'professionals', 'proprietors']);
 /** Professions whose whole group may also go to hands, servants or the land path when migrating (s.8.1). */
-export const LOW_PROFS = Object.freeze(['cottagers', 'farmhands', 'servants', 'hands', 'operatives']);
+export const LOW_PROFS = Object.freeze(['cottagers', 'farmers', 'servants', 'hands', 'operatives']);
 /** Wage professions (D1: jobless of any wage profession -> cottagers). */
 export const NON_WAGE = Object.freeze(['cottagers', 'proprietors', 'gentry']);
 

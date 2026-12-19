@@ -31,8 +31,8 @@ export function meta(tables) {
   const svc = listServices(tables);
   m = Object.freeze({
     nP, ids, test, prof, pw, wageMult, regions, nR: regions.length,
-    co: pi('cottagers'), fa: pi('farmhands'), sv: pi('servants'), ha: pi('hands'), op: pi('operatives'),
-    me: pi('mechanics'), bk: pi('bookkeepers'), mr: pi('merchants'), pf: pi('professionals'),
+    co: pi('cottagers'), fm: pi('farmers'), sv: pi('servants'), ha: pi('hands'), op: pi('operatives'),
+    me: pi('mechanics'), bk: pi('bookkeepers'), bu: pi('bureaucrats'), mr: pi('merchants'), pf: pi('professionals'),
     pr: pi('proprietors'), ge: pi('gentry'),
     lodging: svc.findIndex((x) => x.id === 'lodging'), nK: svc.length,
   });

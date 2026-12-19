@@ -144,8 +144,7 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     for (const x of t.items) if (x.technique) counts.set(x.technique, (counts.get(x.technique) ?? 0) + 1);
     const pc = new Map();   // V3 type row: each production method in use with its count; a dot when any building has a newly opened one
     for (const x of t.items) for (const q of x.pms ?? []) { const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [] }; c.count++; for (const f of q.fresh) if (!c.fresh.some((y) => y.id === f.id)) c.fresh.push(f); pc.set(k, c); }
-    const G = ['technique', 'power', 'labour', 'secondary'];
-    t.pms = [...pc.values()].sort((a, b) => G.indexOf(a.group) - G.indexOf(b.group) || b.count - a.count);
+    t.pms = [...pc.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || b.count - a.count);
     t.methods = [...counts].map(([mid, count]) => { const m = t.all.find((q) => q.id === mid); return { id: mid, name: m?.name ?? mid, art: m?.art ?? 'gear-run', pm: m?.pm ?? m?.art ?? 'gear-run', count }; });
     out.find((s) => s.id === t.sector).types.push(t);
   }

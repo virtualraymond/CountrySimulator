@@ -9,7 +9,7 @@
  "print": {
   "every": "monthly",
   "fields": [
-   "ui.explain[wage:t5_b3:farmhands].value",
+   "ui.explain[wage:t5_b3:hands].value",
    "ui.explain[unrest:t5_b3].value",
    "ui.explain[unrest:t5_b3].line.jobless",
    "ui.explain[mood:t5_b:leagues].value",
@@ -29,7 +29,7 @@
  "expect": [
   {
    "name": "wage ledger = labour.wage",
-   "expect": "abs(ui.explain[wage:t5_b3:farmhands].sum - labour.wage[t5_b3][farmhands]) < 1e-9 always"
+   "expect": "abs(ui.explain[wage:t5_b3:hands].sum - labour.wage[t5_b3][hands]) < 1e-9 always"
   },
   {
    "name": "unrest ledger = politics.unrest",

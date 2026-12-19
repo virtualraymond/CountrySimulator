@@ -533,7 +533,7 @@ test('night 3: tech nodes show their base cost in research points', async () => 
 test('night 3: the good card spells out the goods table need notes', async () => {
   const { needWords } = await import('../ui/screens/goodcard.js');
   assert.equal(needWords('Staple food N1, everyone (weight 1.0)'), 'Staple food, everyone (share weight 1.0)');
-  assert.equal(needWords('Small comforts N2 (Ha+, ◐ Co Fa Sv; weight 0.9)'), 'Small comforts (Laborers and up, partly Peasants, Farm Laborers, Servants; share weight 0.9)');
+  assert.equal(needWords('Small comforts N2 (Ha+, ◐ Co Fa Sv; weight 0.9)'), 'Small comforts (Laborers and up, partly Peasants, Laborers, Servants; share weight 0.9)');
   assert.equal(needWords(null), null);
 });
 

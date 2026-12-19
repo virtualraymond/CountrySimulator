@@ -6,7 +6,7 @@
 // taxes follow fiscal.testTech (P5-budget: head, land, duty open; profit, income closed until a scenario opens them),
 // the central-bank tools stay closed (centralbank.hasTech, P3 unchanged).
 
-import { partsOf, stepRow, gateFailures, gateText, techniqueRow, needsRiver, hasRiver } from '../pm.js';
+import { partsOf, stepGroupsOf, stepRow, gateFailures, gateText, techniqueRow, needsRiver, hasRiver } from '../pm.js';
 import { LG_IDS, NLG } from '../politics/consts.js';
 
 export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);
@@ -84,11 +84,11 @@ export function mixLock(world, tables, n, id, state) {
   const p = partsOf(tables, id);
   if (!p) return { code: 'unknown', text: 'unknown method', group: null };
   if (!methodOpen(world, tables, n, p.technique)) return { code: 'tech', text: `needs ${techniqueRow(tables, p.technique)?.needsText ?? 'a technology'}`, group: 'technique' };
-  for (const g of ['power', 'labour', 'secondary']) {
+  for (const g of stepGroupsOf(tables, p.type)) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     if (r && !stepOpen(world, tables, n, r)) return { code: 'tech', text: `needs ${r.needsText ?? 'a technology'}`, group: g };
   }
-  for (const g of ['power', 'labour', 'secondary']) {
+  for (const g of stepGroupsOf(tables, p.type)) {
     const law = p[g] ? lawForbidding(world, tables, n, stepRow(tables, p[g])) : null;
     if (law) return { code: 'law', text: `forbidden by ${law}`, group: g };
   }

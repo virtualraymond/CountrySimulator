@@ -199,7 +199,9 @@ export function compileRecipes(tables) {
       };
     };
     build.set(b.id, make);
-    for (const m of ms) add(make(m));
+    // a technique runs its groups' step-0 options too (Victoria 3's default where a group has no empty option: sheep ranching,
+    // hand-rolling), so its plain id compiles as its default mix
+    for (const m of ms) { const c = tables.methodsteps ? composeRow(tables, m.id) : null; add(make(c && c.id === m.id ? c : m)); }
   });
   out = { byId, list, byType: new Map(), build };   // byType: recipeOf's fallback per type (filled on use)
   recipeCache.set(tables, out);

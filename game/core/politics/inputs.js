@@ -15,8 +15,8 @@ export function profInfo(tables) {
   const rows = tables.professions?.rows ?? [];
   const ids = rows.map((r) => r.id);
   const idx = (id) => ids.indexOf(id);
-  c = { nP: Math.max(1, rows.length), ids, idx, farmhands: idx('farmhands'), cottagers: idx('cottagers'),
-    hands: idx('hands'), operatives: idx('operatives'), mechanics: idx('mechanics'), merchants: idx('merchants'),
+  c = { nP: Math.max(1, rows.length), ids, idx, hands: idx('hands'), farmers: idx('farmers'), cottagers: idx('cottagers'),
+    operatives: idx('operatives'), mechanics: idx('mechanics'), merchants: idx('merchants'),
     proprietors: idx('proprietors'), gentry: idx('gentry'), professionals: idx('professionals') };
   profCache.set(tables, c);
   return c;
@@ -56,7 +56,7 @@ export function gather(ctx) {
       pin.lsr[i] = r; pin.rw[i] = r;
       pin.savings[i] = pin.inc[i] * 4;
     }
-    pin.wFarm[s] = P.farmhands >= 0 ? pin.inc[s * nP + P.farmhands] : people.incomeWeek(world, s, 0);
+    pin.wFarm[s] = P.hands >= 0 ? pin.inc[s * nP + P.hands] : people.incomeWeek(world, s, 0);
     pin.city[s] = people.cityShare(world, s);
     const lf = people.labourForce(world, s);
     const jf = fixAt(fix, 'jobless', s);

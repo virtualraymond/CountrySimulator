@@ -10,8 +10,8 @@
       { "op": "remove", "id": "t5_a2:mill" }, { "op": "remove", "id": "t5_a2:wagons" } ],
     "laws": { "t5_a": { "franchise": "property_franchise", "combination": "unions_tolerated", "press": "licensed_press" } },
     "politics": { "fix": {
-      "heads": { "t5_a0": { "*": 0, "farmhands": 600, "hands": 300, "gentry": 10, "proprietors": 10 }, "t5_a1": { "*": 0 }, "t5_a2": { "*": 0 } },
-      "income": { "t5_a0": { "farmhands": 1, "hands": 1.15, "gentry": 20, "proprietors": 30 } },
+      "heads": { "t5_a0": { "*": 0, "hands": 900, "gentry": 10, "proprietors": 10 }, "t5_a1": { "*": 0 }, "t5_a2": { "*": 0 } },
+      "income": { "t5_a0": { "hands": 1.05, "gentry": 20, "proprietors": 30 } },
       "jobless": { "t5_a0": 0, "t5_a1": 0, "t5_a2": 0 } } }
   },
   "events": [ { "week": 20, "laws": { "t5_a": { "franchise": "broad_franchise" } } } ],

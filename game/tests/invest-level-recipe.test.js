@@ -28,7 +28,7 @@ test('a state without the type: the candidate is valued on the method it opens o
     }
   }
   const m = openingMethod(w, tables, n, 'furniture', s);
-  assert.equal(partsOf(tables, m)?.secondary, 'furniture.secondary.luxury_furniture', `opens with luxury furniture on (${m})`);
+  assert.ok(['furniture.secondary.luxury_furniture', 'furniture.luxury.precision_tools'].includes(partsOf(tables, m)?.luxury), `opens with luxury furniture on (${m}): V3's luxury group has two options`);
   const r = levelRecipe(w, tables, 'furniture', s);
   assert.equal(r, recipeById(tables, m), 'the level is valued on the opening method');
   assert.notEqual(r, recipeOfType(tables, 'furniture'), 'not on the type\'s first method');

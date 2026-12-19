@@ -45,7 +45,7 @@ test('factors: fI (DE15); the famine-side factors are in famine-v3.test.js', () 
 });
 
 test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base births 46, deaths 21 since 17 Dec 2026)', () => {
-  const sim = fresh({ 't5_a2:farmhands': [370, 560, 70] });
+  const sim = fresh({ 't5_a2:farmers': [370, 560, 70] });
   const w = sim.world;
   w.pop.pin = { fed: { '*': 1 }, sol: { '*': 30 }, lit: { '*': 0.15 }, r: { '*': 1 }, cityShare: { '*': 0 } };
   const ctx = ctxOf(sim);
@@ -59,14 +59,14 @@ test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base birt
   near(fl[s * 8 + 0], births); near(fl[s * 8 + 1], d[0] + d[1] + d[2]);
   const c1 = 370 - d[0], w1 = 560 - d[1], o1 = 70 - d[2];
   const up1 = 0.049 * c1 * k, up2 = 0.013 * w1 * k;
-  const o = g('t5_a2', 'fa') * 3;
+  const o = g('t5_a2', 'fm') * 3;
   near(w.pop.n[o], c1 - up1 + births); near(w.pop.n[o + 1], w1 + up1 - up2); near(w.pop.n[o + 2], o1 + up2);
   syncTotals(w);
-  near(w.households.heads[g('t5_a2', 'fa')], w.pop.n[o] + w.pop.n[o + 1] + w.pop.n[o + 2]);
+  near(w.households.heads[g('t5_a2', 'fm')], w.pop.n[o] + w.pop.n[o + 1] + w.pop.n[o + 2]);
 });
 
 test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts births', () => {
-  const sim = fresh({ 't5_a1:farmhands': [370, 560, 70], 't5_b3:farmhands': [370, 560, 70] });
+  const sim = fresh({ 't5_a1:farmers': [370, 560, 70], 't5_b3:farmers': [370, 560, 70] });
   const w = sim.world;
   w.pop.pin = { fed: { t5_a1: 0.3, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 30 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };   // sol 0: death factor 4
   w.nations.health[1] = 0.3;                         // b3: D = max(9, 21 x 0.3) = 9; births 46 x 1.05 x 1.10 (frontier)
@@ -78,7 +78,7 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   const s1 = S('t5_a1'), s0 = S('t5_b3');
   near(fl[s1 * 8] - fl[s1 * 8 + 1], -0.04 * 1000 * k);
   near(fl[s0 * 8] - fl[s0 * 8 + 1], 0.03 * 1000 * k);
-  assert.equal(w.pop.dRate[g('t5_b3', 'fa')], 9);
+  assert.equal(w.pop.dRate[g('t5_b3', 'fm')], 9);
 });
 
 test('famine (V3): a state flips on when 35% of its people starve and 15% severely, off the week it does not (s.5.4)', () => {
@@ -202,20 +202,19 @@ test('emigrate: fare to the port (sail: half to the region), savings to the regi
 });
 
 test('professions: gap rates, openings scaled pro rata, servants leave at marriage (s.7 P3, P4, P12)', () => {
-  const sim = fresh({ 't5_a1:farmhands': [0, 1000, 0], 't5_a1:servants': [0, 100, 0] });
+  const sim = fresh({ 't5_a1:hands': [0, 1000, 0], 't5_a1:servants': [0, 100, 0] });
   const w = sim.world;
   w.households.cash.fill(0);
-  w.pop.pin = { wage: { '*': 0.5, 't5_a1:farmhands': 1, 't5_a1:hands': 1.5, 't5_a1:operatives': 2 }, lit: { '*': 0 }, jobless: { '*': 0 },
-    openings: { '*': 0, 't5_a1:hands': 10, 't5_a1:operatives': 1000 } };
+  w.pop.pin = { wage: { '*': 0.5, 't5_a1:hands': 1, 't5_a1:operatives': 2 }, lit: { '*': 0 }, jobless: { '*': 0 },
+    openings: { '*': 0, 't5_a1:hands': 0.1, 't5_a1:operatives': 1000 } };
   const ctx = ctxOf(sim), I = read(ctx);
   profMonth(ctx, I, MF4);
-  const wsv = 0.5 + 0.3 * 1;
-  const p3h = 0.02 * 0.5 * MF4 * 1000, p3o = 0.02 * 1 * MF4 * 1000;
-  const p4h = 0.03 * (1.5 / wsv - 1) * MF4 * 100, p4o = 0.03 * (2 / wsv - 1) * MF4 * 100, p12 = 0.008 * MF4 * 100;
-  const k = 10 / (p3h + p4h);                          // hands openings 10 < requests: pro rata
-  near(w.pop.n[g('t5_a1', 'ha') * 3 + 1], 10 + p12);
+  const wsv = 0.5 + 0.3 * 1;                           // servants count board: 0.5 + 0.3 x the Laborers' wage 1
+  const p3o = 0.02 * 1 * MF4 * 1000;                   // Laborers -> Machinists, gap 2 / 1 - 1
+  const p4h = 0.03 * (1 / wsv - 1) * MF4 * 100, p4o = 0.03 * (2 / wsv - 1) * MF4 * 100, p12 = 0.008 * MF4 * 100;
+  const k = 0.1 / p4h;                                 // Laborers' openings 0.1 < requests: pro rata
+  near(w.pop.n[g('t5_a1', 'ha') * 3 + 1], 1000 - p3o + 0.1 + p12);
   near(w.pop.n[g('t5_a1', 'op') * 3 + 1], p3o + p4o);
-  near(w.pop.n[g('t5_a1', 'fa') * 3 + 1], 1000 - p3o - p3h * k);
   near(w.pop.n[g('t5_a1', 'sv') * 3 + 1], 100 - p4o - p4h * k - p12);
   assert.ok(ctx.reasons.some((r) => r.kind === 'profession' && r.target.id === 'operatives'));
 });

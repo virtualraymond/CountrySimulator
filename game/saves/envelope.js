@@ -131,6 +131,12 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (tablesHash && cur.tablesHash && tablesHash !== cur.tablesHash) {
     notes.push({ kind: 'tables-changed', from: cur.tablesHash, to: tablesHash });
   }
+  // 18 Dec 2026: Farm Laborers merged into Laborers, Farmers and Bureaucrats added. Every per-profession array of an older save
+  // has the old column count, and the ids of professions are not kept in a save: refuse it clearly (checkShape would say "damaged").
+  const nProfNow = Math.max(1, tables.professions?.rows?.length ?? 0), nStatesSaved = world?.dims?.nStates;
+  if (nStatesSaved > 0 && world.households?.cash && world.households.cash.length !== nStatesSaved * nProfNow) {
+    throw new SaveError('This save was made with an older list of professions (Farm Laborers are now Laborers; Farmers and Bureaucrats are new); start a new game.', 'professions-changed');
+  }
   const nowIds = idsOf(tables);
   if (ID_TABLES.some((t) => !sameList(cur.ids[t], nowIds[t]))) {
     world = remapWorld(world, cur.ids, tables, notes);

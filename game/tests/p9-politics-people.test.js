@@ -150,7 +150,7 @@ test('T16b Workforce: every old action still renders (map chips, state picker, l
   assert.match(pool, /Aldia/); assert.match(pool, /Leave at/); assert.match(pool, /tn tn-warn/); assert.doesNotMatch(pool, /tn-neg/);
 });
 
-test('T16 Workforce: 11 rows in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
+test('T16 Workforce: 12 rows in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
   const none = workforce.workforceModel(tables, { arrays: {} }, statik, 0);
   const h0 = workforce.workforceHtml(none);
   assert.doesNotMatch(h0, BAD); assert.match(h0, /not yet/);
@@ -164,7 +164,7 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal(m.rows[2].wage, 12);
   assert.equal(m.rows[0].jobless, undefined);
   const html = workforce.workforceHtml(m);
-  assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, 11);
+  assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, 12);
   const order = [...html.matchAll(/<div class="wf-r" data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
   assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*surplus spoils/);   // batch 3: the note is a hover, not a row

@@ -266,7 +266,7 @@ export function harvestWeek(ctx) {
 //   H07 B granary programme: every state of n with grain demand gets a store order of (13 x weekly demand - store) / 13
 //         a week for 13 weeks (set_store_order through the inbox; a timer ends it): three months of grain in store.
 //   H08 B relief: TREASURY -> the state's households (basis heads) 0.5 x (1 - flood multiplier) x 13 x the weekly income
-//         of its Cottagers and Farmhands (half the farm people's lost quarter; "living standard hit halved"; PROV);
+//         of its Cottagers, Laborers and Farmers (half the farm people's lost quarter; "living standard hit halved"; PROV);
 //         booked on the RELIEF line.
 //   H08 C levee at priority, H09 C irrigation level: named state works (fiscal/statebuild.js addProject: crews' wages
 //         over 26 / 52 weeks; levee -> no flood draw there; irrigation -> droughts halved). Offered with the budget on.
@@ -304,10 +304,10 @@ registerEvent('H07', {
     }
   },
 });
-/** farmIncomeWeek(world, tables, s) -> Σ heads x income a week of the state's Cottagers and Farmhands. */
+/** farmIncomeWeek(world, tables, s) -> Σ heads x income a week of the state's Cottagers, Laborers and Farmers. */
 function farmIncomeWeek(world, tables, s) {
   let t = 0;
-  for (const id of ['cottagers', 'farmhands']) {
+  for (const id of ['cottagers', 'hands', 'farmers']) {
     const p = tables.professions?.index?.get(id);
     if (p !== undefined) t += people.heads(world, s, p) * people.incomeWeek(world, s, p);
   }

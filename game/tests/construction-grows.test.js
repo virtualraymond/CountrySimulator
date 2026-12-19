@@ -76,8 +76,13 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
 test('pace: 1 + 5% of the points a week of government constructions at once; priority only under 0.75 x wanted', async () => {
   const { w, n, own, perLevel, setSv, cmds, ctx } = await setup();
   setSv(0, 1e6);
+  // a half-staffed sector, under 0.75 x wanted whatever the start makes (19 Dec 2026: the V3 start makes 0.8 x)
+  const runAt = (r) => { for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) b.run = r; };
+  runAt(0.5);
+  assert.ok(wantedConstruction(ctx, n).made < SECTOR.CRITICAL * wantedConstruction(ctx, n).want, 'set-up: critical');
   assert.equal(worksConstruction(ctx, n), true);
   assert.equal(cmds.at(-1).args.priority, true, 'critical: priority item');
+  runAt(1);
   const limit = SECTOR.GOV_BASE + SECTOR.GOV_PER_CP * wantedConstruction(ctx, n).cp;
   while (govRoom(ctx, n)) w.fiscal.queue.push({ nation: n, state: own[0], type: 'school', size: 1, week: w.week, priority: 0, ai: 1 });
   assert.equal(w.fiscal.queue.filter((q) => q.nation === n).length, Math.ceil(limit), 'room up to 1 + 5% of the points');

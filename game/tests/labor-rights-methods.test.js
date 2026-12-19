@@ -19,6 +19,8 @@ const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurel
 const { tables } = await loadTables(SRC);
 const PLANT = ['cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'rubberp'];
 const XID = (type) => `${type}.secondary.worker_exploitation`;
+const GRP = (type) => tables.methodsteps.rows.find((x) => x.id === XID(type)).group;   // V3's group of the option: exploitation, or working_conditions for tobacco
+const NONE = (type) => `${type}.${GRP(type)}.none`;
 const uses = (bd) => bd.method.includes('worker_exploitation');
 
 function ctxOf(sim, week = 0) {
@@ -58,7 +60,7 @@ test('owners take it under No Workers\' Rights; Regulatory Bodies forces it off 
   assert.equal(mine.filter(({ bd }) => uses(bd)).length, 0, 'Regulatory Bodies switches every plantation off it at once');
   assert.ok(ctx.alerts.some((a) => a.kind === 'methods-law'), 'the player is told');
   const { bd } = taken[0];
-  const x = idOf(tables, { ...partsOf(tables, bd.method), secondary: XID(bd.type) });
+  const x = idOf(tables, { ...partsOf(tables, bd.method), [GRP(bd.type)]: XID(bd.type) });
   const lock = mixLock(w, tables, n, x, bd.state);
   assert.equal(lock?.code, 'law');
   assert.equal(lock.text, 'forbidden by Regulatory Bodies');
@@ -73,11 +75,11 @@ test('exploiting plantation workers die faster (V3 building mortality), others n
   const M = meta(tables);
   const sugar = w.buildings.find((bd) => bd.type === 'sugarp' && !bd.closed && Array.isArray(bd.emp) && bd.emp.some((e) => e > 0));
   assert.ok(sugar, 'a staffed sugar plantation');
-  const g = sugar.state * M.nP + M.ids.indexOf('farmhands');
-  sugar.method = idOf(tables, { ...partsOf(tables, sugar.method), secondary: 'sugarp.secondary.none' });
+  const g = sugar.state * M.nP + M.ids.indexOf('hands');
+  sugar.method = idOf(tables, { ...partsOf(tables, sugar.method), [GRP('sugarp')]: NONE('sugarp') });
   const before = workMortality(w, tables, M)[g];
-  sugar.method = idOf(tables, { ...partsOf(tables, sugar.method), secondary: XID('sugarp') });
+  sugar.method = idOf(tables, { ...partsOf(tables, sugar.method), [GRP('sugarp')]: XID('sugarp') });
   const after = workMortality(w, tables, M)[g];
-  assert.ok(after > before, `farmhands' death factor rises (${before} -> ${after})`);
+  assert.ok(after > before, `hands' death factor rises (${before} -> ${after})`);
   assert.ok(after - before <= 0.25 + 1e-12, 'at most V3 sugar\'s 0.25, for a group all employed there');
 });

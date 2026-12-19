@@ -10,7 +10,7 @@ import { hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
 import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
-import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver, priceSwitch } from '../pm.js';
+import { partsOf, idOf, legalMixes, stepGroupsOf, stepsOf, stepRow, needsRiver, hasRiver, priceSwitch } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
@@ -1438,7 +1438,7 @@ export function equipBill(tables, row, methodId, fromId) {
     const bill = row.build?.fullBill ? row.build.fullBill.map((m) => ({ id: m.good, q: m.qty })) : matPerUnit(tables, row);   // the whole bill, before it was split into fittings and construction points
     list.push(...(listed ?? bill.map((m) => ({ good: m.id, qty: m.q * INVEST.EQUIP_SHARE }))));
   }
-  for (const g of ['power', 'labour', 'secondary']) {
+  for (const g of stepGroupsOf(tables, row.id)) {
     const t = to?.[g] ? stepRow(tables, to[g]) : null;
     if (!t) continue;
     const f = from?.[g] ? stepRow(tables, from[g]) : null, f0 = f ? f.step : 0;

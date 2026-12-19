@@ -35,7 +35,7 @@ const signed = (T, table, key, xs) => (xs ?? []).map((x) => `${x.qty < 0 ? MINUS
 /** sumGoods([{good, qty}]) -> the same goods summed (a step's equipment can list one good twice). */
 const sumGoods = (xs) => Object.entries((xs ?? []).reduce((o, x) => ({ ...o, [x.good]: (o[x.good] ?? 0) + x.qty }), {})).map(([good, qty]) => ({ good, qty }));
 
-/** A power / labour / secondary step (methodsteps table): what it changes against the running method, per level. */
+/** A step of any step group (methodsteps table): what it changes against the running method, per level. */
 function stepLines(T, st) {
   const lines = [];
   const prev = (T?.methodsteps?.rows ?? []).find((r) => r.building === st.building && r.group === st.group && r.step === st.step - 1);
@@ -66,7 +66,7 @@ function methodItem(T, g) {
     }
   }
   lines.push('Switch to it on the building’s page (production method slots).');
-  return { kind: 'method', icon: 'gear-run', name: g.name ?? m?.name ?? st?.name ?? g.id, building: bName, title: `${bName}: ${g.name ?? m?.name ?? g.id} (${GROUP_WORD[g.group ?? m?.group] ?? g.group ?? 'method'})`, lines };
+  return { kind: 'method', icon: 'gear-run', name: g.name ?? m?.name ?? st?.name ?? g.id, building: bName, title: `${bName}: ${g.name ?? m?.name ?? g.id} (${GROUP_WORD[g.group ?? m?.group] ?? String(st?.groupName ?? g.group ?? 'method').toLowerCase()})`, lines };
 }
 
 function buildingItem(T, g) {

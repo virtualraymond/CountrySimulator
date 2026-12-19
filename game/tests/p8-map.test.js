@@ -28,9 +28,7 @@ test('geometry export: E1-E3 hold on data/aurelith/geometry.json; raster decodes
 test('map tables: C1-C12 pass with no map warnings; counts as the spec (s.4, s.10 check 1)', async () => {
   const { tables } = await full();
   const { errors, warnings } = checkTables(tables);
-  // known exceptions (18 Dec 2026, rebalance on Victoria 3): these techs gate nothing we model, so the tech check finds no unlock; no fake unlocks (same list as pm-groups.test.js)
-  const NOTHING_YET = new Set(['P-10', 'P-17', 'P-22', 'P-25', 'P-26', 'P-28', 'P-36', 'P-38', 'T-04', 'T-11', 'T-18']);
-  assert.deepEqual(errors.filter((e) => !(/^techs\[([A-Z]-\d+)\].*tech unlocks nothing/.exec(e) && NOTHING_YET.has(/^techs\[([A-Z]-\d+)\]/.exec(e)[1]))), []);
+  assert.deepEqual(errors, []);   // every tech unlocks something (19 Dec 2026: the empty ones were repointed or retired)
   assert.deepEqual(warnings.filter((w) => w.startsWith('map ')), []);
   assert.equal(tables.states.rows.length, 60);
   assert.equal(tables.nations.rows.length, 10);
@@ -143,7 +141,7 @@ test('freight units on the full map: worked route 2.5 L1 + 1.5 L2 + 1.0 L3; rail
   const sea = (a, b) => legs.legUnitsAt(world, tables, s(a), COAST, s(a), 1, legs.CLS.BULK)
     + legs.legUnitsAt(world, tables, -1, SEA, s(a), 1, legs.CLS.BULK, s(b)) + legs.legUnitsAt(world, tables, s(b), COAST, s(b), 1, legs.CLS.BULK);
   close(sea('briay', 'fenholm'), 0.036);
-  close(sea('elelard', 'halsund'), 0.020);   // tier-1 start ports run steam berths (T-07 screw_frigate, 18 Dec 2026)
+  close(sea('elelard', 'halsund'), 0.030);   // start ports run V3's basic port (sail); steam comes with the Industrial port (T-12), 19 Dec 2026
   // the pass leg: road 0.40 x L, no rail; once built road 0.25, rail 3.5 x 0.0125 (with a level)
   const p = li('jorard', 'ulsund'), len = L('jorard', 'ulsund').length;
   world.legs.railLevels[p] = 1;

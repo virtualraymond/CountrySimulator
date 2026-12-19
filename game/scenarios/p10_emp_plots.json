@@ -19,8 +19,7 @@
     },
     "heads": {
       "t5_a0": {
-        "farmhands": 1000,
-        "hands": 140,
+        "hands": 1140,
         "operatives": 40
       }
     },
@@ -126,8 +125,8 @@
       51
     ],
     "fields": [
-      "households.onPlot[t5_a0][farmhands]",
       "households.onPlot[t5_a0][hands]",
+
       "buildings[t5_a0:plots].capacity",
       "buildings[t5_a0:plots].acct.made",
       "households.jobless[t5_a0]",
@@ -140,20 +139,20 @@
   },
   "expect": [
     {
-      "name": "farmhands on plot @0 11.0",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@0 - 11) < 0.000001 at week 0"
+      "name": "hands on plot @0 11.0",
+      "expect": "abs(households.onPlot[t5_a0][hands]@0 - 11) < 0.000001 at week 0"
     },
     {
-      "name": "farmhands on plot @1 38.1 (owner rule 3: + 17.2 quits at week 1; was 20.9)",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@1 - 38.1) < 0.000001 at week 1"
+      "name": "hands on plot @1 38.1 (owner rule 3: + 17.2 quits at week 1; was 20.9)",
+      "expect": "abs(households.onPlot[t5_a0][hands]@1 - 38.1) < 0.000001 at week 1"
     },
     {
-      "name": "farmhands on plot @10 92.680834 (was 75.480834)",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@10 - 92.680834) < 0.000001 at week 10"
+      "name": "hands on plot @10 92.680834 (was 75.480834)",
+      "expect": "abs(households.onPlot[t5_a0][hands]@10 - 92.680834) < 0.000001 at week 10"
     },
     {
-      "name": "farmhands on plot @22 117.450768 (was 100.250768)",
-      "expect": "abs(households.onPlot[t5_a0][farmhands]@22 - 117.450768) < 0.000001 at week 22"
+      "name": "hands on plot @22 117.450768 (was 100.250768)",
+      "expect": "abs(households.onPlot[t5_a0][hands]@22 - 117.450768) < 0.000001 at week 22"
     },
     {
       "name": "hands quit to the plot @0 2.8",
@@ -192,7 +191,7 @@
       "expect": "abs(buildings[t5_a0:plots].acct.made@22 - 94.453949) < 0.000001 at week 22"
     },
     {
-      "name": "jobless @25 = farmhands only 37.10719 (plot workers are not jobless)",
+      "name": "jobless @25 = hands only 37.10719 (plot workers are not jobless)",
       "expect": "abs(households.jobless[t5_a0]@25 - 37.10719) < 0.00001 at week 25"
     }
   ],

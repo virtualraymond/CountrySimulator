@@ -16,7 +16,7 @@
 //   knownOf(store, me) -> (techId) => known by me | null (no research data)
 
 import { ok } from '../kit/fmt.js';
-import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, replacePart, reachParts, ownGateText, gateText, methodRow } from '../../core/pm.js';
+import { techId, partsOf, groupsOf, groupName, stepsOf, idOf, needsRiver, hasRiver, replacePart, reachParts, ownGateText, gateText, methodRow } from '../../core/pm.js';
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
@@ -67,8 +67,7 @@ export function methodIconId(m) {
 /** currentMethod(tables, type, id) -> the technique row in use (the type's first when none is named): its name and icon. What it makes is core/pm.js methodRow. */
 export const currentMethod = (tables, type, id) => { const ms = methodRows(tables, type), tid = techId(tables, id); return ms.find((m) => m.id === tid) ?? ms[0] ?? null; };   // id may be a mix of method groups (core/pm.js): its technique row is the card's face
 
-const PM_GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
-const PM_LABEL = Object.freeze({ technique: 'Technique', power: 'Power', labour: 'Labour saving', secondary: 'Secondary' });
+// one plate per method group the type has (core/pm.js groupsOf), labelled by the group's own name (groupName)
 const PM_FALLBACK = Object.freeze({ technique: 'gear-run', power: 'gear-run', labour: 'worker', secondary: 'crate' });
 // step ids whose kind has a fitting icon of its own (by the id's last part): muscle and hand power a fist, horse teams a wagon,
 // water power a river. Without this, Muscle and Secondary "None" both drew the plain gear and read as the same method.
@@ -81,7 +80,7 @@ export function stepIconId(r, group) {
   if (iconTier(`pm-${r.id}`) === 'art') return `pm-${r.id}`;
   const kind = STEP_ICON[String(r.id).split('.').pop()]; if (kind) return kind;
   for (const x of [...(r.delta?.inputs ?? []), ...(r.equipment ?? [])]) if (x.good && iconTier(`g-${x.good}`) !== 'missing') return `g-${x.good}`;
-  return PM_FALLBACK[group];
+  return PM_FALLBACK[group] ?? 'crate';
 }
 
 
@@ -114,7 +113,7 @@ export function pmTarget(tables, mix, id, group, known = null, state = null) {
 
 /** pmEffect(tables, mix, id, group) -> what option `id` of `group` does, per level a week, as Victoria 3 lists on each method:
  *  { inputs: [{ good, qty }], outputs: [{ good, qty }], staff: [{ prof, qty }] } (staff in thousands). A technique lists its own
- *  goods and jobs (every other group at its base option); a power, labour or secondary option lists what it adds or removes over
+ *  goods and jobs (every other group at its base option); a step-group option (power, explosives, ...) lists what it adds or removes over
  *  the group's base option (None, Muscle). Amounts as core/production.js compiles them (table qty a month x 12/52 x staffMult). */
 export function pmEffect(tables, mix, id, group) {
   const empty = { inputs: [], outputs: [], staff: [] };
@@ -144,7 +143,7 @@ export function pmsOf(tables, type, mix, known = null, state = null) {
   const p = partsOf(tables, mix) ?? partsOf(tables, techs[0].id);
   if (!p) return [];
   const out = [];
-  for (const g of PM_GROUPS) {
+  for (const [gi, g] of groupsOf(tables, type).entries()) {
     const opts = g === 'technique' ? techs : stepsOf(tables, type, g);
     if (!opts.length || (g !== 'technique' && opts.length < 2)) continue;
     const on = opts.find((r) => r.id === p[g]) ?? opts[0], rank = (r) => (g === 'technique' ? r.order ?? 0 : r.step ?? 0);
@@ -153,8 +152,8 @@ export function pmsOf(tables, type, mix, known = null, state = null) {
       && !(state != null && tables?.states?.rows && needsRiver(tables, idOf(tables, { ...p, [g]: r.id })) && !hasRiver(tables, state)))
       .map((r) => ({ id: r.id, name: r.name, needsText: r.needsText ?? '' }));
     // `none` (the crossed plate) only where step 0 means nothing added: Muscle is a power method, not an absent one
-    out.push({ group: g, label: PM_LABEL[g], id: on.id, name: on.name, icon: g === 'technique' ? methodIconId(on) : stepIconId(on, g),
-      none: (g === 'labour' || g === 'secondary') && rank(on) === 0, fresh: known ? fresh : [] });
+    out.push({ group: g, order: gi, label: groupName(tables, type, g), id: on.id, name: on.name, icon: g === 'technique' ? methodIconId(on) : stepIconId(on, g),
+      none: g !== 'technique' && g !== 'power' && rank(on) === 0, fresh: known ? fresh : [] });
   }
   return out;
 }
@@ -277,7 +276,7 @@ export function typeModel(sites, tables) {
     const profit = sum('profitWeek'), heads = t.items.some((x) => ok(x.heads)) ? sum('heads') : null;
     const buildCost = t.items.every((x) => ok(x.buildCost)) ? sum('buildCost') : null;
     out.push({
-      ...t, levels: sum('levels'), queued: sum('queued'), sites: t.items.length, methods: [...mc.values()], pms: [...pc.values()].sort((a, b) => PM_GROUPS.indexOf(a.group) - PM_GROUPS.indexOf(b.group) || b.count - a.count),
+      ...t, levels: sum('levels'), queued: sum('queued'), sites: t.items.length, methods: [...mc.values()], pms: [...pc.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || b.count - a.count),
       prodLo: prods.length ? Math.min(...prods) : null, prodHi: prods.length ? Math.max(...prods) : null, profitWeek: profit,
       ratios: ratiosOf({ profitWeek: profit, revenueWeek: sum('revenue'), inputsWeek: sum('inputs'), staff: heads, ...(t.items[0]?.avgs ?? {}) }),
       buildCost, buildable: true,

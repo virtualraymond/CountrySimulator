@@ -12,7 +12,7 @@ test('Telephone exchanges: one item per grant, the building first, methods with 
   assert.equal(u.items.length, r.grants.length);
   assert.equal(u.items[0].kind, 'building');
   assert.match(u.items[0].title, /Electrics industry/);
-  const lamps = u.items.find((i) => /Telephones/.test(i.title));
+  const lamps = u.items.find((i) => /Telephone production/.test(i.title));
   assert.ok(lamps.lines.some((l) => l.startsWith('Uses:')) && lamps.lines.some((l) => l.startsWith('Makes:')) && lamps.lines.some((l) => l.startsWith('Hires:')));
 });
 
@@ -46,9 +46,9 @@ test('every popup line hovers into the game tooltip: unlocks with their detail, 
   assert.ok(!/ title="/.test(html));   // no browser title tooltips left
 });
 
-test('every method unlock explains itself, the labour, power and secondary steps (methodsteps) included', () => {
+test('every method unlock explains itself, every step group (methodsteps) included', () => {
   for (const r of tables.techs.rows) for (const it of techUnlocks(tables, r.id).items.filter((i) => i.kind === 'method'))
     assert.ok(it.lines.length >= 2, `${r.id}: ${it.title}`);   // more than the "switch to it" hint
-  const horse = techUnlocks(tables, 'P-37').items[0];
-  assert.match(horse.lines.join(' '), /Uses: \+2 Tools.*Hires: −1\.2 Farm Laborers, \+0\.1 Engineers.*Equipment: 66 Tools/);
+  const thresher = techUnlocks(tables, 'P-39').items[0];
+  assert.match(thresher.lines.join(' '), /Uses: \+8\.7 Tools, \+4\.3 Coal.*Hires: −1\.5 Laborers/);
 });

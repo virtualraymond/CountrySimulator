@@ -10,13 +10,12 @@ import { stepsOf } from '../core/pm.js';
 const G = (p) => new URL(`../${p}`, import.meta.url);
 const { tables } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
 
-test('Horse machinery lists its tools and feed and the farmhands it saves', () => {
-  const mix = methodRows(tables, 'farm')[0].id, e = pmEffect(tables, mix, 'farm.labour.1', 'labour');
-  assert.ok(e.inputs.some((x) => x.good === 'tools' && x.qty > 0));
-  assert.ok(e.staff.some((x) => x.prof === 'farmhands' && x.qty < 0));
-  assert.ok(e.staff.some((x) => x.prof === 'mechanics' && x.qty > 0));
+test('Steam threshers list their tools and coal and the hands they save', () => {
+  const mix = methodRows(tables, 'farm')[0].id, e = pmEffect(tables, mix, 'farm.harvesting_process.steam_powered_thresher_machines', 'harvesting_process');
+  assert.ok(e.inputs.some((x) => x.good === 'tools' && x.qty > 0) && e.inputs.some((x) => x.good === 'coal' && x.qty > 0));
+  assert.ok(e.staff.some((x) => x.prof === 'hands' && x.qty < 0));
   const html = effectHtml(tables, e, true);
-  assert.match(html, /uses/); assert.match(html, /−1\.2k|−1\.17k/);
+  assert.match(html, /uses/); assert.match(html, /−1\.5k/);
 });
 
 test('every method option of every building type lists an effect', () => {
@@ -25,7 +24,7 @@ test('every method option of every building type lists an effect', () => {
     const techs = methodRows(tables, type);
     if (!techs.length) continue;
     const mix = techs[0].id;
-    for (const g of ['technique', 'power', 'labour', 'secondary']) {
+    for (const g of ['technique', ...[...new Set(tables.methodsteps.rows.filter((r) => r.building === type && r.groupOrder != null).map((r) => r.group))]]) {
       const opts = g === 'technique' ? techs : stepsOf(tables, type, g);
       if (g !== 'technique' && opts.length < 2) continue;
       for (const o of pmOptions(tables, type, g)) {

@@ -46,11 +46,12 @@ test('a producer selling all it makes keeps its normal sales at its output, so i
 test('a flooded trader asks below its landed cost, sells off, and its imports stop', () => {
   const sim = mk(), w = sim.world, nG = w.dims.nGoods, nS = w.dims.nStates;
   for (let i = 0; i < 3; i++) runWeek(sim);
-  // a live import route into a state, with the trader's landed shelf there
+  // a live import route between two states, with the trader's landed shelf there (a route from an overseas region shrinks by a
+  // quarter a week instead, markets s.4.3, so it cannot stop within the 8 weeks)
   const tr = w.trade;
   const k = (r) => (r.nation * nS + r.dst) * nG + r.good;
   const r = tr.routes
-    .filter((x) => typeof x.dst === 'number' && x.dst >= 0 && x.avg > 0 && x.costUnit > 0 && tr.inAvg[k(x)] > 0 && tr.soldAvg[k(x)] > 0)
+    .filter((x) => typeof x.dst === 'number' && x.dst >= 0 && typeof x.src === 'number' && x.src >= 0 && x.avg > 0 && x.costUnit > 0 && tr.inAvg[k(x)] > 0 && tr.soldAvg[k(x)] > 0)
     .sort((a, b) => b.avg - a.avg)[0];
   assert.ok(r, 'no live import route');
   const K = k(r), i = r.dst * nG + r.good, inflow = Math.max(tr.inAvg[K], r.avg);

@@ -19,16 +19,16 @@ test('the luxury step stacks on every technique: furniture into luxury furniture
     assert.ok(Math.abs(qty(plain.outputs, 'furniture') - qty(lux.outputs, 'furniture') - qty(lux.outputs, 'luxury_furniture')) < 1e-6, `${t}: one for one, as V3's 25 for 25`);
     assert.ok(qty(lux.inputs, 'fabric') === qty(plain.inputs, 'fabric') && qty(lux.inputs, 'timber') > qty(plain.inputs, 'timber'), `${t}: dearer wood (V3 hardwood), same fabric`);
   }
-  assert.ok(legalMixes(tables, 'furniture').some((p) => p.secondary === LUX && p.technique === 'furniture.joiners_benches'), 'open from the start');
+  assert.ok(legalMixes(tables, 'furniture').some((p) => p.luxury === LUX && p.technique === 'furniture.joiners_benches'), 'open from the start');
 });
 
 test('start furniture works run luxury furniture; an old Cabinet makers id is the luxury mix', () => {
-  assert.equal(partsOf(tables, 'furniture.cabinet_makers_fine').secondary, LUX);
+  assert.equal(partsOf(tables, 'furniture.cabinet_makers_fine').luxury, LUX);
   assert.equal(defaultsOn(tables, 'furniture.lathe'), `furniture.lathe+${LUX}`);
   assert.equal(defaultsOn(tables, 'farm.open_fields'), 'farm.open_fields', 'types without an on step keep their method');
   const w = createSim({ tables, seed: 'lux', startYear: 1836 }).world;
   const fw = w.buildings.filter((b) => b.type === 'furniture' && !b.closed);
-  assert.ok(fw.length > 0 && fw.every((b) => partsOf(tables, b.method).secondary === LUX), fw.map((b) => b.method).join(', '));
+  assert.ok(fw.length > 0 && fw.every((b) => partsOf(tables, b.method).luxury === LUX), fw.map((b) => b.method).join(', '));
 });
 
 test('owners switch luxury furniture on and off on price (as Victoria 3\'s AI), never a ladder step', async () => {
@@ -47,9 +47,9 @@ test('owners switch luxury furniture on and off on price (as Victoria 3\'s AI), 
   const tech = partsOf(tables, bd.method).technique;
   bd.method = tech; setP(1.75, 0.5);                                  // plain, luxury dear: switch on
   let c = pick();
-  assert.equal(c && partsOf(tables, c.alt.id).secondary, LUX, `turns luxury on (${c?.alt.id})`);
+  assert.ok([LUX, 'furniture.luxury.precision_tools'].includes(c && partsOf(tables, c.alt.id).luxury), `turns luxury on (${c?.alt.id})`);
   assert.ok(priceSwitch(tables, bd.method, c.alt.id) && partsOf(tables, c.alt.id).technique === tech, 'same technique');
   bd.method = `${tech}+${LUX}`; setP(0.25, 1.75);                     // luxury on, luxury cheap: switch off
   c = pick();
-  assert.equal(c && partsOf(tables, c.alt.id).secondary, 'furniture.secondary.none', `turns luxury off (${c?.alt.id})`);
+  assert.equal(c && partsOf(tables, c.alt.id).luxury, 'furniture.luxury.none', `turns luxury off (${c?.alt.id})`);
 });

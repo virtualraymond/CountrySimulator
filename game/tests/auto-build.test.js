@@ -37,6 +37,8 @@ test('auto-build on: the works desk queues the player\'s construction like an AI
     return out.filter((c) => c.nation === pid);
   };
   assert.equal(fourWeeks().filter((c) => c.src === 'ai').length, 0, 'off: the player gets no AI orders');
+  // cash above the Treasury desk's SHORT band, which the works desk obeys (V3 Bureaucrats' wages lift the start spending, 19 Dec 2026)
+  w.nations.treasury[p] += 100000;
   COMMANDS.set_auto_build({ world: w, tables, alert() {} }, { kind: 'set_auto_build', nation: pid, args: { on: true } });
   const mine = fourWeeks();
   assert.ok(mine.some((c) => c.kind === 'state_build' && c.src === 'ai'), `on: a state_build for the player (${mine.map((c) => c.kind)})`);

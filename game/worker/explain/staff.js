@@ -5,7 +5,7 @@
 //
 // Ids (a building by its id or dense index; a state or nation by id or index):
 //   bstaff:<b>    what the building does next with its staff (hire, cut, lay off, ride out ...) and why
-//   bwage:<b>     its wage (money per Farm Laborer-equivalent staff unit a week) and the pay of each staff line
+//   bwage:<b>     its wage (money per Laborer-equivalent staff unit a week) and the pay of each staff line
 //   bmargin:<b>   its margin = (revenue EMA − cost EMA) ÷ revenue EMA and the bands that act on it
 //   breserve:<b>  its reserve = cash ÷ (RES_WEEKS × cost EMA)
 //   plots:<s|n>   workers on family plots (at work, not jobless: owner Q1), by profession or by state
@@ -175,11 +175,11 @@ function bwage(env, args, id) {
       seen.add(x.p);
       lines.push(info(`p_${x.p}`, `${pname(t, x.p)}: wage × pay ladder ${x.lad}`, 'worker', (bd.wage ?? 0) * x.lad, { unit: 'money' }));
     }
-    lines.push(info('floor', 'Floor (half the start Farm Laborer wage, welfare, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
+    lines.push(info('floor', 'Floor (half the start Laborer wage, welfare, wage laws)', 'lock', floorOf(w, LP, bd, ls), { unit: 'money' }));
     if (bd.wageWk != null) lines.push(info('changed', 'Last changed in week', 'calendar', bd.wageWk, { unit: 'qty' }));
   }
   return { id, title: `Wage: ${bName(bd, t)}`, icon: 'coin', unit: 'money', value: bd.plot ? null : bd.wage ?? null, sum: false, lines,
-    hint: plotNote(bd) ?? `One wage per building, per Farm Laborer-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
+    hint: plotNote(bd) ?? `One wage per building, per Laborer-equivalent staff unit a week; it moves at most ${Math.round(P10.WAGE_STEP * 100)}% at a time, then waits ${P10.COOL} weeks.`,
     links: bd.plot ? [] : [`bstaff:${bd.id}`, `bmargin:${bd.id}`] };
 }
 

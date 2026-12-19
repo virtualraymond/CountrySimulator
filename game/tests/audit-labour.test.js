@@ -280,7 +280,7 @@ test('failed hiring: rate -1 point (floor 1%), hireFail, a 4-week pause between 
   const a2 = S('t5_a2'), b = bOf(world, 't5_a2:farm'), bd = world.buildings[b];
   freezeAll(world, [{ building: bd.id, margin: 0.25, rho: 1, reserve: 0 }]);
   bd.emp[0] = 200;
-  H.heads[gi(a2, 'farmhands')] = 200; H.heads[gi(a2, 'hands')] = 30; H.heads[gi(a2, 'operatives')] = 300;   // nobody jobless
+  H.heads[gi(a2, 'farmers')] = 200; H.heads[gi(a2, 'hands')] = 30; H.heads[gi(a2, 'operatives')] = 300;   // nobody jobless
   const w0 = bd.wage, asked = [];
   for (let w = 0; w < 25; w++) {
     labourWeek(ctx, w);
@@ -298,7 +298,7 @@ test('FIXED L4: requests take own-profession jobless before any donor (P4 s.4.2 
   world.buildings[farm].emp[0] = 180;
   world.buildings[iw].emp[0] = 81;
   world.labour.pins.find((p) => p.building === 't5_a1:farm').tau = 'hold';
-  H.heads[gi(a1, 'farmhands')] = 180;                                // no Farmhands jobless
+  H.heads[gi(a1, 'farmers')] = 180;                                // no Farmhands jobless
   H.heads[gi(a1, 'hands')] = 81 + 25 + 9;                            // 9 Hands jobless, more than the ironworks' request (a quarter of its 9 gap)
   H.heads[gi(a1, 'operatives')] = 620;                               // no Operatives jobless
   labourWeek(ctx, 0);
@@ -479,7 +479,7 @@ test('wealth level step: from any start, at a fixed income and prices, wl moves 
 });
 
 test('expected level (owner Q6, rule 3) and rho: strata base + 24.75 x literacy (x 0.25 for plot work), cap 99; rho = wl / (0.67 x expected)', () => {
-  const fa = LP.ids.indexOf('farmhands'), bk = LP.ids.indexOf('bookkeepers'), pr = LP.ids.indexOf('proprietors');
+  const fa = LP.ids.indexOf('hands'), bk = LP.ids.indexOf('bookkeepers'), pr = LP.ids.indexOf('proprietors');
   near(expectedWl(LP, fa, 0.3), 24.75 + 24.75 * 0.3);
   near(expectedWl(LP, fa, 0.4, 1), 24.75 + 24.75 * 0.4 * 0.25);
   near(expectedWl(LP, fa, 0.4, 0.5), 24.75 + 24.75 * 0.4 * (1 - 0.75 * 0.5));
@@ -494,8 +494,8 @@ test('expected level (owner Q6, rule 3) and rho: strata base + 24.75 x literacy 
 // ------------------------------------------------------------------ 6. family plots (s.8, owner rule 3, Q5)
 
 test('plots absorb: the jobless excess over 3% of workers falls 10% a week to the friction level; the plot jobs P0 cap it', () => {
-  const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a0 = S('t5_a0'), g = gi(a0, 'farmhands');
-  const W = LM.workers(world, LP, a0, LP.ids.indexOf('farmhands'));
+  const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a0 = S('t5_a0'), g = gi(a0, 'farmers');
+  const W = LM.workers(world, LP, a0, LP.ids.indexOf('farmers'));
   H.onPlot.fill(0); L.plotP0[a0] = 1e6;                            // plenty of plot jobs: the cap does not bind
   const J = new Float64Array(H.heads.length); J[g] = 200;
   let prevEx = 200 - 0.03 * W;
@@ -515,9 +515,9 @@ test('plots absorb: the jobless excess over 3% of workers falls 10% a week to th
   assert.ok(H1.onPlot[g] <= 10 + 1e-9); near(H1.onPlot[g], 10);
   assert.equal(c1.alerts.filter((a) => a.kind === 'plots-full').length, 1);
   // a non-rural state takes nobody
-  const J2 = new Float64Array(H1.heads.length); J2[gi(S('t5_a1'), 'farmhands')] = 100;
+  const J2 = new Float64Array(H1.heads.length); J2[gi(S('t5_a1'), 'farmers')] = 100;
   absorb(c1, J2, new Float64Array(s1.world.dims.nStates));
-  near(J2[gi(S('t5_a1'), 'farmhands')], 100);
+  near(J2[gi(S('t5_a1'), 'farmers')], 100);
   void L;
 });
 
@@ -534,7 +534,7 @@ test('plot output: y per worker up to the plot jobs P0, nothing past them (a fix
 
 test('plot moves (owner Q5): leave for a job paying >= 1.10 x plot income, quit a job for a plot paying >= 1.10 x the wage (<= 2% a week); in between nobody moves', () => {
   const setUp = (farmWage, plotWage) => {
-    const s0 = sim(), { world } = s0, ctx = ctxOf(s0), H = world.households, a0 = S('t5_a0'), g = gi(a0, 'farmhands');
+    const s0 = sim(), { world } = s0, ctx = ctxOf(s0), H = world.households, a0 = S('t5_a0'), g = gi(a0, 'farmers');
     const farm = world.buildings[bOf(world, 't5_a0:farm')], pl = world.buildings[bOf(world, 't5_a0:plantation')];
     freezeAll(world, [{ building: farm.id, margin: 0.18, rho: 1, reserve: 0 }]);   // the farm asks for 300 - 288.46 (no raise)
     H.heads[g] += 50; H.onPlot.fill(0); H.onPlot[g] = 50;            // 50 Farmhands on the plot, none jobless
@@ -557,7 +557,7 @@ test('plot moves (owner Q5): leave for a job paying >= 1.10 x plot income, quit 
 // ------------------------------------------------------------------ 7. unemployment (owner Q1)
 
 test('unemployment: plot workers are at work; jobless = workers - wage jobs - plot; share in [0, 1]', () => {
-  const s0 = sim(), { world } = s0, ctx = ctxOf(s0), H = world.households, a0 = S('t5_a0'), g = gi(a0, 'farmhands');
+  const s0 = sim(), { world } = s0, ctx = ctxOf(s0), H = world.households, a0 = S('t5_a0'), g = gi(a0, 'farmers');
   freezeAll(world);
   H.heads[g] += 100; H.onPlot.fill(0);
   world.labour.plotWage[a0] = 1;                                     // no quits to the plot this week

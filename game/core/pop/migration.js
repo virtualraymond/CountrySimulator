@@ -110,10 +110,10 @@ export function homeProspects(world, tables, I, s, p) {
   return Math.max(prospects(world, tables, I, s, p, plotHome(world, tables, s, p)), floor);
 }
 
-/** mobility(world, tables, I, s, p) -> m_p (cottagers: yeoman share at 0.5; Tied to the land: co / fa 0 unless consent). */
+/** mobility(world, tables, I, s, p) -> m_p (cottagers: yeoman share at 0.5; Tied to the land: co / fm 0 unless consent). */
 export function mobility(world, tables, I, s, p) {
   const M = meta(tables), c = M.prof[p], n = world.states.nation[s];
-  if ((p === M.co || p === M.fa) && world.nations.movement[n] === 0 && !world.nations.consent[n]) return 0;
+  if ((p === M.co || p === M.fm) && world.nations.movement[n] === 0 && !world.nations.consent[n]) return 0;
   if (p === M.co) { const y = I.yeomanShare[s]; return (1 - y) * c.m + y * (c.mYeoman ?? c.m); }
   return c.m;
 }

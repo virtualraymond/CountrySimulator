@@ -27,9 +27,9 @@
   --tc-production: #e09a55; --tc-society: #6fb6de; --tc-statecraft: #b994e0;
   /* interests (defaults; app.js sets --ig-<id> from the interest_groups table colours) */
   --ig-industrialists: #d8b45a; --ig-landowners: #8fae5a; --ig-workers: #c8735a; --ig-workers-t: #dc8a6e;
-  /* professions (11, table order; PROV) */
+  /* professions (12, table order; PROV) */
   --pf-0: #c9a27a; --pf-1: #a8d27a; --pf-2: #8fae5a; --pf-3: #8fb0cc; --pf-4: #6fb6de; --pf-5: #c8735a;
-  --pf-6: #d8b45a; --pf-7: #b994e0; --pf-8: #e08fa6; --pf-9: #b3ab9a; --pf-10: #e2c27c;
+  --pf-6: #d8b45a; --pf-7: #b994e0; --pf-8: #e08fa6; --pf-9: #b3ab9a; --pf-10: #e2c27c; --pf-11: #d9d2b0;
   /* credit phases (AIUI s.3) */
   --ph-recovery: var(--info); --ph-expansion: var(--pos); --ph-overheating: var(--warn); --ph-panic: var(--neg); --ph-depression: var(--neg);
   /* scales */

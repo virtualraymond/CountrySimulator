@@ -158,17 +158,18 @@ test('FIXED B5 ret_nt (full map units, 17 Dec 2026): a type the nation HAS is va
     setAll(1000); const r1 = cand(ctx(), n, c.state, c.type).perUnit;
     close(r1.exp, r0.exp);                                    // the ring does not enter the return
     close(r1.ret, r0.ret);
-    // today's prices do: raise the price of what the type makes, in its own state
+    // today's prices do: raise the price of each good, in its own state (an output priced at the forecast floor, a glut, does not
+    // move; its inputs do, 19 Dec 2026)
     const nG = w.dims.nGoods, out = [];
     for (let g = 0; g < nG; g++) {
       const p = w.markets.price[c.state * nG + g];
       w.markets.price[c.state * nG + g] = p * 2; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g];
-      if (cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp + 1e-9) out.push(g);
+      if (Math.abs(cand(ctx(), n, c.state, c.type).perUnit.exp - r0.exp) > 1e-9) out.push(g);
       w.markets.price[c.state * nG + g] = p; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g];
     }
     assert.ok(out.length > 0, `${c.type}: ${lv.get(c.type).toFixed(2)} levels in the nation, yet no price moves its return`);
     for (const g of out) { w.markets.price[c.state * nG + g] *= 2; w.markets.pe[c.state * nG + g] = w.markets.price[c.state * nG + g]; }
-    assert.ok(cand(ctx(), n, c.state, c.type).perUnit.exp > r0.exp);
+    assert.notEqual(cand(ctx(), n, c.state, c.type).perUnit.exp, r0.exp);
   });
 
 // =====================================================================================================================

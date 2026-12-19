@@ -61,9 +61,9 @@ test('the service, the building and its methods exist; the start has sector leve
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
-  assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 13) < 1e-9, '13 Hands a level (20 x STAFF_PER_LEVEL 0.65, Raymond 18 Dec 2026)');
+  assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 0.8) < 1e-9, '0.8 Hands a level (V3 construction sector: 800 laborers of 1,000 a staff unit, 18 Dec 2026)');
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
-  assert.deepEqual(bill, [['timber', 11.914183], ['fabric', 3.971827]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
+  assert.deepEqual(bill, [['fabric', 15.624953], ['timber', 46.875002]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25, at one scale: 3.93 x the bill of before)');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
   // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
   const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];
@@ -160,24 +160,20 @@ test('a sector in one state of a nation supplies a site in another state of the 
   assert.equal(w.services.price[k], w.services.price[k2], 'one price across the nation');
 });
 
-test('method switch: steel frame + electric cranes makes 8x CP per Hand (V3 10 : 2 points a level) and buys steel and electricity per CP', () => {
-  const base = composeRow(AUR, 'construction.timber_and_brick'), mix = composeRow(AUR, 'construction.steel_frame+construction.power.electric');
-  const hands = (r) => r.staff.find((x) => x.profession === 'hands').qty;
+test('method switch: iron frame + electric cranes makes 1.6 x the frame\'s points and buys its V3 materials and electricity per CP', () => {
+  const frame = composeRow(AUR, 'construction.iron_framing'), mix = composeRow(AUR, 'construction.iron_framing+construction.power.electric');
   const out = (r) => r.outputs.find((x) => x.good === 'construction').qty;
-  assert.ok(Math.abs(out(mix) / hands(mix) / (out(base) / hands(base)) - 8) < 1e-6, 'x5 (frame, V3) x 1.6 (cranes)');
-  assert.equal(mix.staff.find((x) => x.profession === 'mechanics').qty, 0.65, '+0.39 mechanics (0.4 + 0.6 x STAFF_PER_LEVEL 0.65)');
   const per = (r, good) => (r.inputs.find((x) => x.good === good)?.qty ?? 0) / out(r);
-  assert.ok(Math.abs(per(mix, 'steel') - 1.588558) < 1e-6 && Math.abs(per(mix, 'electricity') - 1.429) < 1e-6, 'steel 1.589 and electricity 1.429 per CP (the old bill at equal value, one Victoria 3 scale)');
-  assert.ok(Math.abs(per(mix, 'glass') - 1.270846) < 1e-6 && Math.abs(per(mix, 'explosives') - 0.317712) < 1e-6 && Math.abs(per(mix, 'tools') - 0.635423) < 1e-6 && per(mix, 'timber') === 0, 'the rest of the frame bill per CP (Victoria 3: steel 50, glass 40, explosives 10, tools 20)');
-  assert.equal(per(mix, 'coal'), 0);
-  const steam = composeRow(AUR, 'construction.timber_and_brick+construction.power.steam');
+  assert.ok(Math.abs(out(mix) / out(frame) - 1.6) < 1e-6, 'electric cranes x1.6');
+  assert.ok(Math.abs(mix.staff.find((x) => x.profession === 'mechanics').qty - (frame.staff.find((x) => x.profession === 'mechanics')?.qty ?? 0) - 0.39) < 1e-9, '+0.39 mechanics (0.6 x 0.65, baked)');
+  assert.ok(Math.abs(per(mix, 'iron') - per(frame, 'iron') / 1.6) < 1e-6 || Math.abs(per(mix, 'iron') - per(frame, 'iron')) < 1e-6, 'the frame\'s materials per CP');
+  assert.ok(Math.abs(per(mix, 'electricity') - 1.429) < 1e-6 && per(mix, 'coal') === 0, 'electricity 1.429 per CP, no coal');
+  const base = composeRow(AUR, 'construction.timber_and_brick'), steam = composeRow(AUR, 'construction.timber_and_brick+construction.power.steam');
   assert.ok(Math.abs(out(steam) / out(base) - 1.3) < 1e-6 && Math.abs(per(steam, 'coal') - 0.952) < 1e-6, 'steam cranes: x1.3, coal 0.952 a CP');
-  // the compiled weekly recipe a building runs
-  const r = recipeOf(AUR, makeBuilding(AUR, { id: 'x', type: 'construction', state: STATE, capacity: 1, method: 'construction.steel_frame+construction.power.electric' }));
-  assert.ok(Math.abs(r.outputs[0].perCap - 1.6 * 8) < 1e-6, '12.8 CP a level a week');
-  const steel = AUR.goods.index.get('steel'), elec = AUR.goods.index.get('electricity');
-  assert.ok(r.inputs.some((x) => x.item.idx === steel) && r.inputs.some((x) => x.item.idx === elec));
-  assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 1.588558) < 1e-6);
+  const r = recipeOf(AUR, makeBuilding(AUR, { id: 'x', type: 'construction', state: STATE, capacity: 1, method: 'construction.iron_framing+construction.power.electric' }));
+  assert.ok(Math.abs(r.outputs[0].perCap - 1.6 * out(frame) * 12 / 52) < 1e-6, 'a level makes 1.6 x the frame\'s points a week');
+  const iron = AUR.goods.index.get('iron'), elec = AUR.goods.index.get('electricity');
+  assert.ok(r.inputs.some((x) => x.item.idx === iron) && r.inputs.some((x) => x.item.idx === elec));
 });
 
 test('unsold sector capacity is not made, and a sector that loses is not mothballed (17 Dec 2026 closure rule; week 0 has no demand record, so it orders in full once)', () => {

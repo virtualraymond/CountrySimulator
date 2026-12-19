@@ -48,10 +48,10 @@ test('arable land (V3): plot jobs = free arable levels x half a farm level\'s st
   L.plotP0[s] = 0.5 * workers(world, LP, s, LP.co);
   const tablesNoLand = { ...tables, states: { ...tables.states, rows: tables.states.rows.map((r) => ({ ...r, slots: {} })) } };
   const ctx = { world, tables: tablesNoLand, scratch: {}, date: { weekOfMonth: 0 }, reason() {}, alert() {}, week: 0 };
-  const fa0 = workers(world, LP, s, LP.fa);
+  const fa0 = workers(world, LP, s, LP.ha);
   capPlots(ctx);
   assert.ok(plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0) <= L.plotP0[s] * (1 + 1e-6));
-  assert.ok(workers(world, LP, s, LP.fa) > fa0);
+  assert.ok(workers(world, LP, s, LP.ha) > fa0);
 });
 
 test('plot income (s.2; Victoria 3 subsistence, Raymond 18 Dec 2026): start y gives 1 PI, and plotWage = last week\'s sales per plot worker + subsistence income (3/4 under Serfdom)', async () => {

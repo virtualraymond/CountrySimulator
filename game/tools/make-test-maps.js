@@ -63,7 +63,7 @@ const BT = {
   port:       { out: 'shipping', q: 20.0, inp: {}, iron: 10, clab: 10 },
 };
 // staffProf (P4-labour s.11): the profession that staffs each test building type
-const STAFF_PROF = { farm: 'farmhands', plantation: 'farmhands', mill: 'operatives', ironworks: 'hands', wagons: 'hands',
+const STAFF_PROF = { farm: 'farmers', plantation: 'farmers', mill: 'operatives', ironworks: 'hands', wagons: 'hands',
   railway: 'hands', port: 'hands' };
 const buildings = Object.entries(BT).map(([id, b]) => ({
   id, output: b.out, staffProf: STAFF_PROF[id],

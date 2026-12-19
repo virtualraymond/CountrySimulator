@@ -91,7 +91,7 @@ const START_TECHS = Object.freeze({
   bullion_state: T4, granary_crown: T4,                                                        // tier 4
   teeming_empire: T5,                                                                          // tier 5
 });
-const FARM_SIDE = new Set(['cottagers', 'farmhands', 'gentry']);
+const FARM_SIDE = new Set(['cottagers', 'farmers', 'gentry']);
 /**
  * Owner answer W1 (c) of 16 Dec 2026: the unclaimed lands also get a few owner-class people, so `households.ownersDraw`
  * spends their owners' pool as elsewhere. Sized like a poor nation's share: the rural states of Yorsevholm (the lowest
@@ -203,12 +203,13 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
   const profIds = new Set(professions.map((p) => p.id));
   if (pT) {
     const profCols = pT.header.slice(2).map((h) => slug(h));
-    for (const p of profCols) if (!profIds.has(p)) sink.note(src(pT, null), `states people: column "${p}" is not a profession`);
+    for (const p of profCols) if (!profIds.has(p) && p !== 'farmhands') sink.note(src(pT, null), `states people: column "${p}" is not a profession`);
     for (const r of pT.rows) {
       const s = stateByName.get(slug(r.cells[1]));
       if (!s) { sink.skip(pT, r, `states people: "${r.cells[1]}" is not a state`); continue; }
       const people = {};
       profCols.forEach((p, i) => { people[p] = num(r.cells[i + 2]) ?? 0; });
+      if ('farmhands' in people) { people.hands = (people.hands ?? 0) + people.farmhands; delete people.farmhands; }   // 18 Dec 2026: Farm Laborers merged into Laborers
       if (s.nation === UNCLAIMED) {                    // INDEX Q10
         let farm = 0, town = 0;
         for (const [p, k] of Object.entries(people)) { if (FARM_SIDE.has(p)) farm += k; else town += k; people[p] = 0; }
@@ -439,7 +440,7 @@ function convertSeedBuildings(doc, stateByName, sink) {
  */
 function convertSeedMoney(states, nations, professions) {
   const mult = new Map(professions.map((p) => [p.id, typeof p.wageMultiplier === 'number' ? p.wageMultiplier : 0]));
-  const fa = mult.get('farmhands') ?? 1;
+  const fa = mult.get('hands') ?? 1;
   const rateOf = new Map(nations.map((n) => [n.id, n.rate > 0 ? n.rate : 1]));
   const W = new Map();
   const rows = [];

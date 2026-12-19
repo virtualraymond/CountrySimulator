@@ -270,7 +270,7 @@ const kv = (ic, label, html, title = null) => `<div class="gc-kv"${title ? ` tit
  * facts = goodFacts(...) when the caller has the store; nav = { prev, next } good ids; tab = CARD_TABS id, default 'mine').
  */
 /** Profession short codes used in the goods table's need notes (tables/goods.md). */
-const PROF_CODE = Object.freeze({ Co: 'Peasants', Fa: 'Farm Laborers', Sv: 'Servants', Ha: 'Laborers', Op: 'Machinists', Me: 'Engineers',
+const PROF_CODE = Object.freeze({ Co: 'Peasants', Fm: 'Farmers', Fa: 'Laborers', Bu: 'Bureaucrats', Sv: 'Servants', Ha: 'Laborers', Op: 'Machinists', Me: 'Engineers',
   Bk: 'Clerks', Mr: 'Shopkeepers', Pf: 'Academics', Pr: 'Capitalists', Ge: 'Aristocrats' });
 /**
  * needWords(text) -> the goods table's need note in words (night 3: the good card showed "Staple food N1, everyone

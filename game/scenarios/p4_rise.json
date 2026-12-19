@@ -2,7 +2,7 @@
   "about": "P4-labour s.4.2 / s.4.4 rising wage and short staff: t5_a0 heads farmhands 900, operatives 40, hands 126. Hands: D 140 (wagons), L 126, no jobless donors -> fill 0.9, wagons run 0.9; t = w x (1 + 0.5 x 14/126) = 1.055556 w, w' = w + 0.25 x (t - w) = 1.0138889 w = 7.019231. RETIRED by P10 (no national wage rise by openings; each building sets its own wage). Re-expected to P10 on the same set-up: the wagons do not raise (their Hands are above 0.9 x the target level, owner Q3), wage stays 6.923077; the staff stock is fitted to the Hands left after 2% of the start staff (134.615) quit to the t5_a0 plot (owner Q5: 1.10 x 6.923077 = 7.615 < plot 7.754): hired = wagons staff 124.846154, run = staff / 140 = 0.891758.",
   "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1,
   "init": { "fiscal": false, "pop": false },
-  "start": { "heads": { "t5_a0": { "farmhands": 900, "operatives": 40, "hands": 126 } } },
+  "start": { "heads": { "t5_a0": { "operatives": 40, "hands": 1026 } } },
   "print": { "every": [0, 1, 3, 7, 25, 51], "fields": [ "labour.wage[t5_a0][hands]", "labour.hired[t5_a0][hands]", "labour.openProd[t5_a0][hands]", "buildings[t5_a0:wagons].run", "labour.share12[t5_a0]" ] },
   "expect": [
     { "name": "hands wage 6.923077 after week 0 (P10: no raise; was 7.019231)", "expect": "abs(labour.wage[t5_a0][hands]@0 - 6.923077) < 0.000001 at week 0" },

@@ -57,12 +57,12 @@ test('play log: a month end writes meta, one line per nation and state, checks, 
   assert.equal(me.date, '1836-01-4');
   for (const k of ['gdp', 'gdpWk', 'treasury', 'taxWk', 'spendWk', 'conf', 'pop', 'jobless', 'peasants', 'rp', 'techs', 'levels']) assert.equal(typeof me[k], 'number', k);
   assert.ok(me.jobless >= 0 && me.jobless < 1 && me.peasants > 0 && me.peasants < 1);
-  assert.ok(me.wIdx.farmhands > 0.3 && me.wIdx.farmhands < 3, `wage index ${me.wIdx.farmhands}`);
+  assert.ok(me.wIdx.hands > 0.3 && me.wIdx.hands < 3, `wage index ${me.wIdx.hands}`);
   assert.ok(Object.keys(me.prices).length >= 10);
   // method mix: per type, levels split by technique and by step of each group, adding up to the type's levels
   const farm = me.methods.farm;
   assert.ok(farm.levels > 0);
-  for (const g of ['technique', 'labour']) assert.equal(Object.values(farm[g]).reduce((a, b) => a + b, 0), farm.levels, g);
+  for (const g of ['technique', 'harvesting_process']) assert.equal(Object.values(farm[g]).reduce((a, b) => a + b, 0), farm.levels, g);
   let lv = 0; for (const b of w.buildings) if (!b.closed && !b.plot && w.states.nation[b.state] === host.state().me) lv += b.levels ?? 0;
   assert.equal(me.levels, r4(lv));
   const st = lines.states[0];
@@ -119,13 +119,13 @@ test('writeLog: appends JSON lines per file, refuses bad sessions and unknown fi
 test('reader: first labour-saving step, deficits, shakeout peaks and anomalies', () => {
   const mix = (lab1) => ({ farm: { levels: 10, moth: 0, technique: { 'farm.open_fields': 10 }, power: { 0: 10 }, labour: lab1 ? { 0: 10 - lab1, 1: lab1 } : { 0: 10 } } });
   const nations = [
-    { t: 'nation', n: 'a', wk: 3, date: '1836-01-4', balWk: -1, jobless: 0.05, mothShare: 0, treasury: 10, methods: mix(0), wIdx: { farmhands: 1 } },
-    { t: 'nation', n: 'a', wk: 7, date: '1836-02-4', balWk: 2, jobless: 0.10, mothShare: 0.06, treasury: 5, methods: mix(0), wIdx: { farmhands: 1.2 } },
-    { t: 'nation', n: 'a', wk: 11, date: '1836-03-5', balWk: -3, jobless: 'NaN', gdp: 'NaN', mothShare: 0.02, treasury: 8, methods: mix(4), wIdx: { farmhands: 1.7 } },
+    { t: 'nation', n: 'a', wk: 3, date: '1836-01-4', balWk: -1, jobless: 0.05, mothShare: 0, treasury: 10, methods: mix(0), wIdx: { hands: 1 } },
+    { t: 'nation', n: 'a', wk: 7, date: '1836-02-4', balWk: 2, jobless: 0.10, mothShare: 0.06, treasury: 5, methods: mix(0), wIdx: { hands: 1.2 } },
+    { t: 'nation', n: 'a', wk: 11, date: '1836-03-5', balWk: -3, jobless: 'NaN', gdp: 'NaN', mothShare: 0.02, treasury: 8, methods: mix(4), wIdx: { hands: 1.7 } },
   ];
   const ad = adoption(nations);
   assert.equal(ad.length, 1);
-  assert.deepEqual([ad[0].type, ad[0].group, ad[0].step, ad[0].date, ad[0].wIdx.farmhands], ['farm', 'labour', '1', '1836-03-5', 1.7]);
+  assert.deepEqual([ad[0].type, ad[0].group, ad[0].step, ad[0].date, ad[0].wIdx.hands], ['farm', 'labour', '1', '1836-03-5', 1.7]);
   assert.equal(stepShare(nations[2], 'labour'), 0.4);
   const events = [
     { t: 'check', wk: 3, date: '1836-01-4', negStock: 0, nonFinite: 0, negCashBuildings: 0, money: 100 },

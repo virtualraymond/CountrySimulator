@@ -114,7 +114,7 @@ export function read(ctx) {
       const plit = pinOf(world, tables, 'lit', s, p);
       if (plit !== undefined) Pp.lit[g] = plit;
     }
-    I.wfh[s] = M.fa >= 0 ? I.wage[s * P + M.fa] : I.wage[s * P];
+    I.wfh[s] = M.ha >= 0 ? I.wage[s * P + M.ha] : I.wage[s * P];
     const ppi = pinOf(world, tables, 'plotIncome', s);
     I.plotIncome[s] = ppi !== undefined ? ppi : (L && M.co >= 0 ? L.wage[s * P + M.co] * MONTH : I.wfh[s]);
     const pys = pinOf(world, tables, 'yeomanShare', s);

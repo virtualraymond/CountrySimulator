@@ -16,7 +16,7 @@ const start = (type) => tables.methods.rows.find((m) => m.building === type && m
 test('a new farm opens on the open method that pays most this week: the start method with no techs, labour saving when labour is dear', () => {
   const sim = createSim({ tables, seed: 'pm-opening', startYear: 1836 }), w = sim.world;
   const s = w.buildings.find((x) => x.type === 'farm' && !x.plot).state, n = w.states.nation[s];
-  const nProf = tables.professions.rows.length, fh = tables.professions.index.get('farmhands'), wageNow = w.labour.wage[s * nProf + fh];
+  const nProf = tables.professions.rows.length, fh = tables.professions.index.get('hands'), wageNow = w.labour.wage[s * nProf + fh];
   w.nations.tech.fill(0);
   assert.equal(partsOf(tables, openingMethod(w, tables, n, 'farm', s)).technique, start('farm'), 'nothing learned: the start technique');
   w.nations.tech.fill(1);
@@ -25,6 +25,6 @@ test('a new farm opens on the open method that pays most this week: the start me
   w.labour.wage[s * nProf + fh] = wageNow * 6;
   const dear = openingMethod(w, tables, n, 'farm', s);
   w.labour.wage[s * nProf + fh] = wageNow;
-  assert.match(dear, /labour\.[1-3]/, `dear labour: a labour-saving mix (${dear})`);
+  assert.match(dear, /harvesting_process\.(steam|tractors|compression)/, `dear labour: a labour-saving mix (${dear})`);
   assert.ok(techniqueRow(tables, partsOf(tables, dear).technique), 'a real technique');
 });

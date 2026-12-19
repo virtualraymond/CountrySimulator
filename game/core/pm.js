@@ -12,13 +12,17 @@
 // sector has a power group now (site power that raises output); other buildings' fuel sits in the methods that burn it, and
 // their old power step ids are `retired` rows a mix skips (design/production-methods-tech.md, 18 Dec 2026).
 
+// A building takes ANY number of step groups (its rows' `group` key, ordered by `groupOrder`; Victoria 3's own groups, e.g. a coal
+// mine's explosives, steam automation, train automation). Group key 'power' (construction site power) is special; every other
+// group behaves like the old 'secondary' (switched on price). GROUPS is kept only for callers without a type.
 export const GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
-const STEP_GROUPS = ['power', 'labour', 'secondary'];
+const LEGACY_ORDER = ['power', 'labour', 'secondary'];
+const MAX_MIXES = 5000;
 export const SEP = '+';
 
 const cache = new WeakMap();
 
-/** index(tables) -> { steps: Map id -> row, byType: Map type -> { power: row[], labour: row[], secondary: row[] } (by step), alias: Map id -> row, tech: Map type -> technique rows (by order) } */
+/** index(tables) -> { steps: Map id -> row, byType: Map type -> Map group -> row[] (by step; groups ordered by groupOrder), alias: Map id -> row, tech: Map type -> technique rows (by order) } */
 function index(tables) {
   let c = cache.get(tables);
   if (c) return c;
@@ -28,10 +32,18 @@ function index(tables) {
     if (r.group === 'retired') { c.retired.add(r.id); continue; }
     c.steps.set(r.id, r);
     let t = c.byType.get(r.building);
-    if (!t) c.byType.set(r.building, t = { power: [], labour: [], secondary: [] });
-    t[r.group]?.push(r);
+    if (!t) c.byType.set(r.building, t = new Map());
+    if (!t.has(r.group)) t.set(r.group, []);
+    t.get(r.group).push(r);
   }
-  for (const t of c.byType.values()) for (const g of STEP_GROUPS) t[g].sort((a, b) => a.step - b.step);
+  for (const [type, t] of c.byType) {
+    const seen = [...t.keys()], ord = (g) => t.get(g).find((r) => r.groupOrder != null)?.groupOrder;
+    const rank = (g) => (ord(g) ?? (LEGACY_ORDER.includes(g) ? LEGACY_ORDER.indexOf(g) - 100 : 1e6));
+    const sorted = seen.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+    const m = new Map();
+    for (const g of sorted) m.set(g, t.get(g).sort((a, b) => a.step - b.step));
+    c.byType.set(type, m);
+  }
   for (const r of tables.methods?.rows ?? []) {
     if (!c.tech.has(r.building)) c.tech.set(r.building, []);
     c.tech.get(r.building).push(r);
@@ -40,8 +52,29 @@ function index(tables) {
   return c;
 }
 
-/** hasSteps(tables, type) -> the building type has power, labour or secondary steps. */
+/** hasSteps(tables, type) -> the building type has step groups. */
 export const hasSteps = (tables, type) => !!tables.methodsteps && index(tables).byType.has(type);
+
+/** stepGroupsOf(tables, type) -> the type's step group keys in order (groupOrder; power, labour, secondary first when unnumbered). */
+export const stepGroupsOf = (tables, type) => [...(index(tables).byType.get(type)?.keys() ?? [])];
+
+/** allGroups(tables) -> 'technique' and every step group key any building type has (first appearance; power, labour, secondary first). */
+export function allGroups(tables) {
+  const seen = new Set();
+  for (const t of index(tables).byType.values()) for (const g of t.keys()) seen.add(g);
+  const rest = [...seen].filter((g) => !LEGACY_ORDER.includes(g));
+  return ['technique', ...LEGACY_ORDER.filter((g) => seen.has(g)), ...rest];
+}
+
+/** groupsOf(tables, type) -> ['technique', ...stepGroupsOf]. */
+export const groupsOf = (tables, type) => ['technique', ...stepGroupsOf(tables, type)];
+
+/** groupName(tables, type, g) -> the group's display name ('Explosives'; 'technique' -> 'Technique'). */
+export function groupName(tables, type, g) {
+  if (g === 'technique') return 'Technique';
+  const n = index(tables).byType.get(type)?.get(g)?.find((r) => r.groupName)?.groupName;
+  return n ?? (g ? String(g).charAt(0).toUpperCase() + String(g).slice(1).replace(/_/g, ' ') : '');
+}
 
 /** techOf(id) -> the technique id inside a method id (the id before the first '+'; an alias is resolved by partsOf). */
 export const techOf = (id) => (typeof id === 'string' ? id.split(SEP, 1)[0] : id);
@@ -50,7 +83,7 @@ export const techOf = (id) => (typeof id === 'string' ? id.split(SEP, 1)[0] : id
 export const stepRow = (tables, id) => index(tables).steps.get(id);
 
 /** stepsOf(tables, type, group) -> the group's step rows by step number ([] when the type has none). */
-export const stepsOf = (tables, type, group) => index(tables).byType.get(type)?.[group] ?? [];
+export const stepsOf = (tables, type, group) => index(tables).byType.get(type)?.get(group) ?? [];
 
 /** defaultStep(tables, type, group) -> the group's step-0 row (or its lowest step), or undefined. */
 export const defaultStep = (tables, type, group) => stepsOf(tables, type, group)[0];
@@ -59,7 +92,7 @@ export const defaultStep = (tables, type, group) => stepsOf(tables, type, group)
 export const techniqueRow = (tables, id) => tables.methods?.rows[tables.methods.index.get(id)];
 
 /**
- * partsOf(tables, id) -> { type, technique, power, labour, secondary } of ids ({ group: null } where the type has none)
+ * partsOf(tables, id) -> { type, technique, [group]: id } for each of the type's step groups
  * | null (an unknown id). Accepts a technique id, a mix id, or an old method id with an alias (migration: the alias row
  * names the technique and steps today's method maps to; unnamed groups stay on their default).
  */
@@ -70,8 +103,8 @@ export function partsOf(tables, id) {
   const bits = al ? al.parts : id.split(SEP);
   const trow = techniqueRow(tables, bits[0]);
   if (!trow) return null;
-  const type = trow.building, out = { type, technique: trow.id, power: null, labour: null, secondary: null };
-  for (const g of STEP_GROUPS) out[g] = defaultStep(tables, type, g)?.id ?? null;
+  const type = trow.building, out = { type, technique: trow.id };
+  for (const g of stepGroupsOf(tables, type)) out[g] = defaultStep(tables, type, g)?.id ?? null;
   for (let i = 1; i < bits.length; i++) {
     if (c.retired.has(bits[i])) continue;              // a step of a removed group (an old save's power step): dropped
     const r = c.steps.get(bits[i]);
@@ -89,7 +122,7 @@ export function fuelSwitch(tables, from, to) {
   const p = partsOf(tables, from), q = partsOf(tables, to);
   if (!p || !q || p.type !== q.type) return false;
   let any = false;
-  for (const g of GROUPS) {
+  for (const g of groupsOf(tables, p.type)) {
     if (p[g] === q[g]) continue;
     if (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel) any = true;
     else return false;
@@ -99,16 +132,16 @@ export function fuelSwitch(tables, from, to) {
 
 /**
  * priceSwitch(tables, from, to) -> true when owners may move from mix `from` to mix `to` on price: every group that differs is
- * the secondary group (luxury furniture on or off, as Victoria 3's AI switches production methods by profit; Raymond 18 Dec
- * 2026) or a fuel choice (fuelSwitch). Ladders (technique, labour) move only at a tech unlock.
+ * a step group other than power (luxury furniture, a harvesting or fencing step: Victoria 3's AI switches production methods
+ * by profit; Raymond 18 Dec 2026) or a fuel choice (fuelSwitch). The technique ladder and site power move only at a tech unlock.
  */
 export function priceSwitch(tables, from, to) {
   const p = partsOf(tables, from), q = partsOf(tables, to);
   if (!p || !q || p.type !== q.type) return false;
   let any = false;
-  for (const g of GROUPS) {
+  for (const g of groupsOf(tables, p.type)) {
     if (p[g] === q[g]) continue;
-    if (g === 'secondary') any = true;
+    if (g !== 'technique' && g !== 'power') any = true;
     else if (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel) any = true;
     else return false;
   }
@@ -118,7 +151,7 @@ export function priceSwitch(tables, from, to) {
 /** idOf(tables, parts) -> the method id of a mix: the technique id when every other group is on its default step. */
 export function idOf(tables, p) {
   let id = p.technique;
-  for (const g of STEP_GROUPS) {
+  for (const g of stepGroupsOf(tables, p.type)) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     if (r && r.step > 0) id += SEP + r.id;
   }
@@ -134,7 +167,7 @@ export function defaultsOn(tables, id) {
   const p = partsOf(tables, id);
   if (!p) return id;
   let moved = false;
-  for (const g of STEP_GROUPS) {
+  for (const g of stepGroupsOf(tables, p.type)) {
     const on = stepsOf(tables, p.type, g).find((r) => r.on);
     if (!on || p[g] !== defaultStep(tables, p.type, g)?.id) continue;
     const q = { ...p, [g]: on.id };
@@ -159,7 +192,7 @@ const stepNo = (tables, p, g) => (g === 'technique' ? techniqueRow(tables, p.tec
 export function gateFailures(tables, p) {
   const out = [];
   const rows = [techniqueRow(tables, p.technique)];
-  for (const g of STEP_GROUPS) if (p[g]) rows.push(stepRow(tables, p[g]));
+  for (const g of stepGroupsOf(tables, p.type)) if (p[g]) rows.push(stepRow(tables, p[g]));
   for (const r of rows) {
     for (const gt of r?.gates ?? []) {
       const have = stepNo(tables, p, gt.group);
@@ -183,18 +216,27 @@ export function gateText(tables, f) {
   return `needs ${label} here`;
 }
 
-/** legalMixes(tables, type) -> every gate-legal parts record of the type (technique x power x labour x secondary). */
+/**
+ * legalMixes(tables, type) -> every gate-legal parts record of the type (technique x each step group's options), at most
+ * MAX_MIXES records; legalMixCount(tables, type) is the uncapped product size (to see whether the list was cut).
+ */
 export function legalMixes(tables, type) {
-  const c = index(tables), techs = c.tech.get(type) ?? [], st = c.byType.get(type);
+  const c = index(tables), techs = c.tech.get(type) ?? [], gs = stepGroupsOf(tables, type);
   const out = [];
-  const opts = (g) => (st?.[g]?.length ? st[g].map((r) => r.id) : [null]);
-  for (const t of techs) {
-    for (const pw of opts('power')) for (const lb of opts('labour')) for (const sc of opts('secondary')) {
-      const p = { type, technique: t.id, power: pw, labour: lb, secondary: sc };
-      if (!gateFailures(tables, p).length) out.push(p);
-    }
-  }
+  const opts = gs.map((g) => c.byType.get(type).get(g).map((r) => r.id));
+  const walk = (i, p) => {
+    if (out.length >= MAX_MIXES) return;
+    if (i === gs.length) { if (!gateFailures(tables, p).length) out.push(p); return; }
+    for (const id of opts[i]) walk(i + 1, { ...p, [gs[i]]: id });
+  };
+  for (const t of techs) walk(0, { type, technique: t.id });
   return out;
+}
+export function legalMixCount(tables, type) {
+  const c = index(tables);
+  let n = (c.tech.get(type) ?? []).length;
+  for (const g of stepGroupsOf(tables, type)) n *= c.byType.get(type).get(g).length;
+  return n;
 }
 
 const addTo = (list, d, sign = 1) => {
@@ -215,14 +257,15 @@ export function composeRow(tables, id) {
   // outMult (a step row): the step makes that many times the output per level; the technique's own inputs scale with it (its
   // materials are per unit made), the staff does not. Steps multiply. delta.perOutput: inputs per unit of the first output.
   let mult = 1;
-  for (const g of STEP_GROUPS) { const r = p[g] ? stepRow(tables, p[g]) : null; if (r?.outMult > 0) mult *= r.outMult; }
+  const sg = stepGroupsOf(tables, p.type);
+  for (const g of sg) { const r = p[g] ? stepRow(tables, p[g]) : null; if (r?.outMult > 0) mult *= r.outMult; }
   if (mult !== 1) for (const x of inputs.concat(outputs)) x.qty *= mult;
-  for (const g of STEP_GROUPS) {
+  for (const g of sg) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     if (!r?.delta) continue;
     addTo(inputs, r.delta.inputs); addTo(outputs, r.delta.outputs); addTo(staff, r.delta.staff);
   }
-  for (const g of STEP_GROUPS) {
+  for (const g of sg) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     const per = r?.delta?.perOutput;
     if (per?.length && outputs[0]) addTo(inputs, per.map((x) => ({ ...x, qty: x.qty * outputs[0].qty })));
@@ -239,7 +282,7 @@ export function composeRow(tables, id) {
  */
 export function reachParts(tables, parts, group, usable) {
   let p = parts; const added = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     const bad = gateFailures(tables, p);
     if (!bad.length) break;
     for (const f of bad) {
@@ -279,7 +322,7 @@ export function needsRiver(tables, id) {
   const p = partsOf(tables, id);
   if (!p) return false;
   if (techniqueRow(tables, p.technique)?.river) return true;
-  return STEP_GROUPS.some((g) => (p[g] ? stepRow(tables, p[g])?.river === true : false));
+  return stepGroupsOf(tables, p.type).some((g) => (p[g] ? stepRow(tables, p[g])?.river === true : false));
 }
 export const hasRiver = (tables, s) => !!tables.states?.rows?.[s]?.river;
 

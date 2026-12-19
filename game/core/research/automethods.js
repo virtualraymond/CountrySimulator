@@ -11,7 +11,7 @@
 // owners move a building up a ladder: once, to the new step that earns most at that week's prices, and only if it beats the
 // method in use (ownersAfterLearning). On price alone they make only fuel choices (investment.js switchCandidates).
 
-import { GROUPS, partsOf, idOf, canonical, stepsOf, techniqueRow, reachParts, hasRiver, gateFailures } from '../pm.js';
+import { groupsOf, stepGroupsOf, partsOf, idOf, canonical, stepsOf, techniqueRow, reachParts, hasRiver, gateFailures } from '../pm.js';
 import { mixLock, methodOpen, stepOpen, lawForbidding } from './gates.js';
 import * as firms from '../finance/firms.js';
 import * as investment from '../finance/investment.js';
@@ -24,7 +24,7 @@ export function upgradeOne(ctx, n, b, learned) {
   const { world, tables } = ctx, bd = world.buildings[b];
   let p = partsOf(tables, bd.method);
   if (!p) return null;
-  for (const g of GROUPS) {
+  for (const g of groupsOf(tables, p.type)) {
     const opts = g === 'technique' ? techniquesOf(tables, p.type) : stepsOf(tables, p.type, g);
     if (!opts.length) continue;
     const curRow = g === 'technique' ? techniqueRow(tables, p.technique) : opts.find((r) => r.id === p[g]);
@@ -53,7 +53,7 @@ export function unlockOptions(ctx, n, b, learned) {
   const p = partsOf(tables, bd.method);
   if (!p) return [];
   const out = new Set();
-  for (const g of GROUPS) {
+  for (const g of groupsOf(tables, p.type)) {
     const opts = g === 'technique' ? techniquesOf(tables, p.type) : stepsOf(tables, p.type, g);
     if (!opts.length) continue;
     const curRow = g === 'technique' ? techniqueRow(tables, p.technique) : opts.find((r) => r.id === p[g]);
@@ -108,7 +108,7 @@ export function lawMethods(ctx, n) {
     if (!p) return;
     // 1. forbidden steps in use -> the group's default step
     let forced = false;
-    for (const g of ['power', 'labour', 'secondary']) {
+    for (const g of stepGroupsOf(tables, p.type)) {
       const r = p[g] ? stepsOf(tables, p.type, g).find((x) => x.id === p[g]) : null;
       if (!r || !lawForbidding(world, tables, n, r)) continue;
       const def = stepsOf(tables, p.type, g).find((x) => x.step === 0);

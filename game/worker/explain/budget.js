@@ -112,7 +112,7 @@ function taxrate(env, args, id) {
   } else if (k === TAX.INCOME) {
     ['lower', 'middle', 'upper'].forEach((b, j) => lines.push(info(`band_${b}`, `Income band ${b}`, 'tax', F.band[n * 3 + j], { unit: 'pct' })));
   } else if (k === TAX.HEAD) {
-    lines.push(info('rate', `A head a year (against a ${FISCAL.HEAD_FARMHAND_YEAR} Farm Laborer year)`, 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
+    lines.push(info('rate', `A head a year (against a ${FISCAL.HEAD_FARMHAND_YEAR} Laborer year)`, 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
   } else {
     lines.push(info('rate', 'Rate on month profit', 'tax', F.rate[n * N_TAX + k], { unit: 'pct' }));
   }
@@ -135,7 +135,7 @@ function spend(env, args, id) {
   lines.push(info('need', 'Need this week', 'scroll', F.need[n * N_LINE + l], { unit: 'money' }),
     info('total', 'Spent on it since the start', 'coin', F.spendTotal[n * N_LINE + l], { unit: 'money' }));
   if (l === LINE.REPAY) lines.push(info('pace', 'Repayment pace (share of debt a month)', 'timer', F.pace[n], { unit: 'pct' }));
-  const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Farm Laborer wage × the unemployed.'
+  const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Laborer wage × the unemployed.'
     : l === LINE.INTEREST ? 'Coupons due on bonds: fixed (skipping them is default).'
       : l === LINE.MIGRATION ? 'The treasury\'s share of each arrival\'s fare under Assisted passage: paid as people arrive, ahead of the sliders.'
       : l === LINE.BANK_RESCUE ? 'Cash put into a failing bank when you choose the bailout: paid at once, ahead of the sliders.'

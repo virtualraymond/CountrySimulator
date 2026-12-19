@@ -198,16 +198,16 @@ test('parish relief and workhouses: the need equals the old k x Wf x u x L (a st
 test('relief insurance: Servants and Cottagers are not insured; the need counts only the insured jobless', async () => {
   const { sim, world, LP, s, n } = await aurelith();
   const nP = LP.nP, L_ = world.labour, H = world.households;
-  for (const p of [LP.fa, LP.ha, LP.op].filter((x) => x >= 0)) assert.ok(reliefCovered(world, 3, p) === !!LP.WP[p]);
+  for (const p of [LP.ha, LP.ha, LP.op].filter((x) => x >= 0)) assert.ok(reliefCovered(world, 3, p) === !!LP.WP[p]);
   assert.equal(reliefCovered(world, 3, LP.sv), false); assert.equal(reliefCovered(world, 3, LP.co), false);
   assert.equal(reliefCovered(world, 1, LP.sv), !!LP.WP[LP.sv]);
-  assert.equal(reliefCovered(world, 0, LP.fa), false);
+  assert.equal(reliefCovered(world, 0, LP.ha), false);
   // make Servants and Farmhands jobless in s
-  H.employed[s * nP + LP.sv] = 0; H.employed[s * nP + LP.fa] = 0;
-  if (H.onPlot) { H.onPlot[s * nP + LP.sv] = 0; H.onPlot[s * nP + LP.fa] = 0; }
-  L_.supply[s * nP + LP.sv] = 50; L_.supply[s * nP + LP.fa] = 50;
+  H.employed[s * nP + LP.sv] = 0; H.employed[s * nP + LP.ha] = 0;
+  if (H.onPlot) { H.onPlot[s * nP + LP.sv] = 0; H.onPlot[s * nP + LP.ha] = 0; }
+  L_.supply[s * nP + LP.sv] = 50; L_.supply[s * nP + LP.ha] = 50;
   world.nations.poorRelief[n] = 3; world.fiscal.wf[s] = Wf(world, TA, s);
-  const jFa = people.joblessGroup(world, s, LP.fa), jSv = people.joblessGroup(world, s, LP.sv);
+  const jFa = people.joblessGroup(world, s, LP.ha), jSv = people.joblessGroup(world, s, LP.sv);
   assert.ok(jFa >= 50 - 1e-9 && jSv >= 50 - 1e-9);
   let jCov = 0;
   for (let p = 0; p < nP; p++) if (reliefCovered(world, 3, p)) jCov += people.joblessGroup(world, s, p);
@@ -216,10 +216,10 @@ test('relief insurance: Servants and Cottagers are not insured; the need counts 
   assert.ok(reliefBase(world, TA, s, 1) >= reliefBase(world, TA, s, 3) + Wf(world, TA, s) * jSv - 1e-9);
   // payRelief: the insured groups get it, Servants get nothing
   world.nations.treasury[n] = 1e9; world.fiscal.level[n * N_LINE + LINE.RELIEF] = 1;
-  const cash = (p) => H.cash[s * nP + p], c0 = [cash(LP.sv), cash(LP.fa)], t0 = world.nations.treasury[n], r0 = spent(world, n, LINE.RELIEF);
+  const cash = (p) => H.cash[s * nP + p], c0 = [cash(LP.sv), cash(LP.ha)], t0 = world.nations.treasury[n], r0 = spent(world, n, LINE.RELIEF);
   payRelief(ctxOf(sim));
   assert.equal(cash(LP.sv), c0[0], 'servants are not insured');
-  assert.ok(cash(LP.fa) > c0[1], 'farm laborers are');
+  assert.ok(cash(LP.ha) > c0[1], 'laborers are');
   assert.ok(t0 - world.nations.treasury[n] > 0);
   near(spent(world, n, LINE.RELIEF) - r0, t0 - world.nations.treasury[n], 1e-6);
 });
@@ -228,14 +228,14 @@ test('the wage floor is the reservation wage: 0 for an uninsured profession, k x
   const { world, LP, s, n } = await aurelith();
   const wf = world.fiscal.wf[s] = Wf(world, TA, s);
   world.nations.poorRelief[n] = 1;
-  near(reliefPerWorker(world, s, LP.sv), 0.4 * wf); near(reliefPerWorker(world, s, LP.fa), 0.4 * wf);
+  near(reliefPerWorker(world, s, LP.sv), 0.4 * wf); near(reliefPerWorker(world, s, LP.ha), 0.4 * wf);
   near(HOOKS.reliefPerWorker(world, s, LP.sv), 0.4 * wf);
   world.nations.poorRelief[n] = 3;
   assert.equal(reliefPerWorker(world, s, LP.sv), 0);
   assert.equal(reliefPerWorker(world, s, LP.co), 0);
-  near(reliefPerWorker(world, s, LP.fa), 0.6 * wf);
+  near(reliefPerWorker(world, s, LP.ha), 0.6 * wf);
   world.nations.poorRelief[n] = 0;
-  assert.equal(reliefPerWorker(world, s, LP.fa), 0);
+  assert.equal(reliefPerWorker(world, s, LP.ha), 0);
 });
 
 test('law preview prices each relief step with its own coverage', async () => {

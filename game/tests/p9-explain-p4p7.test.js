@@ -39,7 +39,7 @@ test('P4-P7 explain: every screen id answers, ledgers sum exactly, values = the 
   const { h, out, snap } = await hostAt('test5', 14);
   const t = h.sim.tables, A = snap.arrays, nP = t.professions.rows.length;
   const S = t.states.rows.map((r) => r.id), N = t.nations.rows.map((r) => r.id), P = t.professions.rows.map((r) => r.id);
-  const s = 3, n = 1, p = P.indexOf('farmhands');
+  const s = 3, n = 1, p = P.indexOf('hands');
   const ids = [
     `wage:${S[s]}:${P[p]}`, `wage:${S[s]}:${p}`, `realwage:${S[s]}:${P[p]}`, `needs:${S[s]}:${p}`, `jobless:${S[s]}`, `jobless:${N[n]}`,
     `literacy:${S[s]}`, `literacy:${S[s]}:${p}`, `fed:${S[s]}`, `disease:${S[s]}`, `rent:${S[s]}`, `deaths:${S[s]}`, `migration:${S[s]}`, `moves:${S[s]}`,

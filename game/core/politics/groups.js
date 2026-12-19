@@ -74,14 +74,14 @@ export function computeLean(ctx, pin, n) {
       for (let g = 0; g < NG; g++) { const v = igRows[g]?.leanings?.[pid]; lean[g] = typeof v === 'number' ? v : 0; sum += lean[g]; }
       if (!(sum > 0)) lean.fill(100 / NG);
       if (pid === 'cottagers') { lean[SQ] -= 10 * y; lean[GR] += 10 * y; }
-      if (pid === 'farmhands' && tenure === 0) { lean[SQ] += 15; lean[GR] -= 15; }
+      if (pid === 'farmers' && tenure === 0) { lean[SQ] += 15; lean[GR] -= 15; }
       if (pid !== 'gentry' && P.rwN >= 4) {               // drift on the 3-year real-wage change
         const r0 = P.rwYear[(n * nP + p) * 4], r3 = P.rwYear[(n * nP + p) * 4 + 3];
         const D = r3 > 0 ? r0 / r3 - 1 : 0;
         const shift = Math.min(20, 100 * Math.abs(D));
         if (shift > 0) {
-          const to = D < 0 ? (pid === 'cottagers' || pid === 'farmhands' ? GR : LG) : (pid === 'merchants' ? EX : REF);
-          if (D > 0 || pid === 'cottagers' || pid === 'farmhands' || TOWN_PROFS.includes(pid)) {
+          const to = D < 0 ? (pid === 'cottagers' || pid === 'farmers' ? GR : LG) : (pid === 'merchants' ? EX : REF);
+          if (D > 0 || pid === 'cottagers' || pid === 'farmers' || TOWN_PROFS.includes(pid)) {
             const others = 100 - lean[to], moved = Math.min(shift, others);
             if (others > 0) for (let g = 0; g < NG; g++) if (g !== to) lean[g] -= moved * lean[g] / others;
             lean[to] += moved;

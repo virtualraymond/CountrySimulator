@@ -265,7 +265,7 @@ function statOf(env, stat) {
     let hs = 0;
     for (let p = 0; p < nP; p++) {
       const x = pin.heads[s * nP + p]; hs += x;
-      if (p === PI.cottagers || p === PI.farmhands) pe += x;
+      if (p === PI.cottagers || p === PI.farmers) pe += x;
     }
     h += hs; ci += hs * (pin.city[s] ?? 0);
   }

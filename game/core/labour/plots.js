@@ -70,7 +70,7 @@ export function initPlots(world, tables) {
     const o = s * nP;
     let hWP = 0;
     for (let p = 0; p < nP; p++) if (LP.WP[p]) hWP += H.heads[o + p];
-    const hCo = LP.co >= 0 ? H.heads[o + LP.co] : 0, hFa = LP.fa >= 0 ? H.heads[o + LP.fa] : 0;
+    const hCo = LP.co >= 0 ? H.heads[o + LP.co] : 0, hFa = LP.fm >= 0 ? H.heads[o + LP.fm] : 0;   // farm people: Peasants + Farmers (Laborers work in towns too)
     let rural = LP.co >= 0 && hCo + hFa > 0 && hCo + hFa >= P10.RURAL_SHARE * (hCo + hWP);
     let wWP = 0;
     for (let p = 0; p < nP; p++) if (LP.WP[p]) wWP += workers(world, LP, s, p);
@@ -304,7 +304,7 @@ export function capPlots(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, H = world.households, L = world.labour;
   let moved = 0;
-  if (LP.co < 0 || LP.fa < 0 || LP.test) return 0;
+  if (LP.co < 0 || LP.ha < 0 || LP.test) return 0;
   for (let s = 0; s < world.dims.nStates; s++) {
     const cap = landOf(world, tables, s);
     let over = plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0) - cap;
@@ -313,7 +313,7 @@ export function capPlots(ctx) {
       const g = s * nP + p, x = Math.min(over, H.onPlot[g]);
       if (x > 0) { H.onPlot[g] -= x; over -= x; }
     }
-    if (over > 1e-9) moved += moveFamilies(ctx, s, LP.co, LP.fa, Math.min(over, freePeasants(world, tables, s)));
+    if (over > 1e-9) moved += moveFamilies(ctx, s, LP.co, LP.ha, Math.min(over, freePeasants(world, tables, s)));
   }
   return moved;
 }

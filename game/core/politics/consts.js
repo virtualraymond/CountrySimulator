@@ -32,24 +32,24 @@ export const NCLS = 4;
 export const PARTS = Object.freeze(['law', 'custom', 'tax', 'budget', 'works', 'cond', 'phase', 'memory', 'orbit', 'turmoil']);
 
 /** Profession ids used by name (professions table rows). */
-export const PROF = Object.freeze({ cottagers: 'cottagers', farmhands: 'farmhands', servants: 'servants', hands: 'hands',
-  operatives: 'operatives', mechanics: 'mechanics', bookkeepers: 'bookkeepers', merchants: 'merchants',
+export const PROF = Object.freeze({ cottagers: 'cottagers', servants: 'servants', hands: 'hands', farmers: 'farmers',
+  operatives: 'operatives', mechanics: 'mechanics', bookkeepers: 'bookkeepers', bureaucrats: 'bureaucrats', merchants: 'merchants',
   professionals: 'professionals', proprietors: 'proprietors', gentry: 'gentry' });
-export const TOWN_PROFS = Object.freeze(['servants', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'professionals']);
-export const RURAL_PROFS = Object.freeze(['cottagers', 'farmhands']);
+export const TOWN_PROFS = Object.freeze(['servants', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'bureaucrats', 'merchants', 'professionals']);
+export const RURAL_PROFS = Object.freeze(['cottagers', 'farmers']);
 
 /** Franchise weight F_p by Franchise step (Crown / Property / Broad), professions.md s.6 (s.5.2). */
 export const FRANCHISE = Object.freeze({
-  cottagers: [0.1, 0.5, 1.0], farmhands: [0.05, 0.15, 1.0], servants: [0, 0, 0.7], hands: [0.05, 0.2, 1.0],
-  operatives: [0.05, 0.3, 1.0], mechanics: [0.1, 0.7, 1.0], bookkeepers: [0.2, 0.9, 1.0], merchants: [0.4, 1.0, 1.0],
+  cottagers: [0.1, 0.5, 1.0], servants: [0, 0, 0.7], hands: [0.05, 0.2, 1.0], farmers: [0.1, 0.5, 1.0],
+  operatives: [0.05, 0.3, 1.0], mechanics: [0.1, 0.7, 1.0], bookkeepers: [0.2, 0.9, 1.0], bureaucrats: [0.2, 0.9, 1.0], merchants: [0.4, 1.0, 1.0],
   professionals: [0.5, 1.0, 1.0], proprietors: [0.8, 1.0, 1.0], gentry: [1.0, 1.0, 1.0],
 });
 /** Organisation base (professions.md s.6, 1836 column), by profession id. */
-export const ORG_BASE = Object.freeze({ cottagers: 0.6, farmhands: 0.5, servants: 0.5, hands: 0.6, operatives: 0.8,
-  mechanics: 1.0, bookkeepers: 0.9, merchants: 1.0, professionals: 1.1, proprietors: 1.2, gentry: 1.3 });
+export const ORG_BASE = Object.freeze({ cottagers: 0.6, servants: 0.5, hands: 0.6, farmers: 0.6, operatives: 0.8,
+  mechanics: 1.0, bookkeepers: 0.9, bureaucrats: 1.0, merchants: 1.0, professionals: 1.1, proprietors: 1.2, gentry: 1.3 });
 
 export const CLOUT = Object.freeze({
-  SPARE_FLOOR: 0.6,      // spare income above 0.6 x Farmhand wage
+  SPARE_FLOOR: 0.6,      // spare income above 0.6 x Laborer wage
   SPARE_WEIGHT: 2.0,     // weight = (heads x F + 2 x spare) x org
   ORG_MIN: 0.25, ORG_MAX: 1.5,
   LIT_ORG: 0.4, CITY_ORG: 0.2,

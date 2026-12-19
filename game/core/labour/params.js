@@ -1,7 +1,7 @@
 // P4-labour constants and the per-profession table (specs/P4-labour.md s.1, Reconcile R1, R2; INDEX Q1).
 // Units: heads in thousands (R1); staff, openings and workers in staff units (su); money per su per week.
 // Test model = tables without a `methods` table (maps/testmodel): PART 1, wages from the states row wageWeek, RU_GOOD 1,
-// no lodging, no shop trade, CREW 1.
+// no lodging, CREW 1.
 
 export const WF = 12 / 52;                  // month -> week
 export const KEEP = 0.35;                   // production staff kept when run < 0.35 (labour s.4)
@@ -117,8 +117,8 @@ export const P10 = Object.freeze({
 /** Strata per profession (expected living standard, owner Q6); reference: labourers / machinists lower, clerks /
  * shopkeepers / engineers middle, owners upper. Our mechanics (fitters, smiths) sit with the reference machinists. */
 const STRATA = {
-  cottagers: 'lower', farmhands: 'lower', servants: 'lower', hands: 'lower', operatives: 'lower', mechanics: 'lower',
-  bookkeepers: 'middle', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
+  cottagers: 'lower', servants: 'lower', hands: 'lower', operatives: 'lower', mechanics: 'lower',
+  farmers: 'middle', bookkeepers: 'middle', bureaucrats: 'middle', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
 };
 
 /**
@@ -161,14 +161,16 @@ export const BOARD_LODGING = 0.5;
  */
 const PROF_ROWS = {
   cottagers:     { part: 0.45, ladder: null, rate: 0,    bline: 'C1',   seeks: false, town: false, pw: 0.45 / 0.56 },
-  farmhands:     { part: 0.45, ladder: 1.15, rate: 0.01, bline: 'C0',   seeks: true,  town: false, pw: 0.45 / 0.56 },
   servants:      { part: 0.70, ladder: 1.125, rate: 0.03, bline: 'zero', seeks: true,  town: false, pw: 0.70 / 0.93 },
   hands:         { part: 0.45, ladder: 1.3,  rate: 0.02, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  operatives:    { part: 0.45, ladder: 1.6,  rate: 0.04, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  mechanics:     { part: 0.45, ladder: 2.2,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  bookkeepers:   { part: 0.45, ladder: 1.8,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  merchants:     { part: 0.45, ladder: 2.0,  rate: 0.15, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
-  professionals: { part: 0.45, ladder: 3.0,  rate: 0.10, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  // every wage ladder = V3 wage_weight x our Laborers' 1.3: machinists, clerks 1.5; farmers 2; engineers, shopkeepers 3; bureaucrats, academics 4 (Raymond 19 Dec 2026)
+  farmers:       { part: 0.45, ladder: 2.6,  rate: 0.04, bline: 'C0',   seeks: true,  town: false, pw: 0.45 / 0.56 },
+  operatives:    { part: 0.45, ladder: 1.95,  rate: 0.04, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  mechanics:     { part: 0.45, ladder: 3.9,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  bookkeepers:   { part: 0.45, ladder: 1.95,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  bureaucrats:   { part: 0.45, ladder: 5.2,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  merchants:     { part: 0.45, ladder: 3.9,  rate: 0.15, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  professionals: { part: 0.45, ladder: 5.2,  rate: 0.10, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
   proprietors:   { part: 0,    ladder: null, rate: 0,    bline: 'none', seeks: false, town: true,  pw: 0 },
   gentry:        { part: 0,    ladder: null, rate: 0,    bline: 'none', seeks: false, town: false, pw: 0 },
 };
@@ -178,17 +180,18 @@ export const CO_TIER_AT = Object.freeze([0.9, 1.3]);
 
 /** Substitute donors per opening profession, in order (s.4.2 step 2). */
 const DONORS = {
-  farmhands: ['hands', 'operatives', 'mechanics'],
   hands: ['operatives', 'mechanics'],
-  operatives: ['hands', 'farmhands', 'servants', 'mechanics'],
+  farmers: ['cottagers', 'hands'],
+  operatives: ['hands', 'servants', 'mechanics'],
   bookkeepers: ['merchants', 'professionals'],
+  bureaucrats: ['bookkeepers', 'merchants', 'professionals'],
   merchants: ['professionals'],
 };
 
 /** Need multipliers M[p][need] (professions s.4); servants' staple / lodging / heat x (1 - e_sv) are applied at run time. */
 const NEED_MULT = {
   cottagers: { lodging: 0, heat_and_light: 0.5 },
-  farmhands: { lodging: 0 },
+  farmers: { lodging: 0 },
   servants: { clothing: 0.5 },
   professionals: { services: 1.5 },
   proprietors: { modern_goods: 2 },
@@ -202,8 +205,6 @@ const DS_ROWS = {
 export const DS_YEOMEN = Object.freeze([0.05, 0.05]);
 
 export const LEVEL_KEYS = Object.freeze(['subsistence', 'basic', 'comfortable', 'prosperous']);
-/** Need ids whose goods carry shop trade (s.5.2): staple 0.05; made consumer goods 0.2; heat, lodging, services 0. */
-const SHOP_MADE_NEEDS = new Set(['clothing', 'household_goods', 'small_comforts', 'fine_goods', 'modern_goods']);
 
 const cache = new WeakMap();
 
@@ -237,21 +238,18 @@ export function labourParams(tables) {
     TOWN[p] = r.town ? 1 : 0;
     OWNER[p] = id === 'proprietors' || id === 'gentry' ? 1 : 0;
   });
-  const co = idx('cottagers'), fa = idx('farmhands'), sv = idx('servants'), ha = idx('hands');
+  const co = idx('cottagers'), fm = idx('farmers'), bu = idx('bureaucrats'), sv = idx('servants'), ha = idx('hands');
   const op = idx('operatives'), pr = idx('proprietors'), ge = idx('gentry');
   const donors = ids.map((id) => (DONORS[id] ?? []).map(idx).filter((q) => q >= 0));
-  const svcIds = (tables.services?.rows ?? []).map((r) => r.id);
   LP = {
     test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, donors, strata,
-    co, fa, sv, ha, op, pr, ge,
+    co, fm, bu, sv, ha, op, pr, ge,
     svCap: idx(SERVANT_CAP_PROF),                    // servants' wage cap profession (PROVISIONAL)
-    generic: fa >= 0 ? fa : 0,                       // staff prof -1 (test model generic worker): Farmhands
+    generic: ha >= 0 ? ha : 0,                       // staff prof -1 (test model generic worker): Laborers
     HPS: 1,
     RU_GOOD: test ? 1 : 0.24,
     RU_LODGING: 1,
     CREW: test ? 1 : 13,                 // a construction sector level's Hands (20 x the 0.65 staff per level, Raymond 18 Dec 2026)
-    SHOP_MADE: test || !svcIds.includes('shoptrade') ? 0 : 0.2,
-    SHOP_STAPLE: test || !svcIds.includes('shoptrade') ? 0 : 0.05,
     ANCHOR_WEEK: 2.4 * WF,
   };
   LP.needs = compileNeeds(tables, LP);
@@ -261,7 +259,7 @@ export function labourParams(tables) {
 
 /**
  * compileNeeds(tables, LP) -> { list, nSlots, staple, lodging, fine, Bq, mult, gate, DS }:
- * list[n] = { id, items: [{ kind: 'good'|'service', idx, weight, slot, shop }], first slot } in table order (the
+ * list[n] = { id, items: [{ kind: 'good'|'service', idx, weight, slot }], first slot } in table order (the
  * Services need is skipped in part A, s.12 issue 8); Bq[n*4+k] basket per head per month (null = 0); mult / gate per
  * profession x need (Gt at k <= 1, Cottagers' household gate by tier is applied at run time); DS[p*4+k].
  */
@@ -279,9 +277,8 @@ function compileNeeds(tables, LP) {
       const g = isSvc ? svcIdx.get(it.good) : tables.goods.index.get(it.good);
       if (g === undefined) continue;
       if (isSvc && it.good === 'service') continue;    // Domestic service: hired directly (s.8)
-      const shop = r.id === 'staple_food' ? LP.SHOP_STAPLE : SHOP_MADE_NEEDS.has(r.id) ? LP.SHOP_MADE : 0;
       items.push({ kind: isSvc ? 'service' : 'good', idx: g, weight: typeof it.weight === 'number' ? it.weight : 1,
-        max: typeof it.max === 'number' ? it.max : 1, min: typeof it.min === 'number' ? it.min : 0, slot: slot++, shop, id: it.good });
+        max: typeof it.max === 'number' ? it.max : 1, min: typeof it.min === 'number' ? it.min : 0, slot: slot++, id: it.good });
     }
     if (!items.length) continue;
     list.push({ id: r.id, items, lodging: r.id === 'lodging' });
@@ -302,10 +299,10 @@ function compileNeeds(tables, LP) {
       if (n.lodging && !LP.TOWN[p] && pid !== 'servants') mult[p * nN + i] = 0;   // town = no: no Lodging
       if (n.id === 'household_goods') {
         gate[p * nN + i] = p >= ord('operatives') && ord('operatives') >= 0 ? 1
-          : ['farmhands', 'servants', 'hands'].includes(pid) ? 0.5 : pid === 'cottagers' ? 0 : 1;
+          : ['farmers', 'servants', 'hands'].includes(pid) ? 0.5 : pid === 'cottagers' ? 0 : 1;
       } else if (n.id === 'small_comforts') {
         gate[p * nN + i] = p >= ord('hands') && ord('hands') >= 0 ? 1
-          : ['cottagers', 'farmhands', 'servants'].includes(pid) ? 0.5 : 1;
+          : ['cottagers', 'servants'].includes(pid) ? 0.5 : 1;
       }
     });
     const ds = DS_ROWS[pid];
@@ -371,7 +368,7 @@ export function plotYieldDep(tables, LP, s, dues, cot = DEP.CASH_PI) {
 /** plotYieldOf(tables, LP, s) -> plot output per Cottager su per week at fertility 1 (s.6.1; start w0, base price). */
 export function plotYieldOf(tables, LP, s) {
   const g = stapleGood(tables, LP);
-  if (g < 0 || LP.fa < 0) return 0;
+  if (g < 0 || LP.ha < 0) return 0;
   const base = (tables.goods.rows[g].basePrice ?? 1) / par0OfState(tables, s); // local base (P8 s.8.4)
-  return PLOT_SHARE * startWage(tables, LP, s, LP.fa) / base;
+  return PLOT_SHARE * startWage(tables, LP, s, LP.ha) / base;
 }

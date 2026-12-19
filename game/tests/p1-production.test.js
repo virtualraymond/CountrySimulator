@@ -68,12 +68,12 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   const { byId } = P.compileRecipes(tables);
   const f = byId.get('farm.open_fields');
   close(f.outputs[0].perCap, tables.methods.rows.find((m) => m.id === 'farm.open_fields').outputs[0].qty * W);
-  assert.deepEqual(f.staff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 5.85], ['bookkeepers', 0.325]]);
+  assert.deepEqual(f.staff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['hands', 4], ['farmers', 1]]);
   assert.equal(f.upkeepStaff, undefined); assert.equal(f.upkeepGoods, undefined); assert.equal(f.decayWeek, undefined);   // Victoria 3: no upkeep, no wear
   assert.deepEqual(f.runGoods, []);
   assert.equal(f.yieldApplies, true);
   const rot = byId.get('farm.crop_rotation');
-  assert.equal(rot.inputs.length, 2, 'fertilizer and tools: Victoria 3 soil-enriching farming (tools2, fertilizer5)'); close(rot.inputs.reduce((a, x) => a + x.costShare, 0), 1);
+  assert.equal(rot.inputs.length, 1, 'fertilizer: Victoria 3 soil-enriching farming (fertilizer5; the tools are the harvesting group\'s)'); close(rot.inputs.reduce((a, x) => a + x.costShare, 0), 1);
   const wy = byId.get('wagonyard.horse_wagons');
   assert.equal(wy.outputs[0].item.kind, 'service');
   let sh = 0; for (const x of wy.inputs) sh += x.costShare; close(sh, 1);
@@ -144,7 +144,7 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
   assert.ok(fb.emp[0] > 0);
   L.forEach((x, l) => { wl += fb.emp[l] * fb.wage * x.lad; });
   close(fb.acct.wages, wl);
-  close(w('farmhands'), 0.8 * 1.15 * 2.4 * W);     // DEPEASANTING s.2: the start wage is 1.15 PI, 1 PI = 0.8 x the old anchor
+  close(w('hands'), 0.8 * 1.3 * 2.4 * W);     // DEPEASANTING s.2: the start wage is LADDER PI (Laborers 1.3; Farm laborers merged into them 18 Dec 2026), 1 PI = 0.8 x the old anchor
 });
 
 test('postSells: output goes onto the shelf and the WHOLE shelf is offered with its normal output (no offer-back share)', async () => {
@@ -373,13 +373,14 @@ test('households stand-in: budgets, model3 basket, owners at the capital only, b
   assert.equal(H.wageWeek(world, tables, 0, -1), tables.states.rows[0].wageWeek);
 });
 
-test('households stand-in, full tables: needs basket within budget shares; lodging and shop trade', async () => {
+test('households stand-in, full tables: needs basket within budget shares; lodging; no shop trade', async () => {
   const { tables, world, ctx, G } = await full();
   poolCash(world);
   const B = H.basketOf(tables);
   assert.equal(B.test, false);
   assert.deepEqual(['grain', 'fabric', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
-  const kL = tables.services.index.get('lodging'), kS = tables.services.index.get('shoptrade');
+  const kL = tables.services.index.get('lodging');
+  assert.equal(tables.services.index.get('shoptrade'), undefined);
   assert.ok(B.services[kL]);
   H.setBudgets(ctx);
   const budget = world.households.budget[0];
@@ -395,9 +396,6 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
     }
   }
   assert.ok(spent > 0 && spent <= budget + 1e-9, `${spent} <= ${budget}`);
-  book.reset(0, kS, true); H.postServiceBuys(ctx, book, 0, kS);
-  assert.equal(book.nBuy, 1);
-  assert.ok(book.bQty[0] > 0);
   book.reset(0, kL, true); H.postServiceBuys(ctx, book, 0, kL);
   assert.equal(book.nBuy, 1);
   assert.ok(book.bQty[0] * world.services.price[kL] <= world.households.budget[0] + 1e-9);
@@ -448,7 +446,7 @@ test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, kee
 
 test('night 3: a two-output method (stock: meat + fabric) makes both goods; the second posting reads the cached input factor as a number', async () => {
   const { tables, world, ctx, G } = await full();
-  world.buildings.push(makeBuilding(tables, { id: 'r', type: 'stock', state: 0, capacity: 1, method: 'stock.fenced_pasture' }));
+  world.buildings.push(makeBuilding(tables, { id: 'r', type: 'stock', state: 0, capacity: 1, method: 'stock.fenced_pasture+stock.sheep_ranch.sheep_ranch' }));   // meat from the base group, fabric from the sheep group (V3's two outputs)
   const bd = world.buildings.at(-1);
   P.initStocks(world, tables);                       // the start stocks: 4 weeks of every goods input
   bd.run = 1;

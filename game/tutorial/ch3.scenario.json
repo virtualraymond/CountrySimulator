@@ -9,8 +9,10 @@
   "start": {
     "buildings": [
       {
-        "op": "level",
+        "op": "add",
         "id": "jorosum:steelworks",
+        "type": "steelworks",
+        "state": "jorosum",
         "capacity": 5
       }
     ],

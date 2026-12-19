@@ -24,7 +24,7 @@ import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT, INPUT_WEEK
 import { coverOf, etaOf, shelfPrice } from '../core/market/clearing.js';
 import { neverStored } from '../core/market/stocks.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
-import { GROUPS, replacePart, idOf, partsOf, stepsOf, techId, gateFailures, hasRiver, reachParts, ownGateText } from '../core/pm.js';
+import { groupsOf, groupName, replacePart, idOf, partsOf, stepsOf, techId, gateFailures, hasRiver, reachParts, ownGateText } from '../core/pm.js';
 import { wageWeek, linesOf, joblessOf } from '../core/labour/market.js';
 import { labourParams, KEEP, DEP } from '../core/labour/params.js';
 import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/state.js';
@@ -211,7 +211,6 @@ function methodCards(env, b) {
   const staffBy = (r) => { const o = {}; for (const x of r.staff) { const id = x.prof >= 0 ? P.rows[x.prof].id : 'workers'; o[id] = (o[id] ?? 0) + x.perCap * cap; } return o; };
   const cur = recipeOf(t, bd), curStaff = staffBy(cur);
   const curParts = partsOf(t, bd.method);
-  const LABEL = { technique: 'Technique', power: 'Power', labour: 'Labour saving', secondary: 'Secondary' };
   const optionsOf = (g) => (g === 'technique' ? rows.map(([r]) => r) : stepsOf(t, bd.type, g));
   const cardOf = (row, group) => {
     let parts = replacePart(t, bd.method, row.id);
@@ -225,7 +224,7 @@ function methodCards(env, b) {
       else if (r.blocked?.group === group) lock = { ...lock, text: ownGateText(t, r.blocked) };   // lowering a group a part in use needs
     }
     // a card behind a gate shows the figures of the mix that reaches it (the step it names added): what choosing it really costs
-    for (let i = 0; parts && i < 3; i++) {
+    for (let i = 0; parts && i < 6; i++) {
       const bad = gateFailures(t, parts);
       if (!bad.length) break;
       for (const f of bad) { const up = stepsOf(t, bd.type, f.group).find((r) => r.step >= f.min); if (up) parts = { ...parts, [f.group]: up.id }; }
@@ -249,10 +248,10 @@ function methodCards(env, b) {
       revenue, inputCost: inCost, wages, profit: revenue - inCost - wages };
   };
   const groups = [];
-  for (const g of GROUPS) {
+  for (const g of groupsOf(t, bd.type)) {
     const opts = optionsOf(g);
     if (!opts.length || (g !== 'technique' && opts.length < 2)) continue;
-    groups.push({ group: g, label: LABEL[g], cards: opts.map((o) => cardOf(o, g)) });
+    groups.push({ group: g, label: groupName(t, bd.type, g), cards: opts.map((o) => cardOf(o, g)) });
   }
   const cards = groups[0].cards;
   const row = t.buildings?.rows[t.buildings.index.get(bd.type)];

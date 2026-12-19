@@ -11,26 +11,26 @@ const { tables } = await loadTables();
 test('farm: one plate per group, the active option; no dot without the technology', () => {
   const known = () => false;
   const pms = pmsOf(tables, 'farm', 'farm.crop_rotation', known);
-  assert.deepEqual(pms.map((p) => p.group), ['technique', 'labour', 'secondary'], 'no power plate (the group is gone, 18 Dec 2026); the secondary plate is the Victoria 3 potato distillery');
-  assert.ok(pms.find((p) => p.group === 'labour').none, 'labour on its none step');
+  assert.deepEqual(pms.map((p) => p.group), ['technique', 'secondary', 'harvesting_process'], 'Victoria 3 rye farm groups in V3 order (19 Dec 2026)');
+  assert.ok(pms.find((p) => p.group === 'harvesting_process').none, 'harvesting on its none step');
   assert.ok(pms.every((p) => p.fresh.length === 0), 'nothing opened yet');
 });
 
-test('farm: learning the horse reaper puts a dot on the labour plate only', () => {
-  const known = (t) => t === 'P-37';
+test('farm: learning steam threshing puts a dot on the harvesting plate only', () => {
+  const known = (t) => t === 'P-39';
   const pms = pmsOf(tables, 'farm', 'farm.crop_rotation', known);
-  const lab = pms.find((p) => p.group === 'labour');
-  assert.deepEqual(lab.fresh.map((f) => f.id), ['farm.labour.1']);
-  assert.ok(pms.filter((p) => p.group !== 'labour').every((p) => p.fresh.length === 0));
-  assert.match(pmPlate(lab), /pm-dot/); assert.match(pmPlate(lab), /New from technology: Horse machinery/);
+  const lab = pms.find((p) => p.group === 'harvesting_process');
+  assert.deepEqual(lab.fresh.map((f) => f.id), ['farm.harvesting_process.steam_powered_thresher_machines']);
+  assert.ok(pms.filter((p) => p.group !== 'harvesting_process').every((p) => p.fresh.length === 0));
+  assert.match(pmPlate(lab), /pm-dot/); assert.match(pmPlate(lab), /New from technology: Steam/);
   // already running it: no dot
-  const on = pmsOf(tables, 'farm', 'farm.crop_rotation+farm.labour.1', known).find((p) => p.group === 'labour');
+  const on = pmsOf(tables, 'farm', 'farm.crop_rotation+farm.harvesting_process.steam_powered_thresher_machines', known).find((p) => p.group === 'harvesting_process');
   assert.equal(on.fresh.length, 0); assert.doesNotMatch(pmPlate(on), /pm-dot/);
 });
 
 test('state row keeps Victoria 3 order: state, productivity, levels, owner, menu; then plates, staff, cash', () => {
   const h = stateRow({ id: 'b1', type: 'farm', stateName: 'Elelard', levels: 3, staff: 0.5, cash: 0.4, heads: 10500, productivity: 12, owner: { private: 1 },
-    pms: pmsOf(tables, 'farm', 'farm.crop_rotation', (t) => t === 'P-37') });
+    pms: pmsOf(tables, 'farm', 'farm.crop_rotation', (t) => t === 'P-39') });
   const at = (re) => h.search(re);
   const order = [/sr-state/, /sr-prod/, /sr-lv/, /sr-own/, /sr-menu/, /class="pms"/, /sr-staff/, /sr-cash/].map(at);
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), `order ${order}`);

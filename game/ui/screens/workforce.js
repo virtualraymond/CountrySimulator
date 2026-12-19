@@ -25,7 +25,7 @@ export const id = 'workforce';
 
 /** Profession glyphs (professions ids), drawn in the profession colour --pf-<row index>. */
 export const PF_GLYPH = Object.freeze({
-  cottagers: '🏡', farmhands: '🌾', servants: '🧹', hands: '⚒', operatives: '🧵', mechanics: '🔧', bookkeepers: '📒',
+  cottagers: '🏡', farmers: '🌾', servants: '🧹', hands: '⚒', operatives: '🧵', mechanics: '🔧', bookkeepers: '📒', bureaucrats: '🏛',
   merchants: '💼', professionals: '🎓', proprietors: '🏭', gentry: '🎩',
 });
 export const pfIcon = (pid, name, p) => iconTier(`pf-${pid}`) === 'art' ? icon(`pf-${pid}`, { size: 22, label: name }) : `<span class="ic ic-glyph" role="img" aria-label="${esc(name)}" style="color:var(--pf-${p})">${PF_GLYPH[pid] ?? '👷'}</span>`;
@@ -149,8 +149,8 @@ function profNote(r, model) {
   if (r.education) parts.push(`Needs: ${r.education}`);
   if (r.id === 'cottagers') parts.push("Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.");
   if (r.id === 'servants') {
-    const fh = model.rows.find((q) => q.id === 'farmhands');
-    parts.push(`Servants work for Aristocrats, Capitalists and well-off pops.${Number.isFinite(r.wage) ? ` Wage ${money(r.wage)} a week` : ''}${Number.isFinite(fh?.wage) ? ` against Farm Laborers ${money(fh.wage)}` : ''}.`);
+    const fh = model.rows.find((q) => q.id === 'hands');
+    parts.push(`Servants work for Aristocrats, Capitalists and well-off pops.${Number.isFinite(r.wage) ? ` Wage ${money(r.wage)} a week` : ''}${Number.isFinite(fh?.wage) ? ` against Laborers ${money(fh.wage)}` : ''}.`);
   }
   return parts.join('. ').replace(/\.\./g, '.');
 }

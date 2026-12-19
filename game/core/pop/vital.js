@@ -7,7 +7,7 @@ import { starvation, stateStarvation, famineOfShares } from './starve.js';
 import { fedWeek, pinOf } from './inputs.js';
 import { weekWatch } from './distress.js';
 import { solOf } from '../people.js';
-import { partsOf, stepRow } from '../pm.js';
+import { partsOf, stepGroupsOf, stepRow } from '../pm.js';
 import { recipeOf } from '../production.js';
 
 export { starvation };
@@ -77,7 +77,7 @@ export function workMortality(world, tables, M) {
     const parts = partsOf(tables, bd.method);
     if (!parts) continue;
     let m = 0;
-    for (const g of ['power', 'labour', 'secondary']) m += (parts[g] ? stepRow(tables, parts[g])?.mortality : 0) || 0;
+    for (const g of stepGroupsOf(tables, parts.type)) m += (parts[g] ? stepRow(tables, parts[g])?.mortality : 0) || 0;
     if (!(m > 0)) continue;
     const staff = recipeOf(tables, bd).staff;
     for (let l = 0; l < staff.length; l++) {

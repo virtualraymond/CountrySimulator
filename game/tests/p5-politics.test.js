@@ -67,7 +67,7 @@ test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it an
   assert.equal(P.campaign[A], null); assert.equal(P.lockUntil[A * NLG + L.TARIFF], world.week + 104);
 });
 
-test('clout worked example (s.5.2): Property franchise 25.989 / 36.913 / 13.655 / 1.593 %; Broad: Leagues 18.320, Squires 35.675', () => {
+test('clout worked example (s.5.2): Property franchise 24.210 / 37.255 / 14.222 / 1.823 %; Broad: Leagues 19.818, Squires 35.617', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   const ctx = ctxOf(sim);
   enact(ctx, A, L.FRANCHISE, 1, 'set'); enact(ctx, A, L.COMBINATION, 1, 'set'); enact(ctx, A, L.PRESS, 1, 'set');
@@ -80,7 +80,7 @@ test('clout worked example (s.5.2): Property franchise 25.989 / 36.913 / 13.655 
     P.fix.jobless[s] = 0;
   }
   const s0 = tables.states.index.get('t5_a0');
-  for (const [id, h, y] of [['farmhands', 600, 1], ['hands', 300, 1.15], ['gentry', 10, 20], ['proprietors', 10, 30]]) {
+  for (const [id, h, y] of [['hands', 900, 1.05], ['gentry', 10, 20], ['proprietors', 10, 30]]) {
     P.fix.heads[s0 * nP + pid(id)] = h; P.fix.income[s0 * nP + pid(id)] = y;
   }
   const run = () => { const pin = gather(ctx); P.lit0.set(pin.lit); P.city0.set(pin.city); return pin; };
@@ -88,13 +88,13 @@ test('clout worked example (s.5.2): Property franchise 25.989 / 36.913 / 13.655 
   for (let n = 0; n < world.dims.nNations; n++) computeLean(ctx, pin, n);
   computeClout(ctx, pin);
   const c = (g) => P.clout[A * NG + G.indexOf(g)];
-  near(c('millmasters'), 0.25989, 1e-4); near(c('squires'), 0.36913, 1e-4); near(c('leagues'), 0.13655, 1e-4); near(c('reform_clubs'), 0.01593, 1e-4);
+  near(c('millmasters'), 0.24210, 1e-4); near(c('squires'), 0.37255, 1e-4); near(c('leagues'), 0.14222, 1e-4); near(c('reform_clubs'), 0.01823, 1e-4);
   let t = 0; for (let g = 0; g < NG; g++) t += P.clout[A * NG + g];
   near(t, 1, 1e-12);
   enact(ctx, A, L.FRANCHISE, 2, 'set');
   pin = run();
   computeClout(ctx, pin);
-  near(c('leagues'), 0.18320, 1e-4); near(c('squires'), 0.35675, 1e-4);
+  near(c('leagues'), 0.19818, 1e-4); near(c('squires'), 0.35617, 1e-4);
 });
 
 test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Press bureau x0.6', () => {
@@ -121,7 +121,7 @@ test('unrest step (radicals and loyalists): fired workers turn a tenth radical x
   near(P.rad[gb], 0.1 * 0.1 * F.reliefJobless[B] * F.unrestMult[B], 1e-12);
   near(F.unrestMult[B] / F.unrestMult[A], 0.6, 1e-12);
   assert.equal(P.fired[ga], 0);
-  assert.ok(P.unrest[a0] > 0 && P.unrest[a0] === 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0)));
+  assert.ok(P.unrest[a0] > 0 && Math.abs(P.unrest[a0] - 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0))) < 1e-9);
 });
 
 test('agreement factor (s.10.2): pact x0.4 on Mercantilism at Low Tariffs (12.5%) = 0.05; union 0; no agreement 1', () => {

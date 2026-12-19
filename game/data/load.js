@@ -53,6 +53,40 @@ export async function loadSource(base) {
   return { names: [...manifest.tables], raw, hash: hashValue(raw) };
 }
 
+
+/**
+ * foldFarmhands(name, rows) -> rows: the 18 Dec 2026 profession change (Farm Laborers merged into Laborers) read from an
+ * older table: startHouseholds rows "state:farmhands" fold into "state:hands" (heads and money add up, the per-head values
+ * are heads-weighted), and a "people" map (states rows) adds its farmhands into hands. Anything else passes unchanged.
+ */
+function foldFarmhands(name, rows) {
+  if (name === 'startHouseholds') {
+    if (!rows.some((r) => typeof r.id === 'string' && r.id.endsWith(':farmhands'))) return rows;
+    const SUM = ['heads', 'cash', 'incE'], AVG = ['wage', 'spendRef', 'wlNorm', 'onPlot', 'lit', 'wl'];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const out = [];
+    for (const r of rows) {
+      if (!r.id.endsWith(':farmhands')) {
+        const f = byId.get(r.id.replace(/:hands$/, ':farmhands'));
+        if (!r.id.endsWith(':hands') || !f) { out.push(r); continue; }
+        const a = r.heads ?? 0, b = f.heads ?? 0, t = a + b, m = { ...r };
+        for (const k of SUM) if (k in r || k in f) m[k] = (r[k] ?? 0) + (f[k] ?? 0);
+        for (const k of AVG) if (k in r || k in f) m[k] = t > 0 ? ((r[k] ?? 0) * a + (f[k] ?? 0) * b) / t : (r[k] ?? f[k]);
+        if (r.wl !== undefined || f.wl !== undefined) m.wl = Math.round(m.wl);
+        if (r.ages && f.ages && t > 0) m.ages = Object.fromEntries(Object.keys(r.ages).map((k) => [k, (r.ages[k] * a + (f.ages[k] ?? 0) * b) / t]));
+        out.push(m);
+      } else if (!byId.has(r.id.replace(/:farmhands$/, ':hands'))) out.push({ ...r, id: r.id.replace(/:farmhands$/, ':hands') });
+    }
+    return out;
+  }
+  if (!rows.some((r) => r.people && 'farmhands' in r.people)) return rows;
+  return rows.map((r) => {
+    if (!r.people || !('farmhands' in r.people)) return r;
+    const { farmhands, ...rest } = r.people;
+    return { ...r, people: { ...rest, hands: (rest.hands ?? 0) + farmhands } };
+  });
+}
+
 /**
  * loadTables(sources, { check }) -> { tables, hash, sources: [{ url, names, hash }] }
  *   sources : array of folder URLs/paths, e.g. [tablesUrl, mapUrl]. Table names must not repeat.
@@ -69,6 +103,7 @@ export async function loadTables(sources = [DEFAULT_TABLES_URL], { check } = {})
     for (const name of s.names) {
       if (tables[name]) throw new Error(`load: table "${name}" appears in more than one source`);
       const json = s.raw[name];
+      json.rows = foldFarmhands(name, json.rows);
       const index = new Map();
       json.rows.forEach((row, i) => {
         if (typeof row.id !== 'string' || !row.id) throw new Error(`load: ${name} row ${i} has no string id`);

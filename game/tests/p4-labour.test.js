@@ -59,7 +59,7 @@ test('targetWage (s.4.4; the servants wage since P10): gap over the smaller side
 
 test('matching (P10 s.5.7): stocks own first, then donors; what cannot be filled scales the line; run = E / full; wages E x bw by donors', () => {
   const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a1 = S('t5_a1');
-  H.heads[gi(a1, 'farmhands')] = 200; H.heads[gi(a1, 'operatives')] = 210; H.heads[gi(a1, 'hands')] = 215;
+  H.heads[gi(a1, 'farmers')] = 200; H.heads[gi(a1, 'operatives')] = 210; H.heads[gi(a1, 'hands')] = 215;
   const ctx = ctxOf(s0);
   P.beginWeek(ctx); P.plan(ctx);
   LM.openings(ctx); LM.hire(ctx);
@@ -83,7 +83,7 @@ test('matching (P10 s.5.7): stocks own first, then donors; what cannot be filled
   const farm = world.buildings.findIndex((b) => b.id === 't5_a1:farm');
   world.buildings[farm].run = 0.1;
   LM.openings(ctx); LM.hire(ctx);
-  near(L.openProd[gi(a1, 'farmhands')], 200 * KEEP);
+  near(L.openProd[gi(a1, 'farmers')], 200 * KEEP);
 });
 
 test('decide (P10 s.5.3, owner Q3 bands): cut at rho >= 1.2, lay off at rho <= 0.66, neither between; ride out; raise for poor workers', () => {
@@ -154,7 +154,7 @@ test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spe
 test('plots (s.6; Victoria 3 subsistence buildings with our stockpiles, Raymond 18 Dec 2026): made onto the shelf and sold; sales and subsistence income paid to the families; no dues', () => {
   const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2');
   H.heads[gi(a2, 'cottagers')] = 100;
-  H.cash[gi(a2, 'cottagers')] = 1000; H.cash[gi(a2, 'farmhands')] -= 1000;
+  H.cash[gi(a2, 'cottagers')] = 1000; H.cash[gi(a2, 'farmers')] -= 1000;
   world.nations.landReform[0] = 2;                    // commercialized agriculture: no dues
   const plot = world.buildings.findIndex((b) => b.id === 't5_a2:plots');
   const m0 = moneyTotal(world);
@@ -182,7 +182,7 @@ test('people façade: hhPayIn / hhPayOut split by basis, capped by cash, money c
   near(paid, 1000);
   let inc = 0; for (let p = 0; p < nP; p++) inc += H.incomeAcc[a0 * nP + p];
   near(inc, 1000);
-  near(H.incomeAcc[gi(a0, 'farmhands')], 1000 * H.heads[gi(a0, 'farmhands')] / H.pop[a0]);
+  near(H.incomeAcc[gi(a0, 'farmers')], 1000 * H.heads[gi(a0, 'farmers')] / H.pop[a0]);
   people.hhPayIn(world, HOLDER.TREASURY, 0, a0, 50, { prof: 'hands' });
   near(H.incomeAcc[gi(a0, 'hands')], 1000 * H.heads[gi(a0, 'hands')] / H.pop[a0] + 50);
   const out = people.hhPayOut(world, a0, HOLDER.TREASURY, 0, 1e9, 'cash');
