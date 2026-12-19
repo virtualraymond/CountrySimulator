@@ -6,7 +6,7 @@
 //   siteModel(store, tables, me, { state?, any? }) -> [site]   every building of the nation (or of one state; any: every nation's), buildingRow() descriptors plus:
 //       i (index), sector, statusId, heads (staff), revenue, inputs, wages, buildCost, ratios (ratiosOf), ownerKind
 //   typeModel(sites, tables) -> [type]                  typeRow() descriptors plus: sector, items (its sites), buildCost
-//   totalsOf(sites, store, me) -> { levels, building, staff, profit, unfunded }   the stat tiles of the Buildings panel
+//   totalsOf(sites, store, me) -> { levels, queued, staff, profit, unfunded }   the stat tiles of the Buildings panel
 //   processOf(store, tables, i) -> { inputs, outputs, wages, profit, throughput }   per good, at last week's accounts: qty is
 //       what was used and made (recipe x run x input factor, outputs at bMade); value is the money booked, so the lines add up
 //   STATUS (id -> label), statusOf(...), sectorOfType(tables, type)
@@ -20,6 +20,10 @@ import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, replacePart, reac
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
+import { levelsAt } from '../kit/levels.js';
+import { typeName, goodName, stateName } from '../kit/pricetip.js';
+import { knownOf } from '../kit/known.js';
+import { rowOpen } from '../../core/research/gates.js';
 
 export const STATUS = Object.freeze({
   running: 'running', 'short-inputs': 'short of inputs', 'short-staff': 'short of staff', losing: 'losing money', mothballed: 'mothballed',
@@ -47,7 +51,7 @@ export function groupOf(tables, type) {
 export { SECTORS };
 
 const typeRow = (tables, type) => tables?.buildings?.rows?.find((r) => r.id === type) ?? null;
-export const typeName = (tables, type) => typeRow(tables, type)?.name ?? (type === 'plots' ? 'Subsistence Farming' : type);
+export { typeName };   // the one helper lives in kit/pricetip.js; bnew, bpage and the Registry import it from here
 export const buildCostOf = (tables, type) => typeRow(tables, type)?.build?.cost ?? null;
 
 /** methodRows(tables, type) -> the type's methods in order. */
@@ -70,13 +74,7 @@ const PM_FALLBACK = Object.freeze({ technique: 'gear-run', power: 'gear-run', la
 // water power a river. Without this, Muscle and Secondary "None" both drew the plain gear and read as the same method.
 const STEP_ICON = Object.freeze({ muscle: 'unrest', hand: 'unrest', horse: 'wagon', water: 'river' });
 
-/** knownOf(store, me) -> (techId) => nation me knows it, or null without research data. */
-export function knownOf(store, me) {
-  const tech = store?.snap?.arrays?.tech, ids = store?.static?.ids?.techs ?? [];
-  if (!tech || !ids.length) return null;
-  const at = new Map(ids.map((x, i) => [x, i]));
-  return (t) => { const i = at.get(t); return i != null && tech[me * ids.length + i] === 1; };
-}
+export { knownOf };   // kit/known.js is the one reader of 'does the nation know this tech'
 
 /** stepIconId(row, group) -> a step's painted icon, else the good it adds or its equipment, else the group's icon. */
 export function stepIconId(r, group) {
@@ -86,8 +84,6 @@ export function stepIconId(r, group) {
   return PM_FALLBACK[group];
 }
 
-/** rowOpen(row, known) -> a methods or methodsteps row is open to the nation (core/research/gates.js methodOpen / stepOpen). */
-const rowOpen = (r, known) => !!r && !r.openTech && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
 
 /** pmOptions(tables, type, group, known, state) -> every option of one method group for the dropdown:
  *  [{ id, name, icon, open, lockText }] (lockText: the technology it needs, or that the state has no river). */
@@ -161,7 +157,7 @@ export function processOf(store, tables, i) {
   if (!m || !nG) return null;
   const cap = A.bCap?.[i] ?? 0, run = ok(A.bRun?.[i]) ? A.bRun[i] : 1, s = b.state;
   const price = (g) => { const gi = gids.indexOf(g); return gi >= 0 ? (A.price?.[s * nG + gi] ?? 0) : 0; };
-  const nameOf = (g) => tables?.goods?.rows?.find((r) => r.id === g)?.name ?? g;
+  const nameOf = (g) => goodName(tables, g);
   // qty = the goods that went through the process this week: staffed run x input factor x the recipe (production.useInputs),
   // outputs scaled to the building's own made (yield, ramp, reserves, unrest); value = the money booked this week (sales off
   // the shelf, purchases into stock), split by the lines' worth at the state price, so the lines add up to the balance.
@@ -198,7 +194,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     if (b.plot || b.type === 'plots' || b.into != null) return;   // an absorbed record is no card (one building per type per state)
     if (!any && st.stateNation?.[b.state] !== me) return;
     if (state != null && b.state !== state) return;
-    const levels = A.bLevels?.[i] || A.bBuilt?.[i] || 0;
+    const levels = levelsAt(A, b, i);
     const emp = A.bEmp?.[i], need = A.bNeed?.[i];
     const heads = ok(emp) ? emp * 1000 : null;
     const staff = ok(emp) && ok(need) && need > 0 ? clamp01(emp / need) : null;
@@ -213,9 +209,9 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     const ratios = ratiosOf({ profitWeek: profit, revenueWeek: rev, inputsWeek: inp, staff: heads, ...avgs });
     out.push({
       buildable: st.stateNation?.[b.state] === me, i, id: b.id, sub: b.sub ? 1 : 0, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
-      stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
+      stateName: stateName(tables, sids[b.state]),
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
-      levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
+      levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, queued: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
       pms: withSwitch(pmsOf(tables, b.type, b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
@@ -257,7 +253,7 @@ export function typeModel(sites, tables) {
     const profit = sum('profitWeek'), heads = t.items.some((x) => ok(x.heads)) ? sum('heads') : null;
     const buildCost = t.items.every((x) => ok(x.buildCost)) ? sum('buildCost') : null;
     out.push({
-      ...t, levels: sum('levels'), building: sum('building'), sites: t.items.length, methods: [...mc.values()], pms: [...pc.values()].sort((a, b) => PM_GROUPS.indexOf(a.group) - PM_GROUPS.indexOf(b.group) || b.count - a.count),
+      ...t, levels: sum('levels'), queued: sum('queued'), sites: t.items.length, methods: [...mc.values()], pms: [...pc.values()].sort((a, b) => PM_GROUPS.indexOf(a.group) - PM_GROUPS.indexOf(b.group) || b.count - a.count),
       prodLo: prods.length ? Math.min(...prods) : null, prodHi: prods.length ? Math.max(...prods) : null, profitWeek: profit,
       ratios: ratiosOf({ profitWeek: profit, revenueWeek: sum('revenue'), inputsWeek: sum('inputs'), staff: heads, ...(t.items[0]?.avgs ?? {}) }),
       buildCost, buildable: true,
@@ -275,7 +271,7 @@ export function totalsOf(sites, store, me) {
   const ps = (store.month?.sites ?? []).filter((s) => s.nation === me);
   return {
     levels: sites.reduce((a, s) => a + (s.levels || 0), 0),
-    building: comingOf(store, me).reduce((a, s) => a + (s.size || 0), 0),
+    queued: comingOf(store, me).reduce((a, s) => a + (s.size || 0), 0),
     staff: sites.reduce((a, s) => a + (ok(s.heads) ? s.heads : 0), 0),
     profit: sites.reduce((a, s) => a + (ok(s.profitWeek) ? s.profitWeek : 0), 0),
     unfunded: ps.filter((s) => s.stall).length,

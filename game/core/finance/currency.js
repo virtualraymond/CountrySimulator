@@ -7,9 +7,10 @@
 import { HOLDER } from '../money.js';
 import { bankOp, newLoan, OP, BORROWER, loanRate, bankRateOf } from './banks.js';
 import { hasTech } from './centralbank.js';
+import { STANDARD } from './consts.js';
 
 /** Monetary standard law steps (laws ids monetary_standard.*), stored per nation in nations.standard. */
-export const STANDARD = Object.freeze({ SILVER: 0, BIMETALLIC: 1, GOLD: 2, PAPER: 3 });
+export { STANDARD };   // finance/consts.js
 export const STANDARD_LAW_IDS = Object.freeze(['monetary_standard.silver', 'monetary_standard.bimetallic',
   'monetary_standard.gold_standard', 'monetary_standard.paper_money']);
 export const METAL = Object.freeze({ GOLD: 0, SILVER: 1 });

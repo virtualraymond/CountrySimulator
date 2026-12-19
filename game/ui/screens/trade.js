@@ -27,10 +27,9 @@ import { value, notYet, chip } from '../kit/chips.js';
 import { pct, num, ok, money, ARROW, DASH } from '../kit/fmt.js';
 import { treemapLayout, TM_COLORS } from '../kit/treemap.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
-import { priceId, goodName, stateName, nationName, goodLink, stateLink, openLink } from '../kit/pricetip.js';
+import { priceId, goodName, stateName, nationName, goodLink, stateLink, openLink, typeName } from '../kit/pricetip.js';
 import { MK_TABS, CAT_NAMES, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss } from './market.js';
 import { buildingIcon } from './goodcard.js';
-import { knownFn } from './building.js';
 
 export const id = 'trade';
 
@@ -67,7 +66,7 @@ export const LEVEL_STEPS = Object.freeze([
   { level: 3, name: 'Maximum Tariffs', icon: 'tax', tone: 'neg', frac: 1 },
 ]);
 const STEP = Object.fromEntries(LEVEL_STEPS.map((s) => [s.level, s]));
-const COOL = 13, GRACE = 1, NEVER = -1e5;   // core/trade/tariffs.js LEVEL_COOLDOWN_WEEKS / LEVEL_GRACE_WEEKS / NEVER_CHANGED
+const COOL = LEVEL_COOLDOWN_WEEKS, GRACE = LEVEL_GRACE_WEEKS, NEVER = -1e5;   // core/trade/consts.js; NEVER: below any real week (tariffs.js NEVER_CHANGED)
 export const OVERRIDE_WEEKS = 26;
 const ROUTES_SHOWN = 20;
 
@@ -152,9 +151,11 @@ export function levelFlow(ctx, { good, dir, level }) {
   return true;
 }
 
-const own = (store, me) => (store.static?.stateNation ?? []).map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
 
 import { crossBorder } from './crossborder.js';
+import { knownOf } from '../kit/known.js';
+import { ownStates } from '../kit/own.js';
+import { LEVEL_COOLDOWN_WEEKS, LEVEL_GRACE_WEEKS } from '../../core/trade/consts.js';
 export { crossBorder };  // lives in crossborder.js so market.js can use it without an import cycle
 
 /** partnerOf(store, tables, x) -> { key, label, href } for a route's far end: its nation, or the overseas region. */
@@ -213,7 +214,7 @@ export function byGoodHtml(rows, selected = null, { expanded = new Set(), store 
   const q = String(search ?? '').trim().toLowerCase();
   rows = sortRows(rows.filter((r) => (cat === 'all' || r.cat === cat) && (!q || r.name.toLowerCase().includes(q))), sort, TR_SORT);
   const bCat = buildingCatalogue(tables), mine = store ? ownSites(store, store.me ?? 0) : new Map();
-  const bName = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
+  const bName = (t) => typeName(tables, t);
   const out = rows.map((r) => {
     const open = expanded.has(r.gid), traded = r.exports > 5e-4 || r.imports > 5e-4;
     const to = r.partners.find((p) => p.out > 5e-4), from = r.partners.find((p) => p.in > 5e-4);
@@ -394,7 +395,7 @@ export function overrideFormHtml(store, tables, me, { good = null, state = null,
   const st = store.static, ids = st?.ids ?? {}, nid = ids.nations?.[me];
   const svc = new Set(ids.services ?? []);
   const goods = (ids.goods ?? []).filter((g) => !svc.has(g));
-  const mine = own(store, me);
+  const mine = ownStates(store, me);
   const opt = (v, t, sel = false) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
   const legs = (st?.legs ?? []).filter((l) => mine.includes(l.from) || mine.includes(l.to));
   const lab = (ic, t, inner, tip = '') => `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${icon(ic, { size: 14 })}${esc(t)}</span>${inner}</label>`;
@@ -479,7 +480,7 @@ export function agreementsPlateHtml(ag) {
  */
 export function overviewModel(store, tables, me) {
   const ids = store.static?.ids ?? {}, A = store.snap?.arrays ?? {}, goods = ids.goods ?? [], nG = goods.length, svc = new Set(ids.services ?? []);
-  const mine = own(store, me);
+  const mine = ownStates(store, me);
   const href = (gid) => ({ open: 'market', args: { good: gid } });
   const out = { exports: [], imports: [], surplus: [], deficit: [], expPartners: [], impPartners: [] };
   for (const r of byGoodModel(store, tables, me)) {
@@ -662,7 +663,7 @@ function tradeBody(store, tables, me) {
   const seg = `<div class="tr-seg" role="group" aria-label="Which routes" title="The ${ROUTES_SHOWN} largest live routes by flow × landed cost${allRoutes ? ' on the continent' : ' that touch your states or your traders'}. The last line of a route is the traders' latest recorded move."><button type="button" class="sm${allRoutes ? '' : ' on'}" data-rscope="mine">${icon('flag', { size: 12 })}Yours</button><button type="button" class="sm${allRoutes ? ' on' : ''}" data-rscope="all">${icon('trade', { size: 12 })}All</button></div>`;
   const routes = ctxLine + seg + routesHtml(store, tables, flows, reasonMap, { good, only: allRoutes ? null : ownRoute(store, me), me, sort: rtSort, opened: unfolded })
     + `<div class="tr-sub" title="Road legs inside your borders where a railway would save most freight a year, at today's flows and prices. New track also draws new traffic; the railway's own running costs are not taken off.">${icon('rail', { size: 15 })}Railway savings</div>`
-    + savingsHtml(svData, tables, knownFn(store, me), unfolded);
+    + savingsHtml(svData, tables, knownOf(store, me), unfolded);
   const rows = byGoodModel(store, tables, me);
   return sectHtml('ov', 'trade', 'Charts', overviewHtml(overviewModel(store, tables, me)), { shut: shut.has('ov'), tip: 'Where your trade goes, a week: exports, imports, supply surplus and deficit, partners' })
     + sectHtml('io', 'market', 'Goods', goodsFilterHtml(rows, goodCat, goodSearch) + `<div class="tr-golist">${byGoodHtml(rows, good, { expanded, store, tables, sort: trSort, cat: goodCat, search: goodSearch })}</div>`, { shut: shut.has('io'), tip: 'Exports and imports by good; unfold a good for its partner markets and the Tariff… button' })

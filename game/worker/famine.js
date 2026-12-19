@@ -32,7 +32,7 @@ import { labourParams, stapleGood } from '../core/labour/params.js';
 import { groupQ } from '../core/households.js';
 import * as people from '../core/people.js';
 import { baseOf, ECON, openCap, mothCap } from '../core/state.js';
-import { recipeOf } from '../core/production.js';
+import { recipeOf, stapleBuilding } from '../core/production.js';
 import { orderRoom } from '../core/fiscal/statebuild.js';
 import { heldPrice } from '../core/finance/firms.js';
 import { HOLDER } from '../core/money.js';
@@ -44,20 +44,11 @@ import { overlay } from './overlays.js';
 import { starvation } from '../core/pop/starve.js';
 
 export const FILL_ON_SALE = 0.95, LIST_SHARE = 0.05, FED_LOW = 0.8, SIGNIF = 0.25;
+export const FREIGHT_FULL = 0.9;   // a freight leg under 90% filled turns cargo away (A3; the Why? walk uses the same cut-off)
 const pct = (x) => `${Math.round(100 * x)}%`;
 const num = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
 const ECON_WORD = { [ECON.TRADITIONAL]: 'Traditional order', [ECON.MARKET]: 'Market economy', [ECON.MIXED]: 'Mixed economy', [ECON.PLANNED]: 'Planned economy' };
 
-/** stapleBuilding(t, g) -> the building type whose default recipe makes good g (g as its first output first). */
-function stapleBuilding(t, g) {
-  let any = null;
-  for (const row of t.buildings?.rows ?? []) {
-    const outs = recipeOf(t, { type: row.id }).outputs;
-    if (outs[0]?.item.kind === 'good' && outs[0].item.idx === g && outs[0].perCap > 0) return row.id;
-    if (!any && outs.some((o) => o.item.kind === 'good' && o.item.idx === g && o.perCap > 0)) any = row.id;
-  }
-  return any;
-}
 
 /** perLevel(w, t, s, type, g) -> the good one level of `type` makes a week in state s (a building there, else the type's default method). */
 function perLevel(w, t, s, type, g) {
@@ -231,7 +222,7 @@ export function famineTriage(env) {
       }
       // A3: incoming routes
       const into = routes.filter((r) => r.dst === s && r.good === g && r.nation === me);
-      const freightLow = into.filter((r) => r.flow > 0 && Math.min(...(r.fill ?? [1])) < 0.9);
+      const freightLow = into.filter((r) => r.flow > 0 && Math.min(...(r.fill ?? [1])) < FREIGHT_FULL);
       if (freightLow.length) {
         const srcs = new Set([s, ...freightLow.map((r) => r.src).filter((x) => x >= 0)]);
         const need_ = [...srcs].map((x) => bnStates()[x]?.needs?.find((n) => n.levels > 0 && n.mine !== false && n.goods >= 0.5)).find(Boolean);

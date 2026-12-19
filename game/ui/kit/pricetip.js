@@ -19,9 +19,9 @@ import { esc } from './html.js';
 import { icon } from './icons.js';
 import { value, chip } from './chips.js';
 import { pct, ok, ARROW, DASH, move, band } from './fmt.js';
+import { DEMAND_GROWTH } from '../../core/finance/consts.js';
 
-/** INVEST.DEMAND_GROWTH (core/finance/investment.js): demand growth expected over a build (s.8 T5, s.13 item 15). */
-export const DEMAND_GROWTH = 0.03;
+export { DEMAND_GROWTH };   // core/finance/consts.js
 
 export const priceId = (sid, gid) => `price:${sid}:${gid}`;
 export const spriceId = (sid, kid) => `sprice:${sid}:${kid}`;
@@ -128,5 +128,7 @@ export function comingChip(x, { explain = null, mark = DEMAND_GROWTH } = {}) {
 
 const rowOf = (tables, name, id) => tables?.[name]?.rows?.find((r) => r.id === id) ?? null;
 export const goodName = (tables, gid) => rowOf(tables, 'goods', gid)?.name ?? rowOf(tables, 'services', gid)?.name ?? String(gid ?? '');
+/** typeName(tables, type) -> a building type's name; family plots read Subsistence Farming. The one place a type is named. */
+export const typeName = (tables, type) => (type === 'plots' ? 'Subsistence Farming' : rowOf(tables, 'buildings', type)?.name ?? String(type ?? ''));
 export const stateName = (tables, sid) => rowOf(tables, 'states', sid)?.name ?? String(sid ?? '');
 export const nationName = (tables, nid) => rowOf(tables, 'nations', nid)?.name ?? String(nid ?? '');

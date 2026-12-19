@@ -29,22 +29,21 @@ export function knows(world, tables, n, t) {
   return world.nations.tech[n * T.rows.length + i] === 1;
 }
 
+/** rowOpen(row, known) -> a methods or methodsteps row is open: not openTech, and (start, or every needs known). known: (techId) => bool, or null when there is no research data (then nothing is gated). The one rule of methodOpen, stepOpen and the screens. */
+export const rowOpen = (r, known) => !!r && !r.openTech && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
+
 /** methodOpen(world, tables, n, m) -> !openTech && (start || every needs known). No techs or no methods table: open. */
 export function methodOpen(world, tables, n, m) {
   if (!tables.techs || !tables.methods) return true;
   const row = tables.methods.rows[idx(tables.methods, m)];
   if (!row) return false;
-  if (row.openTech) return false;
-  if (row.start) return true;
-  return (row.needs ?? []).every((t) => knows(world, tables, n, t));
+  return rowOpen(row, (t) => knows(world, tables, n, t));
 }
 
 /** stepOpen(world, tables, n, step) -> a methodsteps row is open: not openTech, and (start, or every needs known). */
 export function stepOpen(world, tables, n, step) {
   if (!tables.techs) return true;
-  if (!step || step.openTech) return false;
-  if (step.start) return true;
-  return (step.needs ?? []).every((t) => knows(world, tables, n, t));
+  return rowOpen(step, (t) => knows(world, tables, n, t));
 }
 
 /** lawSteps(tables) -> Map law id -> { lg, step, name } (law steps are the rows of a group in `order`, from 0). */

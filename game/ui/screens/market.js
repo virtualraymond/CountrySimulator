@@ -11,7 +11,7 @@ import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { value, chip } from '../kit/chips.js';
 import { ok, num, pct, money, qtyText, ARROW, DASH, MINUS } from '../kit/fmt.js';
-import { comingChip, priceId, spriceId, goodName, stateName, openLink, stateLink, KIT_CSS } from '../kit/pricetip.js';
+import { comingChip, priceId, spriceId, goodName, stateName, openLink, stateLink, KIT_CSS, typeName } from '../kit/pricetip.js';
 import { priceChip } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
 import { table } from '../kit/table.js';
@@ -20,6 +20,9 @@ import { worldShare } from './gmodel.js';
 import { crossBorder } from './crossborder.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { coverWeeks, coverChip, stockSplit } from '../kit/cover.js';
+import { knownOf } from '../kit/known.js';
+import { rowOpen } from '../../core/research/gates.js';
+import { ownStates } from '../kit/own.js';
 
 export const id = 'market';
 
@@ -31,13 +34,7 @@ export const FILTERS = Object.freeze([
   { id: 'glut', label: 'In glut in a state of yours', icon: 'pallet' },
 ]);
 
-/** ownStates(store, me) -> state indices of the player's nation. */
-export function ownStates(store, me) {
-  const sn = store.static?.stateNation ?? [];
-  const out = [];
-  for (let s = 0; s < sn.length; s++) if (sn[s] === me) out.push(s);
-  return out;
-}
+export { ownStates };   // kit/own.js
 
 /** capitalOf(store, me) -> the capital state index (static.capital), else the first own state, else 0. */
 export function capitalOf(store, me) {
@@ -98,12 +95,10 @@ export function marketModel(store, tables, me) {
   const cats = [];
   const byCat = new Map();
   const catalogue = buildingCatalogue(tables), sites = ownSites(store, me);
-  const bName = (t) => tables?.buildings?.rows?.find((b) => b.id === t)?.name ?? t;
+  const bName = (t) => typeName(tables, t);
   // open: you have a method of that building that makes the good (core/research/gates.js methodOpen); true without research data
-  const techA = A.tech, techIds = ids.techs ?? [], techAt = new Map(techIds.map((x, i) => [x, i]));
-  const knows = (t) => { const i = techAt.get(t); return i != null && techA[me * techIds.length + i] === 1; };
-  const canMake = (type, gid) => !techA || !techIds.length || (tables?.methods?.rows ?? []).some((m) => m.building === type && !m.openTech
-    && (m.outputs ?? []).some((o) => o.good === gid) && (m.start || (m.needs ?? []).every(knows)));
+  const known = knownOf(store, me);
+  const canMake = (type, gid) => !known || (tables?.methods?.rows ?? []).some((m) => m.building === type && (m.outputs ?? []).some((o) => o.good === gid) && rowOpen(m, known));
   const makersOf = (gid) => (catalogue.output.get(gid) ?? []).map((type) => ({ type, name: bName(type), sites: sites.get(type) ?? 0, open: canMake(type, gid) }))
     .sort((a, b) => b.sites - a.sites);
   // nation row Imports / Exports: shipments that cross your border only (trade.js crossBorder); a route between two of your states is neither
@@ -176,7 +171,7 @@ export function marketSummary(model, store, me) {
   const val = (k) => rows.reduce((t, r) => t + (ok(r[k + 'V']) ? r[k + 'V'] : 0), 0);
   return {
     goods: rows.length, short: rows.filter((r) => r.short).length + model.services.filter((r) => r.short).length,
-    glut: rows.filter((r) => r.glut).length, sold: val('made'), gdp: (store ? ownStates(store, me) : []).reduce((t, s) => t + (store?.snap?.arrays?.sOutput?.[s] || 0), 0), offered: val('supply'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
+    glut: rows.filter((r) => r.glut).length, sold: val('made'), gdp: (store ? ownStates(store, me) : []).reduce((t, s) => t + (store?.snap?.arrays?.sOutput?.[s] || 0), 0), gdp: (store ? ownStates(store, me) : []).reduce((t, s) => t + (store?.snap?.arrays?.sOutput?.[s] || 0), 0), offered: val('supply'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
     tariff: store?.snap?.arrays?.tariffWeek?.[me],
     level: priceLevel(rows),
   };

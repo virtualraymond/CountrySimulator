@@ -298,3 +298,19 @@ export function methodRow(tables, type, id) {
   return (id != null ? mix ?? rows.find((r) => r.id === id) : null)
     ?? rows.filter((r) => r.building === type).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0] ?? null;
 }
+
+/**
+ * stapleMaker(tables, goodId) -> the building type whose default recipe (methodRow with no method) makes `goodId`, the type
+ * with it as its first output first, else any type that makes it; null when none does. The one rule for "which building
+ * makes the staple": the famine page, the Why walks and the screens' Build buttons all call it. outputsOf(tables, type) -> [{ good, qty }]
+ * says what a type's default recipe makes; the worker passes the compiled recipes (production.js stapleBuilding), the screens the table rows.
+ */
+export function stapleMaker(tables, goodId, outputsOf = (t, type) => methodRow(t, type, null)?.outputs ?? []) {
+  let any = null;
+  for (const row of tables?.buildings?.rows ?? []) {
+    const outs = outputsOf(tables, row.id);
+    if (outs[0]?.good === goodId && outs[0].qty > 0) return row.id;
+    if (!any && outs.some((o) => o.good === goodId && o.qty > 0)) any = row.id;
+  }
+  return any;
+}

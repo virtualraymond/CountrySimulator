@@ -27,6 +27,7 @@ import { makeBook } from './forecast.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
 import { LIMIT } from '../map/land.js';
 import { CONSTRUCTION, serviceOf, cpPrice, meanCpPrice, noteCpPrice, sectorBid, pointCost, pointQty } from './construction.js';
+import { DEMAND_GROWTH } from './consts.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -36,7 +37,7 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_JITTER: 4,    // owners' lock is 8 weeks give or take this many, per building and switch (nextSwitchWeek)
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
-  DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
+  DEMAND_GROWTH,            // demand growth expected over a build (finance/consts.js)
   // Build pace and site limit, as in Victoria 3 (Raymond, 18 Dec 2026). A V3 project takes at most 20 construction a week
   // (00_code_static_modifiers.txt country_max_weekly_construction_progress_add 10, + 10 from urbanization, which the 1836
   // starting tech tiers grant); our point is V3_POINT V3 construction (tools/construction-tiers.mjs K), so a site takes at

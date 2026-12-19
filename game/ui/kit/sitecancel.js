@@ -4,6 +4,7 @@ import { num } from './fmt.js';
 import { icon } from './icons.js';
 import { stateName } from './pricetip.js';
 import { openDialog } from './dialog.js';
+import { typeName } from './pricetip.js';
 
 export function siteCancelButton(project, busy, compact = false) {   // compact: the icon alone (the construction queue's rows)
   if (!project.cancel) return '';
@@ -14,7 +15,7 @@ export function siteCancelButton(project, busy, compact = false) {   // compact:
 /** Cancels at once; a project of several levels asks which: one level or all (a real choice, not a confirmation). */
 export function cancelSite(button, tables, send) {
   const { size, cash, work, levels, ...args } = JSON.parse(button.dataset.siteCancel);
-  const name = tables.buildings.rows.find(b => b.id === args.type)?.name ?? args.type;
+  const name = typeName(tables, args.type);
   if (!(levels > 1)) { send({ kind: 'state_site_cancel', args }); return; }
   openDialog({ title: 'Cancel construction', icon: 'crane',
     body: `<p>${esc(name)} · ${esc(stateName(tables, args.state))} × ${num(levels)}</p>

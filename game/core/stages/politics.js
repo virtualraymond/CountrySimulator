@@ -17,10 +17,10 @@ import { updateRevolution, pushLaws } from '../politics/revolution.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods } from '../research/automethods.js';
+import { CARD } from '../finance/consts.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
 
-const CARD = { LEND: 1, BAILOUT: 2, FAIL: 3, SUSPEND_GOLD: 4 };   // = finance/centralbank.js CARD
 const LEAGUE_PROFS = ['hands', 'operatives', 'mechanics'];
 
 // ---------------------------------------------------------------- init

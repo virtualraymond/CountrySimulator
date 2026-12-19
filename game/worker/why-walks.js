@@ -6,7 +6,7 @@
 // out = { links, also, stop }; out._act (non-enumerable) is a thunk for the acts of the deepest cause reached: a deeper
 // step replaces a shallower one's. This file must not import worker/why.js or worker/explain/index.js (import cycle).
 
-import { recipeOf } from '../core/production.js';
+import { recipeOf, SHORT_FILL, stapleBuilding } from '../core/production.js';
 import { listServices, openCap } from '../core/state.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { orderRoom } from '../core/fiscal/statebuild.js';
@@ -14,16 +14,15 @@ import { FISCAL } from '../core/fiscal/consts.js';
 import { buildPlan } from './build-plan.js';
 import { overlay } from './overlays.js';
 import { liveRoute, importParts, endLabel } from './explain/prices.js';
+import { SIGNIF, FREIGHT_FULL } from './famine.js';
 
 export const MAX_LINKS = 5;
 export const PRICE_WEEKS = 4;
 const ALSO_SHARE = 0.2;                 // other contributors listed when >= 20% of the effect
 const CHANGE_MIN = 0.05;                // a 4-week change under 5% is not a story
 const DEAR = 1.15, CHEAP = 0.9;         // the same bounds as changeHint in worker/explain/prices.js
-const LEAVING_SHARE = 0.25;             // goods leaving the state are the story from a quarter of its supply (SIGNIF in worker/famine.js)
-const FREIGHT_FULL = 0.9, RAMPING = 0.8;  // a leg under 90% filled turns cargo away; a route under 80% of its target is still stepping up (worker/famine.js A3)
+const RAMPING = 0.8;                    // a route under 80% of its target is still stepping up (worker/famine.js A3)
 const LOW_USE = 0.9;                    // a maker type under 90% of capacity is the story
-const SHORT_FILL = 0.95;                // an input delivered under 95% is short (core/production.js inputFactor)
 
 const clamp01 = (x) => (x > 1 ? 1 : x > 0 ? x : 0);
 const pct = (x) => `${Math.round(100 * x)}%`;
@@ -64,16 +63,6 @@ const lever = (kind, label, cmd, x = {}) => ({ kind, label, cmd, state: x.state 
 
 const mine = (env, s) => Number.isInteger(env.me) && env.me >= 0 && env.sim.world.states.nation[s] === env.me;
 
-/** stapleBuilding(t, g) -> the building type whose default recipe makes good g (g as its first output first); the rule of worker/famine.js. */
-function stapleBuilding(t, g) {
-  let any = null;
-  for (const row of t.buildings?.rows ?? []) {
-    const outs = recipeOf(t, { type: row.id }).outputs;
-    if (outs[0]?.item.kind === 'good' && outs[0].item.idx === g && outs[0].perCap > 0) return row.id;
-    if (!any && outs.some((o) => o.item.kind === 'good' && o.item.idx === g && o.perCap > 0)) any = row.id;
-  }
-  return any;
-}
 
 const PLANS = new WeakMap();
 const planOf = (env, type) => {
@@ -292,7 +281,7 @@ function walkDear(env, s, g, out) {
     if (r.src !== s || r.good !== g || !(r.flow > 0) || r.blocked || (!isRegionEnd(r.dst) && out._seen.has(`${r.dst}:${g}`))) continue;
     leaving += r.flow; if (!far || r.flow > far.flow) far = r;
   }
-  if (far && leaving >= LEAVING_SHARE * Math.max(sup, leaving)) {
+  if (far && leaving >= SIGNIF * Math.max(sup, leaving)) {
     add(out, { week: w.week, icon: 'ship', label: `${r1(leaving)} ${gId} a week leaves ${sId}, most for ${endLabel(sim, far.dst)}`, value: leaving, unit: 'qty', ref: `explain:route:${far.key}` });
     out.stop = 'start';
     return;

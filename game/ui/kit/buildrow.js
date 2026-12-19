@@ -45,7 +45,7 @@ const profitCell = (v) => (ok(v)
 
 const methodIcons = (ms = []) => ms.map((m) => `<span class="br-m" title="${esc(m.name ?? m.id)}${m.count > 1 ? ` × ${m.count}` : ''}">${icon(m.icon ?? `m-${m.id}`, { size: 18, label: m.name ?? m.id })}${m.count > 1 ? `<small>${m.count}</small>` : ''}</span>`).join('');
 
-const levelsText = (b) => `${num(b.levels)}${ok(b.cap) ? `/${num(b.cap)}` : ''}${b.building > 0 ? ` <small class="br-bld" title="levels under construction">+${num(b.building)} ${icon('crane', { size: 12, label: 'building' })}</small>` : ''}`;
+const levelsText = (b) => `${num(b.levels)}${ok(b.cap) ? `/${num(b.cap)}` : ''}${b.queued > 0 ? ` <small class="br-bld" title="levels under construction">+${num(b.queued)} ${icon('crane', { size: 12, label: 'building' })}</small>` : ''}`;
 
 /** processLine(p) -> 'Cotton 150 £780 + Coal 24 £103 → Cloth 180 £1,764' (£ a week). */
 export function processLine(p) {
@@ -101,7 +101,7 @@ export function typeRow(t) {
   const tip = [`Balance ${ok(t.profitWeek) ? money(t.profitWeek) : DASH} a week (all sites)`, ...RATIO_COLS.map((col) => `${col.label} ${ok(c[col.key]) ? (col.key === 'productivity' ? money(c[col.key]) : pct(c[col.key])) : DASH}`)].join(' · ');
   const pms = t.pms?.length ? pmPlates(t.pms) : `<span class="pms">${methodIcons(t.methods)}</span>`;
   return `<div class="tr tr-v3" role="row" data-type="${esc(t.id)}" title="${esc(tip)}">`
-    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="${esc(`${num(t.levels)} levels built${t.building > 0 ? ` / ${num(t.building)} queued or under construction` : ''}`)}">${num(t.levels)}${t.building > 0 ? `<small>/${num(t.building)}</small>` : ''}</b></span>`
+    + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="${esc(`${num(t.levels)} levels built${t.queued > 0 ? ` / ${num(t.queued)} queued or under construction` : ''}`)}">${num(t.levels)}${t.queued > 0 ? `<small>/${num(t.queued)}</small>` : ''}</b></span>`
     + `<span class="tr-name"><span class="tr-chev" aria-hidden="true">›</span><b>${esc(t.name)}</b></span>`
     + `<span class="tr-figs"><span class="tr-prod tr-f" title="${esc(RATIO_COLS[2].title + ' Lowest to highest across its buildings.')}">${range}</span></span>`
     + pms
@@ -126,7 +126,7 @@ export function stateRow(b, { hi = false } = {}) {
   return `<div class="br br-v3" role="row" tabindex="0" data-bid="${esc(b.id)}"${b.stateId ? ` data-state="${esc(b.stateId)}"` : ''}>`
     + `<span class="sr-1"><b class="sr-state" title="${esc(b.status ? `${b.stateName}: ${b.status}` : b.stateName ?? '')}">${esc(b.stateName ?? '')}${b.statusId && b.statusId !== 'running' ? ` ${icon('warning', { size: 12, label: b.status })}` : ''}</b>`
     + `<span class="sr-prod${hi ? ' hi' : ''}" title="${esc(RATIO_COLS[2].title)}">${ok(b.productivity) ? esc(money(b.productivity)) : DASH}</span>`
-    + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.building > 0 ? ` (+${num(b.building)} being built)` : ''}${ok(b.cap) ? ` of at most ${num(b.cap)} here (level limit)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.building > 0 ? `<small>+${num(b.building)}</small>` : ''}${ok(b.cap) ? `<small class="sr-max">/${num(b.cap)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
+    + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.queued > 0 ? ` (+${num(b.queued)} being built)` : ''}${ok(b.cap) ? ` of at most ${num(b.cap)} here (level limit)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.queued > 0 ? `<small>+${num(b.queued)}</small>` : ''}${ok(b.cap) ? `<small class="sr-max">/${num(b.cap)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
     + `<span class="sr-own sr-own-${own[0]}" title="${esc(own[1])}">${icon(own[0] === 'state' ? 'flag' : 'coin', { size: 14, label: own[1] })}</span>`
     + (b.buildable === false || !b.stateId || !b.type ? '' : `<button type="button" class="rb rb-add sr-add" data-build-direct="${esc(JSON.stringify({ type: b.type, state: b.stateId }))}" title="${esc(`Queue one more level in ${b.stateName ?? 'this state'}`)}" aria-label="Queue one more level in this state">+</button>`)
     + `<button type="button" class="rb sr-menu" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}" title="Open the building page" aria-label="Open the building page">≡</button></span>`

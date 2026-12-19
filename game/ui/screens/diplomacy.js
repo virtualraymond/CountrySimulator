@@ -15,7 +15,7 @@ import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { num, MINUS, money } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
 import { table } from '../kit/table.js';
-import { goodName, openLink } from '../kit/pricetip.js';
+import { goodName, openLink, typeName, stateName } from '../kit/pricetip.js';
 import { crossBorder } from './trade.js';
 import { vpState, vpTile, vpHead, vpTabs, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
 import { AGREEMENTS, weeksToReach, countryActions, actionsHtml, relBreakdown, breakdownHtml, driftArrow, COUNTRY_CSS } from './country.js';
@@ -199,8 +199,8 @@ export function tradeWithHtml(trade) {
  */
 export function intentionsHtml(intent, tables) {
   if (!intent) return '';
-  const sName = (id) => tables?.states?.rows?.find((r) => r.id === id)?.name ?? id;
-  const bName = (id) => tables?.buildings?.rows?.find((r) => r.id === id)?.name ?? String(id ?? '').replace(/_/g, ' ');
+  const sName = (id) => stateName(tables, id);
+  const bName = (id) => typeName(tables, id);
   const bits = [];
   if (intent.campaign) bits.push(`${icon('scales', { size: 13 })}enacts <b>${esc(intent.campaign.law ?? intent.campaign.group)}</b>${Number.isFinite(intent.campaign.progress) ? ` <small>(${esc(String(Math.round(Math.min(1, intent.campaign.progress) * 100)))}%)</small>` : ''}`);
   for (const w of intent.building ?? []) bits.push(`${icon('crane', { size: 13 })}is building a ${esc(bName(w.type).toLowerCase())} in ${esc(sName(w.state))}`);

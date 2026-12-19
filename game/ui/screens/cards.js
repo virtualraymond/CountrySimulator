@@ -23,6 +23,8 @@ import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { names } from './alerts.js';
 import { openDialog } from '../kit/dialog.js';
 import { techUnlocksHtml, unlockTipHtml, TECH_UNLOCKS_CSS } from '../kit/techunlocks.js';
+import { knownIn } from '../kit/known.js';
+import { BANKING, STANDARD } from '../../core/finance/consts.js';
 
 /** The reasons namer pauseReason takes: (type, id) -> display name, from the alerts namer. */
 const nameFn = (tables) => { const N = names(tables); return (t, x) => (t === 'tech' ? N.tech(x) : t === 'event' ? N.event(x) : ''); };
@@ -156,7 +158,7 @@ const CRISIS = [
   ['lend', 'Lend as last resort', 'life-ring'], ['bailout', 'Bail the banks out', 'treasury'],
   ['fail', 'Let the banks fail', 'broken-bank'], ['suspend_gold', 'Suspend gold payments', 'gold'],
 ];
-const BANKING_CHARTERED = 2, STANDARD_PAPER = 3, LOLR_TECH = 'T-38';
+const LOLR_TECH = 'T-38';
 
 /** crisisOptions(get, { me, techs }) -> the four cards with a lock reason when the command would refuse it. */
 export function crisisOptions(get, { me = 0, techs = [] } = {}) {
@@ -166,10 +168,10 @@ export function crisisOptions(get, { me = 0, techs = [] } = {}) {
     let locked = null;
     if (card === 'lend') {
       if (cbOn && !cbOn[me]) locked = 'needs a central bank';
-      else if (tech && t >= 0 && !tech[me * techs.length + t]) locked = `needs ${LOLR_TECH}`;
+      else if (t >= 0 && !(knownIn(tech, techs, me)?.(LOLR_TECH) ?? true)) locked = `needs ${LOLR_TECH}`;
     }
-    if (card === 'bailout' && banking && banking[me] < BANKING_CHARTERED) locked = 'needs chartered banks';
-    if (card === 'suspend_gold' && standard && standard[me] === STANDARD_PAPER) locked = 'already on paper money';
+    if (card === 'bailout' && banking && banking[me] < BANKING.CHARTERED) locked = 'needs chartered banks';
+    if (card === 'suspend_gold' && standard && standard[me] === STANDARD.PAPER) locked = 'already on paper money';
     return { card, label, icon: ic, locked };
   });
 }

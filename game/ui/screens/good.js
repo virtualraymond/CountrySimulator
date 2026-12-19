@@ -19,7 +19,7 @@ import { balanceBar } from '../kit/bar.js';
 import { table } from '../kit/table.js';
 import { directArgs } from '../kit/directbuild.js';
 import { needOf } from './planner.js';
-import { goodName, stateName, KIT_CSS } from '../kit/pricetip.js';
+import { goodName, stateName, KIT_CSS, typeName } from '../kit/pricetip.js';
 import { vpState, vpSec, vpBind, vpCss } from '../kit/vpanel.js';
 import { goodCardAction, topStates, abroadHtml, goodFacts, buildingIcon, mktBoxHtml, rankHtml, producingHtml, consumedHtml, taxTariffHtml, priceBoxHtml, GX_CSS } from './goodcard.js';
 import { worldShare, goodMarketRow, localRows, usesRows, makerType, worldOrders, needsOf, typeRows, methodRows, dutyOf } from './gmodel.js';
@@ -86,7 +86,7 @@ const HOLDER_NAME = { 3: 'Owners', 4: 'State stores', 6: 'Construction sites', 7
 export function ordersHtml(m, o) {
   const T = m.tables, est = (v) => `≈${esc(num(v))}`;
   const types = new Map([...(m.makers ?? []), ...(m.users ?? [])].map((t) => [t.type, t]));
-  const bName = (id) => (id === 'plots' ? 'Subsistence Farming' : types.get(id)?.name ?? T?.buildings?.rows?.find((r) => r.id === id)?.name ?? id);
+  const bName = (id) => typeName(T, id);
   const nName = (id) => T?.nations?.rows?.find((r) => r.id === id)?.name ?? id;
   const where = (r, verb) => (r.region ? `${verb[1]} ${esc(T?.overseas_regions?.rows?.find((x) => x.id === r.region)?.name ?? r.region)}`
     : r.state ? `${r.own ? verb[0] : verb[1]} <a class="lk" role="link" tabindex="0" data-open="state" data-args="${args({ state: r.state })}">${esc(stateName(T, r.state))}</a>${r.own ? '' : ` <small>(${esc(nName(r.nation))})</small>`}` : verb[2]);

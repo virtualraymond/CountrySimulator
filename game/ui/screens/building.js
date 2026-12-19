@@ -26,7 +26,7 @@ import { capacityBar } from '../kit/bar.js';
 import { pct, num, ok, money, MINUS, signed } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { entryLines } from '../kit/tooltip.js';
-import { goodName, stateName, nationName, priceCell, flagChip, priceId } from '../kit/pricetip.js';
+import { goodName, stateName, nationName, priceCell, flagChip, priceId, typeName } from '../kit/pricetip.js';
 import { buildingCatalogue, ownSites } from './market.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { PEAS_CSS, hiresHtml, methodCostHtml, rampNote } from '../kit/peasants.js';
@@ -37,6 +37,7 @@ import { pmsOf, knownOf } from './bmodel.js';
 import { methodRow } from '../../core/pm.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
+import { levelsAt } from '../kit/levels.js';
 
 /** Sort keys of the registry (type rows, and the state rows inside an open type). */
 export const BR_SORT = Object.freeze({ name: (t) => t.name, sites: (t) => t.n, levels: (t) => t.levels, profit: (t) => t.pMax });
@@ -71,7 +72,6 @@ function thumb(type, size, label, badge = null) {
   return `<span class="bthumb" style="width:${size}px;height:${size}px">${h}${badge != null ? `<b>${esc(badge)}</b>` : ''}</span>`;
 }
 
-const typeName = (tables, type) => tables?.buildings?.rows?.find((r) => r.id === type)?.name ?? (type === 'plots' ? 'Subsistence Farming' : type);
 
 /** Sectors (section bands): from the building table's group, in this order. */
 export const SECTORS = Object.freeze([
@@ -107,7 +107,7 @@ const methodIcon = (m) => (iconTier(`pm-${m.id}`) === 'art' ? `pm-${m.id}` : met
 /**
  * registryModel(store, tables, me, { state, sector, status }) -> { sectors: [{ id, name, icon, n, types: [...] }], total, sectorIds }
  *   type: { type, name, sector, levels, n, pMin, pMax, methods: [{ id, name, art, count }], items: [item] }
- *   item: { i, id, state, sid, stateName, colour, levels, profit, emp, need, cash, reserve, method, run, closed, mothballed, short, isPublic }
+ *   item: { i, id, state, sid, stateName, colour, levels, profit, emp, need, cash, reserve, method, run, closed, mothballed, short, stateOwned }
  */
 export function registryModel(store, tables, me, { state = null, sector = 'all', status = 'all' } = {}) {
   const A = store.snap?.arrays ?? {}, st = store.static ?? {}, list = store.lists?.buildings ?? [];
@@ -120,10 +120,10 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     const sec = sectorOf(tables, b.type);
     present.add(sec);
     const it = { i, id: b.id, type: b.type, state: b.state, sid: sids[b.state], stateName: stateName(tables, sids[b.state]),
-      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bLevels?.[i] || A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
+      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: levelsAt(A, b, i), cap: A.bCap?.[i], profit: A.bProfit?.[i],
       emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, technique: b.technique ?? null, run: A.bRun?.[i],
       closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
-      isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public,
+      stateOwned: A.bOwn?.[i] === 1,   // the treasury owns this building (snapshot bOwn: 1 treasury, 2 foreign, 0 private)
       pms: b.plot || b.type === 'plots' ? [] : pmsOf(tables, b.type, b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
     if (sector !== 'all' && sec !== sector) return;
     if (status === 'losing' && !(ok(it.profit) && it.profit < 0)) return;
@@ -197,7 +197,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   // bible s.11 "Short of 400 Mechanics": per profession, with the jobless here and the own state with most of them
   for (const x of (short ?? []).slice(0, 3)) {
     const pn = tables?.professions?.rows?.find((r) => r.id === x.prof)?.name ?? x.prof;
-    const sn = (s) => tables?.states?.rows?.find((r) => r.id === s)?.name ?? s;
+    const sn = (s) => stateName(tables, s);
     const where = x.joblessHere > 0.05 ? `${num(x.joblessHere, 1)} unemployed ${pn} in this state` : `no unemployed ${pn} in this state`;
     // night 3: jobless arrays are in thousands, so format as heads (0.5 -> 500), like the rest of the line
     const near = x.nearest ? `; most unemployed ${pn} in ${sn(x.nearest.state)} (${kHeads(x.nearest.jobless)})` : '';
@@ -335,7 +335,7 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
   const seg = Array.from({ length: segs }, (_, k) => `<i style="--f:${Math.max(0, Math.min(1, fill * segs - k)).toFixed(2)}"></i>`).join('');
   const m = t.all?.find((q) => q.id === it.technique);
   const outs = m ? (m.art !== 'gear-run' ? `<span class="br-res">${icon(m.art, { size: 22, label: 'output' })}</span>` : '') : '';
-  const owner = it.isPublic ? icon('treasury', { size: 16, label: 'owned by the state' }) : it.plot ? icon('plot', { size: 16, label: 'pops (subsistence farming)' }) : icon('ig', { size: 16, label: 'private owners' });
+  const owner = it.stateOwned ? icon('treasury', { size: 16, label: 'owned by the state' }) : it.plot ? icon('plot', { size: 16, label: 'pops (subsistence farming)' }) : icon('ig', { size: 16, label: 'private owners' });
   const empTxt = ok(it.emp) && ok(it.need) ? `${kHeads(it.emp)} / ${kHeads(it.need)} workers` : it.plot ? 'worked by the families on them' : 'workers: —';   // night 3: plots hire no staff
   const reserve = ok(it.reserve) ? Math.max(0, Math.min(1, it.reserve)) : 0;
   const head = `<div class="br-it-h">`
@@ -385,14 +385,6 @@ export function registryHtml(model, { open = new Set(), shut = new Set(), sector
   }).join('');
 }
 
-/** knownFn(store, me) -> (techId) => known by me, or null without research data. */
-export function knownFn(store, me) {
-  const tech = store.snap?.arrays?.tech, ids = store.static?.ids?.techs ?? [];
-  if (!tech || !ids.length) return null;
-  const at = new Map(ids.map((x, i) => [x, i]));
-  return (t) => { const i = at.get(t); return i != null && tech[me * ids.length + i] === 1; };
-}
-
 /**
  * supplyHtml(store, tables, me, i) -> the method's goods as a supply chain: each input and output with its amount a week at
  * full output, the local price and band, the value, and where to look next: who makes it at home (inputs) or who uses
@@ -408,7 +400,7 @@ export function supplyHtml(store, tables, me, i, mc = null) {
     : methodRow(tables, b.type, b.method);
   if (!m) return `<p class="na">${icon('info')}No production method recipe.</p>`;
   const ids = store.static.ids, goods = ids.goods ?? [], nG = goods.length, s = b.state, sid = ids.states[s];
-  const levels = A.bLevels?.[i] > 0 ? A.bLevels[i] : ok(A.bBuilt?.[i]) ? A.bBuilt[i] : 1;
+  const levels = levelsAt(A, b, i) || 1;
   const cat = buildingCatalogue(tables), mine = ownSites(store, me);
   const bName = (t) => typeName(tables, t);
   const ob = (screen, args, html, title, cls = 'bd-go') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
@@ -500,12 +492,12 @@ export function headerHtml(store, tables, i) {
   const n = store.static.stateNation?.[b.state];
   const colour = store.static.nationColour?.[n];
   const p = A.bProfit?.[i];
-  return `<div class="bd-hero">${thumb(b.type, 96, name, lv(A.bLevels?.[i] || A.bBuilt?.[i]))}<div class="bd-hero-b">`
+  return `<div class="bd-hero">${thumb(b.type, 96, name, lv(levelsAt(A, b, i)))}<div class="bd-hero-b">`
     + `<h2>${esc(name)}</h2>`
     + `<div class="bd-hero-r"><button type="button" class="br-st" data-open="state" data-args='${esc(JSON.stringify({ state: sid, tab: 'buildings' }))}'><i class="flag" style="background:${esc(colour ?? 'var(--line)')}"></i>${esc(stateName(tables, sid))}</button>`
     + `${idleChip(A, i, b.id)}</div>`
     + `<div class="bd-hero-r"><span class="bd-big">${pfSpan(p, `bprofit:${b.id}`)}<small>profit a week</small></span>`
-    + `<span class="bd-big"><span class="num">${esc(lv(A.bLevels?.[i] || A.bBuilt?.[i]))}</span><small>levels built</small></span>`
+    + `<span class="bd-big"><span class="num">${esc(lv(levelsAt(A, b, i)))}</span><small>levels built</small></span>`
     + `<span class="bd-big"><span class="num">${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : '—')}</span><small>cash</small></span></div></div></div>`;
 }
 
@@ -538,7 +530,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const model = registryModel(store, tables, me, { state: b.state });
   const t = model.sectors.flatMap((s) => s.types).find((x) => x.type === b.type) ?? { all: [], items: [] };
   const it = t.items.find((x) => x.id === bid) ?? { method: b.method, technique: b.technique };
-  const known = knownFn(store, me);
+  const known = knownOf(store, me);
   const sid = store.static.ids.states[b.state];
   const context = ui.good ? marketLink(tables, ui.good, ui.role === 'input' ? 'Input ' : 'Output ') : '';
   const links = b.type === 'plots' || b.plot || b.type === 'trade_centre' ? '' : plannerLink(b.type, undefined, false, 'Build in another state', ui)

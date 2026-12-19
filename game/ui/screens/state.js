@@ -21,8 +21,8 @@ import { coverWeeks, coverChip, stockSplit } from '../kit/cover.js';
 import { supplyDemand, capacityBar, pctBar } from '../kit/bar.js';
 import { pct, num, ok, MINUS } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
-import { priceCell, flagChip, priceId, spriceId, goodName, stateName, nationName } from '../kit/pricetip.js';
-import { registryModel, knownFn, buildingArt } from './building.js';
+import { priceCell, flagChip, priceId, spriceId, goodName, stateName, nationName, typeName } from '../kit/pricetip.js';
+import { registryModel, buildingArt } from './building.js';
 import { siteModel } from './bmodel.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { bindingChipHtml } from '../kit/peasants.js';
@@ -37,6 +37,8 @@ import { poolGaugeHtml } from '../kit/peasants.js';
 import { POP } from '../../core/pop/params.js';
 import { isArable } from '../../core/map/land.js';
 import { gdpYear, popOf, professionItems, infraUse, taxWeekOf, yearDelta, eatFromPlots } from './smodel.js';
+import { levelsAt } from '../kit/levels.js';
+import { knownOf } from '../kit/known.js';
 
 export const id = 'state';
 
@@ -225,7 +227,7 @@ function markets(store, tables, m, sel) {
   const cat = buildingCatalogue(tables);
   const here = new Map();   // building type -> [building id] in this state
   for (const b of store.lists?.buildings ?? []) if (b.state === s && b.into == null) { const l = here.get(b.type) ?? []; l.push(b.id); here.set(b.type, l); }
-  const bName = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
+  const bName = (t) => typeName(tables, t);
   const ob = (screen, args, html, title, cls = 'sv-go') => `<button type="button" class="${cls}" data-open="${screen}" data-args="${esc(JSON.stringify(args))}" title="${esc(title)}">${html}</button>`;
   const goCell = (gid) => {
     const makers = (cat.output.get(gid) ?? []).filter((t) => here.has(t));
@@ -263,7 +265,7 @@ export function marketActionsHtml(store, tables, m, good) {
   const ids = store.static.ids, svc = new Set(ids.services ?? []);
   const goods = ids.goods.filter((g) => !svc.has(g));
   const g = goods.includes(good) ? good : goods[0];
-  const bt = stapleBuilding(tables, g), btName = bt ? (tables?.buildings?.rows?.find((r) => r.id === bt)?.name ?? bt) : null;
+  const bt = stapleBuilding(tables, g), btName = bt ? typeName(tables, bt) : null;
   return `<div class="sv-acts"><span class="sv-for">${icon(`g-${g}`, { size: 26 })}Trade orders for <b>${esc(goodName(tables, g))}</b> in ${esc(m.name)}</span>
     <label>${icon('market')}Good <select data-field="good">${goods.map((x) => `<option value="${esc(x)}"${x === g ? ' selected' : ''}>${esc(goodName(tables, x))}</option>`).join('')}</select></label>
     <button type="button" data-act="guarantee">${icon('padlocked-crate')}Guarantee supply here</button>
@@ -479,7 +481,7 @@ function arableRow(tables, m, A, it) {
 
 function buildings(store, tables, m) {
   const A = A_(store), model = registryModel(store, tables, m.me, { state: m.s });
-  const known = knownFn(store, m.me);
+  const known = knownOf(store, m.me);
   const sites = detail?.index === m.s ? detail.sites ?? [] : [];
   const underBy = new Map();   // type -> levels queued or under construction here, method switches left out (shown on its first card)
   for (const x of [...sites.filter((y) => !y.retool), ...(detail?.index === m.s ? detail.queued ?? [] : [])]) underBy.set(x.type, (underBy.get(x.type) ?? 0) + (ok(x.size) ? x.size : 0));
@@ -512,7 +514,7 @@ function buildings(store, tables, m) {
     const c = fresh.get(x.type);
     if (!c) fresh.set(x.type, { ...x }); else { c.size += x.size ?? 0; if (ok(x.frac)) c.frac = Math.max(c.frac ?? 0, x.frac); }
   }
-  const nm = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
+  const nm = (t) => typeName(tables, t);
   const freshHtml = fresh.size ? `<div class="bg-cap">Being built</div>` + [...fresh].map(([t, x]) => newCard(t, nm(t), x, m.sid)).join('') : '';
   // "+" card: how many building types can be built here
   const rows = tables?.buildings?.rows ?? [];
@@ -545,12 +547,12 @@ function land(store, tables, m, detail) {
     sites = table({ cols: [{ key: 't', label: 'Project', icon: 'crane' }, { key: 'z', label: 'Size', icon: 'gear-run', num: true }, { key: 'f', label: 'Work done', icon: 'hard-hat' },
       { key: 'w', label: 'Build time', icon: 'timer', num: true }, { key: 's', label: 'Status', icon: 'info' }],
     rows: [...detail.sites.map((x) => ({ key: String(x.id), cells: {
-      t: `${icon(`b-${x.type}`, { label: x.type })}${esc(tables?.buildings?.rows?.find((r) => r.id === x.type)?.name ?? x.type)}`,
+      t: `${icon(`b-${x.type}`, { label: x.type })}${esc(typeName(tables, x.type))}`,
       z: value(x.size, 'qty', { icon: 'gear-run' }), f: `${pctBar(x.frac)} ${value(x.frac, 'pct', { icon: 'hard-hat' })}`,
       w: value(x.weeks, 'weeks'), s: x.stall > 0 ? chip('warn', `stalled ${num(x.stall)} wk`, { icon: 'timer' }) : chip('pos', 'building', { icon: 'crane' }) } })),
     // night 3: projects still waiting in the State works queue (no site yet)
     ...(detail.queued ?? []).map((x) => ({ key: String(x.id), cells: {
-      t: `${icon(`b-${x.type}`, { label: x.type })}${esc(tables?.buildings?.rows?.find((r) => r.id === x.type)?.name ?? x.type)}`,
+      t: `${icon(`b-${x.type}`, { label: x.type })}${esc(typeName(tables, x.type))}`,
       z: value(x.size, 'qty', { icon: 'gear-run' }), f: '', w: '',
       s: chip('warn', `queued, ${ordinal(x.place)} for government construction money`, { icon: 'timer' }) } }))],
     empty: 'Nothing being built here' });
@@ -583,7 +585,7 @@ export function landLevelsHtml(store, tables, m, A) {
   const transport = [];
   list.forEach((b, i) => {
     if (b.state !== s || b.into != null) return;
-    const lv = (b.type === 'plots' || b.plot ? A.bBuilt[i] : A.bLevels?.[i] || A.bBuilt[i]) ?? 0, r = rowOf(b.type);
+    const lv = levelsAt(A, b, i), r = rowOf(b.type);
     if (b.type === 'plots' || b.plot) return;
     if (r?.group === 'Transport' && lv > 0) transport.push({ type: b.type, name: r.name ?? b.type, lv, run: A.bRun?.[i] });
   });

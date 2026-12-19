@@ -12,6 +12,7 @@ import { dial } from '../../kit/gauge.js';
 import { phaseTone } from '../../kit/tone.js';
 import { entryLines } from '../../kit/tooltip.js';
 import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml, adviceHtml, openBtn, tabBtn, jumpBtn, lawBtn } from './index.js';
+import { BANKING, STANDARD } from '../../../core/finance/consts.js';
 
 export const id = 'central';
 export const name = 'Credit and central bank';
@@ -25,7 +26,6 @@ export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 
 export const CARD_IDS = Object.freeze(['none', 'lend', 'bailout', 'fail', 'suspend_gold']);
 /** Tech gates (core/finance/centralbank.js GATE). */
 export const GATES = Object.freeze({ RATE: 'T-29', LOLR: 'T-38', LIMITS: 'T-44' });
-const BANKING_CHARTERED = 2, STANDARD_GOLD = 2;
 const CARD_TEXT = {
   lend: ['life-ring', 'Lend as last resort', 'The central bank lends the banks the metal they need this week.'],
   bailout: ['treasury', 'Bail the banks out', 'The treasury pays the missing capital; depositors lose nothing.'],
@@ -96,8 +96,8 @@ export function cardsOf(m) {
   const banking = m.v('banking'), standard = m.v('standard');
   return ['lend', 'bailout', 'fail', 'suspend_gold'].map((card) => {
     if (card === 'lend') return { card, available: t.lolr, why: t.lolr ? null : `needs ${GATES.LOLR} and the Central bank law` };
-    if (card === 'bailout') return { card, available: banking >= BANKING_CHARTERED, why: banking >= BANKING_CHARTERED ? null : 'needs chartered banks' };
-    if (card === 'suspend_gold') return { card, available: standard === STANDARD_GOLD, why: standard === STANDARD_GOLD ? null : 'only on the gold standard' };
+    if (card === 'bailout') return { card, available: banking >= BANKING.CHARTERED, why: banking >= BANKING.CHARTERED ? null : 'needs chartered banks' };
+    if (card === 'suspend_gold') return { card, available: standard === STANDARD.GOLD, why: standard === STANDARD.GOLD ? null : 'only on the gold standard' };
     return { card, available: true, why: null };
   });
 }

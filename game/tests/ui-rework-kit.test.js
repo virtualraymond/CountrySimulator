@@ -61,7 +61,7 @@ test('V3 figures: revenue, balance, productivity a year per 1,000 workers, profi
 });
 
 test('building row and type row: the columns of the design, unfold line, escaped text, hover buttons', () => {
-  const b = { id: 'b7', type: 'textile_mill', typeName: 'Textile <mill>', stateName: 'Elelard', stateId: 'elelard', owner: { private: 0.7, state: 0.3 }, levels: 12, cap: 40, building: 2,
+  const b = { id: 'b7', type: 'textile_mill', typeName: 'Textile <mill>', stateName: 'Elelard', stateId: 'elelard', owner: { private: 0.7, state: 0.3 }, levels: 12, cap: 40, queued: 2,
     methods: [{ id: 'loom', name: 'Steam power looms' }], staff: 0.97, cash: 0.4, profitWeek: 349, productivity: 121,
     process: { inputs: [{ good: 'cotton', name: 'Cotton', qty: 150, value: 780 }], outputs: [{ good: 'cloth', name: 'Cloth', qty: 180, value: 1764 }], wages: 386 } };
   const h = buildingRow(b);
@@ -69,7 +69,7 @@ test('building row and type row: the columns of the design, unfold line, escaped
   assert.doesNotMatch(h, BAD); assert.match(buildingRow(b, { open: true }), /br-open/);
   assert.doesNotMatch(buildingRow({ id: 'x', type: 't', levels: 1 }), BAD);
   assert.match(processLine(null), /^$/); assert.match(ownerBar(null), /—/); assert.match(meter(NaN, 'cash'), /—/);
-  const t = typeRow({ id: 'textile_mill', name: 'Textile mill', levels: 43, building: 2, sites: 9, profitWeek: 5100, prodLo: 90, prodHi: 140, ratios: ratiosOf({ profitWeek: 5100, revenueWeek: 20000, inputsWeek: 9000, staff: 1200, typeAvg: 4e5 }), methods: [{ id: 'loom', name: 'Looms', count: 3 }] });
+  const t = typeRow({ id: 'textile_mill', name: 'Textile mill', levels: 43, queued: 2, sites: 9, profitWeek: 5100, prodLo: 90, prodHi: 140, ratios: ratiosOf({ profitWeek: 5100, revenueWeek: 20000, inputsWeek: 9000, staff: 1200, typeAvg: 4e5 }), methods: [{ id: 'loom', name: 'Looms', count: 3 }] });
   for (const re of [/43<small>\/2<\/small>/, /£90<\/span> - <span class="tr-hi">£140/, /Build/, /data-act="show"/, /data-act="pin"/, /data-open="planner"/]) assert.match(t, re);
   assert.doesNotMatch(t, BAD); assert.doesNotMatch(typeRow({ id: 'a', name: 'A', buildable: false, levels: 1 }), /data-open="planner"/);
 });

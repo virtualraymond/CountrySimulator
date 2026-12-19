@@ -81,7 +81,6 @@ export function abroadHtml(rows, gid = null) {
   }).join('')}</div>`;
 }
 
-const stateLabel = (tables, sid) => tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid;
 
 /** Building type -> painted art id (the art set uses short names for some types); 'building' when there is none. */
 export function buildingIcon(type) {
@@ -101,14 +100,14 @@ export function goodFacts(store, tables, me, gid) {
   const ids = store?.static?.ids ?? {}, A = store?.snap?.arrays ?? {};
   const goods = ids.goods ?? [], g = goods.indexOf(gid), nG = goods.length;
   const sn = store?.static?.stateNation ?? [];
-  const bName = (t) => (t === 'plots' ? 'Subsistence Farming' : tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t);
+  const bName = (t) => typeName(tables, t);
   const sold = new Map(), bought = new Map(), soldAt = [], boughtAt = [];
   const sIds = ids.states ?? [];
   const add = (m, type, amt, s, i, b) => {
     if (!(amt > 0)) return;
     const x = m.get(type) ?? { type, name: bName(type), amount: 0, states: new Set() };
     x.amount += amt; x.states.add(s); m.set(type, x);
-    (m === sold ? soldAt : boughtAt).push({ i, id: b.id, type, name: x.name, sid: sIds[s], state: stateLabel(tables, sIds[s]), amount: amt });
+    (m === sold ? soldAt : boughtAt).push({ i, id: b.id, type, name: x.name, sid: sIds[s], state: stateName(tables, sIds[s]), amount: amt });
   };
   (store?.lists?.buildings ?? []).forEach((b, i) => {
     if (sn[b.state] !== me || !b.method) return;
@@ -133,7 +132,7 @@ export function goodFacts(store, tables, me, gid) {
   if (g >= 0) for (let s = 0; s < sn.length; s++) if (sn[s] === me) {
     const k = s * nG + g;
     const base = A.goodsLocalBase?.[k] ?? store.static.goodsBase?.[g] ?? tables?.goods?.rows?.find(r => r.id === gid)?.basePrice;
-    states.push({ s, base, sid: sIds[s], name: stateLabel(tables, sIds[s]), price: A.price?.[k], last: A.lastPrice?.[k], band: inputBand(A.price?.[k], base, A.band?.[k]),
+    states.push({ s, base, sid: sIds[s], name: stateName(tables, sIds[s]), price: A.price?.[k], last: A.lastPrice?.[k], band: inputBand(A.price?.[k], base, A.band?.[k]),
       supply: A.supply?.[k], demand: A.demand?.[k], explain: priceId(sIds[s], gid) });
   }
   const byAmt = (a, b) => b.amount - a.amount;
@@ -182,7 +181,7 @@ function bigArt(id, size, label) {
 
 function topList(list, tables, gid) {
   if (!list?.length) return `<p class="na">${icon('info')}no market</p>`;
-  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${x.nid && iconTier(`fl-${x.nid}`) !== 'missing' ? icon(`fl-${x.nid}`, { size: 14, label: tables?.nations?.rows?.find((r) => r.id === x.nid)?.name ?? x.nid }) : icon('state', { size: 13 })}${stateLink(x.sid, stateLabel(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'rationed' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'glut' })}` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${x.nid && iconTier(`fl-${x.nid}`) !== 'missing' ? icon(`fl-${x.nid}`, { size: 14, label: tables?.nations?.rows?.find((r) => r.id === x.nid)?.name ?? x.nid }) : icon('state', { size: 13 })}${stateLink(x.sid, stateName(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'rationed' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'glut' })}` : ''}</li>`).join('')}</ol>`;
 }
 
 /** Card tabs (V3 good panel: World Market / <Nation> Market / Local Prices). */
@@ -206,7 +205,7 @@ export function goodGroups(store, tables, me, gid, facts, role) {
     if (!m.building || !m[key]?.some(x => x.good === gid && x.qty > 0)) continue;
     const type = m.building;
     if (!groups.has(type)) {
-      const name = tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
+      const name = typeName(tables, type);
       groups.set(type, { type, name, methods: new Set(), sites: [], amount: 0 });
     }
     groups.get(type).methods.add(m.id);
@@ -216,7 +215,7 @@ export function goodGroups(store, tables, me, gid, facts, role) {
     if (!group || store.static.stateNation[b.state] !== me) continue;
     const sid = store.static.ids.states[b.state];
     const amount = amounts.get(b.id) ?? 0;
-    group.sites.push({ id: b.id, sid, state: stateLabel(tables, sid), amount, matches: !!methodRow(tables, b.type, b.method)?.[key]?.some((x) => x.good === gid && x.qty > 0) });
+    group.sites.push({ id: b.id, sid, state: stateName(tables, sid), amount, matches: !!methodRow(tables, b.type, b.method)?.[key]?.some((x) => x.good === gid && x.qty > 0) });
     group.amount += amount;
   }
   for (const g of groups.values()) g.sites.sort((a, b) => b.amount - a.amount || Number(b.matches) - Number(a.matches));

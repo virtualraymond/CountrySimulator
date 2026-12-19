@@ -76,7 +76,7 @@ export function goodTypes(good, env, role) {
   try { sites = siteModel(store, tables, me); } catch { sites = []; }
   for (const s of sites) {   // your buildings on a method (or with a step) that makes / uses it, as usesRows counts them
     const t = by.get(s.type);
-    if (t && String(s.methodId ?? '').split('+').some((p) => via.has(p))) { t.levels += s.levels || 0; t.coming += s.pending || 0; }
+    if (t && String(s.methodId ?? '').split('+').some((p) => via.has(p))) { t.levels += s.levels || 0; t.coming += s.queued || 0; }
   }
   const techName = (t) => nameIn(tables, 'techs', t) ?? words(t);
   for (const r of rows) { const t = by.get(r.building); if (r.role === role && t?.locked && !t.needs) t.needs = r.needs.map(techName); }

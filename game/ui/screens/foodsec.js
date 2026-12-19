@@ -14,6 +14,7 @@ import { pct, kHeads, qtyText, num, money } from '../kit/fmt.js';
 import { bestActHtml } from '../kit/acts.js';
 import { POP } from '../../core/pop/params.js';
 import { HARVEST } from '../../core/events/harvest.js';
+import { goodName, stateName } from '../kit/pricetip.js';
 
 export const FOOD_NEED = 'staple_food';
 export const FAMINE_TIP = `A Famine is the result of a large part of the population in a state suffering from starvation. It is primarily a political classification: the people suffer from starvation whether or not a famine is declared, but a famine opens laws and decisions that a state in plain hunger does not. A famine is declared in a state if at least ${Math.round(POP.FAM_SHARE * 100)}% of the population is starving and at least ${Math.round(POP.FAM_SEVERE * 100)}% is suffering from severe starvation. Starving: food security under ${Math.round(POP.STARVE * 100)}%. Severe starvation: under ${Math.round(POP.SEVERE * 100)}%. Starvation cuts births and raises deaths.`;
@@ -26,7 +27,7 @@ const tip = (lines) => esc([].concat(lines).filter(Boolean).join('\n'));
 /** stapleGoods(tables) -> [{ id, name, weight }] the goods of the staple food need, in the table's order. */
 export function stapleGoods(tables) {
   const need = (tables?.needs?.rows ?? []).find((r) => r.id === FOOD_NEED);
-  return (need?.goods ?? []).map((x) => ({ id: x.good, name: tables?.goods?.rows?.find((r) => r.id === x.good)?.name ?? x.good, weight: x.weight ?? 1 }));
+  return (need?.goods ?? []).map((x) => ({ id: x.good, name: goodName(tables, x.good), weight: x.weight ?? 1 }));
 }
 
 /** harvestRows(detail, sel, names) -> [{ key, name, icon, states, intensity (% change of yield, signed) }] active conditions in the filtered states. */
@@ -61,7 +62,7 @@ export function foodSecModel({ tables = null, snap = null, statik = null, me = 0
   const A = snap?.arrays ?? {}, sids = statik?.ids?.states ?? [], sn = statik?.stateNation ?? [], gids = statik?.ids?.goods ?? [], nG = gids.length;
   const nS = sids.length, nP = statik?.ids?.professions?.length ?? 0, head = A.pHead && nP > 0 && A.pHead.length === nS * nP ? A.pHead : null;
   const nat = (n) => tables?.nations?.rows?.[n]?.name ?? statik?.ids?.nations?.[n] ?? String(n);
-  const sname = (s) => tables?.states?.rows?.find((r) => r.id === sids[s])?.name ?? sids[s] ?? String(s);
+  const sname = (s) => (sids[s] != null ? stateName(tables, sids[s]) : String(s));
   const states = [];
   for (let s = 0; s < nS; s++) {
     let people = 0;
@@ -103,7 +104,7 @@ export function foodSecModel({ tables = null, snap = null, statik = null, me = 0
   const starving = sel.reduce((a, x) => a + x.people * x.starve, 0), severe = sel.reduce((a, x) => a + x.people * x.severe, 0);
   const donut = { people, none: Math.max(0, people - starving), mild: Math.max(0, starving - severe), severe };
   const own = states.filter((x) => x.nation === me);
-  const gname = (id) => goods.find((g) => g.id === id)?.name ?? tables?.goods?.rows?.find((r) => r.id === id)?.name ?? id;
+  const gname = (id) => goods.find((g) => g.id === id)?.name ?? goodName(tables, id);
   const list = sel.filter((x) => x.starve > 0).sort((a, b) => b.famine - a.famine || b.starve * b.people - a.starve * a.people);
   const trs = Array.isArray(triage) ? triage : null;
   const target = stateId ?? list[0]?.id ?? null;

@@ -16,17 +16,14 @@ import { esc } from './html.js';
 import { icon } from './icons.js';
 import { directArgs } from './directbuild.js';
 import { orderLabel } from '../orders.js';
+import { stapleMaker } from '../../core/pm.js';
 
 export const ORDER_WEEKS = 26;
 export const orderArgs = (kind, state, good, weeks = ORDER_WEEKS) => ({ kind, state, good, weeks });
 const nm = (tables, t, id) => tables?.[t]?.rows?.find((r) => r.id === id)?.name ?? id;
 
-/** stapleBuilding(tables, good) -> building type id (the start method that makes `good`), or null. */
-export function stapleBuilding(tables, good) {
-  const ms = (tables?.methods?.rows ?? []).filter((m) => m.outputs?.some((o) => o.good === good && o.qty > 0));
-  const m = ms.find((x) => x.start && !x.openTech) ?? ms.find((x) => x.start) ?? ms[0];
-  return m?.building ?? null;
-}
+/** stapleBuilding(tables, good) -> building type id that makes `good` (core/pm.js stapleMaker), or null. */
+export const stapleBuilding = stapleMaker;
 
 const btn = (cls, ic, label, attr, title) => `<button type="button" class="${cls}" ${attr} title="${esc(title)}">${icon(ic)}${esc(label)}</button>`;
 

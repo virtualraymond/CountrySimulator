@@ -13,9 +13,10 @@ import * as centralbank from './centralbank.js';
 import * as firms from './firms.js';
 import * as bonds from './bonds.js';
 import * as investment from './investment.js';
+import { BANKING } from './consts.js';
 
 /** Banking law steps (laws ids banking.*), stored per nation in nations.banking. */
-export const BANKING = Object.freeze({ NONE: 0, FREE: 1, CHARTERED: 2, CENTRAL: 3 });
+export { BANKING };   // finance/consts.js (the screens import it from there)
 export const BANKING_LAW_IDS = Object.freeze(['banking.no_banking', 'banking.free_banking', 'banking.chartered_banks', 'banking.central_bank']);
 
 /** Reserve and capital ratios by Banking law (money s.4). Central: capital x the central bank's factor from T-44. */

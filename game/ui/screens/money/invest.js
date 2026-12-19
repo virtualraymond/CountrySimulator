@@ -11,14 +11,14 @@ import { table, rowsFromHtml } from '../../kit/table.js';
 import { pctBar } from '../../kit/bar.js';
 import { pct } from '../../kit/fmt.js';
 import { kvHtml, cardHtml, noteHtml, adviceHtml, tabBtn, actButton, selectInput } from './index.js';
+import { DEMAND_GROWTH } from '../../../core/finance/consts.js';
 
 export const id = 'invest';
 export const name = 'Investment';
 const ICON = 'crane';
 export { ICON as icon };
 
-/** INVEST.DEMAND_GROWTH (core/finance/investment.js): demand growth expected over a build. */
-export const DEMAND_GROWTH = 0.03;
+export { DEMAND_GROWTH };   // core/finance/consts.js
 
 /** Links: a building type opens its page (planner: sites, plan, why), a state opens its Buildings tab. */
 const sidOf = (m, s) => (typeof s === 'number' ? m.ids.states?.[s] : s);

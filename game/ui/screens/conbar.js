@@ -7,14 +7,13 @@
 import { esc } from '../kit/html.js';
 import { num, pct } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
-import { goodName, stateName } from '../kit/pricetip.js';
+import { goodName, stateName, typeName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
 import { morph } from './morph.js';
 
 export const id = 'conbar';
 export const MAX_TILES = 7;
 
-const typeName = (tables, type) => tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
 
 /** tileHtml(tables, p, waiting) -> one project: building icon, progress bar, tooltip with name, state, progress or stall. */
 function tileHtml(tables, p, waiting) {

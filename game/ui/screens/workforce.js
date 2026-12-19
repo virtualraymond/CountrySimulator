@@ -14,6 +14,8 @@ import { num, pct, money, MINUS } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
 import { channelChips } from '../kit/peasants.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
+import { typeName, stateName, goodName } from '../kit/pricetip.js';
+import { ownStatesOf } from '../kit/own.js';
 
 /** Sort keys of the professions table (also used for the per-state rows of an open profession). */
 export const WF_SORT = Object.freeze({ name: (r) => r.name, heads: (r) => r.heads, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot, open: (r) => r.open,
@@ -84,7 +86,7 @@ export function workforceModel(tables, snap, statik, me = 0, state = null) {
   const ids = statik?.ids?.professions ?? rows.map((r) => r.id);
   const stateNation = statik?.stateNation ?? [];
   const nS = stateNation.length, nP = ids.length;
-  const own = stateNation.map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
+  const own = ownStatesOf(stateNation, me);
   const cap = statik?.capital?.[me];
   const at = Number.isInteger(state) && own.includes(state) ? state : own.includes(cap) ? cap : own[0] ?? -1;
   const A = snap?.arrays ?? {};
@@ -103,7 +105,7 @@ export function workforceModel(tables, snap, statik, me = 0, state = null) {
   });
   const hireable = onPlot ? own.reduce((t, s) => { for (let p = 0; p < nP; p++) t += onPlot[s * nP + p] || 0; return t; }, 0) : 0;
   const stateIds = statik?.ids?.states ?? [];
-  const stateNames = stateIds.map((sid) => tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid);
+  const stateNames = stateIds.map((sid) => stateName(tables, sid));
   return { rows: list, own, at, stateIds, stateNames, hasPeople: !!head, levels: !!wl, plots: !!onPlot, nid: statik?.ids?.nations?.[me] ?? null,
     ...(() => { const r = shortages(list, open, jobless, statik, own, stateNames, nP, hireable); return { short: r.short, covered: r.covered }; })() };
 }
@@ -162,7 +164,7 @@ export function switchNote(x, tables) {
   if (!dear) return '';
   const other = (x.prices ?? []).filter((p) => p.good !== dear.good && p.share > 0.05).sort((a, b) => b.share - a.share)[0];
   if (!(dear.share > 0) && !other) return '';   // a good nobody buys here (not made yet): its price says nothing
-  const nm = (id) => tables?.goods?.rows?.find((r) => r.id === id)?.name ?? id;
+  const nm = (id) => goodName(tables, id);
   return ` <small class="tn tn-warn">${icon('up-arrow', { size: 11 })}${esc(nm(dear.good))} ${esc(num(dear.ratio, 1))}× normal${other ? `: ${esc(pct(other.share))} on ${esc(nm(other.good))}` : ''}</small>`;
 }
 
@@ -189,8 +191,8 @@ function subRows(r, model, sort = null) {
  * info = the 'hhbuy' prof detail.
  */
 export function linksRow(r, info, tables, cols, model = null) {
-  const tn = (id) => tables?.buildings?.rows?.find((x) => x.id === id)?.name ?? id;
-  const gn = (id) => tables?.goods?.rows?.find((x) => x.id === id)?.name ?? id;
+  const tn = (id) => typeName(tables, id);
+  const gn = (id) => goodName(tables, id);
   const work = (info?.employers ?? []).slice(0, 6).map((e) => `<button type="button" class="lk" ${attrs({ 'data-open': 'planner', 'data-args': JSON.stringify({ type: e.type }) })} title="${esc(`${num(e.sites)} sites; ${kHeads(e.employed)} of ${kHeads(e.full)} workers at full capacity`)}">${esc(tn(e.type))} <b>${esc(kHeads(e.employed))}</b>${e.full > e.employed * 1.1 ? `<small> / ${esc(kHeads(e.full))}</small>` : ''}</button>`).join(' · ');
   const buy = (info?.rows ?? []).slice(0, 6).map((g) => `<button type="button" class="lk" ${attrs({ 'data-open': 'market', 'data-args': JSON.stringify({ good: g.good }) })}>${goodChip(g.good, gn(g.good))} <small>${esc(pct(g.share))}</small></button>`).join(' ');
   const bs = (r.byState ?? []).filter((x) => Number.isFinite(x.open) || Number.isFinite(x.jobless));

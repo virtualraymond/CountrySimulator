@@ -15,6 +15,9 @@ import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.j
 import { treemap } from '../kit/treemap.js';
 import { POP } from '../../core/pop/params.js';
 import { foodSecModel, foodSecHtml, foodSecBadge, FOODSEC_CSS } from './foodsec.js';
+import { stapleGood, labourParams } from '../../core/labour/params.js';
+import { stateName } from '../kit/pricetip.js';
+import { ownStatesOf } from '../kit/own.js';
 
 /** Sort keys of the states table. */
 export const PP_SORT = Object.freeze({ name: (r) => r.name, people: (r) => r.people, fed: (r) => r.fed, jobless: (r) => r.jobless, onPlot: (r) => r.onPlot,
@@ -61,9 +64,12 @@ function stateLiving(A, s, nP) {
   return w > 0 ? t / w : undefined;
 }
 
+/** staplePick(tables) -> the id of the nation's staple good: core's stapleGood (the one households.staple is set from). */
 export function staplePick(tables) {
   const rows = tables?.goods?.rows ?? [];
-  return rows.find((r) => r.need === 'staple')?.id ?? rows.find((r) => r.id === 'grain')?.id ?? null;
+  let g = -1;
+  try { g = stapleGood(tables, labourParams(tables)); } catch { g = rows.findIndex((r) => r.id === 'grain'); }   // hand-made tables without the labour inputs
+  return rows[g]?.id ?? null;
 }
 
 /** populationModel(tables, snap, statik, me, watch) -> rows per own state. */
@@ -71,7 +77,7 @@ export function populationModel(tables, snap, statik, me = 0) {
   const sn = statik?.stateNation ?? [];
   const nS = sn.length, nP = statik?.ids?.professions?.length ?? 0;
   const ids = statik?.ids?.states ?? [];
-  const names = (s) => tables?.states?.rows?.find((r) => r.id === ids[s])?.name ?? ids[s] ?? String(s);
+  const names = (s) => (ids[s] != null ? stateName(tables, ids[s]) : String(s));
   const A = snap?.arrays ?? {};
   const S = (k) => (A[k] && A[k].length === nS ? A[k] : undefined);
   const head = A.pHead && nP > 0 && A.pHead.length === nS * nP ? A.pHead : undefined;
@@ -219,7 +225,7 @@ export function strataModel(tables, snap, statik, me = 0) {
   const sp = (a) => (a && nP > 0 && a.length === nS * nP ? a : undefined);
   const head = sp(A.pHead), wage = sp(A.pWage), liv = sp(A.pWl) ?? sp(A.pLiving), fed = sp(A.pFed);
   if (!head) return null;
-  const own = sn.map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
+  const own = ownStatesOf(sn, me);
   const per = ids.map((pid, p) => {
     const q = { id: pid, p, name: tables?.professions?.rows?.find((r) => r.id === pid)?.name ?? pid, h: 0, wn: 0, wd: 0, ln: 0, ld: 0, fn: 0, fd: 0 };
     for (const s of own) {

@@ -16,6 +16,7 @@ import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
 import { techId } from '../pm.js';
 import { NLG, L as LG } from '../politics/consts.js';
+import { QUEUE } from './consts.js';
 
 export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
 // Innovation is Victoria 3's rule (Raymond 18 Dec 2026; design production-methods-tech.md): a base, plus universities,
@@ -45,7 +46,7 @@ export const DISC_CAP = 0.70;         // total discount cap (design)
 export const PAT_NONE = 1.5;          // own Patents = none: spread x1.5 (P)
 export const PAT_STRONG = 0.5;        // inventor's Strong patents: everyone else's spread x0.5 (P)
 export const PAT_YEARS_W = 780;       // for 15 years (P)
-export const QUEUE = 4;
+export { QUEUE };   // research/consts.js
 export const SRC = Object.freeze({ UNI: 0, LAB: 1, PUBLIC: 2, PRESS: 3, ACADEMY: 4 });
 export const NSRC = 5;
 export const DEFAULT_LIT = 0.30;      // stand-in literacy (P; R6)

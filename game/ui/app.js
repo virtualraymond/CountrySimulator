@@ -22,6 +22,7 @@ import { MAPS, DEFAULT_MAP, claimPlayer } from './session.js';
 import { applyScale, uiSize, setUiSize, SIZE_STEP, SIZE_MIN, SIZE_MAX, scaleFor } from './kit/scale.js';
 import { applyBanners } from './screens/laws.js';
 import { createOrders } from './orders.js';
+import { ownStates } from './kit/own.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel) => document.querySelector(sel);
@@ -431,11 +432,6 @@ async function boot() {
   applyBanners(document.documentElement);   // --bn-* / --bg-* paintings for panel backgrounds (theme.css)
   setSpeed(0);   // light the dial at its last speed and show the pause plate
 
-  function ownStates() {
-    const sn = store.static?.stateNation ?? [];
-    return sn.map((n, s) => (n === ctx.me ? s : -1)).filter((s) => s >= 0);
-  }
-
   // Space is pause/run on every screen, dialog and focused control. It is caught on window in the capture phase, before any
   // screen's own Space handler or a focused button's native click; only typing in a text field keeps Space as a character.
   const typing = (t) => t?.isContentEditable || t?.tagName === 'TEXTAREA'
@@ -463,7 +459,7 @@ async function boot() {
     } else if (k === '+' || k === '=' || k === '-' || k === '−') {
       bus.emit('zoom', { dir: k === '+' || k === '=' ? 1 : -1 });
     } else if (k === '[' || k === ']') {
-      const own = ownStates();
+      const own = ownStates(store, ctx.me);
       if (!own.length) return;
       const i = own.indexOf(selState);
       const next = own[(i < 0 ? 0 : i + (k === ']' ? 1 : -1) + own.length) % own.length];

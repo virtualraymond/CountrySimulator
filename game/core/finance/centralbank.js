@@ -7,6 +7,7 @@
 import { BANKING, RATIOS } from './banks.js';
 import * as currency from './currency.js';
 import { unemployment as joblessShare } from '../people.js';
+import { CARD } from './consts.js';
 
 /** Tech gates (tech_tree.md owns ids). */
 export const GATE = Object.freeze({
@@ -110,7 +111,7 @@ export function tools(world, tables, n) {
  * reads CARD.BAILOUT when it calls fail(); cleared when the Panic ends.
  */
 export const MANUAL = Object.freeze({ RATE: 1, LIMIT: 2 });
-export const CARD = Object.freeze({ NONE: 0, LEND: 1, BAILOUT: 2, FAIL: 3, SUSPEND_GOLD: 4 });
+export { CARD };   // finance/consts.js
 const CARD_IDS = Object.freeze(['none', 'lend', 'bailout', 'fail', 'suspend_gold']);
 const RING = 13;            // month-end loan book ring (lending growth over 12 months)
 

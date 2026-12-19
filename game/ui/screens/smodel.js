@@ -10,6 +10,7 @@
 //   eatFromPlots(A, s)                share of the people who eat from their own plot, or null
 
 import { ok } from '../kit/fmt.js';
+import { levelsAt } from '../kit/levels.js';
 
 export const gdpYear = (A, s) => (ok(A?.sOutput?.[s]) ? A.sOutput[s] * 52 : null);
 
@@ -38,7 +39,7 @@ export function infraUse(store, tables, s) {
     if (b.state !== s) return;
     const r = rows.find((x) => x.id === b.type);
     if (r?.group !== 'Transport') return;
-    const l = A.bLevels?.[i] || A.bBuilt[i] || 0;
+    const l = levelsAt(A, b, i);
     if (!(l > 0)) return;
     const run = ok(A.bRun?.[i]) ? Math.max(0, Math.min(1, A.bRun[i])) : 1;
     lv += l; used += l * run; n++;

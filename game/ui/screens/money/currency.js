@@ -9,6 +9,7 @@ import { table } from '../../kit/table.js';
 import { kvHtml, cardHtml, actButton, pvSlot, numInput, noteHtml, adviceHtml, openBtn, tabBtn } from './index.js';
 import { spark } from '../../kit/spark.js';
 import { spanText } from './budget.js';
+import { STANDARD } from '../../../core/finance/consts.js';
 
 export const id = 'currency';
 export const name = 'Currency';
@@ -18,7 +19,6 @@ export { ICON as icon };
 /** core/finance/currency.js STANDARD order (static labels). */
 export const STANDARDS = Object.freeze([['silver', 'Silver standard', 'coin'], ['bimetallic', 'Bimetallic', 'coin'],
   ['gold', 'Gold standard', 'gold'], ['paper', 'Paper money', 'scroll']]);
-const GOLD = 2;
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -51,7 +51,7 @@ export function currencyAdvice(m) {
   const out = ok(g) && g < 0 && !trickle;
   const tone = out && ok(metal) && metal / -g < 52 ? 'neg' : out ? 'warn' : 'pos';
   const title = trickle ? 'Gold is trickling out' : out ? 'Gold is flowing out' : ok(g) && g > 0 ? 'Gold is flowing in' : 'Currency steady';
-  const meaning = out ? `Less metal behind the money tightens credit${st === GOLD ? ' and, on the gold standard, can force a suspension' : ''}. Sell more abroad or buy less.`
+  const meaning = out ? `Less metal behind the money tightens credit${st === STANDARD.GOLD ? ' and, on the gold standard, can force a suspension' : ''}. Sell more abroad or buy less.`
     : 'Metal behind the money is safe; credit can grow.';
   const todo = out ? [openBtn('trade', { tab: 'goods' }, 'See imports and exports', 'trade'), openBtn('market', {}, 'See goods in the market', 'market'), tabBtn('central', 'Set the bank rate', 'bank')]
     : [openBtn('trade', { tab: 'goods' }, 'Open Trade', 'trade')];
@@ -95,7 +95,7 @@ export function html(m) {
   const fx = cardHtml('Exchange', 'trade', `<div class="tblwrap">${table({ sortId: 'fx', cols: [{ key: 'nation', sort: true, label: 'Nation' }, { key: 'standard', sort: true, label: 'Standard' },
     { key: 'rate', sort: true, label: 'One of ours buys', num: true }], rows, empty: 'No other nations' })}</div>${noteHtml('info', 'Rates include the exchange fee. Hover a rate for its parts.')}`);
 
-  const isGold = st === GOLD;
+  const isGold = st === STANDARD.GOLD;
   const suspend = `<div class="tool first"><div class="nm">${icon('gold')}Suspend gold payments</div><div class="ctl">`
     + (isGold ? actButton({ cmd: 'suspendGold', slot: 'suspend', label: 'Suspend gold payments', icon: 'gold',
       title: 'The currency leaves gold for paper at once. Going back needs metal worth a third of the notes.' })

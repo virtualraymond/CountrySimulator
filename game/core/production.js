@@ -23,7 +23,7 @@ import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf, subsistOf, plotWorkers } from './labour/plots.js';
 import { CONSTRUCTION, serviceOf, noteSectorBid } from './finance/construction.js';
-import { composeRow } from './pm.js';
+import { composeRow, stapleMaker } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -43,6 +43,8 @@ export const INPUT_WEEKS = 4;
 export const INPUT_REFILL = 4;
 /** Payout buffer (PROVISIONAL): a building keeps 4 weeks of its costs as working cash. */
 export const BUFFER_WEEKS = 4;
+/** An input delivered under this share of what a week needs counts as short (the Why? walk and the building page say so at the same cut-off). */
+export const SHORT_FILL = 0.95;
 /** Local carting (markets.md s.1.2): 0.01 x bulk haulage units per unit sold, halved with a railway in the state. */
 export const CARTING_PER_BULK = 0.01;
 export const CARTING_SERVICE = 'haulage';
@@ -372,7 +374,7 @@ export function inputFactor(world, tables, bd, r, scale = 1) {
       if (bd.inFill) bd.inFill[i] = d;
     } else d = delivered(bd, i);
     if (d < factor) factor = d;
-    if (d < 0.95) shortages.push(i);
+    if (d < SHORT_FILL) shortages.push(i);
   }
   factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * factor;
   bd.inFactor = factor;
@@ -409,7 +411,7 @@ function postingFactor(ctx, P, bd, r) {
   const scale = r.inputs.length && isSector(ctx.tables, bd) ? cpUse(ctx, P, bd.state) : 1;
   const f = inputFactor(ctx.world, ctx.tables, bd, r, scale);
   if (r.inputs.length) { P.factors.set(bd, f); useInputs(ctx, bd, r, scale, f.factor); }
-  const short = f.factor < 0.95;
+  const short = f.factor < SHORT_FILL;
   bd.acct.shortInputs = f.shortages;
   if (short !== bd.short) {
     bd.short = short;
@@ -1002,3 +1004,6 @@ export function remapBuildings(records, maps, tables) {
   }
   return out;
 }
+
+/** stapleBuilding(tables, g) -> the building type whose default recipe makes goods index g (first output first): pm.js stapleMaker over the compiled recipes. The famine page and the Why? walks use it. */
+export const stapleBuilding = (tables, g) => stapleMaker(tables, tables.goods.rows[g]?.id, (t, type) => recipeOf(t, { type }).outputs.map((o) => ({ good: o.item.kind === 'good' ? t.goods.rows[o.item.idx]?.id : null, qty: o.perCap })));

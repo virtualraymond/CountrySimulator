@@ -13,6 +13,7 @@ import { unrealizedSection } from './states.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
 import { treemap } from '../../kit/treemap.js';
 import { weekBalance } from '../weekbal.js';
+import { goodName, typeName, stateName } from '../../kit/pricetip.js';
 
 export const id = 'budget';
 export const name = 'Overview';   // Victoria 3's first Budget tab
@@ -244,7 +245,6 @@ export function taxControlsHtml(m, taxes) {
   if (!on || !rate) return noteHtml('lock', 'Tax controls: not yet on this map.');
   const band = m.row('taxBand', m.me, BAND_IDS.length), nG = m.ids?.goods?.length ?? 0, duty = nG ? m.row('dutyRate', m.me, nG) : null;
   const tMint = m.v('mintWeek') ?? 0;
-  const goodName = (gid) => m.tables?.goods?.rows?.find((r) => r.id === gid)?.name ?? gid;
   const rows = TAX_SLOTS.map(([k, label], t) => {
     const amt = k === 'tariffs' ? taxes?.[5] : taxes?.[t];
     const val = taxes && Number.isFinite(amt) ? v3Money(amt, 1, { explain: k === 'tariffs' ? null : `taxrate:${m.meId}:${k}` }) : notYet();
@@ -264,11 +264,11 @@ export function taxControlsHtml(m, taxes) {
       };
       const subs = !on[t] ? '' : k === 'income'
         ? BAND_IDS.map((b, j) => sub(`${b[0].toUpperCase()}${b.slice(1)} incomes`, band?.[j] ?? 0, RATE.BAND_MIN[j], RATE.BAND_MAX[j], 'set_tax', { tax: 'income', band: b })).join('')
-        : DUTY_GOODS.map((gid) => { const g = m.ids.goods.indexOf(gid); return g < 0 || !duty ? '' : sub(goodName(gid), duty[g], RATE.DUTY_MIN, RATE.DUTY_MAX, 'set_duty', { good: gid }); }).join('');
+        : DUTY_GOODS.map((gid) => { const g = m.ids.goods.indexOf(gid); return g < 0 || !duty ? '' : sub(goodName(m.tables, gid), duty[g], RATE.DUTY_MIN, RATE.DUTY_MAX, 'set_duty', { good: gid }); }).join('');
       if (k === 'duty') {
         // Victoria 3's Consumption Taxes: a round icon per taxed good under the name, and a + to add one
         const taxed = on[t] && duty ? DUTY_GOODS.filter((gid) => { const g = m.ids.goods.indexOf(gid); return g >= 0 && duty[g] > 0; }) : [];
-        const icons = on[t] ? `<span class="v3icons">${taxed.map((gid) => `<span class="rb" title="${esc(`${goodName(gid)}: ${fmtPct(duty[m.ids.goods.indexOf(gid)], 1)}`)}">${icon(`g-${gid}`, { size: 20, label: goodName(gid) })}</span>`).join('')}<span class="rb plus" title="Tax another good: open the line">+</span></span>` : '';
+        const icons = on[t] ? `<span class="v3icons">${taxed.map((gid) => `<span class="rb" title="${esc(`${goodName(m.tables, gid)}: ${fmtPct(duty[m.ids.goods.indexOf(gid)], 1)}`)}">${icon(`g-${gid}`, { size: 20, label: goodName(m.tables, gid) })}</span>`).join('')}<span class="rb plus" title="Tax another good: open the line">+</span></span>` : '';
         return v3Row({ key: `tax:${k}`, name: `${esc(label)}${icons}`, cls: on[t] ? 'v3-duty' : '', sub: on[t] ? '' : (locked ? 'Locked' : 'Not collected'), mid: on[t] ? '' : offMid, val, title, pv: pvSlot(`tax-${k}`), detail: subs + sw });
       }
       const bands = on[t] && band ? `by band: ${band.map((x) => fmtPct(x, 1)).join(' / ')}` : (locked ? 'Locked' : 'Not collected');
@@ -340,7 +340,7 @@ export function spendControlsHtml(m, spend, funding = null) {
   return order.map((i) => {
     const [k, label] = LINES[i];
     if (k === 'state_works') {
-      const plan = funding?.cap ? `<div class="dl"><span class="k">Construction queue</span>${funding.queue.length} waiting</div><div class="dl">${funding.queue.map((q) => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({ state: q.state, type: q.type, plan: true }))}">${esc(m.tables?.buildings?.rows?.find((b) => b.id === q.type)?.name ?? q.type)} · ${esc(m.tables?.states?.rows?.find((s) => s.id === q.state)?.name ?? q.state)} × ${q.size}</button>`).join(' ')}</div>` : '';
+      const plan = funding?.cap ? `<div class="dl"><span class="k">Construction queue</span>${funding.queue.length} waiting</div><div class="dl">${funding.queue.map((q) => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({ state: q.state, type: q.type, plan: true }))}">${esc(typeName(m.tables, q.type))} · ${esc(stateName(m.tables, q.state))} × ${q.size}</button>`).join(' ')}</div>` : '';
       const pause = `<span class="v3stack">${v3Btn({ cmd: 'set_works_pause', args: { paused: true }, label: 'Pause All', slot: 'sw-pause', title: 'Pause every government construction: no new starts, no funding' })}`
         + `${v3Btn({ cmd: 'set_works_pause', args: { paused: false }, label: 'Resume All', slot: 'sw-pause', title: 'Resume government construction' })}</span>`;
       return v3Row({ key: `sp:${k}`, name: 'Construction', mid: pause, val: valOf(i, k), pv: pvSlot('sw-pause'), cls: 'v3-cons',

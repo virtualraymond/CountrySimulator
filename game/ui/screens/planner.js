@@ -11,15 +11,16 @@ import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.j
 import { money, num, pct, kHeads } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
 import { registerTip } from '../kit/tooltip.js';
-import { goodName, stateName, nationName } from '../kit/pricetip.js';
+import { goodName, stateName, nationName, typeName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
-import { knownFn } from './building.js';
 import { siteModel } from './bmodel.js';
 import { morph } from './morph.js';
 import { gdpYear, popOf } from './smodel.js';
 import { isInfra } from '../../core/fiscal/statebuild.js';
 import { LIMIT } from '../../core/map/land.js';
+import { levelsAt } from '../kit/levels.js';
+import { knownOf } from '../kit/known.js';
 
 export const id = 'planner';
 const reasons = {
@@ -55,8 +56,8 @@ export function compareStates(ctx, quote) {
   }));
   (store.lists.buildings ?? []).forEach((b, i) => {
     const row = rows.get(b.state);
-    if (!row || b.type !== args.type) return;
-    const lvN = a.bLevels?.[i] ?? a.bBuilt?.[i];   // V3WAY s.5: whole levels built
+    if (!row || b.type !== args.type || b.into != null) return;   // an absorbed record is no site
+    const lvN = levelsAt(a, b, i);   // V3WAY s.5: whole levels built
     row.sites.push({ id: b.id, levels: lvN, profit: a.bProfit?.[i] });
     row.levels += lvN ?? 0;
     row.profit += a.bProfit?.[i] ?? 0;
@@ -103,7 +104,6 @@ function fixHtml(ctx, inv, r, others) {
   return out.join(' ');
 }
 
-const typeName = (ctx, type) => ctx.tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
 
 /** lockNote(tables, type) -> "Needs Water-frame spinning (P-27) first: …" when its first method waits on a tech, else null. Pure. */
 export function lockNote(tables, type) {
@@ -125,7 +125,7 @@ const chipHtml = (kind, text, iconId, title = '') =>
 
 /** isLocked(ctx, type) -> true when the type itself, or every way of running it, waits on a tech the player lacks. */
 export function isLocked(ctx, type) {
-  const known = knownFn(ctx.store, ctx.me);
+  const known = knownOf(ctx.store, ctx.me);
   if (!known) return false;
   const row = ctx.tables?.buildings?.rows?.find(b => b.id === type);
   if ((row?.unlockTechs ?? []).some(x => !known(x))) return true;
@@ -138,7 +138,7 @@ function siteCounts(ctx) {
   const out = new Map(), sn = ctx.store?.static?.stateNation, A = ctx.store?.snap?.arrays ?? {};
   (ctx.store?.lists?.buildings ?? []).forEach((b, i) => {
     if (sn && sn[b.state] !== ctx.me) return;
-    const lv = A.bLevels || A.bBuilt ? (A.bLevels?.[i] || A.bBuilt?.[i] || 0) : 1;
+    const lv = A.bLevels || A.bBuilt ? levelsAt(A, b, i) : 1;   // no level figures: one level
     out.set(b.type, (out.get(b.type) ?? 0) + lv);
   });
   return out;
@@ -187,7 +187,7 @@ export function pickerHtml(ctx, view = {}, busy = new Map()) {
 export function investorChip(ctx, q) {
   const inv = q?.investors;
   if (!inv) return '';
-  const { tables, store, me } = ctx, known = knownFn(store, me);
+  const { tables, store, me } = ctx, known = knownOf(store, me);
   const techName = (x) => tables.techs?.rows?.find((r) => r.id === x)?.name ?? x;
   if (inv.fixed) return chipHtml('info', 'Every state has one', 'trade', reasons.fixed);
   if (inv.public) return chipHtml('info', 'Only the government builds this', 'treasury', 'Private investors never build this type. Pick a state below and press Build.');
@@ -213,7 +213,7 @@ export function investorChip(ctx, q) {
 export function subsidyHtml(ctx, q, view = {}) {
   const sb = q?.subsidy, type = ctx.args?.type;
   if (!sb || q?.investors?.public || !type) return '';
-  const name = typeName(ctx, type);
+  const name = typeName(ctx.tables, type);
   const on = (sb.active ?? []).find((x) => x.type === type && x.kind === 'subsidy');
   const what = `The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line. It does not build anything itself.`;
   const head = `<span class="pn-sbh">${icon('coin', { size: 16 })}Subsidy</span>`;
@@ -275,7 +275,7 @@ function heroHtml(ctx, q, view, none = false) {
   const presets = `<div class="pn-presets" role="group" aria-label="levels per order"><span>Levels:</span>${PRESETS.map((p) => `<button type="button" data-size="${p}" class="${(p === 'max' ? view.max : !view.max && view.size === p) ? 'on' : ''}" aria-pressed="${p === 'max' ? !!view.max : !view.max && view.size === p}"${p === 'max' ? ' title="Build as many levels as each state has room for"' : ''}>${p === 'max' ? 'Max' : p}</button>`).join('')}</div>`;
   const allWhat = view.max ? 'every level of room' : `${num(n)} level${n === 1 ? '' : 's'}`;
   const all = `<button type="button" class="pn-all" data-build-all title="Queue government construction in every state that has room, up to the queue limit">(Build All) Queue ${allWhat} in every state with room</button>`;
-  return `<header class="pn-top"><div class="pn-ask">Select in which <b>State</b> to build <span class="pn-what">${esc(typeName(ctx, type))}</span></div>${cost}`
+  return `<header class="pn-top"><div class="pn-ask">Select in which <b>State</b> to build <span class="pn-what">${esc(typeName(ctx.tables, type))}</span></div>${cost}`
     + (good ? `<div class="pn-dim">${args.role === 'input' ? 'Uses' : 'Makes'} ${esc(good)} · <button type="button" class="lnk" data-return-good>Back to ${esc(good)}</button></div>` : '') + `</header>`
     + (none ? '' : presets + all);
 }
@@ -317,13 +317,13 @@ export function missingHtml(ctx, q, rows = stateRows(ctx, q)) {
   const acts = [need.good ? link(`Import ${goodName(tables, need.good)}`, 'trade', { tab: 'routes', good: need.good }) : '',
     link('Show resources on the map', 'map', { overlay: 'resources' })].filter(Boolean).join(' ');
   return `<section class="pn-none" role="status"><h3>${icon('barred-gate', { size: 16 })}None of your states has ${esc(need.what)}</h3>`
-    + `<p>A ${esc(typeName(ctx, type))} can only be built where there is ${esc(need.what)}. ${where.length ? `${num(where.length)} state${where.length === 1 ? ' has' : 's have'} it:` : 'No state in the world has it.'}</p>`
+    + `<p>A ${esc(typeName(ctx.tables, type))} can only be built where there is ${esc(need.what)}. ${where.length ? `${num(where.length)} state${where.length === 1 ? ' has' : 's have'} it:` : 'No state in the world has it.'}</p>`
     + (where.length ? `<ul class="pn-where">${list}${more}</ul>` : '') + `<div class="pn-line">${acts}</div></section>`;
 }
 
 /** notesHtml(ctx, q, view) -> under the table: the investors' verdict, the subsidy, better methods to come. */
 function notesHtml(ctx, q, view) {
-  const { tables } = ctx, type = ctx.args.type, known = knownFn(ctx.store, ctx.me);
+  const { tables } = ctx, type = ctx.args.type, known = knownOf(ctx.store, ctx.me);
   const ms = (tables.methods?.rows ?? []).filter(m => m.building === type);
   const techName = (x) => tables.techs?.rows?.find((r) => r.id === x)?.name ?? x;
   const later = known ? ms.filter(m => (m.needs ?? []).length && !m.needs.every(x => known(x))) : [];
@@ -380,7 +380,7 @@ export function stateRows(ctx, q) {
   const invBy = new Map((q?.investors?.states ?? []).map(r => [r.state, r]));
   const A = ctx.store?.snap?.arrays ?? {}, ids = ctx.store?.static?.ids?.states ?? [], list = ctx.store?.lists?.buildings ?? [];
   const built = new Map(), bidOf = new Map();   // state id -> levels of this type built; state id -> that building's list index (its page)
-  list.forEach((bd, i) => { if (bd.type === q?.type) { const id = ids[bd.state]; built.set(id, (built.get(id) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0)); if (!bidOf.has(id)) bidOf.set(id, i); } });
+  list.forEach((bd, i) => { if (bd.type === q?.type) { const id = ids[bd.state]; built.set(id, (built.get(id) ?? 0) + (levelsAt(A, bd, i))); if (!bidOf.has(id)) bidOf.set(id, i); } });
   const rows = (q?.states ?? []).map(s => {
     const r = invBy.get(s.state) ?? null;
     const ret = r?.ret ?? r?.ownRet ?? null, hurdle = r?.hurdle ?? null;
@@ -388,7 +388,7 @@ export function stateRows(ctx, q) {
     const block = blockOf(s, r, roomLv, cap), open = block?.key !== 'room';   // only a full state stops the government; the rest is the investors' view
     const { bal, adj, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
     const pw = bal != null && r?.staffPerUnit > 0 ? 52 * bal / r.staffPerUnit : null;   // Balance a year per 1,000 workers (the wage unit): a level's weekly Balance x 52 / its staff in thousands
-    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need, queued: (q?.investors?.queued ?? []).map(x => ({ levels: x.levels, type: typeName(ctx, x.type) })),
+    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need, queued: (q?.investors?.queued ?? []).map(x => ({ levels: x.levels, type: typeName(ctx.tables, x.type) })),
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
   const key = r => expandNow(r)?.earn ?? r.bal ?? -Infinity;
@@ -420,7 +420,7 @@ export function buildFace(ctx, q, r, view) {
   if (r.canBuild) return { label: `Build ×${num(size)}`, icon: 'crane', off: false, size, why: `The government builds ${num(size)} new level${size === 1 ? '' : 's'} here, paid from the budget${r.cost != null ? `: about ${money(perLevel(r, q) * size)}` : ''}.` };
   const code = r.q.reason, offWhy = code ? reason(code) : (r.block?.why ?? '');
   const techName = (x) => ctx.tables?.techs?.rows?.find((t) => t.id === x)?.name ?? x;
-  const known = knownFn(ctx.store, ctx.me), missing = (q.investors?.unlockTechs ?? []).filter((x) => known && !known(x));
+  const known = knownOf(ctx.store, ctx.me), missing = (q.investors?.unlockTechs ?? []).filter((x) => known && !known(x));
   const label = code === 'law' ? `Law: ${ECON_NAME[ctx.store?.snap?.arrays?.econ?.[ctx.me]] ?? 'reserved'}` : code === 'law_share' ? 'State share full'
     : code === 'locked' ? (missing.length ? `Needs ${techName(missing[0])}` : 'Locked') : code === 'not_own' ? 'Not yours' : code ? 'Unavailable' : (r.block?.label ?? 'Unavailable');
   return { label, icon: 'lock', off: true, size, why: `${BUILD_OFF[code] ?? r.block?.label ?? 'Cannot build'}: ${offWhy}` };
@@ -484,7 +484,7 @@ function resCell(ctx, id) {
 export function expandTip(c, q, v, state, hint = null) {
   const r = stateRows(c, q).find((x) => x.state === state);
   if (!r) return null;
-  const e = expandNow(r, v), face = buildFace(c, q, r, v), type = typeName(c, q.type);
+  const e = expandNow(r, v), face = buildFace(c, q, r, v), type = typeName(c.tables, q.type);
   const more = (r.q?.queued ?? 0) + (r.q?.building ?? 0) + (v?.sent?.[r.state] ?? 0);
   const row = (ic, html, cls = '') => `<div class="tip-r${cls}">${ic ? icon(ic, { size: 15 }) : ''}<span>${html}</span></div>`;
   const val = (x) => `<b class="${x >= 0 ? 'pos' : 'neg'}">${esc(signed(x))}</b>`;
@@ -546,12 +546,12 @@ export function queueHtml(ctx, q, view) {
   const waiting = q.queue ?? [], busy = !!view.queueBusy, off = (no) => (busy || no ? ' disabled' : '');
   waiting.forEach((x, k) => {
     if (!all && x.type !== q.type) return;
-    const name = `${typeName(ctx, x.type)} in ${stateName(tables, x.state)}`;
+    const name = `${typeName(ctx.tables, x.type)} in ${stateName(tables, x.state)}`;
     const tools = `<span class="pn-qact">
       <button type="button" data-qmove="${k}" data-dir="up" title="${esc(busy ? 'Order sent: advance one week' : 'Start sooner: move ' + name + ' up one place')}"${off(k === 0)}>${icon('up-arrow', { size: 13 })}</button>
       <button type="button" data-qmove="${k}" data-dir="down" title="${esc(busy ? 'Order sent: advance one week' : 'Start later: move ' + name + ' down one place')}"${off(k === waiting.length - 1)}>${icon('down-arrow', { size: 13 })}</button>
       <button type="button" data-qcancel="${k}" title="${esc(busy ? 'Order sent: advance one week' : 'Cancel ' + name + ': nothing has been paid on it yet')}"${off(false)}>${icon('cross', { size: 13 })}</button></span>`;
-    items.push(`<li class="pn-q">${icon(buildingIcon(x.type), { size: 24 })}<span class="pn-qs">${esc(stateName(tables, x.state))}${all ? ` · ${esc(typeName(ctx, x.type))}` : ''} × ${num(x.size)}</span>
+    items.push(`<li class="pn-q">${icon(buildingIcon(x.type), { size: 24 })}<span class="pn-qs">${esc(stateName(tables, x.state))}${all ? ` · ${esc(typeName(ctx.tables, x.type))}` : ''} × ${num(x.size)}</span>
       <span class="pn-prog wait"><i style="width:0"></i></span><span class="pn-qw">${icon('timer', { size: 13 })}place ${num(k + 1)}</span>${tools}</li>`);
   });
   return `<section class="pn-queue"><h3>${icon('crane', { size: 18 })}Construction queue
@@ -814,7 +814,7 @@ function review(kind) {
   const build = kind === 'state_build';
   const rr = build && row ? stateRows(ctx, quote).find(x => x.state === row.state) : null, size = rr ? orderSize(rr, view) : view.size;
   if (view.order || quote.size !== (view.max ? 1 : view.size) || (build ? !row || row.reason : quote.subsidy.reason)) return;
-  const type = ctx.args.type, name = typeName(ctx, type);
+  const type = ctx.args.type, name = typeName(ctx.tables, type);
   const where = build ? stateName(ctx.tables, row.state) : '';
   const label = build ? `${name} in ${where}: ${size} level${size === 1 ? '' : 's'}, about ${money((row.cost ?? 0) / quote.size * size)}`
     : `Subsidy: the treasury covers the losses of every privately owned ${name}`;
@@ -835,7 +835,7 @@ function buildNow(state) {
   const type = ctx.args.type, size = orderSize(rr, view);
   const receiptId = 'plan-' + (++receiptNumber);
   view.state = null;
-  view.last = { kind: 'state_build', label: `${typeName(ctx, type)} in ${rr.name}: ${size} level${size === 1 ? '' : 's'}, about ${money((perLevel(rr, quote) ?? 0) * size)}`, receiptId };
+  view.last = { kind: 'state_build', label: `${typeName(ctx.tables, type)} in ${rr.name}: ${size} level${size === 1 ? '' : 's'}, about ${money((perLevel(rr, quote) ?? 0) * size)}`, receiptId };
   view.sent = { ...(view.sent ?? {}), [state]: (view.sent?.[state] ?? 0) + size };
   quote = { ...quote, receipt: null };
   ctx.send({ kind: 'state_build', args: { type, state, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
@@ -844,7 +844,7 @@ function buildNow(state) {
 }
 /** buildAll(): at once, a Build order in every state that can take one (the queue has no cap, as in Victoria 3). */
 function buildAll() {
-  const type = ctx.args.type, name = typeName(ctx, type);
+  const type = ctx.args.type, name = typeName(ctx.tables, type);
   const rows = stateRows(ctx, quote).filter(r => r.canBuild && !buildFace(ctx, quote, r, view).off);
   if (!rows.length) { view.last = { kind: 'note', label: 'No state has room and may build it now.' }; paint(); return; }
   const lines = rows.map(r => ({ r, size: orderSize(r, view) })), total = lines.reduce((a, x) => a + (perLevel(x.r, quote) ?? 0) * x.size, 0);
@@ -858,7 +858,7 @@ function buildAll() {
 }
 /** stopSubsidy(): switch the national subsidy on this building type off (the same order the building page sends). */
 function stopSubsidy() {
-  const name = typeName(ctx, ctx.args.type);
+  const name = typeName(ctx.tables, ctx.args.type);
   if (!root || view.order) return;
   const receiptId = 'plan-' + (++receiptNumber);
   view.order = { kind: 'nudge', stop: true, label: `${name} subsidy`, receiptId };

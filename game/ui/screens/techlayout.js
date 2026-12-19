@@ -12,6 +12,7 @@
 //
 //   chainOf(rows, id) -> { back: Set, fwd: Set }   every need behind id and every tech that needs it (hover light)
 //   edgeCurve(points) -> SVG path d (the screen draws edges as smooth bronze curves between the routed end points)
+import { knownIn } from '../kit/known.js';
 
 export const DECADES = Object.freeze([1836, 1846, 1856, 1866, 1876, 1888]);
 export const LANES = Object.freeze(['P', 'T', 'S']);
@@ -112,7 +113,7 @@ export function chainOf(rows, id) {
 export function techStates({ rows, simIds = [], tech = null, me = 0, studying = -1, queue = [], year = null }) {
   const nT = simIds.length, at = new Map(simIds.map((id, i) => [id, i]));
   const nN = tech && nT ? Math.floor(tech.length / nT) : 0;
-  const known = (id, n = me) => { const i = at.get(id); return i != null && tech && nT ? tech[n * nT + i] === 1 : false; };
+  const known = (id, n = me) => knownIn(tech, simIds, n)?.(id) ?? false;
   const studyId = studying >= 0 ? simIds[studying] ?? null : null;
   const out = new Map();
   for (const r of rows) {

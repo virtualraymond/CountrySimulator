@@ -18,6 +18,7 @@ import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
 import { campaignOf, lawModel } from './laws.js';
 import { weekBalance, weekFigures } from './weekbal.js';
 import { enactCard, enactCardHtml, ENACT_CARD_CSS } from './enactcard.js';
+import { ownStatesOf } from '../kit/own.js';
 
 export const id = 'topbar';
 
@@ -48,7 +49,7 @@ const at = (a, i) => (a === undefined || a === null ? undefined : a[i]);
 /** topbarModel(get, opts) -> plain model of every item (absent fields stay undefined: R8). */
 export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = [], treasuryWeek = null } = {}) {
   const nid = meId ?? ids.nations?.[me] ?? String(me);
-  const own = stateNation.map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
+  const own = ownStatesOf(stateNation, me);
   const m = { nid };
   // The weekly balance is this week's budget: taxes, stamp duties and licence fees, and minting in, spending out. One formula
   // (weekbal.js) shared with the Budget, the Money head plate and the balance:<n> explain. The cash change stays the fallback.

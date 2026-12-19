@@ -84,8 +84,8 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
   const plus = site.buildable && !fixed ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" title="Click to queue 1 level here, paid from the construction budget." aria-label="Build one more level">+</button>`
     : `<button type="button" class="bp-lvb" disabled title="${fixed ? 'Every state has one trade centre: it follows the state\'s trade each month and is never built, idled or demolished' : 'No more levels can be built here'}">+</button>`;
   const fill = ok(site.cap) && site.cap > 0 ? Math.min(1, site.levels / site.cap) : 1;
-  const lvTip = `${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}`;
-  return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.building > 0 ? ` / ${num(site.building)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 92, label: tn })}</span><div class="bp-facts">`
+  const lvTip = `${num(site.levels)} levels built, ${num(site.queued || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}`;
+  return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.queued > 0 ? ` / ${num(site.queued)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 92, label: tn })}</span><div class="bp-facts">`
     + (rank?.of > 0 ? fact('trend', `#${num(rank.rank)}`, esc(tn), `Rank among your ${num(rank.of)} ${tn} sites by balance a week`, ' bp-fact1') : '')
     + (v.rankAll ? fact('map', `#${num(v.rankAll)}`, 'in the world', `Rank by productivity among ${num(v.ofAll)} buildings in the world`) : '')
     + (ok(wageYr) ? fact('coin', `<u>${esc(money(wageYr))}</u>`, 'Average Annual Wage', 'Wages paid last week × 52, per 1,000 workers', ' bp-wage') : '')
@@ -96,7 +96,7 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
     + subsidyIb(nu, me)
-    + `<span class="bp-lvc" title="${esc(lvTip)}">${minus}<span class="bp-lvn"><b>${num(site.levels)}${site.building > 0 ? `<small>+${num(site.building)}</small>` : ''}</b><i><em style="width:${(fill * 100).toFixed(1)}%"></em></i></span>${plus}</span>`
+    + `<span class="bp-lvc" title="${esc(lvTip)}">${minus}<span class="bp-lvn"><b>${num(site.levels)}${site.queued > 0 ? `<small>+${num(site.queued)}</small>` : ''}</b><i><em style="width:${(fill * 100).toFixed(1)}%"></em></i></span>${plus}</span>`
     + `<button type="button" class="bp-ib bp-menu" data-compare="1" title="Compare production methods" aria-label="Compare production methods">${icon('scales', { size: 18 })}</button></div>`;
 }
 

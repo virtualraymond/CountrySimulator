@@ -18,6 +18,7 @@ import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios.js';
 import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf, sectorOfType } from './bmodel.js';
+import { typeName } from '../kit/pricetip.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
 export const UI = { type: null, q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
@@ -56,7 +57,7 @@ export function tilesHtml(t) {
   const bit = (html, title) => `<span title="${esc(title)}">${html}</span>`;
   return `<div class="bl-line">`
     + bit(`<b>${num(t.levels)}</b> levels`, 'Levels built in your nation')
-    + bit(`<b>${num(t.building)}</b> ${icon('crane', { size: 12, label: 'under construction' })} building`, 'Levels under construction, private and government')
+    + bit(`<b>${num(t.queued)}</b> ${icon('crane', { size: 12, label: 'under construction' })} building`, 'Levels under construction, private and government')
     + bit(`<b>${esc(kHeads(t.staff / 1000))}</b> ${icon('worker', { size: 12, label: 'workers' })} staff`, 'Workers employed in your buildings')
     + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages, plus subsidies received and minus licence fees')
     + (t.unfunded > 0 ? bit(`<b class="bl-warn">${icon('warning', { size: 12, label: 'warning' })} ${num(t.unfunded)} unfunded</b>`, 'Construction projects stalled for want of money') : '')
@@ -65,7 +66,7 @@ export function tilesHtml(t) {
 
 /** conHtml(t) -> Victoria 3's line under the title: levels under construction (and stalled projects), opening the construction queue. */
 export function conHtml(t) {
-  return `<button type="button" class="bl-con" data-open="works" title="Open the construction queue"><b>${num(t.building)}</b> level${t.building === 1 ? '' : 's'} under construction`
+  return `<button type="button" class="bl-con" data-open="works" title="Open the construction queue"><b>${num(t.queued)}</b> level${t.queued === 1 ? '' : 's'} under construction`
     + (t.unfunded > 0 ? `<span class="bl-warn" title="Construction projects stalled for want of money">${icon('warning', { size: 12, label: 'warning' })}${num(t.unfunded)} unfunded</span>` : '')
     + `<span class="bl-go" aria-hidden="true">${ARROW.right ?? '→'}</span></button>`;
 }
@@ -107,7 +108,7 @@ export function searchHtml(f = UI, { registry = false } = {}) {
 /** typeChipHtml(tables, ui) -> when a building-type link narrowed the panel to one type: its name, with a button back to every type. */
 export function typeChipHtml(tables, f = UI) {
   if (!f.type) return '';
-  const name = tables?.buildings?.rows?.find((r) => r.id === f.type)?.name ?? f.type;
+  const name = typeName(tables, f.type);
   return `<div class="bl-typechip">${icon(`b-${f.type}`, { size: 22, label: name })}<b>${esc(name)}</b><span>in every state</span><button type="button" class="rbtn" data-bl-type-clear title="Show every building type">Show all ✕</button></div>`;
 }
 
@@ -175,7 +176,7 @@ export function registryRows(sites, f = UI) {
         type: `<span class="rg-ty" data-bid="${esc(s.id)}">${icon(`b-${s.type}`, { size: 28, label: s.typeName })}<b>${esc(s.typeName)}</b><button type="button" class="rb rg-page" data-open="building" data-args="${esc(JSON.stringify({ building: s.id }))}" title="Open the building page" aria-label="Open the building page">${icon('book', { size: 14 })}</button></span>`,
         state: `<button type="button" class="lnk" data-open="state" data-args="${esc(JSON.stringify({ state: s.stateId, tab: 'buildings' }))}">${esc(s.stateName)}</button>`,
         owner: `<span class="rg-o">${ownerBar(s.owner)}<small>${esc(ownerWords(s.owner))}</small></span>`,
-        levels: `${num(s.levels)}${s.building > 0 ? ` <small class="br-bld" title="levels under construction">+${num(s.building)} ${icon('crane', { size: 11, label: 'building' })}</small>` : ''}`,
+        levels: `${num(s.levels)}${s.queued > 0 ? ` <small class="br-bld" title="levels under construction">+${num(s.queued)} ${icon('crane', { size: 11, label: 'building' })}</small>` : ''}`,
         methods: s.pms?.length ? pmPlates(s.pms, { size: 22, count: false }) : `<span class="br-ms">${s.methods.map((m) => `<span class="br-m" title="${esc(m.name)}">${icon(m.icon, { size: 22, label: m.name })}</span>`).join('')}</span>`,
         staff: meter(s.staff, 'staff', 'staff filled'), cash: meter(s.cash, 'cash', 'cash held'),
         profit: ok(s.profitWeek) ? `<span class="${s.profitWeek >= 0 ? 'rt-up' : 'rt-down'}" title="${esc(balanceTip(s.revenue))}">${profitText(s.profitWeek)}</span>` : DASH,

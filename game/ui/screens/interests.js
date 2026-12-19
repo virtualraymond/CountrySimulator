@@ -17,13 +17,13 @@ import { notYet, chip, value, lockChip } from '../kit/chips.js';
 import { pctBar } from '../kit/bar.js';
 import { tone } from '../kit/tone.js';
 import { num, pct, kHeads } from '../kit/fmt.js';
-import { G as IG_ORDER } from '../../core/politics/consts.js';
+import { G as IG_ORDER, CLOUT } from '../../core/politics/consts.js';
 import { lawModel, lawArt, igMedal, stanceMark, POLITICS_CSS, ensureStyle, applyBanners } from './laws.js';
 
 export const id = 'interests';
 
 /** Voice share under which an Interest is marginal (P5-politics CLOUT.MARGINAL). */
-export const MARGINAL = 0.05;
+export const MARGINAL = CLOUT.MARGINAL;
 
 const glyph = (g, label, colourVar = null, size = 16) =>
   `<span class="ic ic-glyph" role="img" aria-label="${esc(label)}" style="font-size:${Math.round(size * 0.85)}px${colourVar ? `;color:var(${colourVar})` : ''}">${g}</span>`;

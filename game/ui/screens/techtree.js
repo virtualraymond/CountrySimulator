@@ -23,9 +23,11 @@ import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from '.
 import { uiScale } from '../kit/scale.js';
 import { techArt } from '../kit/techunlocks.js';
 import { TIER } from '../../core/research/tree.js';
+import { typeName } from '../kit/pricetip.js';
+import { knownIn } from '../kit/known.js';
+import { QUEUE } from '../../core/research/consts.js';
 
 export const id = 'techtree';
-const QUEUE_MAX = 4;
 const MAX_UNLOCK_ICONS = 5;
 const TAX = new Set(['T-36', 'T-42']);
 const JOINT = new Set(['T-31', 'T-33', 'T-37', 'T-45']);
@@ -467,14 +469,14 @@ function sideHtml() {
   else if (st.queued) {
     acts.push(`<button type="button" data-q="first">${icon('play')}Study next</button>`);
     acts.push(`<button type="button" data-q="drop">${icon('close')}Remove from queue</button>`);
-  } else acts.push(`<button type="button" data-q="add" ${queue.length >= QUEUE_MAX ? 'disabled' : ''}>${icon('log')}Add to research queue (${queue.length}/${QUEUE_MAX})</button>`);
+  } else acts.push(`<button type="button" data-q="add" ${queue.length >= QUEUE ? 'disabled' : ''}>${icon('log')}Add to research queue (${queue.length}/${QUEUE})</button>`);
   out.push(`<div class="acts">${acts.join('')}</div>`);
   if ((r.needs ?? []).length) out.push(`<div class="sect-h">${icon('back')}Needs</div><div class="needs">${r.needs.map((n) => { const s2 = states.get(n); const lk = STATE_LOOK[s2?.state ?? 'none'](); return `<button type="button" data-pick="${esc(n)}">${icon(lk.ic, { label: lk.word })}${esc(byId.get(n)?.name ?? n)}</button>`; }).join('')}</div>`);
   if (r.unlocks) out.push(`<div class="sect-h">${icon('play')}Unlocks</div><div class="ulk">${unlocksHtml(r, 12)}</div><p><small>${esc(r.unlocks)}</small></p>`);
   // priority 8: what the new methods would do for the player's own buildings at today's prices (worker techEconomy)
   const eco = (d?.economy ?? []).filter((x) => x.sites > 0);
   if (eco.length) {
-    const bname = (id) => ctxRef.tables?.buildings?.rows?.find((b) => b.id === id)?.name ?? id;
+    const bname = (id) => typeName(ctxRef.tables, id);
     out.push(`<div class="sect-h">${icon('gdp')}In your economy now</div><ul class="tt-eco">${eco.map((x) => `<li>${icon('building', { size: 14 })}<span><b>${esc(x.name)}</b> for your ${x.sites} ${esc(bname(x.building))}${x.sites === 1 ? '' : ' sites'}: `
       + (x.better ? `${x.better} would earn more, <b class="pos">+${esc(money(x.gain))} a week</b> together` : 'none would earn more at today\u2019s prices')
       + `${x.alsoNeeds?.length ? ` <small>(also needs ${esc(x.alsoNeeds.map((n) => byId.get(n)?.name ?? n).join(', '))})</small>` : ''}`
@@ -564,7 +566,7 @@ function select(tid) {
 }
 
 function sendQueue() {
-  ctxRef.send({ kind: 'researchQueue', args: { ids: queue.slice(0, QUEUE_MAX) } });
+  ctxRef.send({ kind: 'researchQueue', args: { ids: queue.slice(0, QUEUE) } });
   recompute(true);
   paintSide(); paintBanner();
 }
@@ -581,7 +583,7 @@ function onClick(e) {
   const q = e.target.closest('[data-q]');
   if (q && el.contains(q) && sel) {
     const act = q.dataset.q;
-    if (act === 'add' && !queue.includes(sel) && queue.length < QUEUE_MAX) queue.push(sel);
+    if (act === 'add' && !queue.includes(sel) && queue.length < QUEUE) queue.push(sel);
     else if (act === 'drop') queue = queue.filter((x) => x !== sel);
     else if (act === 'first') queue = [sel, ...queue.filter((x) => x !== sel)];
     sendQueue();
@@ -634,7 +636,7 @@ function recompute(force = false) {
   const simIds = store?.static?.ids?.techs ?? [];
   const year = store?.date?.year ?? null;
   // a known tech leaves the local queue; the studied one goes first (the sim pops it when learned)
-  if (tech && simIds.length) queue = queue.filter((q) => { const i = simIds.indexOf(q); return i < 0 || tech[me * simIds.length + i] !== 1; });
+  { const kn = knownIn(tech, simIds, me); if (kn) queue = queue.filter((q) => !kn(q)); }
   let h = 0;
   if (tech) for (let i = 0; i < tech.length; i++) if (tech[i]) h = (h * 31 + i + 1) >>> 0;
   const am = store?.get('autoMethods', me);

@@ -5,7 +5,7 @@
 import { esc } from '../kit/html.js';
 import { num, pct, money } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
-import { goodName, stateName } from '../kit/pricetip.js';
+import { goodName, stateName, typeName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { openBuildingAt } from '../kit/buildlink.js';
@@ -18,7 +18,6 @@ import { BUILDING_ART } from '../kit/building-art.js';
 
 export const id = 'works';
 
-const typeName = (tables, type) => tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
 const open = (name, screen, args = {}) =>
   `<button type="button" class="lnk" data-open="${screen}" data-args="${esc(JSON.stringify(args))}">${esc(name)}</button>`;
 

@@ -26,6 +26,7 @@ import * as currency from './currency.js';
 import * as invest from './invest.js';
 import { sortRows, nextSort, sortAttrs } from '../../kit/sort.js';
 import { PHASE_ICON, PHASE_TONE } from '../../kit/tone.js';
+import { typeName, stateName, goodName } from '../../kit/pricetip.js';
 
 export const id = 'money';
 
@@ -81,9 +82,9 @@ export function modelOf({ snap = null, month = null, stat = null, me = 0, tables
     nName: (n) => rowOf('nations', n)?.name ?? nations[n] ?? String(n),
     // night 3: the 'unclaimed' unorganised territory (playable false) is not a nation for rate and bank tables
     isNation: (n) => rowOf('nations', n)?.playable !== false,
-    sName: (s) => rowOf('states', s)?.name ?? ids.states?.[s] ?? String(s),
-    bName: (type) => tables?.buildings?.rows?.find((r) => r.id === type)?.name ?? String(type ?? ''),
-    gName: (g) => tables?.goods?.rows?.find((r) => r.id === g)?.name ?? String(g),
+    sName: (s) => (ids.states?.[s] != null ? stateName(tables, ids.states[s]) : String(s)),
+    bName: (type) => typeName(tables, type),
+    gName: (g) => goodName(tables, g),
     tech(tid) {
       const k = ids.techs?.indexOf(tid) ?? -1;
       const t = a.tech;

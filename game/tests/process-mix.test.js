@@ -39,7 +39,11 @@ test('a furniture works on Luxury furniture shows luxury furniture on every scre
 test('screens read what a building makes only through methodRow, never a tables.methods lookup by its method', () => {
   const dir = new URL('../ui/', import.meta.url), bad = [];
   const walk = (u) => { for (const e of fs.readdirSync(u, { withFileTypes: true })) { const v = new URL(e.name + (e.isDirectory() ? '/' : ''), u); if (e.isDirectory()) walk(v); else if (e.name.endsWith('.js')) {
-    fs.readFileSync(v, 'utf8').split('\n').forEach((l, n) => { if (/\b(composeRow|recipeOf)\(|\b(b|s|bd|site|it|x)\.mix\b|(get|===?)\s*\(?\s*\w+\.method\b\s*\)/.test(l)) bad.push(`${e.name}:${n + 1}`); }); } } };
+    const home = e.name === 'pricetip.js';   // the one file that names a type, a state or a good
+    fs.readFileSync(v, 'utf8').split('\n').forEach((l, n) => { if (/\b(composeRow|recipeOf)\(|\b(b|s|bd|site|it|x)\.mix\b|(get|===?)\s*\(?\s*\w+\.method\b\s*\)/.test(l)) bad.push(`${e.name}:${n + 1}`);
+      if (/bLevels\?\.\[i\]\s*\|\|/.test(l)) bad.push(`${e.name}:${n + 1} levels: use kit/levels.js levelsAt`);
+      if (!home && /\b(const|function)\s+(typeName|stateName|goodName)\b/.test(l)) bad.push(`${e.name}:${n + 1} names: use kit/pricetip.js`);
+      if (!home && /buildings\??\.rows\??\.find\((\([^)]*\)|\w+) => [^)]*\)\??\.name/.test(l)) bad.push(`${e.name}:${n + 1} type name: use typeName`); }); } } };
   walk(dir);
   assert.deepEqual(bad, []);
 });

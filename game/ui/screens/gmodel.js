@@ -17,8 +17,10 @@
 import { ok } from '../kit/fmt.js';
 import { marketModel, ownStates, capitalOf } from './market.js';
 import { siteModel, processOf, comingOf } from './bmodel.js';
-import { knownFn } from './building.js';
 import { methodRow } from '../../core/pm.js';
+import { levelsAt } from '../kit/levels.js';
+import { typeName, stateName } from '../kit/pricetip.js';
+import { knownOf } from '../kit/known.js';
 
 const goodIdx = (store, gid) => (store?.static?.ids?.goods ?? []).indexOf(gid);
 
@@ -59,7 +61,7 @@ export function localRows(store, tables, me, gid) {
     if (b.plot || b.type === 'plots') return;
     const m = methodRow(tables, b.type, b.method);
     if (!m?.outputs?.some((x) => x.good === gid)) return;
-    maker.set(b.state, (maker.get(b.state) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0));
+    maker.set(b.state, (maker.get(b.state) ?? 0) + (levelsAt(A, b, i)));
   });
   // queued: levels of a type that can make the good being built or waiting in the construction queue (V3's "33 + 2")
   const makes = new Set((tables?.methods?.rows ?? []).filter((m) => m.outputs?.some((x) => x.good === gid)).map((m) => m.building));
@@ -74,7 +76,7 @@ export function localRows(store, tables, me, gid) {
     // was bought, so made + imports - used - exports stays near zero however short the state is
     const offered = A.supply?.[k] ?? null, wanted = A.demand?.[k] ?? null;
     const none = !(((A.supply?.[k] ?? 0) + (A.demand?.[k] ?? 0)) > 0) && !(price > 0);
-    return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used, imp, exp, offered, wanted,
+    return { s, sid, name: stateName(tables, sid), mine: true, made, used, imp, exp, offered, wanted,
       balance: ok(offered) && ok(wanted) ? offered - wanted : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,
       off: ok(price) && ok(ref) && ref > 0 ? price / ref - 1 : null, levels: maker.get(s) ?? 0, queued: queued.get(s) ?? 0, explain: `price:${sid}:${gid}` };
   });
@@ -89,7 +91,7 @@ export function producerSites(store, tables, me, gid, role = 'output') {
 }
 
 export function usesRows(store, tables, me, gid) {
-  const known = knownFn(store, me), sites = siteModel(store, tables, me);
+  const known = knownOf(store, me), sites = siteModel(store, tables, me);
   const out = [];
   for (const m of tables?.methods?.rows ?? []) {
     if (!m.building) continue;
@@ -98,7 +100,7 @@ export function usesRows(store, tables, me, gid) {
       if (!x) continue;
       const bRow = tables?.buildings?.rows?.find((b) => b.id === m.building);
       const needs = [...new Set([...(m.needs ?? []), ...(bRow?.unlockTechs ?? [])])].filter((t) => known && !known(t));
-      out.push({ role, method: m.id, methodName: m.name, building: m.building, buildingName: bRow?.name ?? m.building, qty: x.qty,
+      out.push({ role, method: m.id, methodName: m.name, building: m.building, buildingName: typeName(tables, m.building), qty: x.qty,
         sites: sites.filter((s) => s.type === m.building && s.techniqueId === m.id).length, locked: needs.length > 0, needs });
     }
   }
@@ -110,7 +112,7 @@ export function usesRows(store, tables, me, gid) {
       const x = (st.delta[role === 'output' ? 'outputs' : 'inputs'] ?? []).find((q) => q.good === gid && q.qty > 0);
       if (!x) continue;
       const needs = (st.needs ?? []).filter((t) => known && !known(t));
-      out.push({ role, method: st.id, methodName: st.name, group: st.group, building: st.building, buildingName: bRow?.name ?? st.building, qty: x.qty,
+      out.push({ role, method: st.id, methodName: st.name, group: st.group, building: st.building, buildingName: typeName(tables, st.building), qty: x.qty,
         sites: sites.filter((s) => String(s.methodId ?? '').split('+').includes(st.id)).length, locked: needs.length > 0, needs });
     }
   }

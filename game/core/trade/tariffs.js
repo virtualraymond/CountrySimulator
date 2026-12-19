@@ -8,6 +8,7 @@ import { HOOKS } from '../hooks.js';
 import { shipMetal } from '../finance/currency.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
+import { LEVEL_GRACE_WEEKS, LEVEL_COOLDOWN_WEEKS } from './consts.js';
 
 /** Trade Policy law steps (laws ids tariff.free_trade_0 / moderate_10 = Mercantilism / protectionist_25). Ids stay for saves. */
 export const TARIFF_LAW_IDS = Object.freeze(['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25']);
@@ -26,8 +27,7 @@ export const LEVEL_FRACTION = Object.freeze([0, 0.25, 0.5, 1]);
 export const LEVEL_NAMES = Object.freeze({ '-3': 'Maximum Subventions', '-2': 'High Subventions', '-1': 'Low Subventions', 0: 'No Tariffs or Subventions',
   1: 'Low Tariffs', 2: 'High Tariffs', 3: 'Maximum Tariffs' });
 export const DEFAULT_LEVEL = 1;
-export const LEVEL_GRACE_WEEKS = 1;      // TARIFF_LEVEL_COOLDOWN_GRACE_PERIOD_DAYS 7: any change inside the first week (undo)
-export const LEVEL_COOLDOWN_WEEKS = 13;  // TARIFF_LEVEL_COOLDOWN_MONTHS 3: locked until 13 weeks after the change
+export { LEVEL_GRACE_WEEKS, LEVEL_COOLDOWN_WEEKS };   // trade/consts.js (the screens import them from there)
 export const NEVER_CHANGED = -1000000;
 
 /** Per-good exceptions: only the embargo is left (the protect / subsidise exceptions became per-good levels). */
