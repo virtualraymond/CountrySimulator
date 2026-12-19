@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHost } from '../worker/host.js';
 import { IN } from '../worker/protocol.js';
+import { buildAudit, watchBuilds } from '../core/finance/buildAudit.js';
 import { hashWorld } from '../core/state.js';
 import { r4, clean, createPlayLog, sessionId, MAX_FAILS, KEY_GOODS } from '../worker/playlog.js';
 import { writeLog, LOG_FILES } from '../tools/serve.js';
@@ -40,6 +41,17 @@ test('play log: off by default, and the log never changes the game', async () =>
   assert.equal(hashWorld(on.host.sim.world), hashWorld(off.host.sim.world));
 });
 
+test('construction audit distinguishes a cleared ceiling from rationing at the same price', () => {
+  // A smooth shelf release need not leave any fully served markets at the cap in January.
+  const rows = (...ids) => ({ rows: ids.map(id => ({ id })) });
+  const tables = { nations: rows('a'), states: rows('s'), goods: rows('iron', 'wood', 'grain') };
+  const world = { dims: { nStates: 1, nGoods: 3 }, states: { nation: [0] },
+    markets: { base: [10, 10, 10], price: [17.5, 17.5, 16], band: [1, 0, 0] } };
+  const log = watchBuilds(world);
+  buildAudit({ world, tables }, 0, 'owners').finish();
+  assert.deepEqual(log[0].caps.map(c => [c.good, c.rationed]), [['iron', true], ['wood', false]]);
+});
+
 test('play log: a month end writes meta, one line per nation and state, checks, counts and player orders', async () => {
   const { host, lines, batches } = await run({ log: true, orders: true });
   const w = host.sim.world, t = host.sim.tables;
@@ -51,7 +63,7 @@ test('play log: a month end writes meta, one line per nation and state, checks, 
   assert.deepEqual(meta.keyGoods, KEY_GOODS.filter((g) => t.goods.index.has(g)));
   const owners = lines.builds.filter(r => r.source === 'owners');
   assert.ok(owners.some(r => r.caps.some(c => c.rationed)));
-  assert.ok(owners.some(r => r.caps.some(c => !c.rationed)));
+  for (const r of owners) for (const c of r.caps) assert.equal(typeof c.rationed, 'boolean');
   assert.ok(lines.builds.some(r => r.source === 'ai'));
   for (const r of owners) {
     for (const cap of r.caps) assert.ok(cap.why || r.excluded.some(x => x.good === cap.good && x.state === cap.state) ||
