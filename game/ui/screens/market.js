@@ -51,6 +51,10 @@ const sumOver = (arr, states, width, k) => {
 };
 const anyOver = (arr, states, width, k, pred) => !!arr && states.some((s) => pred(arr[s * width + k]));
 
+/** makerSteps(tables) -> methodsteps rows as { building, outputs, inputs, row }: what each step adds over the running method. */
+const makerSteps = (tables) => (tables?.methodsteps?.rows ?? []).filter((r) => r.building && r.delta)
+  .map((r) => ({ building: r.building, outputs: r.delta.outputs, inputs: r.delta.inputs, row: r }));
+
 /** buildingCatalogue(tables) -> { output: Map gid -> [type], input: Map gid -> [type] } from the method table (every type that can make / use it). */
 const catCache = new WeakMap();
 export function buildingCatalogue(tables) {
@@ -58,7 +62,8 @@ export function buildingCatalogue(tables) {
   if (!rows) return { output: new Map(), input: new Map() };
   if (catCache.has(rows)) return catCache.get(rows);
   const out = { output: new Map(), input: new Map() };
-  for (const m of rows) {
+  // a step (methodsteps: an optional slot such as luxury production) adds what its delta adds: luxury goods are made only that way
+  for (const m of [...rows, ...makerSteps(tables)]) {
     if (!m.building) continue;
     for (const [role, key] of [['output', 'outputs'], ['input', 'inputs']]) for (const x of m[key] ?? []) {
       if (!(x.qty > 0)) continue;
@@ -101,7 +106,8 @@ export function marketModel(store, tables, me) {
   const bName = (t) => typeName(tables, t);
   // open: you have a method of that building that makes the good (core/research/gates.js methodOpen); true without research data
   const known = knownOf(store, me);
-  const canMake = (type, gid) => !known || (tables?.methods?.rows ?? []).some((m) => m.building === type && (m.outputs ?? []).some((o) => o.good === gid) && rowOpen(m, known));
+  const canMake = (type, gid) => !known || [...(tables?.methods?.rows ?? []), ...makerSteps(tables).map((x) => ({ ...x.row, outputs: x.outputs }))]
+    .some((m) => m.building === type && (m.outputs ?? []).some((o) => o.good === gid && o.qty > 0) && rowOpen(m, known));
   const makersOf = (gid) => (catalogue.output.get(gid) ?? []).map((type) => ({ type, name: bName(type), sites: sites.get(type) ?? 0, open: canMake(type, gid) }))
     .sort((a, b) => b.sites - a.sites);
   // nation row Imports / Exports: shipments that cross your border only (trade.js crossBorder); a route between two of your states is neither
