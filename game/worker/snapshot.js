@@ -23,7 +23,7 @@ import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { taxOpen } from '../core/research/gates.js';
-import { quarterOf } from '../core/fiscal/taxes.js';
+import { quarterOf, duesOf } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
 import { COL, NCOL_MONTH, POP as POP_P } from '../core/pop/params.js';
@@ -411,6 +411,43 @@ function comingOf(w, me) {
 }
 
 /**
+ * strataBooks(arrays, w, t): this week's household books per nation x profession, for the Population strata columns:
+ * npInc income (the Gentry's plot dues included: households.incomeLast holds only the owners' draw), npTax[.. x 5] taxes by TAX index, npBuy / npBuyK spending per good / service, npPx / npPxK the
+ * spend-weighted price ÷ local base of each (0: not bought or no base); ownTax[n] the upper-band income tax the owners' pool paid. Display only.
+ */
+function strataBooks(arrays, w, t) {
+  const H = w.households;
+  if (!H?.heads || !H.incomeLast) return;
+  const nS = w.dims.nStates, nN = w.dims.nNations, nG = w.dims.nGoods, nP = H.heads.length / nS;
+  const nK = H.buyK ? H.buyK.length / H.heads.length : 0, NP = nN * nP;
+  const inc = f64(NP), tax = f64(NP * 5), buy = f64(NP * nG), px = f64(NP * nG), buyK = f64(NP * nK), pxK = f64(NP * nK);
+  const M = w.markets, Sv = w.services, ge = t.methods ? labourParams(t).ge : -1, dues = ge >= 0 ? duesOf(w) : null;
+  for (let s = 0; s < nS; s++) {
+    const n = w.states.nation[s];
+    if (n < 0) continue;
+    for (let p = 0; p < nP; p++) {
+      const g = s * nP + p, o = n * nP + p;
+      inc[o] += H.incomeLast[g] || 0;
+      if (p === ge && dues) inc[o] += dues[s];
+      if (H.taxG) for (let k = 0; k < 5; k++) tax[o * 5 + k] += H.taxG[g * 5 + k];
+      if (H.buyG) for (let j = 0; j < nG; j++) {
+        const c = H.buyG[g * nG + j]; if (!(c > 0)) continue;
+        const b = M.base ? M.base[s * nG + j] : (t.goods.rows[j].basePrice ?? 1);
+        buy[o * nG + j] += c; if (b > 0) px[o * nG + j] += c * M.pe[s * nG + j] / b;
+      }
+      if (H.buyK) for (let k = 0; k < nK; k++) {
+        const c = H.buyK[g * nK + k]; if (!(c > 0)) continue;
+        const b = Sv?.base?.[s * nK + k];
+        buyK[o * nK + k] += c; if (b > 0) pxK[o * nK + k] += c * Sv.pe[s * nK + k] / b;
+      }
+    }
+  }
+  for (let i = 0; i < px.length; i++) px[i] = buy[i] > 0 ? px[i] / buy[i] : 0;
+  for (let i = 0; i < pxK.length; i++) pxK[i] = buyK[i] > 0 ? pxK[i] / buyK[i] : 0;
+  Object.assign(arrays, { npInc: inc, npTax: tax, npBuy: buy, npPx: px, npBuyK: buyK, npPxK: pxK });
+  if (H.ownTax) arrays.ownTax = copy(H.ownTax);
+}
+/**
  * reserved(arrays, sim): the P4-P6 fields of s.3.2, filled only when their phase has written the world field
  * (Reconcile "Sources of the reserved snapshot fields"). Screens read them with ?. and show "not yet" otherwise.
  */
@@ -457,6 +494,7 @@ function reserved(arrays, sim) {
   }
   put(arrays, 'pLiving', copy(H?.level));
   put(arrays, 'pLiteracy', copy(P?.lit));
+  strataBooks(arrays, w, t);
   if (L?.openProd) { const a = f64(L.openProd.length); for (let i = 0; i < a.length; i++) a[i] = L.vacant ? L.vacant[i] : L.openProd[i] * (1 - (L.fillProd?.[i] ?? 1)); arrays.pOpen = a; }   // posts asked for and not filled (openProd = every post a building could hold)
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));

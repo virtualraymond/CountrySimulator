@@ -189,16 +189,20 @@ export function hhPayIn(world, fromType, fromId, s, amount, basis) {
 
 /**
  * hhPayOut(world, s, toType, toId, amount, basis) -> amount paid. Money out of the households of state s (taxes,
- * repayments), split by basis, each group's share capped by its cash (never below 0).
+ * repayments), split by basis, each group's share capped by its cash (never below 0). tax (a TAX index) also books each
+ * group's share in households.taxG[g x 5 + tax], this week's taxes per group (the Population screen's strata columns).
  */
-export function hhPayOut(world, s, toType, toId, amount, basis) {
+export function hhPayOut(world, s, toType, toId, amount, basis, tax = -1) {
   if (!(amount > 0)) return 0;
   const w = weightsOf(world, s, basis), nP = w.length, H = world.households;
   let paid = 0;
   for (let p = 0; p < nP; p++) {
     if (!(w[p] > 0)) continue;
     const g = s * nP + p, x = Math.min(amount * w[p], Math.max(0, H.cash[g]));
-    if (x > 0) { pay(world, HOLDER.HOUSEHOLDS, g, toType, toId, x); paid += x; }
+    if (x > 0) {
+      pay(world, HOLDER.HOUSEHOLDS, g, toType, toId, x); paid += x;
+      if (tax >= 0) (H.taxG ??= new Float64Array(H.cash.length * 5))[g * 5 + tax] += x;
+    }
   }
   return paid;
 }

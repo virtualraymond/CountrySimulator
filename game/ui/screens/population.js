@@ -7,7 +7,7 @@
 // Pure (Node-testable): createFamineWatch(), famineStep(watch, week, fed), famineOf(watch, s), populationModel(...), populationHtml(model).
 
 import { esc, attrs } from '../kit/html.js';
-import { icon } from '../kit/icons.js';
+import { icon, iconTier } from '../kit/icons.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { num, pct, money, kHeads, qtyText } from '../kit/fmt.js';
 import { bestActHtml, leverTitle } from '../kit/acts.js';
@@ -199,8 +199,43 @@ export function fold(id, ic, title, body, shut = new Set(), sub = '') {
 export const STRATA = Object.freeze([
   { id: 'lower', name: 'Lower', icon: 'worker', profs: ['cottagers', 'farmhands', 'servants', 'hands', 'operatives'] },
   { id: 'middle', name: 'Middle', icon: 'book', profs: ['mechanics', 'bookkeepers', 'merchants', 'professionals'] },
-  { id: 'upper', name: 'Upper', icon: 'crown', profs: ['proprietors', 'gentry'] },
+  { id: 'upper', name: 'Upper', icon: 'crown', profs: ['proprietors', 'gentry'], owners: true },
 ]);
+
+/** Victoria 3's standard-of-living names (localization STANDARD_OF_LIVING_NO_ICON_LEVEL_n): the lowest level of each band. */
+export const SOL_BANDS = Object.freeze([[60, 'Opulent'], [50, 'Lavish'], [40, 'Wealthy'], [30, 'Affluent'], [25, 'Prosperous'], [20, 'Secure'],
+  [15, 'Middling'], [10, 'Impoverished'], [5, 'Struggling'], [0, 'Destitute']]);
+export const solName = (v) => (Number.isFinite(v) ? SOL_BANDS.find(([at]) => v >= at)?.[1] ?? 'Destitute' : '—');
+
+/**
+ * booksOf(tables, statik, A, me, ps, owners) -> { income, spend, tax: { head, land, duty, income }, goods: [{ kind, id, name, cost, px }] }
+ * or null: this week's household books of professions ps in nation me (snapshot npInc / npTax / npBuy / npPx and the
+ * service twins); owners adds the upper-band income tax the owners' pool paid (ownTax). px = price ÷ local base, spend-weighted.
+ */
+export function booksOf(tables, statik, A, me, ps, owners = false) {
+  const nP = statik?.ids?.professions?.length ?? 0, gid = statik?.ids?.goods ?? [], kid = statik?.ids?.services ?? [];
+  if (!A?.npInc || !nP) return null;
+  const nG = gid.length, nK = kid.length, tx = [0, 0, 0, 0, 0], it = new Map();
+  let income = 0;
+  const add = (kind, j, id, c, px) => {
+    if (!(c > 0)) return;
+    const key = `${kind}:${id}`, x = it.get(key) ?? { kind, id, j, cost: 0, pw: 0, pc: 0 };
+    x.cost += c; if (px > 0) { x.pw += c * px; x.pc += c; }
+    it.set(key, x);
+  };
+  for (const p of ps) {
+    const o = me * nP + p;
+    income += A.npInc[o] || 0;
+    for (let k = 0; k < 5; k++) tx[k] += A.npTax?.[o * 5 + k] || 0;
+    for (let j = 0; j < nG; j++) add('good', j, gid[j], A.npBuy?.[o * nG + j], A.npPx?.[o * nG + j]);
+    for (let k = 0; k < nK; k++) add('service', k, kid[k], A.npBuyK?.[o * nK + k], A.npPxK?.[o * nK + k]);
+  }
+  if (owners) tx[4] += A.ownTax?.[me] || 0;
+  const nameOf = (x) => (x.kind === 'good' ? tables?.goods?.rows?.[x.j]?.name : tables?.services?.rows?.find((r) => r.id === x.id)?.name) ?? x.id;
+  const goods = [...it.values()].map((x) => ({ kind: x.kind, id: x.id, name: nameOf(x), cost: x.cost, px: x.pc > 0 ? x.pw / x.pc : NaN }))
+    .sort((a, b) => b.cost - a.cost);
+  return { income, spend: goods.reduce((a, x) => a + x.cost, 0), tax: { head: tx[0], land: tx[1], duty: tx[2], income: tx[4] }, goods };
+}
 
 /**
  * strataModel(tables, snap, statik, me) -> [{ id, name, icon, people, wage, living, fed, profs: [{ id, name, p, heads, wage }] }] or null without people.
@@ -230,6 +265,7 @@ export function strataModel(tables, snap, statik, me = 0) {
     const m = per.filter((q) => st.profs.includes(q.id));
     const sum = (k) => m.reduce((a, q) => a + q[k], 0), mean = (n, d) => (sum(d) > 0 ? sum(n) / sum(d) : undefined);
     return { id: st.id, name: st.name, icon: st.icon, people: sum('h'), wage: mean('wn', 'wd'), living: mean('ln', 'ld'), fed: mean('fn', 'fd'),
+      books: booksOf(tables, statik, A, me, m.map((q) => q.p), !!st.owners),
       profs: m.filter((q) => q.h > 0).sort((a, b) => b.h - a.h).map((q) => ({ id: q.id, name: q.name, p: q.p, heads: q.h, wage: q.wd > 0 ? q.wn / q.wd : undefined })) };
   });
 }
@@ -272,19 +308,67 @@ const fedMini = (v) => {
 };
 const livingMini = (v, explain = null) => (Number.isFinite(v) ? `<span class="num${explain ? ' ex' : ''}"${explain ? ` data-explain="${esc(explain)}" tabindex="0"` : ''} title="standard of living, 0 to 99">${esc(num(v, 1))}</span>` : DASHT);
 
-/** strataHtml(strata, openSt) -> V3's three columns (Lower / Middle / Upper); a click on a column unfolds its professions below. */
+/** The face of each strata: an interest-group leader portrait from art/portraits (the stratum icon without art). */
+const STRATA_FACE = Object.freeze({ lower: 'pt-grange', middle: 'pt-reform_clubs', upper: 'pt-squires' });
+const TAX_ROWS = Object.freeze([['income', 'Income tax'], ['head', 'Head tax'], ['land', 'Land tax'], ['duty', 'Duties']]);
+const GOODS_SHOWN = 8;
+
+/** priceMark(px) -> the price against its base, coloured for the buyer: dearer red ▲, cheaper green ▼. */
+export function priceMark(px) {
+  if (!Number.isFinite(px)) return `<span class="pp-px" title="no price this week">—</span>`;
+  const d = Math.round((px - 1) * 100);
+  if (d === 0) return `<span class="pp-px" title="at its base price">±0%</span>`;
+  const up = d > 0;
+  return `<span class="pp-px tn-${up ? 'neg' : 'pos'}" title="${esc(`${Math.abs(d)}% ${up ? 'above' : 'below'} its base price, where your people buy it`)}">${up ? '▲' : '▼'}${up ? '+' : '−'}${Math.abs(d)}%</span>`;
+}
+
+function stratumGoods(b) {
+  if (!b?.goods?.length) return `<p class="lw-dim pp-gn">Bought nothing this week</p>`;
+  const row = (x) => {
+    const sh = b.income > 0 ? x.cost / b.income : NaN, ic = icon(x.kind === 'good' ? `g-${x.id}` : 'wagon', { size: 22, label: x.name });
+    const tip = `${x.name}: ${money(x.cost)} a week, ${Number.isFinite(sh) ? `${pct(sh)} of their income` : 'no income'}`;
+    const inner = `${ic}${priceMark(x.px)}<span class="pp-sh">${Number.isFinite(sh) ? esc(pct(sh)) : '—'}</span>`;
+    return x.kind === 'good'
+      ? `<button type="button" class="pp-gd" ${nav('good', { good: x.id })} title="${esc(`${tip}. Open ${x.name}: its market, trade and makers`)}">${inner}</button>`
+      : `<div class="pp-gd" title="${esc(tip)}">${inner}</div>`;
+  };
+  const rest = b.goods.slice(GOODS_SHOWN), restC = rest.reduce((a, x) => a + x.cost, 0);
+  return `<div class="pp-gl">${b.goods.slice(0, GOODS_SHOWN).map(row).join('')}`
+    + (rest.length ? `<div class="pp-gmore" title="${esc(rest.map((x) => x.name).join(', '))}">+${rest.length} more${b.income > 0 ? `, ${esc(pct(restC / b.income))}` : ''}</div>` : '') + `</div>`;
+}
+
+function stratumBooks(s) {
+  const b = s.books;
+  if (!b) return `<p class="lw-dim pp-gn">${icon('lock')}Income and spending: after the first week</p>`;
+  const perHead = s.people > 0 ? b.income / (s.people * 1000) : NaN;   // heads are in thousands
+  const taxes = TAX_ROWS.filter(([k]) => b.tax[k] > 0);
+  const taxAll = taxes.reduce((a, [k]) => a + b.tax[k], 0);
+  const sh = (v) => (b.income > 0 ? esc(pct(v / b.income)) : '—');
+  const needs = b.income > 0 ? b.spend / b.income : NaN, excess = b.income > 0 ? (b.income - b.spend - taxAll) / b.income : NaN;
+  const exCls = !Number.isFinite(excess) ? '' : excess < 0 ? 'tn-neg' : 'tn-pos';
+  return `<div class="pp-inc" title="${esc(`Income of the whole strata this week (${Number.isFinite(perHead) ? `${money(perHead * 52)} a year per person` : 'nobody'}): ${s.id === 'upper' ? 'plot dues and the owners\' draw on building profits' : 'wages, plot sales and subsistence income'}`)}">${icon('coin', { size: 18 })}<b>${esc(money(b.income))}</b><small>/wk</small> Income</div>`
+    + `<button type="button" class="pp-tax" ${nav('budget', {})} title="Taxes this strata paid this week, as a share of its income. Open the budget to change them">`
+    + (taxes.length ? taxes.map(([k, n]) => `<span><i>${esc(n)}</i><b>${sh(b.tax[k])}</b></span>`).join('') : `<span><i>No taxes</i><b>—</b></span>`) + `</button>`
+    + `<div class="pp-nd" title="Needs: share of income spent on goods and services. Excess: what is left after spending and taxes (saved when positive, drawn from savings when negative)">`
+    + `<span>${Number.isFinite(needs) ? esc(pct(needs)) : '—'} Needs</span><span class="${exCls}">${Number.isFinite(excess) ? `${excess >= 0 ? '+' : ''}${esc(pct(excess))}` : '—'} Excess</span></div>`
+    + stratumGoods(b);
+}
+
+/** strataHtml(strata, openSt) -> V3's three strata columns (portrait, people, standard of living, income, taxes, needs, the goods
+ *  they buy); a click on a column (not a button in it) unfolds its professions below. */
 export function strataHtml(strata, openSt = new Set()) {
   if (!strata) return `<p class="lw-dim">${icon('lock')}People by profession: not yet</p>`;
   const total = strata.reduce((a, s) => a + s.people, 0);
   const cards = strata.map((s) => {
-    const o = openSt.has(s.id);
-    const wage = Number.isFinite(s.wage) ? `<span class="num">${esc(money(s.wage))}</span>` : `<span class="num" title="${s.id === 'upper' ? 'They live on rent and dividends, not wages' : 'no wage known yet'}">${s.id === 'upper' ? `${icon('info', { size: 12 })}rent` : '—'}</span>`;
+    const o = openSt.has(s.id), face = STRATA_FACE[s.id];
+    const pic = face && iconTier(face) === 'art' ? icon(face, { size: 96, label: `${s.name} strata` }) : icon(s.icon, { size: 56 });
+    const sol = Number.isFinite(s.living) ? `<span>${esc(solName(s.living))} (${esc(num(s.living, 1))})</span>` : '—';
     return `<div class="pp-sc${o ? ' open' : ''}" data-stratum="${esc(s.id)}" role="button" tabindex="0" aria-expanded="${o}" title="${esc(`${s.name} strata: ${s.profs.map((q) => q.name).join(', ') || 'nobody yet'}. Click to see each profession`)}">`
-      + `<div class="pp-sc-h">${icon(s.icon, { size: 16 })}<b>${esc(s.name)}</b><span class="pp-ch">${o ? '⌄' : '›'}</span></div>`
+      + `<div class="pp-sc-h">${icon(s.icon, { size: 18 })}<b>${esc(s.name)} Strata</b><span class="pp-ch">${o ? '⌄' : '›'}</span></div>`
       + `<div class="pp-sc-big">${esc(kHeads(s.people))}<small>${total > 0 ? esc(pct(s.people / total)) : ''}</small></div>`
-      + `<dl><div title="average weekly wage"><dt>${icon('coin', { size: 12 })}Wage</dt><dd>${wage}</dd></div>`
-      + `<div title="standard of living, 0 to 99"><dt>${icon('level', { size: 12 })}Living</dt><dd>${livingMini(s.living)}</dd></div>`
-      + `<div title="share of food needs met"><dt>${icon('grain', { size: 12 })}Fed</dt><dd>${fedMini(s.fed)}</dd></div></dl></div>`;
+      + `<div class="pp-pt">${pic}<div class="pp-sol" title="Standard of living, 0 to 99, head-weighted over the strata (Victoria 3 bands)">${icon('level', { size: 14 })}${sol}</div></div>`
+      + `<div class="pp-fedl" title="share of food needs met">${icon('grain', { size: 12 })}Fed ${fedMini(s.fed)}</div>`
+      + stratumBooks(s) + `</div>`;
   }).join('');
   const more = strata.filter((s) => openSt.has(s.id)).map((s) => `<div class="pp-sd"><b>${icon(s.icon, { size: 14 })}${esc(s.name)}</b>`
     + (s.profs.length ? s.profs.map((q) => `<div class="pp-gr pp-sdr"><button type="button" class="pp-open" ${nav('workforce', { prof: q.id })} title="Open ${esc(q.name)} in Workforce">${icon('worker', { size: 13 })}${esc(q.name)}</button>`
@@ -485,10 +569,21 @@ const CSS = `
 .pp-sech:hover { color: var(--gold-hi); } .pp-sech small { margin-left: auto; font: italic 11.5px var(--serif); color: var(--dim); } .pp-ch { color: var(--gold); width: 12px; font-size: 15px; }
 .pp-secb { padding: 6px 2px 2px; min-width: 0; }
 .pp-strata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.pp-sc { cursor: pointer; padding: 6px 7px; background: linear-gradient(180deg, #34424c, #252f37); border: 1px solid #6f603866; border-top: 3px solid var(--gold-lo); min-width: 0; } .pp-sc:hover, .pp-sc.open { background: var(--row-hi); border-top-color: var(--gold); }
-.pp-sc-h { display: flex; align-items: center; gap: 4px; } .pp-sc-h b { flex: 1; font: 600 13px var(--serif); } .pp-sc-h .ic { color: var(--gold); }
-.pp-sc-big { font: 700 20px var(--serif); margin: 2px 0 4px; } .pp-sc-big small { margin-left: 5px; font: 11px var(--serif); color: var(--dim); }
-.pp-sc dl { margin: 0; display: grid; gap: 2px; font-size: 12px; } .pp-sc dl > div { display: flex; justify-content: space-between; gap: 4px; } .pp-sc dt { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; } .pp-sc dd { margin: 0; }
+.pp-sc { cursor: pointer; padding: 6px 6px 8px; background: linear-gradient(180deg, #3a4954, #232c33 40%, #1d252b); border: 1px solid #a08a4c88; box-shadow: inset 0 0 0 1px #0006; min-width: 0; display: flex; flex-direction: column; gap: 5px; } .pp-sc:hover, .pp-sc.open { border-color: var(--gold); }
+.pp-sc-h { display: flex; align-items: center; justify-content: center; gap: 5px; } .pp-sc-h b { font: 600 13px var(--serif); color: var(--gold-hi); white-space: nowrap; } .pp-sc-h .ic { color: var(--gold); } .pp-sc-h .pp-ch { width: auto; }
+.pp-sc-big { text-align: center; font: 700 21px var(--serif); color: #efe6cf; } .pp-sc-big small { margin-left: 5px; font: 11px var(--serif); color: var(--dim); }
+.pp-pt { position: relative; display: grid; place-items: center; min-height: 104px; background: radial-gradient(ellipse at 50% 40%, #56636b, #2a333a 70%); border: 1px solid #ffffff1a; }
+.pp-pt > .ic { opacity: .95; } .pp-sol { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 3px; background: #0009; font: 13px var(--serif); color: #e8dcc0; } .pp-sol .ic { color: var(--gold); }
+.pp-fedl { display: flex; justify-content: center; gap: 4px; align-items: center; font-size: 12px; color: var(--dim); }
+.pp-inc { display: flex; justify-content: center; align-items: baseline; gap: 5px; font: 15px var(--serif); color: #e8dcc0; border-top: 1px solid #ffffff1a; padding-top: 5px; } .pp-inc b { font-size: 17px; color: var(--gold-hi); } .pp-inc small { margin-left: -4px; font-size: 11px; color: var(--dim); } .pp-inc .ic { color: var(--gold); align-self: center; }
+.pp-tax { display: grid; gap: 1px; width: 100%; padding: 2px 4px; background: transparent; border: none; box-shadow: none; font-size: 12.5px; } .pp-tax:hover:not([disabled]) { background: #ffffff0d; }
+.pp-tax > span { display: flex; justify-content: space-between; gap: 4px; } .pp-tax i { font-style: normal; color: var(--neg); } .pp-tax b { font-weight: 600; }
+.pp-nd { display: grid; justify-items: center; font: 13.5px var(--serif); color: #e8dcc0; border-top: 1px solid #ffffff1a; padding-top: 4px; }
+.pp-gl { display: grid; gap: 3px; } .pp-gn { text-align: center; font-size: 12px; margin: 2px 0; }
+.pp-gd { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px; width: 100%; padding: 2px 6px; background: linear-gradient(180deg, #2c4a6e, #1d3350); border: 1px solid #5b7aa066; box-shadow: none; text-align: left; font-size: 13px; color: #e8dcc0; }
+button.pp-gd:hover:not([disabled]) { border-color: var(--gold); }
+.pp-px { white-space: nowrap; font-weight: 600; } .pp-sh { text-align: right; white-space: nowrap; color: #e8dcc0; }
+.pp-gmore { text-align: center; font-size: 11.5px; color: var(--dim); }
 .pp-sd { margin: 6px 0 0; padding: 4px 6px; background: var(--row); border-left: 3px solid var(--gold-lo); } .pp-sd > b { display: flex; gap: 4px; align-items: center; color: var(--gold-hi); margin-bottom: 2px; }
 .pp-gr { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; } .pp-sdr { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); font-size: 12.5px; }
 .pp-gr .n { text-align: right; white-space: nowrap; } .pp-gr .num { white-space: nowrap; }

@@ -365,6 +365,9 @@ export function setBudgets(ctx, opts = {}) {
   const nS = world.dims.nStates, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
   ctx.scratch.hh = null;
   const sc = hh(ctx), lab = scratchOf(ctx);
+  // this week's spending per group on each good (buyG) and service (buyK), filled by noteBuy: display only (Population strata)
+  (H.buyG ??= new Float64Array(H.cash.length * nG)).fill(0);
+  (H.buyK ??= new Float64Array(H.cash.length * nK)).fill(0);
   const plots = plotOf(world);
   const gStaple = X.staple;
   for (let s = 0; s < nS; s++) {
@@ -577,7 +580,9 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
   const sc = hh(ctx), nG = world.dims.nGoods;
   world.households.budget[G] -= cost;
   sc.spent[G] += cost;
-  if (sc.services) return;
+  const H = world.households;
+  if (sc.services) { if (H.buyK) H.buyK[G * (H.buyK.length / H.cash.length) + idx] += cost; return; }
+  if (H.buyG) H.buyG[G * nG + idx] += cost;
   sc.got[G * nG + idx] += got;
   if (lookups(tables, labourParams(tables)).stapleMask[idx]) sc.stapleGot[G] += got;
   HOOKS.noteBuy(world, stateOfGroup(world, G), idx, cost);

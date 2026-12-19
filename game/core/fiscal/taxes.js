@@ -152,11 +152,15 @@ export function collectWeekly(ctx) {
     }
   }
   const on = (n, t) => F.on[n * N_TAX + t] === 1;
+  // this week's taxes per household group and the owners' upper-band income tax (shown per strata, never read by the model)
+  const H = world.households;
+  if (H?.taxG) H.taxG.fill(0);
+  if (H) (H.ownTax ??= new Float64Array(nN)).fill(0);
   // duties (households' spend on dutied goods this week; the rate is already in the base)
   for (let s = 0; s < nS; s++) {
     const n = nat[s], due = world.flows.dutyBase[s];
     if (!on(n, TAX.DUTY) || !(due > 0)) continue;
-    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.DUTY, week) * due, 'cash');
+    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.DUTY, week) * due, 'cash', TAX.DUTY);
     book(world, n, TAX.DUTY, due, paid);
   }
   // head tax: rate x Wf(s) / 28.8 x adults, a week
@@ -165,7 +169,7 @@ export function collectWeekly(ctx) {
     if (!on(n, TAX.HEAD)) continue;
     const due = F.rate[n * N_TAX + TAX.HEAD] * Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR * people.adults(world, s);
     if (!(due > 0)) continue;
-    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.HEAD, week) * due, 'adults');
+    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.HEAD, week) * due, 'adults', TAX.HEAD);
     book(world, n, TAX.HEAD, due, paid);
   }
   // land tax on plot dues (17 Dec 2026, start revenue fix): the dues and rent the Gentry of s drew from peasant plots this
@@ -178,7 +182,7 @@ export function collectWeekly(ctx) {
       if (!on(n, TAX.LAND) || !(duesBase[s] > 0)) continue;
       const due = F.rate[n * N_TAX + TAX.LAND] * duesBase[s];
       if (!(due > 0)) continue;
-      const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.LAND, week) * due, { prof: ge });
+      const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.LAND, week) * due, { prof: ge }, TAX.LAND);
       book(world, n, TAX.LAND, due, paid);
     }
   }
@@ -188,7 +192,7 @@ export function collectWeekly(ctx) {
     if (!on(n, TAX.INCOME)) continue;
     const due = F.band[n * N_BAND + BAND.LOWER] * world.flows.wageBase[s];
     if (!(due > 0)) continue;
-    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.INCOME, week) * due, 'wages');
+    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.INCOME, week) * due, 'wages', TAX.INCOME);
     book(world, n, TAX.INCOME, due, paid);
   }
   // income tax, upper band: building payouts to the owners' pool this week
@@ -197,7 +201,7 @@ export function collectWeekly(ctx) {
     const due = F.band[n * N_BAND + BAND.UPPER] * world.flows.payoutBase[n];
     if (!(due > 0)) continue;
     const paid = Math.min(effNation(world, n, TAX.INCOME, week) * due, Math.max(0, world.nations.ownersCash[n]));
-    if (paid > 0) pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, paid);
+    if (paid > 0) { pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, paid); if (H?.ownTax) H.ownTax[n] += paid; }
     book(world, n, TAX.INCOME, due, Math.max(0, paid));
   }
   // tariffs (P2, already in the treasury): copied for the reports and the bonds' revenue
