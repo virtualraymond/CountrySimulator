@@ -551,14 +551,14 @@ const CSS = `
 .bp .bp-cnt { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: #1d3a2a; border: 1px solid #000; color: #7fe07f; font: 700 12px/16px var(--serif); font-style: normal; text-align: center; }
 .bp .bp-lk { position: absolute; bottom: 2px; right: 2px; font-style: normal; } .bp .bp-swp { position: absolute; bottom: 2px; left: 2px; font: 700 11px var(--serif); font-style: normal; color: var(--gold-hi); text-shadow: 0 0 3px #000; }
 .bp .bp-slot .bp-dot { position: absolute; top: 3px; left: 3px; }
-.bp .bp-bars { display: grid; gap: 8px; align-content: center; flex: 0 0 44%; }
-.bp .bp-vb { position: relative; height: 28px; border-radius: 3px; overflow: hidden; background: #0b1218; border: 1px solid #000; box-shadow: inset 0 0 0 1px #ffffff1f; }
-.bp .bp-vb i { position: absolute; inset: 0 auto 0 0; } .bp .bp-vb b { position: relative; display: block; padding: 0 10px; font: 400 16px/28px var(--serif); color: #fff; text-shadow: 0 1px 2px #000; }
+.bp .bp-bars { display: grid; grid-template-rows: 1fr 1fr; gap: 6px; flex: 0 0 44%; }
+.bp .bp-vb { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: 3px; overflow: hidden; background: #0b1218; border: 1px solid #000; box-shadow: inset 0 0 0 1px #ffffff1f; }
+.bp .bp-vb i { position: absolute; inset: 0 auto 0 0; } .bp .bp-vb b { position: relative; display: block; padding: 0 10px; font: 400 16px/1 var(--serif); color: #fff; text-shadow: 0 1px 2px #000; }
 .bp .bp-vb-emp i { background: linear-gradient(180deg, #4d9ccf, #1e6aa0 55%, #17557f); }
 .bp .bp-vb-cash { border-color: #6b4f1d; } .bp .bp-vb-cash i { background: linear-gradient(180deg, #d9a14e, #a8702a 55%, #7d5219); }
-.bp .bp-io { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); gap: 6px; align-items: start; padding: 6px 2px 4px 8px; }
+.bp .bp-io { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); gap: 6px; align-items: center; padding: 6px 2px 4px 8px; }
 .bp .bp-col { display: grid; gap: 6px; min-width: 0; }
-.bp .bp-arrow { align-self: center; width: 26px; height: 26px; background: #4d9ccf; clip-path: polygon(0 32%, 52% 32%, 52% 4%, 100% 50%, 52% 96%, 52% 68%, 0 68%); filter: drop-shadow(0 1px 1px #000); }
+.bp .bp-arrow { justify-self: center; width: 26px; height: 26px; background: #4d9ccf; clip-path: polygon(0 32%, 52% 32%, 52% 4%, 100% 50%, 52% 96%, 52% 68%, 0 68%); filter: drop-shadow(0 1px 1px #000); }
 .bp .bp-gl { position: relative; display: flex; gap: 6px; align-items: center; height: 36px; padding: 0 8px 0 36px; background: linear-gradient(180deg, #3f5770, #263b51 55%, #1d2f42); border: 1px solid #000a; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff26, 0 2px 3px #000a; min-width: 0; font: 15px var(--serif); color: #e8eef3; }
 .bp .bp-gl .bp-gi { position: absolute; left: -8px; top: 50%; transform: translateY(-50%); line-height: 0; filter: drop-shadow(0 1px 2px #000); }
 .bp .bp-gl [data-open] { cursor: pointer; } .bp .bp-gl .bp-q { font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -569,6 +569,7 @@ const CSS = `
 .bp .bp-cs.cs-cheap i, .bp .bp-cs.cs-low i { background: #8fc6ec; } .bp .bp-cs.cs-high i { background: #e3c06a; } .bp .bp-cs.cs-dear i { background: #e5876d; }
 .bp .bp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; background: #00000040; border: 1px solid #ffffff14; border-radius: 3px; font: 15px var(--serif); color: #d6dbe0; cursor: help; }
 .bp .bp-row b { font-weight: 400; color: #fff; font-variant-numeric: tabular-nums; }
+.bp :is(.bp-balh, .bp-thr, .bp-pm) { text-decoration: none; }
 .bp .bp-balh { margin-left: auto; font: 17px var(--serif); color: #c3ccd4; cursor: help; } .bp .bp-balh em { font-style: normal; color: var(--gold); } .bp .bp-balh b { font-weight: 400; }
 .bp .bp-sk { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(70px, 34%) auto; gap: 2px 8px; align-items: center; padding: 4px 6px; margin: 3px 0; background: linear-gradient(180deg, #2e3d4a, #1f2a33); border: 1px solid #ffffff1a; border-radius: 4px; cursor: pointer; }
 .bp .bp-sk:hover { border-color: var(--gold); }
