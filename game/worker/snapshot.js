@@ -22,7 +22,6 @@ import { heldPrice } from '../core/finance/firms.js';
 import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
-import { enactView } from '../core/politics/enactevents.js';
 import { taxOpen } from '../core/research/gates.js';
 import { quarterOf, duesOf, capacity, needPoints } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
@@ -235,9 +234,9 @@ function campaignSnap(sim, me) {
     if (!c) return null;
     const out = { lg: c.lg, target: c.target, progress: c.progress, start: c.start, phase: c.phase ?? 0, setbacks: c.setbacks ?? 0, checks: c.checks ?? 0,
       next: c.next ?? null, last: c.last ?? null, phases: CAMP.PHASES, maxSetbacks: CAMP.SETBACKS, cooldown: CAMP.COOLDOWN, unpaid: c.unpaid ?? 0, spent: c.spent ?? 0, stalled: c.stalled ?? 0,
-      mods: (c.mods ?? []).map((m) => ({ name: m.name, success: m.success ?? 0, speed: m.speed ?? 0 })), concededAny: (c.conceded?.length ?? 0) > 0, patronMult: CAMP.PATRON_MULT, promiseWeeks: CAMP.PROMISE_WEEKS };
+      concededAny: (c.conceded?.length ?? 0) > 0, patronMult: CAMP.PATRON_MULT, promiseWeeks: CAMP.PROMISE_WEEKS };
     if (n === me) {
-      try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, S: o.S, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval, speed: o.mSpeed }); } catch { /* odds need the politics tables */ }
+      try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, S: o.S, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval }); } catch { /* odds need the politics tables */ }
       try { out.cost = weeklyCost(w, gather({ world: w, tables: sim.tables }), n); } catch { /* inputs not ready */ }
       try { out.opp = opponents(sim, n, c); } catch { /* laws tables absent */ }
     }
@@ -769,7 +768,7 @@ export function createListWatch() {
           impWk: Array.from(w.nations.tariffImpWk), expWk: Array.from(w.nations.tariffExpWk), caps: LAW_CAPS, nG: w.dims.nGoods } : null,
         subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
-        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c), ...(c.kind === 'enactment' ? { view: (() => { try { return enactView({ world: w, tables: sim.tables }, c); } catch { return null; } })() } : {}) })),   // night 3
+        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3
       };
       let out = null;
       for (const k of Object.keys(now)) {

@@ -28,8 +28,6 @@ export const DEFAULTS = {
   mapOut: path.join(GAME, 'data/aurelith'),
 };
 const SCHEMA_VERSION = 1;
-// Hand-authored content tables: listed in the manifest, never written here (enact_events: core/politics/enactevents.js).
-const HAND_TABLES = ['enact_events'];
 
 // ---------------------------------------------------------------- Markdown reading
 
@@ -805,7 +803,7 @@ export async function diffTables(tables, outDir, names) {
  * writeTables(tables, outDir, names, { guard, force }) -> the names skipped. With guard (the content tables), a table whose
  * JSON on disk was edited by hand (differs from the generated one) is not written unless force; the manifest is always written.
  */
-export async function writeTables(tables, outDir, names, { guard = false, force = false, hand = [] } = {}) {
+export async function writeTables(tables, outDir, names, { guard = false, force = false } = {}) {
   await mkdir(outDir, { recursive: true });
   const skipped = [];
   for (const n of names) {
@@ -817,7 +815,7 @@ export async function writeTables(tables, outDir, names, { guard = false, force 
     }
     await writeFile(file, text);
   }
-  await writeFile(path.join(outDir, 'manifest.json'), JSON.stringify({ schemaVersion: SCHEMA_VERSION, generatedBy: 'tools/md2json.js', tables: [...names, ...hand] }, null, 2) + '\n');
+  await writeFile(path.join(outDir, 'manifest.json'), JSON.stringify({ schemaVersion: SCHEMA_VERSION, generatedBy: 'tools/md2json.js', tables: names }, null, 2) + '\n');
   return skipped;
 }
 
@@ -838,7 +836,7 @@ async function main(argv) {
     console.log(d.length ? `md2json --check: differ from the generated form: ${d.join(', ')}` : 'md2json --check: every content table equals its generated form');
     return;
   }
-  const skipped = await writeTables(tables, opt.out, CONTENT_TABLES, { guard: true, force: opt.force, hand: HAND_TABLES });
+  const skipped = await writeTables(tables, opt.out, CONTENT_TABLES, { guard: true, force: opt.force });
   await writeTables(tables, opt.mapOut, MAP_TABLES);
   console.log(`md2json: wrote ${CONTENT_TABLES.length - skipped.length} tables (${skipped.length} skipped) to ${path.relative(GAME, opt.out)} and ${MAP_TABLES.length} to ${path.relative(GAME, opt.mapOut)}`);
   console.log('rows: ' + [...CONTENT_TABLES, ...MAP_TABLES].map((n) => `${n} ${tables[n].length}`).join(', '));

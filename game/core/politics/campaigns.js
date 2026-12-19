@@ -10,7 +10,6 @@ import { TAX_IDS } from '../research/gates.js';
 import { G, NG, NLG, L, LG_IDS, CAMPAIGN, TAX_STANCE, CLOUT, clamp } from './consts.js';
 import { lawInfo, lawRow, enact, lawOpen, windowOpen, reservesOk, addMemory } from './laws.js';
 import { stance } from './groups.js';
-import { drawEnactEvent } from './enactevents.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 
@@ -65,18 +64,14 @@ export function odds(world, tables, n, lg, target, camp = null) {
   const half = typeof lg === 'string' || (typeof lg === 'number' && windowOpen(P, n, lg, world.week));
   const lead = P.lead[n];
   const boost = lead >= 0 && st[lead] > 0 && P.mood[n * NG + lead] === 1;
-  let mSucc = 0, mSpeed = 0;                      // enactment modifiers (events): V3 add_enactment_modifier
-  for (const m of camp?.mods ?? []) { mSucc += m.success ?? 0; mSpeed += m.speed ?? 0; }
-  const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1) / Math.max(0.1, 1 + mSpeed)));
+  const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1)));
   stall = clamp(stall, 0, CAMPAIGN.STALL_MAX);
   let pass = CAMPAIGN.PASS0 + CAMPAIGN.PASS_S * clamp(sup, 0, 1), adv = CAMPAIGN.ADVANCE * pass;
-  if (mSucc) { pass = Math.max(0, pass + mSucc / 3); adv = Math.max(0, adv + 2 * mSucc / 3); }   // success x: 1/3 pass, 2/3 advance, before the fit
   let f = 1;
   if (pass + adv > 1 - stall) { f = (1 - stall) / (pass + adv); pass *= f; adv *= f; }
   const debate = Math.max(0, 1 - pass - adv - stall);
   const { win, checks } = outlook(pass, adv, stall, camp?.phase ?? 0, camp?.setbacks ?? 0);
-  return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st, supG, stallG, stallM, conc, pat, sup, f,
-    mods: camp?.mods ?? [], mSucc, mSpeed };
+  return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st, supG, stallG, stallM, conc, pat, sup, f };
 }
 
 /** outlook(pass, adv, stall, phase, setbacks) -> { win, checks }: chance to pass and expected checkpoints left (debate loops). */
@@ -104,19 +99,9 @@ export const weeklyCost = (world, pin, n) => CAMPAIGN.COST * pin.weekOutput[n] *
 /** newCampaign(world, n, lg, target) -> the record; lg is a law-group index or 'tax:<id>'. next: paid weeks to the checkpoint. */
 export function newCampaign(world, n, lg, target) {
   const c = { lg, target, progress: 0, start: world.week, paidWeeks: 0, unpaid: 0, half: 0, conceded: [], patron: [],
-    hist: '', spent: 0, stalled: 0, held: 0, phase: 0, setbacks: 0, checks: 0, next: null, last: null, mods: [], fired: [] };
+    hist: '', spent: 0, stalled: 0, held: 0, phase: 0, setbacks: 0, checks: 0, next: null, last: null };
   world.politics.campaign[n] = c;
   return c;
-}
-
-/** failCampaign(ctx, n, c, code): the enactment fails (3rd setback): record cleared, the group locked COOLDOWN weeks, reason and alert. */
-export function failCampaign(ctx, n, c, code = 'setbacks') {
-  const { world, tables } = ctx, P = world.politics;
-  P.campaign[n] = null;
-  if (typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = world.week + CAMPAIGN.COOLDOWN;
-  ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'fail', amount: c.spent,
-    because: [{ factor: 'setbacks', value: c.setbacks }, { factor: 'checks', value: c.checks }] });
-  ctx.alert({ kind: 'campaign-failed', nation: nid(tables, n), code });
 }
 
 function finish(ctx, n, c, o) {
@@ -147,7 +132,7 @@ export function runCampaigns(ctx, pin, w) {
   for (let n = 0; n < nN; n++) {
     const c = P.campaign[n];
     if (!c) continue;
-    c.phase ??= 0; c.setbacks ??= 0; c.checks ??= 0; c.mods ??= []; c.fired ??= [];            // saves from before checkpoints
+    c.phase ??= 0; c.setbacks ??= 0; c.checks ??= 0;            // saves from before checkpoints
     const cost = weeklyCost(world, pin, n), cap = capitalState(world, tables, n);
     const k = Math.min(w, world.week + 1 - c.start);
     for (let i = 0; i < k; i++) {
@@ -176,12 +161,12 @@ export function runCampaigns(ctx, pin, w) {
             because: [{ factor: c.last, value: 1 }, { factor: 'pass', value: o.pass }, { factor: 'advance', value: o.adv },
               { factor: 'stall', value: o.stall }, { factor: 'setbacks', value: c.setbacks }] });
           if (c.setbacks >= CAMPAIGN.SETBACKS) {
-            failCampaign(ctx, n, c, 'setbacks');
+            P.campaign[n] = null;
+            if (typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = world.week + CAMPAIGN.COOLDOWN;
+            ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'fail', amount: c.spent,
+              because: [{ factor: 'setbacks', value: c.setbacks }, { factor: 'checks', value: c.checks }] });
+            ctx.alert({ kind: 'campaign-failed', nation: nid(tables, n), code: 'setbacks' });
             break;
-          }
-          if (c.progress < 1 && c.last !== 'pass') {          // advance / debate / stall: one enactment event (V3)
-            drawEnactEvent(ctx, pin, n, c, c.last, r);
-            if (P.campaign[n] !== c) break;                    // the event's default ended it (setbacks)
           }
         } else if (c.progress >= 1) c.hist += 'h';
       } else {

@@ -24,7 +24,7 @@ export function enactCard(c, g, nid = null) {
     lg: g ? c.lg : null, group: g, step, name: step?.name ?? (typeof c.lg === 'string' ? `${c.lg.slice(4)} tax` : '—'),
     phase: c.phase ?? 0, phases: c.phases ?? 3, setbacks: c.setbacks ?? 0, max: c.maxSetbacks ?? 3,
     success: ok(c.pass) && ok(c.adv) ? c.pass + c.adv : null, pass: c.pass, adv: c.adv, stall: c.stall, debate: c.debate,
-    win: c.win, next: c.next ?? c.interval ?? null, interval: c.interval ?? null, halted: !!c.stalled, open, nid, mods: Array.isArray(c.mods) ? c.mods : [],
+    win: c.win, next: c.next ?? c.interval ?? null, interval: c.interval ?? null, halted: !!c.stalled, open, nid,
   };
 }
 
@@ -33,7 +33,6 @@ export function enactCardHtml(e) {
   const args = JSON.stringify(e.lg != null ? { lg: e.lg } : { tab: 'overview' });
   const odds = ok(e.success) ? `At the next checkpoint: passes ${pct(e.pass)}, advances a phase ${pct(e.adv)}, debated ${pct(e.debate)}, setback ${pct(e.stall)}.` : '';
   const tip = `${e.group ? `${e.group.name}: ` : ''}${e.name}. ${odds}${ok(e.win) ? ` ${pct(e.win)} chance it passes in the end.` : ''}`
-    + `${e.mods?.length ? ` From past checkpoints: ${e.mods.map((m) => `${m.name}${m.success ? ` success ${m.success > 0 ? '+' : '−'}${pct(Math.abs(m.success))}` : ''}${m.speed ? ` checkpoints ${m.speed > 0 ? 'faster' : 'slower'}` : ''}`).join('; ')}.` : ''}`
     + `${e.halted ? ' Halted: the treasury cannot pay its weekly cost.' : ok(e.next) ? ` Next checkpoint in ${e.next} paid week${e.next === 1 ? '' : 's'}.` : ''} Opens the law`;
   const ex = (kind) => (e.nid != null ? ` data-explain="${esc(`${kind}:${e.nid}`)}" tabindex="0"` : '');
   const n = Math.max(e.phases, PHASE_NAMES.length);

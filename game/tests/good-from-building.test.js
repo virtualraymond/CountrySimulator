@@ -76,7 +76,7 @@ test('the Throughput label is the staffed run times the input factor, the value 
   A.bInFactor[s.i] = 0.5;
   try {
     assert.equal(processOf(store, tables, s.i).throughput, A.bRun[s.i] * 0.5);
-    assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), /Throughput <b>[^<]*50%/);
+    assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), /Throughput: <b>[^<]*50%/);
   } finally { A.bInFactor[s.i] = keep; }
 });
 

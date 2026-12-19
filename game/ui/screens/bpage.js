@@ -1,7 +1,7 @@
 // Building page (side panel) and method comparison, in Victoria 3's layout (reference/ui/v3/buildings/building-information.jpg):
-// header (name, "Building in <state>"), then tabs Information / Workforce / Owners / Modifiers / History. Information: art, ranks,
-// average wage, productivity box; action icons, owners, levels; employment and cash bars; method slots (icon tiles, dropdown per
-// group); Process (inputs, wages -> outputs, weekly balance, throughput); what holds it back. A method slot opens its dropdown;
+// header (name, "Building in <state>"), then tabs Information / Workforce / Modifiers / History. Information: art, ranks, average
+// wage, productivity box; action icons with the level control (− idle, + build); method tiles beside the employment and cash bars;
+// Process (input pills and wages -> output pills, weekly balance, throughput); Stockpile; what holds it back; Vacancies; Owners. A method slot opens its dropdown;
 // "Compare" opens the comparison: one row per method (output <- inputs, staff, profit at today's prices, change against the active
 // one, break-even wage, locked by), with a V3-style prediction card on hover (click pins it). A switch is free and instant (17 Dec 2026).
 //
@@ -13,15 +13,14 @@ import { icon } from '../kit/icons.js';
 import { money, num, pct, ok, DASH, ARROW, MINUS, signed, kHeads } from '../kit/fmt.js';
 import { table } from '../kit/table.js';
 import { priceChip, priceTone } from '../kit/pricechip.js';
-import { ownerBar, meter } from '../kit/buildrow.js';
 import { histChart, seriesOf, bindHistCharts } from '../kit/histchart.js';
 import { CEILING } from '../../core/market/shortage.js';
 import { value, chip } from '../kit/chips.js';
 import { weeksText } from '../kit/cover.js';
 import { tone } from '../kit/tone.js';
-import { goodName, stateName, priceId } from '../kit/pricetip.js';
+import { goodName, stateName, nationName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
-import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, sharesHtml } from './building.js';
+import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml } from './building.js';
 import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
 
@@ -61,8 +60,8 @@ export function headerHtml(site) {
 /** infoHtml(ctx) -> the top of the Information tab, as in Victoria 3: art with levels; rank in the nation and the world, average
  *  annual wage and status; the productivity box (history and value, coloured against the type's average); the action icons with
  *  levels and owners; the employment and cash bars. */
-function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff, nu, me }) {
-  const idle = site.statusId, tn = site.typeName, built = site.levels + (site.building || 0);
+function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
+  const idle = site.statusId, tn = site.typeName;
   // short of staff says what the building is doing about it (the staff outlook: hiring, hiring paused, not hiring, laying off);
   // a click opens the why (bstaff)
   const move = idle === 'short-staff' && bstaff?.short ? bstaff.short : '';
@@ -71,30 +70,43 @@ function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff
     + `${icon(hiring ? 'worker' : idle === 'running' ? 'gear-run' : idle === 'losing' ? 'cracked-coin' : idle === 'mothballed' ? 'gear-idle' : 'warning', { size: 13 })}${esc(site.status)}${move ? ` · ${esc(move)}` : ''}</span>`;
   const heads = ok(site.heads) && site.heads > 0 ? site.heads : null;
   const wageYr = proc && heads ? proc.wages * 1000 / heads * 52 : null;   // £ a year per 1,000 workers, the game's wage unit
-  const fact = (ic, big, small, tip) => `<div class="bp-fact" title="${esc(tip)}">${icon(ic, { size: 16 })}<b>${big}</b><small>${esc(small)}</small></div>`;
+  const fact = (ic, big, small, tip, cls = '') => `<div class="bp-fact${cls}" title="${esc(tip)}">${icon(ic, { size: 18 })}<b>${big}</b><span>${small}</span></div>`;
   const profTip = `Productivity = (revenue − inputs) ÷ workers × 52: the value 1,000 workers add in a year.`
     + (ok(v.vsType) ? ` Profitability ${signPct(v.vsType)} against the average ${tn}${ok(v.typeAvg) ? ` (${money(v.typeAvg)})` : ''}` : '')
     + (ok(v.vsAll) ? `; ${signPct(v.vsAll)} against every building in the world${ok(v.allAvg) ? ` (${money(v.allAvg)})` : ''}.` : '.');
   const have = (series?.profit ?? []).filter(ok).length >= 2;
   const spark = have ? histChart([{ label: 'balance', values: series.profit }], { fromWeek: series.fromWeek ?? 0, base: 0, width: 120, height: 46, fmt: money }) : `<span class="na">No historical data</span>`;
   const ib = (attrs, ic, tip) => `<button type="button" class="bp-ib" ${attrs} title="${esc(tip)}" aria-label="${esc(tip)}">${icon(ic, { size: 18 })}</button>`;
-  const emp = staff?.need > 0 ? staff.emp / staff.need : null;
-  return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.building > 0 ? ` / ${num(site.building)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 72, label: tn })}<b class="bp-artlv">${num(site.levels)}${site.building > 0 ? `<small>/${num(site.building)}</small>` : ''}</b></span><div class="bp-facts">`
-    + (rank?.of > 0 ? fact('trend', `#${num(rank.rank)}`, `of ${num(rank.of)} in your nation`, `Rank among your ${tn} sites by balance a week`) : '')
-    + (v.rankAll ? fact('map', `#${num(v.rankAll)}`, `of ${num(v.ofAll)} in the world`, 'Rank by productivity among every building in the world') : '')
-    + (ok(wageYr) ? fact('coin', esc(money(wageYr)), 'wage a year per 1k', 'Wages paid last week × 52, per 1,000 workers') : '')
+  // Victoria 3's level control: − idles a level (where the nation may), + builds one more, the bar shows levels against the limit
+  const why = !lv ? 'Loading…' : lv.closed ? 'Closed for good' : !lv.canChange ? 'Owners decide (private building outside a Command Economy)' : !(lv.open > 0) ? 'No level is open' : '';
+  const minus = `<button type="button" class="bp-lvb" data-set-idle="idle"${why ? ` disabled` : ''} title="${esc(why || 'Idle one level: it keeps the level but stops its staff and inputs')}" aria-label="Idle one level">${MINUS}</button>`;
+  const plus = site.buildable ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" title="Build one more level here" aria-label="Build one more level">+</button>`
+    : `<button type="button" class="bp-lvb" disabled title="No more levels can be built here">+</button>`;
+  const fill = ok(site.cap) && site.cap > 0 ? Math.min(1, site.levels / site.cap) : 1;
+  const lvTip = `${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}`;
+  return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.building > 0 ? ` / ${num(site.building)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 92, label: tn })}</span><div class="bp-facts">`
+    + (rank?.of > 0 ? fact('trend', `#${num(rank.rank)}`, esc(tn), `Rank among your ${num(rank.of)} ${tn} sites by balance a week`, ' bp-fact1') : '')
+    + (v.rankAll ? fact('map', `#${num(v.rankAll)}`, 'in the world', `Rank by productivity among ${num(v.ofAll)} buildings in the world`) : '')
+    + (ok(wageYr) ? fact('coin', `<u>${esc(money(wageYr))}</u>`, 'Average Annual Wage', 'Wages paid last week × 52, per 1,000 workers', ' bp-wage') : '')
     + `<div class="bp-fact">${st}</div></div>`
     + `<div class="bp-prod ${v.vsType > 0.005 ? 'pos' : v.vsType < -0.005 ? 'neg' : ''}" title="${esc(profTip)}">${spark}<b>${ok(v.prod) ? esc(money(v.prod)) : DASH}</b><small>productivity${ok(v.vsType) ? ` · ${esc(signPct(v.vsType))} vs ${esc(tn)}` : ''}</small></div></div>`
     + `<div class="bp-acts3">`
-    + (site.buildable ? ib(`data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}"`, 'crane', 'Build one more level here')
-      + ib(`data-open="planner" data-args="${esc(JSON.stringify({ type: site.type, state: site.stateId, plan: true }))}"`, 'flag', 'Choose where and how many in Construction') : '')
+    + (site.buildable ? ib(`data-open="planner" data-args="${esc(JSON.stringify({ type: site.type, state: site.stateId, plan: true }))}"`, 'flag', 'Choose where and how many in Construction') : '')
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
     + subsidyIb(nu, me)
-    + `<span class="bp-own" title="${esc(ownerWords)}">${ownerBar(site.owner)}</span>`
-    + `<span class="bp-lv" title="${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}">${icon('crane', { size: 14 })}<b>${num(site.levels)}</b>${site.building > 0 ? `<small>+${num(site.building)}</small>` : ''}${ok(site.cap) ? `/${num(site.cap)}` : ''}</span></div>`
-    + `<div class="bp-bars"><div class="bp-bar" title="Employment: staff at work against the jobs its levels offer">${icon('worker', { size: 16 })}${meter(emp, 'staff', 'Employment')}<small>${staff?.need > 0 ? `${esc(kHeads(staff.emp))} / ${esc(kHeads(staff.need))}` : heads ? esc(kHeads(heads / 1000)) : DASH}</small></div>`
-    + `<div class="bp-bar bp-cash" title="Cash the building holds">${icon('coin', { size: 16 })}<b>${ok(cash) ? esc(money(cash)) : DASH}</b><small>cash</small></div></div>`;
+    + `<span class="bp-lvc" title="${esc(lvTip)}">${minus}<span class="bp-lvn"><b>${num(site.levels)}${site.building > 0 ? `<small>+${num(site.building)}</small>` : ''}</b><i><em style="width:${(fill * 100).toFixed(1)}%"></em></i></span>${plus}</span>`
+    + `<button type="button" class="bp-ib bp-menu" data-compare="1" title="Compare production methods" aria-label="Compare production methods">${icon('scales', { size: 18 })}</button></div>`;
+}
+
+/** barsHtml(staff, heads, cash, reserve) -> Victoria 3's two bars beside the method tiles: employment (blue, staff at work against
+ *  the jobs its levels offer) and cash (gold, filled by the cash reserve it keeps against its costs). Pure. */
+export function barsHtml(staff, heads, cash, reserve) {
+  const emp = staff?.need > 0 ? Math.min(1, staff.emp / staff.need) : heads ? 1 : 0;
+  const empTxt = staff?.need > 0 ? kHeads(staff.emp) : heads ? kHeads(heads / 1000) : DASH;
+  const res = ok(reserve) ? Math.max(0, Math.min(1, reserve)) : ok(cash) && cash > 0 ? 1 : 0;
+  return `<div class="bp-bars"><div class="bp-vb bp-vb-emp" title="${esc(`Employment: ${staff?.need > 0 ? `${kHeads(staff.emp)} of ${kHeads(staff.need)} jobs filled (${pct(emp)})` : 'staff at work'}`)}"><i style="width:${(emp * 100).toFixed(1)}%"></i><b>${esc(empTxt)}</b></div>`
+    + `<div class="bp-vb bp-vb-cash" title="${esc(`Cash the building holds${ok(reserve) ? `: ${pct(Math.min(1, reserve))} of the reserve it keeps against its costs` : ''}`)}"><i style="width:${(res * 100).toFixed(1)}%"></i><b>${ok(cash) ? esc(money(cash)) : DASH}</b></div></div>`;
 }
 
 /** subsidyIb(nu, me) -> Victoria 3's subsidise toggle among the building's action icons: lit while the treasury covers
@@ -126,35 +138,73 @@ export function v3Figures(site, avg) {
 
 const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 
-/** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages) on the left, an arrow, outputs on
- *  the right, each a good icon, its amount a week and its £ for the whole building, then its price against base as a signed % (as V3 shows it; hover or
- *  click explains the price); per-level amounts are in each row's hover. The weekly balance in the title, throughput at the foot.
+/** coinStack(tone) -> Victoria 3's price mark: a stack of coins, taller the dearer the good against its base price. Pure. */
+const STACK = { cheap: 2, low: 3, normal: 4, high: 5, dear: 6 };
+export const coinStack = (t) => `<span class="bp-cs cs-${t ?? 'normal'}" aria-hidden="true">${'<i></i>'.repeat(STACK[t] ?? 4)}</span>`;
+
+/** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs on the left as pills (good icon, amount a week, its £
+ *  for the whole building, the price mark: a coin stack against base, hover or click explains the price), Wages under them, an
+ *  arrow, outputs on the right; per-level amounts are in each pill's hover. Weekly Balance in the band, Throughput at the foot.
  *  sv (the building detail's stockView): a line under the box when inputs bind; the stocks themselves are stockpileHtml's. */
 export function processHtml(store, tables, site, proc, sv = null) {
-  if (!proc) return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Process</h3><p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
+  const band = (right = '') => `<h3 class="bp-band">Process${right}</h3>`;
+  if (!proc) return `<section class="bp-sec">${band()}<p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
   const info = goodsInfo(store, tables, site), sid = site.stateId;
   const lv = proc.cap > 0 ? proc.cap : Math.max(1, site.levels ?? 1), perLv = (v) => v / lv;
-  const line = (x, sign) => {
+  const line = (x) => {
     const g = info(x.good), tone = priceTone(g.price, g.base);
+    const d = ok(g.price) && ok(g.base) && g.base > 0 ? g.price / g.base - 1 : null;
     const tip = `${x.name}: ${num1(x.qty)} a week, ${money(x.value)}\nPer level: ${num1(perLv(x.qty))} a week, ${money(perLv(x.value))}`
       + `${ok(g.price) ? `\nPrice ${money(g.price)}${ok(g.base) ? ` (base ${money(g.base)})` : ''}` : ''}\nClick: open it in ${site.stateName ?? sid}`;
-    // amount and £ open the good at this building's state; the price mark keeps its hover and pinned "why this price"
+    // icon, amount and £ open the good at this building's state; the coin stack keeps its hover and pinned "why this price"
     const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="${esc(tip)}"`;
-    const d = ok(g.price) && ok(g.base) && g.base > 0 ? g.price / g.base - 1 : null;
-    const mark = tone ? `<span class="bp-pm px-${tone}" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d))} against base. Click to see why.`)}">${d != null ? signPct(d) : '·'}</span>` : '';
-    return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span><span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${esc(money(x.value))}</span>${mark}</div>`;
+    const mark = tone ? `<span class="bp-pm" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d ?? 0))} against base. Click to see why.`)}">(${coinStack(tone)})</span>` : '';
+    return `<div class="bp-gl"><span class="bp-gi"${go}>${icon(`g-${x.good}`, { size: 40, label: x.name })}</span><b class="bp-q"${go}>${esc(num1(x.qty))}</b><span class="n"${go}>${esc(money(x.value))}</span>${mark}</div>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
   const bal = proc.profit;
-  const cost = (ic, label, small, v, tip) => `<div class="bp-gl bp-cost" title="${esc(tip)}"><span class="bp-g">${icon(ic, { size: 18, label })}${esc(label)}</span><small>${small}</small><span class="n rt-down">${MINUS}${esc(money(v))}</span></div>`;
+  const row = (label, v, tip, cls = '') => `<div class="bp-row${cls}" title="${esc(tip)}"><span>${esc(label)}</span><b>${v}</b></div>`;
   const sum = `${money(proc.revenue)} − ${money(proc.inputCost)} − ${money(proc.wages)}`;
-  return `<section class="bp-sec bp-proc"><h3>${icon('gear-run', { size: 16 })}Process<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages)">Weekly balance: <b class="${toneOf(bal)}">${upDown(bal)} ${esc(sgn(bal))}</b></span></h3>`
+  return `<section class="bp-sec bp-proc">${band(`<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages)">Weekly <em>Balance</em>: <b class="${toneOf(bal)}">${esc(sgn(bal))}</b></span>`)}`
     + `<div class="bp-io"><div class="bp-col">`
-    + (proc.inputs.length ? proc.inputs.map((x) => line(x, -1)).join('') : `<p class="na">No inputs: labour and land.</p>`)
-    + cost('worker', 'Wages', ok(heads) ? `${esc(kHeads(heads / 1000))}${ok(avg) ? ` · ${esc(money(avg))}/1k` : ''}` : '', proc.wages, `Wages a week${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}${ok(heads) ? `, ${kHeads(perLv(heads) / 1000)} workers` : ''}`)
-    + `</div><span class="bp-arrow" aria-hidden="true">➜</span><div class="bp-col">`
-    + (proc.outputs.length ? proc.outputs.map((x) => line(x, 1)).join('') : `<p class="na">Nothing made last week.</p>`)
-    + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply and staff. Click to pin the breakdown.">${icon('gauge', { size: 14 })}Throughput <b>${esc(pct(Math.min(1, proc.throughput)))}</b> ⓘ</p></section>`;
+    + (proc.inputs.length ? proc.inputs.map(line).join('') : `<p class="na">No inputs: labour and land.</p>`)
+    + row('Wages', esc(money(proc.wages)), `Wages a week${ok(heads) ? ` for ${kHeads(heads / 1000)} workers` : ''}${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}`)
+    + `</div><span class="bp-arrow" aria-hidden="true"></span><div class="bp-col">`
+    + (proc.outputs.length ? proc.outputs.map(line).join('') : `<p class="na">Nothing made last week.</p>`)
+    + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply and staff. Click to pin the breakdown.">Throughput: <b>${esc(pct(Math.min(1, proc.throughput)))}</b></p></section>`;
+}
+
+/** vacanciesHtml(rec) -> Victoria 3's Vacancies: one row per profession it is short of (jobs open, the wage it offers), or
+ *  "Building Is Fully Employed". Each row opens that profession's jobs and unemployed. '' until the detail loads. Pure. */
+export function vacanciesHtml(rec) {
+  if (!rec?.workforce) return '';
+  const open = rec.workforce.filter((w) => w.need - w.employed > 0.0005);
+  const body = open.length ? open.map((w) => `<button type="button" class="bp-vac" data-open="workforce" data-args="${esc(JSON.stringify({ prof: w.prof }))}" title="${esc(`${w.name}: ${kHeads(w.employed)} of ${kHeads(w.need)} jobs filled. Click: where the unemployed ${w.name} are`)}">${icon('worker', { size: 18 })}<span>${esc(w.name)}</span><b>${esc(kHeads(w.need - w.employed))}</b><small>${esc(money(w.wage))}/wk</small></button>`).join('')
+    : `<p class="bp-full">Building Is Fully Employed</p>`;
+  return `<section class="bp-sec bp-vacs"><h3 class="bp-band">Vacancies</h3>${body}</section>`;
+}
+
+/** ownersHtml(rec, site, store, tables, me) -> Victoria 3's Owners on the Information tab: a bar split by share, each part in its
+ *  owner nation's colour with its mark, then Owner / Levels Owned / Dividends; under it the building's cash, debt, loans, the
+ *  subsidy and guarantee buttons and the idle levels. Pure. */
+export function ownersHtml(rec, site, store, tables, me) {
+  if (!rec) return '';
+  const S = rec.shares ?? [], A = store.snap?.arrays ?? {}, i = site.i;
+  const KIND = { owners: 'Private owners', state: 'The state', bank: 'Held by the bank' }, MARK = { owners: 'ig', state: 'flag', bank: 'bank' };
+  const nOf = (s) => (s.kind === 'bank' ? s.bank : s.nation);
+  const colour = (s) => (s.kind === 'bank' ? '#6b7178' : store.static?.nationColour?.[nOf(s)] ?? '#3d6fb8');
+  const who = (s) => { const nid = store.static?.ids?.nations?.[nOf(s)]; return { kind: KIND[s.kind] ?? s.kind, nation: nid ? nationName(tables, nid) : '' }; };
+  const tot = S.reduce((a, s) => a + (s.pct ?? 0), 0) || 1;
+  const bar = S.length ? `<div class="bp-obar">${S.map((s) => { const w = who(s); return `<span style="width:${((s.pct ?? 0) / tot * 100).toFixed(1)}%;--oc:${esc(colour(s))}" title="${esc(`${w.kind}${w.nation ? ` of ${w.nation}` : ''}: ${pct(s.pct)}`)}"><i class="bp-flag">${icon(MARK[s.kind] ?? 'ig', { size: 18 })}</i></span>`; }).join('')}</div>` : '';
+  const rows = S.map((s) => { const w = who(s); return `<div class="bp-orow"><span class="bp-on"><i class="bp-flag" style="--oc:${esc(colour(s))}">${icon(MARK[s.kind] ?? 'ig', { size: 14 })}</i><span class="bp-onw"><b>${esc(w.nation || w.kind)}</b>${w.nation ? `<small>${esc(w.kind)}</small>` : ''}</span></span><span class="num">${esc(num(s.lv))}</span><span class="num ${s.div > 0 ? 'rt-up' : s.div < 0 ? 'rt-down' : ''}" title="Dividend paid (or loss covered) last week">${s.div ? esc(money(s.div)) : DASH}</span></div>`; }).join('');
+  const table0 = S.length ? `<div class="bp-otab"><div class="bp-ohd"><span>Owner</span><span>Levels Owned</span><span>Dividends</span></div>${rows}</div>`
+    : `<p class="na">${icon('ig')}Owned by ${esc({ 1: 'a building', 2: 'pops', 3: 'private owners', 4: 'the state', 5: 'traders', 7: 'overseas' }[rec.owners?.type] ?? 'owners')}</p>`;
+  const kv = (ic, label, val) => `<div class="bp-kv"><span>${icon(ic)}${esc(label)}</span><b>${val}</b></div>`;
+  const loans = (rec.loans ?? []).length ? table({ sortId: 'bd-loans', cols: [{ key: 'k', sort: true, label: 'Loan' }, { key: 'p', sort: true, label: 'Owed', num: true }, { key: 'r', sort: true, label: 'Rate', num: true }, { key: 'w', sort: true, label: 'A week', num: true }],
+    rows: rec.loans.map((L) => ({ key: String(L.id), cells: { k: `${icon('bank')}${esc(L.kind ?? 'loan')}${L.foreign ? ` ${chip('info', 'foreign', { icon: 'flag' })}` : ''}`, p: value(L.principal, 'money'), r: value(L.rate, 'pct', { icon: 'trend' }), w: value(L.weekly, 'money') } })) }) : '';
+  return `<section class="bp-sec bp-owners"><h3 class="bp-band">Owners</h3>${bar}${table0}`
+    + `<div class="bp-fin">${kv('coin', 'Cash', esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : DASH))}${kv('bank', 'Debt (loans + arrears)', esc(ok(A.bDebt?.[i]) ? money(A.bDebt[i]) : DASH))}</div>`
+    + loans + `<div class="bp-acts">${nudgeBtns(rec.nudges, me, typeName(tables, site.type))}</div>${levelsHtml(rec.levels)}</section>`;
 }
 
 /** stockpileHtml(tables, sv, sid) -> the building's Stockpile section (design/markets-trade.md "Prices and stocks"): one row per
@@ -187,7 +237,7 @@ export function stockpileHtml(tables, sv, sid) {
       `Unsold: ${num1(y.held)} = ${weeksText(y.weeks)} of its normal output (${num1(y.normal)} a week); a normal shelf holds ${weeksText(y.cover)}.`
       + `\nA fuller shelf asks less, an emptier one more: it asks ${ok(y.ask) ? pct(y.ask) : DASH} of its normal price.${glut ? '\nFind buyers (an export route) or cut output.' : ''}`);
   }));
-  return `<section class="bp-sec bp-stock"><h3>${icon('crate', { size: 16 })}Stockpile</h3>`
+  return `<section class="bp-sec bp-stock"><h3 class="bp-band">Stockpile</h3>`
     + `<p class="bp-skh">Goods held here, in weeks of use or output; the gold mark is the normal level.</p>${rows.join('')}</section>`;
 }
 
@@ -201,24 +251,21 @@ export function shortHtml(sv, proc) {
 }
 
 /** methodSlotsHtml(tables, site, rec) -> one slot per method group (the tables have one chain per type): the active method, click opens the comparison. */
-export function methodSlotsHtml(tables, site, rec) {
+export function methodSlotsHtml(tables, site, rec, bars = '') {
   const ms = methodRows(tables, site.type);
-  if (!ms.length) return '';
+  const wrap = (tiles, drop = '') => `<section class="bp-sec bp-pms"><div class="bp-pmrow"><div class="bp-slots">${tiles}</div>${bars}</div>${drop}</section>`;
+  if (!ms.length) return bars ? wrap('') : '';
   const active = ms.find((m) => m.id === site.methodId) ?? ms[0];
   const groups = rec?.methods?.groups ?? [];
-  if (groups.some((g) => g.group !== 'technique')) return groupSlotsHtml(tables, site, rec, groups);   // TECH-REWORK s.2: one slot per group
+  if (groups.some((g) => g.group !== 'technique')) return groupSlotsHtml(tables, site, rec, groups, wrap);   // TECH-REWORK s.2: one slot per group
   const cards = rec?.methods?.cards ?? [];
-  const locked = cards.filter((c) => !c.open && !c.current);
-  const more = ms.length - 1;
-  const slot = (m, on, lk, tip) => `<button type="button" class="bp-slot${on ? ' on' : ''}${lk ? ' lk' : ''}" data-compare="1" title="${esc(tip)}">${icon(methodIconId(ms.find((x) => x.id === m.id) ?? m), { size: 34, label: m.name })}<span><small>Method</small><b>${esc(m.name)}</b>${on ? `<em>${icon('check', { size: 11 })}active</em>` : lk ? `<em>${icon('lock', { size: 11 })}${esc(noCode(m.needsText || (m.needs ?? []).join(', ')))}</em>` : ''}</span></button>`;
+  const open = cards.filter((c) => c.open || c.current).length || 1;
+  const slot = (m, on, lk, tip, n = 0) => `<button type="button" class="bp-slot${on ? ' on' : ''}${lk ? ' lk' : ''}" data-compare="1" title="${esc(tip)}">${icon(methodIconId(ms.find((x) => x.id === m.id) ?? m), { size: 52, label: m.name })}${n > 1 ? `<i class="bp-cnt">${num(n)}</i>` : ''}${lk ? `<i class="bp-lk">${icon('lock', { size: 14 })}</i>` : ''}</button>`;
   const next = cards.find((c) => !c.current && !c.open);
   const fresh = freshOf(cards, cards.find((c) => c.current) ?? cards[0]);
-  const first = fresh.length ? slot(active, true, false, `Compare this method with the others\nNew from technology: ${fresh.map((c) => c.name).join(', ')}`)
-    .replace(/<em>.*?<\/em>/, `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`).replace(/<\/button>$/, '<i class="bp-dot" aria-label="new method available"></i></button>')
-    : slot(active, true, false, 'Compare this method with the others');
-  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>one slot per method group · click opens the comparison</small></h3><div class="bp-slots">${first}`
-    + (next ? slot({ id: next.id, name: next.name, needsText: next.needsText, needs: next.needs }, false, true, `${next.name}: locked`) : '')
-    + `</div>${more > 0 ? `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(ms.length)} methods</button>${locked.length ? ` <small>${num(locked.length)} locked by technology</small>` : ''}</p>` : ''}</section>`;
+  const first = slot(active, true, false, `${active.name} (active)\nCompare this method with the others${fresh.length ? `\nNew from technology: ${fresh.map((c) => c.name).join(', ')}` : ''}`, open)
+    .replace(/<\/button>$/, fresh.length ? '<i class="bp-dot" aria-label="new method available"></i></button>' : '</button>');
+  return wrap(first + (next ? slot({ id: next.id, name: next.name }, false, true, `${next.name}: locked, ${noCode(next.needsText || (next.needs ?? []).join(', '))}`) : ''));
 }
 
 // ---------------------------------------------------------------- tabs
@@ -242,20 +289,6 @@ function workforceTab(rec, site, tables) {
     + (rec.hires ? hiresHtml(rec.hires) : '') + (rec.staffFill != null ? `<p class="bp-note">${icon('worker')}Jobs filled <b>${esc(pct(rec.staffFill))}</b></p>` : '');
 }
 
-function ownersTab(rec, site, store, tables, me, d) {
-  if (!rec) return `<p class="na">${icon('timer')}loading…</p>`;
-  const OWNER_TYPE = { 1: 'a building', 2: 'pops', 3: 'private owners (Aristocrats and Capitalists)', 4: 'the state', 5: 'traders', 7: 'overseas' };
-  const loans = table({ sortId: 'bd-loans', cols: [{ key: 'k', sort: true, label: 'Loan' }, { key: 'p', sort: true, label: 'Owed', num: true }, { key: 'r', sort: true, label: 'Rate', num: true }, { key: 'w', sort: true, label: 'A week', num: true }],
-    rows: (rec.loans ?? []).map((L) => ({ key: String(L.id), cells: { k: `${icon('bank')}${esc(L.kind ?? 'loan')}${L.foreign ? ` ${chip('info', 'foreign', { icon: 'flag' })}` : ''}`, p: value(L.principal, 'money'), r: value(L.rate, 'pct', { icon: 'trend' }), w: value(L.weekly, 'money') } })), empty: 'No loans' });
-  const A = store.snap?.arrays ?? {}, i = site.i;
-  const bpKv = (ic, label, val) => `<div class="bp-kv"><span>${icon(ic)}${esc(label)}</span><b>${val}</b></div>`;
-  return (rec.shares?.length ? sharesHtml(rec, tables, store, bpKv) : `<div class="bp-kv"><span>${icon('ig')}Owned by</span><b>${esc(OWNER_TYPE[rec.owners?.type] ?? 'owners')}</b></div>`)
-    + `<div class="bp-kv"><span>${icon('coin')}Cash</span><b>${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : DASH)}</b></div>`
-    + `<div class="bp-kv"><span>${icon('bank')}Debt (loans + arrears)</span><b>${esc(ok(A.bDebt?.[i]) ? money(A.bDebt[i]) : DASH)}</b></div>`
-    + loans
-    + `<div class="bp-acts">${nudgeBtns(rec.nudges, me, typeName(tables, site.type))}</div>${levelsHtml(rec.levels)}`;
-}
-
 function modifiersTab(d, site, store) {
   const A = store.snap?.arrays ?? {}, i = site.i, line = (ic, label, val, src) => `<div class="bp-mod">${icon(ic, { size: 14 })}<span>${esc(label)}</span><b>${val}</b><small>${esc(src)}</small></div>`;
   const outM = A.bOutM?.[i];
@@ -265,26 +298,28 @@ function modifiersTab(d, site, store) {
     + `</div>${ledgerHtml(d.buse)}${d.bstaff ? ledgerHtml(d.bstaff) : ''}`;
 }
 
-export const TABS = [['info', 'Information', 'info'], ['workforce', 'Workforce', 'worker'], ['owners', 'Owners', 'ig'], ['modifiers', 'Modifiers', 'scales'], ['history', 'History', 'trend']];
+export const TABS = [['info', 'Information', 'info'], ['workforce', 'Workforce', 'worker'], ['modifiers', 'Modifiers', 'scales'], ['history', 'History', 'trend']];
 
-/** infoTab(ctx) -> Victoria 3's Information tab: info block, action icons, bars, method slots, Process, then what holds it back. */
+/** infoTab(ctx) -> Victoria 3's Information tab: info block, action icons with the level control, method tiles beside the
+ *  employment and cash bars, Process, then ours: Stockpile and what holds it back; then Vacancies and Owners as in Victoria 3. */
 function infoTab(ctx) {
   const { store, tables, site, rec, d = {}, series } = ctx;
   const A = store.snap?.arrays ?? {}, i = site.i, proc = ctx.proc;
-  const ownerWords = site.owner?.state ? '100% state' : site.owner?.foreign ? '100% foreign' : '100% private';
   const val = (k) => d.bstaff?.lines?.find((x) => x.key === k)?.value;
   const emp = val('employed'), need = val('need');   // thousands of workers
   const staff = ok(emp) && ok(need) ? { emp, need } : null;
   const v = v3Figures(site, ctx.avg ?? productivityAverages(store));
   const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
-  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me })
-    + methodSlotsHtml(tables, site, rec) + processHtml(store, tables, site, proc, rec?.stockView) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold;
+  const bars = barsHtml(staff, ok(site.heads) && site.heads > 0 ? site.heads : null, A.bCash?.[i], A.bReserve?.[i]);
+  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, cash: A.bCash?.[i], proc, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me, lv: rec?.levels })
+    + methodSlotsHtml(tables, site, rec, bars) + processHtml(store, tables, site, proc, rec?.stockView) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold
+    + vacanciesHtml(rec) + ownersHtml(rec, site, store, tables, ctx.me);
 }
 
 export function tabHtml(tab, ctx0) {
   const ctx = ctx0.subWant && ctx0.rec ? { ...ctx0, rec: { ...ctx0.rec, nudges: subsidyShown(ctx0.rec.nudges, ctx0.subWant, ctx0.site.id) } } : ctx0;
   const { rec, site, store, tables, me, d, series } = ctx;
-  const body = tab === 'workforce' ? workforceTab(rec, site, tables) : tab === 'owners' ? ownersTab(rec, site, store, tables, me, d) : tab === 'modifiers' ? modifiersTab(d, site, store) : tab === 'history' ? historyTab(series) : infoTab(ctx);
+  const body = tab === 'workforce' ? workforceTab(rec, site, tables) : tab === 'modifiers' ? modifiersTab(d, site, store) : tab === 'history' ? historyTab(series) : infoTab(ctx);
   return `<section class="bp-sec bp-tabs"><div class="bp-tabbar" role="tablist">${TABS.map(([k, label, ic]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic, { size: 14 })}${label}</button>`).join('')}</div><div class="bp-tabbody">${body}</div></section>`;
 }
 
@@ -298,23 +333,19 @@ export const lockTextOf = (c) => noCode(c.open || c.current ? '' : c.lock?.code 
 export const freshOf = (cards, on) => cards.filter((c) => c.open && !c.current && (c.needs ?? []).length > 0 && (c.step ?? c.order ?? 0) > (on?.step ?? on?.order ?? 0));
 
 /** groupSlotsHtml(tables, site, rec, groups) -> one slot per method group (technique, power, labour saving, secondary): the active option, and the next locked one with its reason. */
-function groupSlotsHtml(tables, site, rec, groups) {
+function groupSlotsHtml(tables, site, rec, groups, wrap) {
   const slots = groups.map((g) => {
     const on = g.cards.find((c) => c.current) ?? g.cards[0], next = g.cards.find((c) => !c.current && !c.open && c.step > on.step) ?? g.cards.find((c) => !c.current && !c.open);
     const art = g.group === 'technique' ? methodIconId(methodRows(tables, site.type).find((x) => x.id === on.id) ?? on) : (site.pms?.find((x) => x.group === g.group)?.icon ?? 'gear-run');
     const fresh = freshOf(g.cards, on), to = g.cards.find((c) => c.switchTo), got = Math.round((rec?.methods?.switching?.got ?? 0) * 100);
-    const tip = `${g.label}: ${on.name}` + (to ? `\nSwitching to ${to.name}: ${got}% of equipment in` : fresh.length ? `\nNew: ${fresh.map((c) => c.name).join(', ')}` : next ? `\nNext: ${next.name}, ${lockTextOf(next)}` : '') + '\nClick to change';
-    return `<button type="button" class="bp-slot on${UI.pm === g.group ? ' pm-open' : ''}" data-pmg="${esc(g.group)}" aria-expanded="${UI.pm === g.group}" title="${esc(tip)}">${icon(art, { size: 34, label: on.name })}<span><small>${esc(g.label)}</small><b>${esc(on.name)}</b>`
-      + (to ? `<em class="bp-sw" title="It keeps ${esc(on.name)} until all its equipment is delivered">${icon('wrench', { size: 11 })}to ${esc(to.name)} · ${esc(num(got))}% of equipment in</em>`
-        : fresh.length ? `<em class="bp-new">${icon('rp', { size: 11 })}new: ${esc(fresh.map((c) => c.name).join(', '))}</em>`
-        : next ? `<em title="${esc(next.name)}">${icon('lock', { size: 11 })}${esc(next.name)} ${esc(lockTextOf(next))}</em>` : `<em>${icon('check', { size: 11 })}active</em>`)
-      + `</span>${fresh.length ? '<i class="bp-dot" aria-label="new method available"></i>' : ''}</button>`;
+    const n = g.cards.filter((c) => c.open || c.current).length;
+    const tip = `${g.label}: ${on.name}` + (to ? `\nSwitching to ${to.name}: ${got}% of equipment in` : fresh.length ? `\nNew: ${fresh.map((c) => c.name).join(', ')}` : next ? `\nNext: ${next.name}, ${lockTextOf(next)}` : '') + `\n${num(n)} available · click to change`;
+    return `<button type="button" class="bp-slot on${UI.pm === g.group ? ' pm-open' : ''}${to ? ' bp-swing' : ''}" data-pmg="${esc(g.group)}" aria-expanded="${UI.pm === g.group}" title="${esc(tip)}">${icon(art, { size: 52, label: on.name })}`
+      + (n > 1 ? `<i class="bp-cnt">${num(n)}</i>` : '') + (to ? `<i class="bp-swp" title="It keeps ${esc(on.name)} until all its equipment is delivered">${esc(num(got))}%</i>` : '')
+      + `${fresh.length ? '<i class="bp-dot" aria-label="new method available"></i>' : ''}</button>`;
   });
-  const locked = groups.reduce((a, g) => a + g.cards.filter((c) => !c.open && !c.current).length, 0), total = groups.reduce((a, g) => a + g.cards.length, 0);
   const og = groups.find((g) => g.group === UI.pm);
-  return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Methods<small>click a slot to change it</small></h3><div class="bp-slots">${slots.join('')}</div>`
-    + (og ? pmDropHtml(tables, site, rec, og) : '')
-    + `<p class="bp-more"><button type="button" class="lnk" data-compare="1">${icon('scales', { size: 13 })}Compare ${num(total)} methods</button>${locked ? ` <small>${num(locked)} locked</small>` : ''}</p></section>`;
+  return wrap(slots.join(''), og ? pmDropHtml(tables, site, rec, og) : '');
 }
 
 /** ioHtml(tables, c) -> a method card's inputs -> outputs and its jobs, as Victoria 3's picker shows them: amounts a week for the
@@ -495,34 +526,50 @@ const CSS = `
 .bp .bp-head .bp-state { font-size: 13px; color: var(--gold); text-decoration: none; cursor: pointer; } .bp .bp-head .bp-state b { color: #9fd0ff; }
 .bp .bp-head .bp-state:hover b { text-decoration: underline; }
 .bp .bp-tabs { margin-top: 0; } .bp .bp-tabbar { flex-wrap: nowrap; } .bp .bp-tabbar button { flex: 1 1 0; min-width: 0; justify-content: center; gap: 3px; padding: 2px 3px; font-size: 12px; white-space: nowrap; overflow: hidden; }
-.bp .bp-info { display: grid; grid-template-columns: auto minmax(0, 1fr) 132px; gap: 10px; align-items: center; padding: 4px 2px 8px; }
-.bp .bp-art { position: relative; display: block; } .bp .bp-art .ic { border-radius: 4px; border: 2px solid var(--gold); }
-.bp .bp-artlv { position: absolute; left: 5px; top: 3px; font: 700 16px var(--serif); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000; } .bp .bp-artlv small { font-size: 12px; color: #c4ccd2; }
-.bp .bp-facts { display: grid; gap: 3px; min-width: 0; } .bp .bp-fact { display: flex; gap: 6px; align-items: baseline; font-size: 13px; min-width: 0; }
-.bp .bp-fact b { color: var(--gold-hi); font-variant-numeric: tabular-nums; } .bp .bp-fact small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp .bp-prod { display: grid; justify-items: center; gap: 1px; padding: 4px; background: #0006; border: 1px solid var(--gold-lo); border-radius: 3px; cursor: help; text-align: center; }
-.bp .bp-prod > b { font: 700 16px var(--serif); } .bp .bp-prod small { color: var(--dim); font-size: 11px; line-height: 1.15; }
+.bp .bp-band { display: flex; align-items: center; gap: 6px; margin: 10px 0 8px; padding: 6px 12px; background: linear-gradient(180deg, #3b5874, #233a52 60%, #1d3046); border-top: 1px solid #ffffff1f; border-bottom: 2px solid #b8913f; font: 400 18px var(--serif); font-variant: normal; letter-spacing: .01em; color: #c3ccd4; }
+.bp .bp-info { display: grid; grid-template-columns: auto minmax(0, 1fr) 112px; gap: 10px; align-items: center; padding: 6px 2px 10px; }
+.bp .bp-art { position: relative; display: block; } .bp .bp-art .ic { border-radius: 4px; border: 2px solid #5b4a2e; box-shadow: 0 0 0 1px #000, 0 2px 6px #000a; }
+.bp .bp-facts { display: grid; gap: 6px; min-width: 0; } .bp .bp-fact { display: flex; gap: 6px; align-items: baseline; font: 15px var(--serif); min-width: 0; color: #d6dbe0; }
+.bp .bp-fact > .ic { align-self: center; } .bp .bp-fact b { color: #fff; font-variant-numeric: tabular-nums; } .bp .bp-fact span { min-width: 0; line-height: 1.15; }
+.bp .bp-fact1 { font-size: 17px; } .bp .bp-wage b { color: #fff; } .bp .bp-wage u { text-decoration-color: #fff8; } .bp .bp-wage span { color: var(--gold); }
+.bp .bp-prod { display: grid; justify-items: center; gap: 1px; padding: 4px; background: #0006; border: 1px solid #ffffff22; border-radius: 3px; cursor: help; text-align: center; }
+.bp .bp-prod > b { font: 400 20px var(--serif); } .bp .bp-prod small { color: var(--dim); font-size: 11px; line-height: 1.15; }
 .bp .bp-prod.pos > b { color: var(--pos); } .bp .bp-prod.neg > b { color: var(--neg); } .bp .bp-prod .hc { margin: 0; } .bp .bp-prod :is(.hc-h, .hc-lg, .hc-k, .hc-x, .hc-read, .hc-rv, .hc-bt) { display: none; } .bp .bp-prod .na { font-size: 11px; padding: 10px 0; }
-.bp .bp-acts3 { display: flex; gap: 6px; align-items: center; padding: 6px 2px; border-top: 1px solid #ffffff14; }
-.bp .bp-ib { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; justify-content: center; }
+.bp .bp-acts3 { display: flex; gap: 6px; align-items: center; padding: 8px 2px; border-top: 1px solid #ffffff14; }
+.bp .bp-ib { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; justify-content: center; }
 .bp .bp-ib.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), inset 0 0 8px #d9b44a66; color: var(--gold); }
-.bp .bp-own { flex: 1; min-width: 40px; } .bp .bp-own .ob { width: 100%; }
-.bp .bp-lv { display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; background: #0007; border: 1px solid var(--gold-lo); border-radius: 12px; font-variant-numeric: tabular-nums; }
-.bp .bp-lv b { color: var(--gold-hi); }
-.bp .bp-bars { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px; padding: 2px 2px 8px; }
-.bp .bp-bar { display: flex; gap: 6px; align-items: center; padding: 3px 6px; background: #0006; border: 1px solid #ffffff1a; border-radius: 3px; min-width: 0; }
-.bp .bp-bar .mt { flex: 1; min-width: 40px; } .bp .bp-bar small { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bp .bp-cash b { color: var(--gold-hi); margin-left: auto; }
-.bp .bp-slots { display: flex; flex-wrap: wrap; gap: 6px; }
-.bp .bp-slot { flex: 0 0 auto; width: 54px; height: 54px; min-height: 0; padding: 0; justify-content: center; }
-.bp .bp-slot > span { display: none; }
-.bp .bp-io { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: start; padding: 6px 2px; }
-.bp .bp-col { display: grid; gap: 4px; min-width: 0; } .bp .bp-arrow { align-self: center; color: #78b4e6; font-size: 22px; }
-.bp .bp-gl { display: flex; gap: 6px; align-items: center; padding: 3px 6px; background: linear-gradient(180deg, #2e3d4a, #1f2a33); border: 1px solid #ffffff1a; border-radius: 3px; min-width: 0; font-size: 13px; }
-.bp .bp-gl .bp-g { display: inline-flex; gap: 4px; align-items: center; } .bp .bp-gl [data-open] { cursor: pointer; }
+.bp .bp-lvc { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; background: #0008; border: 1px solid #ffffff1f; border-radius: 20px; }
+.bp .bp-lvb { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; justify-content: center; font: 700 18px/1 var(--serif); }
+.bp .bp-lvn { display: grid; justify-items: center; gap: 2px; min-width: 70px; } .bp .bp-lvn b { font: 400 16px/1 var(--serif); color: #fff; } .bp .bp-lvn small { font-size: 11px; color: var(--gold); margin-left: 2px; }
+.bp .bp-lvn i { display: block; width: 100%; height: 5px; background: #0c1620; border-radius: 3px; overflow: hidden; } .bp .bp-lvn em { display: block; height: 100%; background: linear-gradient(180deg, #5b8ee6, #2c58b8); }
+.bp .bp-menu { margin-left: 4px; }
+.bp .bp-pmrow { display: flex; gap: 8px; align-items: stretch; }
+.bp .bp-slots { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.bp .bp-slot { position: relative; flex: 0 0 auto; width: 66px; height: 66px; min-height: 0; padding: 0; justify-content: center; border-radius: 3px; background: linear-gradient(180deg, #4a3f30, #2a241c); border: 1px solid #00000099; box-shadow: inset 0 0 0 1px #ffffff1a, 0 2px 4px #000a; }
+.bp .bp-slot:hover, .bp .bp-slot.pm-open { box-shadow: inset 0 0 0 1px var(--gold-hi), 0 0 6px #e6c66f66; }
+.bp .bp-slot.lk { filter: grayscale(.8) brightness(.7); }
+.bp .bp-cnt { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: #1d3a2a; border: 1px solid #000; color: #7fe07f; font: 700 12px/16px var(--serif); font-style: normal; text-align: center; }
+.bp .bp-lk { position: absolute; bottom: 2px; right: 2px; font-style: normal; } .bp .bp-swp { position: absolute; bottom: 2px; left: 2px; font: 700 11px var(--serif); font-style: normal; color: var(--gold-hi); text-shadow: 0 0 3px #000; }
+.bp .bp-slot .bp-dot { position: absolute; top: 3px; left: 3px; }
+.bp .bp-bars { display: grid; gap: 8px; align-content: center; flex: 0 0 44%; }
+.bp .bp-vb { position: relative; height: 28px; border-radius: 3px; overflow: hidden; background: #0b1218; border: 1px solid #000; box-shadow: inset 0 0 0 1px #ffffff1f; }
+.bp .bp-vb i { position: absolute; inset: 0 auto 0 0; } .bp .bp-vb b { position: relative; display: block; padding: 0 10px; font: 400 16px/28px var(--serif); color: #fff; text-shadow: 0 1px 2px #000; }
+.bp .bp-vb-emp i { background: linear-gradient(180deg, #4d9ccf, #1e6aa0 55%, #17557f); }
+.bp .bp-vb-cash { border-color: #6b4f1d; } .bp .bp-vb-cash i { background: linear-gradient(180deg, #d9a14e, #a8702a 55%, #7d5219); }
+.bp .bp-io { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); gap: 6px; align-items: start; padding: 6px 2px 4px 8px; }
+.bp .bp-col { display: grid; gap: 6px; min-width: 0; }
+.bp .bp-arrow { align-self: center; width: 26px; height: 26px; background: #4d9ccf; clip-path: polygon(0 32%, 52% 32%, 52% 4%, 100% 50%, 52% 96%, 52% 68%, 0 68%); filter: drop-shadow(0 1px 1px #000); }
+.bp .bp-gl { position: relative; display: flex; gap: 6px; align-items: center; height: 36px; padding: 0 8px 0 36px; background: linear-gradient(180deg, #3f5770, #263b51 55%, #1d2f42); border: 1px solid #000a; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff26, 0 2px 3px #000a; min-width: 0; font: 15px var(--serif); color: #e8eef3; }
+.bp .bp-gl .bp-gi { position: absolute; left: -8px; top: 50%; transform: translateY(-50%); line-height: 0; filter: drop-shadow(0 1px 2px #000); }
+.bp .bp-gl [data-open] { cursor: pointer; } .bp .bp-gl .bp-q { font-weight: 400; font-variant-numeric: tabular-nums; }
 .bp .bp-gl .n { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; } .bp .bp-gl:hover { border-color: var(--gold-lo); }
-.bp .bp-cost { background: #0005; } .bp .bp-cost small { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bp .bp-balh { margin-left: auto; font: 13px var(--serif); font-variant: normal; color: var(--fg, #ddd); cursor: help; }
+.bp .bp-pm { display: inline-flex; align-items: center; gap: 1px; padding: 0; border: 0; background: none; cursor: help; white-space: nowrap; color: #c3ccd4; }
+.bp .bp-cs { display: inline-flex; flex-direction: column-reverse; justify-content: flex-start; width: 11px; height: 19px; gap: 1px; margin: 0 1px; }
+.bp .bp-cs i { display: block; height: 2px; border-radius: 1px; background: #c6ccd2; box-shadow: 0 1px 0 #3a4048; }
+.bp .bp-cs.cs-cheap i, .bp .bp-cs.cs-low i { background: #8fc6ec; } .bp .bp-cs.cs-high i { background: #e3c06a; } .bp .bp-cs.cs-dear i { background: #e5876d; }
+.bp .bp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; background: #00000040; border: 1px solid #ffffff14; border-radius: 3px; font: 15px var(--serif); color: #d6dbe0; cursor: help; }
+.bp .bp-row b { font-weight: 400; color: #fff; font-variant-numeric: tabular-nums; }
+.bp .bp-balh { margin-left: auto; font: 17px var(--serif); color: #c3ccd4; cursor: help; } .bp .bp-balh em { font-style: normal; color: var(--gold); } .bp .bp-balh b { font-weight: 400; }
 .bp .bp-sk { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(70px, 34%) auto; gap: 2px 8px; align-items: center; padding: 4px 6px; margin: 3px 0; background: linear-gradient(180deg, #2e3d4a, #1f2a33); border: 1px solid #ffffff1a; border-radius: 4px; cursor: pointer; }
 .bp .bp-sk:hover { border-color: var(--gold); }
 .bp .bp-skn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bp .bp-skn small { color: var(--ink-dim, #b9c2c9); margin-left: 4px; }
@@ -534,9 +581,25 @@ const CSS = `
 .bp .bp-sks { grid-column: 2 / -1; font-size: 12px; }
 .bp .bp-skh { margin: 0 0 4px; font-size: 12px; color: var(--ink-dim, #b9c2c9); }
 .bp .bp-short { margin: 4px 0 0; padding: 2px 6px; font-size: 12px; }
-.bp .bp-thr { margin: 0; padding: 2px 6px 4px; text-align: right; color: var(--gold); }
-.bp .bp-thr b { color: var(--gold-hi); }
-@media (max-width: 520px) { .bp .bp-info { grid-template-columns: auto minmax(0, 1fr); } .bp .bp-prod { grid-column: 1 / -1; } .bp .bp-io { grid-template-columns: minmax(0, 1fr); } .bp .bp-arrow { transform: rotate(90deg); justify-self: center; } }
+.bp .bp-thr { margin: 6px 0 0; padding: 4px 10px; text-align: right; font: 19px var(--serif); color: #f0a35a; cursor: help; }
+.bp .bp-thr b { font-weight: 400; color: var(--pos); }
+.bp .bp-full { margin: 0; padding: 22px 0; text-align: center; font: 24px var(--serif); color: #8d969e; }
+.bp .bp-vac { display: flex; width: 100%; gap: 8px; align-items: center; margin: 0 0 4px; padding: 5px 10px; background: #00000040; border: 1px solid #ffffff14; border-radius: 3px; font: 15px var(--serif); justify-content: flex-start; }
+.bp .bp-vac span { flex: 1; text-align: left; } .bp .bp-vac b { color: var(--neg); font-weight: 400; } .bp .bp-vac small { color: var(--dim); min-width: 64px; text-align: right; }
+.bp .bp-obar { display: flex; height: 52px; margin: 2px 0 8px; border: 1px solid #000; border-radius: 2px; overflow: hidden; box-shadow: inset 0 0 0 1px #ffffff26; }
+.bp .bp-obar > span { display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, color-mix(in srgb, var(--oc) 80%, #fff), var(--oc) 45%, color-mix(in srgb, var(--oc) 70%, #000)); border-right: 1px solid #000; min-width: 0; }
+.bp .bp-obar > span:last-child { border-right: 0; }
+.bp .bp-flag { display: inline-grid; place-items: center; width: 30px; height: 22px; background: var(--oc, #3d6fb8); border: 1px solid #c9a24f; border-radius: 2px; box-shadow: 0 1px 3px #000; color: #fff; font-style: normal; }
+.bp .bp-orow .bp-flag { width: 24px; height: 17px; }
+.bp .bp-otab { display: grid; gap: 4px; }
+.bp .bp-ohd, .bp .bp-orow { display: grid; grid-template-columns: minmax(0, 1fr) 88px 78px; gap: 3px; }
+.bp .bp-ohd span { padding: 5px 4px; background: linear-gradient(180deg, #3a3326, #262118); border: 1px solid #5b4a2e; border-radius: 2px; font: 13px var(--serif); color: #c3ccd4; text-align: center; white-space: nowrap; } .bp .bp-ohd span:first-child { text-align: left; padding-left: 10px; }
+.bp .bp-orow { align-items: center; padding: 6px 10px; background: linear-gradient(180deg, #2b4058, #1d2f42); border: 1px solid #000a; border-radius: 2px; font: 16px var(--serif); }
+.bp .bp-on { display: flex; gap: 8px; align-items: center; min-width: 0; } .bp .bp-on b { font-weight: 400; color: var(--gold-hi); line-height: 1.15; } .bp .bp-onw { display: grid; min-width: 0; } .bp .bp-on small { color: var(--dim); font-size: 12px; }
+.bp .bp-orow .num { text-align: center; font-variant-numeric: tabular-nums; }
+.bp .bp-fin { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; } .bp .bp-owners .bp-acts { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.bp .bd-hold-h { font: 16px var(--serif); }
+@media (max-width: 520px) { .bp .bp-info { grid-template-columns: auto minmax(0, 1fr); } .bp .bp-prod { grid-column: 1 / -1; } .bp .bp-pmrow { flex-wrap: wrap; } .bp .bp-bars { flex-basis: 100%; } .bp .bp-io { grid-template-columns: minmax(0, 1fr); } .bp .bp-arrow { transform: rotate(90deg); justify-self: center; } }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-bpage')) return;

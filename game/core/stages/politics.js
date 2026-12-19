@@ -59,7 +59,7 @@ export function initPolitics(world, tables) {
     investMult: f64(nN, 1), confAdd: f64(nN), confSpeed: f64(nN, 1), premiumAdd: f64(nN), farmTaxMult: f64(nN, 1),
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
-    campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
+    campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], mods: [], unrestAdds: [], priceCap: [],
     cool: [], strikes: [], queue: [], buy: Array(nN).fill(null),
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
@@ -229,7 +229,7 @@ export function runPolitics(ctx) {
   // 12. effects, outputs, expiry, rings
   applyFx(world, P);
   composeOut(world, tables);
-  for (const k of ['memory', 'stanceMods', 'orgMods', 'orgMult', 'mods', 'unrestAdds', 'priceCap', 'cool', 'strikes']) P[k] = expire(P[k] ?? [], week);
+  for (const k of ['memory', 'stanceMods', 'orgMods', 'mods', 'unrestAdds', 'priceCap', 'cool', 'strikes']) P[k] = expire(P[k], week);
   pushRings(ctx, pin, w);
 }
 

@@ -165,14 +165,6 @@ export function computeClout(ctx, pin) {
       }
     }
   }
-  if (P.orgMult?.length) {                  // enactment events: a group's organisation x (1 + sum mult), feeding its clout
-    const add = new Float64Array(nN * NG);
-    for (const m of P.orgMult) if (m.until > week && m.nation >= 0 && m.nation < nN) add[m.nation * NG + m.group] += m.mult;
-    for (let n = 0; n < nN; n++) {
-      total[n] = 0;
-      for (let g = 0; g < NG; g++) { byG[n * NG + g] *= Math.max(0, 1 + add[n * NG + g]); total[n] += byG[n * NG + g]; }
-    }
-  }
   const fix = P.fix?.clout;
   for (let n = 0; n < nN; n++) {
     for (let g = 0; g < NG; g++) {
