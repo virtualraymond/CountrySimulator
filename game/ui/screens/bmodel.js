@@ -156,8 +156,8 @@ export function processOf(store, tables, i) {
   const A = store.snap?.arrays ?? {}, b = store.lists?.buildings?.[i];
   if (!b || b.plot || b.type === 'plots') return null;
   const nG = store.static?.ids?.goods?.length ?? 0, gids = store.static?.ids?.goods ?? [];
-  // the whole mix (technique + power, labour, secondary steps), not the technique row alone: a farm on Horse teams eats grain
-  const m = composeRow(tables, b.method) ?? currentMethod(tables, b.type, b.method);
+  // the whole mix (b.mix; the lists' method is the technique alone), not the technique row: a farm on Horse teams eats grain
+  const m = composeRow(tables, b.mix ?? b.method) ?? currentMethod(tables, b.type, b.method);
   if (!m || !nG) return null;
   const cap = A.bCap?.[i] ?? 0, run = ok(A.bRun?.[i]) ? A.bRun[i] : 1, s = b.state;
   const price = (g) => { const gi = gids.indexOf(g); return gi >= 0 ? (A.price?.[s * nG + gi] ?? 0) : 0; };

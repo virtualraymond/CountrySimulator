@@ -60,7 +60,7 @@ export function localRows(store, tables, me, gid) {
   const maker = new Map();   // state index -> levels of buildings whose method makes the good
   (store.lists?.buildings ?? []).forEach((b, i) => {
     if (b.plot || b.type === 'plots') return;
-    const m = recipeRow(tables, b.type, b.method);
+    const m = recipeRow(tables, b.type, b.mix ?? b.method);   // mix: the lists' method is the technique alone
     if (!m?.outputs?.some((x) => x.good === gid)) return;
     maker.set(b.state, (maker.get(b.state) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0));
   });
