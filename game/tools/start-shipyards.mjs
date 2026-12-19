@@ -9,7 +9,7 @@
 // nation to its harbour states by their own use. One level makes more clippers than most nations use, so rounding up per
 // nation would make about twice the use. New levels are staffed in full by moving the state's cottagers (with their
 // share of the group's cash) into each profession, as tools/start-staff.mjs does.
-// Run after start-size and start-staff, before start-markets and the warm-up. Idempotent (it only adds what is missing).
+// Run after start-staff and start-universities, before start-settle (which writes the markets). Idempotent (it only adds what is missing).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
