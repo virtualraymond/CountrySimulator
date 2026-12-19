@@ -7,8 +7,7 @@ import { createHash } from 'node:crypto';
 
 export const schema = 2;
 export const digest = data => createHash('sha256').update(data).digest('hex');
-export function args(usage, argv = process.argv.slice(2)) {
-  const name=usage.split(' ')[0];
+export function optionsFor(name) {
   const filters='nation state good building week';
   const accepted={
     observe:'profile scenario seed good state nation building',
@@ -20,6 +19,10 @@ export function args(usage, argv = process.argv.slice(2)) {
   const options = {};
   for (const key of ['help','full','json',...(name==='stress'?['all','all-fixtures']:name==='invariants'?['all']:[])]) options[key]={type:'boolean'};
   for (const key of (accepted+' limit').split(' ')) options[key]={type:'string'};
+  return options;
+}
+export function args(usage, argv = process.argv.slice(2)) {
+  const options=optionsFor(usage.split(' ')[0]);
   const {values:v,positionals:p}=parseArgs({args:argv, options, allowPositionals:true});
   if (v.help) {
     console.log(usage+'\nOptions: '+Object.keys(options).map(k=>'--'+k).join(' '));
