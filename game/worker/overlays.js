@@ -352,7 +352,7 @@ function industry(env, args) {
  * room(env, args) -> UI rework steps 3-5 "Room and return" for one building type (args.type): per state of the player's nation
  * the levels built, the cap (levels it has room for) and the return investors expect a year (the construction table's numbers,
  * worker/build-plan.js investorView). Bands: room:up (return at or above what investors need), room:mid (positive, below it),
- * room:down (nothing or a loss), room:full (levels = cap), room:none (no figure: the state builds it, or no data).
+ * room:down (nothing or a loss), room:full (levels = cap), room:absent (the state has none of the deposit or land it needs, cap 0), room:none (no figure: the state builds it, or no data).
  */
 function room(env, args) {
   const { sim } = env, w = sim.world, t = sim.tables, type = args.type ?? null, nS = w.dims.nStates;
@@ -364,6 +364,7 @@ function room(env, args) {
     { band: 'room:mid', word: 'positive, but below what investors need', icon: '●' },
     { band: 'room:down', word: 'no return or a loss', icon: '▼' },
     { band: 'room:full', word: 'no room (levels = cap)', icon: '✕' },
+    { band: 'room:absent', word: 'none of the deposit or land it needs', icon: '∅' },
     { band: 'room:none', word: 'no figure (the state builds it)', icon: '—' }];
   if (!row) return { id: 'room', group: 'economy', compare, legend: LEG(null), states, note: 'Pick a building in Buildings or Construction to see room and return per state.' };
   const lv = new Float64Array(nS);
@@ -377,7 +378,7 @@ function room(env, args) {
     const cap = Number.isFinite(r.cap) ? r.cap : null, left = Number.isFinite(r.room) ? r.room : null;
     const full = cap != null && (left ?? 0) < 1;
     if (Number.isFinite(r.hurdle)) hs.push(r.hurdle);
-    const band = full ? 'room:full' : ret == null ? 'room:none' : ret >= (Number.isFinite(r.hurdle) ? r.hurdle : 0.05) ? 'room:up' : ret > 0 ? 'room:mid' : 'room:down';
+    const band = cap === 0 && lv[s] === 0 ? 'room:absent' : full ? 'room:full' : ret == null ? 'room:none' : ret >= (Number.isFinite(r.hurdle) ? r.hurdle : 0.05) ? 'room:up' : ret > 0 ? 'room:mid' : 'room:down';
     states[s] = { v: ret, band, label: '', mark: null, levels: lv[s], cap, room: left, ret, hurdle: Number.isFinite(r.hurdle) ? r.hurdle : null };
   }
   hs.sort((a, b) => a - b);

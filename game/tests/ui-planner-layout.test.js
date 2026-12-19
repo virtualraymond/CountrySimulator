@@ -155,3 +155,14 @@ test('no own state has the deposit: the screen says so, names where it is and of
   assert.doesNotMatch(h2, /None of your states/);
   assert.match(h2, />none</);
 });
+
+test('Build bar: a building none of your states can host is greyed with the reason; one you can host is not', () => {
+  const T = { ...tables, goods: { rows: [{ id: 'sulphur', name: 'Sulphur' }] },
+    states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch', deposits: [{ good: 'sulphur', known: 1000 }] }] },
+    buildings: { rows: [{ id: 'sulfurpit', name: 'Sulphur pit', group: 'Mines', unlockTechs: [], build: { cost: 620 } }, { id: 'coalmine', name: 'Coal mine', group: 'Mines', unlockTechs: [], build: { cost: 600 } }] } };
+  const mine = (sn) => pickerHtml({ tables: T, store: { ...store, static: { ...store.static, stateNation: sn } }, me: 0, args: {} }, { ptab: 'Mines' });
+  const far = mine([0, 1]);
+  assert.match(far, /pn-tile absent"[^>]*title="Sulphur pit: None of your states has a Sulphur deposit/);
+  assert.match(far, /pn-tile absent"[^>]*title="Coal mine: None of your states has a coal deposit/);
+  assert.doesNotMatch(mine([0, 0]), /Sulphur pit: None of your states/);   // Birch is ours: it has sulphur
+});

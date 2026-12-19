@@ -177,9 +177,9 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
   } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} held a wk</small></span>`;
   else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'room' && st && st.band !== 'none') {
-    const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:none': DASH }[st.band] ?? '';
+    const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:absent': '∅', 'room:none': DASH }[st.band] ?? '';
     const lv = `${num(st.levels ?? 0, 0)}${ok(st.cap) ? `/${num(st.cap, 0)}` : ''}`;
-    val = st.band === 'room:full' ? `<span class="v">${esc(lv)} <b>✕</b> full</span>` : `<span class="v">${esc(lv)} <b>${A}</b> ${ok(st.ret) ? esc(pct(st.ret)) : DASH}</span>`;
+    val = st.band === 'room:absent' ? `<span class="v"><b>∅</b> none here</span>` : st.band === 'room:full' ? `<span class="v">${esc(lv)} <b>✕</b> full</span>` : `<span class="v">${esc(lv)} <b>${A}</b> ${ok(st.ret) ? esc(pct(st.ret)) : DASH}</span>`;
   } else if (reply?.id === 'industry' && ok(st?.idleShare) && st.idleShare > 0) val = `<span class="v">${esc(pct(st.idleShare))} idle</span>`;
   else if (reply?.id === 'jobless' && ok(st?.v)) val = `<span class="v">${esc(pct(st.v))} unemployed</span>`;
   else if (reply?.id === 'wages' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;

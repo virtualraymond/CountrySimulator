@@ -261,3 +261,10 @@ test('U2 T22: every events-table card parses to 2–4 options; M09 uses the code
   assert.equal(pauseFor({ kind: 'famine' }, true), false); assert.equal(pauseFor({ kind: 'tech' }, true), true); assert.equal(pauseFor({ kind: 'tech' }, false), false); assert.equal(pauseFor({ kind: 'event-card' }, true), false);
   assert.equal(pauseReason({ kind: 'tech', tech: 3 }, (t, x) => (t === 'tech' && x === 3 ? 'Steam Power' : '')).text, 'Your nation learned Steam Power');
 });
+
+test('room overlay label: a state without the deposit or land reads "none here", not 0/0 full', () => {
+  const reply = { id: 'room' };
+  const absent = stateLabel({ band: 'room:absent', levels: 0, cap: 0 }, reply, { name: 'Elelard' });
+  assert.match(absent, /none here/); assert.doesNotMatch(absent, /full|0\/0/);
+  assert.match(stateLabel({ band: 'room:full', levels: 4, cap: 4 }, reply, { name: 'Uleck' }), /4\/4.*full/);
+});

@@ -168,10 +168,10 @@ export function pickerHtml(ctx, view = {}, busy = new Map()) {
   const tab = groups.has(view.ptab) ? view.ptab : selRow ? headOf(selRow) : [...groups.keys()][0];
   const tabs = [...groups].map(([head, g]) => `<button type="button" role="tab" class="pn-ptab${head === tab ? ' on' : ''}" data-ptab="${esc(head)}" aria-selected="${head === tab}" title="${esc(head + (g.note ? ': ' + g.note : ''))}">${icon(buildingIcon(g.list[0]?.id), { size: 16 })}<span>${esc(head.split(/,| and |\(/)[0].trim())}</span></button>`).join('');
   const cards = (groups.get(tab)?.list ?? []).map(r => {
-    const locked = isLocked(ctx, r.id), n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0;
+    const locked = isLocked(ctx, r.id), n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0, absent = locked ? null : absentNote(ctx, r.id);
     const lv = (x) => `${num(x)} level${x === 1 ? '' : 's'}`;
-    const tip = locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : `${r.name ?? r.id}${n ? ` · ${lv(n)} built` : ''}${b ? ` · ${lv(b)} queued or under construction` : ''}`;
-    return `<button type="button" class="pn-tile${r.id === sel ? ' on' : ''}${locked ? ' locked' : ''}" data-open="planner" data-args="${esc(JSON.stringify(sid ? { type: r.id, state: sid } : { type: r.id }))}" title="${esc(tip)}" aria-pressed="${r.id === sel}">`
+    const tip = locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : absent ? `${r.name ?? r.id}: ${absent}` : `${r.name ?? r.id}${n ? ` · ${lv(n)} built` : ''}${b ? ` · ${lv(b)} queued or under construction` : ''}`;
+    return `<button type="button" class="pn-tile${r.id === sel ? ' on' : ''}${locked ? ' locked' : absent ? ' absent' : ''}" data-open="planner" data-args="${esc(JSON.stringify(sid ? { type: r.id, state: sid } : { type: r.id }))}" title="${esc(tip)}" aria-pressed="${r.id === sel}">`
       + (n ? `<span class="pn-badge" title="${lv(n)} built">${num(n)}</span>` : '')
       + (locked ? `<span class="pn-badge lk">${icon('lock', { size: 11 })}</span>` : b ? `<span class="pn-badge bz" title="${lv(b)} queued or under construction">${num(b)}</span>` : '')
       + `<span class="pn-ti">${icon(buildingIcon(r.id), { size: 44 })}</span><span class="pn-tn">${esc(r.name ?? r.id)}</span>`
@@ -287,6 +287,16 @@ export function needOf(tables, type) {
   const [, key, crop] = l, land = { arable: 'arable land', forest: 'forest', fish: 'fishing waters' }[key] ?? key;
   const what = crop ? (crop === 'pasture' ? 'pasture' : `land and climate for ${crop}`) : land;
   return { what, good: mainGood(tables, type), has: (row) => (row?.slots?.[key] ?? 0) > 0 && (!crop || (row?.crops ?? []).includes(crop)) };
+}
+
+/** absentNote(ctx, type) -> the tooltip when none of the player's states holds the deposit, land or climate the building needs
+ *  (from the states table, so it is known before any quote); null when one does or the building has no land limit. */
+export function absentNote(ctx, type) {
+  const need = needOf(ctx.tables, type), sn = ctx.store?.static?.stateNation, rows = ctx.tables?.states?.rows ?? [];
+  if (!need || !sn) return null;
+  const own = rows.filter((_, s) => sn[s] === ctx.me);
+  if (!own.length || own.some((row) => need.has(row))) return null;
+  return `None of your states has ${need.what}: nothing to build. Click to see where it is found and import it.`;
 }
 
 /** missingHtml(ctx, q, rows) -> when none of the player's states can ever hold this building (no deposit, land or climate, not
@@ -522,8 +532,8 @@ export function ledgerHtml(ctx, sort = { key: 'gdp', dir: -1 }, ptab = null, bus
   const brs = ctx.tables?.buildings?.rows ?? [], headOf = (r) => String(r.group ?? 'Other').split(':')[0];
   const heads = [...new Set(brs.map(headOf))], head = heads.includes(ptab) ? ptab : heads[0], counts = siteCounts(ctx);
   const cat = brs.filter((r) => headOf(r) === head && r.id !== 'plots').map((r) => {
-    const n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0, locked = isLocked(ctx, r.id);
-    return `<button type="button" class="lg-b${locked ? ' locked' : ''}" data-open="planner" data-args="${esc(JSON.stringify({ type: r.id }))}" title="${esc(locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : `${r.name ?? r.id}: open it to see the best state`)}">${icon(buildingIcon(r.id), { size: 22, label: r.name ?? r.id })}<span>${esc(r.name ?? r.id)}</span><small>${n ? `${num(n)} built` : ''}${b ? `${n ? ' · ' : ''}${num(b)} queued` : ''}</small></button>`;
+    const n = counts.get(r.id) ?? 0, b = busy.get(r.id) ?? 0, locked = isLocked(ctx, r.id), absent = locked ? null : absentNote(ctx, r.id);
+    return `<button type="button" class="lg-b${locked ? ' locked' : absent ? ' absent' : ''}" data-open="planner" data-args="${esc(JSON.stringify({ type: r.id }))}" title="${esc(locked ? (lockNote(ctx.tables, r.id) ?? 'Locked: check the Technology.') : absent ? `${r.name ?? r.id}: ${absent}` : `${r.name ?? r.id}: open it to see the best state`)}">${icon(buildingIcon(r.id), { size: 22, label: r.name ?? r.id })}<span>${esc(r.name ?? r.id)}</span><small>${n ? `${num(n)} built` : ''}${b ? `${n ? ' · ' : ''}${num(b)} queued` : ''}</small></button>`;
   }).join('');
   const queued = [...busy.values()].reduce((a, n) => a + n, 0);
   const catHtml = cat ? `<section class="lg-cat"><h3>${esc(head ?? '')}</h3><div class="lg-bs">${cat}</div><p class="pn-dim">${queued ? `${num(queued)} level${queued === 1 ? '' : 's'} queued or under construction. ` : ''}Pick a building to see where it pays best.</p></section>` : '';
@@ -625,7 +635,7 @@ const CSS = `
 .lg-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; background: linear-gradient(180deg, #2b343e, #1c232b); border: 1px solid #4d5b69; font: 600 14px var(--title); color: var(--ink) }
 .lg-h small { flex-basis: 100%; font: 12px var(--body, sans-serif); color: var(--dim) }
 .lg-cat h3 { margin: 8px 0 4px; font: 600 14px var(--title); color: var(--gold-hi) } .lg-bs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 4px }
-.lg-b { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; column-gap: 6px; padding: 4px 6px; text-align: left; font-size: 12.5px; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128) } .lg-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .lg-b small { grid-column: 2; color: var(--dim); font-size: 11px; min-height: 13px } .lg-b.locked { opacity: .55 }
+.lg-b { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; column-gap: 6px; padding: 4px 6px; text-align: left; font-size: 12.5px; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128) } .lg-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .lg-b small { grid-column: 2; color: var(--dim); font-size: 11px; min-height: 13px } .lg-b.locked { opacity: .55 } .lg-b.absent { opacity: .45; filter: grayscale(1) }
 .lg-t { width: 100%; border-collapse: separate; border-spacing: 0 2px }
 .pn .lg-t th { text-align: right } .pn .lg-t th.l { text-align: left } .pn .lg-t th.sh { width: 60px; background: none; border: none }
 .pn .lg-t td { height: 26px; padding: 0 8px; text-align: right; background: linear-gradient(180deg, #2c3f55, #22324a); border-top: 1px solid #4a637d66; border-bottom: 1px solid #0007; font-size: 13px }
@@ -654,7 +664,7 @@ const CSS = `
   background: linear-gradient(180deg, #4b6672, #2b3d46 55%, #1e2a31); border: 1px solid #6b8591; border-radius: 3px; box-shadow: inset 0 1px 0 #ffffff26, 0 2px 4px #0008 }
 #pn-bar .pn-tile:hover { filter: brightness(1.18) }
 #pn-bar .pn-tile.on { border-color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold-hi), 0 0 10px #f2d27a66, inset 0 1px 0 #ffffff26 }
-#pn-bar .pn-tile.locked { opacity: .5 } #pn-bar .pn-tile.locked .ic { filter: grayscale(1) }
+#pn-bar .pn-tile.locked { opacity: .5 } #pn-bar .pn-tile.locked .ic { filter: grayscale(1) } #pn-bar .pn-tile.absent { opacity: .45 } #pn-bar .pn-tile.absent .ic { filter: grayscale(1) }
 #pn-bar .pn-ti { display: flex; align-items: center; justify-content: center; height: 40px; margin-top: 4px }
 #pn-bar .pn-tn { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; min-height: 22px; padding: 0 2px; text-shadow: 0 1px 1px #000 }
 #pn-bar .pn-tc { margin-top: auto; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 2px; height: 16px; font-size: 11px; font-weight: 700; color: #ffd98a; background: #0000006b }
