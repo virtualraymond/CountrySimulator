@@ -606,6 +606,7 @@ const NATION_COLOURS = ['#c9a27a', '#8fb0cc', '#b994e0', '#8fae5a', '#e09a55', '
 
 /** grid(nS) -> generated geometry for maps without coordinates: states on a grid, nation blocks left to right. */
 function gridGeometry(world) {
+  put(arrays, 'loyal', copy(pol?.loyal)); put(arrays, 'ruling', copy(pol?.ruling));   // loyal: state loyalist share; ruling: nation -> group leading the government
   const nS = world.dims.nStates, cols = Math.max(1, Math.ceil(Math.sqrt(nS * 1.6)));
   const out = [];
   for (let s = 0; s < nS; s++) out.push({ x: (s % cols) + 0.5, y: Math.floor(s / cols) + 0.5, generated: true });
