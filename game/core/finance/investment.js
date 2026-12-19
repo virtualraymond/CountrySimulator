@@ -903,25 +903,29 @@ export function sellThrough(inv, n, t, nT) {
 
 /**
  * nationDemand(ctx, n) -> { spend (per need: the nation's households' spending a week on its goods), ord (per good: the
- * nation's sell orders, markets.sellOrd), wait (per good: building orders left unfilled), svcWait (per service: orders
- * unfilled), gSpend (per good: the nation's households' spending on it this week) }. Read by newOrders.
+ * nation's sell orders, markets.sellOrd), wait (per good: its own buildings' orders left unfilled), foreign (per good:
+ * foreignNeed), imp (per good: net imports, units a week shipped into its states beyond those shipped out), svcWait (per
+ * service: orders unfilled), gSpend (per good: the nation's households' spending on it this week) }. Read by newOrders.
  */
 export function nationDemand(ctx, n) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length;
   const LP = labourParams(tables), N = LP.needs, H = world.households, nP = LP.nP, m = world.markets, sv = world.services;
   const spend = new Float64Array(N.list.length), ord = new Float64Array(nG), wait = new Float64Array(nG), svcWait = new Float64Array(nK);
+  const imp = new Float64Array(nG), f = world.flows;
   const goodSpend = new Float64Array(nG);
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      ord[g] += m.sellOrd?.[i] ?? 0; wait[g] += m.bldWait?.[i] ?? 0;
+      ord[g] += m.sellOrd?.[i] ?? 0; wait[g] += Math.max(0, (m.bldWait?.[i] ?? 0) - (m.expWait?.[i] ?? 0));   // exports: in foreign
+      imp[g] += (f?.shippedIn?.[i] ?? 0) - (f?.shippedOut?.[i] ?? 0);
       if (H?.buyG) for (let p = 0; p < nP; p++) goodSpend[g] += H.buyG[(s * nP + p) * nG + g];
     }
     for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
   }
   N.list.forEach((nd, j) => { for (const it of nd.items) if (it.kind === 'good') spend[j] += goodSpend[it.idx]; });
-  return { spend, ord, wait, svcWait, gSpend: goodSpend, N };
+  for (let g = 0; g < nG; g++) imp[g] = Math.max(0, imp[g]);
+  return { spend, ord, wait, foreign: foreignNeed(world, tables, n), imp, svcWait, gSpend: goodSpend, N };
 }
 
 /**
@@ -932,8 +936,11 @@ export function nationDemand(ctx, n) {
  * Households spend money, so the units they buy = that money ÷ the price; the price is the forecast one with the orders this
  * level draws counted in the book (V3: the pops' new buy orders set its price), solved so price and orders agree:
  * p = pr(add(p)) on [0.25, 1.75] x base (pr(add) -> the forecast price with add extra orders; null: today's price, no book).
- * st = (building orders left unfilled + the households' units) ÷ the level's output, at most 1; add = the households' orders
- * beyond what they buy of the good today (the book already holds those). A service output: the nation's unfilled orders.
+ * st = (its own buildings' orders left unfilled + the foreign need its routes reach (foreignNeed) + the orders other buyers now fill by imports, which home output replaces
+ * first (markets-trade.md: imports plan from the need left after own output) + the households' units) ÷ the level's output,
+ * at most 1 (Raymond, 19 Dec 2026); add = the households' orders beyond what they buy of the good today (the book already
+ * holds those). pr(add, st): the price also counts the level's own output at the share st it makes. A service output: the
+ * nation's unfilled orders.
  */
 export function newOrders(ctx, D, s, r, o, book = null, pr = null) {
   const { world, tables } = ctx, nG = world.dims.nGoods;
@@ -958,14 +965,50 @@ export function newOrders(ctx, D, s, r, o, book = null, pr = null) {
     if (tot > 0) money += D.spend[j] * (mine / tot);
   });
   const more = Math.max(0, money - (D.gSpend?.[g] ?? 0));   // spending beyond today's: the new orders
-  const at = (p) => (p > 0 ? { st: Math.min(1, (D.wait[g] + money / p) / q), add: more / p } : { st: Math.min(1, D.wait[g] / q), add: 0 });
-  if (!pr || !(more > 0)) return at(pr ? pr(0) : pe);
+  // imports the other buyers take (households' own imports are in their spending above), at today's price
+  const impOther = Math.max(0, (D.imp?.[g] ?? 0) - (pe > 0 ? (D.gSpend?.[g] ?? 0) / pe : 0));
+  const firm = D.wait[g] + (D.foreign?.[g] ?? 0) + impOther;   // units bought whatever the price
+  const at = (p) => (p > 0 ? { st: Math.min(1, (firm + money / p) / q), add: more / p } : { st: Math.min(1, firm / q), add: 0 });
+  if (!pr) return at(pe);
+  const prAt = (p) => pr(more / p, at(p).st);
+  if (!(more > 0)) { const p0 = pr(0, at(pe).st); return at(p0); }
   const b0 = baseOf(world, tables, s, g);
   let lo = 0.25 * b0, hi = 1.75 * b0;   // forecast range (forecast.js); pr(more / p) - p falls as p rises
-  if (pr(more / lo) <= lo) return at(lo);
-  if (pr(more / hi) >= hi) return at(hi);
-  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (pr(more / m) > m) lo = m; else hi = m; }
+  if (prAt(lo) <= lo) return at(lo);
+  if (prAt(hi) >= hi) return at(hi);
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (prAt(m) > m) lo = m; else hi = m; }
   return at((lo + hi) / 2);
+}
+
+const needCache = new WeakMap();
+/**
+ * foreignNeed(world, tables, n) -> Float64Array per good: the orders left unfilled a week (own orders x (1 - fill)) in the
+ * states of other nations that a freight path reaches from one of n's states: what a new maker in n can sell abroad
+ * (Raymond, 19 Dec 2026; Victoria 3 counts world-market demand, WORLD_MARKET_GOODS_DEMAND_BUFFER). Goods of a class
+ * that does not travel (above FINE) and worlds before their first market week (no expWait: fill is seeded, not recorded)
+ * or without legs: none. Once a week.
+ */
+export function foreignNeed(world, tables, n) {
+  const { nStates: nS, nGoods: nG } = world.dims, m = world.markets, nat = world.states.nation;
+  let c = needCache.get(world);
+  if (!c || c.week !== world.week) { c = { week: world.week, byN: new Map() }; needCache.set(world, c); }
+  if (c.byN.has(n)) return c.byN.get(n);
+  const out = new Float64Array(nG);
+  c.byN.set(n, out);
+  if (!m?.expWait || !m.buyLocal || !world.legs || !tables.goods) return out;
+  const gf = goodFreight(tables), reach = [];
+  for (let g = 0; g < nG; g++) {
+    const cls = gf.cls[g];
+    if (cls > BULK_CLS.FINE) continue;
+    if (!reach[cls]) {
+      const P = pathsFor(world, tables, cls), ok = new Uint8Array(nS);
+      for (let s = 0; s < nS; s++) if (nat[s] === n) for (let d = 0; d < nS; d++) if (nat[d] !== n && P.cost[s * nS + d] < Infinity) ok[d] = 1;
+      reach[cls] = ok;
+    }
+    const ok = reach[cls];
+    for (let d = 0; d < nS; d++) if (ok[d]) { const i = d * nG + g; out[g] += m.buyLocal[i] * Math.max(0, 1 - m.fill[i]); }
+  }
+  return out;
 }
 
 /** sellThroughNew(ctx, D, s, r, o, book) -> newOrders(...).st at today's price (no forecast): the share of the output that would sell. */
@@ -1069,22 +1112,24 @@ export function candidates(ctx, n) {
           for (const x of r.outputs) {
             const k = itemKey(x.item, nG);
             if (st !== null) { stK.set(k, st); continue; }
-            const pr = book && x.item.kind === 'good' ? (u) => book.priceFn(r, s, itemPrice, withOwn, new Map([[k, u]]))(world, tables, s, x.item) : null;
+            const pr = book && x.item.kind === 'good' ? (u, sh = 1) => book.priceFn(r, s, itemPrice, withOwn, new Map([[k, u]]), sh)(world, tables, s, x.item) : null;
             const d = newOrders(ctx, nd(), s, r, x, book, pr);
             stK.set(k, d.st);
             if (d.add > 0) extra.set(k, d.add);
           }
         }
-        const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra) : base);
-        const S = (f) => (w, tt, s2, item) => f(w, tt, s2, item) * (stK.get(itemKey(item, nG)) ?? 1);
-        const inP = P(itemPrice), outL = S(P(itemPrice)), outN = newLine ? S(P(bestItemPrice)) : outL, outB = S(P(bestItemPrice));
-        const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, outB, inP) * confK;
-        const here = 52 * marginWeek(world, tables, s, r, outL, inP) * confK;
-        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: revenueWeek(world, tables, s, r, outN), bal: marginWeek(world, tables, s, r, outN, inP) };
-        if (lines) {   // one level's goods and staff, valued as above (the build panel's hover, V3 CAN_EXPAND_BUILDING_TOOLTIP)
-          res.out = r.outputs.map((x) => { const q = outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
-          res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: x.perCap, value: x.perCap * inP(world, tables, s, x.item) }));
-          res.staff = r.staff.map((x) => ({ prof: x.prof, n: x.perCap, wage: x.perCap * wageWeek(world, tables, s, x.prof) }));
+        // Raymond, 19 Dec 2026: a building makes only what sells (labour/market.js staffs to its sales), so the level runs at
+        // the share of its main output that sells: its inputs, wages and own orders in the book are that share of a full run
+        const run = Math.min(1, Math.max(0, stK.get(itemKey(o.item, nG)) ?? 1));
+        const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra, run) : base);
+        const inP = P(itemPrice), outL = P(itemPrice), outN = newLine ? P(bestItemPrice) : outL, outB = P(bestItemPrice);
+        const newLineExp = INVEST.NEW_LINE * 52 * run * marginWeek(world, tables, s, r, outB, inP) * confK;
+        const here = 52 * run * marginWeek(world, tables, s, r, outL, inP) * confK;
+        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: run * revenueWeek(world, tables, s, r, outN), bal: run * marginWeek(world, tables, s, r, outN, inP), run };
+        if (lines) {   // one level's goods and staff at the share it runs, valued as above (the build panel's hover, V3 CAN_EXPAND_BUILDING_TOOLTIP)
+          res.out = r.outputs.map((x) => { const q = run * outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
+          res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: run * x.perCap, value: run * x.perCap * inP(world, tables, s, x.item) }));
+          res.staff = r.staff.map((x) => ({ prof: x.prof, n: run * x.perCap, wage: run * x.perCap * wageWeek(world, tables, s, x.prof) }));
         }
         return res;
       };

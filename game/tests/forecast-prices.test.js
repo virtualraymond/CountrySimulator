@@ -48,7 +48,7 @@ function scarce(w, ctx, want) {
       const g = o.item.idx, st = list.map((c) => c.state);
       // a settled start carries the run's sites under way: the nation's own of this type would already move the forecast
       for (const x of w.sites) if (x.type === type && x.nation === n && !x.done) x.abandoned = true;
-      for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { w.flows.made[s * nG + g] = 0; w.markets.buyLocal[s * nG + g] = 0; }
+      for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { const i = s * nG + g; w.flows.made[i] = 0; w.markets.buyLocal[i] = 0; w.flows.shippedIn[i] = 0; w.flows.shippedOut[i] = 0; }   // nor imports it
       // the output per unit tuned so the first level returns 1.5 x the hurdle at today's prices: the queue's effect on the price then decides whether the next ones pay
       w.mods ??= {}; w.mods.output ??= new Float64Array(w.dims.nStates * nG).fill(1);
       const setM = (m) => { for (const s of st) w.mods.output[s * nG + g] = m; };
@@ -113,4 +113,28 @@ test('Build orders given this week count at once: each + lowers the next level\'
   assert.ok(pendingOf(sim, f.n).length > 0, 'the orders pass the week\'s own check');
   for (let i = 1; i < seen.length; i++) assert.ok(seen[i] <= seen[i - 1], `balance never rises: ${seen.join(' > ')}`);
   assert.ok(seen[0] > 0 && seen.at(-1) < 0, `turns red: ${seen.join(' > ')}`);
+});
+
+test('the book counts the foreign need its routes reach, and new home output replaces net imports before it adds supply (19 Dec 2026)', async () => {
+  const { makeBook } = await import('../core/finance/forecast.js');
+  const { w, ctx } = mk();
+  const nG = w.dims.nGoods, m = w.markets, f = w.flows, g = AUR.goods.index.get('engines'), n = 0, nat = w.states.nation;
+  m.sellOrd ??= new Float64Array(w.dims.nStates * nG); m.expWait ??= new Float64Array(w.dims.nStates * nG);   // a market week has run
+  for (let s = 0; s < w.dims.nStates; s++) { const i = s * nG + g; m.buyLocal[i] = 0; m.demand[i] = 0; m.fill[i] = 1; f.made[i] = 0; f.shippedIn[i] = 0; f.shippedOut[i] = 0; }
+  const own = [], away = [];
+  for (let s = 0; s < w.dims.nStates; s++) (nat[s] === n ? own : away).push(s);
+  const i0 = own[0] * nG + g;
+  // a foreign state wants 12 engines a week and gets a quarter of them: 9 unmet
+  const d = away.find((s) => AUR.nations.rows[nat[s]].id !== 'unclaimed'), j = d * nG + g;
+  m.buyLocal[j] = 12; m.demand[j] = 12; m.fill[j] = 0.25;
+  const need = inv.foreignNeed({ ...w, week: w.week + 0.5 }, AUR, n)[g];   // a fresh week for the cache
+  assert.ok(Math.abs(need - 9) < 1e-9, `foreign need ${need}`);
+  let b = makeBook({ ...ctx, world: { ...w, week: w.week + 0.5 } }, n);
+  assert.ok(Math.abs(b.buy[g] - 9) < 1e-9, 'unmet foreign orders are buy orders');
+  m.buyLocal[j] = 0; m.demand[j] = 0; m.fill[j] = 1;
+  m.buyLocal[i0] = 30; f.shippedIn[i0] = 30;   // 30 bought at home, all imported
+  b = makeBook({ ...ctx, world: { ...w, week: w.week + 0.75 } }, n);
+  assert.equal(b.imp[g], 30);
+  assert.equal(b.factor(g, 0, 30), 1, 'home output up to the imports leaves the price');
+  assert.ok(b.factor(g, 0, 60) < 1, 'beyond the imports it lowers the price');
 });

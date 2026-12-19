@@ -465,12 +465,14 @@ export function recordMarket(world, book, s, g) {
   (m.sellOrd ??= new Float64Array(m.supply.length))[i] = book.normalTotal ?? 0;
   // building and export orders left unfilled this week (what a first maker of the good could sell at once; an export
   // order counts as Victoria 3 counts world-market demand, markets-trade.md 19 Dec 2026)
-  let wait = 0;
+  let wait = 0, expWait = 0;
   for (let b = 0; b < book.nBuy; b++) {
     const t = book.bType[b];
     if (t === HOLDER.BUILDING || t === HOLDER.TRADER) wait += Math.max(0, book.bQty[b] - book.bGot[b]);
+    if (t === HOLDER.TRADER) expWait += Math.max(0, book.bQty[b] - book.bGot[b]);
   }
   (m.bldWait ??= new Float64Array(m.supply.length))[i] = wait;
+  (m.expWait ??= new Float64Array(m.supply.length))[i] = expWait;   // the export part of it
   m.demand[i] = book.buyTotal;
   if (m.buyLocal) m.buyLocal[i] = local;
   m.fill[i] = book.buyTotal > 0 ? Math.min(1, got / book.buyTotal) : 1;

@@ -6,9 +6,12 @@
 // Our real prices stay as they are (the shelf model, clamp [0.25, 1.75] in market/clearing.js); the forecast only scales
 // today's expected price by V3price(buy', sell') / V3price(buy, sell), where buy' and sell' add the nation's queued and
 // building levels (private sites, the state queue, sites under way) and the candidate level itself.
+// Raymond, 19 Dec 2026: the buy side also counts the foreign need its routes reach (foreignNeed: orders left unfilled in
+// the other nations' states it can ship to, as Victoria 3 counts world-market demand), and new home output replaces net
+// imports before it adds to the supply (imports plan from the need left after own output, markets-trade.md).
 import { baseOf, listServices } from '../state.js';
 import { plotGood } from '../households.js';
-import { outPerUnit, recipeOfType, levelRecipe, recipeMemo } from './investment.js';
+import { outPerUnit, recipeOfType, levelRecipe, recipeMemo, foreignNeed } from './investment.js';
 import { RAIL_TYPE } from '../trade/rail.js';
 
 export const PRICE_RANGE = 0.75, MAX_RATIO = 2;
@@ -60,7 +63,7 @@ export function queuedOf(ctx, n) {
  */
 export function makeBook(ctx, n) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
-  const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI);
+  const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI), imp = new Float64Array(nI);
   const m = world.markets, f = world.flows, sv = world.services;
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
@@ -74,14 +77,16 @@ export function makeBook(ctx, n) {
   if (f.shippedOut) for (let g = 0; g < nG; g++) {   // keep only the net: exports count as orders, imports as supply
     let o = 0, i = 0;
     for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) { o += f.shippedOut[s * nG + g]; i += f.shippedIn[s * nG + g]; }
-    const both = Math.min(o, i); buy[g] -= both; sell[g] -= both;
+    const both = Math.min(o, i); buy[g] -= both; sell[g] -= both; imp[g] = i - both;
   }
+  const foreign = foreignNeed(world, tables, n);
+  for (let g = 0; g < nG; g++) buy[g] += foreign[g];
   for (const bd of world.buildings) {
     if (!bd.plot || !(bd.acct?.eaten > 0) || world.states.nation[bd.state] !== n) continue;
     const g = plotGood(tables);
     if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.eaten);
   }
-  const book = { n, buy, sell, qb, qs, queued: [], nG };
+  const book = { n, buy, sell, qb, qs, imp, queued: [], nG };
   let memo = recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
   book.add = (state, type, size) => {
     const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state);   // the method the queued levels will run
@@ -91,11 +96,14 @@ export function makeBook(ctx, n) {
   };
   for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
   memo = null;
-  /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k. */
-  book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + qs[k] + os) / v3Price(buy[k], sell[k]);
-  book.priceFn = (r, s, base, withOwn = true, extra = null) => {   // withOwn false: the queued levels alone (V3's expansion impact compares both)
+  /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k; new home output
+   *  first replaces the net imports (imp), only the rest adds to the supply. */
+  book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + Math.max(0, qs[k] + os - imp[k])) / v3Price(buy[k], sell[k]);
+  // withOwn false: the queued levels alone (V3's expansion impact compares both); run: the share of a full run the level
+  // makes (a building makes only what sells, labour/market.js), so its own orders are that share of a full level's
+  book.priceFn = (r, s, base, withOwn = true, extra = null, run = 1) => {
     const own = new Map();
-    if (withOwn) for (const [k, b, sl] of levelFlows(world, tables, s, r, 1)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }
+    if (withOwn) for (const [k, b, sl] of levelFlows(world, tables, s, r, run)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }
     if (withOwn && extra) for (const [k, u] of extra) { const o = own.get(k) ?? [0, 0]; o[0] += u; own.set(k, o); }
     return (w, t, s2, item) => {
       const k = keyOf(item, nG), o = own.get(k) ?? [0, 0];

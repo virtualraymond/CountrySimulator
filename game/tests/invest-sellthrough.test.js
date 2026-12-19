@@ -53,7 +53,8 @@ test('a type selling none of its output gets no return; one selling all of it ke
   I.stRev[c] = 0;
   const none = val();
   assert.ok(all.ret > all.hurdle, `selling all: ret ${all.ret} under the hurdle ${all.hurdle}`);
-  assert.ok(none.ret < none.hurdle && none.exp < 0, `selling none: exp ${none.exp}, ret ${none.ret}`);
+  // a building makes only what sells (Raymond, 19 Dec 2026): selling none it makes none, so it earns and costs nothing
+  assert.ok(none.ret < none.hurdle && none.exp === 0, `selling none: exp ${none.exp}, ret ${none.ret}`);
   assert.ok(none.rev === 0, 'selling none earns no revenue');
   // and plan() starts no level of it (a settled start carries the run's sites under way: only new ones count)
   const had = (w.sites ?? []).length;
@@ -110,4 +111,36 @@ test('a new good is credited the households\' spending on it, not that spending 
   const b0 = w.markets.base[s * nG + gro], pr = (u) => Math.max(0.25 * b0, Math.min(1.75 * b0, b0 * u / q));
   const d = inv.newOrders(ctx, D, s, r, o, null, pr), p = pr(d.add);
   near(d.st * q * p, Math.min(q * p, money + D.wait[gro] * p), 1e-4);
+});
+
+
+test('a first maker takes the orders its nation now fills by imports, and pays inputs and wages only for what it makes (19 Dec 2026)', () => {
+  const { w, ctx } = mk();
+  const nG = w.dims.nGoods;
+  w.markets.sellOrd ??= new Float64Array(w.dims.nStates * nG);   // a market week has run
+  w.markets.bldWait ??= new Float64Array(w.dims.nStates * nG);
+  // a nation with no level of a type whose output households do not buy
+  let pick = null;
+  for (let n = 0; n < w.dims.nNations && !pick; n++) {
+    for (const c of inv.candidates(ctx, n)) {
+      if (c.leg || !c.whole || !c.place.newLine) continue;
+      const r = inv.levelRecipe(w, AUR, c.type, c.state), o = r?.outputs[0];
+      if (!o || o.item.kind !== 'good' || r.outputs.length !== 1) continue;
+      const D = inv.nationDemand(ctx, n);
+      if (D.gSpend[o.item.idx] > 0 || D.wait[o.item.idx] > 0) continue;
+      pick = { n, c, r, o, g: o.item.idx }; break;
+    }
+  }
+  assert.ok(pick, 'no first maker of a good households do not buy');
+  const { n, r, o, g } = pick, s = pick.c.state, q = inv.outPerUnit(w, AUR, s, r, o);
+  const val = () => inv.candidates(ctx, n).find((x) => x.type === pick.c.type && x.state === s).detail().now;
+  const nothing = val();
+  near(nothing.run, 0, 1e-12); near(nothing.bal, 0, 1e-9);   // nobody buys: it would make, buy and pay nothing
+  w.flows.shippedIn[s * nG + g] = q / 2;   // half a level's output imported a week
+  const D = inv.nationDemand(ctx, n);
+  near(inv.newOrders(ctx, D, s, r, o).st, 0.5, 1e-9);
+  const half = val();
+  near(half.run, 0.5, 1e-9);
+  near(half.in.reduce((a, x) => a + x.qty, 0), 0.5 * [...r.inputs, ...r.runGoods].reduce((a, x) => a + x.perCap, 0), 1e-9);
+  near(half.staff.reduce((a, x) => a + x.n, 0), 0.5 * r.staff.reduce((a, x) => a + x.perCap, 0), 1e-9);
 });
