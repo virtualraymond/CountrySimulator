@@ -5,7 +5,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, COMMAND_HANDLERS } from '../core/tick.js';
 import { NG, NLG, L, G } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
-import { odds, outlook, newCampaign, runCampaigns } from '../core/politics/campaigns.js';
+import { odds, outlook, newCampaign, runCampaigns, weeklyCost } from '../core/politics/campaigns.js';
 import { setEnactEvents, validateEvents, ensureEnactEvents, eligible, enactView } from '../core/politics/enactevents.js';
 import { runCards, offeredChoices } from '../core/events/cards.js';
 import { enactChoice } from '../core/ai/cabinet.js';
@@ -201,4 +201,22 @@ test('text: verbs and pronouns agree with the group name; possessives and articl
   assert.equal(view(G.indexOf('exchange')), 'The Exchange opposes it on its own terms; the Exchange\'s men and the ruling Exchange wait.');
   assert.equal(view(G.indexOf('squires')), 'Landowners oppose it on their own terms; Landowners\' men and the ruling Landowners wait.');
   assert.throws(() => validateEvents({ events: [{ ...T, desc: '{A:opposes}' }] }, T5), /bad placeholder/);
+});
+
+test('pay: the treasury pays k weeks of enactment cost to the group\'s households; closed when the treasury is short', () => {
+  const PAY = ev('EE_pay', [opt({ pay: { who: 'A', k: 2 } }), opt({ enact: { name: 'Words', success: 0.05 } })], { needs: [{ stance: 'support', as: 'A' }] });
+  const s = setup([PAY]), { world } = s, n = A;
+  s.step(16);
+  const card = world.events.cards[0];
+  assert.equal(card?.event, 'EE_pay');
+  (world.nations.outputYear ??= new Float64Array(world.dims.nNations))[n] = 52000;   // a year's output, so the cost is not zero
+  const cost = 2 * weeklyCost(world, gather(s.ctx), n);
+  assert.ok(cost > 0);
+  world.nations.treasury[n] = cost * 0.5;
+  assert.deepEqual(offeredChoices(s.ctx, card), ['B']);
+  world.nations.treasury[n] = cost * 10;
+  const t0 = world.nations.treasury[n], h0 = world.households.cash.reduce((a, x) => a + x, 0);
+  answer(s, 'A');
+  near(t0 - world.nations.treasury[n], cost, 1e-6);
+  near(world.households.cash.reduce((a, x) => a + x, 0) - h0, cost, 1e-6);
 });
