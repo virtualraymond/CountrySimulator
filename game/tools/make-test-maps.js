@@ -27,7 +27,9 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 // Write only when the text changed, so tests reading the maps in parallel never see a half-written file.
 async function writeIfChanged(url, text) {
   const old = await readFile(url, 'utf8').catch(() => null);
-  if (old !== text) await writeFile(url, text);
+  if (old === text) return;
+  if (process.argv.includes('--check')) throw new Error('Stale test map ' + url.pathname);
+  await writeFile(url, text);
 }
 
 const W = 12 / 52;                                   // months per week
@@ -80,7 +82,7 @@ const PUBLIC = [['school', 4, 'education'], ['trade_school', 4.5, 'education'], 
   ['hospital', 8, 'health'], ['sanitation_works', 4.3, 'health'], ['tax_offices', 5.5, 'administration'],
   ['government_offices', 7, 'administration']];
 for (const [id, jobsPerLevel, line] of PUBLIC) {
-  buildings.push({ id, public: true, line, jobsPerLevel, outPerJobWeek: 0, inputsPerUnit: {}, buildIron: 0, buildLabourWeeks: 0,
+  buildings.push({ id, ...(line === 'health' ? { retired: true } : {}), public: true, line, jobsPerLevel, outPerJobWeek: 0, inputsPerUnit: {}, buildIron: 0, buildLabourWeeks: 0,
     yieldApplies: false, fromYear: null, restricted: false });
 }
 
@@ -188,7 +190,7 @@ function mapTables(w) {
 
 async function writeSource(dir, source, tables) {
   const url = new URL(`../maps/${dir}/`, import.meta.url);
-  await mkdir(url, { recursive: true });
+  if (!process.argv.includes('--check')) await mkdir(url, { recursive: true });
   const names = Object.keys(tables);
   await writeIfChanged(new URL('manifest.json', url), JSON.stringify({ schemaVersion: SCHEMA, tables: names }, null, 1) + '\n');
   for (const name of names) {
