@@ -382,16 +382,11 @@ table.kt .empty-row { color: var(--dim); }
 #topbar .tb-i .lbl { color: #a99f86; font: italic 11px var(--serif); }
 #topbar .tb-pre { display: inline-flex; flex-direction: column; line-height: 1.1; } #topbar .tb-pre small { color: var(--dim); font: 10.5px var(--serif); white-space: nowrap; }   /* prestige before the first year-end score */
 #topbar .tb-badge { font-size: 11px; margin: 0 4px; }
-/* law enactment (laws.js pips, topbar.js enactChip): lit phases green, lit setbacks red */
+/* law enactment pips (laws.js): lit phases green, lit setbacks red; the outliner card has its own CSS (enactcard.js) */
 .en-pips { display: inline-flex; gap: 2px; vertical-align: middle; margin: 0 2px; }
 .en-pips i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid #fff5; background: #0006; transform: rotate(45deg); margin: 0 1px; }
 .en-pips.ph i.on { background: #6cc35f; border-color: #bfe9b5; }
 .en-pips.sb i.on { background: #d9554a; border-color: #ffb8ad; }
-#tb-enact-slot { position: absolute; top: 100%; left: 30%; pointer-events: auto; z-index: 21; }
-.tb-enact { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 5px; font: 15px var(--serif); color: var(--txt, #e8dcc0); cursor: pointer;
-  background: linear-gradient(#2a1f16f2, #17110cf2); border: 1px solid var(--gold-lo, #8a6d3b); border-top: 0; border-radius: 0 0 8px 8px; box-shadow: 0 3px 8px #000c; }
-.tb-enact b { color: var(--gold-hi, #f0d890); } .tb-enact small { color: var(--dim, #a99f86); } .tb-enact .tb-enw { color: #a8e0a0; }
-.tb-enact.tn-neg { color: #ffb0a0; } .tb-enact .en-pips i { width: 11px; height: 11px; }
 
 /* Keep both rows reachable if a late-game balance or a long date needs extra room. */
 #topbar .slot { overflow-x: auto; scrollbar-width: thin; }
