@@ -462,6 +462,50 @@ export function recipeMemo(world, tables) {
   return { level, site: (site) => level(site.type, site.state, site.bOpen) };
 }
 
+// Victoria 3 common/goods and 00_ai production building weights. A staff
+// unit is 1,000 employees and our 0.035 buys one V3 pound of base output.
+const INDUSTRIAL = new Set('clippers steamers silk sulphur coal iron copper rubber oil steel glass fertilizer tools explosives'.split(' '));
+const V3_MONEY = 0.035;
+
+export function privatePriority(profit, employees, points, output, price, industry, relief, worsens) {
+  const earnings = 7500 * profit / (52 * V3_MONEY * Math.max(1, employees));
+  const shortage = (relief ? 5 : 1) * (worsens ? 0.01 : 1);
+  const divisor = 1 + 0.001 * points;
+  const score = Math.max(0, 1000 + earnings + output + price + industry) * shortage / divisor;
+  return { score, earnings, output, price, industry, shortage, divisor };
+}
+
+function productionPriority(ctx, book, s, row, r, v) {
+  const { world, tables } = ctx, m = world.markets;
+  const employees = 1000 * r.staff.reduce((sum, x) => sum + x.perCap, 0);
+  let output = 0, price = 0, industry = 0, relief = false, worsens = false;
+  const flows = new Map();
+  const run = v.kE * v.run;
+  for (const x of r.outputs) if (x.item.kind === 'good')
+    flows.set(x.item.idx, (flows.get(x.item.idx) ?? 0) + run * outPerUnit(world, tables, s, r, x));
+  for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good')
+    flows.set(x.item.idx, (flows.get(x.item.idx) ?? 0) - run * x.perCap);
+  for (const [g, qty] of flows) {
+    const i = s * book.nG + g;
+    const gap = (m.useWait?.[i] ?? 0) - book.localQueue[i];
+    if (m.band?.[i] === 1 && gap > EPS) {
+      if (qty > EPS) relief = true;
+      if (qty < -EPS) worsens = true;
+    }
+    if (!(qty > 0)) continue;
+    const good = tables.goods.rows[g], base = baseOf(world, tables, s, g);
+    const value = qty * (good.basePrice ?? base) / V3_MONEY;
+    output += 0.25 * 1.25 * value;
+    const ratio = base > 0 ? m.pe[i] * book.factor(g) / base : 1;
+    price += value * (ratio > 1.25 ? 0.25 : ratio < 0.75 ? -0.5 : 0);
+    const mult = INDUSTRIAL.has(good.id) ? 4 : good.category === 'military' ? 1.5 : 0;
+    if (!mult || !(book.industry[g] + book.qb[g] > EPS)) continue;
+    const deficit = book.use[g] + book.qb[g] - (book.sell[g] - book.imp[g] + book.qs[g]);
+    if (deficit >= -EPS) industry += value * mult * (deficit > EPS ? 0.5 : 0.25);
+  }
+  return privatePriority(v.exp, employees, crewPerUnit(row), output, price, industry, relief, worsens);
+}
+
 /** itemKey(item, nG): goods index, or nG + service index. */
 const itemKey = (item, nG) => (item.kind === 'good' ? item.idx : nG + item.idx);
 
@@ -1103,16 +1147,17 @@ function expansionDemand(ctx, n, book, staffSP, peasants) {
 }
 
 /**
- * candidates(ctx, n) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
+ * candidates(ctx, n, h, audit, privateRank) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
  * return - hurdle, best first. Existing lines earn the increase in operating
  * profit, including price changes on their own levels. A new line gets the
  * entry factor and its best price after freight. The profit ring supplies the
- * trend only. Placement checks room, staffing, local returns and financing.
+ * trend only. privateRank adds the private score without changing the return order
+ * used by state projects. Placement checks room, staffing, local returns and financing.
  * h (default n): a host nation whose states n's owners may build in (politics/rank.js investRight, Trade League Foreign investment 3): the
  * states, demand, sites, staff and forecast book are h's (V3 concept_foreign_investment: the workforce and market are the host's), the
  * rate, confidence and techs n's; cost is in h's money; each such candidate carries host = h.
  */
-export function candidates(ctx, n, h = n, audit = null) {
+export function candidates(ctx, n, h = n, audit = null, privateRank = false) {
   const possible = type => makerGoods(ctx.tables, type);
   const { world, tables } = ctx;
   const inv = world.invest;
@@ -1174,7 +1219,7 @@ export function candidates(ctx, n, h = n, audit = null) {
       const r = levelRecipe(world, tables, row.id, s, liveIdx[s * nT + t], openM), o = mainOut(r);   // the method the level will run
       if (!o) { audit?.inspect(s, row.id, r, null, 'no_output', possible); continue; }
       if (row.id === rail.RAIL_TYPE && world.legs && rail.bulkPerLevel(tables) > 0) {   // P10 rail lines: one candidate per leg at s, valued by its gap
-        railCandidates(ctx, s, row, r, confK, wage, need, out);
+        railCandidates(ctx, s, row, r, confK, wage, need, out, privateRank && fc);
         continue;
       }
       // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
@@ -1273,12 +1318,16 @@ export function candidates(ctx, n, h = n, audit = null) {
         place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } };
       if (h !== n) cand.host = h;   // foreign investment (politics/rank.js investRight): valued in the host's states and market, at n's rate
       if (fc) Object.defineProperty(cand, 'book', { value: fc });
+      // Keep public build forecasts in return order. Only the private planner
+      // and its read-only preview need the additional selection weights.
+      if (privateRank && useFc) cand.priority = productionPriority(ctx, fc, s, row, r, v);
       if (useFc) {   // plan() values the rest again after each level it starts (reprice), as V3's list updates when you queue
         const keys = new Set(fc.keysOf(r));
         Object.defineProperty(cand, 'keys', { value: keys });
         Object.defineProperty(cand, 'reprice', { value: () => {
           const w = value(fc), u = cand.perUnit;
           u.exp = w.exp; u.raw = w.exp / cost; u.ret = tiedReturn(w.exp, cost, need, T); u.rev = w.rev; u.bal = w.bal;
+          if (privateRank) cand.priority = productionPriority(ctx, fc, s, row, r, w);
           audit?.utilisation(cand, w.run);
           cand.place.own.exp = w.ownExp; cand.place.own.ret = tiedReturn(w.ownExp, cost, need, T);
         } });
@@ -1300,7 +1349,7 @@ export function candidates(ctx, n, h = n, audit = null) {
  * exp per capacity unit = 52 x f x margin x confK; same cost per unit as candidates(); scale = leg size x
  * max(1, gap / b1); maxSize = leg size x gap / b1 (track levels no traffic would fill are never built).
  */
-function railCandidates(ctx, s, row, r, confK, wage, need, out) {
+function railCandidates(ctx, s, row, r, confK, wage, need, out, book) {
   const { world, tables } = ctx, inv = world.invest, nG = world.dims.nGoods;
   const b1 = rail.bulkPerLevel(tables);
   if (!(b1 > 0)) return;
@@ -1319,7 +1368,8 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
     const f = Math.min(1, x.gap / b1);
     const exp = 52 * f * margin * confK, raw = exp / cost;
     const ret = tiedReturn(exp, cost, need, T);
-    out.push({ state: s, type: row.id, leg: x.leg, end: x.end, maxSize: x.size * x.gap / b1,
+    out.push({ state: s, type: row.id, leg: x.leg,
+      ...(book ? { priority: productionPriority(ctx, book, s, row, r, { exp, run: f, kE: 1 }) } : {}), end: x.end, maxSize: x.size * x.gap / b1,
       perUnit: { exp, cost, ret, raw, rev: f * revenue, bal: f * margin, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
       // rail lines are placed by their traffic gap (P10-rail-lines), not by owner rules 1-2 (a leg is not a market)
       place: { newLine: false, imports: true, buys: 0, makes: 0, staff: { prof: -1, perCap: 0, free: Infinity } } });
@@ -1348,6 +1398,61 @@ function findLender(ctx, n, loan, roomLeft) {
     if (!best || rate < best.rate) best = { bank: m, rate, amt };
   }
   return best;
+}
+
+function poolBudget(world, n) {
+  return Math.min(1, HOOKS.investMult(world, n)) * Math.max(0, world.nations.ownersCash[n]);
+}
+
+// Quote in host currency. No money or credit is reserved until the owner accepts.
+// Recompute both returns because construction time ties up only the financed share at interest.
+export function privateQuote(ctx, n, c, budget = poolBudget(ctx.world, n), room = ctx.world.banks?.room ?? [], reserved = 0) {
+  const u = c.perUnit, own = c.place?.own;
+  const k = hostRate(ctx.world, n, c.host ?? n);
+  const available = Math.max(0, budget) * k, mn = minSizeOf(c);
+  function price(need) {
+    u.hurdle = need;
+    u.ret = tiedReturn(u.exp, u.cost, need, u.T ?? 0);
+    if (own) own.ret = tiedReturn(own.exp, u.cost, need, u.T ?? 0);
+  }
+  price(0);
+  const planned = Math.max(mn, staffCap(c, sizeOf(c), reserved));
+  let size = planned, cost = size * u.cost;
+  let equity = Math.min(cost, available), loan = cost - equity;
+  let lender = loan > EPS ? findLender(ctx, c.host ?? n, loan, room) : null;
+  if (loan > EPS && !lender && !c.whole) {
+    const shr = shrinkToCash(size, cost, available, mn);
+    if (shr.size > 0) { size = shr.size; cost = equity = shr.equity; loan = 0; }
+  }
+  // Fractional rail and test-model projects shrink until the size fits the
+  // financed return. A smaller request may also open a cheaper credit line.
+  if (!c.whole && lender) {
+    const fits = amount => {
+      const bill = amount * u.cost, debt = Math.max(0, bill - available);
+      const bank = debt > EPS ? findLender(ctx, c.host ?? n, debt, room) : null;
+      if (debt > EPS && !bank) return false;
+      price(bank ? bank.rate * (debt / bill) : 0);
+      return sizeOf(c) >= amount && !placeHold(c);
+    };
+    if (!fits(size) && fits(mn)) {
+      let lo = mn, hi = size;
+      for (let i = 0; i < 32; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid; else hi = mid;
+      }
+      size = lo;
+      cost = size * u.cost;
+      equity = Math.min(cost, available);
+      loan = cost - equity;
+      lender = loan > EPS ? findLender(ctx, c.host ?? n, loan, room) : null;
+    }
+  }
+  const missing = loan > EPS && !lender;
+  price(lender ? lender.rate * (loan / cost) : 0);
+  c.funding = { available, equity, loan, rate: lender?.rate ?? null, missing, size };
+  const why = placeHold(c) ?? (staffCap(c, Infinity, reserved) < mn ? 'no_staff'
+    : sizeOf(c) < mn ? 'minimum_size' : missing ? 'owners_cash' : null);
+  return { why, size, planned, cost, equity, loan, lender, k };
 }
 
 function noteHold(ctx, n, c, why) {
@@ -1476,15 +1581,10 @@ export function siteLimit(ctx, n) {
 }
 
 /**
- * plan(ctx): stage 7.3, month end. Mothballed levels reopen first (reopen). Then for each nation's owners' pool (dense
- * order): budget = 15% of owners' cash; take candidates above the hurdle and placeable (placeHold: owner rules 1-2 and
- * the investment audit answers: a new line only where the state imports the good, growth only where the state's own
- * return is at least the hurdle, none where mothballed levels of the type wait, none past the level limit; size capped
- * by the free workers less those promised this month); size = sizeOf, capped by the start limit (invest.owed vs 12 months of
- * output + imports); equity = what the pool covers, min(cost, budget left); a pool short of the cost borrows only the
- * shortfall from the cheapest bank with room (home, else foreign at +0.5 point with T-43 and the foreign limit); no bank with
- * room -> shrinkToCash to the pool, or hold 'owners_cash' below the minimum size; startSite. At the site limit (siteLimit) no new site starts:
- * hold reason 'site_limit'. Reasons 'build' / 'shrink' / 'hold'.
+ * plan(ctx): at month end reopen mothballed levels first. Rank feasible private
+ * projects by priority and reprice affected choices after each commitment.
+ * Owners pay from the pool, borrowing the shortfall if possible. Existing
+ * financing, staffing, deposit and site limits still apply.
  */
 export function plan(ctx) {
   const { world, tables } = ctx;
@@ -1492,7 +1592,6 @@ export function plan(ctx) {
   const { nStates: nS, nNations: nN, nGoods: nG } = world.dims;
   if (inv.unfunded?.length !== nN) { inv.unfunded = new Float64Array(nN); inv.unfundedCost = new Float64Array(nN); }
   inv.unfunded.fill(0); inv.unfundedCost.fill(0);
-  const rows = typeRows(tables);
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
   for (let n = 0; n < nN; n++) {
@@ -1502,15 +1601,15 @@ export function plan(ctx) {
     const audit = buildAudit(ctx, n, 'owners');
     if (!priv) audit?.finish(inv.banPrivate ? 'private_disabled' : 'private_banned');
     if (!priv && !moth) continue;
-    const cands = candidates(ctx, n, n, priv ? audit : null);
+    const cands = candidates(ctx, n, n, priv ? audit : null, priv);
     if (moth) reopen(ctx, n, cands);                          // owner answer E: mothballed levels first
     if (!priv) continue;
     // foreign investment (Trade League Foreign investment 3, politics/rank.js investRight): projects in fellow members of lower rank are
-    // valued in their states and market (candidates' host) and ranked with the home ones by return per pound, as V3's one investment pool
+    // valued in their states and market (candidates' host) and ranked with the home ones by priority, as V3's one investment pool
     const hosts = investHosts(world, tables, n);
     for (const h of hosts) if (HOOKS.privateInvest(world, h) !== 0) {
       audit?.scan(h);
-      for (const c of candidates(ctx, n, h, audit)) cands.push(c);
+      for (const c of candidates(ctx, n, h, audit, true)) cands.push(c);
     }   // none where the host's law allows no private building
     // the government queue keeps its levels (17 Dec 2026): private owners may not start on the room a waiting state project needs,
     // or under Laissez-faire they take it first and the project waits until it is dropped for 'no_room'
@@ -1521,25 +1620,38 @@ export function plan(ctx) {
       if (!(held > 0)) continue;
       pl.room = Math.max(0, pl.room - held);
     }
-    // the whole pool, best return first, as in Victoria 3 (Raymond, 18 Dec 2026: no monthly share); investMult (events, mood,
+    // the whole pool, highest priority first, as in Victoria 3 (Raymond, 18 Dec 2026: no monthly share); investMult (events, mood,
     // capital strike) can only hold part of it back: owners never commit more than they hold
-    let budget = Math.min(1, HOOKS.investMult(world, n)) * Math.max(0, world.nations.ownersCash[n]);
+    let budget = poolBudget(world, n);
     const conf = confOf(world, n);
     let blocked = null;
     const block = (c, why) => { if (!blocked) blocked = { c, why }; };
     const unf = (cost) => { inv.unfunded[n] += 1; inv.unfundedCost[n] += cost; };   // beat the rate, found no money: the unfunded queue
     const peasantsUsed = new Map();
     const promised = new Map();                               // su promised this month per 'state|profession'
-    // production method switches compete in the same ranking (return per pound), not a separate pass
+    // Free method changes go first. Draw once per type and state per round,
+    // so repricing a neighbour never rerolls an unrelated choice.
     const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)));
-    let queue = cands.map((c) => ({ c, ret: c.perUnit.ret }));
-    if (sw.length || hosts.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
+    // V3 exposes 10 x 2 for type and 0.5 x 1.5 for state, but no draw
+    // distribution. Treat them as symmetric percentage ranges here.
+    const rng = ctx.rng?.stream('private-investment'), types = new Map(), states = new Map();
+    const draw = (map, key, width) => {
+      if (!map.has(key)) map.set(key, rng ? rng.range(1 - width, 1 + width) : 1);
+      return map.get(key);
+    };
+    const queue = cands.map(c => {
+      const variation = c.priority ? draw(types, c.type, 0.20) * draw(states, c.state, 0.0075) : 1;
+      return { c, ret: c.perUnit.ret, variation, score: (c.priority?.score ?? c.perUnit.ret) * variation };
+    });
+    for (const change of sw) queue.push({ ...change, score: Infinity });
+    const rank = (x, y) => y.score - x.score || y.ret - x.ret;
+    queue.sort(rank);
     // the site limit is the nation whose construction sector builds the site: the state's (points are bought in its market), so a foreign site counts in the host's
     const lims = new Map();
     const limOf = (x) => { let L = lims.get(x); if (!L) { const l = siteLimit(ctx, x); L = { limit: l.limit, open: l.open }; lims.set(x, L); } return L; };
     let skipped = 0;
     while (queue.length) {
-      const it = queue.shift();   // best forecast return first; re-ranked after each start (below)
+      const it = queue.shift();   // highest priority first; re-ranked after each start (below)
       if (it.sw) {
         const outcome = fundSwitch(ctx, n, it, { budget, roomLeft, conf, unf, set: (v) => { budget = v; } });
         audit?.switch(it, outcome);
@@ -1548,44 +1660,20 @@ export function plan(ctx) {
       skipped++;
       const c = it.c;
       const u = c.perUnit, pl = c.place;
-      // owner rules 1-2 (16 Dec 2026): return above the hurdle, then placement in the nation's states (placeHold)
-      const why = placeHold(c);
-      if (why) audit?.record(c, why, { room: pl?.room, employment: pl?.employ });
-      if (why === 'below_hurdle') {
-        if (u.raw > u.hurdle) block(c, 'shortage');
+      if (c.priority) c.priority = { ...c.priority, variation: it.variation, score: it.score };
+      const sk = `${c.state}|${pl.staff.prof}`;
+      const reserved = (promised.get(sk) ?? 0) + (pl.staff.pool ? peasantsUsed.get(c.state) ?? 0 : 0);
+      const { why, size, planned, cost, equity, loan, lender, k } = privateQuote(ctx, n, c, budget, roomLeft, reserved);
+      const lim = limOf(c.host ?? n);
+      const full = c.leg === undefined && c.type !== rail.RAIL_TYPE && !(lim.open < lim.limit);
+      if (why || full) {
+        const reason = full && (!why || why === 'owners_cash') ? 'site_limit' : why;
+        audit?.record(c, reason, { room: pl.room, employment: pl.employ, ...lim });
+        if (reason === 'owners_cash') unf(planned * u.cost / k);
+        if (reason !== 'below_hurdle') block(c, reason);
+        else if (u.raw > u.hurdle) block(c, 'shortage');
         continue;
       }
-      if (why) { block(c, why); continue; }
-      // the site limit, as in Victoria 3 (Raymond, 18 Dec 2026): rail legs are not production constructions
-      const lim = limOf(c.host ?? n);
-      if (c.leg === undefined && c.type !== rail.RAIL_TYPE && !(lim.open < lim.limit)) { audit?.record(c, 'site_limit', lim); block(c, 'site_limit'); continue; }
-      const mn = minSizeOf(c);
-      let size = sizeOf(c);                                     // audit M1, M2, M4, B3; P10 rail lines: no more track than traffic; V3WAY s.5: one level
-      if (size < mn) { audit?.record(c, 'minimum_size', { size, mn }); continue; }
-      const sk = `${c.state}|${pl.staff.prof}`;
-      if (pl.staff.prof >= 0) {
-        const shared = pl.staff.pool ? peasantsUsed.get(c.state) ?? 0 : 0;
-        const reserved = (promised.get(sk) ?? 0) + shared;
-        size = staffCap(c, size, reserved);
-        if (size < mn) audit?.record(c, 'no_staff', { staff: pl.staff, reserved, mn });
-        if (size < mn) { block(c, 'no_staff'); continue; }
-      }
-      const mats = matPerUnit(tables, rows[tables.buildings.index.get(c.type)]);
-      const planned = size;
-      // the pool pays as far as it reaches (Raymond, 18 Dec 2026); only the shortfall is borrowed, so owners with cash take no
-      // loan. No bank with room for the shortfall: the project shrinks to what the pool covers, or waits below the minimum size
-      // a foreign site is priced in the host's money: the pool pays through the exchange (payAcross, its fee) and the shortfall is a loan to the site, in the host
-      const k = c.host === undefined ? 1 : fxRate(world, n, c.host) * (1 - FX_FEE);
-      let cost = size * u.cost;
-      let equity = Math.min(cost, Math.max(0, budget) * k), loan = cost - equity, lender = null;
-      if (loan > EPS) {
-        lender = findLender(ctx, c.host ?? n, loan, roomLeft);
-        if (!lender) {
-          const shr = shrinkToCash(size, cost, budget * k, mn);
-          if (!(shr.size > 0)) { audit?.record(c, 'owners_cash', { available: budget * k, loanNeeded: loan, mn }); block(c, 'owners_cash'); unf(planned * u.cost / k); continue; }
-          size = shr.size; cost = shr.equity; equity = cost; loan = 0;
-        }
-      } else loan = 0;
       budget -= equity / k;
       if (pl.staff.prof >= 0) {
         const total = (promised.get(sk) ?? 0) + size * pl.staff.perCap;
@@ -1603,6 +1691,7 @@ export function plan(ctx) {
         target: { type: 'building', id: c.type }, where: { state: c.state }, amount: size,
         because: [
           { factor: 'expected_return', value: u.ret }, { factor: 'hurdle', value: u.hurdle },
+          { factor: 'investment_priority', value: it.score },
           { factor: 'profit_trend', value: u.trend }, { factor: 'open_sites', value: lim.open }, { factor: 'site_limit', value: lim.limit },
           ...(c.host !== undefined ? [{ factor: 'foreign_investment_in', value: tables.nations.rows[c.host]?.name ?? tables.nations.rows[c.host]?.id ?? String(c.host) }] : []),   // Trade League Foreign investment 3: a lower-ranked member
           { factor: 'build_years', value: u.T ?? 0 }, { factor: 'conf', value: conf },
@@ -1610,8 +1699,8 @@ export function plan(ctx) {
         ],
         site: i,
       });
-      audit?.record(c, 'best_available_return', { site: i, size, equity, loan, ...lim, skipped: skipped - 1,
-        bestRemaining: queue.find(x => x.c)?.ret }, true);
+      audit?.record(c, 'highest_priority', { site: i, size, equity, loan, ...lim, skipped: skipped - 1,
+        score: it.score, variation: it.variation, nextScore: queue.find(x => x.c)?.score }, true);
       skipped = 0;
       if (c.leg === undefined && c.type !== rail.RAIL_TYPE) lim.open += 1;
       // Forecast (Raymond, 18 Dec 2026; forecast.js): the level just started counts as queued before the next candidate is valued,
@@ -1623,8 +1712,9 @@ export function plan(ctx) {
           x.c.reprice();
           audit?.changed(x.c, x.ret);
           x.ret = x.c.perUnit.ret;
+          x.score = (x.c.priority?.score ?? x.ret) * x.variation;
         }
-        queue.sort((x, y) => y.ret - x.ret);
+        queue.sort(rank);
       }
       if (size < planned) {
         ctx.reason({

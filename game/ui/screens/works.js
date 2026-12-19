@@ -282,7 +282,7 @@ function returnsHtml(tables, q, view) {
   const rows = plan.ranking.filter(x => filter === 'all' || (filter === 'picked' ? x.selected : good ? x.goods.includes(good) : x.goods.length));
   if (filter === 'cap') for (const x of plan.excluded) if (!good || x.good === good) rows.push({ ...x, goods: [x.good] });
   const raw = x => x.cost > 0 ? x.exp / x.cost : null;
-  const score = x => (view.byCost ? raw(x) : x.ret) ?? -Infinity;
+  const score = x => (view.byCost ? raw(x) : view.byReturn ? x.ret : x.priority?.score ?? x.ret) ?? -Infinity;
   rows.sort((a, b) => score(b) - score(a));
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), page = Math.min(pages - 1, view.page?.returns ?? 0);
   const heading = plan.preview ? 'Current estimates' : 'Private investment';
@@ -299,26 +299,40 @@ function returnsHtml(tables, q, view) {
     const tip = x.cost > 0 ? [
       name + ' · ' + state,
       'Expected annual profit ' + pounds(x.exp) + ' ÷ building cost ' + pounds(x.cost) + ' = ' + rate(raw(x)),
+      ...(x.funding ? [
+        'Available cash ' + pounds(x.funding.available) + ' · owner contribution ' + pounds(x.funding.equity),
+        'Loan needed ' + pounds(x.funding.loan) + (x.funding.missing ? ' · no lender has room' : x.funding.loan > 0 ? ' at ' + rate(x.funding.rate) : ' · cash only'),
+        ...(x.funding.missing ? [] : ['Required return = borrowing share ' + rate(x.funding.loan / (x.funding.loan + x.funding.equity)) + ' × interest ' + rate(x.funding.rate ?? 0)]),
+      ] : []),
+      ...(x.funding?.missing ? ['Financing unavailable · returns shown before interest'] : [
       'Required return ' + rate(x.hurdle) + ' · construction ' + (x.T ?? 0).toFixed(2) + ' years',
       'Owner return = ' + rate(raw(x)) + ' ÷ (1 + ' + rate(x.hurdle) + ' × ' + (x.T ?? 0).toFixed(2) + ') = ' + rate(x.ret),
+      ]),
+      ...(x.priority ? [
+        'Private priority ' + x.priority.score.toFixed(1) + ' points',
+        'Base 1,000 + profit per worker ' + x.priority.earnings.toFixed(1) + ' + output ' + x.priority.output.toFixed(1),
+        'Price adjustment ' + x.priority.price.toFixed(1) + ' · industrial and military demand ' + x.priority.industry.toFixed(1),
+        'Shortages ×' + x.priority.shortage + ' · investor preference ×' + (x.priority.variation ?? 1).toFixed(3) + ' ÷ construction cost factor ' + x.priority.divisor.toFixed(3),
+      ] : []),
+      ...(x.why === 'site_limit' && picks.length ? ['Chosen this round · ' + picks.slice(0, 3).map(p => typeName(tables, p.type) + ' in ' + stateName(tables, p.state)).join(', ')] : []),
       ...(x.prior != null ? ['Before earlier projects ' + rate(x.prior)] : []), reason,
     ].join('\n') : reason;
     return `<div class="wk-invest-row${x.selected ? ' picked' : ''}" title="${esc(tip)}">
       <button type="button" class="wk-invest-name" data-at-type="${esc(x.type)}" data-at-state="${esc(x.state)}">${icon(buildingIcon(x.type), { size: 26 })}<span><b>${esc(name)}</b><small>${esc(state)}</small></span></button>
       <span>${money(x.exp)}<small>${money(x.cost)}</small></span>
-      <b>${rate(raw(x))}</b><b>${rate(x.ret)}</b>
+      <b>${rate(raw(x))}</b><b>${rate(x.ret)}${x.priority ? '<small>' + num(Math.round(x.priority.score)) + ' pts</small>' : ''}</b>
       ${x.leg == null && x.cost > 0 ? `<button type="button" class="wk-sadd" data-build-direct="${directArgs(x.type, x.state)}" aria-label="Order one ${esc(name)} level in ${esc(state)}">${icon('crane', { size: 14 })}+</button>` : '<span></span>'}
       <div class="wk-invest-status"><strong>${x.selected ? '✓ ' : ''}${esc(reason)}</strong>${cap ? `<span>+75% ${esc(cap)}</span>` : ''}${ordered ? `<span>Government orders · ${num(ordered)}</span>` : ''}</div>
     </div>`;
   };
   return `<div class="wk-invest">
     <div class="wk-invest-title">${icon('crane', { size: 20 })}<b>${heading}</b><span>${esc(dateText(plan.date))}</span></div>
-    <p>Owners rank annual profit per pound spent, adjusted for construction time. ${note}</p>
-    <div class="wk-invest-filters">${[['all', 'All projects'], ['picked', 'Chosen · ' + picks.length], ['cap', '+75% goods']].map(([key, text]) =>
+    <p>Owners use cash first and borrow the rest. Returns must beat the interest on the borrowed share. Priority ranks eligible projects. ${note}</p>
+    <div class="wk-invest-filters">${sort('priority', 'Priority', !view.byCost && !view.byReturn)}${[['all', 'All projects'], ['picked', 'Chosen · ' + picks.length], ['cap', '+75% goods']].map(([key, text]) =>
       `<button type="button" data-wfilter="${key}" aria-pressed="${key === filter}">${text}</button>`).join('')}</div>
     ${filter === 'cap' && goods.length ? `<div class="wk-cap-filter"><select data-wgood aria-label="Good at the price ceiling"><option value="">All +75% goods</option>${goods.map(g => `<option value="${esc(g)}"${good === g ? ' selected' : ''}>${esc(goodName(tables, g))}</option>`).join('')}</select>
-      <span>${picks.length ? 'Chosen · ' + picks.map(p => esc(typeName(tables, p.type)) + ' ' + rate(view.byCost ? raw(p) : p.ret)).join(' · ') : ''}</span></div>` : ''}
-    <div class="wk-invest-row wk-invest-head"><span>Building · State</span><span>Profit/yr<small>Build cost</small></span>${sort('cost', 'Profit ÷ cost', !!view.byCost)}${sort('owner', 'Owner return', !view.byCost)}<span></span></div>
+      <span>${picks.length ? 'Chosen · ' + picks.map(p => esc(typeName(tables, p.type)) + ' ' + rate(view.byCost ? raw(p) : p.ret) + (p.priority ? ' (' + num(Math.round(p.priority.score)) + ' pts)' : '')).join(' · ') : ''}</span></div>` : ''}
+    <div class="wk-invest-row wk-invest-head"><span>Building · State</span><span>Profit/yr<small>Build cost</small></span>${sort('cost', 'Profit ÷ cost', !!view.byCost)}${sort('owner', 'Owner return', !!view.byReturn)}<span></span></div>
     ${rows.slice(page * PAGE, (page + 1) * PAGE).map(line).join('') || '<p class="wk-empty">No matching projects</p>'}
     ${pages > 1 ? `<div class="wk-pg"><button data-wpage="${page - 1}" data-ptab="returns" aria-label="Previous page" ${page === 0 ? 'disabled' : ''}>‹</button>Page ${page + 1}/${pages} · ${rows.length} projects<button data-wpage="${page + 1}" data-ptab="returns" aria-label="Next page" ${page + 1 === pages ? 'disabled' : ''}>›</button></div>` : ''}
   </div>`;
@@ -565,7 +579,7 @@ function click(e) {
   const filter = e.target.closest('[data-wfilter]'), sort = e.target.closest('[data-wsort]');
   if (filter || sort) {
     if (filter) view.returnFilter = filter.dataset.wfilter;
-    if (sort) view.byCost = sort.dataset.wsort === 'cost';
+    if (sort) { view.byCost = sort.dataset.wsort === 'cost'; view.byReturn = sort.dataset.wsort === 'owner'; }
     view.page = { ...view.page, returns: 0 }; paint(); return;
   }
   const at = e.target.closest('[data-at-type]');

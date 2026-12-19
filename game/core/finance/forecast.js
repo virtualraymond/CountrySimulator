@@ -96,7 +96,15 @@ export function makeBook(ctx, n) {
     const g = plotGood(tables);
     if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.eaten);
   }
-  const book = { n, buy, sell, qb, qs, imp, queued: [], nG };
+  // Current domestic use only. Imports can cover a shortage while domestic
+  // production still falls short. Never reward exports or stock refills here.
+  const use = new Float64Array(nG), industry = new Float64Array(nG), localQueue = new Float64Array(nS * nG);
+  for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) for (let g = 0; g < nG; g++) {
+    const i = s * nG + g;
+    use[g] += m.recurring?.[i] ?? m.localWanted?.[i] ?? 0;
+    industry[g] += m.buildingUse?.[i] ?? 0;
+  }
+  const book = { n, buy, sell, qb, qs, imp, queued: [], nG, use, industry, localQueue };
   book.levels = (state, type) => building(state, type).levels;
   book.marginal = (state, type) => eosMarginal(world, tables, building(state, type));
   let memo = recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
@@ -106,7 +114,10 @@ export function makeBook(ctx, n) {
     const bd = building(state, type), before = bd.levels * eosMult(world, tables, bd);
     bd.levels += size;
     const delta = bd.levels * eosMult(world, tables, bd) - before;
-    for (const [k, b, sl] of levelFlows(world, tables, state, r, delta)) { qb[k] += b; qs[k] += sl; }
+    for (const [k, b, sl] of levelFlows(world, tables, state, r, delta)) {
+      qb[k] += b; qs[k] += sl;
+      if (k < nG) localQueue[state * nG + k] += sl - b;
+    }
     book.queued.push({ state, type, size });
   };
   for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);

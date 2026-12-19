@@ -132,6 +132,13 @@ for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
       return;
     }
     if (mode === 'plan') {
+      // Iron leads on value per worker. Give timber a real shortage in one
+      // state so the first camp fills it and removes its priority bonus.
+      m.band = new Int8Array(m.pe.length);
+      m.useWait = new Float64Array(m.pe.length);
+      const i = before.camp.state * nG + wood;
+      m.band[i] = 1;
+      m.useWait[i] = 1;
       // Leave money and slots for either industry. The ranking must switch
       // during actual commitments, before any new camp can start producing.
       w.nations.ownersCash[n] = 1e9;

@@ -63,14 +63,14 @@ export function buildAudit({ world, tables }, n, source) {
       const hit = matches.get(c);
       if (ranking) {
         const { exp, cost, ret, T, hurdle } = c.perUnit;
-        ranking.push({ state: state(c.state), type: c.type, leg: c.leg, exp, cost, ret, T, hurdle,
+        ranking.push({ funding: c.funding, priority: c.priority, state: state(c.state), type: c.type, leg: c.leg, exp, cost, ret, T, hurdle,
           goods: hit?.goods ?? [], why, selected, prior: hit?.changes[0]?.before });
       }
       if (!rows || (!selected && !hit)) return;
       const { ret, raw, exp, cost, T, hurdle, rev, bal } = c.perUnit;
       const p = c.place;
       row.decisions.push({ state: state(c.state), type: c.type, ...forecasts.get(c), leg: c.leg,
-        why, selected, ...hit, ret, raw, exp, cost, T, hurdle, rev, bal, localReturn: p?.own?.ret,
+        why, selected, funding: c.funding, priority: c.priority, ...hit, ret, raw, exp, cost, T, hurdle, rev, bal, localReturn: p?.own?.ret,
         ...(why === 'no_staff' ? { staff: { ...p?.staff } } : {}),
         ...extra });
     },

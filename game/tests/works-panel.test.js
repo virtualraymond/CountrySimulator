@@ -153,6 +153,10 @@ test('Returns shows actual private choices without play logging and keeps the de
   assert.ok(picks.length);
   const html = worksHtml({ tables }, q, { returns: true, returnFilter: 'picked' });
   assert.match(html, /Chosen #1/);
+  assert.match(html, /Priority ↓/);
+  assert.match(html, /Available cash/);
+  assert.match(html, /Loan needed/);
+  assert.match(html, /Private priority/);
   assert.match(html, /data-build-direct=/);
   assert.doesNotMatch(html, /data-qcancel|data-qmove/);
   for (const p of picks) {

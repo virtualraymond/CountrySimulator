@@ -6,7 +6,7 @@ import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { ownerPlan, buildAudit } from '../core/finance/buildAudit.js';
-import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, investorHold, queuedLevels } from '../core/finance/investment.js';
+import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, privateQuote, queuedLevels } from '../core/finance/investment.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -75,10 +75,10 @@ function returnsOf(ctx, me) {
   let plan = ownerPlan(w, me);
   if (!plan) {
     const audit = buildAudit(ctx, me, 'preview');
-    if (w.invest?.profitRing) for (const c of candidates(ctx, me, me, audit)) {
+    if (w.invest?.profitRing) for (const c of candidates(ctx, me, me, audit, true)) {
       if (c.place?.room !== undefined && c.leg === undefined)
         c.place.room = Math.max(0, c.place.room - queuedLevels(ctx, c.state, c.type));
-      audit.record(c, investorHold(c) ?? 'forecast');
+      audit.record(c, privateQuote(ctx, me, c).why ?? 'forecast');
     }
     plan = audit.finish(w.invest?.banPrivate ? 'private_disabled' : null);
   }
