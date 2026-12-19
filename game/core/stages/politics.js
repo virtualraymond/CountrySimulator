@@ -6,6 +6,7 @@ import { MONTH_WEEKS } from '../state.js';
 import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
 import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS, WAGE_TARGET } from '../politics/consts.js';
+import { schoolState } from '../progress/schools.js';
 import { gather, profInfo } from '../politics/inputs.js';
 import { lawInfo, initLaws, syncMirrors, applyFx, addMemory, openWindow, expire, classMap, privateOf } from '../politics/laws.js';
 import { computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
@@ -84,6 +85,14 @@ export function initPolitics(world, tables) {
   initLaws(world, tables, P);
   const gi = tables.goods.index.get('grain');
   if (gi !== undefined) P.grainRing.fill(tables.goods.rows[gi].basePrice ?? 1);
+  applyFx(world, P);
+}
+
+// Count once after the population is loaded. State averages can hide eligible literate minorities.
+export function openingClout(world, tables) {
+  const P = world.politics, nN = world.dims.nNations;
+  if (!P) return;
+  schoolState(world,tables);
   const ctx = { world, tables, scratch: {} };
   const pin = gather(ctx);
   P.lit0.set(pin.lit); P.city0.set(pin.city);
@@ -91,7 +100,6 @@ export function initPolitics(world, tables) {
   if (world.continent?.crisis) P.prevCrisisWeek = world.continent.crisis.lastWeek;
   for (let n = 0; n < nN; n++) { P.weekOutput[n] = pin.weekOutput[n]; }
   computeClout(ctx, pin);
-  applyFx(world, P);
   composeOut(world, tables);
 }
 
@@ -199,7 +207,7 @@ export function runPolitics(ctx) {
   // 3. mirrors; 4. clout (the first run recomputes leanings: a scenario's start block may have changed buildings)
   syncMirrors(world, P);
   P.syncWeek = week;
-  if (!P.started) {               // P4-population's init runs after this package's: literacy and city share at the first month end
+  if (!P.started) {               // refresh literacy and city share after scenario setup
     P.lit0.set(pin.lit); P.city0.set(pin.city);
   }
   P.leanNow = 0;

@@ -6,12 +6,12 @@ export const G = Object.freeze(['millmasters', 'squires', 'devout', 'leagues', '
 export const MILL = 0, SQ = 1, DV = 2, LG = 3, GR = 4, REF = 5, PB = 6, AF = 7;
 export const NG = G.length;
 /** Our profession -> the Victoria 3 pop type whose weights it takes (servants have no V3 type: laborers', Raymond 19 Dec 2026),
- *  and that type's typical strata (common/pop_types start_quality_of_life 5-7 lower, 10 middle, 20 upper). */
+ *  and that type's typical strata (scripted_triggers/00_ep2_victoria_scripted_triggers). */
 export const V3TYPE = Object.freeze({ cottagers: 'peasants', servants: 'laborers', hands: 'laborers', farmers: 'farmers',
   operatives: 'machinists', mechanics: 'engineers', bookkeepers: 'clerks', bureaucrats: 'bureaucrats', merchants: 'shopkeepers',
   professionals: 'academics', proprietors: 'capitalists', gentry: 'aristocrats', clergymen: 'clergymen', officers: 'officers' });
 export const V3STRATA = Object.freeze({ capitalists: 'upper', aristocrats: 'upper', academics: 'middle', engineers: 'middle',
-  bureaucrats: 'middle', shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'upper', laborers: 'lower',
+  bureaucrats: 'middle', shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'middle', laborers: 'lower',
   machinists: 'lower', clerks: 'lower', peasants: 'lower', soldiers: 'lower' });
 /** Professions employed on the land (V3 bg_agriculture); laborers and servants work there in the share not in cities. */
 export const V3_FARM = Object.freeze({ cottagers: 1, farmers: 1, hands: -1, servants: -1 });

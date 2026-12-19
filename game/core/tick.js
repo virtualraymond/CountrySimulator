@@ -16,7 +16,7 @@ import { COMMANDS } from './commands/index.js';
 import { initFinance } from './finance/banks.js';
 import { runLabour } from './stages/labour.js';
 import { runPopulation, initPop } from './stages/population.js';
-import { runPolitics, initPolitics } from './stages/politics.js';
+import { runPolitics, initPolitics, openingClout } from './stages/politics.js';
 import { runResearch, initResearch } from './stages/research.js';
 import { initProgress } from './stages/progress.js';
 import { runAi, initAi } from './stages/ai.js';
@@ -57,7 +57,7 @@ export const COMMAND_HANDLERS = { ...COMMANDS };
  * finance: Phase 3 banks, credit, currencies and investment (banks.initFinance, CONTRACTS s.6); false runs the
  * Phase 1-2 economy (fixed money, owners cover losses), as the Phase 1-2 golden traces and samples were recorded.
  * Init order (specs/INDEX.md s.2): initFinance -> initFiscal (finance on and fiscal) -> initResearch -> initPolitics
- * (law mirrors, R8) -> initPop (pop) -> initProgress -> initAi.
+ * (law mirrors, R8) -> initPop (pop) -> initProgress -> openingClout -> initAi.
  */
 export function createSim({ tables, tablesHash, seed, startYear, finance = true, fiscal = true, pop = true }) {
   const world = createWorld(tables, { startYear }), rng = createRng(seed);
@@ -69,6 +69,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
   ensureEnactEvents(tables);
   if (pop) initPop(world, tables, rng);
   initProgress(world, tables);
+  openingClout(world, tables);
   initAi(world, tables, rng);
   ensureCentres(world, tables);                     // one trade centre per state, the owners' (markets-trade.md)
   return { tables, tablesHash, world, rng, inbox: [] };

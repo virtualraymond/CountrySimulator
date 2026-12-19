@@ -7,6 +7,7 @@ import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
 import { allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
+import { starvation } from '../pop/starve.js';
 import { solOf } from '../people.js';
 import { cloutAdd } from '../progress/health.js';
 
@@ -40,10 +41,10 @@ export function stance(world, tables, n, g, row) {
  * v3Weight(type, sol, lit, farm, homestead, religiousSchools) -> Victoria 3 pop weights [industrialists, landowners,
  * trade_unions, rural_folk, intelligentsia, petty_bourgeoisie, armed_forces, devout] of a pop of V3 type `type` at standard of
  * living `sol` (V3 points), literacy `lit` (0-1), employed on the land when `farm`. The terms of common/interest_groups/00_*.txt
- * pop_weight that our world can hold (no cultures: every pop accepted; no clergy, officers, soldiers or arms works yet; no
+ * pop_weight that our world can hold (no cultures: every pop accepted; no soldiers or arms works yet; no
  * leader popularity or in-government multipliers). Each total is floored at 0.
  */
-export function v3Weight(type, sol, lit, farm, homestead, religiousSchools, size = WAGE_TARGET.INSTITUTION_LEVELS) {
+export function v3Weight(type, sol, lit, farm, homestead, religiousSchools, investment = WAGE_TARGET.INSTITUTION_LEVELS, policy = {}) {
   const strata = V3STRATA[type] ?? 'lower', is = (t) => (type === t ? 1 : 0);
   // 00_industrialists.txt: capitalists 250 + SoL, engineers 50 + 2 SoL, shopkeepers 25 + 2.5 SoL
   const ind = is('capitalists') * (250 + sol) + is('engineers') * (50 + 2 * sol) + is('shopkeepers') * (25 + 2.5 * sol);
@@ -55,15 +56,18 @@ export function v3Weight(type, sol, lit, farm, homestead, religiousSchools, size
   // 00_rural_folk.txt: RURAL_POP 100 (clergymen 25), farmers 200, peasants 200, clergymen 75
   const rf = (farm ? (type === 'clergymen' ? 25 : 100) : 0) + is('farmers') * 200 + is('peasants') * 200 + is('clergymen') * 75;
   // 00_intelligentsia.txt: academics 250, bureaucrats 150, clerks 50, literacy 50%+ adds 20 x literacy
-  const intel = is('academics') * 250 + is('bureaucrats') * 150 + is('clerks') * 50 + (lit >= 0.5 ? 20 * lit : 0);
+  const intel = (policy.academia && type === 'aristocrats' ? (policy.bureau === 0 ? 75 : 25) : 0)
+    + is('academics') * 250 + is('bureaucrats') * 150 + is('clerks') * 50 + (lit >= 0.5 ? 20 * lit : 0);
   // 00_petty_bourgeoisie.txt: POP_BASE_ATTRACTION 2 SoL (lower strata above 10 SoL) or 3 SoL (middle strata); shopkeepers
   // 150, clerks 75 + SoL, engineers 50, farmers 25 under HOMESTEADING_LAW (law_peasant_proprietorship); URBAN_POP 2 SoL from 10 SoL
-  const pb = (strata === 'lower' ? (sol > 10 ? 2 * sol : 0) : strata === 'middle' ? 3 * sol : 0) + is('shopkeepers') * 150
+  const pb = (policy.bureau === 3 ? 50 * is('bureaucrats') : 0) + (strata === 'lower' ? (sol > 10 ? 2 * sol : 0) : strata === 'middle' ? 3 * sol : 0) + is('shopkeepers') * 150
     + is('clerks') * (75 + sol) + is('engineers') * 50 + (homestead ? is('farmers') * 25 : 0) + (!farm && sol >= 10 ? 2 * sol : 0);
   // 00_armed_forces.txt: POP_NOT_DISCRIMINATED 25, aristocrats 5, officers 250, soldiers 100
-  const af = 25 + is('aristocrats') * 5 + is('officers') * 250 + is('soldiers') * 100;
+  const af = (policy.bureau === 1 ? 100 * is('bureaucrats') : 0) + 25 + is('aristocrats') * 5 + is('officers') * 250 + is('soldiers') * 100;
   // 00_devout.txt: base 25, clergymen 250, peasants 100; x (1 + schools institution level / 10) under law_religious_schools; -15 x literacy
-  const dv = (25 + is('clergymen') * 250 + is('peasants') * 100) * (religiousSchools ? 1 + size / 10 : 1) - 15 * lit;
+  // 00_devout: attraction before literacy, distinct from the group's final strength bonus.
+  const faith = [1.5,1.25,1,.1][policy.church] ?? 1;
+  const dv = faith * (policy.corporatism && policy.church < 2 ? 1.25 : 1) * (25 + is('clergymen') * 250 + is('peasants') * 100) * (religiousSchools ? 1 + investment / 10 : 1) - 15 * lit;
   return [ind, land, tu, rf, intel, pb, af, dv].map((x) => Math.max(0, x));
 }
 
@@ -90,6 +94,11 @@ export function computeLean(ctx,pin,n) {
   const local = ctx.scratch.localSupport ??= new Float64Array(size);
   const heads = new Float64Array(np);
   const agitation = gates.knows(world,tables,n,"S-PT12");
+  const laborMovement = gates.knows(world,tables,n,'S-PT5');
+  const policy = {
+    bureau: P.law[n*NLG+L.BUREAUCRACY], church: P.law[n*NLG+L.CHURCH_AND_STATE],
+    academia: gates.knows(world,tables,n,'S-ED4'), corporatism: gates.knows(world,tables,n,'S-PT10'),
+  };
   P.lean.fill(0,start,start+np*NG);
   for (let s=0;s<pin.nS;s++) if (world.states.nation[s] === n) {
     for (let p=0;p<np;p++) {
@@ -99,18 +108,23 @@ export function computeLean(ctx,pin,n) {
       const fix = P.fix, pick = (a,k,f) => Number.isFinite(a?.[k]) ? a[k] : f;
       const sol = pick(fix?.sol,i,solOf(world,i)), lit = pick(fix?.lit,i,pin.lit[i]);
       const rural = V3_FARM[id] === -1 ? 1-clamp(pick(fix?.city,s,pin.city[s]),0,1) : V3_FARM[id] ?? 0;
-      const weights = farm => v3Weight(type,sol,lit,farm,P.law[n*NLG+L.LAND_REFORM] === 3,P.law[n*NLG+L.EDUCATION] === 1,world.schools?.size?.[n]);
+      const weights = farm => v3Weight(type,sol,lit,farm,P.law[n*NLG+L.LAND_REFORM] === 3,P.law[n*NLG+L.EDUCATION] === 1,world.schools?.level?.[n] ?? 0,policy);
       const country = weights(true), town = weights(false);
       // pop_potential gates precede pop_weight in common/interest_groups.
       const land = P.law[n*NLG+L.LAND_REFORM];
       const upper = V3STRATA[type] === 'upper';
+      if (type === 'officers') town[2] = country[2] = 0;
       if (upper) town[2] = country[2] = town[3] = country[3] = town[5] = country[5] = 0;
       if (land !== 2 || V3STRATA[type] !== 'lower' || type === 'peasants') country[2] = 0;
       if (land < 2 || V3STRATA[type] !== 'middle') country[5] = 0;
-      if (lit <= .25 || !['academics','aristocrats','bureaucrats','capitalists','clerks','engineers'].includes(type))
+      if (lit <= .25 || !['academics','aristocrats','bureaucrats','capitalists','clergymen','clerks','engineers'].includes(type))
         town[4] = country[4] = 0;
       const [base,factor] = engagement[type];
-      const active = clamp((base+factor*lit)*(agitation && ['clerks','engineers','farmers','laborers','machinists','peasants'].includes(type) ? 1.5 : 1)*(1+orgModSum(P,n,p,world.week)),0,1);
+      // common/pop_types: starvation adds to the engagement multiplier before technology.
+      const hunger = starvation(world.households.fE?.[i] + (world.health?.food?.[n] ?? 0)).level;
+      const distress = upper ? [0,1,1] : type === 'peasants' ? [0,.25,.75] : type === 'laborers' ? [0,.25,1] : [0,.5,1.5];
+      const labour = !laborMovement && (type === 'laborers' || type === 'machinists') ? .75 : 1;
+      const active = clamp((base+factor*lit)*(1+distress[hunger])*labour*(agitation && ['clerks','engineers','farmers','laborers','machinists','peasants'].includes(type) ? 1.5 : 1)*(1+orgModSum(P,n,p,world.week)),0,1);
       let total = 0;
       for (let g=0;g<NG;g++) {
         const j = column[g], loyalty = P.cabinet?.[n] & (1<<g) ? P.loy?.[i] : P.rad?.[i];
@@ -141,27 +155,38 @@ export function computeClout(ctx,pin) {
   const {world,scratch} = ctx, P = world.politics, {nNations:nn,nStates:ns} = world.dims;
   const {ids,nP:np} = profInfo(ctx.tables), size = nn*NG;
   if (!P.party) allocatePolitics(P,nn);
+  // Keep the last count with clout. Households and laws can change before the next count.
+  P.cloutDetail = Array.from({length:size}, () => ({
+    professions: {}, effects: {}, wealth: 0, election: 0, modifier: 1, bonuses: {},
+  }));
   const wPG = scratch.politicsWPG = new Float64Array(size*np);
   const local = scratch.politicsWSPG = new Float64Array(ns*np*NG);
   const wealth = new Float64Array(size), ballots = new Float64Array(size), modifier = new Float64Array(size).fill(1);
-  for (const m of P.orgMult ?? []) if (m.until > world.week) modifier[m.nation*NG+m.group] += m.mult;
+  const boost = (k,name,value) => {
+    if (!value) return;
+    modifier[k] += value;
+    const b = P.cloutDetail[k].bonuses;
+    b[name] = (b[name] ?? 0) + value;
+  };
+  for (const m of P.orgMult ?? []) if (m.until > world.week) boost(m.nation*NG+m.group,'Temporary effects',m.mult);
   P.weightS.fill(0); P.supporters.fill(0);
   for (let n=0;n<nn;n++) {
     computeLean(ctx,pin,n);
     const fr = P.law[n*NLG+L.FRANCHISE], start = n*NG;
     const capital = ctx.tables.states.index.get(ctx.tables.nations.rows[n]?.capital);
     const land = P.law[n*NLG+L.LAND_REFORM];
-    if (land < 2) modifier[start+SQ] += .25;
+    if (land < 2) boost(start+SQ,land ? 'Tenant Farmers' : 'Serfdom',.25);
+    const monarchy = ctx.tables.nations.rows[n]?.governance === 'monarchy';
     // V3 Health System institution_modifier interest_group_ig_<devout | petty_bourgeoisie>_pol_str_mult 0.1 a level (progress/health.js)
     const hc = cloutAdd(world,n);
-    if (hc) modifier[start+hc.group] += hc.value;
+    if (hc) boost(start+hc.group,'Health System',hc.value);
     // V3 laws/00_church_and_state.txt interest_group_ig_devout_pol_str_mult: State Religion +0.3, Freedom of Conscience +0.15, State Atheism -0.5
-    modifier[start+DV] += GOV_LAW.DEVOUT[P.law[n*NLG+L.CHURCH_AND_STATE]] ?? 0;
+    boost(start+DV,'Church and State',GOV_LAW.DEVOUT[P.law[n*NLG+L.CHURCH_AND_STATE]]);
     // V3 laws/00_bureaucracy.txt country_<aristocrats | bureaucrats | officers>_pol_str_add: a flat add to each such pop's political strength
     const govAdd = GOV_LAW.POL_ADD[P.law[n*NLG+L.BUREAUCRACY]] ?? {};
     const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
     // V3 law_private_schools institution_modifier interest_group_ig_intelligentsia_pol_str_mult 0.1 a level (Reform Clubs)
-    if (P.law[n*NLG+L.EDUCATION] === 2) modifier[start+REF] += .1*schools;
+    if (P.law[n*NLG+L.EDUCATION] === 2) boost(start+REF,'Private Schools',.1*schools);
     let population = 0;
     for (let s=0;s<ns;s++) if (world.states.nation[s] === n) for (let p=0;p<np;p++) {
       const i = s*np+p, h = pin.heads[i];
@@ -169,14 +194,32 @@ export function computeClout(ctx,pin) {
       population += h;
       // Ledger has household wealth levels and no separate dependents or acceptance tiers.
       const level = Number.isFinite(P.fix?.sol?.[i]) ? P.fix.sol[i] : world.households.wl?.[i] ?? solOf(world,i);
-      const add = (govAdd[ids[p]] ?? 0) + (ids[p] === 'professionals' ? 5*schools+[-5,0,5,10][P.law[n*NLG+L.PRESS]]
-        : ids[p] === 'farmers' && land === 3 ? .25 : 0);
-      const profession = fr === 0 && ids[p] === 'gentry' ? .5 :
-        ids[p] === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? .25 : 0;
-      const power = Math.max(0,wealthStrength(level)+add)*(1+(s === capital ? .25 : 0)+profession);
+      // common/laws/01_education_system, 00_distribution_of_power and 00_governance_principles.
+      // Flat strength per supporter comes before capital and profession multipliers.
+      const id = ids[p], base = wealthStrength(level);
+      const office = govAdd[id] ?? 0;
+      const education = id === 'professionals' || (id === 'clergymen' && P.law[n*NLG+L.EDUCATION] === 1) ? 5*schools : 0;
+      const press = id === 'professionals' ? [-5,0,5,10][P.law[n*NLG+L.PRESS]] : 0;
+      const farm = id === 'farmers' && land === 3 ? .25 : 0;
+      const adjusted = Math.max(0,base+office+education+press+farm);
+      const effects = {
+        Bureaucracy: office, Education: education, 'Free Speech': press, Homesteading: farm,
+        'Zero floor': adjusted-(base+office+education+press+farm),
+        Capital: s === capital ? adjusted*.25 : 0,
+        Autocracy: fr === 0 && (id === 'gentry' || id === 'officers') ? adjusted*.5 : 0,
+        Monarchy: monarchy && id === 'gentry' ? adjusted*.25 : 0,
+        'Command Economy': id === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? adjusted*.25 : 0,
+      };
+      const power = adjusted+effects.Capital+effects.Autocracy+effects.Monarchy+effects['Command Economy'];
       const vote = fr === 2 || (fr === 1 && level >= 20) ? 50 : 0;
       for (let g=0;g<NG;g++) {
         const k = start+g, members = h*scratch.localSupport[i*NG+g];
+        if (!members) continue;
+        const detail = P.cloutDetail[k];
+        detail.professions[id] = (detail.professions[id] ?? 0)+members;
+        detail.wealth += base*members;
+        for (const [name,delta] of Object.entries(effects)) if (delta)
+          detail.effects[name] = (detail.effects[name] ?? 0)+delta*members;
         P.supporters[k] += members;
         wealth[k] += local[i*NG+g] = power*members;
         ballots[k] += vote*members;
@@ -189,6 +232,7 @@ export function computeClout(ctx,pin) {
     for (let g=0;g<NG;g++) {
       const k = start+g;
       modifier[k] = Math.max(0,modifier[k]);
+      Object.assign(P.cloutDetail[k], { election:P.elected[k], modifier:modifier[k] });
       total += (wealth[k]+P.elected[k])*modifier[k];
     }
     for (let g=0;g<NG;g++) {

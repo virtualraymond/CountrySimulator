@@ -124,7 +124,7 @@ const parOf = (world, n) => world.nations.par?.[n] || 1;
 /**
  * init(world, tables): credit.bonds = [], credit.defaults = []; nations.debt / revenueYear / outputYear / premium F64
  * (reports). Start debt (owner decision (b) of 16 Dec 2026: the warm-up's stage A borrows, so 1836 may open with debt):
- * a startNations row with debt > 0 becomes one 10-year bond held by the nation's owners' pool (stage A has no banks,
+ * a settled start keeps each bond. A legacy row with only debt becomes one 10-year owners' bond (stage A has no banks,
  * so the owners bought it): face = debt, rate = debtRate (the stage A bonds' face-weighted coupon), redeemed debtWeeks
  * after week 0 (their face-weighted weeks to redemption, 1..520). No money moves: the treasury and owners' cash of the
  * start already hold what the stage A sales paid.
@@ -160,7 +160,26 @@ export function init(world, tables) {
       nat.outputYear[n] = WEEKS_YEAR * nat.outAvg[n]; nat.revenueYear[n] = WEEKS_YEAR * nat.revAvg[n];
       nat.avgSet[n] = 1;
     }
-    if (n === undefined || !(r.debt > 0)) continue;
+    if (n === undefined) continue;
+    // A full settlement carries the actual creditors and maturities. Only stage A and
+    // older starts have a single face-weighted owners' claim.
+    if (r.bonds != null) {
+      let total = 0;
+      for (const { kind, face, rate, age, holderType, holder, purpose } of r.bonds) {
+        const m = tables.nations.index.get(holder), term = BOND.KINDS[kind];
+        if (m === undefined || !['owners', 'bank', 'foreign'].includes(holderType) ||
+            (holderType === 'foreign') !== (m !== n) || !Number.isInteger(term) ||
+            !(face > 0 && Number.isFinite(face)) || !(rate >= 0 && Number.isFinite(rate)) || !Number.isInteger(age))
+          throw Error('Invalid start bond for ' + r.id);
+        world.credit.bonds.push({ id: world.credit.nextId++, issuer: n, kind, face, rate, start: world.week - age,
+          term, holderType, holder: m, purpose });
+        total += face;
+      }
+      if (total !== (r.debt ?? 0)) throw Error('Start bonds do not match debt for ' + r.id);
+      nat.debt[n] = total;
+      continue;
+    }
+    if (!(r.debt > 0)) continue;
     const term = BOND.KINDS['10y'], left = Math.min(term, Math.max(1, Math.round(r.debtWeeks ?? term)));
     const rate = r.debtRate > 0 ? r.debtRate : bondRate(banks.BANK.CONTINENT_RATE, BOND.BASE);
     world.credit.bonds.push({ id: world.credit.nextId++, issuer: n, kind: '10y', face: r.debt, rate, start: world.week + left - term,

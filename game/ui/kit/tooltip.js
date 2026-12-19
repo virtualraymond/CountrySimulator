@@ -66,7 +66,15 @@ export function tipHtml(entry, series = null) {
   const vs = priceHeadline(entry);
   if (vs) out.push(vs);
   let budget = MAX_TIP_LINES - 1 - (vs ? 1 : 0) - (entry.bandBar ? 1 : 0) - (entry.hint ? 1 : 0);
-  const show = rows.slice(0, Math.min(MAX_LEDGER_LINES, budget));
+  // Lead with the largest constituencies and the source of their strength. The pinned ledger keeps all states.
+  const preview = entry.cloutPreview ? [
+    ...rows.filter(r => r.key.startsWith('members_')).slice(0, 3),
+    ...rows.filter(r => ['wealth','election'].includes(r.key)),
+    ...rows.filter(r => r.key.startsWith('bonus_')),
+    ...rows.filter(r => r.key.startsWith('effect_')),
+    ...rows.filter(r => ['strength','national'].includes(r.key)),
+  ] : rows;
+  const show = preview.slice(0, Math.min(MAX_LEDGER_LINES, budget));
   for (const r of show) {
     const lab = typeof r.link === 'string' && r.link ? `<span class="tip-l" data-explain="${esc(r.link)}">${esc(r.label)}</span>` : `<span>${esc(r.label)}</span>`;
     out.push(`<div class="tip-r${r.info ? ' info' : ''}">${icon(r.icon ?? 'info')}${lab}<b>${esc(r.text)}</b></div>`);

@@ -1694,10 +1694,13 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
   for (let s = 0; s < nS; s++) for (let k = 0; k < nK; k++) startMarkets.push({ id: `${sid(s)}:${svcIds[k]}`, price: sig(sv.price[s * nK + k]), lastPrice: sig(sv.lastPrice[s * nK + k]) });
   // stage A bonds (owner decision (b) of 16 Dec 2026) -> start debt per nation: face, face-weighted coupon and weeks to
   // redemption (bonds.init makes one owners-held 10-year bond of them)
+  const books = Array.from({ length: nN }, () => []);
   const dF = new Float64Array(nN), dR = new Float64Array(nN), dW = new Float64Array(nN);
   for (const b of world.credit?.bonds ?? []) {
     if (!(b.face > 0)) continue;
     const left = b.term > 0 ? Math.max(1, b.start + b.term - world.week) : 520;
+    if (realLoans) books[b.issuer].push({ kind: b.kind, face: b.face, rate: b.rate, age: world.week - b.start,
+      holderType: b.holderType, holder: nid(b.holder), purpose: b.purpose });
     dF[b.issuer] += b.face; dR[b.issuer] += b.face * b.rate; dW[b.issuer] += b.face * left;
   }
   // owner answer to WARMUP-REPORT Q-C (16 Dec 2026): a negative treasury is written as start bond debt at the nation's
@@ -1711,13 +1714,17 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
     const h = holeOf(world, n);
     if (!h) continue;
     dF[n] += h.amount; dR[n] += h.amount * h.rate; dW[n] += h.amount * h.weeks;
+    // Q-C's treasury credit is the deposit side of this one new bank bond.
+    if (realLoans) books[n].push({ kind: '10y', face: h.amount, rate: h.rate, age: 0,
+      holderType: 'bank', holder: nid(n), purpose: 'start' });
     holes[nid(n)] = h;
     tre[n] = 0;
   }
   const startNations = [];
   for (let n = 0; n < nN; n++) {
     startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(tre[n]), bankLoans: sig(loansN[n]),
-      ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
+      ...(realLoans && books[n].length ? { bonds: books[n] } : {}),
+      ...(dF[n] > 0 ? { debt: exact(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
       // V3WAY-17DEC s.3: the 13-week averages of the week's value added and revenue (outputYear / revenueYear = 52 x these)
       ...(world.nations.avgSet?.[n] ? { outputWeek: sig(world.nations.outAvg[n]), revenueWeek: sig(world.nations.revAvg[n]) } : {}),
       // the banks' profit ring (confidence's profit surprise) reloads at the run's own last year of monthly profit, not at

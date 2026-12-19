@@ -74,7 +74,15 @@ export const startNations = {
     // surplus step lowers it one level); createWorld and initLaws load it over the nations row
     tariff: { type: 'enum', values: ['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25'] },
     // bank / interbank: a settled start's bank books and the interbank loans the nation's banks owe (banks.bankBookRow)
-    bank: { type: 'any' }, interbank: { type: 'any' } },
+    bank: { type: 'any' }, interbank: { type: 'any' },
+    // Settled starts keep each outstanding creditor and coupon in the issuer's currency.
+    bonds: { type: 'list', nonEmpty: true, of: {
+      holder: { type: 'ref', table: 'nations', required: true },
+      holderType: { type: 'enum', values: ['bank', 'owners', 'foreign'], required: true },
+      kind: { type: 'enum', values: ['10y', '20y', 'perpetual'], required: true },
+      face: { ...num0, required: true }, rate: { ...num0, required: true },
+      age: { type: 'int', min: 0, required: true }, purpose: { type: 'string' },
+    } } },
 };
 export const startFlows = {
   table: 'startFlows', required: false,

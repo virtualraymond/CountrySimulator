@@ -91,6 +91,26 @@ const START_TECHS = Object.freeze({
   bullion_state: T4, granary_crown: T4,                                                        // tier 4
   teeming_empire: T5,                                                                          // tier 5
 });
+// The old map table supplies currency standards. Political and social laws use the 1836 opening.
+export function openingLaws(id, techs) {
+  const tenant = ['yorsevholm', 'wensolmark', 'cascoren'].includes(id);
+  const protectedTrade = ['ulith', 'tirholm'].includes(id);
+  return {
+    economic_system: 'economic_system.traditional_order',
+    tariff: protectedTrade ? 'tariff.protectionist_25' : 'tariff.moderate_10',
+    banking: id === 'rosrosmark' ? 'banking.no_banking' : 'banking.chartered_banks',
+    working_hours: 'working_hours.long_hours', combination: 'combination.unions_banned',
+    poor_relief: 'poor_relief.none', health_system: 'health_system.none',
+    land_reform: tenant ? 'land_reform.tenant_farmers' : 'land_reform.serfdom',
+    immigration: id === 'rosrosmark' ? 'immigration.closed' : 'immigration.passports_and_quotas',
+    education: techs.includes('S-ED1') ? 'education.parish_schools' : 'education.no_public_schools',
+    press: 'press.press_bureau', franchise: 'franchise.crown_council',
+    bureaucracy: 'bureaucracy.appointed_bureaucrats', church_and_state: 'church_and_state.state_religion',
+    public_spending: 'public_spending.frugal_treasury', factory_smoke: 'factory_smoke.unchecked',
+    patents: 'patents.none', housing: 'housing.no_housing_rules',
+  };
+}
+
 /** Governance principle (V3 law_monarchy / law_presidential_republic / law_parliamentary_republic), from each nation's
  * style: Free City and Commonwealth parliamentary, Union and Republic presidential, the rest monarchies. */
 export const GOVERNANCE = Object.freeze({ yorsevholm: 'parliamentary_republic', wensolmark: 'parliamentary_republic',
@@ -168,7 +188,8 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     }
   } else sink.note('map.md', 'nations: s.4 law table not found');
   for (const n of nations) {
-    const L = lawsOf.get(n.id);
+    n.techs = ['S-AD1', ...(START_TECHS[n.archetype] ?? [])];
+    const L = Object.assign(lawsOf.get(n.id), openingLaws(n.id, n.techs));
     const rate = n.rate;
     n.laws = L;
     n.economicSystem = L.economic_system; n.tariff = L.tariff; n.banking = L.banking; n.monetaryStandard = L.monetary_standard;
@@ -180,7 +201,6 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     n.treasury = rate > 0 ? n.treasury / rate : 0;    // own currency (s.4.1)
     n.compactRealm = n.archetype === 'frontier_union';
     n.playable = true;
-    n.techs = ['S-AD1', ...(START_TECHS[n.archetype] ?? [])];
     n.governance = GOVERNANCE[n.id] ?? 'monarchy';
   }
   const unclaimedStates = states.filter((s) => s.nation === null);

@@ -43,9 +43,9 @@ test('Land Reform replaces land_tenure and movement: 19 groups, four steps in or
   assert.ok(st(0, 'reform_clubs') < 0);
   const holder = {};
   for (const r of AUR.nations.rows) holder[r.id] = r.laws.land_reform;
-  const want = { rosrosmark: 'serfdom', joror: 'serfdom', cascoren: 'homesteading', unclaimed: 'homesteading',
-    ulith: 'tenant_farmers', roslunsund: 'tenant_farmers', wensolmark: 'tenant_farmers', ranova: 'tenant_farmers', tirholm: 'tenant_farmers',
-    yorsevholm: 'tenant_farmers' };
+  const want = { rosrosmark: 'serfdom', joror: 'serfdom', ulith: 'serfdom', roslunsund: 'serfdom',
+    ranova: 'serfdom', tirholm: 'serfdom', cascoren: 'tenant_farmers', wensolmark: 'tenant_farmers',
+    yorsevholm: 'tenant_farmers', unclaimed: 'homesteading' };
   for (const [id, step] of Object.entries(want)) assert.equal(holder[id], `land_reform.${step}`, id);
   const sim = createSim({ tables: AUR, seed: 'dl', startYear: 1836 });
   const w = sim.world, idx = { serfdom: 0, tenant_farmers: 1, homesteading: 3 };

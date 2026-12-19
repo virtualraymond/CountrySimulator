@@ -55,7 +55,7 @@ test('nations: laws, own-currency treasury, pars, the unclaimed pseudo-nation (s
   assert.equal(ros.economicSystem, ros.laws.economic_system);
   assert.equal(Object.keys(ros.laws).length, 19);
   const yor = row(tables.nations, 'yorsevholm');
-  assert.equal(yor.tariff, 'tariff.free_trade_0');
+  assert.equal(yor.tariff, 'tariff.moderate_10');
   assert.equal(yor.monetaryStandard, 'monetary_standard.gold_standard');
   assert.equal(yor.goldPar, 1.2);
   assert.equal(row(tables.nations, 'cascoren').compactRealm, true);

@@ -145,7 +145,13 @@ test('Wealth Voting excludes level 10, Universal Suffrage enfranchises the same 
   world.nations.tech = new Uint8Array(world.dims.nNations).fill(1);
   const total = () => P.clout.slice(A*NG,(A+1)*NG).reduce((x,y)=>x+y,0);
   near(total(),1);
-  near(P.lean.slice((A*nP+pid('hands'))*NG,(A*nP+pid('hands')+1)*NG).reduce((x,y)=>x+y,0),31);
+  const engaged = () => P.lean.slice((A*nP+pid('hands'))*NG,(A*nP+pid('hands')+1)*NG).reduce((x,y)=>x+y,0);
+  near(engaged(),31*.75); // common/pop_types/laborers, NO_LABOR_MOVEMENT
+  ctx.tables.techs.index.set('S-PT5',1);
+  ctx.tables.techs.rows.push({id:'S-PT5'});
+  world.nations.tech = new Uint8Array(2*world.dims.nNations).fill(1);
+  computeLean(ctx,pin,A);
+  near(engaged(),31);
   world.week = P.election[A]; computeClout(ctx,pin);
   assert.equal(P.votes.slice(A*NG,(A+1)*NG).reduce((x,y)=>x+y,0),0);
   enact(ctx,A,L.FRANCHISE,0,'set'); computeClout(ctx,pin);

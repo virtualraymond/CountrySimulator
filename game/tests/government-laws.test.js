@@ -23,7 +23,7 @@ const ACA = 'university.university_academia';
 const BU = ['hereditary_bureaucrats', 'military_bureaucrats', 'appointed_bureaucrats', 'elected_bureaucrats'];
 const CS = ['state_religion', 'freedom_of_conscience', 'total_separation', 'state_atheism'];
 
-test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and Freedom of Conscience', () => {
+test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and State Religion', () => {
   assert.equal(NLG, 19); assert.equal(NLG, LG_IDS.length);
   assert.equal(LG_IDS[17], 'bureaucracy'); assert.equal(LG_IDS[18], 'church_and_state');
   assert.equal(L.BUREAUCRACY, 17); assert.equal(L.CHURCH_AND_STATE, 18);
@@ -34,8 +34,9 @@ test('two groups after Health System: 19 groups, steps in V3 order, start Appoin
   assert.equal(DEFAULT_STEP[17], 2); assert.equal(DEFAULT_STEP[18], 1);
   const { world: w } = createSim({ tables, seed: 'gl1', startYear: 1836 });
   for (let n = 0; n < w.dims.nNations; n++) {
-    assert.equal(w.politics.law[n * NLG + 17], 2); assert.equal(w.politics.law[n * NLG + 18], 1);
-    assert.equal(w.nations.bureaucracy[n], 2); assert.equal(w.nations.churchState[n], 1);
+    const church = tables.nations.rows[n].playable ? 0 : DEFAULT_STEP[L.CHURCH_AND_STATE];
+    assert.equal(w.politics.law[n * NLG + 17], 2); assert.equal(w.politics.law[n * NLG + 18], church);
+    assert.equal(w.nations.bureaucracy[n], 2); assert.equal(w.nations.churchState[n], church);
   }
 });
 

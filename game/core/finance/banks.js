@@ -330,8 +330,8 @@ export function initFinance(world, tables, rng = null) {
 
   centralbank.init(world, tables);
   currency.init(world, tables, rng);
-  loadBankBooks(world, tables);   // a settled start: the run's bank books over the rebuild above
   bonds.init(world, tables);
+  loadBankBooks(world, tables);   // value the restored bond book at the settled exchange rates
   investment.init(world, tables);
   // The nation's profit ring (confidence's profit surprise) starts at today's margins, as the investors' rings do, so
   // the first months are measured against the start economy rather than against zero (a zero ring makes any profit a
@@ -412,6 +412,12 @@ export function loadBankBooks(world, tables) {
       B.foreign[m] += p * fx(world, cur, m);
       B.foreign[n] -= p * fx(world, cur, n);
     }
+  }
+  // Issuance already moved deposits and metal. Restore only the creditor's outstanding
+  // asset, in its own currency, before deriving capital and the lending history.
+  for (const b of world.credit.bonds) {
+    if (b.holderType === 'bank') B.bondsHeld[b.holder] += b.face;
+    if (b.holderType === 'foreign') B.foreignBonds[b.holder] += b.face * fx(world, b.issuer, b.holder);
   }
   for (let n = 0; n < nN; n++) {
     const assets = (B.gold[n] + B.silver[n] * sp) / parOf(world, n) + B.issued[n] + B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n];

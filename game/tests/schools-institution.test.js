@@ -123,6 +123,7 @@ test('the AI raises the Schools level in a surplus and lowers it in a deficit on
   const ctx = { world: w, tables, handlers, scratch: {}, reason() {}, alert() {}, issue: (c) => sent.push(c) };
   const d = dialsOf(w, tables, n);
   w.progress.svc.adminCap[n] = 1000;                                            // Bureaucracy room: produced covers used plus a level
+  w.nations.debt[n] = 0; // Debt repayment takes priority over a school increase.
   ai.override.spend = { [n]: 1000 };
   w.nations.treasury[n] = 1e9; ai.surplusWeeks[n] = 20; ai.lastStep[n] = -100; w.week = 100;
   treasury.run(ctx, n, d, { works: false });
@@ -132,6 +133,7 @@ test('the AI raises the Schools level in a surplus and lowers it in a deficit on
   // deficit: cash short for the lag weeks, no tax on, level 3 -> 2
   sent.length = 0; S.level[n] = 3; w.progress.svc.adminCap[n] = 0;               // Bureaucracy short: used above produced
   w.bureau.produced[n] = 100;
+  ai.otherOk[n] = 1; ai.otherE[n] = 0;  // measured zero revenue with taxes off, independent of opening receipts
   w.nations.treasury[n] = 0; ai.surplusWeeks[n] = 0; ai.shortWeeks[n] = 99; ai.lastStep[n] = -100; w.week = 200;
   treasury.run(ctx, n, d, { works: false });
   const down = sent.filter((c) => c.kind === 'set_schools');

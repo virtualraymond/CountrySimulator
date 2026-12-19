@@ -58,9 +58,27 @@ function voice(env, args, id) {
   if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sname(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
   const v = P.clout[n * NG + g];
   const lines = ledger(v, parts, { key: 'other', label: tot > 0 ? 'Set by a scenario' : 'No political weight yet: an even share', icon: 'info' });
+  const detail = P.cloutDetail?.[n*NG+g];
   const extra = [info('marginal', `Marginalized below 4%, influential again at 5%. Government and party members stay relevant.`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
+  if (detail) {
+    // Political strength uses thousands of people internally. Show whole strength points.
+    const points = (key,label,x) => info(key,label,'scales',x*1000,{unit:'score'});
+    const effects = Object.entries(detail.effects).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+    const raw = effects.reduce((v,[,x]) => v+x,detail.wealth+detail.election);
+    const members = Object.entries(detail.professions).sort((a,b)=>b[1]-a[1]);
+    extra.unshift(
+      points('wealth','Strength from wealth',detail.wealth),
+      points('election','Last election',detail.election),
+      ...effects.map(([name,x])=>points('effect_'+name,name,x)),
+      ...Object.entries(detail.bonuses).map(([name,x])=>info('bonus_'+name,name+' modifier','laws',x,{unit:'pct'})),
+      points('strength','Group strength',raw*detail.modifier),
+      points('national','National strength',tot),
+      ...members.map(([p,h])=>info('members_'+p,t.professions.rows[t.professions.index.get(p)]?.name ?? p,'ig',h,{unit:'heads'})),
+    );
+  }
   return { id, title: `Clout: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, hint: 'Supporters contribute wealth and the last election’s voting strength. Clout is the national share of total strength.',
+    extraInfo: extra.length, cloutPreview: !!detail,
+    hint: 'Group strength divided by national strength. Pin for the full count by profession and state.',
     links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
 
