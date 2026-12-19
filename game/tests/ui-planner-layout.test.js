@@ -99,8 +99,7 @@ test('Build is one click: a square + button, no confirm dialog', () => {
   assert.match(html, /\(Build All\) Queue 1 level in every state with room/);
   assert.match(html, /Select in which <b>State<\/b> to build <span class="pn-what">Grain farm/);
   const rev = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42 }), iv('b'), iv('c'), iv('d')] } }, view);
-  assert.match(rev, /<span>Revenue<\/span>/);   // weekly revenue a new level adds, beside Balance
-  assert.match(rev, /pn-rev[^>]*>\+£42</);
+  assert.doesNotMatch(rev, /<span>Revenue<\/span>|pn-rev/);   // no Revenue column: Victoria 3 shows Balance, with revenue in its tooltip
   const bal = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42, bal: 30 }), iv('b'), iv('c'), iv('d')] } }, view);
   assert.match(bal, /Balance of one new level: £30 a week = revenue £42 − wages and inputs £12/);   // Revenue − Balance = wages and inputs
   assert.match(plannerHtml(ctx, q, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+2</);

@@ -16,7 +16,7 @@ import { money, num, ok, DASH, ARROW, kHeads } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
-import { RATIO_COLS, ratioCells, BALANCE_TITLE } from '../kit/ratios.js';
+import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios.js';
 import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
@@ -147,7 +147,6 @@ const REG_COLS = [
   { key: 'type', label: 'Type', sort: true }, { key: 'state', label: 'State', sort: true }, { key: 'owner', label: 'Owner', sort: true },
   { key: 'levels', label: 'Levels', sort: true, num: true, title: 'Levels built (+ levels being built)' }, { key: 'methods', label: 'Methods', sort: true },
   { key: 'staff', label: 'Staff', sort: true, title: 'Share of the jobs it wants that are filled' }, { key: 'cash', label: 'Cash', sort: true, title: 'Cash held, against the reserve it wants (four weeks of costs)' },
-  { key: 'rev', label: 'Revenue/wk', sort: true, num: true, title: 'Sales a week' },
   { key: 'profit', label: 'Balance/wk', sort: true, num: true, title: BALANCE_TITLE }, { key: 'ret', label: RATIO_COLS[0].label, sort: true, num: true, title: RATIO_COLS[0].title },
   { key: 'pw', label: 'Prof. vs all', sort: true, num: true, title: RATIO_COLS[1].title }, { key: 'prod', label: RATIO_COLS[2].label, sort: true, num: true, title: RATIO_COLS[2].title },
   { key: 'status', label: 'Status', sort: true },
@@ -162,7 +161,7 @@ export function registryRows(sites, f = UI) {
     return {
       key: s.id, cls: f.sel?.has(s.id) ? 'rg-sel' : '',
       sv: { type: s.typeName.toLowerCase(), state: String(s.stateName).toLowerCase(), owner: s.owner.state * 2 + s.owner.foreign, levels: s.levels, methods: s.methods.map((m) => m.name).join(' ').toLowerCase(),
-        staff: s.staff, cash: s.cash, rev: s.revenue ?? null, profit: s.profitWeek, ret: s.ratios?.profitability ?? null, pw: s.ratios?.profitabilityAll ?? null, prod: s.productivity, status: STATUS_IDS.indexOf(s.statusId) },
+        staff: s.staff, cash: s.cash, profit: s.profitWeek, ret: s.ratios?.profitability ?? null, pw: s.ratios?.profitabilityAll ?? null, prod: s.productivity, status: STATUS_IDS.indexOf(s.statusId) },
       cells: {
         sel: `<input type="checkbox" data-sel="${esc(s.id)}"${f.sel?.has(s.id) ? ' checked' : ''} aria-label="select ${esc(s.typeName)} in ${esc(s.stateName)}">`,
         type: `<span class="rg-ty" data-bid="${esc(s.id)}">${icon(`b-${s.type}`, { size: 28, label: s.typeName })}<b>${esc(s.typeName)}</b><button type="button" class="rb rg-page" data-open="building" data-args="${esc(JSON.stringify({ building: s.id }))}" title="Open the building page" aria-label="Open the building page">${icon('book', { size: 14 })}</button></span>`,
@@ -171,8 +170,8 @@ export function registryRows(sites, f = UI) {
         levels: `${num(s.levels)}${s.building > 0 ? ` <small class="br-bld" title="levels under construction">+${num(s.building)} ${icon('crane', { size: 11, label: 'building' })}</small>` : ''}`,
         methods: s.pms?.length ? pmPlates(s.pms, { size: 22, count: false }) : `<span class="br-ms">${s.methods.map((m) => `<span class="br-m" title="${esc(m.name)}">${icon(m.icon, { size: 22, label: m.name })}</span>`).join('')}</span>`,
         staff: meter(s.staff, 'staff', 'staff filled'), cash: meter(s.cash, 'cash', 'cash held'),
-        profit: ok(s.profitWeek) ? `<span class="${s.profitWeek >= 0 ? 'rt-up' : 'rt-down'}">${profitText(s.profitWeek)}</span>` : DASH,
-        rev: c.revenue, ret: c.profitability, pw: c.profitabilityAll, prod: c.productivity,
+        profit: ok(s.profitWeek) ? `<span class="${s.profitWeek >= 0 ? 'rt-up' : 'rt-down'}" title="${esc(balanceTip(s.revenue))}">${profitText(s.profitWeek)}</span>` : DASH,
+        ret: c.profitability, pw: c.profitabilityAll, prod: c.productivity,
         status: `<span class="rg-st rg-${esc(s.statusId)}">${icon(s.statusId === 'running' ? 'gear-run' : s.statusId === 'losing' ? 'cracked-coin' : s.statusId === 'mothballed' ? 'gear-idle' : 'warning', { size: 13 })}${esc(s.status)}</span>`,
       },
     };
