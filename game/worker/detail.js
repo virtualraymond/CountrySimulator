@@ -55,7 +55,6 @@ import { neighbours as stateNeighbours, canTransfer } from '../core/politics/tra
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 import { ordersRows } from './orders.js';
-import { movementsView } from './explain/movements.js';
 
 /** plain(x) -> a JSON-safe deep copy (typed arrays -> arrays, Maps -> objects, non-finite -> null). */
 export function plain(x) {
@@ -1107,7 +1106,6 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'debtsWith': return debtsWith(env, args ?? {});
     case 'levies': return levies(env);
     case 'campaignOdds': return campaignOdds(env, args ?? {});
-    case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)
     case 'buildPlan': return plain(buildPlan(env, id, args ?? {}));
     case 'worksQueue': return plain(worksQueue(env.sim, env.me, env.hist));
     case 'state': return state(env, id);
