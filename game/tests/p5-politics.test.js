@@ -167,10 +167,10 @@ test('Wealth Voting excludes level 10, Universal Suffrage enfranchises the same 
   near(total(),1);
 });
 
-test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Censorship x0.6', () => {
+test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief under both press laws', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics, ctx = ctxOf(sim);
-  enact(ctx, A, L.POOR_RELIEF, 1, "set"); enact(ctx, A, L.PRESS, 2, 'set');   // Right of Assembly x1
-  enact(ctx, B, L.POOR_RELIEF, 1, "set"); enact(ctx, B, L.PRESS, 1, 'set');   // Censorship x0.6
+  enact(ctx, A, L.POOR_RELIEF, 1, "set"); enact(ctx, A, L.PRESS, 2, 'set');   // Right of Assembly
+  enact(ctx, B, L.POOR_RELIEF, 1, "set"); enact(ctx, B, L.PRESS, 1, 'set');   // Censorship
   const nS = world.dims.nStates, nP = tables.professions.rows.length;
   P.fix = { lsr: new Float64Array(nS * nP).fill(1) };
   P.mood.fill(0);
@@ -186,10 +186,8 @@ test('unrest step (radicals and loyalists): fired workers turn a tenth radical x
   P.fired[gb] = 0.1 * pin0.heads[gb];
   const pin = gather(ctx);
   updateUnrest(ctx, pin, 4, bread);
-  const F = world.lawFx;
-  near(P.rad[ga], 0.1 * 0.1 * reliefJobless(world, A) * F.unrestMult[A], 1e-12);
-  near(P.rad[gb], 0.1 * 0.1 * reliefJobless(world, B) * F.unrestMult[B], 1e-12);
-  near(F.unrestMult[B] / F.unrestMult[A], 0.6, 1e-12);
+  near(P.rad[ga], .01 * reliefJobless(world,A));
+  near(P.rad[gb], .01 * reliefJobless(world,B));
   assert.equal(P.fired[ga], 0);
   assert.ok(P.unrest[a0] > 0 && Math.abs(P.unrest[a0] - 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0))) < 1e-9);
 });

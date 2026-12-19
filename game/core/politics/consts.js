@@ -127,8 +127,7 @@ export const LAW = Object.freeze({ WINDOW_WEEKS: 52, RESERVE_RATIO: 1 / 3, PRESS
 export const FX = Object.freeze({
   privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0],
   loanRate: [1, 0.75, 1, 1],   // V3 01_economic_system.txt law_laissez_faire country_loan_interest_rate_mult = -0.25
-  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7],
-  pressUnrest: [0.5, 0.6, 1, 1.2], confSpeed: [0.75, 0.75, 1, 1.25],
+  confSpeed: [0.75, 0.75, 1, 1.25],
   smokeWorks: [1.03, 1, 0.96],
 });
 /** Wage floor (Victoria 3 building_minimum_wage_mult, "Building Wage Target"): laws/02_welfare.txt law_wage_subsidies 0.1,
@@ -163,7 +162,7 @@ export const EVENTS = Object.freeze({ COOL_STATE: 104, COOL_NATION: 156, STRIKE_
   SEED_REPAY: 156, SEED_OUT: 1.05, SEED_OUT_WEEKS: 52, MORATORIUM: 104 });
 
 export const REV = Object.freeze({ ANGRY: 0.5, UNREST: 50, BREW: 3, FIRE: 6, COOL: 156, CONF: 25, CONF_FLOOR: 20,
-  PRESTIGE: -20, EMIG: 2, EMIG_WEEKS: 104, MEMORY: -6, MEMORY_WEEKS: 520, UNREST_DROP: 20, CHARTER_STEPS: 3 });
+  PRESTIGE: -20, EMIG: 2, EMIG_WEEKS: 104, MEMORY: -6, MEMORY_WEEKS: 520, CHARTER_STEPS: 3 });
 /** Revolution charters (IG s.7): per group, [lawGroup, direction] in order (the last three groups' are ours, provisional). */
 export const CHARTER = Object.freeze([
   [[1, +1], [5, -1], [4, -1]],

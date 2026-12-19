@@ -32,7 +32,7 @@ const protection = [['Plantations', 'Worker exploitation ends immediately'],
 // Welfare (V3 02_welfare.txt): the three upper steps bring the Social Security institution (+2% food security a level).
 const relief = k => [['Social Security institution', 'Invest 1 to 5 levels (Democracy, Egalitarianism, Social insurance and Feminism raise the cap); each level costs Bureaucracy'],
   ['Welfare payments', 'Tops every wage earner and jobless worker up to ' + (k === 3 ? '30%' : '20%') + ' of local wages per Social Security level, paid by the treasury'],
-  ['Job loss', 'Fewer new radicals: half the relief share'], soon('Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level')];
+  ['Job loss', 'Fewer new radicals: half the relief share'], ['Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level']];
 // Education System (V3 01_education_system.txt): the Schools institution also gives Academics +5 political strength a level.
 const schools = share => [['Schools institution', share + '% education access per level (1 to 5)'], ['Funding', 'Each level costs Bureaucracy, not money'],
   ['Academics', '+5 political strength per level']];
@@ -51,7 +51,7 @@ const PRESS_V3 = { separatism: ['+50%', '+25%', '−10%', '−25%'], war: [['−
 const press = k => [
   ...(AUTHORITY_ADD.press[k] ? [['Authority', '+' + AUTHORITY_ADD.press[k]]] : []),
   ['Technology spread', ['−15%', '−10%', 'Normal rate', '+25%'][k]],
-  ...(k === 2 ? [['Unrest', 'Normal levels']] : [['Unrest growth', '×' + FX.pressUnrest[k]],
+  ...(k === 2 ? [] : [
     ['Confidence', 'Changes ' + pct(Math.abs(FX.confSpeed[k] - 1)) + (k === 3 ? ' faster' : ' slower')]]),
   ...(k < 2 ? [['Censors', 'Cost 0.02% of output each week']] : []),
   // movements.js: the bolster or suppress pull is the base value x (0.5 + this law's attraction factor)
@@ -99,10 +99,10 @@ const rows = {
   'banking.central_bank': [...bank, ['Bank rate', 'Set between 2% and 10%'], ['Emergency lending', 'Requires Last-resort lending'], ['Lending limit', 'Bank inspection lets you adjust the capital ratio from 6% to 14%']],
   'working_hours.long_hours': [['Plantations', 'Worker exploitation raises output and worker deaths']],
   'working_hours.factory_acts': protection,
-  'working_hours.wage_boards': [...protection, ['Wage floor', '1.2× the Basic basket, higher with wage subsidies or pensions. Excludes Servants and Cottagers'], ['Turmoil', '−' + pct(1 - FX.hoursUnrest[2])]],
-  'combination.unions_banned': [['Strikes', 'Become riots, adding 10 turmoil in the state'], ['Breaking a strike', '−1 Trade Union approval']],
-  'combination.unions_tolerated': [['Strike settlement', 'Raise wages 10% or wait 4–12 weeks'], ['Breaking a strike', '−3 Trade Union approval for 2 years and +15 turmoil']],
-  'combination.unions_recognised': [['Wage protection', 'Machinist and Engineer wages cannot fall where they make up at least 15% of workers'], ['Turmoil', '−30%'], ['Strike chance', '−50%'], ['Strike settlement', '+5% wages through bargaining']],
+  'working_hours.wage_boards': [...protection, ['Wage floor', '1.2× the Basic basket, higher with wage subsidies or pensions. Excludes Servants and Cottagers']],
+  'combination.unions_banned': [['Movement radicals', '+25%'], ['Strikes', 'Become riots, adding 10 turmoil in the state'], ['Breaking a strike', '−1 Trade Union approval']],
+  'combination.unions_tolerated': [['Movement radicals', '+10%'], ['Strike settlement', 'Raise wages 10% or wait 4–12 weeks'], ['Breaking a strike', '−3 Trade Union approval for 2 years and +15 turmoil']],
+  'combination.unions_recognised': [['Wage protection', 'Machinist and Engineer wages cannot fall where they make up at least 15% of workers'], ['Movement radicals', '−10%'], ['Strike chance', '−50%'], ['Strike settlement', '+5% wages through bargaining']],
   'poor_relief.none': [['Welfare payments', 'No state payments'], ['Job loss', 'Full rate of new radicals']],
   'poor_relief.parish_relief': [...relief(1), soon('Political strength from welfare', '−15% per Social Security level')],
   'poor_relief.wage_subsidies': [...relief(2), ['Wage floor', 'Basic basket +10% per Social Security level, more with Workers’ Protections']],

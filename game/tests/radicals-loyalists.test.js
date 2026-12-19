@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, COMMAND_HANDLERS } from '../core/tick.js';
 import { gather } from '../core/politics/inputs.js';
-import { updateUnrest, addUnrest, pushGroup, hungerRule, turmoilLevel } from '../core/politics/unrest.js';
+import { SRC_R, SRC_L, recordMood, updateUnrest, addUnrest, pushGroup, hungerRule, turmoilLevel } from '../core/politics/unrest.js';
 import { turmoilPart } from '../core/politics/groups.js';
 import { NG, UNREST } from '../core/politics/consts.js';
 
@@ -22,7 +22,7 @@ function setup(prof = 'hands') {
   P.fix = { lsr: new Float64Array(nS * nP).fill(1), heads: new Float64Array(nS * nP).fill(NaN) };
   P.fix.heads[g] = 100;
   const n = world.states.nation[s];
-  world.nations.poorRelief[n] = 0; world.lawFx.unrestMult[n] = 1;   // No Social Security: every job loss counts
+  world.nations.poorRelief[n] = 0;   // No Social Security: every job loss counts
   const ctx = ctxOf(sim), H = world.households;
   H.fE.fill(1);
   const month = () => updateUnrest(ctx, gather(ctx), 4, new Uint8Array(nS));
@@ -36,7 +36,7 @@ test('a fall of 1 V3 point at low living standard radicalises 3% (peasants 1%); 
     assert.equal(t.P.rad[t.g], 0);
     t.H.wl[t.g] = 9; t.month();                        // 1 V3 point (SCALE 1: the living standard is in V3 points)
     near(t.P.rad[t.g], share);
-    assert.ok(t.P.gainR[t.s * 7] > 0);                 // the month's gain is listed under 'sol_fall'
+    assert.ok(t.P.gainR[t.s * SRC_R.length] > 0);                 // the month's gain is listed under 'sol_fall'
     t.H.wl[t.g] = 10; t.month();                       // back up 1 point: the radicals go first
     near(t.P.rad[t.g], 0); near(t.P.loy[t.g], 0);
     t.H.wl[t.g] = 15; t.month();                       // 5 V3 points up (sol 15: no damping)
@@ -102,7 +102,7 @@ test('a push turns the other side neutral first; turmoil 30 sets tax x0.75, cons
   near(u.P.loyal[u.s] > 0 ? 1 : 0, 1);
 });
 
-test('approval line = 7.5 x (loyal share - radical share), weighted by the group in each state and profession', () => {
+test('approval line = 15 x (loyal share - radical share), weighted by the group in each state and profession', () => {
   const t = setup();
   t.P.rad[t.g] = 0.2; t.P.loy[t.g] = 0.5;
   const nS = t.world.dims.nStates, w = new Float64Array(nS * t.nP * NG);
@@ -110,4 +110,72 @@ test('approval line = 7.5 x (loyal share - radical share), weighted by the group
   const n = t.world.states.nation[t.s];
   near(turmoilPart(t.world, w, n, 2, t.nP), UNREST.APPROVAL * (0.5 - 0.2));
   assert.equal(turmoilPart(t.world, w, n, 3, t.nP), 0);
+});
+
+test('a spending dip alone cannot turn a fully fed peasant radical', () => {
+  const t = setup('cottagers'), g = t.g;
+  delete t.fix.lsr;
+  t.H.wl[g] = 12;
+  t.world.pop.on = true;
+  t.world.pop.E[g] = 10;
+  t.H.realSpend[g] = 8;
+  t.month();
+  near(t.P.rad[g], 0);
+});
+
+test('legitimacy reaches members only and calms radicals before creating loyalists', () => {
+  const t = setup(), n = t.world.states.nation[t.s];
+  t.P.legitimacy[n] = 90;
+  t.ctx.scratch.localSupport = new Float64Array(t.H.heads.length * NG);
+  t.ctx.scratch.localSupport[t.g * NG] = .5;
+  t.P.rad[t.g] = .003;
+  t.month();
+  near(t.P.rad[t.g], 0);
+  near(t.P.loy[t.g], .001);
+});
+
+import { transferMood, resizeMood, legitimacyGain, pressure, taxExpectation, movementFactor } from '../core/politics/loyalty.js';
+
+test('promotion compares movers with their old standard once and carries both allegiances', () => {
+  const t=setup(), {P,H,g,s,nP,fix}=t, a=s*nP+T5.professions.index.get('cottagers');
+  H.wl[a]=8; H.wl[g]=12; fix.heads[a]=100;
+  t.month();
+  P.rad[a]=.02; P.loy[g]=.10;
+  transferMood(P,a,g,50,100,100);
+  near(P.loy[g]*150,10); near(P.rad[g]*150,1);
+  fix.heads[a]=50; fix.heads[g]=150;
+  t.month();
+  near(P.rad[a],.02); near(P.rad[g],0);
+  near(P.loy[g]*150,15); // six improvements, one radical neutralised
+  assert.ok(P.gainL[s*SRC_L.length+SRC_L.indexOf('moves')]>0);
+  t.month(); near(P.loy[g]*150,15);
+  resizeMood(P,g,150,165,15); near(P.loy[g]*165,15);
+  resizeMood(P,g,165,110); near(P.loy[g]*110,10);
+});
+
+test('a round trip within one month cannot manufacture loyalty', () => {
+  const t=setup(), {P,H,g,s,nP,fix}=t, a=s*nP+T5.professions.index.get('cottagers');
+  H.wl[a]=8; H.wl[g]=12; fix.heads[a]=100; fix.heads[g]=0;
+  t.month(); P.loy[a]=.2;
+  transferMood(P,a,g,100,100,0);
+  transferMood(P,g,a,100,100,0);
+  t.month(); near(P.loy[a],.2); near(P.loy[g],0);
+});
+
+test('V3 legitimacy thresholds and tax modifiers apply to their own causes', () => {
+  [0,25,50,74,75,90,100].forEach((x,i)=>near(legitimacyGain(x),[-.03,-.015,0,0,.0005,.008,.013][i]));
+  const t=setup(), F=t.world.fiscal;
+  F.on.fill(0); F.on[1]=1;
+  [.4,.55,.7,.85,1].forEach((x,i)=>{ F.rate[1]=x; assert.equal(pressure(t.world,0),i); });
+  near(taxExpectation(4,'lower'),3); near(taxExpectation(4,'upper'),7);
+  near(movementFactor(90,4,0,true),1.33);
+  near(movementFactor(0,4,0,false),2.75);
+});
+
+test('weekly history retains a full year of endpoints across wraparound', () => {
+  const t=setup(), {P,H,g,s}=t;
+  H.heads.fill(0); H.heads[g]=100;
+  for(let i=0;i<=54;i++){ P.loy[g]=i/100; recordMood(t.world,i); }
+  near(P.moodHistory[2*(53*s+1)+1],54);
+  near(P.moodHistory[2*(53*s+2)+1],2);
 });

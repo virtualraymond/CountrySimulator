@@ -151,6 +151,8 @@ function orgModSum(P, n, p, week) {
 }
 
 
+import { pressure } from './loyalty.js';
+
 export function computeClout(ctx,pin) {
   const {world,scratch} = ctx, P = world.politics, {nNations:nn,nStates:ns} = world.dims;
   const {ids,nP:np} = profInfo(ctx.tables), size = nn*NG;
@@ -159,6 +161,7 @@ export function computeClout(ctx,pin) {
   P.cloutDetail = Array.from({length:size}, () => ({
     professions: {}, effects: {}, wealth: 0, election: 0, modifier: 1, bonuses: {},
   }));
+  P.taxPressure = Uint8Array.from({length:nn}, (_,n) => pressure(world,n));
   const wPG = scratch.politicsWPG = new Float64Array(size*np);
   const local = scratch.politicsWSPG = new Float64Array(ns*np*NG);
   const wealth = new Float64Array(size), ballots = new Float64Array(size), modifier = new Float64Array(size).fill(1);

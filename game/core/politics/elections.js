@@ -73,6 +73,8 @@ export function blocMask(P,n,g) {
   return mask;
 }
 
+import { TAX_LEGITIMACY } from './loyalty.js';
+
 export function legitimacy(P,n,mask) {
   const fr = franchise(P,n);
   let power = 0, votes = 0, count = 0, seen = 0;
@@ -83,7 +85,7 @@ export function legitimacy(P,n,mask) {
   }
   // No separate monarch or ideological distance in Ledger.
   const points = power*[120,75,25][fr] + votes*[0,65,110][fr] - 20*Math.max(0,count-(fr ? 2 : 1));
-  return Math.max(0,Math.min(100,Math.round(points)));
+  return Math.max(0,Math.min(100,Math.round(points + (TAX_LEGITIMACY[P.taxPressure?.[n]] ?? 0))));
 }
 
 export function reform(ctx,n,mask) {

@@ -1,9 +1,10 @@
+import { resizeMood } from '../politics/loyalty.js';
 // Famine counters (weekly), births, deaths, ageing and the net natural cap (monthly): specs/P4-population.md s.5.
 // Births, deaths and ageing move no money (cash per head of the group changes).
 
 import { POP, HOUSING, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN } from './state.js';
-import { starvation, stateStarvation, famineOfShares } from './starve.js';
+import { foodBonus, starvation, stateStarvation, famineOfShares } from './starve.js';
 import { fedWeek, pinOf } from './inputs.js';
 import { weekWatch } from './distress.js';
 import { solOf } from '../people.js';
@@ -121,7 +122,7 @@ export function month(ctx, I, C, mf) {
     const cs = pcs !== undefined ? pcs : C.cityShare[s];
     const slumK = world.nations.housing[nat[s]] === HOUSING.CODES ? POP.SLUM_D_CODES : POP.SLUM_D;
     const pr = principleFx(world, nat[s], 'mortality');          // Power Bloc principles: Food standardization (state_mortality_mult)
-    const food = world.health?.food?.[nat[s]] ?? 0;               // Health System state_food_security_add (progress/health.js)
+    const food = foodBonus(world,nat[s]);
     const born = new Float64Array(P);
     for (let p = 0; p < P; p++) {
       const g = s * P + p, o = g * 3;
@@ -159,6 +160,7 @@ export function month(ctx, I, C, mf) {
         deaths = births - lo;
       } else if (births - deaths > hi) births = deaths + hi;
       for (let a = 0; a < 3; a++) { n[o + a] = Math.max(0, n[o + a] - d[a]); }
+      resizeMood(world.politics,g,N,n[o]+n[o+1]+n[o+2]);
       const to = c.birthsTo === 'hands' && M.ha >= 0 ? M.ha : p;
       born[to] += births;
       fl[s * NCOL_FLOW + COL.BORN] += births;
@@ -169,6 +171,8 @@ export function month(ctx, I, C, mf) {
       // ageing after deaths (s.5.5): child -> work 0.049 a year, work -> old 0.013 a year; this month's newborn
       // join the children after ageing (they are 0 years old)
       const up1 = POP.UP_CHILD * n[o] * k, up2 = POP.UP_WORK * n[o + 1] * k;
+      const before = n[o]+n[o+1]+n[o+2];
+      resizeMood(world.politics,s*P+p,before,before+born[p],born[p]);
       n[o] += born[p] - up1; n[o + 1] += up1 - up2; n[o + 2] += up2;
     }
   }

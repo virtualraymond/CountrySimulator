@@ -11,7 +11,7 @@ import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
 import { registerEvent, openCard } from '../events/cards.js';
 import { G, NG, NLG, L, SQ, REV, CHARTER, clamp } from './consts.js';
-import { lawInfo, lawRow, enact, lawOpen, addMemory, addUnrest } from './laws.js';
+import { lawInfo, lawRow, enact, lawOpen, addMemory } from './laws.js';
 import { stance, setRuling, drawLeaders } from './groups.js';
 import { nationUnrest } from './unrest.js';
 import { ensureMov, movementsOf, movTable, stanceOf, MOV } from './movements.js';
@@ -96,7 +96,9 @@ function reduceRadicals(ctx, n, f) {
   const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nS = world.dims.nStates;
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
-    for (let p = 0; p < PI.nP; p++) { const g = s * PI.nP + p; P.rad[g] *= 1 - clamp(f(p), 0, 1); }
+    for (let p = 0; p < PI.nP; p++) { const g = s * PI.nP + p; const removed = P.rad[g]*clamp(f(p),0,1);
+      if (P.revAcc) P.revAcc[s] += removed*P.headsPrev[g];
+      P.rad[g] -= removed; }
   }
 }
 
@@ -142,7 +144,6 @@ export function crush(ctx, n, rebels, movementId = null) {
   HOOKS.mark(ctx, n, 'crushed');                                   // prestige / Stability mark (P6-paths)
   P.mods.push({ nation: n, state: -1, field: 'emigMult', cls: -1, mult: REV.EMIG, until: week + REV.EMIG_WEEKS, code: 'L11' });
   for (const g of rebels) addMemory(P, n, g, REV.MEMORY, REV.MEMORY_WEEKS, week, 'crushed');
-  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) addUnrest(P, s, -REV.UNREST_DROP);
   reasonRev(ctx, n, 'crushed', -REV.CONF, rebels.map((g) => ({ factor: 'rebel', value: G[g] })));
   endRevolution(ctx, n, rebels, 'rulers', movementId, null);
 }

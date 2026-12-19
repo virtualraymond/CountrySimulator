@@ -254,8 +254,8 @@ export function compensate(ctx, n, bookValue) {
 export function applyFx(world, P) {
   const nN = world.dims.nNations;
   const F = world.lawFx ??= {};
-  for (const k of ['privateInvest', 'stateBuild', 'privatize', 'unrestMult', 'smokeWorks',
-    'confSpeed', 'pressUnrest', 'loanRate']) if (!F[k] || F[k].length !== nN) F[k] = new Float64Array(nN);
+  for (const k of ['privateInvest', 'stateBuild', 'privatize', 'smokeWorks',
+    'confSpeed', 'loanRate']) if (!F[k] || F[k].length !== nN) F[k] = new Float64Array(nN);
   if (!F.emigMult || F.emigMult.length !== nN) F.emigMult = new Float64Array(nN).fill(1);
   for (let n = 0; n < nN; n++) {
     const s = (lg) => P.law[n * NLG + lg];
@@ -263,8 +263,6 @@ export function applyFx(world, P) {
     F.loanRate[n] = FX.loanRate[s(L.ECONOMIC_SYSTEM)];       // government loan interest multiplier (bonds.loanRateMult)
     F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];   // the state's guaranteed construction share (V3), private first
     F.privatize[n] = FX.privatize[s(L.ECONOMIC_SYSTEM)];     // Laissez-faire: the owners' pool buys state levels first (statebuild.privatize); no nationalisation action exists, so none to ban
-    F.pressUnrest[n] = FX.pressUnrest[s(L.PRESS)];
-    F.unrestMult[n] = FX.pressUnrest[s(L.PRESS)] * FX.combUnrest[s(L.COMBINATION)] * FX.hoursUnrest[s(L.WORKING_HOURS)];
     F.smokeWorks[n] = FX.smokeWorks[s(L.FACTORY_SMOKE)];
     F.confSpeed[n] = FX.confSpeed[s(L.PRESS)];
     let em = 1;

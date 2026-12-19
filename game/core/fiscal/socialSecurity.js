@@ -102,6 +102,11 @@ export function ssLevel(world, n) {
 export const reliefRate = (step, level) => (step > 0 ? (SOCSEC.WELFARE + (SOCSEC.STEP_WELFARE[step] ?? 0)) * level : 0);
 
 /** reliefK(world, n) -> nation n's relief share of the wage now: reliefRate at its institution level. */
+export function securityFood(world,n) {
+  const step = welfareStep(world,n);
+  return step ? ssLevel(world,n)*(step === 3 ? .03 : .02) : 0;
+}
+
 export const reliefK = (world, n) => reliefRate(welfareStep(world, n), ssLevel(world, n));
 
 /** reliefLines(world, n) -> hover lines that add up to reliefK: the institution's 0.2 x level, the law's 0.1 x level. */
@@ -129,7 +134,7 @@ export function ssView(world, tables, n) {
   const S = ssState(world, tables), step = welfareStep(world, n), [lo, hi] = levelRange(world, tables, n), costLevel = levelCost(world, tables, n, 'social_security');
   return { step, level: S.level[n], size: S.size[n], eff: ssLevel(world, n), min: lo, max: hi, capLines: capLines(world, tables, n).lines,
     relief: reliefK(world, n), reliefLines: reliefLines(world, n), wageTarget: wageTargetOf(world, n), wagePer: WAGE_TARGET.RELIEF[step] ?? 0,
-    jobless: reliefJobless(world, n), costLevel, costNow: costLevel * S.level[n], costNext: S.level[n] < hi ? costLevel * (S.level[n] + 1) : null,
+    food: securityFood(world,n), jobless: reliefJobless(world, n), costLevel, costNow: costLevel * S.level[n], costNext: S.level[n] < hi ? costLevel * (S.level[n] + 1) : null,
     people: nationPeople(world, tables, n), speed: SOCSEC.SIZE_WEEK };
 }
 

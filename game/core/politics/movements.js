@@ -25,6 +25,7 @@ import * as people from '../people.js';
 import { knows } from '../research/gates.js';
 import { G, NG, NLG, L, LG_IDS, CLOUT, clamp } from './consts.js';
 import { lawInfo } from './laws.js';
+import { movementFactor } from './loyalty.js';
 import { pushGroup, nationUnrest } from './unrest.js';
 import { profInfo } from './inputs.js';
 import { AUTHORITY_COST, authorityOf, actionsOf, trimAuthority } from './authority.js';
@@ -221,9 +222,9 @@ function nationEnv(ctx, pin, n, M) {
 /** groupEnv(env, s, p): the pop group's fields for the weight programs. */
 function groupEnv(env, s, p) {
   const { world, pin, P, PI, nP } = env, g = s * nP + p, id = PI.ids[p] ?? '';
-  const v3 = V3TYPE[id] ?? id, sol = people.solOf(world, g), lsr = pin.lsr[g];
+  const v3 = V3TYPE[id] ?? id, sol = people.solOf(world, g);
   return Object.assign(Object.create(env), { s, p, g, v3, strata: STRATA[v3] ?? 'middle', urb: pin.city[s], lit: pin.lit[g],
-    rad: P.rad?.[g] ?? 0, loy: P.loy?.[g] ?? 0, sol, expected: lsr > 0 ? sol / lsr : sol, jobless: pin.jobless[s] ?? 0,
+    rad: P.rad?.[g] ?? 0, loy: P.loy?.[g] ?? 0, sol, expected: pin.expected[g], jobless: pin.jobless[s] ?? 0,
     rural: RURAL.includes(id) });
 }
 
@@ -314,6 +315,13 @@ export function runMovements(ctx, pin) {
   const M = ensureMov(world), nN = world.dims.nNations, nP = pin.nP, weeks = MONTH_WEEKS[date.month] ?? 4, wk = world.week;
   for (let n = 0; n < nN; n++) {
     if (!(world.states.nation.some((x) => x === n))) continue;
+    const change = (s,g,x,loyal) => {
+      const factor = movementFactor(P.legitimacy?.[n] ?? 50,P.taxPressure?.[n],P.law[n*NLG+L.COMBINATION],loyal);
+      const [gain,lost] = pushGroup(P.rad,P.loy,g,x*factor,!loyal);
+      const a = P.movementAcc ??= new Float64Array(pin.nS*4);
+      a[s*4+(loyal ? 2 : 0)] += gain*pin.heads[g];
+      a[s*4+(loyal ? 1 : 3)] += lost*pin.heads[g];
+    };
     const first = M.lawSeen[n * NLG] === -1;
     const env = nationEnv(ctx, pin, n, M), press = P.law[n * NLG + L.PRESS];
     for (const m of M.list) if (m.nation === n && m.share.length !== pin.nS * nP) m.share = new Float64Array(pin.nS * nP);
@@ -325,7 +333,7 @@ export function runMovements(ctx, pin) {
         for (const m of M.list) {
           if (m.nation !== n || stanceOf(tables, m.type, lg, cur) - stanceOf(tables, m.type, lg, seen) <= 0) continue;
           for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
-            const g = s * nP + p; pushGroup(P.rad, P.loy, g, MOV.LOYALISTS_ON_APPROVED * m.share[g], false);   // MOVEMENT_LOYALISTS_ON_APPROVED_ENACTMENT
+            const g = s * nP + p; change(s,g,MOV.LOYALISTS_ON_APPROVED*m.share[g],true);   // MOVEMENT_LOYALISTS_ON_APPROVED_ENACTMENT
           }
         }
       }
@@ -425,7 +433,7 @@ export function runMovements(ctx, pin) {
       if (m.activism > MOV.RADICALS_FROM) {
         const f = MOV.RADICALS_MIN + (MOV.RADICALS_MAX - MOV.RADICALS_MIN) * (m.activism - MOV.RADICALS_FROM) / (1 - MOV.RADICALS_FROM);   // MOVEMENT_MONTHLY_RADICALS_SCALING_MIN..MAX
         for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
-          const g = s * nP + p; pushGroup(P.rad, P.loy, g, f * m.share[g], true);
+          const g = s * nP + p; change(s,g,f*m.share[g],false);
         }
         m.radicalised = f;
       } else m.radicalised = 0;

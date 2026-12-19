@@ -195,12 +195,18 @@ function unrest(env, args, id) {
   const parts = [line('sol_fall', 'Living standard fell', 'coin', gR('sol_fall')), line('below_expected', 'Living standard below what people expect', 'basket', gR('below_expected')),
     line('hunger', 'Hunger (too few fed)', 'grain', gR('hunger')), line('fired', 'People who lost their jobs', 'worker', gR('fired')),
     line('events', 'Events (petitions, bank failures, patronage, …)', 'scroll', gR('events')),
-    line('cooled', 'Radicals calmed (living standard rose, good news)', 'coin', gR('cooled')), line('diluted', 'Newcomers (growth dilutes)', 'worker', gR('diluted'))];
+    line('legitimacy','Low legitimacy','crown',gR('legitimacy')),
+    line('movements','Political movements','ig',gR('movements')),
+    line('moves','Living standard fell after moving','worker',gR('moves')),
+    line('revolution','Revolution','unrest',gR('revolution')),
+    line('cooled', 'Radicals calmed (living standard rose, good news)', 'coin', gR('cooled')), line('diluted', 'Migration and deaths', 'worker', gR('diluted'))];
   const lines = ledger(P.unrest[s], parts.filter((x) => x.value !== 0), { key: 'carried', label: 'Radicals carried from earlier months', icon: 'timer' });
   const lvl = turmoilLevel(P.unrest[s]);
   const extra = [info('loyal', 'Loyalists in the state', 'ig', P.loyal?.[s] ?? 0, { unit: 'qty' }),
     info('neutral', 'Neither radical nor loyal', 'ig', Math.max(0, 100 - P.unrest[s] - (P.loyal?.[s] ?? 0)), { unit: 'qty' }),
     info('loy_gain', 'Loyalists won this month: living standard rose', 'coin', gL('sol_rise'), { unit: 'qty' }),
+    ...[['legitimacy','Government legitimacy'],['movements','Political movements'],['moves','Better living after moving'],['diluted','Migration and deaths']]
+      .map(([k,label]) => info('loy_'+k,label+' (loyalists)','crown',gL(k),{unit:'qty'})),
     info('loy_event', 'Loyalists won this month: events', 'scroll', gL('events'), { unit: 'qty' }),
     info('loy_turned', 'Loyalists turned neutral this month (radical push)', 'unrest', gL('turned'), { unit: 'qty' }),
     info('fx_tax', 'Tax take (waste ' + Math.round(100 * (1 - (P.turmoilTax?.[s] ?? 1))) + '%)', 'tax', P.turmoilTax?.[s] ?? 1, { unit: 'pct' }),

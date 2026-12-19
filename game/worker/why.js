@@ -139,7 +139,9 @@ function walkUnrest(env, n, out, sFixed = -1) {
   out.links.push({ week: w.week, icon: 'unrest', label: `turmoil in ${sId}`, value: P.unrest[best], unit: 'qty', ref: `explain:unrest:${sId}` });
   const gv = (k) => P.gainR?.[best * SRC_R.length + SRC_R.indexOf(k)] ?? 0;
   const terms = [['Living standard fell', 'coin', gv('sol_fall')], ['Living standard below what people expect', 'basket', gv('below_expected')],
-    ['Hunger', 'grain', gv('hunger')], ['People who lost their jobs', 'worker', gv('fired')], ['Events', 'scroll', gv('events')]]
+    ['Hunger', 'grain', gv('hunger')], ['People who lost their jobs', 'worker', gv('fired')], ['Events', 'scroll', gv('events')],
+    ['Low legitimacy','crown',gv('legitimacy')], ['Political movements','ig',gv('movements')],
+    ['Living standard fell after moving','worker',gv('moves')]]
     .filter((x) => x[2] > 0).sort((a, b) => b[2] - a[2]);
   const sum = terms.reduce((a, x) => a + x[2], 0);
   if (terms.length) {

@@ -630,7 +630,7 @@ function reserved(arrays, sim) {
     if (nL === LINE_IDS.length) { const a = f64(nN); for (let n = 0; n < nN; n++) a[n] = F.spendWeek[n * nL + k]; arrays.worksWeek = a; }
   }
   const pol = w.politics;
-  for (const key of ['cabinet','rank','party','votes','election','campaigning','momentum','legitimacy','freeReform','approval','supporters'])
+  for (const key of ['cabinet','rank','party','votes','election','campaigning','momentum','taxPressure','legitimacy','freeReform','approval','supporters'])
     put(arrays, key, copy(pol?.[key]));
   put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
@@ -639,6 +639,12 @@ function reserved(arrays, sim) {
   // Radicals and Loyalists screen: radG / loyG radical and loyalist share of each group (state x profession); gainR / gainL
   // last month's gains by source per state, turmoil points (core/politics/unrest.js SRC_R / SRC_L)
   put(arrays, 'radG', copy(pol?.rad)); put(arrays, 'loyG', copy(pol?.loy)); put(arrays, 'gainR', copy(pol?.gainR)); put(arrays, 'gainL', copy(pol?.gainL));
+  if (pol?.historyStart != null) {
+    put(arrays, 'moodHistory', copy(pol.moodHistory));
+    put(arrays, 'moodStart', new Uint32Array([pol.historyStart]));
+    put(arrays, 'monthHeads', copy(pol.monthHeads));
+    if (pol.months) put(arrays, 'expectedSol', copy(pol.expected));
+  }
   if (pol?.lockUntil) {
     const locks = lawLocks(w, sim.tables), a = f64(locks.length);
     for (let i = 0; i < a.length; i++) a[i] = Math.max(0, locks[i] - w.week);

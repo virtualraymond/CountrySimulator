@@ -225,6 +225,7 @@ export function socialSecurityRowHtml(m) {
   const rl = (S.reliefLines ?? []).map((l) => `${name[l.factor] ?? l.factor}: ${fmtPct(l.per, 0)} x level ${l.level.toFixed(2)} = ${fmtPct(l.value, 0)}`);
   const hover = off ? '' : ['Welfare tops every covered worker, employed or jobless, up to this share of the local wage', ...rl, `= ${fmtPct(S.relief, 0)}`,
     ...(S.wagePer > 0 ? [`Wage floor: ${fmtPct(S.wagePer, 0)} x level ${S.eff.toFixed(2)} = +${fmtPct(S.wageTarget, 0)} on the Basic basket`] : []),
+    `Food security +${fmtPct(S.food ?? 0, 1)}`,
     `New radicals from job losses: 1 - ${fmtPct(S.relief, 0)} / 2 = ${fmtPct(S.jobless, 0)}`].join('\n');
   const detail = off ? '' : rl.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
     + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}</div>`

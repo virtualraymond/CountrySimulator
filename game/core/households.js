@@ -19,6 +19,7 @@ import {
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION,
   aboveTopWeights, levelOfCost,
 } from './labour/params.js';
+import { taxExpectation, pressure } from './politics/loyalty.js';
 import { workers, scratchOf, wageWeek } from './labour/market.js';
 import { landOf, cottageOf, subsistOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
@@ -369,6 +370,7 @@ export function setBudgets(ctx, opts = {}) {
     if (Lb.pAvg) Lb.pAvg[s] += (pStaple - Lb.pAvg[s]) / DEP.PRICE_WEEKS;
     sc.dues[s] = dues;
     made *= 1 - dues;                                               // the families' part (start pass estimate below)
+    const taxTier = pressure(world, world.states.nation[s]);
     const si = LP.co >= 0 ? subsistOf(world, tables, s) : 0;       // subsistence income per plot worker (paid in settlePlot)
     const cot = LP.co >= 0 ? cottageOf(world, tables, s) : null;
     let basicC = 0, basicW = 0;                                     // Wage boards floor (L5): Basic basket per worker
@@ -453,11 +455,12 @@ export function setBudgets(ctx, opts = {}) {
       // subsistence share = its workers on the plot (Cottagers: those not on their own levels)
       const sub = p === LP.co ? (Wco > 0 ? Math.max(0, Wco - lab.coOwn[s]) / Wco : 0)
         : (LP.WP[p] && Wg > 0 && H.onPlot ? Math.min(1, H.onPlot[g] / Wg) : 0);
-      const lit = literacy(world, s, p), wlE = expectedWl(LP, p, lit, sub);
+      const lit = literacy(world, s, p), adjustment = taxExpectation(taxTier, LP.strata[p]);
+      const wlE = expectedWl(LP, p, lit, sub) + adjustment;
       H.rho[g] = wlE > 0 ? H.wl[g] / (P10.WAGE_TARGET * wlE) : 1;
       // owner answer to labour N1 (b), 16 Dec 2026: a building's ρ (labour.payRho) divides by an employed worker's own
       // expected level (sub 0), so the group's plot workers do not lower it (was: the group's level, wlE above)
-      if (H.wlE) H.wlE[g] = expectedWl(LP, p, lit, 0);
+      if (H.wlE) H.wlE[g] = expectedWl(LP, p, lit, 0) + adjustment;
       // orders
       if (!opts.start) {
         N.list.forEach((nd, i) => {

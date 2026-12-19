@@ -4,6 +4,7 @@
 // (head-weighted), and books flows.pop in / out when the state changes. Emigrants and arrivals use takeOut / addIn
 // (their money is paid by abroad.js).
 
+import { transferMood, resizeMood } from '../politics/loyalty.js';
 import { HOLDER, pay } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
 import { COL, NCOL_FLOW } from './params.js';
@@ -35,6 +36,7 @@ export function moveGroup(ctx, from, to, take, opts = {}) {
   const M = t[0] + t[1] + t[2];
   if (!(M > 0)) return 0;
   const Nf = groupN(world, from), Nd = groupN(world, to);
+  transferMood(world.politics, from, to, M, Nf, Nd);
   // money: movers x cash per head of the source group
   const cash = world.households.cash[from];
   const amount = cash > 0 && Nf > 0 ? cash * M / Nf : 0;
@@ -72,6 +74,8 @@ export function takeOut(world, g, take) {
     n[o + a] -= t[a];
     if (n[o + a] < 1e-12) n[o + a] = 0;
   }
+  const left = groupN(world,g);
+  resizeMood(world.politics,g,left+t[0]+t[1]+t[2],left);
   syncHeads(world, g);
   return t;
 }
@@ -82,6 +86,8 @@ export function addIn(world, g, add, lit = null) {
   const Ad = n[o + 1] + n[o + 2], Am = add[1] + add[2];
   if (lit !== null && Ad + Am > 0) Pp.lit[g] = (Pp.lit[g] * Ad + lit * Am) / (Ad + Am);
   for (let a = 0; a < 3; a++) n[o + a] += Math.max(0, add[a]);
+  const total = groupN(world,g), added = add.reduce((v,x) => v+Math.max(0,x),0);
+  resizeMood(world.politics,g,total-added,total,added);
   syncHeads(world, g);
   return add[0] + add[1] + add[2];
 }

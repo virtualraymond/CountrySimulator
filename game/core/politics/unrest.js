@@ -2,30 +2,19 @@
 // (state x profession) keeps two shares of its people, rad[g] and loy[g]; the rest are neutral. A loyalist must become
 // neutral before radical, and the other way round: a push x toward radical first turns min(loy, x) of loyalists neutral,
 // the rest turns neutral people radical (never more than there are); a push toward loyal is the mirror.
-// Monthly, per group (V3's own numbers; standard of living is already in V3 points: UNREST.SCALE 1):
-//   1. Living standard: d = (sol - sol last month) x SCALE; |d| x impact (0.03; 0.01 for Peasants, the subsistence
-//      profession) / (1 + 9 x clamp((solV3 - 15) / 15, 0, 1)); a fall pushes toward radical, a rise toward loyal.
-//   2. Below expected (expected = sol / lsr): gap > 0 and rad < 0.075 gap -> radical push 0.003 gap, up to that cap.
-//   3. Hunger (fed share < 0.4): rate and cap interpolated (0.4: 0.002 / 0.15, 0.2: 0.008 / 0.5, 0: 0.02 / 0.75), pushed
-//      toward radical while rad is under the cap.
-//   4. Job loss: 10% of the people laid off or mothballed out of work (politics.fired, noted in labour/market.js) turn
-//      radical once: 0.1 x fired / heads x the Welfare factor (fiscal/socialSecurity.js reliefJobless).
-//   Radical gains of 1-4 are multiplied by lawFx.unrestMult (Press, Combination, Working hours); loyal gains are not.
-//   5. One-off events (addUnrest: petitions, patrons, lockouts, revolution drop): x / 100 of every group pushed at once.
-//   6. Growth dilutes: newcomers are neutral, rad and loy shrink by heads / headsPrev.
-// politics.unrest[s] (0..100) = 100 x heads-weighted radical share, politics.loyal[s] the loyalist share. Turmoil
-// 25 / 50 / 75 sets state_turmoil / _high / _extreme: tax take x 0.75 / 0.5 / 0.25 (stateTaxMult), construction speed
-// x 0.67 / 0.5 / 0.25 (buildMult), migration pull into the state x 0.85 / 0.75 / 0.5 (pullMult). No output loss.
-// composeOut builds the output and offer multipliers by building class (mood factors, smoke, mods, strikes).
-
+// Monthly causes use V3 points and the current profession. A move carries the
+// old standard until the next comparison. Flows are state percentage points
+// at month end, history records people (in thousands) each week.
+import { foodBonus } from '../pop/starve.js';
+import { legitimacyGain } from './loyalty.js';
 import { NG, NLG, L, REF, UNREST, CLS, NCLS, clamp } from './consts.js';
 import { profInfo } from './inputs.js';
 import * as people from '../people.js';
 import { reliefJobless } from '../fiscal/socialSecurity.js';
 
 /** Reasons of the month's gains, in the order of politics.gainR / gainL. */
-export const SRC_R = Object.freeze(['sol_fall', 'below_expected', 'hunger', 'fired', 'events', 'cooled', 'diluted']);
-export const SRC_L = Object.freeze(['sol_rise', 'events', 'turned', 'diluted']);
+export const SRC_R = Object.freeze(['sol_fall', 'below_expected', 'hunger', 'fired', 'events', 'cooled', 'diluted', 'legitimacy', 'movements', 'moves', 'revolution']);
+export const SRC_L = Object.freeze(['sol_rise', 'events', 'turned', 'diluted', 'legitimacy', 'movements', 'moves']);
 
 /** breadFlags(world, tables, pin) -> U8 nS: grain price now > 1.4 x mean of grainRing[s] (60 months); fix.bread overrides. */
 export function breadFlags(world, tables, pin) {
@@ -48,8 +37,37 @@ export function ensureTurmoil(P, nS, nP) {
   mk('rad', g); mk('loy', g); mk('solPrev', g); mk('headsPrev', g); mk('fired', g);
   mk('loyal', nS); mk('gainR', nS * SRC_R.length); mk('gainL', nS * SRC_L.length); mk('evAcc', nS * 4);
   mk('unrest', nS);
+  mk('eventsByHead', nS*4); mk('movementAcc', nS*4); mk('revAcc', nS); mk('monthHeads', nS);
+  mk('expected', g);
+  mk('previousMood', nS*2);
+  mk('moodHistory', nS*53*2);
+
   for (const k of ['turmoilTax', 'buildMult', 'pullMult']) {
     if (!(P[k] instanceof Float64Array) || P[k].length !== nS) P[k] = new Float64Array(nS).fill(1);
+  }
+}
+
+// A full year of weekly changes needs both endpoints.
+export function recordMood(world, week) {
+  const P = world.politics, H = world.households;
+  if (!P?.rad || !H?.heads) return;
+  const ns = world.dims.nStates, np = H.heads.length/ns;
+  if (!P.moodHistory) ensureTurmoil(P,ns,np);
+  const first = P.historyStart == null;
+  if (first) P.historyStart = week;
+  for (let s=0;s<ns;s++) {
+    const j = 2*(53*s + week%53);
+    let r=0,l=0;
+    for (let g=s*np;g<(s+1)*np;g++) {
+      const h = H.heads[g];
+      if (first && !P.headsPrev[g]) {
+        P.headsPrev[g]=h;
+        P.solPrev[g]=people.solOf(world,g);
+      }
+      r+=h*P.rad[g]; l+=h*P.loy[g];
+    }
+    P.moodHistory[j]=r; P.moodHistory[j+1]=l;
+    if (first) { P.previousMood[2*s]=r; P.previousMood[2*s+1]=l; }
   }
 }
 
@@ -115,7 +133,10 @@ export function addUnrest(P, s, d, fractions = null) {
   for (let p = 0; p < nP; p++) {
     const g = s * nP + p, w = h > 0 ? P.headsPrev[g] / h : 1 / nP;
     const [gain, lost] = pushGroup(P.rad, P.loy, g, x * (fractions?.[p] ?? 1), toRad);
-    if (toRad) { P.evAcc[s * 4] += 100 * w * gain; P.evAcc[s * 4 + 3] += 100 * w * lost; }
+    if (P.historyStart != null && P.eventsByHead) {
+      P.eventsByHead[s*4+(toRad ? 0 : 2)] += P.headsPrev[g]*gain;
+      P.eventsByHead[s*4+(toRad ? 3 : 1)] += P.headsPrev[g]*lost;
+    } else if (toRad) { P.evAcc[s * 4] += 100 * w * gain; P.evAcc[s * 4 + 3] += 100 * w * lost; }
     else { P.evAcc[s * 4 + 2] += 100 * w * gain; P.evAcc[s * 4 + 1] += 100 * w * lost; }
   }
   stateShares(P, s, nP, null);
@@ -129,11 +150,13 @@ export function updateUnrest(ctx, pin, w, bread) {
   const { world, tables } = ctx, P = world.politics, nS = world.dims.nStates, nP = pin.nP;
   const PI = profInfo(tables), peasant = PI.cottagers;
   ensureTurmoil(P, nS, nP);
-  const R = P.rad, Lo = P.loy, SC = UNREST.SCALE;
+  const R = P.rad, Lo = P.loy, prior = P.solPrev.slice();
+  P.expected.set(pin.expected);
+  const members = ctx.scratch?.localSupport;
   for (let s = 0; s < nS; s++) {
     const n = world.states.nation[s];
     if (n < 0) continue;
-    const relief = reliefJobless(world, n), mult = world.lawFx?.unrestMult?.[n] ?? 1;
+    const relief = reliefJobless(world,n), rate = legitimacyGain(P.legitimacy?.[n] ?? 50);
     let Hs = 0;
     for (let p = 0; p < nP; p++) Hs += pin.heads[s * nP + p];
     const gr = P.gainR.subarray(s * SRC_R.length, (s + 1) * SRC_R.length), gl = P.gainL.subarray(s * SRC_L.length, (s + 1) * SRC_L.length);
@@ -141,36 +164,68 @@ export function updateUnrest(ctx, pin, w, bread) {
     // events since the last month: evAcc = [radicals gained, radicals cooled, loyalists gained, loyalists turned]
     gr[4] = P.evAcc[s * 4]; gr[5] = -P.evAcc[s * 4 + 1]; gl[1] = P.evAcc[s * 4 + 2]; gl[2] = -P.evAcc[s * 4 + 3];
     P.evAcc.fill(0, s * 4, s * 4 + 4);
+    const scale = Hs > 0 ? 100/Hs : 0;
+    P.monthHeads[s] = Hs;
+    gr[4] += P.eventsByHead[4*s]*scale; gr[5] -= P.eventsByHead[4*s+1]*scale;
+    gl[1] += P.eventsByHead[4*s+2]*scale; gl[2] -= P.eventsByHead[4*s+3]*scale;
+    P.eventsByHead.fill(0,4*s,4*s+4);
+    gr[8] = P.movementAcc[s*4]*scale;
+    gr[5] -= P.movementAcc[s*4+1]*scale;
+    gl[5] = P.movementAcc[s*4+2]*scale;
+    gl[2] -= P.movementAcc[s*4+3]*scale;
+    gr[10] = -P.revAcc[s]*scale;
+    P.revAcc[s]=0;
+    P.movementAcc.fill(0,s*4,s*4+4);
     const u0 = P.unrest[s];
     for (let p = 0; p < nP; p++) {
       const g = s * nP + p, h = pin.heads[g], wt = Hs > 0 ? 100 * h / Hs : 0;
-      const toR = (src, x) => { const [a, b] = pushGroup(R, Lo, g, x * mult, true); gr[src] += wt * a; gl[2] -= wt * b; };
+      const toR = (src, x) => { const [a, b] = pushGroup(R, Lo, g, x, true); gr[src] += wt * a; gl[2] -= wt * b; };
       // 6. growth dilutes (newcomers are neutral)
       const hp = P.headsPrev[g], seen = hp > 0;
       if (hp > 0 && h > hp) { const k = h / hp; gr[6] -= wt * R[g] * (1 - 1 / k); gl[3] -= wt * Lo[g] * (1 - 1 / k); R[g] /= k; Lo[g] /= k; }
       P.headsPrev[g] = h;
       const sol = people.solOf(world, g);
+      const toL = (src,x) => {
+        const [gain,lost] = pushGroup(R,Lo,g,x,false);
+        gl[src] += wt*gain; gr[5] -= wt*lost;
+      };
       if (h > 0 && seen) {
-        // 1. living standard
-        const d = (sol - P.solPrev[g]) * SC, amount = Math.abs(d) * solImpact(sol * SC, p === peasant);
-        if (d < 0) toR(0, amount);
-        else if (d > 0) { const [a, b] = pushGroup(R, Lo, g, amount, false); gl[0] += wt * a; gr[5] -= wt * b; }
+        const impact = solImpact(sol,p === peasant);
+        const compare = (origin,share) => {
+          const d = (sol-prior[origin])*impact*share;
+          if (d < 0) toR(origin === g ? 0 : 9,-d);
+          if (d > 0) toL(origin === g ? 0 : 6,d);
+        };
+        const row = P.origins?.[g];
+        if (row) for (const id in row) compare(+id,row[id]/h);
+        else compare(g,Math.min(hp/h,1));
       }
       P.solPrev[g] = sol;
-      if (!(h > 0)) { P.fired[g] = 0; R[g] = 0; Lo[g] = 0; continue; }   // an empty group holds no one: people who later fill it arrive neutral (rule 6)
-      // 2. below expected
-      const lsr = pin.lsr[g];
-      if (lsr > 0) {
-        const gap = Math.max(0, sol / lsr - sol) * SC, cap = UNREST.BELOW_CAP * gap;
-        if (gap > 0 && R[g] < cap) toR(1, Math.min(UNREST.BELOW_RATE * gap, cap - R[g]));
+      if (!(h > 0)) { P.fired[g] = R[g] = Lo[g] = 0; continue; }
+      if (members && rate) {
+        let share=0;
+        for (let i=0;i<NG;i++) share+=members[g*NG+i];
+        if (rate > 0) toL(4,rate*share);
+        else toR(7,-rate*share);
       }
+      const gap = Math.max(0,pin.expected[g]-sol), cap = UNREST.BELOW_CAP*gap;
+      if (R[g] < cap) toR(1,Math.min(UNREST.BELOW_RATE*gap,cap-R[g]));
       // 3. hunger
-      const fE = world.households?.fE ? world.households.fE[g] : 1, hr = hungerRule(fE);
+      const fE = world.households?.fE ? world.households.fE[g] : 1, hr = hungerRule(fE + foodBonus(world,n));
       if (hr && R[g] < hr.cap) toR(2, Math.min(hr.rate, hr.cap - R[g]));
       // 4. job loss
       if (P.fired[g] > 0) { toR(3, UNREST.FIRED * P.fired[g] / h * relief); P.fired[g] = 0; }
     }
     stateShares(P, s, nP, pin.heads);
+    // Net people carried in or out by migration and deaths. Dilution changes
+    // percentages, never the number of people who already hold a view.
+    if (P.historyStart != null) {
+      gr[6] = 0; gl[3] = 0;
+      const r = P.unrest[s]*Hs/100, l = P.loyal[s]*Hs/100;
+      gr[6] = (r-P.previousMood[2*s])*scale-gr.reduce((a,b)=>a+b,0);
+      gl[3] = (l-P.previousMood[2*s+1])*scale-gl.reduce((a,b)=>a+b,0);
+      P.previousMood[2*s]=r; P.previousMood[2*s+1]=l;
+    }
     const u = P.unrest[s];
     if (!Number.isNaN(pin.unrestFix[s])) {
       const v = clamp(pin.unrestFix[s], 0, 100) / 100;
@@ -179,11 +234,12 @@ export function updateUnrest(ctx, pin, w, bread) {
     }
     for (const c of UNREST.CROSS) {
       if ((u0 < c) === (P.unrest[s] < c)) continue;
-      const terms = SRC_R.slice(0, 5).map((f, i) => [f, gr[i]]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([factor, value]) => ({ factor, value }));
+      const terms = SRC_R.map((f, i) => [f, gr[i]]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([factor, value]) => ({ factor, value }));
       ctx.reason({ kind: 'unrest', actor: { type: 'state', id: tables.states.rows[s].id }, act: P.unrest[s] > u0 ? 'rise' : 'fall',
         amount: P.unrest[s], because: terms });
     }
   }
+  P.origins = {};
 }
 
 /**

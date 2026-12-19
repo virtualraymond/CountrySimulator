@@ -77,3 +77,22 @@ test('the top bar shows the radical and the loyal share of your people', () => {
   const A = snap().arrays, m = topbarModel((f) => A[f], { me: 0, stateNation: statik.stateNation, ids: statik.ids });
   assert.ok(Math.abs(m.people.rad - 33 / 150) < 1e-9); assert.ok(Math.abs(m.people.loy - 7 / 150) < 1e-9);
 });
+
+test('government, movements and taxes have working destinations and history uses national endpoints', () => {
+  const data=snap(), a=data.arrays;
+  a.taxPressure=[3,1]; a.legitimacy=[90,20];
+  a.moodStart=[0]; a.moodHistory=new Float64Array(3*106);
+  a.moodHistory[10]=33; a.moodHistory[11]=7; a.moodHistory[222]=999;
+  a.expectedSol=[6,15,6,15,50,50]; a.pWl=[8,21,8,21,50,50];
+  const m=radicalsModel(tables,data,statik,0);
+  assert.deepEqual(m.history.at(-1),{w:5,r:33,l:7});
+  const html=radicalsHtml(m);
+  assert.match(html,/0.80% of members/);
+  assert.match(html,/data-open="interests"/);
+  assert.match(html,/data-open="laws".*quot;movements/);
+  assert.match(html,/data-open="money"/);
+  assert.match(radicalsHtml(m,vpState('history')),/Change over 5 weeks/);
+  assert.match(radicalsHtml(m,Object.assign(vpState('profs'),{open:new Set(['profs:hands'])})),/Expected last month/);
+  a.legitimacy[0]=25;
+  assert.match(radicalsHtml(radicalsModel(tables,data,statik,0)),/1.50% of members toward radicalism/);
+});

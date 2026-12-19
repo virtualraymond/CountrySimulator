@@ -1,3 +1,4 @@
+import { recordMood } from './politics/unrest.js';
 // The weekly tick: a fixed, ordered list of stages (build_plan section 1).
 // Stage functions take ctx and change ctx.world in place. Empty until their phase fills them.
 // A package fills a stage by putting its code in core/stages/<id>.js and importing it here.
@@ -84,6 +85,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
  */
 export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, ledger = null, observe = null } = {}) {
   const { world, tables, rng } = sim;
+  if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date = dateOf(world.week, world.startYear);
   const reasons = [];
   const ctx = {
@@ -114,5 +116,6 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
   const breaks = ledger ? ledger.end(world, tables) : [];
   if (breaks.length) throw new LedgerError(breaks);
   world.week += 1;
+  recordMood(world,world.week);
   return { week: world.week - 1, date, reasons, breaks, scratch: ctx.scratch };   // scratch: read-only, for UI summaries (worker/host.js)
 }

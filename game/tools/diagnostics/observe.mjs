@@ -1,3 +1,5 @@
+import { SRC_R, SRC_L } from '../../core/politics/unrest.js';
+import { solOf } from '../../core/people.js';
 import { HOLDER, moneyTotal } from '../../core/money.js';
 import { watchBuilds, stopWatchingBuilds } from '../../core/finance/buildAudit.js';
 import { levelsOfBuilding } from '../../core/finance/shares.js';
@@ -100,10 +102,20 @@ export function observer(profile,filter,emit,meta={}) {
     }
     if(population) {
       frame.groups=[];
+      // Monthly causes in thousands, measured at the close of the political month.
+      const P=w.politics;
+      if (P && out.date.monthEnd) frame.loyalty=states.map((state,s)=>{
+        const n=w.states.nation[s];
+        const gains=(keys,a)=>Object.fromEntries(keys.map((k,i)=>[k,a[s*keys.length+i]*P.monthHeads[s]/100]));
+        return {...state,legitimacy:P.legitimacy[n],tier:P.taxPressure[n],turmoil:P.unrest[s],
+          radicals:gains(SRC_R,P.gainR),loyalists:gains(SRC_L,P.gainL)};
+      });
       for(let s=0;s<states.length;s++)if(match(states[s],select))for(let p=0;p<LP.nP;p++){
         const g=s*LP.nP+p;
         frame.groups.push({...states[s],profession:t.professions?.rows[p]?.id??p,heads:h.heads[g],
           employed:h.employed[g],plot:h.onPlot?.[g]??0,workers:workers(w,LP,s,p),labourForce:!!LP.WP[p],jobless:LP.WP[p]?joblessOf(w,LP,s,p):0,
+          sol:solOf(w,g),expectedSol:P?.months ? P.expected[g] : null,
+          radicals:(P?.rad[g]??0)*h.heads[g],loyalists:(P?.loy[g]??0)*h.heads[g],
           cash:h.cash[g],income:h.incE?.[g],level:h.level?.[g],wealth:h.wl?.[g],literacy:w.pop?.lit?.[g]});
       }
       // Actual expenditure in state-major, need-minor order, allocated during settlement.

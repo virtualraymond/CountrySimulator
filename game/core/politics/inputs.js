@@ -3,6 +3,9 @@
 // absent), P3 numbers from world.banks / central / nations. politics.fix entries (scenario / test) replace computed
 // values where they are not NaN.
 
+import { labourParams, expectedWl } from '../labour/params.js';
+import { workers } from '../labour/market.js';
+import { taxExpectation, pressure } from './loyalty.js';
 import * as people from '../people.js';
 import { TAX_IDS } from '../research/gates.js';
 import { N_LINE } from '../fiscal/consts.js';
@@ -35,10 +38,10 @@ export function gather(ctx) {
   const { world, tables } = ctx;
   const nS = world.dims.nStates, nN = world.dims.nNations, nG = world.dims.nGoods;
   const P = profInfo(tables), nP = P.nP, fix = world.politics?.fix ?? null;
-  const SP = nS * nP;
+  const SP = nS * nP, LP = labourParams(tables);
   const pin = {
     nS, nN, nP, heads: new Float64Array(SP), inc: new Float64Array(SP), lit: new Float64Array(SP),
-    lsr: new Float64Array(SP), rw: new Float64Array(SP), savings: new Float64Array(SP),
+    expected: new Float64Array(SP), lsr: new Float64Array(SP), rw: new Float64Array(SP), savings: new Float64Array(SP),
     wFarm: new Float64Array(nS), city: new Float64Array(nS), jobless: new Float64Array(nS), famine: new Uint8Array(nS),
     yeoman: new Float64Array(nS), arable: new Uint8Array(nS), deathRate: new Float64Array(nS), bread: new Int8Array(nS).fill(-1),
     unrestFix: new Float64Array(nS).fill(NaN),
@@ -46,14 +49,20 @@ export function gather(ctx) {
     worksOn: new Uint8Array(nN), weekOutput: new Float64Array(nN),
   };
   for (let s = 0; s < nS; s++) {
+    const tier = pressure(world, world.states.nation[s]);
     for (let p = 0; p < nP; p++) {
       const i = s * nP + p;
       const h = fixAt(fix, 'heads', i), y = fixAt(fix, 'income', i);
       pin.heads[i] = Number.isNaN(h) ? people.heads(world, s, p) : h;
       pin.inc[i] = Number.isNaN(y) ? people.incomeWeek(world, s, p) : y;
       pin.lit[i] = people.literacy(world, s, p);
-      const rf = fixAt(fix, 'lsr', i), r = Number.isNaN(rf) ? people.lsRatio(world, s, p) : rf;
-      pin.lsr[i] = r; pin.rw[i] = r;
+      const rf = fixAt(fix, 'lsr', i), sol = people.solOf(world,i);
+      const count = workers(world,LP,s,p);
+      const plots = p === LP.co ? count - (world.labour?.coOwnS?.[s] ?? 0) : world.households.onPlot?.[i] ?? 0;
+      const target = expectedWl(LP,p,pin.lit[i],count > 0 ? plots/count : 0) + taxExpectation(tier,LP.strata[p]);
+      pin.expected[i] = rf > 0 ? sol/rf : target;
+      pin.lsr[i] = Number.isNaN(rf) ? sol/target : rf;
+      pin.rw[i] = Number.isNaN(rf) ? people.lsRatio(world,s,p) : rf;
       pin.savings[i] = pin.inc[i] * 4;
     }
     pin.wFarm[s] = P.hands >= 0 ? pin.inc[s * nP + P.hands] : people.incomeWeek(world, s, 0);
