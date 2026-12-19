@@ -1,5 +1,5 @@
 // The player's auto-build (set_auto_build, 18 Dec 2026): while on, the AI works desk queues the player's government
-// construction on the AI's cadence (every 4 weeks) by the AI's rules, without investment nudges; off, it issues nothing.
+// sector and freight orders every four weeks. Weekly fills use the points left after existing work.
 // The flag array is made on first use, so a game that never turns it on keeps its world unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,9 +7,79 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { CONSTRUCTION } from '../core/finance/construction.js';
+import { fillGovernment } from '../core/ai/works.js';
+import { siteLimit, sitePlan, INVEST } from '../core/finance/investment.js';
+import { worksQueue } from '../worker/works-queue.js';
 import * as stateBuild from '../core/fiscal/statebuild.js';
 
 const G = (p) => new URL(`../${p}`, import.meta.url);
+
+test('weekly auto-build fills the staffed sector after private and manual work, including under input shortages', async () => {
+  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
+  const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+  const w = sim.world, ctx = { world: w, tables, reason() {} };
+  runWeek(sim);
+  const n = tables.nations.rows.findIndex(r => r.playable !== false);
+  w.setup = { ...w.setup, player: n };
+  const nation = tables.nations.rows[n].id;
+  COMMANDS.set_auto_build(ctx, { nation, args: { on: true } });
+  const before = w.sites.length;
+  w.nations.treasury[n] = 0;
+  fillGovernment(ctx, n);
+  assert.equal(w.sites.length, before, 'treasury buffer');
+  w.nations.treasury[n] = 1e8;
+  w.fiscal.worksPaused[n] = 1;
+  fillGovernment(ctx, n);
+  assert.equal(w.sites.length, before, 'pause');
+  w.fiscal.worksPaused[n] = 0;
+  runWeek(sim);
+  assert.ok(w.sites.slice(before).filter(x => x.owner === n && stateBuild.isStateSite(x)).length > 1);
+  assert.equal(stateBuild.governmentGap(ctx, n), 0);
+  const full = w.sites.length;
+  fillGovernment(ctx, n);
+  assert.equal(w.sites.length, full, 'no further orders at capacity');
+  runWeek(sim);
+  const { used, made } = worksQueue(sim, n).eff;
+  assert.ok(made > 0 && used >= made - 1e-6, 'points actually bought: ' + used + ' / ' + made);
+});
+
+test('law protects private demand and releases the rest, counting only unfinished government work', async () => {
+  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
+  const { world } = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+  const ctx = { world, tables }, n = tables.nations.rows.findIndex(r => r.playable !== false);
+  const state = world.states.nation.indexOf(n), points = siteLimit(ctx, n).staffed;
+  assert.ok(points > 0);
+  const privateSite = { state, crewWeeks: points, weeks: 1, workDone: 0, cash: 1e9, credit: 0 };
+  world.sites = [privateSite];
+  stateBuild.startOrder({ ...ctx, reason() {} }, n, { state, type: CONSTRUCTION, size: 1 }, 1);
+  const manual = world.sites.at(-1);
+  manual.workDone = manual.crewWeeks - 0.25;
+  for (const share of [0.25, 0.5, 0.75, 0.9]) {
+    world.lawFx.stateBuild[n] = share;
+    assert.ok(Math.abs(stateBuild.governmentGap(ctx, n) - (points * share - 0.25)) < 1e-7);
+  }
+  privateSite.workDone = points - 1;
+  assert.ok(Math.abs(stateBuild.governmentGap(ctx, n) - (points - 1.25)) < 1e-7);
+});
+
+test('508 staffed points: every playable nation fills its law share plus unused private points within one level', async () => {
+  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
+  const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+  runWeek(sim);
+  const w = sim.world, ctx = { world: w, tables, reason() {} };
+  for (const [n, row] of tables.nations.rows.entries()) {
+    if (row.playable === false) continue;
+    w.setup = { ...w.setup, player: n };
+    COMMANDS.set_auto_build(ctx, { nation: row.id, args: { on: true } });
+    w.nations.treasury[n] = 1e8;
+    const scale = 508 / siteLimit(ctx, n).staffed;
+    for (const b of w.buildings) if (b.type === CONSTRUCTION && w.states.nation[b.state] === n) b.capacity *= scale;
+    const gap = stateBuild.governmentGap(ctx, n), start = w.sites.length;
+    fillGovernment(ctx, n);
+    const added = w.sites.slice(start).reduce((sum, x) => sum + sitePlan(w, tables, x), 0);
+    assert.ok(gap > 0 && added >= gap - 1e-7 && added < gap + INVEST.SITE_RATE + 1e-7, row.id + ' ' + added + ' / ' + gap);
+  }
+});
 
 test('set_auto_build: off before any on leaves the world alone; on makes the flags; off clears one nation', () => {
   const ctx = { world: { fiscal: {}, ai: {}, dims: { nNations: 3 } }, tables: { nations: { index: new Map([['a', 0], ['b', 1], ['c', 2]]) } }, alert() {} };

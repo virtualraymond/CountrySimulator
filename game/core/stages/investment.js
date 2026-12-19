@@ -5,6 +5,7 @@
 
 import * as investment from '../finance/investment.js';
 import { runProgress } from './progress.js';
+import { fillGovernment } from '../ai/works.js';
 import { notePoolIn } from '../ai/gaps.js';
 
 export function runInvestmentStage(ctx) {
@@ -13,6 +14,8 @@ export function runInvestmentStage(ctx) {
     notePoolIn(ctx.world);                             //    owners' pool income for investment (AI construction sector)
     investment.progress(ctx);                          // 2. sites: top-ups, draws, crews, materials, finish / abandon
     if (ctx.date.monthEnd) investment.plan(ctx);       // 3. owners' pools rank and start projects
+    const player = ctx.world.setup?.player;
+    if (ctx.world.ai?.autoBuild?.[player]) fillGovernment(ctx, player);
     investment.updatePipeline(ctx);                    // 4. being built per state x good
     if (ctx.date.monthEnd && ctx.date.month === 11) investment.compactSites(ctx);
   }

@@ -26,6 +26,7 @@
 import { HOLDER, pay } from '../money.js';
 import * as people from '../people.js';
 import * as investment from '../finance/investment.js';
+import { cpPrice } from '../finance/construction.js';
 import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
 import { normShares, syncOwner, heldShares, findShare, newShare, levelsOfBuilding } from '../finance/shares.js';
 import { buildingOpen } from '../research/gates.js';
@@ -77,6 +78,9 @@ export function lawAllows() { return true; }
 export function shareAllows(ctx, n, type) {
   const { world, tables } = ctx, cap = world.lawFx?.stateBuild?.[n];
   if (cap === undefined || !world.politics || cap >= 1 || isInfra(tables, type)) return true;
+  // With auto-build the point allocator enforces the split. Start manual orders
+  // first so an automatic replacement cannot take the place of a finishing site.
+  if (world.ai?.autoBuild?.[n] && world.setup?.player === n) return true;
   let all = 0, state = 0, priv = world.invest?.unfunded?.[n] > 0;
   for (const site of world.sites ?? []) {
     if (site.done || site.abandoned || site.owner !== n) continue;
@@ -88,7 +92,24 @@ export function shareAllows(ctx, n, type) {
   return !priv || state < cap * all - 1e-9;
 }
 
-/** isStateSite(site) -> a live TREASURY site of the state works queue. */
+// The same two passes as queueSiteService: guarantee the state its law share,
+// then let it take points private sites cannot use. Count remaining work at actual pace.
+export function governmentGap(ctx, n) {
+  const { world, tables } = ctx;
+  // cpUse orders inputs against staffed output. Planning against last week's
+  // input-limited output would cut orders first and apply the shortage again at production.
+  const { staffed } = investment.siteLimit(ctx, n);
+  const share = world.politics ? world.lawFx?.stateBuild?.[n] ?? 0 : 0;
+  let gov = 0, priv = 0;
+  for (const x of world.sites) {
+    if (x.done || x.abandoned || world.states.nation[x.state] !== n) continue;
+    const ask = investment.sitePlan(world, tables, x);
+    if (isStateSite(x)) gov += ask;
+    else priv += investment.affordablePoints(x, ask, cpPrice(world, tables, x.state));
+  }
+  return Math.max(0, Math.max(staffed * share, staffed - priv) - gov);
+}
+
 /**
  * Forced privatisation under Laissez-Faire (Raymond, 19 Dec 2026; V3 common/laws/01_economic_system.txt law_laissez_faire
  * country_force_privatization_bool = yes). Price per level, V3 common/defines/00_defines.txt PRIVATIZATION_PER_LEVEL_COST =
@@ -375,23 +396,30 @@ export function startQueued(ctx, n) {
     const size = q.leg >= 0 ? q.size * rail.legSize(world, tables, q.leg) : q.size;   // P10 rail lines: levels x leg size
     if (!(size > 0)) { F.queue.splice(at, 1); continue; }
     F.queue.splice(at, 1);
-    // Every level is its own construction, as in Victoria 3 (Raymond, 18 Dec 2026; buildings-construction.md): an order of
-    // several levels starts that many one-level sites, next to each other in the pool's order, so each has its own progress
-    // and opens when it is built. Railway track too: one site per unit of leg size, each laying its share of the track
-    // levels when built (rail.finishSite lays size / leg size), so the sum is the order.
-    const levels = Math.max(1, Math.round(size)), each = q.leg >= 0 ? size / levels : 1;
-    let i = -1, cost = 0;
-    for (let k = 0; k < levels; k++) {
-      const c = investment.projectCost(ctx, q.type, q.state, each);
-      const j = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
-        size: each, cost: c, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
-      if (i < 0) i = j;
-      cost += c;
-    }
-    F.stateStarted[n] += 1;
-    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
-      where: { state: q.state }, amount: q.size, site: i, because: [{ factor: 'cost', value: cost }] });
+    startOrder(ctx, n, q, size);
   }
+}
+
+// Start a checked order. Auto-build chooses each level at start time, after the waiting queue.
+export function startOrder(ctx, n, q, size) {
+  const F = ctx.world.fiscal;
+  // Every level is its own construction, as in Victoria 3 (Raymond, 18 Dec 2026; buildings-construction.md): an order of
+  // several levels starts that many one-level sites, next to each other in the pool's order, so each has its own progress
+  // and opens when it is built. Railway track too: one site per unit of leg size, each laying its share of the track
+  // levels when built (rail.finishSite lays size / leg size), so the sum is the order.
+  const levels = Math.max(1, Math.round(size)), each = q.leg >= 0 ? size / levels : 1;
+  let i = -1, cost = 0;
+  for (let k = 0; k < levels; k++) {
+    const c = investment.projectCost(ctx, q.type, q.state, each);
+    const j = investment.startSite(ctx, { state: q.state, type: q.type, owner: n, ownerType: HOLDER.TREASURY, purpose: 'state',
+      size: each, cost: c, equity: 0, loan: 0, bank: -1, priority: !!q.priority, leg: q.leg, end: q.end });
+    if (i < 0) i = j;
+    cost += c;
+  }
+  F.stateStarted[n] += 1;
+  ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'state_build', target: { type: 'building', id: q.type },
+    where: { state: q.state }, amount: q.size, site: i, because: [{ factor: 'cost', value: cost }] });
+  return i;
 }
 
 /** heldByPrivate(ctx, n, q) -> true while private construction holds queue item q: the state's share of construction is full

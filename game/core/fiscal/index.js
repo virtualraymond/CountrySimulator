@@ -369,8 +369,7 @@ export const COMMANDS = {
   },
   /**
    * set_auto_build { on }: the player's auto-build (18 Dec 2026). While on, the AI works desk queues this nation's
-   * government construction every 4 weeks by the same rules as an AI nation (construction sector growth, the best
-   * profitable project, freight capacity), through state_build, without investment nudges (ai/index.js runAiStage).
+   * sector and freight orders every four weeks. Profitable levels fill remaining points each week.
    * world.ai.autoBuild is made on first use (old saves: none).
    */
   set_auto_build(ctx, cmd) {

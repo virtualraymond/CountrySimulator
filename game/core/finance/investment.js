@@ -1289,7 +1289,7 @@ export function staffCap(c, size, promised = 0) {
 }
 
 /**
- * siteLimit(ctx, n) -> { cp, cap, limit, open }: Victoria 3's cap on queued production constructions (00_ai.txt
+ * siteLimit(ctx, n) -> { cp, cap, staffed, limit, open }: Victoria 3's cap on queued production constructions (00_ai.txt
  * CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED, "scaled by construction production"; Raymond,
  * 18 Dec 2026). cp = the points a week n's sector makes now: open levels x its method's points per level x staffing x its
  * input factor, as V3 counts the construction a short sector really produces (the cap on its open capacity, cap, let a
@@ -1307,16 +1307,18 @@ export function siteLimit(ctx, n) {
     if ((site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS || world.states.nation[site.state] !== n) continue;
     open += 1;
   }
-  if (k < 0) return { cp: 0, cap: 0, limit: Infinity, open };
-  let cp = 0, cap = 0;
+  if (k < 0) return { cp: 0, cap: 0, staffed: 0, limit: Infinity, open };
+  let cp = 0, cap = 0, staffed = 0;
   for (const bd of world.buildings) {
     if (bd.type !== CONSTRUCTION || bd.closed || world.states.nation[bd.state] !== n) continue;
     const o = recipeOf(tables, bd).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     if (!o) continue;
     cap += o.perCap * openCap(bd);
-    cp += o.perCap * openCap(bd) * (bd.run ?? 1) * (bd.inFactor ?? 1);
+    const running = o.perCap * openCap(bd) * (bd.run ?? 1);
+    staffed += running;
+    cp += running * (bd.inFactor ?? 1);
   }
-  return { cp, cap, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
+  return { cp, cap, staffed, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
 }
 
 /**
@@ -1849,8 +1851,12 @@ export function sitePace(site) {
   return MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * Math.min(1, Math.max(0, site.matFill ?? 1));
 }
 
+export function affordablePoints(site, plan, price) {
+  return price > 0 ? Math.min(plan, Math.max(0, site.cash + site.credit) / price) : plan;
+}
+
 /** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate x sitePace (at most what is left). */
-function sitePlan(world, tables, site) {
+export function sitePlan(world, tables, site) {
   if (!(site.crewWeeks > 0) || site.retool) return 0;
   const remaining = Math.max(0, site.crewWeeks - site.workDone);
   return Math.min(site.crewWeeks / Math.max(1, site.weeks) * sitePace(site), remaining);
@@ -1877,7 +1883,7 @@ export function postSiteServiceBuys(ctx, book, states, k) {
     site.cpAsk = w; site.cpPost = 0;
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
-    const qty = gov || !(price > 0) ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    const qty = gov ? w : affordablePoints(site, w, price);
     site.cpPost = qty;
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;

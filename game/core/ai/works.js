@@ -15,15 +15,16 @@
 // starts (investment.queuedCheck, M8). The nudges still read every candidate (they steer private investment, which
 // applies the rules itself).
 
-import { candidates, investorHold } from '../finance/investment.js';
+import { candidates, investorHold, sitePlan } from '../finance/investment.js';
 import { baseOf } from '../state.js';
 import { INFRA_TYPES } from '../fiscal/consts.js';
-import { buildWeight } from './personality.js';
+import { buildWeight, dialsOf } from './personality.js';
 import { benefitRatio, noiseDraw, BAND } from './score.js';
-import { addIntent } from './reasons.js';
+import { addIntent, aiReason } from './reasons.js';
 import { joblessOf, nid } from './util.js';
 import { worksStateBuild, worksNudge, worksConstruction, worksFreight } from './gaps.js';
-import { spendS } from './treasury.js';
+import { spendS, bandNow } from './treasury.js';
+import * as stateBuild from '../fiscal/statebuild.js';
 
 export const SHORT_STATES = 6;
 export const SHORT_TYPES = 8;
@@ -47,7 +48,55 @@ export function priceSignal(world, tables, s) {
   return t;
 }
 
-/** run(ctx, n, d, opts) -> work units used. opts.nudge = false (the player's auto-build) skips the investment nudge. */
+// After progress and private investment, fill next week's available points. Reprice
+// affected lines after each level, including the winning line itself. A large sector
+// can use many levels of one building, but only while the next one still pays.
+export function fillGovernment(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal;
+  if (!F || !world.invest || !world.ai?.autoBuild?.[n] || world.setup?.player !== n ||
+      tables.nations.rows[n]?.playable === false || F.worksPaused[n] || F.forced[n]) return;
+  const band = bandNow(world, n, dialsOf(world, tables, n));
+  if (band === BAND.SHORT || band === BAND.FREEZE) return;
+  let gap = stateBuild.governmentGap(ctx, n);
+  if (!(gap > 1e-9)) return;
+  const all = candidates(ctx, n);
+  // Rail lines use the freight desk. The regular queue builds whole levels.
+  const choices = all.filter(c => c.whole && c.leg === undefined && c.place.room >= 1);
+  while (gap > 1e-9) {
+    let best = null;
+    for (const c of choices) {
+      if (investorHold(c) || (best && c.perUnit.ret <= best.perUnit.ret)) continue;
+      best = c;
+    }
+    if (!best) break;
+    const { state, type, place } = best;
+    const args = { state: tables.states.rows[state].id, type, size: 1 };
+    if (stateBuild.check(ctx, n, args)) {
+      place.room = 0;  // includes room reserved by waiting manual orders
+      continue;
+    }
+    const i = stateBuild.startOrder(ctx, n, { state, type, size: 1 }, 1);
+    gap -= sitePlan(world, tables, world.sites[i]);
+    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: type, state: args.state }, amount: 1,
+      because: [{ factor: 'expected_return', value: best.perUnit.ret }, { factor: 'hurdle', value: best.perUnit.hurdle }] });
+    all.fc?.add(state, type, 1);
+    const keys = best.keys ? [...best.keys] : [];
+    const st = place.staff;
+    const shared = Math.max(0, st.perCap - (st.free - (st.pool ?? 0)));
+    for (const c of choices) {
+      if (c.state === state && st.prof >= 0) {
+        const staff = c.place.staff;
+        if (staff.prof === st.prof) staff.free -= st.perCap;
+        else if (staff.pool) staff.free -= shared;
+        if (staff.pool) staff.pool -= shared;
+      }
+      if (c.reprice && keys.some(k => c.keys.has(k))) c.reprice();
+    }
+    place.room -= 1;
+  }
+}
+
+/** run(ctx, n, d, opts) -> work units used. */
 export function run(ctx, n, d, { nudge = true } = {}) {
   const { world, tables } = ctx, ai = world.ai;
   if (!world.invest) return 1;

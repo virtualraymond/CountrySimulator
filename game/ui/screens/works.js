@@ -318,7 +318,7 @@ function autoHtml(q, view) {
 /** buildHtml(q, view) -> the auto-build toggle (set_auto_build): the AI works desk queues government construction. */
 function buildHtml(q, view) {
   const on = view.pend?.autoBuild ?? !!q.autoBuild;
-  return `<label class="wk-auto" title="Every 4 weeks the works desk queues government construction by the AI nations' rules: a construction sector level while it makes fewer points than the nation wants, the most profitable building owners could build, and ports, wagon yards or railways where freight turns goods away. It waits while the treasury is short or frozen and adds a profitable building only when your queue is empty. Your own orders still go through."><input type="checkbox" data-wbuild${on ? ' checked' : ''}> Auto-build: the works desk queues construction</label>`;
+  return `<label class="wk-auto" title="Each week, auto-build fills your government's construction share and any unused private points after existing orders. It checks profit, workers and room for each level. It reviews construction sectors and freight every four weeks. It waits when paused or low on cash."><input type="checkbox" data-wbuild${on ? ' checked' : ''}> Auto-build: the works desk queues construction</label>`;
 }
 
 /** banHtml(q, view) -> debug toggle: ban private construction in every nation (set_private_ban); sites under way finish. */

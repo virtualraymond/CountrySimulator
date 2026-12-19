@@ -15,6 +15,7 @@ import * as trade from './trade.js';
 import * as cabinet from './cabinet.js';
 import * as blocs from './blocs.js';
 import * as works from './works.js';
+import { worksConstruction, worksFreight } from './gaps.js';
 import * as movements from './movements.js';
 import { NLG as N_LAW_GROUPS } from '../politics/consts.js';
 
@@ -251,12 +252,15 @@ export function runAiStage(ctx) {
   for (let n = 0; n < nN; n++) if (unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), UNCLAIMED_DESKS);
   // the player's auto-budget (set_auto_budget): outside the work-unit cap, like the unclaimed lands' desk
   if (ai.autoBudget) for (let n = 0; n < nN; n++) if (ai.autoBudget[n] && !ai.isAI[n] && !unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), AUTO_BUDGET_DESKS);
-  // the player's auto-build (set_auto_build): the works desk on the AI's cadence, outside the work-unit cap; without
+  // Auto-build reviews sector growth and freight every four weeks outside the work-unit cap. Without
   // auto-budget the Treasury desk does not run for the player, so the cash band the desk obeys is read here
   if (ai.autoBuild) for (let n = 0; n < nN; n++) {
     if (!ai.autoBuild[n] || ai.isAI[n] || unclaimed(tables, n) || (w + n) % 4 !== 0) continue;
     if (!ai.autoBudget?.[n]) ai.band[n] = treasury.bandNow(world, n, dials(n));
-    units += works.run(ctx, n, dials(n), { nudge: false }) ?? 1;
+    if (world.fiscal?.worksPaused[n] || world.fiscal?.forced[n]) continue;
+    // Profitable levels already filled the player's points in the investment stage.
+    worksConstruction(ctx, n);
+    worksFreight(ctx, n);
   }
   ai.deferred = later;
   ai.units = units;
