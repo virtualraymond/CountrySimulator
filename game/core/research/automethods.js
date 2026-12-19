@@ -11,8 +11,8 @@
 // owners move a building up a ladder: once, to the new step that earns most at that week's prices, and only if it beats the
 // method in use (ownersAfterLearning). On price alone they make only fuel choices (investment.js switchCandidates).
 
-import { GROUPS, partsOf, idOf, canonical, stepsOf, techniqueRow, reachParts, hasRiver } from '../pm.js';
-import { mixLock, methodOpen, stepOpen } from './gates.js';
+import { GROUPS, partsOf, idOf, canonical, stepsOf, techniqueRow, reachParts, hasRiver, gateFailures } from '../pm.js';
+import { mixLock, methodOpen, stepOpen, lawForbidding } from './gates.js';
 import * as firms from '../finance/firms.js';
 import * as investment from '../finance/investment.js';
 
@@ -85,6 +85,56 @@ export function ownersAfterLearning(ctx, n, learned) {
     if (ids.length && investment.upgradeOnUnlock(ctx, n, b, ids)) count++;
   });
   return count;
+}
+
+/**
+ * lawMethods(ctx, n): after a law change in nation n (and once at the start), Victoria 3's disallowing_laws. Every building
+ * of n running a step a law in force forbids switches that group back to its default step at once, the player's own
+ * included (alert 'methods-law'). Every owners' building whose type has a step a law forbids elsewhere and that is now
+ * open decides once, as after a learned tech (investment.upgradeOnUnlock: it switches only when that earns more).
+ * Returns { forced, owners } counts.
+ */
+export function lawMethods(ctx, n) {
+  const { world, tables } = ctx;
+  const out = { forced: 0, owners: 0 };
+  if (!tables.methods || !tables.methodsteps) return out;
+  const gated = new Map();   // type -> [{ g, row }] steps some law may forbid
+  for (const r of tables.methodsteps.rows) if (r.forbiddenBy?.length) { if (!gated.has(r.building)) gated.set(r.building, []); gated.get(r.building).push({ g: r.group, row: r }); }
+  if (!gated.size) return out;
+  const busy = investment.liveRetools(world);
+  world.buildings.forEach((bd, b) => {
+    if (world.states.nation[bd.state] !== n || bd.closed || bd.plot || busy.has(b) || !gated.has(bd.type)) return;
+    let p = partsOf(tables, bd.method);
+    if (!p) return;
+    // 1. forbidden steps in use -> the group's default step
+    let forced = false;
+    for (const g of ['power', 'labour', 'secondary']) {
+      const r = p[g] ? stepsOf(tables, p.type, g).find((x) => x.id === p[g]) : null;
+      if (!r || !lawForbidding(world, tables, n, r)) continue;
+      const def = stepsOf(tables, p.type, g).find((x) => x.step === 0);
+      const q = { ...p, [g]: def?.id ?? null };
+      if (gateFailures(tables, q).length) continue;
+      p = q; forced = true;
+    }
+    if (forced) {
+      firms.switchNow(ctx, b, idOf(tables, p));
+      ctx.reason({ kind: 'invest', actor: { type: 'nation', id: tables.nations.rows[n].id }, act: 'retool', target: { type: 'building', id: bd.type },
+        where: { state: bd.state }, amount: 0, because: [{ factor: 'law_forbids', value: 1 }] });
+      out.forced++;
+      return;
+    }
+    // 2. law-gated steps now open -> the owners decide once
+    if (bd.playerMethod || bd.bankHeld) return;
+    const ids = [];
+    for (const { g, row } of gated.get(bd.type)) {
+      if (p[g] === row.id) continue;
+      const id = idOf(tables, { ...p, [g]: row.id });
+      if (!mixLock(world, tables, n, id, bd.state)) ids.push(id);
+    }
+    if (ids.length && investment.upgradeOnUnlock(ctx, n, b, ids, 'law_allows')) out.owners++;
+  });
+  if (out.forced) ctx.alert({ kind: 'methods-law', nation: tables.nations.rows[n].id, count: out.forced });
+  return out;
 }
 
 /**

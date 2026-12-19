@@ -6,6 +6,8 @@ import { meta, groupN } from './state.js';
 import { fedWeek, pinOf } from './inputs.js';
 import { weekWatch } from './distress.js';
 import { solOf } from '../people.js';
+import { partsOf, stepRow } from '../pm.js';
+import { recipeOf } from '../production.js';
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
@@ -79,6 +81,34 @@ function note(ctx, s, p, act, fw) {
 }
 
 /**
+ * workMortality(world, tables, M) -> Float64Array(nStates x nP): per group, Σ over the buildings it works in of the extra
+ * mortality of their method steps (step.mortality, Victoria 3's building_<pop>_mortality_mult, e.g. Worker exploitation)
+ * x the workers employed there, divided by the group's working-age people: the share by which its death rate rises.
+ * The whole group (families too) dies faster, as a V3 pop does. Zero when no step carries a mortality.
+ */
+export function workMortality(world, tables, M) {
+  const S = world.dims.nStates, P = M.nP, out = new Float64Array(S * P);
+  if (!tables.methodsteps) return out;
+  const profRows = tables.professions?.rows ?? [];
+  for (const bd of world.buildings) {
+    if (bd.closed || bd.plot || !Array.isArray(bd.emp)) continue;
+    const parts = partsOf(tables, bd.method);
+    if (!parts) continue;
+    let m = 0;
+    for (const g of ['power', 'labour', 'secondary']) m += (parts[g] ? stepRow(tables, parts[g])?.mortality : 0) || 0;
+    if (!(m > 0)) continue;
+    const staff = recipeOf(tables, bd).staff;
+    for (let l = 0; l < staff.length; l++) {
+      const p = M.ids.indexOf(profRows[staff[l].prof]?.id);
+      if (p >= 0 && bd.emp[l] > 0) out[bd.state * P + p] += m * bd.emp[l];
+    }
+  }
+  const n = world.pop.n;
+  for (let g = 0; g < S * P; g++) out[g] = out[g] > 0 && n[g * 3 + 1] > 0 ? Math.min(1, out[g] / n[g * 3 + 1]) : 0;
+  return out;
+}
+
+/**
  * month(ctx, I, C, mf): births, deaths (net cap), ageing for every group with people (s.5.2-5.5).
  * C: city.update result (cityShare, svCity per state). Writes pop.n, pop.dRate, flows.pop born / died.
  */
@@ -88,6 +118,7 @@ export function month(ctx, I, C, mf) {
   const fl = world.flows.pop, nat = world.states.nation;
   const refInc = Pp.ref.income > 0 ? Pp.ref.income : 0;
   const k = mf / 12;
+  const wm = workMortality(world, tables, M);   // working conditions (V3 building mortality): 0 unless a method step carries it
   for (let s = 0; s < S; s++) {
     let workers = 0;
     for (let p = 0; p < P; p++) workers += n[(s * P + p) * 3 + 1] * M.pw[p];
@@ -119,7 +150,7 @@ export function month(ctx, I, C, mf) {
       // deaths follow the standard of living, not the food eaten (a group with no spending level yet: factor 1)
       const ps = pinOf(world, tables, 'sol', s, p);
       const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : -1);
-      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * health * fC);
+      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * health * fC) * (1 + wm[g]);
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

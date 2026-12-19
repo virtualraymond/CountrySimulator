@@ -30,6 +30,11 @@ export const V = (s) => {
 };
 const S = (id, name, tech, outFrac, gain, good, o = {}) => ({ id, name, tech, outFrac, gain, inputs: [{ good, share: 1 }], ...o });
 // a Victoria 3 secondary step: its recipe (negative quantities allowed: less of the main good) against V3's base quantity of the main good
+// Victoria 3 worker_exploitation_<crop> (04_plantations.txt, pmg_<crop>_exploitation): more output from the same staff, the
+// workers' mortality up (building_laborers_mortality_mult), forbidden by Regulatory Bodies and Workers' Protections
+// (its disallowing_laws). No tech. Silk and vineyards have none in V3.
+const EXPLOIT_LAWS = ['working_hours.factory_acts', 'working_hours.wage_boards'];
+const XP = (text, mortality) => ({ ...SV('worker_exploitation', 'Worker exploitation', null, text, 0), forbiddenBy: EXPLOIT_LAWS, mortality });
 const SV = (id, name, tech, text, base) => {
   const side = (t) => Object.fromEntries([...t.matchAll(/([a-z_]+)(-?[\d.]+)/g)].map((m) => [m[1], +m[2]]));
   const [i, o] = text.split('>');
@@ -69,23 +74,23 @@ export const SPEC = {
     techniques: [T('Butchering tools', null, null, null, { id: 'stock.fenced_pasture', v3: V('tools2>meat15,fabric5') }), T('Slaughterhouses', 'P-12', null, null, { id: 'stock.fenced_range', v3: V('tools5>meat25,fabric5') })],
     secondary: [SV('sheep_farms', 'Sheep farms', 'P-33', 'grain10>fabric10,fertilizer2.5', 10), SV('intensive_grazing_ranch', 'Intensive grazing ranch', 'P-42', 'grain15>fabric20,fertilizer5', 10)],
   },
-  cottonp: { fam: 'plant', unskilled: 'farmhands', keep: ['cottonp.hand_picked_rows'], v3: V('>fabric45'), retired: ['cottonp.secondary.none', 'cottonp.secondary.fertiliser'], alias: { 'cottonp.steam_gin': ['cottonp.automatic_irrigation'] },
+  cottonp: { fam: 'plant', unskilled: 'farmhands', keep: ['cottonp.hand_picked_rows'], v3: V('>fabric45'), retired: ['cottonp.secondary.fertiliser'], secondary: [XP('>fabric10', 0.1)], alias: { 'cottonp.steam_gin': ['cottonp.automatic_irrigation'] },
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'cottonp.automatic_irrigation', v3: V('engines5>fabric80'), legacy: ['ginned_bales', 'steam_gin_and_fertiliser'] })] },
-  sugarp: { fam: 'plant', unskilled: 'farmhands', keep: ['sugarp.cane_and_boiling_house'], v3: V('>sugar25'), retired: ['sugarp.secondary.none', 'sugarp.secondary.fertiliser'],
+  sugarp: { fam: 'plant', unskilled: 'farmhands', keep: ['sugarp.cane_and_boiling_house'], v3: V('>sugar25'), retired: ['sugarp.secondary.fertiliser'], secondary: [XP('>sugar20', 0.25)],
     techniques: [T('Vacuum pans', 'P-02', null, null, { id: 'sugarp.steam_cane_mill', v3: V('coal1>sugar30'), legacy: 'steam_mill' }),
       T('Steam evaporation', 'P-44', null, null, { id: 'sugarp.central_factory', v3: V('engines1,coal2>sugar40') }), T('Centrifugal machines', 'P-03', null, null, { id: 'sugarp.centrifugal_machines', v3: V('engines1,coal4>sugar55') })] },
-  tobaccop: { fam: 'plant', unskilled: 'farmhands', keep: ['tobaccop.field_and_barn'], v3: V('iron1>tobacco35'),   // base + default molds
+  tobaccop: { fam: 'plant', unskilled: 'farmhands', keep: ['tobaccop.field_and_barn'], v3: V('iron1>tobacco35'), secondary: [XP('>tobacco5', 0.05)],   // base + default molds
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'tobaccop.flue_curing', v3: V('engines5,iron1>tobacco50') }),
       T('Electric rollers', ['P-41', 'P-04'], null, null, { id: 'tobaccop.electric_rollers', v3: V('engines5,iron2,electricity2>tobacco65') })] },
-  teap: { fam: 'plant', unskilled: 'farmhands', keep: ['teap.hand_plucked_gardens'], v3: V('>tea20'),
+  teap: { fam: 'plant', unskilled: 'farmhands', keep: ['teap.hand_plucked_gardens'], v3: V('>tea20'), secondary: [XP('>tea15', 0)],
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'teap.automatic_irrigation', v3: V('engines4>tea35') })] },
-  coffeep: { fam: 'plant', unskilled: 'farmhands', keep: ['coffeep.shade_groves'], v3: V('>coffee25'),
+  coffeep: { fam: 'plant', unskilled: 'farmhands', keep: ['coffeep.shade_groves'], v3: V('>coffee25'), secondary: [XP('>coffee5', 0.15)],
     techniques: [T('Wet process', 'P-12', null, null, { id: 'coffeep.wet_process', v3: V('tools5>coffee30') }), T('Mechanical wet process', 'P-45', null, null, { id: 'coffeep.mechanical_wet_process', v3: V('tools5,engines3>coffee40') })] },
   silkp: { fam: 'plant', unskilled: 'farmhands', keep: ['silkp.mulberry_groves'], v3: V('>silk15'),
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'silkp.automatic_irrigation', v3: V('engines5>silk40') })] },
   vineyard: { fam: 'plant', unskilled: 'farmhands', keep: ['vineyard.terraces_and_press'], v3: V('>wine20'),
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'vineyard.cellars_and_bottling', v3: V('engines5>wine40') })] },
-  rubberp: { fam: 'plant', unskilled: 'farmhands', keep: ['rubberp.wild_tapping'], v3: V('>rubber20'),
+  rubberp: { fam: 'plant', unskilled: 'farmhands', keep: ['rubberp.wild_tapping'], v3: V('>rubber20'), secondary: [XP('>rubber10', 0.4)],
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'rubberp.planted_groves', v3: V('engines5>rubber40'), legacy: 'groves_and_smoke_house' })] },
   timbercamp: {
     fam: 'mines', unskilled: 'farmhands', keep: ['timbercamp.axe_and_saw'], v3: V('>wood30'), rename: { 'timbercamp.axe_and_saw': 'Simple forestry' },

@@ -51,7 +51,7 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, camp
   assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 16);
   assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 16);
   // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 57 * 6);
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 56 * 6);
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   // campaign buttons: one step away (step 1 only) in every group but housing (any other step: 3)
@@ -64,9 +64,12 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, camp
   assert.equal(pairsOk(html), 0);
   assert.doesNotMatch(html, BAD);
   // a campaign record when the snapshot carries one
-  const c = laws.lawModel(tables, { arrays: { law }, campaign: [{ lg: 1, target: 1, progress: 0.4, unpaid: 2 }, null] }, 0);
+  const c = laws.lawModel(tables, { arrays: { law }, campaign: [{ lg: 1, target: 1, progress: 1 / 3, phase: 1, setbacks: 2, checks: 3, next: 5, interval: 14,
+    last: 'stall', pass: 0.1, adv: 0.2, stall: 0.3, debate: 0.4, win: 0.4, W: 30, stalled: 1 }, null] }, 0);
   const hc = laws.lawsHtml(c, tables);
-  assert.match(hc, /Mercantilism/); assert.match(hc, /40%/); assert.match(hc, /unpaid 2 wk/); assert.equal(pairsOk(hc), 0);
+  assert.match(hc, /Mercantilism/); assert.match(hc, /<b>40%<\/b><small>to pass/); assert.match(hc, /1 of 3: the law passes/); assert.match(hc, /2 of 3: 3 setbacks fail it — one more fails it/);
+  assert.match(hc, /in <b>5<\/b> paid weeks \(every 14\)/); assert.match(hc, /setback <b>30%/); assert.match(hc, /halted: the treasury cannot pay/); assert.match(hc, /locks Trade Policy for 2 years/);
+  assert.equal(pairsOk(hc), 0);
 });
 
 test('T15 Interests: 6 cards in table colours; marginal (< 5% voice) dimmed with the word; mood words', () => {

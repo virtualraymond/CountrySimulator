@@ -115,6 +115,7 @@ const A = {
   'regime-danger': ['red', 'unrest', (a, N) => `The regime in ${N.nation(a.nation)} is in danger (turmoil ${num(a.unrest, 0)})`, () => [L.interests, L.laws, L.population]],
   // P6 (research, paths, verdict, losses)
   tech: ['blue', 'rp', (a, N) => `${N.nation(a.nation)} learned ${N.tech(a.tech)}`, () => [L.tech], false],
+  'methods-law': ['blue', 'laws', (a, N) => `${N.nation(a.nation)}: a law in force forbids a production method; ${num(a.count, 0)} building${a.count === 1 ? '' : 's'} switched back`, () => [L.laws], false],
   'methods-auto': ['blue', 'gear-run', (a, N) => `${N.nation(a.nation)} moved ${num(a.count, 0)} building${a.count === 1 ? '' : 's'} to the newest production method`, () => [L.tech], false],
   'research-idle': ['amber', 'rp', (a, N) => `Innovation in ${N.nation(a.nation)} is unused: nothing to study`, () => [L.tech]],
   'fork-open': ['blue', 'paths', (a, N) => (N?.notMe?.(a.nation) ? `${N.nation(a.nation)} reaches a fork in its national path` : 'A fork in the national path is open'), () => [L.paths, L.verdict]],

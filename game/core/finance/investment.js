@@ -1394,7 +1394,7 @@ function ownersRetool(world, tables, n, bd) {
  * owners take the one that earns most at this week's prices and wages, only if it beats the method in use; else b keeps its
  * method until the next tech in that group, or the player. Free and instant, like every switch; the 8-week lock does not apply.
  */
-export function upgradeOnUnlock(ctx, n, b, ids) {
+export function upgradeOnUnlock(ctx, n, b, ids, why = 'tech_unlock') {
   const { world, tables } = ctx, bd = world.buildings[b];
   if (!ids.length || HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return null;
   if (!ownersRetool(world, tables, n, bd) || liveRetools(world).has(b)) return null;
@@ -1410,7 +1410,7 @@ export function upgradeOnUnlock(ctx, n, b, ids) {
   const gain = (bestM - marginWeek(world, tables, bd.state, cur)) * 52;
   firms.switchNow(ctx, b, best);
   ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'retool', target: { type: 'building', id: bd.type }, where: { state: bd.state }, amount: 0,
-    because: [{ factor: 'tech_unlock', value: 1 }, { factor: 'gain_year_per_level', value: gain }] });
+    because: [{ factor: why, value: 1 }, { factor: 'gain_year_per_level', value: gain }] });
   return best;
 }
 

@@ -16,6 +16,7 @@ import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
+import { lawMethods } from '../research/automethods.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
 
@@ -195,6 +196,7 @@ export function runPolitics(ctx) {
   }
   computeClout(ctx, pin);
   if (!P.started) { for (let n = 0; n < nN; n++) drawLeaders(ctx, pin, n, true); P.started = 1; }
+  if (!P.lawPM) { for (let n = 0; n < nN; n++) lawMethods(ctx, n); P.lawPM = 1; }   // the start laws' method gates (V3 disallowing_laws); older saves once
   // 5. year end
   if (date.month === 11) yearly(ctx, pin);
   // 6. edges, approval, moods, defiant actions, mood outputs, demands
@@ -276,8 +278,8 @@ registerHooks({
     const P = world.politics;
     if (!P) return 0;
     const n = world.states.nation[s];
-    if (n < 0 || P.law[n * NLG + L.WORKING_HOURS] !== 3) return 0;
-    return FX.minWageBasket[3] * (world.households.basicCost?.[s] ?? 0);
+    if (n < 0 || P.law[n * NLG + L.WORKING_HOURS] !== 2) return 0;
+    return FX.minWageBasket[2] * (world.households.basicCost?.[s] ?? 0);
   },
   budgetAct: (ctx, n, tax) => budgetAct(ctx, n, tax),
   pushLaws: (ctx, n, k) => pushLaws(ctx, n, k),

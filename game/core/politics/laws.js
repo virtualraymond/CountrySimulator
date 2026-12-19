@@ -11,6 +11,7 @@ import { HOLDER, pay } from '../money.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import * as gates from '../research/gates.js';
+import { lawMethods } from '../research/automethods.js';
 import { hasPrivateShare, privateBook, normShares, syncOwner } from '../finance/shares.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
 import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
@@ -213,6 +214,7 @@ export function enact(ctx, n, lg, step, how, because = []) {
   P.since[i] = week;
   if (how !== 'set') P.lockUntil[i] = week + LAW.LOCK_WEEKS;
   if (lg === L.ECONOMIC_SYSTEM && step === 3 && old !== 3) startBuyout(world, tables, n);
+  if (old !== step) lawMethods(ctx, n);   // a law that forbids or allows a production method (V3 disallowing_laws)
   const row = lawRow(info, lg, step);
   ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'enact',
     target: { type: 'law', id: info.ids[row] }, amount: step, because: [{ factor: 'how', value: how }, ...because] });

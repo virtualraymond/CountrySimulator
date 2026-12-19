@@ -7,6 +7,7 @@
 // the central-bank tools stay closed (centralbank.hasTech, P3 unchanged).
 
 import { partsOf, stepRow, gateFailures, gateText, techniqueRow, needsRiver, hasRiver } from '../pm.js';
+import { LG_IDS, NLG } from '../politics/consts.js';
 
 export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);
 /** Tech each tax needs (P6-research s.6 / tech_tree S-AD1, T-28, T-36, T-42); drawback rides with duty. */
@@ -46,11 +47,38 @@ export function stepOpen(world, tables, n, step) {
   return (step.needs ?? []).every((t) => knows(world, tables, n, t));
 }
 
+/** lawSteps(tables) -> Map law id -> { lg, step, name } (law steps are the rows of a group in `order`, from 0). */
+const lawStepCache = new WeakMap();
+function lawSteps(tables) {
+  let m = lawStepCache.get(tables);
+  if (m) return m;
+  m = new Map();
+  for (const r of tables.laws?.rows ?? []) m.set(r.id, { lg: LG_IDS.indexOf(r.group), step: r.order - 1, name: r.name });
+  lawStepCache.set(tables, m);
+  return m;
+}
+
+/**
+ * lawForbidding(world, tables, n, row) -> the name of the law in force in nation n that forbids method step `row`
+ * (row.forbiddenBy: law ids, Victoria 3's disallowing_laws), or null. No politics (test model): nothing is forbidden.
+ */
+export function lawForbidding(world, tables, n, row) {
+  const P = world.politics;
+  if (!row?.forbiddenBy?.length || !P || n < 0) return null;
+  const L = lawSteps(tables);
+  for (const id of row.forbiddenBy) {
+    const x = L.get(id);
+    if (x && x.lg >= 0 && P.law[n * NLG + x.lg] === x.step) return x.name;
+  }
+  return null;
+}
+
 /**
  * mixLock(world, tables, n, id) -> null when nation n may run the method mix `id` (a technique id, a mix id, or an old id
  * with an alias), else { code, text, group }: 'unknown', 'tech' (a technique or step not yet known: text names it) or 'gate'
  * (a group must reach a higher step first: "needs Steam engine here"; core/pm.js) or 'river' (a water wheel or turbine in a
- * state with no river; only when `state`, the building's dense state index, is given). One rule for every chooser: owners,
+ * state with no river; only when `state`, the building's dense state index, is given) or 'law' (a law in force forbids a
+ * step: Victoria 3's disallowing_laws, e.g. Regulatory Bodies and Worker exploitation). One rule for every chooser: owners,
  * the set_method command, the AI and the building page's lock reason.
  */
 export function mixLock(world, tables, n, id, state) {
@@ -60,6 +88,10 @@ export function mixLock(world, tables, n, id, state) {
   for (const g of ['power', 'labour', 'secondary']) {
     const r = p[g] ? stepRow(tables, p[g]) : null;
     if (r && !stepOpen(world, tables, n, r)) return { code: 'tech', text: `needs ${r.needsText ?? 'a technology'}`, group: g };
+  }
+  for (const g of ['power', 'labour', 'secondary']) {
+    const law = p[g] ? lawForbidding(world, tables, n, stepRow(tables, p[g])) : null;
+    if (law) return { code: 'law', text: `forbidden by ${law}`, group: g };
   }
   const bad = gateFailures(tables, p);
   if (bad.length) return { code: 'gate', text: gateText(tables, bad[0]), group: bad[0].group };

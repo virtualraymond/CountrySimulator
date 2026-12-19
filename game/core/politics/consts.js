@@ -22,7 +22,7 @@ export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking
 export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 1, 0, 1, 3, 1, 1, 1, 0, 1, 1, 1, 0]);
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 1, 0, 1, 1, 1, 0]);
 
 /** Building classes (s.2 outMult): farm 0, mine 1, works 2, other 3. */
 export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });
@@ -129,10 +129,10 @@ export const LAW = Object.freeze({ LOCK_WEEKS: 26, WINDOW_WEEKS: 52, UNIONS_RECO
 /** Law effects this spec consumes (s.4.3), by step. */
 export const FX = Object.freeze({
   hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0], coops: [0, 0, 1, 1],
-  hoursUnrest: [1, 1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.7, 0.4],
+  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.7, 0.4],
   pressUnrest: [0.6, 1, 1.2], pressResearch: [0.5, 1, 1.5], prestigeWeek: [-0.01, 0, 0], confSpeed: [0.75, 1, 1.25],
   greatWorks: [0, 0, 1], smokeWorks: [1.03, 1, 0.96], smokeHarm: [1.5, 1, 0],
-  minWageBasket: [0, 0, 0, 1.2],
+  minWageBasket: [0, 0, 1.2],
 });
 
 export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 2026 (was 0.012: one campaign cost more than a start nation's whole revenue)

@@ -149,7 +149,7 @@ export function computeClout(ctx, pin) {
       let org = (ORG_BASE[pid] ?? 1) + orgModSum(P, n, p, week)
         + CLOUT.LIT_ORG * (pin.lit[i] - P.lit0[i]) + CLOUT.CITY_ORG * (pin.city[s] - P.city0[s])
         + ORG_LAW.PRESS[press];
-      if (league) org += ORG_LAW.COMBINATION[comb] + (hours >= 2 ? ORG_LAW.LEAGUES_HOURS : 0) - slumpN[n];
+      if (league) org += ORG_LAW.COMBINATION[comb] + (hours >= 1 ? ORG_LAW.LEAGUES_HOURS : 0) - slumpN[n];
       if (pid === 'hands' && mp[s]) org += CLOUT.HANDS_PORT_ORG;
       org = clamp(org, CLOUT.ORG_MIN, CLOUT.ORG_MAX);
       const headW = h * F * org, incW = CLOUT.SPARE_WEIGHT * spare * org;
@@ -369,7 +369,7 @@ export function topDemands(ctx, people, pin, n) {
     const consider = (lg, step) => {
       const row = lawRow(info, lg, step);
       if (row < 0) return;
-      if (g === LG && lg === L.WORKING_HOURS && step === 3 && jobless >= 0.08) return;
+      if (g === LG && lg === L.WORKING_HOURS && step === 2 && jobless >= 0.08) return;
       if (!lawOpen(ctx, people, n, lg, step).ok) return;
       const cur = lawRow(info, lg, P.law[n * NLG + lg]);
       const d = stance(world, tables, n, g, row) - stance(world, tables, n, g, cur);

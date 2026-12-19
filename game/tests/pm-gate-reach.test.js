@@ -55,6 +55,8 @@ test('every production method of every building can be switched to', async () =>
   const sim = createSim({ tables, seed: 'all-pm', startYear: 1836 }), w = sim.world;
   w.nations.tech.fill(1);
   const n = w.states.nation[0], nation = tables.nations.rows[n].id;
+  const { NLG, L: LG } = await import('../core/politics/consts.js');
+  w.politics.law[n * NLG + LG.WORKING_HOURS] = 0;   // Labor Rights: No Workers' Rights, so no law forbids a method (Worker exploitation)
   const own = [...w.states.nation.keys()].filter((s) => w.states.nation[s] === n);
   const riv = own.find((s) => hasRiver(tables, s)), dry = own.find((s) => !hasRiver(tables, s));
   assert.ok(riv != null && dry != null, 'the nation has a river state and a dry one');

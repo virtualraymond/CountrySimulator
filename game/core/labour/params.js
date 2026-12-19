@@ -37,7 +37,7 @@ export const DISMISS_ALERT = 0.25;          //   >= 25% -> alert servants-dismis
 export const UNEMP_ALERT = 0.10;            // P (not in the spec's numbers): month-end alert when a nation crosses 10% jobless
 /** Wage-share target step by Combination law (nations.combination: 0 banned, 1 tolerated, 2 recognised). */
 export const COMBINATION_SHARE = Object.freeze([-0.05, 0, 0.05]);
-export const WAGE_BOARDS_STEP = 3;          // nations.hours step "Wage boards": SHARE + 0.03 (R8)
+export const WAGE_BOARDS_STEP = 2;          // nations.hours step "Workers' Protections": SHARE + 0.03 (R8)
 export const WAGE_BOARDS_SHARE = 0.03;
 /** Law mirror defaults (R8): created by initPeople if P5-politics has not. */
 export const LAW_DEFAULTS = Object.freeze({ landReform: 2, combination: 0, hours: 0 });

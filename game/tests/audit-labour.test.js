@@ -128,7 +128,7 @@ test('FIXED L5: households.basicCost = the Basic basket per worker of the wage p
   const bd = world.buildings[bOf(world, 't5_a1:ironworks')], lines = linesOf(T5, LP, bd), a1 = S('t5_a1');
   const n = world.states.nation[a1];
   const before = floorOf(world, LP, bd, lines);
-  world.politics.law[n * NLG + LAWG.WORKING_HOURS] = 3;
+  world.politics.law[n * NLG + LAWG.WORKING_HOURS] = 2;
   const after = floorOf(world, LP, bd, lines);
   const want = Math.max(...lines.filter((x) => x.lad > 0).map((x) => 1.2 * bc[a1] / x.lad));
   near(after, Math.max(before, want), 1e-9);
