@@ -254,7 +254,7 @@ export function clearingOrder(tables) {
  * at most `cap` (a P5 price cap). Every trade is at p*; sellers sell in proportion to their offers at p*. If every shelf is
  * empty and buyers still want more (or a cap binds and wants exceed offers), p* is the top ask (or the cap) and the buyers
  * are rationed by the Economic system law; book.rationed = the units wanted and not given.
- * No sellers and no buyers: the price is left as it was (book.pStar = the state's current price).
+ * No sellers and no buyers: the base price, as Victoria 3 (its price moves only with the gap between buy and sell orders).
  * Also records book.soldTotal, book.shelfLeft (shelves after the sale) and book.normalTotal (their normal weekly output).
  */
 export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) {
@@ -315,7 +315,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   if (!(top > 0)) top = base * tmin;       // no seller: the top ask of the local base
   if (!(aMin < Infinity)) aMin = base;
   let p, rationing = false;
-  if (nB === 0 && !(total > 0)) p = cur > 0 ? cur : base;      // nothing on either side: no new price
+  if (nB === 0 && !(total > 0)) p = base;      // nothing on either side: base, as Victoria 3 (price moves only with the buy-sell gap, 00_defines PRICE_RANGE)
   else if (!(total > 0)) {
     // every shelf empty: shortage at what the most eager buyer offers, at most the top ask (review 18 Dec 2026: a market with
     // nothing to sell showed the top ask even when nobody bid that high, and pe and route plans chased a price no one paid)
