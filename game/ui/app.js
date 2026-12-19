@@ -59,12 +59,10 @@ function speedDial() {
 /** The dock (V3 bottom-right): four large buttons and two small ones; these screens leave the rail. */
 const DOCK_BIG = Object.freeze(['building', 'laws', 'diplomacy', 'trade']);
 const DOCK_SMALL = Object.freeze(['paths', 'map']);
-/** Painted art when it exists (art/ui-<screen>), else the screen's glyph. */
+/** Rail and dock buttons wear the gold navigation symbol (ui-nav-<screen>, the Buildings filter style); else the older painting, else the glyph. */
 const DOCK_ART = Object.freeze({ building: 'ui-dock-construction', laws: 'ui-dock-laws', diplomacy: 'ui-dock-diplomacy', trade: 'ui-dock-trade' });
-const screenIcon = (s, size, dock = false) => {
-  const id = (dock && DOCK_ART[s.id]) || `ui-rail-${s.id}`;
-  return icon(iconTier(id) === 'art' ? id : s.icon, { size });
-};
+const navIcon = (ids, fallback, size) => icon(ids.find((id) => id && iconTier(id) === 'art') ?? fallback, { size });
+const screenIcon = (s, size, dock = false) => navIcon([`ui-nav-${s.id}`, dock && DOCK_ART[s.id], `ui-rail-${s.id}`], s.icon, size);
 
 /** Outliner sections folded by the player (V3 outliner headers); kept in localStorage, shared with screens/outline.js. */
 const FOLD_KEY = 'lon.outliner.folded.v1';
@@ -97,7 +95,7 @@ function shellHtml() {
         <span class="clock-btns"><button type="button" id="help" title="help (? or H)">${icon('help', { size: 16 })}</button><button type="button" class="spd-st" data-step="1" title="one week, then pause">${icon('step', { size: 15 })}<span class="sr">1 wk</span></button></span>
       </div>
     </header>
-    <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}<button type="button" class="rail-b" id="settings" title="Settings" aria-label="Settings">${icon('gear', { size: 24 })}<span class="rail-tip">Settings</span></button></nav>
+    <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}<button type="button" class="rail-b" id="settings" title="Settings" aria-label="Settings">${navIcon(['ui-nav-settings'], 'gear', 24)}<span class="rail-tip">Settings</span></button></nav>
     ${dock}
     <section id="panel" hidden>
       <div class="pn-head"><button type="button" class="pn-btn" data-back title="back">${icon('back', { size: 18 })}</button>

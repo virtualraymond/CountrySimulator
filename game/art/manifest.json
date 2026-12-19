@@ -43,10 +43,10 @@
   ]
  },
  "totals": {
-  "images": 536,
-  "files": 1590,
-  "bytes": 32518506,
-  "firstScreenBytes": 5571438
+  "images": 558,
+  "files": 1634,
+  "bytes": 32648028,
+  "firstScreenBytes": 5700960
  },
  "images": [
   {
@@ -21871,6 +21871,710 @@
      "file": "uiicons/ui-unrest-96.webp",
      "bytes": 3600,
      "hash": "00bb5eb07562b8dccb2bfd9d4eee682623791acf4544e1b8dcca147c790bef03"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-building",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-building.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "252e69b79927cddc1313f92d0f96dad1a8a93f3f3341d1851d54ef3c0de8eb86",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-building-48.webp",
+     "bytes": 2152,
+     "hash": "11091f214444faf2b7a05926fa3670d4aa2638aa232e915a60261622ebaab36d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-building-96.webp",
+     "bytes": 4482,
+     "hash": "b32c7595e5aafb4db6cdb01e055a2c10a1824abaee34e523213c0e28800bd297"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-diplomacy",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-diplomacy.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4482e42652ef69162693734d489e5b89df0576094ddf370a4f05cb89d03ff996",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-diplomacy-48.webp",
+     "bytes": 1606,
+     "hash": "f89faceda5e73292a4fbf1d75e801e52cce8275734186a205fe2aa5e6c8bb0a5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-diplomacy-96.webp",
+     "bytes": 3348,
+     "hash": "00a82d94c6eb9cf5334af730768b23bb208e7a4cdf155ec20ef7a4c7c29be7e1"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-freight",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-freight.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "856f97eb2d96450092aada2e11bceebf74ef054c109cde957126d07ed8c96905",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-freight-48.webp",
+     "bytes": 1802,
+     "hash": "7aa053456cc8d36ca5aeb8e45b016662b7b2a772632bc6f40cecf3123afb1a4e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-freight-96.webp",
+     "bytes": 4312,
+     "hash": "b9dab2e280fead35753fa6b6b197e48407b25e1da2074838acd2f7f7007e9d96"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-gazette",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-gazette.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a0e6769b11be754e7e363b983bc3feef8fcdc40dec60026c722cd179a29a2f9c",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-gazette-48.webp",
+     "bytes": 1442,
+     "hash": "efb98ff4cbbe9858476fded36f96f221f76257dd20de9f96996c2ee5d60bf437"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-gazette-96.webp",
+     "bytes": 2584,
+     "hash": "bde5552a387d4858fed13800488d7b5225c835a1fdf45e7f07ce54caa5f2d0b1"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-laws",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-laws.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "23bc3cd14e7a829f0e1a475b53bf26b223e516ecfab036033ea7c30f65d4bf0d",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-laws-48.webp",
+     "bytes": 1910,
+     "hash": "1d747eaa23aca2b71cca14b101544e847d397cd4f2e054b9e50ea945d7ffc12e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-laws-96.webp",
+     "bytes": 4300,
+     "hash": "e0e17f0c599802dfdd95c320cb81a75eb8a2bccd954e913247c77e18269e3b46"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-log",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-log.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5bb1acebee4bb10dfdc1faac6fcba2fa1db269d4d29a0136b29223f4a8c1ba86",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-log-48.webp",
+     "bytes": 1788,
+     "hash": "d21f8bdd76b6ea1dc30208a73c6a5e16057674d34dedf324de74c4f725c8e209"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-log-96.webp",
+     "bytes": 4288,
+     "hash": "14a5f7dab2045b3e0bd23ce88f908bb04a4ac8ee625c3adb4e2b349acb5891a6"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-map",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-map.png",
+   "sourceSize": [
+    1312,
+    1199
+   ],
+   "sourceHash": "460a3bea3dd5d23169547db5f12b3e50d1a5943197e51e1a6e0b1c9ea0ba156b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 44,
+     "file": "uiicons/ui-nav-map-48.webp",
+     "bytes": 1568,
+     "hash": "40fe9092d12c7cdb9ee4008339b1bbbdf62fd01bb5732c7a1173870f8f4e2c4a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 88,
+     "file": "uiicons/ui-nav-map-96.webp",
+     "bytes": 3182,
+     "hash": "fba87e4e742ed01a97248fd8a30ac2906134a92ef9968aa0c3baa84138a07118"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-market",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-market.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "80e1fe5630d2e49bde7b9eba2f00c6e15a6995084ffccaac2a77321bbc2dbfa8",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-market-48.webp",
+     "bytes": 1968,
+     "hash": "8e76e62551bdcdcb086a3e12f8978844105577dd1804f03754db8f746eace044"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-market-96.webp",
+     "bytes": 4206,
+     "hash": "86b653d31996ce7bdc6b146712a8037dabff1693b54ac4ea50bc979ea82a01f6"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-money",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-money.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dae87b10680c996cbc0c942eae1132a1e61f7daa5690b7f2d15d9d407440add2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-money-48.webp",
+     "bytes": 1440,
+     "hash": "99ca213f7a9b563b457da8906daa52df18aacca3f84d35f6b43c1c7ff8ac6ab7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-money-96.webp",
+     "bytes": 3090,
+     "hash": "ffdd905abe0fff1fc0e1661736d96ad6c350cc463500f4281b06b627e8b56c23"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-overseas",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-overseas.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c0e24a47385de0e718c4e812b8172af00573efed81332441de129711e37eb2fc",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-overseas-48.webp",
+     "bytes": 2356,
+     "hash": "be31c73dceb9aa19491ddec77d01de958fddc5a70a928d4af66824c754c06f41"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-overseas-96.webp",
+     "bytes": 5408,
+     "hash": "322149d60ba6d42b4e898925d25fd6b224d2f6154377b23e01b153558024e0eb"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-paths",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-paths.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9f0ef93837fc67acf4b4f6917655b02e78711d122adfcdf177963d571696f2c2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-paths-48.webp",
+     "bytes": 1428,
+     "hash": "5e822077c2141f929143b2f770c7aea8d1eb43a76996cc86ad6c24a076bc87f8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-paths-96.webp",
+     "bytes": 2752,
+     "hash": "acb0c579ecb09a46d8ef7776b4972473e9f088584562b2067afbb9976159801a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-population",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-population.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "43092ed3e00e6ef5d19cdb68007e845637ece7bd5ca67096918918939235a566",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-population-48.webp",
+     "bytes": 1790,
+     "hash": "30c99e5121bd4d0f48f12529982547adf2a9ab6c7bffe5e756c14ec687f1768c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-population-96.webp",
+     "bytes": 3946,
+     "hash": "7d70e494d5eeeb816156bc39cba5c26f967c5dd247de8f813782c2c94cd6eff2"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-radicals",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-radicals.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8c2ce85f1334bfea8165568425e6a3fa38591a85a732acfa6e5c44aec07243d1",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-radicals-48.webp",
+     "bytes": 1674,
+     "hash": "c464c895160c8da9a38cf5b0fd0d114448a4be7c2de439ed7b011bf0746791e8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-radicals-96.webp",
+     "bytes": 3718,
+     "hash": "d45a152399e873d51c299ad73a78f6ce41984c9e9be2eac747810f1e6cbfa67a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-saves",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-saves.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "77d5f5105a2490ce3961d12238ba98d5436987cd5ccaed33de70b35054f82bc0",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-saves-48.webp",
+     "bytes": 1316,
+     "hash": "0f00fcd763ab2567a12c5255e54690529f34bb183e893de1986044811a5ff6b7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-saves-96.webp",
+     "bytes": 2854,
+     "hash": "0ef19a5cc77b58b15e4770096cd16581eff85712fa37236d07f2621982f5acf5"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-settings",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-settings.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f52528525f78f9fc8ba7e919a5d94d35e52e14e87c2d4a789345849ea9c895ed",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-settings-48.webp",
+     "bytes": 2306,
+     "hash": "789f2f25747f2b0c07dd081b181b61f1b1784971a5e5a8acab3e1988e88a9648"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-settings-96.webp",
+     "bytes": 4880,
+     "hash": "b0d62b779fafb150e5e367472abe1ec1a6eff35f41fb2dfaec009ae7a4e41d45"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-setup",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-setup.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "746bcb67fae26c1663a6d230256f15384ad5436c853497264b22a84715eadb83",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-setup-48.webp",
+     "bytes": 1638,
+     "hash": "bd841162739873c35a2417f822145e9268725d22939f6f635d508dba5c50be89"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-setup-96.webp",
+     "bytes": 3730,
+     "hash": "39209aed4d5fedc8397d6deaf2a25a0900c14c81c08d4115e2fd092ba01fb606"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-state",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-state.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ba3c72dd0340fffa71a723f13a88cb115f8f0605a3908ab0e0698c61c47e1ad2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-state-48.webp",
+     "bytes": 1680,
+     "hash": "5b34d243079f186c2c377b51a87d9048a2fe9a9e0bef71305839b6a671742d86"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-state-96.webp",
+     "bytes": 3378,
+     "hash": "693fc236b37f1ec3f87721ea85a6342545132d10a048ab130cf83ba5065bca70"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-techtree",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-techtree.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bc0992b53ec5eebe95765058a758fe4ae2ac7079ddeb214c460a2be819ba00b1",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-techtree-48.webp",
+     "bytes": 1786,
+     "hash": "51fc3e1834acb0ec61f160a8ed580112988516c36813fb3f40232ff9b5e2f402"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-techtree-96.webp",
+     "bytes": 3790,
+     "hash": "0099abf8bc66c632cf50105ec8308134f6a00ef10aab152179fb800d35e37f32"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-trade",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-trade.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f6fe951598d8afe8672c501c3034060416cfe4b8e80daf688b685a5afdd3408b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-trade-48.webp",
+     "bytes": 2244,
+     "hash": "d1265669032ef77528cc7bf025a557421b8527ae4554e0136402301373cdf9e2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-trade-96.webp",
+     "bytes": 5444,
+     "hash": "5980526faa0bdcdcde467b0cf0b694ae3ae59dd66b9e4fde1511cd22578de99a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-verdict",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-verdict.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "55dd6c0891e808248c5612fc86e46b456da88ec8b4391eb07dc544768511253b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-verdict-48.webp",
+     "bytes": 2356,
+     "hash": "65dded715d782dea56e7d11b23cfbb9bcc3cd988f9f61b0a569d41ae0f657cf2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-verdict-96.webp",
+     "bytes": 5602,
+     "hash": "f4ba3bfb61ea5da6283416887a834eea7db55d69935f827f41f7af52ab31496b"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-why",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-why.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "89d17f71ee444653274c3d2f339f8f0bf22b0bc32b39cf3ac320b6285e9b8c7a",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-why-48.webp",
+     "bytes": 2068,
+     "hash": "eb94464dea41780cbc7977c6026af29498fb703b49eae9d96929b88bc46d9876"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-why-96.webp",
+     "bytes": 4542,
+     "hash": "1a7641f4aa8b108865e072179d97ee6d531deeb9e491d4bb7ce713b30dc24407"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-workforce",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-workforce.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0f64fe786ecc48f32d15012b60b677dbe193aea5dec345abfa70c47d2e06b2b5",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-workforce-48.webp",
+     "bytes": 2310,
+     "hash": "b15febe1d76b6fc39865b19acafdb7385942b45c50c777d69a13c1b161f8c5b2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-workforce-96.webp",
+     "bytes": 5058,
+     "hash": "ce9418c69bf504d4babbb6f331f7d8c4de61b432bc04cf42fcadb77e2c6b13cf"
     }
    ]
   }
