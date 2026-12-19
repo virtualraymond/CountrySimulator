@@ -113,13 +113,15 @@ const CSS = `
 .lc-step.zero { opacity: .55; }
 .lc-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
 .lc-k { display: flex; gap: 5px; align-items: center; font-size: 12px; min-width: 0; }
-.lc-k .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-k .w { flex: 1; min-width: 0; line-height: 1.25; }
 .lc-k .n { color: #f3e6a8; font-variant-numeric: tabular-nums; }
 .lc-list { display: flex; flex-direction: column; gap: 2px; }
 .lc-r { display: flex; gap: 8px; align-items: center; padding: 4px 6px; cursor: pointer; border: 1px solid transparent; background: #0b151c60; }
 .lc-r:hover, .lc-r:focus-visible { border-color: var(--gold-lo); background: #2b4256; outline: none; }
-.lc-r .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--serif); }
-.lc-r .v { font-variant-numeric: tabular-nums; color: #f3e6a8; white-space: nowrap; }
+/* name and value share a line; a value too long for it drops below the name and wraps, so neither the name nor the row's button is pushed out */
+.lc-rb { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; }
+.lc-r .nm { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--serif); }
+.lc-r .v { min-width: 0; font-variant-numeric: tabular-nums; color: #f3e6a8; line-height: 1.3; }
 .lc-ra { display: inline-flex; gap: 3px; align-items: center; padding: 2px 7px; font-size: 12px; flex: none; }
 .lc-ra .ic, .lc-act .ic { flex: none; }
 .lc-more, .lc-note { color: var(--dim); font-size: 12px; display: flex; gap: 5px; align-items: center; }

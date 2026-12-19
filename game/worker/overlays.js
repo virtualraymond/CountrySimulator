@@ -23,6 +23,7 @@ import { DIPLO } from '../core/politics/consts.js';
 import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
 import { stateStarvation } from '../core/pop/starve.js';
+import { LIMIT } from '../core/map/land.js';
 
 /** [id, group, player name, phase that fills it (null = data now)] in menu order; V cycles inside a group. */
 const LIST = [
@@ -139,13 +140,15 @@ function resources(env) {
       : dep && typeof dep === 'object' ? Object.entries(dep).filter(([, v]) => v > 0) : [];
     const crops = Array.isArray(r.crops) ? r.crops : [];
     const allowed = Array.isArray(r.allowed) ? r.allowed : [];
+    // a deposit by its good's name; a crop by the building it lets the state hold (the crop key is a land kind, not a good: pasture is a Stock run)
     const gName = (g) => t.goods?.rows?.find((x) => x.id === g)?.name ?? g;
-    const words = [...list.map(([g]) => gName(g)), ...crops.map(gName), ...allowed];
+    const cName = (c) => t.goods?.rows?.find((x) => x.id === c)?.name ?? t.buildings?.rows?.find((b) => LIMIT[b.id]?.[2] === c)?.name ?? null;
+    const mines = [...list.map(([g]) => gName(g)), ...allowed], farms = crops.map(cName).filter(Boolean);   // a crop no building grows yet is nothing to build
     return { v: list.length + crops.length + allowed.length, band: list.length || allowed.length ? 'raw' : crops.length ? 'crops' : 'none',
-      label: words.join(', ') || '—', mark: null, deposits: Object.fromEntries(list), crops, allowed };
+      label: [mines.join(', '), farms.join(', ')].filter(Boolean).join(' · ') || '—', mark: null, deposits: Object.fromEntries(list), crops, allowed };
   });
-  return { id: 'resources', group: 'land', compare: 'Deposits (and buildings only this state may hold)',
-    legend: [{ band: 'raw', word: 'mine or well deposits', icon: 'g-raw' }, { band: 'crops', word: 'plantation crops only', icon: 'grain' }, { band: 'none', word: 'none', icon: '—' }], states };
+  return { id: 'resources', group: 'land', compare: 'What each state can hold',
+    legend: [{ band: 'raw', word: 'has mines', icon: 'g-raw' }, { band: 'crops', word: 'crops only', icon: 'grain' }, { band: 'none', word: 'neither', icon: '—' }], states };
 }
 
 function freight(env, args) {

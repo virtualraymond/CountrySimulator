@@ -245,18 +245,18 @@ function markets(store, tables, m, sel) {
     const fl = (flagChip(A.band?.[i] ?? 0) + ((A.band?.[i] ?? 0) > 0 && A.demand?.[i] > 0 && ok(A.fill?.[i]) ? ` <small class="num" title="bought ÷ wanted: the share of buy orders filled (rationed: every stock in the state is empty)">${esc(pct(Math.min(1, A.fill[i])))} filled</small>` : ''))
       || bandOf(A.price?.[i], A.goodsLocalBase?.[i] ?? store.static?.goodsBase?.[g]);
     rows.push({ key: gid, cls: gid === sel ? 'sel' : null, cells: {
-      g: goodChip(gid, goodName(tables, gid)),
+      g: goodChip(gid, goodName(tables, gid)) + `<div class="sv-sub">${goCell(gid)}</div>`,   // where to see it, under its name: a fifth column ran past the side panel's edge
       p: priceChip(A.price?.[i], A.goodsLocalBase?.[i] ?? store.static?.goodsBase?.[g], { good: gid, name: goodName(tables, gid), explain: priceId(m.sid, gid), open: false, icon: false }) + (yearPx?.s === s ? yearChip(g) : '') + `<div class="sv-sub">${fl}</div>`,
       sd: supplyDemand(A.supply?.[i], A.demand?.[i]),
-      st: stockCell(A, i), go: goCell(gid) } });
+      st: stockCell(A, i) } });
   }
   for (let k = 0; k < nK; k++) {
     const i = s * nK + k, kid = svc[k];
     rows.push({ key: kid, cells: { g: goodChip(kid, goodName(tables, kid), { cat: 'service' }), p: priceChip(A.sPrice?.[i], A.sBase?.[i], { explain: spriceId(m.sid, kid), open: false, icon: false }) + `<div class="sv-sub">${flagChip(A.sBand?.[i] ?? 0, { service: true })}</div>`,
       sd: supplyDemand(A.sSupply?.[i], A.sDemand?.[i]), st: '' } });
   }
-  return table({ cols: [{ key: 'g', label: 'Good', icon: 'market', sort: true }, { key: 'p', label: 'Price and band', icon: 'coin', sort: true },
-    { key: 'sd', label: 'Offered / wanted', icon: 'supply' }, { key: 'st', label: 'Stock', icon: 'crate', num: true, sort: true, title: 'Weeks all stocks here last at this week\'s orders, and the units; hover a figure for the state store and the weekly flows' }, { key: 'go', label: 'See in', title: 'Buildings that make it here, its market, trade routes, price map', icon: 'building' }], rows, empty: 'No market in this state', cls: 'sv-mk', sortId: 'state-markets', iconHead: true });
+  return table({ cols: [{ key: 'g', label: 'Good', sort: true, title: 'The good; under it, the buildings that make it here, its market, trade routes and price map' }, { key: 'p', label: 'Price', sort: true, title: 'Local price against its base, the change over a year, and the band' },
+    { key: 'sd', label: 'Offered / wanted', title: 'Units offered and wanted here this week' }, { key: 'st', label: 'Stock', num: true, sort: true, title: 'Weeks all stocks here last at this week\'s orders, and the units; hover a figure for the state store and the weekly flows' }], rows, empty: 'No market in this state', cls: 'sv-mk', sortId: 'state-markets' });
 }
 
 /** marketActionsHtml(store, tables, m, good) -> the action panel (own states) or the read-only note (foreign). */
@@ -753,9 +753,9 @@ const CSS = `
 .sv-acts label { display: inline-flex; gap: 5px; align-items: center; }
 table.sv-mk tbody tr[data-key] { cursor: pointer; }
 /* night 3: at 1280 px this table ran 177 px past its scroller; headers and the link cell wrap, the links in two rows */
-table.sv-mk th { white-space: normal; } table.sv-mk td:last-child { white-space: normal; } table.sv-mk .sv-gos { flex-wrap: wrap; max-width: 120px; }
+table.sv-mk th { white-space: normal; } table.sv-mk .sv-gos { flex-wrap: wrap; }
 table.sv-mk td, table.sv-mk th { padding-left: 4px; padding-right: 4px; }
-table.sv-mk .sd-bar { width: 44px; } table.sv-mk .sv-gos { max-width: 70px; } table.sv-mk td { vertical-align: middle; } table.sv-mk .pc-d { white-space: nowrap; }
+table.sv-mk .sd-bar { width: 44px; } table.sv-mk td { vertical-align: middle; } table.sv-mk .pc-d { white-space: nowrap; }
 .sv-mix { display: flex; height: 12px; margin: 4px 0 2px; border-radius: 2px; overflow: hidden; border: 1px solid #00000055; } .sv-mix span { min-width: 1px; }
 .sv-mixl { margin: 0 0 6px; font-size: 12px; } .sv-mixl .pf { color: var(--pf); } .sv-mixo { color: var(--dim); }
 .sv-short { list-style: none; padding: 0; margin: 2px 0 6px; display: grid; gap: 4px; font-size: 12.5px; } .sv-short li { display: flex; gap: 6px; align-items: baseline; } .sv-short b.mv { color: var(--gold-hi); white-space: nowrap; }

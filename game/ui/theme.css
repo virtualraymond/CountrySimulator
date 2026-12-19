@@ -512,6 +512,7 @@ table.kt .empty-row { color: var(--dim); }
 #panel[data-kind="side"] .pn-title { font-size: 19px; letter-spacing: .05em; }
 #panel[data-kind="side"] .pn-btn { width: 32px; height: 32px; }
 #panel[data-kind="side"] #screen { padding: 8px 10px 12px; box-shadow: none; }
+#panel[data-kind="side"] table.kt td:not(.n) { white-space: normal; }   /* a 440-px panel: text cells wrap so a table fits the panel instead of running past its edge; figures stay on one line */
 #panel[data-kind="wide"] { top: var(--topbar-h); bottom: 0; left: var(--nav-w); width: min(900px, calc(var(--uiw) - var(--nav-w) - 280px)); max-width: calc(var(--uiw) - var(--nav-w)); padding: 0; border-radius: 0;
   background: var(--body); border-right: 2px solid var(--gold-lo); box-shadow: 6px 0 16px #000a; }
 #panel[data-kind="wide"]::before, #panel[data-kind="wide"]::after { display: none; }

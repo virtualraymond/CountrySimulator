@@ -95,7 +95,7 @@ const LENS = {
     acts: () => [open('Open Diplomacy', 'diplomacy', 'diplomacy')] },
   terrain: { q: 'What land each state has: it decides what can be farmed or mined.', list: 'none',
     acts: () => [open('Construction', 'crane', 'planner')] },
-  resources: { q: 'Where the deposits are: mines and plantations can only go there.', list: 'mine',
+  resources: { q: 'Which mines and plantations each state can hold: they can only go where the land allows.', list: 'mine', order: 'most first',
     rowAct: (env, st, sid) => ({ label: 'Build', icon: 'crane', screen: 'planner', args: { state: sid }, title: `Pick a building to construct in ${nm(env.tables, 'states', sid)}` }),
     acts: () => [open('Construction', 'crane', 'planner')] },
   weather: { q: 'How this year’s harvest compares with a normal year.', list: 'mine', sort: 'asc',
@@ -245,10 +245,10 @@ export function lensCardHtml(reply, env) {
   const key = env.key ? `<section class="lc-key" aria-label="key"><div class="lc-cmp">${esc(reply.compare ?? '')}</div>${env.key}</section>` : '';
   const rows = rankRows(reply, env);
   const word = spec.list === 'nations' ? 'Nations' : 'Your states';
-  const order = spec.sort === 'asc' ? 'lowest first' : 'highest first';
+  const order = spec.order ?? (spec.sort === 'asc' ? 'lowest first' : 'highest first');
   const list = spec.list === 'none' ? '' : `<section class="lc-list" aria-label="${esc(word)}"><div class="lc-lh">${esc(word)} <small>${esc(rows.length ? order : '')}</small></div>`
     + (rows.length ? rows.slice(0, ROWS).map((r) => `<div class="lc-r" data-lc-state="${esc(r.sid)}" data-s="${r.s}"${spec.list === 'nations' ? ` data-lc-nation="${esc(env.nationIds?.[r.n] ?? '')}"` : ''} tabindex="0" role="button" title="${esc(spec.list === 'nations' ? `Open ${r.name}` : `Open ${r.name}`)}">`
-      + `<span class="lg-sw" style="background:${esc(bandFill(r.st.band, env.nationColour))}" aria-hidden="true"></span><span class="nm">${esc(r.name)}</span><span class="v">${esc(r.text || DASH)}</span>`
+      + `<span class="lg-sw" style="background:${esc(bandFill(r.st.band, env.nationColour))}" aria-hidden="true"></span><span class="lc-rb"><span class="nm">${esc(r.name)}</span><span class="v">${esc(r.text || DASH)}</span></span>`
       + `${spec.rowAct ? actHtml(spec.rowAct(env, r.st, r.sid), 'lc-ra') : ''}</div>`).join('')
       + (rows.length > ROWS ? `<div class="lc-more">and ${rows.length - ROWS} more: hover the map for each</div>` : '')
       : `<div class="lc-more">${esc(spec.empty ?? (spec.list === 'nations' ? 'No other nations to show.' : 'Nothing to show in your states.'))}</div>`) + '</section>';
