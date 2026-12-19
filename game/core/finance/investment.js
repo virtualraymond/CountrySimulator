@@ -8,7 +8,7 @@ import * as banks from './banks.js';
 import * as firms from './firms.js';
 import { hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
-import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
+import { recipeOf, recipeById, salesShare, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepGroupsOf, stepsOf, stepRow, needsRiver, hasRiver, priceSwitch } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
@@ -380,7 +380,7 @@ function bestItemPrice(world, tables, s, item) {
   for (let m = 0; m < nS; m++) {
     if (m === s) continue;
     const c = P.cost[s * nS + m];
-    if (!(c < Infinity) || !(world.markets.demand[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
+    if (!(c < Infinity) || !((world.markets.localWanted ?? world.markets.buyLocal ?? world.markets.demand)[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
     const net = (world.markets.pe[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
     if (net > best) best = net;
   }
@@ -414,17 +414,17 @@ export function outPerUnit(world, tables, s, r, o) {
 /** marginWeek(world, tables, s, recipe) -> profit per unit of capacity per week at today's prices and wages. */
 function marginWeek(world, tables, s, r, outPrice = itemPrice, inPrice = itemPrice, k = 1) {   // k: throughput (economy of scale, scale.js) on goods, not staff
   let m = 0;
-  for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
-  for (const x of r.inputs) m -= x.perCap * inPrice(world, tables, s, x.item);
-  for (const x of r.runGoods) m -= x.perCap * inPrice(world, tables, s, x.item);
+  for (const o of r.outputs) m += k * outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
+  for (const x of r.inputs) m -= k * x.perCap * inPrice(world, tables, s, x.item);
+  for (const x of r.runGoods) m -= k * x.perCap * inPrice(world, tables, s, x.item);
   for (const x of r.staff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
   return m;
 }
 
 /** revenueWeek(world, tables, s, recipe) -> revenue per unit of capacity per week: its outputs at today's prices (the first term of marginWeek). */
-function revenueWeek(world, tables, s, r, outPrice = itemPrice) {
+function revenueWeek(world, tables, s, r, outPrice = itemPrice, k = 1) {
   let v = 0;
-  for (const o of r.outputs) v += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
+  for (const o of r.outputs) v += k * outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
   return v;
 }
 
@@ -608,7 +608,7 @@ function noteTrade(ctx, inv) {
   for (let s = 0; s < nS; s++) {
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      inv.buyAcc[s * nI + g] += m.buyLocal ? m.buyLocal[i] : m.demand[i];
+      inv.buyAcc[s * nI + g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i];
       inv.makeAcc[s * nI + g] += f.made[i];
     }
     for (let k = 0; k < nK; k++) {
@@ -645,7 +645,9 @@ export function recordProfits(ctx) {
   const m = world.markets, f = world.flows;
   for (let i = 0; i < nS * nG; i++) {
     inv.avgPrice[i] += (m.price[i] - inv.avgPrice[i]) * AVG_PRICE_WEEK;
-    inv.fillAcc[i] += m.fill[i];
+    // Export bids and orders below the clearing price cannot delay local construction.
+    const wanted = m.localWanted?.[i];
+    inv.fillAcc[i] += wanted == null ? m.fill[i] : wanted > 0 ? Math.max(0, 1 - m.localWait[i] / wanted) : 1;
   }
   noteCpPrice(world, tables, AVG_PRICE_WEEK);   // construction points: 12-month mean price per state
   for (let s = 0; s < nS; s++) {
@@ -946,9 +948,19 @@ export function nationDemand(ctx, n) {
       imp[g] += (f?.shippedIn?.[i] ?? 0) - (f?.shippedOut?.[i] ?? 0);
       if (H?.buyG) for (let p = 0; p < nP; p++) goodSpend[g] += H.buyG[(s * nP + p) * nG + g];
     }
+    if (H?.needSpend) for (let j = 0; j < N.nN; j++) spend[j] += H.needSpend[s * N.nN + j];
     for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
   }
-  N.list.forEach((nd, j) => { for (const it of nd.items) if (it.kind === 'good') spend[j] += goodSpend[it.idx]; });
+  // Before the first detailed settlement older saves only know totals by good.
+  // Credit each once, in the same priority order as the household purchase.
+  if (!H?.needSpend) {
+    const counted = new Set();
+    N.list.forEach((nd, j) => {
+      for (const it of nd.items) if (it.kind === 'good' && !counted.has(it.idx)) {
+        spend[j] += goodSpend[it.idx]; counted.add(it.idx);
+      }
+    });
+  }
   for (let g = 0; g < nG; g++) imp[g] = Math.max(0, imp[g]);
   return { spend, ord, wait, foreign: foreignNeed(world, tables, n), imp, svcWait, gSpend: goodSpend, N };
 }
@@ -967,9 +979,9 @@ export function nationDemand(ctx, n) {
  * holds those). pr(add, st): the price also counts the level's own output at the share st it makes. A service output: the
  * nation's unfilled orders.
  */
-export function newOrders(ctx, D, s, r, o, book = null, pr = null) {
+export function newOrders(ctx, D, s, r, o, book = null, pr = null, kE = 1) {
   const { world, tables } = ctx, nG = world.dims.nGoods;
-  const q = outPerUnit(world, tables, s, r, o);
+  const q = kE * outPerUnit(world, tables, s, r, o);
   if (!(q > 0)) return { st: 0, add: 0 };
   if (o.item.kind !== 'good') return { st: Math.min(1, (D.svcWait[o.item.idx] ?? 0) / q), add: 0 };
   const g = o.item.idx, can = makeable(world, tables), pe = world.markets.pe[s * nG + g];
@@ -993,7 +1005,8 @@ export function newOrders(ctx, D, s, r, o, book = null, pr = null) {
   // imports the other buyers take (households' own imports are in their spending above), at today's price
   const impOther = Math.max(0, (D.imp?.[g] ?? 0) - (pe > 0 ? (D.gSpend?.[g] ?? 0) / pe : 0));
   const firm = D.wait[g] + (D.foreign?.[g] ?? 0) + impOther;   // units bought whatever the price
-  const at = (p) => (p > 0 ? { st: Math.min(1, (firm + money / p) / q), add: more / p } : { st: Math.min(1, firm / q), add: 0 });
+  const committed = (book?.qs?.[g] ?? 0) - (book?.qb?.[g] ?? 0);
+  const at = (p) => ({ st: clamp((firm + (p > 0 ? money / p : 0) - committed) / q, 0, 1), add: p > 0 ? more / p : 0 });
   if (!pr) return at(pe);
   const prAt = (p) => pr(more / p, at(p).st);
   if (!(more > 0)) { const p0 = pr(0, at(pe).st); return at(p0); }
@@ -1031,7 +1044,7 @@ export function foreignNeed(world, tables, n) {
       reach[cls] = ok;
     }
     const ok = reach[cls];
-    for (let d = 0; d < nS; d++) if (ok[d]) { const i = d * nG + g; out[g] += m.buyLocal[i] * Math.max(0, 1 - m.fill[i]); }
+    for (let d = 0; d < nS; d++) if (ok[d]) { const i = d * nG + g; out[g] += m.localWait?.[i] ?? m.buyLocal[i] * Math.max(0, 1 - m.fill[i]); }
   }
   return out;
 }
@@ -1039,22 +1052,62 @@ export function foreignNeed(world, tables, n) {
 /** sellThroughNew(ctx, D, s, r, o, book) -> newOrders(...).st at today's price (no forecast): the share of the output that would sell. */
 export const sellThroughNew = (ctx, D, s, r, o, book = null) => newOrders(ctx, D, s, r, o, book).st;
 
+// Existing sellers can refill a sales-limited line before another level gains buyers.
+// Never turn a missing worker, a closed level or an input shortage into spare supply.
+// The labour plan already uses normal sales and excess inventory to set its target.
+function expansionDemand(ctx, n, book, staffSP, peasants) {
+  const { world, tables } = ctx, { nGoods: nG, nStates: nS } = world.dims;
+  const m = world.markets, nat = world.states.nation;
+  if (!book || !m.localWanted || !m.sellOrd) return null; // older saves before settlement
+  const spare = new Float64Array(nG);
+  for (const b of world.buildings) {
+    if (b.plot || b.closed || b.into != null || nat[b.state] !== n || !(openCap(b) > 0)) continue;
+    const r = recipeOf(tables, b), o = mainOut(r);
+    if (o?.item.kind !== 'good') continue;
+    const planned = salesShare(world, tables, b);
+    if (!(planned < 1)) continue;
+    const staff = staffRoom(ctx, b.state, r, staffSP, peasants);
+    const available = staff.perCap > 0 ? staff.free / staff.perCap : Infinity;
+    const idle = Math.min(available, openCap(b) * Math.max(0, 1 - Math.max(planned, b.run ?? 0)));
+    const scale = idle * eosMult(world, tables, b) * (b.inFactor ?? 1);
+    for (const x of r.outputs) if (x.item.kind === 'good')
+      spare[x.item.idx] += scale * outPerUnit(world, tables, b.state, r, x);
+  }
+  const foreign = foreignNeed(world, tables, n), gf = goodFreight(tables);
+  // Only charge distant unmet orders to an expansion that can deliver at its
+  // quoted local price. Already realised net shipments stay in the national book.
+  const reachable = new Map();
+  // The mint buys unsold bullion outside the order book (currency.mine).
+  const bullion = !world.nations.goldMiner?.some(x => x > 0);
+  const gold = tables.goods.index.get('gold'), silver = tables.goods.index.get('silver');
+  return (s, g) => {
+    if (bullion && (g === gold || g === silver)) return Infinity;
+    const i = s * nG + g;
+    if (!reachable.has(i)) {
+      let abroad = 0;
+      if (foreign[g] > 0) {
+        const paths = pathsFor(world, tables, gf.cls[g]), par = world.nations.par;
+        for (let d = 0; d < nS; d++) {
+          const j = d * nG + g;
+          if (nat[d] === n || !(m.localWait?.[j] > 0)) continue;
+          const cost = paths.cost[s * nS + d];
+          if (!Number.isFinite(cost)) continue;
+          const net = (m.pe[j] - gf.bulk[g] * cost) * (par ? par[nat[d]] / par[n] : 1);
+          if (net >= m.pe[i]) abroad += m.localWait[j];
+        }
+      }
+      reachable.set(i, book.buy[g] - foreign[g] + abroad - Math.max(0, book.sell[g] - book.imp[g]) - spare[g]);
+    }
+    return Math.max(0, reachable.get(i) + book.qb[g] - book.qs[g]);
+  };
+}
+
 /**
  * candidates(ctx, n) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
- * return - hurdle, best first, dense order on ties. Owner rule 1 (16 Dec 2026): exp is the TYPE's across nation n (the
- * per-unit ring of its states weighted by their OPEN capacity: mothballed levels out of K, owner answer to the
- * investment audit, B1) once n has open capacity of it (audit B5: was >= PIPE_MIN_UNITS, 5 levels on the full map), else
- * the new-line rule in the state (NEW_LINE x 52 x today's full-run margin x confK). place = { newLine (no capacity and no
- * live site of the type in the state), imports (last month the state's own buyers ordered more of the main output than
- * the state made off the plots, owner rule 2), gapUnits (that gap in capacity units: (buys - makes) ÷ a unit's month
- * output; audit M4), own (the STATE's own return { exp, ret, ring }: its own ring when it has open levels of the type
- * (ring true), else the new-line rule there; owner growth answer of 16 Dec 2026 / audit M6 (a); replaces the sells gate,
- * moot under the reference oversupply rule), moth (the state has mothballed levels of the type: reopen first, audit M5), room (levels
- * left under the level limit, audit B3), staff (staffRoom) } for plan's placement. scale (projectSize): the open
- * capacity in the state for a present line (audit M2 (a): at most 10% of its levels a project), max(NEW_LINE_MIN,
- * NEW_LINE_POP x pop) for a new line. Pure read of the world: expectedProfit (ringMeans, conf of n), no pipeline
- * discount (coming is always 0, as in Victoria 3; building under way counts only toward siteLimit), shortage (shortageSignal on the scarcest construction input:
- * test model iron, full tables every build material), hurdle at the cheapest bank's rate.
+ * return - hurdle, best first. Existing lines earn the increase in operating
+ * profit, including price changes on their own levels. A new line gets the
+ * entry factor and its best price after freight. The profit ring supplies the
+ * trend only. Placement checks room, staffing, local returns and financing.
  * h (default n): a host nation whose states n's owners may build in (politics/rank.js investRight, Trade League Foreign investment 3): the
  * states, demand, sites, staff and forecast book are h's (V3 concept_foreign_investment: the workforce and market are the host's), the
  * rate, confidence and techs n's; cost is in h's money; each such candidate carries host = h.
@@ -1106,6 +1159,7 @@ export function candidates(ctx, n, h = n, audit = null) {
   // Forecast prices (Raymond, 18 Dec 2026; forecast.js): the nation's queued and building levels count against today's prices; test-model rows keep today's
   const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, h) : null;
   Object.defineProperty(out, 'fc', { value: fc });
+  const remaining = expansionDemand(ctx, h, fc, staffSP, peasants);
   let nDem = null;
   const openM = openMixes(world, tables);
   const nd = () => (nDem ??= nationDemand(ctx, h));
@@ -1126,7 +1180,8 @@ export function candidates(ctx, n, h = n, audit = null) {
       // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
       const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
       // economy of scale (scale.js): one more level of the live building adds its own throughput and 1% on every level under the cap
-      const kE = liveIdx[s * nT + t] >= 0 ? eosMarginal(world, tables, world.buildings[liveIdx[s * nT + t]]) : 1;
+      const live = world.buildings[liveIdx[s * nT + t]];
+      const currentScale = eosMarginal(world, tables, live);
       // Raymond, 17 Dec 2026: a new level is valued at today's prices and wages in its own state (a full week's margin),
       // not at the past profit of the buildings already there; the profit rings give only the trend shown to the player.
       // Raymond, 18 Dec 2026: at forecast prices (forecast.js): today's price x V3's price with the queued levels and this one counted.
@@ -1135,18 +1190,22 @@ export function candidates(ctx, n, h = n, audit = null) {
       if (ringed) { const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R)); trend = recent12 - older24; }
       const useFc = fc && !isTestModel(row), useSt = !isTestModel(row) && !!world.markets?.sellOrd;
       const value = (book, withOwn = true, lines = false) => {
-        // Owners count only what will sell (Raymond, 18 Dec 2026): output x sell-through, the nation's existing levels' realized
-        // sales, or for a type the nation lacks, the households' spending and buildings' orders it could take (newOrders), the
-        // households' new orders counted in the forecast book so the price and the units they buy agree
-        // (before the first market week there are no sales to read: today's full output, as test-model rows keep)
+        // A sale of every unit made is compatible with idle capacity. Apply the
+        // observed sell share only up to the orders left after feasible supply.
+        const kE = book ? book.marginal(s, row.id) : currentScale;
         const stK = new Map(), extra = new Map();
         if (useSt) {
           const st = natCap[t] > 0 ? sellThrough(inv, h, t, nT) : null;
           for (const x of r.outputs) {
             const k = itemKey(x.item, nG);
+            if (natCap[t] > 0 && remaining && x.item.kind === 'good') {
+              const q = kE * outPerUnit(world, tables, s, r, x);
+              stK.set(k, q > 0 ? Math.min(st ?? 1, remaining(s, k) / q) : 0);
+              continue;
+            }
             if (st !== null) { stK.set(k, st); continue; }
-            const pr = book && x.item.kind === 'good' ? (u, sh = 1) => book.priceFn(r, s, itemPrice, withOwn, new Map([[k, u]]), sh)(world, tables, s, x.item) : null;
-            const d = newOrders(ctx, nd(), s, r, x, book, pr);
+            const pr = book && x.item.kind === 'good' ? (u, sh = 1) => book.priceFn(r, s, itemPrice, withOwn, new Map([[k, u]]), sh * kE)(world, tables, s, x.item) : null;
+            const d = newOrders(ctx, nd(), s, r, x, book, pr, kE);
             stK.set(k, d.st);
             if (d.add > 0) extra.set(k, d.add);
           }
@@ -1154,11 +1213,24 @@ export function candidates(ctx, n, h = n, audit = null) {
         // Raymond, 19 Dec 2026: a building makes only what sells (labour/market.js staffs to its sales), so the level runs at
         // the share of its main output that sells: its inputs, wages and own orders in the book are that share of a full run
         const run = Math.min(1, Math.max(0, stK.get(itemKey(o.item, nG)) ?? 1));
-        const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra, run) : base);
+        const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra, run * kE) : base);
         const inP = P(itemPrice), outL = P(itemPrice), outN = newLine ? P(bestItemPrice) : outL, outB = P(bestItemPrice);
-        const newLineExp = INVEST.NEW_LINE * 52 * run * marginWeek(world, tables, s, r, outB, inP) * confK;
-        const here = 52 * run * marginWeek(world, tables, s, r, outL, inP, kE) * confK;
-        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: run * revenueWeek(world, tables, s, r, outN, kE), bal: run * marginWeek(world, tables, s, r, outN, inP, kE), run, kE };
+        // Reprice goods on the levels this expansion joins. Competitors' profits
+        // do not belong to this building. Existing payroll cancels in the difference.
+        let impact = 0;
+        if (book && withOwn && run > 0 && remaining && book.levels(s, row.id) > 0) {
+          const prior = book.priceFn(r, s, itemPrice, false);
+          const levels = book.levels(s, row.id);
+          const committed = Math.max(0, levels - (live?.levels ?? live?.capacity ?? 0));
+          const active = committed + (live ? openCap(live) * (live.run ?? 1) * (live.inFactor ?? 1) : 0);
+          const units = active * eosMult(world, tables, { state: s, type: row.id, levels });
+          const delta = item => outL(world, tables, s, item) - prior(world, tables, s, item);
+          for (const x of r.outputs) impact += units * outPerUnit(world, tables, s, r, x) * delta(x.item);
+          for (const x of [...r.inputs, ...r.runGoods]) impact -= units * x.perCap * delta(x.item);
+        }
+        const newLineExp = INVEST.NEW_LINE * 52 * (run * marginWeek(world, tables, s, r, outB, inP, kE) + impact) * confK;
+        const here = 52 * (run * marginWeek(world, tables, s, r, outL, inP, kE) + impact) * confK;
+        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: run * revenueWeek(world, tables, s, r, outN, kE), bal: run * marginWeek(world, tables, s, r, outN, inP, kE), impact: remaining ? impact : null, run, kE };
         if (lines) {   // one level's goods and staff at the share it runs, valued as above (the build panel's hover, V3 CAN_EXPAND_BUILDING_TOOLTIP)
           res.out = r.outputs.map((x) => { const q = kE * run * outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
           res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: kE * run * x.perCap, value: kE * run * x.perCap * inP(world, tables, s, x.item) }));

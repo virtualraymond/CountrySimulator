@@ -10,6 +10,7 @@
 // the other nations' states it can ship to, as Victoria 3 counts world-market demand), and new home output replaces net
 // imports before it adds to the supply (imports plan from the need left after own output, markets-trade.md).
 import { baseOf, listServices } from '../state.js';
+import { eosMult, eosMarginal } from '../scale.js';
 import { plotGood } from '../households.js';
 import { outPerUnit, recipeOfType, levelRecipe, recipeMemo, foreignNeed } from './investment.js';
 import { RAIL_TYPE } from '../trade/rail.js';
@@ -69,7 +70,7 @@ export function makeBook(ctx, n) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      buy[g] += m.buyLocal ? m.buyLocal[i] : m.demand[i]; sell[g] += f.made[i];
+      buy[g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i]; sell[g] += f.made[i];
       if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
     }
     for (let k = 0; k < nK; k++) { buy[nG + k] += sv?.demand?.[s * nK + k] ?? 0; sell[nG + k] += sv?.supply?.[s * nK + k] ?? 0; }
@@ -81,17 +82,31 @@ export function makeBook(ctx, n) {
   }
   const foreign = foreignNeed(world, tables, n);
   for (let g = 0; g < nG; g++) buy[g] += foreign[g];
+  // Keep projected levels separate from live buildings. Only expansions in the same state share scale.
+  const projected = [];
+  const building = (state, type) => {
+    const byType = projected[state] ??= new Map();
+    if (!byType.has(type)) byType.set(type, { state, type, levels: 0 });
+    return byType.get(type);
+  };
   for (const bd of world.buildings) {
+    if (!bd.closed && bd.into == null && !bd.plot && world.states.nation[bd.state] === n)
+      building(bd.state, bd.type).levels += bd.levels ?? bd.capacity ?? 0;
     if (!bd.plot || !(bd.acct?.eaten > 0) || world.states.nation[bd.state] !== n) continue;
     const g = plotGood(tables);
     if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.eaten);
   }
   const book = { n, buy, sell, qb, qs, imp, queued: [], nG };
+  book.levels = (state, type) => building(state, type).levels;
+  book.marginal = (state, type) => eosMarginal(world, tables, building(state, type));
   let memo = recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
   book.add = (state, type, size) => {
     const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state);   // the method the queued levels will run
     if (!r || !(size > 0)) return;
-    for (const [k, b, sl] of levelFlows(world, tables, state, r, size)) { qb[k] += b; qs[k] += sl; }
+    const bd = building(state, type), before = bd.levels * eosMult(world, tables, bd);
+    bd.levels += size;
+    const delta = bd.levels * eosMult(world, tables, bd) - before;
+    for (const [k, b, sl] of levelFlows(world, tables, state, r, delta)) { qb[k] += b; qs[k] += sl; }
     book.queued.push({ state, type, size });
   };
   for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
@@ -99,8 +114,8 @@ export function makeBook(ctx, n) {
   /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k; new home output
    *  first replaces the net imports (imp), only the rest adds to the supply. */
   book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + Math.max(0, qs[k] + os - imp[k])) / v3Price(buy[k], sell[k]);
-  // withOwn false: the queued levels alone (V3's expansion impact compares both); run: the share of a full run the level
-  // makes (a building makes only what sells, labour/market.js), so its own orders are that share of a full level's
+  // withOwn false: the queued levels alone (V3's expansion impact compares both); run: effective throughput the level
+  // adds, including the caller's scale bonus and the share it can sell.
   book.priceFn = (r, s, base, withOwn = true, extra = null, run = 1) => {
     const own = new Map();
     if (withOwn) for (const [k, b, sl] of levelFlows(world, tables, s, r, run)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }

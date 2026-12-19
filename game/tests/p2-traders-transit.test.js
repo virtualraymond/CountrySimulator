@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, at } from '../core/state.js';
-import { Book } from '../core/market/clearing.js';
+import { Book, clearUniform } from '../core/market/clearing.js';
+import { CLS as BUYER } from '../core/market/rationing.js';
 import { HOLDER } from '../core/money.js';
 import * as traders from '../core/trade/traders.js';
 import { MODE, CLS } from '../core/trade/legs.js';
@@ -39,6 +40,34 @@ function bareWorld(tables) {
 }
 const ctxOf = (tables, world) => ({ tables, world, scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} });
 const GRAIN = 1;
+
+test('an eight-week transfer closes the landed price gap when both grain markets clear again', () => {
+  const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
+  const route = { key: 'na:a0>a2:grain', nation: 0, good: GRAIN, src: 0, dst: 2, legs: [0, 1], dir: [1, 1],
+    modes: [MODE.ROAD, MODE.ROAD], sea: null, flow: 0, waiting: 0, fill: [0, 0], age: 3, kept: 1 };
+  world.trade.routes.push(route);
+  function price(s, kept) {
+    const book = new Book();
+    book.reset(s, GRAIN, false);
+    book.addSellAt(HOLDER.BUILDING, 0, kept + 10, -1, 10, 0);
+    book.addBuyAt(HOLDER.BUILDING, 1, 10, 100, BUYER.BUILDING, -1, 0, 0);
+    clearUniform(ctx, book, { base: 10, cover: 13, eta: 4 });
+    close(book.soldTotal, 10);
+    return book.pStar;
+  }
+  // Both states produce what they consume. Only the one-off stock imbalance needs moving.
+  for (const [s, grain] of [[0, 130], [2, 5]]) {
+    world.buildings.push({ state: s, held: { grain }, outAvg: { grain: 10 } });
+    const i = at(world, s, GRAIN);
+    world.markets.flowAvg[i] = 10;
+    world.markets.pe[i] = price(s, grain);
+  }
+  traders.planFlows(ctx);
+  const moved = 8 * (route.target - route.anchor);
+  assert.ok(moved > 0 && moved < 130);
+  const rise = price(0, 130 - moved) - world.markets.pe[at(world, 0, GRAIN)];
+  close(price(2, 5 + moved), route.landed + route.conv * rise, 1e-6);
+});
 
 test('initTrade makes no purse: the owners keep their cash (one pot, markets-trade.md)', () => {
   const tables = makeTables();
@@ -102,7 +131,7 @@ test('buy at source, ship by the worst freight fill, lot arrives after transitWe
   const total = () => { let t = 0; for (let i = 0; i < world.stocks.qty.length; i++) t += world.stocks.qty[i] + world.stocks.inTransit[i]; return t; };
   const t0 = total();
   traders.dispatch(ctx);
-  close(route.waiting, 5);
+  close(route.waiting, 5); close(route.freightWait, 5);
   close(world.flows.shippedOut[at(world, 0, GRAIN)], 5); close(world.flows.shippedIn[at(world, 2, GRAIN)], 5);
   close(world.stocks.inTransit[at(world, 2, GRAIN)], 5); close(world.stocks.qty[at(world, 0, GRAIN)], 5);
   close(total(), t0);                                           // goods conserved: made - used = 0 this week
@@ -129,6 +158,7 @@ test('no cash: goods carried over buy no freight and stay waiting (R4 rule 6; re
   assert.equal(book.nBuy, 0);                                    // no freight bought without money
   traders.dispatch(ctx);
   assert.equal(route.waiting, 10); assert.equal(world.trade.lots.length, 0);
+  assert.equal(route.freightWait, 0, "unpaid transport is not missing freight capacity");
 });
 
 test('landed goods are offered in full by their trader (tag -3)', () => {

@@ -467,13 +467,13 @@ function unfoldHtml(ctx, q, r, view) {
 
 /** expandNow(r, view) -> Victoria 3's expansion impact (map_list_panel.gui GetExpansionRevenueImpact, "Predicted Earnings / week"):
  *  what one more level adds to the earnings of this state's building, at forecast prices: the new level's own Balance, less
- *  what its extra supply takes from the n levels built, queued or ordered here (n x the fall in each one's Balance). It turns
+ *  the effect on existing and queued levels. Before live settlement, estimate it from the change in unit balance. It turns
  *  red once the next level costs the others more than it earns, which tells how many levels to build. */
 export function expandNow(r, view) {
   const x = r.inv?.expand;
   if (!x) return null;
   const n = (r.built ?? 0) + (r.q?.queued ?? 0) + (r.q?.building ?? 0) + (view?.sent?.[r.state] ?? 0);
-  const drop = Math.max(0, x.balNo - x.bal) * n;
+  const drop = x.impact == null ? Math.max(0, x.balNo - x.bal) * n : -x.impact;
   return { ...x, n, drop, earn: x.bal - drop };
 }
 const signed = (v) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`;
@@ -502,8 +502,9 @@ export function expandTip(c, q, v, state, hint = null) {
   const out = [head];
   if (e) {
     out.push(row('coin', `${val(e.earn)} Predicted Earnings / week`));
-    if (e.n > 0) out.push(row('', e.drop >= 0.005 ? `new level ${esc(signed(e.bal))}, its extra supply ${esc(signed(-e.drop))} on the ${num(e.n, 0)} level${e.n === 1 ? '' : 's'} here`
-      : `its extra supply does not lower the price for the ${num(e.n, 0)} level${e.n === 1 ? '' : 's'} here: the nation still buys over twice what it gets (Victoria 3's price ceiling)`, ' info'));
+    if (e.run === 0) out.push(row('', 'No additional sales forecast after existing and queued production.', ' info'));
+    else if (e.n > 0 && Math.abs(e.drop) >= 0.005) out.push(row('',
+      `New level ${esc(signed(e.bal))} per week. Price changes on ${num(e.n, 0)} existing or queued level${e.n === 1 ? '' : 's'} change earnings by ${esc(signed(-e.drop))}.`, ' info'));
     if (e.prod != null) out.push(row('coin', `<b>${esc(money(e.prod))}</b> Predicted Productivity${r.built > 0 && e.prodNow != null ? ` (${val(e.prod - e.prodNow)} from current)` : ''} <small>a year per 1,000 workers</small>`));
   }
   const per = perLevel(r, q);
@@ -514,7 +515,7 @@ export function expandTip(c, q, v, state, hint = null) {
   if (e?.jobs?.length) out.push(`<div class="tip-s">Increased Employment:</div>` + e.jobs.map((j) => row('worker', `${esc(j.prof)}: <b class="pos">+${esc(kHeads(j.n))}</b> per level (wages ${esc(money(j.wage))} a week)`)).join(''));
   const labour = staffingText(r);
   if (labour) out.push(`<div class="tip-s">Available Labor:</div>${row('worker', esc(labour))}`);
-  const iv = r.block && !r.block.good ? `${r.block.label}: ${r.block.why}` : r.inv?.candidate && !r.block ? 'Private investors will build here on their own.' : '';
+  const iv = r.block && !r.block.good ? `${r.block.label}: ${r.block.why}` : r.inv?.candidate && !r.block && e?.run !== 0 ? 'Private investors will build here on their own.' : '';
   if (iv) out.push(row('crane', esc(iv), ' info'));
   out.push(`<div class="tip-hint">${icon('info')}${esc(face.off ? face.why : hint ?? `Click to queue ${num(face.size)} level${face.size === 1 ? '' : 's'} (Levels above sets how many).`)}</div>`);
   if (!face.off) out.push(`<div class="tip-hint">${shortcuts}</div>`);

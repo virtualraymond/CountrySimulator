@@ -36,8 +36,8 @@ export function pendingOf(sim, me) {
 }
 
 /** expandOf(tables, d) -> the hover of a + (Victoria 3 CAN_EXPAND_BUILDING_TOOLTIP) for one level from candidate.detail():
- *  bal / balNo its weekly Balance at forecast prices with and without itself (the expansion impact on the levels already
- *  there is their count x (bal - balNo), worked out in the panel, which knows the count), productivity (V3 concept_productivity:
+ *  bal / balNo its weekly Balance at forecast prices with and without itself (the forecast includes the impact on levels already
+ *  there after settlement), productivity (V3 concept_productivity:
  *  (revenue - input costs) x 52 / workforce, here per 1,000 workers, the wage unit) at forecast and at today's prices,
  *  and its goods and jobs. */
 function expandOf(tables, d) {
@@ -46,7 +46,7 @@ function expandOf(tables, d) {
   const staff = d.at.staff.reduce((a, x) => a + x.n, 0);
   const prod = (v) => staff > 0 ? 52 * (v.rev - v.in.reduce((a, x) => a + x.value, 0)) / staff : null;
   return {
-    bal: d.at.bal, balNo: d.no?.bal ?? d.at.bal, prod: prod(d.at), prodNow: prod(d.now),
+    bal: d.at.bal, impact: d.at.impact, run: d.at.run, balNo: d.no?.bal ?? d.at.bal, prod: prod(d.at), prodNow: prod(d.now),
     out: d.at.out.map((x) => ({ ...name(x.item), kind: x.item.kind, qty: x.qty, value: x.value })),
     in: d.at.in.map((x) => ({ ...name(x.item), kind: x.item.kind, qty: x.qty, value: x.value })),
     jobs: d.at.staff.map((x) => ({ prof: tables.professions?.rows?.[x.prof]?.name ?? 'Workers', n: x.n, wage: x.wage })),

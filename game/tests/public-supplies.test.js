@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { HOLDER } from '../core/money.js';
+import { shelfPrice } from '../core/market/curve.js';
 import { CLS } from '../core/market/rationing.js';
 import { Book, clearUniform } from '../core/market/clearing.js';
 import { createSim, runWeek } from '../core/tick.js';
@@ -19,9 +20,8 @@ test('a building bid exactly at the clearing price is served', async () => {
   const ctx = { tables, world, scratch: {} };
   let failed = 0;
   for (let q = 1; q <= 99; q++) {
-    // one seller: shelf 100, normal sales 100, cover 6, base 10; it offers q units at p = 10 x (600 / (100 - q))^(1/4)
-    const p = 10 * Math.pow(600 / (100 - q), 1 / 4);
-    if (p >= 17.5) continue;
+    // The bid is exactly the ask for the last of q units, including the taper.
+    const p = shelfPrice(10, 4, 100 - q, 100, 6);
     const bk = new Book(); bk.reset(0, 0, false);
     bk.addSellAt(HOLDER.BUILDING, 0, 100, -1, 100, 10);
     bk.addBuyAt(HOLDER.BUILDING, 1, q, p, CLS.BUILDING, -1, 0, 0);
@@ -46,14 +46,25 @@ test('shortage penalty: at most half, none when supplied', () => {
 test('1836 start: public buildings order and buy their materials, paid once by their owners', async () => {
   const { tables, hash } = await loadTables(FULL);
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
-  runWeek(sim); runWeek(sim);
-  const { world } = sim;
+  runWeek(sim);
+  const { world } = sim, charges = new Map();
+  runWeek(sim, { observe: { book(ctx, bk) {
+    for (let i = 0; i < bk.nBuy; i++) {
+      if (bk.bType[i] !== HOLDER.BUILDING || bk.bTag[i] > RUN_TAG(0)) continue;
+      const bd = world.buildings[bk.bId[i]];
+      charges.set(bd, (charges.get(bd) ?? 0) + bk.bGot[i] * bk.pStar);
+    }
+  } } });
   const pub = new Set(tables.buildings.rows.filter((r) => r.public).map((r) => r.id));
+  for (const bd of world.buildings) {
+    if (bd.type === 'government_offices' && !bd.method) assert.equal(bd.runFill?.length ?? 0, 0);
+  }
   let ordered = 0, filled = 0, paid = 0, trade = 0;
   for (const bd of world.buildings) {
-    if (!pub.has(bd.type) || bd.closed || !bd.runFill?.length) continue;
+    if (!pub.has(bd.type) || bd.closed || !charges.has(bd)) continue;
+    assert.ok(Math.abs(bd.acct.inputs - charges.get(bd)) < 1e-8, bd.id + ' pays for delivered materials once');
     ordered++;
-    if (bd.runFill.some((x) => x > 0)) filled++;
+    if (charges.get(bd) > 0) filled++;
     paid += bd.acct.inputs;
     if (bd.type === 'trade_centre') { trade++; assert.equal(bd.ownerType, HOLDER.OWNERS); }
     for (const x of bd.runFill) assert.ok(x >= 0 && x <= 1);

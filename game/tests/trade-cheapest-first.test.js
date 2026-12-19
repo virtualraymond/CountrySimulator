@@ -84,13 +84,41 @@ test('first exporter: a need no source has spare for becomes export orders where
   const { sim, world, routes } = setup((s) => 0.5 + 0.2 * s, []);   // no stock, no output anywhere: no source has spare
   const g = routes[0].good, m = world.markets;
   assert.ok(routes.length >= 2, `kept routes: ${routes.length}`);
-  m.buyLocal[at(world, 0, g)] = 100;   // the destination's own buyers want 100 a week
+  m.localWanted[at(world, 0, g)] = m.buyLocal[at(world, 0, g)] = 100;   // the destination's own buyers want 100 a week
   for (let w = 0; w < 13; w++) week(sim);
+  for (const r of routes) {
+    assert.ok(r.seedFlow > 0 && r.seedFlow <= r.order && r.seedFlow <= r.anchor);
+  }
   const seeded = routes.reduce((a, r) => a + r.firstOrder, 0);
   assert.ok(Math.abs(seeded - 100) < 1e-6, `first-exporter orders ${seeded}`);
   for (const r of routes) assert.ok(r.anchor > 0 && r.order > 0, `route from ${r.src}: anchor ${r.anchor}, order ${r.order}`);
   // a need that is only other traders' orders seeds nothing: an unfilled export order never seeds another
+  m.localWanted[at(world, 0, g)] = 0; // buyers still order 100 but cannot pay this price
+  week(sim);
+  assert.equal(routes.reduce((a, r) => a + r.firstOrder, 0), 0);
+  assert.ok(routes.some(r => r.seedFlow > 0), 'the seeded part decays with the anchor');
   m.buyLocal[at(world, 0, g)] = 0;
   week(sim);
   assert.equal(routes.reduce((a, r) => a + r.firstOrder, 0), 0);
+});
+
+test('import needs retain actual onward trade and exclude only eligible unfilled first exports after a route closes', () => {
+  const { sim, world, routes } = setup((s) => 0.5 + 0.2 * s, [1]);
+  const i = at(world, 0, routes[0].good), m = world.markets;
+  m.exportAvg[i] = 80;
+  m.seedWaitAvg[i] = 30;
+  // Of 100, local buyers need 20 and onward trade needs 50. The first quarter step is 17.5.
+  week(sim);
+  assert.equal(routes.reduce((sum, r) => sum + r.anchor, 0), 17.5);
+});
+
+test('a source reserves local use from the same weeks as its eligible exports', () => {
+  const { sim, world, bySrc } = setup((s) => 0.5 + 0.2 * s, [3]);
+  const cheap = bySrc(1), i = at(world, 1, cheap.good), m = world.markets;
+  world.buildings.find(b => b.state === 1 && b.outAvg && 'grain' in b.outAvg).outAvg.grain = 90;
+  m.flowAvg[i] = 100;
+  m.exportAvg[i] = 40;
+  cheap.avg = 0;
+  week(sim);
+  assert.equal(cheap.anchor, 7.5); // 90 made less 60 used locally leaves 30, first quarter step
 });

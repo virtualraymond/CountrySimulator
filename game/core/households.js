@@ -54,21 +54,21 @@ export function capitalOf(tables) {
   return c;
 }
 
-/** Per-tables lookups: service indices (Domestic service), staple-good mask. */
+/** Per-tables lookups: service indices and each good's uses in basket spending order. */
 const lookCache = new WeakMap();
 function lookups(tables, LP) {
   let L = lookCache.get(tables);
   if (L) return L;
   const svc = listServices(tables), nG = tables.goods.rows.length, nK = svc.length;
-  const stapleMask = new Uint8Array(nG);
+  const uses = Array.from({ length: nG }, () => []);
   for (const [i, n] of LP.needs.list.entries()) {
     for (const it of n.items) {
       if (it.kind !== 'good') continue;
-      if (i === LP.needs.staple) stapleMask[it.idx] = 1;
+      uses[it.idx].push({ need: i, slot: it.slot });
     }
   }
   L = { nK, kDom: svc.findIndex((x) => x.id === 'service'),
-    stapleMask, staple: stapleGood(tables, LP) };
+    uses, staple: stapleGood(tables, LP) };
   lookCache.set(tables, L);
   return L;
 }
@@ -249,8 +249,9 @@ function hh(ctx) {
   const { world, tables } = ctx;
   const G = world.households.cash.length, nG = world.dims.nGoods;
   if (ctx.scratch.hh && ctx.scratch.hh.spent.length === G) return ctx.scratch.hh;
-  const nK = lookups(tables, labourParams(tables)).nK;
+  const LP = labourParams(tables), nK = lookups(tables, LP).nK;
   ctx.scratch.hh = {
+    qSlot: new Float64Array(G * LP.needs.nSlots),
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
     spent: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
     stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G),
@@ -337,7 +338,8 @@ export function setBudgets(ctx, opts = {}) {
   const nS = world.dims.nStates, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
   ctx.scratch.hh = null;
   const sc = hh(ctx), lab = scratchOf(ctx);
-  // this week's spending per group on each good (buyG) and service (buyK), filled by noteBuy: display only (Population strata)
+  // Weekly spending per group and state spending on goods by need, filled by noteBuy.
+  if (!opts.start) (H.needSpend ??= new Float64Array(nS * N.nN)).fill(0);
   (H.buyG ??= new Float64Array(H.cash.length * nG)).fill(0);
   (H.buyK ??= new Float64Array(H.cash.length * nK)).fill(0);
   const plots = plotOf(world);
@@ -466,10 +468,14 @@ export function setBudgets(ctx, opts = {}) {
           for (const it of nd.items) {
             const sh = pr.share[it.slot];
             if (!(sh > 0)) continue;
-            if (it.kind === 'good') sc.qG[g * nG + it.idx] += qn * sh; else sc.qK[g * nK + it.idx] += qn * sh;
+            if (it.kind === 'good') {
+              const qty = qn * sh;
+              sc.qSlot[g * N.nSlots + it.slot] = qty;
+              sc.qG[g * nG + it.idx] += qty;
+              if (i === N.staple) sc.stapleQ[g] += qty;
+            } else sc.qK[g * nK + it.idx] += qn * sh;
           }
         });
-        for (let k = 0; k < nG; k++) if (X.stapleMask[k]) sc.stapleQ[g] += sc.qG[g * nG + k];
         H.budget[g] = Math.min(Math.max(0, H.cash[g]), Math.max(0, pl.spend - lab.svcPaid[g]));
         const fl = Math.floor(lamOfWl(H.wl[g]));
         if (fl !== H.lvlNote[g]) {
@@ -550,9 +556,23 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
   const H = world.households;
   if (sc.services) { if (H.buyK) H.buyK[G * (H.buyK.length / H.cash.length) + idx] += cost; return; }
   if (H.buyG) H.buyG[G * nG + idx] += cost;
-  sc.got[G * nG + idx] += got;
-  if (lookups(tables, labourParams(tables)).stapleMask[idx]) sc.stapleGot[G] += got;
-  HOOKS.noteBuy(world, stateOfGroup(world, G), idx, cost);
+  const s = stateOfGroup(world, G), k = G * nG + idx;
+  // The book combines uses of one good. Credit deliveries in spending order
+  // (pops-wages-needs.md): staples before luxury food, each unit and pound once.
+  const LP = labourParams(tables), N = LP.needs;
+  let prior = sc.got[k], left = got;
+  sc.got[k] += got;
+  for (const { need, slot } of lookups(tables, LP).uses[idx]) {
+    if (!(left > 0)) break;
+    const planned = sc.qSlot[G * N.nSlots + slot];
+    const qty = Math.min(left, Math.max(0, planned - prior));
+    prior = Math.max(0, prior - planned);
+    if (!(qty > 0)) continue;
+    if (need === N.staple) sc.stapleGot[G] += qty;
+    H.needSpend[s * N.nN + need] += cost * (qty / got);
+    left -= qty;
+  }
+  HOOKS.noteBuy(world, s, idx, cost);
 }
 
 /**
@@ -566,7 +586,7 @@ export function afterMarket(ctx) {
   if (sc) {
     for (let G = 0; G < H.heads.length; G++) {
       const heads = H.heads[G];
-      // fed share = staple bought ÷ staple ordered (plot families buy their food too, Raymond 18 Dec 2026)
+      // Only the staple portion of shared goods counts on either side.
       // Raymond 17 Dec 2026: ÷ the larger of what it ordered and its Subsistence staple need (stapleNeed), so going without
       // food it cannot afford counts as hunger (was ÷ ordered only: a family that could pay for 6 of 10 read 100% fed)
       const qF = Math.max(sc.stapleQ[G], sc.stapleNeed[G]);

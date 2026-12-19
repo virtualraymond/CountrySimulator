@@ -85,6 +85,12 @@ test('Victoria 3 columns: Levels built, room in its tooltip; Earnings turns red 
   const cell = (v) => plannerHtml(ctx, q3, v).match(/data-row="b"[\s\S]*?<\/tr>/)[0];
   assert.match(cell({ ...view, sent: { b: 3 } }), /pn-ret ok"><b>▲ \+£4/);    // 10 − 3 levels × (12 − 10)
   assert.match(cell({ ...view, sent: { b: 6 } }), /pn-ret bad"><b>▼ −£2/);    // 10 − 6 × 2: red, stop here
+  expand.impact = -3;
+  assert.match(cell({ ...view, sent: { b: 6 } }), /pn-ret ok"><b>▲ \+£7/); // includes the existing levels once
+  expand.run = 0;
+  assert.match(expandTip(ctx, q3, view, 'b'), /No additional sales forecast/);
+  assert.doesNotMatch(expandTip(ctx, q3, view, 'b'), /Private investors will build/);
+  delete expand.run;
   const tip = expandTip(ctx, q3, { ...view, sent: { b: 6 } }, 'b');
   assert.match(tip, /Predicted Earnings \/ week/);
   assert.match(tip, /Predicted Productivity/);

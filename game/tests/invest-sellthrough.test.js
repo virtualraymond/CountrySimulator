@@ -1,7 +1,5 @@
-// Owners count only what sells (Raymond, 18 Dec 2026; design/ownership-investment.md): a new level is valued at its output x
-// the share its type's existing levels in the nation really sell, or, for a type the nation lacks, the orders it could take
-// (households' spending on the need under Victoria 3's sell-order split, plus buildings' unfilled orders). A fuller shelf
-// always asks less (markets-trade.md: no shelf cap). Direct checks on the full seed, no runs.
+// Expansion returns include remaining demand and the change in income on existing levels.
+// The first maker can attract household spending, replace imports and serve unfilled orders.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -10,6 +8,7 @@ import { dateOf } from '../core/state.js';
 import * as inv from '../core/finance/investment.js';
 import { shelfPrice, PRICE } from '../core/market/clearing.js';
 import { labourParams } from '../core/labour/params.js';
+import { coverOf } from '../core/market/curve.js';
 import { recipeOf } from '../core/production.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
@@ -34,7 +33,7 @@ test('a fuller shelf keeps lowering the ask, down to the floor of the price rang
   assert.equal(shelfPrice(a, 4, 1e12, F, cov), a * PRICE.FLOOR);
 });
 
-test('a type selling none of its output gets no return; one selling all of it keeps today\'s full value', () => {
+test('a type selling none of its output gets no return; before settlement a type selling all of it keeps its full run', () => {
   const { w, ctx } = mk();
   // every type sells all it makes; then a nation and a private type with open levels in it that pays
   const L = w.dims.nNations * nT, I = w.invest;
@@ -61,6 +60,131 @@ test('a type selling none of its output gets no return; one selling all of it ke
   inv.plan({ ...ctx, date: { ...ctx.date, monthEnd: true } });
   assert.ok(!(w.sites ?? []).slice(had).some((s) => s.type === pick.c.type && w.states.nation[s.state] === pick.n && !s.retool), 'a level of a type that sells nothing was started');
 });
+
+for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
+  const completed = mode === 'open';
+  test(`iron overtakes timber when four more camps absorb the same buyers (${mode})`, () => {
+    const { w, ctx } = mk(), n = 3, m = w.markets, nG = w.dims.nGoods;
+    w.sites = []; w.fiscal.queue = [];
+    const wood = AUR.goods.index.get('timber'), iron = AUR.goods.index.get('iron');
+    const camps = w.buildings.filter(b => b.type === 'timbercamp' && w.states.nation[b.state] === n);
+    assert.equal(camps.length, 6);
+    const L = w.dims.nNations * nT, I = w.invest;
+    I.stRev = new Float64Array(L).fill(100);
+    I.stMade = I.stRev.slice();
+    I.stSeen = new Uint8Array(L).fill(1);
+    m.sellOrd = new Float64Array(m.pe.length);
+    m.localWanted = new Float64Array(m.pe.length);
+    m.localWait = new Float64Array(m.pe.length);
+    // Six sawmills make 360 timber against 540 orders. Buyers still want much more iron.
+    for (const b of camps) {
+      b.capacity = b.levels = b.built = b.run = 1;
+      b.soldAvg = { timber: 60 };
+      b.held.timber = 60 * coverOf(AUR, wood);
+      const i = b.state * nG;
+      m.pe[i + wood] = 1.3 * m.base[i + wood];
+      m.pe[i + iron] = 1.4 * m.base[i + iron];
+      w.flows.made[i + wood] = m.sellOrd[i + wood] = 60;
+      m.localWanted[i + wood] = 90;
+      m.localWait[i + wood] = 30;
+      m.localWanted[i + iron] = 300;
+      m.localWait[i + iron] = 300;
+    }
+    for (const b of w.buildings) {
+      if (b.type !== 'ironmine' || w.states.nation[b.state] !== n) continue;
+      // Hold installed mine capacity constant across opening-map revisions.
+      // The comparison requires a viable alternative with actual deposit room.
+      b.capacity = b.levels = b.built = b.run = 1;
+      const i = b.state * nG + iron;
+      w.flows.made[i] = m.sellOrd[i] = 40 * b.capacity;
+      m.localWait[i] -= w.flows.made[i];
+    }
+    const rank = () => {
+      const cs = inv.candidates(ctx, n);
+      const camp = cs.find(c => c.type === 'timbercamp' && c.place.room >= 1);
+      const mine = cs.find(c => c.type === 'ironmine' && !inv.placeHold(c));
+      assert.ok(camp && mine && mine.perUnit.ret > mine.perUnit.hurdle);
+      return { camp, mine, run: camp.detail().at.run };
+    };
+    const before = rank();
+    assert.equal(inv.placeHold(before.camp), null);
+    assert.ok(before.camp.perUnit.ret > before.mine.perUnit.ret && before.run > 0);
+    if (mode === 'fixed demand') {
+      // Repeatedly offer both opportunities after each commitment. No elapsed
+      // time, cash or site limit can terminate this controlled comparison.
+      const pair = [before.camp, before.mine], picks = [];
+      while (picks.length < 100) {
+        const best = pair.filter(c => c.perUnit.ret > c.perUnit.hurdle)
+          .sort((a, b) => b.perUnit.ret - a.perUnit.ret)[0];
+        if (!best) break;
+        picks.push(best.type);
+        best.book.add(best.state, best.type, 1);
+        for (const c of pair) c.reprice();
+      }
+      assert.equal(picks[0], 'timbercamp');
+      assert.ok(picks.includes('ironmine'));
+      assert.ok(picks.length < 100 && pair.every(c => c.perUnit.ret <= c.perUnit.hurdle));
+      for (const c of pair) {
+        const ret = c.perUnit.ret;
+        c.reprice();
+        near(c.perUnit.ret, ret);
+      }
+      return;
+    }
+    if (mode === 'plan') {
+      // Leave money and slots for either industry. The ranking must switch
+      // during actual commitments, before any new camp can start producing.
+      w.nations.ownersCash[n] = 1e9;
+      for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === n) b.capacity *= 15;
+      inv.plan({ ...ctx, date: { ...ctx.date, monthEnd: true } });
+      const starts = w.sites.filter(x => x.nation === n && !x.retool).map(x => x.type);
+      const firstMine = starts.indexOf('ironmine');
+      assert.ok(firstMine > 0 && firstMine < camps.length, starts.join(', '));
+      assert.ok(starts.slice(0, firstMine).every(t => t === 'timbercamp'));
+      return;
+    }
+    const expansion = camps.find(b => b.state === 18);
+    if (completed) {
+      expansion.capacity = expansion.levels = expansion.built = 5;
+      // At least 600 potential, only 540 made and sold. Prices and realized sell-through stay high.
+      for (const b of camps) {
+        const i = b.state * nG + wood;
+        b.run = 0.9;
+        w.flows.made[i] = m.sellOrd[i] = 54 * b.capacity;
+        b.soldAvg.timber = w.flows.made[i];
+        b.held.timber = b.soldAvg.timber * coverOf(AUR, wood);
+        m.localWait[i] = 0;
+        if (b === expansion) w.flows.shippedOut[i] = 180;
+        else w.flows.shippedIn[i] = 36;
+      }
+    } else {
+      ctx.pending = [{ state: expansion.state, type: expansion.type, size: 4 }];
+    }
+    const after = rank();
+    assert.ok(after.run < before.run, `timber run ${before.run} -> ${after.run}`);
+    assert.ok(after.camp.perUnit.ret < after.mine.perUnit.ret);
+    near(after.mine.perUnit.ret, before.mine.perUnit.ret);
+    if (completed) {
+      // Existing crews can resume enough production to meet 36 further orders.
+      const i = expansion.state * nG + wood;
+      m.localWanted[i] += 36;
+      m.localWait[i] += 36;
+      near(rank().run, 0);
+      // The same orders count if the incumbents now plan to run flat out.
+      for (const b of camps) b.soldAvg = {};
+      assert.ok(rank().run > 0);
+      for (const b of camps) b.soldAvg.timber = w.flows.made[b.state * nG + wood];
+    }
+    // New buyers can still make another camp worthwhile without any change in price.
+    for (const b of camps) {
+      const i = b.state * nG + wood;
+      m.localWanted[i] += 90;
+      m.localWait[i] += 90;
+    }
+    const rebound = rank();
+    assert.ok(rebound.run > after.run && rebound.camp.perUnit.ret > rebound.mine.perUnit.ret);
+  });
+}
 
 test('a cannery with no groceries made yet is valued by what households spend on staple food', () => {
   const { w, ctx } = mk();
@@ -143,4 +267,30 @@ test('a first maker takes the orders its nation now fills by imports, and pays i
   near(half.run, 0.5, 1e-9);
   near(half.in.reduce((a, x) => a + x.qty, 0), 0.5 * [...r.inputs, ...r.runGoods].reduce((a, x) => a + x.perCap, 0), 1e-9);
   near(half.staff.reduce((a, x) => a + x.n, 0), 0.5 * r.staff.reduce((a, x) => a + x.perCap, 0), 1e-9);
+});
+
+test('a purchase counts once across needs even when both baskets contain meat', () => {
+  const { w, ctx } = mk(), n = w.states.nation[0], N = labourParams(AUR).needs;
+  const meat = AUR.goods.index.get('meat');
+  const uses = N.list.flatMap((nd,j) => nd.items.some(it => it.kind === 'good' && it.idx === meat) ? [j] : []);
+  assert.ok(uses.length >= 2);
+  const H = w.households;
+  H.buyG = new Float64Array(H.cash.length * w.dims.nGoods);
+  H.buyG[meat] = 100;
+  const sum = () => inv.nationDemand(ctx, n).spend.reduce((a, b) => a + b, 0);
+  near(sum(), 100);
+  H.needSpend = new Float64Array(w.dims.nStates * N.nN);
+  H.needSpend[uses[0]] = 65; H.needSpend[uses[1]] = 35;
+  const D = inv.nationDemand(ctx, n);
+  near(sum(), 100); near(D.spend[uses[0]], 65); near(D.spend[uses[1]], 35);
+});
+
+test('local input availability excludes exports and buyers unable to pay', () => {
+  const { w, ctx } = mk(), m = w.markets, invState = w.invest;
+  m.localWanted = new Float64Array(m.demand.length);
+  m.localWait = new Float64Array(m.demand.length);
+  m.fill.fill(0.1); invState.fillAcc.fill(0);
+  m.localWanted[0] = 10; m.localWanted[1] = 10; m.localWait[1] = 4;
+  inv.recordProfits(ctx);
+  near(invState.fillAcc[0], 1); near(invState.fillAcc[1], 0.6); near(invState.fillAcc[2], 1);
 });

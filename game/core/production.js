@@ -186,7 +186,10 @@ export function compileRecipes(tables) {
     if (!ms.length) {
       add({
         id: `${b.id}#default`, type: b.id, typeIdx, inputs: [], outputs: [],
-        staff: staffOf(b.staff, where), runGoods: goodsOf(b.materials, where),
+        staff: staffOf(b.staff, where),
+        // Without method rows these offices produce Simple Organization's 10 bureaucracy.
+        // Its recipe uses no paper. Paper starts with filing cabinets (07_government.txt).
+        runGoods: b.id === 'government_offices' ? [] : goodsOf(b.materials, where),
         yieldApplies,
       });
       return;
@@ -296,6 +299,7 @@ export function beginWeek(ctx) {
   for (const bd of B) {
     if (bd.retool > 0) bd.retool -= 1;               // learning ramp: weeks left (display; this week counts)
     if (bd.ramp && ctx.world.week >= bd.ramp.w0 + bd.ramp.len) delete bd.ramp;
+    if (bd.runFill) bd.runFill.length = 0;  // only this week's active material slots
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.profit = 0;
     a.madeVal = 0;   // this week's output at the expected price (investors' sell-through: revenue ÷ madeVal)
@@ -766,7 +770,11 @@ export function postBuys(ctx, book, s, idx, isService) {
   const list = isService ? P.buyK[s * P.nK + idx] : P.buyG[s * world.dims.nGoods + idx];
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
-    if (tag !== -2 && stopped(world, b)) { if (tag >= 0) bd.inFill[tag] = 1; continue; }   // a struck building orders no inputs
+    if (tag !== -2 && stopped(world, b)) {
+      if (tag >= 0) bd.inFill[tag] = 1;
+      else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;
+      continue;
+    }
     const running = bd.capacity * bd.run * eosMult(world, ctx.tables, bd);   // x economy of scale (scale.js): inputs scale with throughput
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
     const sec = tag >= 0 && isSector(ctx.tables, bd);

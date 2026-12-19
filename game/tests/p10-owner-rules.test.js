@@ -145,7 +145,7 @@ test('owner decision (c): the AI\'s state building projects follow the private i
     const wk = runWeek(sim, {});
     for (const c of sim.inbox) {                                    // AI commands issued this week (applied next week)
       if (c.kind !== 'state_build' || c.args.leg !== undefined || c.args.type === 'construction' || c.args.freight) continue;
-      if (sim.world.ai.recent[tables.nations.index.get(c.nation)]?.some((r) => r.target?.id === c.args.type && r.target?.state === c.args.state && r.because?.some((b) => b.factor === 'bureaucracy_short'))) continue;   // a Government offices build for a Bureaucracy shortfall (gaps.js worksBureaucracy, V3 AI), not a private-rule project   // freight carriers for a shortfall too (gaps.worksFreight, 17 Dec 2026)   // the construction sector is the state's own (gaps.worksConstruction), not a private-rule project   // freight carriers for a shortfall too (gaps.worksFreight, 17 Dec 2026)   // the construction sector is the state's own (gaps.worksConstruction), not a private-rule project
+      if (sim.world.ai.recent[tables.nations.index.get(c.nation)]?.some((r) => r.target?.id === c.args.type && r.target?.state === c.args.state && r.because?.some((b) => b.factor === 'bureaucracy_short'))) continue;   // Bureaucracy is public capacity, not a private investment.
       built++;
       const ctx = { world: sim.world, tables, rng: sim.rng, date: {}, scratch: wk.scratch, reason() {}, alert() {} };   // the week's hiring requests (staff count, 17 Dec 2026)
       const n = tables.nations.index.get(c.nation), s = tables.states.index.get(c.args.state);

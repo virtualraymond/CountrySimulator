@@ -2,6 +2,7 @@
 
 import { line, info, ledger, idx } from './lines.js';
 import { ordersRows } from '../orders.js';
+import { recipeOf } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
 import { fxRate, FX_FEE } from '../../core/trade/tariffs.js';
 import { TRADE, nationOfEnd, isRegionEnd, regionOf } from '../../core/trade/traders.js';
@@ -98,7 +99,46 @@ export function changeHint(lines, price, base, band, form) {
   return undefined;
 }
 
+// The order ledger includes every request. Explain the unfilled portion at the
+// settled price without calling rejected bids a physical shortage.
 function priceEntry(env, args, id) {
+  const entry = priceLedger(env, args, id);
+  const { world: w, tables: t } = env.sim, m = w.markets;
+  if (!m.localWait || !w.week) return entry;
+  const s = idx(t, 'states', args[0]), g = idx(t, 'goods', args[1]), i = s * w.dims.nGoods + g;
+  const gap = m.localWait[i] + m.expWait[i];
+  const reasons = [];
+  if (gap > 1e-9) reasons.push(info('rationedQty', 'Unfilled at this price', 'warning', gap,
+    { unit: 'qty', link: 'ration:' + args.join(':') }));
+  if (m.budgetGap[i] > 1e-9) reasons.push(info('budgetGap', 'Beyond household budgets', 'people', m.budgetGap[i], { unit: 'qty' }));
+  if (m.bidGap[i] > 1e-9) reasons.push(info('bidGap', 'Bid below the price', 'coin', m.bidGap[i], { unit: 'qty' }));
+  // These are observations, not extra orders. Cargo awaiting transport has
+  // already been bought at its source, and idle machines are not inventory.
+  let idle = 0, capped = 0, held = 0, route;
+  for (const r of w.trade?.routes ?? []) {
+    if (r.dst !== s || r.good !== g || !(r.freightWait > 0)) continue;
+    held += r.freightWait;
+    if (!route || r.freightWait > route.freightWait) route = r;
+  }
+  for (const bd of w.buildings) {
+    if (bd.state !== s || bd.closed || bd.mothballed || !(bd.capacity > 0)) continue;
+    if (bd.idleSales > 0 && recipeOf(t, bd).outputs.some(o => o.item.kind === 'good' && o.item.idx === g)) idle++;
+    if (bd.runCap < 1 && recipeOf(t, bd).runGoods.some(o => o.item.kind === 'good' && o.item.idx === g)) capped++;
+  }
+  if (held > 1e-9) reasons.push(info('freightWait', 'Imports delayed by freight', 'wagon', held, { unit: 'qty', link: 'route:' + route.key }));
+  if (capped) reasons.push(info('budgetCap', 'Users limited by the state budget', 'coin', capped, { unit: 'qty', link: 'balance:' + t.nations.rows[w.states.nation[s]].id }));
+  if (idle) reasons.push(info('idleSales', 'Makers limited by sales', 'factory', idle, { unit: 'qty' }));
+  if (!reasons.length) return entry;
+  // Keep reasons visible ahead of secondary information in the eight-line hover.
+  entry.lines.splice(entry.lines.length - (entry.extraInfo ?? 0), 0, ...reasons);
+  entry.extraInfo = (entry.extraInfo ?? 0) + reasons.length;
+  if (gap <= 1e-9 && (m.bidGap[i] > 1e-9 || m.budgetGap[i] > 1e-9)) entry.hint = 'All orders at this price were filled. Lower prices could bring more buyers within reach.';
+  else if (gap > 1e-9 && held > 1e-9) entry.hint = 'Check freight on the delayed route before adding more production.';
+  else if (idle && gap <= 1e-9) entry.hint = 'Existing producers have room for more buyers. Check export routes before expanding.';
+  return entry;
+}
+
+function priceLedger(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
   const s = idx(t, 'states', args[0]), g = idx(t, 'goods', args[1]);
   const i = s * w.dims.nGoods + g, price = w.markets.price[i];
@@ -106,7 +146,7 @@ function priceEntry(env, args, id) {
   const base = { id, title: `${t.goods.rows[g].name ?? gId} in ${t.states.rows[s].name ?? sId}`, icon: `g-${gId}`, unit: 'money',
     value: price, sum: true, spark: { field: 'price', axis: 'C', index: i },
     bandBar: (() => { const lb = w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1;   // the state's local base (par), not the table's gold base
-      return { lo: 0.75 * lb, hi: 1.3 * lb, at: price, base: lb }; })() };   // no floor or ceiling: the price comes from the shelves
+      return { lo: CLEAR.PRICE.FLOOR * lb, hi: CLEAR.PRICE.CEIL * lb, at: price, base: lb }; })() };
   const movers = moverLines(sim, g, s);
   // the ledger follows the larger flow: a state that re-exports most of a small import is explained as an exporter
   const into0 = liveRoute(w, g, (r) => r.dst === s), out0 = liveRoute(w, g, (r) => r.src === s);
@@ -118,7 +158,7 @@ function priceEntry(env, args, id) {
     // bible s.6.3 "Only 70% of orders filled. Rationing: …": an importing state whose shelves are empty
     // (Kelquinsund grain, 16% fed) showed only its freight; the local form had this link, the import form did not
     const atCeil = w.markets.band[i] > 0;
-    if (atCeil) lines.push(info('filled', 'Orders filled (every shelf empty: rationed)', 'warning', w.markets.fill[i], { unit: 'pct', link: `ration:${sId}:${gId}` }));
+    if (atCeil) lines.push(info('filled', 'Orders filled (rationing in effect)', 'warning', w.markets.fill[i], { unit: 'pct', link: `ration:${sId}:${gId}` }));
     return { ...base, form: 'importing', route: into.key, lines, extraInfo: movers.length + (atCeil ? 1 : 0), hint: changeHint(lines, price, t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'importing'), links: [lines[0].link, `route:${into.key}`, lines.find((l) => l.key === 'tariff')?.link, atCeil ? `ration:${sId}:${gId}` : null] };
   }
   const out = out0;
@@ -155,7 +195,7 @@ function priceEntry(env, args, id) {
     info('buy', 'Wanted (buy orders)', 'demand', w.markets.demand[i], { unit: 'qty' }), info('sell', 'On the shelves for sale', 'supply', w.markets.supply[i], { unit: 'qty' }));
   const ch = changeHint(lines, price, w.markets.base?.[i] ?? t.goods.rows[g].basePrice ?? 1, w.markets.band[i], 'local');
   const why = weeks == null ? '' : weeks < cover ? ' The shelves are thinner than normal, so sellers ask more.' : weeks > cover ? ' The shelves are fuller than normal, so sellers ask less.' : '';
-  return { ...base, form: 'local', hint: `Made and used here: no freight.${why}${ch ? ` ${ch}` : ''}`, lines, extraInfo: weeks != null ? 4 : 3,
+  return { ...base, form: 'local', hint: `Made and used here: no freight.${why}${ch ? ` ${ch}` : ''}`, lines, extraInfo: weeks != null ? 5 : 4,
     // bible s.6.3 "Glut: 18 units a week into stores": the glut ledger was reachable from nowhere
     links: [w.markets.band[i] > 0 ? `ration:${sId}:${gId}` : w.markets.band[i] < 0 ? `glut:${sId}:${gId}` : null] };
 }
@@ -184,7 +224,7 @@ function rationEntry(env, args, id) {
   return { id, title: `Rationing: ${t.goods.rows[g].name ?? t.goods.rows[g].id}`, icon: 'warning', unit: 'pct', value: fill, sum: false,
     lines: [info('orders', 'Orders', 'demand', d, { unit: 'qty' }), info('filled', 'Filled', 'supply', fill * d, { unit: 'qty' }),
       info('rule', ECON_RULE[w.nations.econ[n]] ?? 'Rule', 'scales', null, { word: true })],
-    links: [], open: { screen: 'laws', tab: 'economic_system' }, hint: 'When every shelf is empty, goods are shared out by the economic system law.' };
+    links: [], open: { screen: 'laws', tab: 'economic_system' }, hint: 'When orders at this price exceed offers, the economic system law decides who gets the available goods.' };
 }
 
 function glutEntry(env, args, id) {
