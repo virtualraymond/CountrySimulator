@@ -95,8 +95,9 @@ function validCond(id, cd, tables, top, roles) {
 function checkText(id, s, what, roles) {
   if (typeof s !== 'string' || !s.trim()) fail(id, `${what} is empty`);
   for (const m of s.matchAll(/\{([^}]*)\}/g)) {
-    if (!PLACEHOLDERS.includes(m[1])) fail(id, `bad placeholder {${m[1]}} in ${what}`);
-    if ((m[1] === 'A' || m[1] === 'B') && !roles.has(m[1])) fail(id, `{${m[1]}} in ${what} but no condition binds role ${m[1]}`);
+    const k = /^(A|B):[^|{}]+\|[^|{}]+$/.test(m[1]) ? m[1][0] : m[1];     // {A:opposes|oppose}: the verb form for A's name
+    if (!PLACEHOLDERS.includes(k)) fail(id, `bad placeholder {${m[1]}} in ${what}`);
+    if ((k === 'A' || k === 'B') && !roles.has(k)) fail(id, `{${m[1]}} in ${what} but no condition binds role ${k}`);
   }
   if (/[{}]/.test(s.replace(/\{[^}]*\}/g, ''))) fail(id, `stray brace in ${what}`);
 }
@@ -365,10 +366,26 @@ export function drawEnactEvent(ctx, pin, n, c, result, r) {
 
 const lawName = (info, row) => info.rows[row]?.name ?? info.ids[row];
 
+const SINGULAR = new Set(['exchange']);                  // group names taking a singular verb ("The Exchange opposes")
+
+/**
+ * resolveText(ctx, card, s): {A} {B} group names ("the Exchange" inside a sentence; {A}'s -> "Landowners'" after an s),
+ * {A:opposes|oppose} the verb form that agrees with A's name, {law} {current} step names, {nation}.
+ */
 function resolveText(ctx, card, s) {
   const { world, tables } = ctx, u = card.unit, n = card.nation, info = lawInfo(tables);
-  return s.replace(/\{(\w+)\}/g, (_, k) => {
-    if (k === 'A' || k === 'B') return u.roles?.[k] != null ? nameOf(tables, u.roles[k]) : '';
+  return s.replace(/\{(\w+)(?::([^|}]*)\|([^}]*))?\}('s)?/g, (all, k, one, many, poss, at, str) => {
+    if (k === 'A' || k === 'B') {
+      const g = u.roles?.[k];
+      if (g == null) return '';
+      if (one != null) return (SINGULAR.has(G[g]) ? one : many) + (poss ?? '');
+      let name = nameOf(tables, g);
+      const before = str.slice(0, at);
+      if (/^The /.test(name) && /\b(the|a|an)( \w+){0,2} $/i.test(before)) name = name.slice(4);          // "the ruling Exchange"
+      else if (/^The /.test(name) && !/(^|[.!?:]\s*|["\u201c]\s*)$/.test(before)) name = 'the' + name.slice(3);
+      return poss ? (/s$/.test(name) ? `${name}'` : `${name}'s`) : name;
+    }
+    if (poss) return resolveText(ctx, card, `{${k}}`) + poss;
     if (k === 'law') return lawName(info, lawRow(info, u.lg, u.target));
     if (k === 'current') return lawName(info, lawRow(info, u.lg, world.politics.law[n * NLG + u.lg]));
     return tables.nations.rows[n]?.name ?? tables.nations.rows[n]?.id ?? '';

@@ -192,3 +192,13 @@ test('the political events switch stops enactment events', () => {
   assert.equal(s.world.events.cards.length, 0);
   assert.equal(s.c.fired.length, 0);
 });
+
+test('text: verbs and pronouns agree with the group name; possessives and articles read right', () => {
+  const T = ev('EE_text', [opt({ enact: { name: 'Words', success: 0.05 } })], { needs: [{ stance: 'support', as: 'A' }],
+    desc: '{A} {A:opposes|oppose} it on {A:its|their} own terms; {A}\'s men and the ruling {A} wait.', because: 'So.' });
+  const s = setup([T]);
+  const view = (g) => enactView(s.ctx, { event: 'EE_text', nation: A, unit: { ev: 'EE_text', roles: { A: g }, lg: s.c.lg, target: s.c.target } }).desc;
+  assert.equal(view(G.indexOf('exchange')), 'The Exchange opposes it on its own terms; the Exchange\'s men and the ruling Exchange wait.');
+  assert.equal(view(G.indexOf('squires')), 'Landowners oppose it on their own terms; Landowners\' men and the ruling Landowners wait.');
+  assert.throws(() => validateEvents({ events: [{ ...T, desc: '{A:opposes}' }] }, T5), /bad placeholder/);
+});

@@ -22,8 +22,8 @@
     }
    ],
    "title": "A Clause for Every Taste",
-   "desc": "{A} has found a clause in the draft of {law} that wins applause on its own benches, while rival members are already at each other's throats over it.",
-   "because": "{A} champions {law} and its rivals are restless.",
+   "desc": "{A} {A:has|have} found a clause in the draft of {law} that wins applause on {A:its|their} own benches, while rival members are already at each other's throats over it.",
+   "because": "{A} {A:champions|champion} {law} and {A:its|their} rivals are restless.",
    "options": [
     {
      "text": "Let the factions quarrel over the credit.",
@@ -93,8 +93,8 @@
     }
    ],
    "title": "Talk in the Coffeehouses",
-   "desc": "An old foe of reform has been heard praising {law} over coffee. The ruling benches are glad of it, though {A} has its own opinion of the conversion.",
-   "because": "{A} presses {law}, and the ruling group does not stand against it.",
+   "desc": "An old foe of reform has been heard praising {law} over coffee. The ruling benches are glad of it, though {A} {A:has|have} {A:its|their} own opinion of the conversion.",
+   "because": "{A} {A:presses|press} {law}, and the ruling group does not stand against it.",
    "options": [
     {
      "text": "Welcome the change of heart.",
@@ -163,7 +163,7 @@
    ],
    "title": "The Editors Fall In Line",
    "desc": "A chain of provincial newspapers is ready to run leaders in favour of {law}, if the government will make clear how it values their goodwill.",
-   "because": "{A} campaigns for {law}, and {B} will not stand against it.",
+   "because": "{A} {A:campaigns|campaign} for {law}, and {B} will not stand against it.",
    "options": [
     {
      "text": "Take the endorsement on the editors' terms.",
@@ -178,7 +178,7 @@
      ]
     },
     {
-     "text": "Reward {B} for its loyal editors.",
+     "text": "Reward {B} for {B:its|their} loyal editors.",
      "effects": [
       {
        "enact": {
@@ -221,8 +221,8 @@
     }
    ],
    "title": "A Play for the People",
-   "desc": "A popular playwright has written a comedy that lampoons the foes of {law}. {A} wants the ministry to be glad of the free publicity.",
-   "because": "{A} stands for {law} and the public is warming to it.",
+   "desc": "A popular playwright has written a comedy that lampoons the foes of {law}. {A} {A:wants|want} the ministry to be glad of the free publicity.",
+   "because": "{A} {A:stands|stand} for {law} and the public is warming to it.",
    "options": [
     {
      "text": "Let the theatre do the persuading.",
@@ -269,8 +269,8 @@
     }
    ],
    "title": "The Squires Court the Town",
-   "desc": "Several landed families have taken a surprising interest in town guilds and would speak for easing the rules on workmen's associations. {A} wants something in return.",
-   "because": "{A} is willing to back {law} in the legislature.",
+   "desc": "Several landed families have taken a surprising interest in town guilds and would speak for easing the rules on workmen's associations. {A} {A:wants|want} something in return.",
+   "because": "{A} {A:is|are} willing to back {law} in the legislature.",
    "options": [
     {
      "text": "Accept their hands at the table in full.",
@@ -398,8 +398,8 @@
     }
    ],
    "title": "A Committee of One Cause",
-   "desc": "{A} proposes a standing committee that does nothing but shepherd {law} through the chamber. The ruling benches could hardly refuse.",
-   "because": "{A} presses {law}, and the ruling group is at best indifferent.",
+   "desc": "{A} {A:proposes|propose} a standing committee that does nothing but shepherd {law} through the chamber. The ruling benches could hardly refuse.",
+   "because": "{A} {A:presses|press} {law}, and the ruling group is at best indifferent.",
    "options": [
     {
      "text": "Fund the committee and let it work.",
@@ -463,8 +463,8 @@
     }
    ],
    "title": "The Procedure Gambit",
-   "desc": "A clever clerk has found a way to push {law} past {B} by using the chamber's own rules against it. {A} is eager. Others call it unseemly.",
-   "because": "{A} backs {law} and {B} stands against it.",
+   "desc": "A clever clerk has found a way to push {law} past {B} by using the chamber's own rules against {B:it|them}. {A} {A:is|are} eager. Others call it unseemly.",
+   "because": "{A} {A:backs|back} {law} and {B} {B:stands|stand} against it.",
    "options": [
     {
      "text": "Use the clerk's trick and press ahead.",
@@ -537,7 +537,7 @@
    ],
    "title": "The Inquiry on Workmen's Clubs",
    "desc": "A commissioner's report on workmen's clubs is ready. It could be printed as written, or the findings could be turned against the clubs.",
-   "because": "{law} is before the House and {B} opposes it.",
+   "because": "{law} is before the House and {B} {B:opposes|oppose} it.",
    "options": [
     {
      "text": "Print the report as the commissioner wrote it.",
@@ -640,8 +640,8 @@
     }
    ],
    "title": "The Paid Authority",
-   "desc": "{B} has called a respected authority to testify against {law}. The ruling benches may counter with an expert of their own, at a price.",
-   "because": "{B} is blocking {law} and the ruling {A} supports it.",
+   "desc": "{B} {B:has|have} called a respected authority to testify against {law}. The ruling benches may counter with an expert of their own, at a price.",
+   "because": "{B} {B:is|are} blocking {law} and the ruling {A} {A:supports|support} it.",
    "options": [
     {
      "text": "Hire a rival expert to testify.",
@@ -684,7 +684,7 @@
    ],
    "title": "Splits Among the Friends",
    "desc": "Some of {A}'s own members are quarrelling over the wording of {law}. The delay is costing the bill goodwill.",
-   "because": "{A} supports {law} but its ranks are divided.",
+   "because": "{A} {A:supports|support} {law} but {A:its|their} ranks are divided.",
    "options": [
     {
      "text": "Let them fight it out in the open.",
@@ -773,8 +773,8 @@
     }
    ],
    "title": "An Overture Across the Aisle",
-   "desc": "{A} has no settled view on {law}, but its spokesman has been seen in good company with the ruling benches. A smear campaign is easy to arrange.",
-   "because": "{A} is undecided on {law}; {B} in government supports it.",
+   "desc": "{A} {A:has|have} no settled view on {law}, but {A:its|their} spokesman has been seen in good company with the ruling benches. A smear campaign is easy to arrange.",
+   "because": "{A} {A:is|are} undecided on {law}; {B} in government supports it.",
    "options": [
     {
      "text": "Court {A} with open compromise.",
@@ -802,7 +802,7 @@
      ]
     },
     {
-     "text": "Circulate rumours about its spokesman.",
+     "text": "Circulate rumours about {A:its|their} spokesman.",
      "effects": [
       {
        "org": {
@@ -852,7 +852,7 @@
    ],
    "title": "The Pulpit and the Bill",
    "desc": "{B}'s loudest voice thunders against {law}. The ruling benches could answer with moral earnestness, or let the opposition grow in stature.",
-   "because": "{B} is against {law}; the ruling {A} is not.",
+   "because": "{B} {B:is|are} against {law}; the ruling {A} {A:is|are} not.",
    "options": [
     {
      "text": "Answer with a campaign of sober virtue.",
@@ -930,7 +930,7 @@
    ],
    "title": "A Rival's Gaffe",
    "desc": "A leading opponent of {law} has made a public blunder. The ruling side can press its advantage, or reward the friends who helped bring it about.",
-   "because": "{B} opposes {law} and has handed its foes an opening.",
+   "because": "{B} {B:opposes|oppose} {law} and {B:has|have} handed {B:its|their} foes an opening.",
    "options": [
     {
      "text": "Press the rival's embarrassment hard.",
@@ -1011,7 +1011,7 @@
    ],
    "title": "The Orator and the Slip",
    "desc": "{B}'s spokesman has stumbled over a point of fact. The ruling side may exploit it, or put forward a more persuasive voice of its own.",
-   "because": "{B} opposes {law} while another group outside government would not.",
+   "because": "{B} {B:opposes|oppose} {law} while another group outside government would not.",
    "options": [
     {
      "text": "Lampoon the rival's slip in the press.",
@@ -1087,7 +1087,7 @@
    ],
    "title": "Allies of Convenience",
    "desc": "{A} and the outsiders sitting beside {B} found themselves cheering the same clause of {law} in a crowded hall, to the amusement of the gallery.",
-   "because": "{A} backs {law}, and others outside government nod along.",
+   "because": "{A} {A:backs|back} {law}, and others outside government nod along.",
    "options": [
     {
      "text": "Take the happy accident and press on.",
@@ -1156,7 +1156,7 @@
    ],
    "title": "Verses for the Cause",
    "desc": "A fashionable poet has put his pen to the cause of {law}. {A} would be glad of the credit.",
-   "because": "{A} champions {law}.",
+   "because": "{A} {A:champions|champion} {law}.",
    "options": [
     {
      "text": "Let the poem circulate as it is.",
@@ -1212,8 +1212,8 @@
     }
    ],
    "title": "The Public Is Persuaded",
-   "desc": "{A} gives a speech on {law} that fills the lecture halls for a week. The public mood visibly shifts.",
-   "because": "{A} stands for {law}.",
+   "desc": "{A} {A:gives|give} a speech on {law} that fills the lecture halls for a week. The public mood visibly shifts.",
+   "because": "{A} {A:stands|stand} for {law}.",
    "options": [
     {
      "text": "Let the speech do its work.",
@@ -1267,7 +1267,7 @@
    ],
    "title": "Members in Motion",
    "desc": "The factions are rearranging themselves over {law}. Followers of {A} are drifting toward {B}, and the ministry may profit from the shuffle.",
-   "because": "{A} has no firm view and {B} backs {law}.",
+   "because": "{A} {A:has|have} no firm view and {B} {B:backs|back} {law}.",
    "options": [
     {
      "text": "Let the drift happen gently.",
@@ -1336,7 +1336,7 @@
    ],
    "title": "A Canny Opponent",
    "desc": "{B}'s leading voice has found the gaps in {law} and exploited them handsomely. The ruling side may leave it or fight dirty.",
-   "because": "{B} fights {law}; the ruling {A} wants it.",
+   "because": "{B} {B:fights|fight} {law}; the ruling {A} {A:wants|want} it.",
    "options": [
     {
      "text": "Let the opponent have his hour.",
@@ -1392,7 +1392,7 @@
    ],
    "title": "The Undecided Voice",
    "desc": "A spokesman for {B}, otherwise undecided on {law}, leans toward the ruling side. The ruling benches could draw it in, or embarrass it, or buy applause elsewhere.",
-   "because": "The ruling {A} supports {law}; {B} is undecided.",
+   "because": "The ruling {A} {A:supports|support} {law}; {B} {B:is|are} undecided.",
    "options": [
     {
      "text": "Draw {B} in with real concessions.",
@@ -1479,7 +1479,7 @@
    ],
    "title": "Conscience Versus the Bench",
    "desc": "A spokesman for {B} backs {law} against the wishes of the ruling {A}. Members of {A} wonder aloud whom they should obey.",
-   "because": "The ruling {A} opposes {law} but {B} favours it.",
+   "because": "The ruling {A} {A:opposes|oppose} {law} but {B} {B:favours|favour} it.",
    "options": [
     {
      "text": "Do nothing and let it settle.",
@@ -1537,7 +1537,7 @@
    ],
    "title": "Pamphlets at Cross-Purposes",
    "desc": "Telegraph and printing presses carry the arguments against {law} faster than the ministry can answer them.",
-   "because": "{B} is campaigning hard against {law}.",
+   "because": "{B} {B:is|are} campaigning hard against {law}.",
    "options": [
     {
      "text": "Pay for a rushed counter-campaign.",
@@ -1638,8 +1638,8 @@
     }
    ],
    "title": "The Clauses Ignored",
-   "desc": "The draft of {law} has dropped several clauses that {B} asked for. {A} thinks the compromise is right, and says so.",
-   "because": "{A} backs {law} and {B} has its own ideas.",
+   "desc": "The draft of {law} has dropped several clauses that {B} asked for. {A} {A:thinks|think} the compromise is right, and {A:says|say} so.",
+   "because": "{A} {A:backs|back} {law} and {B} {B:has|have} {B:its|their} own ideas.",
    "options": [
     {
      "text": "Ignore {B}'s clauses and press on.",
@@ -1672,7 +1672,7 @@
      ]
     },
     {
-     "text": "Restore {B}'s clauses and flatter it.",
+     "text": "Restore {B}'s clauses and flatter {B:it|them}.",
      "effects": [
       {
        "approval": {
@@ -1720,7 +1720,7 @@
    ],
    "title": "The Street Coalition",
    "desc": "Crowds and members of {A} are pressing a reluctant ruling {B} to give way on {law}.",
-   "because": "{A} supports {law} and the ruling {B} opposes it.",
+   "because": "{A} {A:supports|support} {law} and the ruling {B} {B:opposes|oppose} it.",
    "options": [
     {
      "text": "Press {B} to stand aside.",
@@ -1779,7 +1779,7 @@
    ],
    "title": "Slurs in Print",
    "desc": "A newspaper has attacked the character of {A}'s leaders over {law}. The ruling group wonders whether to reply.",
-   "because": "{B} opposes {law}; the ruling {A} supports it.",
+   "because": "{B} {B:opposes|oppose} {law}; the ruling {A} {A:supports|support} it.",
    "options": [
     {
      "text": "Say nothing and stay above it.",
@@ -1835,7 +1835,7 @@
    ],
    "title": "Letters Against the Bill",
    "desc": "Opponents of {law} are flooding the papers with letters. The newspapers wonder whether to print them.",
-   "because": "{B} campaigns against {law}.",
+   "because": "{B} {B:campaigns|campaign} against {law}.",
    "options": [
     {
      "text": "Print the letters and answer them.",
@@ -1898,7 +1898,7 @@
    ],
    "title": "The Magistrates and the Clubs",
    "desc": "Employers and shopkeepers ask the magistrates to act hard against the workmen's clubs while {law} is in the House.",
-   "because": "{law} would restrict workmen's associations, and {A} wants it.",
+   "because": "{law} would restrict workmen's associations, and {A} {A:wants|want} it.",
    "options": [
     {
      "text": "Let the magistrates break up the clubs.",
@@ -1963,7 +1963,7 @@
    ],
    "title": "Gagging the Debate",
    "desc": "{B}'s speakers have run long on {law} and the ruling group is divided. A gag could shut them up, with consequences.",
-   "because": "{B} is blocking {law}; the ruling {A} has no view.",
+   "because": "{B} {B:is|are} blocking {law}; the ruling {A} {A:has|have} no view.",
    "options": [
     {
      "text": "Pass a gag rule for the session.",
@@ -2037,7 +2037,7 @@
    ],
    "title": "The Gag Row",
    "desc": "Even the ruling benches disagree about silencing {B}'s leading voice on {law}.",
-   "because": "{B} blocks {law} while the ruling groups quarrel.",
+   "because": "{B} {B:blocks|block} {law} while the ruling groups quarrel.",
    "options": [
     {
      "text": "Join the shouting match and delay.",
@@ -2082,7 +2082,7 @@
    ],
    "title": "The Orator Falls Ill",
    "desc": "{A}'s best speaker is laid low just as {law} needs him. The rumours are that something was put in the soup.",
-   "because": "{A} supports {law}.",
+   "because": "{A} {A:supports|support} {law}.",
    "options": [
     {
      "text": "Carry on without the speaker and let it be thought a mishap.",
@@ -2146,7 +2146,7 @@
    ],
    "title": "A Rival's Scandal",
    "desc": "A rival's spokesman has been caught in scandal while {law} is stalled.",
-   "because": "{B} opposes {law}; {A} backs it.",
+   "because": "{B} {B:opposes|oppose} {law}; {A} {A:backs|back} it.",
    "options": [
     {
      "text": "Expose the scandal to the papers.",
@@ -2258,7 +2258,7 @@
    ],
    "title": "Stubborn Denials",
    "desc": "{B}'s members refuse every compromise on {law}. Outside government, tempers are short.",
-   "because": "{B} blocks {law} while others grumble.",
+   "because": "{B} {B:blocks|block} {law} while others grumble.",
    "options": [
     {
      "text": "Dig in against all concessions.",
@@ -2334,7 +2334,7 @@
    ],
    "title": "Quarrels on the Benches",
    "desc": "The ruling group quarrels with {B} over {law}, and it shows on the floor.",
-   "because": "{B} opposes {law} while the ruling {A} is not set against it.",
+   "because": "{B} {B:opposes|oppose} {law} while the ruling {A} {A:is|are} not set against it.",
    "options": [
     {
      "text": "Cool tempers and elect new members.",
@@ -2436,8 +2436,8 @@
     }
    ],
    "title": "The Public's Favourite",
-   "desc": "{B}'s speaker has become a favourite of the crowds, and the ruling group suspects {B} is taking advantage of the delay.",
-   "because": "{B} blocks {law} and the ruling {A} is at best neutral.",
+   "desc": "{B}'s speaker has become a favourite of the crowds, and the ruling group suspects {B} {B:is|are} taking advantage of the delay.",
+   "because": "{B} {B:blocks|block} {law} and the ruling {A} {A:is|are} at best neutral.",
    "options": [
     {
      "text": "Let the speaker have his applause.",
@@ -2519,7 +2519,7 @@
    ],
    "title": "The Civil Campaigner",
    "desc": "{B}'s speaker poses as a champion of calm debate while stalling {law}. A secret or two could be turned up.",
-   "because": "{B} opposes {law} and outsiders agree.",
+   "because": "{B} {B:opposes|oppose} {law} and outsiders agree.",
    "options": [
     {
      "text": "Meet it with a campaign of civility.",
@@ -2594,7 +2594,7 @@
    ],
    "title": "Calming the Opposition",
    "desc": "Public feeling against {law} runs high. The government can open talks, or leave them to the street.",
-   "because": "{B} and {A} are in opposition to {law}.",
+   "because": "{B} and {A} {A:is|are} in opposition to {law}.",
    "options": [
     {
      "text": "Open talks with the dissenters.",
@@ -2648,7 +2648,7 @@
    ],
    "title": "An Unfortunate Advocate",
    "desc": "A leading supporter of {law} makes a muddle of its defence in the House.",
-   "because": "{A} backs {law}.",
+   "because": "{A} {A:backs|back} {law}.",
    "options": [
     {
      "text": "Admit the speech was poorly judged.",
@@ -2724,8 +2724,8 @@
     }
    ],
    "title": "Voices from the Farms",
-   "desc": "Country delegates have heard of {law} and asked to be consulted. {A} is eager to carry their petition.",
-   "because": "{A} backs {law} and {B} wishes to be heard.",
+   "desc": "Country delegates have heard of {law} and asked to be consulted. {A} {A:is|are} eager to carry {A:its|their} petition.",
+   "because": "{A} {A:backs|back} {law} and {B} {B:wishes|wish} to be heard.",
    "options": [
     {
      "text": "Take their petition and give them a hearing.",
@@ -2785,7 +2785,7 @@
    ],
    "title": "War of the Papers",
    "desc": "Opposing journals have taken the field against {law}, and the ministry is hard put to answer.",
-   "because": "{A} fights {law}.",
+   "because": "{A} {A:fights|fight} {law}.",
    "options": [
     {
      "text": "Let the opposition sound off.",
@@ -2839,8 +2839,8 @@
     }
    ],
    "title": "Bonfire of the Broadsheets",
-   "desc": "Zealous clerks in the censor's office propose to burn seized broadsheets in the market square. {A} cheers the idea; the printers are less amused.",
-   "because": "{A} backs {law}, and the censor's men are keen to make a show of it.",
+   "desc": "Zealous clerks in the censor's office propose to burn seized broadsheets in the market square. {A} {A:cheers|cheer} the idea; the printers are less amused.",
+   "because": "{A} {A:backs|back} {law}, and the censor's men are keen to make a show of it.",
    "options": [
     {
      "text": "Let the clerks burn what they have seized.",
@@ -2896,7 +2896,7 @@
    ],
    "title": "Engineers at the Council Door",
    "desc": "The foundry masters and their engineers urge that {law} be passed on the strength of their works. A delegation of skilled men is waiting in the lobby, hat in hand.",
-   "because": "{A} presses for {law} on behalf of the works.",
+   "because": "{A} {A:presses|press} for {law} on behalf of the works.",
    "options": [
     {
      "text": "Lean on the engineers' good name to win votes.",
@@ -3079,8 +3079,8 @@
     }
    ],
    "title": "The Scandalous Novel",
-   "desc": "A racy novel is the talk of every parlour, and the foes of a freer press hold it up as proof of what {law} will let loose. {A} wants it banned before the vote.",
-   "because": "{A} opposes {law} and has a scandal to wave about.",
+   "desc": "A racy novel is the talk of every parlour, and the foes of a freer press hold it up as proof of what {law} will let loose. {A} {A:wants|want} it banned before the vote.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:has|have} a scandal to wave about.",
    "options": [
     {
      "text": "Let the book circulate and ride out the scandal.",
@@ -3147,8 +3147,8 @@
     }
    ],
    "title": "A Coarse Cartoon",
-   "desc": "A cruel cartoon of the censor is pinned up in every coffee-house. {A}, who dislikes {law}, takes it as a banner for the cause.",
-   "because": "{A} opposes {law} and has a cartoon to fight with.",
+   "desc": "A cruel cartoon of the censor is pinned up in every coffee-house. {A}, who {A:dislikes|dislike} {law}, {A:takes|take} it as a banner for the cause.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:has|have} a cartoon to fight with.",
    "options": [
     {
      "text": "Condemn the drawing and have the printer fined.",
@@ -3322,8 +3322,8 @@
     }
    ],
    "title": "The Censor Outwitted",
-   "desc": "The censor's stamp is slipping: printers are shipping banned sheets in cabbage crates. {A} wants the border patrols doubled while {law} stalls.",
-   "because": "{A} opposes {law} while the old censorship leaks.",
+   "desc": "The censor's stamp is slipping: printers are shipping banned sheets in cabbage crates. {A} {A:wants|want} the border patrols doubled while {law} stalls.",
+   "because": "{A} {A:opposes|oppose} {law} while the old censorship leaks.",
    "options": [
     {
      "text": "Look the other way and keep to the legislation.",
@@ -3385,7 +3385,7 @@
    ],
    "title": "The Printers Revolt",
    "desc": "With {law} dragging on, the presses refuse to submit to the censor's schedule. The free-press men fill the pamphlet racks overnight.",
-   "because": "{A} opposes {law} and the printers are in open defiance.",
+   "because": "{A} {A:opposes|oppose} {law} and the printers are in open defiance.",
    "options": [
     {
      "text": "Give way and let the printers have their say.",
@@ -3444,8 +3444,8 @@
     }
    ],
    "title": "A Constitution by Acclamation",
-   "desc": "In the heat of the moment, {A} seizes the chamber and proposes to proclaim {law} on the spot. Cooler heads call for due process and a proper reading.",
-   "because": "{A} is in government and itching to settle {law} at once.",
+   "desc": "In the heat of the moment, {A} {A:seizes|seize} the chamber and {A:proposes|propose} to proclaim {law} on the spot. Cooler heads call for due process and a proper reading.",
+   "because": "{A} {A:is|are} in government and itching to settle {law} at once.",
    "options": [
     {
      "text": "Proclaim {law} by acclamation.",
@@ -3501,8 +3501,8 @@
     }
    ],
    "title": "Rally in the Square",
-   "desc": "{A} has called a rally to demand {law}, and the crowds are swelling. The authorities may stand by or forbid the meeting.",
-   "because": "{A} is mobilising for {law}.",
+   "desc": "{A} {A:has|have} called a rally to demand {law}, and the crowds are swelling. The authorities may stand by or forbid the meeting.",
+   "because": "{A} {A:is|are} mobilising for {law}.",
    "options": [
     {
      "text": "Allow the rally to proceed.",
@@ -3563,8 +3563,8 @@
     }
    ],
    "title": "A Season of Lectures",
-   "desc": "{A} has taken to touring the market towns with public lectures on {law}. Audiences are respectful and growing.",
-   "because": "{A} is arguing for {law} up and down the country.",
+   "desc": "{A} {A:has|have} taken to touring the market towns with public lectures on {law}. Audiences are respectful and growing.",
+   "because": "{A} {A:is|are} arguing for {law} up and down the country.",
    "options": [
     {
      "text": "Encourage the lectures.",
@@ -3618,7 +3618,7 @@
    ],
    "title": "Officials at Odds",
    "desc": "Enforcement of the old press rules has grown uneven while {law} is debated, and some officers have stopped bothering. Stricter men want order restored.",
-   "because": "{A} wants {law} and the old rules are fraying.",
+   "because": "{A} {A:wants|want} {law} and the old rules are fraying.",
    "options": [
     {
      "text": "Let the old rules lapse in practice.",
@@ -3675,8 +3675,8 @@
     }
    ],
    "title": "A Biting Editorial",
-   "desc": "A fiery editorial attacks the government, and {A} urges that the editor be left alone. Officials want him prosecuted.",
-   "because": "{A} supports {law} and a newspaper has become its champion.",
+   "desc": "A fiery editorial attacks the government, and {A} {A:urges|urge} that the editor be left alone. Officials want him prosecuted.",
+   "because": "{A} {A:supports|support} {law} and a newspaper has become its champion.",
    "options": [
     {
      "text": "Let the editorial stand.",
@@ -3744,8 +3744,8 @@
     }
    ],
    "title": "A Moment of Strength",
-   "desc": "The ruling circle is happy and confident, and {A} wants to press {law} before the mood passes. Some counsel boldness, others patience.",
-   "because": "{A} is content and eager to see {law} done.",
+   "desc": "The ruling circle is happy and confident, and {A} {A:wants|want} to press {law} before the mood passes. Some counsel boldness, others patience.",
+   "because": "{A} {A:is|are} content and eager to see {law} done.",
    "options": [
     {
      "text": "Press the advantage hard.",
@@ -3812,7 +3812,7 @@
    ],
    "title": "Veterans at the Door",
    "desc": "Senior soldiers fear a popular uprising and offer their weight to {law}. They have their own motives, and make it plain.",
-   "because": "{A} backs {law}, and senior soldiers lean the same way.",
+   "because": "{A} {A:backs|back} {law}, and senior soldiers lean the same way.",
    "options": [
     {
      "text": "Lean on the soldiers' fear of a rising.",
@@ -3938,7 +3938,7 @@
    ],
    "title": "A Frank Confession",
    "desc": "Reformers ask for an open inquiry into the abuses of the old order. The ruling circle must decide how much to admit.",
-   "because": "{A} governs under the old order, and {law} would end it.",
+   "because": "{A} {A:governs|govern} under the old order, and {law} would end it.",
    "options": [
     {
      "text": "Admit the abuses openly.",
@@ -4052,8 +4052,8 @@
     }
    ],
    "title": "The Clubs' Petition",
-   "desc": "{A} presents a petition for {law}, signed in every town. They ask the government to speak for it.",
-   "because": "{A} petitions for {law}.",
+   "desc": "{A} {A:presents|present} a petition for {law}, signed in every town. They ask the government to speak for it.",
+   "because": "{A} {A:petitions|petition} for {law}.",
    "options": [
     {
      "text": "Endorse the petition publicly.",
@@ -4110,7 +4110,7 @@
    ],
    "title": "Plot Against the Head",
    "desc": "Word spreads of a plot against the head of the council, hatched by hotheads linked to {A}. The head escapes unhurt, and the nation takes sides.",
-   "because": "{A} opposes {law} and has been tied to a plot.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:has|have} been tied to a plot.",
    "options": [
     {
      "text": "Press the cause while sympathy runs high.",
@@ -4168,8 +4168,8 @@
     }
    ],
    "title": "What Age Votes",
-   "desc": "Debate turns to the age at which a citizen may vote. {A} wants it high; students and soldiers demand it low.",
-   "because": "{A} opposes {law} and the age limit is up for debate.",
+   "desc": "Debate turns to the age at which a citizen may vote. {A} {A:wants|want} it high; students and soldiers demand it low.",
+   "because": "{A} {A:opposes|oppose} {law} and the age limit is up for debate.",
    "options": [
     {
      "text": "Set a low age for quick passage.",
@@ -4242,8 +4242,8 @@
     }
    ],
    "title": "The Landowners' Petition",
-   "desc": "{A} petitions against the breadth of {law}, calling it too hasty. The petition has the support of many county boards.",
-   "because": "{A} is petitioning against {law}.",
+   "desc": "{A} {A:petitions|petition} against the breadth of {law}, calling it too hasty. The petition has the support of many county boards.",
+   "because": "{A} {A:is|are} petitioning against {law}.",
    "options": [
     {
      "text": "Denounce the petition publicly.",
@@ -4312,7 +4312,7 @@
    ],
    "title": "A Rival in the Ranks",
    "desc": "A leading figure of {A} openly breaks with the line on {law} and obstructs it from within.",
-   "because": "{A} is split on {law}, and a rival is making trouble.",
+   "because": "{A} {A:is|are} split on {law}, and a rival is making trouble.",
    "options": [
     {
      "text": "Wait for the quarrel to burn out.",
@@ -4437,7 +4437,7 @@
    ],
    "title": "A Name Disgraced",
    "desc": "A famous champion of {law}, a man from {A}, is caught in a scandal of fraud and poor accounts. The council must decide how to handle the fallout.",
-   "because": "{A} backs {law}, and its champion has fallen.",
+   "because": "{A} {A:backs|back} {law}, and its champion has fallen.",
    "options": [
     {
      "text": "Cover the losses from the treasury.",
@@ -4516,8 +4516,8 @@
     }
    ],
    "title": "A Voice for Open Ports",
-   "desc": "A leading figure of {A}, which sits in the ministry, rises in the assembly to defend {law} with unusual eloquence. The benches listen.",
-   "because": "{A} is in government and backs {law}.",
+   "desc": "A leading figure of {A}, {A:which sits|who sit} in the ministry, rises in the assembly to defend {law} with unusual eloquence. The benches listen.",
+   "because": "{A} {A:is|are} in government and {A:backs|back} {law}.",
    "options": [
     {
      "text": "Let the whole ministry share the argument.",
@@ -4577,7 +4577,7 @@
    ],
    "title": "Tools Down at the Foundries",
    "desc": "Following a fatal accident, the men of {A} lay down their tools and demand that {law} be passed without delay.",
-   "because": "{A} is agitating for {law}.",
+   "because": "{A} {A:is|are} agitating for {law}.",
    "options": [
     {
      "text": "Let the stoppage run its course.",
@@ -4799,8 +4799,8 @@
     }
    ],
    "title": "A Hearing for the Doubters",
-   "desc": "The ministry has been invited to let {A}, who fear {law}, put their case before the whole assembly.",
-   "because": "{A} opposes {law} and is outside government.",
+   "desc": "The ministry has been invited to let {A}, who {A:fears|fear} {law}, put {A:its|their} case before the whole assembly.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:is|are} outside government.",
    "options": [
     {
      "text": "Give the hearing and win some goodwill.",
@@ -4860,7 +4860,7 @@
    ],
    "title": "The Gospel of the Simple Life",
    "desc": "The scholars of {A} are asked to bless a retreat from industry. Their opinions are not unanimous.",
-   "because": "{A} is a force in the debate over {law}.",
+   "because": "{A} {A:is|are} a force in the debate over {law}.",
    "options": [
     {
      "text": "Press them to endorse the simple life.",
@@ -5069,7 +5069,7 @@
    ],
    "title": "Relief in the Union Hall",
    "desc": "A scheme for relief has found its keenest friends in {B}, to the dismay of {A}.",
-   "because": "{A} opposes {law} and {B} would gain by it.",
+   "because": "{A} {A:opposes|oppose} {law} and {B} would gain by it.",
    "options": [
     {
      "text": "Welcome the union backing openly.",
@@ -5139,7 +5139,7 @@
    ],
    "title": "The Plan Outruns the Facts",
    "desc": "The partisans of {A} boast loudly of {law}. Their critics demand to see the figures.",
-   "because": "{law} has stalled and {A} is overconfident.",
+   "because": "{law} has stalled and {A} {A:is|are} overconfident.",
    "options": [
     {
      "text": "Rein in the boasters and slow the bill.",
@@ -5312,7 +5312,7 @@
     }
    ],
    "title": "Blacklegs at the Gate",
-   "desc": "{A} bring in outside hands to break a walkout. The question is whether to protect or disperse them.",
+   "desc": "{A} {A:brings|bring} in outside hands to break a walkout. The question is whether to protect or disperse them.",
    "because": "{A} and {B} are at odds as {law} stalls.",
    "options": [
     {
@@ -5423,7 +5423,7 @@
    ],
    "title": "The Great Stoppage",
    "desc": "Workers walk out across the towns against {law}. The quiet in the shops is louder than any debate.",
-   "because": "{A} opposes {law} and is striking.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:is|are} striking.",
    "options": [
     {
      "text": "Hold firm against the stoppage.",
@@ -6130,7 +6130,7 @@
    ],
    "title": "The Landlords' Lament",
    "desc": "Landed gentlemen petition against {law} as a persecution. Some sympathy for them is spreading.",
-   "because": "{A} is protesting {law}.",
+   "because": "{A} {A:is|are} protesting {law}.",
    "options": [
     {
      "text": "Let the sympathy help the bill.",
@@ -6207,7 +6207,7 @@
    ],
    "title": "A Future Without Frontiers",
    "desc": "A circle of {B} speaks of a nation open to all comers. Some factions take it for an affront.",
-   "because": "{B} backs {law} and {A} opposes it.",
+   "because": "{B} {B:backs|back} {law} and {A} {A:opposes|oppose} it.",
    "options": [
     {
      "text": "Applaud the vision.",
@@ -6411,7 +6411,7 @@
    ],
    "title": "A Petition from the Trades",
    "desc": "The trades present a petition for wider schooling, signed by a hundred thousand names.",
-   "because": "{A} is powerful and outside government.",
+   "because": "{A} {A:is|are} powerful and outside government.",
    "options": [
     {
      "text": "Receive the petition kindly.",
@@ -6470,8 +6470,8 @@
     }
    ],
    "title": "The Frontier Grants",
-   "desc": "The question of who shall settle the new lands splits the assembly: {B} want grants for small holdings, {A} want large leases.",
-   "because": "{A} opposes {law} and {B} stands to gain.",
+   "desc": "The question of who shall settle the new lands splits the assembly: {B} {B:wants|want} grants for small holdings, {A} {A:wants|want} large leases.",
+   "because": "{A} {A:opposes|oppose} {law} and {B} {B:stands|stand} to gain.",
    "options": [
     {
      "text": "Give the best parcels to small families.",
@@ -6718,7 +6718,7 @@
    ],
    "title": "Planners and Farmers",
    "desc": "The rural folk are content, but the intellectuals urge central direction of the holdings.",
-   "because": "{A} is content and {B} wants closer planning for {law}.",
+   "because": "{A} {A:is|are} content and {B} {B:wants|want} closer planning for {law}.",
    "options": [
     {
      "text": "Side with the farmers.",
@@ -7004,7 +7004,7 @@
    ],
    "title": "Who Shall Keep the Schools",
    "desc": "The ministry must say whether the new schools shall be kept by the parish clergy or by secular boards.",
-   "because": "{A} opposes {law} and wants a share of the schools.",
+   "because": "{A} {A:opposes|oppose} {law} and {A:wants|want} a share of the schools.",
    "options": [
     {
      "text": "Hand a share to the parish.",
@@ -7128,7 +7128,7 @@
    ],
    "title": "The Burning of the Grain",
    "desc": "Farmers loyal to the old tenures burn grain and slaughter herds rather than see {law} enforced.",
-   "because": "{A} opposes {law} and the countryside is restless.",
+   "because": "{A} {A:opposes|oppose} {law} and the countryside is restless.",
    "options": [
     {
      "text": "Stand firm; let the fires burn.",
@@ -7259,7 +7259,7 @@
    ],
    "title": "The Case for Thrift",
    "desc": "The ministry's own friends press for thrift: relief is costly, and the rates already weigh heavily.",
-   "because": "{A} is in government and opposes {law}.",
+   "because": "{A} {A:is|are} in government and {A:opposes|oppose} {law}.",
    "options": [
     {
      "text": "Reject their counsel.",
