@@ -18,7 +18,8 @@ import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
 import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../market/clearing.js';   // (import cycle: read at call time only)
 import { CLS as BUY_CLS } from '../market/rationing.js';
-import { recipeOf, yieldOf } from '../production.js';   // (import cycle: read at call time only)
+import { recipeOf, yieldOf, compileRecipes } from '../production.js';   // (import cycle: read at call time only)
+import { levelLimit } from '../finance/investment.js';   // (import cycle: read at call time only)
 
 
 /** Starting values (markets s.4). Decided unless marked. */
@@ -458,6 +459,27 @@ function spareGoods(world, tables, routes, own = ownOutput(world, tables), stock
 }
 
 /**
+ * makerStates(world, tables) -> Uint8Array(nStates x nGoods): 1 where a building type with a method that makes the good
+ * may have a level (levelLimit > 0: a deposit for a mine, a harbour for a port; most works anywhere), so a first exporter
+ * could be built there. Cached per tables (deposit and slot limits are start data).
+ */
+const makerCache = new WeakMap();
+function makerStates(world, tables) {
+  const nG = world.dims.nGoods, nS = world.dims.nStates, hit = makerCache.get(tables);
+  if (hit && hit.length === nS * nG) return hit;
+  const out = new Uint8Array(nS * nG);
+  const goodsOf = new Map();   // building type -> the goods any of its methods makes
+  for (const r of compileRecipes(tables).list) {
+    for (const o of r.outputs) if (o.item.kind === 'good' && o.perCap > 0) (goodsOf.get(r.type) ?? goodsOf.set(r.type, new Set()).get(r.type)).add(o.item.idx);
+  }
+  for (const [type, goods] of goodsOf) {
+    for (let s = 0; s < nS; s++) if (levelLimit(tables, { type, state: s }) > 0) for (const g of goods) out[s * nG + g] = 1;
+  }
+  makerCache.set(tables, out);
+  return out;
+}
+
+/**
  * importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf) -> { anchors, extras } (one value per
  * route): the steady flow each kept route plans from, and the goods its destination gains, beyond its use, by the time
  * this week's shipment lands. A state destination's import need N = its normal sales (markets.flowAvg, rationed buyers
@@ -485,7 +507,11 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
   const own = ownOutput(world, tables), spare = spareGoods(world, tables, routes, own, shelf);
   const spareOf = (r) => { const s = srcOf(r); return s < 0 ? Infinity : spare[s]; };
   const take = (r, q) => { const s = srcOf(r); if (s >= 0) spare[s] = Math.max(0, spare[s] - q); };
-  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - own[c]);
+  // a first exporter's unfilled order (route.firstOrder, below) is a sign for a maker, not goods the source state uses: it
+  // adds no need there (it made a deposit state import the good to re-export it)
+  const seedOut = new Map();
+  for (const r of routes) if (r.firstOrder > 0) { const c = srcOf(r); seedOut.set(c, (seedOut.get(c) ?? 0) + r.firstOrder); }
+  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - own[c] - (seedOut.get(c) ?? 0));
   for (const k of solo) {
     const r = routes[k], c = cellOf(r);
     if (c >= 0) need.set(c, need.get(c) - bases[k]);
@@ -522,6 +548,23 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
     for (let m = 0; m < tier.length; m++) { const q = tier[m], a = total * w[m] / W; share[q] = a; take(routes[q], a); }
     need.set(c, N - total);
   }
+  // First exporter (19 Dec 2026, markets-trade.md): need no source's spare covers goes to the kept routes from states with
+  // no spare where a maker of the good could be built (makerStates), shared equally, so their buy orders stand unfilled at the source and owners there see a first maker's sales,
+  // as Victoria 3 seeds world-market demand for goods nobody exports (00_defines.txt WORLD_MARKET_GOODS_DEMAND_BUFFER:
+  // "always profitable to be the first country exporting something"). It was: a good made nowhere near never got a maker.
+  // Only the destination's own buyers' need is seeded (markets.buyLocal: traders' orders left out), so an unfilled export
+  // order never seeds another (it spread a web of empty routes over every state).
+  const idleBy = new Map(), local = world.markets.buyLocal, maker = makerStates(world, tables);
+  const seedOf = (c) => Math.min(need.get(c), Math.max(0, (local?.[c] ?? 0) - own[c]));
+  for (const k of plan) {
+    const r = routes[k], c = cellOf(r);
+    if (c < 0 || isRegionEnd(r.src) || share[k] > 0 || spareOf(r) > 0 || !maker[srcOf(r)] || !(seedOf(c) > 0)) continue;
+    let l = idleBy.get(c);
+    if (!l) idleBy.set(c, l = []);
+    l.push(k);
+  }
+  for (const k of plan) routes[k].firstOrder = 0;
+  for (const [c, l] of idleBy) for (const k of l) routes[k].firstOrder = share[k] = seedOf(c) / l.length;
   const wanted = new Map();
   for (const list of [plan, solo]) {
     for (const k of list) {
@@ -696,7 +739,7 @@ function seedRoutes(world, tables) {
     const q = row.qtyWeek;
     if (src == null || dst == null || g === undefined || !(q > 0) || src === dst) continue;
     if (isRegionEnd(src) && isRegionEnd(dst)) continue;
-    if (cls[g] > BULK_CLS.FINE) continue;
+    if (cls[g] === BULK_CLS.LOCAL) continue;   // ships sail themselves (SELF): no freight, but they trade
     const paths = (pathsByCls[cls[g]] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
     const pathOf = (a, b) => (a === b ? { legs: [], dir: [], modes: [] } : tracePath(paths, tables, nS, a, b));
     let path = null, sea = null;
@@ -915,6 +958,7 @@ function makeRoute(tables, n, g, src, dst, path, sea) {
     legs: path.legs, dir: path.dir, modes: path.modes, sea,
     landed: 0, margin: 0, flow: 0, target: 0, order: 0, bought: 0, waiting: 0, unpaid: 0,
     arrived: 0, avg52: isRegionEnd(dst) ? 0 : undefined,   // market audit T1 / T4 (avg52: region destinations only)
+    firstOrder: 0,                                           // importNeeds: a first exporter's share (markets-trade.md)
     seed: undefined, seedWeeks: undefined,                  // start routes only (startRoutes; arrive)
     fill: new Array(path.legs.length + (sea ? 1 : 0)).fill(0),
     guaranteed: -1, age: 0, blocked: null, kept: 1, noted: 0, carry: null,
@@ -1092,7 +1136,7 @@ function searchRoutes(ctx) {
   candidateUnits = true;
   try {
     for (let g = 0; g < nG; g++) {
-      if (cls[g] > BULK_CLS.FINE) continue;
+      if (cls[g] === BULK_CLS.LOCAL) continue;   // ships sail themselves (SELF): no freight, but they trade
       const paths = (pathsByCls[cls[g]] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
       const floor = paths.floor;
       const pathOf = (a, b) => (a === b ? { legs: [], dir: [], modes: [] } : tracePath(paths, tables, nS, a, b));
