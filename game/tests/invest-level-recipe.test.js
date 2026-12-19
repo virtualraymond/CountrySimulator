@@ -17,6 +17,7 @@ test('a state without the type: the candidate is valued on the method it opens o
   const sim = createSim({ tables, seed: 'level-recipe', startYear: 1836 }), w = sim.world, nG = w.dims.nGoods;
   const lux = tables.goods.index.get('luxury_furniture'), fur = tables.goods.index.get('furniture');
   const has = new Set(w.buildings.filter((b) => b.type === 'furniture' && !b.closed).map((b) => b.state));
+  for (const x of w.sites) if (x.type === 'furniture' && !x.done && !x.abandoned) has.add(x.state);   // a settled start's sites under way
   const s = w.states.nation.findIndex((n, i) => n >= 0 && !has.has(i));
   assert.ok(s >= 0, 'a state with no furniture works');
   const n = w.states.nation[s];
