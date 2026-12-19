@@ -20,6 +20,7 @@ import { siteModel } from '../screens/bmodel.js';
 import { tariffModel, levelControlHtml, LEVEL_STEPS } from '../screens/trade.js';
 import { isWatched, unwatch } from '../screens/watch.js';
 import { DUTY_GOODS, RATE, TAX } from '../../core/fiscal/consts.js';
+import { countryItems } from '../screens/country.js';
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? null;
 const words = (id) => String(id ?? '').replace(/[_.-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -183,7 +184,9 @@ function subjectOf(open, a, env) {
   if (open === 'map' && a.prof) return profItems(a.prof, null, env);
   if (open === 'diplomacy' && a.nation != null) {
     const n = nameIn(env.tables, 'nations', a.nation) ?? env.store?.static?.nationNames?.[a.nation] ?? words(a.nation);
-    return { title: n, icon: 'diplomacy', items: [it(`Open ${n} in Diplomacy`, 'diplomacy', { open: ['diplomacy', { nation: a.nation }] })] };
+    // a country: the diplomatic actions open to you now (locked ones stay out; the country panel says why), then its panel
+    const acts = a.nation !== env.store?.static?.ids?.nations?.[env.me] ? countryItems(env, a.nation).map((x) => ({ ...x, act: x.act })) : [];
+    return { title: n, icon: 'diplomacy', items: [...acts, it(`Open ${n}`, 'diplomacy', { open: ['diplomacy', { nation: a.nation }] })] };
   }
   if (open === 'techtree' && a.tech) {
     const n = nameIn(env.tables, 'techs', a.tech) ?? words(a.tech);
@@ -268,7 +271,8 @@ export function installCtxMenu(ctx) {
   if (!document.getElementById('cm-css')) { const s = document.createElement('style'); s.id = 'cm-css'; s.textContent = CSS; document.head.append(s); }
   let box = null, acts = [], acts2 = [], shown = null, note = '', hit0 = null;
   const close = () => { box?.remove(); box = null; acts = []; acts2 = []; shown = null; note = ''; hit0 = null; };
-  const envOf = () => ({ tables: ctx.tables, store: ctx.store, me: ctx.me, watched: (w) => { try { return isWatched(w); } catch { return false; } } });
+  let agCache = null, agWeek = -1;   // the agreements reply the nation menus read (fetched on the right-click)
+  const envOf = () => ({ tables: ctx.tables, store: ctx.store, me: ctx.me, agreements: agCache, watched: (w) => { try { return isWatched(w); } catch { return false; } } });
   const tariffRow = (x) => {   // one tariff strip of the good: the trade screen's seven-step control (ui/screens/trade.js)
     const m = tariffModel(ctx.store, ctx.tables, ctx.me), row = m?.goods.find((g) => g.gid === x.good);
     if (!row) return '';
@@ -295,6 +299,7 @@ export function installCtxMenu(ctx) {
   };
   const run = (act) => {
     if (act.open) ctx.open(act.open[0], act.open[1] ?? {});
+    else if (act.send) ctx.send(act.send);
     else if (act.pin) ctx.pin(act.pin);
     else if (act.why) ctx.why(act.why);
     else if (act.back) ctx.back?.();
@@ -318,6 +323,10 @@ export function installCtxMenu(ctx) {
     hit0 = hit;
     const m = menuFor(hit, envOf());
     if (!m.items.length) return;
+    if (hit.open === 'diplomacy' && hit.args?.nation != null && agWeek !== (ctx.store?.snap?.week ?? 0) && ctx.detail) {   // actions need the agreements: fetch, then redraw this menu
+      const wk = ctx.store?.snap?.week ?? 0;
+      ctx.detail('agreements', null, {}).then((g) => { agCache = g; agWeek = wk; if (box && hit0 === hit) { shown = menuFor(hit, envOf()); render(shown); } }).catch(() => {});
+    }
     box = document.createElement('div');
     box.setAttribute('role', 'menu');
     shown = m; render(m);

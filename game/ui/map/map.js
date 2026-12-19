@@ -13,6 +13,7 @@ import { esc, attrs } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
 import { uiScale } from '../kit/scale.js';
 import { lockChip } from '../kit/chips.js';
+import { foreignStateItems } from '../screens/country.js';
 import { runningMap } from '../session.js';
 import { money, pct, ARROW, MINUS, DASH, ok, num } from '../kit/fmt.js';
 import { layout, legLine, edgePoint } from './geometry.js';
@@ -974,6 +975,22 @@ function openMenu(s, x, y) {
     + (hasUnrest ? `<button type="button" data-m="why">${icon('why')}Why? its turmoil</button>`
       : `<button type="button" disabled>${icon('why')}Why? its turmoil ${lockChip('not yet')}</button>`);
   document.body.append(menuEl);
+  if (!mine) {   // a state of another nation: its country's diplomatic actions (right-click a nation anywhere gives the same list)
+    const box = menuEl;
+    const fill = (ag) => {
+      if (menuEl !== box) return;
+      box.querySelectorAll('[data-na]').forEach((x) => x.remove());
+      const items = foreignStateItems({ store: C.store, me: meN(), tables: C.tables, agreements: ag }, sid);
+      const last = box.lastElementChild;   // the Why? row stays last
+      items.forEach((x, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.na = String(i); b.innerHTML = `${icon(x.icon)}${esc(x.label)}`; if (x.tip) b.title = x.tip;
+        b.addEventListener('click', () => { closeMenu(); if (x.act.open) C.open(x.act.open[0], x.act.open[1] ?? {}); else if (x.act.send) C.send(x.act.send); });
+        box.insertBefore(b, last);
+      });
+    };
+    fill(null);
+    C.detail?.('agreements', null, {}).then(fill).catch(() => {});
+  }
   menuEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]');
     if (!b) return;

@@ -18,17 +18,14 @@ import { table } from '../kit/table.js';
 import { goodName, openLink } from '../kit/pricetip.js';
 import { crossBorder } from './trade.js';
 import { vpState, vpTile, vpHead, vpTabs, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
+import { AGREEMENTS, weeksToReach, countryActions, actionsHtml, relBreakdown, breakdownHtml, driftArrow, COUNTRY_CSS } from './country.js';
 
 export const id = 'diplomacy';
 
 /** Static mirror of core/finance/banks.js PHASE_IDS (pinned by tests/p9-politics-people.test.js). */
 export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 'panic', 'depression']);
-/** Agreement kinds (P5-politics s.10.2) with the relations each needs. */
-export const AGREEMENTS = Object.freeze([
-  { kind: 'treaty', label: 'Treaty', icon: 'scroll', rel: 20 }, { kind: 'pact', label: 'Trade Agreement', icon: 'trade', rel: 40 },
-  { kind: 'union', label: 'Customs union', icon: 'diplomacy', rel: 60 }, { kind: 'guarantee', label: 'Guarantee', icon: 'shield', rel: 40 },
-  { kind: 'alliance', label: 'Alliance', icon: 'diplomacy', rel: 60 },
-]);
+/** Agreement kinds (P5-politics s.10.2) with the relations each needs: defined in country.js (the country panel and the right-click menus share them). */
+export { AGREEMENTS, weeksToReach };
 export const MOVES = 20;
 const CARD_MOVES = 6;
 
@@ -99,8 +96,8 @@ export function relListHtml(ids, names, rel, n, hide = null) {
 const dpKv = (ic, label, html, tip = '') => `<div class="vp-kv"${tip ? ` title="${esc(tip)}"` : ''}>${icon(ic, { size: 14 })}<span class="k">${esc(label)}</span>${html}</div>`;
 
 /** nationCardHtml({ ...}) -> the unfolded card of nation m seen by the player (me). moves = reason records (null = loading). */
-export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctxName, ag = null, debts = null, igName = (x) => x, tables = null, hide = null, trade = null }) {
-  const nN = ids.length, nid = ids[m];
+export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctxName, ag = null, debts = null, igName = (x) => x, tables = null, hide = null, trade = null, bare = false }) {
+  const nN = ids.length, nid = ids[m];   // bare: the country view shows relations, the answer and the actions itself
   if (m == null || m < 0 || m >= nN) return `<p class="vp-empty">${icon('info')}Pick a nation.</p>`;
   const self = m === me;
   const r = !self && rel && rel.length >= nN * nN ? rel[me * nN + m] : undefined;
@@ -112,7 +109,7 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
       + (shown.length > CARD_MOVES ? `<button type="button" class="dp-allmoves" data-mv="${esc(nid)}">${icon('log', { size: 13 })}All ${shown.length} moves</button>` : '')
       : `<p class="vp-empty">${icon('info')}No recorded moves yet.</p>`;
   const emb = self ? null : ag?.embassy?.to?.[nid] ? { ...ag.embassy, ...ag.embassy.to[nid] } : null;
-  const acts = self ? '' : `<div class="vp-acts dp-acts">${AGREEMENTS.map((a) => {
+  const acts = self || bare ? '' : `<div class="vp-acts dp-acts">${AGREEMENTS.map((a) => {
     // below the relations line the button would send a proposal that is always rejected: locked, with the reason on hover
     const low = Number.isFinite(r) && r < a.rel, off = !Number.isFinite(r) || low;
     const wk = low ? weeksToReach(a.rel - r, emb) : null;
@@ -128,11 +125,11 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     return bits.length ? bits.join(' · ') : '<small>none</small>';
   })();
   return `<article class="dp-card" data-nation="${esc(nid)}">`
-    + (self ? '' : dpKv('diplomacy', 'Relations', relChip(r, `relations:${ids[me]}:${nid}`)))
+    + (self || bare ? '' : dpKv('diplomacy', 'Relations', relChip(r, `relations:${ids[me]}:${nid}`)))
     + dpKv('bank', 'Credit', `${phHtml} ${icon('gauge', { size: 13 })}${value(conf?.[m], 'qty', { icon: null, explain: `conf:${nid}` })}`, 'Credit phase and bank confidence')
     + dpKv('scroll', 'Agreements', agLine)
     + (self || !ag?.sway ? '' : swayHtml(ag.sway, nid, ids[me]))
-    + (self || !ag?.answers ? '' : answerHtml(ag.answers[m], igName))
+    + (self || bare || !ag?.answers ? '' : answerHtml(ag.answers[m], igName))
     + (self ? '' : debtsHtml(debts))
     + (self ? '' : embassyHtml(emb))
     + (self ? '' : tradeWithHtml(trade))
@@ -149,16 +146,6 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
 
 const EMB_WHY = { self: 'that is you', decentralized: 'no government to open an embassy with', exists: 'already open', relations: 'relations are already 50 or more',
   goodwill: 'the embassy has earned all the goodwill it can (50)', war: 'a tariff war stands between you', embargo: 'an embargo stands between you' };
-
-/** weeksToReach(gap, emb) -> { short, title } about how many weeks an embassy needs to lift relations by gap (0.21 a week), or null without embassy data / when one cannot be had. Pure. */
-export function weeksToReach(gap, emb) {
-  if (!emb || !(gap > 0) || !(emb.gain > 0)) return null;
-  if (!emb.on && emb.blocked && emb.blocked !== 'relations') return null;
-  const room = (emb.max ?? 50) - (emb.goodwill ?? 0);
-  if (gap > room) return { short: 'beyond an embassy', title: `one embassy lifts relations by at most ${num(emb.max ?? 50, 0)} in all` };
-  const wk = Math.ceil(gap / emb.gain - 1e-9);
-  return { short: `~${num(wk, 0)} wk with an embassy`, title: `about ${num(wk, 0)} weeks with an embassy (+${num(emb.gain, 2)} a week)` };
-}
 
 /** embassyButton(emb, nid) -> "Improve relations" (weekly cost) / "Recall embassy"; a disabled button says why in words. Pure. */
 export function embassyButton(emb, nid) {
@@ -223,7 +210,8 @@ export function intentionsHtml(intent, tables) {
 
 // short names ("Wensolmark"; the full name stays in the hover)
 export const shortName = (n) => String(n ?? '').replace(/^.* of /, '');
-const CSS = `.chip.rel { border-color: var(--rc); color: var(--rc); }
+const CSS = `${COUNTRY_CSS}
+.chip.rel { border-color: var(--rc); color: var(--rc); }
 .rel-hostile{--rc:var(--rel-hostile)}.rel-cool{--rc:var(--rel-cool)}.rel-neutral{--rc:var(--rel-neutral)}.rel-cordial{--rc:var(--rel-cordial)}.rel-friendly{--rc:var(--rel-friendly)}
 .dp-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .dp-card .ig-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; }
 .dp-rel-h { margin-top: 4px; } .dp-rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; } .dp-rr { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
@@ -238,7 +226,8 @@ const CSS = `.chip.rel { border-color: var(--rc); color: var(--rc); }
 const TABS = [{ id: 'nations', label: 'Nations' }, { id: 'moves', label: 'Moves' }];
 
 let debts = {};
-let el = null, ctxRef = null, ST = vpState('nations'), unbind = null, onClick = null, lastKey = null, ag = null, agBusy = false;
+let el = null, ctxRef = null, ST = vpState('nations'), unbind = null, onClick = null, onRow = null, lastKey = null, ag = null, agBusy = false;
+let country = null, brkBy = {}, sent = {};   // the country view: the nation open (id), its relations breakdown (explain entries), proposals sent this session
 let movesBy = {}, movesWeek = -99, mvFilter = 'all', agDirty = null;   // agDirty: the week an embassy order was sent; the next week reloads the agreements
 
 const namesOf = (ctx) => {
@@ -375,11 +364,10 @@ function nationsHtml(ctx, ids, names, rel, hide, snap) {
   const sorted = vpSorted(rows, 'nations', ST, { name: (x) => x.name, rel: (x) => x.r, pacts: (x) => x.npacts, phase: (x) => (x.ph ? PH_ORDER[x.ph] : null) });
   const body = sorted.map((x) => {
     const t = x.ph ? phaseTone(x.ph) : null;
-    return vpRow(ST, { id: x.nid, ic: 'flag', name: `${esc(x.name)}${x.emb ? ` <span class="dp-embic" title="${esc('You keep an embassy there (Improve relations)')}">${icon('diplomacy', { size: 12, label: 'your embassy' })}</span>` : ''}`, tip: `${x.name}: click to open its card`,
+    return vpRow(ST, { id: x.nid, ic: 'flag', name: `<span${attrs({ 'data-open': 'diplomacy', 'data-args': JSON.stringify({ nation: x.nid }) })}>${esc(x.name)}</span>${x.emb ? ` <span class="dp-embic" title="${esc('You keep an embassy there (Improve relations)')}">${icon('diplomacy', { size: 12, label: 'your embassy' })}</span>` : ''}`, tip: `${x.name}: click to open its country panel and diplomatic actions`,
       cols: [relMini(x.r), `<span title="${esc(x.w ? 'agreements held, and a tariff war' : 'agreements held with them')}">${icon('scroll', { size: 13 })}${esc(num(x.npacts, 0))}${x.w ? ` <span class="tn tn-neg">${icon('barred-gate', { size: 12 })}</span>` : ''}</span>`,
         t ? `<span class="${t.cls}" title="${esc(`credit phase: ${x.ph}`)}">${icon(PHASE_ICON[x.ph])}</span>` : '<span class="na">—</span>'],
-      more: nationCardHtml({ ids, names, me, m: x.m, rel, phase: snap?.arrays?.phase, conf: snap?.arrays?.conf, moves: movesBy[x.nid] ?? null, ctxName: namer(ctx), ag, debts: debts[x.nid] ?? null, tables: ctx.tables, hide, trade: tradeWithModel(ctx.store, ctx.tables, me, x.nid),
-        igName: (g) => ctx.tables?.interest_groups?.rows?.find((r) => r.id === g)?.name ?? g }) });
+      more: '' });
   }).join('');
   return vpStrip('nations', [{ key: 'name', label: 'Nation', num: false }, { key: 'rel', label: 'Relation', tip: 'Relations with you' }, { key: 'pacts', label: 'Pacts', tip: 'Agreements held' }, { key: 'phase', label: 'Credit', tip: 'Credit phase' }], ST) + body;
 }
@@ -399,30 +387,87 @@ function movesTabHtml(ctx, ids, names, hide) {
     : vpEmpty(`${icon('info')}No recorded moves yet.`));
 }
 
+/** countryHeadHtml(...) -> the country panel's head: back arrow, flag, name, share of continent output, relations chip with its drift, their answer. Pure. */
+export function countryHeadHtml({ name, nid, r, share, rank, drift, answer, me }) {
+  const rc = relChip(r, me ? `relations:${me}:${nid}` : null);
+  const dr = drift ? ` <span class="tn ${drift.cls}" title="Where relations are heading: the target of the terms below"><b class="ar">${drift.ar}</b> ${esc(drift.word)}</span>` : '';
+  return `<div class="cp-head"><button type="button" class="cp-back" data-cp-back title="Back to the nations">${icon('back', { label: 'back' })}</button>${icon('flag', { size: 30 })}<span class="cp-nm"><b class="cp-n">${esc(name)}</b>`
+    + `<small>${Number.isFinite(share) ? `${esc(num(share * 100, 0))}% of the continent's output${rank ? ` · #${esc(String(rank))}` : ''}` : 'output not counted yet'}</small></span></div>`
+    + `<div class="cp-chips">${rc}${dr}${answer ?? ''}</div>`;
+}
+
+function countryHtml(ctx, ids, names, rel, hide, snap) {
+  const nid = country, m = ids.indexOf(nid), me = ctx.me, nN = ids.length;
+  const r = rel && rel.length >= nN * nN ? rel[me * nN + m] : NaN;
+  const out = snap?.arrays?.outputYear, tot = out ? ids.reduce((a, _, k) => a + (out[k] || 0), 0) : 0;
+  const rank = out && tot > 0 ? 1 + ids.filter((_, k) => out[k] > out[m]).length : null;
+  const entry = brkBy[nid]?.entry, bd = relBreakdown(entry);
+  const igName = (g) => ctx.tables?.interest_groups?.rows?.find((x) => x.id === g)?.name ?? g;
+  const env = { store: ctx.store, me, agreements: ag };
+  return countryHeadHtml({ name: names[m], nid, r, share: tot > 0 ? out[m] / tot : NaN, rank, drift: bd ? driftArrow(r, bd.target) : null, me: ids[me],
+    answer: ag?.answers ? answerHtml(ag.answers[m], igName) : '' })
+    + `<div class="vp-kv cp-h">${icon('diplomacy', { size: 14 })}<span class="k">Diplomatic actions</span></div>${actionsHtml(countryActions(env, nid, sent))}`
+    + `<div class="vp-kv cp-h">${icon('scales', { size: 14 })}<span class="k">Why relations are ${Number.isFinite(r) ? esc(relSigned(r)) : '—'}</span></div>${breakdownHtml(bd)}`
+    + tradeWithHtml(tradeWithModel(ctx.store, ctx.tables, me, nid))
+    + nationCardHtml({ ids, names, me, m, rel, phase: snap?.arrays?.phase, conf: snap?.arrays?.conf, moves: movesBy[nid] ?? null, ctxName: namer(ctx), ag, debts: debts[nid] ?? null, tables: ctx.tables, hide, trade: null, bare: true, igName });
+}
+
+function loadBreak(ctx, nid) {
+  const { ids } = namesOf(ctx), wk = ctx.store.snap?.week ?? 0;
+  if (brkBy[nid]?.week === wk || brkBy[nid]?.busy === wk) return;
+  brkBy[nid] = { ...(brkBy[nid] ?? {}), busy: wk };
+  ctx.detail('explain', `relations:${ids[ctx.me]}:${nid}`).then((entry) => { brkBy[nid] = { entry, week: wk }; lastKey = null; if (el) draw(ctxRef.store.snap, ctxRef); }).catch(() => { brkBy[nid] = { ...(brkBy[nid] ?? {}), week: wk }; });
+}
+
+function openCountry(nid) {
+  country = nid; loadDebts(ctxRef, nid); loadBreak(ctxRef, nid);
+  ctxRef.bus?.emit?.('select', { type: 'nation', id: nid });
+  lastKey = null; draw(ctxRef.store.snap, ctxRef);
+}
+
 function draw(snap, ctx) {
   if (!el) return;
   const { ids, names } = namesOf(ctx);
   if (!ag && !agBusy) { agBusy = true; ctx.detail('agreements', null, {}).then((g) => { ag = g; agBusy = false; lastKey = null; if (el) draw(ctxRef.store.snap, ctxRef); }).catch(() => { agBusy = false; }); }
   const nameOf = (nid) => names[ids.indexOf(nid)] ?? nid;
   const rel = snap?.arrays?.relations, hide = hideOf(ctx, ids);
+  if (country && (!ids.includes(country) || hide.has(ids.indexOf(country)) || ids.indexOf(country) === ctx.me)) country = null;
+  if (country) { el.firstElementChild.innerHTML = countryHtml(ctx, ids, names, rel, hide, snap); return; }
   const body = ST.tab === 'moves' ? movesTabHtml(ctx, ids, names, hide) : nationsHtml(ctx, ids, names, rel, hide, snap);
   el.firstElementChild.innerHTML = `${plateHtml(ctx, ids, rel, hide, nameOf)}${vpTabs(TABS, ST.tab)}${body}`;
 }
 
 export function mount(target, ctx) {
-  el = target; ctxRef = ctx; lastKey = null; movesBy = {}; debts = {}; ST = vpState('nations'); mvFilter = 'all';
+  el = target; ctxRef = ctx; lastKey = null; movesBy = {}; debts = {}; ST = vpState('nations'); mvFilter = 'all'; country = null; brkBy = {}; sent = {};
   vpCss('css-vp-diplomacy');
   if (typeof document !== 'undefined' && !document.getElementById('css-diplomacy')) {
     const s = document.createElement('style'); s.id = 'css-diplomacy'; s.textContent = CSS; document.head.append(s);
   }
   const { ids } = namesOf(ctx);
-  if (ctx.args?.nation != null && ids.includes(ctx.args.nation)) { ST.open.add(ctx.args.nation); loadDebts(ctx, ctx.args.nation); }
+  if (ctx.args?.nation != null && ids.includes(ctx.args.nation) && ids.indexOf(ctx.args.nation) !== ctx.me) { country = ctx.args.nation; loadDebts(ctx, country); loadBreak(ctx, country); }
   el.innerHTML = '<section class="scr-diplomacy"></section>';
   const redraw = () => { lastKey = null; draw(ctxRef.store.snap, ctxRef); };
   unbind = vpBind(el, ST, redraw);
+  onRow = (e) => {   // capture: a nation row opens its country panel instead of folding (V3: a country has its own panel)
+    const row = e.target.closest?.('[data-vp-row]');
+    if (row && !e.target.closest('button,a')) { e.stopPropagation(); openCountry(row.dataset.vpRow); }
+  };
+  el.addEventListener('click', onRow, true);
   onClick = (e) => {
-    const row = e.target.closest('[data-vp-row]');
-    if (row && ST.open.has(row.dataset.vpRow)) { loadDebts(ctxRef, row.dataset.vpRow); ctxRef.bus?.emit?.('select', { type: 'nation', id: row.dataset.vpRow }); return; }
+    if (e.target.closest('[data-cp-back]')) { country = null; redraw(); return; }
+    const tile = e.target.closest('.cp-tile');
+    if (tile) {
+      if (tile.disabled) return;
+      if (tile.dataset.cpDialog === 'claim') { claimDialog(country); return; }
+      if (tile.dataset.cpCmd) {
+        const wk = ctxRef.store.snap?.week ?? 0;
+        ctxRef.send(JSON.parse(tile.dataset.cpCmd));
+        if (tile.dataset.cpSent) sent[tile.dataset.cpSent] = wk;
+        if (tile.dataset.cpRefresh) agDirty = wk;
+        redraw();
+      }
+      return;
+    }
     const mv = e.target.closest('[data-mv]');
     if (mv) { mvFilter = mv.dataset.mv; ST.tab = 'moves'; redraw(); return; }
     const mf = e.target.closest('.dp-mf');
@@ -484,12 +529,13 @@ export function update(snap, ctx) {
   if (!el) return;
   ctxRef = ctx;
   if ((snap?.week ?? 0) - movesWeek >= 4) loadMoves(ctx, snap?.week ?? 0);   // live, once a month
+  if (country) loadBreak(ctx, country);
   if (agDirty != null && (snap?.week ?? 0) > agDirty) {   // an embassy order was sent: the new state shows once it ran
     agDirty = null;
     ctx.detail('agreements', null, {}).then((g) => { ag = g; lastKey = null; if (el) draw(ctxRef.store.snap, ctxRef); }).catch(() => {});
   }
   const key = JSON.stringify([Array.from(snap?.arrays?.relations ?? [], (v) => Math.round(v)), Array.from(snap?.arrays?.phase ?? []),
-    Array.from(snap?.arrays?.conf ?? [], (v) => Math.round(v)), Object.values(ag?.embassy?.to ?? {}).map((x) => (x.on ? 1 : 0) + (x.stalled ? 2 : 0)).join('')]);
+    Array.from(snap?.arrays?.conf ?? [], (v) => Math.round(v)), Object.values(ag?.embassy?.to ?? {}).map((x) => (x.on ? 1 : 0) + (x.stalled ? 2 : 0)).join(''), country, snap?.week, (ctx.store.lists?.overrides ?? []).length]);
   if (key === lastKey) return;
   lastKey = key;
   draw(snap, ctx);
@@ -497,7 +543,8 @@ export function update(snap, ctx) {
 
 export function unmount() {
   if (el && onClick) el.removeEventListener('click', onClick);
+  if (el && onRow) el.removeEventListener('click', onRow, true);
   unbind?.(); unbind = null;
   if (el) el.innerHTML = '';
-  el = null; ctxRef = null; onClick = null;
+  el = null; ctxRef = null; onClick = null; onRow = null;
 }

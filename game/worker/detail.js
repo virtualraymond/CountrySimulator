@@ -48,7 +48,7 @@ import { meta as popMeta } from '../core/pop/state.js';
 import { regionProspects, pushOf, sailWeeks, yearOf } from '../core/pop/abroad.js';
 import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C } from '../core/politics/consts.js';
 import { seaRoute } from '../core/trade/overseas.js';
-import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf } from '../core/politics/diplomacy.js';
+import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
@@ -696,7 +696,10 @@ function agreements(env) {
     const on = D.embassy?.[me * nN + b] === 1;
     embassy.to[nidOf(b)] = { on, goodwill: goodwillOf(w, me, b), stalled: on && D.embassyStall?.[me * nN + b] === 1, blocked: on ? null : checkEmbassy({ world: w, tables: t }, me, b) };
   }
-  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, sway, answers, thresh: DIPLO.THRESH, intents, embassy };
+  // country panel: why each agreement cannot be proposed to each nation right now (checkPropose code, null = open)
+  const proposals = {};
+  for (let b = 0; b < nN; b++) { if (b === me) continue; proposals[nidOf(b)] = {}; for (const k of Object.keys(DIPLO.THRESH)) proposals[nidOf(b)][k] = checkPropose({ world: w, tables: t }, me, b, k); }
+  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, sway, answers, thresh: DIPLO.THRESH, intents, embassy, proposals };
 }
 
 /**
