@@ -29,12 +29,12 @@ async function game() {
   return { sim, world: sim.world, tables, LP, s, n: sim.world.states.nation[s] };
 }
 
-test('arable land (V3): plot jobs = free arable levels x half a farm level\'s staff; a farm site takes plot land; no crowding', async () => {
+test('arable land (V3): plot jobs = free arable levels x a farm level\'s staff (V3 subsistence 5,000 a level); a farm site takes plot land; no crowding', async () => {
   const { world, tables, LP, s } = await game();
   const L = world.labour, k = plotLevelStaff(tables);
   let farmStaff = 0;
   for (const x of recipeOf(tables, { type: 'farm' }).staff) farmStaff += x.perCap;
-  near(k, farmStaff / 2);
+  near(k, farmStaff);
   near(freeArable(world, tables, s), tables.states.rows[s].slots.arable - arableUsed(world, s));
   refreshLand(world, tables);
   near(landOf(world, tables, s), freeArable(world, tables, s) * k);

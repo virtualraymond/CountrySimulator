@@ -17,7 +17,7 @@ import { labourParams } from '../core/labour/params.js';
 import { linesOf, workers, joblessOf } from '../core/labour/market.js';
 import { WARM } from './warmup.js';
 import { peasantHeadsOf } from './slot-rules.js';
-import { arableUsed } from '../core/map/land.js';
+import { arableUsed, freeArable, plotLevelStaff } from '../core/map/land.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DRY = process.argv.includes('--dry');
@@ -116,6 +116,30 @@ for (let s = 0; s < nS; s++) {
   const st = sRow.get(sid(s));
   if (st && st.plotP0 > 0) st.plotP0 = sig(st.plotP0 * k);
 }
+
+// Victoria 3's start order: the buildings' jobs first (above), then peasants up to the plots' jobs (free arable land x a level's
+// staff, as its subsistence farms), then whoever is left starts as jobless Laborers (V3 peasants are never unemployed:
+// common/pop_types/peasants.txt unemployment = no). People and their cash only change profession.
+let surplus = 0, over = 0;
+const ratio = [];
+for (let s = 0; s < nS; s++) {
+  const cott = hRow.get(`${sid(s)}:${LP.ids[co]}`), g = s * nP + co;
+  if (!cott || !(cott.heads > 0) || !(H.heads[g] > 0)) continue;
+  const perHead = workers(world, LP, s, co) / H.heads[g], jobs = freeArable(world, tables, s) * plotLevelStaff(tables);
+  if (!(perHead > 0) || !(jobs > 0)) continue;
+  ratio.push(cott.heads * perHead / jobs);
+  const fit = jobs / perHead;
+  if (cott.heads <= fit + EPS) continue;
+  over++;
+  const lab = hRow.get(`${sid(s)}:${LP.ids[LP.ha]}`), k = fit / cott.heads, mh = cott.heads - fit, mc = cott.cash * (1 - k);
+  if (!lab) continue;
+  lab.heads = sig(lab.heads + mh); lab.cash = sig(lab.cash + mc);
+  cott.heads = sig(fit); cott.cash = sig(cott.cash * k);
+  if (typeof cott.incE === 'number') cott.incE = sig(cott.incE * k);
+  surplus += mh;
+}
+ratio.sort((a, b) => a - b);
+console.log(`start-staff: peasant workers per plot job median ${ratio[ratio.length >> 1]?.toFixed(2)}, range ${ratio[0]?.toFixed(2)}-${ratio[ratio.length - 1]?.toFixed(2)}; ${over} states over their plots, ${surplus.toFixed(0)} heads start as Laborers`);
 console.log(`start-staff: peasants spread by arable land, ${WARM.PEASANT_HEADS} heads a state on average (${topped.toFixed(0)} heads added in all)`);
 console.log(`start-staff: ${staffed.toFixed(0)} thousand workers placed in chain buildings; ${moved.toFixed(0)} thousand peasants (heads) moved into wage professions; ${thin} states short of peasants`);
 if (!DRY) { write(SB); write(SH); write(SS); console.log('start-staff: wrote startBuildings.json, startHouseholds.json and startStates.json'); }

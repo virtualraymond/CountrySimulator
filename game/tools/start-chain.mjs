@@ -69,7 +69,7 @@ for (const st of states) {
 }
 
 // farmsFor(st): farm levels so that farms (their start method's grain) plus the plots on the arable land they leave cover
-// the state's grain demand: F x Y + (free - F) x k x g >= demand / fertility, k = a plot level's peasant jobs (half a farm
+// the state's grain demand: F x Y + (free - F) x k x g >= demand / fertility, k = a plot level's peasant jobs (a farm
 // level's staff, core/map/land.js plotLevelStaff), g = the plot's grain per peasant worker; at most the free arable land.
 function farmsFor(st) {
   const arable = st.slots?.arable ?? 0, d = demandOf.get(st.id) ?? 0;

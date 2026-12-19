@@ -37,12 +37,15 @@ export function arableUsed(world, s) {
 }
 
 const plotStaffMemo = new WeakMap();
-/** plotLevelStaff(tables) -> peasant jobs (su) a plot level holds: half a farm level's staff (its start method). */
+/**
+ * plotLevelStaff(tables) -> peasant jobs (su) a plot level holds: a farm level's staff (its start method), as Victoria 3's
+ * subsistence farm holds 5,000 peasants a level (common/production_methods/12_subsistence.txt building_employment_peasants_add
+ * 5000), the size of a farm level.
+ */
 export function plotLevelStaff(tables) {
   if (plotStaffMemo.has(tables)) return plotStaffMemo.get(tables);
   let v = 0;
   if (tables.buildings?.index?.has('farm')) for (const x of recipeOf(tables, { type: 'farm' }).staff ?? []) v += x.perCap;
-  v *= 0.5;
   plotStaffMemo.set(tables, v);
   return v;
 }

@@ -77,7 +77,7 @@ test('arable land (V3): a farm level takes peasant plot land under every Land Re
     const P0 = w.labour.plotP0[c.state];
     inv.startSite(ctx, { state: c.state, type: 'farm', owner: n, size: 1, cost: 1, equity: 0, loan: 0, bank: -1 });
     refreshLand(w, AUR);
-    near(w.labour.plotP0[c.state], P0 - k);                      // half a farm level's staff of plot jobs a level
+    near(w.labour.plotP0[c.state], P0 - k);                      // a farm level's staff of plot jobs a level
   }
   const TIGHT = fullArable(AUR), w2 = createSim({ tables: TIGHT, seed: 'dl', startYear: 1836 }).world;
   const ctx2 = { world: w2, tables: TIGHT, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };

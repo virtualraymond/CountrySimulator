@@ -3,7 +3,7 @@
 // (rewrites the slots, crops and rubber deposit of data/aurelith/states.json in place, one line per row kept).
 //   arable = ARABLE_PER_M x population (millions) x terrain land share x fertility, in building levels: one pool shared by
 //            farms, plantations, vineyards and livestock; what they leave is peasant plot land (core/map/land.js).
-//            ARABLE_PER_M is sized so the start's agricultural buildings plus its peasants' plot jobs fill the world's land.
+//            ARABLE_PER_M leaves the start's peasants about 0.6 of their plot jobs at V3's 5,000 a level (V3 states: median 0.71).
 //   crops  = the crops the state's climate grows (CROP_SHARE > 0), every crop it was authored with, and pasture where the
 //            terrain grazes; grain and potatoes grow on all arable land.
 //   forest = 1,000 levels in every state (Raymond, 18 Dec 2026); fish = coast: long 4 + 2 x harbour class + 2 per million people, short 2 + harbour class + 1.5
