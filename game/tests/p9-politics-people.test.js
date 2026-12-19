@@ -71,7 +71,7 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, dire
   assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 16);
   assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 16);
   // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 55 * 8);   // 55 law steps x 8 interest groups
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 56 * 8);   // 56 law steps x 8 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);

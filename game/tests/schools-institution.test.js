@@ -6,7 +6,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { COMMANDS } from '../core/commands/index.js';
 import { eduStep, retireSchools } from '../core/progress/public.js';
-import { SCHOOLS, schoolState, schoolView, stepSize, accessOf } from '../core/progress/schools.js';
+import { SCHOOLS, EDU, schoolState, schoolView, stepSize, accessOf, stateAccess, groupAccess } from '../core/progress/schools.js';
 import { nationPeople } from '../core/politics/bureaucracy.js';
 import { makeBuilding } from '../core/state.js';
 import { initFirm } from '../core/finance/firms.js';
@@ -54,7 +54,7 @@ test('no school buildings and no teachers: the old ones close and their staff ar
   const ctx = { world: w, tables, reason() {}, alert() {}, scratch: {} };
   retireSchools(ctx);
   assert.equal(w.buildings[b].closed, true);
-  assert.equal(accessOf(2, 1), 0.125);                                         // access is the law's rate x size, nothing else
+  assert.equal(accessOf(EDU.PUBLIC, 1), 0.125);                                         // access is the law's rate x size, nothing else
 });
 
 // one game run a few weeks, shared by the tests that read outputs
@@ -64,13 +64,14 @@ const W = sim.world, N = schooled(W);
 
 test('a level costs Bureaucracy by the investment level: max(10, people / 100,000) x (1 + cost mult); access = rate x size', () => {
   const v = schoolView(W, tables, N), people_ = nationPeople(W, tables, N);
-  near(v.costLevel, Math.max(10, people_ / 100000) * (1 + (eduStep(W, N) === 1 ? -0.2 : 0)));
+  near(v.costLevel, Math.max(10, people_ / 100000) * (1 + ({ 1: -0.2, 2: -0.4 }[eduStep(W, N)] ?? 0)));
   near(v.costNow, v.costLevel * v.level); near(v.costNext, v.costLevel * (v.level + 1));
   const S = schoolState(W, tables), svc = W.progress.svc;
   for (let s = 0; s < W.dims.nStates; s++) {
     const n = W.states.nation[s];
     if (n < 0) { assert.equal(svc.schoolRate[s], 0); continue; }
-    near(svc.schoolRate[s], Math.min(1, SCHOOLS.RATE[eduStep(W, n)] * S.size[n]));
+    near(svc.schoolRate[s], stateAccess(W, tables, s));
+    if (eduStep(W, n) !== EDU.PRIVATE) near(svc.schoolRate[s], Math.min(1, SCHOOLS.RATE[eduStep(W, n)] * S.size[n]));
   }
 });
 
@@ -102,14 +103,14 @@ test('the year-end literacy step moves toward access; Public Schools add the law
   const { world: w } = mk(), P = w.pop?.on ? 3 : 0;
   assert.ok(w.pop?.on, 'population on');
   const nP = w.households.heads.length / w.dims.nStates;
-  for (const step of [1, 2]) {
+  for (const step of [EDU.RELIGIOUS, EDU.PUBLIC]) {
     let s = -1;
     for (let x = 0; x < w.dims.nStates; x++) { const n = w.states.nation[x]; if (n >= 0 && eduStep(w, n) === step) { s = x; break; } }
     if (s < 0) continue;
     w.progress.svc.schoolRate.fill(0.5);
     const g = s * nP; w.pop.lit[g] = 0.2;
     popMonth({ world: w, tables }, { realSpend: new Float64Array(w.households.heads.length) }, 1, { month: 11 });
-    near(w.pop.lit[g], 0.2 + 0.05 * (0.5 - 0.2) + (step === 2 ? SCHOOLS.LIT_GROWTH : 0), 1e-12);
+    near(w.pop.lit[g], 0.2 + 0.05 * (0.5 - 0.2) + (step === EDU.PUBLIC ? SCHOOLS.LIT_GROWTH : 0), 1e-12);
   }
 });
 
@@ -135,4 +136,42 @@ test('the AI raises the Schools level in a surplus and lowers it in a deficit on
   treasury.run(ctx, n, d, { works: false });
   const down = sent.filter((c) => c.kind === 'set_schools');
   assert.equal(down.length, 1); assert.deepEqual(down[0].args, { level: 2 });
+});
+
+test('Private Schools (V3 law_private_schools): access by each pop\'s wealth, 40% cheaper levels, Reform Clubs stronger', async () => {
+  const { levelCost } = await import('../core/politics/bureaucracy.js');
+  near(accessOf(EDU.PRIVATE, 2, 20), 2 * 0.005 * 20); near(accessOf(EDU.PRIVATE, 5, 99), 1); near(accessOf(EDU.PRIVATE, 3), 0);
+  const { world: w } = mk(), n = schooled(w), s = w.states.nation.indexOf(n), H = w.households, nP = H.heads.length / w.dims.nStates;
+  const S = schoolState(w, tables);
+  w.nations.education[n] = EDU.RELIGIOUS; const relCost = levelCost(w, tables, n);
+  w.nations.education[n] = EDU.PRIVATE; S.size[n] = 2;
+  near(levelCost(w, tables, n), relCost / 0.8 * 0.6);                           // -40% instead of Religious Schools' -20%
+  let num = 0, den = 0, lo = 1, hi = 0;
+  for (let p = 0; p < nP; p++) {
+    const g = s * nP + p, a = groupAccess(w, tables, n, g);
+    near(a, accessOf(EDU.PRIVATE, 2, H.wl[g]));
+    if (H.heads[g] > 0) { num += H.heads[g] * a; den += H.heads[g]; lo = Math.min(lo, a); hi = Math.max(hi, a); }
+  }
+  near(stateAccess(w, tables, s), num / den);
+  assert.ok(hi > lo, 'richer pops reach more schooling');
+  // the year-end literacy step reads each pop's own access, with no Public Schools growth
+  const g = s * nP + nP - 1; w.pop.lit[g] = 0; w.progress.svc.schoolRate.fill(0);
+  popMonth({ world: w, tables }, { realSpend: new Float64Array(H.heads.length) }, 1, { month: 11 });
+  near(w.pop.lit[g], 0.05 * groupAccess(w, tables, n, g), 1e-12);
+});
+
+test('old saves: Public Schools and Compulsory Primary move up one step; law-row arrays gain the new rows', async () => {
+  const { addPrivateSchools, padLawRows } = await import('../saves/migrations.js');
+  const nN = 2, P = { law: new Uint8Array(nN * 16), campaign: [{ lg: 9, target: 2 }, null], promises: [{ lg: 9, step: 3 }, { lg: 9, step: 1 }],
+    calc: new Int8Array(nN * 8 * 55).fill(1), lockUntil: new Int32Array(nN * 55).fill(7) };
+  P.law[9] = 2; P.law[16 + 9] = 1;
+  const world = { dims: { nNations: nN }, politics: P, nations: { education: Int8Array.from([2, 1]) } };
+  assert.deepEqual(addPrivateSchools(world), ['politics.education']);
+  assert.equal(P.law[9], 3); assert.equal(P.law[25], 1); assert.deepEqual([...world.nations.education], [3, 1]);
+  assert.equal(P.campaign[0].target, 3); assert.deepEqual(P.promises.map((x) => x.step), [4, 1]);
+  assert.deepEqual(addPrivateSchools(world), []);
+  const fresh = { politics: { lockUntil: new Int32Array(nN * 56), calc: new Int8Array(nN * 8 * 56) } };
+  assert.deepEqual(padLawRows(world, fresh), ['politics.calc', 'politics.lockUntil']);
+  assert.equal(P.calc.length, nN * 8 * 56); assert.equal(P.calc[55], 127); assert.equal(P.calc[56], 1);
+  assert.equal(P.lockUntil[55], 0); assert.equal(P.lockUntil[56], 7);
 });

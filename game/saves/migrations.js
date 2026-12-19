@@ -174,6 +174,45 @@ function remapRows(world, P, nN) {
   }
 }
 
+/**
+ * addPrivateSchools(world) -> names changed. A save with no politics.eduLayout predates Private Schools (19 Dec 2026, V3
+ * law_private_schools), now Education step 2 (law group 9): Public Schools and Compulsory Primary move from 2, 3 to 3, 4 in
+ * P.law, the nations mirror, campaigns and promises. Run before fillMissing fills eduLayout.
+ */
+export function addPrivateSchools(world) {
+  const P = world.politics, nN = world.dims?.nNations;
+  if (!P || P.eduLayout !== undefined || !(nN > 0) || !P.law) return [];
+  const stride = P.law.length / nN, EDU = 9, up = (s) => (s >= 2 ? s + 1 : s), m = world.nations?.education;
+  for (let n = 0; n < nN; n++) P.law[n * stride + EDU] = up(P.law[n * stride + EDU]);
+  if (m) for (let n = 0; n < nN; n++) m[n] = up(m[n]);
+  for (const c of P.campaign ?? []) if (c && c.lg === EDU) c.target = up(c.target);
+  for (const pr of P.promises ?? []) if (pr.lg === EDU) pr.step = up(pr.step);
+  P.eduLayout = 1;
+  return ['politics.education'];
+}
+
+/**
+ * padLawRows(world, fresh) -> names widened. Law rows are only ever appended to laws.json, so a save made with fewer rows
+ * keeps its row indices: its row-indexed arrays (calc per nation x group, lockUntil per nation) gain the new rows, empty
+ * (calc 127 = the table's stance, lock 0). The row count is the fresh game's.
+ */
+export function padLawRows(world, fresh) {
+  const P = world.politics, F = fresh?.politics, nN = world.dims?.nNations;
+  if (!P || !F?.lockUntil || !(nN > 0)) return [];
+  const nL = F.lockUntil.length / nN, done = [];
+  const pad = (key, outer, fill) => {
+    const a = P[key];
+    if (!ArrayBuffer.isView(a) || !(outer > 0) || a.length % outer) return;
+    const old = a.length / outer;
+    if (old >= nL) return;
+    const b = new a.constructor(outer * nL).fill(fill);
+    for (let k = 0; k < outer; k++) for (let r = 0; r < old; r++) b[k * nL + r] = a[k * old + r];
+    P[key] = b; done.push(`politics.${key}`);
+  };
+  pad('calc', F.calc ? F.calc.length / nL : 0, 127); pad('lockUntil', nN, 0);
+  return done;
+}
+
 /** MIGRATIONS[n]: (envelope at version n, tables) -> envelope at version n + 1. Empty at v2 release. */
 export const MIGRATIONS = Object.freeze([]);
 
@@ -243,7 +282,7 @@ export function fillMissing(world, fresh) {
     const [sec, k] = path.split('.');
     if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
   }
-  const filled = [...retireUnions(world), ...remapLaws19Dec(world), ...remapGroups19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
+  const filled = [...retireUnions(world), ...remapLaws19Dec(world), ...addPrivateSchools(world), ...remapGroups19Dec(world), ...padLawRows(world, fresh), ...restrideLines(world).map((x) => `restride:${x}`)];
   for (const [sec, val] of Object.entries(fresh)) {
     if (val === undefined) continue;
     if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }

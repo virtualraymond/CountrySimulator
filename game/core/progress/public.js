@@ -14,7 +14,7 @@
 //   adminCap[n] = Σ eff(government_offices) x (1.4 with an Examined civil service method)   (P5 laws, campaigns)
 
 import * as people from '../people.js';
-import { accessOf, schoolState, stepSize } from './schools.js';
+import { stateAccess, stepSize } from './schools.js';
 import { update as bureauUpdate } from '../politics/bureaucracy.js';
 import { scrap } from '../finance/firms.js';
 
@@ -79,7 +79,7 @@ export function effOf(world, tables, b) {
 /** sanCover(eff, cityPop) -> min(1, 20000 x eff ÷ cityPop); 0 people -> 1. Pure. */
 export const sanCover = (eff, cityPop) => (cityPop > 0 ? Math.min(1, SAN_PEOPLE * eff / cityPop) : 1);
 
-/** eduStep(world, n) -> Education law step 0..3 (nations.education mirror, R8 / R29; else the progress stand-in). */
+/** eduStep(world, n) -> Education law step 0..4 (schools.js EDU) (nations.education mirror, R8 / R29; else the progress stand-in). */
 export function eduStep(world, n) {
   const m = world.nations.education;
   return m ? m[n] : world.progress.eduLaw[n];
@@ -114,12 +114,11 @@ export function outputs(ctx) {
   const heads = people.stateSums(world).heads;
   const popOn = !!world.pop;
   stepSize(world, tables);                         // the Schools institution's size moves toward its level (schools.js)
-  const inst = schoolState(world, tables);
   for (let s = 0; s < nS; s++) {
     const persons = heads[s] * 1000;               // heads in thousands (R1)
     svc.places[s] = 0;                             // no school places: access is the institution's size
     const nat = world.states.nation[s];
-    svc.schoolRate[s] = nat < 0 ? 0 : accessOf(eduStep(world, nat), inst.size[nat]);
+    svc.schoolRate[s] = nat < 0 ? 0 : stateAccess(world, tables, s);
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.hospCover[s] = Math.min(1, hosp[s] / HOSP_LEVELS);
     const city = (popOn ? people.cityShare(world, tables, s) : CITY_SHARE) * persons;

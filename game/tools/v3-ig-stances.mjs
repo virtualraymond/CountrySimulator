@@ -39,7 +39,7 @@ export const STEP = Object.freeze({
   'immigration.closed': 'law_closed_borders', 'immigration.passports_and_quotas': 'law_migration_controls',
   'immigration.open_door': 'law_no_migration_controls',
   'education.no_public_schools': 'law_no_schools', 'education.parish_schools': 'law_religious_schools',
-  'education.board_schools': 'law_public_schools',
+  'education.private_schools': 'law_private_schools', 'education.board_schools': 'law_public_schools',
   'press.outlawed_dissent': 'law_outlawed_dissent', 'press.press_bureau': 'law_censorship',
   'press.right_of_assembly': 'law_right_of_assembly', 'press.free_press': 'law_protected_speech',
   'franchise.crown_council': 'law_autocracy', 'franchise.property_franchise': 'law_wealth_voting',

@@ -128,15 +128,17 @@ export function schoolsRowHtml(m) {
   const mk = (d) => (off || to(d) === lv ? null : cmdAttrs({ cmd: 'set_schools', args: { level: to(d) }, slot: 'schools' }));
   const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
     title: off ? 'The No Schools law has no institution: pass a schools law to invest in it' : `Investment level ${S.min} to ${S.max}; the institution's size moves about one level a year toward it` });
-  const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${fmtPct(S.rate, 1)} of children schooled per level, ${fmtPct(S.access, 1)} reached`;
+  const per = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} per level for each wealth level of a pop` : `${fmtPct(S.rate, 1)} per level`;
+  const schooled = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} of children schooled per level for each wealth level of their pop` : `${fmtPct(S.rate, 1)} of children schooled per level`;
+  const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${schooled}, ${fmtPct(S.access, 1)} reached`;
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
   const speed = S.speedBoost ? `Size grows ${fmtPct(S.speed * 52, 0)} of a level a year: ${fmtPct(S.speedBase * 52, 0)} base plus ${fmtPct(S.speedBoost, 0)} from the Advanced research principle (${fmtPct(S.speedBase * 52 * S.speedBoost, 0)})`
     : `Size grows ${fmtPct(S.speedBase * 52, 0)} of a level a year (the Advanced research principle would add 25% to 50%)`;
-  const mults = (S.costLines ?? []).map((l) => `${l.factor === 'religious_schools' ? 'Religious Schools law' : 'Advanced research principle'} ${fmtPct(l.value, 0)}`).join(', ');
+  const mults = (S.costLines ?? []).map((l) => `${{ religious_schools: 'Religious Schools law', private_schools: 'Private Schools law' }[l.factor] ?? 'Advanced research principle'} ${fmtPct(l.value, 0)}`).join(', ');
   const detail = off ? '' : `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}${mults ? ` <small class="lw-dim">(${esc(mults)})</small>` : ''}</div>`
     + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : '')
     + `<div class="dl">${esc(speed)}.</div>`
-    + `<div class="dl">Access is the law's ${fmtPct(S.rate, 1)} per level times the institution's size. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
+    + `<div class="dl">Access is the law's ${per} times the institution's size. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
   return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
     title: `Victoria 3 Schools institution: each level costs ${off ? 'Bureaucracy' : bur(S.costLevel)}; ${speed}`, pv: pvSlot('schools'), detail });
 }

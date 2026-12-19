@@ -68,9 +68,10 @@ test('a deficit adds tax waste d = (used - produced) / produced, capped at 1; a 
   adm[N] = was; update(W, tables);
 });
 
-test('a Schools level costs max(10, people / 100,000) x (1 + mult): Religious Schools -20%; the level, not the size, is charged', () => {
+test('a Schools level costs max(10, people / 100,000) x (1 + mult): Religious Schools -20%, Private Schools -40%; the level, not the size, is charged', () => {
   const p = nationPeople(W, tables, N), base = Math.max(10, p / 100000);
-  W.nations.education[N] = 2; near(levelCost(W, tables, N), base);
+  W.nations.education[N] = 3; near(levelCost(W, tables, N), base);
+  W.nations.education[N] = 2; near(levelCost(W, tables, N), base * 0.6);
   W.nations.education[N] = 1; near(levelCost(W, tables, N), base * 0.8);
   const S = schoolState(W, tables);
   S.level[N] = 3; S.size[N] = 1.2;

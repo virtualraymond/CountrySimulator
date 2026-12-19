@@ -30,6 +30,7 @@ export const BUR = Object.freeze({
   INST_PER_PERSON: 1 / 100000, // an institution level: 1 per 100,000 incorporated people, at least 10
   BUILDING_LEVEL: 1,         // BUILDING_LEVEL_BUREAUCRACY_COST
   SCHOOLS_RELIGIOUS: -0.2,   // law_religious_schools country_institution_cost_institution_schools_mult
+  SCHOOLS_PRIVATE: -0.4,     // law_private_schools country_institution_cost_institution_schools_mult
   SURPLUS_BUILD: 0.10,       // efficient_bureaucracy state_construction_mult
 });
 
@@ -77,10 +78,12 @@ export const INSTITUTIONS = [
   { id: 'schools', level: (world, n) => world.schools?.level?.[n] ?? 0, costMult: (world, n) => costMultOf(world, n) },
 ];
 
-/** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 plus the Advanced research principle. */
+/** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 or Private Schools -0.4, plus the Advanced research principle. */
 export function costMultOf(world, n) {
   const lines = [];
-  if (eduStep(world, n) === 1) lines.push({ factor: 'religious_schools', value: BUR.SCHOOLS_RELIGIOUS });
+  const st = eduStep(world, n);   // Education steps: 1 Religious, 2 Private (progress/schools.js EDU)
+  if (st === 1) lines.push({ factor: 'religious_schools', value: BUR.SCHOOLS_RELIGIOUS });
+  else if (st === 2) lines.push({ factor: 'private_schools', value: BUR.SCHOOLS_PRIVATE });
   const pr = principleFx(world, n, 'schoolsCost');
   if (pr) lines.push({ factor: 'advanced_research', value: pr });
   return { mult: lines.reduce((t, l) => t + l.value, 0), lines };

@@ -151,6 +151,8 @@ export function computeClout(ctx,pin) {
     const land = P.law[n*NLG+L.LAND_REFORM];
     if (land < 2) modifier[start+SQ] += .25;
     const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
+    // V3 law_private_schools institution_modifier interest_group_ig_intelligentsia_pol_str_mult 0.1 a level (Reform Clubs)
+    if (P.law[n*NLG+L.EDUCATION] === 2) modifier[start+REF] += .1*schools;
     let population = 0;
     for (let s=0;s<ns;s++) if (world.states.nation[s] === n) for (let p=0;p<np;p++) {
       const i = s*np+p, h = pin.heads[i];
