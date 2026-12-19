@@ -331,49 +331,48 @@ const CSS = `
 .wk-dim { color: var(--dim); font-size: 12px } .wk-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 12px }
 .wk-neg { color: #e0533f } .wk-pos { color: #7fc35a }
 .wk-tabs { display: flex; gap: 4px; border-bottom: 2px solid #8a7440 }
-.wk-tabs span { padding: 6px 22px; font: 600 15px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
-.wk-sector { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; background: linear-gradient(180deg, #2c3946, #222c36); border: 1px solid #5a6b7c }
-.wk-sart { position: relative; display: grid; place-items: center; width: 96px; height: 96px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
+.wk-tabs span { padding: 5px 18px; font: 600 14px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
+.wk-sector { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px; background: linear-gradient(180deg, #2c3946, #222c36); border: 1px solid #5a6b7c }
+.wk-sart { position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
 .wk-sart img, .wk-sart svg { width: 100%; height: 100% ; object-fit: cover }
-.wk-sart b { position: absolute; left: 4px; bottom: 2px; font: 700 20px var(--serif, Georgia, serif); color: #e8e0cc; text-shadow: 0 0 3px #000, 0 1px 2px #000 }
+.wk-sart b { position: absolute; left: 4px; bottom: 2px; font: 700 16px var(--serif, Georgia, serif); color: #e8e0cc; text-shadow: 0 0 3px #000, 0 1px 2px #000 }
 .wk-sbody { display: grid; gap: 8px; min-width: 0 }
-.wk-stitle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; font: 600 18px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(90deg, #00000055, #00000010); border: 0; border-bottom: 1px solid #ffffff1a }
+.wk-stitle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; font: 600 16px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(90deg, #00000055, #00000010); border: 0; border-bottom: 1px solid #ffffff1a }
 .wk-stitle > :first-child { color: #c9a75a }
 .wk-sline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
-.wk-sbuild { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 2px solid #7c6a45; border-radius: 4px }
+.wk-sbuild { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 2px solid #7c6a45; border-radius: 4px }
 .wk-sbuild b { position: absolute; top: -2px; right: 2px; font-size: 12px; color: #e8e0cc; text-shadow: 0 1px 2px #000 } .wk-sbuild .wk-plus { color: #7fc35a; font-size: 15px }
-.wk-cpv { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font: 600 17px var(--serif, Georgia, serif); color: #f1e3bd; background: #00000045; border-radius: 3px; cursor: help }
-.wk-cost { margin-left: auto; padding: 4px 12px; font: 600 17px var(--serif, Georgia, serif); color: #e0533f; background: #00000045; border-radius: 3px; cursor: help }
-.wk-inv { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; font: 15px var(--serif, Georgia, serif); color: #e0b25c; background: linear-gradient(180deg, #2d4b55, #233a43) }
+.wk-cpv { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font: 600 14px var(--serif, Georgia, serif); color: #f1e3bd; background: #00000045; border-radius: 3px; cursor: help }
+.wk-cost { margin-left: auto; padding: 3px 10px; font: 600 14px var(--serif, Georgia, serif); color: #e0533f; background: #00000045; border-radius: 3px; cursor: help }
+.wk-inv { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; font: 13px var(--serif, Georgia, serif); color: #e0b25c; background: linear-gradient(180deg, #2d4b55, #233a43) }
 .wk-inv b { font-weight: 600 } .wk-inv > span:last-child { color: #f1e3bd; font-weight: 600 }
-.wk-msg { display: grid; gap: 2px; padding: 6px 12px; text-align: center; font: 14px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
+.wk-msg { display: grid; gap: 2px; padding: 5px 10px; text-align: center; font: 13px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
 .wk-msg p:not(:first-child) { color: #e8e0cc }
 .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
 .wk-qh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, #314052, #26313d); border-block: 2px solid #8a7440 }
-.wk-qh h3 { font: 600 19px var(--serif, Georgia, serif); color: #e0b25c }
+.wk-qh h3 { font: 600 16px var(--serif, Georgia, serif); color: #e0b25c }
 .wk-fund { display: inline-flex; gap: 4px; margin-left: auto }
-.wk-tf { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap }
-.wk-rf { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440; box-shadow: inset 0 0 0 1px #00000080; opacity: .7 }
+.wk-tf { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap }
+.wk-rf { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440; box-shadow: inset 0 0 0 1px #00000080; opacity: .7 }
 .wk-rf.on, .wk-rf:hover:not(:disabled) { opacity: 1; border-color: #e0c070 } .wk-rf:disabled { opacity: .35 }
 .wk-clr i { position: absolute; inset: 0; display: grid; place-items: center; color: #d23b2b }
-.wk-filt { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font: 16px var(--serif, Georgia, serif); color: #9aa3ad; background: linear-gradient(90deg, #2f3640, #262c34) }
+.wk-filt { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font: 14px var(--serif, Georgia, serif); color: #9aa3ad; background: linear-gradient(90deg, #2f3640, #262c34) }
 .wk-filt > :first-child { color: #c9a75a; transform: scaleX(-1) } .wk-filt b { margin-left: auto; color: #e0b25c; font-weight: 600 }
 .wk-eta { display: inline-flex; align-items: center; gap: 4px; font: 13px var(--sans, inherit); color: #cfd6dc; cursor: help } .wk-eta.slow { color: var(--warn) }
-.wk-r { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto; align-items: center; gap: 6px; height: 50px; padding: 0 4px; background: #1d242c; border: 1px solid #ffffff0f }
-.wk-no { color: #cfd6dc; font: 16px var(--serif, Georgia, serif); text-align: right }
-.wk-ic { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 1px solid #7c6a45; border-radius: 3px; cursor: pointer }
-.wk-pb { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 14px; overflow: hidden; background: #151a20; border: 2px solid #3d4a57; border-radius: 6px; cursor: help }
+.wk-r { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) auto; align-items: center; gap: 5px; height: 40px; padding: 0 4px; background: #1d242c; border: 1px solid #ffffff0f }
+.wk-no { color: #cfd6dc; font: 13px var(--serif, Georgia, serif); text-align: right }
+.wk-ic { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 1px solid #7c6a45; border-radius: 3px; cursor: pointer }
+.wk-pb { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 10px; overflow: hidden; background: #151a20; border: 2px solid #3d4a57; border-radius: 6px; cursor: help }
 .wk-pb > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #3f8db0, #1f5d7a) }
 .wk-r.slow .wk-pb > i { background: linear-gradient(180deg, #9b8a44, #6b5c26) } .wk-r.stall .wk-pb > i { background: linear-gradient(180deg, #a5603a, #70401f) }
 .wk-r.wait .wk-pb > i { background: #3f8db040 }
 .wk-nm, .wk-rt, .wk-lv { position: relative; text-shadow: 0 1px 2px #000 }
-.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 17px var(--serif, Georgia, serif); color: #f1e3bd } .wk-nm small { color: #cfd6dc; font: 12px var(--sans, inherit) }
-.wk-rt { display: inline-flex; align-items: center; gap: 10px; font: 16px var(--serif, Georgia, serif); color: #e8e0cc; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 4px }
-.wk-wl { min-width: 34px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) } .wk-r.wait .wk-dim { color: #b8c0c8; font-size: 14px }
-.wk-lv { flex: none; color: #e0b25c; font-size: 14px }
-.wk-ctl { display: inline-flex; gap: 4px; justify-content: flex-end; min-width: 132px } .wk-ctl:empty { display: none }
-#panel[data-kind="side"]:has(.wk) { width: 520px }   /* Victoria 3's construction panel is wider than its other side panels */
-.wk-rb { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: #e8d27a; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440 }
+.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 14px var(--serif, Georgia, serif); color: #f1e3bd } .wk-nm small { color: #cfd6dc; font: 12px var(--sans, inherit) }
+.wk-rt { display: inline-flex; align-items: center; gap: 8px; font: 13px var(--serif, Georgia, serif); color: #e8e0cc; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 4px }
+.wk-wl { min-width: 28px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) } .wk-r.wait .wk-dim { color: #b8c0c8; font-size: 12px }
+.wk-lv { flex: none; color: #e0b25c; font-size: 12px }
+.wk-ctl { display: inline-flex; gap: 4px; justify-content: flex-end; min-width: 104px } .wk-ctl:empty { display: none }
+.wk-rb { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: #e8d27a; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440 }
 .wk-rb[data-qcancel], .wk-rb[data-site-cancel] { color: #e8e0cc } .wk-rb:disabled { opacity: .3 } .wk-rb:hover:not(:disabled) { border-color: #e0c070 }
 .wk-pg { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12.5px } .wk-pg small { color: var(--dim) }
 .wk-pg button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0 } .wk-fl { display: grid; transform: scaleX(-1) }
