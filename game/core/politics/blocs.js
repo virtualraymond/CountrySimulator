@@ -10,7 +10,7 @@
 // Decentralized nations (unorganised territory) never form, join, are invited or hold leverage. Runs at the month end (monthEnd(ctx, w)):
 // V3's weekly leverage and cohesion drift and mandate progress are applied w weeks at a time.
 
-import { BLOC, PRINCIPLES, NLG, L as LAW, clamp } from './consts.js';
+import { BLOC, PRINCIPLES, NLG, L as LAW, LEVERAGE_LAW, clamp } from './consts.js';
 import { decentralized, borders, bookYear, mutualTrade, gdpGold } from './diplomacy.js';
 import { blocFx, levelOf, totalLevels, heldGroups, GROUP_IDS } from './principles.js';
 import { registerEvent, openCard } from '../events/cards.js';
@@ -142,9 +142,18 @@ export function genParts(world, tables, bloc, t) {
   return { base, member, dep, border, agreement, depValue, mult, total: (base + member + dep + border + agreement) * mult };
 }
 
-/** resistance(world, t) -> the nation's own leverage resistance: 25 + 25 a million people (population counted to 100 million). */
+/** resistance(world, t) -> the nation's own leverage resistance: (25 + 25 a million people, population counted to 100 million)
+ *  x (1 + its laws' country_leverage_resistance_mult). */
 // households.pop counts thousands of people (research.js multiplies it by 1,000), V3's divisor counts people
-export const resistance = (world, t) => BLOC.RES_BASE + BLOC.RES_PER_MILLION * Math.min(BLOC.RES_MAX_MILLIONS, population(world, t) * 1000 / 1e6);
+export const resistance = (world, t) => (BLOC.RES_BASE + BLOC.RES_PER_MILLION * Math.min(BLOC.RES_MAX_MILLIONS, population(world, t) * 1000 / 1e6))
+  * Math.max(0, 1 + resistanceLaws(world, t));
+/** resistanceLaws(world, t) -> the sum of the nation's laws' leverage resistance multipliers (consts LEVERAGE_LAW). */
+export function resistanceLaws(world, t) {
+  const law = world.politics?.law;
+  let m = 0;
+  if (law) for (const [g, steps] of Object.entries(LEVERAGE_LAW)) m += steps[law[t * NLG + LAW[g.toUpperCase()]]] ?? 0;
+  return m;
+}
 
 /**
  * leverageState(world, tables) -> { gen[bloc index][t] (parts or null), sum[t] (all blocs' generation), res[t], own[t] (t's own share of 1,000), target(bi, t) }.

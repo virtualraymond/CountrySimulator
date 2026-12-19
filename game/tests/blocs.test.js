@@ -17,7 +17,7 @@ import { COL, NCOL_FLOW } from '../core/pop/params.js';
 import { perLevel, resized, UNITS_PER_LEVEL } from '../core/trade/centre.js';
 import * as aiBlocs from '../core/ai/blocs.js';
 import { fillMissing } from '../saves/migrations.js';
-import { checkChange, swapPick } from '../core/politics/blocs.js';
+import { checkChange, swapPick, resistance } from '../core/politics/blocs.js';
 import { buildCut } from '../core/politics/principles.js';
 import { tradeView } from '../core/trade/centre.js';
 import { buildPlan } from '../worker/build-plan.js';
@@ -500,4 +500,13 @@ test('Advanced research 2-3 cut the Ahead of Time Penalty 5% a Schools level (V3
   near(sv(parts.find((l) => l.key === 'ahead:schools')), tr.baseCost[t] * a0.raw * -0.2, 1e-9);
   near(parts.filter((l) => l.key.startsWith('ahead') || l.key === 'base').reduce((s, l) => s + sv(l), 0), tr.baseCost[t] * (1 + a2.pen), 1e-9);
   assert.ok(x.lines.some((l) => l.key === 'bloc:aheadPerSchool:advanced_research'));
+});
+
+test('laws scale leverage resistance by Victoria 3 country_leverage_resistance_mult', () => {
+  const { world } = fresh(), law = world.politics.law, at = (g, k) => { law[g] = k; };
+  for (const g of [L.ECONOMIC_SYSTEM, L.TARIFF, L.IMMIGRATION, L.PRESS]) law[g] = g === L.ECONOMIC_SYSTEM ? 1 : g === L.PRESS ? 2 : 1;
+  const base = resistance(world, 0);
+  at(L.PRESS, 0); assert.ok(Math.abs(resistance(world, 0) - base * 1.5) < 1e-9);          // Outlawed Dissent +50%
+  at(L.TARIFF, 0); assert.ok(Math.abs(resistance(world, 0) - base * 1.25) < 1e-9);        // and Free Trade -25%
+  at(L.IMMIGRATION, 0); at(L.ECONOMIC_SYSTEM, 3); assert.ok(Math.abs(resistance(world, 0) - base * 1.75) < 1e-9);   // Closed Borders, Command Economy +25% each
 });

@@ -94,5 +94,12 @@ test('law choices, confirmation and research show the same named effects, includ
   // Economic System lists every Victoria 3 effect (01_economic_system.txt), the unbuilt ones marked
   assert.match(effectCount(lawEffects({ id: 'economic_system.market_economy' })), /^6 effects · 3 not yet in the game$/);
   assert.ok(lawEffects({ id: 'economic_system.market_economy' }).some(([l, v]) => l === 'Government loan interest' && v.startsWith('−25%')));
+  // every other V3-matched group lists its Victoria 3 effects too (common/laws/*.txt), live rows before unbuilt ones
+  for (const id of ['tariff.moderate_10', 'poor_relief.parish_relief', 'land_reform.serfdom', 'education.board_schools', 'press.outlawed_dissent']) {
+    const r = lawEffects({ id }), first = r.findIndex(x => x[2] === 'soon');
+    assert.ok(first > 0 && r.slice(first).every(x => x[2] === 'soon'), id);
+  }
+  assert.ok(lawEffects({ id: 'press.outlawed_dissent' }).some(([l, v, s]) => l === 'Resistance to foreign leverage' && v === '+50%' && !s));
+  assert.ok(lawEffects({ id: 'tariff.free_trade_0' }).some(([l, v, s]) => l === 'Resistance to foreign leverage' && v === '−25%' && !s));
   assert.match(techUnlocks(tables, 'T-29').items.find(i => i.name === 'Paper money').lines.join(' '), /Bond premium · \+1\.5/);
 });

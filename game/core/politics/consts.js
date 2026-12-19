@@ -27,6 +27,9 @@ export const LG_IDS = Object.freeze(['economic_system', 'tariff', 'monetary_stan
 export const NLG = 16;
 export const L = Object.freeze(Object.fromEntries(LG_IDS.map((id, i) => [id.toUpperCase(), i])));
 
+/** Victoria 3 country_leverage_resistance_mult by law step (laws/01_economic_system, 01_trade_policy, 02_migration, 02_free_speech). */
+export const LEVERAGE_LAW = Object.freeze({ economic_system: [0.25, 0, 0, 0.25], tariff: [-0.25, 0, 0.25], immigration: [0.25, 0, -0.25], press: [0.5, 0.25, 0, -0.25] });
+
 /** Mirrors (R8): nations.<field> = step index, in law-group order. lg 0-3 are the P1-P3 fields. */
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
   'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing']);
