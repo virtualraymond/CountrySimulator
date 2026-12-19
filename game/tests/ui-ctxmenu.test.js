@@ -1,7 +1,7 @@
 // Right-click menus (ui/kit/ctxmenu.js): each thing the player can right-click offers the next steps of a real workflow.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuFor, watchOf } from '../ui/kit/ctxmenu.js';
+import { menuFor, watchOf, linkOf } from '../ui/kit/ctxmenu.js';
 import { addWatch, KINDS } from '../ui/screens/watch.js';
 
 const env = {
@@ -127,4 +127,12 @@ test('a good, as Victoria 3: Information, Outliner, its two tariff strips, then 
   // none built and locked: dimmed, opens Construction (which names the technology it waits on)
   assert.equal(brew.count, '0'); assert.ok(brew.dim); assert.deepEqual(brew.act, { open: ['planner', { type: 'brew' }] });
   assert.ok(m.items.indexOf(mill) < m.items.indexOf(brew), 'open types before locked ones');
+});
+
+test('a right-click anywhere on a goods row reads as the good, not only on its name (Raymond, 18 Dec 2026)', () => {
+  assert.deepEqual(linkOf({ dataset: { good: 'grain', key: 'grain' } }), { open: 'good', args: { good: 'grain' } });
+  assert.deepEqual(linkOf({ dataset: { open: 'trade', args: '{"tab":"routes","good":"grain"}' } }), { open: 'trade', args: { tab: 'routes', good: 'grain' } });
+  assert.deepEqual(linkOf(null), { open: null, args: {} });
+  const m = menuFor({ ...linkOf({ dataset: { good: 'grain' } }), inPanel: true }, env);
+  assert.equal(m.title, 'Grain'); assert.ok(has(m, { open: ['good', { good: 'grain' }] }));
 });

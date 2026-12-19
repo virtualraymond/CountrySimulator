@@ -434,7 +434,7 @@ function goodRow(r, sel, opened) {
     + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
     + (dead ? `<div class="c-bal mk-none" style="grid-column: span 4" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
       : `<div class="c-uf n">${r.service && !r.short ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
-  return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
+  return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}"${r.service ? '' : ` data-good="${esc(r.gid)}"`} style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
 export const CAT_NAMES = Object.freeze({ staple: 'Staple goods', raw: 'Raw materials', energy: 'Energy', industrial: 'Industrial goods', consumer: 'Consumer goods', luxury: 'Luxury goods', military: 'Military goods', service: 'Services' });
@@ -625,7 +625,7 @@ function ufRow(r, opened) {
     + `<div class="n" title="Units of buy orders unfilled a week">${q(r.lost)}</div>`
     + `<div class="n" title="Share of buy orders filled">${esc(pct(r.filled))}</div>`
     + `<div class="n" title="Worth of the unfilled orders a week, each state at its price">${esc(money(r.lostV))}</div>`;
-  return `<div class="pn-row mk-row uf-row${open ? ' open' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>`
+  return `<div class="pn-row mk-row uf-row${open ? ' open' : ''}" data-key="${esc(r.gid)}"${r.service ? '' : ` data-good="${esc(r.gid)}"`} style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>`
     + `<div class="pn-det">${table({ cols: sc, rows: srows, cls: 'mk-ft uf-st' })}${btns}</div></div>`;
 }
 

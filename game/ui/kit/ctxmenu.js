@@ -1,5 +1,5 @@
 // Right-click menus on everything the player can open (design/ai-and-ui.md). One page-wide handler reads what sits under the
-// pointer: the nearest link ([data-open] + [data-args]) names a good, state, building, building type, nation, technology,
+// pointer: the nearest link ([data-open] + [data-args]), or a row that stands for a good ([data-good]: a goods table row), names a good, state, building, building type, nation, technology,
 // law group, profession or screen; the nearest [data-explain] names a number. The menu offers the next steps a player takes
 // from that thing (open it, see it on the map, trade orders, build more, pin it to the Outliner, explain it, Why?), plus
 // Back and Close inside a side panel. The map's own state menu, alerts and toasts keep their own right-click (they handle
@@ -222,6 +222,16 @@ const CSS = `
 .cm hr { border: none; border-top: 1px solid var(--line); margin: 3px 2px; }
 .cm .cm-h { font-size: 11.5px; color: var(--dim); padding: 1px 8px; }`;
 
+/** linkOf(el) -> { open, args } of the nearest link, or of a row standing for a good (anywhere on it, not just its name). */
+export function linkOf(el) {
+  if (!el) return { open: null, args: {} };
+  if (!el.dataset.open) return { open: 'good', args: { good: el.dataset.good } };
+  let args = {};
+  try { args = el.dataset.args ? JSON.parse(el.dataset.args) : {}; } catch { args = {}; }
+  if (typeof args !== 'object' || args === null) args = el.dataset.open === 'good' ? { good: String(args) } : {};
+  return { open: el.dataset.open, args };
+}
+
 /** installCtxMenu(ctx): ctx = app ctx plus back() / close() / canBack(). Returns uninstall(). Browser only. */
 export function installCtxMenu(ctx) {
   if (typeof document === 'undefined') return () => {};
@@ -264,11 +274,8 @@ export function installCtxMenu(ctx) {
     if (t.closest?.('input, textarea, select, [contenteditable="true"]') || String(window.getSelection?.() ?? '')) return;   // copy and paste stay
     e.preventDefault();               // a game: never the browser's Back / Reload menu over the board
     close();
-    const o = t.closest?.('[data-open]'), x = t.closest?.('[data-explain]'), w = t.closest?.('[data-why]');
-    let args = {};
-    try { args = o?.dataset.args ? JSON.parse(o.dataset.args) : {}; } catch { args = {}; }
-    const hit = {
-      open: o?.dataset.open ?? null, args,
+    const x = t.closest?.('[data-explain]'), w = t.closest?.('[data-why]');
+    const hit = { ...linkOf(t.closest?.('[data-open], [data-good]')),
       explain: x?.dataset.explain ?? null, why: w?.dataset.why ?? null, inPanel: !!t.closest?.('#panel'), canBack: !!ctx.canBack?.(),
     };
     const m = menuFor(hit, { tables: ctx.tables, store: ctx.store, me: ctx.me });

@@ -242,7 +242,7 @@ export function byGoodHtml(rows, selected = null, { expanded = new Set(), store 
         : `<div class="tr-dim">${icon('info')}No route carries ${esc(r.name)} across your border.</div>`;
       det = `${partners}${makers ? `<div class="pn-kv"><span>Made at home by</span><span class="tr-mk">${makers}</span></div>` : ''}`;
     }
-    return `<div class="pn-row tr-row${r.gid === selected ? ' sel' : ''}${open ? ' open' : ''}${traded ? '' : ' tr-none'}" data-key="${esc(r.gid)}"><div class="pn-r1">`
+    return `<div class="pn-row tr-row${r.gid === selected ? ' sel' : ''}${open ? ' open' : ''}${traded ? '' : ' tr-none'}" data-key="${esc(r.gid)}" data-good="${esc(r.gid)}"><div class="pn-r1">`
       + `<div class="pn-nm"><b class="pn-chev"></b><span class="pn-t">${gName(r.gid, r.name)}${sub ? `<small class="tr-ps">${sub}</small>` : ''}</span></div><div class="n">${flowQ(r.exports, ARROW.up)}</div><div class="n">${flowQ(r.imports, ARROW.down)}</div>`
       + `<div class="n">${r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield', { size: 13 })}${esc(r.exception)}</span>` : r.tm ? `<span class="tl-sum${r.imp === 1 && r.exp === 1 ? ' mk-z' : ''}" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0" title="Import: ${esc(STEP[r.imp]?.name ?? '')}. Export: ${esc(STEP[r.exp]?.name ?? '')}">${ARROW.down}${signed(r.imp)} ${ARROW.up}${signed(r.exp)}</span>` : DASH}</div></div>`
       + `<div class="pn-det">${det}${open && r.tm ? `<div class="tl-pair"><div><span class="tl-lb">${ARROW.down} Import</span>${levelControlHtml(r.tm, r.trow, 'import')}</div><div><span class="tl-lb">${ARROW.up} Export</span>${levelControlHtml(r.tm, r.trow, 'export')}</div></div>` : ''}`
@@ -349,7 +349,7 @@ export function tariffHtml(store, tables, me, shut = new Set(), { search = '' } 
   const lawLine = `<div class="tl-law"><b>${esc(m.lawName)}</b>: import tariff up to ${esc(pct(m.caps.impT))}, export tariff ${esc(pct(m.caps.expT))}, export subvention ${esc(pct(m.caps.expS))}, import subvention ${esc(pct(m.caps.impS))}.`
     + ` ${openLink('laws', { tab: 'laws', lg: 1 }, `${icon('scales')}Open Laws`)}</div>`;
   const head = `<div class="tl-head"><span>Good</span><span>${ARROW.down} Import</span><span>${ARROW.up} Export</span></div>`;
-  const list = rows.map((r) => `<div class="pn-row tl-row" data-key="${esc(r.gid)}"><div class="tl-nm${r.traded ? '' : ' tl-idle'}">${gName(r.gid, r.name)}</div>`
+  const list = rows.map((r) => `<div class="pn-row tl-row" data-key="${esc(r.gid)}" data-good="${esc(r.gid)}"><div class="tl-nm${r.traded ? '' : ' tl-idle'}">${gName(r.gid, r.name)}</div>`
     + `<div class="tl-pair"><div>${levelControlHtml(m, r, 'import')}</div><div>${levelControlHtml(m, r, 'export')}</div></div></div>`).join('');
   const levels = `${lawLine}<label class="tr-srch tl-srch">${icon('why', { size: 15, label: 'search' })}<input type="search" data-lsearch placeholder="Search goods" value="${esc(search)}"></label>`
     + `<div class="tl-list">${head}${list || `<p class="pn-empty">${icon('info')}No good matches.</p>`}</div>`;
