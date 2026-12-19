@@ -33,7 +33,9 @@ function levelFlows(world, tables, s, r, size) {
   return out;
 }
 
-/** queuedOf(ctx, n) -> [{ state, type, size }] of the nation's levels not yet built: live private and state sites, and the waiting state queue (rail legs and method switches excluded). */
+/** queuedOf(ctx, n) -> [{ state, type, size }] of the nation's levels not yet built: live private and state sites, the waiting state queue,
+ *  and ctx.pending (orders given since the last week ran, not yet in the queue: as in Victoria 3 a queued level counts at once)
+ *  (rail legs and method switches excluded). */
 export function queuedOf(ctx, n) {
   const { world, tables } = ctx, nat = world.states.nation, out = [];
   const ok = (type) => { const row = tables.buildings?.rows?.[tables.buildings.index.get(type)]; return row && typeof row.output !== 'string' && type !== RAIL_TYPE; };
@@ -45,6 +47,7 @@ export function queuedOf(ctx, n) {
     if (q.leg >= 0 || nat[q.state] !== n || !(q.size > 0) || !ok(q.type)) continue;
     out.push({ state: q.state, type: q.type, size: q.size });
   }
+  for (const p of ctx.pending ?? []) if (nat[p.state] === n && p.size > 0 && ok(p.type)) out.push({ state: p.state, type: p.type, size: p.size });
   return out;
 }
 

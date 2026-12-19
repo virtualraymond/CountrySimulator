@@ -19,11 +19,24 @@ import { queuedNote } from '../core/finance/forecast.js';
  * limits it (a deposit, a land slot, the harbour), whether the state imports the good, free workers. States where
  * investors may not build it at all carry no candidate (public type, missing technology).
  */
+/** pendingOf(sim, me) -> [{ state, type, size }] the nation's Build orders given since the last week ran (still in the inbox, checked as
+ *  the week will check them), so the forecast counts them at once (core/finance/forecast.js queuedOf). */
+export function pendingOf(sim, me) {
+  const { tables, world } = sim, ctx = { world: { ...world, fiscal: world.fiscal ? { ...world.fiscal } : null }, tables }, out = [];
+  for (const c of sim.inbox ?? []) {
+    if (c?.kind !== 'state_build' || c.src === 'ai' || c.args?.leg != null || tables.nations.index.get(c.nation) !== me) continue;
+    const a = c.args ?? {}, s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
+    if (s === undefined || works.check(ctx, me, a)) continue;
+    out.push({ state: s, type: a.type, size: a.size ?? 1 });
+  }
+  return out;
+}
+
 export function investorView(sim, me, type) {
   const { tables, world: w } = sim;
   const row = tables.buildings?.rows[tables.buildings.index.get(type)];
   if (!row) return null;
-  const ctx = { world: w, tables };
+  const ctx = { world: w, tables, pending: pendingOf(sim, me) };
   let all = [];
   try { all = w.invest?.profitRing ? candidates(ctx, me).filter((c) => c.type === type) : []; } catch { all = []; }
   const lim = LIMIT[type] ?? null;

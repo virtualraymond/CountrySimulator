@@ -483,7 +483,7 @@ function statesHtml(ctx, q, view) {
   }).join('');
   const th = (k, label, tip, ic) => `<th ${sh(k, tip)}${k === 'name' ? ' class="l"' : ''}>${ic ? icon(ic, { size: 14, label }) : ''}<span>${label}</span>${sortMark(pnSort, k)}</th>`;
   return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}${th('room', 'Levels', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for', 'barred-gate')}${th('staff', 'Workers', 'Local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
-    + `${th('ret', 'Balance', 'Balance of one new level a week, as in Victoria 3: revenue − wages − inputs, at today\'s prices', 'coin')}${th('pw', '£/1k', 'Balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
+    + `${th('ret', 'Balance', 'Balance of one new level a week, as in Victoria 3: revenue − wages − inputs, at forecast prices (queued levels and orders counted)', 'coin')}${th('pw', '£/1k', 'Balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="pn-dim">Best states first. <b>+</b> queues government construction there at once, paid from the construction budget; the government may build wherever there is room. Private investors build on their own when the balance pays for the cost. Click a row for materials, funding and fixes.</p>`;
 }
 
@@ -793,6 +793,7 @@ function buildNow(state) {
   quote = { ...quote, receipt: null };
   ctx.send({ kind: 'state_build', args: { type, state, size, ...(rr.q.leg != null ? { leg: rr.q.leg } : {}), receiptId } });
   paint();
+  refresh();   // as in Victoria 3 the balance counts the level at once: the worker's forecast reads the order from its inbox
 }
 /** buildAll(): at once, a Build order in every state that can take one (the queue has no cap, as in Victoria 3). */
 function buildAll() {
@@ -806,7 +807,7 @@ function buildAll() {
     view.sent[x.r.state] = (view.sent[x.r.state] ?? 0) + x.size;
   }
   view.last = { kind: 'state_build', label: `${name} in ${rows.length} state${rows.length === 1 ? '' : 's'}, about ${money(total)}` };
-  view.queueBusy = true; paint();
+  view.queueBusy = true; paint(); refresh();
 }
 /** stopSubsidy(): switch the national subsidy on this building type off (the same order the building page sends). */
 function stopSubsidy() {

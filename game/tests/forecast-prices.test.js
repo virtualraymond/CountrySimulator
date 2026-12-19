@@ -9,13 +9,14 @@ import { dateOf, baseOf } from '../core/state.js';
 import * as inv from '../core/finance/investment.js';
 import { v3Price, queuedNote } from '../core/finance/forecast.js';
 import { recipeOf } from '../core/production.js';
+import { investorView, pendingOf } from '../worker/build-plan.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables: AUR } = await loadTables(SRC);
 const mk = (seed = 'fc') => {
   const sim = createSim({ tables: AUR, seed, startYear: 1836 });
   const ctx = { world: sim.world, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
-  return { w: sim.world, ctx };
+  return { w: sim.world, ctx, sim };
 };
 
 test('v3Price: Victoria 3 buy/sell price, 1 + 0.75 t, maxed at buy = 2 x sell', () => {
@@ -89,4 +90,19 @@ test('plan() stops starting levels of a scarce good once the forecast return fal
   const wide = started(1e6), tight = started(2.5);
   assert.ok(wide >= 2, `with plenty wanted owners start several (${wide})`);
   assert.ok(tight < wide, `a small market fills after fewer levels (${tight} < ${wide})`);
+});
+
+test('Build orders given this week count at once: each + lowers the next level\'s balance until it turns red (build panel, as in Victoria 3)', () => {
+  const { w, ctx, sim } = mk();
+  const f = scarce(w, ctx, 10);
+  const id = (s) => AUR.states.rows[s].id, nat = AUR.nations.rows[f.n].id;
+  const bal = () => investorView(sim, f.n, f.type).states.find((x) => x.state === id(f.states[1])).bal;
+  const seen = [bal()];
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i < 4; i++) sim.inbox.push({ kind: 'state_build', nation: nat, args: { type: f.type, state: id(f.states[0]), size: 1 } });
+    seen.push(bal());
+  }
+  assert.ok(pendingOf(sim, f.n).length > 0, 'the orders pass the week\'s own check');
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i] <= seen[i - 1], `balance never rises: ${seen.join(' > ')}`);
+  assert.ok(seen[0] > 0 && seen.at(-1) < 0, `turns red: ${seen.join(' > ')}`);
 });
