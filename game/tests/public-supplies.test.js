@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { HOLDER } from '../core/money.js';
+import { shelfPrice } from '../core/market/curve.js';
 import { CLS } from '../core/market/rationing.js';
 import { Book, clearUniform } from '../core/market/clearing.js';
 import { createSim, runWeek } from '../core/tick.js';
@@ -19,9 +20,8 @@ test('a building bid exactly at the clearing price is served', async () => {
   const ctx = { tables, world, scratch: {} };
   let failed = 0;
   for (let q = 1; q <= 99; q++) {
-    // one seller: shelf 100, normal sales 100, cover 6, base 10; it offers q units at p = 10 x (600 / (100 - q))^(1/4)
-    const p = 10 * Math.pow(600 / (100 - q), 1 / 4);
-    if (p >= 17.5) continue;
+    // The bid is exactly the ask for the last of q units, including the taper.
+    const p = shelfPrice(10, 4, 100 - q, 100, 6);
     const bk = new Book(); bk.reset(0, 0, false);
     bk.addSellAt(HOLDER.BUILDING, 0, 100, -1, 100, 10);
     bk.addBuyAt(HOLDER.BUILDING, 1, q, p, CLS.BUILDING, -1, 0, 0);

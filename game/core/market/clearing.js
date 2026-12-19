@@ -48,7 +48,7 @@ const BISECT = 60;
 
 // the shelf price curve and its parameters live in curve.js (the building page's price forecast reads them without the clearing)
 export { ETA, SHELF_RATIO, SERVICE_COVER, COVER, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
-import { SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
+import { taperOf, reserveRatio, SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
 
 
 /**
@@ -199,8 +199,8 @@ export function clearingOrder(tables) {
 /**
  * clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) -> p*; sets book.bGot and book.sGot.
  * Seller j (a shelf of H = sQty units, normal output F = sF, normal price a = sA or base) sells at price p
- *   offer_j(p) = H                                   if p >= a x min(CEIL, SHELF_RATIO.MIN^(-1/eta))
- *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x (p/a)^(-eta) - Td x trend)
+ *   offer_j(p) = H                                   if p >= the top ask
+ *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x reserveRatio(p/a) - Td x trend)
  * (the shelf it wants to keep at that price: its ask for the next unit is the inverse). A buyer wants its whole order when p
  * is at or under its bid, nothing above; households spend a budget: min(qty, qty x bid / p). p* = the lowest p at which
  * the offers cover the wants (60 bisection steps on log p), at least the lowest ask on the shelves and at least `floor`;
@@ -216,7 +216,8 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   // Victoria 3's price range: p* lies in [FLOOR, CEIL] x base (a service's own higher floor and a law's lower cap still apply)
   floor = Math.max(floor, base * PRICE.FLOOR); cap = Math.min(cap, base * PRICE.CEIL);
   const { bType, bQty, bBid, bGot, sQty, sGot, sF, sA, sT, sO } = book;
-  const inv = -1 / eta, td = LOOKAHEAD_WEEKS, tmin = Math.min(PRICE.CEIL, pow(SHELF_RATIO.MIN, inv));   // the top ask, in normal prices: the range's ceiling
+  const taper = book.isService ? null : taperOf(eta, cover);
+  const td = LOOKAHEAD_WEEKS, tmin = taper ? PRICE.CEIL : Math.min(PRICE.CEIL, pow(SHELF_RATIO.MIN, -1 / eta));   // the top ask, in normal prices: the range's ceiling
   let total = 0, normal = 0;
   for (let j = 0; j < nS; j++) { total += sQty[j]; }
   // per-seller constants: normal price, normal output, the price above which the whole shelf is offered
@@ -230,14 +231,14 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     if (a < aMin) aMin = a;
     const t = a * tmin;
     if (t > top) top = t;
-    if (sQty[j] > 0) { const ask = shelfPrice(a, eta, sQty[j], F, cover); if (ask < lowAsk) lowAsk = ask; }
+    if (sQty[j] > 0) { const ask = shelfPrice(a, eta, sQty[j], F, cover, taper); if (ask < lowAsk) lowAsk = ask; }
   }
   book.normalTotal = normal;
   const offer = (j, p) => {
     const H = sQty[j];
     if (!(H > 0)) return 0;
     if (p >= A[j] * tmin) return H;
-    const keep = Fj[j] * (cover * pow(p / A[j], -eta) - td * sT[j]);
+    const keep = Fj[j] * (cover * reserveRatio(p / A[j], eta, taper) - td * sT[j]);
     return keep > 0 ? Math.max(0, H - keep) : H;
   };
   const want = (i, p) => {
@@ -245,17 +246,17 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     if (bType[i] === HOLDER.HOUSEHOLDS) return p <= b ? q : q * b / p;
     return p <= b ? q : 0;
   };
-  // speed (19 Dec 2026): most shelves share a normal price (the local base), so (p / a)^(-eta) is worked out once per
+  // speed (19 Dec 2026): most shelves share a normal price (the local base), so reserveRatio(p / a) is worked out once per
   // run of equal a, not once per shelf; the same numbers as offer(j, p)
   const supply = (p) => {
-    let t = 0, lastA = NaN, lastPow = 0;
+    let t = 0, lastA = NaN, lastRatio = 0;
     for (let j = 0; j < nS; j++) {
       const H = sQty[j];
       if (!(H > 0)) continue;
       const aj = A[j];
       if (p >= aj * tmin) { t += H; continue; }
-      if (aj !== lastA) { lastA = aj; lastPow = pow(p / aj, -eta); }
-      const keep = Fj[j] * (cover * lastPow - td * sT[j]);
+      if (aj !== lastA) { lastA = aj; lastRatio = reserveRatio(p / aj, eta, taper); }
+      const keep = Fj[j] * (cover * lastRatio - td * sT[j]);
       t += keep > 0 ? Math.max(0, H - keep) : H;
     }
     return t;
