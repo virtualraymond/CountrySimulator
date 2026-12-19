@@ -459,6 +459,7 @@ function strataBooks(arrays, w, t) {
   Object.assign(arrays, { npInc: inc, npTax: tax, npBuy: buy, npPx: px, npBuyK: buyK, npPxK: pxK });
   if (H.ownTax) arrays.ownTax = copy(H.ownTax);
 }
+
 /**
  * reserved(arrays, sim): the P4-P6 fields of s.3.2, filled only when their phase has written the world field
  * (Reconcile "Sources of the reserved snapshot fields"). Screens read them with ?. and show "not yet" otherwise.
@@ -512,7 +513,6 @@ function reserved(arrays, sim) {
   put(arrays, 'jobless', copy(H?.jobless));
   put(arrays, 'labour', copy(H?.labour));   // per state: the labour force the unemployment rate divides by (core/fiscal/budget.js unemp)
   if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
-  put(arrays, 'labour', copy(H?.labour));   // per state: the labour force the unemployment rate divides by (core/fiscal/budget.js unemp)
     // the market's markets.hhFill[s, staple], which left out plot food); explain fed:s gives the same number
     const gS = stapleGood(t, labourParams(t)), a = f64(nS);
     for (let s = 0; s < nS; s++) a[s] = people.fedState(w, s, gS >= 0 ? w.markets.hhFill[s * nG + gS] : 1);
@@ -664,7 +664,6 @@ const NATION_COLOURS = ['#c9a27a', '#8fb0cc', '#b994e0', '#8fae5a', '#e09a55', '
 
 /** grid(nS) -> generated geometry for maps without coordinates: states on a grid, nation blocks left to right. */
 function gridGeometry(world) {
-  put(arrays, 'loyal', copy(pol?.loyal)); put(arrays, 'ruling', copy(pol?.ruling));   // loyal: state loyalist share; ruling: nation -> group leading the government
   const nS = world.dims.nStates, cols = Math.max(1, Math.ceil(Math.sqrt(nS * 1.6)));
   const out = [];
   for (let s = 0; s < nS; s++) out.push({ x: (s % cols) + 0.5, y: Math.floor(s / cols) + 0.5, generated: true });
