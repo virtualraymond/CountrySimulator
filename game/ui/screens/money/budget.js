@@ -355,9 +355,8 @@ export function revenueSection(m, taxes, tIn) {
 
 /**
  * lineEffect(k, f) -> { text, tone } plain words for what level f does (bible s.9.1 "one plain-words effect"), from the
- * engine rules: core/fiscal/budget.js runCaps (admin / education / health and public infrastructure run at most f), payBonus
- * (f > 1: (f - 1) x wages as a pay bonus), payRelief (f x the relief owed), research.js (speed 0.5 + 0.5 x min(1, f)). Police and Subsidies: no engine
- * rule reads their level yet (reported to the owner). Pure.
+ * engine rules: core/fiscal/budget.js runCaps (admin / education and public infrastructure run at most f), payBonus
+ * (f > 1: (f - 1) x wages as a pay bonus), payRelief (f x the relief owed), research.js (speed 0.5 + 0.5 x min(1, f)).
  */
 export function lineEffect(k, f) {
   if (!(f >= 0)) return { text: '', tone: 'neutral' };
@@ -368,14 +367,12 @@ export function lineEffect(k, f) {
   switch (k) {
     case 'admin': return { text: run('Tax offices and ministries'), tone: rt };
     case 'education': return { text: `${run('Universities and trade schools')}; research at ${p(0.5 + 0.5 * Math.min(1, f))} speed`, tone: rt };
-    case 'health': return { text: run('Hospitals and sanitation'), tone: rt };
     case 'infra': {
       if (!under) return { text: 'Railways, ports and telegraphs kept up in full', tone: 'neutral' };
       const yr = (d) => 1 - Math.pow(1 - d * (1 - f), 12);
       return { text: `Unkept: telegraphs lose about ${p(yr(0.004))} of capacity a year, railways and ports ${p(yr(0.0025))}`, tone: 'neg' };
     }
     case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the relief the unemployed are owed` : 'No relief paid to the unemployed', tone: f < 0.5 ? 'warn' : 'neutral' };
-    case 'police': return { text: 'No effect in this build yet', tone: 'neutral' };
     // core/fiscal/levies.js runFullSubsidies: a full subsidy pays each subsidised building's whole weekly loss; the level is not read
     case 'subsidies': return { text: 'Pays the whole weekly loss of every building type you subsidise. The level does not change it: stop a subsidy in the breakdown below', tone: 'neutral' };
     default: return { text: '', tone: 'neutral' };

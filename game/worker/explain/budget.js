@@ -22,8 +22,8 @@ import { cashBand, bandState, BAND_IDS } from '../../core/ai/score.js';
 import { MINT } from '../../core/fiscal/index.js';
 
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
-export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
-  infra: 'Infrastructure', state_works: 'Government Construction', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
+export const LINE_LABEL = { admin: 'Administration', education: 'Universities and trade schools', health: 'Health', police: 'Police', subsidies: 'Subsidies',
+  infra: 'Infrastructure', state_works: 'Government Construction', relief: 'Relief payments', works: 'Works programme', interest: 'Interest on bonds',
   repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Subventions',
   politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Nationalisation: compensation to private owners',
   bank_rescue: 'Bank rescues', licences: 'Patent licences', embassies: 'Embassies' };
