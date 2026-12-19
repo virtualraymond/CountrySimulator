@@ -8,7 +8,9 @@
 // building.method stays ONE string. Every group on its default step (power muscle, labour none, secondary none) is
 // just the technique id (the id of today), so start files, old saves and every method-id reader keep working. Any
 // other mix is `technique+step+step`, e.g. 'farm.crop_rotation+farm.power.horse+farm.labour.1'. The ids in a mix are
-// ordered by group (power, labour, secondary). Tables without `methodsteps` behave exactly as before.
+// ordered by group (power, labour, secondary). Tables without `methodsteps` behave exactly as before. Only the construction
+// sector has a power group now (site power that raises output); other buildings' fuel sits in the methods that burn it, and
+// their old power step ids are `retired` rows a mix skips (design/production-methods-tech.md, 18 Dec 2026).
 
 export const GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
 const STEP_GROUPS = ['power', 'labour', 'secondary'];
@@ -20,9 +22,10 @@ const cache = new WeakMap();
 function index(tables) {
   let c = cache.get(tables);
   if (c) return c;
-  c = { steps: new Map(), byType: new Map(), alias: new Map(), tech: new Map() };
+  c = { steps: new Map(), byType: new Map(), alias: new Map(), tech: new Map(), retired: new Set() };
   for (const r of tables.methodsteps?.rows ?? []) {
     if (r.group === 'alias') { c.alias.set(r.id, r); continue; }
+    if (r.group === 'retired') { c.retired.add(r.id); continue; }
     c.steps.set(r.id, r);
     let t = c.byType.get(r.building);
     if (!t) c.byType.set(r.building, t = { power: [], labour: [], secondary: [] });
@@ -70,6 +73,7 @@ export function partsOf(tables, id) {
   const type = trow.building, out = { type, technique: trow.id, power: null, labour: null, secondary: null };
   for (const g of STEP_GROUPS) out[g] = defaultStep(tables, type, g)?.id ?? null;
   for (let i = 1; i < bits.length; i++) {
+    if (c.retired.has(bits[i])) continue;              // a step of a removed group (an old save's power step): dropped
     const r = c.steps.get(bits[i]);
     if (!r || r.building !== type) return null;
     out[r.group] = r.id;
@@ -79,8 +83,7 @@ export function partsOf(tables, id) {
 
 /**
  * fuelSwitch(tables, from, to) -> true when mix `to` differs from mix `from` only by a fuel choice (Raymond 18 Dec 2026,
- * design/production-methods-tech.md): the power group (its steps are only the energy they burn), or two techniques both
- * marked `fuel` in the methods table. Owners may make only these switches on price; every other step moves at a tech unlock.
+ * design/production-methods-tech.md): two techniques both marked `fuel` in the methods table. Owners may make only these switches on price; every other step moves at a tech unlock.
  */
 export function fuelSwitch(tables, from, to) {
   const p = partsOf(tables, from), q = partsOf(tables, to);
@@ -88,7 +91,7 @@ export function fuelSwitch(tables, from, to) {
   let any = false;
   for (const g of GROUPS) {
     if (p[g] === q[g]) continue;
-    if (g === 'power' || (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel)) any = true;
+    if (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel) any = true;
     else return false;
   }
   return any;

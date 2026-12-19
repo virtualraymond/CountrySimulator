@@ -63,7 +63,7 @@ export function mixLock(world, tables, n, id, state) {
   }
   const bad = gateFailures(tables, p);
   if (bad.length) return { code: 'gate', text: gateText(tables, bad[0]), group: bad[0].group };
-  if (state != null && needsRiver(tables, id) && !hasRiver(tables, state)) return { code: 'river', text: 'needs a river in the state', group: 'power' };
+  if (state != null && needsRiver(tables, id) && !hasRiver(tables, state)) return { code: 'river', text: 'needs a river in the state', group: 'technique' };
   return null;
 }
 

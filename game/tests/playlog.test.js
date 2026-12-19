@@ -62,7 +62,7 @@ test('play log: a month end writes meta, one line per nation and state, checks, 
   // method mix: per type, levels split by technique and by step of each group, adding up to the type's levels
   const farm = me.methods.farm;
   assert.ok(farm.levels > 0);
-  for (const g of ['technique', 'power', 'labour']) assert.equal(Object.values(farm[g]).reduce((a, b) => a + b, 0), farm.levels, g);
+  for (const g of ['technique', 'labour']) assert.equal(Object.values(farm[g]).reduce((a, b) => a + b, 0), farm.levels, g);
   let lv = 0; for (const b of w.buildings) if (!b.closed && !b.plot && w.states.nation[b.state] === host.state().me) lv += b.levels ?? 0;
   assert.equal(me.levels, r4(lv));
   const st = lines.states[0];

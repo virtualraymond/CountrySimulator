@@ -1,6 +1,5 @@
-// A technique gated by another group (timber camp: Saw mill needs a power step >= 1) is still choosable in one click:
-// its method card offers the mix that reaches the gate with the lowest open step, and set_method accepts that mix.
-// The gate rule itself is unchanged: the bare technique id is still refused.
+// No row is gated by another group any more (the Power group was removed 18 Dec 2026): a technique card is open once its tech is known
+// and set_method accepts the bare technique id.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -27,18 +26,15 @@ function setup(techs) {
   return { w, bd, card, send, rej: () => alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code) };
 }
 
-test('timber camp: Saw mill is offered with the power step it needs, and one switch sets both', () => {
+test('timber camp: Saw mill (its old power gate gone, water level needs no fuel) is offered as itself, and one switch sets it', () => {
   const { bd, card, send, rej } = setup(1);
   const c = card();
-  assert.equal(c.open, true, 'open: the gate is reached by an open power step');
-  const power = hasRiver(tables, bd.state) ? 'Water wheel' : 'Steam engine';
-  assert.deepEqual(c.with, [power], 'names the power step it adds');
-  assert.ok(c.send.includes('timbercamp.saw_mill') && c.send.includes('timbercamp.power.'), c.send);
+  assert.equal(c.open, true, 'open: nothing gates it any more');
+  assert.ok(!c.with?.length, 'adds no power step');
+  assert.equal(c.send, null, 'no reaching mix is needed: the card\'s own id is the order');
   send('timbercamp.saw_mill');
-  assert.deepEqual(rej(), ['gate_locked'], 'the bare technique is still gated');
-  send(c.send);
-  assert.equal(rej().length, 1, 'the mix is accepted');
-  assert.equal(bd.method, c.send);
+  assert.deepEqual(rej(), [], 'the bare technique is accepted');
+  assert.equal(bd.method, 'timbercamp.saw_mill');
 });
 
 test('timber camp: with no technology the card stays locked by its tech', () => {

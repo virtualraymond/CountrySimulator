@@ -9,12 +9,13 @@
 //
 //   Labour saving: step n removes 20% of the technique-1 unskilled staff (cumulative: 20%, 40%, 60%) and adds ~1 mechanic
 //   per 10 removed. Its input bill (tools, machinery) is solved so that
-//        w* = dC / dL      (dC = inputs + energy of the power step it needs + the mechanics' wages it adds, per week,
+//        w* = dC / dL      (dC = inputs + the energy it burns + the mechanics' wages it adds, per week,
 //                           dL = unskilled workers removed by that step alone)
 //   equals band(n) x w0, w0 = W0 x the unskilled profession's wageMultiplier (W0 = farmhand 0.55 a week). So the step pays
 //   only where the unskilled wage is above w*.
-//   Power: muscle, then water (river states only), steam, electric (farms: horse, steam, oil). Each step is the energy the next
-//   labour-saving step needs; its weekly cost is a share of the building's unskilled wage bill (POWER below).
+//   Energy (POWER below; no Power group, as Victoria 3: a method burns the fuel it needs): a labour step or technique that runs
+//   on horses, steam, oil or electricity carries that fuel among its own inputs, a share of the building's unskilled wage bill,
+//   so every method that burns fuel shows on its own card what the fuel buys. Water wheels need no fuel. (Raymond, 18 Dec 2026)
 //   Technique steps (Victoria 3: a production method raises profit by about 40% at base prices): output x mult per level
 //   (1.3..1.8; mines, tools, steel and fertiliser steps the high end); staff total flat; every input the step keeps scales with
 //   the output (only the goods in T.raw scale when T.raw is given); the step's newInput is a good it swaps in, or one it
@@ -23,7 +24,7 @@
 //   makes the older technique better. Inputs swap or scale, they never pile up (T.drop swaps one good out).
 //   Every building of the spec has these groups; the rest of tools/methods-legacy.json (a frozen copy of the table before the
 //   rework) is emitted unchanged as technique-only rows. Old method ids that stop being rows get an alias (a technique plus
-//   the power and secondary steps that give today's recipe, or the nearest) so old saves migrate.
+//   the steps that give today's recipe, or the nearest) so old saves migrate; old power step ids are `retired` rows a mix skips.
 //
 // Units as buildings.md: quantities per level per MONTH. Weekly = monthly x 12 / 52.
 
@@ -54,7 +55,8 @@ export { SPEC };
 const M2W = 12 / 52, W2M = 52 / 12;
 
 const MUSCLE = { name: 'Muscle', default: true };
-/** Power presets; `share` = the step's weekly energy cost as a share of the building's unskilled wage bill. */
+/** Energy presets by level (gate / needsPower n = level n); `share` = its weekly fuel cost as a share of the building's unskilled
+ *  wage bill. A method of level n burns that fuel and carries that equipment; level 0 and water burn none. */
 export const POWER = {
   agri: [MUSCLE,
     { id: 'horse', name: 'Horse teams', tech: null, good: 'grain', share: 0.14, equip: 'tools' },
@@ -147,12 +149,21 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     for (const k of S.keep.slice(1)) tech.push({ ...kept(k), order: ++order });
     const U0 = qtyOf(t1.staff, 'profession', S.unskilled);
     const shiftBy = r3(Math.min(0.5, Math.round(0.06 * U0 * 20) / 20));
+    // ---- energy levels (no group of their own): the fuel and equipment a method of level n carries
+    const powerSpec = (typeof S.power === 'string' ? POWER[S.power] : S.power) ?? POWER[fam?.power] ?? null;
+    const w0u = wage(S.unskilled), B0 = U0 * w0u;                      // weekly unskilled wage bill of a level
+    const fuelAt = (n) => {
+      const P = powerSpec?.[n];
+      if (!P || P.default) return { inputs: [], equipment: [] };
+      const qty = P.qty ?? (P.share && P.good ? r3(P.share * B0 / (price[P.good] * M2W)) : 0);
+      return { inputs: P.good ? [{ good: P.good, qty }] : [],
+        equipment: [{ good: P.equip, qty: r3(P.equipQty ?? (P.good ? qty * price[P.good] * EQUIP_MONTHS / price[P.equip] : 2)) }] };
+    };
     const retained = new Set(tech.map((r) => r.id));
     const gated = [];                                                   // [technique spec, id]
     let prev = tech[0];
     for (const T of S.techniques) {
       const id = T.id ?? `${b}.${slug(T.name)}`;
-      const gates = T.gate ? [{ group: 'power', min: T.gate }] : (T.gates ?? []);
       const outputs = prev.outputs.map((o) => ({ good: o.good, qty: r3(o.qty * T.mult) }));
       const drop = new Set(T.drop ?? []);
       const inputs = prev.inputs.filter((x) => !drop.has(x.good))
@@ -169,6 +180,9 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         const mq = r3(how[1] * STAFF_PER_LEVEL);
         if (me) me.qty = r3(me.qty + mq); else staff.splice(1, 0, { profession: 'mechanics', qty: mq });
       }
+      // the energy it runs on (T.gate): its fuel joins the inputs unless the technique already burns it (pumps burn coal), and
+      // is paid for before the new input is solved, so the technique still gains TECH_GAIN
+      for (const x of fuelAt(T.gate ?? 0).inputs) if (x.good !== T.newInput && !inputs.some((y) => y.good === x.good)) inputs.push({ ...x });
       const cand = { outputs, inputs, staff };
       const ni = T.newInput;
       const base = profit(cand), goal = profit(prev) * (1 + TECH_GAIN);
@@ -179,40 +193,24 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       const rowT = {
         id, name: T.name, building: b, group: 'technique', order: ++order, source: 'tools/methods-gen.js',
         ...needsOf(T.tech), openTech: false, inputs: cand.inputs, outputs: cand.outputs, staff: cand.staff,
-        ...(gates.length ? { gates } : {}), ...((S.fuel ?? []).includes(id) ? { fuel: true } : {}), profit: 0, return: 0,
+        ...((S.fuel ?? []).includes(id) ? { fuel: true } : {}), profit: 0, return: 0,
       };
       rowT.profit = r1(profit(rowT)); rowT.return = r1(rowT.profit / capRatio * 100) / 100;
       tech.push(rowT); retained.add(id);
-      gated.push([T, id, gates]);
+      gated.push([T, id]);
       out.report.push(`${b} technique ${T.name}: output x${T.mult}, new input ${ni} ${r3(q)}, profit gain ${(((profit(rowT) / profit(prev)) - 1) * 100).toFixed(1)}%`);
       prev = rowT;
     }
     for (const r of tech) out.methods.push(r);
 
-    // ---- power steps: cumulative from none, each its own energy input
-    const powerSpec = (typeof S.power === 'string' ? POWER[S.power] : S.power) ?? POWER[fam?.power] ?? null;
-    const w0u = wage(S.unskilled), B0 = U0 * w0u;                      // weekly unskilled wage bill of a level
-    const powerRows = [];
-    (powerSpec ?? []).forEach((P, n) => {
-      const id = `${b}.power.${P.default ? 'muscle' : P.id}`;
-      const qty = P.qty ?? (P.share && P.good ? r3(P.share * B0 / (price[P.good] * M2W)) : 0);
-      const inputs = P.good ? [{ good: P.good, qty }] : [];
-      const eq = P.default ? [] : [{ good: P.equip, qty: r3(P.equipQty ?? (P.good ? qty * price[P.good] * EQUIP_MONTHS / price[P.equip] : 2)) }];
-      powerRows.push({
-        id, name: P.name, building: b, group: 'power', step: n, order: n, source: 'tools/methods-gen.js',
-        ...(P.default ? { needs: [], needsText: 'start', start: true } : needsOf(P.tech)), openTech: false,
-        ...(P.river ? { river: true } : {}),
-        delta: { inputs, outputs: [], staff: [] }, equipment: eq,
-      });
-    });
-    const powerCostWeek = (n) => powerRows[n].delta.inputs.reduce((a, x) => a + x.qty * price[x.good] * M2W, 0);
+    const powerCostWeek = (n) => fuelAt(n).inputs.reduce((a, x) => a + x.qty * price[x.good] * M2W, 0);
 
     // ---- labour steps
     const labourSpec = S.labour ?? fam?.labour ?? [];
     const capital = S.capital ?? fam?.capital;
     const dL = r3(STEP_SHARE * U0), dMech = dL * MECH_PER_REMOVED, mechWage = wage('mechanics');
     const labourRows = [];
-    let prevI = 0, prevP = 0;
+    let prevI = 0, prevP = 0, prevGate = 0;
     labourSpec.forEach((Lb, n) => {
       const id = `${b}.labour.${Lb.default ? 'none' : Lb.id}`;
       const row = {
@@ -231,7 +229,11 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         row.delta.inputs = Object.entries(cap).map(([g, share]) => ({ good: g, qty: r3(I * W2M * share / price[g]) }));
         row.delta.staff = [{ profession: S.unskilled, qty: r3(-dL * n) }, { profession: 'mechanics', qty: r3(dMech * n) }];
         row.equipment = Object.entries(cap).map(([g, share]) => ({ good: g, qty: r3(dI * W2M * EQUIP_MONTHS * share / price[g]) }));
-        if (gate > 0) row.gates = [{ group: 'power', min: gate }];
+        // the energy it runs on: its fuel and engines are this step's own (swapped, not piled, as the step rises)
+        const F = fuelAt(gate);
+        row.delta.inputs.push(...F.inputs.map((x) => ({ ...x })));
+        if (gate > prevGate) row.equipment.push(...F.equipment.map((x) => ({ ...x })));
+        prevGate = Math.max(prevGate, gate);
         row.wStar = null; row.dL = dL;
         prevI = I; prevP = powerCostWeek(gate);
       }
@@ -256,17 +258,20 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       }
       secRows.push(row);
     });
-    for (const r of [...powerRows, ...labourRows, ...secRows]) out.steps.push(r);
+    for (const r of [...labourRows, ...secRows]) out.steps.push(r);
+    // old power step ids (saves of before 18 Dec 2026 name them in a mix): retired, a mix skips them
+    const powerIds = new Set((powerSpec ?? []).map((P) => `${b}.power.${P.default ? 'muscle' : P.id}`));
+    for (const id of powerIds) out.steps.push({ id, building: b, group: 'retired', note: 'migration: the Power group was removed 18 Dec 2026' });
 
     // ---- aliases: every legacy id that is not a row any more names a technique plus the steps its gates need
-    const alias = { ...(S.alias ?? {}) };
-    const powerIdAt = (m) => powerRows[m]?.id;
+    const alias = {};
+    for (const [k, v] of Object.entries(S.alias ?? {})) alias[k] = v.filter((x) => !powerIds.has(x));
     for (const lr of legacyRows) {
       if (retained.has(lr.id) || alias[lr.id]) continue;
       const hit = gated.find(([T]) => asList(T.legacy).some((l) => `${b}.${l}` === lr.id));
       if (!hit) throw new Error(`${lr.id}: no technique replaces it (name it in the spec's legacy)`);
-      const [T, id, gates] = hit;
-      alias[lr.id] = [id, ...gates.map((g) => powerIdAt(g.min)), ...(T.extra ?? [])];
+      const [T, id] = hit;
+      alias[lr.id] = [id, ...(T.extra ?? []).filter((x) => !powerIds.has(x))];
     }
     for (const [oldId, parts] of Object.entries(alias)) {
       out.steps.push({ id: oldId, name: legacyRows.find((r) => r.id === oldId)?.name ?? oldId, building: b, group: 'alias', parts, note: 'migration: a method id of before the rework' });
@@ -278,7 +283,6 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const U = spec[S].unskilled;
     let prev = null;
     for (const lb of labs) {
-      const pw = out.steps.find((s) => s.building === S && s.group === 'power' && s.step === (lb.gates?.[0]?.min ?? 0));
       const cost = (l, p) => {
         let v = 0;
         for (const d of [l, p]) {
@@ -288,11 +292,11 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         }
         return v;
       };
-      const here = cost(lb, pw), before = prev ? cost(prev.l, prev.p) : 0;
+      const here = cost(lb), before = prev ? cost(prev.l) : 0;
       const dLs = -lb.delta.staff.find((s) => s.profession === U).qty - (prev ? -prev.l.delta.staff.find((s) => s.profession === U).qty : 0);
       lb.wStar = r3((here - before) / dLs);
       out.report.push(`${S} ${lb.name} (labour ${lb.step}): w* = ${lb.wStar} = ${(lb.wStar / wage(U)).toFixed(2)} x w0 (${wage(U).toFixed(3)} a week)`);
-      prev = { l: lb, p: pw };
+      prev = { l: lb };
     }
   }
   return out;
