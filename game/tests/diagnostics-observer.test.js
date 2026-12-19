@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim,runWeek } from '../core/tick.js';
+import { loadTables } from '../data/load.js';
+import { hashWorld } from '../core/state.js';
+import { makeEnvelope,serialiseSave } from '../saves/envelope.js';
+import { observer } from '../tools/diagnostics/observe.mjs';
+import { dataset,writeWeek,schema } from '../tools/diagnostics/io.mjs';
+import { mkdtempSync,writeFileSync,rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+test('full audit preserves first settlement, random streams and serialized save',async t=>{
+  const {tables,hash}=await loadTables(['tables','aurelith'].map(x=>new URL('../data/'+x+'/',import.meta.url)));
+  const create=()=>createSim({tables,tablesHash:hash,seed:'1',startYear:1836});
+  const a=create(),b=create(),dir=mkdtempSync(join(tmpdir(),'lon-'+(process.env.CODEX_THREAD_ID??process.pid)+'-observe-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const meta={schema,weeks:[],duration:1};
+  const hooks=observer('full',{},frame=>meta.weeks.push(writeWeek(dir,frame)),meta);
+  hooks.onStart({sim:b});
+  runWeek(a);
+  const out=runWeek(b,{observe:{book:hooks.onBook}});
+  hooks.onWeek({sim:b},out);
+  hooks.close();
+  writeFileSync(join(dir,'index.json'),JSON.stringify(meta));
+  const [f]=dataset(dir).read();
+  assert.ok(f.markets.length&&f.groups.length&&f.buildings.length&&f.routes.length);
+  assert.ok(f.markets.some(m=>m.buyers.some(x=>x.refill>0)));
+  assert.ok(f.groups.every(g=>g.labourForce||g.jobless===0));
+  assert.ok(f.groups.some(g=>Number.isFinite(g.literacy)));
+  assert.equal(hashWorld(a.world),hashWorld(b.world));
+  const save=sim=>serialiseSave(makeEnvelope(sim,{gameVersion:'test',nation:'cascoren'}));
+  assert.equal(save(a)===save(b),true);
+  writeFileSync(join(dir,'1.json.gz'),'corrupt');
+  assert.throws(()=>[...dataset(dir).read()],/Damaged/);
+});
