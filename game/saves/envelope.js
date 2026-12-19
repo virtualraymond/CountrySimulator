@@ -11,7 +11,6 @@ import { createWorld, dateOf, STATE_SHAPE_VERSION, upgradeLevels } from '../core
 import { remapBuildings } from '../core/production.js';
 import { upgradeShares } from '../core/finance/firms.js';
 import { ensureCentres } from '../core/trade/centre.js';
-import { ensureSchools } from '../core/progress/schools.js';
 import { repaceSites } from '../core/finance/investment.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
@@ -167,7 +166,6 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (merged) notes.push({ kind: 'save-merged-buildings', count: merged });
   const centres = ensureCentres(world, tables);                      // one trade centre per state, the owners' (markets-trade.md)
   if (centres) notes.push({ kind: 'save-trade-centres', count: centres });
-  ensureSchools(world, tables);                                      // the Schools institution: level / size and one school building per state (old saves)
   repaceSites(world, tables);                                                // sites under way take the current build pace (buildings-construction.md)
 
   checkShape(world, tables);

@@ -28,6 +28,9 @@ import { methodOpen, stepOpen, mixLock } from '../core/research/gates.js';
 import { principleMethods } from '../core/research/automethods.js';
 import { switchNow } from '../core/finance/firms.js';
 import * as inv from '../core/finance/investment.js';
+import { schoolState, stepSize, SCHOOLS, schoolsLevel } from '../core/progress/schools.js';
+import { levelCost } from '../core/politics/bureaucracy.js';
+import { spreadMult } from '../core/research/research.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -241,7 +244,17 @@ test('Advanced research: a member cannot enact the No Schools law', () => {
   assert.equal(lawOpen(ctx, people, B, L.EDUCATION, 0).code === 'bloc_schools', false);
   send(ctx, A, 'adoptPrinciple', { group: 'advanced_research' });
   assert.deepEqual(lawOpen(ctx, people, B, L.EDUCATION, 0), { ok: false, code: 'bloc_schools' });
-  near(principleFx(world, B, 'uniCost'), -0.1); near(principleFx(world, B, 'spread'), 0.05);
+  near(principleFx(world, B, 'schoolsCost'), -0.1); near(principleFx(world, B, 'instSpeed'), 0.25); near(principleFx(world, B, 'spread'), 0.05);
+  // the Schools institution under the principle: grows 25% faster, a level costs 10% less Bureaucracy (levelCost), tech spread x level
+  world.nations.education = world.nations.education ?? new Int8Array(world.dims.nNations).fill(2);
+  world.nations.education[B] = 2;
+  const S = schoolState(world, sim.tables);
+  S.level[B] = 5; S.size[B] = 1;
+  stepSize(world, sim.tables);
+  near(S.size[B], 1 + SCHOOLS.SIZE_WEEK * 1.25);
+  const plain = levelCost(world, sim.tables, B) / 0.9;
+  near(levelCost(world, sim.tables, B), plain * 0.9);
+  near(spreadMult(world, B, 0) / spreadMult({ ...world, schools: { ...world.schools, size: [0, 0] } }, B, 0), 1 + 0.05 * schoolsLevel(world, B));
 });
 
 test('an AI leader\'s invite to the player arrives as a card with the score parts; accepting makes the player a member, declining costs relations and bars an invite', () => {

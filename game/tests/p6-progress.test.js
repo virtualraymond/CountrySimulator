@@ -16,12 +16,12 @@ const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS
 const near = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const W = (y, m = 0) => (y - 1836) * 52 + m;
 
-test('school access = RATE x size x min(1, eff / need); sanCover; 0 people -> full cover', () => {
-  near(accessOf(1, 1, 0.1, 220), SCHOOLS.RATE[1] * 0.1 / (0.125 * 220 / 150));   // 220 thousand children need 0.1833 levels: fill 0.545
-  near(accessOf(1, 2, 1e6, 1000), SCHOOLS.RATE[1] * 2);                    // fully staffed: rate x size
-  near(accessOf(3, 5, 0, 1000), 0);                                        // no teachers
-  near(accessOf(2, 3, 10, 0), SCHOOLS.RATE[2] * 3);                        // no children: fill 1
-  near(accessOf(0, 5, 10, 1000), 0);                                       // No Schools
+test('school access = RATE x size; sanCover; 0 people -> full cover', () => {
+  near(accessOf(1, 1), SCHOOLS.RATE[1]);                                   // no teachers or school buildings: rate x size
+  near(accessOf(1, 2), SCHOOLS.RATE[1] * 2);
+  near(accessOf(3, 5), Math.min(1, SCHOOLS.RATE[3] * 5));                  // capped at 1
+  near(accessOf(2, 3), SCHOOLS.RATE[2] * 3);
+  near(accessOf(0, 5), 0);                                                 // No Schools
   near(sanCover(1, 40000), 0.5);
   near(sanCover(3, 40000), 1);
   near(sanCover(0, 0), 1);

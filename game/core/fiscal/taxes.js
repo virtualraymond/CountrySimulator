@@ -7,6 +7,7 @@ import { HOLDER, pay } from '../money.js';
 import { dateOf } from '../state.js';
 import { privateFrac } from '../finance/shares.js';
 import * as people from '../people.js';
+import { wasteOf } from '../politics/bureaucracy.js';
 import { labourParams } from '../labour/params.js';
 import { taxOpen as gateTaxOpen } from '../research/gates.js';
 import { TAX, N_TAX, N_TAX_SLOTS, TARIFF_SLOT, BAND, N_BAND, NEED_POINTS, FISCAL, TEST_FARMS, LAND_NOT_FARM } from './consts.js';
@@ -51,7 +52,7 @@ export function eff(world, n, s, t, week = world.week) {
   const F = world.fiscal;
   let e = Math.min(F.collect[s] * stateMult(world, s), ramp(F, n, t, week));
   if (t === TAX.LAND) e *= farmMult(world, n);
-  return e;
+  return e * (1 - wasteOf(world, n));   // administrative_overburden state_tax_waste_add (core/politics/bureaucracy.js): used above produced
 }
 
 /** effNation(world, n, t, week): upper band: the adult-weighted mean collect of n's states, then the ramp (s.3.3). */
@@ -64,7 +65,7 @@ export function effNation(world, n, t, week = world.week) {
     w += a; c += a * F.collect[s] * stateMult(world, s);
   }
   const mean = w > 0 ? c / w : FISCAL.COLLECT_BASE;
-  return Math.min(mean, ramp(F, n, t, week));
+  return Math.min(mean, ramp(F, n, t, week)) * (1 - wasteOf(world, n));
 }
 
 /** capacity(world, tables, s) -> collection points: progress.svc.collectCap[s] (P6-paths) else Σ tax-office levels x run + capBonus. */

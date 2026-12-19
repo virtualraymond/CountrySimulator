@@ -35,6 +35,7 @@ import { payAcross } from '../trade/tariffs.js';
 import { labourParams } from '../labour/params.js';
 import { payToGroup } from '../labour/market.js';
 import { bankOp, OP } from './banks.js';
+import { wasteOf } from '../politics/bureaucracy.js';
 
 const GROUP = Object.freeze({
   farm: 'agriculture', stock: 'ranching',
@@ -200,12 +201,17 @@ export function payDividend(ctx, b, n, div) {
  */
 export function payGovDividend(ctx, b, n, div) {
   if (!(div > 0)) return 0;
-  const w = ctx.world, F = w.flows, nN = w.dims.nNations, g = govSplit(w.nations.econ?.[n] ?? ECON_MARKET);
+  const w = ctx.world, F = w.flows, nN = w.dims.nNations;
+  // administrative_overburden (V3 state_tax_waste_add: tax and government dividends): the share Bureaucracy cannot administer vanishes first
+  const waste = div * wasteOf(w, n), wasted = waste > 0 && loseMoney(ctx, HOLDER.BUILDING, b, n, waste) ? waste : 0;
+  div -= wasted;
+  if (!(div > 0)) return wasted;
+  const g = govSplit(w.nations.econ?.[n] ?? ECON_MARKET);
   if (!F.govPool || F.govPool.length !== nN) { F.govPool = new Float64Array(nN); F.govTreasury = new Float64Array(nN); }
   const pool = div * g.pool, gone = loseMoney(ctx, HOLDER.BUILDING, b, n, div * g.lost) ? div * g.lost : 0;
   if (pool > 0) pay(w, HOLDER.BUILDING, b, HOLDER.OWNERS, n, pool);
   const tr = div - pool - gone;
   if (tr > 0) pay(w, HOLDER.BUILDING, b, HOLDER.TREASURY, n, tr);
   F.govPool[n] += pool; F.govTreasury[n] += tr;
-  return div;
+  return div + wasted;
 }

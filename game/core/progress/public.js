@@ -4,9 +4,7 @@
 // Effective levels eff_b = levels_b x run_b x staffFill_b x inFactor_b (s.4.1). Levels: test model capacity (jobs) ÷
 // jobsPerLevel; full tables capacity (levels). inFactor: the P1 input factor (last fill share of the recipe inputs; 1 for
 // public rows, which have no recipe inputs). Outputs per state (consumers in brackets):
-//   places      = 150 x Σ eff(school)                                         (3 teachers x 50 pupils, P)
-//   schoolRate  = access = RATE[e] x size(nation) x min(1, Σ eff(school) ÷ needed levels), the Schools institution
-//                 (schools.js: needed = size x 0.125 x children ÷ 150, children = 0.22 x people, a P4 age 5-14 stand-in);
+//   schoolRate  = access = RATE[e] x size(nation), the Schools institution (schools.js; no teachers or school buildings);
 //                 e = Education law step (R29: nations.education mirror, else progress.eduLaw)  (P4-pop literacy, R6)
 //   tradeSchool = min(2, Σ eff(trade_school))                                 (P4 apprenticeship)
 //   hospCover   = min(1, Σ eff(hospital) ÷ 3)                                 (P4 deaths)
@@ -17,6 +15,8 @@
 
 import * as people from '../people.js';
 import { accessOf, schoolState, stepSize } from './schools.js';
+import { update as bureauUpdate } from '../politics/bureaucracy.js';
+import { scrap } from '../finance/firms.js';
 
 export const PLACES_PER_LEVEL = 150;
 export const CHILD_SHARE = 0.22;      // stand-in: children (5-14) ÷ people until P4-pop
@@ -89,16 +89,16 @@ export function eduStep(world, n) {
 export function outputs(ctx) {
   const { world, tables } = ctx, P = world.progress, svc = P.svc;
   const nS = world.dims.nStates, T = typesOf(tables);
-  const school = new Float64Array(nS), trade = new Float64Array(nS), hosp = new Float64Array(nS), san = new Float64Array(nS);
+  const trade = new Float64Array(nS), hosp = new Float64Array(nS), san = new Float64Array(nS);
   const tax = new Float64Array(nS);
   svc.adminCap.fill(0);
   const methods = tables.methods;
+  retireSchools(ctx);                              // old school buildings (teachers) close: access is the institution's size now
   world.buildings.forEach((bd, b) => {
     const ti = tables.buildings?.index?.get(bd.type);
     if (ti === undefined || !T.pub[ti]) return;
     const e = effOf(world, tables, b), s = bd.state;
     switch (T.kind[ti]) {
-      case PUB.SCHOOL: school[s] += e; break;
       case PUB.TRADE: trade[s] += e; break;
       case PUB.HOSPITAL: hosp[s] += e; break;
       case PUB.SANITATION: san[s] += e; break;
@@ -117,14 +117,20 @@ export function outputs(ctx) {
   const inst = schoolState(world, tables);
   for (let s = 0; s < nS; s++) {
     const persons = heads[s] * 1000;               // heads in thousands (R1)
-    svc.places[s] = PLACES_PER_LEVEL * school[s];
-    // units: a level is 3 thousand teachers x 50 pupils = 150 thousand places, so the children are counted in thousands too (heads)
+    svc.places[s] = 0;                             // no school places: access is the institution's size
     const nat = world.states.nation[s];
-    svc.schoolRate[s] = nat < 0 ? 0 : accessOf(eduStep(world, nat), inst.size[nat], school[s], CHILD_SHARE * heads[s]);
+    svc.schoolRate[s] = nat < 0 ? 0 : accessOf(eduStep(world, nat), inst.size[nat]);
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.hospCover[s] = Math.min(1, hosp[s] / HOSP_LEVELS);
     const city = (popOn ? people.cityShare(world, tables, s) : CITY_SHARE) * persons;
     svc.sanCover[s] = sanCover(san[s], city);
     svc.collectCap[s] = tax[s];
   }
+  bureauUpdate(world, tables);                     // Bureaucracy: produced (the adminCap above) against used (core/politics/bureaucracy.js)
+}
+
+/** retireSchools(ctx): a school building left by an old save or the start tables closes through scrap (the labour stage lets its staff go). */
+export function retireSchools(ctx) {
+  const { world } = ctx;
+  world.buildings.forEach((bd, b) => { if (bd.type === 'school' && !bd.closed) scrap(ctx, b); });
 }

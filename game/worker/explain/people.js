@@ -262,7 +262,7 @@ function literacy(env, args, id) {
   if (n != null) return literacyNation(env, n, id);
   const s = stateOf(t, args[0]), nP = nProfOf(w), H = w.households;
   const sr = w.progress?.svc?.schoolRate?.[s];
-  const school = [info('school', 'Schools institution: law rate × investment level (size) × teachers hired (literacy moves toward it)', 'book', sr ?? null, { unit: 'pct' }),
+  const school = [info('school', 'Schools institution: law rate × institution size (literacy moves toward it)', 'book', sr ?? null, { unit: 'pct' }),
     info('step', `Each year-end literacy closes ${Math.round(POP.LIT_STEP * 100)}% of the gap to the school rate`, 'calendar', null, { word: true })];
   if (args[1] != null && args[1] !== '') {
     const p = profOf(t, args[1]);

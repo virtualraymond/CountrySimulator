@@ -145,7 +145,7 @@ const LENS = {
   workers: { q: 'The biggest profession in each state.', list: 'mine', sort: 'desc',
     acts: () => [open('Open Workforce', 'worker', 'workforce')] },
   literacy: { q: 'Who can read. The Schools institution raises it; skilled jobs need it.', list: 'mine', sort: 'asc',
-    rowAct: (env, st, sid) => ({ label: 'Schools', icon: 'book', screen: 'money', args: { tab: 'budget', highlight: 'schools' }, title: `Raise the Schools institution's level: its teachers serve ${nm(env.tables, 'states', sid)}` }),
+    rowAct: (env, st, sid) => ({ label: 'Schools', icon: 'book', screen: 'money', args: { tab: 'budget', highlight: 'schools' }, title: `Raise the Schools institution's level: it costs Bureaucracy, and raises literacy in every state, ${nm(env.tables, 'states', sid)} included` }),
     acts: () => [open('Open Schools institution', 'book', 'money', { tab: 'budget', highlight: 'schools' })] },
   cottagers: { q: 'How much of the farm population is still peasants. The land law decides who may leave.', list: 'mine', sort: 'desc',
     acts: () => [lawOpen] },

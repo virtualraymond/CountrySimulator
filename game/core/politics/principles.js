@@ -59,8 +59,8 @@ export function blocFxLines(bloc, key) {
 export const fxTexts = (world, n, keys) => keys.flatMap((k) => fxLines(world, n, k).map((l) => principleLine(l, k)));
 
 /** buildCostKey(type) -> the effect that cuts a new site of the building type (Internal trade: ports; Construction: wagon yards and railways;
- *  Advanced research: universities), or null. */
-export const buildCostKey = (type) => (type === 'port' ? 'portCost' : type === 'wagonyard' || type === 'railway' ? 'carrierCost' : type === 'university' ? 'uniCost' : null);
+ *  Advanced research no longer cuts universities: the schools' cost is Bureaucracy, core/politics/bureaucracy.js), or null. */
+export const buildCostKey = (type) => (type === 'port' ? 'portCost' : type === 'wagonyard' || type === 'railway' ? 'carrierCost' : null);
 
 /** buildCut(world, type, s) -> the share of a new site's cost (materials, points, money) in state s its nation's bloc takes off (0 none). */
 export function buildCut(world, type, s) {

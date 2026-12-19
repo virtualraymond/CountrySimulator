@@ -17,6 +17,7 @@ import { tradeYear } from '../trade/book.js';
 import { techId } from '../pm.js';
 import { NLG, L as LG } from '../politics/consts.js';
 import { fx as principleFx } from '../politics/principles.js';
+import { schoolsLevel } from '../progress/schools.js';
 import { QUEUE } from './consts.js';
 
 export const AHEAD = 0.25;            // defines/00_defines.txt NTechnology TECH_AHEAD_OF_TIME_PENALTY_FACTOR = 0.25: per unknown tech of an earlier era in the branch, x eras apart
@@ -107,7 +108,7 @@ export function literate(world, n) {
 export const innovationCap = (litPct) => CAP_BASE + CAP_LIT * Math.max(0, Math.min(100, litPct)) / 100;
 /** capPrinciple(world, n) -> what Advanced research 3 adds to nation n's weekly cap: 5 a Schools institution level (V3 power_bloc_principles
  *  principle_advanced_research_3 institution_modifier country_weekly_innovation_max_add = 5; an institution_modifier applies once per level). */
-export const capPrinciple = (world, n) => principleFx(world, n, 'innovCap') * schoolsLevel(world, n);   // Schools institution size, 0-5 (core/progress/schools.js)
+export const capPrinciple = (world, n) => principleFx(world, n, 'innovCap') * schoolsLevel(world, n);   // Schools institution level, 0-5 (core/progress/schools.js schoolsLevel)
 /** innovationCapOf(world, n) -> nation n's weekly cap: innovationCap(literacy) + capPrinciple. */
 export const innovationCapOf = (world, n) => innovationCap(litPctOf(world, n)) + capPrinciple(world, n);
 
@@ -116,7 +117,7 @@ export const innovationCapOf = (world, n) => innovationCap(litPctOf(world, n)) +
 export function spreadMult(world, n, litPct) {
   const press = 1 + (PRESS_SPREAD[world.politics?.law?.[n * NLG + LG.PRESS]] ?? 0);   // no politics (test worlds): x1
   const excess = Math.max(0, -(world.research?.src?.[n * NSRC + 4] ?? 0));
-  return press * (1 + principleFx(world, n, 'spread')) * (1 + SPREAD_EXCESS * excess / (SPREAD_V3_BASE + SPREAD_V3_LIT * litPct / 100));   // x Advanced research (V3 institution_modifier country_tech_spread_mult)
+  return press * (1 + principleFx(world, n, 'spread') * schoolsLevel(world, n)) * (1 + SPREAD_EXCESS * excess / (SPREAD_V3_BASE + SPREAD_V3_LIT * litPct / 100));   // x Advanced research (V3 institution_modifier country_tech_spread_mult: 1 + spread x Schools level)
 }
 
 /** R6: refresh research.lit from people.literacy (heads-weighted over professions) when world.pop exists. */
@@ -243,9 +244,7 @@ function updateExperience(world, tables) {
 
 // ---------------------------------------------------------------- costs (s.3)
 
-/** schoolsLevel(world, n) -> nation n's Schools institution size, 0-5 (core/progress/schools.js; V3 MAX_INSTITUTION_INVESTMENT = 5),
- *  which institution modifiers scale by; 0 without one. */
-export const schoolsLevel = (world, n) => world.schools?.size?.[n] ?? 0;
+// schoolsLevel (imported above): V3's institution level that institution modifiers scale by, 0 under No Schools else the size clamped 1..5.
 
 /** aheadOf(world, tables, n, t) -> V3's Ahead of Time Penalty on tech t for nation n (design/production-methods-tech.md):
  *  raw = 0.25 x Σ over the unknown techs of earlier V3 eras in its branch of (eras apart); pen = raw x (1 + mult), mult the

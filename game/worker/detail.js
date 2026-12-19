@@ -31,8 +31,8 @@ import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/st
 import { levelOf } from '../core/finance/firms.js';
 import { RETOOL_WEEKS, METHOD_LOCK_WEEKS } from '../core/commands/index.js';
 import { TARIFF_LEVELS, LEVEL_FRACTION } from '../core/trade/tariffs.js';
-import { FISCAL, TAX, N_TAX, LINE, N_LINE, LINE_IDS } from '../core/fiscal/consts.js';
-import { duesOf, eff as taxEff } from '../core/fiscal/taxes.js';
+import { FISCAL, LINE, N_LINE, LINE_IDS } from '../core/fiscal/consts.js';
+import { duesOf } from '../core/fiscal/taxes.js';
 import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
 import { BOND } from '../core/finance/bonds.js';
 import { reliefBase, reliefCovered } from '../core/fiscal/budget.js';
@@ -55,6 +55,7 @@ import { blocsView } from './blocview.js';
 import { claimPower, gdpGoldAll, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { schoolView } from '../core/progress/schools.js';
+import { bureauOf } from '../core/politics/bureaucracy.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 import { ordersRows } from './orders.js';
@@ -289,24 +290,23 @@ function lawPreviewMore(env, w, t, n, lg, now, step, mine, out) {
   const id = LG_IDS[lg], F = w.fiscal, N = w.nations;
   const wkOut = w.politics?.weekOutput?.[n] ?? (N.outputYear?.[n] ?? 0) / 52;
   if (id === 'land_reform') {
-    // dues and rent the Landowners draw, and the land tax on them (17 Dec 2026), at this week's plot product and prices
+    // dues and rent the Landowners draw, at this week's plot product and prices
     const ids = ['serfdom', 'tenant_farmers', 'commercialized_agriculture', 'homesteading'];
     const e = w.labour?.emancWeek?.[n] ?? -1, redeeming = (now === 0 && step > 0) || (e >= 0 && w.week - e < DEP.REDEEM_WEEKS);
     const d1 = Math.min(DUES_CAP, (DEP.DUES[ids[step]] ?? 0) + (redeeming ? DEP.REDEEM : 0));
-    const dues = duesOf(w), landOn = F?.on?.[n * N_TAX + TAX.LAND] === 1, rate = landOn ? F.rate[n * N_TAX + TAX.LAND] : 0;
-    let D0 = 0, D1 = 0, T0 = 0, T1 = 0, known = true;
+    const dues = duesOf(w);
+    let D0 = 0, D1 = 0, known = true;
     for (const s of mine) {
       const d0 = landReformOf(w, t, s).dues;
       if (!(dues[s] > 0)) continue;
       if (!(d0 > 0)) { known = false; continue; }
-      const x1 = dues[s] * d1 / d0, k = rate * taxEff(w, n, s, TAX.LAND);
-      D0 += dues[s]; D1 += x1; T0 += k * dues[s]; T1 += k * x1;
+      const x1 = dues[s] * d1 / d0;
+      D0 += dues[s]; D1 += x1;
     }
     if (D0 > 0 && known) {
       out.lines.push({ icon: 'coin', tone: D1 < D0 ? 'warn' : 'info', text: `Dues and rent to the Landowners: ${Math.round(d1 * 100)}% of the plot product${redeeming && d1 > 0 ? ' (with the 20-year redemption)' : ''}`, value: D1, was: D0, unit: 'money_week', note: 'at this week\u2019s plot product and grain price, before people react' });
-      if (landOn && rate > 0) out.lines.push({ icon: 'tax', tone: T1 >= T0 ? 'pos' : 'neg', text: 'Land tax on those dues', value: T1, was: T0, unit: 'money_week', note: `at your ${Math.round(rate * 100)}% land tax`, delta: T1 - T0 });
     } else if (d1 > 0 && !(D0 > 0)) {
-      out.lines.push({ icon: 'coin', tone: 'info', text: `Peasants would owe ${Math.round(d1 * 100)}% of the plot product to the Landowners; land tax falls on it`, unit: null });
+      out.lines.push({ icon: 'coin', tone: 'info', text: `Peasants would owe ${Math.round(d1 * 100)}% of the plot product to the Landowners`, unit: null });
     }
   } else if (id === 'press') {
     const up = LAW.PRESS_UPKEEP * wkOut, u0 = now <= 1 ? up : 0, u1 = step <= 1 ? up : 0;   // censors: Outlawed Dissent, Censorship
@@ -1114,6 +1114,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'debtsWith': return debtsWith(env, args ?? {});
     case 'levies': return levies(env);
     case 'schools': return plain(schoolView(env.sim.world, env.sim.tables, env.me));   // the Schools institution (core/progress/schools.js)
+    case 'bureaucracy': return plain(bureauOf(env.sim.world, env.sim.tables, env.me));   // Bureaucracy: produced, used, effects (core/politics/bureaucracy.js)
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)
     case 'buildPlan': return plain(buildPlan(env, id, args ?? {}));

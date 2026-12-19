@@ -23,6 +23,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate, payAcross, FX_FEE } from '../trade/tariffs.js';
 import { investHosts } from '../politics/rank.js';
 import { fx as principleFx, buildMult } from '../politics/principles.js';
+import { buildMultOf } from '../politics/bureaucracy.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
@@ -2124,7 +2125,7 @@ export function progress(ctx) {
     // own crews; points are national and fill the queue top down, so a site past the pool's reach waits). Short materials
     // slow the site through sitePace (the 50% rule) when it posts; they do not stop it.
     // state_turmoil: construction speed x 0.67 / 0.5 / 0.25 at turmoil 25 / 50 / 75 (the points are still paid for; politics.buildMult)
-    const bought = Math.min((site.cpWk ?? 0) * (world.politics?.buildMult?.[s] ?? 1) * (1 + (world.diplo?.blocs?.length ? principleFx(world, world.states.nation[s], 'buildSpeed') : 0)), remaining);   // x Construction (state_construction_mult)
+    const bought = Math.min((site.cpWk ?? 0) * (world.politics?.buildMult?.[s] ?? 1) * (1 + (world.diplo?.blocs?.length ? principleFx(world, world.states.nation[s], 'buildSpeed') : 0)) * buildMultOf(world, world.states.nation[s]), remaining);   // x Construction (state_construction_mult) x Bureaucracy surplus (efficient_bureaucracy)
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);

@@ -33,7 +33,7 @@ const protection = [['Plantations', 'Worker exploitation ends immediately'],
 const relief = k => [['Jobless relief', (k === 3 ? '50%' : '40%') + ' of local wages, paid by the treasury'],
   ['Job loss', pct(1 - FX.reliefJobless[k]) + ' fewer new radicals'], soon('Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level')];
 // Education System (V3 01_education_system.txt): the Schools institution also gives Academics +5 political strength a level.
-const schools = share => [['Schools institution', share + '% education access per level (1 to 5), limited by teachers hired'], ['Funding', 'The education budget pays the teachers'],
+const schools = share => [['Schools institution', share + '% education access per level (1 to 5)'], ['Funding', 'Each level costs Bureaucracy, not money'],
   ['Academics', '+5 political strength per level']];
 const publicSchools = [...schools(12.5), ['Literacy', 'Grows +0.12 percentage points a year at any level'],
   soon('Assimilation', '+12.5% per level'), soon('Education fervour', '+5 per level')];

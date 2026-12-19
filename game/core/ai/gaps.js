@@ -34,6 +34,8 @@ import * as levies from '../fiscal/levies.js';
 import { CONSTRUCTION, serviceOf } from '../finance/construction.js';
 import { LINE, N_LINE } from '../fiscal/consts.js';
 import { HOLDER } from '../money.js';
+import * as people from '../people.js';
+import { bureauOf } from '../politics/bureaucracy.js';
 import { buildWeight } from './personality.js';
 import { BAND } from './score.js';
 import { aiReason } from './reasons.js';
@@ -317,6 +319,36 @@ export function worksFreight(ctx, n) {
   }
   return false;
 }
+
+/**
+ * worksBureaucracy(ctx, n) -> true when a Government offices level was ordered because Bureaucracy is short (used above produced: tax and
+ * dividend waste, core/politics/bureaucracy.js). One level, in the state with the most people that has none queued or being built;
+ * the same rules as worksFreight (band, queue room, govRoom). Reason 'build' with the balance.
+ */
+export function worksBureaucracy(ctx, n) {
+  const { world, tables } = ctx, F = world.fiscal;
+  if (!F || world.week < 1 || !tables.buildings?.index?.has(GOV_TYPE)) return false;
+  if (world.ai.band[n] === BAND.SHORT || world.ai.band[n] === BAND.FREEZE) return false;
+  const bu = bureauOf(world, tables, n);
+  if (!(bu.balance < 0)) return false;
+  if ((F.queue ?? []).filter((q) => q.nation === n).length >= stateBuild.SB.AI_QUEUE / 2) return false;
+  if (!govRoom(ctx, n)) return false;
+  const busy = (s) => (F.queue ?? []).some((q) => q.nation === n && q.state === s && q.type === GOV_TYPE)
+    || (world.sites ?? []).some((x) => !x.done && !x.abandoned && x.state === s && x.type === GOV_TYPE);
+  const heads = people.stateSums(world).heads;
+  const order = [];
+  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n && !busy(s)) order.push(s);
+  order.sort((a, b) => heads[b] - heads[a] || a - b);
+  for (const s of order) {
+    const args = { state: tables.states.rows[s].id, type: GOV_TYPE, size: 1 };
+    if (stateBuild.check(ctx, n, args) || !issue(ctx, n, 'state_build', args)) continue;
+    aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: GOV_TYPE, state: args.state }, amount: 1,
+      because: [{ factor: 'bureaucracy_produced', value: bu.produced }, { factor: 'bureaucracy_used', value: bu.used }, { factor: 'bureaucracy_short', value: -bu.balance }] });
+    return true;
+  }
+  return false;
+}
+const GOV_TYPE = 'government_offices';
 
 /** weeklyRevenue(world, n, type) -> Σ last week's revenue of n's private buildings of the type. */
 function weeklyRevenue(world, n, type) {

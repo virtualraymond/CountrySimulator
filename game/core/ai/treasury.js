@@ -21,6 +21,7 @@ import { ensureLevies } from '../fiscal/levies.js';
 import { retryWeek, lawOpen } from '../politics/laws.js';
 import * as people from '../people.js';
 import { schoolState, levelRange, costPerLevel } from '../progress/schools.js';
+import { bureauOf } from '../politics/bureaucracy.js';
 import { eduStep } from '../progress/public.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
@@ -512,16 +513,21 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
 
 /**
  * schoolsStep(ctx, n, dir, gap) -> true when set_schools moved the Schools institution one level (dir +1: surplus order, up to
- * 5; dir -1: deficit order when no tax can be raised, not below 1). Reason 'schools' / 'schools_cut'.
+ * 5, only with Bureaucracy room; dir -1: when Bureaucracy is in deficit and the deficit order can raise no tax, not below 1). Reason 'schools' / 'schools_cut'.
  */
 function schoolsStep(ctx, n, dir, gap = 0) {
   const { world, tables } = ctx, step = eduStep(world, n), [lo, hi] = levelRange(step);
   if (hi === 0) return false;
   const lv = schoolState(world, tables).level[n], to = lv + dir;
   if (to < lo || to > hi) return false;
+  // Bureaucracy room, not money (V3 defines/00_ai.txt 701-706 set institution spending in BUR scaled by GDP: not ported, a simple room rule):
+  // raise only when produced covers used plus one more level; lower when used is above produced.
+  const bu = bureauOf(world, tables, n);
+  if (dir > 0 && bu.produced < bu.used + costPerLevel(world, tables, n)) return false;
+  if (dir < 0 && !(bu.used > bu.produced)) return false;
   if (!issue(ctx, n, 'set_schools', { level: to })) return false;
   aiReason(ctx, n, 'treasury', dir > 0 ? 'schools' : 'schools_cut', { target: { type: 'institution', id: 'schools' }, amount: to,
-    because: [{ factor: 'cost_level', value: costPerLevel(world, tables, n) }, ...(gap > 0 ? [{ factor: 'gap_year', value: gap }] : [])] });
+    because: [{ factor: 'cost_level', value: costPerLevel(world, tables, n) }, { factor: 'bureaucracy_produced', value: bu.produced }, { factor: 'bureaucracy_used', value: bu.used }, ...(gap > 0 ? [{ factor: 'gap_year', value: gap }] : [])] });
   return true;
 }
 

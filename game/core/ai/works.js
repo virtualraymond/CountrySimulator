@@ -22,7 +22,7 @@ import { buildWeight, dialsOf } from './personality.js';
 import { benefitRatio, noiseDraw, BAND } from './score.js';
 import { addIntent, aiReason } from './reasons.js';
 import { joblessOf, nid } from './util.js';
-import { worksStateBuild, worksNudge, worksConstruction, worksFreight } from './gaps.js';
+import { worksStateBuild, worksNudge, worksConstruction, worksFreight, worksBureaucracy } from './gaps.js';
 import { spendS, bandNow } from './treasury.js';
 import * as stateBuild from '../fiscal/statebuild.js';
 
@@ -151,6 +151,7 @@ export function run(ctx, n, d, { nudge = true } = {}) {
   }
   worksConstruction(ctx, n);   // V3: a construction sector under its wanted output is queued first
   worksStateBuild(ctx, n, best, bar);
+  worksBureaucracy(ctx, n);   // Government offices when Bureaucracy is short (V3: used above produced wastes taxes)
   worksFreight(ctx, n);   // ports, wagon yards and railways where freight turns goods away (17 Dec 2026)
   if (nudge) worksNudge(ctx, n, d, all, spendS(world, n));
   return keepS.size + top.length;

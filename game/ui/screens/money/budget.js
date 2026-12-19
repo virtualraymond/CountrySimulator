@@ -114,7 +114,7 @@ export function wants(m) {
   return [{ key: 'stateWorks', what: 'buildPlan', every: 1 }, { key: `series:treasury:${m.me}`, what: 'series', args: { field: 'treasury', axis: 'N', index: m.me, weeks: 52 }, every: 1 },   // night 3: 52 for the cash chart
     { key: `series:taxWeek:${m.me}`, what: 'series', args: { field: 'taxWeek', indices: TAX_SLOTS.map((_, k) => m.me * nT + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
     { key: `series:spendWeek:${m.me}`, what: 'series', args: { field: 'spendWeek', indices: LINES.map((_, k) => m.me * nL + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
-    { key: 'levies', what: 'levies', every: 1 }, { key: 'schools', what: 'schools', every: 1 }];
+    { key: 'levies', what: 'levies', every: 1 }, { key: 'schools', what: 'schools', every: 1 }, { key: 'bureaucracy', what: 'bureaucracy', every: 1 }];
 }
 
 /**
@@ -129,11 +129,36 @@ export function schoolsRowHtml(m) {
   const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
     title: off ? 'The No Schools law has no institution: pass a schools law to invest in it' : `Investment level ${S.min} to ${S.max}; the institution's size moves about one level a year toward it` });
   const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${fmtPct(S.rate, 1)} of children schooled per level, ${fmtPct(S.access, 1)} reached`;
-  const detail = off ? '' : `<div class="dl"><span class="k">Cost of one level</span>${v3Money(S.costLevel, -1)} a week</div>`
-    + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${v3Money(S.costNext, -1)} a week at full size</div>` : '')
-    + `<div class="dl">Access is the law's ${fmtPct(S.rate, 1)} per level times the institution's size, and only as far as its teachers are hired and paid from the Education line.</div>`;
-  return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: esc(sub), mid: ctl, val: v3Money(S.costNow, -1),
-    title: 'Victoria 3 Schools institution: its teachers are paid from the Education line', pv: pvSlot('schools'), detail });
+  const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
+  const speed = S.speedBoost ? `Size grows ${fmtPct(S.speed * 52, 0)} of a level a year: ${fmtPct(S.speedBase * 52, 0)} base plus ${fmtPct(S.speedBoost, 0)} from the Advanced research principle (${fmtPct(S.speedBase * 52 * S.speedBoost, 0)})`
+    : `Size grows ${fmtPct(S.speedBase * 52, 0)} of a level a year (the Advanced research principle would add 25% to 50%)`;
+  const mults = (S.costLines ?? []).map((l) => `${l.factor === 'religious_schools' ? 'Religious Schools law' : 'Advanced research principle'} ${fmtPct(l.value, 0)}`).join(', ');
+  const detail = off ? '' : `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}${mults ? ` <small class="lw-dim">(${esc(mults)})</small>` : ''}</div>`
+    + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : '')
+    + `<div class="dl">${esc(speed)}.</div>`
+    + `<div class="dl">Access is the law's ${fmtPct(S.rate, 1)} per level times the institution's size. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
+  return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+    title: `Victoria 3 Schools institution: each level costs ${off ? 'Bureaucracy' : bur(S.costLevel)}; ${speed}`, pv: pvSlot('schools'), detail });
+}
+
+/**
+ * bureaucracyRowHtml(m) -> the Bureaucracy panel (core/politics/bureaucracy.js, Victoria 3 country_bureaucracy): produced, used, balance, what the
+ * balance does now, a hover whose lines add up, and a button to build Government offices in the capital (state_build, as the construction screen).
+ */
+export function bureaucracyRowHtml(m) {
+  const B = m.get('bureaucracy');
+  if (!B) return '';
+  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', treasury_buildings: 'Treasury-owned building levels' };
+  const lines = (arr, sign) => arr.map((l) => `${label[l.factor] ?? l.factor}: ${sign}${f(l.value)}`);
+  const hover = ['Produced', ...lines(B.producedLines, '+'), `= ${f(B.produced)}`, 'Used', ...lines(B.usedLines, ''), `= ${f(B.used)}`, `Balance ${f(B.balance)}`].join('\n');
+  const eff = B.d > 0 ? `Short: ${fmtPct(B.d, 0)} extra waste on taxes and government dividends` : B.s > 0 ? `Surplus: state construction +${fmtPct(B.effects.constructionMult, 1)}` : 'Balanced: no waste, no construction bonus';
+  const cap = m.tables?.nations?.rows?.[m.me]?.capital;
+  const build = cap ? v3Btn({ cmd: 'state_build', args: { state: cap, type: 'government_offices', size: 1 }, label: 'Build Government offices', slot: 'bur-build', title: 'One more level in the capital: +10 Bureaucracy once it is staffed (an Examined civil service makes it +14)' }) : '';
+  const detail = `<div class="dl"><b>Produced</b></div>${lines(B.producedLines, '+').map((x) => `<div class="dl">${esc(x)}</div>`).join('')}`
+    + `<div class="dl"><b>Used</b></div>${lines(B.usedLines, '').map((x) => `<div class="dl">${esc(x)}</div>`).join('')}`
+    + `<div class="dl">${esc(eff)}</div>`;
+  return v3Row({ key: 'sp:bureaucracy', name: `${icon('book', { size: 14 })} Bureaucracy`, sub: esc(eff), mid: build,
+    val: `<span title="${esc(hover)}">${esc(f(B.produced))} produced, ${esc(f(B.used))} used (${B.balance >= 0 ? '+' : ''}${esc(f(B.balance))})</span>`, title: hover, pv: pvSlot('bur-build'), detail });
 }
 
 /** changes(series, list) -> [{ k, label, ic, then, now, d }] this week against the oldest week held, largest move first. */
@@ -400,7 +425,7 @@ export function spendControlsHtml(m, spend, funding = null) {
 }
 
 export function expensesSection(m, spend, tSpend, funding) {
-  return cardHtml('National Expenses', 'coin', spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `outgo:${m.meId}` }) });
+  return cardHtml('National Expenses', 'coin', bureaucracyRowHtml(m) + spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `outgo:${m.meId}` }) });
 }
 
 /**
