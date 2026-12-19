@@ -336,7 +336,7 @@ table.kt .empty-row { color: var(--dim); }
 .dialw-t { display: inline-flex; gap: 3px; align-items: center; }
 
 /* tooltip */
-.tipbox { position: fixed; z-index: 50; width: max-content; max-width: 340px; pointer-events: none; }
+.tipbox { position: fixed; z-index: 70; width: max-content; max-width: 340px; pointer-events: none; }
 .tipbox.locked { pointer-events: auto; }
 .tipbox.locked .tip { border-color: var(--gold-hi); }
 .tipbox .tip { position: relative; }

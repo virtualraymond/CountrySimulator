@@ -16,13 +16,13 @@
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
 import { lockChip } from '../kit/chips.js';
-import { entryLines } from '../kit/tooltip.js';
+import { entryLines, registerTip } from '../kit/tooltip.js';
 import { tone } from '../kit/tone.js';
 import { money } from '../kit/fmt.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { names } from './alerts.js';
 import { openDialog } from '../kit/dialog.js';
-import { techUnlocksHtml, TECH_UNLOCKS_CSS } from '../kit/techunlocks.js';
+import { techUnlocksHtml, unlockTipHtml, TECH_UNLOCKS_CSS } from '../kit/techunlocks.js';
 
 /** The reasons namer pauseReason takes: (type, id) -> display name, from the alerts namer. */
 const nameFn = (tables) => { const N = names(tables); return (t, x) => (t === 'tech' ? N.tech(x) : t === 'event' ? N.event(x) : ''); };
@@ -63,6 +63,7 @@ function pauseWith(a) {
 /** The tech-learned pop-up: everything the tech unlocked, explained (ui/kit/techunlocks.js). */
 function techPopup(techId) {
   const ctx = C;
+  registerTip('unlock', (rest) => unlockTipHtml(ctx.tables, rest));   // each line's hover: what it brings, where to act
   const close = openDialog({ title: `${nameFn(ctx.tables)('tech', techId) || techId} Unlocked`, icon: null, cls: 'tu-dlg', body: techUnlocksHtml(ctx.tables, techId),
     actions: [{ label: 'OK' }] });
   // a linked line (a later tech, the laws) opens its screen through app.js's [data-open] handler; the pop-up gets out of the way

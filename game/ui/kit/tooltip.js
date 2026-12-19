@@ -4,6 +4,8 @@
 //   tipHtml(entry) -> HTML string (pure; Node-testable)
 //   entryLines(entry) -> { rows: [{ icon, label, text, sign }], total }  (exact-sum display, shared with the drawer)
 //   attachTips(root, ctx)  browser only: hover / focus on [data-explain] shows the tip; click pins (drawer)
+//   registerTip(prefix, fn)  a screen's own tips: data-explain="<prefix>:<rest>" shows fn(rest) -> tip HTML, built in the UI
+//     (no worker entry, nothing to pin: a click goes on to the element's own action)
 
 import { esc } from './html.js';
 import { icon } from './icons.js';
@@ -13,6 +15,10 @@ import { uiScale } from './scale.js';
 import { spark } from './spark.js';
 
 export const MAX_TIP_LINES = 12;
+
+const LOCAL = new Map();
+export const registerTip = (prefix, fn) => { LOCAL.set(prefix, fn); };
+const localOf = (id) => { const i = String(id ?? '').indexOf(':'); const fn = i > 0 ? LOCAL.get(id.slice(0, i)) : null; return fn ? () => fn(id.slice(i + 1)) : null; };
 export const MAX_LEDGER_LINES = 8;
 
 /** entryLines(entry) -> rows for display; ledger entries (sum: true) get the exact-sum treatment. */
@@ -93,11 +99,13 @@ export function attachTips(root, ctx) {
     closeFrom(depth);
     const my = ++seq;
     const t = { box: mkBox(), el, id, locked: false, timer: null };
-    t.box.style.zIndex = String(50 + depth);
+    t.box.style.zIndex = String(70 + depth);   // above dialogs (60): a dialog's lines carry tips too
     t.box.hidden = true;
     stack[depth] = t;
     let html;
-    try {
+    const loc = localOf(id);
+    if (loc) html = loc() ?? '';
+    else try {
       const entry = await ctx.detail('explain', id);
       const ser = entry?.spark ? await ctx.detail('series', null, { field: entry.spark.field, axis: entry.spark.axis, index: entry.spark.index, weeks: 52 }).catch(() => null) : null;
       html = tipHtml(entry, ser);
@@ -152,7 +160,7 @@ export function attachTips(root, ctx) {
     const inTip = levelOf(el) >= 0;
     if (!inTip && !root.contains(el)) return;
     if (touch && !stack.some((t) => t.el === el)) { show(el, inTip ? levelOf(el) + 1 : 0); return; }   // touch: tap shows, second tap pins (R6)
-    hideAll(); ctx.pin(el.dataset.explain);
+    hideAll(); if (!localOf(el.dataset.explain)) ctx.pin(el.dataset.explain);
   };
   const ts = () => { touch = true; };
   const key = (e) => { if (e.key === 'Escape' && stack.length) hideAll(); };
@@ -162,6 +170,7 @@ export function attachTips(root, ctx) {
     if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey) return;
     const el = document.activeElement?.closest?.('[data-explain]');
     if (!el || el !== document.activeElement || !(root.contains(el) || levelOf(el) >= 0)) return;
+    if (localOf(el.dataset.explain)) return;
     e.preventDefault(); e.stopPropagation(); hideAll(); ctx.pin(el.dataset.explain);
   };
   root.addEventListener('pointerover', over); root.addEventListener('pointerout', out);

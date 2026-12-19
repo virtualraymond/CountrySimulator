@@ -33,3 +33,22 @@ test('V3 layout: era numeral, "Unlocks <method> for <building> (Production Metho
   assert.equal((html.match(/class="tu-lead"/g) ?? []).length, next.length);
   assert.ok(html.includes(`data-open="techtree" data-args="${JSON.stringify({ tech: next[0].id }).replace(/"/g, '&quot;')}"`));
 });
+
+test('every popup line hovers into the game tooltip: unlocks with their detail, later techs with what they bring', async () => {
+  const { unlockTipHtml } = await import('../ui/kit/techunlocks.js');
+  const r = tables.techs.rows.find((t) => (t.grants ?? []).some((g) => g.kind === 'method') && techLeadsTo(tables, t.id).length);
+  const html = techUnlocksHtml(tables, r.id);
+  const ids = [...html.matchAll(/data-explain="unlock:([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, r.grants.length + techLeadsTo(tables, r.id).length);   // one per line
+  for (const id of ids) assert.match(unlockTipHtml(tables, id) ?? '', /class="tip"/, id);
+  const m = techUnlocks(tables, r.id).items.findIndex((i) => i.kind === 'method');   // lines run in display order
+  assert.match(unlockTipHtml(tables, `${r.id}:${m}`), /Makes:/);
+  assert.ok(!/ title="/.test(html));   // no browser title tooltips left
+});
+
+test('every method unlock explains itself, the labour, power and secondary steps (methodsteps) included', () => {
+  for (const r of tables.techs.rows) for (const it of techUnlocks(tables, r.id).items.filter((i) => i.kind === 'method'))
+    assert.ok(it.lines.length >= 2, `${r.id}: ${it.title}`);   // more than the "switch to it" hint
+  const horse = techUnlocks(tables, 'P-37').items[0];
+  assert.match(horse.lines.join(' '), /Uses: \+2 Tools.*Hires: −1\.2 Farm Laborers, \+0\.1 Engineers.*Equipment: 66 Tools/);
+});
