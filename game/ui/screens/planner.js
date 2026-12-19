@@ -10,7 +10,7 @@ import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { money, num, pct, kHeads } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
-import { goodName, stateName } from '../kit/pricetip.js';
+import { goodName, stateName, nationName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { knownFn } from './building.js';
@@ -18,6 +18,7 @@ import { siteModel } from './bmodel.js';
 import { morph } from './morph.js';
 import { gdpYear, popOf } from './smodel.js';
 import { isInfra } from '../../core/fiscal/statebuild.js';
+import { LIMIT } from '../../core/map/land.js';
 
 export const id = 'planner';
 const reasons = {
@@ -262,7 +263,7 @@ export function costHtml(ctx, q, b, per, weeks) {
 }
 
 /** heroHtml(ctx, q, view) -> Victoria 3's head: "Select in which State to build X", cost per level, the Levels buttons, the Build All bar. */
-function heroHtml(ctx, q, view) {
+function heroHtml(ctx, q, view, none = false) {
   const { args, tables } = ctx, type = args.type, b = tables.buildings?.rows?.find(r => r.id === type);
   const good = args.good && goodName(tables, args.good);
   const f =typeFigures(ctx, q), n = view.max ? null : view.size;
@@ -273,7 +274,38 @@ function heroHtml(ctx, q, view) {
   const all = `<button type="button" class="pn-all" data-build-all title="Queue government construction in every state that has room, up to the queue limit">(Build All) Queue ${allWhat} in every state with room</button>`;
   return `<header class="pn-top"><div class="pn-ask">Select in which <b>State</b> to build <span class="pn-what">${esc(typeName(ctx, type))}</span></div>${cost}`
     + (good ? `<div class="pn-dim">${args.role === 'input' ? 'Uses' : 'Makes'} ${esc(good)} · <button type="button" class="lnk" data-return-good>Back to ${esc(good)}</button></div>` : '') + `</header>`
-    + presets + all;
+    + (none ? '' : presets + all);
+}
+
+/** needOf(tables, type) -> what the building needs from the land, from core/map/land.js LIMIT: { what, good, has(row) } where
+ *  has tells whether a states row holds it at all; null for a building with no land limit. Geography, as in Victoria 3
+ *  (state_regions capped_resources: a mine only where the state lists the deposit). */
+export function needOf(tables, type) {
+  const l = LIMIT[type];
+  if (!l) return null;
+  if (l[0] === 'dep') return { what: `a ${goodName(tables, l[1])} deposit`, good: l[1], has: (row) => (row?.deposits ?? []).some((d) => d.good === l[1] && (d.known ?? 0) > 0) };
+  const [, key, crop] = l, land = { arable: 'arable land', forest: 'forest', fish: 'fishing waters' }[key] ?? key;
+  const what = crop ? (crop === 'pasture' ? 'pasture' : `land and climate for ${crop}`) : land;
+  return { what, good: mainGood(tables, type), has: (row) => (row?.slots?.[key] ?? 0) > 0 && (!crop || (row?.crops ?? []).includes(crop)) };
+}
+
+/** missingHtml(ctx, q, rows) -> when none of the player's states can ever hold this building (no deposit, land or climate, not
+ *  just full): says so, lists the states that have it with their owners, and offers importing the good. '' otherwise. */
+export function missingHtml(ctx, q, rows = stateRows(ctx, q)) {
+  const { tables } = ctx, type = ctx.args.type, need = needOf(tables, type);
+  if (!need || !rows.length || !rows.every((r) => r.cap === 0)) return '';
+  const sn = ctx.store?.static?.stateNation ?? [], nids = ctx.store?.static?.ids?.nations ?? [], names = ctx.store?.static?.nationNames ?? [];
+  const where = (tables.states?.rows ?? []).map((row, s) => ({ row, s })).filter(({ row }) => need.has(row));
+  const list = where.slice(0, 12).map(({ row, s }) => {
+    const n = sn[s], owner = n == null ? '' : n === ctx.me ? 'yours' : nids[n] != null ? nationName(tables, nids[n]) : (names[n] ?? '');
+    return `<li>${link(stateName(tables, row.id ?? s), 'state', { state: row.id ?? s })}${owner ? ` <span class="pn-dim">${esc(owner)}</span>` : ''}</li>`;
+  }).join('');
+  const more = where.length > 12 ? `<li class="pn-dim">+${where.length - 12} more</li>` : '';
+  const acts = [need.good ? link(`Import ${goodName(tables, need.good)}`, 'trade', { tab: 'routes', good: need.good }) : '',
+    link('Show resources on the map', 'map', { overlay: 'resources' })].filter(Boolean).join(' ');
+  return `<section class="pn-none" role="status"><h3>${icon('barred-gate', { size: 16 })}None of your states has ${esc(need.what)}</h3>`
+    + `<p>A ${esc(typeName(ctx, type))} can only be built where there is ${esc(need.what)}. ${where.length ? `${num(where.length)} state${where.length === 1 ? ' has' : 's have'} it:` : 'No state in the world has it.'}</p>`
+    + (where.length ? `<ul class="pn-where">${list}${more}</ul>` : '') + `<div class="pn-line">${acts}</div></section>`;
 }
 
 /** notesHtml(ctx, q, view) -> under the table: the investors' verdict, the subsidy, better methods to come. */
@@ -366,6 +398,7 @@ function balanceCell(r) {
  *  counts levels under construction; only whole free levels can be built. The tooltip splits what uses the room. */
 function roomCell(r) {
   if (r.cap == null) return `<span class="pn-room" title="${num(r.built, 0)} built; no level limit"><b>${num(r.built, 0)}</b></span>`;
+  if (r.cap === 0 && r.built === 0) return `<span class="pn-room pn-dim" title="This state has none of the land or deposit this building needs">none</span>`;
   const cap = Math.floor(r.cap + 1e-9), left = Math.max(0, Math.min(cap, r.room ?? 0)), used = cap - left;
   const what = { land: 'land', deposit: 'deposit', harbour: 'harbour' }[r.limitKind] ?? null;
   const other = Math.max(0, Math.round(used - r.built));
@@ -509,9 +542,10 @@ export function plannerHtml(ctx, q, view) {
   const status = order && (order.kind === 'note' ? 'Nothing queued' : result ? (result.accepted ?
     (order.kind === 'state_build' ? 'Added to the construction queue' : order.stop ? 'Subsidy stopped' : 'Subsidy started') + ' · Week ' + result.week
     : 'Refused: ' + reason(result.reason)) : order.kind === 'state_build' ? 'Ordered: joins the construction queue when the week runs' : 'Order sent: it takes effect when the next week runs');
+  const none = missingHtml(ctx, q);
   const receipt = !order ? '' : `<article class="pn-receipt${result && !result.accepted ? ' bad' : ''}" role="status">${icon(result?.accepted ? 'check' : result ? 'warning' : 'timer', { size: 15 })}<strong>${esc(status)}</strong>
     <span class="pn-dim">${esc(order.label)}</span><button type="button" class="pn-x" data-plan-action="reset" title="Hide" aria-label="Hide">${icon('cross', { size: 12 })}</button></article>`;
-  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${heroHtml(ctx, q, view)}${statesHtml(ctx, q, view)}${notesHtml(ctx, q, view)}${queueLine(q)}${receipt}</div></section></div>`;
+  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${none ? heroHtml(ctx, q, view, true) + none : heroHtml(ctx, q, view) + statesHtml(ctx, q, view) + notesHtml(ctx, q, view)}${queueLine(q)}${receipt}</div></section></div>`;
 }
 
 // ---- styles, injected once (the market screen's way)
@@ -569,6 +603,9 @@ const CSS = `
 .pn-receipt.bad { background: #3a2a28; border-color: var(--neg) } .pn-receipt strong { font-weight: 600 }
 .pn button.pn-x { margin-left: auto; min-height: 0; width: 22px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center }
 /* under the table: investors, subsidy, queue line */
+.pn-none { display: grid; gap: 8px; padding: 10px 12px; background: #00000026; border: 1px solid var(--line); border-radius: 4px }
+.pn-none h3 { margin: 0; display: flex; gap: 6px; align-items: center }
+.pn-where { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px }
 .pn-notes { display: grid; gap: 6px; padding: 6px 8px; background: #00000026; border: 1px solid var(--line); border-radius: 4px }
 .pn-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap }
 .pn-pos { color: var(--pos); background: var(--pos-bg) } .pn-neg { color: var(--neg); background: var(--neg-bg) } .pn-warn.pn-chip, .pn-chip.pn-warn { color: var(--warn); background: var(--warn-bg) }

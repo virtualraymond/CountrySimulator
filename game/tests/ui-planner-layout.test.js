@@ -134,3 +134,24 @@ test('queue: middle item moves both ways; buttons wait while an order is sent', 
   assert.equal((busy.match(/disabled/g) ?? []).length, 9);
   assert.match(busy, /Queue order sent/);
 });
+
+test('no own state has the deposit: the screen says so, names where it is and offers imports instead of 0/0 rows', () => {
+  const T = { ...tables, goods: { rows: [{ id: 'sulphur', name: 'Sulphur' }] },
+    states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar', deposits: [{ good: 'sulphur', known: 1000 }] }, { id: 'd', name: 'Dune' }] },
+    buildings: { rows: [...tables.buildings.rows, { id: 'sulfurpit', name: 'Sulphur pit', group: 'Land: mines', unlockTechs: [], build: { cost: 620, months: 14, materials: [] } }] } };
+  const S = { ...store, static: { ...store.static, stateNation: [0, 0, 1, 0], nationNames: ['Us', 'Them'] } };
+  const c = { tables: T, store: S, me: 0, args: { type: 'sulfurpit' } };
+  const own = ['a', 'b', 'd'];
+  const qq = { ...q, type: 'sulfurpit', states: own.map((s) => st(s)), investors: { ...q.investors, type: 'sulfurpit', states: own.map((s) => iv(s, { cap: 0, room: 0, hold: 'limit' })) } };
+  const html = plannerHtml(c, qq, view);
+  assert.match(html, /None of your states has a Sulphur deposit/);
+  assert.match(html, /Cedar/); assert.match(html, /Them/);
+  assert.match(html, /Import Sulphur/);
+  assert.doesNotMatch(html, /Build All/);
+  assert.doesNotMatch(html, /0\/0/);
+  // one own state with the deposit: the normal table, and states without it read "none", not 0/0
+  const mixed = { ...qq, investors: { ...qq.investors, states: [iv('a', { cap: 1000, room: 1000 }), iv('b', { cap: 0, room: 0, hold: 'limit' }), iv('d', { cap: 0, room: 0, hold: 'limit' })] } };
+  const h2 = plannerHtml(c, mixed, view);
+  assert.doesNotMatch(h2, /None of your states/);
+  assert.match(h2, />none</);
+});
