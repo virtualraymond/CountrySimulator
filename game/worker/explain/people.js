@@ -67,7 +67,7 @@ function wageP10(w, t, LP, s, p, id) {
   const pf = plotFloor(w, t, s);
   const extra = [info('employed', 'Employed in private buildings (thousands of workers)', 'worker', den, { unit: 'qty' }),
     info('plot', 'Subsistence farming yields a worker (the outside option)', 'plot', L.plotWage?.[s] ?? pf, { unit: 'money' }),
-    info('relief', 'Floor: welfare per worker', 'life-ring', HOOKS.reliefPerWorker(w, s, p), { unit: 'money' }),
+    info('relief', 'Welfare tops income up to (not a wage floor)', 'life-ring', HOOKS.reliefPerWorker(w, s, p), { unit: 'money' }),
     info('law_floor', 'Floor: minimum wage or union rate (laws)', 'scales', HOOKS.lawWageFloor(w, s, p), { unit: 'money' })];
   return { id, title: `Going wage: ${pname(t, p)} in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length,
@@ -95,7 +95,7 @@ function wage(env, args, id) {
     info('share_target', 'Share the month-end drift steers to (laws)', 'scales', shareTarget(w, n), { unit: 'pct' }),
     info('sticky', `Sticky floor: ${Math.round(STICKY * 100)}% of the month-start wage`, 'lock', STICKY * L.wageMonth[g], { unit: 'money' }),
     info('plot_floor', 'Floor: what a Peasant plot yields', 'grain', pf, { unit: 'money' }),
-    info('relief', 'Floor: welfare per worker', 'life-ring', HOOKS.reliefPerWorker(w, s, p), { unit: 'money' }),
+    info('relief', 'Welfare tops income up to (not a wage floor)', 'life-ring', HOOKS.reliefPerWorker(w, s, p), { unit: 'money' }),
     info('law_floor', 'Floor: minimum wage or union rate (laws)', 'scales', p === LP.sv ? 0 : HOOKS.lawWageFloor(w, s, p), { unit: 'money' }),
   ];
   return { id, title: `Going wage: ${pname(t, p)} in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: true,

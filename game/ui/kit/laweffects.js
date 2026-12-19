@@ -31,7 +31,7 @@ const protection = [['Plantations', 'Worker exploitation ends immediately'],
   soon('Workplace Safety institution', 'Working conditions −20% per level')];
 // Welfare (V3 02_welfare.txt): the three upper steps bring the Social Security institution (+2% food security a level).
 const relief = k => [['Social Security institution', 'Invest 1 to 5 levels (Democracy, Egalitarianism, Social insurance and Feminism raise the cap); each level costs Bureaucracy'],
-  ['Jobless relief', (k === 3 ? '30%' : '20%') + ' of local wages per Social Security level, paid by the treasury'],
+  ['Welfare payments', 'Tops every wage earner and jobless worker up to ' + (k === 3 ? '30%' : '20%') + ' of local wages per Social Security level, paid by the treasury'],
   ['Job loss', 'Fewer new radicals: half the relief share'], soon('Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level')];
 // Education System (V3 01_education_system.txt): the Schools institution also gives Academics +5 political strength a level.
 const schools = share => [['Schools institution', share + '% education access per level (1 to 5)'], ['Funding', 'Each level costs Bureaucracy, not money'],
@@ -98,7 +98,7 @@ const rows = {
   'combination.unions_banned': [['Strikes', 'Become riots, adding 10 turmoil in the state'], ['Breaking a strike', '−1 Trade Union approval']],
   'combination.unions_tolerated': [['Strike settlement', 'Raise wages 10% or wait 4–12 weeks'], ['Breaking a strike', '−3 Trade Union approval for 2 years and +15 turmoil']],
   'combination.unions_recognised': [['Wage protection', 'Machinist and Engineer wages cannot fall where they make up at least 15% of workers'], ['Turmoil', '−30%'], ['Strike chance', '−50%'], ['Strike settlement', '+5% wages through bargaining']],
-  'poor_relief.none': [['Jobless relief', 'No state payments'], ['Job loss', 'Full rate of new radicals']],
+  'poor_relief.none': [['Welfare payments', 'No state payments'], ['Job loss', 'Full rate of new radicals']],
   'poor_relief.parish_relief': [...relief(1), soon('Political strength from welfare', '−15% per Social Security level')],
   'poor_relief.wage_subsidies': [...relief(2), ['Wage floor', 'Basic basket +10% per Social Security level, more with Workers’ Protections']],
   'poor_relief.old_age_pension': [...relief(3), ['Wage floor', 'Basic basket +15% per Social Security level, more with Workers’ Protections'],

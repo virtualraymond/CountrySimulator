@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { SOCSEC, capLines, levelRange, ssState, stepSize, ssLevel, reliefK, reliefLines, reliefJobless, reliefRate, ssView, setSocialSecurity, wageTargetOf } from '../core/fiscal/socialSecurity.js';
-import { reliefPerWorker } from '../core/fiscal/budget.js';
+import { reliefPerWorker, reliefByProf, reliefNeed, payRelief } from '../core/fiscal/budget.js';
+import { Wf } from '../core/fiscal/taxes.js';
+import { floorOf, linesOf } from '../core/labour/market.js';
+import { labourParams } from '../core/labour/params.js';
+import { joblessGroup } from '../core/people.js';
+import { LINE, N_LINE } from '../core/fiscal/consts.js';
 import { HOOKS } from '../core/hooks.js';
 import { bureauOf, levelCost } from '../core/politics/bureaucracy.js';
 
@@ -70,6 +75,38 @@ test('relief = (0.2 + 0.1 under Old Age Pension) x level, its lines add up; wage
   const p = w.labour.wp.findIndex((x) => x);
   w.fiscal.wf[s] = 10;
   near(reliefPerWorker(w, s, p), 9); near(HOOKS.reliefPerWorker(w, s, p), 9);
+});
+
+test('welfare payments as Victoria 3: every covered worker, employed or jobless, topped up to the share of the wage; no wage floor', () => {
+  const sim = fresh(), { world: w } = sim, n = welfareNation(w), LP = labourParams(tables), nP = LP.nP;
+  w.nations.poorRelief[n] = 1; w.socsec.size[n] = 5; w.socsec.level[n] = 5;   // Poor Laws at level 5: share 1.0, no wage target
+  const bd = w.buildings.find((b) => w.states.nation[b.state] === n && !b.plot && b.capacity > 0 && b.emp && linesOf(tables, LP, b).some((x, l) => b.emp[l] > 0 && w.labour.wp[x.p]));
+  assert.ok(bd, 'a staffed building with wage workers');
+  const s = bd.state, k = reliefK(w, n), Tw = k * Wf(w, tables, s), lines = linesOf(tables, LP, bd);
+  near(k, 1);
+  const r0 = reliefByProf(w, tables, k, 1, s);
+  for (let p = 0; p < nP; p++) if (!w.labour.wp[p]) assert.equal(r0[s * nP + p], 0);   // uncovered professions draw nothing
+  const ob = lines.map((x) => x), wage0 = bd.wage;
+  bd.wage = 0;                                                                    // this building pays nothing: welfare pays its workers all of the share
+  const r1 = reliefByProf(w, tables, k, 1, s);
+  let want = 0;
+  for (let l = 0; l < ob.length; l++) if (bd.emp[l] > 0 && w.labour.wp[ob[l].p]) want += bd.emp[l] * Math.min(Tw, wage0 * ob[l].lad);   // before it topped up Tw - min(Tw, wage), now all of Tw
+  near(r1.reduce((a, x) => a + x, 0) - r0.reduce((a, x) => a + x, 0), want, 1e-9);
+  bd.wage = wage0;
+  let jl = 0;
+  for (let p = 0; p < nP; p++) if (w.labour.wp[p]) jl += joblessGroup(w, s, p);
+  assert.ok(reliefNeed(w, tables, s) >= Tw * jl - 1e-9, 'the jobless draw the full share');
+  // no wage floor: the building floor is the same with no welfare and with welfare at the full wage
+  const f1 = floorOf(w, LP, bd, lines);
+  w.nations.poorRelief[n] = 0;
+  near(floorOf(w, LP, bd, lines), f1);
+  w.nations.poorRelief[n] = 1;
+  // payRelief moves f x the need from the treasury to each covered profession of the state
+  w.fiscal.level[n * N_LINE + LINE.RELIEF] = 1;
+  const rel = reliefByProf(w, tables, (m) => reliefK(w, m));
+  const cash0 = Float64Array.from(w.households.cash);
+  payRelief({ world: w, tables });
+  for (let p = 0; p < nP; p++) near(w.households.cash[s * nP + p] - cash0[s * nP + p], rel[s * nP + p], 1e-6);
 });
 
 test('set_social_security: whole levels inside the range; the Bureaucracy cost and the budget view add up', () => {

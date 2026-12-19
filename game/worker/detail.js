@@ -35,7 +35,7 @@ import { FISCAL, LINE, N_LINE, LINE_IDS } from '../core/fiscal/consts.js';
 import { duesOf } from '../core/fiscal/taxes.js';
 import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
 import { BOND } from '../core/finance/bonds.js';
-import { reliefBase, reliefCovered } from '../core/fiscal/budget.js';
+import { reliefByProf, reliefCovered } from '../core/fiscal/budget.js';
 import { joblessIn, solOf } from '../core/people.js';
 import { lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
 import { ownerShares as natShares, basePrice as natBase, NATIONALIZE } from '../core/fiscal/nationalize.js';
@@ -396,13 +396,14 @@ function lawPreview(env, { group, step, nation } = {}) {
     }
   } else if (LG_IDS[lg] === 'poor_relief') {
     const lvNow = ssLevel(w, n), k0 = reliefRate(now, lvNow), k1 = reliefRate(step, step > 0 ? Math.max(1, lvNow) : 0);   // at today's Social Security level (1 when it starts)
-    // each step is priced with its own coverage: k x Wf x the jobless it covers
+    // each step is priced with its own coverage and share: the jobless and every low paid worker topped up to k x Wf
+    const r0 = reliefByProf(w, t, k0, now), r1 = reliefByProf(w, t, k1, step), nP = w.labour.wp.length;
     let b0 = 0, b1 = 0, jl = 0;
     for (const s of mine) {
-      b0 += reliefBase(w, t, s, now); b1 += reliefBase(w, t, s, step);
+      for (let p = 0; p < nP; p++) { b0 += r0[s * nP + p]; b1 += r1[s * nP + p]; }
       jl += joblessIn(w, s, (p) => reliefCovered(w, step, p));
     }
-    out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people covered)`, value: b1 * k1, was: b0 * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -(b1 * k1 - b0 * k0) });
+    out.lines.push({ icon: 'treasury', tone: b1 > b0 ? 'neg' : 'pos', text: `Welfare bill this week: the jobless (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people covered) and workers paid under the share`, value: b1, was: b0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -(b1 - b0) });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
     // V3: Command Economy halves the nationalisation price and allows it without compensation; its AI nationalises, the player chooses
     let total = 0, count = 0, levels = 0;

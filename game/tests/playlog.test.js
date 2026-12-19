@@ -10,7 +10,7 @@ import { IN } from '../worker/protocol.js';
 import { hashWorld } from '../core/state.js';
 import { r4, clean, createPlayLog, sessionId, MAX_FAILS, KEY_GOODS } from '../worker/playlog.js';
 import { writeLog, LOG_FILES } from '../tools/serve.js';
-import { readSession, parseLines, adoption, anomalies, summarise, report, stepShare } from '../tools/logs.js';
+import { buildsText, readSession, parseLines, adoption, anomalies, summarise, report, stepShare } from '../tools/logs.js';
 
 const SRC = ['../data/tables/', '../data/aurelith/'].map((p) => new URL(p, import.meta.url).href);
 
@@ -27,7 +27,7 @@ async function run({ log, weeks = 4, orders = false }) {
   await host.handle({ type: IN.STEP, weeks });
   await host.handle({ type: IN.RUN, speed: 0 });
   if (host.playlog) await host.playlog.flush();
-  const lines = { meta: [], nations: [], states: [], events: [] };
+  const lines = { meta: [], nations: [], states: [], events: [], builds: [] };
   for (const b of batches) for (const [k, a] of Object.entries(b.files)) lines[k].push(...a.map((l) => JSON.parse(l)));
   return { host, batches, lines, msgs };
 }
@@ -49,6 +49,22 @@ test('play log: a month end writes meta, one line per nation and state, checks, 
   assert.equal(meta.me, 'yorsevholm');
   assert.equal(meta.states.length, w.dims.nStates);
   assert.deepEqual(meta.keyGoods, KEY_GOODS.filter((g) => t.goods.index.has(g)));
+  const owners = lines.builds.filter(r => r.source === 'owners');
+  assert.ok(owners.some(r => r.caps.some(c => c.rationed)));
+  assert.ok(owners.some(r => r.caps.some(c => !c.rationed)));
+  assert.ok(lines.builds.some(r => r.source === 'ai'));
+  for (const r of owners) {
+    for (const cap of r.caps) assert.ok(cap.why || r.excluded.some(x => x.good === cap.good && x.state === cap.state) ||
+      r.decisions.some(d => d.state === cap.state && d.goods?.includes(cap.good) && d.why));
+    for (const d of r.decisions) {
+      if (d.selected) {
+        assert.ok(d.ret > d.hurdle);
+        if (d.bestRemaining != null) assert.ok(d.ret >= d.bestRemaining);
+        assert.equal(w.sites[d.site].type, d.type);
+      }
+      if (d.T != null) assert.ok(Math.abs(d.ret - d.exp / (d.cost * (1 + d.hurdle * d.T))) < 1e-9);
+    }
+  }
   const owned = new Set(Array.from(w.states.nation).filter((n) => n >= 0));
   assert.equal(lines.nations.length, owned.size);
   assert.equal(lines.states.length, Array.from(w.states.nation).filter((n) => n >= 0).length);
@@ -109,10 +125,12 @@ test('writeLog: appends JSON lines per file, refuses bad sessions and unknown fi
     await writeLog({ session: 'a_1', files: { nations: ['{"t":"nation","n":"x","wk":7,"date":"1836-02-4"}'] } }, root);
     assert.ok(!existsSync(join(root, 'a_1', 'evil.jsonl')));
     assert.equal(readFileSync(join(root, 'a_1', 'nations.jsonl'), 'utf8').trim().split('\n').length, 2);
+    await writeLog({ session: 'a_1', files: { events: [JSON.stringify({ t: 'build', date: '1836-01-4' })] } }, root);
+    assert.ok(existsSync(join(root, 'a_1', 'builds-1836.jsonl')));
     const d = readSession(join(root, 'a_1'));
     assert.equal(d.nations.length, 2);
     assert.equal(d.meta[0].me, 'x');
-    assert.deepEqual(LOG_FILES, ['meta', 'nations', 'states', 'events']);
+    assert.deepEqual(LOG_FILES, ['meta', 'nations', 'states', 'events', 'builds']);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -146,4 +164,17 @@ test('reader: first labour-saving step, deficits, shakeout peaks and anomalies',
   assert.match(text, /farm\s+labour\s+1/);
   assert.match(text, /neg-stock: 1/);
   assert.equal(parseLines('{"a":1}\nnot json\n').at(-1).t, 'bad');
+});
+
+test('build audit compares at selection time and distinguishes a better blocked project from a cheaper return', () => {
+  const rows = [{ date: '1836-01-4', source: 'owners', n: 'a', caps: [{ state: 's', good: 'iron', rationed: true }], excluded: [],
+    decisions: [
+      { state: 's', type: 'mine', goods: ['iron'], why: 'no_staff', ret: 0.4 },
+      { state: 's', type: 'mill', selected: true, ret: 0.3, why: 'best_available_return' },
+      { state: 's', type: 'pit', goods: ['iron'], ret: 0.04, changes: [{ after: 2, before: 0.2 }], why: 'below_hurdle' },
+    ] }];
+  const report = buildsText(rows, { good: 'iron' });
+  assert.match(report, /mine too few available workers.*higher .*already rejected/);
+  assert.match(report, /pit return did not clear hurdle.*lower \(20.000%\) vs mill/);
+  assert.doesNotMatch(buildsText(rows, { good: 'coal' }), /mine/);
 });

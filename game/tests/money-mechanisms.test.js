@@ -19,7 +19,7 @@ import * as bonds from '../core/finance/bonds.js';
 import * as people from '../core/people.js';
 import { N_LINE, LINE, LINE_IDS, FISCAL, N_TAX, N_BAND } from '../core/fiscal/consts.js';
 import { Wf } from '../core/fiscal/taxes.js';
-import { bookSpend, capToRevenue, reliefNeed, reliefPerWorker, reliefCovered, reliefBase, payRelief, unemp, OBL_LINES } from '../core/fiscal/budget.js';
+import { bookSpend, capToRevenue, reliefNeed, reliefPerWorker, reliefCovered, reliefBase, reliefByProf, payRelief, unemp, OBL_LINES } from '../core/fiscal/budget.js';
 import * as fiscalEvents from '../core/fiscal/events.js';
 import { NLG, L, LAW } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
@@ -184,7 +184,7 @@ async function aurelith() {
   return { sim, world, LP, s, n: world.states.nation[s], ctx: ctxOf(sim) };
 }
 
-test('Poor Laws and Wage Subsidies: the need equals k x Wf x u x L, k = 0.2 x the Social Security level (a start of Aurelith)', async () => {
+test('Poor Laws and Wage Subsidies: the need is k x Wf x u x L for the jobless plus the top-ups of the low paid, k = 0.2 x the Social Security level (a start of Aurelith)', async () => {
   const { world, s, n } = await aurelith();
   withInstitution(world, n);
   for (const step of [1, 2]) {
@@ -194,7 +194,9 @@ test('Poor Laws and Wage Subsidies: the need equals k x Wf x u x L, k = 0.2 x th
       world.fiscal.wf[t] = Wf(world, TA, t);
       near(reliefK(world, n), 0.2 * ssLevel(world, n), 1e-12);
       const old = reliefK(world, n) * Wf(world, TA, t) * unemp(world, t) * Math.max(0, people.labourForce(world, t));
-      near(reliefNeed(world, TA, t), old, 1e-9);
+      const all = reliefByProf(world, TA, reliefK(world, n), step, t), nP = world.labour.wp.length;
+      near(reliefNeed(world, TA, t), all.slice(t * nP, t * nP + nP).reduce((a, x) => a + x, 0), 1e-9);
+      assert.ok(reliefNeed(world, TA, t) >= old - 1e-9);
     }
   }
   assert.ok(reliefNeed(world, TA, s) > 0 || people.jobless(world, s) === 0);
@@ -208,7 +210,7 @@ test('Old Age Pension: every wage profession is covered, at 0.3 x level x Wf (Vi
   world.nations.poorRelief[n] = 3; withInstitution(world, n);
   const lv = ssLevel(world, n);
   assert.ok(lv >= 1);
-  near(reliefNeed(world, TA, s), 0.3 * lv * reliefBase(world, TA, s, 3));
+  assert.ok(reliefNeed(world, TA, s) >= 0.3 * lv * reliefBase(world, TA, s, 3) - 1e-9);
   near(reliefPerWorker(world, s, LP.ha), 0.3 * lv * wf);
   world.nations.poorRelief[n] = 1;
   near(reliefPerWorker(world, s, LP.sv), 0.2 * lv * wf); near(HOOKS.reliefPerWorker(world, s, LP.sv), 0.2 * lv * wf);
@@ -231,21 +233,22 @@ test('law wage floor: the Basic basket x (1 + Workplace Safety level x Labor Rig
   assert.equal(floor(2, 3, LP.sv), 0); if (LP.co >= 0) assert.equal(floor(2, 3, LP.co), 0);
 });
 
-test('law preview prices each relief step: k x Wf x the jobless it covers', async () => {
+test('law preview prices each welfare step: the jobless and the low paid it covers, topped up to its share', async () => {
   const { sim, world, LP, s, n } = await aurelith();
   const H = world.households, L_ = world.labour, nP = LP.nP;
   H.employed[s * nP + LP.sv] = 0; if (H.onPlot) H.onPlot[s * nP + LP.sv] = 0; L_.supply[s * nP + LP.sv] = 80;     // many jobless Servants: every step covers them
   world.nations.poorRelief[n] = 1; withInstitution(world, n);
   const env = { sim, me: n };
   const pv = answerDetail(env, { what: 'lawpreview', args: { nation: TA.nations.rows[n].id, group: 'poor_relief', step: 3 } });
-  const line = pv.lines.find((x) => /Relief bill/.test(x.text));
+  const line = pv.lines.find((x) => /Welfare bill/.test(x.text));
   assert.ok(line, 'a relief line');
-  let b1 = 0, b3 = 0;
-  for (let t = 0; t < world.dims.nStates; t++) if (world.states.nation[t] === n) { b1 += reliefBase(world, TA, t, 1); b3 += reliefBase(world, TA, t, 3); }
-  near(b3, b1, 1e-9);
   const k1 = reliefRate(1, ssLevel(world, n)), k3 = reliefRate(3, ssLevel(world, n));   // both at today's Social Security level
-  near(line.was, k1 * b1, 1e-6); near(line.value, k3 * b3, 1e-6);
-  near(line.delta, -(k3 * b3 - k1 * b1), 1e-6);
+  const r1 = reliefByProf(world, TA, k1, 1), r3 = reliefByProf(world, TA, k3, 3);
+  let b1 = 0, b3 = 0;
+  for (let t = 0; t < world.dims.nStates; t++) if (world.states.nation[t] === n) for (let p = 0; p < nP; p++) { b1 += r1[t * nP + p]; b3 += r3[t * nP + p]; }
+  assert.ok(b3 > b1);
+  near(line.was, b1, 1e-6); near(line.value, b3, 1e-6);
+  near(line.delta, -(b3 - b1), 1e-6);
 });
 
 // ---------------------------------------------------------------- 4. md2json never overwrites a hand-edited table

@@ -220,10 +220,10 @@ export function socialSecurityRowHtml(m) {
   const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
     title: off ? 'No Social Security law: no institution. Pass a Welfare law to invest in it' : `Investment level ${S.min} to ${S.max} (${capTxt || 'no tech yet: 1'}; at most 5); the size moves about one level a year toward it` });
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
-  const sub = off ? 'No Social Security law: the jobless get nothing from the state' : `Size ${S.size.toFixed(2)}: relief ${fmtPct(S.relief, 0)} of the wage to the jobless${S.wageTarget > 0 ? `, wage floor +${fmtPct(S.wageTarget, 0)}` : ''}`;
+  const sub = off ? 'No Social Security law: the jobless and low paid get nothing from the state' : `Size ${S.size.toFixed(2)}: welfare tops pay up to ${fmtPct(S.relief, 0)} of the wage${S.wageTarget > 0 ? `, wage floor +${fmtPct(S.wageTarget, 0)}` : ''}`;
   const name = { social_security: 'Social Security institution', old_age_pension: 'Old Age Pension law' };
   const rl = (S.reliefLines ?? []).map((l) => `${name[l.factor] ?? l.factor}: ${fmtPct(l.per, 0)} x level ${l.level.toFixed(2)} = ${fmtPct(l.value, 0)}`);
-  const hover = off ? '' : ['Relief, share of the local wage', ...rl, `= ${fmtPct(S.relief, 0)}`,
+  const hover = off ? '' : ['Welfare tops every covered worker, employed or jobless, up to this share of the local wage', ...rl, `= ${fmtPct(S.relief, 0)}`,
     ...(S.wagePer > 0 ? [`Wage floor: ${fmtPct(S.wagePer, 0)} x level ${S.eff.toFixed(2)} = +${fmtPct(S.wageTarget, 0)} on the Basic basket`] : []),
     `New radicals from job losses: 1 - ${fmtPct(S.relief, 0)} / 2 = ${fmtPct(S.jobless, 0)}`].join('\n');
   const detail = off ? '' : rl.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
@@ -465,7 +465,7 @@ export function lineEffect(k, f) {
       const yr = (d) => 1 - Math.pow(1 - d * (1 - f), 12);
       return { text: `Unkept: telegraphs lose about ${p(yr(0.004))} of capacity a year, railways and ports ${p(yr(0.0025))}`, tone: 'neg' };
     }
-    case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the relief the unemployed are owed` : 'No relief paid to the unemployed', tone: f < 0.5 ? 'warn' : 'neutral' };
+    case 'relief': return { text: f > 0 ? `Pays ${p(f)} of the welfare owed to the jobless and low paid` : 'No welfare paid to the jobless or low paid', tone: f < 0.5 ? 'warn' : 'neutral' };
     // core/fiscal/levies.js runFullSubsidies: a full subsidy pays each subsidised building's whole weekly loss; the level is not read
     case 'subsidies': return { text: 'Pays the whole weekly loss of every building type you subsidise. The level does not change it: stop a subsidy in the breakdown below', tone: 'neutral' };
     default: return { text: '', tone: 'neutral' };

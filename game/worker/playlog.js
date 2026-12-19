@@ -1,3 +1,5 @@
+import { TAX, N_TAX } from '../core/fiscal/consts.js';
+import { stopWatchingBuilds, watchBuilds } from '../core/finance/buildAudit.js';
 // Play-data log (docs/ledger/LOGS.md): what Raymond's own games did, written to disk for Claude to read afterwards.
 // Runs in the worker beside the history (host.js), read-only on the world (P9 R3: never writes it, never draws sim.rng).
 //
@@ -224,7 +226,12 @@ export function checkRow(sim, arrays, { date } = {}) {
   const nf = [];
   for (const [name, a] of Object.entries(arrays)) {
     if (!(a instanceof Float64Array || a instanceof Float32Array)) continue;
-    let c = 0; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) c++;
+    let c = 0;
+    for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) {
+      // taxUnitYield is defined only for the two weekly taxes.
+      if (name === 'taxUnit' && Number.isNaN(a[i]) && i % N_TAX !== TAX.HEAD && i % N_TAX !== TAX.LAND) continue;
+      c++;
+    }
     // these use NaN as "none" (no staff, no capital for the price level, nothing studied): not counted
     if (c && !/^(bWage|bEmp|bNeed|bMargin|bReserve|farmShare|joblessRate|spendCap|priceLevel|gdpReal|gdpNominal|gdpPrices|studyLeft|pRealWage)$/.test(name)) { nonFinite += c; nf.push(name); }
   }
@@ -304,7 +311,8 @@ export function retoolExtra(env, siteIdx) {
 }
 
 export function createPlayLog({ sim, me = 0, send, session, map = null, game = null, now = () => Date.now() }) {
-  const buf = { meta: [], nations: [], states: [], events: [] };
+  const builds = watchBuilds(sim.world);
+  const buf = { meta: [], nations: [], states: [], events: [], builds: [] };
   let lines = 0, sent = 0, failed = 0, fails = 0, off = false, chain = Promise.resolve();
   const counts = new Map();
   let dropped = 0, monthEvents = 0;
@@ -321,15 +329,16 @@ export function createPlayLog({ sim, me = 0, send, session, map = null, game = n
     const n = Object.values(files).reduce((x, a) => x + a.length, 0);
     chain = chain.then(() => send({ session, files })).then(() => { sent += n; fails = 0; }, (e) => {
       failed += n;
-      if (++fails >= MAX_FAILS) { off = true; for (const a of Object.values(buf)) a.length = 0; }
+      if (++fails >= MAX_FAILS) { off = true; stopWatchingBuilds(sim.world); builds.length = 0; for (const a of Object.values(buf)) a.length = 0; }
       if (typeof console !== 'undefined') console.warn(`play log: send failed (${fails}/${MAX_FAILS})${off ? ', logging off' : ''}:`, e?.message ?? e);
     });
     return chain;
   }
 
   function week(res, snap) {
-    if (off) return;
+    if (off) { builds.length = 0; return; }
     const date = dateText(res.date);
+    for (const row of builds.splice(0)) push('builds', { t: 'build', wk: sim.world.week, date, ...row });
     let kept = 0;
     for (const r of res.reasons ?? []) {
       const k = `${r.kind}/${r.act}`;
@@ -388,6 +397,12 @@ export function sessionId(d, nation, loaded = false) {
 /** httpSender(url) -> send(batch) by POST (the worker's own fetch: the page's main thread is not used). */
 export function httpSender(url) {
   return async (batch) => {
+    // The running pre-audit server accepts only the four original streams. Send build
+    // records as events on the wire. New servers separate them into yearly files.
+    if (batch.files?.builds) {
+      const { builds, ...files } = batch.files;
+      batch = { ...batch, files: { ...files, events: [...(files.events ?? []), ...builds] } };
+    }
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(batch) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   };
