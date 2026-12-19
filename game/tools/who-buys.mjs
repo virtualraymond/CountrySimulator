@@ -5,7 +5,11 @@ import { HOLDER } from '../core/money.js';
 import { bandOf } from '../core/market/clearing.js';
 import { labourParams } from '../core/labour/params.js';
 
-if (process.argv[2] === '--audit') await audit();
+import { watchBuilds, stopWatchingBuilds } from '../core/finance/buildAudit.js';
+import { levelsOfBuilding } from '../core/finance/shares.js';
+
+if (process.argv[2] === '--investment') await investment();
+else if (process.argv[2] === '--audit') await audit();
 else await summary();
 
 async function summary() {
@@ -126,9 +130,7 @@ async function audit() {
     for (const v of H.needSpend) sum += v;
     if (Math.abs(sum - once) > 1e-7 * Math.max(1, once)) throw Error('Spending assigned to needs differs from household payments');
   }
-  const run = await runScenarioSpec({ map: '../data/aurelith', tables: 'data/tables', seed: 1, years: 1, ledger: 'all',
-    start: { ai: { nations: 'all' } }, print: { every: 'monthly', fields: [], ledger: false }, expect: ['ledger.breaks == 0'] }, { onBook, onWeek });
-  if (!run.pass || run.sim.world.week !== 52) throw Error(run.error || run.text.slice(-1000));
+  await auditYear({ onBook, onWeek });
   const pct = (a,b) => b > 0 ? +(100 * a / b).toFixed(3) : null;
   console.log(JSON.stringify({ ...totals, groups, falseHunger, previousFedPct: pct(oldFed, heads), fedPct: pct(fed, heads),
     excessForecastSpendingPct: pct(extraSpend, paid), fullySuppliedLocalWithRawFillBelow99: staleFill }));
@@ -139,4 +141,92 @@ async function audit() {
   for (const [id, a] of byNation) console.log(id, a.active, a.short, a.exportOnly);
   console.log('Eligible orders filled by buyer at base values (%)');
   for (const [id, a] of byBuyer) if (a.want > 0) console.log(id, pct(a.got, a.want));
+}
+
+async function auditYear(hooks) {
+  const run = await runScenarioSpec({ map: '../data/aurelith', tables: 'data/tables', seed: 1, years: 1, ledger: 'all',
+    start: { ai: { nations: 'all' } }, print: { every: 'monthly', fields: [], ledger: false }, expect: ['ledger.breaks == 0'] }, hooks);
+  if (!run.pass || run.sim.world.week !== 52) throw Error(run.error || run.text.slice(-1000));
+}
+
+// node tools/who-buys.mjs --investment
+async function investment() {
+  const rounds = [], projects = [], mineRejections = {}, byType = {};
+  const goods = ['tea', 'timber', 'iron', 'coal', 'copper', 'gold', 'silver'];
+  const quarters = Array.from({ length: 4 }, () => Object.fromEntries(goods.map(g => [g, { wanted: 0, wait: 0, made: 0 }])));
+  const count = (obj, key) => { obj[key] = (obj[key] ?? 0) + 1; };
+  let rows, indices;
+  function onStart({ sim }) {
+    rows = watchBuilds(sim.world);
+    indices = goods.map(g => sim.tables.goods.rows.findIndex(x => x.id === g));
+    if (indices.includes(-1)) throw Error('Missing investment audit good');
+  }
+  function onWeek({ sim: { world: w, tables } }) {
+    const quarter = quarters[Math.floor((w.week - 1) / 13)];
+    goods.forEach((g, j) => {
+      const q = quarter[g];
+      for (let i = indices[j]; i < w.markets.localWanted.length; i += w.dims.nGoods) {
+        q.wanted += w.markets.localWanted[i];
+        q.wait += w.markets.localWait[i];
+        q.made += w.flows.made[i];
+      }
+    });
+    const owners = rows.splice(0).filter(r => r.source === 'owners');
+    const starts = {};
+    if (owners.length) rounds.push({ week: w.week, starts });
+    for (const r of owners) {
+      const rationed = new Set(r.caps.filter(c => c.rationed).map(c => c.state + '/' + c.good));
+      for (const d of [...r.excluded, ...r.decisions]) {
+        if (!d.selected) {
+          if (d.type.endsWith('mine') && (d.goods ?? [d.good]).some(g => rationed.has(d.state + '/' + g)))
+            count(mineRejections[d.type] ??= {}, d.why);
+          continue;
+        }
+        count(starts, d.type);
+        // Year-end compaction invalidates the new site's numeric index.
+        const site = w.week < 52 ? w.sites[d.site] : null;
+        projects.push({ d, site, weeks: 0, profit: 0, missing: !site ? 'untracked' :
+          site.type !== d.type || tables.states.rows[site.state].id !== d.state ||
+          !(d.cost > 0) || !Number.isFinite(d.raw) ? 'ambiguous' : null });
+      }
+    }
+    for (const p of projects) {
+      if (p.missing || p.weeks === 13) continue;
+      const { site, building } = p;
+      if (!building && (site.bOpen == null || site.bOpen < 0)) continue;
+      const b = building ?? w.buildings[site.bOpen];
+      if (!b || b.type !== site.type || b.state !== site.state || b.closed || b.into != null ||
+          (building && (!w.buildings.includes(b) || !Number.isFinite(b.acct?.profit) || !(p.levels > 0)))) {
+        p.missing = 'ambiguous';
+        continue;
+      }
+      // First level opens after production. Joined levels share the live building's earnings.
+      if (building) {
+        p.profit += b.acct.profit / p.levels;
+        p.weeks++;
+      }
+      p.building = b;
+      p.levels = levelsOfBuilding(b);
+    }
+    if (w.week === 52) stopWatchingBuilds(w);
+  }
+  await auditYear({ onStart, onWeek });
+  for (const { d, missing, weeks, profit, building } of projects) {
+    const t = byType[d.type] ??= { starts: 0, paired: 0, raw: 0, observed: 0, missing: {} };
+    t.starts++;
+    if (weeks < 13) count(t.missing, missing ?? (building ? 'under13' : 'unopened'));
+    else {
+      t.paired++;
+      t.raw += d.raw;
+      t.observed += 4 * profit / d.cost;
+    }
+  }
+  for (const t of Object.values(byType)) for (const k of ['raw', 'observed'])
+    t[k] = t.paired ? +(t[k] / t.paired).toFixed(4) : null;
+  for (const quarter of quarters) for (const q of Object.values(quarter)) {
+    q.fillPct = q.wanted ? +(100 * (1 - q.wait / q.wanted)).toFixed(2) : null;
+    for (const k of ['wanted', 'wait', 'made']) q[k] = +q[k].toFixed(2);
+  }
+  console.log(JSON.stringify({ ledger: 'passed', starts: projects.length, rounds, byType, mineRejections, quarters }));
+  if (rounds.length !== 12) throw Error('Expected 12 private decision rounds');
 }
