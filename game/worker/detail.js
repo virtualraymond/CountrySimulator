@@ -15,6 +15,7 @@ import { whyTrail } from './why.js';
 import { problems } from './why-problems.js';
 import { switchesOf } from './snapshot.js';
 import { HOLDER } from '../core/money.js';
+import { quoteTrade } from '../core/trade/traders.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
@@ -991,6 +992,22 @@ function losses(env) {
     commissionUntil: P?.commissionUntil?.[me] > week ? P.commissionUntil[me] : null, gap };
 }
 
+/**
+ * tradeDesk(env, { goods }) -> the Trade screen's quotes (core/trade/traders.js quoteTrade) for the player's nation, with ids
+ * in place of indices: per good id, the best import route from each partner and the best export route to each, priced as
+ * the traders price them. Ends are state ids or overseas region ids (region: true); money is per unit in the player's money.
+ */
+function tradeDesk(env, args = {}) {
+  const w = env.sim.world, t = env.sim.tables, me = env.me ?? 0;
+  const gIdx = (args.goods ?? []).map((id) => t.goods.index.get(id)).filter((g) => g != null).slice(0, 40);
+  const end = (x) => (x < 0 ? t.overseas_regions?.rows?.[-1 - x]?.id ?? w.continent?.overseas?.ids?.[-1 - x] ?? null : t.states.rows[x].id);
+  const nat = (q) => (q.region >= 0 ? null : t.nations.rows[q.partner]?.id ?? null);
+  const side = (x, key) => ({ at: t.states.rows[x.at].id, [key]: x[key], quotes: x.quotes.map((q) => ({ src: end(q.src), dst: end(q.dst), region: q.region >= 0,
+    partner: nat(q), parts: q.parts, landed: q.landed, buyer: q.buyer, pay: q.pay, block: q.block, flow: q.flow, waiting: q.waiting,
+    dear: q.dear.state >= 0 ? { state: t.states.rows[q.dear.state].id, mine: w.states.nation[q.dear.state] === me, mode: MODE_IDS[q.dear.mode] } : null })) });
+  return quoteTrade({ world: w, tables: t }, me, gIdx).map((x) => ({ good: t.goods.rows[x.good].id, imp: side(x.imp, 'need'), exp: side(x.exp, 'spare') }));
+}
+
 function savings(env) {
   const w = env.sim.world, t = env.sim.tables, me = env.me ?? 0, G = legGraph(t), { bulk, cls } = goodFreight(t);
   const own = (s) => s >= 0 && w.states.nation[s] === me;
@@ -1047,6 +1064,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'lawpreview': return lawPreview(env, args ?? {});
     case 'agreements': return agreements(env);
     case 'savings': return savings(env);
+    case 'tradeDesk': return tradeDesk(env, args ?? {});
     case 'emigration': return emigration(env);
     case 'losses': return losses(env);
     case 'historyCheck': return historyCheck(env);

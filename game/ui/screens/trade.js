@@ -1,6 +1,7 @@
 // Trade (P9 U6; specs/P9-screens.md s.8 T6), the second half of the Market panel (V3 nation-panel pattern, 440 px side panel).
 // Tabs (shared strip with Market): Goods, Trade, Food, Tariffs, Agreements; Goods and Food open the Market, the rest are drawn here.
-//   Trade      laid out as V3's Trade tab: head plate (trade balance, exports, imports, partners, tariff revenue), then foldable sections:
+//   Trade      head plate (trade balance, exports, imports, partners, tariff revenue), then the desk (tradedesk.js: Short goods, Surplus goods,
+//              Blocked trade with Railway savings, each route quote with its lever), then V3's Trade tab sections, folded by default:
 //              Charts (six cards two by two: exports | imports, supply surplus | deficit, export | import partners), Goods (filters, then
 //              exports and imports by good; a good unfolds to its partner markets), Trade routes (20 largest, from the worker's Flows overlay,
 //              plus Railway savings), Trade orders (your overrides and the new-order form). Exports and imports are border-crossing route
@@ -28,7 +29,8 @@ import { pct, num, ok, money, ARROW, DASH } from '../kit/fmt.js';
 import { treemapLayout, TM_COLORS } from '../kit/treemap.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { priceId, goodName, stateName, nationName, goodLink, stateLink, openLink, typeName } from '../kit/pricetip.js';
-import { MK_TABS, CAT_NAMES, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss } from './market.js';
+import { MK_TABS, CAT_NAMES, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss, marketModel } from './market.js';
+import { deskModel, deskListHtml, blockedHtml, wantedGoods, DESK_CSS } from './tradedesk.js';
 import { buildingIcon } from './goodcard.js';
 
 export const id = 'trade';
@@ -41,7 +43,7 @@ export const TABS = Object.freeze([
 ]);
 /** Older tab ids other screens still open: the tab and the section they land on. */
 export const LEGACY_TABS = Object.freeze({ overview: { tab: 'trade', sect: 'ov' }, goods: { tab: 'trade', sect: 'io' }, routes: { tab: 'trade', sect: 'routes' },
-  savings: { tab: 'trade', sect: 'routes' }, overrides: { tab: 'trade', sect: 'orders' } });
+  savings: { tab: 'trade', sect: 'block' }, overrides: { tab: 'trade', sect: 'orders' } });
 
 /** Exception kinds (core/trade/tariffs.js EXCEPTION): only the embargo is left (protect / subsidise became per-good levels). */
 export const EXC = Object.freeze([
@@ -610,9 +612,11 @@ let el = null, ctxR = null, tab = 'trade', good = null, tlSearch = '', flows = n
   reasonMap = new Map(), reasonWeek = -99, busy = false, note = '', ovCost = null, ovWeek = -1, agData = null, agWeek = -1, svData = null, svWeek = -1;
 const expanded = new Set();   // goods unfolded in Imports & exports
 const unfolded = new Set();   // other unfolded rows, 'kind:key'
-const shutBy = { trade: new Set(['routes', 'orders']), tariff: new Set(), agreements: new Set() };   // folded sections per tab
+const shutBy = { trade: new Set(['ov', 'io', 'routes', 'orders']), tariff: new Set(), agreements: new Set() };   // folded sections per tab
 let goodCat = 'all', goodSearch = '';   // Goods filters (V3 Filters strip)
 let allRoutes = false;   // Routes: false = only routes touching me (default), true = the continent's largest
+let desk = null, deskWeek = -1;   // the worker's tradeDesk quotes and the week they were priced
+const done = new Map();   // 'imp:gid' -> { what, week, pay, qk }: the last lever pulled on a desk row (shown on the row with what it pays now)
 let prefill = {}, rtSort = { key: null, dir: -1 }, ovSort = { key: null, dir: -1 }, trSort = { key: null, dir: -1 }, lastOrder = null, offOrder = null;
 
 const sectOpen = (k) => !shutBy[tab].has(k);
@@ -635,7 +639,11 @@ async function fetchFor(force = false) {
           where: { from: endId(st, a.src), to: endId(st, a.dst) }, limit: 1 }).catch(() => [])));
       }).then((rs) => { reasonMap = routeReasonMap(rs.flat()); reasonWeek = w; }).catch(() => { reasonWeek = w; }));
     }
-    if (sectOpen('routes') && (force || w - svWeek >= 4)) {
+    if ((sectOpen('need') || sectOpen('spare') || sectOpen('block')) && (force || deskWeek !== w)) {
+      const goods = wantedGoods(marketModel(store, ctxR.tables, ctxR.me));
+      jobs.push(ctxR.detail('tradeDesk', null, { goods }).then((d) => { desk = d; deskWeek = w; }).catch((e) => { desk = []; deskWeek = w; note = `Route quotes failed: ${e.message}`; }));
+    }
+    if ((sectOpen('routes') || sectOpen('block')) && (force || w - svWeek >= 4)) {
       jobs.push(ctxR.detail('savings', null, {}).then((s) => { svData = s; svWeek = w; }).catch((e) => { svData = { error: e.message }; svWeek = w; }));
     }
     if (sectOpen('orders') && (force || ovWeek !== w)) {   // guarantee payments last week, by good (bible s.7 "cost a week each")
@@ -661,11 +669,19 @@ function tradeBody(store, tables, me) {
   const shut = shutBy.trade;
   const ctxLine = good ? `<div class="pn-note tr-ctx">${icon(`g-${good}`, { size: 22 })}<span>Routes carrying <b>${esc(goodName(tables, good))}</b></span><button type="button" class="sm" data-allgoods>${icon('cross', { size: 12 })}Show every good</button></div>` : '';
   const seg = `<div class="tr-seg" role="group" aria-label="Which routes" title="The ${ROUTES_SHOWN} largest live routes by flow × landed cost${allRoutes ? ' on the continent' : ' that touch your states or your traders'}. The last line of a route is the traders' latest recorded move."><button type="button" class="sm${allRoutes ? '' : ' on'}" data-rscope="mine">${icon('flag', { size: 12 })}Yours</button><button type="button" class="sm${allRoutes ? ' on' : ''}" data-rscope="all">${icon('trade', { size: 12 })}All</button></div>`;
-  const routes = ctxLine + seg + routesHtml(store, tables, flows, reasonMap, { good, only: allRoutes ? null : ownRoute(store, me), me, sort: rtSort, opened: unfolded })
-    + `<div class="tr-sub" title="Road legs inside your borders where a railway would save most freight a year, at today's flows and prices. New track also draws new traffic; the railway's own running costs are not taken off.">${icon('rail', { size: 15 })}Railway savings</div>`
-    + savingsHtml(svData, tables, knownOf(store, me), unfolded);
+  const routes = ctxLine + seg + routesHtml(store, tables, flows, reasonMap, { good, only: allRoutes ? null : ownRoute(store, me), me, sort: rtSort, opened: unfolded });
   const rows = byGoodModel(store, tables, me);
-  return sectHtml('ov', 'trade', 'Charts', overviewHtml(overviewModel(store, tables, me)), { shut: shut.has('ov'), tip: 'Where your trade goes, a week: exports, imports, supply surplus and deficit, partners' })
+  const dm = deskModel(marketModel(store, tables, me), desk), tm = tariffModel(store, tables, me), nid = store.static?.ids?.nations?.[me];
+  const dctx = { tables, opened: unfolded, done, loading: !desk, trows: new Map((tm?.goods ?? []).map((x) => [x.gid, x])), caps: tm?.caps, rateOf, steps: STEP, nid,
+    overrides: (store.lists?.overrides ?? []).map((o, i) => ({ o, i })).filter((x) => x.o.nation === nid) };
+  const savings = `<div class="tr-sub" title="Road legs inside your borders where a railway would save most freight a year, at today's flows and prices">${icon('rail', { size: 15 })}Where a railway would save most</div>${savingsHtml(svData, tables, knownOf(store, me), unfolded)}`;
+  return sectHtml('need', 'basket', 'Short goods', deskListHtml(dm.short, 'imp', dctx), { shut: shut.has('need'), extra: `<span class="pn-cnt">${num(dm.short.length)}</span>`,
+    tip: 'Goods your states lack, worth most first. Unfold one for every partner that could sell it: the cost of the route a unit, whether it pays, what stops it, and the lever on it' })
+    + sectHtml('spare', 'pallet', 'Surplus goods', deskListHtml(dm.spare, 'exp', dctx), { shut: shut.has('spare'), extra: `<span class="pn-cnt">${num(dm.spare.length)}</span>`,
+      tip: 'Goods your states offer beyond their use. Unfold one for every buyer: the cost of the route a unit, whether it pays, what stops it, and the lever on it' })
+    + sectHtml('block', 'barred-gate', 'Blocked trade', blockedHtml(dm, dctx) + savings, { shut: shut.has('block'), extra: `<span class="pn-cnt">${num(dm.blocked.length)}</span>`,
+      tip: 'Routes for your short and surplus goods where the buyer pays more than the source asks, stopped by freight, a tariff or an order: widest gain first' })
+    + sectHtml('ov', 'trade', 'Charts', overviewHtml(overviewModel(store, tables, me)), { shut: shut.has('ov'), tip: 'Where your trade goes, a week: exports, imports, supply surplus and deficit, partners' })
     + sectHtml('io', 'market', 'Goods', goodsFilterHtml(rows, goodCat, goodSearch) + `<div class="tr-golist">${byGoodHtml(rows, good, { expanded, store, tables, sort: trSort, cat: goodCat, search: goodSearch })}</div>`, { shut: shut.has('io'), tip: 'Exports and imports by good; unfold a good for its partner markets and the Tariff… button' })
     + sectHtml('routes', 'ship', 'Trade routes', routes, { shut: shut.has('routes') })
     + sectHtml('orders', 'shield', 'Trade orders', `<div class="tr-ovlist">${overridesListHtml(store, tables, me, ovCost, ovSort, unfolded)}</div><div class="tr-sub">${icon('check', { size: 15 })}New trade order</div><div class="tr-formslot"></div>`, { shut: shut.has('orders') });
@@ -714,6 +730,15 @@ function setTab(t, sect = null) {
 }
 
 function onClick(e) {
+  const dk = e.target.closest('[data-dk]'), pulled = e.target.closest('button');
+  if (dk && pulled && !pulled.disabled) done.set(dk.dataset.dk, { what: pulled.textContent.trim(), week: ctxR.store.week ?? 0, pay: dk.dataset.pay === '' ? null : Number(dk.dataset.pay), qk: dk.dataset.qk });
+  const tov = e.target.closest('[data-tov]');
+  if (tov) {
+    const args = JSON.parse(tov.dataset.tov);
+    lastOrder = ctxR.send({ kind: 'override', args });
+    note = `Submitted: ${orderLabel({ kind: 'override', args }, ctxR.tables)} for ${args.weeks} weeks. It takes effect when the next week runs.`;
+    drawBody(); return;
+  }
   if (e.target.closest('[data-allgoods]')) { good = null; drawBody(); return; }
   const tc = e.target.closest('[data-tcat]');
   if (tc) { goodCat = tc.dataset.tcat; drawBody(); return; }
@@ -776,6 +801,11 @@ function onClick(e) {
   if (e.target.closest('button, a, input, select, [data-explain], .pn-det, label')) return;
   const rw = e.target.closest('.pn-row[data-key]');
   if (!rw) return;
+  if (rw.classList.contains('td-row')) {   // desk rows draw their quotes only while open
+    const f = rw.dataset.fold;
+    if (unfolded.has(f)) unfolded.delete(f); else unfolded.add(f);
+    drawBody(); return;
+  }
   if (rw.classList.contains('tr-row')) {   // Imports & exports: its live routes are drawn only while open, so redraw
     const g = rw.dataset.key;
     if (expanded.has(g)) expanded.delete(g); else expanded.add(g);
@@ -826,14 +856,14 @@ function applyArgs(a = {}) {
 }
 
 export function mount(target, ctx) {
-  ensurePanelCss(); injectCss('css-trade', CSS());
-  el = target; ctxR = ctx; note = ''; flows = null; flowsWeek = -1; reasonWeek = -99; ovWeek = -1; svWeek = -1;
+  ensurePanelCss(); injectCss('css-trade', CSS() + DESK_CSS);
+  el = target; ctxR = ctx; note = ''; flows = null; deskWeek = -1; flowsWeek = -1; reasonWeek = -99; ovWeek = -1; svWeek = -1;
   const sect = applyArgs(ctx.args ?? {});
   el.innerHTML = `<section class="trs" data-screen="trade"><div class="tr-tabs"></div><div class="tr-head"></div><div class="tr-body"></div></section>`;
   el.addEventListener('click', onClick); el.addEventListener('input', onInput);
   offOrder = ctx.bus?.on?.('order', (o) => {   // the note follows the order: submitted -> accepted / rejected
     if (!el || o.id !== lastOrder || o.status === 'submitted') return;
-    note = o.text; drawBody();
+    note = o.text; if (o.status === 'accepted') deskWeek = -1; drawBody();
   });
   if (ctx.store.snap) { drawTab(); fetchFor(true); }
   if (good && sect) requestAnimationFrame?.(() => el?.querySelector(`.pn-row[data-key="${CSS_ESC(good)}"]`)?.scrollIntoView?.({ block: 'center' }));

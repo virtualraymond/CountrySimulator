@@ -1224,6 +1224,103 @@ function searchRoutes(ctx) {
 }
 
 /**
+ * quoteTrade(ctx, n, goods) -> read only, for the Trade screen (markets-trade.md, Screens): for each good index in `goods`,
+ * the cheapest route by which nation n could import it, and the best by which it could export it, one per partner (each
+ * other nation, n's own other states, each overseas region), priced as findRoutes prices its candidates (routeCosts at
+ * expected prices, blockOf). Victoria 3's world market panel shows each market's imports and exports of a good with its
+ * import and export advantage (gui/goods_world_market_panel.gui, IMPORTS_TA / EXPORTS_TA); this is the same answer, route by route.
+ * Imports are quoted into n's state with the largest use beyond its own output (ties: the higher price); exports out of
+ * n's state with the most spare goods (spareGoods). Money is per unit, in n's money.
+ * -> [{ good, imp: { at, need, quotes }, exp: { at, spare, quotes } }]; quote: { src, dst, partner (nation index, GOLD for
+ *    a region), parts: { src, freight, fee, impDuty, expDuty, sub, margin }, landed, buyer, pay (buyer less landed: a new
+ *    route opens above 0), block, flow, waiting, dear: { state, mode } (the dearest freight step, -1 state when none) }.
+ */
+export function quoteTrade(ctx, n, goods) {
+  return withRates(ctx.world, () => {
+    candidateUnits = true;
+    try { return quoteAll(ctx, n, goods); } finally { candidateUnits = false; }
+  });
+}
+function quoteAll(ctx, n, goods) {
+  const { world, tables } = ctx;
+  const { nStates: nS, nGoods: nG } = world.dims, natOf = world.states.nation, pe = world.markets.pe;
+  const mine = [];
+  for (let s = 0; s < nS; s++) if (natOf[s] === n) mine.push(s);
+  if (!mine.length) return [];
+  const graph = legGraph(tables), { cls, bulk } = goodFreight(tables), pathsByCls = [];
+  const nR = hasOverseas(world) ? world.continent.overseas.purse.length : 0;
+  const ports = [], lvAt = new Float64Array(nS).fill(NaN);
+  for (let r = 0; r < nR; r++) {
+    ports.push([]);
+    for (let p = 0; p < nS; p++) {
+      const sr = overseas.seaRoute(world, tables, p, r, lvAt);
+      if (sr) ports[r].push({ p, sea: { port: p, region: r, sailWeeks: sr.sailWeeks, steam: sr.steam } });
+    }
+  }
+  const ownOut = ownOutput(world, tables), spare = spareGoods(world, tables, world.trade.routes, ownOut), flowAvg = world.markets.flowAvg;
+  const live = new Map(world.trade.routes.map((r) => [r.key, r]));
+  const svc = modeServices(tables), P = legs.ports(world, tables), FEE = 1 / (1 - FX_FEE);
+  const toN = (nat) => (nat === n ? 1 : fxRate(world, nat, n));
+  const quote = (route) => {
+    const c = routeCosts(ctx, route, graph);
+    const sN = nationOfEnd(world, route.src), dN = nationOfEnd(world, route.dst), k = toN(dN), x = c.srcPrice * c.fx;
+    const p = sN === dN
+      ? { src: x, freight: c.before + c.after, fee: 0, impDuty: 0, expDuty: 0, sub: 0, margin: TRADE.MIN_MARGIN * x }
+      : { src: x, freight: c.before * c.fx * FEE + c.after, fee: x * (FEE - 1), impDuty: c.tariff * c.border, expDuty: (c.expTariff || 0) * x,
+        sub: c.subsidy * x + (c.impSub || 0) * c.border, margin: TRADE.MIN_MARGIN * x };
+    for (const key in p) p[key] *= k;
+    // the dearest freight step, in n's money: where more carriers would cut this route's cost most
+    const u = stepUnitsNow(tables, graph, P, route);
+    let dear = { state: -1, mode: -1 }, top = 0;
+    for (let i = 0; i < route.legs.length; i++) {
+      const s = u.start[i], v = u.plan[i] * servicePrice(world, s, svc[route.modes[i]]) * toN(natOf[s]);
+      if (v > top) { top = v; dear = { state: s, mode: route.modes[i] }; }
+    }
+    if (route.sea) {
+      const s = route.sea.port, v = seaUnitsOf(bulk[route.good], cls[route.good], route.sea) * servicePrice(world, s, svc[MODE.SEA]) * toN(natOf[s]);
+      if (v > top) dear = { state: s, mode: MODE.SEA };
+    }
+    const buyer = dstPrice(world, route), lr = live.get(route.key);
+    return { src: route.src, dst: route.dst, parts: p, landed: c.landed * k, buyer: buyer * k, pay: (buyer - c.landed) * k,
+      block: blockOf(ctx, route), flow: lr?.flow ?? 0, waiting: lr?.waiting ?? 0, dear };
+  };
+  const offer = (m, partner, q) => { if (q && (!m.has(partner) || q.landed < m.get(partner).landed)) m.set(partner, { ...q, partner }); };
+  const empty = { legs: [], dir: [], modes: [] };
+  const out = [];
+  for (const g of goods) {
+    if (!(g >= 0 && g < nG) || cls[g] > BULK_CLS.FINE) continue;
+    const paths = (pathsByCls[cls[g]] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
+    const reach = (a, b) => (a === b ? empty : paths.cost[a * nS + b] < Infinity ? tracePath(paths, tables, nS, a, b) : null);
+    const use = (s) => flowAvg[s * nG + g] - ownOut[s * nG + g], price = (s) => pe[at(world, s, g)];
+    const into = mine.reduce((b, s) => (use(s) > use(b) || (use(s) === use(b) && price(s) > price(b)) ? s : b), mine[0]);
+    const from = mine.reduce((b, s) => (spare[s * nG + g] > spare[b * nG + g] || (spare[s * nG + g] === spare[b * nG + g] && price(s) < price(b)) ? s : b), mine[0]);
+    const imp = new Map(), exp = new Map();
+    for (let s = 0; s < nS; s++) {
+      if (s === into) continue;
+      const path = reach(s, into);
+      if (path) offer(imp, natOf[s], quote(makeRoute(tables, n, g, s, into, path, null)));
+    }
+    for (let d = 0; d < nS; d++) {
+      if (natOf[d] === n) continue;   // exports: other nations' states only (moving goods between your own states is not export)
+      const path = reach(from, d);
+      if (path) offer(exp, natOf[d], quote(makeRoute(tables, natOf[d], g, from, d, path, null)));
+    }
+    for (let r = 0; r < nR; r++) {
+      const ask = overseas.askPrice(world, r, g) < Infinity, bid = overseas.bidPrice(world, r, g) > 0;
+      for (const { p, sea } of ports[r]) {
+        const pin = ask ? reach(p, into) : null, pout = bid ? reach(from, p) : null;
+        if (pin) offer(imp, `r${r}`, quote(makeRoute(tables, n, g, regionEnd(r), into, pin, sea)));
+        if (pout) offer(exp, `r${r}`, quote(makeRoute(tables, n, g, from, regionEnd(r), pout, sea)));
+      }
+    }
+    const fix = (m) => [...m.values()].map((q) => ({ ...q, partner: typeof q.partner === 'string' ? GOLD : q.partner, region: typeof q.partner === 'string' ? Number(q.partner.slice(1)) : -1 }))
+      .sort((a, b) => b.pay - a.pay);
+    out.push({ good: g, imp: { at: into, need: Math.max(0, use(into)), quotes: fix(imp) }, exp: { at: from, spare: spare[from * nG + g], quotes: fix(exp) } });
+  }
+  return out;
+}
+
+/**
  * targetFlow(flow, margin, slopeDst, slopeSrc) -> goods a week that would close the margin to the minimum. DONE.
  * = max(0, flow + margin / (slopeDst + slopeSrc)); margin = dst price - landed (dst currency; landed already holds
  * the minimum margin); slopeSrc already converted to dst currency and grossed up by fee and tariff by the caller.
