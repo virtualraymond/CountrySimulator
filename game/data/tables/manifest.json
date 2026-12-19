@@ -15,6 +15,7 @@
     "overseas_regions",
     "events",
     "archetypes",
-    "difficulty"
+    "difficulty",
+    "enact_events"
   ]
 }

@@ -30,10 +30,10 @@ const REGISTRY = new Map();           // event id -> { choices: [{ id, needs?(ct
  * registerEvent(event, { choices, apply }): choices = [{ id: 'A' | 'B' | ..., needs?(ctx, nation, card) -> bool }] in
  * default order (the first available one is the default); apply(ctx, card, choiceId) carries the choice out.
  */
-export function registerEvent(event, { choices, apply }) {
+export function registerEvent(event, { choices, apply, stale }) {
   if (!Array.isArray(choices) || !choices.length) throw new Error(`registerEvent ${event}: needs choices`);
   if (typeof apply !== 'function') throw new Error(`registerEvent ${event}: needs apply`);
-  REGISTRY.set(event, { choices, apply });
+  REGISTRY.set(event, { choices, apply, stale });
 }
 
 /** eventHandler(event) -> the registered { choices, apply } or undefined. */
@@ -146,6 +146,7 @@ export function runCards(ctx) {
   if (!E.cards.length) return;
   const keep = [];
   for (const card of E.cards) {
+    if (REGISTRY.get(card.event)?.stale?.(ctx, card)) continue;    // its enactment ended: dropped without effect
     if (card.choice !== -1 && available(ctx, card, card.choice)) applyCard(ctx, card, card.choice, 'choose');
     else if (world.week >= card.due) applyCard(ctx, card, defaultChoice(ctx, card), 'default');
     else keep.push(card);
