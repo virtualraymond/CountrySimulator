@@ -239,6 +239,10 @@ export const GOOD_CSS = KIT_CSS + GX_CSS + `
 .gd-plus sup { position: absolute; top: -9px; right: -12px; font-size: 11px; color: var(--pos); font-weight: 600; }
 .gd-part li { display: grid !important; grid-template-columns: 70px 1fr auto 52px; gap: 6px; } .gd-part small { color: var(--dim); text-align: right; }
 .gd-mp { text-align: center; font: 22px var(--serif); color: #e7a85b; display: flex; gap: 8px; justify-content: center; align-items: center; } .gd-mp b { color: #f4ecd6; }
+/* Local Prices carries eight columns: the good panel is wider than the 440px side default, so the whole table fits without a scrollbar */
+#panel[data-kind="side"][data-screen="good"] { width: 640px }
+#app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + 640px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 640px - 500px) }
+#app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 640px - 40px) }
 .gd-tbl { overflow: auto; } table.gd-lt { width: 100%; border-spacing: 0 3px; font-size: 13px; }
 table.gd-lt th { padding: 4px 5px; font: 600 12px var(--serif); color: #e7dcc0; text-align: left; white-space: nowrap; background: linear-gradient(180deg, #3d4e5a, #2f3c45); cursor: pointer; }
 table.gd-lt th.n, table.gd-lt td.n { text-align: right; } table.gd-lt td { padding: 3px 5px; height: 34px; background: linear-gradient(180deg, #3a4954, #2c363e); font-variant-numeric: tabular-nums; }
