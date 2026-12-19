@@ -264,6 +264,7 @@ export function ownersDraw(ctx) {
   // REVIEW-MONEY-FLOW fix (16 Dec 2026): I_n is read ONCE per nation from the pool before this week's draws (s.7); it
   // was read per state from what the earlier states had left, so a nation's later states drew a little less
   const In0 = new Float64Array(world.dims.nNations);
+  const out = (world.flows.ownersOut ??= new Float64Array(In0.length));   // net draw for spending (ai/gaps.js pool income)
   for (let n = 0; n < In0.length; n++) In0[n] = OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]);
   for (let s = 0; s < nat.length; s++) {
     const n = nat[s];
@@ -273,7 +274,7 @@ export function ownersDraw(ctx) {
       const g = s * nP + p, Ig = In * H.heads[g] / hs[n];
       lab.ownI[g] = Ig;
       const draw = Math.min(Math.max(0, world.nations.ownersCash[n]), Math.max(0, Ig - H.cash[g]));
-      if (draw > 0) payToGroup(world, HOLDER.OWNERS, n, s, p, draw);
+      if (draw > 0) { payToGroup(world, HOLDER.OWNERS, n, s, p, draw); out[n] += draw; }
     }
   }
 }
@@ -624,7 +625,7 @@ export function afterMarket(ctx) {
     for (const p of [LP.pr, LP.ge]) {
       if (p < 0) continue;
       const g = s * nP + p, extra = H.cash[g] - lab.ownI[g];
-      if (extra > 0) pay(world, HOLDER.HOUSEHOLDS, g, HOLDER.OWNERS, n, extra);
+      if (extra > 0) { pay(world, HOLDER.HOUSEHOLDS, g, HOLDER.OWNERS, n, extra); if (world.flows.ownersOut) world.flows.ownersOut[n] -= extra; }
     }
   }
 }
