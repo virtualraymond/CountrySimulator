@@ -28,8 +28,8 @@ export const CARD_IDS = Object.freeze(['none', 'lend', 'bailout', 'fail', 'suspe
 export const GATES = Object.freeze({ RATE: 'T-29', LOLR: 'T-38', LIMITS: 'T-44' });
 const CARD_TEXT = {
   lend: ['life-ring', 'Lend as last resort', 'The central bank lends the banks the metal they need this week.'],
-  bailout: ['treasury', 'Bail the banks out', 'The treasury pays the missing capital; depositors lose nothing.'],
-  fail: ['broken-bank', 'Let the banks fail', 'Depositors lose part of their money; owners put capital back.'],
+  bailout: ['treasury', 'Bail the banks out', 'Owners pay first. The treasury covers what it can. Depositors share any remaining loss.'],
+  fail: ['broken-bank', 'Let the banks fail', 'Owners pay first. Depositors, including the treasury, share any remaining loss.'],
   suspend_gold: ['gold', 'Suspend gold payments', 'Gold is kept in the vaults; the currency goes onto paper.'],
 };
 
@@ -155,7 +155,7 @@ function cardsHtml(m) {
         title: 'One card per Panic; it cannot be taken back.' })
         : `${lockChip(why ? `locked: ${why}` : 'locked', card === 'lend' ? GATES.LOLR : null)}`}</div></div>`;
   }).join('');
-  return `<div class="card"><div class="alertline tn tn-neg">${icon('broken-bank')}<b>Panic: choose how to meet it.</b> <span>If no card is played, the banks are let fail.</span></div>`
+  return `<div class="card"><div class="alertline tn tn-neg">${icon('broken-bank')}<b>Panic: choose how to meet it.</b> <span>If no card is played, the banks are let fail. Costs use current balances and can change before failure.</span></div>`
     + `<div class="cards">${list}</div>${pvSlot('card')}</div>`;
 }
 

@@ -1,6 +1,8 @@
 // AI scoring helpers (specs/P7-ai.md s.4-8). Pure functions, pinned by tests/p7-ai.test.js against the spec's
 // worked numbers: DONE once pinned. Units: money in the nation's own currency, rates as yearly fractions, weeks.
 
+import { failureCut } from '../finance/banks.js';
+
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
 /** shortageCut(sig) -> 1 - 0.5 x sig (sig: P3 shortage signal of the scarcest input, 0..1). DONE. */
@@ -80,13 +82,13 @@ export const stepLimit = (f, Fstar) => f + clamp(Fstar - f, -0.03, 0.03);
 
 
 /**
- * cardCosts({ D, capital, loss12, treasury, lolr }) -> { hole, cut, fail, bailout, lend } (s.6). DONE.
- * hole = max(0, -capital) + 0.016 D + loss12; cut = min(0.30 D, hole); fail = 1.05 cut;
- * bailout = hole x (1 + 0.2 [treasury < hole]); lend = 0.9 fail only with T-38 (lolr) and capital > 0, else null.
+ * Use actual losses for an insolvent bank. While still solvent, retain the AI's
+ * stress estimate of another loss equal to the last year's losses at zero capital.
  */
-export function cardCosts({ D, capital, loss12, treasury, lolr = false }) {
-  const hole = Math.max(0, -capital) + 0.016 * Math.max(0, D) + Math.max(0, loss12);
-  const cut = Math.min(0.30 * Math.max(0, D), hole);
+export function cardCosts({ D, capital, loss12, treasury, owners = 0, lolr = false }) {
+  const stressed = capital < 0 ? capital : -Math.max(0, loss12);
+  const { need, recap, cut } = failureCut(stressed, D, owners, treasury);
+  const hole = need - recap;
   const fail = 1.05 * cut;
   const bailout = hole * (1 + (treasury < hole ? 0.2 : 0));
   const lend = lolr && capital > 0 ? 0.9 * fail : null;
@@ -96,8 +98,6 @@ export function cardCosts({ D, capital, loss12, treasury, lolr = false }) {
 /**
  * pickCard(costs, allowed, preferred) -> card id: the lowest cost among allowed ('lend' | 'bailout' | 'fail', a cost
  * of null = not allowed); the personality default `preferred` instead when its cost <= 1.10 x the lowest (s.6). DONE.
- * Worked (hole 11,800): rich treasury, default fail -> fail (12,390 <= 12,980); default bailout -> bailout;
- * treasury 5,000, default bailout -> fail (14,160 > 13,629).
  */
 export function pickCard(costs, allowed, preferred) {
   let best = null, low = Infinity;

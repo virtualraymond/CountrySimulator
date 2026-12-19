@@ -77,7 +77,14 @@ const A = {
   panic: ['red', 'broken-bank', (a, N) => `Panic in ${N.nation(a.nation)}'s banks: a year's losses are ${pct(a.loss_share)} of their capital`, () => [L.cards, L.rate, L.banks]],
   strain: ['amber', 'timer', (a, N) => `Strain in ${N.nation(a.nation)}'s banks: confidence fell ${num(a.conf_drop, 0)} points; ${a.timer ?? 13} weeks to steady them`, () => [L.rate, L.credit, L.banks]],
   'continent-crisis': ['red', 'broken-bank', (a) => `A continent-wide banking crisis: ${pct(a.panic_deposit_share)} of deposits are in panic`, () => [L.credit, L.banks]],
-  'bank-failure': ['red', 'broken-bank', (a, N) => `Banks in ${N.nation(a.nation)} failed: deposits cut ${pct(a.cut_share)}${a.bailout ? ' (bailed out)' : ''}`, () => [L.banks, L.works, L.credit]],
+  'bank-failure': ['red', 'broken-bank', (a, N) => {
+    const title = `Banks in ${N.nation(a.nation)} failed`;
+    if (a.recap == null) return `${title}. Deposits cut ${pct(a.cut_share)}${a.bailout ? ' (bailed out)' : ''}`;
+    const jobs = a.professions?.map((p) => N.prof(p)).join(', ');
+    return `${title}. Owners paid ${money(a.recap)}. Treasury lost ${money(a.treasuryLoss)} in deposits and paid ${money(a.rescued)} in aid. `
+      + `Deposit cut ${pct(a.cut_share)}. Businesses lost ${money(a.businesses)}. Households lost ${money(a.households)}${jobs ? ' (' + jobs + ')' : ''}.`
+      + (a.shortfall > 0 ? ` Capital still needed ${money(a.shortfall)}.` : '');
+  }, () => [L.budget, L.banks, L.credit]],
   'tax-crisis': ['red', 'scroll', (a, N) => `Tax crisis in ${N.nation(a.nation)}: debt is ${pct(a.debt_output)} of yearly output`, () => [L.debt, L.budget]],
   'gold-drain': ['amber', 'gold', (a, N) => `Gold drain in ${N.nation(a.nation)}: the vault lost ${pct(a.lost)} in 13 weeks`, () => [L.currency, L.rate, L.trade]],
   // P4 (labour, population)

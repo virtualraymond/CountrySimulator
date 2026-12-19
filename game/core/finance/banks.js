@@ -144,18 +144,18 @@ export function panicStep(inPanic, loss12, normalCap) {
   return null;
 }
 
-/**
- * failureCut(capital, deposits) -> { cut, share, recap } for a bank with capital < 0. DONE (money s.9, R4 rules 5, 7).
- * need = -capital + 1.6% x deposits; share = min(30%, need / deposits) of positive deposits; cut = share x deposits;
- * recap = what owners must still put in to reach 1.6% of the deposits left (capped later by their cash).
- */
-export function failureCut(capital, deposits) {
-  const D = Math.max(deposits, 1);
-  const need = -capital + BANK.MIN_CAPITAL * D;
-  const share = clamp(need / D, 0, BANK.CUT_CAP);
-  const cut = share * D;
-  const recap = Math.max(0, BANK.MIN_CAPITAL * (D - cut) - (capital + cut));
-  return { cut, share, recap };
+/** Each payment raises capital AND reduces deposits. Solve K+x = r(D-x) before allocating losses. */
+export function failureCut(capital, deposits, owners = 0, treasury = 0, bailout = false, positiveCash = deposits) {
+  const D = Math.max(0, deposits), r = BANK.MIN_CAPITAL;
+  const need = capital < 0 ? (r * D - capital) / (1 + r) : 0;
+  const recap = Math.min(need, Math.max(0, owners), D);
+  const rescued = bailout ? Math.min(need - recap, Math.max(0, treasury), D - recap) : 0;
+  const remaining = D - recap - rescued, eligible = Math.max(0, positiveCash - recap - rescued);
+  const gap = need - recap - rescued;
+  const cut = Math.min(gap, BANK.CUT_CAP * Math.min(remaining, eligible));
+  const share = eligible > 0 ? cut / eligible : 0;
+  const treasuryLoss = Math.max(0, treasury - rescued) * share;
+  return { need, recap, rescued, cut, share, treasuryLoss, shortfall: (gap - cut) * (1 + r) };
 }
 
 /** dividendDue(capital, loans, deposits) -> this month's dividend (10% of capital above 10% of max(loans, 0.2 x deposits)). DONE. */
@@ -891,38 +891,45 @@ function holdersOf(world, n) {
 }
 
 /**
- * fail(ctx, n, { bailout }): a bank with capital < 0 (callers check week >= noFailUntil). One CUT of
- * failureCut(capital, deposits): that amount is spread over every holder of n with cash > 0 in proportion to its
- * cash; RECAP from OWNERS[n] up to 1.6% of deposits (capped by their cash); conf = max(conf, 10); loss record
- * cleared; panic off; freezeUntil = week + 26; noFailUntil = week + 104; failures += 1. Reasons 'fail', 'recap';
- * alert 'bank-failure'. bailout: BAILOUT of the hole (to 1.6% of deposits) from TREASURY[n], up to its cash,
- * replaces the cut; any hole left is cut as usual (bonds for a short treasury: bonds package).
+ * Quote against the same positive cash balances used to distribute losses.
+ * Coin hoards reduce the aggregate deposit base but have no individual owner records.
  */
+export function failureQuote(world, n, bailout, holders) {
+  if (world.week < world.banks.noFailUntil?.[n] || world.banks.capital[n] >= 0) return failureCut(0, 0);
+  holders ??= holdersOf(world, n);
+  let cash = 0;
+  for (const [type, id] of holders) {
+    const c = cashCell(world, type, id);
+    cash += Math.max(0, c.obj[c.key]);
+  }
+  return failureCut(world.banks.capital[n], world.banks.deposits[n], world.nations.ownersCash[n],
+    world.nations.treasury[n], bailout, cash);
+}
+
 export function fail(ctx, n, { bailout = false } = {}) {
   const world = ctx.world, B = world.banks, week = world.week;
-  if (!(B.capital[n] < 0)) return;
-  const capital0 = B.capital[n], deposits0 = B.deposits[n];
-  if (bailout) {
-    const hole = -B.capital[n] + BANK.MIN_CAPITAL * Math.max(0, B.deposits[n]);
-    const rescued = bankOp(ctx, n, OP.BAILOUT, HOLDER.TREASURY, n, Math.min(hole, Math.max(0, world.nations.treasury[n])));
-    if (world.fiscal) bookSpend(world, n, LINE.BANK_RESCUE, rescued);      // the budget's bank-rescue line
+  if (!(B.capital[n] < 0) || week < B.noFailUntil[n]) return;
+  const capital0 = B.capital[n], deposits0 = B.deposits[n], holders = holdersOf(world, n);
+  const { recap, rescued, cut, share, shortfall } = failureQuote(world, n, bailout, holders);
+  if (recap > 0) bankOp(ctx, n, OP.RECAP, HOLDER.OWNERS, n, recap);
+  if (rescued > 0) {
+    bankOp(ctx, n, OP.BAILOUT, HOLDER.TREASURY, n, rescued);
+    if (world.fiscal) bookSpend(world, n, LINE.BANK_RESCUE, rescued);
   }
-  let cut = 0, share = 0;
-  if (B.capital[n] < 0) {
-    ({ cut, share } = failureCut(B.capital[n], B.deposits[n]));
-    const hs = holdersOf(world, n);
-    let pos = 0;
-    for (const [t, id] of hs) { const c = cashCell(world, t, id); if (c.obj[c.key] > 0) pos += c.obj[c.key]; }
-    cut = Math.min(cut, pos);
-    if (cut > 0) {
-      for (const [t, id] of hs) {
-        const c = cashCell(world, t, id), v = c.obj[c.key];
-        if (v > 0) bankOp(ctx, n, OP.CUT, t, id, cut * v / pos);
-      }
-    }
+  let households = 0, businesses = 0, treasuryLoss = 0;
+  const professions = [], nP = world.households.cash.length / world.states.nation.length;
+  if (share > 0) for (const [type, id] of holders) {
+    const c = cashCell(world, type, id), cash = c.obj[c.key];
+    if (!(cash > 0)) continue;
+    const loss = bankOp(ctx, n, OP.CUT, type, id, cash * share);
+    if (type === HOLDER.TREASURY) {
+      treasuryLoss = loss;
+      world.flows.treasuryDepositLoss[n] += loss;
+    } else if (type === HOLDER.HOUSEHOLDS) {
+      households += loss;
+      if (!professions.includes(id % nP)) professions.push(id % nP);
+    } else businesses += loss;
   }
-  const recap = Math.min(Math.max(0, BANK.MIN_CAPITAL * B.deposits[n] - B.capital[n]), Math.max(0, world.nations.ownersCash[n]));
-  bankOp(ctx, n, OP.RECAP, HOLDER.OWNERS, n, recap);
   B.conf[n] = Math.max(B.conf[n], BANK.CONF_AFTER_FAIL);
   B.lossRing.fill(0, n * 12, n * 12 + 12);
   B.loss12[n] = 0;
@@ -933,9 +940,9 @@ export function fail(ctx, n, { bailout = false } = {}) {
   B.room[n] = 0;
   const actor = { type: 'bank', id: n };
   ctx.reason({ kind: 'bank', actor, act: 'fail', amount: cut, because: [{ factor: 'capital', value: capital0 },
-    { factor: 'deposits', value: deposits0 }, { factor: 'cut_share', value: share }] });
+    { factor: 'deposits', value: deposits0 }, { factor: 'cut_share', value: share }, { factor: 'treasury_loss', value: treasuryLoss }, { factor: 'rescue', value: rescued }] });
   ctx.reason({ kind: 'bank', actor, act: 'recap', amount: recap });
-  ctx.alert({ kind: 'bank-failure', nation: n, cut_share: share, bailout, professions: null });
+  ctx.alert({ kind: 'bank-failure', nation: n, cut_share: share, bailout, professions, recap, rescued, treasuryLoss, households, businesses, shortfall });
   HOOKS.noteFailure(world, n, share);                       // P5-politics memories and windows
 }
 

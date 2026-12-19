@@ -141,7 +141,7 @@ test('bank rescues and licences bought each land on their own line', async () =>
   // bank rescue: the bailout of a failing bank
   const { fail } = await import('../core/finance/banks.js');
   const n = world.dims.nNations - 1;
-  nat.treasury[n] = 1e9; world.banks.capital[n] = -1000;
+  nat.ownersCash[n] = 0; nat.treasury[n] = 1e9; world.banks.capital[n] = -1000;
   const b0 = spent(world, n, LINE.BANK_RESCUE), tr0 = nat.treasury[n];
   fail(ctx, n, { bailout: true });
   assert.ok(tr0 - nat.treasury[n] > 0, 'the treasury paid');

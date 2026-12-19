@@ -54,7 +54,7 @@ export function crisis(ctx, n, d) {
   if (B && c && B.panic[n] === 1 && !c.card[n] && !ai.cardDone[n]) {
     units += 3;
     const t = tools(world, tables, n);
-    const costs = cardCosts({ D: B.deposits[n], capital: B.capital[n], loss12: B.loss12[n], treasury: world.nations.treasury[n], lolr: t.lolr });
+    const costs = cardCosts({ D: B.deposits[n], capital: B.capital[n], loss12: B.loss12[n], owners: world.nations.ownersCash[n], treasury: world.nations.treasury[n], lolr: t.lolr });
     const allowed = ['fail'];
     if (world.nations.banking[n] >= BANKING.CHARTERED) allowed.push('bailout');
     if (t.lolr) allowed.push('lend');

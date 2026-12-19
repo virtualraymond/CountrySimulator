@@ -181,8 +181,10 @@ test('Budget panel: every tax and spending order still renders as a button, in t
   const m = model({ taxOn: Uint8Array.from([1, 1, 1, 1, 1]), taxOpen: Uint8Array.from([1, 1, 1, 1, 1]), taxQ: Uint8Array.from([0, 0, 0, 0, 0]),
     taxRate: f([0.5, 0.1, 0, 0.05, 0]), taxWeek: f([10, 5, 0, 2, 0, 1, ...new Array(6).fill(0)]),
     spendLevel: f([1, 1, 1, 1, 1, 1, 1, 1, ...new Array(nL - 8).fill(0), ...new Array(nL).fill(0)]), spendWeek: f([...new Array(nL).fill(1), ...new Array(nL).fill(0)]),
-    treasury: f([500, 400]), works: Uint8Array.from([0, 0]) });
+    treasuryDepositLoss: f([20, 0]), treasury: f([500, 400]), works: Uint8Array.from([0, 0]) });
   const h = budget.html(m);
+  assert.match(text(h), /Treasury deposits lost .20 outside spending/);
+  assert.doesNotMatch(text(budget.html(model())), /Treasury deposits lost/);
   assert.ok(h.includes('data-sec="Revenue"') && h.includes('data-sec="Expenses"'), 'foldable Revenue and Expenses sections');
   for (const k of ['head', 'land', 'profit']) {
     assert.ok(new RegExp(`data-cmd="set_tax"[^>]*&quot;tax&quot;:&quot;${k}&quot;,&quot;rate&quot;`).test(h), `${k}: rate stepper sends set_tax`);

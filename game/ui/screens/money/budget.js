@@ -622,7 +622,10 @@ export function html(m) {
   // ours: V3 shows the balance only; a deficit or a short treasury gets one line with its levers
   const adv = budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint, tLevy });
   const funding = m.get('stateWorks');
-  return (/adv-(neg|warn)/.test(adv) ? adv : '')
+  const loss = m.v('treasuryDepositLoss') ?? 0;
+  const afterLoss = tIn - tSpend - loss;
+  const lossRow = loss > 0 ? `<div class="alertline tn tn-neg">${icon('broken-bank')}<span>Bank failure · Treasury deposits lost ${fmtMoney(loss)} outside spending. Weekly budget after this loss ${fmtMoney(afterLoss)}.</span></div>` : '';
+  return lossRow + (/adv-(neg|warn)/.test(adv) ? adv : '')
     + (m.a?.taxPressure ? `<p>Tax pressure · ${TAX_NAMES[m.a.taxPressure[me]]} · ${TAX_LEGITIMACY[m.a.taxPressure[me]]>0?'+':''}${TAX_LEGITIMACY[m.a.taxPressure[me]]} legitimacy <button data-open="interests">Government · ${m.a.legitimacy[me]}/100</button></p>` : '')
     + revenueSection(m, taxes, tIn)
     + expensesSection(m, spend, tSpend, funding)

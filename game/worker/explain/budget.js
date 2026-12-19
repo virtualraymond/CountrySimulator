@@ -63,6 +63,8 @@ function balance(env, args, id) {
   }
   const lines = ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' });
   const extra = [info('treasury', 'Cash in the treasury now', 'treasury', w.nations.treasury[n], { unit: 'money' })];
+  const loss = w.flows.treasuryDepositLoss?.[n] ?? 0;
+  if (loss > 0) extra.push(info('deposit_loss', 'Bank deposit loss outside spending', 'broken-bank', -loss, { unit: 'money' }));
   // A check: food guarantees and export subsidies are budget lines now (V3WAY-17DEC s.1), so flows.treasuryOut (every
   // treasury payment) should equal the booked lines. Anything left over is shown, and only when it is over 0.5% of the booked spend.
   let booked = 0;
