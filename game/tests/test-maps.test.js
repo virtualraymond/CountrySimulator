@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadTables } from '../data/load.js';
 import { createWorld } from '../core/state.js';
@@ -111,8 +110,5 @@ test('test5 numbers match model3.py (spot checks, monthly -> weekly)', async () 
 });
 
 test('maps are exactly what tools/make-test-maps.js writes (re-runnable, no hand edits)', async () => {
-  const file = new URL('../maps/test5/states.json', import.meta.url);
-  const before = await readFile(file, 'utf8');
-  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-test-maps.js', import.meta.url))]);
-  assert.equal(await readFile(file, 'utf8'), before);
+  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-test-maps.js', import.meta.url)), '--check']);
 });

@@ -2,6 +2,7 @@
 // acceptance rows T1, T2, T21, T22. Light: test5, a few weeks, one seed; no DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHost } from '../worker/host.js';
 import { IN, OUT } from '../worker/protocol.js';
@@ -183,7 +184,7 @@ function coreAlertKinds() {
       else if (f.endsWith('.js')) for (const m of readFileSync(p, 'utf8').matchAll(/alert\(\{\s*kind:\s*(?:([a-z.]+)\s*===?\s*-?\d+\s*\?\s*)?'([a-z-]+)'(?:\s*:\s*'([a-z-]+)')?/g)) { kinds.add(m[2]); if (m[3]) kinds.add(m[3]); }
     }
   };
-  walk(new URL('../core', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'));
+  walk(fileURLToPath(new URL('../core', import.meta.url)));
   return kinds;
 }
 
