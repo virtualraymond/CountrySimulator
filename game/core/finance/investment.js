@@ -37,9 +37,9 @@ export const INVEST = Object.freeze({
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
   // Site limit, as in Victoria 3 in our units (Raymond, 18 Dec 2026): V3 opens 1 + 0.05 x construction a week, and 0.05 =
   // 1 / 20, the most one V3 project may take a week at the start (base 10 + urbanization 10), so open projects can use
-  // all the points. A site here takes about 3 points a week (buildWeeks), so the same rule is 1 + points / 3.
-  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, SITE_RATE: 3,
-  SITES_BASE: 1, SITES_PER_CP: 0.05 * 20 / 3,   // private production sites open <= 1 + V3_PER_CP x V3_PROJECT_MAX / SITE_RATE x points a week
+  // all the points. A site here takes about SITE_RATE points a week (buildWeeks), so the same rule is 1 + points / SITE_RATE.
+  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, SITE_RATE: 0.6,
+  SITES_BASE: 1, SITES_PER_CP: 0.05 * 20 / 0.6,   // private production sites open <= 1 + V3_PER_CP x V3_PROJECT_MAX / SITE_RATE x points a week
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
@@ -52,7 +52,8 @@ export const INVEST = Object.freeze({
   // points (farm 25, mine 30, steelworks 55, railway 70), never under 3 months or over 18. Was 12 + 0.2 x (cw - 15), 12-24.
   // Raymond, 17 Dec 2026: faster, not wider: three construction points a week per level, so weeks = points / 3, 1 to 6 months
   // (the queue's points go to fewer sites at once instead of spreading over many slow ones).
-  MONTHS_MIN: 1, MONTHS_MAX: 6, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 4 / 52,
+  // Raymond, 18 Dec 2026: construction 5x slower per project: 0.6 points a week per level, so weeks = points / 0.6, 5 to 30 months.
+  MONTHS_MIN: 5, MONTHS_MAX: 30, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 20 / 52,
   PRIORITY_BID: 1.2,        // state priority projects pay 20% more for materials
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the
@@ -111,7 +112,7 @@ function buildYears(world, tables, s, row) {
   return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
-/** buildWeeks(crewWeeks) -> whole weeks: months = clamp(12 + 0.2 x (crewWeeks - 15), 12, 24), x 52/12, rounded. DONE. */
+/** buildWeeks(crewWeeks) -> whole weeks: months = clamp(5 + 20/52 x (crewWeeks - 13), 5, 30), x 52/12, rounded (about points / 0.6). DONE. */
 export function buildWeeks(crewWeeks) {
   const months = clamp(INVEST.MONTHS_MIN + INVEST.MONTHS_PER_CW * (crewWeeks - INVEST.MONTHS_BASE_CW),
     INVEST.MONTHS_MIN, INVEST.MONTHS_MAX);

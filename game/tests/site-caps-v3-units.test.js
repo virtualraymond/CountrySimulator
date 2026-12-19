@@ -16,8 +16,8 @@ test('both caps let the open sites use what the sector makes, as in Victoria 3',
     'points the capped sites take a week = points made, as V3 0.05 x 20 = 1');
   assert.equal(SECTOR.GOV_BASE, 1);
   assert.equal(SECTOR.GOV_PER_CP, INVEST.SITES_PER_CP, 'the government cap uses the same units');
-  // 30 points a week: V3 would open 1 + 0.05 x 30 x (20 / 3) project-equivalents; here 11 sites
-  assert.equal(Math.floor(INVEST.SITES_BASE + INVEST.SITES_PER_CP * 30), 11);
+  // 30 points a week: V3 would open 1 + 0.05 x 30 x (20 / 0.6) project-equivalents; here 51 sites
+  assert.equal(Math.floor(INVEST.SITES_BASE + INVEST.SITES_PER_CP * 30), 51);
 });
 
 test('SITE_RATE is what a site of every building type takes a week', async () => {
@@ -26,6 +26,6 @@ test('SITE_RATE is what a site of every building type takes a week', async () =>
     const cw = crewPerUnit(row);
     if (!(cw > 0)) continue;
     const rate = cw / buildWeeks(cw);
-    assert.ok(Math.abs(rate - INVEST.SITE_RATE) <= 0.5, `${row.id}: ${rate.toFixed(2)} points a week`);
+    assert.ok(Math.abs(rate - INVEST.SITE_RATE) <= 0.15, `${row.id}: ${rate.toFixed(2)} points a week`);
   }
 });
