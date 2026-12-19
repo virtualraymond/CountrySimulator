@@ -385,28 +385,31 @@ function shelvesOf(world, tables) {
  * routes' flows will land: extra), the source's shrinks by D. A region end is linear: its slope x the change of flow (D / H).
  * margin(D) = margin - drop(D) - conv x rise(D) (margin = destination price - landed, dst money; conv = d landed / d source
  * price). Monotone in D: solved by 60 halvings between the largest shipment back and the largest one out.
+ * othersIn / othersOut (planJointly): the transfers the other routes plan this week into the destination and out of the
+ * source (goods, any sign): the destination reads its price at its shelf plus them, the source at its shelf less them,
+ * and the source can give only what they leave on its shelf.
  */
-function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase) {
+function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase, othersIn = 0, othersOut = 0) {
   const m = world.markets, nG = world.dims.nGoods, H = ROUTE_HORIZON, cov = coverOf(tables)[g], eta = etaOf(tables)[g];
   const dReg = isRegionEnd(route.dst), sReg = isRegionEnd(route.src);
   let drop, rise, lo, hi, pipeAdj = 0;
   const cap = Math.max(4 * Math.max(flowBase, 1), 1) * H;
   if (dReg) {
     const sl = endSlope(world, tables, route.dst, g, true);
-    drop = (D) => sl * D / H; lo = -flowBase * H;
+    drop = (D) => sl * (othersIn + D) / H; lo = -flowBase * H;
   } else {
-    const i = at(world, route.dst, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i] + extra);
+    const i = at(world, route.dst, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i] + extra + othersIn);
     const p0 = shelfPrice(a, eta, S0, F, cov);
-    pipeAdj = shelfPrice(a, eta, Math.max(0, shelf[i]), F, cov) - p0;   // the goods in the pipe will land: the margin is read at the shelf plus them
+    pipeAdj = shelfPrice(a, eta, Math.max(0, shelf[i]), F, cov) - p0;   // the goods in the pipe and the others' plans will land: the margin is read at the shelf plus them
     drop = (D) => p0 - shelfPrice(a, eta, Math.max(0, S0 + D), F, cov); lo = -S0;
   }
   if (sReg) {
     const sl = endSlope(world, tables, route.src, g, false);
-    rise = (D) => sl * D / H; hi = cap;
+    rise = (D) => sl * (othersOut + D) / H; hi = cap;
   } else {
-    const i = at(world, route.src, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i]);
+    const i = at(world, route.src, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i]), left = Math.max(0, S0 - othersOut);
     const p0 = shelfPrice(a, eta, S0, F, cov);
-    rise = (D) => shelfPrice(a, eta, Math.max(0, S0 - D), F, cov) - p0; hi = S0;
+    rise = (D) => shelfPrice(a, eta, Math.max(0, left - D), F, cov) - p0; hi = left;
   }
   if (dReg && !sReg) lo = -flowBase * H;
   if (!dReg && sReg) hi = cap;
@@ -417,6 +420,37 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
   if (gap(0) > 0) D = gap(hi) >= 0 ? hi : halve(gap, 0, hi);
   else D = gap(lo) <= 0 ? lo : halve(gap, lo, 0);
   return D / H;
+}
+
+/**
+ * planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf) -> Float64Array: each planned route's target.
+ * Routes plan jointly (markets-trade.md, 18 Dec 2026): one shelf (a state market's or an overseas region's, one good)
+ * is shared by every route into or out of it, whatever nation's traders run them, as Victoria 3 prices a good from all
+ * its imports and exports together. The routes in plan (kept, can ship) book in order of margin over landed cost, the
+ * most profitable first, as buyers buy the cheapest first: each plans its transfer against the shelves at both ends as
+ * the routes before it left them, so no shelf and no price gap is counted twice. A plan that would cut a flow below zero
+ * frees only that flow. Routes in solo (blocked or guaranteed: their flow is not their plan) plan alone and book nothing.
+ * (One pass, not an equilibrium: routes with a constant margin a unit are substitutes, so repeated passes only trade
+ * the same gap back and forth between them.)
+ */
+function planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf) {
+  const nGd = world.dims.nGoods, H = ROUTE_HORIZON, out = new Float64Array(routes.length);
+  const one = (k, oIn, oOut) => {   // the weekly flow change of route k, the earlier plans given
+    const r = routes[k];
+    return Math.max(-bases[k], planStock(world, tables, r, r.good, margins[k], r.conv,
+      isRegionEnd(r.dst) ? 0 : pipe.get(r.dst * nGd + r.good) ?? 0, shelf, bases[k], oIn, oOut));
+  };
+  for (const k of solo) out[k] = Math.max(0, bases[k] + one(k, 0, 0));
+  const rate = (k) => (routes[k].landed > 0 ? margins[k] / routes[k].landed : margins[k]);
+  plan.sort((a, b) => rate(b) - rate(a) || a - b);
+  const net = new Map();   // per (end, good): the booked plans' goods in less goods out, over the horizon
+  for (const k of plan) {
+    const r = routes[k], kIn = r.dst * nGd + r.good, kOut = r.src * nGd + r.good;
+    const x = one(k, net.get(kIn) ?? 0, -(net.get(kOut) ?? 0));
+    out[k] = Math.max(0, bases[k] + x);
+    if (x !== 0) { net.set(kIn, (net.get(kIn) ?? 0) + x * H); net.set(kOut, (net.get(kOut) ?? 0) - x * H); }
+  }
+  return out;
 }
 
 /** halve(f, lo, hi) -> x in [lo, hi] with f(x) = 0 by 60 halvings, f decreasing, f(lo) > 0 > f(hi). */
@@ -1164,6 +1198,7 @@ function stepFlows(ctx) {
     pipe.set(k, (pipe.get(k) ?? 0) + (lotQty.get(r.key) ?? 0) + r.waiting - r.flow * Math.max(0, lagOf(r, graph) - 1));   // review 18 Dec: dispatch follows planning
   }
 
+  const bases = new Float64Array(routes.length), margins = new Float64Array(routes.length), plan = [], solo = [];
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
     const g = route.good;
@@ -1173,7 +1208,6 @@ function stepFlows(ctx) {
     const c = routeCosts(ctx, route, graph, u, cOut);
     storeCosts(world, route, c);
     const srcN = nationOfEnd(world, route.src), dstN = nationOfEnd(world, route.dst);
-    let target = 0;
     // Market audit T1 (16 Dec 2026): the target is built on the goods this route LANDED this week (route.arrived, set by
     // arrive), not on its current flow: the margin only reflects goods that have arrived, so a base of the flow still at
     // sea made an integral controller with a delay (overshoot, and a lasting cycle with the losing rule). T4: a route to
@@ -1189,12 +1223,21 @@ function stepFlows(ctx) {
     const conv = srcN === dstN ? 1 + TRADE.MIN_MARGIN
       : c.fx * ((1 + c.tariff - c.impSub) / (1 - FX_FEE) + TRADE.MIN_MARGIN - c.subsidy + c.expTariff);
     route.conv = conv;
-    if (route.kept) {   // (P10 speed-cold: the target only for a kept route, the only one it moves)
-      const margin = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - c.landed : route.margin;
-      target = Math.max(0, base + planStock(world, tables, route, g, margin, conv, toRegion ? 0 : pipe.get(route.dst * nGd + g) ?? 0, shelf, base));
-    }
     route.guaranteed = isRegionEnd(route.dst) || !mayGuarantee ? -1 : guaranteeAt(world, tables, route.dst, g);
     if (route.guaranteed >= 0 && route.guaranteed !== srcN) route.guaranteed = -1;   // home sources only
+    bases[k] = base;
+    if (route.kept) {   // (P10 speed-cold: the target only for a kept route, the only one it moves)
+      margins[k] = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - c.landed : route.margin;
+      (route.blocked == null && route.guaranteed < 0 ? plan : solo).push(k);
+    }
+  }
+  // every kept route that can ship plans against the shelves as the others' plans leave them (planJointly)
+  const targets = planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf);
+
+  for (let k = 0; k < routes.length; k++) {
+    const route = routes[k], g = route.good, base = bases[k];
+    const toRegion = isRegionEnd(route.dst), stateState = !toRegion && !isRegionEnd(route.src);
+    let target = targets[k];
     // "A route that loses money shrinks by a quarter a week" (markets s.4.3): losing = the destination is expected to pay less
     // than the route's cost (goods + freight + duty). Earning less than the 3% minimum margin is not a loss. Routes between two
     // state markets need no such rule: their gap turns negative and they ship back toward 0 (and stop buying above their bid).
