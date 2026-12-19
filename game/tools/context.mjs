@@ -43,7 +43,7 @@ export function lookup(db,topic) {
     const hit=rank(r.line);
     if(!hit) return 0;
     const decision=r.section==='design' && !r.source.startsWith('INDEX.md:') && /^[-*] /.test(r.line);
-    return hit*10+rank(r.heading)+rank(r.source)+(decision?12:0);
+    return (r.section==='design'&&rank(r.line.split('**')[1]??'')===5?15:0)+hit*10+rank(r.heading)+rank(r.source)+(decision?12:0);
   });
   const paths=ranked([...db.contents.keys()], f=>{
     const text=db.contents.get(f);
@@ -62,6 +62,17 @@ export function lookup(db,topic) {
     roots,imports:links(db.forward),consumers:links(db.reverse),impactedTests:dependents(db.reverse,roots).filter(f=>f.startsWith('tests/')),
     claims:db.claims.filter(x=>matches(x,terms))};
 }
+export function briefing(data,limit=3) {
+  const take=xs=>[...new Set(xs)].slice(0,limit);
+  const commands=data.tools.filter(f=>/^tools\/(inspect|verify|v3-reference|explain|compare|economy-audit|money-audit|supply-chain|convergence|forecast-audit|invariants)\.mjs$/.test(f));
+  return {
+    rules:take(data.rules.filter(r=>!r.line.startsWith('#'))),
+    roots:data.roots,imports:take(data.imports),consumers:take(data.consumers),
+    tests:take([...data.tests,...data.impactedTests]),
+    diagnostics:take([...commands,'tools/inspect.mjs','tools/v3-reference.mjs','tools/verify.mjs']).map(f=>'node '+f+' --help'),
+    claims:data.claims
+  };
+}
 export function summary(data,o) {
   const groups={rules:['rules'],code:['code','references'],tools:['tools'],tests:['tests'],related:['roots','imports','consumers','impactedTests','claims']};
   let keys=Object.keys(groups).filter(k=>o[k]).flatMap(k=>groups[k]);
@@ -75,9 +86,14 @@ export function summary(data,o) {
 }
 cli(import.meta.url,()=>{
   const o=args('context');
-  if(o.help) return console.log('context.mjs TOPIC|FILE [--rules --tools --code --tests --related --all --changes --depth full --limit N --details --json]');
+  if(o.help) return console.log('context.mjs TOPIC|FILE [--brief --rules --tools --code --tests --related --all --changes --depth full --limit N --details --json]');
   const topic=o.words.join(' '), db=index(), data=lookup(db,topic);
   const branch=git('branch','--show-current')||git('rev-parse','--short','HEAD');
+  if(o.brief){
+    const brief=briefing(data,o.limit);
+    return print(o,{branch,topic,...brief},[branch+' | '+topic,...summary(brief,{...o,all:true}),
+      'Top hits only. Check full rules and dynamic readers.']);
+  }
   const edits=o.changes?changed():[];
   print(o,{branch,topic,...data,edits},[branch+' | '+topic,...summary(data,o),...edits.map(f=>'changed '+f),
     'Search hits and static imports only. Verify causes and read all relevant rules.']);

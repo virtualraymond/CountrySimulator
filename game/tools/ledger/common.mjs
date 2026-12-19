@@ -13,7 +13,7 @@ export const source = file => read(join(game,file));
 export const doc = file => read(join(workspace,file));
 export const main = url => !!process.argv[1] && resolve(process.argv[1]) === fileURLToPath(url);
 export const commands = {
-  'context':[['rules','tools','code','tests','related','all','changes'],['depth']],
+  'context':[['brief','rules','tools','code','tests','related','all','changes'],['depth']],
   'coordinate':[['status','overlap','merge-readiness'],['compare','target']],
   'coverage':[['changed'],['base']],
   'verify':[['changed','full','data','generated','failures'],['screen','topic','baseline','results']],

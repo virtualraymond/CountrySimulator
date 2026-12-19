@@ -1,0 +1,41 @@
+{
+  "revision": "03461e5e51b8b86736be20591a557d703160ad14",
+  "runtime": "v24.22.3",
+  "failures": [
+    {
+      "file": "tests/budget-banner-preview.test.js",
+      "name": "deficit banner suggests a head-tax rate, its £ a week, and carries the set_tax order",
+      "digest": "a47dfa01696fdf2e6757c59e66f92119c39e872bde037f27418ed17f32ffd624"
+    },
+    {
+      "file": "tests/p11-levies-ui.test.js",
+      "name": "night 3: deficit advice does not offer \"Raise a tax\" with every tax at its maximum, nor borrowing in a default spell",
+      "digest": "430e9dc1de492a6d55c6d205ee62b7cc9a186828ac408df88259c87d977f238c"
+    },
+    {
+      "file": "tests/p11-levies-ui.test.js",
+      "name": "night 3: law steps name the research they need",
+      "digest": "1b8f397efeb457b0078f7d0f7ae3c4da853f1f46474afce90f5ab364bc84aae5"
+    },
+    {
+      "file": "tests/p2-review-fixes.test.js",
+      "name": "fix 6: p2_overseas_flood passes within one year, ledger held",
+      "digest": "3e49ded21c6b824fa78ed3303c5a4ab72cee310f34bf88d11b716282638e09d3"
+    },
+    {
+      "file": "tests/p9-money.test.js",
+      "name": "M1 debt gauge and M2 service share bands",
+      "digest": "6f60c3f9b71e3a8c206f99892916624506f8834038237d3d44c647c839b2b0b8"
+    },
+    {
+      "file": "tests/p9-snapshot.test.js",
+      "name": "T1: the UI is read-only: hashWorld equal with and without the host answering every detail kind each week",
+      "digest": "33f9a80ada674c6e5c39b48670a3e1e2f834aceebacefcfdc5becea35c189548"
+    },
+    {
+      "file": "tests/warmup-confirm.test.js",
+      "name": "ANSWER W1 (c): the unclaimed lands have a few Proprietors and Gentry (a poor nation's share), in the start data and the warm-up seed, so their owners are paid dividend income like any other",
+      "digest": "9e0b99f3c87be76fe48d0be14a017626b8e6023eafb30559eaf9608f89ffeb64"
+    }
+  ]
+}
