@@ -344,6 +344,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
       : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}`
       : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>`
       : model.hasLaw && st.lock > 0 && k !== g.cur ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'locked' })}locked ${st.lock} wk</small>`
+      : model.hasLaw && model.imposed?.interference === 'start' ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}a Trade League demand is open: enact it or refuse it first</small>`
       : model.hasLaw && model.campaign ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
       : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
@@ -402,6 +403,25 @@ function overviewHtml(model, igs, me) {
 export const LAW_TABS = Object.freeze([['overview', 'Overview'], ['laws', 'Laws'], ['board', 'Interest Groups']]);
 
 /** lawsHtml(model, tables, { me, tab, open }) -> the screen; every tab is in the document (inactive ones hidden). */
+/**
+ * imposedHtml(v, tables) -> the open Trade League demand on the player (V3 je_law_imposition; worker/blocview.js imposeView): who demands which law, what it
+ * blocks now, and Enact / Refuse with their effects on hover. '' when there is none or it is still on its card. Pure.
+ */
+export function imposedHtml(v, tables) {
+  if (!v || v.stage !== 'open') return '';
+  const from = tables?.nations?.rows?.find((r) => r.id === v.from)?.name ?? v.from;
+  const block = v.interference === 'start' ? 'Until you enact it or refuse, you can start no other law (foreign legislative interference).'
+    : v.interference === 'cancel' ? 'You have begun enacting it: until the demand ends you can\'t abandon an enactment.' : '';
+  const why = { enacting: 'already being enacted', locked: 'it failed recently: it can\'t be tried again yet', gate: 'you can\'t enact this law now' }[v.enact] ?? v.enact;
+  const enactTip = [`Start enacting ${v.lawName} with +${Math.round(v.success * 100)}% Success.${v.busy ? ' The law you are enacting now is cancelled first.' : ''}`,
+    `Chance a checkpoint moves it on: ${Math.round((v.chance ?? 0) * 100)}%.`, `Once it is in force: relations +${v.done} with ${from}.`, ...(v.principle ?? [])].join('\n');
+  const refuseTip = `Refuse the demand: relations ${v.refuse.rel} with ${from}, Trade League cohesion ${v.refuse.coh}.${v.interference === 'cancel' ? ' Its enactment is cancelled.' : ''}`;
+  return `<section class="lw-camp tn tn-warn" role="region" aria-label="Foreign legislative demand"><h3 class="sect-h">${icon('crown')}Demand from ${esc(from)}: adopt ${esc(v.lawName)}</h3>`
+    + `<p>${icon('warning')}${esc(block)}</p><p class="en-act">`
+    + (v.enact ? `<button type="button" disabled title="${esc(`${enactTip}\nNot now: ${why}.`)}">${icon('lock')}Enact (${esc(why)})</button>` : `<button type="button" data-impose="enact" title="${esc(enactTip)}">${icon('check')}Enact ${esc(v.lawName)}</button>`)
+    + ` <button type="button" data-impose="refuse" title="${esc(refuseTip)}">${icon('cross')}Refuse (relations ${v.refuse.rel}, cohesion ${v.refuse.coh})</button></p></section>`;
+}
+
 export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, previews = null } = {}) {
   const igs = tables?.interest_groups?.rows ?? [];
   const pointers = `<div class="lw-ptr">`
@@ -411,7 +431,7 @@ export function lawsHtml(model, tables, { me = 0, tab = 'laws', open = null, pre
   const tabs = `<nav class="lw-tabs" role="tablist">${LAW_TABS.map(([k, n]) => `<button type="button" role="tab" class="lw-tab${k === tab ? ' on' : ''}" data-tab="${k}" aria-selected="${k === tab}">${esc(n)}</button>`).join('')}</nav>`;
   const lawsPane = open != null && model.groups[open] ? groupHtml(model, tables, open, { me, previews }) : gridHtml(model, me, tables?.interest_groups?.rows ?? []);
   const pane = (k, html) => `<div class="lw-pane" data-pane="${k}"${k === tab ? '' : ' hidden'}>${html}</div>`;
-  return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}`
+  return `<h2 class="lw-h2">${icon('laws', { size: 20 })}Laws</h2>${tabs}${status}${imposedHtml(model.imposed, tables)}`
     + pane('overview', overviewHtml(model, igs, me) + pointers)
     + pane('laws', lawsPane)
     + pane('board', boardHtml(model, igs, me));
@@ -593,6 +613,8 @@ export function mount(target, ctx) {
     const go = e.target.closest('.lw-go');
     if (go) { enact(Number(go.dataset.lg), Number(go.dataset.step)); return; }
     if (e.target.closest('[data-cancel]')) { ctxRef.send({ kind: 'cancelCampaign', args: {} }); return; }
+    const imp = e.target.closest('[data-impose]');
+    if (imp) { ctxRef.send({ kind: 'imposeAnswer', args: { choice: imp.dataset.impose } }); return; }
     const cz = e.target.closest('[data-concede]');
     if (cz && !cz.disabled) { concede(cz.dataset.concede); return; }
     const pt = e.target.closest('[data-patron]');
@@ -659,8 +681,11 @@ export function update(snap, ctx) {
   if (!el) return;
   ctxRef = ctx;
   const model = lawModel(ctx.tables, snap, ctx.me);
+  const meId = ctx.meId ?? ctx.store?.id?.('nations', ctx.me);
+  model.imposed = (ctx.store?.lists?.impose ?? []).find((v) => v.target === meId) ?? null;
+  if (model.imposed?.interference === 'start') for (const g of model.groups) g.busy = true;   // V3 foreign_legislative_interference: no law may be started
   const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
-  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs])]), model.hasLaw, model.campaign ?? 'x', vKey]);
+  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs])]), model.hasLaw, model.campaign ?? 'x', vKey, model.imposed]);
   if (key === lastKey) return;          // redraw only when a law, eligibility, the campaign or a voice share (0.1%) changes
   lastKey = key;
   el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg, previews });
