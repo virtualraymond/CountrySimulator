@@ -98,8 +98,10 @@ test('builders: no gap, no railway candidate; a gap gives a leg candidate capped
   assert.equal(cs.length, 1);
   assert.equal(cs[0].leg, x.leg);
   close(cs[0].maxSize, x.size * 2.5);
-  // fill of a new level is full here: expected profit per unit = 52 x margin x confK
-  assert.ok(cs[0].perUnit.exp > 0);
+  // fill of a new level is full here: expected profit per unit = 52 x margin x confK, so it carries the margin's sign
+  // (at the 1836 start engines sell above base in most states, so a new line may not pay yet)
+  assert.ok(Number.isFinite(cs[0].perUnit.exp) && cs[0].perUnit.rev > 0);
+  assert.equal(Math.sign(cs[0].perUnit.exp), Math.sign(cs[0].perUnit.bal));
   // a finished site of 2 levels on the leg
   rail.finishSite(world, tables, { type: 'railway', leg: x.leg, end: x.end, size: 2 * x.size });
   close(world.legs.railOwn[2 * x.leg + x.end], 2);

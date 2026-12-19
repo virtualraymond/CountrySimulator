@@ -53,18 +53,29 @@ export const STAFF_PER_LEVEL = 0.65;
 export const EQUIP_MONTHS = 24;                 // equipment bill of a step = its capital-goods input x 24 months
 export { SPEC };
 const M2W = 12 / 52, W2M = 52 / 12;
-// Victoria 3 recipes (Raymond, 18 Dec 2026: rebalance on Victoria 3). A spec recipe V('tools5,coal10>iron40') is in V3 goods and
-// quantities (common/production_methods). It becomes ours by value share: outputs = the base row's calibrated output x V3's
-// output-value ratio to the building's base recipe; input value = our output value x V3's input/output value ratio (V3 prices,
-// goods/00_goods.txt), split by each input's V3 value share and bought at our prices. Stand-ins for V3 goods we lack are V3G.
+// Victoria 3 recipes (Raymond, 18 Dec 2026: one Victoria 3 scale). A spec recipe V('tools5,coal10>iron40') is in V3 goods and
+// quantities (common/production_methods). It becomes ours at one scale: quantity per level a week = V3 quantity x V3_QTY (the table
+// stores it per month), and every good with a V3 counterpart has basePrice = V3 cost (goods/00_goods.txt) x V3_PRICE, so a V3 chain
+// balances here as in V3. Stand-ins for V3 goods we lack (V3G: dye, lead, hardwood) convert at equal V3 value. Buildings that make a
+// service (railway: freight units) keep the per-building scale of before (fromV3Service).
 // Our goods are Victoria 3's since 18 Dec 2026 (design/goods-needs.md): legacy rows (tools/methods-legacy.json, frozen) that name a
 // retired good take its Victoria 3 successor at equal base value (RETIRED_TO); rows of building types no longer in buildings.json drop.
+export const V3_QTY = 0.35;                      // our quantity per level a week = V3 quantity x V3_QTY
+export const V3_PRICE = 0.1;                     // our basePrice = V3 cost x V3_PRICE
 export const V3P = { grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
-  sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 40, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
+  sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 50, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
   transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, telephones: 70, luxury_furniture: 60 };
 export const V3G = { wood: 'timber', hardwood: 'timber',
   sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
+/** our good id -> V3 good id, where they differ (services included: they keep their own prices) */
+export const OURS_V3 = { timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
+export const v3Of = (g) => OURS_V3[g] ?? g;
+/** goods.json basePrice before this rule (commit 0ae8e34): legacy rows and build bills convert from it at equal value */
+export const LEGACY_PRICE = {"grain":2,"potatoes":1.4,"fish":2.2,"meat":3,"canned":6.5,"timber":1.8,"cotton":2.4,"wool":2.2,"iron":3,"copper":4,"sulphur":3.5,"rubber":4,"gold":10,"silver":6,"coal":2.5,"oil":3,"lampoil":8,"electricity":5,"towngas":4,"steel":10,"tools":8,"machinery":15,"fertilizer":5,"explosives":9,"bricks":1.5,"cement":3,"glass":6,"paper":5,"ships":75,"cloth":5.5,"clothes":9.5,"furniture":6,"sugar":3,"tea":6,"coffee":5,"tobacco":3.5,"liquor":4.2,"wine":4,"silk":9,"spices":10,"porcelain":10,"finefurniture":14,"bicycles":18,"appliances":24,"autos":45,"engines":15,"luxury_furniture":14,"groceries":6.5,"telephones":24,"fabric":5.5,"clippers":64,"steamers":75};
+/** the price our goods.json carries for a good that has a V3 counterpart (null: none; the price stays) */
+export const v3Price = (g) => (v3Of(g) in V3P && !(g in V3G) && !SERVICE_GOODS.has(g) ? Math.round(V3P[v3Of(g)] * V3_PRICE * 1000) / 1000 : null);
+const SERVICE_GOODS = new Set(['railfreight', 'shipping', 'haulage', 'shoptrade', 'lodging', 'service', 'construction']);
 export { V };
 /** retired good -> [successor, per legacy row id where it differs]; quantities convert at equal base value */
 export const RETIRED_TO = { machinery: 'engines', finefurniture: 'luxury_furniture', canned: 'groceries', appliances: 'telephones', cloth: 'fabric',
@@ -74,7 +85,8 @@ function toV3Goods(list, rowId, price) {
   const out = [];
   for (const x of list ?? []) {
     const to = RETIRED_BY_ROW[rowId]?.[x.good] ?? RETIRED_TO[x.good];
-    const y = to ? { ...x, good: to, qty: r3(x.qty * price[x.good] / price[to]) } : x;
+    const tg = to ?? x.good, lp = LEGACY_PRICE[x.good] ?? price[x.good], np = price[tg];
+    const y = lp > 0 && np > 0 && lp !== np ? { ...x, good: tg, qty: r3(x.qty * lp / np) } : (to ? { ...x, good: to } : x);   // equal value at legacy prices
     const hit = out.find((z) => z.good === y.good);
     if (hit) hit.qty = r3(hit.qty + y.qty); else out.push({ ...y });
   }
@@ -82,9 +94,29 @@ function toV3Goods(list, rowId, price) {
 }
 const val3 = (m) => Object.entries(m).reduce((a, [g, q]) => a + q * V3P[g], 0);
 const byOurs = (m) => { const r = {}; for (const [g, q] of Object.entries(m)) { const o = V3G[g] ?? g; r[o] = (r[o] ?? 0) + q * V3P[g]; } return r; };
+/** V3 quantities (a side of a recipe, negatives allowed) -> ours, per month: x V3_QTY x 52/12; a stand-in converts at equal V3 value */
+function scaleV3(side) {
+  const r = {};
+  for (const [g, q] of Object.entries(side)) {
+    const o = V3G[g] ?? g;
+    r[o] = (r[o] ?? 0) + q * V3P[g] / V3P[v3Of(o)] * V3_QTY * W2M;
+  }
+  return r;
+}
+let SERVICES = new Set();                        // ids of services.json, set by build()
 /** our inputs and outputs of V3 recipe `rec`, given the base row's outputs and the building's base V3 recipe */
 function fromV3(rec, base3, baseOuts, price) {
   for (const g of [...Object.keys(rec.in), ...Object.keys(rec.out)]) if (!(g in V3P)) throw new Error(`V3 price missing: ${g}`);
+  const o3 = byOurs(rec.out), b3 = byOurs(base3.out);
+  if ([...Object.keys(o3), ...baseOuts.map((o) => o.good)].some((g) => SERVICES.has(g))) return fromV3Service(rec, base3, baseOuts, price);
+  const outs = scaleV3(rec.out);
+  const outputs = [...Object.entries(outs).filter(([, v]) => v > 0).map(([g, v]) => ({ good: g, qty: r3(v) })),
+    ...baseOuts.filter((o) => b3[o.good] == null && o3[o.good] == null).map((o) => ({ ...o }))];
+  const inputs = Object.entries(scaleV3(rec.in)).map(([g, v]) => ({ good: g, qty: r3(v) }));
+  return { inputs, outputs };
+}
+/** a building whose output is a service: the per-building scale of before (output units are freight units); goods inputs at our prices */
+function fromV3Service(rec, base3, baseOuts, price) {
   const o3 = byOurs(rec.out), b3 = byOurs(base3.out);
   // our money per V3 money, from the base row's outputs that V3's base recipe makes; each output of rec at that rate (a good the
   // base did not make, as steamers after clippers, comes in at its value share); outputs outside V3's base recipe stay as they are
@@ -143,6 +175,7 @@ const asList = (t) => (t == null ? [] : Array.isArray(t) ? t : [t]);
 export function build({ legacy = read('tools/methods-legacy.json'), goods = read('data/tables/goods.json'), services = read('data/tables/services.json'),
   profs = read('data/tables/professions.json'), techs = read('data/tables/techs.json'), spec = SPEC, buildings = read('data/tables/buildings.json') } = {}) {
   const types = new Set(buildings.rows.map((r) => r.id));
+  SERVICES = new Set(services.rows.map((g) => g.id));
   const price = Object.fromEntries([...goods.rows, ...services.rows].map((g) => [g.id, g.basePrice ?? 0]));
   const mult = Object.fromEntries(profs.rows.map((p) => [p.id, p.wageMultiplier ?? 0]));
   const techName = Object.fromEntries(techs.rows.map((t) => [t.id, t.name]));
@@ -307,8 +340,13 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         id, name: Sc.name, building: b, group: 'secondary', step: n, order: n, source: 'tools/methods-gen.js',
         ...(Sc.default ? { needs: [], needsText: 'start', start: true } : needsOf(Sc.tech)), openTech: false,
         delta: { inputs: [], outputs: [], staff: [] }, equipment: [],
+        ...(Sc.forbiddenBy ? { forbiddenBy: Sc.forbiddenBy } : {}), ...(Sc.mortality ? { mortality: Sc.mortality } : {}),   // V3 disallowing_laws, building mortality
       };
-      if (!Sc.default && Sc.v3) {                                       // Victoria 3: the delta's own output share and input/output value ratio
+      if (!Sc.default && Sc.v3 && !SERVICES.has(mainG)) {               // Victoria 3: its own quantities at the one scale (negative: less of a good)
+        row.delta.outputs = Object.entries(scaleV3(Sc.v3.out)).map(([g, v]) => ({ good: g, qty: r3(v) }));
+        row.delta.inputs = Object.entries(scaleV3(Sc.v3.in)).map(([g, v]) => ({ good: g, qty: r3(v) }));
+        row.v3 = Sc.v3.text;
+      } else if (!Sc.default && Sc.v3) {                                // a service building: the delta's own output share and input/output value ratio
         // k = our money per V3 money at technique 1 (its main output against V3's base quantity of it); every output of the
         // delta (another good, or less of the main one: farm potatoes, food-industry canning) and its inputs at that rate
         const k = Q1 * price[mainG] / (Sc.v3.base * V3P[mainG]), spend = k * val3(Sc.v3.in);
@@ -370,20 +408,26 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
 }
 
 const fmt = (rows) => rows.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
+/** a legacy-priced quantity list (the construction power steps' per-output fuel) at equal value in today's prices */
+const atEqualValue = (list, price) => (list ?? []).map((x) => ({ ...x, qty: r3(x.qty * (LEGACY_PRICE[x.good] ?? price[x.good]) / price[x.good]) }));
 export function write(out) {
+  const price = Object.fromEntries(read('data/tables/goods.json').rows.map((g) => [g.id, g.basePrice ?? 0]));
+  const construction = CONSTRUCTION_STEPS.map((r) => (r.delta.perOutput ? { ...r, delta: { ...r.delta, perOutput: atEqualValue(r.delta.perOutput, price) } } : r));
   const mt = `{\n  "table": "methods",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js (rows of buildings without a spec: tools/methods-legacy.json)",\n  "rows": [\n${fmt(out.methods)}\n  ]\n}\n`;
-  const st = `{\n  "table": "methodsteps",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js",\n  "rows": [\n${fmt([...out.steps, ...COTTAGE, ...CONSTRUCTION_STEPS])}\n  ]\n}\n`;
+  const st = `{\n  "table": "methodsteps",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js",\n  "rows": [\n${fmt([...out.steps, ...COTTAGE, ...construction])}\n  ]\n}\n`;
   fs.writeFileSync(path.join(ROOT, 'data/tables/methods.json'), mt.replace(/\n/g, '\r\n'));
   fs.writeFileSync(path.join(ROOT, 'data/tables/methodsteps.json'), st.replace(/\n/g, '\r\n'));
 }
 
 // Subsistence farming (peasant plots; no building row; core/labour/plots.js cottageOf reads this row): the cottage-industry secondary
 // method. Fabric with no inputs, as Victoria 3's subsistence farms (common/production_methods/12_subsistence.txt goods_output_fabric_add),
-// per 100 Cottagers a month: one tenth of a PI a week at base prices, the scale the subsistence tables of the start already carry
-// (DEP.CASH_PI). It pays while fabric is dear and peasant time is cheap. No rule ends it. (Wool spinning retired 18 Dec 2026.)
+// per 100 Cottagers a month, at the one Victoria 3 scale (COTTAGE_FABRIC below; the core pays cottagers DEP.CASH_PI of a PI a week
+// whatever this row says). It pays while fabric is dear and peasant time is cheap. No rule ends it. (Wool spinning retired 18 Dec 2026.)
+// V3: 10 fabric per 5,000 peasants a week (12_subsistence.txt), at the one scale: x V3_QTY, per 100 Cottagers a month
+export const COTTAGE_FABRIC = r3(10 * V3_QTY * 100 / 5000 * W2M);
 export const COTTAGE = [
   { id: 'plots.secondary.none', name: 'None', building: 'plots', group: 'secondary', step: 0, order: 0, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, delta: { inputs: [], outputs: [], staff: [] }, equipment: [] },
-  { id: 'plots.secondary.cottage_spinning', name: 'Cottage industry', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'fabric', qty: 5.3 }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
+  { id: 'plots.secondary.cottage_spinning', name: 'Cottage industry', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'fabric', qty: COTTAGE_FABRIC }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
 ];
 
 // Construction sector (specs/CONSTRUCTION-SECTOR.md s.3): the site-power group. outMult multiplies the level's output (and the

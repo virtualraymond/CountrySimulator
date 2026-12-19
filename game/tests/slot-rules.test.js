@@ -53,10 +53,10 @@ test('a crop grows only where the climate has it; it shares the arable pool with
 
 test('tea, coffee and silk: revenue per level equals tobacco', async () => {
   const full = (await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)])).tables;
-  for (const [m, g] of [['teap.hand_plucked_gardens', 'tea'], ['coffeep.shade_groves', 'coffee'], ['silkp.mulberry_groves', 'silk']]) {
+  for (const [m, g, v3] of [['teap.hand_plucked_gardens', 'tea', 20 * 50], ['coffeep.shade_groves', 'coffee', 25 * 50], ['silkp.mulberry_groves', 'silk', 15 * 40]]) {
     const row = full.methods.rows[full.methods.index.get(m)], out = row.outputs[0];
     assert.equal(out.good, g);
-    assert.ok(Math.abs(out.qty * full.goods.rows[full.goods.index.get(g)].basePrice - 45.6) < 0.1, m);
+    assert.ok(Math.abs(out.qty * full.goods.rows[full.goods.index.get(g)].basePrice - v3 * 0.35 * 0.1 * 52 / 12) < 0.1, m);   // one Victoria 3 scale: V3 quantity x V3 cost x 0.35 x 0.1 x 52/12 a month
     assert.ok(full.buildings.index.has(m.split('.')[0]));
   }
 });

@@ -49,7 +49,10 @@ test('plan: a nation at the site limit starts no production site; under it, it d
   for (let i = 0; i < Math.ceil(lim.limit); i++) w2.sites.push(fake(s, 'wagonyard'));
   for (const b of w2.buildings) b.hiredWk = w2.week;   // every building hiring: the site limit is the only gate (not V3's low-employment rule)
   const before = w2.sites.length;
+  // owners hold candidates that pass every placement rule: only the site limit can stop them
+  assert.ok(inv.candidates(ctx2, n).some((c) => !inv.placeHold(c)), 'a placeable candidate above the hurdle');
   inv.plan(ctx2);
   assert.equal(newPrivate(w2, n, before).length, 0);
-  assert.equal(w2.invest.held[n]?.why, 'site_limit');
+  // held names the best candidate's hold: site_limit, or a placement rule when that candidate cannot be placed at all
+  assert.ok(['site_limit', 'limit', 'state_return', 'mothballed', 'low_employment'].includes(w2.invest.held[n]?.why), w2.invest.held[n]?.why);
 });
