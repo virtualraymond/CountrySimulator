@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Gold coin stack for money values: drawn for 14-32 px (thick coins, dark rim, bright face). Original art. -->
+  <defs>
+    <linearGradient id="side" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#7a4a0c"/><stop offset=".22" stop-color="#d79a2a"/>
+      <stop offset=".45" stop-color="#ffd970"/><stop offset=".7" stop-color="#c98a20"/><stop offset="1" stop-color="#6a3e08"/>
+    </linearGradient>
+    <radialGradient id="face" cx=".38" cy=".3" r=".85">
+      <stop offset="0" stop-color="#fff8c8"/><stop offset=".3" stop-color="#ffd860"/>
+      <stop offset=".72" stop-color="#e0a22c"/><stop offset="1" stop-color="#9a6210"/>
+    </radialGradient>
+    <linearGradient id="inner" x1="0" x2="1" y1="1" y2="0">
+      <stop offset="0" stop-color="#f6c44a"/><stop offset="1" stop-color="#c88a1e"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#3d2405" stroke-width=".9" stroke-linejoin="round">
+    <path d="M3.4 23.2a12.2 4.9 0 0 0 24.4 0v4a12.2 4.9 0 0 1-24.4 0z" fill="url(#side)"/>
+    <path d="M4.4 19a12.2 4.9 0 0 0 24.4 0v4.2a12.2 4.9 0 0 1-24.4 0z" fill="url(#side)"/>
+    <path d="M3.6 14.8a12.2 4.9 0 0 0 24.4 0v4.2a12.2 4.9 0 0 1-24.4 0z" fill="url(#side)"/>
+    <path d="M3.9 10.6a12.2 4.9 0 0 0 24.4 0v4.2a12.2 4.9 0 0 1-24.4 0z" fill="url(#side)"/>
+    <ellipse cx="16.1" cy="10.6" rx="12.2" ry="4.9" fill="url(#face)"/>
+  </g>
+  <ellipse cx="16.1" cy="10.7" rx="8.6" ry="3.2" fill="url(#inner)" stroke="#a86c14" stroke-width=".7" opacity=".9"/>
+  <path d="M8.6 9.4c2.4-1.6 7.6-2.2 11.4-1.1" fill="none" stroke="#fffbe0" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>
+  <g fill="none" stroke="#ffe9a0" stroke-width=".6" opacity=".55">
+    <path d="M5 16.6c3 1.9 19 1.9 22.5 0"/><path d="M5.6 20.8c3 1.9 19 1.9 22.5 0"/><path d="M4.8 25c3 1.9 19 1.9 22.5 0"/>
+  </g>
+</svg>

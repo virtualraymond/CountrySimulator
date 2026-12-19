@@ -143,9 +143,13 @@ const GLYPH = {
   sun: '☀', moon: '☾', plot: '🌱', hire: '➕', layoff: '➖', reserve: '🏺', margin: '±', level: '📶', hurdle: '⛳',
 };
 
+/** Vector icons in art/vector/<id>.svg: drawn for 14-32 px (thick shapes, dark rim, bright metallic light), the house
+// style for small icons. They win over paintings, which turn to mud at text size. */
+const VECTOR = ['coin'];
+
 /** line-drawn id -> painted screen icon of the same object (null: only its own ui-ic-<id> painting, when made). */
 const PAINTED = {
-  coin: 'ui-rail-money', money: 'ui-rail-money', treasury: 'ui-treasury', tax: null, gold: null,
+  money: 'ui-rail-money', treasury: 'ui-treasury', tax: null, gold: null,
   map: 'ui-rail-map', state: 'ui-rail-state', building: 'ui-rail-building', market: 'ui-rail-market', trade: 'ui-rail-trade',
   overseas: 'ui-rail-overseas', laws: 'ui-rail-laws', interests: 'ui-rail-interests', diplomacy: 'ui-rail-diplomacy',
   tech: 'ui-rail-techtree', rp: 'ui-research', people: 'ui-population', worker: 'ui-rail-workforce', log: 'ui-rail-log',
@@ -179,6 +183,7 @@ export async function loadArt(manifestUrl) {
     const hit = [`ui-ic-${id}`, painted].find((a) => a && ART.has(a));
     if (hit) ART.set(id, ART.get(hit));
   }
+  for (const id of VECTOR) ART.set(id, { sizes: [[512, `${artBase}vector/${id}.svg`]] });
   // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
   // Each building type's own still-life icon (bi-<type>, art/bicons) first, else the nearest shared painting.
   for (const [type, painting] of Object.entries(BUILDING_ART)) {
