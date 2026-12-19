@@ -15,6 +15,7 @@ import { repaceSites } from '../core/finance/investment.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
+import { ensureServiceBreach } from '../core/finance/bonds.js';
 import { migrateTariffExceptions } from '../core/trade/tariffs.js';
 import { upgradeP10, upgradeWl99 } from '../core/labour/init.js';
 import { TAX, N_TAX } from '../core/fiscal/consts.js';
@@ -148,6 +149,12 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (!isObj(world)) bad('world state missing');
   const fresh = createSim({ tables, tablesHash, seed: cur.seed, startYear: world.startYear, ...newGameFlags(world) }).world;
   const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
+  // Recover the saved debt episode before generic defaults can mark every nation as recovered.
+  const nat = world.nations;
+  if (nat?.lastDefault && nat.debt && nat.serviceYear && nat.revenueYear) {
+    ensureServiceBreach(nat);
+    delete nat.lastDefault;
+  }
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('fiscal.landPerWorker')) {

@@ -431,6 +431,12 @@ function recordWeek(world) {
   }
 }
 
+export function ensureServiceBreach(nat) {
+  // Old saves recorded only a date. Preserve an unresolved default if service was still unsustainable.
+  nat.serviceBreach ??= Uint8Array.from(nat.debt, (debt, n) => debt > 0 && nat.lastDefault?.[n] >= 0
+    && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: nat.revenueYear[n] }) ? 1 : 0);
+}
+
 /**
  * weekly(ctx): stage 6.4. Coupons (rate/52 x face) and redemptions due, treasury -> holders (COUPON / REDEEM for
  * banks, pay / payAcross for owners and foreign); treasury < 0 -> issue('10y', purpose 'deficit'); month end:
@@ -447,9 +453,7 @@ export function weekly(ctx) {
   ensureBook(world);
   recordWeek(world);
   recordGdp(ctx);   // quarterly GDP and price level for growth a year (core/stats/gdp.js)
-  // Old saves recorded only a date. Preserve an unresolved default if service was still unsustainable.
-  nat.serviceBreach ??= Uint8Array.from(nat.debt, (debt, n) => debt > 0 && nat.lastDefault?.[n] >= 0
-    && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: nat.revenueYear[n] }) ? 1 : 0);
+  ensureServiceBreach(nat);
   nat.serviceYear.fill(0);
   let spent = false;
   for (const bond of cr.bonds) {

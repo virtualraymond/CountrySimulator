@@ -44,6 +44,19 @@ const stages = STAGES.map((s) => {
 });
 
 function newSim(seed = 'round-trip') { return createSim({ tables, tablesHash: hash, seed }); }
+test('older saves retain unresolved defaults and clear recovered ones on load', () => {
+  const sim = newSim(), nat = sim.world.nations;
+  nat.lastDefault = new Int32Array(sim.world.dims.nNations);
+  nat.debt.fill(100);
+  nat.revenueYear.fill(100);
+  nat.serviceYear.set([50, 20]);
+  delete nat.serviceBreach;
+  const { sim: loaded, notes } = openEnvelope(makeEnvelope(sim), { tables });
+  assert.deepEqual([...loaded.world.nations.serviceBreach.slice(0, 2)], [1, 0]);
+  assert.equal(loaded.world.nations.lastDefault, undefined);
+  assert.ok(!notes.some(note => note.paths?.includes('nations.serviceBreach')));
+});
+
 function run(sim, weeks, ledger = createLedger()) {
   for (let w = 0; w < weeks; w++) {
     if (sim.world.week % 7 === 3) sim.inbox.push({ kind: 'stockpile', nation: 'nation_a', args: { cost: 5 }, seq: sim.world.week });
