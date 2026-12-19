@@ -455,6 +455,10 @@
     {"id":"valquinvale:university","state":"valquinvale","type":"university","levels":7.5,"built":7.5,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.469691,"emp":[45,15,15],"hireRate":0.05},
     {"id":"jorosum:university","state":"jorosum","type":"university","levels":1.4,"built":1.4,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.694373,"emp":[8.4,2.8,2.8],"hireRate":0.05},
     {"id":"garbrisund:university","state":"garbrisund","type":"university","levels":1.4,"built":1.4,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.492308,"emp":[8.4,2.8,2.8],"hireRate":0.05},
-    {"id":"ethay:university","state":"ethay","type":"university","levels":1.2,"built":1.2,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.514356,"emp":[7.2,2.4,2.4],"hireRate":0.05}
+    {"id":"ethay:university","state":"ethay","type":"university","levels":1.2,"built":1.2,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.514356,"emp":[7.2,2.4,2.4],"hireRate":0.05},
+    {"id":"elelard:shipyard","state":"elelard","type":"shipyard","method":"shipyard.wooden_sail","levels":2,"built":2,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.32462,"emp":[7,1.5,0.5,1],"hireRate":0.05},
+    {"id":"tirlunith:shipyard","state":"tirlunith","type":"shipyard","method":"shipyard.wooden_sail","levels":1,"built":1,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.427601,"emp":[3.5,0.75,0.25,0.5],"hireRate":0.06},
+    {"id":"verethard:shipyard","state":"verethard","type":"shipyard","method":"shipyard.wooden_sail","levels":1,"built":1,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.364866,"emp":[3.5,0.75,0.25,0.5],"hireRate":0.05},
+    {"id":"wentaveck:shipyard","state":"wentaveck","type":"shipyard","method":"shipyard.wooden_sail","levels":1,"built":1,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.392592,"emp":[3.5,0.75,0.25,0.5],"hireRate":0.05}
   ]
 }
